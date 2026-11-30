@@ -2,7 +2,7 @@ export function omitManyKeys<T extends object, K extends keyof T>(obj: T, keysTo
 	return Object.fromEntries(Object.entries(obj).filter(([key]) => !keysToRemove.includes(key as K))) as Omit<T, K>;
 }
 
-export function stripUndefinedDeep<T>(value: T): T {
+function stripUndefinedDeep<T>(value: T): T {
 	if (Array.isArray(value)) {
 		return value.map(item => stripUndefinedDeep(item) as unknown) as T;
 	}
@@ -38,31 +38,4 @@ export function dedupeStringArray(values: string[]): string[] {
 	}
 
 	return out;
-}
-
-export function arraysEqual(a: string[] = [], b: string[] = []): boolean {
-	if (a.length !== b.length) {
-		return false;
-	}
-	return a.every((value, index) => value === b[index]);
-}
-
-export function parseOptionalNumber(val: string, defaultVal?: number): number | undefined {
-	const trimmed = val.trim();
-	if (trimmed === '' || !trimmed) {
-		if (defaultVal) {
-			return defaultVal;
-		}
-		return undefined;
-	}
-
-	const parsed = Number(trimmed);
-	if (Number.isNaN(parsed) || !Number.isFinite(parsed)) {
-		if (defaultVal) {
-			return defaultVal;
-		}
-		return undefined;
-	}
-
-	return parsed;
 }

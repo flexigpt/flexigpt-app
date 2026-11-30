@@ -14,6 +14,7 @@ import type {
 	IModelStoreAPI,
 	ISessionRuntimeAPI,
 	ISessionStoreAPI,
+	ISessionV3API,
 	ISettingStoreAPI,
 	ISkillAggregateAPI,
 	ISkillStoreAPI,
@@ -26,6 +27,7 @@ import { AgentManagementAPI } from '@/apis/agent_management';
 import { MCPManagementAPI } from '@/apis/mcp_management';
 import { ModelManagementAPI } from '@/apis/model_management';
 import { SessionManagementAPI } from '@/apis/session_management';
+import { SessionV3ManagementAPI } from '@/apis/sessionv3_management';
 import { SkillManagementAPI } from '@/apis/skill_management';
 import { ToolManagementAPI } from '@/apis/tool_management';
 import { WailsAgentStoreAPI } from '@/apis/wailsapi/agent_store';
@@ -38,6 +40,7 @@ import { WailsModelAggregateAPI } from '@/apis/wailsapi/model_aggregate';
 import { WailsModelStoreAPI } from '@/apis/wailsapi/model_store';
 import { WailsSessionRuntimeAPI } from '@/apis/wailsapi/session_runtime';
 import { WailsSessionStoreAPI } from '@/apis/wailsapi/session_store';
+import { WailsSessionV3API } from '@/apis/wailsapi/sessionv3_runtime';
 import { WailsSettingStoreAPI } from '@/apis/wailsapi/settingstore';
 import { WailsSkillAggregateAPI } from '@/apis/wailsapi/skill_aggregate';
 import { WailsSkillStoreAPI } from '@/apis/wailsapi/skill_store';
@@ -80,6 +83,10 @@ export let workspaceManagementAPI: WorkspaceManagementAPI;
 let agentStoreAPI: IAgentStoreAPI;
 export let agentManagementAPI: AgentManagementAPI;
 
+let sessionV3API: ISessionV3API;
+/** @public */
+export let sessionV3ManagementAPI: SessionV3ManagementAPI;
+
 /** @public */
 export let textStoreAPI: ITextStoreAPI;
 
@@ -94,6 +101,9 @@ if (IS_WAILS_PLATFORM) {
 	sessionRuntimeAPI = new WailsSessionRuntimeAPI();
 	sessionStoreAPI = new WailsSessionStoreAPI();
 	sessionManagementAPI = new SessionManagementAPI(sessionRuntimeAPI, sessionStoreAPI);
+
+	sessionV3API = new WailsSessionV3API();
+	sessionV3ManagementAPI = new SessionV3ManagementAPI(sessionV3API);
 
 	modelStoreAPI = new WailsModelStoreAPI();
 	modelAggregateAPI = new WailsModelAggregateAPI();

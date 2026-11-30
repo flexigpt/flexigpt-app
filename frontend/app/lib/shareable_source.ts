@@ -170,7 +170,7 @@ function renderPortableYAML(value: PortableValue, indentation: number): string {
  * Produces deterministic, portable YAML from a source document. JSON string
  * escaping is valid YAML syntax and preserves multiline text exactly.
  */
-export function formatPortableYAML(value: unknown): string {
+function formatPortableYAML(value: unknown): string {
 	const normalized = normalizePortableValue(value, new WeakSet<object>());
 
 	if (normalized === OMIT) {

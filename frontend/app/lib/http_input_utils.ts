@@ -10,8 +10,6 @@ interface ParseHTTPHeaderPatchOptions {
 	rejectSensitive?: boolean;
 }
 
-const REDACTED_HTTP_VALUE = '[configured]';
-
 export function containsHTTPControlCharacters(value: string): boolean {
 	return HTTP_HEADER_CONTROL_CHAR_RE.test(value);
 }
@@ -194,7 +192,7 @@ export function parseHTTPHeadersJSON(raw: string, label = 'Headers'): Record<str
 	return headers;
 }
 
-export function isSensitiveHTTPHeaderName(name: string): boolean {
+function isSensitiveHTTPHeaderName(name: string): boolean {
 	const normalized = name.trim().toLowerCase();
 
 	if (SENSITIVE_HEADER_NAMES.has(normalized)) {
@@ -302,19 +300,6 @@ export function parseHTTPHeaderPatch(
 	return result;
 }
 
-export function redactSensitiveHTTPHeaders(headers?: Record<string, string>): Record<string, string> | undefined {
-	if (!headers || Object.keys(headers).length === 0) {
-		return undefined;
-	}
-
-	return Object.fromEntries(
-		Object.entries(headers).map(([name, value]) => [
-			name,
-			isSensitiveHTTPHeaderName(name) ? REDACTED_HTTP_VALUE : value,
-		])
-	);
-}
-
 export function omitSensitiveHTTPHeaders(headers?: Record<string, string>): Record<string, string> | undefined {
 	if (!headers || Object.keys(headers).length === 0) {
 		return undefined;
@@ -323,34 +308,4 @@ export function omitSensitiveHTTPHeaders(headers?: Record<string, string>): Reco
 	const safeHeaders = Object.fromEntries(Object.entries(headers).filter(([name]) => !isSensitiveHTTPHeaderName(name)));
 
 	return Object.keys(safeHeaders).length > 0 ? safeHeaders : undefined;
-}
-
-/**
- * Restores write-only values that were redacted for editing.
- *
- * A redaction marker without a matching original header is rejected so the
- * marker can never accidentally be persisted as a real credential.
- */
-export function restoreRedactedHTTPHeaders(
-	headers: Record<string, string>,
-	originalHeaders?: Record<string, string>
-): Record<string, string> {
-	const originals = new Map(
-		Object.entries(originalHeaders ?? {}).map(([name, value]) => [name.trim().toLowerCase(), value] as const)
-	);
-
-	return Object.fromEntries(
-		Object.entries(headers).map(([name, value]) => {
-			if (!isSensitiveHTTPHeaderName(name) || value !== REDACTED_HTTP_VALUE) {
-				return [name, value];
-			}
-
-			const original = originals.get(name.trim().toLowerCase());
-			if (original === undefined) {
-				throw new Error(`Enter a value for sensitive header "${name}" instead of using the redaction marker.`);
-			}
-
-			return [name, original];
-		})
-	);
 }

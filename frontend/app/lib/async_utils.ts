@@ -59,6 +59,7 @@ export function raceWithAbortSignal<T>(operation: Promise<T>, signal?: AbortSign
 	});
 }
 
+/** @public */
 export function withTimeout<T>(
 	operation: Promise<T>,
 	timeoutMS: number,
