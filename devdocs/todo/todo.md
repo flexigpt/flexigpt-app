@@ -12,9 +12,13 @@
 ## M-n
 
 - [ ] agent to agent and workflow support backend + ui.
-  - [ ] mostly loop and team as a artifact doesn't really make sense as it is not saying anything concrete.
-  - [ ] see if plugin and workflow are exactly same as now. not domain same but behavior needed and flows etc.
-  - [ ] maybe agents and agent to agent communication and a stronger workflow schema that can express a team based workflow (where each agent is a team member anycase), and loop semantics inbuilt supported is better.
+  - [x] mostly loop and team as a artifact doesn't really make sense as it is not saying anything concrete.
+  - [x] see if plugin and workflow are exactly same as now. not domain same but behavior needed and flows etc.
+  - [x] maybe agents and agent to agent communication and a stronger workflow schema that can express a team based workflow (where each agent is a team member anycase), and loop semantics inbuilt supported is better.
+  - [ ] workflow backend
+  - [ ] workflow based session backend
+  - [ ] workflow chat integrated ui
+  - [ ] workflow management ui -> deliberate on whether this needs to be artifact ui now.
 
 - [ ] artifactory, llm artifacts and then agentruntime repo. much tighter api surface.
   - [ ] should have per repo docs + skills + workspace def
