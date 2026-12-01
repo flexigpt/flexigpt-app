@@ -434,10 +434,9 @@ export function useComposerDocument({ isBusy, isActive }: UseComposerDocumentArg
 		return cancelScheduledAutoChunk;
 	}, [cancelScheduledAutoChunk]);
 
-	const attachedToolEntries = useMemo(() => {
-		void docVersion;
-		return getAttachedToolEntries(editor);
-	}, [editor, docVersion]);
+	// The editor is mutable. docVersion invalidates the cached tool entries.
+	// oxlint-disable-next-line react/exhaustive-deps
+	const attachedToolEntries = useMemo(() => getAttachedToolEntries(editor), [editor, docVersion]);
 
 	const getAttachedToolEntriesSnapshot = useCallback((uniqueByIdentity?: boolean) => {
 		return getAttachedToolEntries(editorRef.current, uniqueByIdentity);

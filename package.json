@@ -22,13 +22,13 @@
 		"typecheck:e2e": "tsc --project ./e2e/tsconfig.json",
 		"lint:e2e": "oxlint --type-aware --config ./e2e/oxlint.config.ts ./e2e"
 	},
-	"packageManager": "pnpm@12.21.0+sha512.66fd8278ee28935ce951792d34367ff3af5c432a2756445823029533835b8da529bbe0be5130afd56ed0713fb8789e47bad82d93bd5ae2fe54b15562d6276ef0",
+	"packageManager": "pnpm@12.25.1+sha512.a6c677d7034d3d79af136f33db33cd6d4133d73fa565a06bd64a8f096d2537dd87a08d68e18ff377771ff51c18e2ec31be03b44670eb19e241890eae3aed016a",
 	"devDependencies": {
 		"@playwright/test": "^1.65.1",
 		"@types/node": "24.1.0",
 		"browserslist": "^4.29.6",
 		"oxlint": "^1.95.0",
-		"oxlint-tsgolint": "^7.0.2008",
+		"oxlint-tsgolint": "^7.0.2009",
 		"typescript": "^7.0.2",
 		"yaml": "^2.9.1"
 	}

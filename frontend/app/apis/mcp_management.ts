@@ -1131,7 +1131,7 @@ export class MCPManagementAPI {
 		reset: boolean
 	): Promise<void> {
 		const serverRef = 'ref' in server ? server.ref : server;
-		let latest = await this.aggregate.getMCPServer(serverRef);
+		const latest = await this.aggregate.getMCPServer(serverRef);
 		const nextData = writableServerData(latest.settings.installation);
 		nextData.inputs = cloneJSON(nextData.inputs ?? {});
 
@@ -1158,7 +1158,7 @@ export class MCPManagementAPI {
 		}
 
 		if (settingsChanged) {
-			latest = await this.aggregate.saveMCPServerSettings(serverRef, latest.settings.installationRevision, nextData);
+			await this.aggregate.saveMCPServerSettings(serverRef, latest.settings.installationRevision, nextData);
 		}
 
 		const secrets = await this.store.getMCPServerSecrets(serverRef);
@@ -1189,9 +1189,9 @@ export class MCPManagementAPI {
 							: {}),
 					});
 
-					latest = await this.aggregate.setMCPServerSecret(serverRef, inputName, secret);
+					await this.aggregate.setMCPServerSecret(serverRef, inputName, secret);
 				} else if (reset && secretByInput.get(inputName)?.configured) {
-					latest = await this.aggregate.clearMCPServerSecret(serverRef, inputName);
+					await this.aggregate.clearMCPServerSecret(serverRef, inputName);
 				}
 
 				continue;
@@ -1202,13 +1202,12 @@ export class MCPManagementAPI {
 			}
 
 			if (submitted?.value) {
-				latest = await this.aggregate.setMCPServerSecret(serverRef, inputName, submitted.value);
+				await this.aggregate.setMCPServerSecret(serverRef, inputName, submitted.value);
 			} else if (reset && secretByInput.get(inputName)?.configured) {
-				latest = await this.aggregate.clearMCPServerSecret(serverRef, inputName);
+				await this.aggregate.clearMCPServerSecret(serverRef, inputName);
 			}
 		}
 
-		void latest;
 		this.invalidateComposerMCPDeclarations();
 	}
 

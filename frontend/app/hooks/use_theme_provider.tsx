@@ -5,7 +5,8 @@ const noTransition = () => {
 	const style = document.createElement('style');
 	style.textContent = '*{transition:none!important;}';
 	document.head.append(style);
-	void document.body.offsetHeight;
+	// Flush style and layout before the caller changes the theme.
+	document.body.getBoundingClientRect();
 	requestAnimationFrame(() => {
 		style.remove();
 	});
