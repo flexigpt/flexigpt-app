@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
 	FiBookOpen,
 	FiFilePlus,
@@ -11,23 +11,60 @@ import {
 	FiTool,
 } from 'react-icons/fi';
 
-import { Link } from 'react-router';
+import { NavLink } from 'react-router';
 
 import { installDropGuard } from '@/lib/dropblocker';
 
-import { TitleBar } from '@/components/title_bar';
+import { HAMBURGER_WIDTH, TitleBar } from '@/components/title_bar';
+
+const SIDEBAR_STORAGE_KEY = 'flexigpt.sidebar.open';
+
+const navigationGroups = [
+	{
+		id: 'primary',
+		items: [{ to: '/chats/', label: 'Chats', icon: FiMessageSquare }],
+	},
+	{
+		id: 'secondary',
+		items: [
+			{ to: '/agents/', label: 'Agents', icon: FiLayers },
+			{ to: '/workspaces/', label: 'Workspaces', icon: FiFolderPlus },
+			{ to: '/skills/', label: 'Skills', icon: FiFilePlus },
+			{ to: '/mcpservers/', label: 'MCPs', icon: FiServer },
+			{ to: '/tools/', label: 'Tools', icon: FiTool },
+			{ to: '/models/', label: 'Models', icon: FiSliders },
+			{ to: '/docs/', label: 'Docs', icon: FiBookOpen },
+		],
+	},
+];
 
 interface SidebarProps {
 	children: ReactNode;
 }
 
 export function Sidebar({ children }: SidebarProps) {
-	const [drawerOpen, setDrawerOpen] = useState(false);
+	const [drawerOpen, setDrawerOpen] = useState(() => {
+		try {
+			return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) !== 'false';
+		} catch {
+			// Keep navigation usable when WebView storage is unavailable.
+			return true;
+		}
+	});
+	const drawerId = useId();
 	const toggle = () => {
 		setDrawerOpen(open => !open);
 	};
 
 	const dropRef = useRef<HTMLDivElement | null>(null);
+
+	useEffect(() => {
+		try {
+			window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(drawerOpen));
+		} catch {
+			// Keep the in-memory state if storage is unavailable.
+		}
+	}, [drawerOpen]);
 
 	useEffect(() => {
 		if (!dropRef.current) {
@@ -40,122 +77,39 @@ export function Sidebar({ children }: SidebarProps) {
 	}, []);
 
 	return (
-		<div className="drawer lg:drawer-open h-screen">
-			<input
-				id="my-drawer"
-				type="checkbox"
-				className="drawer-toggle lg:hidden"
-				checked={drawerOpen}
-				onChange={toggle}
-				spellCheck="false"
-			/>
-			<div className="drawer-content flex min-h-0 flex-col overflow-hidden">
-				<TitleBar
-					onToggleDrawer={() => {
-						setDrawerOpen(o => !o);
-					}}
-				/>
-				<div ref={dropRef} className="min-h-0 flex-1 overflow-hidden">
+		<div className="flex h-screen min-h-0 flex-col overflow-hidden">
+			<TitleBar onToggleDrawer={toggle} drawerOpen={drawerOpen} drawerId={drawerId} />
+			<div className="flex min-h-0 flex-1 overflow-hidden">
+				<nav
+					id={drawerId}
+					aria-label="Main navigation"
+					className={`bg-base-300 text-base-content ${HAMBURGER_WIDTH} shrink-0 flex-col justify-between gap-4 overflow-y-auto px-1 py-2 ${
+						drawerOpen ? 'flex' : 'hidden'
+					}`}
+				>
+					{navigationGroups.map(group => (
+						<ul key={group.id} className="flex shrink-0 flex-col gap-1">
+							{group.items.map(({ to, label, icon: Icon }) => (
+								<li key={to}>
+									<NavLink
+										to={to}
+										className={({ isActive }) =>
+											`hover:bg-base-200 flex w-full flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 ${
+												isActive ? 'bg-base-100 text-primary' : ''
+											}`
+										}
+									>
+										<Icon size={26} aria-hidden="true" className="shrink-0" />
+										<span className="text-[11px] leading-tight">{label}</span>
+									</NavLink>
+								</li>
+							))}
+						</ul>
+					))}
+				</nav>
+				<div ref={dropRef} className="min-h-0 min-w-0 flex-1 overflow-hidden">
 					{children}
 				</div>
-			</div>
-			<div className="drawer-side z-10">
-				<label htmlFor="my-drawer" aria-label="Close navigation drawer" />
-				<ul className="menu bg-base-300 text-base-content ms-0 h-full w-12 justify-between ps-0">
-					<div className="mt-8 flex-col p-0">
-						<li className="mt-4">
-							<Link
-								to="/chats/"
-								className="flex size-12 items-center justify-center rounded-full p-0"
-								onClick={toggle}
-								aria-label="Chats"
-								title="Chats"
-							>
-								<FiMessageSquare size={24} />
-							</Link>
-						</li>
-					</div>
-					<div className="mb-8 flex-col p-0">
-						<li className="mt-4">
-							<Link
-								to="/agents/"
-								className="flex size-12 items-center justify-center rounded-full p-0"
-								onClick={toggle}
-								aria-label="Agents"
-								title="Agents"
-							>
-								<FiLayers size={24} />
-							</Link>
-						</li>
-						<li className="mt-4">
-							<Link
-								to="/workspaces/"
-								className="flex size-12 items-center justify-center rounded-full p-0"
-								onClick={toggle}
-								aria-label="Workspaces"
-								title="Workspaces"
-							>
-								<FiFolderPlus size={24} />
-							</Link>
-						</li>
-						<li className="mt-4">
-							<Link
-								to="/skills/"
-								className="flex size-12 items-center justify-center rounded-full p-0"
-								onClick={toggle}
-								aria-label="Skills"
-								title="Skills"
-							>
-								<FiFilePlus size={24} />
-							</Link>
-						</li>
-						<li className="mt-4">
-							<Link
-								to="/mcpservers/"
-								className="flex size-12 items-center justify-center rounded-full p-0"
-								onClick={toggle}
-								aria-label="MCP Servers"
-								title="MCP Servers"
-							>
-								<FiServer size={24} />
-							</Link>
-						</li>
-						<li className="mt-4">
-							<Link
-								to="/tools/"
-								className="flex size-12 items-center justify-center rounded-full p-0"
-								onClick={toggle}
-								aria-label="Tools"
-								title="Tools"
-							>
-								<FiTool size={24} />
-							</Link>
-						</li>
-						<li className="mt-4">
-							<Link
-								to="/models/"
-								className="flex size-12 items-center justify-center rounded-full p-0"
-								onClick={toggle}
-								aria-label="Models"
-								title="Models"
-							>
-								<FiSliders size={24} />
-							</Link>
-						</li>
-
-						<li className="mt-4">
-							<Link
-								to="/docs/"
-								className="flex size-12 items-center justify-center rounded-full p-0"
-								onClick={toggle}
-								aria-label="Docs"
-								title="Docs"
-							>
-								<FiBookOpen size={24} />
-							</Link>
-						</li>
-					</div>
-				</ul>
 			</div>
 		</div>
 	);
