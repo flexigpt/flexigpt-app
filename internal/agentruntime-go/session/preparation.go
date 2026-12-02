@@ -80,9 +80,13 @@ func (r *Runtime) prepareInitialModelOperation(
 	input UserInput,
 	toolResults []ToolResult,
 ) (initialModelOperation, error) {
+	messageCreatedAt := input.MessageCreatedAt
+	if messageCreatedAt.IsZero() {
+		messageCreatedAt = r.now()
+	}
 	current := TranscriptMessage{
 		ID:            currentMessageID,
-		CreatedAt:     r.now(),
+		CreatedAt:     messageCreatedAt,
 		Role:          MessageRoleUser,
 		Status:        "accepted",
 		Text:          input.Text,

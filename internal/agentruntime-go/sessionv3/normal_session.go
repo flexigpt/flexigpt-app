@@ -72,10 +72,16 @@ func (r *Runtime) UpdateContinuationInput(
 		return receipt, nil
 	}
 
+	input := command.Input
+	input.MessageID, input.MessageCreatedAt = r.allocateAttachmentMessageIdentity()
 	admitted, err := r.admitMessageAttachments(
 		ctx,
-		command.SessionID,
-		command.Input.AttachmentSources,
+		attachmentStorageOwner(
+			command.SessionID,
+			input.MessageID,
+			input.MessageCreatedAt,
+		),
+		input.AttachmentReferences,
 	)
 	if err != nil {
 		return &CommandReceipt{
@@ -86,12 +92,11 @@ func (r *Runtime) UpdateContinuationInput(
 		}, nil
 	}
 
-	input := command.Input
 	input.Attachments = append(
 		append([]Attachment(nil), input.Attachments...),
 		admitted...,
 	)
-	input.AttachmentSources = nil
+	input.AttachmentReferences = nil
 
 	identity := command
 	r.mu.RLock()
@@ -520,10 +525,16 @@ func (r *Runtime) EditAndResend(
 		return receipt, nil
 	}
 
+	input := command.Input
+	input.MessageID, input.MessageCreatedAt = r.allocateAttachmentMessageIdentity()
 	admitted, err := r.admitMessageAttachments(
 		ctx,
-		command.SessionID,
-		command.Input.AttachmentSources,
+		attachmentStorageOwner(
+			command.SessionID,
+			input.MessageID,
+			input.MessageCreatedAt,
+		),
+		input.AttachmentReferences,
 	)
 	if err != nil {
 		return &CommandReceipt{
@@ -532,12 +543,11 @@ func (r *Runtime) EditAndResend(
 			Message:   err.Error(),
 		}, nil
 	}
-	input := command.Input
 	input.Attachments = append(
 		append([]Attachment(nil), input.Attachments...),
 		admitted...,
 	)
-	input.AttachmentSources = nil
+	input.AttachmentReferences = nil
 
 	r.mu.Lock()
 	if r.closed {
@@ -700,6 +710,8 @@ func continuationFromMessageInput(
 	return ContinuationInput{
 		Revision:           previous.Revision + 1,
 		ConsumedRevision:   previous.ConsumedRevision,
+		MessageID:          input.MessageID,
+		MessageCreatedAt:   input.MessageCreatedAt,
 		Text:               input.Text,
 		Attachments:        append([]Attachment(nil), input.Attachments...),
 		AppContext:         cloneAppContextUpdates(previous.AppContext),
@@ -731,6 +743,8 @@ func (r *Runtime) consumeContinuationLocked(
 		Attachments:      append([]Attachment(nil), staged.Attachments...),
 		Metadata:         staged.Metadata.Clone(),
 		InvocationBudget: cloneBudget(staged.InvocationBudget),
+		MessageID:        staged.MessageID,
+		MessageCreatedAt: staged.MessageCreatedAt,
 	}
 	appContext, appSources := stagedConversationAppContextLocked(
 		session,
@@ -768,6 +782,8 @@ func (r *Runtime) consumeContinuationLocked(
 	execution.Continuation.ConsumedRevision = staged.Revision
 	execution.Continuation.Text = ""
 	execution.Continuation.Attachments = nil
+	execution.Continuation.MessageID = ""
+	execution.Continuation.MessageCreatedAt = time.Time{}
 	execution.Continuation.AppContext = nil
 	execution.Continuation.Metadata = nil
 	execution.Continuation.InvocationDefaults = nil
@@ -852,11 +868,19 @@ func (r *Runtime) submitNormalMessageToFrameWithDefaultsLocked(
 	resolvedDefaults = &resolvedValue
 
 	now := r.now()
+	messageID := input.MessageID
+	if messageID == "" {
+		messageID = ActivityID(r.newID())
+	}
+	messageCreatedAt := input.MessageCreatedAt
+	if messageCreatedAt.IsZero() {
+		messageCreatedAt = now
+	}
 	activity := Activity{
-		ID:          ActivityID(r.newID()),
+		ID:          messageID,
 		Kind:        ActivityKindMessage,
 		Visibility:  ActivityVisibilityBoth,
-		CreatedAt:   now,
+		CreatedAt:   messageCreatedAt,
 		ExecutionID: execution.ID,
 		FrameID:     frame.ID,
 		Message: &MessageActivity{

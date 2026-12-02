@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	inferenceRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/inference"
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
@@ -24,28 +25,30 @@ import (
 )
 
 type Dependencies struct {
-	Artifacts     artifact.API
-	Providers     *inferenceRuntime.ProviderSetAPI
-	Models        *modelruntime.SourceResolver
-	Agents        *agentAPI.Service
-	Workspaces    *workspaceAPI.Service
-	Texts         *textAPI.Service
-	Tools         *toolAPI.Service
-	ToolCaller    toolruntime.GoToolCaller
-	SkillResolver *skillruntime.Resolver
-	SkillRuntime  *skillRuntime.Service
-	MCPRuntime    *mcpConnection.MCPRuntimeManager
-	MCPBridge     *invocation.ToolBridge
+	Artifacts       artifact.API
+	Providers       *inferenceRuntime.ProviderSetAPI
+	Models          *modelruntime.SourceResolver
+	Agents          *agentAPI.Service
+	Workspaces      *workspaceAPI.Service
+	Texts           *textAPI.Service
+	Tools           *toolAPI.Service
+	ToolCaller      toolruntime.GoToolCaller
+	SkillResolver   *skillruntime.Resolver
+	SkillRuntime    *skillRuntime.Service
+	MCPRuntime      *mcpConnection.MCPRuntimeManager
+	MCPBridge       *invocation.ToolBridge
+	AttachmentStore attachmentRuntime.SnapshotStore
 }
 
 type Binder struct {
 	deps Dependencies
 
-	goTools       *toolruntime.V3Executor
-	mcpTools      *mcpruntime.V3Executor
-	skillTools    *skillruntime.V3Executor
-	attachments   *attachmentruntime.SessionV3Admitter
-	contributions *contributionruntime.Preparer
+	goTools           *toolruntime.V3Executor
+	mcpTools          *mcpruntime.V3Executor
+	skillTools        *skillruntime.V3Executor
+	attachmentService *attachmentRuntime.Runtime
+	attachments       *attachmentruntime.SessionV3Admitter
+	contributions     *contributionruntime.Preparer
 
 	deterministic sessionv3Runtime.DeterministicExecutor
 }
@@ -77,6 +80,9 @@ func New(deps Dependencies) (*Binder, error) {
 
 	if deps.Artifacts == nil {
 		return nil, errors.New("sessionv3 binder requires artifact runtime")
+	}
+	if deps.AttachmentStore == nil {
+		return nil, errors.New("sessionv3 binder requires attachment snapshot storage")
 	}
 
 	output := &Binder{
@@ -116,11 +122,16 @@ func New(deps Dependencies) (*Binder, error) {
 		return nil, err
 	}
 
-	attachments := attachmentruntime.NewSessionV3Admitter()
+	attachmentService, err := attachmentRuntime.NewRuntime(deps.AttachmentStore)
+	if err != nil {
+		return nil, err
+	}
+	attachments := attachmentruntime.NewSessionV3Admitter(attachmentService)
 
 	output.goTools = goTools
 	output.mcpTools = mcpTools
 	output.skillTools = skillTools
+	output.attachmentService = attachmentService
 	output.attachments = attachments
 	output.contributions = contributions
 	return output, nil

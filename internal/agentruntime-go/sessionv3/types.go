@@ -5,11 +5,14 @@ import (
 	"errors"
 	"time"
 
+	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 )
 
-const SchemaVersion = "session-runtime/v3"
+// SchemaVersion existing inline-attachment V3 documents are deliberately incompatible.
+// Session V3 attachment snapshots live in sessionstorev3/attachments.
+const SchemaVersion = "session-runtime/v3-attachments"
 
 type (
 	SessionID           string
@@ -323,69 +326,16 @@ type MessageActivity struct {
 	InvocationBudget   *ExecutionBudget        `json:"invocationBudget,omitempty"`
 }
 
-type AttachmentKind string
-
-const (
-	AttachmentKindText  AttachmentKind = "text"
-	AttachmentKindImage AttachmentKind = "image"
-	AttachmentKindFile  AttachmentKind = "file"
-	AttachmentKindURL   AttachmentKind = "url"
+type (
+	Attachment          = attachmentRuntime.AttachmentHandle
+	AttachmentReference = attachmentRuntime.AttachmentReference
 )
 
-type AttachmentSourceKind string
-
-const (
-	AttachmentSourceKindFile      AttachmentSourceKind = "file"
-	AttachmentSourceKindDirectory AttachmentSourceKind = "directory"
-	AttachmentSourceKindURL       AttachmentSourceKind = "url"
-)
-
-type AttachmentSourceMode string
-
-const (
-	AttachmentSourceModeAuto  AttachmentSourceMode = "auto"
-	AttachmentSourceModeText  AttachmentSourceMode = "text"
-	AttachmentSourceModeFile  AttachmentSourceMode = "file"
-	AttachmentSourceModeImage AttachmentSourceMode = "image"
-	AttachmentSourceModePage  AttachmentSourceMode = "page"
-	AttachmentSourceModeLink  AttachmentSourceMode = "link"
-)
-
-// Attachment is a semantic snapshot. It deliberately has no native path,
-// file handle, browser object, or process-local reference.
-type Attachment struct {
-	Kind       AttachmentKind `json:"kind"`
-	Label      string         `json:"label,omitempty"`
-	MIMEType   string         `json:"mimeType,omitempty"`
-	Digest     string         `json:"digest,omitempty"`
-	Text       string         `json:"text,omitempty"`
-	Base64Data string         `json:"base64Data,omitempty"`
-	URL        string         `json:"url,omitempty"`
-	SourceURL  string         `json:"sourceURL,omitempty"`
-}
-
-// AttachmentSource is command-only admission input. It is never stored in a
-// Session document. The setup-owned AttachmentAdmission boundary converts it
-// to immutable Attachment values before a message Activity is persisted.
-type AttachmentSource struct {
-	Kind  AttachmentSourceKind `json:"kind"`
-	Path  string               `json:"path,omitempty"`
-	URL   string               `json:"url,omitempty"`
-	Label string               `json:"label,omitempty"`
-	Mode  AttachmentSourceMode `json:"mode,omitempty"`
-}
-
-// AttachmentAdmissionRequest contains no durable Attachment payload. Native
-// paths and URLs can exist only while the setup-owned admission domain creates
-// immutable semantic snapshots.
 type AttachmentAdmissionRequest struct {
-	SessionID SessionID          `json:"sessionID"`
-	Sources   []AttachmentSource `json:"sources"`
+	Owner      attachmentRuntime.AttachmentStorageOwner `json:"owner"`
+	References []attachmentRuntime.AttachmentReference  `json:"references"`
 }
 
-// AttachmentAdmission is the narrow external-domain boundary for V3 message
-// attachment admission. Session Runtime does not inspect native paths, walk
-// directories, read files, fetch URLs, or configure provider attachments.
 type AttachmentAdmission interface {
 	AdmitAttachments(
 		ctx context.Context,
@@ -1457,6 +1407,8 @@ type AppInstance struct {
 type ContinuationInput struct {
 	Revision           Revision                `json:"revision"`
 	ConsumedRevision   Revision                `json:"consumedRevision,omitempty"`
+	MessageID          ActivityID              `json:"messageID,omitempty"`
+	MessageCreatedAt   time.Time               `json:"messageCreatedAt,omitzero"`
 	Text               string                  `json:"text,omitempty"`
 	Attachments        []Attachment            `json:"attachments,omitempty"`
 	AppContext         []AppContextUpdate      `json:"appContext,omitempty"`
@@ -2101,12 +2053,17 @@ type SignalExecutionCommand struct {
 }
 
 type MessageInput struct {
-	Text              string                   `json:"text,omitempty"`
-	Attachments       []Attachment             `json:"attachments,omitempty"`
-	AttachmentSources []AttachmentSource       `json:"attachmentSources,omitempty"`
-	Metadata          jsonutil.CanonicalValue  `json:"metadata,omitempty"`
-	Defaults          *SessionDefaultsOverride `json:"defaults,omitempty"`
-	InvocationBudget  *ExecutionBudget         `json:"invocationBudget,omitempty"`
+	Text                 string                   `json:"text,omitempty"`
+	Attachments          []Attachment             `json:"attachments,omitempty"`
+	AttachmentReferences []AttachmentReference    `json:"attachmentReferences,omitempty"`
+	Metadata             jsonutil.CanonicalValue  `json:"metadata,omitempty"`
+	Defaults             *SessionDefaultsOverride `json:"defaults,omitempty"`
+	InvocationBudget     *ExecutionBudget         `json:"invocationBudget,omitempty"`
+
+	// Runtime allocates these before source capture. They are not command
+	// fields and are never exposed through the transport contract.
+	MessageID        ActivityID `json:"-"`
+	MessageCreatedAt time.Time  `json:"-"`
 }
 
 // UserMessageSkillTemplatePreparationRequest renders a selected Skill with

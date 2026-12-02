@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/backgroundutil"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	"github.com/flexigpt/flexigpt-app/internal/uuidutil"
@@ -519,10 +520,16 @@ func (r *Runtime) SubmitMessage(ctx context.Context, command SubmitMessageComman
 		return receipt, nil
 	}
 
+	input := command.Input
+	input.MessageID, input.MessageCreatedAt = r.allocateAttachmentMessageIdentity()
 	admittedAttachments, admitErr := r.admitMessageAttachments(
 		ctx,
-		command.SessionID,
-		command.Input.AttachmentSources,
+		attachmentStorageOwner(
+			command.SessionID,
+			input.MessageID,
+			input.MessageCreatedAt,
+		),
+		input.AttachmentReferences,
 	)
 	if admitErr != nil {
 		return &CommandReceipt{
@@ -552,12 +559,11 @@ func (r *Runtime) SubmitMessage(ctx context.Context, command SubmitMessageComman
 		return receipt, nil
 	}
 
-	input := command.Input
 	input.Attachments = appendMessageAttachments(
 		input.Attachments,
 		admittedAttachments,
 	)
-	input.AttachmentSources = nil
+	input.AttachmentReferences = nil
 	resolvedDefaults, defaultsErr := resolveSessionInvocationDefaults(
 		session.Defaults,
 		input.Defaults,
@@ -1458,10 +1464,10 @@ func (r *Runtime) persistSessionTombstoneLocked(
 
 func (r *Runtime) admitMessageAttachments(
 	ctx context.Context,
-	sessionID SessionID,
-	sources []AttachmentSource,
+	owner attachmentRuntime.AttachmentStorageOwner,
+	references []attachmentRuntime.AttachmentReference,
 ) ([]Attachment, error) {
-	if len(sources) == 0 {
+	if len(references) == 0 {
 		return nil, nil
 	}
 	if r == nil || r.deps.Attachments == nil {
@@ -1471,8 +1477,11 @@ func (r *Runtime) admitMessageAttachments(
 	return r.deps.Attachments.AdmitAttachments(
 		ctx,
 		AttachmentAdmissionRequest{
-			SessionID: sessionID,
-			Sources:   append([]AttachmentSource(nil), sources...),
+			Owner: owner,
+			References: append(
+				[]attachmentRuntime.AttachmentReference(nil),
+				references...,
+			),
 		},
 	)
 }

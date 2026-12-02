@@ -172,15 +172,6 @@ func (panicTestAppExecutor) ValidateAppContext(
 	)
 }
 
-type panicTestAttachmentPreparer struct{}
-
-func (panicTestAttachmentPreparer) PrepareAttachments(
-	_ context.Context,
-	references []AttachmentReference,
-) ([]AttachmentReference, error) {
-	return references, nil
-}
-
 type panicTestCheckpointSink struct{}
 
 func (panicTestCheckpointSink) HandleCheckpoint(
@@ -417,7 +408,6 @@ func newPanicTestRuntime(
 		Templates:   panicTestSkillController{},
 		Skills:      panicTestSkillController{},
 		Apps:        panicTestAppExecutor{},
-		Attachments: panicTestAttachmentPreparer{},
 		Checkpoints: panicTestCheckpointSink{},
 		Diagnostics: panicTestDiagnosticSink{},
 	})

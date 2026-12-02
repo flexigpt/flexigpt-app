@@ -14,7 +14,7 @@ type DerivedIndexError struct {
 }
 
 func (e *DerivedIndexError) Error() string {
-	return "Session Store v3 derived index update failed: " + e.Cause.Error()
+	return "session store derived index update failed: " + e.Cause.Error()
 }
 
 func (e *DerivedIndexError) Unwrap() error           { return e.Cause }

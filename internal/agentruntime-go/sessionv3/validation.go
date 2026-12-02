@@ -551,72 +551,6 @@ func (a Activity) Validate() error {
 	return nil
 }
 
-func (a Attachment) Validate() error {
-	switch a.Kind {
-	case AttachmentKindText:
-		if a.Text == "" {
-			return errors.New("text attachment has no content")
-		}
-	case AttachmentKindImage, AttachmentKindFile:
-		if a.Base64Data == "" && a.URL == "" {
-			return errors.New("binary attachment has no content")
-		}
-	case AttachmentKindURL:
-		if a.URL == "" {
-			return errors.New("url attachment has no url")
-		}
-	default:
-		return fmt.Errorf("unsupported attachment kind %q", a.Kind)
-	}
-	if strings.ContainsRune(a.Label, 0) ||
-		strings.ContainsRune(a.URL, 0) ||
-		strings.ContainsRune(a.SourceURL, 0) {
-		return errors.New("attachment contains nul")
-	}
-	return nil
-}
-
-func (s AttachmentSource) Validate() error {
-	switch s.Kind {
-	case AttachmentSourceKindFile:
-		if strings.TrimSpace(s.Path) == "" || s.URL != "" {
-			return errors.New("file attachment source is invalid")
-		}
-
-	case AttachmentSourceKindDirectory:
-		if strings.TrimSpace(s.Path) == "" || s.URL != "" {
-			return errors.New("directory attachment source is invalid")
-		}
-
-	case AttachmentSourceKindURL:
-		if strings.TrimSpace(s.URL) == "" || s.Path != "" {
-			return errors.New("url attachment source is invalid")
-		}
-
-	default:
-		return fmt.Errorf("unsupported attachment source kind %q", s.Kind)
-	}
-
-	switch s.Mode {
-	case "",
-		AttachmentSourceModeAuto,
-		AttachmentSourceModeText,
-		AttachmentSourceModeFile,
-		AttachmentSourceModeImage,
-		AttachmentSourceModePage,
-		AttachmentSourceModeLink:
-	default:
-		return fmt.Errorf("unsupported attachment source mode %q", s.Mode)
-	}
-
-	if strings.ContainsRune(s.Label, 0) ||
-		strings.ContainsRune(s.Path, 0) ||
-		strings.ContainsRune(s.URL, 0) {
-		return errors.New("attachment source contains nul")
-	}
-	return nil
-}
-
 func (m MessageInput) Validate() error {
 	if !m.Metadata.Valid() {
 		return errors.New("message metadata is invalid")
@@ -631,11 +565,11 @@ func (m MessageInput) Validate() error {
 			return fmt.Errorf("message attachment %d: %w", index, err)
 		}
 	}
-	if len(m.AttachmentSources) > maximumMessageAttachmentSources {
+	if len(m.AttachmentReferences) > maximumMessageAttachmentSources {
 		return errors.New("message attachment source count exceeds the limit")
 	}
-	for index := range m.AttachmentSources {
-		if err := m.AttachmentSources[index].Validate(); err != nil {
+	for index := range m.AttachmentReferences {
+		if err := m.AttachmentReferences[index].Validate(); err != nil {
 			return fmt.Errorf("message attachment source %d: %w", index, err)
 		}
 	}

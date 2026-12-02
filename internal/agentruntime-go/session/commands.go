@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/flexigpt/flexigpt-app/internal/backgroundutil"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
@@ -633,6 +634,10 @@ func (r *Runtime) StartRun(
 	}
 	plannedOperationID := OperationID(r.newID())
 	plannedMessageID := r.newID()
+	plannedMessageCreatedAt := r.now()
+	preparedInput := cloneJSON(command.Input)
+	preparedInput.MessageID = plannedMessageID
+	preparedInput.MessageCreatedAt = plannedMessageCreatedAt
 	transcriptBeforePreparation := cloneJSON(sessionValue.Transcript)
 	sessionRevisionBeforePreparation := sessionValue.Revision
 
@@ -641,7 +646,7 @@ func (r *Runtime) StartRun(
 		ctx,
 		command.SessionID,
 		effectiveConfiguration,
-		command.Input,
+		preparedInput,
 		plannedOperationID,
 		persistConfiguration,
 	)
@@ -873,18 +878,27 @@ func (r *Runtime) UpdateContinuationInput(
 	sessionRevisionBeforePreparation := sessionValue.Revision
 	runRevisionBeforePreparation := run.Revision
 	continuationRevisionBeforePreparation := run.Continuation.Revision
+	plannedMessageID := run.Continuation.MessageID
+	plannedMessageCreatedAt := run.Continuation.MessageCreatedAt
+	if plannedMessageID == "" {
+		plannedMessageID = r.newID()
+		plannedMessageCreatedAt = r.now()
+	}
+	preparedInput := UserInput{
+		MessageID:        plannedMessageID,
+		MessageCreatedAt: plannedMessageCreatedAt,
+		Text:             command.Input.Text,
+		Attachments:      command.Input.Attachments,
+		MCPAppContext:    command.Input.MCPAppContext,
+		Metadata:         command.Input.Metadata,
+	}
 
 	r.mu.Unlock()
 	prepared, preparationErr := r.prepareSubmission(
 		ctx,
 		command.SessionID,
 		effectiveConfiguration,
-		UserInput{
-			Text:          command.Input.Text,
-			Attachments:   command.Input.Attachments,
-			MCPAppContext: command.Input.MCPAppContext,
-			Metadata:      command.Input.Metadata,
-		},
+		preparedInput,
 		"",
 		false,
 	)
@@ -955,6 +969,8 @@ func (r *Runtime) UpdateContinuationInput(
 	input.Attachments = prepared.Input.Attachments
 	input.MCPAppContext = prepared.Input.MCPAppContext
 	input.Metadata = cloneRaw(prepared.Input.Metadata)
+	input.MessageID = prepared.Input.MessageID
+	input.MessageCreatedAt = prepared.Input.MessageCreatedAt
 	if command.Input.Configuration != nil {
 		input.Configuration = &prepared.Configuration
 	}
@@ -2291,6 +2307,7 @@ func (r *Runtime) EditAndResend(
 		runID       RunID
 		operationID OperationID
 		messageID   string
+		input       UserInput
 	}
 
 	// Do not hold the coordinator lock while attachment/model/tool/MCP
@@ -2332,6 +2349,9 @@ func (r *Runtime) EditAndResend(
 			}
 			snapshot.operationID = OperationID(r.newID())
 			snapshot.messageID = r.newID()
+			snapshot.input = cloneJSON(command.Input)
+			snapshot.input.MessageID = snapshot.messageID
+			snapshot.input.MessageCreatedAt = r.now()
 			snapshot.persistConf = command.Configuration != nil
 			snapshot.toolResults, snapshot.carryErr = carryForwardToolResults(
 				sessionValue.Transcript[index].ToolResults,
@@ -2354,7 +2374,7 @@ func (r *Runtime) EditAndResend(
 			ctx,
 			command.SessionID,
 			snapshot.config,
-			command.Input,
+			snapshot.input,
 			snapshot.operationID,
 			snapshot.persistConf,
 		)
@@ -3065,7 +3085,14 @@ func (r *Runtime) beginContinuationModelLocked(
 	previousSession := cloneJSON(*sessionValue)
 	previousRun := cloneJSON(*run)
 	previousEffects := *effects
-
+	messageID := staged.MessageID
+	if messageID == "" {
+		messageID = r.newID()
+	}
+	messageCreatedAt := staged.MessageCreatedAt
+	if messageCreatedAt.IsZero() {
+		messageCreatedAt = r.now()
+	}
 	var operationConfiguration *SessionConfiguration
 	if staged.Configuration != nil {
 		value := cloneJSON(*staged.Configuration)
@@ -3073,8 +3100,8 @@ func (r *Runtime) beginContinuationModelLocked(
 	}
 
 	inputMessage := TranscriptMessage{
-		ID:            r.newID(),
-		CreatedAt:     r.now(),
+		ID:            messageID,
+		CreatedAt:     messageCreatedAt,
 		Role:          MessageRoleUser,
 		Status:        "continuation",
 		Text:          staged.Text,
@@ -3088,6 +3115,8 @@ func (r *Runtime) beginContinuationModelLocked(
 	if hasNewRevision {
 		run.Continuation.ConsumedRevision = staged.Revision
 	}
+	run.Continuation.MessageID = ""
+	run.Continuation.MessageCreatedAt = time.Time{}
 	run.ContinuationRequested = false
 
 	work, err := r.startModelOperationLocked(

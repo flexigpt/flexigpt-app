@@ -357,8 +357,15 @@ func decodeStoreDocumentJSON(raw []byte) (sessionDocument, error) {
 }
 
 func validateStoreSessionID(id sessionv3Runtime.SessionID) error {
-	if err := uuidutil.ValidateUUIDv7(string(id)); err != nil {
-		return fmt.Errorf("%w: invalid Session ID: %w", ErrInvalidDocument, err)
+	return validateStoreSessionIDText(string(id))
+}
+
+// validateStoreSessionIDText is shared by V2 compatibility persistence and
+// Session V3 documents. It prevents the V2 facade from importing V3 runtime
+// types only to validate an opaque UUIDv7 identity.
+func validateStoreSessionIDText(id string) error {
+	if err := uuidutil.ValidateUUIDv7(id); err != nil {
+		return fmt.Errorf("%w: invalid session id: %w", ErrInvalidDocument, err)
 	}
 	return nil
 }
@@ -374,17 +381,17 @@ func validateStoreDocument(doc sessionDocument) error {
 	switch doc.Kind {
 	case sessionDocumentKindSession:
 		if doc.Session == nil || doc.DeletedAt != nil {
-			return fmt.Errorf("%w: malformed live Session document", ErrInvalidDocument)
+			return fmt.Errorf("%w: malformed live session document", ErrInvalidDocument)
 		}
 		if doc.Session.ID != doc.SessionID {
-			return fmt.Errorf("%w: Session document identity mismatch", ErrInvalidDocument)
+			return fmt.Errorf("%w: session document identity mismatch", ErrInvalidDocument)
 		}
 		if err := doc.Session.Validate(); err != nil {
 			return fmt.Errorf("%w: %w", ErrInvalidDocument, err)
 		}
 	case sessionDocumentKindDeleted:
 		if doc.Session != nil || doc.DeletedAt == nil || doc.DeletedAt.IsZero() {
-			return fmt.Errorf("%w: malformed Session tombstone", ErrInvalidDocument)
+			return fmt.Errorf("%w: malformed session tombstone", ErrInvalidDocument)
 		}
 	default:
 		return fmt.Errorf("%w: unsupported document kind %q", ErrInvalidDocument, doc.Kind)

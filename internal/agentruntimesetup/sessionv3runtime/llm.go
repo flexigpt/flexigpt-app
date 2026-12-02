@@ -124,6 +124,7 @@ func (b *Binder) bindLLM(
 	}
 
 	inputs, err := b.buildInputs(
+		ctx,
 		req,
 		plan.defaults,
 		plan.context,

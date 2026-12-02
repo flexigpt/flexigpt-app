@@ -255,19 +255,33 @@ func ensureAppPrivateDirectory(location string) error {
 }
 
 func (a *App) initManagers() {
-	err := InitSessionStoreWrapper(
+	sessionV3Store, err := sessionstorev3.New(a.sessionsV3DirPath)
+	if err != nil {
+		slog.Error(
+			"couldn't initialize canonical session store",
+			"directory", a.sessionsV3DirPath,
+			"error", err,
+		)
+		panic(
+			"failed to initialize managers: canonical session store initialization failed\n" +
+				err.Error(),
+		)
+	}
+
+	err = InitSessionStoreWrapper(
 		a.sessionStoreAPI,
-		a.sessionsDirPath,
+		sessionV3Store.V2Compatibility(),
 	)
 	if err != nil {
 		slog.Error(
-			"couldn't initialize session store",
-			"directory", a.sessionsDirPath,
+			"couldn't initialize v2 session compatibility store",
+			"directory", a.sessionsV3DirPath,
 			"error", err,
 		)
-		panic("failed to initialize managers: session store initialization failed\n" + err.Error())
+		_ = sessionV3Store.Close()
+		panic("failed to initialize managers: v2 session compatibility store initialization failed\n" + err.Error())
 	}
-	slog.Info("session store initialized", "directory", a.sessionsDirPath)
+	slog.Info("canonical session store initialized", "directory", a.sessionsV3DirPath)
 
 	artifactSetup, err := artifactsetup.OpenArtifactStore(
 		context.Background(),
@@ -693,6 +707,7 @@ func (a *App) initManagers() {
 		a.sessionRuntimeAPI,
 		a.sessionStoreAPI.store,
 		a.sessionStoreAPI.store,
+		sessionV3Store,
 		a.completionAPI,
 		modelRuntime,
 		artifactComposition.Artifacts,
@@ -745,14 +760,6 @@ func (a *App) initManagers() {
 		)
 	}
 
-	sessionV3Store, err := sessionstorev3.New(a.sessionsV3DirPath)
-	if err != nil {
-		panic(
-			"failed to initialize managers: Session v3 store initialization failed\n" +
-				err.Error(),
-		)
-	}
-
 	if err := InitComposedSessionV3Runtime(
 		a.ctx,
 		a.sessionV3RuntimeAPI,
@@ -798,11 +805,11 @@ func (a *App) closeManagers() {
 	}
 	// Perform any teardown here.
 	// Stop background goroutines + flushes for stores that need it.
-	if a.sessionV3RuntimeAPI != nil {
-		a.sessionV3RuntimeAPI.close()
-	}
 	if a.sessionRuntimeAPI != nil {
 		a.sessionRuntimeAPI.close()
+	}
+	if a.sessionV3RuntimeAPI != nil {
+		a.sessionV3RuntimeAPI.close()
 	}
 	if a.sessionStoreAPI != nil {
 		a.sessionStoreAPI.close()

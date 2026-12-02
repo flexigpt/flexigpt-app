@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/backgroundutil"
 	"github.com/flexigpt/flexigpt-app/internal/clockutil"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
@@ -944,8 +945,17 @@ func (r *Runtime) prepareSubmission(
 	operationID OperationID,
 	persistConfiguration bool,
 ) (PreparedSubmission, error) {
+	messageID := input.MessageID
+	messageCreatedAt := input.MessageCreatedAt
 	input = cloneJSON(input)
-	attachments, err := r.prepareAttachments(ctx, input.Attachments)
+	input.MessageID = messageID
+	input.MessageCreatedAt = messageCreatedAt
+
+	attachments, err := r.prepareAttachments(
+		ctx,
+		attachmentStorageOwner(sessionID, messageID, messageCreatedAt),
+		input.Attachments,
+	)
 	if err != nil {
 		return PreparedSubmission{}, err
 	}
@@ -974,6 +984,7 @@ func (r *Runtime) prepareSubmission(
 
 func (r *Runtime) prepareAttachments(
 	ctx context.Context,
+	owner attachmentRuntime.AttachmentStorageOwner,
 	references []AttachmentReference,
 ) ([]AttachmentReference, error) {
 	if len(references) == 0 {
@@ -981,12 +992,26 @@ func (r *Runtime) prepareAttachments(
 	}
 	values, err := r.deps.Attachments.PrepareAttachments(
 		ctx,
+		owner,
 		cloneJSON(references),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("prepare attachments: %w", err)
 	}
 	return values, nil
+}
+
+func attachmentStorageOwner(
+	sessionID SessionID,
+	messageID string,
+	createdAt time.Time,
+) attachmentRuntime.AttachmentStorageOwner {
+	return attachmentRuntime.AttachmentStorageOwner{
+		Namespace: "session",
+		ParentID:  string(sessionID),
+		ItemID:    messageID,
+		CreatedAt: createdAt.UTC(),
+	}
 }
 
 func normalizeRunLimits(input *RunLimits) (RunLimits, error) {

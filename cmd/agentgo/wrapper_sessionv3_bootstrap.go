@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	inferenceRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/inference"
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
@@ -173,18 +174,19 @@ func InitComposedSessionV3Runtime(
 	}
 	base, err := sessionv3runtime.New(
 		sessionv3runtime.Dependencies{
-			Artifacts:     params.Artifacts,
-			Providers:     params.Providers,
-			Models:        params.Models,
-			Agents:        params.Agents,
-			Workspaces:    params.Workspaces,
-			Texts:         params.Texts,
-			Tools:         params.Tools,
-			ToolCaller:    params.ToolCaller,
-			SkillResolver: params.SkillResolver,
-			SkillRuntime:  params.SkillRuntime,
-			MCPRuntime:    params.MCPRuntime,
-			MCPBridge:     params.MCPBridge,
+			Artifacts:       params.Artifacts,
+			Providers:       params.Providers,
+			AttachmentStore: attachmentRuntime.SnapshotStore(store),
+			Models:          params.Models,
+			Agents:          params.Agents,
+			Workspaces:      params.Workspaces,
+			Texts:           params.Texts,
+			Tools:           params.Tools,
+			ToolCaller:      params.ToolCaller,
+			SkillResolver:   params.SkillResolver,
+			SkillRuntime:    params.SkillRuntime,
+			MCPRuntime:      params.MCPRuntime,
+			MCPBridge:       params.MCPBridge,
 		},
 	)
 	if err != nil {

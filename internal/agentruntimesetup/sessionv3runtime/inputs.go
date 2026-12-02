@@ -1,11 +1,13 @@
 package sessionv3runtime
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
+	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/sessionv3"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/attachmentruntime"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
@@ -24,6 +26,7 @@ const (
 )
 
 func (b *Binder) buildInputs(
+	ctx context.Context,
 	req sessionv3Runtime.WorkDispatchRequest,
 	defaults sessionv3Runtime.SessionDefaults,
 	injectedContext []string,
@@ -56,10 +59,16 @@ func (b *Binder) buildInputs(
 	inputs := make([]inferenceSpec.InputUnion, 0, len(activities))
 	emittedToolResults := make(map[sessionv3Runtime.WorkItemID]struct{})
 	appendActivity := func(activity sessionv3Runtime.Activity) error {
-		value, inputErr := durableActivityInputs(req.Session, execution, activity)
+		value, inputErr := b.durableActivityInputs(
+			ctx,
+			req.Session,
+			execution,
+			activity,
+		)
 		if inputErr != nil {
 			return inputErr
 		}
+
 		inputs = append(inputs, value...)
 		for _, item := range completedToolResultItemsForAssistant(
 			req.Session,
@@ -465,7 +474,8 @@ func durableActivityContext(
 	return nil, nil
 }
 
-func durableActivityInputs(
+func (b *Binder) durableActivityInputs(
+	ctx context.Context,
 	session sessionv3Runtime.Session,
 	execution sessionv3Runtime.Execution,
 	activity sessionv3Runtime.Activity,
@@ -484,7 +494,11 @@ func durableActivityInputs(
 	}
 
 	output := make([]inferenceSpec.InputUnion, 0, 1)
-	output = append(output, activityToInput(activity))
+	input, err := b.activityToInput(ctx, activity)
+	if err != nil {
+		return nil, err
+	}
+	output = append(output, input)
 	output = append(output, activityToolResultInputs(activity)...)
 	return output, nil
 }
@@ -564,7 +578,10 @@ func providerOutputAsInput(
 	}
 }
 
-func activityToInput(a sessionv3Runtime.Activity) inferenceSpec.InputUnion {
+func (b *Binder) activityToInput(
+	ctx context.Context,
+	a sessionv3Runtime.Activity,
+) (inferenceSpec.InputUnion, error) {
 	text := ""
 	if a.Message != nil {
 		text = a.Message.Text
@@ -580,9 +597,27 @@ func activityToInput(a sessionv3Runtime.Activity) inferenceSpec.InputUnion {
 		)
 	}
 	if a.Message != nil {
-		for _, att := range a.Message.Attachments {
-			if item, ok := attachmentruntime.ProviderContentItem(att); ok {
-				contents = append(contents, item)
+		if len(a.Message.Attachments) != 0 {
+			if b == nil || b.attachmentService == nil {
+				return inferenceSpec.InputUnion{}, errors.New(
+					"attachment snapshot runtime is unavailable",
+				)
+			}
+			blocks, err := b.attachmentService.MaterializeBlocks(
+				ctx,
+				a.Message.Attachments,
+				attachmentRuntime.MaterializeOptions{},
+			)
+			if err != nil {
+				return inferenceSpec.InputUnion{}, fmt.Errorf(
+					"materialize message attachments: %w",
+					err,
+				)
+			}
+			for _, block := range blocks {
+				if item, ok := attachmentruntime.ProviderContentItem(block); ok {
+					contents = append(contents, item)
+				}
 			}
 		}
 		for _, update := range a.Message.AppContext {
@@ -614,13 +649,13 @@ func activityToInput(a sessionv3Runtime.Activity) inferenceSpec.InputUnion {
 		return inferenceSpec.InputUnion{
 			Kind:          inferenceSpec.InputKindOutputMessage,
 			OutputMessage: message,
-		}
+		}, nil
 	}
 
 	return inferenceSpec.InputUnion{
 		Kind:         inferenceSpec.InputKindInputMessage,
 		InputMessage: message,
-	}
+	}, nil
 }
 
 func activityToolResultInputs(

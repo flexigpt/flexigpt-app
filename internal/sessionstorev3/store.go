@@ -27,6 +27,7 @@ const (
 	documentDirectory      = "documents"
 	indexDirectory         = "index"
 	ftsDirectory           = "fts"
+	legacyV2Directory      = "legacy-v2"
 	documentExtension      = ".session.json"
 	indexExtension         = ".session-index.json"
 	ftsExtension           = ".session-fts.json"
@@ -38,10 +39,14 @@ const (
 )
 
 var (
-	ErrStoreClosed       = errors.New("session Store v3 is closed")
-	ErrSessionNotFound   = errors.New("session Store v3 Session not found")
-	ErrExecutionNotFound = errors.New("session Store v3 Execution not found")
-	ErrInvalidDocument   = errors.New("invalid Session Store v3 document")
+	ErrStoreClosed       = errors.New("session store is closed")
+	ErrSessionNotFound   = errors.New("session store session not found")
+	ErrExecutionNotFound = errors.New("session store execution not found")
+	ErrRunNotFound       = errors.New("session store run not found")
+	ErrFTSDisabled       = errors.New("session store full-text search is disabled")
+	ErrUnsupportedStore  = errors.New("unsupported session store document")
+	ErrSessionRetired    = errors.New("session id was durably deleted")
+	ErrInvalidDocument   = errors.New("invalid session store document")
 )
 
 type Store struct {
@@ -50,6 +55,8 @@ type Store struct {
 	closed            bool
 	documents         *mapstore.MapDirectoryStore
 	index             *mapstore.MapDirectoryStore
+	attachments       *mapstore.MapDirectoryStore
+	v2Documents       *mapstore.MapDirectoryStore
 	fts               *ftsengine.Engine
 	ftsMu             sync.RWMutex
 	maintenanceCancel context.CancelFunc
@@ -59,10 +66,16 @@ type Store struct {
 
 func New(baseDir string) (*Store, error) {
 	if strings.TrimSpace(baseDir) == "" {
-		return nil, errors.New("session Store v3 directory is required")
+		return nil, errors.New("session store directory is required")
 	}
 	s := &Store{baseDir: filepath.Clean(baseDir)}
-	for _, dir := range []string{documentDirectory, indexDirectory, ftsDirectory} {
+	for _, dir := range []string{
+		documentDirectory,
+		indexDirectory,
+		ftsDirectory,
+		attachmentDirectory,
+		legacyV2Directory,
+	} {
 		if err := os.MkdirAll(filepath.Join(s.baseDir, dir), 0o700); err != nil {
 			return nil, err
 		}
@@ -106,10 +119,11 @@ func New(baseDir string) (*Store, error) {
 		return nil, err
 	}
 	s.documents = documents
-	indexStore, err := mapstore.NewMapDirectoryStore(
-		filepath.Join(s.baseDir, indexDirectory),
+
+	attachments, err := mapstore.NewMapDirectoryStore(
+		filepath.Join(s.baseDir, attachmentDirectory),
 		true,
-		partition,
+		AttachmentPartitionProvider{},
 		jsonencdec.JSONEncoderDecoder{},
 		mapstore.WithDirLogger(slog.Default()),
 	)
@@ -118,16 +132,48 @@ func New(baseDir string) (*Store, error) {
 		_ = engine.Close()
 		return nil, err
 	}
+	s.attachments = attachments
+
+	indexStore, err := mapstore.NewMapDirectoryStore(
+		filepath.Join(s.baseDir, indexDirectory),
+		true,
+		partition,
+		jsonencdec.JSONEncoderDecoder{},
+		mapstore.WithDirLogger(slog.Default()),
+	)
+	if err != nil {
+		_ = attachments.CloseAll()
+		_ = documents.CloseAll()
+		_ = engine.Close()
+		return nil, err
+	}
 	s.index = indexStore
+
+	v2Documents, err := mapstore.NewMapDirectoryStore(
+		filepath.Join(s.baseDir, legacyV2Directory),
+		true,
+		partition,
+		jsonencdec.JSONEncoderDecoder{},
+		mapstore.WithDirLogger(slog.Default()),
+	)
+	if err != nil {
+		_ = indexStore.CloseAll()
+		_ = attachments.CloseAll()
+		_ = documents.CloseAll()
+		_ = engine.Close()
+		return nil, err
+	}
+	s.v2Documents = v2Documents
+
 	if err := s.RebuildDerived(context.Background()); err != nil {
 		_ = s.Close()
 		return nil, err
 	}
 	maintenanceCtx, cancel := context.WithCancel(context.Background())
 	s.maintenanceCancel = cancel
-	backgroundutil.Launch(&s.maintenanceWG, "SessionStoreV3 FTS reconciliation", func() {
+	backgroundutil.Launch(&s.maintenanceWG, "SessionStore FTS reconciliation", func() {
 		if err := s.reconcileFTS(maintenanceCtx); err != nil {
-			slog.Error("sessionstorev3 FTS reconciliation failed", "error", err)
+			slog.Error("session store FTS reconciliation failed", "error", err)
 		}
 	}, nil)
 	return s, nil
@@ -160,6 +206,14 @@ func (s *Store) Close() error {
 	if s.index != nil {
 		result = errors.Join(result, s.index.CloseAll())
 		s.index = nil
+	}
+	if s.attachments != nil {
+		result = errors.Join(result, s.attachments.CloseAll())
+		s.attachments = nil
+	}
+	if s.v2Documents != nil {
+		result = errors.Join(result, s.v2Documents.CloseAll())
+		s.v2Documents = nil
 	}
 	s.ftsMu.Lock()
 	if s.fts != nil {
@@ -269,7 +323,7 @@ func (s *Store) HandleSessionTombstone(
 
 func (s *Store) Restore(ctx context.Context, restorer sessionv3Runtime.RuntimeRestorer) error {
 	if restorer == nil {
-		return errors.New("session Runtime v3 restorer is required")
+		return errors.New("session runtime restorer is required")
 	}
 	if err := s.lock(); err != nil {
 		return err
@@ -469,7 +523,7 @@ func (s *Store) SearchSessions(ctx context.Context, request SearchSessionsReques
 	}
 	defer s.mu.Unlock()
 	if s.fts == nil {
-		return SessionPage{}, errors.New("FTS is disabled")
+		return SessionPage{}, ErrFTSDisabled
 	}
 
 	s.ftsMu.RLock()
@@ -546,8 +600,8 @@ func (s *Store) scheduleDerivedRepairLocked() {
 	}
 	s.repairPending = true
 	backgroundutil.Launch(
-		nil,
-		"SessionStoreV3 derived index repair",
+		&s.maintenanceWG,
+		"SessionStore derived index repair",
 		func() {
 			s.mu.Lock()
 			defer s.mu.Unlock()
@@ -559,14 +613,14 @@ func (s *Store) scheduleDerivedRepairLocked() {
 			}
 			if err := s.rebuildDerivedLocked(context.Background()); err != nil {
 				slog.Error(
-					"sessionstorev3 derived index repair failed",
+					"session store derived index repair failed",
 					"error",
 					err,
 				)
 			}
 			if err := s.reconcileFTS(context.Background()); err != nil {
 				slog.Error(
-					"sessionstorev3 FTS reconciliation failed",
+					"session store FTS reconciliation failed",
 					"error", err,
 				)
 			}

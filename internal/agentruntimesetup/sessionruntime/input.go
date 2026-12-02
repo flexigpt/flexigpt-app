@@ -135,7 +135,7 @@ func (c *coordinator) messageInputs(
 	if includeAttachments &&
 		message.Role == sessionRuntime.MessageRoleUser &&
 		len(message.Attachments) != 0 {
-		attachments, err := c.attachments.Materialize(
+		blocks, err := c.attachments.ContentBlocks(
 			ctx,
 			message.Attachments,
 		)
@@ -143,7 +143,7 @@ func (c *coordinator) messageInputs(
 			return nil, err
 		}
 
-		items, err := contentItemsFromAttachments(ctx, attachments)
+		items, err := contentItemsFromBlocks(blocks)
 		if err != nil {
 			return nil, err
 		}
@@ -350,20 +350,9 @@ func appContextText(
 	}, "\n\n"), nil
 }
 
-func contentItemsFromAttachments(
-	ctx context.Context,
-	attachments []attachmentRuntime.Attachment,
+func contentItemsFromBlocks(
+	blocks []attachmentRuntime.ContentBlock,
 ) ([]inferenceSpec.InputOutputContentItemUnion, error) {
-	blocks, err := attachmentRuntime.BuildContentBlocks(
-		ctx,
-		attachments,
-		attachmentRuntime.WithOverrideOriginalContentBlock(false),
-		attachmentRuntime.WithOnlyTextKindContentBlock(false),
-	)
-	if err != nil {
-		return nil, err
-	}
-
 	items := make(
 		[]inferenceSpec.InputOutputContentItemUnion,
 		0,

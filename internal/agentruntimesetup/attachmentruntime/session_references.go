@@ -4,23 +4,24 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"time"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
-	"github.com/flexigpt/flexigpt-app/internal/llmtoolsutil"
-	"github.com/flexigpt/llmtools-go/fstool"
 )
 
 // ReferenceMaterializer bridges durable Session attachment references to the
 // attachment domain. Session owns durable references. Attachment owns file,
 // directory, and URL interpretation.
-type ReferenceMaterializer struct{}
+type ReferenceMaterializer struct {
+	runtime *attachmentRuntime.Runtime
+}
 
-func NewReferenceMaterializer() *ReferenceMaterializer {
-	return &ReferenceMaterializer{}
+func NewReferenceMaterializer(
+	runtime *attachmentRuntime.Runtime,
+) *ReferenceMaterializer {
+	return &ReferenceMaterializer{runtime: runtime}
 }
 
 func (m *ReferenceMaterializer) Materialize(
@@ -51,10 +52,11 @@ func (m *ReferenceMaterializer) Materialize(
 }
 
 // PrepareAttachments performs Session submission admission for attachment
-// references. It snapshots local files, expands directories once, validates
-// URLs, and stores durable references only.
+// references. It retains V2 references for wire compatibility and stores a
+// snapshot handle beside each reference.
 func (m *ReferenceMaterializer) PrepareAttachments(
 	ctx context.Context,
+	owner attachmentRuntime.AttachmentStorageOwner,
 	references []sessionRuntime.AttachmentReference,
 ) ([]sessionRuntime.AttachmentReference, error) {
 	if len(references) == 0 {
@@ -71,7 +73,7 @@ func (m *ReferenceMaterializer) PrepareAttachments(
 			return nil, err
 		}
 
-		reference, err := m.prepareReference(ctx, references[index])
+		inspection, err := m.runtime.Inspect(ctx, references[index])
 		if err != nil {
 			return nil, fmt.Errorf(
 				"prepare attachment %d: %w",
@@ -79,260 +81,75 @@ func (m *ReferenceMaterializer) PrepareAttachments(
 				err,
 			)
 		}
+		handle, err := m.runtime.Capture(
+			ctx,
+			owner,
+			inspection.Reference,
+			attachmentRuntime.CaptureOptions{
+				CaptureAllAvailable: true,
+			},
+		)
+		if err != nil {
+			return nil, fmt.Errorf("capture attachment %d: %w", index, err)
+		}
+		reference := inspection.Reference
+		reference.Handle = &handle
 		output = append(output, reference)
 	}
 	return output, nil
 }
 
-func (m *ReferenceMaterializer) prepareReference(
+// ContentBlocks materializes immutable snapshot handles during normal V2
+// replay. References without handles use the old source-backed behavior only
+// for transient compatibility with pre-snapshot V2 runtime state.
+func (m *ReferenceMaterializer) ContentBlocks(
 	ctx context.Context,
-	reference sessionRuntime.AttachmentReference,
-) (sessionRuntime.AttachmentReference, error) {
-	switch reference.Kind {
-	case sessionRuntime.AttachmentReferenceFile:
-		if reference.File == nil {
-			return sessionRuntime.AttachmentReference{}, errors.New(
-				"file attachment reference has no file reference",
-			)
-		}
-		return prepareLocalReference(ctx, reference, reference.File.Path)
+	references []sessionRuntime.AttachmentReference,
+) ([]attachmentRuntime.ContentBlock, error) {
+	if len(references) == 0 {
+		return nil, nil
+	}
+	if m == nil || m.runtime == nil {
+		return nil, errors.New("attachment snapshot runtime is unavailable")
+	}
 
-	case sessionRuntime.AttachmentReferenceImage:
-		if reference.Image == nil {
-			return sessionRuntime.AttachmentReference{}, errors.New(
-				"image attachment reference has no image reference",
-			)
-		}
-		return prepareLocalReference(ctx, reference, reference.Image.Path)
-
-	case sessionRuntime.AttachmentReferenceURL:
-		if reference.URL == nil {
-			return sessionRuntime.AttachmentReference{}, errors.New(
-				"URL attachment reference has no URL reference",
-			)
-		}
-
-		attachment, err := attachmentRuntime.BuildAttachmentForURLWithContext(
-			ctx,
-			reference.URL.URL,
-		)
-		if err != nil {
-			return sessionRuntime.AttachmentReference{}, err
-		}
-
-		output, err := attachmentReferenceFromAttachment(attachment)
-		if err != nil {
-			return sessionRuntime.AttachmentReference{}, err
-		}
-		copyAttachmentPresentation(&output, reference)
-		return output, nil
-
-	case sessionRuntime.AttachmentReferenceGeneric:
-		if reference.Generic == nil {
-			return sessionRuntime.AttachmentReference{}, errors.New(
-				"generic attachment reference has no handle",
-			)
-		}
-
-		generic := *reference.Generic
-		generic.Handle = strings.TrimSpace(generic.Handle)
-		if generic.Handle == "" {
-			return sessionRuntime.AttachmentReference{}, errors.New(
-				"generic attachment reference has an empty handle",
-			)
-		}
-		if strings.TrimSpace(generic.OriginalHandle) == "" {
-			generic.OriginalHandle = generic.Handle
-		}
-
-		reference.Generic = &generic
-		if strings.TrimSpace(reference.Mode) == "" {
-			reference.Mode = string(
-				attachmentRuntime.AttachmentContentBlockModeTextLink,
-			)
-		}
-		return reference, nil
-
-	case sessionRuntime.AttachmentReferenceDirectory:
-		if reference.Directory == nil {
-			return sessionRuntime.AttachmentReference{}, errors.New(
-				"directory attachment reference has no directory reference",
-			)
-		}
-
-		directory := *reference.Directory
-		directoryPath := strings.TrimSpace(directory.Path)
-		if directoryPath == "" {
-			return sessionRuntime.AttachmentReference{}, errors.New(
-				"directory attachment reference has an empty path",
-			)
-		}
-
-		walk, err := attachmentRuntime.WalkDirectoryWithFiles(
-			ctx,
-			directoryPath,
-			attachmentRuntime.DefaultDirectoryWalkMaxFiles,
-		)
-		if err != nil {
-			return sessionRuntime.AttachmentReference{}, err
-		}
-		if len(walk.Files) == 0 {
-			return sessionRuntime.AttachmentReference{}, fmt.Errorf(
-				"directory attachment %q contains no readable files",
-				walk.DirPath,
-			)
-		}
-
-		directory.Path = walk.DirPath
-		directory.OriginalPath = walk.DirPath
-		if strings.TrimSpace(directory.Name) == "" {
-			directory.Name = filepath.Base(walk.DirPath)
-		}
-
-		directory.Expanded = make(
-			[]sessionRuntime.AttachmentReference,
-			0,
-			len(walk.Files),
-		)
-		for index := range walk.Files {
-			attachment, err := attachmentRuntime.BuildAttachmentForFile(
+	output := make([]attachmentRuntime.ContentBlock, 0, len(references))
+	for index := range references {
+		reference := references[index]
+		if reference.Handle != nil {
+			handle := *reference.Handle
+			if strings.TrimSpace(reference.Mode) != "" {
+				handle.Mode = attachmentRuntime.AttachmentContentBlockMode(
+					reference.Mode,
+				)
+			}
+			blocks, err := m.runtime.MaterializeBlocks(
 				ctx,
-				&walk.Files[index],
+				[]attachmentRuntime.AttachmentHandle{handle},
+				attachmentRuntime.MaterializeOptions{},
 			)
 			if err != nil {
-				return sessionRuntime.AttachmentReference{}, fmt.Errorf(
-					"build directory child %q: %w",
-					walk.Files[index].Path,
+				return nil, fmt.Errorf(
+					"materialize attachment snapshot %d: %w",
+					index,
 					err,
 				)
 			}
-
-			ensureAttachmentSnapshot(attachment, walk.Files[index])
-			child, err := attachmentReferenceFromAttachment(attachment)
-			if err != nil {
-				return sessionRuntime.AttachmentReference{}, err
-			}
-			directory.Expanded = append(directory.Expanded, child)
+			output = append(output, blocks...)
+			continue
 		}
 
-		directory.ScannedFileCount = len(directory.Expanded)
-		directory.HasMore = walk.HasMore
-		reference.Directory = &directory
-		return reference, nil
-
-	default:
-		return sessionRuntime.AttachmentReference{}, fmt.Errorf(
-			"unsupported attachment reference kind %q",
-			reference.Kind,
-		)
+		values, err := m.materializeReference(reference)
+		if err != nil {
+			return nil, err
+		}
+		blocks, err := attachmentRuntime.BuildContentBlocks(ctx, values)
+		if err != nil {
+			return nil, err
+		}
+		output = append(output, blocks...)
 	}
-}
-
-func prepareLocalReference(
-	ctx context.Context,
-	reference sessionRuntime.AttachmentReference,
-	path string,
-) (sessionRuntime.AttachmentReference, error) {
-	path = strings.TrimSpace(path)
-	if path == "" {
-		return sessionRuntime.AttachmentReference{}, errors.New(
-			"local attachment reference has an empty path",
-		)
-	}
-
-	stat, err := llmtoolsutil.StatPath(
-		ctx,
-		fstool.StatPathArgs{Path: path},
-	)
-	if err != nil {
-		return sessionRuntime.AttachmentReference{}, err
-	}
-	if stat == nil ||
-		!stat.Exists ||
-		stat.IsDir ||
-		stat.ModTime == nil {
-		return sessionRuntime.AttachmentReference{}, fmt.Errorf(
-			"local attachment %q is not a readable regular file",
-			path,
-		)
-	}
-
-	pathInfo := attachmentRuntime.PathInfo{
-		Path:    stat.Path,
-		Name:    stat.Name,
-		Exists:  stat.Exists,
-		IsDir:   stat.IsDir,
-		Size:    stat.SizeBytes,
-		ModTime: cloneAttachmentTime(stat.ModTime),
-	}
-	attachment, err := attachmentRuntime.BuildAttachmentForFile(
-		ctx,
-		&pathInfo,
-	)
-	if err != nil {
-		return sessionRuntime.AttachmentReference{}, err
-	}
-
-	ensureAttachmentSnapshot(attachment, pathInfo)
-	output, err := attachmentReferenceFromAttachment(attachment)
-	if err != nil {
-		return sessionRuntime.AttachmentReference{}, err
-	}
-	copyAttachmentPresentation(&output, reference)
 	return output, nil
-}
-
-func copyAttachmentPresentation(
-	output *sessionRuntime.AttachmentReference,
-	input sessionRuntime.AttachmentReference,
-) {
-	if output == nil {
-		return
-	}
-
-	if strings.TrimSpace(input.Label) != "" {
-		output.Label = input.Label
-	}
-
-	requestedMode := strings.TrimSpace(input.Mode)
-	if attachmentReferenceAllowsMode(*output, requestedMode) {
-		output.Mode = requestedMode
-	}
-}
-
-func attachmentReferenceAllowsMode(
-	reference sessionRuntime.AttachmentReference,
-	mode string,
-) bool {
-	for _, available := range reference.AvailableModes {
-		if mode != "" && mode == available {
-			return true
-		}
-	}
-	return false
-}
-
-func ensureAttachmentSnapshot(
-	attachment *attachmentRuntime.Attachment,
-	info attachmentRuntime.PathInfo,
-) {
-	if attachment == nil || info.ModTime == nil {
-		return
-	}
-
-	if attachment.FileRef != nil &&
-		strings.TrimSpace(attachment.FileRef.OrigPath) == "" {
-		attachment.FileRef.OrigPath = info.Path
-		attachment.FileRef.OrigSize = info.Size
-		attachment.FileRef.OrigModTime = *info.ModTime
-	}
-
-	if attachment.ImageRef != nil &&
-		strings.TrimSpace(attachment.ImageRef.OrigPath) == "" {
-		attachment.ImageRef.OrigPath = info.Path
-		attachment.ImageRef.OrigSize = info.Size
-		attachment.ImageRef.OrigModTime = *info.ModTime
-	}
 }
 
 func (m *ReferenceMaterializer) materializeReference(
@@ -500,113 +317,6 @@ func (m *ReferenceMaterializer) materializeReference(
 	}
 }
 
-func attachmentReferenceFromAttachment(
-	attachment *attachmentRuntime.Attachment,
-) (sessionRuntime.AttachmentReference, error) {
-	if attachment == nil {
-		return sessionRuntime.AttachmentReference{}, errors.New(
-			"cannot persist a nil attachment",
-		)
-	}
-
-	output := sessionRuntime.AttachmentReference{
-		Label: attachment.Label,
-		Mode:  string(attachment.Mode),
-		AvailableModes: attachmentModeStrings(
-			attachment.AvailableContentBlockModes,
-		),
-	}
-
-	switch attachment.Kind {
-	case attachmentRuntime.AttachmentFile:
-		if attachment.FileRef == nil {
-			return sessionRuntime.AttachmentReference{}, errors.New(
-				"file attachment has no file reference",
-			)
-		}
-
-		ref := attachment.FileRef
-		output.Kind = sessionRuntime.AttachmentReferenceFile
-		output.File = &sessionRuntime.LocalAttachmentReference{
-			Path:         ref.Path,
-			OriginalPath: ref.OrigPath,
-			Name:         ref.Name,
-			Exists:       ref.Exists,
-			IsDirectory:  ref.IsDir,
-			Size:         ref.Size,
-			OriginalSize: ref.OrigSize,
-			ModifiedAt:   formatReferenceTime(ref.ModTime),
-			OriginalMod:  formatReferenceTimeValue(ref.OrigModTime),
-		}
-		return output, nil
-
-	case attachmentRuntime.AttachmentImage:
-		if attachment.ImageRef == nil {
-			return sessionRuntime.AttachmentReference{}, errors.New(
-				"image attachment has no image reference",
-			)
-		}
-
-		ref := attachment.ImageRef
-		output.Kind = sessionRuntime.AttachmentReferenceImage
-		output.Image = &sessionRuntime.LocalAttachmentReference{
-			Path:         ref.Path,
-			OriginalPath: ref.OrigPath,
-			Name:         ref.Name,
-			Exists:       ref.Exists,
-			IsDirectory:  ref.IsDir,
-			Size:         ref.Size,
-			OriginalSize: ref.OrigSize,
-			ModifiedAt:   formatReferenceTime(ref.ModTime),
-			OriginalMod:  formatReferenceTimeValue(ref.OrigModTime),
-			MIMEType:     string(ref.MIMEType),
-			Width:        ref.Width,
-			Height:       ref.Height,
-			Format:       ref.Format,
-		}
-		return output, nil
-
-	case attachmentRuntime.AttachmentURL:
-		if attachment.URLRef == nil {
-			return sessionRuntime.AttachmentReference{}, errors.New(
-				"URL attachment has no URL reference",
-			)
-		}
-
-		ref := attachment.URLRef
-		output.Kind = sessionRuntime.AttachmentReferenceURL
-		output.URL = &sessionRuntime.URLAttachmentReference{
-			URL:        ref.URL,
-			Normalized: ref.Normalized,
-			Original:   ref.OrigNormalized,
-		}
-		return output, nil
-
-	case attachmentRuntime.AttachmentDocIndex,
-		attachmentRuntime.AttachmentPR,
-		attachmentRuntime.AttachmentCommit:
-		if attachment.GenericRef == nil {
-			return sessionRuntime.AttachmentReference{}, errors.New(
-				"generic attachment has no generic reference",
-			)
-		}
-
-		ref := attachment.GenericRef
-		output.Kind = sessionRuntime.AttachmentReferenceGeneric
-		output.Generic = &sessionRuntime.GenericAttachmentReference{
-			Handle:         ref.Handle,
-			OriginalHandle: ref.OrigHandle,
-		}
-		return output, nil
-
-	default:
-		return sessionRuntime.AttachmentReference{}, fmt.Errorf(
-			"attachment kind %q cannot be persisted",
-			attachment.Kind,
-		)
-	}
-}
-
 func parseReferenceTime(value string) (*time.Time, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {
@@ -623,28 +333,6 @@ func parseReferenceTime(value string) (*time.Time, error) {
 	}
 	parsed = parsed.UTC()
 	return &parsed, nil
-}
-
-func cloneAttachmentTime(value *time.Time) *time.Time {
-	if value == nil {
-		return nil
-	}
-	copyValue := *value
-	return &copyValue
-}
-
-func formatReferenceTime(value *time.Time) string {
-	if value == nil {
-		return ""
-	}
-	return value.UTC().Format(time.RFC3339Nano)
-}
-
-func formatReferenceTimeValue(value time.Time) string {
-	if value.IsZero() {
-		return ""
-	}
-	return value.UTC().Format(time.RFC3339Nano)
 }
 
 func referenceMode(
@@ -677,22 +365,6 @@ func referenceModes(
 				output,
 				attachmentRuntime.AttachmentContentBlockMode(value),
 			)
-		}
-	}
-	return output
-}
-
-func attachmentModeStrings(
-	values []attachmentRuntime.AttachmentContentBlockMode,
-) []string {
-	if len(values) == 0 {
-		return nil
-	}
-
-	output := make([]string, 0, len(values))
-	for _, value := range values {
-		if value != "" {
-			output = append(output, string(value))
 		}
 	}
 	return output

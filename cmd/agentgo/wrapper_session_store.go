@@ -3,35 +3,25 @@ package main
 import (
 	"context"
 	"errors"
-	"log/slog"
 
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
-	"github.com/flexigpt/flexigpt-app/internal/sessionstore"
+	"github.com/flexigpt/flexigpt-app/internal/sessionstorev3"
 )
 
 type SessionStoreWrapper struct {
-	store *sessionstore.Store
+	store *sessionstorev3.V2Compatibility
 }
 
 func InitSessionStoreWrapper(
 	wrapper *SessionStoreWrapper,
-	baseDir string,
+	store *sessionstorev3.V2Compatibility,
 ) error {
-	if wrapper == nil {
+	if wrapper == nil || store == nil {
 		return errors.New("session store wrapper is required")
 	}
 	if wrapper.store != nil {
 		return errors.New("session store wrapper is already initialized")
 	}
-
-	store, err := sessionstore.New(
-		baseDir,
-		sessionstore.WithFTS(true),
-	)
-	if err != nil {
-		return err
-	}
-
 	wrapper.store = store
 	return nil
 }
@@ -42,7 +32,7 @@ func (w *SessionStoreWrapper) ReadSession(
 ) (sessionRuntime.Session, error) {
 	return withSessionStore(
 		w,
-		func(store *sessionstore.Store) (sessionRuntime.Session, error) {
+		func(store *sessionstorev3.V2Compatibility) (sessionRuntime.Session, error) {
 			return store.ReadSession(
 				context.Background(),
 				sessionID,
@@ -55,11 +45,11 @@ func (w *SessionStoreWrapper) ReadSession(
 func (w *SessionStoreWrapper) ReadSessionConversation(
 	sessionID sessionRuntime.SessionID,
 	forceFetch bool,
-) (sessionstore.ConversationProjection, error) {
+) (sessionstorev3.V2ConversationProjection, error) {
 	return withSessionStore(
 		w,
-		func(store *sessionstore.Store) (
-			sessionstore.ConversationProjection,
+		func(store *sessionstorev3.V2Compatibility) (
+			sessionstorev3.V2ConversationProjection,
 			error,
 		) {
 			return store.ReadConversation(
@@ -72,22 +62,22 @@ func (w *SessionStoreWrapper) ReadSessionConversation(
 }
 
 func (w *SessionStoreWrapper) ListSessions(
-	request sessionstore.ListSessionsRequest,
-) (sessionstore.SessionPage, error) {
+	request sessionstorev3.V2ListSessionsRequest,
+) (sessionstorev3.V2SessionPage, error) {
 	return withSessionStore(
 		w,
-		func(store *sessionstore.Store) (sessionstore.SessionPage, error) {
+		func(store *sessionstorev3.V2Compatibility) (sessionstorev3.V2SessionPage, error) {
 			return store.ListSessions(context.Background(), request)
 		},
 	)
 }
 
 func (w *SessionStoreWrapper) SearchSessions(
-	request sessionstore.SearchSessionsRequest,
-) (sessionstore.SessionPage, error) {
+	request sessionstorev3.V2SearchSessionsRequest,
+) (sessionstorev3.V2SessionPage, error) {
 	return withSessionStore(
 		w,
-		func(store *sessionstore.Store) (sessionstore.SessionPage, error) {
+		func(store *sessionstorev3.V2Compatibility) (sessionstorev3.V2SessionPage, error) {
 			return store.SearchSessions(context.Background(), request)
 		},
 	)
@@ -100,7 +90,7 @@ func (w *SessionStoreWrapper) ReadSessionRun(
 ) (sessionRuntime.RunSnapshot, error) {
 	return withSessionStore(
 		w,
-		func(store *sessionstore.Store) (
+		func(store *sessionstorev3.V2Compatibility) (
 			sessionRuntime.RunSnapshot,
 			error,
 		) {
@@ -115,11 +105,11 @@ func (w *SessionStoreWrapper) ReadSessionRun(
 }
 
 func (w *SessionStoreWrapper) ListSessionRuns(
-	request sessionstore.ListSessionRunsRequest,
-) ([]sessionstore.RunListItem, error) {
+	request sessionstorev3.V2ListSessionRunsRequest,
+) ([]sessionstorev3.V2RunListItem, error) {
 	return withSessionStore(
 		w,
-		func(store *sessionstore.Store) ([]sessionstore.RunListItem, error) {
+		func(store *sessionstorev3.V2Compatibility) ([]sessionstorev3.V2RunListItem, error) {
 			return store.ListSessionRuns(context.Background(), request)
 		},
 	)
@@ -133,7 +123,7 @@ func (w *SessionStoreWrapper) ExportSession(
 ) (string, error) {
 	return withSessionStore(
 		w,
-		func(store *sessionstore.Store) (string, error) {
+		func(store *sessionstorev3.V2Compatibility) (string, error) {
 			raw, err := store.ExportSession(
 				context.Background(),
 				sessionID,
@@ -148,12 +138,12 @@ func (w *SessionStoreWrapper) ExportSession(
 
 func withSessionStore[T any](
 	wrapper *SessionStoreWrapper,
-	callback func(*sessionstore.Store) (T, error),
+	callback func(*sessionstorev3.V2Compatibility) (T, error),
 ) (T, error) {
 	return withRecoveryResp(func() (T, error) {
 		if wrapper == nil || wrapper.store == nil {
 			var zero T
-			return zero, sessionstore.ErrStoreClosed
+			return zero, sessionstorev3.ErrStoreClosed
 		}
 		return callback(wrapper.store)
 	})
@@ -162,10 +152,6 @@ func withSessionStore[T any](
 func (w *SessionStoreWrapper) close() {
 	if w == nil || w.store == nil {
 		return
-	}
-
-	if err := w.store.Close(); err != nil {
-		slog.Error("close session store", "error", err)
 	}
 	w.store = nil
 }

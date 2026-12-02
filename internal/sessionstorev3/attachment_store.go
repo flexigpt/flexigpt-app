@@ -1,0 +1,458 @@
+package sessionstorev3
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
+	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/sessionv3"
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
+	"github.com/flexigpt/flexigpt-app/internal/uuidutil"
+	"github.com/flexigpt/mapstore-go"
+	"github.com/flexigpt/mapstore-go/jsonencdec"
+)
+
+const (
+	attachmentDirectory = "attachments"
+	attachmentExtension = ".attachment.json"
+	attachmentSeparator = "--"
+	attachmentIDPartSep = "~"
+)
+
+type attachmentSnapshotRecord struct {
+	SchemaVersion string                                   `json:"schemaVersion"`
+	Owner         attachmentRuntime.AttachmentStorageOwner `json:"owner"`
+	Handle        attachmentRuntime.AttachmentHandle       `json:"handle"`
+	Snapshot      attachmentRuntime.AttachmentSnapshot     `json:"snapshot"`
+}
+
+// AttachmentPartitionProvider maps an encoded attachment instance identity to:
+//
+//	<month>/<session-id>/<message-id>
+//
+// AttachmentHandle contains the opaque attachment ID, so LoadSnapshot can
+// deterministically reconstruct this same mapstore file key without a second
+// attachment index collection.
+type AttachmentPartitionProvider struct{}
+
+// GetPartitionDir implements mapstore.PartitionProvider. It returns a
+// relative directory below attachments/.
+func (AttachmentPartitionProvider) GetPartitionDir(
+	key mapstore.FileKey,
+) (string, error) {
+	parts, err := attachmentLocatorFromFileName(key.FileName)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(parts.month, parts.parentID, parts.itemID), nil
+}
+
+// ListPartitions returns every message-level attachment partition. Mapstore
+// calls this method to enumerate files during listing and cache rebuilds.
+//
+// The standard MonthPartitionProvider lists one directory level. Attachment
+// records deliberately use three levels: month, session, and message. This
+// provider therefore enumerates leaf partitions itself.
+func (AttachmentPartitionProvider) ListPartitions(
+	baseDir string,
+	sortOrder string,
+	pageToken string,
+	pageSize int,
+) (partitions []string, nextPageToken string, err error) {
+	partitions, err = attachmentPartitionDirectories(baseDir)
+	if err != nil {
+		return nil, "", err
+	}
+
+	switch strings.ToLower(sortOrder) {
+	case mapstore.SortOrderAscending:
+		sort.Strings(partitions)
+	case mapstore.SortOrderDescending:
+		sort.Sort(sort.Reverse(sort.StringSlice(partitions)))
+	default:
+		return nil, "", fmt.Errorf(
+			"invalid attachment partition sort order %q",
+			sortOrder,
+		)
+	}
+
+	if pageSize < 1 {
+		return nil, "", errors.New(
+			"attachment partition page size must be positive",
+		)
+	}
+
+	start := 0
+	if pageToken != "" {
+		raw, err := base64.StdEncoding.DecodeString(pageToken)
+		if err != nil {
+			return nil, "", fmt.Errorf(
+				"decode attachment partition page token: %w",
+				err,
+			)
+		}
+		if err := json.Unmarshal(raw, &start); err != nil {
+			return nil, "", fmt.Errorf(
+				"decode attachment partition cursor: %w",
+				err,
+			)
+		}
+		if start < 0 || start > len(partitions) {
+			return nil, "", errors.New(
+				"attachment partition cursor is outside the result set",
+			)
+		}
+	}
+
+	end := min(start+pageSize, len(partitions))
+
+	next := ""
+	if end < len(partitions) {
+		raw, err := json.Marshal(end)
+		if err != nil {
+			return nil, "", err
+		}
+		next = base64.StdEncoding.EncodeToString(raw)
+	}
+
+	return partitions[start:end], next, nil
+}
+
+func attachmentPartitionDirectories(baseDir string) ([]string, error) {
+	months, err := os.ReadDir(baseDir)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"read attachment partition base directory: %w",
+			err,
+		)
+	}
+
+	output := make([]string, 0)
+	for _, month := range months {
+		if !month.IsDir() {
+			continue
+		}
+		if _, err := time.Parse("2006-01", month.Name()); err != nil {
+			continue
+		}
+
+		sessions, err := os.ReadDir(filepath.Join(baseDir, month.Name()))
+		if err != nil {
+			return nil, fmt.Errorf(
+				"read attachment month partition %q: %w",
+				month.Name(),
+				err,
+			)
+		}
+		for _, session := range sessions {
+			if !session.IsDir() {
+				continue
+			}
+
+			messages, err := os.ReadDir(
+				filepath.Join(baseDir, month.Name(), session.Name()),
+			)
+			if err != nil {
+				return nil, fmt.Errorf(
+					"read attachment session partition %q/%q: %w",
+					month.Name(),
+					session.Name(),
+					err,
+				)
+			}
+			for _, message := range messages {
+				if !message.IsDir() {
+					continue
+				}
+				output = append(
+					output,
+					filepath.Join(
+						month.Name(),
+						session.Name(),
+						message.Name(),
+					),
+				)
+			}
+		}
+	}
+	return output, nil
+}
+
+type attachmentLocator struct {
+	month     string
+	namespace string
+	parentID  string
+	itemID    string
+	nonce     string
+}
+
+func attachmentLocatorFromFileName(
+	filename string,
+) (attachmentLocator, error) {
+	base := filepath.Base(filename)
+	base = strings.TrimSuffix(base, attachmentExtension)
+	attachmentID, _, found := strings.Cut(base, attachmentSeparator)
+	if !found {
+		return attachmentLocator{}, errors.New("attachment file key is invalid")
+	}
+	parts := strings.Split(attachmentID, attachmentIDPartSep)
+	if len(parts) != 5 {
+		return attachmentLocator{}, errors.New("attachment file key has invalid identity parts")
+	}
+	if _, err := time.Parse("2006-01", parts[0]); err != nil {
+		return attachmentLocator{}, errors.New("attachment file key has invalid month")
+	}
+	for _, value := range parts {
+		if strings.TrimSpace(value) == "" ||
+			strings.ContainsAny(value, "\x00/\\") {
+			return attachmentLocator{}, errors.New("attachment file key contains invalid identity")
+		}
+	}
+	return attachmentLocator{
+		month:     parts[0],
+		namespace: parts[1],
+		parentID:  parts[2],
+		itemID:    parts[3],
+		nonce:     parts[4],
+	}, nil
+}
+
+func attachmentHandleFileName(
+	handle attachmentRuntime.AttachmentHandle,
+) (string, error) {
+	if err := handle.Validate(); err != nil {
+		return "", err
+	}
+	if _, err := attachmentLocatorFromAttachmentID(handle.AttachmentID); err != nil {
+		return "", err
+	}
+	if strings.ContainsAny(string(handle.SnapshotID), "\x00/\\") {
+		return "", errors.New("attachment snapshot id is invalid")
+	}
+	return string(handle.AttachmentID) +
+		attachmentSeparator +
+		string(handle.SnapshotID) +
+		attachmentExtension, nil
+}
+
+func attachmentLocatorFromAttachmentID(
+	id attachmentRuntime.AttachmentID,
+) (attachmentLocator, error) {
+	return attachmentLocatorFromFileName(
+		string(id) + attachmentSeparator + "placeholder" + attachmentExtension,
+	)
+}
+
+func attachmentIDForOwner(
+	owner attachmentRuntime.AttachmentStorageOwner,
+) attachmentRuntime.AttachmentID {
+	return attachmentRuntime.AttachmentID(strings.Join([]string{
+		owner.CreatedAt.UTC().Format("2006-01"),
+		owner.Namespace,
+		owner.ParentID,
+		owner.ItemID,
+		uuidutil.NewUUIDv7(),
+	}, attachmentIDPartSep))
+}
+
+func (s *Store) StoreSnapshot(
+	_ context.Context,
+	owner attachmentRuntime.AttachmentStorageOwner,
+	snapshot attachmentRuntime.AttachmentSnapshot,
+) (attachmentRuntime.AttachmentHandle, error) {
+	if err := owner.Validate(); err != nil {
+		return attachmentRuntime.AttachmentHandle{}, err
+	}
+	if snapshot.ID == "" {
+		snapshot.ID = attachmentRuntime.AttachmentSnapshotID(uuidutil.NewUUIDv7())
+	}
+	if snapshot.CreatedAt.IsZero() {
+		snapshot.CreatedAt = time.Now().UTC()
+	}
+	if err := snapshot.Validate(); err != nil {
+		return attachmentRuntime.AttachmentHandle{}, err
+	}
+	if err := s.lock(); err != nil {
+		return attachmentRuntime.AttachmentHandle{}, err
+	}
+	defer s.mu.Unlock()
+
+	mode := attachmentRuntime.AttachmentContentBlockMode(snapshot.Reference.Mode)
+	if mode == "" && len(snapshot.Representations) != 0 {
+		mode = snapshot.Representations[0].Mode
+	}
+	if mode == "" {
+		mode = attachmentRuntime.AttachmentContentBlockModeText
+	}
+
+	handle := attachmentRuntime.AttachmentHandle{
+		AttachmentID: attachmentIDForOwner(owner),
+		SnapshotID:   snapshot.ID,
+		Mode:         mode,
+	}
+	if err := handle.Validate(); err != nil {
+		return attachmentRuntime.AttachmentHandle{}, err
+	}
+
+	record := attachmentSnapshotRecord{
+		SchemaVersion: sessionv3Runtime.SchemaVersion,
+		Owner:         owner,
+		Handle:        handle,
+		Snapshot:      snapshot,
+	}
+	if err := s.writeAttachmentRecord(record); err != nil {
+		return attachmentRuntime.AttachmentHandle{}, err
+	}
+	return handle, nil
+}
+
+func (s *Store) LoadSnapshot(
+	_ context.Context,
+	handle attachmentRuntime.AttachmentHandle,
+) (attachmentRuntime.AttachmentSnapshot, error) {
+	if err := handle.Validate(); err != nil {
+		return attachmentRuntime.AttachmentSnapshot{}, err
+	}
+	if err := s.lock(); err != nil {
+		return attachmentRuntime.AttachmentSnapshot{}, err
+	}
+	defer s.mu.Unlock()
+
+	record, err := s.readAttachmentRecord(handle)
+	if err != nil {
+		return attachmentRuntime.AttachmentSnapshot{}, err
+	}
+	return jsonutil.CloneJSONInValue(record.Snapshot), nil
+}
+
+func (s *Store) HasSnapshot(
+	_ context.Context,
+	handle attachmentRuntime.AttachmentHandle,
+) (bool, error) {
+	if err := handle.Validate(); err != nil {
+		return false, err
+	}
+	if err := s.lock(); err != nil {
+		return false, err
+	}
+	defer s.mu.Unlock()
+
+	filename, err := attachmentHandleFileName(handle)
+	if err != nil {
+		return false, err
+	}
+	return hasExactStoreFile(
+		s.attachments,
+		filename,
+		string(handle.AttachmentID),
+	)
+}
+
+func (s *Store) writeAttachmentRecord(
+	record attachmentSnapshotRecord,
+) error {
+	if s.attachments == nil {
+		return ErrStoreClosed
+	}
+	if record.SchemaVersion != sessionv3Runtime.SchemaVersion {
+		return fmt.Errorf("%w: attachment record schema is invalid", ErrInvalidDocument)
+	}
+	if err := record.Owner.Validate(); err != nil {
+		return err
+	}
+	if err := record.Handle.Validate(); err != nil {
+		return err
+	}
+	if err := record.Snapshot.Validate(); err != nil {
+		return err
+	}
+
+	locator, err := attachmentLocatorFromAttachmentID(record.Handle.AttachmentID)
+	if err != nil {
+		return err
+	}
+	if locator.namespace != record.Owner.Namespace ||
+		locator.parentID != record.Owner.ParentID ||
+		locator.itemID != record.Owner.ItemID ||
+		locator.month != record.Owner.CreatedAt.UTC().Format("2006-01") {
+		return fmt.Errorf("%w: attachment owner differs from handle location", ErrInvalidDocument)
+	}
+
+	filename, err := attachmentHandleFileName(record.Handle)
+	if err != nil {
+		return err
+	}
+	data, err := jsonencdec.StructWithJSONTagsToMap(&record)
+	if err != nil {
+		return err
+	}
+	return s.attachments.SetFileData(
+		mapstore.FileKey{FileName: filename},
+		data,
+	)
+}
+
+func (s *Store) readAttachmentRecord(
+	handle attachmentRuntime.AttachmentHandle,
+) (attachmentSnapshotRecord, error) {
+	if s.attachments == nil {
+		return attachmentSnapshotRecord{}, ErrStoreClosed
+	}
+
+	filename, err := attachmentHandleFileName(handle)
+	if err != nil {
+		return attachmentSnapshotRecord{}, err
+	}
+	found, err := hasExactStoreFile(
+		s.attachments,
+		filename,
+		string(handle.AttachmentID),
+	)
+	if err != nil {
+		return attachmentSnapshotRecord{}, err
+	}
+	if !found {
+		return attachmentSnapshotRecord{}, attachmentRuntime.ErrAttachmentSnapshotNotFound
+	}
+
+	data, err := s.attachments.GetFileData(
+		mapstore.FileKey{FileName: filename},
+		false,
+	)
+	if err != nil {
+		return attachmentSnapshotRecord{}, err
+	}
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return attachmentSnapshotRecord{}, err
+	}
+
+	record, err := jsonutil.DecodeJSONRaw[attachmentSnapshotRecord](raw)
+	if err != nil {
+		return attachmentSnapshotRecord{}, err
+	}
+	if record.SchemaVersion != sessionv3Runtime.SchemaVersion ||
+		record.Handle.AttachmentID != handle.AttachmentID ||
+		record.Handle.SnapshotID != handle.SnapshotID ||
+		record.Snapshot.ID != handle.SnapshotID {
+		return attachmentSnapshotRecord{}, fmt.Errorf(
+			"%w: attachment record identity mismatch",
+			ErrInvalidDocument,
+		)
+	}
+	if err := record.Owner.Validate(); err != nil {
+		return attachmentSnapshotRecord{}, err
+	}
+	if err := record.Snapshot.Validate(); err != nil {
+		return attachmentSnapshotRecord{}, err
+	}
+	return record, nil
+}

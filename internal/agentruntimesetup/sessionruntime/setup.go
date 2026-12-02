@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	inferenceRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/inference"
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
@@ -52,9 +53,10 @@ type ArtifactSnapshotReader interface {
 }
 
 type Dependencies struct {
-	Checkpoints sessionRuntime.CheckpointSink
-	Recovery    sessionRuntime.RecoverySource
-	Events      sessionRuntime.EventPublisher
+	Checkpoints     sessionRuntime.CheckpointSink
+	Recovery        sessionRuntime.RecoverySource
+	Events          sessionRuntime.EventPublisher
+	AttachmentStore attachmentRuntime.SnapshotStore
 
 	Providers         *inferenceRuntime.ProviderSetAPI
 	Models            *modelruntime.SourceResolver
@@ -82,7 +84,13 @@ func New(
 		return nil, err
 	}
 
-	attachments := attachmentruntime.NewReferenceMaterializer()
+	attachmentService, err := attachmentRuntime.NewRuntime(
+		dependencies.AttachmentStore,
+	)
+	if err != nil {
+		return nil, err
+	}
+	attachments := attachmentruntime.NewReferenceMaterializer(attachmentService)
 	coordinator := newCoordinator(dependencies, attachments)
 
 	goExecutor, err := toolruntime.NewGoToolExecutor(
@@ -157,6 +165,10 @@ func (d Dependencies) validate() error {
 	case d.Recovery == nil:
 		return errors.New(
 			"runtime setup requires a Session recovery source",
+		)
+	case d.AttachmentStore == nil:
+		return errors.New(
+			"runtime setup requires attachment snapshot storage",
 		)
 	case d.Providers == nil:
 		return errors.New(

@@ -199,15 +199,22 @@ type HistorySelection struct {
 }
 
 type UserInput struct {
-	Text          string                `json:"text,omitempty"`
-	Attachments   []AttachmentReference `json:"attachments,omitempty"`
-	MCPAppContext []AppContextUpdate    `json:"mcpAppContext,omitempty"`
-	Metadata      json.RawMessage       `json:"metadata,omitempty"`
+	// MessageID and MessageCreatedAt are runtime-only admission facts. They
+	// allocate attachment storage before source capture and are never exposed
+	// through the V2 transport contract.
+	MessageID        string                `json:"-"`
+	MessageCreatedAt time.Time             `json:"-"`
+	Text             string                `json:"text,omitempty"`
+	Attachments      []AttachmentReference `json:"attachments,omitempty"`
+	MCPAppContext    []AppContextUpdate    `json:"mcpAppContext,omitempty"`
+	Metadata         json.RawMessage       `json:"metadata,omitempty"`
 }
 
 type ContinuationInput struct {
 	Revision         Revision              `json:"revision"`
 	ConsumedRevision Revision              `json:"consumedRevision,omitempty"`
+	MessageID        string                `json:"messageID,omitempty"`
+	MessageCreatedAt time.Time             `json:"messageCreatedAt,omitzero"`
 	Text             string                `json:"text,omitempty"`
 	Attachments      []AttachmentReference `json:"attachments,omitempty"`
 	MCPAppContext    []AppContextUpdate    `json:"mcpAppContext,omitempty"`

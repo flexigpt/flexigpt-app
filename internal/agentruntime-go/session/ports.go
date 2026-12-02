@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 )
 
@@ -240,6 +241,7 @@ type SkillSessionController interface {
 type AttachmentPreparer interface {
 	PrepareAttachments(
 		ctx context.Context,
+		owner attachmentRuntime.AttachmentStorageOwner,
 		refs []AttachmentReference,
 	) ([]AttachmentReference, error)
 }

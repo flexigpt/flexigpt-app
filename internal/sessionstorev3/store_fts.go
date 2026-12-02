@@ -65,7 +65,7 @@ func isSessionDocumentFile(path string) bool {
 
 func (s *Store) ftsListener() mapstore.FileListener {
 	return func(event mapstore.FileEvent) {
-		backgroundutil.RunSafely("SessionStoreV3 FTS document notification", func() {
+		backgroundutil.RunSafely("SessionStore FTS document notification", func() {
 			if !isSessionDocumentFile(event.File) {
 				return
 			}
@@ -78,13 +78,13 @@ func (s *Store) ftsListener() mapstore.FileListener {
 			case mapstore.OpSetFile, mapstore.OpResetFile:
 				doc, err := decodeStoreDocument(event.Data)
 				if err != nil {
-					slog.Error("sessionstorev3 FTS adaptation failed", "error", err)
+					slog.Error("session store FTS adaptation failed", "error", err)
 					s.requestDerivedRepair()
 					return
 				}
 				if doc.Kind == sessionDocumentKindDeleted {
 					if err := s.fts.Delete(context.Background(), event.File); err != nil {
-						slog.Error("sessionstorev3 FTS deletion failed", "error", err)
+						slog.Error("session store FTS deletion failed", "error", err)
 						s.requestDerivedRepair()
 					}
 					return
@@ -95,7 +95,7 @@ func (s *Store) ftsListener() mapstore.FileListener {
 				}
 				mtime, err := storeDocumentMTime(context.Background(), event.File)
 				if err != nil {
-					slog.Error("sessionstorev3 FTS file observation failed", "error", err)
+					slog.Error("session store FTS file observation failed", "error", err)
 					s.requestDerivedRepair()
 					return
 				}
@@ -104,12 +104,12 @@ func (s *Store) ftsListener() mapstore.FileListener {
 					event.File,
 					sessionFTSValues(*doc.Session, mtime),
 				); err != nil {
-					slog.Error("sessionstorev3 FTS upsert failed", "error", err)
+					slog.Error("session store FTS upsert failed", "error", err)
 					s.requestDerivedRepair()
 				}
 			case mapstore.OpDeleteFile:
 				if err := s.fts.Delete(context.Background(), event.File); err != nil {
-					slog.Error("sessionstorev3 FTS file removal failed", "error", err)
+					slog.Error("session store FTS file removal failed", "error", err)
 					s.requestDerivedRepair()
 				}
 			case mapstore.OpSetKey, mapstore.OpDeleteKey:
@@ -178,7 +178,7 @@ func (s *Store) syncDocumentToFTS(
 		return skip, nil
 	}
 	if doc.Session == nil {
-		return skip, fmt.Errorf("%w: live FTS document has no Session", ErrInvalidDocument)
+		return skip, fmt.Errorf("%w: live FTS document has no session", ErrInvalidDocument)
 	}
 	return ftsengine.SyncDecision{
 		ID:     fullPath,
@@ -193,7 +193,7 @@ func storeDocumentMTime(ctx context.Context, path string) (string, error) {
 		return "", err
 	}
 	if value == nil || !value.Exists || value.IsDir || value.ModTime == nil {
-		return "", fmt.Errorf("%w: Session document is unavailable", ErrInvalidDocument)
+		return "", fmt.Errorf("%w: session document is unavailable", ErrInvalidDocument)
 	}
 	return value.ModTime.UTC().Format(time.RFC3339Nano), nil
 }
