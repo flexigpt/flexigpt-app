@@ -91,6 +91,8 @@ const (
 	ToolCallStateRunning          ToolCallState = "running"
 	ToolCallStateResolved         ToolCallState = "resolved"
 	ToolCallStateFailed           ToolCallState = "failed"
+	ToolCallStateBlocked          ToolCallState = "blocked"
+	ToolCallStateUncertain        ToolCallState = "uncertain"
 	ToolCallStateCancelled        ToolCallState = "cancelled"
 	ToolCallStateObserved         ToolCallState = "observed"
 )

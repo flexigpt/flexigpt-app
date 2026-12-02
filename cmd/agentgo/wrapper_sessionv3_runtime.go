@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/sessionv3"
+	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/workflowruntime"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	"github.com/flexigpt/flexigpt-app/internal/sessionstorev3"
@@ -567,7 +567,6 @@ func (w *SessionV3Wrapper) close() {
 	}
 	w.mu.Lock()
 	runtime := w.runtime
-	store := w.store
 	w.runtime = nil
 	w.store = nil
 	w.commands = nil
@@ -577,8 +576,5 @@ func (w *SessionV3Wrapper) close() {
 
 	if runtime != nil {
 		runtime.Close()
-	}
-	if store != nil {
-		_ = store.Close()
 	}
 }

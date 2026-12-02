@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/sessionv3"
+	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 )
 
 // SessionV3Admitter is the Attachment-domain V3 admission boundary. It reads

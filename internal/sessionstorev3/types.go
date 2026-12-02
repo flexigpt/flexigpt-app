@@ -3,7 +3,7 @@ package sessionstorev3
 import (
 	"time"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/sessionv3"
+	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 )
 
 // DerivedIndexError reports a failure after the authoritative Session document

@@ -1544,8 +1544,7 @@ func (r *Runtime) RetryCall(
 		r.mu.Unlock()
 		return &receipt, nil
 	}
-	if call.State != ToolCallStateFailed &&
-		call.State != ToolCallStateResolved {
+	if retryErr := toolRetryEligibility(*call).Validate(); retryErr != nil {
 		receipt := r.rejectReceiptLocked(
 			command.Meta,
 			fingerprint,
@@ -1555,30 +1554,11 @@ func (r *Runtime) RetryCall(
 				RunID:           command.RunID,
 				SessionRevision: sessionValue.Revision,
 				RunRevision:     run.Revision,
-				Message:         "tool call is not in a retryable state",
+				Message:         retryErr.Error(),
 			},
 		)
 		r.mu.Unlock()
 		return &receipt, nil
-	}
-	if call.State == ToolCallStateResolved {
-		result := selectedToolResult(*call)
-		if result == nil || result.Kind == ToolResultKindSuccess {
-			receipt := r.rejectReceiptLocked(
-				command.Meta,
-				fingerprint,
-				CommandReceipt{
-					CommandID:       command.Meta.ID,
-					SessionID:       command.SessionID,
-					RunID:           command.RunID,
-					SessionRevision: sessionValue.Revision,
-					RunRevision:     run.Revision,
-					Message:         "successful tool results cannot be retried",
-				},
-			)
-			r.mu.Unlock()
-			return &receipt, nil
-		}
 	}
 
 	call.SelectedResultID = ""

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/sessionv3"
+	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 )
 
 // ConfigureSessionV3Runtime installs the typed Workflow interpreter and

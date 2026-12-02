@@ -291,3 +291,16 @@ This task does not:
 - Add documentation.
 - Add rollout code.
 - Reintroduce direct Tool capability selection.
+
+## Implementation progress
+
+- [x] Authored package moves from `sessionv3` to `workflowsession`.
+- [x] Authored setup package moves to `workflowsessionruntime`.
+- [x] Authored deterministic retired-import replacement commands.
+- [x] Authored Base-owned Model defaults and shared Tool retry eligibility.
+- [x] Authored retry history, automatic retry, and recovery changes.
+- [x] Preserved the existing V2 and V3 backend initialization calls.
+- [ ] Move normal runtime ownership from `session` to `basesession`.
+- [ ] Replace normal Workflow execution ownership with durable Base turns.
+- [ ] Move canonical Store Base types into `basesession`.
+- [ ] Complete the V2 adapter, shared-document integration, and domain boundary split.
