@@ -204,7 +204,7 @@ func InitComposedSessionV3Runtime(
 	if events == nil {
 		events = wrapper
 	}
-	dependencies, err := workflowruntime.ConfigureSessionV3Runtime(
+	dependencies, err := workflowruntime.ConfigureWorkflowSessionRuntime(
 		workflowsessionRuntime.RuntimeDependencies{
 			Binder:      composed,
 			Checkpoints: store,

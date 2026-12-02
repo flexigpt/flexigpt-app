@@ -7,12 +7,12 @@ import (
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 )
 
-// ConfigureSessionV3Runtime installs the typed Workflow interpreter and
+// ConfigureWorkflowSessionRuntime installs the typed Workflow interpreter and
 // Workflow binder. Execution preparation is invoked by setup before Runtime
 // receives a ProgramSnapshot.
 //
 // This function does not install a Workflow preparation port in Runtime v3.
-func ConfigureSessionV3Runtime(
+func ConfigureWorkflowSessionRuntime(
 	dependencies workflowsessionRuntime.RuntimeDependencies,
 	binder *Binder,
 ) (workflowsessionRuntime.RuntimeDependencies, error) {
