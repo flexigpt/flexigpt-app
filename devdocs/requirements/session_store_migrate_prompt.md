@@ -1,5 +1,3 @@
-# Prompt 1: Execute the Store-consolidation preparation
-
 This is an execution session. It is not an analysis session.
 
 Implement the requested code change completely from the attached repository code and instructions.
@@ -8,91 +6,184 @@ No tools are available. Do not claim that files were modified locally. Return th
 
 The attached code instructions, language instructions, and Markdown instructions are mandatory. Follow them exactly. If they conflict with this prompt, follow the attached instructions.
 
-Scope:
+Do not stop at analysis, questions, alternatives, a plan, or a partial patch. Produce the complete code change.
 
-Remove the legacy V2 persisted session model and make V2 compatibility use canonical Store-backed projections only.
+Task:
 
-The current code has a canonical `sessionstorev3.Store`, but it also has a separate persisted V2 model under `legacy-v2`. Remove that separate V2 model completely. No legacy V2 data migration, import, export, backup, or compatibility reader is required. Deletion of legacy V2 data is intentional.
+Remove the legacy V2 persisted document model from `sessionstorev3`.
 
-Required architecture:
+Keep the existing V2 runtime and V2 Wails API working temporarily, but make V2 Store reads, checkpoints, deletion, and recovery operate only through one canonical Store document model.
 
-- Keep the existing V2 runtime and V2 Wails API working.
-- Keep detailed V2 stream callbacks, usage, and V2 runtime events working.
-- Use one canonical Store as the durable authority.
-- Move V2 compatibility behavior out of `internal/sessionstorev3`.
-- Add a dedicated compatibility package outside `sessionstorev3`. A suitable name is `internal/sessionv2compat`.
-- The compatibility package may import V2 runtime types, V3 runtime types, and `sessionstorev3`.
-- `sessionstorev3` must not import V2 runtime types or the compatibility package.
-- V2 compatibility must be a translation and projection layer, not a second persistence model.
-- Do not keep a V2 Session, V2 Run list, V2 transcript, V2 search index, or V2 document collection as another authoritative persisted model.
-- A small canonical compatibility metadata section is allowed only for irreducible V2 identity, revision, command identity, or configuration-intent facts. Do not use it as a hidden V2 state copy.
+There must be no new package such as `sessionv2compat`, `v2compat`, `legacycompat`, or similar.
 
-Required Store changes:
+All temporary V2 transport projection code must remain inside:
+
+```text
+internal/sessionstorev3
+```
+
+The main public facade file must be:
+
+```text
+internal/sessionstorev3/v2_compat_read.go
+```
+
+It must remain the public redirector for the existing V2-facing Store API, including:
+
+```go
+func (s *Store) V2Compatibility() *V2Compatibility
+```
+
+The facade may use Store-local helper files such as:
+
+```text
+internal/sessionstorev3/v2_compat_write.go
+internal/sessionstorev3/v2_compat_projection.go
+```
+
+Do not create a compatibility package outside `sessionstorev3`.
+
+Canonical schema requirements:
+
+- Do not add persisted JSON fields or persisted types named `V2`, `LegacyV2`, `Compatibility`, `V2Document`, `V2Run`, `V2Session`, `LegacySessionBlob`, or equivalent.
+- Do not persist a V2 Session or V2 Run as a JSON blob.
+- Do not retain a second V2 transcript, V2 Run list, V2 search index, or V2 document collection.
+- Add only natural base-session concepts needed for normal chat and later `basesession` extraction.
+- Good natural names include `BaseSession`, `Conversation`, `Turn`, `TurnState`, `ModelOperation`, `ToolCall`, `ToolAttempt`, `ToolResult`, `Wait`, `Continuation`, and `AppInstance`.
+- The new canonical data must be useful as the source model for a later BaseSession package.
+- Do not fake V2 Runs as V3 Workflow Executions, ProgramFrames, or Workflow WorkItems.
+- There are no old legacy documents that must be translated or read.
+
+Compatibility scope:
+
+The only required round trip is:
+
+```text
+new active V2 runtime checkpoint
+-> canonical Store write
+-> canonical Store read or restore
+-> new active V2 runtime projection
+```
+
+Do not implement:
+
+```text
+old legacy-v2 document import
+old legacy-v2 document export
+old document fallback decode
+old document migration
+old document backup
+```
+
+Store changes:
 
 - Remove `legacyV2Directory`.
 - Remove `Store.v2Documents`.
 - Remove V2 mapstore initialization and close logic.
-- Remove `internal/sessionstorev3/v2_compat.go`, or replace it with no V2 persistence behavior.
-- Remove all V2 document schema and V2 filename helpers from `sessionstorev3`.
-- Remove the physical `<store-base>/legacy-v2` directory during Store initialization with explicit error handling. There is no migration requirement.
-- Preserve canonical documents, canonical attachment snapshots, indexes, FTS, tombstones, and Store-owned projections.
+- Remove `v2Document`, `v2DocumentKind`, V2 document filename helpers, V2 document decoders, and V2 document validators.
+- Remove manual V2 document scan and V2 document search.
+- Delete `<store-base>/legacy-v2` with explicit error handling when Store opens. This deletion is intentional. No migration is required.
+- Preserve canonical document persistence, tombstones, attachment snapshots, index, FTS, and derived repair behavior.
 
-Required compatibility package behavior:
+V2 facade behavior:
 
-- Add a checkpoint bridge that implements the V2 checkpoint and deletion ports used by `internal/agentruntime-go/session.Runtime`.
-- Add a recovery bridge that restores V2 runtime Session and Run views from canonical Store state.
-- Add a read facade that supports the current V2 wrapper read methods:
-  - ReadSession
-  - ReadConversation
-  - ListSessions
-  - SearchSessions
-  - ReadRun
-  - ListSessionRuns
-  - ExportSession
-- Read only canonical Store data.
-- Search semantics may change. It is acceptable to use canonical V3 Store search and canonical V3 pagination behavior, then adapt result fields to V2 response types.
-- Preserve V2 attachment reference compatibility by loading canonical attachment snapshots when a V2 read projection requires reference fields.
-- Preserve enough canonical information for V2 recovery, V2 Run snapshots, stream state, model usage, Tool state, waits, App state, and exported V2 views.
+Keep the existing V2-facing facade methods needed by callers, but route them through canonical data only:
+
+```text
+HandleCheckpoint
+HandleSessionDeleted
+Restore
+ReadSession
+ReadConversation
+ReadRun
+ListSessionRuns
+ListSessions
+SearchSessions
+ExportSession
+```
+
+The V2 read facade must project canonical natural base-session facts into existing V2 transport types.
+
+Search behavior may change.
+
+It is acceptable for V2 `ListSessions` and `SearchSessions` to use canonical Store list and FTS behavior, including canonical page tokens and ordering, then translate items to V2 response types.
+
+Attachment behavior:
+
+- Persist and use canonical attachment handles.
+- When V2 read projections require attachment references, load the canonical attachment snapshot and reconstruct the V2-facing reference from `AttachmentSnapshot.Reference`.
+- Do not persist duplicate attachment reference data only for V2.
+
+Validation requirements:
+
+Do not invent a new validation framework.
+
+Do not add:
+
+- byte-by-byte validation
+- timestamp ordering checks
+- revision ordering checks
+- recursive field-by-field compatibility validation
+- new V2-specific validators
+- duplicate checks that are not required by existing Store invariants
+- new collection-size limits without an existing Store reason
+
+Use only:
+
+- existing Store document limits
+- existing Store identity checks
+- existing `jsonutil` canonicalization, cloning, and typed JSON decode helpers
+- existing natural model validation where already required
+- minimal structural checks needed to prevent malformed canonical persistence
+
+The translation should be JSON-safe and simple. Prefer `jsonutil` translation and cloning over hand-written deep validation.
 
 Runtime ownership requirements:
 
-- Do not initialize two live runtimes that restore and mutate the same canonical Store documents.
-- During this change, V2 remains the active runtime behavior engine.
-- The V3 wrapper may remain compiled, but it must not restore and mutate the same Session documents while V2 is active.
-- Keep existing V2 Wails API method names and transport types stable.
+- V2 remains the active runtime behavior engine in this task.
+- Existing V2 stream callbacks, V2 runtime events, model usage, Tool state, waits, and App behavior must remain available.
+- Do not initialize or restore a second live V3 runtime against the same canonical Store documents.
+- Update `cmd/agentgo/app.go` so V3 runtime initialization does not create a competing writer during this task.
+- The V3 wrapper may remain compiled and inert if needed for Wails binding generation.
+- Keep V2 Wails API method names and V2 transport types stable.
 
-Application composition requirements:
+Update the current wrappers and bootstrap code as needed:
 
-- Update `cmd/agentgo/app.go`.
-- Update `cmd/agentgo/wrapper_session_store.go`.
-- Update `cmd/agentgo/wrapper_session_runtime_bootstrap.go` only as needed to inject the new bridge.
-- Keep `cmd/agentgo/wrapper_session_runtime.go` event behavior stable.
-- Remove dead `sessions_v1` application path initialization if no source path still needs it.
-- Do not use `sessionV3Store.V2Compatibility()` after this change.
+```text
+cmd/agentgo/app.go
+cmd/agentgo/wrapper_session_store.go
+cmd/agentgo/wrapper_session_runtime.go
+cmd/agentgo/wrapper_session_runtime_bootstrap.go
+cmd/agentgo/wrapper_sessionv3_bootstrap.go
+cmd/agentgo/wrapper_sessionv3_runtime.go
+```
 
 Do not:
 
-- Add tests.
-- Add documentation.
-- Add rollout code.
-- Preserve legacy V2 files.
-- Implement the later `basesession` or `workflowsession` package split.
-- Change Tool retry policy in this task.
-- Reintroduce direct Tool capability selection into V3.
+- create a new V2 compatibility package
+- keep `legacy-v2`
+- add a V2 persisted schema section
+- add a V2 JSON blob inside the canonical document
+- preserve old legacy documents
+- add tests
+- add documentation
+- add rollout code
+- change Tool retry policy
+- reintroduce direct Tool capability selection
+- use Git commands
 
 Output requirements:
 
 - Output implementation text only.
 - Begin with exact shell commands required to create, move, or delete source files.
-- Use `mkdir -p` for required new directories.
+- Use `mkdir -p` for required directories.
 - Use `mv` for file moves.
-- Use `rm -rf` for files or directories that must be removed.
+- Use `rm -rf` for files or directories that must be deleted.
 - Never use `git mv`, `git rm`, or any Git command.
-- If a mechanical search-and-replace is needed, provide an exact reproducible command before the diffs. Use search-and-replace commands only where they are safe and deterministic.
-- For deleted files, provide explicit `rm -rf` commands. Do not represent file deletion with a diff.
+- If a mechanical search-and-replace is necessary, provide an exact reproducible command before the diffs. Use it only where safe and deterministic.
+- For deleted files, provide explicit `rm -rf` commands. Do not represent deletion with a diff.
 - For moved files, provide explicit `mkdir -p` and `mv` commands. Then provide diffs for changed destination files and import users.
 - After commands, provide unified diffs only.
 - Put each changed file in its own fenced `diff` block.
 - Every diff hunk must contain at least two unchanged context lines before and after each change when file bounds permit.
 - Do not provide prose analysis, alternatives, summaries, test plans, or questions.
-- Do not stop at a proposal. Produce the complete code change.
