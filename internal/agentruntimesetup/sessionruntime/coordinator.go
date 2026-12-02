@@ -1124,8 +1124,7 @@ func attachmentReferenceKey(
 		if value.URL != nil {
 			return "url:" + value.URL.Original
 		}
-	case sessionRuntime.AttachmentReferenceDirectory,
-		sessionRuntime.AttachmentReferenceGeneric:
+	case sessionRuntime.AttachmentReferenceGeneric:
 		return string(value.Kind) + ":" + value.Label
 	}
 	return string(value.Kind) + ":" + value.Label

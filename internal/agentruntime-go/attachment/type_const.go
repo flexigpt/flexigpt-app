@@ -17,13 +17,12 @@ var (
 type AttachmentKind string
 
 const (
-	AttachmentFile      AttachmentKind = "file"
-	AttachmentImage     AttachmentKind = "image"
-	AttachmentURL       AttachmentKind = "url"
-	AttachmentDirectory AttachmentKind = "directory"
-	AttachmentDocIndex  AttachmentKind = "docIndex"
-	AttachmentPR        AttachmentKind = "pr"
-	AttachmentCommit    AttachmentKind = "commit"
+	AttachmentFile     AttachmentKind = "file"
+	AttachmentImage    AttachmentKind = "image"
+	AttachmentURL      AttachmentKind = "url"
+	AttachmentDocIndex AttachmentKind = "docIndex"
+	AttachmentPR       AttachmentKind = "pr"
+	AttachmentCommit   AttachmentKind = "commit"
 )
 
 type PathInfo struct {

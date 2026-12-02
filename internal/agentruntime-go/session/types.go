@@ -177,20 +177,18 @@ type ArtifactReference struct {
 }
 
 const (
-	AttachmentReferenceFile      = attachmentRuntime.AttachmentReferenceFile
-	AttachmentReferenceDirectory = attachmentRuntime.AttachmentReferenceDirectory
-	AttachmentReferenceImage     = attachmentRuntime.AttachmentReferenceImage
-	AttachmentReferenceURL       = attachmentRuntime.AttachmentReferenceURL
-	AttachmentReferenceGeneric   = attachmentRuntime.AttachmentReferenceGeneric
+	AttachmentReferenceFile    = attachmentRuntime.AttachmentReferenceFile
+	AttachmentReferenceImage   = attachmentRuntime.AttachmentReferenceImage
+	AttachmentReferenceURL     = attachmentRuntime.AttachmentReferenceURL
+	AttachmentReferenceGeneric = attachmentRuntime.AttachmentReferenceGeneric
 )
 
 type (
-	AttachmentReference          = attachmentRuntime.AttachmentReference
-	AttachmentReferenceKind      = attachmentRuntime.AttachmentReferenceKind
-	LocalAttachmentReference     = attachmentRuntime.LocalAttachmentReference
-	URLAttachmentReference       = attachmentRuntime.URLAttachmentReference
-	GenericAttachmentReference   = attachmentRuntime.GenericAttachmentReference
-	DirectoryAttachmentReference = attachmentRuntime.DirectoryAttachmentReference
+	AttachmentReference        = attachmentRuntime.AttachmentReference
+	AttachmentReferenceKind    = attachmentRuntime.AttachmentReferenceKind
+	LocalAttachmentReference   = attachmentRuntime.LocalAttachmentReference
+	URLAttachmentReference     = attachmentRuntime.URLAttachmentReference
+	GenericAttachmentReference = attachmentRuntime.GenericAttachmentReference
 )
 
 type HistorySelection struct {

@@ -6,11 +6,10 @@ package attachment
 type AttachmentReferenceKind string
 
 const (
-	AttachmentReferenceFile      AttachmentReferenceKind = "file"
-	AttachmentReferenceDirectory AttachmentReferenceKind = "directory"
-	AttachmentReferenceImage     AttachmentReferenceKind = "image"
-	AttachmentReferenceURL       AttachmentReferenceKind = "url"
-	AttachmentReferenceGeneric   AttachmentReferenceKind = "generic"
+	AttachmentReferenceFile    AttachmentReferenceKind = "file"
+	AttachmentReferenceImage   AttachmentReferenceKind = "image"
+	AttachmentReferenceURL     AttachmentReferenceKind = "url"
+	AttachmentReferenceGeneric AttachmentReferenceKind = "generic"
 )
 
 // LocalAttachmentReference records a local-file snapshot. Original fields are
@@ -43,34 +42,19 @@ type GenericAttachmentReference struct {
 	OriginalHandle string `json:"originalHandle,omitempty"`
 }
 
-// DirectoryAttachmentReference stores the materialized child references that
-// were selected at submission time. Replay must not walk the current
-// filesystem tree again.
-type DirectoryAttachmentReference struct {
-	Path             string                  `json:"path"`
-	OriginalPath     string                  `json:"originalPath,omitempty"`
-	Name             string                  `json:"name,omitempty"`
-	ScannedFileCount int                     `json:"scannedFileCount,omitempty"`
-	TotalSize        int64                   `json:"totalSize,omitempty"`
-	HasMore          bool                    `json:"hasMore,omitempty"`
-	OverflowDirs     []DirectoryOverflowInfo `json:"overflowDirs,omitempty"`
-	Expanded         []AttachmentReference   `json:"expanded,omitempty"`
-}
-
 // AttachmentReference is the durable Attachment-domain value used by Session
 // transcript and continuation state. It contains no open file, native handle,
 // HTTP client, or fetched content.
 type AttachmentReference struct {
 	// Handle is optional only for Session V2 wire compatibility. New Session
 	// V3 documents store AttachmentHandle values directly.
-	Handle         *AttachmentHandle             `json:"handle,omitempty"`
-	Kind           AttachmentReferenceKind       `json:"kind"`
-	Label          string                        `json:"label,omitempty"`
-	Mode           string                        `json:"mode,omitempty"`
-	AvailableModes []string                      `json:"availableModes,omitempty"`
-	File           *LocalAttachmentReference     `json:"file,omitempty"`
-	Image          *LocalAttachmentReference     `json:"image,omitempty"`
-	URL            *URLAttachmentReference       `json:"url,omitempty"`
-	Generic        *GenericAttachmentReference   `json:"generic,omitempty"`
-	Directory      *DirectoryAttachmentReference `json:"directory,omitempty"`
+	Handle         *AttachmentHandle           `json:"handle,omitempty"`
+	Kind           AttachmentReferenceKind     `json:"kind"`
+	Label          string                      `json:"label,omitempty"`
+	Mode           string                      `json:"mode,omitempty"`
+	AvailableModes []string                    `json:"availableModes,omitempty"`
+	File           *LocalAttachmentReference   `json:"file,omitempty"`
+	Image          *LocalAttachmentReference   `json:"image,omitempty"`
+	URL            *URLAttachmentReference     `json:"url,omitempty"`
+	Generic        *GenericAttachmentReference `json:"generic,omitempty"`
 }

@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -70,9 +69,6 @@ type AttachmentInspection struct {
 	AvailableModes []AttachmentContentBlockMode `json:"availableModes,omitempty"`
 	DefaultMode    AttachmentContentBlockMode   `json:"defaultMode"`
 	MIMEType       string                       `json:"mimeType,omitempty"`
-	DirectoryFiles []AttachmentReference        `json:"directoryFiles,omitempty"`
-	OverflowDirs   []DirectoryOverflowInfo      `json:"overflowDirs,omitempty"`
-	HasMore        bool                         `json:"hasMore,omitempty"`
 	SourceState    AttachmentSourceState        `json:"sourceState"`
 }
 
@@ -82,8 +78,7 @@ type CaptureOptions struct {
 }
 
 type MaterializeOptions struct {
-	Mode                   AttachmentContentBlockMode
-	ValidateOriginalSource bool
+	Mode AttachmentContentBlockMode
 }
 
 type AttachmentUsePolicy string
@@ -129,17 +124,7 @@ func (r *Runtime) Inspect(
 			inspection.MIMEType = source.URLRef.Normalized
 		}
 	}
-	if normalized.Directory != nil {
-		inspection.DirectoryFiles = append(
-			[]AttachmentReference(nil),
-			normalized.Directory.Expanded...,
-		)
-		inspection.OverflowDirs = append(
-			[]DirectoryOverflowInfo(nil),
-			normalized.Directory.OverflowDirs...,
-		)
-		inspection.HasMore = normalized.Directory.HasMore
-	}
+
 	return inspection, nil
 }
 
@@ -159,9 +144,6 @@ func (r *Runtime) Capture(
 	inspection, err := r.Inspect(ctx, reference)
 	if err != nil {
 		return AttachmentHandle{}, err
-	}
-	if inspection.Reference.Kind == AttachmentReferenceDirectory {
-		return r.captureDirectory(ctx, owner, inspection, options)
 	}
 	return r.captureRegular(ctx, owner, inspection, options)
 }
@@ -278,20 +260,6 @@ func (r *Runtime) InspectOriginalSource(
 		return "", err
 	}
 
-	if snapshot.Reference.Kind == AttachmentReferenceDirectory {
-		if snapshot.Reference.Directory == nil {
-			return AttachmentSourceStateUnreadable, nil
-		}
-		info, statErr := localAttachmentPathInfo(
-			ctx,
-			snapshot.Reference.Directory.Path,
-		)
-		if statErr != nil || !info.Exists {
-			return AttachmentSourceStateMissing, nil
-		}
-		return AttachmentSourceStateOriginal, nil
-	}
-
 	source, err := AttachmentFromReference(snapshot.Reference)
 	if err != nil {
 		return AttachmentSourceStateUnreadable, nil
@@ -319,50 +287,6 @@ func (r *Runtime) materializeHandle(
 	snapshot, err := r.snapshots.LoadSnapshot(ctx, handle)
 	if err != nil {
 		return nil, err
-	}
-
-	if options.ValidateOriginalSource {
-		state, stateErr := r.InspectOriginalSource(ctx, handle)
-		if stateErr != nil {
-			return nil, stateErr
-		}
-		if state != AttachmentSourceStateOriginal {
-			text := "[Attachment: " + firstAttachmentText(
-				handle.Label,
-				string(handle.AttachmentID),
-			) + " — attachment source changed after capture]"
-			return []ContentBlock{{
-				Kind: ContentBlockText,
-				Text: &text,
-			}}, nil
-		}
-	}
-
-	if snapshot.Directory != nil {
-		output := make([]ContentBlock, 0, len(snapshot.Directory.Children)+1)
-		for _, child := range snapshot.Directory.Children {
-			values, childErr := r.materializeHandle(
-				ctx,
-				child,
-				MaterializeOptions{},
-			)
-			if childErr != nil {
-				return nil, childErr
-			}
-			output = append(output, values...)
-		}
-		if snapshot.Directory.HasMore {
-			text := fmt.Sprintf(
-				"[Directory attachment %q was truncated after %d files.]",
-				firstAttachmentText(handle.Label, snapshot.Directory.Root.Label),
-				snapshot.Directory.ScannedFileCount,
-			)
-			output = append(output, ContentBlock{
-				Kind: ContentBlockText,
-				Text: &text,
-			})
-		}
-		return output, nil
 	}
 
 	mode := options.Mode
@@ -486,62 +410,6 @@ func (r *Runtime) captureRegular(
 	), nil
 }
 
-func (r *Runtime) captureDirectory(
-	ctx context.Context,
-	owner AttachmentStorageOwner,
-	inspection AttachmentInspection,
-	options CaptureOptions,
-) (AttachmentHandle, error) {
-	if inspection.Reference.Directory == nil {
-		return AttachmentHandle{}, errors.New("directory attachment has no directory facts")
-	}
-
-	children := make([]AttachmentHandle, 0, len(inspection.Reference.Directory.Expanded))
-	for _, child := range inspection.Reference.Directory.Expanded {
-		handle, err := r.Capture(ctx, owner, child, options)
-		if err != nil {
-			return AttachmentHandle{}, fmt.Errorf(
-				"capture directory attachment child: %w",
-				err,
-			)
-		}
-		children = append(children, handle)
-	}
-
-	if len(children) == 0 {
-		return AttachmentHandle{}, errors.New("directory attachment has no captured children")
-	}
-
-	snapshot := AttachmentSnapshot{
-		ID:        AttachmentSnapshotID(r.newID()),
-		CreatedAt: r.now(),
-		Reference: inspection.Reference,
-		Directory: &DirectoryAttachmentSnapshot{
-			Root:             inspection.Reference,
-			Children:         children,
-			ScannedFileCount: inspection.Reference.Directory.ScannedFileCount,
-			TotalSize:        inspection.Reference.Directory.TotalSize,
-			HasMore:          inspection.Reference.Directory.HasMore,
-			OverflowDirs: append(
-				[]DirectoryOverflowInfo(nil),
-				inspection.Reference.Directory.OverflowDirs...,
-			),
-		},
-	}
-	handle, err := r.snapshots.StoreSnapshot(ctx, owner, snapshot)
-	if err != nil {
-		return AttachmentHandle{}, err
-	}
-	handle.Label = inspection.Reference.Label
-	handle.Mode = AttachmentContentBlockModeText
-	handle.Kind = AttachmentDirectory
-	handle.Digest = contentDigest(strings.Join(
-		attachmentHandleIDs(children),
-		"\x00",
-	))
-	return handle, nil
-}
-
 func inspectAttachmentReference(
 	ctx context.Context,
 	reference AttachmentReference,
@@ -630,70 +498,6 @@ func inspectAttachmentReference(
 				OrigHandle: normalized.Generic.OriginalHandle,
 			},
 		}, nil
-
-	case AttachmentReferenceDirectory:
-		if reference.Directory == nil {
-			return AttachmentReference{}, nil, errors.New("directory attachment reference is missing")
-		}
-
-		normalized := reference
-		directory := *reference.Directory
-		if len(directory.Expanded) == 0 {
-			walk, err := WalkDirectoryWithFiles(
-				ctx,
-				directory.Path,
-				DefaultDirectoryWalkMaxFiles,
-			)
-			if err != nil {
-				return AttachmentReference{}, nil, err
-			}
-			directory.Path = walk.DirPath
-			directory.OriginalPath = walk.DirPath
-			directory.Name = firstAttachmentText(
-				directory.Name,
-				filepath.Base(walk.DirPath),
-			)
-			directory.ScannedFileCount = len(walk.Files)
-			directory.TotalSize = walk.TotalSize
-			directory.HasMore = walk.HasMore
-			directory.OverflowDirs = append(
-				[]DirectoryOverflowInfo(nil),
-				walk.OverflowDirs...,
-			)
-			directory.Expanded = make(
-				[]AttachmentReference,
-				0,
-				len(walk.Files),
-			)
-			for _, file := range walk.Files {
-				child, childErr := BuildAttachmentForFile(ctx, &file)
-				if childErr != nil {
-					return AttachmentReference{}, nil, childErr
-				}
-				childReference, referenceErr := ReferenceFromAttachment(child)
-				if referenceErr != nil {
-					return AttachmentReference{}, nil, referenceErr
-				}
-				relative, relativeErr := filepath.Rel(walk.DirPath, file.Path)
-				if relativeErr == nil && !strings.HasPrefix(relative, "..") {
-					childReference.Label = filepath.ToSlash(relative)
-				}
-				directory.Expanded = append(directory.Expanded, childReference)
-			}
-		}
-		normalized.Directory = &directory
-		if normalized.Label == "" {
-			normalized.Label = directory.Name
-		}
-		if normalized.Mode == "" {
-			normalized.Mode = string(AttachmentContentBlockModeText)
-		}
-		if len(normalized.AvailableModes) == 0 {
-			normalized.AvailableModes = []string{
-				string(AttachmentContentBlockModeText),
-			}
-		}
-		return normalized, nil, nil
 
 	default:
 		return AttachmentReference{}, nil, fmt.Errorf(
@@ -816,22 +620,9 @@ func attachmentKindForReference(
 		return AttachmentImage
 	case AttachmentReferenceURL:
 		return AttachmentURL
-	case AttachmentReferenceDirectory:
-		return AttachmentDirectory
 	default:
 		return AttachmentDocIndex
 	}
-}
-
-func attachmentHandleIDs(values []AttachmentHandle) []string {
-	output := make([]string, 0, len(values))
-	for _, value := range values {
-		output = append(
-			output,
-			string(value.AttachmentID)+":"+string(value.SnapshotID),
-		)
-	}
-	return output
 }
 
 func attachmentModes(values []string) []AttachmentContentBlockMode {
@@ -874,15 +665,6 @@ func cloneAttachmentString(value *string) *string {
 	}
 	output := *value
 	return &output
-}
-
-func firstAttachmentText(values ...string) string {
-	for _, value := range values {
-		if strings.TrimSpace(value) != "" {
-			return strings.TrimSpace(value)
-		}
-	}
-	return ""
 }
 
 // ReferenceFromAttachment converts existing attachment-domain source facts to

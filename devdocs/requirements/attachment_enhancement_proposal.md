@@ -11,7 +11,6 @@ It already owns the correct business area:
 - local-file reads;
 - image reads;
 - URL normalization and fetching;
-- directory walking;
 - local snapshot-change detection;
 - provider-neutral `ContentBlock`.
 
@@ -90,7 +89,6 @@ type AttachmentReference struct {
     Image     *LocalAttachmentReference
     URL       *URLAttachmentReference
     Generic   *GenericAttachmentReference
-    Directory *DirectoryAttachmentReference
 }
 ```
 
@@ -154,6 +152,23 @@ Important properties:
 - A source refresh creates a new snapshot, not a mutation of an old snapshot.
 
 ---
+
+## Directory attachment correction
+
+A directory is never an Attachment, AttachmentReference, AttachmentSnapshot,
+or AttachmentHandle.
+
+Directory selection belongs to a UI, TUI, or other consumer. That consumer can
+scan candidates, show selected and unselected files, and submit only selected
+file references to the attachment runtime.
+
+The existing directory scan result types are picker transport only. They are
+not inference input, Session state, snapshot state, or provider content.
+
+The later directory-reference and directory-snapshot material in this document
+is superseded by this section. It remains temporarily as historical design
+context until the picker transport moves from the attachment package into its
+own consumer-facing package.
 
 # Mapstore attachment collection
 
@@ -441,7 +456,6 @@ A snapshot contains all representations that V2 offered for that source.
 | URL text           | `text`, `textlink`                    | fetched text and text link                             |
 | URL file           | `file`, `textlink`                    | fetched file and text link                             |
 | Generic reference  | text-link or special mode             | display representation                                 |
-| Directory          | group plus children                   | group record and child snapshots                       |
 
 This is important for PDF and URL modes.
 
@@ -858,8 +872,6 @@ The Session Runtime itself:
 | Text/file/image/page/link modes | Captured representations                                     |
 | `imageurl` and `fileurl`        | Captured direct URL representations                          |
 | PDF text/file switch            | Both representations available                               |
-| Directory expansion             | Group snapshot and child handles                             |
-| Overflow directory details      | Stored in group snapshot                                     |
 | Generic handle                  | Stored in generic reference snapshot                         |
 | Original source changed         | Source status available; captured snapshot remains usable    |
 | V2 guarded source behavior      | Available through explicit source-validation materialization |

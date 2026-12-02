@@ -138,46 +138,13 @@ func validateCapturedContentBlock(value ContentBlock) error {
 	return nil
 }
 
-// DirectoryAttachmentSnapshot preserves directory identity and bounded scan
-// facts. Children are independently immutable attachment instances.
-type DirectoryAttachmentSnapshot struct {
-	Root             AttachmentReference     `json:"root"`
-	Children         []AttachmentHandle      `json:"children"`
-	ScannedFileCount int                     `json:"scannedFileCount"`
-	TotalSize        int64                   `json:"totalSize"`
-	HasMore          bool                    `json:"hasMore,omitempty"`
-	OverflowDirs     []DirectoryOverflowInfo `json:"overflowDirs,omitempty"`
-}
-
-func (v DirectoryAttachmentSnapshot) Validate() error {
-	if v.Root.Kind != AttachmentReferenceDirectory {
-		return errors.New("directory snapshot root is not a directory reference")
-	}
-	if err := v.Root.Validate(); err != nil {
-		return err
-	}
-	if v.ScannedFileCount != len(v.Children) || v.ScannedFileCount < 0 {
-		return errors.New("directory snapshot child count is invalid")
-	}
-	if v.TotalSize < 0 {
-		return errors.New("directory snapshot total size is invalid")
-	}
-	for _, child := range v.Children {
-		if err := child.Validate(); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // AttachmentSnapshot retains source provenance and every captured mode for one
 // message attachment instance.
 type AttachmentSnapshot struct {
-	ID              AttachmentSnapshotID         `json:"id"`
-	CreatedAt       time.Time                    `json:"createdAt"`
-	Reference       AttachmentReference          `json:"reference"`
-	Representations []AttachmentRepresentation   `json:"representations,omitempty"`
-	Directory       *DirectoryAttachmentSnapshot `json:"directory,omitempty"`
+	ID              AttachmentSnapshotID       `json:"id"`
+	CreatedAt       time.Time                  `json:"createdAt"`
+	Reference       AttachmentReference        `json:"reference"`
+	Representations []AttachmentRepresentation `json:"representations,omitempty"`
 }
 
 func (v AttachmentSnapshot) Validate() error {
@@ -189,13 +156,6 @@ func (v AttachmentSnapshot) Validate() error {
 	}
 	if err := v.Reference.Validate(); err != nil {
 		return err
-	}
-
-	if v.Directory != nil {
-		if len(v.Representations) != 0 {
-			return errors.New("directory attachment snapshot has ordinary representations")
-		}
-		return v.Directory.Validate()
 	}
 
 	if len(v.Representations) == 0 {
@@ -245,16 +205,12 @@ const (
 )
 
 func (v AttachmentReference) Validate() error {
-	return validateAttachmentReference(v, 0)
+	return validateAttachmentReference(v)
 }
 
 func validateAttachmentReference(
 	value AttachmentReference,
-	depth int,
 ) error {
-	if depth > 32 {
-		return errors.New("attachment reference nesting exceeds the limit")
-	}
 	if value.Handle != nil {
 		if err := value.Handle.Validate(); err != nil {
 			return err
@@ -263,22 +219,19 @@ func validateAttachmentReference(
 
 	switch value.Kind {
 	case AttachmentReferenceFile:
-		if value.File == nil || value.Image != nil || value.URL != nil ||
-			value.Generic != nil || value.Directory != nil {
+		if value.File == nil || value.Image != nil || value.URL != nil || value.Generic != nil {
 			return errors.New("file attachment reference is invalid")
 		}
 		return validateLocalAttachmentReference(*value.File)
 
 	case AttachmentReferenceImage:
-		if value.Image == nil || value.File != nil || value.URL != nil ||
-			value.Generic != nil || value.Directory != nil {
+		if value.Image == nil || value.File != nil || value.URL != nil || value.Generic != nil {
 			return errors.New("image attachment reference is invalid")
 		}
 		return validateLocalAttachmentReference(*value.Image)
 
 	case AttachmentReferenceURL:
-		if value.URL == nil || value.File != nil || value.Image != nil ||
-			value.Generic != nil || value.Directory != nil {
+		if value.URL == nil || value.File != nil || value.Image != nil || value.Generic != nil {
 			return errors.New("url attachment reference is invalid")
 		}
 		parsed, err := url.Parse(value.URL.URL)
@@ -291,31 +244,11 @@ func validateAttachmentReference(
 		return nil
 
 	case AttachmentReferenceGeneric:
-		if value.Generic == nil || value.File != nil || value.Image != nil ||
-			value.URL != nil || value.Directory != nil {
+		if value.Generic == nil || value.File != nil || value.Image != nil || value.URL != nil {
 			return errors.New("generic attachment reference is invalid")
 		}
 		if strings.TrimSpace(value.Generic.Handle) == "" {
 			return errors.New("generic attachment reference handle is required")
-		}
-		return nil
-
-	case AttachmentReferenceDirectory:
-		if value.Directory == nil || value.File != nil || value.Image != nil ||
-			value.URL != nil || value.Generic != nil {
-			return errors.New("directory attachment reference is invalid")
-		}
-		if strings.TrimSpace(value.Directory.Path) == "" {
-			return errors.New("directory attachment reference path is required")
-		}
-		if value.Directory.ScannedFileCount < 0 ||
-			value.Directory.TotalSize < 0 {
-			return errors.New("directory attachment reference scan facts are invalid")
-		}
-		for _, child := range value.Directory.Expanded {
-			if err := validateAttachmentReference(child, depth+1); err != nil {
-				return err
-			}
 		}
 		return nil
 

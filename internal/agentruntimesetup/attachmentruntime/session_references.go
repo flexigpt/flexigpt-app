@@ -13,7 +13,7 @@ import (
 
 // ReferenceMaterializer bridges durable Session attachment references to the
 // attachment domain. Session owns durable references. Attachment owns file,
-// directory, and URL interpretation.
+// image, URL, and generic-reference interpretation.
 type ReferenceMaterializer struct {
 	runtime *attachmentRuntime.Runtime
 }
@@ -156,34 +156,6 @@ func (m *ReferenceMaterializer) materializeReference(
 	reference sessionRuntime.AttachmentReference,
 ) ([]attachmentRuntime.Attachment, error) {
 	switch reference.Kind {
-	case sessionRuntime.AttachmentReferenceDirectory:
-		if reference.Directory == nil ||
-			len(reference.Directory.Expanded) == 0 {
-			return nil, errors.New(
-				"directory attachment was not expanded at submission time",
-			)
-		}
-
-		output := make(
-			[]attachmentRuntime.Attachment,
-			0,
-			len(reference.Directory.Expanded),
-		)
-		for index := range reference.Directory.Expanded {
-			children, err := m.materializeReference(
-				reference.Directory.Expanded[index],
-			)
-			if err != nil {
-				return nil, fmt.Errorf(
-					"materialize directory child %d: %w",
-					index,
-					err,
-				)
-			}
-			output = append(output, children...)
-		}
-		return output, nil
-
 	case sessionRuntime.AttachmentReferenceFile:
 		if reference.File == nil || reference.File.IsDirectory {
 			return nil, errors.New("invalid file attachment reference")
