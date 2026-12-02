@@ -268,9 +268,10 @@ func (a *App) initManagers() {
 		)
 	}
 
-	err = InitSessionStoreWrapper(
+	err = InitSessionStoreWrapperWithCanonicalStore(
 		a.sessionStoreAPI,
 		sessionV3Store.V2Compatibility(),
+		sessionV3Store,
 	)
 	if err != nil {
 		slog.Error(

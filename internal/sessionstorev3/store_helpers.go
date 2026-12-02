@@ -57,11 +57,21 @@ func (s *Store) readDocument(id sessionv3Runtime.SessionID, _ bool) (sessionDocu
 }
 
 func (s *Store) writeDocument(session sessionv3Runtime.Session) error {
+	current, found, err := s.readDocument(session.ID, false)
+	if err != nil {
+		return err
+	}
+
 	doc := sessionDocument{
 		SchemaVersion: sessionv3Runtime.SchemaVersion,
 		Kind:          sessionDocumentKindSession,
 		SessionID:     session.ID,
-		Session:       &session,
+		Workflow:      &session,
+	}
+	if found && current.Kind == sessionDocumentKindSession &&
+		current.Base != nil {
+		base := cloneBaseSession(*current.Base)
+		doc.Base = &base
 	}
 	return s.writeRawDocument(session.ID, doc)
 }
@@ -111,7 +121,15 @@ func (s *Store) writeIndex(session sessionv3Runtime.Session) error {
 			ActiveExecutionIDs: active,
 		},
 	}
-	filename, err := stableSessionFilename(session.ID, indexExtension)
+	return s.writeIndexItem(record.Item)
+}
+
+func (s *Store) writeIndexItem(item SessionListItem) error {
+	record := sessionIndexRecord{
+		SchemaVersion: sessionv3Runtime.SchemaVersion,
+		Item:          item,
+	}
+	filename, err := stableSessionFilename(item.ID, indexExtension)
 	if err != nil {
 		return err
 	}
@@ -380,17 +398,25 @@ func validateStoreDocument(doc sessionDocument) error {
 
 	switch doc.Kind {
 	case sessionDocumentKindSession:
-		if doc.Session == nil || doc.DeletedAt != nil {
+		if (doc.Base == nil && doc.Workflow == nil) || doc.DeletedAt != nil {
 			return fmt.Errorf("%w: malformed live session document", ErrInvalidDocument)
 		}
-		if doc.Session.ID != doc.SessionID {
+		if doc.Base != nil {
+			if err := validateBaseSession(*doc.Base, doc.SessionID); err != nil {
+				return err
+			}
+		}
+		if doc.Workflow != nil && doc.Workflow.ID != doc.SessionID {
 			return fmt.Errorf("%w: session document identity mismatch", ErrInvalidDocument)
 		}
-		if err := doc.Session.Validate(); err != nil {
-			return fmt.Errorf("%w: %w", ErrInvalidDocument, err)
+		if doc.Workflow != nil {
+			if err := doc.Workflow.Validate(); err != nil {
+				return fmt.Errorf("%w: %w", ErrInvalidDocument, err)
+			}
 		}
 	case sessionDocumentKindDeleted:
-		if doc.Session != nil || doc.DeletedAt == nil || doc.DeletedAt.IsZero() {
+		if doc.Base != nil || doc.Workflow != nil ||
+			doc.DeletedAt == nil || doc.DeletedAt.IsZero() {
 			return fmt.Errorf("%w: malformed session tombstone", ErrInvalidDocument)
 		}
 	default:

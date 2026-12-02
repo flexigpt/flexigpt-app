@@ -24,17 +24,21 @@ import (
 )
 
 const (
-	documentDirectory      = "documents"
-	indexDirectory         = "index"
-	ftsDirectory           = "fts"
-	legacyV2Directory      = "legacy-v2"
-	documentExtension      = ".session.json"
-	indexExtension         = ".session-index.json"
-	defaultPageSize        = 24
-	maxPageSize            = 256
-	maximumDocumentBytes   = 64 << 20
-	sessionFTSDatabaseFile = "sessions-v3.fts.sqlite"
-	sessionFTSTable        = "sessions_v3"
+	documentDirectory        = "documents"
+	indexDirectory           = "index"
+	ftsDirectory             = "fts"
+	documentExtension        = ".session.json"
+	indexExtension           = ".session-index.json"
+	defaultPageSize          = 24
+	maxPageSize              = 256
+	maximumDocumentBytes     = 64 << 20
+	sessionFTSDatabaseFile   = "sessions-v3.fts.sqlite"
+	sessionFTSTable          = "sessions_v3"
+	sessionFTSFieldTitle     = "title"
+	sessionFTSFieldUser      = "user"
+	sessionFTSFieldAssistant = "assistant"
+	sessionFTSFieldAction    = "action"
+	sessionFTSFieldMTime     = "mtime"
 )
 
 var (
@@ -55,7 +59,6 @@ type Store struct {
 	documents         *mapstore.MapDirectoryStore
 	index             *mapstore.MapDirectoryStore
 	attachments       *mapstore.MapDirectoryStore
-	v2Documents       *mapstore.MapDirectoryStore
 	fts               *ftsengine.Engine
 	ftsMu             sync.RWMutex
 	maintenanceCancel context.CancelFunc
@@ -68,12 +71,17 @@ func New(baseDir string) (*Store, error) {
 		return nil, errors.New("session store directory is required")
 	}
 	s := &Store{baseDir: filepath.Clean(baseDir)}
+	if err := os.RemoveAll(filepath.Join(s.baseDir, "legacy-v2")); err != nil {
+		return nil, fmt.Errorf(
+			"remove retired legacy-v2 session documents: %w",
+			err,
+		)
+	}
 	for _, dir := range []string{
 		documentDirectory,
 		indexDirectory,
 		ftsDirectory,
 		attachmentDirectory,
-		legacyV2Directory,
 	} {
 		if err := os.MkdirAll(filepath.Join(s.baseDir, dir), 0o700); err != nil {
 			return nil, err
@@ -85,11 +93,11 @@ func New(baseDir string) (*Store, error) {
 			DBFileName: sessionFTSDatabaseFile,
 			Table:      sessionFTSTable,
 			Columns: []ftsengine.Column{
-				{Name: "title", Weight: 1},
-				{Name: "user", Weight: 3},
-				{Name: "assistant", Weight: 3},
-				{Name: "action", Weight: 2},
-				{Name: "mtime", Unindexed: true},
+				{Name: sessionFTSFieldTitle, Weight: 1},
+				{Name: sessionFTSFieldUser, Weight: 3},
+				{Name: sessionFTSFieldAssistant, Weight: 3},
+				{Name: sessionFTSFieldAction, Weight: 2},
+				{Name: sessionFTSFieldMTime, Unindexed: true},
 			},
 		},
 		ftsengine.WithLogger(slog.Default()),
@@ -148,22 +156,6 @@ func New(baseDir string) (*Store, error) {
 	}
 	s.index = indexStore
 
-	v2Documents, err := mapstore.NewMapDirectoryStore(
-		filepath.Join(s.baseDir, legacyV2Directory),
-		true,
-		partition,
-		jsonencdec.JSONEncoderDecoder{},
-		mapstore.WithDirLogger(slog.Default()),
-	)
-	if err != nil {
-		_ = indexStore.CloseAll()
-		_ = attachments.CloseAll()
-		_ = documents.CloseAll()
-		_ = engine.Close()
-		return nil, err
-	}
-	s.v2Documents = v2Documents
-
 	if err := s.RebuildDerived(context.Background()); err != nil {
 		_ = s.Close()
 		return nil, err
@@ -210,10 +202,6 @@ func (s *Store) Close() error {
 		result = errors.Join(result, s.attachments.CloseAll())
 		s.attachments = nil
 	}
-	if s.v2Documents != nil {
-		result = errors.Join(result, s.v2Documents.CloseAll())
-		s.v2Documents = nil
-	}
 	s.ftsMu.Lock()
 	if s.fts != nil {
 		result = errors.Join(result, s.fts.Close())
@@ -240,24 +228,24 @@ func (s *Store) HandleCheckpoint(_ context.Context, view sessionv3Runtime.Checkp
 	}
 
 	incoming := cloneSession(view.Session)
-	if found && current.Session != nil {
+	if found && current.Workflow != nil {
 		switch {
-		case current.Session.Revision > incoming.Revision:
+		case current.Workflow.Revision > incoming.Revision:
 			return fmt.Errorf(
 				"%w: stored Session revision %d is newer than checkpoint revision %d",
 				ErrInvalidDocument,
-				current.Session.Revision,
+				current.Workflow.Revision,
 				incoming.Revision,
 			)
-		case current.Session.Revision == incoming.Revision &&
-			current.Session.EventSequence > incoming.EventSequence:
+		case current.Workflow.Revision == incoming.Revision &&
+			current.Workflow.EventSequence > incoming.EventSequence:
 			return fmt.Errorf(
 				"%w: stored Session sequence %d is newer than checkpoint sequence %d",
 				ErrInvalidDocument,
-				current.Session.EventSequence,
+				current.Workflow.EventSequence,
 				incoming.EventSequence,
 			)
-		case reflect.DeepEqual(*current.Session, incoming):
+		case reflect.DeepEqual(*current.Workflow, incoming):
 			return nil
 		}
 	}
@@ -362,8 +350,8 @@ func (s *Store) Restore(ctx context.Context, restorer sessionv3Runtime.RuntimeRe
 		}
 	}
 	for _, doc := range documents {
-		if doc.Kind == sessionDocumentKindSession && doc.Session != nil {
-			if err := restorer.RestoreSession(ctx, *doc.Session); err != nil {
+		if doc.Kind == sessionDocumentKindSession && doc.Workflow != nil {
+			if err := restorer.RestoreSession(ctx, *doc.Workflow); err != nil {
 				return fmt.Errorf("restore Session %q: %w", doc.SessionID, err)
 			}
 		}
@@ -380,10 +368,10 @@ func (s *Store) ReadSession(id sessionv3Runtime.SessionID) (sessionv3Runtime.Ses
 	if err != nil {
 		return sessionv3Runtime.Session{}, err
 	}
-	if !found || doc.Kind != sessionDocumentKindSession || doc.Session == nil {
+	if !found || doc.Kind != sessionDocumentKindSession || doc.Workflow == nil {
 		return sessionv3Runtime.Session{}, ErrSessionNotFound
 	}
-	return cloneSession(*doc.Session), nil
+	return cloneSession(*doc.Workflow), nil
 }
 
 func (s *Store) ReadConversation(id sessionv3Runtime.SessionID) (sessionv3Runtime.ConversationProjection, error) {
@@ -639,9 +627,16 @@ func (s *Store) rebuildDerivedLocked(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if doc.Kind == sessionDocumentKindSession && doc.Session != nil {
-			live[doc.Session.ID] = struct{}{}
-			if err := s.writeIndex(*doc.Session); err != nil {
+		if doc.Kind == sessionDocumentKindSession && doc.Base != nil {
+			live[doc.SessionID] = struct{}{}
+			if err := s.writeBaseIndex(*doc.Base); err != nil {
+				return err
+			}
+			continue
+		}
+		if doc.Kind == sessionDocumentKindSession && doc.Workflow != nil {
+			live[doc.Workflow.ID] = struct{}{}
+			if err := s.writeIndex(*doc.Workflow); err != nil {
 				return err
 			}
 			continue

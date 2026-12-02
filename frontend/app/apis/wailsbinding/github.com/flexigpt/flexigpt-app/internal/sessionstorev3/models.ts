@@ -52,6 +52,8 @@ export interface SessionListItem {
     "updatedAt": string;
     "executionCount": number;
     "activeExecutionIDs"?: sessionv3$0.ExecutionID[] | null;
+    "turnCount"?: number;
+    "activeTurnIDs"?: string[] | null;
 }
 
 export interface SessionPage {

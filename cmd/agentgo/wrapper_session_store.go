@@ -9,12 +9,32 @@ import (
 )
 
 type SessionStoreWrapper struct {
-	store *sessionstorev3.V2Compatibility
+	store          *sessionstorev3.V2Compatibility
+	canonicalStore *sessionstorev3.Store
 }
 
 func InitSessionStoreWrapper(
 	wrapper *SessionStoreWrapper,
 	store *sessionstorev3.V2Compatibility,
+) error {
+	return initSessionStoreWrapper(wrapper, store, nil)
+}
+
+func InitSessionStoreWrapperWithCanonicalStore(
+	wrapper *SessionStoreWrapper,
+	store *sessionstorev3.V2Compatibility,
+	canonicalStore *sessionstorev3.Store,
+) error {
+	if canonicalStore == nil {
+		return errors.New("canonical session store is required")
+	}
+	return initSessionStoreWrapper(wrapper, store, canonicalStore)
+}
+
+func initSessionStoreWrapper(
+	wrapper *SessionStoreWrapper,
+	store *sessionstorev3.V2Compatibility,
+	canonicalStore *sessionstorev3.Store,
 ) error {
 	if wrapper == nil || store == nil {
 		return errors.New("session store wrapper is required")
@@ -23,6 +43,7 @@ func InitSessionStoreWrapper(
 		return errors.New("session store wrapper is already initialized")
 	}
 	wrapper.store = store
+	wrapper.canonicalStore = canonicalStore
 	return nil
 }
 
@@ -153,5 +174,10 @@ func (w *SessionStoreWrapper) close() {
 	if w == nil || w.store == nil {
 		return
 	}
+	canonicalStore := w.canonicalStore
 	w.store = nil
+	w.canonicalStore = nil
+	if canonicalStore != nil {
+		_ = canonicalStore.Close()
+	}
 }

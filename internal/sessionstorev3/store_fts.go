@@ -16,7 +16,7 @@ import (
 	"github.com/flexigpt/mapstore-go/ftsengine"
 )
 
-func sessionFTSValues(session sessionv3Runtime.Session, mtime string) map[string]string {
+func workflowSessionFTSValues(session sessionv3Runtime.Session, mtime string) map[string]string {
 	var user, assistant, action strings.Builder
 	for _, a := range session.Timeline {
 		switch a.Kind {
@@ -51,12 +51,54 @@ func sessionFTSValues(session sessionv3Runtime.Session, mtime string) map[string
 		}
 	}
 	return map[string]string{
-		"title":     session.Title,
-		"user":      user.String(),
-		"assistant": assistant.String(),
-		"action":    action.String(),
-		"mtime":     mtime,
+		sessionFTSFieldTitle:     session.Title,
+		sessionFTSFieldUser:      user.String(),
+		sessionFTSFieldAssistant: assistant.String(),
+		sessionFTSFieldAction:    action.String(),
+		sessionFTSFieldMTime:     mtime,
 	}
+}
+
+func baseSessionFTSValues(session BaseSession, mtime string) map[string]string {
+	var user, assistant, action strings.Builder
+	for _, message := range session.Conversation.Messages {
+		switch message.Role {
+		case sessionFTSFieldUser:
+			user.WriteString(message.Text)
+			user.WriteString("\n")
+		case sessionFTSFieldAssistant:
+			assistant.WriteString(message.Text)
+			assistant.WriteString("\n")
+		}
+	}
+	for _, turn := range session.Turns {
+		for _, call := range turn.ToolCalls {
+			action.WriteString(call.Name)
+			action.WriteString("\n")
+			action.WriteString(call.DisplayName)
+			action.WriteString("\n")
+			for _, result := range call.Results {
+				action.WriteString(result.Text)
+				action.WriteString("\n")
+				action.WriteString(result.Error)
+				action.WriteString("\n")
+			}
+		}
+	}
+	return map[string]string{
+		sessionFTSFieldTitle:     session.Title,
+		sessionFTSFieldUser:      user.String(),
+		sessionFTSFieldAssistant: assistant.String(),
+		sessionFTSFieldAction:    action.String(),
+		sessionFTSFieldMTime:     mtime,
+	}
+}
+
+func documentFTSValues(document sessionDocument, mtime string) map[string]string {
+	if document.Base != nil {
+		return baseSessionFTSValues(*document.Base, mtime)
+	}
+	return workflowSessionFTSValues(*document.Workflow, mtime)
 }
 
 func isSessionDocumentFile(path string) bool {
@@ -89,7 +131,7 @@ func (s *Store) ftsListener() mapstore.FileListener {
 					}
 					return
 				}
-				if doc.Session == nil {
+				if doc.Base == nil {
 					s.requestDerivedRepair()
 					return
 				}
@@ -102,7 +144,7 @@ func (s *Store) ftsListener() mapstore.FileListener {
 				if err := s.fts.Upsert(
 					context.Background(),
 					event.File,
-					sessionFTSValues(*doc.Session, mtime),
+					documentFTSValues(doc, mtime),
 				); err != nil {
 					slog.Error("session store FTS upsert failed", "error", err)
 					s.requestDerivedRepair()
@@ -131,7 +173,7 @@ func (s *Store) reconcileFTS(ctx context.Context) error {
 		ctx,
 		s.fts,
 		filepath.Join(s.baseDir, documentDirectory),
-		"mtime",
+		sessionFTSFieldMTime,
 		1000,
 		s.syncDocumentToFTS,
 	)
@@ -177,13 +219,10 @@ func (s *Store) syncDocumentToFTS(
 		}
 		return skip, nil
 	}
-	if doc.Session == nil {
-		return skip, fmt.Errorf("%w: live FTS document has no session", ErrInvalidDocument)
-	}
 	return ftsengine.SyncDecision{
 		ID:     fullPath,
 		CmpOut: comparison,
-		Vals:   sessionFTSValues(*doc.Session, comparison),
+		Vals:   documentFTSValues(doc, comparison),
 	}, nil
 }
 

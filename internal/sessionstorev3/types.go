@@ -39,6 +39,8 @@ type SessionListItem struct {
 	UpdatedAt          time.Time                      `json:"updatedAt"`
 	ExecutionCount     int                            `json:"executionCount"`
 	ActiveExecutionIDs []sessionv3Runtime.ExecutionID `json:"activeExecutionIDs,omitempty"`
+	TurnCount          int                            `json:"turnCount,omitempty"`
+	ActiveTurnIDs      []string                       `json:"activeTurnIDs,omitempty"`
 }
 
 type SessionPage struct {
@@ -80,7 +82,8 @@ type sessionDocument struct {
 	SchemaVersion string                           `json:"schemaVersion"`
 	Kind          sessionDocumentKind              `json:"kind"`
 	SessionID     sessionv3Runtime.SessionID       `json:"sessionID"`
-	Session       *sessionv3Runtime.Session        `json:"session,omitempty"`
+	Base          *BaseSession                     `json:"base,omitempty"`
+	Workflow      *sessionv3Runtime.Session        `json:"workflow,omitempty"`
 	DeletedAt     *time.Time                       `json:"deletedAt,omitempty"`
 	Commands      []sessionv3Runtime.CommandRecord `json:"commands,omitempty"`
 }
