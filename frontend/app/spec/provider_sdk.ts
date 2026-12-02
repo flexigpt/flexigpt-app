@@ -3,6 +3,7 @@ export enum ProviderSDKType {
 	ProviderSDKTypeOpenAIChatCompletions = 'providerSDKTypeOpenAIChatCompletions',
 	ProviderSDKTypeOpenAIResponses = 'providerSDKTypeOpenAIResponses',
 	ProviderSDKTypeGoogleGenerateContent = 'providerSDKTypeGoogleGenerateContent',
+	ProviderSDKTypeGoogleInteractions = 'providerSDKTypeGoogleInteractions',
 }
 
 export interface ProviderSDKOption {
@@ -19,6 +20,7 @@ const SDK_DISPLAY_NAME: Record<ProviderSDKType, string> = {
 	[ProviderSDKType.ProviderSDKTypeOpenAIChatCompletions]: 'OpenAI ChatCompletions API',
 	[ProviderSDKType.ProviderSDKTypeOpenAIResponses]: 'OpenAI Responses API',
 	[ProviderSDKType.ProviderSDKTypeGoogleGenerateContent]: 'Google GenAI API',
+	[ProviderSDKType.ProviderSDKTypeGoogleInteractions]: 'Google Interactions API',
 };
 
 const SDK_DEFAULTS: Record<
@@ -48,6 +50,13 @@ const SDK_DEFAULTS: Record<
 		},
 	},
 	[ProviderSDKType.ProviderSDKTypeGoogleGenerateContent]: {
+		chatPath: '/',
+		apiKeyHeaderKey: 'x-goog-api-key',
+		defaultHeaders: {
+			'Content-Type': 'application/json',
+		},
+	},
+	[ProviderSDKType.ProviderSDKTypeGoogleInteractions]: {
 		chatPath: '/',
 		apiKeyHeaderKey: 'x-goog-api-key',
 		defaultHeaders: {
@@ -88,6 +97,14 @@ const PROVIDER_SDK_OPTIONS: ProviderSDKOption[] = [
 		defaultPath: SDK_DEFAULTS[ProviderSDKType.ProviderSDKTypeGoogleGenerateContent].chatPath,
 		defaultAPIKeyHeader: SDK_DEFAULTS[ProviderSDKType.ProviderSDKTypeGoogleGenerateContent].apiKeyHeaderKey,
 		defaultHeaders: SDK_DEFAULTS[ProviderSDKType.ProviderSDKTypeGoogleGenerateContent].defaultHeaders,
+	},
+	{
+		adapter: 'google.interactions',
+		sdkType: ProviderSDKType.ProviderSDKTypeGoogleInteractions,
+		displayName: SDK_DISPLAY_NAME[ProviderSDKType.ProviderSDKTypeGoogleInteractions],
+		defaultPath: SDK_DEFAULTS[ProviderSDKType.ProviderSDKTypeGoogleInteractions].chatPath,
+		defaultAPIKeyHeader: SDK_DEFAULTS[ProviderSDKType.ProviderSDKTypeGoogleInteractions].apiKeyHeaderKey,
+		defaultHeaders: SDK_DEFAULTS[ProviderSDKType.ProviderSDKTypeGoogleInteractions].defaultHeaders,
 	},
 ];
 
