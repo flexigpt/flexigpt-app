@@ -88,6 +88,24 @@ export enum AttachmentContentBlockMode {
 };
 
 /**
+ * AttachmentHandle is the only attachment value stored by Session V3.
+ * 
+ * It intentionally contains no file content, URL-fetched bytes, local path,
+ * or native resource. Label and mode are message-specific presentation and
+ * materialization selections.
+ */
+export interface AttachmentHandle {
+    "attachmentID": AttachmentID;
+    "snapshotID": AttachmentSnapshotID;
+    "label"?: string;
+    "mode": AttachmentContentBlockMode;
+    "kind"?: AttachmentKind;
+    "digest"?: string;
+}
+
+export type AttachmentID = string;
+
+/**
  * AttachmentKind enumerates contextual attachment categories that can be
  * associated with messages sent to the inference layer.
  */
@@ -111,6 +129,11 @@ export enum AttachmentKind {
  * HTTP client, or fetched content.
  */
 export interface AttachmentReference {
+    /**
+     * Handle is optional only for Session V2 wire compatibility. New Session
+     * V3 documents store AttachmentHandle values directly.
+     */
+    "handle"?: AttachmentHandle | null;
     "kind": AttachmentReferenceKind;
     "label"?: string;
     "mode"?: string;
@@ -119,7 +142,6 @@ export interface AttachmentReference {
     "image"?: LocalAttachmentReference | null;
     "url"?: URLAttachmentReference | null;
     "generic"?: GenericAttachmentReference | null;
-    "directory"?: DirectoryAttachmentReference | null;
 }
 
 /**
@@ -134,11 +156,12 @@ export enum AttachmentReferenceKind {
     $zero = "",
 
     AttachmentReferenceFile = "file",
-    AttachmentReferenceDirectory = "directory",
     AttachmentReferenceImage = "image",
     AttachmentReferenceURL = "url",
     AttachmentReferenceGeneric = "generic",
 };
+
+export type AttachmentSnapshotID = string;
 
 /**
  * ContentBlock represents a provider-agnostic chunk of content derived from an Attachment.
@@ -167,20 +190,6 @@ export interface ContentBlock {
      * URL is populated for URL-based attachments.
      */
     "url"?: string | null;
-}
-
-/**
- * DirectoryAttachmentReference stores the materialized child references that
- * were selected at submission time. Replay must not walk the current
- * filesystem tree again.
- */
-export interface DirectoryAttachmentReference {
-    "path": string;
-    "originalPath"?: string;
-    "name"?: string;
-    "scannedFileCount"?: number;
-    "hasMore"?: boolean;
-    "expanded"?: AttachmentReference[] | null;
 }
 
 export interface DirectoryAttachmentsResult {

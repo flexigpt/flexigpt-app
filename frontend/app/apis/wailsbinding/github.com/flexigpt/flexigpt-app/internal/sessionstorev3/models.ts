@@ -3,6 +3,9 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as session$0 from "../agentruntime-go/session/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as sessionv3$0 from "../agentruntime-go/sessionv3/models.js";
 
 export interface ExecutionListItem {
@@ -53,5 +56,67 @@ export interface SessionListItem {
 
 export interface SessionPage {
     "items": SessionListItem[] | null;
+    "nextPageToken"?: string;
+}
+
+export interface V2ConversationProjection {
+    "schemaVersion": V2SchemaVersion;
+    "sessionID": session$0.SessionID;
+    "sessionRevision": session$0.Revision;
+    "title"?: string;
+    "createdAt": string;
+    "modifiedAt": string;
+    "messages": session$0.TranscriptMessage[] | null;
+    "associatedRunIDs"?: session$0.RunID[] | null;
+}
+
+export interface V2ListSessionRunsRequest {
+    "sessionID": session$0.SessionID;
+    "activeOnly"?: boolean;
+    "limit"?: number;
+}
+
+export interface V2ListSessionsRequest {
+    "pageToken"?: string;
+    "pageSize"?: number;
+}
+
+export interface V2RunListItem {
+    "id": session$0.RunID;
+    "revision": session$0.Revision;
+    "state": session$0.RunState;
+    "createdAt": string;
+    "updatedAt": string;
+    "pendingWaitCount": number;
+    "outcome"?: session$0.RunOutcome | null;
+}
+
+export enum V2SchemaVersion {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    V2SessionSchemaVersion = "session-runtime/v2",
+};
+
+export interface V2SearchSessionsRequest {
+    "query": string;
+    "pageToken"?: string;
+    "pageSize"?: number;
+}
+
+export interface V2SessionListItem {
+    "id": session$0.SessionID;
+    "revision": session$0.Revision;
+    "title"?: string;
+    "createdAt": string;
+    "modifiedAt": string;
+    "runCount": number;
+    "activeRunIDs"?: session$0.RunID[] | null;
+}
+
+export interface V2SessionPage {
+    "items": V2SessionListItem[] | null;
     "nextPageToken"?: string;
 }

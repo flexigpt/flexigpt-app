@@ -198,6 +198,8 @@ export enum ConfigurationOwner {
 export interface ContinuationInput {
     "revision": Revision;
     "consumedRevision"?: Revision;
+    "messageID"?: string;
+    "messageCreatedAt"?: string;
     "text"?: string;
     "attachments"?: AttachmentReference[] | null;
     "mcpAppContext"?: AppContextUpdate[] | null;

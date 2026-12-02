@@ -10,7 +10,7 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as session$0 from "../../internal/agentruntime-go/session/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as sessionstore$0 from "../../internal/sessionstore/models.js";
+import * as sessionstorev3$0 from "../../internal/sessionstorev3/models.js";
 
 /**
  * ExportSession returns the Session-store-owned semantic export. It is a read
@@ -21,11 +21,11 @@ export function ExportSession(sessionID: session$0.SessionID): $CancellablePromi
     return $Call.ByName("main.SessionStoreWrapper.ExportSession", sessionID);
 }
 
-export function ListSessionRuns(request: sessionstore$0.ListSessionRunsRequest): $CancellablePromise<sessionstore$0.RunListItem[] | null> {
+export function ListSessionRuns(request: sessionstorev3$0.V2ListSessionRunsRequest): $CancellablePromise<sessionstorev3$0.V2RunListItem[] | null> {
     return $Call.ByName("main.SessionStoreWrapper.ListSessionRuns", request);
 }
 
-export function ListSessions(request: sessionstore$0.ListSessionsRequest): $CancellablePromise<sessionstore$0.SessionPage> {
+export function ListSessions(request: sessionstorev3$0.V2ListSessionsRequest): $CancellablePromise<sessionstorev3$0.V2SessionPage> {
     return $Call.ByName("main.SessionStoreWrapper.ListSessions", request);
 }
 
@@ -33,7 +33,7 @@ export function ReadSession(sessionID: session$0.SessionID, forceFetch: boolean)
     return $Call.ByName("main.SessionStoreWrapper.ReadSession", sessionID, forceFetch);
 }
 
-export function ReadSessionConversation(sessionID: session$0.SessionID, forceFetch: boolean): $CancellablePromise<sessionstore$0.ConversationProjection> {
+export function ReadSessionConversation(sessionID: session$0.SessionID, forceFetch: boolean): $CancellablePromise<sessionstorev3$0.V2ConversationProjection> {
     return $Call.ByName("main.SessionStoreWrapper.ReadSessionConversation", sessionID, forceFetch);
 }
 
@@ -41,6 +41,6 @@ export function ReadSessionRun(sessionID: session$0.SessionID, runID: session$0.
     return $Call.ByName("main.SessionStoreWrapper.ReadSessionRun", sessionID, runID, forceFetch);
 }
 
-export function SearchSessions(request: sessionstore$0.SearchSessionsRequest): $CancellablePromise<sessionstore$0.SessionPage> {
+export function SearchSessions(request: sessionstorev3$0.V2SearchSessionsRequest): $CancellablePromise<sessionstorev3$0.V2SessionPage> {
     return $Call.ByName("main.SessionStoreWrapper.SearchSessions", request);
 }

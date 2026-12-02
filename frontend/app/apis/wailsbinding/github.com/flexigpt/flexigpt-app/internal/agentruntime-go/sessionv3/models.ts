@@ -3,6 +3,9 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as attachment$0 from "../attachment/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as jsonutil$0 from "../../jsonutil/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -214,75 +217,14 @@ export interface ArtifactSelection {
     "expectedDigest"?: string;
 }
 
-/**
- * Attachment is a semantic snapshot. It deliberately has no native path,
- * file handle, browser object, or process-local reference.
- */
-export interface Attachment {
-    "kind": AttachmentKind;
-    "label"?: string;
-    "mimeType"?: string;
-    "digest"?: string;
-    "text"?: string;
-    "base64Data"?: string;
-    "url"?: string;
-    "sourceURL"?: string;
-}
+export type Attachment = attachment$0.AttachmentHandle;
 
 export interface AttachmentDispatchPlan {
     "messageID"?: string;
     "attachment": Attachment;
 }
 
-export enum AttachmentKind {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    AttachmentKindText = "text",
-    AttachmentKindImage = "image",
-    AttachmentKindFile = "file",
-    AttachmentKindURL = "url",
-};
-
-/**
- * AttachmentSource is command-only admission input. It is never stored in a
- * Session document. The setup-owned AttachmentAdmission boundary converts it
- * to immutable Attachment values before a message Activity is persisted.
- */
-export interface AttachmentSource {
-    "kind": AttachmentSourceKind;
-    "path"?: string;
-    "url"?: string;
-    "label"?: string;
-    "mode"?: AttachmentSourceMode;
-}
-
-export enum AttachmentSourceKind {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    AttachmentSourceKindFile = "file",
-    AttachmentSourceKindDirectory = "directory",
-    AttachmentSourceKindURL = "url",
-};
-
-export enum AttachmentSourceMode {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    AttachmentSourceModeAuto = "auto",
-    AttachmentSourceModeText = "text",
-    AttachmentSourceModeFile = "file",
-    AttachmentSourceModeImage = "image",
-    AttachmentSourceModePage = "page",
-    AttachmentSourceModeLink = "link",
-};
+export type AttachmentReference = attachment$0.AttachmentReference;
 
 export interface Attempt {
     "id": AttemptID;
@@ -582,6 +524,8 @@ export interface ContextDispatchPlan {
 export interface ContinuationInput {
     "revision": Revision;
     "consumedRevision"?: Revision;
+    "messageID"?: ActivityID;
+    "messageCreatedAt"?: string;
     "text"?: string;
     "attachments"?: Attachment[] | null;
     "appContext"?: AppContextUpdate[] | null;
@@ -1302,7 +1246,7 @@ export interface MessageDispatchPlan {
 export interface MessageInput {
     "text"?: string;
     "attachments"?: Attachment[] | null;
-    "attachmentSources"?: AttachmentSource[] | null;
+    "attachmentReferences"?: AttachmentReference[] | null;
     "metadata"?: jsonutil$0.CanonicalValue;
     "defaults"?: SessionDefaultsOverride | null;
     "invocationBudget"?: ExecutionBudget | null;
