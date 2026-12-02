@@ -30,7 +30,6 @@ const (
 	legacyV2Directory      = "legacy-v2"
 	documentExtension      = ".session.json"
 	indexExtension         = ".session-index.json"
-	ftsExtension           = ".session-fts.json"
 	defaultPageSize        = 24
 	maxPageSize            = 256
 	maximumDocumentBytes   = 64 << 20
