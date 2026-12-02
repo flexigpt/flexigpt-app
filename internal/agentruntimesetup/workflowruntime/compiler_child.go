@@ -3,22 +3,22 @@ package workflowruntime
 import (
 	"errors"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	workflowv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow/contract/v1"
 )
 
 func compileWorkflowChildOwnership(
 	input workflowv1.Ownership,
-) (sessionv3Runtime.WorkflowChildOwnership, error) {
+) (workflowsessionRuntime.WorkflowChildOwnership, error) {
 	owner, err := compileWorkflowValue(input.Owner)
 	if err != nil {
-		return sessionv3Runtime.WorkflowChildOwnership{}, err
+		return workflowsessionRuntime.WorkflowChildOwnership{}, err
 	}
 	budget, err := compileWorkflowExecutionBudget(input.Budgets)
 	if err != nil {
-		return sessionv3Runtime.WorkflowChildOwnership{}, err
+		return workflowsessionRuntime.WorkflowChildOwnership{}, err
 	}
-	return sessionv3Runtime.WorkflowChildOwnership{
+	return workflowsessionRuntime.WorkflowChildOwnership{
 		Owner:            owner,
 		CancelWithParent: input.CancelWithParent,
 		Budget:           budget,
@@ -27,8 +27,8 @@ func compileWorkflowChildOwnership(
 
 func compileWorkflowExecutionBudget(
 	input workflowv1.Limits,
-) (sessionv3Runtime.ExecutionBudget, error) {
-	output := sessionv3Runtime.ExecutionBudget{
+) (workflowsessionRuntime.ExecutionBudget, error) {
+	output := workflowsessionRuntime.ExecutionBudget{
 		StepExecutions: valueOrZero(input.StepExecutions),
 		CallAttempts:   valueOrZero(input.CallAttempts),
 		WorkflowDepth:  valueOrZero(input.WorkflowDepth),
@@ -42,26 +42,26 @@ func compileWorkflowExecutionBudget(
 
 	var err error
 	if input.Duration != "" {
-		output.Duration, err = sessionv3Runtime.ParseWorkflowDuration(input.Duration)
+		output.Duration, err = workflowsessionRuntime.ParseWorkflowDuration(input.Duration)
 		if err != nil {
-			return sessionv3Runtime.ExecutionBudget{}, err
+			return workflowsessionRuntime.ExecutionBudget{}, err
 		}
 	}
 	if input.CleanupDuration != "" {
-		output.CleanupDuration, err = sessionv3Runtime.ParseWorkflowDuration(
+		output.CleanupDuration, err = workflowsessionRuntime.ParseWorkflowDuration(
 			input.CleanupDuration,
 		)
 		if err != nil {
-			return sessionv3Runtime.ExecutionBudget{}, err
+			return workflowsessionRuntime.ExecutionBudget{}, err
 		}
 	}
 	if input.Cost != nil {
 		if input.Cost.Amount < 0 || input.Cost.Currency == "" {
-			return sessionv3Runtime.ExecutionBudget{}, errors.New(
+			return workflowsessionRuntime.ExecutionBudget{}, errors.New(
 				"workflow child budget cost is invalid",
 			)
 		}
-		output.Cost = &sessionv3Runtime.ExecutionBudgetCost{
+		output.Cost = &workflowsessionRuntime.ExecutionBudgetCost{
 			Amount:   input.Cost.Amount,
 			Currency: input.Cost.Currency,
 		}

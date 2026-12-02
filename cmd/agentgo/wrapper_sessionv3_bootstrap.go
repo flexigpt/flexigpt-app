@@ -9,7 +9,7 @@ import (
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
 	skillRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/skill"
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/attachmentruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/mcpruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/modelruntime"
@@ -57,7 +57,7 @@ type SessionV3Params struct {
 	SkillRuntime     *skillRuntime.Service
 	MCPRuntime       *mcpConnection.MCPRuntimeManager
 	MCPBridge        *invocation.ToolBridge
-	Events           sessionv3Runtime.EventPublisher
+	Events           workflowsessionRuntime.EventPublisher
 	WorkflowBindings *workflowruntime.BindingRegistry
 	Workflow         *workflowruntime.Admission
 }
@@ -68,7 +68,7 @@ var (
 	errSessionV3Closed      = errors.New("session v3 wrapper is closed")
 )
 
-func withSessionV3[T any](wrapper *SessionV3Wrapper, fn func(*sessionv3Runtime.Runtime) (T, error)) (T, error) {
+func withSessionV3[T any](wrapper *SessionV3Wrapper, fn func(*workflowsessionRuntime.Runtime) (T, error)) (T, error) {
 	var zero T
 	if wrapper == nil {
 		return zero, errSessionV3Closed
@@ -205,7 +205,7 @@ func InitComposedSessionV3Runtime(
 		events = wrapper
 	}
 	dependencies, err := workflowruntime.ConfigureSessionV3Runtime(
-		sessionv3Runtime.RuntimeDependencies{
+		workflowsessionRuntime.RuntimeDependencies{
 			Binder:      composed,
 			Checkpoints: store,
 			Recovery:    store,
@@ -218,7 +218,7 @@ func InitComposedSessionV3Runtime(
 		return err
 	}
 
-	runtime, err := sessionv3Runtime.NewRuntime(dependencies)
+	runtime, err := workflowsessionRuntime.NewRuntime(dependencies)
 	if err != nil {
 		return err
 	}

@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 )
 
 // SessionV3Admitter is the Attachment-domain V3 admission boundary. It reads
@@ -23,8 +23,8 @@ func NewSessionV3Admitter(
 
 func (a *SessionV3Admitter) AdmitAttachments(
 	ctx context.Context,
-	request sessionv3Runtime.AttachmentAdmissionRequest,
-) ([]sessionv3Runtime.Attachment, error) {
+	request workflowsessionRuntime.AttachmentAdmissionRequest,
+) ([]workflowsessionRuntime.Attachment, error) {
 	if a == nil || a.runtime == nil {
 		return nil, errors.New("v3 attachment admitter is unavailable")
 	}
@@ -33,7 +33,7 @@ func (a *SessionV3Admitter) AdmitAttachments(
 	}
 
 	output := make(
-		[]sessionv3Runtime.Attachment,
+		[]workflowsessionRuntime.Attachment,
 		0,
 		len(request.References),
 	)

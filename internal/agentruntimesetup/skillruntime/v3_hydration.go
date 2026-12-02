@@ -12,7 +12,7 @@ import (
 	agentskillsRuntimeSpec "github.com/flexigpt/agentskills-go/runtime/spec"
 
 	skillRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/skill"
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/toolruntime"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
@@ -26,8 +26,8 @@ type V3LLMSkillHydration struct {
 type v3ResolvedSkillSelections struct {
 	definitions  []provider.SkillDef
 	active       []provider.SkillDef
-	state        sessionv3Runtime.SkillSelectionState
-	byDefinition map[provider.SkillDef]sessionv3Runtime.ArtifactPin
+	state        workflowsessionRuntime.SkillSelectionState
+	byDefinition map[provider.SkillDef]workflowsessionRuntime.ArtifactPin
 }
 
 // EffectiveActiveSelections reconstructs the latest semantic active-Skill
@@ -35,10 +35,10 @@ type v3ResolvedSkillSelections struct {
 // output. It never reads a private Skill Runtime session or current Session
 // defaults from a generated Tool origin.
 func (e *V3Executor) EffectiveActiveSelections(
-	execution sessionv3Runtime.Execution,
-	enabled []sessionv3Runtime.ArtifactSelection,
-	active []sessionv3Runtime.ArtifactSelection,
-) ([]sessionv3Runtime.ArtifactSelection, error) {
+	execution workflowsessionRuntime.Execution,
+	enabled []workflowsessionRuntime.ArtifactSelection,
+	active []workflowsessionRuntime.ArtifactSelection,
+) ([]workflowsessionRuntime.ArtifactSelection, error) {
 	return e.effectiveActiveSelections(
 		execution,
 		"",
@@ -51,11 +51,11 @@ func (e *V3Executor) EffectiveActiveSelections(
 // from terminal lifecycle Tool results owned by the specified ProgramFrame.
 // Parallel Agent invocations therefore cannot replace one another's state.
 func (e *V3Executor) EffectiveActiveSelectionsForFrame(
-	execution sessionv3Runtime.Execution,
-	frameID sessionv3Runtime.ProgramFrameID,
-	enabled []sessionv3Runtime.ArtifactSelection,
-	active []sessionv3Runtime.ArtifactSelection,
-) ([]sessionv3Runtime.ArtifactSelection, error) {
+	execution workflowsessionRuntime.Execution,
+	frameID workflowsessionRuntime.ProgramFrameID,
+	enabled []workflowsessionRuntime.ArtifactSelection,
+	active []workflowsessionRuntime.ArtifactSelection,
+) ([]workflowsessionRuntime.ArtifactSelection, error) {
 	return e.effectiveActiveSelections(
 		execution,
 		frameID,
@@ -65,22 +65,22 @@ func (e *V3Executor) EffectiveActiveSelectionsForFrame(
 }
 
 func (e *V3Executor) effectiveActiveSelections(
-	execution sessionv3Runtime.Execution,
-	frameID sessionv3Runtime.ProgramFrameID,
-	enabled []sessionv3Runtime.ArtifactSelection,
-	active []sessionv3Runtime.ArtifactSelection,
-) ([]sessionv3Runtime.ArtifactSelection, error) {
-	output := append([]sessionv3Runtime.ArtifactSelection(nil), active...)
+	execution workflowsessionRuntime.Execution,
+	frameID workflowsessionRuntime.ProgramFrameID,
+	enabled []workflowsessionRuntime.ArtifactSelection,
+	active []workflowsessionRuntime.ArtifactSelection,
+) ([]workflowsessionRuntime.ArtifactSelection, error) {
+	output := append([]workflowsessionRuntime.ArtifactSelection(nil), active...)
 	if len(enabled) == 0 {
 		return nil, nil
 	}
 
-	var latest *sessionv3Runtime.WorkItem
+	var latest *workflowsessionRuntime.WorkItem
 	for index := range execution.WorkItems {
 		item := execution.WorkItems[index]
-		if item.Type != sessionv3Runtime.WorkItemTypeTool ||
+		if item.Type != workflowsessionRuntime.WorkItemTypeTool ||
 			item.Input.Tool == nil ||
-			item.Input.Tool.Call.Binding.Kind != sessionv3Runtime.ToolBindingKindSkill ||
+			item.Input.Tool.Call.Binding.Kind != workflowsessionRuntime.ToolBindingKindSkill ||
 			item.Output == nil ||
 			item.Output.Tool == nil ||
 			item.Output.Tool.SkillState == nil {
@@ -90,8 +90,8 @@ func (e *V3Executor) effectiveActiveSelections(
 			continue
 		}
 		switch item.State {
-		case sessionv3Runtime.WorkItemStateCompleted,
-			sessionv3Runtime.WorkItemStateFailed:
+		case workflowsessionRuntime.WorkItemStateCompleted,
+			workflowsessionRuntime.WorkItemStateFailed:
 		default:
 			continue
 		}
@@ -102,7 +102,7 @@ func (e *V3Executor) effectiveActiveSelections(
 		if !v3SkillStateMatchesEnabledSelections(state, enabled) {
 			continue
 		}
-		if item.EffectState == sessionv3Runtime.EffectStateUncertain {
+		if item.EffectState == workflowsessionRuntime.EffectStateUncertain {
 			continue
 		}
 		if latest == nil ||
@@ -128,10 +128,10 @@ func (e *V3Executor) effectiveActiveSelections(
 // before a provider model invocation.
 func (e *V3Executor) HydrateLLM(
 	ctx context.Context,
-	executionID sessionv3Runtime.ExecutionID,
-	frameID sessionv3Runtime.ProgramFrameID,
-	enabled []sessionv3Runtime.ArtifactSelection,
-	active []sessionv3Runtime.ArtifactSelection,
+	executionID workflowsessionRuntime.ExecutionID,
+	frameID workflowsessionRuntime.ProgramFrameID,
+	enabled []workflowsessionRuntime.ArtifactSelection,
+	active []workflowsessionRuntime.ArtifactSelection,
 ) (V3LLMSkillHydration, error) {
 	if len(enabled) == 0 {
 		return V3LLMSkillHydration{}, nil
@@ -210,8 +210,8 @@ func (e *V3Executor) HydrateLLM(
 
 func (e *V3Executor) resolveV3Selections(
 	ctx context.Context,
-	selections []sessionv3Runtime.ArtifactSelection,
-	activeSelections []sessionv3Runtime.ArtifactSelection,
+	selections []workflowsessionRuntime.ArtifactSelection,
+	activeSelections []workflowsessionRuntime.ArtifactSelection,
 ) (v3ResolvedSkillSelections, error) {
 	if e == nil || e.resolver == nil {
 		return v3ResolvedSkillSelections{}, errors.New(
@@ -226,7 +226,7 @@ func (e *V3Executor) resolveV3Selections(
 
 	refs := make([]artifactModel.ArtifactRef, 0, len(selections))
 	byKey := make(
-		map[string]sessionv3Runtime.ArtifactSelection,
+		map[string]workflowsessionRuntime.ArtifactSelection,
 		len(selections),
 	)
 	for _, selection := range selections {
@@ -250,7 +250,7 @@ func (e *V3Executor) resolveV3Selections(
 	}
 
 	activeByKey := make(
-		map[string]sessionv3Runtime.ArtifactSelection,
+		map[string]workflowsessionRuntime.ArtifactSelection,
 		len(activeSelections),
 	)
 	for _, selection := range activeSelections {
@@ -282,16 +282,16 @@ func (e *V3Executor) resolveV3Selections(
 
 	output := v3ResolvedSkillSelections{
 		definitions: make([]provider.SkillDef, 0, len(values.Values)),
-		state: sessionv3Runtime.SkillSelectionState{
-			Enabled: make([]sessionv3Runtime.ArtifactPin, 0, len(values.Values)),
+		state: workflowsessionRuntime.SkillSelectionState{
+			Enabled: make([]workflowsessionRuntime.ArtifactPin, 0, len(values.Values)),
 		},
 		byDefinition: make(
-			map[provider.SkillDef]sessionv3Runtime.ArtifactPin,
+			map[provider.SkillDef]workflowsessionRuntime.ArtifactPin,
 			len(values.Values),
 		),
 	}
 	pinsByKey := make(
-		map[string]sessionv3Runtime.ArtifactPin,
+		map[string]workflowsessionRuntime.ArtifactPin,
 		len(values.Values),
 	)
 	definitionsByKey := make(
@@ -329,7 +329,7 @@ func (e *V3Executor) resolveV3Selections(
 			)
 		}
 
-		pin := sessionv3Runtime.ArtifactPin{
+		pin := workflowsessionRuntime.ArtifactPin{
 			RootID:     string(value.Artifact.RootID),
 			ArtifactID: string(value.Artifact.ArtifactID),
 			Revision:   value.Revision,
@@ -452,7 +452,7 @@ func (e *V3Executor) activeSkillSelectionState(
 	ctx context.Context,
 	key V3SkillSessionKey,
 	session v3SkillSession,
-) (sessionv3Runtime.SkillSelectionState, error) {
+) (workflowsessionRuntime.SkillSelectionState, error) {
 	records, err := e.runtime.ListAgentSkills(
 		ctx,
 		&agentskillsRuntime.SkillListFilter{
@@ -462,7 +462,7 @@ func (e *V3Executor) activeSkillSelectionState(
 		},
 	)
 	if err != nil {
-		return sessionv3Runtime.SkillSelectionState{}, err
+		return workflowsessionRuntime.SkillSelectionState{}, err
 	}
 
 	active := make([]provider.SkillDef, 0, len(records))
@@ -471,7 +471,7 @@ func (e *V3Executor) activeSkillSelectionState(
 	}
 	state, err := v3SkillStateFromDefinitions(session, active)
 	if err != nil {
-		return sessionv3Runtime.SkillSelectionState{}, err
+		return workflowsessionRuntime.SkillSelectionState{}, err
 	}
 	e.storeV3SkillSession(key, session, state)
 	return state, nil
@@ -480,7 +480,7 @@ func (e *V3Executor) activeSkillSelectionState(
 func (e *V3Executor) storeV3SkillSession(
 	key V3SkillSessionKey,
 	session v3SkillSession,
-	state sessionv3Runtime.SkillSelectionState,
+	state workflowsessionRuntime.SkillSelectionState,
 ) {
 	if e == nil || key.ExecutionID == "" || key.FrameID == "" {
 		return
@@ -497,12 +497,12 @@ func (e *V3Executor) storeV3SkillSession(
 func v3SkillStateFromDefinitions(
 	session v3SkillSession,
 	active []provider.SkillDef,
-) (sessionv3Runtime.SkillSelectionState, error) {
+) (workflowsessionRuntime.SkillSelectionState, error) {
 	activeByKey := make(map[string]struct{}, len(active))
 	for _, definition := range active {
 		pin, found := session.byDefinition[definition]
 		if !found {
-			return sessionv3Runtime.SkillSelectionState{}, errors.New(
+			return workflowsessionRuntime.SkillSelectionState{}, errors.New(
 				"skill runtime returned an active skill outside its durable allow-list",
 			)
 		}
@@ -517,20 +517,20 @@ func v3SkillStateFromDefinitions(
 		}
 	}
 	if err := state.Validate(); err != nil {
-		return sessionv3Runtime.SkillSelectionState{}, err
+		return workflowsessionRuntime.SkillSelectionState{}, err
 	}
 	return state, nil
 }
 
 func v3SkillStateMatchesEnabledSelections(
-	state sessionv3Runtime.SkillSelectionState,
-	selections []sessionv3Runtime.ArtifactSelection,
+	state workflowsessionRuntime.SkillSelectionState,
+	selections []workflowsessionRuntime.ArtifactSelection,
 ) bool {
 	if len(state.Enabled) != len(selections) {
 		return false
 	}
 	expected := make(
-		map[string]sessionv3Runtime.ArtifactPin,
+		map[string]workflowsessionRuntime.ArtifactPin,
 		len(selections),
 	)
 	for _, selection := range selections {
@@ -550,18 +550,18 @@ func v3SkillStateMatchesEnabledSelections(
 }
 
 func v3SkillActiveSelections(
-	state sessionv3Runtime.SkillSelectionState,
-	enabled []sessionv3Runtime.ArtifactSelection,
-) ([]sessionv3Runtime.ArtifactSelection, error) {
+	state workflowsessionRuntime.SkillSelectionState,
+	enabled []workflowsessionRuntime.ArtifactSelection,
+) ([]workflowsessionRuntime.ArtifactSelection, error) {
 	byKey := make(
-		map[string]sessionv3Runtime.ArtifactSelection,
+		map[string]workflowsessionRuntime.ArtifactSelection,
 		len(enabled),
 	)
 	for _, selection := range enabled {
 		byKey[v3SkillArtifactKey(selection.RootID, selection.ArtifactID)] = selection
 	}
 
-	output := make([]sessionv3Runtime.ArtifactSelection, 0, len(state.Active))
+	output := make([]workflowsessionRuntime.ArtifactSelection, 0, len(state.Active))
 	for _, pin := range state.Active {
 		key := v3SkillArtifactKey(pin.RootID, pin.ArtifactID)
 		selection, found := byKey[key]
@@ -582,13 +582,13 @@ func v3SkillActiveSelections(
 }
 
 func v3SkillSelectionPin(
-	selection sessionv3Runtime.ArtifactSelection,
-) (sessionv3Runtime.ArtifactPin, bool) {
+	selection workflowsessionRuntime.ArtifactSelection,
+) (workflowsessionRuntime.ArtifactPin, bool) {
 	if selection.ExpectedRevision == 0 ||
 		strings.TrimSpace(selection.ExpectedDigest) == "" {
-		return sessionv3Runtime.ArtifactPin{}, false
+		return workflowsessionRuntime.ArtifactPin{}, false
 	}
-	return sessionv3Runtime.ArtifactPin{
+	return workflowsessionRuntime.ArtifactPin{
 		RootID:     selection.RootID,
 		ArtifactID: selection.ArtifactID,
 		Revision:   selection.ExpectedRevision,
@@ -616,8 +616,8 @@ func sameV3SkillDefinitions(
 }
 
 func sameV3SkillState(
-	left sessionv3Runtime.SkillSelectionState,
-	right sessionv3Runtime.SkillSelectionState,
+	left workflowsessionRuntime.SkillSelectionState,
+	right workflowsessionRuntime.SkillSelectionState,
 ) bool {
 	if len(left.Enabled) != len(right.Enabled) ||
 		len(left.Active) != len(right.Active) {
@@ -637,11 +637,11 @@ func sameV3SkillState(
 }
 
 func cloneV3SkillState(
-	value sessionv3Runtime.SkillSelectionState,
-) sessionv3Runtime.SkillSelectionState {
-	return sessionv3Runtime.SkillSelectionState{
-		Enabled: append([]sessionv3Runtime.ArtifactPin(nil), value.Enabled...),
-		Active:  append([]sessionv3Runtime.ArtifactPin(nil), value.Active...),
+	value workflowsessionRuntime.SkillSelectionState,
+) workflowsessionRuntime.SkillSelectionState {
+	return workflowsessionRuntime.SkillSelectionState{
+		Enabled: append([]workflowsessionRuntime.ArtifactPin(nil), value.Enabled...),
+		Active:  append([]workflowsessionRuntime.ArtifactPin(nil), value.Active...),
 	}
 }
 

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	"github.com/flexigpt/flexigpt-app/internal/uuidutil"
 	"github.com/flexigpt/mapstore-go"
@@ -26,7 +26,7 @@ func (s *Store) lock() error {
 	return nil
 }
 
-func (s *Store) readDocument(id sessionv3Runtime.SessionID, _ bool) (sessionDocument, bool, error) {
+func (s *Store) readDocument(id workflowsessionRuntime.SessionID, _ bool) (sessionDocument, bool, error) {
 	if err := validateStoreSessionID(id); err != nil {
 		return sessionDocument{}, false, err
 	}
@@ -56,14 +56,14 @@ func (s *Store) readDocument(id sessionv3Runtime.SessionID, _ bool) (sessionDocu
 	return doc, true, nil
 }
 
-func (s *Store) writeDocument(session sessionv3Runtime.Session) error {
+func (s *Store) writeDocument(session workflowsessionRuntime.Session) error {
 	current, found, err := s.readDocument(session.ID, false)
 	if err != nil {
 		return err
 	}
 
 	doc := sessionDocument{
-		SchemaVersion: sessionv3Runtime.SchemaVersion,
+		SchemaVersion: workflowsessionRuntime.SchemaVersion,
 		Kind:          sessionDocumentKindSession,
 		SessionID:     session.ID,
 		Workflow:      &session,
@@ -76,7 +76,7 @@ func (s *Store) writeDocument(session sessionv3Runtime.Session) error {
 	return s.writeRawDocument(session.ID, doc)
 }
 
-func (s *Store) writeRawDocument(id sessionv3Runtime.SessionID, doc sessionDocument) error {
+func (s *Store) writeRawDocument(id workflowsessionRuntime.SessionID, doc sessionDocument) error {
 	filename, err := stableSessionFilename(id, documentExtension)
 	if err != nil {
 		return err
@@ -111,7 +111,7 @@ func (s *Store) writeDocumentIndex(document sessionDocument) error {
 
 func sessionListItemForDocument(
 	base *BaseSession,
-	workflow *sessionv3Runtime.Session,
+	workflow *workflowsessionRuntime.Session,
 ) SessionListItem {
 	item := SessionListItem{}
 
@@ -123,8 +123,8 @@ func sessionListItemForDocument(
 			}
 		}
 		item = SessionListItem{
-			ID:            sessionv3Runtime.SessionID(base.ID),
-			Revision:      sessionv3Runtime.Revision(base.Revision),
+			ID:            workflowsessionRuntime.SessionID(base.ID),
+			Revision:      workflowsessionRuntime.Revision(base.Revision),
 			Title:         base.Title,
 			CreatedAt:     base.CreatedAt,
 			UpdatedAt:     base.UpdatedAt,
@@ -138,7 +138,7 @@ func sessionListItemForDocument(
 	}
 
 	activeExecutions := make(
-		[]sessionv3Runtime.ExecutionID,
+		[]workflowsessionRuntime.ExecutionID,
 		0,
 		len(workflow.Executions),
 	)
@@ -172,7 +172,7 @@ func sessionListItemForDocument(
 
 func (s *Store) writeIndexItem(item SessionListItem) error {
 	record := sessionIndexRecord{
-		SchemaVersion: sessionv3Runtime.SchemaVersion,
+		SchemaVersion: workflowsessionRuntime.SchemaVersion,
 		Item:          item,
 	}
 	filename, err := stableSessionFilename(item.ID, indexExtension)
@@ -186,7 +186,7 @@ func (s *Store) writeIndexItem(item SessionListItem) error {
 	return s.index.SetFileData(mapstore.FileKey{FileName: filename}, data)
 }
 
-func (s *Store) deleteIndex(id sessionv3Runtime.SessionID) error {
+func (s *Store) deleteIndex(id workflowsessionRuntime.SessionID) error {
 	filename, err := stableSessionFilename(id, indexExtension)
 	if err != nil {
 		return err
@@ -198,7 +198,7 @@ func (s *Store) deleteIndex(id sessionv3Runtime.SessionID) error {
 	return s.index.DeleteFile(mapstore.FileKey{FileName: filename})
 }
 
-func (s *Store) readIndex(id sessionv3Runtime.SessionID) (sessionIndexRecord, bool, error) {
+func (s *Store) readIndex(id workflowsessionRuntime.SessionID) (sessionIndexRecord, bool, error) {
 	filename, err := stableSessionFilename(id, indexExtension)
 	if err != nil {
 		return sessionIndexRecord{}, false, err
@@ -240,7 +240,7 @@ func (s *Store) readIndexFile(filename string) (sessionIndexRecord, error) {
 	); err != nil {
 		return sessionIndexRecord{}, err
 	}
-	if record.SchemaVersion != sessionv3Runtime.SchemaVersion {
+	if record.SchemaVersion != workflowsessionRuntime.SchemaVersion {
 		return sessionIndexRecord{}, fmt.Errorf("%w: unsupported index schema", ErrInvalidDocument)
 	}
 	if err := validateStoreSessionID(record.Item.ID); err != nil {
@@ -286,21 +286,21 @@ func (s *Store) allDocuments() ([]sessionDocument, error) {
 	return out, nil
 }
 
-func cloneSession(v sessionv3Runtime.Session) sessionv3Runtime.Session {
+func cloneSession(v workflowsessionRuntime.Session) workflowsessionRuntime.Session {
 	return jsonutil.CloneJSONInValue(v)
 }
 
-func cloneExecution(v sessionv3Runtime.Execution) sessionv3Runtime.Execution {
+func cloneExecution(v workflowsessionRuntime.Execution) workflowsessionRuntime.Execution {
 	return jsonutil.CloneJSONInValue(v)
 }
 
-func cloneOutcome(v *sessionv3Runtime.ExecutionOutcome) *sessionv3Runtime.ExecutionOutcome {
+func cloneOutcome(v *workflowsessionRuntime.ExecutionOutcome) *workflowsessionRuntime.ExecutionOutcome {
 	if v == nil {
 		return nil
 	}
 	output := *v
 	if v.Error != nil {
-		output.Error = &sessionv3Runtime.SanitizedError{
+		output.Error = &workflowsessionRuntime.SanitizedError{
 			Code:      v.Error.Code,
 			Category:  v.Error.Category,
 			Message:   v.Error.Message,
@@ -308,7 +308,7 @@ func cloneOutcome(v *sessionv3Runtime.ExecutionOutcome) *sessionv3Runtime.Execut
 			StepPath:  v.Error.StepPath,
 			Effect:    v.Error.Effect,
 			Details:   v.Error.Details.Clone(),
-			Causes:    append([]sessionv3Runtime.SanitizedError(nil), v.Error.Causes...),
+			Causes:    append([]workflowsessionRuntime.SanitizedError(nil), v.Error.Causes...),
 		}
 	}
 	return &output
@@ -328,7 +328,7 @@ func filepathBase(p string) string {
 	return filepath.Base(p)
 }
 
-func stableSessionFilename(id sessionv3Runtime.SessionID, ext string) (string, error) {
+func stableSessionFilename(id workflowsessionRuntime.SessionID, ext string) (string, error) {
 	if err := validateStoreSessionID(id); err != nil {
 		return "", err
 	}
@@ -420,7 +420,7 @@ func decodeStoreDocumentJSON(raw []byte) (sessionDocument, error) {
 	return doc, nil
 }
 
-func validateStoreSessionID(id sessionv3Runtime.SessionID) error {
+func validateStoreSessionID(id workflowsessionRuntime.SessionID) error {
 	return validateStoreSessionIDText(string(id))
 }
 
@@ -434,7 +434,7 @@ func validateStoreSessionIDText(id string) error {
 }
 
 func validateStoreDocument(doc sessionDocument) error {
-	if doc.SchemaVersion != sessionv3Runtime.SchemaVersion {
+	if doc.SchemaVersion != workflowsessionRuntime.SchemaVersion {
 		return fmt.Errorf("%w: unsupported schema version %q", ErrInvalidDocument, doc.SchemaVersion)
 	}
 	if err := validateStoreSessionID(doc.SessionID); err != nil {

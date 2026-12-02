@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/toolruntime"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
@@ -13,18 +13,18 @@ import (
 
 func (b *Binder) toolChoices(
 	ctx context.Context,
-	req sessionv3Runtime.WorkDispatchRequest,
+	req workflowsessionRuntime.WorkDispatchRequest,
 	plan llmExecutionPlan,
 	skillChoices []toolruntime.V3PreparedChoice,
 ) (
 	[]inferenceSpec.ToolChoice,
-	map[string]sessionv3Runtime.ToolCall,
+	map[string]workflowsessionRuntime.ToolCall,
 	[]preparedChoice,
 	error,
 ) {
 	defaults := plan.defaults
 	choices := []inferenceSpec.ToolChoice{}
-	bindings := map[string]sessionv3Runtime.ToolCall{}
+	bindings := map[string]workflowsessionRuntime.ToolCall{}
 	prepared := []preparedChoice{}
 
 	register := func(value preparedChoice) error {
@@ -81,7 +81,7 @@ func (b *Binder) toolChoices(
 	}
 	goChoices, err := b.goTools.Choices(
 		ctx,
-		sessionv3Runtime.EffectiveToolSelections(defaults),
+		workflowsessionRuntime.EffectiveToolSelections(defaults),
 	)
 	if err != nil {
 		return nil, nil, nil, err
@@ -114,7 +114,7 @@ func (b *Binder) toolChoices(
 		}
 		mcpChoices, err := b.mcpTools.Choices(
 			ctx,
-			[]sessionv3Runtime.MCPServerSelection{selection},
+			[]workflowsessionRuntime.MCPServerSelection{selection},
 		)
 		if err != nil {
 			return nil, nil, nil, err
@@ -130,7 +130,7 @@ func (b *Binder) toolChoices(
 
 type preparedChoice struct {
 	Choice                inferenceSpec.ToolChoice
-	Call                  sessionv3Runtime.ToolCall
+	Call                  workflowsessionRuntime.ToolCall
 	ProviderConfiguration jsonutil.CanonicalValue
 }
 
@@ -146,7 +146,7 @@ func preparedChoicesFromDomain(
 }
 
 func preparedChoicesFromDispatchPlans(
-	values []sessionv3Runtime.ToolDispatchPlan,
+	values []workflowsessionRuntime.ToolDispatchPlan,
 ) ([]preparedChoice, error) {
 	output := make([]preparedChoice, 0, len(values))
 	for _, value := range values {

@@ -4,13 +4,13 @@ import (
 	"fmt"
 	"sort"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	workflowv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow/contract/v1"
 )
 
 func compileWorkflowTriggers(
 	document workflowv1.WorkflowDocument,
-) ([]sessionv3Runtime.WorkflowTrigger, error) {
+) ([]workflowsessionRuntime.WorkflowTrigger, error) {
 	if len(document.Triggers) == 0 {
 		return nil, nil
 	}
@@ -20,7 +20,7 @@ func compileWorkflowTriggers(
 	}
 	sort.Strings(names)
 
-	output := make([]sessionv3Runtime.WorkflowTrigger, 0, len(names))
+	output := make([]workflowsessionRuntime.WorkflowTrigger, 0, len(names))
 	for _, name := range names {
 		source := document.Triggers[name]
 		if (source.Event == nil) == (source.Schedule == nil) {
@@ -29,7 +29,7 @@ func compileWorkflowTriggers(
 				name,
 			)
 		}
-		value := sessionv3Runtime.WorkflowTrigger{Name: name}
+		value := workflowsessionRuntime.WorkflowTrigger{Name: name}
 		if source.Event != nil {
 			event, err := compileWorkflowEventTrigger(*source.Event)
 			if err != nil {
@@ -59,27 +59,27 @@ func compileWorkflowTriggers(
 
 func compileWorkflowEventTrigger(
 	input workflowv1.EventTrigger,
-) (sessionv3Runtime.WorkflowEventTrigger, error) {
+) (workflowsessionRuntime.WorkflowEventTrigger, error) {
 	value, err := compileWorkflowValue(input.Input)
 	if err != nil {
-		return sessionv3Runtime.WorkflowEventTrigger{}, err
+		return workflowsessionRuntime.WorkflowEventTrigger{}, err
 	}
-	output := sessionv3Runtime.WorkflowEventTrigger{
+	output := workflowsessionRuntime.WorkflowEventTrigger{
 		Event:    input.Event,
 		Input:    value,
-		Behavior: sessionv3Runtime.WorkflowTriggerBehavior(input.Behavior),
+		Behavior: workflowsessionRuntime.WorkflowTriggerBehavior(input.Behavior),
 	}
 	if len(input.Filter) != 0 {
 		filter, filterErr := compileWorkflowValue(input.Filter)
 		if filterErr != nil {
-			return sessionv3Runtime.WorkflowEventTrigger{}, filterErr
+			return workflowsessionRuntime.WorkflowEventTrigger{}, filterErr
 		}
 		output.Filter = &filter
 	}
 	if len(input.InstanceKey) != 0 {
 		key, keyErr := compileWorkflowValue(input.InstanceKey)
 		if keyErr != nil {
-			return sessionv3Runtime.WorkflowEventTrigger{}, keyErr
+			return workflowsessionRuntime.WorkflowEventTrigger{}, keyErr
 		}
 		output.InstanceKey = &key
 	}
@@ -88,29 +88,29 @@ func compileWorkflowEventTrigger(
 
 func compileWorkflowScheduleTrigger(
 	input workflowv1.Schedule,
-) (sessionv3Runtime.WorkflowScheduleTrigger, error) {
+) (workflowsessionRuntime.WorkflowScheduleTrigger, error) {
 	value, err := compileWorkflowValue(input.Input)
 	if err != nil {
-		return sessionv3Runtime.WorkflowScheduleTrigger{}, err
+		return workflowsessionRuntime.WorkflowScheduleTrigger{}, err
 	}
-	output := sessionv3Runtime.WorkflowScheduleTrigger{
+	output := workflowsessionRuntime.WorkflowScheduleTrigger{
 		Calendar: input.Calendar,
 		TimeZone: input.TimeZone,
 		Input:    value,
-		Overlap:  sessionv3Runtime.WorkflowTriggerOverlap(input.Overlap),
+		Overlap:  workflowsessionRuntime.WorkflowTriggerOverlap(input.Overlap),
 	}
 	if input.Interval != "" {
-		interval, intervalErr := sessionv3Runtime.ParseWorkflowDuration(
+		interval, intervalErr := workflowsessionRuntime.ParseWorkflowDuration(
 			input.Interval,
 		)
 		if intervalErr != nil {
-			return sessionv3Runtime.WorkflowScheduleTrigger{}, intervalErr
+			return workflowsessionRuntime.WorkflowScheduleTrigger{}, intervalErr
 		}
 		output.Interval = interval
 	}
 	if input.Missed != nil {
-		output.Missed = sessionv3Runtime.WorkflowTriggerMissed{
-			Mode: sessionv3Runtime.WorkflowTriggerMissedMode(
+		output.Missed = workflowsessionRuntime.WorkflowTriggerMissed{
+			Mode: workflowsessionRuntime.WorkflowTriggerMissedMode(
 				input.Missed.Mode,
 			),
 		}

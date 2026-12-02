@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workbinding"
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/contributionruntime"
 	workflowAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow"
 	workflowv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow/contract/v1"
@@ -19,14 +19,14 @@ const wildcardContextForm = "*"
 type ProviderManagedWorkflowToolPlanner interface {
 	PrepareProviderManagedWorkflowTool(
 		ctx context.Context,
-		pin sessionv3Runtime.ArtifactPin,
-	) (sessionv3Runtime.ProviderManagedToolChoice, error)
+		pin workflowsessionRuntime.ArtifactPin,
+	) (workflowsessionRuntime.ProviderManagedToolChoice, error)
 }
 
 func (a *Admission) workflowOwnerModel(
 	ctx context.Context,
-	defaults *sessionv3Runtime.SessionDefaults,
-) (*sessionv3Runtime.ArtifactPin, error) {
+	defaults *workflowsessionRuntime.SessionDefaults,
+) (*workflowsessionRuntime.ArtifactPin, error) {
 	if defaults == nil {
 		return nil, nil
 	}
@@ -77,9 +77,9 @@ func (a *Admission) prepareRequirement(
 	ctx context.Context,
 	requirement workflowAPI.TargetPlan,
 	closure *workflowAdmissionClosure,
-) (sessionv3Runtime.WorkflowRequirementFact, error) {
+) (workflowsessionRuntime.WorkflowRequirementFact, error) {
 	target := requirement.Target
-	result := sessionv3Runtime.WorkflowRequirementFact{
+	result := workflowsessionRuntime.WorkflowRequirementFact{
 		Name: requirement.Name,
 	}
 
@@ -87,55 +87,55 @@ func (a *Admission) prepareRequirement(
 	case workflowv1.TargetService:
 		binding, found := a.bindings.Service(target.Ref)
 		if !found {
-			return sessionv3Runtime.WorkflowRequirementFact{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowRequirementFact{}, fmt.Errorf(
 				"%w: service requirement %q",
 				ErrBindingUnavailable,
 				target.Ref,
 			)
 		}
-		result.Kind = sessionv3Runtime.WorkflowTargetService
+		result.Kind = workflowsessionRuntime.WorkflowTargetService
 		result.BindingID = binding.ID()
 		result.BindingVersion = binding.Version()
 
 	case workflowv1.TargetActivity:
 		binding, found := a.bindings.Activity(target.Ref)
 		if !found {
-			return sessionv3Runtime.WorkflowRequirementFact{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowRequirementFact{}, fmt.Errorf(
 				"%w: activity requirement %q",
 				ErrBindingUnavailable,
 				target.Ref,
 			)
 		}
-		result.Kind = sessionv3Runtime.WorkflowTargetActivity
+		result.Kind = workflowsessionRuntime.WorkflowTargetActivity
 		result.BindingID = binding.ID()
 		result.BindingVersion = binding.Version()
 
 	case workflowv1.TargetModel:
 		if a.invocations == nil {
-			return sessionv3Runtime.WorkflowRequirementFact{}, ErrBindingUnavailable
+			return workflowsessionRuntime.WorkflowRequirementFact{}, ErrBindingUnavailable
 		}
 		pin, err := a.pinInvocationTarget(ctx, requirement, closure)
 		if err != nil {
-			return sessionv3Runtime.WorkflowRequirementFact{}, err
+			return workflowsessionRuntime.WorkflowRequirementFact{}, err
 		}
 		if err := a.invocations.AdmitWorkflowModelTarget(ctx, pin); err != nil {
-			return sessionv3Runtime.WorkflowRequirementFact{}, err
+			return workflowsessionRuntime.WorkflowRequirementFact{}, err
 		}
-		result.Kind = sessionv3Runtime.WorkflowTargetModel
+		result.Kind = workflowsessionRuntime.WorkflowTargetModel
 		result.Artifact = &pin
 
 	case workflowv1.TargetAgent:
 		if a.invocations == nil {
-			return sessionv3Runtime.WorkflowRequirementFact{}, ErrBindingUnavailable
+			return workflowsessionRuntime.WorkflowRequirementFact{}, ErrBindingUnavailable
 		}
 		pin, err := a.pinInvocationTarget(ctx, requirement, closure)
 		if err != nil {
-			return sessionv3Runtime.WorkflowRequirementFact{}, err
+			return workflowsessionRuntime.WorkflowRequirementFact{}, err
 		}
 		if err := a.invocations.AdmitWorkflowAgentTarget(ctx, pin); err != nil {
-			return sessionv3Runtime.WorkflowRequirementFact{}, err
+			return workflowsessionRuntime.WorkflowRequirementFact{}, err
 		}
-		result.Kind = sessionv3Runtime.WorkflowTargetAgent
+		result.Kind = workflowsessionRuntime.WorkflowTargetAgent
 		result.Artifact = &pin
 
 	case workflowv1.TargetTool:
@@ -144,29 +144,29 @@ func (a *Admission) prepareRequirement(
 			"tool requirement",
 		)
 		if err != nil {
-			return sessionv3Runtime.WorkflowRequirementFact{}, err
+			return workflowsessionRuntime.WorkflowRequirementFact{}, err
 		}
 		pin, err := a.pinClosureArtifact(ctx, closure, ref)
 		if err != nil {
-			return sessionv3Runtime.WorkflowRequirementFact{}, err
+			return workflowsessionRuntime.WorkflowRequirementFact{}, err
 		}
 		if target.Server != nil {
 			if a.mcpTools == nil {
-				return sessionv3Runtime.WorkflowRequirementFact{}, ErrBindingUnavailable
+				return workflowsessionRuntime.WorkflowRequirementFact{}, ErrBindingUnavailable
 			}
 			if _, err := a.mcpTools.PrepareWorkflowMCPTool(
 				ctx,
 				pin,
 				target.Ref,
 			); err != nil {
-				return sessionv3Runtime.WorkflowRequirementFact{}, err
+				return workflowsessionRuntime.WorkflowRequirementFact{}, err
 			}
-			result.Kind = sessionv3Runtime.WorkflowTargetMCPTool
+			result.Kind = workflowsessionRuntime.WorkflowTargetMCPTool
 		} else {
 			if _, err := a.tools.IsProviderManagedWorkflowTool(ctx, pin); err != nil {
-				return sessionv3Runtime.WorkflowRequirementFact{}, err
+				return workflowsessionRuntime.WorkflowRequirementFact{}, err
 			}
-			result.Kind = sessionv3Runtime.WorkflowTargetTool
+			result.Kind = workflowsessionRuntime.WorkflowTargetTool
 		}
 		result.Artifact = &pin
 
@@ -176,10 +176,10 @@ func (a *Admission) prepareRequirement(
 			"nested workflow requirement",
 		)
 		if err != nil {
-			return sessionv3Runtime.WorkflowRequirementFact{}, err
+			return workflowsessionRuntime.WorkflowRequirementFact{}, err
 		}
 		if _, found := closure.workflow(ref); !found {
-			return sessionv3Runtime.WorkflowRequirementFact{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowRequirementFact{}, fmt.Errorf(
 				"%w: nested workflow requirement %q is absent from the static artifact closure",
 				ErrBindingUnavailable,
 				requirement.Name,
@@ -187,13 +187,13 @@ func (a *Admission) prepareRequirement(
 		}
 		pin, err := a.pinClosureArtifact(ctx, closure, ref)
 		if err != nil {
-			return sessionv3Runtime.WorkflowRequirementFact{}, err
+			return workflowsessionRuntime.WorkflowRequirementFact{}, err
 		}
-		result.Kind = sessionv3Runtime.WorkflowTargetWorkflow
+		result.Kind = workflowsessionRuntime.WorkflowTargetWorkflow
 		result.Artifact = &pin
 
 	default:
-		return sessionv3Runtime.WorkflowRequirementFact{}, fmt.Errorf(
+		return workflowsessionRuntime.WorkflowRequirementFact{}, fmt.Errorf(
 			"%w: unsupported workflow requirement kind %q",
 			ErrBindingUnavailable,
 			target.Kind,
@@ -201,7 +201,7 @@ func (a *Admission) prepareRequirement(
 	}
 
 	if err := result.Validate(); err != nil {
-		return sessionv3Runtime.WorkflowRequirementFact{}, err
+		return workflowsessionRuntime.WorkflowRequirementFact{}, err
 	}
 	return result, nil
 }
@@ -209,12 +209,12 @@ func (a *Admission) prepareRequirement(
 func (a *Admission) prepareBoundTarget(
 	ctx context.Context,
 	targetPlan workflowAPI.TargetPlan,
-	target sessionv3Runtime.WorkflowTarget,
-) (sessionv3Runtime.WorkflowTarget, error) {
+	target workflowsessionRuntime.WorkflowTarget,
+) (workflowsessionRuntime.WorkflowTarget, error) {
 	switch target.Kind {
-	case sessionv3Runtime.WorkflowTargetModel:
+	case workflowsessionRuntime.WorkflowTargetModel:
 		if a.invocations == nil || target.Artifact == nil {
-			return sessionv3Runtime.WorkflowTarget{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
 				"%w: model target %q has no invocation adapter",
 				ErrBindingUnavailable,
 				targetPlan.Name,
@@ -224,9 +224,9 @@ func (a *Admission) prepareBoundTarget(
 			a.invocations.ModelInvocationCapabilities(),
 		)
 
-	case sessionv3Runtime.WorkflowTargetAgent:
+	case workflowsessionRuntime.WorkflowTargetAgent:
 		if a.invocations == nil || target.Artifact == nil {
-			return sessionv3Runtime.WorkflowTarget{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
 				"%w: agent target %q has no invocation adapter",
 				ErrBindingUnavailable,
 				targetPlan.Name,
@@ -237,14 +237,14 @@ func (a *Admission) prepareBoundTarget(
 			a.invocations.AgentInvocationCapabilities(),
 		)
 
-	case sessionv3Runtime.WorkflowTargetTool,
-		sessionv3Runtime.WorkflowTargetMCPTool:
+	case workflowsessionRuntime.WorkflowTargetTool,
+		workflowsessionRuntime.WorkflowTargetMCPTool:
 		target.Transport = workflowToolTransport()
 		target.KeyedCapable = false
 
-	case sessionv3Runtime.WorkflowTargetProviderTool:
+	case workflowsessionRuntime.WorkflowTargetProviderTool:
 		if target.ProviderTool == nil || a.invocations == nil {
-			return sessionv3Runtime.WorkflowTarget{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
 				"%w: provider-managed tool target %q has no model owner",
 				ErrBindingUnavailable,
 				targetPlan.Name,
@@ -254,10 +254,10 @@ func (a *Admission) prepareBoundTarget(
 			a.invocations.ModelInvocationCapabilities(),
 		)
 
-	case sessionv3Runtime.WorkflowTargetService:
+	case workflowsessionRuntime.WorkflowTargetService:
 		binding, found := a.bindings.Service(target.ServiceID)
 		if !found || binding.Version() != target.BindingVersion {
-			return sessionv3Runtime.WorkflowTarget{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
 				"%w: service %q version %q",
 				ErrBindingUnavailable,
 				target.ServiceID,
@@ -266,16 +266,16 @@ func (a *Admission) prepareBoundTarget(
 		}
 		target.KeyedCapable = target.KeyedCapable && workbinding.SupportsNativeIdempotencyKeying(binding)
 		if target.KeyedCapable {
-			target.Effect.Kind = sessionv3Runtime.EffectKindNonIdempotent
+			target.Effect.Kind = workflowsessionRuntime.EffectKindNonIdempotent
 			target.Effect.IdempotencyKey = ""
 			target.Effect.KeyedNative = false
 		}
 		target.Transport = externalBindingTransport(binding)
 
-	case sessionv3Runtime.WorkflowTargetActivity:
+	case workflowsessionRuntime.WorkflowTargetActivity:
 		binding, found := a.bindings.Activity(target.ActivityID)
 		if !found || binding.Version() != target.BindingVersion {
-			return sessionv3Runtime.WorkflowTarget{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
 				"%w: activity %q version %q",
 				ErrBindingUnavailable,
 				target.ActivityID,
@@ -284,17 +284,17 @@ func (a *Admission) prepareBoundTarget(
 		}
 		target.KeyedCapable = target.KeyedCapable && workbinding.SupportsNativeIdempotencyKeying(binding)
 		if target.KeyedCapable {
-			target.Effect.Kind = sessionv3Runtime.EffectKindNonIdempotent
+			target.Effect.Kind = workflowsessionRuntime.EffectKindNonIdempotent
 			target.Effect.IdempotencyKey = ""
 			target.Effect.KeyedNative = false
 		}
 		target.Transport = externalBindingTransport(binding)
 
-	case sessionv3Runtime.WorkflowTargetWorkflow:
-		target.Transport = sessionv3Runtime.WorkflowTargetTransport{
-			Modes: []sessionv3Runtime.WorkflowCallMode{
-				sessionv3Runtime.WorkflowCallModeInvoke,
-				sessionv3Runtime.WorkflowCallModeStart,
+	case workflowsessionRuntime.WorkflowTargetWorkflow:
+		target.Transport = workflowsessionRuntime.WorkflowTargetTransport{
+			Modes: []workflowsessionRuntime.WorkflowCallMode{
+				workflowsessionRuntime.WorkflowCallModeInvoke,
+				workflowsessionRuntime.WorkflowCallModeStart,
 			},
 			ContextForms:      []string{wildcardContextForm},
 			InputPorts:        true,
@@ -303,7 +303,7 @@ func (a *Admission) prepareBoundTarget(
 		}
 
 	default:
-		return sessionv3Runtime.WorkflowTarget{}, fmt.Errorf(
+		return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
 			"%w: unsupported target kind %q",
 			ErrBindingUnavailable,
 			target.Kind,
@@ -311,16 +311,16 @@ func (a *Admission) prepareBoundTarget(
 	}
 
 	if err := target.Transport.Validate(); err != nil {
-		return sessionv3Runtime.WorkflowTarget{}, err
+		return workflowsessionRuntime.WorkflowTarget{}, err
 	}
 	return target, nil
 }
 
-func workflowToolTransport() sessionv3Runtime.WorkflowTargetTransport {
-	return sessionv3Runtime.WorkflowTargetTransport{
-		Modes: []sessionv3Runtime.WorkflowCallMode{
-			sessionv3Runtime.WorkflowCallModeInvoke,
-			sessionv3Runtime.WorkflowCallModeStart,
+func workflowToolTransport() workflowsessionRuntime.WorkflowTargetTransport {
+	return workflowsessionRuntime.WorkflowTargetTransport{
+		Modes: []workflowsessionRuntime.WorkflowCallMode{
+			workflowsessionRuntime.WorkflowCallModeInvoke,
+			workflowsessionRuntime.WorkflowCallModeStart,
 		},
 		ContextForms:      nil,
 		InputPorts:        false,
@@ -335,10 +335,10 @@ func workflowToolTransport() sessionv3Runtime.WorkflowTargetTransport {
 // The adapter remains the owner of Model and Agent native request behavior.
 func invocationTransport(
 	value WorkflowInvocationTargetCapabilities,
-) sessionv3Runtime.WorkflowTargetTransport {
-	return sessionv3Runtime.WorkflowTargetTransport{
+) workflowsessionRuntime.WorkflowTargetTransport {
+	return workflowsessionRuntime.WorkflowTargetTransport{
 		Modes: append(
-			[]sessionv3Runtime.WorkflowCallMode(nil),
+			[]workflowsessionRuntime.WorkflowCallMode(nil),
 			value.Modes...,
 		),
 		ContextForms: append(
@@ -357,11 +357,11 @@ func invocationTransport(
 // interface capability.
 func externalBindingTransport(
 	value WorkBinding,
-) sessionv3Runtime.WorkflowTargetTransport {
-	output := sessionv3Runtime.WorkflowTargetTransport{
-		Modes: []sessionv3Runtime.WorkflowCallMode{
-			sessionv3Runtime.WorkflowCallModeInvoke,
-			sessionv3Runtime.WorkflowCallModeStart,
+) workflowsessionRuntime.WorkflowTargetTransport {
+	output := workflowsessionRuntime.WorkflowTargetTransport{
+		Modes: []workflowsessionRuntime.WorkflowCallMode{
+			workflowsessionRuntime.WorkflowCallModeInvoke,
+			workflowsessionRuntime.WorkflowCallModeStart,
 		},
 	}
 

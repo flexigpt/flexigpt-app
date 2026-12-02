@@ -4,13 +4,13 @@ import (
 	"fmt"
 	"slices"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	workflowAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow"
 )
 
 func validatePreparedTargetTransport(
 	inventory workflowAPI.Inventory,
-	program *sessionv3Runtime.WorkflowProgram,
+	program *workflowsessionRuntime.WorkflowProgram,
 ) error {
 	if program == nil {
 		return fmt.Errorf("%w: workflow program is unavailable", ErrBindingUnavailable)
@@ -40,9 +40,9 @@ func validatePreparedTargetTransport(
 				call.Path,
 			)
 		}
-		mode := sessionv3Runtime.WorkflowCallMode(call.Mode)
+		mode := workflowsessionRuntime.WorkflowCallMode(call.Mode)
 		if mode == "" {
-			mode = sessionv3Runtime.WorkflowCallModeInvoke
+			mode = workflowsessionRuntime.WorkflowCallModeInvoke
 		}
 		for _, use := range call.TargetUses {
 			target, found := program.Targets[use.Name]
@@ -100,7 +100,7 @@ func validatePreparedTargetTransport(
 					)
 				}
 				switch port.Direction {
-				case string(sessionv3Runtime.WorkflowPortDirectionInput):
+				case string(workflowsessionRuntime.WorkflowPortDirectionInput):
 					if !target.Transport.InputPorts {
 						return fmt.Errorf(
 							"%w: target %q does not support workflow input ports",
@@ -108,7 +108,7 @@ func validatePreparedTargetTransport(
 							use.Name,
 						)
 					}
-				case string(sessionv3Runtime.WorkflowPortDirectionOutput):
+				case string(workflowsessionRuntime.WorkflowPortDirectionOutput):
 					if port.Stream {
 						if !target.Transport.StreamOutputPorts {
 							return fmt.Errorf(
@@ -139,12 +139,12 @@ func validatePreparedTargetTransport(
 }
 
 func workflowTargetRequiresTypedLLMInvocation(
-	target sessionv3Runtime.WorkflowTarget,
+	target workflowsessionRuntime.WorkflowTarget,
 ) bool {
 	switch target.Kind {
-	case sessionv3Runtime.WorkflowTargetModel,
-		sessionv3Runtime.WorkflowTargetAgent,
-		sessionv3Runtime.WorkflowTargetProviderTool:
+	case workflowsessionRuntime.WorkflowTargetModel,
+		workflowsessionRuntime.WorkflowTargetAgent,
+		workflowsessionRuntime.WorkflowTargetProviderTool:
 		return true
 	default:
 		return false
@@ -152,7 +152,7 @@ func workflowTargetRequiresTypedLLMInvocation(
 }
 
 func workflowTransportAcceptsContext(
-	transport sessionv3Runtime.WorkflowTargetTransport,
+	transport workflowsessionRuntime.WorkflowTargetTransport,
 	name string,
 ) bool {
 	return slices.Contains(transport.ContextForms, wildcardContextForm) ||

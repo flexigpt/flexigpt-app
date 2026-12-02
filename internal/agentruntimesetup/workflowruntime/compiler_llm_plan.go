@@ -3,17 +3,17 @@ package workflowruntime
 import (
 	"sort"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	workflowv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow/contract/v1"
 )
 
 func compileWorkflowValueObject(
 	values map[string]workflowv1.Value,
-) (sessionv3Runtime.WorkflowValue, error) {
+) (workflowsessionRuntime.WorkflowValue, error) {
 	if len(values) == 0 {
-		return sessionv3Runtime.WorkflowValue{
-			Kind:    sessionv3Runtime.WorkflowValueLiteral,
+		return workflowsessionRuntime.WorkflowValue{
+			Kind:    workflowsessionRuntime.WorkflowValueLiteral,
 			Literal: jsonutil.MustCanonicalValue(struct{}{}),
 		}, nil
 	}
@@ -24,16 +24,16 @@ func compileWorkflowValueObject(
 	}
 	sort.Strings(keys)
 
-	output := sessionv3Runtime.WorkflowValue{
-		Kind:   sessionv3Runtime.WorkflowValueObject,
-		Object: make([]sessionv3Runtime.WorkflowValuePair, 0, len(keys)),
+	output := workflowsessionRuntime.WorkflowValue{
+		Kind:   workflowsessionRuntime.WorkflowValueObject,
+		Object: make([]workflowsessionRuntime.WorkflowValuePair, 0, len(keys)),
 	}
 	for _, key := range keys {
 		value, err := compileWorkflowValue(values[key])
 		if err != nil {
-			return sessionv3Runtime.WorkflowValue{}, err
+			return workflowsessionRuntime.WorkflowValue{}, err
 		}
-		output.Object = append(output.Object, sessionv3Runtime.WorkflowValuePair{
+		output.Object = append(output.Object, workflowsessionRuntime.WorkflowValuePair{
 			Key:   key,
 			Value: value,
 		})

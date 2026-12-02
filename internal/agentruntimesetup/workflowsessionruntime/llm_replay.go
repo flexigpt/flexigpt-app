@@ -9,7 +9,7 @@ import (
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 
 	inferenceRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/inference"
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -19,31 +19,31 @@ import (
 // mutable contribution assembly.
 func (b *Binder) bindRecoveredLLM(
 	ctx context.Context,
-	request sessionv3Runtime.WorkDispatchRequest,
-	persisted sessionv3Runtime.SemanticBinding,
-) (sessionv3Runtime.BindResult, error) {
+	request workflowsessionRuntime.WorkDispatchRequest,
+	persisted workflowsessionRuntime.SemanticBinding,
+) (workflowsessionRuntime.BindResult, error) {
 	if persisted.Plan == nil {
-		return sessionv3Runtime.BindResult{}, errors.New(
+		return workflowsessionRuntime.BindResult{}, errors.New(
 			"recovered llm work item has no dispatch plan",
 		)
 	}
 	plan := jsonutil.CloneJSONInValue(*persisted.Plan)
 	if err := plan.Validate(); err != nil {
-		return sessionv3Runtime.BindResult{}, err
+		return workflowsessionRuntime.BindResult{}, err
 	}
 
 	defaults, err := recoveredSessionDefaults(plan)
 	if err != nil {
-		return sessionv3Runtime.BindResult{}, err
+		return workflowsessionRuntime.BindResult{}, err
 	}
 	if defaults.Model == nil {
-		return sessionv3Runtime.BindResult{}, errors.New(
+		return workflowsessionRuntime.BindResult{}, errors.New(
 			"recovered llm dispatch plan has no model selection",
 		)
 	}
 
 	if len(plan.RuntimeConfiguration) == 0 {
-		return sessionv3Runtime.BindResult{}, errors.New(
+		return workflowsessionRuntime.BindResult{}, errors.New(
 			"recovered llm dispatch plan has no immutable runtime configuration",
 		)
 	}
@@ -52,22 +52,22 @@ func (b *Binder) bindRecoveredLLM(
 		plan.RuntimeConfiguration,
 	)
 	if err != nil {
-		return sessionv3Runtime.BindResult{}, err
+		return workflowsessionRuntime.BindResult{}, err
 	}
 	if resolved.ModelParam.SystemPrompt != plan.FinalSystemPrompt {
-		return sessionv3Runtime.BindResult{}, errors.New(
+		return workflowsessionRuntime.BindResult{}, errors.New(
 			"recovered llm runtime configuration differs from the captured final prompt",
 		)
 	}
 
 	inputs, err := recoveredProviderInputs(plan)
 	if err != nil {
-		return sessionv3Runtime.BindResult{}, err
+		return workflowsessionRuntime.BindResult{}, err
 	}
 
 	if len(defaults.Skills) != 0 {
 		if b.skillTools == nil {
-			return sessionv3Runtime.BindResult{}, errors.New(
+			return workflowsessionRuntime.BindResult{}, errors.New(
 				"session v3 skill runtime is unavailable",
 			)
 		}
@@ -79,19 +79,19 @@ func (b *Binder) bindRecoveredLLM(
 			defaults.ActiveSkills,
 		)
 		if hydrationErr != nil {
-			return sessionv3Runtime.BindResult{}, hydrationErr
+			return workflowsessionRuntime.BindResult{}, hydrationErr
 		}
 		_ = hydration
 	}
 
 	choices, bindings, err := recoveredToolChoices(plan)
 	if err != nil {
-		return sessionv3Runtime.BindResult{}, err
+		return workflowsessionRuntime.BindResult{}, err
 	}
 
 	semantic := jsonutil.CloneJSONInValue(persisted)
 	configuration := cloneRecoveredRuntimeConfiguration(resolved)
-	return sessionv3Runtime.BindResult{
+	return workflowsessionRuntime.BindResult{
 		SemanticBinding: semantic,
 		Private: privateLLM{
 			Configuration: configuration,
@@ -104,7 +104,7 @@ func (b *Binder) bindRecoveredLLM(
 }
 
 func recoveredProviderInputs(
-	plan sessionv3Runtime.ModelDispatchPlan,
+	plan workflowsessionRuntime.ModelDispatchPlan,
 ) ([]inferenceSpec.InputUnion, error) {
 	if len(plan.ProviderInputs) == 0 {
 		return nil, errors.New(
@@ -129,10 +129,10 @@ func recoveredProviderInputs(
 }
 
 func recoveredSessionDefaults(
-	plan sessionv3Runtime.ModelDispatchPlan,
-) (sessionv3Runtime.SessionDefaults, error) {
+	plan workflowsessionRuntime.ModelDispatchPlan,
+) (workflowsessionRuntime.SessionDefaults, error) {
 	modelSelection := plan.Model.Artifact.Selection()
-	defaults := sessionv3Runtime.SessionDefaults{
+	defaults := workflowsessionRuntime.SessionDefaults{
 		History: plan.History,
 		Model:   &modelSelection,
 	}
@@ -160,7 +160,7 @@ func recoveredSessionDefaults(
 		}
 	}
 	for _, value := range plan.MCP {
-		selection := sessionv3Runtime.MCPServerSelection{
+		selection := workflowsessionRuntime.MCPServerSelection{
 			Server:                    value.Server.Selection(),
 			IncludeServerInstructions: value.IncludeServerInstructions,
 			ToolExposure:              value.ToolExposure,
@@ -168,7 +168,7 @@ func recoveredSessionDefaults(
 		for _, tool := range value.Tools {
 			selection.SelectedTools = append(
 				selection.SelectedTools,
-				sessionv3Runtime.MCPToolSelection{
+				workflowsessionRuntime.MCPToolSelection{
 					ToolName:       tool.Name,
 					ExpectedDigest: tool.ExpectedDigest,
 					ApprovalRule:   cloneString(tool.ApprovalRule),
@@ -178,17 +178,17 @@ func recoveredSessionDefaults(
 		}
 		defaults.MCP = append(defaults.MCP, selection)
 	}
-	if err := sessionv3Runtime.ValidateSessionDefaults(defaults); err != nil {
-		return sessionv3Runtime.SessionDefaults{}, err
+	if err := workflowsessionRuntime.ValidateSessionDefaults(defaults); err != nil {
+		return workflowsessionRuntime.SessionDefaults{}, err
 	}
 	return defaults, nil
 }
 
 func recoveredToolChoices(
-	plan sessionv3Runtime.ModelDispatchPlan,
+	plan workflowsessionRuntime.ModelDispatchPlan,
 ) (
 	[]inferenceSpec.ToolChoice,
-	map[string]sessionv3Runtime.ToolCall,
+	map[string]workflowsessionRuntime.ToolCall,
 	error,
 ) {
 	prepared, err := preparedChoicesFromDispatchPlans(plan.Tools)
@@ -197,7 +197,7 @@ func recoveredToolChoices(
 	}
 
 	choices := make([]inferenceSpec.ToolChoice, 0, len(prepared))
-	bindings := make(map[string]sessionv3Runtime.ToolCall, len(prepared)*2)
+	bindings := make(map[string]workflowsessionRuntime.ToolCall, len(prepared)*2)
 	for _, value := range prepared {
 		if _, duplicate := bindings[value.Choice.ID]; duplicate {
 			return nil, nil, errors.New(

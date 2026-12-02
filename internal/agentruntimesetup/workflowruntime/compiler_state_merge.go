@@ -3,13 +3,13 @@ package workflowruntime
 import (
 	"sort"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	workflowv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow/contract/v1"
 )
 
 func compileWorkflowParentStateMerge(
 	input *workflowv1.StateMerge,
-) (*sessionv3Runtime.WorkflowParentStateMerge, error) {
+) (*workflowsessionRuntime.WorkflowParentStateMerge, error) {
 	if input == nil {
 		return nil, nil
 	}
@@ -20,9 +20,9 @@ func compileWorkflowParentStateMerge(
 	}
 	sort.Strings(keys)
 
-	output := &sessionv3Runtime.WorkflowParentStateMerge{
+	output := &workflowsessionRuntime.WorkflowParentStateMerge{
 		Values: make(
-			[]sessionv3Runtime.WorkflowValuePair,
+			[]workflowsessionRuntime.WorkflowValuePair,
 			0,
 			len(keys),
 		),
@@ -33,7 +33,7 @@ func compileWorkflowParentStateMerge(
 		if err != nil {
 			return nil, err
 		}
-		output.Values = append(output.Values, sessionv3Runtime.WorkflowValuePair{
+		output.Values = append(output.Values, workflowsessionRuntime.WorkflowValuePair{
 			Key:   key,
 			Value: value,
 		})

@@ -3,7 +3,7 @@ package sessionstorev3
 import (
 	"time"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 )
 
 // DerivedIndexError reports a failure after the authoritative Session document
@@ -32,15 +32,15 @@ type SearchSessionsRequest struct {
 }
 
 type SessionListItem struct {
-	ID                 sessionv3Runtime.SessionID     `json:"id"`
-	Revision           sessionv3Runtime.Revision      `json:"revision"`
-	Title              string                         `json:"title,omitempty"`
-	CreatedAt          time.Time                      `json:"createdAt"`
-	UpdatedAt          time.Time                      `json:"updatedAt"`
-	ExecutionCount     int                            `json:"executionCount"`
-	ActiveExecutionIDs []sessionv3Runtime.ExecutionID `json:"activeExecutionIDs,omitempty"`
-	TurnCount          int                            `json:"turnCount,omitempty"`
-	ActiveTurnIDs      []string                       `json:"activeTurnIDs,omitempty"`
+	ID                 workflowsessionRuntime.SessionID     `json:"id"`
+	Revision           workflowsessionRuntime.Revision      `json:"revision"`
+	Title              string                               `json:"title,omitempty"`
+	CreatedAt          time.Time                            `json:"createdAt"`
+	UpdatedAt          time.Time                            `json:"updatedAt"`
+	ExecutionCount     int                                  `json:"executionCount"`
+	ActiveExecutionIDs []workflowsessionRuntime.ExecutionID `json:"activeExecutionIDs,omitempty"`
+	TurnCount          int                                  `json:"turnCount,omitempty"`
+	ActiveTurnIDs      []string                             `json:"activeTurnIDs,omitempty"`
 }
 
 type SessionPage struct {
@@ -52,23 +52,23 @@ type SessionPage struct {
 // It contains no live Runtime maps, private bindings, clients, callbacks,
 // Artifact Store handles, or frontend state.
 type SemanticSessionExport struct {
-	Session sessionv3Runtime.Session `json:"session"`
+	Session workflowsessionRuntime.Session `json:"session"`
 }
 
 type ListExecutionsRequest struct {
-	SessionID  sessionv3Runtime.SessionID `json:"sessionID"`
-	ActiveOnly bool                       `json:"activeOnly,omitempty"`
-	Limit      int                        `json:"limit,omitempty"`
+	SessionID  workflowsessionRuntime.SessionID `json:"sessionID"`
+	ActiveOnly bool                             `json:"activeOnly,omitempty"`
+	Limit      int                              `json:"limit,omitempty"`
 }
 
 type ExecutionListItem struct {
-	ID        sessionv3Runtime.ExecutionID       `json:"id"`
-	Revision  sessionv3Runtime.Revision          `json:"revision"`
-	State     sessionv3Runtime.ExecutionState    `json:"state"`
-	CreatedAt time.Time                          `json:"createdAt"`
-	UpdatedAt time.Time                          `json:"updatedAt"`
-	Outcome   *sessionv3Runtime.ExecutionOutcome `json:"outcome,omitempty"`
-	WaitCount int                                `json:"waitCount"`
+	ID        workflowsessionRuntime.ExecutionID       `json:"id"`
+	Revision  workflowsessionRuntime.Revision          `json:"revision"`
+	State     workflowsessionRuntime.ExecutionState    `json:"state"`
+	CreatedAt time.Time                                `json:"createdAt"`
+	UpdatedAt time.Time                                `json:"updatedAt"`
+	Outcome   *workflowsessionRuntime.ExecutionOutcome `json:"outcome,omitempty"`
+	WaitCount int                                      `json:"waitCount"`
 }
 
 type sessionDocumentKind string
@@ -79,13 +79,13 @@ const (
 )
 
 type sessionDocument struct {
-	SchemaVersion string                           `json:"schemaVersion"`
-	Kind          sessionDocumentKind              `json:"kind"`
-	SessionID     sessionv3Runtime.SessionID       `json:"sessionID"`
-	Base          *BaseSession                     `json:"base,omitempty"`
-	Workflow      *sessionv3Runtime.Session        `json:"workflow,omitempty"`
-	DeletedAt     *time.Time                       `json:"deletedAt,omitempty"`
-	Commands      []sessionv3Runtime.CommandRecord `json:"commands,omitempty"`
+	SchemaVersion string                                 `json:"schemaVersion"`
+	Kind          sessionDocumentKind                    `json:"kind"`
+	SessionID     workflowsessionRuntime.SessionID       `json:"sessionID"`
+	Base          *BaseSession                           `json:"base,omitempty"`
+	Workflow      *workflowsessionRuntime.Session        `json:"workflow,omitempty"`
+	DeletedAt     *time.Time                             `json:"deletedAt,omitempty"`
+	Commands      []workflowsessionRuntime.CommandRecord `json:"commands,omitempty"`
 }
 
 type sessionIndexRecord struct {

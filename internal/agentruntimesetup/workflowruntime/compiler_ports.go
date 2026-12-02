@@ -4,26 +4,26 @@ import (
 	"fmt"
 	"sort"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	workflowv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow/contract/v1"
 )
 
 func compileWorkflowPorts(
 	document workflowv1.WorkflowDocument,
-) ([]sessionv3Runtime.WorkflowPort, error) {
+) ([]workflowsessionRuntime.WorkflowPort, error) {
 	names := make([]string, 0, len(document.Ports))
 	for name := range document.Ports {
 		names = append(names, name)
 	}
 	sort.Strings(names)
 
-	output := make([]sessionv3Runtime.WorkflowPort, 0, len(names))
+	output := make([]workflowsessionRuntime.WorkflowPort, 0, len(names))
 	for _, name := range names {
 		value := document.Ports[name]
-		port := sessionv3Runtime.WorkflowPort{
+		port := workflowsessionRuntime.WorkflowPort{
 			Name:    name,
 			Channel: value.Channel,
-			Access:  sessionv3Runtime.WorkflowPortAccess(value.Access),
+			Access:  workflowsessionRuntime.WorkflowPortAccess(value.Access),
 		}
 		output = append(output, port)
 	}
@@ -32,7 +32,7 @@ func compileWorkflowPorts(
 
 func compileWorkflowPortBindings(
 	values map[string]workflowv1.PortBinding,
-) ([]sessionv3Runtime.WorkflowPortBinding, error) {
+) ([]workflowsessionRuntime.WorkflowPortBinding, error) {
 	names := make([]string, 0, len(values))
 	for name := range values {
 		names = append(names, name)
@@ -40,16 +40,16 @@ func compileWorkflowPortBindings(
 	sort.Strings(names)
 
 	output := make(
-		[]sessionv3Runtime.WorkflowPortBinding,
+		[]workflowsessionRuntime.WorkflowPortBinding,
 		0,
 		len(names),
 	)
 	for _, name := range names {
 		value := values[name]
-		binding := sessionv3Runtime.WorkflowPortBinding{
+		binding := workflowsessionRuntime.WorkflowPortBinding{
 			Name:    name,
 			Channel: value.Channel,
-			Access:  sessionv3Runtime.WorkflowPortAccess(value.Access),
+			Access:  workflowsessionRuntime.WorkflowPortAccess(value.Access),
 		}
 		output = append(output, binding)
 	}
@@ -59,7 +59,7 @@ func compileWorkflowPortBindings(
 func compileWorkflowContextRequirements(
 	document workflowv1.WorkflowDocument,
 	values map[string]workflowv1.Schema,
-) ([]sessionv3Runtime.WorkflowContextRequirement, error) {
+) ([]workflowsessionRuntime.WorkflowContextRequirement, error) {
 	names := make([]string, 0, len(values))
 	for name := range values {
 		names = append(names, name)
@@ -67,7 +67,7 @@ func compileWorkflowContextRequirements(
 	sort.Strings(names)
 
 	output := make(
-		[]sessionv3Runtime.WorkflowContextRequirement,
+		[]workflowsessionRuntime.WorkflowContextRequirement,
 		0,
 		len(names),
 	)
@@ -80,7 +80,7 @@ func compileWorkflowContextRequirements(
 				err,
 			)
 		}
-		value := sessionv3Runtime.WorkflowContextRequirement{
+		value := workflowsessionRuntime.WorkflowContextRequirement{
 			Name:   name,
 			Schema: schema,
 		}
@@ -92,7 +92,7 @@ func compileWorkflowContextRequirements(
 func compileWorkflowCallablePorts(
 	document workflowv1.WorkflowDocument,
 	values map[string]workflowv1.CallablePort,
-) ([]sessionv3Runtime.WorkflowCallablePort, error) {
+) ([]workflowsessionRuntime.WorkflowCallablePort, error) {
 	names := make([]string, 0, len(values))
 	for name := range values {
 		names = append(names, name)
@@ -100,7 +100,7 @@ func compileWorkflowCallablePorts(
 	sort.Strings(names)
 
 	output := make(
-		[]sessionv3Runtime.WorkflowCallablePort,
+		[]workflowsessionRuntime.WorkflowCallablePort,
 		0,
 		len(names),
 	)
@@ -114,9 +114,9 @@ func compileWorkflowCallablePorts(
 				err,
 			)
 		}
-		value := sessionv3Runtime.WorkflowCallablePort{
+		value := workflowsessionRuntime.WorkflowCallablePort{
 			Name:      name,
-			Direction: sessionv3Runtime.WorkflowPortDirection(source.Direction),
+			Direction: workflowsessionRuntime.WorkflowPortDirection(source.Direction),
 			Schema:    schema,
 			Stream:    source.Stream,
 		}
@@ -127,7 +127,7 @@ func compileWorkflowCallablePorts(
 
 func compileWorkflowOptionalExecutionBudget(
 	input *workflowv1.Limits,
-) (*sessionv3Runtime.ExecutionBudget, error) {
+) (*workflowsessionRuntime.ExecutionBudget, error) {
 	if input == nil {
 		return nil, nil
 	}

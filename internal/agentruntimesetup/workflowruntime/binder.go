@@ -6,22 +6,22 @@ import (
 	"fmt"
 	"slices"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 // NewInterpreter returns the runtime-owned interpreter. Workflow Artifact
 // admission remains in this package, but execution semantics live in
 // agentruntime-go/sessionv3 and do not import Artifact contracts.
-func NewInterpreter() (*sessionv3Runtime.WorkflowInterpreter, error) {
-	return sessionv3Runtime.NewWorkflowInterpreter()
+func NewInterpreter() (*workflowsessionRuntime.WorkflowInterpreter, error) {
+	return workflowsessionRuntime.NewWorkflowInterpreter()
 }
 
 // Binder composes the existing provider and Tool binder with Workflow-local
 // deterministic execution plus registered Service and Activity bindings. All
 // private binding values stay in BoundWork and are never checkpointed.
 type Binder struct {
-	Base     sessionv3Runtime.WorkBinder
+	Base     workflowsessionRuntime.WorkBinder
 	Bindings *BindingRegistry
 }
 
@@ -31,7 +31,7 @@ type boundExternal struct {
 }
 
 func NewBinder(
-	base sessionv3Runtime.WorkBinder,
+	base workflowsessionRuntime.WorkBinder,
 	bindings *BindingRegistry,
 ) (*Binder, error) {
 	if base == nil || bindings == nil {
@@ -42,12 +42,12 @@ func NewBinder(
 
 func (b *Binder) BindWork(
 	ctx context.Context,
-	request sessionv3Runtime.WorkDispatchRequest,
-) (sessionv3Runtime.BindResult, error) {
+	request workflowsessionRuntime.WorkDispatchRequest,
+) (workflowsessionRuntime.BindResult, error) {
 	switch request.WorkItem.Type {
-	case sessionv3Runtime.WorkItemTypeService:
+	case workflowsessionRuntime.WorkItemTypeService:
 		return b.bindService(ctx, request)
-	case sessionv3Runtime.WorkItemTypeActivity:
+	case workflowsessionRuntime.WorkItemTypeActivity:
 		return b.bindActivity(ctx, request)
 	default:
 		return b.Base.BindWork(ctx, request)
@@ -56,16 +56,16 @@ func (b *Binder) BindWork(
 
 func (b *Binder) ExecuteWork(
 	ctx context.Context,
-	request sessionv3Runtime.WorkDispatchRequest,
-	bound sessionv3Runtime.BoundWork,
-) (sessionv3Runtime.WorkExecutionResult, error) {
+	request workflowsessionRuntime.WorkDispatchRequest,
+	bound workflowsessionRuntime.BoundWork,
+) (workflowsessionRuntime.WorkExecutionResult, error) {
 	switch value := bound.Private.(type) {
 	case boundExternal:
 		domainRequest, err := externalWorkRequest(
 			request,
 		)
 		if err != nil {
-			return sessionv3Runtime.WorkExecutionResult{}, err
+			return workflowsessionRuntime.WorkExecutionResult{}, err
 		}
 		return value.binding.Execute(ctx, domainRequest, value.private)
 	default:
@@ -75,13 +75,13 @@ func (b *Binder) ExecuteWork(
 
 func (b *Binder) ResolveWait(
 	ctx context.Context,
-	request sessionv3Runtime.WaitResolutionRequest,
-) (sessionv3Runtime.WaitResolutionResult, error) {
+	request workflowsessionRuntime.WaitResolutionRequest,
+) (workflowsessionRuntime.WaitResolutionResult, error) {
 	switch value := request.Private.(type) {
 	case boundExternal:
 		domainRequest, err := externalWaitRequest(request)
 		if err != nil {
-			return sessionv3Runtime.WaitResolutionResult{}, err
+			return workflowsessionRuntime.WaitResolutionResult{}, err
 		}
 		result, err := value.binding.ResolveWait(
 			ctx,
@@ -89,7 +89,7 @@ func (b *Binder) ResolveWait(
 			value.private,
 		)
 		if err != nil {
-			return sessionv3Runtime.WaitResolutionResult{}, err
+			return workflowsessionRuntime.WaitResolutionResult{}, err
 		}
 		return wrapExternalWaitResolution(
 			request.WorkItem,
@@ -101,8 +101,8 @@ func (b *Binder) ResolveWait(
 	}
 }
 
-func (b *Binder) CloseExecutionBinding(ctx context.Context, executionID sessionv3Runtime.ExecutionID) error {
-	if closer, ok := b.Base.(sessionv3Runtime.ExecutionBindingCloser); ok {
+func (b *Binder) CloseExecutionBinding(ctx context.Context, executionID workflowsessionRuntime.ExecutionID) error {
+	if closer, ok := b.Base.(workflowsessionRuntime.ExecutionBindingCloser); ok {
 		return closer.CloseExecutionBinding(ctx, executionID)
 	}
 	return nil
@@ -110,10 +110,10 @@ func (b *Binder) CloseExecutionBinding(ctx context.Context, executionID sessionv
 
 func (b *Binder) CloseProgramFrameBinding(
 	ctx context.Context,
-	executionID sessionv3Runtime.ExecutionID,
-	frameID sessionv3Runtime.ProgramFrameID,
+	executionID workflowsessionRuntime.ExecutionID,
+	frameID workflowsessionRuntime.ProgramFrameID,
 ) error {
-	if closer, ok := b.Base.(sessionv3Runtime.ProgramFrameBindingCloser); ok {
+	if closer, ok := b.Base.(workflowsessionRuntime.ProgramFrameBindingCloser); ok {
 		return closer.CloseProgramFrameBinding(ctx, executionID, frameID)
 	}
 	return nil
@@ -123,16 +123,16 @@ func (b *Binder) CloseProgramFrameBinding(
 // the composed base binder. Workflow composition does not own Skill rendering.
 func (b *Binder) PrepareUserMessageSkillTemplate(
 	ctx context.Context,
-	request sessionv3Runtime.UserMessageSkillTemplatePreparationRequest,
-) (sessionv3Runtime.UserMessageSkillTemplateResult, error) {
+	request workflowsessionRuntime.UserMessageSkillTemplatePreparationRequest,
+) (workflowsessionRuntime.UserMessageSkillTemplateResult, error) {
 	if b == nil || b.Base == nil {
-		return sessionv3Runtime.UserMessageSkillTemplateResult{}, errors.New(
+		return workflowsessionRuntime.UserMessageSkillTemplateResult{}, errors.New(
 			"session v3 skill template runtime is unavailable",
 		)
 	}
-	preparer, found := b.Base.(sessionv3Runtime.UserMessageSkillTemplatePreparer)
+	preparer, found := b.Base.(workflowsessionRuntime.UserMessageSkillTemplatePreparer)
 	if !found || preparer == nil {
-		return sessionv3Runtime.UserMessageSkillTemplateResult{}, errors.New(
+		return workflowsessionRuntime.UserMessageSkillTemplateResult{}, errors.New(
 			"session v3 skill template runtime is unavailable",
 		)
 	}
@@ -143,16 +143,16 @@ func (b *Binder) PrepareUserMessageSkillTemplate(
 // the composed base binder. Workflow composition does not render instructions.
 func (b *Binder) PreviewInstructionSkill(
 	ctx context.Context,
-	request sessionv3Runtime.InstructionSkillPreviewRequest,
-) (sessionv3Runtime.InstructionSkillPreviewResult, error) {
+	request workflowsessionRuntime.InstructionSkillPreviewRequest,
+) (workflowsessionRuntime.InstructionSkillPreviewResult, error) {
 	if b == nil || b.Base == nil {
-		return sessionv3Runtime.InstructionSkillPreviewResult{}, errors.New(
+		return workflowsessionRuntime.InstructionSkillPreviewResult{}, errors.New(
 			"session v3 instruction skill preview is unavailable",
 		)
 	}
-	previewer, found := b.Base.(sessionv3Runtime.InstructionSkillPreviewer)
+	previewer, found := b.Base.(workflowsessionRuntime.InstructionSkillPreviewer)
 	if !found || previewer == nil {
-		return sessionv3Runtime.InstructionSkillPreviewResult{}, errors.New(
+		return workflowsessionRuntime.InstructionSkillPreviewResult{}, errors.New(
 			"session v3 instruction skill preview is unavailable",
 		)
 	}
@@ -161,11 +161,11 @@ func (b *Binder) PreviewInstructionSkill(
 
 func (b *Binder) PrepareAppTool(
 	ctx context.Context,
-	request sessionv3Runtime.AppToolPreparationRequest,
-) (sessionv3Runtime.ToolCall, error) {
-	executor, found := b.Base.(sessionv3Runtime.AppExecutor)
+	request workflowsessionRuntime.AppToolPreparationRequest,
+) (workflowsessionRuntime.ToolCall, error) {
+	executor, found := b.Base.(workflowsessionRuntime.AppExecutor)
 	if !found || executor == nil {
-		return sessionv3Runtime.ToolCall{}, errors.New(
+		return workflowsessionRuntime.ToolCall{}, errors.New(
 			"session v3 app runtime is unavailable",
 		)
 	}
@@ -174,11 +174,11 @@ func (b *Binder) PrepareAppTool(
 
 func (b *Binder) ReadAppResource(
 	ctx context.Context,
-	request sessionv3Runtime.AppResourceReadRequest,
-) (sessionv3Runtime.AppResourceReadResult, error) {
-	executor, found := b.Base.(sessionv3Runtime.AppExecutor)
+	request workflowsessionRuntime.AppResourceReadRequest,
+) (workflowsessionRuntime.AppResourceReadResult, error) {
+	executor, found := b.Base.(workflowsessionRuntime.AppExecutor)
 	if !found || executor == nil {
-		return sessionv3Runtime.AppResourceReadResult{}, errors.New(
+		return workflowsessionRuntime.AppResourceReadResult{}, errors.New(
 			"session v3 app runtime is unavailable",
 		)
 	}
@@ -187,11 +187,11 @@ func (b *Binder) ReadAppResource(
 
 func (b *Binder) ValidateAppContext(
 	ctx context.Context,
-	request sessionv3Runtime.AppContextStagingRequest,
-) (sessionv3Runtime.AppContextUpdate, error) {
-	executor, found := b.Base.(sessionv3Runtime.AppExecutor)
+	request workflowsessionRuntime.AppContextStagingRequest,
+) (workflowsessionRuntime.AppContextUpdate, error) {
+	executor, found := b.Base.(workflowsessionRuntime.AppExecutor)
 	if !found || executor == nil {
-		return sessionv3Runtime.AppContextUpdate{}, errors.New(
+		return workflowsessionRuntime.AppContextUpdate{}, errors.New(
 			"session v3 app runtime is unavailable",
 		)
 	}
@@ -200,18 +200,18 @@ func (b *Binder) ValidateAppContext(
 
 func (b *Binder) ValidatePortPlans(
 	ctx context.Context,
-	request sessionv3Runtime.WorkDispatchRequest,
+	request workflowsessionRuntime.WorkDispatchRequest,
 ) error {
 	switch request.WorkItem.Type {
-	case sessionv3Runtime.WorkItemTypeService,
-		sessionv3Runtime.WorkItemTypeActivity:
+	case workflowsessionRuntime.WorkItemTypeService,
+		workflowsessionRuntime.WorkItemTypeActivity:
 		return b.validateExternalPortPlans(request)
 	default:
 	}
 	if len(request.WorkItem.Ports) == 0 {
 		return nil
 	}
-	validator, found := b.Base.(sessionv3Runtime.PortPlanValidator)
+	validator, found := b.Base.(workflowsessionRuntime.PortPlanValidator)
 	if !found {
 		return errors.New(
 			"port adapter is unavailable for the selected workflow target",
@@ -222,15 +222,15 @@ func (b *Binder) ValidatePortPlans(
 
 func (b *Binder) bindService(
 	ctx context.Context,
-	request sessionv3Runtime.WorkDispatchRequest,
-) (sessionv3Runtime.BindResult, error) {
+	request workflowsessionRuntime.WorkDispatchRequest,
+) (workflowsessionRuntime.BindResult, error) {
 	payload := request.WorkItem.Input.Service
 	if payload == nil {
-		return sessionv3Runtime.BindResult{}, errors.New("service work item payload is missing")
+		return workflowsessionRuntime.BindResult{}, errors.New("service work item payload is missing")
 	}
 	binding, found := b.Bindings.Service(payload.ServiceID)
 	if !found || binding.Version() != payload.BindingVersion {
-		return sessionv3Runtime.BindResult{}, fmt.Errorf(
+		return workflowsessionRuntime.BindResult{}, fmt.Errorf(
 			"%w: service %q version %q",
 			ErrBindingUnavailable,
 			payload.ServiceID,
@@ -242,15 +242,15 @@ func (b *Binder) bindService(
 
 func (b *Binder) bindActivity(
 	ctx context.Context,
-	request sessionv3Runtime.WorkDispatchRequest,
-) (sessionv3Runtime.BindResult, error) {
+	request workflowsessionRuntime.WorkDispatchRequest,
+) (workflowsessionRuntime.BindResult, error) {
 	payload := request.WorkItem.Input.Activity
 	if payload == nil {
-		return sessionv3Runtime.BindResult{}, errors.New("activity work item payload is missing")
+		return workflowsessionRuntime.BindResult{}, errors.New("activity work item payload is missing")
 	}
 	binding, found := b.Bindings.Activity(payload.ActivityID)
 	if !found || binding.Version() != payload.BindingVersion {
-		return sessionv3Runtime.BindResult{}, fmt.Errorf(
+		return workflowsessionRuntime.BindResult{}, fmt.Errorf(
 			"%w: activity %q version %q",
 			ErrBindingUnavailable,
 			payload.ActivityID,
@@ -264,10 +264,10 @@ func bindExternal(
 	ctx context.Context,
 	binding WorkBinding,
 	version string,
-	request sessionv3Runtime.WorkDispatchRequest,
-) (sessionv3Runtime.BindResult, error) {
+	request workflowsessionRuntime.WorkDispatchRequest,
+) (workflowsessionRuntime.BindResult, error) {
 	if binding == nil || binding.Version() != version {
-		return sessionv3Runtime.BindResult{}, fmt.Errorf(
+		return workflowsessionRuntime.BindResult{}, fmt.Errorf(
 			"%w: external binding version %q",
 			ErrBindingUnavailable,
 			version,
@@ -278,26 +278,26 @@ func bindExternal(
 		request,
 	)
 	if err != nil {
-		return sessionv3Runtime.BindResult{}, err
+		return workflowsessionRuntime.BindResult{}, err
 	}
 	rb, err := binding.Bind(ctx, domainRequest)
 	if err != nil {
-		return sessionv3Runtime.BindResult{}, err
+		return workflowsessionRuntime.BindResult{}, err
 	}
 	semantic, err := externalSemanticBinding(
 		request.WorkItem,
 		rb.SemanticBinding,
 	)
 	if err != nil {
-		return sessionv3Runtime.BindResult{}, err
+		return workflowsessionRuntime.BindResult{}, err
 	}
 
 	if rb.Wait != nil && rb.ImmediateOutput != nil {
-		return sessionv3Runtime.BindResult{}, errors.New(
+		return workflowsessionRuntime.BindResult{}, errors.New(
 			"external binding returned both a durable wait and immediate output",
 		)
 	}
-	result := sessionv3Runtime.BindResult{
+	result := workflowsessionRuntime.BindResult{
 		SemanticBinding:      semantic,
 		Wait:                 rb.Wait,
 		ImmediateOutput:      rb.ImmediateOutput,
@@ -323,15 +323,15 @@ func bindExternal(
 }
 
 func wrapExternalWaitResolution(
-	item sessionv3Runtime.WorkItem,
+	item workflowsessionRuntime.WorkItem,
 	current boundExternal,
-	result sessionv3Runtime.WaitResolutionResult,
-) (sessionv3Runtime.WaitResolutionResult, error) {
+	result workflowsessionRuntime.WaitResolutionResult,
+) (workflowsessionRuntime.WaitResolutionResult, error) {
 	if !result.Resume {
 		return result, nil
 	}
 	if result.Bound == nil {
-		return sessionv3Runtime.WaitResolutionResult{}, errors.New(
+		return workflowsessionRuntime.WaitResolutionResult{}, errors.New(
 			"external wait resolution returned no bound work",
 		)
 	}
@@ -341,9 +341,9 @@ func wrapExternalWaitResolution(
 		result.Bound.SemanticBinding,
 	)
 	if err != nil {
-		return sessionv3Runtime.WaitResolutionResult{}, err
+		return workflowsessionRuntime.WaitResolutionResult{}, err
 	}
-	result.Bound = &sessionv3Runtime.BoundWork{
+	result.Bound = &workflowsessionRuntime.BoundWork{
 		SemanticBinding: semantic,
 		Private: boundExternal{
 			binding: current.binding,
@@ -354,7 +354,7 @@ func wrapExternalWaitResolution(
 }
 
 func externalWorkRequest(
-	request sessionv3Runtime.WorkDispatchRequest,
+	request workflowsessionRuntime.WorkDispatchRequest,
 ) (WorkBindingRequest, error) {
 	item := request.WorkItem
 	input, err := externalWorkInput(item)
@@ -379,7 +379,7 @@ func externalWorkRequest(
 }
 
 func externalWaitRequest(
-	request sessionv3Runtime.WaitResolutionRequest,
+	request workflowsessionRuntime.WaitResolutionRequest,
 ) (WorkBindingWaitRequest, error) {
 	input, err := externalWorkInput(request.WorkItem)
 	if err != nil {
@@ -405,12 +405,12 @@ func externalWaitRequest(
 }
 
 func externalAttemptID(
-	execution sessionv3Runtime.Execution,
-	workItemID sessionv3Runtime.WorkItemID,
-) sessionv3Runtime.AttemptID {
+	execution workflowsessionRuntime.Execution,
+	workItemID workflowsessionRuntime.WorkItemID,
+) workflowsessionRuntime.AttemptID {
 	for _, attempt := range slices.Backward(execution.Attempts) {
 		if attempt.WorkItemID == workItemID &&
-			attempt.State == sessionv3Runtime.AttemptStateDispatched {
+			attempt.State == workflowsessionRuntime.AttemptStateDispatched {
 			return attempt.ID
 		}
 	}
@@ -418,16 +418,16 @@ func externalAttemptID(
 }
 
 func externalWorkContext(
-	item sessionv3Runtime.WorkItem,
+	item workflowsessionRuntime.WorkItem,
 ) (jsonutil.CanonicalValue, error) {
 	switch item.Type {
-	case sessionv3Runtime.WorkItemTypeService:
+	case workflowsessionRuntime.WorkItemTypeService:
 		if item.Input.Service == nil {
 			return nil, errors.New("service work item payload is missing")
 		}
 		return item.Input.Service.Context.Clone(), nil
 
-	case sessionv3Runtime.WorkItemTypeActivity:
+	case workflowsessionRuntime.WorkItemTypeActivity:
 		if item.Input.Activity == nil {
 			return nil, errors.New("activity work item payload is missing")
 		}
@@ -442,16 +442,16 @@ func externalWorkContext(
 }
 
 func externalWorkInput(
-	item sessionv3Runtime.WorkItem,
+	item workflowsessionRuntime.WorkItem,
 ) (jsonutil.CanonicalValue, error) {
 	switch item.Type {
-	case sessionv3Runtime.WorkItemTypeService:
+	case workflowsessionRuntime.WorkItemTypeService:
 		if item.Input.Service == nil {
 			return nil, errors.New("service work item payload is missing")
 		}
 		return item.Input.Service.Input.Clone(), nil
 
-	case sessionv3Runtime.WorkItemTypeActivity:
+	case workflowsessionRuntime.WorkItemTypeActivity:
 		if item.Input.Activity == nil {
 			return nil, errors.New("activity work item payload is missing")
 		}
@@ -466,23 +466,23 @@ func externalWorkInput(
 }
 
 func externalSemanticBinding(
-	item sessionv3Runtime.WorkItem,
-	binding sessionv3Runtime.SemanticBinding,
-) (sessionv3Runtime.SemanticBinding, error) {
+	item workflowsessionRuntime.WorkItem,
+	binding workflowsessionRuntime.SemanticBinding,
+) (workflowsessionRuntime.SemanticBinding, error) {
 	if binding.Service != nil || binding.Activity != nil {
-		return sessionv3Runtime.SemanticBinding{}, errors.New(
+		return workflowsessionRuntime.SemanticBinding{}, errors.New(
 			"external binding returned an unexpected dispatch plan",
 		)
 	}
 
 	switch item.Type {
-	case sessionv3Runtime.WorkItemTypeService:
+	case workflowsessionRuntime.WorkItemTypeService:
 		if item.Input.Service == nil {
-			return sessionv3Runtime.SemanticBinding{}, errors.New(
+			return workflowsessionRuntime.SemanticBinding{}, errors.New(
 				"service work item payload is missing",
 			)
 		}
-		binding.Service = &sessionv3Runtime.ServiceDispatchPlan{
+		binding.Service = &workflowsessionRuntime.ServiceDispatchPlan{
 			ID:             item.Input.Service.ServiceID,
 			BindingVersion: item.Input.Service.BindingVersion,
 			Input:          item.Input.Service.Input.Clone(),
@@ -492,13 +492,13 @@ func externalSemanticBinding(
 			Effect:         item.Effect,
 		}
 
-	case sessionv3Runtime.WorkItemTypeActivity:
+	case workflowsessionRuntime.WorkItemTypeActivity:
 		if item.Input.Activity == nil {
-			return sessionv3Runtime.SemanticBinding{}, errors.New(
+			return workflowsessionRuntime.SemanticBinding{}, errors.New(
 				"activity work item payload is missing",
 			)
 		}
-		binding.Activity = &sessionv3Runtime.ActivityDispatchPlan{
+		binding.Activity = &workflowsessionRuntime.ActivityDispatchPlan{
 			ID:             item.Input.Activity.ActivityID,
 			BindingVersion: item.Input.Activity.BindingVersion,
 			Input:          item.Input.Activity.Input.Clone(),
@@ -509,25 +509,25 @@ func externalSemanticBinding(
 		}
 
 	default:
-		return sessionv3Runtime.SemanticBinding{}, fmt.Errorf(
+		return workflowsessionRuntime.SemanticBinding{}, fmt.Errorf(
 			"unsupported external work item type %q",
 			item.Type,
 		)
 	}
 
 	if err := binding.Validate(); err != nil {
-		return sessionv3Runtime.SemanticBinding{}, err
+		return workflowsessionRuntime.SemanticBinding{}, err
 	}
 	return binding, nil
 }
 
 func cloneExternalPortPlans(
-	values []sessionv3Runtime.PortPlan,
-) []sessionv3Runtime.PortPlan {
+	values []workflowsessionRuntime.PortPlan,
+) []workflowsessionRuntime.PortPlan {
 	if len(values) == 0 {
 		return nil
 	}
-	output := make([]sessionv3Runtime.PortPlan, len(values))
+	output := make([]workflowsessionRuntime.PortPlan, len(values))
 	for index := range values {
 		output[index] = values[index]
 		output[index].Schema = values[index].Schema.Clone()
@@ -538,7 +538,7 @@ func cloneExternalPortPlans(
 
 func requireExternalPortCapabilities(
 	binding WorkBinding,
-	item sessionv3Runtime.WorkItem,
+	item workflowsessionRuntime.WorkItem,
 	request WorkBindingRequest,
 ) error {
 	needsContext := len(request.Context) != 0
@@ -546,7 +546,7 @@ func requireExternalPortCapabilities(
 	needsFinalOutput := false
 	needsOutputStream := false
 	for _, plan := range item.Ports {
-		if plan.Direction != sessionv3Runtime.WorkflowPortDirectionOutput {
+		if plan.Direction != workflowsessionRuntime.WorkflowPortDirectionOutput {
 			continue
 		}
 		if plan.Stream {
@@ -592,12 +592,12 @@ func requireExternalPortCapabilities(
 }
 
 func cloneExternalPortInputs(
-	values []sessionv3Runtime.PortInput,
-) []sessionv3Runtime.PortInput {
+	values []workflowsessionRuntime.PortInput,
+) []workflowsessionRuntime.PortInput {
 	if len(values) == 0 {
 		return nil
 	}
-	output := make([]sessionv3Runtime.PortInput, len(values))
+	output := make([]workflowsessionRuntime.PortInput, len(values))
 	for index := range values {
 		output[index] = values[index]
 		output[index].Values = make(
@@ -612,10 +612,10 @@ func cloneExternalPortInputs(
 }
 
 func (b *Binder) validateExternalPortPlans(
-	request sessionv3Runtime.WorkDispatchRequest,
+	request workflowsessionRuntime.WorkDispatchRequest,
 ) error {
 	switch request.WorkItem.Type {
-	case sessionv3Runtime.WorkItemTypeService:
+	case workflowsessionRuntime.WorkItemTypeService:
 		if request.WorkItem.Input.Service == nil {
 			return errors.New("service work item payload is missing")
 		}
@@ -637,7 +637,7 @@ func (b *Binder) validateExternalPortPlans(
 			domainRequest,
 		)
 
-	case sessionv3Runtime.WorkItemTypeActivity:
+	case workflowsessionRuntime.WorkItemTypeActivity:
 		if request.WorkItem.Input.Activity == nil {
 			return errors.New("activity work item payload is missing")
 		}

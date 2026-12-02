@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/contributionruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/modelruntime"
 	"github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact"
@@ -88,9 +88,9 @@ func NewModelAgentInvocationAdapter(
 
 func (*ModelAgentInvocationAdapter) ModelInvocationCapabilities() WorkflowInvocationTargetCapabilities {
 	return WorkflowInvocationTargetCapabilities{
-		Modes: []sessionv3Runtime.WorkflowCallMode{
-			sessionv3Runtime.WorkflowCallModeInvoke,
-			sessionv3Runtime.WorkflowCallModeStart,
+		Modes: []workflowsessionRuntime.WorkflowCallMode{
+			workflowsessionRuntime.WorkflowCallModeInvoke,
+			workflowsessionRuntime.WorkflowCallModeStart,
 		},
 		ContextForms: []string{
 			invocationContextInstructions,
@@ -104,10 +104,10 @@ func (*ModelAgentInvocationAdapter) ModelInvocationCapabilities() WorkflowInvoca
 
 func (*ModelAgentInvocationAdapter) AgentInvocationCapabilities() WorkflowInvocationTargetCapabilities {
 	return WorkflowInvocationTargetCapabilities{
-		Modes: []sessionv3Runtime.WorkflowCallMode{
-			sessionv3Runtime.WorkflowCallModeInvoke,
-			sessionv3Runtime.WorkflowCallModeStart,
-			sessionv3Runtime.WorkflowCallModeHandoff,
+		Modes: []workflowsessionRuntime.WorkflowCallMode{
+			workflowsessionRuntime.WorkflowCallModeInvoke,
+			workflowsessionRuntime.WorkflowCallModeStart,
+			workflowsessionRuntime.WorkflowCallModeHandoff,
 		},
 		ContextForms: []string{
 			invocationContextInstructions,
@@ -124,7 +124,7 @@ func (*ModelAgentInvocationAdapter) AgentInvocationCapabilities() WorkflowInvoca
 // remain Model-domain concerns.
 func (a *ModelAgentInvocationAdapter) AdmitWorkflowModelTarget(
 	ctx context.Context,
-	pin sessionv3Runtime.ArtifactPin,
+	pin workflowsessionRuntime.ArtifactPin,
 ) error {
 	ref := contributionruntime.ArtifactRefForPin(pin)
 	_, use, err := a.models.ResolveRuntimeModelWithRequestPatch(
@@ -153,7 +153,7 @@ func (a *ModelAgentInvocationAdapter) AdmitWorkflowModelTarget(
 // build a second Agent request contract.
 func (a *ModelAgentInvocationAdapter) AdmitWorkflowAgentTarget(
 	ctx context.Context,
-	pin sessionv3Runtime.ArtifactPin,
+	pin workflowsessionRuntime.ArtifactPin,
 ) error {
 	_, err := a.PrepareWorkflowAgentInvocation(ctx, pin)
 	return err
@@ -164,22 +164,22 @@ func (a *ModelAgentInvocationAdapter) AdmitWorkflowAgentTarget(
 // invocation supplies an Agent but no explicit Model.
 func (a *ModelAgentInvocationAdapter) ResolveWorkflowAgentOwnerModel(
 	ctx context.Context,
-	pin sessionv3Runtime.ArtifactPin,
-) (sessionv3Runtime.ArtifactPin, error) {
+	pin workflowsessionRuntime.ArtifactPin,
+) (workflowsessionRuntime.ArtifactPin, error) {
 	if a == nil || a.agents == nil || a.artifacts == nil {
-		return sessionv3Runtime.ArtifactPin{}, errors.New(
+		return workflowsessionRuntime.ArtifactPin{}, errors.New(
 			"workflow agent owner model resolver is unavailable",
 		)
 	}
 	ref := contributionruntime.ArtifactRefForPin(pin)
 	resolved, err := a.agents.ResolveAgent(ctx, ref)
 	if err != nil {
-		return sessionv3Runtime.ArtifactPin{}, err
+		return workflowsessionRuntime.ArtifactPin{}, err
 	}
 	if resolved.Agent.Ref != ref ||
 		resolved.Agent.Revision != pin.Revision ||
 		string(resolved.Agent.DefinitionDigest) != pin.Digest {
-		return sessionv3Runtime.ArtifactPin{}, errors.New(
+		return workflowsessionRuntime.ArtifactPin{}, errors.New(
 			"workflow agent changed during owner model resolution",
 		)
 	}
@@ -192,7 +192,7 @@ func (a *ModelAgentInvocationAdapter) ResolveWorkflowAgentOwnerModel(
 			occurrence.Target.Form != composition.TargetFormArtifact ||
 			occurrence.Target.Artifact == nil {
 			if occurrence.Required {
-				return sessionv3Runtime.ArtifactPin{}, errors.New(
+				return workflowsessionRuntime.ArtifactPin{}, errors.New(
 					"workflow agent required model contribution is unavailable",
 				)
 			}
@@ -204,29 +204,29 @@ func (a *ModelAgentInvocationAdapter) ResolveWorkflowAgentOwnerModel(
 			*occurrence.Target.Artifact,
 		)
 		if pinErr != nil {
-			return sessionv3Runtime.ArtifactPin{}, pinErr
+			return workflowsessionRuntime.ArtifactPin{}, pinErr
 		}
 		return model, nil
 	}
-	return sessionv3Runtime.ArtifactPin{}, errors.New(
+	return workflowsessionRuntime.ArtifactPin{}, errors.New(
 		"workflow agent target has no selected model capability",
 	)
 }
 
 func (a *ModelAgentInvocationAdapter) PrepareWorkflowModelInvocation(
 	ctx context.Context,
-	model sessionv3Runtime.ArtifactPin,
-) (sessionv3Runtime.WorkflowPreparedInvocation, error) {
+	model workflowsessionRuntime.ArtifactPin,
+) (workflowsessionRuntime.WorkflowPreparedInvocation, error) {
 	return a.PrepareWorkflowModelCallInvocation(ctx, model, nil)
 }
 
 func (a *ModelAgentInvocationAdapter) PrepareWorkflowModelCallInvocation(
 	ctx context.Context,
-	model sessionv3Runtime.ArtifactPin,
-	defaults *sessionv3Runtime.SessionDefaultsOverride,
-) (sessionv3Runtime.WorkflowPreparedInvocation, error) {
+	model workflowsessionRuntime.ArtifactPin,
+	defaults *workflowsessionRuntime.SessionDefaultsOverride,
+) (workflowsessionRuntime.WorkflowPreparedInvocation, error) {
 	if err := a.AdmitWorkflowModelTarget(ctx, model); err != nil {
-		return sessionv3Runtime.WorkflowPreparedInvocation{}, err
+		return workflowsessionRuntime.WorkflowPreparedInvocation{}, err
 	}
 	selection := model.Selection()
 	value, err := a.contributions.Prepare(
@@ -234,14 +234,14 @@ func (a *ModelAgentInvocationAdapter) PrepareWorkflowModelCallInvocation(
 		contributionruntime.Request{
 			Model:            &selection,
 			DefaultsOverride: defaults,
-			SpecificOwner:    sessionv3Runtime.ConfigurationOwnerInvocation,
+			SpecificOwner:    workflowsessionRuntime.ConfigurationOwnerInvocation,
 		},
 	)
 	if err != nil {
-		return sessionv3Runtime.WorkflowPreparedInvocation{}, err
+		return workflowsessionRuntime.WorkflowPreparedInvocation{}, err
 	}
 	if value.Model == nil || *value.Model != model {
-		return sessionv3Runtime.WorkflowPreparedInvocation{}, errors.New(
+		return workflowsessionRuntime.WorkflowPreparedInvocation{}, errors.New(
 			"workflow model contribution facts differ from the selected model",
 		)
 	}
@@ -250,18 +250,18 @@ func (a *ModelAgentInvocationAdapter) PrepareWorkflowModelCallInvocation(
 
 func (a *ModelAgentInvocationAdapter) PrepareWorkflowAgentInvocation(
 	ctx context.Context,
-	agent sessionv3Runtime.ArtifactPin,
-) (sessionv3Runtime.WorkflowPreparedInvocation, error) {
+	agent workflowsessionRuntime.ArtifactPin,
+) (workflowsessionRuntime.WorkflowPreparedInvocation, error) {
 	return a.PrepareWorkflowAgentCallInvocation(ctx, agent, nil)
 }
 
 func (a *ModelAgentInvocationAdapter) PrepareWorkflowAgentCallInvocation(
 	ctx context.Context,
-	agent sessionv3Runtime.ArtifactPin,
-	defaults *sessionv3Runtime.SessionDefaultsOverride,
-) (sessionv3Runtime.WorkflowPreparedInvocation, error) {
+	agent workflowsessionRuntime.ArtifactPin,
+	defaults *workflowsessionRuntime.SessionDefaultsOverride,
+) (workflowsessionRuntime.WorkflowPreparedInvocation, error) {
 	if a == nil || a.contributions == nil {
-		return sessionv3Runtime.WorkflowPreparedInvocation{}, errors.New(
+		return workflowsessionRuntime.WorkflowPreparedInvocation{}, errors.New(
 			"workflow contribution runtime is unavailable",
 		)
 	}
@@ -271,24 +271,24 @@ func (a *ModelAgentInvocationAdapter) PrepareWorkflowAgentCallInvocation(
 		contributionruntime.Request{
 			Agent:            &selection,
 			DefaultsOverride: defaults,
-			SpecificOwner:    sessionv3Runtime.ConfigurationOwnerInvocation,
+			SpecificOwner:    workflowsessionRuntime.ConfigurationOwnerInvocation,
 		},
 	)
 	if err != nil {
-		return sessionv3Runtime.WorkflowPreparedInvocation{}, err
+		return workflowsessionRuntime.WorkflowPreparedInvocation{}, err
 	}
 	if value.Agent == nil || *value.Agent != agent {
-		return sessionv3Runtime.WorkflowPreparedInvocation{}, errors.New(
+		return workflowsessionRuntime.WorkflowPreparedInvocation{}, errors.New(
 			"workflow agent contribution facts differ from the selected agent",
 		)
 	}
 	if value.Model == nil {
-		return sessionv3Runtime.WorkflowPreparedInvocation{}, errors.New(
+		return workflowsessionRuntime.WorkflowPreparedInvocation{}, errors.New(
 			"workflow agent target has no prepared model contribution",
 		)
 	}
 	if err := a.AdmitWorkflowModelTarget(ctx, *value.Model); err != nil {
-		return sessionv3Runtime.WorkflowPreparedInvocation{}, err
+		return workflowsessionRuntime.WorkflowPreparedInvocation{}, err
 	}
 	return value, nil
 }

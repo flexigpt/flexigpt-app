@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -24,22 +24,22 @@ var (
 type WorkflowCommandRuntime interface {
 	FindCommandReceipt(
 		ctx context.Context,
-		sessionID sessionv3Runtime.SessionID,
-		meta sessionv3Runtime.CommandMeta,
+		sessionID workflowsessionRuntime.SessionID,
+		meta workflowsessionRuntime.CommandMeta,
 		payload any,
-	) (*sessionv3Runtime.CommandReceipt, bool, error)
+	) (*workflowsessionRuntime.CommandReceipt, bool, error)
 	GetSession(
 		ctx context.Context,
-		id sessionv3Runtime.SessionID,
-	) (sessionv3Runtime.Session, error)
+		id workflowsessionRuntime.SessionID,
+	) (workflowsessionRuntime.Session, error)
 	StartWorkflow(
 		ctx context.Context,
-		command sessionv3Runtime.StartWorkflowCommand,
-	) (*sessionv3Runtime.CommandReceipt, error)
+		command workflowsessionRuntime.StartWorkflowCommand,
+	) (*workflowsessionRuntime.CommandReceipt, error)
 	RegisterWorkflowTriggers(
 		ctx context.Context,
-		command sessionv3Runtime.RegisterWorkflowTriggersCommand,
-	) (*sessionv3Runtime.CommandReceipt, error)
+		command workflowsessionRuntime.RegisterWorkflowTriggersCommand,
+	) (*workflowsessionRuntime.CommandReceipt, error)
 }
 
 // WorkflowCommandService owns setup-time Workflow command preparation.
@@ -53,17 +53,17 @@ type WorkflowCommandService struct {
 }
 
 type WorkflowStartRequest struct {
-	Meta        sessionv3Runtime.CommandMeta       `json:"meta"`
-	SessionID   sessionv3Runtime.SessionID         `json:"sessionID"`
-	ExecutionID sessionv3Runtime.ExecutionID       `json:"executionID,omitempty"`
-	Workflow    sessionv3Runtime.ArtifactSelection `json:"workflow"`
-	Input       jsonutil.CanonicalValue            `json:"input"`
+	Meta        workflowsessionRuntime.CommandMeta       `json:"meta"`
+	SessionID   workflowsessionRuntime.SessionID         `json:"sessionID"`
+	ExecutionID workflowsessionRuntime.ExecutionID       `json:"executionID,omitempty"`
+	Workflow    workflowsessionRuntime.ArtifactSelection `json:"workflow"`
+	Input       jsonutil.CanonicalValue                  `json:"input"`
 }
 
 type WorkflowTriggerRegistrationRequest struct {
-	Meta      sessionv3Runtime.CommandMeta       `json:"meta"`
-	SessionID sessionv3Runtime.SessionID         `json:"sessionID"`
-	Workflow  sessionv3Runtime.ArtifactSelection `json:"workflow"`
+	Meta      workflowsessionRuntime.CommandMeta       `json:"meta"`
+	SessionID workflowsessionRuntime.SessionID         `json:"sessionID"`
+	Workflow  workflowsessionRuntime.ArtifactSelection `json:"workflow"`
 }
 
 func NewWorkflowCommandService(
@@ -85,13 +85,13 @@ func NewWorkflowCommandService(
 func (s *WorkflowCommandService) StartWorkflow(
 	ctx context.Context,
 	request WorkflowStartRequest,
-) (*sessionv3Runtime.CommandReceipt, error) {
+) (*workflowsessionRuntime.CommandReceipt, error) {
 	runtime, admission, err := s.ready()
 	if err != nil {
 		return nil, err
 	}
 
-	identity := sessionv3Runtime.WorkflowStartCommandIdentity{
+	identity := workflowsessionRuntime.WorkflowStartCommandIdentity{
 		Meta:        request.Meta,
 		SessionID:   request.SessionID,
 		ExecutionID: request.ExecutionID,
@@ -122,7 +122,7 @@ func (s *WorkflowCommandService) StartWorkflow(
 		},
 	)
 	if err != nil {
-		return &sessionv3Runtime.CommandReceipt{
+		return &workflowsessionRuntime.CommandReceipt{
 			CommandID:   request.Meta.ID,
 			SessionID:   request.SessionID,
 			ExecutionID: request.ExecutionID,
@@ -132,7 +132,7 @@ func (s *WorkflowCommandService) StartWorkflow(
 
 	return runtime.StartWorkflow(
 		ctx,
-		sessionv3Runtime.StartWorkflowCommand{
+		workflowsessionRuntime.StartWorkflowCommand{
 			Meta:            request.Meta,
 			SessionID:       request.SessionID,
 			ExecutionID:     request.ExecutionID,
@@ -147,13 +147,13 @@ func (s *WorkflowCommandService) StartWorkflow(
 func (s *WorkflowCommandService) RegisterWorkflowTriggers(
 	ctx context.Context,
 	request WorkflowTriggerRegistrationRequest,
-) (*sessionv3Runtime.CommandReceipt, error) {
+) (*workflowsessionRuntime.CommandReceipt, error) {
 	runtime, admission, err := s.ready()
 	if err != nil {
 		return nil, err
 	}
 
-	identity := sessionv3Runtime.WorkflowTriggerRegistrationCommandIdentity{
+	identity := workflowsessionRuntime.WorkflowTriggerRegistrationCommandIdentity{
 		Meta:      request.Meta,
 		SessionID: request.SessionID,
 		Workflow:  request.Workflow,
@@ -181,7 +181,7 @@ func (s *WorkflowCommandService) RegisterWorkflowTriggers(
 		},
 	)
 	if err != nil {
-		return &sessionv3Runtime.CommandReceipt{
+		return &workflowsessionRuntime.CommandReceipt{
 			CommandID: request.Meta.ID,
 			SessionID: request.SessionID,
 			Message:   err.Error(),
@@ -190,7 +190,7 @@ func (s *WorkflowCommandService) RegisterWorkflowTriggers(
 
 	return runtime.RegisterWorkflowTriggers(
 		ctx,
-		sessionv3Runtime.RegisterWorkflowTriggersCommand{
+		workflowsessionRuntime.RegisterWorkflowTriggersCommand{
 			Meta:            request.Meta,
 			SessionID:       request.SessionID,
 			Program:         program,

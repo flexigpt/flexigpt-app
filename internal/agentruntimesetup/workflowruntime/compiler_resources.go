@@ -4,13 +4,13 @@ import (
 	"fmt"
 	"sort"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	workflowv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow/contract/v1"
 )
 
 func compileWorkflowResources(
 	document workflowv1.WorkflowDocument,
-) ([]sessionv3Runtime.WorkflowResourceDefinition, error) {
+) ([]workflowsessionRuntime.WorkflowResourceDefinition, error) {
 	if len(document.Resources) == 0 {
 		return nil, nil
 	}
@@ -22,13 +22,13 @@ func compileWorkflowResources(
 	sort.Strings(names)
 
 	output := make(
-		[]sessionv3Runtime.WorkflowResourceDefinition,
+		[]workflowsessionRuntime.WorkflowResourceDefinition,
 		0,
 		len(names),
 	)
 	for _, name := range names {
 		source := document.Resources[name]
-		value := sessionv3Runtime.WorkflowResourceDefinition{
+		value := workflowsessionRuntime.WorkflowResourceDefinition{
 			Name:  name,
 			Keyed: source.Keyed,
 		}
@@ -36,7 +36,7 @@ func compileWorkflowResources(
 			value.Concurrency = *source.Concurrency
 		}
 		if source.Rate != nil {
-			per, err := sessionv3Runtime.ParseWorkflowDuration(
+			per, err := workflowsessionRuntime.ParseWorkflowDuration(
 				source.Rate.Per,
 			)
 			if err != nil {
@@ -46,7 +46,7 @@ func compileWorkflowResources(
 					err,
 				)
 			}
-			rate := &sessionv3Runtime.WorkflowResourceRate{
+			rate := &workflowsessionRuntime.WorkflowResourceRate{
 				Units: source.Rate.Units,
 				Per:   per,
 			}
@@ -62,13 +62,13 @@ func compileWorkflowResources(
 
 func compileWorkflowResourceClaims(
 	values []workflowv1.Claim,
-) ([]sessionv3Runtime.WorkflowResourceClaim, error) {
+) ([]workflowsessionRuntime.WorkflowResourceClaim, error) {
 	if len(values) == 0 {
 		return nil, nil
 	}
 
 	output := make(
-		[]sessionv3Runtime.WorkflowResourceClaim,
+		[]workflowsessionRuntime.WorkflowResourceClaim,
 		0,
 		len(values),
 	)
@@ -82,7 +82,7 @@ func compileWorkflowResourceClaims(
 		}
 		seen[source.Resource] = struct{}{}
 
-		claim := sessionv3Runtime.WorkflowResourceClaim{
+		claim := workflowsessionRuntime.WorkflowResourceClaim{
 			Resource: source.Resource,
 			Units:    1,
 		}

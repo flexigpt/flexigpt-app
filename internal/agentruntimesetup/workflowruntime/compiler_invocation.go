@@ -9,7 +9,7 @@ import (
 	"io"
 	"strings"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	workflowAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow"
 	workflowv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow/contract/v1"
@@ -35,7 +35,7 @@ const (
 // provider-managed Tool target.
 func compileWorkflowLLMInvocation(
 	call workflowv1.Call,
-) (*sessionv3Runtime.WorkflowLLMInvocation, error) {
+) (*workflowsessionRuntime.WorkflowLLMInvocation, error) {
 	inputSegment, err := compileWorkflowLLMMessageSegment(
 		call.Input,
 		"workflow model or agent input messages",
@@ -44,8 +44,8 @@ func compileWorkflowLLMInvocation(
 		return nil, err
 	}
 
-	output := &sessionv3Runtime.WorkflowLLMInvocation{
-		MessageSegments: []sessionv3Runtime.WorkflowLLMMessageSegment{
+	output := &workflowsessionRuntime.WorkflowLLMInvocation{
+		MessageSegments: []workflowsessionRuntime.WorkflowLLMMessageSegment{
 			inputSegment,
 		},
 	}
@@ -83,7 +83,7 @@ func compileWorkflowLLMInvocation(
 			return nil, messageErr
 		}
 		output.MessageSegments = append(
-			[]sessionv3Runtime.WorkflowLLMMessageSegment{segment},
+			[]workflowsessionRuntime.WorkflowLLMMessageSegment{segment},
 			output.MessageSegments...,
 		)
 	}
@@ -104,30 +104,30 @@ func compileWorkflowLLMInvocation(
 func compileWorkflowLLMMessageSegment(
 	value workflowv1.Value,
 	label string,
-) (sessionv3Runtime.WorkflowLLMMessageSegment, error) {
+) (workflowsessionRuntime.WorkflowLLMMessageSegment, error) {
 	template, err := compileWorkflowValue(value)
 	if err != nil {
-		return sessionv3Runtime.WorkflowLLMMessageSegment{}, err
+		return workflowsessionRuntime.WorkflowLLMMessageSegment{}, err
 	}
-	if template.Kind == sessionv3Runtime.WorkflowValueExpression {
-		return sessionv3Runtime.WorkflowLLMMessageSegment{
+	if template.Kind == workflowsessionRuntime.WorkflowValueExpression {
+		return workflowsessionRuntime.WorkflowLLMMessageSegment{
 			Collection: &template,
 		}, nil
 	}
-	if template.Kind == sessionv3Runtime.WorkflowValueLiteral {
+	if template.Kind == workflowsessionRuntime.WorkflowValueLiteral {
 		value = workflowv1.Value(template.Literal)
 	}
 	values, err := compileWorkflowLLMMessageList(value, label)
 	if err != nil {
-		return sessionv3Runtime.WorkflowLLMMessageSegment{}, err
+		return workflowsessionRuntime.WorkflowLLMMessageSegment{}, err
 	}
-	return sessionv3Runtime.WorkflowLLMMessageSegment{Messages: values}, nil
+	return workflowsessionRuntime.WorkflowLLMMessageSegment{Messages: values}, nil
 }
 
 func compileWorkflowLLMMessageList(
 	value workflowv1.Value,
 	label string,
-) ([]sessionv3Runtime.WorkflowLLMMessage, error) {
+) ([]workflowsessionRuntime.WorkflowLLMMessage, error) {
 	var values []json.RawMessage
 	if err := json.Unmarshal(value, &values); err != nil {
 		return nil, fmt.Errorf("%s must be an array: %w", label, err)
@@ -136,7 +136,7 @@ func compileWorkflowLLMMessageList(
 		return nil, fmt.Errorf("%s must not be empty", label)
 	}
 
-	output := make([]sessionv3Runtime.WorkflowLLMMessage, 0, len(values))
+	output := make([]workflowsessionRuntime.WorkflowLLMMessage, 0, len(values))
 	for index := range values {
 		message, err := compileWorkflowLLMMessage(values[index], label)
 		if err != nil {
@@ -150,10 +150,10 @@ func compileWorkflowLLMMessageList(
 func compileWorkflowLLMMessage(
 	raw json.RawMessage,
 	label string,
-) (sessionv3Runtime.WorkflowLLMMessage, error) {
+) (workflowsessionRuntime.WorkflowLLMMessage, error) {
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &object); err != nil || object == nil {
-		return sessionv3Runtime.WorkflowLLMMessage{}, fmt.Errorf(
+		return workflowsessionRuntime.WorkflowLLMMessage{}, fmt.Errorf(
 			"%s item must be an object",
 			label,
 		)
@@ -162,7 +162,7 @@ func compileWorkflowLLMMessage(
 		switch name {
 		case workflowLLMFieldRole, workflowLLMFieldText, workflowLLMFieldAttachments:
 		default:
-			return sessionv3Runtime.WorkflowLLMMessage{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowLLMMessage{}, fmt.Errorf(
 				"%s item has unsupported field %q",
 				label,
 				name,
@@ -172,30 +172,30 @@ func compileWorkflowLLMMessage(
 
 	roleRaw, found := object[workflowLLMFieldRole]
 	if !found {
-		return sessionv3Runtime.WorkflowLLMMessage{}, fmt.Errorf(
+		return workflowsessionRuntime.WorkflowLLMMessage{}, fmt.Errorf(
 			"%s item requires role",
 			label,
 		)
 	}
-	var role sessionv3Runtime.MessageRole
+	var role workflowsessionRuntime.MessageRole
 	if err := json.Unmarshal(roleRaw, &role); err != nil {
-		return sessionv3Runtime.WorkflowLLMMessage{}, errors.New(
+		return workflowsessionRuntime.WorkflowLLMMessage{}, errors.New(
 			"workflow model or agent message role must be a string",
 		)
 	}
 
-	output := sessionv3Runtime.WorkflowLLMMessage{Role: role}
+	output := workflowsessionRuntime.WorkflowLLMMessage{Role: role}
 	if textRaw, found := object[workflowLLMFieldText]; found {
 		value, err := compileWorkflowValue(workflowv1.Value(textRaw))
 		if err != nil {
-			return sessionv3Runtime.WorkflowLLMMessage{}, err
+			return workflowsessionRuntime.WorkflowLLMMessage{}, err
 		}
 		output.Text = &value
 	}
 	if attachmentsRaw, found := object[workflowLLMFieldAttachments]; found {
-		var attachments []sessionv3Runtime.Attachment
+		var attachments []workflowsessionRuntime.Attachment
 		if err := json.Unmarshal(attachmentsRaw, &attachments); err != nil {
-			return sessionv3Runtime.WorkflowLLMMessage{}, errors.New(
+			return workflowsessionRuntime.WorkflowLLMMessage{}, errors.New(
 				"workflow model or agent message attachments are invalid",
 			)
 		}
@@ -206,36 +206,36 @@ func compileWorkflowLLMMessage(
 
 func compileWorkflowLLMInstructionSegment(
 	value workflowv1.Value,
-) (sessionv3Runtime.WorkflowLLMInstructionSegment, error) {
+) (workflowsessionRuntime.WorkflowLLMInstructionSegment, error) {
 	template, err := compileWorkflowValue(value)
 	if err != nil {
-		return sessionv3Runtime.WorkflowLLMInstructionSegment{}, err
+		return workflowsessionRuntime.WorkflowLLMInstructionSegment{}, err
 	}
-	if template.Kind == sessionv3Runtime.WorkflowValueExpression {
-		return sessionv3Runtime.WorkflowLLMInstructionSegment{
+	if template.Kind == workflowsessionRuntime.WorkflowValueExpression {
+		return workflowsessionRuntime.WorkflowLLMInstructionSegment{
 			Collection: &template,
 		}, nil
 	}
-	if template.Kind == sessionv3Runtime.WorkflowValueLiteral {
+	if template.Kind == workflowsessionRuntime.WorkflowValueLiteral {
 		value = workflowv1.Value(template.Literal)
 	}
 
 	var values []json.RawMessage
 	if err := json.Unmarshal(value, &values); err != nil {
-		return sessionv3Runtime.WorkflowLLMInstructionSegment{}, errors.New(
+		return workflowsessionRuntime.WorkflowLLMInstructionSegment{}, errors.New(
 			"workflow model or agent instructions must be an array",
 		)
 	}
 
 	output := make(
-		[]sessionv3Runtime.WorkflowLLMInstruction,
+		[]workflowsessionRuntime.WorkflowLLMInstruction,
 		0,
 		len(values),
 	)
 	for index := range values {
 		var object map[string]json.RawMessage
 		if err := json.Unmarshal(values[index], &object); err != nil || object == nil {
-			return sessionv3Runtime.WorkflowLLMInstructionSegment{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowLLMInstructionSegment{}, fmt.Errorf(
 				"workflow model or agent instruction %d must be an object",
 				index,
 			)
@@ -246,7 +246,7 @@ func compileWorkflowLLMInstructionSegment(
 				workflowLLMFieldLabel,
 				workflowLLMFieldContent:
 			default:
-				return sessionv3Runtime.WorkflowLLMInstructionSegment{}, fmt.Errorf(
+				return workflowsessionRuntime.WorkflowLLMInstructionSegment{}, fmt.Errorf(
 					"workflow model or agent instruction %d has unsupported field %q",
 					index,
 					name,
@@ -256,7 +256,7 @@ func compileWorkflowLLMInstructionSegment(
 
 		contentRaw, found := object[workflowLLMFieldContent]
 		if !found {
-			return sessionv3Runtime.WorkflowLLMInstructionSegment{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowLLMInstructionSegment{}, fmt.Errorf(
 				"workflow model or agent instruction %d requires content",
 				index,
 			)
@@ -265,36 +265,36 @@ func compileWorkflowLLMInstructionSegment(
 			workflowv1.Value(contentRaw),
 		)
 		if err != nil {
-			return sessionv3Runtime.WorkflowLLMInstructionSegment{}, err
+			return workflowsessionRuntime.WorkflowLLMInstructionSegment{}, err
 		}
 
-		instruction := sessionv3Runtime.WorkflowLLMInstruction{
+		instruction := workflowsessionRuntime.WorkflowLLMInstruction{
 			Content: content,
 		}
 		if idRaw, found := object[workflowLLMFieldID]; found {
 			if err := json.Unmarshal(idRaw, &instruction.ID); err != nil {
-				return sessionv3Runtime.WorkflowLLMInstructionSegment{}, errors.New(
+				return workflowsessionRuntime.WorkflowLLMInstructionSegment{}, errors.New(
 					"workflow model or agent instruction id must be a string",
 				)
 			}
 		}
 		if labelRaw, found := object[workflowLLMFieldLabel]; found {
 			if err := json.Unmarshal(labelRaw, &instruction.Label); err != nil {
-				return sessionv3Runtime.WorkflowLLMInstructionSegment{}, errors.New(
+				return workflowsessionRuntime.WorkflowLLMInstructionSegment{}, errors.New(
 					"workflow model or agent instruction label must be a string",
 				)
 			}
 		}
 		output = append(output, instruction)
 	}
-	return sessionv3Runtime.WorkflowLLMInstructionSegment{
+	return workflowsessionRuntime.WorkflowLLMInstructionSegment{
 		Instructions: output,
 	}, nil
 }
 
 func compileWorkflowLLMDefaults(
 	value workflowv1.Value,
-) (*sessionv3Runtime.SessionDefaultsOverride, error) {
+) (*workflowsessionRuntime.SessionDefaultsOverride, error) {
 	raw := bytes.TrimSpace(value)
 	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
 		return nil, nil
@@ -302,7 +302,7 @@ func compileWorkflowLLMDefaults(
 
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
-	var output sessionv3Runtime.SessionDefaultsOverride
+	var output workflowsessionRuntime.SessionDefaultsOverride
 	if err := decoder.Decode(&output); err != nil {
 		return nil, errors.New(
 			"workflow model or agent defaults must be a typed defaults object",
@@ -324,11 +324,11 @@ func compileWorkflowLLMDefaults(
 }
 
 func slicesContainTargetClear(
-	values []sessionv3Runtime.SessionDefaultField,
+	values []workflowsessionRuntime.SessionDefaultField,
 ) bool {
 	for _, value := range values {
-		if value == sessionv3Runtime.SessionDefaultFieldModel ||
-			value == sessionv3Runtime.SessionDefaultFieldAgent {
+		if value == workflowsessionRuntime.SessionDefaultFieldModel ||
+			value == workflowsessionRuntime.SessionDefaultFieldAgent {
 			return true
 		}
 	}
@@ -336,18 +336,18 @@ func slicesContainTargetClear(
 }
 
 func workflowCallAtDeclarationPath(
-	block *sessionv3Runtime.WorkflowBlock,
+	block *workflowsessionRuntime.WorkflowBlock,
 	path string,
-) *sessionv3Runtime.WorkflowCall {
+) *workflowsessionRuntime.WorkflowCall {
 	if block == nil || strings.TrimSpace(path) == "" {
 		return nil
 	}
-	var found *sessionv3Runtime.WorkflowCall
-	_ = sessionv3Runtime.WalkWorkflowBlock(block, sessionv3Runtime.WorkflowTreeVisitor{
-		OnStep: func(node sessionv3Runtime.WorkflowStepNode) error {
+	var found *workflowsessionRuntime.WorkflowCall
+	_ = workflowsessionRuntime.WalkWorkflowBlock(block, workflowsessionRuntime.WorkflowTreeVisitor{
+		OnStep: func(node workflowsessionRuntime.WorkflowStepNode) error {
 			if node.Step.Call != nil && node.Step.Call.DeclarationPath == path {
 				found = node.Step.Call
-				return sessionv3Runtime.ErrStopWorkflowWalk
+				return workflowsessionRuntime.ErrStopWorkflowWalk
 			}
 			return nil
 		},
@@ -359,7 +359,7 @@ func prepareWorkflowLLMInvocations(
 	ctx context.Context,
 	invocations WorkflowInvocationTargetAdapter,
 	inventory workflowAPI.Inventory,
-	program *sessionv3Runtime.WorkflowProgram,
+	program *workflowsessionRuntime.WorkflowProgram,
 ) error {
 	if program == nil {
 		return errors.New("workflow program is unavailable")
@@ -382,9 +382,9 @@ func prepareWorkflowLLMInvocations(
 				)
 			}
 			switch target.Kind {
-			case sessionv3Runtime.WorkflowTargetModel,
-				sessionv3Runtime.WorkflowTargetAgent,
-				sessionv3Runtime.WorkflowTargetProviderTool:
+			case workflowsessionRuntime.WorkflowTargetModel,
+				workflowsessionRuntime.WorkflowTargetAgent,
+				workflowsessionRuntime.WorkflowTargetProviderTool:
 				requiresTypedInvocation = true
 			default:
 			}
@@ -408,7 +408,7 @@ func prepareWorkflowLLMInvocations(
 			)
 		}
 		invocation.PreparedTargets = make(
-			map[string]sessionv3Runtime.WorkflowPreparedInvocation,
+			map[string]workflowsessionRuntime.WorkflowPreparedInvocation,
 		)
 		for _, use := range callSite.TargetUses {
 			target, found := program.Targets[use.Name]
@@ -416,26 +416,26 @@ func prepareWorkflowLLMInvocations(
 				continue
 			}
 			var (
-				prepared sessionv3Runtime.WorkflowPreparedInvocation
+				prepared workflowsessionRuntime.WorkflowPreparedInvocation
 				err      error
 				handled  bool
 			)
 			switch target.Kind {
-			case sessionv3Runtime.WorkflowTargetModel:
+			case workflowsessionRuntime.WorkflowTargetModel:
 				if target.Artifact != nil {
 					prepared, err = callPreparer.PrepareWorkflowModelCallInvocation(
 						ctx, *target.Artifact, invocation.Defaults,
 					)
 					handled = true
 				}
-			case sessionv3Runtime.WorkflowTargetAgent:
+			case workflowsessionRuntime.WorkflowTargetAgent:
 				if target.Artifact != nil {
 					prepared, err = callPreparer.PrepareWorkflowAgentCallInvocation(
 						ctx, *target.Artifact, invocation.Defaults,
 					)
 					handled = true
 				}
-			case sessionv3Runtime.WorkflowTargetProviderTool:
+			case workflowsessionRuntime.WorkflowTargetProviderTool:
 				if target.ProviderTool != nil {
 					prepared, err = callPreparer.PrepareWorkflowModelCallInvocation(
 						ctx, target.ProviderTool.OwnerModel, invocation.Defaults,

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"sort"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	workflowAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow"
 	workflowv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow/contract/v1"
@@ -49,7 +49,7 @@ func compileWorkflowProgram(
 	document workflowv1.WorkflowDocument,
 	inventory workflowAPI.Inventory,
 	input jsonutil.CanonicalValue,
-) (sessionv3Runtime.WorkflowProgram, error) {
+) (workflowsessionRuntime.WorkflowProgram, error) {
 	return compileWorkflowProgramWithInput(
 		document,
 		inventory,
@@ -61,7 +61,7 @@ func compileWorkflowProgram(
 func compileWorkflowProgramTemplate(
 	document workflowv1.WorkflowDocument,
 	inventory workflowAPI.Inventory,
-) (sessionv3Runtime.WorkflowProgram, error) {
+) (workflowsessionRuntime.WorkflowProgram, error) {
 	return compileWorkflowProgramWithInput(
 		document,
 		inventory,
@@ -75,55 +75,55 @@ func compileWorkflowProgramWithInput(
 	inventory workflowAPI.Inventory,
 	input jsonutil.CanonicalValue,
 	inputBound bool,
-) (sessionv3Runtime.WorkflowProgram, error) {
+) (workflowsessionRuntime.WorkflowProgram, error) {
 	resources, err := compileWorkflowResources(document)
 	if err != nil {
-		return sessionv3Runtime.WorkflowProgram{}, err
+		return workflowsessionRuntime.WorkflowProgram{}, err
 	}
 	ports, err := compileWorkflowPorts(document)
 	if err != nil {
-		return sessionv3Runtime.WorkflowProgram{}, err
+		return workflowsessionRuntime.WorkflowProgram{}, err
 	}
 	limits, err := compileWorkflowOptionalExecutionBudget(document.Limits)
 	if err != nil {
-		return sessionv3Runtime.WorkflowProgram{}, err
+		return workflowsessionRuntime.WorkflowProgram{}, err
 	}
 	events, err := compileWorkflowEvents(document)
 	if err != nil {
-		return sessionv3Runtime.WorkflowProgram{}, err
+		return workflowsessionRuntime.WorkflowProgram{}, err
 	}
 	channels, targetSets, err := compileWorkflowChannelsAndTargetSets(document)
 	if err != nil {
-		return sessionv3Runtime.WorkflowProgram{}, err
+		return workflowsessionRuntime.WorkflowProgram{}, err
 	}
 	triggers, err := compileWorkflowTriggers(document)
 	if err != nil {
-		return sessionv3Runtime.WorkflowProgram{}, err
+		return workflowsessionRuntime.WorkflowProgram{}, err
 	}
 	inputSchema, err := compileWorkflowSchema(document, document.InputSchema)
 	if err != nil {
-		return sessionv3Runtime.WorkflowProgram{}, err
+		return workflowsessionRuntime.WorkflowProgram{}, err
 	}
 	outputSchema, err := compileWorkflowSchema(
 		document,
 		document.OutputSchema,
 	)
 	if err != nil {
-		return sessionv3Runtime.WorkflowProgram{}, err
+		return workflowsessionRuntime.WorkflowProgram{}, err
 	}
 	root, err := compileWorkflowBlock(document, document.Block)
 	if err != nil {
-		return sessionv3Runtime.WorkflowProgram{}, err
+		return workflowsessionRuntime.WorkflowProgram{}, err
 	}
 
-	output := sessionv3Runtime.WorkflowProgram{
-		Version:      sessionv3Runtime.WorkflowInterpreterVersion,
+	output := workflowsessionRuntime.WorkflowProgram{
+		Version:      workflowsessionRuntime.WorkflowInterpreterVersion,
 		InputSchema:  inputSchema,
 		OutputSchema: outputSchema,
 		Input:        input.Clone(),
 		InputBound:   inputBound,
 		Root:         root,
-		Targets:      make(map[string]sessionv3Runtime.WorkflowTarget),
+		Targets:      make(map[string]workflowsessionRuntime.WorkflowTarget),
 		TargetSets:   targetSets,
 		Events:       events,
 		Resources:    resources,
@@ -138,7 +138,7 @@ func compileWorkflowProgramWithInput(
 		&output,
 		inventory,
 	); err != nil {
-		return sessionv3Runtime.WorkflowProgram{}, err
+		return workflowsessionRuntime.WorkflowProgram{}, err
 	}
 
 	// Source validity belongs to Workflow contract admission. The lowerer
@@ -158,21 +158,21 @@ func unsupportedWorkflowOperation(path, operation string) error {
 func compileWorkflowBlock(
 	document workflowv1.WorkflowDocument,
 	block workflowv1.Block,
-) (sessionv3Runtime.WorkflowBlock, error) {
+) (workflowsessionRuntime.WorkflowBlock, error) {
 	output, err := compileWorkflowBlockCore(document, block)
 	if err != nil {
-		return sessionv3Runtime.WorkflowBlock{}, err
+		return workflowsessionRuntime.WorkflowBlock{}, err
 	}
 	output.Listen, err = compileWorkflowSubscriptions(document, block.Listen)
 	if err != nil {
-		return sessionv3Runtime.WorkflowBlock{}, err
+		return workflowsessionRuntime.WorkflowBlock{}, err
 	}
 	output.Catch, err = compileWorkflowCatchHandlers(
 		document,
 		block.Catch,
 	)
 	if err != nil {
-		return sessionv3Runtime.WorkflowBlock{}, err
+		return workflowsessionRuntime.WorkflowBlock{}, err
 	}
 	if block.Finally != nil {
 		finallyBlock, finallyErr := compileWorkflowBlock(
@@ -180,7 +180,7 @@ func compileWorkflowBlock(
 			*block.Finally,
 		)
 		if finallyErr != nil {
-			return sessionv3Runtime.WorkflowBlock{}, finallyErr
+			return workflowsessionRuntime.WorkflowBlock{}, finallyErr
 		}
 		output.Finally = &finallyBlock
 	}
@@ -190,14 +190,14 @@ func compileWorkflowBlock(
 func compileWorkflowBlockCore(
 	document workflowv1.WorkflowDocument,
 	block workflowv1.Block,
-) (sessionv3Runtime.WorkflowBlock, error) {
+) (workflowsessionRuntime.WorkflowBlock, error) {
 	output, err := compileWorkflowValue(block.Output)
 	if err != nil {
-		return sessionv3Runtime.WorkflowBlock{}, err
+		return workflowsessionRuntime.WorkflowBlock{}, err
 	}
 
-	result := sessionv3Runtime.WorkflowBlock{
-		Steps:  make([]sessionv3Runtime.WorkflowStep, 0, len(block.Steps)),
+	result := workflowsessionRuntime.WorkflowBlock{
+		Steps:  make([]workflowsessionRuntime.WorkflowStep, 0, len(block.Steps)),
 		Output: output,
 	}
 	if block.State != nil {
@@ -206,13 +206,13 @@ func compileWorkflowBlockCore(
 			block.State.Schema,
 		)
 		if err != nil {
-			return sessionv3Runtime.WorkflowBlock{}, err
+			return workflowsessionRuntime.WorkflowBlock{}, err
 		}
 		initial, err := compileWorkflowValue(block.State.Initial)
 		if err != nil {
-			return sessionv3Runtime.WorkflowBlock{}, err
+			return workflowsessionRuntime.WorkflowBlock{}, err
 		}
-		result.State = &sessionv3Runtime.WorkflowStateSpec{
+		result.State = &workflowsessionRuntime.WorkflowStateSpec{
 			Schema:  schema,
 			Initial: initial,
 		}
@@ -221,7 +221,7 @@ func compileWorkflowBlockCore(
 	for index := range block.Steps {
 		step, err := compileWorkflowStep(document, block.Steps[index])
 		if err != nil {
-			return sessionv3Runtime.WorkflowBlock{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowBlock{}, fmt.Errorf(
 				"compile workflow step %q: %w",
 				block.Steps[index].ID,
 				err,
@@ -235,24 +235,24 @@ func compileWorkflowBlockCore(
 func compileWorkflowStep(
 	document workflowv1.WorkflowDocument,
 	input workflowv1.Step,
-) (sessionv3Runtime.WorkflowStep, error) {
-	output := sessionv3Runtime.WorkflowStep{ID: input.ID}
+) (workflowsessionRuntime.WorkflowStep, error) {
+	output := workflowsessionRuntime.WorkflowStep{ID: input.ID}
 	limits, err := compileWorkflowOptionalExecutionBudget(input.Limits)
 	if err != nil {
-		return sessionv3Runtime.WorkflowStep{}, err
+		return workflowsessionRuntime.WorkflowStep{}, err
 	}
 	output.Limits = limits
 	if input.Timeout != "" {
-		timeout, err := sessionv3Runtime.ParseWorkflowDuration(input.Timeout)
+		timeout, err := workflowsessionRuntime.ParseWorkflowDuration(input.Timeout)
 		if err != nil {
-			return sessionv3Runtime.WorkflowStep{}, err
+			return workflowsessionRuntime.WorkflowStep{}, err
 		}
 		output.Timeout = timeout
 	}
 	if len(input.When) != 0 {
 		when, err := compileWorkflowValue(input.When)
 		if err != nil {
-			return sessionv3Runtime.WorkflowStep{}, err
+			return workflowsessionRuntime.WorkflowStep{}, err
 		}
 		output.When = &when
 	}
@@ -262,14 +262,14 @@ func compileWorkflowStep(
 			input.OutputSchema,
 		)
 		if err != nil {
-			return sessionv3Runtime.WorkflowStep{}, err
+			return workflowsessionRuntime.WorkflowStep{}, err
 		}
 		output.OutputSchema = schema
 	}
 	if input.Retry != nil {
 		retry, err := compileWorkflowRetry(document, *input.Retry)
 		if err != nil {
-			return sessionv3Runtime.WorkflowStep{}, err
+			return workflowsessionRuntime.WorkflowStep{}, err
 		}
 		output.Retry = &retry
 	}
@@ -279,13 +279,13 @@ func compileWorkflowStep(
 			*input.Effect,
 		)
 		if err != nil {
-			return sessionv3Runtime.WorkflowStep{}, err
+			return workflowsessionRuntime.WorkflowStep{}, err
 		}
 		output.Effect = &effect
 	}
 	claims, err := compileWorkflowResourceClaims(input.Claims)
 	if err != nil {
-		return sessionv3Runtime.WorkflowStep{}, err
+		return workflowsessionRuntime.WorkflowStep{}, err
 	}
 	output.Claims = claims
 
@@ -293,16 +293,16 @@ func compileWorkflowStep(
 	case input.Call != nil:
 		call, err := compileWorkflowCall(document, *input.Call)
 		if err != nil {
-			return sessionv3Runtime.WorkflowStep{}, err
+			return workflowsessionRuntime.WorkflowStep{}, err
 		}
 		output.Call = &call
 
 	case input.Transform != nil:
 		value, err := compileWorkflowValue(input.Transform.Value)
 		if err != nil {
-			return sessionv3Runtime.WorkflowStep{}, err
+			return workflowsessionRuntime.WorkflowStep{}, err
 		}
-		transform := sessionv3Runtime.WorkflowTransform{
+		transform := workflowsessionRuntime.WorkflowTransform{
 			Value: value,
 		}
 		if len(input.Transform.OutputSchema) != 0 {
@@ -311,7 +311,7 @@ func compileWorkflowStep(
 				input.Transform.OutputSchema,
 			)
 			if err != nil {
-				return sessionv3Runtime.WorkflowStep{}, err
+				return workflowsessionRuntime.WorkflowStep{}, err
 			}
 			transform.OutputSchema = schema
 		}
@@ -319,7 +319,7 @@ func compileWorkflowStep(
 
 	case input.Set != nil:
 		values := make(
-			[]sessionv3Runtime.WorkflowValuePair,
+			[]workflowsessionRuntime.WorkflowValuePair,
 			0,
 			len(input.Set.Values),
 		)
@@ -332,14 +332,14 @@ func compileWorkflowStep(
 		for _, key := range keys {
 			value, err := compileWorkflowValue(input.Set.Values[key])
 			if err != nil {
-				return sessionv3Runtime.WorkflowStep{}, err
+				return workflowsessionRuntime.WorkflowStep{}, err
 			}
-			values = append(values, sessionv3Runtime.WorkflowValuePair{
+			values = append(values, workflowsessionRuntime.WorkflowValuePair{
 				Key:   key,
 				Value: value,
 			})
 		}
-		output.Set = &sessionv3Runtime.WorkflowSet{
+		output.Set = &workflowsessionRuntime.WorkflowSet{
 			Values: values,
 			Remove: append([]string(nil), input.Set.Remove...),
 		}
@@ -357,27 +357,27 @@ func compileWorkflowStep(
 			input,
 			&output,
 		); err != nil {
-			return sessionv3Runtime.WorkflowStep{}, err
+			return workflowsessionRuntime.WorkflowStep{}, err
 		}
 
 	case input.Return != nil:
 		value, err := compileWorkflowValue(input.Return.Value)
 		if err != nil {
-			return sessionv3Runtime.WorkflowStep{}, err
+			return workflowsessionRuntime.WorkflowStep{}, err
 		}
-		output.Return = &sessionv3Runtime.WorkflowReturn{
-			To:    sessionv3Runtime.WorkflowReturnDestination(input.Return.To),
+		output.Return = &workflowsessionRuntime.WorkflowReturn{
+			To:    workflowsessionRuntime.WorkflowReturnDestination(input.Return.To),
 			Value: value,
 		}
 
 	case input.Fail != nil:
 		message, err := compileWorkflowValue(input.Fail.Message)
 		if err != nil {
-			return sessionv3Runtime.WorkflowStep{}, err
+			return workflowsessionRuntime.WorkflowStep{}, err
 		}
-		output.Fail = &sessionv3Runtime.WorkflowFail{
+		output.Fail = &workflowsessionRuntime.WorkflowFail{
 			Code:     input.Fail.Code,
-			Category: sessionv3Runtime.ErrorCategory(input.Fail.Category),
+			Category: workflowsessionRuntime.ErrorCategory(input.Fail.Category),
 			Message:  message,
 		}
 		if input.Fail.Retryable != nil {
@@ -386,36 +386,36 @@ func compileWorkflowStep(
 		if len(input.Fail.Details) != 0 {
 			details, err := compileWorkflowValue(input.Fail.Details)
 			if err != nil {
-				return sessionv3Runtime.WorkflowStep{}, err
+				return workflowsessionRuntime.WorkflowStep{}, err
 			}
 			output.Fail.Details = &details
 		}
 	case input.Wait != nil:
 		wait, err := compileWorkflowWait(document, *input.Wait)
 		if err != nil {
-			return sessionv3Runtime.WorkflowStep{}, err
+			return workflowsessionRuntime.WorkflowStep{}, err
 		}
 		output.Wait = &wait
 
 	case input.Emit != nil:
 		emit, err := compileWorkflowEmit(*input.Emit)
 		if err != nil {
-			return sessionv3Runtime.WorkflowStep{}, err
+			return workflowsessionRuntime.WorkflowStep{}, err
 		}
 		output.Emit = &emit
 
 	case input.Cancel != nil:
 		handle, err := compileWorkflowValue(input.Cancel.Handle)
 		if err != nil {
-			return sessionv3Runtime.WorkflowStep{}, err
+			return workflowsessionRuntime.WorkflowStep{}, err
 		}
-		cancel := sessionv3Runtime.WorkflowCancel{
+		cancel := workflowsessionRuntime.WorkflowCancel{
 			Handle: handle,
 		}
 		if len(input.Cancel.Reason) != 0 {
 			reason, reasonErr := compileWorkflowValue(input.Cancel.Reason)
 			if reasonErr != nil {
-				return sessionv3Runtime.WorkflowStep{}, reasonErr
+				return workflowsessionRuntime.WorkflowStep{}, reasonErr
 			}
 			cancel.Reason = &reason
 		}
@@ -424,12 +424,12 @@ func compileWorkflowStep(
 	case input.Saga != nil:
 		saga, err := compileWorkflowSaga(document, *input.Saga)
 		if err != nil {
-			return sessionv3Runtime.WorkflowStep{}, err
+			return workflowsessionRuntime.WorkflowStep{}, err
 		}
 		output.Saga = &saga
 
 	default:
-		return sessionv3Runtime.WorkflowStep{}, unsupportedWorkflowOperation(
+		return workflowsessionRuntime.WorkflowStep{}, unsupportedWorkflowOperation(
 			"steps/"+input.ID,
 			"unknown operation",
 		)
@@ -441,45 +441,45 @@ func compileWorkflowStep(
 func compileWorkflowCall(
 	document workflowv1.WorkflowDocument,
 	input workflowv1.Call,
-) (sessionv3Runtime.WorkflowCall, error) {
-	mode := sessionv3Runtime.WorkflowCallModeInvoke
+) (workflowsessionRuntime.WorkflowCall, error) {
+	mode := workflowsessionRuntime.WorkflowCallModeInvoke
 	if input.Mode != "" {
-		mode = sessionv3Runtime.WorkflowCallMode(input.Mode)
+		mode = workflowsessionRuntime.WorkflowCallMode(input.Mode)
 	}
 	switch mode {
-	case sessionv3Runtime.WorkflowCallModeInvoke,
-		sessionv3Runtime.WorkflowCallModeStart,
-		sessionv3Runtime.WorkflowCallModeHandoff:
+	case workflowsessionRuntime.WorkflowCallModeInvoke,
+		workflowsessionRuntime.WorkflowCallModeStart,
+		workflowsessionRuntime.WorkflowCallModeHandoff:
 	default:
-		return sessionv3Runtime.WorkflowCall{}, unsupportedWorkflowOperation(
+		return workflowsessionRuntime.WorkflowCall{}, unsupportedWorkflowOperation(
 			"call",
 			"unknown call mode",
 		)
 	}
 
-	lifetime := sessionv3Runtime.WorkflowChildLifetime("")
+	lifetime := workflowsessionRuntime.WorkflowChildLifetime("")
 	if input.Lifetime != "" {
-		lifetime = sessionv3Runtime.WorkflowChildLifetime(input.Lifetime)
+		lifetime = workflowsessionRuntime.WorkflowChildLifetime(input.Lifetime)
 	}
-	if mode != sessionv3Runtime.WorkflowCallModeStart &&
-		mode != sessionv3Runtime.WorkflowCallModeHandoff &&
+	if mode != workflowsessionRuntime.WorkflowCallModeStart &&
+		mode != workflowsessionRuntime.WorkflowCallModeHandoff &&
 		lifetime != "" {
-		return sessionv3Runtime.WorkflowCall{}, unsupportedWorkflowOperation(
+		return workflowsessionRuntime.WorkflowCall{}, unsupportedWorkflowOperation(
 			"call",
 			"lifetime outside start mode",
 		)
 	}
 	target, err := compileWorkflowValue(input.Target)
 	if err != nil {
-		return sessionv3Runtime.WorkflowCall{}, err
+		return workflowsessionRuntime.WorkflowCall{}, err
 	}
 	callInput, err := compileWorkflowValue(input.Input)
 	if err != nil {
-		return sessionv3Runtime.WorkflowCall{}, err
+		return workflowsessionRuntime.WorkflowCall{}, err
 	}
 	contextValue, err := compileWorkflowValueObject(input.Context)
 	if err != nil {
-		return sessionv3Runtime.WorkflowCall{}, err
+		return workflowsessionRuntime.WorkflowCall{}, err
 	}
 
 	contract, err := compileWorkflowCallableInterface(
@@ -487,13 +487,13 @@ func compileWorkflowCall(
 		input.Interface,
 	)
 	if err != nil {
-		return sessionv3Runtime.WorkflowCall{}, err
+		return workflowsessionRuntime.WorkflowCall{}, err
 	}
 	ports, err := compileWorkflowPortBindings(input.Ports)
 	if err != nil {
-		return sessionv3Runtime.WorkflowCall{}, err
+		return workflowsessionRuntime.WorkflowCall{}, err
 	}
-	output := sessionv3Runtime.WorkflowCall{
+	output := workflowsessionRuntime.WorkflowCall{
 		Target:       target,
 		Input:        callInput,
 		Context:      contextValue,
@@ -501,19 +501,19 @@ func compileWorkflowCall(
 		Contract:     contract,
 		Mode:         mode,
 		Lifetime:     lifetime,
-		OnCompletion: sessionv3Runtime.WorkflowHandoffCompletionPolicy(input.OnCompletion),
+		OnCompletion: workflowsessionRuntime.WorkflowHandoffCompletionPolicy(input.OnCompletion),
 	}
 	if len(input.Conversation) != 0 {
 		conversation, err := compileWorkflowValue(input.Conversation)
 		if err != nil {
-			return sessionv3Runtime.WorkflowCall{}, err
+			return workflowsessionRuntime.WorkflowCall{}, err
 		}
 		output.Conversation = &conversation
 	}
 	if input.Ownership != nil {
 		ownership, err := compileWorkflowChildOwnership(*input.Ownership)
 		if err != nil {
-			return sessionv3Runtime.WorkflowCall{}, err
+			return workflowsessionRuntime.WorkflowCall{}, err
 		}
 		output.Ownership = &ownership
 	}
@@ -523,13 +523,13 @@ func compileWorkflowCall(
 
 	set, found := document.TargetSets[input.Allowed]
 	if !found {
-		return sessionv3Runtime.WorkflowCall{}, fmt.Errorf(
+		return workflowsessionRuntime.WorkflowCall{}, fmt.Errorf(
 			"workflow target set %q is unavailable",
 			input.Allowed,
 		)
 	}
 	if len(set.Members) == 0 && set.Resolved == nil {
-		return sessionv3Runtime.WorkflowCall{}, errors.New("workflow target set has no members")
+		return workflowsessionRuntime.WorkflowCall{}, errors.New("workflow target set has no members")
 	}
 	if set.Resolved == nil {
 		output.AllowedTargets = append([]string(nil), set.Members...)
@@ -542,7 +542,7 @@ func compileWorkflowCall(
 	}
 	output.SetContract, err = compileWorkflowCallableInterface(document, interfaceValue)
 	if err != nil {
-		return sessionv3Runtime.WorkflowCall{}, err
+		return workflowsessionRuntime.WorkflowCall{}, err
 	}
 	return output, nil
 }
@@ -550,7 +550,7 @@ func compileWorkflowCall(
 func compileWorkflowCallableInterface(
 	document workflowv1.WorkflowDocument,
 	input *workflowv1.CallableInterface,
-) (*sessionv3Runtime.WorkflowCallableInterface, error) {
+) (*workflowsessionRuntime.WorkflowCallableInterface, error) {
 	if input == nil {
 		return nil, nil
 	}
@@ -590,8 +590,8 @@ func compileWorkflowCallableInterface(
 		return nil, err
 	}
 
-	return &sessionv3Runtime.WorkflowCallableInterface{
-		Modes:         append([]sessionv3Runtime.WorkflowCallMode(nil), workflowCallModes(input.Modes)...),
+	return &workflowsessionRuntime.WorkflowCallableInterface{
+		Modes:         append([]workflowsessionRuntime.WorkflowCallMode(nil), workflowCallModes(input.Modes)...),
 		InputSchema:   inputSchema,
 		OutputSchema:  outputSchema,
 		ErrorSchema:   errorSchema,
@@ -604,26 +604,26 @@ func compileWorkflowCallableInterface(
 
 func compileWorkflowEffect(
 	input *workflowv1.EffectContract,
-) (sessionv3Runtime.EffectContract, error) {
+) (workflowsessionRuntime.EffectContract, error) {
 	if input == nil {
-		return sessionv3Runtime.EffectContract{
-			Kind: sessionv3Runtime.EffectKindNonIdempotent,
+		return workflowsessionRuntime.EffectContract{
+			Kind: workflowsessionRuntime.EffectKindNonIdempotent,
 		}, nil
 	}
 	sourceKind, err := compileWorkflowSourceEffectKind(input.Kind)
 	if err != nil {
-		return sessionv3Runtime.EffectContract{}, err
+		return workflowsessionRuntime.EffectContract{}, err
 	}
 
-	output := sessionv3Runtime.EffectContract{
+	output := workflowsessionRuntime.EffectContract{
 		Reconcile:  input.Reconcile,
 		Compensate: input.Compensate,
 	}
-	if sourceKind == sessionv3Runtime.EffectKindKeyed {
+	if sourceKind == workflowsessionRuntime.EffectKindKeyed {
 		// A target capability is not an unconditional idempotence guarantee.
 		// A call becomes keyed only when its captured key is delivered through
 		// a target-native mechanism selected by its owning domain.
-		output.Kind = sessionv3Runtime.EffectKindNonIdempotent
+		output.Kind = workflowsessionRuntime.EffectKindNonIdempotent
 	} else {
 		output.Kind = sourceKind
 	}
@@ -635,16 +635,16 @@ func compileWorkflowEffect(
 // while the durable Runtime enum uses `nonIdempotent`.
 func compileWorkflowSourceEffectKind(
 	value string,
-) (sessionv3Runtime.EffectKind, error) {
+) (workflowsessionRuntime.EffectKind, error) {
 	switch value {
 	case sourceEffectKindRead:
-		return sessionv3Runtime.EffectKindRead, nil
+		return workflowsessionRuntime.EffectKindRead, nil
 	case sourceEffectKindIdempotent:
-		return sessionv3Runtime.EffectKindIdempotent, nil
+		return workflowsessionRuntime.EffectKindIdempotent, nil
 	case sourceEffectKindKeyed:
-		return sessionv3Runtime.EffectKindKeyed, nil
+		return workflowsessionRuntime.EffectKindKeyed, nil
 	case sourceEffectKindNonIdempotent:
-		return sessionv3Runtime.EffectKindNonIdempotent, nil
+		return workflowsessionRuntime.EffectKindNonIdempotent, nil
 	default:
 		return "", unsupportedWorkflowOperation(
 			"effect.kind",
@@ -656,23 +656,23 @@ func compileWorkflowSourceEffectKind(
 func compileWorkflowStepEffect(
 	document workflowv1.WorkflowDocument,
 	input workflowv1.Effect,
-) (sessionv3Runtime.WorkflowStepEffect, error) {
+) (workflowsessionRuntime.WorkflowStepEffect, error) {
 	kind, err := compileWorkflowSourceEffectKind(input.Kind)
 	if err != nil {
-		return sessionv3Runtime.WorkflowStepEffect{}, err
+		return workflowsessionRuntime.WorkflowStepEffect{}, err
 	}
-	output := sessionv3Runtime.WorkflowStepEffect{Kind: kind}
+	output := workflowsessionRuntime.WorkflowStepEffect{Kind: kind}
 
 	if len(input.Key) != 0 {
-		if output.Kind != sessionv3Runtime.EffectKindKeyed {
-			return sessionv3Runtime.WorkflowStepEffect{},
+		if output.Kind != workflowsessionRuntime.EffectKindKeyed {
+			return workflowsessionRuntime.WorkflowStepEffect{},
 				errors.New(
 					"non-keyed workflow effect cannot declare an operation key",
 				)
 		}
 		key, err := compileWorkflowValue(input.Key)
 		if err != nil {
-			return sessionv3Runtime.WorkflowStepEffect{}, err
+			return workflowsessionRuntime.WorkflowStepEffect{}, err
 		}
 		output.Key = &key
 	}
@@ -682,7 +682,7 @@ func compileWorkflowStepEffect(
 			*input.Reconcile,
 		)
 		if err != nil {
-			return sessionv3Runtime.WorkflowStepEffect{}, err
+			return workflowsessionRuntime.WorkflowStepEffect{}, err
 		}
 		output.Reconcile = &block
 	}
@@ -692,7 +692,7 @@ func compileWorkflowStepEffect(
 			*input.Compensate,
 		)
 		if err != nil {
-			return sessionv3Runtime.WorkflowStepEffect{}, err
+			return workflowsessionRuntime.WorkflowStepEffect{}, err
 		}
 		output.Compensate = &block
 	}
@@ -716,10 +716,10 @@ func compileWorkflowSchema(
 
 func compileWorkflowValue(
 	input workflowv1.Value,
-) (sessionv3Runtime.WorkflowValue, error) {
+) (workflowsessionRuntime.WorkflowValue, error) {
 	if len(bytes.TrimSpace(input)) == 0 {
-		return sessionv3Runtime.WorkflowValue{
-			Kind:    sessionv3Runtime.WorkflowValueLiteral,
+		return workflowsessionRuntime.WorkflowValue{
+			Kind:    workflowsessionRuntime.WorkflowValueLiteral,
 			Literal: jsonutil.MustCanonicalValue(nil),
 		}, nil
 	}
@@ -728,7 +728,7 @@ func compileWorkflowValue(
 		json.RawMessage(input),
 	)
 	if err != nil {
-		return sessionv3Runtime.WorkflowValue{}, err
+		return workflowsessionRuntime.WorkflowValue{}, err
 	}
 
 	return compileWorkflowValueNode(value)
@@ -736,43 +736,43 @@ func compileWorkflowValue(
 
 func compileWorkflowValueNode(
 	value any,
-) (sessionv3Runtime.WorkflowValue, error) {
+) (workflowsessionRuntime.WorkflowValue, error) {
 	switch typed := value.(type) {
 	case map[string]any:
 		if expression, found := typed[directiveExprKey]; found {
 			if len(typed) != 1 {
-				return sessionv3Runtime.WorkflowValue{}, errors.New(
+				return workflowsessionRuntime.WorkflowValue{}, errors.New(
 					"workflow expression has fields other than $expr",
 				)
 			}
 			source, ok := expression.(string)
 			if !ok {
-				return sessionv3Runtime.WorkflowValue{}, errors.New(
+				return workflowsessionRuntime.WorkflowValue{}, errors.New(
 					"workflow expression source is not a string",
 				)
 			}
-			return sessionv3Runtime.WorkflowValue{
-				Kind:       sessionv3Runtime.WorkflowValueExpression,
+			return workflowsessionRuntime.WorkflowValue{
+				Kind:       workflowsessionRuntime.WorkflowValueExpression,
 				Expression: source,
 			}, nil
 		}
 
 		if literal, found := typed[directiveLiteralKey]; found {
 			if len(typed) != 1 {
-				return sessionv3Runtime.WorkflowValue{}, errors.New(
+				return workflowsessionRuntime.WorkflowValue{}, errors.New(
 					"workflow literal has fields other than $literal",
 				)
 			}
 			raw, err := jsonutil.EncodeToJSONRaw(literal)
 			if err != nil {
-				return sessionv3Runtime.WorkflowValue{}, err
+				return workflowsessionRuntime.WorkflowValue{}, err
 			}
 			value, err := jsonutil.CanonicalValueFrom(raw)
 			if err != nil {
-				return sessionv3Runtime.WorkflowValue{}, err
+				return workflowsessionRuntime.WorkflowValue{}, err
 			}
-			return sessionv3Runtime.WorkflowValue{
-				Kind:    sessionv3Runtime.WorkflowValueLiteral,
+			return workflowsessionRuntime.WorkflowValue{
+				Kind:    workflowsessionRuntime.WorkflowValueLiteral,
 				Literal: value,
 			}, nil
 		}
@@ -784,53 +784,53 @@ func compileWorkflowValueNode(
 		sort.Strings(keys)
 
 		fields := make(
-			[]sessionv3Runtime.WorkflowValuePair,
+			[]workflowsessionRuntime.WorkflowValuePair,
 			0,
 			len(keys),
 		)
 		for _, key := range keys {
 			child, err := compileWorkflowValueNode(typed[key])
 			if err != nil {
-				return sessionv3Runtime.WorkflowValue{}, err
+				return workflowsessionRuntime.WorkflowValue{}, err
 			}
-			fields = append(fields, sessionv3Runtime.WorkflowValuePair{
+			fields = append(fields, workflowsessionRuntime.WorkflowValuePair{
 				Key:   key,
 				Value: child,
 			})
 		}
-		return sessionv3Runtime.WorkflowValue{
-			Kind:   sessionv3Runtime.WorkflowValueObject,
+		return workflowsessionRuntime.WorkflowValue{
+			Kind:   workflowsessionRuntime.WorkflowValueObject,
 			Object: fields,
 		}, nil
 
 	case []any:
 		values := make(
-			[]sessionv3Runtime.WorkflowValue,
+			[]workflowsessionRuntime.WorkflowValue,
 			len(typed),
 		)
 		for index := range typed {
 			child, err := compileWorkflowValueNode(typed[index])
 			if err != nil {
-				return sessionv3Runtime.WorkflowValue{}, err
+				return workflowsessionRuntime.WorkflowValue{}, err
 			}
 			values[index] = child
 		}
-		return sessionv3Runtime.WorkflowValue{
-			Kind:  sessionv3Runtime.WorkflowValueArray,
+		return workflowsessionRuntime.WorkflowValue{
+			Kind:  workflowsessionRuntime.WorkflowValueArray,
 			Array: values,
 		}, nil
 
 	default:
 		raw, err := jsonutil.EncodeToJSONRaw(typed)
 		if err != nil {
-			return sessionv3Runtime.WorkflowValue{}, err
+			return workflowsessionRuntime.WorkflowValue{}, err
 		}
 		literal, err := jsonutil.CanonicalValueFrom(raw)
 		if err != nil {
-			return sessionv3Runtime.WorkflowValue{}, err
+			return workflowsessionRuntime.WorkflowValue{}, err
 		}
-		return sessionv3Runtime.WorkflowValue{
-			Kind:    sessionv3Runtime.WorkflowValueLiteral,
+		return workflowsessionRuntime.WorkflowValue{
+			Kind:    workflowsessionRuntime.WorkflowValueLiteral,
 			Literal: literal,
 		}, nil
 	}

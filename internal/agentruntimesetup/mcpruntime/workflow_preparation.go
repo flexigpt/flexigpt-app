@@ -8,7 +8,7 @@ import (
 
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
 	mcpServer "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/server"
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
@@ -29,11 +29,11 @@ func NewWorkflowTargetPreparer(
 
 func (p *WorkflowTargetPreparer) PrepareWorkflowMCPTool(
 	ctx context.Context,
-	server sessionv3Runtime.ArtifactPin,
+	server workflowsessionRuntime.ArtifactPin,
 	toolName string,
-) (sessionv3Runtime.WorkflowMCP, error) {
+) (workflowsessionRuntime.WorkflowMCP, error) {
 	if p == nil || p.runtime == nil {
-		return sessionv3Runtime.WorkflowMCP{}, errors.New(
+		return workflowsessionRuntime.WorkflowMCP{}, errors.New(
 			"workflow mcp target preparer is unavailable",
 		)
 	}
@@ -44,12 +44,12 @@ func (p *WorkflowTargetPreparer) PrepareWorkflowMCPTool(
 // prompt context, and provider Tool choices for Workflow Model and Agent plans.
 func (p *WorkflowTargetPreparer) PrepareWorkflowMCPContribution(
 	ctx context.Context,
-	server sessionv3Runtime.ArtifactPin,
-	selection sessionv3Runtime.MCPServerSelection,
-	owner sessionv3Runtime.ConfigurationOwner,
-) (sessionv3Runtime.WorkflowPreparedMCP, error) {
+	server workflowsessionRuntime.ArtifactPin,
+	selection workflowsessionRuntime.MCPServerSelection,
+	owner workflowsessionRuntime.ConfigurationOwner,
+) (workflowsessionRuntime.WorkflowPreparedMCP, error) {
 	if p == nil || p.runtime == nil {
-		return sessionv3Runtime.WorkflowPreparedMCP{}, errors.New(
+		return workflowsessionRuntime.WorkflowPreparedMCP{}, errors.New(
 			"workflow mcp target preparer is unavailable",
 		)
 	}
@@ -59,11 +59,11 @@ func (p *WorkflowTargetPreparer) PrepareWorkflowMCPContribution(
 func prepareWorkflowMCPTool(
 	ctx context.Context,
 	runtime *mcpConnection.MCPRuntimeManager,
-	server sessionv3Runtime.ArtifactPin,
+	server workflowsessionRuntime.ArtifactPin,
 	toolName string,
-) (sessionv3Runtime.WorkflowMCP, error) {
+) (workflowsessionRuntime.WorkflowMCP, error) {
 	if runtime == nil {
-		return sessionv3Runtime.WorkflowMCP{}, errors.New(
+		return workflowsessionRuntime.WorkflowMCP{}, errors.New(
 			"workflow mcp runtime is unavailable",
 		)
 	}
@@ -71,7 +71,7 @@ func prepareWorkflowMCPTool(
 		server.ArtifactID == "" ||
 		server.Revision == 0 ||
 		server.Digest == "" {
-		return sessionv3Runtime.WorkflowMCP{}, errors.New(
+		return workflowsessionRuntime.WorkflowMCP{}, errors.New(
 			"workflow mcp server artifact pin is incomplete",
 		)
 	}
@@ -81,44 +81,44 @@ func prepareWorkflowMCPTool(
 		ArtifactID: artifactModel.ArtifactID(server.ArtifactID),
 	}
 	if err := ref.Validate(); err != nil {
-		return sessionv3Runtime.WorkflowMCP{}, err
+		return workflowsessionRuntime.WorkflowMCP{}, err
 	}
 
 	serverID, err := ServerIDForArtifact(ref)
 	if err != nil {
-		return sessionv3Runtime.WorkflowMCP{}, err
+		return workflowsessionRuntime.WorkflowMCP{}, err
 	}
 	status, err := runtime.Status(ctx, serverID)
 	if err != nil {
-		return sessionv3Runtime.WorkflowMCP{}, err
+		return workflowsessionRuntime.WorkflowMCP{}, err
 	}
 	if status == nil || status.Status != mcpServer.MCPServerStatusReady {
-		return sessionv3Runtime.WorkflowMCP{}, fmt.Errorf(
+		return workflowsessionRuntime.WorkflowMCP{}, fmt.Errorf(
 			"workflow mcp server %q is not connected",
 			serverID,
 		)
 	}
 	if status.SnapshotDigest == "" {
-		return sessionv3Runtime.WorkflowMCP{}, errors.New(
+		return workflowsessionRuntime.WorkflowMCP{}, errors.New(
 			"workflow mcp server has no discovery snapshot digest",
 		)
 	}
 
 	tools, err := runtime.ListTools(ctx, serverID)
 	if err != nil {
-		return sessionv3Runtime.WorkflowMCP{}, err
+		return workflowsessionRuntime.WorkflowMCP{}, err
 	}
 	for _, tool := range tools {
 		if tool.ToolName != toolName {
 			continue
 		}
 		if !v3MCPToolAvailable(tool) {
-			return sessionv3Runtime.WorkflowMCP{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowMCP{}, fmt.Errorf(
 				"workflow mcp tool %q is unavailable",
 				toolName,
 			)
 		}
-		return sessionv3Runtime.WorkflowMCP{
+		return workflowsessionRuntime.WorkflowMCP{
 			Server:           server,
 			ToolName:         tool.ToolName,
 			ProviderToolName: tool.ProviderToolName,
@@ -129,7 +129,7 @@ func prepareWorkflowMCPTool(
 			DiscoveryDigest:  status.SnapshotDigest,
 		}, nil
 	}
-	return sessionv3Runtime.WorkflowMCP{}, fmt.Errorf(
+	return workflowsessionRuntime.WorkflowMCP{}, fmt.Errorf(
 		"workflow mcp tool %q is unavailable",
 		toolName,
 	)
@@ -138,12 +138,12 @@ func prepareWorkflowMCPTool(
 func prepareMCPContribution(
 	ctx context.Context,
 	runtime *mcpConnection.MCPRuntimeManager,
-	server sessionv3Runtime.ArtifactPin,
-	selection sessionv3Runtime.MCPServerSelection,
-	owner sessionv3Runtime.ConfigurationOwner,
-) (sessionv3Runtime.WorkflowPreparedMCP, error) {
+	server workflowsessionRuntime.ArtifactPin,
+	selection workflowsessionRuntime.MCPServerSelection,
+	owner workflowsessionRuntime.ConfigurationOwner,
+) (workflowsessionRuntime.WorkflowPreparedMCP, error) {
 	if runtime == nil {
-		return sessionv3Runtime.WorkflowPreparedMCP{}, errors.New(
+		return workflowsessionRuntime.WorkflowPreparedMCP{}, errors.New(
 			"workflow mcp runtime is unavailable",
 		)
 	}
@@ -151,34 +151,34 @@ func prepareMCPContribution(
 		server.ArtifactID == "" ||
 		server.Revision == 0 ||
 		server.Digest == "" {
-		return sessionv3Runtime.WorkflowPreparedMCP{}, errors.New(
+		return workflowsessionRuntime.WorkflowPreparedMCP{}, errors.New(
 			"workflow mcp server artifact pin is incomplete",
 		)
 	}
 
 	serverID, err := workflowMCPServerID(server)
 	if err != nil {
-		return sessionv3Runtime.WorkflowPreparedMCP{}, err
+		return workflowsessionRuntime.WorkflowPreparedMCP{}, err
 	}
 	status, err := runtime.Status(ctx, serverID)
 	if err != nil {
-		return sessionv3Runtime.WorkflowPreparedMCP{}, err
+		return workflowsessionRuntime.WorkflowPreparedMCP{}, err
 	}
 	if status == nil || status.Status != mcpServer.MCPServerStatusReady {
-		return sessionv3Runtime.WorkflowPreparedMCP{}, fmt.Errorf(
+		return workflowsessionRuntime.WorkflowPreparedMCP{}, fmt.Errorf(
 			"workflow mcp server %q is not connected",
 			serverID,
 		)
 	}
 	if status.SnapshotDigest == "" {
-		return sessionv3Runtime.WorkflowPreparedMCP{}, errors.New(
+		return workflowsessionRuntime.WorkflowPreparedMCP{}, errors.New(
 			"workflow mcp server has no discovery snapshot digest",
 		)
 	}
 
 	exposure := selection.ToolExposure
 	if exposure == "" {
-		exposure = sessionv3Runtime.MCPToolExposureAll
+		exposure = workflowsessionRuntime.MCPToolExposureAll
 	}
 	normalizedSelection := selection
 	normalizedSelection.ToolExposure = exposure
@@ -191,7 +191,7 @@ func prepareMCPContribution(
 		normalizedSelection,
 	)
 	if err != nil {
-		return sessionv3Runtime.WorkflowPreparedMCP{}, err
+		return workflowsessionRuntime.WorkflowPreparedMCP{}, err
 	}
 	choices, err := collectMCPServerChoices(
 		ctx,
@@ -201,42 +201,42 @@ func prepareMCPContribution(
 		normalizedSelection,
 	)
 	if err != nil {
-		return sessionv3Runtime.WorkflowPreparedMCP{}, err
+		return workflowsessionRuntime.WorkflowPreparedMCP{}, err
 	}
 
-	preparedTools := make([]sessionv3Runtime.ToolDispatchPlan, 0, len(choices))
+	preparedTools := make([]workflowsessionRuntime.ToolDispatchPlan, 0, len(choices))
 	for _, item := range choices {
 		rawChoice, encodeErr := jsonutil.EncodeToJSONRaw(item.Choice)
 		if encodeErr != nil {
-			return sessionv3Runtime.WorkflowPreparedMCP{}, encodeErr
+			return workflowsessionRuntime.WorkflowPreparedMCP{}, encodeErr
 		}
 		canonicalChoice, canonicalErr := jsonutil.CanonicalValueFrom(rawChoice)
 		if canonicalErr != nil {
-			return sessionv3Runtime.WorkflowPreparedMCP{}, canonicalErr
+			return workflowsessionRuntime.WorkflowPreparedMCP{}, canonicalErr
 		}
-		preparedTools = append(preparedTools, sessionv3Runtime.ToolDispatchPlan{
+		preparedTools = append(preparedTools, workflowsessionRuntime.ToolDispatchPlan{
 			Call:   item.Call,
 			Choice: canonicalChoice,
 		})
 	}
 
-	templates := make([]sessionv3Runtime.MCPResourceTemplateSelection, len(selection.ResourceTemplates))
+	templates := make([]workflowsessionRuntime.MCPResourceTemplateSelection, len(selection.ResourceTemplates))
 	for index := range selection.ResourceTemplates {
 		templates[index] = selection.ResourceTemplates[index]
 		templates[index].Arguments = maps.Clone(selection.ResourceTemplates[index].Arguments)
 	}
-	prompts := make([]sessionv3Runtime.MCPPromptSelection, len(selection.Prompts))
+	prompts := make([]workflowsessionRuntime.MCPPromptSelection, len(selection.Prompts))
 	for index := range selection.Prompts {
 		prompts[index] = selection.Prompts[index]
 		prompts[index].Arguments = maps.Clone(selection.Prompts[index].Arguments)
 	}
 
-	output := sessionv3Runtime.WorkflowPreparedMCP{
+	output := workflowsessionRuntime.WorkflowPreparedMCP{
 		Server:                    server,
 		IncludeServerInstructions: selection.IncludeServerInstructions,
 		ToolExposure:              exposure,
-		Tools:                     append([]sessionv3Runtime.MCPToolSelection(nil), selection.SelectedTools...),
-		Resources:                 append([]sessionv3Runtime.MCPResourceSelection(nil), selection.Resources...),
+		Tools:                     append([]workflowsessionRuntime.MCPToolSelection(nil), selection.SelectedTools...),
+		Resources:                 append([]workflowsessionRuntime.MCPResourceSelection(nil), selection.Resources...),
 		ResourceTemplates:         templates,
 		Prompts:                   prompts,
 		Owner:                     owner,

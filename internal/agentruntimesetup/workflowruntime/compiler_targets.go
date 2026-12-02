@@ -4,15 +4,15 @@ import (
 	"fmt"
 	"sort"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	workflowv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow/contract/v1"
 )
 
 func compileWorkflowChannelsAndTargetSets(
 	document workflowv1.WorkflowDocument,
 ) (
-	[]sessionv3Runtime.WorkflowChannel,
-	map[string]sessionv3Runtime.WorkflowTargetSet,
+	[]workflowsessionRuntime.WorkflowChannel,
+	map[string]workflowsessionRuntime.WorkflowTargetSet,
 	error,
 ) {
 	channels, err := compileWorkflowChannels(document)
@@ -28,7 +28,7 @@ func compileWorkflowChannelsAndTargetSets(
 
 func compileWorkflowTargetSets(
 	document workflowv1.WorkflowDocument,
-) (map[string]sessionv3Runtime.WorkflowTargetSet, error) {
+) (map[string]workflowsessionRuntime.WorkflowTargetSet, error) {
 	if len(document.TargetSets) == 0 {
 		return nil, nil
 	}
@@ -40,12 +40,12 @@ func compileWorkflowTargetSets(
 	sort.Strings(names)
 
 	output := make(
-		map[string]sessionv3Runtime.WorkflowTargetSet,
+		map[string]workflowsessionRuntime.WorkflowTargetSet,
 		len(names),
 	)
 	for _, name := range names {
 		input := document.TargetSets[name]
-		value := sessionv3Runtime.WorkflowTargetSet{
+		value := workflowsessionRuntime.WorkflowTargetSet{
 			Members: append([]string(nil), input.Members...),
 		}
 		contract, err := compileWorkflowCallableInterface(
@@ -89,7 +89,7 @@ func compileWorkflowTargetSets(
 					name,
 				)
 			}
-			resolved := &sessionv3Runtime.WorkflowResolvedTargetSet{
+			resolved := &workflowsessionRuntime.WorkflowResolvedTargetSet{
 				Value:    resolvedValue,
 				Contract: *resolvedContract,
 			}

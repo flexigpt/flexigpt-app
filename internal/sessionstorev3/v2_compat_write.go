@@ -6,7 +6,7 @@ import (
 	"time"
 
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 )
 
 func (c *V2Compatibility) HandleCheckpoint(
@@ -28,7 +28,7 @@ func (c *V2Compatibility) HandleCheckpoint(
 	defer store.mu.Unlock()
 
 	current, currentFound, err := store.readDocument(
-		sessionv3Runtime.SessionID(id),
+		workflowsessionRuntime.SessionID(id),
 		false,
 	)
 	if err != nil {
@@ -39,7 +39,7 @@ func (c *V2Compatibility) HandleCheckpoint(
 	}
 
 	var previous *BaseSession
-	var workflow *sessionv3Runtime.Session
+	var workflow *workflowsessionRuntime.Session
 	if currentFound {
 		if current.Workflow != nil {
 			value := cloneSession(*current.Workflow)
@@ -98,9 +98,9 @@ func (c *V2Compatibility) HandleSessionDeleted(
 
 	deletedAt := time.Now().UTC()
 	document := sessionDocument{
-		SchemaVersion: sessionv3Runtime.SchemaVersion,
+		SchemaVersion: workflowsessionRuntime.SchemaVersion,
 		Kind:          sessionDocumentKindDeleted,
-		SessionID:     sessionv3Runtime.SessionID(id),
+		SessionID:     workflowsessionRuntime.SessionID(id),
 		DeletedAt:     &deletedAt,
 	}
 	if err := store.writeRawDocument(document.SessionID, document); err != nil {

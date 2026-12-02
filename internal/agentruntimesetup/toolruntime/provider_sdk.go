@@ -8,7 +8,7 @@ import (
 
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	toolAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/tool"
 	toolv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/tool/contract/v1"
@@ -24,14 +24,14 @@ func v3ChoiceForResolvedToolWithConfiguration(
 	userArguments jsonutil.CanonicalValue,
 ) (
 	inferenceSpec.ToolChoice,
-	sessionv3Runtime.ToolCall,
+	workflowsessionRuntime.ToolCall,
 	jsonutil.CanonicalValue,
 	error,
 ) {
 	choice, call, err := v3ChoiceForResolvedTool(resolved)
 	if err != nil {
 		return inferenceSpec.ToolChoice{},
-			sessionv3Runtime.ToolCall{},
+			workflowsessionRuntime.ToolCall{},
 			nil,
 			err
 	}
@@ -39,7 +39,7 @@ func v3ChoiceForResolvedToolWithConfiguration(
 	schema, err := providerToolUserArgumentSchema(resolved)
 	if err != nil {
 		return inferenceSpec.ToolChoice{},
-			sessionv3Runtime.ToolCall{},
+			workflowsessionRuntime.ToolCall{},
 			nil,
 			err
 	}
@@ -50,7 +50,7 @@ func v3ChoiceForResolvedToolWithConfiguration(
 	)
 	if err != nil {
 		return inferenceSpec.ToolChoice{},
-			sessionv3Runtime.ToolCall{},
+			workflowsessionRuntime.ToolCall{},
 			nil,
 			err
 	}
@@ -60,7 +60,7 @@ func v3ChoiceForResolvedToolWithConfiguration(
 		configuration,
 	); err != nil {
 		return inferenceSpec.ToolChoice{},
-			sessionv3Runtime.ToolCall{},
+			workflowsessionRuntime.ToolCall{},
 			nil,
 			err
 	}
@@ -162,7 +162,7 @@ func applyProviderToolConfiguration(
 // ProviderManagedToolChoiceToInference converts the durable provider Tool
 // choice into the provider request representation. It is used only by setup.
 func ProviderManagedToolChoiceToInference(
-	value sessionv3Runtime.ProviderManagedToolChoice,
+	value workflowsessionRuntime.ProviderManagedToolChoice,
 ) (inferenceSpec.ToolChoice, error) {
 	if err := value.Validate(); err != nil {
 		return inferenceSpec.ToolChoice{}, err

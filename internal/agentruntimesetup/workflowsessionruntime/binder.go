@@ -10,7 +10,7 @@ import (
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
 	skillRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/skill"
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/attachmentruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/contributionruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/mcpruntime"
@@ -50,14 +50,17 @@ type Binder struct {
 	attachments       *attachmentruntime.SessionV3Admitter
 	contributions     *contributionruntime.Preparer
 
-	deterministic sessionv3Runtime.DeterministicExecutor
+	deterministic workflowsessionRuntime.DeterministicExecutor
 }
 
 type binderArtifactPinVerifier struct {
 	binder *Binder
 }
 
-func (v binderArtifactPinVerifier) VerifyArtifactPin(ctx context.Context, pin sessionv3Runtime.ArtifactPin) error {
+func (v binderArtifactPinVerifier) VerifyArtifactPin(
+	ctx context.Context,
+	pin workflowsessionRuntime.ArtifactPin,
+) error {
 	if v.binder == nil {
 		return errors.New("session v3 binder is unavailable")
 	}
@@ -139,19 +142,19 @@ func New(deps Dependencies) (*Binder, error) {
 
 func (b *Binder) BindWork(
 	ctx context.Context,
-	req sessionv3Runtime.WorkDispatchRequest,
-) (sessionv3Runtime.BindResult, error) {
+	req workflowsessionRuntime.WorkDispatchRequest,
+) (workflowsessionRuntime.BindResult, error) {
 	if result, handled, err := b.deterministic.Bind(ctx, req); handled || err != nil {
 		return result, err
 	}
 
 	switch req.WorkItem.Type {
-	case sessionv3Runtime.WorkItemTypeLLM:
+	case workflowsessionRuntime.WorkItemTypeLLM:
 		return b.bindLLM(ctx, req)
-	case sessionv3Runtime.WorkItemTypeTool:
+	case workflowsessionRuntime.WorkItemTypeTool:
 		return b.bindTool(ctx, req)
 	default:
-		return sessionv3Runtime.BindResult{}, fmt.Errorf(
+		return workflowsessionRuntime.BindResult{}, fmt.Errorf(
 			"unsupported sessionv3 work item type %q",
 			req.WorkItem.Type,
 		)
@@ -160,9 +163,9 @@ func (b *Binder) BindWork(
 
 func (b *Binder) ExecuteWork(
 	ctx context.Context,
-	req sessionv3Runtime.WorkDispatchRequest,
-	bound sessionv3Runtime.BoundWork,
-) (sessionv3Runtime.WorkExecutionResult, error) {
+	req workflowsessionRuntime.WorkDispatchRequest,
+	bound workflowsessionRuntime.BoundWork,
+) (workflowsessionRuntime.WorkExecutionResult, error) {
 	if result, handled, err := b.deterministic.Execute(ctx, req, bound); handled || err != nil {
 		return result, err
 	}
@@ -170,10 +173,10 @@ func (b *Binder) ExecuteWork(
 	if v, ok := bound.Private.(privateLLM); ok {
 		return b.executeLLM(ctx, req, v)
 	}
-	if req.WorkItem.Type == sessionv3Runtime.WorkItemTypeTool {
+	if req.WorkItem.Type == workflowsessionRuntime.WorkItemTypeTool {
 		return b.executeTool(ctx, req, bound)
 	}
-	return sessionv3Runtime.WorkExecutionResult{}, fmt.Errorf(
+	return workflowsessionRuntime.WorkExecutionResult{}, fmt.Errorf(
 		"unknown bound work type %T",
 		bound.Private,
 	)
@@ -181,8 +184,8 @@ func (b *Binder) ExecuteWork(
 
 func (b *Binder) ResolveWait(
 	ctx context.Context,
-	req sessionv3Runtime.WaitResolutionRequest,
-) (sessionv3Runtime.WaitResolutionResult, error) {
+	req workflowsessionRuntime.WaitResolutionRequest,
+) (workflowsessionRuntime.WaitResolutionResult, error) {
 	if result, handled, err := b.deterministic.ResolveWait(ctx, req); handled || err != nil {
 		return result, err
 	}
@@ -192,7 +195,7 @@ func (b *Binder) ResolveWait(
 
 func (b *Binder) CloseExecutionBinding(
 	ctx context.Context,
-	executionID sessionv3Runtime.ExecutionID,
+	executionID workflowsessionRuntime.ExecutionID,
 ) error {
 	if b == nil || b.skillTools == nil {
 		return nil
@@ -202,8 +205,8 @@ func (b *Binder) CloseExecutionBinding(
 
 func (b *Binder) CloseProgramFrameBinding(
 	ctx context.Context,
-	executionID sessionv3Runtime.ExecutionID,
-	frameID sessionv3Runtime.ProgramFrameID,
+	executionID workflowsessionRuntime.ExecutionID,
+	frameID workflowsessionRuntime.ProgramFrameID,
 ) error {
 	if b == nil || b.skillTools == nil {
 		return nil
@@ -217,8 +220,8 @@ func (b *Binder) CloseProgramFrameBinding(
 
 func (b *Binder) AdmitAttachments(
 	ctx context.Context,
-	request sessionv3Runtime.AttachmentAdmissionRequest,
-) ([]sessionv3Runtime.Attachment, error) {
+	request workflowsessionRuntime.AttachmentAdmissionRequest,
+) ([]workflowsessionRuntime.Attachment, error) {
 	if b == nil || b.attachments == nil {
 		return nil, errors.New("session v3 attachment runtime is unavailable")
 	}
@@ -227,10 +230,10 @@ func (b *Binder) AdmitAttachments(
 
 func (b *Binder) PrepareUserMessageSkillTemplate(
 	ctx context.Context,
-	request sessionv3Runtime.UserMessageSkillTemplatePreparationRequest,
-) (sessionv3Runtime.UserMessageSkillTemplateResult, error) {
+	request workflowsessionRuntime.UserMessageSkillTemplatePreparationRequest,
+) (workflowsessionRuntime.UserMessageSkillTemplateResult, error) {
 	if b == nil || b.skillTools == nil {
-		return sessionv3Runtime.UserMessageSkillTemplateResult{}, errors.New(
+		return workflowsessionRuntime.UserMessageSkillTemplateResult{}, errors.New(
 			"session v3 skill runtime is unavailable",
 		)
 	}
@@ -243,10 +246,10 @@ func (b *Binder) PrepareUserMessageSkillTemplate(
 
 func (b *Binder) PreviewInstructionSkill(
 	ctx context.Context,
-	request sessionv3Runtime.InstructionSkillPreviewRequest,
-) (sessionv3Runtime.InstructionSkillPreviewResult, error) {
+	request workflowsessionRuntime.InstructionSkillPreviewRequest,
+) (workflowsessionRuntime.InstructionSkillPreviewResult, error) {
 	if b == nil || b.skillTools == nil {
-		return sessionv3Runtime.InstructionSkillPreviewResult{}, errors.New(
+		return workflowsessionRuntime.InstructionSkillPreviewResult{}, errors.New(
 			"session v3 skill runtime is unavailable",
 		)
 	}
@@ -255,10 +258,10 @@ func (b *Binder) PreviewInstructionSkill(
 
 func (b *Binder) PrepareAppTool(
 	ctx context.Context,
-	request sessionv3Runtime.AppToolPreparationRequest,
-) (sessionv3Runtime.ToolCall, error) {
+	request workflowsessionRuntime.AppToolPreparationRequest,
+) (workflowsessionRuntime.ToolCall, error) {
 	if b == nil || b.mcpTools == nil {
-		return sessionv3Runtime.ToolCall{}, errors.New(
+		return workflowsessionRuntime.ToolCall{}, errors.New(
 			"session v3 mcp app runtime is unavailable",
 		)
 	}
@@ -267,10 +270,10 @@ func (b *Binder) PrepareAppTool(
 
 func (b *Binder) ReadAppResource(
 	ctx context.Context,
-	request sessionv3Runtime.AppResourceReadRequest,
-) (sessionv3Runtime.AppResourceReadResult, error) {
+	request workflowsessionRuntime.AppResourceReadRequest,
+) (workflowsessionRuntime.AppResourceReadResult, error) {
 	if b == nil || b.mcpTools == nil {
-		return sessionv3Runtime.AppResourceReadResult{}, errors.New(
+		return workflowsessionRuntime.AppResourceReadResult{}, errors.New(
 			"session v3 mcp app runtime is unavailable",
 		)
 	}
@@ -279,10 +282,10 @@ func (b *Binder) ReadAppResource(
 
 func (b *Binder) ValidateAppContext(
 	ctx context.Context,
-	request sessionv3Runtime.AppContextStagingRequest,
-) (sessionv3Runtime.AppContextUpdate, error) {
+	request workflowsessionRuntime.AppContextStagingRequest,
+) (workflowsessionRuntime.AppContextUpdate, error) {
 	if b == nil || b.mcpTools == nil {
-		return sessionv3Runtime.AppContextUpdate{}, errors.New(
+		return workflowsessionRuntime.AppContextUpdate{}, errors.New(
 			"session v3 mcp app runtime is unavailable",
 		)
 	}
@@ -291,21 +294,21 @@ func (b *Binder) ValidateAppContext(
 
 func (b *Binder) ValidatePortPlans(
 	_ context.Context,
-	request sessionv3Runtime.WorkDispatchRequest,
+	request workflowsessionRuntime.WorkDispatchRequest,
 ) error {
 	if len(request.WorkItem.Ports) == 0 {
 		return nil
 	}
 
 	switch request.WorkItem.Type {
-	case sessionv3Runtime.WorkItemTypeLLM:
+	case workflowsessionRuntime.WorkItemTypeLLM:
 		return validateLLMPortTransport(request.WorkItem)
 
-	case sessionv3Runtime.WorkItemTypeTool:
+	case workflowsessionRuntime.WorkItemTypeTool:
 		return validateToolPortTransport(request.WorkItem)
 
-	case sessionv3Runtime.WorkItemTypeService,
-		sessionv3Runtime.WorkItemTypeActivity:
+	case workflowsessionRuntime.WorkItemTypeService,
+		workflowsessionRuntime.WorkItemTypeActivity:
 		return errors.New(
 			"service and activity transport must be validated by the workflow binding layer",
 		)

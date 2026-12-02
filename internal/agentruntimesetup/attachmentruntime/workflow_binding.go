@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workbinding"
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -45,9 +45,9 @@ func (normalizeURLServiceBinding) Version() string {
 	return NormalizeURLServiceVersion
 }
 
-func (normalizeURLServiceBinding) Effect() sessionv3Runtime.EffectContract {
-	return sessionv3Runtime.EffectContract{
-		Kind: sessionv3Runtime.EffectKindRead,
+func (normalizeURLServiceBinding) Effect() workflowsessionRuntime.EffectContract {
+	return workflowsessionRuntime.EffectContract{
+		Kind: workflowsessionRuntime.EffectKindRead,
 	}
 }
 
@@ -70,7 +70,7 @@ func (normalizeURLServiceBinding) Bind(
 	}
 
 	return workbinding.BindResult{
-		SemanticBinding: sessionv3Runtime.SemanticBinding{
+		SemanticBinding: workflowsessionRuntime.SemanticBinding{
 			Version:           normalizeURLBindingVersion,
 			TargetFingerprint: normalizeURLBindingFingerprint,
 			BoundAt:           time.Now().UTC(),
@@ -83,7 +83,7 @@ func (normalizeURLServiceBinding) Execute(
 	ctx context.Context,
 	_ workbinding.Request,
 	private any,
-) (sessionv3Runtime.WorkExecutionResult, error) {
+) (workflowsessionRuntime.WorkExecutionResult, error) {
 	bound, found := private.(boundNormalizeURL)
 	if !found {
 		return normalizeURLFailure(
@@ -96,10 +96,10 @@ func (normalizeURLServiceBinding) Execute(
 		return normalizeURLFailure(err), nil
 	}
 
-	return sessionv3Runtime.WorkExecutionResult{
-		Output: &sessionv3Runtime.WorkItemOutput{
+	return workflowsessionRuntime.WorkExecutionResult{
+		Output: &workflowsessionRuntime.WorkItemOutput{
 			Value: jsonutil.MustCanonicalValue(result),
-			Receipt: &sessionv3Runtime.ExternalReceipt{
+			Receipt: &workflowsessionRuntime.ExternalReceipt{
 				System:      normalizeURLReceiptSystem,
 				Reference:   result.Normalized,
 				ConfirmedAt: time.Now().UTC(),
@@ -113,8 +113,8 @@ func (normalizeURLServiceBinding) ResolveWait(
 	_ context.Context,
 	_ workbinding.WaitRequest,
 	_ any,
-) (sessionv3Runtime.WaitResolutionResult, error) {
-	return sessionv3Runtime.WaitResolutionResult{}, errors.New(
+) (workflowsessionRuntime.WaitResolutionResult, error) {
+	return workflowsessionRuntime.WaitResolutionResult{}, errors.New(
 		"url normalization does not expose waits",
 	)
 }
@@ -135,16 +135,16 @@ func decodeNormalizeURLInput(
 
 func normalizeURLFailure(
 	cause error,
-) sessionv3Runtime.WorkExecutionResult {
+) workflowsessionRuntime.WorkExecutionResult {
 	message := "binding execution failed"
 	if cause != nil && strings.TrimSpace(cause.Error()) != "" {
 		message = strings.ToLower(cause.Error())
 	}
 
-	return sessionv3Runtime.WorkExecutionResult{
-		Error: &sessionv3Runtime.SanitizedError{
+	return workflowsessionRuntime.WorkExecutionResult{
+		Error: &workflowsessionRuntime.SanitizedError{
 			Code:     normalizeURLUnavailableCode,
-			Category: sessionv3Runtime.ErrorCategoryExecution,
+			Category: workflowsessionRuntime.ErrorCategoryExecution,
 			Message:  message,
 		},
 		Confirmed: true,

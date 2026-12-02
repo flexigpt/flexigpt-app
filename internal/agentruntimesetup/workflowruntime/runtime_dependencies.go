@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 )
 
 // ConfigureSessionV3Runtime installs the typed Workflow interpreter and
@@ -13,22 +13,22 @@ import (
 //
 // This function does not install a Workflow preparation port in Runtime v3.
 func ConfigureSessionV3Runtime(
-	dependencies sessionv3Runtime.RuntimeDependencies,
+	dependencies workflowsessionRuntime.RuntimeDependencies,
 	binder *Binder,
-) (sessionv3Runtime.RuntimeDependencies, error) {
+) (workflowsessionRuntime.RuntimeDependencies, error) {
 	if binder == nil {
-		return sessionv3Runtime.RuntimeDependencies{}, errors.New(
+		return workflowsessionRuntime.RuntimeDependencies{}, errors.New(
 			"workflow runtime v3 binder is required",
 		)
 	}
 
 	interpreter, err := NewInterpreter()
 	if err != nil {
-		return sessionv3Runtime.RuntimeDependencies{}, err
+		return workflowsessionRuntime.RuntimeDependencies{}, err
 	}
 
 	if len(dependencies.Interpreters) == 0 {
-		dependencies.Interpreters = sessionv3Runtime.NewBuiltinInterpreters()
+		dependencies.Interpreters = workflowsessionRuntime.NewBuiltinInterpreters()
 	}
 	for _, current := range dependencies.Interpreters {
 		if current == nil {
@@ -36,9 +36,9 @@ func ConfigureSessionV3Runtime(
 		}
 		if current.ID() == interpreter.ID() &&
 			current.Version() == interpreter.Version() {
-			return sessionv3Runtime.RuntimeDependencies{}, fmt.Errorf(
+			return workflowsessionRuntime.RuntimeDependencies{}, fmt.Errorf(
 				"workflow interpreter %q is already registered",
-				sessionv3Runtime.ProgramInterpreterKey(
+				workflowsessionRuntime.ProgramInterpreterKey(
 					interpreter.ID(),
 					interpreter.Version(),
 				),

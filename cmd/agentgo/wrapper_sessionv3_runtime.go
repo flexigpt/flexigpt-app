@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/workflowruntime"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	"github.com/flexigpt/flexigpt-app/internal/sessionstorev3"
@@ -15,7 +15,7 @@ const sessionV3RuntimeEventName = "session-v3-runtime:event"
 
 type SessionV3Wrapper struct {
 	mu       sync.RWMutex
-	runtime  *sessionv3Runtime.Runtime
+	runtime  *workflowsessionRuntime.Runtime
 	store    *sessionstorev3.Store
 	commands *workflowruntime.WorkflowCommandService
 	desktop  *application.App
@@ -25,22 +25,22 @@ type SessionV3Wrapper struct {
 // WorkflowStartCommand is the transport command accepted by the setup-owned
 // Workflow command service. Runtime v3 receives only a prepared ProgramSnapshot.
 type WorkflowStartCommand struct {
-	Meta        sessionv3Runtime.CommandMeta       `json:"meta"`
-	SessionID   sessionv3Runtime.SessionID         `json:"sessionID"`
-	ExecutionID sessionv3Runtime.ExecutionID       `json:"executionID,omitempty"`
-	Workflow    sessionv3Runtime.ArtifactSelection `json:"workflow"`
-	Input       jsonutil.CanonicalValue            `json:"input"`
+	Meta        workflowsessionRuntime.CommandMeta       `json:"meta"`
+	SessionID   workflowsessionRuntime.SessionID         `json:"sessionID"`
+	ExecutionID workflowsessionRuntime.ExecutionID       `json:"executionID,omitempty"`
+	Workflow    workflowsessionRuntime.ArtifactSelection `json:"workflow"`
+	Input       jsonutil.CanonicalValue                  `json:"input"`
 }
 
 type WorkflowTriggerRegistrationCommand struct {
-	Meta      sessionv3Runtime.CommandMeta       `json:"meta"`
-	SessionID sessionv3Runtime.SessionID         `json:"sessionID"`
-	Workflow  sessionv3Runtime.ArtifactSelection `json:"workflow"`
+	Meta      workflowsessionRuntime.CommandMeta       `json:"meta"`
+	SessionID workflowsessionRuntime.SessionID         `json:"sessionID"`
+	Workflow  workflowsessionRuntime.ArtifactSelection `json:"workflow"`
 }
 
 func InitSessionV3Wrapper(
 	wrapper *SessionV3Wrapper,
-	runtime *sessionv3Runtime.Runtime,
+	runtime *workflowsessionRuntime.Runtime,
 	store *sessionstorev3.Store,
 	commands *workflowruntime.WorkflowCommandService,
 ) error {
@@ -60,7 +60,7 @@ func InitSessionV3Wrapper(
 
 func (w *SessionV3Wrapper) PublishRuntimeEvent(
 	_ context.Context,
-	event sessionv3Runtime.RuntimeEvent,
+	event workflowsessionRuntime.RuntimeEvent,
 ) error {
 	if w == nil {
 		return nil
@@ -79,24 +79,24 @@ func (w *SessionV3Wrapper) PublishRuntimeEvent(
 }
 
 func (w *SessionV3Wrapper) CreateSession(
-	command sessionv3Runtime.CreateSessionCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.CreateSessionCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.CreateSession(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) SubmitMessage(
-	command sessionv3Runtime.SubmitMessageCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.SubmitMessageCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.SubmitMessage(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) StartWorkflow(
 	command WorkflowStartCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
+) (*workflowsessionRuntime.CommandReceipt, error) {
 	commands, err := w.workflowCommands()
 	if err != nil {
 		return nil, err
@@ -115,7 +115,7 @@ func (w *SessionV3Wrapper) StartWorkflow(
 
 func (w *SessionV3Wrapper) RegisterWorkflowTriggers(
 	command WorkflowTriggerRegistrationCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
+) (*workflowsessionRuntime.CommandReceipt, error) {
 	commands, err := w.workflowCommands()
 	if err != nil {
 		return nil, err
@@ -131,52 +131,52 @@ func (w *SessionV3Wrapper) RegisterWorkflowTriggers(
 }
 
 func (w *SessionV3Wrapper) SetTriggerRegistrationState(
-	command sessionv3Runtime.SetTriggerRegistrationStateCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.SetTriggerRegistrationStateCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.SetTriggerRegistrationState(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) AcceptTriggerEvent(
-	command sessionv3Runtime.AcceptTriggerEventCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.AcceptTriggerEventCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
 	return withSessionV3(
 		w,
-		func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+		func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 			return r.AcceptTriggerEvent(context.Background(), command)
 		},
 	)
 }
 
 func (w *SessionV3Wrapper) SignalExecution(
-	command sessionv3Runtime.SignalExecutionCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.SignalExecutionCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.SignalExecution(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) ExecuteWorkItems(
-	command sessionv3Runtime.ExecuteWorkItemsCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.ExecuteWorkItemsCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.ExecuteWorkItems(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) ContinueExecution(
-	command sessionv3Runtime.ContinueExecutionCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.ContinueExecutionCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.ContinueExecution(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) CompleteConversationHandoff(
-	command sessionv3Runtime.CompleteConversationHandoffCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.CompleteConversationHandoffCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.CompleteConversationHandoff(
 			context.Background(),
 			command,
@@ -185,60 +185,60 @@ func (w *SessionV3Wrapper) CompleteConversationHandoff(
 }
 
 func (w *SessionV3Wrapper) PauseExecution(
-	command sessionv3Runtime.PauseExecutionCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.PauseExecutionCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.PauseExecution(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) ResumeExecution(
-	command sessionv3Runtime.ResumeExecutionCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.ResumeExecutionCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.ResumeExecution(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) CancelExecution(
-	command sessionv3Runtime.CancelExecutionCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.CancelExecutionCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.CancelExecution(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) ResolveWait(
-	command sessionv3Runtime.ResolveWaitCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.ResolveWaitCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.ResolveWait(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) RenameSession(
-	command sessionv3Runtime.RenameSessionCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.RenameSessionCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.RenameSession(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) UpdateSessionDefaults(
-	command sessionv3Runtime.UpdateSessionDefaultsCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.UpdateSessionDefaultsCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.UpdateSessionDefaults(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) PrepareUserMessageSkillTemplate(
-	request sessionv3Runtime.UserMessageSkillTemplatePreparationRequest,
-) (sessionv3Runtime.UserMessageSkillTemplateResult, error) {
+	request workflowsessionRuntime.UserMessageSkillTemplatePreparationRequest,
+) (workflowsessionRuntime.UserMessageSkillTemplateResult, error) {
 	return withSessionV3(
 		w,
-		func(r *sessionv3Runtime.Runtime) (
-			sessionv3Runtime.UserMessageSkillTemplateResult,
+		func(r *workflowsessionRuntime.Runtime) (
+			workflowsessionRuntime.UserMessageSkillTemplateResult,
 			error,
 		) {
 			return r.PrepareUserMessageSkillTemplate(context.Background(), request)
@@ -247,152 +247,158 @@ func (w *SessionV3Wrapper) PrepareUserMessageSkillTemplate(
 }
 
 func (w *SessionV3Wrapper) PreviewInstructionSkill(
-	request sessionv3Runtime.InstructionSkillPreviewRequest,
-) (sessionv3Runtime.InstructionSkillPreviewResult, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (sessionv3Runtime.InstructionSkillPreviewResult, error) {
-		return r.PreviewInstructionSkill(context.Background(), request)
-	})
+	request workflowsessionRuntime.InstructionSkillPreviewRequest,
+) (workflowsessionRuntime.InstructionSkillPreviewResult, error) {
+	return withSessionV3(
+		w,
+		func(r *workflowsessionRuntime.Runtime) (workflowsessionRuntime.InstructionSkillPreviewResult, error) {
+			return r.PreviewInstructionSkill(context.Background(), request)
+		},
+	)
 }
 
 func (w *SessionV3Wrapper) UpdateContinuationInput(
-	command sessionv3Runtime.UpdateContinuationInputCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.UpdateContinuationInputCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.UpdateContinuationInput(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) ExecuteToolCalls(
-	command sessionv3Runtime.ExecuteToolCallsCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.ExecuteToolCallsCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.ExecuteToolCalls(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) RetryToolCall(
-	command sessionv3Runtime.RetryToolCallCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.RetryToolCallCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.RetryToolCall(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) SkipToolCall(
-	command sessionv3Runtime.SkipToolCallCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.SkipToolCallCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.SkipToolCall(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) CompleteToolCallAsError(
-	command sessionv3Runtime.CompleteToolCallAsErrorCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.CompleteToolCallAsErrorCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.CompleteToolCallAsError(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) SetAutomationHold(
-	command sessionv3Runtime.SetAutomationHoldCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.SetAutomationHoldCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.SetAutomationHold(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) OpenAppView(
-	command sessionv3Runtime.OpenAppViewCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.OpenAppViewCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.OpenAppView(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) ExecuteAppTool(
-	command sessionv3Runtime.ExecuteAppToolCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.ExecuteAppToolCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.ExecuteAppTool(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) StageAppContext(
-	command sessionv3Runtime.StageAppContextCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.StageAppContextCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.StageAppContext(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) ReadAppResource(
-	request sessionv3Runtime.AppResourceReadRequest,
-) (sessionv3Runtime.AppResourceReadResult, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (sessionv3Runtime.AppResourceReadResult, error) {
-		return r.ReadAppResource(context.Background(), request)
-	})
+	request workflowsessionRuntime.AppResourceReadRequest,
+) (workflowsessionRuntime.AppResourceReadResult, error) {
+	return withSessionV3(
+		w,
+		func(r *workflowsessionRuntime.Runtime) (workflowsessionRuntime.AppResourceReadResult, error) {
+			return r.ReadAppResource(context.Background(), request)
+		},
+	)
 }
 
 func (w *SessionV3Wrapper) EditAndResend(
-	command sessionv3Runtime.EditAndResendCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.EditAndResendCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.EditAndResend(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) DeleteSession(
-	command sessionv3Runtime.DeleteSessionCommand,
-) (*sessionv3Runtime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (*sessionv3Runtime.CommandReceipt, error) {
+	command workflowsessionRuntime.DeleteSessionCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
 		return r.DeleteSession(context.Background(), command)
 	})
 }
 
 func (w *SessionV3Wrapper) Conversation(
-	id sessionv3Runtime.SessionID,
-) (sessionv3Runtime.ConversationProjection, error) {
+	id workflowsessionRuntime.SessionID,
+) (workflowsessionRuntime.ConversationProjection, error) {
 	store, err := w.projectionStore()
 	if err != nil {
-		return sessionv3Runtime.ConversationProjection{}, err
+		return workflowsessionRuntime.ConversationProjection{}, err
 	}
 	return store.ReadConversation(id)
 }
 
 func (w *SessionV3Wrapper) Activities(
-	id sessionv3Runtime.SessionID,
-) (sessionv3Runtime.ActivityProjection, error) {
+	id workflowsessionRuntime.SessionID,
+) (workflowsessionRuntime.ActivityProjection, error) {
 	store, err := w.projectionStore()
 	if err != nil {
-		return sessionv3Runtime.ActivityProjection{}, err
+		return workflowsessionRuntime.ActivityProjection{}, err
 	}
 	return store.ReadActivities(id)
 }
 
 func (w *SessionV3Wrapper) SessionRuntimeProjection(
-	id sessionv3Runtime.SessionID,
-) (sessionv3Runtime.SessionRuntimeProjection, error) {
+	id workflowsessionRuntime.SessionID,
+) (workflowsessionRuntime.SessionRuntimeProjection, error) {
 	store, err := w.projectionStore()
 	if err != nil {
-		return sessionv3Runtime.SessionRuntimeProjection{}, err
+		return workflowsessionRuntime.SessionRuntimeProjection{}, err
 	}
 	return store.ReadSessionRuntimeProjection(id)
 }
 
 func (w *SessionV3Wrapper) Snapshot(
-	id sessionv3Runtime.SessionID,
-) (sessionv3Runtime.SessionSnapshotProjection, error) {
+	id workflowsessionRuntime.SessionID,
+) (workflowsessionRuntime.SessionSnapshotProjection, error) {
 	store, err := w.projectionStore()
 	if err != nil {
-		return sessionv3Runtime.SessionSnapshotProjection{}, err
+		return workflowsessionRuntime.SessionSnapshotProjection{}, err
 	}
 	return store.ReadSessionSnapshotProjection(id)
 }
 
 func (w *SessionV3Wrapper) ModelOperations(
-	id sessionv3Runtime.SessionID,
-) ([]sessionv3Runtime.ModelOperationProjection, error) {
+	id workflowsessionRuntime.SessionID,
+) ([]workflowsessionRuntime.ModelOperationProjection, error) {
 	projection, err := w.SessionRuntimeProjection(id)
 	if err != nil {
 		return nil, err
@@ -401,8 +407,8 @@ func (w *SessionV3Wrapper) ModelOperations(
 }
 
 func (w *SessionV3Wrapper) ToolCalls(
-	id sessionv3Runtime.SessionID,
-) ([]sessionv3Runtime.ToolCallProjection, error) {
+	id workflowsessionRuntime.SessionID,
+) ([]workflowsessionRuntime.ToolCallProjection, error) {
 	projection, err := w.SessionRuntimeProjection(id)
 	if err != nil {
 		return nil, err
@@ -411,8 +417,8 @@ func (w *SessionV3Wrapper) ToolCalls(
 }
 
 func (w *SessionV3Wrapper) ToolAttempts(
-	id sessionv3Runtime.SessionID,
-) ([]sessionv3Runtime.ToolAttemptProjection, error) {
+	id workflowsessionRuntime.SessionID,
+) ([]workflowsessionRuntime.ToolAttemptProjection, error) {
 	projection, err := w.SessionRuntimeProjection(id)
 	if err != nil {
 		return nil, err
@@ -421,8 +427,8 @@ func (w *SessionV3Wrapper) ToolAttempts(
 }
 
 func (w *SessionV3Wrapper) Waits(
-	id sessionv3Runtime.SessionID,
-) ([]sessionv3Runtime.WaitProjection, error) {
+	id workflowsessionRuntime.SessionID,
+) ([]workflowsessionRuntime.WaitProjection, error) {
 	projection, err := w.SessionRuntimeProjection(id)
 	if err != nil {
 		return nil, err
@@ -431,8 +437,8 @@ func (w *SessionV3Wrapper) Waits(
 }
 
 func (w *SessionV3Wrapper) Apps(
-	id sessionv3Runtime.SessionID,
-) ([]sessionv3Runtime.AppInstance, error) {
+	id workflowsessionRuntime.SessionID,
+) ([]workflowsessionRuntime.AppInstance, error) {
 	projection, err := w.SessionRuntimeProjection(id)
 	if err != nil {
 		return nil, err
@@ -441,8 +447,8 @@ func (w *SessionV3Wrapper) Apps(
 }
 
 func (w *SessionV3Wrapper) Usage(
-	id sessionv3Runtime.SessionID,
-) ([]sessionv3Runtime.ExecutionUsageProjection, error) {
+	id workflowsessionRuntime.SessionID,
+) ([]workflowsessionRuntime.ExecutionUsageProjection, error) {
 	projection, err := w.SessionRuntimeProjection(id)
 	if err != nil {
 		return nil, err
@@ -451,22 +457,22 @@ func (w *SessionV3Wrapper) Usage(
 }
 
 func (w *SessionV3Wrapper) Workflow(
-	id sessionv3Runtime.SessionID,
-) (sessionv3Runtime.WorkflowProjection, error) {
+	id workflowsessionRuntime.SessionID,
+) (workflowsessionRuntime.WorkflowProjection, error) {
 	store, err := w.projectionStore()
 	if err != nil {
-		return sessionv3Runtime.WorkflowProjection{}, err
+		return workflowsessionRuntime.WorkflowProjection{}, err
 	}
 	return store.ReadWorkflow(id)
 }
 
 func (w *SessionV3Wrapper) Execution(
-	sessionID sessionv3Runtime.SessionID,
-	executionID sessionv3Runtime.ExecutionID,
-) (sessionv3Runtime.Execution, error) {
+	sessionID workflowsessionRuntime.SessionID,
+	executionID workflowsessionRuntime.ExecutionID,
+) (workflowsessionRuntime.Execution, error) {
 	store, err := w.projectionStore()
 	if err != nil {
-		return sessionv3Runtime.Execution{}, err
+		return workflowsessionRuntime.Execution{}, err
 	}
 	return store.ReadExecution(sessionID, executionID)
 }
@@ -502,9 +508,9 @@ func (w *SessionV3Wrapper) ListExecutions(
 }
 
 func (w *SessionV3Wrapper) Session(
-	id sessionv3Runtime.SessionID,
-) (sessionv3Runtime.Session, error) {
-	return withSessionV3(w, func(r *sessionv3Runtime.Runtime) (sessionv3Runtime.Session, error) {
+	id workflowsessionRuntime.SessionID,
+) (workflowsessionRuntime.Session, error) {
+	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (workflowsessionRuntime.Session, error) {
 		return r.GetSession(context.Background(), id)
 	})
 }
@@ -512,7 +518,7 @@ func (w *SessionV3Wrapper) Session(
 // ExportSession reads the durable semantic Session document from Store v3.
 // It does not read Runtime-private execution bindings or frontend state.
 func (w *SessionV3Wrapper) ExportSession(
-	id sessionv3Runtime.SessionID,
+	id workflowsessionRuntime.SessionID,
 ) (sessionstorev3.SemanticSessionExport, error) {
 	store, err := w.projectionStore()
 	if err != nil {

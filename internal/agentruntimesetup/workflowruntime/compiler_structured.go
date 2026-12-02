@@ -4,14 +4,14 @@ import (
 	"errors"
 	"sort"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	workflowv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow/contract/v1"
 )
 
 func compileWorkflowStructuredOperation(
 	document workflowv1.WorkflowDocument,
 	input workflowv1.Step,
-	output *sessionv3Runtime.WorkflowStep,
+	output *workflowsessionRuntime.WorkflowStep,
 ) error {
 	if output == nil {
 		return errors.New("workflow structured step output is unavailable")
@@ -85,20 +85,20 @@ func compileWorkflowStructuredOperation(
 func compileWorkflowChoose(
 	document workflowv1.WorkflowDocument,
 	input workflowv1.Choose,
-) (sessionv3Runtime.WorkflowChoose, error) {
-	output := sessionv3Runtime.WorkflowChoose{
-		Cases: make([]sessionv3Runtime.WorkflowCase, 0, len(input.Cases)),
+) (workflowsessionRuntime.WorkflowChoose, error) {
+	output := workflowsessionRuntime.WorkflowChoose{
+		Cases: make([]workflowsessionRuntime.WorkflowCase, 0, len(input.Cases)),
 	}
 	for index := range input.Cases {
 		when, err := compileWorkflowValue(input.Cases[index].When)
 		if err != nil {
-			return sessionv3Runtime.WorkflowChoose{}, err
+			return workflowsessionRuntime.WorkflowChoose{}, err
 		}
 		block, err := compileWorkflowBlock(document, input.Cases[index].Do)
 		if err != nil {
-			return sessionv3Runtime.WorkflowChoose{}, err
+			return workflowsessionRuntime.WorkflowChoose{}, err
 		}
-		output.Cases = append(output.Cases, sessionv3Runtime.WorkflowCase{
+		output.Cases = append(output.Cases, workflowsessionRuntime.WorkflowCase{
 			When: when,
 			Do:   block,
 		})
@@ -106,7 +106,7 @@ func compileWorkflowChoose(
 	if input.Default != nil {
 		block, err := compileWorkflowBlock(document, *input.Default)
 		if err != nil {
-			return sessionv3Runtime.WorkflowChoose{}, err
+			return workflowsessionRuntime.WorkflowChoose{}, err
 		}
 		output.Default = &block
 	}
@@ -115,13 +115,13 @@ func compileWorkflowChoose(
 
 func compileWorkflowCompletion(
 	input *workflowv1.Completion,
-) sessionv3Runtime.WorkflowCompletion {
+) workflowsessionRuntime.WorkflowCompletion {
 	if input == nil {
-		return sessionv3Runtime.WorkflowCompletion{Mode: sessionv3Runtime.WorkflowCompletionModeAll}
+		return workflowsessionRuntime.WorkflowCompletion{Mode: workflowsessionRuntime.WorkflowCompletionModeAll}
 	}
 
-	output := sessionv3Runtime.WorkflowCompletion{
-		Mode: sessionv3Runtime.WorkflowCompletionMode(input.Mode),
+	output := workflowsessionRuntime.WorkflowCompletion{
+		Mode: workflowsessionRuntime.WorkflowCompletionMode(input.Mode),
 	}
 	if input.Quorum != nil {
 		output.Quorum = *input.Quorum
@@ -132,7 +132,7 @@ func compileWorkflowCompletion(
 func compileWorkflowParallel(
 	document workflowv1.WorkflowDocument,
 	input workflowv1.Parallel,
-) (sessionv3Runtime.WorkflowParallel, error) {
+) (workflowsessionRuntime.WorkflowParallel, error) {
 	names := make([]string, 0, len(input.Branches))
 	for name := range input.Branches {
 		names = append(names, name)
@@ -140,30 +140,30 @@ func compileWorkflowParallel(
 	sort.Strings(names)
 	merge, err := compileWorkflowParentStateMerge(input.Merge)
 	if err != nil {
-		return sessionv3Runtime.WorkflowParallel{}, err
+		return workflowsessionRuntime.WorkflowParallel{}, err
 	}
-	output := sessionv3Runtime.WorkflowParallel{
+	output := workflowsessionRuntime.WorkflowParallel{
 		Completion: compileWorkflowCompletion(input.Completion),
-		Errors:     sessionv3Runtime.WorkflowCollectionErrorPolicy(input.Errors),
-		Remaining:  sessionv3Runtime.WorkflowRemainingPolicy(input.Remaining),
+		Errors:     workflowsessionRuntime.WorkflowCollectionErrorPolicy(input.Errors),
+		Remaining:  workflowsessionRuntime.WorkflowRemainingPolicy(input.Remaining),
 		Merge:      merge,
-		Branches:   make([]sessionv3Runtime.WorkflowBranch, 0, len(names)),
+		Branches:   make([]workflowsessionRuntime.WorkflowBranch, 0, len(names)),
 	}
 	for _, name := range names {
 		branch := input.Branches[name]
-		value := sessionv3Runtime.WorkflowBranch{
+		value := workflowsessionRuntime.WorkflowBranch{
 			Name: name,
 		}
 		if len(branch.When) != 0 {
 			when, err := compileWorkflowValue(branch.When)
 			if err != nil {
-				return sessionv3Runtime.WorkflowParallel{}, err
+				return workflowsessionRuntime.WorkflowParallel{}, err
 			}
 			value.When = &when
 		}
 		block, err := compileWorkflowBlock(document, branch.Do)
 		if err != nil {
-			return sessionv3Runtime.WorkflowParallel{}, err
+			return workflowsessionRuntime.WorkflowParallel{}, err
 		}
 		value.Do = block
 		output.Branches = append(output.Branches, value)
@@ -174,30 +174,30 @@ func compileWorkflowParallel(
 func compileWorkflowForeach(
 	document workflowv1.WorkflowDocument,
 	input workflowv1.Foreach,
-) (sessionv3Runtime.WorkflowForeach, error) {
+) (workflowsessionRuntime.WorkflowForeach, error) {
 	items, err := compileWorkflowValue(input.Items)
 	if err != nil {
-		return sessionv3Runtime.WorkflowForeach{}, err
+		return workflowsessionRuntime.WorkflowForeach{}, err
 	}
 	itemSchema, err := compileWorkflowSchema(document, input.ItemSchema)
 	if err != nil {
-		return sessionv3Runtime.WorkflowForeach{}, err
+		return workflowsessionRuntime.WorkflowForeach{}, err
 	}
 	block, err := compileWorkflowBlock(document, input.Do)
 	if err != nil {
-		return sessionv3Runtime.WorkflowForeach{}, err
+		return workflowsessionRuntime.WorkflowForeach{}, err
 	}
 
 	merge, err := compileWorkflowParentStateMerge(input.Merge)
 	if err != nil {
-		return sessionv3Runtime.WorkflowForeach{}, err
+		return workflowsessionRuntime.WorkflowForeach{}, err
 	}
-	output := sessionv3Runtime.WorkflowForeach{
+	output := workflowsessionRuntime.WorkflowForeach{
 		Items:      items,
 		ItemSchema: itemSchema,
 		Completion: compileWorkflowCompletion(input.Completion),
-		Errors:     sessionv3Runtime.WorkflowCollectionErrorPolicy(input.Errors),
-		Remaining:  sessionv3Runtime.WorkflowRemainingPolicy(input.Remaining),
+		Errors:     workflowsessionRuntime.WorkflowCollectionErrorPolicy(input.Errors),
+		Remaining:  workflowsessionRuntime.WorkflowRemainingPolicy(input.Remaining),
 		Merge:      merge,
 		Do:         block,
 	}
@@ -214,7 +214,7 @@ func compileWorkflowForeach(
 func compileWorkflowRepeatState(
 	document workflowv1.WorkflowDocument,
 	input *workflowv1.State,
-) (*sessionv3Runtime.WorkflowStateSpec, error) {
+) (*workflowsessionRuntime.WorkflowStateSpec, error) {
 	if input == nil {
 		return nil, nil
 	}
@@ -227,7 +227,7 @@ func compileWorkflowRepeatState(
 	if err != nil {
 		return nil, err
 	}
-	return &sessionv3Runtime.WorkflowStateSpec{
+	return &workflowsessionRuntime.WorkflowStateSpec{
 		Schema:  schema,
 		Initial: initial,
 	}, nil
@@ -236,20 +236,20 @@ func compileWorkflowRepeatState(
 func compileWorkflowRepeat(
 	document workflowv1.WorkflowDocument,
 	input workflowv1.Repeat,
-) (sessionv3Runtime.WorkflowRepeat, error) {
+) (workflowsessionRuntime.WorkflowRepeat, error) {
 	block, err := compileWorkflowBlock(document, input.Do)
 	if err != nil {
-		return sessionv3Runtime.WorkflowRepeat{}, err
+		return workflowsessionRuntime.WorkflowRepeat{}, err
 	}
 	state, err := compileWorkflowRepeatState(document, input.State)
 	if err != nil {
-		return sessionv3Runtime.WorkflowRepeat{}, err
+		return workflowsessionRuntime.WorkflowRepeat{}, err
 	}
 
-	output := sessionv3Runtime.WorkflowRepeat{
-		Lifetime:    sessionv3Runtime.WorkflowRepeatLifetime(input.Lifetime),
+	output := workflowsessionRuntime.WorkflowRepeat{
+		Lifetime:    workflowsessionRuntime.WorkflowRepeatLifetime(input.Lifetime),
 		State:       state,
-		OnExhausted: sessionv3Runtime.WorkflowRepeatExhaustedPolicy(input.OnExhausted),
+		OnExhausted: workflowsessionRuntime.WorkflowRepeatExhaustedPolicy(input.OnExhausted),
 		Do:          block,
 	}
 	if input.MaxIterations != nil {
@@ -259,30 +259,30 @@ func compileWorkflowRepeat(
 	if len(input.Count) != 0 {
 		value, err := compileWorkflowValue(input.Count)
 		if err != nil {
-			return sessionv3Runtime.WorkflowRepeat{}, err
+			return workflowsessionRuntime.WorkflowRepeat{}, err
 		}
 		output.Count = &value
 	}
 	if len(input.While) != 0 {
 		value, err := compileWorkflowValue(input.While)
 		if err != nil {
-			return sessionv3Runtime.WorkflowRepeat{}, err
+			return workflowsessionRuntime.WorkflowRepeat{}, err
 		}
 		output.While = &value
 	}
 	if len(input.Until) != 0 {
 		value, err := compileWorkflowValue(input.Until)
 		if err != nil {
-			return sessionv3Runtime.WorkflowRepeat{}, err
+			return workflowsessionRuntime.WorkflowRepeat{}, err
 		}
 		output.Until = &value
 	}
 	if input.Timeout != "" {
-		timeout, err := sessionv3Runtime.ParseWorkflowDuration(
+		timeout, err := workflowsessionRuntime.ParseWorkflowDuration(
 			input.Timeout,
 		)
 		if err != nil {
-			return sessionv3Runtime.WorkflowRepeat{}, err
+			return workflowsessionRuntime.WorkflowRepeat{}, err
 		}
 		output.Timeout = timeout
 	}

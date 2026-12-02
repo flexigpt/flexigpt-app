@@ -5,23 +5,23 @@ import (
 	"fmt"
 	"sort"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	workflowv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow/contract/v1"
 )
 
 func compileWorkflowMachine(
 	document workflowv1.WorkflowDocument,
 	input workflowv1.Machine,
-) (sessionv3Runtime.WorkflowMachine, error) {
+) (workflowsessionRuntime.WorkflowMachine, error) {
 	listen, err := compileWorkflowSubscriptions(
 		document,
 		input.Listen,
 	)
 	if err != nil {
-		return sessionv3Runtime.WorkflowMachine{}, err
+		return workflowsessionRuntime.WorkflowMachine{}, err
 	}
 	if len(listen) != len(input.Listen) {
-		return sessionv3Runtime.WorkflowMachine{}, errors.New(
+		return workflowsessionRuntime.WorkflowMachine{}, errors.New(
 			"workflow machine listener compilation was incomplete",
 		)
 	}
@@ -31,7 +31,7 @@ func compileWorkflowMachine(
 		input.State,
 	)
 	if err != nil {
-		return sessionv3Runtime.WorkflowMachine{}, err
+		return workflowsessionRuntime.WorkflowMachine{}, err
 	}
 
 	names := make([]string, 0, len(input.States))
@@ -40,11 +40,11 @@ func compileWorkflowMachine(
 	}
 	sort.Strings(names)
 
-	output := sessionv3Runtime.WorkflowMachine{
+	output := workflowsessionRuntime.WorkflowMachine{
 		Initial: input.Initial,
 		State:   state,
 		Listen:  listen,
-		States:  make([]sessionv3Runtime.WorkflowMachineState, 0, len(names)),
+		States:  make([]workflowsessionRuntime.WorkflowMachineState, 0, len(names)),
 	}
 	for _, name := range names {
 		source := input.States[name]
@@ -54,7 +54,7 @@ func compileWorkflowMachine(
 			source,
 		)
 		if valueErr != nil {
-			return sessionv3Runtime.WorkflowMachine{}, valueErr
+			return workflowsessionRuntime.WorkflowMachine{}, valueErr
 		}
 		output.States = append(output.States, value)
 	}
@@ -65,27 +65,27 @@ func compileWorkflowMachineState(
 	document workflowv1.WorkflowDocument,
 	name string,
 	input workflowv1.MachineState,
-) (sessionv3Runtime.WorkflowMachineState, error) {
-	output := sessionv3Runtime.WorkflowMachineState{
+) (workflowsessionRuntime.WorkflowMachineState, error) {
+	output := workflowsessionRuntime.WorkflowMachineState{
 		Name:  name,
 		Final: input.Final,
 	}
 	if input.Entry != nil {
 		value, err := compileWorkflowBlock(document, *input.Entry)
 		if err != nil {
-			return sessionv3Runtime.WorkflowMachineState{}, err
+			return workflowsessionRuntime.WorkflowMachineState{}, err
 		}
 		output.Entry = &value
 	}
 	if input.Exit != nil {
 		value, err := compileWorkflowBlock(document, *input.Exit)
 		if err != nil {
-			return sessionv3Runtime.WorkflowMachineState{}, err
+			return workflowsessionRuntime.WorkflowMachineState{}, err
 		}
 		output.Exit = &value
 	}
 	if !input.Final && len(input.Output) != 0 {
-		return sessionv3Runtime.WorkflowMachineState{}, fmt.Errorf(
+		return workflowsessionRuntime.WorkflowMachineState{}, fmt.Errorf(
 			"non-final workflow machine state %q has an output",
 			name,
 		)
@@ -93,12 +93,12 @@ func compileWorkflowMachineState(
 	if len(input.Output) != 0 {
 		value, err := compileWorkflowValue(input.Output)
 		if err != nil {
-			return sessionv3Runtime.WorkflowMachineState{}, err
+			return workflowsessionRuntime.WorkflowMachineState{}, err
 		}
 		output.Output = &value
 	}
 	output.Transitions = make(
-		[]sessionv3Runtime.WorkflowMachineTransition,
+		[]workflowsessionRuntime.WorkflowMachineTransition,
 		0,
 		len(input.Transitions),
 	)
@@ -108,7 +108,7 @@ func compileWorkflowMachineState(
 			input.Transitions[index],
 		)
 		if err != nil {
-			return sessionv3Runtime.WorkflowMachineState{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowMachineState{}, fmt.Errorf(
 				"transition %d: %w",
 				index,
 				err,
@@ -122,31 +122,31 @@ func compileWorkflowMachineState(
 func compileWorkflowMachineTransition(
 	document workflowv1.WorkflowDocument,
 	input workflowv1.Transition,
-) (sessionv3Runtime.WorkflowMachineTransition, error) {
-	output := sessionv3Runtime.WorkflowMachineTransition{
+) (workflowsessionRuntime.WorkflowMachineTransition, error) {
+	output := workflowsessionRuntime.WorkflowMachineTransition{
 		Event: input.Event,
 		To:    input.To,
 	}
 	if input.After != "" {
-		value, err := sessionv3Runtime.ParseWorkflowDuration(
+		value, err := workflowsessionRuntime.ParseWorkflowDuration(
 			input.After,
 		)
 		if err != nil {
-			return sessionv3Runtime.WorkflowMachineTransition{}, err
+			return workflowsessionRuntime.WorkflowMachineTransition{}, err
 		}
 		output.After = value
 	}
 	if len(input.When) != 0 {
 		value, err := compileWorkflowValue(input.When)
 		if err != nil {
-			return sessionv3Runtime.WorkflowMachineTransition{}, err
+			return workflowsessionRuntime.WorkflowMachineTransition{}, err
 		}
 		output.When = &value
 	}
 	if input.Do != nil {
 		value, err := compileWorkflowBlock(document, *input.Do)
 		if err != nil {
-			return sessionv3Runtime.WorkflowMachineTransition{}, err
+			return workflowsessionRuntime.WorkflowMachineTransition{}, err
 		}
 		output.Do = &value
 	}

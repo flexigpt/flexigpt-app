@@ -3,26 +3,26 @@ package workflowsessionruntime
 import (
 	"strings"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 )
 
 func collectionMode(
-	value sessionv3Runtime.CollectionPolicy,
-) sessionv3Runtime.CollectionOverrideMode {
+	value workflowsessionRuntime.CollectionPolicy,
+) workflowsessionRuntime.CollectionOverrideMode {
 	switch value.Mode {
-	case sessionv3Runtime.CollectionOverrideReplace:
-		return sessionv3Runtime.CollectionOverrideReplace
-	case sessionv3Runtime.CollectionOverrideAdd:
-		return sessionv3Runtime.CollectionOverrideAdd
+	case workflowsessionRuntime.CollectionOverrideReplace:
+		return workflowsessionRuntime.CollectionOverrideReplace
+	case workflowsessionRuntime.CollectionOverrideAdd:
+		return workflowsessionRuntime.CollectionOverrideAdd
 	default:
 		// Existing documents predate policy metadata. Preserve their historical
 		// additive behavior rather than treating an omitted policy as a clear.
-		return sessionv3Runtime.CollectionOverrideAdd
+		return workflowsessionRuntime.CollectionOverrideAdd
 	}
 }
 
 func removedCollectionKeys(
-	value sessionv3Runtime.CollectionPolicy,
+	value workflowsessionRuntime.CollectionPolicy,
 ) map[string]struct{} {
 	output := make(map[string]struct{}, len(value.Removed))
 	for _, key := range value.Removed {
@@ -34,16 +34,16 @@ func removedCollectionKeys(
 }
 
 func overlayToolSelections(
-	inherited []sessionv3Runtime.ToolSelection,
-	specific []sessionv3Runtime.ToolSelection,
-	policy sessionv3Runtime.CollectionPolicy,
-) []sessionv3Runtime.ToolSelection {
+	inherited []workflowsessionRuntime.ToolSelection,
+	specific []workflowsessionRuntime.ToolSelection,
+	policy workflowsessionRuntime.CollectionPolicy,
+) []workflowsessionRuntime.ToolSelection {
 	removed := removedCollectionKeys(policy)
-	output := make([]sessionv3Runtime.ToolSelection, 0)
-	if collectionMode(policy) != sessionv3Runtime.CollectionOverrideReplace {
+	output := make([]workflowsessionRuntime.ToolSelection, 0)
+	if collectionMode(policy) != workflowsessionRuntime.CollectionOverrideReplace {
 		for _, value := range inherited {
 			if _, removedValue := removed[selectionKey(value.Artifact)]; !removedValue {
-				output = append(output, sessionv3Runtime.CloneToolSelection(value))
+				output = append(output, workflowsessionRuntime.CloneToolSelection(value))
 			}
 		}
 	}
@@ -57,13 +57,13 @@ func overlayToolSelections(
 }
 
 func overlayInstructions(
-	inherited []sessionv3Runtime.Instruction,
-	specific []sessionv3Runtime.Instruction,
-	policy sessionv3Runtime.CollectionPolicy,
-) []sessionv3Runtime.Instruction {
+	inherited []workflowsessionRuntime.Instruction,
+	specific []workflowsessionRuntime.Instruction,
+	policy workflowsessionRuntime.CollectionPolicy,
+) []workflowsessionRuntime.Instruction {
 	removed := removedCollectionKeys(policy)
-	output := make([]sessionv3Runtime.Instruction, 0)
-	if collectionMode(policy) != sessionv3Runtime.CollectionOverrideReplace {
+	output := make([]workflowsessionRuntime.Instruction, 0)
+	if collectionMode(policy) != workflowsessionRuntime.CollectionOverrideReplace {
 		for _, value := range inherited {
 			if _, removedValue := removed[instructionKey(value)]; !removedValue {
 				output = append(output, value)
@@ -89,11 +89,11 @@ func overlayInstructions(
 	return output
 }
 
-func selectionKey(value sessionv3Runtime.ArtifactSelection) string {
+func selectionKey(value workflowsessionRuntime.ArtifactSelection) string {
 	return value.RootID + "\x00" + value.ArtifactID
 }
 
-func instructionKey(value sessionv3Runtime.Instruction) string {
+func instructionKey(value workflowsessionRuntime.Instruction) string {
 	if strings.TrimSpace(value.ID) != "" {
 		return "id:" + value.ID
 	}
@@ -101,14 +101,14 @@ func instructionKey(value sessionv3Runtime.Instruction) string {
 }
 
 func replaceToolSelection(
-	values []sessionv3Runtime.ToolSelection,
-	value sessionv3Runtime.ToolSelection,
-) []sessionv3Runtime.ToolSelection {
+	values []workflowsessionRuntime.ToolSelection,
+	value workflowsessionRuntime.ToolSelection,
+) []workflowsessionRuntime.ToolSelection {
 	for index := range values {
 		if selectionKey(values[index].Artifact) == selectionKey(value.Artifact) {
-			values[index] = sessionv3Runtime.CloneToolSelection(value)
+			values[index] = workflowsessionRuntime.CloneToolSelection(value)
 			return values
 		}
 	}
-	return append(values, sessionv3Runtime.CloneToolSelection(value))
+	return append(values, workflowsessionRuntime.CloneToolSelection(value))
 }

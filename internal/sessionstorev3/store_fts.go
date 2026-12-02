@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/backgroundutil"
 	"github.com/flexigpt/flexigpt-app/internal/llmtoolsutil"
 	"github.com/flexigpt/llmtools-go/fstool"
@@ -16,34 +16,34 @@ import (
 	"github.com/flexigpt/mapstore-go/ftsengine"
 )
 
-func workflowSessionFTSValues(session sessionv3Runtime.Session, mtime string) map[string]string {
+func workflowSessionFTSValues(session workflowsessionRuntime.Session, mtime string) map[string]string {
 	var user, assistant, action strings.Builder
 	for _, a := range session.Timeline {
 		switch a.Kind {
-		case sessionv3Runtime.ActivityKindMessage:
+		case workflowsessionRuntime.ActivityKindMessage:
 			if a.Message == nil {
 				continue
 			}
-			if a.Message.Role == sessionv3Runtime.MessageRoleUser {
+			if a.Message.Role == workflowsessionRuntime.MessageRoleUser {
 				user.WriteString(a.Message.Text)
 				user.WriteString("\n")
 			} else {
 				assistant.WriteString(a.Message.Text)
 				assistant.WriteString("\n")
 			}
-		case sessionv3Runtime.ActivityKindAction:
+		case workflowsessionRuntime.ActivityKindAction:
 			if a.Action != nil {
 				action.WriteString(a.Action.Title)
 				action.WriteString("\n")
 				action.WriteString(a.Action.Summary)
 				action.WriteString("\n")
 			}
-		case sessionv3Runtime.ActivityKindWorkflow:
+		case workflowsessionRuntime.ActivityKindWorkflow:
 			if a.Workflow != nil {
 				action.WriteString(a.Workflow.Summary)
 				action.WriteString("\n")
 			}
-		case sessionv3Runtime.ActivityKindWait:
+		case workflowsessionRuntime.ActivityKindWait:
 			if a.Wait != nil {
 				action.WriteString(a.Wait.Summary)
 				action.WriteString("\n")

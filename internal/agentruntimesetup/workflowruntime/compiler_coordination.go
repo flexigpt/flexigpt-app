@@ -4,22 +4,22 @@ import (
 	"fmt"
 	"sort"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	workflowv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow/contract/v1"
 )
 
-const defaultRetryBackoffInitial = sessionv3Runtime.WorkflowDuration("PT1S")
+const defaultRetryBackoffInitial = workflowsessionRuntime.WorkflowDuration("PT1S")
 
 func compileWorkflowEvents(
 	document workflowv1.WorkflowDocument,
-) ([]sessionv3Runtime.WorkflowEventContract, error) {
+) ([]workflowsessionRuntime.WorkflowEventContract, error) {
 	names := make([]string, 0, len(document.Events))
 	for name := range document.Events {
 		names = append(names, name)
 	}
 	sort.Strings(names)
 
-	output := make([]sessionv3Runtime.WorkflowEventContract, 0, len(names))
+	output := make([]workflowsessionRuntime.WorkflowEventContract, 0, len(names))
 	for _, name := range names {
 		value := document.Events[name]
 		schema, err := compileWorkflowSchema(document, value.Schema)
@@ -33,7 +33,7 @@ func compileWorkflowEvents(
 		if err != nil {
 			return nil, err
 		}
-		output = append(output, sessionv3Runtime.WorkflowEventContract{
+		output = append(output, workflowsessionRuntime.WorkflowEventContract{
 			Name:              name,
 			Source:            value.Source,
 			Schema:            schema,
@@ -45,21 +45,21 @@ func compileWorkflowEvents(
 
 func compileWorkflowChannels(
 	document workflowv1.WorkflowDocument,
-) ([]sessionv3Runtime.WorkflowChannel, error) {
+) ([]workflowsessionRuntime.WorkflowChannel, error) {
 	names := make([]string, 0, len(document.Channels))
 	for name := range document.Channels {
 		names = append(names, name)
 	}
 	sort.Strings(names)
 
-	output := make([]sessionv3Runtime.WorkflowChannel, 0, len(names))
+	output := make([]workflowsessionRuntime.WorkflowChannel, 0, len(names))
 	for _, name := range names {
 		value := document.Channels[name]
 		schema, err := compileWorkflowSchema(document, value.Schema)
 		if err != nil {
 			return nil, err
 		}
-		channel := sessionv3Runtime.WorkflowChannel{
+		channel := workflowsessionRuntime.WorkflowChannel{
 			Name:    name,
 			Schema:  schema,
 			Readers: append([]string(nil), value.Readers...),
@@ -79,14 +79,14 @@ func compileWorkflowChannels(
 func compileWorkflowSubscriptions(
 	document workflowv1.WorkflowDocument,
 	values map[string]workflowv1.Subscription,
-) ([]sessionv3Runtime.WorkflowSubscription, error) {
+) ([]workflowsessionRuntime.WorkflowSubscription, error) {
 	names := make([]string, 0, len(values))
 	for name := range values {
 		names = append(names, name)
 	}
 	sort.Strings(names)
 
-	output := make([]sessionv3Runtime.WorkflowSubscription, 0, len(names))
+	output := make([]workflowsessionRuntime.WorkflowSubscription, 0, len(names))
 	for _, name := range names {
 		value := values[name]
 		if _, found := document.Events[value.Event]; !found {
@@ -97,7 +97,7 @@ func compileWorkflowSubscriptions(
 			)
 		}
 
-		subscription := sessionv3Runtime.WorkflowSubscription{
+		subscription := workflowsessionRuntime.WorkflowSubscription{
 			Name:  name,
 			Event: value.Event,
 		}
@@ -116,7 +116,7 @@ func compileWorkflowSubscriptions(
 			subscription.Filter = &filter
 		}
 		if value.Retention != "" {
-			retention, err := sessionv3Runtime.ParseWorkflowDuration(
+			retention, err := workflowsessionRuntime.ParseWorkflowDuration(
 				value.Retention,
 			)
 			if err != nil {
@@ -137,13 +137,13 @@ func compileWorkflowSubscriptions(
 
 func compileWorkflowEmit(
 	input workflowv1.Emit,
-) (sessionv3Runtime.WorkflowEmit, error) {
+) (workflowsessionRuntime.WorkflowEmit, error) {
 	data, err := compileWorkflowValue(input.Data)
 	if err != nil {
-		return sessionv3Runtime.WorkflowEmit{}, err
+		return workflowsessionRuntime.WorkflowEmit{}, err
 	}
-	output := sessionv3Runtime.WorkflowEmit{
-		Destination: sessionv3Runtime.EmitDestination{
+	output := workflowsessionRuntime.WorkflowEmit{
+		Destination: workflowsessionRuntime.EmitDestination{
 			Channel: input.To.Channel,
 			Event:   input.To.Event,
 		},
@@ -153,14 +153,14 @@ func compileWorkflowEmit(
 	if len(input.Correlation) != 0 {
 		value, err := compileWorkflowValue(input.Correlation)
 		if err != nil {
-			return sessionv3Runtime.WorkflowEmit{}, err
+			return workflowsessionRuntime.WorkflowEmit{}, err
 		}
 		output.Correlation = &value
 	}
 	if len(input.DeduplicationKey) != 0 {
 		value, err := compileWorkflowValue(input.DeduplicationKey)
 		if err != nil {
-			return sessionv3Runtime.WorkflowEmit{}, err
+			return workflowsessionRuntime.WorkflowEmit{}, err
 		}
 		output.DeduplicationKey = &value
 	}
@@ -170,8 +170,8 @@ func compileWorkflowEmit(
 func compileWorkflowRetry(
 	document workflowv1.WorkflowDocument,
 	input workflowv1.Retry,
-) (sessionv3Runtime.RetryPolicy, error) {
-	output := sessionv3Runtime.RetryPolicy{
+) (workflowsessionRuntime.RetryPolicy, error) {
+	output := workflowsessionRuntime.RetryPolicy{
 		MaxAttempts: input.MaxAttempts,
 	}
 	if input.Match != nil {
@@ -180,7 +180,7 @@ func compileWorkflowRetry(
 		for _, category := range input.Match.Categories {
 			value, err := compileWorkflowErrorCategory(category)
 			if err != nil {
-				return sessionv3Runtime.RetryPolicy{}, err
+				return workflowsessionRuntime.RetryPolicy{}, err
 			}
 			output.Match.Categories = append(output.Match.Categories, value)
 		}
@@ -190,7 +190,7 @@ func compileWorkflowRetry(
 				input.Match.Schema,
 			)
 			if err != nil {
-				return sessionv3Runtime.RetryPolicy{}, err
+				return workflowsessionRuntime.RetryPolicy{}, err
 			}
 			output.Match.Schema = schema
 		}
@@ -199,7 +199,7 @@ func compileWorkflowRetry(
 		for _, effect := range input.Match.EffectStates {
 			value, err := compileWorkflowEffectState(effect)
 			if err != nil {
-				return sessionv3Runtime.RetryPolicy{}, err
+				return workflowsessionRuntime.RetryPolicy{}, err
 			}
 			output.Match.EffectStates = append(
 				output.Match.EffectStates,
@@ -208,15 +208,15 @@ func compileWorkflowRetry(
 		}
 	}
 	if input.Backoff != nil {
-		initial, err := sessionv3Runtime.ParseWorkflowDuration(input.Backoff.Initial)
+		initial, err := workflowsessionRuntime.ParseWorkflowDuration(input.Backoff.Initial)
 		if err != nil {
-			return sessionv3Runtime.RetryPolicy{}, err
+			return workflowsessionRuntime.RetryPolicy{}, err
 		}
 		output.Backoff.Initial = initial
 		if input.Backoff.Maximum != "" {
-			maximum, err := sessionv3Runtime.ParseWorkflowDuration(input.Backoff.Maximum)
+			maximum, err := workflowsessionRuntime.ParseWorkflowDuration(input.Backoff.Maximum)
 			if err != nil {
-				return sessionv3Runtime.RetryPolicy{}, err
+				return workflowsessionRuntime.RetryPolicy{}, err
 			}
 			output.Backoff.Maximum = maximum
 		}
@@ -230,11 +230,11 @@ func compileWorkflowRetry(
 		output.Backoff.Initial = defaultRetryBackoffInitial
 	}
 	if input.PerAttemptTimeout != "" {
-		value, err := sessionv3Runtime.ParseWorkflowDuration(
+		value, err := workflowsessionRuntime.ParseWorkflowDuration(
 			input.PerAttemptTimeout,
 		)
 		if err != nil {
-			return sessionv3Runtime.RetryPolicy{}, err
+			return workflowsessionRuntime.RetryPolicy{}, err
 		}
 		output.PerAttemptTimeout = value
 	}
@@ -243,18 +243,18 @@ func compileWorkflowRetry(
 
 func compileWorkflowErrorCategory(
 	value string,
-) (sessionv3Runtime.ErrorCategory, error) {
-	category := sessionv3Runtime.ErrorCategory(value)
+) (workflowsessionRuntime.ErrorCategory, error) {
+	category := workflowsessionRuntime.ErrorCategory(value)
 	switch category {
-	case sessionv3Runtime.ErrorCategoryValidation,
-		sessionv3Runtime.ErrorCategoryRouting,
-		sessionv3Runtime.ErrorCategoryExecution,
-		sessionv3Runtime.ErrorCategoryTransient,
-		sessionv3Runtime.ErrorCategoryTimeout,
-		sessionv3Runtime.ErrorCategoryAuthorization,
-		sessionv3Runtime.ErrorCategoryLimit,
-		sessionv3Runtime.ErrorCategoryCancellation,
-		sessionv3Runtime.ErrorCategoryUncertainty:
+	case workflowsessionRuntime.ErrorCategoryValidation,
+		workflowsessionRuntime.ErrorCategoryRouting,
+		workflowsessionRuntime.ErrorCategoryExecution,
+		workflowsessionRuntime.ErrorCategoryTransient,
+		workflowsessionRuntime.ErrorCategoryTimeout,
+		workflowsessionRuntime.ErrorCategoryAuthorization,
+		workflowsessionRuntime.ErrorCategoryLimit,
+		workflowsessionRuntime.ErrorCategoryCancellation,
+		workflowsessionRuntime.ErrorCategoryUncertainty:
 		return category, nil
 	default:
 		return "", fmt.Errorf("unsupported workflow retry error category %q", value)

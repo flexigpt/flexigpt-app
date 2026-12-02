@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workbinding"
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	"github.com/flexigpt/flexigpt-app/internal/llmtoolsutil"
 	"github.com/flexigpt/llmtools-go/texttool"
@@ -44,9 +44,9 @@ func (applyUnifiedDiffActivityBinding) Version() string {
 	return ApplyUnifiedDiffActivityVersion
 }
 
-func (applyUnifiedDiffActivityBinding) Effect() sessionv3Runtime.EffectContract {
-	return sessionv3Runtime.EffectContract{
-		Kind: sessionv3Runtime.EffectKindNonIdempotent,
+func (applyUnifiedDiffActivityBinding) Effect() workflowsessionRuntime.EffectContract {
+	return workflowsessionRuntime.EffectContract{
+		Kind: workflowsessionRuntime.EffectKindNonIdempotent,
 	}
 }
 
@@ -71,7 +71,7 @@ func (applyUnifiedDiffActivityBinding) Bind(
 	}
 
 	return workbinding.BindResult{
-		SemanticBinding: sessionv3Runtime.SemanticBinding{
+		SemanticBinding: workflowsessionRuntime.SemanticBinding{
 			Version:           applyUnifiedDiffBindingVersion,
 			TargetFingerprint: applyUnifiedDiffBindingFingerprint,
 			BoundAt:           time.Now().UTC(),
@@ -84,7 +84,7 @@ func (applyUnifiedDiffActivityBinding) Execute(
 	ctx context.Context,
 	_ workbinding.Request,
 	private any,
-) (sessionv3Runtime.WorkExecutionResult, error) {
+) (workflowsessionRuntime.WorkExecutionResult, error) {
 	bound, found := private.(boundApplyUnifiedDiff)
 	if !found {
 		return uncertainDiffFailure(
@@ -96,9 +96,9 @@ func (applyUnifiedDiffActivityBinding) Execute(
 
 	result, err := llmtoolsutil.ApplyUnifiedDiff(ctx, bound.Input)
 	if err != nil {
-		var output *sessionv3Runtime.WorkItemOutput
+		var output *workflowsessionRuntime.WorkItemOutput
 		if result != nil {
-			output = &sessionv3Runtime.WorkItemOutput{
+			output = &workflowsessionRuntime.WorkItemOutput{
 				Value: jsonutil.MustCanonicalValue(*result),
 			}
 		}
@@ -116,10 +116,10 @@ func (applyUnifiedDiffActivityBinding) Execute(
 		), nil
 	}
 
-	return sessionv3Runtime.WorkExecutionResult{
-		Output: &sessionv3Runtime.WorkItemOutput{
+	return workflowsessionRuntime.WorkExecutionResult{
+		Output: &workflowsessionRuntime.WorkItemOutput{
 			Value: jsonutil.MustCanonicalValue(*result),
-			Receipt: &sessionv3Runtime.ExternalReceipt{
+			Receipt: &workflowsessionRuntime.ExternalReceipt{
 				System:      applyUnifiedDiffReceiptSystem,
 				Reference:   ApplyUnifiedDiffActivityID,
 				ConfirmedAt: time.Now().UTC(),
@@ -133,8 +133,8 @@ func (applyUnifiedDiffActivityBinding) ResolveWait(
 	_ context.Context,
 	_ workbinding.WaitRequest,
 	_ any,
-) (sessionv3Runtime.WaitResolutionResult, error) {
-	return sessionv3Runtime.WaitResolutionResult{}, errors.New(
+) (workflowsessionRuntime.WaitResolutionResult, error) {
+	return workflowsessionRuntime.WaitResolutionResult{}, errors.New(
 		"apply unified diff does not expose waits",
 	)
 }
@@ -142,18 +142,18 @@ func (applyUnifiedDiffActivityBinding) ResolveWait(
 func uncertainDiffFailure(
 	code string,
 	cause error,
-	output *sessionv3Runtime.WorkItemOutput,
-) sessionv3Runtime.WorkExecutionResult {
+	output *workflowsessionRuntime.WorkItemOutput,
+) workflowsessionRuntime.WorkExecutionResult {
 	message := "binding execution failed"
 	if cause != nil && strings.TrimSpace(cause.Error()) != "" {
 		message = strings.ToLower(cause.Error())
 	}
 
-	return sessionv3Runtime.WorkExecutionResult{
+	return workflowsessionRuntime.WorkExecutionResult{
 		Output: output,
-		Error: &sessionv3Runtime.SanitizedError{
+		Error: &workflowsessionRuntime.SanitizedError{
 			Code:     code,
-			Category: sessionv3Runtime.ErrorCategoryUncertainty,
+			Category: workflowsessionRuntime.ErrorCategoryUncertainty,
 			Message:  message,
 		},
 		Confirmed: false,

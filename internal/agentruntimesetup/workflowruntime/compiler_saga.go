@@ -4,22 +4,22 @@ import (
 	"errors"
 	"fmt"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	workflowv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow/contract/v1"
 )
 
 func compileWorkflowSaga(
 	document workflowv1.WorkflowDocument,
 	input workflowv1.Saga,
-) (sessionv3Runtime.WorkflowSaga, error) {
+) (workflowsessionRuntime.WorkflowSaga, error) {
 	block, err := compileWorkflowBlock(document, input.Do)
 	if err != nil {
-		return sessionv3Runtime.WorkflowSaga{}, err
+		return workflowsessionRuntime.WorkflowSaga{}, err
 	}
 
-	policy := sessionv3Runtime.CompensationErrorPolicyContinue
+	policy := workflowsessionRuntime.CompensationErrorPolicyContinue
 	if input.CompensationErrors != "" {
-		policy = sessionv3Runtime.CompensationErrorPolicy(
+		policy = workflowsessionRuntime.CompensationErrorPolicy(
 			input.CompensationErrors,
 		)
 	}
@@ -28,9 +28,9 @@ func compileWorkflowSaga(
 		concurrency = *input.Concurrency
 	}
 
-	output := sessionv3Runtime.WorkflowSaga{
+	output := workflowsessionRuntime.WorkflowSaga{
 		CompensateOn: make(
-			[]sessionv3Runtime.WorkflowSagaOutcome,
+			[]workflowsessionRuntime.WorkflowSagaOutcome,
 			0,
 			len(input.CompensateOn),
 		),
@@ -39,29 +39,29 @@ func compileWorkflowSaga(
 		Do:                 block,
 	}
 	if len(input.CompensateOn) == 0 {
-		output.CompensateOn = []sessionv3Runtime.WorkflowSagaOutcome{
-			sessionv3Runtime.WorkflowSagaOutcomeFailed,
-			sessionv3Runtime.WorkflowSagaOutcomeCancelled,
+		output.CompensateOn = []workflowsessionRuntime.WorkflowSagaOutcome{
+			workflowsessionRuntime.WorkflowSagaOutcomeFailed,
+			workflowsessionRuntime.WorkflowSagaOutcomeCancelled,
 		}
 	}
 	for _, value := range input.CompensateOn {
 		switch value {
-		case string(sessionv3Runtime.WorkflowSagaOutcomeFailed):
+		case string(workflowsessionRuntime.WorkflowSagaOutcomeFailed):
 			output.CompensateOn = append(
 				output.CompensateOn,
-				sessionv3Runtime.WorkflowSagaOutcomeFailed,
+				workflowsessionRuntime.WorkflowSagaOutcomeFailed,
 			)
-		case string(sessionv3Runtime.WorkflowSagaOutcomeCancelled):
+		case string(workflowsessionRuntime.WorkflowSagaOutcomeCancelled):
 			output.CompensateOn = append(
 				output.CompensateOn,
-				sessionv3Runtime.WorkflowSagaOutcomeCancelled,
+				workflowsessionRuntime.WorkflowSagaOutcomeCancelled,
 			)
 		case "uncertain":
-			return sessionv3Runtime.WorkflowSaga{}, errors.New(
+			return workflowsessionRuntime.WorkflowSaga{}, errors.New(
 				"workflow saga does not compensate uncertain effects before reconciliation",
 			)
 		default:
-			return sessionv3Runtime.WorkflowSaga{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowSaga{}, fmt.Errorf(
 				"workflow saga compensation outcome %q is invalid",
 				value,
 			)

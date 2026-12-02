@@ -10,7 +10,7 @@ import (
 	"sync"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workbinding"
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/contributionruntime"
 	"github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
@@ -23,8 +23,8 @@ import (
 )
 
 const (
-	InterpreterID      = sessionv3Runtime.WorkflowInterpreterID
-	InterpreterVersion = sessionv3Runtime.WorkflowInterpreterVersion
+	InterpreterID      = workflowsessionRuntime.WorkflowInterpreterID
+	InterpreterVersion = workflowsessionRuntime.WorkflowInterpreterVersion
 
 	bindingKindService  = "service"
 	bindingKindActivity = "activity"
@@ -40,7 +40,7 @@ var ErrBindingUnavailable = errors.New("workflow target binding is unavailable")
 type ToolTargetInspector interface {
 	IsProviderManagedWorkflowTool(
 		ctx context.Context,
-		pin sessionv3Runtime.ArtifactPin,
+		pin workflowsessionRuntime.ArtifactPin,
 	) (bool, error)
 }
 
@@ -50,16 +50,16 @@ type ToolTargetInspector interface {
 type WorkflowMCPToolPreparer interface {
 	PrepareWorkflowMCPTool(
 		ctx context.Context,
-		server sessionv3Runtime.ArtifactPin,
+		server workflowsessionRuntime.ArtifactPin,
 		toolName string,
-	) (sessionv3Runtime.WorkflowMCP, error)
+	) (workflowsessionRuntime.WorkflowMCP, error)
 }
 
 // WorkflowInvocationTargetCapabilities describe the current typed Workflow
 // transport that a Model or Agent adapter can bind. These are setup-owned
 // adapter facts, not a Model or Agent domain contract.
 type WorkflowInvocationTargetCapabilities struct {
-	Modes             []sessionv3Runtime.WorkflowCallMode
+	Modes             []workflowsessionRuntime.WorkflowCallMode
 	ContextForms      []string
 	InputPorts        bool
 	OutputPorts       bool
@@ -71,39 +71,39 @@ type WorkflowInvocationTargetCapabilities struct {
 type WorkflowInvocationTargetAdapter interface {
 	AdmitWorkflowModelTarget(
 		ctx context.Context,
-		pin sessionv3Runtime.ArtifactPin,
+		pin workflowsessionRuntime.ArtifactPin,
 	) error
 	AdmitWorkflowAgentTarget(
 		ctx context.Context,
-		pin sessionv3Runtime.ArtifactPin,
+		pin workflowsessionRuntime.ArtifactPin,
 	) error
 	ModelInvocationCapabilities() WorkflowInvocationTargetCapabilities
 	AgentInvocationCapabilities() WorkflowInvocationTargetCapabilities
 	ResolveWorkflowAgentOwnerModel(
 		ctx context.Context,
-		agent sessionv3Runtime.ArtifactPin,
-	) (sessionv3Runtime.ArtifactPin, error)
+		agent workflowsessionRuntime.ArtifactPin,
+	) (workflowsessionRuntime.ArtifactPin, error)
 	PrepareWorkflowModelInvocation(
 		ctx context.Context,
-		model sessionv3Runtime.ArtifactPin,
-	) (sessionv3Runtime.WorkflowPreparedInvocation, error)
+		model workflowsessionRuntime.ArtifactPin,
+	) (workflowsessionRuntime.WorkflowPreparedInvocation, error)
 	PrepareWorkflowAgentInvocation(
 		ctx context.Context,
-		agent sessionv3Runtime.ArtifactPin,
-	) (sessionv3Runtime.WorkflowPreparedInvocation, error)
+		agent workflowsessionRuntime.ArtifactPin,
+	) (workflowsessionRuntime.WorkflowPreparedInvocation, error)
 }
 
 type WorkflowCallInvocationTargetAdapter interface {
 	PrepareWorkflowModelCallInvocation(
 		ctx context.Context,
-		model sessionv3Runtime.ArtifactPin,
-		defaults *sessionv3Runtime.SessionDefaultsOverride,
-	) (sessionv3Runtime.WorkflowPreparedInvocation, error)
+		model workflowsessionRuntime.ArtifactPin,
+		defaults *workflowsessionRuntime.SessionDefaultsOverride,
+	) (workflowsessionRuntime.WorkflowPreparedInvocation, error)
 	PrepareWorkflowAgentCallInvocation(
 		ctx context.Context,
-		agent sessionv3Runtime.ArtifactPin,
-		defaults *sessionv3Runtime.SessionDefaultsOverride,
-	) (sessionv3Runtime.WorkflowPreparedInvocation, error)
+		agent workflowsessionRuntime.ArtifactPin,
+		defaults *workflowsessionRuntime.SessionDefaultsOverride,
+	) (workflowsessionRuntime.WorkflowPreparedInvocation, error)
 }
 
 // Registered binding contracts are runtime-neutral. They are aliases here so
@@ -255,16 +255,16 @@ func NewAdmission(
 // PreparationRequest is the setup-owned request for one input-bound Workflow
 // ProgramSnapshot. Session Runtime never receives this selection request.
 type PreparationRequest struct {
-	Workflow           sessionv3Runtime.ArtifactSelection
+	Workflow           workflowsessionRuntime.ArtifactSelection
 	Input              jsonutil.CanonicalValue
-	InvocationDefaults *sessionv3Runtime.SessionDefaults
+	InvocationDefaults *workflowsessionRuntime.SessionDefaults
 }
 
 // TriggerPreparationRequest is the setup-owned request for one input-unbound
 // trigger ProgramSnapshot.
 type TriggerPreparationRequest struct {
-	Workflow           sessionv3Runtime.ArtifactSelection
-	InvocationDefaults *sessionv3Runtime.SessionDefaults
+	Workflow           workflowsessionRuntime.ArtifactSelection
+	InvocationDefaults *workflowsessionRuntime.SessionDefaults
 }
 
 // PrepareWorkflow resolves the static plan, acquires current pins, validates
@@ -273,11 +273,11 @@ type TriggerPreparationRequest struct {
 func (a *Admission) PrepareWorkflow(
 	ctx context.Context,
 	request PreparationRequest,
-) (sessionv3Runtime.ProgramSnapshot, error) {
+) (workflowsessionRuntime.ProgramSnapshot, error) {
 	if request.Workflow.RootID == "" ||
 		request.Workflow.ArtifactID == "" ||
 		!request.Input.Valid() {
-		return sessionv3Runtime.ProgramSnapshot{}, errors.New(
+		return workflowsessionRuntime.ProgramSnapshot{}, errors.New(
 			"invalid workflow preparation request",
 		)
 	}
@@ -295,7 +295,7 @@ func (a *Admission) PrepareWorkflow(
 		request.InvocationDefaults,
 	)
 	if err != nil {
-		return sessionv3Runtime.ProgramSnapshot{}, err
+		return workflowsessionRuntime.ProgramSnapshot{}, err
 	}
 	return result.Program, nil
 }
@@ -305,7 +305,7 @@ func (a *Admission) PrepareWorkflow(
 func (a *Admission) PrepareWorkflowTriggers(
 	ctx context.Context,
 	request TriggerPreparationRequest,
-) (sessionv3Runtime.ProgramSnapshot, error) {
+) (workflowsessionRuntime.ProgramSnapshot, error) {
 	return a.prepareWorkflowTriggers(
 		ctx,
 		request.Workflow,
@@ -315,12 +315,12 @@ func (a *Admission) PrepareWorkflowTriggers(
 
 func (a *Admission) AdmitWorkflow(
 	ctx context.Context,
-	request sessionv3Runtime.WorkflowAdmissionRequest,
-) (sessionv3Runtime.WorkflowAdmissionResult, error) {
+	request workflowsessionRuntime.WorkflowAdmissionRequest,
+) (workflowsessionRuntime.WorkflowAdmissionResult, error) {
 	if request.Workflow.RootID == "" ||
 		request.Workflow.ArtifactID == "" ||
 		!request.Input.Valid() {
-		return sessionv3Runtime.WorkflowAdmissionResult{}, errors.New(
+		return workflowsessionRuntime.WorkflowAdmissionResult{}, errors.New(
 			"invalid workflow admission request",
 		)
 	}
@@ -331,7 +331,7 @@ func (a *Admission) AdmitWorkflow(
 			Input:    request.Input,
 		},
 	)
-	return sessionv3Runtime.WorkflowAdmissionResult{Program: program}, err
+	return workflowsessionRuntime.WorkflowAdmissionResult{Program: program}, err
 }
 
 // VerifyArtifactPin is the setup-owned current Artifact verification boundary
@@ -339,7 +339,7 @@ func (a *Admission) AdmitWorkflow(
 // the narrow setup interface and never imports Artifact Store packages.
 func (a *Admission) VerifyArtifactPin(
 	ctx context.Context,
-	pin sessionv3Runtime.ArtifactPin,
+	pin workflowsessionRuntime.ArtifactPin,
 ) error {
 	return contributionruntime.VerifyArtifactPin(ctx, a.artifacts, pin)
 }
@@ -349,11 +349,11 @@ func (a *Admission) VerifyArtifactPin(
 // when a durable occurrence is accepted.
 func (a *Admission) prepareWorkflowTriggers(
 	ctx context.Context,
-	selection sessionv3Runtime.ArtifactSelection,
-	defaults *sessionv3Runtime.SessionDefaults,
-) (sessionv3Runtime.ProgramSnapshot, error) {
+	selection workflowsessionRuntime.ArtifactSelection,
+	defaults *workflowsessionRuntime.SessionDefaults,
+) (workflowsessionRuntime.ProgramSnapshot, error) {
 	if selection.RootID == "" || selection.ArtifactID == "" {
-		return sessionv3Runtime.ProgramSnapshot{}, errors.New(
+		return workflowsessionRuntime.ProgramSnapshot{}, errors.New(
 			"invalid workflow trigger registration request",
 		)
 	}
@@ -371,15 +371,15 @@ func (a *Admission) prepareWorkflowTriggers(
 		defaults,
 	)
 	if err != nil {
-		return sessionv3Runtime.ProgramSnapshot{}, err
+		return workflowsessionRuntime.ProgramSnapshot{}, err
 	}
 
-	program, err := jsonutil.DecodeCanonicalValue[sessionv3Runtime.WorkflowProgram](result.Program.Payload)
+	program, err := jsonutil.DecodeCanonicalValue[workflowsessionRuntime.WorkflowProgram](result.Program.Payload)
 	if err != nil {
-		return sessionv3Runtime.ProgramSnapshot{}, err
+		return workflowsessionRuntime.ProgramSnapshot{}, err
 	}
 	if len(program.Triggers) == 0 {
-		return sessionv3Runtime.ProgramSnapshot{}, errors.New(
+		return workflowsessionRuntime.ProgramSnapshot{}, errors.New(
 			"workflow declares no triggers",
 		)
 	}
@@ -504,24 +504,24 @@ func (c *workflowAdmissionClosure) workflow(
 func (a *Admission) admitRoot(
 	ctx context.Context,
 	ref artifactModel.ArtifactRef,
-	selection sessionv3Runtime.ArtifactSelection,
+	selection workflowsessionRuntime.ArtifactSelection,
 	input jsonutil.CanonicalValue,
 	inputBound bool,
-	defaults *sessionv3Runtime.SessionDefaults,
-) (sessionv3Runtime.WorkflowAdmissionResult, error) {
+	defaults *workflowsessionRuntime.SessionDefaults,
+) (workflowsessionRuntime.WorkflowAdmissionResult, error) {
 	plan, err := a.workflows.ResolvePlan(ctx, ref)
 	if err != nil {
-		return sessionv3Runtime.WorkflowAdmissionResult{}, err
+		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
 	}
 	if !plan.CompositionComplete {
-		return sessionv3Runtime.WorkflowAdmissionResult{}, fmt.Errorf(
+		return workflowsessionRuntime.WorkflowAdmissionResult{}, fmt.Errorf(
 			"%w: unresolved required workflow capability",
 			ErrBindingUnavailable,
 		)
 	}
 	closure, root, err := workflowAdmissionClosureFromPlan(plan)
 	if err != nil {
-		return sessionv3Runtime.WorkflowAdmissionResult{}, err
+		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
 	}
 
 	return a.admitPlanned(
@@ -539,38 +539,38 @@ func (a *Admission) admitRoot(
 func (a *Admission) admitPlanned(
 	ctx context.Context,
 	plan workflowAdmissionPlan,
-	selection sessionv3Runtime.ArtifactSelection,
+	selection workflowsessionRuntime.ArtifactSelection,
 	input jsonutil.CanonicalValue,
 	closure *workflowAdmissionClosure,
 	inputBound bool,
-	defaults *sessionv3Runtime.SessionDefaults,
-	inheritedOwnerModel *sessionv3Runtime.ArtifactPin,
-) (sessionv3Runtime.WorkflowAdmissionResult, error) {
+	defaults *workflowsessionRuntime.SessionDefaults,
+	inheritedOwnerModel *workflowsessionRuntime.ArtifactPin,
+) (workflowsessionRuntime.WorkflowAdmissionResult, error) {
 	if selection.RootID != string(plan.artifact.RootID) ||
 		selection.ArtifactID != string(plan.artifact.ArtifactID) {
-		return sessionv3Runtime.WorkflowAdmissionResult{}, errors.New(
+		return workflowsessionRuntime.WorkflowAdmissionResult{}, errors.New(
 			"selected workflow differs from the static artifact closure",
 		)
 	}
 	if selection.ExpectedRevision != 0 &&
 		selection.ExpectedRevision != plan.revision {
-		return sessionv3Runtime.WorkflowAdmissionResult{}, errors.New(
+		return workflowsessionRuntime.WorkflowAdmissionResult{}, errors.New(
 			"selected workflow revision changed",
 		)
 	}
 	if selection.ExpectedDigest != "" &&
 		selection.ExpectedDigest != string(plan.definitionDigest) {
-		return sessionv3Runtime.WorkflowAdmissionResult{}, errors.New(
+		return workflowsessionRuntime.WorkflowAdmissionResult{}, errors.New(
 			"selected workflow definition changed",
 		)
 	}
 
 	pin, err := a.pinClosureArtifact(ctx, closure, plan.artifact)
 	if err != nil {
-		return sessionv3Runtime.WorkflowAdmissionResult{}, err
+		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
 	}
 
-	var program sessionv3Runtime.WorkflowProgram
+	var program workflowsessionRuntime.WorkflowProgram
 	if inputBound {
 		program, err = compileWorkflowProgram(
 			plan.facts.Document,
@@ -584,7 +584,7 @@ func (a *Admission) admitPlanned(
 		)
 	}
 	if err != nil {
-		return sessionv3Runtime.WorkflowAdmissionResult{}, err
+		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
 	}
 
 	ownerModel := inheritedOwnerModel
@@ -599,7 +599,7 @@ func (a *Admission) admitPlanned(
 		closure,
 	)
 	if err != nil {
-		return sessionv3Runtime.WorkflowAdmissionResult{}, err
+		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
 	}
 	program.Requirements = requirements
 	if err := a.bindCallableTargets(
@@ -610,7 +610,7 @@ func (a *Admission) admitPlanned(
 		defaults,
 		&ownerModel,
 	); err != nil {
-		return sessionv3Runtime.WorkflowAdmissionResult{}, err
+		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
 	}
 
 	if err := prepareWorkflowLLMInvocations(
@@ -619,26 +619,26 @@ func (a *Admission) admitPlanned(
 		plan.facts.Inventory,
 		&program,
 	); err != nil {
-		return sessionv3Runtime.WorkflowAdmissionResult{}, err
+		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
 	}
 	if err := validatePreparedTargetTransport(
 		plan.facts.Inventory,
 		&program,
 	); err != nil {
-		return sessionv3Runtime.WorkflowAdmissionResult{}, err
+		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
 	}
 
 	if err := program.Validate(); err != nil {
-		return sessionv3Runtime.WorkflowAdmissionResult{}, err
+		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
 	}
 	if inputBound {
 		if err := program.ValidateInput(); err != nil {
-			return sessionv3Runtime.WorkflowAdmissionResult{}, err
+			return workflowsessionRuntime.WorkflowAdmissionResult{}, err
 		}
 	}
 
-	return sessionv3Runtime.WorkflowAdmissionResult{
-		Program: sessionv3Runtime.ProgramSnapshot{
+	return workflowsessionRuntime.WorkflowAdmissionResult{
+		Program: workflowsessionRuntime.ProgramSnapshot{
 			InterpreterID:      InterpreterID,
 			InterpreterVersion: InterpreterVersion,
 			Artifact:           &pin,
@@ -651,10 +651,10 @@ func (a *Admission) admitPlanned(
 func (a *Admission) bindCallableTargets(
 	ctx context.Context,
 	plan workflowAdmissionPlan,
-	program *sessionv3Runtime.WorkflowProgram,
+	program *workflowsessionRuntime.WorkflowProgram,
 	closure *workflowAdmissionClosure,
-	defaults *sessionv3Runtime.SessionDefaults,
-	ownerModel **sessionv3Runtime.ArtifactPin,
+	defaults *workflowsessionRuntime.SessionDefaults,
+	ownerModel **workflowsessionRuntime.ArtifactPin,
 ) error {
 	if program == nil {
 		return errors.New("workflow program is unavailable")
@@ -700,8 +700,8 @@ func (a *Admission) prepareRequirements(
 	ctx context.Context,
 	plan workflowAdmissionPlan,
 	closure *workflowAdmissionClosure,
-) ([]sessionv3Runtime.WorkflowRequirementFact, error) {
-	output := make([]sessionv3Runtime.WorkflowRequirementFact, 0, len(plan.facts.Inventory.Requirements))
+) ([]workflowsessionRuntime.WorkflowRequirementFact, error) {
+	output := make([]workflowsessionRuntime.WorkflowRequirementFact, 0, len(plan.facts.Inventory.Requirements))
 	for _, requirement := range plan.facts.Inventory.Requirements {
 		fact, err := a.prepareRequirement(
 			ctx,
@@ -721,23 +721,23 @@ func (a *Admission) bindTarget(
 	document workflowv1.WorkflowDocument,
 	targetPlan workflowAPI.TargetPlan,
 	closure *workflowAdmissionClosure,
-	defaults *sessionv3Runtime.SessionDefaults,
-	ownerModel **sessionv3Runtime.ArtifactPin,
-) (sessionv3Runtime.WorkflowTarget, error) {
+	defaults *workflowsessionRuntime.SessionDefaults,
+	ownerModel **workflowsessionRuntime.ArtifactPin,
+) (workflowsessionRuntime.WorkflowTarget, error) {
 	target := targetPlan.Target
 
 	switch target.Kind {
 	case workflowv1.TargetService:
 		value, found := a.bindings.Service(target.Ref)
 		if !found {
-			return sessionv3Runtime.WorkflowTarget{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
 				"%w: service %q",
 				ErrBindingUnavailable,
 				target.Ref,
 			)
 		}
-		bound := sessionv3Runtime.WorkflowTarget{
-			Kind:           sessionv3Runtime.WorkflowTargetService,
+		bound := workflowsessionRuntime.WorkflowTarget{
+			Kind:           workflowsessionRuntime.WorkflowTargetService,
 			ServiceID:      value.ID(),
 			BindingVersion: value.Version(),
 			Effect:         value.Effect(),
@@ -747,14 +747,14 @@ func (a *Admission) bindTarget(
 	case workflowv1.TargetActivity:
 		value, found := a.bindings.Activity(target.Ref)
 		if !found {
-			return sessionv3Runtime.WorkflowTarget{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
 				"%w: activity %q",
 				ErrBindingUnavailable,
 				target.Ref,
 			)
 		}
-		bound := sessionv3Runtime.WorkflowTarget{
-			Kind:           sessionv3Runtime.WorkflowTargetActivity,
+		bound := workflowsessionRuntime.WorkflowTarget{
+			Kind:           workflowsessionRuntime.WorkflowTargetActivity,
 			ActivityID:     value.ID(),
 			BindingVersion: value.Version(),
 			Effect:         value.Effect(),
@@ -767,15 +767,15 @@ func (a *Admission) bindTarget(
 			"tool target",
 		)
 		if err != nil {
-			return sessionv3Runtime.WorkflowTarget{}, err
+			return workflowsessionRuntime.WorkflowTarget{}, err
 		}
 		pin, err := a.pinClosureArtifact(ctx, closure, ref)
 		if err != nil {
-			return sessionv3Runtime.WorkflowTarget{}, err
+			return workflowsessionRuntime.WorkflowTarget{}, err
 		}
 		if target.Server != nil {
 			if a.mcpTools == nil {
-				return sessionv3Runtime.WorkflowTarget{}, ErrBindingUnavailable
+				return workflowsessionRuntime.WorkflowTarget{}, ErrBindingUnavailable
 			}
 			prepared, prepareErr := a.mcpTools.PrepareWorkflowMCPTool(
 				ctx,
@@ -783,16 +783,16 @@ func (a *Admission) bindTarget(
 				target.Ref,
 			)
 			if prepareErr != nil {
-				return sessionv3Runtime.WorkflowTarget{}, prepareErr
+				return workflowsessionRuntime.WorkflowTarget{}, prepareErr
 			}
 			return finalizeWorkflowTarget(
 				document,
 				target,
-				sessionv3Runtime.WorkflowTarget{
-					Kind: sessionv3Runtime.WorkflowTargetMCPTool,
+				workflowsessionRuntime.WorkflowTarget{
+					Kind: workflowsessionRuntime.WorkflowTargetMCPTool,
 					MCP:  &prepared,
-					Effect: sessionv3Runtime.EffectContract{
-						Kind: sessionv3Runtime.EffectKindNonIdempotent,
+					Effect: workflowsessionRuntime.EffectContract{
+						Kind: workflowsessionRuntime.EffectKindNonIdempotent,
 					},
 				},
 			)
@@ -803,19 +803,19 @@ func (a *Admission) bindTarget(
 			pin,
 		)
 		if inspectErr != nil {
-			return sessionv3Runtime.WorkflowTarget{}, inspectErr
+			return workflowsessionRuntime.WorkflowTarget{}, inspectErr
 		}
 		if providerManaged {
 			planner, found := a.tools.(ProviderManagedWorkflowToolPlanner)
 			if !found {
-				return sessionv3Runtime.WorkflowTarget{}, fmt.Errorf(
+				return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
 					"%w: provider-managed tool target %q has no typed model planner",
 					ErrBindingUnavailable,
 					target.Ref,
 				)
 			}
 			if ownerModel == nil {
-				return sessionv3Runtime.WorkflowTarget{}, fmt.Errorf(
+				return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
 					"%w: provider-managed tool target %q requires a prepared model selection",
 					ErrBindingUnavailable,
 					target.Ref,
@@ -827,12 +827,12 @@ func (a *Admission) bindTarget(
 					defaults,
 				)
 				if ownerErr != nil {
-					return sessionv3Runtime.WorkflowTarget{}, ownerErr
+					return workflowsessionRuntime.WorkflowTarget{}, ownerErr
 				}
 				*ownerModel = selectedOwner
 			}
 			if *ownerModel == nil {
-				return sessionv3Runtime.WorkflowTarget{}, fmt.Errorf(
+				return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
 					"%w: provider-managed tool target %q requires a prepared model selection",
 					ErrBindingUnavailable,
 					target.Ref,
@@ -840,16 +840,16 @@ func (a *Admission) bindTarget(
 			}
 			choice, prepareErr := planner.PrepareProviderManagedWorkflowTool(ctx, pin)
 			if prepareErr != nil {
-				return sessionv3Runtime.WorkflowTarget{}, prepareErr
+				return workflowsessionRuntime.WorkflowTarget{}, prepareErr
 			}
-			return finalizeWorkflowTarget(document, target, sessionv3Runtime.WorkflowTarget{
-				Kind: sessionv3Runtime.WorkflowTargetProviderTool,
-				ProviderTool: &sessionv3Runtime.ProviderManagedToolTarget{
+			return finalizeWorkflowTarget(document, target, workflowsessionRuntime.WorkflowTarget{
+				Kind: workflowsessionRuntime.WorkflowTargetProviderTool,
+				ProviderTool: &workflowsessionRuntime.ProviderManagedToolTarget{
 					OwnerModel: **ownerModel,
 					Choice:     choice,
 				},
-				Effect: sessionv3Runtime.EffectContract{
-					Kind: sessionv3Runtime.EffectKindRead,
+				Effect: workflowsessionRuntime.EffectContract{
+					Kind: workflowsessionRuntime.EffectKindRead,
 				},
 			})
 		}
@@ -857,12 +857,12 @@ func (a *Admission) bindTarget(
 		return finalizeWorkflowTarget(
 			document,
 			target,
-			sessionv3Runtime.WorkflowTarget{
-				Kind:     sessionv3Runtime.WorkflowTargetTool,
+			workflowsessionRuntime.WorkflowTarget{
+				Kind:     workflowsessionRuntime.WorkflowTargetTool,
 				Artifact: &pin,
 				ToolName: target.Ref,
-				Effect: sessionv3Runtime.EffectContract{
-					Kind: sessionv3Runtime.EffectKindNonIdempotent,
+				Effect: workflowsessionRuntime.EffectContract{
+					Kind: workflowsessionRuntime.EffectKindNonIdempotent,
 				},
 			},
 		)
@@ -873,18 +873,18 @@ func (a *Admission) bindTarget(
 			"nested workflow target",
 		)
 		if err != nil {
-			return sessionv3Runtime.WorkflowTarget{}, err
+			return workflowsessionRuntime.WorkflowTarget{}, err
 		}
 		nestedPlan, found := closure.workflow(ref)
 		if !found {
-			return sessionv3Runtime.WorkflowTarget{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
 				"%w: nested workflow %q is absent from the static artifact closure",
 				ErrBindingUnavailable,
 				target.Ref,
 			)
 		}
 
-		var inheritedOwner *sessionv3Runtime.ArtifactPin
+		var inheritedOwner *workflowsessionRuntime.ArtifactPin
 		if ownerModel != nil && *ownerModel != nil {
 			value := **ownerModel
 			inheritedOwner = &value
@@ -900,20 +900,20 @@ func (a *Admission) bindTarget(
 			inheritedOwner,
 		)
 		if err != nil {
-			return sessionv3Runtime.WorkflowTarget{}, err
+			return workflowsessionRuntime.WorkflowTarget{}, err
 		}
 
-		return finalizeWorkflowTarget(document, target, sessionv3Runtime.WorkflowTarget{
-			Kind:          sessionv3Runtime.WorkflowTargetWorkflow,
+		return finalizeWorkflowTarget(document, target, workflowsessionRuntime.WorkflowTarget{
+			Kind:          workflowsessionRuntime.WorkflowTargetWorkflow,
 			NestedProgram: &nested.Program,
-			Effect: sessionv3Runtime.EffectContract{
-				Kind: sessionv3Runtime.EffectKindRead,
+			Effect: workflowsessionRuntime.EffectContract{
+				Kind: workflowsessionRuntime.EffectKindRead,
 			},
 		})
 
 	case workflowv1.TargetAgent:
 		if a.invocations == nil {
-			return sessionv3Runtime.WorkflowTarget{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
 				"%w: workflow agent target %q requires a typed workflow invocation adapter",
 				ErrBindingUnavailable,
 				target.Ref,
@@ -921,28 +921,28 @@ func (a *Admission) bindTarget(
 		}
 		pin, err := a.pinInvocationTarget(ctx, targetPlan, closure)
 		if err != nil {
-			return sessionv3Runtime.WorkflowTarget{}, err
+			return workflowsessionRuntime.WorkflowTarget{}, err
 		}
 		if err := a.invocations.AdmitWorkflowAgentTarget(ctx, pin); err != nil {
-			return sessionv3Runtime.WorkflowTarget{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
 				"%w: workflow agent target %q: %w",
 				ErrBindingUnavailable,
 				target.Ref,
 				err,
 			)
 		}
-		return finalizeWorkflowTarget(document, target, sessionv3Runtime.WorkflowTarget{
-			Kind:     sessionv3Runtime.WorkflowTargetAgent,
+		return finalizeWorkflowTarget(document, target, workflowsessionRuntime.WorkflowTarget{
+			Kind:     workflowsessionRuntime.WorkflowTargetAgent,
 			Artifact: &pin,
-			Effect: sessionv3Runtime.EffectContract{
-				Kind: sessionv3Runtime.EffectKindRead,
+			Effect: workflowsessionRuntime.EffectContract{
+				Kind: workflowsessionRuntime.EffectKindRead,
 			},
 			DeclarationPath: targetPlan.Path,
 		})
 
 	case workflowv1.TargetModel:
 		if a.invocations == nil {
-			return sessionv3Runtime.WorkflowTarget{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
 				"%w: workflow model target %q requires a typed workflow invocation adapter",
 				ErrBindingUnavailable,
 				target.Ref,
@@ -950,28 +950,28 @@ func (a *Admission) bindTarget(
 		}
 		pin, err := a.pinInvocationTarget(ctx, targetPlan, closure)
 		if err != nil {
-			return sessionv3Runtime.WorkflowTarget{}, err
+			return workflowsessionRuntime.WorkflowTarget{}, err
 		}
 		if err := a.invocations.AdmitWorkflowModelTarget(ctx, pin); err != nil {
-			return sessionv3Runtime.WorkflowTarget{}, fmt.Errorf(
+			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
 				"%w: workflow model target %q: %w",
 				ErrBindingUnavailable,
 				target.Ref,
 				err,
 			)
 		}
-		return finalizeWorkflowTarget(document, target, sessionv3Runtime.WorkflowTarget{
-			Kind:     sessionv3Runtime.WorkflowTargetModel,
+		return finalizeWorkflowTarget(document, target, workflowsessionRuntime.WorkflowTarget{
+			Kind:     workflowsessionRuntime.WorkflowTargetModel,
 			Artifact: &pin,
-			Effect: sessionv3Runtime.EffectContract{
-				Kind: sessionv3Runtime.EffectKindRead,
+			Effect: workflowsessionRuntime.EffectContract{
+				Kind: workflowsessionRuntime.EffectKindRead,
 			},
 			DeclarationPath: targetPlan.Path,
 		},
 		)
 
 	default:
-		return sessionv3Runtime.WorkflowTarget{}, fmt.Errorf(
+		return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
 			"unsupported workflow target kind %q",
 			target.Kind,
 		)
@@ -982,21 +982,21 @@ func (a *Admission) pinInvocationTarget(
 	ctx context.Context,
 	target workflowAPI.TargetPlan,
 	closure *workflowAdmissionClosure,
-) (sessionv3Runtime.ArtifactPin, error) {
+) (workflowsessionRuntime.ArtifactPin, error) {
 	ref, err := requireWorkflowTargetArtifactRef(
 		target,
 		"workflow invocation target",
 	)
 	if err != nil {
-		return sessionv3Runtime.ArtifactPin{}, err
+		return workflowsessionRuntime.ArtifactPin{}, err
 	}
 	return a.pinClosureArtifact(ctx, closure, ref)
 }
 
 func workflowSelectionForAdmissionPlan(
 	plan workflowAdmissionPlan,
-) sessionv3Runtime.ArtifactSelection {
-	return sessionv3Runtime.ArtifactSelection{
+) workflowsessionRuntime.ArtifactSelection {
+	return workflowsessionRuntime.ArtifactSelection{
 		RootID:           string(plan.artifact.RootID),
 		ArtifactID:       string(plan.artifact.ArtifactID),
 		ExpectedRevision: plan.revision,
@@ -1045,21 +1045,21 @@ func workflowTargetArtifactRef(
 func finalizeWorkflowTarget(
 	document workflowv1.WorkflowDocument,
 	source workflowv1.Target,
-	target sessionv3Runtime.WorkflowTarget,
-) (sessionv3Runtime.WorkflowTarget, error) {
+	target workflowsessionRuntime.WorkflowTarget,
+) (workflowsessionRuntime.WorkflowTarget, error) {
 	contract, err := compileWorkflowCallableInterface(
 		document,
 		source.Interface,
 	)
 	if err != nil {
-		return sessionv3Runtime.WorkflowTarget{}, err
+		return workflowsessionRuntime.WorkflowTarget{}, err
 	}
 	target.Contract = contract
 	target.DeclarationPath = ""
 
 	if source.Interface != nil &&
 		source.Interface.Effect != nil &&
-		(source.Interface.Effect.Kind == string(sessionv3Runtime.EffectKindKeyed) ||
+		(source.Interface.Effect.Kind == string(workflowsessionRuntime.EffectKindKeyed) ||
 			source.Interface.Effect.Keyed) {
 		target.KeyedCapable = true
 	}
@@ -1067,16 +1067,16 @@ func finalizeWorkflowTarget(
 	if source.Interface != nil && source.Interface.Effect != nil {
 		requested, err := compileWorkflowEffect(source.Interface.Effect)
 		if err != nil {
-			return sessionv3Runtime.WorkflowTarget{}, err
+			return workflowsessionRuntime.WorkflowTarget{}, err
 		}
 		if target.Effect.Kind != "" && target.Effect.Kind != requested.Kind {
 			// A declaration can impose a more restrictive retry classification,
 			// but cannot assert safety that the current binding does not supply.
-			stricter := requested.Kind == sessionv3Runtime.EffectKindNonIdempotent ||
-				(target.Effect.Kind == sessionv3Runtime.EffectKindRead &&
-					requested.Kind == sessionv3Runtime.EffectKindIdempotent)
+			stricter := requested.Kind == workflowsessionRuntime.EffectKindNonIdempotent ||
+				(target.Effect.Kind == workflowsessionRuntime.EffectKindRead &&
+					requested.Kind == workflowsessionRuntime.EffectKindIdempotent)
 			if !stricter {
-				return sessionv3Runtime.WorkflowTarget{}, fmt.Errorf(
+				return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
 					"%w: declared effect %q exceeds binding guarantee %q",
 					ErrBindingUnavailable,
 					requested.Kind,
@@ -1086,7 +1086,7 @@ func finalizeWorkflowTarget(
 		}
 		target.Effect = requested
 		if target.KeyedCapable {
-			target.Effect.Kind = sessionv3Runtime.EffectKindNonIdempotent
+			target.Effect.Kind = workflowsessionRuntime.EffectKindNonIdempotent
 			target.Effect.IdempotencyKey = ""
 			target.Effect.KeyedNative = false
 		}
@@ -1099,11 +1099,11 @@ func finalizeWorkflowTarget(
 		}
 		target.Effect, err = compileWorkflowEffect(sourceEffect)
 		if err != nil {
-			return sessionv3Runtime.WorkflowTarget{}, err
+			return workflowsessionRuntime.WorkflowTarget{}, err
 		}
 	}
 	if target.KeyedCapable {
-		target.Effect.Kind = sessionv3Runtime.EffectKindNonIdempotent
+		target.Effect.Kind = workflowsessionRuntime.EffectKindNonIdempotent
 		target.Effect.IdempotencyKey = ""
 		target.Effect.KeyedNative = false
 	}
@@ -1114,10 +1114,10 @@ func (a *Admission) pinClosureArtifact(
 	ctx context.Context,
 	closure *workflowAdmissionClosure,
 	ref artifactModel.ArtifactRef,
-) (sessionv3Runtime.ArtifactPin, error) {
+) (workflowsessionRuntime.ArtifactPin, error) {
 	expected, found := closure.artifact(ref)
 	if !found {
-		return sessionv3Runtime.ArtifactPin{}, fmt.Errorf(
+		return workflowsessionRuntime.ArtifactPin{}, fmt.Errorf(
 			"%w: artifact %q is absent from the static workflow closure",
 			ErrBindingUnavailable,
 			ref.ArtifactID,
@@ -1126,11 +1126,11 @@ func (a *Admission) pinClosureArtifact(
 
 	pin, err := a.pinArtifact(ctx, ref)
 	if err != nil {
-		return sessionv3Runtime.ArtifactPin{}, err
+		return workflowsessionRuntime.ArtifactPin{}, err
 	}
 	if pin.Revision != expected.revision ||
 		pin.Digest != string(expected.definitionDigest) {
-		return sessionv3Runtime.ArtifactPin{}, errors.New(
+		return workflowsessionRuntime.ArtifactPin{}, errors.New(
 			"workflow artifact closure changed since planning",
 		)
 	}
@@ -1140,6 +1140,6 @@ func (a *Admission) pinClosureArtifact(
 func (a *Admission) pinArtifact(
 	ctx context.Context,
 	ref artifactModel.ArtifactRef,
-) (sessionv3Runtime.ArtifactPin, error) {
+) (workflowsessionRuntime.ArtifactPin, error) {
 	return contributionruntime.PinArtifactRef(ctx, a.artifacts, ref)
 }

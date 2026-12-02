@@ -4,7 +4,7 @@ import (
 	"errors"
 	"strings"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -22,7 +22,7 @@ const (
 // semantic values are consumed directly from captured facts.
 func (b *Binder) applyPreparedContributionPlan(
 	plan *llmExecutionPlan,
-	value sessionv3Runtime.PreparedContributionPlan,
+	value workflowsessionRuntime.PreparedContributionPlan,
 ) error {
 	if plan == nil {
 		return errors.New("prepared contribution plan is unavailable")
@@ -32,7 +32,7 @@ func (b *Binder) applyPreparedContributionPlan(
 	}
 
 	modelSelectedFromPreparedPlan := false
-	modelOwner := sessionv3Runtime.ConfigurationOwner("")
+	modelOwner := workflowsessionRuntime.ConfigurationOwner("")
 	if value.Model != nil {
 		selection := value.Model.Selection()
 		if plan.model == nil {
@@ -40,9 +40,9 @@ func (b *Binder) applyPreparedContributionPlan(
 			plan.defaults.Model = &selection
 			modelSelectedFromPreparedPlan = true
 			for _, order := range value.ContributionOrder {
-				if order.Kind == sessionv3Runtime.PreparedContributionKindModel &&
-					order.Key == sessionv3Runtime.PreparedContributionKey(
-						sessionv3Runtime.PreparedContributionKindModel,
+				if order.Kind == workflowsessionRuntime.PreparedContributionKindModel &&
+					order.Key == workflowsessionRuntime.PreparedContributionKey(
+						workflowsessionRuntime.PreparedContributionKindModel,
 						*value.Model,
 					) {
 					modelOwner = order.Owner
@@ -69,7 +69,7 @@ func (b *Binder) applyPreparedContributionPlan(
 		}
 	}
 	if modelSelectedFromPreparedPlan &&
-		modelOwner == sessionv3Runtime.ConfigurationOwnerAgent {
+		modelOwner == workflowsessionRuntime.ConfigurationOwnerAgent {
 		plan.agentModelIncludeSystemPrompt = cloneBool(value.IncludeModelSystemPrompt)
 	}
 
@@ -85,31 +85,31 @@ func (b *Binder) applyPreparedContributionPlan(
 		return errors.New("prepared contribution plan has no contribution order")
 	}
 
-	texts := make(map[string]sessionv3Runtime.WorkflowPreparedText, len(value.Texts))
+	texts := make(map[string]workflowsessionRuntime.WorkflowPreparedText, len(value.Texts))
 	for _, prepared := range value.Texts {
-		texts[sessionv3Runtime.PreparedContributionKey(
-			sessionv3Runtime.PreparedContributionKindText,
+		texts[workflowsessionRuntime.PreparedContributionKey(
+			workflowsessionRuntime.PreparedContributionKindText,
 			prepared.Artifact,
 		)] = prepared
 	}
-	tools := make(map[string]sessionv3Runtime.WorkflowPreparedTool, len(value.Tools))
+	tools := make(map[string]workflowsessionRuntime.WorkflowPreparedTool, len(value.Tools))
 	for _, prepared := range value.Tools {
-		tools[sessionv3Runtime.PreparedContributionKey(
-			sessionv3Runtime.PreparedContributionKindTool,
+		tools[workflowsessionRuntime.PreparedContributionKey(
+			workflowsessionRuntime.PreparedContributionKindTool,
 			prepared.Artifact,
 		)] = prepared
 	}
-	skills := make(map[string]sessionv3Runtime.WorkflowPreparedSkill, len(value.Skills))
+	skills := make(map[string]workflowsessionRuntime.WorkflowPreparedSkill, len(value.Skills))
 	for _, prepared := range value.Skills {
-		skills[sessionv3Runtime.PreparedContributionKey(
-			sessionv3Runtime.PreparedContributionKindSkill,
+		skills[workflowsessionRuntime.PreparedContributionKey(
+			workflowsessionRuntime.PreparedContributionKindSkill,
 			prepared.Artifact,
 		)] = prepared
 	}
-	mcp := make(map[string]sessionv3Runtime.WorkflowPreparedMCP, len(value.MCP))
+	mcp := make(map[string]workflowsessionRuntime.WorkflowPreparedMCP, len(value.MCP))
 	for _, prepared := range value.MCP {
-		mcp[sessionv3Runtime.PreparedContributionKey(
-			sessionv3Runtime.PreparedContributionKindMCP,
+		mcp[workflowsessionRuntime.PreparedContributionKey(
+			workflowsessionRuntime.PreparedContributionKindMCP,
 			prepared.Server,
 		)] = prepared
 	}
@@ -117,26 +117,26 @@ func (b *Binder) applyPreparedContributionPlan(
 	appliedWorkspacePrompt := false
 	for _, order := range value.ContributionOrder {
 		switch order.Kind {
-		case sessionv3Runtime.PreparedContributionKindModel,
-			sessionv3Runtime.PreparedContributionKindAgent,
-			sessionv3Runtime.PreparedContributionKindWorkspace:
+		case workflowsessionRuntime.PreparedContributionKindModel,
+			workflowsessionRuntime.PreparedContributionKindAgent,
+			workflowsessionRuntime.PreparedContributionKindWorkspace:
 			continue
 
-		case sessionv3Runtime.PreparedContributionKindWorkspacePrompt:
+		case workflowsessionRuntime.PreparedContributionKindWorkspacePrompt:
 			if appliedWorkspacePrompt || value.Workspace == nil ||
 				value.WorkspacePrompt == nil ||
-				order.Key != sessionv3Runtime.PreparedWorkspacePromptKey(
+				order.Key != workflowsessionRuntime.PreparedWorkspacePromptKey(
 					*value.Workspace,
 				) {
 				return errors.New("prepared workspace prompt order is invalid")
 			}
 			appliedWorkspacePrompt = true
 			if strings.TrimSpace(value.WorkspacePrompt.Instructions) != "" {
-				plan.addInstruction(sessionv3Runtime.Instruction{
+				plan.addInstruction(workflowsessionRuntime.Instruction{
 					ID: preparedWorkspaceInstrPrefix + value.Workspace.RootID + preparedIDSeparator +
 						value.Workspace.ArtifactID + preparedWorkspaceInstrSuffix,
 					Content:   value.WorkspacePrompt.Instructions,
-					Owner:     sessionv3Runtime.ConfigurationOwnerWorkspace,
+					Owner:     workflowsessionRuntime.ConfigurationOwnerWorkspace,
 					SourceKey: order.Key,
 				})
 			}
@@ -144,7 +144,7 @@ func (b *Binder) applyPreparedContributionPlan(
 				plan.addContext(value.WorkspacePrompt.UserContext)
 			}
 
-		case sessionv3Runtime.PreparedContributionKindText:
+		case workflowsessionRuntime.PreparedContributionKindText:
 			prepared, found := texts[order.Key]
 			if !found {
 				return errors.New("prepared text contribution is unavailable")
@@ -155,7 +155,7 @@ func (b *Binder) applyPreparedContributionPlan(
 			if !prepared.Included {
 				continue
 			}
-			plan.addText(sessionv3Runtime.TextDispatchPlan{
+			plan.addText(workflowsessionRuntime.TextDispatchPlan{
 				Artifact: prepared.Artifact,
 				Insert:   prepared.Insert,
 				Content:  prepared.Content,
@@ -163,11 +163,11 @@ func (b *Binder) applyPreparedContributionPlan(
 			workspacePromptOwnsInstructions :=
 				value.WorkspacePromptPrepared &&
 					prepared.Owner ==
-						sessionv3Runtime.ConfigurationOwnerWorkspace
+						workflowsessionRuntime.ConfigurationOwnerWorkspace
 			if prepared.Insert ==
-				sessionv3Runtime.TextDispatchInsertInstructions &&
+				workflowsessionRuntime.TextDispatchInsertInstructions &&
 				!workspacePromptOwnsInstructions {
-				plan.addInstruction(sessionv3Runtime.Instruction{
+				plan.addInstruction(workflowsessionRuntime.Instruction{
 					ID: preparedTextInstrPrefix + prepared.Artifact.RootID + preparedIDSeparator +
 						prepared.Artifact.ArtifactID,
 					Label:     prepared.Label,
@@ -177,7 +177,7 @@ func (b *Binder) applyPreparedContributionPlan(
 				})
 			}
 
-		case sessionv3Runtime.PreparedContributionKindTool:
+		case workflowsessionRuntime.PreparedContributionKindTool:
 			prepared, found := tools[order.Key]
 			if !found {
 				return errors.New("prepared tool contribution is unavailable")
@@ -188,14 +188,14 @@ func (b *Binder) applyPreparedContributionPlan(
 			selection := prepared.Artifact.Selection()
 			plan.defaults.ToolSelections = appendUniqueLLMToolSelection(
 				plan.defaults.ToolSelections,
-				sessionv3Runtime.ToolSelection{
+				workflowsessionRuntime.ToolSelection{
 					Artifact:      selection,
 					UserArguments: prepared.UserArguments.Clone(),
 					AutoExecute:   cloneBool(prepared.AutoExecute),
 				},
 			)
 
-		case sessionv3Runtime.PreparedContributionKindSkill:
+		case workflowsessionRuntime.PreparedContributionKindSkill:
 			prepared, found := skills[order.Key]
 			if !found {
 				return errors.New("prepared skill contribution is unavailable")
@@ -210,7 +210,7 @@ func (b *Binder) applyPreparedContributionPlan(
 						"prepared instruction skill has no captured instruction content",
 					)
 				}
-				plan.addInstruction(sessionv3Runtime.Instruction{
+				plan.addInstruction(workflowsessionRuntime.Instruction{
 					ID: preparedSkillInstrPrefix + prepared.Artifact.RootID + preparedIDSeparator +
 						prepared.Artifact.ArtifactID,
 					Label:     prepared.Artifact.ArtifactID,
@@ -233,7 +233,7 @@ func (b *Binder) applyPreparedContributionPlan(
 				)
 			}
 
-		case sessionv3Runtime.PreparedContributionKindMCP:
+		case workflowsessionRuntime.PreparedContributionKindMCP:
 			prepared, found := mcp[order.Key]
 			if !found {
 				return errors.New("prepared mcp contribution is unavailable")
@@ -248,7 +248,7 @@ func (b *Binder) applyPreparedContributionPlan(
 			}
 			plan.defaults.MCP = appendUniqueMCPSelection(
 				plan.defaults.MCP,
-				sessionv3Runtime.MCPServerSelection{
+				workflowsessionRuntime.MCPServerSelection{
 					Server:                    prepared.Server.Selection(),
 					IncludeServerInstructions: prepared.IncludeServerInstructions,
 					ToolExposure:              prepared.ToolExposure,

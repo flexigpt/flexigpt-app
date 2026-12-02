@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 )
@@ -12,16 +12,16 @@ import (
 const dispatchContextNameFormat = "context-%d"
 
 func (b *Binder) durableLLMDispatchPlan(
-	request sessionv3Runtime.WorkDispatchRequest,
+	request workflowsessionRuntime.WorkDispatchRequest,
 	plan llmExecutionPlan,
-	model sessionv3Runtime.ArtifactPin,
+	model workflowsessionRuntime.ArtifactPin,
 	choices []preparedChoice,
 	inputs []inferenceSpec.InputUnion,
 	finalSystemPrompt string,
 	runtimeConfiguration jsonutil.CanonicalValue,
-) (sessionv3Runtime.ModelDispatchPlan, error) {
-	output := sessionv3Runtime.ModelDispatchPlan{
-		Model: sessionv3Runtime.ModelDispatchTarget{
+) (workflowsessionRuntime.ModelDispatchPlan, error) {
+	output := workflowsessionRuntime.ModelDispatchPlan{
+		Model: workflowsessionRuntime.ModelDispatchTarget{
 			Artifact: model,
 		},
 		RuntimeConfiguration: runtimeConfiguration.Clone(),
@@ -29,16 +29,16 @@ func (b *Binder) durableLLMDispatchPlan(
 		PortInputs:           clonePlanPortInputs(request.WorkItem.PortInputs),
 		History:              plan.defaults.History,
 		FinalSystemPrompt:    finalSystemPrompt,
-		PreparationOwner:     string(sessionv3Runtime.ConfigurationOwnerModel),
+		PreparationOwner:     string(workflowsessionRuntime.ConfigurationOwnerModel),
 	}
 	output.ProviderInputs = canonicalProviderInputs(inputs)
 
 	if payload := request.WorkItem.Input.LLM; payload != nil {
-		overrides := sessionv3Runtime.EffectiveModelDefaultsOverride(
+		overrides := workflowsessionRuntime.EffectiveModelDefaultsOverride(
 			plan.defaults.ModelOverrides,
 			payload.Temperature,
 		)
-		if sessionv3Runtime.HasModelDefaultsOverride(overrides) {
+		if workflowsessionRuntime.HasModelDefaultsOverride(overrides) {
 			output.ModelOverrides = &overrides
 		}
 	}
@@ -46,11 +46,11 @@ func (b *Binder) durableLLMDispatchPlan(
 	if plan.defaults.Agent != nil {
 		agent, found := pinForSelection(plan.artifacts, *plan.defaults.Agent)
 		if !found {
-			return sessionv3Runtime.ModelDispatchPlan{}, errors.New(
+			return workflowsessionRuntime.ModelDispatchPlan{}, errors.New(
 				"agent plan has no durable artifact pin",
 			)
 		}
-		output.Agent = &sessionv3Runtime.AgentDispatchPlan{
+		output.Agent = &workflowsessionRuntime.AgentDispatchPlan{
 			Artifact:                 agent,
 			IncludeModelSystemPrompt: cloneBool(plan.agentModelIncludeSystemPrompt),
 		}
@@ -61,11 +61,11 @@ func (b *Binder) durableLLMDispatchPlan(
 			*plan.defaults.Workspace,
 		)
 		if !found {
-			return sessionv3Runtime.ModelDispatchPlan{}, errors.New(
+			return workflowsessionRuntime.ModelDispatchPlan{}, errors.New(
 				"workspace plan has no durable artifact pin",
 			)
 		}
-		output.Workspace = &sessionv3Runtime.WorkspaceDispatchPlan{
+		output.Workspace = &workflowsessionRuntime.WorkspaceDispatchPlan{
 			Artifact: workspace,
 		}
 	}
@@ -73,7 +73,7 @@ func (b *Binder) durableLLMDispatchPlan(
 	for index, instruction := range plan.systemInstructions {
 		output.Instructions = append(
 			output.Instructions,
-			sessionv3Runtime.InstructionDispatchPlan{
+			workflowsessionRuntime.InstructionDispatchPlan{
 				ID:      instruction.ID,
 				Label:   instruction.Label,
 				Content: instruction.Content,
@@ -85,14 +85,14 @@ func (b *Binder) durableLLMDispatchPlan(
 	for _, selection := range plan.defaults.Skills {
 		pin, found := pinForSelection(plan.artifacts, selection)
 		if !found {
-			return sessionv3Runtime.ModelDispatchPlan{}, fmt.Errorf(
+			return workflowsessionRuntime.ModelDispatchPlan{}, fmt.Errorf(
 				"skill plan %q has no durable artifact pin",
 				selection.ArtifactID,
 			)
 		}
 		output.Skills = append(
 			output.Skills,
-			sessionv3Runtime.SkillDispatchPlan{
+			workflowsessionRuntime.SkillDispatchPlan{
 				Artifact: pin,
 				Active: containsSelection(
 					plan.defaults.ActiveSkills,
@@ -104,14 +104,14 @@ func (b *Binder) durableLLMDispatchPlan(
 	for _, selection := range plan.defaults.MCP {
 		pin, found := pinForSelection(plan.artifacts, selection.Server)
 		if !found {
-			return sessionv3Runtime.ModelDispatchPlan{}, fmt.Errorf(
+			return workflowsessionRuntime.ModelDispatchPlan{}, fmt.Errorf(
 				"mcp plan %q has no durable artifact pin",
 				selection.Server.ArtifactID,
 			)
 		}
 		output.MCP = append(
 			output.MCP,
-			sessionv3Runtime.MCPDispatchPlan{
+			workflowsessionRuntime.MCPDispatchPlan{
 				Server:                    pin,
 				IncludeServerInstructions: selection.IncludeServerInstructions,
 				ToolExposure:              selection.ToolExposure,
@@ -121,17 +121,17 @@ func (b *Binder) durableLLMDispatchPlan(
 	for _, choice := range choices {
 		raw, err := jsonutil.EncodeToJSONRaw(choice.Choice)
 		if err != nil {
-			return sessionv3Runtime.ModelDispatchPlan{}, err
+			return workflowsessionRuntime.ModelDispatchPlan{}, err
 		}
 		canonicalChoice, err := jsonutil.CanonicalValueFrom(raw)
 		if err != nil {
-			return sessionv3Runtime.ModelDispatchPlan{}, err
+			return workflowsessionRuntime.ModelDispatchPlan{}, err
 		}
 		output.Tools = append(
 			output.Tools,
-			sessionv3Runtime.ToolDispatchPlan{
+			workflowsessionRuntime.ToolDispatchPlan{
 				Call:                  choice.Call,
-				ProviderManaged:       choice.Call.Binding.Kind == sessionv3Runtime.ToolBindingKindProvider,
+				ProviderManaged:       choice.Call.Binding.Kind == workflowsessionRuntime.ToolBindingKindProvider,
 				ProviderConfiguration: choice.ProviderConfiguration.Clone(),
 				Choice:                canonicalChoice,
 			},
@@ -140,7 +140,7 @@ func (b *Binder) durableLLMDispatchPlan(
 	for index, value := range plan.context {
 		output.Context = append(
 			output.Context,
-			sessionv3Runtime.ContextDispatchPlan{
+			workflowsessionRuntime.ContextDispatchPlan{
 				Name:  fmt.Sprintf(dispatchContextNameFormat, index),
 				Value: jsonutil.MustCanonicalValue(value),
 			},
@@ -159,7 +159,7 @@ func (b *Binder) durableLLMDispatchPlan(
 		appendLLMDispatchChannel(
 			&output,
 			input.Channel,
-			sessionv3Runtime.WorkflowPortAccessRead,
+			workflowsessionRuntime.WorkflowPortAccessRead,
 			input.Cursor,
 		)
 	}
@@ -169,18 +169,18 @@ func (b *Binder) durableLLMDispatchPlan(
 		plan,
 		model,
 	); err != nil {
-		return sessionv3Runtime.ModelDispatchPlan{}, err
+		return workflowsessionRuntime.ModelDispatchPlan{}, err
 	}
 	if err := output.Validate(); err != nil {
-		return sessionv3Runtime.ModelDispatchPlan{}, err
+		return workflowsessionRuntime.ModelDispatchPlan{}, err
 	}
 	return output, nil
 }
 
 func appendLLMDispatchChannel(
-	output *sessionv3Runtime.ModelDispatchPlan,
+	output *workflowsessionRuntime.ModelDispatchPlan,
 	name string,
-	access sessionv3Runtime.WorkflowPortAccess,
+	access workflowsessionRuntime.WorkflowPortAccess,
 	cursor uint64,
 ) {
 	if output == nil {
@@ -197,12 +197,12 @@ func appendLLMDispatchChannel(
 		if channel.Access == access {
 			return
 		}
-		channel.Access = sessionv3Runtime.WorkflowPortAccessReadWrite
+		channel.Access = workflowsessionRuntime.WorkflowPortAccessReadWrite
 		return
 	}
 	output.Channels = append(
 		output.Channels,
-		sessionv3Runtime.ChannelDispatchPlan{
+		workflowsessionRuntime.ChannelDispatchPlan{
 			Name:   name,
 			Cursor: cursor,
 			Access: access,
@@ -211,16 +211,16 @@ func appendLLMDispatchChannel(
 }
 
 func pinForSelection(
-	pins []sessionv3Runtime.ArtifactPin,
-	selection sessionv3Runtime.ArtifactSelection,
-) (sessionv3Runtime.ArtifactPin, bool) {
+	pins []workflowsessionRuntime.ArtifactPin,
+	selection workflowsessionRuntime.ArtifactSelection,
+) (workflowsessionRuntime.ArtifactPin, bool) {
 	for _, pin := range pins {
 		if pin.RootID == selection.RootID &&
 			pin.ArtifactID == selection.ArtifactID {
 			return pin, true
 		}
 	}
-	return sessionv3Runtime.ArtifactPin{}, false
+	return workflowsessionRuntime.ArtifactPin{}, false
 }
 
 func canonicalProviderInputs(
@@ -238,8 +238,8 @@ func canonicalProviderInputs(
 }
 
 func containsSelection(
-	values []sessionv3Runtime.ArtifactSelection,
-	want sessionv3Runtime.ArtifactSelection,
+	values []workflowsessionRuntime.ArtifactSelection,
+	want workflowsessionRuntime.ArtifactSelection,
 ) bool {
 	for _, value := range values {
 		if value.RootID == want.RootID &&
@@ -251,12 +251,12 @@ func containsSelection(
 }
 
 func clonePlanPortValues(
-	values []sessionv3Runtime.PortPlan,
-) []sessionv3Runtime.PortPlan {
+	values []workflowsessionRuntime.PortPlan,
+) []workflowsessionRuntime.PortPlan {
 	if len(values) == 0 {
 		return nil
 	}
-	output := make([]sessionv3Runtime.PortPlan, len(values))
+	output := make([]workflowsessionRuntime.PortPlan, len(values))
 	for index := range values {
 		output[index] = values[index]
 		output[index].Schema = values[index].Schema.Clone()

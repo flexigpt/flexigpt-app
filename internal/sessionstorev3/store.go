@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/backgroundutil"
 	"github.com/flexigpt/mapstore-go"
 	"github.com/flexigpt/mapstore-go/dirpartition"
@@ -211,7 +211,7 @@ func (s *Store) Close() error {
 	return result
 }
 
-func (s *Store) HandleCheckpoint(_ context.Context, view sessionv3Runtime.CheckpointView) error {
+func (s *Store) HandleCheckpoint(_ context.Context, view workflowsessionRuntime.CheckpointView) error {
 	if err := view.Session.Validate(); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidDocument, err)
 	}
@@ -267,11 +267,11 @@ func (s *Store) HandleCheckpoint(_ context.Context, view sessionv3Runtime.Checkp
 
 func (s *Store) HandleSessionDeleted(
 	ctx context.Context,
-	id sessionv3Runtime.SessionID,
+	id workflowsessionRuntime.SessionID,
 ) error {
 	return s.HandleSessionTombstone(
 		ctx,
-		sessionv3Runtime.SessionTombstone{
+		workflowsessionRuntime.SessionTombstone{
 			SessionID: id,
 			DeletedAt: time.Now().UTC(),
 		},
@@ -280,7 +280,7 @@ func (s *Store) HandleSessionDeleted(
 
 func (s *Store) HandleSessionTombstone(
 	_ context.Context,
-	tombstone sessionv3Runtime.SessionTombstone,
+	tombstone workflowsessionRuntime.SessionTombstone,
 ) error {
 	if err := s.lock(); err != nil {
 		return err
@@ -294,12 +294,12 @@ func (s *Store) HandleSessionTombstone(
 		deletedAt = time.Now().UTC()
 	}
 	doc := sessionDocument{
-		SchemaVersion: sessionv3Runtime.SchemaVersion,
+		SchemaVersion: workflowsessionRuntime.SchemaVersion,
 		Kind:          sessionDocumentKindDeleted,
 		SessionID:     tombstone.SessionID,
 		DeletedAt:     &deletedAt,
 		Commands: append(
-			[]sessionv3Runtime.CommandRecord(nil),
+			[]workflowsessionRuntime.CommandRecord(nil),
 			tombstone.Commands...,
 		),
 	}
@@ -313,7 +313,7 @@ func (s *Store) HandleSessionTombstone(
 	return nil
 }
 
-func (s *Store) Restore(ctx context.Context, restorer sessionv3Runtime.RuntimeRestorer) error {
+func (s *Store) Restore(ctx context.Context, restorer workflowsessionRuntime.RuntimeRestorer) error {
 	if restorer == nil {
 		return errors.New("session runtime restorer is required")
 	}
@@ -326,18 +326,18 @@ func (s *Store) Restore(ctx context.Context, restorer sessionv3Runtime.RuntimeRe
 		return err
 	}
 	//nolint:gocritic // Need If.
-	if tombstones, ok := restorer.(sessionv3Runtime.SessionTombstoneRestorer); ok {
+	if tombstones, ok := restorer.(workflowsessionRuntime.SessionTombstoneRestorer); ok {
 		for _, doc := range documents {
 			if doc.Kind != sessionDocumentKindDeleted {
 				continue
 			}
 			if err := tombstones.RestoreSessionTombstone(
 				ctx,
-				sessionv3Runtime.SessionTombstone{
+				workflowsessionRuntime.SessionTombstone{
 					SessionID: doc.SessionID,
 					DeletedAt: *doc.DeletedAt,
 					Commands: append(
-						[]sessionv3Runtime.CommandRecord(nil),
+						[]workflowsessionRuntime.CommandRecord(nil),
 						doc.Commands...,
 					),
 				},
@@ -345,7 +345,7 @@ func (s *Store) Restore(ctx context.Context, restorer sessionv3Runtime.RuntimeRe
 				return err
 			}
 		}
-	} else if retired, ok := restorer.(sessionv3Runtime.RetiredSessionRestorer); ok {
+	} else if retired, ok := restorer.(workflowsessionRuntime.RetiredSessionRestorer); ok {
 		for _, doc := range documents {
 			if doc.Kind == sessionDocumentKindDeleted {
 				if err := retired.RestoreRetiredSession(ctx, doc.SessionID); err != nil {
@@ -364,84 +364,86 @@ func (s *Store) Restore(ctx context.Context, restorer sessionv3Runtime.RuntimeRe
 	return nil
 }
 
-func (s *Store) ReadSession(id sessionv3Runtime.SessionID) (sessionv3Runtime.Session, error) {
+func (s *Store) ReadSession(id workflowsessionRuntime.SessionID) (workflowsessionRuntime.Session, error) {
 	if err := s.lock(); err != nil {
-		return sessionv3Runtime.Session{}, err
+		return workflowsessionRuntime.Session{}, err
 	}
 	defer s.mu.Unlock()
 	doc, found, err := s.readDocument(id, false)
 	if err != nil {
-		return sessionv3Runtime.Session{}, err
+		return workflowsessionRuntime.Session{}, err
 	}
 	if !found || doc.Kind != sessionDocumentKindSession || doc.Workflow == nil {
-		return sessionv3Runtime.Session{}, ErrSessionNotFound
+		return workflowsessionRuntime.Session{}, ErrSessionNotFound
 	}
 	return cloneSession(*doc.Workflow), nil
 }
 
-func (s *Store) ReadConversation(id sessionv3Runtime.SessionID) (sessionv3Runtime.ConversationProjection, error) {
+func (s *Store) ReadConversation(
+	id workflowsessionRuntime.SessionID,
+) (workflowsessionRuntime.ConversationProjection, error) {
 	session, err := s.ReadSession(id)
 	if err != nil {
-		return sessionv3Runtime.ConversationProjection{}, err
+		return workflowsessionRuntime.ConversationProjection{}, err
 	}
-	return sessionv3Runtime.BuildConversationProjection(session), nil
+	return workflowsessionRuntime.BuildConversationProjection(session), nil
 }
 
-func (s *Store) ReadActivities(id sessionv3Runtime.SessionID) (sessionv3Runtime.ActivityProjection, error) {
+func (s *Store) ReadActivities(id workflowsessionRuntime.SessionID) (workflowsessionRuntime.ActivityProjection, error) {
 	session, err := s.ReadSession(id)
 	if err != nil {
-		return sessionv3Runtime.ActivityProjection{}, err
+		return workflowsessionRuntime.ActivityProjection{}, err
 	}
-	return sessionv3Runtime.BuildActivityProjection(session), nil
+	return workflowsessionRuntime.BuildActivityProjection(session), nil
 }
 
 // ReadSessionRuntimeProjection returns normal Session Runtime v3 facts from
 // the authoritative durable Session document. It has no dependency on the
 // live Runtime and remains available after restart.
 func (s *Store) ReadSessionRuntimeProjection(
-	id sessionv3Runtime.SessionID,
-) (sessionv3Runtime.SessionRuntimeProjection, error) {
+	id workflowsessionRuntime.SessionID,
+) (workflowsessionRuntime.SessionRuntimeProjection, error) {
 	session, err := s.ReadSession(id)
 	if err != nil {
-		return sessionv3Runtime.SessionRuntimeProjection{}, err
+		return workflowsessionRuntime.SessionRuntimeProjection{}, err
 	}
-	return sessionv3Runtime.BuildSessionRuntimeProjection(session), nil
+	return workflowsessionRuntime.BuildSessionRuntimeProjection(session), nil
 }
 
 // ReadSessionSnapshotProjection returns all frontend-oriented V3 projections
 // from one authoritative durable Session document.
 func (s *Store) ReadSessionSnapshotProjection(
-	id sessionv3Runtime.SessionID,
-) (sessionv3Runtime.SessionSnapshotProjection, error) {
+	id workflowsessionRuntime.SessionID,
+) (workflowsessionRuntime.SessionSnapshotProjection, error) {
 	session, err := s.ReadSession(id)
 	if err != nil {
-		return sessionv3Runtime.SessionSnapshotProjection{}, err
+		return workflowsessionRuntime.SessionSnapshotProjection{}, err
 	}
-	return sessionv3Runtime.BuildSessionSnapshotProjection(session), nil
+	return workflowsessionRuntime.BuildSessionSnapshotProjection(session), nil
 }
 
-func (s *Store) ReadWorkflow(id sessionv3Runtime.SessionID) (sessionv3Runtime.WorkflowProjection, error) {
+func (s *Store) ReadWorkflow(id workflowsessionRuntime.SessionID) (workflowsessionRuntime.WorkflowProjection, error) {
 	session, err := s.ReadSession(id)
 	if err != nil {
-		return sessionv3Runtime.WorkflowProjection{}, err
+		return workflowsessionRuntime.WorkflowProjection{}, err
 	}
-	return sessionv3Runtime.BuildWorkflowProjection(session), nil
+	return workflowsessionRuntime.BuildWorkflowProjection(session), nil
 }
 
 func (s *Store) ReadExecution(
-	sessionID sessionv3Runtime.SessionID,
-	executionID sessionv3Runtime.ExecutionID,
-) (sessionv3Runtime.Execution, error) {
+	sessionID workflowsessionRuntime.SessionID,
+	executionID workflowsessionRuntime.ExecutionID,
+) (workflowsessionRuntime.Execution, error) {
 	session, err := s.ReadSession(sessionID)
 	if err != nil {
-		return sessionv3Runtime.Execution{}, err
+		return workflowsessionRuntime.Execution{}, err
 	}
 	for _, e := range session.Executions {
 		if e.ID == executionID {
 			return cloneExecution(e), nil
 		}
 	}
-	return sessionv3Runtime.Execution{}, ErrExecutionNotFound
+	return workflowsessionRuntime.Execution{}, ErrExecutionNotFound
 }
 
 func (s *Store) ListExecutions(request ListExecutionsRequest) ([]ExecutionListItem, error) {
@@ -456,7 +458,8 @@ func (s *Store) ListExecutions(request ListExecutionsRequest) ([]ExecutionListIt
 		}
 		waitCount := 0
 		for _, w := range e.Waits {
-			if w.Status == sessionv3Runtime.WaitStatusPending || w.Status == sessionv3Runtime.WaitStatusResolving {
+			if w.Status == workflowsessionRuntime.WaitStatusPending ||
+				w.Status == workflowsessionRuntime.WaitStatusResolving {
 				waitCount++
 			}
 		}
@@ -531,13 +534,13 @@ func (s *Store) SearchSessions(ctx context.Context, request SearchSessionsReques
 		return SessionPage{}, err
 	}
 	items := []SessionListItem{}
-	seen := map[sessionv3Runtime.SessionID]struct{}{}
+	seen := map[workflowsessionRuntime.SessionID]struct{}{}
 	for _, hit := range hits {
 		info, err := uuidv7filename.Parse(filepathBase(hit.ID))
 		if err != nil {
 			return SessionPage{}, fmt.Errorf("%w: malformed FTS identity", ErrInvalidDocument)
 		}
-		id := sessionv3Runtime.SessionID(info.ID)
+		id := workflowsessionRuntime.SessionID(info.ID)
 		if _, duplicate := seen[id]; duplicate {
 			continue
 		}
@@ -558,7 +561,7 @@ func (s *Store) SearchSessions(ctx context.Context, request SearchSessionsReques
 // Runtime, setup bindings, Artifact Store, provider clients, callbacks, or
 // frontend state.
 func (s *Store) ExportSemanticSession(
-	id sessionv3Runtime.SessionID,
+	id workflowsessionRuntime.SessionID,
 ) (SemanticSessionExport, error) {
 	session, err := s.ReadSession(id)
 	if err != nil {
@@ -569,7 +572,7 @@ func (s *Store) ExportSemanticSession(
 
 // ExportSession keeps the byte-oriented Store capability while sourcing its
 // value from the Store-owned semantic export operation.
-func (s *Store) ExportSession(id sessionv3Runtime.SessionID) ([]byte, error) {
+func (s *Store) ExportSession(id workflowsessionRuntime.SessionID) ([]byte, error) {
 	exported, err := s.ExportSemanticSession(id)
 	if err != nil {
 		return nil, err
@@ -627,7 +630,7 @@ func (s *Store) rebuildDerivedLocked(ctx context.Context) error {
 		return err
 	}
 
-	live := make(map[sessionv3Runtime.SessionID]struct{}, len(documents))
+	live := make(map[workflowsessionRuntime.SessionID]struct{}, len(documents))
 	for _, doc := range documents {
 		if err := ctx.Err(); err != nil {
 			return err

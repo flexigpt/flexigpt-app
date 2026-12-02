@@ -11,7 +11,7 @@ import (
 	"time"
 
 	inferenceRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/inference"
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/contributionruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/modelruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/skillruntime"
@@ -34,17 +34,17 @@ type privateLLM struct {
 	Configuration inferenceRuntime.RuntimeConfiguration
 	Inputs        []inferenceSpec.InputUnion
 	Choices       []inferenceSpec.ToolChoice
-	Bindings      map[string]sessionv3Runtime.ToolCall
+	Bindings      map[string]workflowsessionRuntime.ToolCall
 	Fingerprint   string
 }
 
 func (b *Binder) bindLLM(
 	ctx context.Context,
-	req sessionv3Runtime.WorkDispatchRequest,
-) (sessionv3Runtime.BindResult, error) {
+	req workflowsessionRuntime.WorkDispatchRequest,
+) (workflowsessionRuntime.BindResult, error) {
 	payload := req.WorkItem.Input.LLM
 	if payload == nil {
-		return sessionv3Runtime.BindResult{}, errors.New("llm payload is missing")
+		return workflowsessionRuntime.BindResult{}, errors.New("llm payload is missing")
 	}
 	if req.WorkItem.Binding != nil &&
 		req.WorkItem.Binding.Plan != nil {
@@ -57,16 +57,16 @@ func (b *Binder) bindLLM(
 
 	plan, err := b.prepareLLMPlan(ctx, req)
 	if err != nil {
-		return sessionv3Runtime.BindResult{}, err
+		return workflowsessionRuntime.BindResult{}, err
 	}
 	modelSel := plan.model
 
 	ref := contributionruntime.ArtifactRefForSelection(*modelSel)
 	if err := ref.Validate(); err != nil {
-		return sessionv3Runtime.BindResult{}, err
+		return workflowsessionRuntime.BindResult{}, err
 	}
 
-	requestDefaults := sessionv3Runtime.EffectiveModelDefaultsOverride(
+	requestDefaults := workflowsessionRuntime.EffectiveModelDefaultsOverride(
 		plan.defaults.ModelOverrides,
 		payload.Temperature,
 	)
@@ -78,13 +78,13 @@ func (b *Binder) bindLLM(
 	if clearModelSystemPrompt {
 		modelDefaults.Clear = appendV3ModelDefaultClear(
 			modelDefaults.Clear,
-			sessionv3Runtime.ModelDefaultFieldSystemPrompt,
+			workflowsessionRuntime.ModelDefaultFieldSystemPrompt,
 		)
 	}
 
 	requestPatch, patchErr := v3ModelRequestPatch(modelDefaults)
 	if patchErr != nil {
-		return sessionv3Runtime.BindResult{}, patchErr
+		return workflowsessionRuntime.BindResult{}, patchErr
 	}
 	resolved, modelUse, err := b.deps.Models.ResolveRuntimeModelWithRequestPatch(
 		ctx,
@@ -92,29 +92,29 @@ func (b *Binder) bindLLM(
 		requestPatch,
 	)
 	if err != nil {
-		return sessionv3Runtime.BindResult{}, err
+		return workflowsessionRuntime.BindResult{}, err
 	}
 	if modelUse == nil {
-		return sessionv3Runtime.BindResult{}, errors.New("runtime model resolution returned no artifact use")
+		return workflowsessionRuntime.BindResult{}, errors.New("runtime model resolution returned no artifact use")
 	}
 	if modelUse.RootID == "" ||
 		modelUse.ArtifactID == "" ||
 		modelUse.Revision == 0 ||
 		strings.TrimSpace(modelUse.Digest) == "" {
-		return sessionv3Runtime.BindResult{}, errors.New(
+		return workflowsessionRuntime.BindResult{}, errors.New(
 			"runtime model resolution returned an incomplete artifact pin",
 		)
 	}
 	if modelSel.ExpectedRevision != 0 &&
 		modelSel.ExpectedRevision != modelUse.Revision {
-		return sessionv3Runtime.BindResult{}, errors.New("selected model revision changed")
+		return workflowsessionRuntime.BindResult{}, errors.New("selected model revision changed")
 	}
 	if modelSel.ExpectedDigest != "" &&
 		modelSel.ExpectedDigest != modelUse.Digest {
-		return sessionv3Runtime.BindResult{}, errors.New("selected model definition changed")
+		return workflowsessionRuntime.BindResult{}, errors.New("selected model definition changed")
 	}
 	if modelUse.PreparedRuntimeConfiguration == nil {
-		return sessionv3Runtime.BindResult{}, errors.New(
+		return workflowsessionRuntime.BindResult{}, errors.New(
 			"runtime model resolution returned no durable prepared configuration",
 		)
 	}
@@ -131,13 +131,13 @@ func (b *Binder) bindLLM(
 		plan.activities,
 	)
 	if err != nil {
-		return sessionv3Runtime.BindResult{}, err
+		return workflowsessionRuntime.BindResult{}, err
 	}
 
 	skillHydration := skillruntime.V3LLMSkillHydration{}
 	if len(plan.defaults.Skills) != 0 {
 		if b.skillTools == nil {
-			return sessionv3Runtime.BindResult{}, errors.New(
+			return workflowsessionRuntime.BindResult{}, errors.New(
 				"session v3 skill runtime is unavailable",
 			)
 		}
@@ -153,7 +153,7 @@ func (b *Binder) bindLLM(
 			plan.defaults.ActiveSkills,
 		)
 		if err != nil {
-			return sessionv3Runtime.BindResult{}, err
+			return workflowsessionRuntime.BindResult{}, err
 		}
 		if strings.TrimSpace(skillHydration.Prompt) != "" {
 			resolved.ModelParam.SystemPrompt = appendPrompt(
@@ -175,7 +175,7 @@ func (b *Binder) bindLLM(
 			resolved,
 		)
 	if err != nil {
-		return sessionv3Runtime.BindResult{}, err
+		return workflowsessionRuntime.BindResult{}, err
 	}
 
 	choices, bindings, preparedChoices, err := b.toolChoices(
@@ -185,27 +185,27 @@ func (b *Binder) bindLLM(
 		skillHydration.Choices,
 	)
 	if err != nil {
-		return sessionv3Runtime.BindResult{}, err
+		return workflowsessionRuntime.BindResult{}, err
 	}
 
 	artifacts := append(
-		[]sessionv3Runtime.ArtifactPin(nil),
+		[]workflowsessionRuntime.ArtifactPin(nil),
 		plan.artifacts...,
 	)
-	modelPin := sessionv3Runtime.ArtifactPin{
+	modelPin := workflowsessionRuntime.ArtifactPin{
 		RootID:     modelUse.RootID,
 		ArtifactID: modelUse.ArtifactID,
 		Revision:   modelUse.Revision,
 		Digest:     modelUse.Digest,
 	}
-	seen := make(map[string]sessionv3Runtime.ArtifactPin, len(artifacts)+1)
+	seen := make(map[string]workflowsessionRuntime.ArtifactPin, len(artifacts)+1)
 	for _, artifact := range artifacts {
 		key := selectionKey(artifact.Selection())
 		seen[key] = artifact
 	}
 	if existing, found := seen[selectionKey(modelPin.Selection())]; found {
 		if existing != modelPin {
-			return sessionv3Runtime.BindResult{}, errors.New(
+			return workflowsessionRuntime.BindResult{}, errors.New(
 				"model execution plan contains a conflicting model pin",
 			)
 		}
@@ -217,7 +217,7 @@ func (b *Binder) bindLLM(
 		configuration.ProviderParam.DefaultHeaders,
 	)
 	configuration.CapabilityOverrides = slices.Clone(configuration.CapabilityOverrides)
-	semantic := sessionv3Runtime.SemanticBinding{
+	semantic := workflowsessionRuntime.SemanticBinding{
 		Version:           v3LLMSemanticBindingVersion,
 		Artifacts:         artifacts,
 		TargetFingerprint: resolved.Fingerprint,
@@ -233,10 +233,10 @@ func (b *Binder) bindLLM(
 		finalRuntimeConfiguration,
 	)
 	if err != nil {
-		return sessionv3Runtime.BindResult{}, err
+		return workflowsessionRuntime.BindResult{}, err
 	}
 	semantic.Plan = &dispatchPlan
-	return sessionv3Runtime.BindResult{
+	return workflowsessionRuntime.BindResult{
 		SemanticBinding: semantic,
 		Private: privateLLM{
 			Configuration: configuration,
@@ -250,9 +250,9 @@ func (b *Binder) bindLLM(
 
 func (b *Binder) executeLLM(
 	ctx context.Context,
-	req sessionv3Runtime.WorkDispatchRequest,
+	req workflowsessionRuntime.WorkDispatchRequest,
 	private privateLLM,
-) (sessionv3Runtime.WorkExecutionResult, error) {
+) (workflowsessionRuntime.WorkExecutionResult, error) {
 	configuration := private.Configuration
 	configuration.ProviderParam.DefaultHeaders = maps.Clone(
 		private.Configuration.ProviderParam.DefaultHeaders,
@@ -276,20 +276,20 @@ func (b *Binder) executeLLM(
 		if err != nil {
 			message = strings.ToLower(err.Error())
 		}
-		var typed *sessionv3Runtime.SanitizedError
+		var typed *workflowsessionRuntime.SanitizedError
 		if errors.As(err, &typed) && typed != nil {
 			value := *typed
 			value.Details = typed.Details.Clone()
 			value.Causes = append(
-				[]sessionv3Runtime.SanitizedError(nil),
+				[]workflowsessionRuntime.SanitizedError(nil),
 				typed.Causes...,
 			)
-			return sessionv3Runtime.WorkExecutionResult{
+			return workflowsessionRuntime.WorkExecutionResult{
 				Error: &value,
 			}, nil
 		}
-		return sessionv3Runtime.WorkExecutionResult{
-			Error: &sessionv3Runtime.SanitizedError{
+		return workflowsessionRuntime.WorkExecutionResult{
+			Error: &workflowsessionRuntime.SanitizedError{
 				Code:    emptyCompletionCode,
 				Message: message,
 			},
@@ -298,15 +298,15 @@ func (b *Binder) executeLLM(
 	out := resp.Body.InferenceResponse
 	facts, factsErr := modelruntime.InterpretCompletion(out)
 	if factsErr != nil {
-		return sessionv3Runtime.WorkExecutionResult{
-			Error: &sessionv3Runtime.SanitizedError{
+		return workflowsessionRuntime.WorkExecutionResult{
+			Error: &workflowsessionRuntime.SanitizedError{
 				Code:    providerOutputInvalidCode,
 				Message: strings.ToLower(factsErr.Error()),
 			},
 		}, nil
 	}
 	calls := b.decodeProviderToolCalls(out.Outputs, private.Bindings)
-	llmOutput := &sessionv3Runtime.LLMOutput{
+	llmOutput := &workflowsessionRuntime.LLMOutput{
 		Text:            facts.Text,
 		Thinking:        facts.Thinking,
 		ToolCalls:       calls,
@@ -315,19 +315,19 @@ func (b *Binder) executeLLM(
 		DebugDetails:    facts.DebugDetails,
 	}
 	value := jsonutil.MustCanonicalValue(llmOutput)
-	output := &sessionv3Runtime.WorkItemOutput{
+	output := &workflowsessionRuntime.WorkItemOutput{
 		Value: value,
 		LLM:   llmOutput,
-		Receipt: &sessionv3Runtime.ExternalReceipt{
+		Receipt: &workflowsessionRuntime.ExternalReceipt{
 			System:      inferenceReceiptSystem,
 			Reference:   private.Fingerprint,
 			ConfirmedAt: time.Now().UTC(),
 		},
 	}
 	if out.Error != nil {
-		return sessionv3Runtime.WorkExecutionResult{
+		return workflowsessionRuntime.WorkExecutionResult{
 			Output: output,
-			Error: &sessionv3Runtime.SanitizedError{
+			Error: &workflowsessionRuntime.SanitizedError{
 				Code:    out.Error.Code,
 				Message: strings.ToLower(out.Error.Message),
 			},
@@ -338,24 +338,24 @@ func (b *Binder) executeLLM(
 		len(calls) != 0 ||
 		len(facts.ProtocolOutputs) != 0
 	if err != nil {
-		return sessionv3Runtime.WorkExecutionResult{
+		return workflowsessionRuntime.WorkExecutionResult{
 			Output: output,
-			Error: sessionv3Runtime.ClassifyDomainError(
-				err, completionFailedCode, sessionv3Runtime.ErrorCategoryExecution,
+			Error: workflowsessionRuntime.ClassifyDomainError(
+				err, completionFailedCode, workflowsessionRuntime.ErrorCategoryExecution,
 			),
 			Confirmed: confirmed,
 		}, nil
 	}
 	if !confirmed {
-		return sessionv3Runtime.WorkExecutionResult{
+		return workflowsessionRuntime.WorkExecutionResult{
 			Output: output,
-			Error: &sessionv3Runtime.SanitizedError{
+			Error: &workflowsessionRuntime.SanitizedError{
 				Code:    emptyCompletionCode,
 				Message: "provider returned no text or executable tool call",
 			},
 		}, nil
 	}
-	return sessionv3Runtime.WorkExecutionResult{
+	return workflowsessionRuntime.WorkExecutionResult{
 		Output:    output,
 		Confirmed: true,
 	}, nil
@@ -363,9 +363,9 @@ func (b *Binder) executeLLM(
 
 func (b *Binder) decodeProviderToolCalls(
 	outputs []inferenceSpec.OutputUnion,
-	bindings map[string]sessionv3Runtime.ToolCall,
-) []sessionv3Runtime.ToolCall {
-	calls := make([]sessionv3Runtime.ToolCall, 0)
+	bindings map[string]workflowsessionRuntime.ToolCall,
+) []workflowsessionRuntime.ToolCall {
+	calls := make([]workflowsessionRuntime.ToolCall, 0)
 	for _, o := range outputs {
 		call := o.FunctionToolCall
 		if call == nil {
@@ -415,7 +415,7 @@ func (b *Binder) decodeProviderToolCalls(
 		next := bound
 		next.ID = callID
 		next.Type = call.Type
-		next.Source = sessionv3Runtime.ToolCallSourceModel
+		next.Source = workflowsessionRuntime.ToolCallSourceModel
 		next.ProviderCallID = firstText(call.CallID, call.ID)
 		next.Arguments = arguments
 		calls = append(calls, next)
@@ -428,19 +428,19 @@ func unresolvedProviderToolCall(
 	callID string,
 	arguments jsonutil.CanonicalValue,
 	reason string,
-) sessionv3Runtime.ToolCall {
-	return sessionv3Runtime.ToolCall{
+) workflowsessionRuntime.ToolCall {
+	return workflowsessionRuntime.ToolCall{
 		ID:             callID,
 		ProviderCallID: firstText(call.CallID, call.ID),
 		Name:           call.Name,
 		ChoiceID:       call.ChoiceID,
 		Type:           call.Type,
 		Arguments:      arguments,
-		Binding: sessionv3Runtime.ToolBinding{
-			Kind:       sessionv3Runtime.ToolBindingKindUnresolved,
-			Unresolved: &sessionv3Runtime.UnresolvedToolBinding{Reason: reason},
+		Binding: workflowsessionRuntime.ToolBinding{
+			Kind:       workflowsessionRuntime.ToolBindingKindUnresolved,
+			Unresolved: &workflowsessionRuntime.UnresolvedToolBinding{Reason: reason},
 		},
-		Source: sessionv3Runtime.ToolCallSourceModel,
+		Source: workflowsessionRuntime.ToolCallSourceModel,
 	}
 }
 
@@ -464,21 +464,21 @@ func appendPrompt(base, extra string) string {
 }
 
 func splitV3ModelSystemPromptOverride(
-	input sessionv3Runtime.ModelDefaultsOverride,
+	input workflowsessionRuntime.ModelDefaultsOverride,
 ) (
-	modelOverrides sessionv3Runtime.ModelDefaultsOverride,
+	modelOverrides workflowsessionRuntime.ModelDefaultsOverride,
 	explicitSystemPrompt *string,
 	clearModelSystemPrompt bool,
 ) {
 	modelOverrides = jsonutil.CloneJSONInValue(input)
 	modelOverrides.SystemPrompt = nil
 	modelOverrides.Clear = make(
-		[]sessionv3Runtime.ModelDefaultField,
+		[]workflowsessionRuntime.ModelDefaultField,
 		0,
 		len(input.Clear),
 	)
 	for _, field := range input.Clear {
-		if field == sessionv3Runtime.ModelDefaultFieldSystemPrompt {
+		if field == workflowsessionRuntime.ModelDefaultFieldSystemPrompt {
 			clearModelSystemPrompt = true
 			continue
 		}
@@ -495,9 +495,9 @@ func splitV3ModelSystemPromptOverride(
 }
 
 func appendV3ModelDefaultClear(
-	values []sessionv3Runtime.ModelDefaultField,
-	field sessionv3Runtime.ModelDefaultField,
-) []sessionv3Runtime.ModelDefaultField {
+	values []workflowsessionRuntime.ModelDefaultField,
+	field workflowsessionRuntime.ModelDefaultField,
+) []workflowsessionRuntime.ModelDefaultField {
 	if slices.Contains(values, field) {
 		return values
 	}
@@ -505,7 +505,7 @@ func appendV3ModelDefaultClear(
 }
 
 func v3ModelRequestPatch(
-	overrides sessionv3Runtime.ModelDefaultsOverride,
+	overrides workflowsessionRuntime.ModelDefaultsOverride,
 ) (*modelruntime.RuntimeRequestPatch, error) {
 	raw, err := json.Marshal(overrides)
 	if err != nil {

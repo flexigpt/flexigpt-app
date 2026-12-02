@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/attachmentruntime"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
@@ -27,10 +27,10 @@ const (
 
 func (b *Binder) buildInputs(
 	ctx context.Context,
-	req sessionv3Runtime.WorkDispatchRequest,
-	defaults sessionv3Runtime.SessionDefaults,
+	req workflowsessionRuntime.WorkDispatchRequest,
+	defaults workflowsessionRuntime.SessionDefaults,
 	injectedContext []string,
-	preparedActivities []sessionv3Runtime.Activity,
+	preparedActivities []workflowsessionRuntime.Activity,
 ) ([]inferenceSpec.InputUnion, error) {
 	payload := req.WorkItem.Input.LLM
 	if payload == nil {
@@ -57,8 +57,8 @@ func (b *Binder) buildInputs(
 	}
 
 	inputs := make([]inferenceSpec.InputUnion, 0, len(activities))
-	emittedToolResults := make(map[sessionv3Runtime.WorkItemID]struct{})
-	appendActivity := func(activity sessionv3Runtime.Activity) error {
+	emittedToolResults := make(map[workflowsessionRuntime.WorkItemID]struct{})
+	appendActivity := func(activity workflowsessionRuntime.Activity) error {
 		value, inputErr := b.durableActivityInputs(
 			ctx,
 			req.Session,
@@ -142,12 +142,12 @@ func (b *Binder) buildInputs(
 }
 
 func llmInputActivitySequence(
-	session sessionv3Runtime.Session,
-	execution sessionv3Runtime.Execution,
-	workItem sessionv3Runtime.WorkItem,
-	payload *sessionv3Runtime.LLMWork,
-	historySelection sessionv3Runtime.HistorySelection,
-) ([]sessionv3Runtime.Activity, error) {
+	session workflowsessionRuntime.Session,
+	execution workflowsessionRuntime.Execution,
+	workItem workflowsessionRuntime.WorkItem,
+	payload *workflowsessionRuntime.LLMWork,
+	historySelection workflowsessionRuntime.HistorySelection,
+) ([]workflowsessionRuntime.Activity, error) {
 	currentIndex := -1
 	for index := range session.Timeline {
 		if session.Timeline[index].ID == payload.InputActivityID {
@@ -163,7 +163,7 @@ func llmInputActivitySequence(
 	}
 	current := session.Timeline[currentIndex]
 	if payload.IsolatedInput {
-		allowedIDs := make(map[sessionv3Runtime.ActivityID]struct{}, len(payload.HistoryActivityIDs)+1)
+		allowedIDs := make(map[workflowsessionRuntime.ActivityID]struct{}, len(payload.HistoryActivityIDs)+1)
 		allowedIDs[payload.InputActivityID] = struct{}{}
 		for _, activityID := range payload.HistoryActivityIDs {
 			activity := findActivity(session, activityID)
@@ -176,21 +176,21 @@ func llmInputActivitySequence(
 			allowedIDs[activityID] = struct{}{}
 		}
 		if frame := findProgramFrame(execution, workItem.FrameID); frame != nil {
-			for _, activityID := range sessionv3Runtime.AgentLoopCompletedInputActivityIDs(*frame) {
+			for _, activityID := range workflowsessionRuntime.AgentLoopCompletedInputActivityIDs(*frame) {
 				if findActivity(session, activityID) != nil {
 					allowedIDs[activityID] = struct{}{}
 				}
 			}
 		}
-		output := make([]sessionv3Runtime.Activity, 0, len(allowedIDs)+2)
+		output := make([]workflowsessionRuntime.Activity, 0, len(allowedIDs)+2)
 		for _, activity := range session.Timeline {
 			if _, allowed := allowedIDs[activity.ID]; allowed {
 				output = append(output, activity)
 				continue
 			}
-			if activity.Kind == sessionv3Runtime.ActivityKindMessage &&
+			if activity.Kind == workflowsessionRuntime.ActivityKindMessage &&
 				activity.Message != nil &&
-				activity.Message.Role == sessionv3Runtime.MessageRoleAssistant &&
+				activity.Message.Role == workflowsessionRuntime.MessageRoleAssistant &&
 				activity.ExecutionID == execution.ID &&
 				activity.FrameID == workItem.FrameID {
 				output = append(output, activity)
@@ -206,9 +206,9 @@ func llmInputActivitySequence(
 	)
 	history = append(history, current)
 	for _, activity := range session.Timeline[currentIndex+1:] {
-		if activity.Kind != sessionv3Runtime.ActivityKindMessage ||
+		if activity.Kind != workflowsessionRuntime.ActivityKindMessage ||
 			activity.Message == nil ||
-			activity.Message.Role != sessionv3Runtime.MessageRoleAssistant ||
+			activity.Message.Role != workflowsessionRuntime.MessageRoleAssistant ||
 			activity.ExecutionID != execution.ID ||
 			activity.FrameID != workItem.FrameID {
 			continue
@@ -219,20 +219,20 @@ func llmInputActivitySequence(
 }
 
 func selectHistory(
-	session sessionv3Runtime.Session,
+	session workflowsessionRuntime.Session,
 	currentIndex int,
-	selection sessionv3Runtime.HistorySelection,
-) []sessionv3Runtime.Activity {
+	selection workflowsessionRuntime.HistorySelection,
+) []workflowsessionRuntime.Activity {
 	if currentIndex <= 0 {
 		return nil
 	}
 	prefix := session.Timeline[:currentIndex]
 	if selection.All {
-		output := make([]sessionv3Runtime.Activity, 0, len(prefix))
+		output := make([]workflowsessionRuntime.Activity, 0, len(prefix))
 		for _, activity := range prefix {
-			if activity.Kind != sessionv3Runtime.ActivityKindMessage ||
+			if activity.Kind != workflowsessionRuntime.ActivityKindMessage ||
 				activity.Message == nil ||
-				activity.Visibility == sessionv3Runtime.ActivityVisibilityAudit {
+				activity.Visibility == workflowsessionRuntime.ActivityVisibilityAudit {
 				continue
 			}
 			output = append(output, activity)
@@ -245,18 +245,18 @@ func selectHistory(
 		return durableSystemHistory(prefix)
 	}
 
-	reversed := make([]sessionv3Runtime.Activity, 0)
+	reversed := make([]workflowsessionRuntime.Activity, 0)
 	selectedStart := len(prefix)
 	userTurns := 0
 	for index, activity := range slices.Backward(prefix) {
-		if activity.Kind != sessionv3Runtime.ActivityKindMessage ||
+		if activity.Kind != workflowsessionRuntime.ActivityKindMessage ||
 			activity.Message == nil ||
-			activity.Visibility == sessionv3Runtime.ActivityVisibilityAudit {
+			activity.Visibility == workflowsessionRuntime.ActivityVisibilityAudit {
 			continue
 		}
 		reversed = append(reversed, activity)
 		selectedStart = index
-		if activity.Message.Role != sessionv3Runtime.MessageRoleUser {
+		if activity.Message.Role != workflowsessionRuntime.MessageRoleUser {
 			continue
 		}
 		userTurns++
@@ -273,18 +273,18 @@ func selectHistory(
 }
 
 func durableSystemHistory(
-	activities []sessionv3Runtime.Activity,
-) []sessionv3Runtime.Activity {
-	output := make([]sessionv3Runtime.Activity, 0)
+	activities []workflowsessionRuntime.Activity,
+) []workflowsessionRuntime.Activity {
+	output := make([]workflowsessionRuntime.Activity, 0)
 	for _, activity := range activities {
-		if activity.Kind != sessionv3Runtime.ActivityKindMessage ||
+		if activity.Kind != workflowsessionRuntime.ActivityKindMessage ||
 			activity.Message == nil ||
-			activity.Visibility == sessionv3Runtime.ActivityVisibilityAudit {
+			activity.Visibility == workflowsessionRuntime.ActivityVisibilityAudit {
 			continue
 		}
 		switch activity.Message.Role {
-		case sessionv3Runtime.MessageRoleSystem,
-			sessionv3Runtime.MessageRoleDeveloper:
+		case workflowsessionRuntime.MessageRoleSystem,
+			workflowsessionRuntime.MessageRoleDeveloper:
 			output = append(output, activity)
 		default:
 		}
@@ -293,13 +293,13 @@ func durableSystemHistory(
 }
 
 func completedToolResultItemsForAssistant(
-	session sessionv3Runtime.Session,
-	execution sessionv3Runtime.Execution,
-	activity sessionv3Runtime.Activity,
-) []sessionv3Runtime.WorkItem {
-	if activity.Kind != sessionv3Runtime.ActivityKindMessage ||
+	session workflowsessionRuntime.Session,
+	execution workflowsessionRuntime.Execution,
+	activity workflowsessionRuntime.Activity,
+) []workflowsessionRuntime.WorkItem {
+	if activity.Kind != workflowsessionRuntime.ActivityKindMessage ||
 		activity.Message == nil ||
-		activity.Message.Role != sessionv3Runtime.MessageRoleAssistant ||
+		activity.Message.Role != workflowsessionRuntime.MessageRoleAssistant ||
 		activity.WorkItemID == "" {
 		return nil
 	}
@@ -314,12 +314,12 @@ func completedToolResultItemsForAssistant(
 }
 
 func completedToolResultItemsForOrigin(
-	execution sessionv3Runtime.Execution,
-	originID sessionv3Runtime.WorkItemID,
-) []sessionv3Runtime.WorkItem {
-	candidates := make([]sessionv3Runtime.WorkItem, 0)
+	execution workflowsessionRuntime.Execution,
+	originID workflowsessionRuntime.WorkItemID,
+) []workflowsessionRuntime.WorkItem {
+	candidates := make([]workflowsessionRuntime.WorkItem, 0)
 	for _, item := range execution.WorkItems {
-		if item.Type != sessionv3Runtime.WorkItemTypeTool ||
+		if item.Type != workflowsessionRuntime.WorkItemTypeTool ||
 			item.OriginWorkItemID != originID ||
 			!completedSemanticToolOutput(item) {
 			continue
@@ -330,8 +330,8 @@ func completedToolResultItemsForOrigin(
 		return nil
 	}
 
-	ordered := make([]sessionv3Runtime.WorkItem, 0, len(candidates))
-	used := make(map[sessionv3Runtime.WorkItemID]struct{}, len(candidates))
+	ordered := make([]workflowsessionRuntime.WorkItem, 0, len(candidates))
+	used := make(map[workflowsessionRuntime.WorkItemID]struct{}, len(candidates))
 	origin := findWorkItem(execution, originID)
 	if origin != nil &&
 		origin.Output != nil &&
@@ -358,10 +358,10 @@ func completedToolResultItemsForOrigin(
 	return ordered
 }
 
-func completedSemanticToolOutput(item sessionv3Runtime.WorkItem) bool {
+func completedSemanticToolOutput(item workflowsessionRuntime.WorkItem) bool {
 	switch item.State {
-	case sessionv3Runtime.WorkItemStateCompleted,
-		sessionv3Runtime.WorkItemStateFailed:
+	case workflowsessionRuntime.WorkItemStateCompleted,
+		workflowsessionRuntime.WorkItemStateFailed:
 	default:
 		return false
 	}
@@ -370,8 +370,8 @@ func completedSemanticToolOutput(item sessionv3Runtime.WorkItem) bool {
 }
 
 func sameToolCallIdentity(
-	left sessionv3Runtime.ToolCall,
-	right sessionv3Runtime.ToolCall,
+	left workflowsessionRuntime.ToolCall,
+	right workflowsessionRuntime.ToolCall,
 ) bool {
 	if left.ID != "" && left.ID == right.ID {
 		return true
@@ -381,9 +381,9 @@ func sameToolCallIdentity(
 }
 
 func findActivity(
-	session sessionv3Runtime.Session,
-	id sessionv3Runtime.ActivityID,
-) *sessionv3Runtime.Activity {
+	session workflowsessionRuntime.Session,
+	id workflowsessionRuntime.ActivityID,
+) *workflowsessionRuntime.Activity {
 	for i := range session.Timeline {
 		if session.Timeline[i].ID == id {
 			v := session.Timeline[i]
@@ -394,9 +394,9 @@ func findActivity(
 }
 
 func findProgramFrame(
-	execution sessionv3Runtime.Execution,
-	id sessionv3Runtime.ProgramFrameID,
-) *sessionv3Runtime.ProgramFrame {
+	execution workflowsessionRuntime.Execution,
+	id workflowsessionRuntime.ProgramFrameID,
+) *workflowsessionRuntime.ProgramFrame {
 	for index := range execution.ProgramFrames {
 		if execution.ProgramFrames[index].ID == id {
 			value := execution.ProgramFrames[index]
@@ -407,9 +407,9 @@ func findProgramFrame(
 }
 
 func findWorkItem(
-	execution sessionv3Runtime.Execution,
-	id sessionv3Runtime.WorkItemID,
-) *sessionv3Runtime.WorkItem {
+	execution workflowsessionRuntime.Execution,
+	id workflowsessionRuntime.WorkItemID,
+) *workflowsessionRuntime.WorkItem {
 	for i := range execution.WorkItems {
 		if execution.WorkItems[i].ID == id {
 			v := execution.WorkItems[i]
@@ -420,10 +420,10 @@ func findWorkItem(
 }
 
 func findSessionWorkItem(
-	session sessionv3Runtime.Session,
-	execution sessionv3Runtime.Execution,
-	id sessionv3Runtime.WorkItemID,
-) *sessionv3Runtime.WorkItem {
+	session workflowsessionRuntime.Session,
+	execution workflowsessionRuntime.Execution,
+	id workflowsessionRuntime.WorkItemID,
+) *workflowsessionRuntime.WorkItem {
 	if item := findWorkItem(execution, id); item != nil {
 		return item
 	}
@@ -439,18 +439,18 @@ func findSessionWorkItem(
 }
 
 func durableActivityContext(
-	session sessionv3Runtime.Session,
-	activity sessionv3Runtime.Activity,
+	session workflowsessionRuntime.Session,
+	activity workflowsessionRuntime.Activity,
 ) ([]string, error) {
-	if activity.Kind != sessionv3Runtime.ActivityKindMessage ||
+	if activity.Kind != workflowsessionRuntime.ActivityKindMessage ||
 		activity.Message == nil ||
-		activity.Message.Role != sessionv3Runtime.MessageRoleUser {
+		activity.Message.Role != workflowsessionRuntime.MessageRoleUser {
 		return nil, nil
 	}
 
 	for _, execution := range session.Executions {
 		for _, item := range execution.WorkItems {
-			if item.Type != sessionv3Runtime.WorkItemTypeLLM ||
+			if item.Type != workflowsessionRuntime.WorkItemTypeLLM ||
 				item.Input.LLM == nil ||
 				item.Input.LLM.InputActivityID != activity.ID ||
 				item.Binding == nil ||
@@ -476,16 +476,16 @@ func durableActivityContext(
 
 func (b *Binder) durableActivityInputs(
 	ctx context.Context,
-	session sessionv3Runtime.Session,
-	execution sessionv3Runtime.Execution,
-	activity sessionv3Runtime.Activity,
+	session workflowsessionRuntime.Session,
+	execution workflowsessionRuntime.Execution,
+	activity workflowsessionRuntime.Activity,
 ) ([]inferenceSpec.InputUnion, error) {
 	if activity.Message != nil &&
-		activity.Message.Role == sessionv3Runtime.MessageRoleAssistant &&
+		activity.Message.Role == workflowsessionRuntime.MessageRoleAssistant &&
 		activity.WorkItemID != "" {
 		item := findSessionWorkItem(session, execution, activity.WorkItemID)
 		if item != nil &&
-			item.Type == sessionv3Runtime.WorkItemTypeLLM &&
+			item.Type == workflowsessionRuntime.WorkItemTypeLLM &&
 			item.Output != nil &&
 			item.Output.LLM != nil &&
 			len(item.Output.LLM.ProtocolOutputs) != 0 {
@@ -580,7 +580,7 @@ func providerOutputAsInput(
 
 func (b *Binder) activityToInput(
 	ctx context.Context,
-	a sessionv3Runtime.Activity,
+	a workflowsessionRuntime.Activity,
 ) (inferenceSpec.InputUnion, error) {
 	text := ""
 	if a.Message != nil {
@@ -659,7 +659,7 @@ func (b *Binder) activityToInput(
 }
 
 func activityToolResultInputs(
-	activity sessionv3Runtime.Activity,
+	activity workflowsessionRuntime.Activity,
 ) []inferenceSpec.InputUnion {
 	if activity.Message == nil ||
 		len(activity.Message.ToolResults) == 0 {
@@ -673,14 +673,14 @@ func activityToolResultInputs(
 	for _, result := range activity.Message.ToolResults {
 		output = append(output, toolOutputInput(
 			result.WorkItemID,
-			sessionv3Runtime.ToolCall{
+			workflowsessionRuntime.ToolCall{
 				ID:             result.CallID,
 				ProviderCallID: result.ProviderCallID,
 				ChoiceID:       result.ChoiceID,
 				Name:           result.Name,
 				Type:           result.Type,
 			},
-			sessionv3Runtime.ToolOutput{
+			workflowsessionRuntime.ToolOutput{
 				Kind:       result.Kind,
 				Text:       result.Text,
 				Contents:   cloneToolOutputContents(result.Contents),
@@ -693,13 +693,13 @@ func activityToolResultInputs(
 }
 
 func appContextInputText(
-	update sessionv3Runtime.AppContextUpdate,
+	update workflowsessionRuntime.AppContextUpdate,
 ) string {
 	value := jsonutil.MustCanonicalValue(struct {
-		Source            string                               `json:"source"`
-		ResourceURI       string                               `json:"resourceURI,omitempty"`
-		Content           []sessionv3Runtime.AppContextContent `json:"content,omitempty"`
-		StructuredContent jsonutil.CanonicalValue              `json:"structuredContent,omitempty"`
+		Source            string                                     `json:"source"`
+		ResourceURI       string                                     `json:"resourceURI,omitempty"`
+		Content           []workflowsessionRuntime.AppContextContent `json:"content,omitempty"`
+		StructuredContent jsonutil.CanonicalValue                    `json:"structuredContent,omitempty"`
 	}{
 		Source:            approvedAppContextSource,
 		ResourceURI:       update.ResourceURI,
@@ -711,7 +711,7 @@ func appContextInputText(
 }
 
 func injectedContextInput(
-	activityID sessionv3Runtime.ActivityID,
+	activityID workflowsessionRuntime.ActivityID,
 	index int,
 	text string,
 ) inferenceSpec.InputUnion {
@@ -735,7 +735,7 @@ func injectedContextInput(
 	}
 }
 
-func toolResultToInput(item sessionv3Runtime.WorkItem) inferenceSpec.InputUnion {
+func toolResultToInput(item workflowsessionRuntime.WorkItem) inferenceSpec.InputUnion {
 	return toolOutputInput(
 		item.ID,
 		item.Input.Tool.Call,
@@ -744,9 +744,9 @@ func toolResultToInput(item sessionv3Runtime.WorkItem) inferenceSpec.InputUnion 
 }
 
 func toolOutputInput(
-	resultID sessionv3Runtime.WorkItemID,
-	call sessionv3Runtime.ToolCall,
-	result sessionv3Runtime.ToolOutput,
+	resultID workflowsessionRuntime.WorkItemID,
+	call workflowsessionRuntime.ToolCall,
+	result workflowsessionRuntime.ToolOutput,
 ) inferenceSpec.InputUnion {
 	contents := cloneToolOutputContents(result.Contents)
 	if len(contents) == 0 {
@@ -770,7 +770,7 @@ func toolOutputInput(
 		Name:     call.Name,
 		Role:     inferenceSpec.RoleTool,
 		Status:   inferenceSpec.StatusCompleted,
-		IsError:  result.Kind != sessionv3Runtime.ToolOutputKindSuccess,
+		IsError:  result.Kind != workflowsessionRuntime.ToolOutputKindSuccess,
 		Contents: contents,
 	}
 	if toolType == inferenceSpec.ToolTypeCustom {
@@ -791,7 +791,7 @@ func cloneToolOutputContents(
 	return jsonutil.CloneJSONInValue(values)
 }
 
-func toolOutputText(result sessionv3Runtime.ToolOutput) string {
+func toolOutputText(result workflowsessionRuntime.ToolOutput) string {
 	if strings.TrimSpace(result.Text) != "" {
 		return result.Text
 	}

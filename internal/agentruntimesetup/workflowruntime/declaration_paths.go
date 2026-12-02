@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	workflowAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow"
 	workflowv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow/contract/v1"
 )
@@ -15,7 +15,7 @@ const workflowCallPathSegment = "call"
 // paths from Workflow Inventory onto the lowered runtime tree using the single
 // typed lowered-tree traversal contract.
 func attachWorkflowDeclarationPaths(
-	program *sessionv3Runtime.WorkflowProgram,
+	program *workflowsessionRuntime.WorkflowProgram,
 	inventory workflowAPI.Inventory,
 ) error {
 	if program == nil {
@@ -28,10 +28,10 @@ func attachWorkflowDeclarationPaths(
 	}
 
 	blockIndex := 0
-	if err := sessionv3Runtime.WalkWorkflowBlock(
+	if err := workflowsessionRuntime.WalkWorkflowBlock(
 		&program.Root,
-		sessionv3Runtime.WorkflowTreeVisitor{
-			OnBlock: func(node sessionv3Runtime.WorkflowBlockNode) error {
+		workflowsessionRuntime.WorkflowTreeVisitor{
+			OnBlock: func(node workflowsessionRuntime.WorkflowBlockNode) error {
 				if blockIndex >= len(inventory.Blocks) {
 					return errors.New("workflow lowering has more blocks than inventory")
 				}
@@ -48,7 +48,7 @@ func attachWorkflowDeclarationPaths(
 				node.Block.DeclarationPath = planned.Path
 				return nil
 			},
-			OnStep: func(node sessionv3Runtime.WorkflowStepNode) error {
+			OnStep: func(node workflowsessionRuntime.WorkflowStepNode) error {
 				stepPath := workflowv1.DeclarationStepPath(
 					node.Block.DeclarationPath,
 					node.Step.ID,

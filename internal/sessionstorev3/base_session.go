@@ -8,7 +8,7 @@ import (
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 )
@@ -163,7 +163,7 @@ func turnTerminal(state TurnState) bool {
 
 func validateBaseSession(
 	value BaseSession,
-	documentID sessionv3Runtime.SessionID,
+	documentID workflowsessionRuntime.SessionID,
 ) error {
 	if err := validateStoreSessionIDText(string(value.ID)); err != nil {
 		return err
@@ -198,7 +198,7 @@ func (s *Store) readBaseSession(id BaseSessionID) (BaseSession, error) {
 	defer s.mu.Unlock()
 
 	document, found, err := s.readDocument(
-		sessionv3Runtime.SessionID(id),
+		workflowsessionRuntime.SessionID(id),
 		false,
 	)
 	if err != nil {
@@ -213,12 +213,12 @@ func (s *Store) readBaseSession(id BaseSessionID) (BaseSession, error) {
 
 func (s *Store) writeBaseDocument(
 	value BaseSession,
-	workflow *sessionv3Runtime.Session,
+	workflow *workflowsessionRuntime.Session,
 ) error {
-	id := sessionv3Runtime.SessionID(value.ID)
+	id := workflowsessionRuntime.SessionID(value.ID)
 	copyValue := cloneBaseSession(value)
 	document := sessionDocument{
-		SchemaVersion: sessionv3Runtime.SchemaVersion,
+		SchemaVersion: workflowsessionRuntime.SchemaVersion,
 		Kind:          sessionDocumentKindSession,
 		SessionID:     id,
 		Base:          &copyValue,

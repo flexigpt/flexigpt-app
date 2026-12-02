@@ -597,8 +597,6 @@ linters:
           alias: ${1}MCPDomain
         - pkg: github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/(\w+)/(\w+)/(\w+)
           alias: ${1}${3}
-        - pkg: github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession
-          alias: sessionv3Runtime
         - pkg: github.com/flexigpt/flexigpt-app/internal/agentruntime-go/(\w+)
           alias: ${1}Runtime
         - pkg: github.com/flexigpt/flexigpt-app/internal/agentruntime-go/(\w+)/apps

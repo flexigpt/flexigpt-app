@@ -16,7 +16,7 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
 	mcpServer "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/server"
 
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/toolruntime"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
@@ -55,14 +55,14 @@ type V3Executor struct {
 }
 
 type v3MCPExecution struct {
-	Call              sessionv3Runtime.ToolCall
+	Call              workflowsessionRuntime.ToolCall
 	ApprovalID        string
 	ApprovalToken     string
 	TargetFingerprint string
 }
 
 type v3MCPWait struct {
-	Call              sessionv3Runtime.ToolCall
+	Call              workflowsessionRuntime.ToolCall
 	Mapping           invocation.MappedToolBinding
 	Request           mcpServer.InvokeMCPToolRequestBody
 	ApprovalID        string
@@ -74,7 +74,7 @@ type v3MCPWait struct {
 type ArtifactPinVerifier interface {
 	VerifyArtifactPin(
 		ctx context.Context,
-		pin sessionv3Runtime.ArtifactPin,
+		pin workflowsessionRuntime.ArtifactPin,
 	) error
 }
 
@@ -98,7 +98,7 @@ func NewV3Executor(
 // contributions prepared at this domain boundary.
 func (e *V3Executor) Context(
 	ctx context.Context,
-	selections []sessionv3Runtime.MCPServerSelection,
+	selections []workflowsessionRuntime.MCPServerSelection,
 ) ([]string, error) {
 	if len(selections) == 0 {
 		return nil, nil
@@ -143,7 +143,7 @@ func (e *V3Executor) Context(
 // capability.
 func (e *V3Executor) Choices(
 	ctx context.Context,
-	selections []sessionv3Runtime.MCPServerSelection,
+	selections []workflowsessionRuntime.MCPServerSelection,
 ) ([]toolruntime.V3PreparedChoice, error) {
 	if len(selections) == 0 {
 		return nil, nil
@@ -191,12 +191,12 @@ func (e *V3Executor) Choices(
 // discovery identity, policy, and provider Tool choices through the MCP domain.
 func (e *V3Executor) PrepareWorkflowMCPContribution(
 	ctx context.Context,
-	server sessionv3Runtime.ArtifactPin,
-	selection sessionv3Runtime.MCPServerSelection,
-	owner sessionv3Runtime.ConfigurationOwner,
-) (sessionv3Runtime.WorkflowPreparedMCP, error) {
+	server workflowsessionRuntime.ArtifactPin,
+	selection workflowsessionRuntime.MCPServerSelection,
+	owner workflowsessionRuntime.ConfigurationOwner,
+) (workflowsessionRuntime.WorkflowPreparedMCP, error) {
 	if e == nil || e.runtime == nil {
-		return sessionv3Runtime.WorkflowPreparedMCP{}, errors.New(errMCPRuntimeUnavailable)
+		return workflowsessionRuntime.WorkflowPreparedMCP{}, errors.New(errMCPRuntimeUnavailable)
 	}
 	return prepareMCPContribution(ctx, e.runtime, server, selection, owner)
 }
@@ -206,7 +206,7 @@ func collectMCPServerContext(
 	runtime *mcpConnection.MCPRuntimeManager,
 	serverID mcpServer.ServerID,
 	status *mcpServer.MCPServerRuntimeSnapshot,
-	selection sessionv3Runtime.MCPServerSelection,
+	selection workflowsessionRuntime.MCPServerSelection,
 ) (label string, srvContext []string, err error) {
 	label = defaultMCPServerLabel
 	if status != nil && status.ServerInfo != nil &&
@@ -262,8 +262,8 @@ func collectMCPServerChoices(
 	ctx context.Context,
 	runtime *mcpConnection.MCPRuntimeManager,
 	serverID mcpServer.ServerID,
-	pin *sessionv3Runtime.ArtifactPin,
-	selection sessionv3Runtime.MCPServerSelection,
+	pin *workflowsessionRuntime.ArtifactPin,
+	selection workflowsessionRuntime.MCPServerSelection,
 ) ([]toolruntime.V3PreparedChoice, error) {
 	available, err := runtime.ListTools(ctx, serverID)
 	if err != nil {
@@ -293,17 +293,17 @@ func collectMCPServerChoices(
 			Description: v3MCPToolDescription(tool),
 			Arguments:   schema,
 		}
-		var serverPin *sessionv3Runtime.ArtifactPin
+		var serverPin *workflowsessionRuntime.ArtifactPin
 		if pin != nil {
 			copyPin := *pin
 			serverPin = &copyPin
 		}
-		call := sessionv3Runtime.ToolCall{
+		call := workflowsessionRuntime.ToolCall{
 			ID:       mcpPreparedChoiceIDPrefix + choice.ID,
 			Name:     choice.Name,
 			ChoiceID: choice.ID,
 			Type:     inferenceSpec.ToolTypeFunction,
-			Source:   sessionv3Runtime.ToolCallSourceModel,
+			Source:   workflowsessionRuntime.ToolCallSourceModel,
 			DisplayName: firstNonBlank(
 				tool.DisplayName,
 				tool.ToolName,
@@ -312,9 +312,9 @@ func collectMCPServerChoices(
 			Description: strings.TrimSpace(tool.Description),
 			Automatic: tool.ExecutionMode ==
 				mcppolicy.MCPExecutionModeAuto,
-			Binding: sessionv3Runtime.ToolBinding{
-				Kind: sessionv3Runtime.ToolBindingKindMCP,
-				MCP: &sessionv3Runtime.MCPToolBinding{
+			Binding: workflowsessionRuntime.ToolBinding{
+				Kind: workflowsessionRuntime.ToolBindingKindMCP,
+				MCP: &workflowsessionRuntime.MCPToolBinding{
 					ServerArtifact:   serverPin,
 					ServerID:         string(serverID),
 					ProviderToolName: tool.ProviderToolName,
@@ -340,13 +340,13 @@ func collectMCPServerChoices(
 // the current MCP runtime identity, policy visibility, and discovery state.
 func (e *V3Executor) BindWorkflowTool(
 	ctx context.Context,
-	payload *sessionv3Runtime.ToolWork,
-) (sessionv3Runtime.ToolCall, error) {
+	payload *workflowsessionRuntime.ToolWork,
+) (workflowsessionRuntime.ToolCall, error) {
 	if e == nil || e.runtime == nil {
-		return sessionv3Runtime.ToolCall{}, errors.New(errMCPRuntimeUnavailable)
+		return workflowsessionRuntime.ToolCall{}, errors.New(errMCPRuntimeUnavailable)
 	}
 	if payload == nil || payload.MCP == nil {
-		return sessionv3Runtime.ToolCall{}, errors.New(
+		return workflowsessionRuntime.ToolCall{}, errors.New(
 			"workflow mcp tool target is missing",
 		)
 	}
@@ -354,12 +354,12 @@ func (e *V3Executor) BindWorkflowTool(
 		payload.MCP.Server.ArtifactID == "" ||
 		payload.MCP.Server.Revision == 0 ||
 		strings.TrimSpace(payload.MCP.Server.Digest) == "" {
-		return sessionv3Runtime.ToolCall{}, errors.New(
+		return workflowsessionRuntime.ToolCall{}, errors.New(
 			"workflow mcp server artifact pin is incomplete",
 		)
 	}
 	if err := e.pins.VerifyArtifactPin(ctx, payload.MCP.Server); err != nil {
-		return sessionv3Runtime.ToolCall{}, fmt.Errorf(
+		return workflowsessionRuntime.ToolCall{}, fmt.Errorf(
 			"workflow mcp server freshness: %w",
 			err,
 		)
@@ -371,17 +371,17 @@ func (e *V3Executor) BindWorkflowTool(
 		payload.MCP.ToolName,
 	)
 	if err != nil {
-		return sessionv3Runtime.ToolCall{}, err
+		return workflowsessionRuntime.ToolCall{}, err
 	}
 	if current != *payload.MCP {
-		return sessionv3Runtime.ToolCall{}, errors.New(
+		return workflowsessionRuntime.ToolCall{}, errors.New(
 			"workflow mcp tool changed since preparation",
 		)
 	}
 
 	call := payload.Call
 	if call.Name != "" && call.Name != payload.MCP.ToolName {
-		return sessionv3Runtime.ToolCall{}, errors.New(
+		return workflowsessionRuntime.ToolCall{}, errors.New(
 			"workflow mcp tool name changed since workflow admission",
 		)
 	}
@@ -389,7 +389,7 @@ func (e *V3Executor) BindWorkflowTool(
 		payload.MCP.Server,
 	)
 	if serverIDErr != nil {
-		return sessionv3Runtime.ToolCall{}, serverIDErr
+		return workflowsessionRuntime.ToolCall{}, serverIDErr
 	}
 
 	serverPin := payload.MCP.Server
@@ -404,9 +404,9 @@ func (e *V3Executor) BindWorkflowTool(
 		payload.MCP.ExecutionMode,
 	) ==
 		mcppolicy.MCPExecutionModeAuto
-	call.Binding = sessionv3Runtime.ToolBinding{
-		Kind: sessionv3Runtime.ToolBindingKindMCP,
-		MCP: &sessionv3Runtime.MCPToolBinding{
+	call.Binding = workflowsessionRuntime.ToolBinding{
+		Kind: workflowsessionRuntime.ToolBindingKindMCP,
+		MCP: &workflowsessionRuntime.MCPToolBinding{
 			ServerArtifact:   &serverPin,
 			ServerID:         string(serverID),
 			ProviderToolName: payload.MCP.ProviderToolName,
@@ -422,31 +422,31 @@ func (e *V3Executor) BindWorkflowTool(
 
 func (e *V3Executor) PrepareAppTool(
 	ctx context.Context,
-	request sessionv3Runtime.AppToolPreparationRequest,
-) (sessionv3Runtime.ToolCall, error) {
+	request workflowsessionRuntime.AppToolPreparationRequest,
+) (workflowsessionRuntime.ToolCall, error) {
 	if e == nil || e.runtime == nil {
-		return sessionv3Runtime.ToolCall{}, errors.New(errMCPRuntimeUnavailable)
+		return workflowsessionRuntime.ToolCall{}, errors.New(errMCPRuntimeUnavailable)
 	}
 	mapping, err := v3AppMapping(request.App)
 	if err != nil {
-		return sessionv3Runtime.ToolCall{}, err
+		return workflowsessionRuntime.ToolCall{}, err
 	}
 	if request.App.ServerID != string(mapping.Server) {
-		return sessionv3Runtime.ToolCall{}, errors.New(
+		return workflowsessionRuntime.ToolCall{}, errors.New(
 			"app route belongs to another mcp server",
 		)
 	}
 	if _, err := jsonutil.DecodeCanonicalValue[map[string]any](
 		nonEmptyV3Arguments(request.Arguments),
 	); err != nil {
-		return sessionv3Runtime.ToolCall{}, errors.New(
+		return workflowsessionRuntime.ToolCall{}, errors.New(
 			"app tool arguments must be a json object",
 		)
 	}
 
 	tools, err := e.runtime.ListTools(ctx, mapping.Server)
 	if err != nil {
-		return sessionv3Runtime.ToolCall{}, err
+		return workflowsessionRuntime.ToolCall{}, err
 	}
 	var selected *mcpServer.MCPToolCapability
 	for index := range tools {
@@ -458,35 +458,35 @@ func (e *V3Executor) PrepareAppTool(
 	if selected == nil ||
 		!selected.Enabled ||
 		!mcpApps.ToolVisibleToApp(selected.App) {
-		return sessionv3Runtime.ToolCall{}, errors.New(
+		return workflowsessionRuntime.ToolCall{}, errors.New(
 			"app requested an unavailable mcp tool",
 		)
 	}
 	policy, err := e.runtime.AppPolicy(ctx, mapping.Server)
 	if err != nil {
-		return sessionv3Runtime.ToolCall{}, err
+		return workflowsessionRuntime.ToolCall{}, err
 	}
 	if err := mcpApps.ValidateAppToolInvocation(
 		policy,
 		*selected,
 		mapping.Server,
 	); err != nil {
-		return sessionv3Runtime.ToolCall{}, err
+		return workflowsessionRuntime.ToolCall{}, err
 	}
 
 	serverPin := *request.App.Binding.MCP.ServerArtifact
-	return sessionv3Runtime.ToolCall{
+	return workflowsessionRuntime.ToolCall{
 		Name:          selected.ProviderToolName,
 		ChoiceID:      selected.ChoiceID,
 		Type:          inferenceSpec.ToolTypeFunction,
 		DisplayName:   firstNonBlank(selected.DisplayName, selected.ToolName, defaultMCPToolDisplayName),
 		Description:   strings.TrimSpace(selected.Description),
-		Source:        sessionv3Runtime.ToolCallSourceApp,
+		Source:        workflowsessionRuntime.ToolCallSourceApp,
 		AppInstanceID: request.App.ID,
 		Arguments:     nonEmptyV3Arguments(request.Arguments),
-		Binding: sessionv3Runtime.ToolBinding{
-			Kind: sessionv3Runtime.ToolBindingKindMCP,
-			MCP: &sessionv3Runtime.MCPToolBinding{
+		Binding: workflowsessionRuntime.ToolBinding{
+			Kind: workflowsessionRuntime.ToolBindingKindMCP,
+			MCP: &workflowsessionRuntime.MCPToolBinding{
 				ServerArtifact:   &serverPin,
 				ServerID:         string(mapping.Server),
 				ProviderToolName: selected.ProviderToolName,
@@ -503,17 +503,17 @@ func (e *V3Executor) PrepareAppTool(
 
 func (e *V3Executor) ReadAppResource(
 	ctx context.Context,
-	request sessionv3Runtime.AppResourceReadRequest,
-) (sessionv3Runtime.AppResourceReadResult, error) {
+	request workflowsessionRuntime.AppResourceReadRequest,
+) (workflowsessionRuntime.AppResourceReadResult, error) {
 	if e == nil || e.runtime == nil {
-		return sessionv3Runtime.AppResourceReadResult{}, errors.New(errMCPRuntimeUnavailable)
+		return workflowsessionRuntime.AppResourceReadResult{}, errors.New(errMCPRuntimeUnavailable)
 	}
 	mapping, err := v3AppMapping(request.App)
 	if err != nil {
-		return sessionv3Runtime.AppResourceReadResult{}, err
+		return workflowsessionRuntime.AppResourceReadResult{}, err
 	}
 	if request.App.ServerID != string(mapping.Server) {
-		return sessionv3Runtime.AppResourceReadResult{}, errors.New(
+		return workflowsessionRuntime.AppResourceReadResult{}, errors.New(
 			"app route belongs to another mcp server",
 		)
 	}
@@ -522,13 +522,13 @@ func (e *V3Executor) ReadAppResource(
 		uri = strings.TrimSpace(request.App.ResourceURI)
 	}
 	if uri == "" {
-		return sessionv3Runtime.AppResourceReadResult{}, errors.New(
+		return workflowsessionRuntime.AppResourceReadResult{}, errors.New(
 			"app resource uri is required",
 		)
 	}
 	resources, err := e.runtime.ListResources(ctx, mapping.Server)
 	if err != nil {
-		return sessionv3Runtime.AppResourceReadResult{}, err
+		return workflowsessionRuntime.AppResourceReadResult{}, err
 	}
 	found := false
 	for _, resource := range resources {
@@ -538,35 +538,35 @@ func (e *V3Executor) ReadAppResource(
 		}
 	}
 	if !found {
-		return sessionv3Runtime.AppResourceReadResult{}, errors.New(
+		return workflowsessionRuntime.AppResourceReadResult{}, errors.New(
 			"app resource is unavailable on the originating mcp server",
 		)
 	}
 	response, err := e.runtime.ReadResource(ctx, mapping.Server, uri)
 	if err != nil {
-		return sessionv3Runtime.AppResourceReadResult{}, err
+		return workflowsessionRuntime.AppResourceReadResult{}, err
 	}
 	value, err := canonicalV3MCPValue(response)
 	if err != nil {
-		return sessionv3Runtime.AppResourceReadResult{}, err
+		return workflowsessionRuntime.AppResourceReadResult{}, err
 	}
-	return sessionv3Runtime.AppResourceReadResult{Content: value}, nil
+	return workflowsessionRuntime.AppResourceReadResult{Content: value}, nil
 }
 
 func (e *V3Executor) ValidateAppContext(
 	ctx context.Context,
-	request sessionv3Runtime.AppContextStagingRequest,
-) (sessionv3Runtime.AppContextUpdate, error) {
+	request workflowsessionRuntime.AppContextStagingRequest,
+) (workflowsessionRuntime.AppContextUpdate, error) {
 	mapping, err := v3AppMapping(request.App)
 	if err != nil {
-		return sessionv3Runtime.AppContextUpdate{}, err
+		return workflowsessionRuntime.AppContextUpdate{}, err
 	}
 	policy, err := e.runtime.AppPolicy(ctx, mapping.Server)
 	if err != nil {
-		return sessionv3Runtime.AppContextUpdate{}, err
+		return workflowsessionRuntime.AppContextUpdate{}, err
 	}
 	if !policy.Enabled {
-		return sessionv3Runtime.AppContextUpdate{}, errors.New(
+		return workflowsessionRuntime.AppContextUpdate{}, errors.New(
 			"mcp apps are not enabled for this server",
 		)
 	}
@@ -600,22 +600,22 @@ func (e *V3Executor) ValidateAppContext(
 // Session Runtime memory and are never written to checkpoints.
 func (e *V3Executor) Bind(
 	ctx context.Context,
-	request sessionv3Runtime.WorkDispatchRequest,
-) (sessionv3Runtime.BindResult, bool, error) {
+	request workflowsessionRuntime.WorkDispatchRequest,
+) (workflowsessionRuntime.BindResult, bool, error) {
 	payload := request.WorkItem.Input.Tool
 	if payload == nil ||
-		payload.Call.Binding.Kind != sessionv3Runtime.ToolBindingKindMCP {
-		return sessionv3Runtime.BindResult{}, false, nil
+		payload.Call.Binding.Kind != workflowsessionRuntime.ToolBindingKindMCP {
+		return workflowsessionRuntime.BindResult{}, false, nil
 	}
 
 	call := payload.Call
 	if err := call.Validate(); err != nil {
-		return sessionv3Runtime.BindResult{}, true, err
+		return workflowsessionRuntime.BindResult{}, true, err
 	}
 
 	mapping, invokeRequest, err := v3MappedMCPRequest(payload)
 	if err != nil {
-		return sessionv3Runtime.BindResult{}, true, err
+		return workflowsessionRuntime.BindResult{}, true, err
 	}
 	evaluation, err := e.bridge.EvaluateMapped(
 		ctx,
@@ -623,10 +623,10 @@ func (e *V3Executor) Bind(
 		invokeRequest,
 	)
 	if err != nil {
-		return sessionv3Runtime.BindResult{}, true, err
+		return workflowsessionRuntime.BindResult{}, true, err
 	}
 	if evaluation == nil {
-		return sessionv3Runtime.BindResult{}, true, errors.New(
+		return workflowsessionRuntime.BindResult{}, true, errors.New(
 			"mcp approval evaluation returned no result",
 		)
 	}
@@ -637,20 +637,20 @@ func (e *V3Executor) Bind(
 			mapping.ToolDigest + "\x00" +
 			call.ID,
 	)))
-	semantic := sessionv3Runtime.SemanticBinding{
+	semantic := workflowsessionRuntime.SemanticBinding{
 		Version:           mcpSemanticBindingVersion,
 		TargetFingerprint: fingerprint,
 		BoundAt:           time.Now().UTC(),
 	}
 	if call.Binding.MCP.ServerArtifact != nil {
-		semantic.Artifacts = []sessionv3Runtime.ArtifactPin{
+		semantic.Artifacts = []workflowsessionRuntime.ArtifactPin{
 			*call.Binding.MCP.ServerArtifact,
 		}
 	}
 
 	switch evaluation.Decision {
 	case mcpServer.MCPApprovalDecisionAllowed:
-		return sessionv3Runtime.BindResult{
+		return workflowsessionRuntime.BindResult{
 			SemanticBinding: semantic,
 			Private: v3MCPExecution{
 				Call:              call,
@@ -660,8 +660,8 @@ func (e *V3Executor) Bind(
 
 	case mcpServer.MCPApprovalDecisionDenied:
 		message := v3MCPFailureText(evaluation.Reason)
-		effect := sessionv3Runtime.EffectStateConfirmedNotApplied
-		return sessionv3Runtime.BindResult{
+		effect := workflowsessionRuntime.EffectStateConfirmedNotApplied
+		return workflowsessionRuntime.BindResult{
 			SemanticBinding:      semantic,
 			ImmediateOutput:      v3MCPToolErrorOutput(message),
 			ImmediateEffectState: &effect,
@@ -670,33 +670,33 @@ func (e *V3Executor) Bind(
 	case mcpServer.MCPApprovalDecisionApprovalRequired:
 		if evaluation.Summary == nil ||
 			strings.TrimSpace(evaluation.ApprovalID) == "" {
-			return sessionv3Runtime.BindResult{}, true, errors.New(
+			return workflowsessionRuntime.BindResult{}, true, errors.New(
 				"mcp approval evaluation has no approval identity or summary",
 			)
 		}
 
 		summary, err := canonicalV3MCPValue(evaluation.Summary)
 		if err != nil {
-			return sessionv3Runtime.BindResult{}, true, err
+			return workflowsessionRuntime.BindResult{}, true, err
 		}
 		deadline, err := parseV3MCPDeadline(evaluation.ExpiresAt)
 		if err != nil {
-			return sessionv3Runtime.BindResult{}, true, err
+			return workflowsessionRuntime.BindResult{}, true, err
 		}
 
-		wait := &sessionv3Runtime.WaitRequest{
-			Kind:    sessionv3Runtime.WaitKindApproval,
+		wait := &workflowsessionRuntime.WaitRequest{
+			Kind:    workflowsessionRuntime.WaitKindApproval,
 			Summary: summary,
-			AllowedResolutions: []sessionv3Runtime.WaitResolution{
-				sessionv3Runtime.WaitResolutionApproveOnce,
-				sessionv3Runtime.WaitResolutionApproveAlways,
-				sessionv3Runtime.WaitResolutionDenyOnce,
-				sessionv3Runtime.WaitResolutionDenyAlways,
+			AllowedResolutions: []workflowsessionRuntime.WaitResolution{
+				workflowsessionRuntime.WaitResolutionApproveOnce,
+				workflowsessionRuntime.WaitResolutionApproveAlways,
+				workflowsessionRuntime.WaitResolutionDenyOnce,
+				workflowsessionRuntime.WaitResolutionDenyAlways,
 			},
 			Deadline:     deadline,
 			RuntimeBound: true,
 		}
-		return sessionv3Runtime.BindResult{
+		return workflowsessionRuntime.BindResult{
 			SemanticBinding: semantic,
 			Wait:            wait,
 			Private: v3MCPWait{
@@ -709,7 +709,7 @@ func (e *V3Executor) Bind(
 		}, true, nil
 
 	default:
-		return sessionv3Runtime.BindResult{}, true, fmt.Errorf(
+		return workflowsessionRuntime.BindResult{}, true, fmt.Errorf(
 			"unsupported mcp approval decision %q",
 			evaluation.Decision,
 		)
@@ -719,18 +719,18 @@ func (e *V3Executor) Bind(
 // Execute handles a private binding returned by Bind.
 func (e *V3Executor) Execute(
 	ctx context.Context,
-	request sessionv3Runtime.WorkDispatchRequest,
-	bound sessionv3Runtime.BoundWork,
-) (sessionv3Runtime.WorkExecutionResult, bool, error) {
+	request workflowsessionRuntime.WorkDispatchRequest,
+	bound workflowsessionRuntime.BoundWork,
+) (workflowsessionRuntime.WorkExecutionResult, bool, error) {
 	private, found := bound.Private.(v3MCPExecution)
 	if !found {
-		return sessionv3Runtime.WorkExecutionResult{}, false, nil
+		return workflowsessionRuntime.WorkExecutionResult{}, false, nil
 	}
 
 	payload := request.WorkItem.Input.Tool
 	if payload == nil {
-		return sessionv3Runtime.WorkExecutionResult{
-			Error: &sessionv3Runtime.SanitizedError{
+		return workflowsessionRuntime.WorkExecutionResult{
+			Error: &workflowsessionRuntime.SanitizedError{
 				Code:    mcpInvalidBindingCode,
 				Message: "mcp tool payload is missing",
 			},
@@ -741,8 +741,8 @@ func (e *V3Executor) Execute(
 	effective.Call = private.Call
 	mapping, invokeRequest, err := v3MappedMCPRequest(&effective)
 	if err != nil {
-		return sessionv3Runtime.WorkExecutionResult{
-			Error: &sessionv3Runtime.SanitizedError{
+		return workflowsessionRuntime.WorkExecutionResult{
+			Error: &workflowsessionRuntime.SanitizedError{
 				Code:    mcpInvalidBindingCode,
 				Message: strings.ToLower(err.Error()),
 			},
@@ -757,30 +757,30 @@ func (e *V3Executor) Execute(
 			err.Error(),
 			defaultMCPToolErrorMessage,
 		))
-		if request.WorkItem.Effect.Kind == sessionv3Runtime.EffectKindRead {
-			effect := sessionv3Runtime.EffectStateNotApplicable
-			return sessionv3Runtime.WorkExecutionResult{
+		if request.WorkItem.Effect.Kind == workflowsessionRuntime.EffectKindRead {
+			effect := workflowsessionRuntime.EffectStateNotApplicable
+			return workflowsessionRuntime.WorkExecutionResult{
 				Output:      output,
 				Confirmed:   ctx.Err() == nil,
 				EffectState: &effect,
 			}, true, nil
 		}
-		effect := sessionv3Runtime.EffectStateUncertain
-		return sessionv3Runtime.WorkExecutionResult{
+		effect := workflowsessionRuntime.EffectStateUncertain
+		return workflowsessionRuntime.WorkExecutionResult{
 			Output: output,
-			Error: sessionv3Runtime.ClassifyDomainError(
+			Error: workflowsessionRuntime.ClassifyDomainError(
 				err,
 				mcpFailedCode,
-				sessionv3Runtime.ErrorCategoryUncertainty,
+				workflowsessionRuntime.ErrorCategoryUncertainty,
 			),
 			Confirmed: ctx.Err() == nil &&
-				request.WorkItem.Effect.Kind != sessionv3Runtime.EffectKindRead,
+				request.WorkItem.Effect.Kind != workflowsessionRuntime.EffectKindRead,
 			EffectState: &effect,
 		}, true, nil
 	}
 	if response == nil {
-		return sessionv3Runtime.WorkExecutionResult{
-			Error: &sessionv3Runtime.SanitizedError{
+		return workflowsessionRuntime.WorkExecutionResult{
+			Error: &workflowsessionRuntime.SanitizedError{
 				Code:    mcpEmptyCode,
 				Message: "mcp tool returned no response",
 			},
@@ -792,18 +792,18 @@ func (e *V3Executor) Execute(
 		response.StructuredContent,
 	)
 	if err != nil {
-		return sessionv3Runtime.WorkExecutionResult{}, true, err
+		return workflowsessionRuntime.WorkExecutionResult{}, true, err
 	}
 	structured, err := jsonutil.CanonicalValueFrom(
 		adapted.Structured,
 	)
 	if err != nil {
-		return sessionv3Runtime.WorkExecutionResult{}, true, err
+		return workflowsessionRuntime.WorkExecutionResult{}, true, err
 	}
-	kind := sessionv3Runtime.ToolOutputKindSuccess
+	kind := workflowsessionRuntime.ToolOutputKindSuccess
 	errorText := ""
 	if response.IsError {
-		kind = sessionv3Runtime.ToolOutputKindError
+		kind = workflowsessionRuntime.ToolOutputKindError
 		errorText = firstNonBlank(
 			adapted.Text,
 			defaultMCPToolErrorMessage,
@@ -812,22 +812,22 @@ func (e *V3Executor) Execute(
 			adapted.Text = errorText
 		}
 	}
-	var app *sessionv3Runtime.AppOutput
+	var app *workflowsessionRuntime.AppOutput
 	if response.App != nil {
 		resourceURI := strings.TrimSpace(response.App.ResourceURI)
 		if resourceURI == "" {
 			resourceURI = mapping.AppResourceURI
 		}
-		app = &sessionv3Runtime.AppOutput{
+		app = &workflowsessionRuntime.AppOutput{
 			ServerID:    string(mapping.Server),
 			ResourceURI: resourceURI,
 		}
 	}
 
-	result := sessionv3Runtime.WorkExecutionResult{
-		Output: &sessionv3Runtime.WorkItemOutput{
+	result := workflowsessionRuntime.WorkExecutionResult{
+		Output: &workflowsessionRuntime.WorkItemOutput{
 			Value: structured,
-			Tool: &sessionv3Runtime.ToolOutput{
+			Tool: &workflowsessionRuntime.ToolOutput{
 				Kind:       kind,
 				Text:       adapted.Text,
 				Contents:   adapted.Contents,
@@ -847,15 +847,15 @@ func (e *V3Executor) Execute(
 		return result, true, nil
 	}
 
-	if request.WorkItem.Effect.Kind == sessionv3Runtime.EffectKindRead {
-		result.Error = &sessionv3Runtime.SanitizedError{
+	if request.WorkItem.Effect.Kind == workflowsessionRuntime.EffectKindRead {
+		result.Error = &workflowsessionRuntime.SanitizedError{
 			Code:     "mcp_tool_error",
-			Category: sessionv3Runtime.ErrorCategoryExecution,
+			Category: workflowsessionRuntime.ErrorCategoryExecution,
 			Message:  errorText,
 		}
 		return result, true, nil
 	}
-	effect := sessionv3Runtime.EffectStateUncertain
+	effect := workflowsessionRuntime.EffectStateUncertain
 	result.Confirmed = true
 	result.EffectState = &effect
 	result.Error = nil
@@ -866,16 +866,16 @@ func (e *V3Executor) Execute(
 // approval protocol and returns a resumed private execution binding.
 func (e *V3Executor) ResolveWait(
 	ctx context.Context,
-	request sessionv3Runtime.WaitResolutionRequest,
-) (sessionv3Runtime.WaitResolutionResult, bool, error) {
+	request workflowsessionRuntime.WaitResolutionRequest,
+) (workflowsessionRuntime.WaitResolutionResult, bool, error) {
 	private, found := request.Private.(v3MCPWait)
 	if !found {
-		return sessionv3Runtime.WaitResolutionResult{}, false, nil
+		return workflowsessionRuntime.WaitResolutionResult{}, false, nil
 	}
 
 	resolution, err := v3MCPWaitResolution(request.Resolution)
 	if err != nil {
-		return sessionv3Runtime.WaitResolutionResult{}, true, err
+		return workflowsessionRuntime.WaitResolutionResult{}, true, err
 	}
 	result, err := e.bridge.ResolveApproval(
 		ctx,
@@ -885,48 +885,48 @@ func (e *V3Executor) ResolveWait(
 	if err != nil {
 		if errors.Is(err, mcpServer.ErrMCPInvalidRuntimeRequest) ||
 			errors.Is(err, mcpServer.ErrMCPApprovalNeeded) {
-			effect := sessionv3Runtime.EffectStateConfirmedNotApplied
-			return sessionv3Runtime.WaitResolutionResult{
+			effect := workflowsessionRuntime.EffectStateConfirmedNotApplied
+			return workflowsessionRuntime.WaitResolutionResult{
 				Output:      v3MCPToolErrorOutput(mcpApprovalExpiredMessage),
 				Confirmed:   true,
 				EffectState: &effect,
 			}, true, nil
 		}
-		return sessionv3Runtime.WaitResolutionResult{}, true, err
+		return workflowsessionRuntime.WaitResolutionResult{}, true, err
 	}
 
 	switch result.Decision {
 	case mcpServer.MCPApprovalDecisionDenied:
-		effect := sessionv3Runtime.EffectStateConfirmedNotApplied
-		return sessionv3Runtime.WaitResolutionResult{
+		effect := workflowsessionRuntime.EffectStateConfirmedNotApplied
+		return workflowsessionRuntime.WaitResolutionResult{
 			Output:      v3MCPToolErrorOutput(toolCallDenied),
 			Confirmed:   true,
 			EffectState: &effect,
 		}, true, nil
 
 	case mcpServer.MCPApprovalDecisionAllowed:
-		semantic := sessionv3Runtime.SemanticBinding{
+		semantic := workflowsessionRuntime.SemanticBinding{
 			Version:           mcpResumeBindingVersion,
 			TargetFingerprint: private.TargetFingerprint,
 			BoundAt:           time.Now().UTC(),
 		}
 		if private.Call.Binding.MCP != nil &&
 			private.Call.Binding.MCP.ServerArtifact != nil {
-			semantic.Artifacts = []sessionv3Runtime.ArtifactPin{
+			semantic.Artifacts = []workflowsessionRuntime.ArtifactPin{
 				*private.Call.Binding.MCP.ServerArtifact,
 			}
 		}
 		if request.Resolution ==
-			sessionv3Runtime.WaitResolutionApproveOnce &&
+			workflowsessionRuntime.WaitResolutionApproveOnce &&
 			strings.TrimSpace(result.Token) == "" {
-			return sessionv3Runtime.WaitResolutionResult{}, true, errors.New(
+			return workflowsessionRuntime.WaitResolutionResult{}, true, errors.New(
 				"mcp one-time approval returned no approval token",
 			)
 		}
 
-		return sessionv3Runtime.WaitResolutionResult{
+		return workflowsessionRuntime.WaitResolutionResult{
 			Resume: true,
-			Bound: &sessionv3Runtime.BoundWork{
+			Bound: &workflowsessionRuntime.BoundWork{
 				SemanticBinding: semantic,
 				Private: v3MCPExecution{
 					Call:              private.Call,
@@ -938,7 +938,7 @@ func (e *V3Executor) ResolveWait(
 		}, true, nil
 
 	default:
-		return sessionv3Runtime.WaitResolutionResult{}, true, fmt.Errorf(
+		return workflowsessionRuntime.WaitResolutionResult{}, true, fmt.Errorf(
 			"unsupported mcp approval resolution decision %q",
 			result.Decision,
 		)
@@ -947,18 +947,18 @@ func (e *V3Executor) ResolveWait(
 
 func v3MCPToolErrorOutput(
 	message string,
-) *sessionv3Runtime.WorkItemOutput {
+) *workflowsessionRuntime.WorkItemOutput {
 	value := jsonutil.MustCanonicalValue(struct {
-		Kind    sessionv3Runtime.ToolOutputKind `json:"kind"`
-		Message string                          `json:"message"`
+		Kind    workflowsessionRuntime.ToolOutputKind `json:"kind"`
+		Message string                                `json:"message"`
 	}{
-		Kind:    sessionv3Runtime.ToolOutputKindError,
+		Kind:    workflowsessionRuntime.ToolOutputKindError,
 		Message: message,
 	})
-	return &sessionv3Runtime.WorkItemOutput{
+	return &workflowsessionRuntime.WorkItemOutput{
 		Value: value,
-		Tool: &sessionv3Runtime.ToolOutput{
-			Kind:       sessionv3Runtime.ToolOutputKindError,
+		Tool: &workflowsessionRuntime.ToolOutput{
+			Kind:       workflowsessionRuntime.ToolOutputKindError,
 			Text:       message,
 			Structured: value.Clone(),
 			Error:      message,
@@ -972,7 +972,7 @@ func appendMCPResourceContext(
 	output *[]string,
 	serverID mcpServer.ServerID,
 	label string,
-	selections []sessionv3Runtime.MCPResourceSelection,
+	selections []workflowsessionRuntime.MCPResourceSelection,
 ) error {
 	if len(selections) == 0 {
 		return nil
@@ -1037,7 +1037,7 @@ func appendMCPResourceTemplateContext(
 	output *[]string,
 	serverID mcpServer.ServerID,
 	label string,
-	selections []sessionv3Runtime.MCPResourceTemplateSelection,
+	selections []workflowsessionRuntime.MCPResourceTemplateSelection,
 ) error {
 	if len(selections) == 0 {
 		return nil
@@ -1108,7 +1108,7 @@ func appendMCPPromptContext(
 	output *[]string,
 	serverID mcpServer.ServerID,
 	label string,
-	selections []sessionv3Runtime.MCPPromptSelection,
+	selections []workflowsessionRuntime.MCPPromptSelection,
 ) error {
 	if len(selections) == 0 {
 		return nil
@@ -1200,8 +1200,8 @@ func v3MCPResourceTemplateURI(
 }
 
 func v3MCPServerSelection(
-	selection sessionv3Runtime.MCPServerSelection,
-) (mcpServer.ServerID, *sessionv3Runtime.ArtifactPin, error) {
+	selection workflowsessionRuntime.MCPServerSelection,
+) (mcpServer.ServerID, *workflowsessionRuntime.ArtifactPin, error) {
 	ref := artifactModel.ArtifactRef{
 		RootID:     rootModel.RootID(selection.Server.RootID),
 		ArtifactID: artifactModel.ArtifactID(selection.Server.ArtifactID),
@@ -1220,7 +1220,7 @@ func v3MCPServerSelection(
 		return serverID, nil, nil
 	}
 
-	return serverID, &sessionv3Runtime.ArtifactPin{
+	return serverID, &workflowsessionRuntime.ArtifactPin{
 		RootID:     selection.Server.RootID,
 		ArtifactID: selection.Server.ArtifactID,
 		Revision:   selection.Server.ExpectedRevision,
@@ -1230,14 +1230,14 @@ func v3MCPServerSelection(
 
 func v3MCPSelectedTools(
 	available []mcpServer.MCPToolCapability,
-	selection sessionv3Runtime.MCPServerSelection,
+	selection workflowsessionRuntime.MCPServerSelection,
 ) ([]mcpServer.MCPToolCapability, error) {
 	exposure := selection.ToolExposure
 	switch exposure {
-	case sessionv3Runtime.MCPToolExposureNone:
+	case workflowsessionRuntime.MCPToolExposureNone:
 		return nil, nil
 
-	case sessionv3Runtime.MCPToolExposureAll:
+	case workflowsessionRuntime.MCPToolExposureAll:
 		output := make([]mcpServer.MCPToolCapability, 0, len(available))
 		for _, tool := range available {
 			if v3MCPToolAvailable(tool) {
@@ -1246,7 +1246,7 @@ func v3MCPSelectedTools(
 		}
 		return output, nil
 
-	case sessionv3Runtime.MCPToolExposureSelected:
+	case workflowsessionRuntime.MCPToolExposureSelected:
 		byName := make(
 			map[string]mcpServer.MCPToolCapability,
 			len(available),
@@ -1302,7 +1302,7 @@ func v3MCPToolAvailable(
 
 func v3ConstrainMCPTool(
 	tool mcpServer.MCPToolCapability,
-	selection sessionv3Runtime.MCPToolSelection,
+	selection workflowsessionRuntime.MCPToolSelection,
 ) (mcpServer.MCPToolCapability, error) {
 	output := tool
 
@@ -1376,7 +1376,7 @@ func v3MCPExecutionMode(
 }
 
 func v3MCPMapping(
-	payload *sessionv3Runtime.ToolWork,
+	payload *workflowsessionRuntime.ToolWork,
 ) (invocation.MappedToolBinding, error) {
 	if payload == nil || payload.Call.Binding.MCP == nil {
 		return invocation.MappedToolBinding{}, errors.New(
@@ -1401,17 +1401,17 @@ func v3MCPMapping(
 }
 
 func v3AppMapping(
-	app sessionv3Runtime.AppInstance,
+	app workflowsessionRuntime.AppInstance,
 ) (invocation.MappedToolBinding, error) {
-	if app.Binding.Kind != sessionv3Runtime.ToolBindingKindMCP ||
+	if app.Binding.Kind != workflowsessionRuntime.ToolBindingKindMCP ||
 		app.Binding.MCP == nil ||
 		app.Binding.MCP.ServerArtifact == nil {
 		return invocation.MappedToolBinding{}, errors.New(
 			"app has no mcp tool binding",
 		)
 	}
-	return v3MCPMapping(&sessionv3Runtime.ToolWork{
-		Call: sessionv3Runtime.ToolCall{
+	return v3MCPMapping(&workflowsessionRuntime.ToolWork{
+		Call: workflowsessionRuntime.ToolCall{
 			Binding: app.Binding,
 		},
 	})
@@ -1427,7 +1427,7 @@ func nonEmptyV3Arguments(
 }
 
 func v3MappedMCPRequest(
-	payload *sessionv3Runtime.ToolWork,
+	payload *workflowsessionRuntime.ToolWork,
 ) (
 	invocation.MappedToolBinding,
 	mcpServer.InvokeMCPToolRequestBody,
@@ -1454,7 +1454,7 @@ func v3MappedMCPRequest(
 	}
 
 	source := mcpServer.MCPInvocationSourceModel
-	if payload.Call.Source == sessionv3Runtime.ToolCallSourceApp {
+	if payload.Call.Source == workflowsessionRuntime.ToolCallSourceApp {
 		source = mcpServer.MCPInvocationSourceApp
 	}
 
@@ -1474,7 +1474,7 @@ func v3MappedMCPRequest(
 }
 
 func workflowMCPServerID(
-	pin sessionv3Runtime.ArtifactPin,
+	pin workflowsessionRuntime.ArtifactPin,
 ) (mcpServer.ServerID, error) {
 	ref := artifactModel.ArtifactRef{
 		RootID:     rootModel.RootID(pin.RootID),
@@ -1511,16 +1511,16 @@ func parseV3MCPDeadline(value string) (*time.Time, error) {
 }
 
 func v3MCPWaitResolution(
-	value sessionv3Runtime.WaitResolution,
+	value workflowsessionRuntime.WaitResolution,
 ) (mcpServer.MCPApprovalResolution, error) {
 	switch value {
-	case sessionv3Runtime.WaitResolutionApproveOnce:
+	case workflowsessionRuntime.WaitResolutionApproveOnce:
 		return mcpServer.MCPApprovalResolutionAllowOnce, nil
-	case sessionv3Runtime.WaitResolutionApproveAlways:
+	case workflowsessionRuntime.WaitResolutionApproveAlways:
 		return mcpServer.MCPApprovalResolutionAllowAlways, nil
-	case sessionv3Runtime.WaitResolutionDenyOnce:
+	case workflowsessionRuntime.WaitResolutionDenyOnce:
 		return mcpServer.MCPApprovalResolutionDenyOnce, nil
-	case sessionv3Runtime.WaitResolutionDenyAlways:
+	case workflowsessionRuntime.WaitResolutionDenyAlways:
 		return mcpServer.MCPApprovalResolutionDenyAlways, nil
 	default:
 		return "", fmt.Errorf("unsupported mcp wait resolution %q", value)

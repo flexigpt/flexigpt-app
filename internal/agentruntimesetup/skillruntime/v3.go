@@ -14,7 +14,7 @@ import (
 	agentskillsRuntimeSpec "github.com/flexigpt/agentskills-go/runtime/spec"
 
 	skillRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/skill"
-	sessionv3Runtime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/toolruntime"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
@@ -53,15 +53,15 @@ type V3Executor struct {
 }
 
 type V3SkillSessionKey struct {
-	ExecutionID sessionv3Runtime.ExecutionID
-	FrameID     sessionv3Runtime.ProgramFrameID
+	ExecutionID workflowsessionRuntime.ExecutionID
+	FrameID     workflowsessionRuntime.ProgramFrameID
 }
 
 type v3SkillSession struct {
 	id           string
 	definitions  []provider.SkillDef
-	state        sessionv3Runtime.SkillSelectionState
-	byDefinition map[provider.SkillDef]sessionv3Runtime.ArtifactPin
+	state        workflowsessionRuntime.SkillSelectionState
+	byDefinition map[provider.SkillDef]workflowsessionRuntime.ArtifactPin
 }
 
 func NewV3Executor(
@@ -84,7 +84,7 @@ func NewV3Executor(
 // available.
 func (e *V3Executor) Choices(
 	ctx context.Context,
-	request sessionv3Runtime.WorkDispatchRequest,
+	request workflowsessionRuntime.WorkDispatchRequest,
 ) ([]toolruntime.V3PreparedChoice, error) {
 	owner := v3SkillOwnerKey(request, nil)
 	defaults := request.Session.Defaults
@@ -118,7 +118,7 @@ func (e *V3Executor) Choices(
 // Skill domain. It does not create an Execution-owned Skill session.
 func (e *V3Executor) Instruction(
 	ctx context.Context,
-	selection sessionv3Runtime.ArtifactSelection,
+	selection workflowsessionRuntime.ArtifactSelection,
 ) (string, error) {
 	_, text, err := e.renderSelectedSkill(
 		ctx,
@@ -131,9 +131,9 @@ func (e *V3Executor) Instruction(
 
 func (e *V3Executor) PrepareUserMessageTemplate(
 	ctx context.Context,
-	selection sessionv3Runtime.ArtifactSelection,
+	selection workflowsessionRuntime.ArtifactSelection,
 	arguments map[string]string,
-) (sessionv3Runtime.UserMessageSkillTemplateResult, error) {
+) (workflowsessionRuntime.UserMessageSkillTemplateResult, error) {
 	pin, text, err := e.renderSelectedSkill(
 		ctx,
 		selection,
@@ -141,9 +141,9 @@ func (e *V3Executor) PrepareUserMessageTemplate(
 		document.SkillInsertUserMessage,
 	)
 	if err != nil {
-		return sessionv3Runtime.UserMessageSkillTemplateResult{}, err
+		return workflowsessionRuntime.UserMessageSkillTemplateResult{}, err
 	}
-	return sessionv3Runtime.UserMessageSkillTemplateResult{
+	return workflowsessionRuntime.UserMessageSkillTemplateResult{
 		Skill: pin,
 		Text:  text,
 	}, nil
@@ -151,9 +151,9 @@ func (e *V3Executor) PrepareUserMessageTemplate(
 
 func (e *V3Executor) PreviewInstruction(
 	ctx context.Context,
-	selection sessionv3Runtime.ArtifactSelection,
+	selection workflowsessionRuntime.ArtifactSelection,
 	arguments map[string]string,
-) (sessionv3Runtime.InstructionSkillPreviewResult, error) {
+) (workflowsessionRuntime.InstructionSkillPreviewResult, error) {
 	pin, text, err := e.renderSelectedSkill(
 		ctx,
 		selection,
@@ -161,9 +161,9 @@ func (e *V3Executor) PreviewInstruction(
 		document.SkillInsertInstructions,
 	)
 	if err != nil {
-		return sessionv3Runtime.InstructionSkillPreviewResult{}, err
+		return workflowsessionRuntime.InstructionSkillPreviewResult{}, err
 	}
-	return sessionv3Runtime.InstructionSkillPreviewResult{
+	return workflowsessionRuntime.InstructionSkillPreviewResult{
 		Skill: pin,
 		Text:  text,
 	}, nil
@@ -174,32 +174,32 @@ func (e *V3Executor) PreviewInstruction(
 // and occurs only inside Execute.
 func (e *V3Executor) Bind(
 	ctx context.Context,
-	request sessionv3Runtime.WorkDispatchRequest,
-	payload *sessionv3Runtime.ToolWork,
-) (sessionv3Runtime.SemanticBinding, error) {
+	request workflowsessionRuntime.WorkDispatchRequest,
+	payload *workflowsessionRuntime.ToolWork,
+) (workflowsessionRuntime.SemanticBinding, error) {
 	if e == nil || e.resolver == nil || e.runtime == nil {
-		return sessionv3Runtime.SemanticBinding{}, errors.New(errV3SkillRuntimeUnavailable)
+		return workflowsessionRuntime.SemanticBinding{}, errors.New(errV3SkillRuntimeUnavailable)
 	}
 	if payload == nil ||
-		payload.Call.Binding.Kind != sessionv3Runtime.ToolBindingKindSkill ||
+		payload.Call.Binding.Kind != workflowsessionRuntime.ToolBindingKindSkill ||
 		payload.Call.Binding.Skill == nil ||
 		payload.Call.Binding.Skill.Name != payload.Call.Name {
-		return sessionv3Runtime.SemanticBinding{}, errors.New(
+		return workflowsessionRuntime.SemanticBinding{}, errors.New(
 			"skill tool binding does not match the requested tool",
 		)
 	}
 	if err := payload.Call.Validate(); err != nil {
-		return sessionv3Runtime.SemanticBinding{}, err
+		return workflowsessionRuntime.SemanticBinding{}, err
 	}
 	skills, active, originErr := v3SkillSelectionsForTool(
 		request,
 		payload,
 	)
 	if originErr != nil {
-		return sessionv3Runtime.SemanticBinding{}, originErr
+		return workflowsessionRuntime.SemanticBinding{}, originErr
 	}
 	if len(skills) == 0 {
-		return sessionv3Runtime.SemanticBinding{}, errors.New(
+		return workflowsessionRuntime.SemanticBinding{}, errors.New(
 			"skill tool was requested without enabled skills",
 		)
 	}
@@ -211,7 +211,7 @@ func (e *V3Executor) Bind(
 		active,
 	)
 	if err != nil {
-		return sessionv3Runtime.SemanticBinding{}, err
+		return workflowsessionRuntime.SemanticBinding{}, err
 	}
 	resolved, err := e.resolveV3Selections(
 		ctx,
@@ -219,12 +219,12 @@ func (e *V3Executor) Bind(
 		active,
 	)
 	if err != nil {
-		return sessionv3Runtime.SemanticBinding{}, err
+		return workflowsessionRuntime.SemanticBinding{}, err
 	}
 
-	return sessionv3Runtime.SemanticBinding{
+	return workflowsessionRuntime.SemanticBinding{
 		Version:           v3SkillBindingVersion,
-		Artifacts:         append([]sessionv3Runtime.ArtifactPin(nil), resolved.state.Enabled...),
+		Artifacts:         append([]workflowsessionRuntime.ArtifactPin(nil), resolved.state.Enabled...),
 		TargetFingerprint: v3SkillFingerprintPrefix + payload.Call.Name,
 		BoundAt:           time.Now().UTC(),
 	}, nil
@@ -233,17 +233,17 @@ func (e *V3Executor) Bind(
 // Execute handles only Skill Tool bindings.
 func (e *V3Executor) Execute(
 	ctx context.Context,
-	request sessionv3Runtime.WorkDispatchRequest,
-	payload *sessionv3Runtime.ToolWork,
-) (sessionv3Runtime.WorkExecutionResult, bool, error) {
+	request workflowsessionRuntime.WorkDispatchRequest,
+	payload *workflowsessionRuntime.ToolWork,
+) (workflowsessionRuntime.WorkExecutionResult, bool, error) {
 	if payload == nil ||
-		payload.Call.Binding.Kind != sessionv3Runtime.ToolBindingKindSkill {
-		return sessionv3Runtime.WorkExecutionResult{}, false, nil
+		payload.Call.Binding.Kind != workflowsessionRuntime.ToolBindingKindSkill {
+		return workflowsessionRuntime.WorkExecutionResult{}, false, nil
 	}
 	if payload.Call.Binding.Skill == nil ||
 		payload.Call.Binding.Skill.Name != payload.Call.Name {
-		return sessionv3Runtime.WorkExecutionResult{
-			Error: &sessionv3Runtime.SanitizedError{
+		return workflowsessionRuntime.WorkExecutionResult{
+			Error: &workflowsessionRuntime.SanitizedError{
 				Code:    v3SkillInvalidBindingCode,
 				Message: "skill tool binding does not match the requested tool",
 			},
@@ -255,7 +255,7 @@ func (e *V3Executor) Execute(
 		payload,
 	)
 	if err != nil {
-		return sessionv3Runtime.WorkExecutionResult{}, true, err
+		return workflowsessionRuntime.WorkExecutionResult{}, true, err
 	}
 	owner := v3SkillOwnerKey(request, payload)
 	activeSelections, err = e.effectiveActiveSelections(
@@ -265,12 +265,12 @@ func (e *V3Executor) Execute(
 		activeSelections,
 	)
 	if err != nil {
-		return sessionv3Runtime.WorkExecutionResult{}, true, err
+		return workflowsessionRuntime.WorkExecutionResult{}, true, err
 	}
 	resolved, err := e.resolveV3Selections(ctx, skills, activeSelections)
 	if err != nil {
-		return sessionv3Runtime.WorkExecutionResult{
-			Error: &sessionv3Runtime.SanitizedError{
+		return workflowsessionRuntime.WorkExecutionResult{
+			Error: &workflowsessionRuntime.SanitizedError{
 				Code:    v3SkillSessionFailedCode,
 				Message: strings.ToLower(err.Error()),
 			},
@@ -282,8 +282,8 @@ func (e *V3Executor) Execute(
 		resolved,
 	)
 	if err != nil {
-		return sessionv3Runtime.WorkExecutionResult{
-			Error: &sessionv3Runtime.SanitizedError{
+		return workflowsessionRuntime.WorkExecutionResult{
+			Error: &workflowsessionRuntime.SanitizedError{
 				Code:    v3SkillSessionFailedCode,
 				Message: strings.ToLower(err.Error()),
 			},
@@ -295,8 +295,8 @@ func (e *V3Executor) Execute(
 		arguments = jsonutil.MustCanonicalValue(map[string]any{})
 	}
 	if !arguments.Valid() {
-		return sessionv3Runtime.WorkExecutionResult{
-			Error: &sessionv3Runtime.SanitizedError{
+		return workflowsessionRuntime.WorkExecutionResult{
+			Error: &workflowsessionRuntime.SanitizedError{
 				Code:    v3SkillInvalidArgsCode,
 				Message: "skill tool arguments are not canonical json",
 			},
@@ -319,25 +319,25 @@ func (e *V3Executor) Execute(
 			if stateErr != nil {
 				activeState = cloneV3SkillState(runtimeSession.state)
 			}
-			effect := sessionv3Runtime.EffectStateUncertain
-			return sessionv3Runtime.WorkExecutionResult{
+			effect := workflowsessionRuntime.EffectStateUncertain
+			return workflowsessionRuntime.WorkExecutionResult{
 				Output:      v3SkillToolErrorOutput(err.Error(), &activeState),
 				Confirmed:   true,
 				EffectState: &effect,
 			}, true, nil
 		}
-		effect := sessionv3Runtime.EffectStateUncertain
-		return sessionv3Runtime.WorkExecutionResult{
-			Error: sessionv3Runtime.ClassifyDomainError(
-				err, v3SkillFailedCode, sessionv3Runtime.ErrorCategoryUncertainty,
+		effect := workflowsessionRuntime.EffectStateUncertain
+		return workflowsessionRuntime.WorkExecutionResult{
+			Error: workflowsessionRuntime.ClassifyDomainError(
+				err, v3SkillFailedCode, workflowsessionRuntime.ErrorCategoryUncertainty,
 			),
 			Confirmed:   false,
 			EffectState: &effect,
 		}, true, nil
 	}
 	if response == nil || response.Body == nil {
-		return sessionv3Runtime.WorkExecutionResult{
-			Error: &sessionv3Runtime.SanitizedError{
+		return workflowsessionRuntime.WorkExecutionResult{
+			Error: &workflowsessionRuntime.SanitizedError{
 				Code:    v3SkillEmptyCode,
 				Message: "skill tool returned no response",
 			},
@@ -346,13 +346,13 @@ func (e *V3Executor) Execute(
 
 	adapted, err := toolruntime.AdaptToolOutputs(response.Body.Outputs)
 	if err != nil {
-		return sessionv3Runtime.WorkExecutionResult{}, true, err
+		return workflowsessionRuntime.WorkExecutionResult{}, true, err
 	}
 	structured, err := jsonutil.CanonicalValueFrom(
 		adapted.Structured,
 	)
 	if err != nil {
-		return sessionv3Runtime.WorkExecutionResult{}, true, err
+		return workflowsessionRuntime.WorkExecutionResult{}, true, err
 	}
 	activeState, stateErr := e.activeSkillSelectionState(
 		ctx,
@@ -360,20 +360,20 @@ func (e *V3Executor) Execute(
 		runtimeSession,
 	)
 	if stateErr != nil {
-		return sessionv3Runtime.WorkExecutionResult{
-			Error: &sessionv3Runtime.SanitizedError{
+		return workflowsessionRuntime.WorkExecutionResult{
+			Error: &workflowsessionRuntime.SanitizedError{
 				Code:     v3SkillStateUnavailableCode,
-				Category: sessionv3Runtime.ErrorCategoryUncertainty,
+				Category: workflowsessionRuntime.ErrorCategoryUncertainty,
 				Message:  strings.ToLower(stateErr.Error()),
 			},
 			Confirmed: false,
 		}, true, nil
 	}
 
-	kind := sessionv3Runtime.ToolOutputKindSuccess
+	kind := workflowsessionRuntime.ToolOutputKindSuccess
 	errorText := ""
 	if response.Body.IsError {
-		kind = sessionv3Runtime.ToolOutputKindError
+		kind = workflowsessionRuntime.ToolOutputKindError
 		errorText = firstV3SkillText(
 			response.Body.ErrorMessage,
 			defaultSkillToolErrorMessage,
@@ -383,10 +383,10 @@ func (e *V3Executor) Execute(
 		}
 	}
 
-	result := sessionv3Runtime.WorkExecutionResult{
-		Output: &sessionv3Runtime.WorkItemOutput{
+	result := workflowsessionRuntime.WorkExecutionResult{
+		Output: &workflowsessionRuntime.WorkItemOutput{
 			Value: structured,
-			Tool: &sessionv3Runtime.ToolOutput{
+			Tool: &workflowsessionRuntime.ToolOutput{
 				Kind:       kind,
 				Text:       adapted.Text,
 				Contents:   adapted.Contents,
@@ -398,7 +398,7 @@ func (e *V3Executor) Execute(
 		Confirmed: true,
 	}
 	if !response.Body.IsError {
-		result.Output.Receipt = &sessionv3Runtime.ExternalReceipt{
+		result.Output.Receipt = &workflowsessionRuntime.ExternalReceipt{
 			System:      v3SkillReceiptSystem,
 			Reference:   v3SkillFingerprintPrefix + payload.Call.Name + ":" + payload.Call.ID,
 			ConfirmedAt: time.Now().UTC(),
@@ -406,56 +406,56 @@ func (e *V3Executor) Execute(
 		return result, true, nil
 	}
 	if v3SkillConversationSource(payload.Call.Source) && ctx.Err() == nil {
-		effect := sessionv3Runtime.EffectStateUncertain
+		effect := workflowsessionRuntime.EffectStateUncertain
 		result.Confirmed = true
 		result.EffectState = &effect
 		return result, true, nil
 	}
 	if ctx.Err() != nil {
-		effect := sessionv3Runtime.EffectStateUncertain
+		effect := workflowsessionRuntime.EffectStateUncertain
 		result.Confirmed = false
 		result.EffectState = &effect
-		result.Error = &sessionv3Runtime.SanitizedError{
+		result.Error = &workflowsessionRuntime.SanitizedError{
 			Code:     v3SkillToolErrorCode,
-			Category: sessionv3Runtime.ErrorCategoryUncertainty,
+			Category: workflowsessionRuntime.ErrorCategoryUncertainty,
 			Effect:   effect,
 			Message:  strings.ToLower(errorText),
 		}
 		return result, true, nil
 	}
-	effect := sessionv3Runtime.EffectStateConfirmedNotApplied
+	effect := workflowsessionRuntime.EffectStateConfirmedNotApplied
 	result.Confirmed = true
 	result.EffectState = &effect
 	result.Error = nil
 	return result, true, nil
 }
 
-func v3SkillConversationSource(source sessionv3Runtime.ToolCallSource) bool {
-	return source == sessionv3Runtime.ToolCallSourceModel ||
-		source == sessionv3Runtime.ToolCallSourceApp
+func v3SkillConversationSource(source workflowsessionRuntime.ToolCallSource) bool {
+	return source == workflowsessionRuntime.ToolCallSourceModel ||
+		source == workflowsessionRuntime.ToolCallSourceApp
 }
 
 func v3SkillToolErrorOutput(
 	message string,
-	state *sessionv3Runtime.SkillSelectionState,
-) *sessionv3Runtime.WorkItemOutput {
+	state *workflowsessionRuntime.SkillSelectionState,
+) *workflowsessionRuntime.WorkItemOutput {
 	text := firstV3SkillText(message, defaultSkillToolErrorMessage)
 	value := jsonutil.MustCanonicalValue(struct {
-		Kind    sessionv3Runtime.ToolOutputKind `json:"kind"`
-		Message string                          `json:"message"`
+		Kind    workflowsessionRuntime.ToolOutputKind `json:"kind"`
+		Message string                                `json:"message"`
 	}{
-		Kind:    sessionv3Runtime.ToolOutputKindError,
+		Kind:    workflowsessionRuntime.ToolOutputKindError,
 		Message: text,
 	})
-	var copiedState *sessionv3Runtime.SkillSelectionState
+	var copiedState *workflowsessionRuntime.SkillSelectionState
 	if state != nil {
 		cloned := cloneV3SkillState(*state)
 		copiedState = &cloned
 	}
-	return &sessionv3Runtime.WorkItemOutput{
+	return &workflowsessionRuntime.WorkItemOutput{
 		Value: value,
-		Tool: &sessionv3Runtime.ToolOutput{
-			Kind:       sessionv3Runtime.ToolOutputKindError,
+		Tool: &workflowsessionRuntime.ToolOutput{
+			Kind:       workflowsessionRuntime.ToolOutputKindError,
 			Text:       text,
 			Structured: value.Clone(),
 			Error:      text,
@@ -468,7 +468,7 @@ func v3SkillToolErrorOutput(
 // with one v3 Execution.
 func (e *V3Executor) CloseExecution(
 	ctx context.Context,
-	executionID sessionv3Runtime.ExecutionID,
+	executionID workflowsessionRuntime.ExecutionID,
 ) error {
 	if e == nil || executionID == "" {
 		return nil
@@ -503,8 +503,8 @@ func (e *V3Executor) CloseExecution(
 // long-lived conversation Executions do not retain completed Agent resources.
 func (e *V3Executor) CloseProgramFrame(
 	ctx context.Context,
-	executionID sessionv3Runtime.ExecutionID,
-	frameID sessionv3Runtime.ProgramFrameID,
+	executionID workflowsessionRuntime.ExecutionID,
+	frameID workflowsessionRuntime.ProgramFrameID,
 ) error {
 	if e == nil || executionID == "" || frameID == "" {
 		return nil
@@ -532,12 +532,12 @@ func (e *V3Executor) CloseProgramFrame(
 
 func (e *V3Executor) renderSelectedSkill(
 	ctx context.Context,
-	selection sessionv3Runtime.ArtifactSelection,
+	selection workflowsessionRuntime.ArtifactSelection,
 	arguments map[string]string,
 	expectedInsert document.SkillInsert,
-) (sessionv3Runtime.ArtifactPin, string, error) {
+) (workflowsessionRuntime.ArtifactPin, string, error) {
 	if e == nil || e.resolver == nil || e.runtime == nil {
-		return sessionv3Runtime.ArtifactPin{}, "", errors.New(errV3SkillRuntimeUnavailable)
+		return workflowsessionRuntime.ArtifactPin{}, "", errors.New(errV3SkillRuntimeUnavailable)
 	}
 
 	ref := artifactModel.ArtifactRef{
@@ -545,7 +545,7 @@ func (e *V3Executor) renderSelectedSkill(
 		ArtifactID: artifactModel.ArtifactID(selection.ArtifactID),
 	}
 	if err := ref.Validate(); err != nil {
-		return sessionv3Runtime.ArtifactPin{}, "", err
+		return workflowsessionRuntime.ArtifactPin{}, "", err
 	}
 
 	resolved, err := e.resolver.ResolveSkills(
@@ -553,34 +553,34 @@ func (e *V3Executor) renderSelectedSkill(
 		[]artifactModel.ArtifactRef{ref},
 	)
 	if err != nil {
-		return sessionv3Runtime.ArtifactPin{}, "", err
+		return workflowsessionRuntime.ArtifactPin{}, "", err
 	}
 	if len(resolved.Values) != 1 {
-		return sessionv3Runtime.ArtifactPin{}, "", errors.New(
+		return workflowsessionRuntime.ArtifactPin{}, "", errors.New(
 			"skill resolver returned an unexpected selected skill count",
 		)
 	}
 
 	value := resolved.Values[0]
 	if value.Artifact != ref {
-		return sessionv3Runtime.ArtifactPin{}, "", errors.New(
+		return workflowsessionRuntime.ArtifactPin{}, "", errors.New(
 			"skill resolver returned another selected skill",
 		)
 	}
 	if selection.ExpectedRevision != 0 &&
 		selection.ExpectedRevision != value.Revision {
-		return sessionv3Runtime.ArtifactPin{}, "", errors.New(
+		return workflowsessionRuntime.ArtifactPin{}, "", errors.New(
 			"selected skill revision changed",
 		)
 	}
 	if selection.ExpectedDigest != "" &&
 		selection.ExpectedDigest != value.DefinitionDigest {
-		return sessionv3Runtime.ArtifactPin{}, "", errors.New(
+		return workflowsessionRuntime.ArtifactPin{}, "", errors.New(
 			"selected skill definition changed",
 		)
 	}
 	if !value.Enabled {
-		return sessionv3Runtime.ArtifactPin{}, "", errors.New(
+		return workflowsessionRuntime.ArtifactPin{}, "", errors.New(
 			"selected skill is disabled",
 		)
 	}
@@ -592,7 +592,7 @@ func (e *V3Executor) renderSelectedSkill(
 		},
 	)
 	if err != nil {
-		return sessionv3Runtime.ArtifactPin{}, "", err
+		return workflowsessionRuntime.ArtifactPin{}, "", err
 	}
 	for _, record := range records {
 		if record.Def != value.Definition {
@@ -600,7 +600,7 @@ func (e *V3Executor) renderSelectedSkill(
 		}
 		insert, supported := document.NormalizeSkillInsert(record.Insert)
 		if !supported || insert != expectedInsert {
-			return sessionv3Runtime.ArtifactPin{}, "", errors.New(
+			return workflowsessionRuntime.ArtifactPin{}, "", errors.New(
 				"selected skill has a different insertion behavior",
 			)
 		}
@@ -615,14 +615,14 @@ func (e *V3Executor) renderSelectedSkill(
 			},
 		)
 		if err != nil {
-			return sessionv3Runtime.ArtifactPin{}, "", err
+			return workflowsessionRuntime.ArtifactPin{}, "", err
 		}
 		if rendered == nil || rendered.Body == nil {
-			return sessionv3Runtime.ArtifactPin{}, "", errors.New(
+			return workflowsessionRuntime.ArtifactPin{}, "", errors.New(
 				"skill runtime returned no rendered skill",
 			)
 		}
-		return sessionv3Runtime.ArtifactPin{
+		return workflowsessionRuntime.ArtifactPin{
 			RootID:     string(value.Artifact.RootID),
 			ArtifactID: string(value.Artifact.ArtifactID),
 			Revision:   value.Revision,
@@ -630,7 +630,7 @@ func (e *V3Executor) renderSelectedSkill(
 		}, rendered.Body.Text, nil
 	}
 
-	return sessionv3Runtime.ArtifactPin{}, "", errors.New(
+	return workflowsessionRuntime.ArtifactPin{}, "", errors.New(
 		"skill runtime did not index the selected skill",
 	)
 }
@@ -669,20 +669,20 @@ func v3SkillChoices(
 	}
 	output := make([]toolruntime.V3PreparedChoice, 0, len(choices))
 	for _, choice := range choices {
-		call := sessionv3Runtime.ToolCall{
+		call := workflowsessionRuntime.ToolCall{
 			ID:          v3SkillPreparedChoicePrefix + choice.ID,
 			Name:        choice.Name,
 			ChoiceID:    choice.ID,
 			Type:        choice.Type,
 			DisplayName: v3SkillToolDisplayName(choice.Name),
 			Description: choice.Description,
-			Source:      sessionv3Runtime.ToolCallSourceModel,
+			Source:      workflowsessionRuntime.ToolCallSourceModel,
 			Automatic: choice.Name == v3SkillToolLoadName ||
 				choice.Name == v3SkillToolUnloadName ||
 				choice.Name == v3SkillToolReadResourceName,
-			Binding: sessionv3Runtime.ToolBinding{
-				Kind: sessionv3Runtime.ToolBindingKindSkill,
-				Skill: &sessionv3Runtime.SkillToolBinding{
+			Binding: workflowsessionRuntime.ToolBinding{
+				Kind: workflowsessionRuntime.ToolBindingKindSkill,
+				Skill: &workflowsessionRuntime.SkillToolBinding{
 					Name: choice.Name,
 				},
 			},
@@ -711,8 +711,8 @@ func v3SkillToolDisplayName(name string) string {
 }
 
 func v3SkillOwnerKey(
-	request sessionv3Runtime.WorkDispatchRequest,
-	payload *sessionv3Runtime.ToolWork,
+	request workflowsessionRuntime.WorkDispatchRequest,
+	payload *workflowsessionRuntime.ToolWork,
 ) V3SkillSessionKey {
 	frameID := request.WorkItem.FrameID
 	if payload != nil && payload.Origin != nil &&
@@ -745,18 +745,18 @@ func firstV3SkillText(values ...string) string {
 }
 
 func v3SkillSelectionsForTool(
-	request sessionv3Runtime.WorkDispatchRequest,
-	payload *sessionv3Runtime.ToolWork,
+	request workflowsessionRuntime.WorkDispatchRequest,
+	payload *workflowsessionRuntime.ToolWork,
 ) (
-	skills []sessionv3Runtime.ArtifactSelection,
-	active []sessionv3Runtime.ArtifactSelection,
+	skills []workflowsessionRuntime.ArtifactSelection,
+	active []workflowsessionRuntime.ArtifactSelection,
 	err error,
 ) {
 	if payload == nil {
 		return nil, nil, errors.New("skill tool payload is unavailable")
 	}
 	if payload.Origin == nil {
-		if payload.Call.Source == sessionv3Runtime.ToolCallSourceModel {
+		if payload.Call.Source == workflowsessionRuntime.ToolCallSourceModel {
 			return nil, nil, errors.New(
 				"generated skill tool has no immutable llm invocation origin",
 			)
@@ -765,7 +765,7 @@ func v3SkillSelectionsForTool(
 			request.Session.Defaults.ActiveSkills,
 			nil
 	}
-	originPlan, originErr := sessionv3Runtime.LLMOriginPlan(
+	originPlan, originErr := workflowsessionRuntime.LLMOriginPlan(
 		request.Session,
 		*payload.Origin,
 	)
@@ -774,12 +774,12 @@ func v3SkillSelectionsForTool(
 	}
 
 	skills = make(
-		[]sessionv3Runtime.ArtifactSelection,
+		[]workflowsessionRuntime.ArtifactSelection,
 		0,
 		len(originPlan.Skills),
 	)
 	active = make(
-		[]sessionv3Runtime.ArtifactSelection,
+		[]workflowsessionRuntime.ArtifactSelection,
 		0,
 		len(originPlan.Skills),
 	)
