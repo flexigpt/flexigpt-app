@@ -171,12 +171,14 @@ func withSessionStore[T any](
 }
 
 func (w *SessionStoreWrapper) close() {
-	if w == nil || w.store == nil {
+	if w == nil {
 		return
 	}
+
 	canonicalStore := w.canonicalStore
 	w.store = nil
 	w.canonicalStore = nil
+
 	if canonicalStore != nil {
 		_ = canonicalStore.Close()
 	}

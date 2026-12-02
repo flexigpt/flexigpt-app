@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"time"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
@@ -27,7 +26,7 @@ func canonicalTranslate[T any](value any) (T, error) {
 }
 
 func canonicalV2Raw(value json.RawMessage) (json.RawMessage, error) {
-	if len(value) == 0 {
+	if len(bytes.TrimSpace(value)) == 0 {
 		return nil, nil
 	}
 	canonical, err := jsonutil.Canonicalize(value)
@@ -75,15 +74,11 @@ func (s *Store) baseSessionFromV2Checkpoint(
 		return BaseSession{}, err
 	}
 
-	previousConversation := Conversation{}
-	if previous != nil {
-		previousConversation = previous.Conversation
-	}
 	conversation, err := s.baseConversationFromV2(
 		ctx,
 		string(view.Session.ID),
 		view.Session.Transcript,
-		previousConversation,
+		Conversation{},
 	)
 	if err != nil {
 		return BaseSession{}, err
@@ -130,13 +125,33 @@ func (s *Store) baseSessionFromV2Checkpoint(
 	return output, nil
 }
 
-func mergeBaseSessions(current, incoming BaseSession) BaseSession {
-	order := make([]sessionRuntime.RunID, 0, len(incoming.Turns))
-	for _, turn := range incoming.Turns {
-		order = append(order, sessionRuntime.RunID(turn.ID))
+func mergeBaseSessions(
+	current BaseSession,
+	incoming BaseSession,
+	order []sessionRuntime.RunID,
+) BaseSession {
+	if baseSessionCheckpointNewer(current, incoming) {
+		incoming = cloneBaseSession(current)
 	}
 	incoming.Turns = mergeBaseTurns(current.Turns, incoming.Turns, order)
 	return incoming
+}
+
+func baseSessionCheckpointNewer(
+	current BaseSession,
+	incoming BaseSession,
+) bool {
+	if current.Revision != incoming.Revision {
+		return current.Revision > incoming.Revision
+	}
+	return current.UpdatedAt.After(incoming.UpdatedAt)
+}
+
+func baseTurnCheckpointNewer(current, incoming Turn) bool {
+	if current.Revision != incoming.Revision {
+		return current.Revision > incoming.Revision
+	}
+	return current.UpdatedAt.After(incoming.UpdatedAt)
 }
 
 func mergeBaseTurns(
@@ -149,7 +164,10 @@ func mergeBaseTurns(
 		byID[turn.ID] = turn
 	}
 	for _, turn := range incoming {
-		byID[turn.ID] = turn
+		current, found := byID[turn.ID]
+		if !found || !baseTurnCheckpointNewer(current, turn) {
+			byID[turn.ID] = turn
+		}
 	}
 
 	output := make([]Turn, 0, len(byID))
@@ -183,151 +201,106 @@ func (s *Store) baseConversationFromV2(
 	messages []sessionRuntime.TranscriptMessage,
 	previous Conversation,
 ) (Conversation, error) {
+	_ = ctx
+	_ = sessionID
+	_ = previous
 	output := Conversation{
 		Messages: make([]ConversationMessage, 0, len(messages)),
 	}
 	for _, message := range messages {
-		var previousMessage *ConversationMessage
-		for index := range previous.Messages {
-			if string(previous.Messages[index].ID) == message.ID {
-				previousMessage = &previous.Messages[index]
-				break
-			}
-		}
-		handles := []attachmentRuntime.AttachmentHandle(nil)
-		if previousMessage != nil {
-			handles = previousMessage.Attachments
-		}
-		attachments, err := s.captureV2AttachmentHandles(
-			ctx,
-			sessionID,
-			message.ID,
-			message.CreatedAt,
-			message.Attachments,
-			handles,
-		)
+		projected, err := baseConversationMessageFromV2(message)
 		if err != nil {
 			return Conversation{}, err
 		}
-		toolResults, err := canonicalTranslate[[]ToolResult](message.ToolResults)
-		if err != nil {
-			return Conversation{}, err
-		}
-		appContext, err := canonicalTranslate[[]AppContext](message.MCPAppContext)
-		if err != nil {
-			return Conversation{}, err
-		}
-		errorValue, err := canonicalTranslate[*OperationError](message.Error)
-		if err != nil {
-			return Conversation{}, err
-		}
-		protocolInputs, err := canonicalV2RawSlice(message.ProtocolInputs)
-		if err != nil {
-			return Conversation{}, err
-		}
-		protocolOutputs, err := canonicalV2RawSlice(message.ProtocolOutputs)
-		if err != nil {
-			return Conversation{}, err
-		}
-		metadata, err := canonicalV2Raw(message.Metadata)
-		if err != nil {
-			return Conversation{}, err
-		}
-		runtimeMetadata, err := canonicalV2Raw(message.RuntimeMetadata)
-		if err != nil {
-			return Conversation{}, err
-		}
-		output.Messages = append(output.Messages, ConversationMessage{
-			ID:                  MessageID(message.ID),
-			CreatedAt:           message.CreatedAt,
-			Role:                string(message.Role),
-			Status:              message.Status,
-			Text:                message.Text,
-			Attachments:         attachments,
-			AttachmentsHydrated: message.AttachmentsHydrated,
-			ProtocolInputs:      protocolInputs,
-			ProtocolOutputs:     protocolOutputs,
-			ToolResults:         toolResults,
-			AppContext:          appContext,
-			InjectedContext:     append([]string(nil), message.InjectedContext...),
-			ModelOperationID:    ModelOperationID(message.OperationID),
-			Error:               errorValue,
-			Metadata:            metadata,
-			RuntimeMetadata:     runtimeMetadata,
-		})
+		output.Messages = append(output.Messages, projected)
 	}
 	return output, nil
 }
 
-func (s *Store) captureV2AttachmentHandles(
-	ctx context.Context,
-	sessionID string,
-	messageID string,
-	createdAt time.Time,
+func baseConversationMessageFromV2(
+	message sessionRuntime.TranscriptMessage,
+) (ConversationMessage, error) {
+	attachments, err := baseAttachmentHandlesFromV2(message.Attachments)
+	if err != nil {
+		return ConversationMessage{}, err
+	}
+	toolResults, err := canonicalTranslate[[]ToolResult](message.ToolResults)
+	if err != nil {
+		return ConversationMessage{}, err
+	}
+	appContext, err := canonicalTranslate[[]AppContext](message.MCPAppContext)
+	if err != nil {
+		return ConversationMessage{}, err
+	}
+	errorValue, err := canonicalTranslate[*OperationError](message.Error)
+	if err != nil {
+		return ConversationMessage{}, err
+	}
+	protocolInputs, err := canonicalV2RawSlice(message.ProtocolInputs)
+	if err != nil {
+		return ConversationMessage{}, err
+	}
+	protocolOutputs, err := canonicalV2RawSlice(message.ProtocolOutputs)
+	if err != nil {
+		return ConversationMessage{}, err
+	}
+	metadata, err := canonicalV2Raw(message.Metadata)
+	if err != nil {
+		return ConversationMessage{}, err
+	}
+	runtimeMetadata, err := canonicalV2Raw(message.RuntimeMetadata)
+	if err != nil {
+		return ConversationMessage{}, err
+	}
+	return ConversationMessage{
+		ID:                  MessageID(message.ID),
+		CreatedAt:           message.CreatedAt,
+		Role:                string(message.Role),
+		Status:              message.Status,
+		Text:                message.Text,
+		Attachments:         attachments,
+		AttachmentsHydrated: message.AttachmentsHydrated,
+		ProtocolInputs:      protocolInputs,
+		ProtocolOutputs:     protocolOutputs,
+		ToolResults:         toolResults,
+		AppContext:          appContext,
+		InjectedContext:     append([]string(nil), message.InjectedContext...),
+		ModelOperationID:    ModelOperationID(message.OperationID),
+		Error:               errorValue,
+		Metadata:            metadata,
+		RuntimeMetadata:     runtimeMetadata,
+	}, nil
+}
+
+func baseAttachmentHandlesFromV2(
 	references []attachmentRuntime.AttachmentReference,
-	existing []attachmentRuntime.AttachmentHandle,
 ) ([]attachmentRuntime.AttachmentHandle, error) {
 	if len(references) == 0 {
 		return nil, nil
 	}
 	output := make([]attachmentRuntime.AttachmentHandle, 0, len(references))
 	for _, reference := range references {
-		var reused *attachmentRuntime.AttachmentHandle
-		for index := range existing {
-			snapshot, err := s.LoadSnapshot(ctx, existing[index])
-			if err != nil {
-				return nil, err
-			}
-			equal, err := sameV2AttachmentReference(
-				snapshot.Reference,
-				reference,
+		if reference.Handle == nil {
+			return nil, fmt.Errorf(
+				"%w: attachment snapshot handle is required",
+				ErrInvalidDocument,
 			)
-			if err != nil {
-				return nil, err
-			}
-			if equal {
-				handle := existing[index]
-				reused = &handle
-				break
-			}
 		}
-		if reused != nil {
-			output = append(output, *reused)
-			continue
+		handle := *reference.Handle
+		if reference.Mode != "" {
+			handle.Mode = attachmentRuntime.AttachmentContentBlockMode(
+				reference.Mode,
+			)
 		}
-		handle, err := s.StoreSnapshot(
-			ctx,
-			attachmentRuntime.AttachmentStorageOwner{
-				Namespace: "session",
-				ParentID:  sessionID,
-				ItemID:    messageID,
-				CreatedAt: createdAt.UTC(),
-			},
-			attachmentRuntime.AttachmentSnapshot{
-				Reference: jsonutil.CloneJSONInValue(reference),
-			},
-		)
-		if err != nil {
+		if reference.Label != "" {
+			handle.Label = reference.Label
+		}
+		if err := handle.Validate(); err != nil {
 			return nil, err
 		}
 		output = append(output, handle)
 	}
 	return output, nil
-}
-
-func sameV2AttachmentReference(
-	left attachmentRuntime.AttachmentReference,
-	right attachmentRuntime.AttachmentReference,
-) (bool, error) {
-	leftRaw, err := jsonutil.MarshalCanonicalObject(left, maximumDocumentBytes)
-	if err != nil {
-		return false, err
-	}
-	rightRaw, err := jsonutil.MarshalCanonicalObject(right, maximumDocumentBytes)
-	if err != nil {
-		return false, err
-	}
-	return bytes.Equal(leftRaw, rightRaw), nil
 }
 
 func (s *Store) baseTurnFromV2(
@@ -336,6 +309,7 @@ func (s *Store) baseTurnFromV2(
 	value sessionRuntime.Run,
 	previous *Turn,
 ) (Turn, error) {
+	_ = previous
 	defaults, err := canonicalTranslate[BaseSessionConfiguration](
 		value.Configuration,
 	)
@@ -350,6 +324,8 @@ func (s *Store) baseTurnFromV2(
 	if err != nil {
 		return Turn{}, err
 	}
+	skillState.ID = ""
+	skillState.EstablishedGeneration = 0
 	controls, err := canonicalTranslate[TurnControls](value.Controls)
 	if err != nil {
 		return Turn{}, err
@@ -362,15 +338,11 @@ func (s *Store) baseTurnFromV2(
 	if err != nil {
 		return Turn{}, err
 	}
-	var previousContinuation *Continuation
-	if previous != nil {
-		previousContinuation = &previous.Continuation
-	}
 	continuation, err := s.baseContinuationFromV2(
 		ctx,
 		sessionID,
 		value.Continuation,
-		previousContinuation,
+		nil,
 	)
 	if err != nil {
 		return Turn{}, err
@@ -468,9 +440,19 @@ func baseModelOperationFromV2(
 	if err != nil {
 		return ModelOperation{}, err
 	}
-	history := make([]MessageID, len(value.Request.History))
+	history := make([]ConversationMessage, 0, len(value.Request.History))
 	for index := range value.Request.History {
-		history[index] = MessageID(value.Request.History[index].ID)
+		message, err := baseConversationMessageFromV2(
+			value.Request.History[index],
+		)
+		if err != nil {
+			return ModelOperation{}, err
+		}
+		history = append(history, message)
+	}
+	current, err := baseConversationMessageFromV2(value.Request.Current)
+	if err != nil {
+		return ModelOperation{}, err
 	}
 	toolCalls := make([]ToolCallID, len(value.ToolCallIDs))
 	for index := range value.ToolCallIDs {
@@ -483,8 +465,8 @@ func baseModelOperationFromV2(
 		FinishedAt:           value.FinishedAt,
 		Automatic:            value.Automatic,
 		Defaults:             defaults,
-		HistoryMessageIDs:    history,
-		CurrentMessageID:     MessageID(value.Request.Current.ID),
+		History:              history,
+		Current:              current,
 		ContinuationRevision: uint64(value.Request.ContinuationRevision),
 		StreamedText:         value.StreamedText,
 		StreamedThinking:     value.StreamedThinking,
@@ -507,6 +489,9 @@ func (s *Store) baseContinuationFromV2(
 	value sessionRuntime.ContinuationInput,
 	previous *Continuation,
 ) (Continuation, error) {
+	_ = ctx
+	_ = sessionID
+	_ = previous
 	var defaults *BaseSessionConfiguration
 	if value.Configuration != nil {
 		converted, err := canonicalTranslate[BaseSessionConfiguration](
@@ -525,17 +510,8 @@ func (s *Store) baseContinuationFromV2(
 	if err != nil {
 		return Continuation{}, err
 	}
-	existing := []attachmentRuntime.AttachmentHandle(nil)
-	if previous != nil {
-		existing = previous.Attachments
-	}
-	attachments, err := s.captureV2AttachmentHandles(
-		ctx,
-		string(sessionID),
-		value.MessageID,
-		value.MessageCreatedAt,
+	attachments, err := baseAttachmentHandlesFromV2(
 		value.Attachments,
-		existing,
 	)
 	if err != nil {
 		return Continuation{}, err
@@ -565,11 +541,10 @@ func projectV2Session(
 	if err != nil {
 		return sessionRuntime.Session{}, err
 	}
-	messages, byID, err := projectV2Conversation(ctx, store, value.Conversation)
+	messages, _, err := projectV2Conversation(ctx, store, value.Conversation)
 	if err != nil {
 		return sessionRuntime.Session{}, err
 	}
-	_ = byID
 	runIDs := make([]sessionRuntime.RunID, len(value.Turns))
 	for index := range value.Turns {
 		runIDs[index] = sessionRuntime.RunID(value.Turns[index].ID)
@@ -666,9 +641,18 @@ func projectV2AttachmentReferences(
 		if err != nil {
 			return nil, err
 		}
+		reference := jsonutil.CloneJSONInValue(snapshot.Reference)
+		selected := handle
+		if selected.Mode != "" {
+			reference.Mode = string(selected.Mode)
+		}
+		if selected.Label != "" {
+			reference.Label = selected.Label
+		}
+		reference.Handle = &selected
 		output = append(
 			output,
-			jsonutil.CloneJSONInValue(snapshot.Reference),
+			reference,
 		)
 	}
 	return output, nil
@@ -710,17 +694,13 @@ func projectV2Turn(
 	if err != nil {
 		return sessionRuntime.Run{}, err
 	}
-	_, messages, err := projectV2Conversation(ctx, store, session.Conversation)
-	if err != nil {
-		return sessionRuntime.Run{}, err
-	}
 	continuation, err := projectV2Continuation(ctx, store, value.Continuation)
 	if err != nil {
 		return sessionRuntime.Run{}, err
 	}
 	modelOperations := make([]sessionRuntime.ModelOperation, 0, len(value.ModelOperations))
 	for _, operation := range value.ModelOperations {
-		projected, err := projectV2ModelOperation(operation, messages)
+		projected, err := projectV2ModelOperation(ctx, store, operation)
 		if err != nil {
 			return sessionRuntime.Run{}, err
 		}
@@ -775,8 +755,9 @@ func projectV2Turn(
 }
 
 func projectV2ModelOperation(
+	ctx context.Context,
+	store *Store,
 	value ModelOperation,
-	messages map[MessageID]sessionRuntime.TranscriptMessage,
 ) (sessionRuntime.ModelOperation, error) {
 	defaults, err := canonicalTranslate[sessionRuntime.SessionConfiguration](
 		value.Defaults,
@@ -796,25 +777,17 @@ func projectV2ModelOperation(
 	if err != nil {
 		return sessionRuntime.ModelOperation{}, err
 	}
-	history := make([]sessionRuntime.TranscriptMessage, 0, len(value.HistoryMessageIDs))
-	for _, id := range value.HistoryMessageIDs {
-		message, found := messages[id]
-		if !found {
-			return sessionRuntime.ModelOperation{}, fmt.Errorf(
-				"%w: model operation history message %q is unavailable",
-				ErrInvalidDocument,
-				id,
-			)
+	history := make([]sessionRuntime.TranscriptMessage, 0, len(value.History))
+	for _, message := range value.History {
+		projected, err := projectV2ConversationMessage(ctx, store, message)
+		if err != nil {
+			return sessionRuntime.ModelOperation{}, err
 		}
-		history = append(history, jsonutil.CloneJSONInValue(message))
+		history = append(history, projected)
 	}
-	current, found := messages[value.CurrentMessageID]
-	if !found {
-		return sessionRuntime.ModelOperation{}, fmt.Errorf(
-			"%w: model operation current message %q is unavailable",
-			ErrInvalidDocument,
-			value.CurrentMessageID,
-		)
+	current, err := projectV2ConversationMessage(ctx, store, value.Current)
+	if err != nil {
+		return sessionRuntime.ModelOperation{}, err
 	}
 	toolCalls := make([]sessionRuntime.ToolCallID, len(value.ToolCallIDs))
 	for index := range value.ToolCallIDs {
@@ -829,7 +802,7 @@ func projectV2ModelOperation(
 		Request: sessionRuntime.ModelOperationInput{
 			Configuration:        defaults,
 			History:              history,
-			Current:              jsonutil.CloneJSONInValue(current),
+			Current:              current,
 			ContinuationRevision: sessionRuntime.Revision(value.ContinuationRevision),
 		},
 		StreamedText:      value.StreamedText,

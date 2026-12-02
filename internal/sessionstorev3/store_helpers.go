@@ -102,26 +102,72 @@ func (s *Store) writeRawDocument(id sessionv3Runtime.SessionID, doc sessionDocum
 	return s.documents.SetFileData(mapstore.FileKey{FileName: filename}, data)
 }
 
-func (s *Store) writeIndex(session sessionv3Runtime.Session) error {
-	active := []sessionv3Runtime.ExecutionID{}
-	for _, e := range session.Executions {
-		if !e.State.Terminal() {
-			active = append(active, e.ID)
+func (s *Store) writeDocumentIndex(document sessionDocument) error {
+	return s.writeIndexItem(sessionListItemForDocument(
+		document.Base,
+		document.Workflow,
+	))
+}
+
+func sessionListItemForDocument(
+	base *BaseSession,
+	workflow *sessionv3Runtime.Session,
+) SessionListItem {
+	item := SessionListItem{}
+
+	if base != nil {
+		activeTurns := make([]string, 0, len(base.Turns))
+		for _, turn := range base.Turns {
+			if !turnTerminal(turn.State) {
+				activeTurns = append(activeTurns, string(turn.ID))
+			}
+		}
+		item = SessionListItem{
+			ID:            sessionv3Runtime.SessionID(base.ID),
+			Revision:      sessionv3Runtime.Revision(base.Revision),
+			Title:         base.Title,
+			CreatedAt:     base.CreatedAt,
+			UpdatedAt:     base.UpdatedAt,
+			TurnCount:     len(base.Turns),
+			ActiveTurnIDs: activeTurns,
 		}
 	}
-	record := sessionIndexRecord{
-		SchemaVersion: sessionv3Runtime.SchemaVersion,
-		Item: SessionListItem{
-			ID:                 session.ID,
-			Revision:           session.Revision,
-			Title:              session.Title,
-			CreatedAt:          session.CreatedAt,
-			UpdatedAt:          session.UpdatedAt,
-			ExecutionCount:     len(session.Executions),
-			ActiveExecutionIDs: active,
-		},
+
+	if workflow == nil {
+		return item
 	}
-	return s.writeIndexItem(record.Item)
+
+	activeExecutions := make(
+		[]sessionv3Runtime.ExecutionID,
+		0,
+		len(workflow.Executions),
+	)
+	for _, execution := range workflow.Executions {
+		if !execution.State.Terminal() {
+			activeExecutions = append(activeExecutions, execution.ID)
+		}
+	}
+	if item.ID == "" {
+		item.ID = workflow.ID
+	}
+	if workflow.Revision > item.Revision {
+		item.Revision = workflow.Revision
+	}
+	if item.Title == "" {
+		item.Title = workflow.Title
+	}
+	if item.CreatedAt.IsZero() ||
+		(!workflow.CreatedAt.IsZero() &&
+			workflow.CreatedAt.Before(item.CreatedAt)) {
+		item.CreatedAt = workflow.CreatedAt
+	}
+	if item.UpdatedAt.IsZero() ||
+		workflow.UpdatedAt.After(item.UpdatedAt) {
+		item.UpdatedAt = workflow.UpdatedAt
+	}
+	item.ExecutionCount = len(workflow.Executions)
+	item.ActiveExecutionIDs = activeExecutions
+	return item
 }
 
 func (s *Store) writeIndexItem(item SessionListItem) error {
@@ -378,9 +424,8 @@ func validateStoreSessionID(id sessionv3Runtime.SessionID) error {
 	return validateStoreSessionIDText(string(id))
 }
 
-// validateStoreSessionIDText is shared by V2 compatibility persistence and
-// Session V3 documents. It prevents the V2 facade from importing V3 runtime
-// types only to validate an opaque UUIDv7 identity.
+// validateStoreSessionIDText validates the one canonical Store identity used
+// by normal base-session documents and Workflow Session documents.
 func validateStoreSessionIDText(id string) error {
 	if err := uuidutil.ValidateUUIDv7(id); err != nil {
 		return fmt.Errorf("%w: invalid session id: %w", ErrInvalidDocument, err)

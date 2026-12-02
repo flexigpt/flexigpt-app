@@ -226,6 +226,11 @@ func (s *Store) HandleCheckpoint(_ context.Context, view sessionv3Runtime.Checkp
 	if found && current.Kind == sessionDocumentKindDeleted {
 		return nil
 	}
+	var base *BaseSession
+	if found && current.Kind == sessionDocumentKindSession && current.Base != nil {
+		value := cloneBaseSession(*current.Base)
+		base = &value
+	}
 
 	incoming := cloneSession(view.Session)
 	if found && current.Workflow != nil {
@@ -253,7 +258,7 @@ func (s *Store) HandleCheckpoint(_ context.Context, view sessionv3Runtime.Checkp
 	if err := s.writeDocument(incoming); err != nil {
 		return err
 	}
-	if err := s.writeIndex(incoming); err != nil {
+	if err := s.writeIndexItem(sessionListItemForDocument(base, &incoming)); err != nil {
 		s.scheduleDerivedRepairLocked()
 		return &DerivedIndexError{Cause: err}
 	}
@@ -627,16 +632,10 @@ func (s *Store) rebuildDerivedLocked(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if doc.Kind == sessionDocumentKindSession && doc.Base != nil {
+		if doc.Kind == sessionDocumentKindSession &&
+			(doc.Base != nil || doc.Workflow != nil) {
 			live[doc.SessionID] = struct{}{}
-			if err := s.writeBaseIndex(*doc.Base); err != nil {
-				return err
-			}
-			continue
-		}
-		if doc.Kind == sessionDocumentKindSession && doc.Workflow != nil {
-			live[doc.Workflow.ID] = struct{}{}
-			if err := s.writeIndex(*doc.Workflow); err != nil {
+			if err := s.writeDocumentIndex(doc); err != nil {
 				return err
 			}
 			continue

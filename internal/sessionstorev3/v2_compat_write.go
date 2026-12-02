@@ -22,27 +22,6 @@ func (c *V2Compatibility) HandleCheckpoint(
 		return err
 	}
 
-	previous, found, deleted, err := c.baseSnapshot(id)
-	if err != nil {
-		return err
-	}
-	if deleted {
-		return nil
-	}
-	var previousValue *BaseSession
-	if found {
-		previousValue = &previous
-	}
-
-	incoming, err := store.baseSessionFromV2Checkpoint(
-		ctx,
-		view,
-		previousValue,
-	)
-	if err != nil {
-		return err
-	}
-
 	if err := store.lock(); err != nil {
 		return err
 	}
@@ -59,17 +38,42 @@ func (c *V2Compatibility) HandleCheckpoint(
 		return nil
 	}
 
+	var previous *BaseSession
 	var workflow *sessionv3Runtime.Session
 	if currentFound {
-		workflow = current.Workflow
+		if current.Workflow != nil {
+			value := cloneSession(*current.Workflow)
+			workflow = &value
+		}
 		if current.Base != nil {
-			incoming = mergeBaseSessions(*current.Base, incoming)
+			value := cloneBaseSession(*current.Base)
+			previous = &value
 		}
 	}
+
+	incoming, err := store.baseSessionFromV2Checkpoint(
+		ctx,
+		view,
+		nil,
+	)
+	if err != nil {
+		return err
+	}
+	if previous != nil {
+		incoming = mergeBaseSessions(
+			*previous,
+			incoming,
+			view.Session.RunIDs,
+		)
+	}
+
 	if err := store.writeBaseDocument(incoming, workflow); err != nil {
 		return err
 	}
-	if err := store.writeBaseIndex(incoming); err != nil {
+	if err := store.writeIndexItem(sessionListItemForDocument(
+		&incoming,
+		workflow,
+	)); err != nil {
 		store.scheduleDerivedRepairLocked()
 		return &DerivedIndexError{Cause: err}
 	}
@@ -170,32 +174,4 @@ func (c *V2Compatibility) Restore(
 		}
 	}
 	return nil
-}
-
-func (c *V2Compatibility) baseSnapshot(
-	id BaseSessionID,
-) (prev BaseSession, found, deleted bool, err error) {
-	store, err := c.requireStore()
-	if err != nil {
-		return BaseSession{}, false, false, err
-	}
-	if err := store.lock(); err != nil {
-		return BaseSession{}, false, false, err
-	}
-	defer store.mu.Unlock()
-
-	document, found, err := store.readDocument(
-		sessionv3Runtime.SessionID(id),
-		false,
-	)
-	if err != nil || !found {
-		return BaseSession{}, false, false, err
-	}
-	if document.Kind == sessionDocumentKindDeleted {
-		return BaseSession{}, false, true, nil
-	}
-	if document.Base == nil {
-		return BaseSession{}, false, false, nil
-	}
-	return cloneBaseSession(*document.Base), true, false, nil
 }

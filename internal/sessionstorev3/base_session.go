@@ -89,8 +89,8 @@ type ModelOperation struct {
 	FinishedAt           time.Time                `json:"finishedAt,omitzero"`
 	Automatic            bool                     `json:"automatic,omitempty"`
 	Defaults             BaseSessionConfiguration `json:"defaults"`
-	HistoryMessageIDs    []MessageID              `json:"historyMessageIDs,omitempty"`
-	CurrentMessageID     MessageID                `json:"currentMessageID"`
+	History              []ConversationMessage    `json:"history,omitempty"`
+	Current              ConversationMessage      `json:"current"`
 	ContinuationRevision uint64                   `json:"continuationRevision,omitempty"`
 	StreamedText         string                   `json:"streamedText,omitempty"`
 	StreamedThinking     string                   `json:"streamedThinking,omitempty"`
@@ -228,22 +228,4 @@ func (s *Store) writeBaseDocument(
 		document.Workflow = &copyWorkflow
 	}
 	return s.writeRawDocument(id, document)
-}
-
-func (s *Store) writeBaseIndex(value BaseSession) error {
-	active := make([]string, 0)
-	for _, turn := range value.Turns {
-		if !turnTerminal(turn.State) {
-			active = append(active, string(turn.ID))
-		}
-	}
-	return s.writeIndexItem(SessionListItem{
-		ID:            sessionv3Runtime.SessionID(value.ID),
-		Revision:      sessionv3Runtime.Revision(value.Revision),
-		Title:         value.Title,
-		CreatedAt:     value.CreatedAt,
-		UpdatedAt:     value.UpdatedAt,
-		TurnCount:     len(value.Turns),
-		ActiveTurnIDs: active,
-	})
 }

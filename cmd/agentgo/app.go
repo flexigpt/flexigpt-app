@@ -63,7 +63,6 @@ type App struct {
 	dataBasePath string
 
 	settingsDirPath   string
-	sessionsDirPath   string
 	sessionsV3DirPath string
 
 	artifactStoreDirPath string
@@ -115,7 +114,6 @@ func newApp() *App {
 		app.dataBasePath,
 		storageName(topology.ApplicationStorageSettingsDirectory),
 	)
-	app.sessionsDirPath = filepath.Join(app.dataBasePath, "sessions_v1")
 	app.sessionsV3DirPath = filepath.Join(app.dataBasePath, "sessions_v3")
 	app.artifactStoreDirPath = filepath.Join(
 		app.dataBasePath,
@@ -125,13 +123,12 @@ func newApp() *App {
 	)
 
 	if app.settingsDirPath == "" ||
-		app.sessionsDirPath == "" || app.sessionsV3DirPath == "" ||
+		app.sessionsV3DirPath == "" ||
 		app.artifactStoreDirPath == "" {
 		slog.Error(
 			"invalid app path configuration",
 			"artifactStoreDirPath", app.artifactStoreDirPath,
 			"settingsDirPath", app.settingsDirPath,
-			"sessionsDirPath", app.sessionsDirPath,
 			"sessionsV3DirPath", app.sessionsV3DirPath,
 		)
 		panic("failed to initialize app: invalid path configuration")
@@ -174,14 +171,6 @@ func newApp() *App {
 		)
 		panic("failed to initialize app: could not create settings directory")
 	}
-	if err := ensureAppPrivateDirectory(app.sessionsDirPath); err != nil {
-		slog.Error(
-			"failed to create sessions directory",
-			"sessions path", app.sessionsDirPath,
-			"error", err,
-		)
-		panic("failed to initialize app: could not create sessions directory")
-	}
 	if err := ensureAppPrivateDirectory(app.sessionsV3DirPath); err != nil {
 		slog.Error(
 			"failed to create Session v3 directory",
@@ -207,7 +196,6 @@ func newApp() *App {
 		"flexiGPT paths initialized",
 		"app data", app.dataBasePath,
 		"settingsDirPath", app.settingsDirPath,
-		"sessionsDirPath", app.sessionsDirPath,
 		"sessionsV3DirPath", app.sessionsV3DirPath,
 		"artifactStoreDirPath", app.artifactStoreDirPath,
 	)

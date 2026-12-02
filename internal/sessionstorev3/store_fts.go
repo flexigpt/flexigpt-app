@@ -95,10 +95,32 @@ func baseSessionFTSValues(session BaseSession, mtime string) map[string]string {
 }
 
 func documentFTSValues(document sessionDocument, mtime string) map[string]string {
-	if document.Base != nil {
-		return baseSessionFTSValues(*document.Base, mtime)
+	output := map[string]string{
+		sessionFTSFieldTitle:     "",
+		sessionFTSFieldUser:      "",
+		sessionFTSFieldAssistant: "",
+		sessionFTSFieldAction:    "",
+		sessionFTSFieldMTime:     mtime,
 	}
-	return workflowSessionFTSValues(*document.Workflow, mtime)
+	appendValues := func(values map[string]string) {
+		if output[sessionFTSFieldTitle] == "" {
+			output[sessionFTSFieldTitle] = values[sessionFTSFieldTitle]
+		}
+		for _, field := range []string{
+			sessionFTSFieldUser,
+			sessionFTSFieldAssistant,
+			sessionFTSFieldAction,
+		} {
+			output[field] += values[field]
+		}
+	}
+	if document.Base != nil {
+		appendValues(baseSessionFTSValues(*document.Base, mtime))
+	}
+	if document.Workflow != nil {
+		appendValues(workflowSessionFTSValues(*document.Workflow, mtime))
+	}
+	return output
 }
 
 func isSessionDocumentFile(path string) bool {
@@ -131,7 +153,7 @@ func (s *Store) ftsListener() mapstore.FileListener {
 					}
 					return
 				}
-				if doc.Base == nil {
+				if doc.Base == nil && doc.Workflow == nil {
 					s.requestDerivedRepair()
 					return
 				}
@@ -218,6 +240,12 @@ func (s *Store) syncDocumentToFTS(
 			return skip, err
 		}
 		return skip, nil
+	}
+	if doc.Base == nil && doc.Workflow == nil {
+		return skip, fmt.Errorf(
+			"%w: live FTS document has no session payload",
+			ErrInvalidDocument,
+		)
 	}
 	return ftsengine.SyncDecision{
 		ID:     fullPath,
