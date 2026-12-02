@@ -1,8 +1,6 @@
-# Prompt 2: Execute the `basesession` and `workflowsession` structural cut
-
 This is an execution session. It is not an analysis session.
 
-The attached repository state includes the completed Store-consolidation preparation change described before this prompt. Treat that change as already implemented.
+The attached repository state includes the completed Store-consolidation preparation change. Treat that change as already implemented.
 
 Implement the requested structural refactor completely from the attached repository code and instructions.
 
@@ -10,9 +8,9 @@ No tools are available. Do not claim that files were modified locally. Return th
 
 The attached code instructions, language instructions, and Markdown instructions are mandatory. Follow them exactly. If they conflict with this prompt, follow the attached instructions.
 
-Do not stop at analysis, a design, questions, or a partial patch. Produce the complete code change.
+Do not stop at analysis, questions, alternatives, a plan, or a partial patch. Produce the complete code change.
 
-Required directory structure:
+Required directory changes:
 
 Create:
 
@@ -30,50 +28,61 @@ Delete after all imports and references are moved:
 
 No code may import the deleted `sessionv3` or `sessionv3runtime` packages after the change.
 
+Coexistence requirements:
+
+- V2 and V3 remain and coexist in backend code.
+- V2 remains the frontend-visible normal chat path.
+- V3 backend remains initialized and exercised.
+- Frontend does not use V3 until V2 is completely deleted and V3 is fully ready.
+- No frontend migration is required.
+- No V2 deletion is required.
+- Do not remove V3 Workflow backend code.
+- Restore or preserve backend initialization for both V2 and V3 against the same canonical Store.
+
 Architecture requirements:
 
-- `basesession` owns all normal Session behavior and all normal-session canonical types.
+- `basesession` owns all normal Session behavior and all canonical normal-session types.
 - `workflowsession` owns advanced Workflow and execution behavior.
 - `session` remains the temporary V2 transport language and thin V2 adapter package.
 - `session` must not remain an independent normal-session business runtime.
-- V2 APIs remain stable.
+- V2 public APIs remain stable.
 - V3 package APIs may break.
-- There is no V2 and V3 workflow coexistence requirement.
-- No frontend migration is required.
+- There is no V2 and V3 workflow coexistence requirement for users, but both runtimes must remain present and compilable in backend code.
 - No legacy V2 persistence model may be reintroduced.
 - The canonical Store remains the only Store.
 
-Required dependency direction:
+Dependency direction:
 
 - `session -> basesession`
 - `workflowsession -> basesession`
 - `workflowruntime -> workflowsession`
+- `sessionstorev3` may compose canonical Base and Workflow documents
 - `basesession` must not import `workflowsession`
 - `basesession` must not import `session`
-- Domain packages must not import either Session package
-- `sessionstorev3` may compose the canonical base and workflow document, but must not contain V2 business logic
+- domain packages must not import Session packages
 
 BaseSession responsibilities:
 
 Move or rewrite normal-session behavior into `basesession`:
 
-- Session identity, defaults, metadata, title, revision, command records, and deletion state.
-- Canonical attachment handles and attachment admission.
-- Normal message Activities.
+- Session identity, title, metadata, revision, commands, event sequence, tombstone state.
+- Session defaults and invocation defaults.
+- Artifact selections, pins, model defaults, Tool selections, Skill selections, MCP selections.
+- Attachment handles and admission contracts.
+- Conversation messages.
 - Durable normal turns.
 - One active normal turn per Session.
-- Model operations and model stream state.
-- Provider usage, protocol outputs, and debugger output.
-- Tool calls, attempts, results, waits, continuation input, automation, pause, resume, cancel, and edit-and-resend.
-- App instances, App views, App context, and App resource interaction contracts.
+- Model operations with immutable history and current snapshots.
+- Model stream state.
+- Provider usage, protocol outputs, debugger output.
+- Tool calls, attempts, results, waits, continuation, controls, limits, usage, outcomes.
+- App instances, App views, App context.
 - Detailed runtime events and subscriptions.
 - Checkpoint and recovery ports.
-- Base projections and normal-session read models.
-- V3-quality defaults, artifact pins, canonical values, model dispatch plans, and rich Tool outputs.
+- Base projections and read models.
+- V3-quality defaults, canonical values, model dispatch plans, and rich Tool outputs.
 
-The base runtime must preserve detailed stream callbacks and usage. The V2 UI and backend use them.
-
-Do not collapse detailed events into a coarse refresh event.
+The base runtime must preserve detailed stream callbacks and usage used by V2 UI and backend code. Do not reduce detailed events to coarse refresh notifications.
 
 WorkflowSession responsibilities:
 
@@ -84,15 +93,15 @@ Move workflow and execution-specific behavior into `workflowsession`:
 - WorkItems.
 - Workflow attempts.
 - Workflow waits and timers.
-- Workflow ports, channels, signals, and subscriptions.
-- Trigger registration and trigger occurrence behavior.
+- Workflow ports, channels, signals, subscriptions.
+- Trigger registration and occurrence behavior.
 - Nested Workflow execution.
 - Structured control flow.
-- Resource claims, leases, rate windows, and workflow budgets.
+- Resource claims, leases, rate windows, workflow budgets.
 - Retry scheduling.
 - Reconciliation.
 - Saga compensation.
-- Workflow recovery and Workflow projections.
+- Workflow recovery and projections.
 - Workflow runtime commands.
 
 A suitable canonical persisted aggregate is:
@@ -108,7 +117,7 @@ Equivalent names are allowed, but the following are mandatory:
 
 - Base state is stored once.
 - Workflow state is optional extension state.
-- V2 adapter reads and writes base state only.
+- V2 adapter reads and writes Base state only.
 - Workflow extends the same canonical persisted document.
 - Do not create a second Store, transcript, Run list, or V2 document model.
 - `basesession` must remain independent of `workflowsession`.
@@ -164,7 +173,7 @@ V2 adapter requirements:
 
 - Keep V2 public command and response types in `internal/agentruntime-go/session`.
 - Implement a thin adapter from V2 command types to `basesession` command types.
-- Translate V2 Session and Run views from base Session and turn projections.
+- Translate V2 Session and Run views from Base Session and turn projections.
 - Preserve V2 Wails method names.
 - Preserve detailed V2 runtime event names and payloads.
 - Preserve V2 stream text, stream thinking, usage, Tool, wait, and App semantics.
@@ -173,9 +182,9 @@ V2 adapter requirements:
 
 Retry policy requirements:
 
-The runtime must become much more tolerant of Tool retry. Runtime must not make policy decisions based on effect replay safety.
+The runtime must become much more tolerant of Tool retry. Runtime must not make safety policy decisions based on effect replay safety.
 
-Change the current restrictive behavior in the old V3 code, including the logic represented by:
+Change the current restrictive behavior represented by:
 
 - `manualToolRetryAllowed`
 - `retryEffectSafe`
@@ -220,14 +229,14 @@ Update setup packages and imports so that:
 
 Do not:
 
-- Add tests.
-- Add documentation.
-- Add rollout code.
-- Reintroduce `legacy-v2`.
-- Preserve old V3 package compatibility.
-- Keep duplicate normal-session business logic.
-- Keep duplicate base type declarations.
-- Use Git commands.
+- add tests
+- add documentation
+- add rollout code
+- reintroduce `legacy-v2`
+- preserve old V3 package compatibility
+- keep duplicate normal-session business logic
+- keep duplicate base type declarations
+- use Git commands
 
 Output requirements:
 
@@ -235,9 +244,9 @@ Output requirements:
 - Begin with exact shell commands required to create, move, or delete source files.
 - Use `mkdir -p` for required new directories.
 - Use `mv` for file moves.
-- Use `rm -rf` for files or directories that must be removed.
+- Use `rm -rf` for files or directories that must be deleted.
 - Never use `git mv`, `git rm`, or any Git command.
-- If a mechanical search-and-replace is needed, provide an exact reproducible command before the diffs. Use search-and-replace commands only where they are safe and deterministic.
+- If a mechanical search-and-replace is necessary, provide an exact reproducible command before the diffs. Use search-and-replace commands only where safe and deterministic.
 - For deleted files, provide explicit `rm -rf` commands. Do not represent deletion with a diff.
 - For moved files, provide explicit `mkdir -p` and `mv` commands. Then provide diffs for changed destination files and import users.
 - After commands, provide unified diffs only.

@@ -1,49 +1,59 @@
-# Proposal 2: Create `basesession` and `workflowsession`, preserve V2 through a thin adapter, delete `sessionv3`
+# Replacement proposal 2: split `basesession` and `workflowsession` with V2 and V3 coexisting
+
+This proposal replaces the previous session-migration proposal.
+
+## Remaining known behavior from proposal 1 implementation
+
+- V2 deletion writes a full Session tombstone. It removes both Base and Workflow payloads for that Session ID. This is acceptable because deletion is a user-visible Session deletion, not a partial runtime cleanup.
+- V3 deletion does the same in the opposite direction.
+- V2 lists skip Workflow-only documents. V3 lists continue to use canonical index and FTS data.
+- V2 search may use canonical FTS behavior. Exact legacy substring behavior is not preserved.
+- Base types are currently implemented as Go aliases over V2 runtime types to avoid reinventing validation. Persisted JSON uses natural base names, but the next split must move those types into `basesession`.
 
 ## Decision
 
-Create two new runtime directories:
+Create:
 
 ```text
 internal/agentruntime-go/basesession
 internal/agentruntime-go/workflowsession
 ```
 
-Keep the existing directory:
+Keep:
 
 ```text
 internal/agentruntime-go/session
 ```
 
-The retained `session` package becomes the temporary V2 language and adapter package. It must stop being the independent source of normal-session business logic.
-
-Delete:
+Delete after all imports move:
 
 ```text
 internal/agentruntime-go/sessionv3
+internal/agentruntimesetup/sessionv3runtime
 ```
 
-There is no external consumer of the V3 package. Breaking V3 package paths and V3 Go APIs is acceptable.
+V2 and V3 remain and coexist in code.
 
-## Intended architecture
+- V2 remains the frontend-visible normal chat path.
+- V3 backend remains initialized and exercised.
+- Frontend does not use V3 until V2 is completely deleted and V3 is fully ready.
+- No V2 to V3 frontend migration happens in this task.
 
 ```mermaid
 flowchart TB
-    V2[session package: V2 types and adapter] --> BS[basesession]
+    V2[session: V2 API and adapter] --> BS[basesession]
     V3Normal[New normal API] --> BS
-
     WS[workflowsession] --> BS
+
     WorkflowSetup[workflowruntime] --> WS
+    V3Setup[Base and Workflow setup] --> BS
+    V3Setup --> WS
 
-    BS --> Store[Canonical Store]
+    BS --> Store[sessionstorev3]
     WS --> Store
-
-    Domains[Attachment, Model, Tool, Skill, MCP] --> Setup[Setup adapters]
-    Setup --> BS
-    Setup --> WS
 ```
 
-Dependency direction:
+## Dependency direction
 
 ```text
 session -> basesession
@@ -52,328 +62,232 @@ workflowruntime -> workflowsession
 sessionstorev3 -> basesession and workflowsession
 basesession must not import workflowsession
 basesession must not import session
+domain packages must not import session packages
 ```
 
-The workflow package can extend a base session. The base package must not know that workflow exists.
+## `basesession` ownership
 
-## BaseSession ownership
-
-`basesession` becomes the canonical home for normal-session behavior and types.
+`basesession` owns normal Session behavior and canonical normal types.
 
 It owns:
 
-- Session identity, title, metadata, revision, command records, and tombstones.
+- Session identity, title, metadata, revision, commands, event sequence, tombstone state.
 - Session defaults and invocation defaults.
-- Artifact selections, artifact pins, model defaults, Tool selections, Skill selections, MCP selections, and attachment handles.
-- Message and action activity types needed by normal chat.
-- Normal conversation turn identity.
-- One active turn per Session.
-- Model operations.
+- Artifact selections, pins, model defaults, Tool selections, Skill selections, MCP selections.
+- Attachment handles and attachment admission contracts.
+- Conversation messages.
+- Durable normal turns.
+- One active normal turn per Session.
+- Model operations with immutable history and current snapshots.
 - Model stream state.
-- Provider usage.
-- Provider protocol output and debugger details.
-- Tool calls, Tool attempts, Tool results, waits, App instances, App views, and App context.
-- Normal continuation input.
-- Manual Tool execution.
-- Tool retry, skip, and completion.
-- Normal Tool automation.
-- Pause, resume, cancel.
-- Edit-and-resend.
-- Attachment admission.
-- Checkpoint and recovery ports.
-- Detailed runtime events.
-- V2-compatible stream and usage events.
-- Canonical normal-session projections.
+- Provider usage, protocol outputs, debugger details.
+- Tool calls, attempts, results, waits, continuation, controls, limits, usage, outcomes.
+- App instances, App views, App context.
+- Detailed runtime events and subscriptions.
+- Checkpoint, recovery, deletion, read, list, search, and export ports.
+- Base projections.
 
-The base runtime should use a durable `Turn` model. It should not use Workflow `Execution` as a substitute for a normal V2 Run.
+The base runtime must preserve detailed V2-compatible events:
 
-The base runtime should support V3-quality semantics:
+- Session lifecycle.
+- Turn lifecycle.
+- Model operation lifecycle.
+- Text and thinking stream events.
+- Tool lifecycle.
+- Wait lifecycle.
+- Continuation lifecycle.
+- Automation changes.
+- App lifecycle.
+- Recovery.
 
-- Canonical attachment handles.
-- Canonical JSON values.
-- Durable command receipts.
-- Source-pinned model dispatch facts.
-- Rich Tool output.
-- Provider usage and debug output.
-- App semantic bindings.
-- Modern configuration defaults and invocation overrides.
+The base runtime must preserve V2-compatible stream callbacks and usage.
 
-## WorkflowSession ownership
+## `workflowsession` ownership
 
-`workflowsession` owns advanced V3 workflow and execution behavior.
+`workflowsession` owns advanced Workflow and execution behavior.
 
 It owns:
 
-- Workflow Session extension state.
 - Workflow executions.
 - Program frames.
 - WorkItems.
-- workflow-specific attempts.
-- Workflow waits, timers, channels, subscriptions, and ports.
-- Workflow trigger registrations and trigger occurrences.
-- Nested Workflow calls.
-- Structured Workflow control.
-- Resource claims, leases, rate windows, and Workflow budgets.
+- Workflow attempts.
+- Workflow waits, timers, channels, subscriptions, ports.
+- Trigger registrations and occurrences.
+- Nested Workflow calls and child executions.
+- Structured control flow.
+- Resource claims, leases, rate windows, budgets.
+- Retry scheduling.
 - Reconciliation.
 - Saga compensation.
-- Workflow-specific recovery.
-- Workflow projections.
-- Workflow Runtime events.
+- Workflow recovery and projections.
+- Workflow Runtime commands.
 
-It may reuse base Session facts and base activity types. It must not move normal conversation state back into Workflow execution types.
+It may use base Session facts. It must not own normal conversation state.
 
-## Canonical document shape
+## Canonical document
 
-Use one persisted document model.
+Use one persisted aggregate.
 
-A suitable aggregate shape is:
+Conceptual shape:
 
 ```go
 type SessionDocument struct {
-    Base      basesession.Session      `json:"base"`
-    Workflow  workflowsession.State    `json:"workflow,omitempty"`
+    Base     basesession.Session    `json:"base"`
+    Workflow workflowsession.State  `json:"workflow,omitempty"`
 }
 ```
 
-Equivalent naming is acceptable, but these constraints are required:
+Mandatory constraints:
 
 - Base state is stored once.
-- Workflow state is optional extension state.
-- V2 compatibility reads and writes only the base portion.
-- Workflow runtime extends the same Session document.
-- No second Store, no V2 document collection, and no duplicated transcript.
-- `basesession` must not import `workflowsession`.
-- `workflowsession` may import `basesession`.
+- Workflow state is optional.
+- V2 adapter reads and writes Base state only.
+- Workflow runtime extends the same canonical document.
+- No second Store.
+- No V2 document collection.
+- No V2 JSON blob.
+- `basesession` remains independent of `workflowsession`.
 
-## What moves from `session`
+## Movement plan
 
-The existing `session` package has two roles:
+### From `internal/agentruntime-go/session`
 
-- V2 wire contract.
-- Old V2 normal runtime implementation.
+Keep in `session`:
 
-Split those roles.
-
-Keep in `internal/agentruntime-go/session`:
-
-- V2 public command types.
-- V2 public response types.
-- V2 `Session`, `Run`, and projection types while V2 remains public.
-- V2 Wails-facing API language.
-- Thin conversion adapters to `basesession`.
+- V2 public commands.
+- V2 public responses.
+- V2 Session, Run, conversation, list, search, and export transport types.
+- Thin V2 to Base adapters.
 
 Move or rewrite into `basesession`:
 
-- Runtime state ownership.
+- Runtime ownership.
 - Session lifecycle.
-- Run or turn lifecycle.
+- Turn lifecycle.
 - Sequential model and Tool driver.
 - Dispatch.
-- Stream handling.
-- Wait handling.
-- Pause/resume/cancel.
+- Streams.
+- Waits.
+- Pause, resume, cancel.
 - Events.
 - Recovery.
 - App behavior.
-- Normal configuration semantics.
-- Model operation preparation ports.
+- Normal configuration and operation preparation.
 
-Relevant existing files:
-
-```text
-internal/agentruntime-go/session/runtime.go
-internal/agentruntime-go/session/commands.go
-internal/agentruntime-go/session/dispatch.go
-internal/agentruntime-go/session/chat_driver.go
-internal/agentruntime-go/session/driver.go
-internal/agentruntime-go/session/preparation.go
-internal/agentruntime-go/session/panic.go
-internal/agentruntime-go/session/app.go
-internal/agentruntime-go/session/ports.go
-```
-
-Do not merely rename those files. The resulting base model must use V3-quality durable facts and a real turn type.
-
-## What moves from `sessionv3` into `basesession`
-
-Move or rewrite normal-session concepts from `sessionv3` into `basesession`:
+Relevant current behavior is in:
 
 ```text
-normal_session.go
-normal_app.go
-normal_configuration.go
-normal_model_defaults.go
-normal normal-conversation portions of program.go
-normal portions of projection.go
-attachment_identity.go
-base session defaults and attachment types from types.go
-base validation from validation.go
-base clone helpers from value.go
-```
-
-Also move needed V3-quality normal model fields:
-
-- Attachment handles.
-- Message activities.
-- LLM output.
-- Tool output.
-- App semantic binding.
-- canonical values.
-- detailed model usage.
-- protocol output.
-- debugger output.
-- command receipts.
-- normal wait state.
-
-## What moves from `sessionv3` into `workflowsession`
-
-Move workflow and execution-specific concepts into `workflowsession`:
-
-```text
-workflow*.go
-compensation.go
-coordination.go
+runtime.go
+commands.go
+dispatch.go
+chat_driver.go
+driver.go
+preparation.go
+panic.go
+app.go
 ports.go
-ports_runtime.go
-resource_namespace.go
-retry.go
-retry_program.go
-runtime_children.go
-runtime_child_cancel.go
-runtime_durability.go
-runtime_fork_join.go
-runtime_lifecycle.go
-runtime_reconciliation.go
-runtime_resources.go
-runtime_triggers.go
-subscription_runtime.go
-budget.go
-budget_scope.go
-due_time.go
-effect_state.go
-error.go
-error_classification.go
-human_wait.go
 ```
 
-Move Workflow-specific types from `sessionv3/types.go` into `workflowsession`:
+Do not copy the old implementation verbatim. Convert it to canonical Base facts with durable turns and immutable model operation snapshots.
 
-- `Execution`
-- `ProgramFrame`
-- `ProgramSnapshot`
-- `ProgramState`
-- `WorkItem`
-- `Attempt`
-- Workflow waits and Workflow completion handles
-- Workflow resources
-- Workflow signals and channels
-- Workflow triggers
-- Workflow ports
-- Workflow budgets
-- Workflow effects, compensation, reconciliation, and retry records
-- Workflow-specific Runtime commands and projections
+### From `internal/agentruntime-go/sessionv3`
 
-## Retry policy change
+Move normal behavior into `basesession`:
 
-The runtime should not make safety policy decisions about whether a Tool may retry.
+- Normal Session commands.
+- Normal conversation interpreter.
+- Agent-loop interpreter.
+- Normal App behavior.
+- Normal configuration and model defaults.
+- Normal projections.
+- Attachment identity behavior.
+- Base validation and clone behavior.
 
-Admission and MCP policy remain responsible for safety-relevant checks:
+Move Workflow and execution behavior into `workflowsession`:
 
-- Artifact and Tool admission.
-- MCP Tool policy.
-- MCP approval.
-- MCP digest validation.
-- MCP source validation.
-- Tool binding validity.
-- Runtime target availability.
+- All `workflow*.go`.
+- Compensation.
+- Coordination.
+- Ports.
+- Resources.
+- Retry.
+- Triggers.
+- Budgets.
+- Effect state.
+- Runtime lifecycle, children, durability, forks, joins, reconciliation.
+- Workflow-specific commands and projections.
 
-The runtime should retain only lifecycle integrity checks.
+Move Workflow-specific types from `sessionv3/types.go` into `workflowsession`.
 
-### Remove runtime retry safety gates
+The old `sessionv3` package must disappear.
 
-Current restrictive code includes:
+## Retry policy
+
+The runtime must become tolerant of Tool retry.
+
+Remove Base and Workflow safety gates based on:
+
+- Effect replay safety.
+- Retry effect safety.
+- Uncertain effect state.
+- Non-idempotent effect kind.
+- Recovery uncertainty alone.
+
+Required behavior:
+
+- Allow manual retry for non-active Tool work that is failed, blocked, uncertain, or completed with a non-success Tool result.
+- Do not reject retry only because the effect is uncertain or non-idempotent.
+- Do not reject configured automatic retry only because work is not replay-safe.
+- Preserve attempts and effect facts.
+- Keep lifecycle integrity:
+  - no retry while binding, dispatched, or resolving
+  - no mutation after a result is consumed by a later model operation
+  - no invalid command or revision transition
+- Keep admission, Tool binding, MCP policy, MCP approval, MCP digest, MCP source, and runtime target checks in their existing domains.
+- Do not move MCP safety policy into Base or Workflow Session code.
+
+This gives V2-like tolerance while retaining domain-owned safety.
+
+## Setup movement
+
+Replace `sessionv3runtime` with appropriately named Base and Workflow setup packages.
+
+For example:
 
 ```text
-internal/agentruntime-go/sessionv3/normal_session.go:manualToolRetryAllowed
-internal/agentruntime-go/sessionv3/retry.go:prepareRetryLocked
-internal/agentruntime-go/sessionv3/effect_state.go:effectReplaySafe
-internal/agentruntime-go/sessionv3/effect_state.go:retryEffectSafe
-internal/agentruntime-go/sessionv3/runtime.go:recoverLocked
+internal/agentruntimesetup/basesessionruntime
+internal/agentruntimesetup/workflowsessionruntime
 ```
 
-Required new policy:
+Exact setup package names may differ, but the split must preserve this boundary:
 
-- A manual retry may be accepted for a non-active Tool call that has a non-success result, failed state, blocked state, or uncertain state.
-- Effect state must not block manual retry.
-- Replay-safe checks must not block configured automatic retry.
-- Recovery uncertainty must remain visible, but must not permanently prevent a user retry.
-- Preserve prior attempt and effect facts for audit and projection.
-- Do not retry an actively binding, dispatched, or resolving Tool item.
-- Do not allow mutation of a Tool result already consumed by a later model operation unless the caller explicitly creates a new turn or edit-and-resend boundary.
-- Keep MCP approval and MCP policy validation in MCP runtime code.
-- Keep binding validation in Tool and setup code.
-- Keep command revision and command identity integrity checks.
+- Base setup prepares normal model dispatch plans and Tool choices.
+- Workflow setup prepares Workflow programs and Workflow commands.
+- No Session package imports Artifact Store packages directly through new code beyond the transitional compatibility already present.
+- No domain package imports Session packages.
 
-This gives V2-like tolerance without making the runtime silently invent a valid state transition.
+## Application composition
 
-## Event and usage requirements
+After the split:
 
-The base runtime must preserve detailed events.
+- Initialize BaseSession Runtime for V2 behavior.
+- Keep existing V2 Wails methods stable.
+- Keep V3 backend initialized and exercised.
+- Replace V3 wrapper dependencies on `sessionv3` with `basesession` and `workflowsession`.
+- Update setup imports to the new setup packages.
+- Delete `sessionv3` and `sessionv3runtime` only after no code imports them.
 
-The V2 UI and backend use stream callbacks and usage. Do not reduce them to V3-style coarse refresh events.
+## Explicit non-goals
 
-The base event model must include at least:
+This task does not:
 
-- Session created, renamed, configuration changed, deleted.
-- Turn accepted, started, state changed, completed, failed, cancelled.
-- Model operation queued, prepared, started, stream text appended, stream thinking appended, finished.
-- Provider usage attached to the model operation.
-- Tool proposed, evaluation started, execution requested, attempt started, result recorded, failed, retried.
-- Wait requested, resolving, resolved, expired.
-- Continuation updated and consumed.
-- Automation state changed.
-- App instance created, App view opened, App context staged.
-- Recovery applied.
-
-The V2 adapter in `session` should preserve existing event names and transport payload behavior.
-
-## Existing setup ownership
-
-Keep these package boundaries:
-
-- `attachment` remains Attachment domain.
-- `inference` remains provider execution domain.
-- `skill` remains Skill runtime domain.
-- `mcp` remains MCP connection, policy, and invocation domain.
-- `workbinding` remains neutral service and activity binding contract.
-- `contributionruntime` remains source-pinned contribution preparation.
-- `toolruntime` remains Tool binding and output conversion.
-- `workflowruntime` remains Workflow Artifact admission and setup composition.
-
-Do not move domain code into `basesession` or `workflowsession`.
-
-## Application composition result
-
-After this change:
-
-- `cmd/agentgo` initializes BaseSession Runtime for V2 behavior.
-- Existing V2 Wails methods call a thin adapter in `internal/agentruntime-go/session`.
-- The new normal API can call `basesession` directly.
-- Workflow runtime uses `workflowsession`.
-- No package remains named `sessionv3`.
-- No code imports `internal/agentruntime-go/sessionv3`.
-- No code imports `internal/agentruntimesetup/sessionv3runtime`.
-- Replace the latter with appropriately named BaseSession and WorkflowSession setup packages.
-- V3 package breaking changes are allowed.
-- No frontend migration is required in this change.
-
-## Explicit deletion target
-
-After imports and references are moved:
-
-```text
-internal/agentruntime-go/sessionv3
-internal/agentruntimesetup/sessionv3runtime
-```
-
-Delete these with explicit `rm -rf` commands in the implementation output. Do not use Git commands.
+- Migrate the frontend to V3.
+- Delete V2.
+- Reintroduce `legacy-v2`.
+- Preserve old V3 package compatibility.
+- Preserve old V3 Go APIs.
+- Add tests.
+- Add documentation.
+- Add rollout code.
+- Reintroduce direct Tool capability selection.
