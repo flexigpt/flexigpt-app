@@ -267,14 +267,14 @@ func withSessionRuntime[T any](
 	return withRecoveryResp(func() (T, error) {
 		var zero T
 		if wrapper == nil {
-			return zero, sessionRuntime.ErrRuntimeClosed
+			return zero, basesession.ErrRuntimeClosed
 		}
 
 		wrapper.mu.RLock()
 		runtimeValue := wrapper.runtime
 		wrapper.mu.RUnlock()
 		if runtimeValue == nil {
-			return zero, sessionRuntime.ErrRuntimeClosed
+			return zero, basesession.ErrRuntimeClosed
 		}
 		return callback(runtimeValue)
 	})

@@ -9,14 +9,6 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
-var (
-	ErrRuntimeClosed     = basesession.ErrRuntimeClosed
-	ErrSessionNotFound   = basesession.ErrSessionNotFound
-	ErrRunNotFound       = basesession.ErrTurnNotFound
-	ErrCommandIDConflict = basesession.ErrCommandIDConflict
-	ErrCommandInProgress = basesession.ErrCommandInProgress
-)
-
 // Runtime is the thin V2 transport adapter over basesession.Runtime.
 // It owns no independent normal-session business state or orchestration loop.
 type Runtime struct {
@@ -96,7 +88,7 @@ func (r *Runtime) Base() *basesession.Runtime {
 
 func (r *Runtime) Restore(ctx context.Context) error {
 	if r == nil || r.base == nil {
-		return ErrRuntimeClosed
+		return basesession.ErrRuntimeClosed
 	}
 	return r.base.Restore(ctx)
 }
@@ -155,7 +147,7 @@ func (r *Runtime) PrepareUserMessageSkillTemplate(
 	request UserMessageSkillTemplatePreparationRequest,
 ) (UserMessageSkillTemplateResult, error) {
 	if r == nil || r.base == nil {
-		return UserMessageSkillTemplateResult{}, ErrRuntimeClosed
+		return UserMessageSkillTemplateResult{}, basesession.ErrRuntimeClosed
 	}
 	res, err := r.base.PrepareUserMessageSkillTemplate(
 		ctx,
@@ -187,7 +179,7 @@ func (r *Runtime) PreviewInstructionSkill(
 	request InstructionSkillPreviewRequest,
 ) (InstructionSkillPreviewResult, error) {
 	if r == nil || r.base == nil {
-		return InstructionSkillPreviewResult{}, ErrRuntimeClosed
+		return InstructionSkillPreviewResult{}, basesession.ErrRuntimeClosed
 	}
 	res, err := r.base.PreviewInstructionSkill(
 		ctx,
@@ -218,7 +210,7 @@ func (r *Runtime) CreateSession(
 	command CreateSessionCommand,
 ) (*CommandReceipt, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	defaults, err := baseConfigurationFromV2(command.Configuration)
 	if err != nil {
@@ -242,7 +234,7 @@ func (r *Runtime) UpdateSessionConfiguration(
 	command UpdateSessionConfigurationCommand,
 ) (*CommandReceipt, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	defaults, err := baseConfigurationFromV2(command.Configuration)
 	if err != nil {
@@ -265,7 +257,7 @@ func (r *Runtime) RenameSession(
 	command RenameSessionCommand,
 ) (*CommandReceipt, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.RenameSession(ctx, basesession.RenameSessionCommand{
 		Meta:      baseCommandMetaFromV2(command.Meta),
@@ -280,7 +272,7 @@ func (r *Runtime) DeleteSession(
 	command DeleteSessionCommand,
 ) (*CommandReceipt, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.DeleteSession(ctx, basesession.DeleteSessionCommand{
 		Meta:      baseCommandMetaFromV2(command.Meta),
@@ -294,7 +286,7 @@ func (r *Runtime) StartRun(
 	command StartRunCommand,
 ) (*CommandReceipt, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	input, err := baseUserInputFromV2(command.Input)
 	if err != nil {
@@ -341,7 +333,7 @@ func (r *Runtime) UpdateContinuationInput(
 	command UpdateContinuationInputCommand,
 ) (*CommandReceipt, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	input, err := baseContinuationFromV2(command.Input)
 	if err != nil {
@@ -372,7 +364,7 @@ func (r *Runtime) ContinueRun(
 	command ContinueRunCommand,
 ) (*CommandReceipt, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.ContinueTurn(ctx, basesession.ContinueTurnCommand{
 		Meta:      baseCommandMetaFromV2(command.Meta),
@@ -387,7 +379,7 @@ func (r *Runtime) ExecuteCalls(
 	command ExecuteCallsCommand,
 ) (*CommandReceipt, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	callIDs := make([]basesession.ToolCallID, len(command.CallIDs))
 	for i, id := range command.CallIDs {
@@ -408,7 +400,7 @@ func (r *Runtime) RetryCall(
 	command RetryCallCommand,
 ) (*CommandReceipt, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.RetryCall(ctx, basesession.RetryCallCommand{
 		Meta:      baseCommandMetaFromV2(command.Meta),
@@ -424,7 +416,7 @@ func (r *Runtime) SkipCall(
 	command SkipCallCommand,
 ) (*CommandReceipt, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.SkipCall(ctx, basesession.SkipCallCommand{
 		Meta:      baseCommandMetaFromV2(command.Meta),
@@ -440,7 +432,7 @@ func (r *Runtime) CompleteCallAsError(
 	command CompleteCallAsErrorCommand,
 ) (*CommandReceipt, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.CompleteCallAsError(ctx, basesession.CompleteCallAsErrorCommand{
 		Meta:      baseCommandMetaFromV2(command.Meta),
@@ -457,7 +449,7 @@ func (r *Runtime) ResolveWait(
 	command ResolveWaitCommand,
 ) (*CommandReceipt, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	input, inputErr := jsonutil.CanonicalValueFrom(command.Input)
 	if inputErr != nil {
@@ -484,7 +476,7 @@ func (r *Runtime) SetAutomationHold(
 	command SetAutomationHoldCommand,
 ) (*CommandReceipt, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.SetAutomationHold(ctx, basesession.SetAutomationHoldCommand{
 		Meta:         baseCommandMetaFromV2(command.Meta),
@@ -503,7 +495,7 @@ func (r *Runtime) PauseRun(
 	command PauseRunCommand,
 ) (*CommandReceipt, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.PauseTurn(ctx, basesession.PauseTurnCommand{
 		Meta:      baseCommandMetaFromV2(command.Meta),
@@ -518,7 +510,7 @@ func (r *Runtime) ResumeRun(
 	command ResumeRunCommand,
 ) (*CommandReceipt, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.ResumeTurn(ctx, basesession.ResumeTurnCommand{
 		Meta:      baseCommandMetaFromV2(command.Meta),
@@ -533,7 +525,7 @@ func (r *Runtime) CancelRun(
 	command CancelRunCommand,
 ) (*CommandReceipt, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.CancelTurn(ctx, basesession.CancelTurnCommand{
 		Meta:      baseCommandMetaFromV2(command.Meta),
@@ -549,7 +541,7 @@ func (r *Runtime) EditAndResend(
 	command EditAndResendCommand,
 ) (*CommandReceipt, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	input, err := baseUserInputFromV2(command.Input)
 	if err != nil {
@@ -602,7 +594,7 @@ func (r *Runtime) OpenAppView(
 	command OpenAppViewCommand,
 ) (*CommandReceipt, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.OpenAppView(ctx, basesession.OpenAppViewCommand{
 		Meta:          baseCommandMetaFromV2(command.Meta),
@@ -619,7 +611,7 @@ func (r *Runtime) ExecuteAppTool(
 	command ExecuteAppToolCommand,
 ) (*CommandReceipt, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	arguments, argumentsErr := jsonutil.CanonicalValueFrom(command.Arguments)
 	if argumentsErr != nil {
@@ -647,7 +639,7 @@ func (r *Runtime) StageAppContext(
 	command StageAppContextCommand,
 ) (*CommandReceipt, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	update, err := baseAppContextUpdateFromV2(command.Update)
 	if err != nil {
@@ -674,7 +666,7 @@ func (r *Runtime) ReadAppResource(
 	request ReadAppResourceRequest,
 ) (AppResourceReadResult, error) {
 	if r == nil || r.base == nil {
-		return AppResourceReadResult{}, ErrRuntimeClosed
+		return AppResourceReadResult{}, basesession.ErrRuntimeClosed
 	}
 	res, err := r.base.ReadAppResource(ctx, basesession.ReadAppResourceRequest{
 		SessionID:     basesession.SessionID(request.SessionID),
@@ -693,7 +685,7 @@ func (r *Runtime) ReadAppResource(
 
 func (r *Runtime) GetSession(ctx context.Context, id SessionID) (Session, error) {
 	if r == nil || r.base == nil {
-		return Session{}, ErrRuntimeClosed
+		return Session{}, basesession.ErrRuntimeClosed
 	}
 	baseSess, err := r.base.GetSession(ctx, basesession.SessionID(id))
 	if err != nil {
@@ -704,7 +696,7 @@ func (r *Runtime) GetSession(ctx context.Context, id SessionID) (Session, error)
 
 func (r *Runtime) GetSessionSnapshot(ctx context.Context, id SessionID) (SessionSnapshot, error) {
 	if r == nil || r.base == nil {
-		return SessionSnapshot{}, ErrRuntimeClosed
+		return SessionSnapshot{}, basesession.ErrRuntimeClosed
 	}
 	baseSnap, err := r.base.GetSessionSnapshot(ctx, basesession.SessionID(id))
 	if err != nil {
@@ -731,7 +723,7 @@ func (r *Runtime) GetSessionSnapshot(ctx context.Context, id SessionID) (Session
 
 func (r *Runtime) GetRunSnapshot(ctx context.Context, id RunID) (RunSnapshot, error) {
 	if r == nil || r.base == nil {
-		return RunSnapshot{}, ErrRuntimeClosed
+		return RunSnapshot{}, basesession.ErrRuntimeClosed
 	}
 	baseSnap, err := r.base.GetTurnSnapshot(ctx, basesession.TurnID(id))
 	if err != nil {
@@ -750,7 +742,7 @@ func (r *Runtime) GetRunSnapshot(ctx context.Context, id RunID) (RunSnapshot, er
 
 func (r *Runtime) ListSessions(ctx context.Context) ([]SessionListItem, error) {
 	if r == nil || r.base == nil {
-		return nil, ErrRuntimeClosed
+		return nil, basesession.ErrRuntimeClosed
 	}
 	items, err := r.base.ListSessions(ctx)
 	if err != nil {
