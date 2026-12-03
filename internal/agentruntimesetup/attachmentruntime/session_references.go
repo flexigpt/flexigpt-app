@@ -74,11 +74,8 @@ func (m *ReferenceMaterializer) PrepareAttachments(
 
 		inspection, err := m.runtime.Inspect(ctx, references[index])
 		if err != nil {
-			return nil, fmt.Errorf(
-				"prepare attachment %d: %w",
-				index,
-				err,
-			)
+			// If an attachment errors we should not error.
+			continue
 		}
 		handle, err := m.runtime.Capture(
 			ctx,
