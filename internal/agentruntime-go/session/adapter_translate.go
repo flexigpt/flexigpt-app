@@ -11,26 +11,6 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
-func cloneJSON[T any](value T) T {
-	return jsonutil.CloneJSONInValue(value)
-}
-
-func cloneRaw(value json.RawMessage) json.RawMessage {
-	if len(value) == 0 {
-		return nil
-	}
-	return append(json.RawMessage(nil), value...)
-}
-
-func translateJSON[T any](value any) (T, error) {
-	var zero T
-	raw, err := jsonutil.EncodeToJSONRaw(value)
-	if err != nil {
-		return zero, err
-	}
-	return jsonutil.DecodeJSONRaw[T](raw)
-}
-
 func baseCommandMetaFromV2(meta CommandMeta) basesession.CommandMeta {
 	out := basesession.CommandMeta{
 		ID: basesession.CommandID(meta.ID),
@@ -51,7 +31,7 @@ func baseConfigurationFromV2(
 ) (basesession.SessionConfiguration, error) {
 	withoutTools := cfg
 	withoutTools.Tools = nil
-	out, err := translateJSON[basesession.SessionConfiguration](withoutTools)
+	out, err := jsonutil.TranslateJSON[basesession.SessionConfiguration](withoutTools)
 	if err != nil {
 		return basesession.SessionConfiguration{}, err
 	}
@@ -75,6 +55,12 @@ func baseConfigurationFromV2(
 						"tool override requires an artifact selection",
 					)
 				}
+				arguments, argumentErr := jsonutil.CanonicalValueFrom(
+					override.Value.UserArguments,
+				)
+				if argumentErr != nil {
+					return basesession.SessionConfiguration{}, argumentErr
+				}
 				art := override.Value.Capability.Artifact
 				var autoExecute *bool
 				if override.Value.AutoExecute != nil {
@@ -90,7 +76,7 @@ func baseConfigurationFromV2(
 						ExpectedDigest:   art.ExpectedDigest,
 					},
 					AutoExecute:   autoExecute,
-					UserArguments: cloneRaw(override.Value.UserArguments),
+					UserArguments: arguments,
 				}
 			}
 			out.Tools = append(out.Tools, converted)
@@ -105,7 +91,7 @@ func v2ConfigurationFromBase(
 ) (SessionConfiguration, error) {
 	withoutTools := cfg
 	withoutTools.Tools = nil
-	out, err := translateJSON[SessionConfiguration](withoutTools)
+	out, err := jsonutil.TranslateJSON[SessionConfiguration](withoutTools)
 	if err != nil {
 		return SessionConfiguration{}, err
 	}
@@ -135,7 +121,7 @@ func v2ConfigurationFromBase(
 						Artifact: &art,
 					},
 					AutoExecute:   autoExecute,
-					UserArguments: cloneRaw(override.Value.UserArguments),
+					UserArguments: jsonutil.RawMessageFromCanonical(override.Value.UserArguments),
 				}
 			}
 			out.Tools = append(out.Tools, converted)
@@ -217,7 +203,9 @@ func v2AppContextUpdateFromBase(update basesession.AppContextUpdate) AppContextU
 	}
 	var structured json.RawMessage
 	if len(update.StructuredContent) != 0 {
-		structured = append(json.RawMessage(nil), update.StructuredContent...)
+		structured = jsonutil.RawMessageFromCanonical(
+			update.StructuredContent,
+		)
 	}
 	return AppContextUpdate{
 		AppInstanceID:          AppInstanceID(update.AppInstanceID),
@@ -252,18 +240,23 @@ func baseUserInputFromV2(input UserInput) (basesession.UserInput, error) {
 	if err != nil {
 		return basesession.UserInput{}, err
 	}
+	metadata, err := jsonutil.CanonicalValueFrom(input.Metadata)
+	if err != nil {
+		return basesession.UserInput{}, err
+	}
+
 	return basesession.UserInput{
 		MessageID:            basesession.MessageID(input.MessageID),
 		MessageCreatedAt:     input.MessageCreatedAt,
 		Text:                 input.Text,
-		AttachmentReferences: cloneJSON(input.Attachments),
+		AttachmentReferences: jsonutil.CloneJSONInValue(input.Attachments),
 		AppContext:           appCtx,
-		Metadata:             cloneRaw(input.Metadata),
+		Metadata:             metadata,
 	}, nil
 }
 
 func v2UserInputFromBase(input basesession.UserInput) UserInput {
-	refs := cloneJSON(input.AttachmentReferences)
+	refs := jsonutil.CloneJSONInValue(input.AttachmentReferences)
 	if len(refs) == 0 && len(input.Attachments) != 0 {
 		refs = v2AttachmentReferencesFromHandles(input.Attachments)
 	}
@@ -273,7 +266,7 @@ func v2UserInputFromBase(input basesession.UserInput) UserInput {
 		Text:             input.Text,
 		Attachments:      refs,
 		MCPAppContext:    v2AppContextUpdatesFromBase(input.AppContext),
-		Metadata:         cloneRaw(input.Metadata),
+		Metadata:         jsonutil.RawMessageFromCanonical(input.Metadata),
 	}
 }
 
@@ -290,16 +283,21 @@ func baseContinuationFromV2(input ContinuationInput) (basesession.Continuation, 
 	if err != nil {
 		return basesession.Continuation{}, err
 	}
+	metadata, err := jsonutil.CanonicalValueFrom(input.Metadata)
+	if err != nil {
+		return basesession.Continuation{}, err
+	}
+
 	return basesession.Continuation{
 		Revision:             basesession.Revision(input.Revision),
 		ConsumedRevision:     basesession.Revision(input.ConsumedRevision),
 		MessageID:            basesession.MessageID(input.MessageID),
 		MessageCreatedAt:     input.MessageCreatedAt,
 		Text:                 input.Text,
-		AttachmentReferences: cloneJSON(input.Attachments),
+		AttachmentReferences: jsonutil.CloneJSONInValue(input.Attachments),
 		AppContext:           appCtx,
 		Defaults:             defaults,
-		Metadata:             cloneRaw(input.Metadata),
+		Metadata:             metadata,
 		UpdatedAt:            input.UpdatedAt,
 	}, nil
 }
@@ -313,7 +311,7 @@ func v2ContinuationFromBase(input basesession.Continuation) (ContinuationInput, 
 		}
 		cfg = &converted
 	}
-	refs := cloneJSON(input.AttachmentReferences)
+	refs := jsonutil.CloneJSONInValue(input.AttachmentReferences)
 	if len(refs) == 0 && len(input.Attachments) != 0 {
 		refs = v2AttachmentReferencesFromHandles(input.Attachments)
 	}
@@ -326,7 +324,7 @@ func v2ContinuationFromBase(input basesession.Continuation) (ContinuationInput, 
 		Attachments:      refs,
 		MCPAppContext:    v2AppContextUpdatesFromBase(input.AppContext),
 		Configuration:    cfg,
-		Metadata:         cloneRaw(input.Metadata),
+		Metadata:         jsonutil.RawMessageFromCanonical(input.Metadata),
 		UpdatedAt:        input.UpdatedAt,
 	}, nil
 }
@@ -361,12 +359,12 @@ func v2AttachmentReferencesFromHandles(
 }
 
 func v2TranscriptMessageFromBase(msg basesession.ConversationMessage) TranscriptMessage {
-	refs := cloneJSON(msg.AttachmentReferences)
+	refs := jsonutil.CloneJSONInValue(msg.AttachmentReferences)
 	if len(refs) == 0 && len(msg.Attachments) != 0 {
 		refs = v2AttachmentReferencesFromHandles(msg.Attachments)
 	}
-	toolResults, _ := translateJSON[[]ToolResult](msg.ToolResults)
-	errVal, _ := translateJSON[*OperationError](msg.Error)
+	toolResults, _ := jsonutil.TranslateJSON[[]ToolResult](msg.ToolResults)
+	errVal, _ := jsonutil.TranslateJSON[*OperationError](msg.Error)
 	return TranscriptMessage{
 		ID:                  string(msg.ID),
 		CreatedAt:           msg.CreatedAt,
@@ -375,15 +373,15 @@ func v2TranscriptMessageFromBase(msg basesession.ConversationMessage) Transcript
 		Text:                msg.Text,
 		Attachments:         refs,
 		AttachmentsHydrated: msg.AttachmentsHydrated,
-		ProtocolInputs:      cloneJSON(msg.ProtocolInputs),
-		ProtocolOutputs:     cloneJSON(msg.ProtocolOutputs),
+		ProtocolInputs:      jsonutil.RawMessagesFromCanonical(msg.ProtocolInputs),
+		ProtocolOutputs:     jsonutil.RawMessagesFromCanonical(msg.ProtocolOutputs),
 		ToolResults:         toolResults,
 		MCPAppContext:       v2AppContextUpdatesFromBase(msg.AppContext),
 		InjectedContext:     append([]string(nil), msg.InjectedContext...),
 		OperationID:         OperationID(msg.ModelOperationID),
 		Error:               errVal,
-		Metadata:            cloneRaw(msg.Metadata),
-		RuntimeMetadata:     cloneRaw(msg.RuntimeMetadata),
+		Metadata:            jsonutil.RawMessageFromCanonical(msg.Metadata),
+		RuntimeMetadata:     jsonutil.RawMessageFromCanonical(msg.RuntimeMetadata),
 	}
 }
 
@@ -403,11 +401,11 @@ func v2ModelOperationFromBase(op basesession.ModelOperation) (ModelOperation, er
 	if err != nil {
 		return ModelOperation{}, err
 	}
-	prep, err := translateJSON[OperationPreparation](op.Preparation)
+	prep, err := jsonutil.TranslateJSON[OperationPreparation](op.Preparation)
 	if err != nil {
 		return ModelOperation{}, err
 	}
-	errVal, err := translateJSON[*OperationError](op.Error)
+	errVal, err := jsonutil.TranslateJSON[*OperationError](op.Error)
 	if err != nil {
 		return ModelOperation{}, err
 	}
@@ -429,16 +427,16 @@ func v2ModelOperationFromBase(op basesession.ModelOperation) (ModelOperation, er
 		},
 		StreamedText:      op.StreamedText,
 		StreamedThinking:  op.StreamedThinking,
-		ProtocolOutputs:   cloneJSON(op.ProtocolOutputs),
+		ProtocolOutputs:   jsonutil.RawMessagesFromCanonical(op.ProtocolOutputs),
 		ToolCallIDs:       toolCallIDs,
 		Error:             errVal,
 		Preparation:       prep,
 		Usable:            op.Usable,
-		Usage:             cloneJSON(op.Usage),
-		DebugDetails:      cloneRaw(op.DebugDetails),
+		Usage:             jsonutil.CloneJSONInValue(op.Usage),
+		DebugDetails:      jsonutil.RawMessageFromCanonical(op.DebugDetails),
 		DebugDetailsError: op.DebugDetailsError,
-		Metadata:          cloneRaw(op.Metadata),
-		RuntimeMetadata:   cloneRaw(op.RuntimeMetadata),
+		Metadata:          jsonutil.RawMessageFromCanonical(op.Metadata),
+		RuntimeMetadata:   jsonutil.RawMessageFromCanonical(op.RuntimeMetadata),
 	}, nil
 }
 
@@ -454,7 +452,7 @@ func v2AppInstanceFromBase(app basesession.AppInstance) AppInstance {
 			ResourceURI: app.Route.ResourceURI,
 			Binding: ToolBinding{
 				Kind: ToolBindingKind(app.Route.Binding.Kind),
-				Data: cloneRaw(app.Route.Binding.Data),
+				Data: jsonutil.RawMessageFromCanonical(app.Route.Binding.Data),
 			},
 		}
 	}
@@ -478,23 +476,23 @@ func v2RunFromBaseTurn(turn basesession.Turn) (Run, error) {
 	if err != nil {
 		return Run{}, err
 	}
-	driver, err := translateJSON[DriverState](turn.Driver)
+	driver, err := jsonutil.TranslateJSON[DriverState](turn.Driver)
 	if err != nil {
 		return Run{}, err
 	}
-	skillState, err := translateJSON[SkillSessionState](turn.SkillState)
+	skillState, err := jsonutil.TranslateJSON[SkillSessionState](turn.SkillState)
 	if err != nil {
 		return Run{}, err
 	}
-	controls, err := translateJSON[AutomationControls](turn.Controls)
+	controls, err := jsonutil.TranslateJSON[AutomationControls](turn.Controls)
 	if err != nil {
 		return Run{}, err
 	}
-	limits, err := translateJSON[RunLimits](turn.Limits)
+	limits, err := jsonutil.TranslateJSON[RunLimits](turn.Limits)
 	if err != nil {
 		return Run{}, err
 	}
-	usage, err := translateJSON[RunUsage](turn.Usage)
+	usage, err := jsonutil.TranslateJSON[RunUsage](turn.Usage)
 	if err != nil {
 		return Run{}, err
 	}
@@ -510,11 +508,11 @@ func v2RunFromBaseTurn(turn basesession.Turn) (Run, error) {
 		}
 		ops = append(ops, converted)
 	}
-	toolCalls, err := translateJSON[[]ToolCall](turn.ToolCalls)
+	toolCalls, err := jsonutil.TranslateJSON[[]ToolCall](turn.ToolCalls)
 	if err != nil {
 		return Run{}, err
 	}
-	waits, err := translateJSON[[]WaitingRequest](turn.Waits)
+	waits, err := jsonutil.TranslateJSON[[]WaitingRequest](turn.Waits)
 	if err != nil {
 		return Run{}, err
 	}
@@ -522,7 +520,7 @@ func v2RunFromBaseTurn(turn basesession.Turn) (Run, error) {
 	for i := range turn.Apps {
 		apps[i] = v2AppInstanceFromBase(turn.Apps[i])
 	}
-	outcome, err := translateJSON[*RunOutcome](turn.Outcome)
+	outcome, err := jsonutil.TranslateJSON[*RunOutcome](turn.Outcome)
 	if err != nil {
 		return Run{}, err
 	}
@@ -602,7 +600,7 @@ func v2CommandReceiptFromBase(receipt *basesession.CommandReceipt) *CommandRecei
 	}
 	var prepFailure *OperationPreparationFailureDetails
 	if receipt.PreparationFailure != nil {
-		res, _ := translateJSON[OperationResolutionSummary](receipt.PreparationFailure.Resolution)
+		res, _ := jsonutil.TranslateJSON[OperationResolutionSummary](receipt.PreparationFailure.Resolution)
 		prepFailure = &OperationPreparationFailureDetails{
 			Code:       receipt.PreparationFailure.Code,
 			Message:    receipt.PreparationFailure.Message,
@@ -643,30 +641,30 @@ func v2RuntimeEventFromBase(event basesession.RuntimeEvent) RuntimeEvent {
 	default:
 	}
 
-	data := cloneRaw(event.Data)
+	data := jsonutil.CloneRaw(event.Data)
 	switch event.Kind {
 	case basesession.RuntimeEventSessionCreated:
 		var baseSess basesession.Session
-		if json.Unmarshal(event.Data, &baseSess) == nil {
+		if err := jsonutil.DecodeCanonicalInto(event.Data, &baseSess); err == nil {
 			if v2Sess, err := v2SessionFromBase(baseSess); err == nil {
-				if raw, err := json.Marshal(v2Sess); err == nil {
+				if raw, err := jsonutil.EncodeCanonical(v2Sess); err == nil {
 					data = raw
 				}
 			}
 		}
 	case basesession.RuntimeEventSessionConfigurationChanged:
 		var baseCfg basesession.SessionConfiguration
-		if json.Unmarshal(event.Data, &baseCfg) == nil {
+		if err := jsonutil.DecodeCanonicalInto(event.Data, &baseCfg); err == nil {
 			if v2Cfg, err := v2ConfigurationFromBase(baseCfg); err == nil {
-				if raw, err := json.Marshal(v2Cfg); err == nil {
+				if raw, err := jsonutil.EncodeCanonical(v2Cfg); err == nil {
 					data = raw
 				}
 			}
 		}
 	case basesession.RuntimeEventAppInstanceCreated:
 		var appData basesession.AppInstanceEventData
-		if json.Unmarshal(event.Data, &appData) == nil {
-			if raw, err := json.Marshal(AppInstanceEventData{
+		if err := jsonutil.DecodeCanonicalInto(event.Data, &appData); err == nil {
+			if raw, err := jsonutil.EncodeCanonical(AppInstanceEventData{
 				AppInstance: v2AppInstanceFromBase(appData.AppInstance),
 			}); err == nil {
 				data = raw

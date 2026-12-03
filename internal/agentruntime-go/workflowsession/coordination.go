@@ -266,7 +266,7 @@ func (r *Runtime) dispatchEmit(
 		return
 	}
 
-	previous := cloneSession(*session)
+	previous := jsonutil.CloneJSONInValue(*session)
 	item.State = WorkItemStateBinding
 	item.UpdatedAt = r.now()
 	r.touchExecutionLocked(session, execution)

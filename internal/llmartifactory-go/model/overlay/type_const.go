@@ -9,6 +9,7 @@ import (
 	overlayModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/overlay/model"
 	secretModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/secret/model"
 	storeSpec "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/spec"
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	"github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/core/declaration"
 	modelv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/model/contract/v1"
 	modelproviderv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/modelprovider/contract/v1"
@@ -105,11 +106,11 @@ func (v ProviderOverlay) Validate() error {
 		Type:              modelproviderv1.ModelProviderType,
 		Name:              "overlay-provider",
 		Adapter:           "overlay.adapter",
-		Connection:        cloneRaw(v.Connection),
+		Connection:        jsonutil.CloneRaw(v.Connection),
 		DefaultModel:      cloneReference(v.DefaultModel),
-		Defaults:          cloneRaw(v.Defaults),
-		Capabilities:      cloneRaw(v.Capabilities),
-		AdapterParameters: cloneRaw(v.AdapterParameters),
+		Defaults:          jsonutil.CloneRaw(v.Defaults),
+		Capabilities:      jsonutil.CloneRaw(v.Capabilities),
+		AdapterParameters: jsonutil.CloneRaw(v.AdapterParameters),
 	}
 	if err := document.Validate(); err != nil {
 		return fmt.Errorf(
@@ -142,9 +143,9 @@ func (v ModelOverlay) Validate() error {
 			Name: "overlay-provider",
 		},
 		ProviderModelID:   "overlay-model",
-		Defaults:          cloneRaw(v.Defaults),
-		Capabilities:      cloneRaw(v.Capabilities),
-		AdapterParameters: cloneRaw(v.AdapterParameters),
+		Defaults:          jsonutil.CloneRaw(v.Defaults),
+		Capabilities:      jsonutil.CloneRaw(v.Capabilities),
+		AdapterParameters: jsonutil.CloneRaw(v.AdapterParameters),
 	}
 	if err := document.Validate(); err != nil {
 		return fmt.Errorf(
@@ -157,10 +158,10 @@ func (v ModelOverlay) Validate() error {
 
 func (v ProviderOverlay) Clone() ProviderOverlay {
 	output := v
-	output.Connection = cloneRaw(v.Connection)
-	output.Defaults = cloneRaw(v.Defaults)
-	output.Capabilities = cloneRaw(v.Capabilities)
-	output.AdapterParameters = cloneRaw(v.AdapterParameters)
+	output.Connection = jsonutil.CloneRaw(v.Connection)
+	output.Defaults = jsonutil.CloneRaw(v.Defaults)
+	output.Capabilities = jsonutil.CloneRaw(v.Capabilities)
+	output.AdapterParameters = jsonutil.CloneRaw(v.AdapterParameters)
 	if v.DefaultModel != nil {
 		value := v.DefaultModel.Clone()
 		output.DefaultModel = &value
@@ -170,16 +171,10 @@ func (v ProviderOverlay) Clone() ProviderOverlay {
 
 func (v ModelOverlay) Clone() ModelOverlay {
 	output := v
-	output.Defaults = cloneRaw(v.Defaults)
-	output.Capabilities = cloneRaw(v.Capabilities)
-	output.AdapterParameters = cloneRaw(v.AdapterParameters)
+	output.Defaults = jsonutil.CloneRaw(v.Defaults)
+	output.Capabilities = jsonutil.CloneRaw(v.Capabilities)
+	output.AdapterParameters = jsonutil.CloneRaw(v.AdapterParameters)
 	return output
-}
-
-func cloneRaw(
-	value json.RawMessage,
-) json.RawMessage {
-	return append(json.RawMessage(nil), value...)
 }
 
 func cloneReference(

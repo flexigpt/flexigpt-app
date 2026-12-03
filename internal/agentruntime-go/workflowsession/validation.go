@@ -21,18 +21,17 @@ var (
 )
 
 const (
-	maximumMessageAttachmentSources = 4096
-	mcpApprovalRuleAllow            = "allow"
-	mcpApprovalRuleAsk              = "ask"
-	mcpApprovalRuleDeny             = "deny"
-	mcpExecutionModeAuto            = "auto"
-	mcpExecutionModeManual          = "manual"
-	artifactPinKeySeparator         = "\x00"
+	mcpApprovalRuleAllow    = "allow"
+	mcpApprovalRuleAsk      = "ask"
+	mcpApprovalRuleDeny     = "deny"
+	mcpExecutionModeAuto    = "auto"
+	mcpExecutionModeManual  = "manual"
+	artifactPinKeySeparator = "\x00"
 )
 
 func validateID(subject, value string) error {
 	if strings.TrimSpace(value) == "" || strings.TrimSpace(value) != value ||
-		!utf8.ValidString(value) || strings.ContainsRune(value, 0) || len(value) > 16<<10 {
+		!utf8.ValidString(value) || strings.ContainsRune(value, 0) {
 		return fmt.Errorf("invalid %s", subject)
 	}
 	return nil
@@ -520,9 +519,6 @@ func (m MessageInput) Validate() error {
 		if err := m.Attachments[index].Validate(); err != nil {
 			return fmt.Errorf("message attachment %d: %w", index, err)
 		}
-	}
-	if len(m.AttachmentReferences) > maximumMessageAttachmentSources {
-		return errors.New("message attachment source count exceeds the limit")
 	}
 	for index := range m.AttachmentReferences {
 		if err := m.AttachmentReferences[index].Validate(); err != nil {
@@ -1584,12 +1580,6 @@ func (o ToolOutput) Validate() error {
 func (a Attempt) Validate() error {
 	if a.ID == "" || a.WorkItemID == "" || a.Number < 1 || a.StartedAt.IsZero() {
 		return errors.New("invalid attempt")
-	}
-	if a.FinishedAt != nil && a.FinishedAt.Before(a.StartedAt) {
-		return errors.New("attempt finished before it started")
-	}
-	if a.Deadline != nil && a.Deadline.Before(a.StartedAt) {
-		return errors.New("attempt deadline is before it started")
 	}
 	if err := a.EffectState.Validate(); err != nil {
 		return err

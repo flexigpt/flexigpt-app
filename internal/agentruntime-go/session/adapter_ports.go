@@ -2,10 +2,12 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 type submissionPreparerAdapter struct {
@@ -38,7 +40,7 @@ func (a submissionPreparerAdapter) PrepareSubmission(
 	if err != nil {
 		return basesession.PreparedSubmission{}, err
 	}
-	baseInput.Attachments = cloneJSON(request.Input.Attachments)
+	baseInput.Attachments = jsonutil.CloneJSONInValue(request.Input.Attachments)
 	return basesession.PreparedSubmission{
 		Defaults:             baseCfg,
 		Input:                baseInput,
@@ -70,7 +72,7 @@ func (a operationPreparerAdapter) PrepareModelOperation(
 	if err != nil {
 		var failure *OperationPreparationFailureError
 		if errors.As(err, &failure) && failure != nil {
-			summary, _ := translateJSON[basesession.OperationResolutionSummary](failure.Summary)
+			summary, _ := jsonutil.TranslateJSON[basesession.OperationResolutionSummary](failure.Summary)
 			return basesession.OperationPreparation{}, &basesession.OperationPreparationFailureError{
 				Code:    failure.Code,
 				Message: failure.Message,
@@ -80,7 +82,7 @@ func (a operationPreparerAdapter) PrepareModelOperation(
 		}
 		return basesession.OperationPreparation{}, err
 	}
-	basePrep, err := translateJSON[basesession.OperationPreparation](prepared)
+	basePrep, err := jsonutil.TranslateJSON[basesession.OperationPreparation](prepared)
 	if err != nil {
 		return basesession.OperationPreparation{}, err
 	}
@@ -101,7 +103,7 @@ func (a modelExecutorAdapter) ExecuteModel(
 	if err != nil {
 		return basesession.ModelExecutionResult{}, err
 	}
-	prep, err := translateJSON[OperationPreparation](req.Preparation)
+	prep, err := jsonutil.TranslateJSON[OperationPreparation](req.Preparation)
 	if err != nil {
 		return basesession.ModelExecutionResult{}, err
 	}
@@ -124,7 +126,7 @@ func (a modelExecutorAdapter) ExecuteModel(
 			OnThinking: stream.OnThinking,
 		},
 	)
-	baseRes, transErr := translateJSON[basesession.ModelExecutionResult](result)
+	baseRes, transErr := jsonutil.TranslateJSON[basesession.ModelExecutionResult](result)
 	if transErr != nil {
 		return basesession.ModelExecutionResult{}, transErr
 	}
@@ -199,12 +201,12 @@ func (a toolExecutorAdapter) EvaluateTool(
 	ctx context.Context,
 	req basesession.ToolExecutionRequest,
 ) (basesession.ToolEvaluation, error) {
-	call, err := translateJSON[ToolCall](req.ToolCall)
+	call, err := jsonutil.TranslateJSON[ToolCall](req.ToolCall)
 	if err != nil {
 		return basesession.ToolEvaluation{}, err
 	}
-	call.Authorization = cloneRaw(req.ToolCall.Authorization)
-	attempt, err := translateJSON[ToolAttempt](req.Attempt)
+	call.Authorization = jsonutil.CloneRaw(req.ToolCall.Authorization)
+	attempt, err := jsonutil.TranslateJSON[ToolAttempt](req.Attempt)
 	if err != nil {
 		return basesession.ToolEvaluation{}, err
 	}
@@ -214,21 +216,25 @@ func (a toolExecutorAdapter) EvaluateTool(
 		ToolCall:       call,
 		Attempt:        attempt,
 		SkillSessionID: req.SkillSessionID,
-		Authorization:  cloneRaw(req.Authorization),
+		Authorization:  jsonutil.CloneRaw(req.Authorization),
 	})
 	if err != nil {
 		return basesession.ToolEvaluation{}, err
 	}
-	out, err := translateJSON[basesession.ToolEvaluation](eval)
+	out, err := jsonutil.TranslateJSON[basesession.ToolEvaluation](eval)
 	if err != nil {
 		return basesession.ToolEvaluation{}, err
 	}
-	out.Authorization = cloneRaw(eval.Authorization)
+	out.Authorization = jsonutil.CloneRaw(eval.Authorization)
 	if eval.Wait != nil && out.Wait != nil {
 		out.Wait.ExecutorReference = eval.Wait.ExecutorReference
 	}
 	if eval.Result != nil && out.Result != nil && eval.Result.AppRoute != nil {
-		out.Result.AppRoute = baseAppRouteFromV2(eval.Result.AppRoute)
+		route, routeErr := baseAppRouteFromV2(eval.Result.AppRoute)
+		if routeErr != nil {
+			return basesession.ToolEvaluation{}, routeErr
+		}
+		out.Result.AppRoute = route
 	}
 	return out, nil
 }
@@ -237,12 +243,12 @@ func (a toolExecutorAdapter) ExecuteTool(
 	ctx context.Context,
 	req basesession.ToolExecutionRequest,
 ) (basesession.ToolExecutionResult, error) {
-	call, err := translateJSON[ToolCall](req.ToolCall)
+	call, err := jsonutil.TranslateJSON[ToolCall](req.ToolCall)
 	if err != nil {
 		return basesession.ToolExecutionResult{}, err
 	}
-	call.Authorization = cloneRaw(req.ToolCall.Authorization)
-	attempt, err := translateJSON[ToolAttempt](req.Attempt)
+	call.Authorization = jsonutil.CloneRaw(req.ToolCall.Authorization)
+	attempt, err := jsonutil.TranslateJSON[ToolAttempt](req.Attempt)
 	if err != nil {
 		return basesession.ToolExecutionResult{}, err
 	}
@@ -252,14 +258,18 @@ func (a toolExecutorAdapter) ExecuteTool(
 		ToolCall:       call,
 		Attempt:        attempt,
 		SkillSessionID: req.SkillSessionID,
-		Authorization:  cloneRaw(req.Authorization),
+		Authorization:  jsonutil.CloneRaw(req.Authorization),
 	})
-	out, transErr := translateJSON[basesession.ToolExecutionResult](res)
+	out, transErr := jsonutil.TranslateJSON[basesession.ToolExecutionResult](res)
 	if transErr != nil {
 		return basesession.ToolExecutionResult{}, transErr
 	}
 	if res.AppRoute != nil {
-		out.AppRoute = baseAppRouteFromV2(res.AppRoute)
+		route, routeErr := baseAppRouteFromV2(res.AppRoute)
+		if routeErr != nil {
+			return basesession.ToolExecutionResult{}, routeErr
+		}
+		out.AppRoute = route
 	}
 	return out, err
 }
@@ -268,11 +278,11 @@ func (a toolExecutorAdapter) ResolveToolWait(
 	ctx context.Context,
 	req basesession.ToolWaitResolutionRequest,
 ) (basesession.ToolWaitResolution, error) {
-	wait, err := translateJSON[WaitingRequest](req.Wait)
+	wait, err := jsonutil.TranslateJSON[WaitingRequest](req.Wait)
 	if err != nil {
 		return basesession.ToolWaitResolution{}, err
 	}
-	call, err := translateJSON[ToolCall](req.ToolCall)
+	call, err := jsonutil.TranslateJSON[ToolCall](req.ToolCall)
 	if err != nil {
 		return basesession.ToolWaitResolution{}, err
 	}
@@ -282,35 +292,43 @@ func (a toolExecutorAdapter) ResolveToolWait(
 		Wait:              wait,
 		ToolCall:          call,
 		Resolution:        WaitResolution(req.Resolution),
-		Input:             cloneRaw(req.Input),
+		Input:             json.RawMessage(jsonutil.CloneRaw(req.Input)),
 		ExecutorReference: req.ExecutorReference,
 	})
 	if err != nil {
 		return basesession.ToolWaitResolution{}, err
 	}
-	out, err := translateJSON[basesession.ToolWaitResolution](res)
+	out, err := jsonutil.TranslateJSON[basesession.ToolWaitResolution](res)
 	if err != nil {
 		return basesession.ToolWaitResolution{}, err
 	}
-	out.Authorization = cloneRaw(res.Authorization)
+	out.Authorization = jsonutil.CloneRaw(res.Authorization)
 	if res.Result != nil && out.Result != nil && res.Result.AppRoute != nil {
-		out.Result.AppRoute = baseAppRouteFromV2(res.Result.AppRoute)
+		route, routeErr := baseAppRouteFromV2(res.Result.AppRoute)
+		if routeErr != nil {
+			return basesession.ToolWaitResolution{}, routeErr
+		}
+		out.Result.AppRoute = route
 	}
 	return out, nil
 }
 
-func baseAppRouteFromV2(route *AppRoute) *basesession.AppRoute {
+func baseAppRouteFromV2(route *AppRoute) (*basesession.AppRoute, error) {
 	if route == nil {
-		return nil
+		return nil, nil
+	}
+	data, err := jsonutil.CanonicalValueFrom(route.Binding.Data)
+	if err != nil {
+		return nil, err
 	}
 	return &basesession.AppRoute{
 		ServerID:    route.ServerID,
 		ResourceURI: route.ResourceURI,
 		Binding: basesession.ToolBinding{
 			Kind: basesession.ToolBindingKind(route.Binding.Kind),
-			Data: cloneRaw(route.Binding.Data),
+			Data: data,
 		},
-	}
+	}, nil
 }
 
 type skillControllerAdapter struct {
@@ -321,13 +339,13 @@ func (a skillControllerAdapter) EnsureSkillSession(
 	ctx context.Context,
 	req basesession.SkillSessionRequest,
 ) (basesession.SkillSessionResult, error) {
-	prep, err := translateJSON[OperationPreparation](req.Preparation)
+	prep, err := jsonutil.TranslateJSON[OperationPreparation](req.Preparation)
 	if err != nil {
 		return basesession.SkillSessionResult{}, err
 	}
 	prep.Private = req.Preparation.Private
-	enabled, _ := translateJSON[[]ArtifactReference](req.Enabled)
-	active, _ := translateJSON[[]ArtifactReference](req.Active)
+	enabled, _ := jsonutil.TranslateJSON[[]ArtifactReference](req.Enabled)
+	active, _ := jsonutil.TranslateJSON[[]ArtifactReference](req.Active)
 
 	res, err := a.inner.EnsureSkillSession(ctx, SkillSessionRequest{
 		SessionID:   req.SessionID,
@@ -338,7 +356,7 @@ func (a skillControllerAdapter) EnsureSkillSession(
 	if err != nil {
 		return basesession.SkillSessionResult{}, err
 	}
-	outActive, _ := translateJSON[[]basesession.ArtifactReference](res.Active)
+	outActive, _ := jsonutil.TranslateJSON[[]basesession.ArtifactReference](res.Active)
 	return basesession.SkillSessionResult{
 		SessionID: res.SessionID,
 		Active:    outActive,
@@ -362,12 +380,12 @@ func (a appExecutorAdapter) PrepareAppTool(
 		RunID:     RunID(request.TurnID),
 		App:       v2AppInstanceFromBase(request.App),
 		ToolName:  request.ToolName,
-		Arguments: cloneRaw(request.Arguments),
+		Arguments: jsonutil.RawMessageFromCanonical(request.Arguments),
 	})
 	if err != nil {
 		return basesession.AppToolPreparation{}, err
 	}
-	proposal, err := translateJSON[basesession.ToolCallProposal](prep.Proposal)
+	proposal, err := jsonutil.TranslateJSON[basesession.ToolCallProposal](prep.Proposal)
 	if err != nil {
 		return basesession.AppToolPreparation{}, err
 	}
@@ -388,7 +406,11 @@ func (a appExecutorAdapter) ReadAppResource(
 	if err != nil {
 		return basesession.AppResourceReadResult{}, err
 	}
-	return basesession.AppResourceReadResult{Content: cloneRaw(res.Content)}, nil
+	content, err := jsonutil.CanonicalValueFrom(res.Content)
+	if err != nil {
+		return basesession.AppResourceReadResult{}, err
+	}
+	return basesession.AppResourceReadResult{Content: content}, nil
 }
 
 func (a appExecutorAdapter) ValidateAppContext(

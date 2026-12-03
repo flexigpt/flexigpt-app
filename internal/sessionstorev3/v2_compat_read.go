@@ -2,13 +2,13 @@ package sessionstorev3
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"sort"
 	"time"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 type V2SchemaVersion string
@@ -295,7 +295,7 @@ func (c *V2Compatibility) ExportSession(
 	if err != nil {
 		return nil, err
 	}
-	return json.MarshalIndent(base, "", "  ")
+	return jsonutil.EncodeCanonical(base)
 }
 
 func (c *V2Compatibility) requireStore() (*Store, error) {

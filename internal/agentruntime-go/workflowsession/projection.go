@@ -81,7 +81,7 @@ type DebuggerProjection struct {
 func BuildSessionRuntimeProjection(
 	session Session,
 ) SessionRuntimeProjection {
-	value := cloneSession(session)
+	value := jsonutil.CloneJSONInValue(session)
 	output := SessionRuntimeProjection{
 		SchemaVersion:   SchemaVersion,
 		SessionID:       value.ID,
@@ -200,7 +200,7 @@ func BuildSessionRuntimeProjection(
 func BuildWorkflowProjection(
 	session Session,
 ) WorkflowProjection {
-	value := cloneSession(session)
+	value := jsonutil.CloneJSONInValue(session)
 	output := WorkflowProjection{
 		SchemaVersion:   SchemaVersion,
 		SessionID:       value.ID,
@@ -246,7 +246,7 @@ func BuildWorkflowProjection(
 func BuildConversationProjection(
 	session Session,
 ) ConversationProjection {
-	value := cloneSession(session)
+	value := jsonutil.CloneJSONInValue(session)
 	messages := make([]Activity, 0)
 	for _, activity := range value.Timeline {
 		if activity.Kind == ActivityKindMessage &&
@@ -266,7 +266,7 @@ func BuildConversationProjection(
 func BuildActivityProjection(
 	session Session,
 ) ActivityProjection {
-	value := cloneSession(session)
+	value := jsonutil.CloneJSONInValue(session)
 	return ActivityProjection{
 		SchemaVersion:   SchemaVersion,
 		SessionID:       value.ID,
@@ -278,7 +278,7 @@ func BuildActivityProjection(
 func BuildSessionSnapshotProjection(
 	session Session,
 ) SessionSnapshotProjection {
-	value := cloneSession(session)
+	value := jsonutil.CloneJSONInValue(session)
 	return SessionSnapshotProjection{
 		SchemaVersion: SchemaVersion,
 		Session:       value,

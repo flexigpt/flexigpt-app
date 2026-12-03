@@ -2,7 +2,6 @@ package workflowsession
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -651,7 +650,7 @@ func (r *Runtime) EditAndResend(
 		}
 	}
 
-	previous := cloneSession(*session)
+	previous := jsonutil.CloneJSONInValue(*session)
 	session.Timeline = append(
 		[]Activity(nil),
 		session.Timeline[:index]...,
@@ -865,7 +864,7 @@ func (r *Runtime) submitNormalMessageToFrameWithDefaultsLocked(
 		resolvedDefaults = &value
 	}
 
-	resolvedValue := cloneSessionDefaults(*resolvedDefaults)
+	resolvedValue := jsonutil.CloneJSONInValue(*resolvedDefaults)
 	applySessionConversationOwnerDefaults(
 		session,
 		&resolvedValue,
@@ -1243,7 +1242,7 @@ func validateManualToolBatchItem(
 		return errActiveLLMToolControl
 	}
 	var state agentLoopProgramState
-	if err := json.Unmarshal(frame.State.Data, &state); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(frame.State.Data, &state); err != nil {
 		return errToolOutsideCurrentBatch
 	}
 	if len(state.PendingToolIDs) == 0 ||
@@ -1270,7 +1269,7 @@ func readyCurrentBatchToolIDs(
 			return
 		}
 		var state agentLoopProgramState
-		if err := json.Unmarshal(frame.State.Data, &state); err != nil {
+		if err := jsonutil.DecodeCanonicalInto(frame.State.Data, &state); err != nil {
 			return
 		}
 		for _, id := range state.PendingToolIDs {
@@ -1336,7 +1335,7 @@ func normalToolBatchDispatchAllowed(
 		return true
 	}
 	var state agentLoopProgramState
-	if json.Unmarshal(frame.State.Data, &state) != nil ||
+	if jsonutil.DecodeCanonicalInto(frame.State.Data, &state) != nil ||
 		len(state.PendingToolIDs) == 0 {
 		return true
 	}

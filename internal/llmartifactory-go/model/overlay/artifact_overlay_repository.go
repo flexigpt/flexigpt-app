@@ -514,11 +514,11 @@ func encodeProtectedProviderOverlay(
 ) (json.RawMessage, error) {
 	return jsonutil.MarshalCanonicalObject(
 		providerOverlayPayload{
-			Connection:        cloneRaw(value.Connection),
-			Defaults:          cloneRaw(value.Defaults),
-			Capabilities:      cloneRaw(value.Capabilities),
+			Connection:        jsonutil.CloneRaw(value.Connection),
+			Defaults:          jsonutil.CloneRaw(value.Defaults),
+			Capabilities:      jsonutil.CloneRaw(value.Capabilities),
 			DefaultModel:      cloneReference(value.DefaultModel),
-			AdapterParameters: cloneRaw(value.AdapterParameters),
+			AdapterParameters: jsonutil.CloneRaw(value.AdapterParameters),
 		},
 		storeSpec.MaxLocalDataBytes,
 	)
@@ -543,11 +543,11 @@ func decodeProtectedProviderOverlay(
 	value := ProviderOverlay{
 		SchemaVersion:     record.SchemaVersion,
 		Revision:          record.Revision,
-		Connection:        cloneRaw(payload.Connection),
-		Defaults:          cloneRaw(payload.Defaults),
-		Capabilities:      cloneRaw(payload.Capabilities),
+		Connection:        jsonutil.CloneRaw(payload.Connection),
+		Defaults:          jsonutil.CloneRaw(payload.Defaults),
+		Capabilities:      jsonutil.CloneRaw(payload.Capabilities),
 		DefaultModel:      cloneReference(payload.DefaultModel),
-		AdapterParameters: cloneRaw(payload.AdapterParameters),
+		AdapterParameters: jsonutil.CloneRaw(payload.AdapterParameters),
 	}
 	if err := value.Validate(); err != nil {
 		return ProviderOverlay{}, err
@@ -560,9 +560,9 @@ func encodeProtectedModelOverlay(
 ) (json.RawMessage, error) {
 	return jsonutil.MarshalCanonicalObject(
 		modelOverlayPayload{
-			Defaults:          cloneRaw(value.Defaults),
-			Capabilities:      cloneRaw(value.Capabilities),
-			AdapterParameters: cloneRaw(value.AdapterParameters),
+			Defaults:          jsonutil.CloneRaw(value.Defaults),
+			Capabilities:      jsonutil.CloneRaw(value.Capabilities),
+			AdapterParameters: jsonutil.CloneRaw(value.AdapterParameters),
 		},
 		storeSpec.MaxLocalDataBytes,
 	)
@@ -587,9 +587,9 @@ func decodeProtectedModelOverlay(
 	value := ModelOverlay{
 		SchemaVersion:     record.SchemaVersion,
 		Revision:          record.Revision,
-		Defaults:          cloneRaw(payload.Defaults),
-		Capabilities:      cloneRaw(payload.Capabilities),
-		AdapterParameters: cloneRaw(payload.AdapterParameters),
+		Defaults:          jsonutil.CloneRaw(payload.Defaults),
+		Capabilities:      jsonutil.CloneRaw(payload.Capabilities),
+		AdapterParameters: jsonutil.CloneRaw(payload.AdapterParameters),
 	}
 	if err := value.Validate(); err != nil {
 		return ModelOverlay{}, err

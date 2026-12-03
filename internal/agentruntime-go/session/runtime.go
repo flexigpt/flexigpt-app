@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 var (
@@ -458,13 +459,22 @@ func (r *Runtime) ResolveWait(
 	if r == nil || r.base == nil {
 		return nil, ErrRuntimeClosed
 	}
+	input, inputErr := jsonutil.CanonicalValueFrom(command.Input)
+	if inputErr != nil {
+		return &CommandReceipt{
+			CommandID: command.Meta.ID,
+			SessionID: command.SessionID,
+			RunID:     command.RunID,
+			Message:   inputErr.Error(),
+		}, nil
+	}
 	receipt, err := r.base.ResolveWait(ctx, basesession.ResolveWaitCommand{
 		Meta:       baseCommandMetaFromV2(command.Meta),
 		SessionID:  basesession.SessionID(command.SessionID),
 		TurnID:     basesession.TurnID(command.RunID),
 		WaitID:     basesession.WaitID(command.WaitID),
 		Resolution: basesession.WaitResolution(command.Resolution),
-		Input:      cloneRaw(command.Input),
+		Input:      input,
 	})
 	return v2CommandReceiptFromBase(receipt), err
 }
@@ -611,6 +621,15 @@ func (r *Runtime) ExecuteAppTool(
 	if r == nil || r.base == nil {
 		return nil, ErrRuntimeClosed
 	}
+	arguments, argumentsErr := jsonutil.CanonicalValueFrom(command.Arguments)
+	if argumentsErr != nil {
+		return &CommandReceipt{
+			CommandID: command.Meta.ID,
+			SessionID: command.SessionID,
+			RunID:     command.RunID,
+			Message:   argumentsErr.Error(),
+		}, nil
+	}
 	receipt, err := r.base.ExecuteAppTool(ctx, basesession.ExecuteAppToolCommand{
 		Meta:          baseCommandMetaFromV2(command.Meta),
 		SessionID:     basesession.SessionID(command.SessionID),
@@ -618,7 +637,7 @@ func (r *Runtime) ExecuteAppTool(
 		AppInstanceID: basesession.AppInstanceID(command.AppInstanceID),
 		ViewID:        basesession.AppViewID(command.ViewID),
 		ToolName:      command.ToolName,
-		Arguments:     cloneRaw(command.Arguments),
+		Arguments:     arguments,
 	})
 	return v2CommandReceiptFromBase(receipt), err
 }
@@ -667,7 +686,9 @@ func (r *Runtime) ReadAppResource(
 	if err != nil {
 		return AppResourceReadResult{}, err
 	}
-	return AppResourceReadResult{Content: cloneRaw(res.Content)}, nil
+	return AppResourceReadResult{
+		Content: jsonutil.RawMessageFromCanonical(res.Content),
+	}, nil
 }
 
 func (r *Runtime) GetSession(ctx context.Context, id SessionID) (Session, error) {

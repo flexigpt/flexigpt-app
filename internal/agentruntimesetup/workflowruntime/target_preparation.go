@@ -356,7 +356,7 @@ func invocationTransport(
 // Runtime-owned, but the binding must explicitly opt in to that callable
 // interface capability.
 func externalBindingTransport(
-	value WorkBinding,
+	value workbinding.Binding,
 ) workflowsessionRuntime.WorkflowTargetTransport {
 	output := workflowsessionRuntime.WorkflowTargetTransport{
 		Modes: []workflowsessionRuntime.WorkflowCallMode{
@@ -365,7 +365,7 @@ func externalBindingTransport(
 		},
 	}
 
-	capability, found := value.(WorkBindingPortCapability)
+	capability, found := value.(workbinding.PortCapability)
 	if !found {
 		return output
 	}

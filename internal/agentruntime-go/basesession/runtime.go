@@ -34,8 +34,6 @@ var (
 	ErrCommandInProgress = errors.New("command ID is already being processed")
 )
 
-type commandRecord = CommandRecord
-
 type waitReference struct {
 	ExecutorReference string
 }
@@ -60,7 +58,7 @@ type runtimeWork struct {
 	WaitID               WaitID
 	Automatic            bool
 	Resolution           WaitResolution
-	Input                json.RawMessage
+	Input                jsonutil.CanonicalValue
 	WaitExpiryGeneration uint64
 	SkillID              string
 }
@@ -99,7 +97,7 @@ type Runtime struct {
 
 	drivers map[string]ExecutionDriver
 
-	commandRecords        map[CommandID]commandRecord
+	commandRecords        map[CommandID]CommandRecord
 	commandReservations   map[CommandID]string
 	sessionSequences      map[SessionID]uint64
 	waitReferences        map[WaitID]waitReference
@@ -155,7 +153,7 @@ func NewRuntime(
 		turnToSession:         make(map[TurnID]SessionID),
 		retiredSessionIDs:     make(map[SessionID]struct{}),
 		drivers:               make(map[string]ExecutionDriver),
-		commandRecords:        make(map[CommandID]commandRecord),
+		commandRecords:        make(map[CommandID]CommandRecord),
 		commandReservations:   make(map[CommandID]string),
 		sessionSequences:      make(map[SessionID]uint64),
 		waitReferences:        make(map[WaitID]waitReference),
@@ -506,14 +504,14 @@ func (r *Runtime) commandRecordsForSessionLocked(
 	records := make(map[CommandID]CommandRecord)
 	if sessionValue := r.sessions[sessionID]; sessionValue != nil {
 		for _, record := range sessionValue.Commands {
-			records[record.ID] = cloneJSON(record)
+			records[record.ID] = jsonutil.CloneJSONInValue(record)
 		}
 	}
 	for _, record := range r.commandRecords {
 		if record.Receipt.SessionID != sessionID {
 			continue
 		}
-		records[record.ID] = cloneJSON(record)
+		records[record.ID] = jsonutil.CloneJSONInValue(record)
 	}
 
 	output := make([]CommandRecord, 0, len(records))
@@ -681,20 +679,16 @@ func eventData(value runtimeEventData) json.RawMessage {
 	if value == nil {
 		return nil
 	}
-	raw, err := json.Marshal(value)
+	raw, err := jsonutil.EncodeCanonical(value)
 	if err != nil {
 		return nil
 	}
-	return raw
-}
-
-func cloneJSON[T any](value T) T {
-	return jsonutil.CloneJSONInValue(value)
+	return jsonutil.CloneRaw(raw)
 }
 
 func cloneConversationMessage(value ConversationMessage) ConversationMessage {
-	cloned := cloneJSON(value)
-	cloned.AttachmentReferences = cloneJSON(value.AttachmentReferences)
+	cloned := jsonutil.CloneJSONInValue(value)
+	cloned.AttachmentReferences = jsonutil.CloneJSONInValue(value.AttachmentReferences)
 	return cloned
 }
 
@@ -751,10 +745,10 @@ func (r runtimeRestorer) RestoreSession(ctx context.Context, sessionValue Sessio
 					record.ID,
 				)
 			}
-			r.runtime.commandRecords[record.ID] = commandRecord{
+			r.runtime.commandRecords[record.ID] = CommandRecord{
 				ID:          record.ID,
 				Fingerprint: record.Fingerprint,
-				Receipt:     cloneJSON(record.Receipt),
+				Receipt:     jsonutil.CloneJSONInValue(record.Receipt),
 				RecordedAt:  record.RecordedAt,
 			}
 		}
@@ -777,8 +771,9 @@ func (r runtimeRestorer) RestoreSession(ctx context.Context, sessionValue Sessio
 
 			recoveryApplied := normalizeRecoveredTurn(turn, r.runtime.now())
 			for appIndex := range turn.Apps {
-				turn.Apps[appIndex].Route = nil
-				turn.Apps[appIndex].UnavailableReason = "App runtime route is unavailable after recovery"
+				if turn.Apps[appIndex].Route == nil {
+					turn.Apps[appIndex].UnavailableReason = "App route is unavailable"
+				}
 			}
 			if !turn.State.Terminal() {
 				if activeFound {
@@ -849,8 +844,8 @@ func (r *Runtime) prepareSubmission(
 ) (PreparedSubmission, error) {
 	messageID := input.MessageID
 	messageCreatedAt := input.MessageCreatedAt
-	refs := cloneJSON(input.AttachmentReferences)
-	input = cloneJSON(input)
+	refs := jsonutil.CloneJSONInValue(input.AttachmentReferences)
+	input = jsonutil.CloneJSONInValue(input)
 	input.MessageID = messageID
 	input.MessageCreatedAt = messageCreatedAt
 	input.AttachmentReferences = refs
@@ -872,7 +867,7 @@ func (r *Runtime) prepareSubmission(
 		ctx,
 		SubmissionPreparationRequest{
 			SessionID:            sessionID,
-			Defaults:             cloneJSON(defaults),
+			Defaults:             jsonutil.CloneJSONInValue(defaults),
 			Input:                input,
 			OperationID:          operationID,
 			PersistConfiguration: persistConfiguration,
@@ -894,7 +889,7 @@ func (r *Runtime) prepareAttachments(
 	if len(references) == 0 {
 		return nil, nil, nil
 	}
-	handles, normalized, err := r.deps.Attachments.PrepareAttachments(ctx, owner, cloneJSON(references))
+	handles, normalized, err := r.deps.Attachments.PrepareAttachments(ctx, owner, jsonutil.CloneJSONInValue(references))
 	if err != nil {
 		return nil, nil, fmt.Errorf("prepare attachments: %w", err)
 	}
@@ -923,7 +918,7 @@ func normalizeTurnLimits(input *TurnLimits) (TurnLimits, error) {
 		return output, nil
 	}
 
-	output = cloneJSON(*input)
+	output = jsonutil.CloneJSONInValue(*input)
 	if output.MaxModelOperations < 0 || output.MaxToolAttempts < 0 {
 		return TurnLimits{}, errors.New("turn limits cannot be negative")
 	}
@@ -1035,7 +1030,7 @@ func (r *Runtime) resumeRecoveredModelLocked(
 		return runtimeWork{}, false, errors.New("recovered interrupted model operation has no current message")
 	}
 
-	operationDefaults := cloneJSON(latest.Defaults)
+	operationDefaults := jsonutil.CloneJSONInValue(latest.Defaults)
 	work, err := r.startModelOperationLocked(
 		sessionValue,
 		turn,
@@ -1205,7 +1200,7 @@ func (r *Runtime) prepareConfiguration(
 	if err != nil {
 		return SessionConfiguration{}, err
 	}
-	return cloneJSON(prepared.Defaults), nil
+	return jsonutil.CloneJSONInValue(prepared.Defaults), nil
 }
 
 func retryToolMutationMessage(turn *Turn, call *ToolCall) string {
@@ -1394,10 +1389,9 @@ func ensureRecoveryWait(turn *Turn, now time.Time) bool {
 		}
 	}
 
-	summary, _ := json.Marshal(RecoveryWaitSummary{
+	summary := jsonutil.MustCanonicalValue(RecoveryWaitSummary{
 		Message: "recovered work requires review before new external work is dispatched",
 	})
-
 	turn.Waits = append(turn.Waits, Wait{
 		ID:                 WaitID(fmt.Sprintf("recovery-%s-%d", turn.ID, now.UnixNano())),
 		Kind:               WaitKindRecovery,

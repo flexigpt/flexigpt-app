@@ -2,12 +2,12 @@ package mcpruntime
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 
 	mcpAuth "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/auth"
 	mcpServer "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/server"
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	"github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/mcp/secret"
 	"golang.org/x/oauth2"
 )
@@ -31,7 +31,7 @@ func (a *SourceAdapter) LoadOAuthToken(
 	}
 
 	var token oauth2.Token
-	if err := json.Unmarshal([]byte(raw), &token); err != nil {
+	if err := jsonutil.DecodeCanonicalInto([]byte(raw), &token); err != nil {
 		return nil, fmt.Errorf("decode persisted MCP OAuth token: %w", err)
 	}
 	return &token, nil
@@ -50,8 +50,7 @@ func (a *SourceAdapter) SaveOAuthToken(
 		return err
 	}
 
-	//nolint:gosec // Access token is written only through secret persistence.
-	raw, err := json.Marshal(token)
+	raw, err := jsonutil.EncodeCanonical(token)
 	if err != nil {
 		return err
 	}

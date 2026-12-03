@@ -570,7 +570,7 @@ func decodeObjectMap(
 	}
 
 	var output map[string]any
-	if err := json.Unmarshal(canonical, &output); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(canonical, &output); err != nil {
 		return nil, err
 	}
 	return output, nil
@@ -587,7 +587,7 @@ func decodeObject(
 	if err != nil {
 		return err
 	}
-	return json.Unmarshal(canonical, target)
+	return jsonutil.DecodeCanonicalInto(canonical, target)
 }
 
 type defaultsWire struct {
@@ -625,13 +625,13 @@ func modelParamFromDefaults(
 	values map[string]any,
 	modelName string,
 ) (inferenceSpec.ModelParam, error) {
-	raw, err := json.Marshal(values)
+	raw, err := jsonutil.EncodeCanonical(values)
 	if err != nil {
 		return inferenceSpec.ModelParam{}, err
 	}
 
 	var wire defaultsWire
-	if err := json.Unmarshal(raw, &wire); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(raw, &wire); err != nil {
 		return inferenceSpec.ModelParam{}, err
 	}
 	if modelName == "" {
@@ -671,7 +671,7 @@ func modelParamFromDefaults(
 			if wire.Output.Format.JSONSchema != nil {
 				var schema map[string]any
 				if len(wire.Output.Format.JSONSchema.Schema) != 0 {
-					if err := json.Unmarshal(
+					if err := jsonutil.DecodeCanonicalInto(
 						wire.Output.Format.JSONSchema.Schema,
 						&schema,
 					); err != nil {
@@ -735,7 +735,7 @@ func collectCapabilityOverrides(
 			return nil, err
 		}
 		var value capabilityoverride.ModelCapabilitiesOverride
-		if err := json.Unmarshal(canonical, &value); err != nil {
+		if err := jsonutil.DecodeCanonicalInto(canonical, &value); err != nil {
 			return nil, err
 		}
 		if err := capabilityoverride.ValidateModelCapabilitiesOverride(

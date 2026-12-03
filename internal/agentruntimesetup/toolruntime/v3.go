@@ -121,7 +121,7 @@ func (e *V3Executor) PrepareProviderManagedWorkflowTool(
 	call.ID = v3WorkflowProviderChoicePrefix + call.ChoiceID
 	call.Arguments = jsonutil.MustCanonicalValue(map[string]any{})
 
-	raw, err := json.Marshal(choice.Arguments)
+	raw, err := jsonutil.EncodeCanonical(choice.Arguments)
 	if err != nil {
 		return workflowsessionRuntime.ProviderManagedToolChoice{}, err
 	}

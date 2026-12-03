@@ -3,6 +3,8 @@ package session
 import (
 	"context"
 	"encoding/json"
+
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 type AppToolPreparationRequest struct {
@@ -63,13 +65,13 @@ type OpenAppViewCommand struct {
 }
 
 type ExecuteAppToolCommand struct {
-	Meta          CommandMeta     `json:"meta"`
-	SessionID     SessionID       `json:"sessionID"`
-	RunID         RunID           `json:"runID"`
-	AppInstanceID AppInstanceID   `json:"appInstanceID"`
-	ViewID        AppViewID       `json:"viewID"`
-	ToolName      string          `json:"toolName"`
-	Arguments     json.RawMessage `json:"arguments,omitempty"`
+	Meta          CommandMeta             `json:"meta"`
+	SessionID     SessionID               `json:"sessionID"`
+	RunID         RunID                   `json:"runID"`
+	AppInstanceID AppInstanceID           `json:"appInstanceID"`
+	ViewID        AppViewID               `json:"viewID"`
+	ToolName      string                  `json:"toolName"`
+	Arguments     jsonutil.CanonicalValue `json:"arguments,omitempty"`
 }
 
 type StageAppContextCommand struct {

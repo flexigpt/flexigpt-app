@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workbinding"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
@@ -26,7 +27,7 @@ type Binder struct {
 }
 
 type boundExternal struct {
-	binding WorkBinding
+	binding workbinding.Binding
 	private any
 }
 
@@ -262,7 +263,7 @@ func (b *Binder) bindActivity(
 
 func bindExternal(
 	ctx context.Context,
-	binding WorkBinding,
+	binding workbinding.Binding,
 	version string,
 	request workflowsessionRuntime.WorkDispatchRequest,
 ) (workflowsessionRuntime.BindResult, error) {
@@ -355,17 +356,17 @@ func wrapExternalWaitResolution(
 
 func externalWorkRequest(
 	request workflowsessionRuntime.WorkDispatchRequest,
-) (WorkBindingRequest, error) {
+) (workbinding.Request, error) {
 	item := request.WorkItem
 	input, err := externalWorkInput(item)
 	if err != nil {
-		return WorkBindingRequest{}, err
+		return workbinding.Request{}, err
 	}
 	contextValue, err := externalWorkContext(item)
 	if err != nil {
-		return WorkBindingRequest{}, err
+		return workbinding.Request{}, err
 	}
-	return WorkBindingRequest{
+	return workbinding.Request{
 		ExecutionID:    request.Execution.ID,
 		WorkItemID:     item.ID,
 		AttemptID:      externalAttemptID(request.Execution, item.ID),
@@ -380,16 +381,16 @@ func externalWorkRequest(
 
 func externalWaitRequest(
 	request workflowsessionRuntime.WaitResolutionRequest,
-) (WorkBindingWaitRequest, error) {
+) (workbinding.WaitRequest, error) {
 	input, err := externalWorkInput(request.WorkItem)
 	if err != nil {
-		return WorkBindingWaitRequest{}, err
+		return workbinding.WaitRequest{}, err
 	}
 	contextValue, err := externalWorkContext(request.WorkItem)
 	if err != nil {
-		return WorkBindingWaitRequest{}, err
+		return workbinding.WaitRequest{}, err
 	}
-	return WorkBindingWaitRequest{
+	return workbinding.WaitRequest{
 		Wait:           request.Wait,
 		Resolution:     request.Resolution,
 		Response:       request.Response.Clone(),
@@ -537,9 +538,9 @@ func cloneExternalPortPlans(
 }
 
 func requireExternalPortCapabilities(
-	binding WorkBinding,
+	binding workbinding.Binding,
 	item workflowsessionRuntime.WorkItem,
-	request WorkBindingRequest,
+	request workbinding.Request,
 ) error {
 	needsContext := len(request.Context) != 0
 	needsInputPorts := len(request.Ports) != 0
@@ -562,7 +563,7 @@ func requireExternalPortCapabilities(
 		return nil
 	}
 
-	capability, found := binding.(WorkBindingPortCapability)
+	capability, found := binding.(workbinding.PortCapability)
 	if !found {
 		return errors.New(
 			"external binding does not support workflow port transport",

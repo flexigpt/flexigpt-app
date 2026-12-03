@@ -1,7 +1,6 @@
 package basesession
 
 import (
-	"encoding/json"
 	"strings"
 	"time"
 
@@ -106,10 +105,10 @@ type InstructionOverride struct {
 }
 
 type ToolSelectionIntent struct {
-	Key           string            `json:"key,omitempty"`
-	Artifact      ArtifactSelection `json:"artifact"`
-	AutoExecute   *bool             `json:"autoExecute,omitempty"`
-	UserArguments json.RawMessage   `json:"userArguments,omitempty"`
+	Key           string                  `json:"key,omitempty"`
+	Artifact      ArtifactSelection       `json:"artifact"`
+	AutoExecute   *bool                   `json:"autoExecute,omitempty"`
+	UserArguments jsonutil.CanonicalValue `json:"userArguments,omitempty"`
 }
 
 func (s ToolSelectionIntent) CanonicalKey() string {
@@ -224,8 +223,8 @@ type SessionConfiguration struct {
 	ActiveSkills []ActiveSkillOverride `json:"activeSkills,omitempty"`
 	MCP          []MCPServerOverride   `json:"mcp,omitempty"`
 
-	History  HistorySelection `json:"history,omitzero"`
-	Metadata json.RawMessage  `json:"metadata,omitempty"`
+	History  HistorySelection        `json:"history,omitzero"`
+	Metadata jsonutil.CanonicalValue `json:"metadata,omitempty"`
 }
 
 type AppContextContent struct {
@@ -378,7 +377,7 @@ type OperationPreparation struct {
 type AppRoute struct {
 	ServerID    string      `json:"serverID"`
 	ResourceURI string      `json:"resourceURI,omitempty"`
-	Binding     ToolBinding `json:"-"`
+	Binding     ToolBinding `json:"binding"`
 }
 
 type AppInstance struct {

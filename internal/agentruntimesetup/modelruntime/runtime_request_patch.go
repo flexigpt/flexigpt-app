@@ -1,7 +1,6 @@
 package modelruntime
 
 import (
-	"encoding/json"
 	"fmt"
 	"maps"
 
@@ -57,7 +56,7 @@ func prepareRuntimeRequestPatch(
 				err,
 			)
 		}
-		if err := json.Unmarshal(canonical, &defaults); err != nil {
+		if err := jsonutil.DecodeCanonicalInto(canonical, &defaults); err != nil {
 			return preparedRuntimeRequestPatch{}, fmt.Errorf(
 				"decode typed Model runtime request defaults: %w",
 				err,

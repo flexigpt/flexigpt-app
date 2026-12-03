@@ -2,10 +2,11 @@ package basesession
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
+
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 type AppToolPreparationRequest struct {
@@ -13,7 +14,7 @@ type AppToolPreparationRequest struct {
 	TurnID    TurnID
 	App       AppInstance
 	ToolName  string
-	Arguments json.RawMessage
+	Arguments jsonutil.CanonicalValue
 }
 
 type AppToolPreparation struct {
@@ -29,7 +30,7 @@ type AppResourceReadRequest struct {
 }
 
 type AppResourceReadResult struct {
-	Content json.RawMessage `json:"content"`
+	Content jsonutil.CanonicalValue `json:"content"`
 }
 
 type AppContextStagingRequest struct {
@@ -66,13 +67,13 @@ type OpenAppViewCommand struct {
 }
 
 type ExecuteAppToolCommand struct {
-	Meta          CommandMeta     `json:"meta"`
-	SessionID     SessionID       `json:"sessionID"`
-	TurnID        TurnID          `json:"turnID"`
-	AppInstanceID AppInstanceID   `json:"appInstanceID"`
-	ViewID        AppViewID       `json:"viewID"`
-	ToolName      string          `json:"toolName"`
-	Arguments     json.RawMessage `json:"arguments,omitempty"`
+	Meta          CommandMeta             `json:"meta"`
+	SessionID     SessionID               `json:"sessionID"`
+	TurnID        TurnID                  `json:"turnID"`
+	AppInstanceID AppInstanceID           `json:"appInstanceID"`
+	ViewID        AppViewID               `json:"viewID"`
+	ToolName      string                  `json:"toolName"`
+	Arguments     jsonutil.CanonicalValue `json:"arguments,omitempty"`
 }
 
 type StageAppContextCommand struct {
@@ -286,7 +287,7 @@ func (r *Runtime) ExecuteAppTool(
 			TurnID:    command.TurnID,
 			App:       appSnapshot,
 			ToolName:  strings.TrimSpace(command.ToolName),
-			Arguments: cloneRaw(command.Arguments),
+			Arguments: command.Arguments.Clone(),
 		},
 	)
 
@@ -378,8 +379,8 @@ func (r *Runtime) ExecuteAppTool(
 		Name:              proposal.Name,
 		ChoiceID:          proposal.ChoiceID,
 		Type:              proposal.Type,
-		Arguments:         cloneRaw(proposal.Arguments),
-		Binding:           cloneJSON(proposal.Binding),
+		Arguments:         proposal.Arguments.Clone(),
+		Binding:           jsonutil.CloneJSONInValue(proposal.Binding),
 		Required:          false,
 		ProviderManaged:   false,
 		Automatic:         false,
@@ -509,7 +510,7 @@ func (r *Runtime) StageAppContext(
 			TurnID:    command.TurnID,
 			App:       appSnapshot,
 			ViewID:    command.ViewID,
-			Update:    cloneJSON(command.Update),
+			Update:    jsonutil.CloneJSONInValue(command.Update),
 		},
 	)
 
@@ -577,7 +578,7 @@ func (r *Runtime) StageAppContext(
 		update.UpdatedAt = r.now()
 	}
 
-	turn.Continuation.AppContext = append(turn.Continuation.AppContext, cloneJSON(update))
+	turn.Continuation.AppContext = append(turn.Continuation.AppContext, jsonutil.CloneJSONInValue(update))
 	turn.Continuation.Revision++
 	turn.Continuation.UpdatedAt = r.now()
 	r.touchTurnLocked(sessionValue, turn)
@@ -733,9 +734,6 @@ func cloneAppRoute(value *AppRoute) *AppRoute {
 		return nil
 	}
 	output := *value
-	output.Binding = ToolBinding{
-		Kind: value.Binding.Kind,
-		Data: append(json.RawMessage(nil), value.Binding.Data...),
-	}
+	output.Binding = jsonutil.CloneJSONInValue(value.Binding)
 	return &output
 }

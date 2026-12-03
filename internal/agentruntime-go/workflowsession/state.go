@@ -1,9 +1,8 @@
 package workflowsession
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
+	"strings"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
@@ -47,8 +46,8 @@ func SessionFromBase(
 	base basesession.Session,
 	workflow State,
 ) (Session, error) {
-	if err := base.Validate(); err != nil {
-		return Session{}, err
+	if strings.TrimSpace(string(base.ID)) == "" {
+		return Session{}, errors.New("workflow session requires canonical base state")
 	}
 
 	state := CloneState(workflow)
@@ -74,9 +73,6 @@ func SessionFromBase(
 	}
 	if value.EventSequence < base.EventSequence {
 		value.EventSequence = base.EventSequence
-	}
-	if err := value.Validate(); err != nil {
-		return Session{}, err
 	}
 	return value, nil
 }
@@ -137,16 +133,9 @@ func workflowSelectionFromBase(
 }
 
 func canonicalBaseMetadata(
-	value json.RawMessage,
+	value jsonutil.CanonicalValue,
 ) jsonutil.CanonicalValue {
-	if len(bytes.TrimSpace(value)) == 0 {
-		return nil
-	}
-	output, err := jsonutil.CanonicalValueFrom(value)
-	if err != nil {
-		return nil
-	}
-	return output
+	return value.Clone()
 }
 
 func baseInstructions(
@@ -163,8 +152,7 @@ func baseInstructions(
 			}
 			fallthrough
 		case basesession.CollectionOverrideAdd, "":
-			if override.Value == nil ||
-				len(bytes.TrimSpace([]byte(override.Value.Text))) == 0 {
+			if override.Value == nil || strings.TrimSpace(override.Value.Text) == "" {
 				continue
 			}
 			output = append(output, Instruction{
@@ -196,9 +184,7 @@ func baseToolSelections(
 			if override.Value == nil {
 				continue
 			}
-			arguments := canonicalBaseMetadata(
-				override.Value.UserArguments,
-			)
+			arguments := override.Value.UserArguments.Clone()
 			selection := ToolSelection{
 				Artifact:      override.Value.Artifact,
 				UserArguments: arguments,

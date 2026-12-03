@@ -22,20 +22,9 @@ func workflowStateFTSValues(
 	title string,
 	mtime string,
 ) map[string]string {
-	var user, assistant, action strings.Builder
+	var action strings.Builder
 	for _, a := range state.Activities {
 		switch a.Kind {
-		case workflowsessionRuntime.ActivityKindMessage:
-			if a.Message == nil {
-				continue
-			}
-			if a.Message.Role == workflowsessionRuntime.MessageRoleUser {
-				user.WriteString(a.Message.Text)
-				user.WriteString("\n")
-			} else {
-				assistant.WriteString(a.Message.Text)
-				assistant.WriteString("\n")
-			}
 		case workflowsessionRuntime.ActivityKindAction:
 			if a.Action != nil {
 				action.WriteString(a.Action.Title)
@@ -53,12 +42,13 @@ func workflowStateFTSValues(
 				action.WriteString(a.Wait.Summary)
 				action.WriteString("\n")
 			}
+		default:
 		}
 	}
 	return map[string]string{
 		sessionFTSFieldTitle:     title,
-		sessionFTSFieldUser:      user.String(),
-		sessionFTSFieldAssistant: assistant.String(),
+		sessionFTSFieldUser:      "",
+		sessionFTSFieldAssistant: "",
 		sessionFTSFieldAction:    action.String(),
 		sessionFTSFieldMTime:     mtime,
 	}

@@ -1,7 +1,6 @@
 package sessionstorev3
 
 import (
-	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -94,7 +93,7 @@ func (s *Store) writeRawDocument(id workflowsessionRuntime.SessionID, doc sessio
 		return err
 	}
 
-	raw, err := json.Marshal(doc)
+	raw, err := jsonutil.EncodeCanonical(doc)
 	if err != nil {
 		return err
 	}
@@ -208,21 +207,14 @@ func (s *Store) readIndexFile(filename string) (sessionIndexRecord, error) {
 	if err != nil {
 		return sessionIndexRecord{}, err
 	}
-	raw, err := json.Marshal(data)
+	raw, err := jsonutil.EncodeCanonical(data)
 	if err != nil {
 		return sessionIndexRecord{}, err
 	}
 
-	canonical, err := jsonutil.CanonicalizeObject(
-		raw,
-		maximumDocumentBytes,
-	)
-	if err != nil {
-		return sessionIndexRecord{}, err
-	}
 	var record sessionIndexRecord
-	if err := jsonutil.DecodeCanonicalObjectExactInto(
-		canonical,
+	if err := jsonutil.DecodeCanonicalObjectInto(
+		raw,
 		&record,
 		maximumDocumentBytes,
 	); err != nil {
@@ -377,7 +369,7 @@ func listAllStoreFiles(store *mapstore.MapDirectoryStore, ext string) ([]string,
 }
 
 func decodeStoreDocument(data map[string]any) (sessionDocument, error) {
-	raw, err := json.Marshal(data)
+	raw, err := jsonutil.EncodeCanonical(data)
 	if err != nil {
 		return sessionDocument{}, err
 	}
@@ -397,7 +389,7 @@ func decodeStoreDocumentJSON(raw []byte) (sessionDocument, error) {
 		return sessionDocument{}, fmt.Errorf("%w: %w", ErrInvalidDocument, err)
 	}
 	var doc sessionDocument
-	if err := jsonutil.DecodeCanonicalObjectExactInto(
+	if err := jsonutil.DecodeCanonicalObjectInto(
 		canonical,
 		&doc,
 		maximumDocumentBytes,
@@ -438,11 +430,6 @@ func validateStoreDocument(doc sessionDocument) error {
 		}
 		if err := validateBaseSession(*doc.Base, doc.SessionID); err != nil {
 			return err
-		}
-		if doc.Workflow != nil {
-			if err := doc.Workflow.Validate(*doc.Base); err != nil {
-				return fmt.Errorf("%w: %w", ErrInvalidDocument, err)
-			}
 		}
 
 	case sessionDocumentKindDeleted:

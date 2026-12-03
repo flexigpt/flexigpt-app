@@ -1,6 +1,10 @@
 package workflowsession
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
+)
 
 func ResolveSessionInvocationDefaults(
 	base SessionDefaults,
@@ -13,7 +17,7 @@ func resolveSessionInvocationDefaults(
 	base SessionDefaults,
 	override *SessionDefaultsOverride,
 ) (SessionDefaults, error) {
-	output := cloneSessionDefaults(base)
+	output := jsonutil.CloneJSONInValue(base)
 	if override == nil {
 		return output, nil
 	}
@@ -103,7 +107,7 @@ func resolveSessionInvocationDefaults(
 		)
 	}
 	if override.MCP != nil {
-		output.MCP = cloneSessionDefaults(SessionDefaults{
+		output.MCP = jsonutil.CloneJSONInValue(SessionDefaults{
 			MCP: *override.MCP,
 		}).MCP
 		preserveSuppliedCollectionPolicy(
@@ -231,7 +235,7 @@ func cloneInvocationDefaults(
 	if value == nil {
 		return nil
 	}
-	output := cloneSessionDefaults(*value)
+	output := jsonutil.CloneJSONInValue(*value)
 	return &output
 }
 

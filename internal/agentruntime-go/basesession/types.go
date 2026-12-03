@@ -280,27 +280,27 @@ type SkillSelectionState struct {
 }
 
 type UserInput struct {
-	MessageID            MessageID             `json:"-"`
-	MessageCreatedAt     time.Time             `json:"-"`
-	Text                 string                `json:"text,omitempty"`
-	Attachments          []Attachment          `json:"attachments,omitempty"`
-	AttachmentReferences []AttachmentReference `json:"-"`
-	AppContext           []AppContextUpdate    `json:"appContext,omitempty"`
-	Metadata             json.RawMessage       `json:"metadata,omitempty"`
+	MessageID            MessageID               `json:"-"`
+	MessageCreatedAt     time.Time               `json:"-"`
+	Text                 string                  `json:"text,omitempty"`
+	Attachments          []Attachment            `json:"attachments,omitempty"`
+	AttachmentReferences []AttachmentReference   `json:"-"`
+	AppContext           []AppContextUpdate      `json:"appContext,omitempty"`
+	Metadata             jsonutil.CanonicalValue `json:"metadata,omitempty"`
 }
 
 type Continuation struct {
-	Revision             Revision              `json:"revision"`
-	ConsumedRevision     Revision              `json:"consumedRevision,omitempty"`
-	MessageID            MessageID             `json:"messageID,omitempty"`
-	MessageCreatedAt     time.Time             `json:"messageCreatedAt,omitzero"`
-	Text                 string                `json:"text,omitempty"`
-	Attachments          []Attachment          `json:"attachments,omitempty"`
-	AttachmentReferences []AttachmentReference `json:"-"`
-	AppContext           []AppContextUpdate    `json:"appContext,omitempty"`
-	Defaults             *SessionConfiguration `json:"defaults,omitempty"`
-	Metadata             json.RawMessage       `json:"metadata,omitempty"`
-	UpdatedAt            time.Time             `json:"updatedAt,omitzero"`
+	Revision             Revision                `json:"revision"`
+	ConsumedRevision     Revision                `json:"consumedRevision,omitempty"`
+	MessageID            MessageID               `json:"messageID,omitempty"`
+	MessageCreatedAt     time.Time               `json:"messageCreatedAt,omitzero"`
+	Text                 string                  `json:"text,omitempty"`
+	Attachments          []Attachment            `json:"attachments,omitempty"`
+	AttachmentReferences []AttachmentReference   `json:"-"`
+	AppContext           []AppContextUpdate      `json:"appContext,omitempty"`
+	Defaults             *SessionConfiguration   `json:"defaults,omitempty"`
+	Metadata             jsonutil.CanonicalValue `json:"metadata,omitempty"`
+	UpdatedAt            time.Time               `json:"updatedAt,omitzero"`
 }
 
 type Conversation struct {
@@ -308,23 +308,23 @@ type Conversation struct {
 }
 
 type ConversationMessage struct {
-	ID                   MessageID             `json:"id"`
-	CreatedAt            time.Time             `json:"createdAt"`
-	Role                 MessageRole           `json:"role"`
-	Status               string                `json:"status,omitempty"`
-	Text                 string                `json:"text,omitempty"`
-	Attachments          []Attachment          `json:"attachments,omitempty"`
-	AttachmentReferences []AttachmentReference `json:"-"`
-	AttachmentsHydrated  bool                  `json:"attachmentsHydrated,omitempty"`
-	ProtocolInputs       []json.RawMessage     `json:"protocolInputs,omitempty"`
-	ProtocolOutputs      []json.RawMessage     `json:"protocolOutputs,omitempty"`
-	ToolResults          []ToolResult          `json:"toolResults,omitempty"`
-	AppContext           []AppContextUpdate    `json:"appContext,omitempty"`
-	InjectedContext      []string              `json:"injectedContext,omitempty"`
-	ModelOperationID     ModelOperationID      `json:"modelOperationID,omitempty"`
-	Error                *OperationError       `json:"error,omitempty"`
-	Metadata             json.RawMessage       `json:"metadata,omitempty"`
-	RuntimeMetadata      json.RawMessage       `json:"runtimeMetadata,omitempty"`
+	ID                   MessageID                 `json:"id"`
+	CreatedAt            time.Time                 `json:"createdAt"`
+	Role                 MessageRole               `json:"role"`
+	Status               string                    `json:"status,omitempty"`
+	Text                 string                    `json:"text,omitempty"`
+	Attachments          []Attachment              `json:"attachments,omitempty"`
+	AttachmentReferences []AttachmentReference     `json:"-"`
+	AttachmentsHydrated  bool                      `json:"attachmentsHydrated,omitempty"`
+	ProtocolInputs       []jsonutil.CanonicalValue `json:"protocolInputs,omitempty"`
+	ProtocolOutputs      []jsonutil.CanonicalValue `json:"protocolOutputs,omitempty"`
+	ToolResults          []ToolResult              `json:"toolResults,omitempty"`
+	AppContext           []AppContextUpdate        `json:"appContext,omitempty"`
+	InjectedContext      []string                  `json:"injectedContext,omitempty"`
+	ModelOperationID     ModelOperationID          `json:"modelOperationID,omitempty"`
+	Error                *OperationError           `json:"error,omitempty"`
+	Metadata             jsonutil.CanonicalValue   `json:"metadata,omitempty"`
+	RuntimeMetadata      jsonutil.CanonicalValue   `json:"runtimeMetadata,omitempty"`
 }
 
 type OperationError struct {
@@ -333,8 +333,8 @@ type OperationError struct {
 }
 
 type ToolBinding struct {
-	Kind ToolBindingKind `json:"kind"`
-	Data json.RawMessage `json:"data,omitempty"`
+	Kind ToolBindingKind         `json:"kind"`
+	Data jsonutil.CanonicalValue `json:"data,omitempty"`
 }
 
 type ToolResult struct {
@@ -348,8 +348,8 @@ type ToolResult struct {
 	Kind           ToolResultKind                      `json:"kind"`
 	Text           string                              `json:"text,omitempty"`
 	Contents       []inferenceSpec.ToolOutputItemUnion `json:"contents,omitempty"`
-	Structured     json.RawMessage                     `json:"structured,omitempty"`
-	App            json.RawMessage                     `json:"app,omitempty"`
+	Structured     jsonutil.CanonicalValue             `json:"structured,omitempty"`
+	App            jsonutil.CanonicalValue             `json:"app,omitempty"`
 	Error          string                              `json:"error,omitempty"`
 	AppInstanceID  AppInstanceID                       `json:"appInstanceID,omitempty"`
 	CreatedAt      time.Time                           `json:"createdAt"`
@@ -367,61 +367,61 @@ type ToolAttempt struct {
 }
 
 type ToolCall struct {
-	ID                    ToolCallID             `json:"id"`
-	OriginOperationID     ModelOperationID       `json:"originOperationID"`
-	ProviderCallID        string                 `json:"providerCallID,omitempty"`
-	Name                  string                 `json:"name"`
-	ChoiceID              string                 `json:"choiceID,omitempty"`
-	DisplayName           string                 `json:"displayName,omitempty"`
-	Description           string                 `json:"description,omitempty"`
-	Type                  inferenceSpec.ToolType `json:"type,omitempty"`
-	Arguments             json.RawMessage        `json:"arguments,omitempty"`
-	Binding               ToolBinding            `json:"binding"`
-	Required              bool                   `json:"required"`
-	ProviderManaged       bool                   `json:"providerManaged,omitempty"`
-	Automatic             bool                   `json:"automatic,omitempty"`
-	Source                ToolCallSource         `json:"source,omitempty"`
-	AppInstanceID         AppInstanceID          `json:"appInstanceID,omitempty"`
-	State                 ToolCallState          `json:"state"`
-	Attempts              []ToolAttempt          `json:"attempts,omitempty"`
-	Results               []ToolResult           `json:"results,omitempty"`
-	SelectedResultID      ToolResultID           `json:"selectedResultID,omitempty"`
-	WaitID                WaitID                 `json:"waitID,omitempty"`
-	LastFailure           string                 `json:"lastFailure,omitempty"`
-	ConsumedByOperationID ModelOperationID       `json:"consumedByOperationID,omitempty"`
-	Authorization         json.RawMessage        `json:"-"`
+	ID                    ToolCallID              `json:"id"`
+	OriginOperationID     ModelOperationID        `json:"originOperationID"`
+	ProviderCallID        string                  `json:"providerCallID,omitempty"`
+	Name                  string                  `json:"name"`
+	ChoiceID              string                  `json:"choiceID,omitempty"`
+	DisplayName           string                  `json:"displayName,omitempty"`
+	Description           string                  `json:"description,omitempty"`
+	Type                  inferenceSpec.ToolType  `json:"type,omitempty"`
+	Arguments             jsonutil.CanonicalValue `json:"arguments,omitempty"`
+	Binding               ToolBinding             `json:"binding"`
+	Required              bool                    `json:"required"`
+	ProviderManaged       bool                    `json:"providerManaged,omitempty"`
+	Automatic             bool                    `json:"automatic,omitempty"`
+	Source                ToolCallSource          `json:"source,omitempty"`
+	AppInstanceID         AppInstanceID           `json:"appInstanceID,omitempty"`
+	State                 ToolCallState           `json:"state"`
+	Attempts              []ToolAttempt           `json:"attempts,omitempty"`
+	Results               []ToolResult            `json:"results,omitempty"`
+	SelectedResultID      ToolResultID            `json:"selectedResultID,omitempty"`
+	WaitID                WaitID                  `json:"waitID,omitempty"`
+	LastFailure           string                  `json:"lastFailure,omitempty"`
+	ConsumedByOperationID ModelOperationID        `json:"consumedByOperationID,omitempty"`
+	Authorization         json.RawMessage         `json:"-"`
 }
 
 type ToolCallProposal struct {
-	ID              ToolCallID             `json:"id,omitempty"`
-	ProviderCallID  string                 `json:"providerCallID,omitempty"`
-	Name            string                 `json:"name"`
-	ChoiceID        string                 `json:"choiceID,omitempty"`
-	DisplayName     string                 `json:"displayName,omitempty"`
-	Description     string                 `json:"description,omitempty"`
-	Type            inferenceSpec.ToolType `json:"type,omitempty"`
-	Arguments       json.RawMessage        `json:"arguments,omitempty"`
-	Binding         ToolBinding            `json:"binding"`
-	Required        bool                   `json:"required"`
-	ProviderManaged bool                   `json:"providerManaged,omitempty"`
-	Automatic       bool                   `json:"automatic,omitempty"`
-	Source          ToolCallSource         `json:"source,omitempty"`
-	Error           string                 `json:"error,omitempty"`
+	ID              ToolCallID              `json:"id,omitempty"`
+	ProviderCallID  string                  `json:"providerCallID,omitempty"`
+	Name            string                  `json:"name"`
+	ChoiceID        string                  `json:"choiceID,omitempty"`
+	DisplayName     string                  `json:"displayName,omitempty"`
+	Description     string                  `json:"description,omitempty"`
+	Type            inferenceSpec.ToolType  `json:"type,omitempty"`
+	Arguments       jsonutil.CanonicalValue `json:"arguments,omitempty"`
+	Binding         ToolBinding             `json:"binding"`
+	Required        bool                    `json:"required"`
+	ProviderManaged bool                    `json:"providerManaged,omitempty"`
+	Automatic       bool                    `json:"automatic,omitempty"`
+	Source          ToolCallSource          `json:"source,omitempty"`
+	Error           string                  `json:"error,omitempty"`
 }
 
 type Wait struct {
-	ID                 WaitID           `json:"id"`
-	Kind               WaitKind         `json:"kind"`
-	Status             WaitStatus       `json:"status"`
-	OperationID        ModelOperationID `json:"operationID,omitempty"`
-	ToolCallID         ToolCallID       `json:"toolCallID,omitempty"`
-	Summary            json.RawMessage  `json:"summary,omitempty"`
-	InputSchema        json.RawMessage  `json:"inputSchema,omitempty"`
-	AllowedResolutions []WaitResolution `json:"allowedResolutions,omitempty"`
-	CreatedAt          time.Time        `json:"createdAt"`
-	UpdatedAt          time.Time        `json:"updatedAt"`
-	ExpiresAt          *time.Time       `json:"expiresAt,omitempty"`
-	Error              string           `json:"error,omitempty"`
+	ID                 WaitID                  `json:"id"`
+	Kind               WaitKind                `json:"kind"`
+	Status             WaitStatus              `json:"status"`
+	OperationID        ModelOperationID        `json:"operationID,omitempty"`
+	ToolCallID         ToolCallID              `json:"toolCallID,omitempty"`
+	Summary            jsonutil.CanonicalValue `json:"summary,omitempty"`
+	InputSchema        jsonutil.CanonicalValue `json:"inputSchema,omitempty"`
+	AllowedResolutions []WaitResolution        `json:"allowedResolutions,omitempty"`
+	CreatedAt          time.Time               `json:"createdAt"`
+	UpdatedAt          time.Time               `json:"updatedAt"`
+	ExpiresAt          *time.Time              `json:"expiresAt,omitempty"`
+	Error              string                  `json:"error,omitempty"`
 }
 
 type AutomationHold struct {
@@ -477,27 +477,27 @@ type DriverState struct {
 }
 
 type ModelOperation struct {
-	ID                   ModelOperationID      `json:"id"`
-	State                ModelOperationState   `json:"state"`
-	StartedAt            time.Time             `json:"startedAt,omitzero"`
-	FinishedAt           time.Time             `json:"finishedAt,omitzero"`
-	Automatic            bool                  `json:"automatic,omitempty"`
-	Defaults             SessionConfiguration  `json:"defaults"`
-	History              []ConversationMessage `json:"history,omitempty"`
-	Current              ConversationMessage   `json:"current"`
-	ContinuationRevision Revision              `json:"continuationRevision,omitempty"`
-	StreamedText         string                `json:"streamedText,omitempty"`
-	StreamedThinking     string                `json:"streamedThinking,omitempty"`
-	ProtocolOutputs      []json.RawMessage     `json:"protocolOutputs,omitempty"`
-	ToolCallIDs          []ToolCallID          `json:"toolCallIDs,omitempty"`
-	Error                *OperationError       `json:"error,omitempty"`
-	Preparation          OperationPreparation  `json:"preparation"`
-	Usable               bool                  `json:"usable"`
-	Usage                *inferenceSpec.Usage  `json:"usage,omitempty"`
-	DebugDetails         json.RawMessage       `json:"debugDetails,omitempty"`
-	DebugDetailsError    string                `json:"debugDetailsError,omitempty"`
-	Metadata             json.RawMessage       `json:"metadata,omitempty"`
-	RuntimeMetadata      json.RawMessage       `json:"runtimeMetadata,omitempty"`
+	ID                   ModelOperationID          `json:"id"`
+	State                ModelOperationState       `json:"state"`
+	StartedAt            time.Time                 `json:"startedAt,omitzero"`
+	FinishedAt           time.Time                 `json:"finishedAt,omitzero"`
+	Automatic            bool                      `json:"automatic,omitempty"`
+	Defaults             SessionConfiguration      `json:"defaults"`
+	History              []ConversationMessage     `json:"history,omitempty"`
+	Current              ConversationMessage       `json:"current"`
+	ContinuationRevision Revision                  `json:"continuationRevision,omitempty"`
+	StreamedText         string                    `json:"streamedText,omitempty"`
+	StreamedThinking     string                    `json:"streamedThinking,omitempty"`
+	ProtocolOutputs      []jsonutil.CanonicalValue `json:"protocolOutputs,omitempty"`
+	ToolCallIDs          []ToolCallID              `json:"toolCallIDs,omitempty"`
+	Error                *OperationError           `json:"error,omitempty"`
+	Preparation          OperationPreparation      `json:"preparation"`
+	Usable               bool                      `json:"usable"`
+	Usage                *inferenceSpec.Usage      `json:"usage,omitempty"`
+	DebugDetails         jsonutil.CanonicalValue   `json:"debugDetails,omitempty"`
+	DebugDetailsError    string                    `json:"debugDetailsError,omitempty"`
+	Metadata             jsonutil.CanonicalValue   `json:"metadata,omitempty"`
+	RuntimeMetadata      jsonutil.CanonicalValue   `json:"runtimeMetadata,omitempty"`
 }
 
 type Turn struct {
@@ -688,12 +688,12 @@ type CompleteCallAsErrorCommand struct {
 }
 
 type ResolveWaitCommand struct {
-	Meta       CommandMeta     `json:"meta"`
-	SessionID  SessionID       `json:"sessionID"`
-	TurnID     TurnID          `json:"turnID"`
-	WaitID     WaitID          `json:"waitID"`
-	Resolution WaitResolution  `json:"resolution"`
-	Input      json.RawMessage `json:"input,omitempty"`
+	Meta       CommandMeta             `json:"meta"`
+	SessionID  SessionID               `json:"sessionID"`
+	TurnID     TurnID                  `json:"turnID"`
+	WaitID     WaitID                  `json:"waitID"`
+	Resolution WaitResolution          `json:"resolution"`
+	Input      jsonutil.CanonicalValue `json:"input,omitempty"`
 }
 
 type SetAutomationHoldCommand struct {

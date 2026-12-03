@@ -2,7 +2,6 @@ package workflowsessionruntime
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -507,7 +506,7 @@ func appendV3ModelDefaultClear(
 func v3ModelRequestPatch(
 	overrides workflowsessionRuntime.ModelDefaultsOverride,
 ) (*modelruntime.RuntimeRequestPatch, error) {
-	raw, err := json.Marshal(overrides)
+	raw, err := jsonutil.EncodeCanonical(overrides)
 	if err != nil {
 		return nil, err
 	}

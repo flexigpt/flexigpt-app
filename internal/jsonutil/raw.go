@@ -10,6 +10,70 @@ import (
 
 type JSONRawString string
 
+// CloneRaw copies a JSON byte value without changing its representation.
+// It supports json.RawMessage, CanonicalValue, and ordinary byte slices.
+func CloneRaw[T ~[]byte](value T) T {
+	if len(value) == 0 {
+		var zero T
+		return zero
+	}
+	return append(T(nil), value...)
+}
+
+// CloneRawSlice copies a V2 transport slice of raw JSON values.
+func CloneRawSlice(values []json.RawMessage) []json.RawMessage {
+	if len(values) == 0 {
+		return nil
+	}
+
+	output := make([]json.RawMessage, len(values))
+	for index := range values {
+		output[index] = CloneRaw(values[index])
+	}
+	return output
+}
+
+// RawMessageFromCanonical converts one canonical durable value at a raw-JSON
+// transport boundary.
+func RawMessageFromCanonical(value CanonicalValue) json.RawMessage {
+	return CloneRaw(json.RawMessage(value))
+}
+
+// RawMessagesFromCanonical converts canonical durable values at a raw-JSON
+// transport boundary.
+func RawMessagesFromCanonical(
+	values []CanonicalValue,
+) []json.RawMessage {
+	if len(values) == 0 {
+		return nil
+	}
+
+	output := make([]json.RawMessage, len(values))
+	for index := range values {
+		output[index] = RawMessageFromCanonical(values[index])
+	}
+	return output
+}
+
+// EncodeCanonical encodes and canonicalizes a JSON value before it crosses a
+// durable boundary.
+func EncodeCanonical(value any) (json.RawMessage, error) {
+	raw, err := EncodeToJSONRaw(value)
+	if err != nil {
+		return nil, err
+	}
+	return Canonicalize(raw)
+}
+
+// DecodeCanonicalInto canonicalizes one JSON value before strict typed decode.
+func DecodeCanonicalInto(raw []byte, target any) error {
+	canonical, err := Canonicalize(raw)
+	if err != nil {
+		return err
+	}
+	return decodeBytes(canonical, target, true, true)
+}
+
 // DecodeJSONStringRaw decodes a JSON document transported as JSONRawString.
 //
 // Wails transports JSON source strings as a quoted JSON string. Decode that
@@ -115,10 +179,25 @@ func DecodeJSONRawNumbers[T any](raw json.RawMessage) (T, error) {
 	return value, nil
 }
 
+// TranslateJSON converts between explicit transport and domain values through
+// canonical JSON. It is intended for adapter boundaries, not domain storage.
+func TranslateJSON[T any](value any) (T, error) {
+	var zero T
+
+	raw, err := EncodeCanonical(value)
+	if err != nil {
+		return zero, err
+	}
+	if err := DecodeCanonicalInto(raw, &zero); err != nil {
+		return zero, err
+	}
+	return zero, nil
+}
+
 func CloneJSONInValue[T any](in T) T {
 	out, err := CloneJSON(in)
 	if err != nil {
-		return in
+		panic(fmt.Sprintf("clone JSON value: %v", err))
 	}
 	return out
 }

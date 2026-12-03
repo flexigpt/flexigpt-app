@@ -2,10 +2,11 @@ package workflowsession
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 const (
@@ -73,9 +74,6 @@ func (c CleanupState) Validate() error {
 	}
 	if c.StartedAt == nil || c.StartedAt.IsZero() {
 		return errors.New("active cleanup state has no start time")
-	}
-	if c.Deadline != nil && c.Deadline.Before(*c.StartedAt) {
-		return errors.New("cleanup deadline precedes cleanup start")
 	}
 	if c.Primary != nil {
 		if strings.TrimSpace(c.Primary.Code) == "" ||
@@ -463,7 +461,7 @@ func (r *Runtime) appendBudgetedActivityLocked(
 }
 
 func activityBudgetBytes(activity Activity) (int, error) {
-	raw, err := json.Marshal(activity)
+	raw, err := jsonutil.EncodeCanonical(activity)
 	if err != nil {
 		return 0, err
 	}
@@ -492,7 +490,7 @@ func (r *Runtime) consumeLLMUsageLocked(
 		}
 	}
 
-	raw, err := json.Marshal(output.LLM.Usage)
+	raw, err := jsonutil.EncodeCanonical(output.LLM.Usage)
 	if err != nil {
 		return err
 	}
@@ -503,7 +501,7 @@ func (r *Runtime) consumeLLMUsageLocked(
 		CompletionTokens int `json:"completionTokens"`
 		TotalTokens      int `json:"totalTokens"`
 	}
-	if err := json.Unmarshal(raw, &usage); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(raw, &usage); err != nil {
 		return err
 	}
 	tokens := usage.TotalTokens

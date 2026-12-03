@@ -14,6 +14,9 @@ const MaxCanonicalValueBytes = 2 << 20
 type CanonicalValue json.RawMessage
 
 func CanonicalValueFrom(raw []byte) (CanonicalValue, error) {
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return nil, nil
+	}
 	if len(raw) > MaxCanonicalValueBytes {
 		return nil, fmt.Errorf(
 			"canonical value exceeds %d bytes",
@@ -48,6 +51,7 @@ func (v CanonicalValue) Clone() CanonicalValue {
 	return CanonicalValue(append([]byte(nil), v...))
 }
 
+// Valid accepts only a canonical value after CanonicalValueFrom normalization.
 func (v CanonicalValue) Valid() bool {
 	if len(v) == 0 {
 		return true

@@ -3,6 +3,8 @@ package workflowsession
 import (
 	"context"
 	"errors"
+
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 func (r *Runtime) acceptWaitResolution(
@@ -58,7 +60,7 @@ func (r *Runtime) acceptWaitResolution(
 		return receipt, nil
 	}
 
-	previous := cloneSession(*session)
+	previous := jsonutil.CloneJSONInValue(*session)
 	now := r.now()
 	wait.Status = WaitStatusResolving
 	wait.ResolvedBy = cloneHumanActor(command.Actor)
@@ -148,8 +150,8 @@ func (r *Runtime) resolveAcceptedWaitResolution(
 	}
 	r.waitResolutionCancels[wait.ID] = cancel
 	request := WaitResolutionRequest{
-		Session:    cloneSession(*session),
-		Execution:  cloneExecution(*execution),
+		Session:    jsonutil.CloneJSONInValue(*session),
+		Execution:  jsonutil.CloneJSONInValue(*execution),
 		WorkItem:   *item,
 		Wait:       *wait,
 		Resolution: intent.Resolution,

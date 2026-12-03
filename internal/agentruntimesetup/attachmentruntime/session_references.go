@@ -100,8 +100,7 @@ func (m *ReferenceMaterializer) PrepareAttachments(
 }
 
 // ContentBlocks materializes immutable snapshot handles during normal V2
-// replay. References without handles use the old source-backed behavior only
-// for transient compatibility with pre-snapshot V2 runtime state.
+// replay. Durable Session replay never reads mutable source references.
 func (m *ReferenceMaterializer) ContentBlocks(
 	ctx context.Context,
 	references []sessionRuntime.AttachmentReference,
@@ -116,6 +115,13 @@ func (m *ReferenceMaterializer) ContentBlocks(
 	output := make([]attachmentRuntime.ContentBlock, 0, len(references))
 	for index := range references {
 		reference := references[index]
+		if reference.Handle == nil {
+			return nil, fmt.Errorf(
+				"durable attachment %d has no snapshot handle",
+				index,
+			)
+		}
+
 		if reference.Handle != nil {
 			handle := *reference.Handle
 			if strings.TrimSpace(reference.Mode) != "" {
@@ -138,16 +144,6 @@ func (m *ReferenceMaterializer) ContentBlocks(
 			output = append(output, blocks...)
 			continue
 		}
-
-		values, err := m.materializeReference(reference)
-		if err != nil {
-			return nil, err
-		}
-		blocks, err := attachmentRuntime.BuildContentBlocks(ctx, values)
-		if err != nil {
-			return nil, err
-		}
-		output = append(output, blocks...)
 	}
 	return output, nil
 }

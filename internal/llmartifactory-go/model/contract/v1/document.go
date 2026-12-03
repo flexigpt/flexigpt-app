@@ -140,9 +140,9 @@ func (v ModelDocument) Clone() (ModelDocument, error) {
 	output := v
 	output.Header = v.Header.Clone()
 	output.Provider = v.Provider.Clone()
-	output.Defaults = cloneRawMessage(v.Defaults)
-	output.Capabilities = cloneRawMessage(v.Capabilities)
-	output.AdapterParameters = cloneRawMessage(v.AdapterParameters)
+	output.Defaults = jsonutil.CloneRaw(v.Defaults)
+	output.Capabilities = jsonutil.CloneRaw(v.Capabilities)
+	output.AdapterParameters = jsonutil.CloneRaw(v.AdapterParameters)
 	return output, nil
 }
 
@@ -214,10 +214,6 @@ func (v ModelDocument) validateFields() error {
 		"Model adapterParameters",
 		v.AdapterParameters,
 	)
-}
-
-func cloneRawMessage(value json.RawMessage) json.RawMessage {
-	return append(json.RawMessage(nil), value...)
 }
 
 // ValidateDefaultsPatch validates one portable request/defaults patch using

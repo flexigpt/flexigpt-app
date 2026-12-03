@@ -1,7 +1,6 @@
 package workflowsession
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -302,7 +301,7 @@ func (conversationInterpreter) ValidateSnapshot(snapshot ProgramSnapshot) error 
 		return errors.New(errUnsupportedConvProgram)
 	}
 	var value conversationProgramPayload
-	return json.Unmarshal(snapshot.Payload, &value)
+	return jsonutil.DecodeCanonicalInto(snapshot.Payload, &value)
 }
 
 func (conversationInterpreter) ValidateState(state ProgramState) error {
@@ -310,7 +309,7 @@ func (conversationInterpreter) ValidateState(state ProgramState) error {
 		return errors.New(errUnsupportedConvState)
 	}
 	var value conversationProgramState
-	return json.Unmarshal(state.Data, &value)
+	return jsonutil.DecodeCanonicalInto(state.Data, &value)
 }
 
 func (conversationInterpreter) InitialState(ProgramSnapshot, time.Time) (ProgramState, error) {
@@ -319,11 +318,11 @@ func (conversationInterpreter) InitialState(ProgramSnapshot, time.Time) (Program
 
 func (conversationInterpreter) Advance(frame ProgramFrame, _ Execution, event ProgramEvent) (ProgramTransition, error) {
 	var payload conversationProgramPayload
-	if err := json.Unmarshal(frame.Program.Payload, &payload); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(frame.Program.Payload, &payload); err != nil {
 		return ProgramTransition{}, err
 	}
 	var state conversationProgramState
-	if err := json.Unmarshal(frame.State.Data, &state); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(frame.State.Data, &state); err != nil {
 		return ProgramTransition{}, err
 	}
 	switch event.Kind {
@@ -373,9 +372,9 @@ func (conversationInterpreter) Advance(frame ProgramFrame, _ Execution, event Pr
 	queued := state.QueuedActivities[0]
 	state.QueuedActivities = state.QueuedActivities[1:]
 
-	defaults := cloneSessionDefaults(payload.Defaults)
+	defaults := jsonutil.CloneJSONInValue(payload.Defaults)
 	if queued.InvocationDefaults != nil {
-		defaults = cloneSessionDefaults(*queued.InvocationDefaults)
+		defaults = jsonutil.CloneJSONInValue(*queued.InvocationDefaults)
 	}
 	program, err := NewAgentLoopProgram(defaults, queued.ID)
 	if err != nil {
@@ -409,7 +408,7 @@ func (agentLoopInterpreter) ValidateSnapshot(snapshot ProgramSnapshot) error {
 		return errors.New(errUnsupportedAgentProgram)
 	}
 	var value agentLoopProgramPayload
-	if err := json.Unmarshal(snapshot.Payload, &value); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(snapshot.Payload, &value); err != nil {
 		return err
 	}
 	if value.InputActivityID == "" {
@@ -423,7 +422,7 @@ func (agentLoopInterpreter) ValidateState(state ProgramState) error {
 		return errors.New(errUnsupportedAgentState)
 	}
 	var value agentLoopProgramState
-	if err := json.Unmarshal(state.Data, &value); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(state.Data, &value); err != nil {
 		return err
 	}
 	if value.InputActivityID == "" {
@@ -434,7 +433,7 @@ func (agentLoopInterpreter) ValidateState(state ProgramState) error {
 
 func (agentLoopInterpreter) InitialState(snapshot ProgramSnapshot, _ time.Time) (ProgramState, error) {
 	var payload agentLoopProgramPayload
-	if err := json.Unmarshal(snapshot.Payload, &payload); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(snapshot.Payload, &payload); err != nil {
 		return ProgramState{}, err
 	}
 	return encodeAgentLoopState(agentLoopProgramState{InputActivityID: payload.InputActivityID}), nil
@@ -446,11 +445,11 @@ func (agentLoopInterpreter) Advance(
 	event ProgramEvent,
 ) (ProgramTransition, error) {
 	var payload agentLoopProgramPayload
-	if err := json.Unmarshal(frame.Program.Payload, &payload); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(frame.Program.Payload, &payload); err != nil {
 		return ProgramTransition{}, err
 	}
 	var state agentLoopProgramState
-	if err := json.Unmarshal(frame.State.Data, &state); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(frame.State.Data, &state); err != nil {
 		return ProgramTransition{}, err
 	}
 	if len(state.QueuedActivities) == 0 &&
@@ -743,7 +742,7 @@ func startAgentLLM(
 	status := ProgramFrameStateRunning
 	defaults := payload.Defaults
 	if state.InvocationDefaults != nil {
-		defaults = cloneSessionDefaults(*state.InvocationDefaults)
+		defaults = jsonutil.CloneJSONInValue(*state.InvocationDefaults)
 	}
 	return ProgramTransition{
 		State:  encodeAgentLoopState(state),
@@ -820,7 +819,7 @@ func AgentLoopCompletedInputActivityIDs(frame ProgramFrame) []ActivityID {
 		return nil
 	}
 	var state agentLoopProgramState
-	if err := json.Unmarshal(frame.State.Data, &state); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(frame.State.Data, &state); err != nil {
 		return nil
 	}
 	return append([]ActivityID(nil), state.CompletedInputActivityIDs...)
@@ -1030,7 +1029,7 @@ func (singleModelInterpreter) ValidateSnapshot(snapshot ProgramSnapshot) error {
 		return errors.New(errUnsupportedModelProgram)
 	}
 	var value singleModelProgramPayload
-	if err := json.Unmarshal(snapshot.Payload, &value); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(snapshot.Payload, &value); err != nil {
 		return err
 	}
 	if value.InputActivityID == "" {
@@ -1044,12 +1043,12 @@ func (singleModelInterpreter) ValidateState(state ProgramState) error {
 		return errors.New(errUnsupportedModelState)
 	}
 	var value singleModelProgramState
-	return json.Unmarshal(state.Data, &value)
+	return jsonutil.DecodeCanonicalInto(state.Data, &value)
 }
 
 func (singleModelInterpreter) InitialState(snapshot ProgramSnapshot, _ time.Time) (ProgramState, error) {
 	var payload singleModelProgramPayload
-	if err := json.Unmarshal(snapshot.Payload, &payload); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(snapshot.Payload, &payload); err != nil {
 		return ProgramState{}, err
 	}
 	return encodeSingleModelState(singleModelProgramState{InputActivityID: payload.InputActivityID}), nil
@@ -1061,11 +1060,11 @@ func (singleModelInterpreter) Advance(
 	event ProgramEvent,
 ) (ProgramTransition, error) {
 	var payload singleModelProgramPayload
-	if err := json.Unmarshal(frame.Program.Payload, &payload); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(frame.Program.Payload, &payload); err != nil {
 		return ProgramTransition{}, err
 	}
 	var state singleModelProgramState
-	if err := json.Unmarshal(frame.State.Data, &state); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(frame.State.Data, &state); err != nil {
 		return ProgramTransition{}, err
 	}
 	switch event.Kind {

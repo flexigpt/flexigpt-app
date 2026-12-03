@@ -106,56 +106,44 @@ type WorkflowCallInvocationTargetAdapter interface {
 	) (workflowsessionRuntime.WorkflowPreparedInvocation, error)
 }
 
-// Registered binding contracts are runtime-neutral. They are aliases here so
-// existing setup composition can register domains without making domains
-// import this Artifact-planning package.
-type (
-	WorkBinding                 = workbinding.Binding
-	WorkBindingRequest          = workbinding.Request
-	WorkBindingWaitRequest      = workbinding.WaitRequest
-	WorkBindingBindResult       = workbinding.BindResult
-	WorkBindingPortCapabilities = workbinding.PortCapabilities
-	WorkBindingPortCapability   = workbinding.PortCapability
-)
-
 type BindingRegistry struct {
 	mu       sync.RWMutex
-	bindings map[string]WorkBinding
+	bindings map[string]workbinding.Binding
 }
 
 func NewBindingRegistry() *BindingRegistry {
 	return &BindingRegistry{
-		bindings: map[string]WorkBinding{},
+		bindings: map[string]workbinding.Binding{},
 	}
 }
 
 func (r *BindingRegistry) RegisterService(
-	value WorkBinding,
+	value workbinding.Binding,
 ) error {
 	return r.register(bindingKindService, value)
 }
 
 func (r *BindingRegistry) RegisterActivity(
-	value WorkBinding,
+	value workbinding.Binding,
 ) error {
 	return r.register(bindingKindActivity, value)
 }
 
 func (r *BindingRegistry) Service(
 	id string,
-) (WorkBinding, bool) {
+) (workbinding.Binding, bool) {
 	return r.get(bindingKindService, id)
 }
 
 func (r *BindingRegistry) Activity(
 	id string,
-) (WorkBinding, bool) {
+) (workbinding.Binding, bool) {
 	return r.get(bindingKindActivity, id)
 }
 
 func (r *BindingRegistry) register(
 	kind string,
-	value WorkBinding,
+	value workbinding.Binding,
 ) error {
 	if r == nil ||
 		value == nil ||
@@ -191,7 +179,7 @@ func (r *BindingRegistry) register(
 func (r *BindingRegistry) get(
 	kind string,
 	id string,
-) (WorkBinding, bool) {
+) (workbinding.Binding, bool) {
 	if r == nil {
 		return nil, false
 	}

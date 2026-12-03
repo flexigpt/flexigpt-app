@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 type ModelOperationPreparationRequest struct {
@@ -85,11 +87,11 @@ func (r *Runtime) prepareInitialModelOperation(
 		Role:                 MessageRoleUser,
 		Status:               string(MessageStatusAccepted),
 		Text:                 input.Text,
-		Attachments:          cloneJSON(input.Attachments),
-		AttachmentReferences: cloneJSON(input.AttachmentReferences),
-		AppContext:           cloneJSON(input.AppContext),
-		ToolResults:          cloneJSON(toolResults),
-		Metadata:             cloneRaw(input.Metadata),
+		Attachments:          jsonutil.CloneJSONInValue(input.Attachments),
+		AttachmentReferences: jsonutil.CloneJSONInValue(input.AttachmentReferences),
+		AppContext:           jsonutil.CloneJSONInValue(input.AppContext),
+		ToolResults:          jsonutil.CloneJSONInValue(toolResults),
+		Metadata:             input.Metadata.Clone(),
 	}
 
 	prospective := append(cloneConversationMessages(messages), current)
@@ -101,7 +103,7 @@ func (r *Runtime) prepareInitialModelOperation(
 			SessionID:   sessionID,
 			TurnID:      turnID,
 			OperationID: operationID,
-			Defaults:    cloneJSON(defaults),
+			Defaults:    jsonutil.CloneJSONInValue(defaults),
 			History:     cloneConversationMessages(history),
 			Current:     cloneConversationMessage(current),
 		},
@@ -156,7 +158,7 @@ func (r *Runtime) prepareModelOperationForDispatch(
 		SessionID:            sessionValue.ID,
 		TurnID:               turn.ID,
 		OperationID:          operation.ID,
-		Defaults:             cloneJSON(operation.Defaults),
+		Defaults:             jsonutil.CloneJSONInValue(operation.Defaults),
 		History:              cloneConversationMessages(operation.History),
 		Current:              cloneConversationMessage(operation.Current),
 		ContinuationRevision: operation.ContinuationRevision,
@@ -192,19 +194,19 @@ func (r *Runtime) prepareModelOperationForDispatch(
 
 	operation.Preparation = prepared
 
-	effectiveSkills := uniqueArtifactReferences(cloneJSON(prepared.EffectiveSkills))
-	activeSkills := filterReferences(cloneJSON(prepared.ActiveSkills), effectiveSkills)
+	effectiveSkills := uniqueArtifactReferences(jsonutil.CloneJSONInValue(prepared.EffectiveSkills))
+	activeSkills := filterReferences(jsonutil.CloneJSONInValue(prepared.ActiveSkills), effectiveSkills)
 
 	allowListChanged := !artifactReferencesEqual(turn.SkillState.Enabled, effectiveSkills)
 	if !allowListChanged {
-		activeSkills = filterReferences(cloneJSON(turn.SkillState.Active), effectiveSkills)
+		activeSkills = filterReferences(jsonutil.CloneJSONInValue(turn.SkillState.Active), effectiveSkills)
 	}
 	if allowListChanged {
 		turn.SkillState.Generation++
 		turn.SkillState.EstablishedGeneration = 0
-		turn.SkillState.Enabled = cloneJSON(effectiveSkills)
+		turn.SkillState.Enabled = jsonutil.CloneJSONInValue(effectiveSkills)
 	}
-	turn.SkillState.Active = cloneJSON(activeSkills)
+	turn.SkillState.Active = jsonutil.CloneJSONInValue(activeSkills)
 	r.touchTurnLocked(sessionValue, turn)
 
 	effects := runtimeEffects{}
@@ -220,7 +222,7 @@ func (r *Runtime) prepareModelOperationForDispatch(
 		"",
 		ModelOperationPreparedEventData{
 			Fingerprint: prepared.Fingerprint,
-			Resolution:  cloneJSON(prepared.Resolution),
+			Resolution:  jsonutil.CloneJSONInValue(prepared.Resolution),
 		},
 	)
 	r.checkpointLocked(&effects, RuntimeEventModelOperationPrepared, sessionValue, turn)
@@ -251,7 +253,7 @@ func (r *Runtime) recordPreparationFailure(
 	if failure, ok := errors.AsType[*OperationPreparationFailureError](cause); ok {
 		operation.Preparation = OperationPreparation{
 			State:      PreparationStateFailed,
-			Resolution: cloneJSON(failure.Summary),
+			Resolution: jsonutil.CloneJSONInValue(failure.Summary),
 		}
 	} else {
 		operation.Preparation = OperationPreparation{
@@ -275,9 +277,9 @@ func cloneOperationPreparation(value OperationPreparation) OperationPreparation 
 		State:           value.State,
 		Fingerprint:     value.Fingerprint,
 		PreparedAt:      value.PreparedAt,
-		Resolution:      cloneJSON(value.Resolution),
-		EffectiveSkills: cloneJSON(value.EffectiveSkills),
-		ActiveSkills:    cloneJSON(value.ActiveSkills),
+		Resolution:      jsonutil.CloneJSONInValue(value.Resolution),
+		EffectiveSkills: jsonutil.CloneJSONInValue(value.EffectiveSkills),
+		ActiveSkills:    jsonutil.CloneJSONInValue(value.ActiveSkills),
 		Private:         value.Private,
 	}
 }

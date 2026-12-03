@@ -225,7 +225,7 @@ func toolChoiceAndBinding(
 			var config inferenceSpec.WebSearchToolChoiceItem
 			if contribution.selection != nil &&
 				len(contribution.selection.UserArguments) != 0 {
-				if err := json.Unmarshal(
+				if err := jsonutil.DecodeCanonicalInto(
 					contribution.selection.UserArguments,
 					&config,
 				); err != nil {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -271,7 +270,7 @@ func (r *Runtime) CreateSession(ctx context.Context, command CreateSessionComman
 		Title:      command.Title,
 		CreatedAt:  now,
 		UpdatedAt:  now,
-		Defaults:   cloneSessionDefaults(command.Defaults),
+		Defaults:   jsonutil.CloneJSONInValue(command.Defaults),
 		Metadata:   command.Metadata.Clone(),
 		Timeline:   []Activity{},
 		Executions: []Execution{},
@@ -333,7 +332,7 @@ func (r *Runtime) UpdateSessionDefaults(
 					Message:   err.Error(),
 				}, nil
 			}
-			session.Defaults = cloneSessionDefaults(command.Defaults)
+			session.Defaults = jsonutil.CloneJSONInValue(command.Defaults)
 			r.touchSessionLocked(session)
 			return &CommandReceipt{
 				CommandID:       command.Meta.ID,
@@ -403,7 +402,7 @@ func (r *Runtime) DeleteSession(ctx context.Context, command DeleteSessionComman
 		}
 	}
 
-	previous := cloneSession(*session)
+	previous := jsonutil.CloneJSONInValue(*session)
 	now := r.now()
 	receipt := CommandReceipt{
 		CommandID:       command.Meta.ID,
@@ -454,7 +453,7 @@ func (r *Runtime) DeleteSession(ctx context.Context, command DeleteSessionComman
 	}
 
 	delete(r.sessions, session.ID)
-	r.retired[session.ID] = cloneSessionTombstone(tombstone)
+	r.retired[session.ID] = jsonutil.CloneJSONInValue(tombstone)
 	delete(r.checkpointPending, session.ID)
 	r.mu.Unlock()
 
@@ -595,7 +594,7 @@ func (r *Runtime) SubmitMessage(ctx context.Context, command SubmitMessageComman
 		return receipt, nil
 	}
 
-	previous := cloneSession(*session)
+	previous := jsonutil.CloneJSONInValue(*session)
 	execution, err := r.conversationMessageExecutionLocked(session)
 	if err != nil {
 		*session = previous
@@ -717,7 +716,7 @@ func (r *Runtime) StartWorkflow(ctx context.Context, command StartWorkflowComman
 			return receipt, nil
 		}
 	}
-	previous := cloneSession(*session)
+	previous := jsonutil.CloneJSONInValue(*session)
 	now := r.now()
 	state, err := interpreter.InitialState(command.Program, now)
 	if err != nil {
@@ -1349,7 +1348,7 @@ func (r *Runtime) GetSession(_ context.Context, id SessionID) (Session, error) {
 	if session == nil {
 		return Session{}, ErrSessionNotFound
 	}
-	return cloneSession(*session), nil
+	return jsonutil.CloneJSONInValue(*session), nil
 }
 
 // FindCommandReceipt returns an already accepted receipt before a caller
@@ -1616,7 +1615,7 @@ func (r *Runtime) changeSession(
 	if message := expectedSessionRevision(session, meta); message != "" {
 		return r.rejectLocked(session, meta, payload, message), nil
 	}
-	previous := cloneSession(*session)
+	previous := jsonutil.CloneJSONInValue(*session)
 	receipt, err := mutate(session)
 	if err != nil || !receipt.Accepted {
 		*session = previous
@@ -1662,7 +1661,7 @@ func (r *Runtime) changeExecution(
 		r.mu.Unlock()
 		return receipt, nil
 	}
-	previous := cloneSession(*session)
+	previous := jsonutil.CloneJSONInValue(*session)
 	receipt, err := mutate(session, execution)
 	if err != nil || !receipt.Accepted {
 		*session = previous
@@ -1776,10 +1775,10 @@ func (r *Runtime) advanceFrameLocked(
 	}
 
 	parentExecutionID := execution.ID
-	previousExecution := cloneExecution(*execution)
+	previousExecution := jsonutil.CloneJSONInValue(*execution)
 	previousExecutionCount := len(session.Executions)
 	previousTimelineLength := len(session.Timeline)
-	previousConversationOwnership := cloneSession(*session).ConversationOwnership
+	previousConversationOwnership := jsonutil.CloneJSONInValue(*session).ConversationOwnership
 	defer func() {
 		if err != nil {
 			if current := mutableSessionExecution(session, parentExecutionID); current != nil {
@@ -1838,7 +1837,11 @@ func (r *Runtime) advanceFrameLocked(
 	if event.At.IsZero() {
 		event.At = r.now()
 	}
-	transition, err := interpreter.Advance(cloneFrame(*frame), cloneExecution(*execution), event)
+	transition, err := interpreter.Advance(
+		jsonutil.CloneJSONInValue(*frame),
+		jsonutil.CloneJSONInValue(*execution),
+		event,
+	)
 	if err != nil {
 		return err
 	}
@@ -2024,14 +2027,14 @@ func (r *Runtime) advanceFrameLocked(
 		if frame.Program.InterpreterID == BuiltinAgentLoopInterpreterID {
 			if item.Type == WorkItemTypeTool {
 				var as agentLoopProgramState
-				if json.Unmarshal(frame.State.Data, &as) == nil {
+				if jsonutil.DecodeCanonicalInto(frame.State.Data, &as) == nil {
 					as.PendingToolIDs = append(as.PendingToolIDs, item.ID)
 					frame.State = encodeAgentLoopState(as)
 				}
 			}
 			if item.Type == WorkItemTypeLLM {
 				var as agentLoopProgramState
-				if json.Unmarshal(frame.State.Data, &as) == nil {
+				if jsonutil.DecodeCanonicalInto(frame.State.Data, &as) == nil {
 					as.LastLLMWorkItemID = item.ID
 					frame.State = encodeAgentLoopState(as)
 				}
@@ -2039,7 +2042,7 @@ func (r *Runtime) advanceFrameLocked(
 		}
 		if item.Type == WorkItemTypeLLM && frame.Program.InterpreterID == BuiltinSingleModelInterpreterID {
 			var ss singleModelProgramState
-			if json.Unmarshal(frame.State.Data, &ss) == nil {
+			if jsonutil.DecodeCanonicalInto(frame.State.Data, &ss) == nil {
 				ss.WorkItemID = item.ID
 				frame.State = encodeSingleModelState(ss)
 			}
@@ -2243,7 +2246,7 @@ func (r *Runtime) dispatchOne(ctx context.Context, sessionID SessionID, executio
 			*execution,
 			*item,
 		) {
-		previous := cloneSession(*session)
+		previous := jsonutil.CloneJSONInValue(*session)
 		r.setBudgetConcurrencyWaitingLocked(item)
 		r.touchExecutionLocked(session, execution)
 		if err := r.persistLocked(
@@ -2305,7 +2308,7 @@ func (r *Runtime) dispatchOne(ctx context.Context, sessionID SessionID, executio
 		r.mu.Unlock()
 		return
 	}
-	previous := cloneSession(*session)
+	previous := jsonutil.CloneJSONInValue(*session)
 	acquired, reason, wakeAt, resourceErr := r.acquireWorkResourcesLocked(
 		execution,
 		item,
@@ -2370,8 +2373,8 @@ func (r *Runtime) dispatchOne(ctx context.Context, sessionID SessionID, executio
 	r.cancels[item.ID] = cancelBinding
 	defer cancelBinding()
 	request := WorkDispatchRequest{
-		Session:   cloneSession(*session),
-		Execution: cloneExecution(*execution),
+		Session:   jsonutil.CloneJSONInValue(*session),
+		Execution: jsonutil.CloneJSONInValue(*execution),
 		WorkItem:  *item,
 	}
 	portErr := r.validatePortPlansForDispatch(bindCtx, request)
@@ -2456,7 +2459,7 @@ func (r *Runtime) dispatchOne(ctx context.Context, sessionID SessionID, executio
 		item.Input.Tool.Call = jsonutil.CloneJSONInValue(*bound.BoundToolCall)
 	}
 	if !r.dispatchAllowedForWorkLocked(*execution, *item) {
-		revertSnapshot := cloneSession(*session)
+		revertSnapshot := jsonutil.CloneJSONInValue(*session)
 		item.State = WorkItemStateReady
 		item.UpdatedAt = r.now()
 		released := r.releaseWorkResourcesLocked(execution, item.ID)
@@ -2648,7 +2651,7 @@ func (r *Runtime) dispatchOne(ctx context.Context, sessionID SessionID, executio
 		}
 		return
 	}
-	previous = cloneSession(*session)
+	previous = jsonutil.CloneJSONInValue(*session)
 	if err := r.startDispatchedLocked(
 		ctx,
 		session,
@@ -2679,7 +2682,7 @@ func (r *Runtime) dispatchOne(ctx context.Context, sessionID SessionID, executio
 			)
 			return
 		}
-		reverted := cloneSession(*currentSession)
+		reverted := jsonutil.CloneJSONInValue(*currentSession)
 		currentItem.State = WorkItemStateReady
 		currentItem.UpdatedAt = r.now()
 		r.touchExecutionLocked(currentSession, currentExecution)
@@ -2926,8 +2929,8 @@ func (r *Runtime) executeOne(
 	}
 	r.cancels[itemID] = cancel
 	request := WorkDispatchRequest{
-		Session:   cloneSession(*session),
-		Execution: cloneExecution(*execution),
+		Session:   jsonutil.CloneJSONInValue(*session),
+		Execution: jsonutil.CloneJSONInValue(*execution),
 		WorkItem:  *item,
 	}
 	request.PortStream = WorkPortStream{
@@ -3876,7 +3879,7 @@ func (r *Runtime) persistLocked(ctx context.Context, reason CheckpointReason, se
 
 	// Build and validate a durable candidate first. A failed checkpoint must
 	// not mutate the live sequence, otherwise a retry would publish a gap.
-	snapshot := cloneSession(*session)
+	snapshot := jsonutil.CloneJSONInValue(*session)
 	snapshot.EventSequence++
 
 	if err := snapshot.Validate(); err != nil {
@@ -4236,8 +4239,8 @@ func (r runtimeRestorer) RestoreSession(ctx context.Context, value Session) erro
 	if r.runtime == nil {
 		return ErrRuntimeClosed
 	}
-	if err := value.Validate(); err != nil {
-		return err
+	if value.ID == "" {
+		return errors.New("restored session has an empty session id")
 	}
 	r.runtime.mu.Lock()
 	defer r.runtime.mu.Unlock()
@@ -4247,15 +4250,12 @@ func (r runtimeRestorer) RestoreSession(ctx context.Context, value Session) erro
 	if _, found := r.runtime.sessions[value.ID]; found {
 		return fmt.Errorf("duplicate restored session %q", value.ID)
 	}
-	copyValue := cloneSession(value)
+	copyValue := jsonutil.CloneJSONInValue(value)
 	for _, execution := range copyValue.Executions {
 		for _, frame := range execution.ProgramFrames {
 			interpreter := r.runtime.interpreterLocked(frame.Program)
 			if interpreter == nil {
 				return fmt.Errorf("interpreter %q unavailable", frame.Program.InterpreterID)
-			}
-			if err := interpreter.ValidateSnapshot(frame.Program); err != nil {
-				return err
 			}
 		}
 	}
@@ -4312,7 +4312,7 @@ func (r runtimeRestorer) RestoreSessionTombstone(
 			tombstone.SessionID,
 		)
 	}
-	r.runtime.retired[tombstone.SessionID] = cloneSessionTombstone(tombstone)
+	r.runtime.retired[tombstone.SessionID] = jsonutil.CloneJSONInValue(tombstone)
 	return nil
 }
 

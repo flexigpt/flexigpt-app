@@ -100,10 +100,6 @@ func (p *BasePersistence) HandleCheckpoint(
 	if err := validateStoreSessionIDText(string(view.Session.ID)); err != nil {
 		return err
 	}
-	if err := view.Session.Validate(); err != nil {
-		return fmt.Errorf("%w: %w", ErrInvalidDocument, err)
-	}
-
 	if err := store.lock(); err != nil {
 		return err
 	}

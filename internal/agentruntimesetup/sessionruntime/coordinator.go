@@ -1366,7 +1366,7 @@ func marshalProviderDebugDetails(
 		return nil, nil
 	}
 
-	raw, err := json.Marshal(value)
+	raw, err := jsonutil.EncodeCanonical(value)
 	if err != nil {
 		return nil, fmt.Errorf("marshal provider debug details: %w", err)
 	}

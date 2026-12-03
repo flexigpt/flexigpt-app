@@ -3,7 +3,6 @@ package sessionstorev3
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -99,7 +98,7 @@ func (AttachmentPartitionProvider) ListPartitions(
 				err,
 			)
 		}
-		if err := json.Unmarshal(raw, &start); err != nil {
+		if err := jsonutil.DecodeCanonicalInto(raw, &start); err != nil {
 			return nil, "", fmt.Errorf(
 				"decode attachment partition cursor: %w",
 				err,
@@ -116,7 +115,7 @@ func (AttachmentPartitionProvider) ListPartitions(
 
 	next := ""
 	if end < len(partitions) {
-		raw, err := json.Marshal(end)
+		raw, err := jsonutil.EncodeCanonical(end)
 		if err != nil {
 			return nil, "", err
 		}
@@ -430,13 +429,13 @@ func (s *Store) readAttachmentRecord(
 	if err != nil {
 		return attachmentSnapshotRecord{}, err
 	}
-	raw, err := json.Marshal(data)
+	raw, err := jsonutil.EncodeCanonical(data)
 	if err != nil {
 		return attachmentSnapshotRecord{}, err
 	}
 
-	record, err := jsonutil.DecodeJSONRaw[attachmentSnapshotRecord](raw)
-	if err != nil {
+	var record attachmentSnapshotRecord
+	if err := jsonutil.DecodeCanonicalInto(raw, &record); err != nil {
 		return attachmentSnapshotRecord{}, err
 	}
 	if record.SchemaVersion != workflowsessionRuntime.SchemaVersion ||

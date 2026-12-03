@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"strings"
 
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
@@ -129,7 +128,7 @@ func compileWorkflowLLMMessageList(
 	label string,
 ) ([]workflowsessionRuntime.WorkflowLLMMessage, error) {
 	var values []json.RawMessage
-	if err := json.Unmarshal(value, &values); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(value, &values); err != nil {
 		return nil, fmt.Errorf("%s must be an array: %w", label, err)
 	}
 	if len(values) == 0 {
@@ -152,7 +151,7 @@ func compileWorkflowLLMMessage(
 	label string,
 ) (workflowsessionRuntime.WorkflowLLMMessage, error) {
 	var object map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &object); err != nil || object == nil {
+	if err := jsonutil.DecodeCanonicalInto(raw, &object); err != nil || object == nil {
 		return workflowsessionRuntime.WorkflowLLMMessage{}, fmt.Errorf(
 			"%s item must be an object",
 			label,
@@ -178,7 +177,7 @@ func compileWorkflowLLMMessage(
 		)
 	}
 	var role workflowsessionRuntime.MessageRole
-	if err := json.Unmarshal(roleRaw, &role); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(roleRaw, &role); err != nil {
 		return workflowsessionRuntime.WorkflowLLMMessage{}, errors.New(
 			"workflow model or agent message role must be a string",
 		)
@@ -194,7 +193,7 @@ func compileWorkflowLLMMessage(
 	}
 	if attachmentsRaw, found := object[workflowLLMFieldAttachments]; found {
 		var attachments []workflowsessionRuntime.Attachment
-		if err := json.Unmarshal(attachmentsRaw, &attachments); err != nil {
+		if err := jsonutil.DecodeCanonicalInto(attachmentsRaw, &attachments); err != nil {
 			return workflowsessionRuntime.WorkflowLLMMessage{}, errors.New(
 				"workflow model or agent message attachments are invalid",
 			)
@@ -221,7 +220,7 @@ func compileWorkflowLLMInstructionSegment(
 	}
 
 	var values []json.RawMessage
-	if err := json.Unmarshal(value, &values); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(value, &values); err != nil {
 		return workflowsessionRuntime.WorkflowLLMInstructionSegment{}, errors.New(
 			"workflow model or agent instructions must be an array",
 		)
@@ -234,7 +233,7 @@ func compileWorkflowLLMInstructionSegment(
 	)
 	for index := range values {
 		var object map[string]json.RawMessage
-		if err := json.Unmarshal(values[index], &object); err != nil || object == nil {
+		if err := jsonutil.DecodeCanonicalInto(values[index], &object); err != nil || object == nil {
 			return workflowsessionRuntime.WorkflowLLMInstructionSegment{}, fmt.Errorf(
 				"workflow model or agent instruction %d must be an object",
 				index,
@@ -272,14 +271,14 @@ func compileWorkflowLLMInstructionSegment(
 			Content: content,
 		}
 		if idRaw, found := object[workflowLLMFieldID]; found {
-			if err := json.Unmarshal(idRaw, &instruction.ID); err != nil {
+			if err := jsonutil.DecodeCanonicalInto(idRaw, &instruction.ID); err != nil {
 				return workflowsessionRuntime.WorkflowLLMInstructionSegment{}, errors.New(
 					"workflow model or agent instruction id must be a string",
 				)
 			}
 		}
 		if labelRaw, found := object[workflowLLMFieldLabel]; found {
-			if err := json.Unmarshal(labelRaw, &instruction.Label); err != nil {
+			if err := jsonutil.DecodeCanonicalInto(labelRaw, &instruction.Label); err != nil {
 				return workflowsessionRuntime.WorkflowLLMInstructionSegment{}, errors.New(
 					"workflow model or agent instruction label must be a string",
 				)
@@ -300,18 +299,10 @@ func compileWorkflowLLMDefaults(
 		return nil, nil
 	}
 
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
 	var output workflowsessionRuntime.SessionDefaultsOverride
-	if err := decoder.Decode(&output); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(raw, &output); err != nil {
 		return nil, errors.New(
 			"workflow model or agent defaults must be a typed defaults object",
-		)
-	}
-	var extra any
-	if err := decoder.Decode(&extra); err != io.EOF {
-		return nil, errors.New(
-			"workflow model or agent defaults contain more than one value",
 		)
 	}
 	if output.Model != nil || output.Agent != nil ||

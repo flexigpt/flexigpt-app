@@ -1,6 +1,6 @@
 package basesession
 
-import "encoding/json"
+import "github.com/flexigpt/flexigpt-app/internal/jsonutil"
 
 type DriverEventKind string
 
@@ -72,7 +72,7 @@ type ExecutionDriver interface {
 }
 
 func encodeDriverState(kind string, version uint32, value any) DriverState {
-	raw, _ := json.Marshal(value)
+	raw, _ := jsonutil.EncodeCanonical(value)
 	return DriverState{
 		Kind:    kind,
 		Version: version,

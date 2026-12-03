@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/flexigpt/flexigpt-app/internal/backgroundutil"
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 )
 
@@ -191,7 +192,7 @@ func (r *Runtime) dispatchModel(ctx context.Context, work runtimeWork) {
 		SessionID:      sessionValue.ID,
 		TurnID:         turn.ID,
 		OperationID:    operation.ID,
-		Defaults:       cloneJSON(operation.Defaults),
+		Defaults:       jsonutil.CloneJSONInValue(operation.Defaults),
 		History:        cloneConversationMessages(operation.History),
 		Current:        cloneConversationMessage(operation.Current),
 		SkillSessionID: turn.SkillState.ID,
@@ -260,7 +261,7 @@ func (r *Runtime) ensureSkillSessionForModel(
 	if err := RequirePreparedOperation(preparation); err != nil {
 		return err
 	}
-	enabled := uniqueArtifactReferences(cloneJSON(preparation.EffectiveSkills))
+	enabled := uniqueArtifactReferences(jsonutil.CloneJSONInValue(preparation.EffectiveSkills))
 
 	r.mu.Lock()
 	var sessionValue *Session
@@ -285,16 +286,16 @@ func (r *Runtime) ensureSkillSessionForModel(
 	changed := false
 
 	if !artifactReferencesEqual(currentEnabled, enabled) {
-		turn.SkillState.Enabled = cloneJSON(enabled)
-		turn.SkillState.Active = filterReferences(cloneJSON(preparation.ActiveSkills), enabled)
+		turn.SkillState.Enabled = jsonutil.CloneJSONInValue(enabled)
+		turn.SkillState.Active = filterReferences(jsonutil.CloneJSONInValue(preparation.ActiveSkills), enabled)
 		turn.SkillState.Generation++
 		turn.SkillState.EstablishedGeneration = 0
 		generation = turn.SkillState.Generation
 		changed = true
 	} else {
-		active := filterReferences(cloneJSON(turn.SkillState.Active), enabled)
+		active := filterReferences(jsonutil.CloneJSONInValue(turn.SkillState.Active), enabled)
 		if !artifactReferencesEqual(turn.SkillState.Active, active) {
-			turn.SkillState.Active = cloneJSON(active)
+			turn.SkillState.Active = jsonutil.CloneJSONInValue(active)
 			changed = true
 		}
 	}
@@ -340,7 +341,7 @@ func (r *Runtime) ensureSkillSessionForModel(
 		return nil
 	}
 
-	active := cloneJSON(turn.SkillState.Active)
+	active := jsonutil.CloneJSONInValue(turn.SkillState.Active)
 	if changed {
 		r.touchTurnLocked(sessionValue, turn)
 		r.recordTurnEventLocked(
@@ -355,7 +356,7 @@ func (r *Runtime) ensureSkillSessionForModel(
 			"",
 			SkillSessionChangedEventData{
 				SkillSessionID: previousID,
-				ActiveSkills:   cloneJSON(active),
+				ActiveSkills:   jsonutil.CloneJSONInValue(active),
 			},
 		)
 		r.checkpointLocked(&effects, RuntimeEventSkillSessionChanged, sessionValue, turn)
@@ -367,7 +368,7 @@ func (r *Runtime) ensureSkillSessionForModel(
 		ctx,
 		SkillSessionRequest{
 			SessionID:   previousID,
-			Enabled:     cloneJSON(enabled),
+			Enabled:     jsonutil.CloneJSONInValue(enabled),
 			Active:      active,
 			Preparation: cloneOperationPreparation(preparation),
 		},
@@ -419,7 +420,7 @@ func (r *Runtime) ensureSkillSessionForModel(
 		"",
 		SkillSessionChangedEventData{
 			SkillSessionID: result.SessionID,
-			ActiveSkills:   cloneJSON(turn.SkillState.Active),
+			ActiveSkills:   jsonutil.CloneJSONInValue(turn.SkillState.Active),
 		},
 	)
 	r.checkpointLocked(&effects, RuntimeEventSkillSessionChanged, sessionValue, turn)
@@ -492,12 +493,12 @@ func (r *Runtime) finishModelExecution(
 	}
 
 	operation.Usable = result.Usable
-	operation.ProtocolOutputs = cloneJSON(result.ProtocolOutputs)
+	operation.ProtocolOutputs = jsonutil.CloneJSONInValue(result.ProtocolOutputs)
 	operation.Usage = cloneInferenceUsage(result.Usage)
-	operation.DebugDetails = cloneRaw(result.DebugDetails)
+	operation.DebugDetails = jsonutil.CloneRaw(result.DebugDetails)
 	operation.DebugDetailsError = result.DebugDetailsError
-	operation.Metadata = cloneRaw(result.Metadata)
-	operation.RuntimeMetadata = cloneRaw(result.RuntimeMetadata)
+	operation.Metadata = jsonutil.CloneRaw(result.Metadata)
+	operation.RuntimeMetadata = jsonutil.CloneRaw(result.RuntimeMetadata)
 	operation.Preparation.Private = nil
 	operation.StreamedText = result.Text
 	operation.StreamedThinking = result.Thinking
@@ -515,7 +516,7 @@ func (r *Runtime) finishModelExecution(
 			)
 		}
 		if len(result.HydratedCurrentInputs) != 0 {
-			sessionValue.Conversation.Messages[currentIndex].ProtocolInputs = cloneJSON(
+			sessionValue.Conversation.Messages[currentIndex].ProtocolInputs = jsonutil.CloneJSONInValue(
 				result.HydratedCurrentInputs,
 			)
 			sessionValue.Conversation.Messages[currentIndex].AttachmentsHydrated =
@@ -523,10 +524,10 @@ func (r *Runtime) finishModelExecution(
 					result.AttachmentsHydrated
 		}
 		if len(result.RuntimeMetadata) != 0 {
-			sessionValue.Conversation.Messages[currentIndex].RuntimeMetadata = cloneRaw(result.RuntimeMetadata)
+			sessionValue.Conversation.Messages[currentIndex].RuntimeMetadata = jsonutil.CloneRaw(result.RuntimeMetadata)
 		}
 		if len(result.Metadata) != 0 {
-			sessionValue.Conversation.Messages[currentIndex].Metadata = cloneRaw(result.Metadata)
+			sessionValue.Conversation.Messages[currentIndex].Metadata = jsonutil.CloneRaw(result.Metadata)
 		}
 	}
 
@@ -556,11 +557,11 @@ func (r *Runtime) finishModelExecution(
 				Role:             MessageRoleAssistant,
 				Status:           status,
 				Text:             result.Text,
-				ProtocolOutputs:  cloneJSON(result.ProtocolOutputs),
+				ProtocolOutputs:  jsonutil.CloneJSONInValue(result.ProtocolOutputs),
 				ModelOperationID: operation.ID,
 				Error:            cloneOperationError(result.Error),
-				Metadata:         cloneRaw(result.Metadata),
-				RuntimeMetadata:  cloneRaw(result.RuntimeMetadata),
+				Metadata:         jsonutil.CloneRaw(result.Metadata),
+				RuntimeMetadata:  jsonutil.CloneRaw(result.RuntimeMetadata),
 			},
 		)
 	}
@@ -706,8 +707,8 @@ func (r *Runtime) registerToolCallLocked(
 		DisplayName:       proposal.DisplayName,
 		Description:       proposal.Description,
 		Type:              proposal.Type,
-		Arguments:         cloneRaw(proposal.Arguments),
-		Binding:           cloneJSON(proposal.Binding),
+		Arguments:         jsonutil.CloneRaw(proposal.Arguments),
+		Binding:           jsonutil.CloneJSONInValue(proposal.Binding),
 		Required:          proposal.Required,
 		ProviderManaged:   proposal.ProviderManaged,
 		Automatic:         proposal.Automatic,
@@ -796,9 +797,9 @@ func (r *Runtime) dispatchToolEvaluation(ctx context.Context, work runtimeWork) 
 	request := ToolExecutionRequest{
 		SessionID:      sessionValue.ID,
 		TurnID:         turn.ID,
-		ToolCall:       cloneJSON(*call),
+		ToolCall:       jsonutil.CloneJSONInValue(*call),
 		SkillSessionID: turn.SkillState.ID,
-		Authorization:  cloneRaw(call.Authorization),
+		Authorization:  jsonutil.CloneRaw(call.Authorization),
 	}
 
 	effects := runtimeEffects{}
@@ -906,8 +907,8 @@ func (r *Runtime) dispatchToolEvaluation(ctx context.Context, work runtimeWork) 
 			Status:             WaitStatusPending,
 			OperationID:        call.OriginOperationID,
 			ToolCallID:         call.ID,
-			Summary:            cloneRaw(evaluation.Wait.Summary),
-			InputSchema:        cloneRaw(evaluation.Wait.InputSchema),
+			Summary:            evaluation.Wait.Summary.Clone(),
+			InputSchema:        evaluation.Wait.InputSchema.Clone(),
 			AllowedResolutions: append([]WaitResolution(nil), evaluation.Wait.AllowedResolutions...),
 			CreatedAt:          r.now(),
 			UpdatedAt:          r.now(),
@@ -960,7 +961,7 @@ func (r *Runtime) dispatchToolEvaluation(ctx context.Context, work runtimeWork) 
 		)
 
 	case ToolEvaluationAllowed:
-		call.Authorization = cloneRaw(evaluation.Authorization)
+		call.Authorization = jsonutil.CloneRaw(evaluation.Authorization)
 		call.State = ToolCallStateReady
 		r.touchTurnLocked(sessionValue, turn)
 		if call.Required {
@@ -1078,10 +1079,10 @@ func (r *Runtime) dispatchToolExecution(ctx context.Context, work runtimeWork) {
 	request := ToolExecutionRequest{
 		SessionID:      sessionValue.ID,
 		TurnID:         turn.ID,
-		ToolCall:       cloneJSON(*call),
-		Attempt:        cloneJSON(attempt),
+		ToolCall:       jsonutil.CloneJSONInValue(*call),
+		Attempt:        jsonutil.CloneJSONInValue(attempt),
 		SkillSessionID: turn.SkillState.ID,
-		Authorization:  cloneRaw(call.Authorization),
+		Authorization:  jsonutil.CloneRaw(call.Authorization),
 	}
 
 	effects := runtimeEffects{}
@@ -1232,10 +1233,10 @@ func (r *Runtime) dispatchWaitResolution(ctx context.Context, work runtimeWork) 
 	request := ToolWaitResolutionRequest{
 		SessionID:         sessionValue.ID,
 		TurnID:            turn.ID,
-		Wait:              cloneJSON(*wait),
-		ToolCall:          cloneJSON(*call),
+		Wait:              jsonutil.CloneJSONInValue(*wait),
+		ToolCall:          jsonutil.CloneJSONInValue(*call),
 		Resolution:        work.Resolution,
-		Input:             cloneRaw(work.Input),
+		Input:             work.Input.Clone(),
 		ExecutorReference: reference.ExecutorReference,
 	}
 	r.cancels[waitResolutionCancelKey(turn.ID, wait.ID)] = cancel
@@ -1331,7 +1332,7 @@ func (r *Runtime) dispatchWaitResolution(ctx context.Context, work runtimeWork) 
 
 	switch resolution.Status {
 	case ToolWaitResolutionApproved:
-		call.Authorization = cloneRaw(resolution.Authorization)
+		call.Authorization = jsonutil.CloneRaw(resolution.Authorization)
 		call.State = ToolCallStateReady
 		if !call.Required {
 			r.queueAppToolExecutionLocked(sessionValue, turn, call, &effects)
@@ -1733,9 +1734,9 @@ func (r *Runtime) recordExecutionResultLocked(
 		Type:           call.Type,
 		Kind:           kind,
 		Text:           result.Text,
-		Contents:       cloneJSON(result.Contents),
-		Structured:     cloneRaw(result.Structured),
-		App:            cloneRaw(result.App),
+		Contents:       jsonutil.CloneJSONInValue(result.Contents),
+		Structured:     result.Structured.Clone(),
+		App:            result.App.Clone(),
 		Error:          result.Error,
 		CreatedAt:      r.now(),
 	}

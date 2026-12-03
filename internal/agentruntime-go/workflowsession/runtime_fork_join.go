@@ -1,9 +1,10 @@
 package workflowsession
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
+
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 // deferFrameForkLocked persists the exact child scheduling intent before any
@@ -499,7 +500,7 @@ func (r *Runtime) materializeForkFramesLocked(
 		}
 		if parent.Program.InterpreterID == BuiltinConversationInterpreterID {
 			var state conversationProgramState
-			if json.Unmarshal(parent.State.Data, &state) == nil {
+			if jsonutil.DecodeCanonicalInto(parent.State.Data, &state) == nil {
 				state.ActiveFrameID = child.ID
 				parent.State = encodeConversationState(state)
 			}

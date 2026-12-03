@@ -2,8 +2,6 @@ package sessionstorev3
 
 import (
 	"context"
-	"encoding/json"
-	"slices"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
@@ -11,36 +9,12 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
-func canonicalTranslate[T any](value any) (T, error) {
-	var zero T
-	raw, err := jsonutil.EncodeToJSONRaw(value)
-	if err != nil {
-		return zero, err
-	}
-	canonical, err := jsonutil.Canonicalize(raw)
-	if err != nil {
-		return zero, err
-	}
-	return jsonutil.DecodeJSONRaw[T](json.RawMessage(canonical))
-}
-
-func cloneV2RawSlice(value []json.RawMessage) []json.RawMessage {
-	return slices.Clone(value)
-}
-
-func cloneV2Raw(value json.RawMessage) json.RawMessage {
-	if len(value) == 0 {
-		return nil
-	}
-	return append(json.RawMessage(nil), value...)
-}
-
 func projectV2SessionConfiguration(
 	value basesession.SessionConfiguration,
 ) (sessionRuntime.SessionConfiguration, error) {
 	withoutTools := value
 	withoutTools.Tools = nil
-	output, err := canonicalTranslate[sessionRuntime.SessionConfiguration](
+	output, err := jsonutil.TranslateJSON[sessionRuntime.SessionConfiguration](
 		withoutTools,
 	)
 	if err != nil {
@@ -71,7 +45,7 @@ func projectV2SessionConfiguration(
 						Artifact: &art,
 					},
 					AutoExecute:   autoExecute,
-					UserArguments: cloneV2Raw(override.Value.UserArguments),
+					UserArguments: jsonutil.RawMessageFromCanonical(override.Value.UserArguments),
 				}
 			}
 			output.Tools = append(output.Tools, converted)
@@ -137,19 +111,19 @@ func projectV2ConversationMessage(
 	if err != nil {
 		return sessionRuntime.TranscriptMessage{}, err
 	}
-	toolResults, err := canonicalTranslate[[]sessionRuntime.ToolResult](
+	toolResults, err := jsonutil.TranslateJSON[[]sessionRuntime.ToolResult](
 		value.ToolResults,
 	)
 	if err != nil {
 		return sessionRuntime.TranscriptMessage{}, err
 	}
-	appContext, err := canonicalTranslate[[]sessionRuntime.AppContextUpdate](
+	appContext, err := jsonutil.TranslateJSON[[]sessionRuntime.AppContextUpdate](
 		value.AppContext,
 	)
 	if err != nil {
 		return sessionRuntime.TranscriptMessage{}, err
 	}
-	errorValue, err := canonicalTranslate[*sessionRuntime.OperationError](
+	errorValue, err := jsonutil.TranslateJSON[*sessionRuntime.OperationError](
 		value.Error,
 	)
 	if err != nil {
@@ -163,15 +137,15 @@ func projectV2ConversationMessage(
 		Text:                value.Text,
 		Attachments:         attachments,
 		AttachmentsHydrated: value.AttachmentsHydrated,
-		ProtocolInputs:      cloneV2RawSlice(value.ProtocolInputs),
-		ProtocolOutputs:     cloneV2RawSlice(value.ProtocolOutputs),
+		ProtocolInputs:      jsonutil.RawMessagesFromCanonical(value.ProtocolInputs),
+		ProtocolOutputs:     jsonutil.RawMessagesFromCanonical(value.ProtocolOutputs),
 		ToolResults:         toolResults,
 		MCPAppContext:       appContext,
 		InjectedContext:     append([]string(nil), value.InjectedContext...),
 		OperationID:         sessionRuntime.OperationID(value.ModelOperationID),
 		Error:               errorValue,
-		Metadata:            cloneV2Raw(value.Metadata),
-		RuntimeMetadata:     cloneV2Raw(value.RuntimeMetadata),
+		Metadata:            jsonutil.RawMessageFromCanonical(value.Metadata),
+		RuntimeMetadata:     jsonutil.RawMessageFromCanonical(value.RuntimeMetadata),
 	}, nil
 }
 
@@ -216,27 +190,27 @@ func projectV2Turn(
 	if err != nil {
 		return sessionRuntime.Run{}, err
 	}
-	driver, err := canonicalTranslate[sessionRuntime.DriverState](value.Driver)
+	driver, err := jsonutil.TranslateJSON[sessionRuntime.DriverState](value.Driver)
 	if err != nil {
 		return sessionRuntime.Run{}, err
 	}
-	skillState, err := canonicalTranslate[sessionRuntime.SkillSessionState](
+	skillState, err := jsonutil.TranslateJSON[sessionRuntime.SkillSessionState](
 		value.SkillState,
 	)
 	if err != nil {
 		return sessionRuntime.Run{}, err
 	}
-	controls, err := canonicalTranslate[sessionRuntime.AutomationControls](
+	controls, err := jsonutil.TranslateJSON[sessionRuntime.AutomationControls](
 		value.Controls,
 	)
 	if err != nil {
 		return sessionRuntime.Run{}, err
 	}
-	limits, err := canonicalTranslate[sessionRuntime.RunLimits](value.Limits)
+	limits, err := jsonutil.TranslateJSON[sessionRuntime.RunLimits](value.Limits)
 	if err != nil {
 		return sessionRuntime.Run{}, err
 	}
-	usage, err := canonicalTranslate[sessionRuntime.RunUsage](value.Usage)
+	usage, err := jsonutil.TranslateJSON[sessionRuntime.RunUsage](value.Usage)
 	if err != nil {
 		return sessionRuntime.Run{}, err
 	}
@@ -252,11 +226,11 @@ func projectV2Turn(
 		}
 		modelOperations = append(modelOperations, projected)
 	}
-	toolCalls, err := canonicalTranslate[[]sessionRuntime.ToolCall](value.ToolCalls)
+	toolCalls, err := jsonutil.TranslateJSON[[]sessionRuntime.ToolCall](value.ToolCalls)
 	if err != nil {
 		return sessionRuntime.Run{}, err
 	}
-	waits, err := canonicalTranslate[[]sessionRuntime.WaitingRequest](value.Waits)
+	waits, err := jsonutil.TranslateJSON[[]sessionRuntime.WaitingRequest](value.Waits)
 	if err != nil {
 		return sessionRuntime.Run{}, err
 	}
@@ -324,13 +298,13 @@ func projectV2ModelOperation(
 	if err != nil {
 		return sessionRuntime.ModelOperation{}, err
 	}
-	preparation, err := canonicalTranslate[sessionRuntime.OperationPreparation](
+	preparation, err := jsonutil.TranslateJSON[sessionRuntime.OperationPreparation](
 		value.Preparation,
 	)
 	if err != nil {
 		return sessionRuntime.ModelOperation{}, err
 	}
-	errorValue, err := canonicalTranslate[*sessionRuntime.OperationError](
+	errorValue, err := jsonutil.TranslateJSON[*sessionRuntime.OperationError](
 		value.Error,
 	)
 	if err != nil {
@@ -366,16 +340,16 @@ func projectV2ModelOperation(
 		},
 		StreamedText:      value.StreamedText,
 		StreamedThinking:  value.StreamedThinking,
-		ProtocolOutputs:   cloneV2RawSlice(value.ProtocolOutputs),
+		ProtocolOutputs:   jsonutil.RawMessagesFromCanonical(value.ProtocolOutputs),
 		ToolCallIDs:       toolCalls,
 		Error:             errorValue,
 		Preparation:       preparation,
 		Usable:            value.Usable,
 		Usage:             jsonutil.CloneJSONInValue(value.Usage),
-		DebugDetails:      cloneV2Raw(value.DebugDetails),
+		DebugDetails:      jsonutil.RawMessageFromCanonical(value.DebugDetails),
 		DebugDetailsError: value.DebugDetailsError,
-		Metadata:          cloneV2Raw(value.Metadata),
-		RuntimeMetadata:   cloneV2Raw(value.RuntimeMetadata),
+		Metadata:          jsonutil.RawMessageFromCanonical(value.Metadata),
+		RuntimeMetadata:   jsonutil.RawMessageFromCanonical(value.RuntimeMetadata),
 	}, nil
 }
 
@@ -400,7 +374,7 @@ func projectV2Continuation(
 	if err != nil {
 		return sessionRuntime.ContinuationInput{}, err
 	}
-	appContext, err := canonicalTranslate[[]sessionRuntime.AppContextUpdate](
+	appContext, err := jsonutil.TranslateJSON[[]sessionRuntime.AppContextUpdate](
 		value.AppContext,
 	)
 	if err != nil {
@@ -415,7 +389,7 @@ func projectV2Continuation(
 		Attachments:      attachments,
 		MCPAppContext:    appContext,
 		Configuration:    defaults,
-		Metadata:         cloneV2Raw(value.Metadata),
+		Metadata:         jsonutil.RawMessageFromCanonical(value.Metadata),
 		UpdatedAt:        value.UpdatedAt,
 	}, nil
 }
@@ -423,7 +397,7 @@ func projectV2Continuation(
 func projectV2TurnOutcome(
 	value *basesession.TurnOutcome,
 ) (*sessionRuntime.RunOutcome, error) {
-	return canonicalTranslate[*sessionRuntime.RunOutcome](value)
+	return jsonutil.TranslateJSON[*sessionRuntime.RunOutcome](value)
 }
 
 func projectV2SessionListItem(value basesession.Session) V2SessionListItem {

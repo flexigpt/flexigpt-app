@@ -15,8 +15,7 @@ func ValidateID(subject, value string) error {
 	if strings.TrimSpace(value) == "" ||
 		strings.TrimSpace(value) != value ||
 		!utf8.ValidString(value) ||
-		strings.ContainsRune(value, 0) ||
-		len(value) > 16<<10 {
+		strings.ContainsRune(value, 0) {
 		return fmt.Errorf("invalid %s", subject)
 	}
 	return nil
@@ -146,7 +145,7 @@ func CloneSession(value Session) Session {
 	cloned := jsonutil.CloneJSONInValue(value)
 	for index := range value.Conversation.Messages {
 		if index < len(cloned.Conversation.Messages) {
-			cloned.Conversation.Messages[index].AttachmentReferences = cloneJSON(
+			cloned.Conversation.Messages[index].AttachmentReferences = jsonutil.CloneJSONInValue(
 				value.Conversation.Messages[index].AttachmentReferences,
 			)
 		}
@@ -155,7 +154,7 @@ func CloneSession(value Session) Session {
 		if turnIndex >= len(cloned.Turns) {
 			break
 		}
-		cloned.Turns[turnIndex].Continuation.AttachmentReferences = cloneJSON(
+		cloned.Turns[turnIndex].Continuation.AttachmentReferences = jsonutil.CloneJSONInValue(
 			value.Turns[turnIndex].Continuation.AttachmentReferences,
 		)
 		for opIndex := range value.Turns[turnIndex].ModelOperations {
@@ -164,10 +163,10 @@ func CloneSession(value Session) Session {
 			}
 			srcOp := value.Turns[turnIndex].ModelOperations[opIndex]
 			dstOp := &cloned.Turns[turnIndex].ModelOperations[opIndex]
-			dstOp.Current.AttachmentReferences = cloneJSON(srcOp.Current.AttachmentReferences)
+			dstOp.Current.AttachmentReferences = jsonutil.CloneJSONInValue(srcOp.Current.AttachmentReferences)
 			for histIndex := range srcOp.History {
 				if histIndex < len(dstOp.History) {
-					dstOp.History[histIndex].AttachmentReferences = cloneJSON(
+					dstOp.History[histIndex].AttachmentReferences = jsonutil.CloneJSONInValue(
 						srcOp.History[histIndex].AttachmentReferences,
 					)
 				}
@@ -179,17 +178,17 @@ func CloneSession(value Session) Session {
 
 func CloneTurn(value Turn) Turn {
 	cloned := jsonutil.CloneJSONInValue(value)
-	cloned.Continuation.AttachmentReferences = cloneJSON(value.Continuation.AttachmentReferences)
+	cloned.Continuation.AttachmentReferences = jsonutil.CloneJSONInValue(value.Continuation.AttachmentReferences)
 	for opIndex := range value.ModelOperations {
 		if opIndex >= len(cloned.ModelOperations) {
 			break
 		}
 		srcOp := value.ModelOperations[opIndex]
 		dstOp := &cloned.ModelOperations[opIndex]
-		dstOp.Current.AttachmentReferences = cloneJSON(srcOp.Current.AttachmentReferences)
+		dstOp.Current.AttachmentReferences = jsonutil.CloneJSONInValue(srcOp.Current.AttachmentReferences)
 		for histIndex := range srcOp.History {
 			if histIndex < len(dstOp.History) {
-				dstOp.History[histIndex].AttachmentReferences = cloneJSON(
+				dstOp.History[histIndex].AttachmentReferences = jsonutil.CloneJSONInValue(
 					srcOp.History[histIndex].AttachmentReferences,
 				)
 			}

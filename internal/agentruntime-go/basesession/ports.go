@@ -6,6 +6,7 @@ import (
 	"time"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 )
 
@@ -34,20 +35,20 @@ type ModelExecutionRequest struct {
 }
 
 type ModelExecutionResult struct {
-	Usable                 bool                 `json:"usable"`
-	Text                   string               `json:"text,omitempty"`
-	Thinking               string               `json:"thinking,omitempty"`
-	Usage                  *inferenceSpec.Usage `json:"usage,omitempty"`
-	DebugDetails           json.RawMessage      `json:"debugDetails,omitempty"`
-	DebugDetailsError      string               `json:"debugDetailsError,omitempty"`
-	ProtocolOutputs        []json.RawMessage    `json:"protocolOutputs,omitempty"`
-	HydratedCurrentInputs  []json.RawMessage    `json:"hydratedCurrentInputs,omitempty"`
-	HydratedCurrentContext []string             `json:"-"`
-	AttachmentsHydrated    bool                 `json:"attachmentsHydrated,omitempty"`
-	ToolCalls              []ToolCallProposal   `json:"toolCalls,omitempty"`
-	Error                  *OperationError      `json:"error,omitempty"`
-	Metadata               json.RawMessage      `json:"metadata,omitempty"`
-	RuntimeMetadata        json.RawMessage      `json:"runtimeMetadata,omitempty"`
+	Usable                 bool                      `json:"usable"`
+	Text                   string                    `json:"text,omitempty"`
+	Thinking               string                    `json:"thinking,omitempty"`
+	Usage                  *inferenceSpec.Usage      `json:"usage,omitempty"`
+	DebugDetails           jsonutil.CanonicalValue   `json:"debugDetails,omitempty"`
+	DebugDetailsError      string                    `json:"debugDetailsError,omitempty"`
+	ProtocolOutputs        []jsonutil.CanonicalValue `json:"protocolOutputs,omitempty"`
+	HydratedCurrentInputs  []jsonutil.CanonicalValue `json:"hydratedCurrentInputs,omitempty"`
+	HydratedCurrentContext []string                  `json:"-"`
+	AttachmentsHydrated    bool                      `json:"attachmentsHydrated,omitempty"`
+	ToolCalls              []ToolCallProposal        `json:"toolCalls,omitempty"`
+	Error                  *OperationError           `json:"error,omitempty"`
+	Metadata               jsonutil.CanonicalValue   `json:"metadata,omitempty"`
+	RuntimeMetadata        jsonutil.CanonicalValue   `json:"runtimeMetadata,omitempty"`
 }
 
 type ModelExecutor interface {
@@ -123,12 +124,12 @@ const (
 )
 
 type ToolWaitSpec struct {
-	Kind               WaitKind         `json:"kind"`
-	Summary            json.RawMessage  `json:"summary,omitempty"`
-	InputSchema        json.RawMessage  `json:"inputSchema,omitempty"`
-	AllowedResolutions []WaitResolution `json:"allowedResolutions,omitempty"`
-	ExpiresAt          *time.Time       `json:"expiresAt,omitempty"`
-	ExecutorReference  string           `json:"-"`
+	Kind               WaitKind                `json:"kind"`
+	Summary            jsonutil.CanonicalValue `json:"summary,omitempty"`
+	InputSchema        jsonutil.CanonicalValue `json:"inputSchema,omitempty"`
+	AllowedResolutions []WaitResolution        `json:"allowedResolutions,omitempty"`
+	ExpiresAt          *time.Time              `json:"expiresAt,omitempty"`
+	ExecutorReference  string                  `json:"-"`
 }
 
 type ToolEvaluation struct {
@@ -153,8 +154,8 @@ type ToolExecutionResult struct {
 	Kind                    ToolResultKind                      `json:"kind"`
 	Text                    string                              `json:"text,omitempty"`
 	Contents                []inferenceSpec.ToolOutputItemUnion `json:"contents,omitempty"`
-	Structured              json.RawMessage                     `json:"structured,omitempty"`
-	App                     json.RawMessage                     `json:"app,omitempty"`
+	Structured              jsonutil.CanonicalValue             `json:"structured,omitempty"`
+	App                     jsonutil.CanonicalValue             `json:"app,omitempty"`
 	Error                   string                              `json:"error,omitempty"`
 	AppRoute                *AppRoute                           `json:"-"`
 	SkillSessionActive      []ArtifactReference                 `json:"skillSessionActive,omitempty"`
@@ -169,13 +170,13 @@ const (
 )
 
 type ToolWaitResolutionRequest struct {
-	SessionID         SessionID       `json:"sessionID"`
-	TurnID            TurnID          `json:"turnID"`
-	Wait              Wait            `json:"wait"`
-	ToolCall          ToolCall        `json:"toolCall"`
-	Resolution        WaitResolution  `json:"resolution"`
-	Input             json.RawMessage `json:"input,omitempty"`
-	ExecutorReference string          `json:"-"`
+	SessionID         SessionID               `json:"sessionID"`
+	TurnID            TurnID                  `json:"turnID"`
+	Wait              Wait                    `json:"wait"`
+	ToolCall          ToolCall                `json:"toolCall"`
+	Resolution        WaitResolution          `json:"resolution"`
+	Input             jsonutil.CanonicalValue `json:"input,omitempty"`
+	ExecutorReference string                  `json:"-"`
 }
 
 type ToolWaitResolution struct {

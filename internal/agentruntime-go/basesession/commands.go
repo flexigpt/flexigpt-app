@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -108,7 +107,7 @@ func (r *Runtime) CreateSession(
 		Title:     strings.TrimSpace(command.Title),
 		CreatedAt: now,
 		UpdatedAt: now,
-		Defaults:  cloneJSON(preparedDefaults),
+		Defaults:  jsonutil.CloneJSONInValue(preparedDefaults),
 	}
 	r.sessions[sessionID] = sessionValue
 
@@ -267,7 +266,7 @@ func (r *Runtime) UpdateSessionConfiguration(
 		return &receipt, nil
 	}
 
-	defaults := cloneJSON(command.Defaults)
+	defaults := jsonutil.CloneJSONInValue(command.Defaults)
 	sessionRevisionBeforePreparation := sessionValue.Revision
 	r.mu.Unlock()
 
@@ -312,7 +311,7 @@ func (r *Runtime) UpdateSessionConfiguration(
 		return &receipt, nil
 	}
 
-	sessionValue.Defaults = cloneJSON(preparedDefaults)
+	sessionValue.Defaults = jsonutil.CloneJSONInValue(preparedDefaults)
 	r.touchSessionLocked(sessionValue)
 
 	receipt := CommandReceipt{
@@ -471,10 +470,10 @@ func (r *Runtime) StartTurn(
 		return &receipt, nil
 	}
 
-	effectiveDefaults := cloneJSON(sessionValue.Defaults)
+	effectiveDefaults := jsonutil.CloneJSONInValue(sessionValue.Defaults)
 	persistConfiguration := command.Defaults != nil
 	if command.Defaults != nil {
-		effectiveDefaults = cloneJSON(*command.Defaults)
+		effectiveDefaults = jsonutil.CloneJSONInValue(*command.Defaults)
 	}
 
 	plannedTurnID := command.TurnID
@@ -484,10 +483,10 @@ func (r *Runtime) StartTurn(
 	plannedOperationID := ModelOperationID(r.newID())
 	plannedMessageID := MessageID(r.newID())
 	plannedMessageCreatedAt := r.now()
-	preparedInput := cloneJSON(command.Input)
+	preparedInput := jsonutil.CloneJSONInValue(command.Input)
 	preparedInput.MessageID = plannedMessageID
 	preparedInput.MessageCreatedAt = plannedMessageCreatedAt
-	preparedInput.AttachmentReferences = cloneJSON(command.Input.AttachmentReferences)
+	preparedInput.AttachmentReferences = jsonutil.CloneJSONInValue(command.Input.AttachmentReferences)
 	messagesBeforePreparation := cloneConversationMessages(sessionValue.Conversation.Messages)
 	sessionRevisionBeforePreparation := sessionValue.Revision
 
@@ -568,7 +567,7 @@ func (r *Runtime) StartTurn(
 
 	var turnDefaults *SessionConfiguration
 	if prepared.PersistConfiguration {
-		value := cloneJSON(prepared.Defaults)
+		value := jsonutil.CloneJSONInValue(prepared.Defaults)
 		turnDefaults = &value
 	}
 
@@ -673,9 +672,9 @@ func (r *Runtime) UpdateContinuationInput(
 		return &receipt, nil
 	}
 
-	effectiveDefaults := cloneJSON(turn.Defaults)
+	effectiveDefaults := jsonutil.CloneJSONInValue(turn.Defaults)
 	if command.Input.Defaults != nil {
-		effectiveDefaults = cloneJSON(*command.Input.Defaults)
+		effectiveDefaults = jsonutil.CloneJSONInValue(*command.Input.Defaults)
 	}
 	sessionRevisionBeforePreparation := sessionValue.Revision
 	turnRevisionBeforePreparation := turn.Revision
@@ -691,7 +690,7 @@ func (r *Runtime) UpdateContinuationInput(
 		MessageCreatedAt:     plannedMessageCreatedAt,
 		Text:                 command.Input.Text,
 		Attachments:          command.Input.Attachments,
-		AttachmentReferences: cloneJSON(command.Input.AttachmentReferences),
+		AttachmentReferences: jsonutil.CloneJSONInValue(command.Input.AttachmentReferences),
 		AppContext:           command.Input.AppContext,
 		Metadata:             command.Input.Metadata,
 	}
@@ -751,12 +750,12 @@ func (r *Runtime) UpdateContinuationInput(
 		return &receipt, nil
 	}
 
-	input := cloneJSON(command.Input)
+	input := jsonutil.CloneJSONInValue(command.Input)
 	input.Text = prepared.Input.Text
 	input.Attachments = prepared.Input.Attachments
-	input.AttachmentReferences = cloneJSON(prepared.Input.AttachmentReferences)
+	input.AttachmentReferences = jsonutil.CloneJSONInValue(prepared.Input.AttachmentReferences)
 	input.AppContext = prepared.Input.AppContext
-	input.Metadata = cloneRaw(prepared.Input.Metadata)
+	input.Metadata = prepared.Input.Metadata.Clone()
 	input.MessageID = prepared.Input.MessageID
 	input.MessageCreatedAt = prepared.Input.MessageCreatedAt
 	if command.Input.Defaults != nil {
@@ -1492,7 +1491,7 @@ func (r *Runtime) ResolveWait(
 		TurnID:     command.TurnID,
 		WaitID:     command.WaitID,
 		Resolution: command.Resolution,
-		Input:      cloneRaw(command.Input),
+		Input:      jsonutil.CloneRaw(command.Input),
 	})
 
 	receipt := CommandReceipt{
@@ -1845,7 +1844,7 @@ func (r *Runtime) EditAndResend(
 		if index >= 0 && sessionValue.Conversation.Messages[index].Role == MessageRoleUser {
 			snapshot.ready = true
 			snapshot.revision = sessionValue.Revision
-			snapshot.defaults = cloneJSON(sessionValue.Defaults)
+			snapshot.defaults = jsonutil.CloneJSONInValue(sessionValue.Defaults)
 			snapshot.messages = cloneConversationMessages(sessionValue.Conversation.Messages[:index])
 			snapshot.turnID = command.TurnID
 			if snapshot.turnID == "" {
@@ -1853,17 +1852,17 @@ func (r *Runtime) EditAndResend(
 			}
 			snapshot.operationID = ModelOperationID(r.newID())
 			snapshot.messageID = MessageID(r.newID())
-			snapshot.input = cloneJSON(command.Input)
+			snapshot.input = jsonutil.CloneJSONInValue(command.Input)
 			snapshot.input.MessageID = snapshot.messageID
 			snapshot.input.MessageCreatedAt = r.now()
-			snapshot.input.AttachmentReferences = cloneJSON(command.Input.AttachmentReferences)
+			snapshot.input.AttachmentReferences = jsonutil.CloneJSONInValue(command.Input.AttachmentReferences)
 			snapshot.persistConf = command.Defaults != nil
 			snapshot.toolResults, snapshot.carryErr = carryForwardToolResults(
 				sessionValue.Conversation.Messages[index].ToolResults,
 				command.CarryForwardToolResultIDs,
 			)
 			if command.Defaults != nil {
-				snapshot.defaults = cloneJSON(*command.Defaults)
+				snapshot.defaults = jsonutil.CloneJSONInValue(*command.Defaults)
 			}
 		}
 	}
@@ -2019,7 +2018,7 @@ func (r *Runtime) EditAndResend(
 
 	var turnDefaults *SessionConfiguration
 	if prepared.PersistConfiguration {
-		value := cloneJSON(prepared.Defaults)
+		value := jsonutil.CloneJSONInValue(prepared.Defaults)
 		turnDefaults = &value
 	}
 
@@ -2079,7 +2078,7 @@ func carryForwardToolResults(
 		if _, found := want[result.ID]; !found {
 			continue
 		}
-		output = append(output, cloneJSON(result))
+		output = append(output, jsonutil.CloneJSONInValue(result))
 		delete(want, result.ID)
 	}
 	if len(want) != 0 {
@@ -2104,7 +2103,7 @@ func (r *Runtime) beginCommandLocked(
 		if previous.Fingerprint != fingerprint {
 			return CommandReceipt{}, false, "", ErrCommandIDConflict
 		}
-		return cloneJSON(previous.Receipt), true, fingerprint, nil
+		return jsonutil.CloneJSONInValue(previous.Receipt), true, fingerprint, nil
 	}
 
 	if r.commandReservations == nil {
@@ -2127,10 +2126,10 @@ func (r *Runtime) finishCommandLocked(
 ) {
 	delete(r.commandReservations, meta.ID)
 
-	record := commandRecord{
+	record := CommandRecord{
 		ID:          meta.ID,
 		Fingerprint: fingerprint,
-		Receipt:     cloneJSON(receipt),
+		Receipt:     jsonutil.CloneJSONInValue(receipt),
 		RecordedAt:  r.now(),
 	}
 	r.commandRecords[meta.ID] = record
@@ -2173,7 +2172,7 @@ func preparationFailureDetails(cause error) *OperationPreparationFailureDetails 
 	return &OperationPreparationFailureDetails{
 		Code:       failure.Code,
 		Message:    failure.Error(),
-		Resolution: cloneJSON(failure.Summary),
+		Resolution: jsonutil.CloneJSONInValue(failure.Summary),
 	}
 }
 
@@ -2231,10 +2230,10 @@ func (r *Runtime) startTurnLocked(
 	previousSession := CloneSession(*sessionValue)
 	previousEffects := *effects
 
-	turnDefaults := cloneJSON(sessionValue.Defaults)
+	turnDefaults := jsonutil.CloneJSONInValue(sessionValue.Defaults)
 	if defaults != nil {
-		turnDefaults = cloneJSON(*defaults)
-		sessionValue.Defaults = cloneJSON(*defaults)
+		turnDefaults = jsonutil.CloneJSONInValue(*defaults)
+		sessionValue.Defaults = jsonutil.CloneJSONInValue(*defaults)
 	}
 
 	driver := r.drivers[SequentialChatDriverKind]
@@ -2254,8 +2253,8 @@ func (r *Runtime) startTurnLocked(
 		Defaults:  turnDefaults,
 		SkillState: SkillSessionState{
 			Generation: 1,
-			Enabled:    cloneJSON(initial.Prepared.EffectiveSkills),
-			Active:     cloneJSON(initial.Prepared.ActiveSkills),
+			Enabled:    jsonutil.CloneJSONInValue(initial.Prepared.EffectiveSkills),
+			Active:     jsonutil.CloneJSONInValue(initial.Prepared.ActiveSkills),
 		},
 		Limits: normalizedLimits,
 	}
@@ -2348,9 +2347,9 @@ func (r *Runtime) startModelOperationLocked(
 		return runtimeWork{}, errors.New("model operation current message must be user-authored")
 	}
 
-	effectiveDefaults := cloneJSON(turn.Defaults)
+	effectiveDefaults := jsonutil.CloneJSONInValue(turn.Defaults)
 	if operationDefaults != nil {
-		effectiveDefaults = cloneJSON(*operationDefaults)
+		effectiveDefaults = jsonutil.CloneJSONInValue(*operationDefaults)
 	}
 
 	history := selectHistory(
@@ -2419,7 +2418,7 @@ func (r *Runtime) startModelOperationLocked(
 			"",
 			ModelOperationPreparedEventData{
 				Fingerprint: operation.Preparation.Fingerprint,
-				Resolution:  cloneJSON(operation.Preparation.Resolution),
+				Resolution:  jsonutil.CloneJSONInValue(operation.Preparation.Resolution),
 			},
 		)
 	}
@@ -2457,8 +2456,8 @@ func (r *Runtime) beginContinuationModelLocked(
 	staged := Continuation{}
 	hasNewRevision := turn.Continuation.Revision > turn.Continuation.ConsumedRevision
 	if hasNewRevision {
-		staged = cloneJSON(turn.Continuation)
-		staged.AttachmentReferences = cloneJSON(turn.Continuation.AttachmentReferences)
+		staged = jsonutil.CloneJSONInValue(turn.Continuation)
+		staged.AttachmentReferences = jsonutil.CloneJSONInValue(turn.Continuation.AttachmentReferences)
 	}
 
 	results := collectUnconsumedToolResults(turn)
@@ -2488,7 +2487,7 @@ func (r *Runtime) beginContinuationModelLocked(
 	}
 	var operationDefaults *SessionConfiguration
 	if staged.Defaults != nil {
-		value := cloneJSON(*staged.Defaults)
+		value := jsonutil.CloneJSONInValue(*staged.Defaults)
 		operationDefaults = &value
 	}
 
@@ -2498,11 +2497,11 @@ func (r *Runtime) beginContinuationModelLocked(
 		Role:                 MessageRoleUser,
 		Status:               string(MessageStatusContinuation),
 		Text:                 staged.Text,
-		Attachments:          cloneJSON(staged.Attachments),
-		AttachmentReferences: cloneJSON(staged.AttachmentReferences),
-		ToolResults:          cloneJSON(results),
+		Attachments:          jsonutil.CloneJSONInValue(staged.Attachments),
+		AttachmentReferences: jsonutil.CloneJSONInValue(staged.AttachmentReferences),
+		ToolResults:          jsonutil.CloneJSONInValue(results),
 		AppContext:           staged.AppContext,
-		Metadata:             cloneRaw(staged.Metadata),
+		Metadata:             staged.Metadata.Clone(),
 	}
 	sessionValue.Conversation.Messages = append(sessionValue.Conversation.Messages, inputMessage)
 
@@ -3091,7 +3090,7 @@ func buildDriverView(turn *Turn) DriverView {
 	view := DriverView{
 		TurnState:              turn.State,
 		ActiveModelOperationID: turn.ActiveModelOperationID,
-		Controls:               cloneJSON(turn.Controls),
+		Controls:               jsonutil.CloneJSONInValue(turn.Controls),
 		RequestedCallIDs:       append([]ToolCallID(nil), turn.RequestedToolCallIDs...),
 		ContinuationRequested:  turn.ContinuationRequested,
 		ToolCalls:              make([]DriverToolCallView, 0, len(turn.ToolCalls)),
@@ -3298,7 +3297,7 @@ func collectUnconsumedToolResults(turn *Turn) []ToolResult {
 			continue
 		}
 		if result := selectedToolResult(call); result != nil {
-			output = append(output, cloneJSON(*result))
+			output = append(output, jsonutil.CloneJSONInValue(*result))
 		}
 	}
 	return output
@@ -3379,11 +3378,4 @@ func filterReferences(values, allowed []ArtifactReference) []ArtifactReference {
 		}
 	}
 	return output
-}
-
-func cloneRaw(value json.RawMessage) json.RawMessage {
-	if len(value) == 0 {
-		return nil
-	}
-	return append(json.RawMessage(nil), value...)
 }

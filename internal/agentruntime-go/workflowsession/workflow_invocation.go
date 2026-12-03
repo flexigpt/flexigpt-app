@@ -1,7 +1,6 @@
 package workflowsession
 
 import (
-	"encoding/json"
 	"errors"
 	"slices"
 	"strconv"
@@ -202,7 +201,7 @@ func decodeWorkflowLLMMessageCollection(
 		Text        *string      `json:"text,omitempty"`
 		Attachments []Attachment `json:"attachments,omitempty"`
 	}
-	if err := json.Unmarshal(value, &values); err != nil || len(values) == 0 {
+	if err := jsonutil.DecodeCanonicalInto(value, &values); err != nil || len(values) == 0 {
 		return nil, errors.New("workflow message collection did not produce typed messages")
 	}
 	output := make([]WorkflowLLMMessage, 0, len(values))
@@ -233,7 +232,7 @@ func decodeWorkflowLLMInstructionCollection(
 		Label   string `json:"label,omitempty"`
 		Content string `json:"content"`
 	}
-	if err := json.Unmarshal(value, &values); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(value, &values); err != nil {
 		return nil, errors.New("workflow instruction collection did not produce typed instructions")
 	}
 	output := make([]WorkflowLLMInstruction, 0, len(values))
@@ -440,7 +439,7 @@ func withoutProviderManagedToolSelection(
 	input SessionDefaults,
 	target ArtifactPin,
 ) SessionDefaults {
-	output := cloneSessionDefaults(input)
+	output := jsonutil.CloneJSONInValue(input)
 
 	output.ToolSelections = output.ToolSelections[:0]
 	for _, selection := range input.ToolSelections {

@@ -328,7 +328,7 @@ func preparedContextInputID(messageID string, index int) string {
 func appContextText(
 	update sessionRuntime.AppContextUpdate,
 ) (string, error) {
-	raw, err := json.Marshal(struct {
+	raw, err := jsonutil.EncodeCanonical(struct {
 		Source            string                             `json:"source"`
 		ResourceURI       string                             `json:"resourceURI,omitempty"`
 		Content           []sessionRuntime.AppContextContent `json:"content,omitempty"`
@@ -456,7 +456,7 @@ func decodeInputUnions(
 	)
 	for _, raw := range values {
 		var value inferenceSpec.InputUnion
-		if err := json.Unmarshal(raw, &value); err != nil {
+		if err := jsonutil.DecodeCanonicalInto(raw, &value); err != nil {
 			return nil, fmt.Errorf(
 				"decode replay provider input: %w",
 				err,
@@ -477,7 +477,7 @@ func outputUnionsAsInputs(
 	)
 	for index, raw := range values {
 		var value inferenceSpec.OutputUnion
-		if err := json.Unmarshal(raw, &value); err != nil {
+		if err := jsonutil.DecodeCanonicalInto(raw, &value); err != nil {
 			return nil, fmt.Errorf(
 				"decode replay provider output: %w",
 				err,
@@ -637,7 +637,7 @@ func marshalInputUnions(
 ) []json.RawMessage {
 	output := make([]json.RawMessage, 0, len(values))
 	for _, value := range values {
-		raw, err := json.Marshal(value)
+		raw, err := jsonutil.EncodeCanonical(value)
 		if err == nil {
 			output = append(output, raw)
 		}
@@ -650,7 +650,7 @@ func marshalOutputUnions(
 ) []json.RawMessage {
 	output := make([]json.RawMessage, 0, len(values))
 	for _, value := range values {
-		raw, err := json.Marshal(value)
+		raw, err := jsonutil.EncodeCanonical(value)
 		if err == nil {
 			output = append(output, raw)
 		}

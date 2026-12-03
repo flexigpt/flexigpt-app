@@ -2,7 +2,6 @@ package sessionstorev3
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -17,6 +16,7 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/backgroundutil"
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	"github.com/flexigpt/mapstore-go"
 	"github.com/flexigpt/mapstore-go/dirpartition"
 	"github.com/flexigpt/mapstore-go/ftsengine"
@@ -213,9 +213,6 @@ func (s *Store) Close() error {
 }
 
 func (s *Store) HandleCheckpoint(_ context.Context, view workflowsessionRuntime.CheckpointView) error {
-	if err := view.Session.Validate(); err != nil {
-		return fmt.Errorf("%w: %w", ErrInvalidDocument, err)
-	}
 	if err := s.lock(); err != nil {
 		return err
 	}
@@ -625,7 +622,7 @@ func (s *Store) ExportSession(id workflowsessionRuntime.SessionID) ([]byte, erro
 	if err != nil {
 		return nil, err
 	}
-	return json.MarshalIndent(exported, "", "  ")
+	return jsonutil.EncodeCanonical(exported)
 }
 
 func (s *Store) RebuildDerived(ctx context.Context) error {

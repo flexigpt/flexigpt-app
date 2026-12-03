@@ -1,8 +1,9 @@
 package basesession
 
 import (
-	"encoding/json"
 	"fmt"
+
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 const (
@@ -56,12 +57,14 @@ func (d *SequentialChatDriver) Advance(
 
 	current := sequentialChatDriverState{}
 	if len(state.Data) != 0 {
-		if err := json.Unmarshal(state.Data, &current); err != nil {
+		value, err := jsonutil.DecodeJSONRaw[sequentialChatDriverState](state.Data)
+		if err != nil {
 			return DriverTransition{}, fmt.Errorf(
 				"decode sequential chat driver state: %w",
 				err,
 			)
 		}
+		current = value
 	}
 
 	view := event.View

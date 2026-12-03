@@ -1,7 +1,6 @@
 package workflowsession
 
 import (
-	"encoding/json"
 	"errors"
 	"slices"
 	"strconv"
@@ -82,7 +81,7 @@ func (retryBoundaryInterpreter) ValidateSnapshot(
 	}
 
 	var payload retryProgramPayload
-	if err := json.Unmarshal(snapshot.Payload, &payload); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(snapshot.Payload, &payload); err != nil {
 		return err
 	}
 	if payload.Child.InterpreterID == "" ||
@@ -100,7 +99,7 @@ func (retryBoundaryInterpreter) ValidateState(state ProgramState) error {
 	}
 
 	var value retryProgramState
-	if err := json.Unmarshal(state.Data, &value); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(state.Data, &value); err != nil {
 		return err
 	}
 	return value.Validate()
@@ -119,11 +118,11 @@ func (i retryBoundaryInterpreter) Advance(
 	event ProgramEvent,
 ) (ProgramTransition, error) {
 	var payload retryProgramPayload
-	if err := json.Unmarshal(frame.Program.Payload, &payload); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(frame.Program.Payload, &payload); err != nil {
 		return ProgramTransition{}, err
 	}
 	var state retryProgramState
-	if err := json.Unmarshal(frame.State.Data, &state); err != nil {
+	if err := jsonutil.DecodeCanonicalInto(frame.State.Data, &state); err != nil {
 		return ProgramTransition{}, err
 	}
 
@@ -788,10 +787,6 @@ func (s retryProgramState) Validate() error {
 		if attempt.ID == "" || attempt.Number < 1 ||
 			attempt.FrameID == "" || attempt.StartedAt.IsZero() {
 			return errors.New("retry boundary attempt is invalid")
-		}
-		if attempt.FinishedAt != nil &&
-			attempt.FinishedAt.Before(attempt.StartedAt) {
-			return errors.New("retry boundary attempt finished before it started")
 		}
 		if err := validateReconciliationError(attempt.Error); err != nil {
 			return err
