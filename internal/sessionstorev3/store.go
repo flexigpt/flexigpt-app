@@ -225,7 +225,7 @@ func (s *Store) HandleCheckpoint(_ context.Context, view workflowsessionRuntime.
 		return err
 	}
 	if found && current.Kind == sessionDocumentKindDeleted {
-		return nil
+		return ErrSessionRetired
 	}
 	if !found ||
 		current.Kind != sessionDocumentKindSession ||

@@ -887,13 +887,7 @@ func normalizeCapabilitySelection(
 	case selection.Artifact != nil:
 		return normalizeArtifactSelection(selection.Artifact)
 	case selection.Direct != nil:
-		if strings.TrimSpace(selection.Direct.ProviderIdentity) == "" ||
-			strings.TrimSpace(selection.Direct.ProviderLocalID) == "" ||
-			strings.TrimSpace(selection.Direct.Name) == "" ||
-			strings.TrimSpace(selection.Direct.Type) == "" {
-			return errors.New("direct capability identity is incomplete")
-		}
-		return nil
+		return errors.New("direct capability selection is not supported; select a source-backed tool artifact")
 	default:
 		return errors.New("capability selection is required")
 	}

@@ -332,7 +332,7 @@ func (r *Runtime) RetryToolCall(
 					Message:     message,
 				}, nil
 			}
-			if !manualToolRetryAllowed(*item) {
+			if retryErr := toolRetryEligibility(*item).Validate(); retryErr != nil {
 				return &CommandReceipt{
 					CommandID:   command.Meta.ID,
 					SessionID:   session.ID,
@@ -1550,10 +1550,6 @@ func applySessionConversationOwnerDefaults(
 		}
 		return
 	}
-}
-
-func manualToolRetryAllowed(item WorkItem) bool {
-	return toolRetryEligibility(item).Validate() == nil
 }
 
 type stagedAppContextSource struct {

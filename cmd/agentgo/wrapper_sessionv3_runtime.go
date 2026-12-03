@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/workflowruntime"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
@@ -16,6 +17,8 @@ const sessionV3RuntimeEventName = "session-v3-runtime:event"
 type SessionV3Wrapper struct {
 	mu       sync.RWMutex
 	runtime  *workflowsessionRuntime.Runtime
+	base     *basesession.Runtime
+	bridge   *baseWorkflowSessionBridge
 	store    *sessionstorev3.Store
 	commands *workflowruntime.WorkflowCommandService
 	desktop  *application.App
@@ -97,6 +100,9 @@ func (w *SessionV3Wrapper) SubmitMessage(
 func (w *SessionV3Wrapper) StartWorkflow(
 	command WorkflowStartCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
+	if err := w.ensureBaseSession(context.Background(), command.SessionID); err != nil {
+		return nil, err
+	}
 	commands, err := w.workflowCommands()
 	if err != nil {
 		return nil, err
@@ -116,6 +122,9 @@ func (w *SessionV3Wrapper) StartWorkflow(
 func (w *SessionV3Wrapper) RegisterWorkflowTriggers(
 	command WorkflowTriggerRegistrationCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
+	if err := w.ensureBaseSession(context.Background(), command.SessionID); err != nil {
+		return nil, err
+	}
 	commands, err := w.workflowCommands()
 	if err != nil {
 		return nil, err
@@ -351,9 +360,16 @@ func (w *SessionV3Wrapper) EditAndResend(
 func (w *SessionV3Wrapper) DeleteSession(
 	command workflowsessionRuntime.DeleteSessionCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
-	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
-		return r.DeleteSession(context.Background(), command)
-	})
+	receipt, err := withSessionV3(
+		w,
+		func(r *workflowsessionRuntime.Runtime) (*workflowsessionRuntime.CommandReceipt, error) {
+			return r.DeleteSession(context.Background(), command)
+		},
+	)
+	if err == nil && receipt != nil && receipt.Accepted {
+		w.retireBaseSession(command.SessionID)
+	}
+	return receipt, err
 }
 
 func (w *SessionV3Wrapper) Conversation(
@@ -510,6 +526,9 @@ func (w *SessionV3Wrapper) ListExecutions(
 func (w *SessionV3Wrapper) Session(
 	id workflowsessionRuntime.SessionID,
 ) (workflowsessionRuntime.Session, error) {
+	if err := w.ensureBaseSession(context.Background(), id); err != nil {
+		return workflowsessionRuntime.Session{}, err
+	}
 	return withSessionV3(w, func(r *workflowsessionRuntime.Runtime) (workflowsessionRuntime.Session, error) {
 		return r.GetSession(context.Background(), id)
 	})
@@ -544,6 +563,91 @@ func (w *SessionV3Wrapper) workflowCommands() (
 	return commands, nil
 }
 
+func (w *SessionV3Wrapper) setBaseSessionBridge(
+	base *basesession.Runtime,
+	bridge *baseWorkflowSessionBridge,
+) error {
+	if w == nil || base == nil || bridge == nil {
+		return errSessionV3Deps
+	}
+
+	w.mu.RLock()
+	runtimeValue := w.runtime
+	closed := w.closed
+	w.mu.RUnlock()
+	if closed || runtimeValue == nil {
+		return errSessionV3Closed
+	}
+	if err := bridge.BindWorkflowRuntime(runtimeValue); err != nil {
+		return err
+	}
+
+	w.mu.Lock()
+	if w.closed || w.runtime != runtimeValue {
+		w.mu.Unlock()
+		bridge.UnbindWorkflowRuntime(runtimeValue)
+		return errSessionV3Closed
+	}
+	previousBridge := w.bridge
+	previousRuntime := w.runtime
+	w.base = base
+	w.bridge = bridge
+	w.mu.Unlock()
+
+	if previousBridge != nil &&
+		(previousBridge != bridge || previousRuntime != runtimeValue) {
+		previousBridge.UnbindWorkflowRuntime(previousRuntime)
+	}
+	return nil
+}
+
+func (w *SessionV3Wrapper) ensureBaseSession(
+	ctx context.Context,
+	id workflowsessionRuntime.SessionID,
+) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
+	w.mu.RLock()
+	base := w.base
+	bridge := w.bridge
+	runtimeValue := w.runtime
+	closed := w.closed
+	w.mu.RUnlock()
+	if closed || runtimeValue == nil {
+		return errSessionV3Closed
+	}
+	if base == nil || bridge == nil {
+		return errSessionV3Deps
+	}
+
+	sessionValue, err := base.GetSession(ctx, id)
+	if err != nil {
+		return err
+	}
+	return bridge.EnsureBaseSession(ctx, sessionValue)
+}
+
+func (w *SessionV3Wrapper) retireBaseSession(
+	id workflowsessionRuntime.SessionID,
+) {
+	if w == nil {
+		return
+	}
+
+	w.mu.RLock()
+	base := w.base
+	w.mu.RUnlock()
+	if base == nil {
+		return
+	}
+	_ = base.ForgetSession(
+		context.Background(),
+		id,
+	)
+}
+
 func (w *SessionV3Wrapper) projectionStore() (*sessionstorev3.Store, error) {
 	if w == nil {
 		return nil, errSessionV3Closed
@@ -572,15 +676,21 @@ func (w *SessionV3Wrapper) close() {
 		return
 	}
 	w.mu.Lock()
-	runtime := w.runtime
+	runtimeValue := w.runtime
+	bridge := w.bridge
 	w.runtime = nil
+	w.base = nil
+	w.bridge = nil
 	w.store = nil
 	w.commands = nil
 	w.desktop = nil
 	w.closed = true
 	w.mu.Unlock()
 
-	if runtime != nil {
-		runtime.Close()
+	if bridge != nil {
+		bridge.UnbindWorkflowRuntime(runtimeValue)
+	}
+	if runtimeValue != nil {
+		runtimeValue.Close()
 	}
 }

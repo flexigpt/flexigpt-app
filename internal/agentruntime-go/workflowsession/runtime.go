@@ -4592,7 +4592,7 @@ func (r *Runtime) settleRecoveredReviewWorkLocked(
 			item.WaitID = ""
 		}
 		if item.Type == WorkItemTypeTool &&
-			manualToolRetryAllowed(*item) {
+			toolRetryEligibility(*item).Validate() == nil {
 			// Review acknowledges uncertainty. It does not consume a Tool
 			// result or fail its owner before the user can request retry.
 			item.UpdatedAt = r.now()

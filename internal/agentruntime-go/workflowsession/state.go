@@ -164,8 +164,7 @@ func baseInstructions(
 			fallthrough
 		case basesession.CollectionOverrideAdd, "":
 			if override.Value == nil ||
-				bytes.TrimSpace([]byte(override.Value.Text)) == nil ||
-				override.Value.Text == "" {
+				len(bytes.TrimSpace([]byte(override.Value.Text))) == 0 {
 				continue
 			}
 			output = append(output, Instruction{
@@ -258,6 +257,9 @@ func baseArtifactSkillSelections(
 ) []ArtifactSelection {
 	output := make([]ArtifactSelection, 0, len(values))
 	for _, override := range values {
+		if override.Value == nil {
+			continue
+		}
 		output = appendBaseArtifactSelection(output, *override.Value)
 	}
 	return output

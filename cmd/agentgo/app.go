@@ -283,6 +283,8 @@ func (a *App) initManagers() {
 				err.Error(),
 		)
 	}
+	baseWorkflowBridge := newBaseWorkflowSessionBridge(basePersistence)
+
 	slog.Info("canonical session store initialized", "directory", a.sessionsV3DirPath)
 
 	artifactSetup, err := artifactsetup.OpenArtifactStore(
@@ -707,7 +709,7 @@ func (a *App) initManagers() {
 	err = InitComposedSessionRuntime(
 		context.Background(),
 		a.sessionRuntimeAPI,
-		basePersistence,
+		baseWorkflowBridge,
 		basePersistence,
 		sessionV3Store,
 		a.completionAPI,
@@ -790,6 +792,18 @@ func (a *App) initManagers() {
 				errors.Join(err, closeErr).Error(),
 		)
 	}
+	if err := a.sessionV3RuntimeAPI.setBaseSessionBridge(
+		a.sessionRuntimeAPI.baseRuntime(),
+		baseWorkflowBridge,
+	); err != nil {
+		a.sessionV3RuntimeAPI.close()
+		closeErr := sessionV3Store.Close()
+		panic(
+			"failed to initialize managers: BaseSession and WorkflowSession bridge initialization failed\n" +
+				errors.Join(err, closeErr).Error(),
+		)
+	}
+
 	slog.Info("session v3 runtime initialized", "directory", a.sessionsV3DirPath)
 }
 

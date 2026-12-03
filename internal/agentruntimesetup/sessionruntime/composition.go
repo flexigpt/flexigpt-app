@@ -11,7 +11,6 @@ import (
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
-	storeSpec "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/spec"
 	"github.com/flexigpt/flexigpt-app/internal/cryptoutil"
 	agentAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/agent"
 	"github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/core/composition"
@@ -1894,18 +1893,6 @@ func (c *coordinator) toolTargetFromIntent(
 		}
 		return c.tools.MapToolTarget(ctx, ref)
 	}
-
-	if intent.Capability.Direct != nil {
-		direct := intent.Capability.Direct
-		return composition.CapabilityTarget{
-			Form:             "direct",
-			Type:             declaration.Type(direct.Type),
-			Name:             storeSpec.LogicalName(direct.Name),
-			ProviderIdentity: direct.ProviderIdentity,
-			ProviderLocalID:  direct.ProviderLocalID,
-		}, nil
-	}
-
 	return composition.CapabilityTarget{}, errors.New(
 		"tool capability selection is required",
 	)

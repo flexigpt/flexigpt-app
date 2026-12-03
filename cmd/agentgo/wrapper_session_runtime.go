@@ -8,6 +8,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	"github.com/flexigpt/flexigpt-app/internal/backgroundutil"
 )
@@ -346,6 +347,20 @@ func (w *SessionRuntimeWrapper) setApplication(ctx context.Context, desktop *app
 			)
 		},
 	)
+}
+
+func (w *SessionRuntimeWrapper) baseRuntime() *basesession.Runtime {
+	if w == nil {
+		return nil
+	}
+
+	w.mu.RLock()
+	runtimeValue := w.runtime
+	w.mu.RUnlock()
+	if runtimeValue == nil {
+		return nil
+	}
+	return runtimeValue.Base()
 }
 
 func (w *SessionRuntimeWrapper) close() {
