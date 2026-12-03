@@ -33,7 +33,7 @@ func resolveSessionInvocationDefaults(
 		output.Model = cloneSessionDefaultSelection(override.Model)
 	}
 	if override.ModelOverrides != nil {
-		output.ModelOverrides = MergeModelDefaultsOverride(
+		output.ModelOverrides = basesession.MergeModelDefaultsOverride(
 			output.ModelOverrides,
 			*override.ModelOverrides,
 		)
@@ -122,7 +122,7 @@ func resolveSessionInvocationDefaults(
 		case SessionDefaultFieldModel:
 			output.Model = nil
 		case SessionDefaultFieldModelOverrides:
-			output.ModelOverrides = ModelDefaultsOverride{}
+			output.ModelOverrides = basesession.ModelDefaultsOverride{}
 		case SessionDefaultFieldAgent:
 			output.Agent = nil
 		case SessionDefaultFieldWorkspace:

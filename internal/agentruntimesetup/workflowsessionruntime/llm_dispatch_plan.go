@@ -35,11 +35,11 @@ func (b *Binder) durableLLMDispatchPlan(
 	output.ProviderInputs = canonicalProviderInputs(inputs)
 
 	if payload := request.WorkItem.Input.LLM; payload != nil {
-		overrides := workflowsessionRuntime.EffectiveModelDefaultsOverride(
+		overrides := basesession.EffectiveModelDefaultsOverride(
 			plan.defaults.ModelOverrides,
 			payload.Temperature,
 		)
-		if workflowsessionRuntime.HasModelDefaultsOverride(overrides) {
+		if basesession.HasModelDefaultsOverride(overrides) {
 			output.ModelOverrides = &overrides
 		}
 	}

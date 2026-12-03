@@ -43,7 +43,7 @@ type Session struct {
 
 type SessionDefaults struct {
 	Model                *basesession.ArtifactSelection          `json:"model,omitempty"`
-	ModelOverrides       ModelDefaultsOverride                   `json:"modelOverrides,omitzero"`
+	ModelOverrides       basesession.ModelDefaultsOverride       `json:"modelOverrides,omitzero"`
 	Agent                *basesession.ArtifactSelection          `json:"agent,omitempty"`
 	Workspace            *basesession.ArtifactSelection          `json:"workspace,omitempty"`
 	WorkspaceOverrides   basesession.WorkspaceSelectionOverrides `json:"workspaceOverrides,omitzero"`
@@ -67,7 +67,7 @@ type SessionDefaults struct {
 // explicit and stable when an older client sends both representations.
 type SessionDefaultsOverride struct {
 	Model                *basesession.ArtifactSelection           `json:"model,omitempty"`
-	ModelOverrides       *ModelDefaultsOverride                   `json:"modelOverrides,omitempty"`
+	ModelOverrides       *basesession.ModelDefaultsOverride       `json:"modelOverrides,omitempty"`
 	Agent                *basesession.ArtifactSelection           `json:"agent,omitempty"`
 	Workspace            *basesession.ArtifactSelection           `json:"workspace,omitempty"`
 	WorkspaceOverrides   *basesession.WorkspaceSelectionOverrides `json:"workspaceOverrides,omitempty"`

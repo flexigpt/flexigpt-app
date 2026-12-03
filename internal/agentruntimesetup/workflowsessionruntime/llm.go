@@ -66,7 +66,7 @@ func (b *Binder) bindLLM(
 		return workflowsessionRuntime.BindResult{}, err
 	}
 
-	requestDefaults := workflowsessionRuntime.EffectiveModelDefaultsOverride(
+	requestDefaults := basesession.EffectiveModelDefaultsOverride(
 		plan.defaults.ModelOverrides,
 		payload.Temperature,
 	)
@@ -78,7 +78,7 @@ func (b *Binder) bindLLM(
 	if clearModelSystemPrompt {
 		modelDefaults.Clear = appendV3ModelDefaultClear(
 			modelDefaults.Clear,
-			workflowsessionRuntime.ModelDefaultFieldSystemPrompt,
+			basesession.ModelDefaultFieldSystemPrompt,
 		)
 	}
 
@@ -464,21 +464,21 @@ func appendPrompt(base, extra string) string {
 }
 
 func splitV3ModelSystemPromptOverride(
-	input workflowsessionRuntime.ModelDefaultsOverride,
+	input basesession.ModelDefaultsOverride,
 ) (
-	modelOverrides workflowsessionRuntime.ModelDefaultsOverride,
+	modelOverrides basesession.ModelDefaultsOverride,
 	explicitSystemPrompt *string,
 	clearModelSystemPrompt bool,
 ) {
 	modelOverrides = jsonutil.CloneJSONInValue(input)
 	modelOverrides.SystemPrompt = nil
 	modelOverrides.Clear = make(
-		[]workflowsessionRuntime.ModelDefaultField,
+		[]basesession.ModelDefaultField,
 		0,
 		len(input.Clear),
 	)
 	for _, field := range input.Clear {
-		if field == workflowsessionRuntime.ModelDefaultFieldSystemPrompt {
+		if field == basesession.ModelDefaultFieldSystemPrompt {
 			clearModelSystemPrompt = true
 			continue
 		}
@@ -495,9 +495,9 @@ func splitV3ModelSystemPromptOverride(
 }
 
 func appendV3ModelDefaultClear(
-	values []workflowsessionRuntime.ModelDefaultField,
-	field workflowsessionRuntime.ModelDefaultField,
-) []workflowsessionRuntime.ModelDefaultField {
+	values []basesession.ModelDefaultField,
+	field basesession.ModelDefaultField,
+) []basesession.ModelDefaultField {
 	if slices.Contains(values, field) {
 		return values
 	}
@@ -505,7 +505,7 @@ func appendV3ModelDefaultClear(
 }
 
 func v3ModelRequestPatch(
-	overrides workflowsessionRuntime.ModelDefaultsOverride,
+	overrides basesession.ModelDefaultsOverride,
 ) (*modelruntime.RuntimeRequestPatch, error) {
 	raw, err := jsonutil.EncodeCanonical(overrides)
 	if err != nil {
