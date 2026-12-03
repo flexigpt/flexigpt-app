@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
-	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/modelruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/sessionruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/skillruntime"
@@ -15,8 +15,8 @@ import (
 func InitComposedSessionRuntime(
 	ctx context.Context,
 	wrapper *SessionRuntimeWrapper,
-	checkpoints sessionRuntime.CheckpointSink,
-	recovery sessionRuntime.RecoverySource,
+	checkpoints basesession.CheckpointSink,
+	recovery basesession.RecoverySource,
 	attachmentStore attachmentRuntime.SnapshotStore,
 	completion *CompletionWrapper,
 	modelRuntime *modelruntime.SourceResolver,
@@ -62,8 +62,8 @@ func InitComposedSessionRuntime(
 	runtimeValue, err := sessionruntime.New(
 		ctx,
 		sessionruntime.Dependencies{
-			Checkpoints:       checkpoints,
-			Recovery:          recovery,
+			BaseCheckpoints:   checkpoints,
+			BaseRecovery:      recovery,
 			AttachmentStore:   attachmentStore,
 			Providers:         providers,
 			Models:            modelRuntime,

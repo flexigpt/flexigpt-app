@@ -7,6 +7,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 )
 
@@ -93,7 +94,7 @@ func (c *V2Compatibility) ReadSession(
 	if err := ctx.Err(); err != nil {
 		return sessionRuntime.Session{}, err
 	}
-	base, err := store.readBaseSession(BaseSessionID(id))
+	base, err := store.readBaseSession(basesession.SessionID(id))
 	if err != nil {
 		return sessionRuntime.Session{}, err
 	}
@@ -134,7 +135,7 @@ func (c *V2Compatibility) ReadRun(
 	if err := ctx.Err(); err != nil {
 		return sessionRuntime.RunSnapshot{}, err
 	}
-	base, err := store.readBaseSession(BaseSessionID(sessionID))
+	base, err := store.readBaseSession(basesession.SessionID(sessionID))
 	if err != nil {
 		return sessionRuntime.RunSnapshot{}, err
 	}
@@ -166,14 +167,14 @@ func (c *V2Compatibility) ListSessionRuns(
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	base, err := store.readBaseSession(BaseSessionID(request.SessionID))
+	base, err := store.readBaseSession(basesession.SessionID(request.SessionID))
 	if err != nil {
 		return nil, err
 	}
 
 	output := make([]V2RunListItem, 0, len(base.Turns))
 	for _, turn := range base.Turns {
-		if request.ActiveOnly && turnTerminal(turn.State) {
+		if request.ActiveOnly && turn.State.Terminal() {
 			continue
 		}
 		outcome, err := projectV2TurnOutcome(turn.Outcome)
@@ -182,8 +183,8 @@ func (c *V2Compatibility) ListSessionRuns(
 		}
 		waitCount := 0
 		for _, wait := range turn.Waits {
-			if wait.Status == sessionRuntime.WaitStatusPending ||
-				wait.Status == sessionRuntime.WaitStatusResolving {
+			if wait.Status == basesession.WaitStatusPending ||
+				wait.Status == basesession.WaitStatusResolving {
 				waitCount++
 			}
 		}
@@ -229,7 +230,7 @@ func (c *V2Compatibility) ListSessions(
 	}
 	items := make([]V2SessionListItem, 0, len(page.Items))
 	for _, item := range page.Items {
-		base, readErr := store.readBaseSession(BaseSessionID(item.ID))
+		base, readErr := store.readBaseSession(item.ID)
 		if errors.Is(readErr, ErrSessionNotFound) {
 			continue
 		}
@@ -262,7 +263,7 @@ func (c *V2Compatibility) SearchSessions(
 	}
 	items := make([]V2SessionListItem, 0, len(page.Items))
 	for _, item := range page.Items {
-		base, readErr := store.readBaseSession(BaseSessionID(item.ID))
+		base, readErr := store.readBaseSession(item.ID)
 		if errors.Is(readErr, ErrSessionNotFound) {
 			continue
 		}
@@ -290,7 +291,7 @@ func (c *V2Compatibility) ExportSession(
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	base, err := store.readBaseSession(BaseSessionID(id))
+	base, err := store.readBaseSession(basesession.SessionID(id))
 	if err != nil {
 		return nil, err
 	}

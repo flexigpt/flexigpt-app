@@ -105,6 +105,10 @@ func NewRuntime(dependencies RuntimeDependencies) (*Runtime, error) {
 	return r, nil
 }
 
+func normalSessionCommandUnavailable() error {
+	return ErrBaseSessionRequired
+}
+
 func (r *Runtime) Restore(ctx context.Context) error {
 	r.mu.Lock()
 	if r.closed {
@@ -209,6 +213,9 @@ func (r *Runtime) Close() {
 }
 
 func (r *Runtime) CreateSession(ctx context.Context, command CreateSessionCommand) (*CommandReceipt, error) {
+	if err := normalSessionCommandUnavailable(); err != nil {
+		return nil, err
+	}
 	if command.Meta.ID == "" {
 		return nil, errors.New(errCommandIDRequired)
 	}
@@ -285,6 +292,9 @@ func (r *Runtime) CreateSession(ctx context.Context, command CreateSessionComman
 }
 
 func (r *Runtime) RenameSession(ctx context.Context, command RenameSessionCommand) (*CommandReceipt, error) {
+	if err := normalSessionCommandUnavailable(); err != nil {
+		return nil, err
+	}
 	return r.changeSession(
 		ctx,
 		command.Meta,
@@ -307,6 +317,9 @@ func (r *Runtime) UpdateSessionDefaults(
 	ctx context.Context,
 	command UpdateSessionDefaultsCommand,
 ) (*CommandReceipt, error) {
+	if err := normalSessionCommandUnavailable(); err != nil {
+		return nil, err
+	}
 	return r.changeSession(
 		ctx,
 		command.Meta,
@@ -499,6 +512,9 @@ func idleNormalConversationExecution(execution Execution) bool {
 }
 
 func (r *Runtime) SubmitMessage(ctx context.Context, command SubmitMessageCommand) (*CommandReceipt, error) {
+	if err := normalSessionCommandUnavailable(); err != nil {
+		return nil, err
+	}
 	if command.Meta.ID == "" {
 		return nil, errors.New(errCommandIDRequired)
 	}
@@ -4352,7 +4368,7 @@ func (r *Runtime) recoverLocked(
 					*item,
 					now,
 				)
-				//nolint:gocritic // If else ok.
+
 				if r.prepareRetryLocked(
 					execution,
 					item,

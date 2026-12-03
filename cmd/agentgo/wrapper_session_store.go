@@ -157,6 +157,16 @@ func (w *SessionStoreWrapper) ExportSession(
 	)
 }
 
+func (w *SessionStoreWrapper) basePersistence() (
+	*sessionstorev3.BasePersistence,
+	error,
+) {
+	if w == nil || w.canonicalStore == nil {
+		return nil, errors.New("canonical session store is unavailable")
+	}
+	return w.canonicalStore.BasePersistence(), nil
+}
+
 func withSessionStore[T any](
 	wrapper *SessionStoreWrapper,
 	callback func(*sessionstorev3.V2Compatibility) (T, error),

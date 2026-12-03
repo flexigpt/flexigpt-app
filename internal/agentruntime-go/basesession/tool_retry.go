@@ -56,3 +56,30 @@ func (v ToolRetryEligibility) Validate() error {
 		return ErrToolRetryState
 	}
 }
+
+func toolRetryEligibility(call ToolCall) ToolRetryEligibility {
+	state := ToolRetryState(call.State)
+	if call.State == ToolCallStateResolved {
+		state = ToolRetryStateCompleted
+	}
+
+	active := false
+	switch call.State {
+	case ToolCallStateEvaluationQueued,
+		ToolCallStateEvaluating,
+		ToolCallStateExecutionQueued,
+		ToolCallStateWaiting,
+		ToolCallStateRunning:
+		active = true
+	default:
+	}
+
+	result := selectedToolResult(call)
+	return ToolRetryEligibility{
+		State:           state,
+		Active:          active,
+		Consumed:        call.ConsumedByOperationID != "",
+		HasOutput:       result != nil,
+		OutputSucceeded: result != nil && result.Kind == ToolResultKindSuccess,
+	}
+}

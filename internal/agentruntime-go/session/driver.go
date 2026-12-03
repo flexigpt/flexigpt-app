@@ -1,7 +1,5 @@
 package session
 
-import "encoding/json"
-
 type DriverEventKind string
 
 const (
@@ -69,13 +67,4 @@ type ExecutionDriver interface {
 	Version() uint32
 	InitialState() DriverState
 	Advance(s DriverState, e DriverEvent) (DriverTransition, error)
-}
-
-func encodeDriverState(kind string, version uint32, value any) DriverState {
-	raw, _ := json.Marshal(value)
-	return DriverState{
-		Kind:    kind,
-		Version: version,
-		Data:    raw,
-	}
 }

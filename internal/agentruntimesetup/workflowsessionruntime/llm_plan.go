@@ -407,7 +407,7 @@ func (b *Binder) applyInstructionArtifacts(
 func (b *Binder) pinSelections(
 	ctx context.Context,
 	selections []workflowsessionRuntime.ArtifactSelection,
-) ([]workflowsessionRuntime.ArtifactSelection, []workflowsessionRuntime.ArtifactPin, error) {
+) (outs []workflowsessionRuntime.ArtifactSelection, pins []workflowsessionRuntime.ArtifactPin, err error) {
 	if len(selections) == 0 {
 		return nil, nil, nil
 	}
@@ -417,7 +417,7 @@ func (b *Binder) pinSelections(
 		0,
 		len(selections),
 	)
-	pins := make(
+	pins = make(
 		[]workflowsessionRuntime.ArtifactPin,
 		0,
 		len(selections),
@@ -439,7 +439,7 @@ func (b *Binder) pinSelections(
 func (b *Binder) pinToolSelections(
 	ctx context.Context,
 	selections []workflowsessionRuntime.ToolSelection,
-) ([]workflowsessionRuntime.ToolSelection, []workflowsessionRuntime.ArtifactPin, error) {
+) (tools []workflowsessionRuntime.ToolSelection, pins []workflowsessionRuntime.ArtifactPin, err error) {
 	if len(selections) == 0 {
 		return nil, nil, nil
 	}
@@ -449,7 +449,7 @@ func (b *Binder) pinToolSelections(
 		0,
 		len(selections),
 	)
-	pins := make(
+	pins = make(
 		[]workflowsessionRuntime.ArtifactPin,
 		0,
 		len(selections),
@@ -482,7 +482,7 @@ func (b *Binder) pinMCPSelections(
 	ctx context.Context,
 	preparedMCP map[string]workflowsessionRuntime.WorkflowPreparedMCP,
 	selections []workflowsessionRuntime.MCPServerSelection,
-) ([]workflowsessionRuntime.MCPServerSelection, []workflowsessionRuntime.ArtifactPin, error) {
+) (mcps []workflowsessionRuntime.MCPServerSelection, pins []workflowsessionRuntime.ArtifactPin, err error) {
 	if len(selections) == 0 {
 		return nil, nil, nil
 	}
@@ -492,7 +492,7 @@ func (b *Binder) pinMCPSelections(
 		0,
 		len(selections),
 	)
-	pins := make(
+	pins = make(
 		[]workflowsessionRuntime.ArtifactPin,
 		0,
 		len(selections),

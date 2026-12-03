@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/backgroundutil"
 	"github.com/flexigpt/flexigpt-app/internal/llmtoolsutil"
@@ -16,9 +17,13 @@ import (
 	"github.com/flexigpt/mapstore-go/ftsengine"
 )
 
-func workflowSessionFTSValues(session workflowsessionRuntime.Session, mtime string) map[string]string {
+func workflowStateFTSValues(
+	state workflowsessionRuntime.State,
+	title string,
+	mtime string,
+) map[string]string {
 	var user, assistant, action strings.Builder
-	for _, a := range session.Timeline {
+	for _, a := range state.Activities {
 		switch a.Kind {
 		case workflowsessionRuntime.ActivityKindMessage:
 			if a.Message == nil {
@@ -51,7 +56,7 @@ func workflowSessionFTSValues(session workflowsessionRuntime.Session, mtime stri
 		}
 	}
 	return map[string]string{
-		sessionFTSFieldTitle:     session.Title,
+		sessionFTSFieldTitle:     title,
 		sessionFTSFieldUser:      user.String(),
 		sessionFTSFieldAssistant: assistant.String(),
 		sessionFTSFieldAction:    action.String(),
@@ -59,10 +64,10 @@ func workflowSessionFTSValues(session workflowsessionRuntime.Session, mtime stri
 	}
 }
 
-func baseSessionFTSValues(session BaseSession, mtime string) map[string]string {
+func baseSessionFTSValues(session basesession.Session, mtime string) map[string]string {
 	var user, assistant, action strings.Builder
 	for _, message := range session.Conversation.Messages {
-		switch message.Role {
+		switch string(message.Role) {
 		case sessionFTSFieldUser:
 			user.WriteString(message.Text)
 			user.WriteString("\n")
@@ -117,8 +122,13 @@ func documentFTSValues(document sessionDocument, mtime string) map[string]string
 	if document.Base != nil {
 		appendValues(baseSessionFTSValues(*document.Base, mtime))
 	}
+
 	if document.Workflow != nil {
-		appendValues(workflowSessionFTSValues(*document.Workflow, mtime))
+		appendValues(workflowStateFTSValues(
+			*document.Workflow,
+			output[sessionFTSFieldTitle],
+			mtime,
+		))
 	}
 	return output
 }

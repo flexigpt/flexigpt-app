@@ -270,6 +270,19 @@ func (a *App) initManagers() {
 		_ = sessionV3Store.Close()
 		panic("failed to initialize managers: v2 session compatibility store initialization failed\n" + err.Error())
 	}
+	basePersistence, err := a.sessionStoreAPI.basePersistence()
+	if err != nil {
+		slog.Error(
+			"couldn't initialize base session persistence",
+			"directory", a.sessionsV3DirPath,
+			"error", err,
+		)
+		_ = sessionV3Store.Close()
+		panic(
+			"failed to initialize managers: base session persistence initialization failed\n" +
+				err.Error(),
+		)
+	}
 	slog.Info("canonical session store initialized", "directory", a.sessionsV3DirPath)
 
 	artifactSetup, err := artifactsetup.OpenArtifactStore(
@@ -694,8 +707,8 @@ func (a *App) initManagers() {
 	err = InitComposedSessionRuntime(
 		context.Background(),
 		a.sessionRuntimeAPI,
-		a.sessionStoreAPI.store,
-		a.sessionStoreAPI.store,
+		basePersistence,
+		basePersistence,
 		sessionV3Store,
 		a.completionAPI,
 		modelRuntime,

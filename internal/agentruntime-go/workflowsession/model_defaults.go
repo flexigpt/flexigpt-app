@@ -43,9 +43,3 @@ func EffectiveModelDefaultsOverride(
 func HasModelDefaultsOverride(value ModelDefaultsOverride) bool {
 	return basesession.HasModelDefaultsOverride(value)
 }
-
-func (s WorkspaceSelectionOverrides) Empty() bool {
-	return len(s.Context) == 0 &&
-		len(s.Skills) == 0 &&
-		len(s.MCP) == 0
-}

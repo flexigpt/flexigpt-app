@@ -1,4 +1,4 @@
-package session
+package basesession
 
 import (
 	"encoding/json"
@@ -11,8 +11,8 @@ const (
 )
 
 type sequentialChatDriverState struct {
-	BatchOperationID OperationID `json:"batchOperationID,omitempty"`
-	BatchConsumed    bool        `json:"batchConsumed"`
+	BatchOperationID ModelOperationID `json:"batchOperationID,omitempty"`
+	BatchConsumed    bool             `json:"batchConsumed"`
 }
 
 type SequentialChatDriver struct{}
@@ -47,7 +47,6 @@ func (d *SequentialChatDriver) Advance(
 			state.Kind,
 		)
 	}
-
 	if state.Version != 0 && state.Version != d.Version() {
 		return DriverTransition{}, fmt.Errorf(
 			"sequential chat driver does not support state version %d",
@@ -71,8 +70,8 @@ func (d *SequentialChatDriver) Advance(
 		current.BatchConsumed = false
 
 		if !event.ModelUsable && !event.ModelHasToolCalls {
-			outcome := RunOutcome{
-				Kind:    RunOutcomeFailed,
+			outcome := TurnOutcome{
+				Kind:    TurnOutcomeFailed,
 				Code:    "model_response_unusable",
 				Message: "the model operation ended without a usable response",
 			}
@@ -83,9 +82,9 @@ func (d *SequentialChatDriver) Advance(
 		}
 	}
 
-	if view.RunState.Terminal() ||
-		view.RunState == RunStatePaused ||
-		view.RunState == RunStateCancelling ||
+	if view.TurnState.Terminal() ||
+		view.TurnState == TurnStatePaused ||
+		view.TurnState == TurnStateCancelling ||
 		view.Controls.Paused ||
 		view.Controls.CancellationRequested {
 		return DriverTransition{
@@ -93,8 +92,6 @@ func (d *SequentialChatDriver) Advance(
 		}, nil
 	}
 
-	// The sequential driver never overlaps a new model operation with tools
-	// from an earlier batch.
 	if view.ActiveModelOperationID != "" {
 		return DriverTransition{
 			NextState: encodeDriverState(d.Kind(), d.Version(), current),
@@ -106,20 +103,19 @@ func (d *SequentialChatDriver) Advance(
 		if event.Kind == DriverEventModelFinished ||
 			(event.Kind == DriverEventResumed &&
 				view.ActiveModelOperationID == "") {
-			outcome := RunOutcome{Kind: RunOutcomeCompleted}
+			outcome := TurnOutcome{Kind: TurnOutcomeCompleted}
 			return DriverTransition{
 				NextState: encodeDriverState(d.Kind(), d.Version(), current),
 				Outcome:   &outcome,
 			}, nil
 		}
-
 		return DriverTransition{
 			NextState: encodeDriverState(d.Kind(), d.Version(), current),
 		}, nil
 	}
 
 	if hasInFlight(batch) {
-		running := RunStateRunning
+		running := TurnStateRunning
 		return DriverTransition{
 			NextState:    encodeDriverState(d.Kind(), d.Version(), current),
 			SetLifecycle: &running,
@@ -127,7 +123,7 @@ func (d *SequentialChatDriver) Advance(
 	}
 
 	if requested := firstRequestedOutstanding(view.RequestedCallIDs, batch); requested != nil {
-		running := RunStateRunning
+		running := TurnStateRunning
 		return DriverTransition{
 			NextState: encodeDriverState(d.Kind(), d.Version(), current),
 			Operations: []OperationIntent{{
@@ -145,7 +141,7 @@ func (d *SequentialChatDriver) Advance(
 				view.Controls.AutomaticTools,
 				current.BatchOperationID,
 			) {
-			running := RunStateRunning
+			running := TurnStateRunning
 			return DriverTransition{
 				NextState: encodeDriverState(d.Kind(), d.Version(), current),
 				Operations: []OperationIntent{{
@@ -157,7 +153,7 @@ func (d *SequentialChatDriver) Advance(
 			}, nil
 		}
 
-		waiting := RunStateWaiting
+		waiting := TurnStateWaiting
 		return DriverTransition{
 			NextState:    encodeDriverState(d.Kind(), d.Version(), current),
 			SetLifecycle: &waiting,
@@ -165,7 +161,7 @@ func (d *SequentialChatDriver) Advance(
 	}
 
 	if hasUnresolved(batch) {
-		waiting := RunStateWaiting
+		waiting := TurnStateWaiting
 		return DriverTransition{
 			NextState:    encodeDriverState(d.Kind(), d.Version(), current),
 			SetLifecycle: &waiting,
@@ -186,7 +182,7 @@ func (d *SequentialChatDriver) Advance(
 		)
 	if view.ContinuationRequested || automaticContinuation {
 		current.BatchConsumed = true
-		running := RunStateRunning
+		running := TurnStateRunning
 		return DriverTransition{
 			NextState: encodeDriverState(d.Kind(), d.Version(), current),
 			Operations: []OperationIntent{{
@@ -197,7 +193,7 @@ func (d *SequentialChatDriver) Advance(
 		}, nil
 	}
 
-	waiting := RunStateWaiting
+	waiting := TurnStateWaiting
 	return DriverTransition{
 		NextState:    encodeDriverState(d.Kind(), d.Version(), current),
 		SetLifecycle: &waiting,
@@ -206,10 +202,9 @@ func (d *SequentialChatDriver) Advance(
 
 func localBatchCalls(
 	calls []DriverToolCallView,
-	operationID OperationID,
+	operationID ModelOperationID,
 ) []DriverToolCallView {
 	output := make([]DriverToolCallView, 0, len(calls))
-
 	for _, call := range calls {
 		if call.OriginOperationID != operationID ||
 			!call.Required ||
@@ -218,7 +213,6 @@ func localBatchCalls(
 		}
 		output = append(output, call)
 	}
-
 	return output
 }
 
@@ -233,7 +227,6 @@ func hasInFlight(calls []DriverToolCallView) bool {
 		default:
 		}
 	}
-
 	return false
 }
 
@@ -245,7 +238,6 @@ func firstRequestedOutstanding(
 	for _, call := range calls {
 		byID[call.ID] = call
 	}
-
 	for _, id := range requested {
 		call, found := byID[id]
 		if !found || call.State == ToolCallStateResolved {
@@ -257,7 +249,6 @@ func firstRequestedOutstanding(
 			return &copyValue
 		}
 	}
-
 	return nil
 }
 
@@ -270,7 +261,6 @@ func firstPending(calls []DriverToolCallView) *DriverToolCallView {
 		copyValue := call
 		return &copyValue
 	}
-
 	return nil
 }
 
@@ -282,7 +272,6 @@ func hasUnresolved(calls []DriverToolCallView) bool {
 		}
 		return true
 	}
-
 	return false
 }
 
@@ -290,7 +279,6 @@ func allAutomaticAndSuccessful(calls []DriverToolCallView) bool {
 	if len(calls) == 0 {
 		return false
 	}
-
 	for _, call := range calls {
 		if !call.Automatic ||
 			call.State != ToolCallStateResolved ||
@@ -299,22 +287,19 @@ func allAutomaticAndSuccessful(calls []DriverToolCallView) bool {
 			return false
 		}
 	}
-
 	return true
 }
 
 func automationHoldApplies(
 	hold AutomationHold,
-	operationID OperationID,
+	operationID ModelOperationID,
 ) bool {
 	if !hold.Enabled {
 		return false
 	}
-
 	if hold.Scope == AutomationHoldIndefinite {
 		return true
 	}
-
 	return hold.TargetOperationID == "" ||
 		hold.TargetOperationID == operationID
 }

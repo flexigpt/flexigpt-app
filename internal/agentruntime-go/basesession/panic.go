@@ -1,4 +1,4 @@
-package session
+package basesession
 
 import (
 	"context"
@@ -7,15 +7,9 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/backgroundutil"
 )
 
-// launchWork associates the common background panic boundary with the exact
-// Run-owned work item. Failure handling completes before the tracked effect
-// finishes, so Runtime.Close cannot race past unsettled panic recovery.
-func (r *Runtime) launchWork(
-	ctx context.Context,
-	work runtimeWork,
-) {
+func (r *Runtime) launchWork(ctx context.Context, work runtimeWork) {
 	r.launchEffectWithFailure(
-		"session "+string(work.Kind),
+		"basesession "+string(work.Kind),
 		func(failure backgroundutil.PanicFailureError) {
 			r.handleWorkPanic(ctx, work, failure)
 		},
@@ -32,7 +26,7 @@ func (r *Runtime) handleWorkPanic(
 ) {
 	r.reportDiagnostic(ctx, RuntimeDiagnostic{
 		SessionID: work.SessionID,
-		RunID:     work.RunID,
+		TurnID:    work.TurnID,
 		Operation: failure.Operation,
 		Message:   "background execution panicked",
 		Cause:     failure.Error(),
@@ -52,16 +46,11 @@ func (r *Runtime) handleWorkPanic(
 			},
 			failure,
 		)
-
 	case workToolEvaluate, workToolExecute:
 		r.finishPanickedToolWork(ctx, work, failure)
-
 	case workResolveWait, workExpireWait:
 		r.finishPanickedWaitWork(ctx, work, failure)
-
 	case workCloseSkill:
-		// Cleanup failure is diagnostic-only. It must not rewrite an already
-		// settled Run outcome or resurrect its private Skill session handle.
 	default:
 	}
 }
@@ -73,16 +62,13 @@ func (r *Runtime) finishPanickedToolWork(
 ) {
 	r.mu.Lock()
 
-	sessionValue, run, err := r.sessionAndRunLocked(
-		work.SessionID,
-		work.RunID,
-	)
+	sessionValue, turn, err := r.sessionAndTurnLocked(work.SessionID, work.TurnID)
 	if err != nil {
 		r.mu.Unlock()
 		return
 	}
 
-	call := findToolCall(run, work.ToolCallID)
+	call := findToolCall(turn, work.ToolCallID)
 	if call == nil {
 		r.mu.Unlock()
 		return
@@ -99,54 +85,35 @@ func (r *Runtime) finishPanickedToolWork(
 	}
 
 	effects := runtimeEffects{}
-	releaseDispatchCancel(
-		r.cancels,
-		toolEvaluationCancelKey(run.ID, call.ID),
-		&effects,
-	)
+	releaseDispatchCancel(r.cancels, toolEvaluationCancelKey(turn.ID, call.ID), &effects)
 
-	// A panic after an external invocation started is not evidence that the
-	// side effect failed. Preserve the attempt as uncertain and do not create
-	// a selected result that continuation could consume.
 	for index := range call.Attempts {
 		attempt := &call.Attempts[index]
 		if attempt.State != ToolAttemptStateRunning {
 			continue
 		}
-
 		attempt.State = ToolAttemptStateUncertain
 		attempt.Uncertain = true
 		attempt.Error = failure.Error()
 		attempt.FinishedAt = r.now()
-
-		releaseDispatchCancel(
-			r.cancels,
-			toolExecutionCancelKey(run.ID, attempt.ID),
-			&effects,
-		)
+		releaseDispatchCancel(r.cancels, toolExecutionCancelKey(turn.ID, attempt.ID), &effects)
 	}
 
 	if call.WaitID != "" {
-		r.invalidatePanickedWaitLocked(
-			sessionValue,
-			run,
-			call.WaitID,
-			failure.Error(),
-			&effects,
-		)
+		r.invalidatePanickedWaitLocked(sessionValue, turn, call.WaitID, failure.Error(), &effects)
 	}
 
 	call.State = ToolCallStateFailed
 	call.LastFailure = failure.Error()
 	call.Authorization = nil
 	call.WaitID = ""
-	removeRequestedCall(run, call.ID)
-	r.touchRunLocked(sessionValue, run)
+	removeRequestedCall(turn, call.ID)
+	r.touchTurnLocked(sessionValue, turn)
 
-	r.recordRunEventLocked(
+	r.recordTurnEventLocked(
 		&effects,
 		sessionValue,
-		run,
+		turn,
 		"",
 		RuntimeEventToolCallFailed,
 		call.OriginOperationID,
@@ -156,19 +123,8 @@ func (r *Runtime) finishPanickedToolWork(
 		ToolCallFailedEventData{Error: failure.Error()},
 	)
 
-	r.markRunTerminalLocked(
-		sessionValue,
-		run,
-		"",
-		panicRunOutcome(run, failure),
-		&effects,
-	)
-	r.checkpointLocked(
-		&effects,
-		RuntimeEventToolCallFailed,
-		sessionValue,
-		run,
-	)
+	r.markTurnTerminalLocked(sessionValue, turn, "", panicTurnOutcome(turn, failure), &effects)
+	r.checkpointLocked(&effects, RuntimeEventToolCallFailed, sessionValue, turn)
 
 	r.mu.Unlock()
 	r.flushEffects(ctx, effects)
@@ -181,49 +137,33 @@ func (r *Runtime) finishPanickedWaitWork(
 ) {
 	r.mu.Lock()
 
-	sessionValue, run, err := r.sessionAndRunLocked(
-		work.SessionID,
-		work.RunID,
-	)
+	sessionValue, turn, err := r.sessionAndTurnLocked(work.SessionID, work.TurnID)
 	if err != nil {
 		r.mu.Unlock()
 		return
 	}
 
-	wait := findWaitingRequest(run, work.WaitID)
-	if wait == nil ||
-		(wait.Status != WaitStatusPending &&
-			wait.Status != WaitStatusResolving) {
+	wait := findWait(turn, work.WaitID)
+	if wait == nil || (wait.Status != WaitStatusPending && wait.Status != WaitStatusResolving) {
 		r.mu.Unlock()
 		return
 	}
 
 	effects := runtimeEffects{}
-	releaseDispatchCancel(
-		r.cancels,
-		waitResolutionCancelKey(run.ID, wait.ID),
-		&effects,
-	)
+	releaseDispatchCancel(r.cancels, waitResolutionCancelKey(turn.ID, wait.ID), &effects)
+	r.invalidatePanickedWaitLocked(sessionValue, turn, wait.ID, failure.Error(), &effects)
 
-	r.invalidatePanickedWaitLocked(
-		sessionValue,
-		run,
-		wait.ID,
-		failure.Error(),
-		&effects,
-	)
-
-	if call := findToolCall(run, wait.ToolCallID); call != nil {
+	if call := findToolCall(turn, wait.ToolCallID); call != nil {
 		call.State = ToolCallStateFailed
 		call.LastFailure = failure.Error()
 		call.Authorization = nil
 		call.WaitID = ""
-		removeRequestedCall(run, call.ID)
+		removeRequestedCall(turn, call.ID)
 
-		r.recordRunEventLocked(
+		r.recordTurnEventLocked(
 			&effects,
 			sessionValue,
-			run,
+			turn,
 			"",
 			RuntimeEventToolCallFailed,
 			call.OriginOperationID,
@@ -234,20 +174,9 @@ func (r *Runtime) finishPanickedWaitWork(
 		)
 	}
 
-	r.touchRunLocked(sessionValue, run)
-	r.markRunTerminalLocked(
-		sessionValue,
-		run,
-		"",
-		panicRunOutcome(run, failure),
-		&effects,
-	)
-	r.checkpointLocked(
-		&effects,
-		RuntimeEventWaitResolved,
-		sessionValue,
-		run,
-	)
+	r.touchTurnLocked(sessionValue, turn)
+	r.markTurnTerminalLocked(sessionValue, turn, "", panicTurnOutcome(turn, failure), &effects)
+	r.checkpointLocked(&effects, RuntimeEventWaitResolved, sessionValue, turn)
 
 	r.mu.Unlock()
 	r.flushEffects(ctx, effects)
@@ -255,31 +184,29 @@ func (r *Runtime) finishPanickedWaitWork(
 
 func (r *Runtime) invalidatePanickedWaitLocked(
 	sessionValue *Session,
-	run *Run,
+	turn *Turn,
 	waitID WaitID,
 	message string,
 	effects *runtimeEffects,
 ) {
-	wait := findWaitingRequest(run, waitID)
+	wait := findWait(turn, waitID)
 	if wait == nil {
 		return
 	}
-
 	switch wait.Status {
 	case WaitStatusPending, WaitStatusResolving:
 	default:
 		return
 	}
-
 	wait.Status = WaitStatusInvalid
 	wait.Error = message
 	wait.UpdatedAt = r.now()
 	r.clearWaitReferenceLocked(wait.ID)
 
-	r.recordRunEventLocked(
+	r.recordTurnEventLocked(
 		effects,
 		sessionValue,
-		run,
+		turn,
 		"",
 		RuntimeEventWaitResolved,
 		wait.OperationID,
@@ -290,16 +217,12 @@ func (r *Runtime) invalidatePanickedWaitLocked(
 	)
 }
 
-func panicRunOutcome(
-	run *Run,
-	failure backgroundutil.PanicFailureError,
-) RunOutcome {
-	kind := RunOutcomeFailed
-	if run.Controls.CancellationRequested {
-		kind = RunOutcomeCancelled
+func panicTurnOutcome(turn *Turn, failure backgroundutil.PanicFailureError) TurnOutcome {
+	kind := TurnOutcomeFailed
+	if turn.Controls.CancellationRequested {
+		kind = TurnOutcomeCancelled
 	}
-
-	return RunOutcome{
+	return TurnOutcome{
 		Kind:    kind,
 		Code:    backgroundutil.PanicFailureCode,
 		Message: failure.Error(),
@@ -315,7 +238,6 @@ func releaseDispatchCancel(
 	if !found {
 		return
 	}
-
 	delete(cancels, key)
 	effects.cancels = append(effects.cancels, cancel)
 }

@@ -3,6 +3,7 @@ package sessionstorev3
 import (
 	"time"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 )
 
@@ -52,7 +53,8 @@ type SessionPage struct {
 // It contains no live Runtime maps, private bindings, clients, callbacks,
 // Artifact Store handles, or frontend state.
 type SemanticSessionExport struct {
-	Session workflowsessionRuntime.Session `json:"session"`
+	Base     basesession.Session           `json:"base"`
+	Workflow *workflowsessionRuntime.State `json:"workflow,omitempty"`
 }
 
 type ListExecutionsRequest struct {
@@ -82,8 +84,8 @@ type sessionDocument struct {
 	SchemaVersion string                                 `json:"schemaVersion"`
 	Kind          sessionDocumentKind                    `json:"kind"`
 	SessionID     workflowsessionRuntime.SessionID       `json:"sessionID"`
-	Base          *BaseSession                           `json:"base,omitempty"`
-	Workflow      *workflowsessionRuntime.Session        `json:"workflow,omitempty"`
+	Base          *basesession.Session                   `json:"base,omitempty"`
+	Workflow      *workflowsessionRuntime.State          `json:"workflow,omitempty"`
 	DeletedAt     *time.Time                             `json:"deletedAt,omitempty"`
 	Commands      []workflowsessionRuntime.CommandRecord `json:"commands,omitempty"`
 }

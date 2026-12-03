@@ -1,4 +1,4 @@
-package session
+package basesession
 
 import (
 	"context"
@@ -14,33 +14,24 @@ var errStaleDispatch = errors.New("runtime dispatch became stale")
 
 const waitOwnerMissingStr = "wait_owner_missing"
 
-func (r *Runtime) dispatchWork(
-	ctx context.Context,
-	work runtimeWork,
-) {
+func (r *Runtime) dispatchWork(ctx context.Context, work runtimeWork) {
 	switch work.Kind {
 	case workModel:
 		r.dispatchModel(ctx, work)
-
 	case workToolEvaluate:
 		r.dispatchToolEvaluation(ctx, work)
-
 	case workToolExecute:
 		r.dispatchToolExecution(ctx, work)
-
 	case workResolveWait:
 		r.dispatchWaitResolution(ctx, work)
-
 	case workExpireWait:
 		r.dispatchWaitExpiry(ctx, work)
-
 	case workCloseSkill:
 		r.dispatchSkillClose(ctx, work)
-
 	default:
 		r.reportDiagnostic(ctx, RuntimeDiagnostic{
 			SessionID: work.SessionID,
-			RunID:     work.RunID,
+			TurnID:    work.TurnID,
 			Operation: "dispatch runtime work",
 			Message:   "runtime work has an unsupported kind",
 			Cause:     string(work.Kind),
@@ -49,10 +40,7 @@ func (r *Runtime) dispatchWork(
 	}
 }
 
-func (r *Runtime) dispatchModel(
-	ctx context.Context,
-	work runtimeWork,
-) {
+func (r *Runtime) dispatchModel(ctx context.Context, work runtimeWork) {
 	operationCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -62,87 +50,68 @@ func (r *Runtime) dispatchModel(
 		return
 	}
 
-	sessionValue, run, err := r.sessionAndRunLocked(
-		work.SessionID,
-		work.RunID,
-	)
+	sessionValue, turn, err := r.sessionAndTurnLocked(work.SessionID, work.TurnID)
 	if err != nil {
 		r.mu.Unlock()
 		return
 	}
 
-	operation := findModelOperation(run, work.OperationID)
+	operation := findModelOperation(turn, work.OperationID)
 	if operation == nil ||
-		operation.State != OperationStateQueued ||
-		run.Controls.Paused ||
-		run.Controls.CancellationRequested ||
-		run.State.Terminal() {
+		operation.State != ModelOperationStateQueued ||
+		turn.Controls.Paused ||
+		turn.Controls.CancellationRequested ||
+		turn.State.Terminal() {
 		r.mu.Unlock()
 		return
 	}
 	if operation.Automatic &&
-		automationHoldApplies(
-			run.Controls.AutomaticContinuation,
-			operation.ID,
-		) {
+		automationHoldApplies(turn.Controls.AutomaticContinuation, operation.ID) {
 		effects := runtimeEffects{}
-		if run.State != RunStateWaiting {
-			run.State = RunStateWaiting
-			r.touchRunLocked(sessionValue, run)
-			r.recordRunEventLocked(
+		if turn.State != TurnStateWaiting {
+			turn.State = TurnStateWaiting
+			r.touchTurnLocked(sessionValue, turn)
+			r.recordTurnEventLocked(
 				&effects,
 				sessionValue,
-				run,
+				turn,
 				"",
-				RuntimeEventRunStateChanged,
+				RuntimeEventTurnStateChanged,
 				operation.ID,
 				"",
 				"",
 				"",
-				RunStateChangedEventData{State: RunStateWaiting},
+				TurnStateChangedEventData{State: TurnStateWaiting},
 			)
-			r.checkpointLocked(
-				&effects,
-				RuntimeEventRunStateChanged,
-				sessionValue,
-				run,
-			)
+			r.checkpointLocked(&effects, RuntimeEventTurnStateChanged, sessionValue, turn)
 		}
 		r.mu.Unlock()
 		r.flushEffects(operationCtx, effects)
 		return
 	}
 
-	operation.State = OperationStatePreparing
-	r.cancels[modelCancelKey(run.ID, operation.ID)] = cancel
-	r.touchRunLocked(sessionValue, run)
+	operation.State = ModelOperationStatePreparing
+	r.cancels[modelCancelKey(turn.ID, operation.ID)] = cancel
+	r.touchTurnLocked(sessionValue, turn)
 
 	effects := runtimeEffects{}
-	r.recordRunEventLocked(
+	r.recordTurnEventLocked(
 		&effects,
 		sessionValue,
-		run,
+		turn,
 		"",
 		RuntimeEventModelOperationStarted,
 		operation.ID,
 		"",
 		"",
 		"",
-		ModelOperationStateEventData{State: OperationStatePreparing},
+		ModelOperationStateEventData{State: ModelOperationStatePreparing},
 	)
-	r.checkpointLocked(
-		&effects,
-		RuntimeEventModelOperationStarted,
-		sessionValue,
-		run,
-	)
+	r.checkpointLocked(&effects, RuntimeEventModelOperationStarted, sessionValue, turn)
 	r.mu.Unlock()
 	r.flushEffects(operationCtx, effects)
 
-	prepared, preparationErr := r.prepareModelOperationForDispatch(
-		operationCtx,
-		work,
-	)
+	prepared, preparationErr := r.prepareModelOperationForDispatch(operationCtx, work)
 	if preparationErr != nil {
 		if errors.Is(preparationErr, errStaleDispatch) {
 			return
@@ -164,13 +133,12 @@ func (r *Runtime) dispatchModel(
 	if err := r.ensureSkillSessionForModel(
 		operationCtx,
 		work.SessionID,
-		work.RunID,
+		work.TurnID,
 		work.OperationID,
 	); err != nil {
 		if errors.Is(err, errStaleDispatch) {
 			return
 		}
-
 		r.finishModelExecution(
 			operationCtx,
 			work,
@@ -186,78 +154,65 @@ func (r *Runtime) dispatchModel(
 	}
 
 	r.mu.Lock()
-	sessionValue, run, err = r.sessionAndRunLocked(
-		work.SessionID,
-		work.RunID,
-	)
+	sessionValue, turn, err = r.sessionAndTurnLocked(work.SessionID, work.TurnID)
 	if err != nil {
 		r.mu.Unlock()
 		return
 	}
 
-	operation = findModelOperation(run, work.OperationID)
+	operation = findModelOperation(turn, work.OperationID)
 	if operation != nil &&
-		operation.State == OperationStatePreparing &&
-		run.Controls.Paused &&
-		!run.Controls.CancellationRequested &&
-		!run.State.Terminal() {
-		operation.State = OperationStateQueued
-		delete(r.cancels, modelCancelKey(run.ID, operation.ID))
-		r.touchRunLocked(sessionValue, run)
+		operation.State == ModelOperationStatePreparing &&
+		turn.Controls.Paused &&
+		!turn.Controls.CancellationRequested &&
+		!turn.State.Terminal() {
+		operation.State = ModelOperationStateQueued
+		delete(r.cancels, modelCancelKey(turn.ID, operation.ID))
+		r.touchTurnLocked(sessionValue, turn)
 		effects = runtimeEffects{}
-		r.checkpointLocked(
-			&effects,
-			RuntimeEventRunStateChanged,
-			sessionValue,
-			run,
-		)
+		r.checkpointLocked(&effects, RuntimeEventTurnStateChanged, sessionValue, turn)
 		r.mu.Unlock()
 		r.flushEffects(operationCtx, effects)
 		return
 	}
 	if operation == nil ||
-		operation.State != OperationStatePreparing ||
-		run.Controls.Paused ||
-		run.Controls.CancellationRequested ||
-		run.State.Terminal() {
+		operation.State != ModelOperationStatePreparing ||
+		turn.Controls.Paused ||
+		turn.Controls.CancellationRequested ||
+		turn.State.Terminal() {
 		r.mu.Unlock()
 		return
 	}
 
-	operation.State = OperationStateRunning
+	operation.State = ModelOperationStateRunning
 	operation.StartedAt = r.now()
 
 	request := ModelExecutionRequest{
 		SessionID:      sessionValue.ID,
-		RunID:          run.ID,
+		TurnID:         turn.ID,
 		OperationID:    operation.ID,
-		Configuration:  cloneJSON(operation.Request.Configuration),
-		History:        cloneJSON(operation.Request.History),
-		Current:        cloneJSON(operation.Request.Current),
-		SkillSessionID: run.SkillSession.ID,
+		Defaults:       cloneJSON(operation.Defaults),
+		History:        cloneConversationMessages(operation.History),
+		Current:        cloneConversationMessage(operation.Current),
+		SkillSessionID: turn.SkillState.ID,
 		Preparation:    cloneOperationPreparation(prepared),
 	}
-	r.touchRunLocked(sessionValue, run)
+	r.touchTurnLocked(sessionValue, turn)
 
 	effects = runtimeEffects{}
-	r.recordRunEventLocked(
+	r.recordTurnEventLocked(
 		&effects,
 		sessionValue,
-		run,
+		turn,
 		"",
 		RuntimeEventModelOperationStarted,
 		operation.ID,
 		"",
 		"",
 		"",
-		ModelOperationStateEventData{State: OperationStateRunning},
+		ModelOperationStateEventData{State: ModelOperationStateRunning},
 	)
-	r.checkpointLocked(
-		&effects,
-		RuntimeEventModelOperationStarted,
-		sessionValue,
-		run,
-	)
+	r.checkpointLocked(&effects, RuntimeEventModelOperationStarted, sessionValue, turn)
 	r.mu.Unlock()
 	r.flushEffects(operationCtx, effects)
 
@@ -266,155 +221,111 @@ func (r *Runtime) dispatchModel(
 		request,
 		ModelStream{
 			OnText: func(text string) error {
-				r.appendModelStream(
-					operationCtx,
-					work.SessionID,
-					work.RunID,
-					work.OperationID,
-					text,
-					false,
-				)
+				r.appendModelStream(operationCtx, work.SessionID, work.TurnID, work.OperationID, text, false)
 				return operationCtx.Err()
 			},
 			OnThinking: func(thinking string) error {
-				r.appendModelStream(
-					operationCtx,
-					work.SessionID,
-					work.RunID,
-					work.OperationID,
-					thinking,
-					true,
-				)
+				r.appendModelStream(operationCtx, work.SessionID, work.TurnID, work.OperationID, thinking, true)
 				return operationCtx.Err()
 			},
 		},
 	)
 
-	r.finishModelExecution(
-		operationCtx,
-		work,
-		result,
-		executeErr,
-	)
+	r.finishModelExecution(operationCtx, work, result, executeErr)
 }
 
 func (r *Runtime) ensureSkillSessionForModel(
 	ctx context.Context,
 	sessionID SessionID,
-	runID RunID,
-	operationID OperationID,
+	turnID TurnID,
+	operationID ModelOperationID,
 ) error {
 	r.mu.RLock()
-	_, run, err := r.sessionAndRunLocked(
-		sessionID,
-		runID,
-	)
+	_, turn, err := r.sessionAndTurnLocked(sessionID, turnID)
 	if err != nil {
 		r.mu.RUnlock()
 		return err
 	}
 
-	operation := findModelOperation(run, operationID)
-	if operation == nil ||
-		operation.State != OperationStatePreparing {
+	operation := findModelOperation(turn, operationID)
+	if operation == nil || operation.State != ModelOperationStatePreparing {
 		r.mu.RUnlock()
 		return errStaleDispatch
 	}
 
 	preparation := cloneOperationPreparation(operation.Preparation)
-	generation := run.SkillSession.Generation
+	generation := turn.SkillState.Generation
 	r.mu.RUnlock()
 
 	if err := RequirePreparedOperation(preparation); err != nil {
 		return err
 	}
-	enabled := uniqueArtifactReferences(
-		cloneJSON(preparation.EffectiveSkills),
-	)
+	enabled := uniqueArtifactReferences(cloneJSON(preparation.EffectiveSkills))
 
 	r.mu.Lock()
 	var sessionValue *Session
-	sessionValue, run, err = r.sessionAndRunLocked(
-		sessionID,
-		runID,
-	)
+	sessionValue, turn, err = r.sessionAndTurnLocked(sessionID, turnID)
 	if err != nil {
 		r.mu.Unlock()
 		return err
 	}
 
-	operation = findModelOperation(run, operationID)
+	operation = findModelOperation(turn, operationID)
 	if operation == nil ||
-		operation.State != OperationStatePreparing ||
-		run.SkillSession.Generation != generation ||
-		run.Controls.CancellationRequested {
+		operation.State != ModelOperationStatePreparing ||
+		turn.SkillState.Generation != generation ||
+		turn.Controls.CancellationRequested {
 		r.mu.Unlock()
 		return errStaleDispatch
 	}
 
 	effects := runtimeEffects{}
-	previousID := run.SkillSession.ID
-	currentEnabled := uniqueArtifactReferences(run.SkillSession.Enabled)
+	previousID := turn.SkillState.ID
+	currentEnabled := uniqueArtifactReferences(turn.SkillState.Enabled)
 	changed := false
 
 	if !artifactReferencesEqual(currentEnabled, enabled) {
-		run.SkillSession.Enabled = cloneJSON(enabled)
-		run.SkillSession.Active = filterReferences(
-			cloneJSON(preparation.ActiveSkills),
-			enabled,
-		)
-		run.SkillSession.Generation++
-		run.SkillSession.EstablishedGeneration = 0
-		generation = run.SkillSession.Generation
+		turn.SkillState.Enabled = cloneJSON(enabled)
+		turn.SkillState.Active = filterReferences(cloneJSON(preparation.ActiveSkills), enabled)
+		turn.SkillState.Generation++
+		turn.SkillState.EstablishedGeneration = 0
+		generation = turn.SkillState.Generation
 		changed = true
 	} else {
-		active := filterReferences(
-			cloneJSON(run.SkillSession.Active),
-			enabled,
-		)
-		if !artifactReferencesEqual(run.SkillSession.Active, active) {
-			run.SkillSession.Active = cloneJSON(active)
+		active := filterReferences(cloneJSON(turn.SkillState.Active), enabled)
+		if !artifactReferencesEqual(turn.SkillState.Active, active) {
+			turn.SkillState.Active = cloneJSON(active)
 			changed = true
 		}
 	}
 
 	if len(enabled) == 0 {
-		if run.SkillSession.ID != "" ||
-			run.SkillSession.EstablishedGeneration != 0 {
-			run.SkillSession.ID = ""
-			run.SkillSession.EstablishedGeneration = 0
+		if turn.SkillState.ID != "" || turn.SkillState.EstablishedGeneration != 0 {
+			turn.SkillState.ID = ""
+			turn.SkillState.EstablishedGeneration = 0
 			changed = true
 		}
-
 		if changed {
-			r.touchRunLocked(sessionValue, run)
-			r.recordRunEventLocked(
+			r.touchTurnLocked(sessionValue, turn)
+			r.recordTurnEventLocked(
 				&effects,
 				sessionValue,
-				run,
+				turn,
 				"",
 				RuntimeEventSkillSessionChanged,
 				operationID,
 				"",
 				"",
 				"",
-				SkillSessionChangedEventData{
-					SkillSessionID: "",
-					ActiveSkills:   nil,
-				},
+				SkillSessionChangedEventData{SkillSessionID: "", ActiveSkills: nil},
 			)
-			r.checkpointLocked(
-				&effects,
-				RuntimeEventSkillSessionChanged,
-				sessionValue,
-				run,
-			)
+			r.checkpointLocked(&effects, RuntimeEventSkillSessionChanged, sessionValue, turn)
 		}
 		if previousID != "" {
 			effects.work = append(effects.work, runtimeWork{
 				Kind:      workCloseSkill,
 				SessionID: sessionID,
-				RunID:     runID,
+				TurnID:    turnID,
 				SkillID:   previousID,
 			})
 		}
@@ -423,20 +334,19 @@ func (r *Runtime) ensureSkillSessionForModel(
 		return nil
 	}
 
-	if previousID != "" &&
-		run.SkillSession.EstablishedGeneration == generation {
+	if previousID != "" && turn.SkillState.EstablishedGeneration == generation {
 		r.mu.Unlock()
 		r.flushEffects(ctx, effects)
 		return nil
 	}
 
-	active := cloneJSON(run.SkillSession.Active)
+	active := cloneJSON(turn.SkillState.Active)
 	if changed {
-		r.touchRunLocked(sessionValue, run)
-		r.recordRunEventLocked(
+		r.touchTurnLocked(sessionValue, turn)
+		r.recordTurnEventLocked(
 			&effects,
 			sessionValue,
-			run,
+			turn,
 			"",
 			RuntimeEventSkillSessionChanged,
 			operationID,
@@ -448,12 +358,7 @@ func (r *Runtime) ensureSkillSessionForModel(
 				ActiveSkills:   cloneJSON(active),
 			},
 		)
-		r.checkpointLocked(
-			&effects,
-			RuntimeEventSkillSessionChanged,
-			sessionValue,
-			run,
-		)
+		r.checkpointLocked(&effects, RuntimeEventSkillSessionChanged, sessionValue, turn)
 	}
 	r.mu.Unlock()
 	r.flushEffects(ctx, effects)
@@ -471,59 +376,41 @@ func (r *Runtime) ensureSkillSessionForModel(
 		return ensureErr
 	}
 	if result.SessionID == "" {
-		return errors.New(
-			"skill-session controller returned an empty session ID",
-		)
+		return errors.New("skill-session controller returned an empty session ID")
 	}
 
 	r.mu.Lock()
-	sessionValue, run, err = r.sessionAndRunLocked(
-		sessionID,
-		runID,
-	)
+	sessionValue, turn, err = r.sessionAndTurnLocked(sessionID, turnID)
 	if err != nil {
 		r.mu.Unlock()
 		if result.SessionID != previousID {
-			r.closeSkillSession(
-				context.WithoutCancel(ctx),
-				result.SessionID,
-				sessionID,
-				runID,
-			)
+			r.closeSkillSession(context.WithoutCancel(ctx), result.SessionID, sessionID, turnID)
 		}
 		return err
 	}
 
-	operation = findModelOperation(run, operationID)
+	operation = findModelOperation(turn, operationID)
 	if operation == nil ||
-		operation.State != OperationStatePreparing ||
-		run.SkillSession.Generation != generation ||
-		run.Controls.CancellationRequested {
+		operation.State != ModelOperationStatePreparing ||
+		turn.SkillState.Generation != generation ||
+		turn.Controls.CancellationRequested {
 		r.mu.Unlock()
 		if result.SessionID != previousID {
-			r.closeSkillSession(
-				context.WithoutCancel(ctx),
-				result.SessionID,
-				sessionID,
-				runID,
-			)
+			r.closeSkillSession(context.WithoutCancel(ctx), result.SessionID, sessionID, turnID)
 		}
 		return errStaleDispatch
 	}
 
-	run.SkillSession.ID = result.SessionID
-	run.SkillSession.Active = filterReferences(
-		result.Active,
-		run.SkillSession.Enabled,
-	)
-	run.SkillSession.EstablishedGeneration = generation
-	r.touchRunLocked(sessionValue, run)
+	turn.SkillState.ID = result.SessionID
+	turn.SkillState.Active = filterReferences(result.Active, turn.SkillState.Enabled)
+	turn.SkillState.EstablishedGeneration = generation
+	r.touchTurnLocked(sessionValue, turn)
 
 	effects = runtimeEffects{}
-	r.recordRunEventLocked(
+	r.recordTurnEventLocked(
 		&effects,
 		sessionValue,
-		run,
+		turn,
 		"",
 		RuntimeEventSkillSessionChanged,
 		operationID,
@@ -532,18 +419,12 @@ func (r *Runtime) ensureSkillSessionForModel(
 		"",
 		SkillSessionChangedEventData{
 			SkillSessionID: result.SessionID,
-			ActiveSkills:   cloneJSON(run.SkillSession.Active),
+			ActiveSkills:   cloneJSON(turn.SkillState.Active),
 		},
 	)
-	r.checkpointLocked(
-		&effects,
-		RuntimeEventSkillSessionChanged,
-		sessionValue,
-		run,
-	)
+	r.checkpointLocked(&effects, RuntimeEventSkillSessionChanged, sessionValue, turn)
 	r.mu.Unlock()
 	r.flushEffects(ctx, effects)
-
 	return nil
 }
 
@@ -555,25 +436,22 @@ func (r *Runtime) finishModelExecution(
 ) {
 	r.mu.Lock()
 
-	sessionValue, run, err := r.sessionAndRunLocked(
-		work.SessionID,
-		work.RunID,
-	)
+	sessionValue, turn, err := r.sessionAndTurnLocked(work.SessionID, work.TurnID)
 	if err != nil {
 		r.mu.Unlock()
 		return
 	}
 
-	operation := findModelOperation(run, work.OperationID)
+	operation := findModelOperation(turn, work.OperationID)
 	if operation == nil || operation.State.Terminal() {
 		r.mu.Unlock()
 		return
 	}
 
 	delete(r.streamCheckpointAt, operation.ID)
-	delete(r.cancels, modelCancelKey(run.ID, operation.ID))
+	delete(r.cancels, modelCancelKey(turn.ID, operation.ID))
 	operation.FinishedAt = r.now()
-	run.ActiveModelOperationID = ""
+	turn.ActiveModelOperationID = ""
 
 	if executeErr != nil && result.Error == nil {
 		result.Error = &OperationError{
@@ -582,47 +460,34 @@ func (r *Runtime) finishModelExecution(
 		}
 	}
 
-	if run.Controls.CancellationRequested &&
-		isContextCancellationError(result.Error) {
+	if turn.Controls.CancellationRequested && isContextCancellationError(result.Error) {
 		result.Error = &OperationError{
-			Code:    string(RunStateCancelled),
+			Code:    string(TurnStateCancelled),
 			Message: "Generation was stopped by the user.",
 		}
 	}
 
 	preferStreamedOutput := result.Error != nil ||
-		run.Controls.CancellationRequested ||
+		turn.Controls.CancellationRequested ||
 		errors.Is(executeErr, context.Canceled)
-	result.Text = canonicalModelOutput(
-		result.Text,
-		operation.StreamedText,
-		preferStreamedOutput,
-	)
-	result.Thinking = canonicalModelOutput(
-		result.Thinking,
-		operation.StreamedThinking,
-		preferStreamedOutput,
-	)
+	result.Text = canonicalModelOutput(result.Text, operation.StreamedText, preferStreamedOutput)
+	result.Thinking = canonicalModelOutput(result.Thinking, operation.StreamedThinking, preferStreamedOutput)
 
-	//nolint:gocritic // Not suitable for switch.
-	if run.Controls.CancellationRequested ||
-		errors.Is(executeErr, context.Canceled) {
-		operation.State = OperationStateCancelled
+	if turn.Controls.CancellationRequested || errors.Is(executeErr, context.Canceled) {
+		operation.State = ModelOperationStateCancelled
 		if result.Error == nil {
 			operation.Error = &OperationError{
-				Code:    string(RunStateCancelled),
+				Code:    string(TurnStateCancelled),
 				Message: "model operation was cancelled",
 			}
 		} else {
 			operation.Error = cloneOperationError(result.Error)
 		}
-	} else if result.Error != nil &&
-		!result.Usable &&
-		len(result.ToolCalls) == 0 {
-		operation.State = OperationStateFailed
+	} else if result.Error != nil && !result.Usable && len(result.ToolCalls) == 0 {
+		operation.State = ModelOperationStateFailed
 		operation.Error = cloneOperationError(result.Error)
 	} else {
-		operation.State = OperationStateCompleted
+		operation.State = ModelOperationStateCompleted
 		operation.Error = cloneOperationError(result.Error)
 	}
 
@@ -636,40 +501,32 @@ func (r *Runtime) finishModelExecution(
 	operation.Preparation.Private = nil
 	operation.StreamedText = result.Text
 	operation.StreamedThinking = result.Thinking
-	operation.Preparation.Private = nil
 
-	currentIndex := transcriptMessageIndex(
-		sessionValue.Transcript,
-		operation.Request.Current.ID,
-	)
+	currentIndex := conversationMessageIndex(sessionValue.Conversation.Messages, operation.Current.ID)
 	if currentIndex >= 0 {
 		if len(result.HydratedCurrentContext) != 0 {
-			sessionValue.Transcript[currentIndex].InjectedContext = append(
+			sessionValue.Conversation.Messages[currentIndex].InjectedContext = append(
 				[]string(nil),
 				result.HydratedCurrentContext...,
 			)
-			operation.Request.Current.InjectedContext = append(
+			operation.Current.InjectedContext = append(
 				[]string(nil),
 				result.HydratedCurrentContext...,
 			)
 		}
 		if len(result.HydratedCurrentInputs) != 0 {
-			sessionValue.Transcript[currentIndex].ProtocolInputs = cloneJSON(
+			sessionValue.Conversation.Messages[currentIndex].ProtocolInputs = cloneJSON(
 				result.HydratedCurrentInputs,
 			)
-			sessionValue.Transcript[currentIndex].AttachmentsHydrated =
-				sessionValue.Transcript[currentIndex].AttachmentsHydrated ||
+			sessionValue.Conversation.Messages[currentIndex].AttachmentsHydrated =
+				sessionValue.Conversation.Messages[currentIndex].AttachmentsHydrated ||
 					result.AttachmentsHydrated
 		}
 		if len(result.RuntimeMetadata) != 0 {
-			sessionValue.Transcript[currentIndex].RuntimeMetadata = cloneRaw(
-				result.RuntimeMetadata,
-			)
+			sessionValue.Conversation.Messages[currentIndex].RuntimeMetadata = cloneRaw(result.RuntimeMetadata)
 		}
 		if len(result.Metadata) != 0 {
-			sessionValue.Transcript[currentIndex].Metadata = cloneRaw(
-				result.Metadata,
-			)
+			sessionValue.Conversation.Messages[currentIndex].Metadata = cloneRaw(result.Metadata)
 		}
 	}
 
@@ -677,57 +534,48 @@ func (r *Runtime) finishModelExecution(
 		strings.TrimSpace(result.Text) != "" ||
 		result.Error != nil ||
 		len(result.ToolCalls) != 0 {
-		status := "completed"
+		status := string(MessageStatusCompleted)
 		switch operation.State {
-		case OperationStateCancelled:
-			status = "cancelled"
-		case OperationStateInterrupted:
-			status = "interrupted"
-		case OperationStateFailed:
-			status = "failed"
+		case ModelOperationStateCancelled:
+			status = string(MessageStatusCancelled)
+		case ModelOperationStateInterrupted:
+			status = string(MessageStatusInterrupted)
+		case ModelOperationStateFailed:
+			status = string(MessageStatusFailed)
 		default:
 			if result.Error != nil {
-				status = "failed"
+				status = string(MessageStatusFailed)
 			}
 		}
 
-		sessionValue.Transcript = append(
-			sessionValue.Transcript,
-			TranscriptMessage{
-				ID:              r.newID(),
-				CreatedAt:       r.now(),
-				Role:            MessageRoleAssistant,
-				Status:          status,
-				Text:            result.Text,
-				ProtocolOutputs: cloneJSON(result.ProtocolOutputs),
-				OperationID:     operation.ID,
-				Error:           cloneOperationError(result.Error),
-				Metadata:        cloneRaw(result.Metadata),
-				RuntimeMetadata: cloneRaw(result.RuntimeMetadata),
+		sessionValue.Conversation.Messages = append(
+			sessionValue.Conversation.Messages,
+			ConversationMessage{
+				ID:               MessageID(r.newID()),
+				CreatedAt:        r.now(),
+				Role:             MessageRoleAssistant,
+				Status:           status,
+				Text:             result.Text,
+				ProtocolOutputs:  cloneJSON(result.ProtocolOutputs),
+				ModelOperationID: operation.ID,
+				Error:            cloneOperationError(result.Error),
+				Metadata:         cloneRaw(result.Metadata),
+				RuntimeMetadata:  cloneRaw(result.RuntimeMetadata),
 			},
 		)
 	}
 
 	effects := runtimeEffects{}
 	for _, proposal := range result.ToolCalls {
-		call := r.registerToolCallLocked(
-			sessionValue,
-			run,
-			operation,
-			proposal,
-			&effects,
-		)
-		operation.ToolCallIDs = append(
-			operation.ToolCallIDs,
-			call.ID,
-		)
+		call := r.registerToolCallLocked(sessionValue, turn, operation, proposal, &effects)
+		operation.ToolCallIDs = append(operation.ToolCallIDs, call.ID)
 	}
 
-	r.touchRunLocked(sessionValue, run)
-	r.recordRunEventLocked(
+	r.touchTurnLocked(sessionValue, turn)
+	r.recordTurnEventLocked(
 		&effects,
 		sessionValue,
-		run,
+		turn,
 		"",
 		RuntimeEventModelOperationFinished,
 		operation.ID,
@@ -741,22 +589,22 @@ func (r *Runtime) finishModelExecution(
 		},
 	)
 
-	if run.Controls.CancellationRequested {
-		r.markRunTerminalLocked(
+	if turn.Controls.CancellationRequested {
+		r.markTurnTerminalLocked(
 			sessionValue,
-			run,
+			turn,
 			"",
-			RunOutcome{
-				Kind:    RunOutcomeCancelled,
-				Code:    string(RunStateCancelled),
-				Message: "run cancellation was requested",
+			TurnOutcome{
+				Kind:    TurnOutcomeCancelled,
+				Code:    string(TurnStateCancelled),
+				Message: "turn cancellation was requested",
 			},
 			&effects,
 		)
 	} else {
 		r.advanceDriverLocked(
 			sessionValue,
-			run,
+			turn,
 			"",
 			DriverEvent{
 				Kind:              DriverEventModelFinished,
@@ -768,12 +616,7 @@ func (r *Runtime) finishModelExecution(
 		)
 	}
 
-	r.checkpointLocked(
-		&effects,
-		RuntimeEventModelOperationFinished,
-		sessionValue,
-		run,
-	)
+	r.checkpointLocked(&effects, RuntimeEventModelOperationFinished, sessionValue, turn)
 	r.mu.Unlock()
 	r.flushEffects(ctx, effects)
 }
@@ -781,8 +624,8 @@ func (r *Runtime) finishModelExecution(
 func (r *Runtime) appendModelStream(
 	ctx context.Context,
 	sessionID SessionID,
-	runID RunID,
-	operationID OperationID,
+	turnID TurnID,
+	operationID ModelOperationID,
 	value string,
 	thinking bool,
 ) {
@@ -796,20 +639,17 @@ func (r *Runtime) appendModelStream(
 		return
 	}
 
-	sessionValue, run, err := r.sessionAndRunLocked(
-		sessionID,
-		runID,
-	)
+	sessionValue, turn, err := r.sessionAndTurnLocked(sessionID, turnID)
 	if err != nil {
 		r.mu.Unlock()
 		return
 	}
 
-	operation := findModelOperation(run, operationID)
+	operation := findModelOperation(turn, operationID)
 	if operation == nil ||
-		(operation.State != OperationStatePreparing &&
-			operation.State != OperationStateRunning) ||
-		run.Controls.CancellationRequested {
+		(operation.State != ModelOperationStatePreparing &&
+			operation.State != ModelOperationStateRunning) ||
+		turn.Controls.CancellationRequested {
 		r.mu.Unlock()
 		return
 	}
@@ -819,13 +659,13 @@ func (r *Runtime) appendModelStream(
 	} else {
 		operation.StreamedText += value
 	}
-	r.touchRunLocked(sessionValue, run)
+	r.touchTurnLocked(sessionValue, turn)
 
 	effects := runtimeEffects{}
-	r.recordRunEventLocked(
+	r.recordTurnEventLocked(
 		&effects,
 		sessionValue,
-		run,
+		turn,
 		"",
 		RuntimeEventModelOutputAppended,
 		operationID,
@@ -838,12 +678,7 @@ func (r *Runtime) appendModelStream(
 		},
 	)
 	if r.shouldCheckpointStreamLocked(operationID) {
-		r.checkpointLocked(
-			&effects,
-			RuntimeEventModelOutputAppended,
-			sessionValue,
-			run,
-		)
+		r.checkpointLocked(&effects, RuntimeEventModelOutputAppended, sessionValue, turn)
 	}
 	r.mu.Unlock()
 	r.flushEffects(ctx, effects)
@@ -851,13 +686,13 @@ func (r *Runtime) appendModelStream(
 
 func (r *Runtime) registerToolCallLocked(
 	sessionValue *Session,
-	run *Run,
+	turn *Turn,
 	operation *ModelOperation,
 	proposal ToolCallProposal,
 	effects *runtimeEffects,
 ) ToolCall {
 	callID := proposal.ID
-	if callID == "" || findToolCall(run, callID) != nil {
+	if callID == "" || findToolCall(turn, callID) != nil {
 		callID = ToolCallID(r.newID())
 	}
 
@@ -890,11 +725,11 @@ func (r *Runtime) registerToolCallLocked(
 		}
 	}
 
-	run.ToolCalls = append(run.ToolCalls, call)
-	r.recordRunEventLocked(
+	turn.ToolCalls = append(turn.ToolCalls, call)
+	r.recordTurnEventLocked(
 		effects,
 		sessionValue,
-		run,
+		turn,
 		"",
 		RuntimeEventToolCallProposed,
 		operation.ID,
@@ -903,14 +738,10 @@ func (r *Runtime) registerToolCallLocked(
 		"",
 		call,
 	)
-
 	return call
 }
 
-func (r *Runtime) dispatchToolEvaluation(
-	ctx context.Context,
-	work runtimeWork,
-) {
+func (r *Runtime) dispatchToolEvaluation(ctx context.Context, work runtimeWork) {
 	evaluationCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -920,53 +751,38 @@ func (r *Runtime) dispatchToolEvaluation(
 		return
 	}
 
-	sessionValue, run, err := r.sessionAndRunLocked(
-		work.SessionID,
-		work.RunID,
-	)
+	sessionValue, turn, err := r.sessionAndTurnLocked(work.SessionID, work.TurnID)
 	if err != nil {
 		r.mu.Unlock()
 		return
 	}
 
-	call := findToolCall(run, work.ToolCallID)
+	call := findToolCall(turn, work.ToolCallID)
 	if call == nil ||
 		call.State != ToolCallStateEvaluationQueued ||
-		run.Controls.CancellationRequested ||
-		run.State.Terminal() {
+		turn.Controls.CancellationRequested ||
+		turn.State.Terminal() {
 		r.mu.Unlock()
 		return
 	}
 
-	if run.Controls.Paused ||
-		hasPendingRecoveryReview(run) ||
+	if turn.Controls.Paused ||
+		hasPendingRecoveryReview(turn) ||
 		(work.Automatic &&
-			automationHoldApplies(
-				run.Controls.AutomaticTools,
-				call.OriginOperationID,
-			)) {
-		changed := r.releaseQueuedToolWorkLocked(
-			sessionValue,
-			run,
-			call,
-		)
+			automationHoldApplies(turn.Controls.AutomaticTools, call.OriginOperationID)) {
+		changed := r.releaseQueuedToolWorkLocked(sessionValue, turn, call)
 		effects := runtimeEffects{}
 		if changed {
-			if !run.Controls.Paused && !hasPendingRecoveryReview(run) {
+			if !turn.Controls.Paused && !hasPendingRecoveryReview(turn) {
 				r.advanceDriverLocked(
 					sessionValue,
-					run,
+					turn,
 					"",
 					DriverEvent{Kind: DriverEventControlsChanged},
 					&effects,
 				)
 			}
-			r.checkpointLocked(
-				&effects,
-				RuntimeEventRunStateChanged,
-				sessionValue,
-				run,
-			)
+			r.checkpointLocked(&effects, RuntimeEventTurnStateChanged, sessionValue, turn)
 		}
 		r.mu.Unlock()
 		r.flushEffects(evaluationCtx, effects)
@@ -974,22 +790,22 @@ func (r *Runtime) dispatchToolEvaluation(
 	}
 
 	call.State = ToolCallStateEvaluating
-	r.cancels[toolEvaluationCancelKey(run.ID, call.ID)] = cancel
-	r.touchRunLocked(sessionValue, run)
+	r.cancels[toolEvaluationCancelKey(turn.ID, call.ID)] = cancel
+	r.touchTurnLocked(sessionValue, turn)
 
 	request := ToolExecutionRequest{
 		SessionID:      sessionValue.ID,
-		RunID:          run.ID,
+		TurnID:         turn.ID,
 		ToolCall:       cloneJSON(*call),
-		SkillSessionID: run.SkillSession.ID,
+		SkillSessionID: turn.SkillState.ID,
+		Authorization:  cloneRaw(call.Authorization),
 	}
-	request.Authorization = cloneRaw(call.Authorization)
 
 	effects := runtimeEffects{}
-	r.recordRunEventLocked(
+	r.recordTurnEventLocked(
 		&effects,
 		sessionValue,
-		run,
+		turn,
 		"",
 		RuntimeEventToolEvaluationStarted,
 		call.OriginOperationID,
@@ -998,37 +814,26 @@ func (r *Runtime) dispatchToolEvaluation(
 		"",
 		ToolEvaluationStartedEventData{Automatic: work.Automatic},
 	)
-	r.checkpointLocked(
-		&effects,
-		RuntimeEventToolEvaluationStarted,
-		sessionValue,
-		run,
-	)
+	r.checkpointLocked(&effects, RuntimeEventToolEvaluationStarted, sessionValue, turn)
 	r.mu.Unlock()
 	r.flushEffects(evaluationCtx, effects)
 
-	evaluation, evaluationErr := r.deps.Tools.EvaluateTool(
-		evaluationCtx,
-		request,
-	)
+	evaluation, evaluationErr := r.deps.Tools.EvaluateTool(evaluationCtx, request)
 
 	r.mu.Lock()
-	sessionValue, run, err = r.sessionAndRunLocked(
-		work.SessionID,
-		work.RunID,
-	)
+	sessionValue, turn, err = r.sessionAndTurnLocked(work.SessionID, work.TurnID)
 	if err != nil {
 		r.mu.Unlock()
 		return
 	}
 
-	call = findToolCall(run, work.ToolCallID)
+	call = findToolCall(turn, work.ToolCallID)
 	if call == nil {
 		r.mu.Unlock()
 		return
 	}
 
-	delete(r.cancels, toolEvaluationCancelKey(run.ID, call.ID))
+	delete(r.cancels, toolEvaluationCancelKey(turn.ID, call.ID))
 	if call.State != ToolCallStateEvaluating {
 		r.mu.Unlock()
 		return
@@ -1038,13 +843,13 @@ func (r *Runtime) dispatchToolEvaluation(
 	if evaluationErr != nil {
 		call.State = ToolCallStateFailed
 		call.LastFailure = evaluationErr.Error()
-		removeRequestedCall(run, call.ID)
-		r.touchRunLocked(sessionValue, run)
+		removeRequestedCall(turn, call.ID)
+		r.touchTurnLocked(sessionValue, turn)
 
-		r.recordRunEventLocked(
+		r.recordTurnEventLocked(
 			&effects,
 			sessionValue,
-			run,
+			turn,
 			"",
 			RuntimeEventToolCallFailed,
 			call.OriginOperationID,
@@ -1056,7 +861,7 @@ func (r *Runtime) dispatchToolEvaluation(
 		if call.Required {
 			r.advanceDriverLocked(
 				sessionValue,
-				run,
+				turn,
 				"",
 				DriverEvent{
 					Kind:        DriverEventToolSettled,
@@ -1066,13 +871,7 @@ func (r *Runtime) dispatchToolEvaluation(
 				&effects,
 			)
 		}
-
-		r.checkpointLocked(
-			&effects,
-			RuntimeEventToolCallFailed,
-			sessionValue,
-			run,
-		)
+		r.checkpointLocked(&effects, RuntimeEventToolCallFailed, sessionValue, turn)
 		r.mu.Unlock()
 		r.flushEffects(evaluationCtx, effects)
 		return
@@ -1084,12 +883,11 @@ func (r *Runtime) dispatchToolEvaluation(
 		if evaluation.Wait == nil {
 			call.State = ToolCallStateFailed
 			call.LastFailure = "tool evaluator required a wait without wait details"
-			r.touchRunLocked(sessionValue, run)
-
-			r.recordRunEventLocked(
+			r.touchTurnLocked(sessionValue, turn)
+			r.recordTurnEventLocked(
 				&effects,
 				sessionValue,
-				run,
+				turn,
 				"",
 				RuntimeEventToolCallFailed,
 				call.OriginOperationID,
@@ -1102,7 +900,7 @@ func (r *Runtime) dispatchToolEvaluation(
 			break
 		}
 
-		wait := WaitingRequest{
+		wait := Wait{
 			ID:                 WaitID(r.newID()),
 			Kind:               evaluation.Wait.Kind,
 			Status:             WaitStatusPending,
@@ -1117,19 +915,17 @@ func (r *Runtime) dispatchToolEvaluation(
 		}
 		call.State = ToolCallStateWaiting
 		call.WaitID = wait.ID
-		run.WaitingRequests = append(run.WaitingRequests, wait)
-		if !run.Controls.Paused {
-			run.State = RunStateWaiting
+		turn.Waits = append(turn.Waits, wait)
+		if !turn.Controls.Paused {
+			turn.State = TurnStateWaiting
 		}
-		r.waitReferences[wait.ID] = waitReference{
-			ExecutorReference: evaluation.Wait.ExecutorReference,
-		}
-		r.touchRunLocked(sessionValue, run)
+		r.waitReferences[wait.ID] = waitReference{ExecutorReference: evaluation.Wait.ExecutorReference}
+		r.touchTurnLocked(sessionValue, turn)
 
-		r.recordRunEventLocked(
+		r.recordTurnEventLocked(
 			&effects,
 			sessionValue,
-			run,
+			turn,
 			"",
 			RuntimeEventWaitRequested,
 			wait.OperationID,
@@ -1138,13 +934,7 @@ func (r *Runtime) dispatchToolEvaluation(
 			wait.ID,
 			wait,
 		)
-
-		r.scheduleWaitExpiryLocked(
-			&effects,
-			sessionValue.ID,
-			run.ID,
-			wait,
-		)
+		r.scheduleWaitExpiryLocked(&effects, sessionValue.ID, turn.ID, wait)
 
 	case ToolEvaluationDenied:
 		result := ToolExecutionResult{
@@ -1156,18 +946,10 @@ func (r *Runtime) dispatchToolEvaluation(
 		if evaluation.Result != nil {
 			result = *evaluation.Result
 		}
-
-		r.recordExecutionResultLocked(
-			sessionValue,
-			run,
-			call,
-			ToolAttemptID(""),
-			result,
-			&effects,
-		)
+		r.recordExecutionResultLocked(sessionValue, turn, call, ToolAttemptID(""), result, &effects)
 		r.advanceDriverLocked(
 			sessionValue,
-			run,
+			turn,
 			"",
 			DriverEvent{
 				Kind:        DriverEventToolSettled,
@@ -1180,27 +962,21 @@ func (r *Runtime) dispatchToolEvaluation(
 	case ToolEvaluationAllowed:
 		call.Authorization = cloneRaw(evaluation.Authorization)
 		call.State = ToolCallStateReady
-		r.touchRunLocked(sessionValue, run)
+		r.touchTurnLocked(sessionValue, turn)
 		if call.Required {
 			advance = true
 		} else {
-			r.queueAppToolExecutionLocked(
-				sessionValue,
-				run,
-				call,
-				&effects,
-			)
+			r.queueAppToolExecutionLocked(sessionValue, turn, call, &effects)
 		}
 
 	default:
 		call.State = ToolCallStateFailed
 		call.LastFailure = "tool evaluator returned an unsupported decision"
-		r.touchRunLocked(sessionValue, run)
-
-		r.recordRunEventLocked(
+		r.touchTurnLocked(sessionValue, turn)
+		r.recordTurnEventLocked(
 			&effects,
 			sessionValue,
-			run,
+			turn,
 			"",
 			RuntimeEventToolCallFailed,
 			call.OriginOperationID,
@@ -1215,7 +991,7 @@ func (r *Runtime) dispatchToolEvaluation(
 	if advance && call.Required {
 		r.advanceDriverLocked(
 			sessionValue,
-			run,
+			turn,
 			"",
 			DriverEvent{
 				Kind:        DriverEventToolSettled,
@@ -1226,20 +1002,12 @@ func (r *Runtime) dispatchToolEvaluation(
 		)
 	}
 
-	r.checkpointLocked(
-		&effects,
-		RuntimeEventToolEvaluationStarted,
-		sessionValue,
-		run,
-	)
+	r.checkpointLocked(&effects, RuntimeEventToolEvaluationStarted, sessionValue, turn)
 	r.mu.Unlock()
 	r.flushEffects(evaluationCtx, effects)
 }
 
-func (r *Runtime) dispatchToolExecution(
-	ctx context.Context,
-	work runtimeWork,
-) {
+func (r *Runtime) dispatchToolExecution(ctx context.Context, work runtimeWork) {
 	executionCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -1249,67 +1017,47 @@ func (r *Runtime) dispatchToolExecution(
 		return
 	}
 
-	sessionValue, run, err := r.sessionAndRunLocked(
-		work.SessionID,
-		work.RunID,
-	)
+	sessionValue, turn, err := r.sessionAndTurnLocked(work.SessionID, work.TurnID)
 	if err != nil {
 		r.mu.Unlock()
 		return
 	}
 
-	call := findToolCall(run, work.ToolCallID)
+	call := findToolCall(turn, work.ToolCallID)
 	if call == nil || call.State != ToolCallStateExecutionQueued {
 		r.mu.Unlock()
 		return
 	}
-	if run.Controls.CancellationRequested || run.State.Terminal() {
+	if turn.Controls.CancellationRequested || turn.State.Terminal() {
 		r.mu.Unlock()
 		return
 	}
-	if run.Controls.Paused ||
-		hasPendingRecoveryReview(run) ||
+	if turn.Controls.Paused ||
+		hasPendingRecoveryReview(turn) ||
 		(work.Automatic &&
-			automationHoldApplies(
-				run.Controls.AutomaticTools,
-				call.OriginOperationID,
-			)) {
-		changed := r.releaseQueuedToolWorkLocked(
-			sessionValue,
-			run,
-			call,
-		)
+			automationHoldApplies(turn.Controls.AutomaticTools, call.OriginOperationID)) {
+		changed := r.releaseQueuedToolWorkLocked(sessionValue, turn, call)
 		effects := runtimeEffects{}
 		if changed {
-			if !run.Controls.Paused && !hasPendingRecoveryReview(run) {
+			if !turn.Controls.Paused && !hasPendingRecoveryReview(turn) {
 				r.advanceDriverLocked(
 					sessionValue,
-					run,
+					turn,
 					"",
 					DriverEvent{Kind: DriverEventControlsChanged},
 					&effects,
 				)
 			}
-			r.checkpointLocked(
-				&effects,
-				RuntimeEventRunStateChanged,
-				sessionValue,
-				run,
-			)
+			r.checkpointLocked(&effects, RuntimeEventTurnStateChanged, sessionValue, turn)
 		}
 		r.mu.Unlock()
 		r.flushEffects(executionCtx, effects)
 		return
 	}
 
-	if run.Limits.MaxToolAttempts > 0 &&
-		run.Usage.ToolAttempts >= run.Limits.MaxToolAttempts {
+	if turn.Limits.MaxToolAttempts > 0 && turn.Usage.ToolAttempts >= turn.Limits.MaxToolAttempts {
 		r.mu.Unlock()
-		r.failToolWithoutResult(
-			ctx,
-			work,
-			"run tool-attempt limit reached",
-		)
+		r.failToolWithoutResult(ctx, work, "turn tool-attempt limit reached")
 		return
 	}
 
@@ -1322,25 +1070,25 @@ func (r *Runtime) dispatchToolExecution(
 	}
 	call.Attempts = append(call.Attempts, attempt)
 	call.State = ToolCallStateRunning
-	removeRequestedCall(run, call.ID)
-	run.Usage.ToolAttempts++
-	r.cancels[toolExecutionCancelKey(run.ID, attempt.ID)] = cancel
-	r.touchRunLocked(sessionValue, run)
+	removeRequestedCall(turn, call.ID)
+	turn.Usage.ToolAttempts++
+	r.cancels[toolExecutionCancelKey(turn.ID, attempt.ID)] = cancel
+	r.touchTurnLocked(sessionValue, turn)
 
 	request := ToolExecutionRequest{
 		SessionID:      sessionValue.ID,
-		RunID:          run.ID,
+		TurnID:         turn.ID,
 		ToolCall:       cloneJSON(*call),
 		Attempt:        cloneJSON(attempt),
-		SkillSessionID: run.SkillSession.ID,
+		SkillSessionID: turn.SkillState.ID,
+		Authorization:  cloneRaw(call.Authorization),
 	}
-	request.Authorization = cloneRaw(call.Authorization)
 
 	effects := runtimeEffects{}
-	r.recordRunEventLocked(
+	r.recordTurnEventLocked(
 		&effects,
 		sessionValue,
-		run,
+		turn,
 		"",
 		RuntimeEventToolAttemptStarted,
 		call.OriginOperationID,
@@ -1349,40 +1097,28 @@ func (r *Runtime) dispatchToolExecution(
 		"",
 		attempt,
 	)
-	r.checkpointLocked(
-		&effects,
-		RuntimeEventToolAttemptStarted,
-		sessionValue,
-		run,
-	)
+	r.checkpointLocked(&effects, RuntimeEventToolAttemptStarted, sessionValue, turn)
 	r.mu.Unlock()
 	r.flushEffects(executionCtx, effects)
 
-	result, executionErr := r.deps.Tools.ExecuteTool(
-		executionCtx,
-		request,
-	)
+	result, executionErr := r.deps.Tools.ExecuteTool(executionCtx, request)
 
 	r.mu.Lock()
-	sessionValue, run, err = r.sessionAndRunLocked(
-		work.SessionID,
-		work.RunID,
-	)
+	sessionValue, turn, err = r.sessionAndTurnLocked(work.SessionID, work.TurnID)
 	if err != nil {
 		r.mu.Unlock()
 		return
 	}
 
-	call = findToolCall(run, work.ToolCallID)
+	call = findToolCall(turn, work.ToolCallID)
 	if call == nil {
 		r.mu.Unlock()
 		return
 	}
 
 	attemptRecord := findToolAttempt(call, attempt.ID)
-	delete(r.cancels, toolExecutionCancelKey(run.ID, attempt.ID))
-	if attemptRecord == nil ||
-		attemptRecord.State != ToolAttemptStateRunning {
+	delete(r.cancels, toolExecutionCancelKey(turn.ID, attempt.ID))
+	if attemptRecord == nil || attemptRecord.State != ToolAttemptStateRunning {
 		r.mu.Unlock()
 		return
 	}
@@ -1390,7 +1126,7 @@ func (r *Runtime) dispatchToolExecution(
 	effects = runtimeEffects{}
 	switch {
 	case executionErr != nil && !result.HasResult:
-		if run.Controls.CancellationRequested ||
+		if turn.Controls.CancellationRequested ||
 			errors.Is(executionErr, context.Canceled) ||
 			errors.Is(executionErr, context.DeadlineExceeded) {
 			attemptRecord.State = ToolAttemptStateUncertain
@@ -1398,19 +1134,18 @@ func (r *Runtime) dispatchToolExecution(
 		} else {
 			attemptRecord.State = ToolAttemptStateFailed
 		}
-
 		attemptRecord.Error = executionErr.Error()
 		attemptRecord.FinishedAt = r.now()
 		call.State = ToolCallStateFailed
 		call.LastFailure = executionErr.Error()
 		call.Authorization = nil
-		removeRequestedCall(run, call.ID)
-		r.touchRunLocked(sessionValue, run)
+		removeRequestedCall(turn, call.ID)
+		r.touchTurnLocked(sessionValue, turn)
 
-		r.recordRunEventLocked(
+		r.recordTurnEventLocked(
 			&effects,
 			sessionValue,
-			run,
+			turn,
 			"",
 			RuntimeEventToolCallFailed,
 			call.OriginOperationID,
@@ -1424,36 +1159,27 @@ func (r *Runtime) dispatchToolExecution(
 		if executionErr != nil && result.Error == "" {
 			result.Error = executionErr.Error()
 		}
-
 		attemptRecord.State = ToolAttemptStateCompleted
 		attemptRecord.FinishedAt = r.now()
-
-		r.recordExecutionResultLocked(
-			sessionValue,
-			run,
-			call,
-			attempt.ID,
-			result,
-			&effects,
-		)
+		r.recordExecutionResultLocked(sessionValue, turn, call, attempt.ID, result, &effects)
 	}
 
-	if run.Controls.CancellationRequested {
-		r.markRunTerminalLocked(
+	if turn.Controls.CancellationRequested {
+		r.markTurnTerminalLocked(
 			sessionValue,
-			run,
+			turn,
 			"",
-			RunOutcome{
-				Kind:    RunOutcomeCancelled,
-				Code:    string(RunStateCancelled),
-				Message: "run cancellation was requested",
+			TurnOutcome{
+				Kind:    TurnOutcomeCancelled,
+				Code:    string(TurnStateCancelled),
+				Message: "turn cancellation was requested",
 			},
 			&effects,
 		)
 	} else if call.Required {
 		r.advanceDriverLocked(
 			sessionValue,
-			run,
+			turn,
 			"",
 			DriverEvent{
 				Kind:        DriverEventToolSettled,
@@ -1464,20 +1190,12 @@ func (r *Runtime) dispatchToolExecution(
 		)
 	}
 
-	r.checkpointLocked(
-		&effects,
-		RuntimeEventToolResultRecorded,
-		sessionValue,
-		run,
-	)
+	r.checkpointLocked(&effects, RuntimeEventToolResultRecorded, sessionValue, turn)
 	r.mu.Unlock()
 	r.flushEffects(executionCtx, effects)
 }
 
-func (r *Runtime) dispatchWaitResolution(
-	ctx context.Context,
-	work runtimeWork,
-) {
+func (r *Runtime) dispatchWaitResolution(ctx context.Context, work runtimeWork) {
 	resolutionCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -1487,72 +1205,63 @@ func (r *Runtime) dispatchWaitResolution(
 		return
 	}
 
-	sessionValue, run, err := r.sessionAndRunLocked(
-		work.SessionID,
-		work.RunID,
-	)
+	sessionValue, turn, err := r.sessionAndTurnLocked(work.SessionID, work.TurnID)
 	if err != nil {
 		r.mu.Unlock()
 		return
 	}
 
-	wait := findWaitingRequest(run, work.WaitID)
+	wait := findWait(turn, work.WaitID)
 	if wait == nil || wait.Status != WaitStatusResolving {
 		r.mu.Unlock()
 		return
 	}
 
-	call := findToolCall(run, wait.ToolCallID)
+	call := findToolCall(turn, wait.ToolCallID)
 	reference, found := r.waitReferences[wait.ID]
 	if call == nil || !found {
 		r.mu.Unlock()
 		r.markWaitInvalid(ctx, work)
 		return
 	}
-	if run.Controls.CancellationRequested || run.State.Terminal() {
+	if turn.Controls.CancellationRequested || turn.State.Terminal() {
 		r.mu.Unlock()
 		return
 	}
 
 	request := ToolWaitResolutionRequest{
 		SessionID:         sessionValue.ID,
-		RunID:             run.ID,
+		TurnID:            turn.ID,
 		Wait:              cloneJSON(*wait),
 		ToolCall:          cloneJSON(*call),
 		Resolution:        work.Resolution,
 		Input:             cloneRaw(work.Input),
 		ExecutorReference: reference.ExecutorReference,
 	}
-	r.cancels[waitResolutionCancelKey(run.ID, wait.ID)] = cancel
+	r.cancels[waitResolutionCancelKey(turn.ID, wait.ID)] = cancel
 	r.mu.Unlock()
 
-	resolution, resolutionErr := r.deps.Tools.ResolveToolWait(
-		resolutionCtx,
-		request,
-	)
+	resolution, resolutionErr := r.deps.Tools.ResolveToolWait(resolutionCtx, request)
 
 	r.mu.Lock()
 	if r.closed {
 		r.mu.Unlock()
 		return
 	}
-	sessionValue, run, err = r.sessionAndRunLocked(
-		work.SessionID,
-		work.RunID,
-	)
+	sessionValue, turn, err = r.sessionAndTurnLocked(work.SessionID, work.TurnID)
 	if err != nil {
 		r.mu.Unlock()
 		return
 	}
 
-	delete(r.cancels, waitResolutionCancelKey(run.ID, work.WaitID))
-	wait = findWaitingRequest(run, work.WaitID)
+	delete(r.cancels, waitResolutionCancelKey(turn.ID, work.WaitID))
+	wait = findWait(turn, work.WaitID)
 	if wait == nil || wait.Status != WaitStatusResolving {
 		r.mu.Unlock()
 		return
 	}
 
-	call = findToolCall(run, wait.ToolCallID)
+	call = findToolCall(turn, wait.ToolCallID)
 	if call == nil {
 		wait.Status = WaitStatusInvalid
 		wait.Error = "waiting request no longer has an owning tool call"
@@ -1560,10 +1269,10 @@ func (r *Runtime) dispatchWaitResolution(
 		r.clearWaitReferenceLocked(wait.ID)
 
 		effects := runtimeEffects{}
-		r.recordRunEventLocked(
+		r.recordTurnEventLocked(
 			&effects,
 			sessionValue,
-			run,
+			turn,
 			"",
 			RuntimeEventWaitResolved,
 			wait.OperationID,
@@ -1572,23 +1281,18 @@ func (r *Runtime) dispatchWaitResolution(
 			wait.ID,
 			wait,
 		)
-		r.markRunTerminalLocked(
+		r.markTurnTerminalLocked(
 			sessionValue,
-			run,
+			turn,
 			"",
-			RunOutcome{
-				Kind:    RunOutcomeFailed,
+			TurnOutcome{
+				Kind:    TurnOutcomeFailed,
 				Code:    waitOwnerMissingStr,
 				Message: "waiting request no longer has an owning tool call",
 			},
 			&effects,
 		)
-		r.checkpointLocked(
-			&effects,
-			RuntimeEventRunFailed,
-			sessionValue,
-			run,
-		)
+		r.checkpointLocked(&effects, RuntimeEventTurnFailed, sessionValue, turn)
 		r.mu.Unlock()
 		r.flushEffects(resolutionCtx, effects)
 		return
@@ -1599,12 +1303,12 @@ func (r *Runtime) dispatchWaitResolution(
 		wait.Status = WaitStatusPending
 		wait.Error = resolutionErr.Error()
 		wait.UpdatedAt = r.now()
-		r.touchRunLocked(sessionValue, run)
+		r.touchTurnLocked(sessionValue, turn)
 
-		r.recordRunEventLocked(
+		r.recordTurnEventLocked(
 			&effects,
 			sessionValue,
-			run,
+			turn,
 			"",
 			RuntimeEventWaitRequested,
 			wait.OperationID,
@@ -1613,12 +1317,7 @@ func (r *Runtime) dispatchWaitResolution(
 			wait.ID,
 			wait,
 		)
-		r.checkpointLocked(
-			&effects,
-			RuntimeEventWaitRequested,
-			sessionValue,
-			run,
-		)
+		r.checkpointLocked(&effects, RuntimeEventWaitRequested, sessionValue, turn)
 		r.mu.Unlock()
 		r.flushEffects(resolutionCtx, effects)
 		return
@@ -1635,12 +1334,7 @@ func (r *Runtime) dispatchWaitResolution(
 		call.Authorization = cloneRaw(resolution.Authorization)
 		call.State = ToolCallStateReady
 		if !call.Required {
-			r.queueAppToolExecutionLocked(
-				sessionValue,
-				run,
-				call,
-				&effects,
-			)
+			r.queueAppToolExecutionLocked(sessionValue, turn, call, &effects)
 		}
 
 	case ToolWaitResolutionDenied:
@@ -1653,25 +1347,18 @@ func (r *Runtime) dispatchWaitResolution(
 		if resolution.Result != nil {
 			result = *resolution.Result
 		}
-		r.recordExecutionResultLocked(
-			sessionValue,
-			run,
-			call,
-			"",
-			result,
-			&effects,
-		)
+		r.recordExecutionResultLocked(sessionValue, turn, call, "", result, &effects)
 
 	default:
 		call.State = ToolCallStateFailed
 		call.LastFailure = "wait resolver returned an unsupported resolution state"
 	}
 
-	r.touchRunLocked(sessionValue, run)
-	r.recordRunEventLocked(
+	r.touchTurnLocked(sessionValue, turn)
+	r.recordTurnEventLocked(
 		&effects,
 		sessionValue,
-		run,
+		turn,
 		"",
 		RuntimeEventWaitResolved,
 		wait.OperationID,
@@ -1684,7 +1371,7 @@ func (r *Runtime) dispatchWaitResolution(
 	if call.Required {
 		r.advanceDriverLocked(
 			sessionValue,
-			run,
+			turn,
 			"",
 			DriverEvent{
 				Kind:        DriverEventToolWaitResolved,
@@ -1694,39 +1381,27 @@ func (r *Runtime) dispatchWaitResolution(
 			&effects,
 		)
 	}
-	r.checkpointLocked(
-		&effects,
-		RuntimeEventWaitResolved,
-		sessionValue,
-		run,
-	)
+	r.checkpointLocked(&effects, RuntimeEventWaitResolved, sessionValue, turn)
 	r.mu.Unlock()
 	r.flushEffects(resolutionCtx, effects)
 }
 
-func (r *Runtime) dispatchWaitExpiry(
-	ctx context.Context,
-	work runtimeWork,
-) {
+func (r *Runtime) dispatchWaitExpiry(ctx context.Context, work runtimeWork) {
 	r.mu.Lock()
 	if r.closed {
 		r.mu.Unlock()
 		return
 	}
 
-	_, run, err := r.sessionAndRunLocked(
-		work.SessionID,
-		work.RunID,
-	)
+	_, turn, err := r.sessionAndTurnLocked(work.SessionID, work.TurnID)
 	if err != nil {
 		r.mu.Unlock()
 		return
 	}
 
-	wait := findWaitingRequest(run, work.WaitID)
+	wait := findWait(turn, work.WaitID)
 	if wait == nil ||
-		(wait.Status != WaitStatusPending &&
-			wait.Status != WaitStatusResolving) ||
+		(wait.Status != WaitStatusPending && wait.Status != WaitStatusResolving) ||
 		wait.ExpiresAt == nil ||
 		r.waitExpiryGenerations[wait.ID] != work.WaitExpiryGeneration {
 		r.mu.Unlock()
@@ -1765,19 +1440,15 @@ func (r *Runtime) dispatchWaitExpiry(
 	}
 
 	var sessionValue *Session
-	sessionValue, run, err = r.sessionAndRunLocked(
-		work.SessionID,
-		work.RunID,
-	)
+	sessionValue, turn, err = r.sessionAndTurnLocked(work.SessionID, work.TurnID)
 	if err != nil {
 		r.mu.Unlock()
 		return
 	}
 
-	wait = findWaitingRequest(run, work.WaitID)
+	wait = findWait(turn, work.WaitID)
 	if wait == nil ||
-		(wait.Status != WaitStatusPending &&
-			wait.Status != WaitStatusResolving) ||
+		(wait.Status != WaitStatusPending && wait.Status != WaitStatusResolving) ||
 		wait.ExpiresAt == nil ||
 		r.waitExpiryGenerations[wait.ID] != work.WaitExpiryGeneration {
 		r.mu.Unlock()
@@ -1790,17 +1461,13 @@ func (r *Runtime) dispatchWaitExpiry(
 	wait.UpdatedAt = r.now()
 
 	effects := runtimeEffects{}
-	releaseDispatchCancel(
-		r.cancels,
-		waitResolutionCancelKey(run.ID, wait.ID),
-		&effects,
-	)
+	releaseDispatchCancel(r.cancels, waitResolutionCancelKey(turn.ID, wait.ID), &effects)
 	r.clearWaitReferenceLocked(wait.ID)
 
-	r.recordRunEventLocked(
+	r.recordTurnEventLocked(
 		&effects,
 		sessionValue,
-		run,
+		turn,
 		"",
 		RuntimeEventWaitExpired,
 		wait.OperationID,
@@ -1810,15 +1477,15 @@ func (r *Runtime) dispatchWaitExpiry(
 		wait,
 	)
 
-	call := findToolCall(run, wait.ToolCallID)
+	call := findToolCall(turn, wait.ToolCallID)
 	switch {
 	case wait.Kind == WaitKindRecovery:
-		r.markRunTerminalLocked(
+		r.markTurnTerminalLocked(
 			sessionValue,
-			run,
+			turn,
 			"",
-			RunOutcome{
-				Kind:    RunOutcomeFailed,
+			TurnOutcome{
+				Kind:    TurnOutcomeFailed,
 				Code:    "recovery_wait_expired",
 				Message: expiryMessage,
 			},
@@ -1826,12 +1493,12 @@ func (r *Runtime) dispatchWaitExpiry(
 		)
 
 	case call == nil:
-		r.markRunTerminalLocked(
+		r.markTurnTerminalLocked(
 			sessionValue,
-			run,
+			turn,
 			"",
-			RunOutcome{
-				Kind:    RunOutcomeFailed,
+			TurnOutcome{
+				Kind:    TurnOutcomeFailed,
 				Code:    waitOwnerMissingStr,
 				Message: "waiting request expired without an owning tool call",
 			},
@@ -1842,7 +1509,7 @@ func (r *Runtime) dispatchWaitExpiry(
 		call.WaitID = ""
 		r.recordExecutionResultLocked(
 			sessionValue,
-			run,
+			turn,
 			call,
 			"",
 			ToolExecutionResult{
@@ -1856,7 +1523,7 @@ func (r *Runtime) dispatchWaitExpiry(
 		if call.Required {
 			r.advanceDriverLocked(
 				sessionValue,
-				run,
+				turn,
 				"",
 				DriverEvent{
 					Kind:        DriverEventToolSettled,
@@ -1868,36 +1535,25 @@ func (r *Runtime) dispatchWaitExpiry(
 		}
 	}
 
-	r.checkpointLocked(
-		&effects,
-		RuntimeEventWaitExpired,
-		sessionValue,
-		run,
-	)
+	r.checkpointLocked(&effects, RuntimeEventWaitExpired, sessionValue, turn)
 	r.mu.Unlock()
 	r.flushEffects(ctx, effects)
 }
 
-func (r *Runtime) markWaitInvalid(
-	ctx context.Context,
-	work runtimeWork,
-) {
+func (r *Runtime) markWaitInvalid(ctx context.Context, work runtimeWork) {
 	r.mu.Lock()
 	if r.closed {
 		r.mu.Unlock()
 		return
 	}
 
-	sessionValue, run, err := r.sessionAndRunLocked(
-		work.SessionID,
-		work.RunID,
-	)
+	sessionValue, turn, err := r.sessionAndTurnLocked(work.SessionID, work.TurnID)
 	if err != nil {
 		r.mu.Unlock()
 		return
 	}
 
-	wait := findWaitingRequest(run, work.WaitID)
+	wait := findWait(turn, work.WaitID)
 	if wait == nil {
 		r.mu.Unlock()
 		return
@@ -1909,10 +1565,10 @@ func (r *Runtime) markWaitInvalid(
 	r.clearWaitReferenceLocked(wait.ID)
 
 	effects := runtimeEffects{}
-	r.recordRunEventLocked(
+	r.recordTurnEventLocked(
 		&effects,
 		sessionValue,
-		run,
+		turn,
 		"",
 		RuntimeEventWaitResolved,
 		wait.OperationID,
@@ -1922,25 +1578,20 @@ func (r *Runtime) markWaitInvalid(
 		wait,
 	)
 
-	call := findToolCall(run, wait.ToolCallID)
+	call := findToolCall(turn, wait.ToolCallID)
 	if call == nil {
-		r.markRunTerminalLocked(
+		r.markTurnTerminalLocked(
 			sessionValue,
-			run,
+			turn,
 			"",
-			RunOutcome{
-				Kind:    RunOutcomeFailed,
+			TurnOutcome{
+				Kind:    TurnOutcomeFailed,
 				Code:    waitOwnerMissingStr,
 				Message: "wait executor state was lost and the owning tool call no longer exists",
 			},
 			&effects,
 		)
-		r.checkpointLocked(
-			&effects,
-			RuntimeEventRunFailed,
-			sessionValue,
-			run,
-		)
+		r.checkpointLocked(&effects, RuntimeEventTurnFailed, sessionValue, turn)
 		r.mu.Unlock()
 		r.flushEffects(ctx, effects)
 		return
@@ -1950,27 +1601,25 @@ func (r *Runtime) markWaitInvalid(
 	call.Authorization = nil
 	call.State = ToolCallStateFailed
 	call.LastFailure = "wait cannot be resolved because executor state is unavailable"
-	removeRequestedCall(run, call.ID)
-	r.touchRunLocked(sessionValue, run)
+	removeRequestedCall(turn, call.ID)
+	r.touchTurnLocked(sessionValue, turn)
 
-	r.recordRunEventLocked(
+	r.recordTurnEventLocked(
 		&effects,
 		sessionValue,
-		run,
+		turn,
 		"",
 		RuntimeEventToolCallFailed,
 		call.OriginOperationID,
 		call.ID,
 		"",
 		wait.ID,
-		ToolCallFailedEventData{
-			Error: call.LastFailure,
-		},
+		ToolCallFailedEventData{Error: call.LastFailure},
 	)
 	if call.Required {
 		r.advanceDriverLocked(
 			sessionValue,
-			run,
+			turn,
 			"",
 			DriverEvent{
 				Kind:        DriverEventToolSettled,
@@ -1980,33 +1629,21 @@ func (r *Runtime) markWaitInvalid(
 			&effects,
 		)
 	}
-	r.checkpointLocked(
-		&effects,
-		RuntimeEventToolCallFailed,
-		sessionValue,
-		run,
-	)
+	r.checkpointLocked(&effects, RuntimeEventToolCallFailed, sessionValue, turn)
 	r.mu.Unlock()
 	r.flushEffects(ctx, effects)
 }
 
-func (r *Runtime) failToolWithoutResult(
-	ctx context.Context,
-	work runtimeWork,
-	message string,
-) {
+func (r *Runtime) failToolWithoutResult(ctx context.Context, work runtimeWork, message string) {
 	r.mu.Lock()
 
-	sessionValue, run, err := r.sessionAndRunLocked(
-		work.SessionID,
-		work.RunID,
-	)
+	sessionValue, turn, err := r.sessionAndTurnLocked(work.SessionID, work.TurnID)
 	if err != nil {
 		r.mu.Unlock()
 		return
 	}
 
-	call := findToolCall(run, work.ToolCallID)
+	call := findToolCall(turn, work.ToolCallID)
 	if call == nil {
 		r.mu.Unlock()
 		return
@@ -2014,13 +1651,13 @@ func (r *Runtime) failToolWithoutResult(
 
 	call.State = ToolCallStateFailed
 	call.LastFailure = message
-	r.touchRunLocked(sessionValue, run)
+	r.touchTurnLocked(sessionValue, turn)
 
 	effects := runtimeEffects{}
-	r.recordRunEventLocked(
+	r.recordTurnEventLocked(
 		&effects,
 		sessionValue,
-		run,
+		turn,
 		"",
 		RuntimeEventToolCallFailed,
 		call.OriginOperationID,
@@ -2032,7 +1669,7 @@ func (r *Runtime) failToolWithoutResult(
 	if call.Required {
 		r.advanceDriverLocked(
 			sessionValue,
-			run,
+			turn,
 			"",
 			DriverEvent{
 				Kind:        DriverEventToolSettled,
@@ -2042,19 +1679,14 @@ func (r *Runtime) failToolWithoutResult(
 			&effects,
 		)
 	}
-	r.checkpointLocked(
-		&effects,
-		RuntimeEventToolCallFailed,
-		sessionValue,
-		run,
-	)
+	r.checkpointLocked(&effects, RuntimeEventToolCallFailed, sessionValue, turn)
 	r.mu.Unlock()
 	r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) recordExecutionResultLocked(
 	sessionValue *Session,
-	run *Run,
+	turn *Turn,
 	call *ToolCall,
 	attemptID ToolAttemptID,
 	result ToolExecutionResult,
@@ -2066,12 +1698,11 @@ func (r *Runtime) recordExecutionResultLocked(
 		if call.LastFailure == "" {
 			call.LastFailure = "tool execution ended without a usable result"
 		}
-		r.touchRunLocked(sessionValue, run)
-
-		r.recordRunEventLocked(
+		r.touchTurnLocked(sessionValue, turn)
+		r.recordTurnEventLocked(
 			effects,
 			sessionValue,
-			run,
+			turn,
 			"",
 			RuntimeEventToolCallFailed,
 			call.OriginOperationID,
@@ -2110,27 +1741,24 @@ func (r *Runtime) recordExecutionResultLocked(
 	}
 
 	if result.AppRoute != nil {
-		r.recordAppInstanceLocked(sessionValue, run, call, &toolResult, result.AppRoute, effects)
+		r.recordAppInstanceLocked(sessionValue, turn, call, &toolResult, result.AppRoute, effects)
 	}
 
 	if result.SkillSessionActiveKnown {
-		run.SkillSession.Active = filterReferences(
-			result.SkillSessionActive,
-			run.SkillSession.Enabled,
-		)
+		turn.SkillState.Active = filterReferences(result.SkillSessionActive, turn.SkillState.Enabled)
 	}
 
 	selectToolResult(call, toolResult)
 	call.State = ToolCallStateResolved
 	call.LastFailure = ""
 	call.Authorization = nil
-	removeRequestedCall(run, call.ID)
-	r.touchRunLocked(sessionValue, run)
+	removeRequestedCall(turn, call.ID)
+	r.touchTurnLocked(sessionValue, turn)
 
-	r.recordRunEventLocked(
+	r.recordTurnEventLocked(
 		effects,
 		sessionValue,
-		run,
+		turn,
 		"",
 		RuntimeEventToolResultRecorded,
 		call.OriginOperationID,
@@ -2141,36 +1769,25 @@ func (r *Runtime) recordExecutionResultLocked(
 	)
 }
 
-func (r *Runtime) dispatchSkillClose(
-	ctx context.Context,
-	work runtimeWork,
-) {
+func (r *Runtime) dispatchSkillClose(ctx context.Context, work runtimeWork) {
 	if work.SkillID == "" {
 		return
 	}
-	r.closeSkillSession(
-		ctx,
-		work.SkillID,
-		work.SessionID,
-		work.RunID,
-	)
+	r.closeSkillSession(ctx, work.SkillID, work.SessionID, work.TurnID)
 }
 
 func (r *Runtime) closeSkillSession(
 	ctx context.Context,
 	skillID string,
 	sessionID SessionID,
-	runID RunID,
+	turnID TurnID,
 ) {
-	closeCtx, cancel := context.WithTimeout(
-		context.WithoutCancel(ctx),
-		skillSessionCloseTimeout,
-	)
+	closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), skillSessionCloseTimeout)
 	defer cancel()
 
 	var closeErr error
 	backgroundutil.RunSafely(
-		"Session Skill-session cleanup",
+		"BaseSession Skill-session cleanup",
 		func() {
 			closeErr = r.deps.Skills.CloseSkillSession(closeCtx, skillID)
 		},
@@ -2181,7 +1798,7 @@ func (r *Runtime) closeSkillSession(
 	if closeErr != nil {
 		r.reportDiagnostic(ctx, RuntimeDiagnostic{
 			SessionID: sessionID,
-			RunID:     runID,
+			TurnID:    turnID,
 			Operation: "close skill session",
 			Message:   "skill session close failed",
 			Cause:     closeErr.Error(),
@@ -2190,22 +1807,16 @@ func (r *Runtime) closeSkillSession(
 	}
 }
 
-func findModelOperation(
-	run *Run,
-	id OperationID,
-) *ModelOperation {
-	for index := range run.ModelOperations {
-		if run.ModelOperations[index].ID == id {
-			return &run.ModelOperations[index]
+func findModelOperation(turn *Turn, id ModelOperationID) *ModelOperation {
+	for index := range turn.ModelOperations {
+		if turn.ModelOperations[index].ID == id {
+			return &turn.ModelOperations[index]
 		}
 	}
 	return nil
 }
 
-func findToolAttempt(
-	call *ToolCall,
-	id ToolAttemptID,
-) *ToolAttempt {
+func findToolAttempt(call *ToolCall, id ToolAttemptID) *ToolAttempt {
 	for index := range call.Attempts {
 		if call.Attempts[index].ID == id {
 			return &call.Attempts[index]
@@ -2214,10 +1825,7 @@ func findToolAttempt(
 	return nil
 }
 
-func transcriptMessageIndex(
-	messages []TranscriptMessage,
-	id string,
-) int {
+func conversationMessageIndex(messages []ConversationMessage, id MessageID) int {
 	for index := range messages {
 		if messages[index].ID == id {
 			return index
@@ -2226,9 +1834,7 @@ func transcriptMessageIndex(
 	return -1
 }
 
-func cloneOperationError(
-	value *OperationError,
-) *OperationError {
+func cloneOperationError(value *OperationError) *OperationError {
 	if value == nil {
 		return nil
 	}
@@ -2244,9 +1850,7 @@ func cloneInferenceUsage(value *inferenceSpec.Usage) *inferenceSpec.Usage {
 	return &copyValue
 }
 
-func cloneTime(
-	value *time.Time,
-) *time.Time {
+func cloneTime(value *time.Time) *time.Time {
 	if value == nil {
 		return nil
 	}
@@ -2254,11 +1858,7 @@ func cloneTime(
 	return &copyValue
 }
 
-func canonicalModelOutput(
-	finalValue string,
-	streamedValue string,
-	preferStreamed bool,
-) string {
+func canonicalModelOutput(finalValue, streamedValue string, preferStreamed bool) string {
 	if streamedValue == "" {
 		return finalValue
 	}
@@ -2281,7 +1881,6 @@ func isContextCancellationError(value *OperationError) bool {
 	if value == nil {
 		return true
 	}
-
 	text := strings.ToLower(value.Code + "\n" + value.Message)
 	return strings.Contains(text, "context canceled") ||
 		strings.Contains(text, "context cancelled") ||
@@ -2291,30 +1890,18 @@ func isContextCancellationError(value *OperationError) bool {
 		strings.Contains(text, "operation canceled")
 }
 
-func modelCancelKey(
-	runID RunID,
-	operationID OperationID,
-) string {
-	return "model:" + string(runID) + ":" + string(operationID)
+func modelCancelKey(turnID TurnID, operationID ModelOperationID) string {
+	return "model:" + string(turnID) + ":" + string(operationID)
 }
 
-func toolEvaluationCancelKey(
-	runID RunID,
-	callID ToolCallID,
-) string {
-	return "tool-evaluation:" + string(runID) + ":" + string(callID)
+func toolEvaluationCancelKey(turnID TurnID, callID ToolCallID) string {
+	return "tool-evaluation:" + string(turnID) + ":" + string(callID)
 }
 
-func toolExecutionCancelKey(
-	runID RunID,
-	attemptID ToolAttemptID,
-) string {
-	return "tool-execution:" + string(runID) + ":" + string(attemptID)
+func toolExecutionCancelKey(turnID TurnID, attemptID ToolAttemptID) string {
+	return "tool-execution:" + string(turnID) + ":" + string(attemptID)
 }
 
-func waitResolutionCancelKey(
-	runID RunID,
-	waitID WaitID,
-) string {
-	return "wait-resolution:" + string(runID) + ":" + string(waitID)
+func waitResolutionCancelKey(turnID TurnID, waitID WaitID) string {
+	return "wait-resolution:" + string(turnID) + ":" + string(waitID)
 }

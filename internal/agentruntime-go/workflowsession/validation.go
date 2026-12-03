@@ -10,11 +10,14 @@ import (
 )
 
 var (
-	ErrRuntimeClosed     = errors.New("session runtime is closed")
-	ErrSessionNotFound   = errors.New("session not found")
-	ErrExecutionNotFound = errors.New("execution not found")
-	ErrCommandConflict   = errors.New("command id was reused with another payload")
-	ErrCommandInProgress = errors.New("command id is already being processed")
+	ErrRuntimeClosed       = errors.New("session runtime is closed")
+	ErrSessionNotFound     = errors.New("session not found")
+	ErrExecutionNotFound   = errors.New("execution not found")
+	ErrCommandConflict     = errors.New("command id was reused with another payload")
+	ErrCommandInProgress   = errors.New("command id is already being processed")
+	ErrBaseSessionRequired = errors.New(
+		"normal session lifecycle is owned by basesession",
+	)
 )
 
 const (
@@ -403,16 +406,6 @@ func validateSelection(value ArtifactSelection) error {
 	return validateArtifactSelection(value)
 }
 
-func (s ToolSelection) Validate() error {
-	if err := validateSelection(s.Artifact); err != nil {
-		return err
-	}
-	if len(s.UserArguments) != 0 && !s.UserArguments.Valid() {
-		return errors.New("tool user arguments are not canonical json")
-	}
-	return nil
-}
-
 func validatePin(value ArtifactPin) error {
 	if err := validateID("artifact root id", value.RootID); err != nil {
 		return err
@@ -422,43 +415,6 @@ func validatePin(value ArtifactPin) error {
 	}
 	if value.Revision == 0 || strings.TrimSpace(value.Digest) == "" {
 		return errors.New("artifact pin revision and digest are required")
-	}
-	return nil
-}
-
-func (s SkillSelectionState) Validate() error {
-	if len(s.Enabled) == 0 {
-		return errors.New("skill selection state has no enabled skills")
-	}
-
-	enabled := make(map[string]ArtifactPin, len(s.Enabled))
-	for _, pin := range s.Enabled {
-		if err := validatePin(pin); err != nil {
-			return err
-		}
-		key := pin.RootID + artifactPinKeySeparator + pin.ArtifactID
-		if current, duplicate := enabled[key]; duplicate {
-			if current != pin {
-				return errors.New("skill selection state has conflicting enabled skill pins")
-			}
-			return errors.New("skill selection state has duplicate enabled skills")
-		}
-		enabled[key] = pin
-	}
-
-	seenActive := make(map[string]struct{}, len(s.Active))
-	for _, pin := range s.Active {
-		if err := validatePin(pin); err != nil {
-			return err
-		}
-		key := pin.RootID + artifactPinKeySeparator + pin.ArtifactID
-		if _, duplicate := seenActive[key]; duplicate {
-			return errors.New("skill selection state has duplicate active skills")
-		}
-		seenActive[key] = struct{}{}
-		if enabledPin, found := enabled[key]; !found || enabledPin != pin {
-			return errors.New("active skill is not part of the enabled skill selection")
-		}
 	}
 	return nil
 }

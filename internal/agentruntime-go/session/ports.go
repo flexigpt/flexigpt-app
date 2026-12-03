@@ -6,6 +6,7 @@ import (
 	"time"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 )
 
@@ -299,16 +300,6 @@ type RuntimeEvent struct {
 	Data          json.RawMessage  `json:"data,omitempty"`
 }
 
-// runtimeEventData is intentionally closed to this package.
-//
-// Runtime events are transport notifications, and Data remains raw JSON at
-// that final transport boundary. Inside Session, however, every event payload
-// must be a declared domain type. This prevents map-shaped or arbitrary event
-// payloads from becoming an accidental Session protocol.
-type runtimeEventData interface {
-	runtimeEventData()
-}
-
 type SessionRenamedEventData struct {
 	Title string `json:"title"`
 }
@@ -382,44 +373,6 @@ type RecoveryWaitSummary struct {
 	Message string `json:"message"`
 }
 
-func (Session) runtimeEventData()                  {}
-func (SessionConfiguration) runtimeEventData()     {}
-func (SessionRenamedEventData) runtimeEventData()  {}
-func (RunStateChangedEventData) runtimeEventData() {}
-func (ToolCallsExecutionRequestedEventData) runtimeEventData() {
-}
-
-func (WaitResolutionRequestedEventData) runtimeEventData() {
-}
-
-func (ModelOperationStateEventData) runtimeEventData() {
-}
-
-func (ModelOutputAppendedEventData) runtimeEventData() {
-}
-
-func (ModelOperationFinishedEventData) runtimeEventData() {
-}
-
-func (ToolEvaluationStartedEventData) runtimeEventData() {
-}
-func (ToolCallFailedEventData) runtimeEventData() {}
-func (ContinuationRevisionEventData) runtimeEventData() {
-}
-
-func (SkillSessionChangedEventData) runtimeEventData() {
-}
-func (ModelOperationPreparedEventData) runtimeEventData() {}
-func (AppInstanceEventData) runtimeEventData()            {}
-func (AppViewEventData) runtimeEventData()                {}
-func (AppContextEventData) runtimeEventData()             {}
-func (ToolCall) runtimeEventData()                        {}
-func (ToolAttempt) runtimeEventData()                     {}
-func (ToolResult) runtimeEventData()                      {}
-func (WaitingRequest) runtimeEventData()                  {}
-func (AutomationControls) runtimeEventData()              {}
-func (RunOutcome) runtimeEventData()                      {}
-
 type EventPublisher interface {
 	PublishRuntimeEvent(ctx context.Context, e RuntimeEvent) error
 }
@@ -480,8 +433,10 @@ type RuntimeDependencies struct {
 	Attachments       AttachmentPreparer
 	Events            EventPublisher
 	Checkpoints       CheckpointSink
+	BaseCheckpoints   basesession.CheckpointSink
 	Diagnostics       DiagnosticSink
 	Clock             Clock
 	IDs               IDGenerator
 	Recovery          RecoverySource
+	BaseRecovery      basesession.RecoverySource
 }

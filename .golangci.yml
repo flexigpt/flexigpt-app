@@ -519,6 +519,8 @@ linters:
     gocritic:
       enable-all: true
       disabled-checks:
+        # Too many cases where i have to skip this.
+        - ifElseChain
         # These will detect many cases, but they do make sense
         # if it's performance oriented code
         - hugeParam

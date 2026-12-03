@@ -7,6 +7,7 @@ import (
 	"log/slog"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	inferenceRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/inference"
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
@@ -53,8 +54,8 @@ type ArtifactSnapshotReader interface {
 }
 
 type Dependencies struct {
-	Checkpoints     sessionRuntime.CheckpointSink
-	Recovery        sessionRuntime.RecoverySource
+	BaseCheckpoints basesession.CheckpointSink
+	BaseRecovery    basesession.RecoverySource
 	Events          sessionRuntime.EventPublisher
 	AttachmentStore attachmentRuntime.SnapshotStore
 
@@ -139,9 +140,9 @@ func New(
 			Apps:              coordinator,
 			Attachments:       attachments,
 			Events:            dependencies.Events,
-			Checkpoints:       dependencies.Checkpoints,
 			Diagnostics:       runtimeDiagnosticLogger{},
-			Recovery:          dependencies.Recovery,
+			BaseCheckpoints:   dependencies.BaseCheckpoints,
+			BaseRecovery:      dependencies.BaseRecovery,
 		},
 	)
 	if err != nil {
@@ -158,13 +159,13 @@ func New(
 
 func (d Dependencies) validate() error {
 	switch {
-	case d.Checkpoints == nil:
+	case d.BaseCheckpoints == nil:
 		return errors.New(
-			"runtime setup requires a Session checkpoint sink",
+			"runtime setup requires a BaseSession checkpoint sink",
 		)
-	case d.Recovery == nil:
+	case d.BaseRecovery == nil:
 		return errors.New(
-			"runtime setup requires a Session recovery source",
+			"runtime setup requires a BaseSession recovery source",
 		)
 	case d.AttachmentStore == nil:
 		return errors.New(

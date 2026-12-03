@@ -349,7 +349,7 @@ func (p *Preparer) Prepare(
 			return workflowsessionRuntime.PreparedContributionPlan{}, err
 		}
 	}
-	//nolint:gocritic // If else ok.
+
 	if output.Agent != nil {
 		output.OwnerProvenance = workflowsessionRuntime.ConfigurationOwnerAgent
 	} else if output.Workspace != nil {

@@ -296,11 +296,15 @@ This task does not:
 
 - [x] Authored package moves from `sessionv3` to `workflowsession`.
 - [x] Authored setup package moves to `workflowsessionruntime`.
+- [x] Removed the remaining V2-owned normal runtime implementation files from `session`.
+- [x] Kept V2 public transport contracts and routed V2 runtime composition through `basesession`.
+- [x] Replaced V2 compatibility checkpoint and recovery wiring with canonical `BasePersistence`.
+- [x] Persisted Base facts once and Workflow facts as optional `workflowsession.State`.
 - [x] Authored deterministic retired-import replacement commands.
 - [x] Authored Base-owned Model defaults and shared Tool retry eligibility.
 - [x] Authored retry history, automatic retry, and recovery changes.
 - [x] Preserved the existing V2 and V3 backend initialization calls.
-- [ ] Move normal runtime ownership from `session` to `basesession`.
-- [ ] Replace normal Workflow execution ownership with durable Base turns.
-- [ ] Move canonical Store Base types into `basesession`.
-- [ ] Complete the V2 adapter, shared-document integration, and domain boundary split.
+- [x] Moved normal V2 runtime ownership to `basesession`.
+- [x] Kept durable Base turns as the canonical normal execution model.
+- [x] Moved canonical Store Base types into `basesession`.
+- [x] Completed V2 adapter and shared-document Base plus Workflow state integration.

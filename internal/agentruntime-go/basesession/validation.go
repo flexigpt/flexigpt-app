@@ -1,0 +1,199 @@
+package basesession
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
+)
+
+const artifactPinKeySeparator = "\x00"
+
+func ValidateID(subject, value string) error {
+	if strings.TrimSpace(value) == "" ||
+		strings.TrimSpace(value) != value ||
+		!utf8.ValidString(value) ||
+		strings.ContainsRune(value, 0) ||
+		len(value) > 16<<10 {
+		return fmt.Errorf("invalid %s", subject)
+	}
+	return nil
+}
+
+func ValidateArtifactSelection(value ArtifactSelection) error {
+	if err := ValidateID("artifact root id", value.RootID); err != nil {
+		return err
+	}
+	if err := ValidateID("artifact id", value.ArtifactID); err != nil {
+		return err
+	}
+	if value.ExpectedDigest != "" &&
+		(strings.TrimSpace(value.ExpectedDigest) != value.ExpectedDigest ||
+			!utf8.ValidString(value.ExpectedDigest) ||
+			strings.ContainsRune(value.ExpectedDigest, 0)) {
+		return errors.New("artifact expected digest is invalid")
+	}
+	return nil
+}
+
+func ValidateArtifactPin(value ArtifactPin) error {
+	if err := ValidateID("artifact root id", value.RootID); err != nil {
+		return err
+	}
+	if err := ValidateID("artifact id", value.ArtifactID); err != nil {
+		return err
+	}
+	if value.Revision == 0 || strings.TrimSpace(value.Digest) == "" {
+		return errors.New("artifact pin revision and digest are required")
+	}
+	return nil
+}
+
+func (s ToolSelection) Validate() error {
+	if err := ValidateArtifactSelection(s.Artifact); err != nil {
+		return err
+	}
+	if len(s.UserArguments) != 0 && !s.UserArguments.Valid() {
+		return errors.New("tool user arguments are not canonical json")
+	}
+	return nil
+}
+
+func (s SkillSelectionState) Validate() error {
+	if len(s.Enabled) == 0 {
+		return errors.New("skill selection state has no enabled skills")
+	}
+
+	enabled := make(map[string]ArtifactPin, len(s.Enabled))
+	for _, pin := range s.Enabled {
+		if err := ValidateArtifactPin(pin); err != nil {
+			return err
+		}
+		key := pin.RootID + artifactPinKeySeparator + pin.ArtifactID
+		if current, duplicate := enabled[key]; duplicate {
+			if current != pin {
+				return errors.New("skill selection state has conflicting enabled skill pins")
+			}
+			return errors.New("skill selection state has duplicate enabled skills")
+		}
+		enabled[key] = pin
+	}
+
+	seenActive := make(map[string]struct{}, len(s.Active))
+	for _, pin := range s.Active {
+		if err := ValidateArtifactPin(pin); err != nil {
+			return err
+		}
+		key := pin.RootID + artifactPinKeySeparator + pin.ArtifactID
+		if _, duplicate := seenActive[key]; duplicate {
+			return errors.New("skill selection state has duplicate active skills")
+		}
+		seenActive[key] = struct{}{}
+		if enabledPin, found := enabled[key]; !found || enabledPin != pin {
+			return errors.New("active skill is not part of the enabled skill selection")
+		}
+	}
+	return nil
+}
+
+func (s Session) Validate() error {
+	if err := ValidateID("session id", string(s.ID)); err != nil {
+		return err
+	}
+
+	seenTurns := make(map[TurnID]struct{}, len(s.Turns))
+	for _, turn := range s.Turns {
+		if err := turn.Validate(s.ID); err != nil {
+			return err
+		}
+		if _, duplicate := seenTurns[turn.ID]; duplicate {
+			return fmt.Errorf("duplicate turn %q", turn.ID)
+		}
+		seenTurns[turn.ID] = struct{}{}
+	}
+
+	seenCommands := make(map[CommandID]struct{}, len(s.Commands))
+	for _, command := range s.Commands {
+		if err := ValidateID("command id", string(command.ID)); err != nil {
+			return err
+		}
+		if strings.TrimSpace(command.Fingerprint) == "" ||
+			command.RecordedAt.IsZero() {
+			return errors.New("base session command record is invalid")
+		}
+		if _, duplicate := seenCommands[command.ID]; duplicate {
+			return fmt.Errorf("duplicate command record %q", command.ID)
+		}
+		seenCommands[command.ID] = struct{}{}
+	}
+
+	return nil
+}
+
+func (t Turn) Validate(sessionID SessionID) error {
+	if err := ValidateID("turn id", string(t.ID)); err != nil {
+		return err
+	}
+	if t.SessionID != "" && t.SessionID != sessionID {
+		return errors.New("base turn belongs to another session")
+	}
+	return nil
+}
+
+func CloneSession(value Session) Session {
+	cloned := jsonutil.CloneJSONInValue(value)
+	for index := range value.Conversation.Messages {
+		if index < len(cloned.Conversation.Messages) {
+			cloned.Conversation.Messages[index].AttachmentReferences = cloneJSON(
+				value.Conversation.Messages[index].AttachmentReferences,
+			)
+		}
+	}
+	for turnIndex := range value.Turns {
+		if turnIndex >= len(cloned.Turns) {
+			break
+		}
+		cloned.Turns[turnIndex].Continuation.AttachmentReferences = cloneJSON(
+			value.Turns[turnIndex].Continuation.AttachmentReferences,
+		)
+		for opIndex := range value.Turns[turnIndex].ModelOperations {
+			if opIndex >= len(cloned.Turns[turnIndex].ModelOperations) {
+				break
+			}
+			srcOp := value.Turns[turnIndex].ModelOperations[opIndex]
+			dstOp := &cloned.Turns[turnIndex].ModelOperations[opIndex]
+			dstOp.Current.AttachmentReferences = cloneJSON(srcOp.Current.AttachmentReferences)
+			for histIndex := range srcOp.History {
+				if histIndex < len(dstOp.History) {
+					dstOp.History[histIndex].AttachmentReferences = cloneJSON(
+						srcOp.History[histIndex].AttachmentReferences,
+					)
+				}
+			}
+		}
+	}
+	return cloned
+}
+
+func CloneTurn(value Turn) Turn {
+	cloned := jsonutil.CloneJSONInValue(value)
+	cloned.Continuation.AttachmentReferences = cloneJSON(value.Continuation.AttachmentReferences)
+	for opIndex := range value.ModelOperations {
+		if opIndex >= len(cloned.ModelOperations) {
+			break
+		}
+		srcOp := value.ModelOperations[opIndex]
+		dstOp := &cloned.ModelOperations[opIndex]
+		dstOp.Current.AttachmentReferences = cloneJSON(srcOp.Current.AttachmentReferences)
+		for histIndex := range srcOp.History {
+			if histIndex < len(dstOp.History) {
+				dstOp.History[histIndex].AttachmentReferences = cloneJSON(
+					srcOp.History[histIndex].AttachmentReferences,
+				)
+			}
+		}
+	}
+	return cloned
+}

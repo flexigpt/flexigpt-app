@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	"github.com/flexigpt/flexigpt-app/internal/uuidutil"
@@ -61,17 +62,22 @@ func (s *Store) writeDocument(session workflowsessionRuntime.Session) error {
 	if err != nil {
 		return err
 	}
+	if !found ||
+		current.Kind != sessionDocumentKindSession ||
+		current.Base == nil {
+		return ErrSessionNotFound
+	}
 
+	base := cloneBaseSession(*current.Base)
+	state := cloneWorkflowState(
+		workflowsessionRuntime.StateFromSession(session),
+	)
 	doc := sessionDocument{
 		SchemaVersion: workflowsessionRuntime.SchemaVersion,
 		Kind:          sessionDocumentKindSession,
 		SessionID:     session.ID,
-		Workflow:      &session,
-	}
-	if found && current.Kind == sessionDocumentKindSession &&
-		current.Base != nil {
-		base := cloneBaseSession(*current.Base)
-		doc.Base = &base
+		Base:          &base,
+		Workflow:      &state,
 	}
 	return s.writeRawDocument(session.ID, doc)
 }
@@ -104,27 +110,29 @@ func (s *Store) writeRawDocument(id workflowsessionRuntime.SessionID, doc sessio
 
 func (s *Store) writeDocumentIndex(document sessionDocument) error {
 	return s.writeIndexItem(sessionListItemForDocument(
+		document.SessionID,
 		document.Base,
 		document.Workflow,
 	))
 }
 
 func sessionListItemForDocument(
-	base *BaseSession,
-	workflow *workflowsessionRuntime.Session,
+	id workflowsessionRuntime.SessionID,
+	base *basesession.Session,
+	workflow *workflowsessionRuntime.State,
 ) SessionListItem {
-	item := SessionListItem{}
+	item := SessionListItem{ID: id}
 
 	if base != nil {
 		activeTurns := make([]string, 0, len(base.Turns))
 		for _, turn := range base.Turns {
-			if !turnTerminal(turn.State) {
+			if !turn.State.Terminal() {
 				activeTurns = append(activeTurns, string(turn.ID))
 			}
 		}
 		item = SessionListItem{
-			ID:            workflowsessionRuntime.SessionID(base.ID),
-			Revision:      workflowsessionRuntime.Revision(base.Revision),
+			ID:            base.ID,
+			Revision:      base.Revision,
 			Title:         base.Title,
 			CreatedAt:     base.CreatedAt,
 			UpdatedAt:     base.UpdatedAt,
@@ -136,34 +144,14 @@ func sessionListItemForDocument(
 	if workflow == nil {
 		return item
 	}
-
-	activeExecutions := make(
-		[]workflowsessionRuntime.ExecutionID,
-		0,
-		len(workflow.Executions),
-	)
+	activeExecutions := make([]workflowsessionRuntime.ExecutionID, 0, len(workflow.Executions))
 	for _, execution := range workflow.Executions {
 		if !execution.State.Terminal() {
 			activeExecutions = append(activeExecutions, execution.ID)
 		}
 	}
 	if item.ID == "" {
-		item.ID = workflow.ID
-	}
-	if workflow.Revision > item.Revision {
 		item.Revision = workflow.Revision
-	}
-	if item.Title == "" {
-		item.Title = workflow.Title
-	}
-	if item.CreatedAt.IsZero() ||
-		(!workflow.CreatedAt.IsZero() &&
-			workflow.CreatedAt.Before(item.CreatedAt)) {
-		item.CreatedAt = workflow.CreatedAt
-	}
-	if item.UpdatedAt.IsZero() ||
-		workflow.UpdatedAt.After(item.UpdatedAt) {
-		item.UpdatedAt = workflow.UpdatedAt
 	}
 	item.ExecutionCount = len(workflow.Executions)
 	item.ActiveExecutionIDs = activeExecutions
@@ -286,8 +274,10 @@ func (s *Store) allDocuments() ([]sessionDocument, error) {
 	return out, nil
 }
 
-func cloneSession(v workflowsessionRuntime.Session) workflowsessionRuntime.Session {
-	return jsonutil.CloneJSONInValue(v)
+func cloneWorkflowState(
+	v workflowsessionRuntime.State,
+) workflowsessionRuntime.State {
+	return workflowsessionRuntime.CloneState(v)
 }
 
 func cloneExecution(v workflowsessionRuntime.Execution) workflowsessionRuntime.Execution {
@@ -443,22 +433,18 @@ func validateStoreDocument(doc sessionDocument) error {
 
 	switch doc.Kind {
 	case sessionDocumentKindSession:
-		if (doc.Base == nil && doc.Workflow == nil) || doc.DeletedAt != nil {
+		if doc.Base == nil || doc.DeletedAt != nil {
 			return fmt.Errorf("%w: malformed live session document", ErrInvalidDocument)
 		}
-		if doc.Base != nil {
-			if err := validateBaseSession(*doc.Base, doc.SessionID); err != nil {
-				return err
-			}
-		}
-		if doc.Workflow != nil && doc.Workflow.ID != doc.SessionID {
-			return fmt.Errorf("%w: session document identity mismatch", ErrInvalidDocument)
+		if err := validateBaseSession(*doc.Base, doc.SessionID); err != nil {
+			return err
 		}
 		if doc.Workflow != nil {
-			if err := doc.Workflow.Validate(); err != nil {
+			if err := doc.Workflow.Validate(*doc.Base); err != nil {
 				return fmt.Errorf("%w: %w", ErrInvalidDocument, err)
 			}
 		}
+
 	case sessionDocumentKindDeleted:
 		if doc.Base != nil || doc.Workflow != nil ||
 			doc.DeletedAt == nil || doc.DeletedAt.IsZero() {

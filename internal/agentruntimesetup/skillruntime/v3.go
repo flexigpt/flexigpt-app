@@ -535,7 +535,7 @@ func (e *V3Executor) renderSelectedSkill(
 	selection workflowsessionRuntime.ArtifactSelection,
 	arguments map[string]string,
 	expectedInsert document.SkillInsert,
-) (workflowsessionRuntime.ArtifactPin, string, error) {
+) (skill workflowsessionRuntime.ArtifactPin, text string, err error) {
 	if e == nil || e.resolver == nil || e.runtime == nil {
 		return workflowsessionRuntime.ArtifactPin{}, "", errors.New(errV3SkillRuntimeUnavailable)
 	}

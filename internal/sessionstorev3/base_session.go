@@ -1,168 +1,21 @@
 package sessionstorev3
 
 import (
-	"encoding/json"
+	"context"
+	"errors"
 	"fmt"
-	"strings"
 	"time"
 
-	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
-	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
-	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
-	inferenceSpec "github.com/flexigpt/inference-go/spec"
 )
 
-type (
-	BaseSessionID       string
-	TurnID              string
-	MessageID           string
-	ModelOperationID    string
-	ToolCallID          string
-	TurnState           string
-	ModelOperationState string
-)
-
-// BaseSession is the durable normal-chat aggregate. It has one Conversation
-// and an ordered set of Turns. It does not use Workflow execution structures
-// to represent normal chat state.
-type BaseSession struct {
-	ID            BaseSessionID            `json:"id"`
-	Revision      uint64                   `json:"revision"`
-	Title         string                   `json:"title,omitempty"`
-	CreatedAt     time.Time                `json:"createdAt"`
-	UpdatedAt     time.Time                `json:"updatedAt"`
-	Defaults      BaseSessionConfiguration `json:"defaults"`
-	Conversation  Conversation             `json:"conversation"`
-	Turns         []Turn                   `json:"turns"`
-	EventSequence uint64                   `json:"eventSequence"`
-}
-
-type BaseSessionConfiguration sessionRuntime.SessionConfiguration
-
-type Conversation struct {
-	Messages []ConversationMessage `json:"messages"`
-}
-
-type ConversationMessage struct {
-	ID                  MessageID                            `json:"id"`
-	CreatedAt           time.Time                            `json:"createdAt"`
-	Role                string                               `json:"role"`
-	Status              string                               `json:"status,omitempty"`
-	Text                string                               `json:"text,omitempty"`
-	Attachments         []attachmentRuntime.AttachmentHandle `json:"attachments,omitempty"`
-	AttachmentsHydrated bool                                 `json:"attachmentsHydrated,omitempty"`
-	ProtocolInputs      []json.RawMessage                    `json:"protocolInputs,omitempty"`
-	ProtocolOutputs     []json.RawMessage                    `json:"protocolOutputs,omitempty"`
-	ToolResults         []ToolResult                         `json:"toolResults,omitempty"`
-	AppContext          []AppContext                         `json:"appContext,omitempty"`
-	InjectedContext     []string                             `json:"injectedContext,omitempty"`
-	ModelOperationID    ModelOperationID                     `json:"modelOperationID,omitempty"`
-	Error               *OperationError                      `json:"error,omitempty"`
-	Metadata            json.RawMessage                      `json:"metadata,omitempty"`
-	RuntimeMetadata     json.RawMessage                      `json:"runtimeMetadata,omitempty"`
-}
-
-type (
-	ToolResult       sessionRuntime.ToolResult
-	AppContext       sessionRuntime.AppContextUpdate
-	OperationError   sessionRuntime.OperationError
-	ModelPreparation sessionRuntime.OperationPreparation
-	TurnDriverState  sessionRuntime.DriverState
-	TurnSkillState   sessionRuntime.SkillSessionState
-	TurnControls     sessionRuntime.AutomationControls
-	TurnLimits       sessionRuntime.RunLimits
-	TurnUsage        sessionRuntime.RunUsage
-	TurnOutcome      sessionRuntime.RunOutcome
-	ToolCall         sessionRuntime.ToolCall
-	Wait             sessionRuntime.WaitingRequest
-	AppInstance      sessionRuntime.AppInstance
-)
-
-// ModelOperation keeps the source-pinned operation facts without embedding a
-// second conversation transcript. Message identity references reconstruct the
-// legacy transport request during compatibility projection.
-type ModelOperation struct {
-	ID                   ModelOperationID         `json:"id"`
-	State                ModelOperationState      `json:"state"`
-	StartedAt            time.Time                `json:"startedAt,omitzero"`
-	FinishedAt           time.Time                `json:"finishedAt,omitzero"`
-	Automatic            bool                     `json:"automatic,omitempty"`
-	Defaults             BaseSessionConfiguration `json:"defaults"`
-	History              []ConversationMessage    `json:"history,omitempty"`
-	Current              ConversationMessage      `json:"current"`
-	ContinuationRevision uint64                   `json:"continuationRevision,omitempty"`
-	StreamedText         string                   `json:"streamedText,omitempty"`
-	StreamedThinking     string                   `json:"streamedThinking,omitempty"`
-	ProtocolOutputs      []json.RawMessage        `json:"protocolOutputs,omitempty"`
-	ToolCallIDs          []ToolCallID             `json:"toolCallIDs,omitempty"`
-	Error                *OperationError          `json:"error,omitempty"`
-	Preparation          ModelPreparation         `json:"preparation"`
-	Usable               bool                     `json:"usable"`
-	Usage                *inferenceSpec.Usage     `json:"usage,omitempty"`
-	DebugDetails         json.RawMessage          `json:"debugDetails,omitempty"`
-	DebugDetailsError    string                   `json:"debugDetailsError,omitempty"`
-	Metadata             json.RawMessage          `json:"metadata,omitempty"`
-	RuntimeMetadata      json.RawMessage          `json:"runtimeMetadata,omitempty"`
-}
-
-type Continuation struct {
-	Revision         uint64                               `json:"revision"`
-	ConsumedRevision uint64                               `json:"consumedRevision,omitempty"`
-	MessageID        MessageID                            `json:"messageID,omitempty"`
-	MessageCreatedAt time.Time                            `json:"messageCreatedAt,omitzero"`
-	Text             string                               `json:"text,omitempty"`
-	Attachments      []attachmentRuntime.AttachmentHandle `json:"attachments,omitempty"`
-	AppContext       []AppContext                         `json:"appContext,omitempty"`
-	Defaults         *BaseSessionConfiguration            `json:"defaults,omitempty"`
-	Metadata         json.RawMessage                      `json:"metadata,omitempty"`
-	UpdatedAt        time.Time                            `json:"updatedAt,omitzero"`
-}
-
-type Turn struct {
-	ID                     TurnID                   `json:"id"`
-	SessionID              BaseSessionID            `json:"sessionID"`
-	ParentTurnID           TurnID                   `json:"parentTurnID,omitempty"`
-	RootTurnID             TurnID                   `json:"rootTurnID,omitempty"`
-	Revision               uint64                   `json:"revision"`
-	State                  TurnState                `json:"state"`
-	CreatedAt              time.Time                `json:"createdAt"`
-	UpdatedAt              time.Time                `json:"updatedAt"`
-	Driver                 TurnDriverState          `json:"driver"`
-	Defaults               BaseSessionConfiguration `json:"defaults"`
-	SkillState             TurnSkillState           `json:"skillState"`
-	Controls               TurnControls             `json:"controls"`
-	Limits                 TurnLimits               `json:"limits"`
-	Usage                  TurnUsage                `json:"usage"`
-	Continuation           Continuation             `json:"continuation"`
-	ModelOperations        []ModelOperation         `json:"modelOperations,omitempty"`
-	ToolCalls              []ToolCall               `json:"toolCalls,omitempty"`
-	Waits                  []Wait                   `json:"waits,omitempty"`
-	Apps                   []AppInstance            `json:"apps,omitempty"`
-	RequestedToolCallIDs   []ToolCallID             `json:"requestedToolCallIDs,omitempty"`
-	ContinuationRequested  bool                     `json:"continuationRequested,omitempty"`
-	ActiveModelOperationID ModelOperationID         `json:"activeModelOperationID,omitempty"`
-	Outcome                *TurnOutcome             `json:"outcome,omitempty"`
-	EventSequence          uint64                   `json:"eventSequence"`
-}
-
-func cloneBaseSession(value BaseSession) BaseSession {
-	return jsonutil.CloneJSONInValue(value)
-}
-
-func turnTerminal(state TurnState) bool {
-	switch state {
-	case TurnState(sessionRuntime.RunStateCompleted),
-		TurnState(sessionRuntime.RunStateFailed),
-		TurnState(sessionRuntime.RunStateCancelled):
-		return true
-	default:
-		return false
-	}
+func cloneBaseSession(value basesession.Session) basesession.Session {
+	return basesession.CloneSession(value)
 }
 
 func validateBaseSession(
-	value BaseSession,
+	value basesession.Session,
 	documentID workflowsessionRuntime.SessionID,
 ) error {
 	if err := validateStoreSessionIDText(string(value.ID)); err != nil {
@@ -174,48 +27,41 @@ func validateBaseSession(
 			ErrInvalidDocument,
 		)
 	}
-	for _, turn := range value.Turns {
-		if strings.TrimSpace(string(turn.ID)) == "" {
-			return fmt.Errorf("%w: base turn identity is required", ErrInvalidDocument)
-		}
-		if turn.SessionID != "" && turn.SessionID != value.ID {
-			return fmt.Errorf(
-				"%w: base turn belongs to another session",
-				ErrInvalidDocument,
-			)
-		}
+	if err := value.Validate(); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidDocument, err)
 	}
 	return nil
 }
 
-func (s *Store) readBaseSession(id BaseSessionID) (BaseSession, error) {
+func (s *Store) readBaseSession(id basesession.SessionID) (basesession.Session, error) {
 	if err := validateStoreSessionIDText(string(id)); err != nil {
-		return BaseSession{}, err
+		return basesession.Session{}, err
 	}
 	if err := s.lock(); err != nil {
-		return BaseSession{}, err
+		return basesession.Session{}, err
 	}
 	defer s.mu.Unlock()
 
 	document, found, err := s.readDocument(
-		workflowsessionRuntime.SessionID(id),
+		id,
 		false,
 	)
 	if err != nil {
-		return BaseSession{}, err
+		return basesession.Session{}, err
 	}
-	if !found || document.Kind != sessionDocumentKindSession ||
-		document.Base == nil {
-		return BaseSession{}, ErrSessionNotFound
+	if !found || document.Kind != sessionDocumentKindSession || document.Base == nil {
+		return basesession.Session{}, ErrSessionNotFound
 	}
 	return cloneBaseSession(*document.Base), nil
 }
 
+// writeBaseDocument composes a BaseSession checkpoint with any existing
+// optional Workflow extension state in the one canonical document.
 func (s *Store) writeBaseDocument(
-	value BaseSession,
-	workflow *workflowsessionRuntime.Session,
+	value basesession.Session,
+	workflow *workflowsessionRuntime.State,
 ) error {
-	id := workflowsessionRuntime.SessionID(value.ID)
+	id := value.ID
 	copyValue := cloneBaseSession(value)
 	document := sessionDocument{
 		SchemaVersion: workflowsessionRuntime.SchemaVersion,
@@ -224,8 +70,235 @@ func (s *Store) writeBaseDocument(
 		Base:          &copyValue,
 	}
 	if workflow != nil {
-		copyWorkflow := cloneSession(*workflow)
+		copyWorkflow := cloneWorkflowState(*workflow)
 		document.Workflow = &copyWorkflow
 	}
 	return s.writeRawDocument(id, document)
+}
+
+// BasePersistence implements basesession checkpoint, deletion, and recovery
+// ports over the canonical Store document without duplicating storage.
+type BasePersistence struct {
+	store *Store
+}
+
+func (s *Store) BasePersistence() *BasePersistence {
+	if s == nil {
+		return nil
+	}
+	return &BasePersistence{store: s}
+}
+
+func (p *BasePersistence) HandleCheckpoint(
+	_ context.Context,
+	view basesession.CheckpointView,
+) error {
+	store, err := p.requireStore()
+	if err != nil {
+		return err
+	}
+	if err := validateStoreSessionIDText(string(view.Session.ID)); err != nil {
+		return err
+	}
+	if err := view.Session.Validate(); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidDocument, err)
+	}
+
+	if err := store.lock(); err != nil {
+		return err
+	}
+	defer store.mu.Unlock()
+
+	id := view.Session.ID
+	current, found, err := store.readDocument(id, false)
+	if err != nil {
+		return err
+	}
+	if found && current.Kind == sessionDocumentKindDeleted {
+		return nil
+	}
+
+	var previous *basesession.Session
+	var workflow *workflowsessionRuntime.State
+	if found {
+		if current.Workflow != nil {
+			value := cloneWorkflowState(*current.Workflow)
+			workflow = &value
+		}
+		if current.Base != nil {
+			value := cloneBaseSession(*current.Base)
+			previous = &value
+		}
+	}
+
+	incoming := cloneBaseSession(view.Session)
+	if view.Turn != nil {
+		incoming.Turns = mergeBaseTurns(incoming.Turns, []basesession.Turn{basesession.CloneTurn(*view.Turn)})
+	}
+	if previous != nil {
+		incoming = mergeBaseSessions(*previous, incoming)
+	}
+
+	if err := store.writeBaseDocument(incoming, workflow); err != nil {
+		return err
+	}
+	if err := store.writeIndexItem(sessionListItemForDocument(
+		incoming.ID,
+		&incoming,
+		workflow,
+	)); err != nil {
+		store.scheduleDerivedRepairLocked()
+		return &DerivedIndexError{Cause: err}
+	}
+	return nil
+}
+
+func (p *BasePersistence) HandleSessionDeleted(
+	_ context.Context,
+	id basesession.SessionID,
+) error {
+	store, err := p.requireStore()
+	if err != nil {
+		return err
+	}
+	if err := validateStoreSessionIDText(string(id)); err != nil {
+		return err
+	}
+	if err := store.lock(); err != nil {
+		return err
+	}
+	defer store.mu.Unlock()
+
+	deletedAt := time.Now().UTC()
+	document := sessionDocument{
+		SchemaVersion: workflowsessionRuntime.SchemaVersion,
+		Kind:          sessionDocumentKindDeleted,
+		SessionID:     id,
+		DeletedAt:     &deletedAt,
+	}
+	if err := store.writeRawDocument(document.SessionID, document); err != nil {
+		return err
+	}
+	if err := store.deleteIndex(document.SessionID); err != nil {
+		store.scheduleDerivedRepairLocked()
+		return &DerivedIndexError{Cause: err}
+	}
+	return nil
+}
+
+func (p *BasePersistence) Restore(
+	ctx context.Context,
+	restorer basesession.RuntimeRestorer,
+) error {
+	store, err := p.requireStore()
+	if err != nil {
+		return err
+	}
+	if restorer == nil {
+		return errors.New("base session runtime restorer is required")
+	}
+	if err := store.lock(); err != nil {
+		return err
+	}
+	documents, err := store.allDocuments()
+	store.mu.Unlock()
+	if err != nil {
+		return err
+	}
+
+	if retired, supported := restorer.(basesession.RetiredSessionRestorer); supported {
+		for _, document := range documents {
+			if document.Kind != sessionDocumentKindDeleted {
+				continue
+			}
+			if err := retired.RestoreRetiredSession(
+				ctx,
+				document.SessionID,
+			); err != nil {
+				return err
+			}
+		}
+	}
+
+	for _, document := range documents {
+		if document.Kind != sessionDocumentKindSession || document.Base == nil {
+			continue
+		}
+		if err := restorer.RestoreSession(ctx, cloneBaseSession(*document.Base)); err != nil {
+			return fmt.Errorf("restore base session %q: %w", document.SessionID, err)
+		}
+	}
+	return nil
+}
+
+func (p *BasePersistence) requireStore() (*Store, error) {
+	if p == nil || p.store == nil {
+		return nil, ErrStoreClosed
+	}
+	return p.store, nil
+}
+
+func mergeBaseSessions(
+	current basesession.Session,
+	incoming basesession.Session,
+) basesession.Session {
+	if baseSessionCheckpointNewer(current, incoming) {
+		incoming = cloneBaseSession(current)
+	}
+	incoming.Turns = mergeBaseTurns(current.Turns, incoming.Turns)
+	return incoming
+}
+
+func baseSessionCheckpointNewer(
+	current basesession.Session,
+	incoming basesession.Session,
+) bool {
+	if current.Revision != incoming.Revision {
+		return current.Revision > incoming.Revision
+	}
+	return current.UpdatedAt.After(incoming.UpdatedAt)
+}
+
+func baseTurnCheckpointNewer(current, incoming basesession.Turn) bool {
+	if current.Revision != incoming.Revision {
+		return current.Revision > incoming.Revision
+	}
+	return current.UpdatedAt.After(incoming.UpdatedAt)
+}
+
+func mergeBaseTurns(
+	existing []basesession.Turn,
+	incoming []basesession.Turn,
+) []basesession.Turn {
+	byID := make(map[basesession.TurnID]basesession.Turn, len(existing)+len(incoming))
+	for _, turn := range existing {
+		byID[turn.ID] = turn
+	}
+	for _, turn := range incoming {
+		current, found := byID[turn.ID]
+		if !found || !baseTurnCheckpointNewer(current, turn) {
+			byID[turn.ID] = turn
+		}
+	}
+
+	output := make([]basesession.Turn, 0, len(byID))
+	used := make(map[basesession.TurnID]struct{}, len(byID))
+	appendTurn := func(id basesession.TurnID) {
+		if _, found := used[id]; found {
+			return
+		}
+		turn, found := byID[id]
+		if !found {
+			return
+		}
+		used[id] = struct{}{}
+		output = append(output, turn)
+	}
+	for _, turn := range existing {
+		appendTurn(turn.ID)
+	}
+	for _, turn := range incoming {
+		appendTurn(turn.ID)
+	}
+	return output
 }

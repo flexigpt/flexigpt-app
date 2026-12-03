@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/backgroundutil"
 	"github.com/flexigpt/mapstore-go"
@@ -226,14 +227,20 @@ func (s *Store) HandleCheckpoint(_ context.Context, view workflowsessionRuntime.
 	if found && current.Kind == sessionDocumentKindDeleted {
 		return nil
 	}
-	var base *BaseSession
-	if found && current.Kind == sessionDocumentKindSession && current.Base != nil {
+	if !found ||
+		current.Kind != sessionDocumentKindSession ||
+		current.Base == nil {
+		return ErrSessionNotFound
+	}
+
+	var base *basesession.Session
+	if current.Base != nil {
 		value := cloneBaseSession(*current.Base)
 		base = &value
 	}
 
-	incoming := cloneSession(view.Session)
-	if found && current.Workflow != nil {
+	incoming := workflowsessionRuntime.StateFromSession(view.Session)
+	if current.Workflow != nil {
 		switch {
 		case current.Workflow.Revision > incoming.Revision:
 			return fmt.Errorf(
@@ -255,10 +262,14 @@ func (s *Store) HandleCheckpoint(_ context.Context, view workflowsessionRuntime.
 		}
 	}
 
-	if err := s.writeDocument(incoming); err != nil {
+	if err := s.writeDocument(view.Session); err != nil {
 		return err
 	}
-	if err := s.writeIndexItem(sessionListItemForDocument(base, &incoming)); err != nil {
+	if err := s.writeIndexItem(sessionListItemForDocument(
+		view.Session.ID,
+		base,
+		&incoming,
+	)); err != nil {
 		s.scheduleDerivedRepairLocked()
 		return &DerivedIndexError{Cause: err}
 	}
@@ -355,10 +366,22 @@ func (s *Store) Restore(ctx context.Context, restorer workflowsessionRuntime.Run
 		}
 	}
 	for _, doc := range documents {
-		if doc.Kind == sessionDocumentKindSession && doc.Workflow != nil {
-			if err := restorer.RestoreSession(ctx, *doc.Workflow); err != nil {
-				return fmt.Errorf("restore Session %q: %w", doc.SessionID, err)
-			}
+		if doc.Kind != sessionDocumentKindSession || doc.Base == nil {
+			continue
+		}
+		state := workflowsessionRuntime.State{}
+		if doc.Workflow != nil {
+			state = cloneWorkflowState(*doc.Workflow)
+		}
+		session, composeErr := workflowsessionRuntime.SessionFromBase(
+			cloneBaseSession(*doc.Base),
+			state,
+		)
+		if composeErr != nil {
+			return fmt.Errorf("compose Workflow Session %q: %w", doc.SessionID, composeErr)
+		}
+		if err := restorer.RestoreSession(ctx, session); err != nil {
+			return fmt.Errorf("restore Workflow Session %q: %w", doc.SessionID, err)
 		}
 	}
 	return nil
@@ -373,10 +396,17 @@ func (s *Store) ReadSession(id workflowsessionRuntime.SessionID) (workflowsessio
 	if err != nil {
 		return workflowsessionRuntime.Session{}, err
 	}
-	if !found || doc.Kind != sessionDocumentKindSession || doc.Workflow == nil {
+	if !found || doc.Kind != sessionDocumentKindSession || doc.Base == nil {
 		return workflowsessionRuntime.Session{}, ErrSessionNotFound
 	}
-	return cloneSession(*doc.Workflow), nil
+	state := workflowsessionRuntime.State{}
+	if doc.Workflow != nil {
+		state = cloneWorkflowState(*doc.Workflow)
+	}
+	return workflowsessionRuntime.SessionFromBase(
+		cloneBaseSession(*doc.Base),
+		state,
+	)
 }
 
 func (s *Store) ReadConversation(
@@ -563,11 +593,29 @@ func (s *Store) SearchSessions(ctx context.Context, request SearchSessionsReques
 func (s *Store) ExportSemanticSession(
 	id workflowsessionRuntime.SessionID,
 ) (SemanticSessionExport, error) {
-	session, err := s.ReadSession(id)
+	if err := s.lock(); err != nil {
+		return SemanticSessionExport{}, err
+	}
+	defer s.mu.Unlock()
+
+	document, found, err := s.readDocument(id, false)
 	if err != nil {
 		return SemanticSessionExport{}, err
 	}
-	return SemanticSessionExport{Session: session}, nil
+	if !found ||
+		document.Kind != sessionDocumentKindSession ||
+		document.Base == nil {
+		return SemanticSessionExport{}, ErrSessionNotFound
+	}
+
+	exported := SemanticSessionExport{
+		Base: cloneBaseSession(*document.Base),
+	}
+	if document.Workflow != nil {
+		state := cloneWorkflowState(*document.Workflow)
+		exported.Workflow = &state
+	}
+	return exported, nil
 }
 
 // ExportSession keeps the byte-oriented Store capability while sourcing its
@@ -577,7 +625,7 @@ func (s *Store) ExportSession(id workflowsessionRuntime.SessionID) ([]byte, erro
 	if err != nil {
 		return nil, err
 	}
-	return json.MarshalIndent(exported.Session, "", "  ")
+	return json.MarshalIndent(exported, "", "  ")
 }
 
 func (s *Store) RebuildDerived(ctx context.Context) error {
@@ -636,7 +684,7 @@ func (s *Store) rebuildDerivedLocked(ctx context.Context) error {
 			return err
 		}
 		if doc.Kind == sessionDocumentKindSession &&
-			(doc.Base != nil || doc.Workflow != nil) {
+			doc.Base != nil {
 			live[doc.SessionID] = struct{}{}
 			if err := s.writeDocumentIndex(doc); err != nil {
 				return err

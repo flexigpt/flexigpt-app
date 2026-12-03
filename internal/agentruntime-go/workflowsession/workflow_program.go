@@ -746,7 +746,6 @@ func (i *WorkflowInterpreter) Advance(
 		return ProgramTransition{}, err
 	}
 
-	//nolint:gocritic // If else is fine.
 	if !event.At.IsZero() {
 		state.LogicalTime = event.At.UTC()
 	} else if !frame.UpdatedAt.IsZero() {
