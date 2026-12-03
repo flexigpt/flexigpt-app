@@ -331,24 +331,24 @@ func v2ContinuationFromBase(input basesession.Continuation) (ContinuationInput, 
 
 func v2AttachmentReferencesFromHandles(
 	handles []attachmentRuntime.AttachmentHandle,
-) []AttachmentReference {
+) []attachmentRuntime.AttachmentReference {
 	if len(handles) == 0 {
 		return nil
 	}
-	out := make([]AttachmentReference, len(handles))
+	out := make([]attachmentRuntime.AttachmentReference, len(handles))
 	for i := range handles {
 		h := handles[i]
-		kind := AttachmentReferenceGeneric
+		kind := attachmentRuntime.AttachmentReferenceGeneric
 		switch h.Kind {
 		case attachmentRuntime.AttachmentFile:
-			kind = AttachmentReferenceFile
+			kind = attachmentRuntime.AttachmentReferenceFile
 		case attachmentRuntime.AttachmentImage:
-			kind = AttachmentReferenceImage
+			kind = attachmentRuntime.AttachmentReferenceImage
 		case attachmentRuntime.AttachmentURL:
-			kind = AttachmentReferenceURL
+			kind = attachmentRuntime.AttachmentReferenceURL
 		default:
 		}
-		out[i] = AttachmentReference{
+		out[i] = attachmentRuntime.AttachmentReference{
 			Handle: &h,
 			Kind:   kind,
 			Label:  h.Label,

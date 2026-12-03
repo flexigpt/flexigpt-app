@@ -179,21 +179,6 @@ type ArtifactReference struct {
 	ArtifactID string `json:"artifactID"`
 }
 
-const (
-	AttachmentReferenceFile    = attachmentRuntime.AttachmentReferenceFile
-	AttachmentReferenceImage   = attachmentRuntime.AttachmentReferenceImage
-	AttachmentReferenceURL     = attachmentRuntime.AttachmentReferenceURL
-	AttachmentReferenceGeneric = attachmentRuntime.AttachmentReferenceGeneric
-)
-
-type (
-	AttachmentReference        = attachmentRuntime.AttachmentReference
-	AttachmentReferenceKind    = attachmentRuntime.AttachmentReferenceKind
-	LocalAttachmentReference   = attachmentRuntime.LocalAttachmentReference
-	URLAttachmentReference     = attachmentRuntime.URLAttachmentReference
-	GenericAttachmentReference = attachmentRuntime.GenericAttachmentReference
-)
-
 type HistorySelection struct {
 	All                      bool `json:"all,omitempty"`
 	IncludePreviousUserTurns int  `json:"includePreviousUserTurns,omitempty"`
@@ -203,39 +188,39 @@ type UserInput struct {
 	// MessageID and MessageCreatedAt are runtime-only admission facts. They
 	// allocate attachment storage before source capture and are never exposed
 	// through the V2 transport contract.
-	MessageID        string                `json:"-"`
-	MessageCreatedAt time.Time             `json:"-"`
-	Text             string                `json:"text,omitempty"`
-	Attachments      []AttachmentReference `json:"attachments,omitempty"`
-	MCPAppContext    []AppContextUpdate    `json:"mcpAppContext,omitempty"`
-	Metadata         json.RawMessage       `json:"metadata,omitempty"`
+	MessageID        string                                  `json:"-"`
+	MessageCreatedAt time.Time                               `json:"-"`
+	Text             string                                  `json:"text,omitempty"`
+	Attachments      []attachmentRuntime.AttachmentReference `json:"attachments,omitempty"`
+	MCPAppContext    []AppContextUpdate                      `json:"mcpAppContext,omitempty"`
+	Metadata         json.RawMessage                         `json:"metadata,omitempty"`
 }
 
 type ContinuationInput struct {
-	Revision         Revision              `json:"revision"`
-	ConsumedRevision Revision              `json:"consumedRevision,omitempty"`
-	MessageID        string                `json:"messageID,omitempty"`
-	MessageCreatedAt time.Time             `json:"messageCreatedAt,omitzero"`
-	Text             string                `json:"text,omitempty"`
-	Attachments      []AttachmentReference `json:"attachments,omitempty"`
-	MCPAppContext    []AppContextUpdate    `json:"mcpAppContext,omitempty"`
-	Configuration    *SessionConfiguration `json:"configuration,omitempty"`
-	Metadata         json.RawMessage       `json:"metadata,omitempty"`
-	UpdatedAt        time.Time             `json:"updatedAt,omitzero"`
+	Revision         Revision                                `json:"revision"`
+	ConsumedRevision Revision                                `json:"consumedRevision,omitempty"`
+	MessageID        string                                  `json:"messageID,omitempty"`
+	MessageCreatedAt time.Time                               `json:"messageCreatedAt,omitzero"`
+	Text             string                                  `json:"text,omitempty"`
+	Attachments      []attachmentRuntime.AttachmentReference `json:"attachments,omitempty"`
+	MCPAppContext    []AppContextUpdate                      `json:"mcpAppContext,omitempty"`
+	Configuration    *SessionConfiguration                   `json:"configuration,omitempty"`
+	Metadata         json.RawMessage                         `json:"metadata,omitempty"`
+	UpdatedAt        time.Time                               `json:"updatedAt,omitzero"`
 }
 
 type TranscriptMessage struct {
-	ID                  string                `json:"id"`
-	CreatedAt           time.Time             `json:"createdAt"`
-	Role                MessageRole           `json:"role"`
-	Status              string                `json:"status,omitempty"`
-	Text                string                `json:"text,omitempty"`
-	Attachments         []AttachmentReference `json:"attachments,omitempty"`
-	AttachmentsHydrated bool                  `json:"attachmentsHydrated,omitempty"`
-	ProtocolInputs      []json.RawMessage     `json:"protocolInputs,omitempty"`
-	ProtocolOutputs     []json.RawMessage     `json:"protocolOutputs,omitempty"`
-	ToolResults         []ToolResult          `json:"toolResults,omitempty"`
-	MCPAppContext       []AppContextUpdate    `json:"mcpAppContext,omitempty"`
+	ID                  string                                  `json:"id"`
+	CreatedAt           time.Time                               `json:"createdAt"`
+	Role                MessageRole                             `json:"role"`
+	Status              string                                  `json:"status,omitempty"`
+	Text                string                                  `json:"text,omitempty"`
+	Attachments         []attachmentRuntime.AttachmentReference `json:"attachments,omitempty"`
+	AttachmentsHydrated bool                                    `json:"attachmentsHydrated,omitempty"`
+	ProtocolInputs      []json.RawMessage                       `json:"protocolInputs,omitempty"`
+	ProtocolOutputs     []json.RawMessage                       `json:"protocolOutputs,omitempty"`
+	ToolResults         []ToolResult                            `json:"toolResults,omitempty"`
+	MCPAppContext       []AppContextUpdate                      `json:"mcpAppContext,omitempty"`
 
 	// InjectedContext is backend-prepared textual context that was sent before
 	// this user message, such as Workspace, selected MCP, or approved App

@@ -15,6 +15,7 @@ import (
 	agentskillsRuntime "github.com/flexigpt/agentskills-go/runtime"
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 
+	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	inferenceRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/inference"
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
@@ -1103,22 +1104,22 @@ func resolvedArtifactFromModelUse(
 }
 
 func attachmentReferenceKey(
-	value sessionRuntime.AttachmentReference,
+	value attachmentRuntime.AttachmentReference,
 ) string {
 	switch value.Kind {
-	case sessionRuntime.AttachmentReferenceFile:
+	case attachmentRuntime.AttachmentReferenceFile:
 		if value.File != nil {
 			return "file:" + value.File.OriginalPath
 		}
-	case sessionRuntime.AttachmentReferenceImage:
+	case attachmentRuntime.AttachmentReferenceImage:
 		if value.Image != nil {
 			return "image:" + value.Image.OriginalPath
 		}
-	case sessionRuntime.AttachmentReferenceURL:
+	case attachmentRuntime.AttachmentReferenceURL:
 		if value.URL != nil {
 			return "url:" + value.URL.Original
 		}
-	case sessionRuntime.AttachmentReferenceGeneric:
+	case attachmentRuntime.AttachmentReferenceGeneric:
 		return string(value.Kind) + ":" + value.Label
 	}
 	return string(value.Kind) + ":" + value.Label

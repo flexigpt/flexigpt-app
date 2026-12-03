@@ -8,7 +8,6 @@ import (
 	"time"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
-	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 )
 
 // ReferenceMaterializer bridges durable Session attachment references to the
@@ -26,7 +25,7 @@ func NewReferenceMaterializer(
 
 func (m *ReferenceMaterializer) Materialize(
 	ctx context.Context,
-	references []sessionRuntime.AttachmentReference,
+	references []attachmentRuntime.AttachmentReference,
 ) ([]attachmentRuntime.Attachment, error) {
 	if len(references) == 0 {
 		return nil, nil
@@ -57,14 +56,14 @@ func (m *ReferenceMaterializer) Materialize(
 func (m *ReferenceMaterializer) PrepareAttachments(
 	ctx context.Context,
 	owner attachmentRuntime.AttachmentStorageOwner,
-	references []sessionRuntime.AttachmentReference,
-) ([]sessionRuntime.AttachmentReference, error) {
+	references []attachmentRuntime.AttachmentReference,
+) ([]attachmentRuntime.AttachmentReference, error) {
 	if len(references) == 0 {
 		return nil, nil
 	}
 
 	output := make(
-		[]sessionRuntime.AttachmentReference,
+		[]attachmentRuntime.AttachmentReference,
 		0,
 		len(references),
 	)
@@ -103,7 +102,7 @@ func (m *ReferenceMaterializer) PrepareAttachments(
 // replay. Durable Session replay never reads mutable source references.
 func (m *ReferenceMaterializer) ContentBlocks(
 	ctx context.Context,
-	references []sessionRuntime.AttachmentReference,
+	references []attachmentRuntime.AttachmentReference,
 ) ([]attachmentRuntime.ContentBlock, error) {
 	if len(references) == 0 {
 		return nil, nil
@@ -149,10 +148,10 @@ func (m *ReferenceMaterializer) ContentBlocks(
 }
 
 func (m *ReferenceMaterializer) materializeReference(
-	reference sessionRuntime.AttachmentReference,
+	reference attachmentRuntime.AttachmentReference,
 ) ([]attachmentRuntime.Attachment, error) {
 	switch reference.Kind {
-	case sessionRuntime.AttachmentReferenceFile:
+	case attachmentRuntime.AttachmentReferenceFile:
 		if reference.File == nil || reference.File.IsDirectory {
 			return nil, errors.New("invalid file attachment reference")
 		}
@@ -194,7 +193,7 @@ func (m *ReferenceMaterializer) materializeReference(
 			},
 		}}, nil
 
-	case sessionRuntime.AttachmentReferenceImage:
+	case attachmentRuntime.AttachmentReferenceImage:
 		if reference.Image == nil || reference.Image.IsDirectory {
 			return nil, errors.New("invalid image attachment reference")
 		}
@@ -240,7 +239,7 @@ func (m *ReferenceMaterializer) materializeReference(
 			},
 		}}, nil
 
-	case sessionRuntime.AttachmentReferenceURL:
+	case attachmentRuntime.AttachmentReferenceURL:
 		if reference.URL == nil {
 			return nil, errors.New("invalid URL attachment reference")
 		}
@@ -262,7 +261,7 @@ func (m *ReferenceMaterializer) materializeReference(
 			},
 		}}, nil
 
-	case sessionRuntime.AttachmentReferenceGeneric:
+	case attachmentRuntime.AttachmentReferenceGeneric:
 		if reference.Generic == nil {
 			return nil, errors.New("invalid generic attachment reference")
 		}
