@@ -3,6 +3,8 @@ package workflowsession
 import (
 	"errors"
 	"fmt"
+
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 )
 
 const (
@@ -169,7 +171,7 @@ func reconciliationAppliedOutput(
 	}
 	if item.Type == WorkItemTypeTool {
 		output.Tool = &ToolOutput{
-			Kind:       ToolOutputKindSuccess,
+			Kind:       basesession.ToolOutputKindSuccess,
 			Text:       string(settlement.Output),
 			Structured: settlement.Output.Clone(),
 		}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -260,7 +261,7 @@ func validateDispatchTools(
 		if err := value.Call.Validate(); err != nil {
 			return err
 		}
-		provider := value.Call.Binding.Kind == ToolBindingKindProvider
+		provider := value.Call.Binding.Kind == basesession.ToolBindingKindProvider
 		if provider != value.ProviderManaged {
 			return errors.New("tool dispatch plan provider ownership differs from its binding")
 		}
@@ -307,9 +308,9 @@ func validateDispatchMCP(
 			return err
 		}
 		switch value.ToolExposure {
-		case MCPToolExposureNone,
-			MCPToolExposureAll,
-			MCPToolExposureSelected:
+		case basesession.MCPToolExposureNone,
+			basesession.MCPToolExposureAll,
+			basesession.MCPToolExposureSelected:
 		default:
 			return errors.New("mcp dispatch plan has an invalid tool exposure")
 		}

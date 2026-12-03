@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/attachmentruntime"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
@@ -146,7 +147,7 @@ func llmInputActivitySequence(
 	execution workflowsessionRuntime.Execution,
 	workItem workflowsessionRuntime.WorkItem,
 	payload *workflowsessionRuntime.LLMWork,
-	historySelection workflowsessionRuntime.HistorySelection,
+	historySelection basesession.HistorySelection,
 ) ([]workflowsessionRuntime.Activity, error) {
 	currentIndex := -1
 	for index := range session.Timeline {
@@ -190,7 +191,7 @@ func llmInputActivitySequence(
 			}
 			if activity.Kind == workflowsessionRuntime.ActivityKindMessage &&
 				activity.Message != nil &&
-				activity.Message.Role == workflowsessionRuntime.MessageRoleAssistant &&
+				activity.Message.Role == basesession.MessageRoleAssistant &&
 				activity.ExecutionID == execution.ID &&
 				activity.FrameID == workItem.FrameID {
 				output = append(output, activity)
@@ -208,7 +209,7 @@ func llmInputActivitySequence(
 	for _, activity := range session.Timeline[currentIndex+1:] {
 		if activity.Kind != workflowsessionRuntime.ActivityKindMessage ||
 			activity.Message == nil ||
-			activity.Message.Role != workflowsessionRuntime.MessageRoleAssistant ||
+			activity.Message.Role != basesession.MessageRoleAssistant ||
 			activity.ExecutionID != execution.ID ||
 			activity.FrameID != workItem.FrameID {
 			continue
@@ -221,7 +222,7 @@ func llmInputActivitySequence(
 func selectHistory(
 	session workflowsessionRuntime.Session,
 	currentIndex int,
-	selection workflowsessionRuntime.HistorySelection,
+	selection basesession.HistorySelection,
 ) []workflowsessionRuntime.Activity {
 	if currentIndex <= 0 {
 		return nil
@@ -256,7 +257,7 @@ func selectHistory(
 		}
 		reversed = append(reversed, activity)
 		selectedStart = index
-		if activity.Message.Role != workflowsessionRuntime.MessageRoleUser {
+		if activity.Message.Role != basesession.MessageRoleUser {
 			continue
 		}
 		userTurns++
@@ -283,8 +284,8 @@ func durableSystemHistory(
 			continue
 		}
 		switch activity.Message.Role {
-		case workflowsessionRuntime.MessageRoleSystem,
-			workflowsessionRuntime.MessageRoleDeveloper:
+		case basesession.MessageRoleSystem,
+			basesession.MessageRoleDeveloper:
 			output = append(output, activity)
 		default:
 		}
@@ -299,7 +300,7 @@ func completedToolResultItemsForAssistant(
 ) []workflowsessionRuntime.WorkItem {
 	if activity.Kind != workflowsessionRuntime.ActivityKindMessage ||
 		activity.Message == nil ||
-		activity.Message.Role != workflowsessionRuntime.MessageRoleAssistant ||
+		activity.Message.Role != basesession.MessageRoleAssistant ||
 		activity.WorkItemID == "" {
 		return nil
 	}
@@ -444,7 +445,7 @@ func durableActivityContext(
 ) ([]string, error) {
 	if activity.Kind != workflowsessionRuntime.ActivityKindMessage ||
 		activity.Message == nil ||
-		activity.Message.Role != workflowsessionRuntime.MessageRoleUser {
+		activity.Message.Role != basesession.MessageRoleUser {
 		return nil, nil
 	}
 
@@ -481,7 +482,7 @@ func (b *Binder) durableActivityInputs(
 	activity workflowsessionRuntime.Activity,
 ) ([]inferenceSpec.InputUnion, error) {
 	if activity.Message != nil &&
-		activity.Message.Role == workflowsessionRuntime.MessageRoleAssistant &&
+		activity.Message.Role == basesession.MessageRoleAssistant &&
 		activity.WorkItemID != "" {
 		item := findSessionWorkItem(session, execution, activity.WorkItemID)
 		if item != nil &&
@@ -693,21 +694,20 @@ func activityToolResultInputs(
 }
 
 func appContextInputText(
-	update workflowsessionRuntime.AppContextUpdate,
+	update basesession.AppContextUpdate,
 ) string {
 	value := jsonutil.MustCanonicalValue(struct {
-		Source            string                                     `json:"source"`
-		ResourceURI       string                                     `json:"resourceURI,omitempty"`
-		Content           []workflowsessionRuntime.AppContextContent `json:"content,omitempty"`
-		StructuredContent jsonutil.CanonicalValue                    `json:"structuredContent,omitempty"`
+		Source            string                          `json:"source"`
+		ResourceURI       string                          `json:"resourceURI,omitempty"`
+		Content           []basesession.AppContextContent `json:"content,omitempty"`
+		StructuredContent jsonutil.CanonicalValue         `json:"structuredContent,omitempty"`
 	}{
 		Source:            approvedAppContextSource,
 		ResourceURI:       update.ResourceURI,
 		Content:           update.Content,
 		StructuredContent: update.StructuredContent.Clone(),
 	})
-	return approvedAppContextPreamble +
-		string(value)
+	return approvedAppContextPreamble + string(value)
 }
 
 func injectedContextInput(
@@ -770,7 +770,7 @@ func toolOutputInput(
 		Name:     call.Name,
 		Role:     inferenceSpec.RoleTool,
 		Status:   inferenceSpec.StatusCompleted,
-		IsError:  result.Kind != workflowsessionRuntime.ToolOutputKindSuccess,
+		IsError:  result.Kind != basesession.ToolOutputKindSuccess,
 		Contents: contents,
 	}
 	if toolType == inferenceSpec.ToolTypeCustom {

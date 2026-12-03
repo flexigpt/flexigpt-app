@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -77,10 +78,10 @@ func (v WorkflowLLMInvocation) Validate() error {
 
 func (v WorkflowLLMMessage) Validate() error {
 	switch v.Role {
-	case MessageRoleSystem,
-		MessageRoleDeveloper,
-		MessageRoleUser,
-		MessageRoleAssistant:
+	case basesession.MessageRoleSystem,
+		basesession.MessageRoleDeveloper,
+		basesession.MessageRoleUser,
+		basesession.MessageRoleAssistant:
 	default:
 		return errors.New("workflow model or agent message role is unsupported")
 	}
@@ -197,9 +198,9 @@ func decodeWorkflowLLMMessageCollection(
 	value jsonutil.CanonicalValue,
 ) ([]WorkflowLLMMessage, error) {
 	var values []struct {
-		Role        MessageRole  `json:"role"`
-		Text        *string      `json:"text,omitempty"`
-		Attachments []Attachment `json:"attachments,omitempty"`
+		Role        basesession.MessageRole  `json:"role"`
+		Text        *string                  `json:"text,omitempty"`
+		Attachments []basesession.Attachment `json:"attachments,omitempty"`
 	}
 	if err := jsonutil.DecodeCanonicalInto(value, &values); err != nil || len(values) == 0 {
 		return nil, errors.New("workflow message collection did not produce typed messages")
@@ -288,7 +289,7 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 		}
 		defaults.SystemInstructions = append(
 			defaults.SystemInstructions,
-			Instruction{
+			basesession.Instruction{
 				ID:      instruction.ID,
 				Label:   instruction.Label,
 				Content: content,
@@ -324,9 +325,9 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 		defaults.ActiveSkills = nil
 		defaults.MCP = nil
 		if len(prepared.Tools) != 0 {
-			defaults.ToolSelections = make([]ToolSelection, 0, len(prepared.Tools))
+			defaults.ToolSelections = make([]basesession.ToolSelection, 0, len(prepared.Tools))
 			for _, tool := range prepared.Tools {
-				defaults.ToolSelections = append(defaults.ToolSelections, ToolSelection{
+				defaults.ToolSelections = append(defaults.ToolSelections, basesession.ToolSelection{
 					Artifact:      tool.Artifact.Selection(),
 					UserArguments: tool.UserArguments.Clone(),
 					AutoExecute:   jsonutil.CloneJSONInValue(tool.AutoExecute),
@@ -437,7 +438,7 @@ func configuredProviderManagedToolChoice(
 
 func withoutProviderManagedToolSelection(
 	input SessionDefaults,
-	target ArtifactPin,
+	target basesession.ArtifactPin,
 ) SessionDefaults {
 	output := jsonutil.CloneJSONInValue(input)
 
@@ -460,7 +461,7 @@ func withoutProviderManagedToolSelection(
 
 func withoutProviderManagedPreparedTool(
 	input *WorkflowPreparedInvocation,
-	target ArtifactPin,
+	target basesession.ArtifactPin,
 ) *WorkflowPreparedInvocation {
 	if input == nil {
 		return nil

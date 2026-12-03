@@ -54,17 +54,17 @@ type WorkflowCommandService struct {
 }
 
 type WorkflowStartRequest struct {
-	Meta        workflowsessionRuntime.CommandMeta       `json:"meta"`
-	SessionID   basesession.SessionID                    `json:"sessionID"`
-	ExecutionID workflowsessionRuntime.ExecutionID       `json:"executionID,omitempty"`
-	Workflow    workflowsessionRuntime.ArtifactSelection `json:"workflow"`
-	Input       jsonutil.CanonicalValue                  `json:"input"`
+	Meta        workflowsessionRuntime.CommandMeta `json:"meta"`
+	SessionID   basesession.SessionID              `json:"sessionID"`
+	ExecutionID workflowsessionRuntime.ExecutionID `json:"executionID,omitempty"`
+	Workflow    basesession.ArtifactSelection      `json:"workflow"`
+	Input       jsonutil.CanonicalValue            `json:"input"`
 }
 
 type WorkflowTriggerRegistrationRequest struct {
-	Meta      workflowsessionRuntime.CommandMeta       `json:"meta"`
-	SessionID basesession.SessionID                    `json:"sessionID"`
-	Workflow  workflowsessionRuntime.ArtifactSelection `json:"workflow"`
+	Meta      workflowsessionRuntime.CommandMeta `json:"meta"`
+	SessionID basesession.SessionID              `json:"sessionID"`
+	Workflow  basesession.ArtifactSelection      `json:"workflow"`
 }
 
 func NewWorkflowCommandService(

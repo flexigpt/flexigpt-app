@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -21,7 +22,7 @@ type WorkflowTargetTransport struct {
 // ProviderManagedToolChoice is one SDK Tool choice owned by a typed Model
 // request plan. It cannot be lowered to a local Tool WorkItem.
 type ProviderManagedToolChoice struct {
-	Artifact           ArtifactPin             `json:"artifact"`
+	Artifact           basesession.ArtifactPin `json:"artifact"`
 	Type               string                  `json:"type"`
 	InputSchema        jsonutil.CanonicalValue `json:"inputSchema"`
 	UserArgumentSchema jsonutil.CanonicalValue `json:"userArgumentSchema,omitempty"`
@@ -32,18 +33,18 @@ type ProviderManagedToolChoice struct {
 // ProviderManagedToolTarget identifies the typed Model child plan that owns a
 // provider SDK Tool Artifact.
 type ProviderManagedToolTarget struct {
-	OwnerModel ArtifactPin               `json:"ownerModel"`
+	OwnerModel basesession.ArtifactPin   `json:"ownerModel"`
 	Choice     ProviderManagedToolChoice `json:"choice"`
 }
 
 // WorkflowRequirementFact records a root Workflow requirement separately from
 // callable targets. It is never inserted into WorkflowProgram.Targets.
 type WorkflowRequirementFact struct {
-	Name           string             `json:"name"`
-	Kind           WorkflowTargetKind `json:"kind"`
-	Artifact       *ArtifactPin       `json:"artifact,omitempty"`
-	BindingID      string             `json:"bindingID,omitempty"`
-	BindingVersion string             `json:"bindingVersion,omitempty"`
+	Name           string                   `json:"name"`
+	Kind           WorkflowTargetKind       `json:"kind"`
+	Artifact       *basesession.ArtifactPin `json:"artifact,omitempty"`
+	BindingID      string                   `json:"bindingID,omitempty"`
+	BindingVersion string                   `json:"bindingVersion,omitempty"`
 }
 
 // PreparedContributionKind identifies a durable source-pinned contribution
@@ -62,9 +63,9 @@ const (
 )
 
 type PreparedContributionOrder struct {
-	Kind  PreparedContributionKind `json:"kind"`
-	Key   string                   `json:"key"`
-	Owner ConfigurationOwner       `json:"owner"`
+	Kind  PreparedContributionKind       `json:"kind"`
+	Key   string                         `json:"key"`
+	Owner basesession.ConfigurationOwner `json:"owner"`
 }
 
 type WorkflowPreparedWorkspacePrompt struct {
@@ -76,39 +77,39 @@ type WorkflowPreparedWorkspacePrompt struct {
 // Binding can use this captured value without resolving a current Agent or
 // Workspace contribution graph.
 type WorkflowPreparedText struct {
-	Artifact ArtifactPin        `json:"artifact"`
-	Insert   TextDispatchInsert `json:"insert"`
-	Content  string             `json:"content,omitempty"`
-	Label    string             `json:"label,omitempty"`
-	Owner    ConfigurationOwner `json:"owner"`
-	Included bool               `json:"included"`
+	Artifact basesession.ArtifactPin        `json:"artifact"`
+	Insert   TextDispatchInsert             `json:"insert"`
+	Content  string                         `json:"content,omitempty"`
+	Label    string                         `json:"label,omitempty"`
+	Owner    basesession.ConfigurationOwner `json:"owner"`
+	Included bool                           `json:"included"`
 }
 
 type WorkflowPreparedTool struct {
-	Artifact      ArtifactPin             `json:"artifact"`
-	UserArguments jsonutil.CanonicalValue `json:"userArguments,omitempty"`
-	AutoExecute   *bool                   `json:"autoExecute,omitempty"`
-	Owner         ConfigurationOwner      `json:"owner"`
+	Artifact      basesession.ArtifactPin        `json:"artifact"`
+	UserArguments jsonutil.CanonicalValue        `json:"userArguments,omitempty"`
+	AutoExecute   *bool                          `json:"autoExecute,omitempty"`
+	Owner         basesession.ConfigurationOwner `json:"owner"`
 }
 
 type WorkflowPreparedSkill struct {
-	Artifact           ArtifactPin        `json:"artifact"`
-	Enabled            bool               `json:"enabled,omitempty"`
-	Active             bool               `json:"active,omitempty"`
-	Instructions       bool               `json:"instructions,omitempty"`
-	InstructionContent string             `json:"instructionContent,omitempty"`
-	Owner              ConfigurationOwner `json:"owner"`
+	Artifact           basesession.ArtifactPin        `json:"artifact"`
+	Enabled            bool                           `json:"enabled,omitempty"`
+	Active             bool                           `json:"active,omitempty"`
+	Instructions       bool                           `json:"instructions,omitempty"`
+	InstructionContent string                         `json:"instructionContent,omitempty"`
+	Owner              basesession.ConfigurationOwner `json:"owner"`
 }
 
 type WorkflowPreparedMCP struct {
-	Server                    ArtifactPin                    `json:"server"`
-	IncludeServerInstructions bool                           `json:"includeServerInstructions,omitempty"`
-	ToolExposure              MCPToolExposure                `json:"toolExposure"`
-	Tools                     []MCPToolSelection             `json:"tools,omitempty"`
-	Resources                 []MCPResourceSelection         `json:"resources,omitempty"`
-	ResourceTemplates         []MCPResourceTemplateSelection `json:"resourceTemplates,omitempty"`
-	Prompts                   []MCPPromptSelection           `json:"prompts,omitempty"`
-	Owner                     ConfigurationOwner             `json:"owner"`
+	Server                    basesession.ArtifactPin                    `json:"server"`
+	IncludeServerInstructions bool                                       `json:"includeServerInstructions,omitempty"`
+	ToolExposure              basesession.MCPToolExposure                `json:"toolExposure"`
+	Tools                     []basesession.MCPToolSelection             `json:"tools,omitempty"`
+	Resources                 []basesession.MCPResourceSelection         `json:"resources,omitempty"`
+	ResourceTemplates         []basesession.MCPResourceTemplateSelection `json:"resourceTemplates,omitempty"`
+	Prompts                   []basesession.MCPPromptSelection           `json:"prompts,omitempty"`
+	Owner                     basesession.ConfigurationOwner             `json:"owner"`
 
 	Prepared        bool               `json:"prepared,omitempty"`
 	DiscoveryDigest string             `json:"discoveryDigest,omitempty"`
@@ -125,20 +126,20 @@ type WorkflowPreparedMCP struct {
 // calls. Normal Session setup consumes the same contract before it builds an
 // immutable ModelDispatchPlan.
 type PreparedContributionPlan struct {
-	Model                    *ArtifactPin                     `json:"model,omitempty"`
-	Agent                    *ArtifactPin                     `json:"agent,omitempty"`
-	Workspace                *ArtifactPin                     `json:"workspace,omitempty"`
+	Model                    *basesession.ArtifactPin         `json:"model,omitempty"`
+	Agent                    *basesession.ArtifactPin         `json:"agent,omitempty"`
+	Workspace                *basesession.ArtifactPin         `json:"workspace,omitempty"`
 	IncludeModelSystemPrompt *bool                            `json:"includeModelSystemPrompt,omitempty"`
 	Texts                    []WorkflowPreparedText           `json:"texts,omitempty"`
 	Tools                    []WorkflowPreparedTool           `json:"tools,omitempty"`
 	Skills                   []WorkflowPreparedSkill          `json:"skills,omitempty"`
 	MCP                      []WorkflowPreparedMCP            `json:"mcp,omitempty"`
-	WorkspaceInstructions    []Instruction                    `json:"workspaceInstructions,omitempty"`
+	WorkspaceInstructions    []basesession.Instruction        `json:"workspaceInstructions,omitempty"`
 	WorkspaceContext         []string                         `json:"workspaceContext,omitempty"`
 	WorkspacePrompt          *WorkflowPreparedWorkspacePrompt `json:"workspacePrompt,omitempty"`
 	ContributionOrder        []PreparedContributionOrder      `json:"contributionOrder,omitempty"`
 	WorkspacePromptPrepared  bool                             `json:"workspacePromptPrepared,omitempty"`
-	OwnerProvenance          ConfigurationOwner               `json:"ownerProvenance,omitempty"`
+	OwnerProvenance          basesession.ConfigurationOwner   `json:"ownerProvenance,omitempty"`
 }
 
 // WorkflowPreparedInvocation remains the Workflow-facing name for the
@@ -147,12 +148,12 @@ type WorkflowPreparedInvocation = PreparedContributionPlan
 
 func PreparedContributionKey(
 	kind PreparedContributionKind,
-	pin ArtifactPin,
+	pin basesession.ArtifactPin,
 ) string {
 	return string(kind) + ":" + pin.RootID + ":" + pin.ArtifactID
 }
 
-func PreparedWorkspacePromptKey(pin ArtifactPin) string {
+func PreparedWorkspacePromptKey(pin basesession.ArtifactPin) string {
 	return string(PreparedContributionKindWorkspacePrompt) + ":" +
 		pin.RootID + ":" + pin.ArtifactID
 }
@@ -198,7 +199,7 @@ func (v ProviderManagedToolChoice) Validate() error {
 	if err := v.Call.Validate(); err != nil {
 		return err
 	}
-	if v.Call.Binding.Kind != ToolBindingKindProvider {
+	if v.Call.Binding.Kind != basesession.ToolBindingKindProvider {
 		return errors.New("provider-managed tool choice has a local binding")
 	}
 	return nil
@@ -273,7 +274,7 @@ func (v LLMToolOrigin) Validate() error {
 }
 
 func (v PreparedContributionPlan) Validate() error {
-	for _, pin := range []*ArtifactPin{v.Model, v.Agent, v.Workspace} {
+	for _, pin := range []*basesession.ArtifactPin{v.Model, v.Agent, v.Workspace} {
 		if pin != nil {
 			if err := validatePin(*pin); err != nil {
 				return err
@@ -326,7 +327,7 @@ func (v PreparedContributionPlan) Validate() error {
 		}
 		seenOrder[key] = struct{}{}
 	}
-	for _, duplicate := range [][]ArtifactPin{
+	for _, duplicate := range [][]basesession.ArtifactPin{
 		preparedInvocationTextPins(v.Texts),
 		preparedInvocationToolPins(v.Tools),
 		preparedInvocationSkillPins(v.Skills),
@@ -372,12 +373,12 @@ func (v PreparedContributionOrder) Validate() error {
 	}
 	switch v.Owner {
 	case "",
-		ConfigurationOwnerModel,
-		ConfigurationOwnerAgent,
-		ConfigurationOwnerWorkspace,
-		ConfigurationOwnerSession,
-		ConfigurationOwnerInvocation,
-		ConfigurationOwnerUser:
+		basesession.ConfigurationOwnerModel,
+		basesession.ConfigurationOwnerAgent,
+		basesession.ConfigurationOwnerWorkspace,
+		basesession.ConfigurationOwnerSession,
+		basesession.ConfigurationOwnerInvocation,
+		basesession.ConfigurationOwnerUser:
 		return nil
 	default:
 		return errors.New("prepared contribution owner is invalid")
@@ -435,7 +436,7 @@ func (v WorkflowPreparedMCP) Validate() error {
 		return err
 	}
 	switch v.ToolExposure {
-	case MCPToolExposureNone, MCPToolExposureAll, MCPToolExposureSelected:
+	case basesession.MCPToolExposureNone, basesession.MCPToolExposureAll, basesession.MCPToolExposureSelected:
 	default:
 		return errors.New("prepared workflow mcp exposure is invalid")
 	}
@@ -451,7 +452,7 @@ func (v WorkflowPreparedMCP) Validate() error {
 		}
 		for _, tool := range v.PreparedTools {
 			if tool.ProviderManaged ||
-				tool.Call.Binding.Kind != ToolBindingKindMCP ||
+				tool.Call.Binding.Kind != basesession.ToolBindingKindMCP ||
 				tool.Call.Binding.MCP == nil ||
 				tool.Call.Binding.MCP.ServerArtifact == nil ||
 				*tool.Call.Binding.MCP.ServerArtifact != v.Server ||
@@ -483,32 +484,32 @@ func (v WorkflowPreparedMCP) Validate() error {
 	}.Validate()
 }
 
-func preparedInvocationTextPins(values []WorkflowPreparedText) []ArtifactPin {
-	output := make([]ArtifactPin, 0, len(values))
+func preparedInvocationTextPins(values []WorkflowPreparedText) []basesession.ArtifactPin {
+	output := make([]basesession.ArtifactPin, 0, len(values))
 	for _, value := range values {
 		output = append(output, value.Artifact)
 	}
 	return output
 }
 
-func preparedInvocationToolPins(values []WorkflowPreparedTool) []ArtifactPin {
-	output := make([]ArtifactPin, 0, len(values))
+func preparedInvocationToolPins(values []WorkflowPreparedTool) []basesession.ArtifactPin {
+	output := make([]basesession.ArtifactPin, 0, len(values))
 	for _, value := range values {
 		output = append(output, value.Artifact)
 	}
 	return output
 }
 
-func preparedInvocationSkillPins(values []WorkflowPreparedSkill) []ArtifactPin {
-	output := make([]ArtifactPin, 0, len(values))
+func preparedInvocationSkillPins(values []WorkflowPreparedSkill) []basesession.ArtifactPin {
+	output := make([]basesession.ArtifactPin, 0, len(values))
 	for _, value := range values {
 		output = append(output, value.Artifact)
 	}
 	return output
 }
 
-func preparedInvocationMCPPins(values []WorkflowPreparedMCP) []ArtifactPin {
-	output := make([]ArtifactPin, 0, len(values))
+func preparedInvocationMCPPins(values []WorkflowPreparedMCP) []basesession.ArtifactPin {
+	output := make([]basesession.ArtifactPin, 0, len(values))
 	for _, value := range values {
 		output = append(output, value.Server)
 	}

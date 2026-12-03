@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 )
 
@@ -32,7 +33,7 @@ func (b *Binder) bindTool(
 	}
 
 	call := payload.Call
-	if call.Binding.Kind == workflowsessionRuntime.ToolBindingKindUnresolved {
+	if call.Binding.Kind == basesession.ToolBindingKindUnresolved {
 		switch {
 		case payload.MCP != nil:
 			if b.mcpTools == nil {
@@ -75,7 +76,7 @@ func (b *Binder) bindTool(
 	}
 
 	switch call.Binding.Kind {
-	case workflowsessionRuntime.ToolBindingKindGo:
+	case basesession.ToolBindingKindGo:
 		if b.goTools == nil {
 			return workflowsessionRuntime.BindResult{}, errors.New(
 				"session v3 tool runtime is unavailable",
@@ -91,7 +92,7 @@ func (b *Binder) bindTool(
 			BoundToolCall:   &call,
 		}, nil
 
-	case workflowsessionRuntime.ToolBindingKindMCP:
+	case basesession.ToolBindingKindMCP:
 		if b.mcpTools == nil {
 			return workflowsessionRuntime.BindResult{}, errors.New(
 				"session v3 mcp tool runtime is unavailable",
@@ -108,7 +109,7 @@ func (b *Binder) bindTool(
 		}
 		return wrapMCPBindResult(result, call)
 
-	case workflowsessionRuntime.ToolBindingKindSkill:
+	case basesession.ToolBindingKindSkill:
 		if b.skillTools == nil {
 			return workflowsessionRuntime.BindResult{}, errors.New(
 				"session v3 skill runtime is unavailable",
@@ -128,7 +129,7 @@ func (b *Binder) bindTool(
 			BoundToolCall:   &call,
 		}, nil
 
-	case workflowsessionRuntime.ToolBindingKindProvider:
+	case basesession.ToolBindingKindProvider:
 		return workflowsessionRuntime.BindResult{}, fmt.Errorf(
 			"provider-managed tool %q requires a typed model execution plan",
 			call.Name,
@@ -161,7 +162,7 @@ func (b *Binder) executeTool(
 	payload := effectiveRequest.WorkItem.Input.Tool
 
 	switch private.Call.Binding.Kind {
-	case workflowsessionRuntime.ToolBindingKindGo:
+	case basesession.ToolBindingKindGo:
 		if b.goTools == nil {
 			return workflowsessionRuntime.WorkExecutionResult{}, errors.New(
 				"session v3 tool runtime is unavailable",
@@ -177,7 +178,7 @@ func (b *Binder) executeTool(
 		}
 		return result, nil
 
-	case workflowsessionRuntime.ToolBindingKindMCP:
+	case basesession.ToolBindingKindMCP:
 		if b.mcpTools == nil {
 			return workflowsessionRuntime.WorkExecutionResult{}, errors.New(
 				"session v3 mcp tool runtime is unavailable",
@@ -201,7 +202,7 @@ func (b *Binder) executeTool(
 		}
 		return result, nil
 
-	case workflowsessionRuntime.ToolBindingKindSkill:
+	case basesession.ToolBindingKindSkill:
 		if b.skillTools == nil {
 			return workflowsessionRuntime.WorkExecutionResult{}, errors.New(
 				"session v3 skill runtime is unavailable",
@@ -222,7 +223,7 @@ func (b *Binder) executeTool(
 		}
 		return result, nil
 
-	case workflowsessionRuntime.ToolBindingKindProvider:
+	case basesession.ToolBindingKindProvider:
 		return workflowsessionRuntime.WorkExecutionResult{}, errors.New(
 			"provider-managed tool cannot execute as a local work item",
 		)

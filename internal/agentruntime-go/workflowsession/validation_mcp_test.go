@@ -1,6 +1,10 @@
 package workflowsession
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
+)
 
 func TestValidateDefaultsAcceptsSelectedMCPToolConstraints(
 	t *testing.T,
@@ -10,21 +14,21 @@ func TestValidateDefaultsAcceptsSelectedMCPToolConstraints(
 	approval := "ask"
 	execution := "manual"
 	defaults := SessionDefaults{
-		Skills: []ArtifactSelection{{
+		Skills: []basesession.ArtifactSelection{{
 			RootID:     "root",
 			ArtifactID: "skill",
 		}},
-		ActiveSkills: []ArtifactSelection{{
+		ActiveSkills: []basesession.ArtifactSelection{{
 			RootID:     "root",
 			ArtifactID: "skill",
 		}},
-		MCP: []MCPServerSelection{{
-			Server: ArtifactSelection{
+		MCP: []basesession.MCPServerSelection{{
+			Server: basesession.ArtifactSelection{
 				RootID:     "root",
 				ArtifactID: "mcp",
 			},
-			ToolExposure: MCPToolExposureSelected,
-			SelectedTools: []MCPToolSelection{{
+			ToolExposure: basesession.MCPToolExposureSelected,
+			SelectedTools: []basesession.MCPToolSelection{{
 				ToolName:       "lookup",
 				ExpectedDigest: "sha256:test",
 				ApprovalRule:   &approval,
@@ -44,11 +48,11 @@ func TestValidateDefaultsRejectsActiveSkillOutsideEnabledSelection(
 	t.Parallel()
 
 	err := validateDefaults(SessionDefaults{
-		Skills: []ArtifactSelection{{
+		Skills: []basesession.ArtifactSelection{{
 			RootID:     "root",
 			ArtifactID: "enabled",
 		}},
-		ActiveSkills: []ArtifactSelection{{
+		ActiveSkills: []basesession.ArtifactSelection{{
 			RootID:     "root",
 			ArtifactID: "not-enabled",
 		}},

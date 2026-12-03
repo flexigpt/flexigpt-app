@@ -578,7 +578,7 @@ func (r *Runtime) recordAppInstanceLocked(
 	}
 
 	call := item.Input.Tool.Call
-	if call.Binding.Kind != ToolBindingKindMCP ||
+	if call.Binding.Kind != basesession.ToolBindingKindMCP ||
 		call.Binding.MCP == nil {
 		return
 	}
@@ -645,21 +645,21 @@ func cloneAppToolBinding(value ToolBinding) ToolBinding {
 	return output
 }
 
-func cloneAppContextUpdates(values []AppContextUpdate) []AppContextUpdate {
+func cloneAppContextUpdates(values []basesession.AppContextUpdate) []basesession.AppContextUpdate {
 	if len(values) == 0 {
 		return nil
 	}
-	output := make([]AppContextUpdate, len(values))
+	output := make([]basesession.AppContextUpdate, len(values))
 	for index := range values {
 		output[index] = cloneAppContextUpdate(values[index])
 	}
 	return output
 }
 
-func cloneAppContextUpdate(value AppContextUpdate) AppContextUpdate {
+func cloneAppContextUpdate(value basesession.AppContextUpdate) basesession.AppContextUpdate {
 	output := value
 	output.StructuredContent = value.StructuredContent.Clone()
-	output.Content = make([]AppContextContent, len(value.Content))
+	output.Content = make([]basesession.AppContextContent, len(value.Content))
 	for index := range value.Content {
 		output.Content[index] = value.Content[index]
 		output.Content[index].Data = append(

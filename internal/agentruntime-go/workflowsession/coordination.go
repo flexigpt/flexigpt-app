@@ -1088,10 +1088,10 @@ func completionWorkItemResult(
 	if item.State == WorkItemStateCompleted &&
 		item.Output != nil &&
 		item.Output.Tool != nil &&
-		item.Output.Tool.Kind != ToolOutputKindSuccess {
+		item.Output.Tool.Kind != basesession.ToolOutputKindSuccess {
 		code := "completion_tool_failed"
 		message := item.Output.Tool.Error
-		if item.Output.Tool.Kind == ToolOutputKindSkipped {
+		if item.Output.Tool.Kind == basesession.ToolOutputKindSkipped {
 			code = "completion_tool_skipped"
 		}
 		if message == "" {

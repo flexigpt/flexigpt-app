@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -577,7 +578,7 @@ func (agentLoopInterpreter) Advance(
 						Origin: cloneLLMToolOrigin(origin),
 					}},
 				}
-				if call.Binding.Kind == ToolBindingKindSkill {
+				if call.Binding.Kind == basesession.ToolBindingKindSkill {
 					callIdentity := call.ID
 					if callIdentity == "" {
 						callIdentity = strconv.Itoa(callIndex)
@@ -787,7 +788,7 @@ func agentLLMWork(
 			[]WorkItemID(nil),
 			continuations...,
 		),
-		SystemInstructions: append([]Instruction(nil), defaults.SystemInstructions...),
+		SystemInstructions: append([]basesession.Instruction(nil), defaults.SystemInstructions...),
 		Temperature:        cloneFloat(defaults.Temperature),
 	}
 	applyLLMInvocationDefaults(
@@ -897,13 +898,13 @@ func workItemFailureMessage(item WorkItem) string {
 
 func completedLLMAssistantMessage(item WorkItem) *MessageActivity {
 	message := &MessageActivity{
-		Role: MessageRoleAssistant,
+		Role: basesession.MessageRoleAssistant,
 	}
 	if item.Output != nil && item.Output.LLM != nil {
 		message.Text = item.Output.LLM.Text
 	}
 	if item.Error != nil {
-		message.Status = MessageStatusFailed
+		message.Status = basesession.MessageStatusFailed
 		message.Error = cloneWorkflowSanitizedError(item.Error)
 	}
 	return message
@@ -924,19 +925,19 @@ func interruptedAssistantActivities(item WorkItem) []Activity {
 		return nil
 	}
 
-	status := MessageStatusFailed
+	status := basesession.MessageStatusFailed
 	if item.State == WorkItemStateCancelled {
-		status = MessageStatusCancelled
+		status = basesession.MessageStatusCancelled
 	}
 	if item.State == WorkItemStateUncertain {
-		status = MessageStatusUncertain
+		status = basesession.MessageStatusUncertain
 	}
 	return []Activity{{
 		Kind:       ActivityKindMessage,
 		Visibility: ActivityVisibilityBoth,
 		WorkItemID: item.ID,
 		Message: &MessageActivity{
-			Role:   MessageRoleAssistant,
+			Role:   basesession.MessageRoleAssistant,
 			Status: status,
 			Text:   text,
 			Error:  cloneWorkflowSanitizedError(item.Error),
@@ -971,7 +972,7 @@ func (r *Runtime) appendInterruptedAssistantActivityLocked(
 	for _, activity := range session.Timeline {
 		if activity.Kind != ActivityKindMessage ||
 			activity.Message == nil ||
-			activity.Message.Role != MessageRoleAssistant ||
+			activity.Message.Role != basesession.MessageRoleAssistant ||
 			activity.WorkItemID != item.ID {
 			continue
 		}
@@ -1000,7 +1001,7 @@ func splitExecutableCalls(calls []ToolCall) ([]ToolCall, []Activity) {
 	executable := make([]ToolCall, 0, len(calls))
 	observed := make([]Activity, 0)
 	for _, call := range calls {
-		if call.Binding.Kind == ToolBindingKindProvider {
+		if call.Binding.Kind == basesession.ToolBindingKindProvider {
 			observed = append(observed, Activity{
 				Kind:       ActivityKindAction,
 				Visibility: ActivityVisibilityBoth,
@@ -1009,7 +1010,7 @@ func splitExecutableCalls(calls []ToolCall) ([]ToolCall, []Activity) {
 					Title:      firstNonEmpty(call.DisplayName, call.Name),
 					Summary:    providerManagedToolSummary,
 					ActionKind: ActionKindTool,
-					Outcome:    string(ToolOutputKindSuccess),
+					Outcome:    string(basesession.ToolOutputKindSuccess),
 				},
 			})
 			continue
@@ -1073,7 +1074,7 @@ func (singleModelInterpreter) Advance(
 			work := LLMWork{
 				Model:              cloneSelection(payload.Defaults.Model),
 				InputActivityID:    payload.InputActivityID,
-				SystemInstructions: append([]Instruction(nil), payload.Defaults.SystemInstructions...),
+				SystemInstructions: append([]basesession.Instruction(nil), payload.Defaults.SystemInstructions...),
 				Temperature:        cloneFloat(payload.Defaults.Temperature),
 			}
 			applyLLMInvocationDefaults(
@@ -1210,14 +1211,14 @@ func allAutomaticToolItemsSucceeded(execution Execution, ids []WorkItemID) bool 
 		item := executionWorkItem(execution, id)
 		if item == nil || !item.Automatic || item.State != WorkItemStateCompleted || item.Output == nil ||
 			item.Output.Tool == nil ||
-			item.Output.Tool.Kind != ToolOutputKindSuccess {
+			item.Output.Tool.Kind != basesession.ToolOutputKindSuccess {
 			return false
 		}
 	}
 	return true
 }
 
-func cloneSelection(value *ArtifactSelection) *ArtifactSelection {
+func cloneSelection(value *basesession.ArtifactSelection) *basesession.ArtifactSelection {
 	if value == nil {
 		return nil
 	}

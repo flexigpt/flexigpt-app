@@ -3,6 +3,8 @@ package workflowsession
 import (
 	"errors"
 	"fmt"
+
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 )
 
 func (s EffectState) Validate() error {
@@ -53,9 +55,9 @@ func effectStateForSettlement(
 		if result.Output != nil &&
 			result.Output.Tool != nil {
 			switch result.Output.Tool.Kind {
-			case ToolOutputKindError, ToolOutputKindSkipped:
+			case basesession.ToolOutputKindError, basesession.ToolOutputKindSkipped:
 				return EffectStateConfirmedNotApplied
-			case ToolOutputKindSuccess:
+			case basesession.ToolOutputKindSuccess:
 				return EffectStateConfirmedApplied
 			default:
 				return EffectStateUncertain

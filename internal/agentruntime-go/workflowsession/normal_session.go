@@ -93,7 +93,7 @@ func (r *Runtime) UpdateContinuationInput(
 	}
 
 	input.Attachments = append(
-		append([]Attachment(nil), input.Attachments...),
+		append([]basesession.Attachment(nil), input.Attachments...),
 		admitted...,
 	)
 	input.AttachmentReferences = nil
@@ -385,7 +385,7 @@ func (r *Runtime) SkipToolCall(
 		command.SessionID,
 		command.ExecutionID,
 		command.WorkItemID,
-		ToolOutputKindSkipped,
+		basesession.ToolOutputKindSkipped,
 		defaultSkippedToolMessage,
 	)
 }
@@ -404,7 +404,7 @@ func (r *Runtime) CompleteToolCallAsError(
 		command.SessionID,
 		command.ExecutionID,
 		command.WorkItemID,
-		ToolOutputKindError,
+		basesession.ToolOutputKindError,
 		message,
 	)
 }
@@ -549,7 +549,7 @@ func (r *Runtime) EditAndResend(
 		}, nil
 	}
 	input.Attachments = append(
-		append([]Attachment(nil), input.Attachments...),
+		append([]basesession.Attachment(nil), input.Attachments...),
 		admitted...,
 	)
 	input.AttachmentReferences = nil
@@ -599,7 +599,7 @@ func (r *Runtime) EditAndResend(
 	if index < 0 ||
 		session.Timeline[index].Kind != ActivityKindMessage ||
 		session.Timeline[index].Message == nil ||
-		session.Timeline[index].Message.Role != MessageRoleUser {
+		session.Timeline[index].Message.Role != basesession.MessageRoleUser {
 		receipt := r.rejectLocked(
 			session,
 			command.Meta,
@@ -718,7 +718,7 @@ func continuationFromMessageInput(
 		MessageID:          input.MessageID,
 		MessageCreatedAt:   input.MessageCreatedAt,
 		Text:               input.Text,
-		Attachments:        append([]Attachment(nil), input.Attachments...),
+		Attachments:        append([]basesession.Attachment(nil), input.Attachments...),
 		AppContext:         cloneAppContextUpdates(previous.AppContext),
 		Metadata:           input.Metadata.Clone(),
 		InvocationDefaults: cloneInvocationDefaults(&resolved),
@@ -745,7 +745,7 @@ func (r *Runtime) consumeContinuationLocked(
 	staged := execution.Continuation
 	input := MessageInput{
 		Text:             staged.Text,
-		Attachments:      append([]Attachment(nil), staged.Attachments...),
+		Attachments:      append([]basesession.Attachment(nil), staged.Attachments...),
 		Metadata:         staged.Metadata.Clone(),
 		InvocationBudget: cloneBudget(staged.InvocationBudget),
 		MessageID:        staged.MessageID,
@@ -821,7 +821,7 @@ func (r *Runtime) submitNormalMessageWithDefaultsLocked(
 	input MessageInput,
 	carried []ToolResultActivity,
 	resolvedDefaults *SessionDefaults,
-	appContext []AppContextUpdate,
+	appContext []basesession.AppContextUpdate,
 ) (Activity, error) {
 	frame := normalConversationFrame(execution)
 	if frame == nil {
@@ -848,7 +848,7 @@ func (r *Runtime) submitNormalMessageToFrameWithDefaultsLocked(
 	input MessageInput,
 	carried []ToolResultActivity,
 	resolvedDefaults *SessionDefaults,
-	appContext []AppContextUpdate,
+	appContext []basesession.AppContextUpdate,
 ) (Activity, error) {
 	if session == nil || execution == nil || frame == nil ||
 		frame.Status.Terminal() {
@@ -889,10 +889,10 @@ func (r *Runtime) submitNormalMessageToFrameWithDefaultsLocked(
 		ExecutionID: execution.ID,
 		FrameID:     frame.ID,
 		Message: &MessageActivity{
-			Role:               MessageRoleUser,
-			Status:             MessageStatusAccepted,
+			Role:               basesession.MessageRoleUser,
+			Status:             basesession.MessageStatusAccepted,
 			Text:               input.Text,
-			Attachments:        append([]Attachment(nil), input.Attachments...),
+			Attachments:        append([]basesession.Attachment(nil), input.Attachments...),
 			ToolResults:        append([]ToolResultActivity(nil), carried...),
 			AppContext:         cloneAppContextUpdates(appContext),
 			Metadata:           input.Metadata.Clone(),
@@ -933,7 +933,7 @@ func (r *Runtime) completeNormalToolCall(
 	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	workItemID WorkItemID,
-	kind ToolOutputKind,
+	kind basesession.ToolOutputKind,
 	message string,
 ) (*CommandReceipt, error) {
 	resolvedExecutionID := executionID
@@ -958,7 +958,7 @@ func (r *Runtime) completeNormalToolCall(
 			SessionID   basesession.SessionID
 			ExecutionID ExecutionID
 			WorkItemID  WorkItemID
-			Kind        ToolOutputKind
+			Kind        basesession.ToolOutputKind
 			Message     string
 		}{
 			Meta:        meta,
@@ -1010,7 +1010,7 @@ func (r *Runtime) completeNormalToolCall(
 			if item.State == WorkItemStateCompleted &&
 				item.Output != nil &&
 				item.Output.Tool != nil &&
-				item.Output.Tool.Kind == ToolOutputKindSuccess {
+				item.Output.Tool.Kind == basesession.ToolOutputKindSuccess {
 				return &CommandReceipt{
 					CommandID:   meta.ID,
 					SessionID:   session.ID,
@@ -1025,9 +1025,9 @@ func (r *Runtime) completeNormalToolCall(
 				effect = EffectStateNotApplicable
 			}
 			value := jsonutil.MustCanonicalValue(struct {
-				WorkItemID WorkItemID     `json:"workItemID"`
-				Kind       ToolOutputKind `json:"kind"`
-				Message    string         `json:"message"`
+				WorkItemID WorkItemID                 `json:"workItemID"`
+				Kind       basesession.ToolOutputKind `json:"kind"`
+				Message    string                     `json:"message"`
 			}{
 				WorkItemID: item.ID,
 				Kind:       kind,
@@ -1041,7 +1041,7 @@ func (r *Runtime) completeNormalToolCall(
 					Kind:       kind,
 					Text:       message,
 					Structured: value.Clone(),
-					Error:      map[ToolOutputKind]string{ToolOutputKindError: message}[kind],
+					Error:      map[basesession.ToolOutputKind]string{basesession.ToolOutputKindError: message}[kind],
 				},
 				Receipt: &ExternalReceipt{
 					System:      manualToolResultReceiptSystem,
@@ -1226,7 +1226,7 @@ func validateManualToolBatchItem(
 	if item.Type != WorkItemTypeTool || item.Input.Tool == nil {
 		return errToolWorkItemUnavailable
 	}
-	if item.Input.Tool.Call.Binding.Kind == ToolBindingKindProvider {
+	if item.Input.Tool.Call.Binding.Kind == basesession.ToolBindingKindProvider {
 		return errProviderToolManualMutation
 	}
 	if item.ConsumedByWorkItemID != "" {
@@ -1356,7 +1356,7 @@ func normalToolBatchDispatchAllowed(
 				candidate != nil &&
 				(candidate.Output == nil ||
 					candidate.Output.Tool == nil ||
-					candidate.Output.Tool.Kind != ToolOutputKindSuccess) {
+					candidate.Output.Tool.Kind != basesession.ToolOutputKindSuccess) {
 				return false
 			}
 			continue
@@ -1542,7 +1542,7 @@ func applySessionConversationOwnerDefaults(
 			continue
 		}
 		agent := ownership.Owner.Agent
-		defaults.Agent = &ArtifactSelection{
+		defaults.Agent = &basesession.ArtifactSelection{
 			RootID:           agent.RootID,
 			ArtifactID:       agent.ArtifactID,
 			ExpectedRevision: agent.Revision,
@@ -1564,11 +1564,11 @@ type stagedAppContextSource struct {
 func stagedConversationAppContextLocked(
 	session *Session,
 	owner Execution,
-) ([]AppContextUpdate, []stagedAppContextSource) {
+) ([]basesession.AppContextUpdate, []stagedAppContextSource) {
 	if session == nil || owner.ID == "" {
 		return nil, nil
 	}
-	values := make([]AppContextUpdate, 0)
+	values := make([]basesession.AppContextUpdate, 0)
 	sources := make([]stagedAppContextSource, 0)
 	seen := make(map[string]struct{})
 	for _, execution := range session.Executions {

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workbinding"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/contributionruntime"
@@ -40,7 +41,7 @@ var ErrBindingUnavailable = errors.New("workflow target binding is unavailable")
 type ToolTargetInspector interface {
 	IsProviderManagedWorkflowTool(
 		ctx context.Context,
-		pin workflowsessionRuntime.ArtifactPin,
+		pin basesession.ArtifactPin,
 	) (bool, error)
 }
 
@@ -50,7 +51,7 @@ type ToolTargetInspector interface {
 type WorkflowMCPToolPreparer interface {
 	PrepareWorkflowMCPTool(
 		ctx context.Context,
-		server workflowsessionRuntime.ArtifactPin,
+		server basesession.ArtifactPin,
 		toolName string,
 	) (workflowsessionRuntime.WorkflowMCP, error)
 }
@@ -71,37 +72,37 @@ type WorkflowInvocationTargetCapabilities struct {
 type WorkflowInvocationTargetAdapter interface {
 	AdmitWorkflowModelTarget(
 		ctx context.Context,
-		pin workflowsessionRuntime.ArtifactPin,
+		pin basesession.ArtifactPin,
 	) error
 	AdmitWorkflowAgentTarget(
 		ctx context.Context,
-		pin workflowsessionRuntime.ArtifactPin,
+		pin basesession.ArtifactPin,
 	) error
 	ModelInvocationCapabilities() WorkflowInvocationTargetCapabilities
 	AgentInvocationCapabilities() WorkflowInvocationTargetCapabilities
 	ResolveWorkflowAgentOwnerModel(
 		ctx context.Context,
-		agent workflowsessionRuntime.ArtifactPin,
-	) (workflowsessionRuntime.ArtifactPin, error)
+		agent basesession.ArtifactPin,
+	) (basesession.ArtifactPin, error)
 	PrepareWorkflowModelInvocation(
 		ctx context.Context,
-		model workflowsessionRuntime.ArtifactPin,
+		model basesession.ArtifactPin,
 	) (workflowsessionRuntime.WorkflowPreparedInvocation, error)
 	PrepareWorkflowAgentInvocation(
 		ctx context.Context,
-		agent workflowsessionRuntime.ArtifactPin,
+		agent basesession.ArtifactPin,
 	) (workflowsessionRuntime.WorkflowPreparedInvocation, error)
 }
 
 type WorkflowCallInvocationTargetAdapter interface {
 	PrepareWorkflowModelCallInvocation(
 		ctx context.Context,
-		model workflowsessionRuntime.ArtifactPin,
+		model basesession.ArtifactPin,
 		defaults *workflowsessionRuntime.SessionDefaultsOverride,
 	) (workflowsessionRuntime.WorkflowPreparedInvocation, error)
 	PrepareWorkflowAgentCallInvocation(
 		ctx context.Context,
-		agent workflowsessionRuntime.ArtifactPin,
+		agent basesession.ArtifactPin,
 		defaults *workflowsessionRuntime.SessionDefaultsOverride,
 	) (workflowsessionRuntime.WorkflowPreparedInvocation, error)
 }
@@ -243,7 +244,7 @@ func NewAdmission(
 // PreparationRequest is the setup-owned request for one input-bound Workflow
 // ProgramSnapshot. Session Runtime never receives this selection request.
 type PreparationRequest struct {
-	Workflow           workflowsessionRuntime.ArtifactSelection
+	Workflow           basesession.ArtifactSelection
 	Input              jsonutil.CanonicalValue
 	InvocationDefaults *workflowsessionRuntime.SessionDefaults
 }
@@ -251,7 +252,7 @@ type PreparationRequest struct {
 // TriggerPreparationRequest is the setup-owned request for one input-unbound
 // trigger ProgramSnapshot.
 type TriggerPreparationRequest struct {
-	Workflow           workflowsessionRuntime.ArtifactSelection
+	Workflow           basesession.ArtifactSelection
 	InvocationDefaults *workflowsessionRuntime.SessionDefaults
 }
 
@@ -327,7 +328,7 @@ func (a *Admission) AdmitWorkflow(
 // the narrow setup interface and never imports Artifact Store packages.
 func (a *Admission) VerifyArtifactPin(
 	ctx context.Context,
-	pin workflowsessionRuntime.ArtifactPin,
+	pin basesession.ArtifactPin,
 ) error {
 	return contributionruntime.VerifyArtifactPin(ctx, a.artifacts, pin)
 }
@@ -337,7 +338,7 @@ func (a *Admission) VerifyArtifactPin(
 // when a durable occurrence is accepted.
 func (a *Admission) prepareWorkflowTriggers(
 	ctx context.Context,
-	selection workflowsessionRuntime.ArtifactSelection,
+	selection basesession.ArtifactSelection,
 	defaults *workflowsessionRuntime.SessionDefaults,
 ) (workflowsessionRuntime.ProgramSnapshot, error) {
 	if selection.RootID == "" || selection.ArtifactID == "" {
@@ -492,7 +493,7 @@ func (c *workflowAdmissionClosure) workflow(
 func (a *Admission) admitRoot(
 	ctx context.Context,
 	ref artifactModel.ArtifactRef,
-	selection workflowsessionRuntime.ArtifactSelection,
+	selection basesession.ArtifactSelection,
 	input jsonutil.CanonicalValue,
 	inputBound bool,
 	defaults *workflowsessionRuntime.SessionDefaults,
@@ -527,12 +528,12 @@ func (a *Admission) admitRoot(
 func (a *Admission) admitPlanned(
 	ctx context.Context,
 	plan workflowAdmissionPlan,
-	selection workflowsessionRuntime.ArtifactSelection,
+	selection basesession.ArtifactSelection,
 	input jsonutil.CanonicalValue,
 	closure *workflowAdmissionClosure,
 	inputBound bool,
 	defaults *workflowsessionRuntime.SessionDefaults,
-	inheritedOwnerModel *workflowsessionRuntime.ArtifactPin,
+	inheritedOwnerModel *basesession.ArtifactPin,
 ) (workflowsessionRuntime.WorkflowAdmissionResult, error) {
 	if selection.RootID != string(plan.artifact.RootID) ||
 		selection.ArtifactID != string(plan.artifact.ArtifactID) {
@@ -642,7 +643,7 @@ func (a *Admission) bindCallableTargets(
 	program *workflowsessionRuntime.WorkflowProgram,
 	closure *workflowAdmissionClosure,
 	defaults *workflowsessionRuntime.SessionDefaults,
-	ownerModel **workflowsessionRuntime.ArtifactPin,
+	ownerModel **basesession.ArtifactPin,
 ) error {
 	if program == nil {
 		return errors.New("workflow program is unavailable")
@@ -710,7 +711,7 @@ func (a *Admission) bindTarget(
 	targetPlan workflowAPI.TargetPlan,
 	closure *workflowAdmissionClosure,
 	defaults *workflowsessionRuntime.SessionDefaults,
-	ownerModel **workflowsessionRuntime.ArtifactPin,
+	ownerModel **basesession.ArtifactPin,
 ) (workflowsessionRuntime.WorkflowTarget, error) {
 	target := targetPlan.Target
 
@@ -872,7 +873,7 @@ func (a *Admission) bindTarget(
 			)
 		}
 
-		var inheritedOwner *workflowsessionRuntime.ArtifactPin
+		var inheritedOwner *basesession.ArtifactPin
 		if ownerModel != nil && *ownerModel != nil {
 			value := **ownerModel
 			inheritedOwner = &value
@@ -970,21 +971,21 @@ func (a *Admission) pinInvocationTarget(
 	ctx context.Context,
 	target workflowAPI.TargetPlan,
 	closure *workflowAdmissionClosure,
-) (workflowsessionRuntime.ArtifactPin, error) {
+) (basesession.ArtifactPin, error) {
 	ref, err := requireWorkflowTargetArtifactRef(
 		target,
 		"workflow invocation target",
 	)
 	if err != nil {
-		return workflowsessionRuntime.ArtifactPin{}, err
+		return basesession.ArtifactPin{}, err
 	}
 	return a.pinClosureArtifact(ctx, closure, ref)
 }
 
 func workflowSelectionForAdmissionPlan(
 	plan workflowAdmissionPlan,
-) workflowsessionRuntime.ArtifactSelection {
-	return workflowsessionRuntime.ArtifactSelection{
+) basesession.ArtifactSelection {
+	return basesession.ArtifactSelection{
 		RootID:           string(plan.artifact.RootID),
 		ArtifactID:       string(plan.artifact.ArtifactID),
 		ExpectedRevision: plan.revision,
@@ -1102,10 +1103,10 @@ func (a *Admission) pinClosureArtifact(
 	ctx context.Context,
 	closure *workflowAdmissionClosure,
 	ref artifactModel.ArtifactRef,
-) (workflowsessionRuntime.ArtifactPin, error) {
+) (basesession.ArtifactPin, error) {
 	expected, found := closure.artifact(ref)
 	if !found {
-		return workflowsessionRuntime.ArtifactPin{}, fmt.Errorf(
+		return basesession.ArtifactPin{}, fmt.Errorf(
 			"%w: artifact %q is absent from the static workflow closure",
 			ErrBindingUnavailable,
 			ref.ArtifactID,
@@ -1114,11 +1115,11 @@ func (a *Admission) pinClosureArtifact(
 
 	pin, err := a.pinArtifact(ctx, ref)
 	if err != nil {
-		return workflowsessionRuntime.ArtifactPin{}, err
+		return basesession.ArtifactPin{}, err
 	}
 	if pin.Revision != expected.revision ||
 		pin.Digest != string(expected.definitionDigest) {
-		return workflowsessionRuntime.ArtifactPin{}, errors.New(
+		return basesession.ArtifactPin{}, errors.New(
 			"workflow artifact closure changed since planning",
 		)
 	}
@@ -1128,6 +1129,6 @@ func (a *Admission) pinClosureArtifact(
 func (a *Admission) pinArtifact(
 	ctx context.Context,
 	ref artifactModel.ArtifactRef,
-) (workflowsessionRuntime.ArtifactPin, error) {
+) (basesession.ArtifactPin, error) {
 	return contributionruntime.PinArtifactRef(ctx, a.artifacts, ref)
 }

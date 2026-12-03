@@ -78,7 +78,7 @@ func NewV3Executor(
 // cannot be admitted as local Tool WorkItems.
 func (e *V3Executor) IsProviderManagedWorkflowTool(
 	ctx context.Context,
-	pin workflowsessionRuntime.ArtifactPin,
+	pin basesession.ArtifactPin,
 ) (bool, error) {
 	resolved, err := e.resolvePinnedTool(ctx, pin)
 	if err != nil {
@@ -102,7 +102,7 @@ func (e *V3Executor) IsProviderManagedWorkflowTool(
 // typed Model child plan. It does not create a local Tool WorkItem.
 func (e *V3Executor) PrepareProviderManagedWorkflowTool(
 	ctx context.Context,
-	pin workflowsessionRuntime.ArtifactPin,
+	pin basesession.ArtifactPin,
 ) (workflowsessionRuntime.ProviderManagedToolChoice, error) {
 	resolved, err := e.resolvePinnedTool(ctx, pin)
 	if err != nil {
@@ -116,7 +116,7 @@ func (e *V3Executor) PrepareProviderManagedWorkflowTool(
 	if err != nil {
 		return workflowsessionRuntime.ProviderManagedToolChoice{}, err
 	}
-	if call.Binding.Kind != workflowsessionRuntime.ToolBindingKindProvider {
+	if call.Binding.Kind != basesession.ToolBindingKindProvider {
 		return workflowsessionRuntime.ProviderManagedToolChoice{}, ErrProviderManagedWorkflowTool
 	}
 	call.ID = v3WorkflowProviderChoicePrefix + call.ChoiceID
@@ -147,7 +147,7 @@ func (e *V3Executor) PrepareProviderManagedWorkflowTool(
 // creates provider choices plus durable v3 bindings.
 func (e *V3Executor) Choices(
 	ctx context.Context,
-	selections []workflowsessionRuntime.ToolSelection,
+	selections []basesession.ToolSelection,
 ) ([]V3PreparedChoice, error) {
 	if len(selections) == 0 {
 		return nil, nil
@@ -238,7 +238,7 @@ func (e *V3Executor) BindWorkflowTool(
 	if err != nil {
 		return workflowsessionRuntime.ToolCall{}, err
 	}
-	if call.Binding.Kind == workflowsessionRuntime.ToolBindingKindProvider {
+	if call.Binding.Kind == basesession.ToolBindingKindProvider {
 		return workflowsessionRuntime.ToolCall{}, fmt.Errorf(
 			"%w: tool %q",
 			ErrProviderManagedWorkflowTool,
@@ -269,7 +269,7 @@ func (e *V3Executor) BindGo(
 		return workflowsessionRuntime.SemanticBinding{}, errors.New(errV3ToolRuntimeUnavailable)
 	}
 	if payload == nil ||
-		payload.Call.Binding.Kind != workflowsessionRuntime.ToolBindingKindGo ||
+		payload.Call.Binding.Kind != basesession.ToolBindingKindGo ||
 		payload.Call.Binding.Go == nil {
 		return workflowsessionRuntime.SemanticBinding{}, errors.New(
 			"go tool binding is missing",
@@ -286,7 +286,7 @@ func (e *V3Executor) BindGo(
 
 	return workflowsessionRuntime.SemanticBinding{
 		Version: v3GoBindingVersion,
-		Artifacts: []workflowsessionRuntime.ArtifactPin{
+		Artifacts: []basesession.ArtifactPin{
 			binding.Target,
 		},
 		TargetFingerprint: strings.Join([]string{
@@ -315,7 +315,7 @@ func (e *V3Executor) ExecuteGo(
 			},
 		}, nil
 	}
-	if payload == nil || payload.Call.Binding.Kind != workflowsessionRuntime.ToolBindingKindGo {
+	if payload == nil || payload.Call.Binding.Kind != basesession.ToolBindingKindGo {
 		return workflowsessionRuntime.WorkExecutionResult{
 			Error: &workflowsessionRuntime.SanitizedError{
 				Code:    goInvalidBindingCode,
@@ -385,7 +385,7 @@ func (e *V3Executor) ExecuteGo(
 		errorOutput := &workflowsessionRuntime.WorkItemOutput{
 			Value: structured,
 			Tool: &workflowsessionRuntime.ToolOutput{
-				Kind:       workflowsessionRuntime.ToolOutputKindError,
+				Kind:       basesession.ToolOutputKindError,
 				Text:       adapted.Text,
 				Contents:   adapted.Contents,
 				Structured: structured,
@@ -425,7 +425,7 @@ func (e *V3Executor) ExecuteGo(
 		Output: &workflowsessionRuntime.WorkItemOutput{
 			Value: structured,
 			Tool: &workflowsessionRuntime.ToolOutput{
-				Kind:       workflowsessionRuntime.ToolOutputKindSuccess,
+				Kind:       basesession.ToolOutputKindSuccess,
 				Text:       adapted.Text,
 				Contents:   adapted.Contents,
 				Structured: structured,
@@ -463,7 +463,7 @@ func V3ToolOutputs(
 
 func (e *V3Executor) resolvePinnedTool(
 	ctx context.Context,
-	pin workflowsessionRuntime.ArtifactPin,
+	pin basesession.ArtifactPin,
 ) (toolAPI.ResolvedToolView, error) {
 	if e == nil || e.tools == nil {
 		return toolAPI.ResolvedToolView{}, errors.New(errV3ToolRuntimeUnavailable)
@@ -537,7 +537,7 @@ func (e *V3Executor) resolvePinnedGoTool(
 }
 
 func validateV3Selection(
-	selection workflowsessionRuntime.ArtifactSelection,
+	selection basesession.ArtifactSelection,
 	resolved toolAPI.ResolvedToolView,
 ) error {
 	artifact := resolved.Tool.Artifact
@@ -580,7 +580,7 @@ func v3ChoiceForResolvedTool(
 			errors.New("resolved tool has no definition digest")
 	}
 
-	pin := workflowsessionRuntime.ArtifactPin{
+	pin := basesession.ArtifactPin{
 		RootID:     string(resolved.Tool.Artifact.RootID),
 		ArtifactID: string(resolved.Tool.Artifact.ID),
 		Revision:   resolved.Tool.Artifact.Revision,
@@ -619,7 +619,7 @@ func v3ChoiceForResolvedTool(
 			Description: resolved.Tool.Description,
 			Source:      basesession.ToolCallSourceModel,
 			Binding: workflowsessionRuntime.ToolBinding{
-				Kind: workflowsessionRuntime.ToolBindingKindGo,
+				Kind: basesession.ToolBindingKindGo,
 				Go: &workflowsessionRuntime.GoToolBinding{
 					Target:      pin,
 					LogicalName: name,
@@ -662,7 +662,7 @@ func v3ChoiceForResolvedTool(
 			Description: resolved.Tool.Description,
 			Source:      basesession.ToolCallSourceModel,
 			Binding: workflowsessionRuntime.ToolBinding{
-				Kind: workflowsessionRuntime.ToolBindingKindProvider,
+				Kind: basesession.ToolBindingKindProvider,
 				Provider: &workflowsessionRuntime.ProviderToolBinding{
 					Artifact: &pin,
 					Type:     sdkType,

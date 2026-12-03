@@ -41,22 +41,22 @@ type Session struct {
 }
 
 type SessionDefaults struct {
-	Model                *ArtifactSelection          `json:"model,omitempty"`
-	ModelOverrides       ModelDefaultsOverride       `json:"modelOverrides,omitzero"`
-	Agent                *ArtifactSelection          `json:"agent,omitempty"`
-	Workspace            *ArtifactSelection          `json:"workspace,omitempty"`
-	WorkspaceOverrides   WorkspaceSelectionOverrides `json:"workspaceOverrides,omitzero"`
-	SystemInstructions   []Instruction               `json:"systemInstructions,omitempty"`
-	InstructionArtifacts []ArtifactSelection         `json:"instructionArtifacts,omitempty"`
-	Temperature          *float64                    `json:"temperature,omitempty"`
-	Metadata             jsonutil.CanonicalValue     `json:"metadata,omitempty"`
-	History              HistorySelection            `json:"history"`
-	ToolSelections       []ToolSelection             `json:"toolSelections,omitempty"`
-	Skills               []ArtifactSelection         `json:"skills,omitempty"`
-	ActiveSkills         []ArtifactSelection         `json:"activeSkills,omitempty"`
-	MCP                  []MCPServerSelection        `json:"mcp,omitempty"`
-	CollectionPolicies   SessionCollectionPolicies   `json:"collectionPolicies,omitzero"`
-	ConversationBudget   *ExecutionBudget            `json:"conversationBudget,omitempty"`
+	Model                *basesession.ArtifactSelection          `json:"model,omitempty"`
+	ModelOverrides       ModelDefaultsOverride                   `json:"modelOverrides,omitzero"`
+	Agent                *basesession.ArtifactSelection          `json:"agent,omitempty"`
+	Workspace            *basesession.ArtifactSelection          `json:"workspace,omitempty"`
+	WorkspaceOverrides   basesession.WorkspaceSelectionOverrides `json:"workspaceOverrides,omitzero"`
+	SystemInstructions   []basesession.Instruction               `json:"systemInstructions,omitempty"`
+	InstructionArtifacts []basesession.ArtifactSelection         `json:"instructionArtifacts,omitempty"`
+	Temperature          *float64                                `json:"temperature,omitempty"`
+	Metadata             jsonutil.CanonicalValue                 `json:"metadata,omitempty"`
+	History              basesession.HistorySelection            `json:"history"`
+	ToolSelections       []basesession.ToolSelection             `json:"toolSelections,omitempty"`
+	Skills               []basesession.ArtifactSelection         `json:"skills,omitempty"`
+	ActiveSkills         []basesession.ArtifactSelection         `json:"activeSkills,omitempty"`
+	MCP                  []basesession.MCPServerSelection        `json:"mcp,omitempty"`
+	CollectionPolicies   basesession.SessionCollectionPolicies   `json:"collectionPolicies,omitzero"`
+	ConversationBudget   *ExecutionBudget                        `json:"conversationBudget,omitempty"`
 }
 
 // SessionDefaultsOverride changes only the existing V3 normal-session
@@ -65,22 +65,22 @@ type SessionDefaults struct {
 // Set values apply first. Clear values apply last, so clear semantics are
 // explicit and stable when an older client sends both representations.
 type SessionDefaultsOverride struct {
-	Model                *ArtifactSelection           `json:"model,omitempty"`
-	ModelOverrides       *ModelDefaultsOverride       `json:"modelOverrides,omitempty"`
-	Agent                *ArtifactSelection           `json:"agent,omitempty"`
-	Workspace            *ArtifactSelection           `json:"workspace,omitempty"`
-	WorkspaceOverrides   *WorkspaceSelectionOverrides `json:"workspaceOverrides,omitempty"`
-	SystemInstructions   *[]Instruction               `json:"systemInstructions,omitempty"`
-	InstructionArtifacts *[]ArtifactSelection         `json:"instructionArtifacts,omitempty"`
-	Temperature          *float64                     `json:"temperature,omitempty"`
-	Metadata             *jsonutil.CanonicalValue     `json:"metadata,omitempty"`
-	History              *HistorySelection            `json:"history,omitempty"`
-	ToolSelections       *[]ToolSelection             `json:"toolSelections,omitempty"`
-	Skills               *[]ArtifactSelection         `json:"skills,omitempty"`
-	ActiveSkills         *[]ArtifactSelection         `json:"activeSkills,omitempty"`
-	MCP                  *[]MCPServerSelection        `json:"mcp,omitempty"`
-	CollectionPolicies   *SessionCollectionPolicies   `json:"collectionPolicies,omitempty"`
-	Clear                []SessionDefaultField        `json:"clear,omitempty"`
+	Model                *basesession.ArtifactSelection           `json:"model,omitempty"`
+	ModelOverrides       *ModelDefaultsOverride                   `json:"modelOverrides,omitempty"`
+	Agent                *basesession.ArtifactSelection           `json:"agent,omitempty"`
+	Workspace            *basesession.ArtifactSelection           `json:"workspace,omitempty"`
+	WorkspaceOverrides   *basesession.WorkspaceSelectionOverrides `json:"workspaceOverrides,omitempty"`
+	SystemInstructions   *[]basesession.Instruction               `json:"systemInstructions,omitempty"`
+	InstructionArtifacts *[]basesession.ArtifactSelection         `json:"instructionArtifacts,omitempty"`
+	Temperature          *float64                                 `json:"temperature,omitempty"`
+	Metadata             *jsonutil.CanonicalValue                 `json:"metadata,omitempty"`
+	History              *basesession.HistorySelection            `json:"history,omitempty"`
+	ToolSelections       *[]basesession.ToolSelection             `json:"toolSelections,omitempty"`
+	Skills               *[]basesession.ArtifactSelection         `json:"skills,omitempty"`
+	ActiveSkills         *[]basesession.ArtifactSelection         `json:"activeSkills,omitempty"`
+	MCP                  *[]basesession.MCPServerSelection        `json:"mcp,omitempty"`
+	CollectionPolicies   *basesession.SessionCollectionPolicies   `json:"collectionPolicies,omitempty"`
+	Clear                []SessionDefaultField                    `json:"clear,omitempty"`
 }
 
 type SessionDefaultField string
@@ -102,53 +102,6 @@ const (
 	SessionDefaultFieldMCP                  SessionDefaultField = "mcp"
 )
 
-type ConfigurationOwner = basesession.ConfigurationOwner
-
-const (
-	ConfigurationOwnerPlatform   = basesession.ConfigurationOwnerPlatform
-	ConfigurationOwnerModel      = basesession.ConfigurationOwnerModel
-	ConfigurationOwnerAgent      = basesession.ConfigurationOwnerAgent
-	ConfigurationOwnerWorkspace  = basesession.ConfigurationOwnerWorkspace
-	ConfigurationOwnerSession    = basesession.ConfigurationOwnerSession
-	ConfigurationOwnerInvocation = basesession.ConfigurationOwnerInvocation
-	ConfigurationOwnerUser       = basesession.ConfigurationOwnerUser
-)
-
-type HistorySelection = basesession.HistorySelection
-
-type MCPToolExposure = basesession.MCPToolExposure
-
-const (
-	MCPToolExposureNone     = basesession.MCPToolExposureNone
-	MCPToolExposureAll      = basesession.MCPToolExposureAll
-	MCPToolExposureSelected = basesession.MCPToolExposureSelected
-)
-
-type (
-	MCPToolSelection             = basesession.MCPToolSelection
-	MCPResourceSelection         = basesession.MCPResourceSelection
-	MCPResourceTemplateSelection = basesession.MCPResourceTemplateSelection
-	MCPPromptSelection           = basesession.MCPPromptSelection
-	MCPServerSelection           = basesession.MCPServerSelection
-	Instruction                  = basesession.Instruction
-	ArtifactSelection            = basesession.ArtifactSelection
-	ToolSelection                = basesession.ToolSelection
-	ArtifactPin                  = basesession.ArtifactPin
-	CollectionOverrideMode       = basesession.CollectionOverrideMode
-	CollectionPolicy             = basesession.CollectionPolicy
-	SessionCollectionPolicies    = basesession.SessionCollectionPolicies
-	ArtifactOverride             = basesession.ArtifactOverride
-	MCPServerOverride            = basesession.MCPServerOverride
-	WorkspaceSelectionOverrides  = basesession.WorkspaceSelectionOverrides
-)
-
-const (
-	CollectionOverrideInherit = basesession.CollectionOverrideInherit
-	CollectionOverrideAdd     = basesession.CollectionOverrideAdd
-	CollectionOverrideRemove  = basesession.CollectionOverrideRemove
-	CollectionOverrideReplace = basesession.CollectionOverrideReplace
-)
-
 type ActivityKind string
 
 const (
@@ -164,16 +117,6 @@ const (
 	ActivityVisibilityUser  ActivityVisibility = "user"
 	ActivityVisibilityAudit ActivityVisibility = "audit"
 	ActivityVisibilityBoth  ActivityVisibility = "both"
-)
-
-type MessageRole = basesession.MessageRole
-
-const (
-	MessageRoleSystem    = basesession.MessageRoleSystem
-	MessageRoleDeveloper = basesession.MessageRoleDeveloper
-	MessageRoleUser      = basesession.MessageRoleUser
-	MessageRoleAssistant = basesession.MessageRoleAssistant
-	MessageRoleTool      = basesession.MessageRoleTool
 )
 
 type Activity struct {
@@ -192,37 +135,18 @@ type Activity struct {
 	Wait        *WaitActivity      `json:"wait,omitempty"`
 }
 
-type MessageStatus = basesession.MessageStatus
-
-const (
-	MessageStatusAccepted     = basesession.MessageStatusAccepted
-	MessageStatusContinuation = basesession.MessageStatusContinuation
-	MessageStatusCompleted    = basesession.MessageStatusCompleted
-	MessageStatusFailed       = basesession.MessageStatusFailed
-	MessageStatusCancelled    = basesession.MessageStatusCancelled
-	MessageStatusUncertain    = basesession.MessageStatusUncertain
-	MessageStatusInterrupted  = basesession.MessageStatusInterrupted
-)
-
 type MessageActivity struct {
-	Role               MessageRole             `json:"role"`
-	Status             MessageStatus           `json:"status,omitempty"`
-	Text               string                  `json:"text,omitempty"`
-	Attachments        []Attachment            `json:"attachments,omitempty"`
-	ToolResults        []ToolResultActivity    `json:"toolResults,omitempty"`
-	AppContext         []AppContextUpdate      `json:"appContext,omitempty"`
-	Metadata           jsonutil.CanonicalValue `json:"metadata,omitempty"`
-	Error              *SanitizedError         `json:"error,omitempty"`
-	InvocationDefaults *SessionDefaults        `json:"invocationDefaults,omitempty"`
-	InvocationBudget   *ExecutionBudget        `json:"invocationBudget,omitempty"`
+	Role               basesession.MessageRole        `json:"role"`
+	Status             basesession.MessageStatus      `json:"status,omitempty"`
+	Text               string                         `json:"text,omitempty"`
+	Attachments        []basesession.Attachment       `json:"attachments,omitempty"`
+	ToolResults        []ToolResultActivity           `json:"toolResults,omitempty"`
+	AppContext         []basesession.AppContextUpdate `json:"appContext,omitempty"`
+	Metadata           jsonutil.CanonicalValue        `json:"metadata,omitempty"`
+	Error              *SanitizedError                `json:"error,omitempty"`
+	InvocationDefaults *SessionDefaults               `json:"invocationDefaults,omitempty"`
+	InvocationBudget   *ExecutionBudget               `json:"invocationBudget,omitempty"`
 }
-
-type (
-	Attachment                 = basesession.Attachment
-	AttachmentReference        = basesession.AttachmentReference
-	AttachmentAdmissionRequest = basesession.AttachmentAdmissionRequest
-	AttachmentAdmission        = basesession.AttachmentAdmission
-)
 
 // ToolResultActivity is an explicit carried Tool result. It is used only by
 // normal Session edit-and-resend and continuation behavior. It never fabricates
@@ -234,17 +158,12 @@ type ToolResultActivity struct {
 	ChoiceID       string                              `json:"choiceID,omitempty"`
 	Name           string                              `json:"name"`
 	Type           inferenceSpec.ToolType              `json:"type,omitempty"`
-	Kind           ToolOutputKind                      `json:"kind"`
+	Kind           basesession.ToolOutputKind          `json:"kind"`
 	Text           string                              `json:"text,omitempty"`
 	Contents       []inferenceSpec.ToolOutputItemUnion `json:"contents,omitempty"`
 	Structured     jsonutil.CanonicalValue             `json:"structured,omitempty"`
 	Error          string                              `json:"error,omitempty"`
 }
-
-type (
-	AppContextContent = basesession.AppContextContent
-	AppContextUpdate  = basesession.AppContextUpdate
-)
 
 type ActionKind string
 
@@ -364,10 +283,10 @@ type ChildExecutionOwnership struct {
 // ConversationParticipant identifies the durable owner of a logical
 // conversation. The owner is semantic state in the existing Session document.
 type ConversationParticipant struct {
-	Owner       string         `json:"owner,omitempty"`
-	ExecutionID ExecutionID    `json:"executionID,omitempty"`
-	FrameID     ProgramFrameID `json:"frameID,omitempty"`
-	Agent       *ArtifactPin   `json:"agent,omitempty"`
+	Owner       string                   `json:"owner,omitempty"`
+	ExecutionID ExecutionID              `json:"executionID,omitempty"`
+	FrameID     ProgramFrameID           `json:"frameID,omitempty"`
+	Agent       *basesession.ArtifactPin `json:"agent,omitempty"`
 }
 
 // ConversationOwnershipState is a typed handoff record. It contains no model
@@ -385,11 +304,11 @@ type ConversationOwnershipState struct {
 // ConversationHandoffIntent is emitted only by the Workflow interpreter. The
 // runtime persists the resulting ownership state before child dispatch.
 type ConversationHandoffIntent struct {
-	ID                  string      `json:"id"`
-	ConversationID      string      `json:"conversationID"`
-	Owner               string      `json:"owner,omitempty"`
-	TargetAgent         ArtifactPin `json:"targetAgent"`
-	RestoreOnCompletion bool        `json:"restoreOnCompletion"`
+	ID                  string                  `json:"id"`
+	ConversationID      string                  `json:"conversationID"`
+	Owner               string                  `json:"owner,omitempty"`
+	TargetAgent         basesession.ArtifactPin `json:"targetAgent"`
+	RestoreOnCompletion bool                    `json:"restoreOnCompletion"`
 }
 
 type Execution struct {
@@ -494,11 +413,11 @@ func (s ProgramFrameState) Terminal() bool {
 // ProgramSnapshot contains only durable orchestration meaning. Payload is
 // bounded canonical JSON owned and validated by the named interpreter.
 type ProgramSnapshot struct {
-	InterpreterID      string                  `json:"interpreterID"`
-	InterpreterVersion uint32                  `json:"interpreterVersion"`
-	Artifact           *ArtifactPin            `json:"artifact,omitempty"`
-	DefinitionDigest   string                  `json:"definitionDigest,omitempty"`
-	Payload            jsonutil.CanonicalValue `json:"payload,omitempty"`
+	InterpreterID      string                   `json:"interpreterID"`
+	InterpreterVersion uint32                   `json:"interpreterVersion"`
+	Artifact           *basesession.ArtifactPin `json:"artifact,omitempty"`
+	DefinitionDigest   string                   `json:"definitionDigest,omitempty"`
+	Payload            jsonutil.CanonicalValue  `json:"payload,omitempty"`
 }
 
 type ProgramState struct {
@@ -927,12 +846,12 @@ type WorkItemPayload struct {
 }
 
 type LLMWork struct {
-	Model                   *ArtifactSelection `json:"model,omitempty"`
-	Agent                   *ArtifactSelection `json:"agent,omitempty"`
-	InputActivityID         ActivityID         `json:"inputActivityID"`
-	ContinuationWorkItemIDs []WorkItemID       `json:"continuationWorkItemIDs,omitempty"`
-	SystemInstructions      []Instruction      `json:"systemInstructions,omitempty"`
-	Temperature             *float64           `json:"temperature,omitempty"`
+	Model                   *basesession.ArtifactSelection `json:"model,omitempty"`
+	Agent                   *basesession.ArtifactSelection `json:"agent,omitempty"`
+	InputActivityID         ActivityID                     `json:"inputActivityID"`
+	ContinuationWorkItemIDs []WorkItemID                   `json:"continuationWorkItemIDs,omitempty"`
+	SystemInstructions      []basesession.Instruction      `json:"systemInstructions,omitempty"`
+	Temperature             *float64                       `json:"temperature,omitempty"`
 
 	// InvocationDefaults are immutable per-operation facts. Normal
 	// conversation work leaves this unset and uses Session defaults.
@@ -952,10 +871,10 @@ type LLMWork struct {
 }
 
 type ToolWork struct {
-	Call   ToolCall       `json:"call"`
-	Target *ArtifactPin   `json:"target,omitempty"`
-	MCP    *WorkflowMCP   `json:"mcp,omitempty"`
-	Origin *LLMToolOrigin `json:"origin,omitempty"`
+	Call   ToolCall                 `json:"call"`
+	Target *basesession.ArtifactPin `json:"target,omitempty"`
+	MCP    *WorkflowMCP             `json:"mcp,omitempty"`
+	Origin *LLMToolOrigin           `json:"origin,omitempty"`
 }
 
 type ToolCall struct {
@@ -973,41 +892,31 @@ type ToolCall struct {
 	Automatic      bool                       `json:"automatic"`
 }
 
-type ToolBindingKind = basesession.ToolBindingKind
-
-const (
-	ToolBindingKindGo         = basesession.ToolBindingKindGo
-	ToolBindingKindMCP        = basesession.ToolBindingKindMCP
-	ToolBindingKindSkill      = basesession.ToolBindingKindSkill
-	ToolBindingKindProvider   = basesession.ToolBindingKindProvider
-	ToolBindingKindUnresolved = basesession.ToolBindingKindUnresolved
-)
-
 type ToolBinding struct {
-	Kind       ToolBindingKind        `json:"kind"`
-	Go         *GoToolBinding         `json:"go,omitempty"`
-	MCP        *MCPToolBinding        `json:"mcp,omitempty"`
-	Skill      *SkillToolBinding      `json:"skill,omitempty"`
-	Provider   *ProviderToolBinding   `json:"provider,omitempty"`
-	Unresolved *UnresolvedToolBinding `json:"unresolved,omitempty"`
+	Kind       basesession.ToolBindingKind `json:"kind"`
+	Go         *GoToolBinding              `json:"go,omitempty"`
+	MCP        *MCPToolBinding             `json:"mcp,omitempty"`
+	Skill      *SkillToolBinding           `json:"skill,omitempty"`
+	Provider   *ProviderToolBinding        `json:"provider,omitempty"`
+	Unresolved *UnresolvedToolBinding      `json:"unresolved,omitempty"`
 }
 
 type GoToolBinding struct {
-	Target      ArtifactPin `json:"target"`
-	LogicalName string      `json:"logicalName,omitempty"`
-	Function    string      `json:"function,omitempty"`
-	TimeoutMS   int         `json:"timeoutMS,omitempty"`
+	Target      basesession.ArtifactPin `json:"target"`
+	LogicalName string                  `json:"logicalName,omitempty"`
+	Function    string                  `json:"function,omitempty"`
+	TimeoutMS   int                     `json:"timeoutMS,omitempty"`
 }
 
 type MCPToolBinding struct {
-	ServerArtifact   *ArtifactPin `json:"serverArtifact,omitempty"`
-	ServerID         string       `json:"serverID"`
-	ProviderToolName string       `json:"providerToolName"`
-	ChoiceID         string       `json:"choiceID"`
-	ToolName         string       `json:"toolName"`
-	ToolDigest       string       `json:"toolDigest"`
-	ApprovalRule     string       `json:"approvalRule"`
-	ExecutionMode    string       `json:"executionMode"`
+	ServerArtifact   *basesession.ArtifactPin `json:"serverArtifact,omitempty"`
+	ServerID         string                   `json:"serverID"`
+	ProviderToolName string                   `json:"providerToolName"`
+	ChoiceID         string                   `json:"choiceID"`
+	ToolName         string                   `json:"toolName"`
+	ToolDigest       string                   `json:"toolDigest"`
+	ApprovalRule     string                   `json:"approvalRule"`
+	ExecutionMode    string                   `json:"executionMode"`
 }
 
 type SkillToolBinding struct {
@@ -1015,9 +924,9 @@ type SkillToolBinding struct {
 }
 
 type ProviderToolBinding struct {
-	Artifact *ArtifactPin `json:"artifact,omitempty"`
-	Type     string       `json:"type"`
-	Name     string       `json:"name"`
+	Artifact *basesession.ArtifactPin `json:"artifact,omitempty"`
+	Type     string                   `json:"type"`
+	Name     string                   `json:"name"`
 }
 
 type UnresolvedToolBinding struct {
@@ -1209,13 +1118,13 @@ type CompensationWork struct {
 }
 
 type SemanticBinding struct {
-	Version           string                `json:"version"`
-	Artifacts         []ArtifactPin         `json:"artifacts,omitempty"`
-	Plan              *ModelDispatchPlan    `json:"plan,omitempty"`
-	Service           *ServiceDispatchPlan  `json:"service,omitempty"`
-	Activity          *ActivityDispatchPlan `json:"activity,omitempty"`
-	TargetFingerprint string                `json:"targetFingerprint"`
-	BoundAt           time.Time             `json:"boundAt"`
+	Version           string                    `json:"version"`
+	Artifacts         []basesession.ArtifactPin `json:"artifacts,omitempty"`
+	Plan              *ModelDispatchPlan        `json:"plan,omitempty"`
+	Service           *ServiceDispatchPlan      `json:"service,omitempty"`
+	Activity          *ActivityDispatchPlan     `json:"activity,omitempty"`
+	TargetFingerprint string                    `json:"targetFingerprint"`
+	BoundAt           time.Time                 `json:"boundAt"`
 }
 
 type WorkItemOutput struct {
@@ -1250,17 +1159,17 @@ type AppInstance struct {
 }
 
 type ContinuationInput struct {
-	Revision           basesession.Revision    `json:"revision"`
-	ConsumedRevision   basesession.Revision    `json:"consumedRevision,omitempty"`
-	MessageID          ActivityID              `json:"messageID,omitempty"`
-	MessageCreatedAt   time.Time               `json:"messageCreatedAt,omitzero"`
-	Text               string                  `json:"text,omitempty"`
-	Attachments        []Attachment            `json:"attachments,omitempty"`
-	AppContext         []AppContextUpdate      `json:"appContext,omitempty"`
-	Metadata           jsonutil.CanonicalValue `json:"metadata,omitempty"`
-	InvocationDefaults *SessionDefaults        `json:"invocationDefaults,omitempty"`
-	InvocationBudget   *ExecutionBudget        `json:"invocationBudget,omitempty"`
-	UpdatedAt          time.Time               `json:"updatedAt,omitzero"`
+	Revision           basesession.Revision           `json:"revision"`
+	ConsumedRevision   basesession.Revision           `json:"consumedRevision,omitempty"`
+	MessageID          ActivityID                     `json:"messageID,omitempty"`
+	MessageCreatedAt   time.Time                      `json:"messageCreatedAt,omitzero"`
+	Text               string                         `json:"text,omitempty"`
+	Attachments        []basesession.Attachment       `json:"attachments,omitempty"`
+	AppContext         []basesession.AppContextUpdate `json:"appContext,omitempty"`
+	Metadata           jsonutil.CanonicalValue        `json:"metadata,omitempty"`
+	InvocationDefaults *SessionDefaults               `json:"invocationDefaults,omitempty"`
+	InvocationBudget   *ExecutionBudget               `json:"invocationBudget,omitempty"`
+	UpdatedAt          time.Time                      `json:"updatedAt,omitzero"`
 }
 
 // LLMStreamState is the durable incremental output observed before a final
@@ -1281,23 +1190,13 @@ type LLMOutput struct {
 	DebugDetails    jsonutil.CanonicalValue   `json:"debugDetails,omitempty"`
 }
 
-type ToolOutputKind = basesession.ToolOutputKind
-
-const (
-	ToolOutputKindSuccess = basesession.ToolOutputKindSuccess
-	ToolOutputKindError   = basesession.ToolOutputKindError
-	ToolOutputKindSkipped = basesession.ToolOutputKindSkipped
-)
-
-type SkillSelectionState = basesession.SkillSelectionState
-
 type ToolOutput struct {
-	Kind       ToolOutputKind                      `json:"kind"`
+	Kind       basesession.ToolOutputKind          `json:"kind"`
 	Text       string                              `json:"text,omitempty"`
 	Contents   []inferenceSpec.ToolOutputItemUnion `json:"contents,omitempty"`
 	Structured jsonutil.CanonicalValue             `json:"structured,omitempty"`
 	Error      string                              `json:"error,omitempty"`
-	SkillState *SkillSelectionState                `json:"skillState,omitempty"`
+	SkillState *basesession.SkillSelectionState    `json:"skillState,omitempty"`
 }
 
 type ExternalReceipt struct {
@@ -1638,7 +1537,7 @@ type AppExecutor interface {
 	ValidateAppContext(
 		ctx context.Context,
 		request AppContextStagingRequest,
-	) (AppContextUpdate, error)
+	) (basesession.AppContextUpdate, error)
 }
 
 type ExecutionBindingCloser interface {
@@ -1666,10 +1565,10 @@ type CompleteConversationHandoffCommand struct {
 }
 
 type WorkflowAdmissionRequest struct {
-	SessionID   basesession.SessionID   `json:"sessionID"`
-	ExecutionID ExecutionID             `json:"executionID"`
-	Workflow    ArtifactSelection       `json:"workflow"`
-	Input       jsonutil.CanonicalValue `json:"input"`
+	SessionID   basesession.SessionID         `json:"sessionID"`
+	ExecutionID ExecutionID                   `json:"executionID"`
+	Workflow    basesession.ArtifactSelection `json:"workflow"`
+	Input       jsonutil.CanonicalValue       `json:"input"`
 }
 
 type WorkflowAdmissionResult struct {
@@ -1826,11 +1725,11 @@ type SubmitMessageCommand struct {
 // The Workflow wrapper checks this identity before it resolves source files,
 // Artifacts, bindings, or Workflow preparation resources.
 type WorkflowStartCommandIdentity struct {
-	Meta        CommandMeta             `json:"meta"`
-	SessionID   basesession.SessionID   `json:"sessionID"`
-	ExecutionID ExecutionID             `json:"executionID,omitempty"`
-	Workflow    ArtifactSelection       `json:"workflow"`
-	Input       jsonutil.CanonicalValue `json:"input"`
+	Meta        CommandMeta                   `json:"meta"`
+	SessionID   basesession.SessionID         `json:"sessionID"`
+	ExecutionID ExecutionID                   `json:"executionID,omitempty"`
+	Workflow    basesession.ArtifactSelection `json:"workflow"`
+	Input       jsonutil.CanonicalValue       `json:"input"`
 }
 
 type StartWorkflowCommand struct {
@@ -1845,9 +1744,9 @@ type StartWorkflowCommand struct {
 // identity for trigger registration. Program preparation is intentionally
 // outside this identity.
 type WorkflowTriggerRegistrationCommandIdentity struct {
-	Meta      CommandMeta           `json:"meta"`
-	SessionID basesession.SessionID `json:"sessionID"`
-	Workflow  ArtifactSelection     `json:"workflow"`
+	Meta      CommandMeta                   `json:"meta"`
+	SessionID basesession.SessionID         `json:"sessionID"`
+	Workflow  basesession.ArtifactSelection `json:"workflow"`
 }
 
 type RegisterWorkflowTriggersCommand struct {
@@ -1892,12 +1791,12 @@ type SignalExecutionCommand struct {
 }
 
 type MessageInput struct {
-	Text                 string                   `json:"text,omitempty"`
-	Attachments          []Attachment             `json:"attachments,omitempty"`
-	AttachmentReferences []AttachmentReference    `json:"attachmentReferences,omitempty"`
-	Metadata             jsonutil.CanonicalValue  `json:"metadata,omitempty"`
-	Defaults             *SessionDefaultsOverride `json:"defaults,omitempty"`
-	InvocationBudget     *ExecutionBudget         `json:"invocationBudget,omitempty"`
+	Text                 string                            `json:"text,omitempty"`
+	Attachments          []basesession.Attachment          `json:"attachments,omitempty"`
+	AttachmentReferences []basesession.AttachmentReference `json:"attachmentReferences,omitempty"`
+	Metadata             jsonutil.CanonicalValue           `json:"metadata,omitempty"`
+	Defaults             *SessionDefaultsOverride          `json:"defaults,omitempty"`
+	InvocationBudget     *ExecutionBudget                  `json:"invocationBudget,omitempty"`
 
 	// Runtime allocates these before source capture. They are not command
 	// fields and are never exposed through the transport contract.
@@ -1909,26 +1808,26 @@ type MessageInput struct {
 // user-message insertion behavior. It is read-only and never creates an
 // Execution-owned Skill session.
 type UserMessageSkillTemplatePreparationRequest struct {
-	SessionID basesession.SessionID `json:"sessionID,omitempty"`
-	Skill     ArtifactSelection     `json:"skill"`
-	Arguments map[string]string     `json:"arguments,omitempty"`
+	SessionID basesession.SessionID         `json:"sessionID,omitempty"`
+	Skill     basesession.ArtifactSelection `json:"skill"`
+	Arguments map[string]string             `json:"arguments,omitempty"`
 }
 
 type UserMessageSkillTemplateResult struct {
-	Skill ArtifactPin `json:"skill"`
-	Text  string      `json:"text"`
+	Skill basesession.ArtifactPin `json:"skill"`
+	Text  string                  `json:"text"`
 }
 
 // InstructionSkillPreviewRequest renders an instructions Skill without
 // creating a Session, Execution, provider request, or Skill session.
 type InstructionSkillPreviewRequest struct {
-	Skill     ArtifactSelection `json:"skill"`
-	Arguments map[string]string `json:"arguments,omitempty"`
+	Skill     basesession.ArtifactSelection `json:"skill"`
+	Arguments map[string]string             `json:"arguments,omitempty"`
 }
 
 type InstructionSkillPreviewResult struct {
-	Skill ArtifactPin `json:"skill"`
-	Text  string      `json:"text"`
+	Skill basesession.ArtifactPin `json:"skill"`
+	Text  string                  `json:"text"`
 }
 
 type UpdateContinuationInputCommand struct {
@@ -2040,12 +1939,12 @@ type ExecuteAppToolCommand struct {
 }
 
 type StageAppContextCommand struct {
-	Meta          CommandMeta               `json:"meta"`
-	SessionID     basesession.SessionID     `json:"sessionID"`
-	ExecutionID   ExecutionID               `json:"executionID"`
-	AppInstanceID basesession.AppInstanceID `json:"appInstanceID"`
-	ViewID        basesession.AppViewID     `json:"viewID"`
-	Update        AppContextUpdate          `json:"update"`
+	Meta          CommandMeta                  `json:"meta"`
+	SessionID     basesession.SessionID        `json:"sessionID"`
+	ExecutionID   ExecutionID                  `json:"executionID"`
+	AppInstanceID basesession.AppInstanceID    `json:"appInstanceID"`
+	ViewID        basesession.AppViewID        `json:"viewID"`
+	Update        basesession.AppContextUpdate `json:"update"`
 }
 
 type AppResourceReadRequest struct {
@@ -2063,7 +1962,7 @@ type AppContextStagingRequest struct {
 	ExecutionID ExecutionID
 	App         AppInstance
 	ViewID      basesession.AppViewID
-	Update      AppContextUpdate
+	Update      basesession.AppContextUpdate
 }
 
 type AppResourceReadResult struct {

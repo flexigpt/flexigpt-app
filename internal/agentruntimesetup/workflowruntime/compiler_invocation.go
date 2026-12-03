@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	workflowAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow"
@@ -176,7 +177,7 @@ func compileWorkflowLLMMessage(
 			label,
 		)
 	}
-	var role workflowsessionRuntime.MessageRole
+	var role basesession.MessageRole
 	if err := jsonutil.DecodeCanonicalInto(roleRaw, &role); err != nil {
 		return workflowsessionRuntime.WorkflowLLMMessage{}, errors.New(
 			"workflow model or agent message role must be a string",
@@ -192,7 +193,7 @@ func compileWorkflowLLMMessage(
 		output.Text = &value
 	}
 	if attachmentsRaw, found := object[workflowLLMFieldAttachments]; found {
-		var attachments []workflowsessionRuntime.Attachment
+		var attachments []basesession.Attachment
 		if err := jsonutil.DecodeCanonicalInto(attachmentsRaw, &attachments); err != nil {
 			return workflowsessionRuntime.WorkflowLLMMessage{}, errors.New(
 				"workflow model or agent message attachments are invalid",

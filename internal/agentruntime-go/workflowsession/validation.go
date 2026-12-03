@@ -143,7 +143,7 @@ func (s Session) Validate() error {
 	return nil
 }
 
-func validateArtifactSelection(value ArtifactSelection) error {
+func validateArtifactSelection(value basesession.ArtifactSelection) error {
 	if err := validateID("artifact root id", value.RootID); err != nil {
 		return err
 	}
@@ -159,7 +159,7 @@ func validateArtifactSelection(value ArtifactSelection) error {
 	return nil
 }
 
-func validateOptionalArtifactSelection(value *ArtifactSelection) error {
+func validateOptionalArtifactSelection(value *basesession.ArtifactSelection) error {
 	if value == nil {
 		return nil
 	}
@@ -167,7 +167,7 @@ func validateOptionalArtifactSelection(value *ArtifactSelection) error {
 }
 
 func validateDefaults(value SessionDefaults) error {
-	for _, selection := range []*ArtifactSelection{
+	for _, selection := range []*basesession.ArtifactSelection{
 		value.Model,
 		value.Agent,
 		value.Workspace,
@@ -213,7 +213,7 @@ func validateDefaults(value SessionDefaults) error {
 
 	validateSelections := func(
 		label string,
-		selections []ArtifactSelection,
+		selections []basesession.ArtifactSelection,
 	) error {
 		seen := make(map[string]struct{}, len(selections))
 		for index := range selections {
@@ -282,7 +282,7 @@ func validateDefaults(value SessionDefaults) error {
 		servers[serverKey] = struct{}{}
 
 		switch selection.ToolExposure {
-		case MCPToolExposureNone:
+		case basesession.MCPToolExposureNone:
 			if len(selection.SelectedTools) != 0 {
 				return fmt.Errorf(
 					"mcp selection %d disables tools but contains selected tools",
@@ -290,7 +290,7 @@ func validateDefaults(value SessionDefaults) error {
 				)
 			}
 
-		case "", MCPToolExposureAll:
+		case "", basesession.MCPToolExposureAll:
 			if len(selection.SelectedTools) != 0 {
 				return fmt.Errorf(
 					"mcp selection %d exposes all tools but contains selected tools",
@@ -298,7 +298,7 @@ func validateDefaults(value SessionDefaults) error {
 				)
 			}
 
-		case MCPToolExposureSelected:
+		case basesession.MCPToolExposureSelected:
 			if len(selection.SelectedTools) == 0 {
 				return fmt.Errorf(
 					"mcp selection %d selects tools but contains none",
@@ -340,9 +340,9 @@ func validateDefaults(value SessionDefaults) error {
 // ValidateSessionDefaults validates a durable effective invocation plan.
 // Setup uses it when it reconstructs private execution resources after restore.
 func validateSessionCollectionPolicies(
-	value SessionCollectionPolicies,
+	value basesession.SessionCollectionPolicies,
 ) error {
-	for _, policy := range []CollectionPolicy{
+	for _, policy := range []basesession.CollectionPolicy{
 		value.SystemInstructions,
 		value.InstructionArtifacts,
 		value.ToolSelections,
@@ -352,9 +352,9 @@ func validateSessionCollectionPolicies(
 	} {
 		switch policy.Mode {
 		case "",
-			CollectionOverrideInherit,
-			CollectionOverrideAdd,
-			CollectionOverrideReplace:
+			basesession.CollectionOverrideInherit,
+			basesession.CollectionOverrideAdd,
+			basesession.CollectionOverrideReplace:
 		default:
 			return errors.New("session collection policy mode is invalid")
 		}
@@ -376,7 +376,7 @@ func ValidateSessionDefaults(value SessionDefaults) error {
 	return validateDefaults(value)
 }
 
-func validateMCPToolSelection(value MCPToolSelection) error {
+func validateMCPToolSelection(value basesession.MCPToolSelection) error {
 	if err := validateID("mcp tool name", value.ToolName); err != nil {
 		return err
 	}
@@ -403,11 +403,11 @@ func validateMCPToolSelection(value MCPToolSelection) error {
 	return nil
 }
 
-func validateSelection(value ArtifactSelection) error {
+func validateSelection(value basesession.ArtifactSelection) error {
 	return validateArtifactSelection(value)
 }
 
-func validatePin(value ArtifactPin) error {
+func validatePin(value basesession.ArtifactPin) error {
 	if err := validateID("artifact root id", value.RootID); err != nil {
 		return err
 	}
@@ -457,13 +457,13 @@ func (a Activity) Validate() error {
 		}
 		switch a.Message.Status {
 		case "",
-			MessageStatusAccepted,
-			MessageStatusContinuation,
-			MessageStatusCompleted,
-			MessageStatusFailed,
-			MessageStatusCancelled,
-			MessageStatusUncertain,
-			MessageStatusInterrupted:
+			basesession.MessageStatusAccepted,
+			basesession.MessageStatusContinuation,
+			basesession.MessageStatusCompleted,
+			basesession.MessageStatusFailed,
+			basesession.MessageStatusCancelled,
+			basesession.MessageStatusUncertain,
+			basesession.MessageStatusInterrupted:
 		default:
 			return fmt.Errorf("unsupported message activity status %q", a.Message.Status)
 		}
@@ -1419,7 +1419,7 @@ func (b ToolBinding) Validate() error {
 		return errors.New("tool binding must have exactly one typed binding")
 	}
 	switch b.Kind {
-	case ToolBindingKindGo:
+	case basesession.ToolBindingKindGo:
 		if b.Go == nil ||
 			strings.TrimSpace(b.Go.Function) == "" ||
 			b.Go.TimeoutMS < 0 {
@@ -1427,7 +1427,7 @@ func (b ToolBinding) Validate() error {
 		}
 		return validatePin(b.Go.Target)
 
-	case ToolBindingKindMCP:
+	case basesession.ToolBindingKindMCP:
 		if b.MCP == nil ||
 			strings.TrimSpace(b.MCP.ServerID) == "" ||
 			strings.TrimSpace(b.MCP.ProviderToolName) == "" ||
@@ -1452,11 +1452,11 @@ func (b ToolBinding) Validate() error {
 			return errors.New("invalid mcp tool execution mode")
 		}
 
-	case ToolBindingKindSkill:
+	case basesession.ToolBindingKindSkill:
 		if b.Skill == nil || b.Skill.Name == "" {
 			return errors.New("invalid skill tool binding")
 		}
-	case ToolBindingKindProvider:
+	case basesession.ToolBindingKindProvider:
 		if b.Provider == nil || b.Provider.Name == "" {
 			return errors.New("invalid provider tool binding")
 		}
@@ -1465,7 +1465,7 @@ func (b ToolBinding) Validate() error {
 				return err
 			}
 		}
-	case ToolBindingKindUnresolved:
+	case basesession.ToolBindingKindUnresolved:
 		if b.Unresolved == nil || b.Unresolved.Reason == "" {
 			return errors.New("invalid unresolved tool binding")
 		}
@@ -1564,7 +1564,7 @@ func (o WorkItemOutput) Validate(kind WorkItemType) error {
 
 func (o ToolOutput) Validate() error {
 	switch o.Kind {
-	case ToolOutputKindSuccess, ToolOutputKindError, ToolOutputKindSkipped:
+	case basesession.ToolOutputKindSuccess, basesession.ToolOutputKindError, basesession.ToolOutputKindSkipped:
 	default:
 		return errors.New("tool output kind is invalid")
 	}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	inferenceRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/inference"
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
@@ -59,7 +60,7 @@ type binderArtifactPinVerifier struct {
 
 func (v binderArtifactPinVerifier) VerifyArtifactPin(
 	ctx context.Context,
-	pin workflowsessionRuntime.ArtifactPin,
+	pin basesession.ArtifactPin,
 ) error {
 	if v.binder == nil {
 		return errors.New("session v3 binder is unavailable")
@@ -220,8 +221,8 @@ func (b *Binder) CloseProgramFrameBinding(
 
 func (b *Binder) AdmitAttachments(
 	ctx context.Context,
-	request workflowsessionRuntime.AttachmentAdmissionRequest,
-) ([]workflowsessionRuntime.Attachment, error) {
+	request basesession.AttachmentAdmissionRequest,
+) ([]basesession.Attachment, error) {
 	if b == nil || b.attachments == nil {
 		return nil, errors.New("session v3 attachment runtime is unavailable")
 	}
@@ -283,9 +284,9 @@ func (b *Binder) ReadAppResource(
 func (b *Binder) ValidateAppContext(
 	ctx context.Context,
 	request workflowsessionRuntime.AppContextStagingRequest,
-) (workflowsessionRuntime.AppContextUpdate, error) {
+) (basesession.AppContextUpdate, error) {
 	if b == nil || b.mcpTools == nil {
-		return workflowsessionRuntime.AppContextUpdate{}, errors.New(
+		return basesession.AppContextUpdate{}, errors.New(
 			"session v3 mcp app runtime is unavailable",
 		)
 	}

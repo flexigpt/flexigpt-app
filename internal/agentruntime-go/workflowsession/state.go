@@ -89,8 +89,8 @@ func SessionDefaultsFromBase(
 	value basesession.SessionConfiguration,
 ) SessionDefaults {
 	output := SessionDefaults{
-		Model:          workflowSelectionFromBase(value.Model),
-		Agent:          workflowSelectionFromBase(value.Agent),
+		Model:          value.Model,
+		Agent:          value.Agent,
 		ModelOverrides: jsonutil.CloneJSONInValue(value.ModelOverrides),
 		History:        value.History,
 		Metadata:       canonicalBaseMetadata(value.Metadata),
@@ -99,7 +99,7 @@ func SessionDefaultsFromBase(
 	if value.Workspace != nil {
 		workspace := value.Workspace.Workspace
 		output.Workspace = &workspace
-		output.WorkspaceOverrides = WorkspaceSelectionOverrides{
+		output.WorkspaceOverrides = basesession.WorkspaceSelectionOverrides{
 			Context: jsonutil.CloneJSONInValue(value.Workspace.Context),
 			Skills:  jsonutil.CloneJSONInValue(value.Workspace.Skills),
 			MCP:     jsonutil.CloneJSONInValue(value.Workspace.MCP),
@@ -117,21 +117,6 @@ func SessionDefaultsFromBase(
 	return output
 }
 
-func workflowSelectionFromBase(
-	value *basesession.ArtifactSelection,
-) *ArtifactSelection {
-	if value == nil {
-		return nil
-	}
-	output := ArtifactSelection{
-		RootID:           value.RootID,
-		ArtifactID:       value.ArtifactID,
-		ExpectedRevision: value.ExpectedRevision,
-		ExpectedDigest:   value.ExpectedDigest,
-	}
-	return &output
-}
-
 func canonicalBaseMetadata(
 	value jsonutil.CanonicalValue,
 ) jsonutil.CanonicalValue {
@@ -140,8 +125,8 @@ func canonicalBaseMetadata(
 
 func baseInstructions(
 	values []basesession.InstructionOverride,
-) []Instruction {
-	output := make([]Instruction, 0, len(values))
+) []basesession.Instruction {
+	output := make([]basesession.Instruction, 0, len(values))
 	replaced := false
 	for _, override := range values {
 		switch override.Mode {
@@ -155,11 +140,11 @@ func baseInstructions(
 			if override.Value == nil || strings.TrimSpace(override.Value.Text) == "" {
 				continue
 			}
-			output = append(output, Instruction{
+			output = append(output, basesession.Instruction{
 				ID:      override.Value.CanonicalKey(),
 				Label:   override.Value.Label,
 				Content: override.Value.Text,
-				Owner:   ConfigurationOwnerSession,
+				Owner:   basesession.ConfigurationOwnerSession,
 			})
 		default:
 		}
@@ -169,8 +154,8 @@ func baseInstructions(
 
 func baseToolSelections(
 	values []basesession.ToolOverride,
-) []ToolSelection {
-	output := make([]ToolSelection, 0, len(values))
+) []basesession.ToolSelection {
+	output := make([]basesession.ToolSelection, 0, len(values))
 	replaced := false
 	for _, override := range values {
 		switch override.Mode {
@@ -185,7 +170,7 @@ func baseToolSelections(
 				continue
 			}
 			arguments := override.Value.UserArguments.Clone()
-			selection := ToolSelection{
+			selection := basesession.ToolSelection{
 				Artifact:      override.Value.Artifact,
 				UserArguments: arguments,
 			}
@@ -201,9 +186,9 @@ func baseToolSelections(
 }
 
 func replaceBaseToolSelection(
-	values []ToolSelection,
-	value ToolSelection,
-) []ToolSelection {
+	values []basesession.ToolSelection,
+	value basesession.ToolSelection,
+) []basesession.ToolSelection {
 	for index := range values {
 		if values[index].Artifact.RootID == value.Artifact.RootID &&
 			values[index].Artifact.ArtifactID == value.Artifact.ArtifactID {
@@ -216,8 +201,8 @@ func replaceBaseToolSelection(
 
 func baseArtifactSelections(
 	values []basesession.ArtifactOverride,
-) []ArtifactSelection {
-	output := make([]ArtifactSelection, 0, len(values))
+) []basesession.ArtifactSelection {
+	output := make([]basesession.ArtifactSelection, 0, len(values))
 	replaced := false
 	for _, override := range values {
 		switch override.Mode {
@@ -240,8 +225,8 @@ func baseArtifactSelections(
 
 func baseArtifactSkillSelections(
 	values []basesession.ActiveSkillOverride,
-) []ArtifactSelection {
-	output := make([]ArtifactSelection, 0, len(values))
+) []basesession.ArtifactSelection {
+	output := make([]basesession.ArtifactSelection, 0, len(values))
 	for _, override := range values {
 		if override.Value == nil {
 			continue
@@ -252,9 +237,9 @@ func baseArtifactSkillSelections(
 }
 
 func appendBaseArtifactSelection(
-	values []ArtifactSelection,
-	value ArtifactSelection,
-) []ArtifactSelection {
+	values []basesession.ArtifactSelection,
+	value basesession.ArtifactSelection,
+) []basesession.ArtifactSelection {
 	for index := range values {
 		if values[index].RootID == value.RootID &&
 			values[index].ArtifactID == value.ArtifactID {
@@ -266,10 +251,10 @@ func appendBaseArtifactSelection(
 }
 
 func filterBaseActiveSkills(
-	active []ArtifactSelection,
-	enabled []ArtifactSelection,
-) []ArtifactSelection {
-	output := make([]ArtifactSelection, 0, len(active))
+	active []basesession.ArtifactSelection,
+	enabled []basesession.ArtifactSelection,
+) []basesession.ArtifactSelection {
+	output := make([]basesession.ArtifactSelection, 0, len(active))
 	for _, candidate := range active {
 		for _, allowed := range enabled {
 			if candidate.RootID == allowed.RootID &&
@@ -284,8 +269,8 @@ func filterBaseActiveSkills(
 
 func baseMCPSelections(
 	values []basesession.MCPServerOverride,
-) []MCPServerSelection {
-	output := make([]MCPServerSelection, 0, len(values))
+) []basesession.MCPServerSelection {
+	output := make([]basesession.MCPServerSelection, 0, len(values))
 	replaced := false
 	for _, override := range values {
 		switch override.Mode {

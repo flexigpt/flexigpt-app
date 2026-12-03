@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
@@ -14,7 +15,7 @@ const dispatchContextNameFormat = "context-%d"
 func (b *Binder) durableLLMDispatchPlan(
 	request workflowsessionRuntime.WorkDispatchRequest,
 	plan llmExecutionPlan,
-	model workflowsessionRuntime.ArtifactPin,
+	model basesession.ArtifactPin,
 	choices []preparedChoice,
 	inputs []inferenceSpec.InputUnion,
 	finalSystemPrompt string,
@@ -29,7 +30,7 @@ func (b *Binder) durableLLMDispatchPlan(
 		PortInputs:           clonePlanPortInputs(request.WorkItem.PortInputs),
 		History:              plan.defaults.History,
 		FinalSystemPrompt:    finalSystemPrompt,
-		PreparationOwner:     string(workflowsessionRuntime.ConfigurationOwnerModel),
+		PreparationOwner:     string(basesession.ConfigurationOwnerModel),
 	}
 	output.ProviderInputs = canonicalProviderInputs(inputs)
 
@@ -131,7 +132,7 @@ func (b *Binder) durableLLMDispatchPlan(
 			output.Tools,
 			workflowsessionRuntime.ToolDispatchPlan{
 				Call:                  choice.Call,
-				ProviderManaged:       choice.Call.Binding.Kind == workflowsessionRuntime.ToolBindingKindProvider,
+				ProviderManaged:       choice.Call.Binding.Kind == basesession.ToolBindingKindProvider,
 				ProviderConfiguration: choice.ProviderConfiguration.Clone(),
 				Choice:                canonicalChoice,
 			},
@@ -211,16 +212,16 @@ func appendLLMDispatchChannel(
 }
 
 func pinForSelection(
-	pins []workflowsessionRuntime.ArtifactPin,
-	selection workflowsessionRuntime.ArtifactSelection,
-) (workflowsessionRuntime.ArtifactPin, bool) {
+	pins []basesession.ArtifactPin,
+	selection basesession.ArtifactSelection,
+) (basesession.ArtifactPin, bool) {
 	for _, pin := range pins {
 		if pin.RootID == selection.RootID &&
 			pin.ArtifactID == selection.ArtifactID {
 			return pin, true
 		}
 	}
-	return workflowsessionRuntime.ArtifactPin{}, false
+	return basesession.ArtifactPin{}, false
 }
 
 func canonicalProviderInputs(
@@ -238,8 +239,8 @@ func canonicalProviderInputs(
 }
 
 func containsSelection(
-	values []workflowsessionRuntime.ArtifactSelection,
-	want workflowsessionRuntime.ArtifactSelection,
+	values []basesession.ArtifactSelection,
+	want basesession.ArtifactSelection,
 ) bool {
 	for _, value := range values {
 		if value.RootID == want.RootID &&

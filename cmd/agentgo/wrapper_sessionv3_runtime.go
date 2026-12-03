@@ -28,17 +28,17 @@ type SessionV3Wrapper struct {
 // WorkflowStartCommand is the transport command accepted by the setup-owned
 // Workflow command service. Runtime v3 receives only a prepared ProgramSnapshot.
 type WorkflowStartCommand struct {
-	Meta        workflowsessionRuntime.CommandMeta       `json:"meta"`
-	SessionID   basesession.SessionID                    `json:"sessionID"`
-	ExecutionID workflowsessionRuntime.ExecutionID       `json:"executionID,omitempty"`
-	Workflow    workflowsessionRuntime.ArtifactSelection `json:"workflow"`
-	Input       jsonutil.CanonicalValue                  `json:"input"`
+	Meta        workflowsessionRuntime.CommandMeta `json:"meta"`
+	SessionID   basesession.SessionID              `json:"sessionID"`
+	ExecutionID workflowsessionRuntime.ExecutionID `json:"executionID,omitempty"`
+	Workflow    basesession.ArtifactSelection      `json:"workflow"`
+	Input       jsonutil.CanonicalValue            `json:"input"`
 }
 
 type WorkflowTriggerRegistrationCommand struct {
-	Meta      workflowsessionRuntime.CommandMeta       `json:"meta"`
-	SessionID basesession.SessionID                    `json:"sessionID"`
-	Workflow  workflowsessionRuntime.ArtifactSelection `json:"workflow"`
+	Meta      workflowsessionRuntime.CommandMeta `json:"meta"`
+	SessionID basesession.SessionID              `json:"sessionID"`
+	Workflow  basesession.ArtifactSelection      `json:"workflow"`
 }
 
 func InitSessionV3Wrapper(

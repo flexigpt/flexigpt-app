@@ -10,6 +10,7 @@ import (
 
 	"cel.dev/cel-go/cel"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -204,9 +205,9 @@ type WorkflowLLMInstructionSegment struct {
 }
 
 type WorkflowLLMMessage struct {
-	Role        MessageRole    `json:"role"`
-	Text        *WorkflowValue `json:"text,omitempty"`
-	Attachments []Attachment   `json:"attachments,omitempty"`
+	Role        basesession.MessageRole  `json:"role"`
+	Text        *WorkflowValue           `json:"text,omitempty"`
+	Attachments []basesession.Attachment `json:"attachments,omitempty"`
 }
 
 type WorkflowLLMInstruction struct {
@@ -269,7 +270,7 @@ const (
 type WorkflowTarget struct {
 	Kind WorkflowTargetKind `json:"kind"`
 
-	Artifact     *ArtifactPin               `json:"artifact,omitempty"`
+	Artifact     *basesession.ArtifactPin   `json:"artifact,omitempty"`
 	MCP          *WorkflowMCP               `json:"mcp,omitempty"`
 	ProviderTool *ProviderManagedToolTarget `json:"providerTool,omitempty"`
 	Transport    WorkflowTargetTransport    `json:"transport"`
@@ -288,14 +289,14 @@ type WorkflowTarget struct {
 }
 
 type WorkflowMCP struct {
-	Server           ArtifactPin `json:"server"`
-	ToolName         string      `json:"toolName"`
-	ProviderToolName string      `json:"providerToolName"`
-	ChoiceID         string      `json:"choiceID"`
-	ToolDigest       string      `json:"toolDigest"`
-	ApprovalRule     string      `json:"approvalRule"`
-	ExecutionMode    string      `json:"executionMode"`
-	DiscoveryDigest  string      `json:"discoveryDigest"`
+	Server           basesession.ArtifactPin `json:"server"`
+	ToolName         string                  `json:"toolName"`
+	ProviderToolName string                  `json:"providerToolName"`
+	ChoiceID         string                  `json:"choiceID"`
+	ToolDigest       string                  `json:"toolDigest"`
+	ApprovalRule     string                  `json:"approvalRule"`
+	ExecutionMode    string                  `json:"executionMode"`
+	DiscoveryDigest  string                  `json:"discoveryDigest"`
 }
 
 type WorkflowStepOutcomeStatus string
@@ -1718,7 +1719,7 @@ func (i *WorkflowInterpreter) call(
 							Name:      target.ToolName,
 							Arguments: input,
 							Binding: ToolBinding{
-								Kind: ToolBindingKindUnresolved,
+								Kind: basesession.ToolBindingKindUnresolved,
 								Unresolved: &UnresolvedToolBinding{
 									Reason: "Workflow Tool target requires runtime binding",
 								},
@@ -1757,7 +1758,7 @@ func (i *WorkflowInterpreter) call(
 							Name:      target.MCP.ToolName,
 							Arguments: input,
 							Binding: ToolBinding{
-								Kind: ToolBindingKindUnresolved,
+								Kind: basesession.ToolBindingKindUnresolved,
 								Unresolved: &UnresolvedToolBinding{
 									Reason: "Workflow MCP Tool target requires runtime binding",
 								},
@@ -2244,7 +2245,7 @@ func (i *WorkflowInterpreter) settleWork(
 	}
 	if item.Output != nil &&
 		item.Output.Tool != nil &&
-		item.Output.Tool.Kind != ToolOutputKindSuccess {
+		item.Output.Tool.Kind != basesession.ToolOutputKindSuccess {
 		return fmt.Errorf(
 			"Workflow Tool WorkItem %q returned an error result",
 			workID,
@@ -3364,7 +3365,7 @@ func (m WorkflowMCP) Validate() error {
 		return err
 	}
 	return ToolBinding{
-		Kind: ToolBindingKindMCP,
+		Kind: basesession.ToolBindingKindMCP,
 		MCP: &MCPToolBinding{
 			ServerArtifact:   &m.Server,
 			ServerID:         m.Server.RootID + ":" + m.Server.ArtifactID,

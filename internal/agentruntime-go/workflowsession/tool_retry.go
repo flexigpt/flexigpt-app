@@ -68,7 +68,7 @@ func toolRetryEligibility(item WorkItem) basesession.ToolRetryEligibility {
 		Active:          active,
 		Consumed:        item.ConsumedByWorkItemID != "",
 		HasOutput:       hasOutput,
-		OutputSucceeded: hasOutput && item.Output.Tool.Kind == ToolOutputKindSuccess,
+		OutputSucceeded: hasOutput && item.Output.Tool.Kind == basesession.ToolOutputKindSuccess,
 	}
 }
 
@@ -110,7 +110,7 @@ func validateRetryToolBatchItem(
 	if item.Type != WorkItemTypeTool || item.Input.Tool == nil {
 		return errToolWorkItemUnavailable
 	}
-	if item.Input.Tool.Call.Binding.Kind == ToolBindingKindProvider {
+	if item.Input.Tool.Call.Binding.Kind == basesession.ToolBindingKindProvider {
 		return errProviderToolManualMutation
 	}
 	if item.ConsumedByWorkItemID != "" {
@@ -159,7 +159,7 @@ func automaticRetryFailure(item WorkItem) *SanitizedError {
 	if item.Type != WorkItemTypeTool ||
 		item.Output == nil ||
 		item.Output.Tool == nil ||
-		item.Output.Tool.Kind == ToolOutputKindSuccess {
+		item.Output.Tool.Kind == basesession.ToolOutputKindSuccess {
 		return nil
 	}
 	return &SanitizedError{

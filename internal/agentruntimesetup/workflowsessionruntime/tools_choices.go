@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/toolruntime"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
@@ -114,7 +115,7 @@ func (b *Binder) toolChoices(
 		}
 		mcpChoices, err := b.mcpTools.Choices(
 			ctx,
-			[]workflowsessionRuntime.MCPServerSelection{selection},
+			[]basesession.MCPServerSelection{selection},
 		)
 		if err != nil {
 			return nil, nil, nil, err

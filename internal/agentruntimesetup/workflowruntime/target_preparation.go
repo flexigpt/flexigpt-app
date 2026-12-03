@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workbinding"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/contributionruntime"
@@ -19,14 +20,14 @@ const wildcardContextForm = "*"
 type ProviderManagedWorkflowToolPlanner interface {
 	PrepareProviderManagedWorkflowTool(
 		ctx context.Context,
-		pin workflowsessionRuntime.ArtifactPin,
+		pin basesession.ArtifactPin,
 	) (workflowsessionRuntime.ProviderManagedToolChoice, error)
 }
 
 func (a *Admission) workflowOwnerModel(
 	ctx context.Context,
 	defaults *workflowsessionRuntime.SessionDefaults,
-) (*workflowsessionRuntime.ArtifactPin, error) {
+) (*basesession.ArtifactPin, error) {
 	if defaults == nil {
 		return nil, nil
 	}

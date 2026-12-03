@@ -8,6 +8,7 @@ import (
 	"github.com/flexigpt/inference-go/capabilityoverride"
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	inferenceRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/inference"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
@@ -160,7 +161,7 @@ func recoveredSessionDefaults(
 		}
 	}
 	for _, value := range plan.MCP {
-		selection := workflowsessionRuntime.MCPServerSelection{
+		selection := basesession.MCPServerSelection{
 			Server:                    value.Server.Selection(),
 			IncludeServerInstructions: value.IncludeServerInstructions,
 			ToolExposure:              value.ToolExposure,
@@ -168,7 +169,7 @@ func recoveredSessionDefaults(
 		for _, tool := range value.Tools {
 			selection.SelectedTools = append(
 				selection.SelectedTools,
-				workflowsessionRuntime.MCPToolSelection{
+				basesession.MCPToolSelection{
 					ToolName:       tool.Name,
 					ExpectedDigest: tool.ExpectedDigest,
 					ApprovalRule:   cloneString(tool.ApprovalRule),

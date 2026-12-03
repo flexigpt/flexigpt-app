@@ -75,7 +75,7 @@ type v3MCPWait struct {
 type ArtifactPinVerifier interface {
 	VerifyArtifactPin(
 		ctx context.Context,
-		pin workflowsessionRuntime.ArtifactPin,
+		pin basesession.ArtifactPin,
 	) error
 }
 
@@ -99,7 +99,7 @@ func NewV3Executor(
 // contributions prepared at this domain boundary.
 func (e *V3Executor) Context(
 	ctx context.Context,
-	selections []workflowsessionRuntime.MCPServerSelection,
+	selections []basesession.MCPServerSelection,
 ) ([]string, error) {
 	if len(selections) == 0 {
 		return nil, nil
@@ -144,7 +144,7 @@ func (e *V3Executor) Context(
 // capability.
 func (e *V3Executor) Choices(
 	ctx context.Context,
-	selections []workflowsessionRuntime.MCPServerSelection,
+	selections []basesession.MCPServerSelection,
 ) ([]toolruntime.V3PreparedChoice, error) {
 	if len(selections) == 0 {
 		return nil, nil
@@ -192,9 +192,9 @@ func (e *V3Executor) Choices(
 // discovery identity, policy, and provider Tool choices through the MCP domain.
 func (e *V3Executor) PrepareWorkflowMCPContribution(
 	ctx context.Context,
-	server workflowsessionRuntime.ArtifactPin,
-	selection workflowsessionRuntime.MCPServerSelection,
-	owner workflowsessionRuntime.ConfigurationOwner,
+	server basesession.ArtifactPin,
+	selection basesession.MCPServerSelection,
+	owner basesession.ConfigurationOwner,
 ) (workflowsessionRuntime.WorkflowPreparedMCP, error) {
 	if e == nil || e.runtime == nil {
 		return workflowsessionRuntime.WorkflowPreparedMCP{}, errors.New(errMCPRuntimeUnavailable)
@@ -207,7 +207,7 @@ func collectMCPServerContext(
 	runtime *mcpConnection.MCPRuntimeManager,
 	serverID mcpServer.ServerID,
 	status *mcpServer.MCPServerRuntimeSnapshot,
-	selection workflowsessionRuntime.MCPServerSelection,
+	selection basesession.MCPServerSelection,
 ) (label string, srvContext []string, err error) {
 	label = defaultMCPServerLabel
 	if status != nil && status.ServerInfo != nil &&
@@ -263,8 +263,8 @@ func collectMCPServerChoices(
 	ctx context.Context,
 	runtime *mcpConnection.MCPRuntimeManager,
 	serverID mcpServer.ServerID,
-	pin *workflowsessionRuntime.ArtifactPin,
-	selection workflowsessionRuntime.MCPServerSelection,
+	pin *basesession.ArtifactPin,
+	selection basesession.MCPServerSelection,
 ) ([]toolruntime.V3PreparedChoice, error) {
 	available, err := runtime.ListTools(ctx, serverID)
 	if err != nil {
@@ -294,7 +294,7 @@ func collectMCPServerChoices(
 			Description: v3MCPToolDescription(tool),
 			Arguments:   schema,
 		}
-		var serverPin *workflowsessionRuntime.ArtifactPin
+		var serverPin *basesession.ArtifactPin
 		if pin != nil {
 			copyPin := *pin
 			serverPin = &copyPin
@@ -314,7 +314,7 @@ func collectMCPServerChoices(
 			Automatic: tool.ExecutionMode ==
 				mcppolicy.MCPExecutionModeAuto,
 			Binding: workflowsessionRuntime.ToolBinding{
-				Kind: workflowsessionRuntime.ToolBindingKindMCP,
+				Kind: basesession.ToolBindingKindMCP,
 				MCP: &workflowsessionRuntime.MCPToolBinding{
 					ServerArtifact:   serverPin,
 					ServerID:         string(serverID),
@@ -406,7 +406,7 @@ func (e *V3Executor) BindWorkflowTool(
 	) ==
 		mcppolicy.MCPExecutionModeAuto
 	call.Binding = workflowsessionRuntime.ToolBinding{
-		Kind: workflowsessionRuntime.ToolBindingKindMCP,
+		Kind: basesession.ToolBindingKindMCP,
 		MCP: &workflowsessionRuntime.MCPToolBinding{
 			ServerArtifact:   &serverPin,
 			ServerID:         string(serverID),
@@ -486,7 +486,7 @@ func (e *V3Executor) PrepareAppTool(
 		AppInstanceID: request.App.ID,
 		Arguments:     nonEmptyV3Arguments(request.Arguments),
 		Binding: workflowsessionRuntime.ToolBinding{
-			Kind: workflowsessionRuntime.ToolBindingKindMCP,
+			Kind: basesession.ToolBindingKindMCP,
 			MCP: &workflowsessionRuntime.MCPToolBinding{
 				ServerArtifact:   &serverPin,
 				ServerID:         string(mapping.Server),
@@ -557,17 +557,17 @@ func (e *V3Executor) ReadAppResource(
 func (e *V3Executor) ValidateAppContext(
 	ctx context.Context,
 	request workflowsessionRuntime.AppContextStagingRequest,
-) (workflowsessionRuntime.AppContextUpdate, error) {
+) (basesession.AppContextUpdate, error) {
 	mapping, err := v3AppMapping(request.App)
 	if err != nil {
-		return workflowsessionRuntime.AppContextUpdate{}, err
+		return basesession.AppContextUpdate{}, err
 	}
 	policy, err := e.runtime.AppPolicy(ctx, mapping.Server)
 	if err != nil {
-		return workflowsessionRuntime.AppContextUpdate{}, err
+		return basesession.AppContextUpdate{}, err
 	}
 	if !policy.Enabled {
-		return workflowsessionRuntime.AppContextUpdate{}, errors.New(
+		return basesession.AppContextUpdate{}, errors.New(
 			"mcp apps are not enabled for this server",
 		)
 	}
@@ -605,7 +605,7 @@ func (e *V3Executor) Bind(
 ) (workflowsessionRuntime.BindResult, bool, error) {
 	payload := request.WorkItem.Input.Tool
 	if payload == nil ||
-		payload.Call.Binding.Kind != workflowsessionRuntime.ToolBindingKindMCP {
+		payload.Call.Binding.Kind != basesession.ToolBindingKindMCP {
 		return workflowsessionRuntime.BindResult{}, false, nil
 	}
 
@@ -644,7 +644,7 @@ func (e *V3Executor) Bind(
 		BoundAt:           time.Now().UTC(),
 	}
 	if call.Binding.MCP.ServerArtifact != nil {
-		semantic.Artifacts = []workflowsessionRuntime.ArtifactPin{
+		semantic.Artifacts = []basesession.ArtifactPin{
 			*call.Binding.MCP.ServerArtifact,
 		}
 	}
@@ -801,10 +801,10 @@ func (e *V3Executor) Execute(
 	if err != nil {
 		return workflowsessionRuntime.WorkExecutionResult{}, true, err
 	}
-	kind := workflowsessionRuntime.ToolOutputKindSuccess
+	kind := basesession.ToolOutputKindSuccess
 	errorText := ""
 	if response.IsError {
-		kind = workflowsessionRuntime.ToolOutputKindError
+		kind = basesession.ToolOutputKindError
 		errorText = firstNonBlank(
 			adapted.Text,
 			defaultMCPToolErrorMessage,
@@ -913,7 +913,7 @@ func (e *V3Executor) ResolveWait(
 		}
 		if private.Call.Binding.MCP != nil &&
 			private.Call.Binding.MCP.ServerArtifact != nil {
-			semantic.Artifacts = []workflowsessionRuntime.ArtifactPin{
+			semantic.Artifacts = []basesession.ArtifactPin{
 				*private.Call.Binding.MCP.ServerArtifact,
 			}
 		}
@@ -950,16 +950,16 @@ func v3MCPToolErrorOutput(
 	message string,
 ) *workflowsessionRuntime.WorkItemOutput {
 	value := jsonutil.MustCanonicalValue(struct {
-		Kind    workflowsessionRuntime.ToolOutputKind `json:"kind"`
-		Message string                                `json:"message"`
+		Kind    basesession.ToolOutputKind `json:"kind"`
+		Message string                     `json:"message"`
 	}{
-		Kind:    workflowsessionRuntime.ToolOutputKindError,
+		Kind:    basesession.ToolOutputKindError,
 		Message: message,
 	})
 	return &workflowsessionRuntime.WorkItemOutput{
 		Value: value,
 		Tool: &workflowsessionRuntime.ToolOutput{
-			Kind:       workflowsessionRuntime.ToolOutputKindError,
+			Kind:       basesession.ToolOutputKindError,
 			Text:       message,
 			Structured: value.Clone(),
 			Error:      message,
@@ -973,7 +973,7 @@ func appendMCPResourceContext(
 	output *[]string,
 	serverID mcpServer.ServerID,
 	label string,
-	selections []workflowsessionRuntime.MCPResourceSelection,
+	selections []basesession.MCPResourceSelection,
 ) error {
 	if len(selections) == 0 {
 		return nil
@@ -1038,7 +1038,7 @@ func appendMCPResourceTemplateContext(
 	output *[]string,
 	serverID mcpServer.ServerID,
 	label string,
-	selections []workflowsessionRuntime.MCPResourceTemplateSelection,
+	selections []basesession.MCPResourceTemplateSelection,
 ) error {
 	if len(selections) == 0 {
 		return nil
@@ -1109,7 +1109,7 @@ func appendMCPPromptContext(
 	output *[]string,
 	serverID mcpServer.ServerID,
 	label string,
-	selections []workflowsessionRuntime.MCPPromptSelection,
+	selections []basesession.MCPPromptSelection,
 ) error {
 	if len(selections) == 0 {
 		return nil
@@ -1201,8 +1201,8 @@ func v3MCPResourceTemplateURI(
 }
 
 func v3MCPServerSelection(
-	selection workflowsessionRuntime.MCPServerSelection,
-) (mcpServer.ServerID, *workflowsessionRuntime.ArtifactPin, error) {
+	selection basesession.MCPServerSelection,
+) (mcpServer.ServerID, *basesession.ArtifactPin, error) {
 	ref := artifactModel.ArtifactRef{
 		RootID:     rootModel.RootID(selection.Server.RootID),
 		ArtifactID: artifactModel.ArtifactID(selection.Server.ArtifactID),
@@ -1221,7 +1221,7 @@ func v3MCPServerSelection(
 		return serverID, nil, nil
 	}
 
-	return serverID, &workflowsessionRuntime.ArtifactPin{
+	return serverID, &basesession.ArtifactPin{
 		RootID:     selection.Server.RootID,
 		ArtifactID: selection.Server.ArtifactID,
 		Revision:   selection.Server.ExpectedRevision,
@@ -1231,14 +1231,14 @@ func v3MCPServerSelection(
 
 func v3MCPSelectedTools(
 	available []mcpServer.MCPToolCapability,
-	selection workflowsessionRuntime.MCPServerSelection,
+	selection basesession.MCPServerSelection,
 ) ([]mcpServer.MCPToolCapability, error) {
 	exposure := selection.ToolExposure
 	switch exposure {
-	case workflowsessionRuntime.MCPToolExposureNone:
+	case basesession.MCPToolExposureNone:
 		return nil, nil
 
-	case workflowsessionRuntime.MCPToolExposureAll:
+	case basesession.MCPToolExposureAll:
 		output := make([]mcpServer.MCPToolCapability, 0, len(available))
 		for _, tool := range available {
 			if v3MCPToolAvailable(tool) {
@@ -1247,7 +1247,7 @@ func v3MCPSelectedTools(
 		}
 		return output, nil
 
-	case workflowsessionRuntime.MCPToolExposureSelected:
+	case basesession.MCPToolExposureSelected:
 		byName := make(
 			map[string]mcpServer.MCPToolCapability,
 			len(available),
@@ -1303,7 +1303,7 @@ func v3MCPToolAvailable(
 
 func v3ConstrainMCPTool(
 	tool mcpServer.MCPToolCapability,
-	selection workflowsessionRuntime.MCPToolSelection,
+	selection basesession.MCPToolSelection,
 ) (mcpServer.MCPToolCapability, error) {
 	output := tool
 
@@ -1404,7 +1404,7 @@ func v3MCPMapping(
 func v3AppMapping(
 	app workflowsessionRuntime.AppInstance,
 ) (invocation.MappedToolBinding, error) {
-	if app.Binding.Kind != workflowsessionRuntime.ToolBindingKindMCP ||
+	if app.Binding.Kind != basesession.ToolBindingKindMCP ||
 		app.Binding.MCP == nil ||
 		app.Binding.MCP.ServerArtifact == nil {
 		return invocation.MappedToolBinding{}, errors.New(
@@ -1475,7 +1475,7 @@ func v3MappedMCPRequest(
 }
 
 func workflowMCPServerID(
-	pin workflowsessionRuntime.ArtifactPin,
+	pin basesession.ArtifactPin,
 ) (mcpServer.ServerID, error) {
 	ref := artifactModel.ArtifactRef{
 		RootID:     rootModel.RootID(pin.RootID),

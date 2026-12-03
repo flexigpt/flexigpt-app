@@ -3,6 +3,7 @@ package workflowsession
 import (
 	"errors"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -48,7 +49,7 @@ func resolveSessionInvocationDefaults(
 	}
 	if override.SystemInstructions != nil {
 		output.SystemInstructions = append(
-			[]Instruction(nil),
+			[]basesession.Instruction(nil),
 			(*override.SystemInstructions)...,
 		)
 		preserveSuppliedCollectionPolicy(
@@ -58,7 +59,7 @@ func resolveSessionInvocationDefaults(
 	}
 	if override.InstructionArtifacts != nil {
 		output.InstructionArtifacts = append(
-			[]ArtifactSelection(nil),
+			[]basesession.ArtifactSelection(nil),
 			(*override.InstructionArtifacts)...,
 		)
 		preserveSuppliedCollectionPolicy(
@@ -88,7 +89,7 @@ func resolveSessionInvocationDefaults(
 	}
 	if override.Skills != nil {
 		output.Skills = append(
-			[]ArtifactSelection(nil),
+			[]basesession.ArtifactSelection(nil),
 			(*override.Skills)...,
 		)
 		preserveSuppliedCollectionPolicy(
@@ -98,7 +99,7 @@ func resolveSessionInvocationDefaults(
 	}
 	if override.ActiveSkills != nil {
 		output.ActiveSkills = append(
-			[]ArtifactSelection(nil),
+			[]basesession.ArtifactSelection(nil),
 			(*override.ActiveSkills)...,
 		)
 		preserveSuppliedCollectionPolicy(
@@ -127,31 +128,31 @@ func resolveSessionInvocationDefaults(
 		case SessionDefaultFieldWorkspace:
 			output.Workspace = nil
 		case SessionDefaultFieldWorkspaceOverrides:
-			output.WorkspaceOverrides = WorkspaceSelectionOverrides{}
+			output.WorkspaceOverrides = basesession.WorkspaceSelectionOverrides{}
 		case SessionDefaultFieldSystemInstructions:
 			output.SystemInstructions = nil
-			output.CollectionPolicies.SystemInstructions.Mode = CollectionOverrideReplace
+			output.CollectionPolicies.SystemInstructions.Mode = basesession.CollectionOverrideReplace
 		case SessionDefaultFieldInstructionArtifacts:
 			output.InstructionArtifacts = nil
-			output.CollectionPolicies.InstructionArtifacts.Mode = CollectionOverrideReplace
+			output.CollectionPolicies.InstructionArtifacts.Mode = basesession.CollectionOverrideReplace
 		case SessionDefaultFieldTemperature:
 			output.Temperature = nil
 		case SessionDefaultFieldMetadata:
 			output.Metadata = nil
 		case SessionDefaultFieldHistory:
-			output.History = HistorySelection{}
+			output.History = basesession.HistorySelection{}
 		case SessionDefaultFieldToolSelections:
 			output.ToolSelections = nil
-			output.CollectionPolicies.ToolSelections.Mode = CollectionOverrideReplace
+			output.CollectionPolicies.ToolSelections.Mode = basesession.CollectionOverrideReplace
 		case SessionDefaultFieldSkills:
 			output.Skills = nil
-			output.CollectionPolicies.Skills.Mode = CollectionOverrideReplace
+			output.CollectionPolicies.Skills.Mode = basesession.CollectionOverrideReplace
 		case SessionDefaultFieldActiveSkills:
 			output.ActiveSkills = nil
-			output.CollectionPolicies.ActiveSkills.Mode = CollectionOverrideReplace
+			output.CollectionPolicies.ActiveSkills.Mode = basesession.CollectionOverrideReplace
 		case SessionDefaultFieldMCP:
 			output.MCP = nil
-			output.CollectionPolicies.MCP.Mode = CollectionOverrideReplace
+			output.CollectionPolicies.MCP.Mode = basesession.CollectionOverrideReplace
 		default:
 			return SessionDefaults{}, errors.New(
 				"session invocation default clear field is invalid",
@@ -175,7 +176,7 @@ func resolveSessionInvocationDefaults(
 // backward-compatible default. This preserves explicit empty replacement,
 // additive collection intent, removals, and inheritance intent separately.
 func preserveSuppliedCollectionPolicy(
-	policy *CollectionPolicy,
+	policy *basesession.CollectionPolicy,
 	policiesSupplied bool,
 ) {
 	if policy == nil {
@@ -183,24 +184,24 @@ func preserveSuppliedCollectionPolicy(
 	}
 	if !policiesSupplied ||
 		(policy.Mode == "" && len(policy.Removed) == 0) {
-		policy.Mode = CollectionOverrideReplace
+		policy.Mode = basesession.CollectionOverrideReplace
 	}
 }
 
 // EffectiveToolSelections returns the one canonical typed Tool collection.
 func EffectiveToolSelections(
 	defaults SessionDefaults,
-) []ToolSelection {
+) []basesession.ToolSelection {
 	return cloneToolSelections(defaults.ToolSelections)
 }
 
 func cloneToolSelections(
-	values []ToolSelection,
-) []ToolSelection {
+	values []basesession.ToolSelection,
+) []basesession.ToolSelection {
 	if len(values) == 0 {
 		return nil
 	}
-	output := make([]ToolSelection, len(values))
+	output := make([]basesession.ToolSelection, len(values))
 	for index := range values {
 		output[index] = CloneToolSelection(values[index])
 	}
@@ -208,8 +209,8 @@ func cloneToolSelections(
 }
 
 func CloneToolSelection(
-	value ToolSelection,
-) ToolSelection {
+	value basesession.ToolSelection,
+) basesession.ToolSelection {
 	output := value
 	output.UserArguments = value.UserArguments.Clone()
 	if value.AutoExecute != nil {
@@ -220,8 +221,8 @@ func CloneToolSelection(
 }
 
 func cloneSessionDefaultSelection(
-	value *ArtifactSelection,
-) *ArtifactSelection {
+	value *basesession.ArtifactSelection,
+) *basesession.ArtifactSelection {
 	if value == nil {
 		return nil
 	}
@@ -240,8 +241,8 @@ func cloneInvocationDefaults(
 }
 
 func cloneSessionCollectionPolicies(
-	value SessionCollectionPolicies,
-) SessionCollectionPolicies {
+	value basesession.SessionCollectionPolicies,
+) basesession.SessionCollectionPolicies {
 	output := value
 	output.SystemInstructions.Removed = append(
 		[]string(nil),

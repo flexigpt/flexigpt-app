@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workbinding"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
@@ -189,10 +190,10 @@ func (b *Binder) ReadAppResource(
 func (b *Binder) ValidateAppContext(
 	ctx context.Context,
 	request workflowsessionRuntime.AppContextStagingRequest,
-) (workflowsessionRuntime.AppContextUpdate, error) {
+) (basesession.AppContextUpdate, error) {
 	executor, found := b.Base.(workflowsessionRuntime.AppExecutor)
 	if !found || executor == nil {
-		return workflowsessionRuntime.AppContextUpdate{}, errors.New(
+		return basesession.AppContextUpdate{}, errors.New(
 			"session v3 app runtime is unavailable",
 		)
 	}

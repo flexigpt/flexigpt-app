@@ -3,6 +3,7 @@ package workflowsessionruntime
 import (
 	"errors"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
@@ -10,7 +11,7 @@ import (
 func enrichDurableLLMDispatchPlan(
 	output *workflowsessionRuntime.ModelDispatchPlan,
 	plan llmExecutionPlan,
-	model workflowsessionRuntime.ArtifactPin,
+	model basesession.ArtifactPin,
 ) error {
 	if output == nil {
 		return errors.New("model dispatch plan is unavailable")
@@ -20,7 +21,7 @@ func enrichDurableLLMDispatchPlan(
 	for index := range output.Tools {
 		output.Tools[index].ProviderManaged =
 			output.Tools[index].Call.Binding.Kind ==
-				workflowsessionRuntime.ToolBindingKindProvider
+				basesession.ToolBindingKindProvider
 	}
 
 	if len(output.MCP) != len(plan.defaults.MCP) {
@@ -47,8 +48,8 @@ func enrichDurableLLMDispatchPlan(
 }
 
 func mcpDispatchPlan(
-	pin workflowsessionRuntime.ArtifactPin,
-	selection workflowsessionRuntime.MCPServerSelection,
+	pin basesession.ArtifactPin,
+	selection basesession.MCPServerSelection,
 	discoveryDigest string,
 ) workflowsessionRuntime.MCPDispatchPlan {
 	output := workflowsessionRuntime.MCPDispatchPlan{

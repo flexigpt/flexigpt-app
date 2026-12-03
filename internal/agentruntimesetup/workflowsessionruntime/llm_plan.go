@@ -7,18 +7,19 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/contributionruntime"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 type llmExecutionPlan struct {
-	model                         *workflowsessionRuntime.ArtifactSelection
+	model                         *basesession.ArtifactSelection
 	defaults                      workflowsessionRuntime.SessionDefaults
-	systemInstructions            []workflowsessionRuntime.Instruction
+	systemInstructions            []basesession.Instruction
 	texts                         []workflowsessionRuntime.TextDispatchPlan
 	context                       []string
-	artifacts                     []workflowsessionRuntime.ArtifactPin
+	artifacts                     []basesession.ArtifactPin
 	activities                    []workflowsessionRuntime.Activity
 	agentModelIncludeSystemPrompt *bool
 	preparedMCP                   map[string]workflowsessionRuntime.WorkflowPreparedMCP
@@ -37,14 +38,14 @@ func (p *llmExecutionPlan) setPreparedMCP(
 }
 
 func (p *llmExecutionPlan) applySpecificInstructionPolicy(
-	policy workflowsessionRuntime.CollectionPolicy,
+	policy basesession.CollectionPolicy,
 ) {
 	removed := removedCollectionKeys(policy)
 	filtered := p.systemInstructions[:0]
 	for _, instruction := range p.systemInstructions {
-		if collectionMode(policy) == workflowsessionRuntime.CollectionOverrideReplace &&
-			(instruction.Owner == workflowsessionRuntime.ConfigurationOwnerAgent ||
-				instruction.Owner == workflowsessionRuntime.ConfigurationOwnerWorkspace) {
+		if collectionMode(policy) == basesession.CollectionOverrideReplace &&
+			(instruction.Owner == basesession.ConfigurationOwnerAgent ||
+				instruction.Owner == basesession.ConfigurationOwnerWorkspace) {
 			continue
 		}
 		if _, removedValue := removed[instruction.SourceKey]; removedValue {
@@ -89,7 +90,7 @@ func (b *Binder) prepareLLMPlan(
 
 	plan := llmExecutionPlan{defaults: defaults}
 	workflowInstructions := append(
-		[]workflowsessionRuntime.Instruction(nil),
+		[]basesession.Instruction(nil),
 		payload.SystemInstructions...,
 	)
 
@@ -128,7 +129,7 @@ func (b *Binder) prepareLLMPlan(
 				Workspace:          cloneLLMArtifactSelection(defaults.Workspace),
 				WorkspaceOverrides: defaults.WorkspaceOverrides,
 				Defaults:           &specificCollections,
-				SpecificOwner:      workflowsessionRuntime.ConfigurationOwnerSession,
+				SpecificOwner:      basesession.ConfigurationOwnerSession,
 			},
 		)
 		if prepareErr != nil {
@@ -148,7 +149,7 @@ func (b *Binder) prepareLLMPlan(
 		specificCollections.CollectionPolicies.SystemInstructions,
 	)
 	for _, instruction := range inlineInstructions {
-		instruction.Owner = workflowsessionRuntime.ConfigurationOwnerSession
+		instruction.Owner = basesession.ConfigurationOwnerSession
 		instruction.SourceKey = instructionKey(instruction)
 		plan.addInstruction(instruction)
 	}
@@ -165,7 +166,7 @@ func (b *Binder) prepareLLMPlan(
 	}
 	plan.defaults.Model = cloneLLMArtifactSelection(plan.model)
 
-	var pins []workflowsessionRuntime.ArtifactPin
+	var pins []basesession.ArtifactPin
 
 	plan.defaults.InstructionArtifacts, pins, err = b.pinSelections(
 		ctx,
@@ -275,7 +276,7 @@ func (b *Binder) prepareLLMPlan(
 		}
 		contextValues, contextErr := b.mcpTools.Context(
 			ctx,
-			[]workflowsessionRuntime.MCPServerSelection{selection},
+			[]basesession.MCPServerSelection{selection},
 		)
 		if contextErr != nil {
 			return llmExecutionPlan{}, contextErr
@@ -301,7 +302,7 @@ func (b *Binder) prepareLLMPlan(
 	)
 
 	plan.defaults.SystemInstructions = append(
-		[]workflowsessionRuntime.Instruction(nil),
+		[]basesession.Instruction(nil),
 		plan.systemInstructions...,
 	)
 	return plan, nil
@@ -314,8 +315,8 @@ type preparedLLMTextContribution struct {
 
 func (b *Binder) prepareLLMTextContribution(
 	ctx context.Context,
-	selection workflowsessionRuntime.ArtifactSelection,
-	pin workflowsessionRuntime.ArtifactPin,
+	selection basesession.ArtifactSelection,
+	pin basesession.ArtifactPin,
 ) (preparedLLMTextContribution, error) {
 	if b.deps.Texts == nil {
 		return preparedLLMTextContribution{}, errors.New(
@@ -391,13 +392,13 @@ func (b *Binder) applyInstructionArtifacts(
 		}
 
 		plan.addText(contribution.Dispatch)
-		plan.addInstruction(workflowsessionRuntime.Instruction{
+		plan.addInstruction(basesession.Instruction{
 			ID: "session-text:" +
 				selection.RootID + ":" +
 				selection.ArtifactID,
 			Label:     contribution.Label,
 			Content:   contribution.Dispatch.Content,
-			Owner:     workflowsessionRuntime.ConfigurationOwnerSession,
+			Owner:     basesession.ConfigurationOwnerSession,
 			SourceKey: selectionKey(selection),
 		})
 	}
@@ -406,19 +407,19 @@ func (b *Binder) applyInstructionArtifacts(
 
 func (b *Binder) pinSelections(
 	ctx context.Context,
-	selections []workflowsessionRuntime.ArtifactSelection,
-) (outs []workflowsessionRuntime.ArtifactSelection, pins []workflowsessionRuntime.ArtifactPin, err error) {
+	selections []basesession.ArtifactSelection,
+) (outs []basesession.ArtifactSelection, pins []basesession.ArtifactPin, err error) {
 	if len(selections) == 0 {
 		return nil, nil, nil
 	}
 
 	output := make(
-		[]workflowsessionRuntime.ArtifactSelection,
+		[]basesession.ArtifactSelection,
 		0,
 		len(selections),
 	)
 	pins = make(
-		[]workflowsessionRuntime.ArtifactPin,
+		[]basesession.ArtifactPin,
 		0,
 		len(selections),
 	)
@@ -438,19 +439,19 @@ func (b *Binder) pinSelections(
 
 func (b *Binder) pinToolSelections(
 	ctx context.Context,
-	selections []workflowsessionRuntime.ToolSelection,
-) (tools []workflowsessionRuntime.ToolSelection, pins []workflowsessionRuntime.ArtifactPin, err error) {
+	selections []basesession.ToolSelection,
+) (tools []basesession.ToolSelection, pins []basesession.ArtifactPin, err error) {
 	if len(selections) == 0 {
 		return nil, nil, nil
 	}
 
 	output := make(
-		[]workflowsessionRuntime.ToolSelection,
+		[]basesession.ToolSelection,
 		0,
 		len(selections),
 	)
 	pins = make(
-		[]workflowsessionRuntime.ArtifactPin,
+		[]basesession.ArtifactPin,
 		0,
 		len(selections),
 	)
@@ -468,7 +469,7 @@ func (b *Binder) pinToolSelections(
 			return nil, nil, errors.New("tool selection is duplicated")
 		}
 		seen[key] = struct{}{}
-		output = append(output, workflowsessionRuntime.ToolSelection{
+		output = append(output, basesession.ToolSelection{
 			Artifact:      pin.Selection(),
 			UserArguments: selection.UserArguments.Clone(),
 			AutoExecute:   cloneBool(selection.AutoExecute),
@@ -481,19 +482,19 @@ func (b *Binder) pinToolSelections(
 func (b *Binder) pinMCPSelections(
 	ctx context.Context,
 	preparedMCP map[string]workflowsessionRuntime.WorkflowPreparedMCP,
-	selections []workflowsessionRuntime.MCPServerSelection,
-) (mcps []workflowsessionRuntime.MCPServerSelection, pins []workflowsessionRuntime.ArtifactPin, err error) {
+	selections []basesession.MCPServerSelection,
+) (mcps []basesession.MCPServerSelection, pins []basesession.ArtifactPin, err error) {
 	if len(selections) == 0 {
 		return nil, nil, nil
 	}
 
 	output := make(
-		[]workflowsessionRuntime.MCPServerSelection,
+		[]basesession.MCPServerSelection,
 		0,
 		len(selections),
 	)
 	pins = make(
-		[]workflowsessionRuntime.ArtifactPin,
+		[]basesession.ArtifactPin,
 		0,
 		len(selections),
 	)
@@ -520,13 +521,13 @@ func (b *Binder) pinMCPSelections(
 
 func (b *Binder) pinSelection(
 	ctx context.Context,
-	selection workflowsessionRuntime.ArtifactSelection,
-) (workflowsessionRuntime.ArtifactPin, error) {
+	selection basesession.ArtifactSelection,
+) (basesession.ArtifactPin, error) {
 	return contributionruntime.PinArtifactSelection(ctx, b.deps.Artifacts, selection)
 }
 
 func (p *llmExecutionPlan) addArtifact(
-	pin workflowsessionRuntime.ArtifactPin,
+	pin basesession.ArtifactPin,
 ) error {
 	for _, current := range p.artifacts {
 		if current.RootID != pin.RootID ||
@@ -545,10 +546,10 @@ func (p *llmExecutionPlan) addArtifact(
 }
 
 func (p *llmExecutionPlan) addInstruction(
-	instruction workflowsessionRuntime.Instruction,
+	instruction basesession.Instruction,
 ) {
 	if instruction.Owner == "" {
-		instruction.Owner = workflowsessionRuntime.ConfigurationOwnerSession
+		instruction.Owner = basesession.ConfigurationOwnerSession
 	}
 	instruction.SourceKey = firstText(instruction.SourceKey, instructionKey(instruction))
 	instruction.Content = strings.TrimSpace(instruction.Content)
@@ -626,8 +627,8 @@ func (p *llmExecutionPlan) systemPrompt() string {
 }
 
 func cloneLLMArtifactSelection(
-	value *workflowsessionRuntime.ArtifactSelection,
-) *workflowsessionRuntime.ArtifactSelection {
+	value *basesession.ArtifactSelection,
+) *basesession.ArtifactSelection {
 	if value == nil {
 		return nil
 	}
@@ -636,9 +637,9 @@ func cloneLLMArtifactSelection(
 }
 
 func appendUniqueLLMSelection(
-	values []workflowsessionRuntime.ArtifactSelection,
-	value workflowsessionRuntime.ArtifactSelection,
-) []workflowsessionRuntime.ArtifactSelection {
+	values []basesession.ArtifactSelection,
+	value basesession.ArtifactSelection,
+) []basesession.ArtifactSelection {
 	for index := range values {
 		if values[index].RootID != value.RootID ||
 			values[index].ArtifactID != value.ArtifactID {
@@ -651,9 +652,9 @@ func appendUniqueLLMSelection(
 }
 
 func appendUniqueLLMToolSelection(
-	values []workflowsessionRuntime.ToolSelection,
-	value workflowsessionRuntime.ToolSelection,
-) []workflowsessionRuntime.ToolSelection {
+	values []basesession.ToolSelection,
+	value basesession.ToolSelection,
+) []basesession.ToolSelection {
 	for index := range values {
 		current := values[index]
 		if current.Artifact.RootID != value.Artifact.RootID ||
@@ -670,9 +671,9 @@ func appendUniqueLLMToolSelection(
 }
 
 func appendUniqueMCPSelection(
-	values []workflowsessionRuntime.MCPServerSelection,
-	value workflowsessionRuntime.MCPServerSelection,
-) []workflowsessionRuntime.MCPServerSelection {
+	values []basesession.MCPServerSelection,
+	value basesession.MCPServerSelection,
+) []basesession.MCPServerSelection {
 	for index := range values {
 		if values[index].Server.RootID != value.Server.RootID ||
 			values[index].Server.ArtifactID != value.Server.ArtifactID {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
 	mcpServer "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/server"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
@@ -29,7 +30,7 @@ func NewWorkflowTargetPreparer(
 
 func (p *WorkflowTargetPreparer) PrepareWorkflowMCPTool(
 	ctx context.Context,
-	server workflowsessionRuntime.ArtifactPin,
+	server basesession.ArtifactPin,
 	toolName string,
 ) (workflowsessionRuntime.WorkflowMCP, error) {
 	if p == nil || p.runtime == nil {
@@ -44,9 +45,9 @@ func (p *WorkflowTargetPreparer) PrepareWorkflowMCPTool(
 // prompt context, and provider Tool choices for Workflow Model and Agent plans.
 func (p *WorkflowTargetPreparer) PrepareWorkflowMCPContribution(
 	ctx context.Context,
-	server workflowsessionRuntime.ArtifactPin,
-	selection workflowsessionRuntime.MCPServerSelection,
-	owner workflowsessionRuntime.ConfigurationOwner,
+	server basesession.ArtifactPin,
+	selection basesession.MCPServerSelection,
+	owner basesession.ConfigurationOwner,
 ) (workflowsessionRuntime.WorkflowPreparedMCP, error) {
 	if p == nil || p.runtime == nil {
 		return workflowsessionRuntime.WorkflowPreparedMCP{}, errors.New(
@@ -59,7 +60,7 @@ func (p *WorkflowTargetPreparer) PrepareWorkflowMCPContribution(
 func prepareWorkflowMCPTool(
 	ctx context.Context,
 	runtime *mcpConnection.MCPRuntimeManager,
-	server workflowsessionRuntime.ArtifactPin,
+	server basesession.ArtifactPin,
 	toolName string,
 ) (workflowsessionRuntime.WorkflowMCP, error) {
 	if runtime == nil {
@@ -138,9 +139,9 @@ func prepareWorkflowMCPTool(
 func prepareMCPContribution(
 	ctx context.Context,
 	runtime *mcpConnection.MCPRuntimeManager,
-	server workflowsessionRuntime.ArtifactPin,
-	selection workflowsessionRuntime.MCPServerSelection,
-	owner workflowsessionRuntime.ConfigurationOwner,
+	server basesession.ArtifactPin,
+	selection basesession.MCPServerSelection,
+	owner basesession.ConfigurationOwner,
 ) (workflowsessionRuntime.WorkflowPreparedMCP, error) {
 	if runtime == nil {
 		return workflowsessionRuntime.WorkflowPreparedMCP{}, errors.New(
@@ -178,7 +179,7 @@ func prepareMCPContribution(
 
 	exposure := selection.ToolExposure
 	if exposure == "" {
-		exposure = workflowsessionRuntime.MCPToolExposureAll
+		exposure = basesession.MCPToolExposureAll
 	}
 	normalizedSelection := selection
 	normalizedSelection.ToolExposure = exposure
@@ -220,12 +221,12 @@ func prepareMCPContribution(
 		})
 	}
 
-	templates := make([]workflowsessionRuntime.MCPResourceTemplateSelection, len(selection.ResourceTemplates))
+	templates := make([]basesession.MCPResourceTemplateSelection, len(selection.ResourceTemplates))
 	for index := range selection.ResourceTemplates {
 		templates[index] = selection.ResourceTemplates[index]
 		templates[index].Arguments = maps.Clone(selection.ResourceTemplates[index].Arguments)
 	}
-	prompts := make([]workflowsessionRuntime.MCPPromptSelection, len(selection.Prompts))
+	prompts := make([]basesession.MCPPromptSelection, len(selection.Prompts))
 	for index := range selection.Prompts {
 		prompts[index] = selection.Prompts[index]
 		prompts[index].Arguments = maps.Clone(selection.Prompts[index].Arguments)
@@ -235,8 +236,8 @@ func prepareMCPContribution(
 		Server:                    server,
 		IncludeServerInstructions: selection.IncludeServerInstructions,
 		ToolExposure:              exposure,
-		Tools:                     append([]workflowsessionRuntime.MCPToolSelection(nil), selection.SelectedTools...),
-		Resources:                 append([]workflowsessionRuntime.MCPResourceSelection(nil), selection.Resources...),
+		Tools:                     append([]basesession.MCPToolSelection(nil), selection.SelectedTools...),
+		Resources:                 append([]basesession.MCPResourceSelection(nil), selection.Resources...),
 		ResourceTemplates:         templates,
 		Prompts:                   prompts,
 		Owner:                     owner,

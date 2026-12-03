@@ -28,7 +28,7 @@ type RuntimeDependencies struct {
 	Checkpoints  CheckpointSink
 	Recovery     RecoverySource
 	Events       EventPublisher
-	Attachments  AttachmentAdmission
+	Attachments  basesession.AttachmentAdmission
 	Interpreters []ProgramInterpreter
 	Now          func() time.Time
 	NewID        func() string
@@ -1486,7 +1486,7 @@ func (r *Runtime) admitMessageAttachments(
 	ctx context.Context,
 	owner attachmentRuntime.AttachmentStorageOwner,
 	references []attachmentRuntime.AttachmentReference,
-) ([]Attachment, error) {
+) ([]basesession.Attachment, error) {
 	if len(references) == 0 {
 		return nil, nil
 	}
@@ -1496,7 +1496,7 @@ func (r *Runtime) admitMessageAttachments(
 
 	return r.deps.Attachments.AdmitAttachments(
 		ctx,
-		AttachmentAdmissionRequest{
+		basesession.AttachmentAdmissionRequest{
 			Owner: owner,
 			References: append(
 				[]attachmentRuntime.AttachmentReference(nil),
@@ -1507,10 +1507,10 @@ func (r *Runtime) admitMessageAttachments(
 }
 
 func appendMessageAttachments(
-	persisted []Attachment,
-	admitted []Attachment,
-) []Attachment {
-	output := make([]Attachment, 0, len(persisted)+len(admitted))
+	persisted []basesession.Attachment,
+	admitted []basesession.Attachment,
+) []basesession.Attachment {
+	output := make([]basesession.Attachment, 0, len(persisted)+len(admitted))
 	output = append(output, persisted...)
 	output = append(output, admitted...)
 	if len(output) == 0 {
@@ -3353,7 +3353,7 @@ func workflowMutatingToolObservationIsUncertain(
 		item.Effect.Kind == EffectKindRead ||
 		result.Output == nil ||
 		result.Output.Tool == nil ||
-		result.Output.Tool.Kind == ToolOutputKindSuccess ||
+		result.Output.Tool.Kind == basesession.ToolOutputKindSuccess ||
 		result.EffectState == nil ||
 		*result.EffectState != EffectStateUncertain {
 		return false

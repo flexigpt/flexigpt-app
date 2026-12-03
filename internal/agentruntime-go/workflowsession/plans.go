@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -21,23 +22,23 @@ type WorkflowCallablePort struct {
 }
 
 type ModelDispatchPlan struct {
-	Agent          *AgentDispatchPlan          `json:"agent,omitempty"`
-	Workspace      *WorkspaceDispatchPlan      `json:"workspace,omitempty"`
-	Model          ModelDispatchTarget         `json:"model"`
-	ProviderTools  []ProviderManagedToolChoice `json:"providerTools,omitempty"`
-	ModelOverrides *ModelDefaultsOverride      `json:"modelOverrides,omitempty"`
-	Instructions   []InstructionDispatchPlan   `json:"instructions,omitempty"`
-	Texts          []TextDispatchPlan          `json:"texts,omitempty"`
-	Tools          []ToolDispatchPlan          `json:"tools,omitempty"`
-	Skills         []SkillDispatchPlan         `json:"skills,omitempty"`
-	MCP            []MCPDispatchPlan           `json:"mcp,omitempty"`
-	Attachments    []AttachmentDispatchPlan    `json:"attachments,omitempty"`
-	Messages       []MessageDispatchPlan       `json:"messages,omitempty"`
-	Context        []ContextDispatchPlan       `json:"context,omitempty"`
-	Channels       []ChannelDispatchPlan       `json:"channels,omitempty"`
-	Ports          []PortPlan                  `json:"ports,omitempty"`
-	PortInputs     []PortInput                 `json:"portInputs,omitempty"`
-	History        HistorySelection            `json:"history"`
+	Agent          *AgentDispatchPlan           `json:"agent,omitempty"`
+	Workspace      *WorkspaceDispatchPlan       `json:"workspace,omitempty"`
+	Model          ModelDispatchTarget          `json:"model"`
+	ProviderTools  []ProviderManagedToolChoice  `json:"providerTools,omitempty"`
+	ModelOverrides *ModelDefaultsOverride       `json:"modelOverrides,omitempty"`
+	Instructions   []InstructionDispatchPlan    `json:"instructions,omitempty"`
+	Texts          []TextDispatchPlan           `json:"texts,omitempty"`
+	Tools          []ToolDispatchPlan           `json:"tools,omitempty"`
+	Skills         []SkillDispatchPlan          `json:"skills,omitempty"`
+	MCP            []MCPDispatchPlan            `json:"mcp,omitempty"`
+	Attachments    []AttachmentDispatchPlan     `json:"attachments,omitempty"`
+	Messages       []MessageDispatchPlan        `json:"messages,omitempty"`
+	Context        []ContextDispatchPlan        `json:"context,omitempty"`
+	Channels       []ChannelDispatchPlan        `json:"channels,omitempty"`
+	Ports          []PortPlan                   `json:"ports,omitempty"`
+	PortInputs     []PortInput                  `json:"portInputs,omitempty"`
+	History        basesession.HistorySelection `json:"history"`
 
 	ProviderInputs       []jsonutil.CanonicalValue `json:"providerInputs,omitempty"`
 	FinalSystemPrompt    string                    `json:"finalSystemPrompt,omitempty"`
@@ -46,7 +47,7 @@ type ModelDispatchPlan struct {
 }
 
 type AgentDispatchPlan struct {
-	Artifact                 ArtifactPin               `json:"artifact"`
+	Artifact                 basesession.ArtifactPin   `json:"artifact"`
 	IncludeModelSystemPrompt *bool                     `json:"includeModelSystemPrompt,omitempty"`
 	Model                    *ModelDispatchTarget      `json:"model,omitempty"`
 	Workspace                *WorkspaceDispatchPlan    `json:"workspace,omitempty"`
@@ -58,7 +59,7 @@ type AgentDispatchPlan struct {
 }
 
 type WorkspaceDispatchPlan struct {
-	Artifact     ArtifactPin               `json:"artifact"`
+	Artifact     basesession.ArtifactPin   `json:"artifact"`
 	Instructions []InstructionDispatchPlan `json:"instructions,omitempty"`
 	Texts        []TextDispatchPlan        `json:"texts,omitempty"`
 	Skills       []SkillDispatchPlan       `json:"skills,omitempty"`
@@ -67,22 +68,22 @@ type WorkspaceDispatchPlan struct {
 }
 
 type ModelDispatchTarget struct {
-	Artifact ArtifactPin `json:"artifact"`
+	Artifact basesession.ArtifactPin `json:"artifact"`
 }
 
 type InstructionDispatchPlan struct {
-	ID       string             `json:"id"`
-	Label    string             `json:"label,omitempty"`
-	Content  string             `json:"content"`
-	Owner    ConfigurationOwner `json:"owner,omitempty"`
-	Order    uint64             `json:"order,omitempty"`
-	Artifact *ArtifactPin       `json:"artifact,omitempty"`
+	ID       string                         `json:"id"`
+	Label    string                         `json:"label,omitempty"`
+	Content  string                         `json:"content"`
+	Owner    basesession.ConfigurationOwner `json:"owner,omitempty"`
+	Order    uint64                         `json:"order,omitempty"`
+	Artifact *basesession.ArtifactPin       `json:"artifact,omitempty"`
 }
 
 type TextDispatchPlan struct {
-	Artifact ArtifactPin        `json:"artifact"`
-	Insert   TextDispatchInsert `json:"insert"`
-	Content  string             `json:"content,omitempty"`
+	Artifact basesession.ArtifactPin `json:"artifact"`
+	Insert   TextDispatchInsert      `json:"insert"`
+	Content  string                  `json:"content,omitempty"`
 }
 
 type ToolDispatchPlan struct {
@@ -93,14 +94,14 @@ type ToolDispatchPlan struct {
 }
 
 type SkillDispatchPlan struct {
-	Artifact ArtifactPin `json:"artifact"`
-	Active   bool        `json:"active,omitempty"`
+	Artifact basesession.ArtifactPin `json:"artifact"`
+	Active   bool                    `json:"active,omitempty"`
 }
 
 type MCPDispatchPlan struct {
-	Server                    ArtifactPin                       `json:"server"`
+	Server                    basesession.ArtifactPin           `json:"server"`
 	IncludeServerInstructions bool                              `json:"includeServerInstructions,omitempty"`
-	ToolExposure              MCPToolExposure                   `json:"toolExposure"`
+	ToolExposure              basesession.MCPToolExposure       `json:"toolExposure"`
 	DiscoveryDigest           string                            `json:"discoveryDigest,omitempty"`
 	Tools                     []MCPToolDispatchPlan             `json:"tools,omitempty"`
 	Resources                 []MCPResourceDispatchPlan         `json:"resources,omitempty"`
@@ -109,18 +110,18 @@ type MCPDispatchPlan struct {
 }
 
 type AttachmentDispatchPlan struct {
-	MessageID  string     `json:"messageID,omitempty"`
-	Attachment Attachment `json:"attachment"`
+	MessageID  string                 `json:"messageID,omitempty"`
+	Attachment basesession.Attachment `json:"attachment"`
 }
 
 type MessageDispatchPlan struct {
-	ID          string                  `json:"id,omitempty"`
-	Role        MessageRole             `json:"role"`
-	Text        string                  `json:"text,omitempty"`
-	Attachments []Attachment            `json:"attachments,omitempty"`
-	ToolResults []ToolResultActivity    `json:"toolResults,omitempty"`
-	AppContext  []AppContextUpdate      `json:"appContext,omitempty"`
-	Metadata    jsonutil.CanonicalValue `json:"metadata,omitempty"`
+	ID          string                         `json:"id,omitempty"`
+	Role        basesession.MessageRole        `json:"role"`
+	Text        string                         `json:"text,omitempty"`
+	Attachments []basesession.Attachment       `json:"attachments,omitempty"`
+	ToolResults []ToolResultActivity           `json:"toolResults,omitempty"`
+	AppContext  []basesession.AppContextUpdate `json:"appContext,omitempty"`
+	Metadata    jsonutil.CanonicalValue        `json:"metadata,omitempty"`
 }
 
 type ContextDispatchPlan struct {
@@ -213,9 +214,9 @@ func (p ModelDispatchPlan) Validate() error {
 			return fmt.Errorf("model dispatch plan mcp server: %w", err)
 		}
 		switch value.ToolExposure {
-		case MCPToolExposureNone,
-			MCPToolExposureAll,
-			MCPToolExposureSelected:
+		case basesession.MCPToolExposureNone,
+			basesession.MCPToolExposureAll,
+			basesession.MCPToolExposureSelected:
 		default:
 			return errors.New("model dispatch plan has an invalid mcp exposure")
 		}
@@ -229,10 +230,10 @@ func (p ModelDispatchPlan) Validate() error {
 
 	for _, value := range p.Messages {
 		switch value.Role {
-		case MessageRoleSystem,
-			MessageRoleDeveloper,
-			MessageRoleUser,
-			MessageRoleAssistant:
+		case basesession.MessageRoleSystem,
+			basesession.MessageRoleDeveloper,
+			basesession.MessageRoleUser,
+			basesession.MessageRoleAssistant:
 		default:
 			return errors.New("model dispatch plan message has an invalid role")
 		}

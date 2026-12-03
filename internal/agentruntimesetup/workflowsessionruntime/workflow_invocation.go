@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
@@ -32,7 +33,7 @@ func (b *Binder) applyPreparedContributionPlan(
 	}
 
 	modelSelectedFromPreparedPlan := false
-	modelOwner := workflowsessionRuntime.ConfigurationOwner("")
+	modelOwner := basesession.ConfigurationOwner("")
 	if value.Model != nil {
 		selection := value.Model.Selection()
 		if plan.model == nil {
@@ -69,7 +70,7 @@ func (b *Binder) applyPreparedContributionPlan(
 		}
 	}
 	if modelSelectedFromPreparedPlan &&
-		modelOwner == workflowsessionRuntime.ConfigurationOwnerAgent {
+		modelOwner == basesession.ConfigurationOwnerAgent {
 		plan.agentModelIncludeSystemPrompt = cloneBool(value.IncludeModelSystemPrompt)
 	}
 
@@ -132,11 +133,11 @@ func (b *Binder) applyPreparedContributionPlan(
 			}
 			appliedWorkspacePrompt = true
 			if strings.TrimSpace(value.WorkspacePrompt.Instructions) != "" {
-				plan.addInstruction(workflowsessionRuntime.Instruction{
+				plan.addInstruction(basesession.Instruction{
 					ID: preparedWorkspaceInstrPrefix + value.Workspace.RootID + preparedIDSeparator +
 						value.Workspace.ArtifactID + preparedWorkspaceInstrSuffix,
 					Content:   value.WorkspacePrompt.Instructions,
-					Owner:     workflowsessionRuntime.ConfigurationOwnerWorkspace,
+					Owner:     basesession.ConfigurationOwnerWorkspace,
 					SourceKey: order.Key,
 				})
 			}
@@ -163,11 +164,11 @@ func (b *Binder) applyPreparedContributionPlan(
 			workspacePromptOwnsInstructions :=
 				value.WorkspacePromptPrepared &&
 					prepared.Owner ==
-						workflowsessionRuntime.ConfigurationOwnerWorkspace
+						basesession.ConfigurationOwnerWorkspace
 			if prepared.Insert ==
 				workflowsessionRuntime.TextDispatchInsertInstructions &&
 				!workspacePromptOwnsInstructions {
-				plan.addInstruction(workflowsessionRuntime.Instruction{
+				plan.addInstruction(basesession.Instruction{
 					ID: preparedTextInstrPrefix + prepared.Artifact.RootID + preparedIDSeparator +
 						prepared.Artifact.ArtifactID,
 					Label:     prepared.Label,
@@ -188,7 +189,7 @@ func (b *Binder) applyPreparedContributionPlan(
 			selection := prepared.Artifact.Selection()
 			plan.defaults.ToolSelections = appendUniqueLLMToolSelection(
 				plan.defaults.ToolSelections,
-				workflowsessionRuntime.ToolSelection{
+				basesession.ToolSelection{
 					Artifact:      selection,
 					UserArguments: prepared.UserArguments.Clone(),
 					AutoExecute:   cloneBool(prepared.AutoExecute),
@@ -210,7 +211,7 @@ func (b *Binder) applyPreparedContributionPlan(
 						"prepared instruction skill has no captured instruction content",
 					)
 				}
-				plan.addInstruction(workflowsessionRuntime.Instruction{
+				plan.addInstruction(basesession.Instruction{
 					ID: preparedSkillInstrPrefix + prepared.Artifact.RootID + preparedIDSeparator +
 						prepared.Artifact.ArtifactID,
 					Label:     prepared.Artifact.ArtifactID,
@@ -248,7 +249,7 @@ func (b *Binder) applyPreparedContributionPlan(
 			}
 			plan.defaults.MCP = appendUniqueMCPSelection(
 				plan.defaults.MCP,
-				workflowsessionRuntime.MCPServerSelection{
+				basesession.MCPServerSelection{
 					Server:                    prepared.Server.Selection(),
 					IncludeServerInstructions: prepared.IncludeServerInstructions,
 					ToolExposure:              prepared.ToolExposure,

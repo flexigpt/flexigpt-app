@@ -189,16 +189,16 @@ func (b *Binder) bindLLM(
 	}
 
 	artifacts := append(
-		[]workflowsessionRuntime.ArtifactPin(nil),
+		[]basesession.ArtifactPin(nil),
 		plan.artifacts...,
 	)
-	modelPin := workflowsessionRuntime.ArtifactPin{
+	modelPin := basesession.ArtifactPin{
 		RootID:     modelUse.RootID,
 		ArtifactID: modelUse.ArtifactID,
 		Revision:   modelUse.Revision,
 		Digest:     modelUse.Digest,
 	}
-	seen := make(map[string]workflowsessionRuntime.ArtifactPin, len(artifacts)+1)
+	seen := make(map[string]basesession.ArtifactPin, len(artifacts)+1)
 	for _, artifact := range artifacts {
 		key := selectionKey(artifact.Selection())
 		seen[key] = artifact
@@ -437,7 +437,7 @@ func unresolvedProviderToolCall(
 		Type:           call.Type,
 		Arguments:      arguments,
 		Binding: workflowsessionRuntime.ToolBinding{
-			Kind:       workflowsessionRuntime.ToolBindingKindUnresolved,
+			Kind:       basesession.ToolBindingKindUnresolved,
 			Unresolved: &workflowsessionRuntime.UnresolvedToolBinding{Reason: reason},
 		},
 		Source: basesession.ToolCallSourceModel,

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
@@ -36,7 +37,7 @@ const (
 type InstructionSkillRenderer interface {
 	Instruction(
 		ctx context.Context,
-		selection workflowsessionRuntime.ArtifactSelection,
+		selection basesession.ArtifactSelection,
 	) (string, error)
 }
 
@@ -46,9 +47,9 @@ type InstructionSkillRenderer interface {
 type MCPContributionPreparer interface {
 	PrepareWorkflowMCPContribution(
 		ctx context.Context,
-		server workflowsessionRuntime.ArtifactPin,
-		selection workflowsessionRuntime.MCPServerSelection,
-		owner workflowsessionRuntime.ConfigurationOwner,
+		server basesession.ArtifactPin,
+		selection basesession.MCPServerSelection,
+		owner basesession.ConfigurationOwner,
 	) (workflowsessionRuntime.WorkflowPreparedMCP, error)
 }
 
@@ -71,13 +72,13 @@ func WithMCPContributionPreparer(preparer MCPContributionPreparer) Option {
 }
 
 type Request struct {
-	Model              *workflowsessionRuntime.ArtifactSelection
-	Agent              *workflowsessionRuntime.ArtifactSelection
-	Workspace          *workflowsessionRuntime.ArtifactSelection
-	WorkspaceOverrides workflowsessionRuntime.WorkspaceSelectionOverrides
+	Model              *basesession.ArtifactSelection
+	Agent              *basesession.ArtifactSelection
+	Workspace          *basesession.ArtifactSelection
+	WorkspaceOverrides basesession.WorkspaceSelectionOverrides
 	Defaults           *workflowsessionRuntime.SessionDefaults
 	DefaultsOverride   *workflowsessionRuntime.SessionDefaultsOverride
-	SpecificOwner      workflowsessionRuntime.ConfigurationOwner
+	SpecificOwner      basesession.ConfigurationOwner
 }
 
 type Preparer struct {
@@ -124,7 +125,7 @@ func (p *Preparer) SetDefaultMCPPreparer(preparer MCPContributionPreparer) {
 }
 
 func ArtifactRefForSelection(
-	selection workflowsessionRuntime.ArtifactSelection,
+	selection basesession.ArtifactSelection,
 ) artifactModel.ArtifactRef {
 	return artifactModel.ArtifactRef{
 		RootID:     rootModel.RootID(selection.RootID),
@@ -133,7 +134,7 @@ func ArtifactRefForSelection(
 }
 
 func ArtifactRefForPin(
-	pin workflowsessionRuntime.ArtifactPin,
+	pin basesession.ArtifactPin,
 ) artifactModel.ArtifactRef {
 	return artifactModel.ArtifactRef{
 		RootID:     rootModel.RootID(pin.RootID),
@@ -145,29 +146,29 @@ func PinArtifactRef(
 	ctx context.Context,
 	artifacts artifact.API,
 	ref artifactModel.ArtifactRef,
-) (workflowsessionRuntime.ArtifactPin, error) {
+) (basesession.ArtifactPin, error) {
 	if artifacts == nil {
-		return workflowsessionRuntime.ArtifactPin{}, errors.New(
+		return basesession.ArtifactPin{}, errors.New(
 			"artifact store reader is unavailable",
 		)
 	}
 	if err := ref.Validate(); err != nil {
-		return workflowsessionRuntime.ArtifactPin{}, err
+		return basesession.ArtifactPin{}, err
 	}
 	values, err := artifacts.GetMany(ctx, []artifactModel.ArtifactRef{ref})
 	if err != nil {
-		return workflowsessionRuntime.ArtifactPin{}, err
+		return basesession.ArtifactPin{}, err
 	}
 	if len(values) != 1 || values[0].Ref() != ref ||
 		values[0].ResolvedDefinition == nil ||
 		strings.TrimSpace(string(*values[0].ResolvedDefinition)) == "" ||
 		values[0].State != artifactModel.StateAvailable ||
 		!values[0].Enabled {
-		return workflowsessionRuntime.ArtifactPin{}, errors.New(
+		return basesession.ArtifactPin{}, errors.New(
 			"selected artifact is unavailable",
 		)
 	}
-	return workflowsessionRuntime.ArtifactPin{
+	return basesession.ArtifactPin{
 		RootID:     string(values[0].RootID),
 		ArtifactID: string(values[0].ID),
 		Revision:   values[0].Revision,
@@ -178,21 +179,21 @@ func PinArtifactRef(
 func PinArtifactSelection(
 	ctx context.Context,
 	artifacts artifact.API,
-	selection workflowsessionRuntime.ArtifactSelection,
-) (workflowsessionRuntime.ArtifactPin, error) {
+	selection basesession.ArtifactSelection,
+) (basesession.ArtifactPin, error) {
 	pin, err := PinArtifactRef(ctx, artifacts, ArtifactRefForSelection(selection))
 	if err != nil {
-		return workflowsessionRuntime.ArtifactPin{}, err
+		return basesession.ArtifactPin{}, err
 	}
 	if selection.ExpectedRevision != 0 &&
 		selection.ExpectedRevision != pin.Revision {
-		return workflowsessionRuntime.ArtifactPin{}, errors.New(
+		return basesession.ArtifactPin{}, errors.New(
 			"selected artifact revision changed",
 		)
 	}
 	if selection.ExpectedDigest != "" &&
 		selection.ExpectedDigest != pin.Digest {
-		return workflowsessionRuntime.ArtifactPin{}, errors.New(
+		return basesession.ArtifactPin{}, errors.New(
 			"selected artifact definition changed",
 		)
 	}
@@ -202,7 +203,7 @@ func PinArtifactSelection(
 func VerifyArtifactPin(
 	ctx context.Context,
 	artifacts artifact.API,
-	pin workflowsessionRuntime.ArtifactPin,
+	pin basesession.ArtifactPin,
 ) error {
 	current, err := PinArtifactRef(ctx, artifacts, ArtifactRefForPin(pin))
 	if err != nil {
@@ -231,13 +232,13 @@ func (p *Preparer) Prepare(
 	specificOwner := request.SpecificOwner
 	if specificOwner == "" {
 		if request.DefaultsOverride != nil && request.Defaults == nil {
-			specificOwner = workflowsessionRuntime.ConfigurationOwnerInvocation
+			specificOwner = basesession.ConfigurationOwnerInvocation
 		} else {
-			specificOwner = workflowsessionRuntime.ConfigurationOwnerSession
+			specificOwner = basesession.ConfigurationOwnerSession
 		}
 	}
 	specificMCPByKey := make(
-		map[string]workflowsessionRuntime.MCPServerSelection,
+		map[string]basesession.MCPServerSelection,
 		len(specific.MCP),
 	)
 	handledSpecificMCP := make(map[string]struct{}, len(specific.MCP))
@@ -252,7 +253,7 @@ func (p *Preparer) Prepare(
 		}
 		normalized := jsonutil.CloneJSONInValue(item)
 		if normalized.ToolExposure == "" {
-			normalized.ToolExposure = workflowsessionRuntime.MCPToolExposureAll
+			normalized.ToolExposure = basesession.MCPToolExposureAll
 		}
 		specificMCPByKey[contributionSelectionKey(normalized.Server)] = normalized
 	}
@@ -282,11 +283,11 @@ func (p *Preparer) Prepare(
 				workflowsessionRuntime.PreparedContributionKindModel,
 				modelPin,
 			),
-			workflowsessionRuntime.ConfigurationOwnerModel,
+			basesession.ConfigurationOwnerModel,
 		)
 	}
 
-	var inheritedWorkspace *workflowsessionRuntime.ArtifactSelection
+	var inheritedWorkspace *basesession.ArtifactSelection
 	allowInheritedWorkspace := !workspaceCleared &&
 		request.Workspace == nil &&
 		specific.Workspace == nil
@@ -307,7 +308,7 @@ func (p *Preparer) Prepare(
 		inheritedWorkspace = workspace
 	}
 
-	var workspace *workflowsessionRuntime.ArtifactSelection
+	var workspace *basesession.ArtifactSelection
 	switch {
 	case specific.Workspace != nil:
 		ws := *specific.Workspace
@@ -351,11 +352,11 @@ func (p *Preparer) Prepare(
 	}
 
 	if output.Agent != nil {
-		output.OwnerProvenance = workflowsessionRuntime.ConfigurationOwnerAgent
+		output.OwnerProvenance = basesession.ConfigurationOwnerAgent
 	} else if output.Workspace != nil {
-		output.OwnerProvenance = workflowsessionRuntime.ConfigurationOwnerWorkspace
+		output.OwnerProvenance = basesession.ConfigurationOwnerWorkspace
 	} else if output.Model != nil {
-		output.OwnerProvenance = workflowsessionRuntime.ConfigurationOwnerModel
+		output.OwnerProvenance = basesession.ConfigurationOwnerModel
 	}
 	if err := output.Validate(); err != nil {
 		return workflowsessionRuntime.PreparedContributionPlan{}, err
@@ -366,13 +367,13 @@ func (p *Preparer) Prepare(
 func (p *Preparer) prepareAgent(
 	ctx context.Context,
 	output *workflowsessionRuntime.PreparedContributionPlan,
-	selection workflowsessionRuntime.ArtifactSelection,
-	policies workflowsessionRuntime.SessionCollectionPolicies,
-	specificMCPByKey map[string]workflowsessionRuntime.MCPServerSelection,
+	selection basesession.ArtifactSelection,
+	policies basesession.SessionCollectionPolicies,
+	specificMCPByKey map[string]basesession.MCPServerSelection,
 	handledSpecificMCP map[string]struct{},
-	specificOwner workflowsessionRuntime.ConfigurationOwner,
+	specificOwner basesession.ConfigurationOwner,
 	allowInheritedWorkspace bool,
-) (*workflowsessionRuntime.ArtifactSelection, error) {
+) (*basesession.ArtifactSelection, error) {
 	pin, err := p.pinSelection(ctx, selection)
 	if err != nil {
 		return nil, err
@@ -396,10 +397,10 @@ func (p *Preparer) prepareAgent(
 			workflowsessionRuntime.PreparedContributionKindAgent,
 			pin,
 		),
-		workflowsessionRuntime.ConfigurationOwnerAgent,
+		basesession.ConfigurationOwnerAgent,
 	)
 
-	var workspace *workflowsessionRuntime.ArtifactSelection
+	var workspace *basesession.ArtifactSelection
 	for _, occurrence := range resolved.Capabilities.Occurrences {
 		if occurrence.Type == declaration.TypeModel && output.Model != nil {
 			continue
@@ -442,7 +443,7 @@ func (p *Preparer) prepareAgent(
 					workflowsessionRuntime.PreparedContributionKindModel,
 					targetPin,
 				),
-				workflowsessionRuntime.ConfigurationOwnerAgent,
+				basesession.ConfigurationOwnerAgent,
 			)
 			if occurrence.IncludeSystemPrompt != nil {
 				value := *occurrence.IncludeSystemPrompt
@@ -450,7 +451,7 @@ func (p *Preparer) prepareAgent(
 			}
 
 		case declaration.TypeText:
-			if policies.SystemInstructions.Mode == workflowsessionRuntime.CollectionOverrideReplace ||
+			if policies.SystemInstructions.Mode == basesession.CollectionOverrideReplace ||
 				isArtifactRemoved(
 					policies.SystemInstructions,
 					workflowsessionRuntime.PreparedContributionKindText,
@@ -469,7 +470,7 @@ func (p *Preparer) prepareAgent(
 				ctx,
 				output,
 				targetPin,
-				workflowsessionRuntime.ConfigurationOwnerAgent,
+				basesession.ConfigurationOwnerAgent,
 				true,
 				false,
 			); err != nil {
@@ -480,7 +481,7 @@ func (p *Preparer) prepareAgent(
 			}
 
 		case declaration.TypeTool:
-			if policies.ToolSelections.Mode == workflowsessionRuntime.CollectionOverrideReplace ||
+			if policies.ToolSelections.Mode == basesession.CollectionOverrideReplace ||
 				isArtifactRemoved(
 					policies.ToolSelections,
 					workflowsessionRuntime.PreparedContributionKindTool,
@@ -494,14 +495,14 @@ func (p *Preparer) prepareAgent(
 				targetPin,
 				nil,
 				occurrence.AutoExecute,
-				workflowsessionRuntime.ConfigurationOwnerAgent,
+				basesession.ConfigurationOwnerAgent,
 			)
 
 		case declaration.TypeSkill:
 			instructions := occurrence.SkillUseMode == agentAPI.AgentSkillUseModeInstructions
 			instructionContent := ""
 			if instructions {
-				if policies.SystemInstructions.Mode == workflowsessionRuntime.CollectionOverrideReplace ||
+				if policies.SystemInstructions.Mode == basesession.CollectionOverrideReplace ||
 					isArtifactRemoved(
 						policies.SystemInstructions,
 						workflowsessionRuntime.PreparedContributionKindSkill,
@@ -543,7 +544,7 @@ func (p *Preparer) prepareAgent(
 					continue
 				}
 				instructionContent = rendered
-			} else if policies.Skills.Mode == workflowsessionRuntime.CollectionOverrideReplace ||
+			} else if policies.Skills.Mode == basesession.CollectionOverrideReplace ||
 				isArtifactRemoved(
 					policies.Skills,
 					workflowsessionRuntime.PreparedContributionKindSkill,
@@ -554,7 +555,7 @@ func (p *Preparer) prepareAgent(
 			}
 			active := occurrence.SkillUseMode == agentAPI.AgentSkillUseModeActive
 			if active &&
-				(policies.ActiveSkills.Mode == workflowsessionRuntime.CollectionOverrideReplace ||
+				(policies.ActiveSkills.Mode == basesession.CollectionOverrideReplace ||
 					isArtifactRemoved(
 						policies.ActiveSkills,
 						workflowsessionRuntime.PreparedContributionKindSkill,
@@ -570,7 +571,7 @@ func (p *Preparer) prepareAgent(
 				active,
 				instructions,
 				instructionContent,
-				workflowsessionRuntime.ConfigurationOwnerAgent,
+				basesession.ConfigurationOwnerAgent,
 			)
 
 		case declaration.TypeMCP:
@@ -589,7 +590,7 @@ func (p *Preparer) prepareAgent(
 				handledSpecificMCP[serverKey] = struct{}{}
 				continue
 			}
-			if policies.MCP.Mode == workflowsessionRuntime.CollectionOverrideReplace ||
+			if policies.MCP.Mode == basesession.CollectionOverrideReplace ||
 				isArtifactRemoved(
 					policies.MCP,
 					workflowsessionRuntime.PreparedContributionKindMCP,
@@ -602,12 +603,12 @@ func (p *Preparer) prepareAgent(
 				ctx,
 				output,
 				targetPin,
-				workflowsessionRuntime.MCPServerSelection{
+				basesession.MCPServerSelection{
 					Server:                    targetPin.Selection(),
 					IncludeServerInstructions: true,
-					ToolExposure:              workflowsessionRuntime.MCPToolExposureAll,
+					ToolExposure:              basesession.MCPToolExposureAll,
 				},
-				workflowsessionRuntime.ConfigurationOwnerAgent,
+				basesession.ConfigurationOwnerAgent,
 			); err != nil {
 				if occurrence.Required {
 					return nil, err
@@ -629,12 +630,12 @@ func (p *Preparer) prepareAgent(
 func (p *Preparer) prepareWorkspace(
 	ctx context.Context,
 	output *workflowsessionRuntime.PreparedContributionPlan,
-	selection workflowsessionRuntime.ArtifactSelection,
-	overrides workflowsessionRuntime.WorkspaceSelectionOverrides,
-	policies workflowsessionRuntime.SessionCollectionPolicies,
-	specificMCPByKey map[string]workflowsessionRuntime.MCPServerSelection,
+	selection basesession.ArtifactSelection,
+	overrides basesession.WorkspaceSelectionOverrides,
+	policies basesession.SessionCollectionPolicies,
+	specificMCPByKey map[string]basesession.MCPServerSelection,
 	handledSpecificMCP map[string]struct{},
-	specificOwner workflowsessionRuntime.ConfigurationOwner,
+	specificOwner basesession.ConfigurationOwner,
 ) error {
 	workspacePin, err := p.pinSelection(ctx, selection)
 	if err != nil {
@@ -721,13 +722,13 @@ func (p *Preparer) prepareWorkspace(
 			workflowsessionRuntime.PreparedContributionKindWorkspace,
 			workspacePin,
 		),
-		workflowsessionRuntime.ConfigurationOwnerWorkspace,
+		basesession.ConfigurationOwnerWorkspace,
 	)
 	appendContributionOrder(
 		output,
 		workflowsessionRuntime.PreparedContributionKindWorkspacePrompt,
 		workflowsessionRuntime.PreparedWorkspacePromptKey(workspacePin),
-		workflowsessionRuntime.ConfigurationOwnerWorkspace,
+		basesession.ConfigurationOwnerWorkspace,
 	)
 
 	for _, promptSelection := range promptSelections {
@@ -753,7 +754,7 @@ func (p *Preparer) prepareWorkspace(
 			ctx,
 			output,
 			pin,
-			workflowsessionRuntime.ConfigurationOwnerWorkspace,
+			basesession.ConfigurationOwnerWorkspace,
 			included,
 			false,
 		); err != nil {
@@ -788,7 +789,7 @@ func (p *Preparer) prepareWorkspace(
 				false,
 				false,
 				"",
-				workflowsessionRuntime.ConfigurationOwnerWorkspace,
+				basesession.ConfigurationOwnerWorkspace,
 			)
 		}
 	}
@@ -814,7 +815,7 @@ func (p *Preparer) prepareWorkspace(
 		}
 		if included {
 			serverKey := pin.RootID + preparedContributionKeySeparator + pin.ArtifactID
-			owner := workflowsessionRuntime.ConfigurationOwnerWorkspace
+			owner := basesession.ConfigurationOwnerWorkspace
 			if overrideSelection, overridden := specificMCPByKey[serverKey]; overridden {
 				mcpSelection = overrideSelection
 				owner = specificOwner
@@ -837,7 +838,7 @@ func (p *Preparer) prepareWorkspace(
 		capabilities,
 		declaration.TypeTool,
 	) {
-		if policies.ToolSelections.Mode == workflowsessionRuntime.CollectionOverrideReplace ||
+		if policies.ToolSelections.Mode == basesession.CollectionOverrideReplace ||
 			isArtifactRemoved(
 				policies.ToolSelections,
 				workflowsessionRuntime.PreparedContributionKindTool,
@@ -855,12 +856,12 @@ func (p *Preparer) prepareWorkspace(
 			pin,
 			nil,
 			nil,
-			workflowsessionRuntime.ConfigurationOwnerWorkspace,
+			basesession.ConfigurationOwnerWorkspace,
 		)
 	}
 
 	instructions := runtimePlan.Prompt.Instructions
-	if policies.SystemInstructions.Mode == workflowsessionRuntime.CollectionOverrideReplace ||
+	if policies.SystemInstructions.Mode == basesession.CollectionOverrideReplace ||
 		slices.Contains(
 			policies.SystemInstructions.Removed,
 			workflowsessionRuntime.PreparedWorkspacePromptKey(workspacePin),
@@ -876,11 +877,11 @@ func (p *Preparer) prepareWorkspace(
 	if strings.TrimSpace(prompt.Instructions) != "" {
 		output.WorkspaceInstructions = append(
 			output.WorkspaceInstructions,
-			workflowsessionRuntime.Instruction{
+			basesession.Instruction{
 				ID: workspaceInstructionPrefix + workspacePin.RootID + canonicalSelectionSeparator +
 					workspacePin.ArtifactID + workspaceInstructionsSuffix,
 				Content:   prompt.Instructions,
-				Owner:     workflowsessionRuntime.ConfigurationOwnerWorkspace,
+				Owner:     basesession.ConfigurationOwnerWorkspace,
 				SourceKey: workflowsessionRuntime.PreparedWorkspacePromptKey(workspacePin),
 			},
 		)
@@ -898,9 +899,9 @@ func (p *Preparer) applySpecificSelections(
 	ctx context.Context,
 	output *workflowsessionRuntime.PreparedContributionPlan,
 	specific workflowsessionRuntime.SessionDefaults,
-	specificMCPByKey map[string]workflowsessionRuntime.MCPServerSelection,
+	specificMCPByKey map[string]basesession.MCPServerSelection,
 	handledSpecificMCP map[string]struct{},
-	specificOwner workflowsessionRuntime.ConfigurationOwner,
+	specificOwner basesession.ConfigurationOwner,
 ) error {
 	for _, selection := range specific.InstructionArtifacts {
 		if isArtifactRemoved(
@@ -1014,8 +1015,8 @@ func (p *Preparer) applySpecificSelections(
 func (p *Preparer) appendText(
 	ctx context.Context,
 	output *workflowsessionRuntime.PreparedContributionPlan,
-	pin workflowsessionRuntime.ArtifactPin,
-	owner workflowsessionRuntime.ConfigurationOwner,
+	pin basesession.ArtifactPin,
+	owner basesession.ConfigurationOwner,
 	included bool,
 	requireInstructionsInsert bool,
 ) error {
@@ -1109,11 +1110,11 @@ func (p *Preparer) appendText(
 func (p *Preparer) pinCapabilityTarget(
 	ctx context.Context,
 	target *composition.CapabilityTarget,
-) (workflowsessionRuntime.ArtifactPin, error) {
+) (basesession.ArtifactPin, error) {
 	if target == nil ||
 		target.Form != composition.TargetFormArtifact ||
 		target.Artifact == nil {
-		return workflowsessionRuntime.ArtifactPin{}, errors.New(
+		return basesession.ArtifactPin{}, errors.New(
 			"prepared contribution target is not artifact-backed",
 		)
 	}
@@ -1122,17 +1123,17 @@ func (p *Preparer) pinCapabilityTarget(
 
 func (p *Preparer) pinSelection(
 	ctx context.Context,
-	selection workflowsessionRuntime.ArtifactSelection,
-) (workflowsessionRuntime.ArtifactPin, error) {
+	selection basesession.ArtifactSelection,
+) (basesession.ArtifactPin, error) {
 	return PinArtifactSelection(ctx, p.artifacts, selection)
 }
 
 func appendPreparedTool(
 	output *workflowsessionRuntime.PreparedContributionPlan,
-	pin workflowsessionRuntime.ArtifactPin,
+	pin basesession.ArtifactPin,
 	userArguments jsonutil.CanonicalValue,
 	autoExecute *bool,
-	owner workflowsessionRuntime.ConfigurationOwner,
+	owner basesession.ConfigurationOwner,
 ) {
 	for _, current := range output.Tools {
 		if current.Artifact.RootID == pin.RootID &&
@@ -1173,10 +1174,10 @@ func appendPreparedTool(
 
 func replaceOrAppendPreparedTool(
 	output *workflowsessionRuntime.PreparedContributionPlan,
-	pin workflowsessionRuntime.ArtifactPin,
+	pin basesession.ArtifactPin,
 	userArguments jsonutil.CanonicalValue,
 	autoExecute *bool,
-	owner workflowsessionRuntime.ConfigurationOwner,
+	owner basesession.ConfigurationOwner,
 ) {
 	var automatic *bool
 	if autoExecute != nil {
@@ -1209,12 +1210,12 @@ func replaceOrAppendPreparedTool(
 
 func appendPreparedSkill(
 	output *workflowsessionRuntime.PreparedContributionPlan,
-	pin workflowsessionRuntime.ArtifactPin,
+	pin basesession.ArtifactPin,
 	enabled bool,
 	active bool,
 	instructions bool,
 	instructionContent string,
-	owner workflowsessionRuntime.ConfigurationOwner,
+	owner basesession.ConfigurationOwner,
 ) {
 	for index := range output.Skills {
 		current := output.Skills[index]
@@ -1263,8 +1264,8 @@ func appendPreparedSkill(
 
 func enableOrAppendPreparedSkill(
 	output *workflowsessionRuntime.PreparedContributionPlan,
-	pin workflowsessionRuntime.ArtifactPin,
-	owner workflowsessionRuntime.ConfigurationOwner,
+	pin basesession.ArtifactPin,
+	owner basesession.ConfigurationOwner,
 ) {
 	for index := range output.Skills {
 		if output.Skills[index].Artifact.RootID != pin.RootID ||
@@ -1287,7 +1288,7 @@ func enableOrAppendPreparedSkill(
 
 func activatePreparedSkill(
 	output *workflowsessionRuntime.PreparedContributionPlan,
-	pin workflowsessionRuntime.ArtifactPin,
+	pin basesession.ArtifactPin,
 ) bool {
 	for index := range output.Skills {
 		current := &output.Skills[index]
@@ -1304,9 +1305,9 @@ func activatePreparedSkill(
 func (p *Preparer) appendMCP(
 	ctx context.Context,
 	output *workflowsessionRuntime.PreparedContributionPlan,
-	pin workflowsessionRuntime.ArtifactPin,
-	selection workflowsessionRuntime.MCPServerSelection,
-	owner workflowsessionRuntime.ConfigurationOwner,
+	pin basesession.ArtifactPin,
+	selection basesession.MCPServerSelection,
+	owner basesession.ConfigurationOwner,
 ) error {
 	replaceIndex := -1
 	for index, current := range output.MCP {
@@ -1354,17 +1355,17 @@ func (p *Preparer) appendMCP(
 	return nil
 }
 
-func contributionOwnerRank(value workflowsessionRuntime.ConfigurationOwner) int {
+func contributionOwnerRank(value basesession.ConfigurationOwner) int {
 	switch value {
-	case workflowsessionRuntime.ConfigurationOwnerInvocation:
+	case basesession.ConfigurationOwnerInvocation:
 		return 5
-	case workflowsessionRuntime.ConfigurationOwnerSession:
+	case basesession.ConfigurationOwnerSession:
 		return 4
-	case workflowsessionRuntime.ConfigurationOwnerWorkspace:
+	case basesession.ConfigurationOwnerWorkspace:
 		return 3
-	case workflowsessionRuntime.ConfigurationOwnerAgent:
+	case basesession.ConfigurationOwnerAgent:
 		return 2
-	case workflowsessionRuntime.ConfigurationOwnerModel:
+	case basesession.ConfigurationOwnerModel:
 		return 1
 	default:
 		return 0
@@ -1375,7 +1376,7 @@ func replaceContributionOrder(
 	output *workflowsessionRuntime.PreparedContributionPlan,
 	kind workflowsessionRuntime.PreparedContributionKind,
 	key string,
-	owner workflowsessionRuntime.ConfigurationOwner,
+	owner basesession.ConfigurationOwner,
 ) {
 	for index := range output.ContributionOrder {
 		if output.ContributionOrder[index].Kind != kind ||
@@ -1396,7 +1397,7 @@ func appendContributionOrder(
 	output *workflowsessionRuntime.PreparedContributionPlan,
 	kind workflowsessionRuntime.PreparedContributionKind,
 	key string,
-	owner workflowsessionRuntime.ConfigurationOwner,
+	owner basesession.ConfigurationOwner,
 ) {
 	if output == nil {
 		return
@@ -1411,7 +1412,7 @@ func appendContributionOrder(
 
 func preparedAgentOccurrenceExcluded(
 	occurrence agentAPI.AgentCapabilityOccurrence,
-	policies workflowsessionRuntime.SessionCollectionPolicies,
+	policies basesession.SessionCollectionPolicies,
 ) bool {
 	if occurrence.Target == nil ||
 		occurrence.Target.Form != composition.TargetFormArtifact ||
@@ -1422,8 +1423,8 @@ func preparedAgentOccurrenceExcluded(
 	artifactID := string(occurrence.Target.Artifact.ArtifactID)
 	switch occurrence.Type {
 	case declaration.TypeText:
-		return policies.SystemInstructions.Mode == workflowsessionRuntime.CollectionOverrideReplace ||
-			policies.InstructionArtifacts.Mode == workflowsessionRuntime.CollectionOverrideReplace ||
+		return policies.SystemInstructions.Mode == basesession.CollectionOverrideReplace ||
+			policies.InstructionArtifacts.Mode == basesession.CollectionOverrideReplace ||
 			isArtifactRemoved(
 				policies.SystemInstructions,
 				workflowsessionRuntime.PreparedContributionKindText,
@@ -1437,7 +1438,7 @@ func preparedAgentOccurrenceExcluded(
 				artifactID,
 			)
 	case declaration.TypeTool:
-		return policies.ToolSelections.Mode == workflowsessionRuntime.CollectionOverrideReplace ||
+		return policies.ToolSelections.Mode == basesession.CollectionOverrideReplace ||
 			isArtifactRemoved(
 				policies.ToolSelections,
 				workflowsessionRuntime.PreparedContributionKindTool,
@@ -1446,7 +1447,7 @@ func preparedAgentOccurrenceExcluded(
 			)
 	case declaration.TypeSkill:
 		if occurrence.SkillUseMode == agentAPI.AgentSkillUseModeInstructions {
-			return policies.SystemInstructions.Mode == workflowsessionRuntime.CollectionOverrideReplace ||
+			return policies.SystemInstructions.Mode == basesession.CollectionOverrideReplace ||
 				isArtifactRemoved(
 					policies.SystemInstructions,
 					workflowsessionRuntime.PreparedContributionKindSkill,
@@ -1454,10 +1455,10 @@ func preparedAgentOccurrenceExcluded(
 					artifactID,
 				)
 		}
-		return policies.Skills.Mode == workflowsessionRuntime.CollectionOverrideReplace ||
+		return policies.Skills.Mode == basesession.CollectionOverrideReplace ||
 			isArtifactRemoved(policies.Skills, workflowsessionRuntime.PreparedContributionKindSkill, rootID, artifactID)
 	case declaration.TypeMCP:
-		return policies.MCP.Mode == workflowsessionRuntime.CollectionOverrideReplace ||
+		return policies.MCP.Mode == basesession.CollectionOverrideReplace ||
 			isArtifactRemoved(policies.MCP, workflowsessionRuntime.PreparedContributionKindMCP, rootID, artifactID)
 	default:
 		return false
@@ -1467,8 +1468,8 @@ func preparedAgentOccurrenceExcluded(
 func capabilitySelections(
 	plan composition.CapabilityPlan,
 	kind declaration.Type,
-) []workflowsessionRuntime.ArtifactSelection {
-	output := make([]workflowsessionRuntime.ArtifactSelection, 0)
+) []basesession.ArtifactSelection {
+	output := make([]basesession.ArtifactSelection, 0)
 	seen := make(map[string]struct{})
 	for _, occurrence := range plan.Occurrences {
 		if occurrence.Status != composition.ResolutionAvailable ||
@@ -1478,7 +1479,7 @@ func capabilitySelections(
 			occurrence.Target.Artifact == nil {
 			continue
 		}
-		value := workflowsessionRuntime.ArtifactSelection{
+		value := basesession.ArtifactSelection{
 			RootID:     string(occurrence.Target.Artifact.RootID),
 			ArtifactID: string(occurrence.Target.Artifact.ArtifactID),
 		}
@@ -1494,36 +1495,36 @@ func capabilitySelections(
 
 func workspaceMCPSelections(
 	plan composition.CapabilityPlan,
-) []workflowsessionRuntime.MCPServerSelection {
+) []basesession.MCPServerSelection {
 	values := capabilitySelections(plan, declaration.TypeMCP)
-	output := make([]workflowsessionRuntime.MCPServerSelection, 0, len(values))
+	output := make([]basesession.MCPServerSelection, 0, len(values))
 	for _, value := range values {
-		output = append(output, workflowsessionRuntime.MCPServerSelection{
+		output = append(output, basesession.MCPServerSelection{
 			Server:       value,
-			ToolExposure: workflowsessionRuntime.MCPToolExposureAll,
+			ToolExposure: basesession.MCPToolExposureAll,
 		})
 	}
 	return output
 }
 
 func applyArtifactOverrides(
-	baseline []workflowsessionRuntime.ArtifactSelection,
-	overrides []workflowsessionRuntime.ArtifactOverride,
-) ([]workflowsessionRuntime.ArtifactSelection, error) {
-	output := append([]workflowsessionRuntime.ArtifactSelection(nil), baseline...)
+	baseline []basesession.ArtifactSelection,
+	overrides []basesession.ArtifactOverride,
+) ([]basesession.ArtifactSelection, error) {
+	output := append([]basesession.ArtifactSelection(nil), baseline...)
 	replaced := false
 	for _, override := range overrides {
 		switch override.Mode {
-		case workflowsessionRuntime.CollectionOverrideInherit:
-		case workflowsessionRuntime.CollectionOverrideRemove:
+		case basesession.CollectionOverrideInherit:
+		case basesession.CollectionOverrideRemove:
 			output = removeArtifactSelection(output, override.Key)
-		case workflowsessionRuntime.CollectionOverrideReplace:
+		case basesession.CollectionOverrideReplace:
 			if !replaced {
 				output = nil
 				replaced = true
 			}
 			fallthrough
-		case workflowsessionRuntime.CollectionOverrideAdd:
+		case basesession.CollectionOverrideAdd:
 			if override.Value == nil {
 				return nil, errors.New("workspace contribution override has no value")
 			}
@@ -1538,23 +1539,23 @@ func applyArtifactOverrides(
 }
 
 func applyMCPOverrides(
-	baseline []workflowsessionRuntime.MCPServerSelection,
-	overrides []workflowsessionRuntime.MCPServerOverride,
-) ([]workflowsessionRuntime.MCPServerSelection, error) {
-	output := append([]workflowsessionRuntime.MCPServerSelection(nil), baseline...)
+	baseline []basesession.MCPServerSelection,
+	overrides []basesession.MCPServerOverride,
+) ([]basesession.MCPServerSelection, error) {
+	output := append([]basesession.MCPServerSelection(nil), baseline...)
 	replaced := false
 	for _, override := range overrides {
 		switch override.Mode {
-		case workflowsessionRuntime.CollectionOverrideInherit:
-		case workflowsessionRuntime.CollectionOverrideRemove:
+		case basesession.CollectionOverrideInherit:
+		case basesession.CollectionOverrideRemove:
 			output = removeMCPSelection(output, override.Key)
-		case workflowsessionRuntime.CollectionOverrideReplace:
+		case basesession.CollectionOverrideReplace:
 			if !replaced {
 				output = nil
 				replaced = true
 			}
 			fallthrough
-		case workflowsessionRuntime.CollectionOverrideAdd:
+		case basesession.CollectionOverrideAdd:
 			if override.Value == nil {
 				return nil, errors.New("workspace mcp contribution override has no value")
 			}
@@ -1568,13 +1569,13 @@ func applyMCPOverrides(
 	return output, nil
 }
 
-func contributionSelectionKey(value workflowsessionRuntime.ArtifactSelection) string {
+func contributionSelectionKey(value basesession.ArtifactSelection) string {
 	return value.RootID + preparedContributionKeySeparator + value.ArtifactID
 }
 
 func containsArtifactSelection(
-	values []workflowsessionRuntime.ArtifactSelection,
-	want workflowsessionRuntime.ArtifactSelection,
+	values []basesession.ArtifactSelection,
+	want basesession.ArtifactSelection,
 ) bool {
 	for _, value := range values {
 		if contributionSelectionKey(value) == contributionSelectionKey(want) {
@@ -1585,10 +1586,10 @@ func containsArtifactSelection(
 }
 
 func removeArtifactSelection(
-	values []workflowsessionRuntime.ArtifactSelection,
+	values []basesession.ArtifactSelection,
 	key string,
-) []workflowsessionRuntime.ArtifactSelection {
-	output := make([]workflowsessionRuntime.ArtifactSelection, 0, len(values))
+) []basesession.ArtifactSelection {
+	output := make([]basesession.ArtifactSelection, 0, len(values))
 	for _, value := range values {
 		if key == contributionSelectionKey(value) ||
 			key == canonicalSelectionKeyPrefix+value.RootID+canonicalSelectionSeparator+value.ArtifactID {
@@ -1600,8 +1601,8 @@ func removeArtifactSelection(
 }
 
 func containsMCPSelection(
-	values []workflowsessionRuntime.MCPServerSelection,
-	want workflowsessionRuntime.MCPServerSelection,
+	values []basesession.MCPServerSelection,
+	want basesession.MCPServerSelection,
 ) bool {
 	for _, value := range values {
 		if contributionSelectionKey(value.Server) ==
@@ -1613,10 +1614,10 @@ func containsMCPSelection(
 }
 
 func removeMCPSelection(
-	values []workflowsessionRuntime.MCPServerSelection,
+	values []basesession.MCPServerSelection,
 	key string,
-) []workflowsessionRuntime.MCPServerSelection {
-	output := make([]workflowsessionRuntime.MCPServerSelection, 0, len(values))
+) []basesession.MCPServerSelection {
+	output := make([]basesession.MCPServerSelection, 0, len(values))
 	for _, value := range values {
 		if key == contributionSelectionKey(value.Server) ||
 			key == canonicalSelectionKeyPrefix+value.Server.RootID+canonicalSelectionSeparator+value.Server.ArtifactID {
@@ -1628,7 +1629,7 @@ func removeMCPSelection(
 }
 
 func contributionRefs(
-	values []workflowsessionRuntime.ArtifactSelection,
+	values []basesession.ArtifactSelection,
 ) []artifactModel.ArtifactRef {
 	output := make([]artifactModel.ArtifactRef, 0, len(values))
 	for _, value := range values {
@@ -1638,7 +1639,7 @@ func contributionRefs(
 }
 
 func contributionMCPRefs(
-	values []workflowsessionRuntime.MCPServerSelection,
+	values []basesession.MCPServerSelection,
 ) []artifactModel.ArtifactRef {
 	output := make([]artifactModel.ArtifactRef, 0, len(values))
 	for _, value := range values {
@@ -1675,7 +1676,7 @@ func resolveSpecificDefaults(
 }
 
 func isArtifactRemoved(
-	policy workflowsessionRuntime.CollectionPolicy,
+	policy basesession.CollectionPolicy,
 	kind workflowsessionRuntime.PreparedContributionKind,
 	rootID string,
 	artifactID string,
@@ -1683,7 +1684,7 @@ func isArtifactRemoved(
 	if len(policy.Removed) == 0 {
 		return false
 	}
-	pin := workflowsessionRuntime.ArtifactPin{RootID: rootID, ArtifactID: artifactID}
+	pin := basesession.ArtifactPin{RootID: rootID, ArtifactID: artifactID}
 	rawKey := rootID + preparedContributionKeySeparator + artifactID
 	canonicalKey := canonicalSelectionKeyPrefix + rootID + canonicalSelectionSeparator + artifactID
 	contributionKey := workflowsessionRuntime.PreparedContributionKey(kind, pin)
@@ -1696,25 +1697,25 @@ func isArtifactRemoved(
 }
 
 func filterSelectionsByPolicy(
-	values []workflowsessionRuntime.ArtifactSelection,
-	policy workflowsessionRuntime.CollectionPolicy,
+	values []basesession.ArtifactSelection,
+	policy basesession.CollectionPolicy,
 	kind workflowsessionRuntime.PreparedContributionKind,
-) []workflowsessionRuntime.ArtifactSelection {
-	if policy.Mode == workflowsessionRuntime.CollectionOverrideReplace {
+) []basesession.ArtifactSelection {
+	if policy.Mode == basesession.CollectionOverrideReplace {
 		return nil
 	}
 	return filterSelectionsRemoved(values, policy, kind)
 }
 
 func filterSelectionsRemoved(
-	values []workflowsessionRuntime.ArtifactSelection,
-	policy workflowsessionRuntime.CollectionPolicy,
+	values []basesession.ArtifactSelection,
+	policy basesession.CollectionPolicy,
 	kind workflowsessionRuntime.PreparedContributionKind,
-) []workflowsessionRuntime.ArtifactSelection {
+) []basesession.ArtifactSelection {
 	if len(policy.Removed) == 0 {
 		return values
 	}
-	output := make([]workflowsessionRuntime.ArtifactSelection, 0, len(values))
+	output := make([]basesession.ArtifactSelection, 0, len(values))
 	for _, value := range values {
 		if !isArtifactRemoved(policy, kind, value.RootID, value.ArtifactID) {
 			output = append(output, value)
@@ -1724,14 +1725,14 @@ func filterSelectionsRemoved(
 }
 
 func filterMCPSelectionsByPolicy(
-	values []workflowsessionRuntime.MCPServerSelection,
-	policy workflowsessionRuntime.CollectionPolicy,
-	specificMCPByKey map[string]workflowsessionRuntime.MCPServerSelection,
-) []workflowsessionRuntime.MCPServerSelection {
-	if policy.Mode == workflowsessionRuntime.CollectionOverrideReplace {
+	values []basesession.MCPServerSelection,
+	policy basesession.CollectionPolicy,
+	specificMCPByKey map[string]basesession.MCPServerSelection,
+) []basesession.MCPServerSelection {
+	if policy.Mode == basesession.CollectionOverrideReplace {
 		return nil
 	}
-	output := make([]workflowsessionRuntime.MCPServerSelection, 0, len(values))
+	output := make([]basesession.MCPServerSelection, 0, len(values))
 	for _, value := range values {
 		if isArtifactRemoved(
 			policy,

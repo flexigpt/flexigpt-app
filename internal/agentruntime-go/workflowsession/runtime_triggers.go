@@ -41,7 +41,7 @@ type TriggerOccurrenceState string
 
 type TriggerRegistration struct {
 	ID                   TriggerID                `json:"id"`
-	Workflow             ArtifactPin              `json:"workflow"`
+	Workflow             basesession.ArtifactPin  `json:"workflow"`
 	Program              ProgramSnapshot          `json:"program"`
 	TriggerName          string                   `json:"triggerName"`
 	Kind                 WorkflowTriggerKind      `json:"kind"`

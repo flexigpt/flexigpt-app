@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -13,14 +13,14 @@ import (
 // normalization boundary. Persisted dispatch plans never contain an empty
 // exposure mode.
 func normalizeMCPSelections(
-	input []workflowsessionRuntime.MCPServerSelection,
-) ([]workflowsessionRuntime.MCPServerSelection, error) {
+	input []basesession.MCPServerSelection,
+) ([]basesession.MCPServerSelection, error) {
 	if len(input) == 0 {
 		return nil, nil
 	}
 
 	output := make(
-		[]workflowsessionRuntime.MCPServerSelection,
+		[]basesession.MCPServerSelection,
 		0,
 		len(input),
 	)
@@ -28,10 +28,10 @@ func normalizeMCPSelections(
 		value := jsonutil.CloneJSONInValue(input[index])
 		switch value.ToolExposure {
 		case "":
-			value.ToolExposure = workflowsessionRuntime.MCPToolExposureAll
+			value.ToolExposure = basesession.MCPToolExposureAll
 
-		case workflowsessionRuntime.MCPToolExposureAll,
-			workflowsessionRuntime.MCPToolExposureNone:
+		case basesession.MCPToolExposureAll,
+			basesession.MCPToolExposureNone:
 			if len(value.SelectedTools) != 0 {
 				return nil, fmt.Errorf(
 					"mcp selection %d has selected tools with exposure %q",
@@ -40,7 +40,7 @@ func normalizeMCPSelections(
 				)
 			}
 
-		case workflowsessionRuntime.MCPToolExposureSelected:
+		case basesession.MCPToolExposureSelected:
 			if len(value.SelectedTools) == 0 {
 				return nil, fmt.Errorf(
 					"mcp selection %d selects no tools",
