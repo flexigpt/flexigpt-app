@@ -323,3 +323,133 @@ internal/sessionstorev3/v2_compat_projection.go
 ```
 
 No new package should be created for V2 compatibility.
+
+## Session migration completion task list
+
+This list applies only to the current canonical format and current source. It does not require old V2 or old V3 documents to be readable. Do not add migration readers, fallback decoders, legacy imports, backup formats, or persisted V2 blobs.
+
+- [ ] Make `basesession.Session` the only durable normal-session aggregate. Keep normal identity, title, revision, metadata, conversation, turns, model operations, Tool calls, waits, App facts, event sequence, and normal command records in `internal/agentruntime-go/basesession`. Current issue: `internal/agentruntime-go/workflowsession/state.go`, `StateFromSession`, and `SessionFromBase` create and persist a second normal-session representation through `Activities`, `Executions`, `ConversationOwnership`, and workflow-local commands.
+
+- [ ] Restrict `workflowsession.State` in `internal/agentruntime-go/workflowsession/state.go` to Workflow-only extension facts. Remove normal conversation messages, normal chat turns, normal Session defaults, normal model-operation state, and normal App session state from Workflow-owned persistence. Workflow state can retain Workflow executions, ProgramFrames, Workflow WorkItems, Workflow waits, triggers, resources, retries, reconciliation, compensation, Workflow command records, and Workflow-specific audit facts.
+
+- [ ] Remove normal Session behavior from `internal/agentruntime-go/workflowsession`. Move or delete the normal behavior in `normal_session.go`, `normal_app.go`, `normal_configuration.go`, and the normal conversation and Agent-loop runtime paths in `program.go`. `workflowsession` must not own `SubmitMessage`, normal continuation control, normal Tool batch control, edit-and-resend, normal App Tool execution, or normal conversation ownership.
+
+- [ ] Replace the current composite `workflowsession.Session` model with a Workflow runtime view that references canonical BaseSession facts instead of copying them. Current issue: `SessionFromBase` copies selected Base fields but does not include `basesession.Session.Conversation` or `basesession.Session.Turns`, while V3 projections read `Timeline` and `Executions`. The replacement must receive Base facts through a narrow BaseSession read interface and must persist only Workflow extension facts.
+
+- [ ] Rework `internal/sessionstorev3.Store.ReadSession`, `ReadConversation`, `ReadSessionRuntimeProjection`, and `ReadSessionSnapshotProjection` so normal conversation and normal runtime projections come from BaseSession facts, while Workflow projections come from `workflowsession.State`. Do not route Base conversation reads through `workflowsession.BuildConversationProjection`, because that projection currently reads only Workflow `Timeline`.
+
+- [ ] Keep V3 Workflow projection separate from Base projection. Update `internal/agentruntime-go/workflowsession/projection.go` so it projects Workflow executions, frames, WorkItems, Workflow waits, triggers, and Workflow activities only. Do not use `ActivityKindMessage` as a second normal conversation transcript.
+
+- [ ] Move the normal setup implementation out of `internal/agentruntimesetup/sessionruntime`. The coordinator, model preparation, Tool preparation, MCP preparation, Skill preparation, and attachment preparation currently consume `session` V2 types throughout. Create or use a BaseSession setup package that consumes BaseSession contracts directly. Keep `sessionruntime` only as the V2 transport composition and conversion layer.
+
+- [ ] Update `cmd/agentgo/wrapper_sessionv3_runtime.go` so V3 normal-session methods call BaseSession-owned runtime methods. `CreateSession`, `SubmitMessage`, `RenameSession`, `UpdateSessionDefaults`, normal continuation commands, normal Tool commands, normal App commands, and normal read projections must not call `workflowsession.Runtime` methods that return `ErrBaseSessionRequired`.
+
+- [ ] Remove `normalSessionCommandUnavailable` from `internal/agentruntime-go/workflowsession/runtime.go` by removing the rejected normal command surface from WorkflowSession or by moving those commands to BaseSession. A public wrapper method must not remain bound to an implementation that always rejects the operation.
+
+- [ ] Keep `internal/agentruntime-go/session` as the V2 transport language only. Its `Runtime` may translate V2 commands, snapshots, Run views, event names, and error payloads, but it must not own normal execution state, normal setup policy, persistence state, or a second runtime lifecycle.
+
+- [ ] Preserve V2 public command and response types as concrete V2 transport types where they must remain public. Do not use aliases to expose BaseSession, attachment, or WorkflowSession types through the V2 package. Convert concrete V2 transport values to BaseSession values at the `session` adapter boundary.
+
+- [ ] Remove all Go type aliases from the migration path. This includes `type commandRecord = CommandRecord` in `internal/agentruntime-go/basesession/runtime.go`; attachment aliases in `internal/agentruntime-go/basesession/types.go` and `internal/agentruntime-go/session/types.go`; BaseSession aliases in `internal/agentruntime-go/workflowsession/types.go` and `model_defaults.go`; and workbinding aliases in `internal/agentruntimesetup/workflowruntime/admission.go`. Use the owning package type directly for shared facts, or define a concrete transport type where a boundary requires translation.
+
+- [ ] Replace `workflowsession` aliases of BaseSession IDs and normal types with direct references to `basesession` types in function signatures and fields. For Workflow-only concepts, define concrete Workflow types in `workflowsession`. Do not recreate BaseSession types under WorkflowSession names.
+
+- [ ] Replace V2 attachment aliases with either direct `attachment` domain types at internal boundaries or concrete V2 wire structs at the V2 boundary. `session.AttachmentReference` must not remain a type alias if aliases are removed, but V2 wire compatibility must remain explicit through conversion code.
+
+- [ ] Define one canonical Store write contract for Base and Workflow changes. `BasePersistence.HandleCheckpoint` must update Base facts while preserving the current Workflow extension. Workflow checkpoint handling must update Workflow facts while preserving the current Base aggregate. Neither path may serialize a composite Workflow Session that duplicates Base conversation state.
+
+- [ ] Change `baseWorkflowSessionBridge.HandleCheckpoint` in `cmd/agentgo/base_workflow_session_bridge.go` so it synchronizes WorkflowSession from the Base snapshot that the Store actually retained or committed. Current issue: `BasePersistence.HandleCheckpoint` can retain a newer Base checkpoint through `mergeBaseSessions`, while the bridge synchronizes the older submitted `view.Session`.
+
+- [ ] Serialize Base checkpoint synchronization per Session or attach a monotonic checkpoint generation to the bridge. `basesession.Runtime.flushEffects` dispatches checkpoint effects asynchronously, so a later state mutation can reach Store before an earlier checkpoint. The bridge must never apply an older Base view to WorkflowSession after the Store has retained a newer one.
+
+- [ ] Preserve the existing `DerivedIndexError.CheckpointCommitted` behavior while changing bridge synchronization. A derived index failure can still mean that the canonical document committed. The bridge must synchronize from the canonical committed document, not from the failed derived-index operation input.
+
+- [ ] Replace the Base deletion port that accepts only a Session ID with a canonical tombstone write that carries deletion time and complete command records. Current issue: `basesession.Runtime.DeleteSession` removes the live Session before `finishCommandLocked`, and `BasePersistence.HandleSessionDeleted` writes an empty tombstone command list.
+
+- [ ] Persist the accepted deletion receipt before removing the live BaseSession aggregate. The canonical tombstone must contain the deletion command receipt and all retained Base and Workflow command records, keyed by command ID and checked for fingerprint conflicts.
+
+- [ ] Make both BaseSession deletion and WorkflowSession deletion call the same Store tombstone operation. The operation must remove both Base and Workflow payloads, preserve one complete command record set, delete derived index entries, and restore durable retired-session command idempotency after restart.
+
+- [ ] Remove the separate Workflow command view that loses Base command records. `workflowsession.State.Commands` and `SessionFromBase` currently use Workflow commands without merging `basesession.Session.Commands`. Define one canonical aggregate command record representation for tombstones and one clear ownership rule for live Base and Workflow commands.
+
+- [ ] Make `sessionstorev3.V2Compatibility()` the single V2 read projection facade. Keep `ReadSession`, `ReadConversation`, `ReadRun`, list, search, and export in `internal/sessionstorev3/v2_compat_read.go`, all sourced from canonical Base facts and attachment snapshots.
+
+- [ ] Make `BasePersistence` the sole canonical V2 write, delete, and recovery path used by the active V2 runtime. If any retained public `V2Compatibility` checkpoint, deletion, or restore methods are required, implement them only as thin delegates to `BasePersistence`; they must not introduce a V2 document model, V2 blob, V2 collection, or V2 conversion checkpoint.
+
+- [ ] Keep `sessionstorev3` persistence neutral. `sessionDocument` must remain one envelope with canonical Base facts and optional Workflow extension facts. Do not add fields named for V2, compatibility, legacy state, V2 Run, V2 Session, or raw V2 JSON.
+
+- [ ] Update `documentFTSValues` in `internal/sessionstorev3/store_fts.go` after the state split. Index Base conversation text once from BaseSession, then index Workflow-specific action and workflow activity text from Workflow state. Do not index a duplicate normal message transcript from Workflow `Activities`.
+
+- [ ] Keep V2 list and search behavior sourced from canonical index and FTS. V2 list may skip a document without Base state. Do not restore manual V2 substring scans, decimal-token behavior, or a second V2 search index.
+
+- [ ] Move attachment-domain conversion out of Session-dependent attachment setup. `internal/agentruntimesetup/attachmentruntime/session_references.go`, `sessionv3_admission.go`, and `workflow_binding.go` must not import `session` or `workflowsession`. Their inputs and outputs must use attachment-domain records. BaseSession and WorkflowSession adapters must translate at composition boundaries.
+
+- [ ] Remove the fallback source-backed attachment materialization path for durable Session data in `ReferenceMaterializer.ContentBlocks`. Current code accepts references without handles and falls back to source inspection. For newly written canonical Session data, durable replay must use attachment snapshot handles only. Keep any pre-admission source inspection outside persisted Session replay.
+
+- [ ] Keep attachment handles in canonical Base facts and reconstruct V2 attachment references only in `sessionstorev3/v2_compat_projection.go` through `Store.LoadSnapshot` and `AttachmentSnapshot.Reference`. Do not persist a duplicate V2 attachment reference copy.
+
+- [ ] Move V2 MCP adapter types out of `internal/agentruntimesetup/mcpruntime/tool_executor.go`. The MCP domain must expose MCP-domain evaluation, approval, invocation, and result contracts. A BaseSession composition adapter must convert between those contracts and BaseSession Tool ports. `mcpruntime` must not import `session`.
+
+- [ ] Move V3 MCP adapter types out of `internal/agentruntimesetup/mcpruntime/v3.go` and `workflow_preparation.go`. MCP discovery, approval, policy, digest, connection, and invocation remain MCP-domain behavior. WorkflowSession composition translates prepared MCP facts into Workflow Tool bindings.
+
+- [ ] Move Tool runtime Session adapters out of `internal/agentruntimesetup/toolruntime/contracts.go`, `go_executor.go`, `v3.go`, and `provider_sdk.go`. Tool runtime must expose Tool-domain binding and execution contracts. BaseSession and WorkflowSession setup adapters must own conversion to normal Tool calls and Workflow WorkItems.
+
+- [ ] Move Skill runtime Session adapters out of `internal/agentruntimesetup/skillruntime/session_executor.go`, `v3.go`, and `v3_hydration.go`. Skill runtime must expose Skill selection, rendering, lifecycle Tool, and execution contracts without importing Session packages. BaseSession and WorkflowSession composition must translate those contracts.
+
+- [ ] Move contribution result types out of `internal/agentruntimesetup/contributionruntime/prepared.go`. `PreparedContributionPlan` currently uses `workflowsession` types directly. Define neutral contribution-domain selections, pins, Tool facts, Skill facts, MCP facts, and ownership facts in the contribution boundary. Convert them to BaseSession or WorkflowSession types in the corresponding setup package.
+
+- [ ] Remove `workflowsession` imports from `internal/agentruntime-go/workbinding/contracts.go`. Define neutral workbinding request, result, effect, wait, and port contracts there. Keep conversion between neutral workbinding contracts and WorkflowSession WorkItem types in `agentruntimesetup/workflowruntime`.
+
+- [ ] Keep `workflowruntime -> workflowsession` as the allowed setup-to-runtime dependency. Do not move Artifact Store, Tool, MCP, Model, Skill, or source-domain logic into `workflowsession` to compensate for removed domain-to-session imports.
+
+- [ ] Keep inference independent from Session internals. `internal/agentruntime-go/inference` must continue to receive only a prepared provider configuration, prepared inputs, prepared Tool choices, and stream callbacks. Do not move Session selection, Artifact resolution, attachment materialization, MCP preparation, or Skill rendering into inference.
+
+- [ ] Separate durable App route facts from private runtime bindings. Current issue: `basesession.AppInstance.Route` and `AppRoute.Binding` use `json:"-"`, and recovery clears routes. Persist only a canonical semantic route record that is safe to store, such as server identity, resource URI, immutable Tool binding identity, and required source pin. Keep live client handles, approval tokens, and private executor state out of persistence.
+
+- [ ] Add recovery-time App route rebinding through the MCP domain. After BaseSession restore, validate that the persisted App route still belongs to the originating MCP server and re-create only the process-private execution binding required by `ExecuteAppTool` and `ReadAppResource`. Do not treat a recovered App as permanently unavailable merely because a private pointer was not serialized.
+
+- [ ] Preserve V2 App behavior through the adapter after App route rebinding. `session.Runtime.ExecuteAppTool`, `OpenAppView`, `StageAppContext`, and `ReadAppResource` must continue to map V2 Run and App identifiers to BaseSession turn and App identifiers without using direct capability selection.
+
+- [ ] Replace package-local JSON conversion helpers with direct `jsonutil` use. Remove `cloneJSON` and `cloneRaw` in `internal/agentruntime-go/session`, `cloneJSON` and `cloneRaw` in `internal/agentruntime-go/basesession`, `canonicalTranslate`, `cloneV2Raw`, and `cloneV2RawSlice` in `internal/sessionstorev3/v2_compat_projection.go`, and clone wrappers in `internal/agentruntime-go/workflowsession` that only call `jsonutil.CloneJSONInValue`.
+
+- [ ] Add only narrowly necessary JSON helpers to `internal/jsonutil`. Add a shared raw JSON clone helper for `json.RawMessage` if needed, and use existing `EncodeToJSONRaw`, `DecodeJSONRaw`, `DecodeJSONRawNumbers`, `CanonicalValueFrom`, `DecodeCanonicalValue`, `Canonicalize`, and `CloneJSON` instead of creating package-local JSON utility facades.
+
+- [ ] Stop using `CloneJSONInValue` where clone failure can silently preserve the input reference. `jsonutil.CloneJSONInValue` returns the original input on marshal or unmarshal failure. Durable state mutations must use the error-returning `jsonutil.CloneJSON` or operate on immutable typed values. Do not rely on a failed JSON clone to create ownership isolation.
+
+- [ ] Split durable data from runtime-private fields before using JSON cloning. Current issue: JSON cloning drops `json:"-"` fields, which is why `basesession.CloneSession` manually restores attachment references and still loses App routes. Persistent structs must contain only durable facts. Runtime-private bindings must live in explicit private registries or be rebuilt through owning domains.
+
+- [ ] Replace direct `encoding/json` marshal, unmarshal, decoder, and raw-copy operations at durable Session, Workflow, Store, and setup boundaries with the appropriate `jsonutil` operation. This includes durable driver state in `basesession/driver.go` and `chat_driver.go`, Session and Workflow state decoding, Store document decoding, V2 projection conversion, and adapter translation. Keep direct `encoding/json` use only inside `jsonutil` or where an external library requires a raw transport value after `jsonutil` has produced it.
+
+- [ ] Convert arbitrary JSON persisted by BaseSession from `json.RawMessage` to `jsonutil.CanonicalValue` where it is part of canonical durable facts. This includes metadata, protocol inputs and outputs, Tool arguments, structured Tool output, App output, wait summaries, wait schemas, continuation metadata, driver state, and debugger data. Keep `json.RawMessage` only at the V2 transport boundary where the V2 API requires it.
+
+- [ ] Remove byte-for-byte canonical JSON validation from Store restore and projection paths. `internal/sessionstorev3/store_helpers.go` currently uses `jsonutil.DecodeCanonicalObjectExactInto` for session documents and index records. Use canonicalization plus typed structural decoding instead. Canonical Store writes can still produce canonical bytes, but reads must not reject a structurally valid current-format document only because of field order or whitespace.
+
+- [ ] Remove recursive full-model validation from normal Store read and write paths when the data was produced by the typed runtime path. Keep Store document size limits, canonical Session ID validation, document-kind checks, Base-versus-envelope identity checks, and required payload presence checks. Do not recursively validate every Workflow timestamp, revision, sequence, nested output, or historical execution invariant on every checkpoint and restore.
+
+- [ ] Remove arbitrary BaseSession and WorkflowSession identifier limits that are not Store identity rules. `basesession.ValidateID` and `workflowsession.validateID` currently impose a `16<<10` limit on many unrelated IDs. Let owning domains validate their own Artifact, MCP, Tool, and provider identifiers. Keep the Store Session ID check through `uuidutil.ValidateUUIDv7`.
+
+- [ ] Remove the `maximumMessageAttachmentSources` limit in `workflowsession.MessageInput.Validate` unless it is an established attachment-domain admission limit. Store document size and attachment-domain capture limits are the correct boundaries. Session runtime must not add an independent arbitrary source-count cap.
+
+- [ ] Remove artificial timestamp ordering checks from persistence translation and restore validation where they are not needed for immediate execution. Review `CleanupState.Validate`, `Attempt.Validate`, `retryProgramState.Validate`, and similar methods. Keep only checks that prevent an actual invalid runtime operation, not checks that reject historical durable facts because one timestamp precedes another.
+
+- [ ] Remove redundant nested nil checks after successful construction. `newApp`, wrapper initializers, `sessionruntime.New`, `workflowsessionruntime.New`, `workflowruntime.NewAdmission`, `basesession.NewRuntime`, and `workflowsession.NewRuntime` must validate mandatory dependencies once. After construction, internal methods must treat immutable dependency fields as present instead of repeatedly checking parent service structs for nil.
+
+- [ ] Keep nil and closed-state checks only at true lifecycle boundaries. Retain checks for optional command fields, externally supplied input pointers, cancelled contexts, wrapper methods callable after close, and explicit runtime shutdown. Remove repeated checks such as `if b == nil || b.mcpTools == nil`, `if e == nil || e.runtime == nil`, and equivalent dependency guards inside internal execution methods after the constructor has established the invariant.
+
+- [ ] Make dependency fields immutable after construction so removal of repeated nil checks is safe. Do not support late rebinding of Model, Tool, MCP, Skill, attachment, Artifact, or provider dependencies. A close operation may mark the runtime closed, but it must not partially null internal dependencies while work can still execute.
+
+- [ ] Keep one BaseSession retry eligibility implementation. `basesession.ToolRetryEligibility` must remain the lifecycle-only retry authority. Workflow retry code can use the BaseSession eligibility type directly after alias removal, but must not recreate replay-safety, effect-kind, non-idempotency, or recovery-uncertainty rejection gates.
+
+- [ ] Preserve retry lifecycle guards while removing duplicate code. Retry must reject binding, dispatched, resolving, consumed, terminal, and invalid revision states. It must allow failed, blocked, uncertain, and completed non-success Tool work when those lifecycle guards pass. MCP admission and approval rules remain domain checks, not retry eligibility checks.
+
+- [ ] Preserve detailed V2 events while moving normal behavior to BaseSession. Keep `session-runtime:event`, V2 Run event names, text stream events, thinking stream events, usage, Tool events, wait events, continuation events, automation events, App events, and recovery events. `session/adapter_translate.go` must explicitly convert every BaseSession event payload that differs from the V2 transport shape.
+
+- [ ] Keep V3 Workflow events on `session-v3-runtime:event` and do not use coarse Workflow `workChanged` events as a replacement for V2 normal runtime events. V2 normal events must continue to come from BaseSession; V3 Workflow events must describe Workflow execution facts only.
+
+- [ ] Preserve provider usage, protocol outputs, debugger details, Tool output contents, attachment handles, and App semantic output in BaseSession projection. `sessionstorev3/v2_compat_projection.go` must translate these canonical facts without creating a V2 persisted cache or silently discarding fields.
+
+- [ ] Keep one Store instance in `cmd/agentgo/app.go`. Continue passing the same `sessionstorev3.Store` to Base persistence, V2 read projection, attachment snapshot storage, and Workflow persistence. Do not create a V2 Store, a Workflow-only Store, or a second attachment Store.
+
+- [ ] Keep startup ordering explicit: initialize BaseSession persistence and restore first, initialize WorkflowSession after BaseSession is available, then bind the Base-to-Workflow bridge. After the ownership split, the bridge must synchronize only Base facts and must not create or restore a duplicate normal conversation runtime.
+
+- [ ] Remove stale package names and imports after the moves. `internal/agentruntimesetup/sessionruntime` must no longer be the normal canonical setup owner after BaseSession setup exists. Keep `workflowsessionruntime` limited to Workflow binding and execution composition. Ensure no package imports deleted `sessionv3` or `sessionv3runtime` paths and no new compatibility package is introduced outside `sessionstorev3`.
