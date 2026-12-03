@@ -1486,7 +1486,7 @@ func (r *Runtime) admitMessageAttachments(
 	ctx context.Context,
 	owner attachmentRuntime.AttachmentStorageOwner,
 	references []attachmentRuntime.AttachmentReference,
-) ([]basesession.Attachment, error) {
+) ([]attachmentRuntime.AttachmentHandle, error) {
 	if len(references) == 0 {
 		return nil, nil
 	}
@@ -1507,10 +1507,10 @@ func (r *Runtime) admitMessageAttachments(
 }
 
 func appendMessageAttachments(
-	persisted []basesession.Attachment,
-	admitted []basesession.Attachment,
-) []basesession.Attachment {
-	output := make([]basesession.Attachment, 0, len(persisted)+len(admitted))
+	persisted []attachmentRuntime.AttachmentHandle,
+	admitted []attachmentRuntime.AttachmentHandle,
+) []attachmentRuntime.AttachmentHandle {
+	output := make([]attachmentRuntime.AttachmentHandle, 0, len(persisted)+len(admitted))
 	output = append(output, persisted...)
 	output = append(output, admitted...)
 	if len(output) == 0 {

@@ -217,7 +217,7 @@ func (a *ModelAgentInvocationAdapter) ResolveWorkflowAgentOwnerModel(
 func (a *ModelAgentInvocationAdapter) PrepareWorkflowModelInvocation(
 	ctx context.Context,
 	model basesession.ArtifactPin,
-) (workflowsessionRuntime.WorkflowPreparedInvocation, error) {
+) (workflowsessionRuntime.PreparedContributionPlan, error) {
 	return a.PrepareWorkflowModelCallInvocation(ctx, model, nil)
 }
 
@@ -225,9 +225,9 @@ func (a *ModelAgentInvocationAdapter) PrepareWorkflowModelCallInvocation(
 	ctx context.Context,
 	model basesession.ArtifactPin,
 	defaults *workflowsessionRuntime.SessionDefaultsOverride,
-) (workflowsessionRuntime.WorkflowPreparedInvocation, error) {
+) (workflowsessionRuntime.PreparedContributionPlan, error) {
 	if err := a.AdmitWorkflowModelTarget(ctx, model); err != nil {
-		return workflowsessionRuntime.WorkflowPreparedInvocation{}, err
+		return workflowsessionRuntime.PreparedContributionPlan{}, err
 	}
 	selection := model.Selection()
 	value, err := a.contributions.Prepare(
@@ -239,10 +239,10 @@ func (a *ModelAgentInvocationAdapter) PrepareWorkflowModelCallInvocation(
 		},
 	)
 	if err != nil {
-		return workflowsessionRuntime.WorkflowPreparedInvocation{}, err
+		return workflowsessionRuntime.PreparedContributionPlan{}, err
 	}
 	if value.Model == nil || *value.Model != model {
-		return workflowsessionRuntime.WorkflowPreparedInvocation{}, errors.New(
+		return workflowsessionRuntime.PreparedContributionPlan{}, errors.New(
 			"workflow model contribution facts differ from the selected model",
 		)
 	}
@@ -252,7 +252,7 @@ func (a *ModelAgentInvocationAdapter) PrepareWorkflowModelCallInvocation(
 func (a *ModelAgentInvocationAdapter) PrepareWorkflowAgentInvocation(
 	ctx context.Context,
 	agent basesession.ArtifactPin,
-) (workflowsessionRuntime.WorkflowPreparedInvocation, error) {
+) (workflowsessionRuntime.PreparedContributionPlan, error) {
 	return a.PrepareWorkflowAgentCallInvocation(ctx, agent, nil)
 }
 
@@ -260,9 +260,9 @@ func (a *ModelAgentInvocationAdapter) PrepareWorkflowAgentCallInvocation(
 	ctx context.Context,
 	agent basesession.ArtifactPin,
 	defaults *workflowsessionRuntime.SessionDefaultsOverride,
-) (workflowsessionRuntime.WorkflowPreparedInvocation, error) {
+) (workflowsessionRuntime.PreparedContributionPlan, error) {
 	if a == nil || a.contributions == nil {
-		return workflowsessionRuntime.WorkflowPreparedInvocation{}, errors.New(
+		return workflowsessionRuntime.PreparedContributionPlan{}, errors.New(
 			"workflow contribution runtime is unavailable",
 		)
 	}
@@ -276,20 +276,20 @@ func (a *ModelAgentInvocationAdapter) PrepareWorkflowAgentCallInvocation(
 		},
 	)
 	if err != nil {
-		return workflowsessionRuntime.WorkflowPreparedInvocation{}, err
+		return workflowsessionRuntime.PreparedContributionPlan{}, err
 	}
 	if value.Agent == nil || *value.Agent != agent {
-		return workflowsessionRuntime.WorkflowPreparedInvocation{}, errors.New(
+		return workflowsessionRuntime.PreparedContributionPlan{}, errors.New(
 			"workflow agent contribution facts differ from the selected agent",
 		)
 	}
 	if value.Model == nil {
-		return workflowsessionRuntime.WorkflowPreparedInvocation{}, errors.New(
+		return workflowsessionRuntime.PreparedContributionPlan{}, errors.New(
 			"workflow agent target has no prepared model contribution",
 		)
 	}
 	if err := a.AdmitWorkflowModelTarget(ctx, *value.Model); err != nil {
-		return workflowsessionRuntime.WorkflowPreparedInvocation{}, err
+		return workflowsessionRuntime.PreparedContributionPlan{}, err
 	}
 	return value, nil
 }

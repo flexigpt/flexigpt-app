@@ -884,8 +884,8 @@ func (r *Runtime) prepareSubmission(
 func (r *Runtime) prepareAttachments(
 	ctx context.Context,
 	owner attachmentRuntime.AttachmentStorageOwner,
-	references []AttachmentReference,
-) (handles []Attachment, normalizedRefs []AttachmentReference, err error) {
+	references []attachmentRuntime.AttachmentReference,
+) (handles []attachmentRuntime.AttachmentHandle, normalizedRefs []attachmentRuntime.AttachmentReference, err error) {
 	if len(references) == 0 {
 		return nil, nil, nil
 	}

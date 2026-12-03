@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
@@ -110,18 +111,18 @@ type MCPDispatchPlan struct {
 }
 
 type AttachmentDispatchPlan struct {
-	MessageID  string                 `json:"messageID,omitempty"`
-	Attachment basesession.Attachment `json:"attachment"`
+	MessageID  string                             `json:"messageID,omitempty"`
+	Attachment attachmentRuntime.AttachmentHandle `json:"attachment"`
 }
 
 type MessageDispatchPlan struct {
-	ID          string                         `json:"id,omitempty"`
-	Role        basesession.MessageRole        `json:"role"`
-	Text        string                         `json:"text,omitempty"`
-	Attachments []basesession.Attachment       `json:"attachments,omitempty"`
-	ToolResults []ToolResultActivity           `json:"toolResults,omitempty"`
-	AppContext  []basesession.AppContextUpdate `json:"appContext,omitempty"`
-	Metadata    jsonutil.CanonicalValue        `json:"metadata,omitempty"`
+	ID          string                               `json:"id,omitempty"`
+	Role        basesession.MessageRole              `json:"role"`
+	Text        string                               `json:"text,omitempty"`
+	Attachments []attachmentRuntime.AttachmentHandle `json:"attachments,omitempty"`
+	ToolResults []ToolResultActivity                 `json:"toolResults,omitempty"`
+	AppContext  []basesession.AppContextUpdate       `json:"appContext,omitempty"`
+	Metadata    jsonutil.CanonicalValue              `json:"metadata,omitempty"`
 }
 
 type ContextDispatchPlan struct {

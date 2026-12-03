@@ -24,7 +24,7 @@ func NewSessionV3Admitter(
 func (a *SessionV3Admitter) AdmitAttachments(
 	ctx context.Context,
 	request basesession.AttachmentAdmissionRequest,
-) ([]basesession.Attachment, error) {
+) ([]attachmentRuntime.AttachmentHandle, error) {
 	if a == nil || a.runtime == nil {
 		return nil, errors.New("v3 attachment admitter is unavailable")
 	}
@@ -33,7 +33,7 @@ func (a *SessionV3Admitter) AdmitAttachments(
 	}
 
 	output := make(
-		[]basesession.Attachment,
+		[]attachmentRuntime.AttachmentHandle,
 		0,
 		len(request.References),
 	)

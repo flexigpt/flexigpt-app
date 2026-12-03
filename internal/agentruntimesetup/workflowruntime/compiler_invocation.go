@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 
+	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
@@ -193,7 +194,7 @@ func compileWorkflowLLMMessage(
 		output.Text = &value
 	}
 	if attachmentsRaw, found := object[workflowLLMFieldAttachments]; found {
-		var attachments []basesession.Attachment
+		var attachments []attachmentRuntime.AttachmentHandle
 		if err := jsonutil.DecodeCanonicalInto(attachmentsRaw, &attachments); err != nil {
 			return workflowsessionRuntime.WorkflowLLMMessage{}, errors.New(
 				"workflow model or agent message attachments are invalid",
@@ -400,7 +401,7 @@ func prepareWorkflowLLMInvocations(
 			)
 		}
 		invocation.PreparedTargets = make(
-			map[string]workflowsessionRuntime.WorkflowPreparedInvocation,
+			map[string]workflowsessionRuntime.PreparedContributionPlan,
 		)
 		for _, use := range callSite.TargetUses {
 			target, found := program.Targets[use.Name]
@@ -408,7 +409,7 @@ func prepareWorkflowLLMInvocations(
 				continue
 			}
 			var (
-				prepared workflowsessionRuntime.WorkflowPreparedInvocation
+				prepared workflowsessionRuntime.PreparedContributionPlan
 				err      error
 				handled  bool
 			)

@@ -10,6 +10,7 @@ import (
 
 	"cel.dev/cel-go/cel"
 
+	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
@@ -186,12 +187,12 @@ type WorkflowCall struct {
 // receives a ProgramSnapshot. Runtime evaluates only typed templates and does
 // not decode a generic Workflow JSON request envelope.
 type WorkflowLLMInvocation struct {
-	Messages            []WorkflowLLMMessage                  `json:"messages,omitempty"`
-	MessageSegments     []WorkflowLLMMessageSegment           `json:"messageSegments,omitempty"`
-	Instructions        []WorkflowLLMInstruction              `json:"instructions,omitempty"`
-	InstructionSegments []WorkflowLLMInstructionSegment       `json:"instructionSegments,omitempty"`
-	Defaults            *SessionDefaultsOverride              `json:"defaults,omitempty"`
-	PreparedTargets     map[string]WorkflowPreparedInvocation `json:"preparedTargets,omitempty"`
+	Messages            []WorkflowLLMMessage                `json:"messages,omitempty"`
+	MessageSegments     []WorkflowLLMMessageSegment         `json:"messageSegments,omitempty"`
+	Instructions        []WorkflowLLMInstruction            `json:"instructions,omitempty"`
+	InstructionSegments []WorkflowLLMInstructionSegment     `json:"instructionSegments,omitempty"`
+	Defaults            *SessionDefaultsOverride            `json:"defaults,omitempty"`
+	PreparedTargets     map[string]PreparedContributionPlan `json:"preparedTargets,omitempty"`
 }
 
 type WorkflowLLMMessageSegment struct {
@@ -205,9 +206,9 @@ type WorkflowLLMInstructionSegment struct {
 }
 
 type WorkflowLLMMessage struct {
-	Role        basesession.MessageRole  `json:"role"`
-	Text        *WorkflowValue           `json:"text,omitempty"`
-	Attachments []basesession.Attachment `json:"attachments,omitempty"`
+	Role        basesession.MessageRole              `json:"role"`
+	Text        *WorkflowValue                       `json:"text,omitempty"`
+	Attachments []attachmentRuntime.AttachmentHandle `json:"attachments,omitempty"`
 }
 
 type WorkflowLLMInstruction struct {
@@ -279,13 +280,13 @@ type WorkflowTarget struct {
 	ActivityID     string `json:"activityID,omitempty"`
 	BindingVersion string `json:"bindingVersion,omitempty"`
 
-	NestedProgram   *ProgramSnapshot            `json:"nestedProgram,omitempty"`
-	ToolName        string                      `json:"toolName,omitempty"`
-	Contract        *WorkflowCallableInterface  `json:"contract,omitempty"`
-	Effect          EffectContract              `json:"effect"`
-	Invocation      *WorkflowPreparedInvocation `json:"invocation,omitempty"`
-	KeyedCapable    bool                        `json:"keyedCapable,omitempty"`
-	DeclarationPath string                      `json:"declarationPath,omitempty"`
+	NestedProgram   *ProgramSnapshot           `json:"nestedProgram,omitempty"`
+	ToolName        string                     `json:"toolName,omitempty"`
+	Contract        *WorkflowCallableInterface `json:"contract,omitempty"`
+	Effect          EffectContract             `json:"effect"`
+	Invocation      *PreparedContributionPlan  `json:"invocation,omitempty"`
+	KeyedCapable    bool                       `json:"keyedCapable,omitempty"`
+	DeclarationPath string                     `json:"declarationPath,omitempty"`
 }
 
 type WorkflowMCP struct {

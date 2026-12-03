@@ -87,11 +87,11 @@ type WorkflowInvocationTargetAdapter interface {
 	PrepareWorkflowModelInvocation(
 		ctx context.Context,
 		model basesession.ArtifactPin,
-	) (workflowsessionRuntime.WorkflowPreparedInvocation, error)
+	) (workflowsessionRuntime.PreparedContributionPlan, error)
 	PrepareWorkflowAgentInvocation(
 		ctx context.Context,
 		agent basesession.ArtifactPin,
-	) (workflowsessionRuntime.WorkflowPreparedInvocation, error)
+	) (workflowsessionRuntime.PreparedContributionPlan, error)
 }
 
 type WorkflowCallInvocationTargetAdapter interface {
@@ -99,12 +99,12 @@ type WorkflowCallInvocationTargetAdapter interface {
 		ctx context.Context,
 		model basesession.ArtifactPin,
 		defaults *workflowsessionRuntime.SessionDefaultsOverride,
-	) (workflowsessionRuntime.WorkflowPreparedInvocation, error)
+	) (workflowsessionRuntime.PreparedContributionPlan, error)
 	PrepareWorkflowAgentCallInvocation(
 		ctx context.Context,
 		agent basesession.ArtifactPin,
 		defaults *workflowsessionRuntime.SessionDefaultsOverride,
-	) (workflowsessionRuntime.WorkflowPreparedInvocation, error)
+	) (workflowsessionRuntime.PreparedContributionPlan, error)
 }
 
 type BindingRegistry struct {

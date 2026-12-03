@@ -330,7 +330,7 @@ func v2ContinuationFromBase(input basesession.Continuation) (ContinuationInput, 
 }
 
 func v2AttachmentReferencesFromHandles(
-	handles []basesession.Attachment,
+	handles []attachmentRuntime.AttachmentHandle,
 ) []AttachmentReference {
 	if len(handles) == 0 {
 		return nil

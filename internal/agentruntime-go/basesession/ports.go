@@ -212,8 +212,8 @@ type AttachmentPreparer interface {
 	PrepareAttachments(
 		ctx context.Context,
 		owner attachmentRuntime.AttachmentStorageOwner,
-		refs []AttachmentReference,
-	) ([]Attachment, []AttachmentReference, error)
+		refs []attachmentRuntime.AttachmentReference,
+	) ([]attachmentRuntime.AttachmentHandle, []attachmentRuntime.AttachmentReference, error)
 }
 
 type RuntimeEventKind string

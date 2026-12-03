@@ -142,10 +142,6 @@ type PreparedContributionPlan struct {
 	OwnerProvenance          basesession.ConfigurationOwner   `json:"ownerProvenance,omitempty"`
 }
 
-// WorkflowPreparedInvocation remains the Workflow-facing name for the
-// neutral PreparedContributionPlan. It is an alias, not a second contract.
-type WorkflowPreparedInvocation = PreparedContributionPlan
-
 func PreparedContributionKey(
 	kind PreparedContributionKind,
 	pin basesession.ArtifactPin,

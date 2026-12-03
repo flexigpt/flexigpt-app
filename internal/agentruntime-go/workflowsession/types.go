@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
@@ -136,16 +137,16 @@ type Activity struct {
 }
 
 type MessageActivity struct {
-	Role               basesession.MessageRole        `json:"role"`
-	Status             basesession.MessageStatus      `json:"status,omitempty"`
-	Text               string                         `json:"text,omitempty"`
-	Attachments        []basesession.Attachment       `json:"attachments,omitempty"`
-	ToolResults        []ToolResultActivity           `json:"toolResults,omitempty"`
-	AppContext         []basesession.AppContextUpdate `json:"appContext,omitempty"`
-	Metadata           jsonutil.CanonicalValue        `json:"metadata,omitempty"`
-	Error              *SanitizedError                `json:"error,omitempty"`
-	InvocationDefaults *SessionDefaults               `json:"invocationDefaults,omitempty"`
-	InvocationBudget   *ExecutionBudget               `json:"invocationBudget,omitempty"`
+	Role               basesession.MessageRole              `json:"role"`
+	Status             basesession.MessageStatus            `json:"status,omitempty"`
+	Text               string                               `json:"text,omitempty"`
+	Attachments        []attachmentRuntime.AttachmentHandle `json:"attachments,omitempty"`
+	ToolResults        []ToolResultActivity                 `json:"toolResults,omitempty"`
+	AppContext         []basesession.AppContextUpdate       `json:"appContext,omitempty"`
+	Metadata           jsonutil.CanonicalValue              `json:"metadata,omitempty"`
+	Error              *SanitizedError                      `json:"error,omitempty"`
+	InvocationDefaults *SessionDefaults                     `json:"invocationDefaults,omitempty"`
+	InvocationBudget   *ExecutionBudget                     `json:"invocationBudget,omitempty"`
 }
 
 // ToolResultActivity is an explicit carried Tool result. It is used only by
@@ -867,7 +868,7 @@ type LLMWork struct {
 	HistoryActivityIDs []ActivityID `json:"historyActivityIDs,omitempty"`
 
 	ProviderTools      []ProviderManagedToolChoice `json:"providerTools,omitempty"`
-	PreparedInvocation *WorkflowPreparedInvocation `json:"preparedInvocation,omitempty"`
+	PreparedInvocation *PreparedContributionPlan   `json:"preparedInvocation,omitempty"`
 }
 
 type ToolWork struct {
@@ -1159,17 +1160,17 @@ type AppInstance struct {
 }
 
 type ContinuationInput struct {
-	Revision           basesession.Revision           `json:"revision"`
-	ConsumedRevision   basesession.Revision           `json:"consumedRevision,omitempty"`
-	MessageID          ActivityID                     `json:"messageID,omitempty"`
-	MessageCreatedAt   time.Time                      `json:"messageCreatedAt,omitzero"`
-	Text               string                         `json:"text,omitempty"`
-	Attachments        []basesession.Attachment       `json:"attachments,omitempty"`
-	AppContext         []basesession.AppContextUpdate `json:"appContext,omitempty"`
-	Metadata           jsonutil.CanonicalValue        `json:"metadata,omitempty"`
-	InvocationDefaults *SessionDefaults               `json:"invocationDefaults,omitempty"`
-	InvocationBudget   *ExecutionBudget               `json:"invocationBudget,omitempty"`
-	UpdatedAt          time.Time                      `json:"updatedAt,omitzero"`
+	Revision           basesession.Revision                 `json:"revision"`
+	ConsumedRevision   basesession.Revision                 `json:"consumedRevision,omitempty"`
+	MessageID          ActivityID                           `json:"messageID,omitempty"`
+	MessageCreatedAt   time.Time                            `json:"messageCreatedAt,omitzero"`
+	Text               string                               `json:"text,omitempty"`
+	Attachments        []attachmentRuntime.AttachmentHandle `json:"attachments,omitempty"`
+	AppContext         []basesession.AppContextUpdate       `json:"appContext,omitempty"`
+	Metadata           jsonutil.CanonicalValue              `json:"metadata,omitempty"`
+	InvocationDefaults *SessionDefaults                     `json:"invocationDefaults,omitempty"`
+	InvocationBudget   *ExecutionBudget                     `json:"invocationBudget,omitempty"`
+	UpdatedAt          time.Time                            `json:"updatedAt,omitzero"`
 }
 
 // LLMStreamState is the durable incremental output observed before a final
@@ -1791,12 +1792,12 @@ type SignalExecutionCommand struct {
 }
 
 type MessageInput struct {
-	Text                 string                            `json:"text,omitempty"`
-	Attachments          []basesession.Attachment          `json:"attachments,omitempty"`
-	AttachmentReferences []basesession.AttachmentReference `json:"attachmentReferences,omitempty"`
-	Metadata             jsonutil.CanonicalValue           `json:"metadata,omitempty"`
-	Defaults             *SessionDefaultsOverride          `json:"defaults,omitempty"`
-	InvocationBudget     *ExecutionBudget                  `json:"invocationBudget,omitempty"`
+	Text                 string                                  `json:"text,omitempty"`
+	Attachments          []attachmentRuntime.AttachmentHandle    `json:"attachments,omitempty"`
+	AttachmentReferences []attachmentRuntime.AttachmentReference `json:"attachmentReferences,omitempty"`
+	Metadata             jsonutil.CanonicalValue                 `json:"metadata,omitempty"`
+	Defaults             *SessionDefaultsOverride                `json:"defaults,omitempty"`
+	InvocationBudget     *ExecutionBudget                        `json:"invocationBudget,omitempty"`
 
 	// Runtime allocates these before source capture. They are not command
 	// fields and are never exposed through the transport contract.

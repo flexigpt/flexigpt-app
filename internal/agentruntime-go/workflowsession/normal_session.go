@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
@@ -93,7 +94,7 @@ func (r *Runtime) UpdateContinuationInput(
 	}
 
 	input.Attachments = append(
-		append([]basesession.Attachment(nil), input.Attachments...),
+		append([]attachmentRuntime.AttachmentHandle(nil), input.Attachments...),
 		admitted...,
 	)
 	input.AttachmentReferences = nil
@@ -549,7 +550,7 @@ func (r *Runtime) EditAndResend(
 		}, nil
 	}
 	input.Attachments = append(
-		append([]basesession.Attachment(nil), input.Attachments...),
+		append([]attachmentRuntime.AttachmentHandle(nil), input.Attachments...),
 		admitted...,
 	)
 	input.AttachmentReferences = nil
@@ -718,7 +719,7 @@ func continuationFromMessageInput(
 		MessageID:          input.MessageID,
 		MessageCreatedAt:   input.MessageCreatedAt,
 		Text:               input.Text,
-		Attachments:        append([]basesession.Attachment(nil), input.Attachments...),
+		Attachments:        append([]attachmentRuntime.AttachmentHandle(nil), input.Attachments...),
 		AppContext:         cloneAppContextUpdates(previous.AppContext),
 		Metadata:           input.Metadata.Clone(),
 		InvocationDefaults: cloneInvocationDefaults(&resolved),
@@ -745,7 +746,7 @@ func (r *Runtime) consumeContinuationLocked(
 	staged := execution.Continuation
 	input := MessageInput{
 		Text:             staged.Text,
-		Attachments:      append([]basesession.Attachment(nil), staged.Attachments...),
+		Attachments:      append([]attachmentRuntime.AttachmentHandle(nil), staged.Attachments...),
 		Metadata:         staged.Metadata.Clone(),
 		InvocationBudget: cloneBudget(staged.InvocationBudget),
 		MessageID:        staged.MessageID,
@@ -892,7 +893,7 @@ func (r *Runtime) submitNormalMessageToFrameWithDefaultsLocked(
 			Role:               basesession.MessageRoleUser,
 			Status:             basesession.MessageStatusAccepted,
 			Text:               input.Text,
-			Attachments:        append([]basesession.Attachment(nil), input.Attachments...),
+			Attachments:        append([]attachmentRuntime.AttachmentHandle(nil), input.Attachments...),
 			ToolResults:        append([]ToolResultActivity(nil), carried...),
 			AppContext:         cloneAppContextUpdates(appContext),
 			Metadata:           input.Metadata.Clone(),

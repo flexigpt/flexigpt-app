@@ -222,7 +222,7 @@ func (b *Binder) CloseProgramFrameBinding(
 func (b *Binder) AdmitAttachments(
 	ctx context.Context,
 	request basesession.AttachmentAdmissionRequest,
-) ([]basesession.Attachment, error) {
+) ([]attachmentRuntime.AttachmentHandle, error) {
 	if b == nil || b.attachments == nil {
 		return nil, errors.New("session v3 attachment runtime is unavailable")
 	}

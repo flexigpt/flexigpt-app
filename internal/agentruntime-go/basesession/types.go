@@ -207,11 +207,6 @@ const (
 	AutomationHoldIndefinite AutomationHoldScope = "indefinite"
 )
 
-type (
-	Attachment          = attachmentRuntime.AttachmentHandle
-	AttachmentReference = attachmentRuntime.AttachmentReference
-)
-
 type AttachmentAdmissionRequest struct {
 	Owner      attachmentRuntime.AttachmentStorageOwner `json:"owner"`
 	References []attachmentRuntime.AttachmentReference  `json:"references"`
@@ -221,7 +216,7 @@ type AttachmentAdmission interface {
 	AdmitAttachments(
 		ctx context.Context,
 		request AttachmentAdmissionRequest,
-	) ([]Attachment, error)
+	) ([]attachmentRuntime.AttachmentHandle, error)
 }
 
 type HistorySelection struct {
@@ -280,27 +275,27 @@ type SkillSelectionState struct {
 }
 
 type UserInput struct {
-	MessageID            MessageID               `json:"-"`
-	MessageCreatedAt     time.Time               `json:"-"`
-	Text                 string                  `json:"text,omitempty"`
-	Attachments          []Attachment            `json:"attachments,omitempty"`
-	AttachmentReferences []AttachmentReference   `json:"-"`
-	AppContext           []AppContextUpdate      `json:"appContext,omitempty"`
-	Metadata             jsonutil.CanonicalValue `json:"metadata,omitempty"`
+	MessageID            MessageID                               `json:"-"`
+	MessageCreatedAt     time.Time                               `json:"-"`
+	Text                 string                                  `json:"text,omitempty"`
+	Attachments          []attachmentRuntime.AttachmentHandle    `json:"attachments,omitempty"`
+	AttachmentReferences []attachmentRuntime.AttachmentReference `json:"-"`
+	AppContext           []AppContextUpdate                      `json:"appContext,omitempty"`
+	Metadata             jsonutil.CanonicalValue                 `json:"metadata,omitempty"`
 }
 
 type Continuation struct {
-	Revision             Revision                `json:"revision"`
-	ConsumedRevision     Revision                `json:"consumedRevision,omitempty"`
-	MessageID            MessageID               `json:"messageID,omitempty"`
-	MessageCreatedAt     time.Time               `json:"messageCreatedAt,omitzero"`
-	Text                 string                  `json:"text,omitempty"`
-	Attachments          []Attachment            `json:"attachments,omitempty"`
-	AttachmentReferences []AttachmentReference   `json:"-"`
-	AppContext           []AppContextUpdate      `json:"appContext,omitempty"`
-	Defaults             *SessionConfiguration   `json:"defaults,omitempty"`
-	Metadata             jsonutil.CanonicalValue `json:"metadata,omitempty"`
-	UpdatedAt            time.Time               `json:"updatedAt,omitzero"`
+	Revision             Revision                                `json:"revision"`
+	ConsumedRevision     Revision                                `json:"consumedRevision,omitempty"`
+	MessageID            MessageID                               `json:"messageID,omitempty"`
+	MessageCreatedAt     time.Time                               `json:"messageCreatedAt,omitzero"`
+	Text                 string                                  `json:"text,omitempty"`
+	Attachments          []attachmentRuntime.AttachmentHandle    `json:"attachments,omitempty"`
+	AttachmentReferences []attachmentRuntime.AttachmentReference `json:"-"`
+	AppContext           []AppContextUpdate                      `json:"appContext,omitempty"`
+	Defaults             *SessionConfiguration                   `json:"defaults,omitempty"`
+	Metadata             jsonutil.CanonicalValue                 `json:"metadata,omitempty"`
+	UpdatedAt            time.Time                               `json:"updatedAt,omitzero"`
 }
 
 type Conversation struct {
@@ -308,23 +303,23 @@ type Conversation struct {
 }
 
 type ConversationMessage struct {
-	ID                   MessageID                 `json:"id"`
-	CreatedAt            time.Time                 `json:"createdAt"`
-	Role                 MessageRole               `json:"role"`
-	Status               string                    `json:"status,omitempty"`
-	Text                 string                    `json:"text,omitempty"`
-	Attachments          []Attachment              `json:"attachments,omitempty"`
-	AttachmentReferences []AttachmentReference     `json:"-"`
-	AttachmentsHydrated  bool                      `json:"attachmentsHydrated,omitempty"`
-	ProtocolInputs       []jsonutil.CanonicalValue `json:"protocolInputs,omitempty"`
-	ProtocolOutputs      []jsonutil.CanonicalValue `json:"protocolOutputs,omitempty"`
-	ToolResults          []ToolResult              `json:"toolResults,omitempty"`
-	AppContext           []AppContextUpdate        `json:"appContext,omitempty"`
-	InjectedContext      []string                  `json:"injectedContext,omitempty"`
-	ModelOperationID     ModelOperationID          `json:"modelOperationID,omitempty"`
-	Error                *OperationError           `json:"error,omitempty"`
-	Metadata             jsonutil.CanonicalValue   `json:"metadata,omitempty"`
-	RuntimeMetadata      jsonutil.CanonicalValue   `json:"runtimeMetadata,omitempty"`
+	ID                   MessageID                               `json:"id"`
+	CreatedAt            time.Time                               `json:"createdAt"`
+	Role                 MessageRole                             `json:"role"`
+	Status               string                                  `json:"status,omitempty"`
+	Text                 string                                  `json:"text,omitempty"`
+	Attachments          []attachmentRuntime.AttachmentHandle    `json:"attachments,omitempty"`
+	AttachmentReferences []attachmentRuntime.AttachmentReference `json:"-"`
+	AttachmentsHydrated  bool                                    `json:"attachmentsHydrated,omitempty"`
+	ProtocolInputs       []jsonutil.CanonicalValue               `json:"protocolInputs,omitempty"`
+	ProtocolOutputs      []jsonutil.CanonicalValue               `json:"protocolOutputs,omitempty"`
+	ToolResults          []ToolResult                            `json:"toolResults,omitempty"`
+	AppContext           []AppContextUpdate                      `json:"appContext,omitempty"`
+	InjectedContext      []string                                `json:"injectedContext,omitempty"`
+	ModelOperationID     ModelOperationID                        `json:"modelOperationID,omitempty"`
+	Error                *OperationError                         `json:"error,omitempty"`
+	Metadata             jsonutil.CanonicalValue                 `json:"metadata,omitempty"`
+	RuntimeMetadata      jsonutil.CanonicalValue                 `json:"runtimeMetadata,omitempty"`
 }
 
 type OperationError struct {

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 
+	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
@@ -21,7 +22,7 @@ type workflowLLMInvocation struct {
 	Defaults           SessionDefaults
 	InputActivityID    ActivityID
 	HistoryActivityIDs []ActivityID
-	PreparedInvocation *WorkflowPreparedInvocation
+	PreparedInvocation *PreparedContributionPlan
 }
 
 func (v WorkflowLLMInvocation) Validate() error {
@@ -198,9 +199,9 @@ func decodeWorkflowLLMMessageCollection(
 	value jsonutil.CanonicalValue,
 ) ([]WorkflowLLMMessage, error) {
 	var values []struct {
-		Role        basesession.MessageRole  `json:"role"`
-		Text        *string                  `json:"text,omitempty"`
-		Attachments []basesession.Attachment `json:"attachments,omitempty"`
+		Role        basesession.MessageRole              `json:"role"`
+		Text        *string                              `json:"text,omitempty"`
+		Attachments []attachmentRuntime.AttachmentHandle `json:"attachments,omitempty"`
 	}
 	if err := jsonutil.DecodeCanonicalInto(value, &values); err != nil || len(values) == 0 {
 		return nil, errors.New("workflow message collection did not produce typed messages")
@@ -460,9 +461,9 @@ func withoutProviderManagedToolSelection(
 }
 
 func withoutProviderManagedPreparedTool(
-	input *WorkflowPreparedInvocation,
+	input *PreparedContributionPlan,
 	target basesession.ArtifactPin,
-) *WorkflowPreparedInvocation {
+) *PreparedContributionPlan {
 	if input == nil {
 		return nil
 	}

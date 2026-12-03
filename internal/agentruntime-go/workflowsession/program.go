@@ -67,7 +67,7 @@ type agentLoopProgramPayload struct {
 	IsolatedInput      bool                        `json:"isolatedInput,omitempty"`
 	HistoryActivityIDs []ActivityID                `json:"historyActivityIDs,omitempty"`
 	ProviderTools      []ProviderManagedToolChoice `json:"providerTools,omitempty"`
-	PreparedInvocation *WorkflowPreparedInvocation `json:"preparedInvocation,omitempty"`
+	PreparedInvocation *PreparedContributionPlan   `json:"preparedInvocation,omitempty"`
 }
 
 type agentLoopProgramState struct {
@@ -90,7 +90,7 @@ type singleModelProgramPayload struct {
 	IsolatedInput      bool                        `json:"isolatedInput,omitempty"`
 	HistoryActivityIDs []ActivityID                `json:"historyActivityIDs,omitempty"`
 	ProviderTools      []ProviderManagedToolChoice `json:"providerTools,omitempty"`
-	PreparedInvocation *WorkflowPreparedInvocation `json:"preparedInvocation,omitempty"`
+	PreparedInvocation *PreparedContributionPlan   `json:"preparedInvocation,omitempty"`
 }
 
 type singleModelProgramState struct {
@@ -139,7 +139,7 @@ func NewAgentLoopWorkflowInvocationProgram(
 	input ActivityID,
 	history []ActivityID,
 	providerTools []ProviderManagedToolChoice,
-	prepared ...*WorkflowPreparedInvocation,
+	prepared ...*PreparedContributionPlan,
 ) (ProgramSnapshot, error) {
 	return newAgentLoopWorkflowInvocationProgram(
 		defaults,
@@ -175,7 +175,7 @@ func newAgentLoopWorkflowInvocationProgram(
 	input ActivityID,
 	history []ActivityID,
 	providerTools []ProviderManagedToolChoice,
-	prepared ...*WorkflowPreparedInvocation,
+	prepared ...*PreparedContributionPlan,
 ) (ProgramSnapshot, error) {
 	if input == "" {
 		return ProgramSnapshot{}, errors.New(errAgentLoopInputRequired)
@@ -186,7 +186,7 @@ func newAgentLoopWorkflowInvocationProgram(
 		IsolatedInput:      true,
 		HistoryActivityIDs: append([]ActivityID(nil), history...),
 		ProviderTools:      jsonutil.CloneJSONInValue(providerTools),
-		PreparedInvocation: optionalWorkflowPreparedInvocation(prepared),
+		PreparedInvocation: optionalPreparedContributionPlan(prepared),
 	})
 }
 
@@ -218,7 +218,7 @@ func NewSingleModelWorkflowInvocationProgram(
 	input ActivityID,
 	history []ActivityID,
 	providerTools []ProviderManagedToolChoice,
-	prepared ...*WorkflowPreparedInvocation,
+	prepared ...*PreparedContributionPlan,
 ) (ProgramSnapshot, error) {
 	return newSingleModelWorkflowInvocationProgram(
 		defaults,
@@ -254,7 +254,7 @@ func newSingleModelWorkflowInvocationProgram(
 	input ActivityID,
 	history []ActivityID,
 	providerTools []ProviderManagedToolChoice,
-	prepared ...*WorkflowPreparedInvocation,
+	prepared ...*PreparedContributionPlan,
 ) (ProgramSnapshot, error) {
 	if input == "" {
 		return ProgramSnapshot{}, errors.New(errSingleModelInputRequired)
@@ -265,7 +265,7 @@ func newSingleModelWorkflowInvocationProgram(
 		IsolatedInput:      true,
 		HistoryActivityIDs: append([]ActivityID(nil), history...),
 		ProviderTools:      jsonutil.CloneJSONInValue(providerTools),
-		PreparedInvocation: optionalWorkflowPreparedInvocation(prepared),
+		PreparedInvocation: optionalPreparedContributionPlan(prepared),
 	})
 }
 
@@ -277,9 +277,9 @@ func programSnapshot(id string, payload any) (ProgramSnapshot, error) {
 	}, nil
 }
 
-func optionalWorkflowPreparedInvocation(
-	values []*WorkflowPreparedInvocation,
-) *WorkflowPreparedInvocation {
+func optionalPreparedContributionPlan(
+	values []*PreparedContributionPlan,
+) *PreparedContributionPlan {
 	if len(values) == 0 || values[0] == nil {
 		return nil
 	}

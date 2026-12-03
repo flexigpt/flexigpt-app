@@ -437,13 +437,13 @@ type attachmentPreparerAdapter struct {
 func (a attachmentPreparerAdapter) PrepareAttachments(
 	ctx context.Context,
 	owner attachmentRuntime.AttachmentStorageOwner,
-	refs []basesession.AttachmentReference,
-) (handles []basesession.Attachment, prepared []basesession.AttachmentReference, err error) {
+	refs []attachmentRuntime.AttachmentReference,
+) (handles []attachmentRuntime.AttachmentHandle, prepared []attachmentRuntime.AttachmentReference, err error) {
 	prepared, err = a.inner.PrepareAttachments(ctx, owner, refs)
 	if err != nil {
 		return nil, nil, err
 	}
-	handles = make([]basesession.Attachment, 0, len(prepared))
+	handles = make([]attachmentRuntime.AttachmentHandle, 0, len(prepared))
 	for _, ref := range prepared {
 		if ref.Handle == nil {
 			return nil, nil, errors.New("attachment preparer returned a reference without a snapshot handle")
