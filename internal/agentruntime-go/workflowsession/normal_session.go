@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -929,7 +930,7 @@ func (r *Runtime) submitNormalMessageToFrameWithDefaultsLocked(
 func (r *Runtime) completeNormalToolCall(
 	ctx context.Context,
 	meta CommandMeta,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	workItemID WorkItemID,
 	kind ToolOutputKind,
@@ -954,7 +955,7 @@ func (r *Runtime) completeNormalToolCall(
 		resolvedExecutionID,
 		struct {
 			Meta        CommandMeta
-			SessionID   SessionID
+			SessionID   basesession.SessionID
 			ExecutionID ExecutionID
 			WorkItemID  WorkItemID
 			Kind        ToolOutputKind
@@ -1553,7 +1554,7 @@ func applySessionConversationOwnerDefaults(
 
 type stagedAppContextSource struct {
 	ExecutionID ExecutionID
-	Revision    Revision
+	Revision    basesession.Revision
 }
 
 // stagedConversationAppContextLocked transfers App context only from the

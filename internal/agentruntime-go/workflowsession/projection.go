@@ -3,16 +3,17 @@ package workflowsession
 import (
 	"time"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 // SessionRuntimeProjection is the transport-neutral projection for normal
 // Session behavior. It is derived only from the durable Session document.
 type SessionRuntimeProjection struct {
-	SchemaVersion   string    `json:"schemaVersion"`
-	SessionID       SessionID `json:"sessionID"`
-	SessionRevision Revision  `json:"sessionRevision"`
-	Title           string    `json:"title,omitempty"`
+	SchemaVersion   string                `json:"schemaVersion"`
+	SessionID       basesession.SessionID `json:"sessionID"`
+	SessionRevision basesession.Revision  `json:"sessionRevision"`
+	Title           string                `json:"title,omitempty"`
 
 	Activities      []Activity                 `json:"activities"`
 	ModelOperations []ModelOperationProjection `json:"modelOperations"`

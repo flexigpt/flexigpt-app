@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -215,7 +216,7 @@ func (r *Runtime) resolveRestoredDurableWaitsLocked(
 		return false, errors.New("restored durable wait owner is unavailable")
 	}
 
-	ids := make([]WaitID, 0)
+	ids := make([]basesession.WaitID, 0)
 	for _, wait := range execution.Waits {
 		if wait.Status != WaitStatusPending || wait.Request.RuntimeBound {
 			continue

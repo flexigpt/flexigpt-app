@@ -5,6 +5,7 @@ import (
 	"time"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 )
 
@@ -288,28 +289,28 @@ type ToolAttempt struct {
 }
 
 type ToolCall struct {
-	ID                    ToolCallID             `json:"id"`
-	OriginOperationID     OperationID            `json:"originOperationID"`
-	ProviderCallID        string                 `json:"providerCallID,omitempty"`
-	Name                  string                 `json:"name"`
-	ChoiceID              string                 `json:"choiceID,omitempty"`
-	DisplayName           string                 `json:"displayName,omitempty"`
-	Description           string                 `json:"description,omitempty"`
-	Type                  inferenceSpec.ToolType `json:"type,omitempty"`
-	Arguments             json.RawMessage        `json:"arguments,omitempty"`
-	Binding               ToolBinding            `json:"binding"`
-	Required              bool                   `json:"required"`
-	ProviderManaged       bool                   `json:"providerManaged,omitempty"`
-	Automatic             bool                   `json:"automatic,omitempty"`
-	Source                ToolCallSource         `json:"source,omitempty"`
-	AppInstanceID         AppInstanceID          `json:"appInstanceID,omitempty"`
-	State                 ToolCallState          `json:"state"`
-	Attempts              []ToolAttempt          `json:"attempts,omitempty"`
-	Results               []ToolResult           `json:"results,omitempty"`
-	SelectedResultID      ToolResultID           `json:"selectedResultID,omitempty"`
-	WaitID                WaitID                 `json:"waitID,omitempty"`
-	LastFailure           string                 `json:"lastFailure,omitempty"`
-	ConsumedByOperationID OperationID            `json:"consumedByOperationID,omitempty"`
+	ID                    ToolCallID                 `json:"id"`
+	OriginOperationID     OperationID                `json:"originOperationID"`
+	ProviderCallID        string                     `json:"providerCallID,omitempty"`
+	Name                  string                     `json:"name"`
+	ChoiceID              string                     `json:"choiceID,omitempty"`
+	DisplayName           string                     `json:"displayName,omitempty"`
+	Description           string                     `json:"description,omitempty"`
+	Type                  inferenceSpec.ToolType     `json:"type,omitempty"`
+	Arguments             json.RawMessage            `json:"arguments,omitempty"`
+	Binding               ToolBinding                `json:"binding"`
+	Required              bool                       `json:"required"`
+	ProviderManaged       bool                       `json:"providerManaged,omitempty"`
+	Automatic             bool                       `json:"automatic,omitempty"`
+	Source                basesession.ToolCallSource `json:"source,omitempty"`
+	AppInstanceID         AppInstanceID              `json:"appInstanceID,omitempty"`
+	State                 ToolCallState              `json:"state"`
+	Attempts              []ToolAttempt              `json:"attempts,omitempty"`
+	Results               []ToolResult               `json:"results,omitempty"`
+	SelectedResultID      ToolResultID               `json:"selectedResultID,omitempty"`
+	WaitID                WaitID                     `json:"waitID,omitempty"`
+	LastFailure           string                     `json:"lastFailure,omitempty"`
+	ConsumedByOperationID OperationID                `json:"consumedByOperationID,omitempty"`
 
 	// Authorization is executor-private. It is deliberately excluded from
 	// public snapshots and semantic checkpoint serialization.
@@ -317,20 +318,20 @@ type ToolCall struct {
 }
 
 type ToolCallProposal struct {
-	ID              ToolCallID             `json:"id,omitempty"`
-	ProviderCallID  string                 `json:"providerCallID,omitempty"`
-	Name            string                 `json:"name"`
-	ChoiceID        string                 `json:"choiceID,omitempty"`
-	DisplayName     string                 `json:"displayName,omitempty"`
-	Description     string                 `json:"description,omitempty"`
-	Type            inferenceSpec.ToolType `json:"type,omitempty"`
-	Arguments       json.RawMessage        `json:"arguments,omitempty"`
-	Binding         ToolBinding            `json:"binding"`
-	Required        bool                   `json:"required"`
-	ProviderManaged bool                   `json:"providerManaged,omitempty"`
-	Automatic       bool                   `json:"automatic,omitempty"`
-	Source          ToolCallSource         `json:"source,omitempty"`
-	Error           string                 `json:"error,omitempty"`
+	ID              ToolCallID                 `json:"id,omitempty"`
+	ProviderCallID  string                     `json:"providerCallID,omitempty"`
+	Name            string                     `json:"name"`
+	ChoiceID        string                     `json:"choiceID,omitempty"`
+	DisplayName     string                     `json:"displayName,omitempty"`
+	Description     string                     `json:"description,omitempty"`
+	Type            inferenceSpec.ToolType     `json:"type,omitempty"`
+	Arguments       json.RawMessage            `json:"arguments,omitempty"`
+	Binding         ToolBinding                `json:"binding"`
+	Required        bool                       `json:"required"`
+	ProviderManaged bool                       `json:"providerManaged,omitempty"`
+	Automatic       bool                       `json:"automatic,omitempty"`
+	Source          basesession.ToolCallSource `json:"source,omitempty"`
+	Error           string                     `json:"error,omitempty"`
 }
 
 type WaitingRequest struct {

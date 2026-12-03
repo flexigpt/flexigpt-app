@@ -11,6 +11,7 @@ import (
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 	llmtoolsSpec "github.com/flexigpt/llmtools-go/spec"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
@@ -439,9 +440,9 @@ func (e *V3Executor) ExecuteGo(
 	}, nil
 }
 
-func v3GoConversationSource(source workflowsessionRuntime.ToolCallSource) bool {
-	return source == workflowsessionRuntime.ToolCallSourceModel ||
-		source == workflowsessionRuntime.ToolCallSourceApp
+func v3GoConversationSource(source basesession.ToolCallSource) bool {
+	return source == basesession.ToolCallSourceModel ||
+		source == basesession.ToolCallSourceApp
 }
 
 // V3ToolOutputs produces the v3 durable text projection and canonical
@@ -616,7 +617,7 @@ func v3ChoiceForResolvedTool(
 			Type:        choice.Type,
 			DisplayName: resolved.Tool.DisplayName,
 			Description: resolved.Tool.Description,
-			Source:      workflowsessionRuntime.ToolCallSourceModel,
+			Source:      basesession.ToolCallSourceModel,
 			Binding: workflowsessionRuntime.ToolBinding{
 				Kind: workflowsessionRuntime.ToolBindingKindGo,
 				Go: &workflowsessionRuntime.GoToolBinding{
@@ -659,7 +660,7 @@ func v3ChoiceForResolvedTool(
 			Type:        choice.Type,
 			DisplayName: resolved.Tool.DisplayName,
 			Description: resolved.Tool.Description,
-			Source:      workflowsessionRuntime.ToolCallSourceModel,
+			Source:      basesession.ToolCallSourceModel,
 			Binding: workflowsessionRuntime.ToolBinding{
 				Kind: workflowsessionRuntime.ToolBindingKindProvider,
 				Provider: &workflowsessionRuntime.ProviderToolBinding{

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -74,7 +75,7 @@ func (r *Runtime) acceptWaitResolution(
 		ExecutionID:       execution.ID,
 		SessionRevision:   session.Revision,
 		ExecutionRevision: execution.Revision,
-		WaitIDs:           []WaitID{wait.ID},
+		WaitIDs:           []basesession.WaitID{wait.ID},
 	}
 	wait.ResolutionIntent = &WaitResolutionIntent{
 		Meta:        command.Meta,
@@ -102,9 +103,9 @@ func (r *Runtime) acceptWaitResolution(
 
 func (r *Runtime) launchAcceptedWaitResolution(
 	ctx context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
-	waitID WaitID,
+	waitID basesession.WaitID,
 ) {
 	r.launchAsync("session-v3 wait resolution", func() {
 		r.resolveAcceptedWaitResolution(ctx, sessionID, executionID, waitID)
@@ -113,9 +114,9 @@ func (r *Runtime) launchAcceptedWaitResolution(
 
 func (r *Runtime) resolveAcceptedWaitResolution(
 	ctx context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
-	waitID WaitID,
+	waitID basesession.WaitID,
 ) {
 	r.mu.Lock()
 	if r.closed {
@@ -146,7 +147,7 @@ func (r *Runtime) resolveAcceptedWaitResolution(
 	}
 	resolutionCtx, cancel := context.WithCancel(r.lifecycleCtx)
 	if r.waitResolutionCancels == nil {
-		r.waitResolutionCancels = make(map[WaitID]context.CancelFunc)
+		r.waitResolutionCancels = make(map[basesession.WaitID]context.CancelFunc)
 	}
 	r.waitResolutionCancels[wait.ID] = cancel
 	request := WaitResolutionRequest{
@@ -286,7 +287,7 @@ func (r *Runtime) resolveAcceptedRecoveryWaitLocked(
 	r.publishLocked(ctx, session, execution.ID, RuntimeEventWaitChanged)
 }
 
-func (r *Runtime) cancelWaitResolutionLocked(waitID WaitID) {
+func (r *Runtime) cancelWaitResolutionLocked(waitID basesession.WaitID) {
 	if cancel := r.waitResolutionCancels[waitID]; cancel != nil {
 		delete(r.waitResolutionCancels, waitID)
 		cancel()

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -1084,7 +1085,7 @@ func (r *Runtime) deliverFramePortsLocked(
 
 func (r *Runtime) appendWorkPortStream(
 	ctx context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	workItemID WorkItemID,
 	name string,

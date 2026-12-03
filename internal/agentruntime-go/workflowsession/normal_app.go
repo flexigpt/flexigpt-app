@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -29,7 +30,7 @@ const (
 )
 
 type AppToolPreparationRequest struct {
-	SessionID   SessionID
+	SessionID   basesession.SessionID
 	ExecutionID ExecutionID
 	App         AppInstance
 	ToolName    string
@@ -94,7 +95,7 @@ func (r *Runtime) OpenAppView(
 					ExecutionID:       execution.ID,
 					SessionRevision:   session.Revision,
 					ExecutionRevision: execution.Revision,
-					AppInstanceIDs:    []AppInstanceID{app.ID},
+					AppInstanceIDs:    []basesession.AppInstanceID{app.ID},
 				}, nil
 			}
 			app.Views = append(app.Views, command.ViewID)
@@ -106,7 +107,7 @@ func (r *Runtime) OpenAppView(
 				ExecutionID:       execution.ID,
 				SessionRevision:   session.Revision,
 				ExecutionRevision: execution.Revision,
-				AppInstanceIDs:    []AppInstanceID{app.ID},
+				AppInstanceIDs:    []basesession.AppInstanceID{app.ID},
 			}, nil
 		},
 	)
@@ -263,7 +264,7 @@ func (r *Runtime) ExecuteAppTool(
 	if call.ID == "" || mutableWorkItem(execution, WorkItemID(call.ID)) != nil {
 		call.ID = r.newID()
 	}
-	call.Source = ToolCallSourceApp
+	call.Source = basesession.ToolCallSourceApp
 	call.AppInstanceID = app.ID
 	if err := call.Validate(); err != nil {
 		return r.rejectLocked(
@@ -475,7 +476,7 @@ func (r *Runtime) StageAppContext(
 		ExecutionID:       execution.ID,
 		SessionRevision:   session.Revision,
 		ExecutionRevision: execution.Revision,
-		AppInstanceIDs:    []AppInstanceID{app.ID},
+		AppInstanceIDs:    []basesession.AppInstanceID{app.ID},
 	}
 	r.rememberCommandLocked(session, command.Meta, command, receipt)
 	if err := r.persistLocked(ctx, checkpointReasonAppContextStaged, session); err != nil {
@@ -543,7 +544,7 @@ func (r *Runtime) appExecutor() (AppExecutor, error) {
 
 func mutableAppInstance(
 	execution *Execution,
-	id AppInstanceID,
+	id basesession.AppInstanceID,
 ) *AppInstance {
 	if execution == nil {
 		return nil
@@ -558,7 +559,7 @@ func mutableAppInstance(
 
 func containsAppView(
 	app AppInstance,
-	view AppViewID,
+	view basesession.AppViewID,
 ) bool {
 	return slices.Contains(app.Views, view)
 }
@@ -591,7 +592,7 @@ func (r *Runtime) recordAppInstanceLocked(
 	}
 
 	instance := AppInstance{
-		ID:               AppInstanceID(r.newID()),
+		ID:               basesession.AppInstanceID(r.newID()),
 		ExecutionID:      execution.ID,
 		OriginWorkItemID: item.ID,
 		OriginFrameID:    item.FrameID,
@@ -606,7 +607,7 @@ func (r *Runtime) recordAppInstanceLocked(
 
 func cloneAppInstance(value AppInstance) AppInstance {
 	output := value
-	output.Views = append([]AppViewID(nil), value.Views...)
+	output.Views = append([]basesession.AppViewID(nil), value.Views...)
 	output.Binding = cloneAppToolBinding(value.Binding)
 	return output
 }

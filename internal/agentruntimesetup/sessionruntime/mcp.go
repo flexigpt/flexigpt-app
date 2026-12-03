@@ -11,6 +11,7 @@ import (
 
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	mcpApps "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/apps"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
 	mcpServer "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/server"
@@ -337,7 +338,7 @@ func (c *coordinator) prepareMCPTools(
 				Kind: sessionRuntime.ToolBindingKindMCP,
 				Data: bindingData,
 			},
-			Source: sessionRuntime.ToolCallSourceModel,
+			Source: basesession.ToolCallSourceModel,
 			DisplayName: firstNonEmpty(
 				tool.DisplayName,
 				"MCP Tool",

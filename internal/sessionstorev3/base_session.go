@@ -16,7 +16,7 @@ func cloneBaseSession(value basesession.Session) basesession.Session {
 
 func validateBaseSession(
 	value basesession.Session,
-	documentID workflowsessionRuntime.SessionID,
+	documentID basesession.SessionID,
 ) error {
 	if err := validateStoreSessionIDText(string(value.ID)); err != nil {
 		return err

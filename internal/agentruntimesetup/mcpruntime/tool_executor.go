@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
 	mcpServer "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/server"
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
@@ -360,7 +361,7 @@ func decodeMCPToolRequest(
 	}
 
 	source := mcpServer.MCPInvocationSourceModel
-	if request.ToolCall.Source == sessionRuntime.ToolCallSourceApp {
+	if request.ToolCall.Source == basesession.ToolCallSourceApp {
 		source = mcpServer.MCPInvocationSourceApp
 	}
 

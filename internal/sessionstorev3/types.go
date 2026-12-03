@@ -33,8 +33,8 @@ type SearchSessionsRequest struct {
 }
 
 type SessionListItem struct {
-	ID                 workflowsessionRuntime.SessionID     `json:"id"`
-	Revision           workflowsessionRuntime.Revision      `json:"revision"`
+	ID                 basesession.SessionID                `json:"id"`
+	Revision           basesession.Revision                 `json:"revision"`
 	Title              string                               `json:"title,omitempty"`
 	CreatedAt          time.Time                            `json:"createdAt"`
 	UpdatedAt          time.Time                            `json:"updatedAt"`
@@ -58,14 +58,14 @@ type SemanticSessionExport struct {
 }
 
 type ListExecutionsRequest struct {
-	SessionID  workflowsessionRuntime.SessionID `json:"sessionID"`
-	ActiveOnly bool                             `json:"activeOnly,omitempty"`
-	Limit      int                              `json:"limit,omitempty"`
+	SessionID  basesession.SessionID `json:"sessionID"`
+	ActiveOnly bool                  `json:"activeOnly,omitempty"`
+	Limit      int                   `json:"limit,omitempty"`
 }
 
 type ExecutionListItem struct {
 	ID        workflowsessionRuntime.ExecutionID       `json:"id"`
-	Revision  workflowsessionRuntime.Revision          `json:"revision"`
+	Revision  basesession.Revision                     `json:"revision"`
 	State     workflowsessionRuntime.ExecutionState    `json:"state"`
 	CreatedAt time.Time                                `json:"createdAt"`
 	UpdatedAt time.Time                                `json:"updatedAt"`
@@ -83,7 +83,7 @@ const (
 type sessionDocument struct {
 	SchemaVersion string                                 `json:"schemaVersion"`
 	Kind          sessionDocumentKind                    `json:"kind"`
-	SessionID     workflowsessionRuntime.SessionID       `json:"sessionID"`
+	SessionID     basesession.SessionID                  `json:"sessionID"`
 	Base          *basesession.Session                   `json:"base,omitempty"`
 	Workflow      *workflowsessionRuntime.State          `json:"workflow,omitempty"`
 	DeletedAt     *time.Time                             `json:"deletedAt,omitempty"`

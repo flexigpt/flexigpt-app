@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 )
 
 var (
@@ -125,7 +127,7 @@ func (s Session) Validate() error {
 		}
 	}
 
-	commands := make(map[CommandID]struct{}, len(s.Commands))
+	commands := make(map[basesession.CommandID]struct{}, len(s.Commands))
 	for _, command := range s.Commands {
 		if err := validateID("command id", string(command.ID)); err != nil {
 			return err
@@ -528,7 +530,7 @@ func (m MessageInput) Validate() error {
 	return nil
 }
 
-func (e Execution) Validate(sessionID SessionID) error {
+func (e Execution) Validate(sessionID basesession.SessionID) error {
 	if err := validateID("execution id", string(e.ID)); err != nil {
 		return err
 	}
@@ -619,7 +621,7 @@ func (e Execution) Validate(sessionID SessionID) error {
 		}
 		attempts[attempt.ID] = struct{}{}
 	}
-	waits := make(map[WaitID]struct{}, len(e.Waits))
+	waits := make(map[basesession.WaitID]struct{}, len(e.Waits))
 	for _, wait := range e.Waits {
 		if _, found := items[wait.WorkItemID]; !found &&
 			wait.WorkItemID != recoveryReviewWorkItemID {

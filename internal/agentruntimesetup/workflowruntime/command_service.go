@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
@@ -24,13 +25,13 @@ var (
 type WorkflowCommandRuntime interface {
 	FindCommandReceipt(
 		ctx context.Context,
-		sessionID workflowsessionRuntime.SessionID,
+		sessionID basesession.SessionID,
 		meta workflowsessionRuntime.CommandMeta,
 		payload any,
 	) (*workflowsessionRuntime.CommandReceipt, bool, error)
 	GetSession(
 		ctx context.Context,
-		id workflowsessionRuntime.SessionID,
+		id basesession.SessionID,
 	) (workflowsessionRuntime.Session, error)
 	StartWorkflow(
 		ctx context.Context,
@@ -54,7 +55,7 @@ type WorkflowCommandService struct {
 
 type WorkflowStartRequest struct {
 	Meta        workflowsessionRuntime.CommandMeta       `json:"meta"`
-	SessionID   workflowsessionRuntime.SessionID         `json:"sessionID"`
+	SessionID   basesession.SessionID                    `json:"sessionID"`
 	ExecutionID workflowsessionRuntime.ExecutionID       `json:"executionID,omitempty"`
 	Workflow    workflowsessionRuntime.ArtifactSelection `json:"workflow"`
 	Input       jsonutil.CanonicalValue                  `json:"input"`
@@ -62,7 +63,7 @@ type WorkflowStartRequest struct {
 
 type WorkflowTriggerRegistrationRequest struct {
 	Meta      workflowsessionRuntime.CommandMeta       `json:"meta"`
-	SessionID workflowsessionRuntime.SessionID         `json:"sessionID"`
+	SessionID basesession.SessionID                    `json:"sessionID"`
 	Workflow  workflowsessionRuntime.ArtifactSelection `json:"workflow"`
 }
 

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	inferenceRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/inference"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/contributionruntime"
@@ -414,7 +415,7 @@ func (b *Binder) decodeProviderToolCalls(
 		next := bound
 		next.ID = callID
 		next.Type = call.Type
-		next.Source = workflowsessionRuntime.ToolCallSourceModel
+		next.Source = basesession.ToolCallSourceModel
 		next.ProviderCallID = firstText(call.CallID, call.ID)
 		next.Arguments = arguments
 		calls = append(calls, next)
@@ -439,7 +440,7 @@ func unresolvedProviderToolCall(
 			Kind:       workflowsessionRuntime.ToolBindingKindUnresolved,
 			Unresolved: &workflowsessionRuntime.UnresolvedToolBinding{Reason: reason},
 		},
-		Source: workflowsessionRuntime.ToolCallSourceModel,
+		Source: basesession.ToolCallSourceModel,
 	}
 }
 

@@ -15,15 +15,6 @@ import (
 const SchemaVersion = "session-runtime/v3-attachments"
 
 type (
-	SessionID     = basesession.SessionID
-	CommandID     = basesession.CommandID
-	WaitID        = basesession.WaitID
-	AppInstanceID = basesession.AppInstanceID
-	AppViewID     = basesession.AppViewID
-	Revision      = basesession.Revision
-)
-
-type (
 	ExecutionID         string
 	ActivityID          string
 	ProgramFrameID      string
@@ -34,8 +25,8 @@ type (
 )
 
 type Session struct {
-	ID                    SessionID                    `json:"id"`
-	Revision              Revision                     `json:"revision"`
+	ID                    basesession.SessionID        `json:"id"`
+	Revision              basesession.Revision         `json:"revision"`
 	Title                 string                       `json:"title,omitempty"`
 	CreatedAt             time.Time                    `json:"createdAt"`
 	UpdatedAt             time.Time                    `json:"updatedAt"`
@@ -289,11 +280,11 @@ type WorkflowActivity struct {
 }
 
 type WaitActivity struct {
-	WaitID     WaitID          `json:"waitID"`
-	Status     WaitStatus      `json:"status"`
-	Summary    string          `json:"summary,omitempty"`
-	Resolution WaitResolution  `json:"resolution,omitempty"`
-	Error      *SanitizedError `json:"error,omitempty"`
+	WaitID     basesession.WaitID `json:"waitID"`
+	Status     WaitStatus         `json:"status"`
+	Summary    string             `json:"summary,omitempty"`
+	Resolution WaitResolution     `json:"resolution,omitempty"`
+	Error      *SanitizedError    `json:"error,omitempty"`
 }
 
 type ExecutionState string
@@ -403,8 +394,8 @@ type ConversationHandoffIntent struct {
 
 type Execution struct {
 	ID                ExecutionID                  `json:"id"`
-	SessionID         SessionID                    `json:"sessionID"`
-	Revision          Revision                     `json:"revision"`
+	SessionID         basesession.SessionID        `json:"sessionID"`
+	Revision          basesession.Revision         `json:"revision"`
 	State             ExecutionState               `json:"state"`
 	CreatedAt         time.Time                    `json:"createdAt"`
 	UpdatedAt         time.Time                    `json:"updatedAt"`
@@ -458,10 +449,10 @@ const (
 )
 
 type AutomationHold struct {
-	Enabled          bool                `json:"enabled"`
-	Scope            AutomationHoldScope `json:"scope,omitempty"`
-	TargetWorkItemID WorkItemID          `json:"targetWorkItemID,omitempty"`
-	SetByCommandID   CommandID           `json:"setByCommandID,omitempty"`
+	Enabled          bool                  `json:"enabled"`
+	Scope            AutomationHoldScope   `json:"scope,omitempty"`
+	TargetWorkItemID WorkItemID            `json:"targetWorkItemID,omitempty"`
+	SetByCommandID   basesession.CommandID `json:"setByCommandID,omitempty"`
 }
 
 type ExecutionOutcomeKind string
@@ -911,7 +902,7 @@ type WorkItem struct {
 	UpdatedAt              time.Time               `json:"updatedAt"`
 	DispatchedAt           *time.Time              `json:"dispatchedAt,omitempty"`
 	CompletedAt            *time.Time              `json:"completedAt,omitempty"`
-	WaitID                 WaitID                  `json:"waitID,omitempty"`
+	WaitID                 basesession.WaitID      `json:"waitID,omitempty"`
 	Evaluation             *EvaluationBoundary     `json:"evaluation,omitempty"`
 }
 
@@ -963,35 +954,23 @@ type LLMWork struct {
 type ToolWork struct {
 	Call   ToolCall       `json:"call"`
 	Target *ArtifactPin   `json:"target,omitempty"`
-	MCP    *MCPToolTarget `json:"mcp,omitempty"`
+	MCP    *WorkflowMCP   `json:"mcp,omitempty"`
 	Origin *LLMToolOrigin `json:"origin,omitempty"`
 }
 
-type ToolCallSource = basesession.ToolCallSource
-
-const (
-	ToolCallSourceModel = basesession.ToolCallSourceModel
-	ToolCallSourceApp   = basesession.ToolCallSourceApp
-)
-
-// MCPToolTarget retains the prepared MCP Tool identity produced by Workflow
-// setup. It is an alias so local Tool binding receives the same immutable
-// server, discovery, policy, and provider Tool facts as Workflow planning.
-type MCPToolTarget = WorkflowMCP
-
 type ToolCall struct {
-	ID             string                  `json:"id"`
-	ProviderCallID string                  `json:"providerCallID,omitempty"`
-	Name           string                  `json:"name"`
-	ChoiceID       string                  `json:"choiceID,omitempty"`
-	Type           inferenceSpec.ToolType  `json:"type,omitempty"`
-	DisplayName    string                  `json:"displayName,omitempty"`
-	Description    string                  `json:"description,omitempty"`
-	Source         ToolCallSource          `json:"source,omitempty"`
-	AppInstanceID  AppInstanceID           `json:"appInstanceID,omitempty"`
-	Arguments      jsonutil.CanonicalValue `json:"arguments,omitempty"`
-	Binding        ToolBinding             `json:"binding"`
-	Automatic      bool                    `json:"automatic"`
+	ID             string                     `json:"id"`
+	ProviderCallID string                     `json:"providerCallID,omitempty"`
+	Name           string                     `json:"name"`
+	ChoiceID       string                     `json:"choiceID,omitempty"`
+	Type           inferenceSpec.ToolType     `json:"type,omitempty"`
+	DisplayName    string                     `json:"displayName,omitempty"`
+	Description    string                     `json:"description,omitempty"`
+	Source         basesession.ToolCallSource `json:"source,omitempty"`
+	AppInstanceID  basesession.AppInstanceID  `json:"appInstanceID,omitempty"`
+	Arguments      jsonutil.CanonicalValue    `json:"arguments,omitempty"`
+	Binding        ToolBinding                `json:"binding"`
+	Automatic      bool                       `json:"automatic"`
 }
 
 type ToolBindingKind = basesession.ToolBindingKind
@@ -1158,7 +1137,7 @@ type ExecutionSignal struct {
 	Data                     jsonutil.CanonicalValue   `json:"data"`
 	Correlation              jsonutil.CanonicalValue   `json:"correlation,omitempty"`
 	CreatedAt                time.Time                 `json:"createdAt"`
-	ConsumedBy               []WaitID                  `json:"consumedBy,omitempty"`
+	ConsumedBy               []basesession.WaitID      `json:"consumedBy,omitempty"`
 	OwnerWorkItemID          WorkItemID                `json:"ownerWorkItemID,omitempty"`
 	OwnerFrameID             ProgramFrameID            `json:"ownerFrameID,omitempty"`
 	ConsumedSubscriptions    []string                  `json:"consumedSubscriptions,omitempty"`
@@ -1183,7 +1162,7 @@ type ChannelMessage struct {
 	Correlation      jsonutil.CanonicalValue `json:"correlation,omitempty"`
 	DeduplicationKey string                  `json:"deduplicationKey,omitempty"`
 	CreatedAt        time.Time               `json:"createdAt"`
-	ConsumedBy       []WaitID                `json:"consumedBy,omitempty"`
+	ConsumedBy       []basesession.WaitID    `json:"consumedBy,omitempty"`
 	OwnerWorkItemID  WorkItemID              `json:"ownerWorkItemID,omitempty"`
 	OwnerFrameID     ProgramFrameID          `json:"ownerFrameID,omitempty"`
 	AttemptID        AttemptID               `json:"attemptID,omitempty"`
@@ -1240,14 +1219,14 @@ type SemanticBinding struct {
 }
 
 type WorkItemOutput struct {
-	LLM            *LLMOutput              `json:"llm,omitempty"`
-	Tool           *ToolOutput             `json:"tool,omitempty"`
-	Value          jsonutil.CanonicalValue `json:"value,omitempty"`
-	Emit           *EmitReceipt            `json:"emit,omitempty"`
-	App            *AppOutput              `json:"app,omitempty"`
-	AppInstanceID  AppInstanceID           `json:"appInstanceID,omitempty"`
-	TargetResolver *TargetResolverOutput   `json:"targetResolver,omitempty"`
-	Receipt        *ExternalReceipt        `json:"receipt,omitempty"`
+	LLM            *LLMOutput                `json:"llm,omitempty"`
+	Tool           *ToolOutput               `json:"tool,omitempty"`
+	Value          jsonutil.CanonicalValue   `json:"value,omitempty"`
+	Emit           *EmitReceipt              `json:"emit,omitempty"`
+	App            *AppOutput                `json:"app,omitempty"`
+	AppInstanceID  basesession.AppInstanceID `json:"appInstanceID,omitempty"`
+	TargetResolver *TargetResolverOutput     `json:"targetResolver,omitempty"`
+	Receipt        *ExternalReceipt          `json:"receipt,omitempty"`
 }
 
 // AppOutput is the durable semantic result of an MCP Tool response that
@@ -1258,21 +1237,21 @@ type AppOutput struct {
 }
 
 type AppInstance struct {
-	ID                AppInstanceID  `json:"id"`
-	ExecutionID       ExecutionID    `json:"executionID"`
-	OriginWorkItemID  WorkItemID     `json:"originWorkItemID"`
-	OriginFrameID     ProgramFrameID `json:"originFrameID"`
-	ServerID          string         `json:"serverID"`
-	ResourceURI       string         `json:"resourceURI,omitempty"`
-	Binding           ToolBinding    `json:"binding"`
-	CreatedAt         time.Time      `json:"createdAt"`
-	Views             []AppViewID    `json:"views,omitempty"`
-	UnavailableReason string         `json:"unavailableReason,omitempty"`
+	ID                basesession.AppInstanceID `json:"id"`
+	ExecutionID       ExecutionID               `json:"executionID"`
+	OriginWorkItemID  WorkItemID                `json:"originWorkItemID"`
+	OriginFrameID     ProgramFrameID            `json:"originFrameID"`
+	ServerID          string                    `json:"serverID"`
+	ResourceURI       string                    `json:"resourceURI,omitempty"`
+	Binding           ToolBinding               `json:"binding"`
+	CreatedAt         time.Time                 `json:"createdAt"`
+	Views             []basesession.AppViewID   `json:"views,omitempty"`
+	UnavailableReason string                    `json:"unavailableReason,omitempty"`
 }
 
 type ContinuationInput struct {
-	Revision           Revision                `json:"revision"`
-	ConsumedRevision   Revision                `json:"consumedRevision,omitempty"`
+	Revision           basesession.Revision    `json:"revision"`
+	ConsumedRevision   basesession.Revision    `json:"consumedRevision,omitempty"`
 	MessageID          ActivityID              `json:"messageID,omitempty"`
 	MessageCreatedAt   time.Time               `json:"messageCreatedAt,omitzero"`
 	Text               string                  `json:"text,omitempty"`
@@ -1400,9 +1379,9 @@ const (
 // attached to its Wait until the owner settles the requested resolution.
 type WaitResolutionIntent struct {
 	Meta        CommandMeta             `json:"meta"`
-	SessionID   SessionID               `json:"sessionID"`
+	SessionID   basesession.SessionID   `json:"sessionID"`
 	ExecutionID ExecutionID             `json:"executionID"`
-	WaitID      WaitID                  `json:"waitID"`
+	WaitID      basesession.WaitID      `json:"waitID"`
 	Resolution  WaitResolution          `json:"resolution"`
 	Response    jsonutil.CanonicalValue `json:"response,omitempty"`
 	Actor       *HumanActor             `json:"actor,omitempty"`
@@ -1443,7 +1422,7 @@ type WaitAssignees struct {
 }
 
 type Wait struct {
-	ID               WaitID                  `json:"id"`
+	ID               basesession.WaitID      `json:"id"`
 	WorkItemID       WorkItemID              `json:"workItemID"`
 	Status           WaitStatus              `json:"status"`
 	Request          WaitRequest             `json:"request"`
@@ -1680,14 +1659,14 @@ type ProgramFrameBindingCloser interface {
 // successfully. It is distinct from cancellation and therefore permits the
 // persisted restore or retain ownership policy to settle normally.
 type CompleteConversationHandoffCommand struct {
-	Meta        CommandMeta `json:"meta"`
-	SessionID   SessionID   `json:"sessionID"`
-	ExecutionID ExecutionID `json:"executionID"`
-	HandoffID   string      `json:"handoffID"`
+	Meta        CommandMeta           `json:"meta"`
+	SessionID   basesession.SessionID `json:"sessionID"`
+	ExecutionID ExecutionID           `json:"executionID"`
+	HandoffID   string                `json:"handoffID"`
 }
 
 type WorkflowAdmissionRequest struct {
-	SessionID   SessionID               `json:"sessionID"`
+	SessionID   basesession.SessionID   `json:"sessionID"`
 	ExecutionID ExecutionID             `json:"executionID"`
 	Workflow    ArtifactSelection       `json:"workflow"`
 	Input       jsonutil.CanonicalValue `json:"input"`
@@ -1717,7 +1696,7 @@ type CheckpointCommitStatus interface {
 }
 
 type SessionDeletionSink interface {
-	HandleSessionDeleted(ctx context.Context, sessionID SessionID) error
+	HandleSessionDeleted(ctx context.Context, sessionID basesession.SessionID) error
 }
 
 // SessionTombstoneDeletionSink preserves deletion-command idempotency with
@@ -1742,7 +1721,7 @@ type RuntimeRestorer interface {
 }
 
 type RetiredSessionRestorer interface {
-	RestoreRetiredSession(ctx context.Context, sessionID SessionID) error
+	RestoreRetiredSession(ctx context.Context, sessionID basesession.SessionID) error
 }
 
 type RecoverySource interface {
@@ -1761,11 +1740,11 @@ const (
 )
 
 type RuntimeEvent struct {
-	SessionID   SessionID        `json:"sessionID"`
-	ExecutionID ExecutionID      `json:"executionID,omitempty"`
-	Sequence    uint64           `json:"sequence"`
-	Kind        RuntimeEventKind `json:"kind"`
-	At          time.Time        `json:"at"`
+	SessionID   basesession.SessionID `json:"sessionID"`
+	ExecutionID ExecutionID           `json:"executionID,omitempty"`
+	Sequence    uint64                `json:"sequence"`
+	Kind        RuntimeEventKind      `json:"kind"`
+	At          time.Time             `json:"at"`
 }
 
 type EventPublisher interface {
@@ -1773,71 +1752,71 @@ type EventPublisher interface {
 }
 
 type CommandMeta struct {
-	ID                        CommandID `json:"id"`
-	ExpectedSessionRevision   *Revision `json:"expectedSessionRevision,omitempty"`
-	ExpectedExecutionRevision *Revision `json:"expectedExecutionRevision,omitempty"`
+	ID                        basesession.CommandID `json:"id"`
+	ExpectedSessionRevision   *basesession.Revision `json:"expectedSessionRevision,omitempty"`
+	ExpectedExecutionRevision *basesession.Revision `json:"expectedExecutionRevision,omitempty"`
 }
 
 type CommandRecord struct {
-	ID          CommandID      `json:"id"`
-	Fingerprint string         `json:"fingerprint"`
-	Receipt     CommandReceipt `json:"receipt"`
-	RecordedAt  time.Time      `json:"recordedAt"`
+	ID          basesession.CommandID `json:"id"`
+	Fingerprint string                `json:"fingerprint"`
+	Receipt     CommandReceipt        `json:"receipt"`
+	RecordedAt  time.Time             `json:"recordedAt"`
 }
 
 // SessionTombstone is the durable deletion barrier retained after a Session
 // document is deleted. Commands are retained so an accepted deletion command
 // remains idempotent across Runtime restart.
 type SessionTombstone struct {
-	SessionID SessionID       `json:"sessionID"`
-	DeletedAt time.Time       `json:"deletedAt"`
-	Commands  []CommandRecord `json:"commands,omitempty"`
+	SessionID basesession.SessionID `json:"sessionID"`
+	DeletedAt time.Time             `json:"deletedAt"`
+	Commands  []CommandRecord       `json:"commands,omitempty"`
 }
 
 type CommandReceipt struct {
-	CommandID         CommandID       `json:"commandID"`
-	Accepted          bool            `json:"accepted"`
-	Duplicate         bool            `json:"duplicate,omitempty"`
-	SessionID         SessionID       `json:"sessionID,omitempty"`
-	ExecutionID       ExecutionID     `json:"executionID,omitempty"`
-	SessionRevision   Revision        `json:"sessionRevision,omitempty"`
-	ExecutionRevision Revision        `json:"executionRevision,omitempty"`
-	ActivityIDs       []ActivityID    `json:"activityIDs,omitempty"`
-	WorkItemIDs       []WorkItemID    `json:"workItemIDs,omitempty"`
-	WaitIDs           []WaitID        `json:"waitIDs,omitempty"`
-	AppInstanceIDs    []AppInstanceID `json:"appInstanceIDs,omitempty"`
-	Message           string          `json:"message,omitempty"`
+	CommandID         basesession.CommandID       `json:"commandID"`
+	Accepted          bool                        `json:"accepted"`
+	Duplicate         bool                        `json:"duplicate,omitempty"`
+	SessionID         basesession.SessionID       `json:"sessionID,omitempty"`
+	ExecutionID       ExecutionID                 `json:"executionID,omitempty"`
+	SessionRevision   basesession.Revision        `json:"sessionRevision,omitempty"`
+	ExecutionRevision basesession.Revision        `json:"executionRevision,omitempty"`
+	ActivityIDs       []ActivityID                `json:"activityIDs,omitempty"`
+	WorkItemIDs       []WorkItemID                `json:"workItemIDs,omitempty"`
+	WaitIDs           []basesession.WaitID        `json:"waitIDs,omitempty"`
+	AppInstanceIDs    []basesession.AppInstanceID `json:"appInstanceIDs,omitempty"`
+	Message           string                      `json:"message,omitempty"`
 }
 
 type CreateSessionCommand struct {
 	Meta      CommandMeta             `json:"meta"`
-	SessionID SessionID               `json:"sessionID,omitempty"`
+	SessionID basesession.SessionID   `json:"sessionID,omitempty"`
 	Title     string                  `json:"title,omitempty"`
 	Defaults  SessionDefaults         `json:"defaults"`
 	Metadata  jsonutil.CanonicalValue `json:"metadata,omitempty"`
 }
 
 type RenameSessionCommand struct {
-	Meta      CommandMeta `json:"meta"`
-	SessionID SessionID   `json:"sessionID"`
-	Title     string      `json:"title"`
+	Meta      CommandMeta           `json:"meta"`
+	SessionID basesession.SessionID `json:"sessionID"`
+	Title     string                `json:"title"`
 }
 
 type UpdateSessionDefaultsCommand struct {
-	Meta      CommandMeta     `json:"meta"`
-	SessionID SessionID       `json:"sessionID"`
-	Defaults  SessionDefaults `json:"defaults"`
+	Meta      CommandMeta           `json:"meta"`
+	SessionID basesession.SessionID `json:"sessionID"`
+	Defaults  SessionDefaults       `json:"defaults"`
 }
 
 type DeleteSessionCommand struct {
-	Meta      CommandMeta `json:"meta"`
-	SessionID SessionID   `json:"sessionID"`
+	Meta      CommandMeta           `json:"meta"`
+	SessionID basesession.SessionID `json:"sessionID"`
 }
 
 type SubmitMessageCommand struct {
-	Meta      CommandMeta  `json:"meta"`
-	SessionID SessionID    `json:"sessionID"`
-	Input     MessageInput `json:"input"`
+	Meta      CommandMeta           `json:"meta"`
+	SessionID basesession.SessionID `json:"sessionID"`
+	Input     MessageInput          `json:"input"`
 }
 
 // WorkflowStartCommandIdentity is the caller-owned command identity for a
@@ -1848,7 +1827,7 @@ type SubmitMessageCommand struct {
 // Artifacts, bindings, or Workflow preparation resources.
 type WorkflowStartCommandIdentity struct {
 	Meta        CommandMeta             `json:"meta"`
-	SessionID   SessionID               `json:"sessionID"`
+	SessionID   basesession.SessionID   `json:"sessionID"`
 	ExecutionID ExecutionID             `json:"executionID,omitempty"`
 	Workflow    ArtifactSelection       `json:"workflow"`
 	Input       jsonutil.CanonicalValue `json:"input"`
@@ -1856,7 +1835,7 @@ type WorkflowStartCommandIdentity struct {
 
 type StartWorkflowCommand struct {
 	Meta            CommandMeta                   `json:"meta"`
-	SessionID       SessionID                     `json:"sessionID"`
+	SessionID       basesession.SessionID         `json:"sessionID"`
 	ExecutionID     ExecutionID                   `json:"executionID,omitempty"`
 	Program         ProgramSnapshot               `json:"program"`
 	CommandIdentity *WorkflowStartCommandIdentity `json:"-"`
@@ -1866,21 +1845,21 @@ type StartWorkflowCommand struct {
 // identity for trigger registration. Program preparation is intentionally
 // outside this identity.
 type WorkflowTriggerRegistrationCommandIdentity struct {
-	Meta      CommandMeta       `json:"meta"`
-	SessionID SessionID         `json:"sessionID"`
-	Workflow  ArtifactSelection `json:"workflow"`
+	Meta      CommandMeta           `json:"meta"`
+	SessionID basesession.SessionID `json:"sessionID"`
+	Workflow  ArtifactSelection     `json:"workflow"`
 }
 
 type RegisterWorkflowTriggersCommand struct {
 	Meta            CommandMeta                                 `json:"meta"`
-	SessionID       SessionID                                   `json:"sessionID"`
+	SessionID       basesession.SessionID                       `json:"sessionID"`
 	Program         ProgramSnapshot                             `json:"program"`
 	CommandIdentity *WorkflowTriggerRegistrationCommandIdentity `json:"-"`
 }
 
 type SetTriggerRegistrationStateCommand struct {
 	Meta      CommandMeta              `json:"meta"`
-	SessionID SessionID                `json:"sessionID"`
+	SessionID basesession.SessionID    `json:"sessionID"`
 	TriggerID TriggerID                `json:"triggerID"`
 	State     TriggerRegistrationState `json:"state"`
 }
@@ -1892,7 +1871,7 @@ type SetTriggerRegistrationStateCommand struct {
 // idempotency remains independent and is retained by Session.Commands.
 type AcceptTriggerEventCommand struct {
 	Meta        CommandMeta             `json:"meta"`
-	SessionID   SessionID               `json:"sessionID"`
+	SessionID   basesession.SessionID   `json:"sessionID"`
 	Source      string                  `json:"source"`
 	EventID     string                  `json:"eventID"`
 	Name        string                  `json:"name"`
@@ -1903,7 +1882,7 @@ type AcceptTriggerEventCommand struct {
 
 type SignalExecutionCommand struct {
 	Meta        CommandMeta             `json:"meta"`
-	SessionID   SessionID               `json:"sessionID"`
+	SessionID   basesession.SessionID   `json:"sessionID"`
 	ExecutionID ExecutionID             `json:"executionID"`
 	SignalID    string                  `json:"signalID,omitempty"`
 	Source      string                  `json:"source,omitempty"`
@@ -1930,9 +1909,9 @@ type MessageInput struct {
 // user-message insertion behavior. It is read-only and never creates an
 // Execution-owned Skill session.
 type UserMessageSkillTemplatePreparationRequest struct {
-	SessionID SessionID         `json:"sessionID,omitempty"`
-	Skill     ArtifactSelection `json:"skill"`
-	Arguments map[string]string `json:"arguments,omitempty"`
+	SessionID basesession.SessionID `json:"sessionID,omitempty"`
+	Skill     ArtifactSelection     `json:"skill"`
+	Arguments map[string]string     `json:"arguments,omitempty"`
 }
 
 type UserMessageSkillTemplateResult struct {
@@ -1953,137 +1932,137 @@ type InstructionSkillPreviewResult struct {
 }
 
 type UpdateContinuationInputCommand struct {
-	Meta                  CommandMeta  `json:"meta"`
-	SessionID             SessionID    `json:"sessionID"`
-	ExecutionID           ExecutionID  `json:"executionID"`
-	ExpectedInputRevision *Revision    `json:"expectedInputRevision,omitempty"`
-	Input                 MessageInput `json:"input"`
+	Meta                  CommandMeta           `json:"meta"`
+	SessionID             basesession.SessionID `json:"sessionID"`
+	ExecutionID           ExecutionID           `json:"executionID"`
+	ExpectedInputRevision *basesession.Revision `json:"expectedInputRevision,omitempty"`
+	Input                 MessageInput          `json:"input"`
 }
 
 type ExecuteToolCallsCommand struct {
-	Meta        CommandMeta  `json:"meta"`
-	SessionID   SessionID    `json:"sessionID"`
-	ExecutionID ExecutionID  `json:"executionID"`
-	WorkItemIDs []WorkItemID `json:"workItemIDs,omitempty"`
-	Continue    bool         `json:"continue,omitempty"`
+	Meta        CommandMeta           `json:"meta"`
+	SessionID   basesession.SessionID `json:"sessionID"`
+	ExecutionID ExecutionID           `json:"executionID"`
+	WorkItemIDs []WorkItemID          `json:"workItemIDs,omitempty"`
+	Continue    bool                  `json:"continue,omitempty"`
 }
 
 type RetryToolCallCommand struct {
-	Meta        CommandMeta `json:"meta"`
-	SessionID   SessionID   `json:"sessionID"`
-	ExecutionID ExecutionID `json:"executionID"`
-	WorkItemID  WorkItemID  `json:"workItemID"`
+	Meta        CommandMeta           `json:"meta"`
+	SessionID   basesession.SessionID `json:"sessionID"`
+	ExecutionID ExecutionID           `json:"executionID"`
+	WorkItemID  WorkItemID            `json:"workItemID"`
 }
 
 type SkipToolCallCommand struct {
-	Meta        CommandMeta `json:"meta"`
-	SessionID   SessionID   `json:"sessionID"`
-	ExecutionID ExecutionID `json:"executionID"`
-	WorkItemID  WorkItemID  `json:"workItemID"`
+	Meta        CommandMeta           `json:"meta"`
+	SessionID   basesession.SessionID `json:"sessionID"`
+	ExecutionID ExecutionID           `json:"executionID"`
+	WorkItemID  WorkItemID            `json:"workItemID"`
 }
 
 type CompleteToolCallAsErrorCommand struct {
-	Meta        CommandMeta `json:"meta"`
-	SessionID   SessionID   `json:"sessionID"`
-	ExecutionID ExecutionID `json:"executionID"`
-	WorkItemID  WorkItemID  `json:"workItemID"`
-	Error       string      `json:"error"`
+	Meta        CommandMeta           `json:"meta"`
+	SessionID   basesession.SessionID `json:"sessionID"`
+	ExecutionID ExecutionID           `json:"executionID"`
+	WorkItemID  WorkItemID            `json:"workItemID"`
+	Error       string                `json:"error"`
 }
 
 type ExecuteWorkItemsCommand struct {
-	Meta        CommandMeta  `json:"meta"`
-	SessionID   SessionID    `json:"sessionID"`
-	ExecutionID ExecutionID  `json:"executionID"`
-	WorkItemIDs []WorkItemID `json:"workItemIDs"`
+	Meta        CommandMeta           `json:"meta"`
+	SessionID   basesession.SessionID `json:"sessionID"`
+	ExecutionID ExecutionID           `json:"executionID"`
+	WorkItemIDs []WorkItemID          `json:"workItemIDs"`
 }
 
 type ContinueExecutionCommand struct {
-	Meta        CommandMeta `json:"meta"`
-	SessionID   SessionID   `json:"sessionID"`
-	ExecutionID ExecutionID `json:"executionID"`
+	Meta        CommandMeta           `json:"meta"`
+	SessionID   basesession.SessionID `json:"sessionID"`
+	ExecutionID ExecutionID           `json:"executionID"`
 }
 
 type ResolveWaitCommand struct {
 	Meta        CommandMeta             `json:"meta"`
-	SessionID   SessionID               `json:"sessionID"`
+	SessionID   basesession.SessionID   `json:"sessionID"`
 	ExecutionID ExecutionID             `json:"executionID"`
-	WaitID      WaitID                  `json:"waitID"`
+	WaitID      basesession.WaitID      `json:"waitID"`
 	Resolution  WaitResolution          `json:"resolution"`
 	Response    jsonutil.CanonicalValue `json:"response,omitempty"`
 	Actor       *HumanActor             `json:"actor,omitempty"`
 }
 
 type PauseExecutionCommand struct {
-	Meta        CommandMeta `json:"meta"`
-	SessionID   SessionID   `json:"sessionID"`
-	ExecutionID ExecutionID `json:"executionID"`
+	Meta        CommandMeta           `json:"meta"`
+	SessionID   basesession.SessionID `json:"sessionID"`
+	ExecutionID ExecutionID           `json:"executionID"`
 }
 
 type ResumeExecutionCommand struct {
-	Meta        CommandMeta `json:"meta"`
-	SessionID   SessionID   `json:"sessionID"`
-	ExecutionID ExecutionID `json:"executionID"`
+	Meta        CommandMeta           `json:"meta"`
+	SessionID   basesession.SessionID `json:"sessionID"`
+	ExecutionID ExecutionID           `json:"executionID"`
 }
 
 type CancelExecutionCommand struct {
-	Meta        CommandMeta `json:"meta"`
-	SessionID   SessionID   `json:"sessionID"`
-	ExecutionID ExecutionID `json:"executionID"`
-	Reason      string      `json:"reason,omitempty"`
+	Meta        CommandMeta           `json:"meta"`
+	SessionID   basesession.SessionID `json:"sessionID"`
+	ExecutionID ExecutionID           `json:"executionID"`
+	Reason      string                `json:"reason,omitempty"`
 }
 
 type SetAutomationHoldCommand struct {
-	Meta         CommandMeta         `json:"meta"`
-	SessionID    SessionID           `json:"sessionID"`
-	ExecutionID  ExecutionID         `json:"executionID"`
-	Tools        bool                `json:"tools"`
-	Continuation bool                `json:"continuation"`
-	Enabled      bool                `json:"enabled"`
-	Scope        AutomationHoldScope `json:"scope,omitempty"`
+	Meta         CommandMeta           `json:"meta"`
+	SessionID    basesession.SessionID `json:"sessionID"`
+	ExecutionID  ExecutionID           `json:"executionID"`
+	Tools        bool                  `json:"tools"`
+	Continuation bool                  `json:"continuation"`
+	Enabled      bool                  `json:"enabled"`
+	Scope        AutomationHoldScope   `json:"scope,omitempty"`
 }
 
 type OpenAppViewCommand struct {
-	Meta          CommandMeta   `json:"meta"`
-	SessionID     SessionID     `json:"sessionID"`
-	ExecutionID   ExecutionID   `json:"executionID"`
-	AppInstanceID AppInstanceID `json:"appInstanceID"`
-	ViewID        AppViewID     `json:"viewID"`
+	Meta          CommandMeta               `json:"meta"`
+	SessionID     basesession.SessionID     `json:"sessionID"`
+	ExecutionID   ExecutionID               `json:"executionID"`
+	AppInstanceID basesession.AppInstanceID `json:"appInstanceID"`
+	ViewID        basesession.AppViewID     `json:"viewID"`
 }
 
 type ExecuteAppToolCommand struct {
-	Meta          CommandMeta             `json:"meta"`
-	SessionID     SessionID               `json:"sessionID"`
-	ExecutionID   ExecutionID             `json:"executionID"`
-	AppInstanceID AppInstanceID           `json:"appInstanceID"`
-	ViewID        AppViewID               `json:"viewID"`
-	ToolName      string                  `json:"toolName"`
-	Arguments     jsonutil.CanonicalValue `json:"arguments,omitempty"`
+	Meta          CommandMeta               `json:"meta"`
+	SessionID     basesession.SessionID     `json:"sessionID"`
+	ExecutionID   ExecutionID               `json:"executionID"`
+	AppInstanceID basesession.AppInstanceID `json:"appInstanceID"`
+	ViewID        basesession.AppViewID     `json:"viewID"`
+	ToolName      string                    `json:"toolName"`
+	Arguments     jsonutil.CanonicalValue   `json:"arguments,omitempty"`
 }
 
 type StageAppContextCommand struct {
-	Meta          CommandMeta      `json:"meta"`
-	SessionID     SessionID        `json:"sessionID"`
-	ExecutionID   ExecutionID      `json:"executionID"`
-	AppInstanceID AppInstanceID    `json:"appInstanceID"`
-	ViewID        AppViewID        `json:"viewID"`
-	Update        AppContextUpdate `json:"update"`
+	Meta          CommandMeta               `json:"meta"`
+	SessionID     basesession.SessionID     `json:"sessionID"`
+	ExecutionID   ExecutionID               `json:"executionID"`
+	AppInstanceID basesession.AppInstanceID `json:"appInstanceID"`
+	ViewID        basesession.AppViewID     `json:"viewID"`
+	Update        AppContextUpdate          `json:"update"`
 }
 
 type AppResourceReadRequest struct {
-	SessionID     SessionID     `json:"sessionID"`
-	ExecutionID   ExecutionID   `json:"executionID"`
-	AppInstanceID AppInstanceID `json:"appInstanceID"`
-	ViewID        AppViewID     `json:"viewID"`
-	ResourceURI   string        `json:"resourceURI,omitempty"`
+	SessionID     basesession.SessionID     `json:"sessionID"`
+	ExecutionID   ExecutionID               `json:"executionID"`
+	AppInstanceID basesession.AppInstanceID `json:"appInstanceID"`
+	ViewID        basesession.AppViewID     `json:"viewID"`
+	ResourceURI   string                    `json:"resourceURI,omitempty"`
 
 	App AppInstance `json:"-"`
 }
 
 type AppContextStagingRequest struct {
-	SessionID   SessionID
+	SessionID   basesession.SessionID
 	ExecutionID ExecutionID
 	App         AppInstance
-	ViewID      AppViewID
+	ViewID      basesession.AppViewID
 	Update      AppContextUpdate
 }
 
@@ -2092,27 +2071,27 @@ type AppResourceReadResult struct {
 }
 
 type EditAndResendCommand struct {
-	Meta                    CommandMeta  `json:"meta"`
-	SessionID               SessionID    `json:"sessionID"`
-	ReplaceActivityID       ActivityID   `json:"replaceActivityID"`
-	ExecutionID             ExecutionID  `json:"executionID,omitempty"`
-	Input                   MessageInput `json:"input"`
-	CarryForwardWorkItemIDs []WorkItemID `json:"carryForwardWorkItemIDs,omitempty"`
+	Meta                    CommandMeta           `json:"meta"`
+	SessionID               basesession.SessionID `json:"sessionID"`
+	ReplaceActivityID       ActivityID            `json:"replaceActivityID"`
+	ExecutionID             ExecutionID           `json:"executionID,omitempty"`
+	Input                   MessageInput          `json:"input"`
+	CarryForwardWorkItemIDs []WorkItemID          `json:"carryForwardWorkItemIDs,omitempty"`
 }
 
 type ConversationProjection struct {
-	SchemaVersion   string     `json:"schemaVersion"`
-	SessionID       SessionID  `json:"sessionID"`
-	SessionRevision Revision   `json:"sessionRevision"`
-	Title           string     `json:"title,omitempty"`
-	Messages        []Activity `json:"messages"`
+	SchemaVersion   string                `json:"schemaVersion"`
+	SessionID       basesession.SessionID `json:"sessionID"`
+	SessionRevision basesession.Revision  `json:"sessionRevision"`
+	Title           string                `json:"title,omitempty"`
+	Messages        []Activity            `json:"messages"`
 }
 
 type ActivityProjection struct {
-	SchemaVersion   string     `json:"schemaVersion"`
-	SessionID       SessionID  `json:"sessionID"`
-	SessionRevision Revision   `json:"sessionRevision"`
-	Activities      []Activity `json:"activities"`
+	SchemaVersion   string                `json:"schemaVersion"`
+	SessionID       basesession.SessionID `json:"sessionID"`
+	SessionRevision basesession.Revision  `json:"sessionRevision"`
+	Activities      []Activity            `json:"activities"`
 }
 
 // SessionSnapshotProjection is the frontend-ready V3 read. Every field is
@@ -2129,8 +2108,8 @@ type SessionSnapshotProjection struct {
 
 type WorkflowProjection struct {
 	SchemaVersion   string                          `json:"schemaVersion"`
-	SessionID       SessionID                       `json:"sessionID"`
-	SessionRevision Revision                        `json:"sessionRevision"`
+	SessionID       basesession.SessionID           `json:"sessionID"`
+	SessionRevision basesession.Revision            `json:"sessionRevision"`
 	Activities      []Activity                      `json:"activities"`
 	Executions      []Execution                     `json:"executions"`
 	StepOutcomes    []WorkflowStepOutcomeProjection `json:"stepOutcomes"`

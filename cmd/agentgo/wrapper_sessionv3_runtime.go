@@ -29,7 +29,7 @@ type SessionV3Wrapper struct {
 // Workflow command service. Runtime v3 receives only a prepared ProgramSnapshot.
 type WorkflowStartCommand struct {
 	Meta        workflowsessionRuntime.CommandMeta       `json:"meta"`
-	SessionID   workflowsessionRuntime.SessionID         `json:"sessionID"`
+	SessionID   basesession.SessionID                    `json:"sessionID"`
 	ExecutionID workflowsessionRuntime.ExecutionID       `json:"executionID,omitempty"`
 	Workflow    workflowsessionRuntime.ArtifactSelection `json:"workflow"`
 	Input       jsonutil.CanonicalValue                  `json:"input"`
@@ -37,7 +37,7 @@ type WorkflowStartCommand struct {
 
 type WorkflowTriggerRegistrationCommand struct {
 	Meta      workflowsessionRuntime.CommandMeta       `json:"meta"`
-	SessionID workflowsessionRuntime.SessionID         `json:"sessionID"`
+	SessionID basesession.SessionID                    `json:"sessionID"`
 	Workflow  workflowsessionRuntime.ArtifactSelection `json:"workflow"`
 }
 
@@ -373,7 +373,7 @@ func (w *SessionV3Wrapper) DeleteSession(
 }
 
 func (w *SessionV3Wrapper) Conversation(
-	id workflowsessionRuntime.SessionID,
+	id basesession.SessionID,
 ) (workflowsessionRuntime.ConversationProjection, error) {
 	store, err := w.projectionStore()
 	if err != nil {
@@ -383,7 +383,7 @@ func (w *SessionV3Wrapper) Conversation(
 }
 
 func (w *SessionV3Wrapper) Activities(
-	id workflowsessionRuntime.SessionID,
+	id basesession.SessionID,
 ) (workflowsessionRuntime.ActivityProjection, error) {
 	store, err := w.projectionStore()
 	if err != nil {
@@ -393,7 +393,7 @@ func (w *SessionV3Wrapper) Activities(
 }
 
 func (w *SessionV3Wrapper) SessionRuntimeProjection(
-	id workflowsessionRuntime.SessionID,
+	id basesession.SessionID,
 ) (workflowsessionRuntime.SessionRuntimeProjection, error) {
 	store, err := w.projectionStore()
 	if err != nil {
@@ -403,7 +403,7 @@ func (w *SessionV3Wrapper) SessionRuntimeProjection(
 }
 
 func (w *SessionV3Wrapper) Snapshot(
-	id workflowsessionRuntime.SessionID,
+	id basesession.SessionID,
 ) (workflowsessionRuntime.SessionSnapshotProjection, error) {
 	store, err := w.projectionStore()
 	if err != nil {
@@ -413,7 +413,7 @@ func (w *SessionV3Wrapper) Snapshot(
 }
 
 func (w *SessionV3Wrapper) ModelOperations(
-	id workflowsessionRuntime.SessionID,
+	id basesession.SessionID,
 ) ([]workflowsessionRuntime.ModelOperationProjection, error) {
 	projection, err := w.SessionRuntimeProjection(id)
 	if err != nil {
@@ -423,7 +423,7 @@ func (w *SessionV3Wrapper) ModelOperations(
 }
 
 func (w *SessionV3Wrapper) ToolCalls(
-	id workflowsessionRuntime.SessionID,
+	id basesession.SessionID,
 ) ([]workflowsessionRuntime.ToolCallProjection, error) {
 	projection, err := w.SessionRuntimeProjection(id)
 	if err != nil {
@@ -433,7 +433,7 @@ func (w *SessionV3Wrapper) ToolCalls(
 }
 
 func (w *SessionV3Wrapper) ToolAttempts(
-	id workflowsessionRuntime.SessionID,
+	id basesession.SessionID,
 ) ([]workflowsessionRuntime.ToolAttemptProjection, error) {
 	projection, err := w.SessionRuntimeProjection(id)
 	if err != nil {
@@ -443,7 +443,7 @@ func (w *SessionV3Wrapper) ToolAttempts(
 }
 
 func (w *SessionV3Wrapper) Waits(
-	id workflowsessionRuntime.SessionID,
+	id basesession.SessionID,
 ) ([]workflowsessionRuntime.WaitProjection, error) {
 	projection, err := w.SessionRuntimeProjection(id)
 	if err != nil {
@@ -453,7 +453,7 @@ func (w *SessionV3Wrapper) Waits(
 }
 
 func (w *SessionV3Wrapper) Apps(
-	id workflowsessionRuntime.SessionID,
+	id basesession.SessionID,
 ) ([]workflowsessionRuntime.AppInstance, error) {
 	projection, err := w.SessionRuntimeProjection(id)
 	if err != nil {
@@ -463,7 +463,7 @@ func (w *SessionV3Wrapper) Apps(
 }
 
 func (w *SessionV3Wrapper) Usage(
-	id workflowsessionRuntime.SessionID,
+	id basesession.SessionID,
 ) ([]workflowsessionRuntime.ExecutionUsageProjection, error) {
 	projection, err := w.SessionRuntimeProjection(id)
 	if err != nil {
@@ -473,7 +473,7 @@ func (w *SessionV3Wrapper) Usage(
 }
 
 func (w *SessionV3Wrapper) Workflow(
-	id workflowsessionRuntime.SessionID,
+	id basesession.SessionID,
 ) (workflowsessionRuntime.WorkflowProjection, error) {
 	store, err := w.projectionStore()
 	if err != nil {
@@ -483,7 +483,7 @@ func (w *SessionV3Wrapper) Workflow(
 }
 
 func (w *SessionV3Wrapper) Execution(
-	sessionID workflowsessionRuntime.SessionID,
+	sessionID basesession.SessionID,
 	executionID workflowsessionRuntime.ExecutionID,
 ) (workflowsessionRuntime.Execution, error) {
 	store, err := w.projectionStore()
@@ -524,7 +524,7 @@ func (w *SessionV3Wrapper) ListExecutions(
 }
 
 func (w *SessionV3Wrapper) Session(
-	id workflowsessionRuntime.SessionID,
+	id basesession.SessionID,
 ) (workflowsessionRuntime.Session, error) {
 	if err := w.ensureBaseSession(context.Background(), id); err != nil {
 		return workflowsessionRuntime.Session{}, err
@@ -537,7 +537,7 @@ func (w *SessionV3Wrapper) Session(
 // ExportSession reads the durable semantic Session document from Store v3.
 // It does not read Runtime-private execution bindings or frontend state.
 func (w *SessionV3Wrapper) ExportSession(
-	id workflowsessionRuntime.SessionID,
+	id basesession.SessionID,
 ) (sessionstorev3.SemanticSessionExport, error) {
 	store, err := w.projectionStore()
 	if err != nil {
@@ -603,7 +603,7 @@ func (w *SessionV3Wrapper) setBaseSessionBridge(
 
 func (w *SessionV3Wrapper) ensureBaseSession(
 	ctx context.Context,
-	id workflowsessionRuntime.SessionID,
+	id basesession.SessionID,
 ) error {
 	if ctx == nil {
 		ctx = context.Background()
@@ -630,7 +630,7 @@ func (w *SessionV3Wrapper) ensureBaseSession(
 }
 
 func (w *SessionV3Wrapper) retireBaseSession(
-	id workflowsessionRuntime.SessionID,
+	id basesession.SessionID,
 ) {
 	if w == nil {
 		return

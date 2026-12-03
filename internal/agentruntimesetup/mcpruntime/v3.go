@@ -11,6 +11,7 @@ import (
 
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	mcpApps "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/apps"
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
@@ -303,7 +304,7 @@ func collectMCPServerChoices(
 			Name:     choice.Name,
 			ChoiceID: choice.ID,
 			Type:     inferenceSpec.ToolTypeFunction,
-			Source:   workflowsessionRuntime.ToolCallSourceModel,
+			Source:   basesession.ToolCallSourceModel,
 			DisplayName: firstNonBlank(
 				tool.DisplayName,
 				tool.ToolName,
@@ -481,7 +482,7 @@ func (e *V3Executor) PrepareAppTool(
 		Type:          inferenceSpec.ToolTypeFunction,
 		DisplayName:   firstNonBlank(selected.DisplayName, selected.ToolName, defaultMCPToolDisplayName),
 		Description:   strings.TrimSpace(selected.Description),
-		Source:        workflowsessionRuntime.ToolCallSourceApp,
+		Source:        basesession.ToolCallSourceApp,
 		AppInstanceID: request.App.ID,
 		Arguments:     nonEmptyV3Arguments(request.Arguments),
 		Binding: workflowsessionRuntime.ToolBinding{
@@ -1454,7 +1455,7 @@ func v3MappedMCPRequest(
 	}
 
 	source := mcpServer.MCPInvocationSourceModel
-	if payload.Call.Source == workflowsessionRuntime.ToolCallSourceApp {
+	if payload.Call.Source == basesession.ToolCallSourceApp {
 		source = mcpServer.MCPInvocationSourceApp
 	}
 

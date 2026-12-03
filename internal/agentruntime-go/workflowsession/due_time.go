@@ -1,6 +1,10 @@
 package workflowsession
 
-import "context"
+import (
+	"context"
+
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
+)
 
 // dueTimeKind identifies a Runtime-owned due-time lifecycle. The durable
 // Session stores due-time facts. This private registry stores only cancellation
@@ -21,7 +25,7 @@ type dueTimeKey struct {
 	identity string
 }
 
-func waitDueTimeKey(id WaitID) dueTimeKey {
+func waitDueTimeKey(id basesession.WaitID) dueTimeKey {
 	return dueTimeKey{
 		kind:     dueTimeKindWait,
 		identity: string(id),
@@ -57,7 +61,7 @@ func cleanupDeadlineDueTimeKey(id ExecutionID) dueTimeKey {
 }
 
 func triggerDueTimeKey(
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	triggerID TriggerID,
 ) dueTimeKey {
 	return dueTimeKey{

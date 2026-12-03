@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -306,7 +307,7 @@ func mutableTriggerOccurrence(
 }
 
 func (r *Runtime) cancelTriggerLocked(
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	triggerID TriggerID,
 ) {
 	r.cancelDueTimeLocked(triggerDueTimeKey(sessionID, triggerID))
@@ -412,7 +413,7 @@ func (r *Runtime) armSessionTriggersLocked(
 
 func (r *Runtime) armTriggerLocked(
 	ctx context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	registration TriggerRegistration,
 ) {
 	if r == nil ||
@@ -448,7 +449,7 @@ func (r *Runtime) armTriggerLocked(
 func (r *Runtime) waitForTrigger(
 	ctx context.Context,
 	persistContext context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	triggerID TriggerID,
 	at time.Time,
 ) {

@@ -9,6 +9,8 @@ import (
 	"math"
 	"slices"
 	"time"
+
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 )
 
 const defaultRetryInitialDelay = time.Second
@@ -191,7 +193,7 @@ func attemptDeadline(
 
 func (r *Runtime) armRetryLocked(
 	ctx context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	item WorkItem,
 ) {
@@ -226,7 +228,7 @@ func (r *Runtime) armRetryLocked(
 
 func (r *Runtime) armExecutionRetriesLocked(
 	ctx context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	execution Execution,
 ) {
@@ -242,7 +244,7 @@ func (r *Runtime) cancelRetryLocked(id WorkItemID) {
 func (r *Runtime) waitForRetry(
 	ctx context.Context,
 	persistContext context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	workItemID WorkItemID,
 	at time.Time,

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/backgroundutil"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	"github.com/flexigpt/flexigpt-app/internal/uuidutil"
@@ -36,15 +37,15 @@ type RuntimeDependencies struct {
 type Runtime struct {
 	mu                      sync.RWMutex
 	deps                    RuntimeDependencies
-	sessions                map[SessionID]*Session
-	retired                 map[SessionID]SessionTombstone
+	sessions                map[basesession.SessionID]*Session
+	retired                 map[basesession.SessionID]SessionTombstone
 	interpreters            map[string]ProgramInterpreter
 	privateBindings         map[WorkItemID]BoundWork
-	privateWaits            map[WaitID]any
+	privateWaits            map[basesession.WaitID]any
 	cancels                 map[WorkItemID]context.CancelFunc
-	waitResolutionCancels   map[WaitID]context.CancelFunc
+	waitResolutionCancels   map[basesession.WaitID]context.CancelFunc
 	dueTimers               map[dueTimeKey]context.CancelFunc
-	checkpointPending       map[SessionID]bool
+	checkpointPending       map[basesession.SessionID]bool
 	closedFrameBindings     map[string]struct{}
 	closedExecutionBindings map[ExecutionID]struct{}
 	resourceWaitSequence    uint64
@@ -77,15 +78,15 @@ func NewRuntime(dependencies RuntimeDependencies) (*Runtime, error) {
 
 	r := &Runtime{
 		deps:                    dependencies,
-		sessions:                map[SessionID]*Session{},
-		retired:                 map[SessionID]SessionTombstone{},
+		sessions:                map[basesession.SessionID]*Session{},
+		retired:                 map[basesession.SessionID]SessionTombstone{},
 		interpreters:            map[string]ProgramInterpreter{},
 		privateBindings:         map[WorkItemID]BoundWork{},
-		privateWaits:            map[WaitID]any{},
+		privateWaits:            map[basesession.WaitID]any{},
 		cancels:                 map[WorkItemID]context.CancelFunc{},
-		waitResolutionCancels:   make(map[WaitID]context.CancelFunc),
+		waitResolutionCancels:   make(map[basesession.WaitID]context.CancelFunc),
 		dueTimers:               map[dueTimeKey]context.CancelFunc{},
-		checkpointPending:       map[SessionID]bool{},
+		checkpointPending:       map[basesession.SessionID]bool{},
 		closedFrameBindings:     map[string]struct{}{},
 		closedExecutionBindings: map[ExecutionID]struct{}{},
 		lifecycleCtx:            lifecycleCtx,
@@ -129,7 +130,7 @@ func (r *Runtime) Restore(ctx context.Context) error {
 	// reconciliation, and due-time fact is stable.
 	r.mu.Lock()
 	r.restoring = false
-	ready := make(map[SessionID][]readyExecutionWork, len(r.sessions))
+	ready := make(map[basesession.SessionID][]readyExecutionWork, len(r.sessions))
 	for id, session := range r.sessions {
 		if r.checkpointPending[id] {
 			continue
@@ -244,7 +245,7 @@ func (r *Runtime) CreateSession(ctx context.Context, command CreateSessionComman
 
 	id := command.SessionID
 	if id == "" {
-		id = SessionID(r.newID())
+		id = basesession.SessionID(r.newID())
 	}
 	if _, retired := r.retired[id]; retired {
 		return &CommandReceipt{
@@ -254,7 +255,11 @@ func (r *Runtime) CreateSession(ctx context.Context, command CreateSessionComman
 		}, nil
 	}
 	if _, found := r.sessions[id]; found {
-		return &CommandReceipt{CommandID: command.Meta.ID, SessionID: id, Message: "session already exists"}, nil
+		return &CommandReceipt{
+			CommandID: command.Meta.ID,
+			SessionID: id,
+			Message:   "session already exists",
+		}, nil
 	}
 	if !command.Metadata.Valid() || validateDefaults(command.Defaults) != nil {
 		return &CommandReceipt{
@@ -1338,7 +1343,7 @@ func (r *Runtime) ResolveWait(ctx context.Context, command ResolveWaitCommand) (
 	return r.acceptWaitResolution(ctx, command)
 }
 
-func (r *Runtime) GetSession(_ context.Context, id SessionID) (Session, error) {
+func (r *Runtime) GetSession(_ context.Context, id basesession.SessionID) (Session, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	if r.closed {
@@ -1361,7 +1366,7 @@ func (r *Runtime) GetSession(_ context.Context, id SessionID) (Session, error) {
 // are no longer available.
 func (r *Runtime) FindCommandReceipt(
 	_ context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	meta CommandMeta,
 	payload any,
 ) (*CommandReceipt, bool, error) {
@@ -1440,7 +1445,7 @@ func (r *Runtime) PreviewInstructionSkill(
 	return previewer.PreviewInstructionSkill(ctx, request)
 }
 
-func (r *Runtime) Conversation(ctx context.Context, id SessionID) (ConversationProjection, error) {
+func (r *Runtime) Conversation(ctx context.Context, id basesession.SessionID) (ConversationProjection, error) {
 	session, err := r.GetSession(ctx, id)
 	if err != nil {
 		return ConversationProjection{}, err
@@ -1448,7 +1453,7 @@ func (r *Runtime) Conversation(ctx context.Context, id SessionID) (ConversationP
 	return BuildConversationProjection(session), nil
 }
 
-func (r *Runtime) Activities(ctx context.Context, id SessionID) (ActivityProjection, error) {
+func (r *Runtime) Activities(ctx context.Context, id basesession.SessionID) (ActivityProjection, error) {
 	session, err := r.GetSession(ctx, id)
 	if err != nil {
 		return ActivityProjection{}, err
@@ -1456,7 +1461,7 @@ func (r *Runtime) Activities(ctx context.Context, id SessionID) (ActivityProject
 	return BuildActivityProjection(session), nil
 }
 
-func (r *Runtime) Workflow(ctx context.Context, id SessionID) (WorkflowProjection, error) {
+func (r *Runtime) Workflow(ctx context.Context, id basesession.SessionID) (WorkflowProjection, error) {
 	session, err := r.GetSession(ctx, id)
 	if err != nil {
 		return WorkflowProjection{}, err
@@ -1532,7 +1537,7 @@ func (r *Runtime) launchAsync(
 
 func (r *Runtime) launchWork(
 	_ context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	items []WorkItemID,
 ) {
@@ -1553,7 +1558,7 @@ func (r *Runtime) launchWork(
 func (r *Runtime) setPaused(
 	ctx context.Context,
 	meta CommandMeta,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	payload any,
 	paused bool,
@@ -1591,7 +1596,7 @@ func (r *Runtime) setPaused(
 func (r *Runtime) changeSession(
 	ctx context.Context,
 	meta CommandMeta,
-	id SessionID,
+	id basesession.SessionID,
 	payload any,
 	mutate func(*Session) (*CommandReceipt, error),
 ) (*CommandReceipt, error) {
@@ -1634,7 +1639,7 @@ func (r *Runtime) changeSession(
 func (r *Runtime) changeExecution(
 	ctx context.Context,
 	meta CommandMeta,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	payload any,
 	mutate func(*Session, *Execution) (*CommandReceipt, error),
@@ -2216,7 +2221,12 @@ func frameTerminalReceipt(
 	}
 }
 
-func (r *Runtime) dispatchOne(ctx context.Context, sessionID SessionID, executionID ExecutionID, itemID WorkItemID) {
+func (r *Runtime) dispatchOne(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	executionID ExecutionID,
+	itemID WorkItemID,
+) {
 	r.mu.Lock()
 	if r.closed {
 		r.mu.Unlock()
@@ -2583,7 +2593,7 @@ func (r *Runtime) dispatchOne(ctx context.Context, sessionID SessionID, executio
 			wait.UpdatedAt = now
 		} else {
 			value := Wait{
-				ID:         WaitID(r.newID()),
+				ID:         basesession.WaitID(r.newID()),
 				WorkItemID: item.ID,
 				Status:     WaitStatusPending,
 				Request:    *bound.Wait,
@@ -2870,7 +2880,7 @@ func (r *Runtime) beginChildCallAttemptLocked(
 
 func (r *Runtime) executeOne(
 	ctx context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	itemID WorkItemID,
 	_req WorkDispatchRequest,
@@ -3411,7 +3421,11 @@ func (r *Runtime) appendWaitActivityLocked(session *Session, execution *Executio
 			CreatedAt:   r.now(),
 			ExecutionID: execution.ID,
 			WorkItemID:  wait.WorkItemID,
-			Wait:        &WaitActivity{WaitID: wait.ID, Status: wait.Status, Summary: string(wait.Request.Summary)},
+			Wait: &WaitActivity{
+				WaitID:  wait.ID,
+				Status:  wait.Status,
+				Summary: string(wait.Request.Summary),
+			},
 		},
 	)
 	if r.reserveActivityBudgetLocked(execution, session.Timeline[len(session.Timeline)-1]) != nil {
@@ -3422,7 +3436,7 @@ func (r *Runtime) appendWaitActivityLocked(session *Session, execution *Executio
 func (r *Runtime) addRecoveryWaitLocked(session *Session, execution *Execution, item *WorkItem) {
 	now := r.now()
 	wait := Wait{
-		ID:         WaitID(r.newID()),
+		ID:         basesession.WaitID(r.newID()),
 		WorkItemID: item.ID,
 		Status:     WaitStatusPending,
 		Request: WaitRequest{
@@ -3442,7 +3456,7 @@ func (r *Runtime) addRecoveryWaitLocked(session *Session, execution *Execution, 
 
 func (r *Runtime) scheduleWaitDeadlineLocked(
 	ctx context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	wait Wait,
 ) {
@@ -3465,15 +3479,15 @@ func (r *Runtime) scheduleWaitDeadlineLocked(
 	)
 }
 
-func (r *Runtime) cancelWaitDeadlineLocked(waitID WaitID) {
+func (r *Runtime) cancelWaitDeadlineLocked(waitID basesession.WaitID) {
 	r.cancelDueTimeLocked(waitDueTimeKey(waitID))
 }
 
 func (r *Runtime) expireAt(
 	ctx context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
-	waitID WaitID,
+	waitID basesession.WaitID,
 	deadline time.Time,
 ) {
 	delay := deadline.Sub(r.now())
@@ -3534,7 +3548,7 @@ func (r *Runtime) expireAt(
 }
 
 func (r *Runtime) finishPanickedWork(
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	itemID WorkItemID,
 	failure backgroundutil.PanicFailureError,
@@ -3836,7 +3850,10 @@ func (r *Runtime) completeExecutionLocked(
 	r.touchExecutionLocked(session, execution)
 }
 
-func (r *Runtime) executionLocked(sessionID SessionID, executionID ExecutionID) (*Session, *Execution, error) {
+func (r *Runtime) executionLocked(
+	sessionID basesession.SessionID,
+	executionID ExecutionID,
+) (*Session, *Execution, error) {
 	session := r.sessions[sessionID]
 	if session == nil {
 		return nil, nil, ErrSessionNotFound
@@ -4095,7 +4112,7 @@ func mutableWorkItem(execution *Execution, id WorkItemID) *WorkItem {
 	return nil
 }
 
-func mutableWait(execution *Execution, id WaitID) *Wait {
+func mutableWait(execution *Execution, id basesession.WaitID) *Wait {
 	for index := range execution.Waits {
 		if execution.Waits[index].ID == id {
 			return &execution.Waits[index]
@@ -4281,7 +4298,7 @@ func (r runtimeRestorer) RestoreSession(ctx context.Context, value Session) erro
 	return nil
 }
 
-func (r runtimeRestorer) RestoreRetiredSession(_ context.Context, id SessionID) error {
+func (r runtimeRestorer) RestoreRetiredSession(_ context.Context, id basesession.SessionID) error {
 	if r.runtime == nil {
 		return ErrRuntimeClosed
 	}
@@ -4480,7 +4497,7 @@ func (r *Runtime) recoverLocked(
 		}
 		if needsReview && !execution.State.Terminal() {
 			recovery := Wait{
-				ID: WaitID(r.newID()), WorkItemID: recoveryReviewWorkItemID, Status: WaitStatusPending,
+				ID: basesession.WaitID(r.newID()), WorkItemID: recoveryReviewWorkItemID, Status: WaitStatusPending,
 				Request: WaitRequest{Kind: WaitKindRecovery, Summary: jsonutil.MustCanonicalValue(
 					map[string]string{"message": "legacy recovery review is required"},
 				), AllowedResolutions: []WaitResolution{WaitResolutionContinue, WaitResolutionCancel}},

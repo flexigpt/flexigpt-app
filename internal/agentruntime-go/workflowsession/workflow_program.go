@@ -1763,7 +1763,7 @@ func (i *WorkflowInterpreter) call(
 								},
 							},
 						},
-						MCP: &MCPToolTarget{
+						MCP: &WorkflowMCP{
 							Server:           target.MCP.Server,
 							ToolName:         target.MCP.ToolName,
 							ProviderToolName: target.MCP.ProviderToolName,

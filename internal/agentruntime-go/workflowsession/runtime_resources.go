@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 )
 
 func initialExecutionResources(
@@ -458,7 +460,7 @@ func workItemUsesResource(
 
 func (r *Runtime) armResourceWaitLocked(
 	ctx context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	item WorkItem,
 ) {
@@ -495,7 +497,7 @@ func (r *Runtime) armResourceWaitLocked(
 
 func (r *Runtime) armExecutionResourceWaitsLocked(
 	ctx context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	execution Execution,
 ) {
@@ -513,7 +515,7 @@ func (r *Runtime) cancelResourceWaitLocked(
 func (r *Runtime) waitForResource(
 	ctx context.Context,
 	persistContext context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	workItemID WorkItemID,
 	generation uint64,

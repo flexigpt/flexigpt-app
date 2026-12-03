@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -627,7 +628,7 @@ func (r *Runtime) cleanupOperationDeadlineLocked(
 
 func (r *Runtime) armExecutionDeadlineLocked(
 	ctx context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	execution Execution,
 ) {
@@ -665,7 +666,7 @@ func (r *Runtime) cancelExecutionDeadlineLocked(
 
 func (r *Runtime) armCleanupDeadlineLocked(
 	ctx context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	execution Execution,
 ) {
@@ -708,7 +709,7 @@ func (r *Runtime) cancelCleanupDeadlineLocked(
 func (r *Runtime) waitForCleanupDeadline(
 	ctx context.Context,
 	persistContext context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	deadline time.Time,
 ) {
@@ -968,7 +969,7 @@ func (r *Runtime) finishResumableCleanupLocked(
 func (r *Runtime) waitForExecutionDeadline(
 	ctx context.Context,
 	persistContext context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	deadline time.Time,
 ) {

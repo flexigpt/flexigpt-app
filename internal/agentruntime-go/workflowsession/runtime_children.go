@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -620,7 +621,7 @@ func (r *Runtime) wakeCompletionExecutionWaitsLocked(
 		if waiter == nil {
 			continue
 		}
-		waitIDs := make([]WaitID, 0, len(waiter.Waits))
+		waitIDs := make([]basesession.WaitID, 0, len(waiter.Waits))
 		for _, wait := range waiter.Waits {
 			waitIDs = append(waitIDs, wait.ID)
 		}
@@ -699,7 +700,7 @@ func (r *Runtime) armSessionExecutionTimersLocked(
 
 func (r *Runtime) armExecutionDueTimesLocked(
 	ctx context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	execution Execution,
 ) {
@@ -736,7 +737,7 @@ func (r *Runtime) cancelExecutionDueTimesLocked(execution Execution) {
 
 func (r *Runtime) launchReadyWork(
 	ctx context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	values []readyExecutionWork,
 ) {
 	for _, value := range values {

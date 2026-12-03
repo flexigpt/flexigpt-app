@@ -50,7 +50,7 @@ func (r *Runtime) SynchronizeBaseSession(
 		return err
 	}
 	if r.sessions == nil {
-		r.sessions = make(map[SessionID]*Session)
+		r.sessions = make(map[basesession.SessionID]*Session)
 	}
 	r.sessions[base.ID] = &next
 	return nil
@@ -82,7 +82,7 @@ func (r *Runtime) ForgetBaseSession(
 	session := r.sessions[id]
 	if session == nil {
 		if r.retired == nil {
-			r.retired = make(map[SessionID]SessionTombstone)
+			r.retired = make(map[basesession.SessionID]SessionTombstone)
 		}
 		r.retired[id] = SessionTombstone{
 			SessionID: id,
@@ -113,7 +113,7 @@ func (r *Runtime) ForgetBaseSession(
 	delete(r.sessions, id)
 	delete(r.checkpointPending, id)
 	if r.retired == nil {
-		r.retired = make(map[SessionID]SessionTombstone)
+		r.retired = make(map[basesession.SessionID]SessionTombstone)
 	}
 	r.retired[id] = SessionTombstone{
 		SessionID: id,

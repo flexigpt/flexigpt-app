@@ -26,7 +26,7 @@ func (s *Store) lock() error {
 	return nil
 }
 
-func (s *Store) readDocument(id workflowsessionRuntime.SessionID, _ bool) (sessionDocument, bool, error) {
+func (s *Store) readDocument(id basesession.SessionID, _ bool) (sessionDocument, bool, error) {
 	if err := validateStoreSessionID(id); err != nil {
 		return sessionDocument{}, false, err
 	}
@@ -81,7 +81,7 @@ func (s *Store) writeDocument(session workflowsessionRuntime.Session) error {
 	return s.writeRawDocument(session.ID, doc)
 }
 
-func (s *Store) writeRawDocument(id workflowsessionRuntime.SessionID, doc sessionDocument) error {
+func (s *Store) writeRawDocument(id basesession.SessionID, doc sessionDocument) error {
 	filename, err := stableSessionFilename(id, documentExtension)
 	if err != nil {
 		return err
@@ -116,7 +116,7 @@ func (s *Store) writeDocumentIndex(document sessionDocument) error {
 }
 
 func sessionListItemForDocument(
-	id workflowsessionRuntime.SessionID,
+	id basesession.SessionID,
 	base *basesession.Session,
 	workflow *workflowsessionRuntime.State,
 ) SessionListItem {
@@ -173,7 +173,7 @@ func (s *Store) writeIndexItem(item SessionListItem) error {
 	return s.index.SetFileData(mapstore.FileKey{FileName: filename}, data)
 }
 
-func (s *Store) deleteIndex(id workflowsessionRuntime.SessionID) error {
+func (s *Store) deleteIndex(id basesession.SessionID) error {
 	filename, err := stableSessionFilename(id, indexExtension)
 	if err != nil {
 		return err
@@ -185,7 +185,7 @@ func (s *Store) deleteIndex(id workflowsessionRuntime.SessionID) error {
 	return s.index.DeleteFile(mapstore.FileKey{FileName: filename})
 }
 
-func (s *Store) readIndex(id workflowsessionRuntime.SessionID) (sessionIndexRecord, bool, error) {
+func (s *Store) readIndex(id basesession.SessionID) (sessionIndexRecord, bool, error) {
 	filename, err := stableSessionFilename(id, indexExtension)
 	if err != nil {
 		return sessionIndexRecord{}, false, err
@@ -310,7 +310,7 @@ func filepathBase(p string) string {
 	return filepath.Base(p)
 }
 
-func stableSessionFilename(id workflowsessionRuntime.SessionID, ext string) (string, error) {
+func stableSessionFilename(id basesession.SessionID, ext string) (string, error) {
 	if err := validateStoreSessionID(id); err != nil {
 		return "", err
 	}
@@ -402,7 +402,7 @@ func decodeStoreDocumentJSON(raw []byte) (sessionDocument, error) {
 	return doc, nil
 }
 
-func validateStoreSessionID(id workflowsessionRuntime.SessionID) error {
+func validateStoreSessionID(id basesession.SessionID) error {
 	return validateStoreSessionIDText(string(id))
 }
 

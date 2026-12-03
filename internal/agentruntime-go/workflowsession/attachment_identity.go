@@ -4,6 +4,7 @@ import (
 	"time"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 )
 
 func (r *Runtime) allocateAttachmentMessageIdentity() (
@@ -14,7 +15,7 @@ func (r *Runtime) allocateAttachmentMessageIdentity() (
 }
 
 func attachmentStorageOwner(
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	messageID ActivityID,
 	createdAt time.Time,
 ) attachmentRuntime.AttachmentStorageOwner {

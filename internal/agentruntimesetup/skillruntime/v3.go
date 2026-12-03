@@ -13,6 +13,7 @@ import (
 	agentskillsRuntime "github.com/flexigpt/agentskills-go/runtime"
 	agentskillsRuntimeSpec "github.com/flexigpt/agentskills-go/runtime/spec"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	skillRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/skill"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/toolruntime"
@@ -430,9 +431,9 @@ func (e *V3Executor) Execute(
 	return result, true, nil
 }
 
-func v3SkillConversationSource(source workflowsessionRuntime.ToolCallSource) bool {
-	return source == workflowsessionRuntime.ToolCallSourceModel ||
-		source == workflowsessionRuntime.ToolCallSourceApp
+func v3SkillConversationSource(source basesession.ToolCallSource) bool {
+	return source == basesession.ToolCallSourceModel ||
+		source == basesession.ToolCallSourceApp
 }
 
 func v3SkillToolErrorOutput(
@@ -676,7 +677,7 @@ func v3SkillChoices(
 			Type:        choice.Type,
 			DisplayName: v3SkillToolDisplayName(choice.Name),
 			Description: choice.Description,
-			Source:      workflowsessionRuntime.ToolCallSourceModel,
+			Source:      basesession.ToolCallSourceModel,
 			Automatic: choice.Name == v3SkillToolLoadName ||
 				choice.Name == v3SkillToolUnloadName ||
 				choice.Name == v3SkillToolReadResourceName,
@@ -756,7 +757,7 @@ func v3SkillSelectionsForTool(
 		return nil, nil, errors.New("skill tool payload is unavailable")
 	}
 	if payload.Origin == nil {
-		if payload.Call.Source == workflowsessionRuntime.ToolCallSourceModel {
+		if payload.Call.Source == basesession.ToolCallSourceModel {
 			return nil, nil, errors.New(
 				"generated skill tool has no immutable llm invocation origin",
 			)

@@ -12,7 +12,7 @@ import (
 // It intentionally contains no Session title, normal-session defaults,
 // normal conversation, attachment source references, or normal turn state.
 type State struct {
-	Revision              Revision                     `json:"revision"`
+	Revision              basesession.Revision         `json:"revision"`
 	Activities            []Activity                   `json:"activities,omitempty"`
 	Executions            []Execution                  `json:"executions,omitempty"`
 	ConversationOwnership []ConversationOwnershipState `json:"conversationOwnership,omitempty"`

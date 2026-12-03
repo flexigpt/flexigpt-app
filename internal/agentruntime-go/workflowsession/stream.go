@@ -3,11 +3,13 @@ package workflowsession
 import (
 	"context"
 	"strings"
+
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 )
 
 func (r *Runtime) appendLLMStream(
 	ctx context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	workItemID WorkItemID,
 	value string,

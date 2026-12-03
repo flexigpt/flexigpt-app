@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -101,7 +102,7 @@ func canonicalValuesEqual(left, right jsonutil.CanonicalValue) bool {
 	return bytes.Equal(left, right)
 }
 
-func containsWaitID(values []WaitID, want WaitID) bool {
+func containsWaitID(values []basesession.WaitID, want basesession.WaitID) bool {
 	return slices.Contains(values, want)
 }
 
@@ -139,7 +140,7 @@ func waitMatchesEvent(
 func (r *Runtime) resolveReadyWaitLocked(
 	session *Session,
 	execution *Execution,
-	waitID WaitID,
+	waitID basesession.WaitID,
 ) error {
 	wait := mutableWait(execution, waitID)
 	if wait == nil || wait.Status != WaitStatusPending {
@@ -219,7 +220,7 @@ func (r *Runtime) resolveReadyWaitLocked(
 
 func (r *Runtime) dispatchEmit(
 	ctx context.Context,
-	sessionID SessionID,
+	sessionID basesession.SessionID,
 	executionID ExecutionID,
 	workItemID WorkItemID,
 ) {
@@ -618,7 +619,7 @@ func (r *Runtime) wakeEventWaitsLocked(
 	}
 
 	executionID := execution.ID
-	waitIDs := make([]WaitID, 0, len(execution.Waits))
+	waitIDs := make([]basesession.WaitID, 0, len(execution.Waits))
 	for _, wait := range execution.Waits {
 		waitIDs = append(waitIDs, wait.ID)
 	}
@@ -748,7 +749,7 @@ func (r *Runtime) wakeChannelWaitsLocked(
 	}
 
 	executionID := execution.ID
-	waitIDs := make([]WaitID, 0, len(execution.Waits))
+	waitIDs := make([]basesession.WaitID, 0, len(execution.Waits))
 	for _, wait := range execution.Waits {
 		waitIDs = append(waitIDs, wait.ID)
 	}
@@ -880,7 +881,7 @@ func (r *Runtime) wakeCompletionWorkWaitsLocked(
 	completed WorkItem,
 ) {
 	executionID := execution.ID
-	waitIDs := make([]WaitID, 0, len(execution.Waits))
+	waitIDs := make([]basesession.WaitID, 0, len(execution.Waits))
 	for _, wait := range execution.Waits {
 		waitIDs = append(waitIDs, wait.ID)
 	}
@@ -933,7 +934,7 @@ func (r *Runtime) wakeCompletionFrameWaitsLocked(
 		return
 	}
 	executionID := execution.ID
-	waitIDs := make([]WaitID, 0, len(execution.Waits))
+	waitIDs := make([]basesession.WaitID, 0, len(execution.Waits))
 	for _, wait := range execution.Waits {
 		waitIDs = append(waitIDs, wait.ID)
 	}

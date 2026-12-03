@@ -399,13 +399,6 @@ type OperationPreparation struct {
 	Private any `json:"-"`
 }
 
-type ToolCallSource string
-
-const (
-	ToolCallSourceModel ToolCallSource = "model"
-	ToolCallSourceApp   ToolCallSource = "app"
-)
-
 type AppRoute struct {
 	ServerID    string      `json:"serverID"`
 	ResourceURI string      `json:"resourceURI,omitempty"`

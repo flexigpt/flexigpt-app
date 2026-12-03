@@ -10,18 +10,18 @@ import (
 // WorkItemRetrySnapshot preserves the previous current snapshot before retry
 // resets it. Attempts and effect records remain in their original collections.
 type WorkItemRetrySnapshot struct {
-	RecordedAt   time.Time        `json:"recordedAt"`
-	State        WorkItemState    `json:"state"`
-	EffectState  EffectState      `json:"effectState,omitempty"`
-	Binding      *SemanticBinding `json:"binding,omitempty"`
-	Output       *WorkItemOutput  `json:"output,omitempty"`
-	Error        *SanitizedError  `json:"error,omitempty"`
-	LLMStream    *LLMStreamState  `json:"llmStream,omitempty"`
-	PortStreams  []PortStream     `json:"portStreams,omitempty"`
-	RetryState   *RetryState      `json:"retryState,omitempty"`
-	WaitID       WaitID           `json:"waitID,omitempty"`
-	DispatchedAt *time.Time       `json:"dispatchedAt,omitempty"`
-	CompletedAt  *time.Time       `json:"completedAt,omitempty"`
+	RecordedAt   time.Time          `json:"recordedAt"`
+	State        WorkItemState      `json:"state"`
+	EffectState  EffectState        `json:"effectState,omitempty"`
+	Binding      *SemanticBinding   `json:"binding,omitempty"`
+	Output       *WorkItemOutput    `json:"output,omitempty"`
+	Error        *SanitizedError    `json:"error,omitempty"`
+	LLMStream    *LLMStreamState    `json:"llmStream,omitempty"`
+	PortStreams  []PortStream       `json:"portStreams,omitempty"`
+	RetryState   *RetryState        `json:"retryState,omitempty"`
+	WaitID       basesession.WaitID `json:"waitID,omitempty"`
+	DispatchedAt *time.Time         `json:"dispatchedAt,omitempty"`
+	CompletedAt  *time.Time         `json:"completedAt,omitempty"`
 }
 
 func recordWorkRetrySnapshot(item *WorkItem, now time.Time) {
