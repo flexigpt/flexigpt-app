@@ -340,10 +340,10 @@ func (w *SessionV3Wrapper) StageAppContext(
 
 func (w *SessionV3Wrapper) ReadAppResource(
 	request workflowsessionRuntime.AppResourceReadRequest,
-) (workflowsessionRuntime.AppResourceReadResult, error) {
+) (basesession.AppResourceReadResult, error) {
 	return withSessionV3(
 		w,
-		func(r *workflowsessionRuntime.Runtime) (workflowsessionRuntime.AppResourceReadResult, error) {
+		func(r *workflowsessionRuntime.Runtime) (basesession.AppResourceReadResult, error) {
 			return r.ReadAppResource(context.Background(), request)
 		},
 	)

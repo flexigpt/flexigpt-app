@@ -489,16 +489,16 @@ func (r *Runtime) StageAppContext(
 func (r *Runtime) ReadAppResource(
 	ctx context.Context,
 	request AppResourceReadRequest,
-) (AppResourceReadResult, error) {
+) (basesession.AppResourceReadResult, error) {
 	executor, err := r.appExecutor()
 	if err != nil {
-		return AppResourceReadResult{}, err
+		return basesession.AppResourceReadResult{}, err
 	}
 
 	r.mu.RLock()
 	if r.closed {
 		r.mu.RUnlock()
-		return AppResourceReadResult{}, ErrRuntimeClosed
+		return basesession.AppResourceReadResult{}, ErrRuntimeClosed
 	}
 	_, execution, err := r.executionLocked(
 		request.SessionID,
@@ -506,12 +506,12 @@ func (r *Runtime) ReadAppResource(
 	)
 	if err != nil {
 		r.mu.RUnlock()
-		return AppResourceReadResult{}, err
+		return basesession.AppResourceReadResult{}, err
 	}
 	app := mutableAppInstance(execution, request.AppInstanceID)
 	if app == nil || !containsAppView(*app, request.ViewID) {
 		r.mu.RUnlock()
-		return AppResourceReadResult{}, errors.New(
+		return basesession.AppResourceReadResult{}, errors.New(
 			errAppViewNotAttached,
 		)
 	}

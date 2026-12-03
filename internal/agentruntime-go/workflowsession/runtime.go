@@ -2956,7 +2956,7 @@ func (r *Runtime) executeOne(
 		},
 	}
 	if item.Type == WorkItemTypeLLM {
-		request.Stream = WorkStream{
+		request.Stream = basesession.ModelStream{
 			OnText: func(value string) error {
 				return r.appendLLMStream(
 					ctx,

@@ -16,6 +16,7 @@ import (
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	inferenceRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/inference"
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
@@ -406,7 +407,7 @@ func (c *coordinator) PrepareModelOperation(
 func (c *coordinator) ExecuteModel(
 	ctx context.Context,
 	request sessionRuntime.ModelExecutionRequest,
-	stream sessionRuntime.ModelStream,
+	stream basesession.ModelStream,
 ) (sessionRuntime.ModelExecutionResult, error) {
 	if err := sessionRuntime.RequirePreparedOperation(request.Preparation); err != nil {
 		return sessionRuntime.ModelExecutionResult{

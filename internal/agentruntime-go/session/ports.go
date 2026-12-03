@@ -10,19 +10,6 @@ import (
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 )
 
-type Clock interface {
-	Now() time.Time
-}
-
-type IDGenerator interface {
-	NewID() string
-}
-
-type ModelStream struct {
-	OnText     func(string) error
-	OnThinking func(string) error
-}
-
 type ModelExecutionRequest struct {
 	SessionID      SessionID            `json:"sessionID"`
 	RunID          RunID                `json:"runID"`
@@ -69,7 +56,7 @@ type ModelExecutor interface {
 	ExecuteModel(
 		ctx context.Context,
 		req ModelExecutionRequest,
-		s ModelStream,
+		s basesession.ModelStream,
 	) (ModelExecutionResult, error)
 }
 
@@ -435,8 +422,8 @@ type RuntimeDependencies struct {
 	Checkpoints       CheckpointSink
 	BaseCheckpoints   basesession.CheckpointSink
 	Diagnostics       DiagnosticSink
-	Clock             Clock
-	IDs               IDGenerator
+	Clock             basesession.Clock
+	IDs               basesession.IDGenerator
 	Recovery          RecoverySource
 	BaseRecovery      basesession.RecoverySource
 }

@@ -121,10 +121,7 @@ func (a modelExecutorAdapter) ExecuteModel(
 			SkillSessionID: req.SkillSessionID,
 			Preparation:    prep,
 		},
-		ModelStream{
-			OnText:     stream.OnText,
-			OnThinking: stream.OnThinking,
-		},
+		stream,
 	)
 	baseRes, transErr := jsonutil.TranslateJSON[basesession.ModelExecutionResult](result)
 	if transErr != nil {

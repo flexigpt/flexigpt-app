@@ -350,6 +350,8 @@ This list applies only to the current canonical format and current source. It do
 
 - [ ] Preserve V2 public command and response types as concrete V2 transport types where they must remain public. Do not use aliases to expose BaseSession, attachment, or WorkflowSession types through the V2 package. Convert concrete V2 transport values to BaseSession values at the `session` adapter boundary.
 
+- [x] Replaced transport-neutral duplicate contracts with direct BaseSession contracts. `session.Clock`, `session.IDGenerator`, `session.ModelStream`, `workflowsession.WorkStream`, and `workflowsession.AppResourceReadResult` no longer duplicate BaseSession contracts.
+
 - [ ] Remove all Go type aliases from the migration path. This includes `type commandRecord = CommandRecord` in `internal/agentruntime-go/basesession/runtime.go`; attachment aliases in `internal/agentruntime-go/basesession/types.go` and `internal/agentruntime-go/session/types.go`; BaseSession aliases in `internal/agentruntime-go/workflowsession/types.go` and `model_defaults.go`; and workbinding aliases in `internal/agentruntimesetup/workflowruntime/admission.go`. Use the owning package type directly for shared facts, or define a concrete transport type where a boundary requires translation.
 
 - [ ] Replace `workflowsession` aliases of BaseSession IDs and normal types with direct references to `basesession` types in function signatures and fields. For Workflow-only concepts, define concrete Workflow types in `workflowsession`. Do not recreate BaseSession types under WorkflowSession names.

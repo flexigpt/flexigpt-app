@@ -1454,13 +1454,8 @@ type WorkDispatchRequest struct {
 	Session    Session
 	Execution  Execution
 	WorkItem   WorkItem
-	Stream     WorkStream     `json:"-"`
-	PortStream WorkPortStream `json:"-"`
-}
-
-type WorkStream struct {
-	OnText     func(text string) error `json:"-"`
-	OnThinking func(text string) error `json:"-"`
+	Stream     basesession.ModelStream `json:"-"`
+	PortStream WorkPortStream          `json:"-"`
 }
 
 type BindResult struct {
@@ -1534,7 +1529,7 @@ type AppExecutor interface {
 	ReadAppResource(
 		ctx context.Context,
 		request AppResourceReadRequest,
-	) (AppResourceReadResult, error)
+	) (basesession.AppResourceReadResult, error)
 	ValidateAppContext(
 		ctx context.Context,
 		request AppContextStagingRequest,
@@ -1964,10 +1959,6 @@ type AppContextStagingRequest struct {
 	App         AppInstance
 	ViewID      basesession.AppViewID
 	Update      basesession.AppContextUpdate
-}
-
-type AppResourceReadResult struct {
-	Content jsonutil.CanonicalValue `json:"content"`
 }
 
 type EditAndResendCommand struct {

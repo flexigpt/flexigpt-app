@@ -505,16 +505,16 @@ func (e *V3Executor) PrepareAppTool(
 func (e *V3Executor) ReadAppResource(
 	ctx context.Context,
 	request workflowsessionRuntime.AppResourceReadRequest,
-) (workflowsessionRuntime.AppResourceReadResult, error) {
+) (basesession.AppResourceReadResult, error) {
 	if e == nil || e.runtime == nil {
-		return workflowsessionRuntime.AppResourceReadResult{}, errors.New(errMCPRuntimeUnavailable)
+		return basesession.AppResourceReadResult{}, errors.New(errMCPRuntimeUnavailable)
 	}
 	mapping, err := v3AppMapping(request.App)
 	if err != nil {
-		return workflowsessionRuntime.AppResourceReadResult{}, err
+		return basesession.AppResourceReadResult{}, err
 	}
 	if request.App.ServerID != string(mapping.Server) {
-		return workflowsessionRuntime.AppResourceReadResult{}, errors.New(
+		return basesession.AppResourceReadResult{}, errors.New(
 			"app route belongs to another mcp server",
 		)
 	}
@@ -523,13 +523,13 @@ func (e *V3Executor) ReadAppResource(
 		uri = strings.TrimSpace(request.App.ResourceURI)
 	}
 	if uri == "" {
-		return workflowsessionRuntime.AppResourceReadResult{}, errors.New(
+		return basesession.AppResourceReadResult{}, errors.New(
 			"app resource uri is required",
 		)
 	}
 	resources, err := e.runtime.ListResources(ctx, mapping.Server)
 	if err != nil {
-		return workflowsessionRuntime.AppResourceReadResult{}, err
+		return basesession.AppResourceReadResult{}, err
 	}
 	found := false
 	for _, resource := range resources {
@@ -539,19 +539,19 @@ func (e *V3Executor) ReadAppResource(
 		}
 	}
 	if !found {
-		return workflowsessionRuntime.AppResourceReadResult{}, errors.New(
+		return basesession.AppResourceReadResult{}, errors.New(
 			"app resource is unavailable on the originating mcp server",
 		)
 	}
 	response, err := e.runtime.ReadResource(ctx, mapping.Server, uri)
 	if err != nil {
-		return workflowsessionRuntime.AppResourceReadResult{}, err
+		return basesession.AppResourceReadResult{}, err
 	}
 	value, err := canonicalV3MCPValue(response)
 	if err != nil {
-		return workflowsessionRuntime.AppResourceReadResult{}, err
+		return basesession.AppResourceReadResult{}, err
 	}
-	return workflowsessionRuntime.AppResourceReadResult{Content: value}, nil
+	return basesession.AppResourceReadResult{Content: value}, nil
 }
 
 func (e *V3Executor) ValidateAppContext(

@@ -272,9 +272,9 @@ func (b *Binder) PrepareAppTool(
 func (b *Binder) ReadAppResource(
 	ctx context.Context,
 	request workflowsessionRuntime.AppResourceReadRequest,
-) (workflowsessionRuntime.AppResourceReadResult, error) {
+) (basesession.AppResourceReadResult, error) {
 	if b == nil || b.mcpTools == nil {
-		return workflowsessionRuntime.AppResourceReadResult{}, errors.New(
+		return basesession.AppResourceReadResult{}, errors.New(
 			"session v3 mcp app runtime is unavailable",
 		)
 	}

@@ -177,10 +177,10 @@ func (b *Binder) PrepareAppTool(
 func (b *Binder) ReadAppResource(
 	ctx context.Context,
 	request workflowsessionRuntime.AppResourceReadRequest,
-) (workflowsessionRuntime.AppResourceReadResult, error) {
+) (basesession.AppResourceReadResult, error) {
 	executor, found := b.Base.(workflowsessionRuntime.AppExecutor)
 	if !found || executor == nil {
-		return workflowsessionRuntime.AppResourceReadResult{}, errors.New(
+		return basesession.AppResourceReadResult{}, errors.New(
 			"session v3 app runtime is unavailable",
 		)
 	}
