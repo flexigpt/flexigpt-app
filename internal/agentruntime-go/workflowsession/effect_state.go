@@ -32,6 +32,16 @@ func effectStateForDispatch(effect EffectContract) EffectState {
 	return EffectStateDispatched
 }
 
+// undispatchedEffectState is Workflow execution state. It describes a
+// WorkItem before dispatch and is intentionally separate from BaseSession
+// ToolCall state.
+func undispatchedEffectState(effect EffectContract) EffectState {
+	if effect.Kind == EffectKindRead {
+		return EffectStateNotApplicable
+	}
+	return EffectStateNotStarted
+}
+
 func effectStateForSettlement(
 	item WorkItem,
 	result WorkExecutionResult,

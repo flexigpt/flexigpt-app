@@ -7,9 +7,9 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 )
 
-// SynchronizeBaseSession updates the runtime-only Workflow view from the one
-// canonical BaseSession aggregate. It never checkpoints because BaseSession
-// already owns the persisted base mutation.
+// SynchronizeBaseSession updates the runtime-only Workflow view from the
+// canonical BaseSession aggregate. It never writes a checkpoint. BaseSession
+// owns normal-session persistence and WorkflowSession owns only its extension.
 func (r *Runtime) SynchronizeBaseSession(
 	ctx context.Context,
 	base basesession.Session,
@@ -56,9 +56,9 @@ func (r *Runtime) SynchronizeBaseSession(
 	return nil
 }
 
-// ForgetBaseSession removes a Workflow runtime view after a canonical Base
-// deletion. It cancels only process-local work and does not write a second
-// tombstone because BaseSession already committed the deletion.
+// ForgetBaseSession removes a Workflow runtime view after canonical Base
+// deletion. It cancels only process-local Workflow work and never writes a
+// second tombstone.
 func (r *Runtime) ForgetBaseSession(
 	ctx context.Context,
 	id basesession.SessionID,

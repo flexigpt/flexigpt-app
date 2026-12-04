@@ -44,7 +44,7 @@ func registerApplicationWorkflowBindings(
 	)
 }
 
-type SessionV3Params struct {
+type WorkflowSessionParams struct {
 	Artifacts        artifact.API
 	Providers        *inferenceRuntime.ProviderSetAPI
 	Models           *modelruntime.SourceResolver
@@ -62,27 +62,7 @@ type SessionV3Params struct {
 	Workflow         *workflowruntime.Admission
 }
 
-var (
-	errSessionV3Deps        = errors.New("session v3 wrapper dependencies are incomplete")
-	errSessionV3AlreadyInit = errors.New("session v3 wrapper is already initialized")
-	errSessionV3Closed      = errors.New("session v3 wrapper is closed")
-)
-
-func withSessionV3[T any](wrapper *SessionV3Wrapper, fn func(*workflowsessionRuntime.Runtime) (T, error)) (T, error) {
-	var zero T
-	if wrapper == nil {
-		return zero, errSessionV3Closed
-	}
-	wrapper.mu.RLock()
-	runtime := wrapper.runtime
-	wrapper.mu.RUnlock()
-	if runtime == nil {
-		return zero, errSessionV3Closed
-	}
-	return fn(runtime)
-}
-
-func newSessionV3WorkflowAdmission(
+func newWorkflowSessionAdmission(
 	artifacts artifact.API,
 	resolver *composition.Resolver,
 	tools *toolAPI.Service,
@@ -94,13 +74,11 @@ func newSessionV3WorkflowAdmission(
 	texts *textAPI.Service,
 	skillResolver *skillruntime.Resolver,
 	skillService *skillRuntime.Service,
-) (
-	*workflowruntime.Admission,
-	*workflowruntime.BindingRegistry,
-	error,
-) {
+) (*workflowruntime.Admission, *workflowruntime.BindingRegistry, error) {
+	if resolver == nil {
+		return nil, nil, errors.New("workflow composition resolver is unavailable")
+	}
 	if artifacts == nil ||
-		resolver == nil ||
 		tools == nil ||
 		toolCaller == nil ||
 		models == nil ||
@@ -110,8 +88,9 @@ func newSessionV3WorkflowAdmission(
 		texts == nil ||
 		skillResolver == nil ||
 		skillService == nil {
-		return nil, nil, errSessionV3Deps
+		return nil, nil, errWorkflowSessionDependencies
 	}
+
 	workflows, err := workflowAPI.NewService(resolver)
 	if err != nil {
 		return nil, nil, err
@@ -120,16 +99,11 @@ func newSessionV3WorkflowAdmission(
 	if err != nil {
 		return nil, nil, err
 	}
-	skillExecutor, err := skillruntime.NewV3Executor(
-		skillResolver,
-		skillService,
-	)
+	skillExecutor, err := skillruntime.NewV3Executor(skillResolver, skillService)
 	if err != nil {
 		return nil, nil, err
 	}
-	mcpPreparer, err := mcpruntime.NewWorkflowTargetPreparer(
-		mcpRuntime,
-	)
+	mcpPreparer, err := mcpruntime.NewWorkflowTargetPreparer(mcpRuntime)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -161,18 +135,20 @@ func newSessionV3WorkflowAdmission(
 	return admission, bindings, nil
 }
 
-func InitComposedSessionV3Runtime(
+func InitComposedWorkflowSessionRuntime(
 	ctx context.Context,
-	wrapper *SessionV3Wrapper,
+	wrapper *WorkflowSessionWrapper,
 	store *sessionstorev3.Store,
-	params SessionV3Params,
+	params WorkflowSessionParams,
 ) error {
-	if wrapper == nil || store == nil ||
+	if wrapper == nil ||
+		store == nil ||
 		params.Workflow == nil ||
 		params.WorkflowBindings == nil {
-		return errSessionV3Deps
+		return errWorkflowSessionDependencies
 	}
-	base, err := workflowsessionruntime.New(
+
+	baseBinder, err := workflowsessionruntime.New(
 		workflowsessionruntime.Dependencies{
 			Artifacts:       params.Artifacts,
 			Providers:       params.Providers,
@@ -193,7 +169,7 @@ func InitComposedSessionV3Runtime(
 		return err
 	}
 	composed, err := workflowruntime.NewBinder(
-		base,
+		baseBinder,
 		params.WorkflowBindings,
 	)
 	if err != nil {
@@ -210,7 +186,6 @@ func InitComposedSessionV3Runtime(
 			Checkpoints: store,
 			Recovery:    store,
 			Events:      events,
-			Attachments: base,
 		},
 		composed,
 	)
@@ -218,29 +193,30 @@ func InitComposedSessionV3Runtime(
 		return err
 	}
 
-	runtime, err := workflowsessionRuntime.NewRuntime(dependencies)
+	runtimeValue, err := workflowsessionRuntime.NewRuntime(dependencies)
 	if err != nil {
 		return err
 	}
-	if err := runtime.Restore(ctx); err != nil {
-		runtime.Close()
+	if err := runtimeValue.Restore(ctx); err != nil {
+		runtimeValue.Close()
 		return err
 	}
-	workflowCommands, err := workflowruntime.NewWorkflowCommandService(
-		runtime,
+
+	commands, err := workflowruntime.NewWorkflowCommandService(
+		runtimeValue,
 		params.Workflow,
 	)
 	if err != nil {
-		runtime.Close()
+		runtimeValue.Close()
 		return err
 	}
-	if err := InitSessionV3Wrapper(
+	if err := InitWorkflowSessionWrapper(
 		wrapper,
-		runtime,
+		runtimeValue,
 		store,
-		workflowCommands,
+		commands,
 	); err != nil {
-		runtime.Close()
+		runtimeValue.Close()
 		return err
 	}
 	return nil

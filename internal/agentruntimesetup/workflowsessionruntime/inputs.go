@@ -71,17 +71,6 @@ func (b *Binder) buildInputs(
 		}
 
 		inputs = append(inputs, value...)
-		for _, item := range completedToolResultItemsForAssistant(
-			req.Session,
-			execution,
-			activity,
-		) {
-			if _, found := emittedToolResults[item.ID]; found {
-				continue
-			}
-			inputs = append(inputs, toolResultToInput(item))
-			emittedToolResults[item.ID] = struct{}{}
-		}
 		return nil
 	}
 
@@ -293,72 +282,6 @@ func durableSystemHistory(
 	return output
 }
 
-func completedToolResultItemsForAssistant(
-	session workflowsessionRuntime.Session,
-	execution workflowsessionRuntime.Execution,
-	activity workflowsessionRuntime.Activity,
-) []workflowsessionRuntime.WorkItem {
-	if activity.Kind != workflowsessionRuntime.ActivityKindMessage ||
-		activity.Message == nil ||
-		activity.Message.Role != basesession.MessageRoleAssistant ||
-		activity.WorkItemID == "" {
-		return nil
-	}
-	owner := execution
-	for _, candidate := range session.Executions {
-		if candidate.ID == activity.ExecutionID {
-			owner = candidate
-			break
-		}
-	}
-	return completedToolResultItemsForOrigin(owner, activity.WorkItemID)
-}
-
-func completedToolResultItemsForOrigin(
-	execution workflowsessionRuntime.Execution,
-	originID workflowsessionRuntime.WorkItemID,
-) []workflowsessionRuntime.WorkItem {
-	candidates := make([]workflowsessionRuntime.WorkItem, 0)
-	for _, item := range execution.WorkItems {
-		if item.Type != workflowsessionRuntime.WorkItemTypeTool ||
-			item.OriginWorkItemID != originID ||
-			!completedSemanticToolOutput(item) {
-			continue
-		}
-		candidates = append(candidates, item)
-	}
-	if len(candidates) == 0 {
-		return nil
-	}
-
-	ordered := make([]workflowsessionRuntime.WorkItem, 0, len(candidates))
-	used := make(map[workflowsessionRuntime.WorkItemID]struct{}, len(candidates))
-	origin := findWorkItem(execution, originID)
-	if origin != nil &&
-		origin.Output != nil &&
-		origin.Output.LLM != nil {
-		for _, call := range origin.Output.LLM.ToolCalls {
-			for _, item := range candidates {
-				if _, found := used[item.ID]; found ||
-					item.Input.Tool == nil ||
-					!sameToolCallIdentity(item.Input.Tool.Call, call) {
-					continue
-				}
-				ordered = append(ordered, item)
-				used[item.ID] = struct{}{}
-				break
-			}
-		}
-	}
-	for _, item := range candidates {
-		if _, found := used[item.ID]; found {
-			continue
-		}
-		ordered = append(ordered, item)
-	}
-	return ordered
-}
-
 func completedSemanticToolOutput(item workflowsessionRuntime.WorkItem) bool {
 	switch item.State {
 	case workflowsessionRuntime.WorkItemStateCompleted,
@@ -368,17 +291,6 @@ func completedSemanticToolOutput(item workflowsessionRuntime.WorkItem) bool {
 	}
 	return item.Output != nil &&
 		item.Output.Tool != nil
-}
-
-func sameToolCallIdentity(
-	left workflowsessionRuntime.ToolCall,
-	right workflowsessionRuntime.ToolCall,
-) bool {
-	if left.ID != "" && left.ID == right.ID {
-		return true
-	}
-	return left.ProviderCallID != "" &&
-		left.ProviderCallID == right.ProviderCallID
 }
 
 func findActivity(
@@ -621,17 +533,6 @@ func (b *Binder) activityToInput(
 				}
 			}
 		}
-		for _, update := range a.Message.AppContext {
-			contents = append(
-				contents,
-				inferenceSpec.InputOutputContentItemUnion{
-					Kind: inferenceSpec.ContentItemKindText,
-					TextItem: &inferenceSpec.ContentItemText{
-						Text: appContextInputText(update),
-					},
-				},
-			)
-		}
 	}
 
 	role := inferenceSpec.RoleUser
@@ -666,6 +567,7 @@ func activityToolResultInputs(
 		len(activity.Message.ToolResults) == 0 {
 		return nil
 	}
+
 	output := make(
 		[]inferenceSpec.InputUnion,
 		0,
@@ -691,23 +593,6 @@ func activityToolResultInputs(
 		))
 	}
 	return output
-}
-
-func appContextInputText(
-	update basesession.AppContextUpdate,
-) string {
-	value := jsonutil.MustCanonicalValue(struct {
-		Source            string                          `json:"source"`
-		ResourceURI       string                          `json:"resourceURI,omitempty"`
-		Content           []basesession.AppContextContent `json:"content,omitempty"`
-		StructuredContent jsonutil.CanonicalValue         `json:"structuredContent,omitempty"`
-	}{
-		Source:            approvedAppContextSource,
-		ResourceURI:       update.ResourceURI,
-		Content:           update.Content,
-		StructuredContent: update.StructuredContent.Clone(),
-	})
-	return approvedAppContextPreamble + string(value)
 }
 
 func injectedContextInput(

@@ -56,6 +56,8 @@ func toolRetryEligibility(item WorkItem) basesession.ToolRetryEligibility {
 	switch item.State {
 	case WorkItemStateBinding,
 		WorkItemStateDispatched,
+		WorkItemStateRetryWaiting,
+		WorkItemStateResourceWaiting,
 		WorkItemStateWaiting,
 		WorkItemStateReconciling:
 		active = true
@@ -70,63 +72,6 @@ func toolRetryEligibility(item WorkItem) basesession.ToolRetryEligibility {
 		HasOutput:       hasOutput,
 		OutputSucceeded: hasOutput && item.Output.Tool.Kind == basesession.ToolOutputKindSuccess,
 	}
-}
-
-func validateRetryToolControlExecution(
-	execution Execution,
-	workItemID WorkItemID,
-) string {
-	if execution.State.Terminal() ||
-		execution.Controls.CancellationRequested {
-		return errTerminalToolControl
-	}
-	for _, wait := range execution.Waits {
-		if wait.Status != WaitStatusPending &&
-			wait.Status != WaitStatusResolving {
-			continue
-		}
-		ownsRetry := wait.WorkItemID == workItemID ||
-			wait.WorkItemID == recoveryReviewWorkItemID
-		if wait.Status == WaitStatusResolving && ownsRetry {
-			return "tool wait resolution is active and cannot be retried"
-		}
-		if wait.Request.Kind == WaitKindRecovery {
-			if !ownsRetry {
-				return errRecoveryPendingToolControl
-			}
-			continue
-		}
-		if ownsRetry {
-			return "tool work has an active domain wait"
-		}
-	}
-	return ""
-}
-
-func validateRetryToolBatchItem(
-	execution Execution,
-	item WorkItem,
-) string {
-	if item.Type != WorkItemTypeTool || item.Input.Tool == nil {
-		return errToolWorkItemUnavailable
-	}
-	if item.Input.Tool.Call.Binding.Kind == basesession.ToolBindingKindProvider {
-		return errProviderToolManualMutation
-	}
-	if item.ConsumedByWorkItemID != "" {
-		return errToolResultAlreadyConsumed
-	}
-	frame := mutableFrame(&execution, item.FrameID)
-	if frame == nil || frame.Status.Terminal() || frame.CancellationRequested {
-		return errToolOutsideCurrentBatch
-	}
-	if frameHasActiveLLMWork(execution, frame.ID) {
-		return errActiveLLMToolControl
-	}
-	if frame.Program.InterpreterID == BuiltinAgentLoopInterpreterID {
-		return validateManualToolBatchItem(execution, item)
-	}
-	return ""
 }
 
 func (r *Runtime) retireToolRetryRecoveryWaitsLocked(

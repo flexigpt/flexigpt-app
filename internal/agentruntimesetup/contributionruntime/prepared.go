@@ -928,7 +928,7 @@ func (p *Preparer) applySpecificSelections(
 		}
 	}
 
-	for _, selection := range workflowsessionRuntime.EffectiveToolSelections(specific) {
+	for _, selection := range basesession.EffectiveInvocationToolSelections(specific) {
 		if isArtifactRemoved(
 			specific.CollectionPolicies.ToolSelections,
 			workflowsessionRuntime.PreparedContributionKindTool,
@@ -1665,7 +1665,7 @@ func resolveSpecificDefaults(
 			workflowsessionRuntime.SessionDefaultFieldWorkspace,
 		)
 	}
-	resolved, err := workflowsessionRuntime.ResolveSessionInvocationDefaults(
+	resolved, err := basesession.ResolveInvocationDefaults(
 		base,
 		request.DefaultsOverride,
 	)

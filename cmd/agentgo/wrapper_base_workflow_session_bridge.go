@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"sync"
-	"time"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
@@ -14,8 +13,8 @@ type baseWorkflowCheckpointStatus interface {
 	CheckpointCommitted() bool
 }
 
-// baseWorkflowSessionBridge writes BaseSession state through the canonical
-// Store before it exposes that state to the live Workflow runtime.
+// baseWorkflowSessionBridge serializes BaseSession checkpoint visibility and
+// Workflow runtime synchronization. It does not own normal Session behavior.
 type baseWorkflowSessionBridge struct {
 	mu sync.RWMutex
 
@@ -62,14 +61,30 @@ func (b *baseWorkflowSessionBridge) EnsureBaseSession(
 	ctx context.Context,
 	session basesession.Session,
 ) error {
+	if b == nil {
+		return errors.New("base workflow session bridge is unavailable")
+	}
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	return b.HandleCheckpoint(ctx, basesession.CheckpointView{
-		Reason:    basesession.RuntimeEventSessionConfigurationChanged,
-		Session:   basesession.CloneSession(session),
-		CreatedAt: time.Now().UTC(),
-	})
+	if err := session.Validate(); err != nil {
+		return err
+	}
+
+	b.mu.RLock()
+	workflow := b.workflow
+	b.mu.RUnlock()
+	if workflow == nil {
+		return nil
+	}
+
+	// The BaseSession command that made this Session reachable already
+	// checkpointed it. Rewriting it here would create a duplicate BaseSession
+	// mutation and can reorder Workflow command admission.
+	return workflow.SynchronizeBaseSession(
+		ctx,
+		basesession.CloneSession(session),
+	)
 }
 
 func (b *baseWorkflowSessionBridge) HandleCheckpoint(

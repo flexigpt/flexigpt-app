@@ -56,14 +56,14 @@ type App struct {
 	workspaceStoreAPI     *WorkspaceStoreWrapper
 	workspaceRuntimeAPI   *WorkspaceRuntimeWrapper
 	sessionRuntimeAPI     *SessionRuntimeWrapper
-	sessionV3RuntimeAPI   *SessionV3Wrapper
+	workflowSessionAPI    *WorkflowSessionWrapper
 
 	artifactStoreSetup *artifactsetup.Handle
 
 	dataBasePath string
 
-	settingsDirPath   string
-	sessionsV3DirPath string
+	settingsDirPath string
+	sessionsDirPath string
 
 	artifactStoreDirPath string
 
@@ -82,8 +82,8 @@ func (a *App) ServiceStartup(
 	if a.sessionRuntimeAPI != nil {
 		a.sessionRuntimeAPI.setApplication(a.ctx, a.desktop)
 	}
-	if a.sessionV3RuntimeAPI != nil {
-		a.sessionV3RuntimeAPI.setApplication(a.desktop)
+	if a.workflowSessionAPI != nil {
+		a.workflowSessionAPI.setApplication(a.desktop)
 	}
 	return nil
 }
@@ -114,7 +114,7 @@ func newApp() *App {
 		app.dataBasePath,
 		storageName(topology.ApplicationStorageSettingsDirectory),
 	)
-	app.sessionsV3DirPath = filepath.Join(app.dataBasePath, "sessions_v4")
+	app.sessionsDirPath = filepath.Join(app.dataBasePath, "sessions_v4")
 	app.artifactStoreDirPath = filepath.Join(
 		app.dataBasePath,
 		storageName(
@@ -123,13 +123,13 @@ func newApp() *App {
 	)
 
 	if app.settingsDirPath == "" ||
-		app.sessionsV3DirPath == "" ||
+		app.sessionsDirPath == "" ||
 		app.artifactStoreDirPath == "" {
 		slog.Error(
 			"invalid app path configuration",
 			"artifactStoreDirPath", app.artifactStoreDirPath,
 			"settingsDirPath", app.settingsDirPath,
-			"sessionsV3DirPath", app.sessionsV3DirPath,
+			"sessionsDirPath", app.sessionsDirPath,
 		)
 		panic("failed to initialize app: invalid path configuration")
 	}
@@ -161,7 +161,7 @@ func newApp() *App {
 	app.workspaceStoreAPI = &WorkspaceStoreWrapper{}
 	app.workspaceRuntimeAPI = &WorkspaceRuntimeWrapper{}
 	app.sessionRuntimeAPI = &SessionRuntimeWrapper{}
-	app.sessionV3RuntimeAPI = &SessionV3Wrapper{}
+	app.workflowSessionAPI = &WorkflowSessionWrapper{}
 
 	if err := ensureAppPrivateDirectory(app.settingsDirPath); err != nil {
 		slog.Error(
@@ -171,14 +171,14 @@ func newApp() *App {
 		)
 		panic("failed to initialize app: could not create settings directory")
 	}
-	if err := ensureAppPrivateDirectory(app.sessionsV3DirPath); err != nil {
+	if err := ensureAppPrivateDirectory(app.sessionsDirPath); err != nil {
 		slog.Error(
-			"failed to create Session v3 directory",
-			"sessionsV3Path", app.sessionsV3DirPath,
+			"failed to create WorkflowSession directory",
+			"sessionsPath", app.sessionsDirPath,
 			"error", err,
 		)
 		panic(
-			"failed to initialize app: could not create Session v3 directory",
+			"failed to initialize app: could not create WorkflowSession directory",
 		)
 	}
 
@@ -196,7 +196,7 @@ func newApp() *App {
 		"flexiGPT paths initialized",
 		"app data", app.dataBasePath,
 		"settingsDirPath", app.settingsDirPath,
-		"sessionsV3DirPath", app.sessionsV3DirPath,
+		"sessionsDirPath", app.sessionsDirPath,
 		"artifactStoreDirPath", app.artifactStoreDirPath,
 	)
 	return app
@@ -243,11 +243,11 @@ func ensureAppPrivateDirectory(location string) error {
 }
 
 func (a *App) initManagers() {
-	sessionV3Store, err := sessionstorev3.New(a.sessionsV3DirPath)
+	sessionStore, err := sessionstorev3.New(a.sessionsDirPath)
 	if err != nil {
 		slog.Error(
 			"couldn't initialize canonical session store",
-			"directory", a.sessionsV3DirPath,
+			"directory", a.sessionsDirPath,
 			"error", err,
 		)
 		panic(
@@ -258,25 +258,25 @@ func (a *App) initManagers() {
 
 	err = InitSessionStoreWrapper(
 		a.sessionStoreAPI,
-		sessionV3Store,
+		sessionStore,
 	)
 	if err != nil {
 		slog.Error(
 			"couldn't initialize canonical base session store",
-			"directory", a.sessionsV3DirPath,
+			"directory", a.sessionsDirPath,
 			"error", err,
 		)
-		_ = sessionV3Store.Close()
+		_ = sessionStore.Close()
 		panic("failed to initialize managers: canonical base session store initialization failed\n" + err.Error())
 	}
 	basePersistence, err := a.sessionStoreAPI.basePersistence()
 	if err != nil {
 		slog.Error(
 			"couldn't initialize base session persistence",
-			"directory", a.sessionsV3DirPath,
+			"directory", a.sessionsDirPath,
 			"error", err,
 		)
-		_ = sessionV3Store.Close()
+		_ = sessionStore.Close()
 		panic(
 			"failed to initialize managers: base session persistence initialization failed\n" +
 				err.Error(),
@@ -284,7 +284,7 @@ func (a *App) initManagers() {
 	}
 	baseWorkflowBridge := newBaseWorkflowSessionBridge(basePersistence)
 
-	slog.Info("canonical session store initialized", "directory", a.sessionsV3DirPath)
+	slog.Info("canonical session store initialized", "directory", a.sessionsDirPath)
 
 	artifactSetup, err := artifactsetup.OpenArtifactStore(
 		context.Background(),
@@ -710,7 +710,7 @@ func (a *App) initManagers() {
 		a.sessionRuntimeAPI,
 		baseWorkflowBridge,
 		basePersistence,
-		sessionV3Store,
+		sessionStore,
 		a.completionAPI,
 		modelRuntime,
 		artifactComposition.Artifacts,
@@ -735,7 +735,7 @@ func (a *App) initManagers() {
 	}
 	slog.Info("base session runtime initialized")
 
-	workflowAdmission, workflowBindings, err := newSessionV3WorkflowAdmission(
+	workflowAdmission, workflowBindings, err := newWorkflowSessionAdmission(
 		artifactComposition.Artifacts,
 		artifactCompositionResolver,
 		a.toolStoreAPI.api,
@@ -750,7 +750,7 @@ func (a *App) initManagers() {
 	)
 	if err != nil {
 		panic(
-			"failed to initialize managers: Session v3 Workflow admission initialization failed\n" +
+			"failed to initialize managers: WorkflowSession admission initialization failed\n" +
 				err.Error(),
 		)
 	}
@@ -758,16 +758,16 @@ func (a *App) initManagers() {
 		workflowBindings,
 	); err != nil {
 		panic(
-			"failed to initialize managers: session v3 workflow binding registration failed\n" +
+			"failed to initialize managers: workflow binding registration failed\n" +
 				err.Error(),
 		)
 	}
 
-	if err := InitComposedSessionV3Runtime(
+	if err := InitComposedWorkflowSessionRuntime(
 		a.ctx,
-		a.sessionV3RuntimeAPI,
-		sessionV3Store,
-		SessionV3Params{
+		a.workflowSessionAPI,
+		sessionStore,
+		WorkflowSessionParams{
 			Artifacts:        artifactComposition.Artifacts,
 			Providers:        providerPublisher,
 			Models:           modelRuntime,
@@ -780,30 +780,30 @@ func (a *App) initManagers() {
 			SkillRuntime:     a.skillRuntimeAPI.service,
 			MCPRuntime:       a.mcpRuntimeAPI.runtime,
 			MCPBridge:        a.mcpRuntimeAPI.toolBridge,
-			Events:           a.sessionV3RuntimeAPI,
+			Events:           a.workflowSessionAPI,
 			Workflow:         workflowAdmission,
 			WorkflowBindings: workflowBindings,
 		},
 	); err != nil {
-		closeErr := sessionV3Store.Close()
+		closeErr := sessionStore.Close()
 		panic(
-			"failed to initialize managers: Session v3 runtime initialization failed\n" +
+			"failed to initialize managers: WorkflowSession runtime initialization failed\n" +
 				errors.Join(err, closeErr).Error(),
 		)
 	}
-	if err := a.sessionV3RuntimeAPI.setBaseSessionBridge(
+	if err := a.workflowSessionAPI.setBaseSessionBridge(
 		a.sessionRuntimeAPI.baseSessionRuntime(),
 		baseWorkflowBridge,
 	); err != nil {
-		a.sessionV3RuntimeAPI.close()
-		closeErr := sessionV3Store.Close()
+		a.workflowSessionAPI.close()
+		closeErr := sessionStore.Close()
 		panic(
 			"failed to initialize managers: BaseSession and WorkflowSession bridge initialization failed\n" +
 				errors.Join(err, closeErr).Error(),
 		)
 	}
 
-	slog.Info("session v3 runtime initialized", "directory", a.sessionsV3DirPath)
+	slog.Info("workflow session runtime initialized", "directory", a.sessionsDirPath)
 }
 
 // shutdown is also used by fail-closed initialization and deferred cleanup.
@@ -823,8 +823,8 @@ func (a *App) closeManagers() {
 	if a.sessionRuntimeAPI != nil {
 		a.sessionRuntimeAPI.close()
 	}
-	if a.sessionV3RuntimeAPI != nil {
-		a.sessionV3RuntimeAPI.close()
+	if a.workflowSessionAPI != nil {
+		a.workflowSessionAPI.close()
 	}
 	if a.sessionStoreAPI != nil {
 		a.sessionStoreAPI.close()

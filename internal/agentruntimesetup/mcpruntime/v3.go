@@ -421,182 +421,6 @@ func (e *V3Executor) BindWorkflowTool(
 	return call, nil
 }
 
-func (e *V3Executor) PrepareAppTool(
-	ctx context.Context,
-	request workflowsessionRuntime.AppToolPreparationRequest,
-) (workflowsessionRuntime.ToolCall, error) {
-	if e == nil || e.runtime == nil {
-		return workflowsessionRuntime.ToolCall{}, errors.New(errMCPRuntimeUnavailable)
-	}
-	mapping, err := v3AppMapping(request.App)
-	if err != nil {
-		return workflowsessionRuntime.ToolCall{}, err
-	}
-	if request.App.ServerID != string(mapping.Server) {
-		return workflowsessionRuntime.ToolCall{}, errors.New(
-			"app route belongs to another mcp server",
-		)
-	}
-	if _, err := jsonutil.DecodeCanonicalValue[map[string]any](
-		nonEmptyV3Arguments(request.Arguments),
-	); err != nil {
-		return workflowsessionRuntime.ToolCall{}, errors.New(
-			"app tool arguments must be a json object",
-		)
-	}
-
-	tools, err := e.runtime.ListTools(ctx, mapping.Server)
-	if err != nil {
-		return workflowsessionRuntime.ToolCall{}, err
-	}
-	var selected *mcpServer.MCPToolCapability
-	for index := range tools {
-		if tools[index].ToolName == strings.TrimSpace(request.ToolName) {
-			selected = &tools[index]
-			break
-		}
-	}
-	if selected == nil ||
-		!selected.Enabled ||
-		!mcpApps.ToolVisibleToApp(selected.App) {
-		return workflowsessionRuntime.ToolCall{}, errors.New(
-			"app requested an unavailable mcp tool",
-		)
-	}
-	policy, err := e.runtime.AppPolicy(ctx, mapping.Server)
-	if err != nil {
-		return workflowsessionRuntime.ToolCall{}, err
-	}
-	if err := mcpApps.ValidateAppToolInvocation(
-		policy,
-		*selected,
-		mapping.Server,
-	); err != nil {
-		return workflowsessionRuntime.ToolCall{}, err
-	}
-
-	serverPin := *request.App.Binding.MCP.ServerArtifact
-	return workflowsessionRuntime.ToolCall{
-		Name:          selected.ProviderToolName,
-		ChoiceID:      selected.ChoiceID,
-		Type:          inferenceSpec.ToolTypeFunction,
-		DisplayName:   firstNonBlank(selected.DisplayName, selected.ToolName, defaultMCPToolDisplayName),
-		Description:   strings.TrimSpace(selected.Description),
-		Source:        basesession.ToolCallSourceApp,
-		AppInstanceID: request.App.ID,
-		Arguments:     nonEmptyV3Arguments(request.Arguments),
-		Binding: workflowsessionRuntime.ToolBinding{
-			Kind: basesession.ToolBindingKindMCP,
-			MCP: &workflowsessionRuntime.MCPToolBinding{
-				ServerArtifact:   &serverPin,
-				ServerID:         string(mapping.Server),
-				ProviderToolName: selected.ProviderToolName,
-				ChoiceID:         selected.ChoiceID,
-				ToolName:         selected.ToolName,
-				ToolDigest:       selected.Digest,
-				ApprovalRule:     string(selected.ApprovalRule),
-				ExecutionMode:    string(selected.ExecutionMode),
-			},
-		},
-		Automatic: false,
-	}, nil
-}
-
-func (e *V3Executor) ReadAppResource(
-	ctx context.Context,
-	request workflowsessionRuntime.AppResourceReadRequest,
-) (basesession.AppResourceReadResult, error) {
-	if e == nil || e.runtime == nil {
-		return basesession.AppResourceReadResult{}, errors.New(errMCPRuntimeUnavailable)
-	}
-	mapping, err := v3AppMapping(request.App)
-	if err != nil {
-		return basesession.AppResourceReadResult{}, err
-	}
-	if request.App.ServerID != string(mapping.Server) {
-		return basesession.AppResourceReadResult{}, errors.New(
-			"app route belongs to another mcp server",
-		)
-	}
-	uri := strings.TrimSpace(request.ResourceURI)
-	if uri == "" {
-		uri = strings.TrimSpace(request.App.ResourceURI)
-	}
-	if uri == "" {
-		return basesession.AppResourceReadResult{}, errors.New(
-			"app resource uri is required",
-		)
-	}
-	resources, err := e.runtime.ListResources(ctx, mapping.Server)
-	if err != nil {
-		return basesession.AppResourceReadResult{}, err
-	}
-	found := false
-	for _, resource := range resources {
-		if resource.URI == uri {
-			found = true
-			break
-		}
-	}
-	if !found {
-		return basesession.AppResourceReadResult{}, errors.New(
-			"app resource is unavailable on the originating mcp server",
-		)
-	}
-	response, err := e.runtime.ReadResource(ctx, mapping.Server, uri)
-	if err != nil {
-		return basesession.AppResourceReadResult{}, err
-	}
-	value, err := canonicalV3MCPValue(response)
-	if err != nil {
-		return basesession.AppResourceReadResult{}, err
-	}
-	return basesession.AppResourceReadResult{Content: value}, nil
-}
-
-func (e *V3Executor) ValidateAppContext(
-	ctx context.Context,
-	request workflowsessionRuntime.AppContextStagingRequest,
-) (basesession.AppContextUpdate, error) {
-	mapping, err := v3AppMapping(request.App)
-	if err != nil {
-		return basesession.AppContextUpdate{}, err
-	}
-	policy, err := e.runtime.AppPolicy(ctx, mapping.Server)
-	if err != nil {
-		return basesession.AppContextUpdate{}, err
-	}
-	if !policy.Enabled {
-		return basesession.AppContextUpdate{}, errors.New(
-			"mcp apps are not enabled for this server",
-		)
-	}
-	update := request.Update
-	update.AppInstanceID = request.App.ID
-	update.ViewID = request.ViewID
-	update.ServerID = request.App.ServerID
-	if update.ResourceURI == "" {
-		update.ResourceURI = request.App.ResourceURI
-	}
-	if update.UpdatedAt.IsZero() {
-		update.UpdatedAt = time.Now().UTC()
-	}
-	if status, statusErr := e.runtime.Status(ctx, mapping.Server); statusErr == nil &&
-		status != nil && status.ServerInfo != nil {
-		update.ServerDisplayName = strings.TrimSpace(status.ServerInfo.Name)
-	}
-	for index := range update.Content {
-		if update.Content[index].DisplayName == "" {
-			update.Content[index].DisplayName = firstNonBlank(
-				update.Content[index].Name,
-				update.Content[index].Type,
-				"app context",
-			)
-		}
-	}
-	return update, nil
-}
-
 // Bind handles MCP Tool evaluation. The private values returned here remain in
 // Session Runtime memory and are never written to checkpoints.
 func (e *V3Executor) Bind(
@@ -813,18 +637,6 @@ func (e *V3Executor) Execute(
 			adapted.Text = errorText
 		}
 	}
-	var app *workflowsessionRuntime.AppOutput
-	if response.App != nil {
-		resourceURI := strings.TrimSpace(response.App.ResourceURI)
-		if resourceURI == "" {
-			resourceURI = mapping.AppResourceURI
-		}
-		app = &workflowsessionRuntime.AppOutput{
-			ServerID:    string(mapping.Server),
-			ResourceURI: resourceURI,
-		}
-	}
-
 	result := workflowsessionRuntime.WorkExecutionResult{
 		Output: &workflowsessionRuntime.WorkItemOutput{
 			Value: structured,
@@ -835,8 +647,6 @@ func (e *V3Executor) Execute(
 				Structured: structured,
 				Error:      errorText,
 			},
-
-			App: app,
 		},
 		Confirmed: true,
 	}
@@ -1399,32 +1209,6 @@ func v3MCPMapping(
 		return invocation.MappedToolBinding{}, err
 	}
 	return mapping, nil
-}
-
-func v3AppMapping(
-	app workflowsessionRuntime.AppInstance,
-) (invocation.MappedToolBinding, error) {
-	if app.Binding.Kind != basesession.ToolBindingKindMCP ||
-		app.Binding.MCP == nil ||
-		app.Binding.MCP.ServerArtifact == nil {
-		return invocation.MappedToolBinding{}, errors.New(
-			"app has no mcp tool binding",
-		)
-	}
-	return v3MCPMapping(&workflowsessionRuntime.ToolWork{
-		Call: workflowsessionRuntime.ToolCall{
-			Binding: app.Binding,
-		},
-	})
-}
-
-func nonEmptyV3Arguments(
-	value jsonutil.CanonicalValue,
-) jsonutil.CanonicalValue {
-	if len(value) != 0 {
-		return value.Clone()
-	}
-	return jsonutil.MustCanonicalValue(map[string]any{})
 }
 
 func v3MappedMCPRequest(

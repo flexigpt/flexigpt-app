@@ -66,9 +66,8 @@ func (b *Binder) bindLLM(
 		return workflowsessionRuntime.BindResult{}, err
 	}
 
-	requestDefaults := basesession.EffectiveModelDefaultsOverride(
+	requestDefaults := jsonutil.CloneJSONInValue(
 		plan.defaults.ModelOverrides,
-		payload.Temperature,
 	)
 	modelDefaults, explicitSystemPrompt, clearModelSystemPrompt := splitV3ModelSystemPromptOverride(requestDefaults)
 	if plan.agentModelIncludeSystemPrompt != nil &&

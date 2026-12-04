@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workbinding"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
@@ -119,85 +118,6 @@ func (b *Binder) CloseProgramFrameBinding(
 		return closer.CloseProgramFrameBinding(ctx, executionID, frameID)
 	}
 	return nil
-}
-
-// PrepareUserMessageSkillTemplate forwards the optional Session capability to
-// the composed base binder. Workflow composition does not own Skill rendering.
-func (b *Binder) PrepareUserMessageSkillTemplate(
-	ctx context.Context,
-	request workflowsessionRuntime.UserMessageSkillTemplatePreparationRequest,
-) (workflowsessionRuntime.UserMessageSkillTemplateResult, error) {
-	if b == nil || b.Base == nil {
-		return workflowsessionRuntime.UserMessageSkillTemplateResult{}, errors.New(
-			"session v3 skill template runtime is unavailable",
-		)
-	}
-	preparer, found := b.Base.(workflowsessionRuntime.UserMessageSkillTemplatePreparer)
-	if !found || preparer == nil {
-		return workflowsessionRuntime.UserMessageSkillTemplateResult{}, errors.New(
-			"session v3 skill template runtime is unavailable",
-		)
-	}
-	return preparer.PrepareUserMessageSkillTemplate(ctx, request)
-}
-
-// PreviewInstructionSkill forwards the optional read-only Skill capability to
-// the composed base binder. Workflow composition does not render instructions.
-func (b *Binder) PreviewInstructionSkill(
-	ctx context.Context,
-	request workflowsessionRuntime.InstructionSkillPreviewRequest,
-) (workflowsessionRuntime.InstructionSkillPreviewResult, error) {
-	if b == nil || b.Base == nil {
-		return workflowsessionRuntime.InstructionSkillPreviewResult{}, errors.New(
-			"session v3 instruction skill preview is unavailable",
-		)
-	}
-	previewer, found := b.Base.(workflowsessionRuntime.InstructionSkillPreviewer)
-	if !found || previewer == nil {
-		return workflowsessionRuntime.InstructionSkillPreviewResult{}, errors.New(
-			"session v3 instruction skill preview is unavailable",
-		)
-	}
-	return previewer.PreviewInstructionSkill(ctx, request)
-}
-
-func (b *Binder) PrepareAppTool(
-	ctx context.Context,
-	request workflowsessionRuntime.AppToolPreparationRequest,
-) (workflowsessionRuntime.ToolCall, error) {
-	executor, found := b.Base.(workflowsessionRuntime.AppExecutor)
-	if !found || executor == nil {
-		return workflowsessionRuntime.ToolCall{}, errors.New(
-			"session v3 app runtime is unavailable",
-		)
-	}
-	return executor.PrepareAppTool(ctx, request)
-}
-
-func (b *Binder) ReadAppResource(
-	ctx context.Context,
-	request workflowsessionRuntime.AppResourceReadRequest,
-) (basesession.AppResourceReadResult, error) {
-	executor, found := b.Base.(workflowsessionRuntime.AppExecutor)
-	if !found || executor == nil {
-		return basesession.AppResourceReadResult{}, errors.New(
-			"session v3 app runtime is unavailable",
-		)
-	}
-	return executor.ReadAppResource(ctx, request)
-}
-
-func (b *Binder) ValidateAppContext(
-	ctx context.Context,
-	request workflowsessionRuntime.AppContextStagingRequest,
-) (basesession.AppContextUpdate, error) {
-	executor, found := b.Base.(workflowsessionRuntime.AppExecutor)
-	if !found || executor == nil {
-		return basesession.AppContextUpdate{}, errors.New(
-			"session v3 app runtime is unavailable",
-		)
-	}
-	return executor.ValidateAppContext(ctx, request)
 }
 
 func (b *Binder) ValidatePortPlans(

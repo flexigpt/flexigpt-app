@@ -183,7 +183,7 @@ func (b *Binder) prepareLLMPlan(
 
 	toolSelections, pins, err := b.pinToolSelections(
 		ctx,
-		workflowsessionRuntime.EffectiveToolSelections(plan.defaults),
+		basesession.EffectiveInvocationToolSelections(plan.defaults),
 	)
 	if err != nil {
 		return llmExecutionPlan{}, err
@@ -667,7 +667,7 @@ func appendUniqueLLMToolSelection(
 		// contribution.
 		return values
 	}
-	return append(values, workflowsessionRuntime.CloneToolSelection(value))
+	return append(values, basesession.CloneInvocationToolSelection(value))
 }
 
 func appendUniqueMCPSelection(

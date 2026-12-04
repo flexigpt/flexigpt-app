@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
-	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 )
 
 func collectionMode(
@@ -44,7 +43,10 @@ func overlayToolSelections(
 	if collectionMode(policy) != basesession.CollectionOverrideReplace {
 		for _, value := range inherited {
 			if _, removedValue := removed[selectionKey(value.Artifact)]; !removedValue {
-				output = append(output, workflowsessionRuntime.CloneToolSelection(value))
+				output = append(
+					output,
+					basesession.CloneInvocationToolSelection(value),
+				)
 			}
 		}
 	}
@@ -107,9 +109,10 @@ func replaceToolSelection(
 ) []basesession.ToolSelection {
 	for index := range values {
 		if selectionKey(values[index].Artifact) == selectionKey(value.Artifact) {
-			values[index] = workflowsessionRuntime.CloneToolSelection(value)
+			values[index] = basesession.CloneInvocationToolSelection(value)
+
 			return values
 		}
 	}
-	return append(values, workflowsessionRuntime.CloneToolSelection(value))
+	return append(values, basesession.CloneInvocationToolSelection(value))
 }

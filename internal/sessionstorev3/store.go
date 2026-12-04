@@ -412,49 +412,6 @@ func (s *Store) ReadSession(id basesession.SessionID) (workflowsessionRuntime.Se
 	)
 }
 
-func (s *Store) ReadConversation(
-	id basesession.SessionID,
-) (workflowsessionRuntime.ConversationProjection, error) {
-	session, err := s.ReadSession(id)
-	if err != nil {
-		return workflowsessionRuntime.ConversationProjection{}, err
-	}
-	return workflowsessionRuntime.BuildConversationProjection(session), nil
-}
-
-func (s *Store) ReadActivities(id basesession.SessionID) (workflowsessionRuntime.ActivityProjection, error) {
-	session, err := s.ReadSession(id)
-	if err != nil {
-		return workflowsessionRuntime.ActivityProjection{}, err
-	}
-	return workflowsessionRuntime.BuildActivityProjection(session), nil
-}
-
-// ReadSessionRuntimeProjection returns normal Session Runtime v3 facts from
-// the authoritative durable Session document. It has no dependency on the
-// live Runtime and remains available after restart.
-func (s *Store) ReadSessionRuntimeProjection(
-	id basesession.SessionID,
-) (workflowsessionRuntime.SessionRuntimeProjection, error) {
-	session, err := s.ReadSession(id)
-	if err != nil {
-		return workflowsessionRuntime.SessionRuntimeProjection{}, err
-	}
-	return workflowsessionRuntime.BuildSessionRuntimeProjection(session), nil
-}
-
-// ReadSessionSnapshotProjection returns all frontend-oriented V3 projections
-// from one authoritative durable Session document.
-func (s *Store) ReadSessionSnapshotProjection(
-	id basesession.SessionID,
-) (workflowsessionRuntime.SessionSnapshotProjection, error) {
-	session, err := s.ReadSession(id)
-	if err != nil {
-		return workflowsessionRuntime.SessionSnapshotProjection{}, err
-	}
-	return workflowsessionRuntime.BuildSessionSnapshotProjection(session), nil
-}
-
 func (s *Store) ReadWorkflow(id basesession.SessionID) (workflowsessionRuntime.WorkflowProjection, error) {
 	session, err := s.ReadSession(id)
 	if err != nil {

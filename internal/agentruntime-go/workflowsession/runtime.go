@@ -11,7 +11,6 @@ import (
 	"sync"
 	"time"
 
-	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/backgroundutil"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
@@ -21,6 +20,7 @@ import (
 const (
 	maximumCommandFingerprintBytes = 32 << 20
 	frameReceiptSystem             = "session-v3-frame"
+	errCommandIDRequired           = "command id is required"
 )
 
 type RuntimeDependencies struct {
@@ -28,7 +28,6 @@ type RuntimeDependencies struct {
 	Checkpoints  CheckpointSink
 	Recovery     RecoverySource
 	Events       EventPublisher
-	Attachments  basesession.AttachmentAdmission
 	Interpreters []ProgramInterpreter
 	Now          func() time.Time
 	NewID        func() string
@@ -63,7 +62,7 @@ type Runtime struct {
 
 func NewRuntime(dependencies RuntimeDependencies) (*Runtime, error) {
 	if dependencies.Binder == nil || dependencies.Checkpoints == nil || dependencies.Recovery == nil {
-		return nil, errors.New("session runtime v3 dependencies are incomplete")
+		return nil, errors.New("workflow session runtime dependencies are incomplete")
 	}
 	if dependencies.Now == nil {
 		dependencies.Now = func() time.Time { return time.Now().UTC() }
@@ -103,10 +102,6 @@ func NewRuntime(dependencies RuntimeDependencies) (*Runtime, error) {
 		r.interpreters[key] = interpreter
 	}
 	return r, nil
-}
-
-func normalSessionCommandUnavailable() error {
-	return ErrBaseSessionRequired
 }
 
 func (r *Runtime) Restore(ctx context.Context) error {
@@ -210,450 +205,6 @@ func (r *Runtime) Close() {
 		_ = closer.CloseExecutionBinding(closeCtx, executionID)
 		cancel()
 	}
-}
-
-func (r *Runtime) CreateSession(ctx context.Context, command CreateSessionCommand) (*CommandReceipt, error) {
-	if err := normalSessionCommandUnavailable(); err != nil {
-		return nil, err
-	}
-	if command.Meta.ID == "" {
-		return nil, errors.New(errCommandIDRequired)
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.closed {
-		return nil, ErrRuntimeClosed
-	}
-	for _, existing := range r.sessions {
-		if receipt, found, err := r.commandReceiptLocked(
-			existing,
-			command.Meta,
-			command,
-		); err != nil || found {
-			return receipt, err
-		}
-	}
-	for _, tombstone := range r.retired {
-		if receipt, found, err := commandReceiptFromRecords(
-			tombstone.Commands,
-			command.Meta,
-			command,
-		); err != nil || found {
-			return receipt, err
-		}
-	}
-
-	id := command.SessionID
-	if id == "" {
-		id = basesession.SessionID(r.newID())
-	}
-	if _, retired := r.retired[id]; retired {
-		return &CommandReceipt{
-			CommandID: command.Meta.ID,
-			SessionID: id,
-			Message:   "session id was previously deleted and cannot be reused",
-		}, nil
-	}
-	if _, found := r.sessions[id]; found {
-		return &CommandReceipt{
-			CommandID: command.Meta.ID,
-			SessionID: id,
-			Message:   "session already exists",
-		}, nil
-	}
-	if !command.Metadata.Valid() || validateDefaults(command.Defaults) != nil {
-		return &CommandReceipt{
-			CommandID: command.Meta.ID,
-			SessionID: id,
-			Message:   "invalid session defaults or metadata",
-		}, nil
-	}
-	now := r.now()
-	value := &Session{
-		ID:         id,
-		Revision:   1,
-		Title:      command.Title,
-		CreatedAt:  now,
-		UpdatedAt:  now,
-		Defaults:   jsonutil.CloneJSONInValue(command.Defaults),
-		Metadata:   command.Metadata.Clone(),
-		Timeline:   []Activity{},
-		Executions: []Execution{},
-	}
-	receipt := CommandReceipt{
-		CommandID:       command.Meta.ID,
-		Accepted:        true,
-		SessionID:       id,
-		SessionRevision: value.Revision,
-	}
-	r.rememberCommandLocked(value, command.Meta, command, receipt)
-	if err := r.persistLocked(ctx, checkpointReasonSessionCreated, value); err != nil {
-		return nil, err
-	}
-	r.sessions[id] = value
-	r.publishLocked(ctx, value, "", RuntimeEventSessionCreated)
-	return &receipt, nil
-}
-
-func (r *Runtime) RenameSession(ctx context.Context, command RenameSessionCommand) (*CommandReceipt, error) {
-	if err := normalSessionCommandUnavailable(); err != nil {
-		return nil, err
-	}
-	return r.changeSession(
-		ctx,
-		command.Meta,
-		command.SessionID,
-		command,
-		func(session *Session) (*CommandReceipt, error) {
-			session.Title = command.Title
-			r.touchSessionLocked(session)
-			return &CommandReceipt{
-				CommandID:       command.Meta.ID,
-				Accepted:        true,
-				SessionID:       session.ID,
-				SessionRevision: session.Revision,
-			}, nil
-		},
-	)
-}
-
-func (r *Runtime) UpdateSessionDefaults(
-	ctx context.Context,
-	command UpdateSessionDefaultsCommand,
-) (*CommandReceipt, error) {
-	if err := normalSessionCommandUnavailable(); err != nil {
-		return nil, err
-	}
-	return r.changeSession(
-		ctx,
-		command.Meta,
-		command.SessionID,
-		command,
-		func(session *Session) (*CommandReceipt, error) {
-			if err := validateDefaults(command.Defaults); err != nil {
-				return &CommandReceipt{
-					CommandID: command.Meta.ID,
-					SessionID: session.ID,
-					Message:   err.Error(),
-				}, nil
-			}
-			session.Defaults = jsonutil.CloneJSONInValue(command.Defaults)
-			r.touchSessionLocked(session)
-			return &CommandReceipt{
-				CommandID:       command.Meta.ID,
-				Accepted:        true,
-				SessionID:       session.ID,
-				SessionRevision: session.Revision,
-			}, nil
-		},
-	)
-}
-
-func (r *Runtime) DeleteSession(ctx context.Context, command DeleteSessionCommand) (*CommandReceipt, error) {
-	if command.Meta.ID == "" {
-		return nil, errors.New(errCommandIDRequired)
-	}
-	r.mu.Lock()
-	if r.closed {
-		r.mu.Unlock()
-		return nil, ErrRuntimeClosed
-	}
-	session := r.sessions[command.SessionID]
-	if session == nil {
-		tombstone, found := r.retired[command.SessionID]
-		if found {
-			receipt, duplicate, receiptErr := commandReceiptFromRecords(
-				tombstone.Commands,
-				command.Meta,
-				command,
-			)
-			r.mu.Unlock()
-			if receiptErr != nil {
-				return nil, receiptErr
-			}
-			if duplicate {
-				return receipt, nil
-			}
-			return nil, ErrSessionNotFound
-		}
-		r.mu.Unlock()
-		return nil, ErrSessionNotFound
-	}
-	if receipt, found, receiptErr := r.commandReceiptLocked(
-		session,
-		command.Meta,
-		command,
-	); receiptErr != nil || found {
-		r.mu.Unlock()
-		return receipt, receiptErr
-	}
-	if message := expectedSessionRevision(session, command.Meta); message != "" {
-		receipt := r.rejectLocked(session, command.Meta, command, message)
-		r.mu.Unlock()
-		return receipt, nil
-	}
-
-	for _, execution := range session.Executions {
-		if !execution.State.Terminal() &&
-			!idleNormalConversationExecution(execution) {
-			receipt := r.rejectLocked(
-				session,
-				command.Meta,
-				command,
-				"active executions must be terminal before deletion",
-			)
-			r.mu.Unlock()
-			return receipt, nil
-		}
-	}
-
-	previous := jsonutil.CloneJSONInValue(*session)
-	now := r.now()
-	receipt := CommandReceipt{
-		CommandID:       command.Meta.ID,
-		Accepted:        true,
-		SessionID:       session.ID,
-		SessionRevision: session.Revision,
-	}
-	r.rememberCommandLocked(session, command.Meta, command, receipt)
-
-	tombstone := SessionTombstone{
-		SessionID: session.ID,
-		DeletedAt: now,
-		Commands:  append([]CommandRecord(nil), session.Commands...),
-	}
-	if err := r.persistSessionTombstoneLocked(
-		context.WithoutCancel(ctx),
-		tombstone,
-	); err != nil {
-		var committed CheckpointCommitStatus
-		if !errors.As(err, &committed) ||
-			committed == nil ||
-			!committed.CheckpointCommitted() {
-			*session = previous
-			r.mu.Unlock()
-			return nil, err
-		}
-	}
-
-	executionIDs := make(
-		[]ExecutionID,
-		0,
-		len(session.Executions),
-	)
-	for _, execution := range session.Executions {
-		executionIDs = append(executionIDs, execution.ID)
-		r.cancelExecutionDueTimesLocked(execution)
-		for _, item := range execution.WorkItems {
-			if cancel := r.cancels[item.ID]; cancel != nil {
-				cancel()
-				delete(r.cancels, item.ID)
-			}
-			delete(r.privateBindings, item.ID)
-		}
-		for _, wait := range execution.Waits {
-			delete(r.privateWaits, wait.ID)
-		}
-		delete(r.closedExecutionBindings, execution.ID)
-	}
-
-	delete(r.sessions, session.ID)
-	r.retired[session.ID] = jsonutil.CloneJSONInValue(tombstone)
-	delete(r.checkpointPending, session.ID)
-	r.mu.Unlock()
-
-	if closer, supported := r.deps.Binder.(ExecutionBindingCloser); supported {
-		for _, executionID := range executionIDs {
-			id := executionID
-			r.launchAsync(
-				"session-v3 deleted execution binding cleanup",
-				func() {
-					_ = closer.CloseExecutionBinding(
-						context.WithoutCancel(ctx),
-						id,
-					)
-				},
-				nil,
-			)
-		}
-	}
-
-	return &receipt, nil
-}
-
-func idleNormalConversationExecution(execution Execution) bool {
-	if !isNormalConversationExecution(execution) ||
-		execution.Controls.CancellationRequested ||
-		execution.Cleanup.Active ||
-		len(execution.ResourceLeases) != 0 {
-		return false
-	}
-	for _, item := range execution.WorkItems {
-		if !item.State.Terminal() ||
-			item.State == WorkItemStateUncertain {
-			return false
-		}
-	}
-	for _, wait := range execution.Waits {
-		if wait.Status == WaitStatusPending ||
-			wait.Status == WaitStatusResolving {
-			return false
-		}
-	}
-	for _, frame := range execution.ProgramFrames {
-		if frame.Fork != nil || len(frame.Joins) != 0 {
-			return false
-		}
-		if frame.ParentFrameID == "" &&
-			frame.Program.InterpreterID == BuiltinConversationInterpreterID {
-			continue
-		}
-		if !frame.Status.Terminal() {
-			return false
-		}
-	}
-	return true
-}
-
-func (r *Runtime) SubmitMessage(ctx context.Context, command SubmitMessageCommand) (*CommandReceipt, error) {
-	if err := normalSessionCommandUnavailable(); err != nil {
-		return nil, err
-	}
-	if command.Meta.ID == "" {
-		return nil, errors.New(errCommandIDRequired)
-	}
-	if err := command.Input.Validate(); err != nil {
-		return &CommandReceipt{
-			CommandID: command.Meta.ID,
-			SessionID: command.SessionID,
-			Message:   err.Error(),
-		}, nil
-	}
-	if receipt, found, lookupErr := r.FindCommandReceipt(
-		ctx,
-		command.SessionID,
-		command.Meta,
-		command,
-	); lookupErr != nil {
-		return nil, lookupErr
-	} else if found {
-		return receipt, nil
-	}
-
-	input := command.Input
-	input.MessageID, input.MessageCreatedAt = r.allocateAttachmentMessageIdentity()
-	admittedAttachments, admitErr := r.admitMessageAttachments(
-		ctx,
-		attachmentStorageOwner(
-			command.SessionID,
-			input.MessageID,
-			input.MessageCreatedAt,
-		),
-		input.AttachmentReferences,
-	)
-	if admitErr != nil {
-		return &CommandReceipt{
-			CommandID: command.Meta.ID,
-			SessionID: command.SessionID,
-			Message:   admitErr.Error(),
-		}, nil
-	}
-
-	r.mu.Lock()
-	if r.closed {
-		r.mu.Unlock()
-		return nil, ErrRuntimeClosed
-	}
-	session := r.sessions[command.SessionID]
-	if session == nil {
-		r.mu.Unlock()
-		return nil, ErrSessionNotFound
-	}
-	if receipt, found, err := r.commandReceiptLocked(session, command.Meta, command); err != nil || found {
-		r.mu.Unlock()
-		return receipt, err
-	}
-	if message := expectedSessionRevision(session, command.Meta); message != "" {
-		receipt := r.rejectLocked(session, command.Meta, command, message)
-		r.mu.Unlock()
-		return receipt, nil
-	}
-
-	input.Attachments = appendMessageAttachments(
-		input.Attachments,
-		admittedAttachments,
-	)
-	input.AttachmentReferences = nil
-	resolvedDefaults, defaultsErr := resolveSessionInvocationDefaults(
-		session.Defaults,
-		input.Defaults,
-	)
-	if defaultsErr != nil {
-		receipt := r.rejectLocked(
-			session,
-			command.Meta,
-			command,
-			defaultsErr.Error(),
-		)
-		r.mu.Unlock()
-		return receipt, nil
-	}
-
-	previous := jsonutil.CloneJSONInValue(*session)
-	execution, err := r.conversationMessageExecutionLocked(session)
-	if err != nil {
-		*session = previous
-		r.mu.Unlock()
-		return nil, err
-	}
-	stagedAppContext, appSources := stagedConversationAppContextLocked(
-		session,
-		*execution,
-	)
-
-	activity, err := r.submitNormalMessageWithDefaultsLocked(
-		session,
-		execution,
-		input,
-		nil,
-		&resolvedDefaults,
-		stagedAppContext,
-	)
-	if err != nil {
-		*session = previous
-		r.mu.Unlock()
-		return nil, err
-	}
-	current := mutableSessionExecution(session, execution.ID)
-	if current == nil {
-		*session = previous
-		r.mu.Unlock()
-		return nil, errors.New("conversation execution disappeared during message submission")
-	}
-	r.clearConsumedAppContextLocked(session, current.ID, appSources)
-	r.refreshExecutionStateLocked(current)
-	receipt := CommandReceipt{
-		CommandID:         command.Meta.ID,
-		Accepted:          true,
-		SessionID:         session.ID,
-		ExecutionID:       current.ID,
-		SessionRevision:   session.Revision,
-		ExecutionRevision: current.Revision,
-		ActivityIDs:       []ActivityID{activity.ID},
-	}
-	r.rememberCommandLocked(session, command.Meta, command, receipt)
-	if err := r.persistLocked(ctx, checkpointReasonMessageSubmitted, session); err != nil {
-		*session = previous
-		r.mu.Unlock()
-		return nil, err
-	}
-	r.armSessionExecutionTimersLocked(
-		ctx,
-		session,
-	)
-	r.publishLocked(ctx, session, current.ID, RuntimeEventExecutionChanged)
-	r.mu.Unlock()
-	return &receipt, nil
 }
 
 func (r *Runtime) StartWorkflow(ctx context.Context, command StartWorkflowCommand) (*CommandReceipt, error) {
@@ -1141,45 +692,19 @@ func (r *Runtime) ExecuteWorkItems(ctx context.Context, command ExecuteWorkItems
 }
 
 func (r *Runtime) ContinueExecution(ctx context.Context, command ContinueExecutionCommand) (*CommandReceipt, error) {
-	identity := command
-	r.mu.RLock()
-	if !r.closed {
-		if session := r.sessions[command.SessionID]; session != nil {
-			command.ExecutionID = r.resolveConversationControlExecutionIDLocked(
-				session,
-				command.ExecutionID,
-			)
-		}
-	}
-	r.mu.RUnlock()
-
 	return r.changeExecution(
 		ctx,
 		command.Meta,
 		command.SessionID,
 		command.ExecutionID,
-		identity,
+		command,
 		func(session *Session, execution *Execution) (*CommandReceipt, error) {
-			if activityIDs, consumed, err := r.consumeContinuationLocked(
+			execution.Controls.ContinueRequested = true
+			if err := requestWorkflowAgentContinuationLocked(
 				session,
 				execution,
+				r,
 			); err != nil {
-				return nil, err
-			} else if consumed {
-				r.refreshExecutionStateLocked(execution)
-				return &CommandReceipt{
-					CommandID:         command.Meta.ID,
-					Accepted:          true,
-					SessionID:         session.ID,
-					ExecutionID:       execution.ID,
-					SessionRevision:   session.Revision,
-					ExecutionRevision: execution.Revision,
-					ActivityIDs:       activityIDs,
-				}, nil
-			}
-
-			execution.Controls.ContinueRequested = true
-			if err := r.requestAgentContinuationLocked(session, execution); err != nil {
 				return nil, err
 			}
 			execution.Controls.ContinueRequested = false
@@ -1395,128 +920,12 @@ func (r *Runtime) FindCommandReceipt(
 	return nil, false, ErrSessionNotFound
 }
 
-func (r *Runtime) PrepareUserMessageSkillTemplate(
-	ctx context.Context,
-	request UserMessageSkillTemplatePreparationRequest,
-) (UserMessageSkillTemplateResult, error) {
-	if r == nil {
-		return UserMessageSkillTemplateResult{}, ErrRuntimeClosed
-	}
-
-	r.mu.RLock()
-	closed := r.closed
-	binder := r.deps.Binder
-	r.mu.RUnlock()
-	if closed {
-		return UserMessageSkillTemplateResult{}, ErrRuntimeClosed
-	}
-
-	preparer, found := binder.(UserMessageSkillTemplatePreparer)
-	if !found || preparer == nil {
-		return UserMessageSkillTemplateResult{}, errors.New(
-			"user-message skill template preparation is unavailable",
-		)
-	}
-	return preparer.PrepareUserMessageSkillTemplate(ctx, request)
-}
-
-func (r *Runtime) PreviewInstructionSkill(
-	ctx context.Context,
-	request InstructionSkillPreviewRequest,
-) (InstructionSkillPreviewResult, error) {
-	if r == nil {
-		return InstructionSkillPreviewResult{}, ErrRuntimeClosed
-	}
-
-	r.mu.RLock()
-	closed := r.closed
-	binder := r.deps.Binder
-	r.mu.RUnlock()
-	if closed {
-		return InstructionSkillPreviewResult{}, ErrRuntimeClosed
-	}
-
-	previewer, found := binder.(InstructionSkillPreviewer)
-	if !found || previewer == nil {
-		return InstructionSkillPreviewResult{}, errors.New(
-			"instruction skill preview is unavailable",
-		)
-	}
-	return previewer.PreviewInstructionSkill(ctx, request)
-}
-
-func (r *Runtime) Conversation(ctx context.Context, id basesession.SessionID) (ConversationProjection, error) {
-	session, err := r.GetSession(ctx, id)
-	if err != nil {
-		return ConversationProjection{}, err
-	}
-	return BuildConversationProjection(session), nil
-}
-
-func (r *Runtime) Activities(ctx context.Context, id basesession.SessionID) (ActivityProjection, error) {
-	session, err := r.GetSession(ctx, id)
-	if err != nil {
-		return ActivityProjection{}, err
-	}
-	return BuildActivityProjection(session), nil
-}
-
 func (r *Runtime) Workflow(ctx context.Context, id basesession.SessionID) (WorkflowProjection, error) {
 	session, err := r.GetSession(ctx, id)
 	if err != nil {
 		return WorkflowProjection{}, err
 	}
 	return BuildWorkflowProjection(session), nil
-}
-
-func (r *Runtime) persistSessionTombstoneLocked(
-	ctx context.Context,
-	tombstone SessionTombstone,
-) error {
-	if sink, ok := r.deps.Checkpoints.(SessionTombstoneDeletionSink); ok {
-		return sink.HandleSessionTombstone(ctx, tombstone)
-	}
-	if sink, ok := r.deps.Checkpoints.(SessionDeletionSink); ok {
-		return sink.HandleSessionDeleted(ctx, tombstone.SessionID)
-	}
-	return errors.New("session runtime checkpoint sink cannot persist tombstones")
-}
-
-func (r *Runtime) admitMessageAttachments(
-	ctx context.Context,
-	owner attachmentRuntime.AttachmentStorageOwner,
-	references []attachmentRuntime.AttachmentReference,
-) ([]attachmentRuntime.AttachmentHandle, error) {
-	if len(references) == 0 {
-		return nil, nil
-	}
-	if r == nil || r.deps.Attachments == nil {
-		return nil, errors.New("attachment admission is unavailable")
-	}
-
-	return r.deps.Attachments.AdmitAttachments(
-		ctx,
-		basesession.AttachmentAdmissionRequest{
-			Owner: owner,
-			References: append(
-				[]attachmentRuntime.AttachmentReference(nil),
-				references...,
-			),
-		},
-	)
-}
-
-func appendMessageAttachments(
-	persisted []attachmentRuntime.AttachmentHandle,
-	admitted []attachmentRuntime.AttachmentHandle,
-) []attachmentRuntime.AttachmentHandle {
-	output := make([]attachmentRuntime.AttachmentHandle, 0, len(persisted)+len(admitted))
-	output = append(output, persisted...)
-	output = append(output, admitted...)
-	if len(output) == 0 {
-		return nil
-	}
-	return output
 }
 
 func (r *Runtime) launchAsync(
@@ -1698,75 +1107,6 @@ func (r *Runtime) changeExecution(
 	r.publishLocked(ctx, session, execution.ID, RuntimeEventExecutionChanged)
 	r.mu.Unlock()
 	return receipt, nil
-}
-
-func (r *Runtime) conversationExecutionLocked(session *Session) (*Execution, error) {
-	for index := range session.Executions {
-		execution := &session.Executions[index]
-		if !execution.State.Terminal() && len(execution.ProgramFrames) != 0 &&
-			execution.ProgramFrames[0].Program.InterpreterID ==
-				BuiltinConversationInterpreterID {
-			return execution, nil
-		}
-	}
-	program, err := NewConversationProgram(session.Defaults)
-	if err != nil {
-		return nil, err
-	}
-
-	budget := ExecutionBudget{}
-	var deadline *time.Time
-	if session.Defaults.ConversationBudget != nil {
-		budget, deadline, err = initialExecutionBudget(
-			*session.Defaults.ConversationBudget,
-			r.now(),
-		)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	interpreter := r.interpreterLocked(program)
-	if interpreter == nil {
-		return nil, errors.New("conversation interpreter unavailable")
-	}
-	now := r.now()
-	state, err := interpreter.InitialState(program, now)
-	if err != nil {
-		return nil, err
-	}
-	execution := Execution{
-		ID:        ExecutionID(r.newID()),
-		SessionID: session.ID,
-		Lifetime:  ExecutionChildLifetimeRoot,
-		Revision:  1,
-		State:     ExecutionStateWaiting,
-		CreatedAt: now,
-		UpdatedAt: now,
-		Deadline:  deadline,
-		Budget:    budget,
-		Usage:     ExecutionBudgetUsage{},
-		Cleanup:   CleanupState{},
-		ProgramFrames: []ProgramFrame{
-			{
-				ID:        ProgramFrameID(r.newID()),
-				Depth:     1,
-				Program:   program,
-				State:     state,
-				Status:    ProgramFrameStateWaiting,
-				Path:      "conversation",
-				CreatedAt: now,
-				UpdatedAt: now,
-				Deadline:  cloneTime(deadline),
-			},
-		},
-		WorkItems: []WorkItem{},
-		Attempts:  []Attempt{},
-		Waits:     []Wait{},
-	}
-	execution.RootExecutionID = execution.ID
-	session.Executions = append(session.Executions, execution)
-	return &session.Executions[len(session.Executions)-1], nil
 }
 
 func (r *Runtime) advanceFrameLocked(
@@ -2242,7 +1582,7 @@ func (r *Runtime) dispatchOne(
 		!r.dispatchAllowedForWorkLocked(*execution, *item) ||
 		(!item.Automatic && !item.Requested) ||
 		(item.Type == WorkItemTypeTool &&
-			!normalToolDispatchAllowed(*execution, *item)) ||
+			!workflowAgentToolDispatchAllowed(*execution, *item)) ||
 		unresolvedDependencies(*execution, *item) {
 		r.mu.Unlock()
 		return
@@ -3028,7 +2368,7 @@ func (r *Runtime) finishWorkLocked(
 	workItemID := item.ID
 	result = mergeLLMStreamResult(*item, att, result)
 	result = normalizeWorkResult(*item, result)
-	preserveUsableNormalLLMError := normalConversationLLMOutputUsable(
+	preserveUsableWorkflowAgentLLMError := workflowAgentLLMOutputUsable(
 		session,
 		*execution,
 		*item,
@@ -3057,7 +2397,7 @@ func (r *Runtime) finishWorkLocked(
 				}
 			}
 			item.Error = result.Error
-			preserveUsableNormalLLMError = false
+			preserveUsableWorkflowAgentLLMError = false
 		}
 	}
 	if result.Error == nil &&
@@ -3144,7 +2484,7 @@ func (r *Runtime) finishWorkLocked(
 	}
 	switch {
 	case result.Confirmed &&
-		(result.Error == nil || preserveUsableNormalLLMError):
+		(result.Error == nil || preserveUsableWorkflowAgentLLMError):
 		if workflowMutatingToolObservationIsUncertain(
 			session,
 			*execution,
@@ -3241,10 +2581,6 @@ func (r *Runtime) finishWorkLocked(
 			item.FrameID,
 			item.ID,
 		)
-	}
-
-	if item.Output != nil && item.Output.App != nil {
-		r.recordAppInstanceLocked(execution, item)
 	}
 
 	if item.Type == WorkItemTypeTool &&
@@ -3358,18 +2694,7 @@ func workflowMutatingToolObservationIsUncertain(
 		*result.EffectState != EffectStateUncertain {
 		return false
 	}
-	return !conversationToolObservation(session, execution, item)
-}
-
-func conversationToolObservation(
-	session *Session,
-	execution Execution,
-	item WorkItem,
-) bool {
-	if item.Input.Tool == nil {
-		return false
-	}
-	return normalConversationAgentLoopFrame(session, execution, item.FrameID)
+	return !workflowAgentToolObservation(session, execution, item)
 }
 
 func (r *Runtime) resumeSagaCompensationFramesLocked(
@@ -3637,7 +2962,7 @@ func (r *Runtime) readyWorkLocked(execution Execution) []WorkItemID {
 			!unresolvedDependencies(execution, item) &&
 			r.dispatchAllowedForWorkLocked(execution, item) {
 			if item.Type == WorkItemTypeTool &&
-				!normalToolDispatchAllowed(execution, item) {
+				!workflowAgentToolDispatchAllowed(execution, item) {
 				continue
 			}
 			values = append(values, item.ID)

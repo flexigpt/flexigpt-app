@@ -124,9 +124,6 @@ func (r *Runtime) applyReconciliationSettlementsLocked(
 			); err != nil {
 				return nil, err
 			}
-			if item.Output != nil && item.Output.App != nil {
-				r.recordAppInstanceLocked(execution, item)
-			}
 			r.wakeCompletionWorkWaitsLocked(
 				session,
 				execution,

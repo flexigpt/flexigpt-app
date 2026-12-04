@@ -82,7 +82,7 @@ func (b *Binder) toolChoices(
 	}
 	goChoices, err := b.goTools.Choices(
 		ctx,
-		workflowsessionRuntime.EffectiveToolSelections(defaults),
+		basesession.EffectiveInvocationToolSelections(defaults),
 	)
 	if err != nil {
 		return nil, nil, nil, err

@@ -1,6 +1,7 @@
-# Replacement proposal 2: split `basesession` and `workflowsession` with V2 and V3 coexisting
+# Session migration: split `basesession` and `workflowsession`
 
-This proposal replaces the previous session-migration proposal.
+This proposal replaces the previous session-migration proposal. The current
+application has no `sessionv2` or `sessionv3` runtime package.
 
 ## Remaining known behavior from proposal 1 implementation
 
@@ -13,7 +14,7 @@ This proposal replaces the previous session-migration proposal.
 - V2 wire adapters remain only where their JSON shape differs from the
   BaseSession contract.
 
-## Decision
+## Current decision
 
 Create:
 
@@ -22,35 +23,22 @@ internal/agentruntime-go/basesession
 internal/agentruntime-go/workflowsession
 ```
 
-Keep:
+No compatibility Session runtime package remains.
 
-```text
-internal/agentruntime-go/session
-```
-
-Delete after all imports move:
-
-```text
-internal/agentruntime-go/sessionv3
-internal/agentruntimesetup/sessionv3runtime
-```
-
-V2 and V3 remain and coexist in code.
-
-- V2 remains the frontend-visible normal chat path.
-- V3 backend remains initialized and exercised.
-- Frontend does not use V3 until V2 is completely deleted and V3 is fully ready.
-- No V2 to V3 frontend migration happens in this task.
+- BaseSession is the frontend-visible normal chat path.
+- WorkflowSession is initialized for Workflow execution.
+- The frontend does not call WorkflowSession normal-chat APIs.
+- WorkflowSession has no normal Session lifecycle, conversation, App,
+  attachment-admission, normal projection, or Session deletion authority.
 
 ```mermaid
 flowchart TB
-    V2[session: V2 API and adapter] --> BS[basesession]
-    V3Normal[New normal API] --> BS
+    Frontend[Wails frontend] --> BS[basesession]
     WS[workflowsession] --> BS
 
     WorkflowSetup[workflowruntime] --> WS
-    V3Setup[Base and Workflow setup] --> BS
-    V3Setup --> WS
+    BaseSetup[sessionruntime] --> BS
+    WorkflowSetup --> WS
 
     BS --> Store[sessionstorev3]
     WS --> Store
@@ -126,7 +114,9 @@ It owns:
 - Workflow recovery and projections.
 - Workflow Runtime commands.
 
-It may use base Session facts. It must not own normal conversation state.
+It may consume immutable BaseSession facts through the canonical document. It
+must not own normal conversation state, normal invocation defaults, normal
+App state, attachment admission, or normal Session deletion.
 
 ## Canonical document
 
@@ -315,11 +305,30 @@ This task does not:
 - [x] Changed V2 `runID` transport fields that identify a Base turn to `turnID`; retained V2-only envelope names where changing another JSON tag would change the wire contract.
 - [x] Changed shared V2 runtime values from `json.RawMessage` to `jsonutil.CanonicalValue`; runtime-private authorization remains excluded from JSON.
 - [x] Removed V2 setup port duplication. Normal setup now implements
-  BaseSession preparation and execution contracts directly.
+      BaseSession preparation and execution contracts directly.
 - [x] Removed the unused V2 driver and operation-preparation contract copies.
 - [x] Removed V2 direct Tool capability selection. The V2 compatibility
-  boundary accepts only `capability.artifact`; BaseSession receives only
-  source-backed Artifact selections.
+      boundary accepts only `capability.artifact`; BaseSession receives only
+      source-backed Artifact selections.
 - [x] Converted BaseSession driver state, event data, and transient Tool
-  authorization values from `json.RawMessage` to `jsonutil.CanonicalValue`.
+      authorization values from `json.RawMessage` to `jsonutil.CanonicalValue`.
 - [x] Verified that the current V2 transport has no `json:"runID"` tag.
+- [x] Removed WorkflowSession normal lifecycle, message submission,
+      continuation editing, edit-and-resend, normal App, attachment-admission,
+      normal projection, and Session-deletion APIs.
+- [x] Moved Workflow invocation-default types and merge behavior to
+      `basesession`; WorkflowSession now consumes BaseSession-owned invocation
+      defaults only.
+- [x] Removed the WorkflowSession legacy temperature mirror. Model request
+      defaults now use `basesession.ModelDefaultsOverride` only.
+- [x] Removed the duplicate checkpoint from Workflow command admission.
+      BaseSession checkpoints Base facts; the bridge only synchronizes the
+      already-committed Base snapshot into the Workflow runtime view.
+- [x] Renamed Wails composition from Session V3 terminology to
+      WorkflowSession terminology.
+- [x] Kept Workflow WorkItems, ProgramFrames, triggers, resource claims,
+      retries, reconciliation, compensation, and Workflow-scoped Agent loops.
+      These are execution-domain facts, not duplicate normal Session behavior.
+- [x] Kept Workflow message, Tool-result, invocation-default, invocation-budget,
+  and immutable App-context input snapshots. These are WorkItem replay facts,
+  not BaseSession conversation or App lifecycle ownership.

@@ -82,7 +82,7 @@ func main() {
 			application.NewService(app.agentStoreAPI),
 			application.NewService(app.textStoreAPI),
 			application.NewService(app.sessionRuntimeAPI),
-			application.NewService(app.sessionV3RuntimeAPI),
+			application.NewService(app.workflowSessionAPI),
 		},
 		Assets: application.AssetOptions{
 			Handler:        application.AssetFileServerFS(assets.Assets),

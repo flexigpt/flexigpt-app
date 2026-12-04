@@ -270,7 +270,7 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 	defaults := SessionDefaults{}
 	if template.Defaults != nil {
 		overrides := jsonutil.CloneJSONInValue(*template.Defaults)
-		resolved, err := resolveSessionInvocationDefaults(
+		resolved, err := basesession.ResolveInvocationDefaults(
 			defaults,
 			&overrides,
 		)
@@ -423,7 +423,7 @@ func configuredProviderManagedToolChoice(
 	value ProviderManagedToolChoice,
 	defaults SessionDefaults,
 ) (ProviderManagedToolChoice, error) {
-	for _, selection := range EffectiveToolSelections(defaults) {
+	for _, selection := range basesession.EffectiveInvocationToolSelections(defaults) {
 		if selection.Artifact.RootID != value.Artifact.RootID ||
 			selection.Artifact.ArtifactID != value.Artifact.ArtifactID {
 			continue
@@ -451,7 +451,7 @@ func withoutProviderManagedToolSelection(
 		}
 		output.ToolSelections = append(
 			output.ToolSelections,
-			CloneToolSelection(selection),
+			basesession.CloneInvocationToolSelection(selection),
 		)
 	}
 	if len(output.ToolSelections) == 0 {

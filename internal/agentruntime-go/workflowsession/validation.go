@@ -3,7 +3,6 @@ package workflowsession
 import (
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -12,14 +11,11 @@ import (
 )
 
 var (
-	ErrRuntimeClosed       = errors.New("session runtime is closed")
-	ErrSessionNotFound     = errors.New("session not found")
-	ErrExecutionNotFound   = errors.New("execution not found")
-	ErrCommandConflict     = errors.New("command id was reused with another payload")
-	ErrCommandInProgress   = errors.New("command id is already being processed")
-	ErrBaseSessionRequired = errors.New(
-		"normal session lifecycle is owned by basesession",
-	)
+	ErrRuntimeClosed     = errors.New("session runtime is closed")
+	ErrSessionNotFound   = errors.New("session not found")
+	ErrExecutionNotFound = errors.New("execution not found")
+	ErrCommandConflict   = errors.New("command id was reused with another payload")
+	ErrCommandInProgress = errors.New("command id is already being processed")
 )
 
 const (
@@ -46,10 +42,7 @@ func (s Session) Validate() error {
 	if s.Revision == 0 || s.CreatedAt.IsZero() || s.UpdatedAt.IsZero() {
 		return errors.New("session revision and timestamps are required")
 	}
-	if !s.Metadata.Valid() || !s.Defaults.Metadata.Valid() {
-		return errors.New("session metadata is not canonical json")
-	}
-	if err := validateDefaults(s.Defaults); err != nil {
+	if err := basesession.ValidateInvocationDefaults(s.Defaults); err != nil {
 		return err
 	}
 
@@ -143,268 +136,12 @@ func (s Session) Validate() error {
 	return nil
 }
 
-func validateArtifactSelection(value basesession.ArtifactSelection) error {
-	if err := validateID("artifact root id", value.RootID); err != nil {
-		return err
-	}
-	if err := validateID("artifact id", value.ArtifactID); err != nil {
-		return err
-	}
-	if value.ExpectedDigest != "" &&
-		(strings.TrimSpace(value.ExpectedDigest) != value.ExpectedDigest ||
-			!utf8.ValidString(value.ExpectedDigest) ||
-			strings.ContainsRune(value.ExpectedDigest, 0)) {
-		return errors.New("artifact expected digest is invalid")
-	}
-	return nil
-}
-
-func validateOptionalArtifactSelection(value *basesession.ArtifactSelection) error {
-	if value == nil {
-		return nil
-	}
-	return validateArtifactSelection(*value)
-}
-
 func validateDefaults(value SessionDefaults) error {
-	for _, selection := range []*basesession.ArtifactSelection{
-		value.Model,
-		value.Agent,
-		value.Workspace,
-	} {
-		if err := validateOptionalArtifactSelection(selection); err != nil {
-			return err
-		}
-	}
-
-	if value.History.IncludePreviousUserTurns < 0 {
-		return errors.New("history previous-user-turn count cannot be negative")
-	}
-	if value.Temperature != nil &&
-		(math.IsNaN(*value.Temperature) || math.IsInf(*value.Temperature, 0)) {
-		return errors.New("session temperature must be finite")
-	}
-
-	if value.ConversationBudget != nil {
-		if err := value.ConversationBudget.Validate(); err != nil {
-			return err
-		}
-	}
-	if err := validateSessionCollectionPolicies(value.CollectionPolicies); err != nil {
-		return err
-	}
-
-	instructions := make(map[string]struct{}, len(value.SystemInstructions))
-	for index, instruction := range value.SystemInstructions {
-		if strings.TrimSpace(instruction.Content) == "" {
-			return fmt.Errorf("system instruction %d has no content", index)
-		}
-		if instruction.ID == "" {
-			continue
-		}
-		if err := validateID("instruction id", instruction.ID); err != nil {
-			return err
-		}
-		if _, duplicate := instructions[instruction.ID]; duplicate {
-			return fmt.Errorf("duplicate system instruction %q", instruction.ID)
-		}
-		instructions[instruction.ID] = struct{}{}
-	}
-
-	validateSelections := func(
-		label string,
-		selections []basesession.ArtifactSelection,
-	) error {
-		seen := make(map[string]struct{}, len(selections))
-		for index := range selections {
-			selection := selections[index]
-			if err := validateSelection(selection); err != nil {
-				return fmt.Errorf("%s %d: %w", label, index, err)
-			}
-			key := selection.RootID + artifactPinKeySeparator + selection.ArtifactID
-			if _, duplicate := seen[key]; duplicate {
-				return fmt.Errorf("duplicate %s selection %q", label, key)
-			}
-			seen[key] = struct{}{}
-		}
-		return nil
-	}
-
-	toolSelections := make(map[string]struct{}, len(value.ToolSelections))
-	for index, selection := range value.ToolSelections {
-		if err := selection.Validate(); err != nil {
-			return fmt.Errorf("tool selection %d: %w", index, err)
-		}
-		key := selection.Artifact.RootID + artifactPinKeySeparator +
-			selection.Artifact.ArtifactID
-		if _, duplicate := toolSelections[key]; duplicate {
-			return fmt.Errorf("duplicate tool selection %q", key)
-		}
-		toolSelections[key] = struct{}{}
-	}
-	if err := validateSelections("skill", value.Skills); err != nil {
-		return err
-	}
-	if err := validateSelections("active skill", value.ActiveSkills); err != nil {
-		return err
-	}
-
-	enabledSkills := make(
-		map[string]struct{},
-		len(value.Skills),
-	)
-	for _, selection := range value.Skills {
-		enabledSkills[selection.RootID+artifactPinKeySeparator+selection.ArtifactID] = struct{}{}
-	}
-	for _, selection := range value.ActiveSkills {
-		key := selection.RootID + artifactPinKeySeparator + selection.ArtifactID
-		if _, found := enabledSkills[key]; !found {
-			return fmt.Errorf(
-				"active skill %q is not part of enabled skills",
-				key,
-			)
-		}
-	}
-
-	servers := make(map[string]struct{}, len(value.MCP))
-	for index, selection := range value.MCP {
-		if err := validateSelection(selection.Server); err != nil {
-			return fmt.Errorf("mcp selection %d: %w", index, err)
-		}
-		serverKey := selection.Server.RootID + artifactPinKeySeparator +
-			selection.Server.ArtifactID
-		if _, duplicate := servers[serverKey]; duplicate {
-			return fmt.Errorf(
-				"duplicate mcp server selection %q",
-				serverKey,
-			)
-		}
-		servers[serverKey] = struct{}{}
-
-		switch selection.ToolExposure {
-		case basesession.MCPToolExposureNone:
-			if len(selection.SelectedTools) != 0 {
-				return fmt.Errorf(
-					"mcp selection %d disables tools but contains selected tools",
-					index,
-				)
-			}
-
-		case "", basesession.MCPToolExposureAll:
-			if len(selection.SelectedTools) != 0 {
-				return fmt.Errorf(
-					"mcp selection %d exposes all tools but contains selected tools",
-					index,
-				)
-			}
-
-		case basesession.MCPToolExposureSelected:
-			if len(selection.SelectedTools) == 0 {
-				return fmt.Errorf(
-					"mcp selection %d selects tools but contains none",
-					index,
-				)
-			}
-			tools := make(
-				map[string]struct{},
-				len(selection.SelectedTools),
-			)
-			for toolIndex, tool := range selection.SelectedTools {
-				if err := validateMCPToolSelection(tool); err != nil {
-					return fmt.Errorf(
-						"mcp selection %d tool %d: %w",
-						index,
-						toolIndex,
-						err,
-					)
-				}
-				if _, duplicate := tools[tool.ToolName]; duplicate {
-					return fmt.Errorf(
-						"duplicate selected mcp tool %q",
-						tool.ToolName,
-					)
-				}
-				tools[tool.ToolName] = struct{}{}
-			}
-
-		default:
-			return fmt.Errorf(
-				"unsupported mcp tool exposure %q",
-				selection.ToolExposure,
-			)
-		}
-	}
-	return nil
-}
-
-// ValidateSessionDefaults validates a durable effective invocation plan.
-// Setup uses it when it reconstructs private execution resources after restore.
-func validateSessionCollectionPolicies(
-	value basesession.SessionCollectionPolicies,
-) error {
-	for _, policy := range []basesession.CollectionPolicy{
-		value.SystemInstructions,
-		value.InstructionArtifacts,
-		value.ToolSelections,
-		value.Skills,
-		value.ActiveSkills,
-		value.MCP,
-	} {
-		switch policy.Mode {
-		case "",
-			basesession.CollectionOverrideInherit,
-			basesession.CollectionOverrideAdd,
-			basesession.CollectionOverrideReplace:
-		default:
-			return errors.New("session collection policy mode is invalid")
-		}
-		seen := make(map[string]struct{}, len(policy.Removed))
-		for _, key := range policy.Removed {
-			if err := validateID("session collection removed key", key); err != nil {
-				return err
-			}
-			if _, duplicate := seen[key]; duplicate {
-				return errors.New("session collection removed key is duplicated")
-			}
-			seen[key] = struct{}{}
-		}
-	}
-	return nil
+	return basesession.ValidateInvocationDefaults(value)
 }
 
 func ValidateSessionDefaults(value SessionDefaults) error {
 	return validateDefaults(value)
-}
-
-func validateMCPToolSelection(value basesession.MCPToolSelection) error {
-	if err := validateID("mcp tool name", value.ToolName); err != nil {
-		return err
-	}
-	if value.ExpectedDigest != "" {
-		if err := validateID("mcp tool expected digest", value.ExpectedDigest); err != nil {
-			return err
-		}
-	}
-
-	if value.ApprovalRule != nil {
-		switch *value.ApprovalRule {
-		case mcpApprovalRuleAllow, mcpApprovalRuleAsk, mcpApprovalRuleDeny:
-		default:
-			return errors.New("invalid mcp tool approval override")
-		}
-	}
-	if value.ExecutionMode != nil {
-		switch *value.ExecutionMode {
-		case mcpExecutionModeAuto, mcpExecutionModeManual:
-		default:
-			return errors.New("invalid mcp tool execution override")
-		}
-	}
-	return nil
-}
-
-func validateSelection(value basesession.ArtifactSelection) error {
-	return validateArtifactSelection(value)
 }
 
 func validatePin(value basesession.ArtifactPin) error {
@@ -452,7 +189,8 @@ func (a Activity) Validate() error {
 
 	switch a.Kind {
 	case ActivityKindMessage:
-		if a.Message == nil || !a.Message.Metadata.Valid() {
+		if a.Message == nil ||
+			(len(a.Message.Metadata) != 0 && !a.Message.Metadata.Valid()) {
 			return errors.New("invalid message activity")
 		}
 		switch a.Message.Status {
@@ -468,7 +206,9 @@ func (a Activity) Validate() error {
 			return fmt.Errorf("unsupported message activity status %q", a.Message.Status)
 		}
 		if a.Message.InvocationDefaults != nil {
-			if err := validateDefaults(*a.Message.InvocationDefaults); err != nil {
+			if err := basesession.ValidateInvocationDefaults(
+				*a.Message.InvocationDefaults,
+			); err != nil {
 				return err
 			}
 		}
@@ -504,28 +244,6 @@ func (a Activity) Validate() error {
 		}
 	default:
 		return fmt.Errorf("unsupported activity kind %q", a.Kind)
-	}
-	return nil
-}
-
-func (m MessageInput) Validate() error {
-	if !m.Metadata.Valid() {
-		return errors.New("message metadata is invalid")
-	}
-	if m.InvocationBudget != nil {
-		if err := m.InvocationBudget.Validate(); err != nil {
-			return err
-		}
-	}
-	for index := range m.Attachments {
-		if err := m.Attachments[index].Validate(); err != nil {
-			return fmt.Errorf("message attachment %d: %w", index, err)
-		}
-	}
-	for index := range m.AttachmentReferences {
-		if err := m.AttachmentReferences[index].Validate(); err != nil {
-			return fmt.Errorf("message attachment source %d: %w", index, err)
-		}
 	}
 	return nil
 }

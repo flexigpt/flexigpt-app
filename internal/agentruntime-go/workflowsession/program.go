@@ -328,7 +328,9 @@ func (conversationInterpreter) Advance(frame ProgramFrame, _ Execution, event Pr
 	}
 	switch event.Kind {
 	case ProgramEventActivity:
-		defaults := cloneInvocationDefaults(event.InvocationDefaults)
+		defaults := cloneWorkflowInvocationDefaults(
+			event.InvocationDefaults,
+		)
 		if event.ActivityID != "" {
 			state.QueuedActivities = append(
 				state.QueuedActivities,
@@ -472,9 +474,11 @@ func (agentLoopInterpreter) Advance(
 		state.QueuedActivities = append(
 			state.QueuedActivities,
 			conversationQueuedActivity{
-				ID:                 event.ActivityID,
-				InvocationDefaults: cloneInvocationDefaults(event.InvocationDefaults),
-				InvocationBudget:   cloneBudget(event.InvocationBudget),
+				ID: event.ActivityID,
+				InvocationDefaults: cloneWorkflowInvocationDefaults(
+					event.InvocationDefaults,
+				),
+				InvocationBudget: cloneBudget(event.InvocationBudget),
 			},
 		)
 		if !agentLoopCanStartQueuedActivity(
@@ -720,7 +724,7 @@ func startQueuedAgentLLM(
 	queued := state.QueuedActivities[0]
 	state.QueuedActivities = state.QueuedActivities[1:]
 	state.InputActivityID = queued.ID
-	state.InvocationDefaults = cloneInvocationDefaults(
+	state.InvocationDefaults = cloneWorkflowInvocationDefaults(
 		queued.InvocationDefaults,
 	)
 	state.InvocationBudget = cloneBudget(queued.InvocationBudget)
@@ -789,14 +793,15 @@ func agentLLMWork(
 			continuations...,
 		),
 		SystemInstructions: append([]basesession.Instruction(nil), defaults.SystemInstructions...),
-		Temperature:        cloneFloat(defaults.Temperature),
 	}
 	applyLLMInvocationDefaults(
 		&work,
 		defaults,
 	)
 	if state.InvocationDefaults != nil {
-		work.InvocationDefaults = cloneInvocationDefaults(state.InvocationDefaults)
+		work.InvocationDefaults = cloneWorkflowInvocationDefaults(
+			state.InvocationDefaults,
+		)
 	}
 	history := append([]ActivityID(nil), payload.HistoryActivityIDs...)
 	for _, activityID := range state.CompletedInputActivityIDs {
@@ -1075,7 +1080,6 @@ func (singleModelInterpreter) Advance(
 				Model:              cloneSelection(payload.Defaults.Model),
 				InputActivityID:    payload.InputActivityID,
 				SystemInstructions: append([]basesession.Instruction(nil), payload.Defaults.SystemInstructions...),
-				Temperature:        cloneFloat(payload.Defaults.Temperature),
 			}
 			applyLLMInvocationDefaults(
 				&work,
@@ -1226,10 +1230,12 @@ func cloneSelection(value *basesession.ArtifactSelection) *basesession.ArtifactS
 	return &copyValue
 }
 
-func cloneFloat(value *float64) *float64 {
+func cloneWorkflowInvocationDefaults(
+	value *SessionDefaults,
+) *SessionDefaults {
 	if value == nil {
 		return nil
 	}
-	copyValue := *value
-	return &copyValue
+	output := basesession.CloneInvocationDefaults(*value)
+	return &output
 }

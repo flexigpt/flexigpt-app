@@ -12,7 +12,6 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
 	skillRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/skill"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
-	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/attachmentruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/contributionruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/mcpruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/modelruntime"
@@ -48,7 +47,6 @@ type Binder struct {
 	mcpTools          *mcpruntime.V3Executor
 	skillTools        *skillruntime.V3Executor
 	attachmentService *attachmentRuntime.Runtime
-	attachments       *attachmentruntime.SessionV3Admitter
 	contributions     *contributionruntime.Preparer
 
 	deterministic workflowsessionRuntime.DeterministicExecutor
@@ -130,13 +128,11 @@ func New(deps Dependencies) (*Binder, error) {
 	if err != nil {
 		return nil, err
 	}
-	attachments := attachmentruntime.NewSessionV3Admitter(attachmentService)
 
 	output.goTools = goTools
 	output.mcpTools = mcpTools
 	output.skillTools = skillTools
 	output.attachmentService = attachmentService
-	output.attachments = attachments
 	output.contributions = contributions
 	return output, nil
 }
@@ -217,80 +213,6 @@ func (b *Binder) CloseProgramFrameBinding(
 		executionID,
 		frameID,
 	)
-}
-
-func (b *Binder) AdmitAttachments(
-	ctx context.Context,
-	request basesession.AttachmentAdmissionRequest,
-) ([]attachmentRuntime.AttachmentHandle, error) {
-	if b == nil || b.attachments == nil {
-		return nil, errors.New("session v3 attachment runtime is unavailable")
-	}
-	return b.attachments.AdmitAttachments(ctx, request)
-}
-
-func (b *Binder) PrepareUserMessageSkillTemplate(
-	ctx context.Context,
-	request workflowsessionRuntime.UserMessageSkillTemplatePreparationRequest,
-) (workflowsessionRuntime.UserMessageSkillTemplateResult, error) {
-	if b == nil || b.skillTools == nil {
-		return workflowsessionRuntime.UserMessageSkillTemplateResult{}, errors.New(
-			"session v3 skill runtime is unavailable",
-		)
-	}
-	return b.skillTools.PrepareUserMessageTemplate(
-		ctx,
-		request.Skill,
-		request.Arguments,
-	)
-}
-
-func (b *Binder) PreviewInstructionSkill(
-	ctx context.Context,
-	request workflowsessionRuntime.InstructionSkillPreviewRequest,
-) (workflowsessionRuntime.InstructionSkillPreviewResult, error) {
-	if b == nil || b.skillTools == nil {
-		return workflowsessionRuntime.InstructionSkillPreviewResult{}, errors.New(
-			"session v3 skill runtime is unavailable",
-		)
-	}
-	return b.skillTools.PreviewInstruction(ctx, request.Skill, request.Arguments)
-}
-
-func (b *Binder) PrepareAppTool(
-	ctx context.Context,
-	request workflowsessionRuntime.AppToolPreparationRequest,
-) (workflowsessionRuntime.ToolCall, error) {
-	if b == nil || b.mcpTools == nil {
-		return workflowsessionRuntime.ToolCall{}, errors.New(
-			"session v3 mcp app runtime is unavailable",
-		)
-	}
-	return b.mcpTools.PrepareAppTool(ctx, request)
-}
-
-func (b *Binder) ReadAppResource(
-	ctx context.Context,
-	request workflowsessionRuntime.AppResourceReadRequest,
-) (basesession.AppResourceReadResult, error) {
-	if b == nil || b.mcpTools == nil {
-		return basesession.AppResourceReadResult{}, errors.New(
-			"session v3 mcp app runtime is unavailable",
-		)
-	}
-	return b.mcpTools.ReadAppResource(ctx, request)
-}
-
-func (b *Binder) ValidateAppContext(
-	ctx context.Context,
-	request workflowsessionRuntime.AppContextStagingRequest,
-) (basesession.AppContextUpdate, error) {
-	if b == nil || b.mcpTools == nil {
-		return basesession.AppContextUpdate{}, errors.New(
-			"session v3 mcp app runtime is unavailable",
-		)
-	}
-	return b.mcpTools.ValidateAppContext(ctx, request)
 }
 
 func (b *Binder) ValidatePortPlans(

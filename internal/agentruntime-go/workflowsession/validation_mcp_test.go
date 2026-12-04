@@ -41,23 +41,3 @@ func TestValidateDefaultsAcceptsSelectedMCPToolConstraints(
 		t.Fatalf("validateDefaults: %v", err)
 	}
 }
-
-func TestValidateDefaultsRejectsActiveSkillOutsideEnabledSelection(
-	t *testing.T,
-) {
-	t.Parallel()
-
-	err := validateDefaults(SessionDefaults{
-		Skills: []basesession.ArtifactSelection{{
-			RootID:     "root",
-			ArtifactID: "enabled",
-		}},
-		ActiveSkills: []basesession.ArtifactSelection{{
-			RootID:     "root",
-			ArtifactID: "not-enabled",
-		}},
-	})
-	if err == nil {
-		t.Fatal("validateDefaults accepted an active Skill outside enabled Skills")
-	}
-}
