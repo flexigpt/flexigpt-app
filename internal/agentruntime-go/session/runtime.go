@@ -117,38 +117,29 @@ func (r *Runtime) PreviewInstructionSkill(
 
 func (r *Runtime) CreateSession(
 	ctx context.Context,
-	command CreateSessionCommand,
+	command basesession.CreateSessionCommand,
 ) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
-	receipt, err := r.base.CreateSession(ctx, basesession.CreateSessionCommand{
-		Meta:      command.Meta,
-		SessionID: command.SessionID,
-		Title:     command.Title,
-		Defaults:  command.Configuration,
-	})
+	receipt, err := r.base.CreateSession(ctx, command)
 	return receipt, err
 }
 
 func (r *Runtime) UpdateSessionConfiguration(
 	ctx context.Context,
-	command UpdateSessionConfigurationCommand,
+	command basesession.UpdateSessionConfigurationCommand,
 ) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
-	receipt, err := r.base.UpdateSessionConfiguration(ctx, basesession.UpdateSessionConfigurationCommand{
-		Meta:      command.Meta,
-		SessionID: command.SessionID,
-		Defaults:  command.Configuration,
-	})
+	receipt, err := r.base.UpdateSessionConfiguration(ctx, command)
 	return receipt, err
 }
 
 func (r *Runtime) RenameSession(
 	ctx context.Context,
-	command RenameSessionCommand,
+	command basesession.RenameSessionCommand,
 ) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
@@ -163,7 +154,7 @@ func (r *Runtime) RenameSession(
 
 func (r *Runtime) DeleteSession(
 	ctx context.Context,
-	command DeleteSessionCommand,
+	command basesession.DeleteSessionCommand,
 ) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
@@ -237,22 +228,18 @@ func (r *Runtime) UpdateContinuationInput(
 
 func (r *Runtime) ContinueRun(
 	ctx context.Context,
-	command ContinueRunCommand,
+	command basesession.ContinueTurnCommand,
 ) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
-	receipt, err := r.base.ContinueTurn(ctx, basesession.ContinueTurnCommand{
-		Meta:      command.Meta,
-		SessionID: command.SessionID,
-		TurnID:    command.TurnID,
-	})
+	receipt, err := r.base.ContinueTurn(ctx, command)
 	return receipt, err
 }
 
 func (r *Runtime) ExecuteCalls(
 	ctx context.Context,
-	command ExecuteCallsCommand,
+	command basesession.ExecuteCallsCommand,
 ) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
@@ -271,56 +258,40 @@ func (r *Runtime) ExecuteCalls(
 
 func (r *Runtime) RetryCall(
 	ctx context.Context,
-	command RetryCallCommand,
+	command basesession.RetryCallCommand,
 ) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
-	receipt, err := r.base.RetryCall(ctx, basesession.RetryCallCommand{
-		Meta:      command.Meta,
-		SessionID: command.SessionID,
-		TurnID:    command.TurnID,
-		CallID:    command.CallID,
-	})
+	receipt, err := r.base.RetryCall(ctx, command)
 	return receipt, err
 }
 
 func (r *Runtime) SkipCall(
 	ctx context.Context,
-	command SkipCallCommand,
+	command basesession.SkipCallCommand,
 ) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
-	receipt, err := r.base.SkipCall(ctx, basesession.SkipCallCommand{
-		Meta:      command.Meta,
-		SessionID: command.SessionID,
-		TurnID:    command.TurnID,
-		CallID:    command.CallID,
-	})
+	receipt, err := r.base.SkipCall(ctx, command)
 	return receipt, err
 }
 
 func (r *Runtime) CompleteCallAsError(
 	ctx context.Context,
-	command CompleteCallAsErrorCommand,
+	command basesession.CompleteCallAsErrorCommand,
 ) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
-	receipt, err := r.base.CompleteCallAsError(ctx, basesession.CompleteCallAsErrorCommand{
-		Meta:      command.Meta,
-		SessionID: command.SessionID,
-		TurnID:    command.TurnID,
-		CallID:    command.CallID,
-		Error:     command.Error,
-	})
+	receipt, err := r.base.CompleteCallAsError(ctx, command)
 	return receipt, err
 }
 
 func (r *Runtime) ResolveWait(
 	ctx context.Context,
-	command ResolveWaitCommand,
+	command basesession.ResolveWaitCommand,
 ) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
@@ -347,7 +318,7 @@ func (r *Runtime) ResolveWait(
 
 func (r *Runtime) SetAutomationHold(
 	ctx context.Context,
-	command SetAutomationHoldCommand,
+	command basesession.SetAutomationHoldCommand,
 ) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
@@ -366,7 +337,7 @@ func (r *Runtime) SetAutomationHold(
 
 func (r *Runtime) PauseRun(
 	ctx context.Context,
-	command PauseRunCommand,
+	command basesession.PauseTurnCommand,
 ) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
@@ -381,7 +352,7 @@ func (r *Runtime) PauseRun(
 
 func (r *Runtime) ResumeRun(
 	ctx context.Context,
-	command ResumeRunCommand,
+	command basesession.ResumeTurnCommand,
 ) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
@@ -396,7 +367,7 @@ func (r *Runtime) ResumeRun(
 
 func (r *Runtime) CancelRun(
 	ctx context.Context,
-	command CancelRunCommand,
+	command basesession.CancelTurnCommand,
 ) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed

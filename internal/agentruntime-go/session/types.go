@@ -158,30 +158,6 @@ type SessionListItem struct {
 	ActiveRuns []basesession.TurnID  `json:"activeRuns,omitempty"`
 }
 
-type CreateSessionCommand struct {
-	Meta          basesession.CommandMeta          `json:"meta"`
-	SessionID     basesession.SessionID            `json:"sessionID,omitempty"`
-	Title         string                           `json:"title,omitempty"`
-	Configuration basesession.SessionConfiguration `json:"configuration,omitzero"`
-}
-
-type UpdateSessionConfigurationCommand struct {
-	Meta          basesession.CommandMeta          `json:"meta"`
-	SessionID     basesession.SessionID            `json:"sessionID"`
-	Configuration basesession.SessionConfiguration `json:"configuration"`
-}
-
-type RenameSessionCommand struct {
-	Meta      basesession.CommandMeta `json:"meta"`
-	SessionID basesession.SessionID   `json:"sessionID"`
-	Title     string                  `json:"title"`
-}
-
-type DeleteSessionCommand struct {
-	Meta      basesession.CommandMeta `json:"meta"`
-	SessionID basesession.SessionID   `json:"sessionID"`
-}
-
 type StartRunCommand struct {
 	Meta          basesession.CommandMeta           `json:"meta"`
 	SessionID     basesession.SessionID             `json:"sessionID"`
@@ -197,80 +173,6 @@ type UpdateContinuationInputCommand struct {
 	TurnID                basesession.TurnID      `json:"turnID"`
 	ExpectedInputRevision *basesession.Revision   `json:"expectedInputRevision,omitempty"`
 	Input                 ContinuationInput       `json:"input"`
-}
-
-type ContinueRunCommand struct {
-	Meta      basesession.CommandMeta `json:"meta"`
-	SessionID basesession.SessionID   `json:"sessionID"`
-	TurnID    basesession.TurnID      `json:"turnID"`
-}
-
-type ExecuteCallsCommand struct {
-	Meta      basesession.CommandMeta  `json:"meta"`
-	SessionID basesession.SessionID    `json:"sessionID"`
-	TurnID    basesession.TurnID       `json:"turnID"`
-	CallIDs   []basesession.ToolCallID `json:"callIDs,omitempty"`
-	Continue  bool                     `json:"continue"`
-}
-
-type RetryCallCommand struct {
-	Meta      basesession.CommandMeta `json:"meta"`
-	SessionID basesession.SessionID   `json:"sessionID"`
-	TurnID    basesession.TurnID      `json:"turnID"`
-	CallID    basesession.ToolCallID  `json:"callID"`
-}
-
-type SkipCallCommand struct {
-	Meta      basesession.CommandMeta `json:"meta"`
-	SessionID basesession.SessionID   `json:"sessionID"`
-	TurnID    basesession.TurnID      `json:"turnID"`
-	CallID    basesession.ToolCallID  `json:"callID"`
-}
-
-type CompleteCallAsErrorCommand struct {
-	Meta      basesession.CommandMeta `json:"meta"`
-	SessionID basesession.SessionID   `json:"sessionID"`
-	TurnID    basesession.TurnID      `json:"turnID"`
-	CallID    basesession.ToolCallID  `json:"callID"`
-	Error     string                  `json:"error"`
-}
-
-type ResolveWaitCommand struct {
-	Meta       basesession.CommandMeta    `json:"meta"`
-	SessionID  basesession.SessionID      `json:"sessionID"`
-	TurnID     basesession.TurnID         `json:"turnID"`
-	WaitID     basesession.WaitID         `json:"waitID"`
-	Resolution basesession.WaitResolution `json:"resolution"`
-	Input      jsonutil.CanonicalValue    `json:"input,omitempty"`
-}
-
-type SetAutomationHoldCommand struct {
-	Meta         basesession.CommandMeta         `json:"meta"`
-	SessionID    basesession.SessionID           `json:"sessionID"`
-	TurnID       basesession.TurnID              `json:"turnID"`
-	Tools        bool                            `json:"tools"`
-	Continuation bool                            `json:"continuation"`
-	Enabled      bool                            `json:"enabled"`
-	Scope        basesession.AutomationHoldScope `json:"scope,omitempty"`
-}
-
-type PauseRunCommand struct {
-	Meta      basesession.CommandMeta `json:"meta"`
-	SessionID basesession.SessionID   `json:"sessionID"`
-	TurnID    basesession.TurnID      `json:"turnID"`
-}
-
-type ResumeRunCommand struct {
-	Meta      basesession.CommandMeta `json:"meta"`
-	SessionID basesession.SessionID   `json:"sessionID"`
-	TurnID    basesession.TurnID      `json:"turnID"`
-}
-
-type CancelRunCommand struct {
-	Meta      basesession.CommandMeta `json:"meta"`
-	SessionID basesession.SessionID   `json:"sessionID"`
-	TurnID    basesession.TurnID      `json:"turnID"`
-	Reason    string                  `json:"reason,omitempty"`
 }
 
 type EditAndResendCommand struct {

@@ -100,7 +100,7 @@ func (w *SessionRuntimeWrapper) ReadAppResource(
 }
 
 func (w *SessionRuntimeWrapper) CreateSession(
-	command sessionRuntime.CreateSessionCommand,
+	command basesession.CreateSessionCommand,
 ) (*basesession.CommandReceipt, error) {
 	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.CreateSession(context.Background(), command)
@@ -108,7 +108,7 @@ func (w *SessionRuntimeWrapper) CreateSession(
 }
 
 func (w *SessionRuntimeWrapper) UpdateSessionConfiguration(
-	command sessionRuntime.UpdateSessionConfigurationCommand,
+	command basesession.UpdateSessionConfigurationCommand,
 ) (*basesession.CommandReceipt, error) {
 	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.UpdateSessionConfiguration(context.Background(), command)
@@ -116,7 +116,7 @@ func (w *SessionRuntimeWrapper) UpdateSessionConfiguration(
 }
 
 func (w *SessionRuntimeWrapper) RenameSession(
-	command sessionRuntime.RenameSessionCommand,
+	command basesession.RenameSessionCommand,
 ) (*basesession.CommandReceipt, error) {
 	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.RenameSession(context.Background(), command)
@@ -124,7 +124,7 @@ func (w *SessionRuntimeWrapper) RenameSession(
 }
 
 func (w *SessionRuntimeWrapper) DeleteSession(
-	command sessionRuntime.DeleteSessionCommand,
+	command basesession.DeleteSessionCommand,
 ) (*basesession.CommandReceipt, error) {
 	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.DeleteSession(context.Background(), command)
@@ -148,7 +148,7 @@ func (w *SessionRuntimeWrapper) UpdateContinuationInput(
 }
 
 func (w *SessionRuntimeWrapper) ContinueRun(
-	command sessionRuntime.ContinueRunCommand,
+	command basesession.ContinueTurnCommand,
 ) (*basesession.CommandReceipt, error) {
 	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.ContinueRun(context.Background(), command)
@@ -156,7 +156,7 @@ func (w *SessionRuntimeWrapper) ContinueRun(
 }
 
 func (w *SessionRuntimeWrapper) ExecuteCalls(
-	command sessionRuntime.ExecuteCallsCommand,
+	command basesession.ExecuteCallsCommand,
 ) (*basesession.CommandReceipt, error) {
 	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.ExecuteCalls(context.Background(), command)
@@ -164,7 +164,7 @@ func (w *SessionRuntimeWrapper) ExecuteCalls(
 }
 
 func (w *SessionRuntimeWrapper) RetryCall(
-	command sessionRuntime.RetryCallCommand,
+	command basesession.RetryCallCommand,
 ) (*basesession.CommandReceipt, error) {
 	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.RetryCall(context.Background(), command)
@@ -172,7 +172,7 @@ func (w *SessionRuntimeWrapper) RetryCall(
 }
 
 func (w *SessionRuntimeWrapper) SkipCall(
-	command sessionRuntime.SkipCallCommand,
+	command basesession.SkipCallCommand,
 ) (*basesession.CommandReceipt, error) {
 	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.SkipCall(context.Background(), command)
@@ -180,7 +180,7 @@ func (w *SessionRuntimeWrapper) SkipCall(
 }
 
 func (w *SessionRuntimeWrapper) CompleteCallAsError(
-	command sessionRuntime.CompleteCallAsErrorCommand,
+	command basesession.CompleteCallAsErrorCommand,
 ) (*basesession.CommandReceipt, error) {
 	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.CompleteCallAsError(context.Background(), command)
@@ -188,7 +188,7 @@ func (w *SessionRuntimeWrapper) CompleteCallAsError(
 }
 
 func (w *SessionRuntimeWrapper) ResolveWait(
-	command sessionRuntime.ResolveWaitCommand,
+	command basesession.ResolveWaitCommand,
 ) (*basesession.CommandReceipt, error) {
 	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.ResolveWait(context.Background(), command)
@@ -196,7 +196,7 @@ func (w *SessionRuntimeWrapper) ResolveWait(
 }
 
 func (w *SessionRuntimeWrapper) SetAutomationHold(
-	command sessionRuntime.SetAutomationHoldCommand,
+	command basesession.SetAutomationHoldCommand,
 ) (*basesession.CommandReceipt, error) {
 	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.SetAutomationHold(context.Background(), command)
@@ -204,7 +204,7 @@ func (w *SessionRuntimeWrapper) SetAutomationHold(
 }
 
 func (w *SessionRuntimeWrapper) PauseRun(
-	command sessionRuntime.PauseRunCommand,
+	command basesession.PauseTurnCommand,
 ) (*basesession.CommandReceipt, error) {
 	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.PauseRun(context.Background(), command)
@@ -212,7 +212,7 @@ func (w *SessionRuntimeWrapper) PauseRun(
 }
 
 func (w *SessionRuntimeWrapper) ResumeRun(
-	command sessionRuntime.ResumeRunCommand,
+	command basesession.ResumeTurnCommand,
 ) (*basesession.CommandReceipt, error) {
 	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.ResumeRun(context.Background(), command)
@@ -220,7 +220,7 @@ func (w *SessionRuntimeWrapper) ResumeRun(
 }
 
 func (w *SessionRuntimeWrapper) CancelRun(
-	command sessionRuntime.CancelRunCommand,
+	command basesession.CancelTurnCommand,
 ) (*basesession.CommandReceipt, error) {
 	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.CancelRun(context.Background(), command)
