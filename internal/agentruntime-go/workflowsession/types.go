@@ -1469,8 +1469,6 @@ type WorkflowAdmissionResult struct {
 	Program ProgramSnapshot `json:"program"`
 }
 
-type CheckpointReason string
-
 type CheckpointView struct {
 	Reason    CheckpointReason `json:"reason"`
 	Session   Session          `json:"session"`

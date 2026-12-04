@@ -12,7 +12,11 @@ const (
 	frameBindingCleanupOp        = "session-v3 committed program frame binding cleanup"
 	executionBindingCleanupOp    = "session-v3 committed execution binding cleanup"
 	lifecycleKeySeparator        = "\x00"
+)
 
+type CheckpointReason string
+
+const (
 	checkpointReasonSessionCreated           CheckpointReason = "sessionCreated"
 	checkpointReasonSessionChanged           CheckpointReason = "sessionChanged"
 	checkpointReasonMessageSubmitted         CheckpointReason = "messageSubmitted"
