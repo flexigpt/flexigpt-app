@@ -17,6 +17,7 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/toolruntime"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 const (
@@ -154,7 +155,7 @@ func (e *SessionToolExecutor) EvaluateTool(
 ) (sessionRuntime.ToolEvaluation, error) {
 	if request.SkillSessionID == "" {
 		return sessionRuntime.ToolEvaluation{
-			Decision: sessionRuntime.ToolEvaluationDenied,
+			Decision: basesession.ToolEvaluationDenied,
 			Reason:   "the Run has no active Skill Session",
 			Result: &sessionRuntime.ToolExecutionResult{
 				HasResult: true,
@@ -166,7 +167,7 @@ func (e *SessionToolExecutor) EvaluateTool(
 	}
 
 	return sessionRuntime.ToolEvaluation{
-		Decision: sessionRuntime.ToolEvaluationAllowed,
+		Decision: basesession.ToolEvaluationAllowed,
 	}, nil
 }
 
@@ -220,7 +221,7 @@ func (e *SessionToolExecutor) ExecuteTool(
 		Kind:       basesession.ToolResultKindSuccess,
 		Text:       string(structured),
 		Contents:   toolruntime.OutputItemsFromLLMToolOutputs(response.Body.Outputs),
-		Structured: structured,
+		Structured: jsonutil.CanonicalValue(structured),
 	}
 	if response.Body.IsError {
 		result.Kind = basesession.ToolResultKindError

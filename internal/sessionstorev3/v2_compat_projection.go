@@ -31,7 +31,7 @@ func projectV2SessionConfiguration(
 				art := sessionRuntime.ArtifactSelection{
 					RootID:           override.Value.Artifact.RootID,
 					ArtifactID:       override.Value.Artifact.ArtifactID,
-					ExpectedRevision: basesession.Revision(override.Value.Artifact.ExpectedRevision),
+					ExpectedRevision: override.Value.Artifact.ExpectedRevision,
 					ExpectedDigest:   override.Value.Artifact.ExpectedDigest,
 				}
 				var autoExecute *bool
@@ -45,7 +45,7 @@ func projectV2SessionConfiguration(
 						Artifact: &art,
 					},
 					AutoExecute:   autoExecute,
-					UserArguments: jsonutil.RawMessageFromCanonical(override.Value.UserArguments),
+					UserArguments: override.Value.UserArguments,
 				}
 			}
 			output.Tools = append(output.Tools, converted)
@@ -67,9 +67,9 @@ func projectV2Session(
 	if err != nil {
 		return sessionRuntime.Session{}, err
 	}
-	runIDs := make([]basesession.TurnID, len(value.Turns))
+	turnIDs := make([]basesession.TurnID, len(value.Turns))
 	for index := range value.Turns {
-		runIDs[index] = value.Turns[index].ID
+		turnIDs[index] = value.Turns[index].ID
 	}
 	return sessionRuntime.Session{
 		ID:            value.ID,
@@ -79,7 +79,7 @@ func projectV2Session(
 		UpdatedAt:     value.UpdatedAt,
 		Configuration: defaults,
 		Transcript:    messages,
-		RunIDs:        runIDs,
+		TurnIDs:       turnIDs,
 		EventSequence: value.EventSequence,
 	}, nil
 }
@@ -132,15 +132,15 @@ func projectV2ConversationMessage(
 		Text:                value.Text,
 		Attachments:         attachments,
 		AttachmentsHydrated: value.AttachmentsHydrated,
-		ProtocolInputs:      jsonutil.RawMessagesFromCanonical(value.ProtocolInputs),
-		ProtocolOutputs:     jsonutil.RawMessagesFromCanonical(value.ProtocolOutputs),
+		ProtocolInputs:      value.ProtocolInputs,
+		ProtocolOutputs:     value.ProtocolOutputs,
 		ToolResults:         toolResults,
 		MCPAppContext:       appContext,
 		InjectedContext:     append([]string(nil), value.InjectedContext...),
 		OperationID:         value.ModelOperationID,
 		Error:               errorValue,
-		Metadata:            jsonutil.RawMessageFromCanonical(value.Metadata),
-		RuntimeMetadata:     jsonutil.RawMessageFromCanonical(value.RuntimeMetadata),
+		Metadata:            value.Metadata,
+		RuntimeMetadata:     value.RuntimeMetadata,
 	}, nil
 }
 
@@ -218,7 +218,7 @@ func projectV2Turn(
 		apps = append(apps, sessionRuntime.AppInstance{
 			ID:                app.ID,
 			SessionID:         app.SessionID,
-			RunID:             app.TurnID,
+			TurnID:            app.TurnID,
 			OriginOperationID: app.OriginOperationID,
 			OriginToolCallID:  app.OriginToolCallID,
 			ServerID:          app.ServerID,
@@ -234,8 +234,8 @@ func projectV2Turn(
 	return sessionRuntime.Run{
 		ID:                     value.ID,
 		SessionID:              session.ID,
-		ParentRunID:            value.ParentTurnID,
-		RootRunID:              value.RootTurnID,
+		ParentTurnID:           value.ParentTurnID,
+		RootTurnID:             value.RootTurnID,
 		Revision:               value.Revision,
 		State:                  value.State,
 		CreatedAt:              value.CreatedAt,
@@ -303,16 +303,16 @@ func projectV2ModelOperation(
 		},
 		StreamedText:      value.StreamedText,
 		StreamedThinking:  value.StreamedThinking,
-		ProtocolOutputs:   jsonutil.RawMessagesFromCanonical(value.ProtocolOutputs),
+		ProtocolOutputs:   value.ProtocolOutputs,
 		ToolCallIDs:       toolCalls,
 		Error:             errorValue,
 		Preparation:       preparation,
 		Usable:            value.Usable,
 		Usage:             jsonutil.CloneJSONInValue(value.Usage),
-		DebugDetails:      jsonutil.RawMessageFromCanonical(value.DebugDetails),
+		DebugDetails:      value.DebugDetails,
 		DebugDetailsError: value.DebugDetailsError,
-		Metadata:          jsonutil.RawMessageFromCanonical(value.Metadata),
-		RuntimeMetadata:   jsonutil.RawMessageFromCanonical(value.RuntimeMetadata),
+		Metadata:          value.Metadata,
+		RuntimeMetadata:   value.RuntimeMetadata,
 	}, nil
 }
 
@@ -352,7 +352,7 @@ func projectV2Continuation(
 		Attachments:      attachments,
 		MCPAppContext:    appContext,
 		Configuration:    defaults,
-		Metadata:         jsonutil.RawMessageFromCanonical(value.Metadata),
+		Metadata:         value.Metadata,
 		UpdatedAt:        value.UpdatedAt,
 	}, nil
 }

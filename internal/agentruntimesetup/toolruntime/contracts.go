@@ -110,7 +110,7 @@ func deniedToolEvaluation(
 	err error,
 ) (sessionRuntime.ToolEvaluation, error) {
 	return sessionRuntime.ToolEvaluation{
-		Decision: sessionRuntime.ToolEvaluationDenied,
+		Decision: basesession.ToolEvaluationDenied,
 		Reason:   err.Error(),
 		Result: &sessionRuntime.ToolExecutionResult{
 			HasResult: true,

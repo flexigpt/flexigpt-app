@@ -215,7 +215,7 @@ func (runtimeDiagnosticLogger) ReportRuntimeDiagnostic(
 	slog.Warn(
 		"session runtime diagnostic",
 		"sessionID", diagnostic.SessionID,
-		"runID", diagnostic.RunID,
+		"turnID", diagnostic.TurnID,
 		"operation", diagnostic.Operation,
 		"message", diagnostic.Message,
 		"cause", diagnostic.Cause,

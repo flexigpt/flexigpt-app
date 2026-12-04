@@ -118,7 +118,7 @@ func (c *V2Compatibility) ReadConversation(
 		CreatedAt:        session.CreatedAt,
 		ModifiedAt:       session.UpdatedAt,
 		Messages:         session.Transcript,
-		AssociatedRunIDs: append([]basesession.TurnID(nil), session.RunIDs...),
+		AssociatedRunIDs: append([]basesession.TurnID(nil), session.TurnIDs...),
 	}, nil
 }
 

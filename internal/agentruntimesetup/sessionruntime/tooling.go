@@ -2,7 +2,6 @@ package sessionruntime
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -201,12 +200,16 @@ func toolChoiceAndBinding(
 				err
 		}
 
+		bindingData, err := jsonutil.CanonicalValueFrom(rawBinding)
+		if err != nil {
+			return inferenceSpec.ToolChoice{}, sessionRuntime.ToolCallProposal{}, err
+		}
 		choice.Type = inferenceSpec.ToolTypeFunction
 		choice.Arguments = arguments
 		proposal.Type = choice.Type
 		proposal.Binding = sessionRuntime.ToolBinding{
 			Kind: basesession.ToolBindingKindGo,
-			Data: rawBinding,
+			Data: bindingData,
 		}
 		return choice, proposal, nil
 
@@ -324,14 +327,8 @@ func cloneToolProposal(
 	value sessionRuntime.ToolCallProposal,
 ) sessionRuntime.ToolCallProposal {
 	output := value
-	output.Arguments = append(
-		json.RawMessage(nil),
-		value.Arguments...,
-	)
-	output.Binding.Data = append(
-		json.RawMessage(nil),
-		value.Binding.Data...,
-	)
+	output.Arguments = value.Arguments.Clone()
+	output.Binding.Data = value.Binding.Data.Clone()
 	return output
 }
 

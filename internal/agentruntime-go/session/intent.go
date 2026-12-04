@@ -1,30 +1,11 @@
 package session
 
 import (
-	"encoding/json"
 	"strings"
-	"time"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
-
-type ArtifactSelection struct {
-	RootID           string               `json:"rootID"`
-	ArtifactID       string               `json:"artifactID"`
-	ExpectedRevision basesession.Revision `json:"expectedRevision,omitempty"`
-	ExpectedDigest   string               `json:"expectedDigest,omitempty"`
-}
-
-func (s ArtifactSelection) CanonicalKey() string {
-	return "artifact:" + s.RootID + ":" + s.ArtifactID
-}
-
-func (s ArtifactSelection) Reference() basesession.ArtifactReference {
-	return basesession.ArtifactReference{
-		RootID:     s.RootID,
-		ArtifactID: s.ArtifactID,
-	}
-}
 
 type DirectCapabilitySelection struct {
 	ProviderIdentity string `json:"providerIdentity"`
@@ -57,84 +38,11 @@ func (s CapabilitySelection) CanonicalKey() string {
 	}
 }
 
-type ModelReasoningOverride struct {
-	Type         *string `json:"type,omitempty"`
-	Level        *string `json:"level,omitempty"`
-	Tokens       *int    `json:"tokens,omitempty"`
-	SummaryStyle *string `json:"summaryStyle,omitempty"`
-	Context      *string `json:"context,omitempty"`
-	Mode         *string `json:"mode,omitempty"`
-}
-
-type ModelCacheControlOverride struct {
-	Kind *string `json:"kind,omitempty"`
-	TTL  *string `json:"ttl,omitempty"`
-	Key  *string `json:"key,omitempty"`
-}
-
-type ModelOutputJSONSchemaOverride struct {
-	Name        *string         `json:"name,omitempty"`
-	Description *string         `json:"description,omitempty"`
-	Schema      json.RawMessage `json:"schema,omitempty"`
-	Strict      *bool           `json:"strict,omitempty"`
-}
-
-type ModelOutputFormatOverride struct {
-	Kind       *string                        `json:"kind,omitempty"`
-	JSONSchema *ModelOutputJSONSchemaOverride `json:"jsonSchema,omitempty"`
-}
-
-type ModelOutputOverride struct {
-	Verbosity *string                    `json:"verbosity,omitempty"`
-	Format    *ModelOutputFormatOverride `json:"format,omitempty"`
-}
-
-type ModelDefaultsOverride struct {
-	Stream            *bool                           `json:"stream,omitempty"`
-	MaxPromptTokens   *int                            `json:"maxPromptTokens,omitempty"`
-	MaxOutputTokens   *int                            `json:"maxOutputTokens,omitempty"`
-	Temperature       *float64                        `json:"temperature,omitempty"`
-	SystemPrompt      *string                         `json:"systemPrompt,omitempty"`
-	TimeoutMS         *int                            `json:"timeoutMS,omitempty"`
-	Reasoning         *ModelReasoningOverride         `json:"reasoning,omitempty"`
-	CacheControl      *ModelCacheControlOverride      `json:"cacheControl,omitempty"`
-	Output            *ModelOutputOverride            `json:"output,omitempty"`
-	StopSequences     *[]string                       `json:"stopSequences,omitempty"`
-	AdapterParameters map[string]json.RawMessage      `json:"adapterParameters,omitempty"`
-	Clear             []basesession.ModelDefaultField `json:"clear,omitempty"`
-}
-
-type InstructionSelection struct {
-	Key      string             `json:"key,omitempty"`
-	Artifact *ArtifactSelection `json:"artifact,omitempty"`
-	Text     string             `json:"text,omitempty"`
-	Label    string             `json:"label,omitempty"`
-}
-
-func (s InstructionSelection) CanonicalKey() string {
-	if strings.TrimSpace(s.Key) != "" {
-		return s.Key
-	}
-	if s.Artifact != nil {
-		return s.Artifact.CanonicalKey()
-	}
-	if strings.TrimSpace(s.Label) != "" {
-		return "inline:" + s.Label
-	}
-	return "inline:" + s.Text
-}
-
-type InstructionOverride struct {
-	Key   string                             `json:"key"`
-	Mode  basesession.CollectionOverrideMode `json:"mode"`
-	Value *InstructionSelection              `json:"value,omitempty"`
-}
-
 type ToolSelectionIntent struct {
-	Key           string              `json:"key,omitempty"`
-	Capability    CapabilitySelection `json:"capability"`
-	AutoExecute   *bool               `json:"autoExecute,omitempty"`
-	UserArguments json.RawMessage     `json:"userArguments,omitempty"`
+	Key           string                  `json:"key,omitempty"`
+	Capability    CapabilitySelection     `json:"capability"`
+	AutoExecute   *bool                   `json:"autoExecute,omitempty"`
+	UserArguments jsonutil.CanonicalValue `json:"userArguments,omitempty"`
 }
 
 func (s ToolSelectionIntent) CanonicalKey() string {
@@ -150,81 +58,6 @@ type ToolOverride struct {
 	Value *ToolSelectionIntent               `json:"value,omitempty"`
 }
 
-type ArtifactOverride struct {
-	Key   string                             `json:"key"`
-	Mode  basesession.CollectionOverrideMode `json:"mode"`
-	Value *ArtifactSelection                 `json:"value,omitempty"`
-}
-
-type ActiveSkillOverride struct {
-	Key   string                           `json:"key"`
-	Mode  basesession.ActivityOverrideMode `json:"mode"`
-	Value *ArtifactSelection               `json:"value,omitempty"`
-}
-
-type MCPToolExposure string
-
-const (
-	MCPToolExposureNone     MCPToolExposure = "none"
-	MCPToolExposureAll      MCPToolExposure = "all"
-	MCPToolExposureSelected MCPToolExposure = "selected"
-)
-
-type MCPToolSelection struct {
-	ToolName       string  `json:"toolName"`
-	ExpectedDigest string  `json:"expectedDigest,omitempty"`
-	ApprovalRule   *string `json:"approvalRule,omitempty"`
-	ExecutionMode  *string `json:"executionMode,omitempty"`
-}
-
-type MCPResourceSelection struct {
-	URI            string `json:"uri"`
-	ExpectedDigest string `json:"expectedDigest,omitempty"`
-}
-
-type MCPResourceTemplateSelection struct {
-	URITemplate    string            `json:"uriTemplate"`
-	ExpectedDigest string            `json:"expectedDigest,omitempty"`
-	Arguments      map[string]string `json:"arguments,omitempty"`
-}
-
-type MCPPromptSelection struct {
-	PromptName     string            `json:"promptName"`
-	ExpectedDigest string            `json:"expectedDigest,omitempty"`
-	Arguments      map[string]string `json:"arguments,omitempty"`
-}
-
-type MCPServerSelection struct {
-	Key                       string                         `json:"key,omitempty"`
-	Server                    ArtifactSelection              `json:"server"`
-	IncludeServerInstructions bool                           `json:"includeServerInstructions,omitempty"`
-	ToolExposure              MCPToolExposure                `json:"toolExposure"`
-	SelectedTools             []MCPToolSelection             `json:"selectedTools,omitempty"`
-	Resources                 []MCPResourceSelection         `json:"resources,omitempty"`
-	ResourceTemplates         []MCPResourceTemplateSelection `json:"resourceTemplates,omitempty"`
-	Prompts                   []MCPPromptSelection           `json:"prompts,omitempty"`
-}
-
-func (s MCPServerSelection) CanonicalKey() string {
-	if strings.TrimSpace(s.Key) != "" {
-		return s.Key
-	}
-	return s.Server.CanonicalKey()
-}
-
-type MCPServerOverride struct {
-	Key   string                             `json:"key"`
-	Mode  basesession.CollectionOverrideMode `json:"mode"`
-	Value *MCPServerSelection                `json:"value,omitempty"`
-}
-
-type WorkspaceSelectionIntent struct {
-	Workspace ArtifactSelection   `json:"workspace"`
-	Context   []ArtifactOverride  `json:"context,omitempty"`
-	Skills    []ArtifactOverride  `json:"skills,omitempty"`
-	MCP       []MCPServerOverride `json:"mcp,omitempty"`
-}
-
 type SessionConfiguration struct {
 	Agent          *ArtifactSelection        `json:"agent,omitempty"`
 	Workspace      *WorkspaceSelectionIntent `json:"workspace,omitempty"`
@@ -238,107 +71,5 @@ type SessionConfiguration struct {
 	MCP          []MCPServerOverride   `json:"mcp,omitempty"`
 
 	History  basesession.HistorySelection `json:"history,omitzero"`
-	Metadata json.RawMessage              `json:"metadata,omitempty"`
-}
-
-type AppContextUpdate struct {
-	AppInstanceID     basesession.AppInstanceID       `json:"appInstanceID"`
-	ViewID            basesession.AppViewID           `json:"viewID"`
-	ServerID          string                          `json:"serverID"`
-	ResourceURI       string                          `json:"resourceURI,omitempty"`
-	Content           []basesession.AppContextContent `json:"content,omitempty"`
-	StructuredContent json.RawMessage                 `json:"structuredContent,omitempty"`
-	UpdatedAt         time.Time                       `json:"updatedAt"`
-
-	ServerDisplayName      string `json:"serverDisplayName,omitempty"`
-	AppDisplayName         string `json:"appDisplayName,omitempty"`
-	ContextLabel           string `json:"contextLabel,omitempty"`
-	StructuredContentLabel string `json:"structuredContentLabel,omitempty"`
-}
-
-type ResolutionDiagnostic struct {
-	Severity basesession.DiagnosticSeverity `json:"severity"`
-	Code     string                         `json:"code"`
-	Message  string                         `json:"message"`
-	Key      string                         `json:"key,omitempty"`
-}
-
-type ResolvedArtifact struct {
-	RootID     string               `json:"rootID"`
-	ArtifactID string               `json:"artifactID"`
-	Revision   basesession.Revision `json:"revision,omitempty"`
-	Digest     string               `json:"digest,omitempty"`
-
-	DisplayName     string   `json:"displayName,omitempty"`
-	Description     string   `json:"description,omitempty"`
-	SourceLocation  string   `json:"sourceLocation,omitempty"`
-	SourceLocations []string `json:"sourceLocations,omitempty"`
-}
-
-type ResolutionItem struct {
-	Key      string                         `json:"key"`
-	Kind     string                         `json:"kind"`
-	Owner    basesession.ConfigurationOwner `json:"owner"`
-	State    basesession.ResolutionState    `json:"state"`
-	Selected *ArtifactSelection             `json:"selected,omitempty"`
-	Used     *ResolvedArtifact              `json:"used,omitempty"`
-	Reason   string                         `json:"reason,omitempty"`
-
-	Skill            *SkillResolutionState       `json:"skill,omitempty"`
-	WorkspaceContext *WorkspaceContextResolution `json:"workspaceContext,omitempty"`
-	MCP              *MCPResolutionDetails       `json:"mcp,omitempty"`
-}
-
-type OperationResolutionSummary struct {
-	Version      uint32                 `json:"version"`
-	Agent        *ResolutionItem        `json:"agent,omitempty"`
-	Workspace    *ResolutionItem        `json:"workspace,omitempty"`
-	Model        *ResolutionItem        `json:"model,omitempty"`
-	Instructions []ResolutionItem       `json:"instructions,omitempty"`
-	Tools        []ResolutionItem       `json:"tools,omitempty"`
-	Skills       []ResolutionItem       `json:"skills,omitempty"`
-	MCP          []ResolutionItem       `json:"mcp,omitempty"`
-	Attachments  []ResolutionItem       `json:"attachments,omitempty"`
-	Diagnostics  []ResolutionDiagnostic `json:"diagnostics,omitempty"`
-}
-
-type PreparationState string
-
-const (
-	PreparationStatePending  PreparationState = "pending"
-	PreparationStatePrepared PreparationState = "prepared"
-	PreparationStateFailed   PreparationState = "failed"
-)
-
-type OperationPreparation struct {
-	State           PreparationState                `json:"state"`
-	Fingerprint     string                          `json:"fingerprint,omitempty"`
-	PreparedAt      time.Time                       `json:"preparedAt,omitzero"`
-	Resolution      OperationResolutionSummary      `json:"resolution"`
-	EffectiveSkills []basesession.ArtifactReference `json:"effectiveSkills,omitempty"`
-	ActiveSkills    []basesession.ArtifactReference `json:"activeSkills,omitempty"`
-
-	// Private is an immutable in-memory provider-ready operation payload.
-	// It is never serialized, checkpointed, or exposed through snapshots.
-	Private any `json:"-"`
-}
-
-type AppRoute struct {
-	ServerID    string      `json:"serverID"`
-	ResourceURI string      `json:"resourceURI,omitempty"`
-	Binding     ToolBinding `json:"-"`
-}
-
-type AppInstance struct {
-	ID                basesession.AppInstanceID    `json:"id"`
-	SessionID         basesession.SessionID        `json:"sessionID"`
-	RunID             basesession.TurnID           `json:"runID"`
-	OriginOperationID basesession.ModelOperationID `json:"originOperationID"`
-	OriginToolCallID  basesession.ToolCallID       `json:"originToolCallID"`
-	ServerID          string                       `json:"serverID"`
-	ResourceURI       string                       `json:"resourceURI,omitempty"`
-	CreatedAt         time.Time                    `json:"createdAt"`
-	Views             []basesession.AppViewID      `json:"views,omitempty"`
-	Route             *AppRoute                    `json:"-"`
-	UnavailableReason string                       `json:"unavailableReason,omitempty"`
+	Metadata jsonutil.CanonicalValue      `json:"metadata,omitempty"`
 }

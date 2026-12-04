@@ -346,17 +346,17 @@ This list applies only to the current canonical format and current source. It do
 
 - [ ] Remove `normalSessionCommandUnavailable` from `internal/agentruntime-go/workflowsession/runtime.go` by removing the rejected normal command surface from WorkflowSession or by moving those commands to BaseSession. A public wrapper method must not remain bound to an implementation that always rejects the operation.
 
-- [ ] Keep `internal/agentruntime-go/session` as the V2 transport language only. Its `Runtime` may translate V2 commands, snapshots, Run views, event names, and error payloads, but it must not own normal execution state, normal setup policy, persistence state, or a second runtime lifecycle.
+- [x] Keep `internal/agentruntime-go/session` as the V2 transport language only. Its `Runtime` translates V2-only command envelopes, snapshots, Run views, event names, and error payloads, but does not own normal execution state, normal setup policy, persistence state, or a second runtime lifecycle.
 
-- [ ] Preserve V2 public command and response types as concrete V2 transport types where they must remain public. Do not use aliases to expose BaseSession, attachment, or WorkflowSession types through the V2 package. Convert concrete V2 transport values to BaseSession values at the `session` adapter boundary.
+- [x] Preserve concrete V2 transport structs only where their JSON envelope differs. Shared values use temporary BaseSession aliases while callers are moved manually. V2-only command envelopes remain converted at the `session` adapter boundary.
 
 - [x] Replaced transport-neutral duplicate contracts with direct BaseSession contracts. `session.Clock`, `session.IDGenerator`, `session.ModelStream`, `workflowsession.WorkStream`, and `workflowsession.AppResourceReadResult` no longer duplicate BaseSession contracts.
 
 - [x] Replaced wire-neutral V2 runtime facts with BaseSession types. This includes lifecycle enums, artifact references, history selection, operation errors, Tool attempts, Skill state, Driver state, turn limits, turn usage, turn outcomes, and App context content. V2 raw-JSON transport values and V2-specific Run transport remain concrete.
 
-- [ ] Remove all Go type aliases from the migration path. This includes `type commandRecord = CommandRecord` in `internal/agentruntime-go/basesession/runtime.go`; attachment aliases in `internal/agentruntime-go/basesession/types.go` and `internal/agentruntime-go/session/types.go`; BaseSession aliases in `internal/agentruntime-go/workflowsession/types.go` and `model_defaults.go`; and workbinding aliases in `internal/agentruntimesetup/workflowruntime/admission.go`. Use the owning package type directly for shared facts, or define a concrete transport type where a boundary requires translation.
+- [ ] Remove all Go type aliases from the migration path. The current Session V2 compatibility aliases are intentionally retained for manual caller migration. They are listed in `devdocs/requirements/session_migration.md` and must not gain runtime behavior or JSON declarations.
 
-- [ ] Replace `workflowsession` aliases of BaseSession IDs and normal types with direct references to `basesession` types in function signatures and fields. For Workflow-only concepts, define concrete Workflow types in `workflowsession`. Do not recreate BaseSession types under WorkflowSession names.
+- [ ] Replace `workflowsession` aliases of BaseSession IDs and normal types with direct references to `basesession` types in function signatures and fields. For Workflow-only concepts, define concrete Workflow types in `workflowsession`. Do not recreate BaseSession types under WorkflowSession names. This remains out of scope for the V2 Session cleanup.
 
 - [ ] Replace V2 attachment aliases with either direct `attachment` domain types at internal boundaries or concrete V2 wire structs at the V2 boundary. `session.AttachmentReference` must not remain a type alias if aliases are removed, but V2 wire compatibility must remain explicit through conversion code.
 

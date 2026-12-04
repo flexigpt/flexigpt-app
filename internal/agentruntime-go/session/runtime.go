@@ -48,17 +48,17 @@ func NewRuntime(dependencies RuntimeDependencies) (*Runtime, error) {
 		Preparation: submissionPreparerAdapter{inner: dependencies.Preparation},
 		Operations:  operationPreparerAdapter{inner: dependencies.Operations},
 		Model:       modelExecutorAdapter{inner: dependencies.Model},
-		Templates:   templatePreparerAdapter{inner: dependencies.Templates},
-		Tools:       toolExecutorAdapter{inner: dependencies.Tools},
-		Skills:      skillControllerAdapter{inner: dependencies.Skills},
-		Apps:        appExecutorAdapter{inner: dependencies.Apps},
-		Attachments: attachmentPreparerAdapter{inner: dependencies.Attachments},
-		Diagnostics: diagnosticSinkAdapter{inner: dependencies.Diagnostics},
+		Templates:   dependencies.Templates,
+		Tools:       dependencies.Tools,
+		Skills:      dependencies.Skills,
+		Apps:        dependencies.Apps,
+		Attachments: dependencies.Attachments,
+		Diagnostics: dependencies.Diagnostics,
 		Clock:       dependencies.Clock,
 		IDs:         dependencies.IDs,
 	}
 	if dependencies.InstructionSkills != nil {
-		baseDeps.InstructionSkills = instructionPreviewerAdapter{inner: dependencies.InstructionSkills}
+		baseDeps.InstructionSkills = dependencies.InstructionSkills
 	}
 	if dependencies.Events != nil {
 		baseDeps.Events = eventPublisherAdapter{inner: dependencies.Events}
@@ -149,26 +149,7 @@ func (r *Runtime) PrepareUserMessageSkillTemplate(
 	if r == nil || r.base == nil {
 		return UserMessageSkillTemplateResult{}, basesession.ErrRuntimeClosed
 	}
-	res, err := r.base.PrepareUserMessageSkillTemplate(
-		ctx,
-		basesession.UserMessageSkillTemplatePreparationRequest{
-			SessionID: request.SessionID,
-			Skill: basesession.ArtifactSelection{
-				RootID:           request.Skill.RootID,
-				ArtifactID:       request.Skill.ArtifactID,
-				ExpectedRevision: uint64(request.Skill.ExpectedRevision),
-				ExpectedDigest:   request.Skill.ExpectedDigest,
-			},
-			Arguments: request.Arguments,
-		},
-	)
-	if err != nil {
-		return UserMessageSkillTemplateResult{}, err
-	}
-	return UserMessageSkillTemplateResult{
-		Skill: res.Skill,
-		Text:  res.Text,
-	}, nil
+	return r.base.PrepareUserMessageSkillTemplate(ctx, request)
 }
 
 func (r *Runtime) PreviewInstructionSkill(
@@ -178,25 +159,7 @@ func (r *Runtime) PreviewInstructionSkill(
 	if r == nil || r.base == nil {
 		return InstructionSkillPreviewResult{}, basesession.ErrRuntimeClosed
 	}
-	res, err := r.base.PreviewInstructionSkill(
-		ctx,
-		basesession.InstructionSkillPreviewRequest{
-			Skill: basesession.ArtifactSelection{
-				RootID:           request.Skill.RootID,
-				ArtifactID:       request.Skill.ArtifactID,
-				ExpectedRevision: uint64(request.Skill.ExpectedRevision),
-				ExpectedDigest:   request.Skill.ExpectedDigest,
-			},
-			Arguments: request.Arguments,
-		},
-	)
-	if err != nil {
-		return InstructionSkillPreviewResult{}, err
-	}
-	return InstructionSkillPreviewResult{
-		Skill: res.Skill,
-		Text:  res.Text,
-	}, nil
+	return r.base.PreviewInstructionSkill(ctx, request)
 }
 
 func (r *Runtime) CreateSession(
@@ -287,7 +250,7 @@ func (r *Runtime) StartRun(
 		return &CommandReceipt{
 			CommandID: command.Meta.ID,
 			SessionID: command.SessionID,
-			RunID:     command.RunID,
+			TurnID:    command.TurnID,
 			Message:   err.Error(),
 		}, nil
 	}
@@ -298,7 +261,7 @@ func (r *Runtime) StartRun(
 			return &CommandReceipt{
 				CommandID: command.Meta.ID,
 				SessionID: command.SessionID,
-				RunID:     command.RunID,
+				TurnID:    command.TurnID,
 				Message:   cfgErr.Error(),
 			}, nil
 		}
@@ -308,7 +271,7 @@ func (r *Runtime) StartRun(
 	receipt, err := r.base.StartTurn(ctx, basesession.StartTurnCommand{
 		Meta:      baseCommandMetaFromV2(command.Meta),
 		SessionID: command.SessionID,
-		TurnID:    command.RunID,
+		TurnID:    command.TurnID,
 		Input:     input,
 		Defaults:  defaults,
 		Limits:    limits,
@@ -328,7 +291,7 @@ func (r *Runtime) UpdateContinuationInput(
 		return &CommandReceipt{
 			CommandID: command.Meta.ID,
 			SessionID: command.SessionID,
-			RunID:     command.RunID,
+			TurnID:    command.TurnID,
 			Message:   err.Error(),
 		}, nil
 	}
@@ -340,7 +303,7 @@ func (r *Runtime) UpdateContinuationInput(
 	receipt, err := r.base.UpdateContinuationInput(ctx, basesession.UpdateContinuationInputCommand{
 		Meta:                  baseCommandMetaFromV2(command.Meta),
 		SessionID:             command.SessionID,
-		TurnID:                command.RunID,
+		TurnID:                command.TurnID,
 		ExpectedInputRevision: expectedRev,
 		Input:                 input,
 	})
@@ -357,7 +320,7 @@ func (r *Runtime) ContinueRun(
 	receipt, err := r.base.ContinueTurn(ctx, basesession.ContinueTurnCommand{
 		Meta:      baseCommandMetaFromV2(command.Meta),
 		SessionID: command.SessionID,
-		TurnID:    command.RunID,
+		TurnID:    command.TurnID,
 	})
 	return v2CommandReceiptFromBase(receipt), err
 }
@@ -374,7 +337,7 @@ func (r *Runtime) ExecuteCalls(
 	receipt, err := r.base.ExecuteCalls(ctx, basesession.ExecuteCallsCommand{
 		Meta:      baseCommandMetaFromV2(command.Meta),
 		SessionID: command.SessionID,
-		TurnID:    command.RunID,
+		TurnID:    command.TurnID,
 		CallIDs:   callIDs,
 		Continue:  command.Continue,
 	})
@@ -391,7 +354,7 @@ func (r *Runtime) RetryCall(
 	receipt, err := r.base.RetryCall(ctx, basesession.RetryCallCommand{
 		Meta:      baseCommandMetaFromV2(command.Meta),
 		SessionID: command.SessionID,
-		TurnID:    command.RunID,
+		TurnID:    command.TurnID,
 		CallID:    command.CallID,
 	})
 	return v2CommandReceiptFromBase(receipt), err
@@ -407,7 +370,7 @@ func (r *Runtime) SkipCall(
 	receipt, err := r.base.SkipCall(ctx, basesession.SkipCallCommand{
 		Meta:      baseCommandMetaFromV2(command.Meta),
 		SessionID: command.SessionID,
-		TurnID:    command.RunID,
+		TurnID:    command.TurnID,
 		CallID:    command.CallID,
 	})
 	return v2CommandReceiptFromBase(receipt), err
@@ -423,7 +386,7 @@ func (r *Runtime) CompleteCallAsError(
 	receipt, err := r.base.CompleteCallAsError(ctx, basesession.CompleteCallAsErrorCommand{
 		Meta:      baseCommandMetaFromV2(command.Meta),
 		SessionID: command.SessionID,
-		TurnID:    command.RunID,
+		TurnID:    command.TurnID,
 		CallID:    command.CallID,
 		Error:     command.Error,
 	})
@@ -437,19 +400,19 @@ func (r *Runtime) ResolveWait(
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
-	input, inputErr := jsonutil.CanonicalValueFrom(command.Input)
-	if inputErr != nil {
+	input := command.Input.Clone()
+	if len(input) != 0 && !input.Valid() {
 		return &CommandReceipt{
 			CommandID: command.Meta.ID,
 			SessionID: command.SessionID,
-			RunID:     command.RunID,
-			Message:   inputErr.Error(),
+			TurnID:    command.TurnID,
+			Message:   "wait resolution input is not canonical JSON",
 		}, nil
 	}
 	receipt, err := r.base.ResolveWait(ctx, basesession.ResolveWaitCommand{
 		Meta:       baseCommandMetaFromV2(command.Meta),
 		SessionID:  command.SessionID,
-		TurnID:     command.RunID,
+		TurnID:     command.TurnID,
 		WaitID:     command.WaitID,
 		Resolution: command.Resolution,
 		Input:      input,
@@ -467,7 +430,7 @@ func (r *Runtime) SetAutomationHold(
 	receipt, err := r.base.SetAutomationHold(ctx, basesession.SetAutomationHoldCommand{
 		Meta:         baseCommandMetaFromV2(command.Meta),
 		SessionID:    command.SessionID,
-		TurnID:       command.RunID,
+		TurnID:       command.TurnID,
 		Tools:        command.Tools,
 		Continuation: command.Continuation,
 		Enabled:      command.Enabled,
@@ -486,7 +449,7 @@ func (r *Runtime) PauseRun(
 	receipt, err := r.base.PauseTurn(ctx, basesession.PauseTurnCommand{
 		Meta:      baseCommandMetaFromV2(command.Meta),
 		SessionID: command.SessionID,
-		TurnID:    command.RunID,
+		TurnID:    command.TurnID,
 	})
 	return v2CommandReceiptFromBase(receipt), err
 }
@@ -501,7 +464,7 @@ func (r *Runtime) ResumeRun(
 	receipt, err := r.base.ResumeTurn(ctx, basesession.ResumeTurnCommand{
 		Meta:      baseCommandMetaFromV2(command.Meta),
 		SessionID: command.SessionID,
-		TurnID:    command.RunID,
+		TurnID:    command.TurnID,
 	})
 	return v2CommandReceiptFromBase(receipt), err
 }
@@ -516,7 +479,7 @@ func (r *Runtime) CancelRun(
 	receipt, err := r.base.CancelTurn(ctx, basesession.CancelTurnCommand{
 		Meta:      baseCommandMetaFromV2(command.Meta),
 		SessionID: command.SessionID,
-		TurnID:    command.RunID,
+		TurnID:    command.TurnID,
 		Reason:    command.Reason,
 	})
 	return v2CommandReceiptFromBase(receipt), err
@@ -534,7 +497,7 @@ func (r *Runtime) EditAndResend(
 		return &CommandReceipt{
 			CommandID: command.Meta.ID,
 			SessionID: command.SessionID,
-			RunID:     command.RunID,
+			TurnID:    command.TurnID,
 			Message:   err.Error(),
 		}, nil
 	}
@@ -545,7 +508,7 @@ func (r *Runtime) EditAndResend(
 			return &CommandReceipt{
 				CommandID: command.Meta.ID,
 				SessionID: command.SessionID,
-				RunID:     command.RunID,
+				TurnID:    command.TurnID,
 				Message:   cfgErr.Error(),
 			}, nil
 		}
@@ -558,7 +521,7 @@ func (r *Runtime) EditAndResend(
 		Meta:                      baseCommandMetaFromV2(command.Meta),
 		SessionID:                 command.SessionID,
 		ReplaceMessageID:          basesession.MessageID(command.ReplaceMessageID),
-		TurnID:                    command.RunID,
+		TurnID:                    command.TurnID,
 		Input:                     input,
 		CarryForwardToolResultIDs: carried,
 		Defaults:                  defaults,
@@ -577,7 +540,7 @@ func (r *Runtime) OpenAppView(
 	receipt, err := r.base.OpenAppView(ctx, basesession.OpenAppViewCommand{
 		Meta:          baseCommandMetaFromV2(command.Meta),
 		SessionID:     command.SessionID,
-		TurnID:        command.RunID,
+		TurnID:        command.TurnID,
 		AppInstanceID: command.AppInstanceID,
 		ViewID:        command.ViewID,
 	})
@@ -591,19 +554,19 @@ func (r *Runtime) ExecuteAppTool(
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
-	arguments, argumentsErr := jsonutil.CanonicalValueFrom(command.Arguments)
-	if argumentsErr != nil {
+	arguments := command.Arguments.Clone()
+	if len(arguments) != 0 && !arguments.Valid() {
 		return &CommandReceipt{
 			CommandID: command.Meta.ID,
 			SessionID: command.SessionID,
-			RunID:     command.RunID,
-			Message:   argumentsErr.Error(),
+			TurnID:    command.TurnID,
+			Message:   "app tool arguments are not canonical JSON",
 		}, nil
 	}
 	receipt, err := r.base.ExecuteAppTool(ctx, basesession.ExecuteAppToolCommand{
 		Meta:          baseCommandMetaFromV2(command.Meta),
 		SessionID:     command.SessionID,
-		TurnID:        command.RunID,
+		TurnID:        command.TurnID,
 		AppInstanceID: command.AppInstanceID,
 		ViewID:        command.ViewID,
 		ToolName:      command.ToolName,
@@ -619,22 +582,14 @@ func (r *Runtime) StageAppContext(
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
-	update, err := baseAppContextUpdateFromV2(command.Update)
-	if err != nil {
-		return &CommandReceipt{
-			CommandID: command.Meta.ID,
-			SessionID: command.SessionID,
-			RunID:     command.RunID,
-			Message:   err.Error(),
-		}, nil
-	}
+
 	receipt, err := r.base.StageAppContext(ctx, basesession.StageAppContextCommand{
 		Meta:          baseCommandMetaFromV2(command.Meta),
 		SessionID:     command.SessionID,
-		TurnID:        command.RunID,
+		TurnID:        command.TurnID,
 		AppInstanceID: command.AppInstanceID,
 		ViewID:        command.ViewID,
-		Update:        update,
+		Update:        command.Update,
 	})
 	return v2CommandReceiptFromBase(receipt), err
 }
@@ -648,7 +603,7 @@ func (r *Runtime) ReadAppResource(
 	}
 	res, err := r.base.ReadAppResource(ctx, basesession.ReadAppResourceRequest{
 		SessionID:     request.SessionID,
-		TurnID:        request.RunID,
+		TurnID:        request.TurnID,
 		AppInstanceID: request.AppInstanceID,
 		ViewID:        request.ViewID,
 		ResourceURI:   request.ResourceURI,
@@ -656,9 +611,7 @@ func (r *Runtime) ReadAppResource(
 	if err != nil {
 		return AppResourceReadResult{}, err
 	}
-	return AppResourceReadResult{
-		Content: jsonutil.RawMessageFromCanonical(res.Content),
-	}, nil
+	return res, nil
 }
 
 func (r *Runtime) GetSession(ctx context.Context, id basesession.SessionID) (Session, error) {

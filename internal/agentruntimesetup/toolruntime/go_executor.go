@@ -54,7 +54,7 @@ func (e *GoExecutor) EvaluateTool(
 	_ sessionRuntime.ToolExecutionRequest,
 ) (sessionRuntime.ToolEvaluation, error) {
 	return sessionRuntime.ToolEvaluation{
-		Decision: sessionRuntime.ToolEvaluationAllowed,
+		Decision: basesession.ToolEvaluationAllowed,
 	}, nil
 }
 
@@ -62,7 +62,7 @@ func (e *GoExecutor) ExecuteTool(
 	ctx context.Context,
 	request sessionRuntime.ToolExecutionRequest,
 ) (sessionRuntime.ToolExecutionResult, error) {
-	binding, err := jsonutil.DecodeJSONRaw[GoBinding](
+	binding, err := jsonutil.DecodeCanonicalValue[GoBinding](
 		request.ToolCall.Binding.Data,
 	)
 	if err != nil {
@@ -94,9 +94,9 @@ func (e *GoExecutor) ExecuteTool(
 		)
 	}
 
-	args := request.ToolCall.Arguments
+	args := request.ToolCall.Arguments.Clone()
 	if len(bytes.TrimSpace(args)) == 0 {
-		args = json.RawMessage(`{}`)
+		args = jsonutil.CanonicalValue(`{}`)
 	}
 	canonicalArgs, err := jsonutil.Canonicalize(args)
 	if err != nil {
@@ -117,13 +117,17 @@ func (e *GoExecutor) ExecuteTool(
 	if err != nil {
 		return sessionRuntime.ToolExecutionResult{}, err
 	}
+	structured, err := jsonutil.CanonicalValueFrom(rawOutputs)
+	if err != nil {
+		return sessionRuntime.ToolExecutionResult{}, err
+	}
 
 	result := sessionRuntime.ToolExecutionResult{
 		HasResult:  true,
 		Kind:       basesession.ToolResultKindSuccess,
-		Text:       string(rawOutputs),
+		Text:       string(structured),
 		Contents:   OutputItemsFromLLMToolOutputs(outputs),
-		Structured: rawOutputs,
+		Structured: structured,
 	}
 	if invokeErr != nil {
 		result.Kind = basesession.ToolResultKindError

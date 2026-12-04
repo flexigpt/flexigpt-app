@@ -1,7 +1,6 @@
 package sessionruntime
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -55,7 +54,7 @@ func decodeCompletionOutputs(
 		if argumentsErr != nil {
 			calls = append(calls, unresolvedCompletionToolCall(
 				call,
-				json.RawMessage(`{}`),
+				jsonutil.MustCanonicalValue(map[string]any{}),
 				"provider Tool call arguments are invalid",
 			))
 			continue
@@ -98,11 +97,11 @@ func decodeCompletionOutputs(
 
 func unresolvedCompletionToolCall(
 	call *inferenceSpec.ToolCall,
-	arguments json.RawMessage,
+	arguments jsonutil.CanonicalValue,
 	message string,
 ) sessionRuntime.ToolCallProposal {
 	if len(arguments) == 0 {
-		arguments = json.RawMessage(`{}`)
+		arguments = jsonutil.MustCanonicalValue(map[string]any{})
 	}
 
 	return sessionRuntime.ToolCallProposal{
@@ -112,7 +111,7 @@ func unresolvedCompletionToolCall(
 		ChoiceID:       call.ChoiceID,
 		DisplayName:    "Unresolved Tool",
 		Type:           call.Type,
-		Arguments:      append(json.RawMessage(nil), arguments...),
+		Arguments:      arguments.Clone(),
 		Required:       true,
 		Binding: sessionRuntime.ToolBinding{
 			Kind: basesession.ToolBindingKindUnresolved,
@@ -121,18 +120,16 @@ func unresolvedCompletionToolCall(
 	}
 }
 
-func normalizedArguments(value string) (json.RawMessage, error) {
+func normalizedArguments(value string) (jsonutil.CanonicalValue, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {
-		return json.RawMessage(`{}`), nil
+		return jsonutil.MustCanonicalValue(map[string]any{}), nil
 	}
-	canonical, err := jsonutil.Canonicalize(
-		json.RawMessage(value),
-	)
+	canonical, err := jsonutil.CanonicalValueFrom([]byte(value))
 	if err != nil {
 		return nil, errors.New("provider Tool arguments are not valid JSON")
 	}
-	return json.RawMessage(canonical), nil
+	return canonical, nil
 }
 
 func hasUsableProtocolOutput(outputs []inferenceSpec.OutputUnion) bool {

@@ -1,8 +1,6 @@
 package session
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -35,52 +33,42 @@ func baseConfigurationFromV2(
 	if err != nil {
 		return basesession.SessionConfiguration{}, err
 	}
-
-	if len(cfg.Tools) != 0 {
-		out.Tools = make([]basesession.ToolOverride, 0, len(cfg.Tools))
-		for _, override := range cfg.Tools {
-			converted := basesession.ToolOverride{
-				Key:  override.Key,
-				Mode: override.Mode,
-			}
-			if override.Value != nil {
-				if override.Value.Capability.Direct != nil {
-					return basesession.SessionConfiguration{}, fmt.Errorf(
-						"direct capability selection %q is not supported; select a source-backed tool artifact",
-						override.Value.Capability.Direct.Name,
-					)
-				}
-				if override.Value.Capability.Artifact == nil {
-					return basesession.SessionConfiguration{}, errors.New(
-						"tool override requires an artifact selection",
-					)
-				}
-				arguments, argumentErr := jsonutil.CanonicalValueFrom(
-					override.Value.UserArguments,
-				)
-				if argumentErr != nil {
-					return basesession.SessionConfiguration{}, argumentErr
-				}
-				art := override.Value.Capability.Artifact
-				var autoExecute *bool
-				if override.Value.AutoExecute != nil {
-					v := *override.Value.AutoExecute
-					autoExecute = &v
-				}
-				converted.Value = &basesession.ToolSelectionIntent{
-					Key: override.Value.Key,
-					Artifact: basesession.ArtifactSelection{
-						RootID:           art.RootID,
-						ArtifactID:       art.ArtifactID,
-						ExpectedRevision: uint64(art.ExpectedRevision),
-						ExpectedDigest:   art.ExpectedDigest,
-					},
-					AutoExecute:   autoExecute,
-					UserArguments: arguments,
-				}
-			}
-			out.Tools = append(out.Tools, converted)
+	for _, override := range cfg.Tools {
+		converted := basesession.ToolOverride{
+			Key:  override.Key,
+			Mode: override.Mode,
 		}
+		if override.Value != nil {
+			if override.Value.Capability.Direct != nil {
+				return basesession.SessionConfiguration{}, fmt.Errorf(
+					"direct capability selection %q is not supported; select a source-backed tool artifact",
+					override.Value.Capability.Direct.Name,
+				)
+			}
+			if override.Value.Capability.Artifact == nil {
+				return basesession.SessionConfiguration{}, errors.New(
+					"tool override requires an artifact selection",
+				)
+			}
+			art := override.Value.Capability.Artifact
+			var autoExecute *bool
+			if override.Value.AutoExecute != nil {
+				v := *override.Value.AutoExecute
+				autoExecute = &v
+			}
+			converted.Value = &basesession.ToolSelectionIntent{
+				Key: override.Value.Key,
+				Artifact: basesession.ArtifactSelection{
+					RootID:           art.RootID,
+					ArtifactID:       art.ArtifactID,
+					ExpectedRevision: art.ExpectedRevision,
+					ExpectedDigest:   art.ExpectedDigest,
+				},
+				AutoExecute:   autoExecute,
+				UserArguments: override.Value.UserArguments.Clone(),
+			}
+		}
+		out.Tools = append(out.Tools, converted)
 	}
 
 	return out, nil
@@ -107,7 +95,7 @@ func v2ConfigurationFromBase(
 				art := ArtifactSelection{
 					RootID:           override.Value.Artifact.RootID,
 					ArtifactID:       override.Value.Artifact.ArtifactID,
-					ExpectedRevision: basesession.Revision(override.Value.Artifact.ExpectedRevision),
+					ExpectedRevision: override.Value.Artifact.ExpectedRevision,
 					ExpectedDigest:   override.Value.Artifact.ExpectedDigest,
 				}
 				var autoExecute *bool
@@ -121,7 +109,7 @@ func v2ConfigurationFromBase(
 						Artifact: &art,
 					},
 					AutoExecute:   autoExecute,
-					UserArguments: jsonutil.RawMessageFromCanonical(override.Value.UserArguments),
+					UserArguments: override.Value.UserArguments.Clone(),
 				}
 			}
 			out.Tools = append(out.Tools, converted)
@@ -131,101 +119,14 @@ func v2ConfigurationFromBase(
 	return out, nil
 }
 
-func baseAppContextUpdateFromV2(
-	update AppContextUpdate,
-) (basesession.AppContextUpdate, error) {
-	var structured jsonutil.CanonicalValue
-	if len(bytes.TrimSpace(update.StructuredContent)) != 0 {
-		val, err := jsonutil.CanonicalValueFrom(update.StructuredContent)
-		if err != nil {
-			return basesession.AppContextUpdate{}, err
-		}
-		structured = val
-	}
-	return basesession.AppContextUpdate{
-		AppInstanceID:          update.AppInstanceID,
-		ViewID:                 update.ViewID,
-		ServerID:               update.ServerID,
-		ResourceURI:            update.ResourceURI,
-		Content:                jsonutil.CloneJSONInValue(update.Content),
-		StructuredContent:      structured,
-		UpdatedAt:              update.UpdatedAt,
-		ServerDisplayName:      update.ServerDisplayName,
-		AppDisplayName:         update.AppDisplayName,
-		ContextLabel:           update.ContextLabel,
-		StructuredContentLabel: update.StructuredContentLabel,
-	}, nil
-}
-
-func baseAppContextUpdatesFromV2(
-	updates []AppContextUpdate,
-) ([]basesession.AppContextUpdate, error) {
-	if len(updates) == 0 {
-		return nil, nil
-	}
-	out := make([]basesession.AppContextUpdate, len(updates))
-	for i := range updates {
-		converted, err := baseAppContextUpdateFromV2(updates[i])
-		if err != nil {
-			return nil, err
-		}
-		out[i] = converted
-	}
-	return out, nil
-}
-
-func v2AppContextUpdateFromBase(update basesession.AppContextUpdate) AppContextUpdate {
-	var structured json.RawMessage
-	if len(update.StructuredContent) != 0 {
-		structured = jsonutil.RawMessageFromCanonical(
-			update.StructuredContent,
-		)
-	}
-	return AppContextUpdate{
-		AppInstanceID:          update.AppInstanceID,
-		ViewID:                 update.ViewID,
-		ServerID:               update.ServerID,
-		ResourceURI:            update.ResourceURI,
-		Content:                jsonutil.CloneJSONInValue(update.Content),
-		StructuredContent:      structured,
-		UpdatedAt:              update.UpdatedAt,
-		ServerDisplayName:      update.ServerDisplayName,
-		AppDisplayName:         update.AppDisplayName,
-		ContextLabel:           update.ContextLabel,
-		StructuredContentLabel: update.StructuredContentLabel,
-	}
-}
-
-func v2AppContextUpdatesFromBase(
-	updates []basesession.AppContextUpdate,
-) []AppContextUpdate {
-	if len(updates) == 0 {
-		return nil
-	}
-	out := make([]AppContextUpdate, len(updates))
-	for i := range updates {
-		out[i] = v2AppContextUpdateFromBase(updates[i])
-	}
-	return out
-}
-
 func baseUserInputFromV2(input UserInput) (basesession.UserInput, error) {
-	appCtx, err := baseAppContextUpdatesFromV2(input.MCPAppContext)
-	if err != nil {
-		return basesession.UserInput{}, err
-	}
-	metadata, err := jsonutil.CanonicalValueFrom(input.Metadata)
-	if err != nil {
-		return basesession.UserInput{}, err
-	}
-
 	return basesession.UserInput{
 		MessageID:            basesession.MessageID(input.MessageID),
 		MessageCreatedAt:     input.MessageCreatedAt,
 		Text:                 input.Text,
 		AttachmentReferences: jsonutil.CloneJSONInValue(input.Attachments),
-		AppContext:           appCtx,
-		Metadata:             metadata,
+		AppContext:           jsonutil.CloneJSONInValue(input.MCPAppContext),
+		Metadata:             input.Metadata.Clone(),
 	}, nil
 }
 
@@ -239,8 +140,8 @@ func v2UserInputFromBase(input basesession.UserInput) UserInput {
 		MessageCreatedAt: input.MessageCreatedAt,
 		Text:             input.Text,
 		Attachments:      refs,
-		MCPAppContext:    v2AppContextUpdatesFromBase(input.AppContext),
-		Metadata:         jsonutil.RawMessageFromCanonical(input.Metadata),
+		MCPAppContext:    jsonutil.CloneJSONInValue(input.AppContext),
+		Metadata:         input.Metadata.Clone(),
 	}
 }
 
@@ -253,15 +154,6 @@ func baseContinuationFromV2(input ContinuationInput) (basesession.Continuation, 
 		}
 		defaults = &converted
 	}
-	appCtx, err := baseAppContextUpdatesFromV2(input.MCPAppContext)
-	if err != nil {
-		return basesession.Continuation{}, err
-	}
-	metadata, err := jsonutil.CanonicalValueFrom(input.Metadata)
-	if err != nil {
-		return basesession.Continuation{}, err
-	}
-
 	return basesession.Continuation{
 		Revision:             input.Revision,
 		ConsumedRevision:     input.ConsumedRevision,
@@ -269,9 +161,9 @@ func baseContinuationFromV2(input ContinuationInput) (basesession.Continuation, 
 		MessageCreatedAt:     input.MessageCreatedAt,
 		Text:                 input.Text,
 		AttachmentReferences: jsonutil.CloneJSONInValue(input.Attachments),
-		AppContext:           appCtx,
+		AppContext:           jsonutil.CloneJSONInValue(input.MCPAppContext),
 		Defaults:             defaults,
-		Metadata:             metadata,
+		Metadata:             input.Metadata.Clone(),
 		UpdatedAt:            input.UpdatedAt,
 	}, nil
 }
@@ -296,9 +188,9 @@ func v2ContinuationFromBase(input basesession.Continuation) (ContinuationInput, 
 		MessageCreatedAt: input.MessageCreatedAt,
 		Text:             input.Text,
 		Attachments:      refs,
-		MCPAppContext:    v2AppContextUpdatesFromBase(input.AppContext),
+		MCPAppContext:    jsonutil.CloneJSONInValue(input.AppContext),
 		Configuration:    cfg,
-		Metadata:         jsonutil.RawMessageFromCanonical(input.Metadata),
+		Metadata:         input.Metadata.Clone(),
 		UpdatedAt:        input.UpdatedAt,
 	}, nil
 }
@@ -346,15 +238,15 @@ func v2TranscriptMessageFromBase(msg basesession.ConversationMessage) Transcript
 		Text:                msg.Text,
 		Attachments:         refs,
 		AttachmentsHydrated: msg.AttachmentsHydrated,
-		ProtocolInputs:      jsonutil.RawMessagesFromCanonical(msg.ProtocolInputs),
-		ProtocolOutputs:     jsonutil.RawMessagesFromCanonical(msg.ProtocolOutputs),
+		ProtocolInputs:      jsonutil.CloneJSONInValue(msg.ProtocolInputs),
+		ProtocolOutputs:     jsonutil.CloneJSONInValue(msg.ProtocolOutputs),
 		ToolResults:         toolResults,
-		MCPAppContext:       v2AppContextUpdatesFromBase(msg.AppContext),
+		MCPAppContext:       jsonutil.CloneJSONInValue(msg.AppContext),
 		InjectedContext:     append([]string(nil), msg.InjectedContext...),
 		OperationID:         msg.ModelOperationID,
 		Error:               jsonutil.CloneJSONInValue(msg.Error),
-		Metadata:            jsonutil.RawMessageFromCanonical(msg.Metadata),
-		RuntimeMetadata:     jsonutil.RawMessageFromCanonical(msg.RuntimeMetadata),
+		Metadata:            msg.Metadata.Clone(),
+		RuntimeMetadata:     msg.RuntimeMetadata.Clone(),
 	}
 }
 
@@ -394,16 +286,16 @@ func v2ModelOperationFromBase(op basesession.ModelOperation) (ModelOperation, er
 		},
 		StreamedText:      op.StreamedText,
 		StreamedThinking:  op.StreamedThinking,
-		ProtocolOutputs:   jsonutil.RawMessagesFromCanonical(op.ProtocolOutputs),
+		ProtocolOutputs:   op.ProtocolOutputs,
 		ToolCallIDs:       toolCallIDs,
 		Error:             jsonutil.CloneJSONInValue(op.Error),
 		Preparation:       prep,
 		Usable:            op.Usable,
 		Usage:             jsonutil.CloneJSONInValue(op.Usage),
-		DebugDetails:      jsonutil.RawMessageFromCanonical(op.DebugDetails),
+		DebugDetails:      op.DebugDetails,
 		DebugDetailsError: op.DebugDetailsError,
-		Metadata:          jsonutil.RawMessageFromCanonical(op.Metadata),
-		RuntimeMetadata:   jsonutil.RawMessageFromCanonical(op.RuntimeMetadata),
+		Metadata:          op.Metadata,
+		RuntimeMetadata:   op.RuntimeMetadata,
 	}, nil
 }
 
@@ -417,14 +309,14 @@ func v2AppInstanceFromBase(app basesession.AppInstance) AppInstance {
 			ResourceURI: app.Route.ResourceURI,
 			Binding: ToolBinding{
 				Kind: app.Route.Binding.Kind,
-				Data: jsonutil.RawMessageFromCanonical(app.Route.Binding.Data),
+				Data: app.Route.Binding.Data,
 			},
 		}
 	}
 	return AppInstance{
 		ID:                app.ID,
 		SessionID:         app.SessionID,
-		RunID:             app.TurnID,
+		TurnID:            app.TurnID,
 		OriginOperationID: app.OriginOperationID,
 		OriginToolCallID:  app.OriginToolCallID,
 		ServerID:          app.ServerID,
@@ -474,8 +366,8 @@ func v2RunFromBaseTurn(turn basesession.Turn) (Run, error) {
 	return Run{
 		ID:                     turn.ID,
 		SessionID:              turn.SessionID,
-		ParentRunID:            turn.ParentTurnID,
-		RootRunID:              turn.RootTurnID,
+		ParentTurnID:           turn.ParentTurnID,
+		RootTurnID:             turn.RootTurnID,
 		Revision:               turn.Revision,
 		State:                  turn.State,
 		CreatedAt:              turn.CreatedAt,
@@ -516,7 +408,7 @@ func v2SessionFromBase(value basesession.Session) (Session, error) {
 		UpdatedAt:     value.UpdatedAt,
 		Configuration: cfg,
 		Transcript:    v2TranscriptMessagesFromBase(value.Conversation.Messages),
-		RunIDs:        runIDs,
+		TurnIDs:       runIDs,
 		EventSequence: value.EventSequence,
 	}, nil
 }
@@ -547,7 +439,7 @@ func v2CommandReceiptFromBase(receipt *basesession.CommandReceipt) *CommandRecei
 		Accepted:                 receipt.Accepted,
 		Duplicate:                receipt.Duplicate,
 		SessionID:                receipt.SessionID,
-		RunID:                    receipt.TurnID,
+		TurnID:                   receipt.TurnID,
 		SessionRevision:          receipt.SessionRevision,
 		RunRevision:              receipt.TurnRevision,
 		OperationIDs:             ops,
@@ -610,7 +502,7 @@ func v2RuntimeEventFromBase(event basesession.RuntimeEvent) RuntimeEvent {
 
 	return RuntimeEvent{
 		SessionID:     event.SessionID,
-		RunID:         event.TurnID,
+		TurnID:        event.TurnID,
 		Sequence:      event.Sequence,
 		RunSequence:   event.TurnSequence,
 		CommandID:     event.CommandID,
@@ -620,6 +512,6 @@ func v2RuntimeEventFromBase(event basesession.RuntimeEvent) RuntimeEvent {
 		WaitID:        event.WaitID,
 		Kind:          kind,
 		At:            event.At,
-		Data:          data,
+		Data:          jsonutil.CanonicalValue(data).Clone(),
 	}
 }

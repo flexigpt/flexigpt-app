@@ -851,7 +851,7 @@ func (r *Runtime) prepareSubmission(
 	input.AttachmentReferences = refs
 
 	if len(input.AttachmentReferences) != 0 {
-		handles, normalizedRefs, err := r.prepareAttachments(
+		normalizedRefs, err := r.prepareAttachments(
 			ctx,
 			attachmentStorageOwner(sessionID, messageID, messageCreatedAt),
 			input.AttachmentReferences,
@@ -859,8 +859,17 @@ func (r *Runtime) prepareSubmission(
 		if err != nil {
 			return PreparedSubmission{}, err
 		}
+		handles := make([]attachmentRuntime.AttachmentHandle, 0, len(normalizedRefs))
+		refs := make([]attachmentRuntime.AttachmentReference, 0, len(normalizedRefs))
+		for _, ref := range normalizedRefs {
+			if ref.Handle == nil {
+				continue
+			}
+			handles = append(handles, *ref.Handle)
+			refs = append(refs, ref)
+		}
 		input.Attachments = handles
-		input.AttachmentReferences = normalizedRefs
+		input.AttachmentReferences = refs
 	}
 
 	prepared, err := r.deps.Preparation.PrepareSubmission(
@@ -885,15 +894,15 @@ func (r *Runtime) prepareAttachments(
 	ctx context.Context,
 	owner attachmentRuntime.AttachmentStorageOwner,
 	references []attachmentRuntime.AttachmentReference,
-) (handles []attachmentRuntime.AttachmentHandle, normalizedRefs []attachmentRuntime.AttachmentReference, err error) {
+) (normalizedRefs []attachmentRuntime.AttachmentReference, err error) {
 	if len(references) == 0 {
-		return nil, nil, nil
+		return nil, nil
 	}
-	handles, normalized, err := r.deps.Attachments.PrepareAttachments(ctx, owner, jsonutil.CloneJSONInValue(references))
+	normalized, err := r.deps.Attachments.PrepareAttachments(ctx, owner, jsonutil.CloneJSONInValue(references))
 	if err != nil {
-		return nil, nil, fmt.Errorf("prepare attachments: %w", err)
+		return nil, fmt.Errorf("prepare attachments: %w", err)
 	}
-	return handles, normalized, nil
+	return normalized, nil
 }
 
 func attachmentStorageOwner(

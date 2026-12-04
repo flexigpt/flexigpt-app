@@ -2,7 +2,6 @@ package sessionruntime
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -333,12 +332,12 @@ func appContextText(
 		Source            string                          `json:"source"`
 		ResourceURI       string                          `json:"resourceURI,omitempty"`
 		Content           []basesession.AppContextContent `json:"content,omitempty"`
-		StructuredContent json.RawMessage                 `json:"structuredContent,omitempty"`
+		StructuredContent jsonutil.CanonicalValue         `json:"structuredContent,omitempty"`
 	}{
 		Source:            "MCP App",
 		ResourceURI:       update.ResourceURI,
 		Content:           update.Content,
-		StructuredContent: update.StructuredContent,
+		StructuredContent: update.StructuredContent.Clone(),
 	})
 	if err != nil {
 		return "", err
@@ -448,7 +447,7 @@ func contentItemsFromBlocks(
 }
 
 func decodeInputUnions(
-	values []json.RawMessage,
+	values []jsonutil.CanonicalValue,
 ) ([]inferenceSpec.InputUnion, error) {
 	output := make(
 		[]inferenceSpec.InputUnion,
@@ -469,7 +468,7 @@ func decodeInputUnions(
 }
 
 func outputUnionsAsInputs(
-	values []json.RawMessage,
+	values []jsonutil.CanonicalValue,
 ) ([]inferenceSpec.InputUnion, error) {
 	output := make(
 		[]inferenceSpec.InputUnion,
@@ -635,26 +634,54 @@ func cloneInputUnion(
 
 func marshalInputUnions(
 	values []inferenceSpec.InputUnion,
-) []json.RawMessage {
-	output := make([]json.RawMessage, 0, len(values))
-	for _, value := range values {
-		raw, err := jsonutil.EncodeCanonical(value)
-		if err == nil {
-			output = append(output, raw)
+) ([]jsonutil.CanonicalValue, error) {
+	output := make([]jsonutil.CanonicalValue, 0, len(values))
+	for index := range values {
+		raw, err := jsonutil.EncodeToJSONRaw(values[index])
+		if err != nil {
+			return nil, fmt.Errorf(
+				"encode provider input %d: %w",
+				index,
+				err,
+			)
 		}
+		canonical, err := jsonutil.CanonicalValueFrom(raw)
+		if err == nil {
+			output = append(output, canonical)
+			continue
+		}
+		return nil, fmt.Errorf(
+			"canonicalize provider input %d: %w",
+			index,
+			err,
+		)
 	}
-	return output
+	return output, nil
 }
 
 func marshalOutputUnions(
 	values []inferenceSpec.OutputUnion,
-) []json.RawMessage {
-	output := make([]json.RawMessage, 0, len(values))
-	for _, value := range values {
-		raw, err := jsonutil.EncodeCanonical(value)
-		if err == nil {
-			output = append(output, raw)
+) ([]jsonutil.CanonicalValue, error) {
+	output := make([]jsonutil.CanonicalValue, 0, len(values))
+	for index := range values {
+		raw, err := jsonutil.EncodeToJSONRaw(values[index])
+		if err != nil {
+			return nil, fmt.Errorf(
+				"encode provider output %d: %w",
+				index,
+				err,
+			)
 		}
+		canonical, err := jsonutil.CanonicalValueFrom(raw)
+		if err == nil {
+			output = append(output, canonical)
+			continue
+		}
+		return nil, fmt.Errorf(
+			"canonicalize provider output %d: %w",
+			index,
+			err,
+		)
 	}
-	return output
+	return output, nil
 }

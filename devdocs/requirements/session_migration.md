@@ -308,3 +308,6 @@ This task does not:
 - [x] Kept durable Base turns as the canonical normal execution model.
 - [x] Moved canonical Store Base types into `basesession`.
 - [x] Completed V2 adapter and shared-document Base plus Workflow state integration.
+- [x] Replaced V2 duplicate shared App, Tool, preparation, resolution, model-default, MCP, Skill, and configuration component contracts with BaseSession compatibility aliases.
+- [x] Changed V2 `runID` transport fields that identify a Base turn to `turnID`; retained V2-only envelope names where changing another JSON tag would change the wire contract.
+- [x] Changed shared V2 runtime values from `json.RawMessage` to `jsonutil.CanonicalValue`; runtime-private authorization remains excluded from JSON.

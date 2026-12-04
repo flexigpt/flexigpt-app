@@ -9,7 +9,7 @@ import (
 
 type ModelOperationPreparationRequest struct {
 	SessionID            basesession.SessionID
-	RunID                basesession.TurnID
+	TurnID               basesession.TurnID
 	OperationID          basesession.ModelOperationID
 	Configuration        SessionConfiguration
 	History              []TranscriptMessage
@@ -34,31 +34,4 @@ type ModelOperationPreparer interface {
 		ctx context.Context,
 		request ModelOperationPreparationRequest,
 	) (OperationPreparation, error)
-}
-
-type OperationPreparationFailureError struct {
-	Code    string
-	Message string
-	Summary OperationResolutionSummary
-	Cause   error
-}
-
-func (failure *OperationPreparationFailureError) Error() string {
-	if failure == nil {
-		return ""
-	}
-	if failure.Message != "" {
-		return failure.Message
-	}
-	if failure.Cause != nil {
-		return failure.Cause.Error()
-	}
-	return "model operation preparation failed"
-}
-
-func (failure *OperationPreparationFailureError) Unwrap() error {
-	if failure == nil {
-		return nil
-	}
-	return failure.Cause
 }

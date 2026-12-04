@@ -62,11 +62,7 @@ func (m *ReferenceMaterializer) PrepareAttachments(
 		return nil, nil
 	}
 
-	output := make(
-		[]attachmentRuntime.AttachmentReference,
-		0,
-		len(references),
-	)
+	output := make([]attachmentRuntime.AttachmentReference, 0, len(references))
 	for index := range references {
 		if err := ctx.Err(); err != nil {
 			return nil, err

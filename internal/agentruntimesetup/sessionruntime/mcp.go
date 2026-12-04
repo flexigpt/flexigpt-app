@@ -2,7 +2,6 @@ package sessionruntime
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/url"
 	"slices"
@@ -350,7 +349,7 @@ func (c *coordinator) prepareMCPTools(
 			details.Tools = append(details.Tools, sessionRuntime.MCPToolResolution{
 				DisplayName:  firstNonEmpty(tool.DisplayName, "MCP Tool"),
 				Description:  strings.TrimSpace(tool.Description),
-				Availability: sessionRuntime.MCPSelectionAvailabilityAvailable,
+				Availability: basesession.MCPSelectionAvailabilityAvailable,
 			})
 		}
 		choices = append(choices, choice)
@@ -443,9 +442,9 @@ func (c *coordinator) prepareMCPResources(
 	serverLabel string,
 	selection sessionRuntime.MCPServerSelection,
 	details *sessionRuntime.MCPResolutionDetails,
-) ([]string, []sessionRuntime.ResolutionDiagnostic, error) {
-	sections := make([]string, 0)
-	diagnostics := make([]sessionRuntime.ResolutionDiagnostic, 0)
+) (sections []string, diagnostics []sessionRuntime.ResolutionDiagnostic, err error) {
+	sections = make([]string, 0)
+	diagnostics = make([]sessionRuntime.ResolutionDiagnostic, 0)
 
 	if len(selection.Resources) != 0 {
 		available, err := c.mcpRuntime.ListResources(
@@ -495,7 +494,7 @@ func (c *coordinator) prepareMCPResources(
 				details.Resources = append(details.Resources, sessionRuntime.MCPResourceResolution{
 					DisplayName:  firstNonEmpty(resource.DisplayName, "MCP resource"),
 					Description:  strings.TrimSpace(resource.Description),
-					Availability: sessionRuntime.MCPSelectionAvailabilityAvailable,
+					Availability: basesession.MCPSelectionAvailabilityAvailable,
 				})
 			}
 			response, err := c.mcpRuntime.ReadResource(
@@ -584,7 +583,7 @@ func (c *coordinator) prepareMCPResources(
 					sessionRuntime.MCPResourceTemplateResolution{
 						DisplayName:  firstNonEmpty(template.DisplayName, "MCP resource template"),
 						Description:  strings.TrimSpace(template.Description),
-						Availability: sessionRuntime.MCPSelectionAvailabilityAvailable,
+						Availability: basesession.MCPSelectionAvailabilityAvailable,
 					},
 				)
 			}
@@ -686,7 +685,7 @@ func (c *coordinator) prepareMCPResources(
 				details.Prompts = append(details.Prompts, sessionRuntime.MCPPromptResolution{
 					DisplayName:  firstNonEmpty(prompt.DisplayName, "MCP prompt"),
 					Description:  strings.TrimSpace(prompt.Description),
-					Availability: sessionRuntime.MCPSelectionAvailabilityAvailable,
+					Availability: basesession.MCPSelectionAvailabilityAvailable,
 				})
 			}
 			response, err := c.mcpRuntime.GetPrompt(
@@ -763,19 +762,19 @@ func mcpSelectionDiagnostic(
 
 func (c *coordinator) PrepareAppTool(
 	ctx context.Context,
-	request sessionRuntime.AppToolPreparationRequest,
-) (sessionRuntime.AppToolPreparation, error) {
+	request basesession.AppToolPreparationRequest,
+) (basesession.AppToolPreparation, error) {
 	if request.App.Route == nil {
-		return sessionRuntime.AppToolPreparation{}, errors.New(
+		return basesession.AppToolPreparation{}, errors.New(
 			"app runtime route is unavailable",
 		)
 	}
 
-	origin, err := jsonutil.DecodeJSONRaw[invocation.MappedToolBinding](
+	origin, err := jsonutil.DecodeCanonicalValue[invocation.MappedToolBinding](
 		request.App.Route.Binding.Data,
 	)
 	if err != nil {
-		return sessionRuntime.AppToolPreparation{}, err
+		return basesession.AppToolPreparation{}, err
 	}
 	if err := origin.Validate(); err != nil {
 		return sessionRuntime.AppToolPreparation{}, err
@@ -788,7 +787,7 @@ func (c *coordinator) PrepareAppTool(
 
 	tools, err := c.mcpRuntime.ListTools(ctx, origin.Server)
 	if err != nil {
-		return sessionRuntime.AppToolPreparation{}, err
+		return basesession.AppToolPreparation{}, err
 	}
 
 	var selected *mcpServer.MCPToolCapability
@@ -799,7 +798,7 @@ func (c *coordinator) PrepareAppTool(
 		}
 	}
 	if selected == nil {
-		return sessionRuntime.AppToolPreparation{}, errors.New(
+		return basesession.AppToolPreparation{}, errors.New(
 			"app requested an unavailable MCP Tool",
 		)
 	}
@@ -817,28 +816,24 @@ func (c *coordinator) PrepareAppTool(
 		return sessionRuntime.AppToolPreparation{}, err
 	}
 
-	arguments := request.Arguments
-	if strings.TrimSpace(string(arguments)) == "" {
-		arguments = json.RawMessage(`{}`)
+	arguments := request.Arguments.Clone()
+	if len(arguments) == 0 {
+		arguments = jsonutil.MustCanonicalValue(map[string]any{})
 	}
-	canonicalArguments, err := jsonutil.CanonicalizeObject(
-		arguments,
-		maximumToolBindingBytes,
-	)
-	if err != nil {
-		return sessionRuntime.AppToolPreparation{}, errors.New(
+	if _, err := jsonutil.DecodeCanonicalValue[map[string]any](arguments); err != nil {
+		return basesession.AppToolPreparation{}, errors.New(
 			"app Tool arguments must be a JSON object",
 		)
 	}
 
-	return sessionRuntime.AppToolPreparation{
-		Proposal: sessionRuntime.ToolCallProposal{
+	return basesession.AppToolPreparation{
+		Proposal: basesession.ToolCallProposal{
 			Name:      selected.ProviderToolName,
 			ChoiceID:  selected.ChoiceID,
 			Type:      inferenceSpec.ToolTypeFunction,
-			Arguments: json.RawMessage(canonicalArguments),
+			Arguments: arguments,
 			Required:  false,
-			Binding: sessionRuntime.ToolBinding{
+			Binding: basesession.ToolBinding{
 				Kind: basesession.ToolBindingKindMCP,
 				Data: bindingData,
 			},
@@ -848,15 +843,15 @@ func (c *coordinator) PrepareAppTool(
 
 func (c *coordinator) ReadAppResource(
 	ctx context.Context,
-	request sessionRuntime.AppResourceReadRequest,
-) (sessionRuntime.AppResourceReadResult, error) {
+	request basesession.AppResourceReadRequest,
+) (basesession.AppResourceReadResult, error) {
 	if request.App.Route == nil {
-		return sessionRuntime.AppResourceReadResult{}, errors.New(
+		return basesession.AppResourceReadResult{}, errors.New(
 			"app runtime route is unavailable",
 		)
 	}
 
-	binding, err := jsonutil.DecodeJSONRaw[invocation.MappedToolBinding](
+	binding, err := jsonutil.DecodeCanonicalValue[invocation.MappedToolBinding](
 		request.App.Route.Binding.Data,
 	)
 	if err != nil {
@@ -905,28 +900,28 @@ func (c *coordinator) ReadAppResource(
 		uri,
 	)
 	if err != nil {
-		return sessionRuntime.AppResourceReadResult{}, err
+		return basesession.AppResourceReadResult{}, err
 	}
 	raw, err := jsonutil.EncodeToJSONRaw(response)
 	if err != nil {
-		return sessionRuntime.AppResourceReadResult{}, err
+		return basesession.AppResourceReadResult{}, err
 	}
-	canonical, err := jsonutil.Canonicalize(raw)
+	canonical, err := jsonutil.CanonicalValueFrom(raw)
 	if err != nil {
-		return sessionRuntime.AppResourceReadResult{}, err
+		return basesession.AppResourceReadResult{}, err
 	}
 
-	return sessionRuntime.AppResourceReadResult{
-		Content: json.RawMessage(canonical),
+	return basesession.AppResourceReadResult{
+		Content: canonical,
 	}, nil
 }
 
 func (c *coordinator) ValidateAppContext(
 	ctx context.Context,
-	request sessionRuntime.AppContextStagingRequest,
-) (sessionRuntime.AppContextUpdate, error) {
+	request basesession.AppContextStagingRequest,
+) (basesession.AppContextUpdate, error) {
 	if request.App.Route == nil {
-		return sessionRuntime.AppContextUpdate{}, errors.New(
+		return basesession.AppContextUpdate{}, errors.New(
 			"app runtime route is unavailable",
 		)
 	}
@@ -948,18 +943,18 @@ func (c *coordinator) ValidateAppContext(
 			"app context update belongs to another MCP server",
 		)
 	}
-	binding, err := jsonutil.DecodeJSONRaw[invocation.MappedToolBinding](
+	binding, err := jsonutil.DecodeCanonicalValue[invocation.MappedToolBinding](
 		request.App.Route.Binding.Data,
 	)
 	if err != nil {
-		return sessionRuntime.AppContextUpdate{}, err
+		return basesession.AppContextUpdate{}, err
 	}
 	if err := binding.Validate(); err != nil {
-		return sessionRuntime.AppContextUpdate{}, err
+		return basesession.AppContextUpdate{}, err
 	}
 	appsPolicy, err := c.mcpRuntime.AppPolicy(ctx, binding.Server)
 	if err != nil {
-		return sessionRuntime.AppContextUpdate{}, err
+		return basesession.AppContextUpdate{}, err
 	}
 	if !appsPolicy.Enabled {
 		return sessionRuntime.AppContextUpdate{}, errors.New(
@@ -976,13 +971,12 @@ func (c *coordinator) ValidateAppContext(
 	}
 	c.populateAppContextLabels(ctx, binding, &update)
 	if len(update.StructuredContent) != 0 {
-		canonical, err := jsonutil.Canonicalize(
-			update.StructuredContent,
-		)
-		if err != nil {
-			return sessionRuntime.AppContextUpdate{}, err
+		if !update.StructuredContent.Valid() {
+			return basesession.AppContextUpdate{}, errors.New(
+				"app structured context is not canonical JSON",
+			)
 		}
-		update.StructuredContent = canonical
+		update.StructuredContent = update.StructuredContent.Clone()
 	}
 	return update, nil
 }
@@ -993,7 +987,7 @@ func appendUnavailableMCPTool(details *sessionRuntime.MCPResolutionDetails) {
 	}
 	details.Tools = append(details.Tools, sessionRuntime.MCPToolResolution{
 		DisplayName:  "Unavailable MCP Tool",
-		Availability: sessionRuntime.MCPSelectionAvailabilityUnavailable,
+		Availability: basesession.MCPSelectionAvailabilityUnavailable,
 	})
 }
 
@@ -1003,7 +997,7 @@ func appendUnavailableMCPResource(details *sessionRuntime.MCPResolutionDetails) 
 	}
 	details.Resources = append(details.Resources, sessionRuntime.MCPResourceResolution{
 		DisplayName:  "Unavailable MCP resource",
-		Availability: sessionRuntime.MCPSelectionAvailabilityUnavailable,
+		Availability: basesession.MCPSelectionAvailabilityUnavailable,
 	})
 }
 
@@ -1013,7 +1007,7 @@ func appendUnavailableMCPResourceTemplate(details *sessionRuntime.MCPResolutionD
 	}
 	details.ResourceTemplates = append(details.ResourceTemplates, sessionRuntime.MCPResourceTemplateResolution{
 		DisplayName:  "Unavailable MCP resource template",
-		Availability: sessionRuntime.MCPSelectionAvailabilityUnavailable,
+		Availability: basesession.MCPSelectionAvailabilityUnavailable,
 	})
 }
 
@@ -1023,14 +1017,14 @@ func appendUnavailableMCPPrompt(details *sessionRuntime.MCPResolutionDetails) {
 	}
 	details.Prompts = append(details.Prompts, sessionRuntime.MCPPromptResolution{
 		DisplayName:  "Unavailable MCP prompt",
-		Availability: sessionRuntime.MCPSelectionAvailabilityUnavailable,
+		Availability: basesession.MCPSelectionAvailabilityUnavailable,
 	})
 }
 
 func (c *coordinator) populateAppContextLabels(
 	ctx context.Context,
 	binding invocation.MappedToolBinding,
-	update *sessionRuntime.AppContextUpdate,
+	update *basesession.AppContextUpdate,
 ) {
 	if update == nil {
 		return

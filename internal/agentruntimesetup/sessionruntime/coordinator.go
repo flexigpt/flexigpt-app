@@ -2,7 +2,6 @@ package sessionruntime
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -482,8 +481,15 @@ func (c *coordinator) ExecuteModel(
 		},
 	)
 
+	hydratedInputs, marshalErr := marshalInputUnions(currentInputs)
+	if marshalErr != nil {
+		return sessionRuntime.ModelExecutionResult{}, fmt.Errorf(
+			"canonicalize hydrated current inputs: %w",
+			marshalErr,
+		)
+	}
 	result := sessionRuntime.ModelExecutionResult{
-		HydratedCurrentInputs:  marshalInputUnions(currentInputs),
+		HydratedCurrentInputs:  hydratedInputs,
 		HydratedCurrentContext: currentContext,
 		AttachmentsHydrated:    len(request.Current.Attachments) != 0,
 	}
@@ -522,7 +528,14 @@ func (c *coordinator) ExecuteModel(
 		result.DebugDetails = debugDetails
 	}
 
-	result.ProtocolOutputs = marshalOutputUnions(providerResponse.Outputs)
+	protocolOutputs, marshalErr := marshalOutputUnions(providerResponse.Outputs)
+	if marshalErr != nil {
+		return sessionRuntime.ModelExecutionResult{}, fmt.Errorf(
+			"canonicalize provider protocol outputs: %w",
+			marshalErr,
+		)
+	}
+	result.ProtocolOutputs = protocolOutputs
 	if providerResponse.Error != nil {
 		result.Error = &basesession.OperationError{
 			Code:    providerResponse.Error.Code,
@@ -744,7 +757,7 @@ func normalizeConfigurationIntent(
 		return err
 	}
 
-	canonical, err := canonicalRaw(configuration.Metadata)
+	canonical, err := canonicalValue(configuration.Metadata)
 	if err != nil {
 		return fmt.Errorf("session metadata: %w", err)
 	}
@@ -868,7 +881,7 @@ func normalizeToolOverrides(
 			if err := normalizeCapabilitySelection(override.Value.Capability); err != nil {
 				return err
 			}
-			canonical, err := canonicalRaw(override.Value.UserArguments)
+			canonical, err := canonicalValue(override.Value.UserArguments)
 			if err != nil {
 				return fmt.Errorf("tool arguments: %w", err)
 			}
@@ -1001,7 +1014,7 @@ func normalizeModelOverrides(
 		if strings.TrimSpace(key) == "" {
 			return errors.New("model adapter parameter key is empty")
 		}
-		canonical, err := canonicalRaw(raw)
+		canonical, err := canonicalValue(raw)
 		if err != nil {
 			return fmt.Errorf("model adapter parameter %q: %w", key, err)
 		}
@@ -1011,7 +1024,7 @@ func normalizeModelOverrides(
 		overrides.Output.Format != nil &&
 		overrides.Output.Format.JSONSchema != nil {
 		value := overrides.Output.Format.JSONSchema
-		canonical, err := canonicalRaw(value.Schema)
+		canonical, err := canonicalValue(value.Schema)
 		if err != nil {
 			return fmt.Errorf("model output JSON schema: %w", err)
 		}
@@ -1030,7 +1043,7 @@ func normalizeAppContextUpdates(
 			strings.TrimSpace(update.ServerID) == "" {
 			return errors.New("mcp app context update scope is incomplete")
 		}
-		canonical, err := canonicalRaw(update.StructuredContent)
+		canonical, err := canonicalValue(update.StructuredContent)
 		if err != nil {
 			return fmt.Errorf("MCP App context update %d: %w", index, err)
 		}
@@ -1039,15 +1052,16 @@ func normalizeAppContextUpdates(
 	return nil
 }
 
-func canonicalRaw(value json.RawMessage) (json.RawMessage, error) {
-	if strings.TrimSpace(string(value)) == "" {
+func canonicalValue(
+	value jsonutil.CanonicalValue,
+) (jsonutil.CanonicalValue, error) {
+	if len(value) == 0 {
 		return nil, nil
 	}
-	canonical, err := jsonutil.Canonicalize(value)
-	if err != nil {
-		return nil, err
+	if !value.Valid() {
+		return nil, errors.New("value is not canonical JSON")
 	}
-	return json.RawMessage(canonical), nil
+	return value.Clone(), nil
 }
 
 func artifactRef(selection sessionRuntime.ArtifactSelection) (artifactModel.ArtifactRef, error) {
@@ -1193,7 +1207,7 @@ func requireSelectionPin(
 		return errors.New("resolved Artifact identity is unavailable")
 	}
 	if selection.ExpectedRevision != 0 &&
-		selection.ExpectedRevision != used.Revision {
+		selection.ExpectedRevision != uint64(used.Revision) {
 		return errors.New("the selected version changed")
 	}
 	if selection.ExpectedDigest != "" &&
@@ -1319,7 +1333,7 @@ func preparedOperationFingerprint(
 	raw, err := jsonutil.MarshalCanonicalObject(
 		struct {
 			SessionID            basesession.SessionID                     `json:"sessionID"`
-			RunID                basesession.TurnID                        `json:"runID"`
+			TurnID               basesession.TurnID                        `json:"turnID"`
 			OperationID          basesession.ModelOperationID              `json:"operationID"`
 			ContinuationRevision basesession.Revision                      `json:"continuationRevision"`
 			Summary              sessionRuntime.OperationResolutionSummary `json:"summary"`
@@ -1327,7 +1341,7 @@ func preparedOperationFingerprint(
 			Tools                []inferenceSpec.ToolChoice                `json:"tools"`
 		}{
 			SessionID:            request.SessionID,
-			RunID:                request.RunID,
+			TurnID:               request.TurnID,
 			OperationID:          request.OperationID,
 			ContinuationRevision: request.ContinuationRevision,
 			Summary:              summary,
@@ -1363,16 +1377,16 @@ func cloneRuntimeConfiguration(
 // ModelOperation owns its own immutable per-call debug payload.
 func marshalProviderDebugDetails(
 	value any,
-) (json.RawMessage, error) {
+) (jsonutil.CanonicalValue, error) {
 	if value == nil {
 		return nil, nil
 	}
 
-	raw, err := jsonutil.EncodeCanonical(value)
+	raw, err := jsonutil.EncodeToJSONRaw(value)
 	if err != nil {
 		return nil, fmt.Errorf("marshal provider debug details: %w", err)
 	}
-	return append(json.RawMessage(nil), raw...), nil
+	return jsonutil.CanonicalValueFrom(raw)
 }
 
 func operationPreparationError(

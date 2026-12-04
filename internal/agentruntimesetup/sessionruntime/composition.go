@@ -545,7 +545,7 @@ func (c *coordinator) resolveWorkspace(
 					WorkspaceContext: workspaceContextResolution(
 						runtimePlan.Prompt.Decisions,
 						contribution.Artifact,
-						sessionRuntime.WorkspaceContextOutcomeUnavailable,
+						basesession.WorkspaceContextOutcomeUnavailable,
 					),
 				},
 			)
@@ -569,7 +569,7 @@ func (c *coordinator) resolveWorkspace(
 				WorkspaceContext: workspaceContextResolution(
 					runtimePlan.Prompt.Decisions,
 					contribution.Artifact,
-					sessionRuntime.WorkspaceContextOutcomeIncluded,
+					basesession.WorkspaceContextOutcomeIncluded,
 				),
 			},
 		)
@@ -598,7 +598,7 @@ func (c *coordinator) resolveWorkspace(
 						RootID:     rootModel.RootID(selected.RootID),
 						ArtifactID: artifactModel.ArtifactID(selected.ArtifactID),
 					},
-					sessionRuntime.WorkspaceContextOutcomeNotIncluded,
+					basesession.WorkspaceContextOutcomeNotIncluded,
 				),
 			},
 		)
@@ -1911,15 +1911,15 @@ func workspaceContextResolution(
 		}
 		switch string(decision.Status) {
 		case "included":
-			outcome = sessionRuntime.WorkspaceContextOutcomeIncluded
+			outcome = basesession.WorkspaceContextOutcomeIncluded
 		case "truncated":
-			outcome = sessionRuntime.WorkspaceContextOutcomePartiallyIncluded
+			outcome = basesession.WorkspaceContextOutcomePartiallyIncluded
 		case "excluded":
-			outcome = sessionRuntime.WorkspaceContextOutcomeNotIncluded
+			outcome = basesession.WorkspaceContextOutcomeNotIncluded
 		case "denied":
-			outcome = sessionRuntime.WorkspaceContextOutcomeNotAllowed
+			outcome = basesession.WorkspaceContextOutcomeNotAllowed
 		case "unavailable":
-			outcome = sessionRuntime.WorkspaceContextOutcomeUnavailable
+			outcome = basesession.WorkspaceContextOutcomeUnavailable
 		}
 		break
 	}
@@ -1928,11 +1928,11 @@ func workspaceContextResolution(
 		Outcome: outcome,
 	}
 	switch outcome {
-	case sessionRuntime.WorkspaceContextOutcomeNotIncluded:
+	case basesession.WorkspaceContextOutcomeNotIncluded:
 		value.DiagnosticSummary = "Selected Context was not included."
-	case sessionRuntime.WorkspaceContextOutcomeNotAllowed:
+	case basesession.WorkspaceContextOutcomeNotAllowed:
 		value.DiagnosticSummary = "Selected Context was not allowed."
-	case sessionRuntime.WorkspaceContextOutcomeUnavailable:
+	case basesession.WorkspaceContextOutcomeUnavailable:
 		value.DiagnosticSummary = "Selected Context was unavailable."
 	default:
 	}

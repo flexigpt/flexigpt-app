@@ -40,8 +40,8 @@ func NewSessionToolExecutor(
 // ToolBindingData creates canonical durable MCP semantic binding data.
 func ToolBindingData(
 	tool mcpServer.MCPToolCapability,
-) (json.RawMessage, error) {
-	return jsonutil.MarshalCanonicalObject(
+) (jsonutil.CanonicalValue, error) {
+	raw, err := jsonutil.MarshalCanonicalObject(
 		invocation.MappedToolBinding{
 			Server:           tool.Server,
 			ProviderToolName: tool.ProviderToolName,
@@ -55,6 +55,10 @@ func ToolBindingData(
 		},
 		1<<20,
 	)
+	if err != nil {
+		return nil, err
+	}
+	return jsonutil.CanonicalValueFrom(raw)
 }
 
 func (e *SessionToolExecutor) EvaluateTool(
@@ -63,7 +67,7 @@ func (e *SessionToolExecutor) EvaluateTool(
 ) (sessionRuntime.ToolEvaluation, error) {
 	if len(request.Authorization) != 0 {
 		return sessionRuntime.ToolEvaluation{
-			Decision: sessionRuntime.ToolEvaluationAllowed,
+			Decision: basesession.ToolEvaluationAllowed,
 			Authorization: append(
 				json.RawMessage(nil),
 				request.Authorization...,
@@ -93,12 +97,12 @@ func (e *SessionToolExecutor) EvaluateTool(
 	switch evaluation.Decision {
 	case mcpServer.MCPApprovalDecisionAllowed:
 		return sessionRuntime.ToolEvaluation{
-			Decision: sessionRuntime.ToolEvaluationAllowed,
+			Decision: basesession.ToolEvaluationAllowed,
 		}, nil
 
 	case mcpServer.MCPApprovalDecisionDenied:
 		return sessionRuntime.ToolEvaluation{
-			Decision: sessionRuntime.ToolEvaluationDenied,
+			Decision: basesession.ToolEvaluationDenied,
 			Reason:   evaluation.Reason,
 			Result: &sessionRuntime.ToolExecutionResult{
 				HasResult: true,
@@ -115,7 +119,7 @@ func (e *SessionToolExecutor) EvaluateTool(
 			)
 		}
 
-		summary, err := canonicalMCPJSON(evaluation.Summary)
+		summary, err := canonicalMCPValue(evaluation.Summary)
 		if err != nil {
 			return sessionRuntime.ToolEvaluation{}, err
 		}
@@ -137,7 +141,7 @@ func (e *SessionToolExecutor) EvaluateTool(
 		}
 
 		return sessionRuntime.ToolEvaluation{
-			Decision: sessionRuntime.ToolEvaluationWait,
+			Decision: basesession.ToolEvaluationWait,
 			Reason:   evaluation.Reason,
 			Wait: &sessionRuntime.ToolWaitSpec{
 				Kind:    basesession.WaitKindApproval,
@@ -211,7 +215,11 @@ func (e *SessionToolExecutor) ExecuteTool(
 	if err != nil {
 		return sessionRuntime.ToolExecutionResult{}, err
 	}
-	app, err := canonicalMCPJSON(response.App)
+	structured, err := jsonutil.CanonicalValueFrom(adapted.Structured)
+	if err != nil {
+		return sessionRuntime.ToolExecutionResult{}, err
+	}
+	app, err := canonicalMCPValue(response.App)
 	if err != nil {
 		return sessionRuntime.ToolExecutionResult{}, err
 	}
@@ -221,7 +229,7 @@ func (e *SessionToolExecutor) ExecuteTool(
 		Kind:       basesession.ToolResultKindSuccess,
 		Text:       adapted.Text,
 		Contents:   adapted.Contents,
-		Structured: adapted.Structured,
+		Structured: structured,
 		App:        app,
 	}
 	if response.App != nil {
@@ -229,10 +237,10 @@ func (e *SessionToolExecutor) ExecuteTool(
 		if resourceURI == "" {
 			resourceURI = binding.AppResourceURI
 		}
-		result.AppRoute = &sessionRuntime.AppRoute{
+		result.AppRoute = &basesession.AppRoute{
 			ServerID:    string(binding.Server),
 			ResourceURI: resourceURI,
-			Binding:     cloneSessionToolBinding(request.ToolCall.Binding),
+			Binding:     request.ToolCall.Binding,
 		}
 	}
 
@@ -272,7 +280,7 @@ func (e *SessionToolExecutor) ResolveToolWait(
 			errors.Is(err, mcpServer.ErrMCPApprovalNeeded) {
 			message := "MCP approval expired or is no longer valid"
 			return sessionRuntime.ToolWaitResolution{
-				Status: sessionRuntime.ToolWaitResolutionDenied,
+				Status: basesession.ToolWaitResolutionDenied,
 				Result: &sessionRuntime.ToolExecutionResult{
 					HasResult: true,
 					Kind:      basesession.ToolResultKindError,
@@ -298,13 +306,13 @@ func (e *SessionToolExecutor) ResolveToolWait(
 		}
 
 		return sessionRuntime.ToolWaitResolution{
-			Status:        sessionRuntime.ToolWaitResolutionApproved,
+			Status:        basesession.ToolWaitResolutionApproved,
 			Authorization: authorization,
 		}, nil
 
 	case mcpServer.MCPApprovalDecisionDenied:
 		return sessionRuntime.ToolWaitResolution{
-			Status: sessionRuntime.ToolWaitResolutionDenied,
+			Status: basesession.ToolWaitResolutionDenied,
 			Result: &sessionRuntime.ToolExecutionResult{
 				HasResult: true,
 				Kind:      basesession.ToolResultKindError,
@@ -328,7 +336,7 @@ func decodeMCPToolRequest(
 	mcpServer.InvokeMCPToolRequestBody,
 	error,
 ) {
-	binding, err := jsonutil.DecodeJSONRaw[invocation.MappedToolBinding](request.ToolCall.Binding.Data)
+	binding, err := jsonutil.DecodeCanonicalValue[invocation.MappedToolBinding](request.ToolCall.Binding.Data)
 	if err != nil {
 		return invocation.MappedToolBinding{},
 			mcpServer.InvokeMCPToolRequestBody{},
@@ -344,20 +352,11 @@ func decodeMCPToolRequest(
 	if len(rawArguments) == 0 {
 		rawArguments = []byte(`{}`)
 	}
-	canonicalArguments, err := jsonutil.Canonicalize(rawArguments)
+	arguments, err := jsonutil.DecodeCanonicalValue[map[string]any](rawArguments)
 	if err != nil {
 		return invocation.MappedToolBinding{},
 			mcpServer.InvokeMCPToolRequestBody{},
 			fmt.Errorf("decode MCP Tool arguments: %w", err)
-	}
-
-	arguments, err := jsonutil.DecodeJSONRaw[map[string]any](
-		json.RawMessage(canonicalArguments),
-	)
-	if err != nil || arguments == nil {
-		return invocation.MappedToolBinding{},
-			mcpServer.InvokeMCPToolRequestBody{},
-			errors.New("MCP Tool arguments must be a JSON object")
 	}
 
 	source := mcpServer.MCPInvocationSourceModel
@@ -400,26 +399,20 @@ func approvalResolution(
 	}
 }
 
-func canonicalMCPJSON(value any) (json.RawMessage, error) {
+func canonicalMCPValue(value any) (jsonutil.CanonicalValue, error) {
 	raw, err := jsonutil.EncodeToJSONRaw(value)
 	if err != nil {
 		return nil, err
 	}
+	return jsonutil.CanonicalValueFrom(raw)
+}
 
-	canonical, err := jsonutil.Canonicalize(raw)
+func canonicalMCPJSON(value any) (json.RawMessage, error) {
+	canonical, err := canonicalMCPValue(value)
 	if err != nil {
 		return nil, err
 	}
-
-	return json.RawMessage(canonical), nil
-}
-
-func cloneSessionToolBinding(
-	value sessionRuntime.ToolBinding,
-) sessionRuntime.ToolBinding {
-	output := value
-	output.Data = append(json.RawMessage(nil), value.Data...)
-	return output
+	return jsonutil.RawMessageFromCanonical(canonical), nil
 }
 
 func appResourceURI(info *mcpServer.MCPToolAppInfo) string {
