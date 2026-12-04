@@ -361,18 +361,11 @@ type ExecutionControls struct {
 	AutomaticContinuation AutomationHold `json:"automaticContinuation"`
 }
 
-type AutomationHoldScope = basesession.AutomationHoldScope
-
-const (
-	AutomationHoldOneBatch   = basesession.AutomationHoldOneBatch
-	AutomationHoldIndefinite = basesession.AutomationHoldIndefinite
-)
-
 type AutomationHold struct {
-	Enabled          bool                  `json:"enabled"`
-	Scope            AutomationHoldScope   `json:"scope,omitempty"`
-	TargetWorkItemID WorkItemID            `json:"targetWorkItemID,omitempty"`
-	SetByCommandID   basesession.CommandID `json:"setByCommandID,omitempty"`
+	Enabled          bool                            `json:"enabled"`
+	Scope            basesession.AutomationHoldScope `json:"scope,omitempty"`
+	TargetWorkItemID WorkItemID                      `json:"targetWorkItemID,omitempty"`
+	SetByCommandID   basesession.CommandID           `json:"setByCommandID,omitempty"`
 }
 
 type ExecutionOutcomeKind string
@@ -1907,13 +1900,13 @@ type CancelExecutionCommand struct {
 }
 
 type SetAutomationHoldCommand struct {
-	Meta         CommandMeta           `json:"meta"`
-	SessionID    basesession.SessionID `json:"sessionID"`
-	ExecutionID  ExecutionID           `json:"executionID"`
-	Tools        bool                  `json:"tools"`
-	Continuation bool                  `json:"continuation"`
-	Enabled      bool                  `json:"enabled"`
-	Scope        AutomationHoldScope   `json:"scope,omitempty"`
+	Meta         CommandMeta                     `json:"meta"`
+	SessionID    basesession.SessionID           `json:"sessionID"`
+	ExecutionID  ExecutionID                     `json:"executionID"`
+	Tools        bool                            `json:"tools"`
+	Continuation bool                            `json:"continuation"`
+	Enabled      bool                            `json:"enabled"`
+	Scope        basesession.AutomationHoldScope `json:"scope,omitempty"`
 }
 
 type OpenAppViewCommand struct {

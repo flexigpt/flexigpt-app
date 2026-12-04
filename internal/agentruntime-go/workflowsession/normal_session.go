@@ -453,10 +453,10 @@ func (r *Runtime) SetAutomationHold(
 
 			scope := command.Scope
 			if scope == "" {
-				scope = AutomationHoldOneBatch
+				scope = basesession.AutomationHoldOneBatch
 			}
-			if scope != AutomationHoldOneBatch &&
-				scope != AutomationHoldIndefinite {
+			if scope != basesession.AutomationHoldOneBatch &&
+				scope != basesession.AutomationHoldIndefinite {
 				return &CommandReceipt{
 					CommandID:   command.Meta.ID,
 					SessionID:   session.ID,
@@ -1693,7 +1693,7 @@ func automationHoldApplies(
 	if !hold.Enabled {
 		return false
 	}
-	if hold.Scope == AutomationHoldIndefinite {
+	if hold.Scope == basesession.AutomationHoldIndefinite {
 		return true
 	}
 	return hold.TargetWorkItemID == "" ||
