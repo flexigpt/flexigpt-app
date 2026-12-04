@@ -222,7 +222,7 @@ export interface SessionArtifactSelection extends ArtifactRef {
 export interface SessionCommandMeta {
 	id: CommandID;
 	expectedSessionRevision?: SessionRevision;
-	expectedRunRevision?: SessionRevision;
+	expectedTurnRevision?: SessionRevision;
 }
 
 interface SessionResolvedArtifact extends ArtifactRef {

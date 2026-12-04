@@ -8,21 +8,6 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
-func baseCommandMetaFromV2(meta CommandMeta) basesession.CommandMeta {
-	out := basesession.CommandMeta{
-		ID: meta.ID,
-	}
-	if meta.ExpectedSessionRevision != nil {
-		v := (*meta.ExpectedSessionRevision)
-		out.ExpectedSessionRevision = &v
-	}
-	if meta.ExpectedRunRevision != nil {
-		v := (*meta.ExpectedRunRevision)
-		out.ExpectedTurnRevision = &v
-	}
-	return out
-}
-
 func baseConfigurationFromV2(
 	cfg SessionConfiguration,
 ) (basesession.SessionConfiguration, error) {

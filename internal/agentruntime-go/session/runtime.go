@@ -131,7 +131,7 @@ func (r *Runtime) CreateSession(
 		}, nil
 	}
 	receipt, err := r.base.CreateSession(ctx, basesession.CreateSessionCommand{
-		Meta:      baseCommandMetaFromV2(command.Meta),
+		Meta:      command.Meta,
 		SessionID: command.SessionID,
 		Title:     command.Title,
 		Defaults:  defaults,
@@ -155,7 +155,7 @@ func (r *Runtime) UpdateSessionConfiguration(
 		}, nil
 	}
 	receipt, err := r.base.UpdateSessionConfiguration(ctx, basesession.UpdateSessionConfigurationCommand{
-		Meta:      baseCommandMetaFromV2(command.Meta),
+		Meta:      command.Meta,
 		SessionID: command.SessionID,
 		Defaults:  defaults,
 	})
@@ -170,7 +170,7 @@ func (r *Runtime) RenameSession(
 		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.RenameSession(ctx, basesession.RenameSessionCommand{
-		Meta:      baseCommandMetaFromV2(command.Meta),
+		Meta:      command.Meta,
 		SessionID: command.SessionID,
 		Title:     command.Title,
 	})
@@ -185,7 +185,7 @@ func (r *Runtime) DeleteSession(
 		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.DeleteSession(ctx, basesession.DeleteSessionCommand{
-		Meta:      baseCommandMetaFromV2(command.Meta),
+		Meta:      command.Meta,
 		SessionID: command.SessionID,
 	})
 	return v2CommandReceiptFromBase(receipt), err
@@ -222,7 +222,7 @@ func (r *Runtime) StartRun(
 	}
 	limits := jsonutil.CloneJSONInValue(command.Limits)
 	receipt, err := r.base.StartTurn(ctx, basesession.StartTurnCommand{
-		Meta:      baseCommandMetaFromV2(command.Meta),
+		Meta:      command.Meta,
 		SessionID: command.SessionID,
 		TurnID:    command.TurnID,
 		Input:     input,
@@ -254,7 +254,7 @@ func (r *Runtime) UpdateContinuationInput(
 		expectedRev = &v
 	}
 	receipt, err := r.base.UpdateContinuationInput(ctx, basesession.UpdateContinuationInputCommand{
-		Meta:                  baseCommandMetaFromV2(command.Meta),
+		Meta:                  command.Meta,
 		SessionID:             command.SessionID,
 		TurnID:                command.TurnID,
 		ExpectedInputRevision: expectedRev,
@@ -271,7 +271,7 @@ func (r *Runtime) ContinueRun(
 		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.ContinueTurn(ctx, basesession.ContinueTurnCommand{
-		Meta:      baseCommandMetaFromV2(command.Meta),
+		Meta:      command.Meta,
 		SessionID: command.SessionID,
 		TurnID:    command.TurnID,
 	})
@@ -288,7 +288,7 @@ func (r *Runtime) ExecuteCalls(
 	callIDs := make([]basesession.ToolCallID, len(command.CallIDs))
 	copy(callIDs, command.CallIDs)
 	receipt, err := r.base.ExecuteCalls(ctx, basesession.ExecuteCallsCommand{
-		Meta:      baseCommandMetaFromV2(command.Meta),
+		Meta:      command.Meta,
 		SessionID: command.SessionID,
 		TurnID:    command.TurnID,
 		CallIDs:   callIDs,
@@ -305,7 +305,7 @@ func (r *Runtime) RetryCall(
 		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.RetryCall(ctx, basesession.RetryCallCommand{
-		Meta:      baseCommandMetaFromV2(command.Meta),
+		Meta:      command.Meta,
 		SessionID: command.SessionID,
 		TurnID:    command.TurnID,
 		CallID:    command.CallID,
@@ -321,7 +321,7 @@ func (r *Runtime) SkipCall(
 		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.SkipCall(ctx, basesession.SkipCallCommand{
-		Meta:      baseCommandMetaFromV2(command.Meta),
+		Meta:      command.Meta,
 		SessionID: command.SessionID,
 		TurnID:    command.TurnID,
 		CallID:    command.CallID,
@@ -337,7 +337,7 @@ func (r *Runtime) CompleteCallAsError(
 		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.CompleteCallAsError(ctx, basesession.CompleteCallAsErrorCommand{
-		Meta:      baseCommandMetaFromV2(command.Meta),
+		Meta:      command.Meta,
 		SessionID: command.SessionID,
 		TurnID:    command.TurnID,
 		CallID:    command.CallID,
@@ -363,7 +363,7 @@ func (r *Runtime) ResolveWait(
 		}, nil
 	}
 	receipt, err := r.base.ResolveWait(ctx, basesession.ResolveWaitCommand{
-		Meta:       baseCommandMetaFromV2(command.Meta),
+		Meta:       command.Meta,
 		SessionID:  command.SessionID,
 		TurnID:     command.TurnID,
 		WaitID:     command.WaitID,
@@ -381,7 +381,7 @@ func (r *Runtime) SetAutomationHold(
 		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.SetAutomationHold(ctx, basesession.SetAutomationHoldCommand{
-		Meta:         baseCommandMetaFromV2(command.Meta),
+		Meta:         command.Meta,
 		SessionID:    command.SessionID,
 		TurnID:       command.TurnID,
 		Tools:        command.Tools,
@@ -400,7 +400,7 @@ func (r *Runtime) PauseRun(
 		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.PauseTurn(ctx, basesession.PauseTurnCommand{
-		Meta:      baseCommandMetaFromV2(command.Meta),
+		Meta:      command.Meta,
 		SessionID: command.SessionID,
 		TurnID:    command.TurnID,
 	})
@@ -415,7 +415,7 @@ func (r *Runtime) ResumeRun(
 		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.ResumeTurn(ctx, basesession.ResumeTurnCommand{
-		Meta:      baseCommandMetaFromV2(command.Meta),
+		Meta:      command.Meta,
 		SessionID: command.SessionID,
 		TurnID:    command.TurnID,
 	})
@@ -430,7 +430,7 @@ func (r *Runtime) CancelRun(
 		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.CancelTurn(ctx, basesession.CancelTurnCommand{
-		Meta:      baseCommandMetaFromV2(command.Meta),
+		Meta:      command.Meta,
 		SessionID: command.SessionID,
 		TurnID:    command.TurnID,
 		Reason:    command.Reason,
@@ -471,7 +471,7 @@ func (r *Runtime) EditAndResend(
 	carried := make([]basesession.ToolResultID, len(command.CarryForwardToolResultIDs))
 	copy(carried, command.CarryForwardToolResultIDs)
 	receipt, err := r.base.EditAndResend(ctx, basesession.EditAndResendCommand{
-		Meta:                      baseCommandMetaFromV2(command.Meta),
+		Meta:                      command.Meta,
 		SessionID:                 command.SessionID,
 		ReplaceMessageID:          basesession.MessageID(command.ReplaceMessageID),
 		TurnID:                    command.TurnID,
@@ -491,7 +491,7 @@ func (r *Runtime) OpenAppView(
 		return nil, basesession.ErrRuntimeClosed
 	}
 	receipt, err := r.base.OpenAppView(ctx, basesession.OpenAppViewCommand{
-		Meta:          baseCommandMetaFromV2(command.Meta),
+		Meta:          command.Meta,
 		SessionID:     command.SessionID,
 		TurnID:        command.TurnID,
 		AppInstanceID: command.AppInstanceID,
@@ -517,7 +517,7 @@ func (r *Runtime) ExecuteAppTool(
 		}, nil
 	}
 	receipt, err := r.base.ExecuteAppTool(ctx, basesession.ExecuteAppToolCommand{
-		Meta:          baseCommandMetaFromV2(command.Meta),
+		Meta:          command.Meta,
 		SessionID:     command.SessionID,
 		TurnID:        command.TurnID,
 		AppInstanceID: command.AppInstanceID,
@@ -537,7 +537,7 @@ func (r *Runtime) StageAppContext(
 	}
 
 	receipt, err := r.base.StageAppContext(ctx, basesession.StageAppContextCommand{
-		Meta:          baseCommandMetaFromV2(command.Meta),
+		Meta:          command.Meta,
 		SessionID:     command.SessionID,
 		TurnID:        command.TurnID,
 		AppInstanceID: command.AppInstanceID,

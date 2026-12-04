@@ -19,7 +19,7 @@ export function sessionCommandMeta(
 	return {
 		id: newSessionCommandID(),
 		...(sessionRevision === undefined ? {} : { expectedSessionRevision: sessionRevision }),
-		...(runRevision === undefined ? {} : { expectedRunRevision: runRevision }),
+		...(runRevision === undefined ? {} : { expectedTurnRevision: runRevision }),
 	};
 }
 
