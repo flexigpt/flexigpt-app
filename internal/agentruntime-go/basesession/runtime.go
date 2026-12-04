@@ -67,7 +67,7 @@ type runtimeEffects struct {
 	checkpoints     []CheckpointView
 	work            []runtimeWork
 	cancels         []context.CancelFunc
-	deletedSessions []SessionID
+	deletedSessions []SessionTombstone
 }
 
 type RuntimeOption func(*Runtime) error
@@ -579,8 +579,8 @@ func (r *Runtime) flushEffects(ctx context.Context, effects runtimeEffects) {
 	for _, checkpoint := range effects.checkpoints {
 		r.handleCheckpoint(effectCtx, checkpoint)
 	}
-	for _, sessionID := range effects.deletedSessions {
-		r.handleSessionDeletion(effectCtx, sessionID)
+	for _, tombstone := range effects.deletedSessions {
+		r.handleSessionDeletion(effectCtx, tombstone)
 	}
 	for _, work := range effects.work {
 		r.launchWork(effectCtx, work)
@@ -645,15 +645,15 @@ func (r *Runtime) handleCheckpoint(ctx context.Context, checkpoint CheckpointVie
 	})
 }
 
-func (r *Runtime) handleSessionDeletion(ctx context.Context, sessionID SessionID) {
+func (r *Runtime) handleSessionDeletion(ctx context.Context, tombstone SessionTombstone) {
 	deletionSink, ok := r.deps.Checkpoints.(SessionDeletionSink)
 	if !ok {
 		return
 	}
 	r.launchEffect(func() {
-		if err := deletionSink.HandleSessionDeleted(context.WithoutCancel(ctx), sessionID); err != nil {
+		if err := deletionSink.HandleSessionDeleted(context.WithoutCancel(ctx), tombstone.SessionID); err != nil {
 			r.reportDiagnostic(ctx, RuntimeDiagnostic{
-				SessionID: sessionID,
+				SessionID: tombstone.SessionID,
 				Operation: "delete session checkpoint",
 				Message:   "session deletion sink failed; live runtime state remains deleted",
 				Cause:     err.Error(),
@@ -817,6 +817,46 @@ func (r runtimeRestorer) RestoreSession(ctx context.Context, sessionValue Sessio
 	return nil
 }
 
+func (r runtimeRestorer) RestoreBaseSessionTombstone(
+	_ context.Context,
+	tombstone SessionTombstone,
+) error {
+	if r.runtime == nil {
+		return ErrRuntimeClosed
+	}
+	if err := tombstone.Validate(); err != nil {
+		return err
+	}
+
+	r.runtime.mu.Lock()
+	defer r.runtime.mu.Unlock()
+	if r.runtime.closed {
+		return ErrRuntimeClosed
+	}
+	if _, found := r.runtime.sessions[tombstone.SessionID]; found {
+		return fmt.Errorf(
+			"recovery tombstone %q conflicts with a live session",
+			tombstone.SessionID,
+		)
+	}
+	if r.runtime.retiredSessionIDs == nil {
+		r.runtime.retiredSessionIDs = make(map[SessionID]struct{})
+	}
+	r.runtime.retiredSessionIDs[tombstone.SessionID] = struct{}{}
+
+	for _, record := range tombstone.Commands {
+		if existing, found := r.runtime.commandRecords[record.ID]; found &&
+			existing.Fingerprint != record.Fingerprint {
+			return fmt.Errorf(
+				"recovery tombstone command %q conflicts with another session",
+				record.ID,
+			)
+		}
+		r.runtime.commandRecords[record.ID] = jsonutil.CloneJSONInValue(record)
+	}
+	return nil
+}
+
 func (r runtimeRestorer) RestoreRetiredSession(_ context.Context, id SessionID) error {
 	if r.runtime == nil {
 		return ErrRuntimeClosed
@@ -849,6 +889,23 @@ func (r *Runtime) prepareSubmission(
 	input.MessageCreatedAt = messageCreatedAt
 	input.AttachmentReferences = refs
 
+	if len(input.Attachments) != 0 {
+		handles := append(
+			[]attachmentRuntime.AttachmentHandle(nil),
+			input.Attachments...,
+		)
+		for index := range handles {
+			if err := handles[index].Validate(); err != nil {
+				return PreparedSubmission{}, fmt.Errorf(
+					"validate attachment handle %d: %w",
+					index,
+					err,
+				)
+			}
+		}
+		input.Attachments = handles
+	}
+
 	if len(input.AttachmentReferences) != 0 {
 		normalizedRefs, err := r.prepareAttachments(
 			ctx,
@@ -858,18 +915,26 @@ func (r *Runtime) prepareSubmission(
 		if err != nil {
 			return PreparedSubmission{}, err
 		}
-		handles := make([]attachmentRuntime.AttachmentHandle, 0, len(normalizedRefs))
-		refs := make([]attachmentRuntime.AttachmentReference, 0, len(normalizedRefs))
-		for _, ref := range normalizedRefs {
+		for index, ref := range normalizedRefs {
 			if ref.Handle == nil {
-				continue
+				return PreparedSubmission{}, fmt.Errorf(
+					"prepared attachment reference %d has no handle",
+					index,
+				)
 			}
-			handles = append(handles, *ref.Handle)
-			refs = append(refs, ref)
+			if err := ref.Handle.Validate(); err != nil {
+				return PreparedSubmission{}, fmt.Errorf(
+					"validate prepared attachment handle %d: %w",
+					index,
+					err,
+				)
+			}
+			input.Attachments = append(input.Attachments, *ref.Handle)
 		}
-		input.Attachments = handles
-		input.AttachmentReferences = refs
 	}
+	// Source references are command-only. Durable Session state retains only
+	// immutable snapshot handles and never stores mutable local paths or URLs.
+	input.AttachmentReferences = nil
 
 	prepared, err := r.deps.Preparation.PrepareSubmission(
 		ctx,

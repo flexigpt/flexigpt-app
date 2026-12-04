@@ -131,6 +131,39 @@ func (s Session) Validate() error {
 	return nil
 }
 
+func (s SessionTombstone) Validate() error {
+	if err := ValidateID("session tombstone id", string(s.SessionID)); err != nil {
+		return err
+	}
+	if s.DeletedAt.IsZero() {
+		return errors.New("base session tombstone deletion time is required")
+	}
+
+	seen := make(map[CommandID]struct{}, len(s.Commands))
+	for _, command := range s.Commands {
+		if err := ValidateID("command id", string(command.ID)); err != nil {
+			return err
+		}
+		if strings.TrimSpace(command.Fingerprint) == "" ||
+			command.RecordedAt.IsZero() {
+			return errors.New("base session tombstone command record is invalid")
+		}
+		if command.Receipt.SessionID != s.SessionID {
+			return errors.New(
+				"base session tombstone command belongs to another session",
+			)
+		}
+		if _, duplicate := seen[command.ID]; duplicate {
+			return fmt.Errorf(
+				"duplicate base session tombstone command record %q",
+				command.ID,
+			)
+		}
+		seen[command.ID] = struct{}{}
+	}
+	return nil
+}
+
 func (t Turn) Validate(sessionID SessionID) error {
 	if err := ValidateID("turn id", string(t.ID)); err != nil {
 		return err

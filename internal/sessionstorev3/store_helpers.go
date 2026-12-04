@@ -433,9 +433,18 @@ func validateStoreDocument(doc sessionDocument) error {
 		}
 
 	case sessionDocumentKindDeleted:
-		if doc.Base != nil || doc.Workflow != nil ||
-			doc.DeletedAt == nil || doc.DeletedAt.IsZero() {
+		if doc.Base != nil ||
+			doc.Workflow != nil ||
+			doc.DeletedAt == nil ||
+			doc.DeletedAt.IsZero() {
 			return fmt.Errorf("%w: malformed session tombstone", ErrInvalidDocument)
+		}
+		if err := (basesession.SessionTombstone{
+			SessionID: doc.SessionID,
+			DeletedAt: doc.DeletedAt.UTC(),
+			Commands:  cloneBaseTombstoneCommands(doc.BaseCommands),
+		}).Validate(); err != nil {
+			return fmt.Errorf("%w: %w", ErrInvalidDocument, err)
 		}
 	default:
 		return fmt.Errorf("%w: unsupported document kind %q", ErrInvalidDocument, doc.Kind)

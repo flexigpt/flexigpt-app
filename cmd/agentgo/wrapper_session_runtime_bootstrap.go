@@ -12,7 +12,7 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/skillruntime"
 )
 
-func InitComposedSessionRuntime(
+func InitComposedBaseSessionRuntime(
 	ctx context.Context,
 	wrapper *SessionRuntimeWrapper,
 	checkpoints basesession.CheckpointSink,
@@ -80,7 +80,7 @@ func InitComposedSessionRuntime(
 		},
 	)
 	if err != nil {
-		return fmt.Errorf("construct Session runtime: %w", err)
+		return fmt.Errorf("construct BaseSession runtime: %w", err)
 	}
 
 	if err := InitSessionRuntimeWrapper(wrapper, runtimeValue); err != nil {

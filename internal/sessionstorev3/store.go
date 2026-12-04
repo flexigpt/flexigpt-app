@@ -72,18 +72,13 @@ func New(baseDir string) (*Store, error) {
 		return nil, errors.New("session store directory is required")
 	}
 	s := &Store{baseDir: filepath.Clean(baseDir)}
-	if err := os.RemoveAll(filepath.Join(s.baseDir, "legacy-v2")); err != nil {
-		return nil, fmt.Errorf(
-			"remove retired legacy-v2 session documents: %w",
-			err,
-		)
-	}
 	for _, dir := range []string{
 		documentDirectory,
 		indexDirectory,
 		ftsDirectory,
 		attachmentDirectory,
 	} {
+		// No legacy Session V2 directory is read, migrated, or deleted.
 		if err := os.MkdirAll(filepath.Join(s.baseDir, dir), 0o700); err != nil {
 			return nil, err
 		}
@@ -301,11 +296,22 @@ func (s *Store) HandleSessionTombstone(
 	if deletedAt.IsZero() {
 		deletedAt = time.Now().UTC()
 	}
+
+	current, found, readErr := s.readDocument(tombstone.SessionID, false)
+	if readErr != nil {
+		return readErr
+	}
+	var baseCommands []basesession.CommandRecord
+	if found && current.Kind == sessionDocumentKindDeleted {
+		baseCommands = cloneBaseTombstoneCommands(current.BaseCommands)
+	}
+
 	doc := sessionDocument{
 		SchemaVersion: workflowsessionRuntime.SchemaVersion,
 		Kind:          sessionDocumentKindDeleted,
 		SessionID:     tombstone.SessionID,
 		DeletedAt:     &deletedAt,
+		BaseCommands:  baseCommands,
 		Commands: append(
 			[]workflowsessionRuntime.CommandRecord(nil),
 			tombstone.Commands...,

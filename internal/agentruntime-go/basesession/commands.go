@@ -205,13 +205,12 @@ func (r *Runtime) DeleteSession(
 		delete(r.turnToSession, turn.ID)
 	}
 
+	deletedAt := r.now()
 	delete(r.sessions, sessionValue.ID)
 	if r.retiredSessionIDs == nil {
 		r.retiredSessionIDs = make(map[SessionID]struct{})
 	}
 	r.retiredSessionIDs[sessionValue.ID] = struct{}{}
-	effects.deletedSessions = append(effects.deletedSessions, sessionValue.ID)
-
 	receipt := CommandReceipt{
 		CommandID:       command.Meta.ID,
 		Accepted:        true,
@@ -219,6 +218,11 @@ func (r *Runtime) DeleteSession(
 		SessionRevision: sessionValue.Revision,
 	}
 	r.finishCommandLocked(command.Meta, fingerprint, receipt)
+	effects.deletedSessions = append(effects.deletedSessions, SessionTombstone{
+		SessionID: sessionValue.ID,
+		DeletedAt: deletedAt,
+		Commands:  r.commandRecordsForSessionLocked(sessionValue.ID),
+	})
 	r.mu.Unlock()
 	r.flushEffects(ctx, effects)
 	return &receipt, nil

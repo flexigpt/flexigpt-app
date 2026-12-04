@@ -32,6 +32,30 @@ type SearchSessionsRequest struct {
 	PageToken string `json:"pageToken,omitempty"`
 }
 
+// BaseListSessionsRequest reads canonical BaseSession aggregates. Workflow
+// execution projections use ListSessionsRequest instead.
+type BaseListSessionsRequest struct {
+	PageSize  int    `json:"pageSize,omitempty"`
+	PageToken string `json:"pageToken,omitempty"`
+}
+
+type BaseSearchSessionsRequest struct {
+	Query     string `json:"query"`
+	PageSize  int    `json:"pageSize,omitempty"`
+	PageToken string `json:"pageToken,omitempty"`
+}
+
+type BaseSessionPage struct {
+	Items         []basesession.SessionListItem `json:"items"`
+	NextPageToken string                        `json:"nextPageToken,omitempty"`
+}
+
+type BaseListTurnsRequest struct {
+	SessionID  basesession.SessionID `json:"sessionID"`
+	ActiveOnly bool                  `json:"activeOnly,omitempty"`
+	Limit      int                   `json:"limit,omitempty"`
+}
+
 type SessionListItem struct {
 	ID                 basesession.SessionID                `json:"id"`
 	Revision           basesession.Revision                 `json:"revision"`
@@ -87,6 +111,7 @@ type sessionDocument struct {
 	Base          *basesession.Session                   `json:"base,omitempty"`
 	Workflow      *workflowsessionRuntime.State          `json:"workflow,omitempty"`
 	DeletedAt     *time.Time                             `json:"deletedAt,omitempty"`
+	BaseCommands  []basesession.CommandRecord            `json:"baseCommands,omitempty"`
 	Commands      []workflowsessionRuntime.CommandRecord `json:"commands,omitempty"`
 }
 

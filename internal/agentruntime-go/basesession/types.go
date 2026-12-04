@@ -274,11 +274,13 @@ type SkillSelectionState struct {
 }
 
 type UserInput struct {
+	// AttachmentReferences are command-only source references. Runtime captures
+	// them into Attachments and clears them before it checkpoints a Session.
 	MessageID            MessageID                               `json:"-"`
 	MessageCreatedAt     time.Time                               `json:"-"`
 	Text                 string                                  `json:"text,omitempty"`
 	Attachments          []attachmentRuntime.AttachmentHandle    `json:"attachments,omitempty"`
-	AttachmentReferences []attachmentRuntime.AttachmentReference `json:"-"`
+	AttachmentReferences []attachmentRuntime.AttachmentReference `json:"attachmentReferences,omitempty"`
 	AppContext           []AppContextUpdate                      `json:"appContext,omitempty"`
 	Metadata             jsonutil.CanonicalValue                 `json:"metadata,omitempty"`
 }
@@ -290,7 +292,7 @@ type Continuation struct {
 	MessageCreatedAt     time.Time                               `json:"messageCreatedAt,omitzero"`
 	Text                 string                                  `json:"text,omitempty"`
 	Attachments          []attachmentRuntime.AttachmentHandle    `json:"attachments,omitempty"`
-	AttachmentReferences []attachmentRuntime.AttachmentReference `json:"-"`
+	AttachmentReferences []attachmentRuntime.AttachmentReference `json:"attachmentReferences,omitempty"`
 	AppContext           []AppContextUpdate                      `json:"appContext,omitempty"`
 	Defaults             *SessionConfiguration                   `json:"defaults,omitempty"`
 	Metadata             jsonutil.CanonicalValue                 `json:"metadata,omitempty"`
@@ -555,6 +557,17 @@ type SessionListItem struct {
 	UpdatedAt   time.Time `json:"updatedAt"`
 	TurnCount   int       `json:"turnCount"`
 	ActiveTurns []TurnID  `json:"activeTurns,omitempty"`
+}
+
+type TurnListItem struct {
+	ID               TurnID       `json:"id"`
+	SessionID        SessionID    `json:"sessionID"`
+	Revision         Revision     `json:"revision"`
+	State            TurnState    `json:"state"`
+	CreatedAt        time.Time    `json:"createdAt"`
+	UpdatedAt        time.Time    `json:"updatedAt"`
+	PendingWaitCount int          `json:"pendingWaitCount"`
+	Outcome          *TurnOutcome `json:"outcome,omitempty"`
 }
 
 type ConversationProjection struct {

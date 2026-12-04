@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 func cloneBaseSession(value basesession.Session) basesession.Session {
@@ -33,7 +35,7 @@ func validateBaseSession(
 	return nil
 }
 
-func (s *Store) readBaseSession(id basesession.SessionID) (basesession.Session, error) {
+func (s *Store) ReadBaseSession(id basesession.SessionID) (basesession.Session, error) {
 	if err := validateStoreSessionIDText(string(id)); err != nil {
 		return basesession.Session{}, err
 	}
@@ -53,6 +55,121 @@ func (s *Store) readBaseSession(id basesession.SessionID) (basesession.Session, 
 		return basesession.Session{}, ErrSessionNotFound
 	}
 	return cloneBaseSession(*document.Base), nil
+}
+
+func (s *Store) ReadBaseConversation(
+	id basesession.SessionID,
+) (basesession.ConversationProjection, error) {
+	session, err := s.ReadBaseSession(id)
+	if err != nil {
+		return basesession.ConversationProjection{}, err
+	}
+	return basesession.BuildConversationProjection(session), nil
+}
+
+func (s *Store) ReadBaseSessionSnapshot(
+	id basesession.SessionID,
+) (basesession.SessionSnapshot, error) {
+	session, err := s.ReadBaseSession(id)
+	if err != nil {
+		return basesession.SessionSnapshot{}, err
+	}
+	return basesession.BuildSessionSnapshot(session), nil
+}
+
+func (s *Store) ReadBaseTurnSnapshot(
+	sessionID basesession.SessionID,
+	turnID basesession.TurnID,
+) (basesession.TurnSnapshot, error) {
+	session, err := s.ReadBaseSession(sessionID)
+	if err != nil {
+		return basesession.TurnSnapshot{}, err
+	}
+	return basesession.BuildTurnSnapshot(session, turnID)
+}
+
+func (s *Store) ListBaseTurns(
+	request BaseListTurnsRequest,
+) ([]basesession.TurnListItem, error) {
+	session, err := s.ReadBaseSession(request.SessionID)
+	if err != nil {
+		return nil, err
+	}
+
+	items := make([]basesession.TurnListItem, 0, len(session.Turns))
+	for _, turn := range session.Turns {
+		if request.ActiveOnly && turn.State.Terminal() {
+			continue
+		}
+		items = append(items, basesession.BuildTurnListItem(turn))
+	}
+	sort.Slice(items, func(left, right int) bool {
+		if !items[left].UpdatedAt.Equal(items[right].UpdatedAt) {
+			return items[left].UpdatedAt.After(items[right].UpdatedAt)
+		}
+		return items[left].ID > items[right].ID
+	})
+	if request.Limit > 0 && len(items) > request.Limit {
+		items = items[:request.Limit]
+	}
+	return items, nil
+}
+
+func (s *Store) ListBaseSessions(
+	request BaseListSessionsRequest,
+) (BaseSessionPage, error) {
+	page, err := s.ListSessions(ListSessionsRequest(request))
+	if err != nil {
+		return BaseSessionPage{}, err
+	}
+
+	items := make([]basesession.SessionListItem, 0, len(page.Items))
+	for _, indexed := range page.Items {
+		session, readErr := s.ReadBaseSession(indexed.ID)
+		if errors.Is(readErr, ErrSessionNotFound) {
+			continue
+		}
+		if readErr != nil {
+			return BaseSessionPage{}, readErr
+		}
+		items = append(items, basesession.BuildSessionListItem(session))
+	}
+	return BaseSessionPage{
+		Items:         items,
+		NextPageToken: page.NextPageToken,
+	}, nil
+}
+
+func (s *Store) SearchBaseSessions(
+	ctx context.Context,
+	request BaseSearchSessionsRequest,
+) (BaseSessionPage, error) {
+	page, err := s.SearchSessions(ctx, SearchSessionsRequest(request))
+	if err != nil {
+		return BaseSessionPage{}, err
+	}
+
+	items := make([]basesession.SessionListItem, 0, len(page.Items))
+	for _, indexed := range page.Items {
+		session, readErr := s.ReadBaseSession(indexed.ID)
+		if errors.Is(readErr, ErrSessionNotFound) {
+			continue
+		}
+		if readErr != nil {
+			return BaseSessionPage{}, readErr
+		}
+		items = append(items, basesession.BuildSessionListItem(session))
+	}
+	return BaseSessionPage{
+		Items:         items,
+		NextPageToken: page.NextPageToken,
+	}, nil
+}
+
+func (s *Store) ExportBaseSession(
+	id basesession.SessionID,
+) (basesession.Session, error) {
+	return s.ReadBaseSession(id)
 }
 
 // writeBaseDocument composes a BaseSession checkpoint with any existing
@@ -153,11 +270,24 @@ func (p *BasePersistence) HandleSessionDeleted(
 	_ context.Context,
 	id basesession.SessionID,
 ) error {
+	return p.HandleBaseSessionTombstone(
+		context.Background(),
+		basesession.SessionTombstone{
+			SessionID: id,
+			DeletedAt: time.Now().UTC(),
+		},
+	)
+}
+
+func (p *BasePersistence) HandleBaseSessionTombstone(
+	_ context.Context,
+	tombstone basesession.SessionTombstone,
+) error {
 	store, err := p.requireStore()
 	if err != nil {
 		return err
 	}
-	if err := validateStoreSessionIDText(string(id)); err != nil {
+	if err := tombstone.Validate(); err != nil {
 		return err
 	}
 	if err := store.lock(); err != nil {
@@ -165,12 +295,35 @@ func (p *BasePersistence) HandleSessionDeleted(
 	}
 	defer store.mu.Unlock()
 
-	deletedAt := time.Now().UTC()
+	current, found, err := store.readDocument(tombstone.SessionID, false)
+	if err != nil {
+		return err
+	}
+
+	deletedAt := tombstone.DeletedAt.UTC()
+	baseCommands := cloneBaseTombstoneCommands(tombstone.Commands)
+	var workflowCommands []workflowsessionRuntime.CommandRecord
+	if found && current.Kind == sessionDocumentKindDeleted {
+		if current.DeletedAt != nil && !current.DeletedAt.IsZero() {
+			deletedAt = current.DeletedAt.UTC()
+		}
+		baseCommands, err = mergeBaseTombstoneCommands(
+			current.BaseCommands,
+			baseCommands,
+		)
+		if err != nil {
+			return err
+		}
+		workflowCommands = jsonutil.CloneJSONInValue(current.Commands)
+	}
+
 	document := sessionDocument{
 		SchemaVersion: workflowsessionRuntime.SchemaVersion,
 		Kind:          sessionDocumentKindDeleted,
-		SessionID:     id,
+		SessionID:     tombstone.SessionID,
 		DeletedAt:     &deletedAt,
+		BaseCommands:  baseCommands,
+		Commands:      workflowCommands,
 	}
 	if err := store.writeRawDocument(document.SessionID, document); err != nil {
 		return err
@@ -202,15 +355,30 @@ func (p *BasePersistence) Restore(
 		return err
 	}
 
-	if retired, supported := restorer.(basesession.RetiredSessionRestorer); supported {
+	switch restorer := restorer.(type) {
+	case basesession.SessionTombstoneRestorer:
 		for _, document := range documents {
 			if document.Kind != sessionDocumentKindDeleted {
 				continue
 			}
-			if err := retired.RestoreRetiredSession(
+			if err := restorer.RestoreBaseSessionTombstone(
 				ctx,
-				document.SessionID,
+				basesession.SessionTombstone{
+					SessionID: document.SessionID,
+					DeletedAt: document.DeletedAt.UTC(),
+					Commands:  cloneBaseTombstoneCommands(document.BaseCommands),
+				},
 			); err != nil {
+				return err
+			}
+		}
+
+	case basesession.RetiredSessionRestorer:
+		for _, document := range documents {
+			if document.Kind != sessionDocumentKindDeleted {
+				continue
+			}
+			if err := restorer.RestoreRetiredSession(ctx, document.SessionID); err != nil {
 				return err
 			}
 		}
@@ -232,6 +400,49 @@ func (p *BasePersistence) requireStore() (*Store, error) {
 		return nil, ErrStoreClosed
 	}
 	return p.store, nil
+}
+
+func cloneBaseTombstoneCommands(
+	values []basesession.CommandRecord,
+) []basesession.CommandRecord {
+	if len(values) == 0 {
+		return nil
+	}
+	return jsonutil.CloneJSONInValue(values)
+}
+
+func mergeBaseTombstoneCommands(
+	existing []basesession.CommandRecord,
+	incoming []basesession.CommandRecord,
+) ([]basesession.CommandRecord, error) {
+	output := cloneBaseTombstoneCommands(existing)
+	index := make(map[basesession.CommandID]int, len(output))
+	for position := range output {
+		index[output[position].ID] = position
+	}
+
+	for _, record := range incoming {
+		position, found := index[record.ID]
+		if !found {
+			index[record.ID] = len(output)
+			output = append(
+				output,
+				jsonutil.CloneJSONInValue(record),
+			)
+			continue
+		}
+		if output[position].Fingerprint != record.Fingerprint {
+			return nil, fmt.Errorf(
+				"%w: deleted base session command %q has conflicting payloads",
+				ErrInvalidDocument,
+				record.ID,
+			)
+		}
+		if record.RecordedAt.After(output[position].RecordedAt) {
+			output[position] = jsonutil.CloneJSONInValue(record)
+		}
+	}
+	return output, nil
 }
 
 func mergeBaseSessions(

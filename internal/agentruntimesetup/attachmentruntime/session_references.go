@@ -51,8 +51,9 @@ func (m *ReferenceMaterializer) Materialize(
 }
 
 // PrepareAttachments performs Session submission admission for attachment
-// references. It retains V2 references for wire compatibility and stores a
-// snapshot handle beside each reference.
+// references. It returns transient references with snapshot handles. The
+// BaseSession runtime extracts those handles and clears the source references
+// before it writes durable Session state.
 func (m *ReferenceMaterializer) PrepareAttachments(
 	ctx context.Context,
 	owner attachmentRuntime.AttachmentStorageOwner,
@@ -111,8 +112,8 @@ func (m *ReferenceMaterializer) ContentBlocksForHandles(
 	)
 }
 
-// ContentBlocks materializes immutable snapshot handles during normal V2
-// replay. Durable Session replay never reads mutable source references.
+// ContentBlocks materializes immutable snapshot handles. Durable BaseSession
+// replay never reads mutable source references.
 func (m *ReferenceMaterializer) ContentBlocks(
 	ctx context.Context,
 	references []attachmentRuntime.AttachmentReference,

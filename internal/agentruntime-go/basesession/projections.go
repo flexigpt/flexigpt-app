@@ -57,3 +57,30 @@ func BuildSessionListItem(value Session) SessionListItem {
 		ActiveTurns: active,
 	}
 }
+
+func BuildTurnListItem(value Turn) TurnListItem {
+	pendingWaitCount := 0
+	for _, wait := range value.Waits {
+		if wait.Status == WaitStatusPending ||
+			wait.Status == WaitStatusResolving {
+			pendingWaitCount++
+		}
+	}
+
+	var outcome *TurnOutcome
+	if value.Outcome != nil {
+		copyValue := *value.Outcome
+		outcome = &copyValue
+	}
+
+	return TurnListItem{
+		ID:               value.ID,
+		SessionID:        value.SessionID,
+		Revision:         value.Revision,
+		State:            value.State,
+		CreatedAt:        value.CreatedAt,
+		UpdatedAt:        value.UpdatedAt,
+		PendingWaitCount: pendingWaitCount,
+		Outcome:          outcome,
+	}
+}

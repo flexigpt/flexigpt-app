@@ -137,6 +137,47 @@ func (b *baseWorkflowSessionBridge) HandleSessionDeleted(
 	return deletionErr
 }
 
+// HandleBaseSessionTombstone persists the BaseSession deletion command record
+// before it removes the process-local Workflow projection. This preserves
+// BaseSession delete-command idempotency across process restart.
+func (b *baseWorkflowSessionBridge) HandleBaseSessionTombstone(
+	ctx context.Context,
+	tombstone basesession.SessionTombstone,
+) error {
+	if b == nil || b.checkpoints == nil {
+		return errors.New("base workflow checkpoint bridge is unavailable")
+	}
+	if err := tombstone.Validate(); err != nil {
+		return err
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
+	deletionSink, found := b.checkpoints.(basesession.SessionTombstoneSink)
+	if !found {
+		return b.HandleSessionDeleted(ctx, tombstone.SessionID)
+	}
+
+	deletionErr := deletionSink.HandleBaseSessionTombstone(ctx, tombstone)
+	if !baseWorkflowCheckpointCommitted(deletionErr) {
+		return deletionErr
+	}
+
+	b.mu.RLock()
+	workflow := b.workflow
+	b.mu.RUnlock()
+	if workflow == nil {
+		return deletionErr
+	}
+
+	syncErr := workflow.ForgetBaseSession(ctx, tombstone.SessionID)
+	if syncErr != nil {
+		return errors.Join(deletionErr, syncErr)
+	}
+	return deletionErr
+}
+
 func baseWorkflowCheckpointCommitted(err error) bool {
 	if err == nil {
 		return true

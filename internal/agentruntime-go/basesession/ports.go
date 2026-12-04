@@ -388,6 +388,23 @@ type SessionDeletionSink interface {
 	HandleSessionDeleted(ctx context.Context, sessionID SessionID) error
 }
 
+// SessionTombstone retains the deletion-command records needed to make an
+// accepted BaseSession deletion idempotent after process restart.
+type SessionTombstone struct {
+	SessionID SessionID       `json:"sessionID"`
+	DeletedAt time.Time       `json:"deletedAt"`
+	Commands  []CommandRecord `json:"commands,omitempty"`
+}
+
+// SessionTombstoneSink is preferred over SessionDeletionSink when a Store can
+// retain BaseSession deletion command records.
+type SessionTombstoneSink interface {
+	HandleBaseSessionTombstone(
+		ctx context.Context,
+		tombstone SessionTombstone,
+	) error
+}
+
 type RuntimeDiagnostic struct {
 	SessionID SessionID `json:"sessionID,omitempty"`
 	TurnID    TurnID    `json:"turnID,omitempty"`
@@ -407,6 +424,13 @@ type RuntimeRestorer interface {
 
 type RetiredSessionRestorer interface {
 	RestoreRetiredSession(ctx context.Context, id SessionID) error
+}
+
+type SessionTombstoneRestorer interface {
+	RestoreBaseSessionTombstone(
+		ctx context.Context,
+		tombstone SessionTombstone,
+	) error
 }
 
 type RecoverySource interface {

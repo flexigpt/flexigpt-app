@@ -114,7 +114,7 @@ func newApp() *App {
 		app.dataBasePath,
 		storageName(topology.ApplicationStorageSettingsDirectory),
 	)
-	app.sessionsV3DirPath = filepath.Join(app.dataBasePath, "sessions_v3")
+	app.sessionsV3DirPath = filepath.Join(app.dataBasePath, "sessions_v4")
 	app.artifactStoreDirPath = filepath.Join(
 		app.dataBasePath,
 		storageName(
@@ -256,19 +256,18 @@ func (a *App) initManagers() {
 		)
 	}
 
-	err = InitSessionStoreWrapperWithCanonicalStore(
+	err = InitSessionStoreWrapper(
 		a.sessionStoreAPI,
-		sessionV3Store.V2Compatibility(),
 		sessionV3Store,
 	)
 	if err != nil {
 		slog.Error(
-			"couldn't initialize v2 session compatibility store",
+			"couldn't initialize canonical base session store",
 			"directory", a.sessionsV3DirPath,
 			"error", err,
 		)
 		_ = sessionV3Store.Close()
-		panic("failed to initialize managers: v2 session compatibility store initialization failed\n" + err.Error())
+		panic("failed to initialize managers: canonical base session store initialization failed\n" + err.Error())
 	}
 	basePersistence, err := a.sessionStoreAPI.basePersistence()
 	if err != nil {
@@ -706,7 +705,7 @@ func (a *App) initManagers() {
 		slog.Info("model Provider runtime initialized")
 	}
 
-	err = InitComposedSessionRuntime(
+	err = InitComposedBaseSessionRuntime(
 		context.Background(),
 		a.sessionRuntimeAPI,
 		baseWorkflowBridge,
@@ -725,16 +724,16 @@ func (a *App) initManagers() {
 	)
 	if err != nil {
 		slog.Error(
-			"couldn't initialize Session/Run runtime",
+			"couldn't initialize BaseSession runtime",
 			"error",
 			err,
 		)
 		panic(
-			"failed to initialize managers: Session/Run runtime initialization failed\n" +
+			"failed to initialize managers: BaseSession runtime initialization failed\n" +
 				err.Error(),
 		)
 	}
-	slog.Info("session runtime initialized")
+	slog.Info("base session runtime initialized")
 
 	workflowAdmission, workflowBindings, err := newSessionV3WorkflowAdmission(
 		artifactComposition.Artifacts,
@@ -793,7 +792,7 @@ func (a *App) initManagers() {
 		)
 	}
 	if err := a.sessionV3RuntimeAPI.setBaseSessionBridge(
-		a.sessionRuntimeAPI.baseRuntime(),
+		a.sessionRuntimeAPI.baseSessionRuntime(),
 		baseWorkflowBridge,
 	); err != nil {
 		a.sessionV3RuntimeAPI.close()

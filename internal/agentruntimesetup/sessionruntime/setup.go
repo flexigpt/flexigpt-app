@@ -11,7 +11,6 @@ import (
 	inferenceRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/inference"
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
-	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	skillRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/skill"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/attachmentruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/mcpruntime"
@@ -80,7 +79,7 @@ type Dependencies struct {
 func New(
 	ctx context.Context,
 	dependencies Dependencies,
-) (*sessionRuntime.Runtime, error) {
+) (*basesession.Runtime, error) {
 	if err := dependencies.validate(); err != nil {
 		return nil, err
 	}
@@ -144,7 +143,7 @@ func New(
 		Events:            dependencies.Events,
 	}
 
-	runtimeValue, err := sessionRuntime.NewRuntime(baseDependencies)
+	runtimeValue, err := basesession.NewRuntime(baseDependencies)
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +152,6 @@ func New(
 		runtimeValue.Close()
 		return nil, fmt.Errorf("restore Session runtime: %w", err)
 	}
-
 	return runtimeValue, nil
 }
 
