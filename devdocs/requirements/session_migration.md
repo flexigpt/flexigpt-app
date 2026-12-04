@@ -5,8 +5,13 @@ application has no `sessionv2` or `sessionv3` runtime package.
 
 ## Remaining known behavior from proposal 1 implementation
 
-- V2 deletion writes a full Session tombstone. It removes both Base and Workflow payloads for that Session ID. This is acceptable because deletion is a user-visible Session deletion, not a partial runtime cleanup.
-- V3 deletion does the same in the opposite direction.
+- BaseSession deletion writes the full canonical Session tombstone. It removes
+  both Base and Workflow payloads for that Session ID. This is acceptable
+  because deletion is a user-visible Session deletion, not a partial runtime
+  cleanup.
+- WorkflowSession has no Session deletion command, deletion sink, or durable
+  tombstone authority. It only forgets its process-local extension after the
+  BaseSession deletion commit.
 - V2 lists skip Workflow-only documents. V3 lists continue to use canonical index and FTS data.
 - V2 search may use canonical FTS behavior. Exact legacy substring behavior is not preserved.
 - BaseSession types are concrete types. The inspected `session` and
@@ -78,6 +83,12 @@ It owns:
 - Checkpoint, recovery, deletion, read, list, search, and export ports.
 - Base projections.
 
+BaseSession owns normal conversation and normal LLM round trips. A normal
+user-visible request creates one BaseSession `Turn`; its `ModelOperation`
+records the LLM request and response lifecycle. WorkflowSession must not
+create a second normal conversation or normal-turn representation for that
+same request.
+
 The base runtime must preserve detailed V2-compatible events:
 
 - Session lifecycle.
@@ -114,6 +125,17 @@ It owns:
 - Workflow recovery and projections.
 - Workflow Runtime commands.
 
+`Execution` is not a BaseSession `Turn`. An Execution can contain multiple
+LLM WorkItems, nested ProgramFrames, timers, trigger occurrences, child
+Executions, retries, leases, compensation, and concurrent work. These facts
+cannot be represented by one normal chat turn without moving Workflow
+scheduling into BaseSession.
+
+Workflow-scoped LLM message, Tool-result, invocation-default,
+invocation-budget, and App-context snapshots remain Workflow WorkItem replay
+facts. They are not BaseSession conversation, normal ModelOperation, normal
+Tool-call, or App lifecycle facts.
+
 It may consume immutable BaseSession facts through the canonical document. It
 must not own normal conversation state, normal invocation defaults, normal
 App state, attachment admission, or normal Session deletion.
@@ -134,6 +156,10 @@ type SessionDocument struct {
 Mandatory constraints:
 
 - Base state is stored once.
+- Workflow `State` stores only Workflow extension facts.
+- Workflow Session runtime uses a transient BaseSession-backed view. It does
+  not persist copied Base identity, title, timestamps, normal configuration,
+  conversation, turns, normal command records, or Base event sequence.
 - Workflow state is optional.
 - V2 adapter reads and writes Base state only.
 - Workflow runtime extends the same canonical document.
@@ -285,6 +311,13 @@ This task does not:
 - Add rollout code.
 - Reintroduce direct Tool capability selection.
 
+## WorkflowSession reconciliation
+
+- BaseSession command fingerprinting is the shared canonical implementation.
+- Workflow command records, revisions, timestamps, and event sequences are
+  explicitly Workflow-scoped extension facts. They have different command
+  receipts and event payloads from BaseSession normal command records.
+
 ## Implementation progress
 
 - [x] Authored package moves from `sessionv3` to `workflowsession`.
@@ -330,5 +363,19 @@ This task does not:
       retries, reconciliation, compensation, and Workflow-scoped Agent loops.
       These are execution-domain facts, not duplicate normal Session behavior.
 - [x] Kept Workflow message, Tool-result, invocation-default, invocation-budget,
-  and immutable App-context input snapshots. These are WorkItem replay facts,
-  not BaseSession conversation or App lifecycle ownership.
+      and immutable App-context input snapshots. These are WorkItem replay facts,
+      not BaseSession conversation or App lifecycle ownership.
+- [x] Removed the residual WorkflowSession normal conversation interpreter and
+      its normal agent-loop entry path. BaseSession is now the only normal
+      conversation and normal Turn owner.
+- [x] Removed orphaned WorkflowSession user-message Skill-template and
+      instruction-preview contracts. BaseSession owns these normal frontend
+      operations.
+- [x] Changed the Workflow runtime composite to embed a BaseSession snapshot
+      and persist only explicitly scoped Workflow extension facts.
+- [x] Renamed Workflow extension revision, update timestamp, event sequence,
+      and command ledger fields so they cannot be confused with BaseSession
+      aggregate facts.
+- [x] Removed Workflow Session deletion sinks, Workflow tombstones, and
+      tombstone recovery. BaseSession is the sole Session deletion authority.
+- [x] Reused `basesession.CommandFingerprint` for Workflow command records.

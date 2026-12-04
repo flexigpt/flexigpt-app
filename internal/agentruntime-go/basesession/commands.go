@@ -2099,7 +2099,7 @@ func (r *Runtime) beginCommandLocked(
 		return CommandReceipt{}, false, "", errors.New("command ID is required")
 	}
 
-	fingerprint, err = commandFingerprint(payload)
+	fingerprint, err = CommandFingerprint(payload)
 	if err != nil {
 		return CommandReceipt{}, false, "", err
 	}
@@ -2180,7 +2180,9 @@ func preparationFailureDetails(cause error) *OperationPreparationFailureDetails 
 	}
 }
 
-func commandFingerprint(value any) (string, error) {
+// CommandFingerprint creates the durable command identity digest shared by
+// BaseSession and WorkflowSession command ledgers.
+func CommandFingerprint(value any) (string, error) {
 	raw, err := jsonutil.MarshalCanonicalObject(value, maximumCommandFingerprintBytes)
 	if err != nil {
 		return "", fmt.Errorf("canonicalize command payload: %w", err)

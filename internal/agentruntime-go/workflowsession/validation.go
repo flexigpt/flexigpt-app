@@ -36,13 +36,23 @@ func validateID(subject, value string) error {
 }
 
 func (s Session) Validate() error {
-	if err := validateID("session id", string(s.ID)); err != nil {
+	if err := s.Session.Validate(); err != nil {
 		return err
 	}
-	if s.Revision == 0 || s.CreatedAt.IsZero() || s.UpdatedAt.IsZero() {
-		return errors.New("session revision and timestamps are required")
+	if s.Revision == 0 ||
+		s.CreatedAt.IsZero() ||
+		s.UpdatedAt.IsZero() {
+		return errors.New("base session revision and timestamps are required")
 	}
-	if err := basesession.ValidateInvocationDefaults(s.Defaults); err != nil {
+	if s.WorkflowRevision < s.Revision {
+		return errors.New("workflow revision precedes the canonical base revision")
+	}
+	if s.WorkflowUpdatedAt.IsZero() {
+		return errors.New("workflow update timestamp is required")
+	}
+	if err := basesession.ValidateInvocationDefaults(
+		s.InvocationDefaults,
+	); err != nil {
 		return err
 	}
 
@@ -120,16 +130,16 @@ func (s Session) Validate() error {
 		}
 	}
 
-	commands := make(map[basesession.CommandID]struct{}, len(s.Commands))
-	for _, command := range s.Commands {
+	commands := make(map[basesession.CommandID]struct{}, len(s.WorkflowCommands))
+	for _, command := range s.WorkflowCommands {
 		if err := validateID("command id", string(command.ID)); err != nil {
 			return err
 		}
 		if command.Fingerprint == "" || command.RecordedAt.IsZero() {
-			return errors.New("invalid durable command record")
+			return errors.New("invalid durable workflow command record")
 		}
 		if _, duplicate := commands[command.ID]; duplicate {
-			return fmt.Errorf("duplicate command record %q", command.ID)
+			return fmt.Errorf("duplicate workflow command record %q", command.ID)
 		}
 		commands[command.ID] = struct{}{}
 	}

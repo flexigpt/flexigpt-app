@@ -143,14 +143,19 @@ func sessionListItemForDocument(
 	if workflow == nil {
 		return item
 	}
+
+	if workflow.WorkflowRevision > item.Revision {
+		item.Revision = workflow.WorkflowRevision
+	}
+	if workflow.WorkflowUpdatedAt.After(item.UpdatedAt) {
+		item.UpdatedAt = workflow.WorkflowUpdatedAt
+	}
+
 	activeExecutions := make([]workflowsessionRuntime.ExecutionID, 0, len(workflow.Executions))
 	for _, execution := range workflow.Executions {
 		if !execution.State.Terminal() {
 			activeExecutions = append(activeExecutions, execution.ID)
 		}
-	}
-	if item.ID == "" {
-		item.Revision = workflow.Revision
 	}
 	item.ExecutionCount = len(workflow.Executions)
 	item.ActiveExecutionIDs = activeExecutions
@@ -430,6 +435,11 @@ func validateStoreDocument(doc sessionDocument) error {
 		}
 		if err := validateBaseSession(*doc.Base, doc.SessionID); err != nil {
 			return err
+		}
+		if doc.Workflow != nil {
+			if err := doc.Workflow.Validate(*doc.Base); err != nil {
+				return fmt.Errorf("%w: %w", ErrInvalidDocument, err)
+			}
 		}
 
 	case sessionDocumentKindDeleted:

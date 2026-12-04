@@ -13,13 +13,11 @@ import (
 )
 
 const (
-	BuiltinConversationInterpreterID  = "builtin.conversation"
 	BuiltinAgentLoopInterpreterID     = "builtin.agent-loop"
 	BuiltinSingleModelInterpreterID   = "builtin.single-model"
 	BuiltinRetryBoundaryInterpreterID = "builtin.retry-boundary"
 	BuiltinInterpreterVersion         = uint32(1)
 
-	conversationFramePathPrefix = "conversation/"
 	agentLoopToolPathPrefix     = "tools/"
 	agentLoopSkillWorkPrefix    = "skill-lifecycle:"
 	agentLoopLLMPathFormat      = "llm/%d"
@@ -44,20 +42,10 @@ const (
 )
 
 type (
-	conversationProgramPayload struct {
-		Defaults basesession.InvocationDefaults `json:"defaults"`
-	}
-	conversationQueuedActivity struct {
+	agentLoopQueuedActivity struct {
 		ID                 ActivityID                      `json:"id"`
 		InvocationDefaults *basesession.InvocationDefaults `json:"invocationDefaults,omitempty"`
 		InvocationBudget   *ExecutionBudget                `json:"invocationBudget,omitempty"`
-	}
-	conversationProgramState struct {
-		// QueuedActivityIDs preserves recovery compatibility for documents
-		// created before immutable message invocation facts existed.
-		QueuedActivityIDs []ActivityID                 `json:"queuedActivityIDs,omitempty"`
-		QueuedActivities  []conversationQueuedActivity `json:"queuedActivities,omitempty"`
-		ActiveFrameID     ProgramFrameID               `json:"activeFrameID,omitempty"`
 	}
 )
 
@@ -76,7 +64,7 @@ type agentLoopProgramState struct {
 	LastLLMWorkItemID         WorkItemID                      `json:"lastLLMWorkItemID,omitempty"`
 	PendingToolIDs            []WorkItemID                    `json:"pendingToolIDs,omitempty"`
 	QueuedActivityIDs         []ActivityID                    `json:"queuedActivityIDs,omitempty"`
-	QueuedActivities          []conversationQueuedActivity    `json:"queuedActivities,omitempty"`
+	QueuedActivities          []agentLoopQueuedActivity       `json:"queuedActivities,omitempty"`
 	InvocationDefaults        *basesession.InvocationDefaults `json:"invocationDefaults,omitempty"`
 	InvocationBudget          *ExecutionBudget                `json:"invocationBudget,omitempty"`
 	Round                     int                             `json:"round"`
@@ -100,74 +88,10 @@ type singleModelProgramState struct {
 
 func NewBuiltinInterpreters() []ProgramInterpreter {
 	return []ProgramInterpreter{
-		conversationInterpreter{},
 		agentLoopInterpreter{},
 		singleModelInterpreter{},
 		retryBoundaryInterpreter{},
 	}
-}
-
-func NewConversationProgram(defaults basesession.InvocationDefaults) (ProgramSnapshot, error) {
-	return programSnapshot(BuiltinConversationInterpreterID, conversationProgramPayload{Defaults: defaults})
-}
-
-func NewAgentLoopProgram(
-	defaults basesession.InvocationDefaults,
-	input ActivityID,
-) (ProgramSnapshot, error) {
-	return newAgentLoopProgram(defaults, input, false, nil)
-}
-
-// NewAgentLoopInvocationProgram creates an Agent-loop ProgramFrame with an
-// immutable explicit message boundary. It is reusable by any orchestrator
-// that must not inherit ambient Session history.
-func NewAgentLoopInvocationProgram(
-	defaults basesession.InvocationDefaults,
-	input ActivityID,
-	history []ActivityID,
-) (ProgramSnapshot, error) {
-	return newAgentLoopWorkflowInvocationProgram(
-		defaults,
-		input,
-		history,
-		nil,
-	)
-}
-
-func NewAgentLoopWorkflowInvocationProgram(
-	defaults basesession.InvocationDefaults,
-	input ActivityID,
-	history []ActivityID,
-	providerTools []ProviderManagedToolChoice,
-	prepared ...*PreparedContributionPlan,
-) (ProgramSnapshot, error) {
-	return newAgentLoopWorkflowInvocationProgram(
-		defaults,
-		input,
-		history,
-		providerTools,
-		prepared...,
-	)
-}
-
-func newAgentLoopProgram(
-	defaults basesession.InvocationDefaults,
-	input ActivityID,
-	isolated bool,
-	history []ActivityID,
-) (ProgramSnapshot, error) {
-	if input == "" {
-		return ProgramSnapshot{}, errors.New(errAgentLoopInputRequired)
-	}
-	return programSnapshot(
-		BuiltinAgentLoopInterpreterID,
-		agentLoopProgramPayload{
-			Defaults:           defaults,
-			InputActivityID:    input,
-			IsolatedInput:      isolated,
-			HistoryActivityIDs: append([]ActivityID(nil), history...),
-		},
-	)
 }
 
 func newAgentLoopWorkflowInvocationProgram(
@@ -292,115 +216,6 @@ func ProgramInterpreterKey(id string, version uint32) string {
 	return strings.TrimSpace(id) + "@" + strconv.FormatUint(uint64(version), 10)
 }
 
-type conversationInterpreter struct{}
-
-func (conversationInterpreter) ID() string      { return BuiltinConversationInterpreterID }
-func (conversationInterpreter) Version() uint32 { return BuiltinInterpreterVersion }
-func (conversationInterpreter) ValidateSnapshot(snapshot ProgramSnapshot) error {
-	if snapshot.InterpreterID != BuiltinConversationInterpreterID ||
-		snapshot.InterpreterVersion != BuiltinInterpreterVersion {
-		return errors.New(errUnsupportedConvProgram)
-	}
-	var value conversationProgramPayload
-	return jsonutil.DecodeCanonicalInto(snapshot.Payload, &value)
-}
-
-func (conversationInterpreter) ValidateState(state ProgramState) error {
-	if state.Type != BuiltinConversationInterpreterID || state.Version != BuiltinInterpreterVersion {
-		return errors.New(errUnsupportedConvState)
-	}
-	var value conversationProgramState
-	return jsonutil.DecodeCanonicalInto(state.Data, &value)
-}
-
-func (conversationInterpreter) InitialState(ProgramSnapshot, time.Time) (ProgramState, error) {
-	return encodeConversationState(conversationProgramState{}), nil
-}
-
-func (conversationInterpreter) Advance(frame ProgramFrame, _ Execution, event ProgramEvent) (ProgramTransition, error) {
-	var payload conversationProgramPayload
-	if err := jsonutil.DecodeCanonicalInto(frame.Program.Payload, &payload); err != nil {
-		return ProgramTransition{}, err
-	}
-	var state conversationProgramState
-	if err := jsonutil.DecodeCanonicalInto(frame.State.Data, &state); err != nil {
-		return ProgramTransition{}, err
-	}
-	switch event.Kind {
-	case ProgramEventActivity:
-		defaults := cloneWorkflowInvocationDefaults(
-			event.InvocationDefaults,
-		)
-		if event.ActivityID != "" {
-			state.QueuedActivities = append(
-				state.QueuedActivities,
-				conversationQueuedActivity{
-					ID:                 event.ActivityID,
-					InvocationDefaults: defaults,
-					InvocationBudget:   cloneBudget(event.InvocationBudget),
-				},
-			)
-		}
-	case ProgramEventChildSettled:
-		if event.ChildFrameID == state.ActiveFrameID {
-			state.ActiveFrameID = ""
-		}
-	case ProgramEventStarted, ProgramEventWorkSettled, ProgramEventContinue:
-		// No state change; continue to queue handling below.
-	case ProgramEventCancelled:
-		status := ProgramFrameStateCancelled
-		return ProgramTransition{State: encodeConversationState(state), Status: &status}, nil
-	default:
-	}
-
-	// A durable Fork records child intent before child materialization. More
-	// user activities can arrive during that boundary, but the conversation
-	// must queue them until the current fork has produced its active child.
-	if frame.Fork != nil {
-		return ProgramTransition{State: encodeConversationState(state)}, nil
-	}
-	if len(state.QueuedActivities) == 0 &&
-		len(state.QueuedActivityIDs) != 0 {
-		for _, id := range state.QueuedActivityIDs {
-			state.QueuedActivities = append(
-				state.QueuedActivities,
-				conversationQueuedActivity{ID: id},
-			)
-		}
-		state.QueuedActivityIDs = nil
-	}
-	if state.ActiveFrameID != "" || len(state.QueuedActivities) == 0 {
-		return ProgramTransition{State: encodeConversationState(state)}, nil
-	}
-	queued := state.QueuedActivities[0]
-	state.QueuedActivities = state.QueuedActivities[1:]
-
-	defaults := jsonutil.CloneJSONInValue(payload.Defaults)
-	if queued.InvocationDefaults != nil {
-		defaults = jsonutil.CloneJSONInValue(*queued.InvocationDefaults)
-	}
-	program, err := NewAgentLoopProgram(defaults, queued.ID)
-	if err != nil {
-		return ProgramTransition{}, err
-	}
-	return ProgramTransition{
-		State: encodeConversationState(state),
-		Frames: []ProgramFrameIntent{{
-			Path:    conversationFramePathPrefix + string(queued.ID),
-			Program: program,
-			Budget:  cloneBudget(queued.InvocationBudget),
-		}},
-	}, nil
-}
-
-func encodeConversationState(value conversationProgramState) ProgramState {
-	return ProgramState{
-		Type:    BuiltinConversationInterpreterID,
-		Version: BuiltinInterpreterVersion,
-		Data:    jsonutil.MustCanonicalValue(value),
-	}
-}
-
 type agentLoopInterpreter struct{}
 
 func (agentLoopInterpreter) ID() string      { return BuiltinAgentLoopInterpreterID }
@@ -460,7 +275,7 @@ func (agentLoopInterpreter) Advance(
 		for _, activityID := range state.QueuedActivityIDs {
 			state.QueuedActivities = append(
 				state.QueuedActivities,
-				conversationQueuedActivity{ID: activityID},
+				agentLoopQueuedActivity{ID: activityID},
 			)
 		}
 		state.QueuedActivityIDs = nil
@@ -473,7 +288,7 @@ func (agentLoopInterpreter) Advance(
 		}
 		state.QueuedActivities = append(
 			state.QueuedActivities,
-			conversationQueuedActivity{
+			agentLoopQueuedActivity{
 				ID: event.ActivityID,
 				InvocationDefaults: cloneWorkflowInvocationDefaults(
 					event.InvocationDefaults,

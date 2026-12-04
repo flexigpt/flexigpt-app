@@ -26,20 +26,27 @@ type (
 )
 
 // Session is a process-local composite view. Store persists BaseSession once
-// and Workflow State once. This view is never a second Session document.
+// and Workflow State once. The embedded BaseSession is an immutable runtime
+// view supplied by canonical-document synchronization. Workflow runtime must
+// not mutate normal Session, conversation, Turn, or App facts through it.
 type Session struct {
-	ID                    basesession.SessionID          `json:"id"`
-	Revision              basesession.Revision           `json:"revision"`
-	Title                 string                         `json:"title,omitempty"`
-	CreatedAt             time.Time                      `json:"createdAt"`
-	UpdatedAt             time.Time                      `json:"updatedAt"`
-	Defaults              basesession.InvocationDefaults `json:"-"`
-	Timeline              []Activity                     `json:"timeline"`
-	Executions            []Execution                    `json:"executions"`
-	ConversationOwnership []ConversationOwnershipState   `json:"conversationOwnership,omitempty"`
-	Triggers              []TriggerRegistration          `json:"triggers,omitempty"`
-	EventSequence         uint64                         `json:"eventSequence"`
-	Commands              []CommandRecord                `json:"commands,omitempty"`
+	basesession.Session `json:"base"`
+
+	// InvocationDefaults is a read-only projection of BaseSession defaults
+	// used to prepare Workflow-scoped LLM WorkItems.
+	InvocationDefaults basesession.InvocationDefaults `json:"invocationDefaults"`
+
+	// WorkflowRevision, WorkflowUpdatedAt, WorkflowEventSequence, and
+	// WorkflowCommands are extension-scoped facts. They do not replace or
+	// duplicate BaseSession revision, events, or normal command records.
+	WorkflowRevision      basesession.Revision         `json:"workflowRevision"`
+	WorkflowUpdatedAt     time.Time                    `json:"workflowUpdatedAt"`
+	Timeline              []Activity                   `json:"timeline"`
+	Executions            []Execution                  `json:"executions"`
+	ConversationOwnership []ConversationOwnershipState `json:"conversationOwnership,omitempty"`
+	Triggers              []TriggerRegistration        `json:"triggers,omitempty"`
+	WorkflowEventSequence uint64                       `json:"workflowEventSequence"`
+	WorkflowCommands      []CommandRecord              `json:"workflowCommands,omitempty"`
 }
 
 type ActivityKind string
@@ -1396,34 +1403,6 @@ type WorkBinder interface {
 	ResolveWait(ctx context.Context, req WaitResolutionRequest) (WaitResolutionResult, error)
 }
 
-type UserMessageSkillTemplatePreparer interface {
-	PrepareUserMessageSkillTemplate(
-		ctx context.Context,
-		request UserMessageSkillTemplatePreparationRequest,
-	) (UserMessageSkillTemplateResult, error)
-}
-
-type InstructionSkillPreviewer interface {
-	PreviewInstructionSkill(
-		ctx context.Context,
-		request InstructionSkillPreviewRequest,
-	) (InstructionSkillPreviewResult, error)
-}
-
-type ExecutionBindingCloser interface {
-	CloseExecutionBinding(ctx context.Context, executionID ExecutionID) error
-}
-
-// ProgramFrameBindingCloser releases process-private resources whose owner is
-// one ProgramFrame inside a still-live long-running Execution.
-type ProgramFrameBindingCloser interface {
-	CloseProgramFrameBinding(
-		ctx context.Context,
-		executionID ExecutionID,
-		frameID ProgramFrameID,
-	) error
-}
-
 // CompleteConversationHandoffCommand completes one active handoff Agent frame
 // successfully. It is distinct from cancellation and therefore permits the
 // persisted restore or retain ownership policy to settle normally.
@@ -1462,33 +1441,8 @@ type CheckpointCommitStatus interface {
 	CheckpointCommitted() bool
 }
 
-type SessionDeletionSink interface {
-	HandleSessionDeleted(ctx context.Context, sessionID basesession.SessionID) error
-}
-
-// SessionTombstoneDeletionSink preserves deletion-command idempotency with
-// the durable deletion barrier. It is optional for compatibility with older
-// checkpoint sinks.
-type SessionTombstoneDeletionSink interface {
-	HandleSessionTombstone(
-		ctx context.Context,
-		tombstone SessionTombstone,
-	) error
-}
-
-type SessionTombstoneRestorer interface {
-	RestoreSessionTombstone(
-		ctx context.Context,
-		tombstone SessionTombstone,
-	) error
-}
-
 type RuntimeRestorer interface {
 	RestoreSession(ctx context.Context, session Session) error
-}
-
-type RetiredSessionRestorer interface {
-	RestoreRetiredSession(ctx context.Context, sessionID basesession.SessionID) error
 }
 
 type RecoverySource interface {
@@ -1531,15 +1485,6 @@ type CommandRecord struct {
 	RecordedAt  time.Time             `json:"recordedAt"`
 }
 
-// SessionTombstone is the durable deletion barrier retained after a Session
-// document is deleted. Commands are retained so an accepted deletion command
-// remains idempotent across Runtime restart.
-type SessionTombstone struct {
-	SessionID basesession.SessionID `json:"sessionID"`
-	DeletedAt time.Time             `json:"deletedAt"`
-	Commands  []CommandRecord       `json:"commands,omitempty"`
-}
-
 type CommandReceipt struct {
 	CommandID         basesession.CommandID       `json:"commandID"`
 	Accepted          bool                        `json:"accepted"`
@@ -1553,6 +1498,16 @@ type CommandReceipt struct {
 	WaitIDs           []basesession.WaitID        `json:"waitIDs,omitempty"`
 	AppInstanceIDs    []basesession.AppInstanceID `json:"appInstanceIDs,omitempty"`
 	Message           string                      `json:"message,omitempty"`
+}
+
+type ExecutionBindingCloser interface {
+	CloseExecutionBinding(ctx context.Context, executionID ExecutionID) error
+}
+
+// ProgramFrameBindingCloser releases process-private resources whose owner is
+// one ProgramFrame inside a still-live long-running Execution.
+type ProgramFrameBindingCloser interface {
+	CloseProgramFrameBinding(ctx context.Context, executionID ExecutionID, frameID ProgramFrameID) error
 }
 
 // WorkflowStartCommandIdentity is the caller-owned command identity for a

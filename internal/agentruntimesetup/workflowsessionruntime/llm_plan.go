@@ -69,7 +69,7 @@ func (b *Binder) prepareLLMPlan(
 		return llmExecutionPlan{}, errors.New("llm payload is missing")
 	}
 
-	defaults := jsonutil.CloneJSONInValue(request.Session.Defaults)
+	defaults := jsonutil.CloneJSONInValue(request.Session.InvocationDefaults)
 	if payload.InvocationDefaults != nil {
 		defaults = *payload.InvocationDefaults
 	}

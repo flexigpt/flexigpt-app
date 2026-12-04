@@ -88,7 +88,7 @@ func (e *V3Executor) Choices(
 	request workflowsessionRuntime.WorkDispatchRequest,
 ) ([]toolruntime.V3PreparedChoice, error) {
 	owner := v3SkillOwnerKey(request, nil)
-	defaults := request.Session.Defaults
+	defaults := request.Session.InvocationDefaults
 	if request.WorkItem.Input.LLM != nil &&
 		request.WorkItem.Input.LLM.InvocationDefaults != nil {
 		defaults = *request.WorkItem.Input.LLM.InvocationDefaults
@@ -128,46 +128,6 @@ func (e *V3Executor) Instruction(
 		document.SkillInsertInstructions,
 	)
 	return text, err
-}
-
-func (e *V3Executor) PrepareUserMessageTemplate(
-	ctx context.Context,
-	selection basesession.ArtifactSelection,
-	arguments map[string]string,
-) (workflowsessionRuntime.UserMessageSkillTemplateResult, error) {
-	pin, text, err := e.renderSelectedSkill(
-		ctx,
-		selection,
-		arguments,
-		document.SkillInsertUserMessage,
-	)
-	if err != nil {
-		return workflowsessionRuntime.UserMessageSkillTemplateResult{}, err
-	}
-	return workflowsessionRuntime.UserMessageSkillTemplateResult{
-		Skill: pin,
-		Text:  text,
-	}, nil
-}
-
-func (e *V3Executor) PreviewInstruction(
-	ctx context.Context,
-	selection basesession.ArtifactSelection,
-	arguments map[string]string,
-) (workflowsessionRuntime.InstructionSkillPreviewResult, error) {
-	pin, text, err := e.renderSelectedSkill(
-		ctx,
-		selection,
-		arguments,
-		document.SkillInsertInstructions,
-	)
-	if err != nil {
-		return workflowsessionRuntime.InstructionSkillPreviewResult{}, err
-	}
-	return workflowsessionRuntime.InstructionSkillPreviewResult{
-		Skill: pin,
-		Text:  text,
-	}, nil
 }
 
 // Bind verifies the Skill allow-list and active-skill selections before a
@@ -762,8 +722,8 @@ func v3SkillSelectionsForTool(
 				"generated skill tool has no immutable llm invocation origin",
 			)
 		}
-		return request.Session.Defaults.Skills,
-			request.Session.Defaults.ActiveSkills,
+		return request.Session.InvocationDefaults.Skills,
+			request.Session.InvocationDefaults.ActiveSkills,
 			nil
 	}
 	originPlan, originErr := workflowsessionRuntime.LLMOriginPlan(

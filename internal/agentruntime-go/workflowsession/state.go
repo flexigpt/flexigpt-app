@@ -3,6 +3,7 @@ package workflowsession
 import (
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
@@ -11,14 +12,16 @@ import (
 // State is the durable Workflow extension for one canonical BaseSession.
 // It intentionally contains no Session title, normal-session defaults,
 // normal conversation, attachment source references, or normal turn state.
+// Its revision, event sequence, and command ledger are Workflow-scoped.
 type State struct {
-	Revision              basesession.Revision         `json:"revision"`
+	WorkflowRevision      basesession.Revision         `json:"revision"`
+	WorkflowUpdatedAt     time.Time                    `json:"updatedAt,omitzero"`
 	Activities            []Activity                   `json:"activities,omitempty"`
 	Executions            []Execution                  `json:"executions,omitempty"`
 	ConversationOwnership []ConversationOwnershipState `json:"conversationOwnership,omitempty"`
 	Triggers              []TriggerRegistration        `json:"triggers,omitempty"`
-	EventSequence         uint64                       `json:"eventSequence"`
-	Commands              []CommandRecord              `json:"commands,omitempty"`
+	WorkflowEventSequence uint64                       `json:"eventSequence"`
+	WorkflowCommands      []CommandRecord              `json:"commands,omitempty"`
 }
 
 func CloneState(value State) State {
@@ -30,13 +33,14 @@ func CloneState(value State) State {
 // normal-session document.
 func StateFromSession(value Session) State {
 	return CloneState(State{
-		Revision:              value.Revision,
+		WorkflowRevision:      value.WorkflowRevision,
+		WorkflowUpdatedAt:     value.WorkflowUpdatedAt,
 		Activities:            value.Timeline,
 		Executions:            value.Executions,
 		ConversationOwnership: value.ConversationOwnership,
 		Triggers:              value.Triggers,
-		EventSequence:         value.EventSequence,
-		Commands:              value.Commands,
+		WorkflowEventSequence: value.WorkflowEventSequence,
+		WorkflowCommands:      value.WorkflowCommands,
 	})
 }
 
@@ -50,35 +54,36 @@ func SessionFromBase(
 		return Session{}, errors.New("workflow session requires canonical base state")
 	}
 
+	base = basesession.CloneSession(base)
 	state := CloneState(workflow)
-	if state.Revision == 0 {
-		state.Revision = base.Revision
+	if state.WorkflowRevision < base.Revision {
+		state.WorkflowRevision = base.Revision
 	}
-	revision := max(state.Revision, base.Revision)
+	if state.WorkflowUpdatedAt.IsZero() ||
+		state.WorkflowUpdatedAt.Before(base.UpdatedAt) {
+		state.WorkflowUpdatedAt = base.UpdatedAt
+	}
 
-	value := Session{
-		ID:                    base.ID,
-		Revision:              revision,
-		Title:                 base.Title,
-		CreatedAt:             base.CreatedAt,
-		UpdatedAt:             base.UpdatedAt,
-		Defaults:              basesession.InvocationDefaultsFromConfiguration(base.Defaults),
+	return Session{
+		Session:               base,
+		InvocationDefaults:    basesession.InvocationDefaultsFromConfiguration(base.Defaults),
+		WorkflowRevision:      state.WorkflowRevision,
+		WorkflowUpdatedAt:     state.WorkflowUpdatedAt,
 		Timeline:              state.Activities,
 		Executions:            state.Executions,
 		ConversationOwnership: state.ConversationOwnership,
 		Triggers:              state.Triggers,
-		EventSequence:         state.EventSequence,
-		Commands:              state.Commands,
-	}
-	if value.EventSequence < base.EventSequence {
-		value.EventSequence = base.EventSequence
-	}
-	return value, nil
+		WorkflowEventSequence: state.WorkflowEventSequence,
+		WorkflowCommands:      state.WorkflowCommands,
+	}, nil
 }
 
 func (s State) Validate(base basesession.Session) error {
-	_, err := SessionFromBase(base, s)
-	return err
+	value, err := SessionFromBase(base, s)
+	if err != nil {
+		return err
+	}
+	return value.Validate()
 }
 
 func RequireBaseSessionState(value *basesession.Session) error {

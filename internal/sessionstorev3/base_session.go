@@ -302,7 +302,6 @@ func (p *BasePersistence) HandleBaseSessionTombstone(
 
 	deletedAt := tombstone.DeletedAt.UTC()
 	baseCommands := cloneBaseTombstoneCommands(tombstone.Commands)
-	var workflowCommands []workflowsessionRuntime.CommandRecord
 	if found && current.Kind == sessionDocumentKindDeleted {
 		if current.DeletedAt != nil && !current.DeletedAt.IsZero() {
 			deletedAt = current.DeletedAt.UTC()
@@ -314,7 +313,6 @@ func (p *BasePersistence) HandleBaseSessionTombstone(
 		if err != nil {
 			return err
 		}
-		workflowCommands = jsonutil.CloneJSONInValue(current.Commands)
 	}
 
 	document := sessionDocument{
@@ -323,7 +321,6 @@ func (p *BasePersistence) HandleBaseSessionTombstone(
 		SessionID:     tombstone.SessionID,
 		DeletedAt:     &deletedAt,
 		BaseCommands:  baseCommands,
-		Commands:      workflowCommands,
 	}
 	if err := store.writeRawDocument(document.SessionID, document); err != nil {
 		return err

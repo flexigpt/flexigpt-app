@@ -2,8 +2,6 @@ package workflowsession
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
@@ -18,9 +16,8 @@ import (
 )
 
 const (
-	maximumCommandFingerprintBytes = 32 << 20
-	frameReceiptSystem             = "session-v3-frame"
-	errCommandIDRequired           = "command id is required"
+	frameReceiptSystem   = "session-v3-frame"
+	errCommandIDRequired = "command id is required"
 )
 
 type RuntimeDependencies struct {
@@ -37,7 +34,7 @@ type Runtime struct {
 	mu                      sync.RWMutex
 	deps                    RuntimeDependencies
 	sessions                map[basesession.SessionID]*Session
-	retired                 map[basesession.SessionID]SessionTombstone
+	retired                 map[basesession.SessionID]struct{}
 	interpreters            map[string]ProgramInterpreter
 	privateBindings         map[WorkItemID]BoundWork
 	privateWaits            map[basesession.WaitID]any
@@ -78,7 +75,7 @@ func NewRuntime(dependencies RuntimeDependencies) (*Runtime, error) {
 	r := &Runtime{
 		deps:                    dependencies,
 		sessions:                map[basesession.SessionID]*Session{},
-		retired:                 map[basesession.SessionID]SessionTombstone{},
+		retired:                 map[basesession.SessionID]struct{}{},
 		interpreters:            map[string]ProgramInterpreter{},
 		privateBindings:         map[WorkItemID]BoundWork{},
 		privateWaits:            map[basesession.WaitID]any{},
@@ -357,7 +354,7 @@ func (r *Runtime) StartWorkflow(ctx context.Context, command StartWorkflowComman
 		Accepted:          true,
 		SessionID:         session.ID,
 		ExecutionID:       active.ID,
-		SessionRevision:   session.Revision,
+		SessionRevision:   workflowSessionRevision(session),
 		ExecutionRevision: active.Revision,
 	}
 	r.rememberCommandLocked(session, command.Meta, command, receipt)
@@ -419,7 +416,7 @@ func (r *Runtime) RegisterWorkflowTriggers(
 				CommandID:       command.Meta.ID,
 				Accepted:        true,
 				SessionID:       session.ID,
-				SessionRevision: session.Revision,
+				SessionRevision: workflowSessionRevision(session),
 			}, nil
 		},
 	)
@@ -491,7 +488,7 @@ func (r *Runtime) SetTriggerRegistrationState(
 				CommandID:       command.Meta.ID,
 				Accepted:        true,
 				SessionID:       session.ID,
-				SessionRevision: session.Revision,
+				SessionRevision: workflowSessionRevision(session),
 			}, nil
 		},
 	)
@@ -638,7 +635,7 @@ func (r *Runtime) SignalExecution(ctx context.Context, command SignalExecutionCo
 				Accepted:          true,
 				SessionID:         session.ID,
 				ExecutionID:       execution.ID,
-				SessionRevision:   session.Revision,
+				SessionRevision:   workflowSessionRevision(session),
 				ExecutionRevision: execution.Revision,
 			}, nil
 		},
@@ -683,7 +680,7 @@ func (r *Runtime) ExecuteWorkItems(ctx context.Context, command ExecuteWorkItems
 				Accepted:          true,
 				SessionID:         session.ID,
 				ExecutionID:       execution.ID,
-				SessionRevision:   session.Revision,
+				SessionRevision:   workflowSessionRevision(session),
 				ExecutionRevision: execution.Revision,
 				WorkItemIDs:       append([]WorkItemID(nil), command.WorkItemIDs...),
 			}, nil
@@ -714,7 +711,7 @@ func (r *Runtime) ContinueExecution(ctx context.Context, command ContinueExecuti
 				Accepted:          true,
 				SessionID:         session.ID,
 				ExecutionID:       execution.ID,
-				SessionRevision:   session.Revision,
+				SessionRevision:   workflowSessionRevision(session),
 				ExecutionRevision: execution.Revision,
 			}, nil
 		},
@@ -752,7 +749,7 @@ func (r *Runtime) CompleteConversationHandoff(
 					Accepted:          true,
 					SessionID:         session.ID,
 					ExecutionID:       execution.ID,
-					SessionRevision:   session.Revision,
+					SessionRevision:   workflowSessionRevision(session),
 					ExecutionRevision: execution.Revision,
 				}, nil
 			}
@@ -857,7 +854,7 @@ func (r *Runtime) CancelExecution(ctx context.Context, command CancelExecutionCo
 				Accepted:          true,
 				SessionID:         session.ID,
 				ExecutionID:       execution.ID,
-				SessionRevision:   session.Revision,
+				SessionRevision:   workflowSessionRevision(session),
 				ExecutionRevision: execution.Revision,
 			}, nil
 		},
@@ -905,18 +902,6 @@ func (r *Runtime) FindCommandReceipt(
 		return r.commandReceiptLocked(session, meta, payload)
 	}
 
-	tombstone, found := r.retired[sessionID]
-	if !found {
-		return nil, false, ErrSessionNotFound
-	}
-	receipt, accepted, err := commandReceiptFromRecords(
-		tombstone.Commands,
-		meta,
-		payload,
-	)
-	if err != nil || accepted {
-		return receipt, accepted, err
-	}
 	return nil, false, ErrSessionNotFound
 }
 
@@ -995,7 +980,7 @@ func (r *Runtime) setPaused(
 				Accepted:          true,
 				SessionID:         session.ID,
 				ExecutionID:       execution.ID,
-				SessionRevision:   session.Revision,
+				SessionRevision:   workflowSessionRevision(session),
 				ExecutionRevision: execution.Revision,
 			}, nil
 		},
@@ -1095,7 +1080,7 @@ func (r *Runtime) changeExecution(
 	}
 	receipt.SessionID = session.ID
 	receipt.ExecutionID = execution.ID
-	receipt.SessionRevision = session.Revision
+	receipt.SessionRevision = workflowSessionRevision(session)
 	receipt.ExecutionRevision = execution.Revision
 	r.rememberCommandLocked(session, meta, payload, *receipt)
 	if err := r.persistLocked(ctx, checkpointReasonExecutionChanged, session); err != nil {
@@ -3067,12 +3052,6 @@ func (r *Runtime) frameOutcomeLocked(execution *Execution) *ExecutionOutcome {
 			continue
 		}
 
-		// A conversation frame is intentionally long-lived. It waits for the
-		// next user Activity after every completed child Agent loop.
-		if frame.Program.InterpreterID == BuiltinConversationInterpreterID {
-			return nil
-		}
-
 		rootCount++
 		if !frame.Status.Terminal() {
 			allTerminal = false
@@ -3220,9 +3199,10 @@ func (r *Runtime) persistLocked(ctx context.Context, reason CheckpointReason, se
 	}()
 
 	// Build and validate a durable candidate first. A failed checkpoint must
-	// not mutate the live sequence, otherwise a retry would publish a gap.
+	// not mutate the workflow event sequence, otherwise a retry publishes a
+	// gap in the workflow event stream.
 	snapshot := jsonutil.CloneJSONInValue(*session)
-	snapshot.EventSequence++
+	snapshot.WorkflowEventSequence++
 
 	if err := snapshot.Validate(); err != nil {
 		return err
@@ -3255,10 +3235,10 @@ func (r *Runtime) persistLocked(ctx context.Context, reason CheckpointReason, se
 		if errors.As(checkpointErr, &committed) &&
 			committed != nil &&
 			committed.CheckpointCommitted() {
-			session.EventSequence = snapshot.EventSequence
+			session.WorkflowEventSequence = snapshot.WorkflowEventSequence
 		}
 	} else {
-		session.EventSequence = snapshot.EventSequence
+		session.WorkflowEventSequence = snapshot.WorkflowEventSequence
 	}
 
 	// A prior failed checkpoint must not suppress ready-work selection after
@@ -3287,7 +3267,7 @@ func (r *Runtime) publishLocked(ctx context.Context, session *Session, execution
 	event := RuntimeEvent{
 		SessionID:   session.ID,
 		ExecutionID: executionID,
-		Sequence:    session.EventSequence,
+		Sequence:    session.WorkflowEventSequence,
 		Kind:        kind,
 		At:          r.now(),
 	}
@@ -3297,14 +3277,14 @@ func (r *Runtime) publishLocked(ctx context.Context, session *Session, execution
 }
 
 func (r *Runtime) touchSessionLocked(session *Session) {
-	session.Revision++
-	session.UpdatedAt = r.now()
+	session.WorkflowRevision = workflowSessionRevision(session) + 1
+	session.WorkflowUpdatedAt = r.now()
 }
 
 func (r *Runtime) touchExecutionLocked(session *Session, execution *Execution) {
 	r.touchSessionLocked(session)
 	execution.Revision++
-	execution.UpdatedAt = session.UpdatedAt
+	execution.UpdatedAt = session.WorkflowUpdatedAt
 }
 func (r *Runtime) now() time.Time { return r.deps.Now().UTC() }
 func (r *Runtime) newID() string  { return r.deps.NewID() }
@@ -3315,7 +3295,7 @@ func (r *Runtime) commandReceiptLocked(session *Session, meta CommandMeta, paylo
 	if session == nil {
 		return nil, false, errors.New("session is unavailable")
 	}
-	return commandReceiptFromRecords(session.Commands, meta, payload)
+	return commandReceiptFromRecords(session.WorkflowCommands, meta, payload)
 }
 
 func commandReceiptFromRecords(
@@ -3326,7 +3306,9 @@ func commandReceiptFromRecords(
 	if meta.ID == "" {
 		return nil, false, errors.New(errCommandIDRequired)
 	}
-	fingerprint, err := fingerprintCommand(commandFingerprintPayload(payload))
+	fingerprint, err := basesession.CommandFingerprint(
+		commandFingerprintPayload(payload),
+	)
 	if err != nil {
 		return nil, false, err
 	}
@@ -3345,14 +3327,14 @@ func commandReceiptFromRecords(
 }
 
 func (r *Runtime) rememberCommandLocked(session *Session, meta CommandMeta, payload any, receipt CommandReceipt) {
-	fingerprint, err := fingerprintCommand(
+	fingerprint, err := basesession.CommandFingerprint(
 		commandFingerprintPayload(payload),
 	)
 	if err != nil {
 		panic(err)
 	}
-	session.Commands = append(
-		session.Commands,
+	session.WorkflowCommands = append(
+		session.WorkflowCommands,
 		CommandRecord{ID: meta.ID, Fingerprint: fingerprint, Receipt: receipt, RecordedAt: r.now()},
 	)
 }
@@ -3361,7 +3343,7 @@ func (r *Runtime) rejectLocked(session *Session, meta CommandMeta, payload any, 
 	receipt := CommandReceipt{
 		CommandID:       meta.ID,
 		SessionID:       session.ID,
-		SessionRevision: session.Revision,
+		SessionRevision: workflowSessionRevision(session),
 		Message:         message,
 	}
 	r.rememberCommandLocked(session, meta, payload, receipt)
@@ -3382,27 +3364,24 @@ func commandFingerprintPayload(value any) any {
 	return value
 }
 
-func fingerprintCommand(value any) (string, error) {
-	raw, err := jsonutil.MarshalCanonicalObject(
-		value,
-		maximumCommandFingerprintBytes,
-	)
-	if err != nil {
-		return "", err
-	}
-	sum := sha256.Sum256(append(fmt.Appendf(nil, "%T\x00", value), raw...))
-	return hex.EncodeToString(sum[:]), nil
-}
-
 func expectedSessionRevision(session *Session, meta CommandMeta) string {
-	if meta.ExpectedSessionRevision == nil || *meta.ExpectedSessionRevision == session.Revision {
+	current := workflowSessionRevision(session)
+	if meta.ExpectedSessionRevision == nil ||
+		*meta.ExpectedSessionRevision == current {
 		return ""
 	}
 	return fmt.Sprintf(
 		"session revision mismatch: expected %d, current %d",
 		*meta.ExpectedSessionRevision,
-		session.Revision,
+		current,
 	)
+}
+
+func workflowSessionRevision(session *Session) basesession.Revision {
+	if session == nil {
+		return 0
+	}
+	return max(session.Revision, session.WorkflowRevision)
 }
 
 func expectedExecutionRevision(session *Session, execution *Execution, meta CommandMeta) string {
@@ -3620,41 +3599,6 @@ func (r runtimeRestorer) RestoreSession(ctx context.Context, value Session) erro
 		}
 		r.runtime.publishLocked(ctx, &copyValue, "", RuntimeEventRecoveryApplied)
 	}
-	return nil
-}
-
-func (r runtimeRestorer) RestoreRetiredSession(_ context.Context, id basesession.SessionID) error {
-	if r.runtime == nil {
-		return ErrRuntimeClosed
-	}
-	return r.RestoreSessionTombstone(
-		context.Background(),
-		SessionTombstone{SessionID: id},
-	)
-}
-
-func (r runtimeRestorer) RestoreSessionTombstone(
-	_ context.Context,
-	tombstone SessionTombstone,
-) error {
-	if r.runtime == nil {
-		return ErrRuntimeClosed
-	}
-	if tombstone.SessionID == "" {
-		return errors.New("restored session tombstone has an empty session id")
-	}
-	r.runtime.mu.Lock()
-	defer r.runtime.mu.Unlock()
-	if tombstone.DeletedAt.IsZero() {
-		tombstone.DeletedAt = r.runtime.now()
-	}
-	if _, found := r.runtime.sessions[tombstone.SessionID]; found {
-		return fmt.Errorf(
-			"restored session tombstone %q conflicts with a live session",
-			tombstone.SessionID,
-		)
-	}
-	r.runtime.retired[tombstone.SessionID] = jsonutil.CloneJSONInValue(tombstone)
 	return nil
 }
 

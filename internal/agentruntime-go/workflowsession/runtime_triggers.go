@@ -831,7 +831,7 @@ func (r *Runtime) acceptTriggerEvent(
 				CommandID:       command.Meta.ID,
 				Accepted:        true,
 				SessionID:       session.ID,
-				SessionRevision: session.Revision,
+				SessionRevision: workflowSessionRevision(session),
 			}, nil
 		},
 	)

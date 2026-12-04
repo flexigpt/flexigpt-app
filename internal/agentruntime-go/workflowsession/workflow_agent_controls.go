@@ -537,7 +537,7 @@ func acceptedWorkflowToolReceipt(
 		Accepted:          true,
 		SessionID:         session.ID,
 		ExecutionID:       execution.ID,
-		SessionRevision:   session.Revision,
+		SessionRevision:   workflowSessionRevision(session),
 		ExecutionRevision: execution.Revision,
 		WorkItemIDs:       []WorkItemID{workItemID},
 	}

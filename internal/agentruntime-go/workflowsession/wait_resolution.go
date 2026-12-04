@@ -73,7 +73,7 @@ func (r *Runtime) acceptWaitResolution(
 		Accepted:          true,
 		SessionID:         session.ID,
 		ExecutionID:       execution.ID,
-		SessionRevision:   session.Revision,
+		SessionRevision:   workflowSessionRevision(session),
 		ExecutionRevision: execution.Revision,
 		WaitIDs:           []basesession.WaitID{wait.ID},
 	}

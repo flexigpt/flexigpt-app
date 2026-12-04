@@ -105,14 +105,13 @@ const (
 )
 
 type sessionDocument struct {
-	SchemaVersion string                                 `json:"schemaVersion"`
-	Kind          sessionDocumentKind                    `json:"kind"`
-	SessionID     basesession.SessionID                  `json:"sessionID"`
-	Base          *basesession.Session                   `json:"base,omitempty"`
-	Workflow      *workflowsessionRuntime.State          `json:"workflow,omitempty"`
-	DeletedAt     *time.Time                             `json:"deletedAt,omitempty"`
-	BaseCommands  []basesession.CommandRecord            `json:"baseCommands,omitempty"`
-	Commands      []workflowsessionRuntime.CommandRecord `json:"commands,omitempty"`
+	SchemaVersion string                        `json:"schemaVersion"`
+	Kind          sessionDocumentKind           `json:"kind"`
+	SessionID     basesession.SessionID         `json:"sessionID"`
+	Base          *basesession.Session          `json:"base,omitempty"`
+	Workflow      *workflowsessionRuntime.State `json:"workflow,omitempty"`
+	DeletedAt     *time.Time                    `json:"deletedAt,omitempty"`
+	BaseCommands  []basesession.CommandRecord   `json:"baseCommands,omitempty"`
 }
 
 type sessionIndexRecord struct {

@@ -82,12 +82,9 @@ func (r *Runtime) ForgetBaseSession(
 	session := r.sessions[id]
 	if session == nil {
 		if r.retired == nil {
-			r.retired = make(map[basesession.SessionID]SessionTombstone)
+			r.retired = make(map[basesession.SessionID]struct{})
 		}
-		r.retired[id] = SessionTombstone{
-			SessionID: id,
-			DeletedAt: r.now(),
-		}
+		r.retired[id] = struct{}{}
 		r.mu.Unlock()
 		return nil
 	}
@@ -113,12 +110,9 @@ func (r *Runtime) ForgetBaseSession(
 	delete(r.sessions, id)
 	delete(r.checkpointPending, id)
 	if r.retired == nil {
-		r.retired = make(map[basesession.SessionID]SessionTombstone)
+		r.retired = make(map[basesession.SessionID]struct{})
 	}
-	r.retired[id] = SessionTombstone{
-		SessionID: id,
-		DeletedAt: r.now(),
-	}
+	r.retired[id] = struct{}{}
 	closer, canClose := r.deps.Binder.(ExecutionBindingCloser)
 	r.mu.Unlock()
 

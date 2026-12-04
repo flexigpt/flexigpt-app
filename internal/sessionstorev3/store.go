@@ -234,20 +234,20 @@ func (s *Store) HandleCheckpoint(_ context.Context, view workflowsessionRuntime.
 	incoming := workflowsessionRuntime.StateFromSession(view.Session)
 	if current.Workflow != nil {
 		switch {
-		case current.Workflow.Revision > incoming.Revision:
+		case current.Workflow.WorkflowRevision > incoming.WorkflowRevision:
 			return fmt.Errorf(
 				"%w: stored Session revision %d is newer than checkpoint revision %d",
 				ErrInvalidDocument,
-				current.Workflow.Revision,
-				incoming.Revision,
+				current.Workflow.WorkflowRevision,
+				incoming.WorkflowRevision,
 			)
-		case current.Workflow.Revision == incoming.Revision &&
-			current.Workflow.EventSequence > incoming.EventSequence:
+		case current.Workflow.WorkflowRevision == incoming.WorkflowRevision &&
+			current.Workflow.WorkflowEventSequence > incoming.WorkflowEventSequence:
 			return fmt.Errorf(
 				"%w: stored Session sequence %d is newer than checkpoint sequence %d",
 				ErrInvalidDocument,
-				current.Workflow.EventSequence,
-				incoming.EventSequence,
+				current.Workflow.WorkflowEventSequence,
+				incoming.WorkflowEventSequence,
 			)
 		case reflect.DeepEqual(*current.Workflow, incoming):
 			return nil
@@ -268,65 +268,6 @@ func (s *Store) HandleCheckpoint(_ context.Context, view workflowsessionRuntime.
 	return nil
 }
 
-func (s *Store) HandleSessionDeleted(
-	ctx context.Context,
-	id basesession.SessionID,
-) error {
-	return s.HandleSessionTombstone(
-		ctx,
-		workflowsessionRuntime.SessionTombstone{
-			SessionID: id,
-			DeletedAt: time.Now().UTC(),
-		},
-	)
-}
-
-func (s *Store) HandleSessionTombstone(
-	_ context.Context,
-	tombstone workflowsessionRuntime.SessionTombstone,
-) error {
-	if err := s.lock(); err != nil {
-		return err
-	}
-	defer s.mu.Unlock()
-	if err := validateStoreSessionID(tombstone.SessionID); err != nil {
-		return err
-	}
-	deletedAt := tombstone.DeletedAt.UTC()
-	if deletedAt.IsZero() {
-		deletedAt = time.Now().UTC()
-	}
-
-	current, found, readErr := s.readDocument(tombstone.SessionID, false)
-	if readErr != nil {
-		return readErr
-	}
-	var baseCommands []basesession.CommandRecord
-	if found && current.Kind == sessionDocumentKindDeleted {
-		baseCommands = cloneBaseTombstoneCommands(current.BaseCommands)
-	}
-
-	doc := sessionDocument{
-		SchemaVersion: workflowsessionRuntime.SchemaVersion,
-		Kind:          sessionDocumentKindDeleted,
-		SessionID:     tombstone.SessionID,
-		DeletedAt:     &deletedAt,
-		BaseCommands:  baseCommands,
-		Commands: append(
-			[]workflowsessionRuntime.CommandRecord(nil),
-			tombstone.Commands...,
-		),
-	}
-	if err := s.writeRawDocument(tombstone.SessionID, doc); err != nil {
-		return err
-	}
-	if err := s.deleteIndex(tombstone.SessionID); err != nil {
-		s.scheduleDerivedRepairLocked()
-		return &DerivedIndexError{Cause: err}
-	}
-	return nil
-}
-
 func (s *Store) Restore(ctx context.Context, restorer workflowsessionRuntime.RuntimeRestorer) error {
 	if restorer == nil {
 		return errors.New("session runtime restorer is required")
@@ -339,35 +280,9 @@ func (s *Store) Restore(ctx context.Context, restorer workflowsessionRuntime.Run
 	if err != nil {
 		return err
 	}
-	//nolint:gocritic // Need If.
-	if tombstones, ok := restorer.(workflowsessionRuntime.SessionTombstoneRestorer); ok {
-		for _, doc := range documents {
-			if doc.Kind != sessionDocumentKindDeleted {
-				continue
-			}
-			if err := tombstones.RestoreSessionTombstone(
-				ctx,
-				workflowsessionRuntime.SessionTombstone{
-					SessionID: doc.SessionID,
-					DeletedAt: *doc.DeletedAt,
-					Commands: append(
-						[]workflowsessionRuntime.CommandRecord(nil),
-						doc.Commands...,
-					),
-				},
-			); err != nil {
-				return err
-			}
-		}
-	} else if retired, ok := restorer.(workflowsessionRuntime.RetiredSessionRestorer); ok {
-		for _, doc := range documents {
-			if doc.Kind == sessionDocumentKindDeleted {
-				if err := retired.RestoreRetiredSession(ctx, doc.SessionID); err != nil {
-					return err
-				}
-			}
-		}
-	}
+
+	// BasePersistence restores deletion barriers and accepted Base deletion
+	// commands. Workflow runtime restores only live extension state.
 	for _, doc := range documents {
 		if doc.Kind != sessionDocumentKindSession || doc.Base == nil {
 			continue

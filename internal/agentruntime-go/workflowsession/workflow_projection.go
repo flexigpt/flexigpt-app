@@ -29,7 +29,7 @@ func BuildWorkflowProjection(
 	output := WorkflowProjection{
 		SchemaVersion:   SchemaVersion,
 		SessionID:       value.ID,
-		SessionRevision: value.Revision,
+		SessionRevision: value.WorkflowRevision,
 		Activities:      []Activity{},
 		Executions:      []Execution{},
 		StepOutcomes:    []WorkflowStepOutcomeProjection{},

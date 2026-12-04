@@ -541,7 +541,7 @@ func (i *WorkflowInterpreter) invokeWorkflowLLMTarget(
 			invocation.PreparedInvocation,
 		)
 	case WorkflowTargetAgent:
-		child, err = NewAgentLoopWorkflowInvocationProgram(
+		child, err = newAgentLoopWorkflowInvocationProgram(
 			invocation.Defaults,
 			invocation.InputActivityID,
 			invocation.HistoryActivityIDs,
