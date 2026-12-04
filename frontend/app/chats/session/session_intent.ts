@@ -170,14 +170,12 @@ function mergeToolOverrideValue(
 ): NonNullable<SessionToolOverride['value']> {
 	return {
 		...cloneConfigurationValue(next),
-		capability: {
-			artifact: preserveArtifactSelectionPins(previous?.capability.artifact, next.capability.artifact),
-		},
+		artifact: preserveArtifactSelectionPins(previous?.artifact, next.artifact),
 	};
 }
 
 function hasArtifactToolOverride(override: SessionToolOverride): boolean {
-	return !override.value || Boolean(override.value.capability?.artifact);
+	return !override.value || Boolean(override.value.artifact);
 }
 
 function preserveExpectedDigest<T extends { expectedDigest?: string }>(previous: T | undefined, next: T): T {
@@ -559,9 +557,7 @@ function toolOverridesFromChoices(payload: EditorSubmitPayload): SessionToolOver
 			mode: SessionCollectionOverrideMode.Add,
 			value: {
 				key,
-				capability: {
-					artifact: artifactSelection(choice.target.artifact, choice.artifactRevision, choice.definitionDigest),
-				},
+				artifact: artifactSelection(choice.target.artifact, choice.artifactRevision, choice.definitionDigest),
 				autoExecute: choice.autoExecute,
 				userArguments: parseOptionalJSON(choice.userArgSchemaInstance, `Tool "${choice.target.name}" options`),
 			},

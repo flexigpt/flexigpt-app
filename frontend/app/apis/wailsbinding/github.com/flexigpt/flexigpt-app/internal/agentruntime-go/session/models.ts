@@ -21,15 +21,6 @@ export interface CancelRunCommand {
     "reason"?: string;
 }
 
-/**
- * CapabilitySelection is retained only for the V2 wire shape. Direct
- * capabilities are not accepted. Tool selections must reference a durable
- * Artifact-backed Tool.
- */
-export interface CapabilitySelection {
-    "artifact"?: basesession$0.ArtifactSelection | null;
-}
-
 export interface CompleteCallAsErrorCommand {
     "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
@@ -46,7 +37,7 @@ export interface ContinuationInput {
     "text"?: string;
     "attachments"?: attachment$0.AttachmentReference[] | null;
     "mcpAppContext"?: basesession$0.AppContextUpdate[] | null;
-    "configuration"?: SessionConfiguration | null;
+    "configuration"?: basesession$0.SessionConfiguration | null;
     "metadata"?: jsonutil$0.CanonicalValue;
     "updatedAt"?: string;
 }
@@ -61,7 +52,7 @@ export interface CreateSessionCommand {
     "meta": basesession$0.CommandMeta;
     "sessionID"?: basesession$0.SessionID;
     "title"?: string;
-    "configuration"?: SessionConfiguration;
+    "configuration"?: basesession$0.SessionConfiguration;
 }
 
 export interface DeleteSessionCommand {
@@ -76,7 +67,7 @@ export interface EditAndResendCommand {
     "turnID"?: basesession$0.TurnID;
     "input": UserInput;
     "carryForwardToolResultIDs"?: basesession$0.ToolResultID[] | null;
-    "configuration"?: SessionConfiguration | null;
+    "configuration"?: basesession$0.SessionConfiguration | null;
     "limits"?: basesession$0.TurnLimits | null;
 }
 
@@ -137,7 +128,7 @@ export interface ModelOperation {
 }
 
 export interface ModelOperationInput {
-    "configuration": SessionConfiguration;
+    "configuration": basesession$0.SessionConfiguration;
     "history": TranscriptMessage[] | null;
     "current": TranscriptMessage;
     "continuationRevision"?: basesession$0.Revision;
@@ -203,7 +194,7 @@ export interface Run {
     "createdAt": string;
     "updatedAt": string;
     "driver": basesession$0.DriverState;
-    "configuration": SessionConfiguration;
+    "configuration": basesession$0.SessionConfiguration;
     "skillSession": basesession$0.SkillSessionState;
     "controls": basesession$0.AutomationControls;
     "limits": basesession$0.TurnLimits;
@@ -232,24 +223,10 @@ export interface Session {
     "title"?: string;
     "createdAt": string;
     "updatedAt": string;
-    "configuration": SessionConfiguration;
+    "configuration": basesession$0.SessionConfiguration;
     "transcript"?: TranscriptMessage[] | null;
     "turnIDs"?: basesession$0.TurnID[] | null;
     "eventSequence": number;
-}
-
-export interface SessionConfiguration {
-    "agent"?: basesession$0.ArtifactSelection | null;
-    "workspace"?: basesession$0.WorkspaceSelectionIntent | null;
-    "model"?: basesession$0.ArtifactSelection | null;
-    "modelOverrides"?: basesession$0.ModelDefaultsOverride;
-    "instructions"?: basesession$0.InstructionOverride[] | null;
-    "tools"?: ToolOverride[] | null;
-    "skills"?: basesession$0.ArtifactOverride[] | null;
-    "activeSkills"?: basesession$0.ActiveSkillOverride[] | null;
-    "mcp"?: basesession$0.MCPServerOverride[] | null;
-    "history"?: basesession$0.HistorySelection;
-    "metadata"?: jsonutil$0.CanonicalValue;
 }
 
 export interface SessionListItem {
@@ -297,21 +274,8 @@ export interface StartRunCommand {
     "sessionID": basesession$0.SessionID;
     "turnID"?: basesession$0.TurnID;
     "input": UserInput;
-    "configuration"?: SessionConfiguration | null;
+    "configuration"?: basesession$0.SessionConfiguration | null;
     "limits"?: basesession$0.TurnLimits | null;
-}
-
-export interface ToolOverride {
-    "key": string;
-    "mode": basesession$0.CollectionOverrideMode;
-    "value"?: ToolSelectionIntent | null;
-}
-
-export interface ToolSelectionIntent {
-    "key"?: string;
-    "capability": CapabilitySelection;
-    "autoExecute"?: boolean | null;
-    "userArguments"?: jsonutil$0.CanonicalValue;
 }
 
 export interface TranscriptMessage {
@@ -351,7 +315,7 @@ export interface UpdateContinuationInputCommand {
 export interface UpdateSessionConfigurationCommand {
     "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
-    "configuration": SessionConfiguration;
+    "configuration": basesession$0.SessionConfiguration;
 }
 
 export interface UserInput {

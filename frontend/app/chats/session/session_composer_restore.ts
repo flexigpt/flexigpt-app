@@ -183,7 +183,7 @@ export async function hydrateSessionToolOverrides(
 			continue;
 		}
 
-		const artifact = value.capability?.artifact;
+		const artifact = value.artifact;
 		if (!artifact) {
 			continue;
 		}
@@ -203,14 +203,14 @@ export async function hydrateSessionToolOverrides(
 
 			choices.push({
 				...choice,
-				...(value.capability.artifact?.expectedRevision === undefined
+				...(value.artifact?.expectedRevision === undefined
 					? {}
 					: {
-							artifactRevision: value.capability.artifact.expectedRevision,
+							artifactRevision: value.artifact.expectedRevision,
 						}),
-				...(value.capability.artifact?.expectedDigest
+				...(value.artifact?.expectedDigest
 					? {
-							definitionDigest: value.capability.artifact.expectedDigest,
+							definitionDigest: value.artifact.expectedDigest,
 						}
 					: {}),
 			});

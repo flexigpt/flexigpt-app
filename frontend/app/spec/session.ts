@@ -59,10 +59,6 @@ import type {
 import type { ToolOutputUnion, ToolSelection, ToolSelectionIssue, ToolStoreChoice } from '@/spec/tool';
 import type { WorkspaceConversationSelection, WorkspaceConversationUsage } from '@/spec/workspace';
 
-interface SessionCapabilitySelection {
-	artifact: SessionArtifactSelection;
-}
-
 export interface SessionArtifactOverride {
 	key: string;
 	mode: SessionCollectionOverrideMode;
@@ -84,7 +80,7 @@ export interface SessionInstructionOverride {
 
 interface SessionToolSelectionIntent {
 	key?: string;
-	capability: SessionCapabilitySelection;
+	artifact: SessionArtifactSelection;
 	autoExecute?: boolean;
 	userArguments?: SessionOpaqueJSON;
 }
