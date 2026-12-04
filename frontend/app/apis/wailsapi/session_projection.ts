@@ -118,10 +118,10 @@ export function sessionRuntimeEventFromWails(value: unknown, operation: string):
 		sessionID: requireWailsString(event.sessionID, `${operation}.sessionID`),
 		turnID: optionalWailsString(event.turnID, `${operation}.turnID`),
 		sequence: requireWailsFiniteNumber(event.sequence, `${operation}.sequence`),
-		runSequence:
-			event.runSequence === undefined
+		turnSequence:
+			event.turnSequence === undefined
 				? undefined
-				: requireWailsFiniteNumber(event.runSequence, `${operation}.runSequence`),
+				: requireWailsFiniteNumber(event.turnSequence, `${operation}.turnSequence`),
 		commandID: optionalWailsString(event.commandID, `${operation}.commandID`),
 		operationID: optionalWailsString(event.operationID, `${operation}.operationID`),
 		toolCallID: optionalWailsString(event.toolCallID, `${operation}.toolCallID`),

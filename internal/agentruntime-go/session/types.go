@@ -285,65 +285,9 @@ type EditAndResendCommand struct {
 	Limits                    *basesession.TurnLimits    `json:"limits,omitempty"`
 }
 
-// RuntimeEventKind is the V2 event language. It remains separate from
-// BaseSession because V2 exposes Run terminology on this transport.
-type RuntimeEventKind string
-
-const (
-	RuntimeEventSessionCreated              RuntimeEventKind = "sessionCreated"
-	RuntimeEventSessionRenamed              RuntimeEventKind = "sessionRenamed"
-	RuntimeEventSessionDeleted              RuntimeEventKind = "sessionDeleted"
-	RuntimeEventSessionConfigurationChanged RuntimeEventKind = "sessionConfigurationChanged"
-	RuntimeEventRunAccepted                 RuntimeEventKind = "runAccepted"
-	RuntimeEventRunStateChanged             RuntimeEventKind = "runStateChanged"
-	RuntimeEventModelOperationQueued        RuntimeEventKind = "modelOperationQueued"
-	RuntimeEventModelOperationStarted       RuntimeEventKind = "modelOperationStarted"
-	RuntimeEventModelOutputAppended         RuntimeEventKind = "modelOutputAppended"
-	RuntimeEventModelOperationFinished      RuntimeEventKind = "modelOperationFinished"
-	RuntimeEventToolCallProposed            RuntimeEventKind = "toolCallProposed"
-	RuntimeEventToolEvaluationStarted       RuntimeEventKind = "toolEvaluationStarted"
-	RuntimeEventToolCallsExecutionRequested RuntimeEventKind = "toolCallsExecutionRequested"
-	RuntimeEventToolCallRetried             RuntimeEventKind = "toolCallRetried"
-	RuntimeEventToolAttemptStarted          RuntimeEventKind = "toolAttemptStarted"
-	RuntimeEventToolResultRecorded          RuntimeEventKind = "toolResultRecorded"
-	RuntimeEventToolCallFailed              RuntimeEventKind = "toolCallFailed"
-	RuntimeEventWaitRequested               RuntimeEventKind = "waitRequested"
-	RuntimeEventWaitResolutionRequested     RuntimeEventKind = "waitResolutionRequested"
-	RuntimeEventWaitResolved                RuntimeEventKind = "waitResolved"
-	RuntimeEventWaitExpired                 RuntimeEventKind = "waitExpired"
-	RuntimeEventContinuationUpdated         RuntimeEventKind = "continuationUpdated"
-	RuntimeEventContinuationConsumed        RuntimeEventKind = "continuationConsumed"
-	RuntimeEventAutomationChanged           RuntimeEventKind = "automationChanged"
-	RuntimeEventSkillSessionChanged         RuntimeEventKind = "skillSessionChanged"
-	RuntimeEventRunCompleted                RuntimeEventKind = "runCompleted"
-	RuntimeEventRunFailed                   RuntimeEventKind = "runFailed"
-	RuntimeEventRunCancelled                RuntimeEventKind = "runCancelled"
-	RuntimeEventRecoveryApplied             RuntimeEventKind = "recoveryApplied"
-	RuntimeEventModelOperationPrepared      RuntimeEventKind = "modelOperationPrepared"
-	RuntimeEventAppInstanceCreated          RuntimeEventKind = "appInstanceCreated"
-	RuntimeEventAppViewOpened               RuntimeEventKind = "appViewOpened"
-	RuntimeEventAppContextStaged            RuntimeEventKind = "appContextStaged"
-)
-
-// RuntimeEvent is a V2 transport projection of a BaseSession event.
-type RuntimeEvent struct {
-	SessionID     basesession.SessionID        `json:"sessionID"`
-	TurnID        basesession.TurnID           `json:"turnID,omitempty"`
-	Sequence      uint64                       `json:"sequence"`
-	RunSequence   uint64                       `json:"runSequence,omitempty"`
-	CommandID     basesession.CommandID        `json:"commandID,omitempty"`
-	OperationID   basesession.ModelOperationID `json:"operationID,omitempty"`
-	ToolCallID    basesession.ToolCallID       `json:"toolCallID,omitempty"`
-	ToolAttemptID basesession.ToolAttemptID    `json:"toolAttemptID,omitempty"`
-	WaitID        basesession.WaitID           `json:"waitID,omitempty"`
-	Kind          RuntimeEventKind             `json:"kind"`
-	At            time.Time                    `json:"at"`
-	Data          jsonutil.CanonicalValue      `json:"data,omitempty"`
-}
-
 // EventPublisher is V2-only because its event payload retains V2 wire names.
 type EventPublisher interface {
-	PublishRuntimeEvent(ctx context.Context, e RuntimeEvent) error
+	PublishRuntimeEvent(ctx context.Context, e basesession.RuntimeEvent) error
 }
 
 type eventPublisherAdapter struct {
@@ -363,7 +307,7 @@ func (a eventPublisherAdapter) PublishRuntimeEvent(
 	ctx context.Context,
 	event basesession.RuntimeEvent,
 ) error {
-	return a.inner.PublishRuntimeEvent(ctx, v2RuntimeEventFromBase(event))
+	return a.inner.PublishRuntimeEvent(ctx, event)
 }
 
 // CapabilitySelection is retained only for the V2 wire shape. Direct

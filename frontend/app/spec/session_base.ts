@@ -183,12 +183,18 @@ export enum SessionRuntimeEventKind {
 	SessionRenamed = 'sessionRenamed',
 	SessionDeleted = 'sessionDeleted',
 	SessionConfigurationChanged = 'sessionConfigurationChanged',
-	RunAccepted = 'runAccepted',
-	RunStateChanged = 'runStateChanged',
+
+	TurnAccepted = 'turnAccepted',
+	TurnStateChanged = 'turnStateChanged',
+	TurnCompleted = 'turnCompleted',
+	TurnFailed = 'turnFailed',
+	TurnCancelled = 'turnCancelled',
+
 	ModelOperationQueued = 'modelOperationQueued',
 	ModelOperationStarted = 'modelOperationStarted',
 	ModelOutputAppended = 'modelOutputAppended',
 	ModelOperationFinished = 'modelOperationFinished',
+
 	ToolCallProposed = 'toolCallProposed',
 	ToolEvaluationStarted = 'toolEvaluationStarted',
 	ToolCallsExecutionRequested = 'toolCallsExecutionRequested',
@@ -196,17 +202,17 @@ export enum SessionRuntimeEventKind {
 	ToolAttemptStarted = 'toolAttemptStarted',
 	ToolResultRecorded = 'toolResultRecorded',
 	ToolCallFailed = 'toolCallFailed',
+
 	WaitRequested = 'waitRequested',
 	WaitResolutionRequested = 'waitResolutionRequested',
 	WaitResolved = 'waitResolved',
 	WaitExpired = 'waitExpired',
+
 	ContinuationUpdated = 'continuationUpdated',
 	ContinuationConsumed = 'continuationConsumed',
 	AutomationChanged = 'automationChanged',
 	SkillSessionChanged = 'skillSessionChanged',
-	RunCompleted = 'runCompleted',
-	RunFailed = 'runFailed',
-	RunCancelled = 'runCancelled',
+
 	RecoveryApplied = 'recoveryApplied',
 	ModelOperationPrepared = 'modelOperationPrepared',
 	AppInstanceCreated = 'appInstanceCreated',
@@ -379,7 +385,7 @@ export interface SessionRuntimeEvent {
 	sessionID: SessionID;
 	turnID?: TurnID;
 	sequence: number;
-	runSequence?: number;
+	turnSequence?: number;
 	commandID?: CommandID;
 	operationID?: OperationID;
 	toolCallID?: ToolCallID;

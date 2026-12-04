@@ -53,11 +53,11 @@ func (r *Runtime) Close() {
 	r.base.Close()
 }
 
-func (r *Runtime) Subscribe(buffer int) (events <-chan RuntimeEvent, unsubscribe func()) {
+func (r *Runtime) Subscribe(buffer int) (events <-chan basesession.RuntimeEvent, unsubscribe func()) {
 	if buffer < 1 {
 		buffer = 64
 	}
-	out := make(chan RuntimeEvent, buffer)
+	out := make(chan basesession.RuntimeEvent, buffer)
 	if r == nil || r.base == nil {
 		close(out)
 		return out, func() {}
@@ -84,7 +84,7 @@ func (r *Runtime) Subscribe(buffer int) (events <-chan RuntimeEvent, unsubscribe
 					return
 				}
 				select {
-				case out <- v2RuntimeEventFromBase(ev):
+				case out <- ev:
 				case <-stop:
 					return
 				}

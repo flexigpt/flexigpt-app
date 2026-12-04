@@ -47,11 +47,11 @@ const SEARCH_REFRESH_EVENTS = new Set([
 	SessionRuntimeEventKind.SessionCreated,
 	SessionRuntimeEventKind.SessionRenamed,
 	SessionRuntimeEventKind.SessionDeleted,
-	SessionRuntimeEventKind.RunAccepted,
+	SessionRuntimeEventKind.TurnAccepted,
 	SessionRuntimeEventKind.ModelOperationFinished,
-	SessionRuntimeEventKind.RunCompleted,
-	SessionRuntimeEventKind.RunFailed,
-	SessionRuntimeEventKind.RunCancelled,
+	SessionRuntimeEventKind.TurnCompleted,
+	SessionRuntimeEventKind.TurnFailed,
+	SessionRuntimeEventKind.TurnCancelled,
 ]);
 
 function scheduleIdleWork(work: () => void, timeout = 1500): () => void {
