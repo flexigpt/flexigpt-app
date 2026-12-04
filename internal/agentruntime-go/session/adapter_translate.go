@@ -1,101 +1,10 @@
 package session
 
 import (
-	"errors"
-
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
-
-func baseConfigurationFromV2(
-	cfg SessionConfiguration,
-) (basesession.SessionConfiguration, error) {
-	withoutTools := cfg
-	withoutTools.Tools = nil
-	out, err := jsonutil.TranslateJSON[basesession.SessionConfiguration](withoutTools)
-	if err != nil {
-		return basesession.SessionConfiguration{}, err
-	}
-	for _, override := range cfg.Tools {
-		converted := basesession.ToolOverride{
-			Key:  override.Key,
-			Mode: override.Mode,
-		}
-		if override.Value != nil {
-			if override.Value.Capability.Artifact == nil {
-				return basesession.SessionConfiguration{}, errors.New(
-					"tool override requires an artifact selection",
-				)
-			}
-			art := override.Value.Capability.Artifact
-			var autoExecute *bool
-			if override.Value.AutoExecute != nil {
-				v := *override.Value.AutoExecute
-				autoExecute = &v
-			}
-			converted.Value = &basesession.ToolSelectionIntent{
-				Key: override.Value.Key,
-				Artifact: basesession.ArtifactSelection{
-					RootID:           art.RootID,
-					ArtifactID:       art.ArtifactID,
-					ExpectedRevision: art.ExpectedRevision,
-					ExpectedDigest:   art.ExpectedDigest,
-				},
-				AutoExecute:   autoExecute,
-				UserArguments: override.Value.UserArguments.Clone(),
-			}
-		}
-		out.Tools = append(out.Tools, converted)
-	}
-
-	return out, nil
-}
-
-func v2ConfigurationFromBase(
-	cfg basesession.SessionConfiguration,
-) (SessionConfiguration, error) {
-	withoutTools := cfg
-	withoutTools.Tools = nil
-	out, err := jsonutil.TranslateJSON[SessionConfiguration](withoutTools)
-	if err != nil {
-		return SessionConfiguration{}, err
-	}
-
-	if len(cfg.Tools) != 0 {
-		out.Tools = make([]ToolOverride, 0, len(cfg.Tools))
-		for _, override := range cfg.Tools {
-			converted := ToolOverride{
-				Key:  override.Key,
-				Mode: override.Mode,
-			}
-			if override.Value != nil {
-				art := basesession.ArtifactSelection{
-					RootID:           override.Value.Artifact.RootID,
-					ArtifactID:       override.Value.Artifact.ArtifactID,
-					ExpectedRevision: override.Value.Artifact.ExpectedRevision,
-					ExpectedDigest:   override.Value.Artifact.ExpectedDigest,
-				}
-				var autoExecute *bool
-				if override.Value.AutoExecute != nil {
-					v := *override.Value.AutoExecute
-					autoExecute = &v
-				}
-				converted.Value = &ToolSelectionIntent{
-					Key: override.Value.Key,
-					Capability: CapabilitySelection{
-						Artifact: &art,
-					},
-					AutoExecute:   autoExecute,
-					UserArguments: override.Value.UserArguments.Clone(),
-				}
-			}
-			out.Tools = append(out.Tools, converted)
-		}
-	}
-
-	return out, nil
-}
 
 func baseUserInputFromV2(input UserInput) (basesession.UserInput, error) {
 	return basesession.UserInput{
@@ -111,11 +20,7 @@ func baseUserInputFromV2(input UserInput) (basesession.UserInput, error) {
 func baseContinuationFromV2(input ContinuationInput) (basesession.Continuation, error) {
 	var defaults *basesession.SessionConfiguration
 	if input.Configuration != nil {
-		converted, err := baseConfigurationFromV2(*input.Configuration)
-		if err != nil {
-			return basesession.Continuation{}, err
-		}
-		defaults = &converted
+		defaults = input.Configuration
 	}
 	return basesession.Continuation{
 		Revision:             input.Revision,
@@ -132,13 +37,9 @@ func baseContinuationFromV2(input ContinuationInput) (basesession.Continuation, 
 }
 
 func v2ContinuationFromBase(input basesession.Continuation) (ContinuationInput, error) {
-	var cfg *SessionConfiguration
+	var cfg *basesession.SessionConfiguration
 	if input.Defaults != nil {
-		converted, err := v2ConfigurationFromBase(*input.Defaults)
-		if err != nil {
-			return ContinuationInput{}, err
-		}
-		cfg = &converted
+		cfg = input.Defaults
 	}
 	refs := jsonutil.CloneJSONInValue(input.AttachmentReferences)
 	if len(refs) == 0 && len(input.Attachments) != 0 {
@@ -225,10 +126,6 @@ func v2TranscriptMessagesFromBase(msgs []basesession.ConversationMessage) []Tran
 }
 
 func v2ModelOperationFromBase(op basesession.ModelOperation) (ModelOperation, error) {
-	cfg, err := v2ConfigurationFromBase(op.Defaults)
-	if err != nil {
-		return ModelOperation{}, err
-	}
 	prep, err := jsonutil.TranslateJSON[basesession.OperationPreparation](op.Preparation)
 	if err != nil {
 		return ModelOperation{}, err
@@ -242,7 +139,7 @@ func v2ModelOperationFromBase(op basesession.ModelOperation) (ModelOperation, er
 		FinishedAt: op.FinishedAt,
 		Automatic:  op.Automatic,
 		Request: ModelOperationInput{
-			Configuration:        cfg,
+			Configuration:        op.Defaults,
 			History:              v2TranscriptMessagesFromBase(op.History),
 			Current:              v2TranscriptMessageFromBase(op.Current),
 			ContinuationRevision: op.ContinuationRevision,
@@ -292,10 +189,6 @@ func v2AppInstanceFromBase(app basesession.AppInstance) basesession.AppInstance 
 }
 
 func v2RunFromBaseTurn(turn basesession.Turn) (Run, error) {
-	cfg, err := v2ConfigurationFromBase(turn.Defaults)
-	if err != nil {
-		return Run{}, err
-	}
 	controls, err := jsonutil.TranslateJSON[basesession.AutomationControls](turn.Controls)
 	if err != nil {
 		return Run{}, err
@@ -336,7 +229,7 @@ func v2RunFromBaseTurn(turn basesession.Turn) (Run, error) {
 		CreatedAt:              turn.CreatedAt,
 		UpdatedAt:              turn.UpdatedAt,
 		Driver:                 jsonutil.CloneJSONInValue(turn.Driver),
-		Configuration:          cfg,
+		Configuration:          turn.Defaults,
 		SkillSession:           jsonutil.CloneJSONInValue(turn.SkillState),
 		Controls:               controls,
 		Limits:                 jsonutil.CloneJSONInValue(turn.Limits),
@@ -355,10 +248,6 @@ func v2RunFromBaseTurn(turn basesession.Turn) (Run, error) {
 }
 
 func v2SessionFromBase(value basesession.Session) (Session, error) {
-	cfg, err := v2ConfigurationFromBase(value.Defaults)
-	if err != nil {
-		return Session{}, err
-	}
 	turnIDs := make([]basesession.TurnID, len(value.Turns))
 	for i := range value.Turns {
 		turnIDs[i] = value.Turns[i].ID
@@ -369,7 +258,7 @@ func v2SessionFromBase(value basesession.Session) (Session, error) {
 		Title:         value.Title,
 		CreatedAt:     value.CreatedAt,
 		UpdatedAt:     value.UpdatedAt,
-		Configuration: cfg,
+		Configuration: value.Defaults,
 		Transcript:    v2TranscriptMessagesFromBase(value.Conversation.Messages),
 		TurnIDs:       turnIDs,
 		EventSequence: value.EventSequence,

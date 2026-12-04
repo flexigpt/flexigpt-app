@@ -9,60 +9,11 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
-func projectV2SessionConfiguration(
-	value basesession.SessionConfiguration,
-) (sessionRuntime.SessionConfiguration, error) {
-	withoutTools := value
-	withoutTools.Tools = nil
-	output, err := jsonutil.TranslateJSON[sessionRuntime.SessionConfiguration](
-		withoutTools,
-	)
-	if err != nil {
-		return sessionRuntime.SessionConfiguration{}, err
-	}
-	if len(value.Tools) != 0 {
-		output.Tools = make([]sessionRuntime.ToolOverride, 0, len(value.Tools))
-		for _, override := range value.Tools {
-			converted := sessionRuntime.ToolOverride{
-				Key:  override.Key,
-				Mode: override.Mode,
-			}
-			if override.Value != nil {
-				art := basesession.ArtifactSelection{
-					RootID:           override.Value.Artifact.RootID,
-					ArtifactID:       override.Value.Artifact.ArtifactID,
-					ExpectedRevision: override.Value.Artifact.ExpectedRevision,
-					ExpectedDigest:   override.Value.Artifact.ExpectedDigest,
-				}
-				var autoExecute *bool
-				if override.Value.AutoExecute != nil {
-					v := *override.Value.AutoExecute
-					autoExecute = &v
-				}
-				converted.Value = &sessionRuntime.ToolSelectionIntent{
-					Key: override.Value.Key,
-					Capability: sessionRuntime.CapabilitySelection{
-						Artifact: &art,
-					},
-					AutoExecute:   autoExecute,
-					UserArguments: override.Value.UserArguments,
-				}
-			}
-			output.Tools = append(output.Tools, converted)
-		}
-	}
-	return output, nil
-}
-
 func projectV2Session(
 	ctx context.Context,
 	store *Store,
 	value basesession.Session,
 ) (sessionRuntime.Session, error) {
-	defaults, err := projectV2SessionConfiguration(value.Defaults)
-	if err != nil {
-		return sessionRuntime.Session{}, err
-	}
 	messages, _, err := projectV2Conversation(ctx, store, value.Conversation)
 	if err != nil {
 		return sessionRuntime.Session{}, err
@@ -77,7 +28,7 @@ func projectV2Session(
 		Title:         value.Title,
 		CreatedAt:     value.CreatedAt,
 		UpdatedAt:     value.UpdatedAt,
-		Configuration: defaults,
+		Configuration: value.Defaults,
 		Transcript:    messages,
 		TurnIDs:       turnIDs,
 		EventSequence: value.EventSequence,
@@ -181,10 +132,6 @@ func projectV2Turn(
 	session basesession.Session,
 	value basesession.Turn,
 ) (sessionRuntime.Run, error) {
-	defaults, err := projectV2SessionConfiguration(value.Defaults)
-	if err != nil {
-		return sessionRuntime.Run{}, err
-	}
 	controls, err := jsonutil.TranslateJSON[basesession.AutomationControls](
 		value.Controls,
 	)
@@ -241,7 +188,7 @@ func projectV2Turn(
 		CreatedAt:              value.CreatedAt,
 		UpdatedAt:              value.UpdatedAt,
 		Driver:                 jsonutil.CloneJSONInValue(value.Driver),
-		Configuration:          defaults,
+		Configuration:          value.Defaults,
 		SkillSession:           jsonutil.CloneJSONInValue(value.SkillState),
 		Controls:               controls,
 		Limits:                 jsonutil.CloneJSONInValue(value.Limits),
@@ -264,10 +211,6 @@ func projectV2ModelOperation(
 	store *Store,
 	value basesession.ModelOperation,
 ) (sessionRuntime.ModelOperation, error) {
-	defaults, err := projectV2SessionConfiguration(value.Defaults)
-	if err != nil {
-		return sessionRuntime.ModelOperation{}, err
-	}
 	preparation, err := jsonutil.TranslateJSON[basesession.OperationPreparation](
 		value.Preparation,
 	)
@@ -296,7 +239,7 @@ func projectV2ModelOperation(
 		FinishedAt: value.FinishedAt,
 		Automatic:  value.Automatic,
 		Request: sessionRuntime.ModelOperationInput{
-			Configuration:        defaults,
+			Configuration:        value.Defaults,
 			History:              history,
 			Current:              current,
 			ContinuationRevision: value.ContinuationRevision,
@@ -321,14 +264,6 @@ func projectV2Continuation(
 	store *Store,
 	value basesession.Continuation,
 ) (sessionRuntime.ContinuationInput, error) {
-	var defaults *sessionRuntime.SessionConfiguration
-	if value.Defaults != nil {
-		converted, err := projectV2SessionConfiguration(*value.Defaults)
-		if err != nil {
-			return sessionRuntime.ContinuationInput{}, err
-		}
-		defaults = &converted
-	}
 	attachments, err := projectV2AttachmentReferences(
 		ctx,
 		store,
@@ -351,7 +286,7 @@ func projectV2Continuation(
 		Text:             value.Text,
 		Attachments:      attachments,
 		MCPAppContext:    appContext,
-		Configuration:    defaults,
+		Configuration:    value.Defaults,
 		Metadata:         value.Metadata,
 		UpdatedAt:        value.UpdatedAt,
 	}, nil

@@ -31,7 +31,7 @@ type ContinuationInput struct {
 	Text             string                                  `json:"text,omitempty"`
 	Attachments      []attachmentRuntime.AttachmentReference `json:"attachments,omitempty"`
 	MCPAppContext    []basesession.AppContextUpdate          `json:"mcpAppContext,omitempty"`
-	Configuration    *SessionConfiguration                   `json:"configuration,omitempty"`
+	Configuration    *basesession.SessionConfiguration       `json:"configuration,omitempty"`
 	Metadata         jsonutil.CanonicalValue                 `json:"metadata,omitempty"`
 	UpdatedAt        time.Time                               `json:"updatedAt,omitzero"`
 }
@@ -62,10 +62,10 @@ type TranscriptMessage struct {
 }
 
 type ModelOperationInput struct {
-	Configuration        SessionConfiguration `json:"configuration"`
-	History              []TranscriptMessage  `json:"history"`
-	Current              TranscriptMessage    `json:"current"`
-	ContinuationRevision basesession.Revision `json:"continuationRevision,omitempty"`
+	Configuration        basesession.SessionConfiguration `json:"configuration"`
+	History              []TranscriptMessage              `json:"history"`
+	Current              TranscriptMessage                `json:"current"`
+	ContinuationRevision basesession.Revision             `json:"continuationRevision,omitempty"`
 }
 
 type ModelOperation struct {
@@ -101,42 +101,42 @@ type ModelOperation struct {
 }
 
 type Run struct {
-	ID                     basesession.TurnID             `json:"id"`
-	SessionID              basesession.SessionID          `json:"sessionID"`
-	ParentTurnID           basesession.TurnID             `json:"parentTurnID,omitempty"`
-	RootTurnID             basesession.TurnID             `json:"rootTurnID,omitempty"`
-	Revision               basesession.Revision           `json:"revision"`
-	State                  basesession.TurnState          `json:"state"`
-	CreatedAt              time.Time                      `json:"createdAt"`
-	UpdatedAt              time.Time                      `json:"updatedAt"`
-	Driver                 basesession.DriverState        `json:"driver"`
-	Configuration          SessionConfiguration           `json:"configuration"`
-	SkillSession           basesession.SkillSessionState  `json:"skillSession"`
-	Controls               basesession.AutomationControls `json:"controls"`
-	Limits                 basesession.TurnLimits         `json:"limits"`
-	Usage                  basesession.TurnUsage          `json:"usage"`
-	Continuation           ContinuationInput              `json:"continuation"`
-	ModelOperations        []ModelOperation               `json:"modelOperations,omitempty"`
-	ToolCalls              []basesession.ToolCall         `json:"toolCalls,omitempty"`
-	WaitingRequests        []basesession.Wait             `json:"waitingRequests,omitempty"`
-	Apps                   []basesession.AppInstance      `json:"apps,omitempty"`
-	RequestedCallIDs       []basesession.ToolCallID       `json:"requestedCallIDs,omitempty"`
-	ContinuationRequested  bool                           `json:"continuationRequested,omitempty"`
-	ActiveModelOperationID basesession.ModelOperationID   `json:"activeModelOperationID,omitempty"`
-	Outcome                *basesession.TurnOutcome       `json:"outcome,omitempty"`
-	EventSequence          uint64                         `json:"eventSequence"`
+	ID                     basesession.TurnID               `json:"id"`
+	SessionID              basesession.SessionID            `json:"sessionID"`
+	ParentTurnID           basesession.TurnID               `json:"parentTurnID,omitempty"`
+	RootTurnID             basesession.TurnID               `json:"rootTurnID,omitempty"`
+	Revision               basesession.Revision             `json:"revision"`
+	State                  basesession.TurnState            `json:"state"`
+	CreatedAt              time.Time                        `json:"createdAt"`
+	UpdatedAt              time.Time                        `json:"updatedAt"`
+	Driver                 basesession.DriverState          `json:"driver"`
+	Configuration          basesession.SessionConfiguration `json:"configuration"`
+	SkillSession           basesession.SkillSessionState    `json:"skillSession"`
+	Controls               basesession.AutomationControls   `json:"controls"`
+	Limits                 basesession.TurnLimits           `json:"limits"`
+	Usage                  basesession.TurnUsage            `json:"usage"`
+	Continuation           ContinuationInput                `json:"continuation"`
+	ModelOperations        []ModelOperation                 `json:"modelOperations,omitempty"`
+	ToolCalls              []basesession.ToolCall           `json:"toolCalls,omitempty"`
+	WaitingRequests        []basesession.Wait               `json:"waitingRequests,omitempty"`
+	Apps                   []basesession.AppInstance        `json:"apps,omitempty"`
+	RequestedCallIDs       []basesession.ToolCallID         `json:"requestedCallIDs,omitempty"`
+	ContinuationRequested  bool                             `json:"continuationRequested,omitempty"`
+	ActiveModelOperationID basesession.ModelOperationID     `json:"activeModelOperationID,omitempty"`
+	Outcome                *basesession.TurnOutcome         `json:"outcome,omitempty"`
+	EventSequence          uint64                           `json:"eventSequence"`
 }
 
 type Session struct {
-	ID            basesession.SessionID `json:"id"`
-	Revision      basesession.Revision  `json:"revision"`
-	Title         string                `json:"title,omitempty"`
-	CreatedAt     time.Time             `json:"createdAt"`
-	UpdatedAt     time.Time             `json:"updatedAt"`
-	Configuration SessionConfiguration  `json:"configuration"`
-	Transcript    []TranscriptMessage   `json:"transcript,omitempty"`
-	TurnIDs       []basesession.TurnID  `json:"turnIDs,omitempty"`
-	EventSequence uint64                `json:"eventSequence"`
+	ID            basesession.SessionID            `json:"id"`
+	Revision      basesession.Revision             `json:"revision"`
+	Title         string                           `json:"title,omitempty"`
+	CreatedAt     time.Time                        `json:"createdAt"`
+	UpdatedAt     time.Time                        `json:"updatedAt"`
+	Configuration basesession.SessionConfiguration `json:"configuration"`
+	Transcript    []TranscriptMessage              `json:"transcript,omitempty"`
+	TurnIDs       []basesession.TurnID             `json:"turnIDs,omitempty"`
+	EventSequence uint64                           `json:"eventSequence"`
 }
 
 type SessionSnapshot struct {
@@ -160,16 +160,16 @@ type SessionListItem struct {
 }
 
 type CreateSessionCommand struct {
-	Meta          basesession.CommandMeta `json:"meta"`
-	SessionID     basesession.SessionID   `json:"sessionID,omitempty"`
-	Title         string                  `json:"title,omitempty"`
-	Configuration SessionConfiguration    `json:"configuration,omitzero"`
+	Meta          basesession.CommandMeta          `json:"meta"`
+	SessionID     basesession.SessionID            `json:"sessionID,omitempty"`
+	Title         string                           `json:"title,omitempty"`
+	Configuration basesession.SessionConfiguration `json:"configuration,omitzero"`
 }
 
 type UpdateSessionConfigurationCommand struct {
-	Meta          basesession.CommandMeta `json:"meta"`
-	SessionID     basesession.SessionID   `json:"sessionID"`
-	Configuration SessionConfiguration    `json:"configuration"`
+	Meta          basesession.CommandMeta          `json:"meta"`
+	SessionID     basesession.SessionID            `json:"sessionID"`
+	Configuration basesession.SessionConfiguration `json:"configuration"`
 }
 
 type RenameSessionCommand struct {
@@ -184,12 +184,12 @@ type DeleteSessionCommand struct {
 }
 
 type StartRunCommand struct {
-	Meta          basesession.CommandMeta `json:"meta"`
-	SessionID     basesession.SessionID   `json:"sessionID"`
-	TurnID        basesession.TurnID      `json:"turnID,omitempty"`
-	Input         UserInput               `json:"input"`
-	Configuration *SessionConfiguration   `json:"configuration,omitempty"`
-	Limits        *basesession.TurnLimits `json:"limits,omitempty"`
+	Meta          basesession.CommandMeta           `json:"meta"`
+	SessionID     basesession.SessionID             `json:"sessionID"`
+	TurnID        basesession.TurnID                `json:"turnID,omitempty"`
+	Input         UserInput                         `json:"input"`
+	Configuration *basesession.SessionConfiguration `json:"configuration,omitempty"`
+	Limits        *basesession.TurnLimits           `json:"limits,omitempty"`
 }
 
 type UpdateContinuationInputCommand struct {
@@ -275,14 +275,14 @@ type CancelRunCommand struct {
 }
 
 type EditAndResendCommand struct {
-	Meta                      basesession.CommandMeta    `json:"meta"`
-	SessionID                 basesession.SessionID      `json:"sessionID"`
-	ReplaceMessageID          string                     `json:"replaceMessageID"`
-	TurnID                    basesession.TurnID         `json:"turnID,omitempty"`
-	Input                     UserInput                  `json:"input"`
-	CarryForwardToolResultIDs []basesession.ToolResultID `json:"carryForwardToolResultIDs,omitempty"`
-	Configuration             *SessionConfiguration      `json:"configuration,omitempty"`
-	Limits                    *basesession.TurnLimits    `json:"limits,omitempty"`
+	Meta                      basesession.CommandMeta           `json:"meta"`
+	SessionID                 basesession.SessionID             `json:"sessionID"`
+	ReplaceMessageID          string                            `json:"replaceMessageID"`
+	TurnID                    basesession.TurnID                `json:"turnID,omitempty"`
+	Input                     UserInput                         `json:"input"`
+	CarryForwardToolResultIDs []basesession.ToolResultID        `json:"carryForwardToolResultIDs,omitempty"`
+	Configuration             *basesession.SessionConfiguration `json:"configuration,omitempty"`
+	Limits                    *basesession.TurnLimits           `json:"limits,omitempty"`
 }
 
 // EventPublisher is V2-only because its event payload retains V2 wire names.
@@ -342,22 +342,6 @@ type ToolOverride struct {
 	Key   string                             `json:"key"`
 	Mode  basesession.CollectionOverrideMode `json:"mode"`
 	Value *ToolSelectionIntent               `json:"value,omitempty"`
-}
-
-type SessionConfiguration struct {
-	Agent          *basesession.ArtifactSelection        `json:"agent,omitempty"`
-	Workspace      *basesession.WorkspaceSelectionIntent `json:"workspace,omitempty"`
-	Model          *basesession.ArtifactSelection        `json:"model,omitempty"`
-	ModelOverrides basesession.ModelDefaultsOverride     `json:"modelOverrides,omitzero"`
-
-	Instructions []basesession.InstructionOverride `json:"instructions,omitempty"`
-	Tools        []ToolOverride                    `json:"tools,omitempty"`
-	Skills       []basesession.ArtifactOverride    `json:"skills,omitempty"`
-	ActiveSkills []basesession.ActiveSkillOverride `json:"activeSkills,omitempty"`
-	MCP          []basesession.MCPServerOverride   `json:"mcp,omitempty"`
-
-	History  basesession.HistorySelection `json:"history,omitzero"`
-	Metadata jsonutil.CanonicalValue      `json:"metadata,omitempty"`
 }
 
 type OpenAppViewCommand struct {

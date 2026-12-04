@@ -122,19 +122,11 @@ func (r *Runtime) CreateSession(
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
-	defaults, err := baseConfigurationFromV2(command.Configuration)
-	if err != nil {
-		return &basesession.CommandReceipt{
-			CommandID: command.Meta.ID,
-			SessionID: command.SessionID,
-			Message:   err.Error(),
-		}, nil
-	}
 	receipt, err := r.base.CreateSession(ctx, basesession.CreateSessionCommand{
 		Meta:      command.Meta,
 		SessionID: command.SessionID,
 		Title:     command.Title,
-		Defaults:  defaults,
+		Defaults:  command.Configuration,
 	})
 	return receipt, err
 }
@@ -146,18 +138,10 @@ func (r *Runtime) UpdateSessionConfiguration(
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
-	defaults, err := baseConfigurationFromV2(command.Configuration)
-	if err != nil {
-		return &basesession.CommandReceipt{
-			CommandID: command.Meta.ID,
-			SessionID: command.SessionID,
-			Message:   err.Error(),
-		}, nil
-	}
 	receipt, err := r.base.UpdateSessionConfiguration(ctx, basesession.UpdateSessionConfigurationCommand{
 		Meta:      command.Meta,
 		SessionID: command.SessionID,
-		Defaults:  defaults,
+		Defaults:  command.Configuration,
 	})
 	return receipt, err
 }
@@ -207,26 +191,14 @@ func (r *Runtime) StartRun(
 			Message:   err.Error(),
 		}, nil
 	}
-	var defaults *basesession.SessionConfiguration
-	if command.Configuration != nil {
-		converted, cfgErr := baseConfigurationFromV2(*command.Configuration)
-		if cfgErr != nil {
-			return &basesession.CommandReceipt{
-				CommandID: command.Meta.ID,
-				SessionID: command.SessionID,
-				TurnID:    command.TurnID,
-				Message:   cfgErr.Error(),
-			}, nil
-		}
-		defaults = &converted
-	}
+
 	limits := jsonutil.CloneJSONInValue(command.Limits)
 	receipt, err := r.base.StartTurn(ctx, basesession.StartTurnCommand{
 		Meta:      command.Meta,
 		SessionID: command.SessionID,
 		TurnID:    command.TurnID,
 		Input:     input,
-		Defaults:  defaults,
+		Defaults:  command.Configuration,
 		Limits:    limits,
 	})
 	return receipt, err
@@ -454,19 +426,6 @@ func (r *Runtime) EditAndResend(
 			Message:   err.Error(),
 		}, nil
 	}
-	var defaults *basesession.SessionConfiguration
-	if command.Configuration != nil {
-		converted, cfgErr := baseConfigurationFromV2(*command.Configuration)
-		if cfgErr != nil {
-			return &basesession.CommandReceipt{
-				CommandID: command.Meta.ID,
-				SessionID: command.SessionID,
-				TurnID:    command.TurnID,
-				Message:   cfgErr.Error(),
-			}, nil
-		}
-		defaults = &converted
-	}
 	limits := jsonutil.CloneJSONInValue(command.Limits)
 	carried := make([]basesession.ToolResultID, len(command.CarryForwardToolResultIDs))
 	copy(carried, command.CarryForwardToolResultIDs)
@@ -477,7 +436,7 @@ func (r *Runtime) EditAndResend(
 		TurnID:                    command.TurnID,
 		Input:                     input,
 		CarryForwardToolResultIDs: carried,
-		Defaults:                  defaults,
+		Defaults:                  command.Configuration,
 		Limits:                    limits,
 	})
 	return receipt, err
