@@ -159,23 +159,6 @@ type SessionListItem struct {
 	ActiveRuns []basesession.TurnID  `json:"activeRuns,omitempty"`
 }
 
-type CommandReceipt struct {
-	CommandID                basesession.CommandID                           `json:"commandID"`
-	Accepted                 bool                                            `json:"accepted"`
-	Duplicate                bool                                            `json:"duplicate,omitempty"`
-	SessionID                basesession.SessionID                           `json:"sessionID,omitempty"`
-	TurnID                   basesession.TurnID                              `json:"turnID,omitempty"`
-	SessionRevision          basesession.Revision                            `json:"sessionRevision,omitempty"`
-	RunRevision              basesession.Revision                            `json:"runRevision,omitempty"`
-	OperationIDs             []basesession.ModelOperationID                  `json:"operationIDs,omitempty"`
-	ToolCallIDs              []basesession.ToolCallID                        `json:"toolCallIDs,omitempty"`
-	WaitIDs                  []basesession.WaitID                            `json:"waitIDs,omitempty"`
-	AlreadyActiveToolCallIDs []basesession.ToolCallID                        `json:"alreadyActiveToolCallIDs,omitempty"`
-	StarterText              string                                          `json:"starterText,omitempty"`
-	Message                  string                                          `json:"message,omitempty"`
-	PreparationFailure       *basesession.OperationPreparationFailureDetails `json:"preparationFailure,omitempty"`
-}
-
 type CreateSessionCommand struct {
 	Meta          basesession.CommandMeta `json:"meta"`
 	SessionID     basesession.SessionID   `json:"sessionID,omitempty"`

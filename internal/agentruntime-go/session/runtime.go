@@ -118,13 +118,13 @@ func (r *Runtime) PreviewInstructionSkill(
 func (r *Runtime) CreateSession(
 	ctx context.Context,
 	command CreateSessionCommand,
-) (*CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
 	defaults, err := baseConfigurationFromV2(command.Configuration)
 	if err != nil {
-		return &CommandReceipt{
+		return &basesession.CommandReceipt{
 			CommandID: command.Meta.ID,
 			SessionID: command.SessionID,
 			Message:   err.Error(),
@@ -136,19 +136,19 @@ func (r *Runtime) CreateSession(
 		Title:     command.Title,
 		Defaults:  defaults,
 	})
-	return v2CommandReceiptFromBase(receipt), err
+	return receipt, err
 }
 
 func (r *Runtime) UpdateSessionConfiguration(
 	ctx context.Context,
 	command UpdateSessionConfigurationCommand,
-) (*CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
 	defaults, err := baseConfigurationFromV2(command.Configuration)
 	if err != nil {
-		return &CommandReceipt{
+		return &basesession.CommandReceipt{
 			CommandID: command.Meta.ID,
 			SessionID: command.SessionID,
 			Message:   err.Error(),
@@ -159,13 +159,13 @@ func (r *Runtime) UpdateSessionConfiguration(
 		SessionID: command.SessionID,
 		Defaults:  defaults,
 	})
-	return v2CommandReceiptFromBase(receipt), err
+	return receipt, err
 }
 
 func (r *Runtime) RenameSession(
 	ctx context.Context,
 	command RenameSessionCommand,
-) (*CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
@@ -174,13 +174,13 @@ func (r *Runtime) RenameSession(
 		SessionID: command.SessionID,
 		Title:     command.Title,
 	})
-	return v2CommandReceiptFromBase(receipt), err
+	return receipt, err
 }
 
 func (r *Runtime) DeleteSession(
 	ctx context.Context,
 	command DeleteSessionCommand,
-) (*CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
@@ -188,19 +188,19 @@ func (r *Runtime) DeleteSession(
 		Meta:      command.Meta,
 		SessionID: command.SessionID,
 	})
-	return v2CommandReceiptFromBase(receipt), err
+	return receipt, err
 }
 
 func (r *Runtime) StartRun(
 	ctx context.Context,
 	command StartRunCommand,
-) (*CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
 	input, err := baseUserInputFromV2(command.Input)
 	if err != nil {
-		return &CommandReceipt{
+		return &basesession.CommandReceipt{
 			CommandID: command.Meta.ID,
 			SessionID: command.SessionID,
 			TurnID:    command.TurnID,
@@ -211,7 +211,7 @@ func (r *Runtime) StartRun(
 	if command.Configuration != nil {
 		converted, cfgErr := baseConfigurationFromV2(*command.Configuration)
 		if cfgErr != nil {
-			return &CommandReceipt{
+			return &basesession.CommandReceipt{
 				CommandID: command.Meta.ID,
 				SessionID: command.SessionID,
 				TurnID:    command.TurnID,
@@ -229,19 +229,19 @@ func (r *Runtime) StartRun(
 		Defaults:  defaults,
 		Limits:    limits,
 	})
-	return v2CommandReceiptFromBase(receipt), err
+	return receipt, err
 }
 
 func (r *Runtime) UpdateContinuationInput(
 	ctx context.Context,
 	command UpdateContinuationInputCommand,
-) (*CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
 	input, err := baseContinuationFromV2(command.Input)
 	if err != nil {
-		return &CommandReceipt{
+		return &basesession.CommandReceipt{
 			CommandID: command.Meta.ID,
 			SessionID: command.SessionID,
 			TurnID:    command.TurnID,
@@ -260,13 +260,13 @@ func (r *Runtime) UpdateContinuationInput(
 		ExpectedInputRevision: expectedRev,
 		Input:                 input,
 	})
-	return v2CommandReceiptFromBase(receipt), err
+	return receipt, err
 }
 
 func (r *Runtime) ContinueRun(
 	ctx context.Context,
 	command ContinueRunCommand,
-) (*CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
@@ -275,13 +275,13 @@ func (r *Runtime) ContinueRun(
 		SessionID: command.SessionID,
 		TurnID:    command.TurnID,
 	})
-	return v2CommandReceiptFromBase(receipt), err
+	return receipt, err
 }
 
 func (r *Runtime) ExecuteCalls(
 	ctx context.Context,
 	command ExecuteCallsCommand,
-) (*CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
@@ -294,13 +294,13 @@ func (r *Runtime) ExecuteCalls(
 		CallIDs:   callIDs,
 		Continue:  command.Continue,
 	})
-	return v2CommandReceiptFromBase(receipt), err
+	return receipt, err
 }
 
 func (r *Runtime) RetryCall(
 	ctx context.Context,
 	command RetryCallCommand,
-) (*CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
@@ -310,13 +310,13 @@ func (r *Runtime) RetryCall(
 		TurnID:    command.TurnID,
 		CallID:    command.CallID,
 	})
-	return v2CommandReceiptFromBase(receipt), err
+	return receipt, err
 }
 
 func (r *Runtime) SkipCall(
 	ctx context.Context,
 	command SkipCallCommand,
-) (*CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
@@ -326,13 +326,13 @@ func (r *Runtime) SkipCall(
 		TurnID:    command.TurnID,
 		CallID:    command.CallID,
 	})
-	return v2CommandReceiptFromBase(receipt), err
+	return receipt, err
 }
 
 func (r *Runtime) CompleteCallAsError(
 	ctx context.Context,
 	command CompleteCallAsErrorCommand,
-) (*CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
@@ -343,19 +343,19 @@ func (r *Runtime) CompleteCallAsError(
 		CallID:    command.CallID,
 		Error:     command.Error,
 	})
-	return v2CommandReceiptFromBase(receipt), err
+	return receipt, err
 }
 
 func (r *Runtime) ResolveWait(
 	ctx context.Context,
 	command ResolveWaitCommand,
-) (*CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
 	input := command.Input.Clone()
 	if len(input) != 0 && !input.Valid() {
-		return &CommandReceipt{
+		return &basesession.CommandReceipt{
 			CommandID: command.Meta.ID,
 			SessionID: command.SessionID,
 			TurnID:    command.TurnID,
@@ -370,13 +370,13 @@ func (r *Runtime) ResolveWait(
 		Resolution: command.Resolution,
 		Input:      input,
 	})
-	return v2CommandReceiptFromBase(receipt), err
+	return receipt, err
 }
 
 func (r *Runtime) SetAutomationHold(
 	ctx context.Context,
 	command SetAutomationHoldCommand,
-) (*CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
@@ -389,13 +389,13 @@ func (r *Runtime) SetAutomationHold(
 		Enabled:      command.Enabled,
 		Scope:        command.Scope,
 	})
-	return v2CommandReceiptFromBase(receipt), err
+	return receipt, err
 }
 
 func (r *Runtime) PauseRun(
 	ctx context.Context,
 	command PauseRunCommand,
-) (*CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
@@ -404,13 +404,13 @@ func (r *Runtime) PauseRun(
 		SessionID: command.SessionID,
 		TurnID:    command.TurnID,
 	})
-	return v2CommandReceiptFromBase(receipt), err
+	return receipt, err
 }
 
 func (r *Runtime) ResumeRun(
 	ctx context.Context,
 	command ResumeRunCommand,
-) (*CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
@@ -419,13 +419,13 @@ func (r *Runtime) ResumeRun(
 		SessionID: command.SessionID,
 		TurnID:    command.TurnID,
 	})
-	return v2CommandReceiptFromBase(receipt), err
+	return receipt, err
 }
 
 func (r *Runtime) CancelRun(
 	ctx context.Context,
 	command CancelRunCommand,
-) (*CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
@@ -435,19 +435,19 @@ func (r *Runtime) CancelRun(
 		TurnID:    command.TurnID,
 		Reason:    command.Reason,
 	})
-	return v2CommandReceiptFromBase(receipt), err
+	return receipt, err
 }
 
 func (r *Runtime) EditAndResend(
 	ctx context.Context,
 	command EditAndResendCommand,
-) (*CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
 	input, err := baseUserInputFromV2(command.Input)
 	if err != nil {
-		return &CommandReceipt{
+		return &basesession.CommandReceipt{
 			CommandID: command.Meta.ID,
 			SessionID: command.SessionID,
 			TurnID:    command.TurnID,
@@ -458,7 +458,7 @@ func (r *Runtime) EditAndResend(
 	if command.Configuration != nil {
 		converted, cfgErr := baseConfigurationFromV2(*command.Configuration)
 		if cfgErr != nil {
-			return &CommandReceipt{
+			return &basesession.CommandReceipt{
 				CommandID: command.Meta.ID,
 				SessionID: command.SessionID,
 				TurnID:    command.TurnID,
@@ -480,13 +480,13 @@ func (r *Runtime) EditAndResend(
 		Defaults:                  defaults,
 		Limits:                    limits,
 	})
-	return v2CommandReceiptFromBase(receipt), err
+	return receipt, err
 }
 
 func (r *Runtime) OpenAppView(
 	ctx context.Context,
 	command OpenAppViewCommand,
-) (*CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
@@ -497,19 +497,19 @@ func (r *Runtime) OpenAppView(
 		AppInstanceID: command.AppInstanceID,
 		ViewID:        command.ViewID,
 	})
-	return v2CommandReceiptFromBase(receipt), err
+	return receipt, err
 }
 
 func (r *Runtime) ExecuteAppTool(
 	ctx context.Context,
 	command ExecuteAppToolCommand,
-) (*CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
 	arguments := command.Arguments.Clone()
 	if len(arguments) != 0 && !arguments.Valid() {
-		return &CommandReceipt{
+		return &basesession.CommandReceipt{
 			CommandID: command.Meta.ID,
 			SessionID: command.SessionID,
 			TurnID:    command.TurnID,
@@ -525,13 +525,13 @@ func (r *Runtime) ExecuteAppTool(
 		ToolName:      command.ToolName,
 		Arguments:     arguments,
 	})
-	return v2CommandReceiptFromBase(receipt), err
+	return receipt, err
 }
 
 func (r *Runtime) StageAppContext(
 	ctx context.Context,
 	command StageAppContextCommand,
-) (*CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
 	}
@@ -544,7 +544,7 @@ func (r *Runtime) StageAppContext(
 		ViewID:        command.ViewID,
 		Update:        command.Update,
 	})
-	return v2CommandReceiptFromBase(receipt), err
+	return receipt, err
 }
 
 func (r *Runtime) ReadAppResource(

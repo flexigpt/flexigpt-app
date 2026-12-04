@@ -30,23 +30,6 @@ export interface CapabilitySelection {
     "artifact"?: basesession$0.ArtifactSelection | null;
 }
 
-export interface CommandReceipt {
-    "commandID": basesession$0.CommandID;
-    "accepted": boolean;
-    "duplicate"?: boolean;
-    "sessionID"?: basesession$0.SessionID;
-    "turnID"?: basesession$0.TurnID;
-    "sessionRevision"?: basesession$0.Revision;
-    "runRevision"?: basesession$0.Revision;
-    "operationIDs"?: basesession$0.ModelOperationID[] | null;
-    "toolCallIDs"?: basesession$0.ToolCallID[] | null;
-    "waitIDs"?: basesession$0.WaitID[] | null;
-    "alreadyActiveToolCallIDs"?: basesession$0.ToolCallID[] | null;
-    "starterText"?: string;
-    "message"?: string;
-    "preparationFailure"?: basesession$0.OperationPreparationFailureDetails | null;
-}
-
 export interface CompleteCallAsErrorCommand {
     "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;

@@ -376,45 +376,6 @@ func v2SessionFromBase(value basesession.Session) (Session, error) {
 	}, nil
 }
 
-func v2CommandReceiptFromBase(receipt *basesession.CommandReceipt) *CommandReceipt {
-	if receipt == nil {
-		return nil
-	}
-	ops := make([]basesession.ModelOperationID, len(receipt.OperationIDs))
-	copy(ops, receipt.OperationIDs)
-	calls := make([]basesession.ToolCallID, len(receipt.ToolCallIDs))
-	copy(calls, receipt.ToolCallIDs)
-	waits := make([]basesession.WaitID, len(receipt.WaitIDs))
-	copy(waits, receipt.WaitIDs)
-	activeCalls := make([]basesession.ToolCallID, len(receipt.AlreadyActiveToolCallIDs))
-	copy(activeCalls, receipt.AlreadyActiveToolCallIDs)
-	var prepFailure *basesession.OperationPreparationFailureDetails
-	if receipt.PreparationFailure != nil {
-		res, _ := jsonutil.TranslateJSON[basesession.OperationResolutionSummary](receipt.PreparationFailure.Resolution)
-		prepFailure = &basesession.OperationPreparationFailureDetails{
-			Code:       receipt.PreparationFailure.Code,
-			Message:    receipt.PreparationFailure.Message,
-			Resolution: res,
-		}
-	}
-	return &CommandReceipt{
-		CommandID:                receipt.CommandID,
-		Accepted:                 receipt.Accepted,
-		Duplicate:                receipt.Duplicate,
-		SessionID:                receipt.SessionID,
-		TurnID:                   receipt.TurnID,
-		SessionRevision:          receipt.SessionRevision,
-		RunRevision:              receipt.TurnRevision,
-		OperationIDs:             ops,
-		ToolCallIDs:              calls,
-		WaitIDs:                  waits,
-		AlreadyActiveToolCallIDs: activeCalls,
-		StarterText:              receipt.StarterText,
-		Message:                  receipt.Message,
-		PreparationFailure:       prepFailure,
-	}
-}
-
 func v2RuntimeEventFromBase(event basesession.RuntimeEvent) RuntimeEvent {
 	kind := RuntimeEventKind(event.Kind)
 	switch event.Kind {

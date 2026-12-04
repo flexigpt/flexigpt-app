@@ -66,24 +66,24 @@ func (w *SessionRuntimeWrapper) PreviewInstructionSkill(
 
 func (w *SessionRuntimeWrapper) OpenAppView(
 	command sessionRuntime.OpenAppViewCommand,
-) (*sessionRuntime.CommandReceipt, error) {
-	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*sessionRuntime.CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
+	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.OpenAppView(context.Background(), command)
 	})
 }
 
 func (w *SessionRuntimeWrapper) ExecuteAppTool(
 	command sessionRuntime.ExecuteAppToolCommand,
-) (*sessionRuntime.CommandReceipt, error) {
-	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*sessionRuntime.CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
+	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.ExecuteAppTool(context.Background(), command)
 	})
 }
 
 func (w *SessionRuntimeWrapper) StageAppContext(
 	command sessionRuntime.StageAppContextCommand,
-) (*sessionRuntime.CommandReceipt, error) {
-	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*sessionRuntime.CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
+	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.StageAppContext(context.Background(), command)
 	})
 }
@@ -101,136 +101,136 @@ func (w *SessionRuntimeWrapper) ReadAppResource(
 
 func (w *SessionRuntimeWrapper) CreateSession(
 	command sessionRuntime.CreateSessionCommand,
-) (*sessionRuntime.CommandReceipt, error) {
-	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*sessionRuntime.CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
+	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.CreateSession(context.Background(), command)
 	})
 }
 
 func (w *SessionRuntimeWrapper) UpdateSessionConfiguration(
 	command sessionRuntime.UpdateSessionConfigurationCommand,
-) (*sessionRuntime.CommandReceipt, error) {
-	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*sessionRuntime.CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
+	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.UpdateSessionConfiguration(context.Background(), command)
 	})
 }
 
 func (w *SessionRuntimeWrapper) RenameSession(
 	command sessionRuntime.RenameSessionCommand,
-) (*sessionRuntime.CommandReceipt, error) {
-	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*sessionRuntime.CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
+	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.RenameSession(context.Background(), command)
 	})
 }
 
 func (w *SessionRuntimeWrapper) DeleteSession(
 	command sessionRuntime.DeleteSessionCommand,
-) (*sessionRuntime.CommandReceipt, error) {
-	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*sessionRuntime.CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
+	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.DeleteSession(context.Background(), command)
 	})
 }
 
 func (w *SessionRuntimeWrapper) StartRun(
 	command sessionRuntime.StartRunCommand,
-) (*sessionRuntime.CommandReceipt, error) {
-	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*sessionRuntime.CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
+	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.StartRun(context.Background(), command)
 	})
 }
 
 func (w *SessionRuntimeWrapper) UpdateContinuationInput(
 	command sessionRuntime.UpdateContinuationInputCommand,
-) (*sessionRuntime.CommandReceipt, error) {
-	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*sessionRuntime.CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
+	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.UpdateContinuationInput(context.Background(), command)
 	})
 }
 
 func (w *SessionRuntimeWrapper) ContinueRun(
 	command sessionRuntime.ContinueRunCommand,
-) (*sessionRuntime.CommandReceipt, error) {
-	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*sessionRuntime.CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
+	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.ContinueRun(context.Background(), command)
 	})
 }
 
 func (w *SessionRuntimeWrapper) ExecuteCalls(
 	command sessionRuntime.ExecuteCallsCommand,
-) (*sessionRuntime.CommandReceipt, error) {
-	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*sessionRuntime.CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
+	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.ExecuteCalls(context.Background(), command)
 	})
 }
 
 func (w *SessionRuntimeWrapper) RetryCall(
 	command sessionRuntime.RetryCallCommand,
-) (*sessionRuntime.CommandReceipt, error) {
-	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*sessionRuntime.CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
+	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.RetryCall(context.Background(), command)
 	})
 }
 
 func (w *SessionRuntimeWrapper) SkipCall(
 	command sessionRuntime.SkipCallCommand,
-) (*sessionRuntime.CommandReceipt, error) {
-	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*sessionRuntime.CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
+	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.SkipCall(context.Background(), command)
 	})
 }
 
 func (w *SessionRuntimeWrapper) CompleteCallAsError(
 	command sessionRuntime.CompleteCallAsErrorCommand,
-) (*sessionRuntime.CommandReceipt, error) {
-	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*sessionRuntime.CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
+	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.CompleteCallAsError(context.Background(), command)
 	})
 }
 
 func (w *SessionRuntimeWrapper) ResolveWait(
 	command sessionRuntime.ResolveWaitCommand,
-) (*sessionRuntime.CommandReceipt, error) {
-	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*sessionRuntime.CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
+	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.ResolveWait(context.Background(), command)
 	})
 }
 
 func (w *SessionRuntimeWrapper) SetAutomationHold(
 	command sessionRuntime.SetAutomationHoldCommand,
-) (*sessionRuntime.CommandReceipt, error) {
-	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*sessionRuntime.CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
+	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.SetAutomationHold(context.Background(), command)
 	})
 }
 
 func (w *SessionRuntimeWrapper) PauseRun(
 	command sessionRuntime.PauseRunCommand,
-) (*sessionRuntime.CommandReceipt, error) {
-	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*sessionRuntime.CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
+	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.PauseRun(context.Background(), command)
 	})
 }
 
 func (w *SessionRuntimeWrapper) ResumeRun(
 	command sessionRuntime.ResumeRunCommand,
-) (*sessionRuntime.CommandReceipt, error) {
-	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*sessionRuntime.CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
+	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.ResumeRun(context.Background(), command)
 	})
 }
 
 func (w *SessionRuntimeWrapper) CancelRun(
 	command sessionRuntime.CancelRunCommand,
-) (*sessionRuntime.CommandReceipt, error) {
-	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*sessionRuntime.CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
+	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.CancelRun(context.Background(), command)
 	})
 }
 
 func (w *SessionRuntimeWrapper) EditAndResend(
 	command sessionRuntime.EditAndResendCommand,
-) (*sessionRuntime.CommandReceipt, error) {
-	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*sessionRuntime.CommandReceipt, error) {
+) (*basesession.CommandReceipt, error) {
+	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.EditAndResend(context.Background(), command)
 	})
 }
