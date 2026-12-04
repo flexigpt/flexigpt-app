@@ -36,7 +36,7 @@ export function EditAndResend(command: session$0.EditAndResendCommand): $Cancell
     return $Call.ByName("main.SessionRuntimeWrapper.EditAndResend", command);
 }
 
-export function ExecuteAppTool(command: session$0.ExecuteAppToolCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
+export function ExecuteAppTool(command: basesession$0.ExecuteAppToolCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
     return $Call.ByName("main.SessionRuntimeWrapper.ExecuteAppTool", command);
 }
 
@@ -56,7 +56,7 @@ export function ListRuntimeSessions(): $CancellablePromise<session$0.SessionList
     return $Call.ByName("main.SessionRuntimeWrapper.ListRuntimeSessions");
 }
 
-export function OpenAppView(command: session$0.OpenAppViewCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
+export function OpenAppView(command: basesession$0.OpenAppViewCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
     return $Call.ByName("main.SessionRuntimeWrapper.OpenAppView", command);
 }
 
@@ -72,7 +72,7 @@ export function PreviewInstructionSkill(request: basesession$0.InstructionSkillP
     return $Call.ByName("main.SessionRuntimeWrapper.PreviewInstructionSkill", request);
 }
 
-export function ReadAppResource(request: session$0.ReadAppResourceRequest): $CancellablePromise<basesession$0.AppResourceReadResult> {
+export function ReadAppResource(request: basesession$0.ReadAppResourceRequest): $CancellablePromise<basesession$0.AppResourceReadResult> {
     return $Call.ByName("main.SessionRuntimeWrapper.ReadAppResource", request);
 }
 
@@ -100,7 +100,7 @@ export function SkipCall(command: session$0.SkipCallCommand): $CancellablePromis
     return $Call.ByName("main.SessionRuntimeWrapper.SkipCall", command);
 }
 
-export function StageAppContext(command: session$0.StageAppContextCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
+export function StageAppContext(command: basesession$0.StageAppContextCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
     return $Call.ByName("main.SessionRuntimeWrapper.StageAppContext", command);
 }
 

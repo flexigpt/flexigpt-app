@@ -2,7 +2,6 @@ package session
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
@@ -308,38 +307,4 @@ func (a eventPublisherAdapter) PublishRuntimeEvent(
 	event basesession.RuntimeEvent,
 ) error {
 	return a.inner.PublishRuntimeEvent(ctx, event)
-}
-
-// CapabilitySelection is retained only for the V2 wire shape. Direct
-// capabilities are not accepted. Tool selections must reference a durable
-// Artifact-backed Tool.
-type CapabilitySelection struct {
-	Artifact *basesession.ArtifactSelection `json:"artifact,omitempty"`
-}
-
-func (s CapabilitySelection) CanonicalKey() string {
-	if s.Artifact != nil {
-		return s.Artifact.CanonicalKey()
-	}
-	return ""
-}
-
-type ToolSelectionIntent struct {
-	Key           string                  `json:"key,omitempty"`
-	Capability    CapabilitySelection     `json:"capability"`
-	AutoExecute   *bool                   `json:"autoExecute,omitempty"`
-	UserArguments jsonutil.CanonicalValue `json:"userArguments,omitempty"`
-}
-
-func (s ToolSelectionIntent) CanonicalKey() string {
-	if strings.TrimSpace(s.Key) != "" {
-		return s.Key
-	}
-	return s.Capability.CanonicalKey()
-}
-
-type ToolOverride struct {
-	Key   string                             `json:"key"`
-	Mode  basesession.CollectionOverrideMode `json:"mode"`
-	Value *ToolSelectionIntent               `json:"value,omitempty"`
 }

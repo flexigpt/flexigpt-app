@@ -71,16 +71,6 @@ export interface EditAndResendCommand {
     "limits"?: basesession$0.TurnLimits | null;
 }
 
-export interface ExecuteAppToolCommand {
-    "meta": basesession$0.CommandMeta;
-    "sessionID": basesession$0.SessionID;
-    "turnID": basesession$0.TurnID;
-    "appInstanceID": basesession$0.AppInstanceID;
-    "viewID": basesession$0.AppViewID;
-    "toolName": string;
-    "arguments"?: jsonutil$0.CanonicalValue;
-}
-
 export interface ExecuteCallsCommand {
     "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
@@ -134,26 +124,10 @@ export interface ModelOperationInput {
     "continuationRevision"?: basesession$0.Revision;
 }
 
-export interface OpenAppViewCommand {
-    "meta": basesession$0.CommandMeta;
-    "sessionID": basesession$0.SessionID;
-    "turnID": basesession$0.TurnID;
-    "appInstanceID": basesession$0.AppInstanceID;
-    "viewID": basesession$0.AppViewID;
-}
-
 export interface PauseRunCommand {
     "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
     "turnID": basesession$0.TurnID;
-}
-
-export interface ReadAppResourceRequest {
-    "sessionID": basesession$0.SessionID;
-    "turnID": basesession$0.TurnID;
-    "appInstanceID": basesession$0.AppInstanceID;
-    "viewID": basesession$0.AppViewID;
-    "resourceURI"?: string;
 }
 
 export interface RenameSessionCommand {
@@ -258,15 +232,6 @@ export interface SkipCallCommand {
     "sessionID": basesession$0.SessionID;
     "turnID": basesession$0.TurnID;
     "callID": basesession$0.ToolCallID;
-}
-
-export interface StageAppContextCommand {
-    "meta": basesession$0.CommandMeta;
-    "sessionID": basesession$0.SessionID;
-    "turnID": basesession$0.TurnID;
-    "appInstanceID": basesession$0.AppInstanceID;
-    "viewID": basesession$0.AppViewID;
-    "update": basesession$0.AppContextUpdate;
 }
 
 export interface StartRunCommand {

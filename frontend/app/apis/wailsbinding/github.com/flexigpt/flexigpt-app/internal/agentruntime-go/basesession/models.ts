@@ -241,6 +241,16 @@ export interface DriverState {
     "data"?: jsonutil$0.CanonicalValue;
 }
 
+export interface ExecuteAppToolCommand {
+    "meta": CommandMeta;
+    "sessionID": SessionID;
+    "turnID": TurnID;
+    "appInstanceID": AppInstanceID;
+    "viewID": AppViewID;
+    "toolName": string;
+    "arguments"?: jsonutil$0.CanonicalValue;
+}
+
 export interface HistorySelection {
     "all"?: boolean;
     "includePreviousUserTurns"?: number;
@@ -516,6 +526,14 @@ export interface ModelReasoningOverride {
     "mode"?: string | null;
 }
 
+export interface OpenAppViewCommand {
+    "meta": CommandMeta;
+    "sessionID": SessionID;
+    "turnID": TurnID;
+    "appInstanceID": AppInstanceID;
+    "viewID": AppViewID;
+}
+
 export interface OperationError {
     "code": string;
     "message": string;
@@ -559,6 +577,14 @@ export enum PreparationState {
     PreparationStatePrepared = "prepared",
     PreparationStateFailed = "failed",
 };
+
+export interface ReadAppResourceRequest {
+    "sessionID": SessionID;
+    "turnID": TurnID;
+    "appInstanceID": AppInstanceID;
+    "viewID": AppViewID;
+    "resourceURI"?: string;
+}
 
 export interface ResolutionDiagnostic {
     "severity": DiagnosticSeverity;
@@ -665,6 +691,15 @@ export interface SkillSessionState {
     "establishedGeneration"?: Revision;
     "enabled"?: ArtifactReference[] | null;
     "active"?: ArtifactReference[] | null;
+}
+
+export interface StageAppContextCommand {
+    "meta": CommandMeta;
+    "sessionID": SessionID;
+    "turnID": TurnID;
+    "appInstanceID": AppInstanceID;
+    "viewID": AppViewID;
+    "update": AppContextUpdate;
 }
 
 export interface ToolAttempt {
