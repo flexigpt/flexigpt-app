@@ -1,381 +1,1010 @@
-# Session migration: split `basesession` and `workflowsession`
+# Session architecture: BaseSession execution and WorkflowSession orchestration
 
-This proposal replaces the previous session-migration proposal. The current
-application has no `sessionv2` or `sessionv3` runtime package.
+## 1. Purpose and scope
 
-## Remaining known behavior from proposal 1 implementation
+BaseSession provides Session state and coherent model interactions. WorkflowSession adds durable graph orchestration over those interactions and over other domain operations.
 
-- BaseSession deletion writes the full canonical Session tombstone. It removes
-  both Base and Workflow payloads for that Session ID. This is acceptable
-  because deletion is a user-visible Session deletion, not a partial runtime
-  cleanup.
-- WorkflowSession has no Session deletion command, deletion sink, or durable
-  tombstone authority. It only forgets its process-local extension after the
-  BaseSession deletion commit.
-- V2 lists skip Workflow-only documents. V3 lists continue to use canonical index and FTS data.
-- V2 search may use canonical FTS behavior. Exact legacy substring behavior is not preserved.
-- BaseSession types are concrete types. The inspected `session` and
-  `basesession` source contains no Go `type X = Y` aliases.
-- V2 wire adapters remain only where their JSON shape differs from the
-  BaseSession contract.
+The normal Wails application path and frontend migration to BaseSession are complete. WorkflowSession remains in development. The remaining migration replaces its independent model and Agent-loop implementation with BaseSession-owned Turns, then removes redundant contracts, setup behavior, and persistence logic.
 
-## Current decision
+This document defines:
 
-Create:
+- The functional responsibilities of Session, Turn, ModelOperation, and Workflow Execution.
+- The boundary between runtime state machines, setup, source planning, and domain execution.
+- The interaction between graph nodes and BaseSession Turns.
+- Persistence, command, concurrency, recovery, and lifecycle requirements.
+- The current implementation and the remaining work.
+
+WorkflowSession has no production consumer that requires preservation of its existing Go APIs or development persistence shapes. Its changes can be breaking.
+
+Existing BaseSession normal-chat behavior and frontend integration must remain functional. Shared BaseSession changes must support applications that use BaseSession without WorkflowSession.
+
+No new tests, separate documentation, or rollout code are required. Maintenance of this HLD is required. Formatting, compilation, and available static checks remain part of implementation.
+
+## 2. Architectural goals
+
+### 2.1. One implementation of a coherent model interaction
+
+A model interaction can require several provider requests. A model can request Tools, wait for their results, and continue generation.
+
+BaseSession owns that complete interaction as a Turn.
+
+Normal chat and Workflow Model or Agent nodes use the same Turn implementation. They share:
+
+- Model-operation lifecycle.
+- Immutable operation inputs and preparation facts.
+- Provider execution and streaming.
+- Model-originated Tool calls.
+- Tool attempts, results, waits, and approvals.
+- Tool-result continuation and consumed-result protection.
+- Skill and App interaction state.
+- Turn controls, limits, outcomes, and recovery.
+
+WorkflowSession adds graph relationships and scheduling. It does not maintain another model interaction engine.
+
+### 2.2. Natural extension from BaseSession to WorkflowSession
+
+The system has one canonical Session aggregate.
+
+Workflow execution extends that Session with optional graph facts. It does not create a second normal Session, conversation runtime, configuration model, or model execution history.
+
+A BaseSession application does not need Workflow packages, Workflow setup, or a Workflow runtime.
+
+A Workflow application composes the same BaseSession runtime with the graph runtime and its domain bindings.
+
+### 2.3. Functional reuse rather than type substitution
+
+A cleanup is complete when callers use the shared behavior and the redundant implementation is removed.
+
+Moving a type, introducing an alias, or adding an adapter is not sufficient when two implementations still perform the same work.
+
+Shared behavior belongs in BaseSession or its owning domain. Workflow-only behavior stays in WorkflowSession.
+
+Adapters remain where they translate different functional contracts, such as:
+
+- Workflow expression templates into a concrete Base Turn input.
+- Artifact-backed Model configuration into provider-ready configuration.
+- Graph cancellation into a Base Turn cancellation command.
+- Native domain output into a provider-neutral Tool result.
+
+Adapters whose only purpose is to translate duplicate representations should disappear.
+
+## 3. Fundamental execution model
+
+### 3.1. Session
+
+A Session identifies a durable interaction context and its history.
+
+BaseSession owns:
+
+- Session identity, title, configuration, metadata, and lifecycle.
+- The normal conversation.
+- Historical and active Turns.
+- Base commands, revisions, event sequences, and deletion barriers.
+
+A Session contains multiple Turns. Terminal Turns remain available for inspection and replay facts.
+
+A Session can also contain optional Workflow extension state. That extension holds graph executions and graph-specific records.
+
+### 3.2. Turn
+
+A Turn is one coherent model interaction.
+
+It begins with an admitted input and ends with a terminal outcome, subject to its configured interaction policy. Between those boundaries it can contain several model requests and Tool executions.
+
+Example:
 
 ```text
-internal/agentruntime-go/basesession
-internal/agentruntime-go/workflowsession
+Turn
+  Input
+    -> ModelOperation 1
+    -> model requests Tool A and Tool B
+    -> Tool attempts and selected results
+    -> ModelOperation 2 receives those results
+    -> terminal assistant response
 ```
 
-No compatibility Session runtime package remains.
+A wait for approval, manual Tool execution, recovery review, or continuation does not create a different interaction owner. The same Turn retains the pending work and its relationships.
 
-- BaseSession is the frontend-visible normal chat path.
-- WorkflowSession is initialized for Workflow execution.
-- The frontend does not call WorkflowSession normal-chat APIs.
-- WorkflowSession has no normal Session lifecycle, conversation, App,
-  attachment-admission, normal projection, or Session deletion authority.
+The normal-chat admission invariant is one active normal Turn per Session. Historical terminal Turns do not block later Turns.
+
+Workflow-owned Turns use explicit ownership and conversation boundaries. They can run concurrently when graph scheduling permits that concurrency.
+
+### 3.3. ModelOperation
+
+A ModelOperation is one provider round trip within a Turn.
+
+It records:
+
+- The immutable effective configuration.
+- Ordered history and current input.
+- Preparation and resolved execution facts.
+- Queued, preparing, running, and terminal lifecycle.
+- Text and thinking streams.
+- Protocol outputs and generated Tool proposals.
+- Provider usage and debugger details.
+- Failure, cancellation, and interruption facts.
+
+A Turn can contain multiple ModelOperations. A Tool-result continuation creates another ModelOperation in the same Turn.
+
+Immutable operation snapshots are intentional history. They are not a second mutable conversation or a second execution owner.
+
+### 3.4. Model and Tool protocol coherence
+
+BaseSession owns the relationship between a model Tool request and the results supplied to its continuation.
+
+Required behavior includes:
+
+- Associate each model-originated Tool call with its originating ModelOperation.
+- Preserve provider call identity and prepared binding identity.
+- Resolve all required local calls before continuation.
+- Include the selected, unconsumed results in the next ModelOperation.
+- Record which later ModelOperation consumed each result.
+- Reject changes to results already consumed by a later operation.
+- Keep provider-managed Tool observations distinct from locally executable calls.
+- Preserve rich Tool output and provider protocol output.
+
+Workflow scheduling cannot replace a required Tool result with unrelated graph data or start a continuation that bypasses these rules.
+
+### 3.5. Workflow Execution
+
+An Execution is one durable run of a Workflow graph.
+
+It owns graph progress, not the internal protocol of a model interaction.
+
+An Execution can:
+
+- Contain no model interactions.
+- Start one or several Model or Agent nodes.
+- Run independent branches.
+- Wait for timers, events, channels, human responses, or child completion.
+- Invoke Tools, Services, Activities, or nested Workflows.
+- Apply retries, resource limits, reconciliation, and compensation.
+- Remain active across process restart.
+
+An Execution therefore contains or references Turns through its Model and Agent nodes. It does not replace the Turn.
+
+### 3.6. ProgramFrames and WorkItems
+
+A ProgramFrame is a durable interpreter scope within an Execution. It records structured control progress, child ownership, evaluation boundaries, and scope-local state.
+
+A WorkItem is a graph scheduling unit. Its responsibilities include:
+
+- Readiness and dependency relationships.
+- Selected graph operation and captured graph input.
+- Frame ownership.
+- Scheduling, resources, and graph budgets.
+- Graph attempt and retry relationships.
+- Completion routing.
+
+For a Model or Agent node, the WorkItem references a Base Turn. It does not independently execute provider requests or retain a second model transcript.
+
+For a direct Tool, Service, or Activity node, the WorkItem owns graph scheduling around a domain operation. It does not require a model Turn when no model interaction exists.
 
 ```mermaid
 flowchart TB
-    Frontend[Wails frontend] --> BS[basesession]
-    WS[workflowsession] --> BS
+    Document[Canonical Session document]
+    Base[BaseSession state]
+    Workflow[Optional Workflow state]
 
-    WorkflowSetup[workflowruntime] --> WS
-    BaseSetup[sessionruntime] --> BS
-    WorkflowSetup --> WS
+    Turn[Base Turn]
+    Operation[Base ModelOperation]
+    Tool[Base model-originated Tool calls]
 
-    BS --> Store[sessionstorev3]
-    WS --> Store
+    Execution[Workflow Execution]
+    Frame[ProgramFrame]
+    Node[Model or Agent graph node]
+    Direct[Direct domain graph node]
+
+    Document --> Base
+    Document --> Workflow
+    Base --> Turn
+    Turn --> Operation
+    Turn --> Tool
+
+    Workflow --> Execution
+    Execution --> Frame
+    Frame --> Node
+    Frame --> Direct
+    Node -->|Turn reference| Turn
 ```
 
-## Dependency direction
+## 4. Functional ownership
 
-```text
-session -> basesession
-workflowsession -> basesession
-workflowruntime -> workflowsession
-sessionstorev3 -> basesession and workflowsession
-basesession must not import workflowsession
-basesession must not import session
-domain packages must not import session packages
-```
+### 4.1. BaseSession runtime
 
-## `basesession` ownership
+`internal/agentruntime-go/basesession` owns the reusable interaction state machines.
 
-`basesession` owns normal Session behavior and canonical normal types.
+| Functional area         | BaseSession responsibility                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------- |
+| Session lifecycle       | Create, rename, configure, read, and delete Sessions                                              |
+| Turn admission          | Admit normal and externally owned Turns with explicit scope                                       |
+| Conversation boundaries | Select normal history or accept an explicit isolated interaction input                            |
+| Model lifecycle         | Prepare, dispatch, stream, settle, and recover ModelOperations                                    |
+| Model Tool protocol     | Register calls, select results, enforce continuation ordering, protect consumed results           |
+| Tool lifecycle          | Evaluation, attempts, results, waits, manual controls, and retry eligibility for Turn-owned calls |
+| Skills                  | Durable Turn-owned enabled and active state, with private execution in Skill Runtime              |
+| Apps                    | App instances, views, approved context, and Turn-owned App Tool interaction                       |
+| Controls                | Turn pause, resume, cancel, automation holds, and continuation                                    |
+| Observability           | Detailed Base events, subscriptions, snapshots, usage, and debugger facts                         |
+| Durability              | Base checkpoints, restoration, deletion commands, and tombstones                                  |
 
-It owns:
+BaseSession interprets neither Workflow source nor graph topology.
 
-- Session identity, title, metadata, revision, commands, event sequence, tombstone state.
-- Session defaults and invocation defaults.
-- Artifact selections, pins, model defaults, Tool selections, Skill selections, MCP selections.
-- Attachment handles and attachment admission contracts.
-- Conversation messages.
-- Durable normal turns.
-- One active normal turn per Session.
-- Model operations with immutable history and current snapshots.
+It receives generic external-owner identities. It does not need to understand Execution IDs, WorkItem IDs, declaration paths, graph branches, or compensation policy.
+
+### 4.2. BaseSession setup
+
+`internal/agentruntimesetup/sessionruntime` prepares and executes Base interactions through domain APIs.
+
+Its shared responsibilities include:
+
+- Resolve Model, Agent, Workspace, Text, Tool, Skill, and MCP contributions.
+- Apply Base-owned invocation configuration.
+- Validate selected source identities and pins.
+- Prepare effective instructions and provider Tool choices.
+- Materialize admitted attachment handles.
+- Build provider inputs from Base interaction snapshots.
+- Prepare private Model execution resources.
+- Call the inference runtime.
+- Decode provider output and associate Tool proposals with prepared bindings.
+- Adapt domain execution results to Base contracts.
+
+These capabilities serve both normal and Workflow-owned Turns.
+
+An explicitly prepared Workflow invocation can supply captured contribution facts. Base setup must consume those facts without rebuilding a different request from current Session defaults or current Agent and Workspace graphs.
+
+Normal and Workflow invocation policies can differ where their behavior differs. Those differences must be explicit inputs to shared preparation, not separate provider execution implementations.
+
+### 4.3. WorkflowSession runtime
+
+`internal/agentruntime-go/workflowsession` owns durable graph orchestration.
+
+Its responsibilities include:
+
+- Executions and ProgramFrames.
+- WorkItem dependencies and readiness.
+- Structured control flow and interpreter state.
+- Fork, join, completion, and child ownership.
+- Workflow state updates and deterministic parent-state merges.
+- Timers, channels, ports, event subscriptions, and signal delivery.
+- Trigger registrations, occurrences, overlap policy, and queues.
+- Resource claims, leases, rate windows, and graph concurrency.
+- Execution, frame, and node budgets.
+- Graph retry scheduling.
+- Reconciliation and Saga compensation.
+- Graph cancellation, bounded cleanup, and recovery.
+- Workflow projections and Workflow commands.
+- Durable references from Model and Agent nodes to Base Turns.
+
+For a Model or Agent node, WorkflowSession decides when the node can start and what graph consequence follows its completion. BaseSession runs the coherent interaction.
+
+WorkflowSession has no authority over normal Session creation, configuration mutation, attachment capture, normal conversation editing, App lifecycle, or Session deletion.
+
+### 4.4. Workflow source planning and admission
+
+Workflow source semantics and runtime graph execution are separate layers.
+
+The Workflow Artifact domain resolves and validates:
+
+- Source grammar and declaration validity.
+- Static schemas and expression scope.
+- Artifact composition and closure.
+- Target relationships and interfaces.
+- Declaration inventory and canonical paths.
+
+`internal/agentruntimesetup/workflowruntime` then lowers those admitted facts into runtime values.
+
+Workflow setup owns:
+
+- Workflow command preparation.
+- Stable caller command identity before source resolution.
+- Artifact pin acquisition and verification.
+- Runtime binding registration and capability checks.
+- Runtime-neutral ProgramSnapshot construction.
+- Typed Model and Agent invocation templates.
+- Captured target, input, context, port, and contribution facts.
+- Runtime composition.
+
+Workflow setup does not execute graph control flow or duplicate Base provider execution.
+
+### 4.5. Workflow-to-Base interaction boundary
+
+The interaction boundary has two necessary translations:
+
+- Concrete Workflow node input into a Base-owned Turn request.
+- Base Turn progress and terminal facts into graph-node progress.
+
+This boundary is narrow. It does not translate between two complete model execution representations.
+
+`internal/agentruntimesetup/workflowsessionruntime` currently contains a second Model and Tool binder. Its Model and Agent execution responsibilities must be reduced or moved to the shared Base setup path.
+
+After reconciliation, any remaining package at that path should contain only required composition and graph-to-Base coordination. A separate package is not required if its remaining behavior fits the existing setup packages.
+
+### 4.6. Domain execution
+
+Native execution stays in its owning domain.
+
+| Domain                        | Responsibility                                                                                            |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Inference                     | Provider registration, capability resolution, transport, completion execution, stream callbacks           |
+| Model setup                   | Source-backed Model resolution, request defaults, credentials, immutable non-secret runtime configuration |
+| Tool setup                    | Tool binding, current executable verification, native invocation, provider-neutral output conversion      |
+| MCP                           | Connection state, discovery, policy, approvals, source identity, digests, invocation, and App policy      |
+| Skill                         | Skill registration, rendering, private sessions, lifecycle Tools, and active-state observation            |
+| Attachment                    | Source inspection, immutable capture, handles, and materialization                                        |
+| Service and Activity bindings | Native operation preparation, execution, result conversion, and private state                             |
+
+Runtime domains remain independent of Session and Workflow state machines. Setup adapters can implement Session or Workflow ports over those domains.
+
+MCP policy must not move into either Session runtime.
+
+## 5. Required Model and Agent node behavior
+
+### 5.1. Node admission and Turn ownership
+
+Each admitted Model or Agent node execution owns a Base Turn.
+
+BaseSession needs a generic ownership contract with:
+
+- Owner category.
+- Stable owner identity.
+- Interaction or conversation scope.
+- Explicit input and history policy.
+- Turn execution policy.
+
+The contract must not import Workflow types.
+
+Workflow state records the relationship between:
+
+- Execution.
+- Frame and WorkItem.
+- Graph attempt.
+- Base Turn ID.
+
+The relationship must support idempotent restart and command replay.
+
+### 5.2. Input capture and history
+
+Normal chat uses the normal Session conversation and its history policy.
+
+Workflow nodes use an explicit ordered interaction boundary. Their input can be derived from graph state, expressions, channel snapshots, or prior graph outcomes.
+
+At the node boundary:
+
+1. Workflow evaluates graph expressions at the recorded logical time.
+2. Workflow captures the concrete selected target and graph input.
+3. Required message and invocation values become Base Turn input.
+4. BaseSession retains the interaction facts needed for model execution and continuation.
+
+Internal Workflow messages must not enter normal chat history merely because the Turn belongs to the same Session.
+
+This isolation requires an explicit Base conversation or transcript scope. It does not require a second Workflow conversation engine.
+
+Workflow can retain source expressions and graph input facts required for graph replay. Once a Base Turn owns concrete model input, Workflow must reference that input rather than maintain a second executable transcript.
+
+### 5.3. Single-model and Agent policies
+
+The current single-model and Agent paths have different completion behavior.
+
+- A single-model node requests one model round trip and exposes that operation's result.
+- An Agent node can execute model-originated Tools and continue until the coherent interaction completes or waits for intervention.
+
+Both use Base Turn and ModelOperation machinery. Their different completion rules belong in explicit Base execution policy or a Base driver.
+
+A single-model node that returns local Tool requests must preserve those requests and report the configured boundary accurately. It must not report a fully completed Tool interaction while required results remain unresolved.
+
+The implementation must preserve intentional single-model behavior without retaining a second provider driver.
+
+### 5.4. Model-originated Tools
+
+A Tool requested by a model belongs to the Base Turn.
+
+BaseSession owns:
+
+- ToolCall identity and origin.
+- Prepared binding and arguments.
+- Evaluation and approval wait.
+- Attempts and selected results.
+- Retry and manual-result eligibility.
+- Consumed-result protection.
+- Continuation into the next ModelOperation.
+
+Workflow can expose a model-originated Tool as a graph scheduling node when graph policy needs that visibility. Such a node references the Base Turn and ToolCall IDs.
+
+There is only one dispatch authority for each call.
+
+- Base automation can execute it under Base policy.
+- Or Workflow can schedule it and request execution through Base commands.
+
+These modes must be explicit. Both runtimes must not independently dispatch the same Tool call.
+
+Ordinary Agent Tool calls need not become separate graph nodes when Base Turn automation already provides the required behavior.
+
+### 5.5. Node output
+
+Workflow observes an authoritative Base Turn result.
+
+Graph-visible output can include a deliberate projection, such as final assistant text or structured output. That projection records the Base Turn and operation identity from which it was selected.
+
+It is not another authoritative copy of:
+
 - Model stream state.
-- Provider usage, protocol outputs, debugger details.
-- Tool calls, attempts, results, waits, continuation, controls, limits, usage, outcomes.
-- App instances, App views, App context.
-- Detailed runtime events and subscriptions.
-- Checkpoint, recovery, deletion, read, list, search, and export ports.
-- Base projections.
+- Provider usage.
+- Debug details.
+- Provider protocol outputs.
+- Tool calls and results.
+- Turn transcript.
 
-BaseSession owns normal conversation and normal LLM round trips. A normal
-user-visible request creates one BaseSession `Turn`; its `ModelOperation`
-records the LLM request and response lifecycle. WorkflowSession must not
-create a second normal conversation or normal-turn representation for that
-same request.
+Persisted graph output is valid where later expressions need a stable value. Its role is graph data, not model lifecycle ownership.
 
-The base runtime must preserve detailed V2-compatible events:
+### 5.6. Direct domain nodes
 
-- Session lifecycle.
-- Turn lifecycle.
-- Model operation lifecycle.
-- Text and thinking stream events.
-- Tool lifecycle.
-- Wait lifecycle.
-- Continuation lifecycle.
-- Automation changes.
-- App lifecycle.
-- Recovery.
+A direct Workflow Tool, Service, or Activity call can exist without any model interaction.
 
-The base runtime must preserve V2-compatible stream callbacks and usage.
+Workflow owns its scheduling, graph attempts, effects, retries, and completion relationships. The owning domain performs native execution.
 
-## `workflowsession` ownership
+No artificial Base Turn is required for deterministic graph work or a direct domain operation.
 
-`workflowsession` owns advanced Workflow and execution behavior.
+Shared native execution and output conversion must still be reused where behavior is identical.
 
-It owns:
+### 5.7. Handoffs
 
-- Workflow executions.
-- Program frames.
-- WorkItems.
-- Workflow attempts.
-- Workflow waits, timers, channels, subscriptions, ports.
-- Trigger registrations and occurrences.
-- Nested Workflow calls and child executions.
-- Structured control flow.
-- Resource claims, leases, rate windows, budgets.
-- Retry scheduling.
-- Reconciliation.
-- Saga compensation.
-- Workflow recovery and projections.
-- Workflow Runtime commands.
+A Workflow handoff records graph-level routing and return policy:
 
-`Execution` is not a BaseSession `Turn`. An Execution can contain multiple
-LLM WorkItems, nested ProgramFrames, timers, trigger occurrences, child
-Executions, retries, leases, compensation, and concurrent work. These facts
-cannot be represented by one normal chat turn without moving Workflow
-scheduling into BaseSession.
+- Which interaction scope is assigned to which Agent.
+- Which node or child execution owns the handoff.
+- Whether routing returns to the previous owner after completion.
 
-Workflow-scoped LLM message, Tool-result, invocation-default,
-invocation-budget, and App-context snapshots remain Workflow WorkItem replay
-facts. They are not BaseSession conversation, normal ModelOperation, normal
-Tool-call, or App lifecycle facts.
+BaseSession owns the resulting coherent Turns and their messages, Tools, waits, and App state.
 
-It may consume immutable BaseSession facts through the canonical document. It
-must not own normal conversation state, normal invocation defaults, normal
-App state, attachment admission, or normal Session deletion.
+The remaining handoff behavior must use the Base interaction boundary. A long-lived Workflow-owned Agent loop must not recreate the deleted normal conversation runtime.
 
-## Canonical document
+## 6. Commands, scheduling, and lifecycle
 
-Use one persisted aggregate.
+### 6.1. Durable start sequence
 
-Conceptual shape:
+Graph scheduling and Base Turn execution have different owners. Their handoff must be recoverable.
+
+Required sequence:
+
+1. Persist graph-node admission, stable identity, and intended Base Turn relationship.
+2. Request the Base Turn through an idempotent Base command.
+3. Persist Base Turn admission before its external work can start.
+4. Record or recover the accepted relationship in graph state.
+5. Observe Base progress and advance the graph when the required boundary is reached.
+
+Recovery must handle interruption between any two steps.
+
+A lost response or repeated scheduler pass must not create another Turn for the same graph attempt.
+
+### 6.2. Completion delivery
+
+Base events notify the Workflow runtime that a referenced Turn changed.
+
+The Base snapshot remains authoritative. Workflow completion processing must be idempotent and recoverable from persisted references and snapshots.
+
+A dropped event, full subscriber buffer, or process restart must not leave a node permanently waiting.
+
+The graph may advance only after the relevant Base result is durable.
+
+### 6.3. Revisions and event sequences
+
+Base and Workflow have different mutation streams.
+
+- Base revision and sequence describe Base-owned facts.
+- Workflow revision and sequence describe graph-owned facts.
+- Turn and Execution revisions describe their respective entities.
+
+Their fields and optimistic-concurrency checks must identify the correct owner.
+
+Taking the maximum of Base and Workflow revisions or sequences does not create a valid aggregate version. It can make unrelated mutations appear to satisfy another owner's concurrency check.
+
+A command that depends on both Base configuration and graph state must carry or capture both relevant versions.
+
+### 6.4. Pause, cancellation, and cleanup
+
+Workflow pause controls graph admission and scheduling.
+
+Base Turn pause controls the referenced coherent interaction. Whether an Execution pause also pauses already-running Turns must be an explicit command policy.
+
+Execution cancellation must:
+
+- Stop new graph work.
+- Request cancellation of owned active Base Turns.
+- Retain their references while late results settle.
+- Apply child ownership and cancellation policy.
+- Preserve observed effects and results.
+- Run declared bounded cleanup where applicable.
+- Reach terminal state only after required owned work and cleanup settle.
+
+Normal Session deletion remains a BaseSession command. Workflow cleanup cannot delete the Session.
+
+### 6.5. Retry ownership
+
+Two retry levels exist.
+
+- Base Tool retry repeats a Turn-owned Tool call before its selected result is consumed.
+- Graph-node retry repeats a failed logical graph operation under Workflow retry policy.
+
+A graph retry of a Model or Agent interaction normally creates a new Base Turn for the new graph attempt. Previous Turns and results remain historical facts.
+
+Restoring or reattaching an existing graph attempt uses its existing Turn. It is not a retry.
+
+Every graph attempt must retain the Turn relationship needed to distinguish these cases.
+
+### 6.6. Retry tolerance and domain checks
+
+Manual retry is permitted for non-active Tool work that is:
+
+- Failed.
+- Blocked.
+- Uncertain.
+- Completed with a non-success Tool result.
+
+Uncertainty, non-idempotent effects, or recovery uncertainty alone must not reject retry.
+
+Configured automatic retry is subject to its matcher, limits, deadlines, and lifecycle rules. It must not be rejected solely because work is not replay-safe.
+
+Required integrity remains:
+
+- No overlapping retry while work is binding, dispatched, or resolving.
+- No overwrite of a result consumed by a later model operation.
+- No invalid revision or command transition.
+- Preserve attempts and effect evidence.
+- Reapply domain binding, target, approval, policy, source, and digest checks.
+
+Workflow effect facts remain useful for reconciliation and compensation even when they do not prohibit retry.
+
+### 6.7. Budgets and usage
+
+BaseSession owns actual model and Turn-owned Tool usage.
+
+Workflow owns aggregate graph budgets across nodes, frames, and child executions.
+
+Workflow accounting must reference Base operations and attempts with stable identities so that:
+
+- Repeated completion delivery does not charge usage twice.
+- Recovery reconstructs the same usage.
+- Retries retain the cost of earlier attempts.
+- Parallel nodes consume the intended shared budget.
+- Cleanup follows its declared budget and deadline policy.
+
+Graph accounting is a derived ledger over Base usage, not another provider usage record.
+
+## 7. Persistence and runtime composition
+
+### 7.1. Canonical document
+
+One Store persists one canonical Session document.
+
+Conceptual live shape:
 
 ```go
 type SessionDocument struct {
-    Base     basesession.Session    `json:"base"`
-    Workflow workflowsession.State  `json:"workflow,omitempty"`
+    Base     basesession.Session   `json:"base"`
+    Workflow *workflowsession.State `json:"workflow,omitempty"`
 }
 ```
 
-Mandatory constraints:
+The Store also persists canonical deletion barriers and attachment snapshot records.
 
-- Base state is stored once.
-- Workflow `State` stores only Workflow extension facts.
-- Workflow Session runtime uses a transient BaseSession-backed view. It does
-  not persist copied Base identity, title, timestamps, normal configuration,
-  conversation, turns, normal command records, or Base event sequence.
+Attachment records are auxiliary immutable payload storage. They are not a second Session aggregate.
+
+Constraints:
+
+- Base facts are stored once.
 - Workflow state is optional.
-- V2 adapter reads and writes Base state only.
-- Workflow runtime extends the same canonical document.
-- No second Store.
-- No V2 document collection.
-- No V2 JSON blob.
-- `basesession` remains independent of `workflowsession`.
+- BaseSession remains independent of WorkflowSession.
+- Base-only applications use the same Base contracts.
+- Workflow checkpoints preserve current Base state.
+- Base checkpoints preserve current Workflow state.
+- Neither runtime writes a stale full document over the other owner.
+- Tombstones prevent late checkpoints from recreating a deleted Session.
+- Index and FTS data are derived read models.
 
-## Movement plan
+### 7.2. Runtime views
 
-### From `internal/agentruntime-go/session`
+A Workflow runtime can consume immutable Base snapshots.
 
-Keep in `session`:
+Embedding a BaseSession struct in a process-local Workflow view does not grant Base mutation authority and does not replace shared Turn execution.
 
-- V2 public commands.
-- V2 public responses.
-- V2 Session, Run, conversation, list, search, and export transport types.
-- Thin V2 to Base adapters.
+Runtime views must preserve required input facts through cloning and dispatch. Required configuration must not disappear because a field is excluded from JSON and a clone uses JSON serialization.
 
-Move or rewrite into `basesession`:
+Synchronization must reject stale snapshots or otherwise preserve newer observed Base facts. It must not reset graph progress.
 
-- Runtime ownership.
-- Session lifecycle.
-- Turn lifecycle.
-- Sequential model and Tool driver.
-- Dispatch.
-- Streams.
-- Waits.
-- Pause, resume, cancel.
-- Events.
-- Recovery.
-- App behavior.
-- Normal configuration and operation preparation.
+### 7.3. Commit ordering
 
-Relevant current behavior is in:
+External work starts only after its owning durable intent commits.
 
-```text
-runtime.go
-commands.go
-dispatch.go
-chat_driver.go
-driver.go
-preparation.go
-panic.go
-app.go
-ports.go
-```
+This requirement applies to:
 
-Do not copy the old implementation verbatim. Convert it to canonical Base facts with durable turns and immutable model operation snapshots.
+- Base model and Tool dispatch.
+- Workflow direct domain dispatch.
+- Workflow-to-Base Turn admission.
+- Accepted wait resolutions.
+- Retries and child scheduling.
 
-### From `internal/agentruntime-go/sessionv3`
+The current Base asynchronous checkpoint mechanism needs reconciliation with this requirement. Launch order alone is not commit order.
 
-Move normal behavior into `basesession`:
+Derived index failure after document commit is different from document failure. A committed mutation must not be repeated because its index update failed.
 
-- Normal Session commands.
-- Normal conversation interpreter.
-- Agent-loop interpreter.
-- Normal App behavior.
-- Normal configuration and model defaults.
-- Normal projections.
-- Attachment identity behavior.
-- Base validation and clone behavior.
+### 7.4. Recovery
 
-Move Workflow and execution behavior into `workflowsession`:
+BaseSession restores Turns, ModelOperations, Tool calls, waits, controls, and interaction history.
 
-- All `workflow*.go`.
-- Compensation.
-- Coordination.
-- Ports.
-- Resources.
-- Retry.
-- Triggers.
-- Budgets.
-- Effect state.
-- Runtime lifecycle, children, durability, forks, joins, reconciliation.
-- Workflow-specific commands and projections.
+WorkflowSession restores graph state and references. It then reconciles each active referenced Turn:
 
-Move Workflow-specific types from `sessionv3/types.go` into `workflowsession`.
+- Existing active Turn: reattach and observe.
+- Existing terminal Turn: settle the graph node idempotently.
+- Persisted start intent without admitted Turn: retry the same Base command.
+- Missing or conflicting reference: record an explicit integrity failure.
 
-The old `sessionv3` package must disappear.
+Workflow recovery must not independently mark Base model work uncertain, reconstruct provider requests, or recreate Base approval waits.
 
-## Retry policy
+Direct Workflow domain work retains its existing graph recovery, effect, reconciliation, and compensation behavior.
 
-The runtime must become tolerant of Tool retry.
+### 7.5. Application composition
 
-Remove Base and Workflow safety gates based on:
+The Wails application composes:
 
-- Effect replay safety.
-- Retry effect safety.
-- Uncertain effect state.
-- Non-idempotent effect kind.
-- Recovery uncertainty alone.
+- BaseSession runtime and normal frontend methods.
+- WorkflowSession runtime and Workflow command preparation.
+- Shared domain services.
+- One canonical `sessionstorev3.Store`.
 
-Required behavior:
+Shutdown closes graph scheduling and owned interactions before dependent domain services and the Store.
 
-- Allow manual retry for non-active Tool work that is failed, blocked, uncertain, or completed with a non-success Tool result.
-- Do not reject retry only because the effect is uncertain or non-idempotent.
-- Do not reject configured automatic retry only because work is not replay-safe.
-- Preserve attempts and effect facts.
-- Keep lifecycle integrity:
-  - no retry while binding, dispatched, or resolving
-  - no mutation after a result is consumed by a later model operation
-  - no invalid command or revision transition
-- Keep admission, Tool binding, MCP policy, MCP approval, MCP digest, MCP source, and runtime target checks in their existing domains.
-- Do not move MCP safety policy into Base or Workflow Session code.
+The composition must not require an application-specific bridge to implement core coherent-turn behavior. Core interaction ownership belongs in the runtime contracts. Wails wrappers remain transport delegation.
 
-This gives V2-like tolerance while retaining domain-owned safety.
+## 8. Package and dependency boundaries
 
-## Setup movement
+| Package or layer                                      | Intended role                                                                 |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `agentruntime-go/basesession`                         | Session aggregate and coherent interaction state machines                     |
+| `agentruntime-go/workflowsession`                     | Durable graph state machines and Base Turn references                         |
+| `agentruntimesetup/sessionruntime`                    | Shared Base preparation, Model execution, and domain composition              |
+| `agentruntimesetup/workflowruntime`                   | Workflow admission, lowering, command preparation, and graph bindings         |
+| `agentruntimesetup/workflowsessionruntime`            | Remaining narrow coordination, if needed after duplicate execution is removed |
+| `agentruntimesetup/contributionruntime`               | Shared source-backed contribution preparation                                 |
+| Model, Tool, Skill, MCP, Attachment domains and setup | Native behavior and domain-specific adaptation                                |
+| `sessionstorev3`                                      | Canonical persistence, owner-preserving writes, recovery, index, FTS, export  |
+| `cmd/agentgo`                                         | Application composition and Wails transport                                   |
 
-Replace `sessionv3runtime` with appropriately named Base and Workflow setup packages.
-
-For example:
+Dependency rules:
 
 ```text
-internal/agentruntimesetup/basesessionruntime
-internal/agentruntimesetup/workflowsessionruntime
+workflowsession -> basesession
+sessionruntime -> basesession and owning domain APIs
+workflowruntime -> workflowsession, basesession, and setup/domain APIs
+sessionstorev3 -> basesession and workflowsession
+cmd/agentgo -> composed runtimes and setup
+
+basesession must not import workflowsession
+basesession must not import Workflow setup
+runtime domains must not import Session runtimes
+Session runtimes must not import Artifact Store implementation packages
 ```
 
-Exact setup package names may differ, but the split must preserve this boundary:
+Shared contribution and dispatch contracts currently declared in WorkflowSession must move to an appropriate shared owner where necessary.
 
-- Base setup prepares normal model dispatch plans and Tool choices.
-- Workflow setup prepares Workflow programs and Workflow commands.
-- No Session package imports Artifact Store packages directly through new code beyond the transitional compatibility already present.
-- No domain package imports Session packages.
+Their final owner must:
 
-## Application composition
+- Avoid a Base-to-Workflow dependency.
+- Keep domain-specific meaning in the domain.
+- Permit Base-only composition.
+- Avoid cycles introduced by Tool bindings, contribution plans, and provider plans.
 
-After the split:
+## 9. Current implementation state
 
-- Initialize BaseSession Runtime for V2 behavior.
-- Keep existing V2 Wails methods stable.
-- Keep V3 backend initialized and exercised.
-- Replace V3 wrapper dependencies on `sessionv3` with `basesession` and `workflowsession`.
-- Update setup imports to the new setup packages.
-- Delete `sessionv3` and `sessionv3runtime` only after no code imports them.
+### 9.1. Completed migration baseline
 
-## Explicit non-goals
+- [x] Normal runtime ownership is in `basesession`.
+- [x] The Wails normal Session path and frontend use BaseSession.
+- [x] There is no `sessionv2` or `sessionv3` runtime package.
+- [x] Workflow runtime and setup packages use WorkflowSession naming.
+- [x] Normal Session, conversation, App, attachment-admission, and deletion APIs have been removed from WorkflowSession.
+- [x] The residual normal conversation interpreter has been removed from WorkflowSession.
+- [x] Base and optional Workflow state use one canonical Store document.
+- [x] Invocation-default types and merge behavior are Base-owned.
+- [x] Base command fingerprinting is shared.
+- [x] Workflow extension bookkeeping has explicitly named Workflow fields.
+- [x] Workflow deletion sink and tombstone authority have been removed.
+- [x] Workflow frontend Skill-template and instruction-preview contracts have been removed.
 
-This task does not:
+These changes establish package and lifecycle ownership. They do not complete coherent-turn reuse.
 
-- Migrate the frontend to V3.
-- Delete V2.
-- Reintroduce `legacy-v2`.
-- Preserve old V3 package compatibility.
-- Preserve old V3 Go APIs.
-- Add tests.
-- Add documentation.
-- Add rollout code.
-- Reintroduce direct Tool capability selection.
+### 9.2. Base coherent interaction
 
-## WorkflowSession reconciliation
+Implemented in:
 
-- BaseSession command fingerprinting is the shared canonical implementation.
-- Workflow command records, revisions, timestamps, and event sequences are
-  explicitly Workflow-scoped extension facts. They have different command
-  receipts and event payloads from BaseSession normal command records.
+- `internal/agentruntime-go/basesession/types.go`
+- `internal/agentruntime-go/basesession/commands.go`
+- `internal/agentruntime-go/basesession/chat_driver.go`
+- `internal/agentruntime-go/basesession/dispatch.go`
+- `internal/agentruntime-go/basesession/runtime.go`
+- `internal/agentruntime-go/basesession/preparation.go`
+- `internal/agentruntime-go/basesession/app.go`
 
-## Implementation progress
+Current behavior includes:
 
-- [x] Authored package moves from `sessionv3` to `workflowsession`.
-- [x] Authored setup package moves to `workflowsessionruntime`.
-- [x] Removed the remaining V2-owned normal runtime implementation files from `session`.
-- [x] Kept V2 public transport contracts and routed V2 runtime composition through `basesession`.
-- [x] Replaced V2 compatibility checkpoint and recovery wiring with canonical `BasePersistence`.
-- [x] Persisted Base facts once and Workflow facts as optional `workflowsession.State`.
-- [x] Authored deterministic retired-import replacement commands.
-- [x] Authored Base-owned Model defaults and shared Tool retry eligibility.
-- [x] Authored retry history, automatic retry, and recovery changes.
-- [x] Preserved the existing V2 and V3 backend initialization calls.
-- [x] Moved normal V2 runtime ownership to `basesession`.
-- [x] Kept durable Base turns as the canonical normal execution model.
-- [x] Moved canonical Store Base types into `basesession`.
-- [x] Completed V2 adapter and shared-document Base plus Workflow state integration.
-- [x] Replaced V2 duplicate shared App, Tool, preparation, resolution, model-default, MCP, Skill, and configuration component contracts with BaseSession compatibility aliases.
-- [x] Changed V2 `runID` transport fields that identify a Base turn to `turnID`; retained V2-only envelope names where changing another JSON tag would change the wire contract.
-- [x] Changed shared V2 runtime values from `json.RawMessage` to `jsonutil.CanonicalValue`; runtime-private authorization remains excluded from JSON.
-- [x] Removed V2 setup port duplication. Normal setup now implements
-      BaseSession preparation and execution contracts directly.
-- [x] Removed the unused V2 driver and operation-preparation contract copies.
-- [x] Removed V2 direct Tool capability selection. The V2 compatibility
-      boundary accepts only `capability.artifact`; BaseSession receives only
-      source-backed Artifact selections.
-- [x] Converted BaseSession driver state, event data, and transient Tool
-      authorization values from `json.RawMessage` to `jsonutil.CanonicalValue`.
-- [x] Verified that the current V2 transport has no `json:"runID"` tag.
-- [x] Removed WorkflowSession normal lifecycle, message submission,
-      continuation editing, edit-and-resend, normal App, attachment-admission,
-      normal projection, and Session-deletion APIs.
-- [x] Moved Workflow invocation-default types and merge behavior to
-      `basesession`; WorkflowSession now consumes BaseSession-owned invocation
-      defaults only.
-- [x] Removed the WorkflowSession legacy temperature mirror. Model request
-      defaults now use `basesession.ModelDefaultsOverride` only.
-- [x] Removed the duplicate checkpoint from Workflow command admission.
-      BaseSession checkpoints Base facts; the bridge only synchronizes the
-      already-committed Base snapshot into the Workflow runtime view.
-- [x] Renamed Wails composition from Session V3 terminology to
-      WorkflowSession terminology.
-- [x] Kept Workflow WorkItems, ProgramFrames, triggers, resource claims,
-      retries, reconciliation, compensation, and Workflow-scoped Agent loops.
-      These are execution-domain facts, not duplicate normal Session behavior.
-- [x] Kept Workflow message, Tool-result, invocation-default, invocation-budget,
-      and immutable App-context input snapshots. These are WorkItem replay facts,
-      not BaseSession conversation or App lifecycle ownership.
-- [x] Removed the residual WorkflowSession normal conversation interpreter and
-      its normal agent-loop entry path. BaseSession is now the only normal
-      conversation and normal Turn owner.
-- [x] Removed orphaned WorkflowSession user-message Skill-template and
-      instruction-preview contracts. BaseSession owns these normal frontend
-      operations.
-- [x] Changed the Workflow runtime composite to embed a BaseSession snapshot
-      and persist only explicitly scoped Workflow extension facts.
-- [x] Renamed Workflow extension revision, update timestamp, event sequence,
-      and command ledger fields so they cannot be confused with BaseSession
-      aggregate facts.
-- [x] Removed Workflow Session deletion sinks, Workflow tombstones, and
-      tombstone recovery. BaseSession is the sole Session deletion authority.
-- [x] Reused `basesession.CommandFingerprint` for Workflow command records.
+- Multiple historical Turns per Session.
+- One active Turn admission check.
+- Sequential Model and Tool progression.
+- Immutable ModelOperation history and current snapshots.
+- Required Tool-result continuation.
+- Selected-result consumption tracking.
+- Streaming, usage, protocol output, and debug details.
+- Turn-owned waits, recovery, controls, Skills, and Apps.
+
+Remaining structural limitations:
+
+- Active-turn admission is not owner or scope aware.
+- Turn input and continuation are coupled to the normal Session conversation.
+- There is no complete external-owner Turn admission and reattachment contract.
+- The Base runtime launches checkpoints asynchronously and does not use their commit as the common external-dispatch gate.
+- Durable operation preparation does not yet provide all captured replay capabilities present in Workflow setup.
+
+### 9.3. Workflow graph engine
+
+Implemented across:
+
+- `workflowsession/runtime*.go`
+- `workflowsession/workflow*.go`
+- `workflowsession/coordination.go`
+- `workflowsession/ports*.go`
+- `workflowsession/budget*.go`
+- `workflowsession/retry*.go`
+- `workflowsession/compensation.go`
+- `workflowsession/subscription_runtime.go`
+
+Graph mechanisms already exist for:
+
+- Executions, frames, WorkItems, and attempts.
+- Structured control flow.
+- Durable fork and join boundaries.
+- Triggers, schedules, event delivery, and queues.
+- Channels, subscriptions, ports, and nested port forwarding.
+- Resource claims, leases, rates, and budgets.
+- Retry scheduling.
+- Reconciliation, Saga compensation, and bounded cleanup.
+- Post-checkpoint readiness selection.
+
+This functionality stays. Its Model and Agent integration changes to Base Turn references.
+
+### 9.4. Duplicate coherent-turn implementation
+
+The following path remains independent of Base Turns:
+
+- `workflowsession/program.go`: Agent-loop and single-model interpreters.
+- `workflowsession/types.go`: `LLMWork`, `LLMOutput`, `LLMStreamState`, Workflow Tool call and result contracts.
+- `workflowsession/runtime.go`: LLM dispatch and settlement through WorkItems.
+- `workflowsession/stream.go`: Workflow-owned model streams.
+- `workflowsession/workflow_agent_controls.go`: Agent Tool batching and continuation controls.
+- `workflowsessionruntime/llm.go`: provider dispatch and Tool-call decoding.
+- `workflowsessionruntime/inputs.go`: interaction history and provider input construction.
+- `workflowsessionruntime/llm_plan.go`: model preparation.
+- `workflowsessionruntime/llm_dispatch_plan*.go`: durable model plans.
+- `workflowsessionruntime/llm_replay.go`: model-plan recovery.
+
+This is the main pending behavioral migration.
+
+Useful captured-input, pinning, replay, and recovery behavior in this path must move into shared Base or domain capabilities before the redundant path is removed.
+
+### 9.5. Setup and domain reuse
+
+Existing shared capabilities include:
+
+- Model runtime configuration resolution and rehydration in `modelruntime`.
+- Native Tool output conversion and binding utilities in `toolruntime`.
+- MCP connection, mapping, policy, approval, and invocation behavior.
+- Skill registration, rendering, and hydration.
+- Attachment capture and provider-content conversion.
+- Source-backed contribution preparation in `contributionruntime`.
+
+Remaining overlap includes:
+
+- Separate Base and Workflow provider input and output adaptation.
+- Separate normal and Workflow Model request preparation.
+- Separate Turn and Workflow Agent-loop control.
+- Shared contribution contracts declared under WorkflowSession.
+- Base and Workflow-specific Go, MCP, and Skill execution adapters with overlapping native behavior.
+
+Some adapters have different policies or different graph responsibilities. Those differences require explicit reconciliation rather than mechanical replacement.
+
+### 9.6. Store and composition
+
+Implemented in:
+
+- `internal/sessionstorev3/base_session.go`
+- `internal/sessionstorev3/store.go`
+- `internal/sessionstorev3/store_helpers.go`
+- `internal/sessionstorev3/store_fts.go`
+- `internal/sessionstorev3/attachment_store.go`
+- `cmd/agentgo/wrapper_session_base_workflow_bridge.go`
+- `cmd/agentgo/wrapper_session_workflow_*.go`
+
+Current behavior includes owner-preserving Base and Workflow payload writes, canonical tombstones, derived indexes, FTS, attachment storage, and runtime initialization.
+
+Remaining reconciliation includes:
+
+- Turn-reference validation and recovery.
+- Explicit Base versus Workflow revision checks.
+- Stale Base synchronization protection.
+- Removal of redundant model data from Workflow persistence and exports.
+- Cancellation of all process-local graph work after Base deletion.
+- Preservation of accepted Base deletion command records through the actual runtime deletion path.
+
+### 9.7. Integration details requiring correction
+
+The package cleanup leaves several concrete items for the implementation work:
+
+- `SessionFromBase` still seeds or raises Workflow revision from Base revision. Workflow command checks must use explicitly owned versions rather than a merged maximum.
+- Workflow model preparation still reads the process-local invocation-default projection instead of admitting a Base-owned Turn.
+- Base deletion dispatch currently calls `SessionDeletionSink` even though it constructs a `SessionTombstone`. The preferred tombstone sink must receive the deletion command records.
+- `ForgetBaseSession` cancels execution due times, but Session trigger timers also require cancellation.
+- Normal-only constructor and helper removal must be reconciled with surviving Workflow invocation callers in `program.go` and `workflow_invocation.go`.
+- Remaining Workflow-only Skill helper declarations and their callers must match the removed setup methods.
+- Store, runtime, and setup references must consistently use the scoped Workflow fields introduced by the cleanup.
+
+## 10. Pending implementation tasks
+
+### 10.1. Base Turn ownership and interaction scope
+
+- [x] BaseSession owns the coherent Turn and ModelOperation model.
+- [ ] Add generic external-owner and interaction-scope contracts without Workflow imports.
+- [ ] Separate normal active-turn admission from externally owned Turn admission.
+- [ ] Preserve one active normal Turn per Session.
+- [ ] Permit independently scoped Workflow Turns under graph admission.
+- [ ] Support explicit ordered input and history without normal conversation mutation.
+- [ ] Keep continuation messages, model-originated Tools, Skills, and Apps within the owning Turn scope.
+- [ ] Validate ownership and scope during admission and restoration.
+
+Completion condition: parallel Workflow nodes can own Base Turns without sharing mutable interaction history or blocking an unrelated normal Turn.
+
+### 10.2. Shared preparation and execution
+
+- [x] Base normal setup implements Model preparation and execution.
+- [x] Domain-owned Model configuration and native output helpers exist.
+- [ ] Inventory equivalent preparation, input, output, and execution behavior in both setup paths.
+- [ ] Move useful immutable contribution and replay contracts to Base or an appropriate shared owner.
+- [ ] Extend Base preparation to accept captured Workflow invocation facts.
+- [ ] Preserve explicit input order, selected pins, Tool configuration, instructions, and prepared context.
+- [ ] Preserve exact prepared provider input and non-secret configuration where replay requires them.
+- [ ] Keep credentials, clients, authorization tokens, and private Skill sessions outside persistence.
+- [ ] Use one provider dispatch, stream callback, and Tool-proposal decoding implementation.
+- [ ] Express single-model versus Agent completion behavior through shared Base policy or drivers.
+- [ ] Remove duplicate Workflow preparation and execution after callers use the shared path.
+
+Completion condition: every Model or Agent interaction executes through BaseSession and shared setup, including recovery.
+
+### 10.3. Workflow node-to-Turn coordination
+
+- [ ] Add durable Base Turn references to Model and Agent node attempts.
+- [ ] Persist node-start intent before Base admission.
+- [ ] Use stable Turn and command identities for repeated admission.
+- [ ] Reattach to accepted Turns after interrupted handoffs.
+- [ ] Settle graph nodes from authoritative Base snapshots.
+- [ ] Use events as notifications, with snapshot reconciliation for missed delivery.
+- [ ] Preserve graph-visible output selection with Base provenance.
+- [ ] Make completion processing idempotent.
+- [ ] Route handoff interactions through the same Base Turn boundary.
+
+Completion condition: interruption before or after Base admission cannot create duplicate Turns or lose graph completion.
+
+### 10.4. Model-originated Tool coherence
+
+- [x] BaseSession enforces required-result continuation and consumed-result protection.
+- [ ] Make BaseSession the sole owner of model-originated Tool calls in Workflow Turns.
+- [ ] Replace Workflow Tool copies with Turn and ToolCall references where graph visibility is needed.
+- [ ] Define explicit Base-managed versus graph-managed dispatch policy.
+- [ ] Route graph-managed execution through Base commands.
+- [ ] Keep approval, manual execution, retry, skip, and complete-as-error behavior on the Base call.
+- [ ] Resume the same Turn after required results settle.
+- [ ] Remove duplicate Workflow Agent Tool batching and continuation logic.
+- [ ] Preserve rich output, Skill changes, and App results through the shared path.
+
+Completion condition: one model Tool request has one authoritative call, result history, approval lifecycle, and consumption relationship.
+
+### 10.5. Controls, retries, and accounting
+
+- [x] Workflow graph retries, deadlines, budgets, and cleanup mechanisms exist.
+- [x] Shared Base Tool retry eligibility exists.
+- [ ] Propagate graph cancellation to owned active Turns.
+- [ ] Define pause behavior for scheduled nodes and already-active Turns.
+- [ ] Retain Turn references until required cancellation settlement completes.
+- [ ] Create a new Turn for a new graph interaction attempt while preserving earlier attempts.
+- [ ] Reuse the existing Turn for restoration and reattachment.
+- [ ] Account for Base model and Tool usage once per stable operation or attempt identity.
+- [ ] Preserve graph aggregate budgets and cleanup limits.
+- [ ] Permit eligible uncertain and non-idempotent Tool retry without bypassing domain checks.
+- [ ] Reconcile recovery-review and terminal-owner restrictions with required manual retry behavior.
+
+Completion condition: controls and retries operate at the intended owner boundary without duplicate dispatch, lost history, or duplicate usage charges.
+
+### 10.6. Persistence and commit ordering
+
+- [x] One canonical Store document contains Base and optional Workflow state.
+- [x] Owner-preserving payload writes exist.
+- [ ] Add validation for referenced Session, Turn, operation, and Tool identities.
+- [ ] Preserve Base and Workflow versions independently.
+- [ ] Replace maximum-based revision composition and ambiguous concurrency checks.
+- [ ] Make Base external dispatch depend on durable intent commit.
+- [ ] Preserve the distinction between uncommitted failure and derived-index failure after commit.
+- [ ] Prevent stale runtime snapshots from replacing newer owner facts.
+- [ ] Remove duplicate Workflow model payloads from documents, indexes, projections, and export.
+- [ ] Keep attachment persistence usable by Base-only applications without Workflow schema ownership.
+
+Completion condition: each fact has one owner and one authoritative persisted representation, and external work cannot start ahead of its durable intent.
+
+### 10.7. Recovery and deletion
+
+- [x] Base owns canonical Session deletion.
+- [x] Workflow durable deletion authority has been removed.
+- [ ] Deliver Base tombstones, including command records, through the preferred persistence sink.
+- [ ] Restore Base interaction state before graph reconciliation depends on it.
+- [ ] Reconcile active graph nodes with existing Base Turns.
+- [ ] Recover missed terminal notifications without repeating provider work.
+- [ ] Cancel Session trigger timers as well as execution work after deletion.
+- [ ] Reject late checkpoints and admission for retired Sessions.
+- [ ] Remove obsolete reverse-deletion helpers that have no remaining owner.
+- [ ] Preserve direct Workflow domain recovery, reconciliation, and compensation.
+
+Completion condition: restart and deletion preserve command identity, prevent resurrection, and leave no active graph scheduler attached to a deleted Session.
+
+### 10.8. Preserve graph functionality
+
+- [x] Structured control, triggers, channels, ports, resources, retries, reconciliation, and compensation are implemented.
+- [ ] Keep those mechanisms while replacing Model and Agent execution.
+- [ ] Preserve captured logical-time, target-set, context, and port boundaries.
+- [ ] Preserve nested Workflow isolation and child ownership.
+- [ ] Keep direct non-LLM nodes independent from Base Turns.
+- [ ] Reconcile model-node completion with child-call, fork, join, port delivery, and compensation consequences.
+- [ ] Remove outer and inner attempt duplication where a Model node no longer needs separate child-provider execution boundaries.
+
+Completion condition: the graph engine retains its existing functional purpose without retaining an independent coherent-turn engine.
+
+### 10.9. Type and behavior cleanup
+
+- [x] Base invocation defaults and command fingerprint behavior are shared.
+- [x] Residual normal conversation and frontend Skill helper paths have been removed from WorkflowSession.
+- [ ] Maintain a redundancy inventory as each affected contract is reconciled.
+- [ ] Remove Workflow-owned LLM streams, outputs, provider plans, Tool-result transcripts, and Agent-loop state after their behavior moves.
+- [ ] Reconcile duplicate Tool bindings and outputs through Base or owning domain contracts.
+- [ ] Reuse compatible wait statuses, resolutions, validation, and cloning behavior.
+- [ ] Retain graph wait payloads where timers, channels, events, or human assignment give them different behavior.
+- [ ] Consolidate equivalent Service and Activity dispatch structures and helpers where their semantics match.
+- [ ] Remove obsolete adapters, fallback compatibility fields, constructors, and unused contracts.
+- [ ] Update every caller, setup dependency, wrapper, and Store consumer in the same change.
+
+Completion condition: remaining similar structures have a documented functional difference, not only a different name or package.
+
+### 10.10. Application integration and completion
+
+- [x] Base and Workflow runtimes are initialized in Wails composition.
+- [x] Normal frontend behavior uses BaseSession.
+- [ ] Wire Workflow node admission and observation to the shared Base runtime.
+- [ ] Reduce or remove the application-specific synchronization bridge where core contracts replace it.
+- [ ] Preserve Base-only runtime construction.
+- [ ] Align shutdown ordering with graph and Turn ownership.
+- [ ] Resolve residual references from earlier package cleanup.
+- [ ] Format changed Go files and compile affected packages and application composition.
+- [ ] Update the current-state and task sections of this HLD as work completes.
+- [ ] Add no new tests, separate documentation, compatibility runtime packages, or rollout code.
+
+## 11. Completion criteria
+
+The migration is complete when:
+
+- Normal chat and Workflow Model or Agent nodes use BaseSession Turns.
+- A coherent model interaction has one implementation and one durable owner.
+- A ModelOperation remains one provider round trip within that Turn.
+- WorkflowSession contains graph state and Base interaction references, not another provider or Agent-loop runtime.
+- Direct domain nodes retain graph scheduling without artificial model Turns.
+- Base-only applications require no Workflow runtime.
+- Parallel graph nodes have isolated interaction state.
+- Required Tool-result continuation and consumed-result protection remain enforced.
+- Restart, retry, cancellation, and deletion preserve durable ownership and command identity.
+- Setup uses shared execution behavior and owning domain APIs.
+- Canonical persistence, projections, and exports contain no redundant authoritative model state.
+- All affected callers and composition paths compile.
+- This HLD reflects the implemented state and contains no completed work marked as pending.
