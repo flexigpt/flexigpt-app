@@ -91,6 +91,26 @@ func (m *ReferenceMaterializer) PrepareAttachments(
 	return output, nil
 }
 
+// ContentBlocksForHandles materializes canonical BaseSession attachment
+// handles. It does not inspect mutable attachment source references.
+func (m *ReferenceMaterializer) ContentBlocksForHandles(
+	ctx context.Context,
+	handles []attachmentRuntime.AttachmentHandle,
+) ([]attachmentRuntime.ContentBlock, error) {
+	if len(handles) == 0 {
+		return nil, nil
+	}
+	if m == nil || m.runtime == nil {
+		return nil, errors.New("attachment snapshot runtime is unavailable")
+	}
+
+	return m.runtime.MaterializeBlocks(
+		ctx,
+		append([]attachmentRuntime.AttachmentHandle(nil), handles...),
+		attachmentRuntime.MaterializeOptions{},
+	)
+}
+
 // ContentBlocks materializes immutable snapshot handles during normal V2
 // replay. Durable Session replay never reads mutable source references.
 func (m *ReferenceMaterializer) ContentBlocks(

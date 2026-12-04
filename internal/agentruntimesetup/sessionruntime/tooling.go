@@ -79,9 +79,8 @@ func (c *coordinator) prepareTools(
 		}
 
 		used := toolResolvedArtifact(resolved)
-		if contribution.selection != nil &&
-			contribution.selection.Capability.Artifact != nil {
-			selected := *contribution.selection.Capability.Artifact
+		if contribution.selection != nil {
+			selected := contribution.selection.Artifact
 			if err := requireSelectionPin(selected, used); err != nil {
 				item := contribution.item
 				item.State = basesession.ResolutionStateStale

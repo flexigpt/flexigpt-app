@@ -2,7 +2,6 @@ package basesession
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
@@ -133,20 +132,20 @@ type ToolWaitSpec struct {
 }
 
 type ToolEvaluation struct {
-	Decision      ToolEvaluationDecision `json:"decision"`
-	Reason        string                 `json:"reason,omitempty"`
-	Wait          *ToolWaitSpec          `json:"wait,omitempty"`
-	Result        *ToolExecutionResult   `json:"result,omitempty"`
-	Authorization json.RawMessage        `json:"-"`
+	Decision      ToolEvaluationDecision  `json:"decision"`
+	Reason        string                  `json:"reason,omitempty"`
+	Wait          *ToolWaitSpec           `json:"wait,omitempty"`
+	Result        *ToolExecutionResult    `json:"result,omitempty"`
+	Authorization jsonutil.CanonicalValue `json:"-"`
 }
 
 type ToolExecutionRequest struct {
-	SessionID      SessionID       `json:"sessionID"`
-	TurnID         TurnID          `json:"turnID"`
-	ToolCall       ToolCall        `json:"toolCall"`
-	Attempt        ToolAttempt     `json:"attempt"`
-	SkillSessionID string          `json:"skillSessionID,omitempty"`
-	Authorization  json.RawMessage `json:"-"`
+	SessionID      SessionID               `json:"sessionID"`
+	TurnID         TurnID                  `json:"turnID"`
+	ToolCall       ToolCall                `json:"toolCall"`
+	Attempt        ToolAttempt             `json:"attempt"`
+	SkillSessionID string                  `json:"skillSessionID,omitempty"`
+	Authorization  jsonutil.CanonicalValue `json:"-"`
 }
 
 type ToolExecutionResult struct {
@@ -181,7 +180,7 @@ type ToolWaitResolutionRequest struct {
 
 type ToolWaitResolution struct {
 	Status        ToolWaitResolutionStatus `json:"status"`
-	Authorization json.RawMessage          `json:"-"`
+	Authorization jsonutil.CanonicalValue  `json:"-"`
 	Result        *ToolExecutionResult     `json:"result,omitempty"`
 }
 
@@ -255,18 +254,18 @@ const (
 )
 
 type RuntimeEvent struct {
-	SessionID     SessionID        `json:"sessionID"`
-	TurnID        TurnID           `json:"turnID,omitempty"`
-	Sequence      uint64           `json:"sequence"`
-	TurnSequence  uint64           `json:"turnSequence,omitempty"`
-	CommandID     CommandID        `json:"commandID,omitempty"`
-	OperationID   ModelOperationID `json:"operationID,omitempty"`
-	ToolCallID    ToolCallID       `json:"toolCallID,omitempty"`
-	ToolAttemptID ToolAttemptID    `json:"toolAttemptID,omitempty"`
-	WaitID        WaitID           `json:"waitID,omitempty"`
-	Kind          RuntimeEventKind `json:"kind"`
-	At            time.Time        `json:"at"`
-	Data          json.RawMessage  `json:"data,omitempty"`
+	SessionID     SessionID               `json:"sessionID"`
+	TurnID        TurnID                  `json:"turnID,omitempty"`
+	Sequence      uint64                  `json:"sequence"`
+	TurnSequence  uint64                  `json:"turnSequence,omitempty"`
+	CommandID     CommandID               `json:"commandID,omitempty"`
+	OperationID   ModelOperationID        `json:"operationID,omitempty"`
+	ToolCallID    ToolCallID              `json:"toolCallID,omitempty"`
+	ToolAttemptID ToolAttemptID           `json:"toolAttemptID,omitempty"`
+	WaitID        WaitID                  `json:"waitID,omitempty"`
+	Kind          RuntimeEventKind        `json:"kind"`
+	At            time.Time               `json:"at"`
+	Data          jsonutil.CanonicalValue `json:"data,omitempty"`
 }
 
 type runtimeEventData interface {

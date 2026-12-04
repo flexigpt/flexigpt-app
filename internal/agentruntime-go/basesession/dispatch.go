@@ -495,10 +495,10 @@ func (r *Runtime) finishModelExecution(
 	operation.Usable = result.Usable
 	operation.ProtocolOutputs = jsonutil.CloneJSONInValue(result.ProtocolOutputs)
 	operation.Usage = cloneInferenceUsage(result.Usage)
-	operation.DebugDetails = jsonutil.CloneRaw(result.DebugDetails)
+	operation.DebugDetails = result.DebugDetails.Clone()
 	operation.DebugDetailsError = result.DebugDetailsError
-	operation.Metadata = jsonutil.CloneRaw(result.Metadata)
-	operation.RuntimeMetadata = jsonutil.CloneRaw(result.RuntimeMetadata)
+	operation.Metadata = result.Metadata.Clone()
+	operation.RuntimeMetadata = result.RuntimeMetadata.Clone()
 	operation.Preparation.Private = nil
 	operation.StreamedText = result.Text
 	operation.StreamedThinking = result.Thinking
@@ -524,10 +524,10 @@ func (r *Runtime) finishModelExecution(
 					result.AttachmentsHydrated
 		}
 		if len(result.RuntimeMetadata) != 0 {
-			sessionValue.Conversation.Messages[currentIndex].RuntimeMetadata = jsonutil.CloneRaw(result.RuntimeMetadata)
+			sessionValue.Conversation.Messages[currentIndex].RuntimeMetadata = result.RuntimeMetadata.Clone()
 		}
 		if len(result.Metadata) != 0 {
-			sessionValue.Conversation.Messages[currentIndex].Metadata = jsonutil.CloneRaw(result.Metadata)
+			sessionValue.Conversation.Messages[currentIndex].Metadata = result.Metadata.Clone()
 		}
 	}
 
@@ -707,7 +707,7 @@ func (r *Runtime) registerToolCallLocked(
 		DisplayName:       proposal.DisplayName,
 		Description:       proposal.Description,
 		Type:              proposal.Type,
-		Arguments:         jsonutil.CloneRaw(proposal.Arguments),
+		Arguments:         proposal.Arguments.Clone(),
 		Binding:           jsonutil.CloneJSONInValue(proposal.Binding),
 		Required:          proposal.Required,
 		ProviderManaged:   proposal.ProviderManaged,
@@ -799,7 +799,7 @@ func (r *Runtime) dispatchToolEvaluation(ctx context.Context, work runtimeWork) 
 		TurnID:         turn.ID,
 		ToolCall:       jsonutil.CloneJSONInValue(*call),
 		SkillSessionID: turn.SkillState.ID,
-		Authorization:  jsonutil.CloneRaw(call.Authorization),
+		Authorization:  call.Authorization.Clone(),
 	}
 
 	effects := runtimeEffects{}

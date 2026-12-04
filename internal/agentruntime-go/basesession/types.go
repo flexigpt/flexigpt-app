@@ -2,7 +2,6 @@ package basesession
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
@@ -384,7 +383,7 @@ type ToolCall struct {
 	WaitID                WaitID                  `json:"waitID,omitempty"`
 	LastFailure           string                  `json:"lastFailure,omitempty"`
 	ConsumedByOperationID ModelOperationID        `json:"consumedByOperationID,omitempty"`
-	Authorization         json.RawMessage         `json:"-"`
+	Authorization         jsonutil.CanonicalValue `json:"-"`
 }
 
 type ToolCallProposal struct {
@@ -466,9 +465,9 @@ type TurnOutcome struct {
 }
 
 type DriverState struct {
-	Kind    string          `json:"kind"`
-	Version uint32          `json:"version"`
-	Data    json.RawMessage `json:"data,omitempty"`
+	Kind    string                  `json:"kind"`
+	Version uint32                  `json:"version"`
+	Data    jsonutil.CanonicalValue `json:"data,omitempty"`
 }
 
 type ModelOperation struct {

@@ -57,7 +57,7 @@ func (d *SequentialChatDriver) Advance(
 
 	current := sequentialChatDriverState{}
 	if len(state.Data) != 0 {
-		value, err := jsonutil.DecodeJSONRaw[sequentialChatDriverState](state.Data)
+		value, err := jsonutil.DecodeCanonicalValue[sequentialChatDriverState](state.Data)
 		if err != nil {
 			return DriverTransition{}, fmt.Errorf(
 				"decode sequential chat driver state: %w",

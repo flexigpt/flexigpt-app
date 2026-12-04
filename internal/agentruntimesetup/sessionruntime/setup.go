@@ -128,23 +128,27 @@ func New(
 		return nil, err
 	}
 
-	runtimeValue, err := sessionRuntime.NewRuntime(
-		sessionRuntime.RuntimeDependencies{
-			Preparation:       coordinator,
-			Operations:        coordinator,
-			Templates:         coordinator,
-			InstructionSkills: coordinator,
-			Model:             coordinator,
-			Tools:             router,
-			Skills:            skillExecutor,
-			Apps:              coordinator,
-			Attachments:       attachments,
-			Events:            dependencies.Events,
-			Diagnostics:       runtimeDiagnosticLogger{},
-			BaseCheckpoints:   dependencies.BaseCheckpoints,
-			BaseRecovery:      dependencies.BaseRecovery,
-		},
-	)
+	baseDependencies := basesession.RuntimeDependencies{
+		Preparation:       coordinator,
+		Operations:        coordinator,
+		Templates:         coordinator,
+		InstructionSkills: coordinator,
+		Model:             coordinator,
+		Tools:             router,
+		Skills:            skillExecutor,
+		Apps:              coordinator,
+		Attachments:       attachments,
+		Diagnostics:       runtimeDiagnosticLogger{},
+		Checkpoints:       dependencies.BaseCheckpoints,
+		Recovery:          dependencies.BaseRecovery,
+	}
+	if dependencies.Events != nil {
+		baseDependencies.Events = sessionRuntime.AdaptEventPublisher(
+			dependencies.Events,
+		)
+	}
+
+	runtimeValue, err := sessionRuntime.NewRuntime(baseDependencies)
 	if err != nil {
 		return nil, err
 	}

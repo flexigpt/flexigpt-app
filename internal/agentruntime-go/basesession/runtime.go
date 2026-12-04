@@ -2,7 +2,6 @@ package basesession
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -675,7 +674,7 @@ func (r *Runtime) reportDiagnostic(ctx context.Context, diagnostic RuntimeDiagno
 	)
 }
 
-func eventData(value runtimeEventData) json.RawMessage {
+func eventData(value runtimeEventData) jsonutil.CanonicalValue {
 	if value == nil {
 		return nil
 	}
@@ -683,7 +682,7 @@ func eventData(value runtimeEventData) json.RawMessage {
 	if err != nil {
 		return nil
 	}
-	return jsonutil.CloneRaw(raw)
+	return jsonutil.CanonicalValue(raw).Clone()
 }
 
 func cloneConversationMessage(value ConversationMessage) ConversationMessage {

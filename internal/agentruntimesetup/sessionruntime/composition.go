@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
-	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
 	"github.com/flexigpt/flexigpt-app/internal/cryptoutil"
@@ -832,7 +831,7 @@ func (c *coordinator) resolveWorkspace(
 
 func (c *coordinator) applySessionOverrides(
 	ctx context.Context,
-	configuration sessionRuntime.SessionConfiguration,
+	configuration basesession.SessionConfiguration,
 	plan *operationPlan,
 ) error {
 	if configuration.Model != nil {
@@ -1795,7 +1794,7 @@ func (c *coordinator) applyInstructionOverrides(
 func (c *coordinator) applyToolOverrides(
 	ctx context.Context,
 	baseline []toolContribution,
-	overrides []sessionRuntime.ToolOverride,
+	overrides []basesession.ToolOverride,
 ) ([]toolContribution, error) {
 	byKey := make(map[string]toolContribution, len(baseline))
 	order := make([]string, 0, len(baseline))
@@ -1846,11 +1845,8 @@ func (c *coordinator) applyToolOverrides(
 			}
 
 			value := *override.Value
-			var selected *basesession.ArtifactSelection
-			if value.Capability.Artifact != nil {
-				selectedValue := *value.Capability.Artifact
-				selected = &selectedValue
-			}
+			selectedValue := value.Artifact
+			selected := &selectedValue
 			byKey[key] = toolContribution{
 				key:         key,
 				owner:       basesession.ConfigurationOwnerSession,
@@ -1885,18 +1881,13 @@ func (c *coordinator) applyToolOverrides(
 
 func (c *coordinator) toolTargetFromIntent(
 	ctx context.Context,
-	intent sessionRuntime.ToolSelectionIntent,
+	intent basesession.ToolSelectionIntent,
 ) (composition.CapabilityTarget, error) {
-	if intent.Capability.Artifact != nil {
-		ref, err := artifactRef(*intent.Capability.Artifact)
-		if err != nil {
-			return composition.CapabilityTarget{}, err
-		}
-		return c.tools.MapToolTarget(ctx, ref)
+	ref, err := artifactRef(intent.Artifact)
+	if err != nil {
+		return composition.CapabilityTarget{}, err
 	}
-	return composition.CapabilityTarget{}, errors.New(
-		"tool capability selection is required",
-	)
+	return c.tools.MapToolTarget(ctx, ref)
 }
 
 func workspaceContextResolution(

@@ -22,57 +22,10 @@ func NewAdapter(base *basesession.Runtime) (*Runtime, error) {
 	return &Runtime{base: base}, nil
 }
 
-func NewRuntime(dependencies RuntimeDependencies) (*Runtime, error) {
-	switch {
-	case dependencies.Preparation == nil:
-		return nil, errors.New("session runtime requires a submission preparer")
-	case dependencies.Operations == nil:
-		return nil, errors.New("session runtime requires an operation preparer")
-	case dependencies.Templates == nil:
-		return nil, errors.New("session runtime requires a user-message Skill template preparer")
-	case dependencies.Model == nil:
-		return nil, errors.New("session runtime requires a model executor")
-	case dependencies.Tools == nil:
-		return nil, errors.New("session runtime requires a Tool executor")
-	case dependencies.Skills == nil:
-		return nil, errors.New("session runtime requires a Skill session controller")
-	case dependencies.Apps == nil:
-		return nil, errors.New("session runtime requires an App executor")
-	case dependencies.Diagnostics == nil:
-		return nil, errors.New("session runtime requires a diagnostic sink")
-	case dependencies.Attachments == nil:
-		return nil, errors.New("session runtime requires an attachment preparer")
-	}
-
-	baseDeps := basesession.RuntimeDependencies{
-		Preparation: submissionPreparerAdapter{inner: dependencies.Preparation},
-		Operations:  operationPreparerAdapter{inner: dependencies.Operations},
-		Model:       modelExecutorAdapter{inner: dependencies.Model},
-		Templates:   dependencies.Templates,
-		Tools:       dependencies.Tools,
-		Skills:      dependencies.Skills,
-		Apps:        dependencies.Apps,
-		Attachments: dependencies.Attachments,
-		Diagnostics: dependencies.Diagnostics,
-		Clock:       dependencies.Clock,
-		IDs:         dependencies.IDs,
-	}
-	if dependencies.InstructionSkills != nil {
-		baseDeps.InstructionSkills = dependencies.InstructionSkills
-	}
-	if dependencies.Events != nil {
-		baseDeps.Events = eventPublisherAdapter{inner: dependencies.Events}
-	}
-	if dependencies.BaseCheckpoints != nil {
-		baseDeps.Checkpoints = dependencies.BaseCheckpoints
-	} else if dependencies.Checkpoints != nil {
-		baseDeps.Checkpoints = checkpointSinkAdapter{inner: dependencies.Checkpoints}
-	}
-	if dependencies.BaseRecovery != nil {
-		baseDeps.Recovery = dependencies.BaseRecovery
-	}
-
-	baseRuntime, err := basesession.NewRuntime(baseDeps)
+// NewRuntime accepts BaseSession dependencies directly. Session has no
+// independent setup or lifecycle dependencies.
+func NewRuntime(dependencies basesession.RuntimeDependencies) (*Runtime, error) {
+	baseRuntime, err := basesession.NewRuntime(dependencies)
 	if err != nil {
 		return nil, err
 	}

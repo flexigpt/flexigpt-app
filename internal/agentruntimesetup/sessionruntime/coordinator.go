@@ -18,7 +18,6 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	inferenceRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/inference"
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
-	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	skillRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/skill"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/attachmentruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/modelruntime"
@@ -137,7 +136,7 @@ type toolContribution struct {
 	key         string
 	owner       basesession.ConfigurationOwner
 	target      *composition.CapabilityTarget
-	selection   *sessionRuntime.ToolSelectionIntent
+	selection   *basesession.ToolSelectionIntent
 	autoExecute *bool
 	required    bool
 	item        basesession.ResolutionItem
@@ -154,25 +153,33 @@ type skillContribution struct {
 
 func (c *coordinator) PrepareSubmission(
 	ctx context.Context,
-	request sessionRuntime.SubmissionPreparationRequest,
-) (sessionRuntime.PreparedSubmission, error) {
-	if err := normalizeConfigurationIntent(&request.Configuration); err != nil {
-		return sessionRuntime.PreparedSubmission{}, err
+	request basesession.SubmissionPreparationRequest,
+) (basesession.PreparedSubmission, error) {
+	defaults, err := jsonutil.CloneJSON(request.Defaults)
+	if err != nil {
+		return basesession.PreparedSubmission{}, err
 	}
-	if err := normalizeAppContextUpdates(request.Input.MCPAppContext); err != nil {
-		return sessionRuntime.PreparedSubmission{}, err
+	if err := normalizeConfigurationIntent(&defaults); err != nil {
+		return basesession.PreparedSubmission{}, err
+	}
+	input, err := cloneBaseUserInput(request.Input)
+	if err != nil {
+		return basesession.PreparedSubmission{}, err
+	}
+	if err := normalizeAppContextUpdates(input.AppContext); err != nil {
+		return basesession.PreparedSubmission{}, err
 	}
 
-	return sessionRuntime.PreparedSubmission{
-		Configuration:        cloneConfiguration(request.Configuration),
-		Input:                cloneUserInput(request.Input),
+	return basesession.PreparedSubmission{
+		Defaults:             defaults,
+		Input:                input,
 		PersistConfiguration: request.PersistConfiguration,
 	}, nil
 }
 
 func (c *coordinator) PrepareModelOperation(
 	ctx context.Context,
-	request sessionRuntime.ModelOperationPreparationRequest,
+	request basesession.ModelOperationPreparationRequest,
 ) (basesession.OperationPreparation, error) {
 	plan := operationPlan{
 		summary: basesession.OperationResolutionSummary{
@@ -185,15 +192,15 @@ func (c *coordinator) PrepareModelOperation(
 		mcpRequired:           make(map[string]bool),
 	}
 
-	if err := c.resolveAgent(ctx, request.Configuration.Agent, &plan); err != nil {
+	if err := c.resolveAgent(ctx, request.Defaults.Agent, &plan); err != nil {
 		return basesession.OperationPreparation{}, err
 	}
-	if err := c.resolveWorkspace(ctx, request.Configuration.Workspace, &plan); err != nil {
+	if err := c.resolveWorkspace(ctx, request.Defaults.Workspace, &plan); err != nil {
 		return basesession.OperationPreparation{}, err
 	}
 	if err := c.applySessionOverrides(
 		ctx,
-		request.Configuration,
+		request.Defaults,
 		&plan,
 	); err != nil {
 		return basesession.OperationPreparation{}, err
@@ -226,7 +233,7 @@ func (c *coordinator) PrepareModelOperation(
 	modelOverrides,
 		explicitSystemPrompt,
 		clearModelSystemPrompt := splitModelSystemPromptOverride(
-		request.Configuration.ModelOverrides,
+		request.Defaults.ModelOverrides,
 	)
 	modelPatch, err := modelRequestPatch(modelOverrides)
 	if err != nil {
@@ -364,7 +371,7 @@ func (c *coordinator) PrepareModelOperation(
 		plan.summary.Attachments = append(
 			plan.summary.Attachments,
 			basesession.ResolutionItem{
-				Key:   attachmentReferenceKey(request.Current.Attachments[index]),
+				Key:   attachmentHandleKey(request.Current.Attachments[index]),
 				Kind:  "attachment",
 				Owner: basesession.ConfigurationOwnerUser,
 				State: basesession.ResolutionStateIncluded,
@@ -405,10 +412,10 @@ func (c *coordinator) PrepareModelOperation(
 
 func (c *coordinator) ExecuteModel(
 	ctx context.Context,
-	request sessionRuntime.ModelExecutionRequest,
+	request basesession.ModelExecutionRequest,
 	stream basesession.ModelStream,
 ) (basesession.ModelExecutionResult, error) {
-	if err := sessionRuntime.RequirePreparedOperation(request.Preparation); err != nil {
+	if err := basesession.RequirePreparedOperation(request.Preparation); err != nil {
 		return basesession.ModelExecutionResult{
 			Error: &basesession.OperationError{
 				Code:    "prepared_operation_unavailable",
@@ -702,18 +709,25 @@ func (c *coordinator) renderSelectedSkill(
 	return sessionArtifactReference(value.Artifact), rendered.Body.Text, nil
 }
 
-func cloneConfiguration(
-	value sessionRuntime.SessionConfiguration,
-) sessionRuntime.SessionConfiguration {
-	return jsonutil.CloneJSONInValue(value)
-}
-
-func cloneUserInput(value sessionRuntime.UserInput) sessionRuntime.UserInput {
-	return jsonutil.CloneJSONInValue(value)
+func cloneBaseUserInput(
+	value basesession.UserInput,
+) (basesession.UserInput, error) {
+	output, err := jsonutil.CloneJSON(value)
+	if err != nil {
+		return basesession.UserInput{}, err
+	}
+	references, err := jsonutil.CloneJSON(value.AttachmentReferences)
+	if err != nil {
+		return basesession.UserInput{}, err
+	}
+	output.MessageID = value.MessageID
+	output.MessageCreatedAt = value.MessageCreatedAt
+	output.AttachmentReferences = references
+	return output, nil
 }
 
 func normalizeConfigurationIntent(
-	configuration *sessionRuntime.SessionConfiguration,
+	configuration *basesession.SessionConfiguration,
 ) error {
 	if configuration == nil {
 		return errors.New("session configuration is required")
@@ -854,7 +868,7 @@ func normalizeInstructionOverrides(
 }
 
 func normalizeToolOverrides(
-	overrides []sessionRuntime.ToolOverride,
+	overrides []basesession.ToolOverride,
 ) error {
 	seen := make(map[string]struct{}, len(overrides))
 	for index := range overrides {
@@ -878,7 +892,7 @@ func normalizeToolOverrides(
 			if override.Value == nil {
 				return errors.New("add or replace Tool overrides require a value")
 			}
-			if err := normalizeCapabilitySelection(override.Value.Capability); err != nil {
+			if err := normalizeArtifactSelection(&override.Value.Artifact); err != nil {
 				return err
 			}
 			canonical, err := canonicalValue(override.Value.UserArguments)
@@ -891,21 +905,6 @@ func normalizeToolOverrides(
 		}
 	}
 	return nil
-}
-
-func normalizeCapabilitySelection(
-	selection sessionRuntime.CapabilitySelection,
-) error {
-	switch {
-	case selection.Artifact != nil && selection.Direct != nil:
-		return errors.New("capability selection cannot contain both Artifact and direct targets")
-	case selection.Artifact != nil:
-		return normalizeArtifactSelection(selection.Artifact)
-	case selection.Direct != nil:
-		return errors.New("direct capability selection is not supported; select a source-backed tool artifact")
-	default:
-		return errors.New("capability selection is required")
-	}
 }
 
 func normalizeActiveSkillOverrides(
@@ -1118,26 +1117,12 @@ func resolvedArtifactFromModelUse(
 	}
 }
 
-func attachmentReferenceKey(
-	value attachmentRuntime.AttachmentReference,
+func attachmentHandleKey(
+	value attachmentRuntime.AttachmentHandle,
 ) string {
-	switch value.Kind {
-	case attachmentRuntime.AttachmentReferenceFile:
-		if value.File != nil {
-			return "file:" + value.File.OriginalPath
-		}
-	case attachmentRuntime.AttachmentReferenceImage:
-		if value.Image != nil {
-			return "image:" + value.Image.OriginalPath
-		}
-	case attachmentRuntime.AttachmentReferenceURL:
-		if value.URL != nil {
-			return "url:" + value.URL.Original
-		}
-	case attachmentRuntime.AttachmentReferenceGeneric:
-		return string(value.Kind) + ":" + value.Label
-	}
-	return string(value.Kind) + ":" + value.Label
+	return "attachment:" +
+		string(value.AttachmentID) + ":" +
+		string(value.SnapshotID)
 }
 
 func sessionArtifactReference(
@@ -1325,7 +1310,7 @@ func appendSystemPrompt(base string, values ...string) string {
 }
 
 func preparedOperationFingerprint(
-	request sessionRuntime.ModelOperationPreparationRequest,
+	request basesession.ModelOperationPreparationRequest,
 	summary basesession.OperationResolutionSummary,
 	skills []basesession.ArtifactReference,
 	tools []inferenceSpec.ToolChoice,

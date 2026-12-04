@@ -3,7 +3,6 @@ package mcpruntime
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -66,11 +65,8 @@ func (e *SessionToolExecutor) EvaluateTool(
 ) (basesession.ToolEvaluation, error) {
 	if len(request.Authorization) != 0 {
 		return basesession.ToolEvaluation{
-			Decision: basesession.ToolEvaluationAllowed,
-			Authorization: append(
-				json.RawMessage(nil),
-				request.Authorization...,
-			),
+			Decision:      basesession.ToolEvaluationAllowed,
+			Authorization: request.Authorization.Clone(),
 		}, nil
 	}
 
@@ -178,7 +174,7 @@ func (e *SessionToolExecutor) ExecuteTool(
 		Token      string `json:"token,omitempty"`
 	}
 	if len(request.Authorization) != 0 {
-		authorization, err = jsonutil.DecodeJSONRaw[struct {
+		authorization, err = jsonutil.DecodeCanonicalValue[struct {
 			ApprovalID string `json:"approvalID,omitempty"`
 			Token      string `json:"token,omitempty"`
 		}](request.Authorization)
@@ -293,7 +289,7 @@ func (e *SessionToolExecutor) ResolveToolWait(
 
 	switch result.Decision {
 	case mcpServer.MCPApprovalDecisionAllowed:
-		authorization, err := canonicalMCPJSON(struct {
+		authorization, err := canonicalMCPAuthorization(struct {
 			ApprovalID string `json:"approvalID"`
 			Token      string `json:"token"`
 		}{
@@ -406,12 +402,8 @@ func canonicalMCPValue(value any) (jsonutil.CanonicalValue, error) {
 	return jsonutil.CanonicalValueFrom(raw)
 }
 
-func canonicalMCPJSON(value any) (json.RawMessage, error) {
-	canonical, err := canonicalMCPValue(value)
-	if err != nil {
-		return nil, err
-	}
-	return jsonutil.RawMessageFromCanonical(canonical), nil
+func canonicalMCPAuthorization(value any) (jsonutil.CanonicalValue, error) {
+	return canonicalMCPValue(value)
 }
 
 func appResourceURI(info *mcpServer.MCPToolAppInfo) string {

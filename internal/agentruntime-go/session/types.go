@@ -1,6 +1,8 @@
 package session
 
 import (
+	"context"
+	"strings"
 	"time"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
@@ -304,4 +306,170 @@ type EditAndResendCommand struct {
 	CarryForwardToolResultIDs []basesession.ToolResultID `json:"carryForwardToolResultIDs,omitempty"`
 	Configuration             *SessionConfiguration      `json:"configuration,omitempty"`
 	Limits                    *basesession.TurnLimits    `json:"limits,omitempty"`
+}
+
+// RuntimeEventKind is the V2 event language. It remains separate from
+// BaseSession because V2 exposes Run terminology on this transport.
+type RuntimeEventKind string
+
+const (
+	RuntimeEventSessionCreated              RuntimeEventKind = "sessionCreated"
+	RuntimeEventSessionRenamed              RuntimeEventKind = "sessionRenamed"
+	RuntimeEventSessionDeleted              RuntimeEventKind = "sessionDeleted"
+	RuntimeEventSessionConfigurationChanged RuntimeEventKind = "sessionConfigurationChanged"
+	RuntimeEventRunAccepted                 RuntimeEventKind = "runAccepted"
+	RuntimeEventRunStateChanged             RuntimeEventKind = "runStateChanged"
+	RuntimeEventModelOperationQueued        RuntimeEventKind = "modelOperationQueued"
+	RuntimeEventModelOperationStarted       RuntimeEventKind = "modelOperationStarted"
+	RuntimeEventModelOutputAppended         RuntimeEventKind = "modelOutputAppended"
+	RuntimeEventModelOperationFinished      RuntimeEventKind = "modelOperationFinished"
+	RuntimeEventToolCallProposed            RuntimeEventKind = "toolCallProposed"
+	RuntimeEventToolEvaluationStarted       RuntimeEventKind = "toolEvaluationStarted"
+	RuntimeEventToolCallsExecutionRequested RuntimeEventKind = "toolCallsExecutionRequested"
+	RuntimeEventToolCallRetried             RuntimeEventKind = "toolCallRetried"
+	RuntimeEventToolAttemptStarted          RuntimeEventKind = "toolAttemptStarted"
+	RuntimeEventToolResultRecorded          RuntimeEventKind = "toolResultRecorded"
+	RuntimeEventToolCallFailed              RuntimeEventKind = "toolCallFailed"
+	RuntimeEventWaitRequested               RuntimeEventKind = "waitRequested"
+	RuntimeEventWaitResolutionRequested     RuntimeEventKind = "waitResolutionRequested"
+	RuntimeEventWaitResolved                RuntimeEventKind = "waitResolved"
+	RuntimeEventWaitExpired                 RuntimeEventKind = "waitExpired"
+	RuntimeEventContinuationUpdated         RuntimeEventKind = "continuationUpdated"
+	RuntimeEventContinuationConsumed        RuntimeEventKind = "continuationConsumed"
+	RuntimeEventAutomationChanged           RuntimeEventKind = "automationChanged"
+	RuntimeEventSkillSessionChanged         RuntimeEventKind = "skillSessionChanged"
+	RuntimeEventRunCompleted                RuntimeEventKind = "runCompleted"
+	RuntimeEventRunFailed                   RuntimeEventKind = "runFailed"
+	RuntimeEventRunCancelled                RuntimeEventKind = "runCancelled"
+	RuntimeEventRecoveryApplied             RuntimeEventKind = "recoveryApplied"
+	RuntimeEventModelOperationPrepared      RuntimeEventKind = "modelOperationPrepared"
+	RuntimeEventAppInstanceCreated          RuntimeEventKind = "appInstanceCreated"
+	RuntimeEventAppViewOpened               RuntimeEventKind = "appViewOpened"
+	RuntimeEventAppContextStaged            RuntimeEventKind = "appContextStaged"
+)
+
+// RuntimeEvent is a V2 transport projection of a BaseSession event.
+type RuntimeEvent struct {
+	SessionID     basesession.SessionID        `json:"sessionID"`
+	TurnID        basesession.TurnID           `json:"turnID,omitempty"`
+	Sequence      uint64                       `json:"sequence"`
+	RunSequence   uint64                       `json:"runSequence,omitempty"`
+	CommandID     basesession.CommandID        `json:"commandID,omitempty"`
+	OperationID   basesession.ModelOperationID `json:"operationID,omitempty"`
+	ToolCallID    basesession.ToolCallID       `json:"toolCallID,omitempty"`
+	ToolAttemptID basesession.ToolAttemptID    `json:"toolAttemptID,omitempty"`
+	WaitID        basesession.WaitID           `json:"waitID,omitempty"`
+	Kind          RuntimeEventKind             `json:"kind"`
+	At            time.Time                    `json:"at"`
+	Data          jsonutil.CanonicalValue      `json:"data,omitempty"`
+}
+
+// EventPublisher is V2-only because its event payload retains V2 wire names.
+type EventPublisher interface {
+	PublishRuntimeEvent(ctx context.Context, e RuntimeEvent) error
+}
+
+type eventPublisherAdapter struct {
+	inner EventPublisher
+}
+
+// AdaptEventPublisher converts the V2 event transport port to BaseSession.
+// It is required because V2 event names and JSON fields differ on the wire.
+func AdaptEventPublisher(value EventPublisher) basesession.EventPublisher {
+	if value == nil {
+		return nil
+	}
+	return eventPublisherAdapter{inner: value}
+}
+
+func (a eventPublisherAdapter) PublishRuntimeEvent(
+	ctx context.Context,
+	event basesession.RuntimeEvent,
+) error {
+	return a.inner.PublishRuntimeEvent(ctx, v2RuntimeEventFromBase(event))
+}
+
+// CapabilitySelection is retained only for the V2 wire shape. Direct
+// capabilities are not accepted. Tool selections must reference a durable
+// Artifact-backed Tool.
+type CapabilitySelection struct {
+	Artifact *basesession.ArtifactSelection `json:"artifact,omitempty"`
+}
+
+func (s CapabilitySelection) CanonicalKey() string {
+	if s.Artifact != nil {
+		return s.Artifact.CanonicalKey()
+	}
+	return ""
+}
+
+type ToolSelectionIntent struct {
+	Key           string                  `json:"key,omitempty"`
+	Capability    CapabilitySelection     `json:"capability"`
+	AutoExecute   *bool                   `json:"autoExecute,omitempty"`
+	UserArguments jsonutil.CanonicalValue `json:"userArguments,omitempty"`
+}
+
+func (s ToolSelectionIntent) CanonicalKey() string {
+	if strings.TrimSpace(s.Key) != "" {
+		return s.Key
+	}
+	return s.Capability.CanonicalKey()
+}
+
+type ToolOverride struct {
+	Key   string                             `json:"key"`
+	Mode  basesession.CollectionOverrideMode `json:"mode"`
+	Value *ToolSelectionIntent               `json:"value,omitempty"`
+}
+
+type SessionConfiguration struct {
+	Agent          *basesession.ArtifactSelection        `json:"agent,omitempty"`
+	Workspace      *basesession.WorkspaceSelectionIntent `json:"workspace,omitempty"`
+	Model          *basesession.ArtifactSelection        `json:"model,omitempty"`
+	ModelOverrides basesession.ModelDefaultsOverride     `json:"modelOverrides,omitzero"`
+
+	Instructions []basesession.InstructionOverride `json:"instructions,omitempty"`
+	Tools        []ToolOverride                    `json:"tools,omitempty"`
+	Skills       []basesession.ArtifactOverride    `json:"skills,omitempty"`
+	ActiveSkills []basesession.ActiveSkillOverride `json:"activeSkills,omitempty"`
+	MCP          []basesession.MCPServerOverride   `json:"mcp,omitempty"`
+
+	History  basesession.HistorySelection `json:"history,omitzero"`
+	Metadata jsonutil.CanonicalValue      `json:"metadata,omitempty"`
+}
+
+type OpenAppViewCommand struct {
+	Meta          CommandMeta               `json:"meta"`
+	SessionID     basesession.SessionID     `json:"sessionID"`
+	TurnID        basesession.TurnID        `json:"turnID"`
+	AppInstanceID basesession.AppInstanceID `json:"appInstanceID"`
+	ViewID        basesession.AppViewID     `json:"viewID"`
+}
+
+type ExecuteAppToolCommand struct {
+	Meta          CommandMeta               `json:"meta"`
+	SessionID     basesession.SessionID     `json:"sessionID"`
+	TurnID        basesession.TurnID        `json:"turnID"`
+	AppInstanceID basesession.AppInstanceID `json:"appInstanceID"`
+	ViewID        basesession.AppViewID     `json:"viewID"`
+	ToolName      string                    `json:"toolName"`
+	Arguments     jsonutil.CanonicalValue   `json:"arguments,omitempty"`
+}
+
+type StageAppContextCommand struct {
+	Meta          CommandMeta                  `json:"meta"`
+	SessionID     basesession.SessionID        `json:"sessionID"`
+	TurnID        basesession.TurnID           `json:"turnID"`
+	AppInstanceID basesession.AppInstanceID    `json:"appInstanceID"`
+	ViewID        basesession.AppViewID        `json:"viewID"`
+	Update        basesession.AppContextUpdate `json:"update"`
+}
+
+type ReadAppResourceRequest struct {
+	SessionID     basesession.SessionID     `json:"sessionID"`
+	TurnID        basesession.TurnID        `json:"turnID"`
+	AppInstanceID basesession.AppInstanceID `json:"appInstanceID"`
+	ViewID        basesession.AppViewID     `json:"viewID"`
+	ResourceURI   string                    `json:"resourceURI,omitempty"`
 }

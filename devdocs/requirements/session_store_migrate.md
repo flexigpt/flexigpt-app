@@ -340,7 +340,13 @@ This list applies only to the current canonical format and current source. It do
 
 - [ ] Keep V3 Workflow projection separate from Base projection. Update `internal/agentruntime-go/workflowsession/projection.go` so it projects Workflow executions, frames, WorkItems, Workflow waits, triggers, and Workflow activities only. Do not use `ActivityKindMessage` as a second normal conversation transcript.
 
-- [ ] Move the normal setup implementation out of `internal/agentruntimesetup/sessionruntime`. The coordinator, model preparation, Tool preparation, MCP preparation, Skill preparation, and attachment preparation currently consume `session` V2 types throughout. Create or use a BaseSession setup package that consumes BaseSession contracts directly. Keep `sessionruntime` only as the V2 transport composition and conversion layer.
+- [x] Remove V2 Session contract ownership from normal setup. The coordinator,
+  Model preparation, Tool preparation, MCP preparation, Skill preparation,
+  and attachment hydration now consume BaseSession contracts directly.
+- [ ] Rename or relocate the transitional
+  `internal/agentruntimesetup/sessionruntime` package after its remaining V2
+  composition entry point is moved. It must not regain V2 request, execution,
+  or persistence ownership.
 
 - [ ] Update `cmd/agentgo/wrapper_sessionv3_runtime.go` so V3 normal-session methods call BaseSession-owned runtime methods. `CreateSession`, `SubmitMessage`, `RenameSession`, `UpdateSessionDefaults`, normal continuation commands, normal Tool commands, normal App commands, and normal read projections must not call `workflowsession.Runtime` methods that return `ErrBaseSessionRequired`.
 
@@ -354,7 +360,14 @@ This list applies only to the current canonical format and current source. It do
 
 - [x] Replaced wire-neutral V2 runtime facts with BaseSession types. This includes lifecycle enums, artifact references, history selection, operation errors, Tool attempts, Skill state, Driver state, turn limits, turn usage, turn outcomes, and App context content. V2 raw-JSON transport values and V2-specific Run transport remain concrete.
 
-- [ ] Remove all Go type aliases from the migration path. The current Session V2 compatibility aliases are intentionally retained for manual caller migration. They are listed in `devdocs/requirements/session_migration.md` and must not gain runtime behavior or JSON declarations.
+- [ ] Remove all Go type aliases from the migration path. The attached
+  `session` and `basesession` source currently has no `type X = Y`
+  declarations. Recheck uninspected callers before deleting any alias that is
+  outside this source set.
+
+- [x] Remove V2 direct Tool capability selection end to end. The V2 wire
+  boundary retains only `capability.artifact`; BaseSession accepts only
+  `ToolSelectionIntent.Artifact`.
 
 - [ ] Replace `workflowsession` aliases of BaseSession IDs and normal types with direct references to `basesession` types in function signatures and fields. For Workflow-only concepts, define concrete Workflow types in `workflowsession`. Do not recreate BaseSession types under WorkflowSession names. This remains out of scope for the V2 Session cleanup.
 
@@ -427,6 +440,10 @@ This list applies only to the current canonical format and current source. It do
 - [x] Convert arbitrary JSON persisted by BaseSession from `json.RawMessage` to `jsonutil.CanonicalValue` where it is part of canonical durable facts. This includes metadata, protocol inputs and outputs, Tool arguments, structured Tool output, App output, wait summaries, wait schemas, continuation metadata, driver state, and debugger data. Keep `json.RawMessage` only at the V2 transport boundary where the V2 API requires it.
 
 - [x] Remove byte-for-byte canonical JSON validation from Store restore and projection paths. `internal/sessionstorev3/store_helpers.go` currently uses `jsonutil.DecodeCanonicalObjectExactInto` for session documents and index records. Use canonicalization plus typed structural decoding instead. Canonical Store writes can still produce canonical bytes, but reads must not reject a structurally valid current-format document only because of field order or whitespace.
+
+- [x] Use `jsonutil.CanonicalValue` for remaining BaseSession driver state,
+  Runtime event data, and runtime-private Tool authorization values. These
+  values retain their JSON payload form without exposing `json.RawMessage`.
 
 - [x] Remove recursive full-model validation from normal Store read and write paths when the data was produced by the typed runtime path. Keep Store document size limits, canonical Session ID validation, document-kind checks, Base-versus-envelope identity checks, and required payload presence checks. Do not recursively validate every Workflow timestamp, revision, sequence, nested output, or historical execution invariant on every checkpoint and restore.
 

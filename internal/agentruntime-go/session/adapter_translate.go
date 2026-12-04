@@ -2,7 +2,6 @@ package session
 
 import (
 	"errors"
-	"fmt"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
@@ -39,12 +38,6 @@ func baseConfigurationFromV2(
 			Mode: override.Mode,
 		}
 		if override.Value != nil {
-			if override.Value.Capability.Direct != nil {
-				return basesession.SessionConfiguration{}, fmt.Errorf(
-					"direct capability selection %q is not supported; select a source-backed tool artifact",
-					override.Value.Capability.Direct.Name,
-				)
-			}
 			if override.Value.Capability.Artifact == nil {
 				return basesession.SessionConfiguration{}, errors.New(
 					"tool override requires an artifact selection",
@@ -128,21 +121,6 @@ func baseUserInputFromV2(input UserInput) (basesession.UserInput, error) {
 		AppContext:           jsonutil.CloneJSONInValue(input.MCPAppContext),
 		Metadata:             input.Metadata.Clone(),
 	}, nil
-}
-
-func v2UserInputFromBase(input basesession.UserInput) UserInput {
-	refs := jsonutil.CloneJSONInValue(input.AttachmentReferences)
-	if len(refs) == 0 && len(input.Attachments) != 0 {
-		refs = v2AttachmentReferencesFromHandles(input.Attachments)
-	}
-	return UserInput{
-		MessageID:        string(input.MessageID),
-		MessageCreatedAt: input.MessageCreatedAt,
-		Text:             input.Text,
-		Attachments:      refs,
-		MCPAppContext:    jsonutil.CloneJSONInValue(input.AppContext),
-		Metadata:         input.Metadata.Clone(),
-	}
 }
 
 func baseContinuationFromV2(input ContinuationInput) (basesession.Continuation, error) {
@@ -468,14 +446,14 @@ func v2RuntimeEventFromBase(event basesession.RuntimeEvent) RuntimeEvent {
 	default:
 	}
 
-	data := jsonutil.CloneRaw(event.Data)
+	data := event.Data.Clone()
 	switch event.Kind {
 	case basesession.RuntimeEventSessionCreated:
 		var baseSess basesession.Session
 		if err := jsonutil.DecodeCanonicalInto(event.Data, &baseSess); err == nil {
 			if v2Sess, err := v2SessionFromBase(baseSess); err == nil {
 				if raw, err := jsonutil.EncodeCanonical(v2Sess); err == nil {
-					data = raw
+					data = jsonutil.CanonicalValue(raw)
 				}
 			}
 		}
@@ -484,17 +462,17 @@ func v2RuntimeEventFromBase(event basesession.RuntimeEvent) RuntimeEvent {
 		if err := jsonutil.DecodeCanonicalInto(event.Data, &baseCfg); err == nil {
 			if v2Cfg, err := v2ConfigurationFromBase(baseCfg); err == nil {
 				if raw, err := jsonutil.EncodeCanonical(v2Cfg); err == nil {
-					data = raw
+					data = jsonutil.CanonicalValue(raw)
 				}
 			}
 		}
 	case basesession.RuntimeEventAppInstanceCreated:
 		var appData basesession.AppInstanceEventData
 		if err := jsonutil.DecodeCanonicalInto(event.Data, &appData); err == nil {
-			if raw, err := jsonutil.EncodeCanonical(AppInstanceEventData{
+			if raw, err := jsonutil.EncodeCanonical(basesession.AppInstanceEventData{
 				AppInstance: v2AppInstanceFromBase(appData.AppInstance),
 			}); err == nil {
-				data = raw
+				data = jsonutil.CanonicalValue(raw)
 			}
 		}
 	default:
@@ -512,6 +490,6 @@ func v2RuntimeEventFromBase(event basesession.RuntimeEvent) RuntimeEvent {
 		WaitID:        event.WaitID,
 		Kind:          kind,
 		At:            event.At,
-		Data:          jsonutil.CanonicalValue(data).Clone(),
+		Data:          data.Clone(),
 	}
 }

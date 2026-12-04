@@ -1491,7 +1491,7 @@ func (r *Runtime) ResolveWait(
 		TurnID:     command.TurnID,
 		WaitID:     command.WaitID,
 		Resolution: command.Resolution,
-		Input:      jsonutil.CloneRaw(command.Input),
+		Input:      command.Input.Clone(),
 	})
 
 	receipt := CommandReceipt{

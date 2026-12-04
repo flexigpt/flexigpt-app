@@ -76,6 +76,6 @@ func encodeDriverState(kind string, version uint32, value any) DriverState {
 	return DriverState{
 		Kind:    kind,
 		Version: version,
-		Data:    raw,
+		Data:    jsonutil.CanonicalValue(raw).Clone(),
 	}
 }

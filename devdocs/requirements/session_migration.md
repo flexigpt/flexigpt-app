@@ -8,7 +8,10 @@ This proposal replaces the previous session-migration proposal.
 - V3 deletion does the same in the opposite direction.
 - V2 lists skip Workflow-only documents. V3 lists continue to use canonical index and FTS data.
 - V2 search may use canonical FTS behavior. Exact legacy substring behavior is not preserved.
-- Base types are currently implemented as Go aliases over V2 runtime types to avoid reinventing validation. Persisted JSON uses natural base names, but the next split must move those types into `basesession`.
+- BaseSession types are concrete types. The inspected `session` and
+  `basesession` source contains no Go `type X = Y` aliases.
+- V2 wire adapters remain only where their JSON shape differs from the
+  BaseSession contract.
 
 ## Decision
 
@@ -311,3 +314,12 @@ This task does not:
 - [x] Replaced V2 duplicate shared App, Tool, preparation, resolution, model-default, MCP, Skill, and configuration component contracts with BaseSession compatibility aliases.
 - [x] Changed V2 `runID` transport fields that identify a Base turn to `turnID`; retained V2-only envelope names where changing another JSON tag would change the wire contract.
 - [x] Changed shared V2 runtime values from `json.RawMessage` to `jsonutil.CanonicalValue`; runtime-private authorization remains excluded from JSON.
+- [x] Removed V2 setup port duplication. Normal setup now implements
+  BaseSession preparation and execution contracts directly.
+- [x] Removed the unused V2 driver and operation-preparation contract copies.
+- [x] Removed V2 direct Tool capability selection. The V2 compatibility
+  boundary accepts only `capability.artifact`; BaseSession receives only
+  source-backed Artifact selections.
+- [x] Converted BaseSession driver state, event data, and transient Tool
+  authorization values from `json.RawMessage` to `jsonutil.CanonicalValue`.
+- [x] Verified that the current V2 transport has no `json:"runID"` tag.

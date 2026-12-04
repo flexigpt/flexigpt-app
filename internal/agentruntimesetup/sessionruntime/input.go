@@ -10,14 +10,13 @@ import (
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
-	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 func (c *coordinator) buildInputs(
 	ctx context.Context,
-	history []sessionRuntime.TranscriptMessage,
-	current sessionRuntime.TranscriptMessage,
+	history []basesession.ConversationMessage,
+	current basesession.ConversationMessage,
 	extraCurrentContext []string,
 ) (
 	allInputs []inferenceSpec.InputUnion,
@@ -50,12 +49,12 @@ func (c *coordinator) buildInputs(
 	prefixInputs := make(
 		[]inferenceSpec.InputUnion,
 		0,
-		len(extraCurrentContext)+len(current.MCPAppContext),
+		len(extraCurrentContext)+len(current.AppContext),
 	)
 	currentInjectedContext = make(
 		[]string,
 		0,
-		len(extraCurrentContext)+len(current.MCPAppContext),
+		len(extraCurrentContext)+len(current.AppContext),
 	)
 
 	for _, value := range extraCurrentContext {
@@ -67,7 +66,7 @@ func (c *coordinator) buildInputs(
 			prefixInputs,
 			contextInput(
 				preparedContextInputID(
-					current.ID,
+					string(current.ID),
 					len(currentInjectedContext),
 				),
 				value,
@@ -76,9 +75,9 @@ func (c *coordinator) buildInputs(
 		currentInjectedContext = append(currentInjectedContext, value)
 	}
 
-	for index := range current.MCPAppContext {
+	for index := range current.AppContext {
 		value, err := appContextText(
-			current.MCPAppContext[index],
+			current.AppContext[index],
 		)
 		if err != nil {
 			return nil, nil, nil, err
@@ -87,7 +86,7 @@ func (c *coordinator) buildInputs(
 			prefixInputs,
 			contextInput(
 				preparedContextInputID(
-					current.ID,
+					string(current.ID),
 					len(currentInjectedContext),
 				),
 				value,
@@ -110,7 +109,7 @@ func (c *coordinator) buildInputs(
 
 func (c *coordinator) messageInputs(
 	ctx context.Context,
-	message sessionRuntime.TranscriptMessage,
+	message basesession.ConversationMessage,
 	includeAttachments bool,
 ) ([]inferenceSpec.InputUnion, error) {
 	if message.Role == basesession.MessageRoleAssistant {
@@ -135,7 +134,7 @@ func (c *coordinator) messageInputs(
 	if includeAttachments &&
 		message.Role == basesession.MessageRoleUser &&
 		len(message.Attachments) != 0 {
-		blocks, err := c.attachments.ContentBlocks(
+		blocks, err := c.attachments.ContentBlocksForHandles(
 			ctx,
 			message.Attachments,
 		)
@@ -164,7 +163,7 @@ func (c *coordinator) messageInputs(
 				continue
 			}
 			output = append(output, contextInput(
-				preparedContextInputID(message.ID, index),
+				preparedContextInputID(string(message.ID), index),
 				value,
 			))
 		}
@@ -181,7 +180,7 @@ func (c *coordinator) messageInputs(
 }
 
 func transcriptMessageInput(
-	message sessionRuntime.TranscriptMessage,
+	message basesession.ConversationMessage,
 ) inferenceSpec.InputUnion {
 	contents := make(
 		[]inferenceSpec.InputOutputContentItemUnion,
@@ -203,7 +202,7 @@ func transcriptMessageInput(
 	return inferenceSpec.InputUnion{
 		Kind: inferenceSpec.InputKindInputMessage,
 		InputMessage: &inferenceSpec.InputOutputContent{
-			ID:       message.ID,
+			ID:       string(message.ID),
 			Role:     inferenceSpec.RoleEnum(message.Role),
 			Status:   inferenceSpec.StatusNone,
 			Contents: contents,
@@ -212,7 +211,7 @@ func transcriptMessageInput(
 }
 
 func assistantMessageInput(
-	message sessionRuntime.TranscriptMessage,
+	message basesession.ConversationMessage,
 ) inferenceSpec.InputUnion {
 	contents := make(
 		[]inferenceSpec.InputOutputContentItemUnion,
@@ -234,7 +233,7 @@ func assistantMessageInput(
 	return inferenceSpec.InputUnion{
 		Kind: inferenceSpec.InputKindOutputMessage,
 		OutputMessage: &inferenceSpec.InputOutputContent{
-			ID:       message.ID,
+			ID:       string(message.ID),
 			Role:     inferenceSpec.RoleAssistant,
 			Status:   inferenceSpec.StatusCompleted,
 			Contents: contents,
