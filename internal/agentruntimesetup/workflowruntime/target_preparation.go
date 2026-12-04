@@ -26,7 +26,7 @@ type ProviderManagedWorkflowToolPlanner interface {
 
 func (a *Admission) workflowOwnerModel(
 	ctx context.Context,
-	defaults *workflowsessionRuntime.SessionDefaults,
+	defaults *basesession.InvocationDefaults,
 ) (*basesession.ArtifactPin, error) {
 	if defaults == nil {
 		return nil, nil

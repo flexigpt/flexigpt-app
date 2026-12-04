@@ -224,7 +224,7 @@ func (a *ModelAgentInvocationAdapter) PrepareWorkflowModelInvocation(
 func (a *ModelAgentInvocationAdapter) PrepareWorkflowModelCallInvocation(
 	ctx context.Context,
 	model basesession.ArtifactPin,
-	defaults *workflowsessionRuntime.SessionDefaultsOverride,
+	defaults *basesession.InvocationDefaultsOverride,
 ) (workflowsessionRuntime.PreparedContributionPlan, error) {
 	if err := a.AdmitWorkflowModelTarget(ctx, model); err != nil {
 		return workflowsessionRuntime.PreparedContributionPlan{}, err
@@ -259,7 +259,7 @@ func (a *ModelAgentInvocationAdapter) PrepareWorkflowAgentInvocation(
 func (a *ModelAgentInvocationAdapter) PrepareWorkflowAgentCallInvocation(
 	ctx context.Context,
 	agent basesession.ArtifactPin,
-	defaults *workflowsessionRuntime.SessionDefaultsOverride,
+	defaults *basesession.InvocationDefaultsOverride,
 ) (workflowsessionRuntime.PreparedContributionPlan, error) {
 	if a == nil || a.contributions == nil {
 		return workflowsessionRuntime.PreparedContributionPlan{}, errors.New(

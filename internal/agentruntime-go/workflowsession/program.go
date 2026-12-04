@@ -45,12 +45,12 @@ const (
 
 type (
 	conversationProgramPayload struct {
-		Defaults SessionDefaults `json:"defaults"`
+		Defaults basesession.InvocationDefaults `json:"defaults"`
 	}
 	conversationQueuedActivity struct {
-		ID                 ActivityID       `json:"id"`
-		InvocationDefaults *SessionDefaults `json:"invocationDefaults,omitempty"`
-		InvocationBudget   *ExecutionBudget `json:"invocationBudget,omitempty"`
+		ID                 ActivityID                      `json:"id"`
+		InvocationDefaults *basesession.InvocationDefaults `json:"invocationDefaults,omitempty"`
+		InvocationBudget   *ExecutionBudget                `json:"invocationBudget,omitempty"`
 	}
 	conversationProgramState struct {
 		// QueuedActivityIDs preserves recovery compatibility for documents
@@ -62,35 +62,35 @@ type (
 )
 
 type agentLoopProgramPayload struct {
-	Defaults           SessionDefaults             `json:"defaults"`
-	InputActivityID    ActivityID                  `json:"inputActivityID,omitempty"`
-	IsolatedInput      bool                        `json:"isolatedInput,omitempty"`
-	HistoryActivityIDs []ActivityID                `json:"historyActivityIDs,omitempty"`
-	ProviderTools      []ProviderManagedToolChoice `json:"providerTools,omitempty"`
-	PreparedInvocation *PreparedContributionPlan   `json:"preparedInvocation,omitempty"`
+	Defaults           basesession.InvocationDefaults `json:"defaults"`
+	InputActivityID    ActivityID                     `json:"inputActivityID,omitempty"`
+	IsolatedInput      bool                           `json:"isolatedInput,omitempty"`
+	HistoryActivityIDs []ActivityID                   `json:"historyActivityIDs,omitempty"`
+	ProviderTools      []ProviderManagedToolChoice    `json:"providerTools,omitempty"`
+	PreparedInvocation *PreparedContributionPlan      `json:"preparedInvocation,omitempty"`
 }
 
 type agentLoopProgramState struct {
-	InputActivityID           ActivityID                   `json:"inputActivityID"`
-	CompletedInputActivityIDs []ActivityID                 `json:"completedInputActivityIDs,omitempty"`
-	LastLLMWorkItemID         WorkItemID                   `json:"lastLLMWorkItemID,omitempty"`
-	PendingToolIDs            []WorkItemID                 `json:"pendingToolIDs,omitempty"`
-	QueuedActivityIDs         []ActivityID                 `json:"queuedActivityIDs,omitempty"`
-	QueuedActivities          []conversationQueuedActivity `json:"queuedActivities,omitempty"`
-	InvocationDefaults        *SessionDefaults             `json:"invocationDefaults,omitempty"`
-	InvocationBudget          *ExecutionBudget             `json:"invocationBudget,omitempty"`
-	Round                     int                          `json:"round"`
-	AwaitingContinue          bool                         `json:"awaitingContinue"`
-	ContinueRequested         bool                         `json:"continueRequested,omitempty"`
+	InputActivityID           ActivityID                      `json:"inputActivityID"`
+	CompletedInputActivityIDs []ActivityID                    `json:"completedInputActivityIDs,omitempty"`
+	LastLLMWorkItemID         WorkItemID                      `json:"lastLLMWorkItemID,omitempty"`
+	PendingToolIDs            []WorkItemID                    `json:"pendingToolIDs,omitempty"`
+	QueuedActivityIDs         []ActivityID                    `json:"queuedActivityIDs,omitempty"`
+	QueuedActivities          []conversationQueuedActivity    `json:"queuedActivities,omitempty"`
+	InvocationDefaults        *basesession.InvocationDefaults `json:"invocationDefaults,omitempty"`
+	InvocationBudget          *ExecutionBudget                `json:"invocationBudget,omitempty"`
+	Round                     int                             `json:"round"`
+	AwaitingContinue          bool                            `json:"awaitingContinue"`
+	ContinueRequested         bool                            `json:"continueRequested,omitempty"`
 }
 
 type singleModelProgramPayload struct {
-	Defaults           SessionDefaults             `json:"defaults"`
-	InputActivityID    ActivityID                  `json:"inputActivityID,omitempty"`
-	IsolatedInput      bool                        `json:"isolatedInput,omitempty"`
-	HistoryActivityIDs []ActivityID                `json:"historyActivityIDs,omitempty"`
-	ProviderTools      []ProviderManagedToolChoice `json:"providerTools,omitempty"`
-	PreparedInvocation *PreparedContributionPlan   `json:"preparedInvocation,omitempty"`
+	Defaults           basesession.InvocationDefaults `json:"defaults"`
+	InputActivityID    ActivityID                     `json:"inputActivityID,omitempty"`
+	IsolatedInput      bool                           `json:"isolatedInput,omitempty"`
+	HistoryActivityIDs []ActivityID                   `json:"historyActivityIDs,omitempty"`
+	ProviderTools      []ProviderManagedToolChoice    `json:"providerTools,omitempty"`
+	PreparedInvocation *PreparedContributionPlan      `json:"preparedInvocation,omitempty"`
 }
 
 type singleModelProgramState struct {
@@ -107,12 +107,12 @@ func NewBuiltinInterpreters() []ProgramInterpreter {
 	}
 }
 
-func NewConversationProgram(defaults SessionDefaults) (ProgramSnapshot, error) {
+func NewConversationProgram(defaults basesession.InvocationDefaults) (ProgramSnapshot, error) {
 	return programSnapshot(BuiltinConversationInterpreterID, conversationProgramPayload{Defaults: defaults})
 }
 
 func NewAgentLoopProgram(
-	defaults SessionDefaults,
+	defaults basesession.InvocationDefaults,
 	input ActivityID,
 ) (ProgramSnapshot, error) {
 	return newAgentLoopProgram(defaults, input, false, nil)
@@ -122,7 +122,7 @@ func NewAgentLoopProgram(
 // immutable explicit message boundary. It is reusable by any orchestrator
 // that must not inherit ambient Session history.
 func NewAgentLoopInvocationProgram(
-	defaults SessionDefaults,
+	defaults basesession.InvocationDefaults,
 	input ActivityID,
 	history []ActivityID,
 ) (ProgramSnapshot, error) {
@@ -135,7 +135,7 @@ func NewAgentLoopInvocationProgram(
 }
 
 func NewAgentLoopWorkflowInvocationProgram(
-	defaults SessionDefaults,
+	defaults basesession.InvocationDefaults,
 	input ActivityID,
 	history []ActivityID,
 	providerTools []ProviderManagedToolChoice,
@@ -151,7 +151,7 @@ func NewAgentLoopWorkflowInvocationProgram(
 }
 
 func newAgentLoopProgram(
-	defaults SessionDefaults,
+	defaults basesession.InvocationDefaults,
 	input ActivityID,
 	isolated bool,
 	history []ActivityID,
@@ -171,7 +171,7 @@ func newAgentLoopProgram(
 }
 
 func newAgentLoopWorkflowInvocationProgram(
-	defaults SessionDefaults,
+	defaults basesession.InvocationDefaults,
 	input ActivityID,
 	history []ActivityID,
 	providerTools []ProviderManagedToolChoice,
@@ -191,7 +191,7 @@ func newAgentLoopWorkflowInvocationProgram(
 }
 
 func NewSingleModelProgram(
-	defaults SessionDefaults,
+	defaults basesession.InvocationDefaults,
 	input ActivityID,
 ) (ProgramSnapshot, error) {
 	return newSingleModelProgram(defaults, input, false, nil)
@@ -201,7 +201,7 @@ func NewSingleModelProgram(
 // an immutable explicit message boundary. It does not synthesize a user
 // message from arbitrary caller data.
 func NewSingleModelInvocationProgram(
-	defaults SessionDefaults,
+	defaults basesession.InvocationDefaults,
 	input ActivityID,
 	history []ActivityID,
 ) (ProgramSnapshot, error) {
@@ -214,7 +214,7 @@ func NewSingleModelInvocationProgram(
 }
 
 func NewSingleModelWorkflowInvocationProgram(
-	defaults SessionDefaults,
+	defaults basesession.InvocationDefaults,
 	input ActivityID,
 	history []ActivityID,
 	providerTools []ProviderManagedToolChoice,
@@ -230,7 +230,7 @@ func NewSingleModelWorkflowInvocationProgram(
 }
 
 func newSingleModelProgram(
-	defaults SessionDefaults,
+	defaults basesession.InvocationDefaults,
 	input ActivityID,
 	isolated bool,
 	history []ActivityID,
@@ -250,7 +250,7 @@ func newSingleModelProgram(
 }
 
 func newSingleModelWorkflowInvocationProgram(
-	defaults SessionDefaults,
+	defaults basesession.InvocationDefaults,
 	input ActivityID,
 	history []ActivityID,
 	providerTools []ProviderManagedToolChoice,
@@ -833,7 +833,7 @@ func AgentLoopCompletedInputActivityIDs(frame ProgramFrame) []ActivityID {
 
 func applyLLMInvocationDefaults(
 	work *LLMWork,
-	defaults SessionDefaults,
+	defaults basesession.InvocationDefaults,
 ) {
 	if work == nil {
 		return
@@ -1231,8 +1231,8 @@ func cloneSelection(value *basesession.ArtifactSelection) *basesession.ArtifactS
 }
 
 func cloneWorkflowInvocationDefaults(
-	value *SessionDefaults,
-) *SessionDefaults {
+	value *basesession.InvocationDefaults,
+) *basesession.InvocationDefaults {
 	if value == nil {
 		return nil
 	}

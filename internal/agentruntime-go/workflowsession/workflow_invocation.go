@@ -19,7 +19,7 @@ const (
 
 type workflowLLMInvocation struct {
 	Activities         []Activity
-	Defaults           SessionDefaults
+	Defaults           basesession.InvocationDefaults
 	InputActivityID    ActivityID
 	HistoryActivityIDs []ActivityID
 	PreparedInvocation *PreparedContributionPlan
@@ -267,7 +267,7 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 	}
 	template = captured
 
-	defaults := SessionDefaults{}
+	defaults := basesession.InvocationDefaults{}
 	if template.Defaults != nil {
 		overrides := jsonutil.CloneJSONInValue(*template.Defaults)
 		resolved, err := basesession.ResolveInvocationDefaults(
@@ -407,7 +407,7 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 }
 
 func workflowInvocationOverridesTarget(
-	value *SessionDefaultsOverride,
+	value *basesession.InvocationDefaultsOverride,
 ) bool {
 	if value == nil {
 		return false
@@ -415,13 +415,13 @@ func workflowInvocationOverridesTarget(
 	if value.Model != nil || value.Agent != nil {
 		return true
 	}
-	return slices.Contains(value.Clear, SessionDefaultFieldModel) ||
-		slices.Contains(value.Clear, SessionDefaultFieldAgent)
+	return slices.Contains(value.Clear, basesession.InvocationDefaultFieldModel) ||
+		slices.Contains(value.Clear, basesession.InvocationDefaultFieldAgent)
 }
 
 func configuredProviderManagedToolChoice(
 	value ProviderManagedToolChoice,
-	defaults SessionDefaults,
+	defaults basesession.InvocationDefaults,
 ) (ProviderManagedToolChoice, error) {
 	for _, selection := range basesession.EffectiveInvocationToolSelections(defaults) {
 		if selection.Artifact.RootID != value.Artifact.RootID ||
@@ -438,9 +438,9 @@ func configuredProviderManagedToolChoice(
 }
 
 func withoutProviderManagedToolSelection(
-	input SessionDefaults,
+	input basesession.InvocationDefaults,
 	target basesession.ArtifactPin,
-) SessionDefaults {
+) basesession.InvocationDefaults {
 	output := jsonutil.CloneJSONInValue(input)
 
 	output.ToolSelections = output.ToolSelections[:0]

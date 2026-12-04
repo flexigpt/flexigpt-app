@@ -131,9 +131,9 @@ func recoveredProviderInputs(
 
 func recoveredSessionDefaults(
 	plan workflowsessionRuntime.ModelDispatchPlan,
-) (workflowsessionRuntime.SessionDefaults, error) {
+) (basesession.InvocationDefaults, error) {
 	modelSelection := plan.Model.Artifact.Selection()
-	defaults := workflowsessionRuntime.SessionDefaults{
+	defaults := basesession.InvocationDefaults{
 		History: plan.History,
 		Model:   &modelSelection,
 	}
@@ -179,8 +179,8 @@ func recoveredSessionDefaults(
 		}
 		defaults.MCP = append(defaults.MCP, selection)
 	}
-	if err := workflowsessionRuntime.ValidateSessionDefaults(defaults); err != nil {
-		return workflowsessionRuntime.SessionDefaults{}, err
+	if err := basesession.ValidateInvocationDefaults(defaults); err != nil {
+		return basesession.InvocationDefaults{}, err
 	}
 	return defaults, nil
 }

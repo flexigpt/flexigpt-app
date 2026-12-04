@@ -136,14 +136,6 @@ func (s Session) Validate() error {
 	return nil
 }
 
-func validateDefaults(value SessionDefaults) error {
-	return basesession.ValidateInvocationDefaults(value)
-}
-
-func ValidateSessionDefaults(value SessionDefaults) error {
-	return validateDefaults(value)
-}
-
 func validatePin(value basesession.ArtifactPin) error {
 	if err := validateID("artifact root id", value.RootID); err != nil {
 		return err

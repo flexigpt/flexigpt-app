@@ -15,7 +15,7 @@ import (
 
 type llmExecutionPlan struct {
 	model                         *basesession.ArtifactSelection
-	defaults                      workflowsessionRuntime.SessionDefaults
+	defaults                      basesession.InvocationDefaults
 	systemInstructions            []basesession.Instruction
 	texts                         []workflowsessionRuntime.TextDispatchPlan
 	context                       []string

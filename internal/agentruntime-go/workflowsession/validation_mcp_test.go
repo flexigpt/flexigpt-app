@@ -13,7 +13,7 @@ func TestValidateDefaultsAcceptsSelectedMCPToolConstraints(
 
 	approval := "ask"
 	execution := "manual"
-	defaults := SessionDefaults{
+	defaults := basesession.InvocationDefaults{
 		Skills: []basesession.ArtifactSelection{{
 			RootID:     "root",
 			ArtifactID: "skill",
@@ -37,7 +37,7 @@ func TestValidateDefaultsAcceptsSelectedMCPToolConstraints(
 		}},
 	}
 
-	if err := validateDefaults(defaults); err != nil {
+	if err := basesession.ValidateInvocationDefaults(defaults); err != nil {
 		t.Fatalf("validateDefaults: %v", err)
 	}
 }

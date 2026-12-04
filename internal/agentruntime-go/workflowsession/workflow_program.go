@@ -187,12 +187,12 @@ type WorkflowCall struct {
 // receives a ProgramSnapshot. Runtime evaluates only typed templates and does
 // not decode a generic Workflow JSON request envelope.
 type WorkflowLLMInvocation struct {
-	Messages            []WorkflowLLMMessage                `json:"messages,omitempty"`
-	MessageSegments     []WorkflowLLMMessageSegment         `json:"messageSegments,omitempty"`
-	Instructions        []WorkflowLLMInstruction            `json:"instructions,omitempty"`
-	InstructionSegments []WorkflowLLMInstructionSegment     `json:"instructionSegments,omitempty"`
-	Defaults            *SessionDefaultsOverride            `json:"defaults,omitempty"`
-	PreparedTargets     map[string]PreparedContributionPlan `json:"preparedTargets,omitempty"`
+	Messages            []WorkflowLLMMessage                    `json:"messages,omitempty"`
+	MessageSegments     []WorkflowLLMMessageSegment             `json:"messageSegments,omitempty"`
+	Instructions        []WorkflowLLMInstruction                `json:"instructions,omitempty"`
+	InstructionSegments []WorkflowLLMInstructionSegment         `json:"instructionSegments,omitempty"`
+	Defaults            *basesession.InvocationDefaultsOverride `json:"defaults,omitempty"`
+	PreparedTargets     map[string]PreparedContributionPlan     `json:"preparedTargets,omitempty"`
 }
 
 type WorkflowLLMMessageSegment struct {

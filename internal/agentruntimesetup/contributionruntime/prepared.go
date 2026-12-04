@@ -76,8 +76,8 @@ type Request struct {
 	Agent              *basesession.ArtifactSelection
 	Workspace          *basesession.ArtifactSelection
 	WorkspaceOverrides basesession.WorkspaceSelectionOverrides
-	Defaults           *workflowsessionRuntime.SessionDefaults
-	DefaultsOverride   *workflowsessionRuntime.SessionDefaultsOverride
+	Defaults           *basesession.InvocationDefaults
+	DefaultsOverride   *basesession.InvocationDefaultsOverride
 	SpecificOwner      basesession.ConfigurationOwner
 }
 
@@ -898,7 +898,7 @@ func (p *Preparer) prepareWorkspace(
 func (p *Preparer) applySpecificSelections(
 	ctx context.Context,
 	output *workflowsessionRuntime.PreparedContributionPlan,
-	specific workflowsessionRuntime.SessionDefaults,
+	specific basesession.InvocationDefaults,
 	specificMCPByKey map[string]basesession.MCPServerSelection,
 	handledSpecificMCP map[string]struct{},
 	specificOwner basesession.ConfigurationOwner,
@@ -1650,11 +1650,11 @@ func contributionMCPRefs(
 
 func resolveSpecificDefaults(
 	request Request,
-) (specific workflowsessionRuntime.SessionDefaults, hasSpecific, worlspaceCleared bool, err error) {
+) (specific basesession.InvocationDefaults, hasSpecific, worlspaceCleared bool, err error) {
 	if request.Defaults == nil && request.DefaultsOverride == nil {
-		return workflowsessionRuntime.SessionDefaults{}, false, false, nil
+		return basesession.InvocationDefaults{}, false, false, nil
 	}
-	base := workflowsessionRuntime.SessionDefaults{}
+	base := basesession.InvocationDefaults{}
 	if request.Defaults != nil {
 		base = jsonutil.CloneJSONInValue(*request.Defaults)
 	}
@@ -1662,7 +1662,7 @@ func resolveSpecificDefaults(
 	if request.DefaultsOverride != nil {
 		workspaceCleared = slices.Contains(
 			request.DefaultsOverride.Clear,
-			workflowsessionRuntime.SessionDefaultFieldWorkspace,
+			basesession.InvocationDefaultFieldWorkspace,
 		)
 	}
 	resolved, err := basesession.ResolveInvocationDefaults(
@@ -1670,7 +1670,7 @@ func resolveSpecificDefaults(
 		request.DefaultsOverride,
 	)
 	if err != nil {
-		return workflowsessionRuntime.SessionDefaults{}, false, false, err
+		return basesession.InvocationDefaults{}, false, false, err
 	}
 	return resolved, true, workspaceCleared, nil
 }

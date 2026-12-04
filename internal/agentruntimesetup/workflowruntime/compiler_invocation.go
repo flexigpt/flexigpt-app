@@ -295,13 +295,13 @@ func compileWorkflowLLMInstructionSegment(
 
 func compileWorkflowLLMDefaults(
 	value workflowv1.Value,
-) (*workflowsessionRuntime.SessionDefaultsOverride, error) {
+) (*basesession.InvocationDefaultsOverride, error) {
 	raw := bytes.TrimSpace(value)
 	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
 		return nil, nil
 	}
 
-	var output workflowsessionRuntime.SessionDefaultsOverride
+	var output basesession.InvocationDefaultsOverride
 	if err := jsonutil.DecodeCanonicalInto(raw, &output); err != nil {
 		return nil, errors.New(
 			"workflow model or agent defaults must be a typed defaults object",
@@ -317,11 +317,11 @@ func compileWorkflowLLMDefaults(
 }
 
 func slicesContainTargetClear(
-	values []workflowsessionRuntime.SessionDefaultField,
+	values []basesession.InvocationDefaultField,
 ) bool {
 	for _, value := range values {
-		if value == workflowsessionRuntime.SessionDefaultFieldModel ||
-			value == workflowsessionRuntime.SessionDefaultFieldAgent {
+		if value == basesession.InvocationDefaultFieldModel ||
+			value == basesession.InvocationDefaultFieldAgent {
 			return true
 		}
 	}

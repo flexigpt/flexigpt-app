@@ -98,12 +98,12 @@ type WorkflowCallInvocationTargetAdapter interface {
 	PrepareWorkflowModelCallInvocation(
 		ctx context.Context,
 		model basesession.ArtifactPin,
-		defaults *workflowsessionRuntime.SessionDefaultsOverride,
+		defaults *basesession.InvocationDefaultsOverride,
 	) (workflowsessionRuntime.PreparedContributionPlan, error)
 	PrepareWorkflowAgentCallInvocation(
 		ctx context.Context,
 		agent basesession.ArtifactPin,
-		defaults *workflowsessionRuntime.SessionDefaultsOverride,
+		defaults *basesession.InvocationDefaultsOverride,
 	) (workflowsessionRuntime.PreparedContributionPlan, error)
 }
 
@@ -246,14 +246,14 @@ func NewAdmission(
 type PreparationRequest struct {
 	Workflow           basesession.ArtifactSelection
 	Input              jsonutil.CanonicalValue
-	InvocationDefaults *workflowsessionRuntime.SessionDefaults
+	InvocationDefaults *basesession.InvocationDefaults
 }
 
 // TriggerPreparationRequest is the setup-owned request for one input-unbound
 // trigger ProgramSnapshot.
 type TriggerPreparationRequest struct {
 	Workflow           basesession.ArtifactSelection
-	InvocationDefaults *workflowsessionRuntime.SessionDefaults
+	InvocationDefaults *basesession.InvocationDefaults
 }
 
 // PrepareWorkflow resolves the static plan, acquires current pins, validates
@@ -339,7 +339,7 @@ func (a *Admission) VerifyArtifactPin(
 func (a *Admission) prepareWorkflowTriggers(
 	ctx context.Context,
 	selection basesession.ArtifactSelection,
-	defaults *workflowsessionRuntime.SessionDefaults,
+	defaults *basesession.InvocationDefaults,
 ) (workflowsessionRuntime.ProgramSnapshot, error) {
 	if selection.RootID == "" || selection.ArtifactID == "" {
 		return workflowsessionRuntime.ProgramSnapshot{}, errors.New(
@@ -496,7 +496,7 @@ func (a *Admission) admitRoot(
 	selection basesession.ArtifactSelection,
 	input jsonutil.CanonicalValue,
 	inputBound bool,
-	defaults *workflowsessionRuntime.SessionDefaults,
+	defaults *basesession.InvocationDefaults,
 ) (workflowsessionRuntime.WorkflowAdmissionResult, error) {
 	plan, err := a.workflows.ResolvePlan(ctx, ref)
 	if err != nil {
@@ -532,7 +532,7 @@ func (a *Admission) admitPlanned(
 	input jsonutil.CanonicalValue,
 	closure *workflowAdmissionClosure,
 	inputBound bool,
-	defaults *workflowsessionRuntime.SessionDefaults,
+	defaults *basesession.InvocationDefaults,
 	inheritedOwnerModel *basesession.ArtifactPin,
 ) (workflowsessionRuntime.WorkflowAdmissionResult, error) {
 	if selection.RootID != string(plan.artifact.RootID) ||
@@ -642,7 +642,7 @@ func (a *Admission) bindCallableTargets(
 	plan workflowAdmissionPlan,
 	program *workflowsessionRuntime.WorkflowProgram,
 	closure *workflowAdmissionClosure,
-	defaults *workflowsessionRuntime.SessionDefaults,
+	defaults *basesession.InvocationDefaults,
 	ownerModel **basesession.ArtifactPin,
 ) error {
 	if program == nil {
@@ -710,7 +710,7 @@ func (a *Admission) bindTarget(
 	document workflowv1.WorkflowDocument,
 	targetPlan workflowAPI.TargetPlan,
 	closure *workflowAdmissionClosure,
-	defaults *workflowsessionRuntime.SessionDefaults,
+	defaults *basesession.InvocationDefaults,
 	ownerModel **basesession.ArtifactPin,
 ) (workflowsessionRuntime.WorkflowTarget, error) {
 	target := targetPlan.Target

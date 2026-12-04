@@ -25,30 +25,6 @@ type (
 	TriggerOccurrenceID string
 )
 
-// These are aliases to BaseSession-owned invocation contracts. WorkflowSession
-// retains no second defaults implementation.
-type (
-	SessionDefaults         = basesession.InvocationDefaults
-	SessionDefaultsOverride = basesession.InvocationDefaultsOverride
-	SessionDefaultField     = basesession.InvocationDefaultField
-)
-
-const (
-	SessionDefaultFieldModel                = basesession.InvocationDefaultFieldModel
-	SessionDefaultFieldModelOverrides       = basesession.InvocationDefaultFieldModelOverrides
-	SessionDefaultFieldAgent                = basesession.InvocationDefaultFieldAgent
-	SessionDefaultFieldWorkspace            = basesession.InvocationDefaultFieldWorkspace
-	SessionDefaultFieldWorkspaceOverrides   = basesession.InvocationDefaultFieldWorkspaceOverrides
-	SessionDefaultFieldSystemInstructions   = basesession.InvocationDefaultFieldSystemInstructions
-	SessionDefaultFieldInstructionArtifacts = basesession.InvocationDefaultFieldInstructionArtifacts
-	SessionDefaultFieldMetadata             = basesession.InvocationDefaultFieldMetadata
-	SessionDefaultFieldHistory              = basesession.InvocationDefaultFieldHistory
-	SessionDefaultFieldToolSelections       = basesession.InvocationDefaultFieldToolSelections
-	SessionDefaultFieldSkills               = basesession.InvocationDefaultFieldSkills
-	SessionDefaultFieldActiveSkills         = basesession.InvocationDefaultFieldActiveSkills
-	SessionDefaultFieldMCP                  = basesession.InvocationDefaultFieldMCP
-)
-
 // Session is a process-local composite view. Store persists BaseSession once
 // and Workflow State once. This view is never a second Session document.
 type Session struct {
@@ -108,7 +84,7 @@ type MessageActivity struct {
 	AppContext         []basesession.AppContextUpdate       `json:"appContext,omitempty"`
 	Metadata           jsonutil.CanonicalValue              `json:"metadata,omitempty"`
 	Error              *SanitizedError                      `json:"error,omitempty"`
-	InvocationDefaults *SessionDefaults                     `json:"invocationDefaults,omitempty"`
+	InvocationDefaults *basesession.InvocationDefaults      `json:"invocationDefaults,omitempty"`
 	InvocationBudget   *ExecutionBudget                     `json:"invocationBudget,omitempty"`
 }
 
@@ -808,7 +784,7 @@ type LLMWork struct {
 	SystemInstructions      []basesession.Instruction      `json:"systemInstructions,omitempty"`
 
 	// InvocationDefaults are immutable BaseSession-owned operation facts.
-	InvocationDefaults *SessionDefaults `json:"invocationDefaults,omitempty"`
+	InvocationDefaults *basesession.InvocationDefaults `json:"invocationDefaults,omitempty"`
 
 	// IsolatedInput prevents an LLM operation from selecting ambient Session
 	// history. HistoryActivityIDs are the exact ordered prior Activities for
@@ -1275,13 +1251,13 @@ const (
 )
 
 type ProgramEvent struct {
-	Kind               ProgramEventKind `json:"kind"`
-	At                 time.Time        `json:"at"`
-	ActivityID         ActivityID       `json:"activityID,omitempty"`
-	WorkItemID         WorkItemID       `json:"workItemID,omitempty"`
-	ChildFrameID       ProgramFrameID   `json:"childFrameID,omitempty"`
-	InvocationDefaults *SessionDefaults `json:"invocationDefaults,omitempty"`
-	InvocationBudget   *ExecutionBudget `json:"invocationBudget,omitempty"`
+	Kind               ProgramEventKind                `json:"kind"`
+	At                 time.Time                       `json:"at"`
+	ActivityID         ActivityID                      `json:"activityID,omitempty"`
+	WorkItemID         WorkItemID                      `json:"workItemID,omitempty"`
+	ChildFrameID       ProgramFrameID                  `json:"childFrameID,omitempty"`
+	InvocationDefaults *basesession.InvocationDefaults `json:"invocationDefaults,omitempty"`
+	InvocationBudget   *ExecutionBudget                `json:"invocationBudget,omitempty"`
 }
 
 type ProgramFrameIntent struct {

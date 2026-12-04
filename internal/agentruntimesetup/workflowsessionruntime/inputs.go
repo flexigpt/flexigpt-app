@@ -29,7 +29,7 @@ const (
 func (b *Binder) buildInputs(
 	ctx context.Context,
 	req workflowsessionRuntime.WorkDispatchRequest,
-	defaults workflowsessionRuntime.SessionDefaults,
+	defaults basesession.InvocationDefaults,
 	injectedContext []string,
 	preparedActivities []workflowsessionRuntime.Activity,
 ) ([]inferenceSpec.InputUnion, error) {
