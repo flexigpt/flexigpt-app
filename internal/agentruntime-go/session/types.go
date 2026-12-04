@@ -1,7 +1,6 @@
 package session
 
 import (
-	"context"
 	"time"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
@@ -184,29 +183,4 @@ type EditAndResendCommand struct {
 	CarryForwardToolResultIDs []basesession.ToolResultID        `json:"carryForwardToolResultIDs,omitempty"`
 	Configuration             *basesession.SessionConfiguration `json:"configuration,omitempty"`
 	Limits                    *basesession.TurnLimits           `json:"limits,omitempty"`
-}
-
-// EventPublisher is V2-only because its event payload retains V2 wire names.
-type EventPublisher interface {
-	PublishRuntimeEvent(ctx context.Context, e basesession.RuntimeEvent) error
-}
-
-type eventPublisherAdapter struct {
-	inner EventPublisher
-}
-
-// AdaptEventPublisher converts the V2 event transport port to BaseSession.
-// It is required because V2 event names and JSON fields differ on the wire.
-func AdaptEventPublisher(value EventPublisher) basesession.EventPublisher {
-	if value == nil {
-		return nil
-	}
-	return eventPublisherAdapter{inner: value}
-}
-
-func (a eventPublisherAdapter) PublishRuntimeEvent(
-	ctx context.Context,
-	event basesession.RuntimeEvent,
-) error {
-	return a.inner.PublishRuntimeEvent(ctx, event)
 }

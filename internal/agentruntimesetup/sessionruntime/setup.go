@@ -56,7 +56,7 @@ type ArtifactSnapshotReader interface {
 type Dependencies struct {
 	BaseCheckpoints basesession.CheckpointSink
 	BaseRecovery    basesession.RecoverySource
-	Events          sessionRuntime.EventPublisher
+	Events          basesession.EventPublisher
 	AttachmentStore attachmentRuntime.SnapshotStore
 
 	Providers         *inferenceRuntime.ProviderSetAPI
@@ -141,11 +141,7 @@ func New(
 		Diagnostics:       runtimeDiagnosticLogger{},
 		Checkpoints:       dependencies.BaseCheckpoints,
 		Recovery:          dependencies.BaseRecovery,
-	}
-	if dependencies.Events != nil {
-		baseDependencies.Events = sessionRuntime.AdaptEventPublisher(
-			dependencies.Events,
-		)
+		Events:            dependencies.Events,
 	}
 
 	runtimeValue, err := sessionRuntime.NewRuntime(baseDependencies)
