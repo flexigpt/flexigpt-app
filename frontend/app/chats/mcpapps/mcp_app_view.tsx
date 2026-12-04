@@ -337,7 +337,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 					await sessionManagementAPI.openAppView({
 						meta: sessionCommandMeta(revisionsRef.current.sessionRevision, revisionsRef.current.runRevision),
 						sessionID: instance.session.sessionID,
-						runID: instance.session.runID,
+						turnID: instance.session.turnID,
 						appInstanceID: instance.session.appInstanceID,
 						viewID,
 					}),
@@ -351,7 +351,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 
 				const raw = await sessionManagementAPI.readAppResource({
 					sessionID: instance.session.sessionID,
-					runID: instance.session.runID,
+					turnID: instance.session.turnID,
 					appInstanceID: instance.session.appInstanceID,
 					viewID,
 					resourceURI: instance.resourceUri,
@@ -381,7 +381,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 	}, [
 		instance.resourceUri,
 		instance.session.appInstanceID,
-		instance.session.runID,
+		instance.session.turnID,
 		instance.session.sessionID,
 		viewID,
 	]);
@@ -502,7 +502,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 						await sessionManagementAPI.executeAppTool({
 							meta: sessionCommandMeta(revisionsRef.current.sessionRevision, revisionsRef.current.runRevision),
 							sessionID: instance.session.sessionID,
-							runID: instance.session.runID,
+							turnID: instance.session.turnID,
 							appInstanceID: instance.session.appInstanceID,
 							viewID,
 							toolName,
@@ -524,7 +524,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 				readAppResource: async resourceURI => {
 					const response = await sessionManagementAPI.readAppResource({
 						sessionID: instance.session.sessionID,
-						runID: instance.session.runID,
+						turnID: instance.session.turnID,
 						appInstanceID: instance.session.appInstanceID,
 						viewID,
 						resourceURI,
@@ -536,7 +536,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 						await sessionManagementAPI.stageAppContext({
 							meta: sessionCommandMeta(revisionsRef.current.sessionRevision, revisionsRef.current.runRevision),
 							sessionID: instance.session.sessionID,
-							runID: instance.session.runID,
+							turnID: instance.session.turnID,
 							appInstanceID: instance.session.appInstanceID,
 							viewID,
 							update: {
@@ -592,7 +592,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 		[
 			instance.session.appInstanceID,
 			instance.session.resourceURI,
-			instance.session.runID,
+			instance.session.turnID,
 			instance.session.serverID,
 			instance.session.sessionID,
 			isMCPAppViewActive,
@@ -752,7 +752,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 	useEffect(() => {
 		const sentResultIDs = new Set<string>();
 
-		return sessionManagementAPI.observeRun(instance.session.sessionID, instance.session.runID, observation => {
+		return sessionManagementAPI.observeRun(instance.session.sessionID, instance.session.turnID, observation => {
 			if (observation.kind !== SessionRunObservationKind.Snapshot || !observation.snapshot) {
 				return;
 			}
@@ -791,7 +791,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 				}
 			}
 		});
-	}, [instance.session.appInstanceID, instance.session.runID, instance.session.sessionID, settleAppToolResult]);
+	}, [instance.session.appInstanceID, instance.session.turnID, instance.session.sessionID, settleAppToolResult]);
 
 	useEffect(() => {
 		mountedRef.current = true;

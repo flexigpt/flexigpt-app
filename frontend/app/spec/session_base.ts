@@ -1,7 +1,7 @@
 import type { ArtifactRef } from '@/spec/artifact';
 
 export type SessionID = string;
-export type RunID = string;
+export type TurnID = string;
 export type CommandID = string;
 export type OperationID = string;
 export type ToolCallID = string;
@@ -348,7 +348,7 @@ export interface SessionCommandReceipt {
 	accepted: boolean;
 	duplicate?: boolean;
 	sessionID?: SessionID;
-	runID?: RunID;
+	turnID?: TurnID;
 	sessionRevision?: SessionRevision;
 	runRevision?: SessionRevision;
 	operationIDs?: OperationID[];
@@ -377,7 +377,7 @@ export interface SessionWaitingRequest {
 
 export interface SessionRuntimeEvent {
 	sessionID: SessionID;
-	runID?: RunID;
+	turnID?: TurnID;
 	sequence: number;
 	runSequence?: number;
 	commandID?: CommandID;

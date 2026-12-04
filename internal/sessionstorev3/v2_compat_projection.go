@@ -364,19 +364,12 @@ func projectV2TurnOutcome(
 }
 
 func projectV2SessionListItem(value basesession.Session) V2SessionListItem {
-	active := make([]basesession.TurnID, 0)
-	for _, turn := range value.Turns {
-		if !turn.State.Terminal() {
-			active = append(active, turn.ID)
-		}
-	}
 	return V2SessionListItem{
-		ID:           value.ID,
-		Revision:     value.Revision,
-		Title:        value.Title,
-		CreatedAt:    value.CreatedAt,
-		ModifiedAt:   value.UpdatedAt,
-		RunCount:     len(value.Turns),
-		ActiveRunIDs: active,
+		ID:         value.ID,
+		Revision:   value.Revision,
+		Title:      value.Title,
+		CreatedAt:  value.CreatedAt,
+		ModifiedAt: value.UpdatedAt,
+		RunCount:   len(value.Turns),
 	}
 }

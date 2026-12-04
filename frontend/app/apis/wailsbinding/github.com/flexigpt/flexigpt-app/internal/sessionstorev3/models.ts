@@ -73,7 +73,6 @@ export interface V2ConversationProjection {
     "createdAt": string;
     "modifiedAt": string;
     "messages": session$0.TranscriptMessage[] | null;
-    "associatedRunIDs"?: basesession$0.TurnID[] | null;
 }
 
 export interface V2ListSessionRunsRequest {
@@ -119,7 +118,6 @@ export interface V2SessionListItem {
     "createdAt": string;
     "modifiedAt": string;
     "runCount": number;
-    "activeRunIDs"?: basesession$0.TurnID[] | null;
 }
 
 export interface V2SessionPage {

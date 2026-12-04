@@ -1,5 +1,5 @@
 import type { SessionRunOutcome, SessionTranscriptMessage } from '@/spec/session';
-import type { RunID, SessionID } from '@/spec/session_base';
+import type { SessionID, TurnID } from '@/spec/session_base';
 
 export interface SessionStoreConversationProjection {
 	schemaVersion: string;
@@ -9,7 +9,6 @@ export interface SessionStoreConversationProjection {
 	createdAt: string;
 	modifiedAt: string;
 	messages: SessionTranscriptMessage[];
-	associatedRunIDs?: RunID[];
 }
 
 export interface SessionStoreListSessionsRequest {
@@ -30,7 +29,6 @@ export interface SessionStoreSessionListItem {
 	createdAt: string;
 	modifiedAt: string;
 	runCount: number;
-	activeRunIDs?: RunID[];
 }
 
 /**
@@ -55,7 +53,7 @@ export interface SessionStoreListSessionRunsRequest {
 }
 
 export interface SessionStoreRunListItem {
-	id: RunID;
+	id: TurnID;
 	revision: number;
 	state: string;
 	createdAt: string;

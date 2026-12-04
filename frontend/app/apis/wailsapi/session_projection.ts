@@ -36,7 +36,7 @@ export function sessionCommandReceiptFromWails(value: unknown, operation: string
 		duplicate:
 			receipt.duplicate === undefined ? undefined : requireWailsBoolean(receipt.duplicate, `${operation}.duplicate`),
 		sessionID: optionalWailsString(receipt.sessionID, `${operation}.sessionID`),
-		runID: optionalWailsString(receipt.runID, `${operation}.runID`),
+		turnID: optionalWailsString(receipt.turnID, `${operation}.turnID`),
 		sessionRevision:
 			receipt.sessionRevision === undefined
 				? undefined
@@ -116,7 +116,7 @@ export function sessionRuntimeEventFromWails(value: unknown, operation: string):
 
 	return {
 		sessionID: requireWailsString(event.sessionID, `${operation}.sessionID`),
-		runID: optionalWailsString(event.runID, `${operation}.runID`),
+		turnID: optionalWailsString(event.turnID, `${operation}.turnID`),
 		sequence: requireWailsFiniteNumber(event.sequence, `${operation}.sequence`),
 		runSequence:
 			event.runSequence === undefined

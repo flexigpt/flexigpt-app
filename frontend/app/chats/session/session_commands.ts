@@ -70,9 +70,9 @@ function compareSessionRunsNewestFirst(left: SessionRun, right: SessionRun): num
 	return right.id.localeCompare(left.id);
 }
 
-export function selectedSessionRun(snapshot: SessionSnapshot, preferredRunID?: string): SessionRun | undefined {
-	if (preferredRunID) {
-		const preferred = snapshot.runs.find(run => run.id === preferredRunID);
+export function selectedSessionRun(snapshot: SessionSnapshot, preferredTurnID?: string): SessionRun | undefined {
+	if (preferredTurnID) {
+		const preferred = snapshot.runs.find(run => run.id === preferredTurnID);
 		if (preferred) {
 			return preferred;
 		}

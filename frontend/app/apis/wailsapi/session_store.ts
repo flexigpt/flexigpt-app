@@ -43,11 +43,11 @@ export class WailsSessionStoreAPI implements ISessionStoreAPI {
 		);
 	}
 
-	async readRun(sessionID: SessionID, runID: string, forceFetch = false): Promise<SessionRunSnapshot> {
+	async readRun(sessionID: SessionID, turnID: string, forceFetch = false): Promise<SessionRunSnapshot> {
 		return sessionRunSnapshotFromWails(
 			await ReadSessionRun(
 				sessionID as Parameters<typeof ReadSessionRun>[0],
-				runID as Parameters<typeof ReadSessionRun>[1],
+				turnID as Parameters<typeof ReadSessionRun>[1],
 				forceFetch
 			),
 			'ReadSessionRun'

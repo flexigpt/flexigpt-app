@@ -27,13 +27,12 @@ type V2SearchSessionsRequest struct {
 }
 
 type V2SessionListItem struct {
-	ID           basesession.SessionID `json:"id"`
-	Revision     basesession.Revision  `json:"revision"`
-	Title        string                `json:"title,omitempty"`
-	CreatedAt    time.Time             `json:"createdAt"`
-	ModifiedAt   time.Time             `json:"modifiedAt"`
-	RunCount     int                   `json:"runCount"`
-	ActiveRunIDs []basesession.TurnID  `json:"activeRunIDs,omitempty"`
+	ID         basesession.SessionID `json:"id"`
+	Revision   basesession.Revision  `json:"revision"`
+	Title      string                `json:"title,omitempty"`
+	CreatedAt  time.Time             `json:"createdAt"`
+	ModifiedAt time.Time             `json:"modifiedAt"`
+	RunCount   int                   `json:"runCount"`
 }
 
 type V2SessionPage struct {
@@ -42,14 +41,13 @@ type V2SessionPage struct {
 }
 
 type V2ConversationProjection struct {
-	SchemaVersion    V2SchemaVersion                    `json:"schemaVersion"`
-	SessionID        basesession.SessionID              `json:"sessionID"`
-	SessionRevision  basesession.Revision               `json:"sessionRevision"`
-	Title            string                             `json:"title,omitempty"`
-	CreatedAt        time.Time                          `json:"createdAt"`
-	ModifiedAt       time.Time                          `json:"modifiedAt"`
-	Messages         []sessionRuntime.TranscriptMessage `json:"messages"`
-	AssociatedRunIDs []basesession.TurnID               `json:"associatedRunIDs,omitempty"`
+	SchemaVersion   V2SchemaVersion                    `json:"schemaVersion"`
+	SessionID       basesession.SessionID              `json:"sessionID"`
+	SessionRevision basesession.Revision               `json:"sessionRevision"`
+	Title           string                             `json:"title,omitempty"`
+	CreatedAt       time.Time                          `json:"createdAt"`
+	ModifiedAt      time.Time                          `json:"modifiedAt"`
+	Messages        []sessionRuntime.TranscriptMessage `json:"messages"`
 }
 
 type V2ListSessionRunsRequest struct {
@@ -111,21 +109,20 @@ func (c *V2Compatibility) ReadConversation(
 		return V2ConversationProjection{}, err
 	}
 	return V2ConversationProjection{
-		SchemaVersion:    V2SessionSchemaVersion,
-		SessionID:        session.ID,
-		SessionRevision:  session.Revision,
-		Title:            session.Title,
-		CreatedAt:        session.CreatedAt,
-		ModifiedAt:       session.UpdatedAt,
-		Messages:         session.Transcript,
-		AssociatedRunIDs: append([]basesession.TurnID(nil), session.TurnIDs...),
+		SchemaVersion:   V2SessionSchemaVersion,
+		SessionID:       session.ID,
+		SessionRevision: session.Revision,
+		Title:           session.Title,
+		CreatedAt:       session.CreatedAt,
+		ModifiedAt:      session.UpdatedAt,
+		Messages:        session.Transcript,
 	}, nil
 }
 
 func (c *V2Compatibility) ReadRun(
 	ctx context.Context,
 	sessionID basesession.SessionID,
-	runID basesession.TurnID,
+	turnID basesession.TurnID,
 	_ bool,
 ) (sessionRuntime.RunSnapshot, error) {
 	store, err := c.requireStore()
@@ -140,7 +137,7 @@ func (c *V2Compatibility) ReadRun(
 		return sessionRuntime.RunSnapshot{}, err
 	}
 	for _, turn := range base.Turns {
-		if string(turn.ID) != string(runID) {
+		if string(turn.ID) != string(turnID) {
 			continue
 		}
 		run, err := projectV2Turn(ctx, store, base, turn)

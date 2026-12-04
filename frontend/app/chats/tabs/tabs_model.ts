@@ -1,5 +1,5 @@
 import type { Conversation, SessionSnapshot } from '@/spec/session';
-import type { RunID, SessionID } from '@/spec/session_base';
+import type { SessionID, TurnID } from '@/spec/session_base';
 
 import { ensureMakeID } from '@/lib/uuid_utils';
 
@@ -17,8 +17,8 @@ export interface ChatTabState {
 	conversation: Conversation;
 
 	sessionID?: SessionID;
-	activeRunID?: RunID;
-	pendingRunID?: RunID;
+	activeTurnID?: TurnID;
+	pendingTurnID?: TurnID;
 	sessionSnapshot?: SessionSnapshot;
 	runtimeError?: string;
 

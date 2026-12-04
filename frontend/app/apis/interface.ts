@@ -109,7 +109,7 @@ import type {
 	UpdateContinuationInputCommand,
 	UpdateSessionConfigurationCommand,
 } from '@/spec/session';
-import type { RunID, SessionCommandReceipt, SessionID, SessionRuntimeEvent } from '@/spec/session_base';
+import type { SessionCommandReceipt, SessionID, SessionRuntimeEvent, TurnID } from '@/spec/session_base';
 import type {
 	MCPAppExecuteToolCommand,
 	MCPAppOpenViewCommand,
@@ -295,14 +295,14 @@ export interface ISessionRuntimeAPI {
 	editAndResend(command: EditAndResendCommand): Promise<SessionCommandReceipt>;
 
 	getSessionSnapshot(sessionID: SessionID): Promise<SessionSnapshot>;
-	getRunSnapshot(runID: RunID): Promise<SessionRunSnapshot>;
+	getRunSnapshot(turnID: TurnID): Promise<SessionRunSnapshot>;
 	listRuntimeSessions(): Promise<SessionRuntimeListItem[]>;
 }
 
 export interface ISessionStoreAPI {
 	readSession(sessionID: SessionID, forceFetch?: boolean): Promise<Session>;
 	readConversation(sessionID: SessionID, forceFetch?: boolean): Promise<SessionStoreConversationProjection>;
-	readRun(sessionID: SessionID, runID: RunID, forceFetch?: boolean): Promise<SessionRunSnapshot>;
+	readRun(sessionID: SessionID, turnID: TurnID, forceFetch?: boolean): Promise<SessionRunSnapshot>;
 	listSessions(request?: SessionStoreListSessionsRequest): Promise<SessionStoreSessionPage>;
 	searchSessions(request: SessionStoreSearchSessionsRequest): Promise<SessionStoreSessionPage>;
 	listSessionRuns(request: SessionStoreListSessionRunsRequest): Promise<SessionStoreRunListItem[]>;
@@ -312,7 +312,7 @@ export interface ISessionStoreAPI {
 export interface ISessionManagementAPI extends ISessionRuntimeAPI, ISessionStoreAPI {
 	observeSession(sessionID: SessionID, listener: SessionSnapshotObserver): () => void;
 
-	observeRun(sessionID: SessionID, runID: RunID, listener: SessionRunObserver): () => void;
+	observeRun(sessionID: SessionID, turnID: TurnID, listener: SessionRunObserver): () => void;
 
 	dispose(): void;
 }

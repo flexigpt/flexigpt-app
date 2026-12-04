@@ -16,7 +16,6 @@ import type {
 	AppInstanceID,
 	AppViewID,
 	OperationID,
-	RunID,
 	SessionArtifactSelection,
 	SessionCollectionOverrideMode,
 	SessionCommandMeta,
@@ -24,6 +23,7 @@ import type {
 	SessionOpaqueJSON,
 	SessionRevision,
 	ToolCallID,
+	TurnID,
 } from '@/spec/session_base';
 
 export interface MCPDiscoveryPage<T> {
@@ -305,7 +305,7 @@ export interface MCPAppModelContextUpdate {
 export interface MCPAppInstance {
 	id: AppInstanceID;
 	sessionID: SessionID;
-	runID: RunID;
+	turnID: TurnID;
 	originOperationID: OperationID;
 	originToolCallID: ToolCallID;
 	serverID: MCPRuntimeServerID;
@@ -317,7 +317,7 @@ export interface MCPAppInstance {
 
 export interface MCPAppRenderTarget {
 	sessionID: SessionID;
-	runID: RunID;
+	turnID: TurnID;
 	appInstanceID: AppInstanceID;
 	serverID: MCPRuntimeServerID;
 	resourceURI?: string;
@@ -328,7 +328,7 @@ export interface MCPAppRenderTarget {
 export interface MCPAppOpenViewCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
-	runID: RunID;
+	turnID: TurnID;
 	appInstanceID: AppInstanceID;
 	viewID: AppViewID;
 }
@@ -336,7 +336,7 @@ export interface MCPAppOpenViewCommand {
 export interface MCPAppExecuteToolCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
-	runID: RunID;
+	turnID: TurnID;
 	appInstanceID: AppInstanceID;
 	viewID: AppViewID;
 	toolName: string;
@@ -346,7 +346,7 @@ export interface MCPAppExecuteToolCommand {
 export interface MCPAppStageContextCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
-	runID: RunID;
+	turnID: TurnID;
 	appInstanceID: AppInstanceID;
 	viewID: AppViewID;
 	update: MCPAppContextUpdate;
@@ -354,7 +354,7 @@ export interface MCPAppStageContextCommand {
 
 export interface MCPAppReadResourceRequest {
 	sessionID: SessionID;
-	runID: RunID;
+	turnID: TurnID;
 	appInstanceID: AppInstanceID;
 	viewID: AppViewID;
 	resourceURI?: string;

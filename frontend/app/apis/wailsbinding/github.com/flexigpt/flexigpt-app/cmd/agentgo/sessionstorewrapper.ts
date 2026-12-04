@@ -40,8 +40,8 @@ export function ReadSessionConversation(sessionID: basesession$0.SessionID, forc
     return $Call.ByName("main.SessionStoreWrapper.ReadSessionConversation", sessionID, forceFetch);
 }
 
-export function ReadSessionRun(sessionID: basesession$0.SessionID, runID: basesession$0.TurnID, forceFetch: boolean): $CancellablePromise<session$0.RunSnapshot> {
-    return $Call.ByName("main.SessionStoreWrapper.ReadSessionRun", sessionID, runID, forceFetch);
+export function ReadSessionRun(sessionID: basesession$0.SessionID, turnIDs: basesession$0.TurnID, forceFetch: boolean): $CancellablePromise<session$0.RunSnapshot> {
+    return $Call.ByName("main.SessionStoreWrapper.ReadSessionRun", sessionID, turnIDs, forceFetch);
 }
 
 export function SearchSessions(request: sessionstorev3$0.V2SearchSessionsRequest): $CancellablePromise<sessionstorev3$0.V2SessionPage> {

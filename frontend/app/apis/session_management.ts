@@ -29,7 +29,7 @@ import type {
 	UpdateContinuationInputCommand,
 	UpdateSessionConfigurationCommand,
 } from '@/spec/session';
-import type { RunID, SessionCommandReceipt, SessionID, SessionRuntimeEvent } from '@/spec/session_base';
+import type { SessionCommandReceipt, SessionID, SessionRuntimeEvent, TurnID } from '@/spec/session_base';
 import type {
 	MCPAppExecuteToolCommand,
 	MCPAppOpenViewCommand,
@@ -133,8 +133,8 @@ export class SessionManagementAPI implements ISessionManagementAPI {
 		};
 	}
 
-	observeRun(sessionID: SessionID, runID: RunID, listener: SessionRunObserver): () => void {
-		if (!runID.trim()) {
+	observeRun(sessionID: SessionID, turnID: TurnID, listener: SessionRunObserver): () => void {
+		if (!turnID.trim()) {
 			throw new Error('Run ID is required.');
 		}
 
@@ -145,13 +145,13 @@ export class SessionManagementAPI implements ISessionManagementAPI {
 						return;
 					}
 
-					const run = observation.snapshot.runs.find(candidate => candidate.id === runID);
+					const run = observation.snapshot.runs.find(candidate => candidate.id === turnID);
 
 					if (!run) {
 						const unavailable: SessionRunObservation = {
 							kind: SessionRunObservationKind.Unavailable,
 							sessionID,
-							runID,
+							turnID,
 							event: observation.event,
 						};
 						listener(unavailable);
@@ -175,7 +175,7 @@ export class SessionManagementAPI implements ISessionManagementAPI {
 					const deleted: SessionRunObservation = {
 						kind: SessionRunObservationKind.Deleted,
 						sessionID,
-						runID,
+						turnID,
 						event: observation.event,
 					};
 					listener(deleted);
@@ -186,7 +186,7 @@ export class SessionManagementAPI implements ISessionManagementAPI {
 					const failure: SessionRunObservation = {
 						kind: SessionRunObservationKind.Error,
 						sessionID,
-						runID,
+						turnID,
 						event: observation.event,
 						error: observation.error,
 					};
@@ -298,8 +298,8 @@ export class SessionManagementAPI implements ISessionManagementAPI {
 		return this.runtime.getSessionSnapshot(sessionID);
 	}
 
-	getRunSnapshot(runID: RunID): Promise<SessionRunSnapshot> {
-		return this.runtime.getRunSnapshot(runID);
+	getRunSnapshot(turnID: TurnID): Promise<SessionRunSnapshot> {
+		return this.runtime.getRunSnapshot(turnID);
 	}
 
 	listRuntimeSessions(): Promise<SessionRuntimeListItem[]> {
@@ -314,8 +314,8 @@ export class SessionManagementAPI implements ISessionManagementAPI {
 		return this.store.readConversation(sessionID, forceFetch);
 	}
 
-	readRun(sessionID: SessionID, runID: RunID, forceFetch = false): Promise<SessionRunSnapshot> {
-		return this.store.readRun(sessionID, runID, forceFetch);
+	readRun(sessionID: SessionID, turnID: TurnID, forceFetch = false): Promise<SessionRunSnapshot> {
+		return this.store.readRun(sessionID, turnID, forceFetch);
 	}
 
 	listSessions(request: SessionStoreListSessionsRequest = {}): Promise<SessionStoreSessionPage> {

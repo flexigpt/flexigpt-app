@@ -44,7 +44,7 @@ interface SessionRunIndex {
 	runsByOperationID: Map<string, SessionRun>;
 	callsByOperationID: Map<string, SessionToolCall[]>;
 	callsByID: Map<string, IndexedToolCall>;
-	appsByRunID: Map<string, Map<string, MCPAppInstance>>;
+	appsByTurnID: Map<string, Map<string, MCPAppInstance>>;
 	operationsByCurrentMessageID: Map<string, IndexedOperation>;
 	persistedToolResultIDs: Set<string>;
 }
@@ -101,7 +101,7 @@ function indexRuns(snapshot: SessionSnapshot): SessionRunIndex {
 	const runsByOperationID = new Map<string, SessionRun>();
 	const callsByOperationID = new Map<string, SessionToolCall[]>();
 	const callsByID = new Map<string, IndexedToolCall>();
-	const appsByRunID = new Map<string, Map<string, MCPAppInstance>>();
+	const appsByTurnID = new Map<string, Map<string, MCPAppInstance>>();
 	const operationsByCurrentMessageID = new Map<string, IndexedOperation>();
 	const persistedToolResultIDs = new Set<string>();
 
@@ -112,7 +112,7 @@ function indexRuns(snapshot: SessionSnapshot): SessionRunIndex {
 	}
 
 	for (const run of snapshot.runs) {
-		appsByRunID.set(run.id, new Map((run.apps ?? []).map(app => [app.id, app] as const)));
+		appsByTurnID.set(run.id, new Map((run.apps ?? []).map(app => [app.id, app] as const)));
 
 		for (const operation of run.modelOperations ?? []) {
 			runsByOperationID.set(operation.id, run);
@@ -136,7 +136,7 @@ function indexRuns(snapshot: SessionSnapshot): SessionRunIndex {
 		runsByOperationID,
 		callsByOperationID,
 		callsByID,
-		appsByRunID,
+		appsByTurnID,
 		operationsByCurrentMessageID,
 		persistedToolResultIDs,
 	};
@@ -334,7 +334,7 @@ function appRenderTarget(
 
 	return {
 		sessionID: app.sessionID,
-		runID: app.runID,
+		turnID: app.turnID,
 		appInstanceID: app.id,
 		serverID: app.serverID,
 		resourceURI: app.resourceURI,
@@ -526,7 +526,7 @@ function projectTranscriptMessage(
 	const operationRun = indexedOperation?.run;
 	const operation = indexedOperation?.operation;
 	const operationCalls = operation ? (index.callsByOperationID.get(operation.id) ?? []) : [];
-	const appsByID = operationRun ? index.appsByRunID.get(operationRun.id) : undefined;
+	const appsByID = operationRun ? index.appsByTurnID.get(operationRun.id) : undefined;
 	const derived = outputs.length > 0 ? deriveUIFieldsFromOutputUnion(outputs, new Map()) : { uiContent: '' };
 	const modelRef = operation?.request.configuration.model
 		? {
@@ -561,7 +561,7 @@ function projectTranscriptMessage(
 		call: SessionToolCall | undefined,
 		run: SessionRun | undefined
 	): UIToolOutput => {
-		const apps = run ? index.appsByRunID.get(run.id) : appsByID;
+		const apps = run ? index.appsByTurnID.get(run.id) : appsByID;
 		return toolOutputFromResult(result, call, run, sessionSnapshot, apps);
 	};
 
@@ -743,8 +743,11 @@ function projectTerminalRunOutcome(
 	};
 }
 
-export function projectSessionSnapshotToConversation(snapshot: SessionSnapshot, preferredRunID?: string): Conversation {
-	const selectedRun = selectedSessionRun(snapshot, preferredRunID);
+export function projectSessionSnapshotToConversation(
+	snapshot: SessionSnapshot,
+	preferredTurnID?: string
+): Conversation {
+	const selectedRun = selectedSessionRun(snapshot, preferredTurnID);
 	const index = indexRuns(snapshot);
 	const messages =
 		snapshot.session.transcript?.map(message => projectTranscriptMessage(message, snapshot, index)) ?? [];

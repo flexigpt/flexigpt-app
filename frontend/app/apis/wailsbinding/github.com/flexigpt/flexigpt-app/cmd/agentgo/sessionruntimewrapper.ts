@@ -44,8 +44,8 @@ export function ExecuteCalls(command: session$0.ExecuteCallsCommand): $Cancellab
     return $Call.ByName("main.SessionRuntimeWrapper.ExecuteCalls", command);
 }
 
-export function GetRunSnapshot(runID: basesession$0.TurnID): $CancellablePromise<session$0.RunSnapshot> {
-    return $Call.ByName("main.SessionRuntimeWrapper.GetRunSnapshot", runID);
+export function GetRunSnapshot(turnID: basesession$0.TurnID): $CancellablePromise<session$0.RunSnapshot> {
+    return $Call.ByName("main.SessionRuntimeWrapper.GetRunSnapshot", turnID);
 }
 
 export function GetSessionSnapshot(sessionID: basesession$0.SessionID): $CancellablePromise<session$0.SessionSnapshot> {
@@ -64,15 +64,15 @@ export function PauseRun(command: session$0.PauseRunCommand): $CancellablePromis
     return $Call.ByName("main.SessionRuntimeWrapper.PauseRun", command);
 }
 
-export function PrepareUserMessageSkillTemplate(command: session$0.UserMessageSkillTemplatePreparationRequest): $CancellablePromise<session$0.UserMessageSkillTemplateResult> {
+export function PrepareUserMessageSkillTemplate(command: basesession$0.UserMessageSkillTemplatePreparationRequest): $CancellablePromise<basesession$0.UserMessageSkillTemplateResult> {
     return $Call.ByName("main.SessionRuntimeWrapper.PrepareUserMessageSkillTemplate", command);
 }
 
-export function PreviewInstructionSkill(request: session$0.InstructionSkillPreviewRequest): $CancellablePromise<session$0.InstructionSkillPreviewResult> {
+export function PreviewInstructionSkill(request: basesession$0.InstructionSkillPreviewRequest): $CancellablePromise<basesession$0.InstructionSkillPreviewResult> {
     return $Call.ByName("main.SessionRuntimeWrapper.PreviewInstructionSkill", request);
 }
 
-export function ReadAppResource(request: session$0.ReadAppResourceRequest): $CancellablePromise<session$0.AppResourceReadResult> {
+export function ReadAppResource(request: session$0.ReadAppResourceRequest): $CancellablePromise<basesession$0.AppResourceReadResult> {
     return $Call.ByName("main.SessionRuntimeWrapper.ReadAppResource", request);
 }
 

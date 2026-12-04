@@ -759,7 +759,7 @@ interface SessionActionErrorState {
 
 interface RunCancellationConfirmation {
 	tabId: string;
-	runID: string;
+	turnID: string;
 }
 
 function isCurrentRunCancellationConfirmation(
@@ -772,9 +772,9 @@ function isCurrentRunCancellationConfirmation(
 
 	const tab = tabs.find(candidate => candidate.tabId === confirmation.tabId);
 	const snapshot = tab?.sessionSnapshot;
-	const run = snapshot ? selectedSessionRun(snapshot, tab?.activeRunID) : undefined;
+	const run = snapshot ? selectedSessionRun(snapshot, tab?.activeTurnID) : undefined;
 
-	return run?.id === confirmation.runID && getSessionRunComposerState(run).isActive;
+	return run?.id === confirmation.turnID && getSessionRunComposerState(run).isActive;
 }
 
 function ConversationAreaInner(
@@ -798,11 +798,11 @@ function ConversationAreaInner(
 	const activeTabIsHydrating = (activeTab?.isHydrating ?? false) || !(activeTab?.isLoaded ?? true);
 	const activeEditingMessageId = activeTab?.editingMessageId ?? null;
 	const activeRun = activeTab?.sessionSnapshot
-		? selectedSessionRun(activeTab.sessionSnapshot, activeTab.activeRunID)
+		? selectedSessionRun(activeTab.sessionSnapshot, activeTab.activeTurnID)
 		: undefined;
 	const pendingRunAcknowledgement =
-		activeTab?.pendingRunID !== undefined &&
-		!activeTab.sessionSnapshot?.runs.some(run => run.id === activeTab.pendingRunID);
+		activeTab?.pendingTurnID !== undefined &&
+		!activeTab.sessionSnapshot?.runs.some(run => run.id === activeTab.pendingTurnID);
 	const activeTabIsGenerating = runHasGeneratingModelOperation(activeRun);
 	const [waitResolutionState, setWaitResolutionState] = useState<WaitResolutionState | null>(null);
 	const [sessionActionErrorState, setSessionActionErrorState] = useState<SessionActionErrorState | null>(null);
@@ -1199,11 +1199,11 @@ function ConversationAreaInner(
 
 	const runCommand = useCallback(
 		async (
-			action: (sessionID: string, sessionRevision: number, runID: string, runRevision: number) => Promise<void>
+			action: (sessionID: string, sessionRevision: number, turnID: string, runRevision: number) => Promise<void>
 		) => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
 			const snapshot = tab?.sessionSnapshot;
-			const run = snapshot ? selectedSessionRun(snapshot, tab?.activeRunID) : undefined;
+			const run = snapshot ? selectedSessionRun(snapshot, tab?.activeTurnID) : undefined;
 
 			if (!snapshot || !run || !tab?.sessionID) {
 				throw new Error('The active Run snapshot is unavailable.');
@@ -1226,7 +1226,7 @@ function ConversationAreaInner(
 			action: (
 				sessionID: string,
 				sessionRevision: number,
-				runID: string,
+				turnID: string,
 				runRevision: number,
 				callID: string
 			) => Promise<void>
@@ -1255,7 +1255,7 @@ function ConversationAreaInner(
 			if (!owner || !sessionCall) {
 				throw new Error('The owning Run for this Tool call is unavailable.');
 			}
-			const selectedRun = selectedSessionRun(snapshot, tab.activeRunID);
+			const selectedRun = selectedSessionRun(snapshot, tab.activeTurnID);
 			if (owner.id !== selectedRun?.id || !getSessionRunComposerState(owner).isActive) {
 				throw new Error('This Tool call no longer belongs to the active Run.');
 			}
@@ -1267,12 +1267,12 @@ function ConversationAreaInner(
 
 	const executeSessionToolCall = useCallback(
 		(call: UIToolCall, continueRun = false) =>
-			runCommandForToolCall(call, async (sessionID, sessionRevision, runID, runRevision, callID) => {
+			runCommandForToolCall(call, async (sessionID, sessionRevision, turnID, runRevision, callID) => {
 				requireAcceptedSessionCommand(
 					await sessionManagementAPI.executeCalls({
 						meta: sessionCommandMeta(sessionRevision, runRevision),
 						sessionID,
-						runID,
+						turnID,
 						callIDs: [callID],
 						continue: continueRun,
 					}),
@@ -1284,12 +1284,12 @@ function ConversationAreaInner(
 
 	const retrySessionToolCall = useCallback(
 		(call: UIToolCall) =>
-			runCommandForToolCall(call, async (sessionID, sessionRevision, runID, runRevision, callID) => {
+			runCommandForToolCall(call, async (sessionID, sessionRevision, turnID, runRevision, callID) => {
 				requireAcceptedSessionCommand(
 					await sessionManagementAPI.retryCall({
 						meta: sessionCommandMeta(sessionRevision, runRevision),
 						sessionID,
-						runID,
+						turnID,
 						callID,
 					}),
 					'Retry Tool call'
@@ -1300,13 +1300,13 @@ function ConversationAreaInner(
 
 	const skipSessionToolCall = useCallback(
 		(call: UIToolCall) =>
-			runCommandForToolCall(call, async (sessionID, sessionRevision, runID, runRevision, callID) => {
+			runCommandForToolCall(call, async (sessionID, sessionRevision, turnID, runRevision, callID) => {
 				if (call.status === UIToolCallStatus.Failed) {
 					requireAcceptedSessionCommand(
 						await sessionManagementAPI.completeCallAsError({
 							meta: sessionCommandMeta(sessionRevision, runRevision),
 							sessionID,
-							runID,
+							turnID,
 							callID,
 							error: call.errorMessage?.trim() || 'The Tool call failed before producing a usable result.',
 						}),
@@ -1319,7 +1319,7 @@ function ConversationAreaInner(
 					await sessionManagementAPI.skipCall({
 						meta: sessionCommandMeta(sessionRevision, runRevision),
 						sessionID,
-						runID,
+						turnID,
 						callID,
 					}),
 					'Skip Tool call'
@@ -1335,7 +1335,7 @@ function ConversationAreaInner(
 
 	const executePendingSessionToolCalls = useCallback(
 		(continueRun: boolean) =>
-			runCommand(async (sessionID, sessionRevision, runID, runRevision) => {
+			runCommand(async (sessionID, sessionRevision, turnID, runRevision) => {
 				if (pendingExecutableToolCallIDs.length === 0) {
 					throw new Error('There are no pending Tool calls ready to run.');
 				}
@@ -1344,7 +1344,7 @@ function ConversationAreaInner(
 					await sessionManagementAPI.executeCalls({
 						meta: sessionCommandMeta(sessionRevision, runRevision),
 						sessionID,
-						runID,
+						turnID,
 						callIDs: pendingExecutableToolCallIDs,
 						continue: continueRun,
 					}),
@@ -1360,12 +1360,12 @@ function ConversationAreaInner(
 			return Promise.reject(new Error('The staged App context is unavailable.'));
 		}
 
-		return runCommand(async (sessionID, sessionRevision, runID, runRevision) => {
+		return runCommand(async (sessionID, sessionRevision, turnID, runRevision) => {
 			requireAcceptedSessionCommand(
 				await sessionManagementAPI.updateContinuationInput({
 					meta: sessionCommandMeta(sessionRevision, runRevision),
 					sessionID,
-					runID,
+					turnID,
 					expectedInputRevision: continuation.revision,
 					input: {
 						...continuation,
@@ -1379,14 +1379,14 @@ function ConversationAreaInner(
 
 	const toggleAutomationHold = useCallback(
 		() =>
-			runCommand(async (sessionID, sessionRevision, runID, runRevision) => {
+			runCommand(async (sessionID, sessionRevision, turnID, runRevision) => {
 				const enabled = !automationHoldEnabled;
 
 				requireAcceptedSessionCommand(
 					await sessionManagementAPI.setAutomationHold({
 						meta: sessionCommandMeta(sessionRevision, runRevision),
 						sessionID,
-						runID,
+						turnID,
 						tools: true,
 						continuation: true,
 						enabled,
@@ -1427,17 +1427,17 @@ function ConversationAreaInner(
 		[activeTabId, setSessionActionErrorState]
 	);
 
-	const cancelRunForTab = useCallback(async (tabId: string, expectedRunID?: string) => {
+	const cancelRunForTab = useCallback(async (tabId: string, expectedTurnID?: string) => {
 		const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
 		const snapshot = tab?.sessionSnapshot;
-		const run = snapshot ? selectedSessionRun(snapshot, tab?.activeRunID) : undefined;
+		const run = snapshot ? selectedSessionRun(snapshot, tab?.activeTurnID) : undefined;
 
 		if (
 			!tab?.sessionID ||
 			!snapshot ||
 			!run ||
 			!getSessionRunComposerState(run).isActive ||
-			(expectedRunID !== undefined && run.id !== expectedRunID)
+			(expectedTurnID !== undefined && run.id !== expectedTurnID)
 		) {
 			return;
 		}
@@ -1448,7 +1448,7 @@ function ConversationAreaInner(
 		const receipt = await sessionManagementAPI.cancelRun({
 			meta: sessionCommandMeta(),
 			sessionID: tab.sessionID,
-			runID: run.id,
+			turnID: run.id,
 		});
 
 		// This is harmless when a completion won the race with Stop. The next
@@ -1463,7 +1463,7 @@ function ConversationAreaInner(
 	const requestStopResponseForTab = useCallback((tabId: string) => {
 		const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
 		const snapshot = tab?.sessionSnapshot;
-		const run = snapshot ? selectedSessionRun(snapshot, tab?.activeRunID) : undefined;
+		const run = snapshot ? selectedSessionRun(snapshot, tab?.activeTurnID) : undefined;
 
 		if (!run || !getSessionRunComposerState(run).isActive) {
 			return;
@@ -1471,7 +1471,7 @@ function ConversationAreaInner(
 
 		setRunCancellationConfirmation({
 			tabId,
-			runID: run.id,
+			turnID: run.id,
 		});
 	}, []);
 
@@ -1483,7 +1483,7 @@ function ConversationAreaInner(
 			return;
 		}
 
-		void cancelRunForTab(confirmation.tabId, confirmation.runID).catch((error: unknown) => {
+		void cancelRunForTab(confirmation.tabId, confirmation.turnID).catch((error: unknown) => {
 			setSessionActionErrorState({
 				tabId: confirmation.tabId,
 				message: sessionActionErrorMessage(error),
@@ -1499,12 +1499,12 @@ function ConversationAreaInner(
 			});
 
 			try {
-				await runCommand(async (sessionID, sessionRevision, runID, runRevision) => {
+				await runCommand(async (sessionID, sessionRevision, turnID, runRevision) => {
 					requireAcceptedSessionCommand(
 						await sessionManagementAPI.resolveWait({
 							meta: sessionCommandMeta(sessionRevision, runRevision),
 							sessionID,
-							runID,
+							turnID,
 							waitID: wait.id,
 							resolution,
 							...(input === undefined ? {} : { input }),
@@ -1944,7 +1944,7 @@ function ConversationAreaInner(
 						{mountedInputTabs.map(tab =>
 							(() => {
 								const tabRun = tab.sessionSnapshot
-									? selectedSessionRun(tab.sessionSnapshot, tab.activeRunID)
+									? selectedSessionRun(tab.sessionSnapshot, tab.activeTurnID)
 									: undefined;
 								const suppressRuntimeActivity =
 									Boolean(tab.editingMessageId) || tab.isHydrating || !(tab.isLoaded ?? true);

@@ -3,9 +3,6 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as json$0 from "../../../../../../encoding/json/models.js";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as attachment$0 from "../attachment/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -235,7 +232,7 @@ export enum DiagnosticSeverity {
 export interface DriverState {
     "kind": string;
     "version": number;
-    "data"?: json$0.RawMessage;
+    "data"?: jsonutil$0.CanonicalValue;
 }
 
 export interface HistorySelection {
@@ -262,6 +259,16 @@ export interface InstructionSelection {
     "artifact"?: ArtifactSelection | null;
     "text"?: string;
     "label"?: string;
+}
+
+export interface InstructionSkillPreviewRequest {
+    "skill": ArtifactSelection;
+    "arguments"?: { [_ in string]?: string } | null;
+}
+
+export interface InstructionSkillPreviewResult {
+    "skill": ArtifactReference;
+    "text": string;
 }
 
 export interface MCPPromptResolution {
@@ -890,6 +897,17 @@ export enum TurnState {
 export interface TurnUsage {
     "modelOperations": number;
     "toolAttempts": number;
+}
+
+export interface UserMessageSkillTemplatePreparationRequest {
+    "sessionID": SessionID;
+    "skill": ArtifactSelection;
+    "arguments": { [_ in string]?: string } | null;
+}
+
+export interface UserMessageSkillTemplateResult {
+    "skill": ArtifactReference;
+    "text": string;
 }
 
 export interface Wait {

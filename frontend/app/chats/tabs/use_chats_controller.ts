@@ -448,19 +448,19 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				const composerConfigurationRestored =
 					previous.sessionID === snapshot.session.id && previous.composerConfigurationRestored;
 				const acknowledgedRunNowVisible =
-					previous.pendingRunID !== undefined && snapshot.runs.some(run => run.id === previous.pendingRunID);
+					previous.pendingTurnID !== undefined && snapshot.runs.some(run => run.id === previous.pendingTurnID);
 
 				return {
 					...previous,
 					sessionSnapshot: snapshot,
-					activeRunID: activeRun?.id,
+					activeTurnID: activeRun?.id,
 					conversation,
 					isLoaded: true,
 					isHydrating: composerConfigurationRestored ? previous.isHydrating : true,
 					composerConfigurationRestored,
 					isPersisted: true,
 					isBusy: sessionRunIsActive(activeRun),
-					pendingRunID: acknowledgedRunNowVisible ? undefined : previous.pendingRunID,
+					pendingTurnID: acknowledgedRunNowVisible ? undefined : previous.pendingTurnID,
 					pendingTitle: pendingTitleAcknowledged ? undefined : pendingTitle,
 					runtimeError: undefined,
 				};
@@ -966,7 +966,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					...tab,
 					sessionID: selectedChat.session.id,
 					sessionSnapshot: selectedChat,
-					activeRunID: selectedSessionRun(selectedChat)?.id,
+					activeTurnID: selectedSessionRun(selectedChat)?.id,
 					composerConfigurationRestored: false,
 					conversation: hydrated,
 					isPersisted: true,

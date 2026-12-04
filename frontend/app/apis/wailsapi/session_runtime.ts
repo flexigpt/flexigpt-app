@@ -26,7 +26,7 @@ import type {
 	UpdateContinuationInputCommand,
 	UpdateSessionConfigurationCommand,
 } from '@/spec/session';
-import type { RunID, SessionCommandReceipt, SessionID, SessionRuntimeEvent } from '@/spec/session_base';
+import type { SessionCommandReceipt, SessionID, SessionRuntimeEvent, TurnID } from '@/spec/session_base';
 import type {
 	MCPAppExecuteToolCommand,
 	MCPAppOpenViewCommand,
@@ -140,6 +140,7 @@ function userMessageSkillTemplateRequestForWails(command: SessionUserMessageSkil
 function resolveWaitCommandToWails(command: ResolveWaitCommand): WailsResolveWaitCommand {
 	return {
 		...command,
+		turnID: command.turnID,
 		resolution: enumToWails<SessionWaitResolution, WailsResolveWaitCommand['resolution']>(
 			command.resolution,
 			SessionWaitResolution,
@@ -326,9 +327,9 @@ export class WailsSessionRuntimeAPI implements ISessionRuntimeAPI {
 		);
 	}
 
-	async getRunSnapshot(runID: RunID): Promise<SessionRunSnapshot> {
+	async getRunSnapshot(turnID: TurnID): Promise<SessionRunSnapshot> {
 		return sessionRunSnapshotFromWails(
-			await GetRunSnapshot(runID as Parameters<typeof GetRunSnapshot>[0]),
+			await GetRunSnapshot(turnID as Parameters<typeof GetRunSnapshot>[0]),
 			'GetRunSnapshot'
 		);
 	}

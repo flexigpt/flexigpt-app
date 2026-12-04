@@ -18,7 +18,6 @@ import type {
 	AppInstanceID,
 	CommandID,
 	OperationID,
-	RunID,
 	SessionActivityOverrideMode,
 	SessionArtifactSelection,
 	SessionAttachmentReferenceKind,
@@ -46,6 +45,7 @@ import type {
 	ToolAttemptID,
 	ToolCallID,
 	ToolResultID,
+	TurnID,
 	WaitID,
 } from '@/spec/session_base';
 import type {
@@ -426,10 +426,10 @@ export interface SessionRunOutcome {
 }
 
 export interface SessionRun {
-	id: RunID;
+	id: TurnID;
 	sessionID: SessionID;
-	parentRunID?: RunID;
-	rootRunID?: RunID;
+	parentTurnID?: TurnID;
+	rootTurnID?: TurnID;
 	revision: SessionRevision;
 	state: SessionRunState;
 	createdAt: string;
@@ -460,7 +460,7 @@ export interface Session {
 	updatedAt: string;
 	configuration: SessionConfiguration;
 	transcript?: SessionTranscriptMessage[];
-	runIDs?: RunID[];
+	turnIDs?: TurnID[];
 	eventSequence: number;
 }
 
@@ -481,7 +481,7 @@ export interface SessionRuntimeListItem {
 	revision: SessionRevision;
 	title?: string;
 	updatedAt: string;
-	activeRuns?: RunID[];
+	activeRuns?: TurnID[];
 }
 
 /**
@@ -512,7 +512,7 @@ export interface SessionRunObservation {
 	kind: SessionRunObservationKind;
 	snapshot?: SessionRunSnapshot;
 	sessionID?: SessionID;
-	runID?: RunID;
+	turnID?: TurnID;
 	event?: SessionRuntimeEvent;
 	error?: unknown;
 }
@@ -548,7 +548,7 @@ export interface DeleteSessionCommand {
 export interface StartRunCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
-	runID?: RunID;
+	turnID?: TurnID;
 	input: SessionUserInput;
 	configuration?: SessionConfiguration;
 	limits?: SessionRunLimits;
@@ -557,7 +557,7 @@ export interface StartRunCommand {
 export interface UpdateContinuationInputCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
-	runID: RunID;
+	turnID: TurnID;
 	expectedInputRevision?: SessionRevision;
 	input: SessionContinuationInput;
 }
@@ -565,13 +565,13 @@ export interface UpdateContinuationInputCommand {
 export interface ContinueRunCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
-	runID: RunID;
+	turnID: TurnID;
 }
 
 export interface ExecuteCallsCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
-	runID: RunID;
+	turnID: TurnID;
 	callIDs?: ToolCallID[];
 	continue: boolean;
 }
@@ -579,21 +579,21 @@ export interface ExecuteCallsCommand {
 export interface RetryCallCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
-	runID: RunID;
+	turnID: TurnID;
 	callID: ToolCallID;
 }
 
 export interface SkipCallCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
-	runID: RunID;
+	turnID: TurnID;
 	callID: ToolCallID;
 }
 
 export interface CompleteCallAsErrorCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
-	runID: RunID;
+	turnID: TurnID;
 	callID: ToolCallID;
 	error: string;
 }
@@ -601,7 +601,7 @@ export interface CompleteCallAsErrorCommand {
 export interface ResolveWaitCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
-	runID: RunID;
+	turnID: TurnID;
 	waitID: WaitID;
 	resolution: SessionWaitResolution;
 	input?: SessionOpaqueJSON;
@@ -610,7 +610,7 @@ export interface ResolveWaitCommand {
 export interface SetAutomationHoldCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
-	runID: RunID;
+	turnID: TurnID;
 	tools: boolean;
 	continuation: boolean;
 	enabled: boolean;
@@ -620,19 +620,19 @@ export interface SetAutomationHoldCommand {
 export interface PauseRunCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
-	runID: RunID;
+	turnID: TurnID;
 }
 
 export interface ResumeRunCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
-	runID: RunID;
+	turnID: TurnID;
 }
 
 export interface CancelRunCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
-	runID: RunID;
+	turnID: TurnID;
 	reason?: string;
 }
 
@@ -640,7 +640,7 @@ export interface EditAndResendCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
 	replaceMessageID: string;
-	runID?: RunID;
+	turnID: TurnID;
 	input: SessionUserInput;
 	carryForwardToolResultIDs?: ToolResultID[];
 	configuration?: SessionConfiguration;

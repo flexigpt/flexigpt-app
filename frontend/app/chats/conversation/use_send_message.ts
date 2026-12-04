@@ -91,8 +91,8 @@ export function useSendMessage({
 					);
 					updateTab(tabId, current => ({
 						...current,
-						activeRunID: started.runID,
-						pendingRunID: started.runID,
+						activeTurnID: started.turnID,
+						pendingTurnID: started.turnID,
 						isBusy: true,
 						runtimeError: undefined,
 					}));
@@ -124,8 +124,8 @@ export function useSendMessage({
 				);
 				updateTab(tabId, current => ({
 					...current,
-					activeRunID: started.runID,
-					pendingRunID: started.runID,
+					activeTurnID: started.turnID,
+					pendingTurnID: started.turnID,
 					isBusy: true,
 					runtimeError: undefined,
 				}));
@@ -135,7 +135,7 @@ export function useSendMessage({
 				updateTab(tabId, current => ({
 					...current,
 					isBusy: false,
-					pendingRunID: undefined,
+					pendingTurnID: undefined,
 					runtimeError: submitError instanceof Error ? submitError.message : 'Session submission failed.',
 				}));
 				throw submitError;
@@ -167,7 +167,7 @@ export function useSendMessage({
 				// Tool execution and wait resolution can advance the revision
 				// between the last rendered snapshot and clicking Send.
 				const snapshot = await sessionManagementAPI.getSessionSnapshot(tab.sessionID);
-				const run = selectedSessionRun(snapshot, tab.activeRunID);
+				const run = selectedSessionRun(snapshot, tab.activeTurnID);
 
 				if (!run) {
 					throw new Error('The active Run is unavailable.');
@@ -201,7 +201,7 @@ export function useSendMessage({
 					await sessionManagementAPI.updateContinuationInput({
 						meta: sessionCommandMeta(snapshot.session.revision, run.revision),
 						sessionID: tab.sessionID,
-						runID: run.id,
+						turnID: run.id,
 						expectedInputRevision: run.continuation.revision,
 						input: continuation,
 					}),
@@ -227,7 +227,7 @@ export function useSendMessage({
 								staged.runRevision ?? run.revision
 							),
 							sessionID: tab.sessionID,
-							runID: run.id,
+							turnID: run.id,
 						}),
 						'Continue Run'
 					);
@@ -293,6 +293,7 @@ export function useSendMessage({
 					await sessionManagementAPI.editAndResend({
 						meta: sessionCommandMeta(tab.sessionSnapshot.session.revision),
 						sessionID: tab.sessionID,
+						turnID: tab.activeTurnID ?? '',
 						replaceMessageID: tab.editingMessageId,
 						input: submission.input,
 						configuration: submission.configuration,
@@ -307,8 +308,8 @@ export function useSendMessage({
 				updateTab(tabId, current => ({
 					...current,
 					editingMessageId: null,
-					activeRunID: resent.runID,
-					pendingRunID: resent.runID,
+					activeTurnID: resent.turnID,
+					pendingTurnID: resent.turnID,
 					isBusy: true,
 					runtimeError: undefined,
 				}));
