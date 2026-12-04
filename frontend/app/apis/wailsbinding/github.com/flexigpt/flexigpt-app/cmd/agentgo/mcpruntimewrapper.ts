@@ -13,9 +13,6 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as connection$0 from "../../internal/agentruntime-go/mcp/connection/models.js";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as server$0 from "../../internal/agentruntime-go/mcp/server/models.js";
 
 export function CancelMCPServerAuthorization(server: server$0.ServerID): $CancellablePromise<boolean> {
@@ -42,19 +39,19 @@ export function GetMCPPrompt(server: server$0.ServerID, name: string, $arguments
     return $Call.ByName("main.MCPRuntimeWrapper.GetMCPPrompt", server, name, $arguments);
 }
 
-export function ListMCPServerPrompts(server: server$0.ServerID, pageSize: number, pageToken: string): $CancellablePromise<connection$0.MCPPromptPage> {
+export function ListMCPServerPrompts(server: server$0.ServerID, pageSize: number, pageToken: string): $CancellablePromise<server$0.MCPPromptPage> {
     return $Call.ByName("main.MCPRuntimeWrapper.ListMCPServerPrompts", server, pageSize, pageToken);
 }
 
-export function ListMCPServerResourceTemplates(server: server$0.ServerID, pageSize: number, pageToken: string): $CancellablePromise<connection$0.MCPResourceTemplatePage> {
+export function ListMCPServerResourceTemplates(server: server$0.ServerID, pageSize: number, pageToken: string): $CancellablePromise<server$0.MCPResourceTemplatePage> {
     return $Call.ByName("main.MCPRuntimeWrapper.ListMCPServerResourceTemplates", server, pageSize, pageToken);
 }
 
-export function ListMCPServerResources(server: server$0.ServerID, pageSize: number, pageToken: string): $CancellablePromise<connection$0.MCPResourcePage> {
+export function ListMCPServerResources(server: server$0.ServerID, pageSize: number, pageToken: string): $CancellablePromise<server$0.MCPResourcePage> {
     return $Call.ByName("main.MCPRuntimeWrapper.ListMCPServerResources", server, pageSize, pageToken);
 }
 
-export function ListMCPServerTools(server: server$0.ServerID, pageSize: number, pageToken: string): $CancellablePromise<connection$0.MCPToolCapabilityPage> {
+export function ListMCPServerTools(server: server$0.ServerID, pageSize: number, pageToken: string): $CancellablePromise<server$0.MCPToolCapabilityPage> {
     return $Call.ByName("main.MCPRuntimeWrapper.ListMCPServerTools", server, pageSize, pageToken);
 }
 

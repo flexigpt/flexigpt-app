@@ -7,6 +7,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as basesession$0 from "../../internal/agentruntime-go/basesession/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as session$0 from "../../internal/agentruntime-go/session/models.js";
 
 export function CancelRun(command: session$0.CancelRunCommand): $CancellablePromise<session$0.CommandReceipt | null> {
@@ -41,11 +44,11 @@ export function ExecuteCalls(command: session$0.ExecuteCallsCommand): $Cancellab
     return $Call.ByName("main.SessionRuntimeWrapper.ExecuteCalls", command);
 }
 
-export function GetRunSnapshot(runID: session$0.RunID): $CancellablePromise<session$0.RunSnapshot> {
+export function GetRunSnapshot(runID: basesession$0.TurnID): $CancellablePromise<session$0.RunSnapshot> {
     return $Call.ByName("main.SessionRuntimeWrapper.GetRunSnapshot", runID);
 }
 
-export function GetSessionSnapshot(sessionID: session$0.SessionID): $CancellablePromise<session$0.SessionSnapshot> {
+export function GetSessionSnapshot(sessionID: basesession$0.SessionID): $CancellablePromise<session$0.SessionSnapshot> {
     return $Call.ByName("main.SessionRuntimeWrapper.GetSessionSnapshot", sessionID);
 }
 

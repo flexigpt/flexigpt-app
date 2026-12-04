@@ -6,6 +6,9 @@
 import * as attachment$0 from "../attachment/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as basesession$0 from "../basesession/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as jsonutil$0 from "../../jsonutil/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -20,7 +23,7 @@ import * as spec$0 from "../../../../inference-go/spec/models.js";
  */
 export interface AcceptTriggerEventCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "source": string;
     "eventID": string;
     "name": string;
@@ -90,8 +93,8 @@ export enum ActivityKind {
 
 export interface ActivityProjection {
     "schemaVersion": string;
-    "sessionID": SessionID;
-    "sessionRevision": Revision;
+    "sessionID": basesession$0.SessionID;
+    "sessionRevision": basesession$0.Revision;
     "activities": Activity[] | null;
 }
 
@@ -114,7 +117,7 @@ export interface ActivityWork {
 }
 
 export interface AgentDispatchPlan {
-    "artifact": ArtifactPin;
+    "artifact": basesession$0.ArtifactPin;
     "includeModelSystemPrompt"?: boolean | null;
     "model"?: ModelDispatchTarget | null;
     "workspace"?: WorkspaceDispatchPlan | null;
@@ -125,38 +128,8 @@ export interface AgentDispatchPlan {
     "mcp"?: MCPDispatchPlan[] | null;
 }
 
-export interface AppContextContent {
-    "type": string;
-    "text"?: string;
-    "uri"?: string;
-    "name"?: string;
-    "description"?: string;
-    "mimeType"?: string;
-    "data"?: string | null;
-    "displayName"?: string;
-}
-
-/**
- * AppContextUpdate is Session-owned approved context from an MCP App.
- * It contains semantic values only. It does not contain a browser handle,
- * MCP connection, approval token, or callback.
- */
-export interface AppContextUpdate {
-    "appInstanceID": AppInstanceID;
-    "viewID": AppViewID;
-    "serverID": string;
-    "resourceURI"?: string;
-    "content"?: AppContextContent[] | null;
-    "structuredContent"?: jsonutil$0.CanonicalValue;
-    "updatedAt": string;
-    "serverDisplayName"?: string;
-    "appDisplayName"?: string;
-    "contextLabel"?: string;
-    "structuredContentLabel"?: string;
-}
-
 export interface AppInstance {
-    "id": AppInstanceID;
+    "id": basesession$0.AppInstanceID;
     "executionID": ExecutionID;
     "originWorkItemID": WorkItemID;
     "originFrameID": ProgramFrameID;
@@ -164,11 +137,9 @@ export interface AppInstance {
     "resourceURI"?: string;
     "binding": ToolBinding;
     "createdAt": string;
-    "views"?: AppViewID[] | null;
+    "views"?: basesession$0.AppViewID[] | null;
     "unavailableReason"?: string;
 }
-
-export type AppInstanceID = string;
 
 /**
  * AppOutput is the durable semantic result of an MCP Tool response that
@@ -180,51 +151,17 @@ export interface AppOutput {
 }
 
 export interface AppResourceReadRequest {
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "executionID": ExecutionID;
-    "appInstanceID": AppInstanceID;
-    "viewID": AppViewID;
+    "appInstanceID": basesession$0.AppInstanceID;
+    "viewID": basesession$0.AppViewID;
     "resourceURI"?: string;
 }
 
-export interface AppResourceReadResult {
-    "content": jsonutil$0.CanonicalValue;
-}
-
-export type AppViewID = string;
-
-/**
- * ArtifactOverride changes one selected Workspace capability collection.
- * It is Session-owned configuration and has no Workspace or Workflow import.
- */
-export interface ArtifactOverride {
-    "key": string;
-    "mode": CollectionOverrideMode;
-    "value"?: ArtifactSelection | null;
-}
-
-export interface ArtifactPin {
-    "rootID": string;
-    "artifactID": string;
-    "revision": number;
-    "digest": string;
-}
-
-export interface ArtifactSelection {
-    "rootID": string;
-    "artifactID": string;
-    "expectedRevision"?: number;
-    "expectedDigest"?: string;
-}
-
-export type Attachment = attachment$0.AttachmentHandle;
-
 export interface AttachmentDispatchPlan {
     "messageID"?: string;
-    "attachment": Attachment;
+    "attachment": attachment$0.AttachmentHandle;
 }
-
-export type AttachmentReference = attachment$0.AttachmentReference;
 
 export interface Attempt {
     "id": AttemptID;
@@ -259,24 +196,14 @@ export enum AttemptState {
 
 export interface AutomationHold {
     "enabled": boolean;
-    "scope"?: AutomationHoldScope;
+    "scope"?: basesession$0.AutomationHoldScope;
     "targetWorkItemID"?: WorkItemID;
-    "setByCommandID"?: CommandID;
+    "setByCommandID"?: basesession$0.CommandID;
 }
-
-export enum AutomationHoldScope {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    AutomationHoldOneBatch = "oneBatch",
-    AutomationHoldIndefinite = "indefinite",
-};
 
 export interface CancelExecutionCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "executionID": ExecutionID;
     "reason"?: string;
 }
@@ -331,7 +258,7 @@ export interface ChannelMessage {
     "correlation"?: jsonutil$0.CanonicalValue;
     "deduplicationKey"?: string;
     "createdAt": string;
-    "consumedBy"?: WaitID[] | null;
+    "consumedBy"?: basesession$0.WaitID[] | null;
     "ownerWorkItemID"?: WorkItemID;
     "ownerFrameID"?: ProgramFrameID;
     "attemptID"?: AttemptID;
@@ -379,53 +306,29 @@ export interface CleanupState {
     "primary"?: SanitizedError | null;
 }
 
-export enum CollectionOverrideMode {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    CollectionOverrideInherit = "inherit",
-    CollectionOverrideAdd = "add",
-    CollectionOverrideRemove = "remove",
-    CollectionOverrideReplace = "replace",
-};
-
-/**
- * CollectionPolicy preserves collection intent separately from the resulting
- * collection. In particular, it keeps explicit empty replacement distinct
- * from inherited omission and retains supported per-item removals.
- */
-export interface CollectionPolicy {
-    "mode"?: CollectionOverrideMode;
-    "removed"?: string[] | null;
-}
-
-export type CommandID = string;
-
 export interface CommandMeta {
-    "id": CommandID;
-    "expectedSessionRevision"?: Revision | null;
-    "expectedExecutionRevision"?: Revision | null;
+    "id": basesession$0.CommandID;
+    "expectedSessionRevision"?: basesession$0.Revision | null;
+    "expectedExecutionRevision"?: basesession$0.Revision | null;
 }
 
 export interface CommandReceipt {
-    "commandID": CommandID;
+    "commandID": basesession$0.CommandID;
     "accepted": boolean;
     "duplicate"?: boolean;
-    "sessionID"?: SessionID;
+    "sessionID"?: basesession$0.SessionID;
     "executionID"?: ExecutionID;
-    "sessionRevision"?: Revision;
-    "executionRevision"?: Revision;
+    "sessionRevision"?: basesession$0.Revision;
+    "executionRevision"?: basesession$0.Revision;
     "activityIDs"?: ActivityID[] | null;
     "workItemIDs"?: WorkItemID[] | null;
-    "waitIDs"?: WaitID[] | null;
-    "appInstanceIDs"?: AppInstanceID[] | null;
+    "waitIDs"?: basesession$0.WaitID[] | null;
+    "appInstanceIDs"?: basesession$0.AppInstanceID[] | null;
     "message"?: string;
 }
 
 export interface CommandRecord {
-    "id": CommandID;
+    "id": basesession$0.CommandID;
     "fingerprint": string;
     "receipt": CommandReceipt;
     "recordedAt": string;
@@ -470,14 +373,14 @@ export interface CompensationWork {
  */
 export interface CompleteConversationHandoffCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "executionID": ExecutionID;
     "handoffID": string;
 }
 
 export interface CompleteToolCallAsErrorCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "executionID": ExecutionID;
     "workItemID": WorkItemID;
     "error": string;
@@ -497,38 +400,19 @@ export interface ConditionWork {
     "input": jsonutil$0.CanonicalValue;
 }
 
-/**
- * ConfigurationOwner records which semantic layer contributed a retained
- * dispatch fact. It is a Runtime-neutral provenance label.
- */
-export enum ConfigurationOwner {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    ConfigurationOwnerPlatform = "platform",
-    ConfigurationOwnerModel = "model",
-    ConfigurationOwnerAgent = "agent",
-    ConfigurationOwnerWorkspace = "workspace",
-    ConfigurationOwnerSession = "session",
-    ConfigurationOwnerInvocation = "invocation",
-    ConfigurationOwnerUser = "user",
-};
-
 export interface ContextDispatchPlan {
     "name": string;
     "value": jsonutil$0.CanonicalValue;
 }
 
 export interface ContinuationInput {
-    "revision": Revision;
-    "consumedRevision"?: Revision;
+    "revision": basesession$0.Revision;
+    "consumedRevision"?: basesession$0.Revision;
     "messageID"?: ActivityID;
     "messageCreatedAt"?: string;
     "text"?: string;
-    "attachments"?: Attachment[] | null;
-    "appContext"?: AppContextUpdate[] | null;
+    "attachments"?: attachment$0.AttachmentHandle[] | null;
+    "appContext"?: basesession$0.AppContextUpdate[] | null;
     "metadata"?: jsonutil$0.CanonicalValue;
     "invocationDefaults"?: SessionDefaults | null;
     "invocationBudget"?: ExecutionBudget | null;
@@ -537,7 +421,7 @@ export interface ContinuationInput {
 
 export interface ContinueExecutionCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "executionID": ExecutionID;
 }
 
@@ -549,7 +433,7 @@ export interface ConversationHandoffIntent {
     "id": string;
     "conversationID": string;
     "owner"?: string;
-    "targetAgent": ArtifactPin;
+    "targetAgent": basesession$0.ArtifactPin;
     "restoreOnCompletion": boolean;
 }
 
@@ -575,20 +459,20 @@ export interface ConversationParticipant {
     "owner"?: string;
     "executionID"?: ExecutionID;
     "frameID"?: ProgramFrameID;
-    "agent"?: ArtifactPin | null;
+    "agent"?: basesession$0.ArtifactPin | null;
 }
 
 export interface ConversationProjection {
     "schemaVersion": string;
-    "sessionID": SessionID;
-    "sessionRevision": Revision;
+    "sessionID": basesession$0.SessionID;
+    "sessionRevision": basesession$0.Revision;
     "title"?: string;
     "messages": Activity[] | null;
 }
 
 export interface CreateSessionCommand {
     "meta": CommandMeta;
-    "sessionID"?: SessionID;
+    "sessionID"?: basesession$0.SessionID;
     "title"?: string;
     "defaults": SessionDefaults;
     "metadata"?: jsonutil$0.CanonicalValue;
@@ -602,12 +486,12 @@ export interface DebuggerProjection {
 
 export interface DeleteSessionCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
 }
 
 export interface EditAndResendCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "replaceActivityID": ActivityID;
     "executionID"?: ExecutionID;
     "input": MessageInput;
@@ -744,17 +628,17 @@ export interface EvaluationBoundary {
 
 export interface ExecuteAppToolCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "executionID": ExecutionID;
-    "appInstanceID": AppInstanceID;
-    "viewID": AppViewID;
+    "appInstanceID": basesession$0.AppInstanceID;
+    "viewID": basesession$0.AppViewID;
     "toolName": string;
     "arguments"?: jsonutil$0.CanonicalValue;
 }
 
 export interface ExecuteToolCallsCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "executionID": ExecutionID;
     "workItemIDs"?: WorkItemID[] | null;
     "continue"?: boolean;
@@ -762,15 +646,15 @@ export interface ExecuteToolCallsCommand {
 
 export interface ExecuteWorkItemsCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "executionID": ExecutionID;
     "workItemIDs": WorkItemID[] | null;
 }
 
 export interface Execution {
     "id": ExecutionID;
-    "sessionID": SessionID;
-    "revision": Revision;
+    "sessionID": basesession$0.SessionID;
+    "revision": basesession$0.Revision;
     "state": ExecutionState;
     "createdAt": string;
     "updatedAt": string;
@@ -912,7 +796,7 @@ export interface ExecutionSignal {
     "data": jsonutil$0.CanonicalValue;
     "correlation"?: jsonutil$0.CanonicalValue;
     "createdAt": string;
-    "consumedBy"?: WaitID[] | null;
+    "consumedBy"?: basesession$0.WaitID[] | null;
     "ownerWorkItemID"?: WorkItemID;
     "ownerFrameID"?: ProgramFrameID;
     "consumedSubscriptions"?: string[] | null;
@@ -978,15 +862,10 @@ export enum FramePortDeliveryMode {
 };
 
 export interface GoToolBinding {
-    "target": ArtifactPin;
+    "target": basesession$0.ArtifactPin;
     "logicalName"?: string;
     "function"?: string;
     "timeoutMS"?: number;
-}
-
-export interface HistorySelection {
-    "all"?: boolean;
-    "includePreviousUserTurns"?: number;
 }
 
 export interface HumanActor {
@@ -994,21 +873,13 @@ export interface HumanActor {
     "roles"?: string[] | null;
 }
 
-export interface Instruction {
-    "id": string;
-    "label"?: string;
-    "content": string;
-    "owner"?: ConfigurationOwner;
-    "sourceKey"?: string;
-}
-
 export interface InstructionDispatchPlan {
     "id": string;
     "label"?: string;
     "content": string;
-    "owner"?: ConfigurationOwner;
+    "owner"?: basesession$0.ConfigurationOwner;
     "order"?: number;
-    "artifact"?: ArtifactPin | null;
+    "artifact"?: basesession$0.ArtifactPin | null;
 }
 
 /**
@@ -1016,12 +887,12 @@ export interface InstructionDispatchPlan {
  * creating a Session, Execution, provider request, or Skill session.
  */
 export interface InstructionSkillPreviewRequest {
-    "skill": ArtifactSelection;
+    "skill": basesession$0.ArtifactSelection;
     "arguments"?: { [_ in string]?: string } | null;
 }
 
 export interface InstructionSkillPreviewResult {
-    "skill": ArtifactPin;
+    "skill": basesession$0.ArtifactPin;
     "text": string;
 }
 
@@ -1089,11 +960,11 @@ export interface LLMToolOrigin {
 }
 
 export interface LLMWork {
-    "model"?: ArtifactSelection | null;
-    "agent"?: ArtifactSelection | null;
+    "model"?: basesession$0.ArtifactSelection | null;
+    "agent"?: basesession$0.ArtifactSelection | null;
     "inputActivityID": ActivityID;
     "continuationWorkItemIDs"?: WorkItemID[] | null;
-    "systemInstructions"?: Instruction[] | null;
+    "systemInstructions"?: basesession$0.Instruction[] | null;
     "temperature"?: number | null;
 
     /**
@@ -1113,13 +984,13 @@ export interface LLMWork {
     "isolatedInput"?: boolean;
     "historyActivityIDs"?: ActivityID[] | null;
     "providerTools"?: ProviderManagedToolChoice[] | null;
-    "preparedInvocation"?: WorkflowPreparedInvocation | null;
+    "preparedInvocation"?: PreparedContributionPlan | null;
 }
 
 export interface MCPDispatchPlan {
-    "server": ArtifactPin;
+    "server": basesession$0.ArtifactPin;
     "includeServerInstructions"?: boolean;
-    "toolExposure": MCPToolExposure;
+    "toolExposure": basesession$0.MCPToolExposure;
     "discoveryDigest"?: string;
     "tools"?: MCPToolDispatchPlan[] | null;
     "resources"?: MCPResourceDispatchPlan[] | null;
@@ -1133,18 +1004,7 @@ export interface MCPPromptDispatchPlan {
     "arguments"?: { [_ in string]?: string } | null;
 }
 
-export interface MCPPromptSelection {
-    "promptName": string;
-    "expectedDigest"?: string;
-    "arguments"?: { [_ in string]?: string } | null;
-}
-
 export interface MCPResourceDispatchPlan {
-    "uri": string;
-    "expectedDigest"?: string;
-}
-
-export interface MCPResourceSelection {
     "uri": string;
     "expectedDigest"?: string;
 }
@@ -1155,30 +1015,8 @@ export interface MCPResourceTemplateDispatchPlan {
     "arguments"?: { [_ in string]?: string } | null;
 }
 
-export interface MCPResourceTemplateSelection {
-    "uriTemplate": string;
-    "expectedDigest"?: string;
-    "arguments"?: { [_ in string]?: string } | null;
-}
-
-export interface MCPServerOverride {
-    "key": string;
-    "mode": CollectionOverrideMode;
-    "value"?: MCPServerSelection | null;
-}
-
-export interface MCPServerSelection {
-    "server": ArtifactSelection;
-    "includeServerInstructions"?: boolean;
-    "toolExposure": MCPToolExposure;
-    "selectedTools"?: MCPToolSelection[] | null;
-    "resources"?: MCPResourceSelection[] | null;
-    "resourceTemplates"?: MCPResourceTemplateSelection[] | null;
-    "prompts"?: MCPPromptSelection[] | null;
-}
-
 export interface MCPToolBinding {
-    "serverArtifact"?: ArtifactPin | null;
+    "serverArtifact"?: basesession$0.ArtifactPin | null;
     "serverID": string;
     "providerToolName": string;
     "choiceID": string;
@@ -1195,38 +1033,13 @@ export interface MCPToolDispatchPlan {
     "executionMode"?: string | null;
 }
 
-export enum MCPToolExposure {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    MCPToolExposureNone = "none",
-    MCPToolExposureAll = "all",
-    MCPToolExposureSelected = "selected",
-};
-
-export interface MCPToolSelection {
-    "toolName": string;
-    "expectedDigest"?: string;
-    "approvalRule"?: string | null;
-    "executionMode"?: string | null;
-}
-
-/**
- * MCPToolTarget retains the prepared MCP Tool identity produced by Workflow
- * setup. It is an alias so local Tool binding receives the same immutable
- * server, discovery, policy, and provider Tool facts as Workflow planning.
- */
-export type MCPToolTarget = WorkflowMCP;
-
 export interface MessageActivity {
-    "role": MessageRole;
-    "status"?: MessageStatus;
+    "role": basesession$0.MessageRole;
+    "status"?: basesession$0.MessageStatus;
     "text"?: string;
-    "attachments"?: Attachment[] | null;
+    "attachments"?: attachment$0.AttachmentHandle[] | null;
     "toolResults"?: ToolResultActivity[] | null;
-    "appContext"?: AppContextUpdate[] | null;
+    "appContext"?: basesession$0.AppContextUpdate[] | null;
     "metadata"?: jsonutil$0.CanonicalValue;
     "error"?: SanitizedError | null;
     "invocationDefaults"?: SessionDefaults | null;
@@ -1235,98 +1048,21 @@ export interface MessageActivity {
 
 export interface MessageDispatchPlan {
     "id"?: string;
-    "role": MessageRole;
+    "role": basesession$0.MessageRole;
     "text"?: string;
-    "attachments"?: Attachment[] | null;
+    "attachments"?: attachment$0.AttachmentHandle[] | null;
     "toolResults"?: ToolResultActivity[] | null;
-    "appContext"?: AppContextUpdate[] | null;
+    "appContext"?: basesession$0.AppContextUpdate[] | null;
     "metadata"?: jsonutil$0.CanonicalValue;
 }
 
 export interface MessageInput {
     "text"?: string;
-    "attachments"?: Attachment[] | null;
-    "attachmentReferences"?: AttachmentReference[] | null;
+    "attachments"?: attachment$0.AttachmentHandle[] | null;
+    "attachmentReferences"?: attachment$0.AttachmentReference[] | null;
     "metadata"?: jsonutil$0.CanonicalValue;
     "defaults"?: SessionDefaultsOverride | null;
     "invocationBudget"?: ExecutionBudget | null;
-}
-
-export enum MessageRole {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    MessageRoleSystem = "system",
-    MessageRoleDeveloper = "developer",
-    MessageRoleUser = "user",
-    MessageRoleAssistant = "assistant",
-    MessageRoleTool = "tool",
-};
-
-export enum MessageStatus {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    MessageStatusAccepted = "accepted",
-    MessageStatusContinuation = "continuation",
-    MessageStatusCompleted = "completed",
-    MessageStatusFailed = "failed",
-    MessageStatusCancelled = "cancelled",
-    MessageStatusUncertain = "uncertain",
-    MessageStatusInterrupted = "interrupted",
-};
-
-export interface ModelCacheControlOverride {
-    "kind"?: string | null;
-    "ttl"?: string | null;
-    "key"?: string | null;
-}
-
-/**
- * ModelDefaultField identifies one provider-neutral request-default field.
- * The values match modelruntime.RuntimeDefaultField at the setup boundary.
- */
-export enum ModelDefaultField {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    ModelDefaultFieldAdapterParameters = "adapterParameters",
-    ModelDefaultFieldCacheControl = "cacheControl",
-    ModelDefaultFieldMaxOutputTokens = "maxOutputTokens",
-    ModelDefaultFieldMaxPromptTokens = "maxPromptTokens",
-    ModelDefaultFieldOutput = "output",
-    ModelDefaultFieldReasoning = "reasoning",
-    ModelDefaultFieldStopSequences = "stopSequences",
-    ModelDefaultFieldStream = "stream",
-    ModelDefaultFieldSystemPrompt = "systemPrompt",
-    ModelDefaultFieldTemperature = "temperature",
-    ModelDefaultFieldTimeoutMS = "timeoutMS",
-};
-
-/**
- * ModelDefaultsOverride is the runtime-neutral V3 copy of the typed Model
- * request/defaults surface. Setup translates it once through the existing
- * modelruntime RuntimeRequestPatch boundary.
- */
-export interface ModelDefaultsOverride {
-    "stream"?: boolean | null;
-    "maxPromptTokens"?: number | null;
-    "maxOutputTokens"?: number | null;
-    "temperature"?: number | null;
-    "systemPrompt"?: string | null;
-    "timeoutMS"?: number | null;
-    "reasoning"?: ModelReasoningOverride | null;
-    "cacheControl"?: ModelCacheControlOverride | null;
-    "output"?: ModelOutputOverride | null;
-    "stopSequences"?: string[] | null;
-    "adapterParameters"?: { [_ in string]?: jsonutil$0.CanonicalValue } | null;
-    "clear"?: ModelDefaultField[] | null;
 }
 
 export interface ModelDispatchPlan {
@@ -1334,7 +1070,7 @@ export interface ModelDispatchPlan {
     "workspace"?: WorkspaceDispatchPlan | null;
     "model": ModelDispatchTarget;
     "providerTools"?: ProviderManagedToolChoice[] | null;
-    "modelOverrides"?: ModelDefaultsOverride | null;
+    "modelOverrides"?: basesession$0.ModelDefaultsOverride | null;
     "instructions"?: InstructionDispatchPlan[] | null;
     "texts"?: TextDispatchPlan[] | null;
     "tools"?: ToolDispatchPlan[] | null;
@@ -1346,7 +1082,7 @@ export interface ModelDispatchPlan {
     "channels"?: ChannelDispatchPlan[] | null;
     "ports"?: PortPlan[] | null;
     "portInputs"?: PortInput[] | null;
-    "history": HistorySelection;
+    "history": basesession$0.HistorySelection;
     "providerInputs"?: jsonutil$0.CanonicalValue[] | null;
     "finalSystemPrompt"?: string;
     "preparationOwner"?: string;
@@ -1354,7 +1090,7 @@ export interface ModelDispatchPlan {
 }
 
 export interface ModelDispatchTarget {
-    "artifact": ArtifactPin;
+    "artifact": basesession$0.ArtifactPin;
 }
 
 export interface ModelOperationProjection {
@@ -1369,43 +1105,17 @@ export interface ModelOperationProjection {
     "error"?: SanitizedError | null;
 }
 
-export interface ModelOutputFormatOverride {
-    "kind"?: string | null;
-    "jsonSchema"?: ModelOutputJSONSchemaOverride | null;
-}
-
-export interface ModelOutputJSONSchemaOverride {
-    "name"?: string | null;
-    "description"?: string | null;
-    "schema"?: jsonutil$0.CanonicalValue;
-    "strict"?: boolean | null;
-}
-
-export interface ModelOutputOverride {
-    "verbosity"?: string | null;
-    "format"?: ModelOutputFormatOverride | null;
-}
-
-export interface ModelReasoningOverride {
-    "type"?: string | null;
-    "level"?: string | null;
-    "tokens"?: number | null;
-    "summaryStyle"?: string | null;
-    "context"?: string | null;
-    "mode"?: string | null;
-}
-
 export interface OpenAppViewCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "executionID": ExecutionID;
-    "appInstanceID": AppInstanceID;
-    "viewID": AppViewID;
+    "appInstanceID": basesession$0.AppInstanceID;
+    "viewID": basesession$0.AppViewID;
 }
 
 export interface PauseExecutionCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "executionID": ExecutionID;
 }
 
@@ -1462,7 +1172,7 @@ export enum PreparedContributionKind {
 export interface PreparedContributionOrder {
     "kind": PreparedContributionKind;
     "key": string;
-    "owner": ConfigurationOwner;
+    "owner": basesession$0.ConfigurationOwner;
 }
 
 /**
@@ -1475,20 +1185,20 @@ export interface PreparedContributionOrder {
  * immutable ModelDispatchPlan.
  */
 export interface PreparedContributionPlan {
-    "model"?: ArtifactPin | null;
-    "agent"?: ArtifactPin | null;
-    "workspace"?: ArtifactPin | null;
+    "model"?: basesession$0.ArtifactPin | null;
+    "agent"?: basesession$0.ArtifactPin | null;
+    "workspace"?: basesession$0.ArtifactPin | null;
     "includeModelSystemPrompt"?: boolean | null;
     "texts"?: WorkflowPreparedText[] | null;
     "tools"?: WorkflowPreparedTool[] | null;
     "skills"?: WorkflowPreparedSkill[] | null;
     "mcp"?: WorkflowPreparedMCP[] | null;
-    "workspaceInstructions"?: Instruction[] | null;
+    "workspaceInstructions"?: basesession$0.Instruction[] | null;
     "workspaceContext"?: string[] | null;
     "workspacePrompt"?: WorkflowPreparedWorkspacePrompt | null;
     "contributionOrder"?: PreparedContributionOrder[] | null;
     "workspacePromptPrepared"?: boolean;
-    "ownerProvenance"?: ConfigurationOwner;
+    "ownerProvenance"?: basesession$0.ConfigurationOwner;
 }
 
 export interface ProgramFrame {
@@ -1579,7 +1289,7 @@ export enum ProgramFrameState {
 export interface ProgramSnapshot {
     "interpreterID": string;
     "interpreterVersion": number;
-    "artifact"?: ArtifactPin | null;
+    "artifact"?: basesession$0.ArtifactPin | null;
     "definitionDigest"?: string;
     "payload"?: jsonutil$0.CanonicalValue;
 }
@@ -1601,7 +1311,7 @@ export interface ProtocolOutputProjection {
  * request plan. It cannot be lowered to a local Tool WorkItem.
  */
 export interface ProviderManagedToolChoice {
-    "artifact": ArtifactPin;
+    "artifact": basesession$0.ArtifactPin;
     "type": string;
     "inputSchema": jsonutil$0.CanonicalValue;
     "userArgumentSchema"?: jsonutil$0.CanonicalValue;
@@ -1610,7 +1320,7 @@ export interface ProviderManagedToolChoice {
 }
 
 export interface ProviderToolBinding {
-    "artifact"?: ArtifactPin | null;
+    "artifact"?: basesession$0.ArtifactPin | null;
     "type": string;
     "name": string;
 }
@@ -1626,15 +1336,15 @@ export interface ReconciliationWork {
 
 export interface RenameSessionCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "title": string;
 }
 
 export interface ResolveWaitCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "executionID": ExecutionID;
-    "waitID": WaitID;
+    "waitID": basesession$0.WaitID;
     "resolution": WaitResolution;
     "response"?: jsonutil$0.CanonicalValue;
     "actor"?: HumanActor | null;
@@ -1698,7 +1408,7 @@ export interface ResourceWaitState {
 
 export interface ResumeExecutionCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "executionID": ExecutionID;
 }
 
@@ -1743,15 +1453,13 @@ export interface RetryState {
 
 export interface RetryToolCallCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "executionID": ExecutionID;
     "workItemID": WorkItemID;
 }
 
-export type Revision = number;
-
 export interface RuntimeEvent {
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "executionID"?: ExecutionID;
     "sequence": number;
     "kind": RuntimeEventKind;
@@ -1785,7 +1493,7 @@ export interface SanitizedError {
 
 export interface SemanticBinding {
     "version": string;
-    "artifacts"?: ArtifactPin[] | null;
+    "artifacts"?: basesession$0.ArtifactPin[] | null;
     "plan"?: ModelDispatchPlan | null;
     "service"?: ServiceDispatchPlan | null;
     "activity"?: ActivityDispatchPlan | null;
@@ -1811,8 +1519,8 @@ export interface ServiceWork {
 }
 
 export interface Session {
-    "id": SessionID;
-    "revision": Revision;
+    "id": basesession$0.SessionID;
+    "revision": basesession$0.Revision;
     "title"?: string;
     "createdAt": string;
     "updatedAt": string;
@@ -1824,15 +1532,6 @@ export interface Session {
     "triggers"?: TriggerRegistration[] | null;
     "eventSequence": number;
     "commands"?: CommandRecord[] | null;
-}
-
-export interface SessionCollectionPolicies {
-    "systemInstructions"?: CollectionPolicy;
-    "instructionArtifacts"?: CollectionPolicy;
-    "toolSelections"?: CollectionPolicy;
-    "skills"?: CollectionPolicy;
-    "activeSkills"?: CollectionPolicy;
-    "mcp"?: CollectionPolicy;
 }
 
 export enum SessionDefaultField {
@@ -1858,21 +1557,21 @@ export enum SessionDefaultField {
 };
 
 export interface SessionDefaults {
-    "model"?: ArtifactSelection | null;
-    "modelOverrides"?: ModelDefaultsOverride;
-    "agent"?: ArtifactSelection | null;
-    "workspace"?: ArtifactSelection | null;
-    "workspaceOverrides"?: WorkspaceSelectionOverrides;
-    "systemInstructions"?: Instruction[] | null;
-    "instructionArtifacts"?: ArtifactSelection[] | null;
+    "model"?: basesession$0.ArtifactSelection | null;
+    "modelOverrides"?: basesession$0.ModelDefaultsOverride;
+    "agent"?: basesession$0.ArtifactSelection | null;
+    "workspace"?: basesession$0.ArtifactSelection | null;
+    "workspaceOverrides"?: basesession$0.WorkspaceSelectionOverrides;
+    "systemInstructions"?: basesession$0.Instruction[] | null;
+    "instructionArtifacts"?: basesession$0.ArtifactSelection[] | null;
     "temperature"?: number | null;
     "metadata"?: jsonutil$0.CanonicalValue;
-    "history": HistorySelection;
-    "toolSelections"?: ToolSelection[] | null;
-    "skills"?: ArtifactSelection[] | null;
-    "activeSkills"?: ArtifactSelection[] | null;
-    "mcp"?: MCPServerSelection[] | null;
-    "collectionPolicies"?: SessionCollectionPolicies;
+    "history": basesession$0.HistorySelection;
+    "toolSelections"?: basesession$0.ToolSelection[] | null;
+    "skills"?: basesession$0.ArtifactSelection[] | null;
+    "activeSkills"?: basesession$0.ArtifactSelection[] | null;
+    "mcp"?: basesession$0.MCPServerSelection[] | null;
+    "collectionPolicies"?: basesession$0.SessionCollectionPolicies;
     "conversationBudget"?: ExecutionBudget | null;
 }
 
@@ -1884,25 +1583,23 @@ export interface SessionDefaults {
  * explicit and stable when an older client sends both representations.
  */
 export interface SessionDefaultsOverride {
-    "model"?: ArtifactSelection | null;
-    "modelOverrides"?: ModelDefaultsOverride | null;
-    "agent"?: ArtifactSelection | null;
-    "workspace"?: ArtifactSelection | null;
-    "workspaceOverrides"?: WorkspaceSelectionOverrides | null;
-    "systemInstructions"?: Instruction[] | null;
-    "instructionArtifacts"?: ArtifactSelection[] | null;
+    "model"?: basesession$0.ArtifactSelection | null;
+    "modelOverrides"?: basesession$0.ModelDefaultsOverride | null;
+    "agent"?: basesession$0.ArtifactSelection | null;
+    "workspace"?: basesession$0.ArtifactSelection | null;
+    "workspaceOverrides"?: basesession$0.WorkspaceSelectionOverrides | null;
+    "systemInstructions"?: basesession$0.Instruction[] | null;
+    "instructionArtifacts"?: basesession$0.ArtifactSelection[] | null;
     "temperature"?: number | null;
     "metadata"?: jsonutil$0.CanonicalValue | null;
-    "history"?: HistorySelection | null;
-    "toolSelections"?: ToolSelection[] | null;
-    "skills"?: ArtifactSelection[] | null;
-    "activeSkills"?: ArtifactSelection[] | null;
-    "mcp"?: MCPServerSelection[] | null;
-    "collectionPolicies"?: SessionCollectionPolicies | null;
+    "history"?: basesession$0.HistorySelection | null;
+    "toolSelections"?: basesession$0.ToolSelection[] | null;
+    "skills"?: basesession$0.ArtifactSelection[] | null;
+    "activeSkills"?: basesession$0.ArtifactSelection[] | null;
+    "mcp"?: basesession$0.MCPServerSelection[] | null;
+    "collectionPolicies"?: basesession$0.SessionCollectionPolicies | null;
     "clear"?: SessionDefaultField[] | null;
 }
-
-export type SessionID = string;
 
 /**
  * SessionRuntimeProjection is the transport-neutral projection for normal
@@ -1910,8 +1607,8 @@ export type SessionID = string;
  */
 export interface SessionRuntimeProjection {
     "schemaVersion": string;
-    "sessionID": SessionID;
-    "sessionRevision": Revision;
+    "sessionID": basesession$0.SessionID;
+    "sessionRevision": basesession$0.Revision;
     "title"?: string;
     "activities": Activity[] | null;
     "modelOperations": ModelOperationProjection[] | null;
@@ -1940,24 +1637,24 @@ export interface SessionSnapshotProjection {
 
 export interface SetAutomationHoldCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "executionID": ExecutionID;
     "tools": boolean;
     "continuation": boolean;
     "enabled": boolean;
-    "scope"?: AutomationHoldScope;
+    "scope"?: basesession$0.AutomationHoldScope;
 }
 
 export interface SetTriggerRegistrationStateCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "triggerID": TriggerID;
     "state": TriggerRegistrationState;
 }
 
 export interface SignalExecutionCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "executionID": ExecutionID;
     "signalID"?: string;
     "source"?: string;
@@ -1967,18 +1664,8 @@ export interface SignalExecutionCommand {
 }
 
 export interface SkillDispatchPlan {
-    "artifact": ArtifactPin;
+    "artifact": basesession$0.ArtifactPin;
     "active"?: boolean;
-}
-
-/**
- * SkillSelectionState is the durable semantic selection used to recreate a
- * private Skill Runtime session. It has no runtime session ID, registry,
- * client, callback, or native handle.
- */
-export interface SkillSelectionState {
-    "enabled"?: ArtifactPin[] | null;
-    "active"?: ArtifactPin[] | null;
 }
 
 export interface SkillToolBinding {
@@ -1987,18 +1674,33 @@ export interface SkillToolBinding {
 
 export interface SkipToolCallCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "executionID": ExecutionID;
     "workItemID": WorkItemID;
 }
 
 export interface StageAppContextCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "executionID": ExecutionID;
-    "appInstanceID": AppInstanceID;
-    "viewID": AppViewID;
-    "update": AppContextUpdate;
+    "appInstanceID": basesession$0.AppInstanceID;
+    "viewID": basesession$0.AppViewID;
+    "update": basesession$0.AppContextUpdate;
+}
+
+/**
+ * State is the durable Workflow extension for one canonical BaseSession.
+ * It intentionally contains no Session title, normal-session defaults,
+ * normal conversation, attachment source references, or normal turn state.
+ */
+export interface State {
+    "revision": basesession$0.Revision;
+    "activities"?: Activity[] | null;
+    "executions"?: Execution[] | null;
+    "conversationOwnership"?: ConversationOwnershipState[] | null;
+    "triggers"?: TriggerRegistration[] | null;
+    "eventSequence": number;
+    "commands"?: CommandRecord[] | null;
 }
 
 export interface StateAssignment {
@@ -2031,7 +1733,7 @@ export interface StateUpdateWork {
 
 export interface SubmitMessageCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "input": MessageInput;
 }
 
@@ -2072,7 +1774,7 @@ export enum TextDispatchInsert {
 };
 
 export interface TextDispatchPlan {
-    "artifact": ArtifactPin;
+    "artifact": basesession$0.ArtifactPin;
     "insert": TextDispatchInsert;
     "content"?: string;
 }
@@ -2088,26 +1790,13 @@ export interface ToolAttemptProjection {
 }
 
 export interface ToolBinding {
-    "kind": ToolBindingKind;
+    "kind": basesession$0.ToolBindingKind;
     "go"?: GoToolBinding | null;
     "mcp"?: MCPToolBinding | null;
     "skill"?: SkillToolBinding | null;
     "provider"?: ProviderToolBinding | null;
     "unresolved"?: UnresolvedToolBinding | null;
 }
-
-export enum ToolBindingKind {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    ToolBindingKindGo = "go",
-    ToolBindingKindMCP = "mcp",
-    ToolBindingKindSkill = "skill",
-    ToolBindingKindProvider = "provider",
-    ToolBindingKindUnresolved = "unresolved",
-};
 
 export interface ToolCall {
     "id": string;
@@ -2117,8 +1806,8 @@ export interface ToolCall {
     "type"?: spec$0.ToolType;
     "displayName"?: string;
     "description"?: string;
-    "source"?: ToolCallSource;
-    "appInstanceID"?: AppInstanceID;
+    "source"?: basesession$0.ToolCallSource;
+    "appInstanceID"?: basesession$0.AppInstanceID;
     "arguments"?: jsonutil$0.CanonicalValue;
     "binding": ToolBinding;
     "automatic": boolean;
@@ -2135,16 +1824,6 @@ export interface ToolCallProjection {
     "error"?: SanitizedError | null;
 }
 
-export enum ToolCallSource {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    ToolCallSourceModel = "model",
-    ToolCallSourceApp = "app",
-};
-
 export interface ToolDispatchPlan {
     "call": ToolCall;
     "providerManaged"?: boolean;
@@ -2153,24 +1832,13 @@ export interface ToolDispatchPlan {
 }
 
 export interface ToolOutput {
-    "kind": ToolOutputKind;
+    "kind": basesession$0.ToolOutputKind;
     "text"?: string;
     "contents"?: spec$0.ToolOutputItemUnion[] | null;
     "structured"?: jsonutil$0.CanonicalValue;
     "error"?: string;
-    "skillState"?: SkillSelectionState | null;
+    "skillState"?: basesession$0.SkillSelectionState | null;
 }
-
-export enum ToolOutputKind {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    ToolOutputKindSuccess = "success",
-    ToolOutputKindError = "error",
-    ToolOutputKindSkipped = "skipped",
-};
 
 /**
  * ToolResultActivity is an explicit carried Tool result. It is used only by
@@ -2184,28 +1852,17 @@ export interface ToolResultActivity {
     "choiceID"?: string;
     "name": string;
     "type"?: spec$0.ToolType;
-    "kind": ToolOutputKind;
+    "kind": basesession$0.ToolOutputKind;
     "text"?: string;
     "contents"?: spec$0.ToolOutputItemUnion[] | null;
     "structured"?: jsonutil$0.CanonicalValue;
     "error"?: string;
 }
 
-/**
- * ToolSelection is the only Session V3 Tool-selection representation.
- * ArtifactSelection remains generic and must not acquire Tool-specific
- * configuration or automatic-execution fields.
- */
-export interface ToolSelection {
-    "artifact": ArtifactSelection;
-    "userArguments"?: jsonutil$0.CanonicalValue;
-    "autoExecute"?: boolean | null;
-}
-
 export interface ToolWork {
     "call": ToolCall;
-    "target"?: ArtifactPin | null;
-    "mcp"?: MCPToolTarget | null;
+    "target"?: basesession$0.ArtifactPin | null;
+    "mcp"?: WorkflowMCP | null;
     "origin"?: LLMToolOrigin | null;
 }
 
@@ -2263,7 +1920,7 @@ export enum TriggerOccurrenceState {
 
 export interface TriggerRegistration {
     "id": TriggerID;
-    "workflow": ArtifactPin;
+    "workflow": basesession$0.ArtifactPin;
     "program": ProgramSnapshot;
     "triggerName": string;
     "kind": WorkflowTriggerKind;
@@ -2295,15 +1952,15 @@ export interface UnresolvedToolBinding {
 
 export interface UpdateContinuationInputCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "executionID": ExecutionID;
-    "expectedInputRevision"?: Revision | null;
+    "expectedInputRevision"?: basesession$0.Revision | null;
     "input": MessageInput;
 }
 
 export interface UpdateSessionDefaultsCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "defaults": SessionDefaults;
 }
 
@@ -2313,18 +1970,18 @@ export interface UpdateSessionDefaultsCommand {
  * Execution-owned Skill session.
  */
 export interface UserMessageSkillTemplatePreparationRequest {
-    "sessionID"?: SessionID;
-    "skill": ArtifactSelection;
+    "sessionID"?: basesession$0.SessionID;
+    "skill": basesession$0.ArtifactSelection;
     "arguments"?: { [_ in string]?: string } | null;
 }
 
 export interface UserMessageSkillTemplateResult {
-    "skill": ArtifactPin;
+    "skill": basesession$0.ArtifactPin;
     "text": string;
 }
 
 export interface Wait {
-    "id": WaitID;
+    "id": basesession$0.WaitID;
     "workItemID": WorkItemID;
     "status": WaitStatus;
     "request": WaitRequest;
@@ -2338,7 +1995,7 @@ export interface Wait {
 }
 
 export interface WaitActivity {
-    "waitID": WaitID;
+    "waitID": basesession$0.WaitID;
     "status": WaitStatus;
     "summary"?: string;
     "resolution"?: WaitResolution;
@@ -2349,8 +2006,6 @@ export interface WaitAssignees {
     "users"?: string[] | null;
     "roles"?: string[] | null;
 }
-
-export type WaitID = string;
 
 export enum WaitKind {
     /**
@@ -2420,9 +2075,9 @@ export enum WaitResolution {
  */
 export interface WaitResolutionIntent {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "executionID": ExecutionID;
-    "waitID": WaitID;
+    "waitID": basesession$0.WaitID;
     "resolution": WaitResolution;
     "response"?: jsonutil$0.CanonicalValue;
     "actor"?: HumanActor | null;
@@ -2465,6 +2120,7 @@ export interface WorkItem {
     "automatic": boolean;
     "retry"?: RetryPolicy | null;
     "retryState"?: RetryState | null;
+    "retryHistory"?: WorkItemRetrySnapshot[] | null;
     "budget"?: ExecutionBudget | null;
     "budgetScopeID"?: string;
     "usage": ExecutionBudgetUsage;
@@ -2491,7 +2147,7 @@ export interface WorkItem {
     "updatedAt": string;
     "dispatchedAt"?: string | null;
     "completedAt"?: string | null;
-    "waitID"?: WaitID;
+    "waitID"?: basesession$0.WaitID;
     "evaluation"?: EvaluationBoundary | null;
 }
 
@@ -2510,7 +2166,7 @@ export interface WorkItemOutput {
     "value"?: jsonutil$0.CanonicalValue;
     "emit"?: EmitReceipt | null;
     "app"?: AppOutput | null;
-    "appInstanceID"?: AppInstanceID;
+    "appInstanceID"?: basesession$0.AppInstanceID;
     "targetResolver"?: TargetResolverOutput | null;
     "receipt"?: ExternalReceipt | null;
 }
@@ -2535,6 +2191,25 @@ export interface WorkItemPayload {
     "emit"?: EmitWork | null;
     "compensation"?: CompensationWork | null;
     "reconciliation"?: ReconciliationWork | null;
+}
+
+/**
+ * WorkItemRetrySnapshot preserves the previous current snapshot before retry
+ * resets it. Attempts and effect records remain in their original collections.
+ */
+export interface WorkItemRetrySnapshot {
+    "recordedAt": string;
+    "state": WorkItemState;
+    "effectState"?: EffectState;
+    "binding"?: SemanticBinding | null;
+    "output"?: WorkItemOutput | null;
+    "error"?: SanitizedError | null;
+    "llmStream"?: LLMStreamState | null;
+    "portStreams"?: PortStream[] | null;
+    "retryState"?: RetryState | null;
+    "waitID"?: basesession$0.WaitID;
+    "dispatchedAt"?: string | null;
+    "completedAt"?: string | null;
 }
 
 export enum WorkItemState {
@@ -2858,13 +2533,13 @@ export interface WorkflowLLMInvocation {
     "instructions"?: WorkflowLLMInstruction[] | null;
     "instructionSegments"?: WorkflowLLMInstructionSegment[] | null;
     "defaults"?: SessionDefaultsOverride | null;
-    "preparedTargets"?: { [_ in string]?: WorkflowPreparedInvocation } | null;
+    "preparedTargets"?: { [_ in string]?: PreparedContributionPlan } | null;
 }
 
 export interface WorkflowLLMMessage {
-    "role": MessageRole;
+    "role": basesession$0.MessageRole;
     "text"?: WorkflowValue | null;
-    "attachments"?: Attachment[] | null;
+    "attachments"?: attachment$0.AttachmentHandle[] | null;
 }
 
 export interface WorkflowLLMMessageSegment {
@@ -2873,7 +2548,7 @@ export interface WorkflowLLMMessageSegment {
 }
 
 export interface WorkflowMCP {
-    "server": ArtifactPin;
+    "server": basesession$0.ArtifactPin;
     "toolName": string;
     "providerToolName": string;
     "choiceID": string;
@@ -2976,21 +2651,15 @@ export enum WorkflowPortDirection {
     WorkflowPortDirectionOutput = "output",
 };
 
-/**
- * WorkflowPreparedInvocation remains the Workflow-facing name for the
- * neutral PreparedContributionPlan. It is an alias, not a second contract.
- */
-export type WorkflowPreparedInvocation = PreparedContributionPlan;
-
 export interface WorkflowPreparedMCP {
-    "server": ArtifactPin;
+    "server": basesession$0.ArtifactPin;
     "includeServerInstructions"?: boolean;
-    "toolExposure": MCPToolExposure;
-    "tools"?: MCPToolSelection[] | null;
-    "resources"?: MCPResourceSelection[] | null;
-    "resourceTemplates"?: MCPResourceTemplateSelection[] | null;
-    "prompts"?: MCPPromptSelection[] | null;
-    "owner": ConfigurationOwner;
+    "toolExposure": basesession$0.MCPToolExposure;
+    "tools"?: basesession$0.MCPToolSelection[] | null;
+    "resources"?: basesession$0.MCPResourceSelection[] | null;
+    "resourceTemplates"?: basesession$0.MCPResourceTemplateSelection[] | null;
+    "prompts"?: basesession$0.MCPPromptSelection[] | null;
+    "owner": basesession$0.ConfigurationOwner;
     "prepared"?: boolean;
     "discoveryDigest"?: string;
     "serverDisplay"?: string;
@@ -2999,12 +2668,12 @@ export interface WorkflowPreparedMCP {
 }
 
 export interface WorkflowPreparedSkill {
-    "artifact": ArtifactPin;
+    "artifact": basesession$0.ArtifactPin;
     "enabled"?: boolean;
     "active"?: boolean;
     "instructions"?: boolean;
     "instructionContent"?: string;
-    "owner": ConfigurationOwner;
+    "owner": basesession$0.ConfigurationOwner;
 }
 
 /**
@@ -3013,19 +2682,19 @@ export interface WorkflowPreparedSkill {
  * Workspace contribution graph.
  */
 export interface WorkflowPreparedText {
-    "artifact": ArtifactPin;
+    "artifact": basesession$0.ArtifactPin;
     "insert": TextDispatchInsert;
     "content"?: string;
     "label"?: string;
-    "owner": ConfigurationOwner;
+    "owner": basesession$0.ConfigurationOwner;
     "included": boolean;
 }
 
 export interface WorkflowPreparedTool {
-    "artifact": ArtifactPin;
+    "artifact": basesession$0.ArtifactPin;
     "userArguments"?: jsonutil$0.CanonicalValue;
     "autoExecute"?: boolean | null;
-    "owner": ConfigurationOwner;
+    "owner": basesession$0.ConfigurationOwner;
 }
 
 export interface WorkflowPreparedWorkspacePrompt {
@@ -3035,8 +2704,8 @@ export interface WorkflowPreparedWorkspacePrompt {
 
 export interface WorkflowProjection {
     "schemaVersion": string;
-    "sessionID": SessionID;
-    "sessionRevision": Revision;
+    "sessionID": basesession$0.SessionID;
+    "sessionRevision": basesession$0.Revision;
     "activities": Activity[] | null;
     "executions": Execution[] | null;
     "stepOutcomes": WorkflowStepOutcomeProjection[] | null;
@@ -3388,20 +3057,10 @@ export interface WorkflowWaitFilter {
 }
 
 export interface WorkspaceDispatchPlan {
-    "artifact": ArtifactPin;
+    "artifact": basesession$0.ArtifactPin;
     "instructions"?: InstructionDispatchPlan[] | null;
     "texts"?: TextDispatchPlan[] | null;
     "skills"?: SkillDispatchPlan[] | null;
     "mcp"?: MCPDispatchPlan[] | null;
     "context"?: ContextDispatchPlan[] | null;
-}
-
-/**
- * WorkspaceSelectionOverrides narrows or replaces the Context, Skill, and
- * MCP capability selections contributed by a selected Workspace.
- */
-export interface WorkspaceSelectionOverrides {
-    "context"?: ArtifactOverride[] | null;
-    "skills"?: ArtifactOverride[] | null;
-    "mcp"?: MCPServerOverride[] | null;
 }

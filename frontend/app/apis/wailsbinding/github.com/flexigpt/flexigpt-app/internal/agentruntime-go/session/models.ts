@@ -9,47 +9,26 @@ import * as json$0 from "../../../../../../encoding/json/models.js";
 import * as attachment$0 from "../attachment/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as basesession$0 from "../basesession/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as jsonutil$0 from "../../jsonutil/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as spec$0 from "../../../../inference-go/spec/models.js";
 
 export interface ActiveSkillOverride {
     "key": string;
-    "mode": ActivityOverrideMode;
+    "mode": basesession$0.ActivityOverrideMode;
     "value"?: ArtifactSelection | null;
 }
 
-export enum ActivityOverrideMode {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    ActivityOverrideInherit = "inherit",
-    ActivityOverrideActivate = "activate",
-    ActivityOverrideDeactivate = "deactivate",
-};
-
-export interface AppContextContent {
-    "type": string;
-    "text"?: string;
-    "uri"?: string;
-    "name"?: string;
-    "description"?: string;
-    "mimeType"?: string;
-    "data"?: string | null;
-
-    /**
-     * DisplayName is populated only by the validated Session App staging
-     * path. It is the label normal chat UI may render for this content item.
-     */
-    "displayName"?: string;
-}
-
 export interface AppContextUpdate {
-    "appInstanceID": AppInstanceID;
-    "viewID": AppViewID;
+    "appInstanceID": basesession$0.AppInstanceID;
+    "viewID": basesession$0.AppViewID;
     "serverID": string;
     "resourceURI"?: string;
-    "content"?: AppContextContent[] | null;
+    "content"?: basesession$0.AppContextContent[] | null;
     "structuredContent"?: json$0.RawMessage;
     "updatedAt": string;
     "serverDisplayName"?: string;
@@ -59,45 +38,34 @@ export interface AppContextUpdate {
 }
 
 export interface AppInstance {
-    "id": AppInstanceID;
-    "sessionID": SessionID;
-    "runID": RunID;
-    "originOperationID": OperationID;
-    "originToolCallID": ToolCallID;
+    "id": basesession$0.AppInstanceID;
+    "sessionID": basesession$0.SessionID;
+    "runID": basesession$0.TurnID;
+    "originOperationID": basesession$0.ModelOperationID;
+    "originToolCallID": basesession$0.ToolCallID;
     "serverID": string;
     "resourceURI"?: string;
     "createdAt": string;
-    "views"?: AppViewID[] | null;
+    "views"?: basesession$0.AppViewID[] | null;
     "unavailableReason"?: string;
 }
-
-export type AppInstanceID = string;
 
 export interface AppResourceReadResult {
     "content": json$0.RawMessage;
 }
 
-export type AppViewID = string;
-
 export interface ArtifactOverride {
     "key": string;
-    "mode": CollectionOverrideMode;
+    "mode": basesession$0.CollectionOverrideMode;
     "value"?: ArtifactSelection | null;
-}
-
-export interface ArtifactReference {
-    "rootID": string;
-    "artifactID": string;
 }
 
 export interface ArtifactSelection {
     "rootID": string;
     "artifactID": string;
-    "expectedRevision"?: Revision;
+    "expectedRevision"?: basesession$0.Revision;
     "expectedDigest"?: string;
 }
-
-export type AttachmentReference = attachment$0.AttachmentReference;
 
 export interface AutomationControls {
     "automaticTools": AutomationHold;
@@ -108,25 +76,15 @@ export interface AutomationControls {
 
 export interface AutomationHold {
     "enabled": boolean;
-    "scope"?: AutomationHoldScope;
-    "targetOperationID"?: OperationID;
-    "setByCommandID"?: CommandID;
+    "scope"?: basesession$0.AutomationHoldScope;
+    "targetOperationID"?: basesession$0.ModelOperationID;
+    "setByCommandID"?: basesession$0.CommandID;
 }
-
-export enum AutomationHoldScope {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    AutomationHoldOneBatch = "oneBatch",
-    AutomationHoldIndefinite = "indefinite",
-};
 
 export interface CancelRunCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
-    "runID": RunID;
+    "sessionID": basesession$0.SessionID;
+    "runID": basesession$0.TurnID;
     "reason"?: string;
 }
 
@@ -135,38 +93,24 @@ export interface CapabilitySelection {
     "direct"?: DirectCapabilitySelection | null;
 }
 
-export enum CollectionOverrideMode {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    CollectionOverrideInherit = "inherit",
-    CollectionOverrideAdd = "add",
-    CollectionOverrideRemove = "remove",
-    CollectionOverrideReplace = "replace",
-};
-
-export type CommandID = string;
-
 export interface CommandMeta {
-    "id": CommandID;
-    "expectedSessionRevision"?: Revision | null;
-    "expectedRunRevision"?: Revision | null;
+    "id": basesession$0.CommandID;
+    "expectedSessionRevision"?: basesession$0.Revision | null;
+    "expectedRunRevision"?: basesession$0.Revision | null;
 }
 
 export interface CommandReceipt {
-    "commandID": CommandID;
+    "commandID": basesession$0.CommandID;
     "accepted": boolean;
     "duplicate"?: boolean;
-    "sessionID"?: SessionID;
-    "runID"?: RunID;
-    "sessionRevision"?: Revision;
-    "runRevision"?: Revision;
-    "operationIDs"?: OperationID[] | null;
-    "toolCallIDs"?: ToolCallID[] | null;
-    "waitIDs"?: WaitID[] | null;
-    "alreadyActiveToolCallIDs"?: ToolCallID[] | null;
+    "sessionID"?: basesession$0.SessionID;
+    "runID"?: basesession$0.TurnID;
+    "sessionRevision"?: basesession$0.Revision;
+    "runRevision"?: basesession$0.Revision;
+    "operationIDs"?: basesession$0.ModelOperationID[] | null;
+    "toolCallIDs"?: basesession$0.ToolCallID[] | null;
+    "waitIDs"?: basesession$0.WaitID[] | null;
+    "alreadyActiveToolCallIDs"?: basesession$0.ToolCallID[] | null;
     "starterText"?: string;
     "message"?: string;
     "preparationFailure"?: OperationPreparationFailureDetails | null;
@@ -174,34 +118,19 @@ export interface CommandReceipt {
 
 export interface CompleteCallAsErrorCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
-    "runID": RunID;
-    "callID": ToolCallID;
+    "sessionID": basesession$0.SessionID;
+    "runID": basesession$0.TurnID;
+    "callID": basesession$0.ToolCallID;
     "error": string;
 }
 
-export enum ConfigurationOwner {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    ConfigurationOwnerPlatform = "platform",
-    ConfigurationOwnerModel = "model",
-    ConfigurationOwnerAgent = "agent",
-    ConfigurationOwnerWorkspace = "workspace",
-    ConfigurationOwnerSession = "session",
-    ConfigurationOwnerRun = "run",
-    ConfigurationOwnerUser = "user",
-};
-
 export interface ContinuationInput {
-    "revision": Revision;
-    "consumedRevision"?: Revision;
+    "revision": basesession$0.Revision;
+    "consumedRevision"?: basesession$0.Revision;
     "messageID"?: string;
     "messageCreatedAt"?: string;
     "text"?: string;
-    "attachments"?: AttachmentReference[] | null;
+    "attachments"?: attachment$0.AttachmentReference[] | null;
     "mcpAppContext"?: AppContextUpdate[] | null;
     "configuration"?: SessionConfiguration | null;
     "metadata"?: json$0.RawMessage;
@@ -210,32 +139,21 @@ export interface ContinuationInput {
 
 export interface ContinueRunCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
-    "runID": RunID;
+    "sessionID": basesession$0.SessionID;
+    "runID": basesession$0.TurnID;
 }
 
 export interface CreateSessionCommand {
     "meta": CommandMeta;
-    "sessionID"?: SessionID;
+    "sessionID"?: basesession$0.SessionID;
     "title"?: string;
     "configuration"?: SessionConfiguration;
 }
 
 export interface DeleteSessionCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
 }
-
-export enum DiagnosticSeverity {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    DiagnosticSeverityInfo = "info",
-    DiagnosticSeverityWarning = "warning",
-    DiagnosticSeverityError = "error",
-};
 
 export interface DirectCapabilitySelection {
     "providerIdentity": string;
@@ -244,49 +162,38 @@ export interface DirectCapabilitySelection {
     "type": string;
 }
 
-export interface DriverState {
-    "kind": string;
-    "version": number;
-    "data"?: json$0.RawMessage;
-}
-
 export interface EditAndResendCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "replaceMessageID": string;
-    "runID"?: RunID;
+    "runID"?: basesession$0.TurnID;
     "input": UserInput;
-    "carryForwardToolResultIDs"?: ToolResultID[] | null;
+    "carryForwardToolResultIDs"?: basesession$0.ToolResultID[] | null;
     "configuration"?: SessionConfiguration | null;
-    "limits"?: RunLimits | null;
+    "limits"?: basesession$0.TurnLimits | null;
 }
 
 export interface ExecuteAppToolCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
-    "runID": RunID;
-    "appInstanceID": AppInstanceID;
-    "viewID": AppViewID;
+    "sessionID": basesession$0.SessionID;
+    "runID": basesession$0.TurnID;
+    "appInstanceID": basesession$0.AppInstanceID;
+    "viewID": basesession$0.AppViewID;
     "toolName": string;
-    "arguments"?: json$0.RawMessage;
+    "arguments"?: jsonutil$0.CanonicalValue;
 }
 
 export interface ExecuteCallsCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
-    "runID": RunID;
-    "callIDs"?: ToolCallID[] | null;
+    "sessionID": basesession$0.SessionID;
+    "runID": basesession$0.TurnID;
+    "callIDs"?: basesession$0.ToolCallID[] | null;
     "continue": boolean;
-}
-
-export interface HistorySelection {
-    "all"?: boolean;
-    "includePreviousUserTurns"?: number;
 }
 
 export interface InstructionOverride {
     "key": string;
-    "mode": CollectionOverrideMode;
+    "mode": basesession$0.CollectionOverrideMode;
     "value"?: InstructionSelection | null;
 }
 
@@ -306,7 +213,7 @@ export interface InstructionSkillPreviewRequest {
 }
 
 export interface InstructionSkillPreviewResult {
-    "skill": ArtifactReference;
+    "skill": basesession$0.ArtifactReference;
     "text": string;
 }
 
@@ -372,7 +279,7 @@ export enum MCPSelectionAvailability {
 
 export interface MCPServerOverride {
     "key": string;
-    "mode": CollectionOverrideMode;
+    "mode": basesession$0.CollectionOverrideMode;
     "value"?: MCPServerSelection | null;
 }
 
@@ -411,43 +318,11 @@ export interface MCPToolSelection {
     "executionMode"?: string | null;
 }
 
-export enum MessageRole {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    MessageRoleSystem = "system",
-    MessageRoleDeveloper = "developer",
-    MessageRoleUser = "user",
-    MessageRoleAssistant = "assistant",
-    MessageRoleTool = "tool",
-};
-
 export interface ModelCacheControlOverride {
     "kind"?: string | null;
     "ttl"?: string | null;
     "key"?: string | null;
 }
-
-export enum ModelDefaultField {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    ModelDefaultFieldAdapterParameters = "adapterParameters",
-    ModelDefaultFieldCacheControl = "cacheControl",
-    ModelDefaultFieldMaxOutputTokens = "maxOutputTokens",
-    ModelDefaultFieldMaxPromptTokens = "maxPromptTokens",
-    ModelDefaultFieldOutput = "output",
-    ModelDefaultFieldReasoning = "reasoning",
-    ModelDefaultFieldStopSequences = "stopSequences",
-    ModelDefaultFieldStream = "stream",
-    ModelDefaultFieldSystemPrompt = "systemPrompt",
-    ModelDefaultFieldTemperature = "temperature",
-    ModelDefaultFieldTimeoutMS = "timeoutMS",
-};
 
 export interface ModelDefaultsOverride {
     "stream"?: boolean | null;
@@ -461,12 +336,12 @@ export interface ModelDefaultsOverride {
     "output"?: ModelOutputOverride | null;
     "stopSequences"?: string[] | null;
     "adapterParameters"?: { [_ in string]?: json$0.RawMessage } | null;
-    "clear"?: ModelDefaultField[] | null;
+    "clear"?: basesession$0.ModelDefaultField[] | null;
 }
 
 export interface ModelOperation {
-    "id": OperationID;
-    "state": OperationState;
+    "id": basesession$0.ModelOperationID;
+    "state": basesession$0.ModelOperationState;
     "startedAt"?: string;
     "finishedAt"?: string;
     "automatic"?: boolean;
@@ -474,8 +349,8 @@ export interface ModelOperation {
     "streamedText"?: string;
     "streamedThinking"?: string;
     "protocolOutputs"?: json$0.RawMessage[] | null;
-    "toolCallIDs"?: ToolCallID[] | null;
-    "error"?: OperationError | null;
+    "toolCallIDs"?: basesession$0.ToolCallID[] | null;
+    "error"?: basesession$0.OperationError | null;
     "preparation": OperationPreparation;
     "usable": boolean;
 
@@ -506,7 +381,7 @@ export interface ModelOperationInput {
     "configuration": SessionConfiguration;
     "history": TranscriptMessage[] | null;
     "current": TranscriptMessage;
-    "continuationRevision"?: Revision;
+    "continuationRevision"?: basesession$0.Revision;
 }
 
 export interface ModelOutputFormatOverride {
@@ -537,26 +412,19 @@ export interface ModelReasoningOverride {
 
 export interface OpenAppViewCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
-    "runID": RunID;
-    "appInstanceID": AppInstanceID;
-    "viewID": AppViewID;
+    "sessionID": basesession$0.SessionID;
+    "runID": basesession$0.TurnID;
+    "appInstanceID": basesession$0.AppInstanceID;
+    "viewID": basesession$0.AppViewID;
 }
-
-export interface OperationError {
-    "code": string;
-    "message": string;
-}
-
-export type OperationID = string;
 
 export interface OperationPreparation {
     "state": PreparationState;
     "fingerprint"?: string;
     "preparedAt"?: string;
     "resolution": OperationResolutionSummary;
-    "effectiveSkills"?: ArtifactReference[] | null;
-    "activeSkills"?: ArtifactReference[] | null;
+    "effectiveSkills"?: basesession$0.ArtifactReference[] | null;
+    "activeSkills"?: basesession$0.ArtifactReference[] | null;
 }
 
 export interface OperationPreparationFailureDetails {
@@ -578,25 +446,10 @@ export interface OperationResolutionSummary {
     "diagnostics"?: ResolutionDiagnostic[] | null;
 }
 
-export enum OperationState {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    OperationStateQueued = "queued",
-    OperationStatePreparing = "preparing",
-    OperationStateRunning = "running",
-    OperationStateCompleted = "completed",
-    OperationStateFailed = "failed",
-    OperationStateInterrupted = "interrupted",
-    OperationStateCancelled = "cancelled",
-};
-
 export interface PauseRunCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
-    "runID": RunID;
+    "sessionID": basesession$0.SessionID;
+    "runID": basesession$0.TurnID;
 }
 
 export enum PreparationState {
@@ -611,21 +464,21 @@ export enum PreparationState {
 };
 
 export interface ReadAppResourceRequest {
-    "sessionID": SessionID;
-    "runID": RunID;
-    "appInstanceID": AppInstanceID;
-    "viewID": AppViewID;
+    "sessionID": basesession$0.SessionID;
+    "runID": basesession$0.TurnID;
+    "appInstanceID": basesession$0.AppInstanceID;
+    "viewID": basesession$0.AppViewID;
     "resourceURI"?: string;
 }
 
 export interface RenameSessionCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "title": string;
 }
 
 export interface ResolutionDiagnostic {
-    "severity": DiagnosticSeverity;
+    "severity": basesession$0.DiagnosticSeverity;
     "code": string;
     "message": string;
     "key"?: string;
@@ -634,8 +487,8 @@ export interface ResolutionDiagnostic {
 export interface ResolutionItem {
     "key": string;
     "kind": string;
-    "owner": ConfigurationOwner;
-    "state": ResolutionState;
+    "owner": basesession$0.ConfigurationOwner;
+    "state": basesession$0.ResolutionState;
     "selected"?: ArtifactSelection | null;
     "used"?: ResolvedArtifact | null;
     "reason"?: string;
@@ -644,33 +497,19 @@ export interface ResolutionItem {
     "mcp"?: MCPResolutionDetails | null;
 }
 
-export enum ResolutionState {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    ResolutionStateIncluded = "included",
-    ResolutionStateExcluded = "excluded",
-    ResolutionStateUnavailable = "unavailable",
-    ResolutionStateChanged = "changed",
-    ResolutionStateBlocked = "blocked",
-    ResolutionStateStale = "stale",
-};
-
 export interface ResolveWaitCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
-    "runID": RunID;
-    "waitID": WaitID;
-    "resolution": WaitResolution;
+    "sessionID": basesession$0.SessionID;
+    "runID": basesession$0.TurnID;
+    "waitID": basesession$0.WaitID;
+    "resolution": basesession$0.WaitResolution;
     "input"?: json$0.RawMessage;
 }
 
 export interface ResolvedArtifact {
     "rootID": string;
     "artifactID": string;
-    "revision"?: Revision;
+    "revision"?: basesession$0.Revision;
     "digest"?: string;
     "displayName"?: string;
     "description"?: string;
@@ -680,106 +519,59 @@ export interface ResolvedArtifact {
 
 export interface ResumeRunCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
-    "runID": RunID;
+    "sessionID": basesession$0.SessionID;
+    "runID": basesession$0.TurnID;
 }
 
 export interface RetryCallCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
-    "runID": RunID;
-    "callID": ToolCallID;
+    "sessionID": basesession$0.SessionID;
+    "runID": basesession$0.TurnID;
+    "callID": basesession$0.ToolCallID;
 }
 
-export type Revision = number;
-
 export interface Run {
-    "id": RunID;
-    "sessionID": SessionID;
-    "parentRunID"?: RunID;
-    "rootRunID"?: RunID;
-    "revision": Revision;
-    "state": RunState;
+    "id": basesession$0.TurnID;
+    "sessionID": basesession$0.SessionID;
+    "parentRunID"?: basesession$0.TurnID;
+    "rootRunID"?: basesession$0.TurnID;
+    "revision": basesession$0.Revision;
+    "state": basesession$0.TurnState;
     "createdAt": string;
     "updatedAt": string;
-    "driver": DriverState;
+    "driver": basesession$0.DriverState;
     "configuration": SessionConfiguration;
-    "skillSession": SkillSessionState;
+    "skillSession": basesession$0.SkillSessionState;
     "controls": AutomationControls;
-    "limits": RunLimits;
-    "usage": RunUsage;
+    "limits": basesession$0.TurnLimits;
+    "usage": basesession$0.TurnUsage;
     "continuation": ContinuationInput;
     "modelOperations"?: ModelOperation[] | null;
     "toolCalls"?: ToolCall[] | null;
     "waitingRequests"?: WaitingRequest[] | null;
     "apps"?: AppInstance[] | null;
-    "requestedCallIDs"?: ToolCallID[] | null;
+    "requestedCallIDs"?: basesession$0.ToolCallID[] | null;
     "continuationRequested"?: boolean;
-    "activeModelOperationID"?: OperationID;
-    "outcome"?: RunOutcome | null;
+    "activeModelOperationID"?: basesession$0.ModelOperationID;
+    "outcome"?: basesession$0.TurnOutcome | null;
     "eventSequence": number;
 }
 
-export type RunID = string;
-
-export interface RunLimits {
-    "maxModelOperations"?: number;
-    "maxToolAttempts"?: number;
-}
-
-export interface RunOutcome {
-    "kind": RunOutcomeKind;
-    "code"?: string;
-    "message"?: string;
-}
-
-export enum RunOutcomeKind {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    RunOutcomeCompleted = "completed",
-    RunOutcomeFailed = "failed",
-    RunOutcomeCancelled = "cancelled",
-};
-
 export interface RunSnapshot {
-    "sessionID": SessionID;
-    "sessionRevision": Revision;
+    "sessionID": basesession$0.SessionID;
+    "sessionRevision": basesession$0.Revision;
     "run": Run;
 }
 
-export enum RunState {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    RunStateQueued = "queued",
-    RunStateRunning = "running",
-    RunStateWaiting = "waiting",
-    RunStatePaused = "paused",
-    RunStateCancelling = "cancelling",
-    RunStateCompleted = "completed",
-    RunStateFailed = "failed",
-    RunStateCancelled = "cancelled",
-};
-
-export interface RunUsage {
-    "modelOperations": number;
-    "toolAttempts": number;
-}
-
 export interface Session {
-    "id": SessionID;
-    "revision": Revision;
+    "id": basesession$0.SessionID;
+    "revision": basesession$0.Revision;
     "title"?: string;
     "createdAt": string;
     "updatedAt": string;
     "configuration": SessionConfiguration;
     "transcript"?: TranscriptMessage[] | null;
-    "runIDs"?: RunID[] | null;
+    "runIDs"?: basesession$0.TurnID[] | null;
     "eventSequence": number;
 }
 
@@ -793,18 +585,16 @@ export interface SessionConfiguration {
     "skills"?: ArtifactOverride[] | null;
     "activeSkills"?: ActiveSkillOverride[] | null;
     "mcp"?: MCPServerOverride[] | null;
-    "history"?: HistorySelection;
+    "history"?: basesession$0.HistorySelection;
     "metadata"?: json$0.RawMessage;
 }
 
-export type SessionID = string;
-
 export interface SessionListItem {
-    "id": SessionID;
-    "revision": Revision;
+    "id": basesession$0.SessionID;
+    "revision": basesession$0.Revision;
     "title"?: string;
     "updatedAt": string;
-    "activeRuns"?: RunID[] | null;
+    "activeRuns"?: basesession$0.TurnID[] | null;
 }
 
 export interface SessionSnapshot {
@@ -815,12 +605,12 @@ export interface SessionSnapshot {
 
 export interface SetAutomationHoldCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
-    "runID": RunID;
+    "sessionID": basesession$0.SessionID;
+    "runID": basesession$0.TurnID;
     "tools": boolean;
     "continuation": boolean;
     "enabled": boolean;
-    "scope"?: AutomationHoldScope;
+    "scope"?: basesession$0.AutomationHoldScope;
 }
 
 /**
@@ -833,87 +623,39 @@ export interface SkillResolutionState {
     "sessionAvailable": boolean;
 }
 
-export interface SkillSessionState {
-    "id"?: string;
-    "generation": Revision;
-    "establishedGeneration"?: Revision;
-    "enabled"?: ArtifactReference[] | null;
-    "active"?: ArtifactReference[] | null;
-}
-
 export interface SkipCallCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
-    "runID": RunID;
-    "callID": ToolCallID;
+    "sessionID": basesession$0.SessionID;
+    "runID": basesession$0.TurnID;
+    "callID": basesession$0.ToolCallID;
 }
 
 export interface StageAppContextCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
-    "runID": RunID;
-    "appInstanceID": AppInstanceID;
-    "viewID": AppViewID;
+    "sessionID": basesession$0.SessionID;
+    "runID": basesession$0.TurnID;
+    "appInstanceID": basesession$0.AppInstanceID;
+    "viewID": basesession$0.AppViewID;
     "update": AppContextUpdate;
 }
 
 export interface StartRunCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
-    "runID"?: RunID;
+    "sessionID": basesession$0.SessionID;
+    "runID"?: basesession$0.TurnID;
     "input": UserInput;
     "configuration"?: SessionConfiguration | null;
-    "limits"?: RunLimits | null;
+    "limits"?: basesession$0.TurnLimits | null;
 }
-
-export interface ToolAttempt {
-    "id": ToolAttemptID;
-    "callID": ToolCallID;
-    "state": ToolAttemptState;
-    "automatic": boolean;
-    "startedAt"?: string;
-    "finishedAt"?: string;
-    "error"?: string;
-    "uncertain"?: boolean;
-}
-
-export type ToolAttemptID = string;
-
-export enum ToolAttemptState {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    ToolAttemptStateQueued = "queued",
-    ToolAttemptStateRunning = "running",
-    ToolAttemptStateCompleted = "completed",
-    ToolAttemptStateFailed = "failed",
-    ToolAttemptStateCancelled = "cancelled",
-    ToolAttemptStateUncertain = "uncertain",
-};
 
 export interface ToolBinding {
-    "kind": ToolBindingKind;
+    "kind": basesession$0.ToolBindingKind;
     "data"?: json$0.RawMessage;
 }
 
-export enum ToolBindingKind {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    ToolBindingKindGo = "go",
-    ToolBindingKindMCP = "mcp",
-    ToolBindingKindSkill = "skill",
-    ToolBindingKindProvider = "provider",
-    ToolBindingKindUnresolved = "unresolved",
-};
-
 export interface ToolCall {
-    "id": ToolCallID;
-    "originOperationID": OperationID;
+    "id": basesession$0.ToolCallID;
+    "originOperationID": basesession$0.ModelOperationID;
     "providerCallID"?: string;
     "name": string;
     "choiceID"?: string;
@@ -925,86 +667,40 @@ export interface ToolCall {
     "required": boolean;
     "providerManaged"?: boolean;
     "automatic"?: boolean;
-    "source"?: ToolCallSource;
-    "appInstanceID"?: AppInstanceID;
-    "state": ToolCallState;
-    "attempts"?: ToolAttempt[] | null;
+    "source"?: basesession$0.ToolCallSource;
+    "appInstanceID"?: basesession$0.AppInstanceID;
+    "state": basesession$0.ToolCallState;
+    "attempts"?: basesession$0.ToolAttempt[] | null;
     "results"?: ToolResult[] | null;
-    "selectedResultID"?: ToolResultID;
-    "waitID"?: WaitID;
+    "selectedResultID"?: basesession$0.ToolResultID;
+    "waitID"?: basesession$0.WaitID;
     "lastFailure"?: string;
-    "consumedByOperationID"?: OperationID;
+    "consumedByOperationID"?: basesession$0.ModelOperationID;
 }
-
-export type ToolCallID = string;
-
-export enum ToolCallSource {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    ToolCallSourceModel = "model",
-    ToolCallSourceApp = "app",
-};
-
-export enum ToolCallState {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    ToolCallStateProposed = "proposed",
-    ToolCallStatePending = "pending",
-    ToolCallStateEvaluationQueued = "evaluationQueued",
-    ToolCallStateEvaluating = "evaluating",
-    ToolCallStateReady = "ready",
-    ToolCallStateExecutionQueued = "executionQueued",
-    ToolCallStateWaiting = "waiting",
-    ToolCallStateRunning = "running",
-    ToolCallStateResolved = "resolved",
-    ToolCallStateFailed = "failed",
-    ToolCallStateCancelled = "cancelled",
-    ToolCallStateObserved = "observed",
-};
 
 export interface ToolOverride {
     "key": string;
-    "mode": CollectionOverrideMode;
+    "mode": basesession$0.CollectionOverrideMode;
     "value"?: ToolSelectionIntent | null;
 }
 
 export interface ToolResult {
-    "id": ToolResultID;
-    "attemptID"?: ToolAttemptID;
-    "callID": ToolCallID;
+    "id": basesession$0.ToolResultID;
+    "attemptID"?: basesession$0.ToolAttemptID;
+    "callID": basesession$0.ToolCallID;
     "providerCallID"?: string;
     "name": string;
     "choiceID"?: string;
     "type"?: spec$0.ToolType;
-    "kind": ToolResultKind;
+    "kind": basesession$0.ToolResultKind;
     "text"?: string;
     "contents"?: spec$0.ToolOutputItemUnion[] | null;
     "structured"?: json$0.RawMessage;
     "app"?: json$0.RawMessage;
     "error"?: string;
-    "appInstanceID"?: AppInstanceID;
+    "appInstanceID"?: basesession$0.AppInstanceID;
     "createdAt": string;
 }
-
-export type ToolResultID = string;
-
-export enum ToolResultKind {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    ToolResultKindSuccess = "success",
-    ToolResultKindError = "error",
-    ToolResultKindSkipped = "skipped",
-    ToolResultKindUncertain = "uncertain",
-};
 
 export interface ToolSelectionIntent {
     "key"?: string;
@@ -1016,10 +712,10 @@ export interface ToolSelectionIntent {
 export interface TranscriptMessage {
     "id": string;
     "createdAt": string;
-    "role": MessageRole;
+    "role": basesession$0.MessageRole;
     "status"?: string;
     "text"?: string;
-    "attachments"?: AttachmentReference[] | null;
+    "attachments"?: attachment$0.AttachmentReference[] | null;
     "attachmentsHydrated"?: boolean;
     "protocolInputs"?: json$0.RawMessage[] | null;
     "protocolOutputs"?: json$0.RawMessage[] | null;
@@ -1033,29 +729,29 @@ export interface TranscriptMessage {
      * payload, so durable replay can reconstruct the same conversation shape.
      */
     "injectedContext"?: string[] | null;
-    "operationID"?: OperationID;
-    "error"?: OperationError | null;
+    "operationID"?: basesession$0.ModelOperationID;
+    "error"?: basesession$0.OperationError | null;
     "metadata"?: json$0.RawMessage;
     "runtimeMetadata"?: json$0.RawMessage;
 }
 
 export interface UpdateContinuationInputCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
-    "runID": RunID;
-    "expectedInputRevision"?: Revision | null;
+    "sessionID": basesession$0.SessionID;
+    "runID": basesession$0.TurnID;
+    "expectedInputRevision"?: basesession$0.Revision | null;
     "input": ContinuationInput;
 }
 
 export interface UpdateSessionConfigurationCommand {
     "meta": CommandMeta;
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "configuration": SessionConfiguration;
 }
 
 export interface UserInput {
     "text"?: string;
-    "attachments"?: AttachmentReference[] | null;
+    "attachments"?: attachment$0.AttachmentReference[] | null;
     "mcpAppContext"?: AppContextUpdate[] | null;
     "metadata"?: json$0.RawMessage;
 }
@@ -1067,77 +763,25 @@ export interface UserInput {
  * same authoritative runtime path.
  */
 export interface UserMessageSkillTemplatePreparationRequest {
-    "sessionID": SessionID;
+    "sessionID": basesession$0.SessionID;
     "skill": ArtifactSelection;
     "arguments": { [_ in string]?: string } | null;
 }
 
 export interface UserMessageSkillTemplateResult {
-    "skill": ArtifactReference;
+    "skill": basesession$0.ArtifactReference;
     "text": string;
 }
 
-export type WaitID = string;
-
-export enum WaitKind {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    WaitKindApproval = "approval",
-    WaitKindManualToolExecution = "manualToolExecution",
-    WaitKindUserInput = "userInput",
-    WaitKindConfiguration = "configuration",
-    WaitKindAuthentication = "authentication",
-    WaitKindContinuationReview = "continuationReview",
-    WaitKindRecovery = "recovery",
-};
-
-/**
- * WaitResolution is a Session-owned, generic human-intervention decision.
- * 
- * Concrete adapters translate these values to provider or policy-specific
- * decisions. The Session core never accepts external approval-token or
- * MCP-resolution strings directly.
- */
-export enum WaitResolution {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    WaitResolutionApproveOnce = "approveOnce",
-    WaitResolutionApproveAlways = "approveAlways",
-    WaitResolutionDenyOnce = "denyOnce",
-    WaitResolutionDenyAlways = "denyAlways",
-    WaitResolutionContinue = "continue",
-    WaitResolutionCancel = "cancel",
-};
-
-export enum WaitStatus {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    WaitStatusPending = "pending",
-    WaitStatusResolving = "resolving",
-    WaitStatusResolved = "resolved",
-    WaitStatusExpired = "expired",
-    WaitStatusCancelled = "cancelled",
-    WaitStatusInvalid = "invalid",
-};
-
 export interface WaitingRequest {
-    "id": WaitID;
-    "kind": WaitKind;
-    "status": WaitStatus;
-    "operationID"?: OperationID;
-    "toolCallID"?: ToolCallID;
+    "id": basesession$0.WaitID;
+    "kind": basesession$0.WaitKind;
+    "status": basesession$0.WaitStatus;
+    "operationID"?: basesession$0.ModelOperationID;
+    "toolCallID"?: basesession$0.ToolCallID;
     "summary"?: json$0.RawMessage;
     "inputSchema"?: json$0.RawMessage;
-    "allowedResolutions"?: WaitResolution[] | null;
+    "allowedResolutions"?: basesession$0.WaitResolution[] | null;
     "createdAt": string;
     "updatedAt": string;
     "expiresAt"?: string | null;

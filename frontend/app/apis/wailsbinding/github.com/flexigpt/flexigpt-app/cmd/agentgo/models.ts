@@ -9,13 +9,16 @@ import * as document$0 from "../../../agentskills-go/document/models.js";
 import * as spec$0 from "../../../agentskills-go/runtime/spec/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as basesession$0 from "../../internal/agentruntime-go/basesession/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as auth$0 from "../../internal/agentruntime-go/mcp/auth/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as server$0 from "../../internal/agentruntime-go/mcp/server/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as sessionv3$0 from "../../internal/agentruntime-go/sessionv3/models.js";
+import * as workflowsession$0 from "../../internal/agentruntime-go/workflowsession/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as model$0 from "../../internal/artifactory-go/store/artifact/model/models.js";
@@ -89,15 +92,15 @@ export interface MCPSettingsView {
  * Workflow command service. Runtime v3 receives only a prepared ProgramSnapshot.
  */
 export interface WorkflowStartCommand {
-    "meta": sessionv3$0.CommandMeta;
-    "sessionID": sessionv3$0.SessionID;
-    "executionID"?: sessionv3$0.ExecutionID;
-    "workflow": sessionv3$0.ArtifactSelection;
+    "meta": workflowsession$0.CommandMeta;
+    "sessionID": basesession$0.SessionID;
+    "executionID"?: workflowsession$0.ExecutionID;
+    "workflow": basesession$0.ArtifactSelection;
     "input": jsonutil$0.CanonicalValue;
 }
 
 export interface WorkflowTriggerRegistrationCommand {
-    "meta": sessionv3$0.CommandMeta;
-    "sessionID": sessionv3$0.SessionID;
-    "workflow": sessionv3$0.ArtifactSelection;
+    "meta": workflowsession$0.CommandMeta;
+    "sessionID": basesession$0.SessionID;
+    "workflow": basesession$0.ArtifactSelection;
 }

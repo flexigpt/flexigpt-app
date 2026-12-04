@@ -3,23 +3,26 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as basesession$0 from "../agentruntime-go/basesession/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as session$0 from "../agentruntime-go/session/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as sessionv3$0 from "../agentruntime-go/sessionv3/models.js";
+import * as workflowsession$0 from "../agentruntime-go/workflowsession/models.js";
 
 export interface ExecutionListItem {
-    "id": sessionv3$0.ExecutionID;
-    "revision": sessionv3$0.Revision;
-    "state": sessionv3$0.ExecutionState;
+    "id": workflowsession$0.ExecutionID;
+    "revision": basesession$0.Revision;
+    "state": workflowsession$0.ExecutionState;
     "createdAt": string;
     "updatedAt": string;
-    "outcome"?: sessionv3$0.ExecutionOutcome | null;
+    "outcome"?: workflowsession$0.ExecutionOutcome | null;
     "waitCount": number;
 }
 
 export interface ListExecutionsRequest {
-    "sessionID": sessionv3$0.SessionID;
+    "sessionID": basesession$0.SessionID;
     "activeOnly"?: boolean;
     "limit"?: number;
 }
@@ -41,17 +44,18 @@ export interface SearchSessionsRequest {
  * Artifact Store handles, or frontend state.
  */
 export interface SemanticSessionExport {
-    "session": sessionv3$0.Session;
+    "base": basesession$0.Session;
+    "workflow"?: workflowsession$0.State | null;
 }
 
 export interface SessionListItem {
-    "id": sessionv3$0.SessionID;
-    "revision": sessionv3$0.Revision;
+    "id": basesession$0.SessionID;
+    "revision": basesession$0.Revision;
     "title"?: string;
     "createdAt": string;
     "updatedAt": string;
     "executionCount": number;
-    "activeExecutionIDs"?: sessionv3$0.ExecutionID[] | null;
+    "activeExecutionIDs"?: workflowsession$0.ExecutionID[] | null;
     "turnCount"?: number;
     "activeTurnIDs"?: string[] | null;
 }
@@ -63,17 +67,17 @@ export interface SessionPage {
 
 export interface V2ConversationProjection {
     "schemaVersion": V2SchemaVersion;
-    "sessionID": session$0.SessionID;
-    "sessionRevision": session$0.Revision;
+    "sessionID": basesession$0.SessionID;
+    "sessionRevision": basesession$0.Revision;
     "title"?: string;
     "createdAt": string;
     "modifiedAt": string;
     "messages": session$0.TranscriptMessage[] | null;
-    "associatedRunIDs"?: session$0.RunID[] | null;
+    "associatedRunIDs"?: basesession$0.TurnID[] | null;
 }
 
 export interface V2ListSessionRunsRequest {
-    "sessionID": session$0.SessionID;
+    "sessionID": basesession$0.SessionID;
     "activeOnly"?: boolean;
     "limit"?: number;
 }
@@ -84,13 +88,13 @@ export interface V2ListSessionsRequest {
 }
 
 export interface V2RunListItem {
-    "id": session$0.RunID;
-    "revision": session$0.Revision;
-    "state": session$0.RunState;
+    "id": basesession$0.TurnID;
+    "revision": basesession$0.Revision;
+    "state": basesession$0.TurnState;
     "createdAt": string;
     "updatedAt": string;
     "pendingWaitCount": number;
-    "outcome"?: session$0.RunOutcome | null;
+    "outcome"?: basesession$0.TurnOutcome | null;
 }
 
 export enum V2SchemaVersion {
@@ -109,13 +113,13 @@ export interface V2SearchSessionsRequest {
 }
 
 export interface V2SessionListItem {
-    "id": session$0.SessionID;
-    "revision": session$0.Revision;
+    "id": basesession$0.SessionID;
+    "revision": basesession$0.Revision;
     "title"?: string;
     "createdAt": string;
     "modifiedAt": string;
     "runCount": number;
-    "activeRunIDs"?: session$0.RunID[] | null;
+    "activeRunIDs"?: basesession$0.TurnID[] | null;
 }
 
 export interface V2SessionPage {
