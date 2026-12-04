@@ -56,23 +56,6 @@ function rawJSONText(value: unknown): string | undefined {
 	return encoded === undefined ? undefined : encoded;
 }
 
-function directCapabilityTarget(
-	selection: NonNullable<SessionToolOverride['value']>['capability']['direct']
-): CapabilityTarget | undefined {
-	if (!selection) {
-		return undefined;
-	}
-
-	return {
-		form: CapabilityTargetForm.Direct,
-		type: selection.type,
-		name: selection.name,
-		provenance: CapabilityTargetProvenance.DirectCapability,
-		providerIdentity: selection.providerIdentity,
-		providerLocalID: selection.providerLocalID,
-	};
-}
-
 export function effectiveArtifactSelections(
 	overrides: SessionArtifactOverride[] | undefined
 ): SessionArtifactSelection[] {
@@ -200,15 +183,13 @@ export async function hydrateSessionToolOverrides(
 			continue;
 		}
 
+		const artifact = value.capability?.artifact;
+		if (!artifact) {
+			continue;
+		}
+
 		try {
-			const target = value.capability.artifact
-				? await toolManagementAPI.mapToolTarget(artifactRef(value.capability.artifact))
-				: directCapabilityTarget(value.capability.direct);
-
-			if (!target) {
-				throw new Error('The saved Tool capability has no usable target.');
-			}
-
+			const target = await toolManagementAPI.mapToolTarget(artifactRef(artifact));
 			const resolved = await toolManagementAPI.resolveToolTarget(target);
 			const choice = toolStoreChoiceFromSelection(
 				{
@@ -234,27 +215,23 @@ export async function hydrateSessionToolOverrides(
 					: {}),
 			});
 		} catch (error) {
-			const target = value.capability.artifact
-				? ({
-						form: CapabilityTargetForm.Artifact,
-						type: 'tool',
-						name: value.key || value.capability.artifact.artifactID,
-						provenance: CapabilityTargetProvenance.CurrentRoot,
-						artifact: artifactRef(value.capability.artifact),
-					} satisfies CapabilityTarget)
-				: directCapabilityTarget(value.capability.direct);
+			const target: CapabilityTarget = {
+				form: CapabilityTargetForm.Artifact,
+				type: 'tool',
+				name: value.key || artifact.artifactID,
+				provenance: CapabilityTargetProvenance.CurrentRoot,
+				artifact: artifactRef(artifact),
+			};
 
-			if (target) {
-				issues.push({
-					selection: {
-						choiceID: commandChoiceID(),
-						target,
-						autoExecute: value.autoExecute ?? false,
-						userArgSchemaInstance: rawJSONText(value.userArguments),
-					},
-					message: error instanceof Error ? error.message : 'Saved Tool selection could not be restored.',
-				});
-			}
+			issues.push({
+				selection: {
+					choiceID: commandChoiceID(),
+					target,
+					autoExecute: value.autoExecute ?? false,
+					userArgSchemaInstance: rawJSONText(value.userArguments),
+				},
+				message: error instanceof Error ? error.message : 'Saved Tool selection could not be restored.',
+			});
 		}
 	}
 

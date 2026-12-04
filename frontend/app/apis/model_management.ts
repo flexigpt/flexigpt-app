@@ -22,7 +22,7 @@ import type {
 	SaveProviderSettingsRequest,
 	UIModelOption,
 } from '@/spec/model';
-import { ArtifactState, CapabilityTargetForm } from '@/spec/artifact';
+import { ArtifactState } from '@/spec/artifact';
 import { DefaultModelParams } from '@/spec/inference';
 import { ModelLookupScope } from '@/spec/model';
 import { getProviderSDKType } from '@/spec/provider_sdk';
@@ -526,14 +526,11 @@ export class ModelManagementAPI {
 		if (target.type !== 'model') {
 			throw new Error(`Target ${target.name} is not a model target.`);
 		}
-		if (target.form !== CapabilityTargetForm.Artifact || !target.artifact) {
-			throw new Error(`Model target "${target.name}" is runtime-direct and cannot be opened by Model management.`);
-		}
 
 		const snapshot = await this.loadSnapshot();
 		const model = snapshot.models.find(
 			value =>
-				value.list.ref.rootID === target.artifact?.rootID && value.list.ref.artifactID === target.artifact?.artifactID
+				value.list.ref.rootID === target.artifact.rootID && value.list.ref.artifactID === target.artifact.artifactID
 		);
 
 		if (!model) {

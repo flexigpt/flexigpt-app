@@ -45,7 +45,7 @@ import type {
 	StoreSkillListItem,
 } from '@/spec/skill';
 import type { ResolvedToolView } from '@/spec/tool';
-import { artifactRefKey, ArtifactState, CapabilityResolutionStatus, CapabilityTargetForm } from '@/spec/artifact';
+import { artifactRefKey, ArtifactState, CapabilityResolutionStatus } from '@/spec/artifact';
 import { SkillInsert } from '@/spec/skill';
 
 import { mapWithConcurrency, throwIfAborted } from '@/lib/async_utils';
@@ -264,15 +264,12 @@ export class SkillManagementAPI {
 
 		for (const { plugin, plan } of pluginPlans) {
 			for (const occurrence of plan?.occurrences ?? []) {
-				if (
-					occurrence.type !== 'skill' ||
-					occurrence.target?.form !== CapabilityTargetForm.Artifact ||
-					!occurrence.target.artifact
-				) {
+				const target = occurrence.target;
+				if (occurrence.type !== 'skill' || !target?.artifact) {
 					continue;
 				}
 
-				const skillRef = occurrence.target.artifact;
+				const skillRef = target.artifact;
 				const key = skillArtifactKey(skillRef);
 				const existingSources = sourcePluginsBySkillKey.get(key) ?? [];
 
@@ -454,11 +451,7 @@ export class SkillManagementAPI {
 		const selected = new Set<string>();
 		const diagnostics: string[] = [];
 		for (const occurrence of plan.occurrences) {
-			if (
-				occurrence.type === 'skill' &&
-				occurrence.target?.form === CapabilityTargetForm.Artifact &&
-				occurrence.target.artifact
-			) {
+			if (occurrence.type === 'skill' && occurrence.target?.artifact) {
 				selected.add(skillArtifactKey(occurrence.target.artifact));
 			}
 			if (occurrence.status !== CapabilityResolutionStatus.Available) {

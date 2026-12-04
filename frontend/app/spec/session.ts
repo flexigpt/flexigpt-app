@@ -59,16 +59,8 @@ import type {
 import type { ToolOutputUnion, ToolSelection, ToolSelectionIssue, ToolStoreChoice } from '@/spec/tool';
 import type { WorkspaceConversationSelection, WorkspaceConversationUsage } from '@/spec/workspace';
 
-interface SessionDirectCapabilitySelection {
-	providerIdentity: string;
-	providerLocalID: string;
-	name: string;
-	type: string;
-}
-
 interface SessionCapabilitySelection {
-	artifact?: SessionArtifactSelection;
-	direct?: SessionDirectCapabilitySelection;
+	artifact: SessionArtifactSelection;
 }
 
 export interface SessionArtifactOverride {

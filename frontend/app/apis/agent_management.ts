@@ -26,7 +26,7 @@ import type {
 } from '@/spec/plugin';
 import type { ToolStoreChoiceType } from '@/spec/tool';
 import { AgentSkillUseMode, isAgentSkillUseAsInstructions } from '@/spec/agent';
-import { artifactRefKey, ArtifactState, CapabilityResolutionStatus, CapabilityTargetForm } from '@/spec/artifact';
+import { artifactRefKey, ArtifactState, CapabilityResolutionStatus } from '@/spec/artifact';
 import { TextInsert } from '@/spec/text';
 import { ToolImplType, ToolStoreChoiceType as ToolStoreChoiceTypeValue } from '@/spec/tool';
 
@@ -118,11 +118,7 @@ function comparePlugins(left: PluginListItem, right: PluginListItem): number {
 function capabilityTargetArtifactRef(
 	target: PluginDirectMembership['members'][number]['target']
 ): ArtifactRef | undefined {
-	if (target?.form !== CapabilityTargetForm.Artifact) {
-		return undefined;
-	}
-
-	return target.artifact;
+	return target?.artifact;
 }
 
 export function agentArtifactRef(agent: AgentView): ArtifactRef {
@@ -426,10 +422,13 @@ export class AgentManagementAPI {
 			}
 
 			const target = occurrence.target;
+			if (!target?.artifact) {
+				continue;
+			}
 
 			switch (occurrence.type) {
 				case 'model':
-					if (target.form === CapabilityTargetForm.Artifact && target.artifact && !modelRef) {
+					if (!modelRef) {
 						modelRef = target.artifact;
 						includeModelSystemPrompt = occurrence.includeSystemPrompt;
 					}
@@ -466,9 +465,6 @@ export class AgentManagementAPI {
 					break;
 
 				case 'skill':
-					if (target.form !== CapabilityTargetForm.Artifact || !target.artifact) {
-						break;
-					}
 					enabledSkillRefs.push(target.artifact);
 					if (occurrence.skillUseMode === AgentSkillUseMode.Active) {
 						activeSkillRefs.push(target.artifact);
@@ -479,9 +475,6 @@ export class AgentManagementAPI {
 					break;
 
 				case 'text':
-					if (target.form !== CapabilityTargetForm.Artifact || !target.artifact) {
-						break;
-					}
 					textArtifacts.push(target.artifact);
 					if (!this.texts) {
 						addIssue(
@@ -529,9 +522,7 @@ export class AgentManagementAPI {
 					break;
 
 				case 'mcp':
-					if (target.form === CapabilityTargetForm.Artifact && target.artifact) {
-						mcpCandidates.push(target.artifact);
-					}
+					mcpCandidates.push(target.artifact);
 					addIssue(
 						occurrence,
 						'information',

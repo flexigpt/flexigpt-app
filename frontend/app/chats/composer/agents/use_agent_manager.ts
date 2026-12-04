@@ -5,7 +5,7 @@ import type { AgentCapabilityOccurrence, AgentResolution } from '@/spec/agent';
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
 import type { UIModelOption } from '@/spec/model';
 import type { SessionActiveSkillOverride, SessionConfiguration } from '@/spec/session';
-import { artifactRefKey, CapabilityResolutionStatus, CapabilityTargetForm } from '@/spec/artifact';
+import { artifactRefKey, CapabilityResolutionStatus } from '@/spec/artifact';
 import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_base';
 
 import { getErrorMessage } from '@/lib/error_utils';
@@ -116,58 +116,46 @@ function capabilityTargetKey(target: CapabilityTarget): string {
 function cloneCapabilityTarget(target: CapabilityTarget): CapabilityTarget {
 	return {
 		...target,
-		...(target.artifact
-			? {
-					artifact: {
-						rootID: target.artifact.rootID,
-						artifactID: target.artifact.artifactID,
-					},
-				}
-			: {}),
+		artifact: {
+			rootID: target.artifact.rootID,
+			artifactID: target.artifact.artifactID,
+		},
 	};
 }
 
 function capabilityExclusionForOccurrence(occurrence: AgentCapabilityOccurrence): AgentCapabilityExclusion | undefined {
-	if (occurrence.status !== CapabilityResolutionStatus.Available || !occurrence.target) {
+	const target = occurrence.target;
+	if (occurrence.status !== CapabilityResolutionStatus.Available || !target?.artifact) {
 		return undefined;
 	}
 
 	switch (occurrence.type) {
 		case 'text':
-			if (occurrence.target.form !== CapabilityTargetForm.Artifact) {
-				return undefined;
-			}
 			return {
-				key: capabilityTargetKey(occurrence.target),
+				key: capabilityTargetKey(target),
 				kind: 'instruction',
-				target: cloneCapabilityTarget(occurrence.target),
+				target: cloneCapabilityTarget(target),
 			};
 
 		case 'tool':
 			return {
-				key: capabilityTargetKey(occurrence.target),
+				key: capabilityTargetKey(target),
 				kind: 'tool',
-				target: cloneCapabilityTarget(occurrence.target),
+				target: cloneCapabilityTarget(target),
 			};
 
 		case 'skill':
-			if (occurrence.target.form !== CapabilityTargetForm.Artifact) {
-				return undefined;
-			}
 			return {
-				key: capabilityTargetKey(occurrence.target),
+				key: capabilityTargetKey(target),
 				kind: 'skill',
-				target: cloneCapabilityTarget(occurrence.target),
+				target: cloneCapabilityTarget(target),
 			};
 
 		case 'mcp':
-			if (occurrence.target.form !== CapabilityTargetForm.Artifact) {
-				return undefined;
-			}
 			return {
-				key: capabilityTargetKey(occurrence.target),
+				key: capabilityTargetKey(target),
 				kind: 'mcp',
-				target: cloneCapabilityTarget(occurrence.target),
+				target: cloneCapabilityTarget(target),
 			};
 
 		default:
@@ -177,13 +165,9 @@ function capabilityExclusionForOccurrence(occurrence: AgentCapabilityOccurrence)
 
 function resolvedAgentModelRef(resolution: AgentResolution | null): ArtifactRef | undefined {
 	for (const occurrence of resolution?.capabilities.occurrences ?? []) {
-		if (
-			occurrence.type === 'model' &&
-			occurrence.status === CapabilityResolutionStatus.Available &&
-			occurrence.target?.form === CapabilityTargetForm.Artifact &&
-			occurrence.target.artifact
-		) {
-			return occurrence.target.artifact;
+		const target = occurrence.target;
+		if (occurrence.type === 'model' && occurrence.status === CapabilityResolutionStatus.Available && target?.artifact) {
+			return target.artifact;
 		}
 	}
 
@@ -902,11 +886,7 @@ export function useAgentManager(context: AgentComposerContext, options: AgentMan
 			}
 
 			const wasExcluded = excludedCapabilityKeys.includes(exclusion.key);
-			if (
-				exclusion.kind === 'skill' &&
-				exclusion.target.form === CapabilityTargetForm.Artifact &&
-				exclusion.target.artifact
-			) {
+			if (exclusion.kind === 'skill') {
 				agentInstructionSourceSelectionRef.current?.(occurrence.path, wasExcluded);
 			}
 			if (exclusion.kind === 'instruction') {
@@ -953,12 +933,7 @@ export function useAgentManager(context: AgentComposerContext, options: AgentMan
 
 				exclusionKeys.add(exclusion.key);
 
-				if (
-					exclusion.kind === 'instruction' ||
-					(exclusion.kind === 'skill' &&
-						exclusion.target.form === CapabilityTargetForm.Artifact &&
-						exclusion.target.artifact)
-				) {
+				if (exclusion.kind === 'instruction' || exclusion.kind === 'skill') {
 					agentInstructionSourceSelectionRef.current?.(occurrence.path, false);
 				}
 			}

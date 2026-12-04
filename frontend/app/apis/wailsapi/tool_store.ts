@@ -97,25 +97,16 @@ function capabilityTargetToWails(target: CapabilityTarget): WailsCapabilityTarge
 		provenance,
 	};
 
-	if (target.form === CapabilityTargetForm.Artifact) {
-		if (!target.artifact) {
-			throw new Error('Artifact capability targets require an Artifact reference.');
-		}
-
-		return {
-			...base,
-			artifact: {
-				rootID: target.artifact.rootID,
-				artifactID: target.artifact.artifactID,
-			},
-		};
+	if (!target.artifact) {
+		throw new Error('Artifact capability targets require an Artifact reference.');
 	}
 
 	return {
 		...base,
-		providerIdentity: requireNonBlankString(target.providerIdentity, `${operation}.providerIdentity`),
-		providerLocalID: requireNonBlankString(target.providerLocalID, `${operation}.providerLocalID`),
-		...(target.evidence === undefined ? {} : { evidence: target.evidence }),
+		artifact: {
+			rootID: target.artifact.rootID,
+			artifactID: target.artifact.artifactID,
+		},
 	};
 }
 

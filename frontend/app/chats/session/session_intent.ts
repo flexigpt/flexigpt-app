@@ -1,4 +1,4 @@
-import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
+import type { ArtifactRef } from '@/spec/artifact';
 import type { Attachment } from '@/spec/attachment';
 import type { UIModelOption } from '@/spec/model';
 import type {
@@ -13,7 +13,7 @@ import type {
 import type { SessionArtifactSelection } from '@/spec/session_base';
 import type { MCPServerOverride, MCPServerSelection } from '@/spec/session_mcp';
 import type { WorkspaceConversationResourceSelectionRef, WorkspaceRuntimePlan } from '@/spec/workspace';
-import { artifactRefKey, CapabilityTargetForm } from '@/spec/artifact';
+import { artifactRefKey } from '@/spec/artifact';
 import { AttachmentKind } from '@/spec/attachment';
 import { emptySessionConfiguration, SessionModelDefaultField } from '@/spec/session';
 import {
@@ -168,20 +168,16 @@ function mergeToolOverrideValue(
 	previous: NonNullable<SessionToolOverride['value']> | undefined,
 	next: NonNullable<SessionToolOverride['value']>
 ): NonNullable<SessionToolOverride['value']> {
-	const previousArtifact = previous?.capability.artifact;
-	const nextArtifact = next.capability.artifact;
-
 	return {
 		...cloneConfigurationValue(next),
 		capability: {
-			...cloneConfigurationValue(next.capability),
-			...(nextArtifact
-				? {
-						artifact: preserveArtifactSelectionPins(previousArtifact, nextArtifact),
-					}
-				: {}),
+			artifact: preserveArtifactSelectionPins(previous?.capability.artifact, next.capability.artifact),
 		},
 	};
+}
+
+function hasArtifactToolOverride(override: SessionToolOverride): boolean {
+	return !override.value || Boolean(override.value.capability?.artifact);
 }
 
 function preserveExpectedDigest<T extends { expectedDigest?: string }>(previous: T | undefined, next: T): T {
@@ -354,10 +350,11 @@ function mergeSessionConfiguration(
 	const unresolvedToolKeys = new Set(
 		(payload.unresolvedToolSelections ?? []).map(issue => sessionCapabilityKey(issue.selection.target))
 	);
+	const baselineTools = baseline.tools?.filter(hasArtifactToolOverride);
 	const generatedTools = [...(generated.tools ?? [])];
 	const generatedToolKeys = new Set(generatedTools.map(override => override.key));
 
-	for (const previous of baseline.tools ?? []) {
+	for (const previous of baselineTools ?? []) {
 		if (previous.value && unresolvedToolKeys.has(previous.key) && !generatedToolKeys.has(previous.key)) {
 			generatedTools.push(cloneConfigurationValue(previous));
 		}
@@ -381,7 +378,7 @@ function mergeSessionConfiguration(
 				: cloneConfigurationValue(baseline.model),
 		modelOverrides: cloneConfigurationValue(generated.modelOverrides),
 		instructions: mergeInstructionOverrides(baseline.instructions, generated.instructions, releasedRemoveKeys),
-		tools: mergeCollectionOverrides(baseline.tools, generatedTools, mergeToolOverrideValue, releasedRemoveKeys),
+		tools: mergeCollectionOverrides(baselineTools, generatedTools, mergeToolOverrideValue, releasedRemoveKeys),
 		skills: mergeCollectionOverrides<SessionArtifactSelection, SessionArtifactOverride>(
 			baseline.skills,
 			generated.skills,
@@ -417,34 +414,6 @@ function nonSessionSkillRemovalOverrides(keys: ReadonlySet<string>): SessionArti
 		mode: SessionCollectionOverrideMode.Remove,
 	}));
 }
-
-function sessionCapabilitySelection(target: CapabilityTarget) {
-	if (target.form === CapabilityTargetForm.Artifact && target.artifact) {
-		return {
-			artifact: artifactSelection(target.artifact),
-		};
-	}
-
-	if (
-		target.form === CapabilityTargetForm.Direct &&
-		target.providerIdentity &&
-		target.providerLocalID &&
-		target.name &&
-		target.type
-	) {
-		return {
-			direct: {
-				providerIdentity: target.providerIdentity,
-				providerLocalID: target.providerLocalID,
-				name: target.name,
-				type: target.type,
-			},
-		};
-	}
-
-	throw new Error(`Tool target "${target.name}" has no usable Session capability identity.`);
-}
-
 function parseOptionalJSON(raw: string | undefined, field: string): unknown {
 	if (!raw?.trim()) {
 		return undefined;
@@ -574,6 +543,10 @@ function toolOverridesFromChoices(payload: EditorSubmitPayload): SessionToolOver
 	const overrides: SessionToolOverride[] = [];
 
 	for (const choice of payload.finalToolChoices) {
+		if (!choice.target?.artifact) {
+			continue;
+		}
+
 		const key = toolIdentityKey(choice.target);
 
 		if (seen.has(key)) {
@@ -586,12 +559,9 @@ function toolOverridesFromChoices(payload: EditorSubmitPayload): SessionToolOver
 			mode: SessionCollectionOverrideMode.Add,
 			value: {
 				key,
-				capability:
-					choice.target.form === CapabilityTargetForm.Artifact && choice.target.artifact
-						? {
-								artifact: artifactSelection(choice.target.artifact, choice.artifactRevision, choice.definitionDigest),
-							}
-						: sessionCapabilitySelection(choice.target),
+				capability: {
+					artifact: artifactSelection(choice.target.artifact, choice.artifactRevision, choice.definitionDigest),
+				},
 				autoExecute: choice.autoExecute,
 				userArguments: parseOptionalJSON(choice.userArgSchemaInstance, `Tool "${choice.target.name}" options`),
 			},
@@ -724,19 +694,19 @@ function instructionOverridesFromPayload(payload: EditorSubmitPayload): SessionI
 function buildSessionConfiguration(
 	payload: EditorSubmitPayload,
 	model: UIModelOption,
-	directToolOverrides: SessionToolOverride[],
+	composerToolOverrides: SessionToolOverride[],
 	skillOverrides: ReturnType<typeof skillOverridesFromPayload>,
 	agentExclusions: ReturnType<typeof agentCapabilityExclusionOverrides>,
-	directMCPOverrides: MCPServerOverride[]
+	composerMCPOverrides: MCPServerOverride[]
 ): SessionConfiguration {
 	const configuration = emptySessionConfiguration();
 	const nonSessionSkillKeys = nonSessionSkillKeysFromPayload(payload);
-	const directToolKeys = new Set(directToolOverrides.map(override => override.key));
-	const directSkillKeys = new Set(skillOverrides.skills.map(override => override.key));
-	const nonSessionOnlySkillKeys = new Set([...nonSessionSkillKeys].filter(key => !directSkillKeys.has(key)));
+	const composerToolKeys = new Set(composerToolOverrides.map(override => override.key));
+	const sessionSkillKeys = new Set(skillOverrides.skills.map(override => override.key));
+	const nonSessionOnlySkillKeys = new Set([...nonSessionSkillKeys].filter(key => !sessionSkillKeys.has(key)));
 	const nonSessionSkillRemovals = nonSessionSkillRemovalOverrides(nonSessionOnlySkillKeys);
 	const instructionOverrides = instructionOverridesFromPayload(payload);
-	const directMCPKeys = new Set(directMCPOverrides.map(override => override.key));
+	const composerMCPKeys = new Set(composerMCPOverrides.map(override => override.key));
 
 	configuration.agent = payload.agentSelection ?? (payload.agentRef ? artifactSelection(payload.agentRef) : undefined);
 	configuration.workspace = workspaceSelectionFromPayload(payload);
@@ -749,20 +719,20 @@ function buildSessionConfiguration(
 	configuration.modelOverrides = modelOverridesFromComposer(model, payload.includeModelDefault);
 	configuration.instructions = [...instructionOverrides, ...agentExclusions.instructions];
 	configuration.tools = [
-		...directToolOverrides,
-		...agentExclusions.tools.filter(override => !directToolKeys.has(override.key)),
+		...composerToolOverrides,
+		...agentExclusions.tools.filter(override => !composerToolKeys.has(override.key)),
 	];
 	configuration.skills = [
 		...skillOverrides.skills,
 		...agentExclusions.skills.filter(
-			override => !directSkillKeys.has(override.key) && !nonSessionOnlySkillKeys.has(override.key)
+			override => !sessionSkillKeys.has(override.key) && !nonSessionOnlySkillKeys.has(override.key)
 		),
 		...nonSessionSkillRemovals,
 	];
 	configuration.activeSkills = skillOverrides.active;
 	configuration.mcp = [
-		...directMCPOverrides,
-		...agentExclusions.mcp.filter(override => !directMCPKeys.has(override.key)),
+		...composerMCPOverrides,
+		...agentExclusions.mcp.filter(override => !composerMCPKeys.has(override.key)),
 	];
 	configuration.history = {
 		all: model.includePreviousMessages === 'all',
@@ -782,15 +752,15 @@ export async function buildSessionSubmissionIntent(
 ): Promise<SessionSubmissionIntent> {
 	const skillOverrides = skillOverridesFromPayload(payload);
 	const agentExclusions = agentCapabilityExclusionOverrides(payload.agentCapabilityExclusions);
-	const directToolOverrides = toolOverridesFromChoices(payload);
-	const directMCPOverrides = await mcpOverridesFromPayload(payload);
+	const composerToolOverrides = toolOverridesFromChoices(payload);
+	const composerMCPOverrides = await mcpOverridesFromPayload(payload);
 	const generatedConfiguration = buildSessionConfiguration(
 		payload,
 		model,
-		directToolOverrides,
+		composerToolOverrides,
 		skillOverrides,
 		agentExclusions,
-		directMCPOverrides
+		composerMCPOverrides
 	);
 	const configuration = payload.sessionConfigurationBaseline
 		? mergeSessionConfiguration(payload.sessionConfigurationBaseline, generatedConfiguration, payload)
@@ -824,12 +794,10 @@ function agentCapabilityExclusionOverrides(exclusions: AgentCapabilityExclusion[
 
 		switch (exclusion.kind) {
 			case 'instruction':
-				if (exclusion.target.form === CapabilityTargetForm.Artifact && exclusion.target.artifact) {
-					instructions.push({
-						key: exclusion.key,
-						mode: SessionCollectionOverrideMode.Remove,
-					});
-				}
+				instructions.push({
+					key: exclusion.key,
+					mode: SessionCollectionOverrideMode.Remove,
+				});
 				break;
 
 			case 'tool':
@@ -840,21 +808,11 @@ function agentCapabilityExclusionOverrides(exclusions: AgentCapabilityExclusion[
 				break;
 
 			case 'skill':
-				if (exclusion.target.form === CapabilityTargetForm.Artifact && exclusion.target.artifact) {
-					skills.push({
-						key: exclusion.key,
-						mode: SessionCollectionOverrideMode.Remove,
-					});
-				}
+				skills.push({ key: exclusion.key, mode: SessionCollectionOverrideMode.Remove });
 				break;
 
 			case 'mcp':
-				if (exclusion.target.form === CapabilityTargetForm.Artifact && exclusion.target.artifact) {
-					mcp.push({
-						key: exclusion.key,
-						mode: SessionCollectionOverrideMode.Remove,
-					});
-				}
+				mcp.push({ key: exclusion.key, mode: SessionCollectionOverrideMode.Remove });
 				break;
 		}
 	}

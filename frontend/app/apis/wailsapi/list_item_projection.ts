@@ -78,21 +78,9 @@ export function capabilityTargetFromWails(value: unknown, field: string): Capabi
 		form,
 		type: requireWailsString(target.type, `${field}.type`) as ArtifactKind,
 		name: requireWailsString(target.name, `${field}.name`),
+		artifact: artifactRefFromWails(target.artifact, `${field}.artifact`),
 		provenance,
 	};
-
-	if (form === CapabilityTargetForm.Artifact) {
-		output.artifact = artifactRefFromWails(target.artifact, `${field}.artifact`);
-		return output;
-	}
-
-	output.providerIdentity = requireWailsString(target.providerIdentity, `${field}.providerIdentity`);
-	output.providerLocalID = requireWailsString(target.providerLocalID, `${field}.providerLocalID`);
-
-	const evidence = optionalWailsString(target.evidence, `${field}.evidence`);
-	if (evidence !== undefined) {
-		output.evidence = evidence;
-	}
 
 	return output;
 }

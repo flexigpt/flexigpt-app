@@ -2,7 +2,7 @@ import type { AgentCapabilityOccurrence, AgentResolution, AgentView } from '@/sp
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
 import type { SessionActiveSkillOverride } from '@/spec/session';
 import { AgentSkillUseMode, isAgentSkillUseAsInstructions } from '@/spec/agent';
-import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/spec/artifact';
+import { CapabilityResolutionStatus } from '@/spec/artifact';
 import { SessionActivityOverrideMode } from '@/spec/session_base';
 
 import { sessionArtifactKey, sessionCapabilityKey } from '@/chats/session/session_capability_key';
@@ -42,21 +42,16 @@ export interface AgentSkillActivityChange {
 }
 
 function availableTarget(occurrence: AgentCapabilityOccurrence): CapabilityTarget | undefined {
-	if (occurrence.status !== CapabilityResolutionStatus.Available || !occurrence.target) {
+	const target = occurrence.target;
+	if (occurrence.status !== CapabilityResolutionStatus.Available || !target?.artifact) {
 		return undefined;
 	}
 
-	return occurrence.target;
+	return target;
 }
 
 function artifactTarget(occurrence: AgentCapabilityOccurrence): ArtifactRef | undefined {
-	const target = availableTarget(occurrence);
-
-	if (target?.form !== CapabilityTargetForm.Artifact || !target.artifact) {
-		return undefined;
-	}
-
-	return target.artifact;
+	return availableTarget(occurrence)?.artifact;
 }
 
 function occurrenceDisplayName(occurrence: AgentCapabilityOccurrence, fallback: string): string {
