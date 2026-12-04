@@ -503,7 +503,7 @@ func skillToolChoices(
 				definition.name == skillToolUnloadName ||
 				definition.name == skillToolReadResourceName,
 			Binding: sessionRuntime.ToolBinding{
-				Kind: sessionRuntime.ToolBindingKindSkill,
+				Kind: basesession.ToolBindingKindSkill,
 			},
 		}
 

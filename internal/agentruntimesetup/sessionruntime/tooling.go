@@ -9,6 +9,7 @@ import (
 
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/toolruntime"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
@@ -204,7 +205,7 @@ func toolChoiceAndBinding(
 		choice.Arguments = arguments
 		proposal.Type = choice.Type
 		proposal.Binding = sessionRuntime.ToolBinding{
-			Kind: sessionRuntime.ToolBindingKindGo,
+			Kind: basesession.ToolBindingKindGo,
 			Data: rawBinding,
 		}
 		return choice, proposal, nil
@@ -217,7 +218,7 @@ func toolChoiceAndBinding(
 		proposal.Required = false
 		proposal.ProviderManaged = true
 		proposal.Binding = sessionRuntime.ToolBinding{
-			Kind: sessionRuntime.ToolBindingKindProvider,
+			Kind: basesession.ToolBindingKindProvider,
 		}
 
 		switch resolved.Tool.Implementation.SDKToolType {

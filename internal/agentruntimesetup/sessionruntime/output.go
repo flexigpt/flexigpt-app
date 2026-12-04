@@ -8,6 +8,7 @@ import (
 
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
@@ -114,7 +115,7 @@ func unresolvedCompletionToolCall(
 		Arguments:      append(json.RawMessage(nil), arguments...),
 		Required:       true,
 		Binding: sessionRuntime.ToolBinding{
-			Kind: sessionRuntime.ToolBindingKindUnresolved,
+			Kind: basesession.ToolBindingKindUnresolved,
 		},
 		Error: message,
 	}

@@ -335,7 +335,7 @@ func (c *coordinator) prepareMCPTools(
 			Required:  true,
 			Automatic: tool.ExecutionMode == mcppolicy.MCPExecutionModeAuto,
 			Binding: sessionRuntime.ToolBinding{
-				Kind: sessionRuntime.ToolBindingKindMCP,
+				Kind: basesession.ToolBindingKindMCP,
 				Data: bindingData,
 			},
 			Source: basesession.ToolCallSourceModel,
@@ -839,7 +839,7 @@ func (c *coordinator) PrepareAppTool(
 			Arguments: json.RawMessage(canonicalArguments),
 			Required:  false,
 			Binding: sessionRuntime.ToolBinding{
-				Kind: sessionRuntime.ToolBindingKindMCP,
+				Kind: basesession.ToolBindingKindMCP,
 				Data: bindingData,
 			},
 		},

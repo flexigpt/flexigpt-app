@@ -119,9 +119,9 @@ func New(
 
 	router, err := toolruntime.NewRouter(
 		map[basesession.ToolBindingKind]sessionRuntime.ToolExecutor{
-			sessionRuntime.ToolBindingKindGo:    goExecutor,
-			sessionRuntime.ToolBindingKindMCP:   mcpExecutor,
-			sessionRuntime.ToolBindingKindSkill: skillExecutor,
+			basesession.ToolBindingKindGo:    goExecutor,
+			basesession.ToolBindingKindMCP:   mcpExecutor,
+			basesession.ToolBindingKindSkill: skillExecutor,
 		},
 	)
 	if err != nil {

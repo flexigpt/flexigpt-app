@@ -158,7 +158,7 @@ func (e *SessionToolExecutor) EvaluateTool(
 			Reason:   "the Run has no active Skill Session",
 			Result: &sessionRuntime.ToolExecutionResult{
 				HasResult: true,
-				Kind:      sessionRuntime.ToolResultKindError,
+				Kind:      basesession.ToolResultKindError,
 				Text:      "Skill Tool error: no active Skill Session exists for this Run.",
 				Error:     "no active Skill Session",
 			},
@@ -217,13 +217,13 @@ func (e *SessionToolExecutor) ExecuteTool(
 
 	result := sessionRuntime.ToolExecutionResult{
 		HasResult:  true,
-		Kind:       sessionRuntime.ToolResultKindSuccess,
+		Kind:       basesession.ToolResultKindSuccess,
 		Text:       string(structured),
 		Contents:   toolruntime.OutputItemsFromLLMToolOutputs(response.Body.Outputs),
 		Structured: structured,
 	}
 	if response.Body.IsError {
-		result.Kind = sessionRuntime.ToolResultKindError
+		result.Kind = basesession.ToolResultKindError
 		result.Error = response.Body.ErrorMessage
 		if strings.TrimSpace(result.Error) == "" {
 			result.Error = "Skill Tool returned an error result"

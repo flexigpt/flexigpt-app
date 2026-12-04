@@ -114,7 +114,7 @@ func (c *coordinator) messageInputs(
 	message sessionRuntime.TranscriptMessage,
 	includeAttachments bool,
 ) ([]inferenceSpec.InputUnion, error) {
-	if message.Role == sessionRuntime.MessageRoleAssistant {
+	if message.Role == basesession.MessageRoleAssistant {
 		if len(message.ProtocolOutputs) != 0 {
 			return outputUnionsAsInputs(message.ProtocolOutputs)
 		}
@@ -134,7 +134,7 @@ func (c *coordinator) messageInputs(
 
 	messageInput := transcriptMessageInput(message)
 	if includeAttachments &&
-		message.Role == sessionRuntime.MessageRoleUser &&
+		message.Role == basesession.MessageRoleUser &&
 		len(message.Attachments) != 0 {
 		blocks, err := c.attachments.ContentBlocks(
 			ctx,
@@ -159,7 +159,7 @@ func (c *coordinator) messageInputs(
 		0,
 		1+len(message.InjectedContext)+len(message.ToolResults),
 	)
-	if message.Role == sessionRuntime.MessageRoleUser {
+	if message.Role == basesession.MessageRoleUser {
 		for index, value := range message.InjectedContext {
 			if strings.TrimSpace(value) == "" {
 				continue
@@ -272,7 +272,7 @@ func toolResultInput(
 		Name:     result.Name,
 		Role:     inferenceSpec.RoleTool,
 		Status:   inferenceSpec.StatusCompleted,
-		IsError:  result.Kind != sessionRuntime.ToolResultKindSuccess,
+		IsError:  result.Kind != basesession.ToolResultKindSuccess,
 		Contents: contents,
 	}
 

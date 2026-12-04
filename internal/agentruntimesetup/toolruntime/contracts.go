@@ -114,7 +114,7 @@ func deniedToolEvaluation(
 		Reason:   err.Error(),
 		Result: &sessionRuntime.ToolExecutionResult{
 			HasResult: true,
-			Kind:      sessionRuntime.ToolResultKindError,
+			Kind:      basesession.ToolResultKindError,
 			Text:      err.Error(),
 			Error:     err.Error(),
 		},

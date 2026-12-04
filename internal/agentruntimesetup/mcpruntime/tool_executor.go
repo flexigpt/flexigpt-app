@@ -102,7 +102,7 @@ func (e *SessionToolExecutor) EvaluateTool(
 			Reason:   evaluation.Reason,
 			Result: &sessionRuntime.ToolExecutionResult{
 				HasResult: true,
-				Kind:      sessionRuntime.ToolResultKindError,
+				Kind:      basesession.ToolResultKindError,
 				Text:      failureText(evaluation.Reason),
 				Error:     evaluation.Reason,
 			},
@@ -140,13 +140,13 @@ func (e *SessionToolExecutor) EvaluateTool(
 			Decision: sessionRuntime.ToolEvaluationWait,
 			Reason:   evaluation.Reason,
 			Wait: &sessionRuntime.ToolWaitSpec{
-				Kind:    sessionRuntime.WaitKindApproval,
+				Kind:    basesession.WaitKindApproval,
 				Summary: summary,
 				AllowedResolutions: []basesession.WaitResolution{
-					sessionRuntime.WaitResolutionApproveOnce,
-					sessionRuntime.WaitResolutionApproveAlways,
-					sessionRuntime.WaitResolutionDenyOnce,
-					sessionRuntime.WaitResolutionDenyAlways,
+					basesession.WaitResolutionApproveOnce,
+					basesession.WaitResolutionApproveAlways,
+					basesession.WaitResolutionDenyOnce,
+					basesession.WaitResolutionDenyAlways,
 				},
 				ExpiresAt:         expiresAt,
 				ExecutorReference: evaluation.ApprovalID,
@@ -218,7 +218,7 @@ func (e *SessionToolExecutor) ExecuteTool(
 
 	result := sessionRuntime.ToolExecutionResult{
 		HasResult:  true,
-		Kind:       sessionRuntime.ToolResultKindSuccess,
+		Kind:       basesession.ToolResultKindSuccess,
 		Text:       adapted.Text,
 		Contents:   adapted.Contents,
 		Structured: adapted.Structured,
@@ -237,7 +237,7 @@ func (e *SessionToolExecutor) ExecuteTool(
 	}
 
 	if response.IsError {
-		result.Kind = sessionRuntime.ToolResultKindError
+		result.Kind = basesession.ToolResultKindError
 		result.Error = firstNonBlank(
 			adapted.Text,
 			"MCP Tool returned an error result",
@@ -275,7 +275,7 @@ func (e *SessionToolExecutor) ResolveToolWait(
 				Status: sessionRuntime.ToolWaitResolutionDenied,
 				Result: &sessionRuntime.ToolExecutionResult{
 					HasResult: true,
-					Kind:      sessionRuntime.ToolResultKindError,
+					Kind:      basesession.ToolResultKindError,
 					Text:      failureText(message),
 					Error:     message,
 				},
@@ -307,7 +307,7 @@ func (e *SessionToolExecutor) ResolveToolWait(
 			Status: sessionRuntime.ToolWaitResolutionDenied,
 			Result: &sessionRuntime.ToolExecutionResult{
 				HasResult: true,
-				Kind:      sessionRuntime.ToolResultKindError,
+				Kind:      basesession.ToolResultKindError,
 				Text:      failureText(toolCallDenied),
 				Error:     toolCallDenied,
 			},

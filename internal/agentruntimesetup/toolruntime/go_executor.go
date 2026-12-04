@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	"github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/core/composition"
@@ -119,13 +120,13 @@ func (e *GoExecutor) ExecuteTool(
 
 	result := sessionRuntime.ToolExecutionResult{
 		HasResult:  true,
-		Kind:       sessionRuntime.ToolResultKindSuccess,
+		Kind:       basesession.ToolResultKindSuccess,
 		Text:       string(rawOutputs),
 		Contents:   OutputItemsFromLLMToolOutputs(outputs),
 		Structured: rawOutputs,
 	}
 	if invokeErr != nil {
-		result.Kind = sessionRuntime.ToolResultKindError
+		result.Kind = basesession.ToolResultKindError
 		result.Error = invokeErr.Error()
 	}
 
