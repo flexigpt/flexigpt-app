@@ -444,7 +444,7 @@ func (r *Runtime) EditAndResend(
 
 func (r *Runtime) OpenAppView(
 	ctx context.Context,
-	command OpenAppViewCommand,
+	command basesession.OpenAppViewCommand,
 ) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
@@ -461,7 +461,7 @@ func (r *Runtime) OpenAppView(
 
 func (r *Runtime) ExecuteAppTool(
 	ctx context.Context,
-	command ExecuteAppToolCommand,
+	command basesession.ExecuteAppToolCommand,
 ) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
@@ -489,7 +489,7 @@ func (r *Runtime) ExecuteAppTool(
 
 func (r *Runtime) StageAppContext(
 	ctx context.Context,
-	command StageAppContextCommand,
+	command basesession.StageAppContextCommand,
 ) (*basesession.CommandReceipt, error) {
 	if r == nil || r.base == nil {
 		return nil, basesession.ErrRuntimeClosed
@@ -508,7 +508,7 @@ func (r *Runtime) StageAppContext(
 
 func (r *Runtime) ReadAppResource(
 	ctx context.Context,
-	request ReadAppResourceRequest,
+	request basesession.ReadAppResourceRequest,
 ) (basesession.AppResourceReadResult, error) {
 	if r == nil || r.base == nil {
 		return basesession.AppResourceReadResult{}, basesession.ErrRuntimeClosed

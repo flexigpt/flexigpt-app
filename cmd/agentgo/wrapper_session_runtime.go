@@ -65,7 +65,7 @@ func (w *SessionRuntimeWrapper) PreviewInstructionSkill(
 }
 
 func (w *SessionRuntimeWrapper) OpenAppView(
-	command sessionRuntime.OpenAppViewCommand,
+	command basesession.OpenAppViewCommand,
 ) (*basesession.CommandReceipt, error) {
 	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.OpenAppView(context.Background(), command)
@@ -73,7 +73,7 @@ func (w *SessionRuntimeWrapper) OpenAppView(
 }
 
 func (w *SessionRuntimeWrapper) ExecuteAppTool(
-	command sessionRuntime.ExecuteAppToolCommand,
+	command basesession.ExecuteAppToolCommand,
 ) (*basesession.CommandReceipt, error) {
 	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.ExecuteAppTool(context.Background(), command)
@@ -81,7 +81,7 @@ func (w *SessionRuntimeWrapper) ExecuteAppTool(
 }
 
 func (w *SessionRuntimeWrapper) StageAppContext(
-	command sessionRuntime.StageAppContextCommand,
+	command basesession.StageAppContextCommand,
 ) (*basesession.CommandReceipt, error) {
 	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (*basesession.CommandReceipt, error) {
 		return runtimeValue.StageAppContext(context.Background(), command)
@@ -89,7 +89,7 @@ func (w *SessionRuntimeWrapper) StageAppContext(
 }
 
 func (w *SessionRuntimeWrapper) ReadAppResource(
-	request sessionRuntime.ReadAppResourceRequest,
+	request basesession.ReadAppResourceRequest,
 ) (basesession.AppResourceReadResult, error) {
 	return withSessionRuntime(
 		w,
