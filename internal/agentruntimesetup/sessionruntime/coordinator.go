@@ -1099,7 +1099,7 @@ func resolvedArtifactFromModelUse(
 	return &sessionRuntime.ResolvedArtifact{
 		RootID:     value.RootID,
 		ArtifactID: value.ArtifactID,
-		Revision:   sessionRuntime.Revision(value.Revision),
+		Revision:   basesession.Revision(value.Revision),
 		Digest:     value.Digest,
 	}
 }
@@ -1143,7 +1143,7 @@ func resolvedArtifact(
 	return &sessionRuntime.ResolvedArtifact{
 		RootID:     string(value.RootID),
 		ArtifactID: string(value.ArtifactID),
-		Revision:   sessionRuntime.Revision(revision),
+		Revision:   basesession.Revision(revision),
 		Digest:     string(digest),
 	}
 }
@@ -1318,10 +1318,10 @@ func preparedOperationFingerprint(
 ) (string, error) {
 	raw, err := jsonutil.MarshalCanonicalObject(
 		struct {
-			SessionID            sessionRuntime.SessionID                  `json:"sessionID"`
+			SessionID            basesession.SessionID                     `json:"sessionID"`
 			RunID                sessionRuntime.RunID                      `json:"runID"`
-			OperationID          sessionRuntime.OperationID                `json:"operationID"`
-			ContinuationRevision sessionRuntime.Revision                   `json:"continuationRevision"`
+			OperationID          basesession.ModelOperationID              `json:"operationID"`
+			ContinuationRevision basesession.Revision                      `json:"continuationRevision"`
 			Summary              sessionRuntime.OperationResolutionSummary `json:"summary"`
 			Skills               []basesession.ArtifactReference           `json:"skills"`
 			Tools                []inferenceSpec.ToolChoice                `json:"tools"`

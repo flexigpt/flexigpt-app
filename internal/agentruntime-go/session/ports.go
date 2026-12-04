@@ -11,14 +11,14 @@ import (
 )
 
 type ModelExecutionRequest struct {
-	SessionID      SessionID            `json:"sessionID"`
-	RunID          RunID                `json:"runID"`
-	OperationID    OperationID          `json:"operationID"`
-	Configuration  SessionConfiguration `json:"configuration"`
-	History        []TranscriptMessage  `json:"history"`
-	Current        TranscriptMessage    `json:"current"`
-	SkillSessionID string               `json:"skillSessionID,omitempty"`
-	Preparation    OperationPreparation `json:"-"`
+	SessionID      basesession.SessionID        `json:"sessionID"`
+	RunID          RunID                        `json:"runID"`
+	OperationID    basesession.ModelOperationID `json:"operationID"`
+	Configuration  SessionConfiguration         `json:"configuration"`
+	History        []TranscriptMessage          `json:"history"`
+	Current        TranscriptMessage            `json:"current"`
+	SkillSessionID string                       `json:"skillSessionID,omitempty"`
+	Preparation    OperationPreparation         `json:"-"`
 }
 
 type ModelExecutionResult struct {
@@ -61,10 +61,10 @@ type ModelExecutor interface {
 }
 
 type SubmissionPreparationRequest struct {
-	SessionID            SessionID
+	SessionID            basesession.SessionID
 	Configuration        SessionConfiguration
 	Input                UserInput
-	OperationID          OperationID
+	OperationID          basesession.ModelOperationID
 	PersistConfiguration bool
 }
 
@@ -86,9 +86,9 @@ type SubmissionPreparer interface {
 // SessionID is optional so a draft in a new, not-yet-persisted tab can use the
 // same authoritative runtime path.
 type UserMessageSkillTemplatePreparationRequest struct {
-	SessionID SessionID         `json:"sessionID"`
-	Skill     ArtifactSelection `json:"skill"`
-	Arguments map[string]string `json:"arguments"`
+	SessionID basesession.SessionID `json:"sessionID"`
+	Skill     ArtifactSelection     `json:"skill"`
+	Arguments map[string]string     `json:"arguments"`
 }
 
 type UserMessageSkillTemplateResult struct {
@@ -151,7 +151,7 @@ type ToolEvaluation struct {
 }
 
 type ToolExecutionRequest struct {
-	SessionID      SessionID               `json:"sessionID"`
+	SessionID      basesession.SessionID   `json:"sessionID"`
 	RunID          RunID                   `json:"runID"`
 	ToolCall       ToolCall                `json:"toolCall"`
 	Attempt        basesession.ToolAttempt `json:"attempt"`
@@ -181,7 +181,7 @@ const (
 )
 
 type ToolWaitResolutionRequest struct {
-	SessionID  SessionID                  `json:"sessionID"`
+	SessionID  basesession.SessionID      `json:"sessionID"`
 	RunID      RunID                      `json:"runID"`
 	Wait       WaitingRequest             `json:"wait"`
 	ToolCall   ToolCall                   `json:"toolCall"`
@@ -269,18 +269,18 @@ const (
 )
 
 type RuntimeEvent struct {
-	SessionID     SessionID        `json:"sessionID"`
-	RunID         RunID            `json:"runID,omitempty"`
-	Sequence      uint64           `json:"sequence"`
-	RunSequence   uint64           `json:"runSequence,omitempty"`
-	CommandID     CommandID        `json:"commandID,omitempty"`
-	OperationID   OperationID      `json:"operationID,omitempty"`
-	ToolCallID    ToolCallID       `json:"toolCallID,omitempty"`
-	ToolAttemptID ToolAttemptID    `json:"toolAttemptID,omitempty"`
-	WaitID        WaitID           `json:"waitID,omitempty"`
-	Kind          RuntimeEventKind `json:"kind"`
-	At            time.Time        `json:"at"`
-	Data          json.RawMessage  `json:"data,omitempty"`
+	SessionID     basesession.SessionID        `json:"sessionID"`
+	RunID         RunID                        `json:"runID,omitempty"`
+	Sequence      uint64                       `json:"sequence"`
+	RunSequence   uint64                       `json:"runSequence,omitempty"`
+	CommandID     basesession.CommandID        `json:"commandID,omitempty"`
+	OperationID   basesession.ModelOperationID `json:"operationID,omitempty"`
+	ToolCallID    basesession.ToolCallID       `json:"toolCallID,omitempty"`
+	ToolAttemptID basesession.ToolAttemptID    `json:"toolAttemptID,omitempty"`
+	WaitID        basesession.WaitID           `json:"waitID,omitempty"`
+	Kind          RuntimeEventKind             `json:"kind"`
+	At            time.Time                    `json:"at"`
+	Data          json.RawMessage              `json:"data,omitempty"`
 }
 
 type SessionRenamedEventData struct {
@@ -292,8 +292,8 @@ type RunStateChangedEventData struct {
 }
 
 type ToolCallsExecutionRequestedEventData struct {
-	CallIDs  []ToolCallID `json:"callIDs"`
-	Continue bool         `json:"continue"`
+	CallIDs  []basesession.ToolCallID `json:"callIDs"`
+	Continue bool                     `json:"continue"`
 }
 
 type WaitResolutionRequestedEventData struct {
@@ -324,7 +324,7 @@ type ToolCallFailedEventData struct {
 }
 
 type ContinuationRevisionEventData struct {
-	Revision Revision `json:"revision"`
+	Revision basesession.Revision `json:"revision"`
 }
 
 type SkillSessionChangedEventData struct {
@@ -342,14 +342,14 @@ type AppInstanceEventData struct {
 }
 
 type AppViewEventData struct {
-	AppInstanceID AppInstanceID `json:"appInstanceID"`
-	ViewID        AppViewID     `json:"viewID"`
+	AppInstanceID basesession.AppInstanceID `json:"appInstanceID"`
+	ViewID        basesession.AppViewID     `json:"viewID"`
 }
 
 type AppContextEventData struct {
-	AppInstanceID AppInstanceID `json:"appInstanceID"`
-	ViewID        AppViewID     `json:"viewID"`
-	Revision      Revision      `json:"revision"`
+	AppInstanceID basesession.AppInstanceID `json:"appInstanceID"`
+	ViewID        basesession.AppViewID     `json:"viewID"`
+	Revision      basesession.Revision      `json:"revision"`
 }
 
 type RecoveryWaitSummary struct {
@@ -372,16 +372,16 @@ type CheckpointSink interface {
 }
 
 type SessionDeletionSink interface {
-	HandleSessionDeleted(ctx context.Context, sessionID SessionID) error
+	HandleSessionDeleted(ctx context.Context, sessionID basesession.SessionID) error
 }
 
 type RuntimeDiagnostic struct {
-	SessionID SessionID `json:"sessionID,omitempty"`
-	RunID     RunID     `json:"runID,omitempty"`
-	Operation string    `json:"operation"`
-	Message   string    `json:"message"`
-	Cause     string    `json:"cause,omitempty"`
-	At        time.Time `json:"at"`
+	SessionID basesession.SessionID `json:"sessionID,omitempty"`
+	RunID     RunID                 `json:"runID,omitempty"`
+	Operation string                `json:"operation"`
+	Message   string                `json:"message"`
+	Cause     string                `json:"cause,omitempty"`
+	At        time.Time             `json:"at"`
 }
 
 type DiagnosticSink interface {
@@ -397,7 +397,7 @@ type RuntimeRestorer interface {
 // from RuntimeRestorer so existing recovery sources need not manufacture a
 // synthetic Session or Run for a tombstone.
 type RetiredSessionRestorer interface {
-	RestoreRetiredSession(ctx context.Context, id SessionID) error
+	RestoreRetiredSession(ctx context.Context, id basesession.SessionID) error
 }
 
 type RecoverySource interface {

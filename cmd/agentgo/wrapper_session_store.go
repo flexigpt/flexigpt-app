@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	"github.com/flexigpt/flexigpt-app/internal/sessionstorev3"
 )
@@ -48,7 +49,7 @@ func initSessionStoreWrapper(
 }
 
 func (w *SessionStoreWrapper) ReadSession(
-	sessionID sessionRuntime.SessionID,
+	sessionID basesession.SessionID,
 	forceFetch bool,
 ) (sessionRuntime.Session, error) {
 	return withSessionStore(
@@ -64,7 +65,7 @@ func (w *SessionStoreWrapper) ReadSession(
 }
 
 func (w *SessionStoreWrapper) ReadSessionConversation(
-	sessionID sessionRuntime.SessionID,
+	sessionID basesession.SessionID,
 	forceFetch bool,
 ) (sessionstorev3.V2ConversationProjection, error) {
 	return withSessionStore(
@@ -105,7 +106,7 @@ func (w *SessionStoreWrapper) SearchSessions(
 }
 
 func (w *SessionStoreWrapper) ReadSessionRun(
-	sessionID sessionRuntime.SessionID,
+	sessionID basesession.SessionID,
 	runID sessionRuntime.RunID,
 	forceFetch bool,
 ) (sessionRuntime.RunSnapshot, error) {
@@ -140,7 +141,7 @@ func (w *SessionStoreWrapper) ListSessionRuns(
 // operation only; frontend callers cannot mutate transcript or execution data
 // through this wrapper.
 func (w *SessionStoreWrapper) ExportSession(
-	sessionID sessionRuntime.SessionID,
+	sessionID basesession.SessionID,
 ) (string, error) {
 	return withSessionStore(
 		w,

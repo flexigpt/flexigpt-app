@@ -4,11 +4,12 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 type AppToolPreparationRequest struct {
-	SessionID SessionID
+	SessionID basesession.SessionID
 	RunID     RunID
 	App       AppInstance
 	ToolName  string
@@ -20,10 +21,10 @@ type AppToolPreparation struct {
 }
 
 type AppResourceReadRequest struct {
-	SessionID   SessionID
+	SessionID   basesession.SessionID
 	RunID       RunID
 	App         AppInstance
-	ViewID      AppViewID
+	ViewID      basesession.AppViewID
 	ResourceURI string
 }
 
@@ -32,10 +33,10 @@ type AppResourceReadResult struct {
 }
 
 type AppContextStagingRequest struct {
-	SessionID SessionID
+	SessionID basesession.SessionID
 	RunID     RunID
 	App       AppInstance
-	ViewID    AppViewID
+	ViewID    basesession.AppViewID
 	Update    AppContextUpdate
 }
 
@@ -57,36 +58,36 @@ type AppExecutor interface {
 }
 
 type OpenAppViewCommand struct {
-	Meta          CommandMeta   `json:"meta"`
-	SessionID     SessionID     `json:"sessionID"`
-	RunID         RunID         `json:"runID"`
-	AppInstanceID AppInstanceID `json:"appInstanceID"`
-	ViewID        AppViewID     `json:"viewID"`
+	Meta          CommandMeta               `json:"meta"`
+	SessionID     basesession.SessionID     `json:"sessionID"`
+	RunID         RunID                     `json:"runID"`
+	AppInstanceID basesession.AppInstanceID `json:"appInstanceID"`
+	ViewID        basesession.AppViewID     `json:"viewID"`
 }
 
 type ExecuteAppToolCommand struct {
-	Meta          CommandMeta             `json:"meta"`
-	SessionID     SessionID               `json:"sessionID"`
-	RunID         RunID                   `json:"runID"`
-	AppInstanceID AppInstanceID           `json:"appInstanceID"`
-	ViewID        AppViewID               `json:"viewID"`
-	ToolName      string                  `json:"toolName"`
-	Arguments     jsonutil.CanonicalValue `json:"arguments,omitempty"`
+	Meta          CommandMeta               `json:"meta"`
+	SessionID     basesession.SessionID     `json:"sessionID"`
+	RunID         RunID                     `json:"runID"`
+	AppInstanceID basesession.AppInstanceID `json:"appInstanceID"`
+	ViewID        basesession.AppViewID     `json:"viewID"`
+	ToolName      string                    `json:"toolName"`
+	Arguments     jsonutil.CanonicalValue   `json:"arguments,omitempty"`
 }
 
 type StageAppContextCommand struct {
-	Meta          CommandMeta      `json:"meta"`
-	SessionID     SessionID        `json:"sessionID"`
-	RunID         RunID            `json:"runID"`
-	AppInstanceID AppInstanceID    `json:"appInstanceID"`
-	ViewID        AppViewID        `json:"viewID"`
-	Update        AppContextUpdate `json:"update"`
+	Meta          CommandMeta               `json:"meta"`
+	SessionID     basesession.SessionID     `json:"sessionID"`
+	RunID         RunID                     `json:"runID"`
+	AppInstanceID basesession.AppInstanceID `json:"appInstanceID"`
+	ViewID        basesession.AppViewID     `json:"viewID"`
+	Update        AppContextUpdate          `json:"update"`
 }
 
 type ReadAppResourceRequest struct {
-	SessionID     SessionID     `json:"sessionID"`
-	RunID         RunID         `json:"runID"`
-	AppInstanceID AppInstanceID `json:"appInstanceID"`
-	ViewID        AppViewID     `json:"viewID"`
-	ResourceURI   string        `json:"resourceURI,omitempty"`
+	SessionID     basesession.SessionID     `json:"sessionID"`
+	RunID         RunID                     `json:"runID"`
+	AppInstanceID basesession.AppInstanceID `json:"appInstanceID"`
+	ViewID        basesession.AppViewID     `json:"viewID"`
+	ResourceURI   string                    `json:"resourceURI,omitempty"`
 }

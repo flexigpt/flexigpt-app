@@ -13,14 +13,14 @@ import (
 
 func baseCommandMetaFromV2(meta CommandMeta) basesession.CommandMeta {
 	out := basesession.CommandMeta{
-		ID: basesession.CommandID(meta.ID),
+		ID: meta.ID,
 	}
 	if meta.ExpectedSessionRevision != nil {
-		v := basesession.Revision(*meta.ExpectedSessionRevision)
+		v := (*meta.ExpectedSessionRevision)
 		out.ExpectedSessionRevision = &v
 	}
 	if meta.ExpectedRunRevision != nil {
-		v := basesession.Revision(*meta.ExpectedRunRevision)
+		v := (*meta.ExpectedRunRevision)
 		out.ExpectedTurnRevision = &v
 	}
 	return out
@@ -107,7 +107,7 @@ func v2ConfigurationFromBase(
 				art := ArtifactSelection{
 					RootID:           override.Value.Artifact.RootID,
 					ArtifactID:       override.Value.Artifact.ArtifactID,
-					ExpectedRevision: Revision(override.Value.Artifact.ExpectedRevision),
+					ExpectedRevision: basesession.Revision(override.Value.Artifact.ExpectedRevision),
 					ExpectedDigest:   override.Value.Artifact.ExpectedDigest,
 				}
 				var autoExecute *bool
@@ -143,8 +143,8 @@ func baseAppContextUpdateFromV2(
 		structured = val
 	}
 	return basesession.AppContextUpdate{
-		AppInstanceID:          basesession.AppInstanceID(update.AppInstanceID),
-		ViewID:                 basesession.AppViewID(update.ViewID),
+		AppInstanceID:          update.AppInstanceID,
+		ViewID:                 update.ViewID,
 		ServerID:               update.ServerID,
 		ResourceURI:            update.ResourceURI,
 		Content:                jsonutil.CloneJSONInValue(update.Content),
@@ -182,8 +182,8 @@ func v2AppContextUpdateFromBase(update basesession.AppContextUpdate) AppContextU
 		)
 	}
 	return AppContextUpdate{
-		AppInstanceID:          AppInstanceID(update.AppInstanceID),
-		ViewID:                 AppViewID(update.ViewID),
+		AppInstanceID:          update.AppInstanceID,
+		ViewID:                 update.ViewID,
 		ServerID:               update.ServerID,
 		ResourceURI:            update.ResourceURI,
 		Content:                jsonutil.CloneJSONInValue(update.Content),
@@ -263,8 +263,8 @@ func baseContinuationFromV2(input ContinuationInput) (basesession.Continuation, 
 	}
 
 	return basesession.Continuation{
-		Revision:             basesession.Revision(input.Revision),
-		ConsumedRevision:     basesession.Revision(input.ConsumedRevision),
+		Revision:             input.Revision,
+		ConsumedRevision:     input.ConsumedRevision,
 		MessageID:            basesession.MessageID(input.MessageID),
 		MessageCreatedAt:     input.MessageCreatedAt,
 		Text:                 input.Text,
@@ -290,8 +290,8 @@ func v2ContinuationFromBase(input basesession.Continuation) (ContinuationInput, 
 		refs = v2AttachmentReferencesFromHandles(input.Attachments)
 	}
 	return ContinuationInput{
-		Revision:         Revision(input.Revision),
-		ConsumedRevision: Revision(input.ConsumedRevision),
+		Revision:         input.Revision,
+		ConsumedRevision: input.ConsumedRevision,
 		MessageID:        string(input.MessageID),
 		MessageCreatedAt: input.MessageCreatedAt,
 		Text:             input.Text,
@@ -351,7 +351,7 @@ func v2TranscriptMessageFromBase(msg basesession.ConversationMessage) Transcript
 		ToolResults:         toolResults,
 		MCPAppContext:       v2AppContextUpdatesFromBase(msg.AppContext),
 		InjectedContext:     append([]string(nil), msg.InjectedContext...),
-		OperationID:         OperationID(msg.ModelOperationID),
+		OperationID:         msg.ModelOperationID,
 		Error:               jsonutil.CloneJSONInValue(msg.Error),
 		Metadata:            jsonutil.RawMessageFromCanonical(msg.Metadata),
 		RuntimeMetadata:     jsonutil.RawMessageFromCanonical(msg.RuntimeMetadata),
@@ -378,12 +378,10 @@ func v2ModelOperationFromBase(op basesession.ModelOperation) (ModelOperation, er
 	if err != nil {
 		return ModelOperation{}, err
 	}
-	toolCallIDs := make([]ToolCallID, len(op.ToolCallIDs))
-	for i, id := range op.ToolCallIDs {
-		toolCallIDs[i] = ToolCallID(id)
-	}
+	toolCallIDs := make([]basesession.ToolCallID, len(op.ToolCallIDs))
+	copy(toolCallIDs, op.ToolCallIDs)
 	return ModelOperation{
-		ID:         OperationID(op.ID),
+		ID:         op.ID,
 		State:      op.State,
 		StartedAt:  op.StartedAt,
 		FinishedAt: op.FinishedAt,
@@ -392,7 +390,7 @@ func v2ModelOperationFromBase(op basesession.ModelOperation) (ModelOperation, er
 			Configuration:        cfg,
 			History:              v2TranscriptMessagesFromBase(op.History),
 			Current:              v2TranscriptMessageFromBase(op.Current),
-			ContinuationRevision: Revision(op.ContinuationRevision),
+			ContinuationRevision: op.ContinuationRevision,
 		},
 		StreamedText:      op.StreamedText,
 		StreamedThinking:  op.StreamedThinking,
@@ -410,10 +408,8 @@ func v2ModelOperationFromBase(op basesession.ModelOperation) (ModelOperation, er
 }
 
 func v2AppInstanceFromBase(app basesession.AppInstance) AppInstance {
-	views := make([]AppViewID, len(app.Views))
-	for i, v := range app.Views {
-		views[i] = AppViewID(v)
-	}
+	views := make([]basesession.AppViewID, len(app.Views))
+	copy(views, app.Views)
 	var route *AppRoute
 	if app.Route != nil {
 		route = &AppRoute{
@@ -426,11 +422,11 @@ func v2AppInstanceFromBase(app basesession.AppInstance) AppInstance {
 		}
 	}
 	return AppInstance{
-		ID:                AppInstanceID(app.ID),
-		SessionID:         SessionID(app.SessionID),
+		ID:                app.ID,
+		SessionID:         app.SessionID,
 		RunID:             RunID(app.TurnID),
-		OriginOperationID: OperationID(app.OriginOperationID),
-		OriginToolCallID:  ToolCallID(app.OriginToolCallID),
+		OriginOperationID: app.OriginOperationID,
+		OriginToolCallID:  app.OriginToolCallID,
 		ServerID:          app.ServerID,
 		ResourceURI:       app.ResourceURI,
 		CreatedAt:         app.CreatedAt,
@@ -473,16 +469,14 @@ func v2RunFromBaseTurn(turn basesession.Turn) (Run, error) {
 	for i := range turn.Apps {
 		apps[i] = v2AppInstanceFromBase(turn.Apps[i])
 	}
-	requested := make([]ToolCallID, len(turn.RequestedToolCallIDs))
-	for i, id := range turn.RequestedToolCallIDs {
-		requested[i] = ToolCallID(id)
-	}
+	requested := make([]basesession.ToolCallID, len(turn.RequestedToolCallIDs))
+	copy(requested, turn.RequestedToolCallIDs)
 	return Run{
 		ID:                     RunID(turn.ID),
-		SessionID:              SessionID(turn.SessionID),
+		SessionID:              turn.SessionID,
 		ParentRunID:            RunID(turn.ParentTurnID),
 		RootRunID:              RunID(turn.RootTurnID),
-		Revision:               Revision(turn.Revision),
+		Revision:               turn.Revision,
 		State:                  turn.State,
 		CreatedAt:              turn.CreatedAt,
 		UpdatedAt:              turn.UpdatedAt,
@@ -499,7 +493,7 @@ func v2RunFromBaseTurn(turn basesession.Turn) (Run, error) {
 		Apps:                   apps,
 		RequestedCallIDs:       requested,
 		ContinuationRequested:  turn.ContinuationRequested,
-		ActiveModelOperationID: OperationID(turn.ActiveModelOperationID),
+		ActiveModelOperationID: turn.ActiveModelOperationID,
 		Outcome:                jsonutil.CloneJSONInValue(turn.Outcome),
 		EventSequence:          turn.EventSequence,
 	}, nil
@@ -515,8 +509,8 @@ func v2SessionFromBase(value basesession.Session) (Session, error) {
 		runIDs[i] = RunID(value.Turns[i].ID)
 	}
 	return Session{
-		ID:            SessionID(value.ID),
-		Revision:      Revision(value.Revision),
+		ID:            value.ID,
+		Revision:      value.Revision,
 		Title:         value.Title,
 		CreatedAt:     value.CreatedAt,
 		UpdatedAt:     value.UpdatedAt,
@@ -531,22 +525,14 @@ func v2CommandReceiptFromBase(receipt *basesession.CommandReceipt) *CommandRecei
 	if receipt == nil {
 		return nil
 	}
-	ops := make([]OperationID, len(receipt.OperationIDs))
-	for i, id := range receipt.OperationIDs {
-		ops[i] = OperationID(id)
-	}
-	calls := make([]ToolCallID, len(receipt.ToolCallIDs))
-	for i, id := range receipt.ToolCallIDs {
-		calls[i] = ToolCallID(id)
-	}
-	waits := make([]WaitID, len(receipt.WaitIDs))
-	for i, id := range receipt.WaitIDs {
-		waits[i] = WaitID(id)
-	}
-	activeCalls := make([]ToolCallID, len(receipt.AlreadyActiveToolCallIDs))
-	for i, id := range receipt.AlreadyActiveToolCallIDs {
-		activeCalls[i] = ToolCallID(id)
-	}
+	ops := make([]basesession.ModelOperationID, len(receipt.OperationIDs))
+	copy(ops, receipt.OperationIDs)
+	calls := make([]basesession.ToolCallID, len(receipt.ToolCallIDs))
+	copy(calls, receipt.ToolCallIDs)
+	waits := make([]basesession.WaitID, len(receipt.WaitIDs))
+	copy(waits, receipt.WaitIDs)
+	activeCalls := make([]basesession.ToolCallID, len(receipt.AlreadyActiveToolCallIDs))
+	copy(activeCalls, receipt.AlreadyActiveToolCallIDs)
 	var prepFailure *OperationPreparationFailureDetails
 	if receipt.PreparationFailure != nil {
 		res, _ := jsonutil.TranslateJSON[OperationResolutionSummary](receipt.PreparationFailure.Resolution)
@@ -557,13 +543,13 @@ func v2CommandReceiptFromBase(receipt *basesession.CommandReceipt) *CommandRecei
 		}
 	}
 	return &CommandReceipt{
-		CommandID:                CommandID(receipt.CommandID),
+		CommandID:                receipt.CommandID,
 		Accepted:                 receipt.Accepted,
 		Duplicate:                receipt.Duplicate,
-		SessionID:                SessionID(receipt.SessionID),
+		SessionID:                receipt.SessionID,
 		RunID:                    RunID(receipt.TurnID),
-		SessionRevision:          Revision(receipt.SessionRevision),
-		RunRevision:              Revision(receipt.TurnRevision),
+		SessionRevision:          receipt.SessionRevision,
+		RunRevision:              receipt.TurnRevision,
 		OperationIDs:             ops,
 		ToolCallIDs:              calls,
 		WaitIDs:                  waits,
@@ -623,15 +609,15 @@ func v2RuntimeEventFromBase(event basesession.RuntimeEvent) RuntimeEvent {
 	}
 
 	return RuntimeEvent{
-		SessionID:     SessionID(event.SessionID),
+		SessionID:     event.SessionID,
 		RunID:         RunID(event.TurnID),
 		Sequence:      event.Sequence,
 		RunSequence:   event.TurnSequence,
-		CommandID:     CommandID(event.CommandID),
-		OperationID:   OperationID(event.OperationID),
-		ToolCallID:    ToolCallID(event.ToolCallID),
-		ToolAttemptID: ToolAttemptID(event.ToolAttemptID),
-		WaitID:        WaitID(event.WaitID),
+		CommandID:     event.CommandID,
+		OperationID:   event.OperationID,
+		ToolCallID:    event.ToolCallID,
+		ToolAttemptID: event.ToolAttemptID,
+		WaitID:        event.WaitID,
 		Kind:          kind,
 		At:            event.At,
 		Data:          data,

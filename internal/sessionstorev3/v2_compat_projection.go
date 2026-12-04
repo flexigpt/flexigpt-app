@@ -31,7 +31,7 @@ func projectV2SessionConfiguration(
 				art := sessionRuntime.ArtifactSelection{
 					RootID:           override.Value.Artifact.RootID,
 					ArtifactID:       override.Value.Artifact.ArtifactID,
-					ExpectedRevision: sessionRuntime.Revision(override.Value.Artifact.ExpectedRevision),
+					ExpectedRevision: basesession.Revision(override.Value.Artifact.ExpectedRevision),
 					ExpectedDigest:   override.Value.Artifact.ExpectedDigest,
 				}
 				var autoExecute *bool
@@ -72,8 +72,8 @@ func projectV2Session(
 		runIDs[index] = sessionRuntime.RunID(value.Turns[index].ID)
 	}
 	return sessionRuntime.Session{
-		ID:            sessionRuntime.SessionID(value.ID),
-		Revision:      sessionRuntime.Revision(value.Revision),
+		ID:            value.ID,
+		Revision:      value.Revision,
 		Title:         value.Title,
 		CreatedAt:     value.CreatedAt,
 		UpdatedAt:     value.UpdatedAt,
@@ -137,7 +137,7 @@ func projectV2ConversationMessage(
 		ToolResults:         toolResults,
 		MCPAppContext:       appContext,
 		InjectedContext:     append([]string(nil), value.InjectedContext...),
-		OperationID:         sessionRuntime.OperationID(value.ModelOperationID),
+		OperationID:         value.ModelOperationID,
 		Error:               errorValue,
 		Metadata:            jsonutil.RawMessageFromCanonical(value.Metadata),
 		RuntimeMetadata:     jsonutil.RawMessageFromCanonical(value.RuntimeMetadata),
@@ -213,16 +213,14 @@ func projectV2Turn(
 	}
 	apps := make([]sessionRuntime.AppInstance, 0, len(value.Apps))
 	for _, app := range value.Apps {
-		views := make([]sessionRuntime.AppViewID, len(app.Views))
-		for idx := range app.Views {
-			views[idx] = sessionRuntime.AppViewID(app.Views[idx])
-		}
+		views := make([]basesession.AppViewID, len(app.Views))
+		copy(views, app.Views)
 		apps = append(apps, sessionRuntime.AppInstance{
-			ID:                sessionRuntime.AppInstanceID(app.ID),
-			SessionID:         sessionRuntime.SessionID(app.SessionID),
+			ID:                app.ID,
+			SessionID:         app.SessionID,
 			RunID:             sessionRuntime.RunID(app.TurnID),
-			OriginOperationID: sessionRuntime.OperationID(app.OriginOperationID),
-			OriginToolCallID:  sessionRuntime.ToolCallID(app.OriginToolCallID),
+			OriginOperationID: app.OriginOperationID,
+			OriginToolCallID:  app.OriginToolCallID,
 			ServerID:          app.ServerID,
 			ResourceURI:       app.ResourceURI,
 			CreatedAt:         app.CreatedAt,
@@ -231,16 +229,14 @@ func projectV2Turn(
 		})
 	}
 	outcome := projectV2TurnOutcome(value.Outcome)
-	requested := make([]sessionRuntime.ToolCallID, len(value.RequestedToolCallIDs))
-	for index := range value.RequestedToolCallIDs {
-		requested[index] = sessionRuntime.ToolCallID(value.RequestedToolCallIDs[index])
-	}
+	requested := make([]basesession.ToolCallID, len(value.RequestedToolCallIDs))
+	copy(requested, value.RequestedToolCallIDs)
 	return sessionRuntime.Run{
 		ID:                     sessionRuntime.RunID(value.ID),
-		SessionID:              sessionRuntime.SessionID(session.ID),
+		SessionID:              session.ID,
 		ParentRunID:            sessionRuntime.RunID(value.ParentTurnID),
 		RootRunID:              sessionRuntime.RunID(value.RootTurnID),
-		Revision:               sessionRuntime.Revision(value.Revision),
+		Revision:               value.Revision,
 		State:                  value.State,
 		CreatedAt:              value.CreatedAt,
 		UpdatedAt:              value.UpdatedAt,
@@ -257,7 +253,7 @@ func projectV2Turn(
 		Apps:                   apps,
 		RequestedCallIDs:       requested,
 		ContinuationRequested:  value.ContinuationRequested,
-		ActiveModelOperationID: sessionRuntime.OperationID(value.ActiveModelOperationID),
+		ActiveModelOperationID: value.ActiveModelOperationID,
 		Outcome:                outcome,
 		EventSequence:          value.EventSequence,
 	}, nil
@@ -291,12 +287,10 @@ func projectV2ModelOperation(
 	if err != nil {
 		return sessionRuntime.ModelOperation{}, err
 	}
-	toolCalls := make([]sessionRuntime.ToolCallID, len(value.ToolCallIDs))
-	for index := range value.ToolCallIDs {
-		toolCalls[index] = sessionRuntime.ToolCallID(value.ToolCallIDs[index])
-	}
+	toolCalls := make([]basesession.ToolCallID, len(value.ToolCallIDs))
+	copy(toolCalls, value.ToolCallIDs)
 	return sessionRuntime.ModelOperation{
-		ID:         sessionRuntime.OperationID(value.ID),
+		ID:         value.ID,
 		State:      value.State,
 		StartedAt:  value.StartedAt,
 		FinishedAt: value.FinishedAt,
@@ -305,7 +299,7 @@ func projectV2ModelOperation(
 			Configuration:        defaults,
 			History:              history,
 			Current:              current,
-			ContinuationRevision: sessionRuntime.Revision(value.ContinuationRevision),
+			ContinuationRevision: value.ContinuationRevision,
 		},
 		StreamedText:      value.StreamedText,
 		StreamedThinking:  value.StreamedThinking,
@@ -350,8 +344,8 @@ func projectV2Continuation(
 		return sessionRuntime.ContinuationInput{}, err
 	}
 	return sessionRuntime.ContinuationInput{
-		Revision:         sessionRuntime.Revision(value.Revision),
-		ConsumedRevision: sessionRuntime.Revision(value.ConsumedRevision),
+		Revision:         value.Revision,
+		ConsumedRevision: value.ConsumedRevision,
 		MessageID:        string(value.MessageID),
 		MessageCreatedAt: value.MessageCreatedAt,
 		Text:             value.Text,
@@ -377,8 +371,8 @@ func projectV2SessionListItem(value basesession.Session) V2SessionListItem {
 		}
 	}
 	return V2SessionListItem{
-		ID:           sessionRuntime.SessionID(value.ID),
-		Revision:     sessionRuntime.Revision(value.Revision),
+		ID:           value.ID,
+		Revision:     value.Revision,
 		Title:        value.Title,
 		CreatedAt:    value.CreatedAt,
 		ModifiedAt:   value.UpdatedAt,

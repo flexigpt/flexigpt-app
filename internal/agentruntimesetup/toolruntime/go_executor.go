@@ -205,7 +205,7 @@ func resolvedArtifact(
 	return &sessionRuntime.ResolvedArtifact{
 		RootID:     string(value.Tool.Artifact.RootID),
 		ArtifactID: string(value.Tool.Artifact.ID),
-		Revision:   sessionRuntime.Revision(value.Tool.Artifact.Revision),
+		Revision:   basesession.Revision(value.Tool.Artifact.Revision),
 		Digest:     digest,
 	}
 }

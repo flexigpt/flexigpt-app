@@ -40,10 +40,10 @@ const (
 )
 
 type ArtifactSelection struct {
-	RootID           string   `json:"rootID"`
-	ArtifactID       string   `json:"artifactID"`
-	ExpectedRevision Revision `json:"expectedRevision,omitempty"`
-	ExpectedDigest   string   `json:"expectedDigest,omitempty"`
+	RootID           string               `json:"rootID"`
+	ArtifactID       string               `json:"artifactID"`
+	ExpectedRevision basesession.Revision `json:"expectedRevision,omitempty"`
+	ExpectedDigest   string               `json:"expectedDigest,omitempty"`
 }
 
 func (s ArtifactSelection) CanonicalKey() string {
@@ -306,8 +306,8 @@ type SessionConfiguration struct {
 }
 
 type AppContextUpdate struct {
-	AppInstanceID     AppInstanceID                   `json:"appInstanceID"`
-	ViewID            AppViewID                       `json:"viewID"`
+	AppInstanceID     basesession.AppInstanceID       `json:"appInstanceID"`
+	ViewID            basesession.AppViewID           `json:"viewID"`
 	ServerID          string                          `json:"serverID"`
 	ResourceURI       string                          `json:"resourceURI,omitempty"`
 	Content           []basesession.AppContextContent `json:"content,omitempty"`
@@ -328,10 +328,10 @@ type ResolutionDiagnostic struct {
 }
 
 type ResolvedArtifact struct {
-	RootID     string   `json:"rootID"`
-	ArtifactID string   `json:"artifactID"`
-	Revision   Revision `json:"revision,omitempty"`
-	Digest     string   `json:"digest,omitempty"`
+	RootID     string               `json:"rootID"`
+	ArtifactID string               `json:"artifactID"`
+	Revision   basesession.Revision `json:"revision,omitempty"`
+	Digest     string               `json:"digest,omitempty"`
 
 	DisplayName     string   `json:"displayName,omitempty"`
 	Description     string   `json:"description,omitempty"`
@@ -394,15 +394,15 @@ type AppRoute struct {
 }
 
 type AppInstance struct {
-	ID                AppInstanceID `json:"id"`
-	SessionID         SessionID     `json:"sessionID"`
-	RunID             RunID         `json:"runID"`
-	OriginOperationID OperationID   `json:"originOperationID"`
-	OriginToolCallID  ToolCallID    `json:"originToolCallID"`
-	ServerID          string        `json:"serverID"`
-	ResourceURI       string        `json:"resourceURI,omitempty"`
-	CreatedAt         time.Time     `json:"createdAt"`
-	Views             []AppViewID   `json:"views,omitempty"`
-	Route             *AppRoute     `json:"-"`
-	UnavailableReason string        `json:"unavailableReason,omitempty"`
+	ID                basesession.AppInstanceID    `json:"id"`
+	SessionID         basesession.SessionID        `json:"sessionID"`
+	RunID             RunID                        `json:"runID"`
+	OriginOperationID basesession.ModelOperationID `json:"originOperationID"`
+	OriginToolCallID  basesession.ToolCallID       `json:"originToolCallID"`
+	ServerID          string                       `json:"serverID"`
+	ResourceURI       string                       `json:"resourceURI,omitempty"`
+	CreatedAt         time.Time                    `json:"createdAt"`
+	Views             []basesession.AppViewID      `json:"views,omitempty"`
+	Route             *AppRoute                    `json:"-"`
+	UnavailableReason string                       `json:"unavailableReason,omitempty"`
 }

@@ -23,10 +23,10 @@ func (a submissionPreparerAdapter) PrepareSubmission(
 		return basesession.PreparedSubmission{}, err
 	}
 	prepared, err := a.inner.PrepareSubmission(ctx, SubmissionPreparationRequest{
-		SessionID:            SessionID(request.SessionID),
+		SessionID:            request.SessionID,
 		Configuration:        cfg,
 		Input:                v2UserInputFromBase(request.Input),
-		OperationID:          OperationID(request.OperationID),
+		OperationID:          request.OperationID,
 		PersistConfiguration: request.PersistConfiguration,
 	})
 	if err != nil {
@@ -61,13 +61,13 @@ func (a operationPreparerAdapter) PrepareModelOperation(
 		return basesession.OperationPreparation{}, err
 	}
 	prepared, err := a.inner.PrepareModelOperation(ctx, ModelOperationPreparationRequest{
-		SessionID:            SessionID(request.SessionID),
+		SessionID:            request.SessionID,
 		RunID:                RunID(request.TurnID),
-		OperationID:          OperationID(request.OperationID),
+		OperationID:          request.OperationID,
 		Configuration:        cfg,
 		History:              v2TranscriptMessagesFromBase(request.History),
 		Current:              v2TranscriptMessageFromBase(request.Current),
-		ContinuationRevision: Revision(request.ContinuationRevision),
+		ContinuationRevision: request.ContinuationRevision,
 	})
 	if err != nil {
 		var failure *OperationPreparationFailureError
@@ -112,9 +112,9 @@ func (a modelExecutorAdapter) ExecuteModel(
 	result, err := a.inner.ExecuteModel(
 		ctx,
 		ModelExecutionRequest{
-			SessionID:      SessionID(req.SessionID),
+			SessionID:      req.SessionID,
 			RunID:          RunID(req.TurnID),
-			OperationID:    OperationID(req.OperationID),
+			OperationID:    req.OperationID,
 			Configuration:  cfg,
 			History:        v2TranscriptMessagesFromBase(req.History),
 			Current:        v2TranscriptMessageFromBase(req.Current),
@@ -140,11 +140,11 @@ func (a templatePreparerAdapter) PrepareUserMessageSkillTemplate(
 	request basesession.UserMessageSkillTemplatePreparationRequest,
 ) (basesession.UserMessageSkillTemplateResult, error) {
 	res, err := a.inner.PrepareUserMessageSkillTemplate(ctx, UserMessageSkillTemplatePreparationRequest{
-		SessionID: SessionID(request.SessionID),
+		SessionID: request.SessionID,
 		Skill: ArtifactSelection{
 			RootID:           request.Skill.RootID,
 			ArtifactID:       request.Skill.ArtifactID,
-			ExpectedRevision: Revision(request.Skill.ExpectedRevision),
+			ExpectedRevision: basesession.Revision(request.Skill.ExpectedRevision),
 			ExpectedDigest:   request.Skill.ExpectedDigest,
 		},
 		Arguments: request.Arguments,
@@ -170,7 +170,7 @@ func (a instructionPreviewerAdapter) PreviewInstructionSkill(
 		Skill: ArtifactSelection{
 			RootID:           request.Skill.RootID,
 			ArtifactID:       request.Skill.ArtifactID,
-			ExpectedRevision: Revision(request.Skill.ExpectedRevision),
+			ExpectedRevision: basesession.Revision(request.Skill.ExpectedRevision),
 			ExpectedDigest:   request.Skill.ExpectedDigest,
 		},
 		Arguments: request.Arguments,
@@ -198,7 +198,7 @@ func (a toolExecutorAdapter) EvaluateTool(
 	}
 	call.Authorization = jsonutil.CloneRaw(req.ToolCall.Authorization)
 	eval, err := a.inner.EvaluateTool(ctx, ToolExecutionRequest{
-		SessionID:      SessionID(req.SessionID),
+		SessionID:      req.SessionID,
 		RunID:          RunID(req.TurnID),
 		ToolCall:       call,
 		Attempt:        jsonutil.CloneJSONInValue(req.Attempt),
@@ -236,7 +236,7 @@ func (a toolExecutorAdapter) ExecuteTool(
 	}
 	call.Authorization = jsonutil.CloneRaw(req.ToolCall.Authorization)
 	res, err := a.inner.ExecuteTool(ctx, ToolExecutionRequest{
-		SessionID:      SessionID(req.SessionID),
+		SessionID:      req.SessionID,
 		RunID:          RunID(req.TurnID),
 		ToolCall:       call,
 		Attempt:        jsonutil.CloneJSONInValue(req.Attempt),
@@ -270,7 +270,7 @@ func (a toolExecutorAdapter) ResolveToolWait(
 		return basesession.ToolWaitResolution{}, err
 	}
 	res, err := a.inner.ResolveToolWait(ctx, ToolWaitResolutionRequest{
-		SessionID:         SessionID(req.SessionID),
+		SessionID:         req.SessionID,
 		RunID:             RunID(req.TurnID),
 		Wait:              wait,
 		ToolCall:          call,
@@ -356,7 +356,7 @@ func (a appExecutorAdapter) PrepareAppTool(
 	request basesession.AppToolPreparationRequest,
 ) (basesession.AppToolPreparation, error) {
 	prep, err := a.inner.PrepareAppTool(ctx, AppToolPreparationRequest{
-		SessionID: SessionID(request.SessionID),
+		SessionID: request.SessionID,
 		RunID:     RunID(request.TurnID),
 		App:       v2AppInstanceFromBase(request.App),
 		ToolName:  request.ToolName,
@@ -377,10 +377,10 @@ func (a appExecutorAdapter) ReadAppResource(
 	request basesession.AppResourceReadRequest,
 ) (basesession.AppResourceReadResult, error) {
 	res, err := a.inner.ReadAppResource(ctx, AppResourceReadRequest{
-		SessionID:   SessionID(request.SessionID),
+		SessionID:   request.SessionID,
 		RunID:       RunID(request.TurnID),
 		App:         v2AppInstanceFromBase(request.App),
-		ViewID:      AppViewID(request.ViewID),
+		ViewID:      request.ViewID,
 		ResourceURI: request.ResourceURI,
 	})
 	if err != nil {
@@ -398,10 +398,10 @@ func (a appExecutorAdapter) ValidateAppContext(
 	request basesession.AppContextStagingRequest,
 ) (basesession.AppContextUpdate, error) {
 	validated, err := a.inner.ValidateAppContext(ctx, AppContextStagingRequest{
-		SessionID: SessionID(request.SessionID),
+		SessionID: request.SessionID,
 		RunID:     RunID(request.TurnID),
 		App:       v2AppInstanceFromBase(request.App),
-		ViewID:    AppViewID(request.ViewID),
+		ViewID:    request.ViewID,
 		Update:    v2AppContextUpdateFromBase(request.Update),
 	})
 	if err != nil {
@@ -460,7 +460,7 @@ func (a diagnosticSinkAdapter) ReportRuntimeDiagnostic(
 	d basesession.RuntimeDiagnostic,
 ) {
 	a.inner.ReportRuntimeDiagnostic(ctx, RuntimeDiagnostic{
-		SessionID: SessionID(d.SessionID),
+		SessionID: d.SessionID,
 		RunID:     RunID(d.TurnID),
 		Operation: d.Operation,
 		Message:   d.Message,
@@ -503,7 +503,7 @@ func (a checkpointSinkAdapter) HandleSessionDeleted(
 	sessionID basesession.SessionID,
 ) error {
 	if sink, ok := a.inner.(SessionDeletionSink); ok {
-		return sink.HandleSessionDeleted(ctx, SessionID(sessionID))
+		return sink.HandleSessionDeleted(ctx, sessionID)
 	}
 	return nil
 }

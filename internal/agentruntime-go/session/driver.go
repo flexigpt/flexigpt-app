@@ -18,31 +18,31 @@ const (
 )
 
 type DriverToolCallView struct {
-	ID                ToolCallID                  `json:"id"`
-	OriginOperationID OperationID                 `json:"originOperationID"`
-	Required          bool                        `json:"required"`
-	ProviderManaged   bool                        `json:"providerManaged"`
-	Automatic         bool                        `json:"automatic"`
-	State             basesession.ToolCallState   `json:"state"`
-	SelectedResult    *basesession.ToolResultKind `json:"selectedResult,omitempty"`
+	ID                basesession.ToolCallID       `json:"id"`
+	OriginOperationID basesession.ModelOperationID `json:"originOperationID"`
+	Required          bool                         `json:"required"`
+	ProviderManaged   bool                         `json:"providerManaged"`
+	Automatic         bool                         `json:"automatic"`
+	State             basesession.ToolCallState    `json:"state"`
+	SelectedResult    *basesession.ToolResultKind  `json:"selectedResult,omitempty"`
 }
 
 type DriverView struct {
-	RunState               basesession.TurnState `json:"runState"`
-	ActiveModelOperationID OperationID           `json:"activeModelOperationID,omitempty"`
-	Controls               AutomationControls    `json:"controls"`
-	RequestedCallIDs       []ToolCallID          `json:"requestedCallIDs,omitempty"`
-	ContinuationRequested  bool                  `json:"continuationRequested"`
-	ToolCalls              []DriverToolCallView  `json:"toolCalls,omitempty"`
+	RunState               basesession.TurnState        `json:"runState"`
+	ActiveModelOperationID basesession.ModelOperationID `json:"activeModelOperationID,omitempty"`
+	Controls               AutomationControls           `json:"controls"`
+	RequestedCallIDs       []basesession.ToolCallID     `json:"requestedCallIDs,omitempty"`
+	ContinuationRequested  bool                         `json:"continuationRequested"`
+	ToolCalls              []DriverToolCallView         `json:"toolCalls,omitempty"`
 }
 
 type DriverEvent struct {
-	Kind              DriverEventKind `json:"kind"`
-	OperationID       OperationID     `json:"operationID,omitempty"`
-	ToolCallID        ToolCallID      `json:"toolCallID,omitempty"`
-	ModelUsable       bool            `json:"modelUsable"`
-	ModelHasToolCalls bool            `json:"modelHasToolCalls"`
-	View              DriverView      `json:"view"`
+	Kind              DriverEventKind              `json:"kind"`
+	OperationID       basesession.ModelOperationID `json:"operationID,omitempty"`
+	ToolCallID        basesession.ToolCallID       `json:"toolCallID,omitempty"`
+	ModelUsable       bool                         `json:"modelUsable"`
+	ModelHasToolCalls bool                         `json:"modelHasToolCalls"`
+	View              DriverView                   `json:"view"`
 }
 
 type OperationIntentKind string
@@ -54,9 +54,9 @@ const (
 )
 
 type OperationIntent struct {
-	Kind       OperationIntentKind `json:"kind"`
-	ToolCallID ToolCallID          `json:"toolCallID,omitempty"`
-	Automatic  bool                `json:"automatic,omitempty"`
+	Kind       OperationIntentKind    `json:"kind"`
+	ToolCallID basesession.ToolCallID `json:"toolCallID,omitempty"`
+	Automatic  bool                   `json:"automatic,omitempty"`
 }
 
 type DriverTransition struct {

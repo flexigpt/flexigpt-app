@@ -9,19 +9,7 @@ import (
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 )
 
-type (
-	SessionID     string
-	RunID         string
-	CommandID     string
-	OperationID   string
-	ToolCallID    string
-	ToolAttemptID string
-	ToolResultID  string
-	WaitID        string
-	AppInstanceID string
-	AppViewID     string
-	Revision      uint64
-)
+type RunID string
 
 type UserInput struct {
 	// MessageID and MessageCreatedAt are runtime-only admission facts. They
@@ -36,8 +24,8 @@ type UserInput struct {
 }
 
 type ContinuationInput struct {
-	Revision         Revision                                `json:"revision"`
-	ConsumedRevision Revision                                `json:"consumedRevision,omitempty"`
+	Revision         basesession.Revision                    `json:"revision"`
+	ConsumedRevision basesession.Revision                    `json:"consumedRevision,omitempty"`
 	MessageID        string                                  `json:"messageID,omitempty"`
 	MessageCreatedAt time.Time                               `json:"messageCreatedAt,omitzero"`
 	Text             string                                  `json:"text,omitempty"`
@@ -67,10 +55,10 @@ type TranscriptMessage struct {
 	// payload, so durable replay can reconstruct the same conversation shape.
 	InjectedContext []string `json:"injectedContext,omitempty"`
 
-	OperationID     OperationID                 `json:"operationID,omitempty"`
-	Error           *basesession.OperationError `json:"error,omitempty"`
-	Metadata        json.RawMessage             `json:"metadata,omitempty"`
-	RuntimeMetadata json.RawMessage             `json:"runtimeMetadata,omitempty"`
+	OperationID     basesession.ModelOperationID `json:"operationID,omitempty"`
+	Error           *basesession.OperationError  `json:"error,omitempty"`
+	Metadata        json.RawMessage              `json:"metadata,omitempty"`
+	RuntimeMetadata json.RawMessage              `json:"runtimeMetadata,omitempty"`
 }
 
 type ToolBinding struct {
@@ -79,9 +67,9 @@ type ToolBinding struct {
 }
 
 type ToolResult struct {
-	ID             ToolResultID                        `json:"id"`
-	AttemptID      ToolAttemptID                       `json:"attemptID,omitempty"`
-	CallID         ToolCallID                          `json:"callID"`
+	ID             basesession.ToolResultID            `json:"id"`
+	AttemptID      basesession.ToolAttemptID           `json:"attemptID,omitempty"`
+	CallID         basesession.ToolCallID              `json:"callID"`
 	ProviderCallID string                              `json:"providerCallID,omitempty"`
 	Name           string                              `json:"name"`
 	ChoiceID       string                              `json:"choiceID,omitempty"`
@@ -92,33 +80,33 @@ type ToolResult struct {
 	Structured     json.RawMessage                     `json:"structured,omitempty"`
 	App            json.RawMessage                     `json:"app,omitempty"`
 	Error          string                              `json:"error,omitempty"`
-	AppInstanceID  AppInstanceID                       `json:"appInstanceID,omitempty"`
+	AppInstanceID  basesession.AppInstanceID           `json:"appInstanceID,omitempty"`
 	CreatedAt      time.Time                           `json:"createdAt"`
 }
 
 type ToolCall struct {
-	ID                    ToolCallID                 `json:"id"`
-	OriginOperationID     OperationID                `json:"originOperationID"`
-	ProviderCallID        string                     `json:"providerCallID,omitempty"`
-	Name                  string                     `json:"name"`
-	ChoiceID              string                     `json:"choiceID,omitempty"`
-	DisplayName           string                     `json:"displayName,omitempty"`
-	Description           string                     `json:"description,omitempty"`
-	Type                  inferenceSpec.ToolType     `json:"type,omitempty"`
-	Arguments             json.RawMessage            `json:"arguments,omitempty"`
-	Binding               ToolBinding                `json:"binding"`
-	Required              bool                       `json:"required"`
-	ProviderManaged       bool                       `json:"providerManaged,omitempty"`
-	Automatic             bool                       `json:"automatic,omitempty"`
-	Source                basesession.ToolCallSource `json:"source,omitempty"`
-	AppInstanceID         AppInstanceID              `json:"appInstanceID,omitempty"`
-	State                 basesession.ToolCallState  `json:"state"`
-	Attempts              []basesession.ToolAttempt  `json:"attempts,omitempty"`
-	Results               []ToolResult               `json:"results,omitempty"`
-	SelectedResultID      ToolResultID               `json:"selectedResultID,omitempty"`
-	WaitID                WaitID                     `json:"waitID,omitempty"`
-	LastFailure           string                     `json:"lastFailure,omitempty"`
-	ConsumedByOperationID OperationID                `json:"consumedByOperationID,omitempty"`
+	ID                    basesession.ToolCallID       `json:"id"`
+	OriginOperationID     basesession.ModelOperationID `json:"originOperationID"`
+	ProviderCallID        string                       `json:"providerCallID,omitempty"`
+	Name                  string                       `json:"name"`
+	ChoiceID              string                       `json:"choiceID,omitempty"`
+	DisplayName           string                       `json:"displayName,omitempty"`
+	Description           string                       `json:"description,omitempty"`
+	Type                  inferenceSpec.ToolType       `json:"type,omitempty"`
+	Arguments             json.RawMessage              `json:"arguments,omitempty"`
+	Binding               ToolBinding                  `json:"binding"`
+	Required              bool                         `json:"required"`
+	ProviderManaged       bool                         `json:"providerManaged,omitempty"`
+	Automatic             bool                         `json:"automatic,omitempty"`
+	Source                basesession.ToolCallSource   `json:"source,omitempty"`
+	AppInstanceID         basesession.AppInstanceID    `json:"appInstanceID,omitempty"`
+	State                 basesession.ToolCallState    `json:"state"`
+	Attempts              []basesession.ToolAttempt    `json:"attempts,omitempty"`
+	Results               []ToolResult                 `json:"results,omitempty"`
+	SelectedResultID      basesession.ToolResultID     `json:"selectedResultID,omitempty"`
+	WaitID                basesession.WaitID           `json:"waitID,omitempty"`
+	LastFailure           string                       `json:"lastFailure,omitempty"`
+	ConsumedByOperationID basesession.ModelOperationID `json:"consumedByOperationID,omitempty"`
 
 	// Authorization is executor-private. It is deliberately excluded from
 	// public snapshots and semantic checkpoint serialization.
@@ -126,7 +114,7 @@ type ToolCall struct {
 }
 
 type ToolCallProposal struct {
-	ID              ToolCallID                 `json:"id,omitempty"`
+	ID              basesession.ToolCallID     `json:"id,omitempty"`
 	ProviderCallID  string                     `json:"providerCallID,omitempty"`
 	Name            string                     `json:"name"`
 	ChoiceID        string                     `json:"choiceID,omitempty"`
@@ -143,11 +131,11 @@ type ToolCallProposal struct {
 }
 
 type WaitingRequest struct {
-	ID                 WaitID                       `json:"id"`
+	ID                 basesession.WaitID           `json:"id"`
 	Kind               basesession.WaitKind         `json:"kind"`
 	Status             basesession.WaitStatus       `json:"status"`
-	OperationID        OperationID                  `json:"operationID,omitempty"`
-	ToolCallID         ToolCallID                   `json:"toolCallID,omitempty"`
+	OperationID        basesession.ModelOperationID `json:"operationID,omitempty"`
+	ToolCallID         basesession.ToolCallID       `json:"toolCallID,omitempty"`
 	Summary            json.RawMessage              `json:"summary,omitempty"`
 	InputSchema        json.RawMessage              `json:"inputSchema,omitempty"`
 	AllowedResolutions []basesession.WaitResolution `json:"allowedResolutions,omitempty"`
@@ -160,8 +148,8 @@ type WaitingRequest struct {
 type AutomationHold struct {
 	Enabled           bool                            `json:"enabled"`
 	Scope             basesession.AutomationHoldScope `json:"scope,omitempty"`
-	TargetOperationID OperationID                     `json:"targetOperationID,omitempty"`
-	SetByCommandID    CommandID                       `json:"setByCommandID,omitempty"`
+	TargetOperationID basesession.ModelOperationID    `json:"targetOperationID,omitempty"`
+	SetByCommandID    basesession.CommandID           `json:"setByCommandID,omitempty"`
 }
 
 type AutomationControls struct {
@@ -175,11 +163,11 @@ type ModelOperationInput struct {
 	Configuration        SessionConfiguration `json:"configuration"`
 	History              []TranscriptMessage  `json:"history"`
 	Current              TranscriptMessage    `json:"current"`
-	ContinuationRevision Revision             `json:"continuationRevision,omitempty"`
+	ContinuationRevision basesession.Revision `json:"continuationRevision,omitempty"`
 }
 
 type ModelOperation struct {
-	ID               OperationID                     `json:"id"`
+	ID               basesession.ModelOperationID    `json:"id"`
 	State            basesession.ModelOperationState `json:"state"`
 	StartedAt        time.Time                       `json:"startedAt,omitzero"`
 	FinishedAt       time.Time                       `json:"finishedAt,omitzero"`
@@ -188,7 +176,7 @@ type ModelOperation struct {
 	StreamedText     string                          `json:"streamedText,omitempty"`
 	StreamedThinking string                          `json:"streamedThinking,omitempty"`
 	ProtocolOutputs  []json.RawMessage               `json:"protocolOutputs,omitempty"`
-	ToolCallIDs      []ToolCallID                    `json:"toolCallIDs,omitempty"`
+	ToolCallIDs      []basesession.ToolCallID        `json:"toolCallIDs,omitempty"`
 	Error            *basesession.OperationError     `json:"error,omitempty"`
 	Preparation      OperationPreparation            `json:"preparation"`
 	Usable           bool                            `json:"usable"`
@@ -212,10 +200,10 @@ type ModelOperation struct {
 
 type Run struct {
 	ID                     RunID                         `json:"id"`
-	SessionID              SessionID                     `json:"sessionID"`
+	SessionID              basesession.SessionID         `json:"sessionID"`
 	ParentRunID            RunID                         `json:"parentRunID,omitempty"`
 	RootRunID              RunID                         `json:"rootRunID,omitempty"`
-	Revision               Revision                      `json:"revision"`
+	Revision               basesession.Revision          `json:"revision"`
 	State                  basesession.TurnState         `json:"state"`
 	CreatedAt              time.Time                     `json:"createdAt"`
 	UpdatedAt              time.Time                     `json:"updatedAt"`
@@ -230,23 +218,23 @@ type Run struct {
 	ToolCalls              []ToolCall                    `json:"toolCalls,omitempty"`
 	WaitingRequests        []WaitingRequest              `json:"waitingRequests,omitempty"`
 	Apps                   []AppInstance                 `json:"apps,omitempty"`
-	RequestedCallIDs       []ToolCallID                  `json:"requestedCallIDs,omitempty"`
+	RequestedCallIDs       []basesession.ToolCallID      `json:"requestedCallIDs,omitempty"`
 	ContinuationRequested  bool                          `json:"continuationRequested,omitempty"`
-	ActiveModelOperationID OperationID                   `json:"activeModelOperationID,omitempty"`
+	ActiveModelOperationID basesession.ModelOperationID  `json:"activeModelOperationID,omitempty"`
 	Outcome                *basesession.TurnOutcome      `json:"outcome,omitempty"`
 	EventSequence          uint64                        `json:"eventSequence"`
 }
 
 type Session struct {
-	ID            SessionID            `json:"id"`
-	Revision      Revision             `json:"revision"`
-	Title         string               `json:"title,omitempty"`
-	CreatedAt     time.Time            `json:"createdAt"`
-	UpdatedAt     time.Time            `json:"updatedAt"`
-	Configuration SessionConfiguration `json:"configuration"`
-	Transcript    []TranscriptMessage  `json:"transcript,omitempty"`
-	RunIDs        []RunID              `json:"runIDs,omitempty"`
-	EventSequence uint64               `json:"eventSequence"`
+	ID            basesession.SessionID `json:"id"`
+	Revision      basesession.Revision  `json:"revision"`
+	Title         string                `json:"title,omitempty"`
+	CreatedAt     time.Time             `json:"createdAt"`
+	UpdatedAt     time.Time             `json:"updatedAt"`
+	Configuration SessionConfiguration  `json:"configuration"`
+	Transcript    []TranscriptMessage   `json:"transcript,omitempty"`
+	RunIDs        []RunID               `json:"runIDs,omitempty"`
+	EventSequence uint64                `json:"eventSequence"`
 }
 
 type SessionSnapshot struct {
@@ -256,23 +244,23 @@ type SessionSnapshot struct {
 }
 
 type RunSnapshot struct {
-	SessionID       SessionID `json:"sessionID"`
-	SessionRevision Revision  `json:"sessionRevision"`
-	Run             Run       `json:"run"`
+	SessionID       basesession.SessionID `json:"sessionID"`
+	SessionRevision basesession.Revision  `json:"sessionRevision"`
+	Run             Run                   `json:"run"`
 }
 
 type SessionListItem struct {
-	ID         SessionID `json:"id"`
-	Revision   Revision  `json:"revision"`
-	Title      string    `json:"title,omitempty"`
-	UpdatedAt  time.Time `json:"updatedAt"`
-	ActiveRuns []RunID   `json:"activeRuns,omitempty"`
+	ID         basesession.SessionID `json:"id"`
+	Revision   basesession.Revision  `json:"revision"`
+	Title      string                `json:"title,omitempty"`
+	UpdatedAt  time.Time             `json:"updatedAt"`
+	ActiveRuns []RunID               `json:"activeRuns,omitempty"`
 }
 
 type CommandMeta struct {
-	ID                      CommandID `json:"id"`
-	ExpectedSessionRevision *Revision `json:"expectedSessionRevision,omitempty"`
-	ExpectedRunRevision     *Revision `json:"expectedRunRevision,omitempty"`
+	ID                      basesession.CommandID `json:"id"`
+	ExpectedSessionRevision *basesession.Revision `json:"expectedSessionRevision,omitempty"`
+	ExpectedRunRevision     *basesession.Revision `json:"expectedRunRevision,omitempty"`
 }
 
 type OperationPreparationFailureDetails struct {
@@ -282,49 +270,49 @@ type OperationPreparationFailureDetails struct {
 }
 
 type CommandReceipt struct {
-	CommandID                CommandID                           `json:"commandID"`
+	CommandID                basesession.CommandID               `json:"commandID"`
 	Accepted                 bool                                `json:"accepted"`
 	Duplicate                bool                                `json:"duplicate,omitempty"`
-	SessionID                SessionID                           `json:"sessionID,omitempty"`
+	SessionID                basesession.SessionID               `json:"sessionID,omitempty"`
 	RunID                    RunID                               `json:"runID,omitempty"`
-	SessionRevision          Revision                            `json:"sessionRevision,omitempty"`
-	RunRevision              Revision                            `json:"runRevision,omitempty"`
-	OperationIDs             []OperationID                       `json:"operationIDs,omitempty"`
-	ToolCallIDs              []ToolCallID                        `json:"toolCallIDs,omitempty"`
-	WaitIDs                  []WaitID                            `json:"waitIDs,omitempty"`
-	AlreadyActiveToolCallIDs []ToolCallID                        `json:"alreadyActiveToolCallIDs,omitempty"`
+	SessionRevision          basesession.Revision                `json:"sessionRevision,omitempty"`
+	RunRevision              basesession.Revision                `json:"runRevision,omitempty"`
+	OperationIDs             []basesession.ModelOperationID      `json:"operationIDs,omitempty"`
+	ToolCallIDs              []basesession.ToolCallID            `json:"toolCallIDs,omitempty"`
+	WaitIDs                  []basesession.WaitID                `json:"waitIDs,omitempty"`
+	AlreadyActiveToolCallIDs []basesession.ToolCallID            `json:"alreadyActiveToolCallIDs,omitempty"`
 	StarterText              string                              `json:"starterText,omitempty"`
 	Message                  string                              `json:"message,omitempty"`
 	PreparationFailure       *OperationPreparationFailureDetails `json:"preparationFailure,omitempty"`
 }
 
 type CreateSessionCommand struct {
-	Meta          CommandMeta          `json:"meta"`
-	SessionID     SessionID            `json:"sessionID,omitempty"`
-	Title         string               `json:"title,omitempty"`
-	Configuration SessionConfiguration `json:"configuration,omitzero"`
+	Meta          CommandMeta           `json:"meta"`
+	SessionID     basesession.SessionID `json:"sessionID,omitempty"`
+	Title         string                `json:"title,omitempty"`
+	Configuration SessionConfiguration  `json:"configuration,omitzero"`
 }
 
 type UpdateSessionConfigurationCommand struct {
-	Meta          CommandMeta          `json:"meta"`
-	SessionID     SessionID            `json:"sessionID"`
-	Configuration SessionConfiguration `json:"configuration"`
+	Meta          CommandMeta           `json:"meta"`
+	SessionID     basesession.SessionID `json:"sessionID"`
+	Configuration SessionConfiguration  `json:"configuration"`
 }
 
 type RenameSessionCommand struct {
-	Meta      CommandMeta `json:"meta"`
-	SessionID SessionID   `json:"sessionID"`
-	Title     string      `json:"title"`
+	Meta      CommandMeta           `json:"meta"`
+	SessionID basesession.SessionID `json:"sessionID"`
+	Title     string                `json:"title"`
 }
 
 type DeleteSessionCommand struct {
-	Meta      CommandMeta `json:"meta"`
-	SessionID SessionID   `json:"sessionID"`
+	Meta      CommandMeta           `json:"meta"`
+	SessionID basesession.SessionID `json:"sessionID"`
 }
 
 type StartRunCommand struct {
 	Meta          CommandMeta             `json:"meta"`
-	SessionID     SessionID               `json:"sessionID"`
+	SessionID     basesession.SessionID   `json:"sessionID"`
 	RunID         RunID                   `json:"runID,omitempty"`
 	Input         UserInput               `json:"input"`
 	Configuration *SessionConfiguration   `json:"configuration,omitempty"`
@@ -332,61 +320,61 @@ type StartRunCommand struct {
 }
 
 type UpdateContinuationInputCommand struct {
-	Meta                  CommandMeta       `json:"meta"`
-	SessionID             SessionID         `json:"sessionID"`
-	RunID                 RunID             `json:"runID"`
-	ExpectedInputRevision *Revision         `json:"expectedInputRevision,omitempty"`
-	Input                 ContinuationInput `json:"input"`
+	Meta                  CommandMeta           `json:"meta"`
+	SessionID             basesession.SessionID `json:"sessionID"`
+	RunID                 RunID                 `json:"runID"`
+	ExpectedInputRevision *basesession.Revision `json:"expectedInputRevision,omitempty"`
+	Input                 ContinuationInput     `json:"input"`
 }
 
 type ContinueRunCommand struct {
-	Meta      CommandMeta `json:"meta"`
-	SessionID SessionID   `json:"sessionID"`
-	RunID     RunID       `json:"runID"`
+	Meta      CommandMeta           `json:"meta"`
+	SessionID basesession.SessionID `json:"sessionID"`
+	RunID     RunID                 `json:"runID"`
 }
 
 type ExecuteCallsCommand struct {
-	Meta      CommandMeta  `json:"meta"`
-	SessionID SessionID    `json:"sessionID"`
-	RunID     RunID        `json:"runID"`
-	CallIDs   []ToolCallID `json:"callIDs,omitempty"`
-	Continue  bool         `json:"continue"`
+	Meta      CommandMeta              `json:"meta"`
+	SessionID basesession.SessionID    `json:"sessionID"`
+	RunID     RunID                    `json:"runID"`
+	CallIDs   []basesession.ToolCallID `json:"callIDs,omitempty"`
+	Continue  bool                     `json:"continue"`
 }
 
 type RetryCallCommand struct {
-	Meta      CommandMeta `json:"meta"`
-	SessionID SessionID   `json:"sessionID"`
-	RunID     RunID       `json:"runID"`
-	CallID    ToolCallID  `json:"callID"`
+	Meta      CommandMeta            `json:"meta"`
+	SessionID basesession.SessionID  `json:"sessionID"`
+	RunID     RunID                  `json:"runID"`
+	CallID    basesession.ToolCallID `json:"callID"`
 }
 
 type SkipCallCommand struct {
-	Meta      CommandMeta `json:"meta"`
-	SessionID SessionID   `json:"sessionID"`
-	RunID     RunID       `json:"runID"`
-	CallID    ToolCallID  `json:"callID"`
+	Meta      CommandMeta            `json:"meta"`
+	SessionID basesession.SessionID  `json:"sessionID"`
+	RunID     RunID                  `json:"runID"`
+	CallID    basesession.ToolCallID `json:"callID"`
 }
 
 type CompleteCallAsErrorCommand struct {
-	Meta      CommandMeta `json:"meta"`
-	SessionID SessionID   `json:"sessionID"`
-	RunID     RunID       `json:"runID"`
-	CallID    ToolCallID  `json:"callID"`
-	Error     string      `json:"error"`
+	Meta      CommandMeta            `json:"meta"`
+	SessionID basesession.SessionID  `json:"sessionID"`
+	RunID     RunID                  `json:"runID"`
+	CallID    basesession.ToolCallID `json:"callID"`
+	Error     string                 `json:"error"`
 }
 
 type ResolveWaitCommand struct {
 	Meta       CommandMeta                `json:"meta"`
-	SessionID  SessionID                  `json:"sessionID"`
+	SessionID  basesession.SessionID      `json:"sessionID"`
 	RunID      RunID                      `json:"runID"`
-	WaitID     WaitID                     `json:"waitID"`
+	WaitID     basesession.WaitID         `json:"waitID"`
 	Resolution basesession.WaitResolution `json:"resolution"`
 	Input      json.RawMessage            `json:"input,omitempty"`
 }
 
 type SetAutomationHoldCommand struct {
 	Meta         CommandMeta                     `json:"meta"`
-	SessionID    SessionID                       `json:"sessionID"`
+	SessionID    basesession.SessionID           `json:"sessionID"`
 	RunID        RunID                           `json:"runID"`
 	Tools        bool                            `json:"tools"`
 	Continuation bool                            `json:"continuation"`
@@ -395,31 +383,31 @@ type SetAutomationHoldCommand struct {
 }
 
 type PauseRunCommand struct {
-	Meta      CommandMeta `json:"meta"`
-	SessionID SessionID   `json:"sessionID"`
-	RunID     RunID       `json:"runID"`
+	Meta      CommandMeta           `json:"meta"`
+	SessionID basesession.SessionID `json:"sessionID"`
+	RunID     RunID                 `json:"runID"`
 }
 
 type ResumeRunCommand struct {
-	Meta      CommandMeta `json:"meta"`
-	SessionID SessionID   `json:"sessionID"`
-	RunID     RunID       `json:"runID"`
+	Meta      CommandMeta           `json:"meta"`
+	SessionID basesession.SessionID `json:"sessionID"`
+	RunID     RunID                 `json:"runID"`
 }
 
 type CancelRunCommand struct {
-	Meta      CommandMeta `json:"meta"`
-	SessionID SessionID   `json:"sessionID"`
-	RunID     RunID       `json:"runID"`
-	Reason    string      `json:"reason,omitempty"`
+	Meta      CommandMeta           `json:"meta"`
+	SessionID basesession.SessionID `json:"sessionID"`
+	RunID     RunID                 `json:"runID"`
+	Reason    string                `json:"reason,omitempty"`
 }
 
 type EditAndResendCommand struct {
-	Meta                      CommandMeta             `json:"meta"`
-	SessionID                 SessionID               `json:"sessionID"`
-	ReplaceMessageID          string                  `json:"replaceMessageID"`
-	RunID                     RunID                   `json:"runID,omitempty"`
-	Input                     UserInput               `json:"input"`
-	CarryForwardToolResultIDs []ToolResultID          `json:"carryForwardToolResultIDs,omitempty"`
-	Configuration             *SessionConfiguration   `json:"configuration,omitempty"`
-	Limits                    *basesession.TurnLimits `json:"limits,omitempty"`
+	Meta                      CommandMeta                `json:"meta"`
+	SessionID                 basesession.SessionID      `json:"sessionID"`
+	ReplaceMessageID          string                     `json:"replaceMessageID"`
+	RunID                     RunID                      `json:"runID,omitempty"`
+	Input                     UserInput                  `json:"input"`
+	CarryForwardToolResultIDs []basesession.ToolResultID `json:"carryForwardToolResultIDs,omitempty"`
+	Configuration             *SessionConfiguration      `json:"configuration,omitempty"`
+	Limits                    *basesession.TurnLimits    `json:"limits,omitempty"`
 }

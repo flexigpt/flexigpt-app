@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
@@ -1250,7 +1251,7 @@ func (c *coordinator) materializeText(
 		used: &sessionRuntime.ResolvedArtifact{
 			RootID:     string(value.Artifact.RootID),
 			ArtifactID: string(value.Artifact.ArtifactID),
-			Revision:   sessionRuntime.Revision(value.ArtifactRevision),
+			Revision:   basesession.Revision(value.ArtifactRevision),
 			Digest:     string(value.DefinitionDigest),
 		},
 		label: string(value.Name),

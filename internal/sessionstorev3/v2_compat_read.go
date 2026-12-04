@@ -27,13 +27,13 @@ type V2SearchSessionsRequest struct {
 }
 
 type V2SessionListItem struct {
-	ID           sessionRuntime.SessionID `json:"id"`
-	Revision     sessionRuntime.Revision  `json:"revision"`
-	Title        string                   `json:"title,omitempty"`
-	CreatedAt    time.Time                `json:"createdAt"`
-	ModifiedAt   time.Time                `json:"modifiedAt"`
-	RunCount     int                      `json:"runCount"`
-	ActiveRunIDs []sessionRuntime.RunID   `json:"activeRunIDs,omitempty"`
+	ID           basesession.SessionID  `json:"id"`
+	Revision     basesession.Revision   `json:"revision"`
+	Title        string                 `json:"title,omitempty"`
+	CreatedAt    time.Time              `json:"createdAt"`
+	ModifiedAt   time.Time              `json:"modifiedAt"`
+	RunCount     int                    `json:"runCount"`
+	ActiveRunIDs []sessionRuntime.RunID `json:"activeRunIDs,omitempty"`
 }
 
 type V2SessionPage struct {
@@ -43,8 +43,8 @@ type V2SessionPage struct {
 
 type V2ConversationProjection struct {
 	SchemaVersion    V2SchemaVersion                    `json:"schemaVersion"`
-	SessionID        sessionRuntime.SessionID           `json:"sessionID"`
-	SessionRevision  sessionRuntime.Revision            `json:"sessionRevision"`
+	SessionID        basesession.SessionID              `json:"sessionID"`
+	SessionRevision  basesession.Revision               `json:"sessionRevision"`
 	Title            string                             `json:"title,omitempty"`
 	CreatedAt        time.Time                          `json:"createdAt"`
 	ModifiedAt       time.Time                          `json:"modifiedAt"`
@@ -53,14 +53,14 @@ type V2ConversationProjection struct {
 }
 
 type V2ListSessionRunsRequest struct {
-	SessionID  sessionRuntime.SessionID `json:"sessionID"`
-	ActiveOnly bool                     `json:"activeOnly,omitempty"`
-	Limit      int                      `json:"limit,omitempty"`
+	SessionID  basesession.SessionID `json:"sessionID"`
+	ActiveOnly bool                  `json:"activeOnly,omitempty"`
+	Limit      int                   `json:"limit,omitempty"`
 }
 
 type V2RunListItem struct {
 	ID               sessionRuntime.RunID     `json:"id"`
-	Revision         sessionRuntime.Revision  `json:"revision"`
+	Revision         basesession.Revision     `json:"revision"`
 	State            basesession.TurnState    `json:"state"`
 	CreatedAt        time.Time                `json:"createdAt"`
 	UpdatedAt        time.Time                `json:"updatedAt"`
@@ -84,7 +84,7 @@ func (s *Store) V2Compatibility() *V2Compatibility {
 
 func (c *V2Compatibility) ReadSession(
 	ctx context.Context,
-	id sessionRuntime.SessionID,
+	id basesession.SessionID,
 	_ bool,
 ) (sessionRuntime.Session, error) {
 	store, err := c.requireStore()
@@ -94,7 +94,7 @@ func (c *V2Compatibility) ReadSession(
 	if err := ctx.Err(); err != nil {
 		return sessionRuntime.Session{}, err
 	}
-	base, err := store.readBaseSession(basesession.SessionID(id))
+	base, err := store.readBaseSession(id)
 	if err != nil {
 		return sessionRuntime.Session{}, err
 	}
@@ -103,7 +103,7 @@ func (c *V2Compatibility) ReadSession(
 
 func (c *V2Compatibility) ReadConversation(
 	ctx context.Context,
-	id sessionRuntime.SessionID,
+	id basesession.SessionID,
 	forceFetch bool,
 ) (V2ConversationProjection, error) {
 	session, err := c.ReadSession(ctx, id, forceFetch)
@@ -124,7 +124,7 @@ func (c *V2Compatibility) ReadConversation(
 
 func (c *V2Compatibility) ReadRun(
 	ctx context.Context,
-	sessionID sessionRuntime.SessionID,
+	sessionID basesession.SessionID,
 	runID sessionRuntime.RunID,
 	_ bool,
 ) (sessionRuntime.RunSnapshot, error) {
@@ -135,7 +135,7 @@ func (c *V2Compatibility) ReadRun(
 	if err := ctx.Err(); err != nil {
 		return sessionRuntime.RunSnapshot{}, err
 	}
-	base, err := store.readBaseSession(basesession.SessionID(sessionID))
+	base, err := store.readBaseSession(sessionID)
 	if err != nil {
 		return sessionRuntime.RunSnapshot{}, err
 	}
@@ -149,7 +149,7 @@ func (c *V2Compatibility) ReadRun(
 		}
 		return sessionRuntime.RunSnapshot{
 			SessionID:       sessionID,
-			SessionRevision: sessionRuntime.Revision(base.Revision),
+			SessionRevision: base.Revision,
 			Run:             run,
 		}, nil
 	}
@@ -167,7 +167,7 @@ func (c *V2Compatibility) ListSessionRuns(
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	base, err := store.readBaseSession(basesession.SessionID(request.SessionID))
+	base, err := store.readBaseSession(request.SessionID)
 	if err != nil {
 		return nil, err
 	}
@@ -187,7 +187,7 @@ func (c *V2Compatibility) ListSessionRuns(
 		}
 		output = append(output, V2RunListItem{
 			ID:               sessionRuntime.RunID(turn.ID),
-			Revision:         sessionRuntime.Revision(turn.Revision),
+			Revision:         turn.Revision,
 			State:            turn.State,
 			CreatedAt:        turn.CreatedAt,
 			UpdatedAt:        turn.UpdatedAt,
@@ -279,7 +279,7 @@ func (c *V2Compatibility) SearchSessions(
 // recreate the removed V2 document envelope.
 func (c *V2Compatibility) ExportSession(
 	ctx context.Context,
-	id sessionRuntime.SessionID,
+	id basesession.SessionID,
 ) ([]byte, error) {
 	store, err := c.requireStore()
 	if err != nil {
@@ -288,7 +288,7 @@ func (c *V2Compatibility) ExportSession(
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	base, err := store.readBaseSession(basesession.SessionID(id))
+	base, err := store.readBaseSession(id)
 	if err != nil {
 		return nil, err
 	}

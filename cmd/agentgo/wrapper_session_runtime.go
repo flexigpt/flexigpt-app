@@ -236,7 +236,7 @@ func (w *SessionRuntimeWrapper) EditAndResend(
 }
 
 func (w *SessionRuntimeWrapper) GetSessionSnapshot(
-	sessionID sessionRuntime.SessionID,
+	sessionID basesession.SessionID,
 ) (sessionRuntime.SessionSnapshot, error) {
 	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (sessionRuntime.SessionSnapshot, error) {
 		return runtimeValue.GetSessionSnapshot(context.Background(), sessionID)

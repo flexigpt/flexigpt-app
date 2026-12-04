@@ -87,7 +87,7 @@ func decodeCompletionOutputs(
 		}
 
 		proposal = cloneToolProposal(proposal)
-		proposal.ID = sessionRuntime.ToolCallID(firstNonEmpty(call.ID, call.CallID))
+		proposal.ID = basesession.ToolCallID(firstNonEmpty(call.ID, call.CallID))
 		proposal.ProviderCallID = firstNonEmpty(call.CallID, call.ID)
 		proposal.Arguments = arguments
 		calls = append(calls, proposal)
@@ -106,7 +106,7 @@ func unresolvedCompletionToolCall(
 	}
 
 	return sessionRuntime.ToolCallProposal{
-		ID:             sessionRuntime.ToolCallID(firstNonEmpty(call.ID, call.CallID)),
+		ID:             basesession.ToolCallID(firstNonEmpty(call.ID, call.CallID)),
 		ProviderCallID: firstNonEmpty(call.CallID, call.ID),
 		Name:           call.Name,
 		ChoiceID:       call.ChoiceID,

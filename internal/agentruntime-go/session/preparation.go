@@ -3,16 +3,18 @@ package session
 import (
 	"context"
 	"fmt"
+
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 )
 
 type ModelOperationPreparationRequest struct {
-	SessionID            SessionID
+	SessionID            basesession.SessionID
 	RunID                RunID
-	OperationID          OperationID
+	OperationID          basesession.ModelOperationID
 	Configuration        SessionConfiguration
 	History              []TranscriptMessage
 	Current              TranscriptMessage
-	ContinuationRevision Revision
+	ContinuationRevision basesession.Revision
 }
 
 func RequirePreparedOperation(
