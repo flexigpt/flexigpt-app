@@ -77,8 +77,8 @@ func (w *MCPRuntimeWrapper) ListMCPServerTools(
 	server mcpServer.ServerID,
 	pageSize int,
 	pageToken string,
-) (mcpConnection.MCPToolCapabilityPage, error) {
-	return withMCPRuntime(w, func() (mcpConnection.MCPToolCapabilityPage, error) {
+) (mcpServer.MCPToolCapabilityPage, error) {
+	return withMCPRuntime(w, func() (mcpServer.MCPToolCapabilityPage, error) {
 		return w.runtime.ListToolsPage(
 			context.Background(),
 			server,
@@ -92,8 +92,8 @@ func (w *MCPRuntimeWrapper) ListMCPServerResources(
 	server mcpServer.ServerID,
 	pageSize int,
 	pageToken string,
-) (mcpConnection.MCPResourcePage, error) {
-	return withMCPRuntime(w, func() (mcpConnection.MCPResourcePage, error) {
+) (mcpServer.MCPResourcePage, error) {
+	return withMCPRuntime(w, func() (mcpServer.MCPResourcePage, error) {
 		return w.runtime.ListResourcesPage(
 			context.Background(),
 			server,
@@ -107,8 +107,8 @@ func (w *MCPRuntimeWrapper) ListMCPServerResourceTemplates(
 	server mcpServer.ServerID,
 	pageSize int,
 	pageToken string,
-) (mcpConnection.MCPResourceTemplatePage, error) {
-	return withMCPRuntime(w, func() (mcpConnection.MCPResourceTemplatePage, error) {
+) (mcpServer.MCPResourceTemplatePage, error) {
+	return withMCPRuntime(w, func() (mcpServer.MCPResourceTemplatePage, error) {
 		return w.runtime.ListResourceTemplatesPage(
 			context.Background(),
 			server,
@@ -122,8 +122,8 @@ func (w *MCPRuntimeWrapper) ListMCPServerPrompts(
 	server mcpServer.ServerID,
 	pageSize int,
 	pageToken string,
-) (mcpConnection.MCPPromptPage, error) {
-	return withMCPRuntime(w, func() (mcpConnection.MCPPromptPage, error) {
+) (mcpServer.MCPPromptPage, error) {
+	return withMCPRuntime(w, func() (mcpServer.MCPPromptPage, error) {
 		return w.runtime.ListPromptsPage(
 			context.Background(),
 			server,

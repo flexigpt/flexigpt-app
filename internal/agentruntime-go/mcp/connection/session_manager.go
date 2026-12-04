@@ -35,15 +35,15 @@ const (
 )
 
 type discoverySnapshotDigestPayload struct {
-	Server                    mcpServer.ServerID            `json:"server"`
-	NegotiatedProtocolVersion string                        `json:"negotiatedProtocolVersion,omitempty"`
-	ServerInfo                *MCPImplementationInfo        `json:"serverInfo,omitempty"`
-	ServerCapabilities        *MCPServerCapabilitiesSummary `json:"serverCapabilities,omitempty"`
-	Instructions              string                        `json:"instructions,omitempty"`
-	Tools                     []MCPToolCapability           `json:"tools,omitempty"`
-	Resources                 []MCPResourceRef              `json:"resources,omitempty"`
-	ResourceTemplates         []MCPResourceTemplateRef      `json:"resourceTemplates,omitempty"`
-	Prompts                   []MCPPromptRef                `json:"prompts,omitempty"`
+	Server                    mcpServer.ServerID                      `json:"server"`
+	NegotiatedProtocolVersion string                                  `json:"negotiatedProtocolVersion,omitempty"`
+	ServerInfo                *mcpServer.MCPImplementationInfo        `json:"serverInfo,omitempty"`
+	ServerCapabilities        *mcpServer.MCPServerCapabilitiesSummary `json:"serverCapabilities,omitempty"`
+	Instructions              string                                  `json:"instructions,omitempty"`
+	Tools                     []mcpServer.MCPToolCapability           `json:"tools,omitempty"`
+	Resources                 []mcpServer.MCPResourceRef              `json:"resources,omitempty"`
+	ResourceTemplates         []mcpServer.MCPResourceTemplateRef      `json:"resourceTemplates,omitempty"`
+	Prompts                   []mcpServer.MCPPromptRef                `json:"prompts,omitempty"`
 }
 
 type ClientSession interface {
@@ -52,29 +52,29 @@ type ClientSession interface {
 	Discover(
 		ctx context.Context,
 		config mcpServer.RuntimeConfig,
-	) (MCPDiscoverySnapshot, error)
+	) (mcpServer.MCPDiscoverySnapshot, error)
 
 	CallTool(
 		ctx context.Context,
 		toolName string,
 		arguments map[string]any,
-	) (*InvokeMCPToolResponseBody, error)
+	) (*mcpServer.InvokeMCPToolResponseBody, error)
 
 	ReadResource(
 		ctx context.Context,
 		uri string,
-	) (*MCPReadResourceResponseBody, error)
+	) (*mcpServer.MCPReadResourceResponseBody, error)
 
 	GetPrompt(
 		ctx context.Context,
 		name string,
 		arguments map[string]string,
-	) (*MCPGetPromptResponseBody, error)
+	) (*mcpServer.MCPGetPromptResponseBody, error)
 
 	Complete(
 		ctx context.Context,
-		request MCPCompleteArgumentRequestBody,
-	) (*MCPCompletionResult, error)
+		request mcpServer.MCPCompleteArgumentRequestBody,
+	) (*mcpServer.MCPCompletionResult, error)
 }
 
 type ClientFactory interface {
@@ -82,7 +82,7 @@ type ClientFactory interface {
 		ctx context.Context,
 		config mcpServer.RuntimeConfig,
 		authorization PreparedConnection,
-		notifications ClientNotificationSink,
+		notifications mcpServer.ClientNotificationSink,
 	) (ClientSession, error)
 }
 
@@ -93,10 +93,10 @@ type sessionState struct {
 	generation uint64
 	config     mcpServer.RuntimeConfig
 
-	status MCPServerStatus
+	status mcpServer.MCPServerStatus
 	client ClientSession
 
-	snapshot          MCPDiscoverySnapshot
+	snapshot          mcpServer.MCPDiscoverySnapshot
 	lastError         string
 	lastConnectedAt   time.Time
 	lastSyncedAt      time.Time
@@ -168,7 +168,7 @@ func NewMCPRuntimeManager(
 func (m *MCPRuntimeManager) Connect(
 	ctx context.Context,
 	ref mcpServer.ServerID,
-) (*MCPServerRuntimeSnapshot, error) {
+) (*mcpServer.MCPServerRuntimeSnapshot, error) {
 	if err := ref.Validate(); err != nil {
 		return nil, err
 	}
@@ -197,7 +197,7 @@ func (m *MCPRuntimeManager) Connect(
 func (m *MCPRuntimeManager) StartConnect(
 	ctx context.Context,
 	ref mcpServer.ServerID,
-) (*MCPServerRuntimeSnapshot, error) {
+) (*mcpServer.MCPServerRuntimeSnapshot, error) {
 	if err := ref.Validate(); err != nil {
 		return nil, err
 	}
@@ -284,7 +284,7 @@ func (m *MCPRuntimeManager) InvalidateCatalog(
 func (m *MCPRuntimeManager) ListTools(
 	ctx context.Context,
 	ref mcpServer.ServerID,
-) ([]MCPToolCapability, error) {
+) ([]mcpServer.MCPToolCapability, error) {
 	if err := ref.Validate(); err != nil {
 		return nil, err
 	}
@@ -292,7 +292,7 @@ func (m *MCPRuntimeManager) ListTools(
 	if err != nil {
 		return nil, err
 	}
-	output := append([]MCPToolCapability{}, snapshot.Tools...)
+	output := append([]mcpServer.MCPToolCapability{}, snapshot.Tools...)
 	sort.Slice(output, func(left, right int) bool {
 		return output[left].ToolName < output[right].ToolName
 	})
@@ -304,15 +304,15 @@ func (m *MCPRuntimeManager) ListToolsPage(
 	ref mcpServer.ServerID,
 	pageSize int,
 	pageToken string,
-) (MCPToolCapabilityPage, error) {
+) (mcpServer.MCPToolCapabilityPage, error) {
 	if err := ref.Validate(); err != nil {
-		return MCPToolCapabilityPage{}, err
+		return mcpServer.MCPToolCapabilityPage{}, err
 	}
 	snapshot, err := m.currentSnapshot(ref)
 	if err != nil {
-		return MCPToolCapabilityPage{}, err
+		return mcpServer.MCPToolCapabilityPage{}, err
 	}
-	values := make([]MCPToolCapability, len(snapshot.Tools))
+	values := make([]mcpServer.MCPToolCapability, len(snapshot.Tools))
 	for index, value := range snapshot.Tools {
 		values[index] = cloneTool(value)
 	}
@@ -328,9 +328,9 @@ func (m *MCPRuntimeManager) ListToolsPage(
 		pageToken,
 	)
 	if err != nil {
-		return MCPToolCapabilityPage{}, err
+		return mcpServer.MCPToolCapabilityPage{}, err
 	}
-	return MCPToolCapabilityPage{
+	return mcpServer.MCPToolCapabilityPage{
 		Items:         items,
 		NextPageToken: optionalMCPPageToken(next),
 	}, nil
@@ -339,7 +339,7 @@ func (m *MCPRuntimeManager) ListToolsPage(
 func (m *MCPRuntimeManager) ListResources(
 	ctx context.Context,
 	ref mcpServer.ServerID,
-) ([]MCPResourceRef, error) {
+) ([]mcpServer.MCPResourceRef, error) {
 	if err := ref.Validate(); err != nil {
 		return nil, err
 	}
@@ -347,7 +347,7 @@ func (m *MCPRuntimeManager) ListResources(
 	if err != nil {
 		return nil, err
 	}
-	output := append([]MCPResourceRef{}, snapshot.Resources...)
+	output := append([]mcpServer.MCPResourceRef{}, snapshot.Resources...)
 	sort.Slice(output, func(left, right int) bool {
 		return output[left].URI < output[right].URI
 	})
@@ -359,15 +359,15 @@ func (m *MCPRuntimeManager) ListResourcesPage(
 	ref mcpServer.ServerID,
 	pageSize int,
 	pageToken string,
-) (MCPResourcePage, error) {
+) (mcpServer.MCPResourcePage, error) {
 	if err := ref.Validate(); err != nil {
-		return MCPResourcePage{}, err
+		return mcpServer.MCPResourcePage{}, err
 	}
 	snapshot, err := m.currentSnapshot(ref)
 	if err != nil {
-		return MCPResourcePage{}, err
+		return mcpServer.MCPResourcePage{}, err
 	}
-	values := append([]MCPResourceRef(nil), snapshot.Resources...)
+	values := append([]mcpServer.MCPResourceRef(nil), snapshot.Resources...)
 	sort.Slice(values, func(left, right int) bool {
 		return values[left].URI < values[right].URI
 	})
@@ -376,9 +376,9 @@ func (m *MCPRuntimeManager) ListResourcesPage(
 		values, pageSize, pageToken,
 	)
 	if err != nil {
-		return MCPResourcePage{}, err
+		return mcpServer.MCPResourcePage{}, err
 	}
-	return MCPResourcePage{
+	return mcpServer.MCPResourcePage{
 		Items:         items,
 		NextPageToken: optionalMCPPageToken(next),
 	}, nil
@@ -387,7 +387,7 @@ func (m *MCPRuntimeManager) ListResourcesPage(
 func (m *MCPRuntimeManager) ListResourceTemplates(
 	ctx context.Context,
 	ref mcpServer.ServerID,
-) ([]MCPResourceTemplateRef, error) {
+) ([]mcpServer.MCPResourceTemplateRef, error) {
 	if err := ref.Validate(); err != nil {
 		return nil, err
 	}
@@ -396,7 +396,7 @@ func (m *MCPRuntimeManager) ListResourceTemplates(
 		return nil, err
 	}
 	output := append(
-		[]MCPResourceTemplateRef{},
+		[]mcpServer.MCPResourceTemplateRef{},
 		snapshot.ResourceTemplates...,
 	)
 	sort.Slice(output, func(left, right int) bool {
@@ -410,16 +410,16 @@ func (m *MCPRuntimeManager) ListResourceTemplatesPage(
 	ref mcpServer.ServerID,
 	pageSize int,
 	pageToken string,
-) (MCPResourceTemplatePage, error) {
+) (mcpServer.MCPResourceTemplatePage, error) {
 	if err := ref.Validate(); err != nil {
-		return MCPResourceTemplatePage{}, err
+		return mcpServer.MCPResourceTemplatePage{}, err
 	}
 	snapshot, err := m.currentSnapshot(ref)
 	if err != nil {
-		return MCPResourceTemplatePage{}, err
+		return mcpServer.MCPResourceTemplatePage{}, err
 	}
 	values := append(
-		[]MCPResourceTemplateRef(nil),
+		[]mcpServer.MCPResourceTemplateRef(nil),
 		snapshot.ResourceTemplates...,
 	)
 	sort.Slice(values, func(left, right int) bool {
@@ -430,9 +430,9 @@ func (m *MCPRuntimeManager) ListResourceTemplatesPage(
 		values, pageSize, pageToken,
 	)
 	if err != nil {
-		return MCPResourceTemplatePage{}, err
+		return mcpServer.MCPResourceTemplatePage{}, err
 	}
-	return MCPResourceTemplatePage{
+	return mcpServer.MCPResourceTemplatePage{
 		Items:         items,
 		NextPageToken: optionalMCPPageToken(next),
 	}, nil
@@ -441,7 +441,7 @@ func (m *MCPRuntimeManager) ListResourceTemplatesPage(
 func (m *MCPRuntimeManager) ListPrompts(
 	ctx context.Context,
 	ref mcpServer.ServerID,
-) ([]MCPPromptRef, error) {
+) ([]mcpServer.MCPPromptRef, error) {
 	if err := ref.Validate(); err != nil {
 		return nil, err
 	}
@@ -449,7 +449,7 @@ func (m *MCPRuntimeManager) ListPrompts(
 	if err != nil {
 		return nil, err
 	}
-	output := append([]MCPPromptRef{}, snapshot.Prompts...)
+	output := append([]mcpServer.MCPPromptRef{}, snapshot.Prompts...)
 	sort.Slice(output, func(left, right int) bool {
 		return output[left].PromptName < output[right].PromptName
 	})
@@ -461,15 +461,15 @@ func (m *MCPRuntimeManager) ListPromptsPage(
 	ref mcpServer.ServerID,
 	pageSize int,
 	pageToken string,
-) (MCPPromptPage, error) {
+) (mcpServer.MCPPromptPage, error) {
 	if err := ref.Validate(); err != nil {
-		return MCPPromptPage{}, err
+		return mcpServer.MCPPromptPage{}, err
 	}
 	snapshot, err := m.currentSnapshot(ref)
 	if err != nil {
-		return MCPPromptPage{}, err
+		return mcpServer.MCPPromptPage{}, err
 	}
-	values := append([]MCPPromptRef(nil), snapshot.Prompts...)
+	values := append([]mcpServer.MCPPromptRef(nil), snapshot.Prompts...)
 	sort.Slice(values, func(left, right int) bool {
 		return values[left].PromptName < values[right].PromptName
 	})
@@ -478,9 +478,9 @@ func (m *MCPRuntimeManager) ListPromptsPage(
 		values, pageSize, pageToken,
 	)
 	if err != nil {
-		return MCPPromptPage{}, err
+		return mcpServer.MCPPromptPage{}, err
 	}
-	return MCPPromptPage{
+	return mcpServer.MCPPromptPage{
 		Items:         items,
 		NextPageToken: optionalMCPPageToken(next),
 	}, nil
@@ -490,14 +490,14 @@ func (m *MCPRuntimeManager) ReadResource(
 	ctx context.Context,
 	ref mcpServer.ServerID,
 	uri string,
-) (*MCPReadResourceResponseBody, error) {
+) (*mcpServer.MCPReadResourceResponseBody, error) {
 	if err := ref.Validate(); err != nil {
 		return nil, err
 	}
 	if uri == "" {
 		return nil, fmt.Errorf(
 			"%w: MCP resource URI is required",
-			ErrMCPInvalidRuntimeRequest,
+			mcpServer.ErrMCPInvalidRuntimeRequest,
 		)
 	}
 
@@ -515,7 +515,7 @@ func (m *MCPRuntimeManager) ReadResource(
 	if body == nil {
 		return nil, fmt.Errorf(
 			"%w: MCP resource read returned no response",
-			ErrMCPRuntimeNotReady,
+			mcpServer.ErrMCPRuntimeNotReady,
 		)
 	}
 	return body, nil
@@ -526,14 +526,14 @@ func (m *MCPRuntimeManager) GetPrompt(
 	ref mcpServer.ServerID,
 	name string,
 	arguments map[string]string,
-) (*MCPGetPromptResponseBody, error) {
+) (*mcpServer.MCPGetPromptResponseBody, error) {
 	if err := ref.Validate(); err != nil {
 		return nil, err
 	}
 	if name == "" {
 		return nil, fmt.Errorf(
 			"%w: MCP prompt name is required",
-			ErrMCPInvalidRuntimeRequest,
+			mcpServer.ErrMCPInvalidRuntimeRequest,
 		)
 	}
 
@@ -555,7 +555,7 @@ func (m *MCPRuntimeManager) GetPrompt(
 	if body == nil {
 		return nil, fmt.Errorf(
 			"%w: MCP prompt read returned no response",
-			ErrMCPRuntimeNotReady,
+			mcpServer.ErrMCPRuntimeNotReady,
 		)
 	}
 	return body, nil
@@ -564,8 +564,8 @@ func (m *MCPRuntimeManager) GetPrompt(
 func (m *MCPRuntimeManager) Complete(
 	ctx context.Context,
 	ref mcpServer.ServerID,
-	request MCPCompleteArgumentRequestBody,
-) (*MCPCompletionResult, error) {
+	request mcpServer.MCPCompleteArgumentRequestBody,
+) (*mcpServer.MCPCompletionResult, error) {
 	if err := ref.Validate(); err != nil {
 		return nil, err
 	}
@@ -584,7 +584,7 @@ func (m *MCPRuntimeManager) Complete(
 	if body == nil {
 		return nil, fmt.Errorf(
 			"%w: MCP completion returned no response",
-			ErrMCPRuntimeNotReady,
+			mcpServer.ErrMCPRuntimeNotReady,
 		)
 	}
 	return body, nil
@@ -593,35 +593,35 @@ func (m *MCPRuntimeManager) Complete(
 func (m *MCPRuntimeManager) CallToolDryRun(
 	ctx context.Context,
 	ref mcpServer.ServerID,
-	request InvokeMCPToolRequestBody,
-) (mcpServer.RuntimeConfig, MCPToolCapability, error) {
+	request mcpServer.InvokeMCPToolRequestBody,
+) (mcpServer.RuntimeConfig, mcpServer.MCPToolCapability, error) {
 	if err := ref.Validate(); err != nil {
-		return mcpServer.RuntimeConfig{}, MCPToolCapability{}, err
+		return mcpServer.RuntimeConfig{}, mcpServer.MCPToolCapability{}, err
 	}
 	if request.ToolName == "" {
 		return mcpServer.RuntimeConfig{},
-			MCPToolCapability{},
-			fmt.Errorf("%w: MCP tool name is required", ErrMCPInvalidRuntimeRequest)
+			mcpServer.MCPToolCapability{},
+			fmt.Errorf("%w: MCP tool name is required", mcpServer.ErrMCPInvalidRuntimeRequest)
 	}
 
 	state, err := m.readySession(ref)
 	if err != nil {
-		return mcpServer.RuntimeConfig{}, MCPToolCapability{}, err
+		return mcpServer.RuntimeConfig{}, mcpServer.MCPToolCapability{}, err
 	}
 
 	tool, err := toolByName(state.snapshot, request.ToolName)
 	if err != nil {
-		return mcpServer.RuntimeConfig{}, MCPToolCapability{}, err
+		return mcpServer.RuntimeConfig{}, mcpServer.MCPToolCapability{}, err
 	}
 	if request.ToolDigest != "" &&
 		request.ToolDigest != tool.Digest {
 		override := state.config.Policy.ToolPolicies[tool.ToolName]
 		if !override.AllowStaleDigest {
 			return mcpServer.RuntimeConfig{},
-				MCPToolCapability{},
+				mcpServer.MCPToolCapability{},
 				fmt.Errorf(
 					"%w: MCP tool digest changed",
-					ErrMCPStaleReference,
+					mcpServer.ErrMCPStaleReference,
 				)
 		}
 	}
@@ -654,7 +654,7 @@ func (m *MCPRuntimeManager) AppPolicy(
 	if m.closed || state == nil || state.config.Server != ref {
 		return mcppolicy.MCPAppsPolicy{}, fmt.Errorf(
 			"%w: MCP server policy is unavailable",
-			ErrMCPRuntimeNotReady,
+			mcpServer.ErrMCPRuntimeNotReady,
 		)
 	}
 
@@ -664,8 +664,8 @@ func (m *MCPRuntimeManager) AppPolicy(
 func (m *MCPRuntimeManager) CallTool(
 	ctx context.Context,
 	ref mcpServer.ServerID,
-	request InvokeMCPToolRequestBody,
-) (*InvokeMCPToolResponseBody, error) {
+	request mcpServer.InvokeMCPToolRequestBody,
+) (*mcpServer.InvokeMCPToolResponseBody, error) {
 	if err := ref.Validate(); err != nil {
 		return nil, err
 	}
@@ -678,24 +678,24 @@ func (m *MCPRuntimeManager) CallTool(
 		request.ExpectedGeneration != state.generation {
 		return nil, fmt.Errorf(
 			"%w: MCP runtime generation changed after authorization",
-			ErrMCPStaleReference,
+			mcpServer.ErrMCPStaleReference,
 		)
 	}
 	if request.ExpectedSnapshotDigest != "" &&
 		request.ExpectedSnapshotDigest != state.snapshot.Digest {
 		return nil, fmt.Errorf(
 			"%w: MCP discovery snapshot changed after authorization",
-			ErrMCPStaleReference,
+			mcpServer.ErrMCPStaleReference,
 		)
 	}
 	tool, err := toolByName(state.snapshot, request.ToolName)
 	if err != nil {
 		return nil, err
 	}
-	if !tool.Enabled || tool.TaskSupport == MCPTaskSupportRequired {
+	if !tool.Enabled || tool.TaskSupport == mcpServer.MCPTaskSupportRequired {
 		return nil, fmt.Errorf(
 			"%w: MCP tool %q is disabled or unsupported",
-			ErrMCPPolicyDenied,
+			mcpServer.ErrMCPPolicyDenied,
 			tool.ToolName,
 		)
 	}
@@ -704,7 +704,7 @@ func (m *MCPRuntimeManager) CallTool(
 		if !override.AllowStaleDigest {
 			return nil, fmt.Errorf(
 				"%w: MCP tool digest changed",
-				ErrMCPStaleReference,
+				mcpServer.ErrMCPStaleReference,
 			)
 		}
 	}
@@ -723,7 +723,7 @@ func (m *MCPRuntimeManager) CallTool(
 	if body == nil {
 		return nil, fmt.Errorf(
 			"%w: MCP tool call returned no response",
-			ErrMCPRuntimeNotReady,
+			mcpServer.ErrMCPRuntimeNotReady,
 		)
 	}
 
@@ -747,7 +747,7 @@ func (m *MCPRuntimeManager) CallTool(
 		tool.App.ResourceURI != "" {
 		body.Provenance.AppResourceURI = tool.App.ResourceURI
 		if body.App == nil {
-			body.App = &MCPToolAppRenderInfo{
+			body.App = &mcpServer.MCPToolAppRenderInfo{
 				ResourceURI: tool.App.ResourceURI,
 			}
 		} else if body.App.ResourceURI == "" {
@@ -762,7 +762,7 @@ func (m *MCPRuntimeManager) CallTool(
 
 func (m *MCPRuntimeManager) OnClientNotification(
 	ctx context.Context,
-	event ClientNotification,
+	event mcpServer.ClientNotification,
 ) {
 	if m == nil || event.Server == "" {
 		return
@@ -854,7 +854,7 @@ func (m *MCPRuntimeManager) Close(ctx context.Context) error {
 func (m *MCPRuntimeManager) Refresh(
 	ctx context.Context,
 	ref mcpServer.ServerID,
-) (*MCPServerRuntimeSnapshot, error) {
+) (*mcpServer.MCPServerRuntimeSnapshot, error) {
 	if err := ref.Validate(); err != nil {
 		return nil, err
 	}
@@ -863,7 +863,7 @@ func (m *MCPRuntimeManager) Refresh(
 	if !found || state.client == nil {
 		return nil, fmt.Errorf(
 			"%w: MCP server is not connected",
-			ErrMCPRuntimeNotReady,
+			mcpServer.ErrMCPRuntimeNotReady,
 		)
 	}
 
@@ -887,7 +887,7 @@ func (m *MCPRuntimeManager) Refresh(
 		_ = m.Invalidate(context.WithoutCancel(ctx), ref)
 		return nil, fmt.Errorf(
 			"%w: MCP server version changed; reconnect is required",
-			ErrMCPStaleReference,
+			mcpServer.ErrMCPStaleReference,
 		)
 	}
 
@@ -911,12 +911,12 @@ func (m *MCPRuntimeManager) Refresh(
 		m.mu.Unlock()
 		return nil, fmt.Errorf(
 			"%w: MCP session changed during refresh",
-			ErrMCPRuntimeNotReady,
+			mcpServer.ErrMCPRuntimeNotReady,
 		)
 	}
 	current.config = cloneRuntimeConfig(config)
 	current.snapshot = cloneSnapshot(snapshot)
-	current.status = MCPServerStatusReady
+	current.status = mcpServer.MCPServerStatusReady
 	current.lastError = ""
 	current.lastSyncedAt = now
 	current.snapshotExpiresAt = now.Add(runtimeSnapshotTTL)
@@ -960,7 +960,7 @@ func (m *MCPRuntimeManager) Invalidate(
 func (m *MCPRuntimeManager) Status(
 	ctx context.Context,
 	ref mcpServer.ServerID,
-) (*MCPServerRuntimeSnapshot, error) {
+) (*mcpServer.MCPServerRuntimeSnapshot, error) {
 	if err := ref.Validate(); err != nil {
 		return nil, err
 	}
@@ -972,9 +972,9 @@ func (m *MCPRuntimeManager) Status(
 	}
 	state := m.sessions[ref]
 	if state == nil {
-		return &MCPServerRuntimeSnapshot{
+		return &mcpServer.MCPServerRuntimeSnapshot{
 			Server:     ref,
-			Status:     MCPServerStatusDisconnected,
+			Status:     mcpServer.MCPServerStatusDisconnected,
 			Generation: m.generations[ref],
 		}, nil
 	}
@@ -1009,7 +1009,7 @@ func (m *MCPRuntimeManager) connect(
 	generation uint64,
 	previous *sessionState,
 	timer *time.Timer,
-) (*MCPServerRuntimeSnapshot, error) {
+) (*mcpServer.MCPServerRuntimeSnapshot, error) {
 	if timer != nil {
 		timer.Stop()
 	}
@@ -1026,7 +1026,7 @@ func (m *MCPRuntimeManager) connect(
 	if !m.connectionCurrent(ref, generation) {
 		return nil, fmt.Errorf(
 			"%w: MCP connection was superseded",
-			ErrMCPRuntimeNotReady,
+			mcpServer.ErrMCPRuntimeNotReady,
 		)
 	}
 
@@ -1037,7 +1037,7 @@ func (m *MCPRuntimeManager) connect(
 	if err == nil && client == nil {
 		err = fmt.Errorf(
 			"%w: MCP client factory returned no session",
-			ErrMCPRuntimeNotReady,
+			mcpServer.ErrMCPRuntimeNotReady,
 		)
 	}
 	if err != nil {
@@ -1089,7 +1089,7 @@ func (m *MCPRuntimeManager) connect(
 		_ = closeMCPClient(ctx, client)
 		return nil, fmt.Errorf(
 			"%w: MCP connection was superseded",
-			ErrMCPRuntimeNotReady,
+			mcpServer.ErrMCPRuntimeNotReady,
 		)
 	}
 
@@ -1135,25 +1135,25 @@ func (m *MCPRuntimeManager) resolveForConnection(
 
 func (m *MCPRuntimeManager) currentSnapshot(
 	ref mcpServer.ServerID,
-) (MCPDiscoverySnapshot, error) {
+) (mcpServer.MCPDiscoverySnapshot, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	state := m.sessions[ref]
 	if m.closed || state == nil {
-		return MCPDiscoverySnapshot{}, fmt.Errorf(
+		return mcpServer.MCPDiscoverySnapshot{}, fmt.Errorf(
 			"%w: MCP server is not connected",
-			ErrMCPRuntimeNotReady,
+			mcpServer.ErrMCPRuntimeNotReady,
 		)
 	}
-	if state.status == MCPServerStatusReady && state.client != nil {
+	if state.status == mcpServer.MCPServerStatusReady && state.client != nil {
 		return cloneSnapshot(state.snapshot), nil
 	}
 	if state.snapshotStillValid(time.Now().UTC()) {
 		return cloneSnapshot(state.snapshot), nil
 	}
-	return MCPDiscoverySnapshot{}, fmt.Errorf(
+	return mcpServer.MCPDiscoverySnapshot{}, fmt.Errorf(
 		"%w: MCP server has no current discovery snapshot",
-		ErrMCPRuntimeNotReady,
+		mcpServer.ErrMCPRuntimeNotReady,
 	)
 }
 
@@ -1165,11 +1165,11 @@ func (m *MCPRuntimeManager) readySession(
 	state := m.sessions[ref]
 	if m.closed ||
 		state == nil ||
-		state.status != MCPServerStatusReady ||
+		state.status != mcpServer.MCPServerStatusReady ||
 		state.client == nil {
 		return nil, fmt.Errorf(
 			"%w: MCP server is not connected",
-			ErrMCPRuntimeNotReady,
+			mcpServer.ErrMCPRuntimeNotReady,
 		)
 	}
 	// Internal read-only view. Published config and discovery payloads are
@@ -1227,7 +1227,7 @@ func (m *MCPRuntimeManager) beginConnection(
 	next := &sessionState{
 		server:     ref,
 		generation: generation,
-		status:     MCPServerStatusConnecting,
+		status:     mcpServer.MCPServerStatusConnecting,
 	}
 	if previous != nil {
 		next.catalog = previous.catalog
@@ -1289,10 +1289,10 @@ func (m *MCPRuntimeManager) disconnectSession(
 	closed := cloneSessionState(state)
 	state.client = nil
 	state.generation = m.generations[ref]
-	state.status = MCPServerStatusDisconnected
+	state.status = mcpServer.MCPServerStatusDisconnected
 	state.lastError = ""
 	if !state.snapshotStillValid(time.Now().UTC()) {
-		state.snapshot = MCPDiscoverySnapshot{Server: ref}
+		state.snapshot = mcpServer.MCPDiscoverySnapshot{Server: ref}
 		state.lastSyncedAt = time.Time{}
 		state.snapshotExpiresAt = time.Time{}
 	}
@@ -1340,7 +1340,7 @@ func (m *MCPRuntimeManager) commitConnection(
 	resolved mcpServer.ResolvedServer,
 	config mcpServer.RuntimeConfig,
 	client ClientSession,
-	snapshot MCPDiscoverySnapshot,
+	snapshot mcpServer.MCPDiscoverySnapshot,
 	now time.Time,
 ) bool {
 	m.mu.Lock()
@@ -1360,7 +1360,7 @@ func (m *MCPRuntimeManager) commitConnection(
 		version:           resolved.Version,
 		generation:        generation,
 		config:            cloneRuntimeConfig(config),
-		status:            MCPServerStatusReady,
+		status:            mcpServer.MCPServerStatusReady,
 		client:            client,
 		snapshot:          cloneSnapshot(snapshot),
 		lastConnectedAt:   now,
@@ -1424,7 +1424,7 @@ func (m *MCPRuntimeManager) setErrorIfCurrent(
 	if state.generation != generation {
 		return false
 	}
-	state.status = MCPServerStatusError
+	state.status = mcpServer.MCPServerStatusError
 	if err != nil {
 		state.lastError = err.Error()
 	}
@@ -1497,14 +1497,14 @@ func (m *MCPRuntimeManager) scheduleRefresh(
 		return
 	}
 	if timer := m.timers[ref]; timer != nil {
-		timer.Reset(NotificationRefreshDebounce)
+		timer.Reset(mcpServer.NotificationRefreshDebounce)
 		return
 	}
 
 	generation := m.generations[ref]
 	var timer *time.Timer
 	timer = backgroundutil.AfterFunc(
-		NotificationRefreshDebounce,
+		mcpServer.NotificationRefreshDebounce,
 		"MCP discovery refresh",
 		func() {
 			refreshCtx, cancel := context.WithTimeout(
@@ -1530,13 +1530,13 @@ func (m *MCPRuntimeManager) scheduleRefresh(
 
 func runtimeSnapshot(
 	state *sessionState,
-) *MCPServerRuntimeSnapshot {
+) *mcpServer.MCPServerRuntimeSnapshot {
 	snapshot := state.snapshot
-	if state.status != MCPServerStatusReady &&
+	if state.status != mcpServer.MCPServerStatusReady &&
 		!state.snapshotStillValid(time.Now().UTC()) {
-		snapshot = MCPDiscoverySnapshot{Server: state.server}
+		snapshot = mcpServer.MCPDiscoverySnapshot{Server: state.server}
 	}
-	output := &MCPServerRuntimeSnapshot{
+	output := &mcpServer.MCPServerRuntimeSnapshot{
 		Server:                    state.server,
 		Catalog:                   state.catalog,
 		Status:                    state.status,
@@ -1575,7 +1575,7 @@ func (s *sessionState) snapshotStillValid(now time.Time) bool {
 }
 
 func normalizeSnapshot(
-	snapshot *MCPDiscoverySnapshot,
+	snapshot *mcpServer.MCPDiscoverySnapshot,
 	ref mcpServer.ServerID,
 	now time.Time,
 ) {
@@ -1612,7 +1612,7 @@ func normalizeSnapshot(
 	snapshot.SyncedAt = now.UTC().Format(time.RFC3339Nano)
 }
 
-func computeDiscoverySnapshotDigest(snap MCPDiscoverySnapshot) string {
+func computeDiscoverySnapshotDigest(snap mcpServer.MCPDiscoverySnapshot) string {
 	raw, err := jsonutil.EncodeToJSONRaw(discoverySnapshotDigestPayload{
 		Server:                    snap.Server,
 		NegotiatedProtocolVersion: snap.NegotiatedProtocolVersion,
@@ -1636,17 +1636,17 @@ func computeDiscoverySnapshotDigest(snap MCPDiscoverySnapshot) string {
 }
 
 func toolByName(
-	snapshot MCPDiscoverySnapshot,
+	snapshot mcpServer.MCPDiscoverySnapshot,
 	name string,
-) (MCPToolCapability, error) {
+) (mcpServer.MCPToolCapability, error) {
 	for _, tool := range snapshot.Tools {
 		if tool.ToolName == name {
 			return cloneTool(tool), nil
 		}
 	}
-	return MCPToolCapability{}, fmt.Errorf(
+	return mcpServer.MCPToolCapability{}, fmt.Errorf(
 		"%w: MCP tool %q was not found",
-		ErrMCPInvalidRuntimeRequest,
+		mcpServer.ErrMCPInvalidRuntimeRequest,
 		name,
 	)
 }
@@ -1718,7 +1718,7 @@ func paginateArtifactDiscoveryItems[T any](
 		if err != nil {
 			return nil, nil, fmt.Errorf(
 				"%w: invalid MCP discovery page token",
-				ErrMCPInvalidRuntimeRequest,
+				mcpServer.ErrMCPInvalidRuntimeRequest,
 			)
 		}
 		if token.Server != srv ||
@@ -1726,16 +1726,16 @@ func paginateArtifactDiscoveryItems[T any](
 			token.Kind != kind {
 			return nil, nil, fmt.Errorf(
 				"%w: stale MCP discovery page token",
-				ErrMCPStaleReference,
+				mcpServer.ErrMCPStaleReference,
 			)
 		}
 		if token.PageSize <= 0 ||
-			token.PageSize > MaxMCPServerPageSize ||
+			token.PageSize > mcpServer.MaxMCPServerPageSize ||
 			token.Index < 0 ||
 			token.Index > len(items) {
 			return nil, nil, fmt.Errorf(
 				"%w: invalid MCP discovery page token",
-				ErrMCPInvalidRuntimeRequest,
+				mcpServer.ErrMCPInvalidRuntimeRequest,
 			)
 		}
 
@@ -1743,10 +1743,10 @@ func paginateArtifactDiscoveryItems[T any](
 		pageSize = token.PageSize
 	} else {
 		if pageSize <= 0 {
-			pageSize = DefaultMCPPageSize
+			pageSize = mcpServer.DefaultMCPPageSize
 		}
-		if pageSize > MaxMCPServerPageSize {
-			pageSize = MaxMCPServerPageSize
+		if pageSize > mcpServer.MaxMCPServerPageSize {
+			pageSize = mcpServer.MaxMCPServerPageSize
 		}
 	}
 
@@ -1758,7 +1758,7 @@ func paginateArtifactDiscoveryItems[T any](
 
 	if end < len(items) {
 		token, err := encodeArtifactDiscoveryPageToken(
-			MCPDiscoveryPageToken{
+			mcpServer.MCPDiscoveryPageToken{
 				Server:         srv,
 				SnapshotDigest: snapshotDigest,
 				Kind:           kind,
@@ -1776,7 +1776,7 @@ func paginateArtifactDiscoveryItems[T any](
 }
 
 func encodeArtifactDiscoveryPageToken(
-	token MCPDiscoveryPageToken,
+	token mcpServer.MCPDiscoveryPageToken,
 ) (string, error) {
 	raw, err := json.Marshal(token)
 	if err != nil {
@@ -1787,15 +1787,15 @@ func encodeArtifactDiscoveryPageToken(
 
 func decodeArtifactDiscoveryPageToken(
 	value string,
-) (MCPDiscoveryPageToken, error) {
+) (mcpServer.MCPDiscoveryPageToken, error) {
 	raw, err := base64.RawURLEncoding.DecodeString(value)
 	if err != nil {
-		return MCPDiscoveryPageToken{}, err
+		return mcpServer.MCPDiscoveryPageToken{}, err
 	}
 
-	var token MCPDiscoveryPageToken
+	var token mcpServer.MCPDiscoveryPageToken
 	if err := json.Unmarshal(raw, &token); err != nil {
-		return MCPDiscoveryPageToken{}, err
+		return mcpServer.MCPDiscoveryPageToken{}, err
 	}
 	return token, nil
 }
@@ -1836,18 +1836,18 @@ func cloneRuntimeConfig(input mcpServer.RuntimeConfig) mcpServer.RuntimeConfig {
 }
 
 func cloneSnapshot(
-	input MCPDiscoverySnapshot,
-) MCPDiscoverySnapshot {
+	input mcpServer.MCPDiscoverySnapshot,
+) mcpServer.MCPDiscoverySnapshot {
 	output := input
 	output.ServerInfo = cloneImplementationInfo(input.ServerInfo)
 	output.ServerCapabilities = cloneCapabilities(input.ServerCapabilities)
 
-	output.Tools = make([]MCPToolCapability, len(input.Tools))
+	output.Tools = make([]mcpServer.MCPToolCapability, len(input.Tools))
 	for index, value := range input.Tools {
 		output.Tools[index] = cloneTool(value)
 	}
 
-	output.Resources = append([]MCPResourceRef(nil), input.Resources...)
+	output.Resources = append([]mcpServer.MCPResourceRef(nil), input.Resources...)
 	for index := range output.Resources {
 		output.Resources[index].Annotations = cloneAnyMap(
 			input.Resources[index].Annotations,
@@ -1855,7 +1855,7 @@ func cloneSnapshot(
 	}
 
 	output.ResourceTemplates = append(
-		[]MCPResourceTemplateRef(nil),
+		[]mcpServer.MCPResourceTemplateRef(nil),
 		input.ResourceTemplates...,
 	)
 	for index := range output.ResourceTemplates {
@@ -1867,7 +1867,7 @@ func cloneSnapshot(
 		)
 	}
 
-	output.Prompts = append([]MCPPromptRef(nil), input.Prompts...)
+	output.Prompts = append([]mcpServer.MCPPromptRef(nil), input.Prompts...)
 	for index := range output.Prompts {
 		output.Prompts[index].Arguments = maps.Clone(
 			input.Prompts[index].Arguments,
@@ -1876,7 +1876,7 @@ func cloneSnapshot(
 	return output
 }
 
-func cloneTool(input MCPToolCapability) MCPToolCapability {
+func cloneTool(input mcpServer.MCPToolCapability) mcpServer.MCPToolCapability {
 	output := input
 	output.InputSchema = cloneAnyMap(input.InputSchema)
 	output.OutputSchema = cloneAnyMap(input.OutputSchema)
@@ -1899,8 +1899,8 @@ func cloneTool(input MCPToolCapability) MCPToolCapability {
 }
 
 func cloneImplementationInfo(
-	input *MCPImplementationInfo,
-) *MCPImplementationInfo {
+	input *mcpServer.MCPImplementationInfo,
+) *mcpServer.MCPImplementationInfo {
 	if input == nil {
 		return nil
 	}
@@ -1909,8 +1909,8 @@ func cloneImplementationInfo(
 }
 
 func cloneCapabilities(
-	input *MCPServerCapabilitiesSummary,
-) *MCPServerCapabilitiesSummary {
+	input *mcpServer.MCPServerCapabilitiesSummary,
+) *mcpServer.MCPServerCapabilitiesSummary {
 	if input == nil {
 		return nil
 	}

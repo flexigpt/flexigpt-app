@@ -70,7 +70,7 @@ func (f *Factory) Connect(
 	ctx context.Context,
 	cfg mcpServer.RuntimeConfig,
 	resolved mcpConnection.PreparedConnection,
-	events mcpConnection.ClientNotificationSink,
+	events mcpServer.ClientNotificationSink,
 ) (mcpConnection.ClientSession, error) {
 	if err := cfg.Server.Validate(); err != nil {
 		return nil, err
