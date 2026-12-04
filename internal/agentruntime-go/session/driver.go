@@ -1,5 +1,9 @@
 package session
 
+import (
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
+)
+
 type DriverEventKind string
 
 const (
@@ -14,22 +18,22 @@ const (
 )
 
 type DriverToolCallView struct {
-	ID                ToolCallID      `json:"id"`
-	OriginOperationID OperationID     `json:"originOperationID"`
-	Required          bool            `json:"required"`
-	ProviderManaged   bool            `json:"providerManaged"`
-	Automatic         bool            `json:"automatic"`
-	State             ToolCallState   `json:"state"`
-	SelectedResult    *ToolResultKind `json:"selectedResult,omitempty"`
+	ID                ToolCallID                  `json:"id"`
+	OriginOperationID OperationID                 `json:"originOperationID"`
+	Required          bool                        `json:"required"`
+	ProviderManaged   bool                        `json:"providerManaged"`
+	Automatic         bool                        `json:"automatic"`
+	State             basesession.ToolCallState   `json:"state"`
+	SelectedResult    *basesession.ToolResultKind `json:"selectedResult,omitempty"`
 }
 
 type DriverView struct {
-	RunState               RunState             `json:"runState"`
-	ActiveModelOperationID OperationID          `json:"activeModelOperationID,omitempty"`
-	Controls               AutomationControls   `json:"controls"`
-	RequestedCallIDs       []ToolCallID         `json:"requestedCallIDs,omitempty"`
-	ContinuationRequested  bool                 `json:"continuationRequested"`
-	ToolCalls              []DriverToolCallView `json:"toolCalls,omitempty"`
+	RunState               basesession.TurnState `json:"runState"`
+	ActiveModelOperationID OperationID           `json:"activeModelOperationID,omitempty"`
+	Controls               AutomationControls    `json:"controls"`
+	RequestedCallIDs       []ToolCallID          `json:"requestedCallIDs,omitempty"`
+	ContinuationRequested  bool                  `json:"continuationRequested"`
+	ToolCalls              []DriverToolCallView  `json:"toolCalls,omitempty"`
 }
 
 type DriverEvent struct {
@@ -56,15 +60,15 @@ type OperationIntent struct {
 }
 
 type DriverTransition struct {
-	NextState    DriverState       `json:"nextState"`
-	Operations   []OperationIntent `json:"operations,omitempty"`
-	SetLifecycle *RunState         `json:"setLifecycle,omitempty"`
-	Outcome      *RunOutcome       `json:"outcome,omitempty"`
+	NextState    basesession.DriverState  `json:"nextState"`
+	Operations   []OperationIntent        `json:"operations,omitempty"`
+	SetLifecycle *basesession.TurnState   `json:"setLifecycle,omitempty"`
+	Outcome      *basesession.TurnOutcome `json:"outcome,omitempty"`
 }
 
 type ExecutionDriver interface {
 	Kind() string
 	Version() uint32
-	InitialState() DriverState
-	Advance(s DriverState, e DriverEvent) (DriverTransition, error)
+	InitialState() basesession.DriverState
+	Advance(s basesession.DriverState, e DriverEvent) (DriverTransition, error)
 }

@@ -23,166 +23,106 @@ type (
 	Revision      uint64
 )
 
-type MessageRole string
-
 const (
-	MessageRoleSystem    MessageRole = "system"
-	MessageRoleDeveloper MessageRole = "developer"
-	MessageRoleUser      MessageRole = "user"
-	MessageRoleAssistant MessageRole = "assistant"
-	MessageRoleTool      MessageRole = "tool"
+	MessageRoleSystem    = basesession.MessageRoleSystem
+	MessageRoleDeveloper = basesession.MessageRoleDeveloper
+	MessageRoleUser      = basesession.MessageRoleUser
+	MessageRoleAssistant = basesession.MessageRoleAssistant
+	MessageRoleTool      = basesession.MessageRoleTool
 )
 
-type RunState string
-
 const (
-	RunStateQueued     RunState = "queued"
-	RunStateRunning    RunState = "running"
-	RunStateWaiting    RunState = "waiting"
-	RunStatePaused     RunState = "paused"
-	RunStateCancelling RunState = "cancelling"
-	RunStateCompleted  RunState = "completed"
-	RunStateFailed     RunState = "failed"
-	RunStateCancelled  RunState = "cancelled"
+	RunStateQueued     = basesession.TurnStateQueued
+	RunStateRunning    = basesession.TurnStateRunning
+	RunStateWaiting    = basesession.TurnStateWaiting
+	RunStatePaused     = basesession.TurnStatePaused
+	RunStateCancelling = basesession.TurnStateCancelling
+	RunStateCompleted  = basesession.TurnStateCompleted
+	RunStateFailed     = basesession.TurnStateFailed
+	RunStateCancelled  = basesession.TurnStateCancelled
 )
 
-func (s RunState) Terminal() bool {
-	switch s {
-	case RunStateCompleted, RunStateFailed, RunStateCancelled:
-		return true
-	default:
-		return false
-	}
-}
-
-type OperationState string
-
 const (
-	OperationStateQueued      OperationState = "queued"
-	OperationStatePreparing   OperationState = "preparing"
-	OperationStateRunning     OperationState = "running"
-	OperationStateCompleted   OperationState = "completed"
-	OperationStateFailed      OperationState = "failed"
-	OperationStateInterrupted OperationState = "interrupted"
-	OperationStateCancelled   OperationState = "cancelled"
+	OperationStateQueued      = basesession.ModelOperationStateQueued
+	OperationStatePreparing   = basesession.ModelOperationStatePreparing
+	OperationStateRunning     = basesession.ModelOperationStateRunning
+	OperationStateCompleted   = basesession.ModelOperationStateCompleted
+	OperationStateFailed      = basesession.ModelOperationStateFailed
+	OperationStateInterrupted = basesession.ModelOperationStateInterrupted
+	OperationStateCancelled   = basesession.ModelOperationStateCancelled
 )
 
-func (s OperationState) Terminal() bool {
-	switch s {
-	case OperationStateCompleted,
-		OperationStateFailed,
-		OperationStateInterrupted,
-		OperationStateCancelled:
-		return true
-	default:
-		return false
-	}
-}
-
-type ToolCallState string
-
 const (
-	ToolCallStateProposed         ToolCallState = "proposed"
-	ToolCallStatePending          ToolCallState = "pending"
-	ToolCallStateEvaluationQueued ToolCallState = "evaluationQueued"
-	ToolCallStateEvaluating       ToolCallState = "evaluating"
-	ToolCallStateReady            ToolCallState = "ready"
-	ToolCallStateExecutionQueued  ToolCallState = "executionQueued"
-	ToolCallStateWaiting          ToolCallState = "waiting"
-	ToolCallStateRunning          ToolCallState = "running"
-	ToolCallStateResolved         ToolCallState = "resolved"
-	ToolCallStateFailed           ToolCallState = "failed"
-	ToolCallStateBlocked          ToolCallState = "blocked"
-	ToolCallStateUncertain        ToolCallState = "uncertain"
-	ToolCallStateCancelled        ToolCallState = "cancelled"
-	ToolCallStateObserved         ToolCallState = "observed"
+	ToolCallStateProposed         = basesession.ToolCallStateProposed
+	ToolCallStatePending          = basesession.ToolCallStatePending
+	ToolCallStateEvaluationQueued = basesession.ToolCallStateEvaluationQueued
+	ToolCallStateEvaluating       = basesession.ToolCallStateEvaluating
+	ToolCallStateReady            = basesession.ToolCallStateReady
+	ToolCallStateExecutionQueued  = basesession.ToolCallStateExecutionQueued
+	ToolCallStateWaiting          = basesession.ToolCallStateWaiting
+	ToolCallStateRunning          = basesession.ToolCallStateRunning
+	ToolCallStateResolved         = basesession.ToolCallStateResolved
+	ToolCallStateFailed           = basesession.ToolCallStateFailed
+	ToolCallStateBlocked          = basesession.ToolCallStateBlocked
+	ToolCallStateUncertain        = basesession.ToolCallStateUncertain
+	ToolCallStateCancelled        = basesession.ToolCallStateCancelled
+	ToolCallStateObserved         = basesession.ToolCallStateObserved
 )
 
-type ToolAttemptState string
-
 const (
-	ToolAttemptStateQueued    ToolAttemptState = "queued"
-	ToolAttemptStateRunning   ToolAttemptState = "running"
-	ToolAttemptStateCompleted ToolAttemptState = "completed"
-	ToolAttemptStateFailed    ToolAttemptState = "failed"
-	ToolAttemptStateCancelled ToolAttemptState = "cancelled"
-	ToolAttemptStateUncertain ToolAttemptState = "uncertain"
+	ToolAttemptStateQueued    = basesession.ToolAttemptStateQueued
+	ToolAttemptStateRunning   = basesession.ToolAttemptStateRunning
+	ToolAttemptStateCompleted = basesession.ToolAttemptStateCompleted
+	ToolAttemptStateFailed    = basesession.ToolAttemptStateFailed
+	ToolAttemptStateCancelled = basesession.ToolAttemptStateCancelled
+	ToolAttemptStateUncertain = basesession.ToolAttemptStateUncertain
 )
 
-type ToolResultKind string
-
 const (
-	ToolResultKindSuccess   ToolResultKind = "success"
-	ToolResultKindError     ToolResultKind = "error"
-	ToolResultKindSkipped   ToolResultKind = "skipped"
-	ToolResultKindUncertain ToolResultKind = "uncertain"
+	ToolResultKindSuccess   = basesession.ToolResultKindSuccess
+	ToolResultKindError     = basesession.ToolResultKindError
+	ToolResultKindSkipped   = basesession.ToolResultKindSkipped
+	ToolResultKindUncertain = basesession.ToolResultKindUncertain
 )
 
-type ToolBindingKind string
-
 const (
-	ToolBindingKindGo         ToolBindingKind = "go"
-	ToolBindingKindMCP        ToolBindingKind = "mcp"
-	ToolBindingKindSkill      ToolBindingKind = "skill"
-	ToolBindingKindProvider   ToolBindingKind = "provider"
-	ToolBindingKindUnresolved ToolBindingKind = "unresolved"
+	ToolBindingKindGo         = basesession.ToolBindingKindGo
+	ToolBindingKindMCP        = basesession.ToolBindingKindMCP
+	ToolBindingKindSkill      = basesession.ToolBindingKindSkill
+	ToolBindingKindProvider   = basesession.ToolBindingKindProvider
+	ToolBindingKindUnresolved = basesession.ToolBindingKindUnresolved
 )
 
-type WaitKind string
-
 const (
-	WaitKindApproval            WaitKind = "approval"
-	WaitKindManualToolExecution WaitKind = "manualToolExecution"
-	WaitKindUserInput           WaitKind = "userInput"
-	WaitKindConfiguration       WaitKind = "configuration"
-	WaitKindAuthentication      WaitKind = "authentication"
-	WaitKindContinuationReview  WaitKind = "continuationReview"
-	WaitKindRecovery            WaitKind = "recovery"
+	WaitKindApproval            = basesession.WaitKindApproval
+	WaitKindManualToolExecution = basesession.WaitKindManualToolExecution
+	WaitKindUserInput           = basesession.WaitKindUserInput
+	WaitKindConfiguration       = basesession.WaitKindConfiguration
+	WaitKindAuthentication      = basesession.WaitKindAuthentication
+	WaitKindContinuationReview  = basesession.WaitKindContinuationReview
+	WaitKindRecovery            = basesession.WaitKindRecovery
 )
 
-type WaitStatus string
-
 const (
-	WaitStatusPending   WaitStatus = "pending"
-	WaitStatusResolving WaitStatus = "resolving"
-	WaitStatusResolved  WaitStatus = "resolved"
-	WaitStatusExpired   WaitStatus = "expired"
-	WaitStatusCancelled WaitStatus = "cancelled"
-	WaitStatusInvalid   WaitStatus = "invalid"
+	WaitStatusPending   = basesession.WaitStatusPending
+	WaitStatusResolving = basesession.WaitStatusResolving
+	WaitStatusResolved  = basesession.WaitStatusResolved
+	WaitStatusExpired   = basesession.WaitStatusExpired
+	WaitStatusCancelled = basesession.WaitStatusCancelled
+	WaitStatusInvalid   = basesession.WaitStatusInvalid
 )
 
-// WaitResolution is a Session-owned, generic human-intervention decision.
-//
-// Concrete adapters translate these values to provider or policy-specific
-// decisions. The Session core never accepts external approval-token or
-// MCP-resolution strings directly.
-type WaitResolution string
-
 const (
-	WaitResolutionApproveOnce   WaitResolution = "approveOnce"
-	WaitResolutionApproveAlways WaitResolution = "approveAlways"
-	WaitResolutionDenyOnce      WaitResolution = "denyOnce"
-	WaitResolutionDenyAlways    WaitResolution = "denyAlways"
-	WaitResolutionContinue      WaitResolution = "continue"
-	WaitResolutionCancel        WaitResolution = "cancel"
+	WaitResolutionApproveOnce   = basesession.WaitResolutionApproveOnce
+	WaitResolutionApproveAlways = basesession.WaitResolutionApproveAlways
+	WaitResolutionDenyOnce      = basesession.WaitResolutionDenyOnce
+	WaitResolutionDenyAlways    = basesession.WaitResolutionDenyAlways
+	WaitResolutionContinue      = basesession.WaitResolutionContinue
+	WaitResolutionCancel        = basesession.WaitResolutionCancel
+
+	AutomationHoldOneBatch   = basesession.AutomationHoldOneBatch
+	AutomationHoldIndefinite = basesession.AutomationHoldIndefinite
 )
-
-type AutomationHoldScope string
-
-const (
-	AutomationHoldOneBatch   AutomationHoldScope = "oneBatch"
-	AutomationHoldIndefinite AutomationHoldScope = "indefinite"
-)
-
-type ArtifactReference struct {
-	RootID     string `json:"rootID"`
-	ArtifactID string `json:"artifactID"`
-}
-
-type HistorySelection struct {
-	All                      bool `json:"all,omitempty"`
-	IncludePreviousUserTurns int  `json:"includePreviousUserTurns,omitempty"`
-}
 
 type UserInput struct {
 	// MessageID and MessageCreatedAt are runtime-only admission facts. They
@@ -212,7 +152,7 @@ type ContinuationInput struct {
 type TranscriptMessage struct {
 	ID                  string                                  `json:"id"`
 	CreatedAt           time.Time                               `json:"createdAt"`
-	Role                MessageRole                             `json:"role"`
+	Role                basesession.MessageRole                 `json:"role"`
 	Status              string                                  `json:"status,omitempty"`
 	Text                string                                  `json:"text,omitempty"`
 	Attachments         []attachmentRuntime.AttachmentReference `json:"attachments,omitempty"`
@@ -228,20 +168,15 @@ type TranscriptMessage struct {
 	// payload, so durable replay can reconstruct the same conversation shape.
 	InjectedContext []string `json:"injectedContext,omitempty"`
 
-	OperationID     OperationID     `json:"operationID,omitempty"`
-	Error           *OperationError `json:"error,omitempty"`
-	Metadata        json.RawMessage `json:"metadata,omitempty"`
-	RuntimeMetadata json.RawMessage `json:"runtimeMetadata,omitempty"`
-}
-
-type OperationError struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	OperationID     OperationID                 `json:"operationID,omitempty"`
+	Error           *basesession.OperationError `json:"error,omitempty"`
+	Metadata        json.RawMessage             `json:"metadata,omitempty"`
+	RuntimeMetadata json.RawMessage             `json:"runtimeMetadata,omitempty"`
 }
 
 type ToolBinding struct {
-	Kind ToolBindingKind `json:"kind"`
-	Data json.RawMessage `json:"data,omitempty"`
+	Kind basesession.ToolBindingKind `json:"kind"`
+	Data json.RawMessage             `json:"data,omitempty"`
 }
 
 type ToolResult struct {
@@ -252,7 +187,7 @@ type ToolResult struct {
 	Name           string                              `json:"name"`
 	ChoiceID       string                              `json:"choiceID,omitempty"`
 	Type           inferenceSpec.ToolType              `json:"type,omitempty"`
-	Kind           ToolResultKind                      `json:"kind"`
+	Kind           basesession.ToolResultKind          `json:"kind"`
 	Text           string                              `json:"text,omitempty"`
 	Contents       []inferenceSpec.ToolOutputItemUnion `json:"contents,omitempty"`
 	Structured     json.RawMessage                     `json:"structured,omitempty"`
@@ -260,17 +195,6 @@ type ToolResult struct {
 	Error          string                              `json:"error,omitempty"`
 	AppInstanceID  AppInstanceID                       `json:"appInstanceID,omitempty"`
 	CreatedAt      time.Time                           `json:"createdAt"`
-}
-
-type ToolAttempt struct {
-	ID         ToolAttemptID    `json:"id"`
-	CallID     ToolCallID       `json:"callID"`
-	State      ToolAttemptState `json:"state"`
-	Automatic  bool             `json:"automatic"`
-	StartedAt  time.Time        `json:"startedAt,omitzero"`
-	FinishedAt time.Time        `json:"finishedAt,omitzero"`
-	Error      string           `json:"error,omitempty"`
-	Uncertain  bool             `json:"uncertain,omitempty"`
 }
 
 type ToolCall struct {
@@ -289,8 +213,8 @@ type ToolCall struct {
 	Automatic             bool                       `json:"automatic,omitempty"`
 	Source                basesession.ToolCallSource `json:"source,omitempty"`
 	AppInstanceID         AppInstanceID              `json:"appInstanceID,omitempty"`
-	State                 ToolCallState              `json:"state"`
-	Attempts              []ToolAttempt              `json:"attempts,omitempty"`
+	State                 basesession.ToolCallState  `json:"state"`
+	Attempts              []basesession.ToolAttempt  `json:"attempts,omitempty"`
 	Results               []ToolResult               `json:"results,omitempty"`
 	SelectedResultID      ToolResultID               `json:"selectedResultID,omitempty"`
 	WaitID                WaitID                     `json:"waitID,omitempty"`
@@ -320,25 +244,25 @@ type ToolCallProposal struct {
 }
 
 type WaitingRequest struct {
-	ID                 WaitID           `json:"id"`
-	Kind               WaitKind         `json:"kind"`
-	Status             WaitStatus       `json:"status"`
-	OperationID        OperationID      `json:"operationID,omitempty"`
-	ToolCallID         ToolCallID       `json:"toolCallID,omitempty"`
-	Summary            json.RawMessage  `json:"summary,omitempty"`
-	InputSchema        json.RawMessage  `json:"inputSchema,omitempty"`
-	AllowedResolutions []WaitResolution `json:"allowedResolutions,omitempty"`
-	CreatedAt          time.Time        `json:"createdAt"`
-	UpdatedAt          time.Time        `json:"updatedAt"`
-	ExpiresAt          *time.Time       `json:"expiresAt,omitempty"`
-	Error              string           `json:"error,omitempty"`
+	ID                 WaitID                       `json:"id"`
+	Kind               basesession.WaitKind         `json:"kind"`
+	Status             basesession.WaitStatus       `json:"status"`
+	OperationID        OperationID                  `json:"operationID,omitempty"`
+	ToolCallID         ToolCallID                   `json:"toolCallID,omitempty"`
+	Summary            json.RawMessage              `json:"summary,omitempty"`
+	InputSchema        json.RawMessage              `json:"inputSchema,omitempty"`
+	AllowedResolutions []basesession.WaitResolution `json:"allowedResolutions,omitempty"`
+	CreatedAt          time.Time                    `json:"createdAt"`
+	UpdatedAt          time.Time                    `json:"updatedAt"`
+	ExpiresAt          *time.Time                   `json:"expiresAt,omitempty"`
+	Error              string                       `json:"error,omitempty"`
 }
 
 type AutomationHold struct {
-	Enabled           bool                `json:"enabled"`
-	Scope             AutomationHoldScope `json:"scope,omitempty"`
-	TargetOperationID OperationID         `json:"targetOperationID,omitempty"`
-	SetByCommandID    CommandID           `json:"setByCommandID,omitempty"`
+	Enabled           bool                            `json:"enabled"`
+	Scope             basesession.AutomationHoldScope `json:"scope,omitempty"`
+	TargetOperationID OperationID                     `json:"targetOperationID,omitempty"`
+	SetByCommandID    CommandID                       `json:"setByCommandID,omitempty"`
 }
 
 type AutomationControls struct {
@@ -346,44 +270,6 @@ type AutomationControls struct {
 	AutomaticContinuation AutomationHold `json:"automaticContinuation"`
 	Paused                bool           `json:"paused"`
 	CancellationRequested bool           `json:"cancellationRequested"`
-}
-
-type SkillSessionState struct {
-	ID                    string              `json:"id,omitempty"`
-	Generation            Revision            `json:"generation"`
-	EstablishedGeneration Revision            `json:"establishedGeneration,omitempty"`
-	Enabled               []ArtifactReference `json:"enabled,omitempty"`
-	Active                []ArtifactReference `json:"active,omitempty"`
-}
-
-type RunLimits struct {
-	MaxModelOperations int `json:"maxModelOperations,omitempty"`
-	MaxToolAttempts    int `json:"maxToolAttempts,omitempty"`
-}
-
-type RunUsage struct {
-	ModelOperations int `json:"modelOperations"`
-	ToolAttempts    int `json:"toolAttempts"`
-}
-
-type RunOutcomeKind string
-
-const (
-	RunOutcomeCompleted RunOutcomeKind = "completed"
-	RunOutcomeFailed    RunOutcomeKind = "failed"
-	RunOutcomeCancelled RunOutcomeKind = "cancelled"
-)
-
-type RunOutcome struct {
-	Kind    RunOutcomeKind `json:"kind"`
-	Code    string         `json:"code,omitempty"`
-	Message string         `json:"message,omitempty"`
-}
-
-type DriverState struct {
-	Kind    string          `json:"kind"`
-	Version uint32          `json:"version"`
-	Data    json.RawMessage `json:"data,omitempty"`
 }
 
 type ModelOperationInput struct {
@@ -394,19 +280,19 @@ type ModelOperationInput struct {
 }
 
 type ModelOperation struct {
-	ID               OperationID          `json:"id"`
-	State            OperationState       `json:"state"`
-	StartedAt        time.Time            `json:"startedAt,omitzero"`
-	FinishedAt       time.Time            `json:"finishedAt,omitzero"`
-	Automatic        bool                 `json:"automatic,omitempty"`
-	Request          ModelOperationInput  `json:"request"`
-	StreamedText     string               `json:"streamedText,omitempty"`
-	StreamedThinking string               `json:"streamedThinking,omitempty"`
-	ProtocolOutputs  []json.RawMessage    `json:"protocolOutputs,omitempty"`
-	ToolCallIDs      []ToolCallID         `json:"toolCallIDs,omitempty"`
-	Error            *OperationError      `json:"error,omitempty"`
-	Preparation      OperationPreparation `json:"preparation"`
-	Usable           bool                 `json:"usable"`
+	ID               OperationID                     `json:"id"`
+	State            basesession.ModelOperationState `json:"state"`
+	StartedAt        time.Time                       `json:"startedAt,omitzero"`
+	FinishedAt       time.Time                       `json:"finishedAt,omitzero"`
+	Automatic        bool                            `json:"automatic,omitempty"`
+	Request          ModelOperationInput             `json:"request"`
+	StreamedText     string                          `json:"streamedText,omitempty"`
+	StreamedThinking string                          `json:"streamedThinking,omitempty"`
+	ProtocolOutputs  []json.RawMessage               `json:"protocolOutputs,omitempty"`
+	ToolCallIDs      []ToolCallID                    `json:"toolCallIDs,omitempty"`
+	Error            *basesession.OperationError     `json:"error,omitempty"`
+	Preparation      OperationPreparation            `json:"preparation"`
+	Usable           bool                            `json:"usable"`
 
 	// Usage is the provider-reported token usage for this one model
 	// operation. It is intentionally separate from Run.Usage, which tracks
@@ -426,30 +312,30 @@ type ModelOperation struct {
 }
 
 type Run struct {
-	ID                     RunID                `json:"id"`
-	SessionID              SessionID            `json:"sessionID"`
-	ParentRunID            RunID                `json:"parentRunID,omitempty"`
-	RootRunID              RunID                `json:"rootRunID,omitempty"`
-	Revision               Revision             `json:"revision"`
-	State                  RunState             `json:"state"`
-	CreatedAt              time.Time            `json:"createdAt"`
-	UpdatedAt              time.Time            `json:"updatedAt"`
-	Driver                 DriverState          `json:"driver"`
-	Configuration          SessionConfiguration `json:"configuration"`
-	SkillSession           SkillSessionState    `json:"skillSession"`
-	Controls               AutomationControls   `json:"controls"`
-	Limits                 RunLimits            `json:"limits"`
-	Usage                  RunUsage             `json:"usage"`
-	Continuation           ContinuationInput    `json:"continuation"`
-	ModelOperations        []ModelOperation     `json:"modelOperations,omitempty"`
-	ToolCalls              []ToolCall           `json:"toolCalls,omitempty"`
-	WaitingRequests        []WaitingRequest     `json:"waitingRequests,omitempty"`
-	Apps                   []AppInstance        `json:"apps,omitempty"`
-	RequestedCallIDs       []ToolCallID         `json:"requestedCallIDs,omitempty"`
-	ContinuationRequested  bool                 `json:"continuationRequested,omitempty"`
-	ActiveModelOperationID OperationID          `json:"activeModelOperationID,omitempty"`
-	Outcome                *RunOutcome          `json:"outcome,omitempty"`
-	EventSequence          uint64               `json:"eventSequence"`
+	ID                     RunID                         `json:"id"`
+	SessionID              SessionID                     `json:"sessionID"`
+	ParentRunID            RunID                         `json:"parentRunID,omitempty"`
+	RootRunID              RunID                         `json:"rootRunID,omitempty"`
+	Revision               Revision                      `json:"revision"`
+	State                  basesession.TurnState         `json:"state"`
+	CreatedAt              time.Time                     `json:"createdAt"`
+	UpdatedAt              time.Time                     `json:"updatedAt"`
+	Driver                 basesession.DriverState       `json:"driver"`
+	Configuration          SessionConfiguration          `json:"configuration"`
+	SkillSession           basesession.SkillSessionState `json:"skillSession"`
+	Controls               AutomationControls            `json:"controls"`
+	Limits                 basesession.TurnLimits        `json:"limits"`
+	Usage                  basesession.TurnUsage         `json:"usage"`
+	Continuation           ContinuationInput             `json:"continuation"`
+	ModelOperations        []ModelOperation              `json:"modelOperations,omitempty"`
+	ToolCalls              []ToolCall                    `json:"toolCalls,omitempty"`
+	WaitingRequests        []WaitingRequest              `json:"waitingRequests,omitempty"`
+	Apps                   []AppInstance                 `json:"apps,omitempty"`
+	RequestedCallIDs       []ToolCallID                  `json:"requestedCallIDs,omitempty"`
+	ContinuationRequested  bool                          `json:"continuationRequested,omitempty"`
+	ActiveModelOperationID OperationID                   `json:"activeModelOperationID,omitempty"`
+	Outcome                *basesession.TurnOutcome      `json:"outcome,omitempty"`
+	EventSequence          uint64                        `json:"eventSequence"`
 }
 
 type Session struct {
@@ -538,12 +424,12 @@ type DeleteSessionCommand struct {
 }
 
 type StartRunCommand struct {
-	Meta          CommandMeta           `json:"meta"`
-	SessionID     SessionID             `json:"sessionID"`
-	RunID         RunID                 `json:"runID,omitempty"`
-	Input         UserInput             `json:"input"`
-	Configuration *SessionConfiguration `json:"configuration,omitempty"`
-	Limits        *RunLimits            `json:"limits,omitempty"`
+	Meta          CommandMeta             `json:"meta"`
+	SessionID     SessionID               `json:"sessionID"`
+	RunID         RunID                   `json:"runID,omitempty"`
+	Input         UserInput               `json:"input"`
+	Configuration *SessionConfiguration   `json:"configuration,omitempty"`
+	Limits        *basesession.TurnLimits `json:"limits,omitempty"`
 }
 
 type UpdateContinuationInputCommand struct {
@@ -591,22 +477,22 @@ type CompleteCallAsErrorCommand struct {
 }
 
 type ResolveWaitCommand struct {
-	Meta       CommandMeta     `json:"meta"`
-	SessionID  SessionID       `json:"sessionID"`
-	RunID      RunID           `json:"runID"`
-	WaitID     WaitID          `json:"waitID"`
-	Resolution WaitResolution  `json:"resolution"`
-	Input      json.RawMessage `json:"input,omitempty"`
+	Meta       CommandMeta                `json:"meta"`
+	SessionID  SessionID                  `json:"sessionID"`
+	RunID      RunID                      `json:"runID"`
+	WaitID     WaitID                     `json:"waitID"`
+	Resolution basesession.WaitResolution `json:"resolution"`
+	Input      json.RawMessage            `json:"input,omitempty"`
 }
 
 type SetAutomationHoldCommand struct {
-	Meta         CommandMeta         `json:"meta"`
-	SessionID    SessionID           `json:"sessionID"`
-	RunID        RunID               `json:"runID"`
-	Tools        bool                `json:"tools"`
-	Continuation bool                `json:"continuation"`
-	Enabled      bool                `json:"enabled"`
-	Scope        AutomationHoldScope `json:"scope,omitempty"`
+	Meta         CommandMeta                     `json:"meta"`
+	SessionID    SessionID                       `json:"sessionID"`
+	RunID        RunID                           `json:"runID"`
+	Tools        bool                            `json:"tools"`
+	Continuation bool                            `json:"continuation"`
+	Enabled      bool                            `json:"enabled"`
+	Scope        basesession.AutomationHoldScope `json:"scope,omitempty"`
 }
 
 type PauseRunCommand struct {
@@ -629,12 +515,12 @@ type CancelRunCommand struct {
 }
 
 type EditAndResendCommand struct {
-	Meta                      CommandMeta           `json:"meta"`
-	SessionID                 SessionID             `json:"sessionID"`
-	ReplaceMessageID          string                `json:"replaceMessageID"`
-	RunID                     RunID                 `json:"runID,omitempty"`
-	Input                     UserInput             `json:"input"`
-	CarryForwardToolResultIDs []ToolResultID        `json:"carryForwardToolResultIDs,omitempty"`
-	Configuration             *SessionConfiguration `json:"configuration,omitempty"`
-	Limits                    *RunLimits            `json:"limits,omitempty"`
+	Meta                      CommandMeta             `json:"meta"`
+	SessionID                 SessionID               `json:"sessionID"`
+	ReplaceMessageID          string                  `json:"replaceMessageID"`
+	RunID                     RunID                   `json:"runID,omitempty"`
+	Input                     UserInput               `json:"input"`
+	CarryForwardToolResultIDs []ToolResultID          `json:"carryForwardToolResultIDs,omitempty"`
+	Configuration             *SessionConfiguration   `json:"configuration,omitempty"`
+	Limits                    *basesession.TurnLimits `json:"limits,omitempty"`
 }

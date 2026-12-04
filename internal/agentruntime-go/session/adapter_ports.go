@@ -153,11 +153,8 @@ func (a templatePreparerAdapter) PrepareUserMessageSkillTemplate(
 		return basesession.UserMessageSkillTemplateResult{}, err
 	}
 	return basesession.UserMessageSkillTemplateResult{
-		Skill: basesession.ArtifactReference{
-			RootID:     res.Skill.RootID,
-			ArtifactID: res.Skill.ArtifactID,
-		},
-		Text: res.Text,
+		Skill: res.Skill,
+		Text:  res.Text,
 	}, nil
 }
 
@@ -182,11 +179,8 @@ func (a instructionPreviewerAdapter) PreviewInstructionSkill(
 		return basesession.InstructionSkillPreviewResult{}, err
 	}
 	return basesession.InstructionSkillPreviewResult{
-		Skill: basesession.ArtifactReference{
-			RootID:     res.Skill.RootID,
-			ArtifactID: res.Skill.ArtifactID,
-		},
-		Text: res.Text,
+		Skill: res.Skill,
+		Text:  res.Text,
 	}, nil
 }
 
@@ -203,15 +197,11 @@ func (a toolExecutorAdapter) EvaluateTool(
 		return basesession.ToolEvaluation{}, err
 	}
 	call.Authorization = jsonutil.CloneRaw(req.ToolCall.Authorization)
-	attempt, err := jsonutil.TranslateJSON[ToolAttempt](req.Attempt)
-	if err != nil {
-		return basesession.ToolEvaluation{}, err
-	}
 	eval, err := a.inner.EvaluateTool(ctx, ToolExecutionRequest{
 		SessionID:      SessionID(req.SessionID),
 		RunID:          RunID(req.TurnID),
 		ToolCall:       call,
-		Attempt:        attempt,
+		Attempt:        jsonutil.CloneJSONInValue(req.Attempt),
 		SkillSessionID: req.SkillSessionID,
 		Authorization:  jsonutil.CloneRaw(req.Authorization),
 	})
@@ -245,15 +235,11 @@ func (a toolExecutorAdapter) ExecuteTool(
 		return basesession.ToolExecutionResult{}, err
 	}
 	call.Authorization = jsonutil.CloneRaw(req.ToolCall.Authorization)
-	attempt, err := jsonutil.TranslateJSON[ToolAttempt](req.Attempt)
-	if err != nil {
-		return basesession.ToolExecutionResult{}, err
-	}
 	res, err := a.inner.ExecuteTool(ctx, ToolExecutionRequest{
 		SessionID:      SessionID(req.SessionID),
 		RunID:          RunID(req.TurnID),
 		ToolCall:       call,
-		Attempt:        attempt,
+		Attempt:        jsonutil.CloneJSONInValue(req.Attempt),
 		SkillSessionID: req.SkillSessionID,
 		Authorization:  jsonutil.CloneRaw(req.Authorization),
 	})
@@ -288,7 +274,7 @@ func (a toolExecutorAdapter) ResolveToolWait(
 		RunID:             RunID(req.TurnID),
 		Wait:              wait,
 		ToolCall:          call,
-		Resolution:        WaitResolution(req.Resolution),
+		Resolution:        req.Resolution,
 		Input:             json.RawMessage(jsonutil.CloneRaw(req.Input)),
 		ExecutorReference: req.ExecutorReference,
 	})
@@ -322,7 +308,7 @@ func baseAppRouteFromV2(route *AppRoute) (*basesession.AppRoute, error) {
 		ServerID:    route.ServerID,
 		ResourceURI: route.ResourceURI,
 		Binding: basesession.ToolBinding{
-			Kind: basesession.ToolBindingKind(route.Binding.Kind),
+			Kind: route.Binding.Kind,
 			Data: data,
 		},
 	}, nil
@@ -341,22 +327,19 @@ func (a skillControllerAdapter) EnsureSkillSession(
 		return basesession.SkillSessionResult{}, err
 	}
 	prep.Private = req.Preparation.Private
-	enabled, _ := jsonutil.TranslateJSON[[]ArtifactReference](req.Enabled)
-	active, _ := jsonutil.TranslateJSON[[]ArtifactReference](req.Active)
 
 	res, err := a.inner.EnsureSkillSession(ctx, SkillSessionRequest{
 		SessionID:   req.SessionID,
-		Enabled:     enabled,
-		Active:      active,
+		Enabled:     jsonutil.CloneJSONInValue(req.Enabled),
+		Active:      jsonutil.CloneJSONInValue(req.Active),
 		Preparation: prep,
 	})
 	if err != nil {
 		return basesession.SkillSessionResult{}, err
 	}
-	outActive, _ := jsonutil.TranslateJSON[[]basesession.ArtifactReference](res.Active)
 	return basesession.SkillSessionResult{
 		SessionID: res.SessionID,
-		Active:    outActive,
+		Active:    jsonutil.CloneJSONInValue(res.Active),
 	}, nil
 }
 

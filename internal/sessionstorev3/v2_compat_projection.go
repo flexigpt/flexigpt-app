@@ -123,16 +123,11 @@ func projectV2ConversationMessage(
 	if err != nil {
 		return sessionRuntime.TranscriptMessage{}, err
 	}
-	errorValue, err := jsonutil.TranslateJSON[*sessionRuntime.OperationError](
-		value.Error,
-	)
-	if err != nil {
-		return sessionRuntime.TranscriptMessage{}, err
-	}
+	errorValue := jsonutil.CloneJSONInValue(value.Error)
 	return sessionRuntime.TranscriptMessage{
 		ID:                  string(value.ID),
 		CreatedAt:           value.CreatedAt,
-		Role:                sessionRuntime.MessageRole(value.Role),
+		Role:                value.Role,
 		Status:              value.Status,
 		Text:                value.Text,
 		Attachments:         attachments,
@@ -190,27 +185,9 @@ func projectV2Turn(
 	if err != nil {
 		return sessionRuntime.Run{}, err
 	}
-	driver, err := jsonutil.TranslateJSON[sessionRuntime.DriverState](value.Driver)
-	if err != nil {
-		return sessionRuntime.Run{}, err
-	}
-	skillState, err := jsonutil.TranslateJSON[sessionRuntime.SkillSessionState](
-		value.SkillState,
-	)
-	if err != nil {
-		return sessionRuntime.Run{}, err
-	}
 	controls, err := jsonutil.TranslateJSON[sessionRuntime.AutomationControls](
 		value.Controls,
 	)
-	if err != nil {
-		return sessionRuntime.Run{}, err
-	}
-	limits, err := jsonutil.TranslateJSON[sessionRuntime.RunLimits](value.Limits)
-	if err != nil {
-		return sessionRuntime.Run{}, err
-	}
-	usage, err := jsonutil.TranslateJSON[sessionRuntime.RunUsage](value.Usage)
 	if err != nil {
 		return sessionRuntime.Run{}, err
 	}
@@ -253,10 +230,7 @@ func projectV2Turn(
 			UnavailableReason: app.UnavailableReason,
 		})
 	}
-	outcome, err := projectV2TurnOutcome(value.Outcome)
-	if err != nil {
-		return sessionRuntime.Run{}, err
-	}
+	outcome := projectV2TurnOutcome(value.Outcome)
 	requested := make([]sessionRuntime.ToolCallID, len(value.RequestedToolCallIDs))
 	for index := range value.RequestedToolCallIDs {
 		requested[index] = sessionRuntime.ToolCallID(value.RequestedToolCallIDs[index])
@@ -267,15 +241,15 @@ func projectV2Turn(
 		ParentRunID:            sessionRuntime.RunID(value.ParentTurnID),
 		RootRunID:              sessionRuntime.RunID(value.RootTurnID),
 		Revision:               sessionRuntime.Revision(value.Revision),
-		State:                  sessionRuntime.RunState(value.State),
+		State:                  value.State,
 		CreatedAt:              value.CreatedAt,
 		UpdatedAt:              value.UpdatedAt,
-		Driver:                 driver,
+		Driver:                 jsonutil.CloneJSONInValue(value.Driver),
 		Configuration:          defaults,
-		SkillSession:           skillState,
+		SkillSession:           jsonutil.CloneJSONInValue(value.SkillState),
 		Controls:               controls,
-		Limits:                 limits,
-		Usage:                  usage,
+		Limits:                 jsonutil.CloneJSONInValue(value.Limits),
+		Usage:                  jsonutil.CloneJSONInValue(value.Usage),
 		Continuation:           continuation,
 		ModelOperations:        modelOperations,
 		ToolCalls:              toolCalls,
@@ -304,12 +278,7 @@ func projectV2ModelOperation(
 	if err != nil {
 		return sessionRuntime.ModelOperation{}, err
 	}
-	errorValue, err := jsonutil.TranslateJSON[*sessionRuntime.OperationError](
-		value.Error,
-	)
-	if err != nil {
-		return sessionRuntime.ModelOperation{}, err
-	}
+	errorValue := jsonutil.CloneJSONInValue(value.Error)
 	history := make([]sessionRuntime.TranscriptMessage, 0, len(value.History))
 	for _, message := range value.History {
 		projected, err := projectV2ConversationMessage(ctx, store, message)
@@ -328,7 +297,7 @@ func projectV2ModelOperation(
 	}
 	return sessionRuntime.ModelOperation{
 		ID:         sessionRuntime.OperationID(value.ID),
-		State:      sessionRuntime.OperationState(value.State),
+		State:      value.State,
 		StartedAt:  value.StartedAt,
 		FinishedAt: value.FinishedAt,
 		Automatic:  value.Automatic,
@@ -396,8 +365,8 @@ func projectV2Continuation(
 
 func projectV2TurnOutcome(
 	value *basesession.TurnOutcome,
-) (*sessionRuntime.RunOutcome, error) {
-	return jsonutil.TranslateJSON[*sessionRuntime.RunOutcome](value)
+) *basesession.TurnOutcome {
+	return jsonutil.CloneJSONInValue(value)
 }
 
 func projectV2SessionListItem(value basesession.Session) V2SessionListItem {

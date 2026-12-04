@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"time"
+
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 )
 
 type ConfigurationOwner string
@@ -48,8 +50,8 @@ func (s ArtifactSelection) CanonicalKey() string {
 	return "artifact:" + s.RootID + ":" + s.ArtifactID
 }
 
-func (s ArtifactSelection) Reference() ArtifactReference {
-	return ArtifactReference{
+func (s ArtifactSelection) Reference() basesession.ArtifactReference {
+	return basesession.ArtifactReference{
 		RootID:     s.RootID,
 		ArtifactID: s.ArtifactID,
 	}
@@ -299,32 +301,18 @@ type SessionConfiguration struct {
 	ActiveSkills []ActiveSkillOverride `json:"activeSkills,omitempty"`
 	MCP          []MCPServerOverride   `json:"mcp,omitempty"`
 
-	History  HistorySelection `json:"history,omitzero"`
-	Metadata json.RawMessage  `json:"metadata,omitempty"`
-}
-
-type AppContextContent struct {
-	Type        string `json:"type"`
-	Text        string `json:"text,omitempty"`
-	URI         string `json:"uri,omitempty"`
-	Name        string `json:"name,omitempty"`
-	Description string `json:"description,omitempty"`
-	MIMEType    string `json:"mimeType,omitempty"`
-	Data        []byte `json:"data,omitempty"`
-
-	// DisplayName is populated only by the validated Session App staging
-	// path. It is the label normal chat UI may render for this content item.
-	DisplayName string `json:"displayName,omitempty"`
+	History  basesession.HistorySelection `json:"history,omitzero"`
+	Metadata json.RawMessage              `json:"metadata,omitempty"`
 }
 
 type AppContextUpdate struct {
-	AppInstanceID     AppInstanceID       `json:"appInstanceID"`
-	ViewID            AppViewID           `json:"viewID"`
-	ServerID          string              `json:"serverID"`
-	ResourceURI       string              `json:"resourceURI,omitempty"`
-	Content           []AppContextContent `json:"content,omitempty"`
-	StructuredContent json.RawMessage     `json:"structuredContent,omitempty"`
-	UpdatedAt         time.Time           `json:"updatedAt"`
+	AppInstanceID     AppInstanceID                   `json:"appInstanceID"`
+	ViewID            AppViewID                       `json:"viewID"`
+	ServerID          string                          `json:"serverID"`
+	ResourceURI       string                          `json:"resourceURI,omitempty"`
+	Content           []basesession.AppContextContent `json:"content,omitempty"`
+	StructuredContent json.RawMessage                 `json:"structuredContent,omitempty"`
+	UpdatedAt         time.Time                       `json:"updatedAt"`
 
 	ServerDisplayName      string `json:"serverDisplayName,omitempty"`
 	AppDisplayName         string `json:"appDisplayName,omitempty"`
@@ -387,12 +375,12 @@ const (
 )
 
 type OperationPreparation struct {
-	State           PreparationState           `json:"state"`
-	Fingerprint     string                     `json:"fingerprint,omitempty"`
-	PreparedAt      time.Time                  `json:"preparedAt,omitzero"`
-	Resolution      OperationResolutionSummary `json:"resolution"`
-	EffectiveSkills []ArtifactReference        `json:"effectiveSkills,omitempty"`
-	ActiveSkills    []ArtifactReference        `json:"activeSkills,omitempty"`
+	State           PreparationState                `json:"state"`
+	Fingerprint     string                          `json:"fingerprint,omitempty"`
+	PreparedAt      time.Time                       `json:"preparedAt,omitzero"`
+	Resolution      OperationResolutionSummary      `json:"resolution"`
+	EffectiveSkills []basesession.ArtifactReference `json:"effectiveSkills,omitempty"`
+	ActiveSkills    []basesession.ArtifactReference `json:"activeSkills,omitempty"`
 
 	// Private is an immutable in-memory provider-ready operation payload.
 	// It is never serialized, checkpointed, or exposed through snapshots.

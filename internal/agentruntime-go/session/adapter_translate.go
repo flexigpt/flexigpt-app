@@ -142,25 +142,12 @@ func baseAppContextUpdateFromV2(
 		}
 		structured = val
 	}
-	content := make([]basesession.AppContextContent, len(update.Content))
-	for i, item := range update.Content {
-		content[i] = basesession.AppContextContent{
-			Type:        item.Type,
-			Text:        item.Text,
-			URI:         item.URI,
-			Name:        item.Name,
-			Description: item.Description,
-			MIMEType:    item.MIMEType,
-			Data:        append([]byte(nil), item.Data...),
-			DisplayName: item.DisplayName,
-		}
-	}
 	return basesession.AppContextUpdate{
 		AppInstanceID:          basesession.AppInstanceID(update.AppInstanceID),
 		ViewID:                 basesession.AppViewID(update.ViewID),
 		ServerID:               update.ServerID,
 		ResourceURI:            update.ResourceURI,
-		Content:                content,
+		Content:                jsonutil.CloneJSONInValue(update.Content),
 		StructuredContent:      structured,
 		UpdatedAt:              update.UpdatedAt,
 		ServerDisplayName:      update.ServerDisplayName,
@@ -188,19 +175,6 @@ func baseAppContextUpdatesFromV2(
 }
 
 func v2AppContextUpdateFromBase(update basesession.AppContextUpdate) AppContextUpdate {
-	content := make([]AppContextContent, len(update.Content))
-	for i, item := range update.Content {
-		content[i] = AppContextContent{
-			Type:        item.Type,
-			Text:        item.Text,
-			URI:         item.URI,
-			Name:        item.Name,
-			Description: item.Description,
-			MIMEType:    item.MIMEType,
-			Data:        append([]byte(nil), item.Data...),
-			DisplayName: item.DisplayName,
-		}
-	}
 	var structured json.RawMessage
 	if len(update.StructuredContent) != 0 {
 		structured = jsonutil.RawMessageFromCanonical(
@@ -212,7 +186,7 @@ func v2AppContextUpdateFromBase(update basesession.AppContextUpdate) AppContextU
 		ViewID:                 AppViewID(update.ViewID),
 		ServerID:               update.ServerID,
 		ResourceURI:            update.ResourceURI,
-		Content:                content,
+		Content:                jsonutil.CloneJSONInValue(update.Content),
 		StructuredContent:      structured,
 		UpdatedAt:              update.UpdatedAt,
 		ServerDisplayName:      update.ServerDisplayName,
@@ -364,11 +338,10 @@ func v2TranscriptMessageFromBase(msg basesession.ConversationMessage) Transcript
 		refs = v2AttachmentReferencesFromHandles(msg.Attachments)
 	}
 	toolResults, _ := jsonutil.TranslateJSON[[]ToolResult](msg.ToolResults)
-	errVal, _ := jsonutil.TranslateJSON[*OperationError](msg.Error)
 	return TranscriptMessage{
 		ID:                  string(msg.ID),
 		CreatedAt:           msg.CreatedAt,
-		Role:                MessageRole(msg.Role),
+		Role:                msg.Role,
 		Status:              msg.Status,
 		Text:                msg.Text,
 		Attachments:         refs,
@@ -379,7 +352,7 @@ func v2TranscriptMessageFromBase(msg basesession.ConversationMessage) Transcript
 		MCPAppContext:       v2AppContextUpdatesFromBase(msg.AppContext),
 		InjectedContext:     append([]string(nil), msg.InjectedContext...),
 		OperationID:         OperationID(msg.ModelOperationID),
-		Error:               errVal,
+		Error:               jsonutil.CloneJSONInValue(msg.Error),
 		Metadata:            jsonutil.RawMessageFromCanonical(msg.Metadata),
 		RuntimeMetadata:     jsonutil.RawMessageFromCanonical(msg.RuntimeMetadata),
 	}
@@ -405,17 +378,13 @@ func v2ModelOperationFromBase(op basesession.ModelOperation) (ModelOperation, er
 	if err != nil {
 		return ModelOperation{}, err
 	}
-	errVal, err := jsonutil.TranslateJSON[*OperationError](op.Error)
-	if err != nil {
-		return ModelOperation{}, err
-	}
 	toolCallIDs := make([]ToolCallID, len(op.ToolCallIDs))
 	for i, id := range op.ToolCallIDs {
 		toolCallIDs[i] = ToolCallID(id)
 	}
 	return ModelOperation{
 		ID:         OperationID(op.ID),
-		State:      OperationState(op.State),
+		State:      op.State,
 		StartedAt:  op.StartedAt,
 		FinishedAt: op.FinishedAt,
 		Automatic:  op.Automatic,
@@ -429,7 +398,7 @@ func v2ModelOperationFromBase(op basesession.ModelOperation) (ModelOperation, er
 		StreamedThinking:  op.StreamedThinking,
 		ProtocolOutputs:   jsonutil.RawMessagesFromCanonical(op.ProtocolOutputs),
 		ToolCallIDs:       toolCallIDs,
-		Error:             errVal,
+		Error:             jsonutil.CloneJSONInValue(op.Error),
 		Preparation:       prep,
 		Usable:            op.Usable,
 		Usage:             jsonutil.CloneJSONInValue(op.Usage),
@@ -451,7 +420,7 @@ func v2AppInstanceFromBase(app basesession.AppInstance) AppInstance {
 			ServerID:    app.Route.ServerID,
 			ResourceURI: app.Route.ResourceURI,
 			Binding: ToolBinding{
-				Kind: ToolBindingKind(app.Route.Binding.Kind),
+				Kind: app.Route.Binding.Kind,
 				Data: jsonutil.RawMessageFromCanonical(app.Route.Binding.Data),
 			},
 		}
@@ -476,23 +445,7 @@ func v2RunFromBaseTurn(turn basesession.Turn) (Run, error) {
 	if err != nil {
 		return Run{}, err
 	}
-	driver, err := jsonutil.TranslateJSON[DriverState](turn.Driver)
-	if err != nil {
-		return Run{}, err
-	}
-	skillState, err := jsonutil.TranslateJSON[SkillSessionState](turn.SkillState)
-	if err != nil {
-		return Run{}, err
-	}
 	controls, err := jsonutil.TranslateJSON[AutomationControls](turn.Controls)
-	if err != nil {
-		return Run{}, err
-	}
-	limits, err := jsonutil.TranslateJSON[RunLimits](turn.Limits)
-	if err != nil {
-		return Run{}, err
-	}
-	usage, err := jsonutil.TranslateJSON[RunUsage](turn.Usage)
 	if err != nil {
 		return Run{}, err
 	}
@@ -520,10 +473,6 @@ func v2RunFromBaseTurn(turn basesession.Turn) (Run, error) {
 	for i := range turn.Apps {
 		apps[i] = v2AppInstanceFromBase(turn.Apps[i])
 	}
-	outcome, err := jsonutil.TranslateJSON[*RunOutcome](turn.Outcome)
-	if err != nil {
-		return Run{}, err
-	}
 	requested := make([]ToolCallID, len(turn.RequestedToolCallIDs))
 	for i, id := range turn.RequestedToolCallIDs {
 		requested[i] = ToolCallID(id)
@@ -534,15 +483,15 @@ func v2RunFromBaseTurn(turn basesession.Turn) (Run, error) {
 		ParentRunID:            RunID(turn.ParentTurnID),
 		RootRunID:              RunID(turn.RootTurnID),
 		Revision:               Revision(turn.Revision),
-		State:                  RunState(turn.State),
+		State:                  turn.State,
 		CreatedAt:              turn.CreatedAt,
 		UpdatedAt:              turn.UpdatedAt,
-		Driver:                 driver,
+		Driver:                 jsonutil.CloneJSONInValue(turn.Driver),
 		Configuration:          cfg,
-		SkillSession:           skillState,
+		SkillSession:           jsonutil.CloneJSONInValue(turn.SkillState),
 		Controls:               controls,
-		Limits:                 limits,
-		Usage:                  usage,
+		Limits:                 jsonutil.CloneJSONInValue(turn.Limits),
+		Usage:                  jsonutil.CloneJSONInValue(turn.Usage),
 		Continuation:           continuation,
 		ModelOperations:        ops,
 		ToolCalls:              toolCalls,
@@ -551,7 +500,7 @@ func v2RunFromBaseTurn(turn basesession.Turn) (Run, error) {
 		RequestedCallIDs:       requested,
 		ContinuationRequested:  turn.ContinuationRequested,
 		ActiveModelOperationID: OperationID(turn.ActiveModelOperationID),
-		Outcome:                outcome,
+		Outcome:                jsonutil.CloneJSONInValue(turn.Outcome),
 		EventSequence:          turn.EventSequence,
 	}, nil
 }

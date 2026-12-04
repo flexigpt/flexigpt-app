@@ -12,6 +12,7 @@ import (
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 	llmtoolsSpec "github.com/flexigpt/llmtools-go/spec"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	skillRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/skill"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
@@ -27,8 +28,8 @@ func (c *coordinator) prepareSkills(
 	summary *sessionRuntime.OperationResolutionSummary,
 ) (
 	preparedOutput preparedSkills,
-	effectiveOutput []sessionRuntime.ArtifactReference,
-	activeOutput []sessionRuntime.ArtifactReference,
+	effectiveOutput []basesession.ArtifactReference,
+	activeOutput []basesession.ArtifactReference,
 	instructionOutput []instructionContribution,
 	err error,
 ) {
@@ -66,18 +67,18 @@ func (c *coordinator) prepareSkills(
 		definitions: make([]provider.SkillDef, 0, len(resolved.Values)),
 		byArtifact:  make(map[string]provider.SkillDef, len(resolved.Values)),
 		byDefinition: make(
-			map[provider.SkillDef]sessionRuntime.ArtifactReference,
+			map[provider.SkillDef]basesession.ArtifactReference,
 			len(resolved.Values),
 		),
 	}
 
 	effective := make(
-		[]sessionRuntime.ArtifactReference,
+		[]basesession.ArtifactReference,
 		0,
 		len(resolved.Values),
 	)
 	activeRefs := make(
-		[]sessionRuntime.ArtifactReference,
+		[]basesession.ArtifactReference,
 		0,
 		len(resolved.Values),
 	)
@@ -543,7 +544,7 @@ func skillRulesPrompt(
 }
 
 func referenceKey(
-	value sessionRuntime.ArtifactReference,
+	value basesession.ArtifactReference,
 ) string {
 	return "artifact:" + value.RootID + ":" + value.ArtifactID
 }

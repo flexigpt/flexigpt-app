@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	llmtoolsSpec "github.com/flexigpt/llmtools-go/spec"
 )
@@ -25,18 +26,18 @@ type GoToolCaller interface {
 // Router routes Session Tool work by its durable binding kind. Session owns
 // Tool-call lifecycle state; Tool Runtime owns executor registration.
 type Router struct {
-	executors map[sessionRuntime.ToolBindingKind]sessionRuntime.ToolExecutor
+	executors map[basesession.ToolBindingKind]sessionRuntime.ToolExecutor
 }
 
 func NewRouter(
-	executors map[sessionRuntime.ToolBindingKind]sessionRuntime.ToolExecutor,
+	executors map[basesession.ToolBindingKind]sessionRuntime.ToolExecutor,
 ) (*Router, error) {
 	if len(executors) == 0 {
 		return nil, errors.New("tool runtime router has no executors")
 	}
 
 	copied := make(
-		map[sessionRuntime.ToolBindingKind]sessionRuntime.ToolExecutor,
+		map[basesession.ToolBindingKind]sessionRuntime.ToolExecutor,
 		len(executors),
 	)
 	for kind, executor := range executors {
@@ -89,7 +90,7 @@ func (r *Router) ResolveToolWait(
 }
 
 func (r *Router) executorFor(
-	kind sessionRuntime.ToolBindingKind,
+	kind basesession.ToolBindingKind,
 ) (sessionRuntime.ToolExecutor, error) {
 	if r == nil {
 		return nil, errors.New("tool runtime router is unavailable")

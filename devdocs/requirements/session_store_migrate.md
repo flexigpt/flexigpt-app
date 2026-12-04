@@ -352,6 +352,8 @@ This list applies only to the current canonical format and current source. It do
 
 - [x] Replaced transport-neutral duplicate contracts with direct BaseSession contracts. `session.Clock`, `session.IDGenerator`, `session.ModelStream`, `workflowsession.WorkStream`, and `workflowsession.AppResourceReadResult` no longer duplicate BaseSession contracts.
 
+- [x] Replaced wire-neutral V2 runtime facts with BaseSession types. This includes lifecycle enums, artifact references, history selection, operation errors, Tool attempts, Skill state, Driver state, turn limits, turn usage, turn outcomes, and App context content. V2 raw-JSON transport values and V2-specific Run transport remain concrete.
+
 - [ ] Remove all Go type aliases from the migration path. This includes `type commandRecord = CommandRecord` in `internal/agentruntime-go/basesession/runtime.go`; attachment aliases in `internal/agentruntime-go/basesession/types.go` and `internal/agentruntime-go/session/types.go`; BaseSession aliases in `internal/agentruntime-go/workflowsession/types.go` and `model_defaults.go`; and workbinding aliases in `internal/agentruntimesetup/workflowruntime/admission.go`. Use the owning package type directly for shared facts, or define a concrete transport type where a boundary requires translation.
 
 - [ ] Replace `workflowsession` aliases of BaseSession IDs and normal types with direct references to `basesession` types in function signatures and fields. For Workflow-only concepts, define concrete Workflow types in `workflowsession`. Do not recreate BaseSession types under WorkflowSession names.

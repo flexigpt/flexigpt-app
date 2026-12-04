@@ -99,7 +99,7 @@ type preparedBindings struct {
 type preparedSkills struct {
 	definitions  []provider.SkillDef
 	byArtifact   map[string]provider.SkillDef
-	byDefinition map[provider.SkillDef]sessionRuntime.ArtifactReference
+	byDefinition map[provider.SkillDef]basesession.ArtifactReference
 }
 
 type operationPlan struct {
@@ -411,7 +411,7 @@ func (c *coordinator) ExecuteModel(
 ) (sessionRuntime.ModelExecutionResult, error) {
 	if err := sessionRuntime.RequirePreparedOperation(request.Preparation); err != nil {
 		return sessionRuntime.ModelExecutionResult{
-			Error: &sessionRuntime.OperationError{
+			Error: &basesession.OperationError{
 				Code:    "prepared_operation_unavailable",
 				Message: err.Error(),
 			},
@@ -421,7 +421,7 @@ func (c *coordinator) ExecuteModel(
 	data, ok := request.Preparation.Private.(*preparedOperation)
 	if !ok || data == nil {
 		return sessionRuntime.ModelExecutionResult{
-			Error: &sessionRuntime.OperationError{
+			Error: &basesession.OperationError{
 				Code:    "prepared_operation_unavailable",
 				Message: "prepared operation belongs to another runtime adapter",
 			},
@@ -443,7 +443,7 @@ func (c *coordinator) ExecuteModel(
 		)
 		if err != nil {
 			return sessionRuntime.ModelExecutionResult{
-				Error: &sessionRuntime.OperationError{
+				Error: &basesession.OperationError{
 					Code:    "skill_session_unavailable",
 					Message: err.Error(),
 				},
@@ -463,7 +463,7 @@ func (c *coordinator) ExecuteModel(
 		)
 		if err != nil {
 			return sessionRuntime.ModelExecutionResult{
-				Error: &sessionRuntime.OperationError{
+				Error: &basesession.OperationError{
 					Code:    "prepared_tool_collision",
 					Message: err.Error(),
 				},
@@ -490,13 +490,13 @@ func (c *coordinator) ExecuteModel(
 	if response == nil || response.Body == nil ||
 		response.Body.InferenceResponse == nil {
 		if executeErr != nil {
-			result.Error = &sessionRuntime.OperationError{
+			result.Error = &basesession.OperationError{
 				Code:    "completion_failed",
 				Message: executeErr.Error(),
 			}
 			return result, nil
 		}
-		result.Error = &sessionRuntime.OperationError{
+		result.Error = &basesession.OperationError{
 			Code:    "empty_completion_response",
 			Message: "provider execution returned no completion response",
 		}
@@ -524,7 +524,7 @@ func (c *coordinator) ExecuteModel(
 
 	result.ProtocolOutputs = marshalOutputUnions(providerResponse.Outputs)
 	if providerResponse.Error != nil {
-		result.Error = &sessionRuntime.OperationError{
+		result.Error = &basesession.OperationError{
 			Code:    providerResponse.Error.Code,
 			Message: providerResponse.Error.Message,
 		}
@@ -542,7 +542,7 @@ func (c *coordinator) ExecuteModel(
 		hasUsableProtocolOutput(providerResponse.Outputs)
 
 	if executeErr != nil && result.Error == nil {
-		result.Error = &sessionRuntime.OperationError{
+		result.Error = &basesession.OperationError{
 			Code:    "completion_failed",
 			Message: executeErr.Error(),
 		}
@@ -597,10 +597,10 @@ func (c *coordinator) renderSelectedSkill(
 	selection sessionRuntime.ArtifactSelection,
 	arguments map[string]string,
 	expectedInsert document.SkillInsert,
-) (sessionRuntime.ArtifactReference, string, error) {
+) (basesession.ArtifactReference, string, error) {
 	ref, err := artifactRef(selection)
 	if err != nil {
-		return sessionRuntime.ArtifactReference{}, "", err
+		return basesession.ArtifactReference{}, "", err
 	}
 
 	resolved, err := c.skillResolver.ResolveSkills(
@@ -608,22 +608,22 @@ func (c *coordinator) renderSelectedSkill(
 		[]artifactModel.ArtifactRef{ref},
 	)
 	if err != nil {
-		return sessionRuntime.ArtifactReference{}, "", err
+		return basesession.ArtifactReference{}, "", err
 	}
 	if len(resolved.Values) != 1 {
-		return sessionRuntime.ArtifactReference{}, "", errors.New(
+		return basesession.ArtifactReference{}, "", errors.New(
 			"skill resolver did not return exactly one Skill",
 		)
 	}
 
 	value := resolved.Values[0]
 	if value.Artifact != ref {
-		return sessionRuntime.ArtifactReference{}, "", errors.New(
+		return basesession.ArtifactReference{}, "", errors.New(
 			"skill resolver returned another Artifact",
 		)
 	}
 	if !value.Enabled {
-		return sessionRuntime.ArtifactReference{}, "", errors.New(
+		return basesession.ArtifactReference{}, "", errors.New(
 			"selected user-message Skill is disabled",
 		)
 	}
@@ -634,7 +634,7 @@ func (c *coordinator) renderSelectedSkill(
 		cryptoutil.Digest(value.DefinitionDigest),
 	)
 	if err := requireSelectionPin(selection, used); err != nil {
-		return sessionRuntime.ArtifactReference{}, "", err
+		return basesession.ArtifactReference{}, "", err
 	}
 
 	records, err := c.skillRuntime.ListAgentSkills(
@@ -644,7 +644,7 @@ func (c *coordinator) renderSelectedSkill(
 		},
 	)
 	if err != nil {
-		return sessionRuntime.ArtifactReference{}, "", err
+		return basesession.ArtifactReference{}, "", err
 	}
 
 	found := false
@@ -655,7 +655,7 @@ func (c *coordinator) renderSelectedSkill(
 
 		insert, supported := document.NormalizeSkillInsert(record.Insert)
 		if !supported || insert != expectedInsert {
-			return sessionRuntime.ArtifactReference{}, "", errors.New(
+			return basesession.ArtifactReference{}, "", errors.New(
 				"selected Skill has a different insertion behavior",
 			)
 		}
@@ -663,7 +663,7 @@ func (c *coordinator) renderSelectedSkill(
 		break
 	}
 	if !found {
-		return sessionRuntime.ArtifactReference{}, "", errors.New(
+		return basesession.ArtifactReference{}, "", errors.New(
 			"skill runtime did not index the selected Skill",
 		)
 	}
@@ -678,10 +678,10 @@ func (c *coordinator) renderSelectedSkill(
 		},
 	)
 	if err != nil {
-		return sessionRuntime.ArtifactReference{}, "", err
+		return basesession.ArtifactReference{}, "", err
 	}
 	if rendered == nil || rendered.Body == nil {
-		return sessionRuntime.ArtifactReference{}, "", errors.New(
+		return basesession.ArtifactReference{}, "", errors.New(
 			"skill runtime returned no rendered Skill",
 		)
 	}
@@ -1128,8 +1128,8 @@ func attachmentReferenceKey(
 
 func sessionArtifactReference(
 	value artifactModel.ArtifactRef,
-) sessionRuntime.ArtifactReference {
-	return sessionRuntime.ArtifactReference{
+) basesession.ArtifactReference {
+	return basesession.ArtifactReference{
 		RootID:     string(value.RootID),
 		ArtifactID: string(value.ArtifactID),
 	}
@@ -1313,7 +1313,7 @@ func appendSystemPrompt(base string, values ...string) string {
 func preparedOperationFingerprint(
 	request sessionRuntime.ModelOperationPreparationRequest,
 	summary sessionRuntime.OperationResolutionSummary,
-	skills []sessionRuntime.ArtifactReference,
+	skills []basesession.ArtifactReference,
 	tools []inferenceSpec.ToolChoice,
 ) (string, error) {
 	raw, err := jsonutil.MarshalCanonicalObject(
@@ -1323,7 +1323,7 @@ func preparedOperationFingerprint(
 			OperationID          sessionRuntime.OperationID                `json:"operationID"`
 			ContinuationRevision sessionRuntime.Revision                   `json:"continuationRevision"`
 			Summary              sessionRuntime.OperationResolutionSummary `json:"summary"`
-			Skills               []sessionRuntime.ArtifactReference        `json:"skills"`
+			Skills               []basesession.ArtifactReference           `json:"skills"`
 			Tools                []inferenceSpec.ToolChoice                `json:"tools"`
 		}{
 			SessionID:            request.SessionID,

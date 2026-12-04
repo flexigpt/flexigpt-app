@@ -11,6 +11,7 @@ import (
 	"github.com/flexigpt/agentskills-go/provider"
 	agentskillsRuntime "github.com/flexigpt/agentskills-go/runtime"
 	agentskillsRuntimeSpec "github.com/flexigpt/agentskills-go/runtime/spec"
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	skillRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/skill"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/toolruntime"
@@ -26,7 +27,7 @@ const (
 type sessionSkillState struct {
 	definitions  []provider.SkillDef
 	byArtifact   map[string]provider.SkillDef
-	byDefinition map[provider.SkillDef]sessionRuntime.ArtifactReference
+	byDefinition map[provider.SkillDef]basesession.ArtifactReference
 }
 
 // SessionToolExecutor owns Session-facing Skill Runtime execution. It resolves
@@ -120,7 +121,7 @@ func (e *SessionToolExecutor) EnsureSkillSession(
 
 	result := sessionRuntime.SkillSessionResult{
 		SessionID: sessionID,
-		Active:    make([]sessionRuntime.ArtifactReference, 0, len(response.Body.ActiveSkills)),
+		Active:    make([]basesession.ArtifactReference, 0, len(response.Body.ActiveSkills)),
 	}
 	for _, definition := range response.Body.ActiveSkills {
 		if reference, found := state.byDefinition[definition]; found {
@@ -254,7 +255,7 @@ func (e *SessionToolExecutor) ResolveToolWait(
 
 func (e *SessionToolExecutor) resolveSkills(
 	ctx context.Context,
-	references []sessionRuntime.ArtifactReference,
+	references []basesession.ArtifactReference,
 ) (sessionSkillState, error) {
 	refs := make([]artifactModel.ArtifactRef, 0, len(references))
 	seen := make(map[string]struct{}, len(references))
@@ -292,10 +293,10 @@ func (e *SessionToolExecutor) resolveSkills(
 	state := sessionSkillState{
 		definitions:  make([]provider.SkillDef, 0, len(resolved.Values)),
 		byArtifact:   make(map[string]provider.SkillDef, len(resolved.Values)),
-		byDefinition: make(map[provider.SkillDef]sessionRuntime.ArtifactReference, len(resolved.Values)),
+		byDefinition: make(map[provider.SkillDef]basesession.ArtifactReference, len(resolved.Values)),
 	}
 	for _, value := range resolved.Values {
-		reference := sessionRuntime.ArtifactReference{
+		reference := basesession.ArtifactReference{
 			RootID:     string(value.Artifact.RootID),
 			ArtifactID: string(value.Artifact.ArtifactID),
 		}
@@ -335,7 +336,7 @@ func (e *SessionToolExecutor) activeSkillReferences(
 	ctx context.Context,
 	sessionID string,
 	state sessionSkillState,
-) ([]sessionRuntime.ArtifactReference, error) {
+) ([]basesession.ArtifactReference, error) {
 	records, err := e.runtime.ListAgentSkills(
 		ctx,
 		&agentskillsRuntime.SkillListFilter{
@@ -348,7 +349,7 @@ func (e *SessionToolExecutor) activeSkillReferences(
 	}
 
 	output := make(
-		[]sessionRuntime.ArtifactReference,
+		[]basesession.ArtifactReference,
 		0,
 		len(records),
 	)
@@ -368,7 +369,7 @@ func cloneSessionSkillState(input sessionSkillState) sessionSkillState {
 			len(input.byArtifact),
 		),
 		byDefinition: make(
-			map[provider.SkillDef]sessionRuntime.ArtifactReference,
+			map[provider.SkillDef]basesession.ArtifactReference,
 			len(input.byDefinition),
 		),
 	}
@@ -378,7 +379,7 @@ func cloneSessionSkillState(input sessionSkillState) sessionSkillState {
 }
 
 func artifactReferenceKey(
-	value sessionRuntime.ArtifactReference,
+	value basesession.ArtifactReference,
 ) string {
 	return "artifact:" + value.RootID + ":" + value.ArtifactID
 }

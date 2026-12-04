@@ -166,11 +166,8 @@ func (r *Runtime) PrepareUserMessageSkillTemplate(
 		return UserMessageSkillTemplateResult{}, err
 	}
 	return UserMessageSkillTemplateResult{
-		Skill: ArtifactReference{
-			RootID:     res.Skill.RootID,
-			ArtifactID: res.Skill.ArtifactID,
-		},
-		Text: res.Text,
+		Skill: res.Skill,
+		Text:  res.Text,
 	}, nil
 }
 
@@ -197,11 +194,8 @@ func (r *Runtime) PreviewInstructionSkill(
 		return InstructionSkillPreviewResult{}, err
 	}
 	return InstructionSkillPreviewResult{
-		Skill: ArtifactReference{
-			RootID:     res.Skill.RootID,
-			ArtifactID: res.Skill.ArtifactID,
-		},
-		Text: res.Text,
+		Skill: res.Skill,
+		Text:  res.Text,
 	}, nil
 }
 
@@ -310,13 +304,7 @@ func (r *Runtime) StartRun(
 		}
 		defaults = &converted
 	}
-	var limits *basesession.TurnLimits
-	if command.Limits != nil {
-		limits = &basesession.TurnLimits{
-			MaxModelOperations: command.Limits.MaxModelOperations,
-			MaxToolAttempts:    command.Limits.MaxToolAttempts,
-		}
-	}
+	limits := jsonutil.CloneJSONInValue(command.Limits)
 	receipt, err := r.base.StartTurn(ctx, basesession.StartTurnCommand{
 		Meta:      baseCommandMetaFromV2(command.Meta),
 		SessionID: basesession.SessionID(command.SessionID),
@@ -465,7 +453,7 @@ func (r *Runtime) ResolveWait(
 		SessionID:  basesession.SessionID(command.SessionID),
 		TurnID:     basesession.TurnID(command.RunID),
 		WaitID:     basesession.WaitID(command.WaitID),
-		Resolution: basesession.WaitResolution(command.Resolution),
+		Resolution: command.Resolution,
 		Input:      input,
 	})
 	return v2CommandReceiptFromBase(receipt), err
@@ -485,7 +473,7 @@ func (r *Runtime) SetAutomationHold(
 		Tools:        command.Tools,
 		Continuation: command.Continuation,
 		Enabled:      command.Enabled,
-		Scope:        basesession.AutomationHoldScope(command.Scope),
+		Scope:        command.Scope,
 	})
 	return v2CommandReceiptFromBase(receipt), err
 }
@@ -565,13 +553,7 @@ func (r *Runtime) EditAndResend(
 		}
 		defaults = &converted
 	}
-	var limits *basesession.TurnLimits
-	if command.Limits != nil {
-		limits = &basesession.TurnLimits{
-			MaxModelOperations: command.Limits.MaxModelOperations,
-			MaxToolAttempts:    command.Limits.MaxToolAttempts,
-		}
-	}
+	limits := jsonutil.CloneJSONInValue(command.Limits)
 	carried := make([]basesession.ToolResultID, len(command.CarryForwardToolResultIDs))
 	for i, id := range command.CarryForwardToolResultIDs {
 		carried[i] = basesession.ToolResultID(id)

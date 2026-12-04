@@ -142,7 +142,7 @@ func (e *SessionToolExecutor) EvaluateTool(
 			Wait: &sessionRuntime.ToolWaitSpec{
 				Kind:    sessionRuntime.WaitKindApproval,
 				Summary: summary,
-				AllowedResolutions: []sessionRuntime.WaitResolution{
+				AllowedResolutions: []basesession.WaitResolution{
 					sessionRuntime.WaitResolutionApproveOnce,
 					sessionRuntime.WaitResolutionApproveAlways,
 					sessionRuntime.WaitResolutionDenyOnce,
@@ -381,16 +381,16 @@ func decodeMCPToolRequest(
 }
 
 func approvalResolution(
-	resolution sessionRuntime.WaitResolution,
+	resolution basesession.WaitResolution,
 ) (mcpServer.MCPApprovalResolution, error) {
 	switch resolution {
-	case sessionRuntime.WaitResolutionApproveOnce:
+	case basesession.WaitResolutionApproveOnce:
 		return mcpServer.MCPApprovalResolutionAllowOnce, nil
-	case sessionRuntime.WaitResolutionApproveAlways:
+	case basesession.WaitResolutionApproveAlways:
 		return mcpServer.MCPApprovalResolutionAllowAlways, nil
-	case sessionRuntime.WaitResolutionDenyOnce:
+	case basesession.WaitResolutionDenyOnce:
 		return mcpServer.MCPApprovalResolutionDenyOnce, nil
-	case sessionRuntime.WaitResolutionDenyAlways:
+	case basesession.WaitResolutionDenyAlways:
 		return mcpServer.MCPApprovalResolutionDenyAlways, nil
 	default:
 		return "", fmt.Errorf(

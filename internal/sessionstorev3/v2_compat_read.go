@@ -59,13 +59,13 @@ type V2ListSessionRunsRequest struct {
 }
 
 type V2RunListItem struct {
-	ID               sessionRuntime.RunID       `json:"id"`
-	Revision         sessionRuntime.Revision    `json:"revision"`
-	State            sessionRuntime.RunState    `json:"state"`
-	CreatedAt        time.Time                  `json:"createdAt"`
-	UpdatedAt        time.Time                  `json:"updatedAt"`
-	PendingWaitCount int                        `json:"pendingWaitCount"`
-	Outcome          *sessionRuntime.RunOutcome `json:"outcome,omitempty"`
+	ID               sessionRuntime.RunID     `json:"id"`
+	Revision         sessionRuntime.Revision  `json:"revision"`
+	State            basesession.TurnState    `json:"state"`
+	CreatedAt        time.Time                `json:"createdAt"`
+	UpdatedAt        time.Time                `json:"updatedAt"`
+	PendingWaitCount int                      `json:"pendingWaitCount"`
+	Outcome          *basesession.TurnOutcome `json:"outcome,omitempty"`
 }
 
 // V2Compatibility is a Store-local transport facade. It contains no separate
@@ -177,10 +177,7 @@ func (c *V2Compatibility) ListSessionRuns(
 		if request.ActiveOnly && turn.State.Terminal() {
 			continue
 		}
-		outcome, err := projectV2TurnOutcome(turn.Outcome)
-		if err != nil {
-			return nil, err
-		}
+		outcome := projectV2TurnOutcome(turn.Outcome)
 		waitCount := 0
 		for _, wait := range turn.Waits {
 			if wait.Status == basesession.WaitStatusPending ||
@@ -191,7 +188,7 @@ func (c *V2Compatibility) ListSessionRuns(
 		output = append(output, V2RunListItem{
 			ID:               sessionRuntime.RunID(turn.ID),
 			Revision:         sessionRuntime.Revision(turn.Revision),
-			State:            sessionRuntime.RunState(turn.State),
+			State:            turn.State,
 			CreatedAt:        turn.CreatedAt,
 			UpdatedAt:        turn.UpdatedAt,
 			PendingWaitCount: waitCount,

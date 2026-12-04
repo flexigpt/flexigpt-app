@@ -10,6 +10,7 @@ import (
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
@@ -329,10 +330,10 @@ func appContextText(
 	update sessionRuntime.AppContextUpdate,
 ) (string, error) {
 	raw, err := jsonutil.EncodeCanonical(struct {
-		Source            string                             `json:"source"`
-		ResourceURI       string                             `json:"resourceURI,omitempty"`
-		Content           []sessionRuntime.AppContextContent `json:"content,omitempty"`
-		StructuredContent json.RawMessage                    `json:"structuredContent,omitempty"`
+		Source            string                          `json:"source"`
+		ResourceURI       string                          `json:"resourceURI,omitempty"`
+		Content           []basesession.AppContextContent `json:"content,omitempty"`
+		StructuredContent json.RawMessage                 `json:"structuredContent,omitempty"`
 	}{
 		Source:            "MCP App",
 		ResourceURI:       update.ResourceURI,

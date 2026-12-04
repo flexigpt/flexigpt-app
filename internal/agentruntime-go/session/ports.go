@@ -41,15 +41,15 @@ type ModelExecutionResult struct {
 	// DebugDetailsError is populated only when inference-go supplied debug
 	// details but they could not be encoded safely for Session transport.
 	// This prevents a debug payload from being silently discarded.
-	DebugDetailsError      string             `json:"debugDetailsError,omitempty"`
-	ProtocolOutputs        []json.RawMessage  `json:"protocolOutputs,omitempty"`
-	HydratedCurrentInputs  []json.RawMessage  `json:"hydratedCurrentInputs,omitempty"`
-	HydratedCurrentContext []string           `json:"-"`
-	AttachmentsHydrated    bool               `json:"attachmentsHydrated,omitempty"`
-	ToolCalls              []ToolCallProposal `json:"toolCalls,omitempty"`
-	Error                  *OperationError    `json:"error,omitempty"`
-	Metadata               json.RawMessage    `json:"metadata,omitempty"`
-	RuntimeMetadata        json.RawMessage    `json:"runtimeMetadata,omitempty"`
+	DebugDetailsError      string                      `json:"debugDetailsError,omitempty"`
+	ProtocolOutputs        []json.RawMessage           `json:"protocolOutputs,omitempty"`
+	HydratedCurrentInputs  []json.RawMessage           `json:"hydratedCurrentInputs,omitempty"`
+	HydratedCurrentContext []string                    `json:"-"`
+	AttachmentsHydrated    bool                        `json:"attachmentsHydrated,omitempty"`
+	ToolCalls              []ToolCallProposal          `json:"toolCalls,omitempty"`
+	Error                  *basesession.OperationError `json:"error,omitempty"`
+	Metadata               json.RawMessage             `json:"metadata,omitempty"`
+	RuntimeMetadata        json.RawMessage             `json:"runtimeMetadata,omitempty"`
 }
 
 type ModelExecutor interface {
@@ -92,8 +92,8 @@ type UserMessageSkillTemplatePreparationRequest struct {
 }
 
 type UserMessageSkillTemplateResult struct {
-	Skill ArtifactReference `json:"skill"`
-	Text  string            `json:"text"`
+	Skill basesession.ArtifactReference `json:"skill"`
+	Text  string                        `json:"text"`
 }
 
 // UserMessageSkillTemplatePreparer is intentionally separate from the Skill
@@ -113,8 +113,8 @@ type InstructionSkillPreviewRequest struct {
 }
 
 type InstructionSkillPreviewResult struct {
-	Skill ArtifactReference `json:"skill"`
-	Text  string            `json:"text"`
+	Skill basesession.ArtifactReference `json:"skill"`
+	Text  string                        `json:"text"`
 }
 
 type InstructionSkillPreviewer interface {
@@ -124,20 +124,18 @@ type InstructionSkillPreviewer interface {
 	) (InstructionSkillPreviewResult, error)
 }
 
-type ToolEvaluationDecision string
-
 const (
-	ToolEvaluationAllowed ToolEvaluationDecision = "allowed"
-	ToolEvaluationDenied  ToolEvaluationDecision = "denied"
-	ToolEvaluationWait    ToolEvaluationDecision = "wait"
+	ToolEvaluationAllowed = basesession.ToolEvaluationAllowed
+	ToolEvaluationDenied  = basesession.ToolEvaluationDenied
+	ToolEvaluationWait    = basesession.ToolEvaluationWait
 )
 
 type ToolWaitSpec struct {
-	Kind               WaitKind         `json:"kind"`
-	Summary            json.RawMessage  `json:"summary,omitempty"`
-	InputSchema        json.RawMessage  `json:"inputSchema,omitempty"`
-	AllowedResolutions []WaitResolution `json:"allowedResolutions,omitempty"`
-	ExpiresAt          *time.Time       `json:"expiresAt,omitempty"`
+	Kind               basesession.WaitKind         `json:"kind"`
+	Summary            json.RawMessage              `json:"summary,omitempty"`
+	InputSchema        json.RawMessage              `json:"inputSchema,omitempty"`
+	AllowedResolutions []basesession.WaitResolution `json:"allowedResolutions,omitempty"`
+	ExpiresAt          *time.Time                   `json:"expiresAt,omitempty"`
 
 	// ExecutorReference is intentionally runtime-private. The Session core
 	// stores it in memory only and does not include it in snapshots/checkpoints.
@@ -145,19 +143,19 @@ type ToolWaitSpec struct {
 }
 
 type ToolEvaluation struct {
-	Decision      ToolEvaluationDecision `json:"decision"`
-	Reason        string                 `json:"reason,omitempty"`
-	Wait          *ToolWaitSpec          `json:"wait,omitempty"`
-	Result        *ToolExecutionResult   `json:"result,omitempty"`
-	Authorization json.RawMessage        `json:"-"`
+	Decision      basesession.ToolEvaluationDecision `json:"decision"`
+	Reason        string                             `json:"reason,omitempty"`
+	Wait          *ToolWaitSpec                      `json:"wait,omitempty"`
+	Result        *ToolExecutionResult               `json:"result,omitempty"`
+	Authorization json.RawMessage                    `json:"-"`
 }
 
 type ToolExecutionRequest struct {
-	SessionID      SessionID   `json:"sessionID"`
-	RunID          RunID       `json:"runID"`
-	ToolCall       ToolCall    `json:"toolCall"`
-	Attempt        ToolAttempt `json:"attempt"`
-	SkillSessionID string      `json:"skillSessionID,omitempty"`
+	SessionID      SessionID               `json:"sessionID"`
+	RunID          RunID                   `json:"runID"`
+	ToolCall       ToolCall                `json:"toolCall"`
+	Attempt        basesession.ToolAttempt `json:"attempt"`
+	SkillSessionID string                  `json:"skillSessionID,omitempty"`
 
 	// Authorization is opaque executor state. The core does not interpret it.
 	Authorization json.RawMessage `json:"-"`
@@ -165,32 +163,30 @@ type ToolExecutionRequest struct {
 
 type ToolExecutionResult struct {
 	HasResult  bool                                `json:"hasResult"`
-	Kind       ToolResultKind                      `json:"kind"`
+	Kind       basesession.ToolResultKind          `json:"kind"`
 	Text       string                              `json:"text,omitempty"`
 	Contents   []inferenceSpec.ToolOutputItemUnion `json:"contents,omitempty"`
 	Structured json.RawMessage                     `json:"structured,omitempty"`
 	App        json.RawMessage                     `json:"app,omitempty"`
 	Error      string                              `json:"error,omitempty"`
 
-	AppRoute                *AppRoute           `json:"-"`
-	SkillSessionActive      []ArtifactReference `json:"skillSessionActive,omitempty"`
-	SkillSessionActiveKnown bool                `json:"skillSessionActiveKnown,omitempty"`
+	AppRoute                *AppRoute                       `json:"-"`
+	SkillSessionActive      []basesession.ArtifactReference `json:"skillSessionActive,omitempty"`
+	SkillSessionActiveKnown bool                            `json:"skillSessionActiveKnown,omitempty"`
 }
 
-type ToolWaitResolutionStatus string
-
 const (
-	ToolWaitResolutionApproved ToolWaitResolutionStatus = "approved"
-	ToolWaitResolutionDenied   ToolWaitResolutionStatus = "denied"
+	ToolWaitResolutionApproved = basesession.ToolWaitResolutionApproved
+	ToolWaitResolutionDenied   = basesession.ToolWaitResolutionDenied
 )
 
 type ToolWaitResolutionRequest struct {
-	SessionID  SessionID       `json:"sessionID"`
-	RunID      RunID           `json:"runID"`
-	Wait       WaitingRequest  `json:"wait"`
-	ToolCall   ToolCall        `json:"toolCall"`
-	Resolution WaitResolution  `json:"resolution"`
-	Input      json.RawMessage `json:"input,omitempty"`
+	SessionID  SessionID                  `json:"sessionID"`
+	RunID      RunID                      `json:"runID"`
+	Wait       WaitingRequest             `json:"wait"`
+	ToolCall   ToolCall                   `json:"toolCall"`
+	Resolution basesession.WaitResolution `json:"resolution"`
+	Input      json.RawMessage            `json:"input,omitempty"`
 
 	// ExecutorReference is the in-memory reference captured while creating the
 	// wait. It is not persisted and is not visible to clients.
@@ -198,9 +194,9 @@ type ToolWaitResolutionRequest struct {
 }
 
 type ToolWaitResolution struct {
-	Status        ToolWaitResolutionStatus `json:"status"`
-	Authorization json.RawMessage          `json:"-"`
-	Result        *ToolExecutionResult     `json:"result,omitempty"`
+	Status        basesession.ToolWaitResolutionStatus `json:"status"`
+	Authorization json.RawMessage                      `json:"-"`
+	Result        *ToolExecutionResult                 `json:"result,omitempty"`
 }
 
 type ToolExecutor interface {
@@ -210,15 +206,15 @@ type ToolExecutor interface {
 }
 
 type SkillSessionRequest struct {
-	SessionID   string               `json:"sessionID,omitempty"`
-	Enabled     []ArtifactReference  `json:"enabled,omitempty"`
-	Active      []ArtifactReference  `json:"active,omitempty"`
-	Preparation OperationPreparation `json:"-"`
+	SessionID   string                          `json:"sessionID,omitempty"`
+	Enabled     []basesession.ArtifactReference `json:"enabled,omitempty"`
+	Active      []basesession.ArtifactReference `json:"active,omitempty"`
+	Preparation OperationPreparation            `json:"-"`
 }
 
 type SkillSessionResult struct {
-	SessionID string              `json:"sessionID"`
-	Active    []ArtifactReference `json:"active,omitempty"`
+	SessionID string                          `json:"sessionID"`
+	Active    []basesession.ArtifactReference `json:"active,omitempty"`
 }
 
 type SkillSessionController interface {
@@ -292,7 +288,7 @@ type SessionRenamedEventData struct {
 }
 
 type RunStateChangedEventData struct {
-	State RunState `json:"state"`
+	State basesession.TurnState `json:"state"`
 }
 
 type ToolCallsExecutionRequestedEventData struct {
@@ -301,11 +297,11 @@ type ToolCallsExecutionRequestedEventData struct {
 }
 
 type WaitResolutionRequestedEventData struct {
-	Resolution WaitResolution `json:"resolution"`
+	Resolution basesession.WaitResolution `json:"resolution"`
 }
 
 type ModelOperationStateEventData struct {
-	State OperationState `json:"state"`
+	State basesession.ModelOperationState `json:"state"`
 }
 
 type ModelOutputAppendedEventData struct {
@@ -314,9 +310,9 @@ type ModelOutputAppendedEventData struct {
 }
 
 type ModelOperationFinishedEventData struct {
-	State  OperationState  `json:"state"`
-	Usable bool            `json:"usable"`
-	Error  *OperationError `json:"error,omitempty"`
+	State  basesession.ModelOperationState `json:"state"`
+	Usable bool                            `json:"usable"`
+	Error  *basesession.OperationError     `json:"error,omitempty"`
 }
 
 type ToolEvaluationStartedEventData struct {
@@ -332,8 +328,8 @@ type ContinuationRevisionEventData struct {
 }
 
 type SkillSessionChangedEventData struct {
-	SkillSessionID string              `json:"skillSessionID"`
-	ActiveSkills   []ArtifactReference `json:"activeSkills,omitempty"`
+	SkillSessionID string                          `json:"skillSessionID"`
+	ActiveSkills   []basesession.ArtifactReference `json:"activeSkills,omitempty"`
 }
 
 type ModelOperationPreparedEventData struct {
