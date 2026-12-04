@@ -424,7 +424,7 @@ func v2AppInstanceFromBase(app basesession.AppInstance) AppInstance {
 	return AppInstance{
 		ID:                app.ID,
 		SessionID:         app.SessionID,
-		RunID:             RunID(app.TurnID),
+		RunID:             app.TurnID,
 		OriginOperationID: app.OriginOperationID,
 		OriginToolCallID:  app.OriginToolCallID,
 		ServerID:          app.ServerID,
@@ -472,10 +472,10 @@ func v2RunFromBaseTurn(turn basesession.Turn) (Run, error) {
 	requested := make([]basesession.ToolCallID, len(turn.RequestedToolCallIDs))
 	copy(requested, turn.RequestedToolCallIDs)
 	return Run{
-		ID:                     RunID(turn.ID),
+		ID:                     turn.ID,
 		SessionID:              turn.SessionID,
-		ParentRunID:            RunID(turn.ParentTurnID),
-		RootRunID:              RunID(turn.RootTurnID),
+		ParentRunID:            turn.ParentTurnID,
+		RootRunID:              turn.RootTurnID,
 		Revision:               turn.Revision,
 		State:                  turn.State,
 		CreatedAt:              turn.CreatedAt,
@@ -504,9 +504,9 @@ func v2SessionFromBase(value basesession.Session) (Session, error) {
 	if err != nil {
 		return Session{}, err
 	}
-	runIDs := make([]RunID, len(value.Turns))
+	runIDs := make([]basesession.TurnID, len(value.Turns))
 	for i := range value.Turns {
-		runIDs[i] = RunID(value.Turns[i].ID)
+		runIDs[i] = value.Turns[i].ID
 	}
 	return Session{
 		ID:            value.ID,
@@ -547,7 +547,7 @@ func v2CommandReceiptFromBase(receipt *basesession.CommandReceipt) *CommandRecei
 		Accepted:                 receipt.Accepted,
 		Duplicate:                receipt.Duplicate,
 		SessionID:                receipt.SessionID,
-		RunID:                    RunID(receipt.TurnID),
+		RunID:                    receipt.TurnID,
 		SessionRevision:          receipt.SessionRevision,
 		RunRevision:              receipt.TurnRevision,
 		OperationIDs:             ops,
@@ -610,7 +610,7 @@ func v2RuntimeEventFromBase(event basesession.RuntimeEvent) RuntimeEvent {
 
 	return RuntimeEvent{
 		SessionID:     event.SessionID,
-		RunID:         RunID(event.TurnID),
+		RunID:         event.TurnID,
 		Sequence:      event.Sequence,
 		RunSequence:   event.TurnSequence,
 		CommandID:     event.CommandID,

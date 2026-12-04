@@ -1319,7 +1319,7 @@ func preparedOperationFingerprint(
 	raw, err := jsonutil.MarshalCanonicalObject(
 		struct {
 			SessionID            basesession.SessionID                     `json:"sessionID"`
-			RunID                sessionRuntime.RunID                      `json:"runID"`
+			RunID                basesession.TurnID                        `json:"runID"`
 			OperationID          basesession.ModelOperationID              `json:"operationID"`
 			ContinuationRevision basesession.Revision                      `json:"continuationRevision"`
 			Summary              sessionRuntime.OperationResolutionSummary `json:"summary"`

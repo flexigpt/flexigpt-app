@@ -107,7 +107,7 @@ func (w *SessionStoreWrapper) SearchSessions(
 
 func (w *SessionStoreWrapper) ReadSessionRun(
 	sessionID basesession.SessionID,
-	runID sessionRuntime.RunID,
+	runID basesession.TurnID,
 	forceFetch bool,
 ) (sessionRuntime.RunSnapshot, error) {
 	return withSessionStore(

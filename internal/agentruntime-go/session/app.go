@@ -10,7 +10,7 @@ import (
 
 type AppToolPreparationRequest struct {
 	SessionID basesession.SessionID
-	RunID     RunID
+	RunID     basesession.TurnID
 	App       AppInstance
 	ToolName  string
 	Arguments json.RawMessage
@@ -22,7 +22,7 @@ type AppToolPreparation struct {
 
 type AppResourceReadRequest struct {
 	SessionID   basesession.SessionID
-	RunID       RunID
+	RunID       basesession.TurnID
 	App         AppInstance
 	ViewID      basesession.AppViewID
 	ResourceURI string
@@ -34,7 +34,7 @@ type AppResourceReadResult struct {
 
 type AppContextStagingRequest struct {
 	SessionID basesession.SessionID
-	RunID     RunID
+	RunID     basesession.TurnID
 	App       AppInstance
 	ViewID    basesession.AppViewID
 	Update    AppContextUpdate
@@ -60,7 +60,7 @@ type AppExecutor interface {
 type OpenAppViewCommand struct {
 	Meta          CommandMeta               `json:"meta"`
 	SessionID     basesession.SessionID     `json:"sessionID"`
-	RunID         RunID                     `json:"runID"`
+	RunID         basesession.TurnID        `json:"runID"`
 	AppInstanceID basesession.AppInstanceID `json:"appInstanceID"`
 	ViewID        basesession.AppViewID     `json:"viewID"`
 }
@@ -68,7 +68,7 @@ type OpenAppViewCommand struct {
 type ExecuteAppToolCommand struct {
 	Meta          CommandMeta               `json:"meta"`
 	SessionID     basesession.SessionID     `json:"sessionID"`
-	RunID         RunID                     `json:"runID"`
+	RunID         basesession.TurnID        `json:"runID"`
 	AppInstanceID basesession.AppInstanceID `json:"appInstanceID"`
 	ViewID        basesession.AppViewID     `json:"viewID"`
 	ToolName      string                    `json:"toolName"`
@@ -78,7 +78,7 @@ type ExecuteAppToolCommand struct {
 type StageAppContextCommand struct {
 	Meta          CommandMeta               `json:"meta"`
 	SessionID     basesession.SessionID     `json:"sessionID"`
-	RunID         RunID                     `json:"runID"`
+	RunID         basesession.TurnID        `json:"runID"`
 	AppInstanceID basesession.AppInstanceID `json:"appInstanceID"`
 	ViewID        basesession.AppViewID     `json:"viewID"`
 	Update        AppContextUpdate          `json:"update"`
@@ -86,7 +86,7 @@ type StageAppContextCommand struct {
 
 type ReadAppResourceRequest struct {
 	SessionID     basesession.SessionID     `json:"sessionID"`
-	RunID         RunID                     `json:"runID"`
+	RunID         basesession.TurnID        `json:"runID"`
 	AppInstanceID basesession.AppInstanceID `json:"appInstanceID"`
 	ViewID        basesession.AppViewID     `json:"viewID"`
 	ResourceURI   string                    `json:"resourceURI,omitempty"`

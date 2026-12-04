@@ -27,13 +27,13 @@ type V2SearchSessionsRequest struct {
 }
 
 type V2SessionListItem struct {
-	ID           basesession.SessionID  `json:"id"`
-	Revision     basesession.Revision   `json:"revision"`
-	Title        string                 `json:"title,omitempty"`
-	CreatedAt    time.Time              `json:"createdAt"`
-	ModifiedAt   time.Time              `json:"modifiedAt"`
-	RunCount     int                    `json:"runCount"`
-	ActiveRunIDs []sessionRuntime.RunID `json:"activeRunIDs,omitempty"`
+	ID           basesession.SessionID `json:"id"`
+	Revision     basesession.Revision  `json:"revision"`
+	Title        string                `json:"title,omitempty"`
+	CreatedAt    time.Time             `json:"createdAt"`
+	ModifiedAt   time.Time             `json:"modifiedAt"`
+	RunCount     int                   `json:"runCount"`
+	ActiveRunIDs []basesession.TurnID  `json:"activeRunIDs,omitempty"`
 }
 
 type V2SessionPage struct {
@@ -49,7 +49,7 @@ type V2ConversationProjection struct {
 	CreatedAt        time.Time                          `json:"createdAt"`
 	ModifiedAt       time.Time                          `json:"modifiedAt"`
 	Messages         []sessionRuntime.TranscriptMessage `json:"messages"`
-	AssociatedRunIDs []sessionRuntime.RunID             `json:"associatedRunIDs,omitempty"`
+	AssociatedRunIDs []basesession.TurnID               `json:"associatedRunIDs,omitempty"`
 }
 
 type V2ListSessionRunsRequest struct {
@@ -59,7 +59,7 @@ type V2ListSessionRunsRequest struct {
 }
 
 type V2RunListItem struct {
-	ID               sessionRuntime.RunID     `json:"id"`
+	ID               basesession.TurnID       `json:"id"`
 	Revision         basesession.Revision     `json:"revision"`
 	State            basesession.TurnState    `json:"state"`
 	CreatedAt        time.Time                `json:"createdAt"`
@@ -118,14 +118,14 @@ func (c *V2Compatibility) ReadConversation(
 		CreatedAt:        session.CreatedAt,
 		ModifiedAt:       session.UpdatedAt,
 		Messages:         session.Transcript,
-		AssociatedRunIDs: append([]sessionRuntime.RunID(nil), session.RunIDs...),
+		AssociatedRunIDs: append([]basesession.TurnID(nil), session.RunIDs...),
 	}, nil
 }
 
 func (c *V2Compatibility) ReadRun(
 	ctx context.Context,
 	sessionID basesession.SessionID,
-	runID sessionRuntime.RunID,
+	runID basesession.TurnID,
 	_ bool,
 ) (sessionRuntime.RunSnapshot, error) {
 	store, err := c.requireStore()
@@ -186,7 +186,7 @@ func (c *V2Compatibility) ListSessionRuns(
 			}
 		}
 		output = append(output, V2RunListItem{
-			ID:               sessionRuntime.RunID(turn.ID),
+			ID:               turn.ID,
 			Revision:         turn.Revision,
 			State:            turn.State,
 			CreatedAt:        turn.CreatedAt,

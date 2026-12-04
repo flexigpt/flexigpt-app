@@ -12,7 +12,7 @@ import (
 
 type ModelExecutionRequest struct {
 	SessionID      basesession.SessionID        `json:"sessionID"`
-	RunID          RunID                        `json:"runID"`
+	RunID          basesession.TurnID           `json:"runID"`
 	OperationID    basesession.ModelOperationID `json:"operationID"`
 	Configuration  SessionConfiguration         `json:"configuration"`
 	History        []TranscriptMessage          `json:"history"`
@@ -152,7 +152,7 @@ type ToolEvaluation struct {
 
 type ToolExecutionRequest struct {
 	SessionID      basesession.SessionID   `json:"sessionID"`
-	RunID          RunID                   `json:"runID"`
+	RunID          basesession.TurnID      `json:"runID"`
 	ToolCall       ToolCall                `json:"toolCall"`
 	Attempt        basesession.ToolAttempt `json:"attempt"`
 	SkillSessionID string                  `json:"skillSessionID,omitempty"`
@@ -182,7 +182,7 @@ const (
 
 type ToolWaitResolutionRequest struct {
 	SessionID  basesession.SessionID      `json:"sessionID"`
-	RunID      RunID                      `json:"runID"`
+	RunID      basesession.TurnID         `json:"runID"`
 	Wait       WaitingRequest             `json:"wait"`
 	ToolCall   ToolCall                   `json:"toolCall"`
 	Resolution basesession.WaitResolution `json:"resolution"`
@@ -270,7 +270,7 @@ const (
 
 type RuntimeEvent struct {
 	SessionID     basesession.SessionID        `json:"sessionID"`
-	RunID         RunID                        `json:"runID,omitempty"`
+	RunID         basesession.TurnID           `json:"runID,omitempty"`
 	Sequence      uint64                       `json:"sequence"`
 	RunSequence   uint64                       `json:"runSequence,omitempty"`
 	CommandID     basesession.CommandID        `json:"commandID,omitempty"`
@@ -377,7 +377,7 @@ type SessionDeletionSink interface {
 
 type RuntimeDiagnostic struct {
 	SessionID basesession.SessionID `json:"sessionID,omitempty"`
-	RunID     RunID                 `json:"runID,omitempty"`
+	RunID     basesession.TurnID    `json:"runID,omitempty"`
 	Operation string                `json:"operation"`
 	Message   string                `json:"message"`
 	Cause     string                `json:"cause,omitempty"`

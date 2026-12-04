@@ -244,7 +244,7 @@ func (w *SessionRuntimeWrapper) GetSessionSnapshot(
 }
 
 func (w *SessionRuntimeWrapper) GetRunSnapshot(
-	runID sessionRuntime.RunID,
+	runID basesession.TurnID,
 ) (sessionRuntime.RunSnapshot, error) {
 	return withSessionRuntime(w, func(runtimeValue *sessionRuntime.Runtime) (sessionRuntime.RunSnapshot, error) {
 		return runtimeValue.GetRunSnapshot(context.Background(), runID)

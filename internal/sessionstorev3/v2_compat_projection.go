@@ -67,9 +67,9 @@ func projectV2Session(
 	if err != nil {
 		return sessionRuntime.Session{}, err
 	}
-	runIDs := make([]sessionRuntime.RunID, len(value.Turns))
+	runIDs := make([]basesession.TurnID, len(value.Turns))
 	for index := range value.Turns {
-		runIDs[index] = sessionRuntime.RunID(value.Turns[index].ID)
+		runIDs[index] = value.Turns[index].ID
 	}
 	return sessionRuntime.Session{
 		ID:            value.ID,
@@ -218,7 +218,7 @@ func projectV2Turn(
 		apps = append(apps, sessionRuntime.AppInstance{
 			ID:                app.ID,
 			SessionID:         app.SessionID,
-			RunID:             sessionRuntime.RunID(app.TurnID),
+			RunID:             app.TurnID,
 			OriginOperationID: app.OriginOperationID,
 			OriginToolCallID:  app.OriginToolCallID,
 			ServerID:          app.ServerID,
@@ -232,10 +232,10 @@ func projectV2Turn(
 	requested := make([]basesession.ToolCallID, len(value.RequestedToolCallIDs))
 	copy(requested, value.RequestedToolCallIDs)
 	return sessionRuntime.Run{
-		ID:                     sessionRuntime.RunID(value.ID),
+		ID:                     value.ID,
 		SessionID:              session.ID,
-		ParentRunID:            sessionRuntime.RunID(value.ParentTurnID),
-		RootRunID:              sessionRuntime.RunID(value.RootTurnID),
+		ParentRunID:            value.ParentTurnID,
+		RootRunID:              value.RootTurnID,
 		Revision:               value.Revision,
 		State:                  value.State,
 		CreatedAt:              value.CreatedAt,
@@ -364,10 +364,10 @@ func projectV2TurnOutcome(
 }
 
 func projectV2SessionListItem(value basesession.Session) V2SessionListItem {
-	active := make([]sessionRuntime.RunID, 0)
+	active := make([]basesession.TurnID, 0)
 	for _, turn := range value.Turns {
 		if !turn.State.Terminal() {
-			active = append(active, sessionRuntime.RunID(turn.ID))
+			active = append(active, turn.ID)
 		}
 	}
 	return V2SessionListItem{

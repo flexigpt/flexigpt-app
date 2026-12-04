@@ -62,7 +62,7 @@ func (a operationPreparerAdapter) PrepareModelOperation(
 	}
 	prepared, err := a.inner.PrepareModelOperation(ctx, ModelOperationPreparationRequest{
 		SessionID:            request.SessionID,
-		RunID:                RunID(request.TurnID),
+		RunID:                request.TurnID,
 		OperationID:          request.OperationID,
 		Configuration:        cfg,
 		History:              v2TranscriptMessagesFromBase(request.History),
@@ -113,7 +113,7 @@ func (a modelExecutorAdapter) ExecuteModel(
 		ctx,
 		ModelExecutionRequest{
 			SessionID:      req.SessionID,
-			RunID:          RunID(req.TurnID),
+			RunID:          req.TurnID,
 			OperationID:    req.OperationID,
 			Configuration:  cfg,
 			History:        v2TranscriptMessagesFromBase(req.History),
@@ -199,7 +199,7 @@ func (a toolExecutorAdapter) EvaluateTool(
 	call.Authorization = jsonutil.CloneRaw(req.ToolCall.Authorization)
 	eval, err := a.inner.EvaluateTool(ctx, ToolExecutionRequest{
 		SessionID:      req.SessionID,
-		RunID:          RunID(req.TurnID),
+		RunID:          req.TurnID,
 		ToolCall:       call,
 		Attempt:        jsonutil.CloneJSONInValue(req.Attempt),
 		SkillSessionID: req.SkillSessionID,
@@ -237,7 +237,7 @@ func (a toolExecutorAdapter) ExecuteTool(
 	call.Authorization = jsonutil.CloneRaw(req.ToolCall.Authorization)
 	res, err := a.inner.ExecuteTool(ctx, ToolExecutionRequest{
 		SessionID:      req.SessionID,
-		RunID:          RunID(req.TurnID),
+		RunID:          req.TurnID,
 		ToolCall:       call,
 		Attempt:        jsonutil.CloneJSONInValue(req.Attempt),
 		SkillSessionID: req.SkillSessionID,
@@ -271,7 +271,7 @@ func (a toolExecutorAdapter) ResolveToolWait(
 	}
 	res, err := a.inner.ResolveToolWait(ctx, ToolWaitResolutionRequest{
 		SessionID:         req.SessionID,
-		RunID:             RunID(req.TurnID),
+		RunID:             req.TurnID,
 		Wait:              wait,
 		ToolCall:          call,
 		Resolution:        req.Resolution,
@@ -357,7 +357,7 @@ func (a appExecutorAdapter) PrepareAppTool(
 ) (basesession.AppToolPreparation, error) {
 	prep, err := a.inner.PrepareAppTool(ctx, AppToolPreparationRequest{
 		SessionID: request.SessionID,
-		RunID:     RunID(request.TurnID),
+		RunID:     request.TurnID,
 		App:       v2AppInstanceFromBase(request.App),
 		ToolName:  request.ToolName,
 		Arguments: jsonutil.RawMessageFromCanonical(request.Arguments),
@@ -378,7 +378,7 @@ func (a appExecutorAdapter) ReadAppResource(
 ) (basesession.AppResourceReadResult, error) {
 	res, err := a.inner.ReadAppResource(ctx, AppResourceReadRequest{
 		SessionID:   request.SessionID,
-		RunID:       RunID(request.TurnID),
+		RunID:       request.TurnID,
 		App:         v2AppInstanceFromBase(request.App),
 		ViewID:      request.ViewID,
 		ResourceURI: request.ResourceURI,
@@ -399,7 +399,7 @@ func (a appExecutorAdapter) ValidateAppContext(
 ) (basesession.AppContextUpdate, error) {
 	validated, err := a.inner.ValidateAppContext(ctx, AppContextStagingRequest{
 		SessionID: request.SessionID,
-		RunID:     RunID(request.TurnID),
+		RunID:     request.TurnID,
 		App:       v2AppInstanceFromBase(request.App),
 		ViewID:    request.ViewID,
 		Update:    v2AppContextUpdateFromBase(request.Update),
@@ -461,7 +461,7 @@ func (a diagnosticSinkAdapter) ReportRuntimeDiagnostic(
 ) {
 	a.inner.ReportRuntimeDiagnostic(ctx, RuntimeDiagnostic{
 		SessionID: d.SessionID,
-		RunID:     RunID(d.TurnID),
+		RunID:     d.TurnID,
 		Operation: d.Operation,
 		Message:   d.Message,
 		Cause:     d.Cause,

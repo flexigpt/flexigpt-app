@@ -9,7 +9,7 @@ import (
 
 type ModelOperationPreparationRequest struct {
 	SessionID            basesession.SessionID
-	RunID                RunID
+	RunID                basesession.TurnID
 	OperationID          basesession.ModelOperationID
 	Configuration        SessionConfiguration
 	History              []TranscriptMessage

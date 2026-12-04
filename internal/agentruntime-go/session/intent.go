@@ -396,7 +396,7 @@ type AppRoute struct {
 type AppInstance struct {
 	ID                basesession.AppInstanceID    `json:"id"`
 	SessionID         basesession.SessionID        `json:"sessionID"`
-	RunID             RunID                        `json:"runID"`
+	RunID             basesession.TurnID           `json:"runID"`
 	OriginOperationID basesession.ModelOperationID `json:"originOperationID"`
 	OriginToolCallID  basesession.ToolCallID       `json:"originToolCallID"`
 	ServerID          string                       `json:"serverID"`

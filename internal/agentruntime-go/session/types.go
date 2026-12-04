@@ -9,8 +9,6 @@ import (
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 )
 
-type RunID string
-
 type UserInput struct {
 	// MessageID and MessageCreatedAt are runtime-only admission facts. They
 	// allocate attachment storage before source capture and are never exposed
@@ -199,10 +197,10 @@ type ModelOperation struct {
 }
 
 type Run struct {
-	ID                     RunID                         `json:"id"`
+	ID                     basesession.TurnID            `json:"id"`
 	SessionID              basesession.SessionID         `json:"sessionID"`
-	ParentRunID            RunID                         `json:"parentRunID,omitempty"`
-	RootRunID              RunID                         `json:"rootRunID,omitempty"`
+	ParentRunID            basesession.TurnID            `json:"parentRunID,omitempty"`
+	RootRunID              basesession.TurnID            `json:"rootRunID,omitempty"`
 	Revision               basesession.Revision          `json:"revision"`
 	State                  basesession.TurnState         `json:"state"`
 	CreatedAt              time.Time                     `json:"createdAt"`
@@ -233,7 +231,7 @@ type Session struct {
 	UpdatedAt     time.Time             `json:"updatedAt"`
 	Configuration SessionConfiguration  `json:"configuration"`
 	Transcript    []TranscriptMessage   `json:"transcript,omitempty"`
-	RunIDs        []RunID               `json:"runIDs,omitempty"`
+	RunIDs        []basesession.TurnID  `json:"runIDs,omitempty"`
 	EventSequence uint64                `json:"eventSequence"`
 }
 
@@ -254,7 +252,7 @@ type SessionListItem struct {
 	Revision   basesession.Revision  `json:"revision"`
 	Title      string                `json:"title,omitempty"`
 	UpdatedAt  time.Time             `json:"updatedAt"`
-	ActiveRuns []RunID               `json:"activeRuns,omitempty"`
+	ActiveRuns []basesession.TurnID  `json:"activeRuns,omitempty"`
 }
 
 type CommandMeta struct {
@@ -274,7 +272,7 @@ type CommandReceipt struct {
 	Accepted                 bool                                `json:"accepted"`
 	Duplicate                bool                                `json:"duplicate,omitempty"`
 	SessionID                basesession.SessionID               `json:"sessionID,omitempty"`
-	RunID                    RunID                               `json:"runID,omitempty"`
+	RunID                    basesession.TurnID                  `json:"runID,omitempty"`
 	SessionRevision          basesession.Revision                `json:"sessionRevision,omitempty"`
 	RunRevision              basesession.Revision                `json:"runRevision,omitempty"`
 	OperationIDs             []basesession.ModelOperationID      `json:"operationIDs,omitempty"`
@@ -313,7 +311,7 @@ type DeleteSessionCommand struct {
 type StartRunCommand struct {
 	Meta          CommandMeta             `json:"meta"`
 	SessionID     basesession.SessionID   `json:"sessionID"`
-	RunID         RunID                   `json:"runID,omitempty"`
+	RunID         basesession.TurnID      `json:"runID,omitempty"`
 	Input         UserInput               `json:"input"`
 	Configuration *SessionConfiguration   `json:"configuration,omitempty"`
 	Limits        *basesession.TurnLimits `json:"limits,omitempty"`
@@ -322,7 +320,7 @@ type StartRunCommand struct {
 type UpdateContinuationInputCommand struct {
 	Meta                  CommandMeta           `json:"meta"`
 	SessionID             basesession.SessionID `json:"sessionID"`
-	RunID                 RunID                 `json:"runID"`
+	RunID                 basesession.TurnID    `json:"runID"`
 	ExpectedInputRevision *basesession.Revision `json:"expectedInputRevision,omitempty"`
 	Input                 ContinuationInput     `json:"input"`
 }
@@ -330,13 +328,13 @@ type UpdateContinuationInputCommand struct {
 type ContinueRunCommand struct {
 	Meta      CommandMeta           `json:"meta"`
 	SessionID basesession.SessionID `json:"sessionID"`
-	RunID     RunID                 `json:"runID"`
+	RunID     basesession.TurnID    `json:"runID"`
 }
 
 type ExecuteCallsCommand struct {
 	Meta      CommandMeta              `json:"meta"`
 	SessionID basesession.SessionID    `json:"sessionID"`
-	RunID     RunID                    `json:"runID"`
+	RunID     basesession.TurnID       `json:"runID"`
 	CallIDs   []basesession.ToolCallID `json:"callIDs,omitempty"`
 	Continue  bool                     `json:"continue"`
 }
@@ -344,21 +342,21 @@ type ExecuteCallsCommand struct {
 type RetryCallCommand struct {
 	Meta      CommandMeta            `json:"meta"`
 	SessionID basesession.SessionID  `json:"sessionID"`
-	RunID     RunID                  `json:"runID"`
+	RunID     basesession.TurnID     `json:"runID"`
 	CallID    basesession.ToolCallID `json:"callID"`
 }
 
 type SkipCallCommand struct {
 	Meta      CommandMeta            `json:"meta"`
 	SessionID basesession.SessionID  `json:"sessionID"`
-	RunID     RunID                  `json:"runID"`
+	RunID     basesession.TurnID     `json:"runID"`
 	CallID    basesession.ToolCallID `json:"callID"`
 }
 
 type CompleteCallAsErrorCommand struct {
 	Meta      CommandMeta            `json:"meta"`
 	SessionID basesession.SessionID  `json:"sessionID"`
-	RunID     RunID                  `json:"runID"`
+	RunID     basesession.TurnID     `json:"runID"`
 	CallID    basesession.ToolCallID `json:"callID"`
 	Error     string                 `json:"error"`
 }
@@ -366,7 +364,7 @@ type CompleteCallAsErrorCommand struct {
 type ResolveWaitCommand struct {
 	Meta       CommandMeta                `json:"meta"`
 	SessionID  basesession.SessionID      `json:"sessionID"`
-	RunID      RunID                      `json:"runID"`
+	RunID      basesession.TurnID         `json:"runID"`
 	WaitID     basesession.WaitID         `json:"waitID"`
 	Resolution basesession.WaitResolution `json:"resolution"`
 	Input      json.RawMessage            `json:"input,omitempty"`
@@ -375,7 +373,7 @@ type ResolveWaitCommand struct {
 type SetAutomationHoldCommand struct {
 	Meta         CommandMeta                     `json:"meta"`
 	SessionID    basesession.SessionID           `json:"sessionID"`
-	RunID        RunID                           `json:"runID"`
+	RunID        basesession.TurnID              `json:"runID"`
 	Tools        bool                            `json:"tools"`
 	Continuation bool                            `json:"continuation"`
 	Enabled      bool                            `json:"enabled"`
@@ -385,19 +383,19 @@ type SetAutomationHoldCommand struct {
 type PauseRunCommand struct {
 	Meta      CommandMeta           `json:"meta"`
 	SessionID basesession.SessionID `json:"sessionID"`
-	RunID     RunID                 `json:"runID"`
+	RunID     basesession.TurnID    `json:"runID"`
 }
 
 type ResumeRunCommand struct {
 	Meta      CommandMeta           `json:"meta"`
 	SessionID basesession.SessionID `json:"sessionID"`
-	RunID     RunID                 `json:"runID"`
+	RunID     basesession.TurnID    `json:"runID"`
 }
 
 type CancelRunCommand struct {
 	Meta      CommandMeta           `json:"meta"`
 	SessionID basesession.SessionID `json:"sessionID"`
-	RunID     RunID                 `json:"runID"`
+	RunID     basesession.TurnID    `json:"runID"`
 	Reason    string                `json:"reason,omitempty"`
 }
 
@@ -405,7 +403,7 @@ type EditAndResendCommand struct {
 	Meta                      CommandMeta                `json:"meta"`
 	SessionID                 basesession.SessionID      `json:"sessionID"`
 	ReplaceMessageID          string                     `json:"replaceMessageID"`
-	RunID                     RunID                      `json:"runID,omitempty"`
+	RunID                     basesession.TurnID         `json:"runID,omitempty"`
 	Input                     UserInput                  `json:"input"`
 	CarryForwardToolResultIDs []basesession.ToolResultID `json:"carryForwardToolResultIDs,omitempty"`
 	Configuration             *SessionConfiguration      `json:"configuration,omitempty"`
