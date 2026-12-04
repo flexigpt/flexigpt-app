@@ -779,13 +779,13 @@ func normalizeArtifactOverrides(
 		}
 		seen[override.Key] = struct{}{}
 		switch override.Mode {
-		case sessionRuntime.CollectionOverrideInherit,
-			sessionRuntime.CollectionOverrideRemove:
+		case basesession.CollectionOverrideInherit,
+			basesession.CollectionOverrideRemove:
 			if override.Value != nil {
 				return errors.New("inherit or remove Artifact overrides cannot contain a value")
 			}
-		case sessionRuntime.CollectionOverrideAdd,
-			sessionRuntime.CollectionOverrideReplace:
+		case basesession.CollectionOverrideAdd,
+			basesession.CollectionOverrideReplace:
 			if override.Value == nil {
 				return errors.New("add or replace Artifact overrides require a value")
 			}
@@ -814,13 +814,13 @@ func normalizeInstructionOverrides(
 		seen[override.Key] = struct{}{}
 
 		switch override.Mode {
-		case sessionRuntime.CollectionOverrideInherit,
-			sessionRuntime.CollectionOverrideRemove:
+		case basesession.CollectionOverrideInherit,
+			basesession.CollectionOverrideRemove:
 			if override.Value != nil {
 				return errors.New("inherit or remove instruction overrides cannot contain a value")
 			}
-		case sessionRuntime.CollectionOverrideAdd,
-			sessionRuntime.CollectionOverrideReplace:
+		case basesession.CollectionOverrideAdd,
+			basesession.CollectionOverrideReplace:
 			if override.Value == nil {
 				return errors.New("add or replace instruction overrides require a value")
 			}
@@ -855,13 +855,13 @@ func normalizeToolOverrides(
 		seen[override.Key] = struct{}{}
 
 		switch override.Mode {
-		case sessionRuntime.CollectionOverrideInherit,
-			sessionRuntime.CollectionOverrideRemove:
+		case basesession.CollectionOverrideInherit,
+			basesession.CollectionOverrideRemove:
 			if override.Value != nil {
 				return errors.New("inherit or remove Tool overrides cannot contain a value")
 			}
-		case sessionRuntime.CollectionOverrideAdd,
-			sessionRuntime.CollectionOverrideReplace:
+		case basesession.CollectionOverrideAdd,
+			basesession.CollectionOverrideReplace:
 			if override.Value == nil {
 				return errors.New("add or replace Tool overrides require a value")
 			}
@@ -910,12 +910,12 @@ func normalizeActiveSkillOverrides(
 		seen[override.Key] = struct{}{}
 
 		switch override.Mode {
-		case sessionRuntime.ActivityOverrideInherit,
-			sessionRuntime.ActivityOverrideDeactivate:
+		case basesession.ActivityOverrideInherit,
+			basesession.ActivityOverrideDeactivate:
 			if override.Value != nil {
 				return errors.New("inherit or deactivate overrides cannot contain a value")
 			}
-		case sessionRuntime.ActivityOverrideActivate:
+		case basesession.ActivityOverrideActivate:
 			if override.Value == nil {
 				return errors.New("activate override requires a Skill Artifact")
 			}
@@ -944,13 +944,13 @@ func normalizeMCPOverrides(
 		seen[override.Key] = struct{}{}
 
 		switch override.Mode {
-		case sessionRuntime.CollectionOverrideInherit,
-			sessionRuntime.CollectionOverrideRemove:
+		case basesession.CollectionOverrideInherit,
+			basesession.CollectionOverrideRemove:
 			if override.Value != nil {
 				return errors.New("inherit or remove MCP overrides cannot contain a value")
 			}
-		case sessionRuntime.CollectionOverrideAdd,
-			sessionRuntime.CollectionOverrideReplace:
+		case basesession.CollectionOverrideAdd,
+			basesession.CollectionOverrideReplace:
 			if override.Value == nil {
 				return errors.New("add or replace MCP overrides require a value")
 			}
@@ -990,7 +990,7 @@ func normalizeModelOverrides(
 	if overrides == nil {
 		return nil
 	}
-	seen := make(map[sessionRuntime.ModelDefaultField]struct{}, len(overrides.Clear))
+	seen := make(map[basesession.ModelDefaultField]struct{}, len(overrides.Clear))
 	for _, field := range overrides.Clear {
 		if _, duplicate := seen[field]; duplicate {
 			return fmt.Errorf("duplicate Model default clear field %q", field)
@@ -1216,13 +1216,13 @@ func splitModelSystemPromptOverride(
 	modelOverrides = input
 	modelOverrides.SystemPrompt = nil
 	modelOverrides.Clear = make(
-		[]sessionRuntime.ModelDefaultField,
+		[]basesession.ModelDefaultField,
 		0,
 		len(input.Clear),
 	)
 
 	for _, field := range input.Clear {
-		if field == sessionRuntime.ModelDefaultFieldSystemPrompt {
+		if field == basesession.ModelDefaultFieldSystemPrompt {
 			clearModelSystemPrompt = true
 			continue
 		}

@@ -1399,10 +1399,10 @@ func applyArtifactOverrideSelections(
 
 	for _, override := range overrides {
 		switch override.Mode {
-		case sessionRuntime.CollectionOverrideInherit:
+		case basesession.CollectionOverrideInherit:
 			continue
 
-		case sessionRuntime.CollectionOverrideRemove:
+		case basesession.CollectionOverrideRemove:
 			output = slices.DeleteFunc(
 				output,
 				func(selection sessionRuntime.ArtifactSelection) bool {
@@ -1410,14 +1410,14 @@ func applyArtifactOverrideSelections(
 				},
 			)
 
-		case sessionRuntime.CollectionOverrideReplace:
+		case basesession.CollectionOverrideReplace:
 			if !replacementStarted {
 				output = output[:0]
 				replacementStarted = true
 			}
 			fallthrough
 
-		case sessionRuntime.CollectionOverrideAdd:
+		case basesession.CollectionOverrideAdd:
 			if override.Value == nil {
 				return nil, errors.New(
 					"artifact override has no value",
@@ -1455,16 +1455,16 @@ func applySkillOverrides(
 
 	for _, override := range overrides {
 		switch override.Mode {
-		case sessionRuntime.CollectionOverrideInherit:
+		case basesession.CollectionOverrideInherit:
 			continue
 
-		case sessionRuntime.CollectionOverrideRemove:
+		case basesession.CollectionOverrideRemove:
 			delete(byKey, override.Key)
 			order = slices.DeleteFunc(order, func(key string) bool {
 				return key == override.Key
 			})
 
-		case sessionRuntime.CollectionOverrideReplace:
+		case basesession.CollectionOverrideReplace:
 			if !replacementStarted {
 				clear(byKey)
 				order = order[:0]
@@ -1472,7 +1472,7 @@ func applySkillOverrides(
 			}
 			fallthrough
 
-		case sessionRuntime.CollectionOverrideAdd:
+		case basesession.CollectionOverrideAdd:
 			if override.Value == nil {
 				return nil, errors.New("skill override has no value")
 			}
@@ -1531,14 +1531,14 @@ func applyActiveSkillOverrides(
 
 	for _, override := range overrides {
 		switch override.Mode {
-		case sessionRuntime.ActivityOverrideInherit:
+		case basesession.ActivityOverrideInherit:
 			continue
 
-		case sessionRuntime.ActivityOverrideDeactivate:
+		case basesession.ActivityOverrideDeactivate:
 			delete(output, override.Key)
 			delete(selections, override.Key)
 
-		case sessionRuntime.ActivityOverrideActivate:
+		case basesession.ActivityOverrideActivate:
 			if override.Value == nil {
 				return nil, nil, errors.New(
 					"skill activation override has no value",
@@ -1601,16 +1601,16 @@ func applyMCPOverrides(
 
 	for _, override := range overrides {
 		switch override.Mode {
-		case sessionRuntime.CollectionOverrideInherit:
+		case basesession.CollectionOverrideInherit:
 			continue
 
-		case sessionRuntime.CollectionOverrideRemove:
+		case basesession.CollectionOverrideRemove:
 			delete(byKey, override.Key)
 			order = slices.DeleteFunc(order, func(key string) bool {
 				return key == override.Key
 			})
 
-		case sessionRuntime.CollectionOverrideReplace:
+		case basesession.CollectionOverrideReplace:
 			if !replacementStarted {
 				clear(byKey)
 				order = order[:0]
@@ -1618,7 +1618,7 @@ func applyMCPOverrides(
 			}
 			fallthrough
 
-		case sessionRuntime.CollectionOverrideAdd:
+		case basesession.CollectionOverrideAdd:
 			if override.Value == nil {
 				return nil, errors.New("mcp override has no value")
 			}
@@ -1658,20 +1658,20 @@ func sessionMCPOverrideSelections(
 
 	for _, override := range overrides {
 		switch override.Mode {
-		case sessionRuntime.CollectionOverrideInherit:
+		case basesession.CollectionOverrideInherit:
 			continue
 
-		case sessionRuntime.CollectionOverrideRemove:
+		case basesession.CollectionOverrideRemove:
 			delete(output, override.Key)
 
-		case sessionRuntime.CollectionOverrideReplace:
+		case basesession.CollectionOverrideReplace:
 			if !replacementStarted {
 				clear(output)
 				replacementStarted = true
 			}
 			fallthrough
 
-		case sessionRuntime.CollectionOverrideAdd:
+		case basesession.CollectionOverrideAdd:
 			if override.Value != nil {
 				output[override.Value.CanonicalKey()] = cloneMCPSelection(*override.Value)
 			}
@@ -1702,16 +1702,16 @@ func (c *coordinator) applyInstructionOverrides(
 
 	for _, override := range overrides {
 		switch override.Mode {
-		case sessionRuntime.CollectionOverrideInherit:
+		case basesession.CollectionOverrideInherit:
 			continue
 
-		case sessionRuntime.CollectionOverrideRemove:
+		case basesession.CollectionOverrideRemove:
 			delete(byKey, override.Key)
 			order = slices.DeleteFunc(order, func(key string) bool {
 				return key == override.Key
 			})
 
-		case sessionRuntime.CollectionOverrideReplace:
+		case basesession.CollectionOverrideReplace:
 			if !replacementStarted {
 				clear(byKey)
 				order = order[:0]
@@ -1719,7 +1719,7 @@ func (c *coordinator) applyInstructionOverrides(
 			}
 			fallthrough
 
-		case sessionRuntime.CollectionOverrideAdd:
+		case basesession.CollectionOverrideAdd:
 			if override.Value == nil {
 				return nil, errors.New(
 					"instruction override has no value",
@@ -1810,16 +1810,16 @@ func (c *coordinator) applyToolOverrides(
 
 	for _, override := range overrides {
 		switch override.Mode {
-		case sessionRuntime.CollectionOverrideInherit:
+		case basesession.CollectionOverrideInherit:
 			continue
 
-		case sessionRuntime.CollectionOverrideRemove:
+		case basesession.CollectionOverrideRemove:
 			delete(byKey, override.Key)
 			order = slices.DeleteFunc(order, func(key string) bool {
 				return key == override.Key
 			})
 
-		case sessionRuntime.CollectionOverrideReplace:
+		case basesession.CollectionOverrideReplace:
 			if !replacementStarted {
 				clear(byKey)
 				order = order[:0]
@@ -1827,7 +1827,7 @@ func (c *coordinator) applyToolOverrides(
 			}
 			fallthrough
 
-		case sessionRuntime.CollectionOverrideAdd:
+		case basesession.CollectionOverrideAdd:
 			if override.Value == nil {
 				return nil, errors.New("tool override has no value")
 			}

@@ -41,7 +41,7 @@ func baseConfigurationFromV2(
 		for _, override := range cfg.Tools {
 			converted := basesession.ToolOverride{
 				Key:  override.Key,
-				Mode: basesession.CollectionOverrideMode(override.Mode),
+				Mode: override.Mode,
 			}
 			if override.Value != nil {
 				if override.Value.Capability.Direct != nil {
@@ -101,7 +101,7 @@ func v2ConfigurationFromBase(
 		for _, override := range cfg.Tools {
 			converted := ToolOverride{
 				Key:  override.Key,
-				Mode: CollectionOverrideMode(override.Mode),
+				Mode: override.Mode,
 			}
 			if override.Value != nil {
 				art := ArtifactSelection{

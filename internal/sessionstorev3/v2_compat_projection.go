@@ -25,7 +25,7 @@ func projectV2SessionConfiguration(
 		for _, override := range value.Tools {
 			converted := sessionRuntime.ToolOverride{
 				Key:  override.Key,
-				Mode: sessionRuntime.CollectionOverrideMode(override.Mode),
+				Mode: override.Mode,
 			}
 			if override.Value != nil {
 				art := sessionRuntime.ArtifactSelection{

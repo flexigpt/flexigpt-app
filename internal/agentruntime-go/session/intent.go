@@ -57,39 +57,6 @@ func (s CapabilitySelection) CanonicalKey() string {
 	}
 }
 
-type CollectionOverrideMode string
-
-const (
-	CollectionOverrideInherit CollectionOverrideMode = "inherit"
-	CollectionOverrideAdd     CollectionOverrideMode = "add"
-	CollectionOverrideRemove  CollectionOverrideMode = "remove"
-	CollectionOverrideReplace CollectionOverrideMode = "replace"
-)
-
-type ActivityOverrideMode string
-
-const (
-	ActivityOverrideInherit    ActivityOverrideMode = "inherit"
-	ActivityOverrideActivate   ActivityOverrideMode = "activate"
-	ActivityOverrideDeactivate ActivityOverrideMode = "deactivate"
-)
-
-type ModelDefaultField string
-
-const (
-	ModelDefaultFieldAdapterParameters ModelDefaultField = "adapterParameters"
-	ModelDefaultFieldCacheControl      ModelDefaultField = "cacheControl"
-	ModelDefaultFieldMaxOutputTokens   ModelDefaultField = "maxOutputTokens"
-	ModelDefaultFieldMaxPromptTokens   ModelDefaultField = "maxPromptTokens"
-	ModelDefaultFieldOutput            ModelDefaultField = "output"
-	ModelDefaultFieldReasoning         ModelDefaultField = "reasoning"
-	ModelDefaultFieldStopSequences     ModelDefaultField = "stopSequences"
-	ModelDefaultFieldStream            ModelDefaultField = "stream"
-	ModelDefaultFieldSystemPrompt      ModelDefaultField = "systemPrompt"
-	ModelDefaultFieldTemperature       ModelDefaultField = "temperature"
-	ModelDefaultFieldTimeoutMS         ModelDefaultField = "timeoutMS"
-)
-
 type ModelReasoningOverride struct {
 	Type         *string `json:"type,omitempty"`
 	Level        *string `json:"level,omitempty"`
@@ -123,18 +90,18 @@ type ModelOutputOverride struct {
 }
 
 type ModelDefaultsOverride struct {
-	Stream            *bool                      `json:"stream,omitempty"`
-	MaxPromptTokens   *int                       `json:"maxPromptTokens,omitempty"`
-	MaxOutputTokens   *int                       `json:"maxOutputTokens,omitempty"`
-	Temperature       *float64                   `json:"temperature,omitempty"`
-	SystemPrompt      *string                    `json:"systemPrompt,omitempty"`
-	TimeoutMS         *int                       `json:"timeoutMS,omitempty"`
-	Reasoning         *ModelReasoningOverride    `json:"reasoning,omitempty"`
-	CacheControl      *ModelCacheControlOverride `json:"cacheControl,omitempty"`
-	Output            *ModelOutputOverride       `json:"output,omitempty"`
-	StopSequences     *[]string                  `json:"stopSequences,omitempty"`
-	AdapterParameters map[string]json.RawMessage `json:"adapterParameters,omitempty"`
-	Clear             []ModelDefaultField        `json:"clear,omitempty"`
+	Stream            *bool                           `json:"stream,omitempty"`
+	MaxPromptTokens   *int                            `json:"maxPromptTokens,omitempty"`
+	MaxOutputTokens   *int                            `json:"maxOutputTokens,omitempty"`
+	Temperature       *float64                        `json:"temperature,omitempty"`
+	SystemPrompt      *string                         `json:"systemPrompt,omitempty"`
+	TimeoutMS         *int                            `json:"timeoutMS,omitempty"`
+	Reasoning         *ModelReasoningOverride         `json:"reasoning,omitempty"`
+	CacheControl      *ModelCacheControlOverride      `json:"cacheControl,omitempty"`
+	Output            *ModelOutputOverride            `json:"output,omitempty"`
+	StopSequences     *[]string                       `json:"stopSequences,omitempty"`
+	AdapterParameters map[string]json.RawMessage      `json:"adapterParameters,omitempty"`
+	Clear             []basesession.ModelDefaultField `json:"clear,omitempty"`
 }
 
 type InstructionSelection struct {
@@ -158,9 +125,9 @@ func (s InstructionSelection) CanonicalKey() string {
 }
 
 type InstructionOverride struct {
-	Key   string                 `json:"key"`
-	Mode  CollectionOverrideMode `json:"mode"`
-	Value *InstructionSelection  `json:"value,omitempty"`
+	Key   string                             `json:"key"`
+	Mode  basesession.CollectionOverrideMode `json:"mode"`
+	Value *InstructionSelection              `json:"value,omitempty"`
 }
 
 type ToolSelectionIntent struct {
@@ -178,21 +145,21 @@ func (s ToolSelectionIntent) CanonicalKey() string {
 }
 
 type ToolOverride struct {
-	Key   string                 `json:"key"`
-	Mode  CollectionOverrideMode `json:"mode"`
-	Value *ToolSelectionIntent   `json:"value,omitempty"`
+	Key   string                             `json:"key"`
+	Mode  basesession.CollectionOverrideMode `json:"mode"`
+	Value *ToolSelectionIntent               `json:"value,omitempty"`
 }
 
 type ArtifactOverride struct {
-	Key   string                 `json:"key"`
-	Mode  CollectionOverrideMode `json:"mode"`
-	Value *ArtifactSelection     `json:"value,omitempty"`
+	Key   string                             `json:"key"`
+	Mode  basesession.CollectionOverrideMode `json:"mode"`
+	Value *ArtifactSelection                 `json:"value,omitempty"`
 }
 
 type ActiveSkillOverride struct {
-	Key   string               `json:"key"`
-	Mode  ActivityOverrideMode `json:"mode"`
-	Value *ArtifactSelection   `json:"value,omitempty"`
+	Key   string                           `json:"key"`
+	Mode  basesession.ActivityOverrideMode `json:"mode"`
+	Value *ArtifactSelection               `json:"value,omitempty"`
 }
 
 type MCPToolExposure string
@@ -246,9 +213,9 @@ func (s MCPServerSelection) CanonicalKey() string {
 }
 
 type MCPServerOverride struct {
-	Key   string                 `json:"key"`
-	Mode  CollectionOverrideMode `json:"mode"`
-	Value *MCPServerSelection    `json:"value,omitempty"`
+	Key   string                             `json:"key"`
+	Mode  basesession.CollectionOverrideMode `json:"mode"`
+	Value *MCPServerSelection                `json:"value,omitempty"`
 }
 
 type WorkspaceSelectionIntent struct {
