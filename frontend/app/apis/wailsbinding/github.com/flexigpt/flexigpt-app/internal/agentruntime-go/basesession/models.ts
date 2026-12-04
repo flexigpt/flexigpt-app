@@ -142,6 +142,12 @@ export interface CollectionPolicy {
 
 export type CommandID = string;
 
+export interface CommandMeta {
+    "id": CommandID;
+    "expectedSessionRevision"?: Revision | null;
+    "expectedTurnRevision"?: Revision | null;
+}
+
 export interface CommandReceipt {
     "commandID": CommandID;
     "accepted": boolean;

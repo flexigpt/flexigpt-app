@@ -15,7 +15,7 @@ import * as jsonutil$0 from "../../jsonutil/models.js";
 import * as spec$0 from "../../../../inference-go/spec/models.js";
 
 export interface CancelRunCommand {
-    "meta": CommandMeta;
+    "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
     "turnID": basesession$0.TurnID;
     "reason"?: string;
@@ -28,12 +28,6 @@ export interface CancelRunCommand {
  */
 export interface CapabilitySelection {
     "artifact"?: basesession$0.ArtifactSelection | null;
-}
-
-export interface CommandMeta {
-    "id": basesession$0.CommandID;
-    "expectedSessionRevision"?: basesession$0.Revision | null;
-    "expectedRunRevision"?: basesession$0.Revision | null;
 }
 
 export interface CommandReceipt {
@@ -54,7 +48,7 @@ export interface CommandReceipt {
 }
 
 export interface CompleteCallAsErrorCommand {
-    "meta": CommandMeta;
+    "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
     "turnID": basesession$0.TurnID;
     "callID": basesession$0.ToolCallID;
@@ -75,25 +69,25 @@ export interface ContinuationInput {
 }
 
 export interface ContinueRunCommand {
-    "meta": CommandMeta;
+    "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
     "turnID": basesession$0.TurnID;
 }
 
 export interface CreateSessionCommand {
-    "meta": CommandMeta;
+    "meta": basesession$0.CommandMeta;
     "sessionID"?: basesession$0.SessionID;
     "title"?: string;
     "configuration"?: SessionConfiguration;
 }
 
 export interface DeleteSessionCommand {
-    "meta": CommandMeta;
+    "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
 }
 
 export interface EditAndResendCommand {
-    "meta": CommandMeta;
+    "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
     "replaceMessageID": string;
     "turnID"?: basesession$0.TurnID;
@@ -104,7 +98,7 @@ export interface EditAndResendCommand {
 }
 
 export interface ExecuteAppToolCommand {
-    "meta": CommandMeta;
+    "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
     "turnID": basesession$0.TurnID;
     "appInstanceID": basesession$0.AppInstanceID;
@@ -114,7 +108,7 @@ export interface ExecuteAppToolCommand {
 }
 
 export interface ExecuteCallsCommand {
-    "meta": CommandMeta;
+    "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
     "turnID": basesession$0.TurnID;
     "callIDs"?: basesession$0.ToolCallID[] | null;
@@ -167,7 +161,7 @@ export interface ModelOperationInput {
 }
 
 export interface OpenAppViewCommand {
-    "meta": CommandMeta;
+    "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
     "turnID": basesession$0.TurnID;
     "appInstanceID": basesession$0.AppInstanceID;
@@ -175,7 +169,7 @@ export interface OpenAppViewCommand {
 }
 
 export interface PauseRunCommand {
-    "meta": CommandMeta;
+    "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
     "turnID": basesession$0.TurnID;
 }
@@ -189,13 +183,13 @@ export interface ReadAppResourceRequest {
 }
 
 export interface RenameSessionCommand {
-    "meta": CommandMeta;
+    "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
     "title": string;
 }
 
 export interface ResolveWaitCommand {
-    "meta": CommandMeta;
+    "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
     "turnID": basesession$0.TurnID;
     "waitID": basesession$0.WaitID;
@@ -204,13 +198,13 @@ export interface ResolveWaitCommand {
 }
 
 export interface ResumeRunCommand {
-    "meta": CommandMeta;
+    "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
     "turnID": basesession$0.TurnID;
 }
 
 export interface RetryCallCommand {
-    "meta": CommandMeta;
+    "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
     "turnID": basesession$0.TurnID;
     "callID": basesession$0.ToolCallID;
@@ -290,7 +284,7 @@ export interface SessionSnapshot {
 }
 
 export interface SetAutomationHoldCommand {
-    "meta": CommandMeta;
+    "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
     "turnID": basesession$0.TurnID;
     "tools": boolean;
@@ -300,14 +294,14 @@ export interface SetAutomationHoldCommand {
 }
 
 export interface SkipCallCommand {
-    "meta": CommandMeta;
+    "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
     "turnID": basesession$0.TurnID;
     "callID": basesession$0.ToolCallID;
 }
 
 export interface StageAppContextCommand {
-    "meta": CommandMeta;
+    "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
     "turnID": basesession$0.TurnID;
     "appInstanceID": basesession$0.AppInstanceID;
@@ -316,7 +310,7 @@ export interface StageAppContextCommand {
 }
 
 export interface StartRunCommand {
-    "meta": CommandMeta;
+    "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
     "turnID"?: basesession$0.TurnID;
     "input": UserInput;
@@ -364,7 +358,7 @@ export interface TranscriptMessage {
 }
 
 export interface UpdateContinuationInputCommand {
-    "meta": CommandMeta;
+    "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
     "turnID": basesession$0.TurnID;
     "expectedInputRevision"?: basesession$0.Revision | null;
@@ -372,7 +366,7 @@ export interface UpdateContinuationInputCommand {
 }
 
 export interface UpdateSessionConfigurationCommand {
-    "meta": CommandMeta;
+    "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
     "configuration": SessionConfiguration;
 }
