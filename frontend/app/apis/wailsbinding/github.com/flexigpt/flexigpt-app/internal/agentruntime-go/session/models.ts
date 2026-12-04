@@ -14,21 +14,6 @@ import * as jsonutil$0 from "../../jsonutil/models.js";
 // @ts-ignore: Unused imports
 import * as spec$0 from "../../../../inference-go/spec/models.js";
 
-export interface CancelRunCommand {
-    "meta": basesession$0.CommandMeta;
-    "sessionID": basesession$0.SessionID;
-    "turnID": basesession$0.TurnID;
-    "reason"?: string;
-}
-
-export interface CompleteCallAsErrorCommand {
-    "meta": basesession$0.CommandMeta;
-    "sessionID": basesession$0.SessionID;
-    "turnID": basesession$0.TurnID;
-    "callID": basesession$0.ToolCallID;
-    "error": string;
-}
-
 export interface ContinuationInput {
     "revision": basesession$0.Revision;
     "consumedRevision"?: basesession$0.Revision;
@@ -42,24 +27,6 @@ export interface ContinuationInput {
     "updatedAt"?: string;
 }
 
-export interface ContinueRunCommand {
-    "meta": basesession$0.CommandMeta;
-    "sessionID": basesession$0.SessionID;
-    "turnID": basesession$0.TurnID;
-}
-
-export interface CreateSessionCommand {
-    "meta": basesession$0.CommandMeta;
-    "sessionID"?: basesession$0.SessionID;
-    "title"?: string;
-    "configuration"?: basesession$0.SessionConfiguration;
-}
-
-export interface DeleteSessionCommand {
-    "meta": basesession$0.CommandMeta;
-    "sessionID": basesession$0.SessionID;
-}
-
 export interface EditAndResendCommand {
     "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
@@ -69,14 +36,6 @@ export interface EditAndResendCommand {
     "carryForwardToolResultIDs"?: basesession$0.ToolResultID[] | null;
     "configuration"?: basesession$0.SessionConfiguration | null;
     "limits"?: basesession$0.TurnLimits | null;
-}
-
-export interface ExecuteCallsCommand {
-    "meta": basesession$0.CommandMeta;
-    "sessionID": basesession$0.SessionID;
-    "turnID": basesession$0.TurnID;
-    "callIDs"?: basesession$0.ToolCallID[] | null;
-    "continue": boolean;
 }
 
 export interface ModelOperation {
@@ -122,40 +81,6 @@ export interface ModelOperationInput {
     "history": TranscriptMessage[] | null;
     "current": TranscriptMessage;
     "continuationRevision"?: basesession$0.Revision;
-}
-
-export interface PauseRunCommand {
-    "meta": basesession$0.CommandMeta;
-    "sessionID": basesession$0.SessionID;
-    "turnID": basesession$0.TurnID;
-}
-
-export interface RenameSessionCommand {
-    "meta": basesession$0.CommandMeta;
-    "sessionID": basesession$0.SessionID;
-    "title": string;
-}
-
-export interface ResolveWaitCommand {
-    "meta": basesession$0.CommandMeta;
-    "sessionID": basesession$0.SessionID;
-    "turnID": basesession$0.TurnID;
-    "waitID": basesession$0.WaitID;
-    "resolution": basesession$0.WaitResolution;
-    "input"?: jsonutil$0.CanonicalValue;
-}
-
-export interface ResumeRunCommand {
-    "meta": basesession$0.CommandMeta;
-    "sessionID": basesession$0.SessionID;
-    "turnID": basesession$0.TurnID;
-}
-
-export interface RetryCallCommand {
-    "meta": basesession$0.CommandMeta;
-    "sessionID": basesession$0.SessionID;
-    "turnID": basesession$0.TurnID;
-    "callID": basesession$0.ToolCallID;
 }
 
 export interface Run {
@@ -217,23 +142,6 @@ export interface SessionSnapshot {
     "sequence": number;
 }
 
-export interface SetAutomationHoldCommand {
-    "meta": basesession$0.CommandMeta;
-    "sessionID": basesession$0.SessionID;
-    "turnID": basesession$0.TurnID;
-    "tools": boolean;
-    "continuation": boolean;
-    "enabled": boolean;
-    "scope"?: basesession$0.AutomationHoldScope;
-}
-
-export interface SkipCallCommand {
-    "meta": basesession$0.CommandMeta;
-    "sessionID": basesession$0.SessionID;
-    "turnID": basesession$0.TurnID;
-    "callID": basesession$0.ToolCallID;
-}
-
 export interface StartRunCommand {
     "meta": basesession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;
@@ -275,12 +183,6 @@ export interface UpdateContinuationInputCommand {
     "turnID": basesession$0.TurnID;
     "expectedInputRevision"?: basesession$0.Revision | null;
     "input": ContinuationInput;
-}
-
-export interface UpdateSessionConfigurationCommand {
-    "meta": basesession$0.CommandMeta;
-    "sessionID": basesession$0.SessionID;
-    "configuration": basesession$0.SessionConfiguration;
 }
 
 export interface UserInput {

@@ -123,6 +123,13 @@ export enum AutomationHoldScope {
     AutomationHoldIndefinite = "indefinite",
 };
 
+export interface CancelTurnCommand {
+    "meta": CommandMeta;
+    "sessionID": SessionID;
+    "turnID": TurnID;
+    "reason"?: string;
+}
+
 export enum CollectionOverrideMode {
     /**
      * The Go zero value for the underlying type of the enum.
@@ -172,6 +179,14 @@ export interface CommandRecord {
     "recordedAt": string;
 }
 
+export interface CompleteCallAsErrorCommand {
+    "meta": CommandMeta;
+    "sessionID": SessionID;
+    "turnID": TurnID;
+    "callID": ToolCallID;
+    "error": string;
+}
+
 export enum ConfigurationOwner {
     /**
      * The Go zero value for the underlying type of the enum.
@@ -201,6 +216,12 @@ export interface Continuation {
     "updatedAt"?: string;
 }
 
+export interface ContinueTurnCommand {
+    "meta": CommandMeta;
+    "sessionID": SessionID;
+    "turnID": TurnID;
+}
+
 export interface Conversation {
     "messages": ConversationMessage[] | null;
 }
@@ -222,6 +243,18 @@ export interface ConversationMessage {
     "error"?: OperationError | null;
     "metadata"?: jsonutil$0.CanonicalValue;
     "runtimeMetadata"?: jsonutil$0.CanonicalValue;
+}
+
+export interface CreateSessionCommand {
+    "meta": CommandMeta;
+    "sessionID"?: SessionID;
+    "title"?: string;
+    "defaults"?: SessionConfiguration;
+}
+
+export interface DeleteSessionCommand {
+    "meta": CommandMeta;
+    "sessionID": SessionID;
 }
 
 export enum DiagnosticSeverity {
@@ -249,6 +282,14 @@ export interface ExecuteAppToolCommand {
     "viewID": AppViewID;
     "toolName": string;
     "arguments"?: jsonutil$0.CanonicalValue;
+}
+
+export interface ExecuteCallsCommand {
+    "meta": CommandMeta;
+    "sessionID": SessionID;
+    "turnID": TurnID;
+    "callIDs"?: ToolCallID[] | null;
+    "continue": boolean;
 }
 
 export interface HistorySelection {
@@ -567,6 +608,12 @@ export interface OperationResolutionSummary {
     "diagnostics"?: ResolutionDiagnostic[] | null;
 }
 
+export interface PauseTurnCommand {
+    "meta": CommandMeta;
+    "sessionID": SessionID;
+    "turnID": TurnID;
+}
+
 export enum PreparationState {
     /**
      * The Go zero value for the underlying type of the enum.
@@ -584,6 +631,12 @@ export interface ReadAppResourceRequest {
     "appInstanceID": AppInstanceID;
     "viewID": AppViewID;
     "resourceURI"?: string;
+}
+
+export interface RenameSessionCommand {
+    "meta": CommandMeta;
+    "sessionID": SessionID;
+    "title": string;
 }
 
 export interface ResolutionDiagnostic {
@@ -620,6 +673,15 @@ export enum ResolutionState {
     ResolutionStateStale = "stale",
 };
 
+export interface ResolveWaitCommand {
+    "meta": CommandMeta;
+    "sessionID": SessionID;
+    "turnID": TurnID;
+    "waitID": WaitID;
+    "resolution": WaitResolution;
+    "input"?: jsonutil$0.CanonicalValue;
+}
+
 export interface ResolvedArtifact {
     "rootID": string;
     "artifactID": string;
@@ -629,6 +691,19 @@ export interface ResolvedArtifact {
     "description"?: string;
     "sourceLocation"?: string;
     "sourceLocations"?: string[] | null;
+}
+
+export interface ResumeTurnCommand {
+    "meta": CommandMeta;
+    "sessionID": SessionID;
+    "turnID": TurnID;
+}
+
+export interface RetryCallCommand {
+    "meta": CommandMeta;
+    "sessionID": SessionID;
+    "turnID": TurnID;
+    "callID": ToolCallID;
 }
 
 export type Revision = number;
@@ -674,6 +749,16 @@ export interface SessionConfiguration {
 
 export type SessionID = string;
 
+export interface SetAutomationHoldCommand {
+    "meta": CommandMeta;
+    "sessionID": SessionID;
+    "turnID": TurnID;
+    "tools": boolean;
+    "continuation": boolean;
+    "enabled": boolean;
+    "scope"?: AutomationHoldScope;
+}
+
 export interface SkillResolutionState {
     "enabled": boolean;
     "active": boolean;
@@ -691,6 +776,13 @@ export interface SkillSessionState {
     "establishedGeneration"?: Revision;
     "enabled"?: ArtifactReference[] | null;
     "active"?: ArtifactReference[] | null;
+}
+
+export interface SkipCallCommand {
+    "meta": CommandMeta;
+    "sessionID": SessionID;
+    "turnID": TurnID;
+    "callID": ToolCallID;
 }
 
 export interface StageAppContextCommand {
@@ -938,6 +1030,12 @@ export enum TurnState {
 export interface TurnUsage {
     "modelOperations": number;
     "toolAttempts": number;
+}
+
+export interface UpdateSessionConfigurationCommand {
+    "meta": CommandMeta;
+    "sessionID": SessionID;
+    "defaults": SessionConfiguration;
 }
 
 export interface UserMessageSkillTemplatePreparationRequest {

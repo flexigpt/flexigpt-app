@@ -37,7 +37,7 @@ import type {
 import { SessionWaitResolution } from '@/spec/session_base';
 
 import type { ISessionRuntimeAPI } from '@/apis/interface';
-import type { ResolveWaitCommand as WailsResolveWaitCommand } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session/models';
+import type { ResolveWaitCommand as WailsResolveWaitCommand } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession/models';
 import {
 	mcpAppResourceReadResultFromWails,
 	sessionCommandReceiptFromWails,

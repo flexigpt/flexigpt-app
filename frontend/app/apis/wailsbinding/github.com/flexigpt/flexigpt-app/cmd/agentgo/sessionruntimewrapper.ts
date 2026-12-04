@@ -12,23 +12,23 @@ import * as basesession$0 from "../../internal/agentruntime-go/basesession/model
 // @ts-ignore: Unused imports
 import * as session$0 from "../../internal/agentruntime-go/session/models.js";
 
-export function CancelRun(command: session$0.CancelRunCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
+export function CancelRun(command: basesession$0.CancelTurnCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
     return $Call.ByName("main.SessionRuntimeWrapper.CancelRun", command);
 }
 
-export function CompleteCallAsError(command: session$0.CompleteCallAsErrorCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
+export function CompleteCallAsError(command: basesession$0.CompleteCallAsErrorCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
     return $Call.ByName("main.SessionRuntimeWrapper.CompleteCallAsError", command);
 }
 
-export function ContinueRun(command: session$0.ContinueRunCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
+export function ContinueRun(command: basesession$0.ContinueTurnCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
     return $Call.ByName("main.SessionRuntimeWrapper.ContinueRun", command);
 }
 
-export function CreateSession(command: session$0.CreateSessionCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
+export function CreateSession(command: basesession$0.CreateSessionCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
     return $Call.ByName("main.SessionRuntimeWrapper.CreateSession", command);
 }
 
-export function DeleteSession(command: session$0.DeleteSessionCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
+export function DeleteSession(command: basesession$0.DeleteSessionCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
     return $Call.ByName("main.SessionRuntimeWrapper.DeleteSession", command);
 }
 
@@ -40,7 +40,7 @@ export function ExecuteAppTool(command: basesession$0.ExecuteAppToolCommand): $C
     return $Call.ByName("main.SessionRuntimeWrapper.ExecuteAppTool", command);
 }
 
-export function ExecuteCalls(command: session$0.ExecuteCallsCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
+export function ExecuteCalls(command: basesession$0.ExecuteCallsCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
     return $Call.ByName("main.SessionRuntimeWrapper.ExecuteCalls", command);
 }
 
@@ -60,7 +60,7 @@ export function OpenAppView(command: basesession$0.OpenAppViewCommand): $Cancell
     return $Call.ByName("main.SessionRuntimeWrapper.OpenAppView", command);
 }
 
-export function PauseRun(command: session$0.PauseRunCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
+export function PauseRun(command: basesession$0.PauseTurnCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
     return $Call.ByName("main.SessionRuntimeWrapper.PauseRun", command);
 }
 
@@ -76,27 +76,27 @@ export function ReadAppResource(request: basesession$0.ReadAppResourceRequest): 
     return $Call.ByName("main.SessionRuntimeWrapper.ReadAppResource", request);
 }
 
-export function RenameSession(command: session$0.RenameSessionCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
+export function RenameSession(command: basesession$0.RenameSessionCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
     return $Call.ByName("main.SessionRuntimeWrapper.RenameSession", command);
 }
 
-export function ResolveWait(command: session$0.ResolveWaitCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
+export function ResolveWait(command: basesession$0.ResolveWaitCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
     return $Call.ByName("main.SessionRuntimeWrapper.ResolveWait", command);
 }
 
-export function ResumeRun(command: session$0.ResumeRunCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
+export function ResumeRun(command: basesession$0.ResumeTurnCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
     return $Call.ByName("main.SessionRuntimeWrapper.ResumeRun", command);
 }
 
-export function RetryCall(command: session$0.RetryCallCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
+export function RetryCall(command: basesession$0.RetryCallCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
     return $Call.ByName("main.SessionRuntimeWrapper.RetryCall", command);
 }
 
-export function SetAutomationHold(command: session$0.SetAutomationHoldCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
+export function SetAutomationHold(command: basesession$0.SetAutomationHoldCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
     return $Call.ByName("main.SessionRuntimeWrapper.SetAutomationHold", command);
 }
 
-export function SkipCall(command: session$0.SkipCallCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
+export function SkipCall(command: basesession$0.SkipCallCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
     return $Call.ByName("main.SessionRuntimeWrapper.SkipCall", command);
 }
 
@@ -112,6 +112,6 @@ export function UpdateContinuationInput(command: session$0.UpdateContinuationInp
     return $Call.ByName("main.SessionRuntimeWrapper.UpdateContinuationInput", command);
 }
 
-export function UpdateSessionConfiguration(command: session$0.UpdateSessionConfigurationCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
+export function UpdateSessionConfiguration(command: basesession$0.UpdateSessionConfigurationCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
     return $Call.ByName("main.SessionRuntimeWrapper.UpdateSessionConfiguration", command);
 }

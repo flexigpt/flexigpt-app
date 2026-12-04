@@ -65,7 +65,7 @@ export function useSendMessage({
 						await sessionManagementAPI.createSession({
 							meta: sessionCommandMeta(),
 							title,
-							configuration: submission.configuration,
+							defaults: submission.configuration,
 						}),
 						'Create Session'
 					);

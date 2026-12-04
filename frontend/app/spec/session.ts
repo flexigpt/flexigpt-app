@@ -521,13 +521,13 @@ export interface CreateSessionCommand {
 	meta: SessionCommandMeta;
 	sessionID?: SessionID;
 	title?: string;
-	configuration: SessionConfiguration;
+	defaults: SessionConfiguration;
 }
 
 export interface UpdateSessionConfigurationCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
-	configuration: SessionConfiguration;
+	defaults: SessionConfiguration;
 }
 
 export interface RenameSessionCommand {
