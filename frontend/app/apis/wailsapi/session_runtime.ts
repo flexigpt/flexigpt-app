@@ -49,30 +49,30 @@ import {
 } from '@/apis/wailsapi/session_projection';
 import { enumToWails, requiredObject, wailsObjectArrayOrEmpty } from '@/apis/wailsapi/transport';
 import {
-	CancelRun,
+	CancelTurn,
 	CompleteCallAsError,
-	ContinueRun,
+	ContinueTurn,
 	CreateSession,
 	DeleteSession,
 	EditAndResend,
 	ExecuteAppTool,
 	ExecuteCalls,
-	GetRunSnapshot,
 	GetSessionSnapshot,
-	ListRuntimeSessions,
+	GetTurnSnapshot,
+	ListSessions,
 	OpenAppView,
-	PauseRun,
+	PauseTurn,
 	PrepareUserMessageSkillTemplate,
 	PreviewInstructionSkill,
 	ReadAppResource,
 	RenameSession,
 	ResolveWait,
-	ResumeRun,
+	ResumeTurn,
 	RetryCall,
 	SetAutomationHold,
 	SkipCall,
 	StageAppContext,
-	StartRun,
+	StartTurn,
 	UpdateContinuationInput,
 	UpdateSessionConfiguration,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/sessionruntimewrapper';
@@ -222,7 +222,7 @@ export class WailsSessionRuntimeAPI implements ISessionRuntimeAPI {
 	}
 
 	async startRun(command: StartRunCommand): Promise<SessionCommandReceipt> {
-		return sessionCommandReceiptFromWails(await StartRun(command as Parameters<typeof StartRun>[0]), 'StartRun');
+		return sessionCommandReceiptFromWails(await StartTurn(command as Parameters<typeof StartTurn>[0]), 'StartTurn');
 	}
 
 	async updateContinuationInput(command: UpdateContinuationInputCommand): Promise<SessionCommandReceipt> {
@@ -234,8 +234,8 @@ export class WailsSessionRuntimeAPI implements ISessionRuntimeAPI {
 
 	async continueRun(command: ContinueRunCommand): Promise<SessionCommandReceipt> {
 		return sessionCommandReceiptFromWails(
-			await ContinueRun(command as Parameters<typeof ContinueRun>[0]),
-			'ContinueRun'
+			await ContinueTurn(command as Parameters<typeof ContinueTurn>[0]),
+			'ContinueTurn'
 		);
 	}
 
@@ -274,15 +274,15 @@ export class WailsSessionRuntimeAPI implements ISessionRuntimeAPI {
 	}
 
 	async pauseRun(command: PauseRunCommand): Promise<SessionCommandReceipt> {
-		return sessionCommandReceiptFromWails(await PauseRun(command as Parameters<typeof PauseRun>[0]), 'PauseRun');
+		return sessionCommandReceiptFromWails(await PauseTurn(command as Parameters<typeof PauseTurn>[0]), 'PauseTurn');
 	}
 
 	async resumeRun(command: ResumeRunCommand): Promise<SessionCommandReceipt> {
-		return sessionCommandReceiptFromWails(await ResumeRun(command as Parameters<typeof ResumeRun>[0]), 'ResumeRun');
+		return sessionCommandReceiptFromWails(await ResumeTurn(command as Parameters<typeof ResumeTurn>[0]), 'ResumeTurn');
 	}
 
 	async cancelRun(command: CancelRunCommand): Promise<SessionCommandReceipt> {
-		return sessionCommandReceiptFromWails(await CancelRun(command as Parameters<typeof CancelRun>[0]), 'CancelRun');
+		return sessionCommandReceiptFromWails(await CancelTurn(command as Parameters<typeof CancelTurn>[0]), 'CancelTurn');
 	}
 
 	async editAndResend(command: EditAndResendCommand): Promise<SessionCommandReceipt> {
@@ -329,14 +329,14 @@ export class WailsSessionRuntimeAPI implements ISessionRuntimeAPI {
 
 	async getRunSnapshot(turnID: TurnID): Promise<SessionRunSnapshot> {
 		return sessionRunSnapshotFromWails(
-			await GetRunSnapshot(turnID as Parameters<typeof GetRunSnapshot>[0]),
-			'GetRunSnapshot'
+			await GetTurnSnapshot(turnID as Parameters<typeof GetTurnSnapshot>[0]),
+			'GetTurnSnapshot'
 		);
 	}
 
 	async listRuntimeSessions(): Promise<SessionRuntimeListItem[]> {
-		return wailsObjectArrayOrEmpty(await ListRuntimeSessions(), 'ListRuntimeSessions').map((value, index) =>
-			sessionRuntimeListItemFromWails(value, `ListRuntimeSessions[${index}]`)
+		return wailsObjectArrayOrEmpty(await ListSessions(), 'ListSessions').map((value, index) =>
+			sessionRuntimeListItemFromWails(value, `ListSessions[${index}]`)
 		);
 	}
 }

@@ -125,13 +125,14 @@ export enum AttachmentKind {
 
 /**
  * AttachmentReference is the durable Attachment-domain value used by Session
- * transcript and continuation state. It contains no open file, native handle,
- * HTTP client, or fetched content.
+ * command admission. Persisted BaseSession messages retain AttachmentHandle
+ * values, not mutable source references. This value contains no open file,
+ * native handle, HTTP client, or fetched content.
  */
 export interface AttachmentReference {
     /**
-     * Handle is optional only for Session V2 wire compatibility. New Session
-     * V3 documents store AttachmentHandle values directly.
+     * Handle is populated by command-time capture and is consumed by the
+     * BaseSession admission boundary before the aggregate is checkpointed.
      */
     "handle"?: AttachmentHandle | null;
     "kind": AttachmentReferenceKind;

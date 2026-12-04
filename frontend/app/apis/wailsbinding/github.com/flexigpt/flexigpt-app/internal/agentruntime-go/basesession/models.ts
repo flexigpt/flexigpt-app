@@ -210,6 +210,7 @@ export interface Continuation {
     "messageCreatedAt"?: string;
     "text"?: string;
     "attachments"?: attachment$0.AttachmentHandle[] | null;
+    "attachmentReferences"?: attachment$0.AttachmentReference[] | null;
     "appContext"?: AppContextUpdate[] | null;
     "defaults"?: SessionConfiguration | null;
     "metadata"?: jsonutil$0.CanonicalValue;
@@ -245,6 +246,17 @@ export interface ConversationMessage {
     "runtimeMetadata"?: jsonutil$0.CanonicalValue;
 }
 
+export interface ConversationProjection {
+    "schemaVersion": string;
+    "sessionID": SessionID;
+    "sessionRevision": Revision;
+    "title"?: string;
+    "createdAt": string;
+    "updatedAt": string;
+    "messages": ConversationMessage[] | null;
+    "associatedTurnIDs"?: TurnID[] | null;
+}
+
 export interface CreateSessionCommand {
     "meta": CommandMeta;
     "sessionID"?: SessionID;
@@ -272,6 +284,17 @@ export interface DriverState {
     "kind": string;
     "version": number;
     "data"?: jsonutil$0.CanonicalValue;
+}
+
+export interface EditAndResendCommand {
+    "meta": CommandMeta;
+    "sessionID": SessionID;
+    "replaceMessageID": MessageID;
+    "turnID"?: TurnID;
+    "input": UserInput;
+    "carryForwardToolResultIDs"?: ToolResultID[] | null;
+    "defaults"?: SessionConfiguration | null;
+    "limits"?: TurnLimits | null;
 }
 
 export interface ExecuteAppToolCommand {
@@ -749,6 +772,22 @@ export interface SessionConfiguration {
 
 export type SessionID = string;
 
+export interface SessionListItem {
+    "id": SessionID;
+    "revision": Revision;
+    "title"?: string;
+    "createdAt": string;
+    "updatedAt": string;
+    "turnCount": number;
+    "activeTurns"?: TurnID[] | null;
+}
+
+export interface SessionSnapshot {
+    "session": Session;
+    "turns": Turn[] | null;
+    "sequence": number;
+}
+
 export interface SetAutomationHoldCommand {
     "meta": CommandMeta;
     "sessionID": SessionID;
@@ -792,6 +831,15 @@ export interface StageAppContextCommand {
     "appInstanceID": AppInstanceID;
     "viewID": AppViewID;
     "update": AppContextUpdate;
+}
+
+export interface StartTurnCommand {
+    "meta": CommandMeta;
+    "sessionID": SessionID;
+    "turnID"?: TurnID;
+    "input": UserInput;
+    "defaults"?: SessionConfiguration | null;
+    "limits"?: TurnLimits | null;
 }
 
 export interface ToolAttempt {
@@ -994,6 +1042,17 @@ export interface TurnLimits {
     "maxToolAttempts"?: number;
 }
 
+export interface TurnListItem {
+    "id": TurnID;
+    "sessionID": SessionID;
+    "revision": Revision;
+    "state": TurnState;
+    "createdAt": string;
+    "updatedAt": string;
+    "pendingWaitCount": number;
+    "outcome"?: TurnOutcome | null;
+}
+
 export interface TurnOutcome {
     "kind": TurnOutcomeKind;
     "code"?: string;
@@ -1010,6 +1069,12 @@ export enum TurnOutcomeKind {
     TurnOutcomeFailed = "failed",
     TurnOutcomeCancelled = "cancelled",
 };
+
+export interface TurnSnapshot {
+    "sessionID": SessionID;
+    "sessionRevision": Revision;
+    "turn": Turn;
+}
 
 export enum TurnState {
     /**
@@ -1032,10 +1097,26 @@ export interface TurnUsage {
     "toolAttempts": number;
 }
 
+export interface UpdateContinuationInputCommand {
+    "meta": CommandMeta;
+    "sessionID": SessionID;
+    "turnID": TurnID;
+    "expectedInputRevision"?: Revision | null;
+    "input": Continuation;
+}
+
 export interface UpdateSessionConfigurationCommand {
     "meta": CommandMeta;
     "sessionID": SessionID;
     "defaults": SessionConfiguration;
+}
+
+export interface UserInput {
+    "text"?: string;
+    "attachments"?: attachment$0.AttachmentHandle[] | null;
+    "attachmentReferences"?: attachment$0.AttachmentReference[] | null;
+    "appContext"?: AppContextUpdate[] | null;
+    "metadata"?: jsonutil$0.CanonicalValue;
 }
 
 export interface UserMessageSkillTemplatePreparationRequest {

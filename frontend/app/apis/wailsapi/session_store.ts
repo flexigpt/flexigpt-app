@@ -20,37 +20,30 @@ import {
 import { requireWailsString, wailsObjectArrayOrEmpty } from '@/apis/wailsapi/transport';
 import {
 	ExportSession,
-	ListSessionRuns,
 	ListSessions,
+	ListTurns,
+	ReadConversation,
 	ReadSession,
-	ReadSessionConversation,
-	ReadSessionRun,
+	ReadTurn,
 	SearchSessions,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/sessionstorewrapper';
 
 export class WailsSessionStoreAPI implements ISessionStoreAPI {
-	async readSession(sessionID: SessionID, forceFetch = false): Promise<Session> {
-		return sessionFromWails(
-			await ReadSession(sessionID as Parameters<typeof ReadSession>[0], forceFetch),
-			'ReadSession'
-		);
+	async readSession(sessionID: SessionID, _forceFetch = false): Promise<Session> {
+		return sessionFromWails(await ReadSession(sessionID as Parameters<typeof ReadSession>[0]), 'ReadSession');
 	}
 
-	async readConversation(sessionID: SessionID, forceFetch = false): Promise<SessionStoreConversationProjection> {
+	async readConversation(sessionID: SessionID, _forceFetch = false): Promise<SessionStoreConversationProjection> {
 		return sessionStoreConversationProjectionFromWails(
-			await ReadSessionConversation(sessionID as Parameters<typeof ReadSessionConversation>[0], forceFetch),
-			'ReadSessionConversation'
+			await ReadConversation(sessionID as Parameters<typeof ReadConversation>[0]),
+			'ReadConversation'
 		);
 	}
 
-	async readRun(sessionID: SessionID, turnID: string, forceFetch = false): Promise<SessionRunSnapshot> {
+	async readRun(sessionID: SessionID, turnID: string, _forceFetch = false): Promise<SessionRunSnapshot> {
 		return sessionRunSnapshotFromWails(
-			await ReadSessionRun(
-				sessionID as Parameters<typeof ReadSessionRun>[0],
-				turnID as Parameters<typeof ReadSessionRun>[1],
-				forceFetch
-			),
-			'ReadSessionRun'
+			await ReadTurn(sessionID as Parameters<typeof ReadTurn>[0], turnID as Parameters<typeof ReadTurn>[1]),
+			'ReadTurn'
 		);
 	}
 
@@ -69,10 +62,9 @@ export class WailsSessionStoreAPI implements ISessionStoreAPI {
 	}
 
 	async listSessionRuns(request: SessionStoreListSessionRunsRequest): Promise<SessionStoreRunListItem[]> {
-		return wailsObjectArrayOrEmpty(
-			await ListSessionRuns(request as Parameters<typeof ListSessionRuns>[0]),
-			'ListSessionRuns'
-		).map((value, index) => sessionStoreRunListItemFromWails(value, `ListSessionRuns[${index}]`));
+		return wailsObjectArrayOrEmpty(await ListTurns(request as Parameters<typeof ListTurns>[0]), 'ListTurns').map(
+			(value, index) => sessionStoreRunListItemFromWails(value, `ListTurns[${index}]`)
+		);
 	}
 
 	async exportSession(sessionID: SessionID): Promise<string> {

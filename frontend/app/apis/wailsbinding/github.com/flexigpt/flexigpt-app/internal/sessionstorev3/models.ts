@@ -6,10 +6,33 @@
 import * as basesession$0 from "../agentruntime-go/basesession/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as session$0 from "../agentruntime-go/session/models.js";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as workflowsession$0 from "../agentruntime-go/workflowsession/models.js";
+
+/**
+ * BaseListSessionsRequest reads canonical BaseSession aggregates. Workflow
+ * execution projections use ListSessionsRequest instead.
+ */
+export interface BaseListSessionsRequest {
+    "pageSize"?: number;
+    "pageToken"?: string;
+}
+
+export interface BaseListTurnsRequest {
+    "sessionID": basesession$0.SessionID;
+    "activeOnly"?: boolean;
+    "limit"?: number;
+}
+
+export interface BaseSearchSessionsRequest {
+    "query": string;
+    "pageSize"?: number;
+    "pageToken"?: string;
+}
+
+export interface BaseSessionPage {
+    "items": basesession$0.SessionListItem[] | null;
+    "nextPageToken"?: string;
+}
 
 export interface ExecutionListItem {
     "id": workflowsession$0.ExecutionID;
@@ -62,65 +85,5 @@ export interface SessionListItem {
 
 export interface SessionPage {
     "items": SessionListItem[] | null;
-    "nextPageToken"?: string;
-}
-
-export interface V2ConversationProjection {
-    "schemaVersion": V2SchemaVersion;
-    "sessionID": basesession$0.SessionID;
-    "sessionRevision": basesession$0.Revision;
-    "title"?: string;
-    "createdAt": string;
-    "modifiedAt": string;
-    "messages": session$0.TranscriptMessage[] | null;
-}
-
-export interface V2ListSessionRunsRequest {
-    "sessionID": basesession$0.SessionID;
-    "activeOnly"?: boolean;
-    "limit"?: number;
-}
-
-export interface V2ListSessionsRequest {
-    "pageToken"?: string;
-    "pageSize"?: number;
-}
-
-export interface V2RunListItem {
-    "id": basesession$0.TurnID;
-    "revision": basesession$0.Revision;
-    "state": basesession$0.TurnState;
-    "createdAt": string;
-    "updatedAt": string;
-    "pendingWaitCount": number;
-    "outcome"?: basesession$0.TurnOutcome | null;
-}
-
-export enum V2SchemaVersion {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    V2SessionSchemaVersion = "session-runtime/v2",
-};
-
-export interface V2SearchSessionsRequest {
-    "query": string;
-    "pageToken"?: string;
-    "pageSize"?: number;
-}
-
-export interface V2SessionListItem {
-    "id": basesession$0.SessionID;
-    "revision": basesession$0.Revision;
-    "title"?: string;
-    "createdAt": string;
-    "modifiedAt": string;
-    "runCount": number;
-}
-
-export interface V2SessionPage {
-    "items": V2SessionListItem[] | null;
     "nextPageToken"?: string;
 }
