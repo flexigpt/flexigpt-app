@@ -91,8 +91,8 @@ type preparedOperation struct {
 }
 
 type preparedBindings struct {
-	byChoice map[string]sessionRuntime.ToolCallProposal
-	byName   map[string]sessionRuntime.ToolCallProposal
+	byChoice map[string]basesession.ToolCallProposal
+	byName   map[string]basesession.ToolCallProposal
 }
 
 type preparedSkills struct {
@@ -102,17 +102,17 @@ type preparedSkills struct {
 }
 
 type operationPlan struct {
-	summary                  sessionRuntime.OperationResolutionSummary
-	model                    *sessionRuntime.ArtifactSelection
+	summary                  basesession.OperationResolutionSummary
+	model                    *basesession.ArtifactSelection
 	modelOwner               basesession.ConfigurationOwner
 	includeModelSystemPrompt *bool
 	instructions             []instructionContribution
 	tools                    []toolContribution
 	skills                   []skillContribution
 	activeSkills             map[string]struct{}
-	activeSkillSelections    map[string]sessionRuntime.ArtifactSelection
-	mcp                      []sessionRuntime.MCPServerSelection
-	mcpUses                  map[string]*sessionRuntime.ResolvedArtifact
+	activeSkillSelections    map[string]basesession.ArtifactSelection
+	mcp                      []basesession.MCPServerSelection
+	mcpUses                  map[string]*basesession.ResolvedArtifact
 	mcpOwners                map[string]basesession.ConfigurationOwner
 	mcpRequired              map[string]bool
 	userContexts             []string
@@ -123,13 +123,13 @@ type instructionContribution struct {
 	owner basesession.ConfigurationOwner
 	label string
 	text  string
-	item  sessionRuntime.ResolutionItem
+	item  basesession.ResolutionItem
 }
 
 type materializedTextContribution struct {
 	text   string
 	insert string
-	used   *sessionRuntime.ResolvedArtifact
+	used   *basesession.ResolvedArtifact
 	label  string
 }
 
@@ -140,14 +140,14 @@ type toolContribution struct {
 	selection   *sessionRuntime.ToolSelectionIntent
 	autoExecute *bool
 	required    bool
-	item        sessionRuntime.ResolutionItem
+	item        basesession.ResolutionItem
 }
 
 type skillContribution struct {
 	key         string
 	owner       basesession.ConfigurationOwner
-	selection   sessionRuntime.ArtifactSelection
-	item        sessionRuntime.ResolutionItem
+	selection   basesession.ArtifactSelection
+	item        basesession.ResolutionItem
 	instruction bool
 	required    bool
 }
@@ -173,34 +173,34 @@ func (c *coordinator) PrepareSubmission(
 func (c *coordinator) PrepareModelOperation(
 	ctx context.Context,
 	request sessionRuntime.ModelOperationPreparationRequest,
-) (sessionRuntime.OperationPreparation, error) {
+) (basesession.OperationPreparation, error) {
 	plan := operationPlan{
-		summary: sessionRuntime.OperationResolutionSummary{
+		summary: basesession.OperationResolutionSummary{
 			Version: operationResolutionVersion,
 		},
 		activeSkills:          make(map[string]struct{}),
-		activeSkillSelections: make(map[string]sessionRuntime.ArtifactSelection),
-		mcpUses:               make(map[string]*sessionRuntime.ResolvedArtifact),
+		activeSkillSelections: make(map[string]basesession.ArtifactSelection),
+		mcpUses:               make(map[string]*basesession.ResolvedArtifact),
 		mcpOwners:             make(map[string]basesession.ConfigurationOwner),
 		mcpRequired:           make(map[string]bool),
 	}
 
 	if err := c.resolveAgent(ctx, request.Configuration.Agent, &plan); err != nil {
-		return sessionRuntime.OperationPreparation{}, err
+		return basesession.OperationPreparation{}, err
 	}
 	if err := c.resolveWorkspace(ctx, request.Configuration.Workspace, &plan); err != nil {
-		return sessionRuntime.OperationPreparation{}, err
+		return basesession.OperationPreparation{}, err
 	}
 	if err := c.applySessionOverrides(
 		ctx,
 		request.Configuration,
 		&plan,
 	); err != nil {
-		return sessionRuntime.OperationPreparation{}, err
+		return basesession.OperationPreparation{}, err
 	}
 
 	if plan.model == nil {
-		return sessionRuntime.OperationPreparation{}, operationPreparationError(
+		return basesession.OperationPreparation{}, operationPreparationError(
 			"model_selection_missing",
 			"no effective Model selection is available",
 			plan.summary,
@@ -215,7 +215,7 @@ func (c *coordinator) PrepareModelOperation(
 
 	modelRef, err := artifactRef(*plan.model)
 	if err != nil {
-		return sessionRuntime.OperationPreparation{}, operationPreparationError(
+		return basesession.OperationPreparation{}, operationPreparationError(
 			"model_selection_invalid",
 			err.Error(),
 			plan.summary,
@@ -230,7 +230,7 @@ func (c *coordinator) PrepareModelOperation(
 	)
 	modelPatch, err := modelRequestPatch(modelOverrides)
 	if err != nil {
-		return sessionRuntime.OperationPreparation{}, operationPreparationError(
+		return basesession.OperationPreparation{}, operationPreparationError(
 			"model_override_invalid",
 			err.Error(),
 			plan.summary,
@@ -249,7 +249,7 @@ func (c *coordinator) PrepareModelOperation(
 		modelPatch,
 	)
 	if err != nil {
-		return sessionRuntime.OperationPreparation{}, operationPreparationError(
+		return basesession.OperationPreparation{}, operationPreparationError(
 			"model_unavailable",
 			err.Error(),
 			plan.summary,
@@ -258,7 +258,7 @@ func (c *coordinator) PrepareModelOperation(
 	}
 	usedModelArtifact := resolvedArtifactFromModelUse(usedModel)
 	if err := requireSelectionPin(*plan.model, usedModelArtifact); err != nil {
-		plan.summary.Model = &sessionRuntime.ResolutionItem{
+		plan.summary.Model = &basesession.ResolutionItem{
 			Key:      plan.model.CanonicalKey(),
 			Kind:     "model",
 			Owner:    modelOwner,
@@ -267,14 +267,14 @@ func (c *coordinator) PrepareModelOperation(
 			Used:     usedModelArtifact,
 			Reason:   err.Error(),
 		}
-		return sessionRuntime.OperationPreparation{}, operationPreparationError(
+		return basesession.OperationPreparation{}, operationPreparationError(
 			"model_selection_stale",
 			err.Error(),
 			plan.summary,
 			err,
 		)
 	}
-	plan.summary.Model = &sessionRuntime.ResolutionItem{
+	plan.summary.Model = &basesession.ResolutionItem{
 		Key:      plan.model.CanonicalKey(),
 		Kind:     "model",
 		Owner:    modelOwner,
@@ -290,7 +290,7 @@ func (c *coordinator) PrepareModelOperation(
 		&plan.summary,
 	)
 	if err != nil {
-		return sessionRuntime.OperationPreparation{}, err
+		return basesession.OperationPreparation{}, err
 	}
 
 	plan.instructions = insertGeneratedInstructions(
@@ -321,7 +321,7 @@ func (c *coordinator) PrepareModelOperation(
 
 	toolChoices, bindings, err := c.prepareTools(ctx, plan.tools, &plan.summary)
 	if err != nil {
-		return sessionRuntime.OperationPreparation{}, err
+		return basesession.OperationPreparation{}, err
 	}
 
 	mcpChoices, mcpBindings, mcpInputs, err := c.prepareMCP(
@@ -333,7 +333,7 @@ func (c *coordinator) PrepareModelOperation(
 		&plan.summary,
 	)
 	if err != nil {
-		return sessionRuntime.OperationPreparation{}, err
+		return basesession.OperationPreparation{}, err
 	}
 	toolChoices, bindings, err = mergeToolBindings(
 		toolChoices,
@@ -342,7 +342,7 @@ func (c *coordinator) PrepareModelOperation(
 		mcpBindings,
 	)
 	if err != nil {
-		return sessionRuntime.OperationPreparation{}, err
+		return basesession.OperationPreparation{}, err
 	}
 
 	inputs, currentInputs, currentContext, err := c.buildInputs(
@@ -352,7 +352,7 @@ func (c *coordinator) PrepareModelOperation(
 		append(plan.userContexts, mcpInputs...),
 	)
 	if err != nil {
-		return sessionRuntime.OperationPreparation{}, operationPreparationError(
+		return basesession.OperationPreparation{}, operationPreparationError(
 			"input_preparation_failed",
 			err.Error(),
 			plan.summary,
@@ -363,7 +363,7 @@ func (c *coordinator) PrepareModelOperation(
 	for index := range request.Current.Attachments {
 		plan.summary.Attachments = append(
 			plan.summary.Attachments,
-			sessionRuntime.ResolutionItem{
+			basesession.ResolutionItem{
 				Key:   attachmentReferenceKey(request.Current.Attachments[index]),
 				Kind:  "attachment",
 				Owner: basesession.ConfigurationOwnerUser,
@@ -389,11 +389,11 @@ func (c *coordinator) PrepareModelOperation(
 		toolChoices,
 	)
 	if err != nil {
-		return sessionRuntime.OperationPreparation{}, err
+		return basesession.OperationPreparation{}, err
 	}
 
-	return sessionRuntime.OperationPreparation{
-		State:           sessionRuntime.PreparationStatePrepared,
+	return basesession.OperationPreparation{
+		State:           basesession.PreparationStatePrepared,
 		Fingerprint:     fingerprint,
 		PreparedAt:      time.Now().UTC(),
 		Resolution:      plan.summary,
@@ -407,9 +407,9 @@ func (c *coordinator) ExecuteModel(
 	ctx context.Context,
 	request sessionRuntime.ModelExecutionRequest,
 	stream basesession.ModelStream,
-) (sessionRuntime.ModelExecutionResult, error) {
+) (basesession.ModelExecutionResult, error) {
 	if err := sessionRuntime.RequirePreparedOperation(request.Preparation); err != nil {
-		return sessionRuntime.ModelExecutionResult{
+		return basesession.ModelExecutionResult{
 			Error: &basesession.OperationError{
 				Code:    "prepared_operation_unavailable",
 				Message: err.Error(),
@@ -419,7 +419,7 @@ func (c *coordinator) ExecuteModel(
 
 	data, ok := request.Preparation.Private.(*preparedOperation)
 	if !ok || data == nil {
-		return sessionRuntime.ModelExecutionResult{
+		return basesession.ModelExecutionResult{
 			Error: &basesession.OperationError{
 				Code:    "prepared_operation_unavailable",
 				Message: "prepared operation belongs to another runtime adapter",
@@ -441,7 +441,7 @@ func (c *coordinator) ExecuteModel(
 			data.skills,
 		)
 		if err != nil {
-			return sessionRuntime.ModelExecutionResult{
+			return basesession.ModelExecutionResult{
 				Error: &basesession.OperationError{
 					Code:    "skill_session_unavailable",
 					Message: err.Error(),
@@ -461,7 +461,7 @@ func (c *coordinator) ExecuteModel(
 			skillBindings,
 		)
 		if err != nil {
-			return sessionRuntime.ModelExecutionResult{
+			return basesession.ModelExecutionResult{
 				Error: &basesession.OperationError{
 					Code:    "prepared_tool_collision",
 					Message: err.Error(),
@@ -483,12 +483,12 @@ func (c *coordinator) ExecuteModel(
 
 	hydratedInputs, marshalErr := marshalInputUnions(currentInputs)
 	if marshalErr != nil {
-		return sessionRuntime.ModelExecutionResult{}, fmt.Errorf(
+		return basesession.ModelExecutionResult{}, fmt.Errorf(
 			"canonicalize hydrated current inputs: %w",
 			marshalErr,
 		)
 	}
-	result := sessionRuntime.ModelExecutionResult{
+	result := basesession.ModelExecutionResult{
 		HydratedCurrentInputs:  hydratedInputs,
 		HydratedCurrentContext: currentContext,
 		AttachmentsHydrated:    len(request.Current.Attachments) != 0,
@@ -530,7 +530,7 @@ func (c *coordinator) ExecuteModel(
 
 	protocolOutputs, marshalErr := marshalOutputUnions(providerResponse.Outputs)
 	if marshalErr != nil {
-		return sessionRuntime.ModelExecutionResult{}, fmt.Errorf(
+		return basesession.ModelExecutionResult{}, fmt.Errorf(
 			"canonicalize provider protocol outputs: %w",
 			marshalErr,
 		)
@@ -569,8 +569,8 @@ func (c *coordinator) ExecuteModel(
 // rendering directly.
 func (c *coordinator) PrepareUserMessageSkillTemplate(
 	ctx context.Context,
-	request sessionRuntime.UserMessageSkillTemplatePreparationRequest,
-) (sessionRuntime.UserMessageSkillTemplateResult, error) {
+	request basesession.UserMessageSkillTemplatePreparationRequest,
+) (basesession.UserMessageSkillTemplateResult, error) {
 	skill, text, err := c.renderSelectedSkill(
 		ctx,
 		request.Skill,
@@ -578,9 +578,9 @@ func (c *coordinator) PrepareUserMessageSkillTemplate(
 		document.SkillInsertUserMessage,
 	)
 	if err != nil {
-		return sessionRuntime.UserMessageSkillTemplateResult{}, err
+		return basesession.UserMessageSkillTemplateResult{}, err
 	}
-	return sessionRuntime.UserMessageSkillTemplateResult{
+	return basesession.UserMessageSkillTemplateResult{
 		Skill: skill,
 		Text:  text,
 	}, nil
@@ -588,8 +588,8 @@ func (c *coordinator) PrepareUserMessageSkillTemplate(
 
 func (c *coordinator) PreviewInstructionSkill(
 	ctx context.Context,
-	request sessionRuntime.InstructionSkillPreviewRequest,
-) (sessionRuntime.InstructionSkillPreviewResult, error) {
+	request basesession.InstructionSkillPreviewRequest,
+) (basesession.InstructionSkillPreviewResult, error) {
 	skill, text, err := c.renderSelectedSkill(
 		ctx,
 		request.Skill,
@@ -597,9 +597,9 @@ func (c *coordinator) PreviewInstructionSkill(
 		document.SkillInsertInstructions,
 	)
 	if err != nil {
-		return sessionRuntime.InstructionSkillPreviewResult{}, err
+		return basesession.InstructionSkillPreviewResult{}, err
 	}
-	return sessionRuntime.InstructionSkillPreviewResult{
+	return basesession.InstructionSkillPreviewResult{
 		Skill: skill,
 		Text:  text,
 	}, nil
@@ -607,7 +607,7 @@ func (c *coordinator) PreviewInstructionSkill(
 
 func (c *coordinator) renderSelectedSkill(
 	ctx context.Context,
-	selection sessionRuntime.ArtifactSelection,
+	selection basesession.ArtifactSelection,
 	arguments map[string]string,
 	expectedInsert document.SkillInsert,
 ) (basesession.ArtifactReference, string, error) {
@@ -765,7 +765,7 @@ func normalizeConfigurationIntent(
 	return nil
 }
 
-func normalizeArtifactSelection(selection *sessionRuntime.ArtifactSelection) error {
+func normalizeArtifactSelection(selection *basesession.ArtifactSelection) error {
 	if selection == nil {
 		return nil
 	}
@@ -779,7 +779,7 @@ func normalizeArtifactSelection(selection *sessionRuntime.ArtifactSelection) err
 }
 
 func normalizeArtifactOverrides(
-	overrides []sessionRuntime.ArtifactOverride,
+	overrides []basesession.ArtifactOverride,
 ) error {
 	seen := make(map[string]struct{}, len(overrides))
 	for index := range overrides {
@@ -813,7 +813,7 @@ func normalizeArtifactOverrides(
 }
 
 func normalizeInstructionOverrides(
-	overrides []sessionRuntime.InstructionOverride,
+	overrides []basesession.InstructionOverride,
 ) error {
 	seen := make(map[string]struct{}, len(overrides))
 	for index := range overrides {
@@ -909,7 +909,7 @@ func normalizeCapabilitySelection(
 }
 
 func normalizeActiveSkillOverrides(
-	overrides []sessionRuntime.ActiveSkillOverride,
+	overrides []basesession.ActiveSkillOverride,
 ) error {
 	seen := make(map[string]struct{}, len(overrides))
 	for index := range overrides {
@@ -943,7 +943,7 @@ func normalizeActiveSkillOverrides(
 }
 
 func normalizeMCPOverrides(
-	overrides []sessionRuntime.MCPServerOverride,
+	overrides []basesession.MCPServerOverride,
 ) error {
 	seen := make(map[string]struct{}, len(overrides))
 	for index := range overrides {
@@ -978,19 +978,19 @@ func normalizeMCPOverrides(
 }
 
 func normalizeMCPSelection(
-	selection sessionRuntime.MCPServerSelection,
+	selection basesession.MCPServerSelection,
 ) error {
 	if err := normalizeArtifactSelection(&selection.Server); err != nil {
 		return err
 	}
 	switch selection.ToolExposure {
-	case sessionRuntime.MCPToolExposureNone,
-		sessionRuntime.MCPToolExposureAll,
-		sessionRuntime.MCPToolExposureSelected:
+	case basesession.MCPToolExposureNone,
+		basesession.MCPToolExposureAll,
+		basesession.MCPToolExposureSelected:
 	default:
 		return fmt.Errorf("unsupported MCP Tool exposure %q", selection.ToolExposure)
 	}
-	if selection.ToolExposure == sessionRuntime.MCPToolExposureSelected &&
+	if selection.ToolExposure == basesession.MCPToolExposureSelected &&
 		len(selection.SelectedTools) == 0 {
 		return errors.New("selected MCP Tool exposure requires selected Tools")
 	}
@@ -998,7 +998,7 @@ func normalizeMCPSelection(
 }
 
 func normalizeModelOverrides(
-	overrides *sessionRuntime.ModelDefaultsOverride,
+	overrides *basesession.ModelDefaultsOverride,
 ) error {
 	if overrides == nil {
 		return nil
@@ -1034,7 +1034,7 @@ func normalizeModelOverrides(
 }
 
 func normalizeAppContextUpdates(
-	updates []sessionRuntime.AppContextUpdate,
+	updates []basesession.AppContextUpdate,
 ) error {
 	for index := range updates {
 		update := &updates[index]
@@ -1064,7 +1064,7 @@ func canonicalValue(
 	return value.Clone(), nil
 }
 
-func artifactRef(selection sessionRuntime.ArtifactSelection) (artifactModel.ArtifactRef, error) {
+func artifactRef(selection basesession.ArtifactSelection) (artifactModel.ArtifactRef, error) {
 	value := artifactModel.ArtifactRef{
 		RootID:     rootModel.RootID(selection.RootID),
 		ArtifactID: artifactModel.ArtifactID(selection.ArtifactID),
@@ -1077,8 +1077,8 @@ func artifactRef(selection sessionRuntime.ArtifactSelection) (artifactModel.Arti
 
 func (c *coordinator) resolveArtifactSelection(
 	ctx context.Context,
-	selection sessionRuntime.ArtifactSelection,
-) (*sessionRuntime.ResolvedArtifact, error) {
+	selection basesession.ArtifactSelection,
+) (*basesession.ResolvedArtifact, error) {
 	ref, err := artifactRef(selection)
 	if err != nil {
 		return nil, err
@@ -1106,11 +1106,11 @@ func (c *coordinator) resolveArtifactSelection(
 
 func resolvedArtifactFromModelUse(
 	value *modelruntime.RuntimeModelUse,
-) *sessionRuntime.ResolvedArtifact {
+) *basesession.ResolvedArtifact {
 	if value == nil {
 		return nil
 	}
-	return &sessionRuntime.ResolvedArtifact{
+	return &basesession.ResolvedArtifact{
 		RootID:     value.RootID,
 		ArtifactID: value.ArtifactID,
 		Revision:   basesession.Revision(value.Revision),
@@ -1153,8 +1153,8 @@ func resolvedArtifact(
 	value artifactModel.ArtifactRef,
 	revision uint64,
 	digest cryptoutil.Digest,
-) *sessionRuntime.ResolvedArtifact {
-	return &sessionRuntime.ResolvedArtifact{
+) *basesession.ResolvedArtifact {
+	return &basesession.ResolvedArtifact{
 		RootID:     string(value.RootID),
 		ArtifactID: string(value.ArtifactID),
 		Revision:   basesession.Revision(revision),
@@ -1170,7 +1170,7 @@ func resolvedArtifactWithDetails(
 	description string,
 	sourceLocation string,
 	sourceLocations []string,
-) *sessionRuntime.ResolvedArtifact {
+) *basesession.ResolvedArtifact {
 	output := resolvedArtifact(value, revision, digest)
 	output.DisplayName = strings.TrimSpace(displayName)
 	output.Description = strings.TrimSpace(description)
@@ -1188,9 +1188,9 @@ func resolvedArtifactWithDetails(
 }
 
 func withResolvedArtifactDisplay(
-	value *sessionRuntime.ResolvedArtifact,
+	value *basesession.ResolvedArtifact,
 	displayName string,
-) *sessionRuntime.ResolvedArtifact {
+) *basesession.ResolvedArtifact {
 	if value == nil || strings.TrimSpace(value.DisplayName) != "" {
 		return value
 	}
@@ -1200,8 +1200,8 @@ func withResolvedArtifactDisplay(
 }
 
 func requireSelectionPin(
-	selection sessionRuntime.ArtifactSelection,
-	used *sessionRuntime.ResolvedArtifact,
+	selection basesession.ArtifactSelection,
+	used *basesession.ResolvedArtifact,
 ) error {
 	if used == nil {
 		return errors.New("resolved Artifact identity is unavailable")
@@ -1221,9 +1221,9 @@ func requireSelectionPin(
 // model-resolution layer while moving the explicit Session/Run prompt layer to
 // the end of system-instruction composition.
 func splitModelSystemPromptOverride(
-	input sessionRuntime.ModelDefaultsOverride,
+	input basesession.ModelDefaultsOverride,
 ) (
-	modelOverrides sessionRuntime.ModelDefaultsOverride,
+	modelOverrides basesession.ModelDefaultsOverride,
 	explicitSystemPrompt *string,
 	clearModelSystemPrompt bool,
 ) {
@@ -1299,7 +1299,7 @@ func instructionOwnerOrder(owner basesession.ConfigurationOwner) int {
 }
 
 func modelRequestPatch(
-	input sessionRuntime.ModelDefaultsOverride,
+	input basesession.ModelDefaultsOverride,
 ) (*modelruntime.RuntimeRequestPatch, error) {
 	raw, err := jsonutil.MarshalCanonicalObject(
 		input,
@@ -1326,19 +1326,19 @@ func appendSystemPrompt(base string, values ...string) string {
 
 func preparedOperationFingerprint(
 	request sessionRuntime.ModelOperationPreparationRequest,
-	summary sessionRuntime.OperationResolutionSummary,
+	summary basesession.OperationResolutionSummary,
 	skills []basesession.ArtifactReference,
 	tools []inferenceSpec.ToolChoice,
 ) (string, error) {
 	raw, err := jsonutil.MarshalCanonicalObject(
 		struct {
-			SessionID            basesession.SessionID                     `json:"sessionID"`
-			TurnID               basesession.TurnID                        `json:"turnID"`
-			OperationID          basesession.ModelOperationID              `json:"operationID"`
-			ContinuationRevision basesession.Revision                      `json:"continuationRevision"`
-			Summary              sessionRuntime.OperationResolutionSummary `json:"summary"`
-			Skills               []basesession.ArtifactReference           `json:"skills"`
-			Tools                []inferenceSpec.ToolChoice                `json:"tools"`
+			SessionID            basesession.SessionID                  `json:"sessionID"`
+			TurnID               basesession.TurnID                     `json:"turnID"`
+			OperationID          basesession.ModelOperationID           `json:"operationID"`
+			ContinuationRevision basesession.Revision                   `json:"continuationRevision"`
+			Summary              basesession.OperationResolutionSummary `json:"summary"`
+			Skills               []basesession.ArtifactReference        `json:"skills"`
+			Tools                []inferenceSpec.ToolChoice             `json:"tools"`
 		}{
 			SessionID:            request.SessionID,
 			TurnID:               request.TurnID,
@@ -1392,10 +1392,10 @@ func marshalProviderDebugDetails(
 func operationPreparationError(
 	code string,
 	message string,
-	summary sessionRuntime.OperationResolutionSummary,
+	summary basesession.OperationResolutionSummary,
 	cause error,
 ) error {
-	return &sessionRuntime.OperationPreparationFailureError{
+	return &basesession.OperationPreparationFailureError{
 		Code:    code,
 		Message: message,
 		Summary: summary,

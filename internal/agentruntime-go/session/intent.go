@@ -23,8 +23,8 @@ func (s DirectCapabilitySelection) CanonicalKey() string {
 }
 
 type CapabilitySelection struct {
-	Artifact *ArtifactSelection         `json:"artifact,omitempty"`
-	Direct   *DirectCapabilitySelection `json:"direct,omitempty"`
+	Artifact *basesession.ArtifactSelection `json:"artifact,omitempty"`
+	Direct   *DirectCapabilitySelection     `json:"direct,omitempty"`
 }
 
 func (s CapabilitySelection) CanonicalKey() string {
@@ -59,16 +59,16 @@ type ToolOverride struct {
 }
 
 type SessionConfiguration struct {
-	Agent          *ArtifactSelection        `json:"agent,omitempty"`
-	Workspace      *WorkspaceSelectionIntent `json:"workspace,omitempty"`
-	Model          *ArtifactSelection        `json:"model,omitempty"`
-	ModelOverrides ModelDefaultsOverride     `json:"modelOverrides,omitzero"`
+	Agent          *basesession.ArtifactSelection        `json:"agent,omitempty"`
+	Workspace      *basesession.WorkspaceSelectionIntent `json:"workspace,omitempty"`
+	Model          *basesession.ArtifactSelection        `json:"model,omitempty"`
+	ModelOverrides basesession.ModelDefaultsOverride     `json:"modelOverrides,omitzero"`
 
-	Instructions []InstructionOverride `json:"instructions,omitempty"`
-	Tools        []ToolOverride        `json:"tools,omitempty"`
-	Skills       []ArtifactOverride    `json:"skills,omitempty"`
-	ActiveSkills []ActiveSkillOverride `json:"activeSkills,omitempty"`
-	MCP          []MCPServerOverride   `json:"mcp,omitempty"`
+	Instructions []basesession.InstructionOverride `json:"instructions,omitempty"`
+	Tools        []ToolOverride                    `json:"tools,omitempty"`
+	Skills       []basesession.ArtifactOverride    `json:"skills,omitempty"`
+	ActiveSkills []basesession.ActiveSkillOverride `json:"activeSkills,omitempty"`
+	MCP          []basesession.MCPServerOverride   `json:"mcp,omitempty"`
 
 	History  basesession.HistorySelection `json:"history,omitzero"`
 	Metadata jsonutil.CanonicalValue      `json:"metadata,omitempty"`

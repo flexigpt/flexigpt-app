@@ -3,7 +3,7 @@ package sessionruntime
 import (
 	"testing"
 
-	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/toolruntime"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
@@ -36,11 +36,11 @@ func TestValidateGoToolBindingCurrentRejectsChangedDefinitionOrIdentity(
 	tests := []struct {
 		name          string
 		mutateBinding func(*toolruntime.GoBinding)
-		mutateCurrent func(*sessionRuntime.ResolvedArtifact)
+		mutateCurrent func(*basesession.ResolvedArtifact)
 	}{
 		{
 			name: "changed definition",
-			mutateCurrent: func(value *sessionRuntime.ResolvedArtifact) {
+			mutateCurrent: func(value *basesession.ResolvedArtifact) {
 				value.Digest = string(
 					cryptoutil.DigestBytes([]byte("changed-definition")),
 				)
@@ -48,7 +48,7 @@ func TestValidateGoToolBindingCurrentRejectsChangedDefinitionOrIdentity(
 		},
 		{
 			name: "changed artifact identity",
-			mutateCurrent: func(value *sessionRuntime.ResolvedArtifact) {
+			mutateCurrent: func(value *basesession.ResolvedArtifact) {
 				value.ArtifactID = "0192c4c0-0002-7000-8000-000000000002"
 			},
 		},
@@ -107,7 +107,7 @@ func goToolBindingForTest(t *testing.T) toolruntime.GoBinding {
 			Provenance: composition.TargetProvenanceCurrentRoot,
 			Artifact:   &targetRef,
 		},
-		Used: sessionRuntime.ResolvedArtifact{
+		Used: basesession.ResolvedArtifact{
 			RootID:     string(ref.RootID),
 			ArtifactID: string(ref.ArtifactID),
 			Revision:   1,

@@ -243,7 +243,7 @@ func assistantMessageInput(
 }
 
 func toolResultInput(
-	result sessionRuntime.ToolResult,
+	result basesession.ToolResult,
 ) (inferenceSpec.InputUnion, error) {
 	/*
 	 * Preserve normalized rich Tool output when the executor produced it.
@@ -326,7 +326,7 @@ func preparedContextInputID(messageID string, index int) string {
 }
 
 func appContextText(
-	update sessionRuntime.AppContextUpdate,
+	update basesession.AppContextUpdate,
 ) (string, error) {
 	raw, err := jsonutil.EncodeCanonical(struct {
 		Source            string                          `json:"source"`
@@ -550,7 +550,7 @@ func outputToInput(
 	}
 }
 
-func toolResultText(result sessionRuntime.ToolResult) string {
+func toolResultText(result basesession.ToolResult) string {
 	if strings.TrimSpace(result.Text) != "" {
 		return result.Text
 	}

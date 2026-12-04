@@ -14,7 +14,6 @@ import (
 	mcpApps "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/apps"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
 	mcpServer "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/server"
-	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/mcpruntime"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	"github.com/flexigpt/flexigpt-app/internal/mcppolicy"
@@ -22,16 +21,16 @@ import (
 
 func (c *coordinator) prepareMCP(
 	ctx context.Context,
-	selections []sessionRuntime.MCPServerSelection,
-	uses map[string]*sessionRuntime.ResolvedArtifact,
+	selections []basesession.MCPServerSelection,
+	uses map[string]*basesession.ResolvedArtifact,
 	owners map[string]basesession.ConfigurationOwner,
 	required map[string]bool,
-	summary *sessionRuntime.OperationResolutionSummary,
+	summary *basesession.OperationResolutionSummary,
 ) ([]inferenceSpec.ToolChoice, preparedBindings, []string, error) {
 	choices := make([]inferenceSpec.ToolChoice, 0)
 	bindings := preparedBindings{
-		byChoice: map[string]sessionRuntime.ToolCallProposal{},
-		byName:   map[string]sessionRuntime.ToolCallProposal{},
+		byChoice: map[string]basesession.ToolCallProposal{},
+		byName:   map[string]basesession.ToolCallProposal{},
 	}
 	contexts := make([]string, 0)
 
@@ -59,14 +58,14 @@ func (c *coordinator) prepareMCP(
 			status == nil ||
 			status.Status != mcpServer.MCPServerStatusReady {
 			message := "MCP server is not connected"
-			details := &sessionRuntime.MCPResolutionDetails{}
+			details := &basesession.MCPResolutionDetails{}
 			if statusErr != nil {
 				message = statusErr.Error()
 			}
 
 			summary.MCP = append(
 				summary.MCP,
-				sessionRuntime.ResolutionItem{
+				basesession.ResolutionItem{
 					Key:      key,
 					Kind:     resolutionItemKindMCP,
 					Owner:    owner,
@@ -79,7 +78,7 @@ func (c *coordinator) prepareMCP(
 			)
 			summary.Diagnostics = append(
 				summary.Diagnostics,
-				sessionRuntime.ResolutionDiagnostic{
+				basesession.ResolutionDiagnostic{
 					Severity: func() basesession.DiagnosticSeverity {
 						if requiredSelection {
 							return basesession.DiagnosticSeverityError
@@ -104,10 +103,10 @@ func (c *coordinator) prepareMCP(
 
 		serverLabel := mcpServerDisplayLabel(status)
 		used = withResolvedArtifactDisplay(used, serverLabel)
-		details := &sessionRuntime.MCPResolutionDetails{}
+		details := &basesession.MCPResolutionDetails{}
 		summary.MCP = append(
 			summary.MCP,
-			sessionRuntime.ResolutionItem{
+			basesession.ResolutionItem{
 				Key:      key,
 				Kind:     resolutionItemKindMCP,
 				Owner:    owner,
@@ -163,7 +162,7 @@ func (c *coordinator) prepareMCP(
 		if err != nil {
 			summary.Diagnostics = append(
 				summary.Diagnostics,
-				sessionRuntime.ResolutionDiagnostic{
+				basesession.ResolutionDiagnostic{
 					Severity: basesession.DiagnosticSeverityWarning,
 					Code:     "mcp_context_unavailable",
 					Message:  err.Error(),
@@ -191,16 +190,16 @@ func mcpServerDisplayLabel(status *mcpServer.MCPServerRuntimeSnapshot) string {
 func (c *coordinator) prepareMCPTools(
 	ctx context.Context,
 	serverID mcpServer.ServerID,
-	selection sessionRuntime.MCPServerSelection,
-	details *sessionRuntime.MCPResolutionDetails,
+	selection basesession.MCPServerSelection,
+	details *basesession.MCPResolutionDetails,
 ) ([]inferenceSpec.ToolChoice, preparedBindings,
-	[]sessionRuntime.ResolutionDiagnostic, error,
+	[]basesession.ResolutionDiagnostic, error,
 ) {
-	diagnostics := make([]sessionRuntime.ResolutionDiagnostic, 0)
-	if selection.ToolExposure == sessionRuntime.MCPToolExposureNone {
+	diagnostics := make([]basesession.ResolutionDiagnostic, 0)
+	if selection.ToolExposure == basesession.MCPToolExposureNone {
 		return nil, preparedBindings{
-			byChoice: map[string]sessionRuntime.ToolCallProposal{},
-			byName:   map[string]sessionRuntime.ToolCallProposal{},
+			byChoice: map[string]basesession.ToolCallProposal{},
+			byName:   map[string]basesession.ToolCallProposal{},
 		}, diagnostics, nil
 	}
 
@@ -211,7 +210,7 @@ func (c *coordinator) prepareMCPTools(
 
 	selected := make([]mcpServer.MCPToolCapability, 0, len(tools))
 	switch selection.ToolExposure {
-	case sessionRuntime.MCPToolExposureAll:
+	case basesession.MCPToolExposureAll:
 		for _, tool := range tools {
 			if !tool.Enabled ||
 				tool.TaskSupport == mcpServer.MCPTaskSupportRequired ||
@@ -221,7 +220,7 @@ func (c *coordinator) prepareMCPTools(
 			selected = append(selected, tool)
 		}
 
-	case sessionRuntime.MCPToolExposureSelected:
+	case basesession.MCPToolExposureSelected:
 		byName := make(
 			map[string]mcpServer.MCPToolCapability,
 			len(tools),
@@ -291,11 +290,11 @@ func (c *coordinator) prepareMCPTools(
 	)
 	bindings := preparedBindings{
 		byChoice: make(
-			map[string]sessionRuntime.ToolCallProposal,
+			map[string]basesession.ToolCallProposal,
 			len(selected),
 		),
 		byName: make(
-			map[string]sessionRuntime.ToolCallProposal,
+			map[string]basesession.ToolCallProposal,
 			len(selected),
 		),
 	}
@@ -327,13 +326,13 @@ func (c *coordinator) prepareMCPTools(
 			return nil, preparedBindings{}, diagnostics, err
 		}
 
-		proposal := sessionRuntime.ToolCallProposal{
+		proposal := basesession.ToolCallProposal{
 			Name:      choice.Name,
 			ChoiceID:  choice.ID,
 			Type:      choice.Type,
 			Required:  true,
 			Automatic: tool.ExecutionMode == mcppolicy.MCPExecutionModeAuto,
-			Binding: sessionRuntime.ToolBinding{
+			Binding: basesession.ToolBinding{
 				Kind: basesession.ToolBindingKindMCP,
 				Data: bindingData,
 			},
@@ -346,7 +345,7 @@ func (c *coordinator) prepareMCPTools(
 		}
 
 		if details != nil {
-			details.Tools = append(details.Tools, sessionRuntime.MCPToolResolution{
+			details.Tools = append(details.Tools, basesession.MCPToolResolution{
 				DisplayName:  firstNonEmpty(tool.DisplayName, "MCP Tool"),
 				Description:  strings.TrimSpace(tool.Description),
 				Availability: basesession.MCPSelectionAvailabilityAvailable,
@@ -362,7 +361,7 @@ func (c *coordinator) prepareMCPTools(
 
 func constrainMCPTool(
 	tool mcpServer.MCPToolCapability,
-	selection sessionRuntime.MCPToolSelection,
+	selection basesession.MCPToolSelection,
 ) (mcpServer.MCPToolCapability, error) {
 	output := tool
 
@@ -440,11 +439,11 @@ func (c *coordinator) prepareMCPResources(
 	ctx context.Context,
 	serverID mcpServer.ServerID,
 	serverLabel string,
-	selection sessionRuntime.MCPServerSelection,
-	details *sessionRuntime.MCPResolutionDetails,
-) (sections []string, diagnostics []sessionRuntime.ResolutionDiagnostic, err error) {
+	selection basesession.MCPServerSelection,
+	details *basesession.MCPResolutionDetails,
+) (sections []string, diagnostics []basesession.ResolutionDiagnostic, err error) {
 	sections = make([]string, 0)
-	diagnostics = make([]sessionRuntime.ResolutionDiagnostic, 0)
+	diagnostics = make([]basesession.ResolutionDiagnostic, 0)
 
 	if len(selection.Resources) != 0 {
 		available, err := c.mcpRuntime.ListResources(
@@ -491,7 +490,7 @@ func (c *coordinator) prepareMCPResources(
 			}
 
 			if details != nil {
-				details.Resources = append(details.Resources, sessionRuntime.MCPResourceResolution{
+				details.Resources = append(details.Resources, basesession.MCPResourceResolution{
 					DisplayName:  firstNonEmpty(resource.DisplayName, "MCP resource"),
 					Description:  strings.TrimSpace(resource.Description),
 					Availability: basesession.MCPSelectionAvailabilityAvailable,
@@ -580,7 +579,7 @@ func (c *coordinator) prepareMCPResources(
 			if details != nil {
 				details.ResourceTemplates = append(
 					details.ResourceTemplates,
-					sessionRuntime.MCPResourceTemplateResolution{
+					basesession.MCPResourceTemplateResolution{
 						DisplayName:  firstNonEmpty(template.DisplayName, "MCP resource template"),
 						Description:  strings.TrimSpace(template.Description),
 						Availability: basesession.MCPSelectionAvailabilityAvailable,
@@ -682,7 +681,7 @@ func (c *coordinator) prepareMCPResources(
 			}
 
 			if details != nil {
-				details.Prompts = append(details.Prompts, sessionRuntime.MCPPromptResolution{
+				details.Prompts = append(details.Prompts, basesession.MCPPromptResolution{
 					DisplayName:  firstNonEmpty(prompt.DisplayName, "MCP prompt"),
 					Description:  strings.TrimSpace(prompt.Description),
 					Availability: basesession.MCPSelectionAvailabilityAvailable,
@@ -743,16 +742,16 @@ func (c *coordinator) prepareMCPResources(
 }
 
 func mcpSelectionDiagnostic(
-	selection sessionRuntime.MCPServerSelection,
+	selection basesession.MCPServerSelection,
 	item string,
 	code string,
 	message string,
-) sessionRuntime.ResolutionDiagnostic {
+) basesession.ResolutionDiagnostic {
 	key := selection.CanonicalKey()
 	if strings.TrimSpace(item) != "" {
 		key += ":" + item
 	}
-	return sessionRuntime.ResolutionDiagnostic{
+	return basesession.ResolutionDiagnostic{
 		Severity: basesession.DiagnosticSeverityWarning,
 		Code:     code,
 		Message:  message,
@@ -777,10 +776,10 @@ func (c *coordinator) PrepareAppTool(
 		return basesession.AppToolPreparation{}, err
 	}
 	if err := origin.Validate(); err != nil {
-		return sessionRuntime.AppToolPreparation{}, err
+		return basesession.AppToolPreparation{}, err
 	}
 	if request.App.ServerID != string(origin.Server) {
-		return sessionRuntime.AppToolPreparation{}, errors.New(
+		return basesession.AppToolPreparation{}, errors.New(
 			"app route belongs to another MCP server",
 		)
 	}
@@ -804,7 +803,7 @@ func (c *coordinator) PrepareAppTool(
 	}
 	if !selected.Enabled ||
 		!mcpApps.ToolVisibleToApp(selected.App) {
-		return sessionRuntime.AppToolPreparation{}, errors.New(
+		return basesession.AppToolPreparation{}, errors.New(
 			"app requested an MCP Tool that is not App-visible",
 		)
 	}
@@ -813,7 +812,7 @@ func (c *coordinator) PrepareAppTool(
 		*selected,
 	)
 	if err != nil {
-		return sessionRuntime.AppToolPreparation{}, err
+		return basesession.AppToolPreparation{}, err
 	}
 
 	arguments := request.Arguments.Clone()
@@ -855,13 +854,13 @@ func (c *coordinator) ReadAppResource(
 		request.App.Route.Binding.Data,
 	)
 	if err != nil {
-		return sessionRuntime.AppResourceReadResult{}, err
+		return basesession.AppResourceReadResult{}, err
 	}
 	if err := binding.Validate(); err != nil {
-		return sessionRuntime.AppResourceReadResult{}, err
+		return basesession.AppResourceReadResult{}, err
 	}
 	if request.App.ServerID != string(binding.Server) {
-		return sessionRuntime.AppResourceReadResult{}, errors.New(
+		return basesession.AppResourceReadResult{}, errors.New(
 			"app route belongs to another MCP server",
 		)
 	}
@@ -871,7 +870,7 @@ func (c *coordinator) ReadAppResource(
 		uri = strings.TrimSpace(request.App.ResourceURI)
 	}
 	if uri == "" {
-		return sessionRuntime.AppResourceReadResult{}, errors.New(
+		return basesession.AppResourceReadResult{}, errors.New(
 			"app resource URI is required",
 		)
 	}
@@ -881,7 +880,7 @@ func (c *coordinator) ReadAppResource(
 		binding.Server,
 	)
 	if err != nil {
-		return sessionRuntime.AppResourceReadResult{}, err
+		return basesession.AppResourceReadResult{}, err
 	}
 	if !slices.ContainsFunc(
 		resources,
@@ -889,7 +888,7 @@ func (c *coordinator) ReadAppResource(
 			return value.URI == uri
 		},
 	) {
-		return sessionRuntime.AppResourceReadResult{}, errors.New(
+		return basesession.AppResourceReadResult{}, errors.New(
 			"app resource is not available on the originating MCP server",
 		)
 	}
@@ -927,19 +926,19 @@ func (c *coordinator) ValidateAppContext(
 	}
 	if request.Update.AppInstanceID != "" &&
 		request.Update.AppInstanceID != request.App.ID {
-		return sessionRuntime.AppContextUpdate{}, errors.New(
+		return basesession.AppContextUpdate{}, errors.New(
 			"app context update belongs to another App instance",
 		)
 	}
 	if request.Update.ViewID != "" &&
 		request.Update.ViewID != request.ViewID {
-		return sessionRuntime.AppContextUpdate{}, errors.New(
+		return basesession.AppContextUpdate{}, errors.New(
 			"app context update belongs to another App view",
 		)
 	}
 	if request.Update.ServerID != "" &&
 		request.Update.ServerID != request.App.ServerID {
-		return sessionRuntime.AppContextUpdate{}, errors.New(
+		return basesession.AppContextUpdate{}, errors.New(
 			"app context update belongs to another MCP server",
 		)
 	}
@@ -957,7 +956,7 @@ func (c *coordinator) ValidateAppContext(
 		return basesession.AppContextUpdate{}, err
 	}
 	if !appsPolicy.Enabled {
-		return sessionRuntime.AppContextUpdate{}, errors.New(
+		return basesession.AppContextUpdate{}, errors.New(
 			"MCP Apps are not enabled for this server",
 		)
 	}
@@ -981,41 +980,41 @@ func (c *coordinator) ValidateAppContext(
 	return update, nil
 }
 
-func appendUnavailableMCPTool(details *sessionRuntime.MCPResolutionDetails) {
+func appendUnavailableMCPTool(details *basesession.MCPResolutionDetails) {
 	if details == nil {
 		return
 	}
-	details.Tools = append(details.Tools, sessionRuntime.MCPToolResolution{
+	details.Tools = append(details.Tools, basesession.MCPToolResolution{
 		DisplayName:  "Unavailable MCP Tool",
 		Availability: basesession.MCPSelectionAvailabilityUnavailable,
 	})
 }
 
-func appendUnavailableMCPResource(details *sessionRuntime.MCPResolutionDetails) {
+func appendUnavailableMCPResource(details *basesession.MCPResolutionDetails) {
 	if details == nil {
 		return
 	}
-	details.Resources = append(details.Resources, sessionRuntime.MCPResourceResolution{
+	details.Resources = append(details.Resources, basesession.MCPResourceResolution{
 		DisplayName:  "Unavailable MCP resource",
 		Availability: basesession.MCPSelectionAvailabilityUnavailable,
 	})
 }
 
-func appendUnavailableMCPResourceTemplate(details *sessionRuntime.MCPResolutionDetails) {
+func appendUnavailableMCPResourceTemplate(details *basesession.MCPResolutionDetails) {
 	if details == nil {
 		return
 	}
-	details.ResourceTemplates = append(details.ResourceTemplates, sessionRuntime.MCPResourceTemplateResolution{
+	details.ResourceTemplates = append(details.ResourceTemplates, basesession.MCPResourceTemplateResolution{
 		DisplayName:  "Unavailable MCP resource template",
 		Availability: basesession.MCPSelectionAvailabilityUnavailable,
 	})
 }
 
-func appendUnavailableMCPPrompt(details *sessionRuntime.MCPResolutionDetails) {
+func appendUnavailableMCPPrompt(details *basesession.MCPResolutionDetails) {
 	if details == nil {
 		return
 	}
-	details.Prompts = append(details.Prompts, sessionRuntime.MCPPromptResolution{
+	details.Prompts = append(details.Prompts, basesession.MCPPromptResolution{
 		DisplayName:  "Unavailable MCP prompt",
 		Availability: basesession.MCPSelectionAvailabilityUnavailable,
 	})

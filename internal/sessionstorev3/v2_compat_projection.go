@@ -28,7 +28,7 @@ func projectV2SessionConfiguration(
 				Mode: override.Mode,
 			}
 			if override.Value != nil {
-				art := sessionRuntime.ArtifactSelection{
+				art := basesession.ArtifactSelection{
 					RootID:           override.Value.Artifact.RootID,
 					ArtifactID:       override.Value.Artifact.ArtifactID,
 					ExpectedRevision: override.Value.Artifact.ExpectedRevision,
@@ -111,13 +111,13 @@ func projectV2ConversationMessage(
 	if err != nil {
 		return sessionRuntime.TranscriptMessage{}, err
 	}
-	toolResults, err := jsonutil.TranslateJSON[[]sessionRuntime.ToolResult](
+	toolResults, err := jsonutil.TranslateJSON[[]basesession.ToolResult](
 		value.ToolResults,
 	)
 	if err != nil {
 		return sessionRuntime.TranscriptMessage{}, err
 	}
-	appContext, err := jsonutil.TranslateJSON[[]sessionRuntime.AppContextUpdate](
+	appContext, err := jsonutil.TranslateJSON[[]basesession.AppContextUpdate](
 		value.AppContext,
 	)
 	if err != nil {
@@ -185,7 +185,7 @@ func projectV2Turn(
 	if err != nil {
 		return sessionRuntime.Run{}, err
 	}
-	controls, err := jsonutil.TranslateJSON[sessionRuntime.AutomationControls](
+	controls, err := jsonutil.TranslateJSON[basesession.AutomationControls](
 		value.Controls,
 	)
 	if err != nil {
@@ -203,19 +203,19 @@ func projectV2Turn(
 		}
 		modelOperations = append(modelOperations, projected)
 	}
-	toolCalls, err := jsonutil.TranslateJSON[[]sessionRuntime.ToolCall](value.ToolCalls)
+	toolCalls, err := jsonutil.TranslateJSON[[]basesession.ToolCall](value.ToolCalls)
 	if err != nil {
 		return sessionRuntime.Run{}, err
 	}
-	waits, err := jsonutil.TranslateJSON[[]sessionRuntime.WaitingRequest](value.Waits)
+	waits, err := jsonutil.TranslateJSON[[]basesession.Wait](value.Waits)
 	if err != nil {
 		return sessionRuntime.Run{}, err
 	}
-	apps := make([]sessionRuntime.AppInstance, 0, len(value.Apps))
+	apps := make([]basesession.AppInstance, 0, len(value.Apps))
 	for _, app := range value.Apps {
 		views := make([]basesession.AppViewID, len(app.Views))
 		copy(views, app.Views)
-		apps = append(apps, sessionRuntime.AppInstance{
+		apps = append(apps, basesession.AppInstance{
 			ID:                app.ID,
 			SessionID:         app.SessionID,
 			TurnID:            app.TurnID,
@@ -268,7 +268,7 @@ func projectV2ModelOperation(
 	if err != nil {
 		return sessionRuntime.ModelOperation{}, err
 	}
-	preparation, err := jsonutil.TranslateJSON[sessionRuntime.OperationPreparation](
+	preparation, err := jsonutil.TranslateJSON[basesession.OperationPreparation](
 		value.Preparation,
 	)
 	if err != nil {
@@ -337,7 +337,7 @@ func projectV2Continuation(
 	if err != nil {
 		return sessionRuntime.ContinuationInput{}, err
 	}
-	appContext, err := jsonutil.TranslateJSON[[]sessionRuntime.AppContextUpdate](
+	appContext, err := jsonutil.TranslateJSON[[]basesession.AppContextUpdate](
 		value.AppContext,
 	)
 	if err != nil {

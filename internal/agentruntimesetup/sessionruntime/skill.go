@@ -13,7 +13,6 @@ import (
 	llmtoolsSpec "github.com/flexigpt/llmtools-go/spec"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
-	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	skillRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/skill"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	"github.com/flexigpt/flexigpt-app/internal/cryptoutil"
@@ -24,8 +23,8 @@ func (c *coordinator) prepareSkills(
 	ctx context.Context,
 	contributions []skillContribution,
 	active map[string]struct{},
-	activeSelections map[string]sessionRuntime.ArtifactSelection,
-	summary *sessionRuntime.OperationResolutionSummary,
+	activeSelections map[string]basesession.ArtifactSelection,
+	summary *basesession.OperationResolutionSummary,
 ) (
 	preparedOutput preparedSkills,
 	effectiveOutput []basesession.ArtifactReference,
@@ -83,7 +82,7 @@ func (c *coordinator) prepareSkills(
 		len(resolved.Values),
 	)
 	usedByDefinition := make(
-		map[provider.SkillDef]*sessionRuntime.ResolvedArtifact,
+		map[provider.SkillDef]*basesession.ResolvedArtifact,
 		len(resolved.Values),
 	)
 	instructionByDefinition := make(
@@ -128,7 +127,7 @@ func (c *coordinator) prepareSkills(
 		activeSelection, activeSelected := activeSelections[key]
 		_, activeNow := active[key]
 		item.Used = used
-		item.Skill = &sessionRuntime.SkillResolutionState{
+		item.Skill = &basesession.SkillResolutionState{
 			Enabled:          value.Enabled,
 			Active:           activeNow,
 			SessionAvailable: false,
@@ -154,7 +153,7 @@ func (c *coordinator) prepareSkills(
 				selected := activeSelection
 				summary.Skills = append(
 					summary.Skills,
-					sessionRuntime.ResolutionItem{
+					basesession.ResolutionItem{
 						Key:      key,
 						Kind:     resolutionItemKindSkill,
 						Owner:    basesession.ConfigurationOwnerSession,
@@ -182,7 +181,7 @@ func (c *coordinator) prepareSkills(
 			}
 			summary.Diagnostics = append(
 				summary.Diagnostics,
-				sessionRuntime.ResolutionDiagnostic{
+				basesession.ResolutionDiagnostic{
 					Severity: severity,
 					Code:     "skill_disabled",
 					Message:  "Selected Skill is disabled",
@@ -340,7 +339,7 @@ func (c *coordinator) prepareSkills(
 		if text == "" {
 			summary.Diagnostics = append(
 				summary.Diagnostics,
-				sessionRuntime.ResolutionDiagnostic{
+				basesession.ResolutionDiagnostic{
 					Severity: basesession.DiagnosticSeverityWarning,
 					Code:     "instruction_skill_empty",
 					Message:  "Agent instruction Skill rendered no instruction text",
@@ -359,7 +358,7 @@ func (c *coordinator) prepareSkills(
 				owner: contribution.owner,
 				label: selected.ArtifactID,
 				text:  text,
-				item: sessionRuntime.ResolutionItem{
+				item: basesession.ResolutionItem{
 					Key:      instructionKey,
 					Kind:     resolutionItemKindInstruction,
 					Owner:    contribution.owner,
@@ -465,11 +464,11 @@ func skillToolChoices(
 	)
 	bindings := preparedBindings{
 		byChoice: make(
-			map[string]sessionRuntime.ToolCallProposal,
+			map[string]basesession.ToolCallProposal,
 			len(definitions),
 		),
 		byName: make(
-			map[string]sessionRuntime.ToolCallProposal,
+			map[string]basesession.ToolCallProposal,
 			len(definitions),
 		),
 	}
@@ -492,7 +491,7 @@ func skillToolChoices(
 			Description: definition.tool.Description,
 			Arguments:   schema,
 		}
-		proposal := sessionRuntime.ToolCallProposal{
+		proposal := basesession.ToolCallProposal{
 			Name:        choice.Name,
 			ChoiceID:    choice.ID,
 			Type:        choice.Type,
@@ -502,7 +501,7 @@ func skillToolChoices(
 			Automatic: definition.name == skillToolLoadName ||
 				definition.name == skillToolUnloadName ||
 				definition.name == skillToolReadResourceName,
-			Binding: sessionRuntime.ToolBinding{
+			Binding: basesession.ToolBinding{
 				Kind: basesession.ToolBindingKindSkill,
 			},
 		}

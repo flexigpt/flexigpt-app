@@ -118,7 +118,7 @@ func New(
 	}
 
 	router, err := toolruntime.NewRouter(
-		map[basesession.ToolBindingKind]sessionRuntime.ToolExecutor{
+		map[basesession.ToolBindingKind]basesession.ToolExecutor{
 			basesession.ToolBindingKindGo:    goExecutor,
 			basesession.ToolBindingKindMCP:   mcpExecutor,
 			basesession.ToolBindingKindSkill: skillExecutor,
@@ -210,7 +210,7 @@ type runtimeDiagnosticLogger struct{}
 
 func (runtimeDiagnosticLogger) ReportRuntimeDiagnostic(
 	_ context.Context,
-	diagnostic sessionRuntime.RuntimeDiagnostic,
+	diagnostic basesession.RuntimeDiagnostic,
 ) {
 	slog.Warn(
 		"session runtime diagnostic",

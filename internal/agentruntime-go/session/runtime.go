@@ -144,20 +144,20 @@ func (r *Runtime) Subscribe(buffer int) (events <-chan RuntimeEvent, unsubscribe
 
 func (r *Runtime) PrepareUserMessageSkillTemplate(
 	ctx context.Context,
-	request UserMessageSkillTemplatePreparationRequest,
-) (UserMessageSkillTemplateResult, error) {
+	request basesession.UserMessageSkillTemplatePreparationRequest,
+) (basesession.UserMessageSkillTemplateResult, error) {
 	if r == nil || r.base == nil {
-		return UserMessageSkillTemplateResult{}, basesession.ErrRuntimeClosed
+		return basesession.UserMessageSkillTemplateResult{}, basesession.ErrRuntimeClosed
 	}
 	return r.base.PrepareUserMessageSkillTemplate(ctx, request)
 }
 
 func (r *Runtime) PreviewInstructionSkill(
 	ctx context.Context,
-	request InstructionSkillPreviewRequest,
-) (InstructionSkillPreviewResult, error) {
+	request basesession.InstructionSkillPreviewRequest,
+) (basesession.InstructionSkillPreviewResult, error) {
 	if r == nil || r.base == nil {
-		return InstructionSkillPreviewResult{}, basesession.ErrRuntimeClosed
+		return basesession.InstructionSkillPreviewResult{}, basesession.ErrRuntimeClosed
 	}
 	return r.base.PreviewInstructionSkill(ctx, request)
 }
@@ -597,9 +597,9 @@ func (r *Runtime) StageAppContext(
 func (r *Runtime) ReadAppResource(
 	ctx context.Context,
 	request ReadAppResourceRequest,
-) (AppResourceReadResult, error) {
+) (basesession.AppResourceReadResult, error) {
 	if r == nil || r.base == nil {
-		return AppResourceReadResult{}, basesession.ErrRuntimeClosed
+		return basesession.AppResourceReadResult{}, basesession.ErrRuntimeClosed
 	}
 	res, err := r.base.ReadAppResource(ctx, basesession.ReadAppResourceRequest{
 		SessionID:     request.SessionID,
@@ -609,7 +609,7 @@ func (r *Runtime) ReadAppResource(
 		ResourceURI:   request.ResourceURI,
 	})
 	if err != nil {
-		return AppResourceReadResult{}, err
+		return basesession.AppResourceReadResult{}, err
 	}
 	return res, nil
 }

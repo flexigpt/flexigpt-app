@@ -12,7 +12,6 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
 	mcpServer "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/server"
-	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -63,10 +62,10 @@ func ToolBindingData(
 
 func (e *SessionToolExecutor) EvaluateTool(
 	ctx context.Context,
-	request sessionRuntime.ToolExecutionRequest,
-) (sessionRuntime.ToolEvaluation, error) {
+	request basesession.ToolExecutionRequest,
+) (basesession.ToolEvaluation, error) {
 	if len(request.Authorization) != 0 {
-		return sessionRuntime.ToolEvaluation{
+		return basesession.ToolEvaluation{
 			Decision: basesession.ToolEvaluationAllowed,
 			Authorization: append(
 				json.RawMessage(nil),
@@ -77,7 +76,7 @@ func (e *SessionToolExecutor) EvaluateTool(
 
 	binding, invokeRequest, err := decodeMCPToolRequest(request)
 	if err != nil {
-		return sessionRuntime.ToolEvaluation{}, err
+		return basesession.ToolEvaluation{}, err
 	}
 
 	evaluation, err := e.bridge.EvaluateMapped(
@@ -86,25 +85,25 @@ func (e *SessionToolExecutor) EvaluateTool(
 		invokeRequest,
 	)
 	if err != nil {
-		return sessionRuntime.ToolEvaluation{}, err
+		return basesession.ToolEvaluation{}, err
 	}
 	if evaluation == nil {
-		return sessionRuntime.ToolEvaluation{}, errors.New(
+		return basesession.ToolEvaluation{}, errors.New(
 			"MCP invocation bridge returned no evaluation",
 		)
 	}
 
 	switch evaluation.Decision {
 	case mcpServer.MCPApprovalDecisionAllowed:
-		return sessionRuntime.ToolEvaluation{
+		return basesession.ToolEvaluation{
 			Decision: basesession.ToolEvaluationAllowed,
 		}, nil
 
 	case mcpServer.MCPApprovalDecisionDenied:
-		return sessionRuntime.ToolEvaluation{
+		return basesession.ToolEvaluation{
 			Decision: basesession.ToolEvaluationDenied,
 			Reason:   evaluation.Reason,
-			Result: &sessionRuntime.ToolExecutionResult{
+			Result: &basesession.ToolExecutionResult{
 				HasResult: true,
 				Kind:      basesession.ToolResultKindError,
 				Text:      failureText(evaluation.Reason),
@@ -114,14 +113,14 @@ func (e *SessionToolExecutor) EvaluateTool(
 
 	case mcpServer.MCPApprovalDecisionApprovalRequired:
 		if strings.TrimSpace(evaluation.ApprovalID) == "" {
-			return sessionRuntime.ToolEvaluation{}, errors.New(
+			return basesession.ToolEvaluation{}, errors.New(
 				"MCP invocation bridge required approval without an approval identity",
 			)
 		}
 
 		summary, err := canonicalMCPValue(evaluation.Summary)
 		if err != nil {
-			return sessionRuntime.ToolEvaluation{}, err
+			return basesession.ToolEvaluation{}, err
 		}
 
 		var expiresAt *time.Time
@@ -131,7 +130,7 @@ func (e *SessionToolExecutor) EvaluateTool(
 				evaluation.ExpiresAt,
 			)
 			if err != nil {
-				return sessionRuntime.ToolEvaluation{}, fmt.Errorf(
+				return basesession.ToolEvaluation{}, fmt.Errorf(
 					"decode MCP approval expiration: %w",
 					err,
 				)
@@ -140,10 +139,10 @@ func (e *SessionToolExecutor) EvaluateTool(
 			expiresAt = &value
 		}
 
-		return sessionRuntime.ToolEvaluation{
+		return basesession.ToolEvaluation{
 			Decision: basesession.ToolEvaluationWait,
 			Reason:   evaluation.Reason,
-			Wait: &sessionRuntime.ToolWaitSpec{
+			Wait: &basesession.ToolWaitSpec{
 				Kind:    basesession.WaitKindApproval,
 				Summary: summary,
 				AllowedResolutions: []basesession.WaitResolution{
@@ -158,7 +157,7 @@ func (e *SessionToolExecutor) EvaluateTool(
 		}, nil
 
 	default:
-		return sessionRuntime.ToolEvaluation{}, fmt.Errorf(
+		return basesession.ToolEvaluation{}, fmt.Errorf(
 			"unsupported MCP approval decision %q",
 			evaluation.Decision,
 		)
@@ -167,11 +166,11 @@ func (e *SessionToolExecutor) EvaluateTool(
 
 func (e *SessionToolExecutor) ExecuteTool(
 	ctx context.Context,
-	request sessionRuntime.ToolExecutionRequest,
-) (sessionRuntime.ToolExecutionResult, error) {
+	request basesession.ToolExecutionRequest,
+) (basesession.ToolExecutionResult, error) {
 	binding, invokeRequest, err := decodeMCPToolRequest(request)
 	if err != nil {
-		return sessionRuntime.ToolExecutionResult{}, err
+		return basesession.ToolExecutionResult{}, err
 	}
 
 	var authorization struct {
@@ -184,7 +183,7 @@ func (e *SessionToolExecutor) ExecuteTool(
 			Token      string `json:"token,omitempty"`
 		}](request.Authorization)
 		if err != nil {
-			return sessionRuntime.ToolExecutionResult{}, fmt.Errorf(
+			return basesession.ToolExecutionResult{}, fmt.Errorf(
 				"decode Session MCP authorization: %w",
 				err,
 			)
@@ -200,10 +199,10 @@ func (e *SessionToolExecutor) ExecuteTool(
 		invokeRequest,
 	)
 	if err != nil {
-		return sessionRuntime.ToolExecutionResult{}, err
+		return basesession.ToolExecutionResult{}, err
 	}
 	if response == nil {
-		return sessionRuntime.ToolExecutionResult{}, errors.New(
+		return basesession.ToolExecutionResult{}, errors.New(
 			"MCP invocation bridge returned no response",
 		)
 	}
@@ -213,18 +212,18 @@ func (e *SessionToolExecutor) ExecuteTool(
 		response.StructuredContent,
 	)
 	if err != nil {
-		return sessionRuntime.ToolExecutionResult{}, err
+		return basesession.ToolExecutionResult{}, err
 	}
 	structured, err := jsonutil.CanonicalValueFrom(adapted.Structured)
 	if err != nil {
-		return sessionRuntime.ToolExecutionResult{}, err
+		return basesession.ToolExecutionResult{}, err
 	}
 	app, err := canonicalMCPValue(response.App)
 	if err != nil {
-		return sessionRuntime.ToolExecutionResult{}, err
+		return basesession.ToolExecutionResult{}, err
 	}
 
-	result := sessionRuntime.ToolExecutionResult{
+	result := basesession.ToolExecutionResult{
 		HasResult:  true,
 		Kind:       basesession.ToolResultKindSuccess,
 		Text:       adapted.Text,
@@ -257,17 +256,17 @@ func (e *SessionToolExecutor) ExecuteTool(
 
 func (e *SessionToolExecutor) ResolveToolWait(
 	ctx context.Context,
-	request sessionRuntime.ToolWaitResolutionRequest,
-) (sessionRuntime.ToolWaitResolution, error) {
+	request basesession.ToolWaitResolutionRequest,
+) (basesession.ToolWaitResolution, error) {
 	if strings.TrimSpace(request.ExecutorReference) == "" {
-		return sessionRuntime.ToolWaitResolution{}, errors.New(
+		return basesession.ToolWaitResolution{}, errors.New(
 			"MCP approval wait has no runtime approval reference",
 		)
 	}
 
 	resolution, err := approvalResolution(request.Resolution)
 	if err != nil {
-		return sessionRuntime.ToolWaitResolution{}, err
+		return basesession.ToolWaitResolution{}, err
 	}
 
 	result, err := e.bridge.ResolveApproval(
@@ -279,9 +278,9 @@ func (e *SessionToolExecutor) ResolveToolWait(
 		if errors.Is(err, mcpServer.ErrMCPInvalidRuntimeRequest) ||
 			errors.Is(err, mcpServer.ErrMCPApprovalNeeded) {
 			message := "MCP approval expired or is no longer valid"
-			return sessionRuntime.ToolWaitResolution{
+			return basesession.ToolWaitResolution{
 				Status: basesession.ToolWaitResolutionDenied,
-				Result: &sessionRuntime.ToolExecutionResult{
+				Result: &basesession.ToolExecutionResult{
 					HasResult: true,
 					Kind:      basesession.ToolResultKindError,
 					Text:      failureText(message),
@@ -289,7 +288,7 @@ func (e *SessionToolExecutor) ResolveToolWait(
 				},
 			}, nil
 		}
-		return sessionRuntime.ToolWaitResolution{}, err
+		return basesession.ToolWaitResolution{}, err
 	}
 
 	switch result.Decision {
@@ -302,18 +301,18 @@ func (e *SessionToolExecutor) ResolveToolWait(
 			Token:      result.Token,
 		})
 		if err != nil {
-			return sessionRuntime.ToolWaitResolution{}, err
+			return basesession.ToolWaitResolution{}, err
 		}
 
-		return sessionRuntime.ToolWaitResolution{
+		return basesession.ToolWaitResolution{
 			Status:        basesession.ToolWaitResolutionApproved,
 			Authorization: authorization,
 		}, nil
 
 	case mcpServer.MCPApprovalDecisionDenied:
-		return sessionRuntime.ToolWaitResolution{
+		return basesession.ToolWaitResolution{
 			Status: basesession.ToolWaitResolutionDenied,
-			Result: &sessionRuntime.ToolExecutionResult{
+			Result: &basesession.ToolExecutionResult{
 				HasResult: true,
 				Kind:      basesession.ToolResultKindError,
 				Text:      failureText(toolCallDenied),
@@ -322,7 +321,7 @@ func (e *SessionToolExecutor) ResolveToolWait(
 		}, nil
 
 	default:
-		return sessionRuntime.ToolWaitResolution{}, fmt.Errorf(
+		return basesession.ToolWaitResolution{}, fmt.Errorf(
 			"unsupported MCP approval resolution decision %q",
 			result.Decision,
 		)
@@ -330,7 +329,7 @@ func (e *SessionToolExecutor) ResolveToolWait(
 }
 
 func decodeMCPToolRequest(
-	request sessionRuntime.ToolExecutionRequest,
+	request basesession.ToolExecutionRequest,
 ) (
 	invocation.MappedToolBinding,
 	mcpServer.InvokeMCPToolRequestBody,

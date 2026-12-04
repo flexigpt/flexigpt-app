@@ -18,9 +18,9 @@ type ModelOperationPreparationRequest struct {
 }
 
 func RequirePreparedOperation(
-	value OperationPreparation,
+	value basesession.OperationPreparation,
 ) error {
-	if value.State != PreparationStatePrepared || value.Private == nil {
+	if value.State != basesession.PreparationStatePrepared || value.Private == nil {
 		return fmt.Errorf(
 			"prepared operation %q is unavailable",
 			value.Fingerprint,
@@ -33,5 +33,5 @@ type ModelOperationPreparer interface {
 	PrepareModelOperation(
 		ctx context.Context,
 		request ModelOperationPreparationRequest,
-	) (OperationPreparation, error)
+	) (basesession.OperationPreparation, error)
 }

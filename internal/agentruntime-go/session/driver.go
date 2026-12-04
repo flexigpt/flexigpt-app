@@ -28,12 +28,12 @@ type DriverToolCallView struct {
 }
 
 type DriverView struct {
-	RunState               basesession.TurnState        `json:"runState"`
-	ActiveModelOperationID basesession.ModelOperationID `json:"activeModelOperationID,omitempty"`
-	Controls               AutomationControls           `json:"controls"`
-	RequestedCallIDs       []basesession.ToolCallID     `json:"requestedCallIDs,omitempty"`
-	ContinuationRequested  bool                         `json:"continuationRequested"`
-	ToolCalls              []DriverToolCallView         `json:"toolCalls,omitempty"`
+	RunState               basesession.TurnState          `json:"runState"`
+	ActiveModelOperationID basesession.ModelOperationID   `json:"activeModelOperationID,omitempty"`
+	Controls               basesession.AutomationControls `json:"controls"`
+	RequestedCallIDs       []basesession.ToolCallID       `json:"requestedCallIDs,omitempty"`
+	ContinuationRequested  bool                           `json:"continuationRequested"`
+	ToolCalls              []DriverToolCallView           `json:"toolCalls,omitempty"`
 }
 
 type DriverEvent struct {

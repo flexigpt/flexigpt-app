@@ -9,14 +9,14 @@ import (
 )
 
 type ModelExecutionRequest struct {
-	SessionID      basesession.SessionID        `json:"sessionID"`
-	TurnID         basesession.TurnID           `json:"turnID"`
-	OperationID    basesession.ModelOperationID `json:"operationID"`
-	Configuration  SessionConfiguration         `json:"configuration"`
-	History        []TranscriptMessage          `json:"history"`
-	Current        TranscriptMessage            `json:"current"`
-	SkillSessionID string                       `json:"skillSessionID,omitempty"`
-	Preparation    OperationPreparation         `json:"-"`
+	SessionID      basesession.SessionID            `json:"sessionID"`
+	TurnID         basesession.TurnID               `json:"turnID"`
+	OperationID    basesession.ModelOperationID     `json:"operationID"`
+	Configuration  SessionConfiguration             `json:"configuration"`
+	History        []TranscriptMessage              `json:"history"`
+	Current        TranscriptMessage                `json:"current"`
+	SkillSessionID string                           `json:"skillSessionID,omitempty"`
+	Preparation    basesession.OperationPreparation `json:"-"`
 }
 
 type ModelExecutor interface {
@@ -24,7 +24,7 @@ type ModelExecutor interface {
 		ctx context.Context,
 		req ModelExecutionRequest,
 		s basesession.ModelStream,
-	) (ModelExecutionResult, error)
+	) (basesession.ModelExecutionResult, error)
 }
 
 type SubmissionPreparationRequest struct {
@@ -151,12 +151,12 @@ type SkillSessionChangedEventData struct {
 }
 
 type ModelOperationPreparedEventData struct {
-	Fingerprint string                     `json:"fingerprint"`
-	Resolution  OperationResolutionSummary `json:"resolution"`
+	Fingerprint string                                 `json:"fingerprint"`
+	Resolution  basesession.OperationResolutionSummary `json:"resolution"`
 }
 
 type AppInstanceEventData struct {
-	AppInstance AppInstance `json:"appInstance"`
+	AppInstance basesession.AppInstance `json:"appInstance"`
 }
 
 type AppViewEventData struct {

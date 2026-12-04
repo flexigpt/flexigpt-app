@@ -12,7 +12,6 @@ import (
 	agentskillsRuntime "github.com/flexigpt/agentskills-go/runtime"
 	agentskillsRuntimeSpec "github.com/flexigpt/agentskills-go/runtime/spec"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
-	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	skillRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/skill"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/toolruntime"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
@@ -61,17 +60,17 @@ func NewSessionToolExecutor(
 
 func (e *SessionToolExecutor) EnsureSkillSession(
 	ctx context.Context,
-	request sessionRuntime.SkillSessionRequest,
-) (sessionRuntime.SkillSessionResult, error) {
+	request basesession.SkillSessionRequest,
+) (basesession.SkillSessionResult, error) {
 	if len(request.Enabled) == 0 {
-		return sessionRuntime.SkillSessionResult{}, errors.New(
+		return basesession.SkillSessionResult{}, errors.New(
 			"skill Session was requested without enabled Skills",
 		)
 	}
 
 	state, err := e.resolveSkills(ctx, request.Enabled)
 	if err != nil {
-		return sessionRuntime.SkillSessionResult{}, err
+		return basesession.SkillSessionResult{}, err
 	}
 
 	active := make(
@@ -82,7 +81,7 @@ func (e *SessionToolExecutor) EnsureSkillSession(
 	for _, reference := range request.Active {
 		definition, found := state.byArtifact[artifactReferenceKey(reference)]
 		if !found {
-			return sessionRuntime.SkillSessionResult{}, errors.New(
+			return basesession.SkillSessionResult{}, errors.New(
 				"active Skill is not part of the immutable operation preparation",
 			)
 		}
@@ -102,12 +101,12 @@ func (e *SessionToolExecutor) EnsureSkillSession(
 		},
 	)
 	if err != nil {
-		return sessionRuntime.SkillSessionResult{}, err
+		return basesession.SkillSessionResult{}, err
 	}
 	if response == nil ||
 		response.Body == nil ||
 		response.Body.SessionID == "" {
-		return sessionRuntime.SkillSessionResult{}, errors.New(
+		return basesession.SkillSessionResult{}, errors.New(
 			"skill runtime returned no Session identity",
 		)
 	}
@@ -120,7 +119,7 @@ func (e *SessionToolExecutor) EnsureSkillSession(
 	e.sessions[sessionID] = cloneSessionSkillState(state)
 	e.mu.Unlock()
 
-	result := sessionRuntime.SkillSessionResult{
+	result := basesession.SkillSessionResult{
 		SessionID: sessionID,
 		Active:    make([]basesession.ArtifactReference, 0, len(response.Body.ActiveSkills)),
 	}
@@ -151,13 +150,13 @@ func (e *SessionToolExecutor) CloseSkillSession(
 
 func (e *SessionToolExecutor) EvaluateTool(
 	_ context.Context,
-	request sessionRuntime.ToolExecutionRequest,
-) (sessionRuntime.ToolEvaluation, error) {
+	request basesession.ToolExecutionRequest,
+) (basesession.ToolEvaluation, error) {
 	if request.SkillSessionID == "" {
-		return sessionRuntime.ToolEvaluation{
+		return basesession.ToolEvaluation{
 			Decision: basesession.ToolEvaluationDenied,
 			Reason:   "the Run has no active Skill Session",
-			Result: &sessionRuntime.ToolExecutionResult{
+			Result: &basesession.ToolExecutionResult{
 				HasResult: true,
 				Kind:      basesession.ToolResultKindError,
 				Text:      "Skill Tool error: no active Skill Session exists for this Run.",
@@ -166,24 +165,24 @@ func (e *SessionToolExecutor) EvaluateTool(
 		}, nil
 	}
 
-	return sessionRuntime.ToolEvaluation{
+	return basesession.ToolEvaluation{
 		Decision: basesession.ToolEvaluationAllowed,
 	}, nil
 }
 
 func (e *SessionToolExecutor) ExecuteTool(
 	ctx context.Context,
-	request sessionRuntime.ToolExecutionRequest,
-) (sessionRuntime.ToolExecutionResult, error) {
+	request basesession.ToolExecutionRequest,
+) (basesession.ToolExecutionResult, error) {
 	if strings.TrimSpace(request.SkillSessionID) == "" {
-		return sessionRuntime.ToolExecutionResult{}, errors.New(
+		return basesession.ToolExecutionResult{}, errors.New(
 			"skill Tool execution requires a Skill Session",
 		)
 	}
 
 	state, found := e.sessionState(request.SkillSessionID)
 	if !found {
-		return sessionRuntime.ToolExecutionResult{}, errors.New(
+		return basesession.ToolExecutionResult{}, errors.New(
 			"skill Tool execution has no registered Skill Session",
 		)
 	}
@@ -201,10 +200,10 @@ func (e *SessionToolExecutor) ExecuteTool(
 		},
 	)
 	if err != nil {
-		return sessionRuntime.ToolExecutionResult{}, err
+		return basesession.ToolExecutionResult{}, err
 	}
 	if response == nil || response.Body == nil {
-		return sessionRuntime.ToolExecutionResult{}, errors.New(
+		return basesession.ToolExecutionResult{}, errors.New(
 			"skill Tool invocation returned no response body",
 		)
 	}
@@ -213,10 +212,10 @@ func (e *SessionToolExecutor) ExecuteTool(
 		response.Body.Outputs,
 	)
 	if err != nil {
-		return sessionRuntime.ToolExecutionResult{}, err
+		return basesession.ToolExecutionResult{}, err
 	}
 
-	result := sessionRuntime.ToolExecutionResult{
+	result := basesession.ToolExecutionResult{
 		HasResult:  true,
 		Kind:       basesession.ToolResultKindSuccess,
 		Text:       string(structured),
@@ -247,9 +246,9 @@ func (e *SessionToolExecutor) ExecuteTool(
 
 func (e *SessionToolExecutor) ResolveToolWait(
 	_ context.Context,
-	_ sessionRuntime.ToolWaitResolutionRequest,
-) (sessionRuntime.ToolWaitResolution, error) {
-	return sessionRuntime.ToolWaitResolution{}, errors.New(
+	_ basesession.ToolWaitResolutionRequest,
+) (basesession.ToolWaitResolution, error) {
+	return basesession.ToolWaitResolution{}, errors.New(
 		"skill tool execution does not expose an approval wait",
 	)
 }

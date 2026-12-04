@@ -9,7 +9,6 @@ import (
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
-	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/toolruntime"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	"github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/core/composition"
@@ -22,7 +21,7 @@ const maximumToolBindingBytes = 1 << 20
 func (c *coordinator) prepareTools(
 	ctx context.Context,
 	contributions []toolContribution,
-	summary *sessionRuntime.OperationResolutionSummary,
+	summary *basesession.OperationResolutionSummary,
 ) ([]inferenceSpec.ToolChoice, preparedBindings, error) {
 	choices := make(
 		[]inferenceSpec.ToolChoice,
@@ -31,11 +30,11 @@ func (c *coordinator) prepareTools(
 	)
 	bindings := preparedBindings{
 		byChoice: make(
-			map[string]sessionRuntime.ToolCallProposal,
+			map[string]basesession.ToolCallProposal,
 			len(contributions),
 		),
 		byName: make(
-			map[string]sessionRuntime.ToolCallProposal,
+			map[string]basesession.ToolCallProposal,
 			len(contributions),
 		),
 	}
@@ -61,7 +60,7 @@ func (c *coordinator) prepareTools(
 			}
 			summary.Diagnostics = append(
 				summary.Diagnostics,
-				sessionRuntime.ResolutionDiagnostic{
+				basesession.ResolutionDiagnostic{
 					Severity: severity,
 					Code:     "tool_unavailable",
 					Message:  err.Error(),
@@ -150,13 +149,13 @@ func toolChoiceAndBinding(
 	contribution toolContribution,
 ) (
 	inferenceSpec.ToolChoice,
-	sessionRuntime.ToolCallProposal,
+	basesession.ToolCallProposal,
 	error,
 ) {
 	arguments, err := toolruntime.InputSchema(resolved.Tool.InputSchema)
 	if err != nil {
 		return inferenceSpec.ToolChoice{},
-			sessionRuntime.ToolCallProposal{},
+			basesession.ToolCallProposal{},
 			err
 	}
 
@@ -169,7 +168,7 @@ func toolChoiceAndBinding(
 		Name:        string(resolved.Tool.Name),
 		Description: resolved.Tool.Description,
 	}
-	proposal := sessionRuntime.ToolCallProposal{
+	proposal := basesession.ToolCallProposal{
 		Name:     choice.Name,
 		ChoiceID: choice.ID,
 		Required: true,
@@ -196,18 +195,18 @@ func toolChoiceAndBinding(
 		)
 		if err != nil {
 			return inferenceSpec.ToolChoice{},
-				sessionRuntime.ToolCallProposal{},
+				basesession.ToolCallProposal{},
 				err
 		}
 
 		bindingData, err := jsonutil.CanonicalValueFrom(rawBinding)
 		if err != nil {
-			return inferenceSpec.ToolChoice{}, sessionRuntime.ToolCallProposal{}, err
+			return inferenceSpec.ToolChoice{}, basesession.ToolCallProposal{}, err
 		}
 		choice.Type = inferenceSpec.ToolTypeFunction
 		choice.Arguments = arguments
 		proposal.Type = choice.Type
-		proposal.Binding = sessionRuntime.ToolBinding{
+		proposal.Binding = basesession.ToolBinding{
 			Kind: basesession.ToolBindingKindGo,
 			Data: bindingData,
 		}
@@ -220,7 +219,7 @@ func toolChoiceAndBinding(
 		proposal.Type = choice.Type
 		proposal.Required = false
 		proposal.ProviderManaged = true
-		proposal.Binding = sessionRuntime.ToolBinding{
+		proposal.Binding = basesession.ToolBinding{
 			Kind: basesession.ToolBindingKindProvider,
 		}
 
@@ -234,7 +233,7 @@ func toolChoiceAndBinding(
 					&config,
 				); err != nil {
 					return inferenceSpec.ToolChoice{},
-						sessionRuntime.ToolCallProposal{},
+						basesession.ToolCallProposal{},
 						fmt.Errorf(
 							"decode SDK webSearch configuration: %w",
 							err,
@@ -250,7 +249,7 @@ func toolChoiceAndBinding(
 
 		default:
 			return inferenceSpec.ToolChoice{},
-				sessionRuntime.ToolCallProposal{},
+				basesession.ToolCallProposal{},
 				fmt.Errorf(
 					"unsupported SDK Tool type %q",
 					resolved.Tool.Implementation.SDKToolType,
@@ -261,7 +260,7 @@ func toolChoiceAndBinding(
 
 	default:
 		return inferenceSpec.ToolChoice{},
-			sessionRuntime.ToolCallProposal{},
+			basesession.ToolCallProposal{},
 			fmt.Errorf(
 				"unsupported Tool implementation %q",
 				resolved.Tool.Implementation.Kind,
@@ -305,11 +304,11 @@ func mergeToolBindings(
 func clonePreparedBindings(value preparedBindings) preparedBindings {
 	output := preparedBindings{
 		byChoice: make(
-			map[string]sessionRuntime.ToolCallProposal,
+			map[string]basesession.ToolCallProposal,
 			len(value.byChoice),
 		),
 		byName: make(
-			map[string]sessionRuntime.ToolCallProposal,
+			map[string]basesession.ToolCallProposal,
 			len(value.byName),
 		),
 	}
@@ -324,8 +323,8 @@ func clonePreparedBindings(value preparedBindings) preparedBindings {
 }
 
 func cloneToolProposal(
-	value sessionRuntime.ToolCallProposal,
-) sessionRuntime.ToolCallProposal {
+	value basesession.ToolCallProposal,
+) basesession.ToolCallProposal {
 	output := value
 	output.Arguments = value.Arguments.Clone()
 	output.Binding.Data = value.Binding.Data.Clone()
@@ -342,13 +341,13 @@ func cloneToolChoices(
 
 func toolResolvedArtifact(
 	value toolAPI.ResolvedToolView,
-) *sessionRuntime.ResolvedArtifact {
+) *basesession.ResolvedArtifact {
 	digest := ""
 	if value.Tool.Artifact.ResolvedDefinition != nil {
 		digest = string(*value.Tool.Artifact.ResolvedDefinition)
 	}
 
-	return &sessionRuntime.ResolvedArtifact{
+	return &basesession.ResolvedArtifact{
 		RootID:     string(value.Tool.Artifact.RootID),
 		ArtifactID: string(value.Tool.Artifact.ID),
 		Revision:   basesession.Revision(value.Tool.Artifact.Revision),

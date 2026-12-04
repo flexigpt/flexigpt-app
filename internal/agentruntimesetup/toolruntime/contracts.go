@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
-	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	llmtoolsSpec "github.com/flexigpt/llmtools-go/spec"
 )
 
@@ -26,18 +25,18 @@ type GoToolCaller interface {
 // Router routes Session Tool work by its durable binding kind. Session owns
 // Tool-call lifecycle state; Tool Runtime owns executor registration.
 type Router struct {
-	executors map[basesession.ToolBindingKind]sessionRuntime.ToolExecutor
+	executors map[basesession.ToolBindingKind]basesession.ToolExecutor
 }
 
 func NewRouter(
-	executors map[basesession.ToolBindingKind]sessionRuntime.ToolExecutor,
+	executors map[basesession.ToolBindingKind]basesession.ToolExecutor,
 ) (*Router, error) {
 	if len(executors) == 0 {
 		return nil, errors.New("tool runtime router has no executors")
 	}
 
 	copied := make(
-		map[basesession.ToolBindingKind]sessionRuntime.ToolExecutor,
+		map[basesession.ToolBindingKind]basesession.ToolExecutor,
 		len(executors),
 	)
 	for kind, executor := range executors {
@@ -55,8 +54,8 @@ func NewRouter(
 
 func (r *Router) EvaluateTool(
 	ctx context.Context,
-	request sessionRuntime.ToolExecutionRequest,
-) (sessionRuntime.ToolEvaluation, error) {
+	request basesession.ToolExecutionRequest,
+) (basesession.ToolEvaluation, error) {
 	executor, err := r.executorFor(request.ToolCall.Binding.Kind)
 	if err != nil {
 		return deniedToolEvaluation(err)
@@ -67,11 +66,11 @@ func (r *Router) EvaluateTool(
 
 func (r *Router) ExecuteTool(
 	ctx context.Context,
-	request sessionRuntime.ToolExecutionRequest,
-) (sessionRuntime.ToolExecutionResult, error) {
+	request basesession.ToolExecutionRequest,
+) (basesession.ToolExecutionResult, error) {
 	executor, err := r.executorFor(request.ToolCall.Binding.Kind)
 	if err != nil {
-		return sessionRuntime.ToolExecutionResult{}, err
+		return basesession.ToolExecutionResult{}, err
 	}
 
 	return executor.ExecuteTool(ctx, request)
@@ -79,11 +78,11 @@ func (r *Router) ExecuteTool(
 
 func (r *Router) ResolveToolWait(
 	ctx context.Context,
-	request sessionRuntime.ToolWaitResolutionRequest,
-) (sessionRuntime.ToolWaitResolution, error) {
+	request basesession.ToolWaitResolutionRequest,
+) (basesession.ToolWaitResolution, error) {
 	executor, err := r.executorFor(request.ToolCall.Binding.Kind)
 	if err != nil {
-		return sessionRuntime.ToolWaitResolution{}, err
+		return basesession.ToolWaitResolution{}, err
 	}
 
 	return executor.ResolveToolWait(ctx, request)
@@ -91,7 +90,7 @@ func (r *Router) ResolveToolWait(
 
 func (r *Router) executorFor(
 	kind basesession.ToolBindingKind,
-) (sessionRuntime.ToolExecutor, error) {
+) (basesession.ToolExecutor, error) {
 	if r == nil {
 		return nil, errors.New("tool runtime router is unavailable")
 	}
@@ -108,11 +107,11 @@ func (r *Router) executorFor(
 
 func deniedToolEvaluation(
 	err error,
-) (sessionRuntime.ToolEvaluation, error) {
-	return sessionRuntime.ToolEvaluation{
+) (basesession.ToolEvaluation, error) {
+	return basesession.ToolEvaluation{
 		Decision: basesession.ToolEvaluationDenied,
 		Reason:   err.Error(),
-		Result: &sessionRuntime.ToolExecutionResult{
+		Result: &basesession.ToolExecutionResult{
 			HasResult: true,
 			Kind:      basesession.ToolResultKindError,
 			Text:      err.Error(),

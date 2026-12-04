@@ -17,7 +17,7 @@ type UserInput struct {
 	MessageCreatedAt time.Time                               `json:"-"`
 	Text             string                                  `json:"text,omitempty"`
 	Attachments      []attachmentRuntime.AttachmentReference `json:"attachments,omitempty"`
-	MCPAppContext    []AppContextUpdate                      `json:"mcpAppContext,omitempty"`
+	MCPAppContext    []basesession.AppContextUpdate          `json:"mcpAppContext,omitempty"`
 	Metadata         jsonutil.CanonicalValue                 `json:"metadata,omitempty"`
 }
 
@@ -28,7 +28,7 @@ type ContinuationInput struct {
 	MessageCreatedAt time.Time                               `json:"messageCreatedAt,omitzero"`
 	Text             string                                  `json:"text,omitempty"`
 	Attachments      []attachmentRuntime.AttachmentReference `json:"attachments,omitempty"`
-	MCPAppContext    []AppContextUpdate                      `json:"mcpAppContext,omitempty"`
+	MCPAppContext    []basesession.AppContextUpdate          `json:"mcpAppContext,omitempty"`
 	Configuration    *SessionConfiguration                   `json:"configuration,omitempty"`
 	Metadata         jsonutil.CanonicalValue                 `json:"metadata,omitempty"`
 	UpdatedAt        time.Time                               `json:"updatedAt,omitzero"`
@@ -44,8 +44,8 @@ type TranscriptMessage struct {
 	AttachmentsHydrated bool                                    `json:"attachmentsHydrated,omitempty"`
 	ProtocolInputs      []jsonutil.CanonicalValue               `json:"protocolInputs,omitempty"`
 	ProtocolOutputs     []jsonutil.CanonicalValue               `json:"protocolOutputs,omitempty"`
-	ToolResults         []ToolResult                            `json:"toolResults,omitempty"`
-	MCPAppContext       []AppContextUpdate                      `json:"mcpAppContext,omitempty"`
+	ToolResults         []basesession.ToolResult                `json:"toolResults,omitempty"`
+	MCPAppContext       []basesession.AppContextUpdate          `json:"mcpAppContext,omitempty"`
 
 	// InjectedContext is backend-prepared textual context that was sent before
 	// this user message, such as Workspace, selected MCP, or approved App
@@ -67,19 +67,19 @@ type ModelOperationInput struct {
 }
 
 type ModelOperation struct {
-	ID               basesession.ModelOperationID    `json:"id"`
-	State            basesession.ModelOperationState `json:"state"`
-	StartedAt        time.Time                       `json:"startedAt,omitzero"`
-	FinishedAt       time.Time                       `json:"finishedAt,omitzero"`
-	Automatic        bool                            `json:"automatic,omitempty"`
-	Request          ModelOperationInput             `json:"request"`
-	StreamedText     string                          `json:"streamedText,omitempty"`
-	StreamedThinking string                          `json:"streamedThinking,omitempty"`
-	ProtocolOutputs  []jsonutil.CanonicalValue       `json:"protocolOutputs,omitempty"`
-	ToolCallIDs      []basesession.ToolCallID        `json:"toolCallIDs,omitempty"`
-	Error            *basesession.OperationError     `json:"error,omitempty"`
-	Preparation      OperationPreparation            `json:"preparation"`
-	Usable           bool                            `json:"usable"`
+	ID               basesession.ModelOperationID     `json:"id"`
+	State            basesession.ModelOperationState  `json:"state"`
+	StartedAt        time.Time                        `json:"startedAt,omitzero"`
+	FinishedAt       time.Time                        `json:"finishedAt,omitzero"`
+	Automatic        bool                             `json:"automatic,omitempty"`
+	Request          ModelOperationInput              `json:"request"`
+	StreamedText     string                           `json:"streamedText,omitempty"`
+	StreamedThinking string                           `json:"streamedThinking,omitempty"`
+	ProtocolOutputs  []jsonutil.CanonicalValue        `json:"protocolOutputs,omitempty"`
+	ToolCallIDs      []basesession.ToolCallID         `json:"toolCallIDs,omitempty"`
+	Error            *basesession.OperationError      `json:"error,omitempty"`
+	Preparation      basesession.OperationPreparation `json:"preparation"`
+	Usable           bool                             `json:"usable"`
 
 	// Usage is the provider-reported token usage for this one model
 	// operation. It is intentionally separate from Run.Usage, which tracks
@@ -99,30 +99,30 @@ type ModelOperation struct {
 }
 
 type Run struct {
-	ID                     basesession.TurnID            `json:"id"`
-	SessionID              basesession.SessionID         `json:"sessionID"`
-	ParentTurnID           basesession.TurnID            `json:"parentTurnID,omitempty"`
-	RootTurnID             basesession.TurnID            `json:"rootTurnID,omitempty"`
-	Revision               basesession.Revision          `json:"revision"`
-	State                  basesession.TurnState         `json:"state"`
-	CreatedAt              time.Time                     `json:"createdAt"`
-	UpdatedAt              time.Time                     `json:"updatedAt"`
-	Driver                 basesession.DriverState       `json:"driver"`
-	Configuration          SessionConfiguration          `json:"configuration"`
-	SkillSession           basesession.SkillSessionState `json:"skillSession"`
-	Controls               AutomationControls            `json:"controls"`
-	Limits                 basesession.TurnLimits        `json:"limits"`
-	Usage                  basesession.TurnUsage         `json:"usage"`
-	Continuation           ContinuationInput             `json:"continuation"`
-	ModelOperations        []ModelOperation              `json:"modelOperations,omitempty"`
-	ToolCalls              []ToolCall                    `json:"toolCalls,omitempty"`
-	WaitingRequests        []WaitingRequest              `json:"waitingRequests,omitempty"`
-	Apps                   []basesession.AppInstance     `json:"apps,omitempty"`
-	RequestedCallIDs       []basesession.ToolCallID      `json:"requestedCallIDs,omitempty"`
-	ContinuationRequested  bool                          `json:"continuationRequested,omitempty"`
-	ActiveModelOperationID basesession.ModelOperationID  `json:"activeModelOperationID,omitempty"`
-	Outcome                *basesession.TurnOutcome      `json:"outcome,omitempty"`
-	EventSequence          uint64                        `json:"eventSequence"`
+	ID                     basesession.TurnID             `json:"id"`
+	SessionID              basesession.SessionID          `json:"sessionID"`
+	ParentTurnID           basesession.TurnID             `json:"parentTurnID,omitempty"`
+	RootTurnID             basesession.TurnID             `json:"rootTurnID,omitempty"`
+	Revision               basesession.Revision           `json:"revision"`
+	State                  basesession.TurnState          `json:"state"`
+	CreatedAt              time.Time                      `json:"createdAt"`
+	UpdatedAt              time.Time                      `json:"updatedAt"`
+	Driver                 basesession.DriverState        `json:"driver"`
+	Configuration          SessionConfiguration           `json:"configuration"`
+	SkillSession           basesession.SkillSessionState  `json:"skillSession"`
+	Controls               basesession.AutomationControls `json:"controls"`
+	Limits                 basesession.TurnLimits         `json:"limits"`
+	Usage                  basesession.TurnUsage          `json:"usage"`
+	Continuation           ContinuationInput              `json:"continuation"`
+	ModelOperations        []ModelOperation               `json:"modelOperations,omitempty"`
+	ToolCalls              []basesession.ToolCall         `json:"toolCalls,omitempty"`
+	WaitingRequests        []basesession.Wait             `json:"waitingRequests,omitempty"`
+	Apps                   []basesession.AppInstance      `json:"apps,omitempty"`
+	RequestedCallIDs       []basesession.ToolCallID       `json:"requestedCallIDs,omitempty"`
+	ContinuationRequested  bool                           `json:"continuationRequested,omitempty"`
+	ActiveModelOperationID basesession.ModelOperationID   `json:"activeModelOperationID,omitempty"`
+	Outcome                *basesession.TurnOutcome       `json:"outcome,omitempty"`
+	EventSequence          uint64                         `json:"eventSequence"`
 }
 
 type Session struct {
@@ -164,20 +164,20 @@ type CommandMeta struct {
 }
 
 type CommandReceipt struct {
-	CommandID                basesession.CommandID               `json:"commandID"`
-	Accepted                 bool                                `json:"accepted"`
-	Duplicate                bool                                `json:"duplicate,omitempty"`
-	SessionID                basesession.SessionID               `json:"sessionID,omitempty"`
-	TurnID                   basesession.TurnID                  `json:"turnID,omitempty"`
-	SessionRevision          basesession.Revision                `json:"sessionRevision,omitempty"`
-	RunRevision              basesession.Revision                `json:"runRevision,omitempty"`
-	OperationIDs             []basesession.ModelOperationID      `json:"operationIDs,omitempty"`
-	ToolCallIDs              []basesession.ToolCallID            `json:"toolCallIDs,omitempty"`
-	WaitIDs                  []basesession.WaitID                `json:"waitIDs,omitempty"`
-	AlreadyActiveToolCallIDs []basesession.ToolCallID            `json:"alreadyActiveToolCallIDs,omitempty"`
-	StarterText              string                              `json:"starterText,omitempty"`
-	Message                  string                              `json:"message,omitempty"`
-	PreparationFailure       *OperationPreparationFailureDetails `json:"preparationFailure,omitempty"`
+	CommandID                basesession.CommandID                           `json:"commandID"`
+	Accepted                 bool                                            `json:"accepted"`
+	Duplicate                bool                                            `json:"duplicate,omitempty"`
+	SessionID                basesession.SessionID                           `json:"sessionID,omitempty"`
+	TurnID                   basesession.TurnID                              `json:"turnID,omitempty"`
+	SessionRevision          basesession.Revision                            `json:"sessionRevision,omitempty"`
+	RunRevision              basesession.Revision                            `json:"runRevision,omitempty"`
+	OperationIDs             []basesession.ModelOperationID                  `json:"operationIDs,omitempty"`
+	ToolCallIDs              []basesession.ToolCallID                        `json:"toolCallIDs,omitempty"`
+	WaitIDs                  []basesession.WaitID                            `json:"waitIDs,omitempty"`
+	AlreadyActiveToolCallIDs []basesession.ToolCallID                        `json:"alreadyActiveToolCallIDs,omitempty"`
+	StarterText              string                                          `json:"starterText,omitempty"`
+	Message                  string                                          `json:"message,omitempty"`
+	PreparationFailure       *basesession.OperationPreparationFailureDetails `json:"preparationFailure,omitempty"`
 }
 
 type CreateSessionCommand struct {

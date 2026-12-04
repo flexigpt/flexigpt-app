@@ -92,7 +92,7 @@ func v2ConfigurationFromBase(
 				Mode: override.Mode,
 			}
 			if override.Value != nil {
-				art := ArtifactSelection{
+				art := basesession.ArtifactSelection{
 					RootID:           override.Value.Artifact.RootID,
 					ArtifactID:       override.Value.Artifact.ArtifactID,
 					ExpectedRevision: override.Value.Artifact.ExpectedRevision,
@@ -229,7 +229,7 @@ func v2TranscriptMessageFromBase(msg basesession.ConversationMessage) Transcript
 	if len(refs) == 0 && len(msg.Attachments) != 0 {
 		refs = v2AttachmentReferencesFromHandles(msg.Attachments)
 	}
-	toolResults, _ := jsonutil.TranslateJSON[[]ToolResult](msg.ToolResults)
+	toolResults, _ := jsonutil.TranslateJSON[[]basesession.ToolResult](msg.ToolResults)
 	return TranscriptMessage{
 		ID:                  string(msg.ID),
 		CreatedAt:           msg.CreatedAt,
@@ -266,7 +266,7 @@ func v2ModelOperationFromBase(op basesession.ModelOperation) (ModelOperation, er
 	if err != nil {
 		return ModelOperation{}, err
 	}
-	prep, err := jsonutil.TranslateJSON[OperationPreparation](op.Preparation)
+	prep, err := jsonutil.TranslateJSON[basesession.OperationPreparation](op.Preparation)
 	if err != nil {
 		return ModelOperation{}, err
 	}
@@ -299,21 +299,21 @@ func v2ModelOperationFromBase(op basesession.ModelOperation) (ModelOperation, er
 	}, nil
 }
 
-func v2AppInstanceFromBase(app basesession.AppInstance) AppInstance {
+func v2AppInstanceFromBase(app basesession.AppInstance) basesession.AppInstance {
 	views := make([]basesession.AppViewID, len(app.Views))
 	copy(views, app.Views)
-	var route *AppRoute
+	var route *basesession.AppRoute
 	if app.Route != nil {
-		route = &AppRoute{
+		route = &basesession.AppRoute{
 			ServerID:    app.Route.ServerID,
 			ResourceURI: app.Route.ResourceURI,
-			Binding: ToolBinding{
+			Binding: basesession.ToolBinding{
 				Kind: app.Route.Binding.Kind,
 				Data: app.Route.Binding.Data,
 			},
 		}
 	}
-	return AppInstance{
+	return basesession.AppInstance{
 		ID:                app.ID,
 		SessionID:         app.SessionID,
 		TurnID:            app.TurnID,
@@ -333,7 +333,7 @@ func v2RunFromBaseTurn(turn basesession.Turn) (Run, error) {
 	if err != nil {
 		return Run{}, err
 	}
-	controls, err := jsonutil.TranslateJSON[AutomationControls](turn.Controls)
+	controls, err := jsonutil.TranslateJSON[basesession.AutomationControls](turn.Controls)
 	if err != nil {
 		return Run{}, err
 	}
@@ -349,15 +349,15 @@ func v2RunFromBaseTurn(turn basesession.Turn) (Run, error) {
 		}
 		ops = append(ops, converted)
 	}
-	toolCalls, err := jsonutil.TranslateJSON[[]ToolCall](turn.ToolCalls)
+	toolCalls, err := jsonutil.TranslateJSON[[]basesession.ToolCall](turn.ToolCalls)
 	if err != nil {
 		return Run{}, err
 	}
-	waits, err := jsonutil.TranslateJSON[[]WaitingRequest](turn.Waits)
+	waits, err := jsonutil.TranslateJSON[[]basesession.Wait](turn.Waits)
 	if err != nil {
 		return Run{}, err
 	}
-	apps := make([]AppInstance, len(turn.Apps))
+	apps := make([]basesession.AppInstance, len(turn.Apps))
 	for i := range turn.Apps {
 		apps[i] = v2AppInstanceFromBase(turn.Apps[i])
 	}
@@ -425,10 +425,10 @@ func v2CommandReceiptFromBase(receipt *basesession.CommandReceipt) *CommandRecei
 	copy(waits, receipt.WaitIDs)
 	activeCalls := make([]basesession.ToolCallID, len(receipt.AlreadyActiveToolCallIDs))
 	copy(activeCalls, receipt.AlreadyActiveToolCallIDs)
-	var prepFailure *OperationPreparationFailureDetails
+	var prepFailure *basesession.OperationPreparationFailureDetails
 	if receipt.PreparationFailure != nil {
-		res, _ := jsonutil.TranslateJSON[OperationResolutionSummary](receipt.PreparationFailure.Resolution)
-		prepFailure = &OperationPreparationFailureDetails{
+		res, _ := jsonutil.TranslateJSON[basesession.OperationResolutionSummary](receipt.PreparationFailure.Resolution)
+		prepFailure = &basesession.OperationPreparationFailureDetails{
 			Code:       receipt.PreparationFailure.Code,
 			Message:    receipt.PreparationFailure.Message,
 			Resolution: res,

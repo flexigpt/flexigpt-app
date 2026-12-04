@@ -24,12 +24,12 @@ type ExecuteAppToolCommand struct {
 }
 
 type StageAppContextCommand struct {
-	Meta          CommandMeta               `json:"meta"`
-	SessionID     basesession.SessionID     `json:"sessionID"`
-	TurnID        basesession.TurnID        `json:"turnID"`
-	AppInstanceID basesession.AppInstanceID `json:"appInstanceID"`
-	ViewID        basesession.AppViewID     `json:"viewID"`
-	Update        AppContextUpdate          `json:"update"`
+	Meta          CommandMeta                  `json:"meta"`
+	SessionID     basesession.SessionID        `json:"sessionID"`
+	TurnID        basesession.TurnID           `json:"turnID"`
+	AppInstanceID basesession.AppInstanceID    `json:"appInstanceID"`
+	ViewID        basesession.AppViewID        `json:"viewID"`
+	Update        basesession.AppContextUpdate `json:"update"`
 }
 
 type ReadAppResourceRequest struct {

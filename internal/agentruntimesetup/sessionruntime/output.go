@@ -8,7 +8,6 @@ import (
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
-	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -18,11 +17,11 @@ func decodeCompletionOutputs(
 ) (
 	outputText string,
 	outputThinking string,
-	outputCalls []sessionRuntime.ToolCallProposal,
+	outputCalls []basesession.ToolCallProposal,
 ) {
 	var text strings.Builder
 	var thinking strings.Builder
-	calls := make([]sessionRuntime.ToolCallProposal, 0)
+	calls := make([]basesession.ToolCallProposal, 0)
 
 	for _, output := range outputs {
 		if output.OutputMessage != nil {
@@ -99,12 +98,12 @@ func unresolvedCompletionToolCall(
 	call *inferenceSpec.ToolCall,
 	arguments jsonutil.CanonicalValue,
 	message string,
-) sessionRuntime.ToolCallProposal {
+) basesession.ToolCallProposal {
 	if len(arguments) == 0 {
 		arguments = jsonutil.MustCanonicalValue(map[string]any{})
 	}
 
-	return sessionRuntime.ToolCallProposal{
+	return basesession.ToolCallProposal{
 		ID:             basesession.ToolCallID(firstNonEmpty(call.ID, call.CallID)),
 		ProviderCallID: firstNonEmpty(call.CallID, call.ID),
 		Name:           call.Name,
@@ -113,7 +112,7 @@ func unresolvedCompletionToolCall(
 		Type:           call.Type,
 		Arguments:      arguments.Clone(),
 		Required:       true,
-		Binding: sessionRuntime.ToolBinding{
+		Binding: basesession.ToolBinding{
 			Kind: basesession.ToolBindingKindUnresolved,
 		},
 		Error: message,

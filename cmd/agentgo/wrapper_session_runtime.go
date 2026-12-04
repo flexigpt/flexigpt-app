@@ -43,22 +43,22 @@ func InitSessionRuntimeWrapper(
 }
 
 func (w *SessionRuntimeWrapper) PrepareUserMessageSkillTemplate(
-	command sessionRuntime.UserMessageSkillTemplatePreparationRequest,
-) (sessionRuntime.UserMessageSkillTemplateResult, error) {
+	command basesession.UserMessageSkillTemplatePreparationRequest,
+) (basesession.UserMessageSkillTemplateResult, error) {
 	return withSessionRuntime(
 		w,
-		func(runtimeValue *sessionRuntime.Runtime) (sessionRuntime.UserMessageSkillTemplateResult, error) {
+		func(runtimeValue *sessionRuntime.Runtime) (basesession.UserMessageSkillTemplateResult, error) {
 			return runtimeValue.PrepareUserMessageSkillTemplate(context.Background(), command)
 		},
 	)
 }
 
 func (w *SessionRuntimeWrapper) PreviewInstructionSkill(
-	request sessionRuntime.InstructionSkillPreviewRequest,
-) (sessionRuntime.InstructionSkillPreviewResult, error) {
+	request basesession.InstructionSkillPreviewRequest,
+) (basesession.InstructionSkillPreviewResult, error) {
 	return withSessionRuntime(
 		w,
-		func(runtimeValue *sessionRuntime.Runtime) (sessionRuntime.InstructionSkillPreviewResult, error) {
+		func(runtimeValue *sessionRuntime.Runtime) (basesession.InstructionSkillPreviewResult, error) {
 			return runtimeValue.PreviewInstructionSkill(context.Background(), request)
 		},
 	)
@@ -90,10 +90,10 @@ func (w *SessionRuntimeWrapper) StageAppContext(
 
 func (w *SessionRuntimeWrapper) ReadAppResource(
 	request sessionRuntime.ReadAppResourceRequest,
-) (sessionRuntime.AppResourceReadResult, error) {
+) (basesession.AppResourceReadResult, error) {
 	return withSessionRuntime(
 		w,
-		func(runtimeValue *sessionRuntime.Runtime) (sessionRuntime.AppResourceReadResult, error) {
+		func(runtimeValue *sessionRuntime.Runtime) (basesession.AppResourceReadResult, error) {
 			return runtimeValue.ReadAppResource(context.Background(), request)
 		},
 	)

@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
-	sessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/session"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	"github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/core/composition"
 	toolAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/tool"
@@ -20,9 +19,9 @@ import (
 // GoBinding is durable semantic evidence for one Go Tool call. It contains an
 // immutable Artifact Definition witness, not an allocation request.
 type GoBinding struct {
-	Target    composition.CapabilityTarget    `json:"target"`
-	Used      sessionRuntime.ResolvedArtifact `json:"used"`
-	TimeoutMS int                             `json:"timeoutMS,omitempty"`
+	Target    composition.CapabilityTarget `json:"target"`
+	Used      basesession.ResolvedArtifact `json:"used"`
+	TimeoutMS int                          `json:"timeoutMS,omitempty"`
 }
 
 // GoExecutor owns Go Tool invocation. It resolves current Tool availability
@@ -51,44 +50,44 @@ func NewGoToolExecutor(
 
 func (e *GoExecutor) EvaluateTool(
 	_ context.Context,
-	_ sessionRuntime.ToolExecutionRequest,
-) (sessionRuntime.ToolEvaluation, error) {
-	return sessionRuntime.ToolEvaluation{
+	_ basesession.ToolExecutionRequest,
+) (basesession.ToolEvaluation, error) {
+	return basesession.ToolEvaluation{
 		Decision: basesession.ToolEvaluationAllowed,
 	}, nil
 }
 
 func (e *GoExecutor) ExecuteTool(
 	ctx context.Context,
-	request sessionRuntime.ToolExecutionRequest,
-) (sessionRuntime.ToolExecutionResult, error) {
+	request basesession.ToolExecutionRequest,
+) (basesession.ToolExecutionResult, error) {
 	binding, err := jsonutil.DecodeCanonicalValue[GoBinding](
 		request.ToolCall.Binding.Data,
 	)
 	if err != nil {
-		return sessionRuntime.ToolExecutionResult{}, fmt.Errorf(
+		return basesession.ToolExecutionResult{}, fmt.Errorf(
 			"decode Go Tool binding: %w",
 			err,
 		)
 	}
 	if binding.TimeoutMS < 0 {
-		return sessionRuntime.ToolExecutionResult{}, errors.New(
+		return basesession.ToolExecutionResult{}, errors.New(
 			"go Tool timeout cannot be negative",
 		)
 	}
 
 	resolved, err := e.tools.ResolveToolTarget(ctx, binding.Target)
 	if err != nil {
-		return sessionRuntime.ToolExecutionResult{}, err
+		return basesession.ToolExecutionResult{}, err
 	}
 
 	current := resolvedArtifact(resolved)
 	if err := ValidateGoBindingCurrent(binding, current); err != nil {
-		return sessionRuntime.ToolExecutionResult{}, err
+		return basesession.ToolExecutionResult{}, err
 	}
 
 	if resolved.Tool.Implementation.Kind != toolv1.ImplementationKindGo {
-		return sessionRuntime.ToolExecutionResult{}, fmt.Errorf(
+		return basesession.ToolExecutionResult{}, fmt.Errorf(
 			"tool %q is not a Go Tool",
 			resolved.Tool.Name,
 		)
@@ -100,7 +99,7 @@ func (e *GoExecutor) ExecuteTool(
 	}
 	canonicalArgs, err := jsonutil.Canonicalize(args)
 	if err != nil {
-		return sessionRuntime.ToolExecutionResult{}, fmt.Errorf(
+		return basesession.ToolExecutionResult{}, fmt.Errorf(
 			"go Tool arguments are invalid JSON: %w",
 			err,
 		)
@@ -115,14 +114,14 @@ func (e *GoExecutor) ExecuteTool(
 
 	rawOutputs, err := CanonicalToolOutputs(outputs)
 	if err != nil {
-		return sessionRuntime.ToolExecutionResult{}, err
+		return basesession.ToolExecutionResult{}, err
 	}
 	structured, err := jsonutil.CanonicalValueFrom(rawOutputs)
 	if err != nil {
-		return sessionRuntime.ToolExecutionResult{}, err
+		return basesession.ToolExecutionResult{}, err
 	}
 
-	result := sessionRuntime.ToolExecutionResult{
+	result := basesession.ToolExecutionResult{
 		HasResult:  true,
 		Kind:       basesession.ToolResultKindSuccess,
 		Text:       string(structured),
@@ -139,9 +138,9 @@ func (e *GoExecutor) ExecuteTool(
 
 func (e *GoExecutor) ResolveToolWait(
 	_ context.Context,
-	_ sessionRuntime.ToolWaitResolutionRequest,
-) (sessionRuntime.ToolWaitResolution, error) {
-	return sessionRuntime.ToolWaitResolution{}, errors.New(
+	_ basesession.ToolWaitResolutionRequest,
+) (basesession.ToolWaitResolution, error) {
+	return basesession.ToolWaitResolution{}, errors.New(
 		"go Tool execution does not expose an approval wait",
 	)
 }
@@ -151,7 +150,7 @@ func (e *GoExecutor) ResolveToolWait(
 // because local metadata may change without changing executable semantics.
 func ValidateGoBindingCurrent(
 	binding GoBinding,
-	current *sessionRuntime.ResolvedArtifact,
+	current *basesession.ResolvedArtifact,
 ) error {
 	if err := binding.Target.Validate(); err != nil {
 		return fmt.Errorf("invalid persisted Go Tool target: %w", err)
@@ -200,13 +199,13 @@ func ValidateGoBindingCurrent(
 
 func resolvedArtifact(
 	value toolAPI.ResolvedToolView,
-) *sessionRuntime.ResolvedArtifact {
+) *basesession.ResolvedArtifact {
 	digest := ""
 	if value.Tool.Artifact.ResolvedDefinition != nil {
 		digest = string(*value.Tool.Artifact.ResolvedDefinition)
 	}
 
-	return &sessionRuntime.ResolvedArtifact{
+	return &basesession.ResolvedArtifact{
 		RootID:     string(value.Tool.Artifact.RootID),
 		ArtifactID: string(value.Tool.Artifact.ID),
 		Revision:   basesession.Revision(value.Tool.Artifact.Revision),
