@@ -52,13 +52,13 @@ func (c *coordinator) prepareTools(
 		)
 		if err != nil {
 			item := contribution.item
-			item.State = sessionRuntime.ResolutionStateUnavailable
+			item.State = basesession.ResolutionStateUnavailable
 			item.Reason = err.Error()
 			summary.Tools = append(summary.Tools, item)
 
-			severity := sessionRuntime.DiagnosticSeverityWarning
+			severity := basesession.DiagnosticSeverityWarning
 			if contribution.required {
-				severity = sessionRuntime.DiagnosticSeverityError
+				severity = basesession.DiagnosticSeverityError
 			}
 			summary.Diagnostics = append(
 				summary.Diagnostics,
@@ -86,7 +86,7 @@ func (c *coordinator) prepareTools(
 			selected := *contribution.selection.Capability.Artifact
 			if err := requireSelectionPin(selected, used); err != nil {
 				item := contribution.item
-				item.State = sessionRuntime.ResolutionStateStale
+				item.State = basesession.ResolutionStateStale
 				item.Selected = &selected
 				item.Used = used
 				item.Reason = err.Error()
@@ -137,7 +137,7 @@ func (c *coordinator) prepareTools(
 		bindings.byName[choice.Name] = proposal
 
 		item := contribution.item
-		item.State = sessionRuntime.ResolutionStateIncluded
+		item.State = basesession.ResolutionStateIncluded
 		item.Used = used
 		summary.Tools = append(summary.Tools, item)
 	}

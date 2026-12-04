@@ -134,9 +134,9 @@ func (c *coordinator) prepareSkills(
 			SessionAvailable: false,
 		}
 
-		if contribution.owner == sessionRuntime.ConfigurationOwnerSession {
+		if contribution.owner == basesession.ConfigurationOwnerSession {
 			if err := requireSelectionPin(contribution.selection, used); err != nil {
-				item.State = sessionRuntime.ResolutionStateStale
+				item.State = basesession.ResolutionStateStale
 				item.Reason = err.Error()
 				summary.Skills = append(summary.Skills, item)
 
@@ -157,8 +157,8 @@ func (c *coordinator) prepareSkills(
 					sessionRuntime.ResolutionItem{
 						Key:      key,
 						Kind:     resolutionItemKindSkill,
-						Owner:    sessionRuntime.ConfigurationOwnerSession,
-						State:    sessionRuntime.ResolutionStateStale,
+						Owner:    basesession.ConfigurationOwnerSession,
+						State:    basesession.ResolutionStateStale,
 						Selected: &selected,
 						Used:     used,
 						Reason:   err.Error(),
@@ -171,14 +171,14 @@ func (c *coordinator) prepareSkills(
 		}
 
 		if !value.Enabled {
-			item.State = sessionRuntime.ResolutionStateUnavailable
+			item.State = basesession.ResolutionStateUnavailable
 			item.Reason = "Skill is disabled"
 			summary.Skills = append(summary.Skills, item)
-			severity := sessionRuntime.DiagnosticSeverityWarning
-			if contribution.owner == sessionRuntime.ConfigurationOwnerSession ||
+			severity := basesession.DiagnosticSeverityWarning
+			if contribution.owner == basesession.ConfigurationOwnerSession ||
 				contribution.required ||
 				activeSelected {
-				severity = sessionRuntime.DiagnosticSeverityError
+				severity = basesession.DiagnosticSeverityError
 			}
 			summary.Diagnostics = append(
 				summary.Diagnostics,
@@ -190,7 +190,7 @@ func (c *coordinator) prepareSkills(
 				},
 			)
 
-			if contribution.owner == sessionRuntime.ConfigurationOwnerSession ||
+			if contribution.owner == basesession.ConfigurationOwnerSession ||
 				contribution.required ||
 				activeSelected {
 				code := "skill_selection_unavailable"
@@ -248,7 +248,7 @@ func (c *coordinator) prepareSkills(
 		usedByDefinition[value.Definition] = used
 		effective = append(effective, reference)
 
-		item.State = sessionRuntime.ResolutionStateIncluded
+		item.State = basesession.ResolutionStateIncluded
 		item.Skill.SessionAvailable = true
 		summary.Skills = append(summary.Skills, item)
 
@@ -341,7 +341,7 @@ func (c *coordinator) prepareSkills(
 			summary.Diagnostics = append(
 				summary.Diagnostics,
 				sessionRuntime.ResolutionDiagnostic{
-					Severity: sessionRuntime.DiagnosticSeverityWarning,
+					Severity: basesession.DiagnosticSeverityWarning,
 					Code:     "instruction_skill_empty",
 					Message:  "Agent instruction Skill rendered no instruction text",
 					Key:      contribution.key,
@@ -363,7 +363,7 @@ func (c *coordinator) prepareSkills(
 					Key:      instructionKey,
 					Kind:     resolutionItemKindInstruction,
 					Owner:    contribution.owner,
-					State:    sessionRuntime.ResolutionStateIncluded,
+					State:    basesession.ResolutionStateIncluded,
 					Selected: &selected,
 					Used:     usedByDefinition[definition],
 				},

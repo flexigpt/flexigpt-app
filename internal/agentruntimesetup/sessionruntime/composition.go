@@ -59,8 +59,8 @@ func (c *coordinator) resolveAgent(
 		plan.summary.Agent = &sessionRuntime.ResolutionItem{
 			Key:      selection.CanonicalKey(),
 			Kind:     "agent",
-			Owner:    sessionRuntime.ConfigurationOwnerSession,
-			State:    sessionRuntime.ResolutionStateStale,
+			Owner:    basesession.ConfigurationOwnerSession,
+			State:    basesession.ResolutionStateStale,
 			Selected: selection,
 			Used:     used,
 			Reason:   err.Error(),
@@ -76,8 +76,8 @@ func (c *coordinator) resolveAgent(
 	plan.summary.Agent = &sessionRuntime.ResolutionItem{
 		Key:      selection.CanonicalKey(),
 		Kind:     "agent",
-		Owner:    sessionRuntime.ConfigurationOwnerSession,
-		State:    sessionRuntime.ResolutionStateIncluded,
+		Owner:    basesession.ConfigurationOwnerSession,
+		State:    basesession.ResolutionStateIncluded,
 		Selected: selection,
 		Used:     used,
 	}
@@ -107,7 +107,7 @@ func (c *coordinator) resolveAgent(
 				plan.summary.Diagnostics = append(
 					plan.summary.Diagnostics,
 					sessionRuntime.ResolutionDiagnostic{
-						Severity: sessionRuntime.DiagnosticSeverityWarning,
+						Severity: basesession.DiagnosticSeverityWarning,
 						Code:     "agent_multiple_models",
 						Message: "Agent contributes more than one Model; " +
 							"later Model contributions are ignored",
@@ -129,7 +129,7 @@ func (c *coordinator) resolveAgent(
 				continue
 			}
 			plan.model = value
-			plan.modelOwner = sessionRuntime.ConfigurationOwnerAgent
+			plan.modelOwner = basesession.ConfigurationOwnerAgent
 			if occurrence.IncludeSystemPrompt != nil {
 				includeSystemPrompt := *occurrence.IncludeSystemPrompt
 				plan.includeModelSystemPrompt = &includeSystemPrompt
@@ -161,15 +161,15 @@ func (c *coordinator) resolveAgent(
 			target := occurrence.Target.Clone()
 			plan.tools = append(plan.tools, toolContribution{
 				key:         capabilityTargetKey(target),
-				owner:       sessionRuntime.ConfigurationOwnerAgent,
+				owner:       basesession.ConfigurationOwnerAgent,
 				target:      &target,
 				autoExecute: occurrence.AutoExecute,
 				required:    occurrence.Required,
 				item: sessionRuntime.ResolutionItem{
 					Key:   capabilityTargetKey(target),
 					Kind:  resolutionItemKindTool,
-					Owner: sessionRuntime.ConfigurationOwnerAgent,
-					State: sessionRuntime.ResolutionStateIncluded,
+					Owner: basesession.ConfigurationOwnerAgent,
+					State: basesession.ResolutionStateIncluded,
 				},
 			})
 
@@ -189,14 +189,14 @@ func (c *coordinator) resolveAgent(
 			key := value.CanonicalKey()
 			plan.skills = append(plan.skills, skillContribution{
 				key:         key,
-				owner:       sessionRuntime.ConfigurationOwnerAgent,
+				owner:       basesession.ConfigurationOwnerAgent,
 				selection:   *value,
 				instruction: occurrence.SkillUseMode == agentAPI.AgentSkillUseModeInstructions,
 				item: sessionRuntime.ResolutionItem{
 					Key:      key,
 					Kind:     resolutionItemKindSkill,
-					Owner:    sessionRuntime.ConfigurationOwnerAgent,
-					State:    sessionRuntime.ResolutionStateIncluded,
+					Owner:    basesession.ConfigurationOwnerAgent,
+					State:    basesession.ResolutionStateIncluded,
 					Selected: value,
 				},
 				required: occurrence.Required,
@@ -213,7 +213,7 @@ func (c *coordinator) resolveAgent(
 					"Agent MCP capability is not Artifact-backed",
 				)
 				if occurrence.Required {
-					diagnostic.Severity = sessionRuntime.DiagnosticSeverityError
+					diagnostic.Severity = basesession.DiagnosticSeverityError
 				}
 				plan.summary.Diagnostics = append(plan.summary.Diagnostics, diagnostic)
 				if occurrence.Required {
@@ -230,13 +230,13 @@ func (c *coordinator) resolveAgent(
 			used, resolveErr := c.resolveArtifactSelection(ctx, *selection)
 			if resolveErr != nil {
 				diagnostic := sessionRuntime.ResolutionDiagnostic{
-					Severity: sessionRuntime.DiagnosticSeverityWarning,
+					Severity: basesession.DiagnosticSeverityWarning,
 					Code:     "agent_mcp_unavailable",
 					Message:  resolveErr.Error(),
 					Key:      selection.CanonicalKey(),
 				}
 				if occurrence.Required {
-					diagnostic.Severity = sessionRuntime.DiagnosticSeverityError
+					diagnostic.Severity = basesession.DiagnosticSeverityError
 				}
 				plan.summary.Diagnostics = append(plan.summary.Diagnostics, diagnostic)
 				plan.summary.MCP = append(
@@ -244,8 +244,8 @@ func (c *coordinator) resolveAgent(
 					sessionRuntime.ResolutionItem{
 						Key:      selection.CanonicalKey(),
 						Kind:     resolutionItemKindMCP,
-						Owner:    sessionRuntime.ConfigurationOwnerAgent,
-						State:    sessionRuntime.ResolutionStateUnavailable,
+						Owner:    basesession.ConfigurationOwnerAgent,
+						State:    basesession.ResolutionStateUnavailable,
 						Selected: selection,
 						Reason:   resolveErr.Error(),
 					},
@@ -265,7 +265,7 @@ func (c *coordinator) resolveAgent(
 				plan.mcpUses = make(map[string]*sessionRuntime.ResolvedArtifact)
 			}
 			if plan.mcpOwners == nil {
-				plan.mcpOwners = make(map[string]sessionRuntime.ConfigurationOwner)
+				plan.mcpOwners = make(map[string]basesession.ConfigurationOwner)
 			}
 			if plan.mcpRequired == nil {
 				plan.mcpRequired = make(map[string]bool)
@@ -278,7 +278,7 @@ func (c *coordinator) resolveAgent(
 				IncludeServerInstructions: true,
 			})
 			plan.mcpUses[key] = used
-			plan.mcpOwners[key] = sessionRuntime.ConfigurationOwnerAgent
+			plan.mcpOwners[key] = basesession.ConfigurationOwnerAgent
 			if occurrence.Required {
 				plan.mcpRequired[key] = true
 			}
@@ -445,8 +445,8 @@ func (c *coordinator) resolveWorkspace(
 		plan.summary.Workspace = &sessionRuntime.ResolutionItem{
 			Key:      selection.Workspace.CanonicalKey(),
 			Kind:     "workspace",
-			Owner:    sessionRuntime.ConfigurationOwnerSession,
-			State:    sessionRuntime.ResolutionStateStale,
+			Owner:    basesession.ConfigurationOwnerSession,
+			State:    basesession.ResolutionStateStale,
 			Selected: &selection.Workspace,
 			Used:     usedWorkspace,
 			Reason:   err.Error(),
@@ -462,8 +462,8 @@ func (c *coordinator) resolveWorkspace(
 	plan.summary.Workspace = &sessionRuntime.ResolutionItem{
 		Key:      selection.Workspace.CanonicalKey(),
 		Kind:     "workspace",
-		Owner:    sessionRuntime.ConfigurationOwnerSession,
-		State:    sessionRuntime.ResolutionStateIncluded,
+		Owner:    basesession.ConfigurationOwnerSession,
+		State:    basesession.ResolutionStateIncluded,
 		Selected: &selection.Workspace,
 		Used:     usedWorkspace,
 	}
@@ -475,7 +475,7 @@ func (c *coordinator) resolveWorkspace(
 				key: "workspace:" +
 					selection.Workspace.CanonicalKey() +
 					":instructions",
-				owner: sessionRuntime.ConfigurationOwnerWorkspace,
+				owner: basesession.ConfigurationOwnerWorkspace,
 				label: runtimePlan.Workspace.Artifact.DisplayName,
 				text:  runtimePlan.Prompt.Instructions,
 				item: sessionRuntime.ResolutionItem{
@@ -483,8 +483,8 @@ func (c *coordinator) resolveWorkspace(
 						selection.Workspace.CanonicalKey() +
 						":instructions",
 					Kind:  resolutionItemKindInstruction,
-					Owner: sessionRuntime.ConfigurationOwnerWorkspace,
-					State: sessionRuntime.ResolutionStateIncluded,
+					Owner: basesession.ConfigurationOwnerWorkspace,
+					State: basesession.ResolutionStateIncluded,
 				},
 			},
 		)
@@ -537,8 +537,8 @@ func (c *coordinator) resolveWorkspace(
 				sessionRuntime.ResolutionItem{
 					Key:      key,
 					Kind:     kindWorkspaceContext,
-					Owner:    sessionRuntime.ConfigurationOwnerWorkspace,
-					State:    sessionRuntime.ResolutionStateStale,
+					Owner:    basesession.ConfigurationOwnerWorkspace,
+					State:    basesession.ResolutionStateStale,
 					Selected: &selectedCopy,
 					Used:     used,
 					Reason:   err.Error(),
@@ -562,8 +562,8 @@ func (c *coordinator) resolveWorkspace(
 			sessionRuntime.ResolutionItem{
 				Key:      key,
 				Kind:     kindWorkspaceContext,
-				Owner:    sessionRuntime.ConfigurationOwnerWorkspace,
-				State:    sessionRuntime.ResolutionStateIncluded,
+				Owner:    basesession.ConfigurationOwnerWorkspace,
+				State:    basesession.ResolutionStateIncluded,
 				Selected: &selected,
 				Used:     used,
 				WorkspaceContext: workspaceContextResolution(
@@ -588,8 +588,8 @@ func (c *coordinator) resolveWorkspace(
 			sessionRuntime.ResolutionItem{
 				Key:      key,
 				Kind:     kindWorkspaceContext,
-				Owner:    sessionRuntime.ConfigurationOwnerWorkspace,
-				State:    sessionRuntime.ResolutionStateExcluded,
+				Owner:    basesession.ConfigurationOwnerWorkspace,
+				State:    basesession.ResolutionStateExcluded,
 				Selected: &selectedCopy,
 				Reason:   "Workspace Context was not included in the resolved runtime plan",
 				WorkspaceContext: workspaceContextResolution(
@@ -605,7 +605,7 @@ func (c *coordinator) resolveWorkspace(
 		plan.summary.Diagnostics = append(
 			plan.summary.Diagnostics,
 			sessionRuntime.ResolutionDiagnostic{
-				Severity: sessionRuntime.DiagnosticSeverityWarning,
+				Severity: basesession.DiagnosticSeverityWarning,
 				Code:     "workspace_context_excluded",
 				Message:  "Selected Workspace Context was not included in the resolved runtime plan",
 				Key:      key,
@@ -645,8 +645,8 @@ func (c *coordinator) resolveWorkspace(
 				sessionRuntime.ResolutionItem{
 					Key:      key,
 					Kind:     resolutionItemKindSkill,
-					Owner:    sessionRuntime.ConfigurationOwnerWorkspace,
-					State:    sessionRuntime.ResolutionStateStale,
+					Owner:    basesession.ConfigurationOwnerWorkspace,
+					State:    basesession.ResolutionStateStale,
 					Selected: &selectedCopy,
 					Used:     used,
 					Reason:   err.Error(),
@@ -662,13 +662,13 @@ func (c *coordinator) resolveWorkspace(
 
 		plan.skills = append(plan.skills, skillContribution{
 			key:       selected.CanonicalKey(),
-			owner:     sessionRuntime.ConfigurationOwnerWorkspace,
+			owner:     basesession.ConfigurationOwnerWorkspace,
 			selection: selected,
 			item: sessionRuntime.ResolutionItem{
 				Key:      selected.CanonicalKey(),
 				Kind:     resolutionItemKindSkill,
-				Owner:    sessionRuntime.ConfigurationOwnerWorkspace,
-				State:    sessionRuntime.ResolutionStateIncluded,
+				Owner:    basesession.ConfigurationOwnerWorkspace,
+				State:    basesession.ResolutionStateIncluded,
 				Selected: &selected,
 				Used:     used,
 			},
@@ -688,8 +688,8 @@ func (c *coordinator) resolveWorkspace(
 			sessionRuntime.ResolutionItem{
 				Key:      key,
 				Kind:     resolutionItemKindSkill,
-				Owner:    sessionRuntime.ConfigurationOwnerWorkspace,
-				State:    sessionRuntime.ResolutionStateExcluded,
+				Owner:    basesession.ConfigurationOwnerWorkspace,
+				State:    basesession.ResolutionStateExcluded,
 				Selected: &selectedCopy,
 				Reason:   "Workspace Skill was not included in the resolved runtime plan",
 			},
@@ -697,7 +697,7 @@ func (c *coordinator) resolveWorkspace(
 		plan.summary.Diagnostics = append(
 			plan.summary.Diagnostics,
 			sessionRuntime.ResolutionDiagnostic{
-				Severity: sessionRuntime.DiagnosticSeverityWarning,
+				Severity: basesession.DiagnosticSeverityWarning,
 				Code:     "workspace_skill_excluded",
 				Message:  "Selected Workspace Skill was not included in the resolved runtime plan",
 				Key:      key,
@@ -712,13 +712,13 @@ func (c *coordinator) resolveWorkspace(
 		targetCopy := target.Clone()
 		plan.tools = append(plan.tools, toolContribution{
 			key:    capabilityTargetKey(targetCopy),
-			owner:  sessionRuntime.ConfigurationOwnerWorkspace,
+			owner:  basesession.ConfigurationOwnerWorkspace,
 			target: &targetCopy,
 			item: sessionRuntime.ResolutionItem{
 				Key:   capabilityTargetKey(targetCopy),
 				Kind:  resolutionItemKindTool,
-				Owner: sessionRuntime.ConfigurationOwnerWorkspace,
-				State: sessionRuntime.ResolutionStateIncluded,
+				Owner: basesession.ConfigurationOwnerWorkspace,
+				State: basesession.ResolutionStateIncluded,
 			},
 		})
 	}
@@ -755,8 +755,8 @@ func (c *coordinator) resolveWorkspace(
 				sessionRuntime.ResolutionItem{
 					Key:      selected.CanonicalKey(),
 					Kind:     resolutionItemKindMCP,
-					Owner:    sessionRuntime.ConfigurationOwnerWorkspace,
-					State:    sessionRuntime.ResolutionStateStale,
+					Owner:    basesession.ConfigurationOwnerWorkspace,
+					State:    basesession.ResolutionStateStale,
 					Selected: &selectedServer,
 					Used:     used,
 					Reason:   err.Error(),
@@ -773,7 +773,7 @@ func (c *coordinator) resolveWorkspace(
 
 		plan.mcp = append(plan.mcp, selected)
 		plan.mcpUses[selected.CanonicalKey()] = used
-		plan.mcpOwners[selected.CanonicalKey()] = sessionRuntime.ConfigurationOwnerWorkspace
+		plan.mcpOwners[selected.CanonicalKey()] = basesession.ConfigurationOwnerWorkspace
 		includedWorkspaceMCP[selected.CanonicalKey()] = struct{}{}
 	}
 
@@ -789,8 +789,8 @@ func (c *coordinator) resolveWorkspace(
 			sessionRuntime.ResolutionItem{
 				Key:      key,
 				Kind:     resolutionItemKindMCP,
-				Owner:    sessionRuntime.ConfigurationOwnerWorkspace,
-				State:    sessionRuntime.ResolutionStateExcluded,
+				Owner:    basesession.ConfigurationOwnerWorkspace,
+				State:    basesession.ResolutionStateExcluded,
 				Selected: &selectedServer,
 				Reason:   "Workspace MCP server was not included in the resolved runtime plan",
 				MCP:      &sessionRuntime.MCPResolutionDetails{},
@@ -799,7 +799,7 @@ func (c *coordinator) resolveWorkspace(
 		plan.summary.Diagnostics = append(
 			plan.summary.Diagnostics,
 			sessionRuntime.ResolutionDiagnostic{
-				Severity: sessionRuntime.DiagnosticSeverityWarning,
+				Severity: basesession.DiagnosticSeverityWarning,
 				Code:     "workspace_mcp_excluded",
 				Message:  "Selected Workspace MCP server was not included in the resolved runtime plan",
 				Key:      key,
@@ -816,7 +816,7 @@ func (c *coordinator) resolveWorkspace(
 		plan.summary.Diagnostics = append(
 			plan.summary.Diagnostics,
 			sessionRuntime.ResolutionDiagnostic{
-				Severity: sessionRuntime.DiagnosticSeverityWarning,
+				Severity: basesession.DiagnosticSeverityWarning,
 				Code: firstNonEmpty(
 					decision.Code,
 					"workspace_context_unavailable",
@@ -837,7 +837,7 @@ func (c *coordinator) applySessionOverrides(
 ) error {
 	if configuration.Model != nil {
 		plan.model = configuration.Model
-		plan.modelOwner = sessionRuntime.ConfigurationOwnerSession
+		plan.modelOwner = basesession.ConfigurationOwnerSession
 		plan.includeModelSystemPrompt = nil
 	}
 
@@ -928,7 +928,7 @@ func (c *coordinator) applySessionOverrides(
 		len(mcp),
 	)
 	nextMCPOwners := make(
-		map[string]sessionRuntime.ConfigurationOwner,
+		map[string]basesession.ConfigurationOwner,
 		len(mcp),
 	)
 	for _, selection := range mcp {
@@ -948,8 +948,8 @@ func (c *coordinator) applySessionOverrides(
 					sessionRuntime.ResolutionItem{
 						Key:      key,
 						Kind:     resolutionItemKindMCP,
-						Owner:    sessionRuntime.ConfigurationOwnerSession,
-						State:    sessionRuntime.ResolutionStateUnavailable,
+						Owner:    basesession.ConfigurationOwnerSession,
+						State:    basesession.ResolutionStateUnavailable,
 						Selected: &selectedServer,
 						Reason:   resolveErr.Error(),
 					},
@@ -967,8 +967,8 @@ func (c *coordinator) applySessionOverrides(
 					sessionRuntime.ResolutionItem{
 						Key:      key,
 						Kind:     resolutionItemKindMCP,
-						Owner:    sessionRuntime.ConfigurationOwnerSession,
-						State:    sessionRuntime.ResolutionStateStale,
+						Owner:    basesession.ConfigurationOwnerSession,
+						State:    basesession.ResolutionStateStale,
 						Selected: &selectedServer,
 						Used:     current,
 						Reason:   pinErr.Error(),
@@ -982,11 +982,11 @@ func (c *coordinator) applySessionOverrides(
 				)
 			}
 			used = current
-			owner = sessionRuntime.ConfigurationOwnerSession
+			owner = basesession.ConfigurationOwnerSession
 		}
 
 		if owner == "" {
-			owner = sessionRuntime.ConfigurationOwnerSession
+			owner = basesession.ConfigurationOwnerSession
 		}
 		nextMCPUses[key] = used
 		nextMCPOwners[key] = owner
@@ -1002,7 +1002,7 @@ func (c *coordinator) appendArtifactInstruction(
 	ctx context.Context,
 	plan *operationPlan,
 	selection sessionRuntime.ArtifactSelection,
-	owner sessionRuntime.ConfigurationOwner,
+	owner basesession.ConfigurationOwner,
 	key string,
 	required bool,
 ) error {
@@ -1084,7 +1084,7 @@ func (c *coordinator) appendAgentText(
 		return c.recordUnavailableTextContribution(
 			plan,
 			selection,
-			sessionRuntime.ConfigurationOwnerAgent,
+			basesession.ConfigurationOwnerAgent,
 			itemKey,
 			required,
 			"agent_required_text_unavailable",
@@ -1105,7 +1105,7 @@ func (c *coordinator) appendAgentText(
 		c.appendMaterializedInstruction(
 			plan,
 			selection,
-			sessionRuntime.ConfigurationOwnerAgent,
+			basesession.ConfigurationOwnerAgent,
 			itemKey,
 			materialized,
 		)
@@ -1118,8 +1118,8 @@ func (c *coordinator) appendAgentText(
 			sessionRuntime.ResolutionItem{
 				Key:      itemKey,
 				Kind:     "agentUserMessageStarter",
-				Owner:    sessionRuntime.ConfigurationOwnerAgent,
-				State:    sessionRuntime.ResolutionStateExcluded,
+				Owner:    basesession.ConfigurationOwnerAgent,
+				State:    basesession.ResolutionStateExcluded,
 				Selected: &selected,
 				Used:     materialized.used,
 				Reason: "Agent Text with insert=user-message is Composer starter material and is not " +
@@ -1129,7 +1129,7 @@ func (c *coordinator) appendAgentText(
 		plan.summary.Diagnostics = append(
 			plan.summary.Diagnostics,
 			sessionRuntime.ResolutionDiagnostic{
-				Severity: sessionRuntime.DiagnosticSeverityInfo,
+				Severity: basesession.DiagnosticSeverityInfo,
 				Code:     "agent_user_message_text_frontend_starter",
 				Message:  "Agent user-message Text is applied only to an empty Composer draft.",
 				Key:      firstNonEmpty(occurrencePath, itemKey),
@@ -1141,7 +1141,7 @@ func (c *coordinator) appendAgentText(
 		return c.recordUnavailableTextContribution(
 			plan,
 			selection,
-			sessionRuntime.ConfigurationOwnerAgent,
+			basesession.ConfigurationOwnerAgent,
 			itemKey,
 			required,
 			"agent_required_text_unavailable",
@@ -1157,7 +1157,7 @@ func (c *coordinator) appendAgentText(
 func (c *coordinator) appendMaterializedInstruction(
 	plan *operationPlan,
 	selection sessionRuntime.ArtifactSelection,
-	owner sessionRuntime.ConfigurationOwner,
+	owner basesession.ConfigurationOwner,
 	itemKey string,
 	materialized materializedTextContribution,
 ) {
@@ -1170,7 +1170,7 @@ func (c *coordinator) appendMaterializedInstruction(
 			Key:      itemKey,
 			Kind:     resolutionItemKindInstruction,
 			Owner:    owner,
-			State:    sessionRuntime.ResolutionStateIncluded,
+			State:    basesession.ResolutionStateIncluded,
 			Selected: &selection,
 			Used:     materialized.used,
 		},
@@ -1180,15 +1180,15 @@ func (c *coordinator) appendMaterializedInstruction(
 func (c *coordinator) recordUnavailableTextContribution(
 	plan *operationPlan,
 	selection sessionRuntime.ArtifactSelection,
-	owner sessionRuntime.ConfigurationOwner,
+	owner basesession.ConfigurationOwner,
 	itemKey string,
 	required bool,
 	requiredFailureCode string,
 	cause error,
 ) error {
-	severity := sessionRuntime.DiagnosticSeverityWarning
+	severity := basesession.DiagnosticSeverityWarning
 	if required {
-		severity = sessionRuntime.DiagnosticSeverityError
+		severity = basesession.DiagnosticSeverityError
 	}
 
 	selected := selection
@@ -1198,7 +1198,7 @@ func (c *coordinator) recordUnavailableTextContribution(
 			Key:      itemKey,
 			Kind:     resolutionItemKindInstruction,
 			Owner:    owner,
-			State:    sessionRuntime.ResolutionStateUnavailable,
+			State:    basesession.ResolutionStateUnavailable,
 			Selected: &selected,
 			Reason:   cause.Error(),
 		},
@@ -1484,13 +1484,13 @@ func applySkillOverrides(
 			}
 			byKey[key] = skillContribution{
 				key:       key,
-				owner:     sessionRuntime.ConfigurationOwnerSession,
+				owner:     basesession.ConfigurationOwnerSession,
 				selection: value,
 				item: sessionRuntime.ResolutionItem{
 					Key:      key,
 					Kind:     resolutionItemKindSkill,
-					Owner:    sessionRuntime.ConfigurationOwnerSession,
-					State:    sessionRuntime.ResolutionStateIncluded,
+					Owner:    basesession.ConfigurationOwnerSession,
+					State:    basesession.ResolutionStateIncluded,
 					Selected: &value,
 				},
 			}
@@ -1742,7 +1742,7 @@ func (c *coordinator) applyInstructionOverrides(
 					ctx,
 					&temp,
 					*value.Artifact,
-					sessionRuntime.ConfigurationOwnerSession,
+					basesession.ConfigurationOwnerSession,
 					key,
 					false,
 				); err != nil {
@@ -1760,14 +1760,14 @@ func (c *coordinator) applyInstructionOverrides(
 
 			byKey[key] = instructionContribution{
 				key:   key,
-				owner: sessionRuntime.ConfigurationOwnerSession,
+				owner: basesession.ConfigurationOwnerSession,
 				label: value.Label,
 				text:  value.Text,
 				item: sessionRuntime.ResolutionItem{
 					Key:   key,
 					Kind:  resolutionItemKindInstruction,
-					Owner: sessionRuntime.ConfigurationOwnerSession,
-					State: sessionRuntime.ResolutionStateIncluded,
+					Owner: basesession.ConfigurationOwnerSession,
+					State: basesession.ResolutionStateIncluded,
 				},
 			}
 
@@ -1853,15 +1853,15 @@ func (c *coordinator) applyToolOverrides(
 			}
 			byKey[key] = toolContribution{
 				key:         key,
-				owner:       sessionRuntime.ConfigurationOwnerSession,
+				owner:       basesession.ConfigurationOwnerSession,
 				target:      &target,
 				selection:   &value,
 				autoExecute: value.AutoExecute,
 				item: sessionRuntime.ResolutionItem{
 					Key:      key,
 					Kind:     resolutionItemKindTool,
-					Owner:    sessionRuntime.ConfigurationOwnerSession,
-					State:    sessionRuntime.ResolutionStateIncluded,
+					Owner:    basesession.ConfigurationOwnerSession,
+					State:    basesession.ResolutionStateIncluded,
 					Selected: selected,
 				},
 			}
@@ -1942,9 +1942,9 @@ func workspaceContextResolution(
 func agentOccurrenceDiagnostic(
 	occurrence agentAPI.AgentCapabilityOccurrence,
 ) sessionRuntime.ResolutionDiagnostic {
-	severity := sessionRuntime.DiagnosticSeverityWarning
+	severity := basesession.DiagnosticSeverityWarning
 	if occurrence.Required {
-		severity = sessionRuntime.DiagnosticSeverityError
+		severity = basesession.DiagnosticSeverityError
 	}
 
 	return sessionRuntime.ResolutionDiagnostic{
@@ -1966,7 +1966,7 @@ func unavailableTargetDiagnostic(
 	message string,
 ) sessionRuntime.ResolutionDiagnostic {
 	return sessionRuntime.ResolutionDiagnostic{
-		Severity: sessionRuntime.DiagnosticSeverityWarning,
+		Severity: basesession.DiagnosticSeverityWarning,
 		Code:     "capability_target_unavailable",
 		Message:  message,
 		Key:      key,

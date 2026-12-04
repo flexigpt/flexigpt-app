@@ -25,7 +25,7 @@ func (c *coordinator) prepareMCP(
 	ctx context.Context,
 	selections []sessionRuntime.MCPServerSelection,
 	uses map[string]*sessionRuntime.ResolvedArtifact,
-	owners map[string]sessionRuntime.ConfigurationOwner,
+	owners map[string]basesession.ConfigurationOwner,
 	required map[string]bool,
 	summary *sessionRuntime.OperationResolutionSummary,
 ) ([]inferenceSpec.ToolChoice, preparedBindings, []string, error) {
@@ -41,7 +41,7 @@ func (c *coordinator) prepareMCP(
 		used := uses[key]
 		owner := owners[key]
 		if owner == "" {
-			owner = sessionRuntime.ConfigurationOwnerSession
+			owner = basesession.ConfigurationOwnerSession
 		}
 
 		requiredSelection := required[key]
@@ -71,7 +71,7 @@ func (c *coordinator) prepareMCP(
 					Key:      key,
 					Kind:     resolutionItemKindMCP,
 					Owner:    owner,
-					State:    sessionRuntime.ResolutionStateUnavailable,
+					State:    basesession.ResolutionStateUnavailable,
 					Selected: &selection.Server,
 					Used:     used,
 					Reason:   message,
@@ -81,11 +81,11 @@ func (c *coordinator) prepareMCP(
 			summary.Diagnostics = append(
 				summary.Diagnostics,
 				sessionRuntime.ResolutionDiagnostic{
-					Severity: func() sessionRuntime.DiagnosticSeverity {
+					Severity: func() basesession.DiagnosticSeverity {
 						if requiredSelection {
-							return sessionRuntime.DiagnosticSeverityError
+							return basesession.DiagnosticSeverityError
 						}
-						return sessionRuntime.DiagnosticSeverityWarning
+						return basesession.DiagnosticSeverityWarning
 					}(),
 					Code:    "mcp_unavailable",
 					Message: message,
@@ -112,7 +112,7 @@ func (c *coordinator) prepareMCP(
 				Key:      key,
 				Kind:     resolutionItemKindMCP,
 				Owner:    owner,
-				State:    sessionRuntime.ResolutionStateIncluded,
+				State:    basesession.ResolutionStateIncluded,
 				Selected: &selection.Server,
 				Used:     used,
 				MCP:      details,
@@ -165,7 +165,7 @@ func (c *coordinator) prepareMCP(
 			summary.Diagnostics = append(
 				summary.Diagnostics,
 				sessionRuntime.ResolutionDiagnostic{
-					Severity: sessionRuntime.DiagnosticSeverityWarning,
+					Severity: basesession.DiagnosticSeverityWarning,
 					Code:     "mcp_context_unavailable",
 					Message:  err.Error(),
 					Key:      selection.CanonicalKey(),
@@ -754,7 +754,7 @@ func mcpSelectionDiagnostic(
 		key += ":" + item
 	}
 	return sessionRuntime.ResolutionDiagnostic{
-		Severity: sessionRuntime.DiagnosticSeverityWarning,
+		Severity: basesession.DiagnosticSeverityWarning,
 		Code:     code,
 		Message:  message,
 		Key:      key,

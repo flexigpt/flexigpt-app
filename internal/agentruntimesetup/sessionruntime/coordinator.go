@@ -105,7 +105,7 @@ type preparedSkills struct {
 type operationPlan struct {
 	summary                  sessionRuntime.OperationResolutionSummary
 	model                    *sessionRuntime.ArtifactSelection
-	modelOwner               sessionRuntime.ConfigurationOwner
+	modelOwner               basesession.ConfigurationOwner
 	includeModelSystemPrompt *bool
 	instructions             []instructionContribution
 	tools                    []toolContribution
@@ -114,14 +114,14 @@ type operationPlan struct {
 	activeSkillSelections    map[string]sessionRuntime.ArtifactSelection
 	mcp                      []sessionRuntime.MCPServerSelection
 	mcpUses                  map[string]*sessionRuntime.ResolvedArtifact
-	mcpOwners                map[string]sessionRuntime.ConfigurationOwner
+	mcpOwners                map[string]basesession.ConfigurationOwner
 	mcpRequired              map[string]bool
 	userContexts             []string
 }
 
 type instructionContribution struct {
 	key   string
-	owner sessionRuntime.ConfigurationOwner
+	owner basesession.ConfigurationOwner
 	label string
 	text  string
 	item  sessionRuntime.ResolutionItem
@@ -136,7 +136,7 @@ type materializedTextContribution struct {
 
 type toolContribution struct {
 	key         string
-	owner       sessionRuntime.ConfigurationOwner
+	owner       basesession.ConfigurationOwner
 	target      *composition.CapabilityTarget
 	selection   *sessionRuntime.ToolSelectionIntent
 	autoExecute *bool
@@ -146,7 +146,7 @@ type toolContribution struct {
 
 type skillContribution struct {
 	key         string
-	owner       sessionRuntime.ConfigurationOwner
+	owner       basesession.ConfigurationOwner
 	selection   sessionRuntime.ArtifactSelection
 	item        sessionRuntime.ResolutionItem
 	instruction bool
@@ -182,7 +182,7 @@ func (c *coordinator) PrepareModelOperation(
 		activeSkills:          make(map[string]struct{}),
 		activeSkillSelections: make(map[string]sessionRuntime.ArtifactSelection),
 		mcpUses:               make(map[string]*sessionRuntime.ResolvedArtifact),
-		mcpOwners:             make(map[string]sessionRuntime.ConfigurationOwner),
+		mcpOwners:             make(map[string]basesession.ConfigurationOwner),
 		mcpRequired:           make(map[string]bool),
 	}
 
@@ -211,7 +211,7 @@ func (c *coordinator) PrepareModelOperation(
 
 	modelOwner := plan.modelOwner
 	if modelOwner == "" {
-		modelOwner = sessionRuntime.ConfigurationOwnerSession
+		modelOwner = basesession.ConfigurationOwnerSession
 	}
 
 	modelRef, err := artifactRef(*plan.model)
@@ -238,7 +238,7 @@ func (c *coordinator) PrepareModelOperation(
 			err,
 		)
 	}
-	if plan.modelOwner == sessionRuntime.ConfigurationOwnerAgent &&
+	if plan.modelOwner == basesession.ConfigurationOwnerAgent &&
 		plan.includeModelSystemPrompt != nil &&
 		!*plan.includeModelSystemPrompt {
 		clearModelSystemPrompt = true
@@ -263,7 +263,7 @@ func (c *coordinator) PrepareModelOperation(
 			Key:      plan.model.CanonicalKey(),
 			Kind:     "model",
 			Owner:    modelOwner,
-			State:    sessionRuntime.ResolutionStateStale,
+			State:    basesession.ResolutionStateStale,
 			Selected: plan.model,
 			Used:     usedModelArtifact,
 			Reason:   err.Error(),
@@ -279,7 +279,7 @@ func (c *coordinator) PrepareModelOperation(
 		Key:      plan.model.CanonicalKey(),
 		Kind:     "model",
 		Owner:    modelOwner,
-		State:    sessionRuntime.ResolutionStateIncluded,
+		State:    basesession.ResolutionStateIncluded,
 		Selected: plan.model,
 		Used:     usedModelArtifact,
 	}
@@ -367,8 +367,8 @@ func (c *coordinator) PrepareModelOperation(
 			sessionRuntime.ResolutionItem{
 				Key:   attachmentReferenceKey(request.Current.Attachments[index]),
 				Kind:  "attachment",
-				Owner: sessionRuntime.ConfigurationOwnerUser,
-				State: sessionRuntime.ResolutionStateIncluded,
+				Owner: basesession.ConfigurationOwnerUser,
+				State: basesession.ResolutionStateIncluded,
 			},
 		)
 	}
@@ -1266,18 +1266,18 @@ func insertGeneratedInstructions(
 	return output
 }
 
-func instructionOwnerOrder(owner sessionRuntime.ConfigurationOwner) int {
+func instructionOwnerOrder(owner basesession.ConfigurationOwner) int {
 	switch owner {
-	case sessionRuntime.ConfigurationOwnerPlatform,
-		sessionRuntime.ConfigurationOwnerModel:
+	case basesession.ConfigurationOwnerPlatform,
+		basesession.ConfigurationOwnerModel:
 		return 0
-	case sessionRuntime.ConfigurationOwnerAgent:
+	case basesession.ConfigurationOwnerAgent:
 		return 1
-	case sessionRuntime.ConfigurationOwnerWorkspace:
+	case basesession.ConfigurationOwnerWorkspace:
 		return 2
-	case sessionRuntime.ConfigurationOwnerSession,
-		sessionRuntime.ConfigurationOwnerRun,
-		sessionRuntime.ConfigurationOwnerUser:
+	case basesession.ConfigurationOwnerSession,
+		basesession.ConfigurationOwnerRun,
+		basesession.ConfigurationOwnerUser:
 		return 3
 	default:
 		return 4

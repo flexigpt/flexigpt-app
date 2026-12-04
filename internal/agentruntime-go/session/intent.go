@@ -8,37 +8,6 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 )
 
-type ConfigurationOwner string
-
-const (
-	ConfigurationOwnerPlatform  ConfigurationOwner = "platform"
-	ConfigurationOwnerModel     ConfigurationOwner = "model"
-	ConfigurationOwnerAgent     ConfigurationOwner = "agent"
-	ConfigurationOwnerWorkspace ConfigurationOwner = "workspace"
-	ConfigurationOwnerSession   ConfigurationOwner = "session"
-	ConfigurationOwnerRun       ConfigurationOwner = "run"
-	ConfigurationOwnerUser      ConfigurationOwner = "user"
-)
-
-type ResolutionState string
-
-const (
-	ResolutionStateIncluded    ResolutionState = "included"
-	ResolutionStateExcluded    ResolutionState = "excluded"
-	ResolutionStateUnavailable ResolutionState = "unavailable"
-	ResolutionStateChanged     ResolutionState = "changed"
-	ResolutionStateBlocked     ResolutionState = "blocked"
-	ResolutionStateStale       ResolutionState = "stale"
-)
-
-type DiagnosticSeverity string
-
-const (
-	DiagnosticSeverityInfo    DiagnosticSeverity = "info"
-	DiagnosticSeverityWarning DiagnosticSeverity = "warning"
-	DiagnosticSeverityError   DiagnosticSeverity = "error"
-)
-
 type ArtifactSelection struct {
 	RootID           string               `json:"rootID"`
 	ArtifactID       string               `json:"artifactID"`
@@ -321,10 +290,10 @@ type AppContextUpdate struct {
 }
 
 type ResolutionDiagnostic struct {
-	Severity DiagnosticSeverity `json:"severity"`
-	Code     string             `json:"code"`
-	Message  string             `json:"message"`
-	Key      string             `json:"key,omitempty"`
+	Severity basesession.DiagnosticSeverity `json:"severity"`
+	Code     string                         `json:"code"`
+	Message  string                         `json:"message"`
+	Key      string                         `json:"key,omitempty"`
 }
 
 type ResolvedArtifact struct {
@@ -340,13 +309,13 @@ type ResolvedArtifact struct {
 }
 
 type ResolutionItem struct {
-	Key      string             `json:"key"`
-	Kind     string             `json:"kind"`
-	Owner    ConfigurationOwner `json:"owner"`
-	State    ResolutionState    `json:"state"`
-	Selected *ArtifactSelection `json:"selected,omitempty"`
-	Used     *ResolvedArtifact  `json:"used,omitempty"`
-	Reason   string             `json:"reason,omitempty"`
+	Key      string                         `json:"key"`
+	Kind     string                         `json:"kind"`
+	Owner    basesession.ConfigurationOwner `json:"owner"`
+	State    basesession.ResolutionState    `json:"state"`
+	Selected *ArtifactSelection             `json:"selected,omitempty"`
+	Used     *ResolvedArtifact              `json:"used,omitempty"`
+	Reason   string                         `json:"reason,omitempty"`
 
 	Skill            *SkillResolutionState       `json:"skill,omitempty"`
 	WorkspaceContext *WorkspaceContextResolution `json:"workspaceContext,omitempty"`
