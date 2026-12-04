@@ -351,7 +351,7 @@ export function AgentDropdown({ manager }: AgentDropdownProps) {
 							) : undefined
 						}
 						emptyLabel="Choose an Agent above to apply its starter recipe."
-						help="Applying an Agent saves Session intent. The runtime resolves its effective Model, Tools, Skills, MCP, and instructions for the next Run."
+						help="Applying an Agent saves Session intent. The runtime resolves its effective Model, Tools, Skills, MCP, and instructions for the next Turn."
 					>
 						{selectedAgentOption ? (
 							<SelectedAgentSummary

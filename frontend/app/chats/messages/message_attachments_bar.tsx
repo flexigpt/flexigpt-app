@@ -15,8 +15,8 @@ import {
 
 import { Menu, MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { Attachment } from '@/spec/attachment';
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
+import type { SessionAttachmentHandle } from '@/spec/session';
 import type { SessionOperationResolutionSummary } from '@/spec/session_base';
 import type { MCPAppContextUpdate } from '@/spec/session_mcp';
 import type { ToolSelectionIssue, ToolStoreChoice } from '@/spec/tool';
@@ -27,7 +27,6 @@ import { ToolStoreChoiceType } from '@/spec/tool';
 import { getPrettyToolName } from '@/apis/tool_management';
 
 import type { MessageBarChipTone } from '@/chats/messages/message_bar_chip_utils';
-import { getAttachmentDisplayLabel } from '@/chats/composer/attachments/attachment_editor_utils';
 import {
 	getAttachmentContentBlockModeLabel,
 	getAttachmentContentBlockModeTooltip,
@@ -39,23 +38,6 @@ import {
 	MessageSkillsResolutionChip,
 	MessageWorkspaceResolutionChip,
 } from '@/chats/messages/message_resolution_chips';
-
-/**
- * Get a path/URL for tooltip display, similar to getUIAttachmentPath
- * but for persisted Conversation attachments.
- */
-function getAttachmentPath(att: Attachment): string {
-	if (att.kind === AttachmentKind.file && att.fileRef) {
-		return att.fileRef.origPath || att.fileRef.path || att.fileRef.name || '';
-	}
-	if (att.kind === AttachmentKind.image && att.imageRef) {
-		return att.imageRef.origPath || att.imageRef.path || att.imageRef.name || '';
-	}
-	if (att.kind === AttachmentKind.url && att.urlRef) {
-		return att.urlRef.origNormalized || att.urlRef.normalized || att.urlRef.url || '';
-	}
-	return '';
-}
 
 interface MessageBarChipProps {
 	icon: ReactNode;
@@ -207,22 +189,24 @@ function MessageBarGroupChip<T>({
 	);
 }
 
-interface MessageAttachmentInfoChipProps {
-	attachment: Attachment;
+interface MessageAttachmentHandleChipProps {
+	attachmentHandle: SessionAttachmentHandle;
 	fullWidth?: boolean;
 }
 
 /**
- * Read‑only chip for a single attachment (file/image/url).
- * No remove, no mode menu — just info.
+ * Read-only display for an immutable BaseSession attachment handle.
+ *
+ * A handle has no source path, URL, picker metadata, source reference, or
+ * fetched content. The UI deliberately renders only backend-captured label,
+ * kind, and mode information.
  */
-function MessageAttachmentInfoChip({ attachment, fullWidth = false }: MessageAttachmentInfoChipProps) {
-	const { kind } = attachment;
-	const label = getAttachmentDisplayLabel(attachment);
+function MessageAttachmentHandleChip({ attachmentHandle, fullWidth = false }: MessageAttachmentHandleChipProps) {
+	const label = attachmentHandle.label?.trim() || 'Captured attachment';
 	const icon =
-		kind === AttachmentKind.image ? (
+		attachmentHandle.kind === AttachmentKind.image ? (
 			<FiImage size={14} />
-		) : kind === AttachmentKind.url ? (
+		) : attachmentHandle.kind === AttachmentKind.url ? (
 			<FiLink size={14} />
 		) : (
 			<FiFileText size={14} />
@@ -230,20 +214,7 @@ function MessageAttachmentInfoChip({ attachment, fullWidth = false }: MessageAtt
 
 	const isLabelTruncated = label.length > 40;
 	const truncated = isLabelTruncated ? label.slice(0, 37) + '…' : label;
-
-	const path = getAttachmentPath(attachment);
-
-	const tooltipLines: string[] = [];
-	if (isLabelTruncated) {
-		tooltipLines.push(label);
-	}
-	if (path && path !== label) {
-		tooltipLines.push(path);
-	}
-
-	const title = tooltipLines.length > 0 ? tooltipLines.join('\n') : undefined;
-
-	const mode = attachment.mode ?? AttachmentContentBlockMode.notReadable;
+	const mode = attachmentHandle.mode ?? AttachmentContentBlockMode.notReadable;
 	const modeLabel = getAttachmentContentBlockModeLabel(mode);
 	const modeTooltip = getAttachmentContentBlockModeTooltip(mode);
 
@@ -251,7 +222,7 @@ function MessageAttachmentInfoChip({ attachment, fullWidth = false }: MessageAtt
 		<MessageBarChip
 			icon={icon}
 			label={truncated}
-			title={title}
+			title={isLabelTruncated ? label : 'Immutable captured attachment'}
 			dataMessageChip="attachment"
 			fullWidth={fullWidth}
 			trailing={
@@ -436,24 +407,24 @@ function MessageWebSearchToolChoiceChip({ tool, fullWidth = false, onClick }: Me
 }
 
 interface AttachmentsGroupChipProps {
-	attachments: Attachment[];
+	attachmentHandles: SessionAttachmentHandle[];
 }
 
-function AttachmentsGroupChip({ attachments }: AttachmentsGroupChipProps) {
-	const count = attachments.length;
+function AttachmentsGroupChip({ attachmentHandles }: AttachmentsGroupChipProps) {
+	const count = attachmentHandles.length;
 
 	return (
 		<MessageBarGroupChip
-			items={attachments}
+			items={attachmentHandles}
 			icon={<FiPaperclip size={14} />}
 			label="Attachments"
 			menuLabel="Attachments"
-			title={['Attachments', `${count} item${count === 1 ? '' : 's'} attached`].join('\n')}
+			title={['Captured attachments', `${count} immutable item${count === 1 ? '' : 's'}`].join('\n')}
 			ariaLabel="Show attachments for this message"
 			dataMessageChip="attachments-group"
-			itemKey={(attachment, index) => `${attachment.kind}:${attachment.label}:${index}`}
-			renderItem={(attachment, options) => (
-				<MessageAttachmentInfoChip attachment={attachment} fullWidth={options.fullWidth} />
+			itemKey={(attachmentHandle, index) => `${attachmentHandle.snapshotID}:${attachmentHandle.attachmentID}:${index}`}
+			renderItem={(attachmentHandle, options) => (
+				<MessageAttachmentHandleChip attachmentHandle={attachmentHandle} fullWidth={options.fullWidth} />
 			)}
 			countClassName="text-base-content/70 text-xs whitespace-nowrap"
 		/>
@@ -622,7 +593,7 @@ function WebSearchChoicesGroupChip({ choices, onChoiceDetails }: WebSearchChoice
 
 interface MessageAttachmentsBarProps {
 	isUser: boolean;
-	attachments?: Attachment[];
+	attachmentHandles?: SessionAttachmentHandle[];
 	toolChoices?: ToolStoreChoice[];
 	toolSelectionIssues?: ToolSelectionIssue[];
 	onToolSelectionIssueDetails?: (issue: ToolSelectionIssue) => void;
@@ -645,7 +616,7 @@ interface MessageAttachmentsBarProps {
  */
 export const MessageAttachmentsBar = memo(function MessageAttachmentsBar({
 	isUser,
-	attachments,
+	attachmentHandles,
 	toolChoices,
 	toolSelectionIssues,
 	onToolSelectionIssueDetails,
@@ -669,7 +640,7 @@ export const MessageAttachmentsBar = memo(function MessageAttachmentsBar({
 	const normalToolOutputs = outputs.filter(o => o.type !== ToolStoreChoiceType.WebSearch);
 	const webSearchOutputs = outputs.filter(o => o.type === ToolStoreChoiceType.WebSearch);
 
-	const hasAttachments = !!attachments && attachments.length > 0;
+	const hasAttachments = !!attachmentHandles && attachmentHandles.length > 0;
 	const hasTools = normalToolChoices.length > 0;
 	const hasMCP = isUser && (operationResolution?.mcp?.length ?? 0) > 0;
 	const hasMCPAppContext = isUser && (appContextUpdates?.length ?? 0) > 0;
@@ -706,7 +677,7 @@ export const MessageAttachmentsBar = memo(function MessageAttachmentsBar({
 		>
 			{hasWorkspace ? <MessageWorkspaceResolutionChip resolution={operationResolution} /> : null}
 
-			{hasAttachments && <AttachmentsGroupChip attachments={attachments ?? []} />}
+			{hasAttachments && <AttachmentsGroupChip attachmentHandles={attachmentHandles ?? []} />}
 
 			{hasMCP && <MCPMessageContextChip resolution={operationResolution} />}
 			{hasMCPAppContext && <MCPAppContextResolutionChip updates={appContextUpdates ?? []} />}

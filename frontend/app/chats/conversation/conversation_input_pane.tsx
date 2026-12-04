@@ -37,7 +37,7 @@ function TabInputPaneInner(props: {
 	onSubmissionAccepted: (tabId: string) => void;
 	showPendingToolControls: boolean;
 	canContinueWithoutDraft: boolean;
-	onRunPendingTools: (continueRun: boolean) => void;
+	onExecutePendingTurnTools: (continueTurn: boolean) => void;
 	sessionToolCalls: UIToolCall[];
 	sessionToolOutputs: UIToolOutput[];
 	onRunSessionToolCall: (call: UIToolCall) => void;
@@ -64,7 +64,7 @@ function TabInputPaneInner(props: {
 		onSubmissionAccepted,
 		showPendingToolControls,
 		canContinueWithoutDraft,
-		onRunPendingTools,
+		onExecutePendingTurnTools,
 		sessionToolCalls,
 		sessionToolOutputs,
 		onRunSessionToolCall,
@@ -83,7 +83,7 @@ function TabInputPaneInner(props: {
 				: await sendMessage(tabId, payload, options);
 
 			// Continuation input can be accepted for staging even when the
-			// subsequent ContinueRun command fails. Keep the Composer visible
+			// subsequent ContinueTurn command fails. Keep the Composer visible
 			// for continuation flows so its retry and recovery controls remain
 			// available in that case.
 			if (configuration && !allowContinuationInput) {
@@ -115,7 +115,7 @@ function TabInputPaneInner(props: {
 				onCancelEditing={onCancelEditing}
 				showPendingToolControls={showPendingToolControls}
 				canContinueWithoutDraft={canContinueWithoutDraft}
-				onRunPendingTools={onRunPendingTools}
+				onExecutePendingTurnTools={onExecutePendingTurnTools}
 				sessionToolCalls={sessionToolCalls}
 				sessionToolOutputs={sessionToolOutputs}
 				onRunSessionToolCall={onRunSessionToolCall}

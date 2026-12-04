@@ -1,25 +1,25 @@
-import type { SessionSearchItem } from '@/spec/sessionstore';
+import type { SessionStoreSessionListItem } from '@/spec/sessionstore';
 
 import { extractTimeFromUUIDv7Str } from '@/lib/uuid_utils';
 
 export const CACHE_EXPIRY_TIME = 60_000;
 
 export interface SearchResult {
-	searchSession: SessionSearchItem;
+	searchSession: SessionStoreSessionListItem;
 	matchType: 'title' | 'message';
 	snippet?: string;
 }
 
 /**
  * Search-list rendering is the local UI boundary where an ISO wire timestamp
- * becomes a Date. If an older/incomplete search row has no modifiedAt value,
+ * becomes a Date. If an older/incomplete search row has no updatedAt value,
  * retain the old UUIDv7 timestamp fallback without putting Date objects back
  * into the application conversation contract.
  */
-export function sessionSearchDate(session: SessionSearchItem): Date {
-	const modifiedAt = session.modifiedAt ? new Date(session.modifiedAt) : undefined;
+export function sessionSearchDate(session: SessionStoreSessionListItem): Date {
+	const updatedAt = session.updatedAt ? new Date(session.updatedAt) : undefined;
 
-	return modifiedAt && !Number.isNaN(modifiedAt.getTime()) ? modifiedAt : extractTimeFromUUIDv7Str(session.id);
+	return updatedAt && !Number.isNaN(updatedAt.getTime()) ? updatedAt : extractTimeFromUUIDv7Str(session.id);
 }
 
 // oxlint-disable-next-line typescript/no-unnecessary-type-parameters
@@ -78,7 +78,7 @@ export function sortConversationSearchResults(a: SearchResult, b: SearchResult):
 	return a.matchType === 'title' ? -1 : 1;
 }
 
-export function sessionsToSearchResults(sessions: SessionSearchItem[]): SearchResult[] {
+export function sessionsToSearchResults(sessions: SessionStoreSessionListItem[]): SearchResult[] {
 	return sessions.map(session => ({
 		searchSession: session,
 		matchType: 'title',

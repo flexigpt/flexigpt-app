@@ -1,5 +1,4 @@
 import type { ArtifactRef } from '@/spec/artifact';
-import type { Attachment } from '@/spec/attachment';
 import type { UIModelOption } from '@/spec/model';
 import type {
 	SessionActiveSkillOverride,
@@ -14,23 +13,19 @@ import type { SessionArtifactSelection } from '@/spec/session_base';
 import type { MCPServerOverride, MCPServerSelection } from '@/spec/session_mcp';
 import type { WorkspaceConversationResourceSelectionRef, WorkspaceRuntimePlan } from '@/spec/workspace';
 import { artifactRefKey } from '@/spec/artifact';
-import { AttachmentKind } from '@/spec/attachment';
 import { emptySessionConfiguration, SessionModelDefaultField } from '@/spec/session';
-import {
-	SessionActivityOverrideMode,
-	SessionAttachmentReferenceKind,
-	SessionCollectionOverrideMode,
-} from '@/spec/session_base';
+import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_base';
 import { MCPToolExposure } from '@/spec/session_mcp';
 
 import { mcpManagementAPI } from '@/apis/baseapi';
 import { toolIdentityKey } from '@/apis/tool_management';
 
 import type { AgentCapabilityExclusion, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
+import { sessionUserInputFromComposer } from '@/chats/session/session_attachment_input';
 import { sessionCapabilityKey } from '@/chats/session/session_capability_key';
 
 export interface SessionSubmissionIntent {
-	configuration: SessionConfiguration;
+	defaults: SessionConfiguration;
 	input: SessionUserInput;
 }
 
@@ -457,85 +452,6 @@ function modelOverridesFromComposer(
 	};
 }
 
-function sessionAttachmentFromComposer(value: Attachment) {
-	const label = value.label?.trim() || 'Attachment';
-
-	switch (value.kind) {
-		case AttachmentKind.file:
-			return {
-				kind: SessionAttachmentReferenceKind.File,
-				label,
-				mode: value.mode,
-				availableModes: value.availableContentBlockModes,
-				file: value.fileRef
-					? {
-							path: value.fileRef.path,
-							originalPath: value.fileRef.origPath,
-							name: value.fileRef.name,
-							exists: value.fileRef.exists,
-							isDirectory: value.fileRef.isDir,
-							size: value.fileRef.size,
-							originalSize: value.fileRef.origSize,
-							modifiedAt: value.fileRef.modTime,
-							originalModifiedAt: value.fileRef.origModTime,
-						}
-					: undefined,
-			};
-
-		case AttachmentKind.image:
-			return {
-				kind: SessionAttachmentReferenceKind.Image,
-				label,
-				mode: value.mode,
-				availableModes: value.availableContentBlockModes,
-				image: value.imageRef
-					? {
-							path: value.imageRef.path,
-							originalPath: value.imageRef.origPath,
-							name: value.imageRef.name,
-							exists: value.imageRef.exists,
-							isDirectory: value.imageRef.isDir,
-							size: value.imageRef.size,
-							originalSize: value.imageRef.origSize,
-							modifiedAt: value.imageRef.modTime,
-							originalModifiedAt: value.imageRef.origModTime,
-							mimeType: value.imageRef.mimeType,
-							width: value.imageRef.width,
-							height: value.imageRef.height,
-							format: value.imageRef.format,
-						}
-					: undefined,
-			};
-
-		case AttachmentKind.url:
-			return {
-				kind: SessionAttachmentReferenceKind.URL,
-				label,
-				mode: value.mode,
-				availableModes: value.availableContentBlockModes,
-				url: value.urlRef
-					? {
-							url: value.urlRef.url,
-							normalized: value.urlRef.normalized,
-							original: value.urlRef.origNormalized,
-						}
-					: undefined,
-			};
-
-		default:
-			return {
-				kind: SessionAttachmentReferenceKind.Generic,
-				label,
-				mode: value.mode,
-				availableModes: value.availableContentBlockModes,
-				generic: {
-					handle: value.genericRef?.handle || label,
-					originalHandle: value.genericRef?.origHandle,
-				},
-			};
-	}
-}
-
 function toolOverridesFromChoices(payload: EditorSubmitPayload): SessionToolOverride[] {
 	const seen = new Set<string>();
 	const overrides: SessionToolOverride[] = [];
@@ -763,12 +679,13 @@ export async function buildSessionSubmissionIntent(
 		: generatedConfiguration;
 
 	return {
-		configuration,
-		input: {
+		defaults: configuration,
+		input: sessionUserInputFromComposer({
 			text: payload.text,
-			attachments: payload.attachments.map(sessionAttachmentFromComposer),
-			mcpAppContext: appContextUpdatesFromPayload(payload),
-		},
+			sourceAttachments: payload.attachments,
+			existingAttachmentHandles: payload.existingAttachmentHandles,
+			appContext: appContextFromPayload(payload),
+		}),
 	};
 }
 
@@ -946,7 +863,7 @@ async function mcpOverridesFromPayload(payload: EditorSubmitPayload): Promise<MC
 	return overrides;
 }
 
-function appContextUpdatesFromPayload(payload: EditorSubmitPayload) {
+function appContextFromPayload(payload: EditorSubmitPayload) {
 	const output = [];
 
 	for (const update of payload.mcpAppContextUpdates ?? []) {

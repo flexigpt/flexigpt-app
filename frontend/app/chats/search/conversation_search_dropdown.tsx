@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 
-import type { SessionSearchItem } from '@/spec/sessionstore';
+import type { SessionStoreSessionListItem } from '@/spec/sessionstore';
 
 import { GroupedDropdown } from '@/components/date_grouped_dropdown';
 
@@ -16,8 +16,8 @@ interface ConversationSearchDropdownProps {
 	onLoadMore: () => void;
 	onRetry: () => void;
 	focusedIndex: number;
-	onPick: (item: SessionSearchItem) => void;
-	onAskDelete: (item: SessionSearchItem) => void;
+	onPick: (item: SessionStoreSessionListItem) => void;
+	onAskDelete: (item: SessionStoreSessionListItem) => void;
 	query: string;
 	showSearchAllHintShortQuery: boolean;
 	openSessionIdSet: Set<string>;
@@ -133,7 +133,7 @@ export function ConversationSearchDropdown({
 							}}
 							getKey={result => result.searchSession.id}
 							// oxlint-disable-next-line react/no-unstable-nested-components
-							getLabel={result => <span className="truncate">{result.searchSession.title}</span>}
+							getLabel={result => <span className="truncate">{result.searchSession.title || 'Conversation'}</span>}
 							onPick={result => {
 								onPick(result.searchSession);
 							}}

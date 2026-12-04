@@ -377,7 +377,7 @@ export class AgentManagementAPI {
 	/**
 	 * Frontend-only preview. It never becomes Session execution authority.
 	 * Session Runtime resolves the selected Agent again while preparing the
-	 * immutable Run operation.
+	 * immutable Turn operation.
 	 */
 	async prepareAgentStarterFromResolution(resolution: AgentResolution): Promise<AgentStarterPreview> {
 		const issues: AgentStarterPreview['issues'] = [];
@@ -527,7 +527,7 @@ export class AgentManagementAPI {
 						occurrence,
 						'information',
 						'agent_mcp_requires_connection',
-						'Agent MCP declarations are inherited during Run preparation. The MCP server must still be configured, connected, and allowed by current policy before it can contribute tools or context.'
+						'Agent MCP declarations are inherited during Turn preparation. The MCP server must still be configured, connected, and allowed by current policy before it can contribute tools or context.'
 					);
 					break;
 

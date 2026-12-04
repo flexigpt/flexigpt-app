@@ -1,31 +1,30 @@
 // oxlint-disable typescript/parameter-properties
 import type {
-	CancelRunCommand,
+	CancelTurnCommand,
 	CompleteCallAsErrorCommand,
-	ContinueRunCommand,
+	ContinueTurnCommand,
 	CreateSessionCommand,
 	DeleteSessionCommand,
 	EditAndResendCommand,
 	ExecuteCallsCommand,
-	PauseRunCommand,
+	PauseTurnCommand,
 	RenameSessionCommand,
 	ResolveWaitCommand,
-	ResumeRunCommand,
+	ResumeTurnCommand,
 	RetryCallCommand,
 	SessionInstructionSkillPreviewRequest,
 	SessionInstructionSkillPreviewResult,
-	SessionRunObservation,
-	SessionRunObserver,
-	SessionRunSnapshot,
-	SessionRuntimeListItem,
 	SessionSnapshot,
 	SessionSnapshotObservation,
 	SessionSnapshotObserver,
+	SessionTurnObservation,
+	SessionTurnObserver,
+	SessionTurnSnapshot,
 	SessionUserMessageSkillTemplateCommand,
 	SessionUserMessageSkillTemplateResult,
 	SetAutomationHoldCommand,
 	SkipCallCommand,
-	StartRunCommand,
+	StartTurnCommand,
 	UpdateContinuationInputCommand,
 	UpdateSessionConfigurationCommand,
 } from '@/spec/session';
@@ -39,13 +38,13 @@ import type {
 } from '@/spec/session_mcp';
 import type {
 	SessionStoreConversationProjection,
-	SessionStoreListSessionRunsRequest,
 	SessionStoreListSessionsRequest,
-	SessionStoreRunListItem,
+	SessionStoreListTurnsRequest,
 	SessionStoreSearchSessionsRequest,
 	SessionStoreSessionPage,
+	SessionStoreTurnListItem,
 } from '@/spec/sessionstore';
-import { SessionRunObservationKind, SessionSnapshotObservationKind } from '@/spec/session';
+import { SessionSnapshotObservationKind, SessionTurnObservationKind } from '@/spec/session';
 import { SessionRuntimeEventKind } from '@/spec/session_base';
 
 import type { ISessionManagementAPI, ISessionRuntimeAPI, ISessionStoreAPI } from '@/apis/interface';
@@ -62,14 +61,14 @@ interface SessionObserverState {
 }
 
 /**
- * Application-facing Session/Run façade.
+ * Application-facing BaseSession and Turn façade.
  *
- * This is intentionally the only frontend-facing entry point for the new
- * Session Runtime. Wails transport implementations remain private to
+ * This is intentionally the only frontend-facing entry point for BaseSession.
+ * Wails transport implementations remain private to
  * `baseapi.ts`; chat migration can consume this façade without importing a
  * Wails binding or a domain-specific execution API.
  *
- * Runtime events are notifications only. `observeSession` and `observeRun`
+ * Runtime events are notifications only. `observeSession` and `observeTurn`
  * always re-read authoritative runtime snapshots and never interpret
  * RuntimeEvent.Data as state.
  */
@@ -133,9 +132,9 @@ export class SessionManagementAPI implements ISessionManagementAPI {
 		};
 	}
 
-	observeRun(sessionID: SessionID, turnID: TurnID, listener: SessionRunObserver): () => void {
+	observeTurn(sessionID: SessionID, turnID: TurnID, listener: SessionTurnObserver): () => void {
 		if (!turnID.trim()) {
-			throw new Error('Run ID is required.');
+			throw new Error('Turn ID is required.');
 		}
 
 		return this.observeSession(sessionID, observation => {
@@ -145,11 +144,11 @@ export class SessionManagementAPI implements ISessionManagementAPI {
 						return;
 					}
 
-					const run = observation.snapshot.runs.find(candidate => candidate.id === turnID);
+					const turn = observation.snapshot.turns.find(candidate => candidate.id === turnID);
 
-					if (!run) {
-						const unavailable: SessionRunObservation = {
-							kind: SessionRunObservationKind.Unavailable,
+					if (!turn) {
+						const unavailable: SessionTurnObservation = {
+							kind: SessionTurnObservationKind.Unavailable,
 							sessionID,
 							turnID,
 							event: observation.event,
@@ -158,13 +157,13 @@ export class SessionManagementAPI implements ISessionManagementAPI {
 						return;
 					}
 
-					const snapshot: SessionRunObservation = {
-						kind: SessionRunObservationKind.Snapshot,
+					const snapshot: SessionTurnObservation = {
+						kind: SessionTurnObservationKind.Snapshot,
 						event: observation.event,
 						snapshot: {
 							sessionID,
 							sessionRevision: observation.snapshot.session.revision,
-							run,
+							turn,
 						},
 					};
 					listener(snapshot);
@@ -172,8 +171,8 @@ export class SessionManagementAPI implements ISessionManagementAPI {
 				}
 
 				case SessionSnapshotObservationKind.Deleted: {
-					const deleted: SessionRunObservation = {
-						kind: SessionRunObservationKind.Deleted,
+					const deleted: SessionTurnObservation = {
+						kind: SessionTurnObservationKind.Deleted,
 						sessionID,
 						turnID,
 						event: observation.event,
@@ -183,8 +182,8 @@ export class SessionManagementAPI implements ISessionManagementAPI {
 				}
 
 				case SessionSnapshotObservationKind.Error: {
-					const failure: SessionRunObservation = {
-						kind: SessionRunObservationKind.Error,
+					const failure: SessionTurnObservation = {
+						kind: SessionTurnObservationKind.Error,
 						sessionID,
 						turnID,
 						event: observation.event,
@@ -242,16 +241,16 @@ export class SessionManagementAPI implements ISessionManagementAPI {
 		return this.runtime.deleteSession(command);
 	}
 
-	startRun(command: StartRunCommand): Promise<SessionCommandReceipt> {
-		return this.runtime.startRun(command);
+	startTurn(command: StartTurnCommand): Promise<SessionCommandReceipt> {
+		return this.runtime.startTurn(command);
 	}
 
 	updateContinuationInput(command: UpdateContinuationInputCommand): Promise<SessionCommandReceipt> {
 		return this.runtime.updateContinuationInput(command);
 	}
 
-	continueRun(command: ContinueRunCommand): Promise<SessionCommandReceipt> {
-		return this.runtime.continueRun(command);
+	continueTurn(command: ContinueTurnCommand): Promise<SessionCommandReceipt> {
+		return this.runtime.continueTurn(command);
 	}
 
 	executeCalls(command: ExecuteCallsCommand): Promise<SessionCommandReceipt> {
@@ -278,16 +277,16 @@ export class SessionManagementAPI implements ISessionManagementAPI {
 		return this.runtime.setAutomationHold(command);
 	}
 
-	pauseRun(command: PauseRunCommand): Promise<SessionCommandReceipt> {
-		return this.runtime.pauseRun(command);
+	pauseTurn(command: PauseTurnCommand): Promise<SessionCommandReceipt> {
+		return this.runtime.pauseTurn(command);
 	}
 
-	resumeRun(command: ResumeRunCommand): Promise<SessionCommandReceipt> {
-		return this.runtime.resumeRun(command);
+	resumeTurn(command: ResumeTurnCommand): Promise<SessionCommandReceipt> {
+		return this.runtime.resumeTurn(command);
 	}
 
-	cancelRun(command: CancelRunCommand): Promise<SessionCommandReceipt> {
-		return this.runtime.cancelRun(command);
+	cancelTurn(command: CancelTurnCommand): Promise<SessionCommandReceipt> {
+		return this.runtime.cancelTurn(command);
 	}
 
 	editAndResend(command: EditAndResendCommand): Promise<SessionCommandReceipt> {
@@ -298,24 +297,24 @@ export class SessionManagementAPI implements ISessionManagementAPI {
 		return this.runtime.getSessionSnapshot(sessionID);
 	}
 
-	getRunSnapshot(turnID: TurnID): Promise<SessionRunSnapshot> {
-		return this.runtime.getRunSnapshot(turnID);
+	getTurnSnapshot(turnID: TurnID): Promise<SessionTurnSnapshot> {
+		return this.runtime.getTurnSnapshot(turnID);
 	}
 
-	listRuntimeSessions(): Promise<SessionRuntimeListItem[]> {
-		return this.runtime.listRuntimeSessions();
+	listLiveSessions() {
+		return this.runtime.listLiveSessions();
 	}
 
-	readSession(sessionID: SessionID, forceFetch = false) {
-		return this.store.readSession(sessionID, forceFetch);
+	readSession(sessionID: SessionID) {
+		return this.store.readSession(sessionID);
 	}
 
-	readConversation(sessionID: SessionID, forceFetch = false): Promise<SessionStoreConversationProjection> {
-		return this.store.readConversation(sessionID, forceFetch);
+	readConversation(sessionID: SessionID): Promise<SessionStoreConversationProjection> {
+		return this.store.readConversation(sessionID);
 	}
 
-	readRun(sessionID: SessionID, turnID: TurnID, forceFetch = false): Promise<SessionRunSnapshot> {
-		return this.store.readRun(sessionID, turnID, forceFetch);
+	readTurn(sessionID: SessionID, turnID: TurnID): Promise<SessionTurnSnapshot> {
+		return this.store.readTurn(sessionID, turnID);
 	}
 
 	listSessions(request: SessionStoreListSessionsRequest = {}): Promise<SessionStoreSessionPage> {
@@ -326,11 +325,11 @@ export class SessionManagementAPI implements ISessionManagementAPI {
 		return this.store.searchSessions(request);
 	}
 
-	listSessionRuns(request: SessionStoreListSessionRunsRequest): Promise<SessionStoreRunListItem[]> {
-		return this.store.listSessionRuns(request);
+	listTurns(request: SessionStoreListTurnsRequest): Promise<SessionStoreTurnListItem[]> {
+		return this.store.listTurns(request);
 	}
 
-	exportSession(sessionID: SessionID): Promise<string> {
+	exportSession(sessionID: SessionID) {
 		return this.store.exportSession(sessionID);
 	}
 

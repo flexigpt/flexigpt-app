@@ -1,28 +1,28 @@
 import { Events } from '@wailsio/runtime';
 
 import type {
-	CancelRunCommand,
+	CancelTurnCommand,
 	CompleteCallAsErrorCommand,
-	ContinueRunCommand,
+	ContinueTurnCommand,
 	CreateSessionCommand,
 	DeleteSessionCommand,
 	EditAndResendCommand,
 	ExecuteCallsCommand,
-	PauseRunCommand,
+	PauseTurnCommand,
 	RenameSessionCommand,
 	ResolveWaitCommand,
-	ResumeRunCommand,
+	ResumeTurnCommand,
 	RetryCallCommand,
 	SessionInstructionSkillPreviewRequest,
 	SessionInstructionSkillPreviewResult,
-	SessionRunSnapshot,
-	SessionRuntimeListItem,
+	SessionListItem,
 	SessionSnapshot,
+	SessionTurnSnapshot,
 	SessionUserMessageSkillTemplateCommand,
 	SessionUserMessageSkillTemplateResult,
 	SetAutomationHoldCommand,
 	SkipCallCommand,
-	StartRunCommand,
+	StartTurnCommand,
 	UpdateContinuationInputCommand,
 	UpdateSessionConfigurationCommand,
 } from '@/spec/session';
@@ -41,10 +41,10 @@ import type { ResolveWaitCommand as WailsResolveWaitCommand } from '@/apis/wails
 import {
 	mcpAppResourceReadResultFromWails,
 	sessionCommandReceiptFromWails,
-	sessionRunSnapshotFromWails,
+	sessionListItemFromWails,
 	sessionRuntimeEventFromWails,
-	sessionRuntimeListItemFromWails,
 	sessionSnapshotFromWails,
+	sessionTurnSnapshotFromWails,
 	sessionUserMessageSkillTemplateResultFromWails,
 } from '@/apis/wailsapi/session_projection';
 import { enumToWails, requiredObject, wailsObjectArrayOrEmpty } from '@/apis/wailsapi/transport';
@@ -152,7 +152,7 @@ function resolveWaitCommandToWails(command: ResolveWaitCommand): WailsResolveWai
 /**
  * Runtime events are notification-only.
  *
- * Consumers must refresh GetSessionSnapshot/GetRunSnapshot rather than
+ * Consumers must refresh GetSessionSnapshot/GetTurnSnapshot rather than
  * mutating UI state directly from RuntimeEvent.Data. This replaces the old
  * request-scoped completion stream listeners such as text-${requestID}.
  */
@@ -221,7 +221,7 @@ export class WailsSessionRuntimeAPI implements ISessionRuntimeAPI {
 		);
 	}
 
-	async startRun(command: StartRunCommand): Promise<SessionCommandReceipt> {
+	async startTurn(command: StartTurnCommand): Promise<SessionCommandReceipt> {
 		return sessionCommandReceiptFromWails(await StartTurn(command as Parameters<typeof StartTurn>[0]), 'StartTurn');
 	}
 
@@ -232,7 +232,7 @@ export class WailsSessionRuntimeAPI implements ISessionRuntimeAPI {
 		);
 	}
 
-	async continueRun(command: ContinueRunCommand): Promise<SessionCommandReceipt> {
+	async continueTurn(command: ContinueTurnCommand): Promise<SessionCommandReceipt> {
 		return sessionCommandReceiptFromWails(
 			await ContinueTurn(command as Parameters<typeof ContinueTurn>[0]),
 			'ContinueTurn'
@@ -273,15 +273,15 @@ export class WailsSessionRuntimeAPI implements ISessionRuntimeAPI {
 		);
 	}
 
-	async pauseRun(command: PauseRunCommand): Promise<SessionCommandReceipt> {
+	async pauseTurn(command: PauseTurnCommand): Promise<SessionCommandReceipt> {
 		return sessionCommandReceiptFromWails(await PauseTurn(command as Parameters<typeof PauseTurn>[0]), 'PauseTurn');
 	}
 
-	async resumeRun(command: ResumeRunCommand): Promise<SessionCommandReceipt> {
+	async resumeTurn(command: ResumeTurnCommand): Promise<SessionCommandReceipt> {
 		return sessionCommandReceiptFromWails(await ResumeTurn(command as Parameters<typeof ResumeTurn>[0]), 'ResumeTurn');
 	}
 
-	async cancelRun(command: CancelRunCommand): Promise<SessionCommandReceipt> {
+	async cancelTurn(command: CancelTurnCommand): Promise<SessionCommandReceipt> {
 		return sessionCommandReceiptFromWails(await CancelTurn(command as Parameters<typeof CancelTurn>[0]), 'CancelTurn');
 	}
 
@@ -327,16 +327,16 @@ export class WailsSessionRuntimeAPI implements ISessionRuntimeAPI {
 		);
 	}
 
-	async getRunSnapshot(turnID: TurnID): Promise<SessionRunSnapshot> {
-		return sessionRunSnapshotFromWails(
+	async getTurnSnapshot(turnID: TurnID): Promise<SessionTurnSnapshot> {
+		return sessionTurnSnapshotFromWails(
 			await GetTurnSnapshot(turnID as Parameters<typeof GetTurnSnapshot>[0]),
 			'GetTurnSnapshot'
 		);
 	}
 
-	async listRuntimeSessions(): Promise<SessionRuntimeListItem[]> {
+	async listLiveSessions(): Promise<SessionListItem[]> {
 		return wailsObjectArrayOrEmpty(await ListSessions(), 'ListSessions').map((value, index) =>
-			sessionRuntimeListItemFromWails(value, `ListSessions[${index}]`)
+			sessionListItemFromWails(value, `ListSessions[${index}]`)
 		);
 	}
 }

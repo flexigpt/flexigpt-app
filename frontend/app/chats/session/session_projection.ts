@@ -1,47 +1,43 @@
-import type { Attachment } from '@/spec/attachment';
 import type { InputUnion, OutputUnion, ReasoningContent, UIToolCall, UIToolOutput } from '@/spec/inference';
 import type {
 	Conversation,
 	ConversationMessage,
-	SessionAttachmentReference,
 	SessionConfiguration,
+	SessionConversationMessage,
 	SessionModelOperation,
-	SessionRun,
 	SessionSnapshot,
 	SessionToolCall,
 	SessionToolResult,
-	SessionTranscriptMessage,
+	SessionTurn,
 } from '@/spec/session';
 import type { MCPAppInstance, MCPAppRenderTarget, MCPContent } from '@/spec/session_mcp';
-import { AttachmentKind } from '@/spec/attachment';
 import { RoleEnum, Status, UIToolCallStatus } from '@/spec/inference';
 import {
-	SessionAttachmentReferenceKind,
 	SessionMessageRole,
 	SessionOperationState,
-	SessionRunState,
 	SessionToolCallState,
 	SessionToolResultKind,
+	SessionTurnState,
 } from '@/spec/session_base';
 import { ToolOutputKind, ToolStoreChoiceType } from '@/spec/tool';
 
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
 import { deriveUIFieldsFromOutputUnion } from '@/chats/conversation/completion_helper';
-import { selectedSessionRun } from '@/chats/session/session_commands';
+import { selectedSessionTurn } from '@/chats/session/session_commands';
 
 interface IndexedToolCall {
 	call: SessionToolCall;
-	run: SessionRun;
+	turn: SessionTurn;
 }
 
 interface IndexedOperation {
 	operation: SessionModelOperation;
-	run: SessionRun;
+	turn: SessionTurn;
 }
 
-interface SessionRunIndex {
-	runsByOperationID: Map<string, SessionRun>;
+interface SessionTurnIndex {
+	turnsByOperationID: Map<string, SessionTurn>;
 	callsByOperationID: Map<string, SessionToolCall[]>;
 	callsByID: Map<string, IndexedToolCall>;
 	appsByTurnID: Map<string, Map<string, MCPAppInstance>>;
@@ -97,43 +93,43 @@ function debugDetailsErrorForOperation(operation: SessionModelOperation | undefi
 	return trimmed || undefined;
 }
 
-function indexRuns(snapshot: SessionSnapshot): SessionRunIndex {
-	const runsByOperationID = new Map<string, SessionRun>();
+function indexTurns(snapshot: SessionSnapshot): SessionTurnIndex {
+	const turnsByOperationID = new Map<string, SessionTurn>();
 	const callsByOperationID = new Map<string, SessionToolCall[]>();
 	const callsByID = new Map<string, IndexedToolCall>();
 	const appsByTurnID = new Map<string, Map<string, MCPAppInstance>>();
 	const operationsByCurrentMessageID = new Map<string, IndexedOperation>();
 	const persistedToolResultIDs = new Set<string>();
 
-	for (const message of snapshot.session.transcript ?? []) {
+	for (const message of snapshot.session.conversation.messages ?? []) {
 		for (const result of message.toolResults ?? []) {
 			persistedToolResultIDs.add(result.id);
 		}
 	}
 
-	for (const run of snapshot.runs) {
-		appsByTurnID.set(run.id, new Map((run.apps ?? []).map(app => [app.id, app] as const)));
+	for (const turn of snapshot.turns) {
+		appsByTurnID.set(turn.id, new Map((turn.apps ?? []).map(app => [app.id, app] as const)));
 
-		for (const operation of run.modelOperations ?? []) {
-			runsByOperationID.set(operation.id, run);
+		for (const operation of turn.modelOperations ?? []) {
+			turnsByOperationID.set(operation.id, turn);
 			// A result-only continuation can refer to the same current user
 			// message. Its later configuration must not replace the original
 			// message's configuration during rehydration.
-			if (!operationsByCurrentMessageID.has(operation.request.current.id)) {
-				operationsByCurrentMessageID.set(operation.request.current.id, { operation, run });
+			if (!operationsByCurrentMessageID.has(operation.current.id)) {
+				operationsByCurrentMessageID.set(operation.current.id, { operation, turn });
 			}
 		}
 
-		for (const call of run.toolCalls ?? []) {
+		for (const call of turn.toolCalls ?? []) {
 			const calls = callsByOperationID.get(call.originOperationID) ?? [];
 			calls.push(call);
 			callsByOperationID.set(call.originOperationID, calls);
-			callsByID.set(call.id, { call, run });
+			callsByID.set(call.id, { call, turn });
 		}
 	}
 
 	return {
-		runsByOperationID,
+		turnsByOperationID,
 		callsByOperationID,
 		callsByID,
 		appsByTurnID,
@@ -157,7 +153,7 @@ function messageRole(role: SessionMessageRole): RoleEnum {
 	}
 }
 
-function messageStatus(message: SessionTranscriptMessage, operation?: SessionModelOperation): Status {
+function messageStatus(message: SessionConversationMessage, operation?: SessionModelOperation): Status {
 	if (message.status === Status.Cancelled || operation?.state === SessionOperationState.Cancelled) {
 		return Status.Cancelled;
 	}
@@ -201,85 +197,6 @@ function terminalReasoningContents(
 			thinking: [streamedThinking],
 		},
 	];
-}
-
-function attachmentFromSession(value: SessionAttachmentReference): Attachment {
-	switch (value.kind) {
-		case SessionAttachmentReferenceKind.File:
-			return {
-				kind: AttachmentKind.file,
-				label: value.label ?? value.file?.name ?? 'Attachment',
-				mode: value.mode as Attachment['mode'],
-				availableContentBlockModes: value.availableModes as Attachment['availableContentBlockModes'],
-				fileRef: value.file
-					? {
-							path: value.file.path ?? '',
-							origPath: value.file.originalPath ?? value.file.path ?? '',
-							name: value.file.name ?? '',
-							exists: value.file.exists,
-							isDir: value.file.isDirectory ?? false,
-							size: value.file.size,
-							origSize: value.file.originalSize ?? 0,
-							modTime: value.file.modifiedAt,
-							origModTime: value.file.originalModifiedAt ?? '',
-						}
-					: undefined,
-			};
-
-		case SessionAttachmentReferenceKind.Image:
-			return {
-				kind: AttachmentKind.image,
-				label: value.label ?? value.image?.name ?? 'Image',
-				mode: value.mode as Attachment['mode'],
-				availableContentBlockModes: value.availableModes as Attachment['availableContentBlockModes'],
-				imageRef: value.image
-					? {
-							path: value.image.path ?? '',
-							origPath: value.image.originalPath ?? value.image.path ?? '',
-							name: value.image.name ?? '',
-							exists: value.image.exists,
-							isDir: value.image.isDirectory ?? false,
-							size: value.image.size,
-							origSize: value.image.originalSize ?? 0,
-							modTime: value.image.modifiedAt,
-							origModTime: value.image.originalModifiedAt ?? '',
-							mimeType: value.image.mimeType,
-							width: value.image.width,
-							height: value.image.height,
-							format: value.image.format,
-						}
-					: undefined,
-			};
-
-		case SessionAttachmentReferenceKind.URL:
-			return {
-				kind: AttachmentKind.url,
-				label: value.label ?? value.url?.original ?? value.url?.url ?? 'URL',
-				mode: value.mode as Attachment['mode'],
-				availableContentBlockModes: value.availableModes as Attachment['availableContentBlockModes'],
-				urlRef: value.url
-					? {
-							url: value.url.url,
-							normalized: value.url.normalized,
-							origNormalized: value.url.original ?? value.url.url,
-						}
-					: undefined,
-			};
-
-		default:
-			return {
-				kind: AttachmentKind.docIndex,
-				label: value.label ?? value.generic?.originalHandle ?? value.generic?.handle ?? 'Attachment',
-				mode: value.mode as Attachment['mode'],
-				availableContentBlockModes: value.availableModes as Attachment['availableContentBlockModes'],
-				genericRef: value.generic
-					? {
-							handle: value.generic.handle,
-							origHandle: value.generic.originalHandle ?? value.generic.handle,
-						}
-					: undefined,
-			};
-	}
 }
 
 function toolCallStatus(state: SessionToolCallState): UIToolCallStatus {
@@ -326,9 +243,9 @@ function toolChoiceType(value: string | undefined): ToolStoreChoiceType {
 function appRenderTarget(
 	app: MCPAppInstance | undefined,
 	sessionSnapshot: SessionSnapshot,
-	run: SessionRun | undefined
+	turn: SessionTurn | undefined
 ): MCPAppRenderTarget | undefined {
-	if (!app || !run) {
+	if (!app || !turn) {
 		return undefined;
 	}
 
@@ -339,14 +256,14 @@ function appRenderTarget(
 		serverID: app.serverID,
 		resourceURI: app.resourceURI,
 		sessionRevision: sessionSnapshot.session.revision,
-		runRevision: run.revision,
+		turnRevision: turn.revision,
 	};
 }
 
 function toolOutputFromResult(
 	result: SessionToolResult,
 	call: SessionToolCall | undefined,
-	run: SessionRun | undefined,
+	turn: SessionTurn | undefined,
 	sessionSnapshot: SessionSnapshot,
 	appsByID: Map<string, MCPAppInstance> | undefined
 ): UIToolOutput {
@@ -398,7 +315,7 @@ function toolOutputFromResult(
 						requireApprovalForContextUpdates: appPayload?.requireApprovalForContextUpdates,
 					}
 				: undefined,
-		sessionApp: appRenderTarget(app, sessionSnapshot, run),
+		sessionApp: appRenderTarget(app, sessionSnapshot, turn),
 	};
 }
 
@@ -419,29 +336,31 @@ function uiToolCallFromSession(call: SessionToolCall): UIToolCall {
 	};
 }
 
-export function projectSessionRunToolActivity(
+export function projectSessionTurnToolActivity(
 	snapshot: SessionSnapshot,
-	run: SessionRun | undefined
+	turn: SessionTurn | undefined
 ): {
 	calls: UIToolCall[];
 	outputs: UIToolOutput[];
 } {
-	if (!run || !sessionRunIsActive(run)) {
+	if (!turn || !sessionTurnIsActive(turn)) {
 		return {
 			calls: [],
 			outputs: [],
 		};
 	}
 
-	const appsByID = new Map((run.apps ?? []).map(app => [app.id, app] as const));
+	const appsByID = new Map((turn.apps ?? []).map(app => [app.id, app] as const));
 	const persistedResultIDs = new Set(
-		(snapshot.session.transcript ?? []).flatMap(message => (message.toolResults ?? []).map(result => result.id))
+		(snapshot.session.conversation.messages ?? []).flatMap(message =>
+			(message.toolResults ?? []).map(result => result.id)
+		)
 	);
 	// Model operations are appended by the Session Runtime. Once the next
-	// operation exists, calls/results from the preceding operation belong to
+	// operation exists, calls and results from the preceding operation belong to
 	// history rather than the composer.
-	const latestOperationID = run.modelOperations?.at(-1)?.id ?? run.activeModelOperationID;
-	const composerCalls = (run.toolCalls ?? []).filter(call => {
+	const latestOperationID = turn.modelOperations?.at(-1)?.id ?? turn.activeModelOperationID;
+	const composerCalls = (turn.toolCalls ?? []).filter(call => {
 		if (latestOperationID && call.originOperationID !== latestOperationID) {
 			return false;
 		}
@@ -462,36 +381,36 @@ export function projectSessionRunToolActivity(
 		calls: composerCalls.map(c => {
 			return uiToolCallFromSession(c);
 		}),
-		outputs: results.map(({ call, result }) => toolOutputFromResult(result, call, run, snapshot, appsByID)),
+		outputs: results.map(({ call, result }) => toolOutputFromResult(result, call, turn, snapshot, appsByID)),
 	};
 }
 
 /**
- * Session transcript projections intentionally do not resolve Tool Artifacts
+ * Session conversation projections intentionally do not resolve Tool Artifacts
  * synchronously. Edit hydration must use the configuration of the original
- * operation, not the current Session configuration or the calls the model
+ * operation, not the current Session defaults or the calls the model
  * happened to make.
  */
 export function sessionConfigurationForMessage(
 	snapshot: SessionSnapshot,
 	messageID: string
 ): SessionConfiguration | undefined {
-	const message = snapshot.session.transcript?.find(candidate => candidate.id === messageID);
+	const message = snapshot.session.conversation.messages?.find(candidate => candidate.id === messageID);
 
-	for (const run of snapshot.runs) {
-		const operation = run.modelOperations?.find(candidate =>
-			message?.operationID ? candidate.id === message.operationID : candidate.request.current.id === messageID
+	for (const turn of snapshot.turns) {
+		const operation = turn.modelOperations?.find(candidate =>
+			message?.modelOperationID ? candidate.id === message.modelOperationID : candidate.current.id === messageID
 		);
 
 		if (operation) {
-			return operation.request.configuration;
+			return operation.defaults;
 		}
 	}
 
 	return undefined;
 }
 
-function protocolOutputs(message: SessionTranscriptMessage): OutputUnion[] {
+function protocolOutputs(message: SessionConversationMessage): OutputUnion[] {
 	const output: OutputUnion[] = [];
 
 	for (const raw of message.protocolOutputs ?? []) {
@@ -510,28 +429,28 @@ function protocolOutputs(message: SessionTranscriptMessage): OutputUnion[] {
  * remain authoritative when present; InjectedContext is the safe fallback
  * used by runtime setup when protocol inputs are unavailable.
  */
-function projectTranscriptMessage(
-	message: SessionTranscriptMessage,
+function projectConversationMessage(
+	message: SessionConversationMessage,
 	sessionSnapshot: SessionSnapshot,
-	index: SessionRunIndex
+	index: SessionTurnIndex
 ): ConversationMessage {
 	const outputs = protocolOutputs(message);
-	const indexedOperation = message.operationID
+	const indexedOperation = message.modelOperationID
 		? (() => {
-				const run = index.runsByOperationID.get(message.operationID);
-				const operation = run?.modelOperations?.find(candidate => candidate.id === message.operationID);
-				return operation && run ? { operation, run } : undefined;
+				const turn = index.turnsByOperationID.get(message.modelOperationID);
+				const operation = turn?.modelOperations?.find(candidate => candidate.id === message.modelOperationID);
+				return operation && turn ? { operation, turn } : undefined;
 			})()
 		: index.operationsByCurrentMessageID.get(message.id);
-	const operationRun = indexedOperation?.run;
+	const operationTurn = indexedOperation?.turn;
 	const operation = indexedOperation?.operation;
 	const operationCalls = operation ? (index.callsByOperationID.get(operation.id) ?? []) : [];
-	const appsByID = operationRun ? index.appsByTurnID.get(operationRun.id) : undefined;
+	const appsByID = operationTurn ? index.appsByTurnID.get(operationTurn.id) : undefined;
 	const derived = outputs.length > 0 ? deriveUIFieldsFromOutputUnion(outputs, new Map()) : { uiContent: '' };
-	const modelRef = operation?.request.configuration.model
+	const modelRef = operation?.defaults.model
 		? {
-				rootID: operation.request.configuration.model.rootID,
-				artifactID: operation.request.configuration.model.artifactID,
+				rootID: operation.defaults.model.rootID,
+				artifactID: operation.defaults.model.artifactID,
 			}
 		: operation?.preparation.resolution.model?.used
 			? {
@@ -559,18 +478,18 @@ function projectTranscriptMessage(
 	const projectToolResult = (
 		result: SessionToolResult,
 		call: SessionToolCall | undefined,
-		run: SessionRun | undefined
+		turn: SessionTurn | undefined
 	): UIToolOutput => {
-		const apps = run ? index.appsByTurnID.get(run.id) : appsByID;
-		return toolOutputFromResult(result, call, run, sessionSnapshot, apps);
+		const apps = turn ? index.appsByTurnID.get(turn.id) : appsByID;
+		return toolOutputFromResult(result, call, turn, sessionSnapshot, apps);
 	};
 
 	const transcriptToolOutputs =
 		message.toolResults
 			?.map(result => {
 				const indexed = index.callsByID.get(result.callID);
-				const resultRun = indexed?.run ?? operationRun;
-				return projectToolResult(result, indexed?.call, resultRun);
+				const resultTurn = indexed?.turn ?? operationTurn;
+				return projectToolResult(result, indexed?.call, resultTurn);
 			})
 			.filter(Boolean) ?? [];
 	const pendingOperationToolOutputs =
@@ -581,7 +500,7 @@ function projectTranscriptMessage(
 						return [];
 					}
 
-					return [projectToolResult(result, call, operationRun)];
+					return [projectToolResult(result, call, operationTurn)];
 				})
 			: [];
 
@@ -591,9 +510,9 @@ function projectTranscriptMessage(
 		role: messageRole(message.role),
 		status: projectedStatus,
 		modelRef,
-		attachments: message.attachments?.map(attachmentFromSession),
+		attachmentHandles: message.attachments?.map(handle => structuredClone(handle)),
 		operationResolution: operation?.preparation.resolution,
-		appContextUpdates: message.mcpAppContext,
+		appContextUpdates: message.appContext,
 		usage: completionUsage,
 		inputs: (message.protocolInputs ?? [])
 			.map(raw => decodeSessionOpaqueJSON(raw))
@@ -624,8 +543,8 @@ function projectTranscriptMessage(
 	};
 }
 
-function projectActiveOperation(run: SessionRun): ConversationMessage | undefined {
-	const operation = run.modelOperations?.find(candidate => candidate.id === run.activeModelOperationID);
+function projectActiveOperation(turn: SessionTurn): ConversationMessage | undefined {
+	const operation = turn.modelOperations?.find(candidate => candidate.id === turn.activeModelOperationID);
 
 	if (!operation) {
 		return undefined;
@@ -640,15 +559,15 @@ function projectActiveOperation(run: SessionRun): ConversationMessage | undefine
 					? Status.Incomplete
 					: Status.InProgress;
 
-	const toolCalls = run.toolCalls
+	const toolCalls = turn.toolCalls
 		?.filter(call => call.originOperationID === operation.id)
 		.map(t => {
 			return uiToolCallFromSession(t);
 		});
 
 	return {
-		id: `session-stream:${run.id}:${operation.id}`,
-		createdAt: operation.startedAt || operation.request.current.createdAt,
+		id: `session-stream:${turn.id}:${operation.id}`,
+		createdAt: operation.startedAt || operation.current.createdAt,
 		role: RoleEnum.Assistant,
 		status,
 		error: operation.error,
@@ -657,7 +576,7 @@ function projectActiveOperation(run: SessionRun): ConversationMessage | undefine
 		uiReasoningContents: operation.streamedThinking
 			? [
 					{
-						id: `session-thinking:${run.id}:${operation.id}`,
+						id: `session-thinking:${turn.id}:${operation.id}`,
 						role: RoleEnum.Assistant,
 						thinking: [operation.streamedThinking],
 					},
@@ -667,9 +586,9 @@ function projectActiveOperation(run: SessionRun): ConversationMessage | undefine
 	};
 }
 
-function latestTranscriptUserMessageID(transcript: SessionTranscriptMessage[]): string | undefined {
-	for (let index = transcript.length - 1; index >= 0; index -= 1) {
-		const message = transcript[index];
+function latestConversationUserMessageID(messages: SessionConversationMessage[]): string | undefined {
+	for (let index = messages.length - 1; index >= 0; index -= 1) {
+		const message = messages[index];
 		if (message.role === SessionMessageRole.User) {
 			return message.id;
 		}
@@ -678,30 +597,26 @@ function latestTranscriptUserMessageID(transcript: SessionTranscriptMessage[]): 
 	return undefined;
 }
 
-function projectTerminalRunOutcome(
-	run: SessionRun,
-	transcript: SessionTranscriptMessage[]
+function projectTerminalTurnOutcome(
+	turn: SessionTurn,
+	messages: SessionConversationMessage[]
 ): ConversationMessage | undefined {
-	if (run.state !== SessionRunState.Failed && run.state !== SessionRunState.Cancelled) {
+	if (turn.state !== SessionTurnState.Failed && turn.state !== SessionTurnState.Cancelled) {
 		return undefined;
 	}
 
-	const latestOperation = run.modelOperations?.at(-1);
-	const latestUserMessageID = latestTranscriptUserMessageID(transcript);
+	const latestOperation = turn.modelOperations?.at(-1);
+	const latestUserMessageID = latestConversationUserMessageID(messages);
 
 	// EditAndResend removes the replaced transcript branch but retains its Run.
 	// A fallback has no historical insertion point, so emit it only for the
 	// current visible user turn.
-	if (
-		!latestOperation ||
-		!latestOperation.request.current.id ||
-		latestOperation.request.current.id !== latestUserMessageID
-	) {
+	if (!latestOperation || !latestOperation.current.id || latestOperation.current.id !== latestUserMessageID) {
 		return undefined;
 	}
 
-	const alreadyRepresented = transcript.some(message => {
-		if (message.role !== SessionMessageRole.Assistant || message.operationID !== latestOperation.id) {
+	const alreadyRepresented = messages.some(message => {
+		if (message.role !== SessionMessageRole.Assistant || message.modelOperationID !== latestOperation.id) {
 			return false;
 		}
 
@@ -713,18 +628,18 @@ function projectTerminalRunOutcome(
 		return undefined;
 	}
 
-	const cancelled = run.state === SessionRunState.Cancelled;
+	const cancelled = turn.state === SessionTurnState.Cancelled;
 	const outcomeMessage =
-		run.outcome?.message?.trim() ||
-		(cancelled ? 'The Run was cancelled before a terminal assistant message was recorded.' : 'The Run failed.');
+		turn.outcome?.message?.trim() ||
+		(cancelled ? 'The Turn was cancelled before a terminal assistant message was recorded.' : 'The Turn failed.');
 	const terminalError = latestOperation?.error ?? {
-		code: run.outcome?.code || (cancelled ? 'cancelled' : 'run_failed'),
+		code: turn.outcome?.code || (cancelled ? 'cancelled' : 'turn_failed'),
 		message: outcomeMessage,
 	};
 
 	return {
-		id: `session-run-outcome:${run.id}:${run.revision}`,
-		createdAt: run.updatedAt,
+		id: `session-turn-outcome:${turn.id}:${turn.revision}`,
+		createdAt: turn.updatedAt,
 		role: RoleEnum.Assistant,
 		status: cancelled ? Status.Cancelled : Status.Failed,
 		error: terminalError,
@@ -734,7 +649,7 @@ function projectTerminalRunOutcome(
 		uiReasoningContents: latestOperation?.streamedThinking
 			? [
 					{
-						id: `session-run-outcome-thinking:${run.id}:${latestOperation.id}`,
+						id: `session-turn-outcome-thinking:${turn.id}:${latestOperation.id}`,
 						role: RoleEnum.Assistant,
 						thinking: [latestOperation.streamedThinking],
 					},
@@ -747,27 +662,28 @@ export function projectSessionSnapshotToConversation(
 	snapshot: SessionSnapshot,
 	preferredTurnID?: string
 ): Conversation {
-	const selectedRun = selectedSessionRun(snapshot, preferredTurnID);
-	const index = indexRuns(snapshot);
+	const selectedTurn = selectedSessionTurn(snapshot, preferredTurnID);
+	const index = indexTurns(snapshot);
 	const messages =
-		snapshot.session.transcript?.map(message => projectTranscriptMessage(message, snapshot, index)) ?? [];
+		snapshot.session.conversation.messages?.map(message => projectConversationMessage(message, snapshot, index)) ?? [];
 
-	if (selectedRun?.activeModelOperationID) {
-		const hasPersistedAssistantForActiveOperation = snapshot.session.transcript?.some(
+	if (selectedTurn?.activeModelOperationID) {
+		const hasPersistedAssistantForActiveOperation = snapshot.session.conversation.messages?.some(
 			message =>
-				message.role === SessionMessageRole.Assistant && message.operationID === selectedRun.activeModelOperationID
+				message.role === SessionMessageRole.Assistant &&
+				message.modelOperationID === selectedTurn.activeModelOperationID
 		);
 
 		if (!hasPersistedAssistantForActiveOperation) {
-			const transient = projectActiveOperation(selectedRun);
+			const transient = projectActiveOperation(selectedTurn);
 			if (transient) {
 				messages.push(transient);
 			}
 		}
 	}
 
-	const terminalOutcome = selectedRun
-		? projectTerminalRunOutcome(selectedRun, snapshot.session.transcript ?? [])
+	const terminalOutcome = selectedTurn
+		? projectTerminalTurnOutcome(selectedTurn, snapshot.session.conversation.messages ?? [])
 		: undefined;
 	if (terminalOutcome) {
 		messages.push(terminalOutcome);
@@ -778,16 +694,16 @@ export function projectSessionSnapshotToConversation(
 		id: snapshot.session.id,
 		title: snapshot.session.title || 'Conversation',
 		createdAt: snapshot.session.createdAt,
-		modifiedAt: snapshot.session.updatedAt,
+		updatedAt: snapshot.session.updatedAt,
 		messages,
 	};
 }
 
-export function sessionRunIsActive(run: SessionRun | undefined): boolean {
+export function sessionTurnIsActive(turn: SessionTurn | undefined): boolean {
 	return Boolean(
-		run &&
-		run.state !== SessionRunState.Completed &&
-		run.state !== SessionRunState.Failed &&
-		run.state !== SessionRunState.Cancelled
+		turn &&
+		turn.state !== SessionTurnState.Completed &&
+		turn.state !== SessionTurnState.Failed &&
+		turn.state !== SessionTurnState.Cancelled
 	);
 }

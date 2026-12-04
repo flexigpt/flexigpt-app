@@ -2,9 +2,9 @@ import type { RefObject } from 'react';
 import { useCallback } from 'react';
 
 import type { UIModelOption } from '@/spec/model';
-import type { SessionConfiguration } from '@/spec/session';
+import type { SessionConfiguration, SessionSnapshot } from '@/spec/session';
 import { RoleEnum } from '@/spec/inference';
-import { SessionRunState } from '@/spec/session_base';
+import { SessionTurnState } from '@/spec/session_base';
 
 import { generateTitle } from '@/lib/title_utils';
 
@@ -13,14 +13,19 @@ import { sessionManagementAPI } from '@/apis/baseapi';
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
+import { continuationInputForTurn } from '@/chats/session/session_attachment_input';
 import {
 	requireAcceptedSessionCommand,
-	selectedSessionRun,
+	selectedSessionTurn,
 	sessionCommandMeta,
 } from '@/chats/session/session_commands';
-import { getSessionRunComposerState } from '@/chats/session/session_composer_state';
+import { getSessionTurnComposerState } from '@/chats/session/session_composer_state';
 import { buildSessionSubmissionIntent } from '@/chats/session/session_intent';
-import { sessionConfigurationForMessage } from '@/chats/session/session_projection';
+import {
+	projectSessionSnapshotToConversation,
+	sessionConfigurationForMessage,
+	sessionTurnIsActive,
+} from '@/chats/session/session_projection';
 
 interface UseSendMessageArgs {
 	tabsRef: RefObject<ChatTabState[]>;
@@ -39,6 +44,42 @@ export function useSendMessage({
 	tabExists,
 	inputRefs,
 }: UseSendMessageArgs) {
+	const refreshAcceptedSnapshot = useCallback(
+		async (tabId: string, sessionID: string, preferredTurnID?: string): Promise<SessionSnapshot | undefined> => {
+			try {
+				const snapshot = await sessionManagementAPI.getSessionSnapshot(sessionID);
+				const selectedTurn = selectedSessionTurn(snapshot, preferredTurnID);
+
+				updateTab(tabId, current => {
+					if (
+						current.sessionID !== sessionID ||
+						(current.sessionSnapshot !== undefined && current.sessionSnapshot.sequence > snapshot.sequence)
+					) {
+						return current;
+					}
+
+					const pendingTurnAcknowledged =
+						current.pendingTurnID !== undefined && snapshot.turns.some(turn => turn.id === current.pendingTurnID);
+
+					return {
+						...current,
+						sessionSnapshot: snapshot,
+						conversation: projectSessionSnapshotToConversation(snapshot, selectedTurn?.id),
+						activeTurnID: selectedTurn?.id,
+						pendingTurnID: pendingTurnAcknowledged ? undefined : current.pendingTurnID,
+						isBusy: sessionTurnIsActive(selectedTurn),
+					};
+				});
+
+				return snapshot;
+			} catch (error) {
+				console.warn('Accepted Session command could not refresh its authoritative snapshot:', error);
+				return undefined;
+			}
+		},
+		[updateTab]
+	);
+
 	const updateStreamingMessage = useCallback(
 		async (tabId: string, payload: EditorSubmitPayload, options: UIModelOption): Promise<SessionSubmissionResult> => {
 			if (!tabExists(tabId)) {
@@ -65,7 +106,7 @@ export function useSendMessage({
 						await sessionManagementAPI.createSession({
 							meta: sessionCommandMeta(),
 							title,
-							defaults: submission.configuration,
+							defaults: submission.defaults,
 						}),
 						'Create Session'
 					);
@@ -82,12 +123,12 @@ export function useSendMessage({
 					}));
 
 					const started = requireAcceptedSessionCommand(
-						await sessionManagementAPI.startRun({
+						await sessionManagementAPI.startTurn({
 							meta: sessionCommandMeta(created.sessionRevision),
 							sessionID: created.sessionID,
 							input: submission.input,
 						}),
-						'Start Run'
+						'Start Turn'
 					);
 					updateTab(tabId, current => ({
 						...current,
@@ -96,31 +137,32 @@ export function useSendMessage({
 						isBusy: true,
 						runtimeError: undefined,
 					}));
+					await refreshAcceptedSnapshot(tabId, created.sessionID, started.turnID);
 					scrollTabToBottomSoon(tabId);
-					return submission.configuration;
+					return submission.defaults;
 				}
 
 				const snapshot = await sessionManagementAPI.getSessionSnapshot(tab.sessionID);
 
 				if (
-					snapshot.runs.some(
-						run =>
-							run.state !== SessionRunState.Completed &&
-							run.state !== SessionRunState.Failed &&
-							run.state !== SessionRunState.Cancelled
+					snapshot.turns.some(
+						turn =>
+							turn.state !== SessionTurnState.Completed &&
+							turn.state !== SessionTurnState.Failed &&
+							turn.state !== SessionTurnState.Cancelled
 					)
 				) {
-					throw new Error('This Session already has an active Run.');
+					throw new Error('This Session already has an active Turn.');
 				}
 
 				const started = requireAcceptedSessionCommand(
-					await sessionManagementAPI.startRun({
+					await sessionManagementAPI.startTurn({
 						meta: sessionCommandMeta(snapshot.session.revision),
 						sessionID: tab.sessionID,
 						input: submission.input,
-						configuration: submission.configuration,
+						defaults: submission.defaults,
 					}),
-					'Start Run'
+					'Start Turn'
 				);
 				updateTab(tabId, current => ({
 					...current,
@@ -129,8 +171,9 @@ export function useSendMessage({
 					isBusy: true,
 					runtimeError: undefined,
 				}));
+				await refreshAcceptedSnapshot(tabId, tab.sessionID, started.turnID);
 				scrollTabToBottomSoon(tabId);
-				return submission.configuration;
+				return submission.defaults;
 			} catch (submitError) {
 				updateTab(tabId, current => ({
 					...current,
@@ -141,7 +184,7 @@ export function useSendMessage({
 				throw submitError;
 			}
 		},
-		[scrollTabToBottomSoon, tabExists, tabsRef, updateTab]
+		[refreshAcceptedSnapshot, scrollTabToBottomSoon, tabExists, tabsRef, updateTab]
 	);
 
 	const stageContinuationForTab = useCallback(
@@ -152,14 +195,14 @@ export function useSendMessage({
 				return undefined;
 			}
 			if (!options.model) {
-				throw new Error('Select an available Artifact-backed model before continuing this Run.');
+				throw new Error('Select an available Artifact-backed model before continuing this Turn.');
 			}
 			if (!tab.sessionID) {
 				throw new Error('A Session is required before continuation input can be staged.');
 			}
 			if (payload.toolOutputs.length > 0) {
 				throw new Error(
-					'Tool results are owned by the active Session Run and cannot be staged from the Composer continuation input.'
+					'Tool results are owned by the active Session Turn and cannot be staged from the Composer continuation input.'
 				);
 			}
 
@@ -167,70 +210,64 @@ export function useSendMessage({
 				// Tool execution and wait resolution can advance the revision
 				// between the last rendered snapshot and clicking Send.
 				const snapshot = await sessionManagementAPI.getSessionSnapshot(tab.sessionID);
-				const run = selectedSessionRun(snapshot, tab.activeTurnID);
+				const turn = selectedSessionTurn(snapshot, tab.activeTurnID);
 
-				if (!run) {
-					throw new Error('The active Run is unavailable.');
+				if (!turn) {
+					throw new Error('The active Turn is unavailable.');
 				}
-				const composerState = getSessionRunComposerState(run);
+				const composerState = getSessionTurnComposerState(turn);
 				if (!composerState.canStageContinuationInput) {
-					throw new Error('This Run cannot accept continuation input until its current wait is resolved.');
+					throw new Error('This Turn cannot accept continuation input until its current wait is resolved.');
 				}
 
 				const submission = await buildSessionSubmissionIntent(payload, options);
 				const unconsumedContinuation =
-					run.continuation.revision > (run.continuation.consumedRevision ?? 0) ? run.continuation : undefined;
-				const stagedAttachments = [
-					...(unconsumedContinuation?.attachments ?? []),
-					...(submission.input.attachments ?? []),
-				];
-				const stagedAppContext = [
-					...(unconsumedContinuation?.mcpAppContext ?? []),
-					...(submission.input.mcpAppContext ?? []),
-				];
-
-				const continuation = {
-					...run.continuation,
+					turn.continuation.revision > (turn.continuation.consumedRevision ?? 0) ? turn.continuation : undefined;
+				const continuation = continuationInputForTurn({
+					continuation: turn.continuation,
 					text: submission.input.text?.trim() ? submission.input.text : unconsumedContinuation?.text,
-					attachments: stagedAttachments,
-					mcpAppContext: stagedAppContext,
-					configuration: submission.configuration,
-				};
+					durableAttachments: unconsumedContinuation?.attachments,
+					durableAppContext: unconsumedContinuation?.appContext,
+					sourceInput: submission.input,
+					defaults: submission.defaults,
+				});
 
 				const staged = requireAcceptedSessionCommand(
 					await sessionManagementAPI.updateContinuationInput({
-						meta: sessionCommandMeta(snapshot.session.revision, run.revision),
+						meta: sessionCommandMeta(snapshot.session.revision, turn.revision),
 						sessionID: tab.sessionID,
-						turnID: run.id,
-						expectedInputRevision: run.continuation.revision,
+						turnID: turn.id,
+						expectedInputRevision: turn.continuation.revision,
 						input: continuation,
 					}),
 					'Stage continuation input'
 				);
+				await refreshAcceptedSnapshot(tabId, tab.sessionID, turn.id);
 
 				// A manual Tool batch can accept input before its calls finish.
 				// Keep that input staged for "Run Tools and continue" instead
-				// of sending a ContinueRun command that the Runtime must reject.
+				// of sending a ContinueTurn command that the Runtime must reject.
 				if (!composerState.canComposeContinuationInput) {
 					updateTab(tabId, current => ({
 						...current,
 						runtimeError: undefined,
 					}));
-					return submission.configuration;
+					return submission.defaults;
 				}
 
 				try {
 					requireAcceptedSessionCommand(
-						await sessionManagementAPI.continueRun({
+						await sessionManagementAPI.continueTurn({
 							meta: sessionCommandMeta(
 								staged.sessionRevision ?? snapshot.session.revision,
-								staged.runRevision ?? run.revision
+								staged.turnRevision ?? turn.revision
 							),
 							sessionID: tab.sessionID,
-							turnID: run.id,
+							turnID: turn.id,
 						}),
-						'Continue Run'
+						'Continue Turn'
 					);
+					await refreshAcceptedSnapshot(tabId, tab.sessionID, turn.id);
 				} catch (error) {
 					// The draft was accepted into continuation input already.
 					// Keeping it in the editor would stage attachments/context
@@ -239,11 +276,11 @@ export function useSendMessage({
 					updateTab(tabId, current => ({
 						...current,
 						...(refreshed ? { sessionSnapshot: refreshed } : {}),
-						runtimeError: `Input was staged, but the Run could not be continued. Send again to retry. ${
+						runtimeError: `Input was staged, but the Turn could not be continued. Send again to retry. ${
 							error instanceof Error ? error.message : ''
 						}`.trim(),
 					}));
-					return submission.configuration;
+					return submission.defaults;
 				}
 
 				updateTab(tabId, current => ({
@@ -252,7 +289,7 @@ export function useSendMessage({
 					runtimeError: undefined,
 				}));
 				scrollTabToBottomSoon(tabId);
-				return submission.configuration;
+				return submission.defaults;
 			} catch (error) {
 				updateTab(tabId, current => ({
 					...current,
@@ -264,7 +301,7 @@ export function useSendMessage({
 				throw error;
 			}
 		},
-		[scrollTabToBottomSoon, tabsRef, updateTab]
+		[refreshAcceptedSnapshot, scrollTabToBottomSoon, tabsRef, updateTab]
 	);
 
 	const sendMessageForTab = useCallback(
@@ -281,10 +318,15 @@ export function useSendMessage({
 				if (!tab.sessionID || !tab.sessionSnapshot) {
 					throw new Error('Edit-and-resend requires an existing Session snapshot.');
 				}
+				const durableMessage = tab.sessionSnapshot.session.conversation.messages.find(
+					message => message.id === tab.editingMessageId
+				);
+				const existingAttachmentHandles = durableMessage?.attachments ?? [];
 				const originalConfiguration = sessionConfigurationForMessage(tab.sessionSnapshot, tab.editingMessageId);
 				const submission = await buildSessionSubmissionIntent(
 					{
 						...payload,
+						existingAttachmentHandles,
 						sessionConfigurationBaseline: originalConfiguration ?? payload.sessionConfigurationBaseline,
 					},
 					options
@@ -293,17 +335,17 @@ export function useSendMessage({
 					await sessionManagementAPI.editAndResend({
 						meta: sessionCommandMeta(tab.sessionSnapshot.session.revision),
 						sessionID: tab.sessionID,
-						turnID: tab.activeTurnID ?? '',
+						...(tab.activeTurnID ? { turnID: tab.activeTurnID } : {}),
 						replaceMessageID: tab.editingMessageId,
 						input: submission.input,
-						configuration: submission.configuration,
+						defaults: submission.defaults,
 						...(payload.carryForwardToolResultIDs?.length
 							? {
 									carryForwardToolResultIDs: payload.carryForwardToolResultIDs,
 								}
 							: {}),
 					}),
-					'Edit and resend'
+					'Edit and resend Turn'
 				);
 				updateTab(tabId, current => ({
 					...current,
@@ -313,13 +355,14 @@ export function useSendMessage({
 					isBusy: true,
 					runtimeError: undefined,
 				}));
+				await refreshAcceptedSnapshot(tabId, tab.sessionID, resent.turnID);
 				scrollTabToBottomSoon(tabId);
-				return submission.configuration;
+				return submission.defaults;
 			}
 
 			return updateStreamingMessage(tabId, payload, options);
 		},
-		[tabsRef, updateStreamingMessage, updateTab, scrollTabToBottomSoon]
+		[tabsRef, updateStreamingMessage, updateTab, refreshAcceptedSnapshot, scrollTabToBottomSoon]
 	);
 
 	const beginEditMessageForTab = useCallback(
@@ -346,7 +389,8 @@ export function useSendMessage({
 				sessionConfiguration: tab.sessionSnapshot
 					? sessionConfigurationForMessage(tab.sessionSnapshot, message.id)
 					: undefined,
-				attachments: message.attachments,
+				attachmentHandles: tab.sessionSnapshot?.session.conversation.messages.find(value => value.id === message.id)
+					?.attachments,
 				toolChoices: message.uiToolChoices,
 				toolSelectionIssues: message.uiToolSelectionIssues,
 				mcpContext: message.mcpContext,

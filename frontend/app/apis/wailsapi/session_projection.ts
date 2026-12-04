@@ -1,16 +1,16 @@
 import type {
 	Session,
-	SessionRun,
-	SessionRunSnapshot,
-	SessionRuntimeListItem,
+	SessionListItem,
 	SessionSnapshot,
+	SessionTurn,
+	SessionTurnListItem,
+	SessionTurnSnapshot,
 	SessionUserMessageSkillTemplateResult,
 } from '@/spec/session';
 import type { SessionCommandReceipt, SessionOpaqueJSON, SessionRuntimeEvent } from '@/spec/session_base';
 import type { MCPAppResourceReadResult } from '@/spec/session_mcp';
 import type {
 	SessionStoreConversationProjection,
-	SessionStoreRunListItem,
 	SessionStoreSessionListItem,
 	SessionStoreSessionPage,
 } from '@/spec/sessionstore';
@@ -41,10 +41,10 @@ export function sessionCommandReceiptFromWails(value: unknown, operation: string
 			receipt.sessionRevision === undefined
 				? undefined
 				: requireWailsFiniteNumber(receipt.sessionRevision, `${operation}.sessionRevision`),
-		runRevision:
-			receipt.runRevision === undefined
+		turnRevision:
+			receipt.turnRevision === undefined
 				? undefined
-				: requireWailsFiniteNumber(receipt.runRevision, `${operation}.runRevision`),
+				: requireWailsFiniteNumber(receipt.turnRevision, `${operation}.turnRevision`),
 		operationIDs: stringArrayFromWails(receipt.operationIDs, `${operation}.operationIDs`),
 		toolCallIDs: stringArrayFromWails(receipt.toolCallIDs, `${operation}.toolCallIDs`),
 		waitIDs: stringArrayFromWails(receipt.waitIDs, `${operation}.waitIDs`),
@@ -80,8 +80,8 @@ export function sessionFromWails(value: unknown, operation: string): Session {
 	return requiredObject<Session>(value, operation);
 }
 
-function sessionRunFromWails(value: unknown, operation: string): SessionRun {
-	return requiredObject<SessionRun>(value, operation);
+function sessionTurnFromWails(value: unknown, operation: string): SessionTurn {
+	return requiredObject<SessionTurn>(value, operation);
 }
 
 export function sessionSnapshotFromWails(value: unknown, operation: string): SessionSnapshot {
@@ -89,25 +89,25 @@ export function sessionSnapshotFromWails(value: unknown, operation: string): Ses
 
 	return {
 		session: sessionFromWails(snapshot.session, `${operation}.session`),
-		runs: wailsObjectArrayOrEmpty(snapshot.runs, `${operation}.runs`).map((run, index) =>
-			sessionRunFromWails(run, `${operation}.runs[${index}]`)
+		turns: wailsObjectArrayOrEmpty(snapshot.turns, `${operation}.turns`).map((turn, index) =>
+			sessionTurnFromWails(turn, `${operation}.turns[${index}]`)
 		),
 		sequence: requireWailsFiniteNumber(snapshot.sequence, `${operation}.sequence`),
 	};
 }
 
-export function sessionRunSnapshotFromWails(value: unknown, operation: string): SessionRunSnapshot {
+export function sessionTurnSnapshotFromWails(value: unknown, operation: string): SessionTurnSnapshot {
 	const snapshot = requiredObject<Record<string, unknown>>(value, operation);
 
 	return {
 		sessionID: requireWailsString(snapshot.sessionID, `${operation}.sessionID`),
 		sessionRevision: requireWailsFiniteNumber(snapshot.sessionRevision, `${operation}.sessionRevision`),
-		run: sessionRunFromWails(snapshot.run, `${operation}.run`),
+		turn: sessionTurnFromWails(snapshot.turn, `${operation}.turn`),
 	};
 }
 
-export function sessionRuntimeListItemFromWails(value: unknown, operation: string): SessionRuntimeListItem {
-	return requiredObject<SessionRuntimeListItem>(value, operation);
+export function sessionListItemFromWails(value: unknown, operation: string): SessionListItem {
+	return requiredObject<SessionListItem>(value, operation);
 }
 
 export function sessionRuntimeEventFromWails(value: unknown, operation: string): SessionRuntimeEvent {
@@ -152,13 +152,13 @@ export function sessionStoreSessionPageFromWails(value: unknown, operation: stri
 	};
 }
 
-export function sessionStoreConversationProjectionFromWails(
+export function sessionConversationProjectionFromWails(
 	value: unknown,
 	operation: string
 ): SessionStoreConversationProjection {
 	return requiredObject<SessionStoreConversationProjection>(value, operation);
 }
 
-export function sessionStoreRunListItemFromWails(value: unknown, operation: string): SessionStoreRunListItem {
-	return requiredObject<SessionStoreRunListItem>(value, operation);
+export function sessionTurnListItemFromWails(value: unknown, operation: string): SessionTurnListItem {
+	return requiredObject<SessionTurnListItem>(value, operation);
 }

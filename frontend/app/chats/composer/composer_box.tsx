@@ -68,7 +68,7 @@ interface ComposerBoxProps {
 	onCancelEditing: () => void;
 	showPendingToolControls: boolean;
 	canContinueWithoutDraft: boolean;
-	onRunPendingTools: (continueRun: boolean) => void;
+	onExecutePendingTurnTools: (continueTurn: boolean) => void;
 	sessionToolCalls: UIToolCall[];
 	sessionToolOutputs: UIToolOutput[];
 	onRunSessionToolCall: (call: UIToolCall) => void;
@@ -94,7 +94,7 @@ export const ComposerBox = memo(
 			onCancelEditing,
 			showPendingToolControls,
 			canContinueWithoutDraft,
-			onRunPendingTools,
+			onExecutePendingTurnTools,
 			sessionToolCalls,
 			sessionToolOutputs,
 			onRunSessionToolCall,
@@ -399,7 +399,7 @@ export const ComposerBox = memo(
 					systemPrompt={systemPrompt}
 					showPendingToolControls={showPendingToolControls}
 					canContinueWithoutDraft={canContinueWithoutDraft}
-					onRunPendingTools={onRunPendingTools}
+					onExecutePendingTurnTools={onExecutePendingTurnTools}
 					sessionToolCalls={sessionToolCalls}
 					sessionToolOutputs={sessionToolOutputs}
 					onRunSessionToolCall={onRunSessionToolCall}

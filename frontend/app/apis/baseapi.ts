@@ -100,8 +100,8 @@ if (IS_WAILS_PLATFORM) {
 
 	sessionRuntimeAPI = new WailsSessionRuntimeAPI();
 	sessionStoreAPI = new WailsSessionStoreAPI();
+	// BaseSession owns normal chat Session and Turn behavior.
 	sessionManagementAPI = new SessionManagementAPI(sessionRuntimeAPI, sessionStoreAPI);
-
 	sessionV3API = new WailsSessionV3API();
 	sessionV3ManagementAPI = new SessionV3ManagementAPI(sessionV3API);
 

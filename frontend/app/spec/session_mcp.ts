@@ -271,7 +271,7 @@ interface MCPAppContextContent {
 }
 
 /**
- * Durable Session/Run continuation context accepted by StageAppContext.
+ * Durable BaseSession Turn continuation context accepted by StageAppContext.
  */
 export interface MCPAppContextUpdate {
 	appInstanceID: AppInstanceID;
@@ -322,7 +322,7 @@ export interface MCPAppRenderTarget {
 	serverID: MCPRuntimeServerID;
 	resourceURI?: string;
 	sessionRevision: SessionRevision;
-	runRevision: SessionRevision;
+	turnRevision: SessionRevision;
 }
 
 export interface MCPAppOpenViewCommand {

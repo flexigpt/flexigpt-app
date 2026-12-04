@@ -1,5 +1,5 @@
 import type { ArtifactRef } from '@/spec/artifact';
-import type { Attachment } from '@/spec/attachment';
+import type { Attachment, AttachmentContentBlockMode } from '@/spec/attachment';
 import type {
 	InferenceError,
 	InferenceUsage,
@@ -20,10 +20,10 @@ import type {
 	OperationID,
 	SessionActivityOverrideMode,
 	SessionArtifactSelection,
-	SessionAttachmentReferenceKind,
 	SessionAutomationHoldScope,
 	SessionCollectionOverrideMode,
 	SessionCommandMeta,
+	SessionCommandReceipt,
 	SessionID,
 	SessionMessageRole,
 	SessionOpaqueJSON,
@@ -32,15 +32,15 @@ import type {
 	SessionOperationResolutionSummary,
 	SessionOperationState,
 	SessionRevision,
-	SessionRunOutcomeKind,
-	SessionRunState,
 	SessionRuntimeEvent,
 	SessionToolAttemptState,
 	SessionToolBindingKind,
 	SessionToolCallSource,
 	SessionToolCallState,
 	SessionToolResultKind,
-	SessionWaitingRequest,
+	SessionTurnOutcomeKind,
+	SessionTurnState,
+	SessionWait,
 	SessionWaitResolution,
 	ToolAttemptID,
 	ToolCallID,
@@ -58,6 +58,8 @@ import type {
 } from '@/spec/session_mcp';
 import type { ToolOutputUnion, ToolSelection, ToolSelectionIssue, ToolStoreChoice } from '@/spec/tool';
 import type { WorkspaceConversationSelection, WorkspaceConversationUsage } from '@/spec/workspace';
+import { AttachmentKind } from '@/spec/attachment';
+import { SessionAttachmentReferenceKind } from '@/spec/session_base';
 
 export interface SessionArtifactOverride {
 	key: string;
@@ -211,43 +213,146 @@ interface SessionGenericAttachmentReference {
 	originalHandle?: string;
 }
 
-interface SessionDirectoryAttachmentReference {
-	path: string;
-	originalPath?: string;
-	name?: string;
-	scannedFileCount?: number;
-	hasMore?: boolean;
-	expanded?: SessionAttachmentReference[];
+/**
+ * AttachmentHandle is durable Session state. It identifies an immutable
+ * captured representation in the Session Store and contains no local path,
+ * URL, source reference, or fetched data.
+ */
+export interface SessionAttachmentHandle {
+	attachmentID: string;
+	snapshotID: string;
+	label?: string;
+	mode: AttachmentContentBlockMode;
+	kind?: AttachmentKind;
+	digest?: string;
 }
 
+/**
+ * Attachment references are command-only source inputs. BaseSession captures
+ * them to immutable handles before the command is checkpointed.
+ */
 export interface SessionAttachmentReference {
+	handle?: SessionAttachmentHandle;
 	kind: SessionAttachmentReferenceKind;
 	label?: string;
-	mode?: string;
-	availableModes?: string[];
+	mode?: AttachmentContentBlockMode;
+	availableModes?: AttachmentContentBlockMode[];
 	file?: SessionLocalAttachmentReference;
 	image?: SessionLocalAttachmentReference;
 	url?: SessionURLAttachmentReference;
 	generic?: SessionGenericAttachmentReference;
-	directory?: SessionDirectoryAttachmentReference;
 }
 
 export interface SessionUserInput {
 	text?: string;
-	attachments?: SessionAttachmentReference[];
-	mcpAppContext?: MCPAppContextUpdate[];
+	attachments?: SessionAttachmentHandle[];
+	attachmentReferences?: SessionAttachmentReference[];
+	appContext?: MCPAppContextUpdate[];
 	metadata?: SessionOpaqueJSON;
 }
 
-interface SessionContinuationInput {
+export interface SessionContinuation {
 	revision: SessionRevision;
 	consumedRevision?: SessionRevision;
+	messageID?: string;
+	messageCreatedAt?: string;
 	text?: string;
-	attachments?: SessionAttachmentReference[];
-	mcpAppContext?: MCPAppContextUpdate[];
-	configuration?: SessionConfiguration;
+	attachments?: SessionAttachmentHandle[];
+	attachmentReferences?: SessionAttachmentReference[];
+	appContext?: MCPAppContextUpdate[];
+	defaults?: SessionConfiguration;
 	metadata?: SessionOpaqueJSON;
 	updatedAt?: string;
+}
+
+export function sessionAttachmentReferenceFromAttachment(attachment: Attachment): SessionAttachmentReference {
+	const common = {
+		label: attachment.label || undefined,
+		mode: attachment.mode,
+		availableModes: attachment.availableContentBlockModes,
+	};
+
+	switch (attachment.kind) {
+		case AttachmentKind.file: {
+			if (!attachment.fileRef) {
+				throw new Error('File attachment has no file reference.');
+			}
+			return {
+				...common,
+				kind: SessionAttachmentReferenceKind.File,
+				file: {
+					path: attachment.fileRef.path,
+					originalPath: attachment.fileRef.origPath,
+					name: attachment.fileRef.name,
+					exists: attachment.fileRef.exists,
+					isDirectory: attachment.fileRef.isDir,
+					size: attachment.fileRef.size,
+					originalSize: attachment.fileRef.origSize,
+					modifiedAt: attachment.fileRef.modTime,
+					originalModifiedAt: attachment.fileRef.origModTime,
+				},
+			};
+		}
+
+		case AttachmentKind.image: {
+			if (!attachment.imageRef) {
+				throw new Error('Image attachment has no image reference.');
+			}
+			return {
+				...common,
+				kind: SessionAttachmentReferenceKind.Image,
+				image: {
+					path: attachment.imageRef.path,
+					originalPath: attachment.imageRef.origPath,
+					name: attachment.imageRef.name,
+					exists: attachment.imageRef.exists,
+					isDirectory: attachment.imageRef.isDir,
+					size: attachment.imageRef.size,
+					originalSize: attachment.imageRef.origSize,
+					modifiedAt: attachment.imageRef.modTime,
+					originalModifiedAt: attachment.imageRef.origModTime,
+					mimeType: attachment.imageRef.mimeType,
+					width: attachment.imageRef.width,
+					height: attachment.imageRef.height,
+					format: attachment.imageRef.format,
+				},
+			};
+		}
+
+		case AttachmentKind.url: {
+			if (!attachment.urlRef) {
+				throw new Error('URL attachment has no URL reference.');
+			}
+			return {
+				...common,
+				kind: SessionAttachmentReferenceKind.URL,
+				url: {
+					url: attachment.urlRef.url,
+					normalized: attachment.urlRef.normalized,
+					original: attachment.urlRef.origNormalized,
+				},
+			};
+		}
+
+		case AttachmentKind.docIndex:
+		case AttachmentKind.pr:
+		case AttachmentKind.commit: {
+			if (!attachment.genericRef) {
+				throw new Error('Generic attachment has no generic reference.');
+			}
+			return {
+				...common,
+				kind: SessionAttachmentReferenceKind.Generic,
+				generic: {
+					handle: attachment.genericRef.handle,
+					originalHandle: attachment.genericRef.origHandle,
+				},
+			};
+		}
+
+		default:
+			throw new Error(`Unsupported Session attachment kind: ${String(attachment.kind)}`);
+	}
 }
 
 export interface SessionUserMessageSkillTemplateCommand {
@@ -271,7 +376,7 @@ export interface SessionInstructionSkillPreviewResult {
 	text: string;
 }
 
-interface SessionRunLimits {
+interface SessionTurnLimits {
 	maxModelOperations?: number;
 	maxToolAttempts?: number;
 }
@@ -349,7 +454,7 @@ interface SessionAutomationControls {
 	cancellationRequested: boolean;
 }
 
-interface SessionSkillSessionState {
+interface SessionSkillState {
 	id?: string;
 	generation: SessionRevision;
 	establishedGeneration?: SessionRevision;
@@ -357,30 +462,27 @@ interface SessionSkillSessionState {
 	active?: ArtifactRef[];
 }
 
-export interface SessionTranscriptMessage {
+export interface SessionConversationMessage {
 	id: string;
 	createdAt: string;
 	role: SessionMessageRole;
 	status?: string;
 	text?: string;
-	attachments?: SessionAttachmentReference[];
+	attachments?: SessionAttachmentHandle[];
 	attachmentsHydrated?: boolean;
 	protocolInputs?: SessionOpaqueJSON[];
 	protocolOutputs?: SessionOpaqueJSON[];
 	toolResults?: SessionToolResult[];
-	mcpAppContext?: MCPAppContextUpdate[];
+	appContext?: MCPAppContextUpdate[];
 	injectedContext?: string[];
-	operationID?: OperationID;
+	modelOperationID?: OperationID;
 	error?: SessionOperationError;
 	metadata?: SessionOpaqueJSON;
 	runtimeMetadata?: SessionOpaqueJSON;
 }
 
-interface SessionModelOperationInput {
-	configuration: SessionConfiguration;
-	history: SessionTranscriptMessage[];
-	current: SessionTranscriptMessage;
-	continuationRevision?: SessionRevision;
+interface SessionConversation {
+	messages: SessionConversationMessage[];
 }
 
 export interface SessionModelOperation {
@@ -389,7 +491,10 @@ export interface SessionModelOperation {
 	startedAt?: string;
 	finishedAt?: string;
 	automatic?: boolean;
-	request: SessionModelOperationInput;
+	defaults: SessionConfiguration;
+	history?: SessionConversationMessage[];
+	current: SessionConversationMessage;
+	continuationRevision?: SessionRevision;
 	streamedText?: string;
 	streamedThinking?: string;
 	protocolOutputs?: SessionOpaqueJSON[];
@@ -410,42 +515,49 @@ interface SessionDriverState {
 	data?: SessionOpaqueJSON;
 }
 
-interface SessionRunUsage {
+interface SessionTurnUsage {
 	modelOperations: number;
 	toolAttempts: number;
 }
 
-export interface SessionRunOutcome {
-	kind: SessionRunOutcomeKind;
+interface SessionTurnOutcome {
+	kind: SessionTurnOutcomeKind;
 	code?: string;
 	message?: string;
 }
 
-export interface SessionRun {
+export interface SessionTurn {
 	id: TurnID;
 	sessionID: SessionID;
 	parentTurnID?: TurnID;
 	rootTurnID?: TurnID;
 	revision: SessionRevision;
-	state: SessionRunState;
+	state: SessionTurnState;
 	createdAt: string;
 	updatedAt: string;
 	driver: SessionDriverState;
-	configuration: SessionConfiguration;
-	skillSession: SessionSkillSessionState;
+	defaults: SessionConfiguration;
+	skillState: SessionSkillState;
 	controls: SessionAutomationControls;
-	limits: SessionRunLimits;
-	usage: SessionRunUsage;
-	continuation: SessionContinuationInput;
+	limits: SessionTurnLimits;
+	usage: SessionTurnUsage;
+	continuation: SessionContinuation;
 	modelOperations?: SessionModelOperation[];
 	toolCalls?: SessionToolCall[];
-	waitingRequests?: SessionWaitingRequest[];
+	waits?: SessionWait[];
 	apps?: MCPAppInstance[];
-	requestedCallIDs?: ToolCallID[];
+	requestedToolCallIDs?: ToolCallID[];
 	continuationRequested?: boolean;
 	activeModelOperationID?: OperationID;
-	outcome?: SessionRunOutcome;
+	outcome?: SessionTurnOutcome;
 	eventSequence: number;
+}
+
+interface SessionCommandRecord {
+	id: CommandID;
+	fingerprint: string;
+	receipt: SessionCommandReceipt;
+	recordedAt: string;
 }
 
 export interface Session {
@@ -454,30 +566,44 @@ export interface Session {
 	title?: string;
 	createdAt: string;
 	updatedAt: string;
-	configuration: SessionConfiguration;
-	transcript?: SessionTranscriptMessage[];
-	turnIDs?: TurnID[];
+	defaults: SessionConfiguration;
+	conversation: SessionConversation;
+	turns: SessionTurn[];
 	eventSequence: number;
+	commands?: SessionCommandRecord[];
 }
 
 export interface SessionSnapshot {
 	session: Session;
-	runs: SessionRun[];
+	turns: SessionTurn[];
 	sequence: number;
 }
 
-export interface SessionRunSnapshot {
+export interface SessionTurnSnapshot {
 	sessionID: SessionID;
 	sessionRevision: SessionRevision;
-	run: SessionRun;
+	turn: SessionTurn;
 }
 
-export interface SessionRuntimeListItem {
+export interface SessionListItem {
 	id: SessionID;
 	revision: SessionRevision;
 	title?: string;
+	createdAt: string;
 	updatedAt: string;
-	activeRuns?: TurnID[];
+	turnCount: number;
+	activeTurns?: TurnID[];
+}
+
+export interface SessionTurnListItem {
+	id: TurnID;
+	sessionID: SessionID;
+	revision: SessionRevision;
+	state: SessionTurnState;
+	createdAt: string;
+	updatedAt: string;
+	pendingWaitCount: number;
+	outcome?: SessionTurnOutcome;
 }
 
 /**
@@ -497,16 +623,16 @@ export interface SessionSnapshotObservation {
 	error?: unknown;
 }
 
-export enum SessionRunObservationKind {
+export enum SessionTurnObservationKind {
 	Snapshot = 'snapshot',
 	Unavailable = 'unavailable',
 	Deleted = 'deleted',
 	Error = 'error',
 }
 
-export interface SessionRunObservation {
-	kind: SessionRunObservationKind;
-	snapshot?: SessionRunSnapshot;
+export interface SessionTurnObservation {
+	kind: SessionTurnObservationKind;
+	snapshot?: SessionTurnSnapshot;
 	sessionID?: SessionID;
 	turnID?: TurnID;
 	event?: SessionRuntimeEvent;
@@ -515,7 +641,7 @@ export interface SessionRunObservation {
 
 export type SessionSnapshotObserver = (observation: SessionSnapshotObservation) => void;
 
-export type SessionRunObserver = (observation: SessionRunObservation) => void;
+export type SessionTurnObserver = (observation: SessionTurnObservation) => void;
 
 export interface CreateSessionCommand {
 	meta: SessionCommandMeta;
@@ -541,13 +667,13 @@ export interface DeleteSessionCommand {
 	sessionID: SessionID;
 }
 
-export interface StartRunCommand {
+export interface StartTurnCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
 	turnID?: TurnID;
 	input: SessionUserInput;
-	configuration?: SessionConfiguration;
-	limits?: SessionRunLimits;
+	defaults?: SessionConfiguration;
+	limits?: SessionTurnLimits;
 }
 
 export interface UpdateContinuationInputCommand {
@@ -555,10 +681,10 @@ export interface UpdateContinuationInputCommand {
 	sessionID: SessionID;
 	turnID: TurnID;
 	expectedInputRevision?: SessionRevision;
-	input: SessionContinuationInput;
+	input: SessionContinuation;
 }
 
-export interface ContinueRunCommand {
+export interface ContinueTurnCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
 	turnID: TurnID;
@@ -613,19 +739,19 @@ export interface SetAutomationHoldCommand {
 	scope?: SessionAutomationHoldScope;
 }
 
-export interface PauseRunCommand {
+export interface PauseTurnCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
 	turnID: TurnID;
 }
 
-export interface ResumeRunCommand {
+export interface ResumeTurnCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
 	turnID: TurnID;
 }
 
-export interface CancelRunCommand {
+export interface CancelTurnCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
 	turnID: TurnID;
@@ -636,11 +762,11 @@ export interface EditAndResendCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
 	replaceMessageID: string;
-	turnID: TurnID;
+	turnID?: TurnID;
 	input: SessionUserInput;
 	carryForwardToolResultIDs?: ToolResultID[];
-	configuration?: SessionConfiguration;
-	limits?: SessionRunLimits;
+	defaults?: SessionConfiguration;
+	limits?: SessionTurnLimits;
 }
 
 /**
@@ -666,6 +792,11 @@ export interface ConversationMessage {
 	mcpToolMappings?: MCPProviderToolMapping[];
 	mcpAppContextUpdates?: MCPAppModelContextUpdate[];
 	attachments?: Attachment[];
+	/**
+	 * Immutable BaseSession attachment handles. These are display-only
+	 * durable values and must never be converted back into picker attachments.
+	 */
+	attachmentHandles?: SessionAttachmentHandle[];
 	operationResolution?: SessionOperationResolutionSummary;
 	appContextUpdates?: MCPAppContextUpdate[];
 	enabledSkillRefs?: ArtifactRef[];
@@ -696,7 +827,7 @@ export interface Conversation {
 	id: string;
 	title: string;
 	createdAt: string;
-	modifiedAt: string;
+	updatedAt: string;
 	messages: ConversationMessage[];
 	meta?: Record<string, unknown>;
 }

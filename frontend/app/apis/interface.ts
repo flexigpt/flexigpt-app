@@ -81,31 +81,31 @@ import type {
 	UpdatePluginRequest,
 } from '@/spec/plugin';
 import type {
-	CancelRunCommand,
+	CancelTurnCommand,
 	CompleteCallAsErrorCommand,
-	ContinueRunCommand,
+	ContinueTurnCommand,
 	CreateSessionCommand,
 	DeleteSessionCommand,
 	EditAndResendCommand,
 	ExecuteCallsCommand,
-	PauseRunCommand,
+	PauseTurnCommand,
 	RenameSessionCommand,
 	ResolveWaitCommand,
-	ResumeRunCommand,
+	ResumeTurnCommand,
 	RetryCallCommand,
 	Session,
 	SessionInstructionSkillPreviewRequest,
 	SessionInstructionSkillPreviewResult,
-	SessionRunObserver,
-	SessionRunSnapshot,
-	SessionRuntimeListItem,
+	SessionListItem,
 	SessionSnapshot,
 	SessionSnapshotObserver,
+	SessionTurnObserver,
+	SessionTurnSnapshot,
 	SessionUserMessageSkillTemplateCommand,
 	SessionUserMessageSkillTemplateResult,
 	SetAutomationHoldCommand,
 	SkipCallCommand,
-	StartRunCommand,
+	StartTurnCommand,
 	UpdateContinuationInputCommand,
 	UpdateSessionConfigurationCommand,
 } from '@/spec/session';
@@ -125,11 +125,11 @@ import type {
 } from '@/spec/session_mcp';
 import type {
 	SessionStoreConversationProjection,
-	SessionStoreListSessionRunsRequest,
 	SessionStoreListSessionsRequest,
-	SessionStoreRunListItem,
+	SessionStoreListTurnsRequest,
 	SessionStoreSearchSessionsRequest,
 	SessionStoreSessionPage,
+	SessionStoreTurnListItem,
 } from '@/spec/sessionstore';
 import type {
 	SessionV3AcceptTriggerEventCommand,
@@ -280,39 +280,39 @@ export interface ISessionRuntimeAPI {
 	renameSession(command: RenameSessionCommand): Promise<SessionCommandReceipt>;
 	deleteSession(command: DeleteSessionCommand): Promise<SessionCommandReceipt>;
 
-	startRun(command: StartRunCommand): Promise<SessionCommandReceipt>;
+	startTurn(command: StartTurnCommand): Promise<SessionCommandReceipt>;
 	updateContinuationInput(command: UpdateContinuationInputCommand): Promise<SessionCommandReceipt>;
-	continueRun(command: ContinueRunCommand): Promise<SessionCommandReceipt>;
+	continueTurn(command: ContinueTurnCommand): Promise<SessionCommandReceipt>;
 	executeCalls(command: ExecuteCallsCommand): Promise<SessionCommandReceipt>;
 	retryCall(command: RetryCallCommand): Promise<SessionCommandReceipt>;
 	skipCall(command: SkipCallCommand): Promise<SessionCommandReceipt>;
 	completeCallAsError(command: CompleteCallAsErrorCommand): Promise<SessionCommandReceipt>;
 	resolveWait(command: ResolveWaitCommand): Promise<SessionCommandReceipt>;
 	setAutomationHold(command: SetAutomationHoldCommand): Promise<SessionCommandReceipt>;
-	pauseRun(command: PauseRunCommand): Promise<SessionCommandReceipt>;
-	resumeRun(command: ResumeRunCommand): Promise<SessionCommandReceipt>;
-	cancelRun(command: CancelRunCommand): Promise<SessionCommandReceipt>;
+	pauseTurn(command: PauseTurnCommand): Promise<SessionCommandReceipt>;
+	resumeTurn(command: ResumeTurnCommand): Promise<SessionCommandReceipt>;
+	cancelTurn(command: CancelTurnCommand): Promise<SessionCommandReceipt>;
 	editAndResend(command: EditAndResendCommand): Promise<SessionCommandReceipt>;
 
 	getSessionSnapshot(sessionID: SessionID): Promise<SessionSnapshot>;
-	getRunSnapshot(turnID: TurnID): Promise<SessionRunSnapshot>;
-	listRuntimeSessions(): Promise<SessionRuntimeListItem[]>;
+	getTurnSnapshot(turnID: TurnID): Promise<SessionTurnSnapshot>;
+	listLiveSessions(): Promise<SessionListItem[]>;
 }
 
 export interface ISessionStoreAPI {
-	readSession(sessionID: SessionID, forceFetch?: boolean): Promise<Session>;
-	readConversation(sessionID: SessionID, forceFetch?: boolean): Promise<SessionStoreConversationProjection>;
-	readRun(sessionID: SessionID, turnID: TurnID, forceFetch?: boolean): Promise<SessionRunSnapshot>;
+	readSession(sessionID: SessionID): Promise<Session>;
+	readConversation(sessionID: SessionID): Promise<SessionStoreConversationProjection>;
+	readTurn(sessionID: SessionID, turnID: TurnID): Promise<SessionTurnSnapshot>;
 	listSessions(request?: SessionStoreListSessionsRequest): Promise<SessionStoreSessionPage>;
 	searchSessions(request: SessionStoreSearchSessionsRequest): Promise<SessionStoreSessionPage>;
-	listSessionRuns(request: SessionStoreListSessionRunsRequest): Promise<SessionStoreRunListItem[]>;
-	exportSession(sessionID: SessionID): Promise<string>;
+	listTurns(request: SessionStoreListTurnsRequest): Promise<SessionStoreTurnListItem[]>;
+	exportSession(sessionID: SessionID): Promise<Session>;
 }
 
 export interface ISessionManagementAPI extends ISessionRuntimeAPI, ISessionStoreAPI {
 	observeSession(sessionID: SessionID, listener: SessionSnapshotObserver): () => void;
 
-	observeRun(sessionID: SessionID, turnID: TurnID, listener: SessionRunObserver): () => void;
+	observeTurn(sessionID: SessionID, turnID: TurnID, listener: SessionTurnObserver): () => void;
 
 	dispose(): void;
 }

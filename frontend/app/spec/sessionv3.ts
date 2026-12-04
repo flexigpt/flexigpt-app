@@ -1,6 +1,7 @@
 import type { ArtifactRef } from '@/spec/artifact';
 import type { InferenceUsage, ToolOutputItemUnion } from '@/spec/inference';
 import type { MCPRuntimeServerID } from '@/spec/mcp';
+import type { Session } from '@/spec/session';
 
 /**
  * Session V3 uses canonical JSON only at bounded arbitrary-data boundaries.
@@ -1987,8 +1988,23 @@ export interface SessionV3SessionPage {
 	nextPageToken?: string;
 }
 
+/**
+ * Workflow-owned extension facts from the canonical Session Store document.
+ * BaseSession owns title, defaults, conversation, turns, and command records.
+ */
+export interface SessionV3WorkflowState {
+	revision: SessionV3Revision;
+	activities?: SessionV3Activity[];
+	executions?: SessionV3Execution[];
+	conversationOwnership?: SessionV3ConversationOwnershipState[];
+	triggers?: SessionV3TriggerRegistration[];
+	eventSequence: number;
+	commands?: SessionV3CommandRecord[];
+}
+
 export interface SessionV3SemanticSessionExport {
-	session: SessionV3Session;
+	base: Session;
+	workflow?: SessionV3WorkflowState;
 }
 
 export enum SessionV3SnapshotObservationKind {

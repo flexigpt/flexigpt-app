@@ -4,7 +4,7 @@ import { FiSearch } from 'react-icons/fi';
 
 import { Popover, usePopoverStore, useStoreState } from '@ariakit/react';
 
-import type { SessionSearchItem } from '@/spec/sessionstore';
+import type { SessionStoreSessionListItem } from '@/spec/sessionstore';
 
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 
@@ -16,7 +16,7 @@ export interface ConversationSearchHandle {
 }
 
 interface ConversationSearchProps {
-	onSelectSession: (item: SessionSearchItem) => Promise<void>;
+	onSelectSession: (item: SessionStoreSessionListItem) => Promise<void>;
 	refreshKey: number;
 	openSessionIds: string[];
 	compact: boolean;
@@ -84,7 +84,7 @@ export const ConversationSearch = forwardRef<ConversationSearchHandle, Conversat
 		);
 
 		const handlePick = useCallback(
-			(session: SessionSearchItem) => {
+			(session: SessionStoreSessionListItem) => {
 				popover.setOpen(false);
 				setFocusedIndex(-1);
 				inputRef.current?.blur();
@@ -196,7 +196,7 @@ export const ConversationSearch = forwardRef<ConversationSearchHandle, Conversat
 					onClose={cancelDeleteConversation}
 					onConfirm={confirmDeleteConversation}
 					title="Delete conversation?"
-					message={`Are you sure you want to delete "${deleteTarget?.title}"? This action cannot be undone.`}
+					message={`Are you sure you want to delete "${deleteTarget?.title || 'Conversation'}"? This action cannot be undone.`}
 					confirmButtonText={deleteLoading ? 'Deleting…' : 'Delete'}
 				/>
 			</div>

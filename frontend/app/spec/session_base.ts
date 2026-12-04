@@ -22,7 +22,7 @@ export enum SessionMessageRole {
 	Tool = 'tool',
 }
 
-export enum SessionRunState {
+export enum SessionTurnState {
 	Queued = 'queued',
 	Running = 'running',
 	Waiting = 'waiting',
@@ -53,6 +53,8 @@ export enum SessionToolCallState {
 	Waiting = 'waiting',
 	Running = 'running',
 	Resolved = 'resolved',
+	Blocked = 'blocked',
+	Uncertain = 'uncertain',
 	Failed = 'failed',
 	Cancelled = 'cancelled',
 	Observed = 'observed',
@@ -122,7 +124,6 @@ export enum SessionAutomationHoldScope {
 
 export enum SessionAttachmentReferenceKind {
 	File = 'file',
-	Directory = 'directory',
 	Image = 'image',
 	URL = 'url',
 	Generic = 'generic',
@@ -147,7 +148,8 @@ export enum SessionConfigurationOwner {
 	Agent = 'agent',
 	Workspace = 'workspace',
 	Session = 'session',
-	Run = 'run',
+	Invocation = 'invocation',
+	Turn = 'turn',
 	User = 'user',
 }
 
@@ -172,7 +174,7 @@ enum SessionPreparationState {
 	Failed = 'failed',
 }
 
-export enum SessionRunOutcomeKind {
+export enum SessionTurnOutcomeKind {
 	Completed = 'completed',
 	Failed = 'failed',
 	Cancelled = 'cancelled',
@@ -356,7 +358,7 @@ export interface SessionCommandReceipt {
 	sessionID?: SessionID;
 	turnID?: TurnID;
 	sessionRevision?: SessionRevision;
-	runRevision?: SessionRevision;
+	turnRevision?: SessionRevision;
 	operationIDs?: OperationID[];
 	toolCallIDs?: ToolCallID[];
 	waitIDs?: WaitID[];
@@ -366,7 +368,7 @@ export interface SessionCommandReceipt {
 	preparationFailure?: SessionOperationPreparationFailureDetails;
 }
 
-export interface SessionWaitingRequest {
+export interface SessionWait {
 	id: WaitID;
 	kind: SessionWaitKind;
 	status: SessionWaitStatus;

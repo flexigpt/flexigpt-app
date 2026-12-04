@@ -4,7 +4,7 @@ import { FiAlertTriangle } from 'react-icons/fi';
 import type { SessionToolResult } from '@/spec/session';
 import type { MCPContent } from '@/spec/session_mcp';
 import { MCP_APP_HTML_MIME_TYPE } from '@/spec/mcp';
-import { SessionRunObservationKind } from '@/spec/session';
+import { SessionTurnObservationKind } from '@/spec/session';
 import { SessionToolCallSource, SessionToolResultKind } from '@/spec/session_base';
 import { MCPContentType } from '@/spec/session_mcp';
 
@@ -302,7 +302,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 	const appLabel = instance.displayName?.trim() || 'MCP App';
 	const revisionsRef = useRef({
 		sessionRevision: instance.session.sessionRevision,
-		runRevision: instance.session.runRevision,
+		turnRevision: instance.session.turnRevision,
 	});
 
 	const approvalResolverRef = useRef<((ok: boolean) => void) | null>(null);
@@ -335,7 +335,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 			try {
 				const opened = requireAcceptedSessionCommand(
 					await sessionManagementAPI.openAppView({
-						meta: sessionCommandMeta(revisionsRef.current.sessionRevision, revisionsRef.current.runRevision),
+						meta: sessionCommandMeta(revisionsRef.current.sessionRevision, revisionsRef.current.turnRevision),
 						sessionID: instance.session.sessionID,
 						turnID: instance.session.turnID,
 						appInstanceID: instance.session.appInstanceID,
@@ -346,7 +346,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 
 				revisionsRef.current = {
 					sessionRevision: opened.sessionRevision ?? revisionsRef.current.sessionRevision,
-					runRevision: opened.runRevision ?? revisionsRef.current.runRevision,
+					turnRevision: opened.turnRevision ?? revisionsRef.current.turnRevision,
 				};
 
 				const raw = await sessionManagementAPI.readAppResource({
@@ -500,7 +500,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 				executeAppTool: async (toolName, args) => {
 					const receipt = requireAcceptedSessionCommand(
 						await sessionManagementAPI.executeAppTool({
-							meta: sessionCommandMeta(revisionsRef.current.sessionRevision, revisionsRef.current.runRevision),
+							meta: sessionCommandMeta(revisionsRef.current.sessionRevision, revisionsRef.current.turnRevision),
 							sessionID: instance.session.sessionID,
 							turnID: instance.session.turnID,
 							appInstanceID: instance.session.appInstanceID,
@@ -512,7 +512,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 					);
 					revisionsRef.current = {
 						sessionRevision: receipt.sessionRevision ?? revisionsRef.current.sessionRevision,
-						runRevision: receipt.runRevision ?? revisionsRef.current.runRevision,
+						turnRevision: receipt.turnRevision ?? revisionsRef.current.turnRevision,
 					};
 					const callID = receipt.toolCallIDs?.[0];
 					if (!callID) {
@@ -534,7 +534,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 				stageModelContext: async update => {
 					const receipt = requireAcceptedSessionCommand(
 						await sessionManagementAPI.stageAppContext({
-							meta: sessionCommandMeta(revisionsRef.current.sessionRevision, revisionsRef.current.runRevision),
+							meta: sessionCommandMeta(revisionsRef.current.sessionRevision, revisionsRef.current.turnRevision),
 							sessionID: instance.session.sessionID,
 							turnID: instance.session.turnID,
 							appInstanceID: instance.session.appInstanceID,
@@ -560,7 +560,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 					);
 					revisionsRef.current = {
 						sessionRevision: receipt.sessionRevision ?? revisionsRef.current.sessionRevision,
-						runRevision: receipt.runRevision ?? revisionsRef.current.runRevision,
+						turnRevision: receipt.turnRevision ?? revisionsRef.current.turnRevision,
 					};
 				},
 				requestModelContextUpdateApproval: async update => {
@@ -752,17 +752,17 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 	useEffect(() => {
 		const sentResultIDs = new Set<string>();
 
-		return sessionManagementAPI.observeRun(instance.session.sessionID, instance.session.turnID, observation => {
-			if (observation.kind !== SessionRunObservationKind.Snapshot || !observation.snapshot) {
+		return sessionManagementAPI.observeTurn(instance.session.sessionID, instance.session.turnID, observation => {
+			if (observation.kind !== SessionTurnObservationKind.Snapshot || !observation.snapshot) {
 				return;
 			}
 
 			revisionsRef.current = {
 				sessionRevision: observation.snapshot.sessionRevision,
-				runRevision: observation.snapshot.run.revision,
+				turnRevision: observation.snapshot.turn.revision,
 			};
 
-			for (const call of observation.snapshot.run.toolCalls ?? []) {
+			for (const call of observation.snapshot.turn.toolCalls ?? []) {
 				if (call.source !== SessionToolCallSource.App || call.appInstanceID !== instance.session.appInstanceID) {
 					continue;
 				}

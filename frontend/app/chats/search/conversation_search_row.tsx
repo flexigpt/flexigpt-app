@@ -1,6 +1,6 @@
 import { FiTrash2 } from 'react-icons/fi';
 
-import type { SessionSearchItem } from '@/spec/sessionstore';
+import type { SessionStoreSessionListItem } from '@/spec/sessionstore';
 
 import { formatDateAsString } from '@/lib/date_utils';
 
@@ -12,7 +12,7 @@ import { sessionSearchDate } from '@/chats/search/conversation_search_utils';
 interface ConversationSearchRowMetaProps {
 	result: SearchResult;
 	openSessionIdSet: Set<string>;
-	onAskDelete: (item: SessionSearchItem) => void;
+	onAskDelete: (item: SessionStoreSessionListItem) => void;
 }
 
 export function ConversationSearchRowMeta({ result, openSessionIdSet, onAskDelete }: ConversationSearchRowMetaProps) {
@@ -48,9 +48,9 @@ interface ConversationSearchFlatRowProps {
 	result: SearchResult;
 	index: number;
 	isFocused: boolean;
-	onPick: (item: SessionSearchItem) => void;
+	onPick: (item: SessionStoreSessionListItem) => void;
 	openSessionIdSet: Set<string>;
-	onAskDelete: (item: SessionSearchItem) => void;
+	onAskDelete: (item: SessionStoreSessionListItem) => void;
 }
 
 export function ConversationSearchFlatRow({
@@ -76,7 +76,7 @@ export function ConversationSearchFlatRow({
 					onPick(result.searchSession);
 				}}
 			>
-				<span className="truncate">{result.searchSession.title}</span>
+				<span className="truncate">{result.searchSession.title || 'Conversation'}</span>
 			</button>
 
 			<span className="app-text-neutral hidden text-xs lg:block">

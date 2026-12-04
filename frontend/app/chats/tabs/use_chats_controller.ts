@@ -5,7 +5,7 @@ import { useStoreState } from '@ariakit/react';
 import { useTabStore } from '@ariakit/react/tab';
 
 import type { Conversation } from '@/spec/session';
-import type { SessionSearchItem } from '@/spec/sessionstore';
+import type { SessionStoreSessionListItem } from '@/spec/sessionstore';
 import { RoleEnum } from '@/spec/inference';
 import { SessionSnapshotObservationKind } from '@/spec/session';
 import { SessionRuntimeEventKind } from '@/spec/session_base';
@@ -24,10 +24,10 @@ import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import type { InitialChatsModel } from '@/chats/tabs/tabs_persistence';
 import {
 	requireAcceptedSessionCommand,
-	selectedSessionRun,
+	selectedSessionTurn,
 	sessionCommandMeta,
 } from '@/chats/session/session_commands';
-import { projectSessionSnapshotToConversation, sessionRunIsActive } from '@/chats/session/session_projection';
+import { projectSessionSnapshotToConversation, sessionTurnIsActive } from '@/chats/session/session_projection';
 import {
 	createEmptyTab,
 	isScratchTab,
@@ -427,8 +427,8 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				return;
 			}
 
-			const activeRun = selectedSessionRun(snapshot);
-			const projectedConversation = projectSessionSnapshotToConversation(snapshot, activeRun?.id);
+			const activeTurn = selectedSessionTurn(snapshot);
+			const projectedConversation = projectSessionSnapshotToConversation(snapshot, activeTurn?.id);
 
 			updateTab(tabId, previous => {
 				if (previous.sessionID !== snapshot.session.id) {
@@ -447,20 +447,20 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 
 				const composerConfigurationRestored =
 					previous.sessionID === snapshot.session.id && previous.composerConfigurationRestored;
-				const acknowledgedRunNowVisible =
-					previous.pendingTurnID !== undefined && snapshot.runs.some(run => run.id === previous.pendingTurnID);
+				const acknowledgedTurnNowVisible =
+					previous.pendingTurnID !== undefined && snapshot.turns.some(turn => turn.id === previous.pendingTurnID);
 
 				return {
 					...previous,
 					sessionSnapshot: snapshot,
-					activeTurnID: activeRun?.id,
+					activeTurnID: activeTurn?.id,
 					conversation,
 					isLoaded: true,
 					isHydrating: composerConfigurationRestored ? previous.isHydrating : true,
 					composerConfigurationRestored,
 					isPersisted: true,
-					isBusy: sessionRunIsActive(activeRun),
-					pendingTurnID: acknowledgedRunNowVisible ? undefined : previous.pendingTurnID,
+					isBusy: sessionTurnIsActive(activeTurn),
+					pendingTurnID: acknowledgedTurnNowVisible ? undefined : previous.pendingTurnID,
 					pendingTitle: pendingTitleAcknowledged ? undefined : pendingTitle,
 					runtimeError: undefined,
 				};
@@ -551,13 +551,13 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 						return;
 					}
 
-					await area.restoreComposerFromSessionConfiguration(tabId, snapshot.session.configuration);
+					await area.restoreComposerFromSessionConfiguration(tabId, snapshot.session.defaults);
 
 					if (!isTabLoadCurrent(tabId, loadVersion)) {
 						return;
 					}
 
-					const activeRun = selectedSessionRun(snapshot);
+					const activeTurn = selectedSessionTurn(snapshot);
 					updateTab(tabId, previous => {
 						if (previous.sessionID !== snapshot.session.id) {
 							return previous;
@@ -568,7 +568,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 							isLoaded: true,
 							isHydrating: false,
 							composerConfigurationRestored: true,
-							isBusy: sessionRunIsActive(activeRun),
+							isBusy: sessionTurnIsActive(activeTurn),
 						};
 					});
 				} catch (tabError) {
@@ -898,7 +898,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				conversation: {
 					...current.conversation,
 					title: sanitized,
-					modifiedAt: new Date().toISOString(),
+					updatedAt: new Date().toISOString(),
 				},
 				manualTitleLocked: true,
 				pendingTitle: {
@@ -942,7 +942,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	);
 
 	const loadConversationIntoTab = useCallback(
-		async (tabId: string, item: SessionSearchItem) => {
+		async (tabId: string, item: SessionStoreSessionListItem) => {
 			const loadVersion = beginTabLoad(tabId);
 			conversationAreaRef.current?.hideComposer(tabId);
 
@@ -959,21 +959,21 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					return;
 				}
 
-				const hydrated = projectSessionSnapshotToConversation(selectedChat, selectedSessionRun(selectedChat)?.id);
+				const hydrated = projectSessionSnapshotToConversation(selectedChat, selectedSessionTurn(selectedChat)?.id);
 				conversationAreaRef.current?.resetScrollToTop(tabId);
 
 				updateTab(tabId, tab => ({
 					...tab,
 					sessionID: selectedChat.session.id,
 					sessionSnapshot: selectedChat,
-					activeTurnID: selectedSessionRun(selectedChat)?.id,
+					activeTurnID: selectedSessionTurn(selectedChat)?.id,
 					composerConfigurationRestored: false,
 					conversation: hydrated,
 					isPersisted: true,
 					manualTitleLocked: false,
 					pendingTitle: undefined,
 					editingMessageId: null,
-					isBusy: sessionRunIsActive(selectedSessionRun(selectedChat)),
+					isBusy: sessionTurnIsActive(selectedSessionTurn(selectedChat)),
 					isLoaded: true,
 					isHydrating: true,
 				}));
@@ -985,16 +985,16 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 
 				await conversationAreaRef.current?.restoreComposerFromSessionConfiguration(
 					tabId,
-					selectedChat.session.configuration
+					selectedChat.session.defaults
 				);
 
-				const selectedRun = selectedSessionRun(selectedChat);
+				const selectedTurn = selectedSessionTurn(selectedChat);
 
 				updateTab(tabId, tab => ({
 					...tab,
 					isPersisted: true,
 					editingMessageId: null,
-					isBusy: sessionRunIsActive(selectedRun),
+					isBusy: sessionTurnIsActive(selectedTurn),
 					isLoaded: true,
 					isHydrating: false,
 					composerConfigurationRestored: true,
@@ -1019,7 +1019,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	);
 
 	const handleSelectSession = useCallback(
-		async (item: SessionSearchItem) => {
+		async (item: SessionStoreSessionListItem) => {
 			const alreadyOpen = tabsRef.current.find(tab => tab.conversation.id === item.id);
 			if (alreadyOpen) {
 				selectTab(alreadyOpen.tabId);
@@ -1067,7 +1067,10 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				await loadConversationIntoTab(targetId, {
 					id: snapshot.session.id,
 					title: snapshot.session.title || 'Conversation',
-					modifiedAt: snapshot.session.updatedAt,
+					updatedAt: snapshot.session.updatedAt,
+					createdAt: snapshot.session.createdAt,
+					revision: snapshot.session.revision,
+					turnCount: snapshot.turns.length,
 				});
 
 				const loaded = tabsRef.current.find(tab => tab.tabId === targetId && tab.sessionID === snapshot.session.id);
@@ -1148,7 +1151,8 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		if (!tab.sessionID) {
 			return JSON.stringify(null, null, 2);
 		}
-		return sessionManagementAPI.exportSession(tab.sessionID);
+		const session = await sessionManagementAPI.exportSession(tab.sessionID);
+		return JSON.stringify(session, null, 2);
 	}, []);
 
 	const tabBarItems = useMemo(

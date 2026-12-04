@@ -117,7 +117,7 @@ interface EditorAreaProps {
 	systemPrompt: AgentSystemPromptController;
 	showPendingToolControls: boolean;
 	canContinueWithoutDraft: boolean;
-	onRunPendingTools: (continueRun: boolean) => void;
+	onExecutePendingTurnTools: (continueTurn: boolean) => void;
 	sessionToolCalls: UIToolCall[];
 	sessionToolOutputs: UIToolOutput[];
 	onRunSessionToolCall: (call: UIToolCall) => void;
@@ -159,7 +159,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		systemPrompt,
 		showPendingToolControls,
 		canContinueWithoutDraft,
-		onRunPendingTools,
+		onExecutePendingTurnTools,
 		sessionToolCalls,
 		sessionToolOutputs,
 		onRunSessionToolCall,
@@ -1680,27 +1680,27 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 						<div className="flex shrink-0 flex-col items-end justify-end gap-2 p-1">
 							{showPendingToolControls ? (
 								<>
-									<HoverTip content="Run pending Session tools" placement="left">
+									<HoverTip content="Execute pending Session tools" placement="left">
 										<button
 											type="button"
 											className="btn btn-circle btn-neutral btn-sm shrink-0"
 											onClick={() => {
-												onRunPendingTools(false);
+												onExecutePendingTurnTools(false);
 											}}
-											aria-label="Run pending Session tools"
+											aria-label="Execute pending Session tools"
 										>
 											<FiPlay size={18} />
 										</button>
 									</HoverTip>
 
-									<HoverTip content="Run pending Session tools and continue the Run" placement="left">
+									<HoverTip content="Execute pending Session tools and continue the Turn" placement="left">
 										<button
 											type="button"
 											className="btn btn-circle btn-primary btn-sm shrink-0"
 											onClick={() => {
-												onRunPendingTools(true);
+												onExecutePendingTurnTools(true);
 											}}
-											aria-label="Run pending Session tools and continue"
+											aria-label="Execute pending Session tools and continue"
 										>
 											<FiFastForward size={18} />
 										</button>

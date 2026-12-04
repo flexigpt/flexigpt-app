@@ -1,22 +1,20 @@
-import type { SessionRun } from '@/spec/session';
-import { SessionRunState, SessionToolCallState, SessionWaitStatus } from '@/spec/session_base';
+import type { SessionTurn } from '@/spec/session';
+import { SessionToolCallState, SessionTurnState, SessionWaitStatus } from '@/spec/session_base';
 
 /**
- * A waiting Run is still active, but is not necessarily busy generating.
+ * A waiting Turn is still active, but is not necessarily busy generating.
  * Keep continuation eligibility in one place so rendering and submission
  * enforce the same rules.
  */
-export function getSessionRunComposerState(run: SessionRun | undefined, hasUnconsumedToolResults = false) {
+export function getSessionTurnComposerState(turn: SessionTurn | undefined, hasUnconsumedToolResults = false) {
 	const isActive = Boolean(
-		run &&
-		run.state !== SessionRunState.Completed &&
-		run.state !== SessionRunState.Failed &&
-		run.state !== SessionRunState.Cancelled
+		turn &&
+		turn.state !== SessionTurnState.Completed &&
+		turn.state !== SessionTurnState.Failed &&
+		turn.state !== SessionTurnState.Cancelled
 	);
-	const pendingWait = isActive
-		? run?.waitingRequests?.find(wait => wait.status === SessionWaitStatus.Pending)
-		: undefined;
-	const calls = isActive ? (run?.toolCalls ?? []) : [];
+	const pendingWait = isActive ? turn?.waits?.find(wait => wait.status === SessionWaitStatus.Pending) : undefined;
+	const calls = isActive ? (turn?.toolCalls ?? []) : [];
 	const pendingExecutableToolCallIDs = calls
 		.filter(
 			call =>
@@ -31,15 +29,15 @@ export function getSessionRunComposerState(run: SessionRun | undefined, hasUncon
 	const hasUnresolvedToolCalls = calls.some(
 		call => call.state !== SessionToolCallState.Resolved && call.state !== SessionToolCallState.Observed
 	);
-	const isWaitingForUser = run?.state === SessionRunState.Waiting && !pendingWait;
+	const isWaitingForUser = turn?.state === SessionTurnState.Waiting && !pendingWait;
 	const hasStagedContinuation = Boolean(
-		isActive && run && run.continuation.revision > (run.continuation.consumedRevision ?? 0)
+		isActive && turn && turn.continuation.revision > (turn.continuation.consumedRevision ?? 0)
 	);
 	const canStageContinuationInput = isWaitingForUser;
 	const canComposeContinuationInput = canStageContinuationInput && !hasUnresolvedToolCalls;
 	const canContinueWithoutDraft =
 		canComposeContinuationInput &&
-		(hasStagedContinuation || hasUnconsumedToolResults || run?.continuationRequested === true);
+		(hasStagedContinuation || hasUnconsumedToolResults || turn?.continuationRequested === true);
 
 	return {
 		isActive,

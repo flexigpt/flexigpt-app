@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import type { SessionOpaqueJSON, SessionWaitingRequest } from '@/spec/session_base';
+import type { SessionOpaqueJSON, SessionWait } from '@/spec/session_base';
 import { SessionWaitKind, SessionWaitResolution, SessionWaitStatus } from '@/spec/session_base';
 
 import { ModalActions } from '@/components/modal/modal_actions';
@@ -9,14 +9,14 @@ import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
 interface SessionWaitModalProps {
-	wait: SessionWaitingRequest | undefined;
+	wait: SessionWait | undefined;
 	isResolving: boolean;
 	error?: string;
 	onResolve: (resolution: SessionWaitResolution, input?: SessionOpaqueJSON) => Promise<void>;
 }
 
 interface ActiveSessionWaitModalProps extends Omit<SessionWaitModalProps, 'wait'> {
-	wait: SessionWaitingRequest;
+	wait: SessionWait;
 }
 
 function formatSummary(value: unknown): string {
@@ -87,7 +87,7 @@ function labelForResolution(value: SessionWaitResolution): string {
 		case SessionWaitResolution.Continue:
 			return 'Continue';
 		case SessionWaitResolution.Cancel:
-			return 'Cancel run';
+			return 'Cancel turn';
 		default:
 			return value;
 	}
@@ -136,7 +136,7 @@ function SessionWaitModalContent({ wait, isResolving, error, onResolve }: Active
 		<ModalDialog isOpen={true} isBusy={isResolving} onClose={() => undefined} blockCancel>
 			<div className="modal-box bg-base-200 max-h-[80vh] max-w-3xl overflow-hidden rounded-2xl p-0">
 				<div className="max-h-[80vh] overflow-y-auto p-6">
-					<ModalHeader title={`Run is waiting: ${wait.kind}`} closeDisabled={true} />
+					<ModalHeader title={`Turn is waiting: ${wait.kind}`} closeDisabled={true} />
 
 					<div className="space-y-4">
 						{wait.expiresAt ? (

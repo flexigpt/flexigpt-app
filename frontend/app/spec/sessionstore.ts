@@ -1,4 +1,4 @@
-import type { SessionRunOutcome, SessionTranscriptMessage } from '@/spec/session';
+import type { SessionConversationMessage, SessionListItem, SessionTurnListItem } from '@/spec/session';
 import type { SessionID, TurnID } from '@/spec/session_base';
 
 export interface SessionStoreConversationProjection {
@@ -7,57 +7,37 @@ export interface SessionStoreConversationProjection {
 	sessionRevision: number;
 	title?: string;
 	createdAt: string;
-	modifiedAt: string;
-	messages: SessionTranscriptMessage[];
+	updatedAt: string;
+	messages: SessionConversationMessage[];
+	associatedTurnIDs?: TurnID[];
 }
 
 export interface SessionStoreListSessionsRequest {
-	pageToken?: string;
 	pageSize?: number;
+	pageToken?: string;
 }
 
 export interface SessionStoreSearchSessionsRequest {
 	query: string;
-	pageToken?: string;
 	pageSize?: number;
+	pageToken?: string;
 }
 
-export interface SessionStoreSessionListItem {
-	id: SessionID;
-	revision: number;
-	title?: string;
-	createdAt: string;
-	modifiedAt: string;
-	runCount: number;
-}
+export type SessionStoreSessionListItem = SessionListItem;
 
 /**
- * Search rows are SessionStore-owned metadata projections. They intentionally
- * do not expose a separate Conversation domain identity.
+ * Store search uses the canonical BaseSession list projection. It does not
+ * expose a separate persisted Conversation aggregate.
  */
-export interface SessionSearchItem {
-	id: SessionID;
-	title: string;
-	modifiedAt?: string;
-}
-
 export interface SessionStoreSessionPage {
 	items: SessionStoreSessionListItem[];
 	nextPageToken?: string;
 }
 
-export interface SessionStoreListSessionRunsRequest {
+export interface SessionStoreListTurnsRequest {
 	sessionID: SessionID;
 	activeOnly?: boolean;
 	limit?: number;
 }
 
-export interface SessionStoreRunListItem {
-	id: TurnID;
-	revision: number;
-	state: string;
-	createdAt: string;
-	updatedAt: string;
-	pendingWaitCount: number;
-	outcome?: SessionRunOutcome;
-}
+export type SessionStoreTurnListItem = SessionTurnListItem;

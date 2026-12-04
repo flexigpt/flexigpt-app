@@ -1,7 +1,12 @@
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
 import type { Attachment, UIAttachment } from '@/spec/attachment';
 import type { UIToolOutput } from '@/spec/inference';
-import type { SessionActiveSkillOverride, SessionConfiguration, SessionInstructionOverride } from '@/spec/session';
+import type {
+	SessionActiveSkillOverride,
+	SessionAttachmentHandle,
+	SessionConfiguration,
+	SessionInstructionOverride,
+} from '@/spec/session';
 import type { SessionArtifactSelection } from '@/spec/session_base';
 import type { MCPAppModelContextUpdate, MCPConversationContext } from '@/spec/session_mcp';
 import type { SkillRef } from '@/spec/skill';
@@ -31,6 +36,12 @@ export interface EditorExternalMessage {
 	 */
 	sessionConfiguration?: SessionConfiguration;
 	attachments?: Attachment[];
+	/**
+	 * Immutable handles read from a durable BaseSession conversation message.
+	 * They are preserved by edit-and-resend command construction, not loaded
+	 * into Composer picker attachment state.
+	 */
+	attachmentHandles?: SessionAttachmentHandle[];
 	toolChoices?: ToolStoreChoice[];
 	toolSelectionIssues?: ToolSelectionIssue[];
 	mcpContext?: MCPConversationContext;
@@ -62,6 +73,11 @@ export interface EditorSubmitPayload {
 	sessionConfigurationBaseline?: SessionConfiguration;
 	attachedTools: UIToolStoreChoice[];
 	attachments: UIAttachment[];
+	/**
+	 * Existing immutable handles to preserve during edit-and-resend.
+	 * New picker attachments remain in `attachments`.
+	 */
+	existingAttachmentHandles?: SessionAttachmentHandle[];
 	toolOutputs: UIToolOutput[];
 	finalToolChoices: ToolStoreChoice[];
 	mcpContext?: MCPConversationContext;
@@ -81,7 +97,6 @@ export interface EditorSubmitPayload {
 	 * Session Skill Remove overrides before the request is sent.
 	 */
 	nonSessionSkillRefs?: SkillRef[];
-	skillSessionID?: string;
 	workspaceSelection?: WorkspaceConversationSelection;
 	workspacePlan?: WorkspaceRuntimePlan;
 	carryForwardToolResultIDs?: string[];

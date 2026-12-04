@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { SessionSearchItem, SessionStoreSessionListItem } from '@/spec/sessionstore';
+import type { SessionStoreSessionListItem } from '@/spec/sessionstore';
 
 import { cleanSearchQuery } from '@/lib/title_utils';
 
@@ -35,16 +35,12 @@ interface SearchCacheEntry {
 const searchCache = new Map<string, SearchCacheEntry>();
 
 interface UseConversationSearchArgs {
-	onSelectSession: (item: SessionSearchItem) => Promise<void>;
+	onSelectSession: (item: SessionStoreSessionListItem) => Promise<void>;
 	refreshKey: number;
 }
 
-function toSearchItem(value: SessionStoreSessionListItem): SessionSearchItem {
-	return {
-		id: value.id,
-		title: value.title || 'Conversation',
-		modifiedAt: value.modifiedAt ?? value.createdAt,
-	};
+function toSearchItem(value: SessionStoreSessionListItem): SessionStoreSessionListItem {
+	return value;
 }
 
 export function useConversationSearch({ onSelectSession, refreshKey }: UseConversationSearchArgs) {
@@ -56,14 +52,14 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 		searchedMessages: false,
 	});
 
-	const [recentSessions, setRecentSessions] = useState<SessionSearchItem[]>([]);
-	const [deleteTarget, setDeleteTarget] = useState<SessionSearchItem | null>(null);
+	const [recentSessions, setRecentSessions] = useState<SessionStoreSessionListItem[]>([]);
+	const [deleteTarget, setDeleteTarget] = useState<SessionStoreSessionListItem | null>(null);
 	const [deleteLoading, setDeleteLoading] = useState(false);
 
 	const debounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const recentsNextTokenRef = useRef<string | undefined>(undefined);
 	const recentsHasMoreRef = useRef(false);
-	const recentSessionsRef = useRef<SessionSearchItem[]>([]);
+	const recentSessionsRef = useRef<SessionStoreSessionListItem[]>([]);
 	const searchRequestSeqRef = useRef(0);
 	const searchStateRef = useRef(searchState);
 
@@ -107,7 +103,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 
 				if (activeQuery.length > 0 && activeQuery.length < 3) {
 					const filtered = nextRecentSessions.filter(session =>
-						session.title.toLowerCase().includes(activeQuery.toLowerCase())
+						(session.title || 'Conversation').toLowerCase().includes(activeQuery.toLowerCase())
 					);
 
 					return {
@@ -198,7 +194,9 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 				const nextToken = res.nextToken?.trim() || '';
 				const pageResults: SearchResult[] = res.sessions.map(searchSession => ({
 					searchSession,
-					matchType: searchSession.title.toLowerCase().includes(rawQuery.toLowerCase()) ? 'title' : 'message',
+					matchType: (searchSession.title || 'Conversation').toLowerCase().includes(rawQuery.toLowerCase())
+						? 'title'
+						: 'message',
 					snippet: '',
 				}));
 
@@ -250,7 +248,9 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 
 	const filterLocalResults = useCallback(
 		(query: string) => {
-			const filtered = recentSessions.filter(session => session.title.toLowerCase().includes(query.toLowerCase()));
+			const filtered = recentSessions.filter(session =>
+				(session.title || 'Conversation').toLowerCase().includes(query.toLowerCase())
+			);
 
 			setSearchState(prev => ({
 				...prev,
@@ -347,14 +347,14 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 	}, [performSearch, searchState.query]);
 
 	const pickSession = useCallback(
-		async (session: SessionSearchItem) => {
+		async (session: SessionStoreSessionListItem) => {
 			await onSelectSession(session);
 			setSearchState(prev => ({ ...prev, query: '', searchedMessages: false }));
 		},
 		[onSelectSession]
 	);
 
-	const askDeleteSession = useCallback((session: SessionSearchItem) => {
+	const askDeleteSession = useCallback((session: SessionStoreSessionListItem) => {
 		setDeleteTarget(session);
 	}, []);
 

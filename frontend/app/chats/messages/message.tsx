@@ -286,7 +286,7 @@ export const ChatMessage = memo(function ChatMessage({
 	const hasAppContext = (appContextUpdates?.length ?? 0) > 0;
 
 	const hasAttachmentsBar =
-		(message.attachments?.length ?? 0) > 0 ||
+		(message.attachmentHandles?.length ?? 0) > 0 ||
 		(toolChoices?.length ?? 0) > 0 ||
 		(toolSelectionIssues?.length ?? 0) > 0 ||
 		hasAppContext ||
@@ -454,7 +454,7 @@ export const ChatMessage = memo(function ChatMessage({
 							<div className="flex min-w-0 items-center justify-start overflow-x-hidden px-1 py-0">
 								<MessageAttachmentsBar
 									isUser={isUser}
-									attachments={message.attachments}
+									attachmentHandles={message.attachmentHandles}
 									toolChoices={toolChoices}
 									toolSelectionIssues={toolSelectionIssues}
 									onToolSelectionIssueDetails={handleToolSelectionIssueDetails}

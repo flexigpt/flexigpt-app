@@ -19,7 +19,7 @@ export function initConversation(title = 'New Conversation'): Conversation {
 		id: getUUIDv7(),
 		title: generateTitle(title).title,
 		createdAt: new Date().toISOString(),
-		modifiedAt: new Date().toISOString(),
+		updatedAt: new Date().toISOString(),
 		messages: [],
 	};
 }
