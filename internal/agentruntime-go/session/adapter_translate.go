@@ -396,9 +396,9 @@ func v2SessionFromBase(value basesession.Session) (Session, error) {
 	if err != nil {
 		return Session{}, err
 	}
-	runIDs := make([]basesession.TurnID, len(value.Turns))
+	turnIDs := make([]basesession.TurnID, len(value.Turns))
 	for i := range value.Turns {
-		runIDs[i] = value.Turns[i].ID
+		turnIDs[i] = value.Turns[i].ID
 	}
 	return Session{
 		ID:            value.ID,
@@ -408,7 +408,7 @@ func v2SessionFromBase(value basesession.Session) (Session, error) {
 		UpdatedAt:     value.UpdatedAt,
 		Configuration: cfg,
 		Transcript:    v2TranscriptMessagesFromBase(value.Conversation.Messages),
-		TurnIDs:       runIDs,
+		TurnIDs:       turnIDs,
 		EventSequence: value.EventSequence,
 	}, nil
 }
