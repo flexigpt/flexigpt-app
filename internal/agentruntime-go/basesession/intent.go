@@ -371,7 +371,17 @@ type OperationPreparation struct {
 	Resolution      OperationResolutionSummary `json:"resolution"`
 	EffectiveSkills []ArtifactReference        `json:"effectiveSkills,omitempty"`
 	ActiveSkills    []ArtifactReference        `json:"activeSkills,omitempty"`
-	Private         any                        `json:"-"`
+
+	// Durable provider facts are immutable operation history. They contain
+	// no credential value, provider client, callback, or private Skill
+	// session. Setup rehydrates private resources only when recovery needs it.
+	RuntimeConfiguration  jsonutil.CanonicalValue   `json:"runtimeConfiguration,omitempty"`
+	ProviderInputs        []jsonutil.CanonicalValue `json:"providerInputs,omitempty"`
+	CurrentProviderInputs []jsonutil.CanonicalValue `json:"currentProviderInputs,omitempty"`
+	ProviderToolChoices   []jsonutil.CanonicalValue `json:"providerToolChoices,omitempty"`
+	ProviderToolProposals []ToolCallProposal        `json:"providerToolProposals,omitempty"`
+
+	Private any `json:"-"`
 }
 
 type AppRoute struct {

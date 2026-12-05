@@ -337,21 +337,15 @@ func completedOperationTarget(
 				"completed tool target is unavailable",
 			)
 		}
-		target.Name = item.Input.Tool.Call.Name
-	case WorkItemTypeService:
-		if item.Input.Service == nil {
+		target.Name = item.Input.Tool.Proposal.Name
+
+	case WorkItemTypeService, WorkItemTypeActivity:
+		if item.Input.External == nil {
 			return WorkflowOperationTargetFacts{}, errors.New(
-				"completed service target is unavailable",
+				"completed external target is unavailable",
 			)
 		}
-		target.Name = item.Input.Service.ServiceID
-	case WorkItemTypeActivity:
-		if item.Input.Activity == nil {
-			return WorkflowOperationTargetFacts{}, errors.New(
-				"completed activity target is unavailable",
-			)
-		}
-		target.Name = item.Input.Activity.ActivityID
+		target.Name = item.Input.External.ID
 	case WorkItemTypeChildCall:
 		if item.Input.ChildCall == nil {
 			return WorkflowOperationTargetFacts{}, errors.New(
@@ -373,17 +367,12 @@ func compensationInput(item WorkItem) (jsonutil.CanonicalValue, error) {
 		if item.Input.Tool == nil {
 			return nil, errors.New("compensation tool input is unavailable")
 		}
-		return item.Input.Tool.Call.Arguments.Clone(), nil
-	case WorkItemTypeService:
-		if item.Input.Service == nil {
-			return nil, errors.New("compensation service input is unavailable")
+		return item.Input.Tool.Proposal.Arguments.Clone(), nil
+	case WorkItemTypeService, WorkItemTypeActivity:
+		if item.Input.External == nil {
+			return nil, errors.New("compensation external input is unavailable")
 		}
-		return item.Input.Service.Input.Clone(), nil
-	case WorkItemTypeActivity:
-		if item.Input.Activity == nil {
-			return nil, errors.New("compensation activity input is unavailable")
-		}
-		return item.Input.Activity.Input.Clone(), nil
+		return item.Input.External.Input.Clone(), nil
 	case WorkItemTypeChildCall:
 		if item.Input.ChildCall == nil {
 			return nil, errors.New(

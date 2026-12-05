@@ -228,7 +228,7 @@ func (p *BasePersistence) HandleCheckpoint(
 		return err
 	}
 	if found && current.Kind == sessionDocumentKindDeleted {
-		return nil
+		return ErrSessionRetired
 	}
 
 	var previous *basesession.Session

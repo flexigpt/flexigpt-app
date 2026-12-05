@@ -197,6 +197,7 @@ func (r *Runtime) dispatchModel(ctx context.Context, work runtimeWork) {
 		Current:        cloneConversationMessage(operation.Current),
 		SkillSessionID: turn.SkillState.ID,
 		Preparation:    cloneOperationPreparation(prepared),
+		Replay:         cloneOperationPreparation(operation.Preparation),
 	}
 	r.touchTurnLocked(sessionValue, turn)
 

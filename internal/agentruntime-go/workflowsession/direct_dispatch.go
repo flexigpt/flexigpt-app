@@ -17,23 +17,15 @@ const (
 // ToolDispatchPlan is retained only for captured direct-domain Tool binding
 // facts, such as MCP discovery. It is not a model provider dispatch plan.
 type ToolDispatchPlan struct {
-	Call                  ToolCall                `json:"call"`
-	ProviderManaged       bool                    `json:"providerManaged,omitempty"`
-	ProviderConfiguration jsonutil.CanonicalValue `json:"providerConfiguration,omitempty"`
-	Choice                jsonutil.CanonicalValue `json:"choice,omitempty"`
+	Proposal              basesession.ToolCallProposal `json:"proposal"`
+	ProviderManaged       bool                         `json:"providerManaged,omitempty"`
+	ProviderConfiguration jsonutil.CanonicalValue      `json:"providerConfiguration,omitempty"`
+	Choice                jsonutil.CanonicalValue      `json:"choice,omitempty"`
 }
 
-type ServiceDispatchPlan struct {
-	ID             string                  `json:"id"`
-	BindingVersion string                  `json:"bindingVersion"`
-	Input          jsonutil.CanonicalValue `json:"input"`
-	Context        jsonutil.CanonicalValue `json:"context,omitempty"`
-	Ports          []PortPlan              `json:"ports,omitempty"`
-	PortInputs     []PortInput             `json:"portInputs,omitempty"`
-	Effect         EffectContract          `json:"effect"`
-}
-
-type ActivityDispatchPlan struct {
+// ExternalDispatchPlan is common semantic evidence for registered Service and
+// Activity dispatch. WorkItem.Type identifies which registry owns it.
+type ExternalDispatchPlan struct {
 	ID             string                  `json:"id"`
 	BindingVersion string                  `json:"bindingVersion"`
 	Input          jsonutil.CanonicalValue `json:"input"`
@@ -44,10 +36,10 @@ type ActivityDispatchPlan struct {
 }
 
 func (p ToolDispatchPlan) Validate() error {
-	if err := p.Call.Validate(); err != nil {
+	if err := p.Proposal.Validate(); err != nil {
 		return err
 	}
-	provider := p.Call.Binding.Kind == basesession.ToolBindingKindProvider
+	provider := p.Proposal.Binding.Kind == basesession.ToolBindingKindProvider
 	if provider != p.ProviderManaged {
 		return errors.New("tool dispatch plan provider ownership differs from its binding")
 	}
@@ -60,13 +52,7 @@ func (p ToolDispatchPlan) Validate() error {
 	return nil
 }
 
-func (p ServiceDispatchPlan) Validate() error {
-	return validateDirectDispatchPlan(
-		p.ID, p.BindingVersion, p.Input, p.Context, p.Ports, p.PortInputs, p.Effect,
-	)
-}
-
-func (p ActivityDispatchPlan) Validate() error {
+func (p ExternalDispatchPlan) Validate() error {
 	return validateDirectDispatchPlan(
 		p.ID, p.BindingVersion, p.Input, p.Context, p.Ports, p.PortInputs, p.Effect,
 	)

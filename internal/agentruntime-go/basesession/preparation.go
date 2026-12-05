@@ -8,16 +8,6 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
-type ModelOperationPreparationRequest struct {
-	SessionID            SessionID
-	TurnID               TurnID
-	OperationID          ModelOperationID
-	Defaults             SessionConfiguration
-	History              []ConversationMessage
-	Current              ConversationMessage
-	ContinuationRevision Revision
-}
-
 func RequirePreparedOperation(value OperationPreparation) error {
 	if value.State != PreparationStatePrepared || value.Private == nil {
 		return fmt.Errorf("prepared operation %q is unavailable", value.Fingerprint)
@@ -193,15 +183,16 @@ func (r *Runtime) prepareModelOperationForDispatch(
 	}
 	if operation.Preparation.State == PreparationStatePrepared {
 		prepared := cloneOperationPreparation(operation.Preparation)
-		r.mu.RUnlock()
-		if prepared.Private == nil {
-			return OperationPreparation{}, &OperationPreparationFailureError{
-				Code:    "prepared_operation_unavailable",
-				Message: "the operation must be prepared again after recovery",
-				Summary: prepared.Resolution,
-			}
+		if prepared.Private != nil {
+			r.mu.RUnlock()
+			return prepared, nil
 		}
-		return prepared, nil
+	}
+
+	var replay *OperationPreparation
+	if operation.Preparation.State == PreparationStatePrepared {
+		value := cloneOperationPreparation(operation.Preparation)
+		replay = &value
 	}
 
 	request := ModelOperationPreparationRequest{
@@ -212,6 +203,7 @@ func (r *Runtime) prepareModelOperationForDispatch(
 		History:              cloneConversationMessages(operation.History),
 		Current:              cloneConversationMessage(operation.Current),
 		ContinuationRevision: operation.ContinuationRevision,
+		Replay:               replay,
 	}
 	r.mu.RUnlock()
 
@@ -324,12 +316,25 @@ func (r *Runtime) recordPreparationFailure(
 
 func cloneOperationPreparation(value OperationPreparation) OperationPreparation {
 	return OperationPreparation{
-		State:           value.State,
-		Fingerprint:     value.Fingerprint,
-		PreparedAt:      value.PreparedAt,
-		Resolution:      jsonutil.CloneJSONInValue(value.Resolution),
-		EffectiveSkills: jsonutil.CloneJSONInValue(value.EffectiveSkills),
-		ActiveSkills:    jsonutil.CloneJSONInValue(value.ActiveSkills),
-		Private:         value.Private,
+		State:                value.State,
+		Fingerprint:          value.Fingerprint,
+		PreparedAt:           value.PreparedAt,
+		Resolution:           jsonutil.CloneJSONInValue(value.Resolution),
+		EffectiveSkills:      jsonutil.CloneJSONInValue(value.EffectiveSkills),
+		ActiveSkills:         jsonutil.CloneJSONInValue(value.ActiveSkills),
+		RuntimeConfiguration: value.RuntimeConfiguration.Clone(),
+		ProviderInputs: jsonutil.CloneJSONInValue(
+			value.ProviderInputs,
+		),
+		CurrentProviderInputs: jsonutil.CloneJSONInValue(
+			value.CurrentProviderInputs,
+		),
+		ProviderToolChoices: jsonutil.CloneJSONInValue(
+			value.ProviderToolChoices,
+		),
+		ProviderToolProposals: jsonutil.CloneJSONInValue(
+			value.ProviderToolProposals,
+		),
+		Private: value.Private,
 	}
 }

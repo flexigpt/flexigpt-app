@@ -114,7 +114,7 @@ func (w *WorkflowSessionWrapper) StartWorkflow(
 			SessionID:   command.SessionID,
 			ExecutionID: command.ExecutionID,
 			Workflow:    command.Workflow,
-			Input:       command.Input.Clone(),
+			Input:       command.Input,
 		},
 	)
 }

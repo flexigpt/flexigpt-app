@@ -5,7 +5,6 @@ import (
 	"errors"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
-	inferenceRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/inference"
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
 	skillRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/skill"
@@ -46,16 +45,8 @@ func registerApplicationWorkflowBindings(
 
 type WorkflowSessionParams struct {
 	Artifacts        artifact.API
-	Providers        *inferenceRuntime.ProviderSetAPI
-	Models           *modelruntime.SourceResolver
-	Agents           *agentAPI.Service
-	Workspaces       *workspaceAPI.Service
-	Texts            *textAPI.Service
 	Tools            *toolAPI.Service
 	ToolCaller       toolruntime.GoToolCaller
-	SkillResolver    *skillruntime.Resolver
-	SkillRuntime     *skillRuntime.Service
-	MCPRuntime       *mcpConnection.MCPRuntimeManager
 	MCPBridge        *invocation.ToolBridge
 	Events           workflowsessionRuntime.EventPublisher
 	WorkflowBindings *workflowruntime.BindingRegistry
@@ -96,11 +87,11 @@ func newWorkflowSessionAdmission(
 	if err != nil {
 		return nil, nil, err
 	}
-	toolInspector, err := toolruntime.NewV3Executor(tools, toolCaller)
+	toolInspector, err := toolruntime.NewWorkflowToolPreparer(tools)
 	if err != nil {
 		return nil, nil, err
 	}
-	skillExecutor, err := skillruntime.NewV3Executor(skillResolver, skillService)
+	instructionRenderer, err := skillruntime.NewInstructionRenderer(skillResolver, skillService)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -114,7 +105,7 @@ func newWorkflowSessionAdmission(
 		artifacts,
 		workspaces,
 		texts,
-		workflowruntime.WithInstructionSkillRenderer(skillExecutor),
+		workflowruntime.WithInstructionSkillRenderer(instructionRenderer),
 		workflowruntime.WithMCPContributionPreparer(mcpPreparer),
 	)
 	if err != nil {
@@ -151,13 +142,10 @@ func InitComposedWorkflowSessionRuntime(
 
 	baseBinder, err := workflowsessionruntime.New(
 		workflowsessionruntime.Dependencies{
-			Artifacts:     params.Artifacts,
-			Tools:         params.Tools,
-			ToolCaller:    params.ToolCaller,
-			SkillResolver: params.SkillResolver,
-			SkillRuntime:  params.SkillRuntime,
-			MCPRuntime:    params.MCPRuntime,
-			MCPBridge:     params.MCPBridge,
+			Artifacts:  params.Artifacts,
+			Tools:      params.Tools,
+			ToolCaller: params.ToolCaller,
+			MCPBridge:  params.MCPBridge,
 		},
 	)
 	if err != nil {

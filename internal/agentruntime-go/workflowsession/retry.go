@@ -39,7 +39,7 @@ func (r *Runtime) prepareRetryLocked(
 		if item.Type != WorkItemTypeTool ||
 			item.Output == nil ||
 			item.Output.Tool == nil ||
-			item.Output.Tool.Kind == basesession.ToolOutputKindSuccess {
+			item.Output.Tool.Kind == basesession.ToolResultKindSuccess {
 			return false
 		}
 	default:

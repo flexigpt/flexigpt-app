@@ -225,11 +225,6 @@ func NewAdmission(
 	var invocations WorkflowInvocationTargetAdapter
 	if len(invocationAdapters) == 1 {
 		invocations = invocationAdapters[0]
-		if adapter, ok := invocations.(*ModelAgentInvocationAdapter); ok && adapter != nil {
-			if preparer, ok := mcpTools.(contributionruntime.MCPContributionPreparer); ok && preparer != nil {
-				adapter.setDefaultMCPPreparer(preparer)
-			}
-		}
 	}
 	return &Admission{
 		workflows:   workflows,
@@ -512,6 +507,7 @@ func (a *Admission) admitRoot(
 	if err != nil {
 		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
 	}
+	a.setDefaultMCPContributionPreparer()
 
 	return a.admitPlanned(
 		ctx,
@@ -1131,4 +1127,16 @@ func (a *Admission) pinArtifact(
 	ref artifactModel.ArtifactRef,
 ) (basesession.ArtifactPin, error) {
 	return contributionruntime.PinArtifactRef(ctx, a.artifacts, ref)
+}
+
+func (a *Admission) setDefaultMCPContributionPreparer() {
+	adapter, found := a.invocations.(*ModelAgentInvocationAdapter)
+	if !found || adapter == nil {
+		return
+	}
+	preparer, found := a.mcpTools.(contributionruntime.MCPContributionPreparer)
+	if !found || preparer == nil {
+		return
+	}
+	adapter.setDefaultMCPPreparer(preparer)
 }

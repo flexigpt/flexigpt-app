@@ -267,9 +267,6 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 		return workflowLLMInvocation{}, err
 	}
 	template = captured
-
-	context := make([]string, 0)
-
 	defaults := basesession.InvocationDefaults{}
 	if template.Defaults != nil {
 		overrides := jsonutil.CloneJSONInValue(*template.Defaults)
@@ -303,100 +300,33 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 
 	prepared := target.Invocation
 	if value, found := template.PreparedTargets[targetName]; found {
-		copyValue := value
-		prepared = &copyValue
+		prepared = &value
 	}
+	context := make([]string, 0)
 	if prepared != nil {
-		if err := prepared.Validate(); err != nil {
+		if err := applyPreparedWorkflowInvocation(
+			&defaults,
+			target,
+			*prepared,
+		); err != nil {
 			return workflowLLMInvocation{}, err
 		}
-
-		if prepared.Model != nil {
-			selection := prepared.Model.Selection()
-			defaults.Model = &selection
-		}
-		if prepared.Agent != nil {
-			selection := prepared.Agent.Selection()
-			defaults.Agent = &selection
-		}
-		if prepared.Workspace != nil {
-			selection := prepared.Workspace.Selection()
-			defaults.Workspace = &selection
-		} else {
-			defaults.Workspace = nil
-		}
-		defaults.InstructionArtifacts = nil
-		defaults.Skills = nil
-		defaults.ActiveSkills = nil
-		defaults.MCP = nil
-		if len(prepared.Tools) != 0 {
-			defaults.ToolSelections = make([]basesession.ToolSelection, 0, len(prepared.Tools))
-			for _, tool := range prepared.Tools {
-				defaults.ToolSelections = append(defaults.ToolSelections, basesession.ToolSelection{
-					Artifact:      tool.Artifact.Selection(),
-					UserArguments: tool.UserArguments.Clone(),
-					AutoExecute:   jsonutil.CloneJSONInValue(tool.AutoExecute),
-				})
+		for _, value := range prepared.WorkspaceContext {
+			if value != "" {
+				context = append(context, value)
 			}
-		} else {
-			defaults.ToolSelections = nil
-		}
-		for _, text := range prepared.Texts {
-			if !text.Included ||
-				text.Insert != TextDispatchInsertInstructions {
-				continue
-			}
-			defaults.SystemInstructions = append(defaults.SystemInstructions,
-				basesession.Instruction{
-					ID:      "workflow-prepared-text:" + text.Artifact.ArtifactID,
-					Label:   text.Label,
-					Content: text.Content,
-					Owner:   text.Owner,
-				},
-			)
-		}
-		if prepared.WorkspacePrompt != nil &&
-			prepared.WorkspacePrompt.Instructions != "" {
-			defaults.SystemInstructions = append(defaults.SystemInstructions,
-				basesession.Instruction{
-					ID:      "workflow-workspace:" + prepared.Workspace.ArtifactID,
-					Content: prepared.WorkspacePrompt.Instructions,
-					Owner:   basesession.ConfigurationOwnerWorkspace,
-				},
-			)
 		}
 	} else if target.Artifact == nil {
 		return workflowLLMInvocation{}, errors.New(
 			"workflow model or agent target has no source-backed artifact pin",
 		)
-	}
-
-	if prepared == nil && target.Artifact != nil {
+	} else {
 		selection := target.Artifact.Selection()
 		switch target.Kind {
 		case WorkflowTargetModel:
 			defaults.Model = &selection
 		case WorkflowTargetAgent:
 			defaults.Agent = &selection
-		default:
-			return workflowLLMInvocation{}, errors.New(
-				"workflow target is not model or agent",
-			)
-		}
-	}
-	if prepared != nil {
-		for _, value := range prepared.WorkspaceContext {
-			if value != "" {
-				context = append(context, value)
-			}
-		}
-
-		selected := target.Artifact.Selection()
-		switch target.Kind {
-		case WorkflowTargetModel:
-			defaults.Model = &selected
-		case WorkflowTargetAgent:
-			defaults.Agent = &selected
 		default:
 			return workflowLLMInvocation{}, errors.New(
 				"workflow target is not model or agent",
@@ -433,11 +363,9 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 			Kind:       ActivityKindMessage,
 			Visibility: ActivityVisibilityAudit,
 			Message: &MessageActivity{
-				Role: message.Role,
-				Text: text,
-				Attachments: jsonutil.CloneJSONInValue(
-					message.Attachments,
-				),
+				Role:        message.Role,
+				Text:        text,
+				Attachments: message.Attachments,
 			},
 		})
 		activityIDs = append(activityIDs, activityID)
@@ -447,10 +375,120 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 		Activities:         activities,
 		Defaults:           defaults,
 		InputActivityID:    activityIDs[len(activityIDs)-1],
-		HistoryActivityIDs: append([]ActivityID(nil), activityIDs[:len(activityIDs)-1]...),
+		HistoryActivityIDs: activityIDs[:len(activityIDs)-1],
 		Context:            context,
-		PreparedInvocation: prepared,
 	}, nil
+}
+
+// applyPreparedWorkflowInvocation transfers captured source contribution
+// facts into the BaseSession-owned configuration model. It intentionally does
+// not retain Agent or Workspace selections: Base setup must not rebuild those
+// mutable source graphs after Workflow admission.
+func applyPreparedWorkflowInvocation(
+	defaults *basesession.InvocationDefaults,
+	target WorkflowTarget,
+	prepared PreparedContributionPlan,
+) error {
+	if defaults == nil || prepared.Model == nil {
+		return errors.New("workflow invocation has no prepared model")
+	}
+	if err := prepared.Validate(); err != nil {
+		return err
+	}
+
+	switch target.Kind {
+	case WorkflowTargetModel:
+		if target.Artifact == nil || *target.Artifact != *prepared.Model {
+			return errors.New("prepared model differs from workflow target")
+		}
+	case WorkflowTargetAgent:
+		if target.Artifact == nil ||
+			prepared.Agent == nil ||
+			*target.Artifact != *prepared.Agent {
+			return errors.New("prepared agent differs from workflow target")
+		}
+	default:
+		return errors.New("prepared workflow invocation has another target kind")
+	}
+
+	model := prepared.Model.Selection()
+	defaults.Model = &model
+	defaults.Agent = nil
+	defaults.Workspace = nil
+	defaults.WorkspaceOverrides = basesession.WorkspaceSelectionOverrides{}
+	defaults.InstructionArtifacts = nil
+
+	if prepared.IncludeModelSystemPrompt != nil &&
+		!*prepared.IncludeModelSystemPrompt {
+		defaults.ModelOverrides = basesession.MergeModelDefaultsOverride(
+			defaults.ModelOverrides,
+			basesession.ModelDefaultsOverride{
+				Clear: []basesession.ModelDefaultField{
+					basesession.ModelDefaultFieldSystemPrompt,
+				},
+			},
+		)
+	}
+
+	for _, text := range prepared.Texts {
+		if !text.Included ||
+			text.Insert != TextDispatchInsertInstructions ||
+			text.Content == "" {
+			continue
+		}
+		defaults.SystemInstructions = append(
+			defaults.SystemInstructions,
+			basesession.Instruction{
+				ID:      "workflow-text:" + text.Artifact.RootID + ":" + text.Artifact.ArtifactID,
+				Label:   text.Label,
+				Content: text.Content,
+				Owner:   text.Owner,
+			},
+		)
+	}
+	for _, skill := range prepared.Skills {
+		selection := skill.Artifact.Selection()
+		if skill.Instructions && skill.InstructionContent != "" {
+			defaults.SystemInstructions = append(
+				defaults.SystemInstructions,
+				basesession.Instruction{
+					ID:      "workflow-skill:" + skill.Artifact.RootID + ":" + skill.Artifact.ArtifactID,
+					Content: skill.InstructionContent,
+					Owner:   skill.Owner,
+				},
+			)
+			continue
+		}
+		if skill.Enabled {
+			defaults.Skills = append(defaults.Skills, selection)
+		}
+		if skill.Active {
+			defaults.ActiveSkills = append(defaults.ActiveSkills, selection)
+		}
+	}
+	for _, tool := range prepared.Tools {
+		defaults.ToolSelections = append(
+			defaults.ToolSelections,
+			basesession.ToolSelection{
+				Artifact:      tool.Artifact.Selection(),
+				UserArguments: tool.UserArguments,
+				AutoExecute:   tool.AutoExecute,
+			},
+		)
+	}
+	for _, mcp := range prepared.MCP {
+		defaults.MCP = append(defaults.MCP, basesession.MCPServerSelection{
+			Server:                    mcp.Server.Selection(),
+			IncludeServerInstructions: mcp.IncludeServerInstructions,
+			ToolExposure:              mcp.ToolExposure,
+			SelectedTools:             mcp.Tools,
+			Resources:                 mcp.Resources,
+			ResourceTemplates:         mcp.ResourceTemplates,
+			Prompts:                   mcp.Prompts,
+		})
+	}
+	defaults.SystemInstructions = append(defaults.SystemInstructions, prepared.WorkspaceInstructions...)
+	return nil
 }
 
 func workflowInvocationOverridesTarget(

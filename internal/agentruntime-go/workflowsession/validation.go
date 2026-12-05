@@ -922,8 +922,7 @@ func (p WorkItemPayload) Validate(kind WorkItemType) error {
 	}{
 		{WorkItemTypeBaseTurn, p.BaseTurn != nil},
 		{WorkItemTypeTool, p.Tool != nil},
-		{WorkItemTypeService, p.Service != nil},
-		{WorkItemTypeActivity, p.Activity != nil},
+		{"", p.External != nil},
 		{WorkItemTypeChildCall, p.ChildCall != nil},
 		{WorkItemTypeTransform, p.Transform != nil},
 		{WorkItemTypeCondition, p.Condition != nil},
@@ -940,7 +939,7 @@ func (p WorkItemPayload) Validate(kind WorkItemType) error {
 	for _, value := range values {
 		if value.present {
 			count++
-			if value.kind != kind {
+			if value.kind != "" && value.kind != kind {
 				return fmt.Errorf("work item type %q has payload %q", kind, value.kind)
 			}
 		}
@@ -956,7 +955,7 @@ func (p WorkItemPayload) Validate(kind WorkItemType) error {
 		return p.BaseTurn.Validate()
 
 	case WorkItemTypeTool:
-		if err := p.Tool.Call.Validate(); err != nil {
+		if err := p.Tool.Proposal.Validate(); err != nil {
 			return err
 		}
 		if p.Tool.Target != nil && p.Tool.MCP != nil {
@@ -974,19 +973,13 @@ func (p WorkItemPayload) Validate(kind WorkItemType) error {
 				return err
 			}
 		}
-	case WorkItemTypeService:
-		if p.Service.ServiceID == "" ||
-			p.Service.BindingVersion == "" ||
-			!p.Service.Input.Valid() ||
-			!p.Service.Context.Valid() {
-			return errors.New("invalid service work item")
-		}
-	case WorkItemTypeActivity:
-		if p.Activity.ActivityID == "" ||
-			p.Activity.BindingVersion == "" ||
-			!p.Activity.Input.Valid() ||
-			!p.Activity.Context.Valid() {
-			return errors.New("invalid activity work item")
+	case WorkItemTypeService, WorkItemTypeActivity:
+		if p.External == nil ||
+			p.External.ID == "" ||
+			p.External.BindingVersion == "" ||
+			!p.External.Input.Valid() ||
+			!p.External.Context.Valid() {
+			return errors.New("invalid external work item")
 		}
 	case WorkItemTypeChildCall:
 		if err := p.ChildCall.Validate(); err != nil {
@@ -1178,90 +1171,6 @@ func (w ChildCallWork) Validate() error {
 	return w.Completion.Validate()
 }
 
-func (c ToolCall) Validate() error {
-	if c.ID == "" || c.Name == "" || !c.Arguments.Valid() {
-		return errors.New("invalid tool call")
-	}
-	return c.Binding.Validate()
-}
-
-func (b ToolBinding) Validate() error {
-	count := 0
-	if b.Go != nil {
-		count++
-	}
-	if b.MCP != nil {
-		count++
-	}
-	if b.Skill != nil {
-		count++
-	}
-	if b.Provider != nil {
-		count++
-	}
-	if b.Unresolved != nil {
-		count++
-	}
-	if count != 1 {
-		return errors.New("tool binding must have exactly one typed binding")
-	}
-	switch b.Kind {
-	case basesession.ToolBindingKindGo:
-		if b.Go == nil ||
-			strings.TrimSpace(b.Go.Function) == "" ||
-			b.Go.TimeoutMS < 0 {
-			return errors.New("go tool binding is missing")
-		}
-		return validatePin(b.Go.Target)
-
-	case basesession.ToolBindingKindMCP:
-		if b.MCP == nil ||
-			strings.TrimSpace(b.MCP.ServerID) == "" ||
-			strings.TrimSpace(b.MCP.ProviderToolName) == "" ||
-			strings.TrimSpace(b.MCP.ChoiceID) == "" ||
-			strings.TrimSpace(b.MCP.ToolName) == "" ||
-			strings.TrimSpace(b.MCP.ToolDigest) == "" {
-			return errors.New("invalid mcp tool binding")
-		}
-		if b.MCP.ServerArtifact != nil {
-			if err := validatePin(*b.MCP.ServerArtifact); err != nil {
-				return err
-			}
-		}
-		switch b.MCP.ApprovalRule {
-		case mcpApprovalRuleAllow, mcpApprovalRuleAsk, mcpApprovalRuleDeny:
-		default:
-			return errors.New("invalid mcp tool approval rule")
-		}
-		switch b.MCP.ExecutionMode {
-		case mcpExecutionModeAuto, mcpExecutionModeManual:
-		default:
-			return errors.New("invalid mcp tool execution mode")
-		}
-
-	case basesession.ToolBindingKindSkill:
-		if b.Skill == nil || b.Skill.Name == "" {
-			return errors.New("invalid skill tool binding")
-		}
-	case basesession.ToolBindingKindProvider:
-		if b.Provider == nil || b.Provider.Name == "" {
-			return errors.New("invalid provider tool binding")
-		}
-		if b.Provider.Artifact != nil {
-			if err := validatePin(*b.Provider.Artifact); err != nil {
-				return err
-			}
-		}
-	case basesession.ToolBindingKindUnresolved:
-		if b.Unresolved == nil || b.Unresolved.Reason == "" {
-			return errors.New("invalid unresolved tool binding")
-		}
-	default:
-		return fmt.Errorf("unsupported tool binding kind %q", b.Kind)
-	}
-	return nil
-}
-
 func (b SemanticBinding) Validate() error {
 	if b.Version == "" || b.TargetFingerprint == "" || b.BoundAt.IsZero() {
 		return errors.New("semantic binding is incomplete")
@@ -1271,21 +1180,10 @@ func (b SemanticBinding) Validate() error {
 			return err
 		}
 	}
-	plans := 0
-	if b.Service != nil {
-		plans++
-		if err := b.Service.Validate(); err != nil {
+	if b.External != nil {
+		if err := b.External.Validate(); err != nil {
 			return err
 		}
-	}
-	if b.Activity != nil {
-		plans++
-		if err := b.Activity.Validate(); err != nil {
-			return err
-		}
-	}
-	if plans > 1 {
-		return errors.New("semantic binding has more than one direct dispatch plan")
 	}
 	return nil
 }
@@ -1301,13 +1199,19 @@ func (o WorkItemOutput) Validate(kind WorkItemType) error {
 		return errors.New("tool work item output is missing")
 	}
 	if o.Tool != nil {
-		if err := o.Tool.Validate(); err != nil {
-			return err
+		if !o.Tool.HasResult {
+			return errors.New("tool work item output has no result")
+		}
+		if !o.Tool.Structured.Valid() {
+			return errors.New(
+				"tool work item structured result is invalid",
+			)
 		}
 	}
 	if kind == WorkItemTypeEmit && o.Emit == nil {
 		return errors.New("emit work item output is missing")
 	}
+
 	if kind == WorkItemTypeTargetResolver && o.TargetResolver == nil {
 		return errors.New("target resolver work item output is missing")
 	}
@@ -1335,23 +1239,6 @@ func (o WorkItemOutput) Validate(kind WorkItemType) error {
 	}
 	if o.BaseTurn != nil {
 		return o.BaseTurn.Validate()
-	}
-	return nil
-}
-
-func (o ToolOutput) Validate() error {
-	switch o.Kind {
-	case basesession.ToolOutputKindSuccess, basesession.ToolOutputKindError, basesession.ToolOutputKindSkipped:
-	default:
-		return errors.New("tool output kind is invalid")
-	}
-	if !o.Structured.Valid() {
-		return errors.New("tool output structured result is invalid")
-	}
-	if o.SkillState != nil {
-		if err := o.SkillState.Validate(); err != nil {
-			return err
-		}
 	}
 	return nil
 }

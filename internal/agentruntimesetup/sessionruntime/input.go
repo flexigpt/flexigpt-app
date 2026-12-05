@@ -595,42 +595,6 @@ func toolResultContentsText(
 	return strings.Join(parts, "\n\n")
 }
 
-func cloneInputUnions(
-	values []inferenceSpec.InputUnion,
-) []inferenceSpec.InputUnion {
-	output := make([]inferenceSpec.InputUnion, len(values))
-	for index := range values {
-		output[index] = cloneInputUnion(values[index])
-	}
-	return output
-}
-
-func cloneInputUnion(
-	value inferenceSpec.InputUnion,
-) inferenceSpec.InputUnion {
-	output := value
-
-	if value.InputMessage != nil {
-		message := *value.InputMessage
-		message.Contents = append(
-			[]inferenceSpec.InputOutputContentItemUnion(nil),
-			value.InputMessage.Contents...,
-		)
-		output.InputMessage = &message
-	}
-
-	if value.OutputMessage != nil {
-		message := *value.OutputMessage
-		message.Contents = append(
-			[]inferenceSpec.InputOutputContentItemUnion(nil),
-			value.OutputMessage.Contents...,
-		)
-		output.OutputMessage = &message
-	}
-
-	return output
-}
-
 func marshalInputUnions(
 	values []inferenceSpec.InputUnion,
 ) ([]jsonutil.CanonicalValue, error) {
@@ -654,6 +618,50 @@ func marshalInputUnions(
 			index,
 			err,
 		)
+	}
+	return output, nil
+}
+
+func marshalToolChoices(
+	values []inferenceSpec.ToolChoice,
+) ([]jsonutil.CanonicalValue, error) {
+	output := make([]jsonutil.CanonicalValue, 0, len(values))
+	for index := range values {
+		raw, err := jsonutil.EncodeToJSONRaw(values[index])
+		if err != nil {
+			return nil, fmt.Errorf(
+				"encode provider tool choice %d: %w",
+				index,
+				err,
+			)
+		}
+		value, err := jsonutil.CanonicalValueFrom(raw)
+		if err != nil {
+			return nil, fmt.Errorf(
+				"canonicalize provider tool choice %d: %w",
+				index,
+				err,
+			)
+		}
+		output = append(output, value)
+	}
+	return output, nil
+}
+
+func decodeToolChoices(
+	values []jsonutil.CanonicalValue,
+) ([]inferenceSpec.ToolChoice, error) {
+	output := make([]inferenceSpec.ToolChoice, 0, len(values))
+	for index := range values {
+		var choice inferenceSpec.ToolChoice
+		if err := jsonutil.DecodeCanonicalInto(values[index], &choice); err != nil {
+			return nil, fmt.Errorf(
+				"decode prepared provider tool choice %d: %w",
+				index,
+				err,
+			)
+		}
+		output = append(output, choice)
 	}
 	return output, nil
 }

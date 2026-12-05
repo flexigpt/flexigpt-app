@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	mcpServer "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/server"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
@@ -28,6 +29,18 @@ func ServerIDForArtifact(
 		artifactServerIDPrefix +
 			base64.RawURLEncoding.EncodeToString([]byte(raw)),
 	), nil
+}
+
+func ServerIDForArtifactPin(
+	pin basesession.ArtifactPin,
+) (mcpServer.ServerID, error) {
+	if err := basesession.ValidateArtifactPin(pin); err != nil {
+		return "", err
+	}
+	return ServerIDForArtifact(artifactModel.ArtifactRef{
+		RootID:     rootModel.RootID(pin.RootID),
+		ArtifactID: artifactModel.ArtifactID(pin.ArtifactID),
+	})
 }
 
 func ArtifactRefForServerID(

@@ -446,7 +446,7 @@ func prepareWorkflowLLMInvocations(
 					callSite.Path, use.Name, err,
 				)
 			}
-			invocation.PreparedTargets[use.Name] = jsonutil.CloneJSONInValue(prepared)
+			invocation.PreparedTargets[use.Name] = prepared
 		}
 		if len(invocation.PreparedTargets) == 0 {
 			invocation.PreparedTargets = nil

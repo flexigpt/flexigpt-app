@@ -71,6 +71,37 @@ func (s ToolSelection) Validate() error {
 	return nil
 }
 
+// Validate checks the reusable semantic Tool binding. Runtime-specific
+// execution state belongs to ToolCall and is intentionally not part of this
+// shared binding contract.
+func (b ToolBinding) Validate() error {
+	switch b.Kind {
+	case ToolBindingKindGo,
+		ToolBindingKindMCP,
+		ToolBindingKindSkill,
+		ToolBindingKindProvider,
+		ToolBindingKindUnresolved:
+	default:
+		return errors.New("tool binding kind is invalid")
+	}
+	if len(b.Data) != 0 && !b.Data.Valid() {
+		return errors.New("tool binding data is not canonical json")
+	}
+	return nil
+}
+
+// Validate checks the common immutable Tool-call proposal used before either
+// BaseSession or WorkflowSession applies its own lifecycle state.
+func (p ToolCallProposal) Validate() error {
+	if strings.TrimSpace(p.Name) == "" {
+		return errors.New("tool call proposal name is required")
+	}
+	if len(p.Arguments) != 0 && !p.Arguments.Valid() {
+		return errors.New("tool call proposal arguments are not canonical json")
+	}
+	return p.Binding.Validate()
+}
+
 func (s SkillSelectionState) Validate() error {
 	if len(s.Enabled) == 0 {
 		return errors.New("skill selection state has no enabled skills")
@@ -185,6 +216,8 @@ func (t Turn) Validate(sessionID SessionID) error {
 	if err := validateTurnAdmission(t.Owner, t.Scope, t.Policy); err != nil {
 		return err
 	}
+
+	// Invocation configuration is validated by its owning setup boundary.
 	return nil
 }
 

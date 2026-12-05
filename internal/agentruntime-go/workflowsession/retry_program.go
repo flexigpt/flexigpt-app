@@ -679,22 +679,18 @@ func retryCapturedCallValues(
 	switch item.Type {
 	case WorkItemTypeTool:
 		if item.Input.Tool != nil {
-			return item.Input.Tool.Call.Arguments.Clone(),
+			return item.Input.Tool.Proposal.Arguments.Clone(),
 				jsonutil.MustCanonicalValue(map[string]any{}),
 				true
 		}
-	case WorkItemTypeService:
-		if item.Input.Service != nil {
-			return item.Input.Service.Input.Clone(),
-				item.Input.Service.Context.Clone(),
+
+	case WorkItemTypeService, WorkItemTypeActivity:
+		if item.Input.External != nil {
+			return item.Input.External.Input.Clone(),
+				item.Input.External.Context.Clone(),
 				true
 		}
-	case WorkItemTypeActivity:
-		if item.Input.Activity != nil {
-			return item.Input.Activity.Input.Clone(),
-				item.Input.Activity.Context.Clone(),
-				true
-		}
+
 	case WorkItemTypeChildCall:
 		if item.Input.ChildCall != nil {
 			return item.Input.ChildCall.Input.Clone(),

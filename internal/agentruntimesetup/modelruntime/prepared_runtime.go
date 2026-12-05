@@ -119,10 +119,11 @@ func (a *RuntimeAdapter) PreparedRuntimeConfiguration(
 	return jsonutil.CanonicalValueFrom(raw)
 }
 
-// FinalizePreparedRuntimeConfiguration captures the final effective non-secret
-// Model configuration after Session, Workspace, Agent, Skill, instruction,
-// and explicit invocation composition has completed. It retains the original
-// credential binding but never serializes a credential value.
+// FinalizePreparedRuntimeConfiguration captures final non-secret Model
+// configuration after Session setup has composed source contributions and
+// invocation instructions. It retains only the credential binding identity.
+// Credential material remains private and is resolved only during execution
+// or recovery rehydration.
 func FinalizePreparedRuntimeConfiguration(
 	raw jsonutil.CanonicalValue,
 	value inferenceRuntime.RuntimeConfiguration,

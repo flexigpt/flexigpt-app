@@ -22,12 +22,12 @@ type WorkflowTargetTransport struct {
 // ProviderManagedToolChoice is one SDK Tool choice owned by a typed Model
 // request plan. It cannot be lowered to a local Tool WorkItem.
 type ProviderManagedToolChoice struct {
-	Artifact           basesession.ArtifactPin `json:"artifact"`
-	Type               string                  `json:"type"`
-	InputSchema        jsonutil.CanonicalValue `json:"inputSchema"`
-	UserArgumentSchema jsonutil.CanonicalValue `json:"userArgumentSchema,omitempty"`
-	Configuration      jsonutil.CanonicalValue `json:"configuration,omitempty"`
-	Call               ToolCall                `json:"call"`
+	Artifact           basesession.ArtifactPin      `json:"artifact"`
+	Type               string                       `json:"type"`
+	InputSchema        jsonutil.CanonicalValue      `json:"inputSchema"`
+	UserArgumentSchema jsonutil.CanonicalValue      `json:"userArgumentSchema,omitempty"`
+	Configuration      jsonutil.CanonicalValue      `json:"configuration,omitempty"`
+	Call               basesession.ToolCallProposal `json:"call"`
 }
 
 // ProviderManagedToolTarget identifies the typed Model child plan that owns a
@@ -409,10 +409,8 @@ func (v WorkflowPreparedMCP) Validate() error {
 		}
 		for _, tool := range v.PreparedTools {
 			if tool.ProviderManaged ||
-				tool.Call.Binding.Kind != basesession.ToolBindingKindMCP ||
-				tool.Call.Binding.MCP == nil ||
-				tool.Call.Binding.MCP.ServerArtifact == nil ||
-				*tool.Call.Binding.MCP.ServerArtifact != v.Server ||
+				tool.Proposal.Binding.Kind != basesession.ToolBindingKindMCP ||
+				len(tool.Proposal.Binding.Data) == 0 ||
 				len(tool.Choice) == 0 {
 				return errors.New(
 					"prepared workflow mcp tool does not match its server pin",

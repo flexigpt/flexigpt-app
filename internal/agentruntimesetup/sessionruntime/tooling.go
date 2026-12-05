@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
@@ -15,8 +16,6 @@ import (
 	toolAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/tool"
 	toolv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/tool/contract/v1"
 )
-
-const maximumToolBindingBytes = 1 << 20
 
 func (c *coordinator) prepareTools(
 	ctx context.Context,
@@ -185,30 +184,19 @@ func toolChoiceAndBinding(
 
 	switch resolved.Tool.Implementation.Kind {
 	case toolv1.ImplementationKindGo:
-		rawBinding, err := jsonutil.MarshalCanonicalObject(
-			toolruntime.GoBinding{
-				Target: target,
-				Used:   *toolResolvedArtifact(resolved),
-			},
-			maximumToolBindingBytes,
+		binding, err := toolruntime.GoToolBindingForResolvedTool(
+			resolved,
+			target,
 		)
 		if err != nil {
 			return inferenceSpec.ToolChoice{},
 				basesession.ToolCallProposal{},
 				err
 		}
-
-		bindingData, err := jsonutil.CanonicalValueFrom(rawBinding)
-		if err != nil {
-			return inferenceSpec.ToolChoice{}, basesession.ToolCallProposal{}, err
-		}
 		choice.Type = inferenceSpec.ToolTypeFunction
 		choice.Arguments = arguments
 		proposal.Type = choice.Type
-		proposal.Binding = basesession.ToolBinding{
-			Kind: basesession.ToolBindingKindGo,
-			Data: bindingData,
-		}
+		proposal.Binding = binding
 		return choice, proposal, nil
 
 	case toolv1.ImplementationKindSDK:
@@ -318,6 +306,28 @@ func clonePreparedBindings(value preparedBindings) preparedBindings {
 	for key, proposal := range value.byName {
 		output.byName[key] = cloneToolProposal(proposal)
 	}
+	return output
+}
+
+func preparedToolProposals(
+	value preparedBindings,
+) []basesession.ToolCallProposal {
+	seen := make(map[string]basesession.ToolCallProposal)
+	for _, proposal := range value.byChoice {
+		key := proposal.ChoiceID
+		if key == "" {
+			key = proposal.Name
+		}
+		seen[key] = proposal
+	}
+
+	output := make([]basesession.ToolCallProposal, 0, len(seen))
+	for _, proposal := range seen {
+		output = append(output, proposal)
+	}
+	slices.SortFunc(output, func(left, right basesession.ToolCallProposal) int {
+		return strings.Compare(left.ChoiceID+left.Name, right.ChoiceID+right.Name)
+	})
 	return output
 }
 

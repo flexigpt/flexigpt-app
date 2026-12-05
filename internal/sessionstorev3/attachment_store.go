@@ -12,7 +12,7 @@ import (
 	"time"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
-	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	"github.com/flexigpt/flexigpt-app/internal/uuidutil"
 	"github.com/flexigpt/mapstore-go"
@@ -302,7 +302,7 @@ func (s *Store) StoreSnapshot(
 	}
 
 	record := attachmentSnapshotRecord{
-		SchemaVersion: workflowsessionRuntime.SchemaVersion,
+		SchemaVersion: basesession.SchemaVersion,
 		Owner:         owner,
 		Handle:        handle,
 		Snapshot:      snapshot,
@@ -361,7 +361,7 @@ func (s *Store) writeAttachmentRecord(
 	if s.attachments == nil {
 		return ErrStoreClosed
 	}
-	if record.SchemaVersion != workflowsessionRuntime.SchemaVersion {
+	if record.SchemaVersion != basesession.SchemaVersion {
 		return fmt.Errorf("%w: attachment record schema is invalid", ErrInvalidDocument)
 	}
 	if err := record.Owner.Validate(); err != nil {
@@ -438,7 +438,7 @@ func (s *Store) readAttachmentRecord(
 	if err := jsonutil.DecodeCanonicalInto(raw, &record); err != nil {
 		return attachmentSnapshotRecord{}, err
 	}
-	if record.SchemaVersion != workflowsessionRuntime.SchemaVersion ||
+	if record.SchemaVersion != basesession.SchemaVersion ||
 		record.Handle.AttachmentID != handle.AttachmentID ||
 		record.Handle.SnapshotID != handle.SnapshotID ||
 		record.Snapshot.ID != handle.SnapshotID {

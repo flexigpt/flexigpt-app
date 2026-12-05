@@ -13,7 +13,7 @@ func workflowSettledFailure(
 ) *SanitizedError {
 	failure := item.Error
 	if failure == nil && item.Output != nil && item.Output.Tool != nil &&
-		item.Output.Tool.Kind != basesession.ToolOutputKindSuccess {
+		item.Output.Tool.Kind != basesession.ToolResultKindSuccess {
 		failure = &SanitizedError{
 			Code:     "workflow_tool_failed",
 			Category: ErrorCategoryExecution,

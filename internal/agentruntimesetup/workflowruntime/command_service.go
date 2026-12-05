@@ -97,7 +97,7 @@ func (s *WorkflowCommandService) StartWorkflow(
 		SessionID:   request.SessionID,
 		ExecutionID: request.ExecutionID,
 		Workflow:    request.Workflow,
-		Input:       request.Input.Clone(),
+		Input:       request.Input,
 	}
 	receipt, found, err := runtime.FindCommandReceipt(
 		ctx,
@@ -118,7 +118,7 @@ func (s *WorkflowCommandService) StartWorkflow(
 		ctx,
 		PreparationRequest{
 			Workflow:           request.Workflow,
-			Input:              request.Input.Clone(),
+			Input:              request.Input,
 			InvocationDefaults: &defaults,
 		},
 	)

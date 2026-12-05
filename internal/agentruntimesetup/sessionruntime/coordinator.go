@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"slices"
 	"strings"
 	"time"
 
@@ -96,6 +95,7 @@ type preparedBindings struct {
 
 type preparedSkills struct {
 	definitions  []provider.SkillDef
+	pins         []basesession.ArtifactPin
 	byArtifact   map[string]provider.SkillDef
 	byDefinition map[provider.SkillDef]basesession.ArtifactReference
 }
@@ -181,6 +181,14 @@ func (c *coordinator) PrepareModelOperation(
 	ctx context.Context,
 	request basesession.ModelOperationPreparationRequest,
 ) (basesession.OperationPreparation, error) {
+	if request.Replay != nil &&
+		len(request.Replay.RuntimeConfiguration) != 0 {
+		return c.rehydratePreparedOperation(
+			ctx,
+			*request.Replay,
+		)
+	}
+
 	plan := operationPlan{
 		summary: basesession.OperationResolutionSummary{
 			Version: operationResolutionVersion,
@@ -326,6 +334,20 @@ func (c *coordinator) PrepareModelOperation(
 	}
 	modelConfig.ModelParam.SystemPrompt = strings.Join(systemParts, "\n\n")
 
+	modelConfig, preparedRuntimeConfiguration, err := c.models.
+		FinalizePreparedRuntimeConfiguration(
+			usedModel.PreparedRuntimeConfiguration,
+			modelConfig,
+		)
+	if err != nil {
+		return basesession.OperationPreparation{}, operationPreparationError(
+			"model_configuration_capture_failed",
+			err.Error(),
+			plan.summary,
+			err,
+		)
+	}
+
 	toolChoices, bindings, err := c.prepareTools(ctx, plan.tools, &plan.summary)
 	if err != nil {
 		return basesession.OperationPreparation{}, err
@@ -379,12 +401,25 @@ func (c *coordinator) PrepareModelOperation(
 		)
 	}
 
+	providerInputs, err := marshalInputUnions(inputs)
+	if err != nil {
+		return basesession.OperationPreparation{}, err
+	}
+	currentProviderInputs, err := marshalInputUnions(currentInputs)
+	if err != nil {
+		return basesession.OperationPreparation{}, err
+	}
+	providerToolChoices, err := marshalToolChoices(toolChoices)
+	if err != nil {
+		return basesession.OperationPreparation{}, err
+	}
+
 	data := &preparedOperation{
-		configuration:  cloneRuntimeConfiguration(modelConfig),
-		inputs:         cloneInputUnions(inputs),
-		currentInputs:  cloneInputUnions(currentInputs),
-		currentContext: append([]string(nil), currentContext...),
-		toolChoices:    cloneToolChoices(toolChoices),
+		configuration:  modelConfig,
+		inputs:         inputs,
+		currentInputs:  currentInputs,
+		currentContext: currentContext,
+		toolChoices:    toolChoices,
 		bindings:       bindings,
 		skills:         skills,
 	}
@@ -400,13 +435,18 @@ func (c *coordinator) PrepareModelOperation(
 	}
 
 	return basesession.OperationPreparation{
-		State:           basesession.PreparationStatePrepared,
-		Fingerprint:     fingerprint,
-		PreparedAt:      time.Now().UTC(),
-		Resolution:      plan.summary,
-		EffectiveSkills: effectiveSkills,
-		ActiveSkills:    activeSkills,
-		Private:         data,
+		State:                 basesession.PreparationStatePrepared,
+		Fingerprint:           fingerprint,
+		PreparedAt:            time.Now().UTC(),
+		Resolution:            plan.summary,
+		EffectiveSkills:       effectiveSkills,
+		ActiveSkills:          activeSkills,
+		RuntimeConfiguration:  preparedRuntimeConfiguration,
+		ProviderInputs:        providerInputs,
+		CurrentProviderInputs: currentProviderInputs,
+		ProviderToolChoices:   providerToolChoices,
+		ProviderToolProposals: preparedToolProposals(bindings),
+		Private:               data,
 	}, nil
 }
 
@@ -434,12 +474,12 @@ func (c *coordinator) ExecuteModel(
 		}, nil
 	}
 
-	configuration := cloneRuntimeConfiguration(data.configuration)
-	inputs := cloneInputUnions(data.inputs)
-	currentInputs := cloneInputUnions(data.currentInputs)
-	currentContext := append([]string(nil), data.currentContext...)
-	toolChoices := cloneToolChoices(data.toolChoices)
-	bindings := clonePreparedBindings(data.bindings)
+	configuration := data.configuration
+	inputs := data.inputs
+	currentInputs := data.currentInputs
+	currentContext := data.currentContext
+	toolChoices := data.toolChoices
+	bindings := data.bindings
 
 	if len(data.skills.definitions) != 0 {
 		skillPrompt, skillChoices, skillBindings, err := c.hydrateSkillSession(
@@ -1339,19 +1379,6 @@ func preparedOperationFingerprint(
 		return "", err
 	}
 	return string(cryptoutil.DigestBytes(raw)), nil
-}
-
-func cloneRuntimeConfiguration(
-	value inferenceRuntime.RuntimeConfiguration,
-) inferenceRuntime.RuntimeConfiguration {
-	output := value
-	output.ProviderParam.DefaultHeaders = maps.Clone(
-		value.ProviderParam.DefaultHeaders,
-	)
-	output.CapabilityOverrides = slices.Clone(
-		value.CapabilityOverrides,
-	)
-	return output
 }
 
 // marshalProviderDebugDetails snapshots inference-go's opaque debugger result

@@ -2,7 +2,6 @@ package toolruntime
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -11,61 +10,12 @@ import (
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	toolAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/tool"
-	toolv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/tool/contract/v1"
 )
 
 const (
 	providerToolConfigurationUnsupportedMessage = "provider sdk tool does not accept user arguments"
 	providerToolConfigurationInvalidMessage     = "provider sdk tool user arguments are invalid"
 )
-
-func v3ChoiceForResolvedToolWithConfiguration(
-	resolved toolAPI.ResolvedToolView,
-	userArguments jsonutil.CanonicalValue,
-) (
-	inferenceSpec.ToolChoice,
-	workflowsessionRuntime.ToolCall,
-	jsonutil.CanonicalValue,
-	error,
-) {
-	choice, call, err := v3ChoiceForResolvedTool(resolved)
-	if err != nil {
-		return inferenceSpec.ToolChoice{},
-			workflowsessionRuntime.ToolCall{},
-			nil,
-			err
-	}
-
-	schema, err := providerToolUserArgumentSchema(resolved)
-	if err != nil {
-		return inferenceSpec.ToolChoice{},
-			workflowsessionRuntime.ToolCall{},
-			nil,
-			err
-	}
-	configuration, err := normalizeProviderToolConfiguration(
-		resolved,
-		schema,
-		userArguments,
-	)
-	if err != nil {
-		return inferenceSpec.ToolChoice{},
-			workflowsessionRuntime.ToolCall{},
-			nil,
-			err
-	}
-	if err := applyProviderToolConfiguration(
-		&choice,
-		schema,
-		configuration,
-	); err != nil {
-		return inferenceSpec.ToolChoice{},
-			workflowsessionRuntime.ToolCall{},
-			nil,
-			err
-	}
-	return choice, call, configuration, nil
-}
 
 func providerToolUserArgumentSchema(
 	resolved toolAPI.ResolvedToolView,
@@ -75,46 +25,6 @@ func providerToolUserArgumentSchema(
 		return nil, nil
 	}
 	return jsonutil.CanonicalValueFrom(*resolved.Tool.UserArgSchema)
-}
-
-func normalizeProviderToolConfiguration(
-	resolved toolAPI.ResolvedToolView,
-	schema jsonutil.CanonicalValue,
-	value jsonutil.CanonicalValue,
-) (jsonutil.CanonicalValue, error) {
-	if len(value) == 0 {
-		return nil, nil
-	}
-	if !value.Valid() {
-		return nil, errors.New(providerToolConfigurationInvalidMessage)
-	}
-	if resolved.Tool.Implementation.Kind != toolv1.ImplementationKindSDK {
-		return nil, errors.New(providerToolConfigurationUnsupportedMessage)
-	}
-	if len(schema) == 0 {
-		return nil, errors.New(providerToolConfigurationUnsupportedMessage)
-	}
-
-	compiled, err := jsonutil.CompileJSONSchema([]byte(schema))
-	if err != nil {
-		return nil, fmt.Errorf(
-			"%s: %w",
-			providerToolConfigurationInvalidMessage,
-			err,
-		)
-	}
-	if err := jsonutil.ValidateJSONSchema(
-		compiled,
-		json.RawMessage(value.Clone()),
-		maximumToolSchemaBytes,
-	); err != nil {
-		return nil, fmt.Errorf(
-			"%s: %w",
-			providerToolConfigurationInvalidMessage,
-			err,
-		)
-	}
-	return value.Clone(), nil
 }
 
 func applyProviderToolConfiguration(

@@ -1807,7 +1807,7 @@ func (r *Runtime) dispatchBoundWork(
 			}
 			return
 		}
-		item.Input.Tool.Call = jsonutil.CloneJSONInValue(*bound.BoundToolCall)
+		item.Input.Tool.Proposal = *bound.BoundToolCall
 	}
 	if !r.dispatchAllowedForWorkLocked(*execution, *item) {
 		revertSnapshot := jsonutil.CloneJSONInValue(*session)
@@ -2552,7 +2552,7 @@ func (r *Runtime) finishWorkLocked(
 				FrameID:     item.FrameID,
 				WorkItemID:  item.ID,
 				Action: &ActionActivity{
-					Title:      firstText(item.Input.Tool.Call.DisplayName, item.Input.Tool.Call.Name),
+					Title:      firstText(item.Input.Tool.Proposal.DisplayName, item.Input.Tool.Proposal.Name),
 					Summary:    item.Output.Tool.Text,
 					ActionKind: ActionKindTool,
 					Outcome:    string(item.Output.Tool.Kind),
@@ -2628,7 +2628,7 @@ func workflowMutatingToolObservationIsUncertain(
 		item.Effect.Kind == EffectKindRead ||
 		result.Output == nil ||
 		result.Output.Tool == nil ||
-		result.Output.Tool.Kind == basesession.ToolOutputKindSuccess ||
+		result.Output.Tool.Kind == basesession.ToolResultKindSuccess ||
 		result.EffectState == nil ||
 		*result.EffectState != EffectStateUncertain {
 		return false

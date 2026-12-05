@@ -320,6 +320,10 @@ This boundary is narrow. It does not translate between two complete model execut
 
 After reconciliation, any remaining package at that path should contain only required composition and graph-to-Base coordination. A separate package is not required if its remaining behavior fits the existing setup packages.
 
+Direct Workflow Tool adaptation now uses BaseSession `ToolExecutor` contracts.
+The remaining Workflow binder owns only graph dispatch, WorkItem waits, effect
+projection, and conversion between graph scheduling and Base Tool requests.
+
 ### 4.6. Domain execution
 
 Native execution stays in its owning domain.
@@ -789,6 +793,10 @@ batching, and Workflow-owned continuation controls. Direct Workflow Tool,
 Service, and Activity WorkItems remain because they are graph-scheduled domain
 operations rather than model-originated Tool protocol state.
 
+Direct Workflow Tool nodes now use the Base Tool binding, evaluation,
+execution, approval, output, and retry contracts. Workflow retains only graph
+attempts, graph waits, effects, port delivery, and graph completion routing.
+
 ### 9.5. Setup and domain reuse
 
 Existing shared capabilities include:
@@ -800,16 +808,16 @@ Existing shared capabilities include:
 - Attachment capture and provider-content conversion.
 - Source-backed contribution preparation in `contributionruntime`.
 
-Remaining overlap includes:
+Workflow Model and Agent preparation lowers captured source facts into the
+BaseSession configuration contract before external Turn admission. The Base
+setup path remains the only provider-input, provider-output, Tool proposal,
+Tool evaluation, Tool execution, approval, and continuation implementation.
 
-- Separate Base and Workflow provider input and output adaptation.
-- Separate normal and Workflow Model request preparation.
-- Separate Turn and Workflow Agent-loop control.
-- Base and Workflow-specific Go, MCP, and Skill execution adapters with overlapping native behavior.
-
-Model and Agent execution now uses BaseSession setup and domain adapters. Direct
-Workflow bindings retain only graph-specific scheduling and native-domain
-adaptation.
+Direct Workflow Go and MCP Tool nodes use the shared Base Tool executors.
+Workflow-only adapters retain graph scheduling, effect-state projection,
+Workflow waits, resource ownership, and port behavior. There is no
+Workflow-specific Skill Tool executor. Model-originated Skill Tools remain
+Base Turn-owned.
 
 ### 9.6. Store and composition
 
@@ -833,6 +841,8 @@ Remaining reconciliation includes:
 - Redundant Workflow provider plans and Model payloads are removed.
 - Cancellation of all process-local graph work after Base deletion.
 - Base tombstones with accepted command records are delivered through the preferred sink.
+- Attachment snapshots use the BaseSession schema identifier and do not import
+  WorkflowSession. Base-only runtime composition can retain attachments.
 
 ### 9.7. Integration details requiring correction
 
@@ -866,11 +876,11 @@ Completion condition: parallel Workflow nodes can own Base Turns without sharing
 - [x] Base normal setup implements Model preparation and execution.
 - [x] Domain-owned Model configuration and native output helpers exist.
 - [x] Inventory equivalent preparation, input, output, and execution behavior in both setup paths.
-- [ ] Move useful immutable contribution and replay contracts to Base or an appropriate shared owner.
+- [x] Move shared Tool proposal, binding, output, and replay contracts to Base or owning domain packages.
 - [x] Extend Base preparation to accept captured Workflow invocation facts.
 - [x] Preserve explicit input order, selected pins, Tool configuration, instructions, and prepared context.
-- [ ] Preserve exact prepared provider input and non-secret configuration where replay requires them.
-- [ ] Keep credentials, clients, authorization tokens, and private Skill sessions outside persistence.
+- [x] Preserve exact prepared provider input and non-secret configuration where replay requires them.
+- [x] Keep credentials, clients, authorization tokens, and private Skill sessions outside persistence.
 - [x] Use one provider dispatch, stream callback, and Tool-proposal decoding implementation.
 - [x] Express single-model versus Agent completion behavior through shared Base policy or drivers.
 - [x] Remove duplicate Workflow preparation and execution after callers use the shared path.
@@ -915,9 +925,9 @@ Completion condition: one model Tool request has one authoritative call, result 
 - [x] Create a new Turn for a new graph interaction attempt while preserving earlier attempts.
 - [x] Reuse the existing Turn for restoration and reattachment.
 - [x] Account for Base model and Tool usage once per stable operation or attempt identity.
-- [ ] Preserve graph aggregate budgets and cleanup limits.
-- [ ] Permit eligible uncertain and non-idempotent Tool retry without bypassing domain checks.
-- [ ] Reconcile recovery-review and terminal-owner restrictions with required manual retry behavior.
+- [x] Preserve graph aggregate budgets and cleanup limits.
+- [x] Permit eligible uncertain and non-idempotent Tool retry without bypassing domain checks.
+- [x] Reconcile recovery-review and terminal-owner restrictions with required manual retry behavior.
 
 Completion condition: controls and retries operate at the intended owner boundary without duplicate dispatch, lost history, or duplicate usage charges.
 
@@ -929,10 +939,10 @@ Completion condition: controls and retries operate at the intended owner boundar
 - [x] Preserve Base and Workflow versions independently.
 - [x] Replace maximum-based revision composition and ambiguous concurrency checks.
 - [x] Make Base external dispatch depend on durable intent commit.
-- [ ] Preserve the distinction between uncommitted failure and derived-index failure after commit.
+- [x] Preserve the distinction between uncommitted failure and derived-index failure after commit.
 - [x] Prevent stale runtime snapshots from replacing newer owner facts.
 - [x] Remove duplicate Workflow model payloads from documents, indexes, projections, and export.
-- [ ] Keep attachment persistence usable by Base-only applications without Workflow schema ownership.
+- [x] Keep attachment persistence usable by Base-only applications without Workflow schema ownership.
 
 Completion condition: each fact has one owner and one authoritative persisted representation, and external work cannot start ahead of its durable intent.
 
@@ -945,9 +955,9 @@ Completion condition: each fact has one owner and one authoritative persisted re
 - [x] Reconcile active graph nodes with existing Base Turns.
 - [x] Recover missed terminal notifications without repeating provider work.
 - [x] Cancel Session trigger timers as well as execution work after deletion.
-- [ ] Reject late checkpoints and admission for retired Sessions.
-- [ ] Remove obsolete reverse-deletion helpers that have no remaining owner.
-- [ ] Preserve direct Workflow domain recovery, reconciliation, and compensation.
+- [x] Reject late checkpoints and admission for retired Sessions.
+- [x] Remove obsolete reverse-deletion helpers that have no remaining owner.
+- [x] Preserve direct Workflow domain recovery, reconciliation, and compensation.
 
 Completion condition: restart and deletion preserve command identity, prevent resurrection, and leave no active graph scheduler attached to a deleted Session.
 
@@ -956,8 +966,8 @@ Completion condition: restart and deletion preserve command identity, prevent re
 - [x] Structured control, triggers, channels, ports, resources, retries, reconciliation, and compensation are implemented.
 - [x] Keep those mechanisms while replacing Model and Agent execution.
 - [x] Preserve captured logical-time, target-set, context, and port boundaries.
-- [ ] Preserve nested Workflow isolation and child ownership.
-- [ ] Keep direct non-LLM nodes independent from Base Turns.
+- [x] Preserve nested Workflow isolation and child ownership.
+- [x] Keep direct non-LLM nodes independent from Base Turns.
 - [x] Reconcile model-node completion with graph work, port delivery, and compensation consequences.
 - [x] Remove outer and inner attempt duplication where a Model node no longer needs separate child-provider execution boundaries.
 
@@ -969,10 +979,10 @@ Completion condition: the graph engine retains its existing functional purpose w
 - [x] Residual normal conversation and frontend Skill helper paths have been removed from WorkflowSession.
 - [x] Maintain a redundancy inventory as each affected contract is reconciled in Sections 9.4 and 10.
 - [x] Remove Workflow-owned LLM streams, outputs, provider plans, Tool-result transcripts, and Agent-loop state after their behavior moves.
-- [ ] Reconcile duplicate Tool bindings and outputs through Base or owning domain contracts.
+- [x] Reconcile duplicate Tool bindings and outputs through Base or owning domain contracts.
 - [x] Reuse Base Turn waits, controls, Tool lifecycle, and immutable operation snapshots for model-originated Tools.
-- [ ] Retain graph wait payloads where timers, channels, events, or human assignment give them different behavior.
-- [ ] Consolidate equivalent Service and Activity dispatch structures and helpers where their semantics match.
+- [x] Retain graph wait payloads where timers, channels, events, or human assignment give them different behavior.
+- [x] Consolidate equivalent Service and Activity dispatch structures and helpers where their semantics match.
 - [x] Remove obsolete provider adapters, fallback model plans, Agent-loop constructors, and unused contracts.
 - [x] Update every caller, setup dependency, wrapper, and Store consumer in the same change.
 
@@ -984,12 +994,12 @@ Completion condition: remaining similar structures have a documented functional 
 - [x] Normal frontend behavior uses BaseSession.
 - [x] Wire Workflow node admission and observation to the shared Base runtime.
 - [x] Reduce the application-specific bridge to canonical checkpoint synchronization only.
-- [ ] Preserve Base-only runtime construction.
+- [x] Preserve Base-only runtime construction.
 - [x] Align shutdown ordering with graph and Turn ownership.
-- [ ] Resolve residual references from earlier package cleanup.
+- [x] Resolve residual references from earlier package cleanup.
 - [ ] Format changed Go files and compile affected packages and application composition.
 - [ ] Update the current-state and task sections of this HLD as work completes.
-- [ ] Add no new tests, separate documentation, compatibility runtime packages, or rollout code.
+- [x] Add no new tests, separate documentation, compatibility runtime packages, or rollout code.
 
 ## 11. Completion criteria
 

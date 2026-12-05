@@ -804,8 +804,7 @@ type BaseTurnOutput struct {
 type WorkItemPayload struct {
 	BaseTurn       *BaseTurnWork       `json:"baseTurn,omitempty"`
 	Tool           *ToolWork           `json:"tool,omitempty"`
-	Service        *ServiceWork        `json:"service,omitempty"`
-	Activity       *ActivityWork       `json:"activity,omitempty"`
+	External       *ExternalWork       `json:"external,omitempty"`
 	ChildCall      *ChildCallWork      `json:"childCall,omitempty"`
 	Transform      *TransformWork      `json:"transform,omitempty"`
 	Condition      *ConditionWork      `json:"condition,omitempty"`
@@ -820,76 +819,15 @@ type WorkItemPayload struct {
 }
 
 type ToolWork struct {
-	Call   ToolCall                 `json:"call"`
-	Target *basesession.ArtifactPin `json:"target,omitempty"`
-	MCP    *WorkflowMCP             `json:"mcp,omitempty"`
+	Proposal basesession.ToolCallProposal `json:"proposal"`
+	Target   *basesession.ArtifactPin     `json:"target,omitempty"`
+	MCP      *WorkflowMCP                 `json:"mcp,omitempty"`
 }
 
-type ToolCall struct {
-	ID             string                     `json:"id"`
-	ProviderCallID string                     `json:"providerCallID,omitempty"`
-	Name           string                     `json:"name"`
-	ChoiceID       string                     `json:"choiceID,omitempty"`
-	Type           inferenceSpec.ToolType     `json:"type,omitempty"`
-	DisplayName    string                     `json:"displayName,omitempty"`
-	Description    string                     `json:"description,omitempty"`
-	Source         basesession.ToolCallSource `json:"source,omitempty"`
-	AppInstanceID  basesession.AppInstanceID  `json:"appInstanceID,omitempty"`
-	Arguments      jsonutil.CanonicalValue    `json:"arguments,omitempty"`
-	Binding        ToolBinding                `json:"binding"`
-	Automatic      bool                       `json:"automatic"`
-}
-
-type ToolBinding struct {
-	Kind       basesession.ToolBindingKind `json:"kind"`
-	Go         *GoToolBinding              `json:"go,omitempty"`
-	MCP        *MCPToolBinding             `json:"mcp,omitempty"`
-	Skill      *SkillToolBinding           `json:"skill,omitempty"`
-	Provider   *ProviderToolBinding        `json:"provider,omitempty"`
-	Unresolved *UnresolvedToolBinding      `json:"unresolved,omitempty"`
-}
-
-type GoToolBinding struct {
-	Target      basesession.ArtifactPin `json:"target"`
-	LogicalName string                  `json:"logicalName,omitempty"`
-	Function    string                  `json:"function,omitempty"`
-	TimeoutMS   int                     `json:"timeoutMS,omitempty"`
-}
-
-type MCPToolBinding struct {
-	ServerArtifact   *basesession.ArtifactPin `json:"serverArtifact,omitempty"`
-	ServerID         string                   `json:"serverID"`
-	ProviderToolName string                   `json:"providerToolName"`
-	ChoiceID         string                   `json:"choiceID"`
-	ToolName         string                   `json:"toolName"`
-	ToolDigest       string                   `json:"toolDigest"`
-	ApprovalRule     string                   `json:"approvalRule"`
-	ExecutionMode    string                   `json:"executionMode"`
-}
-
-type SkillToolBinding struct {
-	Name string `json:"name"`
-}
-
-type ProviderToolBinding struct {
-	Artifact *basesession.ArtifactPin `json:"artifact,omitempty"`
-	Type     string                   `json:"type"`
-	Name     string                   `json:"name"`
-}
-
-type UnresolvedToolBinding struct {
-	Reason string `json:"reason"`
-}
-
-type ServiceWork struct {
-	ServiceID      string                  `json:"serviceID"`
-	BindingVersion string                  `json:"bindingVersion"`
-	Input          jsonutil.CanonicalValue `json:"input"`
-	Context        jsonutil.CanonicalValue `json:"context,omitempty"`
-}
-
-type ActivityWork struct {
-	ActivityID     string                  `json:"activityID"`
+// ExternalWork is the graph scheduling payload shared by Service and Activity
+// bindings. WorkItem.Type retains the source-level distinction.
+type ExternalWork struct {
+	ID             string                  `json:"id"`
 	BindingVersion string                  `json:"bindingVersion"`
 	Input          jsonutil.CanonicalValue `json:"input"`
 	Context        jsonutil.CanonicalValue `json:"context,omitempty"`
@@ -1068,28 +1006,18 @@ type CompensationWork struct {
 type SemanticBinding struct {
 	Version           string                    `json:"version"`
 	Artifacts         []basesession.ArtifactPin `json:"artifacts,omitempty"`
-	Service           *ServiceDispatchPlan      `json:"service,omitempty"`
-	Activity          *ActivityDispatchPlan     `json:"activity,omitempty"`
+	External          *ExternalDispatchPlan     `json:"external,omitempty"`
 	TargetFingerprint string                    `json:"targetFingerprint"`
 	BoundAt           time.Time                 `json:"boundAt"`
 }
 
 type WorkItemOutput struct {
-	BaseTurn       *BaseTurnOutput         `json:"baseTurn,omitempty"`
-	Tool           *ToolOutput             `json:"tool,omitempty"`
-	Value          jsonutil.CanonicalValue `json:"value,omitempty"`
-	Emit           *EmitReceipt            `json:"emit,omitempty"`
-	TargetResolver *TargetResolverOutput   `json:"targetResolver,omitempty"`
-	Receipt        *ExternalReceipt        `json:"receipt,omitempty"`
-}
-
-type ToolOutput struct {
-	Kind       basesession.ToolOutputKind          `json:"kind"`
-	Text       string                              `json:"text,omitempty"`
-	Contents   []inferenceSpec.ToolOutputItemUnion `json:"contents,omitempty"`
-	Structured jsonutil.CanonicalValue             `json:"structured,omitempty"`
-	Error      string                              `json:"error,omitempty"`
-	SkillState *basesession.SkillSelectionState    `json:"skillState,omitempty"`
+	BaseTurn       *BaseTurnOutput                  `json:"baseTurn,omitempty"`
+	Tool           *basesession.ToolExecutionResult `json:"tool,omitempty"`
+	Value          jsonutil.CanonicalValue          `json:"value,omitempty"`
+	Emit           *EmitReceipt                     `json:"emit,omitempty"`
+	TargetResolver *TargetResolverOutput            `json:"targetResolver,omitempty"`
+	Receipt        *ExternalReceipt                 `json:"receipt,omitempty"`
 }
 
 type ExternalReceipt struct {
@@ -1353,9 +1281,9 @@ type BindResult struct {
 	SemanticBinding      SemanticBinding
 	Wait                 *WaitRequest
 	ImmediateOutput      *WorkItemOutput
-	ImmediateEffectState *EffectState `json:"-"`
-	BoundToolCall        *ToolCall    `json:"-"`
-	Private              any          `json:"-"`
+	ImmediateEffectState *EffectState                  `json:"-"`
+	BoundToolCall        *basesession.ToolCallProposal `json:"-"`
+	Private              any                           `json:"-"`
 }
 
 type BoundWork struct {

@@ -1716,15 +1716,13 @@ func (i *WorkflowInterpreter) call(
 				PortInputs:  clonePortInputs(call.PortInputs),
 				Input: WorkItemPayload{
 					Tool: &ToolWork{
-						Call: ToolCall{
-							ID:        string(frame.ID) + ":" + path,
+						Proposal: basesession.ToolCallProposal{
+							ID:        basesession.ToolCallID(string(frame.ID) + ":" + path),
 							Name:      target.ToolName,
 							Arguments: input,
-							Binding: ToolBinding{
+							Required:  true,
+							Binding: basesession.ToolBinding{
 								Kind: basesession.ToolBindingKindUnresolved,
-								Unresolved: &UnresolvedToolBinding{
-									Reason: "Workflow Tool target requires runtime binding",
-								},
 							},
 						},
 						Target: target.Artifact,
@@ -1755,15 +1753,13 @@ func (i *WorkflowInterpreter) call(
 				PortInputs:  clonePortInputs(call.PortInputs),
 				Input: WorkItemPayload{
 					Tool: &ToolWork{
-						Call: ToolCall{
-							ID:        string(frame.ID) + ":" + path,
+						Proposal: basesession.ToolCallProposal{
+							ID:        basesession.ToolCallID(string(frame.ID) + ":" + path),
 							Name:      target.MCP.ToolName,
 							Arguments: input,
-							Binding: ToolBinding{
+							Required:  true,
+							Binding: basesession.ToolBinding{
 								Kind: basesession.ToolBindingKindUnresolved,
-								Unresolved: &UnresolvedToolBinding{
-									Reason: "Workflow MCP Tool target requires runtime binding",
-								},
 							},
 						},
 						MCP: &WorkflowMCP{
@@ -1795,8 +1791,8 @@ func (i *WorkflowInterpreter) call(
 				Ports:       clonePortPlans(ports),
 				PortInputs:  clonePortInputs(call.PortInputs),
 				Input: WorkItemPayload{
-					Service: &ServiceWork{
-						ServiceID:      target.ServiceID,
+					External: &ExternalWork{
+						ID:             target.ServiceID,
 						BindingVersion: target.BindingVersion,
 						Input:          input,
 						Context:        workflowExternalContext(contextValue),
@@ -1819,8 +1815,8 @@ func (i *WorkflowInterpreter) call(
 				Ports:       clonePortPlans(ports),
 				PortInputs:  clonePortInputs(call.PortInputs),
 				Input: WorkItemPayload{
-					Activity: &ActivityWork{
-						ActivityID:     target.ActivityID,
+					External: &ExternalWork{
+						ID:             target.ActivityID,
 						BindingVersion: target.BindingVersion,
 						Input:          input,
 						Context:        workflowExternalContext(contextValue),
@@ -2210,7 +2206,7 @@ func (i *WorkflowInterpreter) settleWork(
 	}
 	if item.Output != nil &&
 		item.Output.Tool != nil &&
-		item.Output.Tool.Kind != basesession.ToolOutputKindSuccess {
+		item.Output.Tool.Kind != basesession.ToolResultKindSuccess {
 		return fmt.Errorf(
 			"Workflow Tool WorkItem %q returned an error result",
 			workID,
@@ -3329,19 +3325,12 @@ func (m WorkflowMCP) Validate() error {
 	if err := validatePin(m.Server); err != nil {
 		return err
 	}
-	return ToolBinding{
-		Kind: basesession.ToolBindingKindMCP,
-		MCP: &MCPToolBinding{
-			ServerArtifact:   &m.Server,
-			ServerID:         m.Server.RootID + ":" + m.Server.ArtifactID,
-			ProviderToolName: m.ProviderToolName,
-			ChoiceID:         m.ChoiceID,
-			ToolName:         m.ToolName,
-			ToolDigest:       m.ToolDigest,
-			ApprovalRule:     m.ApprovalRule,
-			ExecutionMode:    m.ExecutionMode,
-		},
-	}.Validate()
+	if m.ProviderToolName == "" ||
+		m.ChoiceID == "" ||
+		m.ToolDigest == "" {
+		return errors.New("workflow mcp tool binding is incomplete")
+	}
+	return nil
 }
 
 func workflowProgramFromSnapshot(

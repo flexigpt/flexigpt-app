@@ -167,8 +167,9 @@ func reconciliationAppliedOutput(
 		Receipt: cloneReconciliationReceipt(settlement.Receipt),
 	}
 	if item.Type == WorkItemTypeTool {
-		output.Tool = &ToolOutput{
-			Kind:       basesession.ToolOutputKindSuccess,
+		output.Tool = &basesession.ToolExecutionResult{
+			HasResult:  true,
+			Kind:       basesession.ToolResultKindSuccess,
 			Text:       string(settlement.Output),
 			Structured: settlement.Output.Clone(),
 		}

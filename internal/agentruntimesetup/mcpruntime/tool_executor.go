@@ -35,22 +35,34 @@ func NewSessionToolExecutor(
 	return &SessionToolExecutor{bridge: bridge}, nil
 }
 
-// ToolBindingData creates canonical durable MCP semantic binding data.
+// ToolBindingData creates canonical durable MCP semantic binding data from
+// live discovery facts.
 func ToolBindingData(
 	tool mcpServer.MCPToolCapability,
 ) (jsonutil.CanonicalValue, error) {
+	return ToolBindingDataForMapping(invocation.MappedToolBinding{
+		Server:           tool.Server,
+		ProviderToolName: tool.ProviderToolName,
+		ChoiceID:         tool.ChoiceID,
+		ToolName:         tool.ToolName,
+		ToolDigest:       tool.Digest,
+		ApprovalRule:     tool.ApprovalRule,
+		ExecutionMode:    tool.ExecutionMode,
+		AppResourceURI:   appResourceURI(tool.App),
+		Visibility:       appVisibility(tool.App),
+	})
+}
+
+// ToolBindingDataForMapping is shared by normal Session setup and Workflow
+// source preparation. It encodes one provider-neutral BaseSession binding.
+func ToolBindingDataForMapping(
+	binding invocation.MappedToolBinding,
+) (jsonutil.CanonicalValue, error) {
+	if err := binding.Validate(); err != nil {
+		return nil, err
+	}
 	raw, err := jsonutil.MarshalCanonicalObject(
-		invocation.MappedToolBinding{
-			Server:           tool.Server,
-			ProviderToolName: tool.ProviderToolName,
-			ChoiceID:         tool.ChoiceID,
-			ToolName:         tool.ToolName,
-			ToolDigest:       tool.Digest,
-			ApprovalRule:     tool.ApprovalRule,
-			ExecutionMode:    tool.ExecutionMode,
-			AppResourceURI:   appResourceURI(tool.App),
-			Visibility:       appVisibility(tool.App),
-		},
+		binding,
 		1<<20,
 	)
 	if err != nil {

@@ -5,15 +5,578 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/url"
+	"sort"
+	"strings"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
+	mcpApps "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/apps"
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
 	mcpServer "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/server"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
+	"github.com/flexigpt/flexigpt-app/internal/mcppolicy"
+	inferenceSpec "github.com/flexigpt/inference-go/spec"
 )
+
+const (
+	workflowMCPDefaultServerLabel      = "MCP server"
+	workflowMCPDefaultToolDisplayName  = "MCP Tool"
+	workflowMCPInstructionsHeading     = "### MCP server instructions"
+	workflowMCPResourceHeading         = "### MCP resource"
+	workflowMCPResourceTemplateHeading = "### MCP resource template"
+	workflowMCPPromptHeading           = "### MCP prompt"
+	workflowMCPPreparedChoicePrefix    = "prepared-choice:"
+)
+
+func workflowMCPToolAvailable(
+	tool mcpServer.MCPToolCapability,
+) bool {
+	return tool.Enabled &&
+		tool.TaskSupport != mcpServer.MCPTaskSupportRequired &&
+		mcpApps.ToolVisibleToModel(tool.App)
+}
+
+func workflowMCPServerID(
+	pin basesession.ArtifactPin,
+) (mcpServer.ServerID, error) {
+	return ServerIDForArtifactPin(pin)
+}
+
+func collectWorkflowMCPServerContext(
+	ctx context.Context,
+	runtime *mcpConnection.MCPRuntimeManager,
+	serverID mcpServer.ServerID,
+	status *mcpServer.MCPServerRuntimeSnapshot,
+	selection basesession.MCPServerSelection,
+) (label string, contextValues []string, err error) {
+	label = workflowMCPDefaultServerLabel
+	if status != nil &&
+		status.ServerInfo != nil &&
+		strings.TrimSpace(status.ServerInfo.Name) != "" {
+		label = strings.TrimSpace(status.ServerInfo.Name)
+	}
+
+	output := make([]string, 0)
+	if selection.IncludeServerInstructions &&
+		status != nil &&
+		strings.TrimSpace(status.Instructions) != "" {
+		output = append(output, strings.Join([]string{
+			workflowMCPInstructionsHeading,
+			"server: " + label,
+			status.Instructions,
+		}, "\n\n"))
+	}
+
+	if err := appendWorkflowMCPResourceContext(
+		ctx,
+		runtime,
+		&output,
+		serverID,
+		label,
+		selection.Resources,
+	); err != nil {
+		return "", nil, err
+	}
+	if err := appendWorkflowMCPResourceTemplateContext(
+		ctx,
+		runtime,
+		&output,
+		serverID,
+		label,
+		selection.ResourceTemplates,
+	); err != nil {
+		return "", nil, err
+	}
+	if err := appendWorkflowMCPPromptContext(
+		ctx,
+		runtime,
+		&output,
+		serverID,
+		label,
+		selection.Prompts,
+	); err != nil {
+		return "", nil, err
+	}
+	return label, output, nil
+}
+
+func collectWorkflowMCPServerTools(
+	ctx context.Context,
+	runtime *mcpConnection.MCPRuntimeManager,
+	serverID mcpServer.ServerID,
+	selection basesession.MCPServerSelection,
+) ([]workflowsessionRuntime.ToolDispatchPlan, error) {
+	available, err := runtime.ListTools(ctx, serverID)
+	if err != nil {
+		return nil, err
+	}
+	selected, err := selectWorkflowMCPTools(available, selection)
+	if err != nil {
+		return nil, err
+	}
+
+	sort.Slice(selected, func(left, right int) bool {
+		return selected[left].ProviderToolName <
+			selected[right].ProviderToolName
+	})
+
+	output := make(
+		[]workflowsessionRuntime.ToolDispatchPlan,
+		0,
+		len(selected),
+	)
+	for _, tool := range selected {
+		schema := tool.InputSchema
+		if len(schema) == 0 {
+			schema = map[string]any{"type": "object"}
+		}
+
+		choice := inferenceSpec.ToolChoice{
+			Type:        inferenceSpec.ToolTypeFunction,
+			ID:          tool.ChoiceID,
+			Name:        tool.ProviderToolName,
+			Description: workflowMCPToolDescription(tool),
+			Arguments:   schema,
+		}
+		mapping := invocation.MappedToolBinding{
+			Server:           serverID,
+			ProviderToolName: tool.ProviderToolName,
+			ChoiceID:         tool.ChoiceID,
+			ToolName:         tool.ToolName,
+			ToolDigest:       tool.Digest,
+			ApprovalRule:     tool.ApprovalRule,
+			ExecutionMode:    tool.ExecutionMode,
+			AppResourceURI:   appResourceURI(tool.App),
+			Visibility:       appVisibility(tool.App),
+		}
+		bindingData, err := ToolBindingDataForMapping(mapping)
+		if err != nil {
+			return nil, err
+		}
+
+		rawChoice, err := jsonutil.EncodeToJSONRaw(choice)
+		if err != nil {
+			return nil, err
+		}
+		canonicalChoice, err := jsonutil.CanonicalValueFrom(rawChoice)
+		if err != nil {
+			return nil, err
+		}
+
+		output = append(output, workflowsessionRuntime.ToolDispatchPlan{
+			Proposal: basesession.ToolCallProposal{
+				ID: basesession.ToolCallID(
+					workflowMCPPreparedChoicePrefix + choice.ID,
+				),
+				Name:     choice.Name,
+				ChoiceID: choice.ID,
+				Type:     choice.Type,
+				DisplayName: firstNonBlank(
+					tool.DisplayName,
+					tool.ToolName,
+					workflowMCPDefaultToolDisplayName,
+				),
+				Description: strings.TrimSpace(tool.Description),
+				Arguments:   jsonutil.MustCanonicalValue(map[string]any{}),
+				Required:    true,
+				Automatic: tool.ExecutionMode ==
+					mcppolicy.MCPExecutionModeAuto,
+				Source: basesession.ToolCallSourceModel,
+				Binding: basesession.ToolBinding{
+					Kind: basesession.ToolBindingKindMCP,
+					Data: bindingData,
+				},
+			},
+			Choice: canonicalChoice,
+		})
+	}
+
+	return output, nil
+}
+
+func selectWorkflowMCPTools(
+	available []mcpServer.MCPToolCapability,
+	selection basesession.MCPServerSelection,
+) ([]mcpServer.MCPToolCapability, error) {
+	switch selection.ToolExposure {
+	case basesession.MCPToolExposureNone:
+		return nil, nil
+
+	case basesession.MCPToolExposureAll:
+		output := make([]mcpServer.MCPToolCapability, 0, len(available))
+		for _, tool := range available {
+			if workflowMCPToolAvailable(tool) {
+				output = append(output, tool)
+			}
+		}
+		return output, nil
+
+	case basesession.MCPToolExposureSelected:
+		byName := make(
+			map[string]mcpServer.MCPToolCapability,
+			len(available),
+		)
+		for _, tool := range available {
+			byName[tool.ToolName] = tool
+		}
+
+		output := make(
+			[]mcpServer.MCPToolCapability,
+			0,
+			len(selection.SelectedTools),
+		)
+		for _, requested := range selection.SelectedTools {
+			tool, found := byName[requested.ToolName]
+			if !found || !workflowMCPToolAvailable(tool) {
+				return nil, fmt.Errorf(
+					"selected mcp tool %q is unavailable",
+					requested.ToolName,
+				)
+			}
+			if requested.ExpectedDigest != "" &&
+				requested.ExpectedDigest != tool.Digest {
+				return nil, fmt.Errorf(
+					"selected mcp tool %q changed since selection",
+					requested.ToolName,
+				)
+			}
+
+			constrained, err := constrainWorkflowMCPTool(tool, requested)
+			if err != nil {
+				return nil, err
+			}
+			output = append(output, constrained)
+		}
+		return output, nil
+
+	default:
+		return nil, fmt.Errorf(
+			"unsupported mcp tool exposure %q",
+			selection.ToolExposure,
+		)
+	}
+}
+
+func constrainWorkflowMCPTool(
+	tool mcpServer.MCPToolCapability,
+	selection basesession.MCPToolSelection,
+) (mcpServer.MCPToolCapability, error) {
+	output := tool
+
+	if selection.ApprovalRule != nil {
+		rule, err := workflowMCPApprovalRule(*selection.ApprovalRule)
+		if err != nil {
+			return mcpServer.MCPToolCapability{}, err
+		}
+		if mcppolicy.ApprovalRuleRank(rule) <
+			mcppolicy.ApprovalRuleRank(
+				mcppolicy.NormalizedApprovalRule(tool.ApprovalRule),
+			) {
+			return mcpServer.MCPToolCapability{}, errors.New(
+				"mcp approval override weakens the effective server policy",
+			)
+		}
+		output.ApprovalRule = rule
+	}
+
+	if selection.ExecutionMode != nil {
+		mode, err := workflowMCPExecutionMode(*selection.ExecutionMode)
+		if err != nil {
+			return mcpServer.MCPToolCapability{}, err
+		}
+		if mcppolicy.ExecutionModeRank(mode) <
+			mcppolicy.ExecutionModeRank(
+				mcppolicy.NormalizedExecutionMode(tool.ExecutionMode),
+			) {
+			return mcpServer.MCPToolCapability{}, errors.New(
+				"mcp execution override weakens the effective server policy",
+			)
+		}
+		output.ExecutionMode = mode
+	}
+	return output, nil
+}
+
+func workflowMCPApprovalRule(
+	value string,
+) (mcppolicy.MCPApprovalRule, error) {
+	if strings.TrimSpace(value) != value {
+		return "", errors.New("mcp approval override is not normalized")
+	}
+
+	rule := mcppolicy.MCPApprovalRule(value)
+	switch rule {
+	case mcppolicy.MCPApprovalRuleAllow,
+		mcppolicy.MCPApprovalRuleAsk,
+		mcppolicy.MCPApprovalRuleDeny:
+		return rule, nil
+	default:
+		return "", errors.New("unsupported mcp approval override")
+	}
+}
+
+func workflowMCPExecutionMode(
+	value string,
+) (mcppolicy.MCPExecutionMode, error) {
+	if strings.TrimSpace(value) != value {
+		return "", errors.New("mcp execution override is not normalized")
+	}
+
+	mode := mcppolicy.MCPExecutionMode(value)
+	switch mode {
+	case mcppolicy.MCPExecutionModeAuto,
+		mcppolicy.MCPExecutionModeManual:
+		return mode, nil
+	default:
+		return "", errors.New("unsupported mcp execution override")
+	}
+}
+
+func appendWorkflowMCPResourceContext(
+	ctx context.Context,
+	runtime *mcpConnection.MCPRuntimeManager,
+	output *[]string,
+	serverID mcpServer.ServerID,
+	label string,
+	selections []basesession.MCPResourceSelection,
+) error {
+	if len(selections) == 0 {
+		return nil
+	}
+
+	available, err := runtime.ListResources(ctx, serverID)
+	if err != nil {
+		return err
+	}
+	byURI := make(map[string]mcpServer.MCPResourceRef, len(available))
+	for _, resource := range available {
+		byURI[resource.URI] = resource
+	}
+
+	for _, selection := range selections {
+		resource, found := byURI[selection.URI]
+		if !found {
+			return fmt.Errorf(
+				"selected mcp resource %q is unavailable",
+				selection.URI,
+			)
+		}
+		if selection.ExpectedDigest != "" &&
+			selection.ExpectedDigest != resource.Digest {
+			return fmt.Errorf(
+				"selected mcp resource %q changed since selection",
+				selection.URI,
+			)
+		}
+
+		response, err := runtime.ReadResource(ctx, serverID, selection.URI)
+		if err != nil {
+			return err
+		}
+		if response == nil {
+			return errors.New("mcp resource read returned no response")
+		}
+		text := MCPContentsText(response.Contents)
+		if strings.TrimSpace(text) == "" {
+			return fmt.Errorf(
+				"selected mcp resource %q returned no textual context",
+				selection.URI,
+			)
+		}
+		*output = append(*output, strings.Join([]string{
+			workflowMCPResourceHeading,
+			"server: " + label,
+			"uri: " + selection.URI,
+			text,
+		}, "\n\n"))
+	}
+	return nil
+}
+
+func appendWorkflowMCPResourceTemplateContext(
+	ctx context.Context,
+	runtime *mcpConnection.MCPRuntimeManager,
+	output *[]string,
+	serverID mcpServer.ServerID,
+	label string,
+	selections []basesession.MCPResourceTemplateSelection,
+) error {
+	if len(selections) == 0 {
+		return nil
+	}
+
+	available, err := runtime.ListResourceTemplates(ctx, serverID)
+	if err != nil {
+		return err
+	}
+	byTemplate := make(
+		map[string]mcpServer.MCPResourceTemplateRef,
+		len(available),
+	)
+	for _, resource := range available {
+		byTemplate[resource.URITemplate] = resource
+	}
+
+	for _, selection := range selections {
+		template, found := byTemplate[selection.URITemplate]
+		if !found {
+			return fmt.Errorf(
+				"selected mcp resource template %q is unavailable",
+				selection.URITemplate,
+			)
+		}
+		if selection.ExpectedDigest != "" &&
+			selection.ExpectedDigest != template.Digest {
+			return fmt.Errorf(
+				"selected mcp resource template %q changed since selection",
+				selection.URITemplate,
+			)
+		}
+
+		uri, err := workflowMCPResourceTemplateURI(
+			selection.URITemplate,
+			selection.Arguments,
+		)
+		if err != nil {
+			return err
+		}
+		response, err := runtime.ReadResource(ctx, serverID, uri)
+		if err != nil {
+			return err
+		}
+		if response == nil {
+			return errors.New("mcp resource template read returned no response")
+		}
+		text := MCPContentsText(response.Contents)
+		if strings.TrimSpace(text) == "" {
+			return fmt.Errorf(
+				"selected mcp resource template %q returned no textual context",
+				selection.URITemplate,
+			)
+		}
+		*output = append(*output, strings.Join([]string{
+			workflowMCPResourceTemplateHeading,
+			"server: " + label,
+			"uri: " + uri,
+			text,
+		}, "\n\n"))
+	}
+	return nil
+}
+
+func appendWorkflowMCPPromptContext(
+	ctx context.Context,
+	runtime *mcpConnection.MCPRuntimeManager,
+	output *[]string,
+	serverID mcpServer.ServerID,
+	label string,
+	selections []basesession.MCPPromptSelection,
+) error {
+	if len(selections) == 0 {
+		return nil
+	}
+
+	available, err := runtime.ListPrompts(ctx, serverID)
+	if err != nil {
+		return err
+	}
+	byName := make(map[string]mcpServer.MCPPromptRef, len(available))
+	for _, prompt := range available {
+		byName[prompt.PromptName] = prompt
+	}
+
+	for _, selection := range selections {
+		prompt, found := byName[selection.PromptName]
+		if !found {
+			return fmt.Errorf(
+				"selected mcp prompt %q is unavailable",
+				selection.PromptName,
+			)
+		}
+		if selection.ExpectedDigest != "" &&
+			selection.ExpectedDigest != prompt.Digest {
+			return fmt.Errorf(
+				"selected mcp prompt %q changed since selection",
+				selection.PromptName,
+			)
+		}
+
+		response, err := runtime.GetPrompt(
+			ctx,
+			serverID,
+			selection.PromptName,
+			selection.Arguments,
+		)
+		if err != nil {
+			return err
+		}
+		if response == nil {
+			return errors.New("mcp prompt read returned no response")
+		}
+
+		parts := make([]string, 0, len(response.Messages))
+		for _, message := range response.Messages {
+			text := MCPContentText(message.Content)
+			if strings.TrimSpace(text) != "" {
+				parts = append(parts, message.Role+":\n"+text)
+			}
+		}
+		if len(parts) == 0 {
+			return fmt.Errorf(
+				"selected mcp prompt %q returned no textual context",
+				selection.PromptName,
+			)
+		}
+
+		*output = append(*output, strings.Join([]string{
+			workflowMCPPromptHeading,
+			"server: " + label,
+			"name: " + selection.PromptName,
+			strings.Join(parts, "\n\n"),
+		}, "\n\n"))
+	}
+	return nil
+}
+
+func workflowMCPResourceTemplateURI(
+	template string,
+	arguments map[string]string,
+) (string, error) {
+	parsed, err := url.Parse(template)
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return "", errors.New(
+			"mcp resource template must be an absolute uri",
+		)
+	}
+
+	for name, value := range arguments {
+		template = strings.ReplaceAll(
+			template,
+			"{"+name+"}",
+			url.PathEscape(value),
+		)
+	}
+	if strings.Contains(template, "{") || strings.Contains(template, "}") {
+		return "", errors.New(
+			"mcp resource template arguments are incomplete",
+		)
+	}
+	return template, nil
+}
+
+func workflowMCPToolDescription(
+	tool mcpServer.MCPToolCapability,
+) string {
+	return firstNonBlank(
+		strings.TrimSpace(tool.Description),
+		tool.DisplayName,
+		tool.ToolName,
+	)
+}
 
 type WorkflowTargetPreparer struct {
 	runtime *mcpConnection.MCPRuntimeManager
@@ -113,7 +676,7 @@ func prepareWorkflowMCPTool(
 		if tool.ToolName != toolName {
 			continue
 		}
-		if !v3MCPToolAvailable(tool) {
+		if !workflowMCPToolAvailable(tool) {
 			return workflowsessionRuntime.WorkflowMCP{}, fmt.Errorf(
 				"workflow mcp tool %q is unavailable",
 				toolName,
@@ -184,7 +747,7 @@ func prepareMCPContribution(
 	normalizedSelection := selection
 	normalizedSelection.ToolExposure = exposure
 
-	serverDisplay, contextValues, err := collectMCPServerContext(
+	serverDisplay, contextValues, err := collectWorkflowMCPServerContext(
 		ctx,
 		runtime,
 		serverID,
@@ -194,31 +757,14 @@ func prepareMCPContribution(
 	if err != nil {
 		return workflowsessionRuntime.WorkflowPreparedMCP{}, err
 	}
-	choices, err := collectMCPServerChoices(
+	preparedTools, err := collectWorkflowMCPServerTools(
 		ctx,
 		runtime,
 		serverID,
-		&server,
 		normalizedSelection,
 	)
 	if err != nil {
 		return workflowsessionRuntime.WorkflowPreparedMCP{}, err
-	}
-
-	preparedTools := make([]workflowsessionRuntime.ToolDispatchPlan, 0, len(choices))
-	for _, item := range choices {
-		rawChoice, encodeErr := jsonutil.EncodeToJSONRaw(item.Choice)
-		if encodeErr != nil {
-			return workflowsessionRuntime.WorkflowPreparedMCP{}, encodeErr
-		}
-		canonicalChoice, canonicalErr := jsonutil.CanonicalValueFrom(rawChoice)
-		if canonicalErr != nil {
-			return workflowsessionRuntime.WorkflowPreparedMCP{}, canonicalErr
-		}
-		preparedTools = append(preparedTools, workflowsessionRuntime.ToolDispatchPlan{
-			Call:   item.Call,
-			Choice: canonicalChoice,
-		})
 	}
 
 	templates := make([]basesession.MCPResourceTemplateSelection, len(selection.ResourceTemplates))

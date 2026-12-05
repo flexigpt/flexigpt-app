@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
+	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	"github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/core/composition"
 	toolAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/tool"
@@ -54,6 +55,86 @@ func (e *GoExecutor) EvaluateTool(
 ) (basesession.ToolEvaluation, error) {
 	return basesession.ToolEvaluation{
 		Decision: basesession.ToolEvaluationAllowed,
+	}, nil
+}
+
+// BindPinnedGoTool verifies a Workflow-captured Tool pin and produces the
+// same durable BaseSession binding that normal Session setup produces.
+func (e *GoExecutor) BindPinnedGoTool(
+	ctx context.Context,
+	pin basesession.ArtifactPin,
+) (string, basesession.ToolBinding, error) {
+	if e == nil || e.tools == nil {
+		return "", basesession.ToolBinding{}, errors.New(
+			"go tool executor is unavailable",
+		)
+	}
+
+	resolved, target, err := ResolvePinnedTool(ctx, e.tools, pin)
+	if err != nil {
+		return "", basesession.ToolBinding{}, err
+	}
+	if resolved.Tool.Implementation.Kind != toolv1.ImplementationKindGo {
+		return "", basesession.ToolBinding{}, fmt.Errorf(
+			"tool %q is not a Go Tool",
+			resolved.Tool.Name,
+		)
+	}
+
+	binding, err := GoToolBindingForResolvedTool(resolved, target)
+	if err != nil {
+		return "", basesession.ToolBinding{}, err
+	}
+	return string(resolved.Tool.Name), binding, nil
+}
+
+// GoToolBindingForResolvedTool is the one durable Go Tool binding encoder.
+// Normal Session setup and direct Workflow Tool nodes both use this function.
+func GoToolBindingForResolvedTool(
+	resolved toolAPI.ResolvedToolView,
+	target composition.CapabilityTarget,
+) (basesession.ToolBinding, error) {
+	if resolved.Tool.Implementation.Kind != toolv1.ImplementationKindGo {
+		return basesession.ToolBinding{}, errors.New(
+			"resolved Tool is not a Go Tool",
+		)
+	}
+	if strings.TrimSpace(resolved.Tool.Implementation.Function) == "" {
+		return basesession.ToolBinding{}, errors.New(
+			"resolved Go Tool has no function",
+		)
+	}
+
+	artifact := resolved.Tool.Artifact
+	ref := artifactModel.ArtifactRef{
+		RootID:     artifact.RootID,
+		ArtifactID: artifact.ID,
+	}
+	if target.Form != composition.TargetFormArtifact ||
+		target.Artifact == nil ||
+		*target.Artifact != ref {
+		return basesession.ToolBinding{}, errors.New(
+			"resolved Go Tool target differs from its Artifact identity",
+		)
+	}
+
+	raw, err := jsonutil.MarshalCanonicalObject(
+		GoBinding{
+			Target: target,
+			Used:   *resolvedArtifact(resolved),
+		},
+		1<<20,
+	)
+	if err != nil {
+		return basesession.ToolBinding{}, err
+	}
+	data, err := jsonutil.CanonicalValueFrom(raw)
+	if err != nil {
+		return basesession.ToolBinding{}, err
+	}
+	return basesession.ToolBinding{
+		Kind: basesession.ToolBindingKindGo,
+		Data: data,
 	}, nil
 }
 
@@ -112,11 +193,11 @@ func (e *GoExecutor) ExecuteTool(
 		durationMilliseconds(binding.TimeoutMS),
 	)
 
-	rawOutputs, err := CanonicalToolOutputs(outputs)
+	adapted, err := AdaptToolOutputs(outputs)
 	if err != nil {
 		return basesession.ToolExecutionResult{}, err
 	}
-	structured, err := jsonutil.CanonicalValueFrom(rawOutputs)
+	structured, err := jsonutil.CanonicalValueFrom(adapted.Structured)
 	if err != nil {
 		return basesession.ToolExecutionResult{}, err
 	}
@@ -124,12 +205,12 @@ func (e *GoExecutor) ExecuteTool(
 	result := basesession.ToolExecutionResult{
 		HasResult:  true,
 		Kind:       basesession.ToolResultKindSuccess,
-		Text:       string(structured),
-		Contents:   OutputItemsFromLLMToolOutputs(outputs),
+		Text:       adapted.Text,
+		Contents:   adapted.Contents,
 		Structured: structured,
 	}
 	if invokeErr != nil {
-		result.Kind = basesession.ToolResultKindError
+		result.Kind = basesession.ToolResultKindUncertain
 		result.Error = invokeErr.Error()
 	}
 

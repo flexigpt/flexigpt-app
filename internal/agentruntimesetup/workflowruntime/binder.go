@@ -46,10 +46,8 @@ func (b *Binder) BindWork(
 	request workflowsessionRuntime.WorkDispatchRequest,
 ) (workflowsessionRuntime.BindResult, error) {
 	switch request.WorkItem.Type {
-	case workflowsessionRuntime.WorkItemTypeService:
-		return b.bindService(ctx, request)
-	case workflowsessionRuntime.WorkItemTypeActivity:
-		return b.bindActivity(ctx, request)
+	case workflowsessionRuntime.WorkItemTypeService, workflowsessionRuntime.WorkItemTypeActivity:
+		return b.bindExternal(ctx, request)
 	default:
 		return b.Base.BindWork(ctx, request)
 	}
@@ -142,40 +140,34 @@ func (b *Binder) ValidatePortPlans(
 	return validator.ValidatePortPlans(ctx, request)
 }
 
-func (b *Binder) bindService(
+func (b *Binder) bindExternal(
 	ctx context.Context,
 	request workflowsessionRuntime.WorkDispatchRequest,
 ) (workflowsessionRuntime.BindResult, error) {
-	payload := request.WorkItem.Input.Service
+	payload := request.WorkItem.Input.External
 	if payload == nil {
-		return workflowsessionRuntime.BindResult{}, errors.New("service work item payload is missing")
-	}
-	binding, found := b.Bindings.Service(payload.ServiceID)
-	if !found || binding.Version() != payload.BindingVersion {
-		return workflowsessionRuntime.BindResult{}, fmt.Errorf(
-			"%w: service %q version %q",
-			ErrBindingUnavailable,
-			payload.ServiceID,
-			payload.BindingVersion,
+		return workflowsessionRuntime.BindResult{}, errors.New(
+			"external work item payload is missing",
 		)
 	}
-	return bindExternal(ctx, binding, payload.BindingVersion, request)
-}
 
-func (b *Binder) bindActivity(
-	ctx context.Context,
-	request workflowsessionRuntime.WorkDispatchRequest,
-) (workflowsessionRuntime.BindResult, error) {
-	payload := request.WorkItem.Input.Activity
-	if payload == nil {
-		return workflowsessionRuntime.BindResult{}, errors.New("activity work item payload is missing")
+	var (
+		binding workbinding.Binding
+		found   bool
+	)
+	switch request.WorkItem.Type {
+	case workflowsessionRuntime.WorkItemTypeService:
+		binding, found = b.Bindings.Service(payload.ID)
+	case workflowsessionRuntime.WorkItemTypeActivity:
+		binding, found = b.Bindings.Activity(payload.ID)
+
+	default:
 	}
-	binding, found := b.Bindings.Activity(payload.ActivityID)
 	if !found || binding.Version() != payload.BindingVersion {
 		return workflowsessionRuntime.BindResult{}, fmt.Errorf(
-			"%w: activity %q version %q",
+			"%w: external binding %q version %q",
 			ErrBindingUnavailable,
-			payload.ActivityID,
+			payload.ID,
 			payload.BindingVersion,
 		)
 	}
@@ -342,120 +334,51 @@ func externalAttemptID(
 func externalWorkContext(
 	item workflowsessionRuntime.WorkItem,
 ) (jsonutil.CanonicalValue, error) {
-	switch item.Type {
-	case workflowsessionRuntime.WorkItemTypeService:
-		if item.Input.Service == nil {
-			return nil, errors.New("service work item payload is missing")
-		}
-		return item.Input.Service.Context.Clone(), nil
-
-	case workflowsessionRuntime.WorkItemTypeActivity:
-		if item.Input.Activity == nil {
-			return nil, errors.New("activity work item payload is missing")
-		}
-		return item.Input.Activity.Context.Clone(), nil
-
-	default:
-		return nil, fmt.Errorf(
-			"unsupported external work item type %q",
-			item.Type,
-		)
+	if item.Input.External == nil {
+		return nil, errors.New("external work item payload is missing")
 	}
+	return item.Input.External.Context, nil
 }
 
 func externalWorkInput(
 	item workflowsessionRuntime.WorkItem,
 ) (jsonutil.CanonicalValue, error) {
-	switch item.Type {
-	case workflowsessionRuntime.WorkItemTypeService:
-		if item.Input.Service == nil {
-			return nil, errors.New("service work item payload is missing")
-		}
-		return item.Input.Service.Input.Clone(), nil
-
-	case workflowsessionRuntime.WorkItemTypeActivity:
-		if item.Input.Activity == nil {
-			return nil, errors.New("activity work item payload is missing")
-		}
-		return item.Input.Activity.Input.Clone(), nil
-
-	default:
-		return nil, fmt.Errorf(
-			"unsupported external work item type %q",
-			item.Type,
-		)
+	if item.Input.External == nil {
+		return nil, errors.New("external work item payload is missing")
 	}
+	return item.Input.External.Input, nil
 }
 
 func externalSemanticBinding(
 	item workflowsessionRuntime.WorkItem,
 	binding workflowsessionRuntime.SemanticBinding,
 ) (workflowsessionRuntime.SemanticBinding, error) {
-	if binding.Service != nil || binding.Activity != nil {
-		return workflowsessionRuntime.SemanticBinding{}, errors.New(
-			"external binding returned an unexpected dispatch plan",
-		)
-	}
-
-	switch item.Type {
-	case workflowsessionRuntime.WorkItemTypeService:
-		if item.Input.Service == nil {
-			return workflowsessionRuntime.SemanticBinding{}, errors.New(
-				"service work item payload is missing",
-			)
-		}
-		binding.Service = &workflowsessionRuntime.ServiceDispatchPlan{
-			ID:             item.Input.Service.ServiceID,
-			BindingVersion: item.Input.Service.BindingVersion,
-			Input:          item.Input.Service.Input.Clone(),
-			Context:        item.Input.Service.Context.Clone(),
-			Ports:          cloneExternalPortPlans(item.Ports),
-			PortInputs:     cloneExternalPortInputs(item.PortInputs),
-			Effect:         item.Effect,
-		}
-
-	case workflowsessionRuntime.WorkItemTypeActivity:
-		if item.Input.Activity == nil {
-			return workflowsessionRuntime.SemanticBinding{}, errors.New(
-				"activity work item payload is missing",
-			)
-		}
-		binding.Activity = &workflowsessionRuntime.ActivityDispatchPlan{
-			ID:             item.Input.Activity.ActivityID,
-			BindingVersion: item.Input.Activity.BindingVersion,
-			Input:          item.Input.Activity.Input.Clone(),
-			Context:        item.Input.Activity.Context.Clone(),
-			Ports:          cloneExternalPortPlans(item.Ports),
-			PortInputs:     cloneExternalPortInputs(item.PortInputs),
-			Effect:         item.Effect,
-		}
-
-	default:
+	if item.Type != workflowsessionRuntime.WorkItemTypeService &&
+		item.Type != workflowsessionRuntime.WorkItemTypeActivity {
 		return workflowsessionRuntime.SemanticBinding{}, fmt.Errorf(
 			"unsupported external work item type %q",
 			item.Type,
 		)
+	}
+	if item.Input.External == nil {
+		return workflowsessionRuntime.SemanticBinding{}, errors.New(
+			"external work item payload is missing",
+		)
+	}
+	binding.External = &workflowsessionRuntime.ExternalDispatchPlan{
+		ID:             item.Input.External.ID,
+		BindingVersion: item.Input.External.BindingVersion,
+		Input:          item.Input.External.Input,
+		Context:        item.Input.External.Context,
+		Ports:          item.Ports,
+		PortInputs:     item.PortInputs,
+		Effect:         item.Effect,
 	}
 
 	if err := binding.Validate(); err != nil {
 		return workflowsessionRuntime.SemanticBinding{}, err
 	}
 	return binding, nil
-}
-
-func cloneExternalPortPlans(
-	values []workflowsessionRuntime.PortPlan,
-) []workflowsessionRuntime.PortPlan {
-	if len(values) == 0 {
-		return nil
-	}
-	output := make([]workflowsessionRuntime.PortPlan, len(values))
-	for index := range values {
-		output[index] = values[index]
-		output[index].Schema = values[index].Schema.Clone()
-		output[index].ChannelSchema = values[index].ChannelSchema.Clone()
-	}
-	return output
 }
 
 func requireExternalPortCapabilities(
@@ -536,47 +459,27 @@ func cloneExternalPortInputs(
 func (b *Binder) validateExternalPortPlans(
 	request workflowsessionRuntime.WorkDispatchRequest,
 ) error {
+	if request.WorkItem.Input.External == nil {
+		return errors.New("external work item payload is missing")
+	}
+	var (
+		binding workbinding.Binding
+		found   bool
+	)
 	switch request.WorkItem.Type {
 	case workflowsessionRuntime.WorkItemTypeService:
-		if request.WorkItem.Input.Service == nil {
-			return errors.New("service work item payload is missing")
-		}
-		binding, found := b.Bindings.Service(
-			request.WorkItem.Input.Service.ServiceID,
-		)
-		if !found {
-			return ErrBindingUnavailable
-		}
-		domainRequest, err := externalWorkRequest(
-			request,
-		)
-		if err != nil {
-			return err
-		}
-		return requireExternalPortCapabilities(
-			binding,
-			request.WorkItem,
-			domainRequest,
-		)
-
+		binding, found = b.Bindings.Service(request.WorkItem.Input.External.ID)
 	case workflowsessionRuntime.WorkItemTypeActivity:
-		if request.WorkItem.Input.Activity == nil {
-			return errors.New("activity work item payload is missing")
-		}
-		binding, found := b.Bindings.Activity(
-			request.WorkItem.Input.Activity.ActivityID,
-		)
-		if !found {
-			return ErrBindingUnavailable
-		}
-		domainRequest, err := externalWorkRequest(
-			request,
-		)
-		if err != nil {
-			return err
-		}
-		return requireExternalPortCapabilities(binding, request.WorkItem, domainRequest)
+		binding, found = b.Bindings.Activity(request.WorkItem.Input.External.ID)
 	default:
 		return errors.New("external port validation has another work item type")
 	}
+	if !found {
+		return ErrBindingUnavailable
+	}
+	domainRequest, err := externalWorkRequest(request)
+	if err != nil {
+		return err
+	}
+	return requireExternalPortCapabilities(binding, request.WorkItem, domainRequest)
 }

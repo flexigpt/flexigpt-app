@@ -22,6 +22,17 @@ type ModelStream struct {
 	OnThinking func(string) error
 }
 
+type ModelOperationPreparationRequest struct {
+	SessionID            SessionID
+	TurnID               TurnID
+	OperationID          ModelOperationID
+	Defaults             SessionConfiguration
+	History              []ConversationMessage
+	Current              ConversationMessage
+	ContinuationRevision Revision
+	Replay               *OperationPreparation
+}
+
 type ModelExecutionRequest struct {
 	SessionID      SessionID             `json:"sessionID"`
 	TurnID         TurnID                `json:"turnID"`
@@ -31,6 +42,7 @@ type ModelExecutionRequest struct {
 	Current        ConversationMessage   `json:"current"`
 	SkillSessionID string                `json:"skillSessionID,omitempty"`
 	Preparation    OperationPreparation  `json:"-"`
+	Replay         OperationPreparation  `json:"-"`
 }
 
 type ModelExecutionResult struct {

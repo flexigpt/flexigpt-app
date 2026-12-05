@@ -65,6 +65,7 @@ func (c *coordinator) prepareSkills(
 	output := preparedSkills{
 		definitions: make([]provider.SkillDef, 0, len(resolved.Values)),
 		byArtifact:  make(map[string]provider.SkillDef, len(resolved.Values)),
+		pins:        make([]basesession.ArtifactPin, 0, len(resolved.Values)),
 		byDefinition: make(
 			map[provider.SkillDef]basesession.ArtifactReference,
 			len(resolved.Values),
@@ -244,6 +245,12 @@ func (c *coordinator) prepareSkills(
 		output.definitions = append(output.definitions, value.Definition)
 		output.byArtifact[key] = value.Definition
 		output.byDefinition[value.Definition] = reference
+		output.pins = append(output.pins, basesession.ArtifactPin{
+			RootID:     string(value.Artifact.RootID),
+			ArtifactID: string(value.Artifact.ArtifactID),
+			Revision:   value.Revision,
+			Digest:     value.DefinitionDigest,
+		})
 		usedByDefinition[value.Definition] = used
 		effective = append(effective, reference)
 

@@ -65,9 +65,9 @@ func effectStateForSettlement(
 		if result.Output != nil &&
 			result.Output.Tool != nil {
 			switch result.Output.Tool.Kind {
-			case basesession.ToolOutputKindError, basesession.ToolOutputKindSkipped:
+			case basesession.ToolResultKindError, basesession.ToolResultKindSkipped:
 				return EffectStateConfirmedNotApplied
-			case basesession.ToolOutputKindSuccess:
+			case basesession.ToolResultKindSuccess:
 				return EffectStateConfirmedApplied
 			default:
 				return EffectStateUncertain
