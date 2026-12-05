@@ -1,6 +1,7 @@
 package toolruntime
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -47,6 +48,51 @@ func NewWorkflowToolPreparer(
 		)
 	}
 	return &WorkflowToolPreparer{tools: tools}, nil
+}
+
+// PrepareWorkflowTool captures the same BaseSession Tool binding used by
+// normal Session setup. Direct Workflow Tool WorkItems retain this immutable
+// proposal and do not resolve a second binding at dispatch time.
+func (p *WorkflowToolPreparer) PrepareWorkflowTool(
+	ctx context.Context,
+	pin basesession.ArtifactPin,
+) (basesession.ToolCallProposal, error) {
+	resolved, target, err := ResolvePinnedTool(ctx, p.tools, pin)
+	if err != nil {
+		return basesession.ToolCallProposal{}, err
+	}
+	if resolved.Tool.Implementation.Kind == toolv1.ImplementationKindSDK {
+		return basesession.ToolCallProposal{}, ErrProviderManagedWorkflowTool
+	}
+	if resolved.Tool.Implementation.Kind != toolv1.ImplementationKindGo {
+		return basesession.ToolCallProposal{}, fmt.Errorf(
+			"unsupported workflow tool implementation %q",
+			resolved.Tool.Implementation.Kind,
+		)
+	}
+
+	binding, err := GoToolBindingForResolvedTool(resolved, target)
+	if err != nil {
+		return basesession.ToolCallProposal{}, err
+	}
+	return basesession.ToolCallProposal{
+		Name: string(resolved.Tool.Name),
+		ChoiceID: StableChoiceID(
+			workflowGoChoicePrefix,
+			pin.RootID,
+			pin.ArtifactID,
+			pin.Digest,
+		),
+		DisplayName: firstNonBlank(
+			resolved.Tool.DisplayName,
+			string(resolved.Tool.Name),
+			"Tool",
+		),
+		Description: strings.TrimSpace(resolved.Tool.Description),
+		Type:        inferenceSpec.ToolTypeFunction,
+		Required:    true,
+		Binding:     binding,
+	}, nil
 }
 
 func (p *WorkflowToolPreparer) IsProviderManagedWorkflowTool(
@@ -237,4 +283,23 @@ func workflowProviderToolChoice(
 		},
 	}
 	return choice, proposal, nil
+}
+
+func firstNonBlank(values ...string) string {
+	for _, value := range values {
+		if strings.TrimSpace(value) != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+func providerToolUserArgumentSchema(
+	resolved toolAPI.ResolvedToolView,
+) (jsonutil.CanonicalValue, error) {
+	if resolved.Tool.UserArgSchema == nil ||
+		len(bytes.TrimSpace(*resolved.Tool.UserArgSchema)) == 0 {
+		return nil, nil
+	}
+	return jsonutil.CanonicalValueFrom(*resolved.Tool.UserArgSchema)
 }

@@ -359,6 +359,15 @@ func (w *SessionRuntimeWrapper) baseSessionRuntime() *basesession.Runtime {
 	return runtimeValue
 }
 
+func (w *SessionRuntimeWrapper) baseToolExecutor() basesession.ToolExecutor {
+	runtimeValue := w.baseSessionRuntime()
+	if runtimeValue == nil {
+		return nil
+	}
+
+	return runtimeValue.SharedToolExecutor()
+}
+
 func (w *SessionRuntimeWrapper) close() {
 	if w == nil {
 		return

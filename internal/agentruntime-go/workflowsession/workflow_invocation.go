@@ -11,19 +11,16 @@ import (
 )
 
 const (
-	workflowLLMActivityPrefix   = "workflow-llm:"
-	workflowLLMInputMidfix      = ":input:"
-	workflowHandoffIntentPrefix = "workflow-handoff:"
-	workflowPathColonSeparator  = ":"
+	workflowLLMMessagePrefix      = "workflow-llm:"
+	workflowLLMMessageInputMidfix = ":input:"
+	workflowHandoffIntentPrefix   = "workflow-handoff:"
+	workflowPathColonSeparator    = ":"
 )
 
 type workflowLLMInvocation struct {
-	Activities         []Activity
 	Defaults           basesession.InvocationDefaults
-	InputActivityID    ActivityID
-	HistoryActivityIDs []ActivityID
-	Context            []string
-	PreparedInvocation *PreparedContributionPlan
+	Messages           []basesession.ConversationMessage
+	CapturedInvocation *basesession.CapturedInvocation
 }
 
 func (v WorkflowLLMInvocation) Validate() error {
@@ -118,8 +115,8 @@ func (i *WorkflowInterpreter) captureWorkflowLLMInvocation(
 		return WorkflowLLMInvocation{}, err
 	}
 	output := WorkflowLLMInvocation{
-		Defaults:        jsonutil.CloneJSONInValue(template.Defaults),
-		PreparedTargets: jsonutil.CloneJSONInValue(template.PreparedTargets),
+		Defaults:        template.Defaults,
+		PreparedTargets: template.PreparedTargets,
 	}
 	messageSegments := template.MessageSegments
 	if len(messageSegments) == 0 {
@@ -142,7 +139,7 @@ func (i *WorkflowInterpreter) captureWorkflowLLMInvocation(
 		for _, message := range values {
 			captured := WorkflowLLMMessage{
 				Role:        message.Role,
-				Attachments: jsonutil.CloneJSONInValue(message.Attachments),
+				Attachments: message.Attachments,
 			}
 			if message.Text != nil {
 				value, err := i.evaluate(*message.Text, program, state)
@@ -269,24 +266,74 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 	template = captured
 	defaults := basesession.InvocationDefaults{}
 	if template.Defaults != nil {
-		overrides := jsonutil.CloneJSONInValue(*template.Defaults)
 		resolved, err := basesession.ResolveInvocationDefaults(
 			defaults,
-			&overrides,
+			template.Defaults,
 		)
 		if err != nil {
 			return workflowLLMInvocation{}, err
 		}
 		defaults = resolved
 	}
+
+	prepared, found := template.PreparedTargets[targetName]
+	if !found {
+		return workflowLLMInvocation{}, errors.New("workflow model or agent invocation has no captured target facts")
+	}
+	capturedInvocation, mcpContext, err := applyPreparedWorkflowInvocation(
+		&defaults,
+		target,
+		prepared,
+	)
+	if err != nil {
+		return workflowLLMInvocation{}, err
+	}
+
+	context := make([]string, 0, len(prepared.WorkspaceContext)+len(mcpContext))
+	context = append(context, prepared.WorkspaceContext...)
+	context = append(context, mcpContext...)
+
+	messages := make([]basesession.ConversationMessage, 0, len(template.Messages))
+	for index := range template.Messages {
+		message := template.Messages[index]
+		text := ""
+		if message.Text != nil {
+			text, err = i.stringValue(*message.Text, program, state)
+			if err != nil {
+				return workflowLLMInvocation{}, err
+			}
+		}
+		messages = append(messages, basesession.ConversationMessage{
+			ID: basesession.MessageID(
+				workflowLLMMessagePrefix +
+					string(frame.ID) +
+					workflowPathColonSeparator +
+					path +
+					workflowLLMMessageInputMidfix +
+					strconv.Itoa(index),
+			),
+			CreatedAt:   state.LogicalTime,
+			Role:        message.Role,
+			Status:      string(basesession.MessageStatusAccepted),
+			Text:        text,
+			Attachments: message.Attachments,
+		})
+	}
+	if len(messages) == 0 {
+		return workflowLLMInvocation{}, errors.New(
+			"workflow model or agent invocation produced no concrete messages",
+		)
+	}
+	messages[len(messages)-1].InjectedContext = context
+
 	for _, instruction := range template.Instructions {
-		content, err := i.stringValue(
+		content, instructionErr := i.stringValue(
 			instruction.Content,
 			program,
 			state,
 		)
-		if err != nil {
-			return workflowLLMInvocation{}, err
+		if instructionErr != nil {
+			return workflowLLMInvocation{}, instructionErr
 		}
 		defaults.SystemInstructions = append(
 			defaults.SystemInstructions,
@@ -298,85 +345,13 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 		)
 	}
 
-	prepared := target.Invocation
-	if value, found := template.PreparedTargets[targetName]; found {
-		prepared = &value
-	}
-	context := make([]string, 0)
-	if prepared != nil {
-		if err := applyPreparedWorkflowInvocation(
-			&defaults,
-			target,
-			*prepared,
-		); err != nil {
-			return workflowLLMInvocation{}, err
-		}
-		for _, value := range prepared.WorkspaceContext {
-			if value != "" {
-				context = append(context, value)
-			}
-		}
-	} else if target.Artifact == nil {
-		return workflowLLMInvocation{}, errors.New(
-			"workflow model or agent target has no source-backed artifact pin",
-		)
-	} else {
-		selection := target.Artifact.Selection()
-		switch target.Kind {
-		case WorkflowTargetModel:
-			defaults.Model = &selection
-		case WorkflowTargetAgent:
-			defaults.Agent = &selection
-		default:
-			return workflowLLMInvocation{}, errors.New(
-				"workflow target is not model or agent",
-			)
-		}
-	}
-
-	activities := make([]Activity, 0, len(template.Messages))
-	activityIDs := make([]ActivityID, 0, len(template.Messages))
-	for index := range template.Messages {
-		message := template.Messages[index]
-		text := ""
-		if message.Text != nil {
-			value, err := i.stringValue(
-				*message.Text,
-				program,
-				state,
-			)
-			if err != nil {
-				return workflowLLMInvocation{}, err
-			}
-			text = value
-		}
-		activityID := ActivityID(
-			workflowLLMActivityPrefix +
-				string(frame.ID) +
-				workflowPathColonSeparator +
-				path +
-				workflowLLMInputMidfix +
-				strconv.Itoa(index),
-		)
-		activities = append(activities, Activity{
-			ID:         activityID,
-			Kind:       ActivityKindMessage,
-			Visibility: ActivityVisibilityAudit,
-			Message: &MessageActivity{
-				Role:        message.Role,
-				Text:        text,
-				Attachments: message.Attachments,
-			},
-		})
-		activityIDs = append(activityIDs, activityID)
-	}
-
+	// The returned messages and captured provider choices become owned by the
+	// admitted Base Turn. This function does not mutate their source template.
+	messages[len(messages)-1].InjectedContext = context
 	return workflowLLMInvocation{
-		Activities:         activities,
 		Defaults:           defaults,
-		InputActivityID:    activityIDs[len(activityIDs)-1],
-		HistoryActivityIDs: activityIDs[:len(activityIDs)-1],
-		Context:            context,
+		Messages:           messages,
+		CapturedInvocation: capturedInvocation,
 	}, nil
 }
 
@@ -388,27 +363,27 @@ func applyPreparedWorkflowInvocation(
 	defaults *basesession.InvocationDefaults,
 	target WorkflowTarget,
 	prepared PreparedContributionPlan,
-) error {
+) (*basesession.CapturedInvocation, []string, error) {
 	if defaults == nil || prepared.Model == nil {
-		return errors.New("workflow invocation has no prepared model")
+		return nil, nil, errors.New("workflow invocation has no prepared model")
 	}
 	if err := prepared.Validate(); err != nil {
-		return err
+		return nil, nil, err
 	}
 
 	switch target.Kind {
 	case WorkflowTargetModel:
 		if target.Artifact == nil || *target.Artifact != *prepared.Model {
-			return errors.New("prepared model differs from workflow target")
+			return nil, nil, errors.New("prepared model differs from workflow target")
 		}
 	case WorkflowTargetAgent:
 		if target.Artifact == nil ||
 			prepared.Agent == nil ||
 			*target.Artifact != *prepared.Agent {
-			return errors.New("prepared agent differs from workflow target")
+			return nil, nil, errors.New("prepared agent differs from workflow target")
 		}
 	default:
-		return errors.New("prepared workflow invocation has another target kind")
+		return nil, nil, errors.New("prepared workflow invocation has another target kind")
 	}
 
 	model := prepared.Model.Selection()
@@ -476,7 +451,15 @@ func applyPreparedWorkflowInvocation(
 			},
 		)
 	}
+
+	captured := &basesession.CapturedInvocation{}
+	mcpContext := make([]string, 0)
 	for _, mcp := range prepared.MCP {
+		if mcp.Prepared {
+			captured.ToolChoices = append(captured.ToolChoices, mcp.PreparedTools...)
+			mcpContext = append(mcpContext, mcp.Context...)
+			continue
+		}
 		defaults.MCP = append(defaults.MCP, basesession.MCPServerSelection{
 			Server:                    mcp.Server.Selection(),
 			IncludeServerInstructions: mcp.IncludeServerInstructions,
@@ -488,7 +471,10 @@ func applyPreparedWorkflowInvocation(
 		})
 	}
 	defaults.SystemInstructions = append(defaults.SystemInstructions, prepared.WorkspaceInstructions...)
-	return nil
+	if len(captured.ToolChoices) == 0 {
+		captured = nil
+	}
+	return captured, mcpContext, nil
 }
 
 func workflowInvocationOverridesTarget(
@@ -514,8 +500,6 @@ func (i *WorkflowInterpreter) invokeWorkflowLLMTarget(
 	targetName string,
 	target WorkflowTarget,
 	call WorkflowCall,
-	input jsonutil.CanonicalValue,
-	contextValue jsonutil.CanonicalValue,
 	effect EffectContract,
 	handoff *ConversationHandoffIntent,
 	ports []PortPlan,
@@ -562,33 +546,7 @@ func (i *WorkflowInterpreter) invokeWorkflowLLMTarget(
 			},
 		)
 	}
-	if len(invocation.Activities) == 0 {
-		return workflowFailure(
-			state,
-			"workflow_invocation_prepare_failed",
-			"workflow model or agent invocation produced no concrete messages",
-		)
-	}
-
-	messages := make([]basesession.ConversationMessage, 0, len(invocation.Activities))
-	for index, activity := range invocation.Activities {
-		if activity.Message == nil {
-			continue
-		}
-		messages = append(messages, basesession.ConversationMessage{
-			ID:          basesession.MessageID(activity.ID),
-			CreatedAt:   state.LogicalTime,
-			Role:        activity.Message.Role,
-			Status:      string(basesession.MessageStatusAccepted),
-			Text:        activity.Message.Text,
-			Attachments: activity.Message.Attachments,
-			Metadata:    activity.Message.Metadata,
-		})
-		if index == len(invocation.Activities)-1 {
-			messages[len(messages)-1].InjectedContext = invocation.Context
-		}
-	}
-	if len(messages) == 0 {
+	if len(invocation.Messages) == 0 {
 		return workflowFailure(
 			state,
 			"workflow_invocation_prepare_failed",
@@ -614,11 +572,12 @@ func (i *WorkflowInterpreter) invokeWorkflowLLMTarget(
 			Budget:      cloneBudget(budget),
 			Ports:       clonePortPlans(ports),
 			Input: WorkItemPayload{BaseTurn: &BaseTurnWork{
-				Policy:   policy,
-				Defaults: basesession.SessionConfigurationFromInvocationDefaults(invocation.Defaults),
-				History:  messages[:len(messages)-1],
-				Current:  messages[len(messages)-1],
-				Handoff:  handoff,
+				Policy:             policy,
+				Defaults:           basesession.SessionConfigurationFromInvocationDefaults(invocation.Defaults),
+				CapturedInvocation: invocation.CapturedInvocation,
+				History:            invocation.Messages[:len(invocation.Messages)-1],
+				Current:            invocation.Messages[len(invocation.Messages)-1],
+				Handoff:            handoff,
 			}},
 		},
 	)
@@ -634,8 +593,6 @@ func (i *WorkflowInterpreter) handoffWorkflowAgentTarget(
 	targetName string,
 	target WorkflowTarget,
 	call WorkflowCall,
-	input jsonutil.CanonicalValue,
-	contextValue jsonutil.CanonicalValue,
 	effect EffectContract,
 	ports []PortPlan,
 	budget *ExecutionBudget,
@@ -695,8 +652,6 @@ func (i *WorkflowInterpreter) handoffWorkflowAgentTarget(
 		targetName,
 		target,
 		call,
-		input,
-		contextValue,
 		effect,
 		&ConversationHandoffIntent{
 			ID:                  workflowHandoffIntentPrefix + string(frame.ID) + workflowPathColonSeparator + path,

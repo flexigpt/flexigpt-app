@@ -13,7 +13,7 @@ import (
 const maximumToolSchemaBytes = 1 << 20
 
 // StableChoiceID creates one durable provider Tool choice identity from a
-// namespace and semantic inputs. Both Session runtimes use this function.
+// namespace and semantic inputs.
 func StableChoiceID(prefix string, values ...string) string {
 	inputLength := len(prefix) + len(values)
 	for _, value := range values {

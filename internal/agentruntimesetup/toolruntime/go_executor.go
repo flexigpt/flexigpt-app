@@ -58,36 +58,6 @@ func (e *GoExecutor) EvaluateTool(
 	}, nil
 }
 
-// BindPinnedGoTool verifies a Workflow-captured Tool pin and produces the
-// same durable BaseSession binding that normal Session setup produces.
-func (e *GoExecutor) BindPinnedGoTool(
-	ctx context.Context,
-	pin basesession.ArtifactPin,
-) (string, basesession.ToolBinding, error) {
-	if e == nil || e.tools == nil {
-		return "", basesession.ToolBinding{}, errors.New(
-			"go tool executor is unavailable",
-		)
-	}
-
-	resolved, target, err := ResolvePinnedTool(ctx, e.tools, pin)
-	if err != nil {
-		return "", basesession.ToolBinding{}, err
-	}
-	if resolved.Tool.Implementation.Kind != toolv1.ImplementationKindGo {
-		return "", basesession.ToolBinding{}, fmt.Errorf(
-			"tool %q is not a Go Tool",
-			resolved.Tool.Name,
-		)
-	}
-
-	binding, err := GoToolBindingForResolvedTool(resolved, target)
-	if err != nil {
-		return "", basesession.ToolBinding{}, err
-	}
-	return string(resolved.Tool.Name), binding, nil
-}
-
 // GoToolBindingForResolvedTool is the one durable Go Tool binding encoder.
 // Normal Session setup and direct Workflow Tool nodes both use this function.
 func GoToolBindingForResolvedTool(

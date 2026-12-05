@@ -1,5 +1,5 @@
 // Package contributionruntime prepares source-pinned Agent and Workspace
-// contributions for Session V3 and Workflow setup. It owns no Runtime state,
+// contributions for BaseSession and Workflow setup. It owns no Runtime state,
 // scheduler, provider client, Artifact Store execution API, or native request
 // envelope.
 package contributionruntime
@@ -868,28 +868,22 @@ func (p *Preparer) prepareWorkspace(
 		) {
 		instructions = ""
 	}
-	prompt := &workflowsessionRuntime.WorkflowPreparedWorkspacePrompt{
-		Instructions: instructions,
-		UserContext:  runtimePlan.Prompt.UserMessage,
-	}
-	output.WorkspacePrompt = prompt
-	output.WorkspacePromptPrepared = true
-	if strings.TrimSpace(prompt.Instructions) != "" {
+	if strings.TrimSpace(instructions) != "" {
 		output.WorkspaceInstructions = append(
 			output.WorkspaceInstructions,
 			basesession.Instruction{
 				ID: workspaceInstructionPrefix + workspacePin.RootID + canonicalSelectionSeparator +
 					workspacePin.ArtifactID + workspaceInstructionsSuffix,
-				Content:   prompt.Instructions,
+				Content:   instructions,
 				Owner:     basesession.ConfigurationOwnerWorkspace,
 				SourceKey: workflowsessionRuntime.PreparedWorkspacePromptKey(workspacePin),
 			},
 		)
 	}
-	if strings.TrimSpace(prompt.UserContext) != "" {
+	if strings.TrimSpace(runtimePlan.Prompt.UserMessage) != "" {
 		output.WorkspaceContext = append(
 			output.WorkspaceContext,
-			prompt.UserContext,
+			runtimePlan.Prompt.UserMessage,
 		)
 	}
 	return nil

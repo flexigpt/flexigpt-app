@@ -271,33 +271,20 @@ const (
 type WorkflowTarget struct {
 	Kind WorkflowTargetKind `json:"kind"`
 
-	Artifact     *basesession.ArtifactPin   `json:"artifact,omitempty"`
-	MCP          *WorkflowMCP               `json:"mcp,omitempty"`
-	ProviderTool *ProviderManagedToolTarget `json:"providerTool,omitempty"`
-	Transport    WorkflowTargetTransport    `json:"transport"`
+	Artifact     *basesession.ArtifactPin      `json:"artifact,omitempty"`
+	Tool         *basesession.ToolCallProposal `json:"tool,omitempty"`
+	ProviderTool *ProviderManagedToolTarget    `json:"providerTool,omitempty"`
+	Transport    WorkflowTargetTransport       `json:"transport"`
 
 	ServiceID      string `json:"serviceID,omitempty"`
 	ActivityID     string `json:"activityID,omitempty"`
 	BindingVersion string `json:"bindingVersion,omitempty"`
 
 	NestedProgram   *ProgramSnapshot           `json:"nestedProgram,omitempty"`
-	ToolName        string                     `json:"toolName,omitempty"`
 	Contract        *WorkflowCallableInterface `json:"contract,omitempty"`
 	Effect          EffectContract             `json:"effect"`
-	Invocation      *PreparedContributionPlan  `json:"invocation,omitempty"`
 	KeyedCapable    bool                       `json:"keyedCapable,omitempty"`
 	DeclarationPath string                     `json:"declarationPath,omitempty"`
-}
-
-type WorkflowMCP struct {
-	Server           basesession.ArtifactPin `json:"server"`
-	ToolName         string                  `json:"toolName"`
-	ProviderToolName string                  `json:"providerToolName"`
-	ChoiceID         string                  `json:"choiceID"`
-	ToolDigest       string                  `json:"toolDigest"`
-	ApprovalRule     string                  `json:"approvalRule"`
-	ExecutionMode    string                  `json:"executionMode"`
-	DiscoveryDigest  string                  `json:"discoveryDigest"`
 }
 
 type WorkflowStepOutcomeStatus string
@@ -1684,8 +1671,6 @@ func (i *WorkflowInterpreter) call(
 			targetName,
 			target,
 			call,
-			input,
-			contextValue,
 			effect,
 			ports,
 			childBudget,
@@ -1694,14 +1679,17 @@ func (i *WorkflowInterpreter) call(
 	state.PendingTarget = targetName
 
 	switch target.Kind {
-	case WorkflowTargetTool:
-		if target.Artifact == nil {
+	case WorkflowTargetTool, WorkflowTargetMCPTool:
+		if target.Tool == nil {
 			return workflowFailure(
 				state,
 				"workflow_target_invalid",
-				"Workflow Tool target has no Artifact pin",
+				"workflow Tool target has no prepared Base Tool binding",
 			)
 		}
+		proposal := *target.Tool
+		proposal.ID = basesession.ToolCallID(string(frame.ID) + ":" + path)
+		proposal.Arguments = input
 		return i.workflowStepWork(
 			program,
 			state,
@@ -1716,62 +1704,7 @@ func (i *WorkflowInterpreter) call(
 				PortInputs:  clonePortInputs(call.PortInputs),
 				Input: WorkItemPayload{
 					Tool: &ToolWork{
-						Proposal: basesession.ToolCallProposal{
-							ID:        basesession.ToolCallID(string(frame.ID) + ":" + path),
-							Name:      target.ToolName,
-							Arguments: input,
-							Required:  true,
-							Binding: basesession.ToolBinding{
-								Kind: basesession.ToolBindingKindUnresolved,
-							},
-						},
-						Target: target.Artifact,
-					},
-				},
-			},
-		)
-
-	case WorkflowTargetMCPTool:
-		if target.MCP == nil {
-			return workflowFailure(
-				state,
-				"workflow_target_invalid",
-				"Workflow MCP Tool target has no MCP binding",
-			)
-		}
-		return i.workflowStepWork(
-			program,
-			state,
-			path,
-			WorkItemIntent{
-				ProgramPath: path,
-				Type:        WorkItemTypeTool,
-				Automatic:   true,
-				Effect:      effect,
-				Budget:      cloneBudget(callBudget),
-				Ports:       clonePortPlans(ports),
-				PortInputs:  clonePortInputs(call.PortInputs),
-				Input: WorkItemPayload{
-					Tool: &ToolWork{
-						Proposal: basesession.ToolCallProposal{
-							ID:        basesession.ToolCallID(string(frame.ID) + ":" + path),
-							Name:      target.MCP.ToolName,
-							Arguments: input,
-							Required:  true,
-							Binding: basesession.ToolBinding{
-								Kind: basesession.ToolBindingKindUnresolved,
-							},
-						},
-						MCP: &WorkflowMCP{
-							Server:           target.MCP.Server,
-							ToolName:         target.MCP.ToolName,
-							ProviderToolName: target.MCP.ProviderToolName,
-							ChoiceID:         target.MCP.ChoiceID,
-							ToolDigest:       target.MCP.ToolDigest,
-							ApprovalRule:     target.MCP.ApprovalRule,
-							ExecutionMode:    target.MCP.ExecutionMode,
-							DiscoveryDigest:  target.MCP.DiscoveryDigest,
-						},
+						Proposal: proposal,
 					},
 				},
 			},
@@ -1898,8 +1831,6 @@ func (i *WorkflowInterpreter) call(
 			targetName,
 			target,
 			call,
-			input,
-			contextValue,
 			effect,
 			nil,
 			ports,
@@ -1954,8 +1885,6 @@ func (i *WorkflowInterpreter) call(
 			targetName,
 			modelTarget,
 			call,
-			input,
-			contextValue,
 			effect,
 			nil,
 			ports,
@@ -3236,33 +3165,51 @@ func (c WorkflowCallableInterface) Validate() error {
 }
 
 func (t WorkflowTarget) Validate() error {
-	var err error
 	switch t.Kind {
 	case WorkflowTargetTool:
-		if strings.TrimSpace(t.ToolName) == "" ||
-			t.MCP != nil ||
-			t.Artifact == nil {
+		if t.Artifact == nil ||
+			t.Tool == nil ||
+			t.ProviderTool != nil {
 			return errors.New("workflow tool target is invalid")
 		}
-		err = validatePin(*t.Artifact)
+		if err := validatePin(*t.Artifact); err != nil {
+			return err
+		}
+		if err := t.Tool.Validate(); err != nil {
+			return err
+		}
+		if t.Tool.Binding.Kind != basesession.ToolBindingKindGo {
+			return errors.New("workflow tool target has no Go Tool binding")
+		}
 
 	case WorkflowTargetMCPTool:
-		if t.MCP == nil || t.Artifact != nil {
+		if t.Artifact == nil ||
+			t.Tool == nil ||
+			t.ProviderTool != nil {
 			return errors.New("workflow mcp tool target is invalid")
 		}
-		err = t.MCP.Validate()
+		if err := validatePin(*t.Artifact); err != nil {
+			return err
+		}
+		if err := t.Tool.Validate(); err != nil {
+			return err
+		}
+		if t.Tool.Binding.Kind != basesession.ToolBindingKindMCP {
+			return errors.New("workflow mcp tool target has no MCP Tool binding")
+		}
 
 	case WorkflowTargetProviderTool:
-		if t.ProviderTool == nil || t.Artifact != nil || t.MCP != nil {
+		if t.ProviderTool == nil || t.Artifact != nil || t.Tool != nil {
 			return errors.New("workflow provider-managed tool target is invalid")
 		}
-		err = t.ProviderTool.Validate()
-
+		if err := t.ProviderTool.Validate(); err != nil {
+			return err
+		}
 	case WorkflowTargetService:
 		if strings.TrimSpace(t.BindingVersion) == "" ||
 			strings.TrimSpace(t.ServiceID) == "" ||
 			t.Artifact != nil ||
-			t.MCP != nil ||
+			t.Tool != nil ||
 			t.ProviderTool != nil {
 			return errors.New("workflow service target is invalid")
 		}
@@ -3271,30 +3218,30 @@ func (t WorkflowTarget) Validate() error {
 		if strings.TrimSpace(t.BindingVersion) == "" ||
 			strings.TrimSpace(t.ActivityID) == "" ||
 			t.Artifact != nil ||
-			t.MCP != nil ||
+			t.Tool != nil ||
 			t.ProviderTool != nil {
 			return errors.New("workflow activity target is invalid")
 		}
 
 	case WorkflowTargetWorkflow:
-		if t.NestedProgram == nil {
+		if t.NestedProgram == nil || t.Tool != nil {
 			return errors.New("workflow nested target is invalid")
 		}
-		_, err = workflowProgramFromSnapshot(*t.NestedProgram)
+		if _, err := workflowProgramFromSnapshot(*t.NestedProgram); err != nil {
+			return err
+		}
 
-	case WorkflowTargetAgent,
-		WorkflowTargetModel:
-		if t.Artifact == nil {
+	case WorkflowTargetAgent, WorkflowTargetModel:
+		if t.Artifact == nil || t.Tool != nil {
 			return errors.New("workflow model or agent target has no artifact pin")
 		}
-		err = validatePin(*t.Artifact)
-
+		if err := validatePin(*t.Artifact); err != nil {
+			return err
+		}
 	default:
 		return errors.New("workflow target kind is unsupported")
 	}
-	if err != nil {
-		return err
-	}
+
 	if t.Contract != nil {
 		if err := t.Contract.Validate(); err != nil {
 			return err
@@ -3316,21 +3263,6 @@ func (t WorkflowTarget) Validate() error {
 		}
 	}
 	return t.Effect.Validate()
-}
-
-func (m WorkflowMCP) Validate() error {
-	if strings.TrimSpace(m.ToolName) == "" {
-		return errors.New("workflow mcp tool name is required")
-	}
-	if err := validatePin(m.Server); err != nil {
-		return err
-	}
-	if m.ProviderToolName == "" ||
-		m.ChoiceID == "" ||
-		m.ToolDigest == "" {
-		return errors.New("workflow mcp tool binding is incomplete")
-	}
-	return nil
 }
 
 func workflowProgramFromSnapshot(

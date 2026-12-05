@@ -102,6 +102,22 @@ func (p ToolCallProposal) Validate() error {
 	return p.Binding.Validate()
 }
 
+func (p PreparedToolChoice) Validate() error {
+	if len(p.Choice) == 0 || !p.Choice.Valid() {
+		return errors.New("prepared provider tool choice is invalid")
+	}
+	return p.Proposal.Validate()
+}
+
+func (v CapturedInvocation) Validate() error {
+	for _, choice := range v.ToolChoices {
+		if err := choice.Validate(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s SkillSelectionState) Validate() error {
 	if len(s.Enabled) == 0 {
 		return errors.New("skill selection state has no enabled skills")
@@ -215,6 +231,11 @@ func (t Turn) Validate(sessionID SessionID) error {
 	}
 	if err := validateTurnAdmission(t.Owner, t.Scope, t.Policy); err != nil {
 		return err
+	}
+	if t.CapturedInvocation != nil {
+		if err := t.CapturedInvocation.Validate(); err != nil {
+			return err
+		}
 	}
 
 	// Invocation configuration is validated by its owning setup boundary.

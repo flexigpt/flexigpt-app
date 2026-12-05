@@ -364,11 +364,32 @@ func (c *coordinator) PrepareModelOperation(
 	if err != nil {
 		return basesession.OperationPreparation{}, err
 	}
+	capturedChoices, capturedBindings, err := prepareCapturedToolChoices(
+		request.CapturedInvocation,
+	)
+	if err != nil {
+		return basesession.OperationPreparation{}, operationPreparationError(
+			"captured_tool_choices_invalid",
+			err.Error(),
+			plan.summary,
+			err,
+		)
+	}
 	toolChoices, bindings, err = mergeToolBindings(
 		toolChoices,
 		bindings,
 		mcpChoices,
 		mcpBindings,
+	)
+	if err != nil {
+		return basesession.OperationPreparation{}, err
+	}
+
+	toolChoices, bindings, err = mergeToolBindings(
+		toolChoices,
+		bindings,
+		capturedChoices,
+		capturedBindings,
 	)
 	if err != nil {
 		return basesession.OperationPreparation{}, err

@@ -442,6 +442,22 @@ type ToolCallProposal struct {
 	Error           string                  `json:"error,omitempty"`
 }
 
+// PreparedToolChoice is an immutable provider Tool choice and its Base-owned
+// binding. Source planning can capture this value before an externally owned
+// Turn is admitted. BaseSession remains the only owner of provider execution
+// and model-originated Tool lifecycle.
+type PreparedToolChoice struct {
+	Choice   jsonutil.CanonicalValue `json:"choice"`
+	Proposal ToolCallProposal        `json:"proposal"`
+}
+
+// CapturedInvocation contains source facts that must be consumed by Base
+// preparation without rebuilding a Workflow-selected request from live
+// Agent, Workspace, or MCP graphs.
+type CapturedInvocation struct {
+	ToolChoices []PreparedToolChoice `json:"toolChoices,omitempty"`
+}
+
 type Wait struct {
 	ID                 WaitID                  `json:"id"`
 	Kind               WaitKind                `json:"kind"`
@@ -548,6 +564,7 @@ type Turn struct {
 	UpdatedAt              time.Time             `json:"updatedAt"`
 	Driver                 DriverState           `json:"driver"`
 	Defaults               SessionConfiguration  `json:"defaults"`
+	CapturedInvocation     *CapturedInvocation   `json:"capturedInvocation,omitempty"`
 	SkillState             SkillSessionState     `json:"skillState"`
 	Controls               AutomationControls    `json:"controls"`
 	Limits                 TurnLimits            `json:"limits"`
@@ -692,15 +709,16 @@ type StartTurnCommand struct {
 }
 
 type StartExternalTurnCommand struct {
-	Meta      CommandMeta          `json:"meta"`
-	SessionID SessionID            `json:"sessionID"`
-	TurnID    TurnID               `json:"turnID"`
-	Owner     TurnOwner            `json:"owner"`
-	Scope     InteractionScope     `json:"scope"`
-	Policy    TurnExecutionPolicy  `json:"policy"`
-	Input     ExternalTurnInput    `json:"input"`
-	Defaults  SessionConfiguration `json:"defaults"`
-	Limits    *TurnLimits          `json:"limits,omitempty"`
+	Meta               CommandMeta          `json:"meta"`
+	SessionID          SessionID            `json:"sessionID"`
+	TurnID             TurnID               `json:"turnID"`
+	Owner              TurnOwner            `json:"owner"`
+	Scope              InteractionScope     `json:"scope"`
+	Policy             TurnExecutionPolicy  `json:"policy"`
+	Input              ExternalTurnInput    `json:"input"`
+	Defaults           SessionConfiguration `json:"defaults"`
+	CapturedInvocation *CapturedInvocation  `json:"capturedInvocation,omitempty"`
+	Limits             *TurnLimits          `json:"limits,omitempty"`
 }
 
 type UpdateContinuationInputCommand struct {

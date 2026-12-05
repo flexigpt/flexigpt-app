@@ -6,7 +6,6 @@ import (
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
-	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
 	skillRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/skill"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/attachmentruntime"
@@ -16,7 +15,6 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/textruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/toolruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/workflowruntime"
-	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/workflowsessionruntime"
 	"github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact"
 	agentAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/agent"
 	"github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/core/composition"
@@ -44,21 +42,17 @@ func registerApplicationWorkflowBindings(
 }
 
 type WorkflowSessionParams struct {
-	Artifacts        artifact.API
-	Tools            *toolAPI.Service
-	ToolCaller       toolruntime.GoToolCaller
-	MCPBridge        *invocation.ToolBridge
 	Events           workflowsessionRuntime.EventPublisher
 	WorkflowBindings *workflowruntime.BindingRegistry
 	Workflow         *workflowruntime.Admission
 	BaseTurns        *basesession.Runtime
+	BaseTools        basesession.ToolExecutor
 }
 
 func newWorkflowSessionAdmission(
 	artifacts artifact.API,
 	resolver *composition.Resolver,
 	tools *toolAPI.Service,
-	toolCaller toolruntime.GoToolCaller,
 	models *modelruntime.SourceResolver,
 	agents *agentAPI.Service,
 	mcpRuntime *mcpConnection.MCPRuntimeManager,
@@ -72,7 +66,6 @@ func newWorkflowSessionAdmission(
 	}
 	if artifacts == nil ||
 		tools == nil ||
-		toolCaller == nil ||
 		models == nil ||
 		agents == nil ||
 		mcpRuntime == nil ||
@@ -140,21 +133,13 @@ func InitComposedWorkflowSessionRuntime(
 		return errWorkflowSessionDependencies
 	}
 
-	baseBinder, err := workflowsessionruntime.New(
-		workflowsessionruntime.Dependencies{
-			Artifacts:  params.Artifacts,
-			Tools:      params.Tools,
-			ToolCaller: params.ToolCaller,
-			MCPBridge:  params.MCPBridge,
-		},
+	baseBinder, err := workflowsessionRuntime.NewBaseToolBinder(
+		params.BaseTools,
 	)
 	if err != nil {
 		return err
 	}
-	composed, err := workflowruntime.NewBinder(
-		baseBinder,
-		params.WorkflowBindings,
-	)
+	composed, err := workflowruntime.NewBinder(baseBinder, params.WorkflowBindings)
 	if err != nil {
 		return err
 	}

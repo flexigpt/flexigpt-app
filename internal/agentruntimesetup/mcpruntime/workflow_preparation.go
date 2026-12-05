@@ -109,7 +109,7 @@ func collectWorkflowMCPServerTools(
 	runtime *mcpConnection.MCPRuntimeManager,
 	serverID mcpServer.ServerID,
 	selection basesession.MCPServerSelection,
-) ([]workflowsessionRuntime.ToolDispatchPlan, error) {
+) ([]basesession.PreparedToolChoice, error) {
 	available, err := runtime.ListTools(ctx, serverID)
 	if err != nil {
 		return nil, err
@@ -125,7 +125,7 @@ func collectWorkflowMCPServerTools(
 	})
 
 	output := make(
-		[]workflowsessionRuntime.ToolDispatchPlan,
+		[]basesession.PreparedToolChoice,
 		0,
 		len(selected),
 	)
@@ -167,7 +167,7 @@ func collectWorkflowMCPServerTools(
 			return nil, err
 		}
 
-		output = append(output, workflowsessionRuntime.ToolDispatchPlan{
+		output = append(output, basesession.PreparedToolChoice{
 			Proposal: basesession.ToolCallProposal{
 				ID: basesession.ToolCallID(
 					workflowMCPPreparedChoicePrefix + choice.ID,
@@ -591,13 +591,15 @@ func NewWorkflowTargetPreparer(
 	return &WorkflowTargetPreparer{runtime: runtime}, nil
 }
 
+// PrepareWorkflowMCPTool captures the same durable Base Tool proposal used by
+// direct graph Tool execution. It does not return a Workflow-owned Tool model.
 func (p *WorkflowTargetPreparer) PrepareWorkflowMCPTool(
 	ctx context.Context,
 	server basesession.ArtifactPin,
 	toolName string,
-) (workflowsessionRuntime.WorkflowMCP, error) {
+) (basesession.ToolCallProposal, error) {
 	if p == nil || p.runtime == nil {
-		return workflowsessionRuntime.WorkflowMCP{}, errors.New(
+		return basesession.ToolCallProposal{}, errors.New(
 			"workflow mcp target preparer is unavailable",
 		)
 	}
@@ -625,9 +627,9 @@ func prepareWorkflowMCPTool(
 	runtime *mcpConnection.MCPRuntimeManager,
 	server basesession.ArtifactPin,
 	toolName string,
-) (workflowsessionRuntime.WorkflowMCP, error) {
+) (basesession.ToolCallProposal, error) {
 	if runtime == nil {
-		return workflowsessionRuntime.WorkflowMCP{}, errors.New(
+		return basesession.ToolCallProposal{}, errors.New(
 			"workflow mcp runtime is unavailable",
 		)
 	}
@@ -635,7 +637,7 @@ func prepareWorkflowMCPTool(
 		server.ArtifactID == "" ||
 		server.Revision == 0 ||
 		server.Digest == "" {
-		return workflowsessionRuntime.WorkflowMCP{}, errors.New(
+		return basesession.ToolCallProposal{}, errors.New(
 			"workflow mcp server artifact pin is incomplete",
 		)
 	}
@@ -645,55 +647,80 @@ func prepareWorkflowMCPTool(
 		ArtifactID: artifactModel.ArtifactID(server.ArtifactID),
 	}
 	if err := ref.Validate(); err != nil {
-		return workflowsessionRuntime.WorkflowMCP{}, err
+		return basesession.ToolCallProposal{}, err
 	}
 
 	serverID, err := ServerIDForArtifact(ref)
 	if err != nil {
-		return workflowsessionRuntime.WorkflowMCP{}, err
+		return basesession.ToolCallProposal{}, err
 	}
 	status, err := runtime.Status(ctx, serverID)
 	if err != nil {
-		return workflowsessionRuntime.WorkflowMCP{}, err
+		return basesession.ToolCallProposal{}, err
 	}
 	if status == nil || status.Status != mcpServer.MCPServerStatusReady {
-		return workflowsessionRuntime.WorkflowMCP{}, fmt.Errorf(
+		return basesession.ToolCallProposal{}, fmt.Errorf(
 			"workflow mcp server %q is not connected",
 			serverID,
 		)
 	}
 	if status.SnapshotDigest == "" {
-		return workflowsessionRuntime.WorkflowMCP{}, errors.New(
+		return basesession.ToolCallProposal{}, errors.New(
 			"workflow mcp server has no discovery snapshot digest",
 		)
 	}
 
 	tools, err := runtime.ListTools(ctx, serverID)
 	if err != nil {
-		return workflowsessionRuntime.WorkflowMCP{}, err
+		return basesession.ToolCallProposal{}, err
 	}
 	for _, tool := range tools {
 		if tool.ToolName != toolName {
 			continue
 		}
 		if !workflowMCPToolAvailable(tool) {
-			return workflowsessionRuntime.WorkflowMCP{}, fmt.Errorf(
+			return basesession.ToolCallProposal{}, fmt.Errorf(
 				"workflow mcp tool %q is unavailable",
 				toolName,
 			)
 		}
-		return workflowsessionRuntime.WorkflowMCP{
-			Server:           server,
-			ToolName:         tool.ToolName,
-			ProviderToolName: tool.ProviderToolName,
-			ChoiceID:         tool.ChoiceID,
-			ToolDigest:       tool.Digest,
-			ApprovalRule:     string(tool.ApprovalRule),
-			ExecutionMode:    string(tool.ExecutionMode),
-			DiscoveryDigest:  status.SnapshotDigest,
+		binding, bindErr := ToolBindingDataForMapping(
+			invocation.MappedToolBinding{
+				Server:           serverID,
+				ProviderToolName: tool.ProviderToolName,
+				ChoiceID:         tool.ChoiceID,
+				ToolName:         tool.ToolName,
+				ToolDigest:       tool.Digest,
+				ApprovalRule:     tool.ApprovalRule,
+				ExecutionMode:    tool.ExecutionMode,
+				AppResourceURI:   appResourceURI(tool.App),
+				Visibility:       appVisibility(tool.App),
+			},
+		)
+		if bindErr != nil {
+			return basesession.ToolCallProposal{}, bindErr
+		}
+		return basesession.ToolCallProposal{
+			Name:     tool.ProviderToolName,
+			ChoiceID: tool.ChoiceID,
+			DisplayName: firstNonBlank(
+				tool.DisplayName,
+				tool.ToolName,
+				workflowMCPDefaultToolDisplayName,
+			),
+			Description: strings.TrimSpace(tool.Description),
+			Type:        inferenceSpec.ToolTypeFunction,
+			Arguments:   jsonutil.MustCanonicalValue(map[string]any{}),
+			Required:    true,
+			Automatic:   tool.ExecutionMode == mcppolicy.MCPExecutionModeAuto,
+			Source:      basesession.ToolCallSourceModel,
+			Binding: basesession.ToolBinding{
+				Kind: basesession.ToolBindingKindMCP,
+				Data: binding,
+			},
 		}, nil
 	}
-	return workflowsessionRuntime.WorkflowMCP{}, fmt.Errorf(
+	return basesession.ToolCallProposal{}, fmt.Errorf(
 		"workflow mcp tool %q is unavailable",
 		toolName,
 	)

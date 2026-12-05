@@ -12,8 +12,8 @@ import (
 )
 
 // MCPToolOutputSemantics is the common provider-neutral representation of an
-// MCP response. Session V2 and V3 retain their own orchestration state but
-// share this domain conversion for text, structured output, images, and files.
+// MCP response. BaseSession and graph-scheduled direct Tool work share this
+// domain conversion for text, structured output, images, and files.
 type MCPToolOutputSemantics struct {
 	Text       string
 	Contents   []inferenceSpec.ToolOutputItemUnion

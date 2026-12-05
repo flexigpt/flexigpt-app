@@ -316,13 +316,17 @@ The interaction boundary has two necessary translations:
 
 This boundary is narrow. It does not translate between two complete model execution representations.
 
-`internal/agentruntimesetup/workflowsessionruntime` currently contains a second Model and Tool binder. Its Model and Agent execution responsibilities must be reduced or moved to the shared Base setup path.
+Direct Workflow Tool nodes persist a prepared Base `ToolCallProposal` during
+Workflow admission. The Workflow graph adapter calls the shared BaseSession
+`ToolExecutor`; it does not construct another Go, MCP, or Skill executor.
 
-After reconciliation, any remaining package at that path should contain only required composition and graph-to-Base coordination. A separate package is not required if its remaining behavior fits the existing setup packages.
+There is no `agentruntimesetup/workflowsessionruntime` package. Its duplicate
+direct-Tool binder was removed after its graph-only wait and result adaptation
+was moved into `agentruntime-go/workflowsession`.
 
 Direct Workflow Tool adaptation now uses BaseSession `ToolExecutor` contracts.
-The remaining Workflow binder owns only graph dispatch, WorkItem waits, effect
-projection, and conversion between graph scheduling and Base Tool requests.
+Workflow retains graph dispatch, WorkItem waits, effect projection, and graph
+completion routing.
 
 ### 4.6. Domain execution
 
@@ -662,17 +666,16 @@ The composition must not require an application-specific bridge to implement cor
 
 ## 8. Package and dependency boundaries
 
-| Package or layer                                      | Intended role                                                                 |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `agentruntime-go/basesession`                         | Session aggregate and coherent interaction state machines                     |
-| `agentruntime-go/workflowsession`                     | Durable graph state machines and Base Turn references                         |
-| `agentruntimesetup/sessionruntime`                    | Shared Base preparation, Model execution, and domain composition              |
-| `agentruntimesetup/workflowruntime`                   | Workflow admission, lowering, command preparation, and graph bindings         |
-| `agentruntimesetup/workflowsessionruntime`            | Remaining narrow coordination, if needed after duplicate execution is removed |
-| `agentruntimesetup/contributionruntime`               | Shared source-backed contribution preparation                                 |
-| Model, Tool, Skill, MCP, Attachment domains and setup | Native behavior and domain-specific adaptation                                |
-| `sessionstorev3`                                      | Canonical persistence, owner-preserving writes, recovery, index, FTS, export  |
-| `cmd/agentgo`                                         | Application composition and Wails transport                                   |
+| Package or layer                                      | Intended role                                                                |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `agentruntime-go/basesession`                         | Session aggregate and coherent interaction state machines                    |
+| `agentruntime-go/workflowsession`                     | Durable graph state machines and Base Turn references                        |
+| `agentruntimesetup/sessionruntime`                    | Shared Base preparation, Model execution, and domain composition             |
+| `agentruntimesetup/workflowruntime`                   | Workflow admission, lowering, command preparation, and graph bindings        |
+| `agentruntimesetup/contributionruntime`               | Shared source-backed contribution preparation                                |
+| Model, Tool, Skill, MCP, Attachment domains and setup | Native behavior and domain-specific adaptation                               |
+| `sessionstorev3`                                      | Canonical persistence, owner-preserving writes, recovery, index, FTS, export |
+| `cmd/agentgo`                                         | Application composition and Wails transport                                  |
 
 Dependency rules:
 
@@ -791,11 +794,15 @@ The removed Workflow-owned Model path included `LLMWork`, `LLMOutput`,
 `LLMStreamState`, provider dispatch plans, provider replay, Agent-loop Tool
 batching, and Workflow-owned continuation controls. Direct Workflow Tool,
 Service, and Activity WorkItems remain because they are graph-scheduled domain
-operations rather than model-originated Tool protocol state.
+operations rather than model-originated Tool protocol state. Direct Tool
+WorkItems retain a prepared Base Tool binding and use the same composed
+`ToolExecutor` instance as BaseSession.
 
-Direct Workflow Tool nodes now use the Base Tool binding, evaluation,
-execution, approval, output, and retry contracts. Workflow retains only graph
-attempts, graph waits, effects, port delivery, and graph completion routing.
+Workflow Model and Agent nodes pass captured MCP context through their isolated
+Base Turn message boundary. They pass captured MCP provider Tool choices and
+Base bindings through a Base-owned `CapturedInvocation`. Base setup consumes
+those facts directly and does not rediscover MCP Tool choices while it prepares
+the Turn.
 
 ### 9.5. Setup and domain reuse
 
@@ -809,7 +816,8 @@ Existing shared capabilities include:
 - Source-backed contribution preparation in `contributionruntime`.
 
 Workflow Model and Agent preparation lowers captured source facts into the
-BaseSession configuration contract before external Turn admission. The Base
+BaseSession configuration contract and `CapturedInvocation` before external
+Turn admission. The Base
 setup path remains the only provider-input, provider-output, Tool proposal,
 Tool evaluation, Tool execution, approval, and continuation implementation.
 
@@ -846,15 +854,18 @@ Remaining reconciliation includes:
 
 ### 9.7. Integration details requiring correction
 
-The package cleanup leaves several concrete items for the implementation work:
+Resolved observations in the supplied implementation:
 
-- `SessionFromBase` still seeds or raises Workflow revision from Base revision. Workflow command checks must use explicitly owned versions rather than a merged maximum.
-- Workflow model preparation still reads the process-local invocation-default projection instead of admitting a Base-owned Turn.
-- Base deletion dispatch currently calls `SessionDeletionSink` even though it constructs a `SessionTombstone`. The preferred tombstone sink must receive the deletion command records.
-- `ForgetBaseSession` cancels execution due times, but Session trigger timers also require cancellation.
-- Normal-only constructor and helper removal must be reconciled with surviving Workflow invocation callers in `program.go` and `workflow_invocation.go`.
-- Remaining Workflow-only Skill helper declarations and their callers must match the removed setup methods.
-- Store, runtime, and setup references must consistently use the scoped Workflow fields introduced by the cleanup.
+- [x] `SessionFromBase` preserves Workflow revision and event sequence as
+      explicitly Workflow-owned facts. It does not merge them with Base revision.
+- [x] Workflow Model and Agent nodes admit isolated Base-owned Turns and now
+      pass captured MCP provider Tool choices through `CapturedInvocation`.
+- [x] Base deletion prefers `SessionTombstoneSink` and retains delete-command
+      records.
+- [x] `ForgetBaseSession` cancels execution due times and Session trigger
+      timers.
+- [x] Obsolete Workflow Skill preview and template contracts were removed.
+- [x] Store, runtime, and setup use explicitly scoped Workflow fields.
 
 ## 10. Pending implementation tasks
 
@@ -907,6 +918,8 @@ Completion condition: interruption before or after Base admission cannot create 
 - [x] Make BaseSession the sole owner of model-originated Tool calls in Workflow Turns.
 - [x] Replace Workflow Tool copies with Turn and ToolCall references where graph visibility is needed.
 - [x] Define Base-managed dispatch as the Workflow Model and Agent policy.
+- [x] Bind direct Workflow Tool nodes during admission and dispatch them with
+      the shared BaseSession `ToolExecutor`.
 - [ ] Add graph-managed model Tool scheduling only when graph source semantics require it.
 - [x] Keep approval, manual execution, retry, skip, and complete-as-error behavior on the Base call.
 - [x] Resume the same Turn after required results settle.
@@ -983,6 +996,9 @@ Completion condition: the graph engine retains its existing functional purpose w
 - [x] Reuse Base Turn waits, controls, Tool lifecycle, and immutable operation snapshots for model-originated Tools.
 - [x] Retain graph wait payloads where timers, channels, events, or human assignment give them different behavior.
 - [x] Consolidate equivalent Service and Activity dispatch structures and helpers where their semantics match.
+- [x] Remove the duplicate Workflow Tool router, late unresolved Tool binding,
+      Workflow message activity transcript, Tool-result activity transcript, and
+      Workflow-only Skill preview contracts.
 - [x] Remove obsolete provider adapters, fallback model plans, Agent-loop constructors, and unused contracts.
 - [x] Update every caller, setup dependency, wrapper, and Store consumer in the same change.
 
@@ -998,7 +1014,7 @@ Completion condition: remaining similar structures have a documented functional 
 - [x] Align shutdown ordering with graph and Turn ownership.
 - [x] Resolve residual references from earlier package cleanup.
 - [ ] Format changed Go files and compile affected packages and application composition.
-- [ ] Update the current-state and task sections of this HLD as work completes.
+- [x] Update the current-state and task sections of this HLD as work completes.
 - [x] Add no new tests, separate documentation, compatibility runtime packages, or rollout code.
 
 ## 11. Completion criteria

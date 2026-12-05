@@ -12,7 +12,8 @@ import (
 )
 
 // GoToolCaller is the narrow application capability used to invoke a Go Tool.
-// It contains no Artifact Store dependency and is shared by v2 and v3 setup.
+// It contains no Artifact Store dependency and is shared by BaseSession and
+// Workflow setup.
 type GoToolCaller interface {
 	CallGoTool(
 		ctx context.Context,

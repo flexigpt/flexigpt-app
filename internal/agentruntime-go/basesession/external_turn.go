@@ -141,6 +141,7 @@ func (r *Runtime) StartExternalTurn(
 		turnID,
 		operationID,
 		command.Defaults,
+		command.CapturedInvocation,
 		input,
 	)
 
@@ -273,18 +274,19 @@ func (r *Runtime) startExternalTurnLocked(
 	previousEffects := *effects
 	now := r.now()
 	turnValue := Turn{
-		ID:         initial.TurnID,
-		SessionID:  sessionValue.ID,
-		Owner:      owner,
-		Scope:      scope,
-		Policy:     policy,
-		Revision:   1,
-		State:      TurnStateQueued,
-		CreatedAt:  now,
-		UpdatedAt:  now,
-		Driver:     driver.InitialState(),
-		Defaults:   initial.Defaults,
-		Transcript: append(input.History, initial.Current),
+		ID:                 initial.TurnID,
+		SessionID:          sessionValue.ID,
+		Owner:              owner,
+		Scope:              scope,
+		Policy:             policy,
+		Revision:           1,
+		State:              TurnStateQueued,
+		CreatedAt:          now,
+		UpdatedAt:          now,
+		Driver:             driver.InitialState(),
+		Defaults:           initial.Defaults,
+		CapturedInvocation: initial.CapturedInvocation,
+		Transcript:         append(input.History, initial.Current),
 		SkillState: SkillSessionState{
 			Generation: 1,
 			Enabled:    initial.Prepared.EffectiveSkills,

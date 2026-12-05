@@ -50,13 +50,14 @@ func (failure *OperationPreparationFailureError) Unwrap() error {
 }
 
 type initialModelOperation struct {
-	TurnID          TurnID
-	OperationID     ModelOperationID
-	Defaults        SessionConfiguration
-	History         []ConversationMessage
-	ExplicitHistory bool
-	Current         ConversationMessage
-	Prepared        OperationPreparation
+	TurnID             TurnID
+	OperationID        ModelOperationID
+	Defaults           SessionConfiguration
+	History            []ConversationMessage
+	ExplicitHistory    bool
+	Current            ConversationMessage
+	CapturedInvocation *CapturedInvocation
+	Prepared           OperationPreparation
 }
 
 func (r *Runtime) prepareInitialModelOperation(
@@ -125,6 +126,7 @@ func (r *Runtime) prepareExplicitInitialModelOperation(
 	turnID TurnID,
 	operationID ModelOperationID,
 	defaults SessionConfiguration,
+	captured *CapturedInvocation,
 	input ExternalTurnInput,
 ) (initialModelOperation, error) {
 	current := input.Current
@@ -137,12 +139,13 @@ func (r *Runtime) prepareExplicitInitialModelOperation(
 	prepared, err := r.deps.Operations.PrepareModelOperation(
 		ctx,
 		ModelOperationPreparationRequest{
-			SessionID:   sessionID,
-			TurnID:      turnID,
-			OperationID: operationID,
-			Defaults:    defaults,
-			History:     input.History,
-			Current:     current,
+			SessionID:          sessionID,
+			TurnID:             turnID,
+			OperationID:        operationID,
+			Defaults:           defaults,
+			History:            input.History,
+			Current:            current,
+			CapturedInvocation: captured,
 		},
 	)
 	if err != nil {
@@ -155,13 +158,14 @@ func (r *Runtime) prepareExplicitInitialModelOperation(
 	}
 
 	return initialModelOperation{
-		TurnID:          turnID,
-		OperationID:     operationID,
-		Defaults:        defaults,
-		History:         input.History,
-		ExplicitHistory: true,
-		Current:         current,
-		Prepared:        prepared,
+		TurnID:             turnID,
+		OperationID:        operationID,
+		Defaults:           defaults,
+		History:            input.History,
+		ExplicitHistory:    true,
+		Current:            current,
+		CapturedInvocation: captured,
+		Prepared:           prepared,
 	}, nil
 }
 
@@ -203,6 +207,7 @@ func (r *Runtime) prepareModelOperationForDispatch(
 		History:              cloneConversationMessages(operation.History),
 		Current:              cloneConversationMessage(operation.Current),
 		ContinuationRevision: operation.ContinuationRevision,
+		CapturedInvocation:   turn.CapturedInvocation,
 		Replay:               replay,
 	}
 	r.mu.RUnlock()

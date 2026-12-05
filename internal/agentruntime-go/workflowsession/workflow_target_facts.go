@@ -68,11 +68,6 @@ type PreparedContributionOrder struct {
 	Owner basesession.ConfigurationOwner `json:"owner"`
 }
 
-type WorkflowPreparedWorkspacePrompt struct {
-	Instructions string `json:"instructions"`
-	UserContext  string `json:"userContext"`
-}
-
 // WorkflowPreparedText records immutable Text content and source identity.
 // Binding can use this captured value without resolving a current Agent or
 // Workspace contribution graph.
@@ -111,11 +106,11 @@ type WorkflowPreparedMCP struct {
 	Prompts                   []basesession.MCPPromptSelection           `json:"prompts,omitempty"`
 	Owner                     basesession.ConfigurationOwner             `json:"owner"`
 
-	Prepared        bool               `json:"prepared,omitempty"`
-	DiscoveryDigest string             `json:"discoveryDigest,omitempty"`
-	ServerDisplay   string             `json:"serverDisplay,omitempty"`
-	Context         []string           `json:"context,omitempty"`
-	PreparedTools   []ToolDispatchPlan `json:"preparedTools,omitempty"`
+	Prepared        bool                             `json:"prepared,omitempty"`
+	DiscoveryDigest string                           `json:"discoveryDigest,omitempty"`
+	ServerDisplay   string                           `json:"serverDisplay,omitempty"`
+	Context         []string                         `json:"context,omitempty"`
+	PreparedTools   []basesession.PreparedToolChoice `json:"preparedTools,omitempty"`
 }
 
 // PreparedContributionPlan is the neutral domain-owned, source-pinned
@@ -126,20 +121,18 @@ type WorkflowPreparedMCP struct {
 // calls. Normal Session setup consumes the same contract before it builds an
 // immutable ModelDispatchPlan.
 type PreparedContributionPlan struct {
-	Model                    *basesession.ArtifactPin         `json:"model,omitempty"`
-	Agent                    *basesession.ArtifactPin         `json:"agent,omitempty"`
-	Workspace                *basesession.ArtifactPin         `json:"workspace,omitempty"`
-	IncludeModelSystemPrompt *bool                            `json:"includeModelSystemPrompt,omitempty"`
-	Texts                    []WorkflowPreparedText           `json:"texts,omitempty"`
-	Tools                    []WorkflowPreparedTool           `json:"tools,omitempty"`
-	Skills                   []WorkflowPreparedSkill          `json:"skills,omitempty"`
-	MCP                      []WorkflowPreparedMCP            `json:"mcp,omitempty"`
-	WorkspaceInstructions    []basesession.Instruction        `json:"workspaceInstructions,omitempty"`
-	WorkspaceContext         []string                         `json:"workspaceContext,omitempty"`
-	WorkspacePrompt          *WorkflowPreparedWorkspacePrompt `json:"workspacePrompt,omitempty"`
-	ContributionOrder        []PreparedContributionOrder      `json:"contributionOrder,omitempty"`
-	WorkspacePromptPrepared  bool                             `json:"workspacePromptPrepared,omitempty"`
-	OwnerProvenance          basesession.ConfigurationOwner   `json:"ownerProvenance,omitempty"`
+	Model                    *basesession.ArtifactPin       `json:"model,omitempty"`
+	Agent                    *basesession.ArtifactPin       `json:"agent,omitempty"`
+	Workspace                *basesession.ArtifactPin       `json:"workspace,omitempty"`
+	IncludeModelSystemPrompt *bool                          `json:"includeModelSystemPrompt,omitempty"`
+	Texts                    []WorkflowPreparedText         `json:"texts,omitempty"`
+	Tools                    []WorkflowPreparedTool         `json:"tools,omitempty"`
+	Skills                   []WorkflowPreparedSkill        `json:"skills,omitempty"`
+	MCP                      []WorkflowPreparedMCP          `json:"mcp,omitempty"`
+	WorkspaceInstructions    []basesession.Instruction      `json:"workspaceInstructions,omitempty"`
+	WorkspaceContext         []string                       `json:"workspaceContext,omitempty"`
+	ContributionOrder        []PreparedContributionOrder    `json:"contributionOrder,omitempty"`
+	OwnerProvenance          basesession.ConfigurationOwner `json:"ownerProvenance,omitempty"`
 }
 
 func PreparedContributionKey(
@@ -257,21 +250,6 @@ func (v PreparedContributionPlan) Validate() error {
 		if err := value.Validate(); err != nil {
 			return err
 		}
-	}
-	if v.WorkspacePromptPrepared && v.WorkspacePrompt == nil {
-		return errors.New(
-			"prepared workspace prompt marker has no immutable prompt facts",
-		)
-	}
-	if v.WorkspacePrompt != nil && !v.WorkspacePromptPrepared {
-		return errors.New(
-			"prepared workspace prompt facts have no prepared marker",
-		)
-	}
-	if v.WorkspacePromptPrepared && v.Workspace == nil {
-		return errors.New(
-			"prepared workspace prompt facts have no workspace artifact pin",
-		)
 	}
 	seenOrder := make(map[string]struct{}, len(v.ContributionOrder))
 	for _, value := range v.ContributionOrder {
@@ -404,12 +382,11 @@ func (v WorkflowPreparedMCP) Validate() error {
 		); err != nil {
 			return err
 		}
-		if err := validateDispatchTools(v.PreparedTools); err != nil {
-			return err
-		}
 		for _, tool := range v.PreparedTools {
-			if tool.ProviderManaged ||
-				tool.Proposal.Binding.Kind != basesession.ToolBindingKindMCP ||
+			if err := tool.Validate(); err != nil {
+				return err
+			}
+			if tool.Proposal.Binding.Kind != basesession.ToolBindingKindMCP ||
 				len(tool.Proposal.Binding.Data) == 0 ||
 				len(tool.Choice) == 0 {
 				return errors.New(

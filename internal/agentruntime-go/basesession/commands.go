@@ -2388,12 +2388,13 @@ func (r *Runtime) startModelOperationLocked(
 	}
 
 	operation := ModelOperation{
-		ID:                   operationID,
-		State:                ModelOperationStateQueued,
-		Automatic:            automatic,
-		Defaults:             effectiveDefaults,
-		History:              cloneConversationMessages(history),
-		Current:              cloneConversationMessage(current),
+		ID:        operationID,
+		State:     ModelOperationStateQueued,
+		Automatic: automatic,
+		Defaults:  effectiveDefaults,
+		History:   cloneConversationMessages(history),
+		Current:   cloneConversationMessage(current),
+
 		ContinuationRevision: turn.Continuation.ConsumedRevision,
 		Preparation: OperationPreparation{
 			State: PreparationStatePending,

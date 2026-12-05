@@ -34,15 +34,18 @@ const (
 
 var ErrBindingUnavailable = errors.New("workflow target binding is unavailable")
 
-// ToolTargetInspector is the narrow setup-domain boundary used during
-// admission to prevent provider-managed SDK Tools from becoming local Tool
-// WorkItems. It resolves only a pinned Tool target and exposes no Artifact
-// implementation details to Session Runtime.
-type ToolTargetInspector interface {
+// WorkflowToolPreparer captures the immutable Base Tool binding for a direct
+// Workflow Tool target. It also identifies provider-managed SDK Tools, which
+// must remain part of a typed Base Turn model invocation.
+type WorkflowToolPreparer interface {
 	IsProviderManagedWorkflowTool(
 		ctx context.Context,
 		pin basesession.ArtifactPin,
 	) (bool, error)
+	PrepareWorkflowTool(
+		ctx context.Context,
+		pin basesession.ArtifactPin,
+	) (basesession.ToolCallProposal, error)
 }
 
 // WorkflowMCPToolPreparer owns setup-time MCP Tool discovery and readiness
@@ -53,7 +56,7 @@ type WorkflowMCPToolPreparer interface {
 		ctx context.Context,
 		server basesession.ArtifactPin,
 		toolName string,
-	) (workflowsessionRuntime.WorkflowMCP, error)
+	) (basesession.ToolCallProposal, error)
 }
 
 // WorkflowInvocationTargetCapabilities describe the current typed Workflow
@@ -195,7 +198,7 @@ type Admission struct {
 	workflows   *workflowAPI.Service
 	artifacts   artifact.API
 	bindings    *BindingRegistry
-	tools       ToolTargetInspector
+	tools       WorkflowToolPreparer
 	mcpTools    WorkflowMCPToolPreparer
 	invocations WorkflowInvocationTargetAdapter
 }
@@ -204,7 +207,7 @@ func NewAdmission(
 	workflows *workflowAPI.Service,
 	artifacts artifact.API,
 	bindings *BindingRegistry,
-	tools ToolTargetInspector,
+	tools WorkflowToolPreparer,
 	mcpTools WorkflowMCPToolPreparer,
 	invocationAdapters ...WorkflowInvocationTargetAdapter,
 ) (*Admission, error) {
@@ -762,7 +765,7 @@ func (a *Admission) bindTarget(
 			if a.mcpTools == nil {
 				return workflowsessionRuntime.WorkflowTarget{}, ErrBindingUnavailable
 			}
-			prepared, prepareErr := a.mcpTools.PrepareWorkflowMCPTool(
+			proposal, prepareErr := a.mcpTools.PrepareWorkflowMCPTool(
 				ctx,
 				pin,
 				target.Ref,
@@ -774,8 +777,9 @@ func (a *Admission) bindTarget(
 				document,
 				target,
 				workflowsessionRuntime.WorkflowTarget{
-					Kind: workflowsessionRuntime.WorkflowTargetMCPTool,
-					MCP:  &prepared,
+					Kind:     workflowsessionRuntime.WorkflowTargetMCPTool,
+					Artifact: &pin,
+					Tool:     &proposal,
 					Effect: workflowsessionRuntime.EffectContract{
 						Kind: workflowsessionRuntime.EffectKindNonIdempotent,
 					},
@@ -839,13 +843,17 @@ func (a *Admission) bindTarget(
 			})
 		}
 
+		proposal, prepareErr := a.tools.PrepareWorkflowTool(ctx, pin)
+		if prepareErr != nil {
+			return workflowsessionRuntime.WorkflowTarget{}, prepareErr
+		}
 		return finalizeWorkflowTarget(
 			document,
 			target,
 			workflowsessionRuntime.WorkflowTarget{
 				Kind:     workflowsessionRuntime.WorkflowTargetTool,
 				Artifact: &pin,
-				ToolName: target.Ref,
+				Tool:     &proposal,
 				Effect: workflowsessionRuntime.EffectContract{
 					Kind: workflowsessionRuntime.EffectKindNonIdempotent,
 				},

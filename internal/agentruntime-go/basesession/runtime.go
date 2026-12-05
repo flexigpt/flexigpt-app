@@ -328,6 +328,16 @@ func (r *Runtime) GetSession(_ context.Context, id SessionID) (Session, error) {
 	return CloneSession(*sessionValue), nil
 }
 
+// SharedToolExecutor returns the BaseSession-composed Tool executor. Workflow
+// direct Tool nodes use this same domain adapter and retain only graph-owned
+// scheduling state.
+func (r *Runtime) SharedToolExecutor() ToolExecutor {
+	if r == nil {
+		return nil
+	}
+	return r.deps.Tools
+}
+
 func (r *Runtime) GetSessionSnapshot(_ context.Context, id SessionID) (SessionSnapshot, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()

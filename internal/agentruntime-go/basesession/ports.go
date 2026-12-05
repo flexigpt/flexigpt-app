@@ -30,6 +30,7 @@ type ModelOperationPreparationRequest struct {
 	History              []ConversationMessage
 	Current              ConversationMessage
 	ContinuationRevision Revision
+	CapturedInvocation   *CapturedInvocation
 	Replay               *OperationPreparation
 }
 

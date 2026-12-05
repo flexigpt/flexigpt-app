@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -141,6 +142,59 @@ func (c *coordinator) prepareTools(
 	return choices, bindings, nil
 }
 
+func prepareCapturedToolChoices(
+	captured *basesession.CapturedInvocation,
+) ([]inferenceSpec.ToolChoice, preparedBindings, error) {
+	choices := make([]inferenceSpec.ToolChoice, 0)
+	bindings := preparedBindings{
+		byChoice: map[string]basesession.ToolCallProposal{},
+		byName:   map[string]basesession.ToolCallProposal{},
+	}
+	if captured == nil {
+		return choices, bindings, nil
+	}
+	if err := captured.Validate(); err != nil {
+		return nil, preparedBindings{}, err
+	}
+
+	choices = make(
+		[]inferenceSpec.ToolChoice,
+		0,
+		len(captured.ToolChoices),
+	)
+	for index := range captured.ToolChoices {
+		value := captured.ToolChoices[index]
+		var choice inferenceSpec.ToolChoice
+		if err := jsonutil.DecodeCanonicalInto(value.Choice, &choice); err != nil {
+			return nil, preparedBindings{}, fmt.Errorf(
+				"decode captured provider Tool choice %d: %w",
+				index,
+				err,
+			)
+		}
+
+		proposal := value.Proposal
+		proposal.ChoiceID = choice.ID
+		proposal.Name = choice.Name
+		proposal.Type = choice.Type
+		if _, duplicate := bindings.byChoice[choice.ID]; duplicate {
+			return nil, preparedBindings{}, errors.New(
+				"captured provider Tool choice ID collision",
+			)
+		}
+		if _, duplicate := bindings.byName[choice.Name]; duplicate {
+			return nil, preparedBindings{}, errors.New(
+				"captured provider Tool name collision",
+			)
+		}
+
+		choices = append(choices, choice)
+		bindings.byChoice[choice.ID] = proposal
+		bindings.byName[choice.Name] = proposal
+	}
+	return choices, bindings, nil
+}
+
 func toolChoiceAndBinding(
 	resolved toolAPI.ResolvedToolView,
 	target composition.CapabilityTarget,
@@ -261,11 +315,19 @@ func mergeToolBindings(
 	rightChoices []inferenceSpec.ToolChoice,
 	rightBindings preparedBindings,
 ) ([]inferenceSpec.ToolChoice, preparedBindings, error) {
-	choices := append(
-		cloneToolChoices(leftChoices),
-		cloneToolChoices(rightChoices)...,
+	choices := make(
+		[]inferenceSpec.ToolChoice,
+		0,
+		len(leftChoices)+len(rightChoices),
 	)
-	bindings := clonePreparedBindings(leftBindings)
+	choices = append(choices, leftChoices...)
+	choices = append(choices, rightChoices...)
+	bindings := preparedBindings{
+		byChoice: make(map[string]basesession.ToolCallProposal),
+		byName:   make(map[string]basesession.ToolCallProposal),
+	}
+	maps.Copy(bindings.byChoice, leftBindings.byChoice)
+	maps.Copy(bindings.byName, leftBindings.byName)
 
 	for choiceID, proposal := range rightBindings.byChoice {
 		if _, duplicate := bindings.byChoice[choiceID]; duplicate {
@@ -286,27 +348,6 @@ func mergeToolBindings(
 	}
 
 	return choices, bindings, nil
-}
-
-func clonePreparedBindings(value preparedBindings) preparedBindings {
-	output := preparedBindings{
-		byChoice: make(
-			map[string]basesession.ToolCallProposal,
-			len(value.byChoice),
-		),
-		byName: make(
-			map[string]basesession.ToolCallProposal,
-			len(value.byName),
-		),
-	}
-
-	for key, proposal := range value.byChoice {
-		output.byChoice[key] = cloneToolProposal(proposal)
-	}
-	for key, proposal := range value.byName {
-		output.byName[key] = cloneToolProposal(proposal)
-	}
-	return output
 }
 
 func preparedToolProposals(
@@ -337,14 +378,6 @@ func cloneToolProposal(
 	output := value
 	output.Arguments = value.Arguments.Clone()
 	output.Binding.Data = value.Binding.Data.Clone()
-	return output
-}
-
-func cloneToolChoices(
-	values []inferenceSpec.ToolChoice,
-) []inferenceSpec.ToolChoice {
-	output := make([]inferenceSpec.ToolChoice, len(values))
-	copy(output, values)
 	return output
 }
 

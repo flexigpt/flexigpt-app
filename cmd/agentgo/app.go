@@ -739,7 +739,6 @@ func (a *App) initManagers() {
 		artifactComposition.Artifacts,
 		artifactCompositionResolver,
 		a.toolStoreAPI.api,
-		toolAdapter,
 		modelRuntime,
 		a.agentStoreAPI.api,
 		a.mcpRuntimeAPI.runtime,
@@ -768,14 +767,11 @@ func (a *App) initManagers() {
 		a.workflowSessionAPI,
 		sessionStore,
 		WorkflowSessionParams{
-			Artifacts:        artifactComposition.Artifacts,
-			Tools:            a.toolStoreAPI.api,
-			ToolCaller:       toolAdapter,
-			MCPBridge:        a.mcpRuntimeAPI.toolBridge,
 			Events:           a.workflowSessionAPI,
 			Workflow:         workflowAdmission,
 			WorkflowBindings: workflowBindings,
 			BaseTurns:        a.sessionRuntimeAPI.baseSessionRuntime(),
+			BaseTools:        a.sessionRuntimeAPI.baseToolExecutor(),
 		},
 	); err != nil {
 		closeErr := sessionStore.Close()

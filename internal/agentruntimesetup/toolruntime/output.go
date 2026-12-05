@@ -10,9 +10,9 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
-// ToolOutputSemantics is the shared provider-neutral durable representation
-// of native Go and Skill Tool output. Session V2 and V3 can project it into
-// their own orchestration records without independently adapting rich output.
+// ToolOutputSemantics is the shared provider-neutral durable representation of
+// native Go and Skill Tool output. BaseSession and graph-scheduled direct Tool
+// work can project it without independently adapting rich output.
 type ToolOutputSemantics struct {
 	Text       string
 	Contents   []inferenceSpec.ToolOutputItemUnion

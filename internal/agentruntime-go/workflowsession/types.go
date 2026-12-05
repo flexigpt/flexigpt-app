@@ -5,10 +5,8 @@ import (
 	"errors"
 	"time"
 
-	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
-	inferenceSpec "github.com/flexigpt/inference-go/spec"
 )
 
 // SchemaVersion existing inline-attachment V3 documents are deliberately incompatible.
@@ -52,7 +50,6 @@ type Session struct {
 type ActivityKind string
 
 const (
-	ActivityKindMessage  ActivityKind = "message"
 	ActivityKindAction   ActivityKind = "action"
 	ActivityKindWorkflow ActivityKind = "workflow"
 	ActivityKindWait     ActivityKind = "wait"
@@ -76,40 +73,9 @@ type Activity struct {
 	WorkItemID  WorkItemID         `json:"workItemID,omitempty"`
 	AttemptID   AttemptID          `json:"attemptID,omitempty"`
 	ParentID    ActivityID         `json:"parentID,omitempty"`
-	Message     *MessageActivity   `json:"message,omitempty"`
 	Action      *ActionActivity    `json:"action,omitempty"`
 	Workflow    *WorkflowActivity  `json:"workflow,omitempty"`
 	Wait        *WaitActivity      `json:"wait,omitempty"`
-}
-
-type MessageActivity struct {
-	Role               basesession.MessageRole              `json:"role"`
-	Status             basesession.MessageStatus            `json:"status,omitempty"`
-	Text               string                               `json:"text,omitempty"`
-	Attachments        []attachmentRuntime.AttachmentHandle `json:"attachments,omitempty"`
-	ToolResults        []ToolResultActivity                 `json:"toolResults,omitempty"`
-	AppContext         []basesession.AppContextUpdate       `json:"appContext,omitempty"`
-	Metadata           jsonutil.CanonicalValue              `json:"metadata,omitempty"`
-	Error              *SanitizedError                      `json:"error,omitempty"`
-	InvocationDefaults *basesession.InvocationDefaults      `json:"invocationDefaults,omitempty"`
-	InvocationBudget   *ExecutionBudget                     `json:"invocationBudget,omitempty"`
-}
-
-// ToolResultActivity is a Workflow execution replay fact. It is not a normal
-// BaseSession ToolResult. It records the WorkItem result used as immutable
-// input by a later Workflow-scoped LLM operation.
-type ToolResultActivity struct {
-	WorkItemID     WorkItemID                          `json:"workItemID"`
-	CallID         string                              `json:"callID"`
-	ProviderCallID string                              `json:"providerCallID,omitempty"`
-	ChoiceID       string                              `json:"choiceID,omitempty"`
-	Name           string                              `json:"name"`
-	Type           inferenceSpec.ToolType              `json:"type,omitempty"`
-	Kind           basesession.ToolOutputKind          `json:"kind"`
-	Text           string                              `json:"text,omitempty"`
-	Contents       []inferenceSpec.ToolOutputItemUnion `json:"contents,omitempty"`
-	Structured     jsonutil.CanonicalValue             `json:"structured,omitempty"`
-	Error          string                              `json:"error,omitempty"`
 }
 
 type ActionKind string
@@ -771,6 +737,7 @@ type BaseTurnWork struct {
 	Scope              basesession.InteractionScope      `json:"scope"`
 	Policy             basesession.TurnExecutionPolicy   `json:"policy"`
 	Defaults           basesession.SessionConfiguration  `json:"defaults"`
+	CapturedInvocation *basesession.CapturedInvocation   `json:"capturedInvocation,omitempty"`
 	History            []basesession.ConversationMessage `json:"history,omitempty"`
 	Current            basesession.ConversationMessage   `json:"current"`
 	Reference          *BaseTurnReference                `json:"reference,omitempty"`
@@ -820,8 +787,6 @@ type WorkItemPayload struct {
 
 type ToolWork struct {
 	Proposal basesession.ToolCallProposal `json:"proposal"`
-	Target   *basesession.ArtifactPin     `json:"target,omitempty"`
-	MCP      *WorkflowMCP                 `json:"mcp,omitempty"`
 }
 
 // ExternalWork is the graph scheduling payload shared by Service and Activity
@@ -1273,8 +1238,7 @@ type WorkDispatchRequest struct {
 	Session    Session
 	Execution  Execution
 	WorkItem   WorkItem
-	Stream     basesession.ModelStream `json:"-"`
-	PortStream WorkPortStream          `json:"-"`
+	PortStream WorkPortStream `json:"-"`
 }
 
 type BindResult struct {
@@ -1500,32 +1464,6 @@ type SignalExecutionCommand struct {
 	Name        string                  `json:"name"`
 	Correlation jsonutil.CanonicalValue `json:"correlation,omitempty"`
 	Data        jsonutil.CanonicalValue `json:"data"`
-}
-
-// UserMessageSkillTemplatePreparationRequest renders a selected Skill with
-// user-message insertion behavior. It is read-only and never creates an
-// Execution-owned Skill session.
-type UserMessageSkillTemplatePreparationRequest struct {
-	SessionID basesession.SessionID         `json:"sessionID,omitempty"`
-	Skill     basesession.ArtifactSelection `json:"skill"`
-	Arguments map[string]string             `json:"arguments,omitempty"`
-}
-
-type UserMessageSkillTemplateResult struct {
-	Skill basesession.ArtifactPin `json:"skill"`
-	Text  string                  `json:"text"`
-}
-
-// InstructionSkillPreviewRequest renders an instructions Skill without
-// creating a Session, Execution, provider request, or Skill session.
-type InstructionSkillPreviewRequest struct {
-	Skill     basesession.ArtifactSelection `json:"skill"`
-	Arguments map[string]string             `json:"arguments,omitempty"`
-}
-
-type InstructionSkillPreviewResult struct {
-	Skill basesession.ArtifactPin `json:"skill"`
-	Text  string                  `json:"text"`
 }
 
 type RetryToolCallCommand struct {

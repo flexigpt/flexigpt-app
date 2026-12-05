@@ -3,7 +3,6 @@ package workflowsession
 import (
 	"errors"
 
-	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -13,15 +12,6 @@ const (
 	TextDispatchInsertInstructions TextDispatchInsert = "instructions"
 	TextDispatchInsertUserMessage  TextDispatchInsert = "user-message"
 )
-
-// ToolDispatchPlan is retained only for captured direct-domain Tool binding
-// facts, such as MCP discovery. It is not a model provider dispatch plan.
-type ToolDispatchPlan struct {
-	Proposal              basesession.ToolCallProposal `json:"proposal"`
-	ProviderManaged       bool                         `json:"providerManaged,omitempty"`
-	ProviderConfiguration jsonutil.CanonicalValue      `json:"providerConfiguration,omitempty"`
-	Choice                jsonutil.CanonicalValue      `json:"choice,omitempty"`
-}
 
 // ExternalDispatchPlan is common semantic evidence for registered Service and
 // Activity dispatch. WorkItem.Type identifies which registry owns it.
@@ -33,23 +23,6 @@ type ExternalDispatchPlan struct {
 	Ports          []PortPlan              `json:"ports,omitempty"`
 	PortInputs     []PortInput             `json:"portInputs,omitempty"`
 	Effect         EffectContract          `json:"effect"`
-}
-
-func (p ToolDispatchPlan) Validate() error {
-	if err := p.Proposal.Validate(); err != nil {
-		return err
-	}
-	provider := p.Proposal.Binding.Kind == basesession.ToolBindingKindProvider
-	if provider != p.ProviderManaged {
-		return errors.New("tool dispatch plan provider ownership differs from its binding")
-	}
-	if len(p.ProviderConfiguration) != 0 && !p.ProviderConfiguration.Valid() {
-		return errors.New("tool dispatch plan provider configuration is invalid")
-	}
-	if len(p.Choice) != 0 && !p.Choice.Valid() {
-		return errors.New("tool dispatch plan choice is invalid")
-	}
-	return nil
 }
 
 func (p ExternalDispatchPlan) Validate() error {
@@ -83,13 +56,4 @@ func validateDirectDispatchPlan(
 		return err
 	}
 	return validateUniquePortInputs(portInputs)
-}
-
-func validateDispatchTools(values []ToolDispatchPlan) error {
-	for _, value := range values {
-		if err := value.Validate(); err != nil {
-			return err
-		}
-	}
-	return nil
 }

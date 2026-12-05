@@ -179,9 +179,6 @@ func (a Activity) Validate() error {
 	}
 
 	present := 0
-	if a.Message != nil {
-		present++
-	}
 	if a.Action != nil {
 		present++
 	}
@@ -196,40 +193,6 @@ func (a Activity) Validate() error {
 	}
 
 	switch a.Kind {
-	case ActivityKindMessage:
-		if a.Message == nil ||
-			(len(a.Message.Metadata) != 0 && !a.Message.Metadata.Valid()) {
-			return errors.New("invalid message activity")
-		}
-		switch a.Message.Status {
-		case "",
-			basesession.MessageStatusAccepted,
-			basesession.MessageStatusContinuation,
-			basesession.MessageStatusCompleted,
-			basesession.MessageStatusFailed,
-			basesession.MessageStatusCancelled,
-			basesession.MessageStatusUncertain,
-			basesession.MessageStatusInterrupted:
-		default:
-			return fmt.Errorf("unsupported message activity status %q", a.Message.Status)
-		}
-		if a.Message.InvocationDefaults != nil {
-			if err := basesession.ValidateInvocationDefaults(
-				*a.Message.InvocationDefaults,
-			); err != nil {
-				return err
-			}
-		}
-		if a.Message.InvocationBudget != nil {
-			if err := a.Message.InvocationBudget.Validate(); err != nil {
-				return err
-			}
-		}
-		for _, attachment := range a.Message.Attachments {
-			if err := attachment.Validate(); err != nil {
-				return err
-			}
-		}
 	case ActivityKindAction:
 		if a.Action == nil || !a.Action.Output.Valid() {
 			return errors.New("invalid action activity")
@@ -955,24 +918,10 @@ func (p WorkItemPayload) Validate(kind WorkItemType) error {
 		return p.BaseTurn.Validate()
 
 	case WorkItemTypeTool:
-		if err := p.Tool.Proposal.Validate(); err != nil {
-			return err
+		if p.Tool == nil {
+			return errors.New("tool work item has no payload")
 		}
-		if p.Tool.Target != nil && p.Tool.MCP != nil {
-			return errors.New(
-				"tool work item cannot contain both artifact and mcp targets",
-			)
-		}
-		if p.Tool.Target != nil {
-			if err := validatePin(*p.Tool.Target); err != nil {
-				return err
-			}
-		}
-		if p.Tool.MCP != nil {
-			if err := p.Tool.MCP.Validate(); err != nil {
-				return err
-			}
-		}
+		return p.Tool.Proposal.Validate()
 	case WorkItemTypeService, WorkItemTypeActivity:
 		if p.External == nil ||
 			p.External.ID == "" ||
@@ -1068,6 +1017,11 @@ func (w BaseTurnWork) Validate() error {
 	}
 	if err := w.Policy.Validate(); err != nil {
 		return err
+	}
+	if w.CapturedInvocation != nil {
+		if err := w.CapturedInvocation.Validate(); err != nil {
+			return err
+		}
 	}
 	if w.Reference != nil {
 		if err := w.Reference.Validate(); err != nil {
