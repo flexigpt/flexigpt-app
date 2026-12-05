@@ -800,6 +800,13 @@ setup creates it, BaseSession lowers it in recorded contribution order, and
 WorkflowSession retains only the resulting Base Turn configuration,
 `CapturedInvocation`, and graph input boundary.
 
+Workflow admission resolves effective Base invocation defaults from captured
+Session defaults and node call defaults before it prepares each target. It
+removes inherited Model and Agent selectors at this boundary because the typed
+Workflow target is authoritative. The durable invocation retains the resulting
+Base-owned defaults, not the source override. Dispatch and recovery therefore
+do not read current Session configuration.
+
 The removed Workflow-owned Model path included `LLMWork`, `LLMOutput`,
 `LLMStreamState`, provider dispatch plans, provider replay, Agent-loop Tool
 batching, and Workflow-owned continuation controls. Direct Workflow Tool,
@@ -813,6 +820,11 @@ Base Turn message boundary. They pass captured MCP provider Tool choices and
 Base bindings through a Base-owned `CapturedInvocation`. Base setup consumes
 those facts directly and does not rediscover MCP Tool choices while it prepares
 the Turn.
+
+Direct Workflow Tool WorkItems retain their admitted Base Tool proposal. The
+graph binder creates only the ephemeral `basesession.ToolCall` required by the
+shared `ToolExecutor`; it does not return a duplicate proposal for Runtime to
+write back into durable WorkItem state.
 
 ### 9.5. Setup and domain reuse
 
@@ -828,6 +840,10 @@ Existing shared capabilities include:
 Model completion interpretation is Model-runtime-owned. Attachment
 provider-content conversion is Attachment-runtime-owned. Session setup consumes
 both adapters and no longer maintains equivalent local conversions.
+
+Attachment setup delegates durable source-reference reconstruction to
+`attachment.AttachmentFromReference`. It retains only Session admission,
+snapshot capture, and immutable-handle materialization behavior.
 
 Workflow Model and Agent preparation lowers captured source facts into the
 BaseSession configuration contract and `CapturedInvocation` before external
@@ -903,6 +919,9 @@ Completion condition: parallel Workflow nodes can own Base Turns without sharing
 - [x] Inventory equivalent preparation, input, output, and execution behavior in both setup paths.
 - [x] Move shared Tool proposal, binding, output, and replay contracts to Base or owning domain packages.
 - [x] Extend Base preparation to accept captured Workflow invocation facts.
+- [x] Capture effective Base invocation defaults at Workflow admission, apply
+      node defaults once, and prevent inherited Session Model or Agent
+      selectors from replacing the typed Workflow target.
 - [x] Preserve explicit input order, selected pins, Tool configuration, instructions, and prepared context.
 - [x] Preserve exact prepared provider input and non-secret configuration where replay requires them.
 - [x] Keep credentials, clients, authorization tokens, and private Skill sessions outside persistence.
@@ -1011,10 +1030,16 @@ Completion condition: the graph engine retains its existing functional purpose w
 - [x] Reconcile duplicate Tool bindings and outputs through Base or owning domain contracts.
 - [x] Reuse Base Turn waits, controls, Tool lifecycle, and immutable operation snapshots for model-originated Tools.
 - [x] Retain graph wait payloads where timers, channels, events, or human assignment give them different behavior.
+- [x] Remove unused `PreparedContributionPlan` owner provenance. Contribution
+      order and each contribution retain the owner facts used during lowering.
 - [x] Consolidate equivalent Service and Activity dispatch structures and helpers where their semantics match.
 - [x] Remove the duplicate Workflow Tool router, late unresolved Tool binding,
       Workflow message activity transcript, Tool-result activity transcript, and
       Workflow-only Skill preview contracts.
+- [x] Keep admitted direct Tool proposals in their WorkItems. The graph binder
+      no longer writes a duplicate proposal back after Base Tool evaluation.
+- [x] Delegate attachment-reference reconstruction to Attachment Runtime
+      instead of maintaining a setup-side converter.
 - [x] Remove obsolete provider adapters, fallback model plans, Agent-loop constructors, and unused contracts.
 - [x] Update every caller, setup dependency, wrapper, and Store consumer in the same change.
 - [x] Move captured contribution plan types, validation, and contribution-order

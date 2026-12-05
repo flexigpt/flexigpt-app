@@ -27,9 +27,21 @@ func (v WorkflowLLMInvocation) Validate() error {
 	if len(v.Messages) == 0 && len(v.MessageSegments) == 0 {
 		return errors.New("workflow model or agent invocation requires messages")
 	}
-	if workflowInvocationOverridesTarget(v.Defaults) {
+	if v.Defaults != nil && v.DefaultsOverride != nil {
+		return errors.New(
+			"workflow model or agent invocation has both captured and source defaults",
+		)
+	}
+	if v.DefaultsOverride != nil &&
+		workflowInvocationOverridesTarget(v.DefaultsOverride) {
 		return errors.New(
 			"workflow model or agent defaults cannot replace the selected target",
+		)
+	}
+	if len(v.PreparedTargets) != 0 &&
+		(v.Defaults == nil || v.DefaultsOverride != nil) {
+		return errors.New(
+			"prepared workflow model or agent invocation has no captured defaults",
 		)
 	}
 	for _, segment := range v.MessageSegments {
@@ -264,17 +276,12 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 		return workflowLLMInvocation{}, err
 	}
 	template = captured
-	defaults := basesession.InvocationDefaults{}
-	if template.Defaults != nil {
-		resolved, err := basesession.ResolveInvocationDefaults(
-			defaults,
-			template.Defaults,
+	if template.Defaults == nil || template.DefaultsOverride != nil {
+		return workflowLLMInvocation{}, errors.New(
+			"workflow model or agent invocation defaults were not captured during admission",
 		)
-		if err != nil {
-			return workflowLLMInvocation{}, err
-		}
-		defaults = resolved
 	}
+	defaults := *template.Defaults
 
 	prepared, found := template.PreparedTargets[targetName]
 	if !found {
@@ -366,9 +373,6 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 		)
 	}
 
-	// The returned messages and captured provider choices become owned by the
-	// admitted Base Turn. This function does not mutate their source template.
-	messages[len(messages)-1].InjectedContext = context
 	return workflowLLMInvocation{
 		Defaults:           defaults,
 		Messages:           messages,

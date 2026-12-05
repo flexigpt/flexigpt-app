@@ -93,13 +93,31 @@ func compileWorkflowLLMInvocation(
 		if defaultsErr != nil {
 			return nil, defaultsErr
 		}
-		output.Defaults = defaults
+		output.DefaultsOverride = defaults
 	}
 
 	if err := output.Validate(); err != nil {
 		return nil, err
 	}
 	return output, nil
+}
+
+// captureWorkflowInvocationDefaults resolves the Session and call defaults
+// once during Workflow admission. The selected Workflow target is represented
+// separately by PreparedContributionPlan, so inherited Model and Agent
+// selectors must not replace that explicit target.
+func captureWorkflowInvocationDefaults(
+	base basesession.InvocationDefaults,
+	override *basesession.InvocationDefaultsOverride,
+) (basesession.InvocationDefaults, error) {
+	defaults, err := basesession.ResolveInvocationDefaults(base, override)
+	if err != nil {
+		return basesession.InvocationDefaults{}, err
+	}
+
+	defaults.Model = nil
+	defaults.Agent = nil
+	return defaults, nil
 }
 
 func compileWorkflowLLMMessageSegment(
@@ -351,6 +369,7 @@ func workflowCallAtDeclarationPath(
 func prepareWorkflowLLMInvocations(
 	ctx context.Context,
 	invocations WorkflowInvocationTargetAdapter,
+	invocationDefaults *basesession.InvocationDefaults,
 	inventory workflowAPI.Inventory,
 	program *workflowsessionRuntime.WorkflowProgram,
 ) error {
@@ -363,6 +382,11 @@ func prepareWorkflowLLMInvocations(
 			"workflow model and agent invocation preparation is unavailable",
 		)
 	}
+	baseDefaults := basesession.InvocationDefaults{}
+	if invocationDefaults != nil {
+		baseDefaults = *invocationDefaults
+	}
+
 	for _, callSite := range inventory.Calls {
 		requiresTypedInvocation := false
 		for _, use := range callSite.TargetUses {
@@ -400,6 +424,19 @@ func prepareWorkflowLLMInvocations(
 				err,
 			)
 		}
+		capturedDefaults, err := captureWorkflowInvocationDefaults(
+			baseDefaults,
+			invocation.DefaultsOverride,
+		)
+		if err != nil {
+			return fmt.Errorf(
+				"workflow call %q invocation defaults: %w",
+				callSite.Path,
+				err,
+			)
+		}
+		invocation.Defaults = &capturedDefaults
+		invocation.DefaultsOverride = nil
 		invocation.PreparedTargets = make(
 			map[string]basesession.PreparedContributionPlan,
 		)
@@ -417,21 +454,21 @@ func prepareWorkflowLLMInvocations(
 			case workflowsessionRuntime.WorkflowTargetModel:
 				if target.Artifact != nil {
 					prepared, err = callPreparer.PrepareWorkflowModelCallInvocation(
-						ctx, *target.Artifact, invocation.Defaults,
+						ctx, *target.Artifact, capturedDefaults,
 					)
 					handled = true
 				}
 			case workflowsessionRuntime.WorkflowTargetAgent:
 				if target.Artifact != nil {
 					prepared, err = callPreparer.PrepareWorkflowAgentCallInvocation(
-						ctx, *target.Artifact, invocation.Defaults,
+						ctx, *target.Artifact, capturedDefaults,
 					)
 					handled = true
 				}
 			case workflowsessionRuntime.WorkflowTargetProviderTool:
 				if target.ProviderTool != nil {
 					prepared, err = callPreparer.PrepareWorkflowModelCallInvocation(
-						ctx, target.ProviderTool.OwnerModel, invocation.Defaults,
+						ctx, target.ProviderTool.OwnerModel, capturedDefaults,
 					)
 					handled = true
 				}

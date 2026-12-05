@@ -123,7 +123,6 @@ func (b *BaseToolBinder) bindDirectTool(
 	case basesession.ToolEvaluationAllowed:
 		return BindResult{
 			SemanticBinding: semantic,
-			BoundToolCall:   &proposal,
 			Private: boundDirectTool{
 				call:          call,
 				authorization: evaluation.Authorization,
@@ -142,7 +141,6 @@ func (b *BaseToolBinder) bindDirectTool(
 		}
 		return BindResult{
 			SemanticBinding: semantic,
-			BoundToolCall:   &proposal,
 			ImmediateOutput: directToolOutput(result),
 		}, nil
 
@@ -154,7 +152,6 @@ func (b *BaseToolBinder) bindDirectTool(
 		}
 		return BindResult{
 			SemanticBinding: semantic,
-			BoundToolCall:   &proposal,
 			Wait: &WaitRequest{
 				Kind:               WaitKind(evaluation.Wait.Kind),
 				Summary:            evaluation.Wait.Summary,

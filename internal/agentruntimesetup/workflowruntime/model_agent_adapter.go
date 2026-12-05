@@ -218,13 +218,17 @@ func (a *ModelAgentInvocationAdapter) PrepareWorkflowModelInvocation(
 	ctx context.Context,
 	model basesession.ArtifactPin,
 ) (basesession.PreparedContributionPlan, error) {
-	return a.PrepareWorkflowModelCallInvocation(ctx, model, nil)
+	return a.PrepareWorkflowModelCallInvocation(
+		ctx,
+		model,
+		basesession.InvocationDefaults{},
+	)
 }
 
 func (a *ModelAgentInvocationAdapter) PrepareWorkflowModelCallInvocation(
 	ctx context.Context,
 	model basesession.ArtifactPin,
-	defaults *basesession.InvocationDefaultsOverride,
+	defaults basesession.InvocationDefaults,
 ) (basesession.PreparedContributionPlan, error) {
 	if err := a.AdmitWorkflowModelTarget(ctx, model); err != nil {
 		return basesession.PreparedContributionPlan{}, err
@@ -233,9 +237,9 @@ func (a *ModelAgentInvocationAdapter) PrepareWorkflowModelCallInvocation(
 	value, err := a.contributions.Prepare(
 		ctx,
 		contributionruntime.Request{
-			Model:            &selection,
-			DefaultsOverride: defaults,
-			SpecificOwner:    basesession.ConfigurationOwnerInvocation,
+			Model:         &selection,
+			SpecificOwner: basesession.ConfigurationOwnerInvocation,
+			Defaults:      &defaults,
 		},
 	)
 	if err != nil {
@@ -253,13 +257,17 @@ func (a *ModelAgentInvocationAdapter) PrepareWorkflowAgentInvocation(
 	ctx context.Context,
 	agent basesession.ArtifactPin,
 ) (basesession.PreparedContributionPlan, error) {
-	return a.PrepareWorkflowAgentCallInvocation(ctx, agent, nil)
+	return a.PrepareWorkflowAgentCallInvocation(
+		ctx,
+		agent,
+		basesession.InvocationDefaults{},
+	)
 }
 
 func (a *ModelAgentInvocationAdapter) PrepareWorkflowAgentCallInvocation(
 	ctx context.Context,
 	agent basesession.ArtifactPin,
-	defaults *basesession.InvocationDefaultsOverride,
+	defaults basesession.InvocationDefaults,
 ) (basesession.PreparedContributionPlan, error) {
 	if a == nil || a.contributions == nil {
 		return basesession.PreparedContributionPlan{}, errors.New(
@@ -270,9 +278,9 @@ func (a *ModelAgentInvocationAdapter) PrepareWorkflowAgentCallInvocation(
 	value, err := a.contributions.Prepare(
 		ctx,
 		contributionruntime.Request{
-			Agent:            &selection,
-			DefaultsOverride: defaults,
-			SpecificOwner:    basesession.ConfigurationOwnerInvocation,
+			Agent:         &selection,
+			SpecificOwner: basesession.ConfigurationOwnerInvocation,
+			Defaults:      &defaults,
 		},
 	)
 	if err != nil {

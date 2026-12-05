@@ -1241,9 +1241,8 @@ type BindResult struct {
 	SemanticBinding      SemanticBinding
 	Wait                 *WaitRequest
 	ImmediateOutput      *WorkItemOutput
-	ImmediateEffectState *EffectState                  `json:"-"`
-	BoundToolCall        *basesession.ToolCallProposal `json:"-"`
-	Private              any                           `json:"-"`
+	ImmediateEffectState *EffectState `json:"-"`
+	Private              any          `json:"-"`
 }
 
 type BoundWork struct {

@@ -1785,30 +1785,6 @@ func (r *Runtime) dispatchBoundWork(
 	if item == nil || item.State != WorkItemStateBinding {
 		return
 	}
-	if bound.BoundToolCall != nil {
-		if item.Input.Tool == nil {
-			failure := &SanitizedError{
-				Code:     "bound_tool_payload_missing",
-				Category: ErrorCategoryExecution,
-				Message:  "resolved tool binding has no tool work item payload",
-			}
-			execution = r.settleUndispatchedWorkLocked(
-				session,
-				execution,
-				item,
-				WorkItemStateBlocked,
-				failure,
-				true,
-			)
-			if execution != nil {
-				_ = r.commitTerminalMutationLocked(
-					ctx, session, execution.ID, checkpointReasonWorkBindingInvalid, RuntimeEventWorkChanged,
-				)
-			}
-			return
-		}
-		item.Input.Tool.Proposal = *bound.BoundToolCall
-	}
 	if !r.dispatchAllowedForWorkLocked(*execution, *item) {
 		revertSnapshot := jsonutil.CloneJSONInValue(*session)
 		item.State = WorkItemStateReady

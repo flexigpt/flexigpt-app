@@ -349,14 +349,6 @@ func (p *Preparer) Prepare(
 			return basesession.PreparedContributionPlan{}, err
 		}
 	}
-
-	if output.Agent != nil {
-		output.OwnerProvenance = basesession.ConfigurationOwnerAgent
-	} else if output.Workspace != nil {
-		output.OwnerProvenance = basesession.ConfigurationOwnerWorkspace
-	} else if output.Model != nil {
-		output.OwnerProvenance = basesession.ConfigurationOwnerModel
-	}
 	if err := output.Validate(); err != nil {
 		return basesession.PreparedContributionPlan{}, err
 	}

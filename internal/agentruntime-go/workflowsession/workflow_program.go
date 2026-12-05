@@ -187,12 +187,21 @@ type WorkflowCall struct {
 // receives a ProgramSnapshot. Runtime evaluates only typed templates and does
 // not decode a generic Workflow JSON request envelope.
 type WorkflowLLMInvocation struct {
-	Messages            []WorkflowLLMMessage                            `json:"messages,omitempty"`
-	MessageSegments     []WorkflowLLMMessageSegment                     `json:"messageSegments,omitempty"`
-	Instructions        []WorkflowLLMInstruction                        `json:"instructions,omitempty"`
-	InstructionSegments []WorkflowLLMInstructionSegment                 `json:"instructionSegments,omitempty"`
-	Defaults            *basesession.InvocationDefaultsOverride         `json:"defaults,omitempty"`
-	PreparedTargets     map[string]basesession.PreparedContributionPlan `json:"preparedTargets,omitempty"`
+	Messages            []WorkflowLLMMessage            `json:"messages,omitempty"`
+	MessageSegments     []WorkflowLLMMessageSegment     `json:"messageSegments,omitempty"`
+	Instructions        []WorkflowLLMInstruction        `json:"instructions,omitempty"`
+	InstructionSegments []WorkflowLLMInstructionSegment `json:"instructionSegments,omitempty"`
+
+	// Defaults is the captured BaseSession invocation baseline. It contains
+	// Session defaults and call defaults after Workflow admission resolves
+	// them for the selected typed target.
+	Defaults *basesession.InvocationDefaults `json:"defaults,omitempty"`
+
+	// DefaultsOverride exists only while Workflow setup lowers source facts.
+	// Setup clears it before the ProgramSnapshot becomes durable.
+	DefaultsOverride *basesession.InvocationDefaultsOverride `json:"defaultsOverride,omitempty"`
+
+	PreparedTargets map[string]basesession.PreparedContributionPlan `json:"preparedTargets,omitempty"`
 }
 
 type WorkflowLLMMessageSegment struct {

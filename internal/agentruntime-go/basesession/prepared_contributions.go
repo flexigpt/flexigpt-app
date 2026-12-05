@@ -83,18 +83,17 @@ type PreparedMCPContribution struct {
 // Workflow setup creates it. BaseSession owns its conversion into an admitted
 // invocation configuration and captured provider Tool choices.
 type PreparedContributionPlan struct {
-	Model                    *ArtifactPin `json:"model,omitempty"`
-	Agent                    *ArtifactPin `json:"agent,omitempty"`
-	Workspace                *ArtifactPin `json:"workspace,omitempty"`
-	IncludeModelSystemPrompt *bool        `json:"includeModelSystemPrompt,omitempty"`
-	Texts                    []PreparedTextContribution
-	Tools                    []PreparedToolContribution
-	Skills                   []PreparedSkillContribution
-	MCP                      []PreparedMCPContribution
-	WorkspaceInstructions    []Instruction `json:"workspaceInstructions,omitempty"`
-	WorkspaceContext         []string      `json:"workspaceContext,omitempty"`
-	ContributionOrder        []PreparedContributionOrder
-	OwnerProvenance          ConfigurationOwner `json:"ownerProvenance,omitempty"`
+	Model                    *ArtifactPin                `json:"model,omitempty"`
+	Agent                    *ArtifactPin                `json:"agent,omitempty"`
+	Workspace                *ArtifactPin                `json:"workspace,omitempty"`
+	IncludeModelSystemPrompt *bool                       `json:"includeModelSystemPrompt,omitempty"`
+	Texts                    []PreparedTextContribution  `json:"texts,omitempty"`
+	Tools                    []PreparedToolContribution  `json:"tools,omitempty"`
+	Skills                   []PreparedSkillContribution `json:"skills,omitempty"`
+	MCP                      []PreparedMCPContribution   `json:"mcp,omitempty"`
+	WorkspaceInstructions    []Instruction               `json:"workspaceInstructions,omitempty"`
+	WorkspaceContext         []string                    `json:"workspaceContext,omitempty"`
+	ContributionOrder        []PreparedContributionOrder `json:"contributionOrder,omitempty"`
 }
 
 func PreparedContributionKey(
@@ -324,12 +323,21 @@ func ApplyPreparedContributionPlan(
 		return InvocationDefaults{}, nil, nil, err
 	}
 
+	// The prepared plan is authoritative for every source-backed collection.
+	// Keep inline instructions, request defaults, history, and metadata from
+	// the captured invocation defaults. Rebuild Artifact-backed selections
+	// only from the pinned plan below. This prevents Base setup from resolving
+	// current Session, Agent, Workspace, or MCP selections again.
 	model := prepared.Model.Selection()
 	defaults.Model = &model
 	defaults.Agent = nil
 	defaults.Workspace = nil
 	defaults.WorkspaceOverrides = WorkspaceSelectionOverrides{}
 	defaults.InstructionArtifacts = nil
+	defaults.ToolSelections = nil
+	defaults.Skills = nil
+	defaults.ActiveSkills = nil
+	defaults.MCP = nil
 
 	if prepared.IncludeModelSystemPrompt != nil &&
 		!*prepared.IncludeModelSystemPrompt {

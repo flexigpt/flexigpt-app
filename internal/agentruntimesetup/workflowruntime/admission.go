@@ -101,12 +101,12 @@ type WorkflowCallInvocationTargetAdapter interface {
 	PrepareWorkflowModelCallInvocation(
 		ctx context.Context,
 		model basesession.ArtifactPin,
-		defaults *basesession.InvocationDefaultsOverride,
+		defaults basesession.InvocationDefaults,
 	) (basesession.PreparedContributionPlan, error)
 	PrepareWorkflowAgentCallInvocation(
 		ctx context.Context,
 		agent basesession.ArtifactPin,
-		defaults *basesession.InvocationDefaultsOverride,
+		defaults basesession.InvocationDefaults,
 	) (basesession.PreparedContributionPlan, error)
 }
 
@@ -604,6 +604,7 @@ func (a *Admission) admitPlanned(
 	if err := prepareWorkflowLLMInvocations(
 		ctx,
 		a.invocations,
+		defaults,
 		plan.facts.Inventory,
 		&program,
 	); err != nil {
