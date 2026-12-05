@@ -105,11 +105,7 @@ func (m *ReferenceMaterializer) ContentBlocksForHandles(
 		return nil, errors.New("attachment snapshot runtime is unavailable")
 	}
 
-	return m.runtime.MaterializeBlocks(
-		ctx,
-		append([]attachmentRuntime.AttachmentHandle(nil), handles...),
-		attachmentRuntime.MaterializeOptions{},
-	)
+	return m.runtime.MaterializeBlocks(ctx, handles, attachmentRuntime.MaterializeOptions{})
 }
 
 // ContentBlocks materializes immutable snapshot handles. Durable BaseSession

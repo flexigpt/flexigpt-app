@@ -30,10 +30,6 @@ type (
 type Session struct {
 	basesession.Session `json:"base"`
 
-	// InvocationDefaults is a read-only projection of BaseSession defaults
-	// used to prepare Workflow-scoped LLM WorkItems.
-	InvocationDefaults basesession.InvocationDefaults `json:"invocationDefaults"`
-
 	// WorkflowRevision, WorkflowUpdatedAt, WorkflowEventSequence, and
 	// WorkflowCommands are extension-scoped facts. They do not replace or
 	// duplicate BaseSession revision, events, or normal command records.

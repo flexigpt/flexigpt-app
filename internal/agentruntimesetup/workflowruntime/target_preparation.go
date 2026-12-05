@@ -14,16 +14,6 @@ import (
 
 const wildcardContextForm = "*"
 
-// ProviderManagedWorkflowToolPlanner is implemented by the Tool domain. It
-// returns only a provider Tool choice; Model invocation remains the typed
-// Model child plan owned by Workflow Runtime.
-type ProviderManagedWorkflowToolPlanner interface {
-	PrepareProviderManagedWorkflowTool(
-		ctx context.Context,
-		pin basesession.ArtifactPin,
-	) (workflowsessionRuntime.ProviderManagedToolChoice, error)
-}
-
 func (a *Admission) workflowOwnerModel(
 	ctx context.Context,
 	defaults *basesession.InvocationDefaults,
@@ -164,10 +154,17 @@ func (a *Admission) prepareRequirement(
 			}
 			result.Kind = workflowsessionRuntime.WorkflowTargetMCPTool
 		} else {
-			if _, err := a.tools.IsProviderManagedWorkflowTool(ctx, pin); err != nil {
+			providerManaged, err := a.tools.IsProviderManagedWorkflowTool(
+				ctx,
+				pin,
+			)
+			if err != nil {
 				return workflowsessionRuntime.WorkflowRequirementFact{}, err
 			}
 			result.Kind = workflowsessionRuntime.WorkflowTargetTool
+			if providerManaged {
+				result.Kind = workflowsessionRuntime.WorkflowTargetProviderTool
+			}
 		}
 		result.Artifact = &pin
 

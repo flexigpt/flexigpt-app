@@ -187,12 +187,12 @@ type WorkflowCall struct {
 // receives a ProgramSnapshot. Runtime evaluates only typed templates and does
 // not decode a generic Workflow JSON request envelope.
 type WorkflowLLMInvocation struct {
-	Messages            []WorkflowLLMMessage                    `json:"messages,omitempty"`
-	MessageSegments     []WorkflowLLMMessageSegment             `json:"messageSegments,omitempty"`
-	Instructions        []WorkflowLLMInstruction                `json:"instructions,omitempty"`
-	InstructionSegments []WorkflowLLMInstructionSegment         `json:"instructionSegments,omitempty"`
-	Defaults            *basesession.InvocationDefaultsOverride `json:"defaults,omitempty"`
-	PreparedTargets     map[string]PreparedContributionPlan     `json:"preparedTargets,omitempty"`
+	Messages            []WorkflowLLMMessage                            `json:"messages,omitempty"`
+	MessageSegments     []WorkflowLLMMessageSegment                     `json:"messageSegments,omitempty"`
+	Instructions        []WorkflowLLMInstruction                        `json:"instructions,omitempty"`
+	InstructionSegments []WorkflowLLMInstructionSegment                 `json:"instructionSegments,omitempty"`
+	Defaults            *basesession.InvocationDefaultsOverride         `json:"defaults,omitempty"`
+	PreparedTargets     map[string]basesession.PreparedContributionPlan `json:"preparedTargets,omitempty"`
 }
 
 type WorkflowLLMMessageSegment struct {
@@ -1859,22 +1859,7 @@ func (i *WorkflowInterpreter) call(
 			Transport: target.Transport,
 			Effect:    EffectContract{Kind: EffectKindRead},
 		}
-		_, invokeErr := i.prepareWorkflowLLMInvocation(
-			frame,
-			path,
-			targetName,
-			modelTarget,
-			*call.LLMInvocation,
-			program,
-			state,
-		)
-		if invokeErr != nil {
-			return workflowFailure(
-				state,
-				"workflow_invocation_input_invalid",
-				invokeErr.Error(),
-			)
-		}
+
 		return i.invokeWorkflowLLMTarget(
 			frame,
 			execution,
@@ -1889,7 +1874,7 @@ func (i *WorkflowInterpreter) call(
 			nil,
 			ports,
 			childBudget,
-			&target.ProviderTool.Choice,
+			target.ProviderTool,
 		)
 
 	default:

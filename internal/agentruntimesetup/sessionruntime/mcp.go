@@ -3,7 +3,6 @@ package sessionruntime
 import (
 	"context"
 	"errors"
-	"net/url"
 	"slices"
 	"sort"
 	"strings"
@@ -101,7 +100,7 @@ func (c *coordinator) prepareMCP(
 			continue
 		}
 
-		serverLabel := mcpServerDisplayLabel(status)
+		serverLabel := mcpruntime.MCPServerDisplayLabel(status)
 		used = withResolvedArtifactDisplay(used, serverLabel)
 		details := &basesession.MCPResolutionDetails{}
 		summary.MCP = append(
@@ -177,16 +176,6 @@ func (c *coordinator) prepareMCP(
 	return choices, bindings, contexts, nil
 }
 
-func mcpServerDisplayLabel(status *mcpServer.MCPServerRuntimeSnapshot) string {
-	if status != nil &&
-		status.ServerInfo != nil &&
-		strings.TrimSpace(status.ServerInfo.Name) != "" {
-		return strings.TrimSpace(status.ServerInfo.Name)
-	}
-
-	return "MCP server"
-}
-
 func (c *coordinator) prepareMCPTools(
 	ctx context.Context,
 	serverID mcpServer.ServerID,
@@ -212,9 +201,7 @@ func (c *coordinator) prepareMCPTools(
 	switch selection.ToolExposure {
 	case basesession.MCPToolExposureAll:
 		for _, tool := range tools {
-			if !tool.Enabled ||
-				tool.TaskSupport == mcpServer.MCPTaskSupportRequired ||
-				!mcpApps.ToolVisibleToModel(tool.App) {
+			if !mcpruntime.ToolAvailableForModel(tool) {
 				continue
 			}
 			selected = append(selected, tool)
@@ -241,9 +228,7 @@ func (c *coordinator) prepareMCPTools(
 				))
 				continue
 			}
-			if !tool.Enabled ||
-				tool.TaskSupport == mcpServer.MCPTaskSupportRequired ||
-				!mcpApps.ToolVisibleToModel(tool.App) {
+			if !mcpruntime.ToolAvailableForModel(tool) {
 				appendUnavailableMCPTool(details)
 				diagnostics = append(diagnostics, mcpSelectionDiagnostic(
 					selection,
@@ -265,7 +250,7 @@ func (c *coordinator) prepareMCPTools(
 				continue
 			}
 
-			constrained, err := constrainMCPTool(tool, expected)
+			constrained, err := mcpruntime.ConstrainToolSelection(tool, expected)
 			if err != nil {
 				return nil, preparedBindings{}, diagnostics, err
 			}
@@ -359,82 +344,6 @@ func (c *coordinator) prepareMCPTools(
 	return choices, bindings, diagnostics, nil
 }
 
-func constrainMCPTool(
-	tool mcpServer.MCPToolCapability,
-	selection basesession.MCPToolSelection,
-) (mcpServer.MCPToolCapability, error) {
-	output := tool
-
-	if selection.ApprovalRule != nil {
-		value, err := selectedMCPApprovalRule(*selection.ApprovalRule)
-		if err != nil {
-			return mcpServer.MCPToolCapability{}, err
-		}
-		if mcppolicy.ApprovalRuleRank(value) <
-			mcppolicy.ApprovalRuleRank(
-				mcppolicy.NormalizedApprovalRule(tool.ApprovalRule),
-			) {
-			return mcpServer.MCPToolCapability{}, errors.New(
-				"MCP approval override weakens the effective server policy",
-			)
-		}
-		output.ApprovalRule = value
-	}
-
-	if selection.ExecutionMode != nil {
-		value, err := selectedMCPExecutionMode(*selection.ExecutionMode)
-		if err != nil {
-			return mcpServer.MCPToolCapability{}, err
-		}
-		if mcppolicy.ExecutionModeRank(value) <
-			mcppolicy.ExecutionModeRank(
-				mcppolicy.NormalizedExecutionMode(tool.ExecutionMode),
-			) {
-			return mcpServer.MCPToolCapability{}, errors.New(
-				"MCP execution override weakens the effective server policy",
-			)
-		}
-		output.ExecutionMode = value
-	}
-
-	return output, nil
-}
-
-func selectedMCPApprovalRule(
-	value string,
-) (mcppolicy.MCPApprovalRule, error) {
-	if strings.TrimSpace(value) != value {
-		return "", errors.New("MCP approval override is not normalized")
-	}
-
-	rule := mcppolicy.MCPApprovalRule(value)
-	switch rule {
-	case mcppolicy.MCPApprovalRuleAllow,
-		mcppolicy.MCPApprovalRuleAsk,
-		mcppolicy.MCPApprovalRuleDeny:
-		return rule, nil
-	default:
-		return "", errors.New("unsupported MCP approval override")
-	}
-}
-
-func selectedMCPExecutionMode(
-	value string,
-) (mcppolicy.MCPExecutionMode, error) {
-	if strings.TrimSpace(value) != value {
-		return "", errors.New("MCP execution override is not normalized")
-	}
-
-	mode := mcppolicy.MCPExecutionMode(value)
-	switch mode {
-	case mcppolicy.MCPExecutionModeAuto,
-		mcppolicy.MCPExecutionModeManual:
-		return mode, nil
-	default:
-		return "", errors.New("unsupported MCP execution override")
-	}
-}
-
 func (c *coordinator) prepareMCPResources(
 	ctx context.Context,
 	serverID mcpServer.ServerID,
@@ -511,7 +420,7 @@ func (c *coordinator) prepareMCPResources(
 				continue
 			}
 
-			if text := mcpContentsText(response.Contents); text != "" {
+			if text := mcpruntime.MCPContentsText(response.Contents); text != "" {
 				sections = append(
 					sections,
 					strings.Join([]string{
@@ -586,7 +495,7 @@ func (c *coordinator) prepareMCPResources(
 					},
 				)
 			}
-			uri, err := resolveResourceTemplate(
+			uri, err := mcpruntime.ResolveResourceTemplateURI(
 				expected.URITemplate,
 				expected.Arguments,
 			)
@@ -615,7 +524,7 @@ func (c *coordinator) prepareMCPResources(
 				continue
 			}
 
-			if text := mcpContentsText(response.Contents); text != "" {
+			if text := mcpruntime.MCPContentsText(response.Contents); text != "" {
 				sections = append(
 					sections,
 					strings.Join([]string{
@@ -709,7 +618,7 @@ func (c *coordinator) prepareMCPResources(
 				len(response.Messages),
 			)
 			for _, message := range response.Messages {
-				if text := mcpContentText(message.Content); text != "" {
+				if text := mcpruntime.MCPContentText(message.Content); text != "" {
 					parts = append(
 						parts,
 						message.Role+":\n"+text,
@@ -1035,7 +944,7 @@ func (c *coordinator) populateAppContextLabels(
 	update.StructuredContentLabel = ""
 
 	if status, err := c.mcpRuntime.Status(ctx, binding.Server); err == nil {
-		update.ServerDisplayName = mcpServerDisplayLabel(status)
+		update.ServerDisplayName = mcpruntime.MCPServerDisplayLabel(status)
 	}
 
 	if tools, err := c.mcpRuntime.ListTools(ctx, binding.Server); err == nil {
@@ -1075,71 +984,4 @@ func appContextContentTypeLabel(value string) string {
 	default:
 		return "App context item"
 	}
-}
-
-func resolveResourceTemplate(
-	template string,
-	arguments map[string]string,
-) (string, error) {
-	parsed, err := url.Parse(template)
-	if err != nil {
-		return "", err
-	}
-	if parsed.Scheme == "" || parsed.Host == "" {
-		return "", errors.New(
-			"MCP resource template must be an absolute URI",
-		)
-	}
-
-	for name, value := range arguments {
-		template = strings.ReplaceAll(
-			template,
-			"{"+name+"}",
-			url.PathEscape(value),
-		)
-	}
-	if strings.Contains(template, "{") ||
-		strings.Contains(template, "}") {
-		return "", errors.New(
-			"MCP resource template arguments are incomplete",
-		)
-	}
-	return template, nil
-}
-
-func mcpContentsText(contents []mcpServer.MCPContent) string {
-	parts := make([]string, 0, len(contents))
-	for _, content := range contents {
-		if text := mcpContentText(content); text != "" {
-			parts = append(parts, text)
-		}
-	}
-	return strings.Join(parts, "\n\n")
-}
-
-func mcpContentText(content mcpServer.MCPContent) string {
-	switch content.Type {
-	case mcpServer.MCPContentTypeText:
-		return content.Text
-
-	case mcpServer.MCPContentTypeResource:
-		if content.Resource != nil &&
-			content.Resource.Text != "" {
-			return content.Resource.Text
-		}
-		if content.Resource != nil {
-			return "[MCP resource omitted: " +
-				content.Resource.URI + "]"
-		}
-
-	case mcpServer.MCPContentTypeResourceLink:
-		return strings.TrimSpace(content.Name + " " + content.URI)
-
-	case mcpServer.MCPContentTypeImage:
-		return "[MCP image content omitted]"
-
-	case mcpServer.MCPContentTypeAudio:
-		return "[MCP audio content omitted]"
-	}
-	return ""
 }

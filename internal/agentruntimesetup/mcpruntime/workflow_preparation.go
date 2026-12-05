@@ -5,16 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"net/url"
 	"sort"
 	"strings"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
-	mcpApps "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/apps"
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
 	mcpServer "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/server"
-	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
@@ -32,14 +29,6 @@ const (
 	workflowMCPPreparedChoicePrefix    = "prepared-choice:"
 )
 
-func workflowMCPToolAvailable(
-	tool mcpServer.MCPToolCapability,
-) bool {
-	return tool.Enabled &&
-		tool.TaskSupport != mcpServer.MCPTaskSupportRequired &&
-		mcpApps.ToolVisibleToModel(tool.App)
-}
-
 func workflowMCPServerID(
 	pin basesession.ArtifactPin,
 ) (mcpServer.ServerID, error) {
@@ -53,12 +42,7 @@ func collectWorkflowMCPServerContext(
 	status *mcpServer.MCPServerRuntimeSnapshot,
 	selection basesession.MCPServerSelection,
 ) (label string, contextValues []string, err error) {
-	label = workflowMCPDefaultServerLabel
-	if status != nil &&
-		status.ServerInfo != nil &&
-		strings.TrimSpace(status.ServerInfo.Name) != "" {
-		label = strings.TrimSpace(status.ServerInfo.Name)
-	}
+	label = MCPServerDisplayLabel(status)
 
 	output := make([]string, 0)
 	if selection.IncludeServerInstructions &&
@@ -209,7 +193,7 @@ func selectWorkflowMCPTools(
 	case basesession.MCPToolExposureAll:
 		output := make([]mcpServer.MCPToolCapability, 0, len(available))
 		for _, tool := range available {
-			if workflowMCPToolAvailable(tool) {
+			if ToolAvailableForModel(tool) {
 				output = append(output, tool)
 			}
 		}
@@ -231,7 +215,7 @@ func selectWorkflowMCPTools(
 		)
 		for _, requested := range selection.SelectedTools {
 			tool, found := byName[requested.ToolName]
-			if !found || !workflowMCPToolAvailable(tool) {
+			if !found || !ToolAvailableForModel(tool) {
 				return nil, fmt.Errorf(
 					"selected mcp tool %q is unavailable",
 					requested.ToolName,
@@ -245,7 +229,7 @@ func selectWorkflowMCPTools(
 				)
 			}
 
-			constrained, err := constrainWorkflowMCPTool(tool, requested)
+			constrained, err := ConstrainToolSelection(tool, requested)
 			if err != nil {
 				return nil, err
 			}
@@ -258,81 +242,6 @@ func selectWorkflowMCPTools(
 			"unsupported mcp tool exposure %q",
 			selection.ToolExposure,
 		)
-	}
-}
-
-func constrainWorkflowMCPTool(
-	tool mcpServer.MCPToolCapability,
-	selection basesession.MCPToolSelection,
-) (mcpServer.MCPToolCapability, error) {
-	output := tool
-
-	if selection.ApprovalRule != nil {
-		rule, err := workflowMCPApprovalRule(*selection.ApprovalRule)
-		if err != nil {
-			return mcpServer.MCPToolCapability{}, err
-		}
-		if mcppolicy.ApprovalRuleRank(rule) <
-			mcppolicy.ApprovalRuleRank(
-				mcppolicy.NormalizedApprovalRule(tool.ApprovalRule),
-			) {
-			return mcpServer.MCPToolCapability{}, errors.New(
-				"mcp approval override weakens the effective server policy",
-			)
-		}
-		output.ApprovalRule = rule
-	}
-
-	if selection.ExecutionMode != nil {
-		mode, err := workflowMCPExecutionMode(*selection.ExecutionMode)
-		if err != nil {
-			return mcpServer.MCPToolCapability{}, err
-		}
-		if mcppolicy.ExecutionModeRank(mode) <
-			mcppolicy.ExecutionModeRank(
-				mcppolicy.NormalizedExecutionMode(tool.ExecutionMode),
-			) {
-			return mcpServer.MCPToolCapability{}, errors.New(
-				"mcp execution override weakens the effective server policy",
-			)
-		}
-		output.ExecutionMode = mode
-	}
-	return output, nil
-}
-
-func workflowMCPApprovalRule(
-	value string,
-) (mcppolicy.MCPApprovalRule, error) {
-	if strings.TrimSpace(value) != value {
-		return "", errors.New("mcp approval override is not normalized")
-	}
-
-	rule := mcppolicy.MCPApprovalRule(value)
-	switch rule {
-	case mcppolicy.MCPApprovalRuleAllow,
-		mcppolicy.MCPApprovalRuleAsk,
-		mcppolicy.MCPApprovalRuleDeny:
-		return rule, nil
-	default:
-		return "", errors.New("unsupported mcp approval override")
-	}
-}
-
-func workflowMCPExecutionMode(
-	value string,
-) (mcppolicy.MCPExecutionMode, error) {
-	if strings.TrimSpace(value) != value {
-		return "", errors.New("mcp execution override is not normalized")
-	}
-
-	mode := mcppolicy.MCPExecutionMode(value)
-	switch mode {
-	case mcppolicy.MCPExecutionModeAuto,
-		mcppolicy.MCPExecutionModeManual:
-		return mode, nil
-	default:
-		return "", errors.New("unsupported mcp execution override")
 	}
 }
 
@@ -437,7 +346,7 @@ func appendWorkflowMCPResourceTemplateContext(
 			)
 		}
 
-		uri, err := workflowMCPResourceTemplateURI(
+		uri, err := ResolveResourceTemplateURI(
 			selection.URITemplate,
 			selection.Arguments,
 		)
@@ -542,32 +451,6 @@ func appendWorkflowMCPPromptContext(
 	return nil
 }
 
-func workflowMCPResourceTemplateURI(
-	template string,
-	arguments map[string]string,
-) (string, error) {
-	parsed, err := url.Parse(template)
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		return "", errors.New(
-			"mcp resource template must be an absolute uri",
-		)
-	}
-
-	for name, value := range arguments {
-		template = strings.ReplaceAll(
-			template,
-			"{"+name+"}",
-			url.PathEscape(value),
-		)
-	}
-	if strings.Contains(template, "{") || strings.Contains(template, "}") {
-		return "", errors.New(
-			"mcp resource template arguments are incomplete",
-		)
-	}
-	return template, nil
-}
-
 func workflowMCPToolDescription(
 	tool mcpServer.MCPToolCapability,
 ) string {
@@ -606,16 +489,16 @@ func (p *WorkflowTargetPreparer) PrepareWorkflowMCPTool(
 	return prepareWorkflowMCPTool(ctx, p.runtime, server, toolName)
 }
 
-// PrepareWorkflowMCPContribution captures immutable MCP discovery, policy,
+// PrepareMCPContribution captures immutable MCP discovery, policy,
 // prompt context, and provider Tool choices for Workflow Model and Agent plans.
-func (p *WorkflowTargetPreparer) PrepareWorkflowMCPContribution(
+func (p *WorkflowTargetPreparer) PrepareMCPContribution(
 	ctx context.Context,
 	server basesession.ArtifactPin,
 	selection basesession.MCPServerSelection,
 	owner basesession.ConfigurationOwner,
-) (workflowsessionRuntime.WorkflowPreparedMCP, error) {
+) (basesession.PreparedMCPContribution, error) {
 	if p == nil || p.runtime == nil {
-		return workflowsessionRuntime.WorkflowPreparedMCP{}, errors.New(
+		return basesession.PreparedMCPContribution{}, errors.New(
 			"workflow mcp target preparer is unavailable",
 		)
 	}
@@ -678,7 +561,7 @@ func prepareWorkflowMCPTool(
 		if tool.ToolName != toolName {
 			continue
 		}
-		if !workflowMCPToolAvailable(tool) {
+		if !ToolAvailableForModel(tool) {
 			return basesession.ToolCallProposal{}, fmt.Errorf(
 				"workflow mcp tool %q is unavailable",
 				toolName,
@@ -732,9 +615,9 @@ func prepareMCPContribution(
 	server basesession.ArtifactPin,
 	selection basesession.MCPServerSelection,
 	owner basesession.ConfigurationOwner,
-) (workflowsessionRuntime.WorkflowPreparedMCP, error) {
+) (basesession.PreparedMCPContribution, error) {
 	if runtime == nil {
-		return workflowsessionRuntime.WorkflowPreparedMCP{}, errors.New(
+		return basesession.PreparedMCPContribution{}, errors.New(
 			"workflow mcp runtime is unavailable",
 		)
 	}
@@ -742,27 +625,27 @@ func prepareMCPContribution(
 		server.ArtifactID == "" ||
 		server.Revision == 0 ||
 		server.Digest == "" {
-		return workflowsessionRuntime.WorkflowPreparedMCP{}, errors.New(
+		return basesession.PreparedMCPContribution{}, errors.New(
 			"workflow mcp server artifact pin is incomplete",
 		)
 	}
 
 	serverID, err := workflowMCPServerID(server)
 	if err != nil {
-		return workflowsessionRuntime.WorkflowPreparedMCP{}, err
+		return basesession.PreparedMCPContribution{}, err
 	}
 	status, err := runtime.Status(ctx, serverID)
 	if err != nil {
-		return workflowsessionRuntime.WorkflowPreparedMCP{}, err
+		return basesession.PreparedMCPContribution{}, err
 	}
 	if status == nil || status.Status != mcpServer.MCPServerStatusReady {
-		return workflowsessionRuntime.WorkflowPreparedMCP{}, fmt.Errorf(
+		return basesession.PreparedMCPContribution{}, fmt.Errorf(
 			"workflow mcp server %q is not connected",
 			serverID,
 		)
 	}
 	if status.SnapshotDigest == "" {
-		return workflowsessionRuntime.WorkflowPreparedMCP{}, errors.New(
+		return basesession.PreparedMCPContribution{}, errors.New(
 			"workflow mcp server has no discovery snapshot digest",
 		)
 	}
@@ -782,7 +665,7 @@ func prepareMCPContribution(
 		normalizedSelection,
 	)
 	if err != nil {
-		return workflowsessionRuntime.WorkflowPreparedMCP{}, err
+		return basesession.PreparedMCPContribution{}, err
 	}
 	preparedTools, err := collectWorkflowMCPServerTools(
 		ctx,
@@ -791,7 +674,7 @@ func prepareMCPContribution(
 		normalizedSelection,
 	)
 	if err != nil {
-		return workflowsessionRuntime.WorkflowPreparedMCP{}, err
+		return basesession.PreparedMCPContribution{}, err
 	}
 
 	templates := make([]basesession.MCPResourceTemplateSelection, len(selection.ResourceTemplates))
@@ -805,7 +688,7 @@ func prepareMCPContribution(
 		prompts[index].Arguments = maps.Clone(selection.Prompts[index].Arguments)
 	}
 
-	output := workflowsessionRuntime.WorkflowPreparedMCP{
+	output := basesession.PreparedMCPContribution{
 		Server:                    server,
 		IncludeServerInstructions: selection.IncludeServerInstructions,
 		ToolExposure:              exposure,

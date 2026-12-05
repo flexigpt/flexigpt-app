@@ -30,9 +30,9 @@ func CloneState(value State) State {
 
 // StateFromSession extracts only Workflow-owned durable facts from the
 // runtime composite. The composite Session is never written as a second
-// normal-session document.
+// normal-session document. Persistence owns the following snapshot boundary.
 func StateFromSession(value Session) State {
-	return CloneState(State{
+	return State{
 		WorkflowRevision:      value.WorkflowRevision,
 		WorkflowUpdatedAt:     value.WorkflowUpdatedAt,
 		Activities:            value.Timeline,
@@ -41,7 +41,7 @@ func StateFromSession(value Session) State {
 		Triggers:              value.Triggers,
 		WorkflowEventSequence: value.WorkflowEventSequence,
 		WorkflowCommands:      value.WorkflowCommands,
-	})
+	}
 }
 
 // SessionFromBase composes a runtime-only Workflow view from one canonical
@@ -54,20 +54,16 @@ func SessionFromBase(
 		return Session{}, errors.New("workflow session requires canonical base state")
 	}
 
-	base = basesession.CloneSession(base)
-	state := CloneState(workflow)
-
 	return Session{
 		Session:               base,
-		InvocationDefaults:    basesession.InvocationDefaultsFromConfiguration(base.Defaults),
-		WorkflowRevision:      state.WorkflowRevision,
-		WorkflowUpdatedAt:     state.WorkflowUpdatedAt,
-		Timeline:              state.Activities,
-		Executions:            state.Executions,
-		ConversationOwnership: state.ConversationOwnership,
-		Triggers:              state.Triggers,
-		WorkflowEventSequence: state.WorkflowEventSequence,
-		WorkflowCommands:      state.WorkflowCommands,
+		WorkflowRevision:      workflow.WorkflowRevision,
+		WorkflowUpdatedAt:     workflow.WorkflowUpdatedAt,
+		Timeline:              workflow.Activities,
+		Executions:            workflow.Executions,
+		ConversationOwnership: workflow.ConversationOwnership,
+		Triggers:              workflow.Triggers,
+		WorkflowEventSequence: workflow.WorkflowEventSequence,
+		WorkflowCommands:      workflow.WorkflowCommands,
 	}, nil
 }
 

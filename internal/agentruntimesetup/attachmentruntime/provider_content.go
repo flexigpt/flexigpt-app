@@ -12,6 +12,25 @@ const (
 	defaultProviderFileMIME  = "application/octet-stream"
 )
 
+// ProviderContentItems adapts immutable attachment blocks once at the
+// attachment-to-provider boundary. Callers do not reimplement attachment
+// modality, MIME, URL, or text formatting rules.
+func ProviderContentItems(
+	values []attachmentRuntime.ContentBlock,
+) []inferenceSpec.InputOutputContentItemUnion {
+	output := make(
+		[]inferenceSpec.InputOutputContentItemUnion,
+		0,
+		len(values),
+	)
+	for _, value := range values {
+		if item, included := ProviderContentItem(value); included {
+			output = append(output, item)
+		}
+	}
+	return output
+}
+
 // ProviderContentItem adapts a materialized provider-neutral ContentBlock.
 // Session documents contain handles only. Attachment Runtime supplies blocks.
 func ProviderContentItem(

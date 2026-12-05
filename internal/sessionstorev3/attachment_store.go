@@ -329,7 +329,7 @@ func (s *Store) LoadSnapshot(
 	if err != nil {
 		return attachmentRuntime.AttachmentSnapshot{}, err
 	}
-	return jsonutil.CloneJSONInValue(record.Snapshot), nil
+	return record.Snapshot, nil
 }
 
 func (s *Store) HasSnapshot(

@@ -1,7 +1,6 @@
 package toolruntime
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -10,26 +9,15 @@ import (
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
-	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
-	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	"github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/core/composition"
 	toolAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/tool"
 	toolv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/tool/contract/v1"
 )
 
 const (
-	workflowGoChoicePrefix  = "workflow-go"
-	workflowSDKChoicePrefix = "workflow-sdk"
-	workflowChoicePrefix    = "prepared-choice:"
-)
-
-// ErrProviderManagedWorkflowTool prevents a provider SDK Tool Artifact from
-// being treated as a locally executable Tool. Such a Tool must be executed by
-// its typed Model plan, not by a synthetic local success result.
-var ErrProviderManagedWorkflowTool = errors.New(
-	"provider-managed sdk tool requires a typed model execution plan",
+	workflowGoChoicePrefix = "workflow-go"
 )
 
 // WorkflowToolPreparer performs source-pinned Tool inspection used only during
@@ -62,7 +50,9 @@ func (p *WorkflowToolPreparer) PrepareWorkflowTool(
 		return basesession.ToolCallProposal{}, err
 	}
 	if resolved.Tool.Implementation.Kind == toolv1.ImplementationKindSDK {
-		return basesession.ToolCallProposal{}, ErrProviderManagedWorkflowTool
+		return basesession.ToolCallProposal{}, errors.New(
+			"provider-managed sdk tool requires a typed Base Turn",
+		)
 	}
 	if resolved.Tool.Implementation.Kind != toolv1.ImplementationKindGo {
 		return basesession.ToolCallProposal{}, fmt.Errorf(
@@ -115,51 +105,6 @@ func (p *WorkflowToolPreparer) IsProviderManagedWorkflowTool(
 			resolved.Tool.Implementation.Kind,
 		)
 	}
-}
-
-func (p *WorkflowToolPreparer) PrepareProviderManagedWorkflowTool(
-	ctx context.Context,
-	pin basesession.ArtifactPin,
-) (workflowsessionRuntime.ProviderManagedToolChoice, error) {
-	resolved, _, err := ResolvePinnedTool(ctx, p.tools, pin)
-	if err != nil {
-		return workflowsessionRuntime.ProviderManagedToolChoice{}, err
-	}
-	if resolved.Tool.Implementation.Kind != toolv1.ImplementationKindSDK {
-		return workflowsessionRuntime.ProviderManagedToolChoice{},
-			ErrProviderManagedWorkflowTool
-	}
-
-	choice, proposal, err := workflowProviderToolChoice(resolved)
-	if err != nil {
-		return workflowsessionRuntime.ProviderManagedToolChoice{}, err
-	}
-
-	rawSchema, err := jsonutil.EncodeCanonical(choice.Arguments)
-	if err != nil {
-		return workflowsessionRuntime.ProviderManagedToolChoice{}, err
-	}
-	inputSchema, err := jsonutil.CanonicalValueFrom(rawSchema)
-	if err != nil {
-		return workflowsessionRuntime.ProviderManagedToolChoice{}, err
-	}
-
-	userArgumentSchema, err := providerToolUserArgumentSchema(resolved)
-	if err != nil {
-		return workflowsessionRuntime.ProviderManagedToolChoice{}, err
-	}
-
-	value := workflowsessionRuntime.ProviderManagedToolChoice{
-		Artifact:           pin,
-		Type:               string(choice.Type),
-		InputSchema:        inputSchema,
-		UserArgumentSchema: userArgumentSchema,
-		Call:               proposal,
-	}
-	if err := value.Validate(); err != nil {
-		return workflowsessionRuntime.ProviderManagedToolChoice{}, err
-	}
-	return value, nil
 }
 
 // ResolvePinnedTool resolves a current Tool target and verifies that it still
@@ -220,71 +165,6 @@ func ResolvePinnedTool(
 	return resolved, target, nil
 }
 
-func workflowProviderToolChoice(
-	resolved toolAPI.ResolvedToolView,
-) (inferenceSpec.ToolChoice, basesession.ToolCallProposal, error) {
-	if resolved.Tool.Implementation.Kind != toolv1.ImplementationKindSDK {
-		return inferenceSpec.ToolChoice{},
-			basesession.ToolCallProposal{},
-			ErrProviderManagedWorkflowTool
-	}
-
-	name := strings.TrimSpace(string(resolved.Tool.Name))
-	if name == "" {
-		return inferenceSpec.ToolChoice{},
-			basesession.ToolCallProposal{},
-			errors.New("resolved sdk tool has no logical name")
-	}
-
-	arguments, err := InputSchema(resolved.Tool.InputSchema)
-	if err != nil {
-		return inferenceSpec.ToolChoice{},
-			basesession.ToolCallProposal{},
-			err
-	}
-
-	artifact := resolved.Tool.Artifact
-	if artifact.ResolvedDefinition == nil ||
-		strings.TrimSpace(string(*artifact.ResolvedDefinition)) == "" {
-		return inferenceSpec.ToolChoice{},
-			basesession.ToolCallProposal{},
-			errors.New("resolved sdk tool has no definition digest")
-	}
-
-	choiceID := StableChoiceID(
-		workflowSDKChoicePrefix,
-		string(artifact.RootID),
-		string(artifact.ID),
-		name,
-		string(*artifact.ResolvedDefinition),
-	)
-	choice := inferenceSpec.ToolChoice{
-		Type: inferenceSpec.ToolType(
-			resolved.Tool.Implementation.SDKToolType,
-		),
-		ID:          choiceID,
-		Name:        name,
-		Description: resolved.Tool.Description,
-		Arguments:   arguments,
-	}
-	proposal := basesession.ToolCallProposal{
-		ID:              basesession.ToolCallID(workflowChoicePrefix + choiceID),
-		Name:            choice.Name,
-		ChoiceID:        choice.ID,
-		DisplayName:     resolved.Tool.DisplayName,
-		Description:     resolved.Tool.Description,
-		Type:            choice.Type,
-		Arguments:       jsonutil.MustCanonicalValue(map[string]any{}),
-		Required:        false,
-		ProviderManaged: true,
-		Source:          basesession.ToolCallSourceModel,
-		Binding: basesession.ToolBinding{
-			Kind: basesession.ToolBindingKindProvider,
-		},
-	}
-	return choice, proposal, nil
-}
-
 func firstNonBlank(values ...string) string {
 	for _, value := range values {
 		if strings.TrimSpace(value) != "" {
@@ -292,14 +172,4 @@ func firstNonBlank(values ...string) string {
 		}
 	}
 	return ""
-}
-
-func providerToolUserArgumentSchema(
-	resolved toolAPI.ResolvedToolView,
-) (jsonutil.CanonicalValue, error) {
-	if resolved.Tool.UserArgSchema == nil ||
-		len(bytes.TrimSpace(*resolved.Tool.UserArgSchema)) == 0 {
-		return nil, nil
-	}
-	return jsonutil.CanonicalValueFrom(*resolved.Tool.UserArgSchema)
 }

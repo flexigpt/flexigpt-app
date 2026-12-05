@@ -578,32 +578,18 @@ func (c *coordinator) ExecuteModel(
 	}
 
 	providerResponse := response.Body.InferenceResponse
-	if providerResponse.Usage != nil {
-		usage := *providerResponse.Usage
-		result.Usage = &usage
-	}
-
-	// Preserve the exact debugger payload emitted by inference-go for this
-	// provider invocation. Do not derive debug information from prepared
-	// inputs, protocol outputs, or transcript state: those are not necessarily
-	// the actual provider HTTP request/response.
-	debugDetails, debugDetailsErr := marshalProviderDebugDetails(
-		providerResponse.DebugDetails,
-	)
-	if debugDetailsErr != nil {
-		result.DebugDetailsError = debugDetailsErr.Error()
-	} else {
-		result.DebugDetails = debugDetails
-	}
-
-	protocolOutputs, marshalErr := marshalOutputUnions(providerResponse.Outputs)
-	if marshalErr != nil {
+	facts, factsErr := modelruntime.InterpretCompletion(providerResponse)
+	if factsErr != nil {
 		return basesession.ModelExecutionResult{}, fmt.Errorf(
-			"canonicalize provider protocol outputs: %w",
-			marshalErr,
+			"interpret provider completion: %w",
+			factsErr,
 		)
 	}
-	result.ProtocolOutputs = protocolOutputs
+
+	result.Usage = facts.Usage
+	result.DebugDetails = facts.DebugDetails
+	result.DebugDetailsError = facts.DebugDetailsError
+	result.ProtocolOutputs = facts.ProtocolOutputs
 	if providerResponse.Error != nil {
 		result.Error = &basesession.OperationError{
 			Code:    providerResponse.Error.Code,
@@ -611,14 +597,14 @@ func (c *coordinator) ExecuteModel(
 		}
 	}
 
-	text, thinking, calls := decodeCompletionOutputs(
+	calls := decodeCompletionToolCalls(
 		providerResponse.Outputs,
 		bindings,
 	)
-	result.Text = text
-	result.Thinking = thinking
+	result.Text = facts.Text
+	result.Thinking = facts.Thinking
 	result.ToolCalls = calls
-	result.Usable = strings.TrimSpace(text) != "" ||
+	result.Usable = strings.TrimSpace(facts.Text) != "" ||
 		len(calls) != 0 ||
 		hasUsableProtocolOutput(providerResponse.Outputs)
 
@@ -1400,26 +1386,6 @@ func preparedOperationFingerprint(
 		return "", err
 	}
 	return string(cryptoutil.DigestBytes(raw)), nil
-}
-
-// marshalProviderDebugDetails snapshots inference-go's opaque debugger result
-// as JSON at the inference-to-Session boundary.
-//
-// Session state must be JSON/checkpoint safe and must not retain provider
-// package-specific pointers or mutable maps. A JSON snapshot also ensures each
-// ModelOperation owns its own immutable per-call debug payload.
-func marshalProviderDebugDetails(
-	value any,
-) (jsonutil.CanonicalValue, error) {
-	if value == nil {
-		return nil, nil
-	}
-
-	raw, err := jsonutil.EncodeToJSONRaw(value)
-	if err != nil {
-		return nil, fmt.Errorf("marshal provider debug details: %w", err)
-	}
-	return jsonutil.CanonicalValueFrom(raw)
 }
 
 func operationPreparationError(

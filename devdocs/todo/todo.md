@@ -9,6 +9,9 @@
   - [ ] test workspace
   - [ ] test all management pages again properly
 
+- [ ] in review all modal: done things can be green, the blocked can be red and need info as yellow tints with pending things on top and done below.
+- [ ] in the batch modal of apply, similarly ther can be tabs taht have applied separatly insdie, need info separatly and bocked separatly and only tabs that actually have something can be there. there can be gree/etc tint per done card too. in hunks once applied, we may want to say applied jsut now or something.
+
 ## M-n
 
 - [ ] agent to agent and workflow support backend + ui.

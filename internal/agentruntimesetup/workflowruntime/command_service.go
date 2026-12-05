@@ -113,7 +113,7 @@ func (s *WorkflowCommandService) StartWorkflow(
 	if err != nil {
 		return nil, err
 	}
-	defaults := session.InvocationDefaults
+	defaults := basesession.InvocationDefaultsFromConfiguration(session.Defaults)
 	program, err := admission.PrepareWorkflow(
 		ctx,
 		PreparationRequest{
@@ -173,7 +173,7 @@ func (s *WorkflowCommandService) RegisterWorkflowTriggers(
 	if err != nil {
 		return nil, err
 	}
-	defaults := session.InvocationDefaults
+	defaults := basesession.InvocationDefaultsFromConfiguration(session.Defaults)
 	program, err := admission.PrepareWorkflowTriggers(
 		ctx,
 		TriggerPreparationRequest{

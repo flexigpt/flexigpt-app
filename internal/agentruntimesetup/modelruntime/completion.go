@@ -1,5 +1,6 @@
 package modelruntime
 
+import "fmt"
 import (
 	"strings"
 
@@ -11,11 +12,12 @@ import (
 // CompletionFacts is the Model-domain interpretation of provider completion
 // output. Session setup retains Tool binding association separately.
 type CompletionFacts struct {
-	Text            string
-	Thinking        string
-	ProtocolOutputs []jsonutil.CanonicalValue
-	DebugDetails    jsonutil.CanonicalValue
-	Usage           *inferenceSpec.Usage
+	Text              string
+	Thinking          string
+	ProtocolOutputs   []jsonutil.CanonicalValue
+	DebugDetails      jsonutil.CanonicalValue
+	DebugDetailsError string
+	Usage             *inferenceSpec.Usage
 }
 
 func InterpretCompletion(
@@ -41,24 +43,37 @@ func InterpretCompletion(
 		}
 		raw, err := jsonutil.EncodeToJSONRaw(item)
 		if err != nil {
-			return CompletionFacts{}, err
+			return CompletionFacts{}, fmt.Errorf(
+				"encode provider output %d: %w",
+				len(output.ProtocolOutputs),
+				err,
+			)
 		}
 		canonical, err := jsonutil.CanonicalValueFrom(raw)
 		if err != nil {
-			return CompletionFacts{}, err
+			return CompletionFacts{}, fmt.Errorf(
+				"canonicalize provider output %d: %w",
+				len(output.ProtocolOutputs),
+				err,
+			)
 		}
 		output.ProtocolOutputs = append(output.ProtocolOutputs, canonical)
 	}
 	if value.DebugDetails != nil {
 		raw, err := jsonutil.EncodeToJSONRaw(value.DebugDetails)
 		if err != nil {
-			return CompletionFacts{}, err
+			output.DebugDetailsError = fmt.Sprintf(
+				"marshal provider debug details: %v",
+				err,
+			)
+		} else if debug, err := jsonutil.CanonicalValueFrom(raw); err != nil {
+			output.DebugDetailsError = fmt.Sprintf(
+				"marshal provider debug details: %v",
+				err,
+			)
+		} else {
+			output.DebugDetails = debug
 		}
-		debug, err := jsonutil.CanonicalValueFrom(raw)
-		if err != nil {
-			return CompletionFacts{}, err
-		}
-		output.DebugDetails = debug
 	}
 	if value.Usage != nil {
 		usage := *value.Usage

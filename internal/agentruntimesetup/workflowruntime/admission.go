@@ -90,11 +90,11 @@ type WorkflowInvocationTargetAdapter interface {
 	PrepareWorkflowModelInvocation(
 		ctx context.Context,
 		model basesession.ArtifactPin,
-	) (workflowsessionRuntime.PreparedContributionPlan, error)
+	) (basesession.PreparedContributionPlan, error)
 	PrepareWorkflowAgentInvocation(
 		ctx context.Context,
 		agent basesession.ArtifactPin,
-	) (workflowsessionRuntime.PreparedContributionPlan, error)
+	) (basesession.PreparedContributionPlan, error)
 }
 
 type WorkflowCallInvocationTargetAdapter interface {
@@ -102,12 +102,12 @@ type WorkflowCallInvocationTargetAdapter interface {
 		ctx context.Context,
 		model basesession.ArtifactPin,
 		defaults *basesession.InvocationDefaultsOverride,
-	) (workflowsessionRuntime.PreparedContributionPlan, error)
+	) (basesession.PreparedContributionPlan, error)
 	PrepareWorkflowAgentCallInvocation(
 		ctx context.Context,
 		agent basesession.ArtifactPin,
 		defaults *basesession.InvocationDefaultsOverride,
-	) (workflowsessionRuntime.PreparedContributionPlan, error)
+	) (basesession.PreparedContributionPlan, error)
 }
 
 type BindingRegistry struct {
@@ -795,14 +795,7 @@ func (a *Admission) bindTarget(
 			return workflowsessionRuntime.WorkflowTarget{}, inspectErr
 		}
 		if providerManaged {
-			planner, found := a.tools.(ProviderManagedWorkflowToolPlanner)
-			if !found {
-				return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
-					"%w: provider-managed tool target %q has no typed model planner",
-					ErrBindingUnavailable,
-					target.Ref,
-				)
-			}
+
 			if ownerModel == nil {
 				return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
 					"%w: provider-managed tool target %q requires a prepared model selection",
@@ -827,15 +820,11 @@ func (a *Admission) bindTarget(
 					target.Ref,
 				)
 			}
-			choice, prepareErr := planner.PrepareProviderManagedWorkflowTool(ctx, pin)
-			if prepareErr != nil {
-				return workflowsessionRuntime.WorkflowTarget{}, prepareErr
-			}
 			return finalizeWorkflowTarget(document, target, workflowsessionRuntime.WorkflowTarget{
 				Kind: workflowsessionRuntime.WorkflowTargetProviderTool,
 				ProviderTool: &workflowsessionRuntime.ProviderManagedToolTarget{
 					OwnerModel: **ownerModel,
-					Choice:     choice,
+					Artifact:   pin,
 				},
 				Effect: workflowsessionRuntime.EffectContract{
 					Kind: workflowsessionRuntime.EffectKindRead,

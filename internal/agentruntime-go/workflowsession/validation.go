@@ -47,11 +47,6 @@ func (s Session) Validate() error {
 	if s.WorkflowRevision != 0 && s.WorkflowUpdatedAt.IsZero() {
 		return errors.New("workflow update timestamp is required")
 	}
-	if err := basesession.ValidateInvocationDefaults(
-		s.InvocationDefaults,
-	); err != nil {
-		return err
-	}
 
 	activityIDs := make(map[ActivityID]struct{}, len(s.Timeline))
 	for index, activity := range s.Timeline {

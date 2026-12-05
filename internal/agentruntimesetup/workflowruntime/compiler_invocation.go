@@ -401,7 +401,7 @@ func prepareWorkflowLLMInvocations(
 			)
 		}
 		invocation.PreparedTargets = make(
-			map[string]workflowsessionRuntime.PreparedContributionPlan,
+			map[string]basesession.PreparedContributionPlan,
 		)
 		for _, use := range callSite.TargetUses {
 			target, found := program.Targets[use.Name]
@@ -409,7 +409,7 @@ func prepareWorkflowLLMInvocations(
 				continue
 			}
 			var (
-				prepared workflowsessionRuntime.PreparedContributionPlan
+				prepared basesession.PreparedContributionPlan
 				err      error
 				handled  bool
 			)

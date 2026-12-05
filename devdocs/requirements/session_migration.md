@@ -692,7 +692,10 @@ runtime domains must not import Session runtimes
 Session runtimes must not import Artifact Store implementation packages
 ```
 
-Shared contribution and dispatch contracts currently declared in WorkflowSession must move to an appropriate shared owner where necessary.
+Captured source-contribution contracts used by both Workflow setup and Base
+Turn preparation are BaseSession-owned. Workflow setup produces those facts,
+and BaseSession lowers them into its invocation configuration and captured
+provider Tool choices.
 
 Their final owner must:
 
@@ -751,10 +754,12 @@ Current external-interaction behavior also includes:
 - Agent and single-model Base drivers.
 - Normal active-turn admission remains scoped to normal conversation Turns.
 
-Remaining structural limitation:
+Current durability behavior:
 
-- The Base runtime launches checkpoints asynchronously and does not use their commit as the common external-dispatch gate.
-- Durable operation preparation does not yet provide all captured replay capabilities present in Workflow setup.
+- [x] Base external dispatch starts only after its checkpoint sink reports a
+      committed semantic document.
+- [x] Captured Workflow contribution facts are lowered through BaseSession and
+      retained in the admitted external Turn boundary.
 
 ### 9.3. Workflow graph engine
 
@@ -790,6 +795,11 @@ WorkItems retain Base Turn references, graph-attempt identity, and graph-visible
 provenance projections. BaseSession remains the sole owner of provider dispatch,
 streams, model-originated Tools, Tool attempts, continuation, waits, and usage.
 
+The source-pinned `PreparedContributionPlan` is now BaseSession-owned. Workflow
+setup creates it, BaseSession lowers it in recorded contribution order, and
+WorkflowSession retains only the resulting Base Turn configuration,
+`CapturedInvocation`, and graph input boundary.
+
 The removed Workflow-owned Model path included `LLMWork`, `LLMOutput`,
 `LLMStreamState`, provider dispatch plans, provider replay, Agent-loop Tool
 batching, and Workflow-owned continuation controls. Direct Workflow Tool,
@@ -814,6 +824,10 @@ Existing shared capabilities include:
 - Skill registration, rendering, and hydration.
 - Attachment capture and provider-content conversion.
 - Source-backed contribution preparation in `contributionruntime`.
+
+Model completion interpretation is Model-runtime-owned. Attachment
+provider-content conversion is Attachment-runtime-owned. Session setup consumes
+both adapters and no longer maintains equivalent local conversions.
 
 Workflow Model and Agent preparation lowers captured source facts into the
 BaseSession configuration contract and `CapturedInvocation` before external
@@ -920,7 +934,9 @@ Completion condition: interruption before or after Base admission cannot create 
 - [x] Define Base-managed dispatch as the Workflow Model and Agent policy.
 - [x] Bind direct Workflow Tool nodes during admission and dispatch them with
       the shared BaseSession `ToolExecutor`.
-- [ ] Add graph-managed model Tool scheduling only when graph source semantics require it.
+- [x] Keep graph-managed model Tool scheduling absent because no admitted
+      Workflow source contract defines a separate graph dispatch authority for
+      model-originated Tools. Base-managed dispatch is the only supported mode.
 - [x] Keep approval, manual execution, retry, skip, and complete-as-error behavior on the Base call.
 - [x] Resume the same Turn after required results settle.
 - [x] Remove duplicate Workflow Agent Tool batching and continuation logic.
@@ -1001,6 +1017,14 @@ Completion condition: the graph engine retains its existing functional purpose w
       Workflow-only Skill preview contracts.
 - [x] Remove obsolete provider adapters, fallback model plans, Agent-loop constructors, and unused contracts.
 - [x] Update every caller, setup dependency, wrapper, and Store consumer in the same change.
+- [x] Move captured contribution plan types, validation, and contribution-order
+      lowering from WorkflowSession to BaseSession.
+- [x] Remove the provider-managed Workflow Tool choice payload. The graph
+      retains only the owner Model pin and Tool Artifact pin; Base setup
+      creates the provider Tool choice.
+- [x] Consolidate MCP selection constraints, resource-template expansion,
+      completion interpretation, and attachment provider-content adaptation in
+      their owning domain or setup package.
 
 Completion condition: remaining similar structures have a documented functional difference, not only a different name or package.
 

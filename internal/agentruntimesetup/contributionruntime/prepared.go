@@ -12,7 +12,6 @@ import (
 	"strings"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
-	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
@@ -45,12 +44,12 @@ type InstructionSkillRenderer interface {
 // preparation to capture immutable MCP prompt context, discovery identity,
 // policy, and provider Tool plans.
 type MCPContributionPreparer interface {
-	PrepareWorkflowMCPContribution(
+	PrepareMCPContribution(
 		ctx context.Context,
 		server basesession.ArtifactPin,
 		selection basesession.MCPServerSelection,
 		owner basesession.ConfigurationOwner,
-	) (workflowsessionRuntime.WorkflowPreparedMCP, error)
+	) (basesession.PreparedMCPContribution, error)
 }
 
 type Option func(*Preparer)
@@ -218,16 +217,16 @@ func VerifyArtifactPin(
 func (p *Preparer) Prepare(
 	ctx context.Context,
 	request Request,
-) (workflowsessionRuntime.PreparedContributionPlan, error) {
+) (basesession.PreparedContributionPlan, error) {
 	if p == nil {
-		return workflowsessionRuntime.PreparedContributionPlan{}, errors.New(
+		return basesession.PreparedContributionPlan{}, errors.New(
 			"prepared contribution runtime is unavailable",
 		)
 	}
 
 	specific, hasSpecific, workspaceCleared, err := resolveSpecificDefaults(request)
 	if err != nil {
-		return workflowsessionRuntime.PreparedContributionPlan{}, err
+		return basesession.PreparedContributionPlan{}, err
 	}
 	specificOwner := request.SpecificOwner
 	if specificOwner == "" {
@@ -245,7 +244,7 @@ func (p *Preparer) Prepare(
 	for _, item := range specific.MCP {
 		if isArtifactRemoved(
 			specific.CollectionPolicies.MCP,
-			workflowsessionRuntime.PreparedContributionKindMCP,
+			basesession.PreparedContributionKindMCP,
 			item.Server.RootID,
 			item.Server.ArtifactID,
 		) {
@@ -269,18 +268,18 @@ func (p *Preparer) Prepare(
 		selectedAgent = &value
 	}
 
-	output := workflowsessionRuntime.PreparedContributionPlan{}
+	output := basesession.PreparedContributionPlan{}
 	if selectedModel != nil {
 		modelPin, modelErr := p.pinSelection(ctx, *selectedModel)
 		if modelErr != nil {
-			return workflowsessionRuntime.PreparedContributionPlan{}, modelErr
+			return basesession.PreparedContributionPlan{}, modelErr
 		}
 		output.Model = &modelPin
 		appendContributionOrder(
 			&output,
-			workflowsessionRuntime.PreparedContributionKindModel,
-			workflowsessionRuntime.PreparedContributionKey(
-				workflowsessionRuntime.PreparedContributionKindModel,
+			basesession.PreparedContributionKindModel,
+			basesession.PreparedContributionKey(
+				basesession.PreparedContributionKindModel,
 				modelPin,
 			),
 			basesession.ConfigurationOwnerModel,
@@ -303,7 +302,7 @@ func (p *Preparer) Prepare(
 			allowInheritedWorkspace,
 		)
 		if err != nil {
-			return workflowsessionRuntime.PreparedContributionPlan{}, err
+			return basesession.PreparedContributionPlan{}, err
 		}
 		inheritedWorkspace = workspace
 	}
@@ -335,7 +334,7 @@ func (p *Preparer) Prepare(
 			handledSpecificMCP,
 			specificOwner,
 		); err != nil {
-			return workflowsessionRuntime.PreparedContributionPlan{}, err
+			return basesession.PreparedContributionPlan{}, err
 		}
 	}
 	if hasSpecific {
@@ -347,7 +346,7 @@ func (p *Preparer) Prepare(
 			handledSpecificMCP,
 			specificOwner,
 		); err != nil {
-			return workflowsessionRuntime.PreparedContributionPlan{}, err
+			return basesession.PreparedContributionPlan{}, err
 		}
 	}
 
@@ -359,14 +358,14 @@ func (p *Preparer) Prepare(
 		output.OwnerProvenance = basesession.ConfigurationOwnerModel
 	}
 	if err := output.Validate(); err != nil {
-		return workflowsessionRuntime.PreparedContributionPlan{}, err
+		return basesession.PreparedContributionPlan{}, err
 	}
 	return output, nil
 }
 
 func (p *Preparer) prepareAgent(
 	ctx context.Context,
-	output *workflowsessionRuntime.PreparedContributionPlan,
+	output *basesession.PreparedContributionPlan,
 	selection basesession.ArtifactSelection,
 	policies basesession.SessionCollectionPolicies,
 	specificMCPByKey map[string]basesession.MCPServerSelection,
@@ -392,9 +391,9 @@ func (p *Preparer) prepareAgent(
 	output.Agent = &pin
 	appendContributionOrder(
 		output,
-		workflowsessionRuntime.PreparedContributionKindAgent,
-		workflowsessionRuntime.PreparedContributionKey(
-			workflowsessionRuntime.PreparedContributionKindAgent,
+		basesession.PreparedContributionKindAgent,
+		basesession.PreparedContributionKey(
+			basesession.PreparedContributionKindAgent,
 			pin,
 		),
 		basesession.ConfigurationOwnerAgent,
@@ -438,9 +437,9 @@ func (p *Preparer) prepareAgent(
 			output.Model = &value
 			appendContributionOrder(
 				output,
-				workflowsessionRuntime.PreparedContributionKindModel,
-				workflowsessionRuntime.PreparedContributionKey(
-					workflowsessionRuntime.PreparedContributionKindModel,
+				basesession.PreparedContributionKindModel,
+				basesession.PreparedContributionKey(
+					basesession.PreparedContributionKindModel,
 					targetPin,
 				),
 				basesession.ConfigurationOwnerAgent,
@@ -454,13 +453,13 @@ func (p *Preparer) prepareAgent(
 			if policies.SystemInstructions.Mode == basesession.CollectionOverrideReplace ||
 				isArtifactRemoved(
 					policies.SystemInstructions,
-					workflowsessionRuntime.PreparedContributionKindText,
+					basesession.PreparedContributionKindText,
 					targetPin.RootID,
 					targetPin.ArtifactID,
 				) ||
 				isArtifactRemoved(
 					policies.InstructionArtifacts,
-					workflowsessionRuntime.PreparedContributionKindText,
+					basesession.PreparedContributionKindText,
 					targetPin.RootID,
 					targetPin.ArtifactID,
 				) {
@@ -484,7 +483,7 @@ func (p *Preparer) prepareAgent(
 			if policies.ToolSelections.Mode == basesession.CollectionOverrideReplace ||
 				isArtifactRemoved(
 					policies.ToolSelections,
-					workflowsessionRuntime.PreparedContributionKindTool,
+					basesession.PreparedContributionKindTool,
 					targetPin.RootID,
 					targetPin.ArtifactID,
 				) {
@@ -505,13 +504,13 @@ func (p *Preparer) prepareAgent(
 				if policies.SystemInstructions.Mode == basesession.CollectionOverrideReplace ||
 					isArtifactRemoved(
 						policies.SystemInstructions,
-						workflowsessionRuntime.PreparedContributionKindSkill,
+						basesession.PreparedContributionKindSkill,
 						targetPin.RootID,
 						targetPin.ArtifactID,
 					) ||
 					isArtifactRemoved(
 						policies.Skills,
-						workflowsessionRuntime.PreparedContributionKindSkill,
+						basesession.PreparedContributionKindSkill,
 						targetPin.RootID,
 						targetPin.ArtifactID,
 					) {
@@ -547,7 +546,7 @@ func (p *Preparer) prepareAgent(
 			} else if policies.Skills.Mode == basesession.CollectionOverrideReplace ||
 				isArtifactRemoved(
 					policies.Skills,
-					workflowsessionRuntime.PreparedContributionKindSkill,
+					basesession.PreparedContributionKindSkill,
 					targetPin.RootID,
 					targetPin.ArtifactID,
 				) {
@@ -558,7 +557,7 @@ func (p *Preparer) prepareAgent(
 				(policies.ActiveSkills.Mode == basesession.CollectionOverrideReplace ||
 					isArtifactRemoved(
 						policies.ActiveSkills,
-						workflowsessionRuntime.PreparedContributionKindSkill,
+						basesession.PreparedContributionKindSkill,
 						targetPin.RootID,
 						targetPin.ArtifactID,
 					)) {
@@ -593,7 +592,7 @@ func (p *Preparer) prepareAgent(
 			if policies.MCP.Mode == basesession.CollectionOverrideReplace ||
 				isArtifactRemoved(
 					policies.MCP,
-					workflowsessionRuntime.PreparedContributionKindMCP,
+					basesession.PreparedContributionKindMCP,
 					targetPin.RootID,
 					targetPin.ArtifactID,
 				) {
@@ -629,7 +628,7 @@ func (p *Preparer) prepareAgent(
 
 func (p *Preparer) prepareWorkspace(
 	ctx context.Context,
-	output *workflowsessionRuntime.PreparedContributionPlan,
+	output *basesession.PreparedContributionPlan,
 	selection basesession.ArtifactSelection,
 	overrides basesession.WorkspaceSelectionOverrides,
 	policies basesession.SessionCollectionPolicies,
@@ -660,12 +659,12 @@ func (p *Preparer) prepareWorkspace(
 	promptSelections = filterSelectionsByPolicy(
 		promptSelections,
 		policies.SystemInstructions,
-		workflowsessionRuntime.PreparedContributionKindText,
+		basesession.PreparedContributionKindText,
 	)
 	promptSelections = filterSelectionsRemoved(
 		promptSelections,
 		policies.InstructionArtifacts,
-		workflowsessionRuntime.PreparedContributionKindText,
+		basesession.PreparedContributionKindText,
 	)
 	skillSelections, err := applyArtifactOverrides(
 		capabilitySelections(capabilities, declaration.TypeSkill),
@@ -677,7 +676,7 @@ func (p *Preparer) prepareWorkspace(
 	skillSelections = filterSelectionsByPolicy(
 		skillSelections,
 		policies.Skills,
-		workflowsessionRuntime.PreparedContributionKindSkill,
+		basesession.PreparedContributionKindSkill,
 	)
 	mcpSelections, err := applyMCPOverrides(
 		workspaceMCPSelections(capabilities),
@@ -717,17 +716,17 @@ func (p *Preparer) prepareWorkspace(
 	output.Workspace = &workspacePin
 	appendContributionOrder(
 		output,
-		workflowsessionRuntime.PreparedContributionKindWorkspace,
-		workflowsessionRuntime.PreparedContributionKey(
-			workflowsessionRuntime.PreparedContributionKindWorkspace,
+		basesession.PreparedContributionKindWorkspace,
+		basesession.PreparedContributionKey(
+			basesession.PreparedContributionKindWorkspace,
 			workspacePin,
 		),
 		basesession.ConfigurationOwnerWorkspace,
 	)
 	appendContributionOrder(
 		output,
-		workflowsessionRuntime.PreparedContributionKindWorkspacePrompt,
-		workflowsessionRuntime.PreparedWorkspacePromptKey(workspacePin),
+		basesession.PreparedContributionKindWorkspacePrompt,
+		basesession.PreparedWorkspacePromptKey(workspacePin),
 		basesession.ConfigurationOwnerWorkspace,
 	)
 
@@ -841,7 +840,7 @@ func (p *Preparer) prepareWorkspace(
 		if policies.ToolSelections.Mode == basesession.CollectionOverrideReplace ||
 			isArtifactRemoved(
 				policies.ToolSelections,
-				workflowsessionRuntime.PreparedContributionKindTool,
+				basesession.PreparedContributionKindTool,
 				toolSelection.RootID,
 				toolSelection.ArtifactID,
 			) {
@@ -864,7 +863,7 @@ func (p *Preparer) prepareWorkspace(
 	if policies.SystemInstructions.Mode == basesession.CollectionOverrideReplace ||
 		slices.Contains(
 			policies.SystemInstructions.Removed,
-			workflowsessionRuntime.PreparedWorkspacePromptKey(workspacePin),
+			basesession.PreparedWorkspacePromptKey(workspacePin),
 		) {
 		instructions = ""
 	}
@@ -876,7 +875,7 @@ func (p *Preparer) prepareWorkspace(
 					workspacePin.ArtifactID + workspaceInstructionsSuffix,
 				Content:   instructions,
 				Owner:     basesession.ConfigurationOwnerWorkspace,
-				SourceKey: workflowsessionRuntime.PreparedWorkspacePromptKey(workspacePin),
+				SourceKey: basesession.PreparedWorkspacePromptKey(workspacePin),
 			},
 		)
 	}
@@ -891,7 +890,7 @@ func (p *Preparer) prepareWorkspace(
 
 func (p *Preparer) applySpecificSelections(
 	ctx context.Context,
-	output *workflowsessionRuntime.PreparedContributionPlan,
+	output *basesession.PreparedContributionPlan,
 	specific basesession.InvocationDefaults,
 	specificMCPByKey map[string]basesession.MCPServerSelection,
 	handledSpecificMCP map[string]struct{},
@@ -900,7 +899,7 @@ func (p *Preparer) applySpecificSelections(
 	for _, selection := range specific.InstructionArtifacts {
 		if isArtifactRemoved(
 			specific.CollectionPolicies.InstructionArtifacts,
-			workflowsessionRuntime.PreparedContributionKindText,
+			basesession.PreparedContributionKindText,
 			selection.RootID,
 			selection.ArtifactID,
 		) {
@@ -925,7 +924,7 @@ func (p *Preparer) applySpecificSelections(
 	for _, selection := range basesession.EffectiveInvocationToolSelections(specific) {
 		if isArtifactRemoved(
 			specific.CollectionPolicies.ToolSelections,
-			workflowsessionRuntime.PreparedContributionKindTool,
+			basesession.PreparedContributionKindTool,
 			selection.Artifact.RootID,
 			selection.Artifact.ArtifactID,
 		) {
@@ -947,7 +946,7 @@ func (p *Preparer) applySpecificSelections(
 	for _, selection := range specific.Skills {
 		if isArtifactRemoved(
 			specific.CollectionPolicies.Skills,
-			workflowsessionRuntime.PreparedContributionKindSkill,
+			basesession.PreparedContributionKindSkill,
 			selection.RootID,
 			selection.ArtifactID,
 		) {
@@ -963,7 +962,7 @@ func (p *Preparer) applySpecificSelections(
 	for _, selection := range specific.ActiveSkills {
 		if isArtifactRemoved(
 			specific.CollectionPolicies.ActiveSkills,
-			workflowsessionRuntime.PreparedContributionKindSkill,
+			basesession.PreparedContributionKindSkill,
 			selection.RootID,
 			selection.ArtifactID,
 		) {
@@ -1008,7 +1007,7 @@ func (p *Preparer) applySpecificSelections(
 
 func (p *Preparer) appendText(
 	ctx context.Context,
-	output *workflowsessionRuntime.PreparedContributionPlan,
+	output *basesession.PreparedContributionPlan,
 	pin basesession.ArtifactPin,
 	owner basesession.ConfigurationOwner,
 	included bool,
@@ -1023,7 +1022,7 @@ func (p *Preparer) appendText(
 				return errors.New("text contribution differs from its source pin")
 			}
 			if requireInstructionsInsert &&
-				current.Insert != workflowsessionRuntime.TextDispatchInsertInstructions {
+				current.Insert != basesession.PreparedTextInsertInstructions {
 				return fmt.Errorf(
 					"instruction artifact %q does not insert instructions",
 					pin.ArtifactID,
@@ -1040,7 +1039,7 @@ func (p *Preparer) appendText(
 		}
 	}
 
-	value := workflowsessionRuntime.WorkflowPreparedText{
+	value := basesession.PreparedTextContribution{
 		Artifact: pin,
 		Owner:    owner,
 		Included: included,
@@ -1063,7 +1062,7 @@ func (p *Preparer) appendText(
 			return err
 		}
 		if requireInstructionsInsert &&
-			insert != workflowsessionRuntime.TextDispatchInsertInstructions {
+			insert != basesession.PreparedTextInsertInstructions {
 			return fmt.Errorf(
 				"instruction artifact %q does not insert instructions",
 				pin.ArtifactID,
@@ -1073,15 +1072,15 @@ func (p *Preparer) appendText(
 		value.Content = materialized.Content
 		value.Label = string(materialized.Name)
 	} else {
-		value.Insert = workflowsessionRuntime.TextDispatchInsertInstructions
+		value.Insert = basesession.PreparedTextInsertInstructions
 	}
 	if replaceIndex >= 0 {
 		output.Texts[replaceIndex] = value
 		replaceContributionOrder(
 			output,
-			workflowsessionRuntime.PreparedContributionKindText,
-			workflowsessionRuntime.PreparedContributionKey(
-				workflowsessionRuntime.PreparedContributionKindText,
+			basesession.PreparedContributionKindText,
+			basesession.PreparedContributionKey(
+				basesession.PreparedContributionKindText,
 				pin,
 			),
 			owner,
@@ -1091,9 +1090,9 @@ func (p *Preparer) appendText(
 	output.Texts = append(output.Texts, value)
 	appendContributionOrder(
 		output,
-		workflowsessionRuntime.PreparedContributionKindText,
-		workflowsessionRuntime.PreparedContributionKey(
-			workflowsessionRuntime.PreparedContributionKindText,
+		basesession.PreparedContributionKindText,
+		basesession.PreparedContributionKey(
+			basesession.PreparedContributionKindText,
 			pin,
 		),
 		owner,
@@ -1123,7 +1122,7 @@ func (p *Preparer) pinSelection(
 }
 
 func appendPreparedTool(
-	output *workflowsessionRuntime.PreparedContributionPlan,
+	output *basesession.PreparedContributionPlan,
 	pin basesession.ArtifactPin,
 	userArguments jsonutil.CanonicalValue,
 	autoExecute *bool,
@@ -1149,7 +1148,7 @@ func appendPreparedTool(
 		value := *autoExecute
 		automatic = &value
 	}
-	output.Tools = append(output.Tools, workflowsessionRuntime.WorkflowPreparedTool{
+	output.Tools = append(output.Tools, basesession.PreparedToolContribution{
 		Artifact:      pin,
 		UserArguments: userArguments.Clone(),
 		AutoExecute:   automatic,
@@ -1157,9 +1156,9 @@ func appendPreparedTool(
 	})
 	appendContributionOrder(
 		output,
-		workflowsessionRuntime.PreparedContributionKindTool,
-		workflowsessionRuntime.PreparedContributionKey(
-			workflowsessionRuntime.PreparedContributionKindTool,
+		basesession.PreparedContributionKindTool,
+		basesession.PreparedContributionKey(
+			basesession.PreparedContributionKindTool,
 			pin,
 		),
 		owner,
@@ -1167,7 +1166,7 @@ func appendPreparedTool(
 }
 
 func replaceOrAppendPreparedTool(
-	output *workflowsessionRuntime.PreparedContributionPlan,
+	output *basesession.PreparedContributionPlan,
 	pin basesession.ArtifactPin,
 	userArguments jsonutil.CanonicalValue,
 	autoExecute *bool,
@@ -1181,7 +1180,7 @@ func replaceOrAppendPreparedTool(
 	for index := range output.Tools {
 		if output.Tools[index].Artifact.RootID == pin.RootID &&
 			output.Tools[index].Artifact.ArtifactID == pin.ArtifactID {
-			output.Tools[index] = workflowsessionRuntime.WorkflowPreparedTool{
+			output.Tools[index] = basesession.PreparedToolContribution{
 				Artifact:      pin,
 				UserArguments: userArguments.Clone(),
 				AutoExecute:   automatic,
@@ -1189,9 +1188,9 @@ func replaceOrAppendPreparedTool(
 			}
 			replaceContributionOrder(
 				output,
-				workflowsessionRuntime.PreparedContributionKindTool,
-				workflowsessionRuntime.PreparedContributionKey(
-					workflowsessionRuntime.PreparedContributionKindTool,
+				basesession.PreparedContributionKindTool,
+				basesession.PreparedContributionKey(
+					basesession.PreparedContributionKindTool,
 					pin,
 				),
 				owner,
@@ -1203,7 +1202,7 @@ func replaceOrAppendPreparedTool(
 }
 
 func appendPreparedSkill(
-	output *workflowsessionRuntime.PreparedContributionPlan,
+	output *basesession.PreparedContributionPlan,
 	pin basesession.ArtifactPin,
 	enabled bool,
 	active bool,
@@ -1216,7 +1215,7 @@ func appendPreparedSkill(
 		if current.Artifact.RootID == pin.RootID &&
 			current.Artifact.ArtifactID == pin.ArtifactID {
 			if contributionOwnerRank(owner) > contributionOwnerRank(current.Owner) {
-				output.Skills[index] = workflowsessionRuntime.WorkflowPreparedSkill{
+				output.Skills[index] = basesession.PreparedSkillContribution{
 					Artifact:           pin,
 					Enabled:            enabled,
 					Active:             active,
@@ -1226,9 +1225,9 @@ func appendPreparedSkill(
 				}
 				replaceContributionOrder(
 					output,
-					workflowsessionRuntime.PreparedContributionKindSkill,
-					workflowsessionRuntime.PreparedContributionKey(
-						workflowsessionRuntime.PreparedContributionKindSkill,
+					basesession.PreparedContributionKindSkill,
+					basesession.PreparedContributionKey(
+						basesession.PreparedContributionKindSkill,
 						pin,
 					),
 					owner,
@@ -1237,7 +1236,7 @@ func appendPreparedSkill(
 			return
 		}
 	}
-	output.Skills = append(output.Skills, workflowsessionRuntime.WorkflowPreparedSkill{
+	output.Skills = append(output.Skills, basesession.PreparedSkillContribution{
 		Artifact:           pin,
 		Enabled:            enabled,
 		Active:             active,
@@ -1247,9 +1246,9 @@ func appendPreparedSkill(
 	})
 	appendContributionOrder(
 		output,
-		workflowsessionRuntime.PreparedContributionKindSkill,
-		workflowsessionRuntime.PreparedContributionKey(
-			workflowsessionRuntime.PreparedContributionKindSkill,
+		basesession.PreparedContributionKindSkill,
+		basesession.PreparedContributionKey(
+			basesession.PreparedContributionKindSkill,
 			pin,
 		),
 		owner,
@@ -1257,7 +1256,7 @@ func appendPreparedSkill(
 }
 
 func enableOrAppendPreparedSkill(
-	output *workflowsessionRuntime.PreparedContributionPlan,
+	output *basesession.PreparedContributionPlan,
 	pin basesession.ArtifactPin,
 	owner basesession.ConfigurationOwner,
 ) {
@@ -1271,8 +1270,8 @@ func enableOrAppendPreparedSkill(
 		output.Skills[index].Owner = owner
 		replaceContributionOrder(
 			output,
-			workflowsessionRuntime.PreparedContributionKindSkill,
-			workflowsessionRuntime.PreparedContributionKey(workflowsessionRuntime.PreparedContributionKindSkill, pin),
+			basesession.PreparedContributionKindSkill,
+			basesession.PreparedContributionKey(basesession.PreparedContributionKindSkill, pin),
 			owner,
 		)
 		return
@@ -1281,7 +1280,7 @@ func enableOrAppendPreparedSkill(
 }
 
 func activatePreparedSkill(
-	output *workflowsessionRuntime.PreparedContributionPlan,
+	output *basesession.PreparedContributionPlan,
 	pin basesession.ArtifactPin,
 ) bool {
 	for index := range output.Skills {
@@ -1298,7 +1297,7 @@ func activatePreparedSkill(
 
 func (p *Preparer) appendMCP(
 	ctx context.Context,
-	output *workflowsessionRuntime.PreparedContributionPlan,
+	output *basesession.PreparedContributionPlan,
 	pin basesession.ArtifactPin,
 	selection basesession.MCPServerSelection,
 	owner basesession.ConfigurationOwner,
@@ -1317,7 +1316,7 @@ func (p *Preparer) appendMCP(
 	if p == nil || p.mcpPreparer == nil {
 		return errors.New("mcp contribution preparer is unavailable")
 	}
-	prepared, err := p.mcpPreparer.PrepareWorkflowMCPContribution(
+	prepared, err := p.mcpPreparer.PrepareMCPContribution(
 		ctx,
 		pin,
 		selection,
@@ -1330,8 +1329,8 @@ func (p *Preparer) appendMCP(
 		output.MCP[replaceIndex] = prepared
 		replaceContributionOrder(
 			output,
-			workflowsessionRuntime.PreparedContributionKindMCP,
-			workflowsessionRuntime.PreparedContributionKey(workflowsessionRuntime.PreparedContributionKindMCP, pin),
+			basesession.PreparedContributionKindMCP,
+			basesession.PreparedContributionKey(basesession.PreparedContributionKindMCP, pin),
 			owner,
 		)
 	} else {
@@ -1339,9 +1338,9 @@ func (p *Preparer) appendMCP(
 	}
 	appendContributionOrder(
 		output,
-		workflowsessionRuntime.PreparedContributionKindMCP,
-		workflowsessionRuntime.PreparedContributionKey(
-			workflowsessionRuntime.PreparedContributionKindMCP,
+		basesession.PreparedContributionKindMCP,
+		basesession.PreparedContributionKey(
+			basesession.PreparedContributionKindMCP,
 			pin,
 		),
 		owner,
@@ -1367,8 +1366,8 @@ func contributionOwnerRank(value basesession.ConfigurationOwner) int {
 }
 
 func replaceContributionOrder(
-	output *workflowsessionRuntime.PreparedContributionPlan,
-	kind workflowsessionRuntime.PreparedContributionKind,
+	output *basesession.PreparedContributionPlan,
+	kind basesession.PreparedContributionKind,
 	key string,
 	owner basesession.ConfigurationOwner,
 ) {
@@ -1384,12 +1383,12 @@ func replaceContributionOrder(
 		break
 	}
 	output.ContributionOrder = append(output.ContributionOrder,
-		workflowsessionRuntime.PreparedContributionOrder{Kind: kind, Key: key, Owner: owner})
+		basesession.PreparedContributionOrder{Kind: kind, Key: key, Owner: owner})
 }
 
 func appendContributionOrder(
-	output *workflowsessionRuntime.PreparedContributionPlan,
-	kind workflowsessionRuntime.PreparedContributionKind,
+	output *basesession.PreparedContributionPlan,
+	kind basesession.PreparedContributionKind,
 	key string,
 	owner basesession.ConfigurationOwner,
 ) {
@@ -1421,13 +1420,13 @@ func preparedAgentOccurrenceExcluded(
 			policies.InstructionArtifacts.Mode == basesession.CollectionOverrideReplace ||
 			isArtifactRemoved(
 				policies.SystemInstructions,
-				workflowsessionRuntime.PreparedContributionKindText,
+				basesession.PreparedContributionKindText,
 				rootID,
 				artifactID,
 			) ||
 			isArtifactRemoved(
 				policies.InstructionArtifacts,
-				workflowsessionRuntime.PreparedContributionKindText,
+				basesession.PreparedContributionKindText,
 				rootID,
 				artifactID,
 			)
@@ -1435,7 +1434,7 @@ func preparedAgentOccurrenceExcluded(
 		return policies.ToolSelections.Mode == basesession.CollectionOverrideReplace ||
 			isArtifactRemoved(
 				policies.ToolSelections,
-				workflowsessionRuntime.PreparedContributionKindTool,
+				basesession.PreparedContributionKindTool,
 				rootID,
 				artifactID,
 			)
@@ -1444,16 +1443,16 @@ func preparedAgentOccurrenceExcluded(
 			return policies.SystemInstructions.Mode == basesession.CollectionOverrideReplace ||
 				isArtifactRemoved(
 					policies.SystemInstructions,
-					workflowsessionRuntime.PreparedContributionKindSkill,
+					basesession.PreparedContributionKindSkill,
 					rootID,
 					artifactID,
 				)
 		}
 		return policies.Skills.Mode == basesession.CollectionOverrideReplace ||
-			isArtifactRemoved(policies.Skills, workflowsessionRuntime.PreparedContributionKindSkill, rootID, artifactID)
+			isArtifactRemoved(policies.Skills, basesession.PreparedContributionKindSkill, rootID, artifactID)
 	case declaration.TypeMCP:
 		return policies.MCP.Mode == basesession.CollectionOverrideReplace ||
-			isArtifactRemoved(policies.MCP, workflowsessionRuntime.PreparedContributionKindMCP, rootID, artifactID)
+			isArtifactRemoved(policies.MCP, basesession.PreparedContributionKindMCP, rootID, artifactID)
 	default:
 		return false
 	}
@@ -1671,7 +1670,7 @@ func resolveSpecificDefaults(
 
 func isArtifactRemoved(
 	policy basesession.CollectionPolicy,
-	kind workflowsessionRuntime.PreparedContributionKind,
+	kind basesession.PreparedContributionKind,
 	rootID string,
 	artifactID string,
 ) bool {
@@ -1681,7 +1680,7 @@ func isArtifactRemoved(
 	pin := basesession.ArtifactPin{RootID: rootID, ArtifactID: artifactID}
 	rawKey := rootID + preparedContributionKeySeparator + artifactID
 	canonicalKey := canonicalSelectionKeyPrefix + rootID + canonicalSelectionSeparator + artifactID
-	contributionKey := workflowsessionRuntime.PreparedContributionKey(kind, pin)
+	contributionKey := basesession.PreparedContributionKey(kind, pin)
 	for _, removed := range policy.Removed {
 		if removed == rawKey || removed == canonicalKey || removed == contributionKey {
 			return true
@@ -1693,7 +1692,7 @@ func isArtifactRemoved(
 func filterSelectionsByPolicy(
 	values []basesession.ArtifactSelection,
 	policy basesession.CollectionPolicy,
-	kind workflowsessionRuntime.PreparedContributionKind,
+	kind basesession.PreparedContributionKind,
 ) []basesession.ArtifactSelection {
 	if policy.Mode == basesession.CollectionOverrideReplace {
 		return nil
@@ -1704,7 +1703,7 @@ func filterSelectionsByPolicy(
 func filterSelectionsRemoved(
 	values []basesession.ArtifactSelection,
 	policy basesession.CollectionPolicy,
-	kind workflowsessionRuntime.PreparedContributionKind,
+	kind basesession.PreparedContributionKind,
 ) []basesession.ArtifactSelection {
 	if len(policy.Removed) == 0 {
 		return values
@@ -1730,7 +1729,7 @@ func filterMCPSelectionsByPolicy(
 	for _, value := range values {
 		if isArtifactRemoved(
 			policy,
-			workflowsessionRuntime.PreparedContributionKindMCP,
+			basesession.PreparedContributionKindMCP,
 			value.Server.RootID,
 			value.Server.ArtifactID,
 		) {
@@ -1746,12 +1745,12 @@ func filterMCPSelectionsByPolicy(
 
 func preparedTextInsert(
 	value string,
-) (workflowsessionRuntime.TextDispatchInsert, error) {
+) (basesession.PreparedTextInsert, error) {
 	switch value {
-	case string(workflowsessionRuntime.TextDispatchInsertInstructions):
-		return workflowsessionRuntime.TextDispatchInsertInstructions, nil
-	case string(workflowsessionRuntime.TextDispatchInsertUserMessage):
-		return workflowsessionRuntime.TextDispatchInsertUserMessage, nil
+	case string(basesession.PreparedTextInsertInstructions):
+		return basesession.PreparedTextInsertInstructions, nil
+	case string(basesession.PreparedTextInsertUserMessage):
+		return basesession.PreparedTextInsertUserMessage, nil
 	default:
 		return "", fmt.Errorf("prepared text insert %q is invalid", value)
 	}

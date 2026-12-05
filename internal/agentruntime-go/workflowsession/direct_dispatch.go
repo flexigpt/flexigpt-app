@@ -6,13 +6,6 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
-type TextDispatchInsert string
-
-const (
-	TextDispatchInsertInstructions TextDispatchInsert = "instructions"
-	TextDispatchInsertUserMessage  TextDispatchInsert = "user-message"
-)
-
 // ExternalDispatchPlan is common semantic evidence for registered Service and
 // Activity dispatch. WorkItem.Type identifies which registry owns it.
 type ExternalDispatchPlan struct {

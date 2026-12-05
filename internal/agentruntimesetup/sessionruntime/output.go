@@ -11,33 +11,13 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
-func decodeCompletionOutputs(
+func decodeCompletionToolCalls(
 	outputs []inferenceSpec.OutputUnion,
 	bindings preparedBindings,
-) (
-	outputText string,
-	outputThinking string,
-	outputCalls []basesession.ToolCallProposal,
-) {
-	var text strings.Builder
-	var thinking strings.Builder
+) []basesession.ToolCallProposal {
 	calls := make([]basesession.ToolCallProposal, 0)
 
 	for _, output := range outputs {
-		if output.OutputMessage != nil {
-			for _, content := range output.OutputMessage.Contents {
-				if content.Kind == inferenceSpec.ContentItemKindText &&
-					content.TextItem != nil {
-					text.WriteString(content.TextItem.Text)
-				}
-			}
-		}
-		if output.ReasoningMessage != nil {
-			thinking.WriteString(
-				strings.Join(output.ReasoningMessage.Thinking, ""),
-			)
-		}
-
 		call := output.FunctionToolCall
 		if call == nil {
 			call = output.CustomToolCall
@@ -91,7 +71,7 @@ func decodeCompletionOutputs(
 		calls = append(calls, proposal)
 	}
 
-	return text.String(), thinking.String(), calls
+	return calls
 }
 
 func unresolvedCompletionToolCall(
