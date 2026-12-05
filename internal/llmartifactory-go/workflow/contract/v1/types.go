@@ -52,8 +52,6 @@ const (
 	TargetAgent    TargetKind = "agent"
 	TargetTool     TargetKind = "tool"
 	TargetModel    TargetKind = "model"
-	TargetService  TargetKind = "service"
-	TargetActivity TargetKind = "activity"
 	TargetWorkflow TargetKind = "workflow"
 )
 
@@ -70,9 +68,7 @@ type Reference struct {
 //
 // For an MCP Tool, Kind is tool, Server identifies the MCP declaration,
 // and Ref identifies the operation exposed by that server.
-//
-// Service and activity targets are binding requirements. They do not create
-// synthetic Artifacts or acquire transport or credential authority.
+// Every target selects an Artifact-backed declaration.
 type Target struct {
 	Kind      TargetKind              `json:"kind"`
 	Ref       string                  `json:"ref"`

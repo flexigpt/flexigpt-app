@@ -735,7 +735,7 @@ func (a *App) initManagers() {
 	}
 	slog.Info("base session runtime initialized")
 
-	workflowAdmission, workflowBindings, err := newWorkflowSessionAdmission(
+	workflowAdmission, err := newWorkflowSessionAdmission(
 		artifactComposition.Artifacts,
 		artifactCompositionResolver,
 		a.toolStoreAPI.api,
@@ -759,11 +759,10 @@ func (a *App) initManagers() {
 		a.workflowSessionAPI,
 		sessionStore,
 		WorkflowSessionParams{
-			Events:           a.workflowSessionAPI,
-			Workflow:         workflowAdmission,
-			WorkflowBindings: workflowBindings,
-			BaseTurns:        a.sessionRuntimeAPI.baseSessionRuntime(),
-			DirectTools:      a.sessionRuntimeAPI.directToolService(),
+			Events:      a.workflowSessionAPI,
+			Workflow:    workflowAdmission,
+			BaseTurns:   a.sessionRuntimeAPI.baseSessionRuntime(),
+			DirectTools: a.sessionRuntimeAPI.directToolService(),
 		},
 	); err != nil {
 		closeErr := sessionStore.Close()

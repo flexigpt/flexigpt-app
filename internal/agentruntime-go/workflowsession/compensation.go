@@ -339,13 +339,6 @@ func completedOperationTarget(
 		}
 		target.Name = item.Input.Tool.Invocation.Tool.Name
 
-	case WorkItemTypeService, WorkItemTypeActivity:
-		if item.Input.External == nil {
-			return WorkflowOperationTargetFacts{}, errors.New(
-				"completed external target is unavailable",
-			)
-		}
-		target.Name = item.Input.External.ID
 	case WorkItemTypeChildCall:
 		if item.Input.ChildCall == nil {
 			return WorkflowOperationTargetFacts{}, errors.New(
@@ -368,11 +361,6 @@ func compensationInput(item WorkItem) (jsonutil.CanonicalValue, error) {
 			return nil, errors.New("compensation tool input is unavailable")
 		}
 		return item.Input.Tool.Invocation.Arguments.Clone(), nil
-	case WorkItemTypeService, WorkItemTypeActivity:
-		if item.Input.External == nil {
-			return nil, errors.New("compensation external input is unavailable")
-		}
-		return item.Input.External.Input.Clone(), nil
 	case WorkItemTypeChildCall:
 		if item.Input.ChildCall == nil {
 			return nil, errors.New(

@@ -888,16 +888,6 @@ func (v *validator) call(call Call, step Step, scope expressionScope) error {
 		if err := v.callInterface(call, target.Interface, scope); err != nil {
 			return err
 		}
-		if target.Interface != nil && target.Interface.Effect != nil &&
-			step.Retry != nil && step.Retry.MaxAttempts > 1 &&
-			target.Interface.Effect.Kind == "non-idempotent" {
-			safe := step.Effect != nil &&
-				(step.Effect.Reconcile != nil ||
-					step.Effect.Kind == "keyed" && target.Interface.Effect.Keyed)
-			if !safe {
-				return invalid("non-idempotent target retry requires supported keying or reconciliation")
-			}
-		}
 	}
 	if err := v.callInterface(call, call.Interface, scope); err != nil {
 		return err
@@ -912,8 +902,8 @@ func (v *validator) call(call Call, step Step, scope expressionScope) error {
 
 func (v *validator) callInterface(call Call, contract *CallableInterface, scope expressionScope) error {
 	if contract == nil {
-		// Binding-owned interfaces are checked by future binding preparation,
-		// not invented by declaration admission.
+		// Setup supplies target transport facts when the declaration does not
+		// provide an explicit callable interface.
 		return nil
 	}
 	mode := call.Mode
@@ -968,7 +958,6 @@ func (t Target) UsesArtifactComposition() bool {
 }
 
 // DeclarationMember projects only real source-backed declaration dependencies.
-// Service and activity references remain explicit binding requirements.
 func (t Target) DeclarationMember() (declaration.Entry, bool, error) {
 	if err := t.validateDeclarationTarget(); err != nil {
 		return declaration.Entry{}, false, err
@@ -981,18 +970,7 @@ func (t Target) validateDeclarationTarget() error {
 		return err
 	}
 	if !t.UsesArtifactComposition() {
-		switch t.Kind {
-		case TargetService, TargetActivity:
-			if t.Scope != "" || t.Locator != nil || t.Server != nil {
-				return invalid(
-					"service/activity targets cannot contain Artifact selection fields",
-				)
-			}
-			return nil
-
-		default:
-			return invalid("unsupported target kind %q", t.Kind)
-		}
+		return invalid("unsupported target kind %q", t.Kind)
 	}
 
 	if t.Server != nil &&

@@ -701,12 +701,6 @@ func workflowRestrictedDirectTargetType(
 		declaration.TypeWorkflow:
 		return true
 	default:
-	}
-
-	switch string(targetType) {
-	case "service", "activity":
-		return true
-	default:
 		return false
 	}
 }

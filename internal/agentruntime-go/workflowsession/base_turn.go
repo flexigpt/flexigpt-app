@@ -628,7 +628,8 @@ func (r *Runtime) dispatchBaseTurn(
 			History: work.History,
 			Current: work.Current,
 		},
-		Defaults: work.Defaults,
+		Defaults:           work.Defaults,
+		CapturedInvocation: work.CapturedInvocation,
 	}
 	r.mu.Unlock()
 

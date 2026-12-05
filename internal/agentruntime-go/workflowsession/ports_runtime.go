@@ -1587,13 +1587,7 @@ func (r *Runtime) validatePortPlansForDispatch(
 	request WorkDispatchRequest,
 ) error {
 	if len(request.WorkItem.Ports) == 0 {
-		switch request.WorkItem.Type {
-		case WorkItemTypeService, WorkItemTypeActivity:
-			// Registered bindings can still receive explicit Workflow context.
-			// Ask the composed binding to enforce that transport capability.
-		default:
-			return nil
-		}
+		return nil
 	}
 
 	if err := validateUniquePortPlans(

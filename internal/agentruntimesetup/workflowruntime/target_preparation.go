@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
-	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workbinding"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/contributionruntime"
 	workflowAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow"
@@ -75,32 +74,6 @@ func (a *Admission) prepareRequirement(
 	}
 
 	switch target.Kind {
-	case workflowv1.TargetService:
-		binding, found := a.bindings.Service(target.Ref)
-		if !found {
-			return workflowsessionRuntime.WorkflowRequirementFact{}, fmt.Errorf(
-				"%w: service requirement %q",
-				ErrBindingUnavailable,
-				target.Ref,
-			)
-		}
-		result.Kind = workflowsessionRuntime.WorkflowTargetService
-		result.BindingID = binding.ID()
-		result.BindingVersion = binding.Version()
-
-	case workflowv1.TargetActivity:
-		binding, found := a.bindings.Activity(target.Ref)
-		if !found {
-			return workflowsessionRuntime.WorkflowRequirementFact{}, fmt.Errorf(
-				"%w: activity requirement %q",
-				ErrBindingUnavailable,
-				target.Ref,
-			)
-		}
-		result.Kind = workflowsessionRuntime.WorkflowTargetActivity
-		result.BindingID = binding.ID()
-		result.BindingVersion = binding.Version()
-
 	case workflowv1.TargetModel:
 		if a.invocations == nil {
 			return workflowsessionRuntime.WorkflowRequirementFact{}, ErrBindingUnavailable
@@ -252,42 +225,6 @@ func (a *Admission) prepareBoundTarget(
 			a.invocations.ModelInvocationCapabilities(),
 		)
 
-	case workflowsessionRuntime.WorkflowTargetService:
-		binding, found := a.bindings.Service(target.ServiceID)
-		if !found || binding.Version() != target.BindingVersion {
-			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
-				"%w: service %q version %q",
-				ErrBindingUnavailable,
-				target.ServiceID,
-				target.BindingVersion,
-			)
-		}
-		target.KeyedCapable = target.KeyedCapable && workbinding.SupportsNativeIdempotencyKeying(binding)
-		if target.KeyedCapable {
-			target.Effect.Kind = workflowsessionRuntime.EffectKindNonIdempotent
-			target.Effect.IdempotencyKey = ""
-			target.Effect.KeyedNative = false
-		}
-		target.Transport = externalBindingTransport(binding)
-
-	case workflowsessionRuntime.WorkflowTargetActivity:
-		binding, found := a.bindings.Activity(target.ActivityID)
-		if !found || binding.Version() != target.BindingVersion {
-			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
-				"%w: activity %q version %q",
-				ErrBindingUnavailable,
-				target.ActivityID,
-				target.BindingVersion,
-			)
-		}
-		target.KeyedCapable = target.KeyedCapable && workbinding.SupportsNativeIdempotencyKeying(binding)
-		if target.KeyedCapable {
-			target.Effect.Kind = workflowsessionRuntime.EffectKindNonIdempotent
-			target.Effect.IdempotencyKey = ""
-			target.Effect.KeyedNative = false
-		}
-		target.Transport = externalBindingTransport(binding)
-
 	case workflowsessionRuntime.WorkflowTargetWorkflow:
 		target.Transport = workflowsessionRuntime.WorkflowTargetTransport{
 			Modes: []workflowsessionRuntime.WorkflowCallMode{
@@ -347,34 +284,4 @@ func invocationTransport(
 		FinalOutputPorts:  value.OutputPorts,
 		StreamOutputPorts: value.StreamOutputPorts,
 	}
-}
-
-// externalBindingTransport exposes only transport explicitly declared by a
-// registered Service or Activity binding. Final-output delivery remains
-// Runtime-owned, but the binding must explicitly opt in to that callable
-// interface capability.
-func externalBindingTransport(
-	value workbinding.Binding,
-) workflowsessionRuntime.WorkflowTargetTransport {
-	output := workflowsessionRuntime.WorkflowTargetTransport{
-		Modes: []workflowsessionRuntime.WorkflowCallMode{
-			workflowsessionRuntime.WorkflowCallModeInvoke,
-			workflowsessionRuntime.WorkflowCallModeStart,
-		},
-	}
-
-	capability, found := value.(workbinding.PortCapability)
-	if !found {
-		return output
-	}
-
-	facts := capability.WorkflowPortCapabilities()
-	output.InputPorts = facts.InputPorts
-	output.FinalOutputPorts = facts.FinalOutputPorts
-	output.StreamOutputPorts = facts.OutputStream
-	if facts.Context {
-		output.ContextForms = []string{wildcardContextForm}
-	}
-
-	return output
 }

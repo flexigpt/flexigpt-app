@@ -669,13 +669,6 @@ func retryCapturedCallValues(
 				true
 		}
 
-	case WorkItemTypeService, WorkItemTypeActivity:
-		if item.Input.External != nil {
-			return item.Input.External.Input.Clone(),
-				item.Input.External.Context.Clone(),
-				true
-		}
-
 	case WorkItemTypeChildCall:
 		if item.Input.ChildCall != nil {
 			return item.Input.ChildCall.Input.Clone(),

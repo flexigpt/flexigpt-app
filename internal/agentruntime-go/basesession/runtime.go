@@ -234,6 +234,11 @@ func (r *Runtime) Close() {
 	clear(r.waitExpirers)
 	clear(r.waitReferences)
 	clear(r.waitExpiryGenerations)
+	for _, pending := range r.directToolPending {
+		if pending.expiryTimer != nil {
+			pending.expiryTimer.Stop()
+		}
+	}
 	clear(r.directToolPending)
 	clear(r.streamCheckpointAt)
 

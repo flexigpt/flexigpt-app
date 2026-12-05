@@ -24,11 +24,10 @@ import (
 )
 
 type WorkflowSessionParams struct {
-	Events           workflowsessionRuntime.EventPublisher
-	WorkflowBindings *workflowruntime.BindingRegistry
-	Workflow         *workflowruntime.Admission
-	BaseTurns        *basesession.Runtime
-	DirectTools      basesession.DirectToolService
+	Events      workflowsessionRuntime.EventPublisher
+	Workflow    *workflowruntime.Admission
+	BaseTurns   *basesession.Runtime
+	DirectTools basesession.DirectToolService
 }
 
 func newWorkflowSessionAdmission(
@@ -42,9 +41,9 @@ func newWorkflowSessionAdmission(
 	texts *textAPI.Service,
 	skillResolver *skillruntime.Resolver,
 	skillService *skillRuntime.Service,
-) (*workflowruntime.Admission, *workflowruntime.BindingRegistry, error) {
+) (*workflowruntime.Admission, error) {
 	if resolver == nil {
-		return nil, nil, errors.New("workflow composition resolver is unavailable")
+		return nil, errors.New("workflow composition resolver is unavailable")
 	}
 	if artifacts == nil ||
 		tools == nil ||
@@ -55,24 +54,24 @@ func newWorkflowSessionAdmission(
 		texts == nil ||
 		skillResolver == nil ||
 		skillService == nil {
-		return nil, nil, errWorkflowSessionDependencies
+		return nil, errWorkflowSessionDependencies
 	}
 
 	workflows, err := workflowAPI.NewService(resolver)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	toolInspector, err := toolruntime.NewWorkflowToolPreparer(tools)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	instructionRenderer, err := skillruntime.NewInstructionRenderer(skillResolver, skillService)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	mcpPreparer, err := mcpruntime.NewWorkflowTargetPreparer(mcpRuntime)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	invocations, err := workflowruntime.NewModelAgentInvocationAdapter(
 		models,
@@ -84,22 +83,16 @@ func newWorkflowSessionAdmission(
 		workflowruntime.WithMCPContributionPreparer(mcpPreparer),
 	)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
-	bindings := workflowruntime.NewBindingRegistry()
-	admission, err := workflowruntime.NewAdmission(
+	return workflowruntime.NewAdmission(
 		workflows,
 		artifacts,
-		bindings,
 		toolInspector,
 		mcpPreparer,
 		invocations,
 	)
-	if err != nil {
-		return nil, nil, err
-	}
-	return admission, bindings, nil
 }
 
 func InitComposedWorkflowSessionRuntime(
@@ -110,8 +103,7 @@ func InitComposedWorkflowSessionRuntime(
 ) error {
 	if wrapper == nil ||
 		store == nil ||
-		params.Workflow == nil ||
-		params.WorkflowBindings == nil {
+		params.Workflow == nil {
 		return errWorkflowSessionDependencies
 	}
 
@@ -121,7 +113,7 @@ func InitComposedWorkflowSessionRuntime(
 	if err != nil {
 		return err
 	}
-	composed, err := workflowruntime.NewBinder(baseBinder, params.WorkflowBindings)
+	interpreter, err := workflowsessionRuntime.NewWorkflowInterpreter()
 	if err != nil {
 		return err
 	}
@@ -130,18 +122,16 @@ func InitComposedWorkflowSessionRuntime(
 	if events == nil {
 		events = wrapper
 	}
-	dependencies, err := workflowruntime.ConfigureWorkflowSessionRuntime(
-		workflowsessionRuntime.RuntimeDependencies{
-			Binder:      composed,
-			Checkpoints: store,
-			Recovery:    store,
-			Events:      events,
-			BaseTurns:   params.BaseTurns,
-		},
-		composed,
-	)
-	if err != nil {
-		return err
+	dependencies := workflowsessionRuntime.RuntimeDependencies{
+		Binder:      baseBinder,
+		Checkpoints: store,
+		Recovery:    store,
+		Events:      events,
+		BaseTurns:   params.BaseTurns,
+		Interpreters: append(
+			workflowsessionRuntime.NewBuiltinInterpreters(),
+			interpreter,
+		),
 	}
 
 	runtimeValue, err := workflowsessionRuntime.NewRuntime(dependencies)

@@ -7,10 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
-	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workbinding"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/contributionruntime"
 	"github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact"
@@ -26,10 +24,6 @@ import (
 const (
 	InterpreterID      = workflowsessionRuntime.WorkflowInterpreterID
 	InterpreterVersion = workflowsessionRuntime.WorkflowInterpreterVersion
-
-	bindingKindService  = "service"
-	bindingKindActivity = "activity"
-	bindingKeySeparator = ":"
 )
 
 var ErrBindingUnavailable = errors.New("workflow target binding is unavailable")
@@ -110,94 +104,9 @@ type WorkflowCallInvocationTargetAdapter interface {
 	) (basesession.PreparedContributionPlan, error)
 }
 
-type BindingRegistry struct {
-	mu       sync.RWMutex
-	bindings map[string]workbinding.Binding
-}
-
-func NewBindingRegistry() *BindingRegistry {
-	return &BindingRegistry{
-		bindings: map[string]workbinding.Binding{},
-	}
-}
-
-func (r *BindingRegistry) RegisterService(
-	value workbinding.Binding,
-) error {
-	return r.register(bindingKindService, value)
-}
-
-func (r *BindingRegistry) RegisterActivity(
-	value workbinding.Binding,
-) error {
-	return r.register(bindingKindActivity, value)
-}
-
-func (r *BindingRegistry) Service(
-	id string,
-) (workbinding.Binding, bool) {
-	return r.get(bindingKindService, id)
-}
-
-func (r *BindingRegistry) Activity(
-	id string,
-) (workbinding.Binding, bool) {
-	return r.get(bindingKindActivity, id)
-}
-
-func (r *BindingRegistry) register(
-	kind string,
-	value workbinding.Binding,
-) error {
-	if r == nil ||
-		value == nil ||
-		value.ID() == "" ||
-		value.Version() == "" {
-		return errors.New("invalid workflow runtime binding")
-	}
-	effect := value.Effect()
-	if err := effect.Validate(); err != nil {
-		return fmt.Errorf(
-			"workflow %s binding %q effect: %w",
-			kind,
-			value.ID(),
-			err,
-		)
-	}
-
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	key := kind + bindingKeySeparator + value.ID()
-	if _, found := r.bindings[key]; found {
-		return fmt.Errorf(
-			"duplicate workflow %s binding %q",
-			kind,
-			value.ID(),
-		)
-	}
-	r.bindings[key] = value
-	return nil
-}
-
-func (r *BindingRegistry) get(
-	kind string,
-	id string,
-) (workbinding.Binding, bool) {
-	if r == nil {
-		return nil, false
-	}
-
-	r.mu.RLock()
-	value, found := r.bindings[kind+bindingKeySeparator+id]
-	r.mu.RUnlock()
-	return value, found
-}
-
 type Admission struct {
 	workflows   *workflowAPI.Service
 	artifacts   artifact.API
-	bindings    *BindingRegistry
 	tools       WorkflowToolPreparer
 	mcpTools    WorkflowMCPToolPreparer
 	invocations WorkflowInvocationTargetAdapter
@@ -206,14 +115,12 @@ type Admission struct {
 func NewAdmission(
 	workflows *workflowAPI.Service,
 	artifacts artifact.API,
-	bindings *BindingRegistry,
 	tools WorkflowToolPreparer,
 	mcpTools WorkflowMCPToolPreparer,
 	invocationAdapters ...WorkflowInvocationTargetAdapter,
 ) (*Admission, error) {
 	if workflows == nil ||
 		artifacts == nil ||
-		bindings == nil ||
 		tools == nil ||
 		mcpTools == nil {
 		return nil, errors.New(
@@ -232,7 +139,6 @@ func NewAdmission(
 	return &Admission{
 		workflows:   workflows,
 		artifacts:   artifacts,
-		bindings:    bindings,
 		tools:       tools,
 		mcpTools:    mcpTools,
 		invocations: invocations,
@@ -716,40 +622,6 @@ func (a *Admission) bindTarget(
 	target := targetPlan.Target
 
 	switch target.Kind {
-	case workflowv1.TargetService:
-		value, found := a.bindings.Service(target.Ref)
-		if !found {
-			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
-				"%w: service %q",
-				ErrBindingUnavailable,
-				target.Ref,
-			)
-		}
-		bound := workflowsessionRuntime.WorkflowTarget{
-			Kind:           workflowsessionRuntime.WorkflowTargetService,
-			ServiceID:      value.ID(),
-			BindingVersion: value.Version(),
-			Effect:         value.Effect(),
-		}
-		return finalizeWorkflowTarget(document, target, bound)
-
-	case workflowv1.TargetActivity:
-		value, found := a.bindings.Activity(target.Ref)
-		if !found {
-			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
-				"%w: activity %q",
-				ErrBindingUnavailable,
-				target.Ref,
-			)
-		}
-		bound := workflowsessionRuntime.WorkflowTarget{
-			Kind:           workflowsessionRuntime.WorkflowTargetActivity,
-			ActivityID:     value.ID(),
-			BindingVersion: value.Version(),
-			Effect:         value.Effect(),
-		}
-		return finalizeWorkflowTarget(document, target, bound)
-
 	case workflowv1.TargetTool:
 		ref, err := requireWorkflowTargetArtifactRef(
 			targetPlan,

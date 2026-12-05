@@ -2521,7 +2521,7 @@ func (r *Runtime) beginContinuationModelLocked(
 		AppContext:           staged.AppContext,
 		Metadata:             staged.Metadata.Clone(),
 	}
-	sessionValue.Conversation.Messages = append(sessionValue.Conversation.Messages, inputMessage)
+	appendTurnConversationMessage(sessionValue, turn, inputMessage)
 
 	if hasNewRevision {
 		turn.Continuation.ConsumedRevision = staged.Revision

@@ -27,11 +27,9 @@ type ProviderManagedToolTarget struct {
 // WorkflowRequirementFact records a root Workflow requirement separately from
 // callable targets. It is never inserted into WorkflowProgram.Targets.
 type WorkflowRequirementFact struct {
-	Name           string                   `json:"name"`
-	Kind           WorkflowTargetKind       `json:"kind"`
-	Artifact       *basesession.ArtifactPin `json:"artifact,omitempty"`
-	BindingID      string                   `json:"bindingID,omitempty"`
-	BindingVersion string                   `json:"bindingVersion,omitempty"`
+	Name     string                   `json:"name"`
+	Kind     WorkflowTargetKind       `json:"kind"`
+	Artifact *basesession.ArtifactPin `json:"artifact,omitempty"`
 }
 
 func (v ProviderManagedToolTarget) Validate() error {
@@ -52,28 +50,12 @@ func (v WorkflowRequirementFact) Validate() error {
 		WorkflowTargetMCPTool,
 		WorkflowTargetWorkflow,
 		WorkflowTargetProviderTool:
-		if v.Artifact == nil ||
-			v.BindingID != "" ||
-			v.BindingVersion != "" {
+		if v.Artifact == nil {
 			return errors.New(
 				"artifact-backed workflow requirement is invalid",
 			)
 		}
 		return validatePin(*v.Artifact)
-
-	case WorkflowTargetService, WorkflowTargetActivity:
-		if v.Artifact != nil {
-			return errors.New(
-				"registered-binding workflow requirement contains an Artifact",
-			)
-		}
-		if err := validateID("workflow requirement binding ID", v.BindingID); err != nil {
-			return err
-		}
-		return validateID(
-			"workflow requirement binding version",
-			v.BindingVersion,
-		)
 
 	default:
 		return errors.New("workflow requirement has an unsupported target kind")

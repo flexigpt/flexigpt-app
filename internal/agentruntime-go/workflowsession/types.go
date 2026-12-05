@@ -419,8 +419,6 @@ type WorkItemType string
 const (
 	WorkItemTypeBaseTurn       WorkItemType = "baseTurn"
 	WorkItemTypeTool           WorkItemType = "tool"
-	WorkItemTypeService        WorkItemType = "service"
-	WorkItemTypeActivity       WorkItemType = "activity"
 	WorkItemTypeChildCall      WorkItemType = "childCall"
 	WorkItemTypeTransform      WorkItemType = "transform"
 	WorkItemTypeCondition      WorkItemType = "condition"
@@ -767,7 +765,6 @@ type BaseTurnOutput struct {
 type WorkItemPayload struct {
 	BaseTurn       *BaseTurnWork       `json:"baseTurn,omitempty"`
 	Tool           *ToolWork           `json:"tool,omitempty"`
-	External       *ExternalWork       `json:"external,omitempty"`
 	ChildCall      *ChildCallWork      `json:"childCall,omitempty"`
 	Transform      *TransformWork      `json:"transform,omitempty"`
 	Condition      *ConditionWork      `json:"condition,omitempty"`
@@ -785,19 +782,9 @@ type ToolWork struct {
 	Invocation basesession.DirectToolInvocation `json:"invocation"`
 }
 
-// ExternalWork is the graph scheduling payload shared by Service and Activity
-// bindings. WorkItem.Type retains the source-level distinction.
-type ExternalWork struct {
-	ID             string                  `json:"id"`
-	BindingVersion string                  `json:"bindingVersion"`
-	Input          jsonutil.CanonicalValue `json:"input"`
-	Context        jsonutil.CanonicalValue `json:"context,omitempty"`
-}
-
 // ChildCallWork is the durable outer Workflow call boundary for a child
-// ProgramFrame. It records orchestration facts only. Native Model, Agent,
-// Tool, MCP, and Workflow execution remains inside the child frame and its
-// owning setup-domain binder.
+// ProgramFrame. It records orchestration facts only. The nested Workflow owns
+// its graph work and references Base Turns for model interactions.
 type ChildCallWork struct {
 	Target     string                  `json:"target"`
 	Input      jsonutil.CanonicalValue `json:"input"`
@@ -967,7 +954,6 @@ type CompensationWork struct {
 type SemanticBinding struct {
 	Version           string                    `json:"version"`
 	Artifacts         []basesession.ArtifactPin `json:"artifacts,omitempty"`
-	External          *ExternalDispatchPlan     `json:"external,omitempty"`
 	TargetFingerprint string                    `json:"targetFingerprint"`
 	BoundAt           time.Time                 `json:"boundAt"`
 }

@@ -3,12 +3,15 @@ package basesession
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 )
+
+const directToolApprovalTTL = 5 * time.Minute
 
 var ErrDirectToolUnavailable = errors.New("direct tool service is unavailable")
 
@@ -128,7 +131,9 @@ type ResolveDirectToolWaitCommand struct {
 type directToolPending struct {
 	invocation        DirectToolInvocation
 	executorReference string
-	expiresAt         *time.Time
+	wait              DirectToolWait
+	expiresAt         time.Time
+	expiryTimer       *time.Timer
 }
 
 func (v DirectToolOrigin) Validate() error {
@@ -310,20 +315,33 @@ func (r *Runtime) ExecuteDirectTool(
 			)
 		}
 
+		wait := directToolWaitFromSpec(*evaluation.Wait)
 		r.mu.Lock()
 		if r.closed {
 			r.mu.Unlock()
 			return DirectToolResponse{}, ErrRuntimeClosed
 		}
 		r.pruneDirectToolPendingLocked(r.now())
-		r.directToolPending[invocation.ID] = directToolPending{
+		if _, exists := r.directToolPending[invocation.ID]; exists {
+			r.mu.Unlock()
+			return DirectToolResponse{}, errors.New(
+				"direct tool invocation already has a pending approval",
+			)
+		}
+		expiresAt := r.now().Add(directToolApprovalTTL)
+		if wait.ExpiresAt != nil && wait.ExpiresAt.Before(expiresAt) {
+			expiresAt = wait.ExpiresAt.UTC()
+		}
+		wait.ExpiresAt = &expiresAt
+		pending := directToolPending{
 			invocation:        invocation,
 			executorReference: evaluation.Wait.ExecutorReference,
-			expiresAt:         cloneTime(evaluation.Wait.ExpiresAt),
+			wait:              wait,
+			expiresAt:         expiresAt,
 		}
+		r.storeDirectToolPendingLocked(pending)
 		r.mu.Unlock()
 
-		wait := directToolWaitFromSpec(*evaluation.Wait)
 		return DirectToolResponse{
 			InvocationID: invocation.ID,
 			State:        DirectToolStateWaiting,
@@ -362,12 +380,24 @@ func (r *Runtime) ResolveDirectToolWait(
 	r.mu.Lock()
 	r.pruneDirectToolPendingLocked(r.now())
 	pending, found := r.directToolPending[command.InvocationID]
-	r.mu.Unlock()
 	if !found {
+		r.mu.Unlock()
 		return DirectToolResponse{}, errors.New(
 			"direct tool waiting request is unavailable",
 		)
 	}
+	if !slices.Contains(pending.wait.AllowedResolutions, command.Resolution) {
+		r.mu.Unlock()
+		return DirectToolResponse{}, errors.New(
+			"direct tool wait resolution is not allowed",
+		)
+	}
+	delete(r.directToolPending, command.InvocationID)
+	if pending.expiryTimer != nil {
+		pending.expiryTimer.Stop()
+		pending.expiryTimer = nil
+	}
+	r.mu.Unlock()
 
 	resolution, err := service.ResolveDirectToolWait(
 		ctx,
@@ -379,12 +409,13 @@ func (r *Runtime) ResolveDirectToolWait(
 		},
 	)
 	if err != nil {
+		r.mu.Lock()
+		if !r.closed && r.now().Before(pending.expiresAt) {
+			r.storeDirectToolPendingLocked(pending)
+		}
+		r.mu.Unlock()
 		return DirectToolResponse{}, err
 	}
-
-	r.mu.Lock()
-	delete(r.directToolPending, command.InvocationID)
-	r.mu.Unlock()
 
 	switch resolution.Status {
 	case ToolWaitResolutionApproved:
@@ -427,10 +458,29 @@ func (r *Runtime) ResolveDirectToolWait(
 	}
 }
 
+func (r *Runtime) storeDirectToolPendingLocked(pending directToolPending) {
+	id := pending.invocation.ID
+	pending.expiryTimer = time.AfterFunc(
+		max(pending.expiresAt.Sub(r.now()), 0),
+		func() {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			current, found := r.directToolPending[id]
+			if found && current.expiresAt.Equal(pending.expiresAt) {
+				delete(r.directToolPending, id)
+			}
+		},
+	)
+	r.directToolPending[id] = pending
+}
+
 func (r *Runtime) pruneDirectToolPendingLocked(now time.Time) {
 	for id, pending := range r.directToolPending {
-		if pending.expiresAt == nil || now.Before(pending.expiresAt.UTC()) {
+		if now.Before(pending.expiresAt) {
 			continue
+		}
+		if pending.expiryTimer != nil {
+			pending.expiryTimer.Stop()
 		}
 		delete(r.directToolPending, id)
 	}

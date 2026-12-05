@@ -658,12 +658,6 @@ func reconciliationInput(item WorkItem) (jsonutil.CanonicalValue, error) {
 		}
 		return item.Input.Tool.Invocation.Arguments.Clone(), nil
 
-	case WorkItemTypeService, WorkItemTypeActivity:
-		if item.Input.External == nil {
-			return nil, errors.New("reconciliation service/activity input is unavailable")
-		}
-		return item.Input.External.Input.Clone(), nil
-
 	case WorkItemTypeChildCall:
 		if item.Input.ChildCall == nil {
 			return nil, errors.New(

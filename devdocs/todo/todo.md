@@ -13,6 +13,7 @@
 - [ ] in the batch modal of apply, similarly ther can be tabs taht have applied separatly insdie, need info separatly and bocked separatly and only tabs that actually have something can be there. there can be gree/etc tint per done card too. in hunks once applied, we may want to say applied jsut now or something.
 - [ ] the nav buttons need to bejsut above the edit etc buttons
 - [ ] need mdoel name nad reasoning/temp somewhere when composer is hidden
+- [ ] a lot of diffs in the chat slows down the chat a lot especially when streaming later.
 
 ## M-n
 

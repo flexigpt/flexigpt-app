@@ -694,7 +694,7 @@ func (o WorkflowOperationTargetFacts) Validate() error {
 		return err
 	}
 	switch o.WorkItemType {
-	case WorkItemTypeTool, WorkItemTypeService, WorkItemTypeActivity:
+	case WorkItemTypeTool:
 	case WorkItemTypeChildCall:
 	default:
 		return errors.New("reconciliation target work item type is invalid")
@@ -880,7 +880,6 @@ func (p WorkItemPayload) Validate(kind WorkItemType) error {
 	}{
 		{WorkItemTypeBaseTurn, p.BaseTurn != nil},
 		{WorkItemTypeTool, p.Tool != nil},
-		{"", p.External != nil},
 		{WorkItemTypeChildCall, p.ChildCall != nil},
 		{WorkItemTypeTransform, p.Transform != nil},
 		{WorkItemTypeCondition, p.Condition != nil},
@@ -917,14 +916,6 @@ func (p WorkItemPayload) Validate(kind WorkItemType) error {
 			return errors.New("tool work item has no payload")
 		}
 		return p.Tool.Invocation.Validate()
-	case WorkItemTypeService, WorkItemTypeActivity:
-		if p.External == nil ||
-			p.External.ID == "" ||
-			p.External.BindingVersion == "" ||
-			!p.External.Input.Valid() ||
-			!p.External.Context.Valid() {
-			return errors.New("invalid external work item")
-		}
 	case WorkItemTypeChildCall:
 		if err := p.ChildCall.Validate(); err != nil {
 			return err
@@ -1126,11 +1117,6 @@ func (b SemanticBinding) Validate() error {
 	}
 	for _, artifact := range b.Artifacts {
 		if err := validatePin(artifact); err != nil {
-			return err
-		}
-	}
-	if b.External != nil {
-		if err := b.External.Validate(); err != nil {
 			return err
 		}
 	}

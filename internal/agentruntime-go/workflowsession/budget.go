@@ -262,8 +262,6 @@ func (r *Runtime) reserveCallAttemptLocked(
 func workConsumesCallAttempt(kind WorkItemType) bool {
 	switch kind {
 	case WorkItemTypeTool,
-		WorkItemTypeService,
-		WorkItemTypeActivity,
 		WorkItemTypeChildCall,
 		WorkItemTypeCompensation,
 		WorkItemTypeReconciliation,

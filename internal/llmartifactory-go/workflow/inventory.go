@@ -62,8 +62,6 @@ const (
 	TargetUseKindAgent    TargetUseKind = "agent"
 	TargetUseKindTool     TargetUseKind = "tool"
 	TargetUseKindModel    TargetUseKind = "model"
-	TargetUseKindService  TargetUseKind = "service"
-	TargetUseKindActivity TargetUseKind = "activity"
 	TargetUseKindWorkflow TargetUseKind = "workflow"
 )
 

@@ -278,8 +278,6 @@ type WorkflowTargetKind string
 const (
 	WorkflowTargetTool         WorkflowTargetKind = "tool"
 	WorkflowTargetMCPTool      WorkflowTargetKind = "mcpTool"
-	WorkflowTargetService      WorkflowTargetKind = "service"
-	WorkflowTargetActivity     WorkflowTargetKind = "activity"
 	WorkflowTargetWorkflow     WorkflowTargetKind = "workflow"
 	WorkflowTargetAgent        WorkflowTargetKind = "agent"
 	WorkflowTargetModel        WorkflowTargetKind = "model"
@@ -293,10 +291,6 @@ type WorkflowTarget struct {
 	Tool         *basesession.PreparedDirectTool `json:"tool,omitempty"`
 	ProviderTool *ProviderManagedToolTarget      `json:"providerTool,omitempty"`
 	Transport    WorkflowTargetTransport         `json:"transport"`
-
-	ServiceID      string `json:"serviceID,omitempty"`
-	ActivityID     string `json:"activityID,omitempty"`
-	BindingVersion string `json:"bindingVersion,omitempty"`
 
 	NestedProgram   *ProgramSnapshot           `json:"nestedProgram,omitempty"`
 	Contract        *WorkflowCallableInterface `json:"contract,omitempty"`
@@ -1713,54 +1707,6 @@ func (i *WorkflowInterpreter) call(
 				Input: WorkItemPayload{
 					Tool: &ToolWork{
 						Invocation: invocation,
-					},
-				},
-			},
-		)
-
-	case WorkflowTargetService:
-		return i.workflowStepWork(
-			program,
-			state,
-			path,
-			WorkItemIntent{
-				ProgramPath: path,
-				Type:        WorkItemTypeService,
-				Automatic:   true,
-				Effect:      effect,
-				Budget:      cloneBudget(callBudget),
-				Ports:       clonePortPlans(ports),
-				PortInputs:  clonePortInputs(call.PortInputs),
-				Input: WorkItemPayload{
-					External: &ExternalWork{
-						ID:             target.ServiceID,
-						BindingVersion: target.BindingVersion,
-						Input:          input,
-						Context:        workflowExternalContext(contextValue),
-					},
-				},
-			},
-		)
-
-	case WorkflowTargetActivity:
-		return i.workflowStepWork(
-			program,
-			state,
-			path,
-			WorkItemIntent{
-				ProgramPath: path,
-				Type:        WorkItemTypeActivity,
-				Automatic:   true,
-				Effect:      effect,
-				Budget:      cloneBudget(callBudget),
-				Ports:       clonePortPlans(ports),
-				PortInputs:  clonePortInputs(call.PortInputs),
-				Input: WorkItemPayload{
-					External: &ExternalWork{
-						ID:             target.ActivityID,
-						BindingVersion: target.BindingVersion,
-						Input:          input,
-						Context:        workflowExternalContext(contextValue),
 					},
 				},
 			},
@@ -3203,24 +3149,6 @@ func (t WorkflowTarget) Validate() error {
 		if err := t.ProviderTool.Validate(); err != nil {
 			return err
 		}
-	case WorkflowTargetService:
-		if strings.TrimSpace(t.BindingVersion) == "" ||
-			strings.TrimSpace(t.ServiceID) == "" ||
-			t.Artifact != nil ||
-			t.Tool != nil ||
-			t.ProviderTool != nil {
-			return errors.New("workflow service target is invalid")
-		}
-
-	case WorkflowTargetActivity:
-		if strings.TrimSpace(t.BindingVersion) == "" ||
-			strings.TrimSpace(t.ActivityID) == "" ||
-			t.Artifact != nil ||
-			t.Tool != nil ||
-			t.ProviderTool != nil {
-			return errors.New("workflow activity target is invalid")
-		}
-
 	case WorkflowTargetWorkflow:
 		if t.NestedProgram == nil || t.Tool != nil {
 			return errors.New("workflow nested target is invalid")
@@ -3701,14 +3629,6 @@ func workflowWorkValue(
 	return nil, errors.New(
 		"workflow work item output has no durable semantic value",
 	)
-}
-
-func workflowExternalContext(value jsonutil.CanonicalValue) jsonutil.CanonicalValue {
-	context, err := jsonutil.DecodeCanonicalValue[map[string]jsonutil.CanonicalValue](value)
-	if err == nil && len(context) == 0 {
-		return nil
-	}
-	return value.Clone()
 }
 
 func workflowSnapshotWithInput(

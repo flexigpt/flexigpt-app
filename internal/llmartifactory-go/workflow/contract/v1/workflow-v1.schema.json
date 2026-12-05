@@ -245,7 +245,7 @@
 			"required": ["kind", "ref"],
 			"properties": {
 				"kind": {
-					"enum": ["agent", "tool", "model", "service", "activity", "workflow"]
+					"enum": ["agent", "tool", "model", "workflow"]
 				},
 				"ref": { "$ref": "#/$defs/text" },
 				"scope": { "const": "builtin" },
@@ -261,20 +261,6 @@
 						"properties": { "kind": { "const": "tool" } },
 						"not": {
 							"anyOf": [{ "required": ["scope"] }, { "required": ["locator"] }]
-						}
-					}
-				},
-				{
-					"if": {
-						"properties": { "kind": { "enum": ["service", "activity"] } }
-					},
-					"then": {
-						"not": {
-							"anyOf": [
-								{ "required": ["scope"] },
-								{ "required": ["locator"] },
-								{ "required": ["server"] }
-							]
 						}
 					}
 				}

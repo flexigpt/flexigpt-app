@@ -28,9 +28,9 @@ type deterministicCompensationIntentOutput struct {
 // defined by durable Session state. It has no Artifact, provider, native-path,
 // credential, callback, or transport dependency.
 //
-// Service, Activity, Tool, LLM, Emit, Fork, Join, StateUpdate, and
-// Compensation work must be handled by an explicit application-side binder.
-// Returning handled=false for these kinds prevents a false successful result.
+// Direct Tool work uses the composed direct Tool service. Base Turn and Emit
+// work use their Runtime dispatch paths. Unsupported work returns
+// handled=false rather than a synthetic successful result.
 type DeterministicExecutor struct{}
 
 type deterministicBinding struct{}
