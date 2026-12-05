@@ -231,10 +231,7 @@ func (f ChannelForward) Validate() error {
 	if err := validateID("channel forward source channel", f.SourceChannel); err != nil {
 		return err
 	}
-	if err := validateID(
-		"channel forward target execution ID",
-		string(f.TargetExecutionID),
-	); err != nil {
+	if err := validateID("channel forward target execution ID", string(f.TargetExecutionID)); err != nil {
 		return err
 	}
 	if err := validateID("channel forward target channel", f.TargetChannel); err != nil {

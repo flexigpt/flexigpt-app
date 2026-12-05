@@ -1676,6 +1676,7 @@ func (i *WorkflowInterpreter) call(
 	if mode == WorkflowCallModeHandoff {
 		return i.handoffWorkflowAgentTarget(
 			frame,
+			execution,
 			program,
 			state,
 			path,
@@ -1893,6 +1894,7 @@ func (i *WorkflowInterpreter) call(
 		WorkflowTargetModel:
 		return i.invokeWorkflowLLMTarget(
 			frame,
+			execution,
 			state,
 			program,
 			path,
@@ -1906,6 +1908,7 @@ func (i *WorkflowInterpreter) call(
 			nil,
 			ports,
 			childBudget,
+			nil,
 		)
 
 	case WorkflowTargetProviderTool:
@@ -1929,7 +1932,7 @@ func (i *WorkflowInterpreter) call(
 			Transport: target.Transport,
 			Effect:    EffectContract{Kind: EffectKindRead},
 		}
-		invocation, invokeErr := i.prepareWorkflowLLMInvocation(
+		_, invokeErr := i.prepareWorkflowLLMInvocation(
 			frame,
 			path,
 			targetName,
@@ -1945,63 +1948,24 @@ func (i *WorkflowInterpreter) call(
 				invokeErr.Error(),
 			)
 		}
-		choice, choiceErr := configuredProviderManagedToolChoice(
-			target.ProviderTool.Choice,
-			invocation.Defaults,
-		)
-		if choiceErr != nil {
-			return workflowFailure(
-				state,
-				"workflow_provider_tool_configuration_invalid",
-				choiceErr.Error(),
-			)
-		}
-		invocation.Defaults = withoutProviderManagedToolSelection(
-			invocation.Defaults,
-			choice.Artifact,
-		)
-		invocation.PreparedInvocation = withoutProviderManagedPreparedTool(
-			invocation.PreparedInvocation,
-			choice.Artifact,
-		)
-		child, childErr := NewSingleModelWorkflowInvocationProgram(
-			invocation.Defaults,
-			invocation.InputActivityID,
-			invocation.HistoryActivityIDs,
-			[]ProviderManagedToolChoice{choice},
-			invocation.PreparedInvocation,
-		)
-		if childErr != nil {
-			return workflowFailure(
-				state,
-				"workflow_invocation_prepare_failed",
-				childErr.Error(),
-			)
-		}
-		transition, transitionErr := i.startWorkflowChildCall(
+		return i.invokeWorkflowLLMTarget(
 			frame,
-			program,
+			execution,
 			state,
+			program,
 			path,
 			step,
 			targetName,
-			effect,
+			modelTarget,
+			call,
 			input,
 			contextValue,
-			child,
+			effect,
+			nil,
 			ports,
 			childBudget,
-			ProgramFramePortBoundaryNone,
-			nil,
+			&target.ProviderTool.Choice,
 		)
-		if transitionErr != nil {
-			return ProgramTransition{}, transitionErr
-		}
-		transition.Activities = append(
-			[]Activity(nil),
-			invocation.Activities...,
-		)
-		return transition, nil
 
 	default:
 		return workflowFailure(

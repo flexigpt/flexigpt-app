@@ -14,15 +14,9 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	skillRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/skill"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
-	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/toolruntime"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
 )
-
-type V3LLMSkillHydration struct {
-	Prompt  string
-	Choices []toolruntime.V3PreparedChoice
-}
 
 type v3ResolvedSkillSelections struct {
 	definitions  []provider.SkillDef
@@ -122,91 +116,6 @@ func (e *V3Executor) effectiveActiveSelections(
 
 	state := *latest.Output.Tool.SkillState
 	return v3SkillActiveSelections(state, enabled)
-}
-
-// HydrateLLM creates or reuses the process-private Skill Runtime session for
-// the exact durable selection, then loads the Skill rules and SkillsPrompt
-// before a provider model invocation.
-func (e *V3Executor) HydrateLLM(
-	ctx context.Context,
-	executionID workflowsessionRuntime.ExecutionID,
-	frameID workflowsessionRuntime.ProgramFrameID,
-	enabled []basesession.ArtifactSelection,
-	active []basesession.ArtifactSelection,
-) (V3LLMSkillHydration, error) {
-	if len(enabled) == 0 {
-		return V3LLMSkillHydration{}, nil
-	}
-	if e == nil || e.runtime == nil {
-		return V3LLMSkillHydration{}, errors.New(errV3SkillRuntimeUnavailable)
-	}
-
-	resolved, err := e.resolveV3Selections(ctx, enabled, active)
-	if err != nil {
-		return V3LLMSkillHydration{}, err
-	}
-	key := V3SkillSessionKey{
-		ExecutionID: executionID,
-		FrameID:     frameID,
-	}
-	runtimeSession, err := e.ensureResolvedSkillSession(
-		ctx,
-		key,
-		resolved,
-	)
-	if err != nil {
-		return V3LLMSkillHydration{}, err
-	}
-
-	hydrated, err := e.runtime.HydrateSkillSession(
-		ctx,
-		agentskillsRuntimeSpec.SessionID(runtimeSession.id),
-		runtimeSession.definitions,
-	)
-	if err != nil {
-		return V3LLMSkillHydration{}, err
-	}
-
-	actual, err := v3SkillStateFromDefinitions(
-		runtimeSession,
-		hydrated.ActiveSkills,
-	)
-	if err != nil {
-		return V3LLMSkillHydration{}, err
-	}
-	if !sameV3SkillState(actual, resolved.state) {
-		return V3LLMSkillHydration{}, errors.New(
-			"private skill runtime active selection differs from durable skill state",
-		)
-	}
-	e.storeV3SkillSession(key, runtimeSession, actual)
-
-	choices, err := v3SkillChoices(
-		len(actual.Active) != 0,
-		e.runtime.SupportsRunScript(),
-	)
-	if err != nil {
-		return V3LLMSkillHydration{}, err
-	}
-
-	parts := []string{
-		SkillRulesPrompt(
-			len(actual.Active) != 0,
-			e.runtime.SupportsRunScript(),
-		),
-		strings.TrimSpace(hydrated.Prompt),
-	}
-	prompt := make([]string, 0, len(parts))
-	for _, part := range parts {
-		if strings.TrimSpace(part) != "" {
-			prompt = append(prompt, part)
-		}
-	}
-
-	return V3LLMSkillHydration{
-		Prompt:  strings.Join(prompt, "\n\n"),
-		Choices: choices,
-	}, nil
 }
 
 func (e *V3Executor) resolveV3Selections(

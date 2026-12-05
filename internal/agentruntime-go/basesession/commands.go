@@ -168,7 +168,7 @@ func (r *Runtime) DeleteSession(
 		r.mu.Unlock()
 		return &receipt, nil
 	}
-	if active := activeTurn(sessionValue); active != nil {
+	if active := activeNormalTurn(sessionValue); active != nil {
 		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
 			CommandID:       command.Meta.ID,
 			SessionID:       command.SessionID,
@@ -451,7 +451,7 @@ func (r *Runtime) StartTurn(
 		r.mu.Unlock()
 		return &receipt, nil
 	}
-	if active := activeTurn(sessionValue); active != nil {
+	if active := activeNormalTurn(sessionValue); active != nil {
 		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
 			CommandID:       command.Meta.ID,
 			SessionID:       command.SessionID,
@@ -545,7 +545,7 @@ func (r *Runtime) StartTurn(
 		r.mu.Unlock()
 		return &receipt, nil
 	}
-	if active := activeTurn(sessionValue); active != nil {
+	if active := activeNormalTurn(sessionValue); active != nil {
 		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
 			CommandID:       command.Meta.ID,
 			SessionID:       command.SessionID,
@@ -1837,7 +1837,7 @@ func (r *Runtime) EditAndResend(
 	if sessionValue != nil &&
 		(hasUserInput(command.Input) || len(command.CarryForwardToolResultIDs) != 0) &&
 		expectedSessionRevisionMessage(sessionValue, command.Meta.ExpectedSessionRevision) == "" &&
-		activeTurn(sessionValue) == nil {
+		activeNormalTurn(sessionValue) == nil {
 		index := -1
 		for i, message := range sessionValue.Conversation.Messages {
 			if message.ID == command.ReplaceMessageID {
@@ -1938,7 +1938,7 @@ func (r *Runtime) EditAndResend(
 		r.mu.Unlock()
 		return &receipt, nil
 	}
-	if active := activeTurn(sessionValue); active != nil {
+	if active := activeNormalTurn(sessionValue); active != nil {
 		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
 			CommandID:       command.Meta.ID,
 			SessionID:       command.SessionID,
@@ -2304,6 +2304,7 @@ func (r *Runtime) startTurnLocked(
 		initial.OperationID,
 		inputMessage.ID,
 		nil,
+		nil,
 		&initial.Prepared,
 		false,
 		effects,
@@ -2335,6 +2336,7 @@ func (r *Runtime) startModelOperationLocked(
 	commandID CommandID,
 	requestedOperationID ModelOperationID,
 	currentMessageID MessageID,
+	historyOverride *[]ConversationMessage,
 	operationDefaults *SessionConfiguration,
 	prepared *OperationPreparation,
 	automatic bool,
@@ -2345,12 +2347,12 @@ func (r *Runtime) startModelOperationLocked(
 		return runtimeWork{}, errors.New("turn model operation limit reached")
 	}
 
-	current, found := conversationMessageByID(sessionValue.Conversation.Messages, currentMessageID)
+	current, found := conversationMessageByID(
+		turnConversationMessages(sessionValue, turn),
+		currentMessageID,
+	)
 	if !found {
 		return runtimeWork{}, errors.New("model operation current message was not found")
-	}
-	if current.Role != MessageRoleUser {
-		return runtimeWork{}, errors.New("model operation current message must be user-authored")
 	}
 
 	effectiveDefaults := jsonutil.CloneJSONInValue(turn.Defaults)
@@ -2358,22 +2360,31 @@ func (r *Runtime) startModelOperationLocked(
 		effectiveDefaults = jsonutil.CloneJSONInValue(*operationDefaults)
 	}
 
-	history := selectHistory(
-		sessionValue.Conversation.Messages,
-		currentMessageID,
-		effectiveDefaults.History,
-	)
+	var history []ConversationMessage
+	if historyOverride != nil {
+		history = cloneConversationMessages(*historyOverride)
+	} else {
+		history = selectHistory(
+			turnConversationMessages(sessionValue, turn),
+			currentMessageID,
+			effectiveDefaults.History,
+		)
+	}
 	operationID := requestedOperationID
 	if operationID == "" {
 		operationID = ModelOperationID(r.newID())
 	}
 
 	current.ModelOperationID = operationID
-	for index := range sessionValue.Conversation.Messages {
-		if sessionValue.Conversation.Messages[index].ID == currentMessageID {
-			sessionValue.Conversation.Messages[index].ModelOperationID = operationID
-			break
-		}
+	if !setTurnConversationOperation(
+		sessionValue,
+		turn,
+		currentMessageID,
+		operationID,
+	) {
+		return runtimeWork{}, errors.New(
+			"model operation current message was not found",
+		)
 	}
 
 	operation := ModelOperation{
@@ -2524,6 +2535,7 @@ func (r *Runtime) beginContinuationModelLocked(
 		commandID,
 		"",
 		inputMessage.ID,
+		nil,
 		operationDefaults,
 		nil,
 		automatic,
@@ -3119,18 +3131,6 @@ func buildDriverView(turn *Turn) DriverView {
 		})
 	}
 	return view
-}
-
-func activeTurn(sessionValue *Session) *Turn {
-	if sessionValue == nil {
-		return nil
-	}
-	for index := range sessionValue.Turns {
-		if !sessionValue.Turns[index].State.Terminal() {
-			return &sessionValue.Turns[index]
-		}
-	}
-	return nil
 }
 
 func conversationMessageByID(messages []ConversationMessage, id MessageID) (ConversationMessage, bool) {

@@ -233,11 +233,12 @@ type ConversationParticipant struct {
 	Owner       string                   `json:"owner,omitempty"`
 	ExecutionID ExecutionID              `json:"executionID,omitempty"`
 	FrameID     ProgramFrameID           `json:"frameID,omitempty"`
+	TurnID      basesession.TurnID       `json:"turnID,omitempty"`
 	Agent       *basesession.ArtifactPin `json:"agent,omitempty"`
 }
 
-// ConversationOwnershipState is a typed handoff record. It contains no model
-// client, callback, browser state, or provider conversation handle.
+// ConversationOwnershipState is a typed handoff record. A handoff points to
+// the owning Base Turn rather than to a Workflow-owned Agent loop.
 type ConversationOwnershipState struct {
 	ConversationID      string                   `json:"conversationID"`
 	Owner               ConversationParticipant  `json:"owner"`
@@ -454,7 +455,7 @@ type JoinBoundary struct {
 type WorkItemType string
 
 const (
-	WorkItemTypeLLM            WorkItemType = "llm"
+	WorkItemTypeBaseTurn       WorkItemType = "baseTurn"
 	WorkItemTypeTool           WorkItemType = "tool"
 	WorkItemTypeService        WorkItemType = "service"
 	WorkItemTypeActivity       WorkItemType = "activity"
@@ -754,7 +755,6 @@ type WorkItem struct {
 	ConsumedByWorkItemID   WorkItemID              `json:"consumedByWorkItemID,omitempty"`
 	Output                 *WorkItemOutput         `json:"output,omitempty"`
 	Error                  *SanitizedError         `json:"error,omitempty"`
-	LLMStream              *LLMStreamState         `json:"llmStream,omitempty"`
 	CreatedAt              time.Time               `json:"createdAt"`
 	UpdatedAt              time.Time               `json:"updatedAt"`
 	DispatchedAt           *time.Time              `json:"dispatchedAt,omitempty"`
@@ -763,10 +763,46 @@ type WorkItem struct {
 	Evaluation             *EvaluationBoundary     `json:"evaluation,omitempty"`
 }
 
+// BaseTurnWork is one graph node's durable reference to a BaseSession Turn.
+// It contains a concrete isolated transcript and Base-owned configuration,
+// but no provider request, stream, Tool transcript, or private setup state.
+type BaseTurnWork struct {
+	Owner              basesession.TurnOwner             `json:"owner"`
+	Scope              basesession.InteractionScope      `json:"scope"`
+	Policy             basesession.TurnExecutionPolicy   `json:"policy"`
+	Defaults           basesession.SessionConfiguration  `json:"defaults"`
+	History            []basesession.ConversationMessage `json:"history,omitempty"`
+	Current            basesession.ConversationMessage   `json:"current"`
+	Reference          *BaseTurnReference                `json:"reference,omitempty"`
+	PreviousReferences []BaseTurnReference               `json:"previousReferences,omitempty"`
+	Handoff            *ConversationHandoffIntent        `json:"handoff,omitempty"`
+}
+
+type BaseTurnReference struct {
+	TurnID                basesession.TurnID             `json:"turnID"`
+	CommandID             basesession.CommandID          `json:"commandID"`
+	CancelCommandID       basesession.CommandID          `json:"cancelCommandID,omitempty"`
+	ContinueCommandIDs    []basesession.CommandID        `json:"continueCommandIDs,omitempty"`
+	GraphAttemptID        AttemptID                      `json:"graphAttemptID,omitempty"`
+	Admitted              bool                           `json:"admitted"`
+	CancellationRequested bool                           `json:"cancellationRequested,omitempty"`
+	AccountedOperations   []basesession.ModelOperationID `json:"accountedOperations,omitempty"`
+	AccountedToolAttempts []basesession.ToolAttemptID    `json:"accountedToolAttempts,omitempty"`
+}
+
+// BaseTurnOutput is a deliberate graph projection. The Base Turn and its
+// ModelOperations remain authoritative for protocol output, usage, streams,
+// debugger facts, Tool calls, waits, and results.
+type BaseTurnOutput struct {
+	TurnID      basesession.TurnID           `json:"turnID"`
+	OperationID basesession.ModelOperationID `json:"operationID,omitempty"`
+	Text        string                       `json:"text,omitempty"`
+}
+
 // WorkItemPayload is a closed tagged union. It must contain exactly one
 // non-nil member that matches WorkItem.Type.
 type WorkItemPayload struct {
-	LLM            *LLMWork            `json:"llm,omitempty"`
+	BaseTurn       *BaseTurnWork       `json:"baseTurn,omitempty"`
 	Tool           *ToolWork           `json:"tool,omitempty"`
 	Service        *ServiceWork        `json:"service,omitempty"`
 	Activity       *ActivityWork       `json:"activity,omitempty"`
@@ -783,34 +819,10 @@ type WorkItemPayload struct {
 	Reconciliation *ReconciliationWork `json:"reconciliation,omitempty"`
 }
 
-type LLMWork struct {
-	Model                   *basesession.ArtifactSelection `json:"model,omitempty"`
-	Agent                   *basesession.ArtifactSelection `json:"agent,omitempty"`
-	InputActivityID         ActivityID                     `json:"inputActivityID"`
-	ContinuationWorkItemIDs []WorkItemID                   `json:"continuationWorkItemIDs,omitempty"`
-	SystemInstructions      []basesession.Instruction      `json:"systemInstructions,omitempty"`
-
-	// InvocationDefaults are immutable BaseSession-owned operation facts.
-	InvocationDefaults *basesession.InvocationDefaults `json:"invocationDefaults,omitempty"`
-
-	// IsolatedInput prevents an LLM operation from selecting ambient Session
-	// history. HistoryActivityIDs are the exact ordered prior Activities for
-	// this invocation. InputActivityID remains the final current Activity.
-	//
-	// Workflow uses this general ProgramFrame capability for explicit target
-	// input. The Model and Agent domains do not receive Workflow values.
-	IsolatedInput      bool         `json:"isolatedInput,omitempty"`
-	HistoryActivityIDs []ActivityID `json:"historyActivityIDs,omitempty"`
-
-	ProviderTools      []ProviderManagedToolChoice `json:"providerTools,omitempty"`
-	PreparedInvocation *PreparedContributionPlan   `json:"preparedInvocation,omitempty"`
-}
-
 type ToolWork struct {
 	Call   ToolCall                 `json:"call"`
 	Target *basesession.ArtifactPin `json:"target,omitempty"`
 	MCP    *WorkflowMCP             `json:"mcp,omitempty"`
-	Origin *LLMToolOrigin           `json:"origin,omitempty"`
 }
 
 type ToolCall struct {
@@ -1056,7 +1068,6 @@ type CompensationWork struct {
 type SemanticBinding struct {
 	Version           string                    `json:"version"`
 	Artifacts         []basesession.ArtifactPin `json:"artifacts,omitempty"`
-	Plan              *ModelDispatchPlan        `json:"plan,omitempty"`
 	Service           *ServiceDispatchPlan      `json:"service,omitempty"`
 	Activity          *ActivityDispatchPlan     `json:"activity,omitempty"`
 	TargetFingerprint string                    `json:"targetFingerprint"`
@@ -1064,30 +1075,12 @@ type SemanticBinding struct {
 }
 
 type WorkItemOutput struct {
-	LLM            *LLMOutput              `json:"llm,omitempty"`
+	BaseTurn       *BaseTurnOutput         `json:"baseTurn,omitempty"`
 	Tool           *ToolOutput             `json:"tool,omitempty"`
 	Value          jsonutil.CanonicalValue `json:"value,omitempty"`
 	Emit           *EmitReceipt            `json:"emit,omitempty"`
 	TargetResolver *TargetResolverOutput   `json:"targetResolver,omitempty"`
 	Receipt        *ExternalReceipt        `json:"receipt,omitempty"`
-}
-
-// LLMStreamState is the durable incremental output observed before a final
-// provider result. It contains no provider callback, client, or token.
-type LLMStreamState struct {
-	Text      string    `json:"text,omitempty"`
-	Thinking  string    `json:"thinking,omitempty"`
-	UpdatedAt time.Time `json:"updatedAt"`
-	AttemptID AttemptID `json:"attemptID,omitempty"`
-}
-
-type LLMOutput struct {
-	Text            string                    `json:"text,omitempty"`
-	Thinking        string                    `json:"thinking,omitempty"`
-	ToolCalls       []ToolCall                `json:"toolCalls,omitempty"`
-	Usage           *inferenceSpec.Usage      `json:"usage,omitempty"`
-	ProtocolOutputs []jsonutil.CanonicalValue `json:"protocolOutputs,omitempty"`
-	DebugDetails    jsonutil.CanonicalValue   `json:"debugDetails,omitempty"`
 }
 
 type ToolOutput struct {
@@ -1129,7 +1122,6 @@ type Attempt struct {
 	FinishedAt     *time.Time       `json:"finishedAt,omitempty"`
 	Receipt        *ExternalReceipt `json:"receipt,omitempty"`
 	Error          *SanitizedError  `json:"error,omitempty"`
-	LLMStream      *LLMStreamState  `json:"llmStream,omitempty"`
 }
 
 type WaitKind string

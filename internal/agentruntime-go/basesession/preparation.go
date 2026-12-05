@@ -60,10 +60,13 @@ func (failure *OperationPreparationFailureError) Unwrap() error {
 }
 
 type initialModelOperation struct {
-	TurnID      TurnID
-	OperationID ModelOperationID
-	Current     ConversationMessage
-	Prepared    OperationPreparation
+	TurnID          TurnID
+	OperationID     ModelOperationID
+	Defaults        SessionConfiguration
+	History         []ConversationMessage
+	ExplicitHistory bool
+	Current         ConversationMessage
+	Prepared        OperationPreparation
 }
 
 func (r *Runtime) prepareInitialModelOperation(
@@ -120,8 +123,55 @@ func (r *Runtime) prepareInitialModelOperation(
 	return initialModelOperation{
 		TurnID:      turnID,
 		OperationID: operationID,
+		Defaults:    defaults,
 		Current:     current,
 		Prepared:    prepared,
+	}, nil
+}
+
+func (r *Runtime) prepareExplicitInitialModelOperation(
+	ctx context.Context,
+	sessionID SessionID,
+	turnID TurnID,
+	operationID ModelOperationID,
+	defaults SessionConfiguration,
+	input ExternalTurnInput,
+) (initialModelOperation, error) {
+	current := input.Current
+	if current.ID == "" {
+		return initialModelOperation{}, errors.New(
+			"external turn current interaction input has no message identity",
+		)
+	}
+
+	prepared, err := r.deps.Operations.PrepareModelOperation(
+		ctx,
+		ModelOperationPreparationRequest{
+			SessionID:   sessionID,
+			TurnID:      turnID,
+			OperationID: operationID,
+			Defaults:    defaults,
+			History:     input.History,
+			Current:     current,
+		},
+	)
+	if err != nil {
+		return initialModelOperation{}, err
+	}
+	if prepared.State != PreparationStatePrepared || prepared.Private == nil {
+		return initialModelOperation{}, errors.New(
+			"operation preparer returned an unusable external operation",
+		)
+	}
+
+	return initialModelOperation{
+		TurnID:          turnID,
+		OperationID:     operationID,
+		Defaults:        defaults,
+		History:         input.History,
+		ExplicitHistory: true,
+		Current:         current,
+		Prepared:        prepared,
 	}, nil
 }
 

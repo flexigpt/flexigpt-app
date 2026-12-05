@@ -178,6 +178,7 @@ func cloneConversationParticipant(
 		agent := *value.Agent
 		output.Agent = &agent
 	}
+
 	return output
 }
 
@@ -430,6 +431,7 @@ func (r *Runtime) applyConversationHandoffLocked(
 		Owner:       intent.Owner,
 		ExecutionID: child.ID,
 		FrameID:     childFrameID,
+		TurnID:      "",
 		Agent:       &targetAgent,
 	}
 
@@ -478,6 +480,10 @@ func (r *Runtime) settleConversationHandoffLocked(
 	for index := range session.ConversationOwnership {
 		value := &session.ConversationOwnership[index]
 		if value.ActiveHandoffID != handoffID {
+			continue
+		}
+		if value.Owner.TurnID != "" {
+			// Base Turn settlement owns this handoff.
 			continue
 		}
 		if value.RestoreOnCompletion && value.PreviousOwner != nil {

@@ -11,6 +11,17 @@ import (
 
 const artifactPinKeySeparator = "\x00"
 
+func (p TurnExecutionPolicy) Validate() error {
+	switch p.Mode {
+	case "",
+		TurnExecutionModeAgent,
+		TurnExecutionModeSingleModel:
+		return nil
+	default:
+		return errors.New("turn execution policy is invalid")
+	}
+}
+
 func ValidateID(subject, value string) error {
 	if strings.TrimSpace(value) == "" ||
 		strings.TrimSpace(value) != value ||
@@ -171,11 +182,19 @@ func (t Turn) Validate(sessionID SessionID) error {
 	if t.SessionID != "" && t.SessionID != sessionID {
 		return errors.New("base turn belongs to another session")
 	}
+	if err := validateTurnAdmission(t.Owner, t.Scope, t.Policy); err != nil {
+		return err
+	}
 	return nil
 }
 
 func CloneSession(value Session) Session {
 	cloned := jsonutil.CloneJSONInValue(value)
+	for index := range value.Turns {
+		cloned.Turns[index].Transcript = cloneConversationMessages(
+			value.Turns[index].Transcript,
+		)
+	}
 	for index := range value.Conversation.Messages {
 		if index < len(cloned.Conversation.Messages) {
 			cloned.Conversation.Messages[index].AttachmentReferences = jsonutil.CloneJSONInValue(
@@ -212,6 +231,8 @@ func CloneSession(value Session) Session {
 func CloneTurn(value Turn) Turn {
 	cloned := jsonutil.CloneJSONInValue(value)
 	cloned.Continuation.AttachmentReferences = jsonutil.CloneJSONInValue(value.Continuation.AttachmentReferences)
+	cloned.Transcript = cloneConversationMessages(value.Transcript)
+
 	for opIndex := range value.ModelOperations {
 		if opIndex >= len(cloned.ModelOperations) {
 			break

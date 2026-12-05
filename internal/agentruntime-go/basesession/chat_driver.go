@@ -9,11 +9,18 @@ import (
 const (
 	SequentialChatDriverKind    = "sequential-chat"
 	SequentialChatDriverVersion = uint32(1)
+
+	SingleModelDriverKind    = "single-model"
+	SingleModelDriverVersion = uint32(1)
 )
 
 type sequentialChatDriverState struct {
 	BatchOperationID ModelOperationID `json:"batchOperationID,omitempty"`
 	BatchConsumed    bool             `json:"batchConsumed"`
+}
+
+type singleModelDriverState struct {
+	BatchOperationID ModelOperationID `json:"batchOperationID,omitempty"`
 }
 
 type SequentialChatDriver struct{}
@@ -200,6 +207,152 @@ func (d *SequentialChatDriver) Advance(
 	return DriverTransition{
 		NextState:    encodeDriverState(d.Kind(), d.Version(), current),
 		SetLifecycle: &waiting,
+	}, nil
+}
+
+type SingleModelDriver struct{}
+
+func NewSingleModelDriver() *SingleModelDriver {
+	return &SingleModelDriver{}
+}
+
+func (d *SingleModelDriver) Kind() string {
+	return SingleModelDriverKind
+}
+
+func (d *SingleModelDriver) Version() uint32 {
+	return SingleModelDriverVersion
+}
+
+func (d *SingleModelDriver) InitialState() DriverState {
+	return encodeDriverState(
+		d.Kind(),
+		d.Version(),
+		singleModelDriverState{},
+	)
+}
+
+func (d *SingleModelDriver) Advance(
+	state DriverState,
+	event DriverEvent,
+) (DriverTransition, error) {
+	if state.Kind != "" && state.Kind != d.Kind() {
+		return DriverTransition{}, fmt.Errorf(
+			"single model driver cannot advance state for driver %q",
+			state.Kind,
+		)
+	}
+	if state.Version != 0 && state.Version != d.Version() {
+		return DriverTransition{}, fmt.Errorf(
+			"single model driver does not support state version %d",
+			state.Version,
+		)
+	}
+
+	current := singleModelDriverState{}
+	if len(state.Data) != 0 {
+		value, err := jsonutil.DecodeCanonicalValue[singleModelDriverState](state.Data)
+		if err != nil {
+			return DriverTransition{}, fmt.Errorf(
+				"decode single model driver state: %w",
+				err,
+			)
+		}
+		current = value
+	}
+	if event.Kind == DriverEventModelFinished {
+		current.BatchOperationID = event.OperationID
+		if !event.ModelUsable && !event.ModelHasToolCalls {
+			outcome := TurnOutcome{
+				Kind:    TurnOutcomeFailed,
+				Code:    "model_response_unusable",
+				Message: "the model operation ended without a usable response",
+			}
+			return DriverTransition{
+				NextState: encodeDriverState(d.Kind(), d.Version(), current),
+				Outcome:   &outcome,
+			}, nil
+		}
+	}
+
+	view := event.View
+	if view.TurnState.Terminal() ||
+		view.TurnState == TurnStatePaused ||
+		view.TurnState == TurnStateCancelling ||
+		view.Controls.Paused ||
+		view.Controls.CancellationRequested {
+		return DriverTransition{
+			NextState: encodeDriverState(d.Kind(), d.Version(), current),
+		}, nil
+	}
+	if view.ActiveModelOperationID != "" {
+		return DriverTransition{
+			NextState: encodeDriverState(d.Kind(), d.Version(), current),
+		}, nil
+	}
+
+	batch := localBatchCalls(view.ToolCalls, current.BatchOperationID)
+	if len(batch) == 0 {
+		outcome := TurnOutcome{Kind: TurnOutcomeCompleted}
+		return DriverTransition{
+			NextState: encodeDriverState(d.Kind(), d.Version(), current),
+			Outcome:   &outcome,
+		}, nil
+	}
+	if hasInFlight(batch) {
+		running := TurnStateRunning
+		return DriverTransition{
+			NextState:    encodeDriverState(d.Kind(), d.Version(), current),
+			SetLifecycle: &running,
+		}, nil
+	}
+	if requested := firstRequestedOutstanding(view.RequestedCallIDs, batch); requested != nil {
+		running := TurnStateRunning
+		return DriverTransition{
+			NextState: encodeDriverState(d.Kind(), d.Version(), current),
+			Operations: []OperationIntent{{
+				Kind:       OperationIntentExecuteTool,
+				ToolCallID: requested.ID,
+				Automatic:  false,
+			}},
+			SetLifecycle: &running,
+		}, nil
+	}
+	if pending := firstPending(batch); pending != nil {
+		if pending.Automatic &&
+			!automationHoldApplies(
+				view.Controls.AutomaticTools,
+				current.BatchOperationID,
+			) {
+			running := TurnStateRunning
+			return DriverTransition{
+				NextState: encodeDriverState(d.Kind(), d.Version(), current),
+				Operations: []OperationIntent{{
+					Kind:       OperationIntentExecuteTool,
+					ToolCallID: pending.ID,
+					Automatic:  true,
+				}},
+				SetLifecycle: &running,
+			}, nil
+		}
+		waiting := TurnStateWaiting
+		return DriverTransition{
+			NextState:    encodeDriverState(d.Kind(), d.Version(), current),
+			SetLifecycle: &waiting,
+		}, nil
+	}
+	if hasUnresolved(batch) {
+		waiting := TurnStateWaiting
+		return DriverTransition{
+			NextState:    encodeDriverState(d.Kind(), d.Version(), current),
+			SetLifecycle: &waiting,
+		}, nil
+	}
+
+	outcome := TurnOutcome{Kind: TurnOutcomeCompleted}
+	return DriverTransition{
+		NextState: encodeDriverState(d.Kind(), d.Version(), current),
+		Outcome:   &outcome,
 	}, nil
 }
 

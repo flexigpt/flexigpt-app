@@ -56,13 +56,6 @@ func SessionFromBase(
 
 	base = basesession.CloneSession(base)
 	state := CloneState(workflow)
-	if state.WorkflowRevision < base.Revision {
-		state.WorkflowRevision = base.Revision
-	}
-	if state.WorkflowUpdatedAt.IsZero() ||
-		state.WorkflowUpdatedAt.Before(base.UpdatedAt) {
-		state.WorkflowUpdatedAt = base.UpdatedAt
-	}
 
 	return Session{
 		Session:               base,

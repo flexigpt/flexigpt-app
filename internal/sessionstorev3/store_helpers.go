@@ -144,12 +144,8 @@ func sessionListItemForDocument(
 		return item
 	}
 
-	if workflow.WorkflowRevision > item.Revision {
-		item.Revision = workflow.WorkflowRevision
-	}
-	if workflow.WorkflowUpdatedAt.After(item.UpdatedAt) {
-		item.UpdatedAt = workflow.WorkflowUpdatedAt
-	}
+	item.WorkflowRevision = workflow.WorkflowRevision
+	item.WorkflowUpdatedAt = workflow.WorkflowUpdatedAt
 
 	activeExecutions := make([]workflowsessionRuntime.ExecutionID, 0, len(workflow.Executions))
 	for _, execution := range workflow.Executions {

@@ -13,12 +13,12 @@ import (
 
 // NewInterpreter returns the runtime-owned interpreter. Workflow Artifact
 // admission remains in this package, but execution semantics live in
-// agentruntime-go/sessionv3 and do not import Artifact contracts.
+// agentruntime-go/workflowsession and do not import Artifact contracts.
 func NewInterpreter() (*workflowsessionRuntime.WorkflowInterpreter, error) {
 	return workflowsessionRuntime.NewWorkflowInterpreter()
 }
 
-// Binder composes the existing provider and Tool binder with Workflow-local
+// Binder composes direct Tool, Service, and Activity binders with Workflow-local
 // deterministic execution plus registered Service and Activity bindings. All
 // private binding values stay in BoundWork and are never checkpointed.
 type Binder struct {

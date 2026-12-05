@@ -273,6 +273,84 @@ func InvocationDefaultsFromConfiguration(
 	return output
 }
 
+// SessionConfigurationFromInvocationDefaults converts an already captured
+// invocation selection into the one BaseSession configuration contract. It
+// does not merge Session defaults and does not mutate the Session.
+func SessionConfigurationFromInvocationDefaults(
+	value InvocationDefaults,
+) SessionConfiguration {
+	output := SessionConfiguration{
+		Model:          value.Model,
+		ModelOverrides: value.ModelOverrides,
+		Agent:          value.Agent,
+		History:        value.History,
+		Metadata:       value.Metadata,
+	}
+	if value.Workspace != nil {
+		output.Workspace = &WorkspaceSelectionIntent{
+			Workspace: *value.Workspace,
+			Context:   value.WorkspaceOverrides.Context,
+			Skills:    value.WorkspaceOverrides.Skills,
+			MCP:       value.WorkspaceOverrides.MCP,
+		}
+	}
+	for _, instruction := range value.SystemInstructions {
+		selection := InstructionSelection{
+			Key:   instruction.ID,
+			Label: instruction.Label,
+			Text:  instruction.Content,
+		}
+		output.Instructions = append(output.Instructions, InstructionOverride{
+			Key:   selection.CanonicalKey(),
+			Mode:  CollectionOverrideAdd,
+			Value: &selection,
+		})
+	}
+	for _, selection := range value.InstructionArtifacts {
+		selected := selection
+		output.Instructions = append(output.Instructions, InstructionOverride{
+			Key:  selected.CanonicalKey(),
+			Mode: CollectionOverrideAdd,
+			Value: &InstructionSelection{
+				Key:      selected.CanonicalKey(),
+				Artifact: &selected,
+			},
+		})
+	}
+	for _, selection := range value.ToolSelections {
+		intent := ToolSelectionIntent{
+			Key:           selection.Artifact.CanonicalKey(),
+			Artifact:      selection.Artifact,
+			UserArguments: selection.UserArguments,
+			AutoExecute:   selection.AutoExecute,
+		}
+		output.Tools = append(output.Tools, ToolOverride{
+			Key:   intent.CanonicalKey(),
+			Mode:  CollectionOverrideAdd,
+			Value: &intent,
+		})
+	}
+	for _, selection := range value.Skills {
+		selected := selection
+		output.Skills = append(output.Skills, ArtifactOverride{
+			Key: selected.CanonicalKey(), Mode: CollectionOverrideAdd, Value: &selected,
+		})
+	}
+	for _, selection := range value.ActiveSkills {
+		selected := selection
+		output.ActiveSkills = append(output.ActiveSkills, ActiveSkillOverride{
+			Key: selected.CanonicalKey(), Mode: ActivityOverrideActivate, Value: &selected,
+		})
+	}
+	for _, selection := range value.MCP {
+		selected := selection
+		output.MCP = append(output.MCP, MCPServerOverride{
+			Key: selected.CanonicalKey(), Mode: CollectionOverrideAdd, Value: &selected,
+		})
+	}
+	return output
+}
+
 func invocationInstructionsFromConfiguration(
 	output *InvocationDefaults,
 	values []InstructionOverride,

@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	inferenceRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/inference"
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
@@ -60,6 +60,7 @@ type WorkflowSessionParams struct {
 	Events           workflowsessionRuntime.EventPublisher
 	WorkflowBindings *workflowruntime.BindingRegistry
 	Workflow         *workflowruntime.Admission
+	BaseTurns        *basesession.Runtime
 }
 
 func newWorkflowSessionAdmission(
@@ -150,19 +151,13 @@ func InitComposedWorkflowSessionRuntime(
 
 	baseBinder, err := workflowsessionruntime.New(
 		workflowsessionruntime.Dependencies{
-			Artifacts:       params.Artifacts,
-			Providers:       params.Providers,
-			AttachmentStore: attachmentRuntime.SnapshotStore(store),
-			Models:          params.Models,
-			Agents:          params.Agents,
-			Workspaces:      params.Workspaces,
-			Texts:           params.Texts,
-			Tools:           params.Tools,
-			ToolCaller:      params.ToolCaller,
-			SkillResolver:   params.SkillResolver,
-			SkillRuntime:    params.SkillRuntime,
-			MCPRuntime:      params.MCPRuntime,
-			MCPBridge:       params.MCPBridge,
+			Artifacts:     params.Artifacts,
+			Tools:         params.Tools,
+			ToolCaller:    params.ToolCaller,
+			SkillResolver: params.SkillResolver,
+			SkillRuntime:  params.SkillRuntime,
+			MCPRuntime:    params.MCPRuntime,
+			MCPBridge:     params.MCPBridge,
 		},
 	)
 	if err != nil {
@@ -186,6 +181,7 @@ func InitComposedWorkflowSessionRuntime(
 			Checkpoints: store,
 			Recovery:    store,
 			Events:      events,
+			BaseTurns:   params.BaseTurns,
 		},
 		composed,
 	)

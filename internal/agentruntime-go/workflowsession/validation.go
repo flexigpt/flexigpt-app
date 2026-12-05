@@ -44,10 +44,7 @@ func (s Session) Validate() error {
 		s.UpdatedAt.IsZero() {
 		return errors.New("base session revision and timestamps are required")
 	}
-	if s.WorkflowRevision < s.Revision {
-		return errors.New("workflow revision precedes the canonical base revision")
-	}
-	if s.WorkflowUpdatedAt.IsZero() {
+	if s.WorkflowRevision != 0 && s.WorkflowUpdatedAt.IsZero() {
 		return errors.New("workflow update timestamp is required")
 	}
 	if err := basesession.ValidateInvocationDefaults(
@@ -78,6 +75,15 @@ func (s Session) Validate() error {
 		executionIDs[execution.ID] = struct{}{}
 	}
 
+	baseTurns := make(map[basesession.TurnID]basesession.Turn, len(s.Turns))
+	for _, turn := range s.Turns {
+		baseTurns[turn.ID] = turn
+	}
+	for _, execution := range s.Executions {
+		if err := validateBaseTurnReferences(execution, baseTurns); err != nil {
+			return err
+		}
+	}
 	for _, execution := range s.Executions {
 		for _, forward := range execution.ChannelForwards {
 			if _, found := executionIDs[forward.TargetExecutionID]; !found {
@@ -914,7 +920,7 @@ func (p WorkItemPayload) Validate(kind WorkItemType) error {
 		kind    WorkItemType
 		present bool
 	}{
-		{WorkItemTypeLLM, p.LLM != nil},
+		{WorkItemTypeBaseTurn, p.BaseTurn != nil},
 		{WorkItemTypeTool, p.Tool != nil},
 		{WorkItemTypeService, p.Service != nil},
 		{WorkItemTypeActivity, p.Activity != nil},
@@ -943,24 +949,15 @@ func (p WorkItemPayload) Validate(kind WorkItemType) error {
 		return errors.New("work item must have exactly one typed payload")
 	}
 	switch kind {
-	case WorkItemTypeLLM:
-		if p.LLM.InputActivityID == "" {
-			return errors.New("llm work item requires an input activity")
+	case WorkItemTypeBaseTurn:
+		if p.BaseTurn == nil {
+			return errors.New("base turn work item has no payload")
 		}
-		for _, choice := range p.LLM.ProviderTools {
-			if err := choice.Validate(); err != nil {
-				return err
-			}
-		}
+		return p.BaseTurn.Validate()
 
 	case WorkItemTypeTool:
 		if err := p.Tool.Call.Validate(); err != nil {
 			return err
-		}
-		if p.Tool.Origin != nil {
-			if err := p.Tool.Origin.Validate(); err != nil {
-				return err
-			}
 		}
 		if p.Tool.Target != nil && p.Tool.MCP != nil {
 			return errors.New(
@@ -1065,6 +1062,76 @@ func (p WorkItemPayload) Validate(kind WorkItemType) error {
 		}
 	default:
 		return errors.New("unsupported work item payload type")
+	}
+	return nil
+}
+
+func (w BaseTurnWork) Validate() error {
+	if err := basesession.ValidateID(
+		"base turn current message ID",
+		string(w.Current.ID),
+	); err != nil {
+		return err
+	}
+	if err := w.Policy.Validate(); err != nil {
+		return err
+	}
+	if w.Reference != nil {
+		if err := w.Reference.Validate(); err != nil {
+			return err
+		}
+	}
+	for _, reference := range w.PreviousReferences {
+		if err := reference.Validate(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r BaseTurnReference) Validate() error {
+	if err := basesession.ValidateID("base turn ID", string(r.TurnID)); err != nil {
+		return err
+	}
+	if err := basesession.ValidateID("base turn command ID", string(r.CommandID)); err != nil {
+		return err
+	}
+	for _, id := range r.ContinueCommandIDs {
+		if err := basesession.ValidateID("base turn continue command ID", string(id)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (o BaseTurnOutput) Validate() error {
+	if err := basesession.ValidateID("base turn output turn ID", string(o.TurnID)); err != nil {
+		return err
+	}
+	if o.OperationID != "" {
+		return basesession.ValidateID(
+			"base turn output operation ID",
+			string(o.OperationID),
+		)
+	}
+	return nil
+}
+
+func validateBaseTurnReferences(
+	execution Execution,
+	turns map[basesession.TurnID]basesession.Turn,
+) error {
+	for _, item := range execution.WorkItems {
+		if item.Input.BaseTurn == nil || item.Input.BaseTurn.Reference == nil {
+			continue
+		}
+		reference := item.Input.BaseTurn.Reference
+		if !reference.Admitted {
+			continue
+		}
+		if _, found := turns[reference.TurnID]; !found {
+			return errors.New("workflow Base Turn reference is unavailable")
+		}
 	}
 	return nil
 }
@@ -1205,12 +1272,6 @@ func (b SemanticBinding) Validate() error {
 		}
 	}
 	plans := 0
-	if b.Plan != nil {
-		plans++
-		if err := b.Plan.Validate(); err != nil {
-			return err
-		}
-	}
 	if b.Service != nil {
 		plans++
 		if err := b.Service.Validate(); err != nil {
@@ -1224,7 +1285,7 @@ func (b SemanticBinding) Validate() error {
 		}
 	}
 	if plans > 1 {
-		return errors.New("semantic binding has more than one dispatch plan")
+		return errors.New("semantic binding has more than one direct dispatch plan")
 	}
 	return nil
 }
@@ -1233,8 +1294,8 @@ func (o WorkItemOutput) Validate(kind WorkItemType) error {
 	if !o.Value.Valid() {
 		return errors.New("work item output value is not canonical")
 	}
-	if kind == WorkItemTypeLLM && o.LLM == nil {
-		return errors.New("llm work item output is missing")
+	if kind == WorkItemTypeBaseTurn && o.BaseTurn == nil {
+		return errors.New("base turn work item output is missing")
 	}
 	if kind == WorkItemTypeTool && o.Tool == nil {
 		return errors.New("tool work item output is missing")
@@ -1272,12 +1333,8 @@ func (o WorkItemOutput) Validate(kind WorkItemType) error {
 			return err
 		}
 	}
-	if o.LLM != nil {
-		for _, call := range o.LLM.ToolCalls {
-			if err := call.Validate(); err != nil {
-				return err
-			}
-		}
+	if o.BaseTurn != nil {
+		return o.BaseTurn.Validate()
 	}
 	return nil
 }
@@ -1305,10 +1362,6 @@ func (a Attempt) Validate() error {
 	}
 	if err := a.EffectState.Validate(); err != nil {
 		return err
-	}
-	if a.LLMStream != nil && a.LLMStream.AttemptID != "" &&
-		a.LLMStream.AttemptID != a.ID {
-		return errors.New("attempt stream belongs to another attempt")
 	}
 	return nil
 }

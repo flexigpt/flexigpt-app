@@ -28,13 +28,24 @@ func (r *Runtime) SynchronizeBaseSession(
 	}
 
 	r.mu.Lock()
-	defer r.mu.Unlock()
-
 	if r.closed {
+		r.mu.Unlock()
 		return ErrRuntimeClosed
 	}
 	if _, retired := r.retired[base.ID]; retired {
+		r.mu.Unlock()
 		return ErrSessionNotFound
+	}
+	if current := r.sessions[base.ID]; current != nil {
+		switch {
+		case current.Revision > base.Revision:
+			r.mu.Unlock()
+			return nil
+		case current.Revision == base.Revision &&
+			current.EventSequence > base.EventSequence:
+			r.mu.Unlock()
+			return nil
+		}
 	}
 
 	state := State{}
@@ -42,17 +53,20 @@ func (r *Runtime) SynchronizeBaseSession(
 		state = StateFromSession(*current)
 	}
 
-	next, err := SessionFromBase(
-		basesession.CloneSession(base),
-		state,
-	)
+	next, err := SessionFromBase(base, state)
 	if err != nil {
+		r.mu.Unlock()
 		return err
 	}
 	if r.sessions == nil {
 		r.sessions = make(map[basesession.SessionID]*Session)
 	}
 	r.sessions[base.ID] = &next
+	r.mu.Unlock()
+
+	// Base events are notifications only. Reconciliation reads authoritative
+	// Base snapshots and therefore also repairs a dropped subscription event.
+	r.scheduleBaseTurnReconciliation(ctx, base.ID)
 	return nil
 }
 
@@ -105,6 +119,9 @@ func (r *Runtime) ForgetBaseSession(
 			delete(r.privateWaits, wait.ID)
 		}
 		delete(r.closedExecutionBindings, execution.ID)
+	}
+	for _, trigger := range session.Triggers {
+		r.cancelTriggerLocked(id, trigger.ID)
 	}
 
 	delete(r.sessions, id)

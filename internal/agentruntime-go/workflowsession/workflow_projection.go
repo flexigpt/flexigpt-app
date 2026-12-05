@@ -20,7 +20,7 @@ type WorkflowStepOutcomeProjection struct {
 	Outcomes    []WorkflowStepOutcome `json:"outcomes"`
 }
 
-// BuildWorkflowProjection derives Workflow-only read facts from the optional
+// BuildWorkflowProjection derives Workflow-only graph facts from the optional
 // Workflow extension. It never projects BaseSession conversation state.
 func BuildWorkflowProjection(
 	session Session,

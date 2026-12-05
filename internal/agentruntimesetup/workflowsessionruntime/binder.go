@@ -5,49 +5,35 @@ import (
 	"errors"
 	"fmt"
 
-	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
-	inferenceRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/inference"
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/invocation"
 	skillRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/skill"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/contributionruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/mcpruntime"
-	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/modelruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/skillruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/toolruntime"
 	"github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact"
-	agentAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/agent"
-	textAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/text"
 	toolAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/tool"
-	workspaceAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workspace"
 )
 
 type Dependencies struct {
-	Artifacts       artifact.API
-	Providers       *inferenceRuntime.ProviderSetAPI
-	Models          *modelruntime.SourceResolver
-	Agents          *agentAPI.Service
-	Workspaces      *workspaceAPI.Service
-	Texts           *textAPI.Service
-	Tools           *toolAPI.Service
-	ToolCaller      toolruntime.GoToolCaller
-	SkillResolver   *skillruntime.Resolver
-	SkillRuntime    *skillRuntime.Service
-	MCPRuntime      *mcpConnection.MCPRuntimeManager
-	MCPBridge       *invocation.ToolBridge
-	AttachmentStore attachmentRuntime.SnapshotStore
+	Artifacts     artifact.API
+	Tools         *toolAPI.Service
+	ToolCaller    toolruntime.GoToolCaller
+	SkillResolver *skillruntime.Resolver
+	SkillRuntime  *skillRuntime.Service
+	MCPRuntime    *mcpConnection.MCPRuntimeManager
+	MCPBridge     *invocation.ToolBridge
 }
 
 type Binder struct {
 	deps Dependencies
 
-	goTools           *toolruntime.V3Executor
-	mcpTools          *mcpruntime.V3Executor
-	skillTools        *skillruntime.V3Executor
-	attachmentService *attachmentRuntime.Runtime
-	contributions     *contributionruntime.Preparer
+	goTools    *toolruntime.V3Executor
+	mcpTools   *mcpruntime.V3Executor
+	skillTools *skillruntime.V3Executor
 
 	deterministic workflowsessionRuntime.DeterministicExecutor
 }
@@ -67,24 +53,17 @@ func (v binderArtifactPinVerifier) VerifyArtifactPin(
 }
 
 func New(deps Dependencies) (*Binder, error) {
-	if deps.Providers == nil || deps.Models == nil {
-		return nil, errors.New("sessionv3 binder requires providers and models")
+	if deps.Artifacts == nil {
+		return nil, errors.New("workflow binder requires artifact access")
 	}
 	if deps.Tools == nil || deps.ToolCaller == nil {
-		return nil, errors.New("sessionv3 binder requires tool service and runtime")
+		return nil, errors.New("workflow binder requires tool service and runtime")
 	}
 	if deps.SkillResolver == nil || deps.SkillRuntime == nil {
-		return nil, errors.New("sessionv3 binder requires skill resolver and runtime")
+		return nil, errors.New("workflow binder requires skill resolver and runtime")
 	}
 	if deps.MCPRuntime == nil || deps.MCPBridge == nil {
-		return nil, errors.New("sessionv3 binder requires mcp runtime and bridge")
-	}
-
-	if deps.Artifacts == nil {
-		return nil, errors.New("sessionv3 binder requires artifact runtime")
-	}
-	if deps.AttachmentStore == nil {
-		return nil, errors.New("sessionv3 binder requires attachment snapshot storage")
+		return nil, errors.New("workflow binder requires mcp runtime and bridge")
 	}
 
 	output := &Binder{
@@ -112,28 +91,10 @@ func New(deps Dependencies) (*Binder, error) {
 	if err != nil {
 		return nil, err
 	}
-	contributions, err := contributionruntime.New(
-		deps.Artifacts,
-		deps.Agents,
-		deps.Workspaces,
-		deps.Texts,
-		contributionruntime.WithInstructionSkillRenderer(skillTools),
-		contributionruntime.WithMCPContributionPreparer(mcpTools),
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	attachmentService, err := attachmentRuntime.NewRuntime(deps.AttachmentStore)
-	if err != nil {
-		return nil, err
-	}
 
 	output.goTools = goTools
 	output.mcpTools = mcpTools
 	output.skillTools = skillTools
-	output.attachmentService = attachmentService
-	output.contributions = contributions
 	return output, nil
 }
 
@@ -146,8 +107,6 @@ func (b *Binder) BindWork(
 	}
 
 	switch req.WorkItem.Type {
-	case workflowsessionRuntime.WorkItemTypeLLM:
-		return b.bindLLM(ctx, req)
 	case workflowsessionRuntime.WorkItemTypeTool:
 		return b.bindTool(ctx, req)
 	default:
@@ -167,9 +126,6 @@ func (b *Binder) ExecuteWork(
 		return result, err
 	}
 
-	if v, ok := bound.Private.(privateLLM); ok {
-		return b.executeLLM(ctx, req, v)
-	}
 	if req.WorkItem.Type == workflowsessionRuntime.WorkItemTypeTool {
 		return b.executeTool(ctx, req, bound)
 	}
@@ -224,9 +180,6 @@ func (b *Binder) ValidatePortPlans(
 	}
 
 	switch request.WorkItem.Type {
-	case workflowsessionRuntime.WorkItemTypeLLM:
-		return validateLLMPortTransport(request.WorkItem)
-
 	case workflowsessionRuntime.WorkItemTypeTool:
 		return validateToolPortTransport(request.WorkItem)
 

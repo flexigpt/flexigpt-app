@@ -150,22 +150,8 @@ func PreparedContributionKey(
 }
 
 func PreparedWorkspacePromptKey(pin basesession.ArtifactPin) string {
-	return string(PreparedContributionKindWorkspacePrompt) + ":" +
-		pin.RootID + ":" + pin.ArtifactID
-}
-
-// LLMToolOrigin preserves immutable invocation facts for Tool WorkItems that
-// result from an LLM output. Tool binders must use this value rather than
-// current Session defaults.
-type LLMToolOrigin struct {
-	OriginWorkItemID  WorkItemID `json:"originWorkItemID"`
-	TargetFingerprint string     `json:"targetFingerprint"`
-	PlanReference     string     `json:"planReference,omitempty"`
-
-	// Plan is retained only for documents created before canonical origin-plan
-	// references. New Tool WorkItems contain PlanReference and resolve the
-	// canonical immutable plan from their origin LLM WorkItem.
-	Plan *ModelDispatchPlan `json:"plan,omitempty"`
+	return string(PreparedContributionKindWorkspacePrompt) +
+		":" + pin.RootID + ":" + pin.ArtifactID
 }
 
 func (v ProviderManagedToolChoice) Validate() error {
@@ -178,11 +164,8 @@ func (v ProviderManagedToolChoice) Validate() error {
 	if len(v.InputSchema) == 0 || !v.InputSchema.Valid() {
 		return errors.New("provider-managed tool input schema is invalid")
 	}
-	if len(v.UserArgumentSchema) != 0 &&
-		!v.UserArgumentSchema.Valid() {
-		return errors.New(
-			"provider-managed tool user argument schema is invalid",
-		)
+	if len(v.UserArgumentSchema) != 0 && !v.UserArgumentSchema.Valid() {
+		return errors.New("provider-managed tool user argument schema is invalid")
 	}
 	if len(v.Configuration) != 0 && !v.Configuration.Valid() {
 		return errors.New("provider-managed tool configuration is invalid")
@@ -245,28 +228,6 @@ func (v WorkflowRequirementFact) Validate() error {
 	default:
 		return errors.New("workflow requirement has an unsupported target kind")
 	}
-}
-
-func (v LLMToolOrigin) Validate() error {
-	if err := validateID(
-		"llm tool origin work item ID",
-		string(v.OriginWorkItemID),
-	); err != nil {
-		return err
-	}
-	if err := validateID(
-		"llm tool origin target fingerprint",
-		v.TargetFingerprint,
-	); err != nil {
-		return err
-	}
-	if v.Plan == nil && v.PlanReference == "" {
-		return errors.New("llm tool origin has no immutable invocation plan")
-	}
-	if v.Plan != nil {
-		return v.Plan.Validate()
-	}
-	return validateID("llm tool origin plan reference", v.PlanReference)
 }
 
 func (v PreparedContributionPlan) Validate() error {
@@ -512,73 +473,6 @@ func preparedInvocationMCPPins(values []WorkflowPreparedMCP) []basesession.Artif
 	return output
 }
 
-func cloneModelDispatchPlan(
-	value *ModelDispatchPlan,
-) *ModelDispatchPlan {
-	if value == nil {
-		return nil
-	}
-	output := jsonutil.CloneJSONInValue(*value)
-	return &output
-}
-
-// LLMToolOriginForWorkItem creates the immutable origin facts that are copied
-// into every local Tool WorkItem emitted by this LLM WorkItem.
-func LLMToolOriginForWorkItem(
-	item WorkItem,
-) (*LLMToolOrigin, error) {
-	if item.Type != WorkItemTypeLLM || item.Input.LLM == nil {
-		return nil, errors.New("tool origin work item is not an llm work item")
-	}
-	if item.Binding == nil {
-		return nil, errors.New("llm work item has no durable semantic binding")
-	}
-
-	origin := &LLMToolOrigin{
-		OriginWorkItemID:  item.ID,
-		TargetFingerprint: item.Binding.TargetFingerprint,
-		PlanReference:     "workitem:" + string(item.ID),
-	}
-	if err := origin.Validate(); err != nil {
-		return nil, err
-	}
-	return origin, nil
-}
-
-// LLMOriginPlan resolves the canonical immutable ModelDispatchPlan retained
-// by the originating LLM WorkItem. It never uses current Session defaults.
-func LLMOriginPlan(
-	session Session,
-	origin LLMToolOrigin,
-) (*ModelDispatchPlan, error) {
-	if origin.Plan != nil {
-		return cloneModelDispatchPlan(origin.Plan), nil
-	}
-	for _, execution := range session.Executions {
-		for _, item := range execution.WorkItems {
-			if item.ID != origin.OriginWorkItemID ||
-				item.Type != WorkItemTypeLLM ||
-				item.Binding == nil ||
-				item.Binding.Plan == nil {
-				continue
-			}
-			if origin.PlanReference != "" &&
-				origin.PlanReference != "workitem:"+string(item.ID) {
-				return nil, errors.New(
-					"llm tool origin plan reference differs from its origin work item",
-				)
-			}
-			if item.Binding.TargetFingerprint != origin.TargetFingerprint {
-				return nil, errors.New(
-					"llm tool origin target fingerprint differs from its origin work item",
-				)
-			}
-			return cloneModelDispatchPlan(item.Binding.Plan), nil
-		}
-	}
-	return nil, errors.New("llm tool origin plan is unavailable")
-}
-
 func (v WorkflowTargetTransport) Validate() error {
 	if len(v.Modes) == 0 {
 		return errors.New("workflow target transport has no supported mode")
@@ -600,14 +494,4 @@ func (v WorkflowTargetTransport) Validate() error {
 
 func (v WorkflowTargetTransport) SupportsMode(mode WorkflowCallMode) bool {
 	return slices.Contains(v.Modes, mode)
-}
-
-func cloneLLMToolOrigin(value *LLMToolOrigin) *LLMToolOrigin {
-	if value == nil {
-		return nil
-	}
-	output := *value
-	output.Plan = cloneModelDispatchPlan(value.Plan)
-	output.PlanReference = value.PlanReference
-	return &output
 }

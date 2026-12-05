@@ -166,6 +166,7 @@ func NewRuntime(
 	}
 
 	runtime.drivers[SequentialChatDriverKind] = NewSequentialChatDriver()
+	runtime.drivers[SingleModelDriverKind] = NewSingleModelDriver()
 
 	for _, option := range options {
 		if option == nil {
@@ -573,14 +574,22 @@ func (r *Runtime) flushEffects(ctx context.Context, effects runtimeEffects) {
 	for _, cancel := range effects.cancels {
 		cancel()
 	}
-	for _, event := range effects.events {
-		r.publishEvent(effectCtx, event)
-	}
+	committed := true
 	for _, checkpoint := range effects.checkpoints {
-		r.handleCheckpoint(effectCtx, checkpoint)
+		if !r.commitCheckpoint(effectCtx, checkpoint) {
+			committed = false
+		}
 	}
 	for _, tombstone := range effects.deletedSessions {
-		r.handleSessionDeletion(effectCtx, tombstone)
+		if !r.commitSessionDeletion(effectCtx, tombstone) {
+			committed = false
+		}
+	}
+	if !committed {
+		return
+	}
+	for _, event := range effects.events {
+		r.publishEvent(effectCtx, event)
 	}
 	for _, work := range effects.work {
 		r.launchWork(effectCtx, work)
@@ -627,40 +636,60 @@ func (r *Runtime) publishEvent(ctx context.Context, event RuntimeEvent) {
 	}
 }
 
-func (r *Runtime) handleCheckpoint(ctx context.Context, checkpoint CheckpointView) {
-	if r.deps.Checkpoints == nil {
-		return
-	}
-	r.launchEffect(func() {
-		checkpointCtx := context.WithoutCancel(ctx)
-		if err := r.deps.Checkpoints.HandleCheckpoint(checkpointCtx, checkpoint); err != nil {
-			r.reportDiagnostic(checkpointCtx, RuntimeDiagnostic{
-				SessionID: checkpoint.Session.ID,
-				Operation: "checkpoint",
-				Message:   "checkpoint sink failed; live runtime state remains active",
-				Cause:     err.Error(),
-				At:        r.now(),
-			})
-		}
-	})
+type checkpointCommitStatus interface {
+	CheckpointCommitted() bool
 }
 
-func (r *Runtime) handleSessionDeletion(ctx context.Context, tombstone SessionTombstone) {
+func checkpointCommitted(err error) bool {
+	if err == nil {
+		return true
+	}
+	var status checkpointCommitStatus
+	return errors.As(err, &status) && status.CheckpointCommitted()
+}
+
+func (r *Runtime) commitCheckpoint(
+	ctx context.Context,
+	checkpoint CheckpointView,
+) bool {
+	if r.deps.Checkpoints == nil {
+		return true
+	}
+
+	err := r.deps.Checkpoints.HandleCheckpoint(context.WithoutCancel(ctx), checkpoint)
+	if checkpointCommitted(err) {
+		return true
+	}
+	r.reportDiagnostic(ctx, RuntimeDiagnostic{
+		SessionID: checkpoint.Session.ID,
+		Operation: "checkpoint",
+		Message:   "checkpoint sink failed; external dispatch remains blocked",
+		Cause:     err.Error(),
+		At:        r.now(),
+	})
+	return false
+}
+
+func (r *Runtime) commitSessionDeletion(
+	ctx context.Context,
+	tombstone SessionTombstone,
+) bool {
+	if tombstoneSink, ok := r.deps.Checkpoints.(SessionTombstoneSink); ok {
+		err := tombstoneSink.HandleBaseSessionTombstone(
+			context.WithoutCancel(ctx),
+			tombstone,
+		)
+		return checkpointCommitted(err)
+	}
 	deletionSink, ok := r.deps.Checkpoints.(SessionDeletionSink)
 	if !ok {
-		return
+		return true
 	}
-	r.launchEffect(func() {
-		if err := deletionSink.HandleSessionDeleted(context.WithoutCancel(ctx), tombstone.SessionID); err != nil {
-			r.reportDiagnostic(ctx, RuntimeDiagnostic{
-				SessionID: tombstone.SessionID,
-				Operation: "delete session checkpoint",
-				Message:   "session deletion sink failed; live runtime state remains deleted",
-				Cause:     err.Error(),
-				At:        r.now(),
-			})
-		}
-	})
+	err := deletionSink.HandleSessionDeleted(
+		context.WithoutCancel(ctx),
+		tombstone.SessionID,
+	)
+	return checkpointCommitted(err)
 }
 
 func (r *Runtime) reportDiagnostic(ctx context.Context, diagnostic RuntimeDiagnostic) {
@@ -767,6 +796,13 @@ func (r runtimeRestorer) RestoreSession(ctx context.Context, sessionValue Sessio
 			if _, dup := r.runtime.turnToSession[turn.ID]; dup {
 				return fmt.Errorf("recovery turn %q is duplicated", turn.ID)
 			}
+			if err := validateTurnAdmission(
+				turn.Owner,
+				turn.Scope,
+				turn.Policy,
+			); err != nil {
+				return fmt.Errorf("recovery turn %q: %w", turn.ID, err)
+			}
 
 			recoveryApplied := normalizeRecoveredTurn(turn, r.runtime.now())
 			for appIndex := range turn.Apps {
@@ -775,14 +811,23 @@ func (r runtimeRestorer) RestoreSession(ctx context.Context, sessionValue Sessio
 				}
 			}
 			if !turn.State.Terminal() {
-				if activeFound {
+				if normalizedTurnOwner(turn.Owner).Category == TurnOwnerCategoryNormal &&
+					activeFound {
 					return fmt.Errorf(
 						"recovery turn %q conflicts with another active turn in session %q",
 						turn.ID,
 						copyValue.ID,
 					)
 				}
-				activeFound = true
+				if normalizedTurnOwner(turn.Owner).Category == TurnOwnerCategoryNormal {
+					activeFound = true
+				} else if duplicate := activeExternalTurn(
+					&copyValue,
+					turn.Owner,
+					turn.Scope,
+				); duplicate != nil && duplicate.ID != turn.ID {
+					return fmt.Errorf("recovery turn %q duplicates an active external interaction scope", turn.ID)
+				}
 			}
 			r.runtime.turnToSession[turn.ID] = copyValue.ID
 			if recoveryApplied {
@@ -1110,6 +1155,7 @@ func (r *Runtime) resumeRecoveredModelLocked(
 		commandID,
 		"",
 		latest.Current.ID,
+		nil,
 		&operationDefaults,
 		nil,
 		false,

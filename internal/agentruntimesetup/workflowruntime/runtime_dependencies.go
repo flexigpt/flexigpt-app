@@ -11,7 +11,8 @@ import (
 // Workflow binder. Execution preparation is invoked by setup before Runtime
 // receives a ProgramSnapshot.
 //
-// This function does not install a Workflow preparation port in Runtime v3.
+// Base Turn admission and provider execution are supplied directly by
+// BaseSession, not by this Workflow binder.
 func ConfigureWorkflowSessionRuntime(
 	dependencies workflowsessionRuntime.RuntimeDependencies,
 	binder *Binder,

@@ -610,20 +610,6 @@ func namespaceWorkflowChannel(
 	return value, nil
 }
 
-func llmPortPlansForFrame(
-	frame ProgramFrame,
-) []PortPlan {
-	output := make([]PortPlan, 0, len(frame.Ports))
-	for _, plan := range frame.Ports {
-		if plan.Direction == WorkflowPortDirectionInput ||
-			(plan.Direction == WorkflowPortDirectionOutput &&
-				plan.Stream) {
-			output = append(output, plan)
-		}
-	}
-	return output
-}
-
 func (r *Runtime) stageWorkPortInputsLocked(
 	session *Session,
 	execution *Execution,
@@ -692,22 +678,6 @@ func validateFramePortOwnership(
 		}
 	}
 	return nil
-}
-
-func mergeWorkPortPlans(
-	work []PortPlan,
-	frame []PortPlan,
-) ([]PortPlan, error) {
-	output := clonePortPlans(work)
-	for _, plan := range frame {
-		for _, current := range output {
-			if current.Name == plan.Name {
-				return nil, errors.New("work and frame port plans have a duplicate name")
-			}
-		}
-		output = append(output, plan)
-	}
-	return output, validateUniquePortPlans(output)
 }
 
 func (r *Runtime) stageFramePortInputsLocked(
@@ -1162,37 +1132,6 @@ func (r *Runtime) appendWorkPortStream(
 	return nil
 }
 
-func (r *Runtime) deliverLLMStreamPortsLocked(
-	session *Session,
-	execution *Execution,
-	item *WorkItem,
-	value string,
-) error {
-	if session == nil || execution == nil || item == nil || value == "" {
-		return nil
-	}
-	streamValue := jsonutil.MustCanonicalValue(value)
-	for _, plan := range item.Ports {
-		// A streamed port carries incremental records only.
-		if plan.Direction != WorkflowPortDirectionOutput || !plan.Stream {
-			continue
-		}
-		attempt := activeAttempt(execution, item.ID)
-		sequence := nextPortStreamSequence(item, plan.Name, attemptID(attempt))
-		if err := r.appendPortMessageLocked(
-			session,
-			execution,
-			plan,
-			portStreamMessageID(item.ID, attemptID(attempt), plan.Name, sequence),
-			portStreamMessageKind,
-			streamValue,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func nextPortStreamSequence(
 	item *WorkItem,
 	name string,
@@ -1637,8 +1576,8 @@ func portOutputValue(item WorkItem) (jsonutil.CanonicalValue, error) {
 		len(item.Output.Tool.Structured) != 0 {
 		return item.Output.Tool.Structured.Clone(), nil
 	}
-	if item.Output.LLM != nil {
-		return canonicalWorkflowValue(item.Output.LLM)
+	if item.Output.BaseTurn != nil {
+		return canonicalWorkflowValue(item.Output.BaseTurn)
 	}
 	return nil, errors.New("port owner output has no semantic value")
 }

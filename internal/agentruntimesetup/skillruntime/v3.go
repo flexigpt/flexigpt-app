@@ -23,12 +23,7 @@ import (
 )
 
 const (
-	v3SkillToolLoadName          = "skills-load"
-	v3SkillToolUnloadName        = "skills-unload"
-	v3SkillToolReadResourceName  = "skills-readresource"
-	v3SkillToolRunScriptName     = "skills-runscript"
 	v3SkillBindingVersion        = "session-v3-skill/v1"
-	v3SkillPreparedChoicePrefix  = "prepared-choice:"
 	v3SkillFingerprintPrefix     = "skill:"
 	v3SkillReceiptSystem         = "skill"
 	v3SkillInvalidBindingCode    = "invalid_skill_binding"
@@ -80,41 +75,6 @@ func NewV3Executor(
 	}, nil
 }
 
-// Choices exposes Skill lifecycle Tools. When an existing runtime session has
-// active Skills, the full lifecycle set is visible; otherwise only loading is
-// available.
-func (e *V3Executor) Choices(
-	ctx context.Context,
-	request workflowsessionRuntime.WorkDispatchRequest,
-) ([]toolruntime.V3PreparedChoice, error) {
-	owner := v3SkillOwnerKey(request, nil)
-	defaults := request.Session.InvocationDefaults
-	if request.WorkItem.Input.LLM != nil &&
-		request.WorkItem.Input.LLM.InvocationDefaults != nil {
-		defaults = *request.WorkItem.Input.LLM.InvocationDefaults
-	}
-	active, err := e.EffectiveActiveSelectionsForFrame(
-		request.Execution,
-		owner.FrameID,
-		defaults.Skills,
-		defaults.ActiveSkills,
-	)
-	if err != nil {
-		return nil, err
-	}
-	hydrated, err := e.HydrateLLM(
-		ctx,
-		owner.ExecutionID,
-		owner.FrameID,
-		defaults.Skills,
-		active,
-	)
-	if err != nil {
-		return nil, err
-	}
-	return hydrated.Choices, nil
-}
-
 // Instruction resolves and renders an instruction-mode Skill through the
 // Skill domain. It does not create an Execution-owned Skill session.
 func (e *V3Executor) Instruction(
@@ -164,7 +124,7 @@ func (e *V3Executor) Bind(
 			"skill tool was requested without enabled skills",
 		)
 	}
-	owner := v3SkillOwnerKey(request, payload)
+	owner := v3SkillOwnerKey(request)
 	active, err := e.effectiveActiveSelections(
 		request.Execution,
 		owner.FrameID,
@@ -218,7 +178,7 @@ func (e *V3Executor) Execute(
 	if err != nil {
 		return workflowsessionRuntime.WorkExecutionResult{}, true, err
 	}
-	owner := v3SkillOwnerKey(request, payload)
+	owner := v3SkillOwnerKey(request)
 	activeSelections, err = e.effectiveActiveSelections(
 		request.Execution,
 		owner.FrameID,
@@ -620,75 +580,12 @@ func (e *V3Executor) executionSession(
 	return cloneV3SkillSession(value)
 }
 
-func v3SkillChoices(
-	includeAll bool,
-	includeRunScript bool,
-) ([]toolruntime.V3PreparedChoice, error) {
-	choices, err := buildSkillToolChoices(includeAll, includeRunScript)
-	if err != nil {
-		return nil, err
-	}
-	output := make([]toolruntime.V3PreparedChoice, 0, len(choices))
-	for _, choice := range choices {
-		call := workflowsessionRuntime.ToolCall{
-			ID:          v3SkillPreparedChoicePrefix + choice.ID,
-			Name:        choice.Name,
-			ChoiceID:    choice.ID,
-			Type:        choice.Type,
-			DisplayName: v3SkillToolDisplayName(choice.Name),
-			Description: choice.Description,
-			Source:      basesession.ToolCallSourceModel,
-			Automatic: choice.Name == v3SkillToolLoadName ||
-				choice.Name == v3SkillToolUnloadName ||
-				choice.Name == v3SkillToolReadResourceName,
-			Binding: workflowsessionRuntime.ToolBinding{
-				Kind: basesession.ToolBindingKindSkill,
-				Skill: &workflowsessionRuntime.SkillToolBinding{
-					Name: choice.Name,
-				},
-			},
-		}
-		output = append(output, toolruntime.V3PreparedChoice{
-			Choice: choice,
-			Call:   call,
-		})
-	}
-	return output, nil
-}
-
-func v3SkillToolDisplayName(name string) string {
-	switch name {
-	case v3SkillToolLoadName:
-		return "Load Skill"
-	case v3SkillToolUnloadName:
-		return "Unload Skill"
-	case v3SkillToolReadResourceName:
-		return "Read Skill resource"
-	case v3SkillToolRunScriptName:
-		return "Run Skill script"
-	default:
-		return "Skill Tool"
-	}
-}
-
 func v3SkillOwnerKey(
 	request workflowsessionRuntime.WorkDispatchRequest,
-	payload *workflowsessionRuntime.ToolWork,
 ) V3SkillSessionKey {
-	frameID := request.WorkItem.FrameID
-	if payload != nil && payload.Origin != nil &&
-		payload.Origin.OriginWorkItemID != "" {
-		for _, item := range request.Execution.WorkItems {
-			if item.ID != payload.Origin.OriginWorkItemID {
-				continue
-			}
-			frameID = item.FrameID
-			break
-		}
-	}
 	return V3SkillSessionKey{
 		ExecutionID: request.Execution.ID,
-		FrameID:     frameID,
+		FrameID:     request.WorkItem.FrameID,
 	}
 }
 
@@ -716,40 +613,14 @@ func v3SkillSelectionsForTool(
 	if payload == nil {
 		return nil, nil, errors.New("skill tool payload is unavailable")
 	}
-	if payload.Origin == nil {
-		if payload.Call.Source == basesession.ToolCallSourceModel {
-			return nil, nil, errors.New(
-				"generated skill tool has no immutable llm invocation origin",
-			)
-		}
-		return request.Session.InvocationDefaults.Skills,
-			request.Session.InvocationDefaults.ActiveSkills,
-			nil
+	switch payload.Call.Source {
+	case basesession.ToolCallSourceModel, basesession.ToolCallSourceApp:
+		return nil, nil, errors.New(
+			"model-originated and app skill tools are owned by BaseSession",
+		)
+	default:
 	}
-	originPlan, originErr := workflowsessionRuntime.LLMOriginPlan(
-		request.Session,
-		*payload.Origin,
-	)
-	if originErr != nil {
-		return nil, nil, originErr
-	}
-
-	skills = make(
-		[]basesession.ArtifactSelection,
-		0,
-		len(originPlan.Skills),
-	)
-	active = make(
-		[]basesession.ArtifactSelection,
-		0,
-		len(originPlan.Skills),
-	)
-	for _, value := range originPlan.Skills {
-		selection := value.Artifact.Selection()
-		skills = append(skills, selection)
-		if value.Active {
-			active = append(active, selection)
-		}
-	}
-	return skills, active, nil
+	return request.Session.InvocationDefaults.Skills,
+		request.Session.InvocationDefaults.ActiveSkills,
+		nil
 }

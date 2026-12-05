@@ -16,7 +16,6 @@ type WorkItemRetrySnapshot struct {
 	Binding      *SemanticBinding   `json:"binding,omitempty"`
 	Output       *WorkItemOutput    `json:"output,omitempty"`
 	Error        *SanitizedError    `json:"error,omitempty"`
-	LLMStream    *LLMStreamState    `json:"llmStream,omitempty"`
 	PortStreams  []PortStream       `json:"portStreams,omitempty"`
 	RetryState   *RetryState        `json:"retryState,omitempty"`
 	WaitID       basesession.WaitID `json:"waitID,omitempty"`
@@ -35,7 +34,6 @@ func recordWorkRetrySnapshot(item *WorkItem, now time.Time) {
 		Binding:      item.Binding,
 		Output:       item.Output,
 		Error:        item.Error,
-		LLMStream:    item.LLMStream,
 		PortStreams:  item.PortStreams,
 		RetryState:   item.RetryState,
 		WaitID:       item.WaitID,
@@ -71,29 +69,6 @@ func toolRetryEligibility(item WorkItem) basesession.ToolRetryEligibility {
 		Consumed:        item.ConsumedByWorkItemID != "",
 		HasOutput:       hasOutput,
 		OutputSucceeded: hasOutput && item.Output.Tool.Kind == basesession.ToolOutputKindSuccess,
-	}
-}
-
-func (r *Runtime) retireToolRetryRecoveryWaitsLocked(
-	execution *Execution,
-	workItemID WorkItemID,
-) {
-	if execution == nil {
-		return
-	}
-	for index := range execution.Waits {
-		wait := &execution.Waits[index]
-		if wait.Request.Kind != WaitKindRecovery ||
-			wait.Status != WaitStatusPending ||
-			(wait.WorkItemID != workItemID &&
-				wait.WorkItemID != recoveryReviewWorkItemID) {
-			continue
-		}
-		wait.Status = WaitStatusResolved
-		wait.Resolution = WaitResolutionContinue
-		wait.UpdatedAt = r.now()
-		r.cancelWaitDeadlineLocked(wait.ID)
-		delete(r.privateWaits, wait.ID)
 	}
 }
 

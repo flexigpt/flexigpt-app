@@ -25,6 +25,7 @@ type RuntimeDependencies struct {
 	Checkpoints  CheckpointSink
 	Recovery     RecoverySource
 	Events       EventPublisher
+	BaseTurns    BaseTurnService
 	Interpreters []ProgramInterpreter
 	Now          func() time.Time
 	NewID        func() string
@@ -45,6 +46,12 @@ type Runtime struct {
 	closedFrameBindings     map[string]struct{}
 	closedExecutionBindings map[ExecutionID]struct{}
 	resourceWaitSequence    uint64
+
+	baseTurns               BaseTurnService
+	baseTurnUnsubscribe     func()
+	baseTurnEventsDone      chan struct{}
+	baseTurnGeneration      uint64
+	pendingBaseTurnControls []baseTurnControl
 
 	lifecycleCtx    context.Context
 	lifecycleCancel context.CancelFunc
@@ -98,6 +105,12 @@ func NewRuntime(dependencies RuntimeDependencies) (*Runtime, error) {
 		}
 		r.interpreters[key] = interpreter
 	}
+	if dependencies.BaseTurns != nil {
+		if err := r.BindBaseTurns(dependencies.BaseTurns); err != nil {
+			r.Close()
+			return nil, err
+		}
+	}
 	return r, nil
 }
 
@@ -115,6 +128,8 @@ func (r *Runtime) Restore(ctx context.Context) error {
 		r.mu.Unlock()
 		return err
 	}
+	r.reconcileReferencedBaseTurns(ctx, "")
+
 	r.resumeRestoredWork(ctx)
 
 	// Restore is the one explicit readiness wave that is outside
@@ -134,6 +149,7 @@ func (r *Runtime) Restore(ctx context.Context) error {
 	for id, values := range ready {
 		r.launchReadyWork(context.WithoutCancel(ctx), id, values)
 	}
+
 	return nil
 }
 
@@ -149,6 +165,10 @@ func (r *Runtime) Close() {
 	r.closed = true
 
 	lifecycleCancel := r.lifecycleCancel
+	baseTurnUnsubscribe := r.baseTurnUnsubscribe
+	baseTurnEventsDone := r.baseTurnEventsDone
+	r.baseTurnUnsubscribe = nil
+	r.baseTurnEventsDone = nil
 	r.lifecycleCancel = nil
 
 	for _, cancel := range r.cancels {
@@ -184,6 +204,12 @@ func (r *Runtime) Close() {
 	r.asyncMu.Unlock()
 	if lifecycleCancel != nil {
 		lifecycleCancel()
+	}
+	if baseTurnUnsubscribe != nil {
+		baseTurnUnsubscribe()
+	}
+	if baseTurnEventsDone != nil {
+		<-baseTurnEventsDone
 	}
 	for _, cancel := range dueCancels {
 		cancel()
@@ -697,13 +723,10 @@ func (r *Runtime) ContinueExecution(ctx context.Context, command ContinueExecuti
 		command,
 		func(session *Session, execution *Execution) (*CommandReceipt, error) {
 			execution.Controls.ContinueRequested = true
-			if err := requestWorkflowAgentContinuationLocked(
-				session,
+			r.queueBaseTurnContinuationsLocked(
 				execution,
-				r,
-			); err != nil {
-				return nil, err
-			}
+				command.Meta.ID,
+			)
 			execution.Controls.ContinueRequested = false
 			r.touchExecutionLocked(session, execution)
 			return &CommandReceipt{
@@ -1324,16 +1347,13 @@ func (r *Runtime) advanceFrameLocked(
 		if item.ID == "" {
 			item.ID = WorkItemID(r.newID())
 		}
-		item.Ports = bindWorkPortPlans(intent.Ports, frame.ID)
-		if item.Type == WorkItemTypeLLM {
-			item.Ports, err = mergeWorkPortPlans(
-				item.Ports,
-				llmPortPlansForFrame(*frame),
-			)
-			if err != nil {
+		if item.Type == WorkItemTypeBaseTurn {
+			if err := r.initializeBaseTurnWorkLocked(execution, &item); err != nil {
 				return err
 			}
 		}
+
+		item.Ports = bindWorkPortPlans(intent.Ports, frame.ID)
 		item.EffectPlan = cloneEffectPlan(intent.EffectPlan)
 		if mutableWorkItem(execution, item.ID) != nil {
 			return fmt.Errorf(
@@ -1354,39 +1374,17 @@ func (r *Runtime) advanceFrameLocked(
 			return errors.New("parent program frame disappeared while adding work")
 		}
 		frame.WorkItemIDs = append(frame.WorkItemIDs, item.ID)
-		if frame.Program.InterpreterID == BuiltinAgentLoopInterpreterID {
-			if item.Type == WorkItemTypeTool {
-				var as agentLoopProgramState
-				if jsonutil.DecodeCanonicalInto(frame.State.Data, &as) == nil {
-					as.PendingToolIDs = append(as.PendingToolIDs, item.ID)
-					frame.State = encodeAgentLoopState(as)
-				}
-			}
-			if item.Type == WorkItemTypeLLM {
-				var as agentLoopProgramState
-				if jsonutil.DecodeCanonicalInto(frame.State.Data, &as) == nil {
-					as.LastLLMWorkItemID = item.ID
-					frame.State = encodeAgentLoopState(as)
-				}
-			}
-		}
-		if item.Type == WorkItemTypeLLM && frame.Program.InterpreterID == BuiltinSingleModelInterpreterID {
-			var ss singleModelProgramState
-			if jsonutil.DecodeCanonicalInto(frame.State.Data, &ss) == nil {
-				ss.WorkItemID = item.ID
-				frame.State = encodeSingleModelState(ss)
-			}
-		}
-		if item.Type == WorkItemTypeLLM && item.Input.LLM != nil {
-			for _, consumedID := range item.Input.LLM.ContinuationWorkItemIDs {
-				consumed := mutableWorkItem(execution, consumedID)
-				if consumed == nil ||
-					consumed.Type != WorkItemTypeTool ||
-					consumed.ConsumedByWorkItemID != "" {
-					continue
-				}
-				consumed.ConsumedByWorkItemID = item.ID
-				consumed.UpdatedAt = now
+		if item.Type == WorkItemTypeBaseTurn &&
+			item.Input.BaseTurn != nil &&
+			item.Input.BaseTurn.Handoff != nil {
+			if err := r.applyBaseTurnHandoffLocked(
+				session,
+				execution,
+				frame,
+				item,
+				*item.Input.BaseTurn.Handoff,
+			); err != nil {
+				return err
 			}
 		}
 	}
@@ -1552,6 +1550,26 @@ func (r *Runtime) dispatchOne(
 	executionID ExecutionID,
 	itemID WorkItemID,
 ) {
+	r.mu.RLock()
+	session, execution, err := r.executionLocked(sessionID, executionID)
+	baseTurn := err == nil &&
+		execution != nil &&
+		mutableWorkItem(execution, itemID) != nil &&
+		mutableWorkItem(execution, itemID).Type == WorkItemTypeBaseTurn
+	r.mu.RUnlock()
+	if session != nil && baseTurn {
+		r.dispatchBaseTurn(ctx, sessionID, executionID, itemID)
+		return
+	}
+	r.dispatchBoundWork(ctx, sessionID, executionID, itemID)
+}
+
+func (r *Runtime) dispatchBoundWork(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	executionID ExecutionID,
+	itemID WorkItemID,
+) {
 	r.mu.Lock()
 	if r.closed {
 		r.mu.Unlock()
@@ -1566,8 +1584,6 @@ func (r *Runtime) dispatchOne(
 	if item == nil || item.State != WorkItemStateReady ||
 		!r.dispatchAllowedForWorkLocked(*execution, *item) ||
 		(!item.Automatic && !item.Requested) ||
-		(item.Type == WorkItemTypeTool &&
-			!workflowAgentToolDispatchAllowed(*execution, *item)) ||
 		unresolvedDependencies(*execution, *item) {
 		r.mu.Unlock()
 		return
@@ -2280,30 +2296,7 @@ func (r *Runtime) executeOne(
 			)
 		},
 	}
-	if item.Type == WorkItemTypeLLM {
-		request.Stream = basesession.ModelStream{
-			OnText: func(value string) error {
-				return r.appendLLMStream(
-					ctx,
-					sessionID,
-					executionID,
-					itemID,
-					value,
-					false,
-				)
-			},
-			OnThinking: func(value string) error {
-				return r.appendLLMStream(
-					ctx,
-					sessionID,
-					executionID,
-					itemID,
-					value,
-					true,
-				)
-			},
-		}
-	}
+
 	r.mu.Unlock()
 	result, err := r.deps.Binder.ExecuteWork(executionCtx, request, bound)
 	cancel()
@@ -2351,14 +2344,7 @@ func (r *Runtime) finishWorkLocked(
 ) {
 	executionID := execution.ID
 	workItemID := item.ID
-	result = mergeLLMStreamResult(*item, att, result)
 	result = normalizeWorkResult(*item, result)
-	preserveUsableWorkflowAgentLLMError := workflowAgentLLMOutputUsable(
-		session,
-		*execution,
-		*item,
-		result,
-	)
 
 	now := r.now()
 	item.Output = result.Output
@@ -2366,25 +2352,6 @@ func (r *Runtime) finishWorkLocked(
 	item.CompletedAt = &now
 	item.UpdatedAt = now
 
-	if item.Type == WorkItemTypeLLM {
-		if err := r.consumeLLMUsageLocked(
-			execution,
-			item,
-			item.Output,
-		); err != nil {
-			if failure, found := budgetFailure(err); found {
-				result.Error = failure
-			} else {
-				result.Error = &SanitizedError{
-					Code:     "model_usage_invalid",
-					Category: ErrorCategoryValidation,
-					Message:  err.Error(),
-				}
-			}
-			item.Error = result.Error
-			preserveUsableWorkflowAgentLLMError = false
-		}
-	}
 	if result.Error == nil &&
 		result.Confirmed &&
 		item.Output != nil {
@@ -2469,7 +2436,7 @@ func (r *Runtime) finishWorkLocked(
 	}
 	switch {
 	case result.Confirmed &&
-		(result.Error == nil || preserveUsableWorkflowAgentLLMError):
+		result.Error == nil:
 		if workflowMutatingToolObservationIsUncertain(
 			session,
 			*execution,
@@ -2596,19 +2563,6 @@ func (r *Runtime) finishWorkLocked(
 			},
 		)
 	}
-	if item.Type == WorkItemTypeLLM &&
-		item.State != WorkItemStateCompleted {
-		frame := mutableFrame(execution, item.FrameID)
-		if frame != nil && frame.Status.Terminal() {
-			r.appendInterruptedAssistantActivityLocked(
-				session,
-				execution,
-				*item,
-				attempt,
-				now,
-			)
-		}
-	}
 	if item.State == WorkItemStateUncertain {
 		if !execution.Controls.CancellationRequested {
 			if err := r.recordUncertainWorkflowStepOutcomeLocked(
@@ -2679,7 +2633,7 @@ func workflowMutatingToolObservationIsUncertain(
 		*result.EffectState != EffectStateUncertain {
 		return false
 	}
-	return !workflowAgentToolObservation(session, execution, item)
+	return false
 }
 
 func (r *Runtime) resumeSagaCompensationFramesLocked(
@@ -2946,10 +2900,6 @@ func (r *Runtime) readyWorkLocked(execution Execution) []WorkItemID {
 		if item.State == WorkItemStateReady && (item.Automatic || item.Requested) &&
 			!unresolvedDependencies(execution, item) &&
 			r.dispatchAllowedForWorkLocked(execution, item) {
-			if item.Type == WorkItemTypeTool &&
-				!workflowAgentToolDispatchAllowed(execution, item) {
-				continue
-			}
 			values = append(values, item.ID)
 		}
 	}
@@ -3250,6 +3200,7 @@ func (r *Runtime) persistLocked(ctx context.Context, reason CheckpointReason, se
 	// and port paths pass through persistLocked. This is the only normal
 	// post-checkpoint ready-work launch boundary.
 	r.scheduleCommittedFrameClosuresLocked(session)
+	r.flushBaseTurnControlsLocked(ctx)
 	if !r.closed && !r.restoring {
 		r.launchReadyWork(
 			context.WithoutCancel(ctx),
@@ -3381,7 +3332,7 @@ func workflowSessionRevision(session *Session) basesession.Revision {
 	if session == nil {
 		return 0
 	}
-	return max(session.Revision, session.WorkflowRevision)
+	return session.WorkflowRevision
 }
 
 func expectedExecutionRevision(session *Session, execution *Execution, meta CommandMeta) string {
@@ -3616,7 +3567,6 @@ func (r *Runtime) recoverLocked(
 
 		for itemIndex := range execution.WorkItems {
 			item := &execution.WorkItems[itemIndex]
-			retainedBinding := retainedLLMDispatchBinding(*item)
 			switch item.State {
 			case WorkItemStateBinding:
 				item.State = WorkItemStateReady
@@ -3625,7 +3575,6 @@ func (r *Runtime) recoverLocked(
 				if item.Cleanup {
 					item.Requested = true
 				}
-				item.Binding = retainedBinding
 				changed = true
 			case WorkItemStateDispatched:
 				item.State = WorkItemStateUncertain
@@ -3648,12 +3597,6 @@ func (r *Runtime) recoverLocked(
 						attempt.FinishedAt = &now
 					}
 				}
-				r.appendRecoveredInterruptedAssistantActivitiesLocked(
-					session,
-					execution,
-					*item,
-					now,
-				)
 
 				if r.prepareRetryLocked(
 					execution,
@@ -3661,7 +3604,6 @@ func (r *Runtime) recoverLocked(
 					mutableLatestAttemptForWorkItem(execution, item.ID),
 					now,
 				) {
-					item.Binding = retainedBinding
 				} else if r.reconciliationRequiredLocked(execution, item) {
 					item.State = WorkItemStateReconciling
 					item.CompletedAt = nil
@@ -3801,47 +3743,6 @@ func (r *Runtime) recoverLocked(
 		r.touchSessionLocked(session)
 	}
 	return changed, nil
-}
-
-func (r *Runtime) appendRecoveredInterruptedAssistantActivitiesLocked(
-	session *Session,
-	execution *Execution,
-	item WorkItem,
-	now time.Time,
-) {
-	if r == nil ||
-		session == nil ||
-		execution == nil ||
-		item.Type != WorkItemTypeLLM ||
-		item.LLMStream == nil {
-		return
-	}
-
-	attempt := latestAttemptForWorkItem(*execution, item.ID)
-	for _, activity := range interruptedAssistantActivitiesForAttempt(
-		item,
-		attempt,
-	) {
-		activity.ID = ActivityID(r.newID())
-		activity.CreatedAt = now
-		activity.ExecutionID = execution.ID
-		activity.FrameID = item.FrameID
-		session.Timeline = append(session.Timeline, activity)
-	}
-}
-
-// retainedLLMDispatchBinding preserves durable semantic LLM facts while
-// recovery discards private setup resources. Other work types rebind through
-// their owning domains and do not retain a provider dispatch plan.
-func retainedLLMDispatchBinding(item WorkItem) *SemanticBinding {
-	if item.Type != WorkItemTypeLLM ||
-		item.Binding == nil ||
-		item.Binding.Plan == nil {
-		return nil
-	}
-
-	value := jsonutil.CloneJSONInValue(*item.Binding)
-	return &value
 }
 
 func (r *Runtime) settleRecoveredReviewWorkLocked(

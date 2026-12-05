@@ -78,12 +78,11 @@ func (b *baseWorkflowSessionBridge) EnsureBaseSession(
 		return nil
 	}
 
-	// The BaseSession command that made this Session reachable already
-	// checkpointed it. Rewriting it here would create a duplicate BaseSession
-	// mutation and can reorder Workflow command admission.
+	// BaseSession owns the snapshot boundary. WorkflowSession composes a
+	// runtime view without rewriting Base facts.
 	return workflow.SynchronizeBaseSession(
 		ctx,
-		basesession.CloneSession(session),
+		session,
 	)
 }
 

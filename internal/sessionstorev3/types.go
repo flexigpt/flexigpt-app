@@ -59,9 +59,11 @@ type BaseListTurnsRequest struct {
 type SessionListItem struct {
 	ID                 basesession.SessionID                `json:"id"`
 	Revision           basesession.Revision                 `json:"revision"`
+	WorkflowRevision   basesession.Revision                 `json:"workflowRevision,omitempty"`
 	Title              string                               `json:"title,omitempty"`
 	CreatedAt          time.Time                            `json:"createdAt"`
 	UpdatedAt          time.Time                            `json:"updatedAt"`
+	WorkflowUpdatedAt  time.Time                            `json:"workflowUpdatedAt"`
 	ExecutionCount     int                                  `json:"executionCount"`
 	ActiveExecutionIDs []workflowsessionRuntime.ExecutionID `json:"activeExecutionIDs,omitempty"`
 	TurnCount          int                                  `json:"turnCount,omitempty"`

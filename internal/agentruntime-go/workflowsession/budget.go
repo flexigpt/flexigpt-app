@@ -261,8 +261,7 @@ func (r *Runtime) reserveCallAttemptLocked(
 
 func workConsumesCallAttempt(kind WorkItemType) bool {
 	switch kind {
-	case WorkItemTypeLLM,
-		WorkItemTypeTool,
+	case WorkItemTypeTool,
 		WorkItemTypeService,
 		WorkItemTypeActivity,
 		WorkItemTypeChildCall,
@@ -467,64 +466,6 @@ func activityBudgetBytes(activity Activity) (int, error) {
 		return 0, err
 	}
 	return len(raw), nil
-}
-
-func (r *Runtime) consumeLLMUsageLocked(
-	execution *Execution,
-	item *WorkItem,
-	output *WorkItemOutput,
-) error {
-	if execution == nil || item == nil {
-		return errors.New("execution budget owner is unavailable")
-	}
-
-	requiresUsage := execution.Budget.ModelTokens > 0 ||
-		(item.Budget != nil && item.Budget.ModelTokens > 0)
-	if output == nil || output.LLM == nil || output.LLM.Usage == nil {
-		if !requiresUsage {
-			return nil
-		}
-		return &SanitizedError{
-			Code:     budgetUsageUnavailableErrorCode,
-			Category: ErrorCategoryLimit,
-			Message:  "model token budgeting requires provider usage",
-		}
-	}
-
-	raw, err := jsonutil.EncodeCanonical(output.LLM.Usage)
-	if err != nil {
-		return err
-	}
-	var usage struct {
-		InputTokens      int `json:"inputTokens"`
-		OutputTokens     int `json:"outputTokens"`
-		PromptTokens     int `json:"promptTokens"`
-		CompletionTokens int `json:"completionTokens"`
-		TotalTokens      int `json:"totalTokens"`
-	}
-	if err := jsonutil.DecodeCanonicalInto(raw, &usage); err != nil {
-		return err
-	}
-	tokens := usage.TotalTokens
-	if tokens == 0 {
-		tokens = usage.InputTokens + usage.OutputTokens
-	}
-	if tokens == 0 {
-		tokens = usage.PromptTokens + usage.CompletionTokens
-	}
-	if tokens < 0 {
-		return errors.New("provider usage has a negative token count")
-	}
-	return r.reserveScopedBudgetLocked(
-		execution,
-		item,
-		item.FrameID,
-		budgetMetricRequest{
-			Metric:    budgetMetricModelTokens,
-			Increment: tokens,
-			Label:     budgetLabelModelTokens,
-		},
-	)
 }
 
 func budgetFailure(

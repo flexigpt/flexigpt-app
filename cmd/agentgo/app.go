@@ -783,6 +783,7 @@ func (a *App) initManagers() {
 			Events:           a.workflowSessionAPI,
 			Workflow:         workflowAdmission,
 			WorkflowBindings: workflowBindings,
+			BaseTurns:        a.sessionRuntimeAPI.baseSessionRuntime(),
 		},
 	); err != nil {
 		closeErr := sessionStore.Close()
@@ -818,13 +819,11 @@ func (a *App) closeManagers() {
 	if a.cancel != nil {
 		a.cancel()
 	}
-	// Perform any teardown here.
-	// Stop background goroutines + flushes for stores that need it.
-	if a.sessionRuntimeAPI != nil {
-		a.sessionRuntimeAPI.close()
-	}
 	if a.workflowSessionAPI != nil {
 		a.workflowSessionAPI.close()
+	}
+	if a.sessionRuntimeAPI != nil {
+		a.sessionRuntimeAPI.close()
 	}
 	if a.sessionStoreAPI != nil {
 		a.sessionStoreAPI.close()

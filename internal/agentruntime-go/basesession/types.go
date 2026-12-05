@@ -26,6 +26,38 @@ type (
 	Revision         uint64
 )
 
+type TurnOwnerCategory string
+
+const (
+	TurnOwnerCategoryNormal   TurnOwnerCategory = "normal"
+	TurnOwnerCategoryExternal TurnOwnerCategory = "external"
+)
+
+// TurnOwner identifies the durable owner of a coherent interaction. BaseSession
+// accepts external owner categories without importing WorkflowSession types.
+type TurnOwner struct {
+	Category TurnOwnerCategory `json:"category,omitempty"`
+	ID       string            `json:"id,omitempty"`
+}
+
+// InteractionScope selects the transcript boundary of a Turn. Normal Turns
+// use the Session conversation. Isolated Turns retain their own transcript.
+type InteractionScope struct {
+	ID       string `json:"id,omitempty"`
+	Isolated bool   `json:"isolated,omitempty"`
+}
+
+type TurnExecutionMode string
+
+const (
+	TurnExecutionModeAgent       TurnExecutionMode = "agent"
+	TurnExecutionModeSingleModel TurnExecutionMode = "singleModel"
+)
+
+type TurnExecutionPolicy struct {
+	Mode TurnExecutionMode `json:"mode,omitempty"`
+}
+
 func (id SessionID) String() string        { return string(id) }
 func (id TurnID) String() string           { return string(id) }
 func (id MessageID) String() string        { return string(id) }
@@ -285,6 +317,11 @@ type UserInput struct {
 	Metadata             jsonutil.CanonicalValue                 `json:"metadata,omitempty"`
 }
 
+type ExternalTurnInput struct {
+	History []ConversationMessage `json:"history,omitempty"`
+	Current ConversationMessage   `json:"current"`
+}
+
 type Continuation struct {
 	Revision             Revision                                `json:"revision"`
 	ConsumedRevision     Revision                                `json:"consumedRevision,omitempty"`
@@ -497,30 +534,34 @@ type ModelOperation struct {
 }
 
 type Turn struct {
-	ID                     TurnID               `json:"id"`
-	SessionID              SessionID            `json:"sessionID"`
-	ParentTurnID           TurnID               `json:"parentTurnID,omitempty"`
-	RootTurnID             TurnID               `json:"rootTurnID,omitempty"`
-	Revision               Revision             `json:"revision"`
-	State                  TurnState            `json:"state"`
-	CreatedAt              time.Time            `json:"createdAt"`
-	UpdatedAt              time.Time            `json:"updatedAt"`
-	Driver                 DriverState          `json:"driver"`
-	Defaults               SessionConfiguration `json:"defaults"`
-	SkillState             SkillSessionState    `json:"skillState"`
-	Controls               AutomationControls   `json:"controls"`
-	Limits                 TurnLimits           `json:"limits"`
-	Usage                  TurnUsage            `json:"usage"`
-	Continuation           Continuation         `json:"continuation"`
-	ModelOperations        []ModelOperation     `json:"modelOperations,omitempty"`
-	ToolCalls              []ToolCall           `json:"toolCalls,omitempty"`
-	Waits                  []Wait               `json:"waits,omitempty"`
-	Apps                   []AppInstance        `json:"apps,omitempty"`
-	RequestedToolCallIDs   []ToolCallID         `json:"requestedToolCallIDs,omitempty"`
-	ContinuationRequested  bool                 `json:"continuationRequested,omitempty"`
-	ActiveModelOperationID ModelOperationID     `json:"activeModelOperationID,omitempty"`
-	Outcome                *TurnOutcome         `json:"outcome,omitempty"`
-	EventSequence          uint64               `json:"eventSequence"`
+	ID                     TurnID                `json:"id"`
+	SessionID              SessionID             `json:"sessionID"`
+	ParentTurnID           TurnID                `json:"parentTurnID"`
+	RootTurnID             TurnID                `json:"rootTurnID"`
+	Owner                  TurnOwner             `json:"owner"`
+	Scope                  InteractionScope      `json:"scope"`
+	Policy                 TurnExecutionPolicy   `json:"policy"`
+	Transcript             []ConversationMessage `json:"transcript"`
+	Revision               Revision              `json:"revision"`
+	State                  TurnState             `json:"state"`
+	CreatedAt              time.Time             `json:"createdAt"`
+	UpdatedAt              time.Time             `json:"updatedAt"`
+	Driver                 DriverState           `json:"driver"`
+	Defaults               SessionConfiguration  `json:"defaults"`
+	SkillState             SkillSessionState     `json:"skillState"`
+	Controls               AutomationControls    `json:"controls"`
+	Limits                 TurnLimits            `json:"limits"`
+	Usage                  TurnUsage             `json:"usage"`
+	Continuation           Continuation          `json:"continuation"`
+	ModelOperations        []ModelOperation      `json:"modelOperations,omitempty"`
+	ToolCalls              []ToolCall            `json:"toolCalls,omitempty"`
+	Waits                  []Wait                `json:"waits,omitempty"`
+	Apps                   []AppInstance         `json:"apps,omitempty"`
+	RequestedToolCallIDs   []ToolCallID          `json:"requestedToolCallIDs,omitempty"`
+	ContinuationRequested  bool                  `json:"continuationRequested,omitempty"`
+	ActiveModelOperationID ModelOperationID      `json:"activeModelOperationID,omitempty"`
+	Outcome                *TurnOutcome          `json:"outcome,omitempty"`
+	EventSequence          uint64                `json:"eventSequence"`
 }
 
 // Session is the canonical durable normal-session aggregate.
@@ -648,6 +689,18 @@ type StartTurnCommand struct {
 	Input     UserInput             `json:"input"`
 	Defaults  *SessionConfiguration `json:"defaults,omitempty"`
 	Limits    *TurnLimits           `json:"limits,omitempty"`
+}
+
+type StartExternalTurnCommand struct {
+	Meta      CommandMeta          `json:"meta"`
+	SessionID SessionID            `json:"sessionID"`
+	TurnID    TurnID               `json:"turnID"`
+	Owner     TurnOwner            `json:"owner"`
+	Scope     InteractionScope     `json:"scope"`
+	Policy    TurnExecutionPolicy  `json:"policy"`
+	Input     ExternalTurnInput    `json:"input"`
+	Defaults  SessionConfiguration `json:"defaults"`
+	Limits    *TurnLimits          `json:"limits,omitempty"`
 }
 
 type UpdateContinuationInputCommand struct {

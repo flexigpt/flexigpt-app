@@ -503,10 +503,13 @@ func (r *Runtime) finishModelExecution(
 	operation.StreamedText = result.Text
 	operation.StreamedThinking = result.Thinking
 
-	currentIndex := conversationMessageIndex(sessionValue.Conversation.Messages, operation.Current.ID)
-	if currentIndex >= 0 {
+	if current := mutableTurnConversationMessage(
+		sessionValue,
+		turn,
+		operation.Current.ID,
+	); current != nil {
 		if len(result.HydratedCurrentContext) != 0 {
-			sessionValue.Conversation.Messages[currentIndex].InjectedContext = append(
+			current.InjectedContext = append(
 				[]string(nil),
 				result.HydratedCurrentContext...,
 			)
@@ -516,18 +519,14 @@ func (r *Runtime) finishModelExecution(
 			)
 		}
 		if len(result.HydratedCurrentInputs) != 0 {
-			sessionValue.Conversation.Messages[currentIndex].ProtocolInputs = jsonutil.CloneJSONInValue(
-				result.HydratedCurrentInputs,
-			)
-			sessionValue.Conversation.Messages[currentIndex].AttachmentsHydrated =
-				sessionValue.Conversation.Messages[currentIndex].AttachmentsHydrated ||
-					result.AttachmentsHydrated
+			current.ProtocolInputs = jsonutil.CloneJSONInValue(result.HydratedCurrentInputs)
+			current.AttachmentsHydrated = current.AttachmentsHydrated || result.AttachmentsHydrated
 		}
 		if len(result.RuntimeMetadata) != 0 {
-			sessionValue.Conversation.Messages[currentIndex].RuntimeMetadata = result.RuntimeMetadata.Clone()
+			current.RuntimeMetadata = result.RuntimeMetadata.Clone()
 		}
 		if len(result.Metadata) != 0 {
-			sessionValue.Conversation.Messages[currentIndex].Metadata = result.Metadata.Clone()
+			current.Metadata = result.Metadata.Clone()
 		}
 	}
 
@@ -549,8 +548,9 @@ func (r *Runtime) finishModelExecution(
 			}
 		}
 
-		sessionValue.Conversation.Messages = append(
-			sessionValue.Conversation.Messages,
+		appendTurnConversationMessage(
+			sessionValue,
+			turn,
 			ConversationMessage{
 				ID:               MessageID(r.newID()),
 				CreatedAt:        r.now(),
@@ -1824,15 +1824,6 @@ func findToolAttempt(call *ToolCall, id ToolAttemptID) *ToolAttempt {
 		}
 	}
 	return nil
-}
-
-func conversationMessageIndex(messages []ConversationMessage, id MessageID) int {
-	for index := range messages {
-		if messages[index].ID == id {
-			return index
-		}
-	}
-	return -1
 }
 
 func cloneOperationError(value *OperationError) *OperationError {

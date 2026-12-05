@@ -22,6 +22,7 @@ type workflowLLMInvocation struct {
 	Defaults           basesession.InvocationDefaults
 	InputActivityID    ActivityID
 	HistoryActivityIDs []ActivityID
+	Context            []string
 	PreparedInvocation *PreparedContributionPlan
 }
 
@@ -267,6 +268,8 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 	}
 	template = captured
 
+	context := make([]string, 0)
+
 	defaults := basesession.InvocationDefaults{}
 	if template.Defaults != nil {
 		overrides := jsonutil.CloneJSONInValue(*template.Defaults)
@@ -307,6 +310,7 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 		if err := prepared.Validate(); err != nil {
 			return workflowLLMInvocation{}, err
 		}
+
 		if prepared.Model != nil {
 			selection := prepared.Model.Selection()
 			defaults.Model = &selection
@@ -337,6 +341,30 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 		} else {
 			defaults.ToolSelections = nil
 		}
+		for _, text := range prepared.Texts {
+			if !text.Included ||
+				text.Insert != TextDispatchInsertInstructions {
+				continue
+			}
+			defaults.SystemInstructions = append(defaults.SystemInstructions,
+				basesession.Instruction{
+					ID:      "workflow-prepared-text:" + text.Artifact.ArtifactID,
+					Label:   text.Label,
+					Content: text.Content,
+					Owner:   text.Owner,
+				},
+			)
+		}
+		if prepared.WorkspacePrompt != nil &&
+			prepared.WorkspacePrompt.Instructions != "" {
+			defaults.SystemInstructions = append(defaults.SystemInstructions,
+				basesession.Instruction{
+					ID:      "workflow-workspace:" + prepared.Workspace.ArtifactID,
+					Content: prepared.WorkspacePrompt.Instructions,
+					Owner:   basesession.ConfigurationOwnerWorkspace,
+				},
+			)
+		}
 	} else if target.Artifact == nil {
 		return workflowLLMInvocation{}, errors.New(
 			"workflow model or agent target has no source-backed artifact pin",
@@ -344,13 +372,31 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 	}
 
 	if prepared == nil && target.Artifact != nil {
-		selected := target.Artifact.Selection()
-		selection := &selected
+		selection := target.Artifact.Selection()
 		switch target.Kind {
 		case WorkflowTargetModel:
-			defaults.Model = selection
+			defaults.Model = &selection
 		case WorkflowTargetAgent:
-			defaults.Agent = selection
+			defaults.Agent = &selection
+		default:
+			return workflowLLMInvocation{}, errors.New(
+				"workflow target is not model or agent",
+			)
+		}
+	}
+	if prepared != nil {
+		for _, value := range prepared.WorkspaceContext {
+			if value != "" {
+				context = append(context, value)
+			}
+		}
+
+		selected := target.Artifact.Selection()
+		switch target.Kind {
+		case WorkflowTargetModel:
+			defaults.Model = &selected
+		case WorkflowTargetAgent:
+			defaults.Agent = &selected
 		default:
 			return workflowLLMInvocation{}, errors.New(
 				"workflow target is not model or agent",
@@ -402,6 +448,7 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 		Defaults:           defaults,
 		InputActivityID:    activityIDs[len(activityIDs)-1],
 		HistoryActivityIDs: append([]ActivityID(nil), activityIDs[:len(activityIDs)-1]...),
+		Context:            context,
 		PreparedInvocation: prepared,
 	}, nil
 }
@@ -419,79 +466,9 @@ func workflowInvocationOverridesTarget(
 		slices.Contains(value.Clear, basesession.InvocationDefaultFieldAgent)
 }
 
-func configuredProviderManagedToolChoice(
-	value ProviderManagedToolChoice,
-	defaults basesession.InvocationDefaults,
-) (ProviderManagedToolChoice, error) {
-	for _, selection := range basesession.EffectiveInvocationToolSelections(defaults) {
-		if selection.Artifact.RootID != value.Artifact.RootID ||
-			selection.Artifact.ArtifactID != value.Artifact.ArtifactID {
-			continue
-		}
-		value.Configuration = selection.UserArguments.Clone()
-		break
-	}
-	if err := value.Validate(); err != nil {
-		return ProviderManagedToolChoice{}, err
-	}
-	return value, nil
-}
-
-func withoutProviderManagedToolSelection(
-	input basesession.InvocationDefaults,
-	target basesession.ArtifactPin,
-) basesession.InvocationDefaults {
-	output := jsonutil.CloneJSONInValue(input)
-
-	output.ToolSelections = output.ToolSelections[:0]
-	for _, selection := range input.ToolSelections {
-		if selection.Artifact.RootID == target.RootID &&
-			selection.Artifact.ArtifactID == target.ArtifactID {
-			continue
-		}
-		output.ToolSelections = append(
-			output.ToolSelections,
-			basesession.CloneInvocationToolSelection(selection),
-		)
-	}
-	if len(output.ToolSelections) == 0 {
-		output.ToolSelections = nil
-	}
-	return output
-}
-
-func withoutProviderManagedPreparedTool(
-	input *PreparedContributionPlan,
-	target basesession.ArtifactPin,
-) *PreparedContributionPlan {
-	if input == nil {
-		return nil
-	}
-	output := jsonutil.CloneJSONInValue(*input)
-	key := PreparedContributionKey(PreparedContributionKindTool, target)
-	tools := make([]WorkflowPreparedTool, 0, len(output.Tools))
-	for _, tool := range output.Tools {
-		if tool.Artifact.RootID == target.RootID &&
-			tool.Artifact.ArtifactID == target.ArtifactID {
-			continue
-		}
-		tools = append(tools, tool)
-	}
-	output.Tools = tools
-
-	order := make([]PreparedContributionOrder, 0, len(output.ContributionOrder))
-	for _, item := range output.ContributionOrder {
-		if item.Kind == PreparedContributionKindTool && item.Key == key {
-			continue
-		}
-		order = append(order, item)
-	}
-	output.ContributionOrder = order
-	return &output
-}
-
 func (i *WorkflowInterpreter) invokeWorkflowLLMTarget(
 	frame ProgramFrame,
+	execution Execution,
 	state WorkflowState,
 	program WorkflowProgram,
 	path string,
@@ -505,6 +482,7 @@ func (i *WorkflowInterpreter) invokeWorkflowLLMTarget(
 	handoff *ConversationHandoffIntent,
 	ports []PortPlan,
 	budget *ExecutionBudget,
+	providerTool *ProviderManagedToolChoice,
 ) (ProgramTransition, error) {
 	if call.LLMInvocation == nil {
 		return workflowFailure(
@@ -530,64 +508,87 @@ func (i *WorkflowInterpreter) invokeWorkflowLLMTarget(
 		)
 	}
 
-	var child ProgramSnapshot
-	switch target.Kind {
-	case WorkflowTargetModel:
-		child, err = NewSingleModelWorkflowInvocationProgram(
-			invocation.Defaults,
-			invocation.InputActivityID,
-			invocation.HistoryActivityIDs,
-			nil,
-			invocation.PreparedInvocation,
-		)
-	case WorkflowTargetAgent:
-		child, err = newAgentLoopWorkflowInvocationProgram(
-			invocation.Defaults,
-			invocation.InputActivityID,
-			invocation.HistoryActivityIDs,
-			nil,
-			invocation.PreparedInvocation,
-		)
-	default:
+	if target.Kind != WorkflowTargetModel && target.Kind != WorkflowTargetAgent {
 		return workflowFailure(
 			state,
 			"workflow_target_invalid",
 			"workflow target is not model or agent",
 		)
 	}
-	if err != nil {
+	if providerTool != nil {
+		invocation.Defaults.ToolSelections = append(
+			invocation.Defaults.ToolSelections,
+			basesession.ToolSelection{
+				Artifact:      providerTool.Artifact.Selection(),
+				UserArguments: providerTool.Configuration.Clone(),
+			},
+		)
+	}
+	if len(invocation.Activities) == 0 {
 		return workflowFailure(
 			state,
 			"workflow_invocation_prepare_failed",
-			err.Error(),
+			"workflow model or agent invocation produced no concrete messages",
 		)
 	}
 
-	transition, err := i.startWorkflowChildCall(
-		frame,
+	messages := make([]basesession.ConversationMessage, 0, len(invocation.Activities))
+	for index, activity := range invocation.Activities {
+		if activity.Message == nil {
+			continue
+		}
+		messages = append(messages, basesession.ConversationMessage{
+			ID:          basesession.MessageID(activity.ID),
+			CreatedAt:   state.LogicalTime,
+			Role:        activity.Message.Role,
+			Status:      string(basesession.MessageStatusAccepted),
+			Text:        activity.Message.Text,
+			Attachments: activity.Message.Attachments,
+			Metadata:    activity.Message.Metadata,
+		})
+		if index == len(invocation.Activities)-1 {
+			messages[len(messages)-1].InjectedContext = invocation.Context
+		}
+	}
+	if len(messages) == 0 {
+		return workflowFailure(
+			state,
+			"workflow_invocation_prepare_failed",
+			"workflow model or agent invocation has no message payload",
+		)
+	}
+
+	policy := basesession.TurnExecutionPolicy{
+		Mode: basesession.TurnExecutionModeSingleModel,
+	}
+	if target.Kind == WorkflowTargetAgent {
+		policy.Mode = basesession.TurnExecutionModeAgent
+	}
+	return i.workflowStepWork(
 		program,
 		state,
 		path,
-		step,
-		targetName,
-		effect,
-		input,
-		contextValue,
-		child,
-		ports,
-		budget,
-		ProgramFramePortBoundaryNone,
-		handoff,
+		WorkItemIntent{
+			ProgramPath: path,
+			Type:        WorkItemTypeBaseTurn,
+			Automatic:   true,
+			Effect:      effect,
+			Budget:      cloneBudget(budget),
+			Ports:       clonePortPlans(ports),
+			Input: WorkItemPayload{BaseTurn: &BaseTurnWork{
+				Policy:   policy,
+				Defaults: basesession.SessionConfigurationFromInvocationDefaults(invocation.Defaults),
+				History:  messages[:len(messages)-1],
+				Current:  messages[len(messages)-1],
+				Handoff:  handoff,
+			}},
+		},
 	)
-	if err != nil {
-		return ProgramTransition{}, err
-	}
-	transition.Activities = append([]Activity(nil), invocation.Activities...)
-	return transition, nil
 }
 
 func (i *WorkflowInterpreter) handoffWorkflowAgentTarget(
 	frame ProgramFrame,
+	execution Execution,
 	program WorkflowProgram,
 	state WorkflowState,
 	path string,
@@ -648,6 +649,7 @@ func (i *WorkflowInterpreter) handoffWorkflowAgentTarget(
 	targetAgent := *target.Artifact
 	return i.invokeWorkflowLLMTarget(
 		frame,
+		execution,
 		state,
 		program,
 		path,
@@ -667,5 +669,6 @@ func (i *WorkflowInterpreter) handoffWorkflowAgentTarget(
 		},
 		ports,
 		budget,
+		nil,
 	)
 }
