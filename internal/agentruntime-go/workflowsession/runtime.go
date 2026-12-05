@@ -47,11 +47,12 @@ type Runtime struct {
 	closedExecutionBindings map[ExecutionID]struct{}
 	resourceWaitSequence    uint64
 
-	baseTurns               BaseTurnService
-	baseTurnUnsubscribe     func()
-	baseTurnEventsDone      chan struct{}
-	baseTurnGeneration      uint64
-	pendingBaseTurnControls []baseTurnControl
+	baseTurns                 BaseTurnService
+	baseTurnUnsubscribe       func()
+	baseTurnEventsDone        chan struct{}
+	baseTurnGeneration        uint64
+	baseTurnAdmissions        map[baseTurnAdmissionKey]struct{}
+	baseTurnControlDeliveries map[baseTurnControlDeliveryKey]struct{}
 
 	lifecycleCtx    context.Context
 	lifecycleCancel context.CancelFunc
@@ -80,20 +81,22 @@ func NewRuntime(dependencies RuntimeDependencies) (*Runtime, error) {
 	lifecycleCtx, lifecycleCancel := context.WithCancel(context.Background())
 
 	r := &Runtime{
-		deps:                    dependencies,
-		sessions:                map[basesession.SessionID]*Session{},
-		retired:                 map[basesession.SessionID]struct{}{},
-		interpreters:            map[string]ProgramInterpreter{},
-		privateBindings:         map[WorkItemID]BoundWork{},
-		privateWaits:            map[basesession.WaitID]any{},
-		cancels:                 map[WorkItemID]context.CancelFunc{},
-		waitResolutionCancels:   make(map[basesession.WaitID]context.CancelFunc),
-		dueTimers:               map[dueTimeKey]context.CancelFunc{},
-		checkpointPending:       map[basesession.SessionID]bool{},
-		closedFrameBindings:     map[string]struct{}{},
-		closedExecutionBindings: map[ExecutionID]struct{}{},
-		lifecycleCtx:            lifecycleCtx,
-		lifecycleCancel:         lifecycleCancel,
+		deps:                      dependencies,
+		sessions:                  map[basesession.SessionID]*Session{},
+		retired:                   map[basesession.SessionID]struct{}{},
+		interpreters:              map[string]ProgramInterpreter{},
+		privateBindings:           map[WorkItemID]BoundWork{},
+		privateWaits:              map[basesession.WaitID]any{},
+		cancels:                   map[WorkItemID]context.CancelFunc{},
+		waitResolutionCancels:     make(map[basesession.WaitID]context.CancelFunc),
+		dueTimers:                 map[dueTimeKey]context.CancelFunc{},
+		checkpointPending:         map[basesession.SessionID]bool{},
+		closedFrameBindings:       map[string]struct{}{},
+		closedExecutionBindings:   map[ExecutionID]struct{}{},
+		baseTurnAdmissions:        map[baseTurnAdmissionKey]struct{}{},
+		baseTurnControlDeliveries: map[baseTurnControlDeliveryKey]struct{}{},
+		lifecycleCtx:              lifecycleCtx,
+		lifecycleCancel:           lifecycleCancel,
 	}
 	for _, interpreter := range dependencies.Interpreters {
 		if interpreter == nil || interpreter.ID() == "" || interpreter.Version() == 0 {
@@ -197,6 +200,8 @@ func (r *Runtime) Close() {
 	clear(r.privateWaits)
 	clear(r.closedFrameBindings)
 	clear(r.closedExecutionBindings)
+	clear(r.baseTurnAdmissions)
+	clear(r.baseTurnControlDeliveries)
 	r.mu.Unlock()
 
 	r.asyncMu.Lock()
@@ -1588,119 +1593,16 @@ func (r *Runtime) dispatchBoundWork(
 		r.mu.Unlock()
 		return
 	}
-	if !r.reserveWorkStepLocked(ctx, session, execution, item) {
-		r.mu.Unlock()
-		return
-	}
-	if !item.Cleanup &&
-		!r.workConcurrencyAvailableLocked(
-			*execution,
-			*item,
-		) {
-		previous := jsonutil.CloneJSONInValue(*session)
-		r.setBudgetConcurrencyWaitingLocked(item)
-		r.touchExecutionLocked(session, execution)
-		if err := r.persistLocked(
-			ctx,
-			checkpointReasonWorkConcurrencyWaiting,
-			session,
-		); err != nil {
-			*session = previous
-			r.mu.Unlock()
-			return
-		}
-		r.publishLocked(
-			ctx,
-			session,
-			execution.ID,
-			RuntimeEventWorkChanged,
-		)
-		r.mu.Unlock()
-		return
-	}
-	if budgetErr := r.checkDispatchBudgetLocked(*execution, *item); budgetErr != nil {
-		failure, found := budgetFailure(budgetErr)
-		if !found {
-			failure = &SanitizedError{
-				Code:     budgetErrorCode,
-				Category: ErrorCategoryLimit,
-				Message:  budgetErr.Error(),
-			}
-		}
-		r.blockWorkForBudgetLocked(
-			ctx,
-			session,
-			execution,
-			item,
-			failure,
-			checkpointReasonWorkBudgetBlocked,
-		)
-		r.mu.Unlock()
-		return
-	}
-	if err := r.stageWorkPortInputsLocked(session, execution, item); err != nil {
-		execution = r.settleUndispatchedWorkLocked(
-			session,
-			execution,
-			item,
-			WorkItemStateBlocked,
-			portPlanError("port_input_invalid", err.Error()),
-			true,
-		)
-		if execution != nil {
-			_ = r.commitTerminalMutationLocked(
-				ctx,
-				session,
-				execution.ID,
-				checkpointReasonPortInputBlocked,
-				RuntimeEventWorkChanged,
-			)
-		}
-		r.mu.Unlock()
-		return
-	}
-	previous := jsonutil.CloneJSONInValue(*session)
-	acquired, reason, wakeAt, resourceErr := r.acquireWorkResourcesLocked(
+	previous, dispatchReady := r.preflightWorkDispatchLocked(
+		ctx,
+		session,
 		execution,
 		item,
+		func() error {
+			return r.stageWorkPortInputsLocked(session, execution, item)
+		},
 	)
-	if resourceErr != nil {
-		failure := &SanitizedError{
-			Code:     "resource_claim_invalid",
-			Category: ErrorCategoryValidation,
-			Message:  resourceErr.Error(),
-		}
-		execution = r.settleUndispatchedWorkLocked(
-			session,
-			execution,
-			item,
-			WorkItemStateBlocked,
-			failure,
-			true,
-		)
-		if execution == nil ||
-			!r.commitTerminalMutationLocked(
-				ctx,
-				session,
-				execution.ID,
-				checkpointReasonResourceClaimInvalid,
-				RuntimeEventWorkChanged,
-			) {
-			*session = previous
-		}
-		r.mu.Unlock()
-		return
-	}
-	if !acquired {
-		r.setResourceWaitingLocked(item, reason, wakeAt)
-		r.touchExecutionLocked(session, execution)
-		if err := r.persistLocked(ctx, checkpointReasonResourceWait, session); err != nil {
-			*session = previous
-			r.mu.Unlock()
-			return
-		}
-		r.armResourceWaitLocked(ctx, session.ID, execution.ID, *item)
-		r.publishLocked(ctx, session, execution.ID, RuntimeEventWorkChanged)
+	if !dispatchReady {
 		r.mu.Unlock()
 		return
 	}
@@ -2043,6 +1945,118 @@ func (r *Runtime) dispatchBoundWork(
 	)
 }
 
+func (r *Runtime) preflightWorkDispatchLocked(
+	ctx context.Context,
+	session *Session,
+	execution *Execution,
+	item *WorkItem,
+	prepare func() error,
+) (Session, bool) {
+	if !r.reserveWorkStepLocked(ctx, session, execution, item) {
+		return Session{}, false
+	}
+	if !item.Cleanup && !r.workConcurrencyAvailableLocked(*execution, *item) {
+		previous := jsonutil.CloneJSONInValue(*session)
+		r.setBudgetConcurrencyWaitingLocked(item)
+		r.touchExecutionLocked(session, execution)
+		if err := r.persistLocked(
+			ctx,
+			checkpointReasonWorkConcurrencyWaiting,
+			session,
+		); err != nil {
+			*session = previous
+			return Session{}, false
+		}
+		r.publishLocked(ctx, session, execution.ID, RuntimeEventWorkChanged)
+		return Session{}, false
+	}
+	if budgetErr := r.checkDispatchBudgetLocked(*execution, *item); budgetErr != nil {
+		failure, found := budgetFailure(budgetErr)
+		if !found {
+			failure = &SanitizedError{
+				Code:     budgetErrorCode,
+				Category: ErrorCategoryLimit,
+				Message:  budgetErr.Error(),
+			}
+		}
+		r.blockWorkForBudgetLocked(
+			ctx,
+			session,
+			execution,
+			item,
+			failure,
+			checkpointReasonWorkBudgetBlocked,
+		)
+		return Session{}, false
+	}
+	if prepare != nil {
+		if err := prepare(); err != nil {
+			execution = r.settleUndispatchedWorkLocked(
+				session,
+				execution,
+				item,
+				WorkItemStateBlocked,
+				portPlanError("port_input_invalid", err.Error()),
+				true,
+			)
+			if execution != nil {
+				_ = r.commitTerminalMutationLocked(
+					ctx,
+					session,
+					execution.ID,
+					checkpointReasonPortInputBlocked,
+					RuntimeEventWorkChanged,
+				)
+			}
+			return Session{}, false
+		}
+	}
+
+	previous := jsonutil.CloneJSONInValue(*session)
+	acquired, reason, wakeAt, resourceErr := r.acquireWorkResourcesLocked(
+		execution,
+		item,
+	)
+	if resourceErr != nil {
+		failure := &SanitizedError{
+			Code:     "resource_claim_invalid",
+			Category: ErrorCategoryValidation,
+			Message:  resourceErr.Error(),
+		}
+		execution = r.settleUndispatchedWorkLocked(
+			session,
+			execution,
+			item,
+			WorkItemStateBlocked,
+			failure,
+			true,
+		)
+		if execution == nil ||
+			!r.commitTerminalMutationLocked(
+				ctx,
+				session,
+				execution.ID,
+				checkpointReasonResourceClaimInvalid,
+				RuntimeEventWorkChanged,
+			) {
+			*session = previous
+		}
+		return Session{}, false
+	}
+	if !acquired {
+		r.setResourceWaitingLocked(item, reason, wakeAt)
+		r.touchExecutionLocked(session, execution)
+		if err := r.persistLocked(ctx, checkpointReasonResourceWait, session); err != nil {
+			*session = previous
+			return Session{}, false
+		}
+		r.armResourceWaitLocked(ctx, session.ID, execution.ID, *item)
+		r.publishLocked(ctx, session, execution.ID, RuntimeEventWorkChanged)
+		return Session{}, false
+	}
+	return previous, true
+}
+
 func (r *Runtime) reserveWorkStepLocked(
 	ctx context.Context,
 	session *Session,
@@ -2322,6 +2336,11 @@ func (r *Runtime) finishWorkLocked(
 	workItemID := item.ID
 	result = normalizeWorkResult(*item, result)
 
+	if item.Type == WorkItemTypeBaseTurn {
+		r.cancelBaseTurnAttemptDeadlineLocked(
+			session.ID, execution.ID, item.ID,
+		)
+	}
 	now := r.now()
 	item.Output = result.Output
 	item.Error = result.Error
@@ -2878,7 +2897,8 @@ func (r *Runtime) readyWorkLocked(execution Execution) []WorkItemID {
 	for _, item := range execution.WorkItems {
 		if item.State == WorkItemStateReady && (item.Automatic || item.Requested) &&
 			!unresolvedDependencies(execution, item) &&
-			r.dispatchAllowedForWorkLocked(execution, item) {
+			(r.dispatchAllowedForWorkLocked(execution, item) ||
+				r.baseTurnAdmissionAllowedLocked(execution, item)) {
 			values = append(values, item.ID)
 		}
 	}
@@ -3179,7 +3199,7 @@ func (r *Runtime) persistLocked(ctx context.Context, reason CheckpointReason, se
 	// and port paths pass through persistLocked. This is the only normal
 	// post-checkpoint ready-work launch boundary.
 	r.scheduleCommittedFrameClosuresLocked(session)
-	r.flushBaseTurnControlsLocked(ctx)
+	r.scheduleBaseTurnControlsLocked(ctx, session)
 	if !r.closed && !r.restoring {
 		r.launchReadyWork(
 			context.WithoutCancel(ctx),
@@ -3359,6 +3379,25 @@ func activeAttempt(execution *Execution, itemID WorkItemID) *Attempt {
 	for index := range execution.Attempts {
 		if execution.Attempts[index].WorkItemID == itemID && execution.Attempts[index].State == AttemptStateDispatched {
 			return &execution.Attempts[index]
+		}
+	}
+	return nil
+}
+
+func settlementAttempt(
+	execution *Execution,
+	itemID WorkItemID,
+) *Attempt {
+	if attempt := activeAttempt(execution, itemID); attempt != nil {
+		return attempt
+	}
+	if execution == nil {
+		return nil
+	}
+	for index := len(execution.Attempts) - 1; index >= 0; index-- {
+		attempt := &execution.Attempts[index]
+		if attempt.WorkItemID == itemID && attempt.State == AttemptStateIntent {
+			return attempt
 		}
 	}
 	return nil
@@ -3548,12 +3587,20 @@ func (r *Runtime) recoverLocked(
 			item := &execution.WorkItems[itemIndex]
 			switch item.State {
 			case WorkItemStateBinding:
-				item.State = WorkItemStateReady
-				item.Requested = false
-				item.UpdatedAt = now
-				if item.Cleanup {
-					item.Requested = true
+				if item.Type == WorkItemTypeBaseTurn &&
+					item.Input.BaseTurn != nil &&
+					item.Input.BaseTurn.Reference != nil &&
+					item.Input.BaseTurn.Reference.Admitted {
+					item.State = WorkItemStateWaiting
+				} else {
+					item.State = WorkItemStateReady
+					item.Requested = false
+					if item.Cleanup {
+						item.Requested = true
+					}
 				}
+				item.UpdatedAt = now
+
 				changed = true
 			case WorkItemStateDispatched:
 				item.State = WorkItemStateUncertain

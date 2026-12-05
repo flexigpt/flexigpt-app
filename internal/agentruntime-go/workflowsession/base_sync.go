@@ -124,6 +124,7 @@ func (r *Runtime) ForgetBaseSession(
 		r.cancelTriggerLocked(id, trigger.ID)
 	}
 
+	r.forgetBaseTurnDispatchesLocked(id)
 	delete(r.sessions, id)
 	delete(r.checkpointPending, id)
 	if r.retired == nil {

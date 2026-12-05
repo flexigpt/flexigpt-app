@@ -263,6 +263,7 @@ func workConsumesCallAttempt(kind WorkItemType) bool {
 	switch kind {
 	case WorkItemTypeTool,
 		WorkItemTypeChildCall,
+		WorkItemTypeBaseTurn,
 		WorkItemTypeCompensation,
 		WorkItemTypeReconciliation,
 		WorkItemTypeTargetResolver:
@@ -326,13 +327,25 @@ func (r *Runtime) checkDispatchBudgetLocked(
 func activeBudgetWork(execution Execution) int {
 	count := 0
 	for _, item := range execution.WorkItems {
-		switch item.State {
-		case WorkItemStateBinding, WorkItemStateDispatched:
+		if workConsumesConcurrency(item) {
 			count++
-		default:
 		}
 	}
 	return count
+}
+
+func workConsumesConcurrency(item WorkItem) bool {
+	switch item.State {
+	case WorkItemStateBinding, WorkItemStateDispatched:
+		return true
+	case WorkItemStateWaiting:
+		return item.Type == WorkItemTypeBaseTurn &&
+			item.Input.BaseTurn != nil &&
+			item.Input.BaseTurn.Reference != nil &&
+			item.Input.BaseTurn.Reference.Admitted
+	default:
+		return false
+	}
 }
 
 func activeFrameBudgetWork(
@@ -341,9 +354,7 @@ func activeFrameBudgetWork(
 ) int {
 	count := 0
 	for _, item := range execution.WorkItems {
-		switch item.State {
-		case WorkItemStateBinding, WorkItemStateDispatched:
-		default:
+		if !workConsumesConcurrency(item) {
 			continue
 		}
 		if item.FrameID == frameID ||

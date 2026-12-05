@@ -1022,6 +1022,28 @@ func (w BaseTurnWork) Validate() error {
 	return nil
 }
 
+func (c BaseTurnControl) Validate() error {
+	switch c.Kind {
+	case BaseTurnControlKindCancel, BaseTurnControlKindContinue:
+	default:
+		return errors.New("base turn control kind is invalid")
+	}
+	if err := basesession.ValidateID(
+		"base turn control command ID",
+		string(c.CommandID),
+	); err != nil {
+		return err
+	}
+	switch c.State {
+	case BaseTurnControlStatePending,
+		BaseTurnControlStateDelivered,
+		BaseTurnControlStateFailed:
+		return nil
+	default:
+		return errors.New("base turn control state is invalid")
+	}
+}
+
 func (r BaseTurnReference) Validate() error {
 	if err := basesession.ValidateID("base turn ID", string(r.TurnID)); err != nil {
 		return err
@@ -1029,10 +1051,27 @@ func (r BaseTurnReference) Validate() error {
 	if err := basesession.ValidateID("base turn command ID", string(r.CommandID)); err != nil {
 		return err
 	}
-	for _, id := range r.ContinueCommandIDs {
-		if err := basesession.ValidateID("base turn continue command ID", string(id)); err != nil {
+	if r.GraphAttemptID != "" {
+		if err := validateID(
+			"base turn graph attempt ID",
+			string(r.GraphAttemptID),
+		); err != nil {
 			return err
 		}
+	}
+	if err := validateReconciliationError(r.ConstraintError); err != nil {
+		return err
+	}
+
+	seen := make(map[basesession.CommandID]struct{}, len(r.Controls))
+	for _, control := range r.Controls {
+		if err := control.Validate(); err != nil {
+			return err
+		}
+		if _, duplicate := seen[control.CommandID]; duplicate {
+			return errors.New("base turn control command is duplicated")
+		}
+		seen[control.CommandID] = struct{}{}
 	}
 	return nil
 }

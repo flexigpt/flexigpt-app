@@ -132,9 +132,10 @@ func (r *Runtime) StartExternalTurn(
 	}
 
 	operationID := ModelOperationID(r.newID())
-	sessionRevision := sessionValue.Revision
 	r.mu.Unlock()
 
+	// External Turn input, history, defaults, owner, and scope are explicit.
+	// Unrelated Base Session mutations do not change these admitted facts.
 	initial, preparationErr := r.prepareExplicitInitialModelOperation(
 		ctx,
 		command.SessionID,
@@ -162,17 +163,6 @@ func (r *Runtime) StartExternalTurn(
 		})
 		r.mu.Unlock()
 		return commandReceiptResult(receipt)
-	}
-	if sessionValue.Revision != sessionRevision {
-		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
-			CommandID:       command.Meta.ID,
-			SessionID:       command.SessionID,
-			TurnID:          turnID,
-			SessionRevision: sessionValue.Revision,
-			Message:         "session changed while external turn input was prepared; retry admission",
-		})
-		r.mu.Unlock()
-		return &receipt, nil
 	}
 	if _, exists := r.turnToSession[turnID]; exists {
 		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{

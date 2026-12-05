@@ -105,7 +105,7 @@ func (s *directToolService) EvaluateDirectTool(
 		ctx,
 		basesession.ToolExecutionRequest{
 			ToolCall:      directToolCall(request.Invocation),
-			Authorization: request.Authorization.Clone(),
+			Authorization: request.Authorization,
 		},
 	)
 }
@@ -121,7 +121,7 @@ func (s *directToolService) ExecuteDirectTool(
 		ctx,
 		basesession.ToolExecutionRequest{
 			ToolCall:      directToolCall(request.Invocation),
-			Authorization: request.Authorization.Clone(),
+			Authorization: request.Authorization,
 		},
 	)
 }
@@ -138,7 +138,7 @@ func (s *directToolService) ResolveDirectToolWait(
 		basesession.ToolWaitResolutionRequest{
 			ToolCall:          directToolCall(request.Invocation),
 			Resolution:        request.Resolution,
-			Input:             request.Input.Clone(),
+			Input:             request.Input,
 			ExecutorReference: request.ExecutorReference,
 		},
 	)
@@ -153,7 +153,7 @@ func directToolCall(
 		DisplayName: invocation.Tool.DisplayName,
 		Description: invocation.Tool.Description,
 		Type:        invocation.Tool.Type,
-		Arguments:   invocation.Arguments.Clone(),
+		Arguments:   invocation.Arguments,
 		Binding:     invocation.Tool.Binding,
 		Required:    false,
 		Source:      directToolCallSource(invocation.Origin),

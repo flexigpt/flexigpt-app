@@ -15,6 +15,7 @@ const (
 	dueTimeKindWait              dueTimeKind = "wait"
 	dueTimeKindRetry             dueTimeKind = "retry"
 	dueTimeKindResource          dueTimeKind = "resource"
+	dueTimeKindBaseTurnDeadline  dueTimeKind = "baseTurnDeadline"
 	dueTimeKindExecutionDeadline dueTimeKind = "executionDeadline"
 	dueTimeKindCleanupDeadline   dueTimeKind = "cleanupDeadline"
 	dueTimeKindTrigger           dueTimeKind = "trigger"
@@ -43,6 +44,19 @@ func resourceDueTimeKey(id WorkItemID) dueTimeKey {
 	return dueTimeKey{
 		kind:     dueTimeKindResource,
 		identity: string(id),
+	}
+}
+
+func baseTurnAttemptDueTimeKey(
+	sessionID basesession.SessionID,
+	executionID ExecutionID,
+	workItemID WorkItemID,
+) dueTimeKey {
+	return dueTimeKey{
+		kind: dueTimeKindBaseTurnDeadline,
+		identity: string(sessionID) + "\x00" +
+			string(executionID) + "\x00" +
+			string(workItemID),
 	}
 }
 

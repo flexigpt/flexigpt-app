@@ -221,15 +221,15 @@ func (r *Runtime) cancelFrameWorkItemLocked(
 		}
 		return
 
-	case WorkItemStateWaiting:
+	case WorkItemStateBinding, WorkItemStateWaiting:
 		if item.Type == WorkItemTypeBaseTurn &&
 			item.Input.BaseTurn != nil &&
 			item.Input.BaseTurn.Reference != nil {
 			r.queueBaseTurnCancellationLocked(execution, item)
+			item.UpdatedAt = r.now()
 			return
 		}
 
-	case WorkItemStateBinding:
 	case WorkItemStateReady,
 		WorkItemStateResourceWaiting,
 		WorkItemStateRetryWaiting:

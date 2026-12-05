@@ -1005,6 +1005,16 @@ Resolved observations in the supplied implementation:
 - [x] External Turn continuation appends to its isolated transcript.
 - [x] Source admission no longer rejects retry solely because a target is
       non-idempotent.
+- [x] External Base Turn admission rechecks Session identity, Turn identity,
+      owner, and isolated scope after preparation without rejecting a stable
+      Workflow command for unrelated Base Session revision changes.
+- [x] Base Turn WorkItems use graph step, resource, concurrency, attempt,
+      and deadline handling before Base admission.
+- [x] Base Turn snapshots charge actual Model and Tool usage while active and
+      retain budget excess before they request Base Turn cancellation.
+- [x] Base Turn admission and control obligations are durable. Recovery
+      replays unresolved admission intents and pending controls only after the
+      referenced Base Turn is admitted.
 - [x] User direct approval resolution claims pending work once and expires
       process-private pending data without creating persistent execution state.
 
@@ -1213,22 +1223,24 @@ own graph facts; user direct execution creates no durable record.
 
 ### 10.12. Remaining implementation evidence
 
-- [ ] Reconcile external Turn admission with concurrent Base mutations.
-      Current admission records a permanent rejected command receipt when
-      unrelated Session activity changes its revision during preparation.
-      Stable Workflow start command replay then returns the same rejection.
-- [ ] Apply graph resource, concurrency, and per-attempt deadline handling to
-      Base Turn WorkItems. Their dedicated dispatch path currently bypasses
-      parts of the common bound-work dispatch path.
-- [ ] Reconcile Base Turn usage accounting with active interactions and budget
-      excess. Current accounting runs at terminal settlement and uses budget
-      reservation, which can omit already-incurred usage above a limit.
-- [ ] Reconcile Base Turn recovery and cancellation-delivery obligations.
-      Intent attempts, admission races, and failed control delivery require
-      explicit recovery handling rather than only process-private queues.
+- [x] Reconcile external Turn admission with concurrent Base mutations.
+      Isolated external Turn input and captured defaults no longer depend on
+      unrelated Base Session revision changes during preparation.
+- [x] Apply graph resource, concurrency, and per-attempt deadline handling to
+      Base Turn WorkItems. The Base Turn path now shares graph dispatch
+      preflight, retains resources through Base settlement, and cancels an
+      admitted Turn when its graph attempt deadline expires.
+- [x] Reconcile Base Turn usage accounting with active interactions and budget
+      excess. Usage now records against stable Base operation and Tool attempt
+      identities before terminal settlement, including usage above a limit.
+- [x] Reconcile Base Turn recovery and cancellation-delivery obligations.
+      Binding state is a durable Base admission intent, and durable pending
+      controls are resumed after Base reattachment instead of existing only in
+      a process-private queue.
 - [ ] Verify the MCP policy evaluator's handling of the new `automation`
-      source. Invocation and approval contracts accept it; the policy evaluator
-      source was not included in the supplied files.
+      source. Supplied invocation, approval, direct Tool, and MCP server
+      contracts preserve `automation`, but the implementation that defines
+      `mcppolicy.EvaluateTool` was not included in the supplied paths.
 
 ## 11. Completion criteria
 

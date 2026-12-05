@@ -4,12 +4,36 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"time"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
-const baseTurnBindingVersion = "base-turn/v1"
+const (
+	baseTurnBindingVersion = "base-turn/v1"
+	baseTurnRetryDelay     = time.Second
+)
+
+type baseTurnAdmissionKey struct {
+	sessionID   basesession.SessionID
+	executionID ExecutionID
+	workItemID  WorkItemID
+}
+
+type baseTurnControlDeliveryKey struct {
+	baseTurnAdmissionKey
+
+	commandID basesession.CommandID
+}
+
+func baseTurnAdmissionKeyFor(
+	sessionID basesession.SessionID,
+	executionID ExecutionID,
+	workItemID WorkItemID,
+) baseTurnAdmissionKey {
+	return baseTurnAdmissionKey{sessionID, executionID, workItemID}
+}
 
 type BaseTurnService interface {
 	StartExternalTurn(
@@ -29,20 +53,6 @@ type BaseTurnService interface {
 		command basesession.CancelTurnCommand,
 	) (*basesession.CommandReceipt, error)
 	Subscribe(buffer int) (<-chan basesession.RuntimeEvent, func())
-}
-
-type baseTurnControlKind string
-
-const (
-	baseTurnControlCancel   baseTurnControlKind = "cancel"
-	baseTurnControlContinue baseTurnControlKind = "continue"
-)
-
-type baseTurnControl struct {
-	Kind      baseTurnControlKind
-	SessionID basesession.SessionID
-	TurnID    basesession.TurnID
-	CommandID basesession.CommandID
 }
 
 func (r *Runtime) BindBaseTurns(service BaseTurnService) error {
@@ -212,6 +222,10 @@ func (r *Runtime) settleBaseTurnSnapshot(
 
 	if snapshotErr != nil {
 		if !reference.Admitted {
+			r.resumeBaseTurnAdmissionsLocked(ctx, session)
+			return
+		}
+		if !reference.Admitted {
 			return
 		}
 		r.settleUndispatchedWorkLocked(
@@ -264,6 +278,22 @@ func (r *Runtime) settleBaseTurnSnapshot(
 		reference.Admitted = true
 		changed = true
 	}
+	usageChanged, usageErr := r.accountBaseTurnUsageLocked(
+		execution,
+		item,
+		snapshot.Turn,
+	)
+	if usageChanged {
+		changed = true
+	}
+	if usageErr != nil {
+		setBaseTurnConstraintError(
+			reference,
+			baseTurnConstraintError(usageErr),
+		)
+		r.queueBaseTurnCancellationLocked(execution, item)
+		changed = true
+	}
 	if !snapshot.Turn.State.Terminal() {
 		if item.State == WorkItemStateBinding {
 			item.State = WorkItemStateWaiting
@@ -275,21 +305,26 @@ func (r *Runtime) settleBaseTurnSnapshot(
 		}
 		if changed {
 			r.touchExecutionLocked(session, execution)
-			if r.persistLocked(ctx, checkpointReasonBaseTurnReattached, session) == nil {
+			reason := checkpointReasonBaseTurnReattached
+			if reference.ConstraintError != nil {
+				reason = checkpointReasonBaseTurnUsageExceeded
+			}
+			if r.persistLocked(ctx, reason, session) == nil {
+				r.armSessionExecutionTimersLocked(ctx, session)
 				r.publishLocked(ctx, session, execution.ID, RuntimeEventWorkChanged)
 			}
 		}
 		return
 	}
 
-	if usageErr := r.accountBaseTurnUsageLocked(execution, item, snapshot.Turn); usageErr != nil {
+	if reference.ConstraintError != nil {
 		r.finishWorkLocked(
 			session,
 			execution,
 			item,
-			activeAttempt(execution, item.ID),
+			baseTurnAttempt(execution, reference),
 			WorkExecutionResult{
-				Error:     ClassifyDomainError(usageErr, "base_turn_usage_invalid", ErrorCategoryLimit),
+				Error:     cloneWorkflowSanitizedError(reference.ConstraintError),
 				Confirmed: true,
 			},
 		)
@@ -316,7 +351,7 @@ func (r *Runtime) settleBaseTurnSnapshot(
 			session,
 			execution,
 			item,
-			activeAttempt(execution, item.ID),
+			baseTurnAttempt(execution, reference),
 			result,
 		)
 	}
@@ -364,23 +399,25 @@ func (r *Runtime) accountBaseTurnUsageLocked(
 	execution *Execution,
 	item *WorkItem,
 	turn basesession.Turn,
-) error {
+) (bool, error) {
 	if item == nil || item.Input.BaseTurn == nil ||
 		item.Input.BaseTurn.Reference == nil {
-		return errors.New("base turn usage owner is unavailable")
+		return false, errors.New("base turn usage owner is unavailable")
 	}
 	reference := item.Input.BaseTurn.Reference
 	operations := make(map[basesession.ModelOperationID]struct{}, len(reference.AccountedOperations))
 	for _, id := range reference.AccountedOperations {
 		operations[id] = struct{}{}
 	}
+	changed := false
+	var accountingErr error
 	for _, operation := range turn.ModelOperations {
 		if _, found := operations[operation.ID]; found {
 			continue
 		}
 		tokens, err := baseTurnOperationTokens(operation.Usage)
 		if err != nil {
-			return err
+			return changed, err
 		}
 		if tokens != 0 {
 			if err := r.reserveScopedBudgetLocked(
@@ -393,10 +430,11 @@ func (r *Runtime) accountBaseTurnUsageLocked(
 					Label:     budgetLabelModelTokens,
 				},
 			); err != nil {
-				return err
+				accountingErr = errors.Join(accountingErr, err)
 			}
 		}
 		reference.AccountedOperations = append(reference.AccountedOperations, operation.ID)
+		changed = true
 	}
 
 	attempts := make(map[basesession.ToolAttemptID]struct{}, len(reference.AccountedToolAttempts))
@@ -418,15 +456,27 @@ func (r *Runtime) accountBaseTurnUsageLocked(
 					Label:     budgetLabelCallAttempts,
 				},
 			); err != nil {
-				return err
+				accountingErr = errors.Join(accountingErr, err)
 			}
 			reference.AccountedToolAttempts = append(
 				reference.AccountedToolAttempts,
 				attempt.ID,
 			)
+			changed = true
 		}
 	}
-	return nil
+	return changed, accountingErr
+}
+
+func baseTurnConstraintError(cause error) *SanitizedError {
+	if budget, found := budgetFailure(cause); found {
+		return budget
+	}
+	return ClassifyDomainError(
+		cause,
+		"base_turn_usage_invalid",
+		ErrorCategoryLimit,
+	)
 }
 
 func baseTurnOperationTokens(value any) (int, error) {
@@ -454,6 +504,38 @@ func baseTurnOperationTokens(value any) (int, error) {
 		return usage.InputTokens + usage.OutputTokens, nil
 	}
 	return usage.PromptTokens + usage.CompletionTokens, nil
+}
+
+func baseTurnAttempt(
+	execution *Execution,
+	reference *BaseTurnReference,
+) *Attempt {
+	if execution == nil || reference == nil || reference.GraphAttemptID == "" {
+		return nil
+	}
+	for index := range execution.Attempts {
+		if execution.Attempts[index].ID == reference.GraphAttemptID {
+			return &execution.Attempts[index]
+		}
+	}
+	return nil
+}
+
+func setBaseTurnConstraintError(
+	reference *BaseTurnReference,
+	value *SanitizedError,
+) {
+	if reference == nil || value == nil {
+		return
+	}
+	if reference.ConstraintError == nil {
+		reference.ConstraintError = cloneWorkflowSanitizedError(value)
+		return
+	}
+	reference.ConstraintError = appendWorkflowErrorCause(
+		reference.ConstraintError,
+		*value,
+	)
 }
 
 func (r *Runtime) initializeBaseTurnWorkLocked(
@@ -490,6 +572,28 @@ func (r *Runtime) initializeBaseTurnWorkLocked(
 	return nil
 }
 
+func (r *Runtime) baseTurnAdmissionAllowedLocked(
+	execution Execution,
+	item WorkItem,
+) bool {
+	if item.Type != WorkItemTypeBaseTurn ||
+		item.Input.BaseTurn == nil ||
+		item.Input.BaseTurn.Reference == nil ||
+		item.Input.BaseTurn.Reference.Admitted ||
+		!r.executionDispatchAvailableLocked(execution) {
+		return false
+	}
+	if !execution.Controls.CancellationRequested {
+		return true
+	}
+	for _, control := range item.Input.BaseTurn.Reference.Controls {
+		if control.Kind == BaseTurnControlKindCancel {
+			return true
+		}
+	}
+	return false
+}
+
 func (r *Runtime) dispatchBaseTurn(
 	ctx context.Context,
 	sessionID basesession.SessionID,
@@ -507,67 +611,11 @@ func (r *Runtime) dispatchBaseTurn(
 		return
 	}
 	item := mutableWorkItem(execution, itemID)
-	if item == nil || item.Type != WorkItemTypeBaseTurn ||
-		item.State != WorkItemStateReady ||
-		!r.dispatchAllowedForWorkLocked(*execution, *item) ||
-		(!item.Automatic && !item.Requested) ||
-		unresolvedDependencies(*execution, *item) {
+	if item == nil || item.Type != WorkItemTypeBaseTurn || item.State.Terminal() {
 		r.mu.Unlock()
 		return
 	}
-	if !r.reserveWorkStepLocked(ctx, session, execution, item) {
-		r.mu.Unlock()
-		return
-	}
-	if err := r.checkDispatchBudgetLocked(*execution, *item); err != nil {
-		failure, found := budgetFailure(err)
-		if !found {
-			failure = &SanitizedError{
-				Code:     budgetErrorCode,
-				Category: ErrorCategoryLimit,
-				Message:  err.Error(),
-			}
-		}
-		r.blockWorkForBudgetLocked(
-			ctx,
-			session,
-			execution,
-			item,
-			failure,
-			checkpointReasonWorkBudgetBlocked,
-		)
-		r.mu.Unlock()
-		return
-	}
-	if err := validateBaseTurnPorts(*item); err != nil {
-		execution = r.settleUndispatchedWorkLocked(
-			session,
-			execution,
-			item,
-			WorkItemStateBlocked,
-			portPlanError("base_turn_port_invalid", err.Error()),
-			true,
-		)
-		if execution != nil {
-			_ = r.commitTerminalMutationLocked(
-				ctx,
-				session,
-				execution.ID,
-				checkpointReasonPortInputBlocked,
-				RuntimeEventWorkChanged,
-			)
-		}
-		r.mu.Unlock()
-		return
-	}
-	if err := r.initializeBaseTurnWorkLocked(execution, item); err != nil {
-		r.mu.Unlock()
-		return
-	}
-	work := item.Input.BaseTurn
-	reference := work.Reference
-	service := r.baseTurns
-	if service == nil {
+	if r.baseTurns == nil {
 		r.settleUndispatchedWorkLocked(
 			session,
 			execution,
@@ -581,42 +629,211 @@ func (r *Runtime) dispatchBaseTurn(
 			true,
 		)
 		_ = r.commitTerminalMutationLocked(
-			ctx,
-			session,
-			execution.ID,
-			checkpointReasonBaseTurnIntegrityFailed,
-			RuntimeEventWorkChanged,
+			ctx, session, execution.ID, checkpointReasonBaseTurnIntegrityFailed, RuntimeEventWorkChanged,
 		)
 		r.mu.Unlock()
 		return
 	}
 
-	now := r.now()
-	item.State = WorkItemStateBinding
-	item.Binding = &SemanticBinding{
-		Version:           baseTurnBindingVersion,
-		TargetFingerprint: string(reference.TurnID),
-		BoundAt:           now,
-	}
-	item.UpdatedAt = now
-	if reference.GraphAttemptID == "" {
-		attempt := Attempt{
-			ID:          AttemptID(r.newID()),
-			WorkItemID:  item.ID,
-			State:       AttemptStateIntent,
-			Number:      nextAttempt(*execution, item.ID),
-			EffectState: EffectStateNotApplicable,
-			StartedAt:   now,
-		}
-		execution.Attempts = append(execution.Attempts, attempt)
-		item.AttemptIDs = append(item.AttemptIDs, attempt.ID)
-		reference.GraphAttemptID = attempt.ID
-	}
-	r.touchExecutionLocked(session, execution)
-	if err := r.persistLocked(ctx, checkpointReasonBaseTurnAdmission, session); err != nil {
+	if item.Input.BaseTurn == nil {
 		r.mu.Unlock()
 		return
 	}
+	if item.Input.BaseTurn.Reference == nil {
+		if item.State != WorkItemStateReady ||
+			r.initializeBaseTurnWorkLocked(execution, item) != nil {
+			r.mu.Unlock()
+			return
+		}
+	}
+
+	work := item.Input.BaseTurn
+	reference := work.Reference
+	if reference == nil {
+		r.mu.Unlock()
+		return
+	}
+
+	key := baseTurnAdmissionKeyFor(sessionID, executionID, item.ID)
+	if _, inFlight := r.baseTurnAdmissions[key]; inFlight {
+		r.mu.Unlock()
+		return
+	}
+
+	if item.State == WorkItemStateReady {
+		if !r.baseTurnAdmissionAllowedLocked(*execution, *item) ||
+			(!item.Automatic && !item.Requested) ||
+			unresolvedDependencies(*execution, *item) {
+			r.mu.Unlock()
+			return
+		}
+		previous, dispatchReady := r.preflightWorkDispatchLocked(
+			ctx,
+			session,
+			execution,
+			item,
+			func() error {
+				if err := validateBaseTurnPorts(*item); err != nil {
+					return err
+				}
+				return r.stageWorkPortInputsLocked(session, execution, item)
+			},
+		)
+		if !dispatchReady {
+			r.mu.Unlock()
+			return
+		}
+
+		now := r.now()
+		attempt := baseTurnAttempt(execution, reference)
+		if attempt == nil {
+			deadline, err := r.effectiveAttemptDeadlineLocked(
+				*execution,
+				*item,
+				now,
+			)
+			if err != nil {
+				execution = r.settleUndispatchedWorkLocked(
+					session,
+					execution,
+					item,
+					WorkItemStateFailed,
+					ClassifyDomainError(
+						err,
+						"base_turn_attempt_deadline_invalid",
+						ErrorCategoryValidation,
+					),
+					true,
+				)
+				if execution != nil {
+					_ = r.commitTerminalMutationLocked(
+						ctx,
+						session,
+						execution.ID,
+						checkpointReasonBaseTurnIntegrityFailed,
+						RuntimeEventWorkChanged,
+					)
+				}
+				r.mu.Unlock()
+				return
+			}
+			if deadline != nil && !now.Before(deadline.UTC()) {
+				execution = r.settleUndispatchedWorkLocked(
+					session,
+					execution,
+					item,
+					WorkItemStateFailed,
+					deadlineError(),
+					true,
+				)
+				if execution != nil {
+					_ = r.commitTerminalMutationLocked(
+						ctx,
+						session,
+						execution.ID,
+						checkpointReasonWorkDeadlineElapsed,
+						RuntimeEventWorkChanged,
+					)
+				}
+				r.mu.Unlock()
+				return
+			}
+			if err := r.reserveCallAttemptLocked(execution, item); err != nil {
+				failure, found := budgetFailure(err)
+				if !found {
+					failure = ClassifyDomainError(
+						err,
+						budgetErrorCode,
+						ErrorCategoryLimit,
+					)
+				}
+				r.blockWorkForBudgetLocked(
+					ctx,
+					session,
+					execution,
+					item,
+					failure,
+					checkpointReasonWorkBudgetBlocked,
+				)
+				r.mu.Unlock()
+				return
+			}
+			execution.Attempts = append(execution.Attempts, Attempt{
+				ID:             AttemptID(r.newID()),
+				WorkItemID:     item.ID,
+				State:          AttemptStateIntent,
+				Number:         nextAttempt(*execution, item.ID),
+				EffectState:    EffectStateNotApplicable,
+				StartedAt:      now,
+				Deadline:       deadline,
+				IdempotencyKey: item.Effect.IdempotencyKey,
+			})
+			attempt = &execution.Attempts[len(execution.Attempts)-1]
+			item.AttemptIDs = append(item.AttemptIDs, attempt.ID)
+			reference.GraphAttemptID = attempt.ID
+		} else if attempt.State != AttemptStateIntent {
+			r.mu.Unlock()
+			return
+		}
+
+		item.State = WorkItemStateBinding
+		item.Binding = &SemanticBinding{
+			Version:           baseTurnBindingVersion,
+			TargetFingerprint: string(reference.TurnID),
+			BoundAt:           now,
+		}
+		item.UpdatedAt = now
+		if r.baseTurnAdmissions == nil {
+			r.baseTurnAdmissions = make(map[baseTurnAdmissionKey]struct{})
+		}
+		r.baseTurnAdmissions[key] = struct{}{}
+		r.touchExecutionLocked(session, execution)
+		if err := r.persistLocked(ctx, checkpointReasonBaseTurnAdmission, session); err != nil {
+			delete(r.baseTurnAdmissions, key)
+			*session = previous
+			r.mu.Unlock()
+			return
+		}
+	} else if item.State != WorkItemStateBinding ||
+		reference.Admitted ||
+		!r.baseTurnAdmissionAllowedLocked(*execution, *item) {
+		r.mu.Unlock()
+		return
+	}
+
+	attempt := baseTurnAttempt(execution, reference)
+	if attempt == nil {
+		r.mu.Unlock()
+		return
+	}
+	if attempt.Deadline != nil && !r.now().Before(attempt.Deadline.UTC()) {
+		execution = r.settleUndispatchedWorkLocked(
+			session,
+			execution,
+			item,
+			WorkItemStateFailed,
+			deadlineError(),
+			true,
+		)
+		if execution != nil {
+			_ = r.commitTerminalMutationLocked(
+				ctx,
+				session,
+				execution.ID,
+				checkpointReasonWorkDeadlineElapsed,
+				RuntimeEventWorkChanged,
+			)
+		}
+		r.mu.Unlock()
+		return
+	}
+	if r.baseTurnAdmissions == nil {
+		r.baseTurnAdmissions = make(map[baseTurnAdmissionKey]struct{})
+	}
+	r.baseTurnAdmissions[key] = struct{}{}
+	service := r.baseTurns
+	admissionCtx, cancel := r.workContext(attempt.Deadline)
+	r.cancels[item.ID] = cancel
 	request := basesession.StartExternalTurnCommand{
 		Meta:      basesession.CommandMeta{ID: reference.CommandID},
 		SessionID: session.ID,
@@ -633,18 +850,22 @@ func (r *Runtime) dispatchBaseTurn(
 	}
 	r.mu.Unlock()
 
-	receipt, dispatchErr := service.StartExternalTurn(ctx, request)
+	receipt, dispatchErr := service.StartExternalTurn(admissionCtx, request)
+	cancel()
 
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.closed {
+		delete(r.baseTurnAdmissions, key)
 		return
 	}
 	session, execution, err = r.executionLocked(sessionID, executionID)
 	if err != nil {
+		delete(r.baseTurnAdmissions, key)
 		return
 	}
 	item = mutableWorkItem(execution, itemID)
+	delete(r.baseTurnAdmissions, key)
+	delete(r.cancels, itemID)
 	if item == nil || item.Input.BaseTurn == nil ||
 		item.Input.BaseTurn.Reference == nil ||
 		item.Input.BaseTurn.Reference.TurnID != reference.TurnID {
@@ -652,12 +873,8 @@ func (r *Runtime) dispatchBaseTurn(
 	}
 	reference = item.Input.BaseTurn.Reference
 	if dispatchErr != nil {
-		item.State = WorkItemStateReady
-		item.UpdatedAt = r.now()
-		r.touchExecutionLocked(session, execution)
-		if r.persistLocked(ctx, checkpointReasonBaseTurnAdmissionRetry, session) == nil {
-			r.publishLocked(ctx, session, execution.ID, RuntimeEventWorkChanged)
-		}
+		r.mu.Unlock()
+		r.scheduleBaseTurnAdmissionRetry(ctx, sessionID, executionID, itemID)
 		return
 	}
 	if receipt == nil || !receipt.Accepted {
@@ -688,15 +905,17 @@ func (r *Runtime) dispatchBaseTurn(
 	}
 
 	reference.Admitted = true
-	item.State = WorkItemStateWaiting
-	item.UpdatedAt = r.now()
-	if attempt := activeAttempt(execution, item.ID); attempt != nil {
+	if attempt := baseTurnAttempt(execution, reference); attempt != nil {
 		attempt.State = AttemptStateDispatched
 	}
+	item.State = WorkItemStateWaiting
+	item.UpdatedAt = r.now()
 	r.touchExecutionLocked(session, execution)
 	if r.persistLocked(ctx, checkpointReasonBaseTurnAdmitted, session) == nil {
+		r.armSessionExecutionTimersLocked(ctx, session)
 		r.publishLocked(ctx, session, execution.ID, RuntimeEventWorkChanged)
 	}
+	r.mu.Unlock()
 	r.scheduleBaseTurnReconciliation(ctx, session.ID)
 }
 
@@ -709,6 +928,177 @@ func validateBaseTurnPorts(item WorkItem) error {
 	return nil
 }
 
+func (r *Runtime) armBaseTurnAttemptDeadlineLocked(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	executionID ExecutionID,
+	execution Execution,
+	workItemID WorkItemID,
+) {
+	item := executionWorkItem(execution, workItemID)
+	if item == nil || item.Type != WorkItemTypeBaseTurn ||
+		item.Input.BaseTurn == nil || item.Input.BaseTurn.Reference == nil ||
+		!item.Input.BaseTurn.Reference.Admitted ||
+		item.Input.BaseTurn.Reference.ConstraintError != nil {
+		return
+	}
+	attempt := baseTurnAttempt(&execution, item.Input.BaseTurn.Reference)
+	if attempt == nil || attempt.State != AttemptStateDispatched ||
+		attempt.Deadline == nil {
+		return
+	}
+	timerCtx, armed := r.armDueTimeLocked(
+		baseTurnAttemptDueTimeKey(sessionID, executionID, workItemID),
+	)
+	if !armed {
+		return
+	}
+	deadline := attempt.Deadline.UTC()
+	r.launchAsync("WorkflowSession Base Turn attempt deadline", func() {
+		r.expireBaseTurnAttempt(
+			timerCtx,
+			context.WithoutCancel(ctx),
+			sessionID,
+			executionID,
+			workItemID,
+			attempt.ID,
+			deadline,
+		)
+	}, nil)
+}
+
+func (r *Runtime) cancelBaseTurnAttemptDeadlineLocked(
+	sessionID basesession.SessionID,
+	executionID ExecutionID,
+	workItemID WorkItemID,
+) {
+	r.cancelDueTimeLocked(
+		baseTurnAttemptDueTimeKey(sessionID, executionID, workItemID),
+	)
+}
+
+func (r *Runtime) expireBaseTurnAttempt(
+	ctx context.Context,
+	persistContext context.Context,
+	sessionID basesession.SessionID,
+	executionID ExecutionID,
+	workItemID WorkItemID,
+	attemptID AttemptID,
+	deadline time.Time,
+) {
+	timer := time.NewTimer(max(deadline.Sub(r.now()), 0))
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return
+	case <-timer.C:
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return
+	}
+	session, execution, err := r.executionLocked(sessionID, executionID)
+	if err != nil {
+		return
+	}
+	item := mutableWorkItem(execution, workItemID)
+	if item == nil || item.State.Terminal() ||
+		item.Input.BaseTurn == nil || item.Input.BaseTurn.Reference == nil {
+		return
+	}
+	reference := item.Input.BaseTurn.Reference
+	attempt := baseTurnAttempt(execution, reference)
+	if attempt == nil || attempt.ID != attemptID ||
+		attempt.Deadline == nil ||
+		!attempt.Deadline.Equal(deadline) {
+		return
+	}
+	r.consumeDueTimeLocked(
+		baseTurnAttemptDueTimeKey(sessionID, executionID, workItemID),
+	)
+
+	setBaseTurnConstraintError(reference, deadlineError())
+	r.queueBaseTurnCancellationLocked(execution, item)
+	r.touchExecutionLocked(session, execution)
+	if err := r.persistLocked(
+		persistContext,
+		checkpointReasonBaseTurnDeadlineElapsed,
+		session,
+	); err != nil {
+		return
+	}
+	r.publishLocked(
+		persistContext,
+		session,
+		execution.ID,
+		RuntimeEventWorkChanged,
+	)
+}
+
+func (r *Runtime) scheduleBaseTurnAdmissionRetry(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	executionID ExecutionID,
+	workItemID WorkItemID,
+) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	r.launchAsync("WorkflowSession Base Turn admission retry", func() {
+		timer := time.NewTimer(baseTurnRetryDelay)
+		defer timer.Stop()
+		select {
+		case <-r.lifecycleCtx.Done():
+			return
+		case <-timer.C:
+		}
+		r.dispatchBaseTurn(
+			context.WithoutCancel(ctx),
+			sessionID,
+			executionID,
+			workItemID,
+		)
+	}, nil)
+}
+
+func (r *Runtime) resumeBaseTurnAdmissionsLocked(
+	ctx context.Context,
+	session *Session,
+) {
+	if r == nil || session == nil || r.closed {
+		return
+	}
+	for _, execution := range session.Executions {
+		for _, item := range execution.WorkItems {
+			if item.Type != WorkItemTypeBaseTurn ||
+				item.State != WorkItemStateBinding ||
+				item.Input.BaseTurn == nil ||
+				item.Input.BaseTurn.Reference == nil ||
+				item.Input.BaseTurn.Reference.Admitted {
+				continue
+			}
+			key := baseTurnAdmissionKeyFor(
+				session.ID,
+				execution.ID,
+				item.ID,
+			)
+			if _, inFlight := r.baseTurnAdmissions[key]; inFlight {
+				continue
+			}
+			r.launchAsync("WorkflowSession Base Turn admission recovery", func() {
+				r.dispatchBaseTurn(
+					context.WithoutCancel(ctx),
+					session.ID,
+					execution.ID,
+					item.ID,
+				)
+			}, nil)
+		}
+	}
+}
+
 func (r *Runtime) queueBaseTurnCancellationLocked(
 	execution *Execution,
 	item *WorkItem,
@@ -718,18 +1108,17 @@ func (r *Runtime) queueBaseTurnCancellationLocked(
 		return
 	}
 	reference := item.Input.BaseTurn.Reference
-	if reference.CancellationRequested {
-		return
+	for _, control := range reference.Controls {
+		if control.Kind == BaseTurnControlKindCancel {
+			return
+		}
 	}
-	reference.CancellationRequested = true
-	reference.CancelCommandID = basesession.CommandID(
-		"workflow-turn-cancel:" + string(reference.TurnID),
-	)
-	r.pendingBaseTurnControls = append(r.pendingBaseTurnControls, baseTurnControl{
-		Kind:      baseTurnControlCancel,
-		SessionID: execution.SessionID,
-		TurnID:    reference.TurnID,
-		CommandID: reference.CancelCommandID,
+	reference.Controls = append(reference.Controls, BaseTurnControl{
+		Kind: BaseTurnControlKindCancel,
+		CommandID: basesession.CommandID(
+			"workflow-turn-cancel:" + string(reference.TurnID),
+		),
+		State: BaseTurnControlStatePending,
 	})
 }
 
@@ -751,42 +1140,238 @@ func (r *Runtime) queueBaseTurnContinuationsLocked(
 		next := basesession.CommandID(
 			"workflow-turn-continue:" + string(commandID) + ":" + string(reference.TurnID),
 		)
-		reference.ContinueCommandIDs = append(reference.ContinueCommandIDs, next)
-		r.pendingBaseTurnControls = append(r.pendingBaseTurnControls, baseTurnControl{
-			Kind:      baseTurnControlContinue,
-			SessionID: execution.SessionID,
-			TurnID:    reference.TurnID,
+		reference.Controls = append(reference.Controls, BaseTurnControl{
+			Kind:      BaseTurnControlKindContinue,
 			CommandID: next,
+			State:     BaseTurnControlStatePending,
 		})
 	}
 }
 
-func (r *Runtime) flushBaseTurnControlsLocked(ctx context.Context) {
-	if r.baseTurns == nil || len(r.pendingBaseTurnControls) == 0 {
+func (r *Runtime) scheduleBaseTurnControlsLocked(
+	ctx context.Context,
+	session *Session,
+) {
+	if r == nil || r.closed || session == nil || r.baseTurns == nil {
 		return
 	}
-	controls := r.pendingBaseTurnControls
-	r.pendingBaseTurnControls = nil
-	service := r.baseTurns
-	for _, control := range controls {
-		current := control
-		r.launchAsync("WorkflowSession Base Turn control", func() {
-			switch current.Kind {
-			case baseTurnControlCancel:
-				_, _ = service.CancelTurn(context.WithoutCancel(ctx), basesession.CancelTurnCommand{
-					Meta:      basesession.CommandMeta{ID: current.CommandID},
-					SessionID: current.SessionID,
-					TurnID:    current.TurnID,
-					Reason:    "owning Workflow execution was cancelled",
-				})
-			case baseTurnControlContinue:
-				_, _ = service.ContinueTurn(context.WithoutCancel(ctx), basesession.ContinueTurnCommand{
-					Meta:      basesession.CommandMeta{ID: current.CommandID},
-					SessionID: current.SessionID,
-					TurnID:    current.TurnID,
-				})
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if r.baseTurnControlDeliveries == nil {
+		r.baseTurnControlDeliveries = make(
+			map[baseTurnControlDeliveryKey]struct{},
+		)
+	}
+	for executionIndex := range session.Executions {
+		execution := &session.Executions[executionIndex]
+		for itemIndex := range execution.WorkItems {
+			item := &execution.WorkItems[itemIndex]
+			if item.State.Terminal() || item.Input.BaseTurn == nil ||
+				item.Input.BaseTurn.Reference == nil ||
+				!item.Input.BaseTurn.Reference.Admitted {
+				continue
 			}
-		}, nil)
+			reference := item.Input.BaseTurn.Reference
+			for controlIndex := range reference.Controls {
+				control := reference.Controls[controlIndex]
+				if control.State != BaseTurnControlStatePending {
+					continue
+				}
+				key := baseTurnControlDeliveryKey{
+					baseTurnAdmissionKey: baseTurnAdmissionKeyFor(
+						session.ID,
+						execution.ID,
+						item.ID,
+					),
+					commandID: control.CommandID,
+				}
+				if _, inFlight := r.baseTurnControlDeliveries[key]; inFlight {
+					continue
+				}
+				r.baseTurnControlDeliveries[key] = struct{}{}
+				kind := control.Kind
+				turnID := reference.TurnID
+				r.launchAsync("WorkflowSession Base Turn control delivery", func() {
+					r.deliverBaseTurnControl(
+						context.WithoutCancel(ctx),
+						key,
+						turnID,
+						kind,
+					)
+				}, nil)
+			}
+		}
+	}
+}
+
+func (r *Runtime) deliverBaseTurnControl(
+	ctx context.Context,
+	key baseTurnControlDeliveryKey,
+	turnID basesession.TurnID,
+	kind BaseTurnControlKind,
+) {
+	r.mu.RLock()
+	if r.closed || r.baseTurns == nil {
+		r.mu.RUnlock()
+		r.finishBaseTurnControlDelivery(
+			ctx,
+			key,
+			turnID,
+			nil,
+			errors.New("base turn service is unavailable"),
+		)
+		return
+	}
+	service := r.baseTurns
+	r.mu.RUnlock()
+
+	var (
+		receipt *basesession.CommandReceipt
+		err     error
+	)
+	switch kind {
+	case BaseTurnControlKindCancel:
+		receipt, err = service.CancelTurn(ctx, basesession.CancelTurnCommand{
+			Meta:      basesession.CommandMeta{ID: key.commandID},
+			SessionID: key.sessionID,
+			TurnID:    turnID,
+			Reason:    "owning Workflow execution was cancelled",
+		})
+	case BaseTurnControlKindContinue:
+		receipt, err = service.ContinueTurn(ctx, basesession.ContinueTurnCommand{
+			Meta:      basesession.CommandMeta{ID: key.commandID},
+			SessionID: key.sessionID,
+			TurnID:    turnID,
+		})
+	default:
+		err = errors.New("base turn control kind is invalid")
+	}
+	r.finishBaseTurnControlDelivery(ctx, key, turnID, receipt, err)
+}
+
+func (r *Runtime) finishBaseTurnControlDelivery(
+	ctx context.Context,
+	key baseTurnControlDeliveryKey,
+	turnID basesession.TurnID,
+	receipt *basesession.CommandReceipt,
+	deliveryErr error,
+) {
+	retry := false
+	reconcile := false
+
+	r.mu.Lock()
+	delete(r.baseTurnControlDeliveries, key)
+	if r.closed {
+		r.mu.Unlock()
+		return
+	}
+	session, execution, err := r.executionLocked(
+		key.sessionID,
+		key.executionID,
+	)
+	if err != nil {
+		r.mu.Unlock()
+		return
+	}
+	item := mutableWorkItem(execution, key.workItemID)
+	if item == nil || item.State.Terminal() || item.Input.BaseTurn == nil ||
+		item.Input.BaseTurn.Reference == nil ||
+		item.Input.BaseTurn.Reference.TurnID != turnID {
+		r.mu.Unlock()
+		return
+	}
+	reference := item.Input.BaseTurn.Reference
+	var control *BaseTurnControl
+	for index := range reference.Controls {
+		if reference.Controls[index].CommandID == key.commandID {
+			control = &reference.Controls[index]
+			break
+		}
+	}
+	if control == nil || control.State != BaseTurnControlStatePending {
+		r.mu.Unlock()
+		return
+	}
+	if deliveryErr != nil {
+		r.mu.Unlock()
+		r.scheduleBaseTurnControlRetry(ctx, key)
+		return
+	}
+
+	previous := jsonutil.CloneJSONInValue(*session)
+	if receipt == nil || !receipt.Accepted {
+		control.State = BaseTurnControlStateFailed
+		control.Error = "Base Turn control was rejected"
+		if receipt != nil && receipt.Message != "" {
+			control.Error = receipt.Message
+		}
+		reconcile = true
+	} else {
+		control.State = BaseTurnControlStateDelivered
+		control.Error = ""
+	}
+	r.touchExecutionLocked(session, execution)
+	if err := r.persistLocked(
+		ctx,
+		checkpointReasonBaseTurnControlChanged,
+		session,
+	); err != nil {
+		*session = previous
+		retry = receipt != nil && receipt.Accepted
+	} else {
+		r.publishLocked(ctx, session, execution.ID, RuntimeEventWorkChanged)
+	}
+	r.mu.Unlock()
+
+	if reconcile {
+		r.scheduleBaseTurnReconciliation(ctx, key.sessionID)
+	}
+	if retry {
+		r.scheduleBaseTurnControlRetry(ctx, key)
+	}
+}
+
+func (r *Runtime) scheduleBaseTurnControlRetry(
+	ctx context.Context,
+	key baseTurnControlDeliveryKey,
+) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	r.launchAsync("WorkflowSession Base Turn control retry", func() {
+		timer := time.NewTimer(baseTurnRetryDelay)
+		defer timer.Stop()
+		select {
+		case <-r.lifecycleCtx.Done():
+			return
+		case <-timer.C:
+		}
+		r.mu.Lock()
+		if !r.closed {
+			if session := r.sessions[key.sessionID]; session != nil {
+				r.scheduleBaseTurnControlsLocked(
+					context.WithoutCancel(ctx),
+					session,
+				)
+			}
+		}
+		r.mu.Unlock()
+	}, nil)
+}
+
+func (r *Runtime) forgetBaseTurnDispatchesLocked(
+	sessionID basesession.SessionID,
+) {
+	for key := range r.baseTurnAdmissions {
+		if key.sessionID == sessionID {
+			delete(r.baseTurnAdmissions, key)
+		}
+	}
+	for key := range r.baseTurnControlDeliveries {
+		if key.sessionID == sessionID {
+			delete(r.baseTurnControlDeliveries, key)
+		}
 	}
 }
 

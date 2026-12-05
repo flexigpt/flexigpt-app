@@ -202,10 +202,10 @@ func (v DirectToolInvocation) Validate() error {
 func directToolWaitFromSpec(value ToolWaitSpec) DirectToolWait {
 	return DirectToolWait{
 		Kind:               value.Kind,
-		Summary:            value.Summary.Clone(),
-		InputSchema:        value.InputSchema.Clone(),
-		AllowedResolutions: append([]WaitResolution(nil), value.AllowedResolutions...),
-		ExpiresAt:          cloneTime(value.ExpiresAt),
+		Summary:            value.Summary,
+		InputSchema:        value.InputSchema,
+		AllowedResolutions: value.AllowedResolutions,
+		ExpiresAt:          value.ExpiresAt,
 	}
 }
 
@@ -260,7 +260,7 @@ func (r *Runtime) ExecuteDirectTool(
 		ID:        invocationID,
 		Origin:    command.Origin,
 		Tool:      tool,
-		Arguments: command.Arguments.Clone(),
+		Arguments: command.Arguments,
 	}
 	if err := invocation.Validate(); err != nil {
 		return DirectToolResponse{}, err
@@ -280,7 +280,7 @@ func (r *Runtime) ExecuteDirectTool(
 			ctx,
 			DirectToolExecutionRequest{
 				Invocation:    invocation,
-				Authorization: evaluation.Authorization.Clone(),
+				Authorization: evaluation.Authorization,
 			},
 		)
 		if executeErr != nil {
@@ -404,7 +404,7 @@ func (r *Runtime) ResolveDirectToolWait(
 		DirectToolWaitResolutionRequest{
 			Invocation:        pending.invocation,
 			Resolution:        command.Resolution,
-			Input:             command.Input.Clone(),
+			Input:             command.Input,
 			ExecutorReference: pending.executorReference,
 		},
 	)
@@ -423,7 +423,7 @@ func (r *Runtime) ResolveDirectToolWait(
 			ctx,
 			DirectToolExecutionRequest{
 				Invocation:    pending.invocation,
-				Authorization: resolution.Authorization.Clone(),
+				Authorization: resolution.Authorization,
 			},
 		)
 		if executeErr != nil {

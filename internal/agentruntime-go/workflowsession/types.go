@@ -739,14 +739,38 @@ type BaseTurnWork struct {
 	Handoff            *ConversationHandoffIntent        `json:"handoff,omitempty"`
 }
 
+type BaseTurnControlKind string
+
+const (
+	BaseTurnControlKindCancel   BaseTurnControlKind = "cancel"
+	BaseTurnControlKindContinue BaseTurnControlKind = "continue"
+)
+
+type BaseTurnControlState string
+
+const (
+	BaseTurnControlStatePending   BaseTurnControlState = "pending"
+	BaseTurnControlStateDelivered BaseTurnControlState = "delivered"
+	BaseTurnControlStateFailed    BaseTurnControlState = "failed"
+)
+
+// BaseTurnControl is one durable Workflow-to-Base command obligation. Pending
+// controls are retried after recovery only after the referenced Base Turn is
+// known to be admitted.
+type BaseTurnControl struct {
+	Kind      BaseTurnControlKind   `json:"kind"`
+	CommandID basesession.CommandID `json:"commandID"`
+	State     BaseTurnControlState  `json:"state"`
+	Error     string                `json:"error,omitempty"`
+}
+
 type BaseTurnReference struct {
 	TurnID                basesession.TurnID             `json:"turnID"`
 	CommandID             basesession.CommandID          `json:"commandID"`
-	CancelCommandID       basesession.CommandID          `json:"cancelCommandID,omitempty"`
-	ContinueCommandIDs    []basesession.CommandID        `json:"continueCommandIDs,omitempty"`
 	GraphAttemptID        AttemptID                      `json:"graphAttemptID,omitempty"`
 	Admitted              bool                           `json:"admitted"`
-	CancellationRequested bool                           `json:"cancellationRequested,omitempty"`
+	Controls              []BaseTurnControl              `json:"controls,omitempty"`
+	ConstraintError       *SanitizedError                `json:"constraintError,omitempty"`
 	AccountedOperations   []basesession.ModelOperationID `json:"accountedOperations,omitempty"`
 	AccountedToolAttempts []basesession.ToolAttemptID    `json:"accountedToolAttempts,omitempty"`
 }

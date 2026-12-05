@@ -204,6 +204,8 @@ func (r *Runtime) resumeRestoredWork(ctx context.Context) {
 				*execution,
 			)
 			r.resumeAcceptedWaitResolutionsLocked(ctx, session, execution)
+			r.resumeBaseTurnAdmissionsLocked(ctx, session)
+			r.scheduleBaseTurnControlsLocked(ctx, session)
 		}
 	}
 }
@@ -425,6 +427,11 @@ func (r *Runtime) settleUndispatchedWorkLocked(
 	delete(r.privateBindings, item.ID)
 	r.cancelRetryLocked(item.ID)
 	r.cancelWaitResolutionLocked(item.WaitID)
+	r.cancelBaseTurnAttemptDeadlineLocked(
+		session.ID,
+		execution.ID,
+		item.ID,
+	)
 	r.cancelResourceWaitLocked(item.ID)
 
 	if item.WaitID != "" {
@@ -449,7 +456,7 @@ func (r *Runtime) settleUndispatchedWorkLocked(
 	item.ResourceWait = nil
 	item.BudgetConcurrencyWait = false
 
-	attempt := activeAttempt(execution, item.ID)
+	attempt := settlementAttempt(execution, item.ID)
 	if attempt != nil {
 		switch terminalState {
 		case WorkItemStateCancelled:
