@@ -19,10 +19,10 @@ import (
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
 	skillRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/skill"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/attachmentruntime"
+	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/contributionruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/modelruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/skillruntime"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
-	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
 	storeSpec "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/spec"
 	"github.com/flexigpt/flexigpt-app/internal/cryptoutil"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
@@ -1111,10 +1111,7 @@ func canonicalValue(
 }
 
 func artifactRef(selection basesession.ArtifactSelection) (artifactModel.ArtifactRef, error) {
-	value := artifactModel.ArtifactRef{
-		RootID:     rootModel.RootID(selection.RootID),
-		ArtifactID: artifactModel.ArtifactID(selection.ArtifactID),
-	}
+	value := contributionruntime.ArtifactRefForSelection(selection)
 	if err := value.Validate(); err != nil {
 		return artifactModel.ArtifactRef{}, err
 	}
@@ -1130,23 +1127,18 @@ func (c *coordinator) resolveArtifactSelection(
 		return nil, err
 	}
 
-	values, err := c.artifactSnapshots.GetMany(
+	value, err := contributionruntime.ReadArtifact(
 		ctx,
-		[]artifactModel.ArtifactRef{ref},
+		c.artifactSnapshots,
+		ref,
 	)
 	if err != nil {
 		return nil, err
 	}
-	if len(values) != 1 || values[0].Ref() != ref {
-		return nil, errors.New(
-			"artifact snapshot reader returned an unexpected Artifact",
-		)
-	}
-
 	return resolvedArtifact(
 		ref,
-		values[0].Revision,
-		digestFromArtifact(values[0]),
+		value.Revision,
+		digestFromArtifact(value),
 	), nil
 }
 
@@ -1238,15 +1230,15 @@ func requireSelectionPin(
 	if used == nil {
 		return errors.New("resolved Artifact identity is unavailable")
 	}
-	if selection.ExpectedRevision != 0 &&
-		selection.ExpectedRevision != uint64(used.Revision) {
-		return errors.New("the selected version changed")
-	}
-	if selection.ExpectedDigest != "" &&
-		selection.ExpectedDigest != used.Digest {
-		return errors.New("selected Artifact definition changed")
-	}
-	return nil
+	return basesession.CheckArtifactSelectionPin(
+		selection,
+		basesession.ArtifactPin{
+			RootID:     used.RootID,
+			ArtifactID: used.ArtifactID,
+			Revision:   uint64(used.Revision),
+			Digest:     used.Digest,
+		},
+	)
 }
 
 // splitModelSystemPromptOverride keeps Model Artifact prompt defaults in the

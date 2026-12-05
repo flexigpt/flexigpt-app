@@ -656,7 +656,7 @@ func reconciliationInput(item WorkItem) (jsonutil.CanonicalValue, error) {
 		if item.Input.Tool == nil {
 			return nil, errors.New("reconciliation tool input is unavailable")
 		}
-		return item.Input.Tool.Proposal.Arguments.Clone(), nil
+		return item.Input.Tool.Invocation.Arguments.Clone(), nil
 
 	case WorkItemTypeService, WorkItemTypeActivity:
 		if item.Input.External == nil {

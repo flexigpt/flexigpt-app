@@ -42,21 +42,21 @@ type WorkflowToolPreparer interface {
 		ctx context.Context,
 		pin basesession.ArtifactPin,
 	) (bool, error)
-	PrepareWorkflowTool(
+	PrepareDirectTool(
 		ctx context.Context,
 		pin basesession.ArtifactPin,
-	) (basesession.ToolCallProposal, error)
+	) (basesession.PreparedDirectTool, error)
 }
 
 // WorkflowMCPToolPreparer owns setup-time MCP Tool discovery and readiness
 // preparation. It returns semantic facts only and never exposes a client or
 // private connection handle to Workflow Runtime.
 type WorkflowMCPToolPreparer interface {
-	PrepareWorkflowMCPTool(
+	PrepareDirectMCPTool(
 		ctx context.Context,
 		server basesession.ArtifactPin,
 		toolName string,
-	) (basesession.ToolCallProposal, error)
+	) (basesession.PreparedDirectTool, error)
 }
 
 // WorkflowInvocationTargetCapabilities describe the current typed Workflow
@@ -766,7 +766,7 @@ func (a *Admission) bindTarget(
 			if a.mcpTools == nil {
 				return workflowsessionRuntime.WorkflowTarget{}, ErrBindingUnavailable
 			}
-			proposal, prepareErr := a.mcpTools.PrepareWorkflowMCPTool(
+			tool, prepareErr := a.mcpTools.PrepareDirectMCPTool(
 				ctx,
 				pin,
 				target.Ref,
@@ -780,7 +780,7 @@ func (a *Admission) bindTarget(
 				workflowsessionRuntime.WorkflowTarget{
 					Kind:     workflowsessionRuntime.WorkflowTargetMCPTool,
 					Artifact: &pin,
-					Tool:     &proposal,
+					Tool:     &tool,
 					Effect: workflowsessionRuntime.EffectContract{
 						Kind: workflowsessionRuntime.EffectKindNonIdempotent,
 					},
@@ -833,7 +833,7 @@ func (a *Admission) bindTarget(
 			})
 		}
 
-		proposal, prepareErr := a.tools.PrepareWorkflowTool(ctx, pin)
+		tool, prepareErr := a.tools.PrepareDirectTool(ctx, pin)
 		if prepareErr != nil {
 			return workflowsessionRuntime.WorkflowTarget{}, prepareErr
 		}
@@ -843,7 +843,7 @@ func (a *Admission) bindTarget(
 			workflowsessionRuntime.WorkflowTarget{
 				Kind:     workflowsessionRuntime.WorkflowTargetTool,
 				Artifact: &pin,
-				Tool:     &proposal,
+				Tool:     &tool,
 				Effect: workflowsessionRuntime.EffectContract{
 					Kind: workflowsessionRuntime.EffectKindNonIdempotent,
 				},

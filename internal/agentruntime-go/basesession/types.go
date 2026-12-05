@@ -193,8 +193,10 @@ const (
 type ToolCallSource string
 
 const (
-	ToolCallSourceModel ToolCallSource = "model"
-	ToolCallSourceApp   ToolCallSource = "app"
+	ToolCallSourceModel      ToolCallSource = "model"
+	ToolCallSourceUser       ToolCallSource = "user"
+	ToolCallSourceApp        ToolCallSource = "app"
+	ToolCallSourceAutomation ToolCallSource = "automation"
 )
 
 type WaitKind string

@@ -34,9 +34,9 @@ const (
 // Model and Agent invocation form into typed runtime templates. It is called
 // only after setup determines that a call can select a Model, Agent, or
 // provider-managed Tool target.
-func compileWorkflowLLMInvocation(
+func compileWorkflowLLMInvocationTemplate(
 	call workflowv1.Call,
-) (*workflowsessionRuntime.WorkflowLLMInvocation, error) {
+) (*workflowsessionRuntime.WorkflowLLMInvocationTemplate, error) {
 	inputSegment, err := compileWorkflowLLMMessageSegment(
 		call.Input,
 		"workflow model or agent input messages",
@@ -45,7 +45,7 @@ func compileWorkflowLLMInvocation(
 		return nil, err
 	}
 
-	output := &workflowsessionRuntime.WorkflowLLMInvocation{
+	output := &workflowsessionRuntime.WorkflowLLMInvocationTemplate{
 		MessageSegments: []workflowsessionRuntime.WorkflowLLMMessageSegment{
 			inputSegment,
 		},
@@ -416,7 +416,7 @@ func prepareWorkflowLLMInvocations(
 				callSite.Path,
 			)
 		}
-		invocation, err := compileWorkflowLLMInvocation(callSite.Call)
+		invocation, err := compileWorkflowLLMInvocationTemplate(callSite.Call)
 		if err != nil {
 			return fmt.Errorf(
 				"workflow call %q typed model or agent invocation: %w",
@@ -488,7 +488,7 @@ func prepareWorkflowLLMInvocations(
 		if len(invocation.PreparedTargets) == 0 {
 			invocation.PreparedTargets = nil
 		}
-		call.LLMInvocation = invocation
+		call.LLMTemplate = invocation
 	}
 	return nil
 }

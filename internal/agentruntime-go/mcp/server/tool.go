@@ -3,9 +3,10 @@ package server
 type MCPInvocationSource string
 
 const (
-	MCPInvocationSourceModel MCPInvocationSource = "model"
-	MCPInvocationSourceUser  MCPInvocationSource = "user"
-	MCPInvocationSourceApp   MCPInvocationSource = "app"
+	MCPInvocationSourceModel      MCPInvocationSource = "model"
+	MCPInvocationSourceUser       MCPInvocationSource = "user"
+	MCPInvocationSourceApp        MCPInvocationSource = "app"
+	MCPInvocationSourceAutomation MCPInvocationSource = "automation"
 )
 
 type InvokeMCPToolRequestBody struct {

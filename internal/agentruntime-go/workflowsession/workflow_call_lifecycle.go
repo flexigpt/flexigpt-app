@@ -122,11 +122,12 @@ func (i *WorkflowInterpreter) startCall(
 	)
 	childCall.PortInputs = clonePortInputs(call.PortInputs)
 
-	if childCall.LLMInvocation != nil {
-		invocation, invocationErr := retryCaptureLLMInvocation(
+	if childCall.LLMTemplate != nil ||
+		childCall.CapturedLLMInvocation != nil {
+		invocation, invocationErr := i.captureWorkflowCallInvocation(
 			program,
 			state,
-			*childCall.LLMInvocation,
+			childCall,
 		)
 		if invocationErr != nil {
 			return workflowFailure(
@@ -135,7 +136,8 @@ func (i *WorkflowInterpreter) startCall(
 				invocationErr.Error(),
 			)
 		}
-		childCall.LLMInvocation = invocation
+		childCall.LLMTemplate = nil
+		childCall.CapturedLLMInvocation = &invocation
 	}
 
 	childEffect := cloneWorkflowStepEffect(step.Effect)

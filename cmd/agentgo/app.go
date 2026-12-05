@@ -753,14 +753,6 @@ func (a *App) initManagers() {
 				err.Error(),
 		)
 	}
-	if err := registerApplicationWorkflowBindings(
-		workflowBindings,
-	); err != nil {
-		panic(
-			"failed to initialize managers: workflow binding registration failed\n" +
-				err.Error(),
-		)
-	}
 
 	if err := InitComposedWorkflowSessionRuntime(
 		a.ctx,
@@ -771,7 +763,7 @@ func (a *App) initManagers() {
 			Workflow:         workflowAdmission,
 			WorkflowBindings: workflowBindings,
 			BaseTurns:        a.sessionRuntimeAPI.baseSessionRuntime(),
-			BaseTools:        a.sessionRuntimeAPI.baseToolExecutor(),
+			DirectTools:      a.sessionRuntimeAPI.directToolService(),
 		},
 	); err != nil {
 		closeErr := sessionStore.Close()

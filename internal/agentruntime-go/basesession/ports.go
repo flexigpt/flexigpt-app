@@ -457,6 +457,7 @@ type RuntimeDependencies struct {
 	Templates         UserMessageSkillTemplatePreparer
 	InstructionSkills InstructionSkillPreviewer
 	Tools             ToolExecutor
+	DirectTools       DirectToolService
 	Skills            SkillSessionController
 	Apps              AppExecutor
 	Attachments       AttachmentPreparer

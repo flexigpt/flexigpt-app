@@ -782,7 +782,7 @@ type WorkItemPayload struct {
 }
 
 type ToolWork struct {
-	Proposal basesession.ToolCallProposal `json:"proposal"`
+	Invocation basesession.DirectToolInvocation `json:"invocation"`
 }
 
 // ExternalWork is the graph scheduling payload shared by Service and Activity

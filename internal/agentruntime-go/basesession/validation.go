@@ -61,6 +61,25 @@ func ValidateArtifactPin(value ArtifactPin) error {
 	return nil
 }
 
+// CheckArtifactSelectionPin compares the optional caller pin with a resolved
+// Artifact pin. It deliberately does not validate either value. Callers own
+// source availability and input validation; this function owns only the
+// shared revision and definition-digest comparison behavior.
+func CheckArtifactSelectionPin(
+	selection ArtifactSelection,
+	pin ArtifactPin,
+) error {
+	if selection.ExpectedRevision != 0 &&
+		selection.ExpectedRevision != pin.Revision {
+		return errors.New("selected artifact revision changed")
+	}
+	if selection.ExpectedDigest != "" &&
+		selection.ExpectedDigest != pin.Digest {
+		return errors.New("selected artifact definition changed")
+	}
+	return nil
+}
+
 func (s ToolSelection) Validate() error {
 	if err := ValidateArtifactSelection(s.Artifact); err != nil {
 		return err

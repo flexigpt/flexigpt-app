@@ -2528,7 +2528,10 @@ func (r *Runtime) finishWorkLocked(
 				FrameID:     item.FrameID,
 				WorkItemID:  item.ID,
 				Action: &ActionActivity{
-					Title:      firstText(item.Input.Tool.Proposal.DisplayName, item.Input.Tool.Proposal.Name),
+					Title: firstText(
+						item.Input.Tool.Invocation.Tool.DisplayName,
+						item.Input.Tool.Invocation.Tool.Name,
+					),
 					Summary:    item.Output.Tool.Text,
 					ActionKind: ActionKindTool,
 					Outcome:    string(item.Output.Tool.Kind),

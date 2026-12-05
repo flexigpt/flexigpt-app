@@ -640,7 +640,8 @@ func validateMCPInvocationSource(value mcpServer.MCPInvocationSource) error {
 	switch value {
 	case mcpServer.MCPInvocationSourceModel,
 		mcpServer.MCPInvocationSourceUser,
-		mcpServer.MCPInvocationSourceApp:
+		mcpServer.MCPInvocationSourceApp,
+		mcpServer.MCPInvocationSourceAutomation:
 		return nil
 	default:
 		return fmt.Errorf(

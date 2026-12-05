@@ -367,8 +367,14 @@ func decodeMCPToolRequest(
 	}
 
 	source := mcpServer.MCPInvocationSourceModel
-	if request.ToolCall.Source == basesession.ToolCallSourceApp {
+	switch request.ToolCall.Source {
+	case basesession.ToolCallSourceUser:
+		source = mcpServer.MCPInvocationSourceUser
+	case basesession.ToolCallSourceApp:
 		source = mcpServer.MCPInvocationSourceApp
+	case basesession.ToolCallSourceAutomation:
+		source = mcpServer.MCPInvocationSourceAutomation
+	default:
 	}
 
 	return binding, mcpServer.InvokeMCPToolRequestBody{

@@ -102,6 +102,7 @@ type Runtime struct {
 	waitReferences        map[WaitID]waitReference
 	waitExpirers          map[WaitID]context.CancelFunc
 	waitExpiryGenerations map[WaitID]uint64
+	directToolPending     map[DirectToolInvocationID]directToolPending
 	waitExpirySequence    uint64
 	cancels               map[string]context.CancelFunc
 	streamCheckpointAt    map[ModelOperationID]time.Time
@@ -158,6 +159,7 @@ func NewRuntime(
 		waitReferences:        make(map[WaitID]waitReference),
 		waitExpirers:          make(map[WaitID]context.CancelFunc),
 		waitExpiryGenerations: make(map[WaitID]uint64),
+		directToolPending:     make(map[DirectToolInvocationID]directToolPending),
 		cancels:               make(map[string]context.CancelFunc),
 		streamCheckpointAt:    make(map[ModelOperationID]time.Time),
 		subscribers:           make(map[uint64]chan RuntimeEvent),
@@ -232,6 +234,7 @@ func (r *Runtime) Close() {
 	clear(r.waitExpirers)
 	clear(r.waitReferences)
 	clear(r.waitExpiryGenerations)
+	clear(r.directToolPending)
 	clear(r.streamCheckpointAt)
 
 	skillClosures := make([]runtimeWork, 0)
@@ -336,6 +339,17 @@ func (r *Runtime) SharedToolExecutor() ToolExecutor {
 		return nil
 	}
 	return r.deps.Tools
+}
+
+// SharedDirectToolService returns the session-free direct Tool service
+// composed with this runtime. It owns no Session aggregate state. User direct
+// requests and Workflow direct Tool WorkItems use it through their own
+// lifecycle owners.
+func (r *Runtime) SharedDirectToolService() DirectToolService {
+	if r == nil {
+		return nil
+	}
+	return r.deps.DirectTools
 }
 
 func (r *Runtime) GetSessionSnapshot(_ context.Context, id SessionID) (SessionSnapshot, error) {

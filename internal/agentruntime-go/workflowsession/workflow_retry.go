@@ -179,16 +179,18 @@ func (i *WorkflowInterpreter) captureWorkflowRetryCall(
 		*output.Call,
 		ports,
 	)
-	if output.Call.LLMInvocation != nil {
-		invocation, invocationErr := retryCaptureLLMInvocation(
+	if output.Call.LLMTemplate != nil ||
+		output.Call.CapturedLLMInvocation != nil {
+		invocation, invocationErr := i.captureWorkflowCallInvocation(
 			program,
 			state,
-			*output.Call.LLMInvocation,
+			*output.Call,
 		)
 		if invocationErr != nil {
 			return WorkflowStep{}, invocationErr
 		}
-		output.Call.LLMInvocation = invocation
+		output.Call.LLMTemplate = nil
+		output.Call.CapturedLLMInvocation = &invocation
 	}
 	if output.Effect != nil && output.Effect.Key != nil {
 		key, keyErr := i.evaluate(*output.Effect.Key, program, state)

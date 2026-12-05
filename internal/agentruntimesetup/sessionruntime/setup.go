@@ -127,6 +127,11 @@ func New(
 		return nil, err
 	}
 
+	directTools, err := newDirectToolService(dependencies, router)
+	if err != nil {
+		return nil, err
+	}
+
 	baseDependencies := basesession.RuntimeDependencies{
 		Preparation:       coordinator,
 		Operations:        coordinator,
@@ -134,6 +139,7 @@ func New(
 		InstructionSkills: coordinator,
 		Model:             coordinator,
 		Tools:             router,
+		DirectTools:       directTools,
 		Skills:            skillExecutor,
 		Apps:              coordinator,
 		Attachments:       attachments,

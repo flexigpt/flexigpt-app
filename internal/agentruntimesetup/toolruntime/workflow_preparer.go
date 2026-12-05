@@ -16,10 +16,6 @@ import (
 	toolv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/tool/contract/v1"
 )
 
-const (
-	workflowGoChoicePrefix = "workflow-go"
-)
-
 // WorkflowToolPreparer performs source-pinned Tool inspection used only during
 // Workflow admission. Direct Workflow execution uses GoExecutor and the
 // BaseSession ToolExecutor contract.
@@ -38,24 +34,24 @@ func NewWorkflowToolPreparer(
 	return &WorkflowToolPreparer{tools: tools}, nil
 }
 
-// PrepareWorkflowTool captures the same BaseSession Tool binding used by
-// normal Session setup. Direct Workflow Tool WorkItems retain this immutable
-// proposal and do not resolve a second binding at dispatch time.
-func (p *WorkflowToolPreparer) PrepareWorkflowTool(
+// PrepareDirectTool captures the immutable direct-capable Go Tool binding.
+// Workflow and user direct Tool requests retain this value without provider
+// Tool-call or Base Turn continuation fields.
+func (p *WorkflowToolPreparer) PrepareDirectTool(
 	ctx context.Context,
 	pin basesession.ArtifactPin,
-) (basesession.ToolCallProposal, error) {
+) (basesession.PreparedDirectTool, error) {
 	resolved, target, err := ResolvePinnedTool(ctx, p.tools, pin)
 	if err != nil {
-		return basesession.ToolCallProposal{}, err
+		return basesession.PreparedDirectTool{}, err
 	}
 	if resolved.Tool.Implementation.Kind == toolv1.ImplementationKindSDK {
-		return basesession.ToolCallProposal{}, errors.New(
+		return basesession.PreparedDirectTool{}, errors.New(
 			"provider-managed sdk tool requires a typed Base Turn",
 		)
 	}
 	if resolved.Tool.Implementation.Kind != toolv1.ImplementationKindGo {
-		return basesession.ToolCallProposal{}, fmt.Errorf(
+		return basesession.PreparedDirectTool{}, fmt.Errorf(
 			"unsupported workflow tool implementation %q",
 			resolved.Tool.Implementation.Kind,
 		)
@@ -63,16 +59,10 @@ func (p *WorkflowToolPreparer) PrepareWorkflowTool(
 
 	binding, err := GoToolBindingForResolvedTool(resolved, target)
 	if err != nil {
-		return basesession.ToolCallProposal{}, err
+		return basesession.PreparedDirectTool{}, err
 	}
-	return basesession.ToolCallProposal{
+	return basesession.PreparedDirectTool{
 		Name: string(resolved.Tool.Name),
-		ChoiceID: StableChoiceID(
-			workflowGoChoicePrefix,
-			pin.RootID,
-			pin.ArtifactID,
-			pin.Digest,
-		),
 		DisplayName: firstNonBlank(
 			resolved.Tool.DisplayName,
 			string(resolved.Tool.Name),
@@ -80,7 +70,6 @@ func (p *WorkflowToolPreparer) PrepareWorkflowTool(
 		),
 		Description: strings.TrimSpace(resolved.Tool.Description),
 		Type:        inferenceSpec.ToolTypeFunction,
-		Required:    true,
 		Binding:     binding,
 	}, nil
 }

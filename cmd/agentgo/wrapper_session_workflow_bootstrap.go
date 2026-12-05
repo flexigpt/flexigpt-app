@@ -8,11 +8,9 @@ import (
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
 	skillRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/skill"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
-	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/attachmentruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/mcpruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/modelruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/skillruntime"
-	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/textruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/toolruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/workflowruntime"
 	"github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact"
@@ -25,28 +23,12 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/sessionstorev3"
 )
 
-func registerApplicationWorkflowBindings(
-	registry *workflowruntime.BindingRegistry,
-) error {
-	if registry == nil {
-		return errors.New("application workflow binding registry is unavailable")
-	}
-	if err := registry.RegisterService(
-		attachmentruntime.NormalizeURLServiceBinding(),
-	); err != nil {
-		return err
-	}
-	return registry.RegisterActivity(
-		textruntime.ApplyUnifiedDiffActivityBinding(),
-	)
-}
-
 type WorkflowSessionParams struct {
 	Events           workflowsessionRuntime.EventPublisher
 	WorkflowBindings *workflowruntime.BindingRegistry
 	Workflow         *workflowruntime.Admission
 	BaseTurns        *basesession.Runtime
-	BaseTools        basesession.ToolExecutor
+	DirectTools      basesession.DirectToolService
 }
 
 func newWorkflowSessionAdmission(
@@ -134,7 +116,7 @@ func InitComposedWorkflowSessionRuntime(
 	}
 
 	baseBinder, err := workflowsessionRuntime.NewBaseToolBinder(
-		params.BaseTools,
+		params.DirectTools,
 	)
 	if err != nil {
 		return err

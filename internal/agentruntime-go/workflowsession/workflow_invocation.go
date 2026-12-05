@@ -17,14 +17,14 @@ const (
 	workflowPathColonSeparator    = ":"
 )
 
-type workflowLLMInvocation struct {
+type preparedWorkflowBaseInvocation struct {
 	Defaults           basesession.InvocationDefaults
 	Messages           []basesession.ConversationMessage
 	CapturedInvocation *basesession.CapturedInvocation
 }
 
-func (v WorkflowLLMInvocation) Validate() error {
-	if len(v.Messages) == 0 && len(v.MessageSegments) == 0 {
+func (v WorkflowLLMInvocationTemplate) Validate() error {
+	if len(v.MessageSegments) == 0 {
 		return errors.New("workflow model or agent invocation requires messages")
 	}
 	if v.Defaults != nil && v.DefaultsOverride != nil {
@@ -74,6 +74,29 @@ func (v WorkflowLLMInvocation) Validate() error {
 			}
 		}
 	}
+
+	return nil
+}
+
+func (v CapturedWorkflowLLMInvocation) Validate() error {
+	if v.Defaults == nil {
+		return errors.New(
+			"captured workflow model or agent invocation has no defaults",
+		)
+	}
+	if v.CapturedAt.IsZero() {
+		return errors.New("captured workflow model or agent invocation has no logical time")
+	}
+	if len(v.Messages) == 0 {
+		return errors.New(
+			"captured workflow model or agent invocation has no messages",
+		)
+	}
+	if len(v.PreparedTargets) == 0 {
+		return errors.New(
+			"captured workflow model or agent invocation has no prepared targets",
+		)
+	}
 	for index := range v.Messages {
 		if err := v.Messages[index].Validate(); err != nil {
 			return err
@@ -121,31 +144,26 @@ func (v WorkflowLLMInstruction) Validate() error {
 func (i *WorkflowInterpreter) captureWorkflowLLMInvocation(
 	program WorkflowProgram,
 	state WorkflowState,
-	template WorkflowLLMInvocation,
-) (WorkflowLLMInvocation, error) {
+	template WorkflowLLMInvocationTemplate,
+) (CapturedWorkflowLLMInvocation, error) {
 	if err := template.Validate(); err != nil {
-		return WorkflowLLMInvocation{}, err
+		return CapturedWorkflowLLMInvocation{}, err
 	}
-	output := WorkflowLLMInvocation{
+	output := CapturedWorkflowLLMInvocation{
 		Defaults:        template.Defaults,
 		PreparedTargets: template.PreparedTargets,
+		CapturedAt:      state.LogicalTime.UTC(),
 	}
-	messageSegments := template.MessageSegments
-	if len(messageSegments) == 0 {
-		messageSegments = []WorkflowLLMMessageSegment{{
-			Messages: jsonutil.CloneJSONInValue(template.Messages),
-		}}
-	}
-	for _, segment := range messageSegments {
+	for _, segment := range template.MessageSegments {
 		values := segment.Messages
 		if segment.Collection != nil {
 			value, err := i.evaluate(*segment.Collection, program, state)
 			if err != nil {
-				return WorkflowLLMInvocation{}, err
+				return CapturedWorkflowLLMInvocation{}, err
 			}
 			values, err = decodeWorkflowLLMMessageCollection(value)
 			if err != nil {
-				return WorkflowLLMInvocation{}, err
+				return CapturedWorkflowLLMInvocation{}, err
 			}
 		}
 		for _, message := range values {
@@ -156,7 +174,7 @@ func (i *WorkflowInterpreter) captureWorkflowLLMInvocation(
 			if message.Text != nil {
 				value, err := i.evaluate(*message.Text, program, state)
 				if err != nil {
-					return WorkflowLLMInvocation{}, err
+					return CapturedWorkflowLLMInvocation{}, err
 				}
 				captured.Text = &WorkflowValue{
 					Kind:    WorkflowValueLiteral,
@@ -166,28 +184,22 @@ func (i *WorkflowInterpreter) captureWorkflowLLMInvocation(
 			output.Messages = append(output.Messages, captured)
 		}
 	}
-	instructionSegments := template.InstructionSegments
-	if len(instructionSegments) == 0 && len(template.Instructions) != 0 {
-		instructionSegments = []WorkflowLLMInstructionSegment{{
-			Instructions: jsonutil.CloneJSONInValue(template.Instructions),
-		}}
-	}
-	for _, segment := range instructionSegments {
+	for _, segment := range template.InstructionSegments {
 		values := segment.Instructions
 		if segment.Collection != nil {
 			value, err := i.evaluate(*segment.Collection, program, state)
 			if err != nil {
-				return WorkflowLLMInvocation{}, err
+				return CapturedWorkflowLLMInvocation{}, err
 			}
 			values, err = decodeWorkflowLLMInstructionCollection(value)
 			if err != nil {
-				return WorkflowLLMInvocation{}, err
+				return CapturedWorkflowLLMInvocation{}, err
 			}
 		}
 		for _, instruction := range values {
 			value, err := i.evaluate(instruction.Content, program, state)
 			if err != nil {
-				return WorkflowLLMInvocation{}, err
+				return CapturedWorkflowLLMInvocation{}, err
 			}
 			output.Instructions = append(output.Instructions, WorkflowLLMInstruction{
 				ID:    instruction.ID,
@@ -200,9 +212,33 @@ func (i *WorkflowInterpreter) captureWorkflowLLMInvocation(
 		}
 	}
 	if err := output.Validate(); err != nil {
-		return WorkflowLLMInvocation{}, err
+		return CapturedWorkflowLLMInvocation{}, err
 	}
 	return output, nil
+}
+
+func (i *WorkflowInterpreter) captureWorkflowCallInvocation(
+	program WorkflowProgram,
+	state WorkflowState,
+	call WorkflowCall,
+) (CapturedWorkflowLLMInvocation, error) {
+	if call.LLMTemplate != nil && call.CapturedLLMInvocation != nil {
+		return CapturedWorkflowLLMInvocation{}, errors.New(
+			"workflow call has template and captured model invocation data",
+		)
+	}
+	if call.CapturedLLMInvocation != nil {
+		if err := call.CapturedLLMInvocation.Validate(); err != nil {
+			return CapturedWorkflowLLMInvocation{}, err
+		}
+		return *call.CapturedLLMInvocation, nil
+	}
+	if call.LLMTemplate == nil {
+		return CapturedWorkflowLLMInvocation{}, errors.New(
+			"workflow call has no model or agent invocation template",
+		)
+	}
+	return i.captureWorkflowLLMInvocation(program, state, *call.LLMTemplate)
 }
 
 func decodeWorkflowLLMMessageCollection(
@@ -262,40 +298,33 @@ func decodeWorkflowLLMInstructionCollection(
 	return output, nil
 }
 
-func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
+func (i *WorkflowInterpreter) prepareCapturedWorkflowLLMInvocation(
 	frame ProgramFrame,
 	path string,
 	targetName string,
 	target WorkflowTarget,
-	template WorkflowLLMInvocation,
-	program WorkflowProgram,
-	state WorkflowState,
-) (workflowLLMInvocation, error) {
-	captured, err := i.captureWorkflowLLMInvocation(program, state, template)
-	if err != nil {
-		return workflowLLMInvocation{}, err
+	captured CapturedWorkflowLLMInvocation,
+) (preparedWorkflowBaseInvocation, error) {
+	if err := captured.Validate(); err != nil {
+		return preparedWorkflowBaseInvocation{}, err
 	}
-	template = captured
-	if template.Defaults == nil || template.DefaultsOverride != nil {
-		return workflowLLMInvocation{}, errors.New(
-			"workflow model or agent invocation defaults were not captured during admission",
+	defaults := *captured.Defaults
+
+	prepared, found := captured.PreparedTargets[targetName]
+	if !found {
+		return preparedWorkflowBaseInvocation{}, errors.New(
+			"workflow model or agent invocation has no captured target facts",
 		)
 	}
-	defaults := *template.Defaults
-
-	prepared, found := template.PreparedTargets[targetName]
-	if !found {
-		return workflowLLMInvocation{}, errors.New("workflow model or agent invocation has no captured target facts")
-	}
 	if prepared.Model == nil {
-		return workflowLLMInvocation{}, errors.New(
+		return preparedWorkflowBaseInvocation{}, errors.New(
 			"workflow invocation has no prepared model",
 		)
 	}
 	switch target.Kind {
 	case WorkflowTargetModel:
 		if target.Artifact == nil || *target.Artifact != *prepared.Model {
-			return workflowLLMInvocation{}, errors.New(
+			return preparedWorkflowBaseInvocation{}, errors.New(
 				"prepared model differs from workflow target",
 			)
 		}
@@ -303,12 +332,12 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 		if target.Artifact == nil ||
 			prepared.Agent == nil ||
 			*target.Artifact != *prepared.Agent {
-			return workflowLLMInvocation{}, errors.New(
+			return preparedWorkflowBaseInvocation{}, errors.New(
 				"prepared agent differs from workflow target",
 			)
 		}
 	default:
-		return workflowLLMInvocation{}, errors.New(
+		return preparedWorkflowBaseInvocation{}, errors.New(
 			"prepared workflow invocation has another target kind",
 		)
 	}
@@ -318,17 +347,17 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 		prepared,
 	)
 	if err != nil {
-		return workflowLLMInvocation{}, err
+		return preparedWorkflowBaseInvocation{}, err
 	}
 
-	messages := make([]basesession.ConversationMessage, 0, len(template.Messages))
-	for index := range template.Messages {
-		message := template.Messages[index]
+	messages := make([]basesession.ConversationMessage, 0, len(captured.Messages))
+	for index := range captured.Messages {
+		message := captured.Messages[index]
 		text := ""
 		if message.Text != nil {
-			text, err = i.stringValue(*message.Text, program, state)
+			text, err = capturedWorkflowLLMText(*message.Text)
 			if err != nil {
-				return workflowLLMInvocation{}, err
+				return preparedWorkflowBaseInvocation{}, err
 			}
 		}
 		messages = append(messages, basesession.ConversationMessage{
@@ -340,7 +369,7 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 					workflowLLMMessageInputMidfix +
 					strconv.Itoa(index),
 			),
-			CreatedAt:   state.LogicalTime,
+			CreatedAt:   captured.CapturedAt,
 			Role:        message.Role,
 			Status:      string(basesession.MessageStatusAccepted),
 			Text:        text,
@@ -348,20 +377,18 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 		})
 	}
 	if len(messages) == 0 {
-		return workflowLLMInvocation{}, errors.New(
+		return preparedWorkflowBaseInvocation{}, errors.New(
 			"workflow model or agent invocation produced no concrete messages",
 		)
 	}
 	messages[len(messages)-1].InjectedContext = context
 
-	for _, instruction := range template.Instructions {
-		content, instructionErr := i.stringValue(
+	for _, instruction := range captured.Instructions {
+		content, instructionErr := capturedWorkflowLLMText(
 			instruction.Content,
-			program,
-			state,
 		)
 		if instructionErr != nil {
-			return workflowLLMInvocation{}, instructionErr
+			return preparedWorkflowBaseInvocation{}, instructionErr
 		}
 		defaults.SystemInstructions = append(
 			defaults.SystemInstructions,
@@ -373,11 +400,22 @@ func (i *WorkflowInterpreter) prepareWorkflowLLMInvocation(
 		)
 	}
 
-	return workflowLLMInvocation{
+	return preparedWorkflowBaseInvocation{
 		Defaults:           defaults,
 		Messages:           messages,
 		CapturedInvocation: capturedInvocation,
 	}, nil
+}
+
+func capturedWorkflowLLMText(
+	value WorkflowValue,
+) (string, error) {
+	if value.Kind != WorkflowValueLiteral {
+		return "", errors.New(
+			"captured workflow model or agent content is not literal",
+		)
+	}
+	return jsonutil.DecodeCanonicalValue[string](value.Literal)
 }
 
 func workflowInvocationOverridesTarget(
@@ -409,21 +447,27 @@ func (i *WorkflowInterpreter) invokeWorkflowLLMTarget(
 	budget *ExecutionBudget,
 	providerTool *ProviderManagedToolTarget,
 ) (ProgramTransition, error) {
-	if call.LLMInvocation == nil {
+	if call.LLMTemplate == nil && call.CapturedLLMInvocation == nil {
 		return workflowFailure(
 			state,
 			"workflow_invocation_input_invalid",
 			"workflow model or agent target requires a typed invocation",
 		)
 	}
-	invocation, err := i.prepareWorkflowLLMInvocation(
+	captured, err := i.captureWorkflowCallInvocation(
+		program,
+		state,
+		call,
+	)
+	if err != nil {
+		return workflowFailure(state, "workflow_invocation_input_invalid", err.Error())
+	}
+	invocation, err := i.prepareCapturedWorkflowLLMInvocation(
 		frame,
 		path,
 		targetName,
 		target,
-		*call.LLMInvocation,
-		program,
-		state,
+		captured,
 	)
 	if err != nil {
 		return workflowFailure(

@@ -226,6 +226,34 @@ func (w *SessionRuntimeWrapper) CancelTurn(
 	})
 }
 
+func (w *SessionRuntimeWrapper) ExecuteDirectTool(
+	command basesession.ExecuteDirectToolCommand,
+) (basesession.DirectToolResponse, error) {
+	return withSessionRuntime(
+		w,
+		func(runtimeValue *basesession.Runtime) (
+			basesession.DirectToolResponse,
+			error,
+		) {
+			return runtimeValue.ExecuteDirectTool(
+				context.Background(),
+				command,
+			)
+		},
+	)
+}
+
+func (w *SessionRuntimeWrapper) ResolveDirectToolWait(
+	command basesession.ResolveDirectToolWaitCommand,
+) (basesession.DirectToolResponse, error) {
+	return withSessionRuntime(
+		w,
+		func(runtimeValue *basesession.Runtime) (basesession.DirectToolResponse, error) {
+			return runtimeValue.ResolveDirectToolWait(context.Background(), command)
+		},
+	)
+}
+
 func (w *SessionRuntimeWrapper) EditAndResend(
 	command basesession.EditAndResendCommand,
 ) (*basesession.CommandReceipt, error) {
@@ -359,13 +387,13 @@ func (w *SessionRuntimeWrapper) baseSessionRuntime() *basesession.Runtime {
 	return runtimeValue
 }
 
-func (w *SessionRuntimeWrapper) baseToolExecutor() basesession.ToolExecutor {
+func (w *SessionRuntimeWrapper) directToolService() basesession.DirectToolService {
 	runtimeValue := w.baseSessionRuntime()
 	if runtimeValue == nil {
 		return nil
 	}
 
-	return runtimeValue.SharedToolExecutor()
+	return runtimeValue.SharedDirectToolService()
 }
 
 func (w *SessionRuntimeWrapper) close() {

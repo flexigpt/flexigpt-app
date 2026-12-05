@@ -178,18 +178,16 @@ type WorkflowCall struct {
 	Ownership              *WorkflowChildOwnership         `json:"ownership,omitempty"`
 	OnCompletion           WorkflowHandoffCompletionPolicy `json:"onCompletion,omitempty"`
 	InternalLifecycleChild bool                            `json:"internalLifecycleChild,omitempty"`
-	LLMInvocation          *WorkflowLLMInvocation          `json:"llmInvocation,omitempty"`
+	LLMTemplate            *WorkflowLLMInvocationTemplate  `json:"llmTemplate,omitempty"`
+	CapturedLLMInvocation  *CapturedWorkflowLLMInvocation  `json:"capturedLLMInvocation,omitempty"`
 	PortInputs             []PortInput                     `json:"portInputs,omitempty"`
 }
 
-// WorkflowLLMInvocation is the setup-lowered typed Model or Agent invocation
-// form. Workflow setup converts source data to this value before Runtime
-// receives a ProgramSnapshot. Runtime evaluates only typed templates and does
-// not decode a generic Workflow JSON request envelope.
-type WorkflowLLMInvocation struct {
-	Messages            []WorkflowLLMMessage            `json:"messages,omitempty"`
+// WorkflowLLMInvocationTemplate is the setup-lowered Model or Agent request
+// template. Workflow Runtime evaluates it once at the graph logical boundary.
+// It contains no concrete message transcript.
+type WorkflowLLMInvocationTemplate struct {
 	MessageSegments     []WorkflowLLMMessageSegment     `json:"messageSegments,omitempty"`
-	Instructions        []WorkflowLLMInstruction        `json:"instructions,omitempty"`
 	InstructionSegments []WorkflowLLMInstructionSegment `json:"instructionSegments,omitempty"`
 
 	// Defaults is the captured BaseSession invocation baseline. It contains
@@ -202,6 +200,17 @@ type WorkflowLLMInvocation struct {
 	DefaultsOverride *basesession.InvocationDefaultsOverride `json:"defaultsOverride,omitempty"`
 
 	PreparedTargets map[string]basesession.PreparedContributionPlan `json:"preparedTargets,omitempty"`
+}
+
+// CapturedWorkflowLLMInvocation is one concrete graph-bound Model or Agent
+// request. Retry snapshots retain this value so later attempts do not evaluate
+// changed Workflow state, channel messages, or expressions.
+type CapturedWorkflowLLMInvocation struct {
+	Defaults        *basesession.InvocationDefaults                 `json:"defaults"`
+	Messages        []WorkflowLLMMessage                            `json:"messages"`
+	Instructions    []WorkflowLLMInstruction                        `json:"instructions,omitempty"`
+	PreparedTargets map[string]basesession.PreparedContributionPlan `json:"preparedTargets"`
+	CapturedAt      time.Time                                       `json:"capturedAt"`
 }
 
 type WorkflowLLMMessageSegment struct {
@@ -280,10 +289,10 @@ const (
 type WorkflowTarget struct {
 	Kind WorkflowTargetKind `json:"kind"`
 
-	Artifact     *basesession.ArtifactPin      `json:"artifact,omitempty"`
-	Tool         *basesession.ToolCallProposal `json:"tool,omitempty"`
-	ProviderTool *ProviderManagedToolTarget    `json:"providerTool,omitempty"`
-	Transport    WorkflowTargetTransport       `json:"transport"`
+	Artifact     *basesession.ArtifactPin        `json:"artifact,omitempty"`
+	Tool         *basesession.PreparedDirectTool `json:"tool,omitempty"`
+	ProviderTool *ProviderManagedToolTarget      `json:"providerTool,omitempty"`
+	Transport    WorkflowTargetTransport         `json:"transport"`
 
 	ServiceID      string `json:"serviceID,omitempty"`
 	ActivityID     string `json:"activityID,omitempty"`
@@ -1586,19 +1595,6 @@ func (i *WorkflowInterpreter) call(
 		call,
 		ports,
 	)
-	if call.LLMInvocation != nil {
-		captured, captureErr := i.captureWorkflowLLMInvocation(
-			program,
-			state,
-			*call.LLMInvocation,
-		)
-		if captureErr != nil {
-			return workflowFailure(state, "workflow_invocation_input_invalid", captureErr.Error())
-		}
-		call.LLMInvocation = &captured
-	}
-	capturedCall := call
-	step.Call = &capturedCall
 	if err := validateWorkflowInterfaceInput(
 		target.Contract,
 		input,
@@ -1696,9 +1692,12 @@ func (i *WorkflowInterpreter) call(
 				"workflow Tool target has no prepared Base Tool binding",
 			)
 		}
-		proposal := *target.Tool
-		proposal.ID = basesession.ToolCallID(string(frame.ID) + ":" + path)
-		proposal.Arguments = input
+		invocation := basesession.DirectToolInvocation{
+			ID:        basesession.DirectToolInvocationID(string(frame.ID) + ":" + path),
+			Origin:    basesession.DirectToolOriginAutomation,
+			Tool:      *target.Tool,
+			Arguments: input.Clone(),
+		}
 		return i.workflowStepWork(
 			program,
 			state,
@@ -1713,7 +1712,7 @@ func (i *WorkflowInterpreter) call(
 				PortInputs:  clonePortInputs(call.PortInputs),
 				Input: WorkItemPayload{
 					Tool: &ToolWork{
-						Proposal: proposal,
+						Invocation: invocation,
 					},
 				},
 			},
@@ -1855,13 +1854,7 @@ func (i *WorkflowInterpreter) call(
 				"provider-managed Tool target has no typed Model plan",
 			)
 		}
-		if call.LLMInvocation == nil {
-			return workflowFailure(
-				state,
-				"workflow_invocation_input_invalid",
-				"provider-managed Tool target requires a typed Model invocation",
-			)
-		}
+
 		modelTarget := WorkflowTarget{
 			Kind:      WorkflowTargetModel,
 			Artifact:  &target.ProviderTool.OwnerModel,
@@ -2939,11 +2932,22 @@ func (c WorkflowCall) Validate() error {
 	if err := c.Context.Validate(); err != nil {
 		return err
 	}
-	if c.LLMInvocation != nil {
-		if err := c.LLMInvocation.Validate(); err != nil {
+	if c.LLMTemplate != nil && c.CapturedLLMInvocation != nil {
+		return errors.New(
+			"workflow call has template and captured model invocation data",
+		)
+	}
+	if c.LLMTemplate != nil {
+		if err := c.LLMTemplate.Validate(); err != nil {
 			return err
 		}
 	}
+	if c.CapturedLLMInvocation != nil {
+		if err := c.CapturedLLMInvocation.Validate(); err != nil {
+			return err
+		}
+	}
+
 	if err := validateUniqueWorkflowPortBindings(c.Ports); err != nil {
 		return err
 	}

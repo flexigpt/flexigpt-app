@@ -604,16 +604,21 @@ func retryCaptureChildCall(
 			}
 		}
 	}
-	if call.LLMInvocation != nil {
-		invocation, invocationErr := retryCaptureLLMInvocation(
+	if call.LLMTemplate != nil || call.CapturedLLMInvocation != nil {
+		interpreter, interpreterErr := NewWorkflowInterpreter()
+		if interpreterErr != nil {
+			return ProgramSnapshot{}, interpreterErr
+		}
+		invocation, invocationErr := interpreter.captureWorkflowCallInvocation(
 			program,
 			state,
-			*call.LLMInvocation,
+			call,
 		)
 		if invocationErr != nil {
 			return ProgramSnapshot{}, invocationErr
 		}
-		call.LLMInvocation = invocation
+		call.LLMTemplate = nil
+		call.CapturedLLMInvocation = &invocation
 	}
 	if step.Effect != nil &&
 		item.Effect.Kind == EffectKindKeyed {
@@ -634,26 +639,6 @@ func retryCaptureChildCall(
 	output := cloneRetryProgramSnapshot(snapshot)
 	output.Payload = payload
 	return output, nil
-}
-
-// retryCaptureLLMInvocation evaluates typed message and instruction templates
-// at the first logical call boundary. Later retry attempts must not observe
-// changed state, messages, context, or prior outcomes and silently construct
-// another provider request.
-func retryCaptureLLMInvocation(
-	program WorkflowProgram,
-	state WorkflowState,
-	input WorkflowLLMInvocation,
-) (*WorkflowLLMInvocation, error) {
-	interpreter, err := NewWorkflowInterpreter()
-	if err != nil {
-		return nil, err
-	}
-	output, err := interpreter.captureWorkflowLLMInvocation(program, state, input)
-	if err != nil {
-		return nil, err
-	}
-	return &output, nil
 }
 
 func retryAttemptCallWorkItem(
@@ -679,7 +664,7 @@ func retryCapturedCallValues(
 	switch item.Type {
 	case WorkItemTypeTool:
 		if item.Input.Tool != nil {
-			return item.Input.Tool.Proposal.Arguments.Clone(),
+			return item.Input.Tool.Invocation.Arguments.Clone(),
 				jsonutil.MustCanonicalValue(map[string]any{}),
 				true
 		}

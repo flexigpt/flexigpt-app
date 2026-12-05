@@ -916,7 +916,7 @@ func (p WorkItemPayload) Validate(kind WorkItemType) error {
 		if p.Tool == nil {
 			return errors.New("tool work item has no payload")
 		}
-		return p.Tool.Proposal.Validate()
+		return p.Tool.Invocation.Validate()
 	case WorkItemTypeService, WorkItemTypeActivity:
 		if p.External == nil ||
 			p.External.ID == "" ||

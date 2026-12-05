@@ -151,6 +151,19 @@ An Execution is one durable run of a Workflow graph.
 
 It owns graph progress, not the internal protocol of a model interaction.
 
+An Execution has one host:
+
+- A Session-backed Execution belongs to one canonical BaseSession document.
+  It can own or observe Base Turns, conversation handoffs, and Session-scoped
+  graph data.
+- An anonymous Execution has no BaseSession, conversation, or normal Turn.
+  It retains an execution principal, program snapshot, command ledger,
+  WorkItems, attempts, waits, budgets, effects, and event sequence in its own
+  durable document.
+
+Anonymous means that the Execution has no conversation aggregate. It does not
+mean that the Execution has no authorization, tenant, or policy identity.
+
 An Execution can:
 
 - Contain no model interactions.
@@ -178,7 +191,13 @@ A WorkItem is a graph scheduling unit. Its responsibilities include:
 
 For a Model or Agent node, the WorkItem references a Base Turn. It does not independently execute provider requests or retain a second model transcript.
 
-For a direct Tool, Service, or Activity node, the WorkItem owns graph scheduling around a domain operation. It does not require a model Turn when no model interaction exists.
+For a direct Tool node, the WorkItem owns graph scheduling around one prepared
+direct Tool invocation. A direct Tool is not a provider Tool call, Base Turn
+ToolCall, or model continuation. It does not require a model Turn.
+
+For a Service or Activity node, the WorkItem owns graph scheduling around a
+genuine non-Tool domain operation. Service and Activity bindings do not act as
+an alternate implementation path for Tool behavior.
 
 ```mermaid
 flowchart TB
@@ -309,26 +328,50 @@ Workflow setup does not execute graph control flow or duplicate Base provider ex
 
 ### 4.5. Workflow-to-Base interaction boundary
 
-The interaction boundary has two necessary translations:
+The runtime has three narrow execution boundaries:
 
 - Concrete Workflow node input into a Base-owned Turn request.
 - Base Turn progress and terminal facts into graph-node progress.
+- Direct Workflow Tool target and graph input into a prepared direct Tool
+  invocation.
 
-This boundary is narrow. It does not translate between two complete model execution representations.
+The Base Turn boundary does not translate between two complete model execution
+representations.
 
-Direct Workflow Tool nodes persist a prepared Base `ToolCallProposal` during
-Workflow admission. The Workflow graph adapter calls the shared BaseSession
-`ToolExecutor`; it does not construct another Go, MCP, or Skill executor.
+Direct Tool preparation and execution use BaseSession-owned, session-agnostic
+contracts. A direct Tool invocation has a direct origin, prepared Go or MCP
+binding, explicit canonical arguments, and no provider Tool-call identity.
 
-There is no `agentruntimesetup/workflowsessionruntime` package. Its duplicate
-direct-Tool binder was removed after its graph-only wait and result adaptation
-was moved into `agentruntime-go/workflowsession`.
+The composed direct Tool service adapts its invocation to the existing native
+Go and MCP executors. This adapter is process-local. No durable Workflow or
+BaseSession record stores a synthetic model ToolCall.
 
-Direct Workflow Tool adaptation now uses BaseSession `ToolExecutor` contracts.
-Workflow retains graph dispatch, WorkItem waits, effect projection, and graph
-completion routing.
+Workflow retains graph dispatch, WorkItem waits, effect projection, retry,
+budget, compensation, and graph completion routing.
 
-### 4.6. Domain execution
+### 4.6. Direct Tool execution
+
+Direct-capable Tool classes are:
+
+- Artifact-backed Go Tools.
+- MCP Tools.
+
+Provider SDK Tools remain provider-managed inside a Base ModelOperation. Skill
+Tools remain Base Turn-owned because they require a private Skill session. MCP
+App Tools remain App-scoped because they require App instance and view
+authorization.
+
+Direct Tool origins are:
+
+- `model`
+- `user`
+- `app`
+- `automation`
+
+`automation` identifies Workflow, trigger, and non-model Agent orchestration.
+MCP policy and approval receive this source directly.
+
+### 4.7. Domain execution
 
 Native execution stays in its owning domain.
 
@@ -340,11 +383,17 @@ Native execution stays in its owning domain.
 | MCP                           | Connection state, discovery, policy, approvals, source identity, digests, invocation, and App policy      |
 | Skill                         | Skill registration, rendering, private sessions, lifecycle Tools, and active-state observation            |
 | Attachment                    | Source inspection, immutable capture, handles, and materialization                                        |
-| Service and Activity bindings | Native operation preparation, execution, result conversion, and private state                             |
+| Direct Tool service           | Direct Tool preparation, origin, evaluation, wait resolution, native dispatch, and result conversion      |
+| Service and Activity bindings | Genuine non-Tool native operations, private state, and result conversion                                  |
 
 Runtime domains remain independent of Session and Workflow state machines. Setup adapters can implement Session or Workflow ports over those domains.
 
 MCP policy must not move into either Session runtime.
+
+URL normalization is Attachment-domain request-response behavior. Workflow
+does not register or invoke it. Apply unified diff is an artifact-backed Go
+Tool and uses the ordinary direct Tool, model ToolCall, or user direct Tool
+path. Assistant Markdown has no authority to execute a Tool.
 
 ## 5. Required Model and Agent node behavior
 
@@ -447,13 +496,26 @@ Persisted graph output is valid where later expressions need a stable value. Its
 
 ### 5.6. Direct domain nodes
 
-A direct Workflow Tool, Service, or Activity call can exist without any model interaction.
+A direct Workflow Go or MCP Tool can exist without a model interaction. The
+Workflow WorkItem persists the prepared direct Tool invocation and owns graph
+lifecycle state.
 
-Workflow owns its scheduling, graph attempts, effects, retries, and completion relationships. The owning domain performs native execution.
+```text
+Workflow admission
+  -> prepared direct Tool target
+  -> WorkItem direct Tool invocation
+  -> direct Tool evaluation, wait, or execution
+  -> WorkItem output and graph effect facts
+```
 
-No artificial Base Turn is required for deterministic graph work or a direct domain operation.
+A direct Tool has explicit canonical arguments and final structured output.
+The generic direct Tool contract does not merge graph input ports into Tool
+arguments and does not expose a Tool output stream.
 
-Shared native execution and output conversion must still be reused where behavior is identical.
+No artificial Base Turn is required for deterministic graph work or a direct
+Tool invocation. Shared direct Tool preparation, policy evaluation, native
+execution, approval handling, and output conversion remain common across
+Workflow, user direct requests, and Base model Tool adapters.
 
 ### 5.7. Handoffs
 
@@ -692,6 +754,16 @@ runtime domains must not import Session runtimes
 Session runtimes must not import Artifact Store implementation packages
 ```
 
+The target dependency direction for direct Tool execution is:
+
+```text
+agentruntime-go/tool -> owning Tool and MCP domain contracts
+basesession -> agentruntime-go/tool
+workflowsession -> agentruntime-go/tool
+agentruntimesetup/toolruntime -> agentruntime-go/tool and domain setup
+cmd/agentgo -> composed direct Tool service
+```
+
 Captured source-contribution contracts used by both Workflow setup and Base
 Turn preparation are BaseSession-owned. Workflow setup produces those facts,
 and BaseSession lowers them into its invocation configuration and captured
@@ -795,10 +867,22 @@ WorkItems retain Base Turn references, graph-attempt identity, and graph-visible
 provenance projections. BaseSession remains the sole owner of provider dispatch,
 streams, model-originated Tools, Tool attempts, continuation, waits, and usage.
 
+Workflow LLM invocation templates and captured invocations are now separate
+durable types. The interpreter evaluates a template once at the graph logical
+boundary. A captured invocation retains its logical capture time, literal
+messages, instructions, defaults, target facts, and graph context. BaseTurnWork
+then retains the concrete Base interaction boundary.
+
 The source-pinned `PreparedContributionPlan` is now BaseSession-owned. Workflow
 setup creates it, BaseSession lowers it in recorded contribution order, and
 WorkflowSession retains only the resulting Base Turn configuration,
 `CapturedInvocation`, and graph input boundary.
+
+Artifact source reads, Artifact identity checks, and selection-pin comparison
+are shared through `contributionruntime` and BaseSession. Normal Session setup
+retains live-resolution diagnostics and normal interaction policy. Workflow
+admission retains strict source-pinned capture policy. These are different
+adapters over shared source primitives, not duplicate provider execution.
 
 Workflow admission resolves effective Base invocation defaults from captured
 Session defaults and node call defaults before it prepares each target. It
@@ -813,7 +897,13 @@ batching, and Workflow-owned continuation controls. Direct Workflow Tool,
 Service, and Activity WorkItems remain because they are graph-scheduled domain
 operations rather than model-originated Tool protocol state. Direct Tool
 WorkItems retain a prepared Base Tool binding and use the same composed
-`ToolExecutor` instance as BaseSession.
+direct Tool service as session-free user requests.
+
+The direct Tool WorkItem retains `DirectToolInvocation`, not
+`ToolCallProposal`. Its durable state contains no provider call identity,
+choice ID, required-result continuation flag, Turn identity, or conversation
+history. The composed direct Tool service uses an ephemeral adapter for the
+existing native executor boundary only.
 
 Workflow Model and Agent nodes pass captured MCP context through their isolated
 Base Turn message boundary. They pass captured MCP provider Tool choices and
@@ -881,6 +971,12 @@ Remaining reconciliation includes:
 - Base tombstones with accepted command records are delivered through the preferred sink.
 - Attachment snapshots use the BaseSession schema identifier and do not import
   WorkflowSession. Base-only runtime composition can retain attachments.
+
+Anonymous Workflow Execution persistence is not implemented. Current Workflow
+Executions remain Session-backed and are stored only in the optional Workflow
+extension. `sessionstorev3` remains the persistence service for the target
+standalone Execution document. The document is a separate Store document kind,
+contains no Base payload, and never creates a synthetic Session.
 
 ### 9.7. Integration details requiring correction
 
@@ -1030,6 +1126,11 @@ Completion condition: the graph engine retains its existing functional purpose w
 - [x] Reconcile duplicate Tool bindings and outputs through Base or owning domain contracts.
 - [x] Reuse Base Turn waits, controls, Tool lifecycle, and immutable operation snapshots for model-originated Tools.
 - [x] Retain graph wait payloads where timers, channels, events, or human assignment give them different behavior.
+- [x] Share Artifact source reads, Artifact identity checks, and selection-pin
+      comparison through `contributionruntime` and BaseSession while retaining
+      distinct normal and Workflow preparation policy adapters.
+- [x] Split Workflow LLM templates from captured invocations and remove the
+      duplicate invocation capture pass.
 - [x] Remove unused `PreparedContributionPlan` owner provenance. Contribution
       order and each contribution retain the owner facts used during lowering.
 - [x] Consolidate equivalent Service and Activity dispatch structures and helpers where their semantics match.
@@ -1053,7 +1154,47 @@ Completion condition: the graph engine retains its existing functional purpose w
 
 Completion condition: remaining similar structures have a documented functional difference, not only a different name or package.
 
-### 10.10. Application integration and completion
+### 10.10. Direct Tool execution and anonymous Workflow hosts
+
+- [x] Add BaseSession-owned session-agnostic direct Tool contracts for
+      preparation, origin, evaluation, wait resolution, execution, and rich
+      output.
+- [x] Replace durable direct Workflow `ToolCallProposal` state with a generic
+      prepared direct Tool invocation.
+- [x] Restrict direct execution to artifact-backed Go and MCP Tool bindings.
+- [x] Add explicit `automation` origin through MCP policy, approval,
+      invocation, and audit behavior.
+- [ ] Keep provider SDK Tools inside Base ModelOperations, Skill Tools inside
+      Base Turn Skill sessions, and MCP App Tools inside App lifecycle scope.
+- [x] Add a session-free user direct Tool request-response service with
+      process-private bounded approval-pending invocations.
+- [ ] Add explicit user-approved context staging for a direct result that
+      enters a later normal model interaction.
+- [x] Remove apply unified diff Workflow Activity registration. The
+      artifact-backed Go Tool remains the only Workflow apply-diff path.
+- [x] Remove URL normalization Workflow Service registration and retain URL
+      normalization as Attachment-domain request-response behavior.
+- [x] Keep assistant Markdown outside Tool execution authority.
+- [ ] Add a standalone anonymous Workflow Execution aggregate with an
+      execution principal, independent persistence, command identity, waits,
+      retries, budgets, effects, cancellation, and recovery.
+- [ ] Keep Session-backed Workflow Execution for Base Turns, conversation
+      handoffs, and Session-scoped graph state.
+- [ ] Retain Service and Activity targets only for genuine non-Tool domain
+      contracts.
+
+Completion condition: a Go or MCP Tool has one native direct execution
+contract, while Base Turns, Session-free user requests, Session-backed
+Workflows, and anonymous Workflows retain only their distinct lifecycle state.
+
+### 10.11. Application integration and completion
+
+Current remaining architectural gaps:
+
+- Session-free user direct output has no explicit normal-chat context staging.
+- Anonymous Workflow Execution has no standalone document kind or Runtime host.
+- Service and Activity source contracts remain generic graph facilities and
+  require a separate inventory before any remaining application binding is added.
 
 - [x] Base and Workflow runtimes are initialized in Wails composition.
 - [x] Normal frontend behavior uses BaseSession.
@@ -1076,6 +1217,14 @@ The migration is complete when:
 - WorkflowSession contains graph state and Base interaction references, not another provider or Agent-loop runtime.
 - Direct domain nodes retain graph scheduling without artificial model Turns.
 - Base-only applications require no Workflow runtime.
+- Direct Go and MCP Tool execution uses one BaseSession-owned,
+  session-agnostic native contract.
+- Model ToolCalls, Workflow WorkItems, user direct requests, and anonymous
+  Workflow Executions retain only their distinct lifecycle facts.
+- Provider SDK Tools, Skill Tools, and MCP App Tools retain their specialized
+  owner boundaries.
+- URL normalization has no Workflow binding.
+- Apply unified diff has no Workflow Activity binding.
 - Parallel graph nodes have isolated interaction state.
 - Required Tool-result continuation and consumed-result protection remain enforced.
 - Restart, retry, cancellation, and deletion preserve durable ownership and command identity.

@@ -64,7 +64,7 @@ func validatePreparedTargetTransport(
 			}
 
 			if workflowTargetRequiresTypedLLMInvocation(target) &&
-				lowered.LLMInvocation == nil {
+				lowered.LLMTemplate == nil {
 				return fmt.Errorf(
 					"%w: call %q target %q requires the explicit typed model or agent invocation form",
 					ErrBindingUnavailable,

@@ -145,7 +145,7 @@ func (a *Admission) prepareRequirement(
 			if a.mcpTools == nil {
 				return workflowsessionRuntime.WorkflowRequirementFact{}, ErrBindingUnavailable
 			}
-			if _, err := a.mcpTools.PrepareWorkflowMCPTool(
+			if _, err := a.mcpTools.PrepareDirectMCPTool(
 				ctx,
 				pin,
 				target.Ref,

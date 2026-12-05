@@ -337,7 +337,7 @@ func completedOperationTarget(
 				"completed tool target is unavailable",
 			)
 		}
-		target.Name = item.Input.Tool.Proposal.Name
+		target.Name = item.Input.Tool.Invocation.Tool.Name
 
 	case WorkItemTypeService, WorkItemTypeActivity:
 		if item.Input.External == nil {
@@ -367,7 +367,7 @@ func compensationInput(item WorkItem) (jsonutil.CanonicalValue, error) {
 		if item.Input.Tool == nil {
 			return nil, errors.New("compensation tool input is unavailable")
 		}
-		return item.Input.Tool.Proposal.Arguments.Clone(), nil
+		return item.Input.Tool.Invocation.Arguments.Clone(), nil
 	case WorkItemTypeService, WorkItemTypeActivity:
 		if item.Input.External == nil {
 			return nil, errors.New("compensation external input is unavailable")

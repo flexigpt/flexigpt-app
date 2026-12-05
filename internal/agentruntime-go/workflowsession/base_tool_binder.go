@@ -12,28 +12,28 @@ import (
 const directToolBindingVersion = "base-tool/v1"
 
 // BaseToolBinder adapts graph-scheduled direct Tool work to the shared
-// BaseSession ToolExecutor contract. It owns no Tool implementation, source
-// resolution, client, credential, approval policy, or Tool-call transcript.
+// direct Tool service. It owns no Tool implementation, source resolution,
+// client, credential, approval policy, or Tool-call transcript.
 type BaseToolBinder struct {
-	tools         basesession.ToolExecutor
+	tools         basesession.DirectToolService
 	deterministic DeterministicExecutor
 }
 
 type boundDirectTool struct {
-	call          basesession.ToolCall
+	invocation    basesession.DirectToolInvocation
 	authorization jsonutil.CanonicalValue
 }
 
 type boundDirectToolWait struct {
-	call              basesession.ToolCall
+	invocation        basesession.DirectToolInvocation
 	executorReference string
 }
 
 func NewBaseToolBinder(
-	tools basesession.ToolExecutor,
+	tools basesession.DirectToolService,
 ) (*BaseToolBinder, error) {
 	if tools == nil {
-		return nil, errors.New("shared BaseSession Tool executor is unavailable")
+		return nil, errors.New("shared direct Tool service is unavailable")
 	}
 	return &BaseToolBinder{tools: tools}, nil
 }
@@ -96,35 +96,28 @@ func (b *BaseToolBinder) bindDirectTool(
 		return BindResult{}, errors.New("workflow Tool binding is unavailable")
 	}
 
-	proposal := request.WorkItem.Input.Tool.Proposal
-	if proposal.Binding.Kind == basesession.ToolBindingKindUnresolved {
-		return BindResult{}, errors.New(
-			"workflow Tool binding was not prepared during admission",
-		)
-	}
-	if err := proposal.Validate(); err != nil {
+	invocation := request.WorkItem.Input.Tool.Invocation
+	if err := invocation.Validate(); err != nil {
 		return BindResult{}, err
 	}
 
-	call := directToolCall(proposal)
-	evaluation, err := b.tools.EvaluateTool(
+	evaluation, err := b.tools.EvaluateDirectTool(
 		ctx,
-		basesession.ToolExecutionRequest{
-			SessionID: request.Session.ID,
-			ToolCall:  call,
+		basesession.DirectToolExecutionRequest{
+			Invocation: invocation,
 		},
 	)
 	if err != nil {
 		return BindResult{}, err
 	}
 
-	semantic := directToolSemanticBinding(call)
+	semantic := directToolSemanticBinding(invocation)
 	switch evaluation.Decision {
 	case basesession.ToolEvaluationAllowed:
 		return BindResult{
 			SemanticBinding: semantic,
 			Private: boundDirectTool{
-				call:          call,
+				invocation:    invocation,
 				authorization: evaluation.Authorization,
 			},
 		}, nil
@@ -161,7 +154,7 @@ func (b *BaseToolBinder) bindDirectTool(
 				RuntimeBound:       true,
 			},
 			Private: boundDirectToolWait{
-				call:              call,
+				invocation:        invocation,
 				executorReference: evaluation.Wait.ExecutorReference,
 			},
 		}, nil
@@ -185,11 +178,10 @@ func (b *BaseToolBinder) executeDirectTool(
 		)
 	}
 
-	result, err := b.tools.ExecuteTool(
+	result, err := b.tools.ExecuteDirectTool(
 		ctx,
-		basesession.ToolExecutionRequest{
-			SessionID:     request.Session.ID,
-			ToolCall:      private.call,
+		basesession.DirectToolExecutionRequest{
+			Invocation:    private.invocation,
 			Authorization: private.authorization,
 		},
 	)
@@ -210,11 +202,10 @@ func (b *BaseToolBinder) resolveDirectToolWait(
 		)
 	}
 
-	resolution, err := b.tools.ResolveToolWait(
+	resolution, err := b.tools.ResolveDirectToolWait(
 		ctx,
-		basesession.ToolWaitResolutionRequest{
-			SessionID:         request.Session.ID,
-			ToolCall:          private.call,
+		basesession.DirectToolWaitResolutionRequest{
+			Invocation:        private.invocation,
 			Resolution:        basesession.WaitResolution(request.Resolution),
 			Input:             request.Response,
 			ExecutorReference: private.executorReference,
@@ -229,9 +220,9 @@ func (b *BaseToolBinder) resolveDirectToolWait(
 		return WaitResolutionResult{
 			Resume: true,
 			Bound: &BoundWork{
-				SemanticBinding: directToolSemanticBinding(private.call),
+				SemanticBinding: directToolSemanticBinding(private.invocation),
 				Private: boundDirectTool{
-					call:          private.call,
+					invocation:    private.invocation,
 					authorization: resolution.Authorization,
 				},
 			},
@@ -259,36 +250,16 @@ func (b *BaseToolBinder) resolveDirectToolWait(
 	}
 }
 
-func directToolCall(
-	proposal basesession.ToolCallProposal,
-) basesession.ToolCall {
-	return basesession.ToolCall{
-		ID:              proposal.ID,
-		ProviderCallID:  proposal.ProviderCallID,
-		Name:            proposal.Name,
-		ChoiceID:        proposal.ChoiceID,
-		DisplayName:     proposal.DisplayName,
-		Description:     proposal.Description,
-		Type:            proposal.Type,
-		Arguments:       proposal.Arguments,
-		Binding:         proposal.Binding,
-		Required:        proposal.Required,
-		ProviderManaged: proposal.ProviderManaged,
-		Automatic:       proposal.Automatic,
-		Source:          proposal.Source,
-	}
-}
-
 func directToolSemanticBinding(
-	call basesession.ToolCall,
+	invocation basesession.DirectToolInvocation,
 ) SemanticBinding {
-	target := string(call.ID)
+	target := string(invocation.ID)
 	if target == "" {
-		target = call.Name
+		target = invocation.Tool.Name
 	}
 	return SemanticBinding{
 		Version:           directToolBindingVersion,
-		TargetFingerprint: string(call.Binding.Kind) + ":" + target,
+		TargetFingerprint: string(invocation.Tool.Binding.Kind) + ":" + target,
 		BoundAt:           time.Now().UTC(),
 	}
 }

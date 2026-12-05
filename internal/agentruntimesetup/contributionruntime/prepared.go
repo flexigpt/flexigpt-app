@@ -31,6 +31,16 @@ const (
 	workspaceInstructionPrefix       = "workspace:"
 )
 
+// ArtifactReader is the common source-read boundary used by normal Session
+// setup and Workflow contribution preparation. It intentionally exposes only
+// the ordered Artifact snapshot read needed for identity and pin handling.
+type ArtifactReader interface {
+	GetMany(
+		ctx context.Context,
+		refs []artifactModel.ArtifactRef,
+	) ([]artifactModel.Artifact, error)
+}
+
 // InstructionSkillRenderer is the Skill-domain boundary used during
 // contribution preparation to render instruction-mode Skills.
 type InstructionSkillRenderer interface {
@@ -81,7 +91,7 @@ type Request struct {
 }
 
 type Preparer struct {
-	artifacts         artifact.API
+	artifacts         ArtifactReader
 	agents            *agentAPI.Service
 	workspaces        *workspaceAPI.Service
 	texts             *textAPI.Service
@@ -141,67 +151,79 @@ func ArtifactRefForPin(
 	}
 }
 
-func PinArtifactRef(
+// ReadArtifact performs one ordered source snapshot read. It is intentionally
+// independent from availability policy. Normal Session setup and Workflow
+// admission apply their own availability policy after this shared identity
+// boundary returns.
+func ReadArtifact(
 	ctx context.Context,
-	artifacts artifact.API,
+	artifacts ArtifactReader,
 	ref artifactModel.ArtifactRef,
-) (basesession.ArtifactPin, error) {
+) (artifactModel.Artifact, error) {
 	if artifacts == nil {
-		return basesession.ArtifactPin{}, errors.New(
+		return artifactModel.Artifact{}, errors.New(
 			"artifact store reader is unavailable",
 		)
 	}
 	if err := ref.Validate(); err != nil {
-		return basesession.ArtifactPin{}, err
+		return artifactModel.Artifact{}, err
 	}
+
 	values, err := artifacts.GetMany(ctx, []artifactModel.ArtifactRef{ref})
+	if err != nil {
+		return artifactModel.Artifact{}, err
+	}
+	if len(values) != 1 || values[0].Ref() != ref {
+		return artifactModel.Artifact{}, errors.New(
+			"artifact reader returned an unexpected artifact",
+		)
+	}
+	return values[0], nil
+}
+
+func PinArtifactRef(
+	ctx context.Context,
+	artifacts ArtifactReader,
+	ref artifactModel.ArtifactRef,
+) (basesession.ArtifactPin, error) {
+	value, err := ReadArtifact(ctx, artifacts, ref)
 	if err != nil {
 		return basesession.ArtifactPin{}, err
 	}
-	if len(values) != 1 || values[0].Ref() != ref ||
-		values[0].ResolvedDefinition == nil ||
-		strings.TrimSpace(string(*values[0].ResolvedDefinition)) == "" ||
-		values[0].State != artifactModel.StateAvailable ||
-		!values[0].Enabled {
+	if value.ResolvedDefinition == nil ||
+		strings.TrimSpace(string(*value.ResolvedDefinition)) == "" ||
+		value.State != artifactModel.StateAvailable ||
+		!value.Enabled {
 		return basesession.ArtifactPin{}, errors.New(
 			"selected artifact is unavailable",
 		)
 	}
 	return basesession.ArtifactPin{
-		RootID:     string(values[0].RootID),
-		ArtifactID: string(values[0].ID),
-		Revision:   values[0].Revision,
-		Digest:     string(*values[0].ResolvedDefinition),
+		RootID:     string(value.RootID),
+		ArtifactID: string(value.ID),
+		Revision:   value.Revision,
+		Digest:     string(*value.ResolvedDefinition),
 	}, nil
 }
 
 func PinArtifactSelection(
 	ctx context.Context,
-	artifacts artifact.API,
+	artifacts ArtifactReader,
 	selection basesession.ArtifactSelection,
 ) (basesession.ArtifactPin, error) {
 	pin, err := PinArtifactRef(ctx, artifacts, ArtifactRefForSelection(selection))
 	if err != nil {
 		return basesession.ArtifactPin{}, err
 	}
-	if selection.ExpectedRevision != 0 &&
-		selection.ExpectedRevision != pin.Revision {
-		return basesession.ArtifactPin{}, errors.New(
-			"selected artifact revision changed",
-		)
-	}
-	if selection.ExpectedDigest != "" &&
-		selection.ExpectedDigest != pin.Digest {
-		return basesession.ArtifactPin{}, errors.New(
-			"selected artifact definition changed",
-		)
+	if err := basesession.CheckArtifactSelectionPin(selection, pin); err != nil {
+		return basesession.ArtifactPin{}, err
 	}
 	return pin, nil
 }
 
 func VerifyArtifactPin(
 	ctx context.Context,
-	artifacts artifact.API,
+	artifacts ArtifactReader,
 	pin basesession.ArtifactPin,
 ) error {
 	current, err := PinArtifactRef(ctx, artifacts, ArtifactRefForPin(pin))
