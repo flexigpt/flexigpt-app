@@ -444,7 +444,10 @@ A graph retry retains only the prior Turn ID until the next admission facts
 commit. It reads the first operation of that authoritative Base Turn to
 construct the next pending Base admission. It does not retain a second
 executable transcript, model configuration, or copied historical Base Turn
-reference after admission.
+reference after admission. Retry-boundary Model and Agent children use the
+same source-only transfer. Their next child snapshot strips captured LLM
+invocation and port-input facts, retains only the prior Base Turn ID, and
+creates a source-only `BaseTurnWork` for BaseSession reconstruction.
 
 ### 5.2. Input capture and history
 
@@ -907,6 +910,12 @@ pending. After admission, the WorkItem retains the Base Turn relationship and
 graph provenance only. A graph retry reconstructs a new pending admission from
 the prior Base Turn’s first operation.
 
+Retry-boundary Model and Agent retries now use the same transfer rule. When
+the initial child Base Turn is admitted, Workflow removes the captured
+invocation and captured port-input payload from both the active child snapshot
+and its retry template. The retry boundary retains only the Base Turn ID until
+the next source-only `BaseTurnWork` commits its reconstructed admission.
+
 The source-pinned `PreparedContributionPlan` is now BaseSession-owned. Workflow
 setup creates it, BaseSession lowers it in recorded contribution order, and
 WorkflowSession retains only the resulting Base Turn configuration,
@@ -1257,7 +1266,10 @@ Completion condition: the graph engine retains its existing functional purpose w
       evidence only when retry transfers ownership away from current WorkItem
       output. Base Turn retry stores its historical Base Turn ID on the
       graph Attempt and keeps only a temporary retry source ID before the next
-      Base admission commits.
+      Base admission commits. Retry-boundary Model and Agent children use the
+      same source-only handoff, and their next child snapshot removes captured
+      LLM invocation and port-input payloads before Base admission
+      reconstruction.
 - [x] Remove obsolete Workflow continuation, automatic Tool control, and
       child-frame handoff controls, including orphan Workflow Tool mutation
       command types and the unimplemented Base Turn continue control. Base Turn
@@ -1370,6 +1382,11 @@ own graph facts; user direct execution creates no durable record.
 - [x] Consolidate shared local Tool-batch driver progression in BaseSession.
       Single-model and Agent policies retain different terminal and
       continuation behavior without duplicate Tool dispatch state machines.
+- [x] Reconcile retry-boundary Model and Agent retries with Base Turn source
+      transfer. After initial admission, the retry boundary removes captured
+      invocation and port-input copies, retains only the admitted Base Turn
+      ID, and uses `BaseTurnWork.RetrySourceTurnID` to reconstruct the next
+      admission from the first operation of the authoritative Base Turn.
 
 ## 11. Completion criteria
 

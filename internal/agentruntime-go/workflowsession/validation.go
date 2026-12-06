@@ -1026,7 +1026,7 @@ func (w BaseTurnWork) Validate() error {
 				"admitted base turn work retains an admission payload",
 			)
 		}
-	case w.Admission == nil:
+	case w.Admission == nil && w.RetrySourceTurnID == "":
 		return errors.New(
 			"unadmitted base turn work has no admission payload",
 		)

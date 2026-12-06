@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -30,15 +31,16 @@ type retryProgramAttempt struct {
 }
 
 type retryProgramState struct {
-	Attempt                 int                      `json:"attempt"`
-	ChildFrameID            ProgramFrameID           `json:"childFrameID,omitempty"`
-	RetryWorkItemID         WorkItemID               `json:"retryWorkItemID,omitempty"`
-	RetryAt                 *time.Time               `json:"retryAt,omitempty"`
-	LastError               *SanitizedError          `json:"lastError,omitempty"`
-	Attempts                []retryProgramAttempt    `json:"attempts,omitempty"`
-	TargetSets              []WorkflowTargetSetState `json:"targetSets,omitempty"`
-	CapturedChild           *ProgramSnapshot         `json:"capturedChild,omitempty"`
-	CausalEffectWorkItemIDs []WorkItemID             `json:"causalEffectWorkItemIDs,omitempty"`
+	Attempt                   int                      `json:"attempt"`
+	ChildFrameID              ProgramFrameID           `json:"childFrameID,omitempty"`
+	RetryWorkItemID           WorkItemID               `json:"retryWorkItemID,omitempty"`
+	RetryAt                   *time.Time               `json:"retryAt,omitempty"`
+	LastError                 *SanitizedError          `json:"lastError,omitempty"`
+	Attempts                  []retryProgramAttempt    `json:"attempts,omitempty"`
+	TargetSets                []WorkflowTargetSetState `json:"targetSets,omitempty"`
+	CapturedChild             *ProgramSnapshot         `json:"capturedChild,omitempty"`
+	BaseTurnRetrySourceTurnID basesession.TurnID       `json:"baseTurnRetrySourceTurnID,omitempty"`
+	CausalEffectWorkItemIDs   []WorkItemID             `json:"causalEffectWorkItemIDs,omitempty"`
 }
 
 func NewRetryBoundaryProgram(
@@ -206,10 +208,19 @@ func (i retryBoundaryInterpreter) startChild(
 	)
 	childSnapshot := payload.Child
 	if state.CapturedChild != nil {
-		childSnapshot = cloneRetryProgramSnapshot(
-			*state.CapturedChild,
-		)
+		childSnapshot = *state.CapturedChild
 	}
+	if state.BaseTurnRetrySourceTurnID != "" {
+		var sourceErr error
+		childSnapshot, _, sourceErr = retryProgramWithBaseTurnRetrySource(
+			childSnapshot,
+			state.BaseTurnRetrySourceTurnID,
+		)
+		if sourceErr != nil {
+			return ProgramTransition{}, sourceErr
+		}
+	}
+
 	child, err := retryProgramChildSnapshot(
 		childSnapshot,
 		state.TargetSets,
@@ -276,26 +287,20 @@ func (i retryBoundaryInterpreter) settleChild(
 	}
 
 	failure := retryBoundaryFrameFailure(*child)
+	sourceTurnID := retryChildBaseTurnID(execution, *child)
+	if sourceTurnID == "" {
+		sourceTurnID = state.BaseTurnRetrySourceTurnID
+	}
 	retryCaptureTargetSets(*child, &state)
 	state.CausalEffectWorkItemIDs = mergeWorkflowCausalEffectWorkItemIDs(
 		state.CausalEffectWorkItemIDs,
 		workflowFrameCausalEffectWorkItemIDs(*child),
 	)
-	if state.CapturedChild == nil {
-		captured, captureErr := retryCaptureChildCall(
-			execution,
-			*child,
-			payload.Child,
-		)
-		if captureErr != nil {
-			return ProgramTransition{}, captureErr
-		}
-		state.CapturedChild = &captured
-	}
 	retryFinishAttempt(&state, child.ID, now, failure)
 	state.ChildFrameID = ""
 
 	if child.Status == ProgramFrameStateCompleted {
+		state.BaseTurnRetrySourceTurnID = ""
 		status := ProgramFrameStateCompleted
 		return ProgramTransition{
 			State:  encodeRetryProgramState(state),
@@ -304,10 +309,31 @@ func (i retryBoundaryInterpreter) settleChild(
 		}, nil
 	}
 
-	if retryBoundaryCanRetry(execution, payload.Retry, state, *child, failure) {
+	if retryBoundaryCanRetry(
+		execution,
+		payload.Retry,
+		state,
+		*child,
+		failure,
+	) {
+		if sourceTurnID != "" {
+			state.BaseTurnRetrySourceTurnID = sourceTurnID
+			state.CapturedChild = nil
+		} else if state.CapturedChild == nil {
+			captured, captureErr := retryCaptureChildCall(
+				execution,
+				*child,
+				payload.Child,
+			)
+			if captureErr != nil {
+				return ProgramTransition{}, captureErr
+			}
+			state.CapturedChild = &captured
+		}
 		return i.scheduleBackoff(frame, payload, state, now)
 	}
 
+	state.BaseTurnRetrySourceTurnID = ""
 	status := ProgramFrameStateFailed
 	if child.Status == ProgramFrameStateCancelled {
 		status = ProgramFrameStateCancelled
@@ -401,6 +427,244 @@ func (i retryBoundaryInterpreter) settleBackoff(
 	state.RetryAt = nil
 	state.Attempt++
 	return i.startChild(frame, payload, state, now)
+}
+
+func retryChildBaseTurnID(
+	execution Execution,
+	child ProgramFrame,
+) basesession.TurnID {
+	var source basesession.TurnID
+	for _, item := range execution.WorkItems {
+		if item.FrameID != child.ID ||
+			item.Type != WorkItemTypeBaseTurn ||
+			item.Input.BaseTurn == nil ||
+			item.Input.BaseTurn.Reference == nil ||
+			!item.Input.BaseTurn.Reference.Admitted {
+			continue
+		}
+
+		reference := item.Input.BaseTurn.Reference
+		if reference.TurnID == "" {
+			continue
+		}
+		if source != "" && source != reference.TurnID {
+			return ""
+		}
+		source = reference.TurnID
+	}
+	return source
+}
+
+// transferRetryBaseTurnSourceLocked removes copied Model or Agent invocation
+// facts from a retry child as soon as BaseSession has admitted its Turn. The
+// retry boundary keeps only the Base Turn ID until it creates the next graph
+// attempt.
+func (r *Runtime) transferRetryBaseTurnSourceLocked(
+	execution *Execution,
+	item *WorkItem,
+	sourceTurnID basesession.TurnID,
+) (bool, error) {
+	if execution == nil || item == nil || sourceTurnID == "" {
+		return false, nil
+	}
+
+	child := mutableFrame(execution, item.FrameID)
+	if child == nil || child.ParentFrameID == "" {
+		return false, nil
+	}
+	parent := mutableFrame(execution, child.ParentFrameID)
+	if parent == nil ||
+		parent.Program.InterpreterID != BuiltinRetryBoundaryInterpreterID ||
+		parent.Program.InterpreterVersion != retryBoundaryInterpreterVersion {
+		return false, nil
+	}
+
+	state, err := jsonutil.DecodeCanonicalValue[retryProgramState](
+		parent.State.Data,
+	)
+	if err != nil {
+		return false, errors.New("decode retry boundary state")
+	}
+	if state.ChildFrameID != child.ID {
+		return false, nil
+	}
+
+	payload, err := jsonutil.DecodeCanonicalValue[retryProgramPayload](
+		parent.Program.Payload,
+	)
+	if err != nil {
+		return false, errors.New("decode retry boundary program")
+	}
+
+	childProgram, childChanged, err := discardRetryBaseTurnInvocation(
+		child.Program,
+	)
+	if err != nil {
+		return false, err
+	}
+	retryProgram, retryChanged, err := discardRetryBaseTurnInvocation(
+		payload.Child,
+	)
+	if err != nil {
+		return false, err
+	}
+
+	changed := false
+	now := r.now()
+	if childChanged {
+		child.Program = childProgram
+		child.UpdatedAt = now
+		changed = true
+	}
+	if retryChanged {
+		payload.Child = retryProgram
+		encoded, encodeErr := canonicalWorkflowValue(payload)
+		if encodeErr != nil {
+			return false, encodeErr
+		}
+		parent.Program.Payload = encoded
+		changed = true
+	}
+	if state.BaseTurnRetrySourceTurnID != sourceTurnID ||
+		state.CapturedChild != nil {
+		state.BaseTurnRetrySourceTurnID = sourceTurnID
+		state.CapturedChild = nil
+		parent.State = encodeRetryProgramState(state)
+		changed = true
+	}
+	if changed {
+		parent.UpdatedAt = now
+	}
+	return changed, nil
+}
+
+func retryProgramWithBaseTurnRetrySource(
+	snapshot ProgramSnapshot,
+	sourceTurnID basesession.TurnID,
+) (ProgramSnapshot, bool, error) {
+	return rewriteRetryBaseTurnInvocation(
+		snapshot,
+		sourceTurnID,
+		true,
+		true,
+	)
+}
+
+func discardRetryBaseTurnInvocation(
+	snapshot ProgramSnapshot,
+) (ProgramSnapshot, bool, error) {
+	return rewriteRetryBaseTurnInvocation(
+		snapshot,
+		"",
+		false,
+		false,
+	)
+}
+
+func rewriteRetryBaseTurnInvocation(
+	snapshot ProgramSnapshot,
+	sourceTurnID basesession.TurnID,
+	retainSource bool,
+	requireCandidate bool,
+) (ProgramSnapshot, bool, error) {
+	if retainSource && sourceTurnID == "" {
+		return ProgramSnapshot{}, false, errors.New(
+			"retry Base Turn source is unavailable",
+		)
+	}
+
+	program, err := workflowProgramFromSnapshot(snapshot)
+	if err != nil {
+		return ProgramSnapshot{}, false, err
+	}
+
+	matches := 0
+	changed := false
+	err = WalkWorkflowBlock(&program.Root, WorkflowTreeVisitor{
+		OnStep: func(node WorkflowStepNode) error {
+			if node.Step.Call == nil ||
+				!retryBaseTurnCall(program, *node.Step.Call) {
+				return nil
+			}
+
+			matches++
+			if matches > 1 {
+				return errors.New(
+					"retry boundary child has more than one Base Turn call",
+				)
+			}
+
+			nextSource := basesession.TurnID("")
+			if retainSource {
+				nextSource = sourceTurnID
+			}
+			call := node.Step.Call
+			if call.LLMTemplate == nil &&
+				call.CapturedLLMInvocation == nil &&
+				len(call.PortInputs) == 0 &&
+				call.RetrySourceTurnID == nextSource {
+				return nil
+			}
+
+			call.LLMTemplate = nil
+			call.CapturedLLMInvocation = nil
+			call.PortInputs = nil
+			call.RetrySourceTurnID = nextSource
+			changed = true
+			return nil
+		},
+	})
+	if err != nil {
+		return ProgramSnapshot{}, false, err
+	}
+	if requireCandidate && matches == 0 {
+		return ProgramSnapshot{}, false, errors.New(
+			"retry boundary child has no Base Turn call",
+		)
+	}
+	if !changed {
+		return snapshot, false, nil
+	}
+
+	payload, err := canonicalWorkflowValue(program)
+	if err != nil {
+		return ProgramSnapshot{}, false, err
+	}
+	snapshot.Payload = payload
+	return snapshot, true, nil
+}
+
+func retryBaseTurnCall(
+	program WorkflowProgram,
+	call WorkflowCall,
+) bool {
+	if call.LLMTemplate != nil ||
+		call.CapturedLLMInvocation != nil ||
+		call.RetrySourceTurnID != "" {
+		return true
+	}
+	if call.Target.Kind != WorkflowValueLiteral {
+		return false
+	}
+
+	targetName, err := jsonutil.DecodeCanonicalValue[string](
+		call.Target.Literal,
+	)
+	if err != nil {
+		return false
+	}
+	target, found := program.Targets[targetName]
+	if !found {
+		return false
+	}
+	switch target.Kind {
+	case WorkflowTargetModel,
+		WorkflowTargetAgent,
+		WorkflowTargetProviderTool:
+		return true
+	default:
+		return false
+	}
 }
 
 func retryBoundaryCanRetry(
@@ -553,7 +817,7 @@ func retryCaptureChildCall(
 	}
 	if len(program.Root.Steps) != 1 ||
 		program.Root.Steps[0].Call == nil {
-		return cloneRetryProgramSnapshot(snapshot), nil
+		return snapshot, nil
 	}
 
 	_, state, err := decodeWorkflowProgram(frame)
@@ -567,15 +831,20 @@ func retryCaptureChildCall(
 		"step/"+step.ID,
 	)
 	if !found {
-		return cloneRetryProgramSnapshot(snapshot), nil
+		return snapshot, nil
+	}
+	if step.Call.RetrySourceTurnID != "" {
+		return snapshot, nil
 	}
 
 	input, contextValue, found := retryCapturedCallValues(item)
 	if !found {
-		return cloneRetryProgramSnapshot(snapshot), nil
+		return snapshot, nil
 	}
 
+	output := step
 	call := *step.Call
+	output.Call = &call
 	if state.PendingTarget != "" {
 		call.Target = WorkflowValue{
 			Kind:    WorkflowValueLiteral,
@@ -620,25 +889,24 @@ func retryCaptureChildCall(
 		call.LLMTemplate = nil
 		call.CapturedLLMInvocation = &invocation
 	}
-	if step.Effect != nil &&
+	if output.Effect != nil &&
 		item.Effect.Kind == EffectKindKeyed {
+		effect := *output.Effect
+		output.Effect = &effect
 		key := WorkflowValue{
 			Kind:    WorkflowValueLiteral,
 			Literal: jsonutil.MustCanonicalValue(item.Effect.IdempotencyKey),
 		}
-		step.Effect = cloneWorkflowStepEffect(step.Effect)
-		step.Effect.Key = &key
+		output.Effect.Key = &key
 	}
-	step.Call = &call
-	program.Root.Steps[0] = step
+	program.Root.Steps[0] = output
 
 	payload, err := canonicalWorkflowValue(program)
 	if err != nil {
 		return ProgramSnapshot{}, err
 	}
-	output := cloneRetryProgramSnapshot(snapshot)
-	output.Payload = payload
-	return output, nil
+	snapshot.Payload = payload
+	return snapshot, nil
 }
 
 func retryAttemptCallWorkItem(
@@ -678,18 +946,6 @@ func retryCapturedCallValues(
 	default:
 	}
 	return nil, nil, false
-}
-
-func cloneRetryProgramSnapshot(
-	value ProgramSnapshot,
-) ProgramSnapshot {
-	output := value
-	output.Payload = value.Payload.Clone()
-	if value.Artifact != nil {
-		artifact := *value.Artifact
-		output.Artifact = &artifact
-	}
-	return output
 }
 
 func retryProgramEventTime(
@@ -753,6 +1009,14 @@ func (s retryProgramState) Validate() error {
 			return errors.New(
 				"retry boundary captured child program is invalid",
 			)
+		}
+	}
+	if s.BaseTurnRetrySourceTurnID != "" {
+		if err := basesession.ValidateID(
+			"retry boundary Base Turn source ID",
+			string(s.BaseTurnRetrySourceTurnID),
+		); err != nil {
+			return err
 		}
 	}
 

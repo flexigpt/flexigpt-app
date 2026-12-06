@@ -180,7 +180,13 @@ type WorkflowCall struct {
 	InternalLifecycleChild bool                            `json:"internalLifecycleChild,omitempty"`
 	LLMTemplate            *WorkflowLLMInvocationTemplate  `json:"llmTemplate,omitempty"`
 	CapturedLLMInvocation  *CapturedWorkflowLLMInvocation  `json:"capturedLLMInvocation,omitempty"`
-	PortInputs             []PortInput                     `json:"portInputs,omitempty"`
+
+	// RetrySourceTurnID exists only while a retry boundary prepares its next
+	// Model or Agent child. The next BaseTurnWork reconstructs admission from
+	// this authoritative Base Turn instead of retaining another concrete
+	// invocation.
+	RetrySourceTurnID basesession.TurnID `json:"retrySourceTurnID,omitempty"`
+	PortInputs        []PortInput        `json:"portInputs,omitempty"`
 }
 
 // WorkflowLLMInvocationTemplate is the setup-lowered Model or Agent request
@@ -203,8 +209,9 @@ type WorkflowLLMInvocationTemplate struct {
 }
 
 // CapturedWorkflowLLMInvocation is one concrete graph-bound Model or Agent
-// request. Retry snapshots retain this value so later attempts do not evaluate
-// changed Workflow state, channel messages, or expressions.
+// request. A retry boundary retains it only until its Base Turn is admitted.
+// Later Model and Agent retries retain only that Base Turn identity and ask
+// BaseSession to reconstruct the next admission from its first operation.
 type CapturedWorkflowLLMInvocation struct {
 	Defaults        *basesession.InvocationDefaults                 `json:"defaults"`
 	Messages        []WorkflowLLMMessage                            `json:"messages"`
@@ -2884,6 +2891,15 @@ func (c WorkflowCall) Validate() error {
 	}
 	if c.CapturedLLMInvocation != nil {
 		if err := c.CapturedLLMInvocation.Validate(); err != nil {
+			return err
+		}
+	}
+
+	if c.RetrySourceTurnID != "" {
+		if err := basesession.ValidateID(
+			"workflow Base Turn retry source ID",
+			string(c.RetrySourceTurnID),
+		); err != nil {
 			return err
 		}
 	}

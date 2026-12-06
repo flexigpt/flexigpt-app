@@ -734,7 +734,9 @@ type BaseTurnWork struct {
 	Handoff   *ConversationHandoffIntent `json:"handoff,omitempty"`
 
 	// RetrySourceTurnID exists only between retry scheduling and persistence
-	// of the next Base admission facts. Historical relations belong to Attempt.
+	// of the next Base admission facts. Retry-boundary Model and Agent
+	// children use the same source-only transfer. Historical relations belong
+	// to Attempt.
 	RetrySourceTurnID basesession.TurnID `json:"retrySourceTurnID,omitempty"`
 }
 

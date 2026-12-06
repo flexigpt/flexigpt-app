@@ -335,6 +335,30 @@ func (r *Runtime) settleBaseTurnSnapshot(
 		work.Admission = nil
 		changed = true
 	}
+	if retryChanged, retryErr := r.transferRetryBaseTurnSourceLocked(
+		execution,
+		item,
+		reference.TurnID,
+	); retryErr != nil {
+		if reference.ConstraintError == nil {
+			setBaseTurnConstraintError(
+				reference,
+				ClassifyDomainError(
+					retryErr,
+					"base_turn_retry_transfer_failed",
+					ErrorCategoryExecution,
+				),
+			)
+			changed = true
+		}
+		controlCount := len(reference.Controls)
+		r.queueBaseTurnCancellationLocked(execution, item)
+		if len(reference.Controls) != controlCount {
+			changed = true
+		}
+	} else if retryChanged {
+		changed = true
+	}
 	if execution.Controls.CancellationRequested {
 		controlCount := len(reference.Controls)
 		r.queueBaseTurnCancellationLocked(execution, item)
@@ -730,10 +754,9 @@ func (r *Runtime) initializeBaseTurnWorkLocked(
 		return errors.New("base turn work item is unavailable")
 	}
 	work := item.Input.BaseTurn
-	if work.Admission == nil {
-		return errors.New("base turn admission payload is unavailable")
+	if work.Admission == nil && work.RetrySourceTurnID == "" {
+		return errors.New("base turn work item has no admission or retry source")
 	}
-	admission := work.Admission
 	if work.Reference == nil {
 		number := len(item.AttemptIDs) + 1
 		identity := string(execution.ID) + ":" + string(item.ID) + ":" + strconv.Itoa(number)
@@ -742,6 +765,11 @@ func (r *Runtime) initializeBaseTurnWorkLocked(
 			CommandID: basesession.CommandID("workflow-turn-start:" + identity),
 		}
 	}
+	if work.Admission == nil {
+		return nil
+	}
+
+	admission := work.Admission
 	if admission.Owner.Category == "" {
 		admission.Owner = basesession.TurnOwner{
 			Category: basesession.TurnOwnerCategoryExternal,
@@ -1151,6 +1179,23 @@ func (r *Runtime) dispatchBaseTurn(
 
 	reference.Admitted = true
 	item.Input.BaseTurn.Admission = nil
+	if _, retryErr := r.transferRetryBaseTurnSourceLocked(
+		execution,
+		item,
+		reference.TurnID,
+	); retryErr != nil {
+		if reference.ConstraintError == nil {
+			setBaseTurnConstraintError(
+				reference,
+				ClassifyDomainError(
+					retryErr,
+					"base_turn_retry_transfer_failed",
+					ErrorCategoryExecution,
+				),
+			)
+		}
+		r.queueBaseTurnCancellationLocked(execution, item)
+	}
 	if attempt := baseTurnAttempt(execution, reference); attempt != nil {
 		attempt.State = AttemptStateDispatched
 	}

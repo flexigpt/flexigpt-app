@@ -447,6 +447,38 @@ func (i *WorkflowInterpreter) invokeWorkflowLLMTarget(
 	budget *ExecutionBudget,
 	providerTool *ProviderManagedToolTarget,
 ) (ProgramTransition, error) {
+	if target.Kind != WorkflowTargetModel &&
+		target.Kind != WorkflowTargetAgent {
+		return workflowFailure(
+			state,
+			"workflow_target_invalid",
+			"workflow target is not model or agent",
+		)
+	}
+
+	if call.RetrySourceTurnID != "" {
+		// A retry boundary has already persisted the authoritative Base Turn
+		// identity. BaseTurnWork uses the shared BaseSession retry-admission
+		// path instead of retaining another concrete model interaction.
+		return i.workflowStepWork(
+			program,
+			state,
+			path,
+			WorkItemIntent{
+				ProgramPath: path,
+				Type:        WorkItemTypeBaseTurn,
+				Automatic:   true,
+				Effect:      effect,
+				Budget:      cloneBudget(budget),
+				Ports:       clonePortPlans(ports),
+				Input: WorkItemPayload{BaseTurn: &BaseTurnWork{
+					Handoff:           handoff,
+					RetrySourceTurnID: call.RetrySourceTurnID,
+				}},
+			},
+		)
+	}
+
 	if call.LLMTemplate == nil && call.CapturedLLMInvocation == nil {
 		return workflowFailure(
 			state,
@@ -477,13 +509,6 @@ func (i *WorkflowInterpreter) invokeWorkflowLLMTarget(
 		)
 	}
 
-	if target.Kind != WorkflowTargetModel && target.Kind != WorkflowTargetAgent {
-		return workflowFailure(
-			state,
-			"workflow_target_invalid",
-			"workflow target is not model or agent",
-		)
-	}
 	if providerTool != nil {
 		invocation.Defaults.ToolSelections = append(
 			invocation.Defaults.ToolSelections,
