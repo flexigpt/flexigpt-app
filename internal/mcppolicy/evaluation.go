@@ -158,7 +158,8 @@ func EvaluateTool(
 		}
 	}
 
-	if executionMode == MCPExecutionModeManual && input.Source != "user" {
+	if executionMode == MCPExecutionModeManual &&
+		manualExecutionRequiresApproval(input.Source) {
 		return ToolEvaluation{
 			Decision: ToolDecisionApprovalRequired,
 			Reason:   "manual execution mode requires approval",
@@ -200,6 +201,22 @@ func EvaluateTool(
 		Decision: ToolDecisionAllowed,
 		Reason:   PolicyAllowedReason,
 	}
+}
+
+// manualExecutionRequiresApproval makes user direct execution the only
+// source that can execute a manually configured Tool without a separate
+// approval. Model, App, and automation sources retain the policy boundary.
+//
+// Invocation adapters validate source values. Unknown values remain
+// non-user here and therefore fail closed to approval.
+func manualExecutionRequiresApproval(source string) bool {
+	switch source {
+	case "user":
+		return false
+	case "model", "app", "automation":
+	default:
+	}
+	return true
 }
 
 func TightenToolPolicy(

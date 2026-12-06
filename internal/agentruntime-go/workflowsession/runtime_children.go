@@ -720,10 +720,16 @@ func (r *Runtime) armExecutionDueTimesLocked(
 	r.armCleanupDeadlineLocked(ctx, sessionID, executionID, execution)
 	r.armExecutionRetriesLocked(ctx, sessionID, executionID, execution)
 	r.armExecutionResourceWaitsLocked(ctx, sessionID, executionID, execution)
-	for _, wait := range execution.Waits {
+	for _, item := range execution.WorkItems {
 		r.armBaseTurnAttemptDeadlineLocked(
-			ctx, sessionID, executionID, execution, wait.WorkItemID,
+			ctx,
+			sessionID,
+			executionID,
+			execution,
+			item.ID,
 		)
+	}
+	for _, wait := range execution.Waits {
 		if wait.Status == WaitStatusPending {
 			r.scheduleWaitDeadlineLocked(ctx, sessionID, executionID, wait)
 		}
@@ -738,11 +744,6 @@ func (r *Runtime) cancelExecutionDueTimesLocked(execution Execution) {
 	r.cancelExecutionDeadlineLocked(execution.ID)
 	r.cancelCleanupDeadlineLocked(execution.ID)
 	for _, wait := range execution.Waits {
-		r.cancelBaseTurnAttemptDeadlineLocked(
-			execution.SessionID,
-			execution.ID,
-			wait.WorkItemID,
-		)
 		r.cancelWaitDeadlineLocked(wait.ID)
 	}
 	for _, item := range execution.WorkItems {

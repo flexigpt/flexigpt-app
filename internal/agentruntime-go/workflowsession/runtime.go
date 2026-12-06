@@ -2432,21 +2432,9 @@ func (r *Runtime) finishWorkLocked(
 	switch {
 	case result.Confirmed &&
 		result.Error == nil:
-		if workflowMutatingToolObservationIsUncertain(
-			session,
-			*execution,
-			*item,
-			result,
-		) {
-			item.State = WorkItemStateUncertain
-			if attempt != nil {
-				attempt.State = AttemptStateUncertain
-			}
-		} else {
-			item.State = WorkItemStateCompleted
-			if attempt != nil {
-				attempt.State = AttemptStateConfirmed
-			}
+		item.State = WorkItemStateCompleted
+		if attempt != nil {
+			attempt.State = AttemptStateConfirmed
 		}
 		if attempt != nil {
 			attempt.FinishedAt = &now
@@ -2616,24 +2604,6 @@ func (r *Runtime) finishWorkLocked(
 // WorkItem settles. This includes late confirmations after cancellation and
 // ordinary effects that finish after the Saga body has already reached its
 // primary failure boundary.
-func workflowMutatingToolObservationIsUncertain(
-	session *Session,
-	execution Execution,
-	item WorkItem,
-	result WorkExecutionResult,
-) bool {
-	if item.Type != WorkItemTypeTool ||
-		item.Effect.Kind == EffectKindRead ||
-		result.Output == nil ||
-		result.Output.Tool == nil ||
-		result.Output.Tool.Kind == basesession.ToolResultKindSuccess ||
-		result.EffectState == nil ||
-		*result.EffectState != EffectStateUncertain {
-		return false
-	}
-	return false
-}
-
 func (r *Runtime) resumeSagaCompensationFramesLocked(
 	session *Session,
 	execution *Execution,

@@ -1165,6 +1165,9 @@ Completion condition: the graph engine retains its existing functional purpose w
       Workflow-only Skill preview contracts.
 - [x] Keep admitted direct Tool proposals in their WorkItems. The graph binder
       no longer writes a duplicate proposal back after Base Tool evaluation.
+- [x] Remove the inert Workflow mutating-Tool observation branch. Direct Tool
+      settlement now relies only on the shared confirmed result and explicit
+      effect-state contract.
 - [x] Delegate attachment-reference reconstruction to Attachment Runtime
       instead of maintaining a setup-side converter.
 - [x] Remove obsolete provider adapters, fallback model plans, Agent-loop constructors, and unused contracts.
@@ -1227,8 +1230,9 @@ own graph facts; user direct execution creates no durable record.
       Isolated external Turn input and captured defaults no longer depend on
       unrelated Base Session revision changes during preparation.
 - [x] Apply graph resource, concurrency, and per-attempt deadline handling to
-      Base Turn WorkItems. The Base Turn path now shares graph dispatch
-      preflight, retains resources through Base settlement, and cancels an
+      Base Turn WorkItems. The Base Turn path shares graph dispatch preflight,
+      retains resources through Base settlement, arms and cancels deadlines by
+      admitted Base Turn WorkItem identity, and cancels an
       admitted Turn when its graph attempt deadline expires.
 - [x] Reconcile Base Turn usage accounting with active interactions and budget
       excess. Usage now records against stable Base operation and Tool attempt
@@ -1237,10 +1241,11 @@ own graph facts; user direct execution creates no durable record.
       Binding state is a durable Base admission intent, and durable pending
       controls are resumed after Base reattachment instead of existing only in
       a process-private queue.
-- [ ] Verify the MCP policy evaluator's handling of the new `automation`
-      source. Supplied invocation, approval, direct Tool, and MCP server
-      contracts preserve `automation`, but the implementation that defines
-      `mcppolicy.EvaluateTool` was not included in the supplied paths.
+- [x] Verify MCP policy handling of the `automation` source.
+      `mcppolicy.EvaluateTool` treats automation as a non-user source for
+      manual execution. Direct Tool adaptation, MCP invocation validation,
+      and approval identity preserve the source from Workflow dispatch through
+      policy evaluation and approval resolution.
 
 ## 11. Completion criteria
 

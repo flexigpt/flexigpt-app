@@ -225,9 +225,6 @@ func (r *Runtime) settleBaseTurnSnapshot(
 			r.resumeBaseTurnAdmissionsLocked(ctx, session)
 			return
 		}
-		if !reference.Admitted {
-			return
-		}
 		r.settleUndispatchedWorkLocked(
 			session,
 			execution,
@@ -1087,12 +1084,15 @@ func (r *Runtime) resumeBaseTurnAdmissionsLocked(
 			if _, inFlight := r.baseTurnAdmissions[key]; inFlight {
 				continue
 			}
+			admissionSessionID := session.ID
+			admissionExecutionID := execution.ID
+			admissionWorkItemID := item.ID
 			r.launchAsync("WorkflowSession Base Turn admission recovery", func() {
 				r.dispatchBaseTurn(
 					context.WithoutCancel(ctx),
-					session.ID,
-					execution.ID,
-					item.ID,
+					admissionSessionID,
+					admissionExecutionID,
+					admissionWorkItemID,
 				)
 			}, nil)
 		}
