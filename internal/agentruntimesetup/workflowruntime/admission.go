@@ -32,7 +32,7 @@ var ErrBindingUnavailable = errors.New("workflow target binding is unavailable")
 // Workflow Tool target. It also identifies provider-managed SDK Tools, which
 // must remain part of a typed Base Turn model invocation.
 type WorkflowToolPreparer interface {
-	IsProviderManagedWorkflowTool(
+	IsProviderManagedTool(
 		ctx context.Context,
 		pin basesession.ArtifactPin,
 	) (bool, error)
@@ -81,14 +81,6 @@ type WorkflowInvocationTargetAdapter interface {
 		ctx context.Context,
 		agent basesession.ArtifactPin,
 	) (basesession.ArtifactPin, error)
-	PrepareWorkflowModelInvocation(
-		ctx context.Context,
-		model basesession.ArtifactPin,
-	) (basesession.PreparedContributionPlan, error)
-	PrepareWorkflowAgentInvocation(
-		ctx context.Context,
-		agent basesession.ArtifactPin,
-	) (basesession.PreparedContributionPlan, error)
 }
 
 type WorkflowCallInvocationTargetAdapter interface {
@@ -120,9 +112,7 @@ func NewAdmission(
 	invocationAdapters ...WorkflowInvocationTargetAdapter,
 ) (*Admission, error) {
 	if workflows == nil ||
-		artifacts == nil ||
-		tools == nil ||
-		mcpTools == nil {
+		artifacts == nil {
 		return nil, errors.New(
 			"workflow admission dependencies are incomplete",
 		)
@@ -660,7 +650,7 @@ func (a *Admission) bindTarget(
 			)
 		}
 
-		providerManaged, inspectErr := a.tools.IsProviderManagedWorkflowTool(
+		providerManaged, inspectErr := a.tools.IsProviderManagedTool(
 			ctx,
 			pin,
 		)
@@ -778,14 +768,6 @@ func (a *Admission) bindTarget(
 		if err != nil {
 			return workflowsessionRuntime.WorkflowTarget{}, err
 		}
-		if err := a.invocations.AdmitWorkflowAgentTarget(ctx, pin); err != nil {
-			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
-				"%w: workflow agent target %q: %w",
-				ErrBindingUnavailable,
-				target.Ref,
-				err,
-			)
-		}
 		return finalizeWorkflowTarget(document, target, workflowsessionRuntime.WorkflowTarget{
 			Kind:     workflowsessionRuntime.WorkflowTargetAgent,
 			Artifact: &pin,
@@ -806,14 +788,6 @@ func (a *Admission) bindTarget(
 		pin, err := a.pinInvocationTarget(ctx, targetPlan, closure)
 		if err != nil {
 			return workflowsessionRuntime.WorkflowTarget{}, err
-		}
-		if err := a.invocations.AdmitWorkflowModelTarget(ctx, pin); err != nil {
-			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
-				"%w: workflow model target %q: %w",
-				ErrBindingUnavailable,
-				target.Ref,
-				err,
-			)
 		}
 		return finalizeWorkflowTarget(document, target, workflowsessionRuntime.WorkflowTarget{
 			Kind:     workflowsessionRuntime.WorkflowTargetModel,

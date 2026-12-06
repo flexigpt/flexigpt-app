@@ -16,28 +16,28 @@ import (
 	toolv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/tool/contract/v1"
 )
 
-// WorkflowToolPreparer performs source-pinned Tool inspection used only during
-// Workflow admission. Direct Workflow execution uses GoExecutor and the
-// BaseSession ToolExecutor contract.
-type WorkflowToolPreparer struct {
+// DirectToolPreparer performs source-pinned Go Tool inspection for direct Tool
+// callers. Workflow admission and request-response direct execution share it.
+// Native execution remains owned by GoExecutor.
+type DirectToolPreparer struct {
 	tools *toolAPI.Service
 }
 
-func NewWorkflowToolPreparer(
+func NewDirectToolPreparer(
 	tools *toolAPI.Service,
-) (*WorkflowToolPreparer, error) {
+) (*DirectToolPreparer, error) {
 	if tools == nil {
 		return nil, errors.New(
-			"workflow tool preparer requires a tool service",
+			"direct tool preparer requires a tool service",
 		)
 	}
-	return &WorkflowToolPreparer{tools: tools}, nil
+	return &DirectToolPreparer{tools: tools}, nil
 }
 
 // PrepareDirectTool captures the immutable direct-capable Go Tool binding.
 // Workflow and user direct Tool requests retain this value without provider
 // Tool-call or Base Turn continuation fields.
-func (p *WorkflowToolPreparer) PrepareDirectTool(
+func (p *DirectToolPreparer) PrepareDirectTool(
 	ctx context.Context,
 	pin basesession.ArtifactPin,
 ) (basesession.PreparedDirectTool, error) {
@@ -74,7 +74,7 @@ func (p *WorkflowToolPreparer) PrepareDirectTool(
 	}, nil
 }
 
-func (p *WorkflowToolPreparer) IsProviderManagedWorkflowTool(
+func (p *DirectToolPreparer) IsProviderManagedTool(
 	ctx context.Context,
 	pin basesession.ArtifactPin,
 ) (bool, error) {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 )
@@ -20,35 +19,6 @@ func NewReferenceMaterializer(
 	runtime *attachmentRuntime.Runtime,
 ) *ReferenceMaterializer {
 	return &ReferenceMaterializer{runtime: runtime}
-}
-
-func (m *ReferenceMaterializer) Materialize(
-	ctx context.Context,
-	references []attachmentRuntime.AttachmentReference,
-) ([]attachmentRuntime.Attachment, error) {
-	if len(references) == 0 {
-		return nil, nil
-	}
-
-	output := make([]attachmentRuntime.Attachment, 0, len(references))
-	for index := range references {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-
-		value, err := attachmentRuntime.AttachmentFromReference(
-			references[index],
-		)
-		if err != nil {
-			return nil, fmt.Errorf(
-				"materialize attachment %d: %w",
-				index,
-				err,
-			)
-		}
-		output = append(output, *value)
-	}
-	return output, nil
 }
 
 // PrepareAttachments performs Session submission admission for attachment
@@ -107,50 +77,4 @@ func (m *ReferenceMaterializer) ContentBlocksForHandles(
 	}
 
 	return m.runtime.MaterializeBlocks(ctx, handles, attachmentRuntime.MaterializeOptions{})
-}
-
-// ContentBlocks materializes immutable snapshot handles. Durable BaseSession
-// replay never reads mutable source references.
-func (m *ReferenceMaterializer) ContentBlocks(
-	ctx context.Context,
-	references []attachmentRuntime.AttachmentReference,
-) ([]attachmentRuntime.ContentBlock, error) {
-	if len(references) == 0 {
-		return nil, nil
-	}
-	if m == nil || m.runtime == nil {
-		return nil, errors.New("attachment snapshot runtime is unavailable")
-	}
-
-	output := make([]attachmentRuntime.ContentBlock, 0, len(references))
-	for index := range references {
-		reference := references[index]
-		if reference.Handle == nil {
-			return nil, fmt.Errorf(
-				"durable attachment %d has no snapshot handle",
-				index,
-			)
-		}
-
-		handle := *reference.Handle
-		if strings.TrimSpace(reference.Mode) != "" {
-			handle.Mode = attachmentRuntime.AttachmentContentBlockMode(
-				reference.Mode,
-			)
-		}
-		blocks, err := m.runtime.MaterializeBlocks(
-			ctx,
-			[]attachmentRuntime.AttachmentHandle{handle},
-			attachmentRuntime.MaterializeOptions{},
-		)
-		if err != nil {
-			return nil, fmt.Errorf(
-				"materialize attachment snapshot %d: %w",
-				index,
-				err,
-			)
-		}
-		output = append(output, blocks...)
-	}
-	return output, nil
 }

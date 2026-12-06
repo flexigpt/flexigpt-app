@@ -409,10 +409,10 @@ func baseTurnAdmissionMatches(
 func baseTurnRetrySource(
 	work *BaseTurnWork,
 ) basesession.TurnID {
-	if work == nil || len(work.PreviousReferences) == 0 {
+	if work == nil {
 		return ""
 	}
-	return work.PreviousReferences[len(work.PreviousReferences)-1].TurnID
+	return work.RetrySourceTurnID
 }
 
 func baseTurnAdmissionFromSnapshot(
@@ -522,6 +522,7 @@ func (r *Runtime) prepareBaseTurnRetryAdmission(
 
 	previous := jsonutil.CloneJSONInValue(*session)
 	work.Admission = &admission
+	work.RetrySourceTurnID = ""
 	r.touchExecutionLocked(session, execution)
 	if err := r.persistLocked(
 		ctx,
@@ -668,11 +669,11 @@ func baseTurnAttempt(
 	execution *Execution,
 	reference *BaseTurnReference,
 ) *Attempt {
-	if execution == nil || reference == nil || reference.GraphAttemptID == "" {
+	if execution == nil || reference == nil || reference.TurnID == "" {
 		return nil
 	}
 	for index := range execution.Attempts {
-		if execution.Attempts[index].ID == reference.GraphAttemptID {
+		if execution.Attempts[index].BaseTurnID == reference.TurnID {
 			return &execution.Attempts[index]
 		}
 	}
@@ -709,7 +710,7 @@ func (r *Runtime) initializeBaseTurnWorkLocked(
 	}
 	admission := work.Admission
 	if work.Reference == nil {
-		number := len(work.PreviousReferences) + 1
+		number := len(item.AttemptIDs) + 1
 		identity := string(execution.ID) + ":" + string(item.ID) + ":" + strconv.Itoa(number)
 		work.Reference = &BaseTurnReference{
 			TurnID:    basesession.TurnID("workflow-turn:" + identity),
@@ -941,6 +942,7 @@ func (r *Runtime) dispatchBaseTurn(
 			execution.Attempts = append(execution.Attempts, Attempt{
 				ID:             AttemptID(r.newID()),
 				WorkItemID:     item.ID,
+				BaseTurnID:     reference.TurnID,
 				State:          AttemptStateIntent,
 				Number:         nextAttempt(*execution, item.ID),
 				EffectState:    EffectStateNotApplicable,
@@ -950,7 +952,6 @@ func (r *Runtime) dispatchBaseTurn(
 			})
 			attempt = &execution.Attempts[len(execution.Attempts)-1]
 			item.AttemptIDs = append(item.AttemptIDs, attempt.ID)
-			reference.GraphAttemptID = attempt.ID
 		} else if attempt.State != AttemptStateIntent {
 			r.mu.Unlock()
 			return

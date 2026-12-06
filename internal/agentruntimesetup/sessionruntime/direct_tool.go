@@ -12,8 +12,8 @@ import (
 
 type directToolService struct {
 	artifacts contributionruntime.ArtifactReader
-	goTools   *toolruntime.WorkflowToolPreparer
-	mcpTools  *mcpruntime.WorkflowTargetPreparer
+	goTools   *toolruntime.DirectToolPreparer
+	mcpTools  *mcpruntime.MCPPreparer
 	executor  basesession.ToolExecutor
 }
 
@@ -30,11 +30,11 @@ func newDirectToolService(
 		)
 	}
 
-	goTools, err := toolruntime.NewWorkflowToolPreparer(dependencies.Tools)
+	goTools, err := toolruntime.NewDirectToolPreparer(dependencies.Tools)
 	if err != nil {
 		return nil, err
 	}
-	mcpTools, err := mcpruntime.NewWorkflowTargetPreparer(
+	mcpTools, err := mcpruntime.NewMCPPreparer(
 		dependencies.MCPRuntime,
 	)
 	if err != nil {

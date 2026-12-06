@@ -156,8 +156,11 @@ func (a *ModelAgentInvocationAdapter) AdmitWorkflowAgentTarget(
 	ctx context.Context,
 	pin basesession.ArtifactPin,
 ) error {
-	_, err := a.PrepareWorkflowAgentInvocation(ctx, pin)
-	return err
+	model, err := a.ResolveWorkflowAgentOwnerModel(ctx, pin)
+	if err != nil {
+		return err
+	}
+	return a.AdmitWorkflowModelTarget(ctx, model)
 }
 
 // ResolveWorkflowAgentOwnerModel resolves and pins the Model selected by an
@@ -214,25 +217,11 @@ func (a *ModelAgentInvocationAdapter) ResolveWorkflowAgentOwnerModel(
 	)
 }
 
-func (a *ModelAgentInvocationAdapter) PrepareWorkflowModelInvocation(
-	ctx context.Context,
-	model basesession.ArtifactPin,
-) (basesession.PreparedContributionPlan, error) {
-	return a.PrepareWorkflowModelCallInvocation(
-		ctx,
-		model,
-		basesession.InvocationDefaults{},
-	)
-}
-
 func (a *ModelAgentInvocationAdapter) PrepareWorkflowModelCallInvocation(
 	ctx context.Context,
 	model basesession.ArtifactPin,
 	defaults basesession.InvocationDefaults,
 ) (basesession.PreparedContributionPlan, error) {
-	if err := a.AdmitWorkflowModelTarget(ctx, model); err != nil {
-		return basesession.PreparedContributionPlan{}, err
-	}
 	selection := model.Selection()
 	value, err := a.contributions.Prepare(
 		ctx,
@@ -251,17 +240,6 @@ func (a *ModelAgentInvocationAdapter) PrepareWorkflowModelCallInvocation(
 		)
 	}
 	return value, nil
-}
-
-func (a *ModelAgentInvocationAdapter) PrepareWorkflowAgentInvocation(
-	ctx context.Context,
-	agent basesession.ArtifactPin,
-) (basesession.PreparedContributionPlan, error) {
-	return a.PrepareWorkflowAgentCallInvocation(
-		ctx,
-		agent,
-		basesession.InvocationDefaults{},
-	)
 }
 
 func (a *ModelAgentInvocationAdapter) PrepareWorkflowAgentCallInvocation(
@@ -295,9 +273,6 @@ func (a *ModelAgentInvocationAdapter) PrepareWorkflowAgentCallInvocation(
 		return basesession.PreparedContributionPlan{}, errors.New(
 			"workflow agent target has no prepared model contribution",
 		)
-	}
-	if err := a.AdmitWorkflowModelTarget(ctx, *value.Model); err != nil {
-		return basesession.PreparedContributionPlan{}, err
 	}
 	return value, nil
 }

@@ -1015,7 +1015,7 @@ func (a BaseTurnAdmission) Validate() error {
 func (w BaseTurnWork) Validate() error {
 	switch {
 	case w.Reference == nil:
-		if w.Admission == nil && len(w.PreviousReferences) == 0 {
+		if w.Admission == nil && w.RetrySourceTurnID == "" {
 			return errors.New(
 				"base turn work has no admission or retry source",
 			)
@@ -1042,17 +1042,12 @@ func (w BaseTurnWork) Validate() error {
 			return err
 		}
 	}
-	for _, reference := range w.PreviousReferences {
-		if err := reference.Validate(); err != nil {
-			return err
-		}
-	}
 	return nil
 }
 
 func (c BaseTurnControl) Validate() error {
 	switch c.Kind {
-	case BaseTurnControlKindCancel, BaseTurnControlKindContinue:
+	case BaseTurnControlKindCancel:
 	default:
 		return errors.New("base turn control kind is invalid")
 	}
@@ -1078,14 +1073,6 @@ func (r BaseTurnReference) Validate() error {
 	}
 	if err := basesession.ValidateID("base turn command ID", string(r.CommandID)); err != nil {
 		return err
-	}
-	if r.GraphAttemptID != "" {
-		if err := validateID(
-			"base turn graph attempt ID",
-			string(r.GraphAttemptID),
-		); err != nil {
-			return err
-		}
 	}
 	if err := validateReconciliationError(r.ConstraintError); err != nil {
 		return err

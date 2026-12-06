@@ -164,7 +164,7 @@ func (r *Runtime) Materialize(
 			len(blocks),
 		)
 	}
-	value := cloneCapturedContentBlock(blocks[0])
+	value := blocks[0]
 	return &value, nil
 }
 

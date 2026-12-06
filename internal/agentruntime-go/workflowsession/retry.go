@@ -75,10 +75,7 @@ func (r *Runtime) prepareRetryLocked(
 	if item.Type == WorkItemTypeBaseTurn &&
 		item.Input.BaseTurn != nil &&
 		item.Input.BaseTurn.Reference != nil {
-		item.Input.BaseTurn.PreviousReferences = append(
-			item.Input.BaseTurn.PreviousReferences,
-			*item.Input.BaseTurn.Reference,
-		)
+		item.Input.BaseTurn.RetrySourceTurnID = item.Input.BaseTurn.Reference.TurnID
 		item.Input.BaseTurn.Reference = nil
 	}
 	item.Output = nil

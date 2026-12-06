@@ -376,12 +376,6 @@ func prepareWorkflowLLMInvocations(
 	if program == nil {
 		return errors.New("workflow program is unavailable")
 	}
-	callPreparer, hasCallPreparer := invocations.(WorkflowCallInvocationTargetAdapter)
-	if invocations == nil || !hasCallPreparer {
-		return errors.New(
-			"workflow model and agent invocation preparation is unavailable",
-		)
-	}
 	baseDefaults := basesession.InvocationDefaults{}
 	if invocationDefaults != nil {
 		baseDefaults = *invocationDefaults
@@ -408,6 +402,15 @@ func prepareWorkflowLLMInvocations(
 		}
 		if !requiresTypedInvocation {
 			continue
+		}
+
+		// Direct-only Workflow programs do not require a Model or Agent
+		// adapter. Require it only at an actual typed Base Turn boundary.
+		callPreparer, hasCallPreparer := invocations.(WorkflowCallInvocationTargetAdapter)
+		if invocations == nil || !hasCallPreparer {
+			return errors.New(
+				"workflow model and agent invocation preparation is unavailable",
+			)
 		}
 		call := workflowCallAtDeclarationPath(&program.Root, callSite.Path)
 		if call == nil {

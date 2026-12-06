@@ -461,22 +461,24 @@ func workflowMCPToolDescription(
 	)
 }
 
-type WorkflowTargetPreparer struct {
+// MCPPreparer captures source-pinned MCP facts for direct Tool invocation and
+// Model or Agent contribution preparation. It has no Workflow runtime state.
+type MCPPreparer struct {
 	runtime *mcpConnection.MCPRuntimeManager
 }
 
-func NewWorkflowTargetPreparer(
+func NewMCPPreparer(
 	runtime *mcpConnection.MCPRuntimeManager,
-) (*WorkflowTargetPreparer, error) {
+) (*MCPPreparer, error) {
 	if runtime == nil {
 		return nil, errors.New("workflow mcp target preparer requires an mcp runtime")
 	}
-	return &WorkflowTargetPreparer{runtime: runtime}, nil
+	return &MCPPreparer{runtime: runtime}, nil
 }
 
 // PrepareDirectMCPTool captures the direct-capable MCP Tool binding used by
 // Workflow and user direct Tool requests.
-func (p *WorkflowTargetPreparer) PrepareDirectMCPTool(
+func (p *MCPPreparer) PrepareDirectMCPTool(
 	ctx context.Context,
 	server basesession.ArtifactPin,
 	toolName string,
@@ -491,7 +493,7 @@ func (p *WorkflowTargetPreparer) PrepareDirectMCPTool(
 
 // PrepareMCPContribution captures immutable MCP discovery, policy,
 // prompt context, and provider Tool choices for Workflow Model and Agent plans.
-func (p *WorkflowTargetPreparer) PrepareMCPContribution(
+func (p *MCPPreparer) PrepareMCPContribution(
 	ctx context.Context,
 	server basesession.ArtifactPin,
 	selection basesession.MCPServerSelection,

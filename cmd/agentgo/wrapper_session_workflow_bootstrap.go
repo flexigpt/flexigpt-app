@@ -61,7 +61,7 @@ func newWorkflowSessionAdmission(
 	if err != nil {
 		return nil, err
 	}
-	toolInspector, err := toolruntime.NewWorkflowToolPreparer(tools)
+	toolInspector, err := toolruntime.NewDirectToolPreparer(tools)
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +69,7 @@ func newWorkflowSessionAdmission(
 	if err != nil {
 		return nil, err
 	}
-	mcpPreparer, err := mcpruntime.NewWorkflowTargetPreparer(mcpRuntime)
+	mcpPreparer, err := mcpruntime.NewMCPPreparer(mcpRuntime)
 	if err != nil {
 		return nil, err
 	}

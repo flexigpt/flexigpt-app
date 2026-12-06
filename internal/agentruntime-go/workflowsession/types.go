@@ -729,17 +729,19 @@ type BaseTurnAdmission struct {
 // A graph retry reconstructs a new temporary admission from the previous
 // authoritative Base Turn rather than retaining another executable transcript.
 type BaseTurnWork struct {
-	Admission          *BaseTurnAdmission         `json:"admission,omitempty"`
-	Reference          *BaseTurnReference         `json:"reference,omitempty"`
-	PreviousReferences []BaseTurnReference        `json:"previousReferences,omitempty"`
-	Handoff            *ConversationHandoffIntent `json:"handoff,omitempty"`
+	Admission *BaseTurnAdmission         `json:"admission,omitempty"`
+	Reference *BaseTurnReference         `json:"reference,omitempty"`
+	Handoff   *ConversationHandoffIntent `json:"handoff,omitempty"`
+
+	// RetrySourceTurnID exists only between retry scheduling and persistence
+	// of the next Base admission facts. Historical relations belong to Attempt.
+	RetrySourceTurnID basesession.TurnID `json:"retrySourceTurnID,omitempty"`
 }
 
 type BaseTurnControlKind string
 
 const (
-	BaseTurnControlKindCancel   BaseTurnControlKind = "cancel"
-	BaseTurnControlKindContinue BaseTurnControlKind = "continue"
+	BaseTurnControlKindCancel BaseTurnControlKind = "cancel"
 )
 
 type BaseTurnControlState string
@@ -763,7 +765,6 @@ type BaseTurnControl struct {
 type BaseTurnReference struct {
 	TurnID                basesession.TurnID             `json:"turnID"`
 	CommandID             basesession.CommandID          `json:"commandID"`
-	GraphAttemptID        AttemptID                      `json:"graphAttemptID,omitempty"`
 	Admitted              bool                           `json:"admitted"`
 	Controls              []BaseTurnControl              `json:"controls,omitempty"`
 	ConstraintError       *SanitizedError                `json:"constraintError,omitempty"`
@@ -1006,18 +1007,22 @@ const (
 )
 
 type Attempt struct {
-	ID             AttemptID        `json:"id"`
-	WorkItemID     WorkItemID       `json:"workItemID"`
-	State          AttemptState     `json:"state"`
-	Number         int              `json:"number"`
-	IdempotencyKey string           `json:"idempotencyKey,omitempty"`
-	EffectState    EffectState      `json:"effectState,omitempty"`
-	StartedAt      time.Time        `json:"startedAt"`
-	Deadline       *time.Time       `json:"deadline,omitempty"`
-	FinishedAt     *time.Time       `json:"finishedAt,omitempty"`
-	Receipt        *ExternalReceipt `json:"receipt,omitempty"`
-	Output         *WorkItemOutput  `json:"output,omitempty"`
-	Error          *SanitizedError  `json:"error,omitempty"`
+	ID         AttemptID    `json:"id"`
+	WorkItemID WorkItemID   `json:"workItemID"`
+	State      AttemptState `json:"state"`
+
+	// BaseTurnID is set only for Base Turn work. Attempt owns the durable
+	// historical graph-attempt to Base-Turn relationship.
+	BaseTurnID     basesession.TurnID `json:"baseTurnID,omitempty"`
+	Number         int                `json:"number"`
+	IdempotencyKey string             `json:"idempotencyKey,omitempty"`
+	EffectState    EffectState        `json:"effectState,omitempty"`
+	StartedAt      time.Time          `json:"startedAt"`
+	Deadline       *time.Time         `json:"deadline,omitempty"`
+	FinishedAt     *time.Time         `json:"finishedAt,omitempty"`
+	Receipt        *ExternalReceipt   `json:"receipt,omitempty"`
+	Output         *WorkItemOutput    `json:"output,omitempty"`
+	Error          *SanitizedError    `json:"error,omitempty"`
 }
 
 type WaitKind string
@@ -1145,13 +1150,11 @@ const (
 )
 
 type ProgramEvent struct {
-	Kind               ProgramEventKind                `json:"kind"`
-	At                 time.Time                       `json:"at"`
-	ActivityID         ActivityID                      `json:"activityID,omitempty"`
-	WorkItemID         WorkItemID                      `json:"workItemID,omitempty"`
-	ChildFrameID       ProgramFrameID                  `json:"childFrameID,omitempty"`
-	InvocationDefaults *basesession.InvocationDefaults `json:"invocationDefaults,omitempty"`
-	InvocationBudget   *ExecutionBudget                `json:"invocationBudget,omitempty"`
+	Kind         ProgramEventKind `json:"kind"`
+	At           time.Time        `json:"at"`
+	ActivityID   ActivityID       `json:"activityID,omitempty"`
+	WorkItemID   WorkItemID       `json:"workItemID,omitempty"`
+	ChildFrameID ProgramFrameID   `json:"childFrameID,omitempty"`
 }
 
 type ProgramFrameIntent struct {
@@ -1454,28 +1457,6 @@ type SignalExecutionCommand struct {
 	Name        string                  `json:"name"`
 	Correlation jsonutil.CanonicalValue `json:"correlation,omitempty"`
 	Data        jsonutil.CanonicalValue `json:"data"`
-}
-
-type RetryToolCallCommand struct {
-	Meta        CommandMeta           `json:"meta"`
-	SessionID   basesession.SessionID `json:"sessionID"`
-	ExecutionID ExecutionID           `json:"executionID"`
-	WorkItemID  WorkItemID            `json:"workItemID"`
-}
-
-type SkipToolCallCommand struct {
-	Meta        CommandMeta           `json:"meta"`
-	SessionID   basesession.SessionID `json:"sessionID"`
-	ExecutionID ExecutionID           `json:"executionID"`
-	WorkItemID  WorkItemID            `json:"workItemID"`
-}
-
-type CompleteToolCallAsErrorCommand struct {
-	Meta        CommandMeta           `json:"meta"`
-	SessionID   basesession.SessionID `json:"sessionID"`
-	ExecutionID ExecutionID           `json:"executionID"`
-	WorkItemID  WorkItemID            `json:"workItemID"`
-	Error       string                `json:"error"`
 }
 
 type ExecuteWorkItemsCommand struct {

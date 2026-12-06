@@ -30,15 +30,6 @@ func (a *Admission) workflowOwnerModel(
 		if err != nil {
 			return nil, err
 		}
-		if a.invocations == nil {
-			return nil, fmt.Errorf(
-				"%w: provider-managed tool lowering requires a model adapter",
-				ErrBindingUnavailable,
-			)
-		}
-		if err := a.invocations.AdmitWorkflowModelTarget(ctx, pin); err != nil {
-			return nil, err
-		}
 		return &pin, nil
 	}
 
@@ -127,7 +118,14 @@ func (a *Admission) prepareRequirement(
 			}
 			result.Kind = workflowsessionRuntime.WorkflowTargetMCPTool
 		} else {
-			providerManaged, err := a.tools.IsProviderManagedWorkflowTool(
+			if a.tools == nil {
+				return workflowsessionRuntime.WorkflowRequirementFact{}, fmt.Errorf(
+					"%w: tool requirement %q requires a direct Tool preparer",
+					ErrBindingUnavailable,
+					requirement.Name,
+				)
+			}
+			providerManaged, err := a.tools.IsProviderManagedTool(
 				ctx,
 				pin,
 			)
