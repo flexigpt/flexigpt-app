@@ -225,9 +225,18 @@ func (r *Runtime) cancelFrameWorkItemLocked(
 		if item.Type == WorkItemTypeBaseTurn &&
 			item.Input.BaseTurn != nil &&
 			item.Input.BaseTurn.Reference != nil {
-			r.queueBaseTurnCancellationLocked(execution, item)
-			item.UpdatedAt = r.now()
-			return
+			reference := item.Input.BaseTurn.Reference
+			key := baseTurnAdmissionKeyFor(
+				session.ID,
+				execution.ID,
+				item.ID,
+			)
+			_, admissionInFlight := r.baseTurnAdmissions[key]
+			if reference.Admitted || admissionInFlight {
+				r.queueBaseTurnCancellationLocked(execution, item)
+				item.UpdatedAt = r.now()
+				return
+			}
 		}
 
 	case WorkItemStateReady,

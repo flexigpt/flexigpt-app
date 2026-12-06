@@ -179,107 +179,90 @@ func (a *Admission) prepareBoundTarget(
 	ctx context.Context,
 	targetPlan workflowAPI.TargetPlan,
 	target workflowsessionRuntime.WorkflowTarget,
-) (workflowsessionRuntime.WorkflowTarget, error) {
+) (
+	workflowsessionRuntime.WorkflowTarget,
+	WorkflowInvocationTargetCapabilities,
+	error,
+) {
+	var transport WorkflowInvocationTargetCapabilities
+
 	switch target.Kind {
 	case workflowsessionRuntime.WorkflowTargetModel:
 		if a.invocations == nil || target.Artifact == nil {
-			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
-				"%w: model target %q has no invocation adapter",
-				ErrBindingUnavailable,
-				targetPlan.Name,
-			)
+			return workflowsessionRuntime.WorkflowTarget{},
+				WorkflowInvocationTargetCapabilities{}, fmt.Errorf(
+					"%w: model target %q has no invocation adapter",
+					ErrBindingUnavailable,
+					targetPlan.Name,
+				)
 		}
-		target.Transport = invocationTransport(
-			a.invocations.ModelInvocationCapabilities(),
-		)
+		transport = a.invocations.ModelInvocationCapabilities()
 
 	case workflowsessionRuntime.WorkflowTargetAgent:
 		if a.invocations == nil || target.Artifact == nil {
-			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
-				"%w: agent target %q has no invocation adapter",
-				ErrBindingUnavailable,
-				targetPlan.Name,
-			)
+			return workflowsessionRuntime.WorkflowTarget{},
+				WorkflowInvocationTargetCapabilities{}, fmt.Errorf(
+					"%w: agent target %q has no invocation adapter",
+					ErrBindingUnavailable,
+					targetPlan.Name,
+				)
 		}
 
-		target.Transport = invocationTransport(
-			a.invocations.AgentInvocationCapabilities(),
-		)
+		transport = a.invocations.AgentInvocationCapabilities()
 
 	case workflowsessionRuntime.WorkflowTargetTool,
 		workflowsessionRuntime.WorkflowTargetMCPTool:
-		target.Transport = workflowToolTransport()
+		transport = workflowToolTransport()
 		target.KeyedCapable = false
 
 	case workflowsessionRuntime.WorkflowTargetProviderTool:
 		if target.ProviderTool == nil || a.invocations == nil {
-			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
-				"%w: provider-managed tool target %q has no model owner",
-				ErrBindingUnavailable,
-				targetPlan.Name,
-			)
+			return workflowsessionRuntime.WorkflowTarget{},
+				WorkflowInvocationTargetCapabilities{}, fmt.Errorf(
+					"%w: provider-managed tool target %q has no model owner",
+					ErrBindingUnavailable,
+					targetPlan.Name,
+				)
 		}
-		target.Transport = invocationTransport(
-			a.invocations.ModelInvocationCapabilities(),
-		)
+		transport = a.invocations.ModelInvocationCapabilities()
 
 	case workflowsessionRuntime.WorkflowTargetWorkflow:
-		target.Transport = workflowsessionRuntime.WorkflowTargetTransport{
+		transport = WorkflowInvocationTargetCapabilities{
 			Modes: []workflowsessionRuntime.WorkflowCallMode{
 				workflowsessionRuntime.WorkflowCallModeInvoke,
 				workflowsessionRuntime.WorkflowCallModeStart,
 			},
 			ContextForms:      []string{wildcardContextForm},
 			InputPorts:        true,
-			FinalOutputPorts:  true,
+			OutputPorts:       true,
 			StreamOutputPorts: true,
 		}
 
 	default:
-		return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
-			"%w: unsupported target kind %q",
-			ErrBindingUnavailable,
-			target.Kind,
-		)
+		return workflowsessionRuntime.WorkflowTarget{},
+			WorkflowInvocationTargetCapabilities{}, fmt.Errorf(
+				"%w: unsupported target kind %q",
+				ErrBindingUnavailable,
+				target.Kind,
+			)
 	}
 
-	if err := target.Transport.Validate(); err != nil {
-		return workflowsessionRuntime.WorkflowTarget{}, err
+	if err := transport.Validate(); err != nil {
+		return workflowsessionRuntime.WorkflowTarget{},
+			WorkflowInvocationTargetCapabilities{}, err
 	}
-	return target, nil
+	return target, transport, nil
 }
 
-func workflowToolTransport() workflowsessionRuntime.WorkflowTargetTransport {
-	return workflowsessionRuntime.WorkflowTargetTransport{
+func workflowToolTransport() WorkflowInvocationTargetCapabilities {
+	return WorkflowInvocationTargetCapabilities{
 		Modes: []workflowsessionRuntime.WorkflowCallMode{
 			workflowsessionRuntime.WorkflowCallModeInvoke,
 			workflowsessionRuntime.WorkflowCallModeStart,
 		},
 		ContextForms:      nil,
 		InputPorts:        false,
-		FinalOutputPorts:  true,
+		OutputPorts:       true,
 		StreamOutputPorts: false,
-	}
-}
-
-// invocationTransport converts current Model or Agent adapter transport facts
-// into the runtime-neutral target descriptor persisted in WorkflowProgram.
-//
-// The adapter remains the owner of Model and Agent native request behavior.
-func invocationTransport(
-	value WorkflowInvocationTargetCapabilities,
-) workflowsessionRuntime.WorkflowTargetTransport {
-	return workflowsessionRuntime.WorkflowTargetTransport{
-		Modes: append(
-			[]workflowsessionRuntime.WorkflowCallMode(nil),
-			value.Modes...,
-		),
-		ContextForms: append(
-			[]string(nil),
-			value.ContextForms...,
-		),
-		InputPorts:        value.InputPorts,
-		FinalOutputPorts:  value.OutputPorts,
-		StreamOutputPorts: value.StreamOutputPorts,
 	}
 }

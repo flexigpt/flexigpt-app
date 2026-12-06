@@ -199,6 +199,39 @@ func (v DirectToolInvocation) Validate() error {
 	return nil
 }
 
+// DirectToolCallForInvocation creates the process-local ToolExecutor adapter
+// for a session-free direct invocation. It is not durable ToolCall state.
+func DirectToolCallForInvocation(
+	invocation DirectToolInvocation,
+) ToolCall {
+	return ToolCall{
+		ID:          ToolCallID(invocation.ID),
+		Name:        invocation.Tool.Name,
+		DisplayName: invocation.Tool.DisplayName,
+		Description: invocation.Tool.Description,
+		Type:        invocation.Tool.Type,
+		Arguments:   invocation.Arguments,
+		Binding:     invocation.Tool.Binding,
+		Required:    false,
+		Source:      directToolCallSource(invocation.Origin),
+	}
+}
+
+func directToolCallSource(
+	origin DirectToolOrigin,
+) ToolCallSource {
+	switch origin {
+	case DirectToolOriginUser:
+		return ToolCallSourceUser
+	case DirectToolOriginApp:
+		return ToolCallSourceApp
+	case DirectToolOriginAutomation:
+		return ToolCallSourceAutomation
+	default:
+		return ToolCallSourceModel
+	}
+}
+
 func directToolWaitFromSpec(value ToolWaitSpec) DirectToolWait {
 	return DirectToolWait{
 		Kind:               value.Kind,

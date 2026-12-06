@@ -304,9 +304,7 @@ func (r *Runtime) materializeHandle(
 				representation.Failure,
 			)
 		}
-		return []ContentBlock{
-			cloneCapturedContentBlock(representation.Block),
-		}, nil
+		return []ContentBlock{representation.Block}, nil
 	}
 	return nil, ErrAttachmentRepresentationMissing
 }
@@ -374,7 +372,7 @@ func (r *Runtime) captureRegular(
 			continue
 		}
 
-		captured := cloneCapturedContentBlock(*block)
+		captured := *block
 		snapshot.Representations = append(
 			snapshot.Representations,
 			AttachmentRepresentation{
@@ -646,25 +644,6 @@ func contentBlockDigest(value ContentBlock) string {
 func contentDigest(value string) string {
 	sum := sha256.Sum256([]byte(value))
 	return "sha256:" + hex.EncodeToString(sum[:])
-}
-
-func cloneCapturedContentBlock(value ContentBlock) ContentBlock {
-	output := value
-	output.Text = cloneAttachmentString(value.Text)
-	output.MIMEType = cloneAttachmentString(value.MIMEType)
-	output.FileName = cloneAttachmentString(value.FileName)
-	output.FilePath = cloneAttachmentString(value.FilePath)
-	output.Base64Data = cloneAttachmentString(value.Base64Data)
-	output.URL = cloneAttachmentString(value.URL)
-	return output
-}
-
-func cloneAttachmentString(value *string) *string {
-	if value == nil {
-		return nil
-	}
-	output := *value
-	return &output
 }
 
 // ReferenceFromAttachment converts existing attachment-domain source facts to

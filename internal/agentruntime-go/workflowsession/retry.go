@@ -75,7 +75,11 @@ func (r *Runtime) prepareRetryLocked(
 	if item.Type == WorkItemTypeBaseTurn &&
 		item.Input.BaseTurn != nil &&
 		item.Input.BaseTurn.Reference != nil {
-		item.Input.BaseTurn.RetrySourceTurnID = item.Input.BaseTurn.Reference.TurnID
+		if item.Input.BaseTurn.Reference.Admitted {
+			item.Input.BaseTurn.RetrySourceTurnID = item.Input.BaseTurn.Reference.TurnID
+		} else {
+			item.Input.BaseTurn.RetrySourceTurnID = ""
+		}
 		item.Input.BaseTurn.Reference = nil
 	}
 	item.Output = nil

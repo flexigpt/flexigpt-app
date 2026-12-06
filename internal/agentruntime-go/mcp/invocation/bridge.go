@@ -15,12 +15,6 @@ import (
 	mcpServer "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/server"
 )
 
-const (
-	toolDigestChangedReason = mcppolicy.ToolDigestChangedReason
-	toolPolicyDeniesReason  = "server/tool policy denies this tool"
-	policyAllowedReason     = "policy allowed"
-)
-
 type ToolBridge struct {
 	runtime   *mcpConnection.MCPRuntimeManager
 	approvals *ApprovalManager
@@ -225,7 +219,7 @@ func (b *ToolBridge) InvokeMapped(
 	)
 	switch evaluation.Decision {
 	case mcpServer.MCPApprovalDecisionDenied:
-		if evaluation.Reason == toolDigestChangedReason {
+		if evaluation.Reason == mcppolicy.ToolDigestChangedReason {
 			return nil, fmt.Errorf(
 				"%w: %s",
 				mcpServer.ErrMCPStaleReference,
@@ -303,7 +297,7 @@ func (b *ToolBridge) Invoke(
 
 	switch evaluation.Decision {
 	case mcpServer.MCPApprovalDecisionDenied:
-		if evaluation.Reason == toolDigestChangedReason {
+		if evaluation.Reason == mcppolicy.ToolDigestChangedReason {
 			return nil, fmt.Errorf(
 				"%w: %s",
 				mcpServer.ErrMCPStaleReference,

@@ -287,16 +287,14 @@ const (
 type WorkflowTarget struct {
 	Kind WorkflowTargetKind `json:"kind"`
 
-	Artifact     *basesession.ArtifactPin        `json:"artifact,omitempty"`
-	Tool         *basesession.PreparedDirectTool `json:"tool,omitempty"`
-	ProviderTool *ProviderManagedToolTarget      `json:"providerTool,omitempty"`
-	Transport    WorkflowTargetTransport         `json:"transport"`
-
-	NestedProgram   *ProgramSnapshot           `json:"nestedProgram,omitempty"`
-	Contract        *WorkflowCallableInterface `json:"contract,omitempty"`
-	Effect          EffectContract             `json:"effect"`
-	KeyedCapable    bool                       `json:"keyedCapable,omitempty"`
-	DeclarationPath string                     `json:"declarationPath,omitempty"`
+	Artifact        *basesession.ArtifactPin        `json:"artifact,omitempty"`
+	Tool            *basesession.PreparedDirectTool `json:"tool,omitempty"`
+	ProviderTool    *ProviderManagedToolTarget      `json:"providerTool,omitempty"`
+	NestedProgram   *ProgramSnapshot                `json:"nestedProgram,omitempty"`
+	Contract        *WorkflowCallableInterface      `json:"contract,omitempty"`
+	Effect          EffectContract                  `json:"effect"`
+	KeyedCapable    bool                            `json:"keyedCapable,omitempty"`
+	DeclarationPath string                          `json:"declarationPath,omitempty"`
 }
 
 type WorkflowStepOutcomeStatus string
@@ -1801,10 +1799,9 @@ func (i *WorkflowInterpreter) call(
 		}
 
 		modelTarget := WorkflowTarget{
-			Kind:      WorkflowTargetModel,
-			Artifact:  &target.ProviderTool.OwnerModel,
-			Transport: target.Transport,
-			Effect:    EffectContract{Kind: EffectKindRead},
+			Kind:     WorkflowTargetModel,
+			Artifact: &target.ProviderTool.OwnerModel,
+			Effect:   EffectContract{Kind: EffectKindRead},
 		}
 
 		return i.invokeWorkflowLLMTarget(
@@ -3170,9 +3167,7 @@ func (t WorkflowTarget) Validate() error {
 			return err
 		}
 	}
-	if err := t.Transport.Validate(); err != nil {
-		return err
-	}
+
 	if t.KeyedCapable {
 		if t.Effect.Kind != EffectKindNonIdempotent {
 			return errors.New(

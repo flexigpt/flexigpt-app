@@ -23,6 +23,24 @@ type singleModelDriverState struct {
 	BatchOperationID ModelOperationID `json:"batchOperationID,omitempty"`
 }
 
+type localToolBatchAction uint8
+
+const (
+	localToolBatchActionNone localToolBatchAction = iota
+	localToolBatchActionRunning
+	localToolBatchActionExecute
+	localToolBatchActionWaiting
+	localToolBatchActionResolved
+)
+
+type localToolBatchProgress struct {
+	HasBatch                  bool
+	Action                    localToolBatchAction
+	ToolCall                  ToolCallID
+	Automatic                 bool
+	AllAutomaticAndSuccessful bool
+}
+
 type SequentialChatDriver struct{}
 
 func NewSequentialChatDriver() *SequentialChatDriver {
@@ -108,73 +126,32 @@ func (d *SequentialChatDriver) Advance(
 		}, nil
 	}
 
-	batch := localBatchCalls(view.ToolCalls, current.BatchOperationID)
-	if len(batch) == 0 {
+	progress := inspectLocalToolBatch(
+		view,
+		current.BatchOperationID,
+	)
+	if transition, handled := localToolBatchTransition(
+		encodeDriverState(d.Kind(), d.Version(), current),
+		progress,
+	); handled {
+		return transition, nil
+	}
+	if !progress.HasBatch {
 		if event.Kind == DriverEventModelFinished ||
 			(event.Kind == DriverEventResumed &&
 				view.ActiveModelOperationID == "") {
 			outcome := TurnOutcome{Kind: TurnOutcomeCompleted}
 			return DriverTransition{
-				NextState: encodeDriverState(d.Kind(), d.Version(), current),
-				Outcome:   &outcome,
+				NextState: encodeDriverState(
+					d.Kind(),
+					d.Version(),
+					current,
+				),
+				Outcome: &outcome,
 			}, nil
 		}
 		return DriverTransition{
 			NextState: encodeDriverState(d.Kind(), d.Version(), current),
-		}, nil
-	}
-
-	if hasInFlight(batch) {
-		running := TurnStateRunning
-		return DriverTransition{
-			NextState:    encodeDriverState(d.Kind(), d.Version(), current),
-			SetLifecycle: &running,
-		}, nil
-	}
-
-	if requested := firstRequestedOutstanding(view.RequestedCallIDs, batch); requested != nil {
-		running := TurnStateRunning
-		return DriverTransition{
-			NextState: encodeDriverState(d.Kind(), d.Version(), current),
-			Operations: []OperationIntent{{
-				Kind:       OperationIntentExecuteTool,
-				ToolCallID: requested.ID,
-				Automatic:  false,
-			}},
-			SetLifecycle: &running,
-		}, nil
-	}
-
-	if first := firstPending(batch); first != nil {
-		if first.Automatic &&
-			!automationHoldApplies(
-				view.Controls.AutomaticTools,
-				current.BatchOperationID,
-			) {
-			running := TurnStateRunning
-			return DriverTransition{
-				NextState: encodeDriverState(d.Kind(), d.Version(), current),
-				Operations: []OperationIntent{{
-					Kind:       OperationIntentExecuteTool,
-					ToolCallID: first.ID,
-					Automatic:  true,
-				}},
-				SetLifecycle: &running,
-			}, nil
-		}
-
-		waiting := TurnStateWaiting
-		return DriverTransition{
-			NextState:    encodeDriverState(d.Kind(), d.Version(), current),
-			SetLifecycle: &waiting,
-		}, nil
-	}
-
-	if hasUnresolved(batch) {
-		waiting := TurnStateWaiting
-		return DriverTransition{
-			NextState:    encodeDriverState(d.Kind(), d.Version(), current),
-			SetLifecycle: &waiting,
 		}, nil
 	}
 
@@ -185,7 +162,7 @@ func (d *SequentialChatDriver) Advance(
 	}
 
 	automaticContinuation := !view.ContinuationRequested &&
-		allAutomaticAndSuccessful(batch) &&
+		progress.AllAutomaticAndSuccessful &&
 		!automationHoldApplies(
 			view.Controls.AutomaticContinuation,
 			current.BatchOperationID,
@@ -194,7 +171,11 @@ func (d *SequentialChatDriver) Advance(
 		current.BatchConsumed = true
 		running := TurnStateRunning
 		return DriverTransition{
-			NextState: encodeDriverState(d.Kind(), d.Version(), current),
+			NextState: encodeDriverState(
+				d.Kind(),
+				d.Version(),
+				current,
+			),
 			Operations: []OperationIntent{{
 				Kind:      OperationIntentStartModel,
 				Automatic: automaticContinuation,
@@ -291,62 +272,15 @@ func (d *SingleModelDriver) Advance(
 		}, nil
 	}
 
-	batch := localBatchCalls(view.ToolCalls, current.BatchOperationID)
-	if len(batch) == 0 {
-		outcome := TurnOutcome{Kind: TurnOutcomeCompleted}
-		return DriverTransition{
-			NextState: encodeDriverState(d.Kind(), d.Version(), current),
-			Outcome:   &outcome,
-		}, nil
-	}
-	if hasInFlight(batch) {
-		running := TurnStateRunning
-		return DriverTransition{
-			NextState:    encodeDriverState(d.Kind(), d.Version(), current),
-			SetLifecycle: &running,
-		}, nil
-	}
-	if requested := firstRequestedOutstanding(view.RequestedCallIDs, batch); requested != nil {
-		running := TurnStateRunning
-		return DriverTransition{
-			NextState: encodeDriverState(d.Kind(), d.Version(), current),
-			Operations: []OperationIntent{{
-				Kind:       OperationIntentExecuteTool,
-				ToolCallID: requested.ID,
-				Automatic:  false,
-			}},
-			SetLifecycle: &running,
-		}, nil
-	}
-	if pending := firstPending(batch); pending != nil {
-		if pending.Automatic &&
-			!automationHoldApplies(
-				view.Controls.AutomaticTools,
-				current.BatchOperationID,
-			) {
-			running := TurnStateRunning
-			return DriverTransition{
-				NextState: encodeDriverState(d.Kind(), d.Version(), current),
-				Operations: []OperationIntent{{
-					Kind:       OperationIntentExecuteTool,
-					ToolCallID: pending.ID,
-					Automatic:  true,
-				}},
-				SetLifecycle: &running,
-			}, nil
-		}
-		waiting := TurnStateWaiting
-		return DriverTransition{
-			NextState:    encodeDriverState(d.Kind(), d.Version(), current),
-			SetLifecycle: &waiting,
-		}, nil
-	}
-	if hasUnresolved(batch) {
-		waiting := TurnStateWaiting
-		return DriverTransition{
-			NextState:    encodeDriverState(d.Kind(), d.Version(), current),
-			SetLifecycle: &waiting,
-		}, nil
+	progress := inspectLocalToolBatch(
+		view,
+		current.BatchOperationID,
+	)
+	if transition, handled := localToolBatchTransition(
+		encodeDriverState(d.Kind(), d.Version(), current),
+		progress,
+	); handled {
+		return transition, nil
 	}
 
 	outcome := TurnOutcome{Kind: TurnOutcomeCompleted}
@@ -354,6 +288,91 @@ func (d *SingleModelDriver) Advance(
 		NextState: encodeDriverState(d.Kind(), d.Version(), current),
 		Outcome:   &outcome,
 	}, nil
+}
+
+func inspectLocalToolBatch(
+	view DriverView,
+	operationID ModelOperationID,
+) localToolBatchProgress {
+	batch := localBatchCalls(view.ToolCalls, operationID)
+	if len(batch) == 0 {
+		return localToolBatchProgress{}
+	}
+
+	progress := localToolBatchProgress{HasBatch: true}
+	if hasInFlight(batch) {
+		progress.Action = localToolBatchActionRunning
+		return progress
+	}
+
+	if callID := firstRequestedOutstandingID(
+		view.RequestedCallIDs,
+		batch,
+	); callID != "" {
+		progress.Action = localToolBatchActionExecute
+		progress.ToolCall = callID
+		return progress
+	}
+
+	if callID, automatic := firstPendingToolCall(batch); callID != "" {
+		if automatic &&
+			!automationHoldApplies(
+				view.Controls.AutomaticTools,
+				operationID,
+			) {
+			progress.Action = localToolBatchActionExecute
+			progress.ToolCall = callID
+			progress.Automatic = true
+			return progress
+		}
+		progress.Action = localToolBatchActionWaiting
+		return progress
+	}
+
+	if hasUnresolved(batch) {
+		progress.Action = localToolBatchActionWaiting
+		return progress
+	}
+
+	progress.Action = localToolBatchActionResolved
+	progress.AllAutomaticAndSuccessful = allAutomaticAndSuccessful(batch)
+	return progress
+}
+
+func localToolBatchTransition(
+	nextState DriverState,
+	progress localToolBatchProgress,
+) (DriverTransition, bool) {
+	switch progress.Action {
+	case localToolBatchActionRunning:
+		running := TurnStateRunning
+		return DriverTransition{
+			NextState:    nextState,
+			SetLifecycle: &running,
+		}, true
+
+	case localToolBatchActionExecute:
+		running := TurnStateRunning
+		return DriverTransition{
+			NextState: nextState,
+			Operations: []OperationIntent{{
+				Kind:       OperationIntentExecuteTool,
+				ToolCallID: progress.ToolCall,
+				Automatic:  progress.Automatic,
+			}},
+			SetLifecycle: &running,
+		}, true
+
+	case localToolBatchActionWaiting:
+		waiting := TurnStateWaiting
+		return DriverTransition{
+			NextState:    nextState,
+			SetLifecycle: &waiting,
+		}, true
+
+	default:
+		return DriverTransition{}, false
+	}
 }
 
 func localBatchCalls(
@@ -386,38 +405,35 @@ func hasInFlight(calls []DriverToolCallView) bool {
 	return false
 }
 
-func firstRequestedOutstanding(
+func firstRequestedOutstandingID(
 	requested []ToolCallID,
 	calls []DriverToolCallView,
-) *DriverToolCallView {
-	byID := make(map[ToolCallID]DriverToolCallView, len(calls))
-	for _, call := range calls {
-		byID[call.ID] = call
-	}
+) ToolCallID {
 	for _, id := range requested {
-		call, found := byID[id]
-		if !found || call.State == ToolCallStateResolved {
-			continue
-		}
-		if call.State == ToolCallStatePending ||
-			call.State == ToolCallStateReady {
-			copyValue := call
-			return &copyValue
+		for _, call := range calls {
+			if call.ID != id || call.State == ToolCallStateResolved {
+				continue
+			}
+			if call.State == ToolCallStatePending ||
+				call.State == ToolCallStateReady {
+				return call.ID
+			}
 		}
 	}
-	return nil
+	return ""
 }
 
-func firstPending(calls []DriverToolCallView) *DriverToolCallView {
+func firstPendingToolCall(
+	calls []DriverToolCallView,
+) (ToolCallID, bool) {
 	for _, call := range calls {
 		if call.State != ToolCallStatePending &&
 			call.State != ToolCallStateReady {
 			continue
 		}
-		copyValue := call
-		return &copyValue
+		return call.ID, call.Automatic
 	}
-	return nil
+	return "", false
 }
 
 func hasUnresolved(calls []DriverToolCallView) bool {

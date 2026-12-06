@@ -104,7 +104,7 @@ func (s *directToolService) EvaluateDirectTool(
 	return s.executor.EvaluateTool(
 		ctx,
 		basesession.ToolExecutionRequest{
-			ToolCall:      directToolCall(request.Invocation),
+			ToolCall:      basesession.DirectToolCallForInvocation(request.Invocation),
 			Authorization: request.Authorization,
 		},
 	)
@@ -120,7 +120,7 @@ func (s *directToolService) ExecuteDirectTool(
 	return s.executor.ExecuteTool(
 		ctx,
 		basesession.ToolExecutionRequest{
-			ToolCall:      directToolCall(request.Invocation),
+			ToolCall:      basesession.DirectToolCallForInvocation(request.Invocation),
 			Authorization: request.Authorization,
 		},
 	)
@@ -136,41 +136,10 @@ func (s *directToolService) ResolveDirectToolWait(
 	return s.executor.ResolveToolWait(
 		ctx,
 		basesession.ToolWaitResolutionRequest{
-			ToolCall:          directToolCall(request.Invocation),
+			ToolCall:          basesession.DirectToolCallForInvocation(request.Invocation),
 			Resolution:        request.Resolution,
 			Input:             request.Input,
 			ExecutorReference: request.ExecutorReference,
 		},
 	)
-}
-
-func directToolCall(
-	invocation basesession.DirectToolInvocation,
-) basesession.ToolCall {
-	return basesession.ToolCall{
-		ID:          basesession.ToolCallID(invocation.ID),
-		Name:        invocation.Tool.Name,
-		DisplayName: invocation.Tool.DisplayName,
-		Description: invocation.Tool.Description,
-		Type:        invocation.Tool.Type,
-		Arguments:   invocation.Arguments,
-		Binding:     invocation.Tool.Binding,
-		Required:    false,
-		Source:      directToolCallSource(invocation.Origin),
-	}
-}
-
-func directToolCallSource(
-	origin basesession.DirectToolOrigin,
-) basesession.ToolCallSource {
-	switch origin {
-	case basesession.DirectToolOriginUser:
-		return basesession.ToolCallSourceUser
-	case basesession.DirectToolOriginApp:
-		return basesession.ToolCallSourceApp
-	case basesession.DirectToolOriginAutomation:
-		return basesession.ToolCallSourceAutomation
-	default:
-		return basesession.ToolCallSourceModel
-	}
 }

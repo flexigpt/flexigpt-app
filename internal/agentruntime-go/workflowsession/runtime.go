@@ -3492,15 +3492,21 @@ func (r *Runtime) recoverLocked(
 			case WorkItemStateBinding:
 				if item.Type == WorkItemTypeBaseTurn &&
 					item.Input.BaseTurn != nil &&
-					item.Input.BaseTurn.Reference != nil &&
-					item.Input.BaseTurn.Reference.Admitted {
-					item.State = WorkItemStateWaiting
-				} else {
-					item.State = WorkItemStateReady
-					item.Requested = false
-					if item.Cleanup {
-						item.Requested = true
+					item.Input.BaseTurn.Reference != nil {
+					if item.Input.BaseTurn.Reference.Admitted {
+						item.State = WorkItemStateWaiting
+						item.UpdatedAt = now
+						changed = true
 					}
+					// An unadmitted Base Turn binding is the durable,
+					// idempotent Base admission intent. Reconciliation
+					// observes it before retrying the same Base command.
+					continue
+				}
+				item.State = WorkItemStateReady
+				item.Requested = false
+				if item.Cleanup {
+					item.Requested = true
 				}
 				item.UpdatedAt = now
 

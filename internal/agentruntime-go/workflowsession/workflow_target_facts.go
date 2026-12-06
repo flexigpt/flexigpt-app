@@ -2,20 +2,9 @@ package workflowsession
 
 import (
 	"errors"
-	"slices"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 )
-
-// WorkflowTargetTransport is the target-domain transport contract prepared
-// before Workflow Runtime creates WorkItems or child ProgramFrames.
-type WorkflowTargetTransport struct {
-	Modes             []WorkflowCallMode `json:"modes"`
-	ContextForms      []string           `json:"contextForms,omitempty"`
-	InputPorts        bool               `json:"inputPorts"`
-	FinalOutputPorts  bool               `json:"finalOutputPorts"`
-	StreamOutputPorts bool               `json:"streamOutputPorts"`
-}
 
 // ProviderManagedToolTarget identifies the typed Model child plan that owns a
 // provider SDK Tool Artifact.
@@ -60,27 +49,4 @@ func (v WorkflowRequirementFact) Validate() error {
 	default:
 		return errors.New("workflow requirement has an unsupported target kind")
 	}
-}
-
-func (v WorkflowTargetTransport) Validate() error {
-	if len(v.Modes) == 0 {
-		return errors.New("workflow target transport has no supported mode")
-	}
-	seenModes := make(map[WorkflowCallMode]struct{}, len(v.Modes))
-	for _, mode := range v.Modes {
-		switch mode {
-		case WorkflowCallModeInvoke, WorkflowCallModeStart, WorkflowCallModeHandoff:
-		default:
-			return errors.New("workflow target transport mode is invalid")
-		}
-		if _, duplicate := seenModes[mode]; duplicate {
-			return errors.New("workflow target transport mode is duplicated")
-		}
-		seenModes[mode] = struct{}{}
-	}
-	return nil
-}
-
-func (v WorkflowTargetTransport) SupportsMode(mode WorkflowCallMode) bool {
-	return slices.Contains(v.Modes, mode)
 }

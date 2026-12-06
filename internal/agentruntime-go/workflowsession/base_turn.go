@@ -11,8 +11,9 @@ import (
 )
 
 const (
-	baseTurnBindingVersion = "base-turn/v1"
-	baseTurnRetryDelay     = time.Second
+	baseTurnBindingVersion   = "base-turn/v1"
+	baseTurnRetryDelay       = time.Second
+	baseTurnCancelledMessage = "Base Turn admission was cancelled before it was accepted"
 )
 
 type baseTurnAdmissionKey struct {
@@ -219,7 +220,41 @@ func (r *Runtime) settleBaseTurnSnapshot(
 
 	if snapshotErr != nil {
 		if !reference.Admitted {
-			r.resumeBaseTurnAdmissionsLocked(ctx, session)
+			key := baseTurnAdmissionKeyFor(
+				location.sessionID,
+				location.executionID,
+				location.workItemID,
+			)
+			_, admissionInFlight := r.baseTurnAdmissions[key]
+			if execution.Controls.CancellationRequested &&
+				!admissionInFlight &&
+				errors.Is(snapshotErr, basesession.ErrTurnNotFound) {
+				execution = r.settleUndispatchedWorkLocked(
+					session,
+					execution,
+					item,
+					WorkItemStateCancelled,
+					&SanitizedError{
+						Code:     workflowCancelledBeforeInvocation,
+						Category: ErrorCategoryCancellation,
+						Message:  baseTurnCancelledMessage,
+					},
+					true,
+				)
+				if execution != nil {
+					_ = r.commitTerminalMutationLocked(
+						ctx,
+						session,
+						location.executionID,
+						checkpointReasonBaseTurnSettled,
+						RuntimeEventWorkChanged,
+					)
+				}
+				return
+			}
+			if !execution.Controls.CancellationRequested {
+				r.resumeBaseTurnAdmissionsLocked(ctx, session)
+			}
 			return
 		}
 		r.settleUndispatchedWorkLocked(
@@ -300,6 +335,14 @@ func (r *Runtime) settleBaseTurnSnapshot(
 		work.Admission = nil
 		changed = true
 	}
+	if execution.Controls.CancellationRequested {
+		controlCount := len(reference.Controls)
+		r.queueBaseTurnCancellationLocked(execution, item)
+		if len(reference.Controls) != controlCount {
+			changed = true
+		}
+	}
+
 	usageChanged, usageErr := r.accountBaseTurnUsageLocked(
 		execution,
 		item,
@@ -317,13 +360,22 @@ func (r *Runtime) settleBaseTurnSnapshot(
 		changed = true
 	}
 	if !snapshot.Turn.State.Terminal() {
-		if item.State == WorkItemStateBinding {
+		if item.State == WorkItemStateBinding ||
+			item.State == WorkItemStateReady {
 			item.State = WorkItemStateWaiting
 			item.UpdatedAt = r.now()
-			if attempt := activeAttempt(execution, item.ID); attempt != nil {
-				attempt.State = AttemptStateDispatched
-			}
 			changed = true
+		}
+		if attempt := baseTurnAttempt(execution, reference); attempt != nil &&
+			attempt.State == AttemptStateIntent {
+			attempt.State = AttemptStateDispatched
+			changed = true
+		}
+		if attempt := activeAttempt(execution, item.ID); attempt != nil {
+			if attempt.State != AttemptStateDispatched {
+				attempt.State = AttemptStateDispatched
+				changed = true
+			}
 		}
 		if changed {
 			r.touchExecutionLocked(session, execution)
@@ -574,7 +626,7 @@ func (r *Runtime) accountBaseTurnUsageLocked(
 		if _, found := operations[operation.ID]; found {
 			continue
 		}
-		tokens, err := baseTurnOperationTokens(operation.Usage)
+		tokens, err := basesession.ModelUsageTokenCount(operation.Usage)
 		if err != nil {
 			return changed, err
 		}
@@ -636,33 +688,6 @@ func baseTurnConstraintError(cause error) *SanitizedError {
 		"base_turn_usage_invalid",
 		ErrorCategoryLimit,
 	)
-}
-
-func baseTurnOperationTokens(value any) (int, error) {
-	if value == nil {
-		return 0, nil
-	}
-	raw, err := jsonutil.EncodeCanonical(value)
-	if err != nil {
-		return 0, err
-	}
-	var usage struct {
-		InputTokens      int `json:"inputTokens"`
-		OutputTokens     int `json:"outputTokens"`
-		PromptTokens     int `json:"promptTokens"`
-		CompletionTokens int `json:"completionTokens"`
-		TotalTokens      int `json:"totalTokens"`
-	}
-	if err := jsonutil.DecodeCanonicalInto(raw, &usage); err != nil {
-		return 0, err
-	}
-	if usage.TotalTokens != 0 {
-		return usage.TotalTokens, nil
-	}
-	if usage.InputTokens+usage.OutputTokens != 0 {
-		return usage.InputTokens + usage.OutputTokens, nil
-	}
-	return usage.PromptTokens + usage.CompletionTokens, nil
 }
 
 func baseTurnAttempt(
@@ -746,15 +771,7 @@ func (r *Runtime) baseTurnAdmissionAllowedLocked(
 		!r.executionDispatchAvailableLocked(execution) {
 		return false
 	}
-	if !execution.Controls.CancellationRequested {
-		return true
-	}
-	for _, control := range item.Input.BaseTurn.Reference.Controls {
-		if control.Kind == BaseTurnControlKindCancel {
-			return true
-		}
-	}
-	return false
+	return !execution.Controls.CancellationRequested
 }
 
 func (r *Runtime) dispatchBaseTurn(
@@ -1060,7 +1077,33 @@ func (r *Runtime) dispatchBaseTurn(
 		return
 	}
 	reference = item.Input.BaseTurn.Reference
+
 	if dispatchErr != nil {
+		if execution.Controls.CancellationRequested {
+			execution = r.settleUndispatchedWorkLocked(
+				session,
+				execution,
+				item,
+				WorkItemStateCancelled,
+				&SanitizedError{
+					Code:     workflowCancelledBeforeInvocation,
+					Category: ErrorCategoryCancellation,
+					Message:  baseTurnCancelledMessage,
+				},
+				true,
+			)
+			if execution != nil {
+				_ = r.commitTerminalMutationLocked(
+					ctx,
+					session,
+					execution.ID,
+					checkpointReasonBaseTurnSettled,
+					RuntimeEventWorkChanged,
+				)
+			}
+			r.mu.Unlock()
+			return
+		}
 		r.mu.Unlock()
 		r.scheduleBaseTurnAdmissionRetry(ctx, sessionID, executionID, itemID)
 		return
@@ -1070,16 +1113,29 @@ func (r *Runtime) dispatchBaseTurn(
 		if receipt != nil && receipt.Message != "" {
 			message = receipt.Message
 		}
+
+		state := WorkItemStateFailed
+		failure := &SanitizedError{
+			Code:     "base_turn_admission_rejected",
+			Category: ErrorCategoryExecution,
+			Message:  message,
+		}
+		if execution.Controls.CancellationRequested {
+			state = WorkItemStateCancelled
+			message = baseTurnCancelledMessage
+			failure = &SanitizedError{
+				Code:     workflowCancelledBeforeInvocation,
+				Category: ErrorCategoryCancellation,
+				Message:  message,
+			}
+		}
+
 		r.settleUndispatchedWorkLocked(
 			session,
 			execution,
 			item,
-			WorkItemStateFailed,
-			&SanitizedError{
-				Code:     "base_turn_admission_rejected",
-				Category: ErrorCategoryExecution,
-				Message:  message,
-			},
+			state,
+			failure,
 			true,
 		)
 		_ = r.commitTerminalMutationLocked(
@@ -1089,6 +1145,7 @@ func (r *Runtime) dispatchBaseTurn(
 			checkpointReasonBaseTurnRejected,
 			RuntimeEventWorkChanged,
 		)
+		r.mu.Unlock()
 		return
 	}
 

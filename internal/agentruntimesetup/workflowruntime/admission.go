@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
@@ -62,6 +63,37 @@ type WorkflowInvocationTargetCapabilities struct {
 	InputPorts        bool
 	OutputPorts       bool
 	StreamOutputPorts bool
+}
+
+func (v WorkflowInvocationTargetCapabilities) Validate() error {
+	if len(v.Modes) == 0 {
+		return errors.New("workflow target transport has no supported mode")
+	}
+
+	seen := make(
+		map[workflowsessionRuntime.WorkflowCallMode]struct{},
+		len(v.Modes),
+	)
+	for _, mode := range v.Modes {
+		switch mode {
+		case workflowsessionRuntime.WorkflowCallModeInvoke,
+			workflowsessionRuntime.WorkflowCallModeStart,
+			workflowsessionRuntime.WorkflowCallModeHandoff:
+		default:
+			return errors.New("workflow target transport mode is invalid")
+		}
+		if _, duplicate := seen[mode]; duplicate {
+			return errors.New("workflow target transport mode is duplicated")
+		}
+		seen[mode] = struct{}{}
+	}
+	return nil
+}
+
+func (v WorkflowInvocationTargetCapabilities) SupportsMode(
+	mode workflowsessionRuntime.WorkflowCallMode,
+) bool {
+	return slices.Contains(v.Modes, mode)
 }
 
 // WorkflowInvocationTargetAdapter verifies a current Model or Agent target
@@ -486,14 +518,15 @@ func (a *Admission) admitPlanned(
 		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
 	}
 	program.Requirements = requirements
-	if err := a.bindCallableTargets(
+	targetTransports, err := a.bindCallableTargets(
 		ctx,
 		plan,
 		&program,
 		closure,
 		defaults,
 		&ownerModel,
-	); err != nil {
+	)
+	if err != nil {
 		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
 	}
 
@@ -509,6 +542,7 @@ func (a *Admission) admitPlanned(
 	if err := validatePreparedTargetTransport(
 		plan.facts.Inventory,
 		&program,
+		targetTransports,
 	); err != nil {
 		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
 	}
@@ -540,14 +574,21 @@ func (a *Admission) bindCallableTargets(
 	closure *workflowAdmissionClosure,
 	defaults *basesession.InvocationDefaults,
 	ownerModel **basesession.ArtifactPin,
-) error {
+) (
+	map[string]WorkflowInvocationTargetCapabilities,
+	error,
+) {
 	if program == nil {
-		return errors.New("workflow program is unavailable")
+		return nil, errors.New("workflow program is unavailable")
 	}
 
+	transports := make(
+		map[string]WorkflowInvocationTargetCapabilities,
+		len(plan.facts.Inventory.CallableTargets),
+	)
 	for _, targetPlan := range plan.facts.Inventory.CallableTargets {
 		if _, duplicate := program.Targets[targetPlan.Name]; duplicate {
-			return fmt.Errorf(
+			return nil, fmt.Errorf(
 				"workflow target %q is declared more than once",
 				targetPlan.Name,
 			)
@@ -562,20 +603,21 @@ func (a *Admission) bindCallableTargets(
 			ownerModel,
 		)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		bound, err = a.prepareBoundTarget(
+		bound, transport, err := a.prepareBoundTarget(
 			ctx,
 			targetPlan,
 			bound,
 		)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		bound.DeclarationPath = targetPlan.Path
 		program.Targets[targetPlan.Name] = bound
+		transports[targetPlan.Name] = transport
 	}
-	return nil
+	return transports, nil
 }
 
 // prepareRequirements retains root requirements separately from callable

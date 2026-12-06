@@ -11,6 +11,7 @@ import (
 func validatePreparedTargetTransport(
 	inventory workflowAPI.Inventory,
 	program *workflowsessionRuntime.WorkflowProgram,
+	transports map[string]WorkflowInvocationTargetCapabilities,
 ) error {
 	if program == nil {
 		return fmt.Errorf("%w: workflow program is unavailable", ErrBindingUnavailable)
@@ -54,7 +55,15 @@ func validatePreparedTargetTransport(
 					use.Name,
 				)
 			}
-			if !target.Transport.SupportsMode(mode) {
+			transport, found := transports[use.Name]
+			if !found {
+				return fmt.Errorf(
+					"%w: target %q has no setup-owned transport capability",
+					ErrBindingUnavailable,
+					use.Name,
+				)
+			}
+			if !transport.SupportsMode(mode) {
 				return fmt.Errorf(
 					"%w: target %q does not support call mode %q",
 					ErrBindingUnavailable,
@@ -74,7 +83,7 @@ func validatePreparedTargetTransport(
 			}
 			for _, contextUse := range contextUses[call.Path] {
 				if workflowTransportAcceptsContext(
-					target.Transport,
+					transport,
 					contextUse.Name,
 				) {
 					continue
@@ -101,7 +110,7 @@ func validatePreparedTargetTransport(
 				}
 				switch port.Direction {
 				case string(workflowsessionRuntime.WorkflowPortDirectionInput):
-					if !target.Transport.InputPorts {
+					if !transport.InputPorts {
 						return fmt.Errorf(
 							"%w: target %q does not support workflow input ports",
 							ErrBindingUnavailable,
@@ -110,14 +119,14 @@ func validatePreparedTargetTransport(
 					}
 				case string(workflowsessionRuntime.WorkflowPortDirectionOutput):
 					if port.Stream {
-						if !target.Transport.StreamOutputPorts {
+						if !transport.StreamOutputPorts {
 							return fmt.Errorf(
 								"%w: target %q does not support streamed output ports",
 								ErrBindingUnavailable,
 								use.Name,
 							)
 						}
-					} else if !target.Transport.FinalOutputPorts {
+					} else if !transport.OutputPorts {
 						return fmt.Errorf(
 							"%w: target %q does not support final output ports",
 							ErrBindingUnavailable,
@@ -152,7 +161,7 @@ func workflowTargetRequiresTypedLLMInvocation(
 }
 
 func workflowTransportAcceptsContext(
-	transport workflowsessionRuntime.WorkflowTargetTransport,
+	transport WorkflowInvocationTargetCapabilities,
 	name string,
 ) bool {
 	return slices.Contains(transport.ContextForms, wildcardContextForm) ||

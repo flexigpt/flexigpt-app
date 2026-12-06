@@ -959,7 +959,20 @@ Direct Workflow Tool WorkItems retain their admitted `DirectToolInvocation`.
 The graph binder passes this value to the shared `DirectToolService`. That
 service creates only the ephemeral `basesession.ToolCall` required by the
 existing `ToolExecutor`; it does not return a proposal for Runtime to write
-back into durable WorkItem state.
+back into durable WorkItem state. BaseSession owns that ephemeral direct
+invocation adapter, including direct-origin to Tool-call-source mapping.
+Setup forwards the request-owned invocation without cloning it.
+
+Workflow-to-Base cancellation and recovery retain an unadmitted `Binding`
+WorkItem as the durable idempotent Base start intent. Recovery first queries
+the planned Base Turn. If no Base Turn exists, a cancelled Execution settles
+the WorkItem without admitting a new Turn. If Base accepted the Turn, Workflow
+reattaches it and delivers the durable Base cancellation command.
+
+When reconciliation observes an active accepted Base Turn after an interrupted
+admission handoff, Workflow changes the graph Attempt from `intent` to
+`dispatched` before it waits for Base settlement. This preserves the one
+Attempt-to-Base-Turn relation through lost admission responses and recovery.
 
 ### 9.5. Setup and domain reuse
 
@@ -979,6 +992,11 @@ both adapters and no longer maintains equivalent local conversions.
 Attachment setup delegates durable source-reference reconstruction to
 `attachment.AttachmentFromReference`. It retains only Session admission,
 snapshot capture, and immutable-handle materialization behavior.
+
+Attachment snapshot capture and materialization retain their freshly created
+or Store-decoded content blocks directly. They do not clone request-owned
+content blocks before provider adaptation. The Store snapshot remains the
+durable immutability boundary.
 
 Workflow Model and Agent preparation lowers captured source facts into the
 BaseSession configuration contract and `CapturedInvocation` before external
@@ -1244,6 +1262,12 @@ Completion condition: the graph engine retains its existing functional purpose w
       child-frame handoff controls, including orphan Workflow Tool mutation
       command types and the unimplemented Base Turn continue control. Base Turn
       terminal settlement now owns coherent-interaction completion.
+- [x] Keep Workflow target transport capability in Workflow setup only.
+      `WorkflowTarget` no longer persists a second callable capability model;
+      admission validates the setup capability against the admitted inventory.
+- [x] Move provider usage token projection to BaseSession. Workflow budget
+      accounting consumes the Base-owned projection instead of decoding
+      provider usage fields.
 
 Completion condition: remaining similar structures have a documented functional difference, not only a different name or package.
 
@@ -1324,6 +1348,28 @@ own graph facts; user direct execution creates no durable record.
       Attempt relation as the owner of retried output and historical Base Turn
       identity. The WorkItem keeps no copied prior Base Turn reference after
       a retry transition.
+- [x] Preserve an unadmitted Base Turn `Binding` WorkItem during Workflow
+      recovery. Reconciliation observes an accepted Base Turn before the
+      Runtime retries the same idempotent admission command.
+- [x] Stop cancellation from admitting a new Base Turn only to cancel it.
+      An admission already in flight retains its control obligation; a
+      recovered or observed accepted Turn receives the existing cancellation
+      command; an absent Turn settles as non-admitted graph work.
+- [x] Reattach an accepted Base Turn observed while its Workflow WorkItem is
+      `Ready` as well as `Binding`. This prevents recovery from leaving a
+      Base-owned active interaction in an undispatchable graph state.
+- [x] Reconcile graph Attempt state with an authoritative active Base Turn
+      snapshot. A recovered accepted admission changes the existing Attempt
+      from `intent` to `dispatched`; Workflow does not create another attempt.
+- [x] Preserve target transport duplicate-mode rejection after moving
+      transport capability from durable Workflow targets to setup-local
+      admission facts.
+- [x] Keep the shared Base local Tool-batch progression state authoritative
+      for Agent continuation. The single-model and Agent drivers no longer
+      retain separate batch variables.
+- [x] Consolidate shared local Tool-batch driver progression in BaseSession.
+      Single-model and Agent policies retain different terminal and
+      continuation behavior without duplicate Tool dispatch state machines.
 
 ## 11. Completion criteria
 
