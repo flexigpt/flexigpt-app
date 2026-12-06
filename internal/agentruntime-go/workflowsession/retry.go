@@ -68,7 +68,9 @@ func (r *Runtime) prepareRetryLocked(
 		return false
 	}
 
-	recordWorkRetrySnapshot(item, now)
+	if item.Output != nil {
+		attempt.Output = item.Output
+	}
 	item.State = WorkItemStateRetryWaiting
 	if item.Type == WorkItemTypeBaseTurn &&
 		item.Input.BaseTurn != nil &&
@@ -197,6 +199,57 @@ func attemptDeadline(
 		return nil, err
 	}
 	return earlierDeadline(deadline, &next), nil
+}
+
+func workflowToolRetryEligibility(
+	item WorkItem,
+) basesession.ToolRetryEligibility {
+	if item.Type != WorkItemTypeTool || item.Input.Tool == nil {
+		return basesession.ToolRetryEligibility{}
+	}
+
+	active := false
+	switch item.State {
+	case WorkItemStateBinding,
+		WorkItemStateDispatched,
+		WorkItemStateRetryWaiting,
+		WorkItemStateResourceWaiting,
+		WorkItemStateWaiting,
+		WorkItemStateReconciling:
+		active = true
+	default:
+	}
+
+	hasOutput := item.Output != nil && item.Output.Tool != nil
+	return basesession.ToolRetryEligibility{
+		State:           basesession.ToolRetryState(item.State),
+		Active:          active,
+		Consumed:        item.ConsumedByWorkItemID != "",
+		HasOutput:       hasOutput,
+		OutputSucceeded: hasOutput && item.Output.Tool.Kind == basesession.ToolResultKindSuccess,
+	}
+}
+
+func automaticRetryFailure(item WorkItem) *SanitizedError {
+	if item.Error != nil {
+		return cloneWorkflowSanitizedError(item.Error)
+	}
+	if item.Type != WorkItemTypeTool ||
+		item.Output == nil ||
+		item.Output.Tool == nil ||
+		item.Output.Tool.Kind == basesession.ToolResultKindSuccess {
+		return nil
+	}
+	return &SanitizedError{
+		Code:     "tool_output_unsuccessful",
+		Category: ErrorCategoryExecution,
+		Effect:   item.EffectState,
+		Message: firstNonEmpty(
+			item.Output.Tool.Error,
+			item.Output.Tool.Text,
+			"tool work completed with a non-success output",
+		),
+	}
 }
 
 func (r *Runtime) armRetryLocked(

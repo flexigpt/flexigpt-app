@@ -39,6 +39,46 @@ func NewToolBridge(
 	}
 }
 
+func validateToolInvocationScope(
+	config mcpServer.RuntimeConfig,
+	tool mcpServer.MCPToolCapability,
+	source mcpServer.MCPInvocationSource,
+	appServer mcpServer.ServerID,
+) error {
+	switch source {
+	case mcpServer.MCPInvocationSourceApp:
+		return mcpApps.ValidateAppToolInvocation(
+			config.Policy.AppsPolicy,
+			tool,
+			appServer,
+		)
+
+	case mcpServer.MCPInvocationSourceModel:
+		if config.Policy.AppsPolicy.Enabled &&
+			!mcpApps.ToolVisibleToModel(tool.App) {
+			return fmt.Errorf(
+				"%w: MCP tool %q is not visible to the model",
+				mcpServer.ErrMCPPolicyDenied,
+				tool.ToolName,
+			)
+		}
+
+	case mcpServer.MCPInvocationSourceUser,
+		mcpServer.MCPInvocationSourceAutomation:
+		if mcpApps.ToolRequiresAppScope(tool.App) {
+			return fmt.Errorf(
+				"%w: MCP App tool %q requires an App instance",
+				mcpServer.ErrMCPPolicyDenied,
+				tool.ToolName,
+			)
+		}
+
+	default:
+		return source.Validate()
+	}
+	return nil
+}
+
 func (b *ToolBridge) ResolveApproval(
 	ctx context.Context,
 	approvalID string,
@@ -78,21 +118,13 @@ func (b *ToolBridge) Evaluate(
 		return nil, err
 	}
 
-	if request.Source == mcpServer.MCPInvocationSourceApp {
-		if err := mcpApps.ValidateAppToolInvocation(
-			config.Policy.AppsPolicy,
-			tool,
-			serverRef,
-		); err != nil {
-			return nil, err
-		}
-	} else if config.Policy.AppsPolicy.Enabled &&
-		!mcpApps.ToolVisibleToModel(tool.App) {
-		return nil, fmt.Errorf(
-			"%w: MCP tool %q is not visible to the model",
-			mcpServer.ErrMCPPolicyDenied,
-			tool.ToolName,
-		)
+	if err := validateToolInvocationScope(
+		config,
+		tool,
+		request.Source,
+		serverRef,
+	); err != nil {
+		return nil, err
 	}
 
 	evaluation := evaluateTool(config, tool, request)
@@ -135,21 +167,13 @@ func (b *ToolBridge) EvaluateMapped(
 		return nil, err
 	}
 
-	if normalized.Source == mcpServer.MCPInvocationSourceApp {
-		if err := mcpApps.ValidateAppToolInvocation(
-			config.Policy.AppsPolicy,
-			tool,
-			mapping.Server,
-		); err != nil {
-			return nil, err
-		}
-	} else if config.Policy.AppsPolicy.Enabled &&
-		!mcpApps.ToolVisibleToModel(tool.App) {
-		return nil, fmt.Errorf(
-			"%w: MCP tool %q is not visible to the model",
-			mcpServer.ErrMCPPolicyDenied,
-			tool.ToolName,
-		)
+	if err := validateToolInvocationScope(
+		config,
+		tool,
+		normalized.Source,
+		mapping.Server,
+	); err != nil {
+		return nil, err
 	}
 
 	evaluation := b.applyCachedDecision(
@@ -187,21 +211,13 @@ func (b *ToolBridge) InvokeMapped(
 		return nil, err
 	}
 
-	if normalized.Source == mcpServer.MCPInvocationSourceApp {
-		if err := mcpApps.ValidateAppToolInvocation(
-			config.Policy.AppsPolicy,
-			tool,
-			mapping.Server,
-		); err != nil {
-			return nil, err
-		}
-	} else if config.Policy.AppsPolicy.Enabled &&
-		!mcpApps.ToolVisibleToModel(tool.App) {
-		return nil, fmt.Errorf(
-			"%w: MCP tool %q is not visible to the model",
-			mcpServer.ErrMCPPolicyDenied,
-			tool.ToolName,
-		)
+	if err := validateToolInvocationScope(
+		config,
+		tool,
+		normalized.Source,
+		mapping.Server,
+	); err != nil {
+		return nil, err
 	}
 
 	evaluation := b.applyCachedDecision(
@@ -273,21 +289,13 @@ func (b *ToolBridge) Invoke(
 		return nil, err
 	}
 
-	if request.Source == mcpServer.MCPInvocationSourceApp {
-		if err := mcpApps.ValidateAppToolInvocation(
-			config.Policy.AppsPolicy,
-			tool,
-			serverRef,
-		); err != nil {
-			return nil, err
-		}
-	} else if config.Policy.AppsPolicy.Enabled &&
-		!mcpApps.ToolVisibleToModel(tool.App) {
-		return nil, fmt.Errorf(
-			"%w: MCP tool %q is not visible to the model",
-			mcpServer.ErrMCPPolicyDenied,
-			tool.ToolName,
-		)
+	if err := validateToolInvocationScope(
+		config,
+		tool,
+		request.Source,
+		serverRef,
+	); err != nil {
+		return nil, err
 	}
 
 	evaluation := evaluateTool(config, tool, request)
@@ -615,7 +623,7 @@ func validateBridgeRequest(
 	if err := serverRef.Validate(); err != nil {
 		return err
 	}
-	if err := validateMCPInvocationSource(request.Source); err != nil {
+	if err := request.Source.Validate(); err != nil {
 		return err
 	}
 	if request.Source == mcpServer.MCPInvocationSourceApp &&
@@ -632,22 +640,4 @@ func validateBridgeRequest(
 		)
 	}
 	return nil
-}
-
-// validateMCPInvocationSource validates the source of a tool invocation.
-// The caller is still responsible for policy and approval enforcement.
-func validateMCPInvocationSource(value mcpServer.MCPInvocationSource) error {
-	switch value {
-	case mcpServer.MCPInvocationSourceModel,
-		mcpServer.MCPInvocationSourceUser,
-		mcpServer.MCPInvocationSourceApp,
-		mcpServer.MCPInvocationSourceAutomation:
-		return nil
-	default:
-		return fmt.Errorf(
-			"%w: invalid MCP invocation source %q",
-			mcpServer.ErrInvalid,
-			value,
-		)
-	}
 }

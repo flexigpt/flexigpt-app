@@ -737,7 +737,7 @@ func (r *Runtime) expireExecutionCleanupLocked(
 		if item.State.Terminal() {
 			continue
 		}
-		r.expireCleanupWorkItemLocked(execution, item, now, expired)
+		r.expireCleanupWorkItemLocked(session, execution, item, now, expired)
 	}
 	for index := range execution.Waits {
 		wait := &execution.Waits[index]
@@ -818,6 +818,7 @@ func (r *Runtime) expireExecutionCleanupLocked(
 }
 
 func (r *Runtime) expireCleanupWorkItemLocked(
+	session *Session,
 	execution *Execution,
 	item *WorkItem,
 	now time.Time,
@@ -872,6 +873,11 @@ func (r *Runtime) expireCleanupWorkItemLocked(
 		attempt.Error = copyEffectError(expired, effectState)
 		attempt.Receipt = nil
 		attempt.FinishedAt = &now
+	}
+
+	if item.Type == WorkItemTypeBaseTurn &&
+		item.State != WorkItemStateUncertain {
+		r.settleBaseTurnHandoffLocked(session, item.Input.BaseTurn)
 	}
 
 	released := r.releaseWorkResourcesLocked(execution, item.ID)

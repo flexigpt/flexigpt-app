@@ -561,9 +561,9 @@ func prepareDirectMCPTool(
 		if tool.ToolName != toolName {
 			continue
 		}
-		if !ToolAvailableForModel(tool) {
+		if !ToolAvailableForDirectTool(tool) {
 			return basesession.PreparedDirectTool{}, fmt.Errorf(
-				"workflow mcp tool %q is unavailable",
+				"direct mcp tool %q is unavailable",
 				toolName,
 			)
 		}

@@ -236,7 +236,6 @@ type Execution struct {
 	CancelWithParent  bool                         `json:"cancelWithParent,omitempty"`
 	ChildBudget       ExecutionBudget              `json:"childBudget"`
 	ChildExecutionIDs []ExecutionID                `json:"childExecutionIDs,omitempty"`
-	HandoffID         string                       `json:"handoffID,omitempty"`
 	Deadline          *time.Time                   `json:"deadline,omitempty"`
 	Budget            ExecutionBudget              `json:"budget"`
 	Usage             ExecutionBudgetUsage         `json:"usage"`
@@ -261,18 +260,8 @@ type Execution struct {
 }
 
 type ExecutionControls struct {
-	Paused                bool           `json:"paused"`
-	CancellationRequested bool           `json:"cancellationRequested"`
-	ContinueRequested     bool           `json:"continueRequested"`
-	AutomaticTools        AutomationHold `json:"automaticTools"`
-	AutomaticContinuation AutomationHold `json:"automaticContinuation"`
-}
-
-type AutomationHold struct {
-	Enabled          bool                            `json:"enabled"`
-	Scope            basesession.AutomationHoldScope `json:"scope,omitempty"`
-	TargetWorkItemID WorkItemID                      `json:"targetWorkItemID,omitempty"`
-	SetByCommandID   basesession.CommandID           `json:"setByCommandID,omitempty"`
+	Paused                bool `json:"paused"`
+	CancellationRequested bool `json:"cancellationRequested"`
 }
 
 type ExecutionOutcomeKind string
@@ -391,7 +380,6 @@ type ProgramFrame struct {
 	Output                jsonutil.CanonicalValue `json:"output,omitempty"`
 	Receipt               *ExternalReceipt        `json:"receipt,omitempty"`
 	Error                 *SanitizedError         `json:"error,omitempty"`
-	HandoffID             string                  `json:"handoffID,omitempty"`
 	Fork                  *ForkBoundary           `json:"fork,omitempty"`
 	Joins                 []JoinBoundary          `json:"joins,omitempty"`
 	Evaluation            *EvaluationBoundary     `json:"evaluation,omitempty"`
@@ -693,7 +681,6 @@ type WorkItem struct {
 	Automatic              bool                    `json:"automatic"`
 	Retry                  *RetryPolicy            `json:"retry,omitempty"`
 	RetryState             *RetryState             `json:"retryState,omitempty"`
-	RetryHistory           []WorkItemRetrySnapshot `json:"retryHistory,omitempty"`
 	Budget                 *ExecutionBudget        `json:"budget,omitempty"`
 	BudgetScopeID          string                  `json:"budgetScopeID,omitempty"`
 	Usage                  ExecutionBudgetUsage    `json:"usage"`
@@ -723,10 +710,11 @@ type WorkItem struct {
 	Evaluation             *EvaluationBoundary     `json:"evaluation,omitempty"`
 }
 
-// BaseTurnWork is one graph node's durable reference to a BaseSession Turn.
-// It contains a concrete isolated transcript and Base-owned configuration,
-// but no provider request, stream, Tool transcript, or private setup state.
-type BaseTurnWork struct {
+// BaseTurnAdmission is the only temporary duplicate of Base interaction
+// facts. Workflow retains it while a graph node has durable admission intent
+// but Base has not accepted the Turn. Runtime removes it after acceptance or
+// authoritative Base snapshot reconciliation.
+type BaseTurnAdmission struct {
 	Owner              basesession.TurnOwner             `json:"owner"`
 	Scope              basesession.InteractionScope      `json:"scope"`
 	Policy             basesession.TurnExecutionPolicy   `json:"policy"`
@@ -734,9 +722,17 @@ type BaseTurnWork struct {
 	CapturedInvocation *basesession.CapturedInvocation   `json:"capturedInvocation,omitempty"`
 	History            []basesession.ConversationMessage `json:"history,omitempty"`
 	Current            basesession.ConversationMessage   `json:"current"`
-	Reference          *BaseTurnReference                `json:"reference,omitempty"`
-	PreviousReferences []BaseTurnReference               `json:"previousReferences,omitempty"`
-	Handoff            *ConversationHandoffIntent        `json:"handoff,omitempty"`
+}
+
+// BaseTurnWork is one graph node's durable relation to a BaseSession Turn.
+// After admission it retains graph-owned references and routing policy only.
+// A graph retry reconstructs a new temporary admission from the previous
+// authoritative Base Turn rather than retaining another executable transcript.
+type BaseTurnWork struct {
+	Admission          *BaseTurnAdmission         `json:"admission,omitempty"`
+	Reference          *BaseTurnReference         `json:"reference,omitempty"`
+	PreviousReferences []BaseTurnReference        `json:"previousReferences,omitempty"`
+	Handoff            *ConversationHandoffIntent `json:"handoff,omitempty"`
 }
 
 type BaseTurnControlKind string
@@ -1020,6 +1016,7 @@ type Attempt struct {
 	Deadline       *time.Time       `json:"deadline,omitempty"`
 	FinishedAt     *time.Time       `json:"finishedAt,omitempty"`
 	Receipt        *ExternalReceipt `json:"receipt,omitempty"`
+	Output         *WorkItemOutput  `json:"output,omitempty"`
 	Error          *SanitizedError  `json:"error,omitempty"`
 }
 
@@ -1139,13 +1136,12 @@ type SanitizedError struct {
 type ProgramEventKind string
 
 const (
-	ProgramEventStarted         ProgramEventKind = "started"
-	ProgramEventActivity        ProgramEventKind = "activity"
-	ProgramEventWorkSettled     ProgramEventKind = "workSettled"
-	ProgramEventChildSettled    ProgramEventKind = "childSettled"
-	ProgramEventContinue        ProgramEventKind = "continue"
-	ProgramEventHandoffComplete ProgramEventKind = "handoffComplete"
-	ProgramEventCancelled       ProgramEventKind = "cancelled"
+	ProgramEventStarted      ProgramEventKind = "started"
+	ProgramEventActivity     ProgramEventKind = "activity"
+	ProgramEventWorkSettled  ProgramEventKind = "workSettled"
+	ProgramEventChildSettled ProgramEventKind = "childSettled"
+	ProgramEventContinue     ProgramEventKind = "continue"
+	ProgramEventCancelled    ProgramEventKind = "cancelled"
 )
 
 type ProgramEvent struct {
@@ -1159,25 +1155,24 @@ type ProgramEvent struct {
 }
 
 type ProgramFrameIntent struct {
-	ID              ProgramFrameID             `json:"id,omitempty"`
-	ExecutionID     ExecutionID                `json:"executionID,omitempty"`
-	Path            string                     `json:"path,omitempty"`
-	DeclarationPath string                     `json:"declarationPath,omitempty"`
-	Program         ProgramSnapshot            `json:"program"`
-	Deadline        *time.Time                 `json:"deadline,omitempty"`
-	Budget          *ExecutionBudget           `json:"budget,omitempty"`
-	Lifetime        ChildFrameLifetime         `json:"lifetime,omitempty"`
-	WorkflowNesting bool                       `json:"workflowNesting,omitempty"`
-	Cleanup         bool                       `json:"cleanup,omitempty"`
-	Ownership       *ChildExecutionOwnership   `json:"ownership,omitempty"`
-	Claims          []ResourceClaim            `json:"claims,omitempty"`
-	Ports           []PortPlan                 `json:"ports,omitempty"`
-	PortDelivery    FramePortDeliveryMode      `json:"portDelivery,omitempty"`
-	PortBoundary    ProgramFramePortBoundary   `json:"portBoundary,omitempty"`
-	Handoff         *ConversationHandoffIntent `json:"handoff,omitempty"`
-	PortInputs      []PortInput                `json:"portInputs,omitempty"`
-	BudgetScopeID   string                     `json:"budgetScopeID,omitempty"`
-	Evaluation      *EvaluationBoundary        `json:"evaluation,omitempty"`
+	ID              ProgramFrameID           `json:"id,omitempty"`
+	ExecutionID     ExecutionID              `json:"executionID,omitempty"`
+	Path            string                   `json:"path,omitempty"`
+	DeclarationPath string                   `json:"declarationPath,omitempty"`
+	Program         ProgramSnapshot          `json:"program"`
+	Deadline        *time.Time               `json:"deadline,omitempty"`
+	Budget          *ExecutionBudget         `json:"budget,omitempty"`
+	Lifetime        ChildFrameLifetime       `json:"lifetime,omitempty"`
+	WorkflowNesting bool                     `json:"workflowNesting,omitempty"`
+	Cleanup         bool                     `json:"cleanup,omitempty"`
+	Ownership       *ChildExecutionOwnership `json:"ownership,omitempty"`
+	Claims          []ResourceClaim          `json:"claims,omitempty"`
+	Ports           []PortPlan               `json:"ports,omitempty"`
+	PortDelivery    FramePortDeliveryMode    `json:"portDelivery,omitempty"`
+	PortBoundary    ProgramFramePortBoundary `json:"portBoundary,omitempty"`
+	PortInputs      []PortInput              `json:"portInputs,omitempty"`
+	BudgetScopeID   string                   `json:"budgetScopeID,omitempty"`
+	Evaluation      *EvaluationBoundary      `json:"evaluation,omitempty"`
 }
 
 type WorkItemIntent struct {
@@ -1290,16 +1285,6 @@ type WorkBinder interface {
 	BindWork(ctx context.Context, req WorkDispatchRequest) (BindResult, error)
 	ExecuteWork(ctx context.Context, req WorkDispatchRequest, work BoundWork) (WorkExecutionResult, error)
 	ResolveWait(ctx context.Context, req WaitResolutionRequest) (WaitResolutionResult, error)
-}
-
-// CompleteConversationHandoffCommand completes one active handoff Agent frame
-// successfully. It is distinct from cancellation and therefore permits the
-// persisted restore or retain ownership policy to settle normally.
-type CompleteConversationHandoffCommand struct {
-	Meta        CommandMeta           `json:"meta"`
-	SessionID   basesession.SessionID `json:"sessionID"`
-	ExecutionID ExecutionID           `json:"executionID"`
-	HandoffID   string                `json:"handoffID"`
 }
 
 type WorkflowAdmissionRequest struct {
@@ -1498,12 +1483,6 @@ type ExecuteWorkItemsCommand struct {
 	SessionID   basesession.SessionID `json:"sessionID"`
 	ExecutionID ExecutionID           `json:"executionID"`
 	WorkItemIDs []WorkItemID          `json:"workItemIDs"`
-}
-
-type ContinueExecutionCommand struct {
-	Meta        CommandMeta           `json:"meta"`
-	SessionID   basesession.SessionID `json:"sessionID"`
-	ExecutionID ExecutionID           `json:"executionID"`
 }
 
 type ResolveWaitCommand struct {

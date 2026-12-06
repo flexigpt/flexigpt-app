@@ -218,6 +218,9 @@ func (r *Runtime) settleReconciledNotAppliedLocked(
 ) bool {
 	now := r.now()
 	failure := reconciledNonApplicationError(item.Error)
+	if attempt != nil && item.Output != nil {
+		attempt.Output = item.Output
+	}
 	item.State = WorkItemStateFailed
 	item.Output = nil
 	item.Error = failure

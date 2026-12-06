@@ -25,23 +25,22 @@ type WorkflowStepOutcomeProjection struct {
 func BuildWorkflowProjection(
 	session Session,
 ) WorkflowProjection {
-	value := jsonutil.CloneJSONInValue(session)
 	output := WorkflowProjection{
 		SchemaVersion:   SchemaVersion,
-		SessionID:       value.ID,
-		SessionRevision: value.WorkflowRevision,
+		SessionID:       session.ID,
+		SessionRevision: session.WorkflowRevision,
 		Activities:      []Activity{},
 		Executions:      []Execution{},
 		StepOutcomes:    []WorkflowStepOutcomeProjection{},
 	}
-	for _, activity := range value.Timeline {
+	for _, activity := range session.Timeline {
 		switch activity.Kind {
 		case ActivityKindWorkflow, ActivityKindAction, ActivityKindWait:
 			output.Activities = append(output.Activities, activity)
 		default:
 		}
 	}
-	for _, execution := range value.Executions {
+	for _, execution := range session.Executions {
 		workflowExecution := false
 		for _, frame := range execution.ProgramFrames {
 			if frame.Program.InterpreterID != WorkflowInterpreterID {

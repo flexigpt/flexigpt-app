@@ -506,6 +506,14 @@ func (i *WorkflowInterpreter) invokeWorkflowLLMTarget(
 	if target.Kind == WorkflowTargetAgent {
 		policy.Mode = basesession.TurnExecutionModeAgent
 	}
+	admission := BaseTurnAdmission{
+		Policy:             policy,
+		Defaults:           basesession.SessionConfigurationFromInvocationDefaults(invocation.Defaults),
+		CapturedInvocation: invocation.CapturedInvocation,
+		History:            invocation.Messages[:len(invocation.Messages)-1],
+		Current:            invocation.Messages[len(invocation.Messages)-1],
+	}
+
 	return i.workflowStepWork(
 		program,
 		state,
@@ -518,12 +526,8 @@ func (i *WorkflowInterpreter) invokeWorkflowLLMTarget(
 			Budget:      cloneBudget(budget),
 			Ports:       clonePortPlans(ports),
 			Input: WorkItemPayload{BaseTurn: &BaseTurnWork{
-				Policy:             policy,
-				Defaults:           basesession.SessionConfigurationFromInvocationDefaults(invocation.Defaults),
-				CapturedInvocation: invocation.CapturedInvocation,
-				History:            invocation.Messages[:len(invocation.Messages)-1],
-				Current:            invocation.Messages[len(invocation.Messages)-1],
-				Handoff:            handoff,
+				Admission: &admission,
+				Handoff:   handoff,
 			}},
 		},
 	)

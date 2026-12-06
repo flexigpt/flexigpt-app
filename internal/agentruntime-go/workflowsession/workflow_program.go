@@ -1770,7 +1770,6 @@ func (i *WorkflowInterpreter) call(
 			ports,
 			childBudget,
 			ProgramFramePortBoundaryPublishedWorkflow,
-			nil,
 		)
 
 	case WorkflowTargetAgent,
@@ -2362,7 +2361,6 @@ func (i *WorkflowInterpreter) startWorkflowChildCall(
 	ports []PortPlan,
 	budget *ExecutionBudget,
 	portBoundary ProgramFramePortBoundary,
-	handoff *ConversationHandoffIntent,
 ) (ProgramTransition, error) {
 	claims, err := i.workflowResourceClaims(
 		program,
@@ -2423,7 +2421,6 @@ func (i *WorkflowInterpreter) startWorkflowChildCall(
 		Ports:           clonePortPlans(ports),
 		PortInputs:      clonePortInputs(callPortInputsFromStep(step, ports)),
 		PortBoundary:    portBoundary,
-		Handoff:         handoff,
 	}}
 	return transition, nil
 }

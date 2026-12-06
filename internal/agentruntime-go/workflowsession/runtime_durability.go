@@ -477,6 +477,10 @@ func (r *Runtime) settleUndispatchedWorkLocked(
 		},
 	)
 
+	if item.Type == WorkItemTypeBaseTurn {
+		r.settleBaseTurnHandoffLocked(session, item.Input.BaseTurn)
+	}
+
 	released := r.releaseWorkResourcesLocked(execution, item.ID)
 	r.wakeResourceWaitersLocked(execution, released)
 	if advanceOwner {

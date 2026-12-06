@@ -216,10 +216,7 @@ func cloneForkIntent(value ProgramFrameIntent) (ProgramFrameIntent, error) {
 		ownership.Budget = cloneExecutionBudget(value.Ownership.Budget)
 		output.Ownership = &ownership
 	}
-	if value.Handoff != nil {
-		handoff := *value.Handoff
-		output.Handoff = &handoff
-	}
+
 	for _, claim := range output.Claims {
 		if err := claim.Validate(); err != nil {
 			return ProgramFrameIntent{}, err
@@ -408,10 +405,6 @@ func (r *Runtime) materializeForkFramesLocked(
 			}
 		}
 
-		handoffID := ""
-		if intent.Handoff != nil {
-			handoffID = intent.Handoff.ID
-		}
 		child := ProgramFrame{
 			ID:              intent.ID,
 			ParentFrameID:   parent.ID,
@@ -425,7 +418,6 @@ func (r *Runtime) materializeForkFramesLocked(
 			DeclarationPath: intent.DeclarationPath,
 			CreatedAt:       now,
 			UpdatedAt:       now,
-			HandoffID:       handoffID,
 			Deadline:        deadline,
 			Usage:           ExecutionBudgetUsage{},
 			Evaluation:      cloneEvaluationBoundary(intent.Evaluation),
@@ -484,18 +476,6 @@ func (r *Runtime) materializeForkFramesLocked(
 			return errors.New("fork program frame disappeared during port preparation")
 		}
 
-		if intent.Handoff != nil {
-			if err := r.applyConversationHandoffLocked(
-				session,
-				execution,
-				parent,
-				execution,
-				childFrame.ID,
-				*intent.Handoff,
-			); err != nil {
-				return err
-			}
-		}
 	}
 
 	for _, childID := range attached {

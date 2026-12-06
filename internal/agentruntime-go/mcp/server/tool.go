@@ -1,5 +1,7 @@
 package server
 
+import "fmt"
+
 type MCPInvocationSource string
 
 const (
@@ -8,6 +10,22 @@ const (
 	MCPInvocationSourceApp        MCPInvocationSource = "app"
 	MCPInvocationSourceAutomation MCPInvocationSource = "automation"
 )
+
+func (value MCPInvocationSource) Validate() error {
+	switch value {
+	case MCPInvocationSourceModel,
+		MCPInvocationSourceUser,
+		MCPInvocationSourceApp,
+		MCPInvocationSourceAutomation:
+		return nil
+	default:
+		return fmt.Errorf(
+			"%w: invalid MCP invocation source %q",
+			ErrInvalid,
+			value,
+		)
+	}
+}
 
 type InvokeMCPToolRequestBody struct {
 	ExpectedGeneration     uint64              `json:"-"`

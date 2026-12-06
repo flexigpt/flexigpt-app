@@ -719,78 +719,6 @@ func (r *Runtime) ExecuteWorkItems(ctx context.Context, command ExecuteWorkItems
 	)
 }
 
-func (r *Runtime) ContinueExecution(ctx context.Context, command ContinueExecutionCommand) (*CommandReceipt, error) {
-	return r.changeExecution(
-		ctx,
-		command.Meta,
-		command.SessionID,
-		command.ExecutionID,
-		command,
-		func(session *Session, execution *Execution) (*CommandReceipt, error) {
-			execution.Controls.ContinueRequested = true
-			r.queueBaseTurnContinuationsLocked(
-				execution,
-				command.Meta.ID,
-			)
-			execution.Controls.ContinueRequested = false
-			r.touchExecutionLocked(session, execution)
-			return &CommandReceipt{
-				CommandID:         command.Meta.ID,
-				Accepted:          true,
-				SessionID:         session.ID,
-				ExecutionID:       execution.ID,
-				SessionRevision:   workflowSessionRevision(session),
-				ExecutionRevision: execution.Revision,
-			}, nil
-		},
-	)
-}
-
-func (r *Runtime) CompleteConversationHandoff(
-	ctx context.Context,
-	command CompleteConversationHandoffCommand,
-) (*CommandReceipt, error) {
-	return r.changeExecution(
-		ctx,
-		command.Meta,
-		command.SessionID,
-		command.ExecutionID,
-		command,
-		func(session *Session, execution *Execution) (*CommandReceipt, error) {
-			for _, frame := range execution.ProgramFrames {
-				if frame.HandoffID == "" ||
-					frame.HandoffID != command.HandoffID ||
-					frame.Status.Terminal() {
-					continue
-				}
-				if err := r.advanceFrameLocked(
-					session,
-					execution,
-					frame.ID,
-					ProgramEvent{Kind: ProgramEventHandoffComplete},
-				); err != nil {
-					return nil, err
-				}
-				r.touchExecutionLocked(session, execution)
-				return &CommandReceipt{
-					CommandID:         command.Meta.ID,
-					Accepted:          true,
-					SessionID:         session.ID,
-					ExecutionID:       execution.ID,
-					SessionRevision:   workflowSessionRevision(session),
-					ExecutionRevision: execution.Revision,
-				}, nil
-			}
-			return &CommandReceipt{
-				CommandID:   command.Meta.ID,
-				SessionID:   session.ID,
-				ExecutionID: execution.ID,
-				Message:     "active conversation handoff is unavailable",
-			}, nil
-		},
-	)
-}
-
 func (r *Runtime) PauseExecution(ctx context.Context, command PauseExecutionCommand) (*CommandReceipt, error) {
 	return r.setPaused(ctx, command.Meta, command.SessionID, command.ExecutionID, command, true)
 }
@@ -1473,9 +1401,6 @@ func (r *Runtime) advanceFrameLocked(
 	}
 	if err := reacquire(); err != nil {
 		return err
-	}
-	if frame.Status.Terminal() && frame.HandoffID != "" {
-		r.settleConversationHandoffLocked(session, frame.HandoffID)
 	}
 	if frame.Status.Terminal() {
 		released := r.releaseFrameResourcesLocked(execution, frame.ID)
@@ -2374,10 +2299,11 @@ func (r *Runtime) finishWorkLocked(
 			attempt.FinishedAt = &now
 			attempt.Error = result.Error
 			if result.Output != nil {
-				attempt.Receipt = cloneReconciliationReceipt(result.Output.Receipt)
+				attempt.Receipt = result.Output.Receipt
 			}
 		}
 		recordEffectSettlement(item, attempt, result)
+		r.settleBaseTurnHandoffLocked(session, item.Input.BaseTurn)
 		if item.EffectState == EffectStateConfirmedApplied {
 			if err := r.recordConfirmedEffectLocked(execution, item); err != nil {
 				execution.Cleanup.Primary = appendCleanupCause(
@@ -2503,6 +2429,13 @@ func (r *Runtime) finishWorkLocked(
 		r.refreshExecutionStateLocked(execution)
 		r.touchExecutionLocked(session, execution)
 		return
+	}
+	if item.Type == WorkItemTypeBaseTurn &&
+		item.State != WorkItemStateUncertain {
+		r.settleBaseTurnHandoffLocked(
+			session,
+			item.Input.BaseTurn,
+		)
 	}
 
 	if item.State == WorkItemStateUncertain &&
@@ -3732,9 +3665,6 @@ func (r *Runtime) recoverLocked(
 			changed = true
 		}
 	}
-	if r.recoverConversationOwnershipLocked(session, now) {
-		changed = true
-	}
 	if changed {
 		r.touchSessionLocked(session)
 	}
@@ -3775,7 +3705,7 @@ func (r *Runtime) settleRecoveredReviewWorkLocked(
 			item.WaitID = ""
 		}
 		if item.Type == WorkItemTypeTool &&
-			toolRetryEligibility(*item).Validate() == nil {
+			workflowToolRetryEligibility(*item).Validate() == nil {
 			// Review acknowledges uncertainty. It does not consume a Tool
 			// result or fail its owner before the user can request retry.
 			item.UpdatedAt = r.now()

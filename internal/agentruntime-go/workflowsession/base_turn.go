@@ -44,10 +44,6 @@ type BaseTurnService interface {
 		ctx context.Context,
 		id basesession.TurnID,
 	) (basesession.TurnSnapshot, error)
-	ContinueTurn(
-		ctx context.Context,
-		command basesession.ContinueTurnCommand,
-	) (*basesession.CommandReceipt, error)
 	CancelTurn(
 		ctx context.Context,
 		command basesession.CancelTurnCommand,
@@ -215,7 +211,8 @@ func (r *Runtime) settleBaseTurnSnapshot(
 		item.State.Terminal() {
 		return
 	}
-	reference := item.Input.BaseTurn.Reference
+	work := item.Input.BaseTurn
+	reference := work.Reference
 	if reference.TurnID != location.turnID {
 		return
 	}
@@ -270,9 +267,37 @@ func (r *Runtime) settleBaseTurnSnapshot(
 		return
 	}
 
+	if work.Admission != nil &&
+		!baseTurnAdmissionMatches(snapshot.Turn, *work.Admission) {
+		r.settleUndispatchedWorkLocked(
+			session,
+			execution,
+			item,
+			WorkItemStateFailed,
+			&SanitizedError{
+				Code:     "base_turn_reference_conflict",
+				Category: ErrorCategoryExecution,
+				Message:  "Base Turn owner, scope, or policy differs from the Workflow admission intent",
+			},
+			true,
+		)
+		_ = r.commitTerminalMutationLocked(
+			ctx,
+			session,
+			location.executionID,
+			checkpointReasonBaseTurnIntegrityFailed,
+			RuntimeEventWorkChanged,
+		)
+		return
+	}
+
 	changed := false
 	if !reference.Admitted {
 		reference.Admitted = true
+		changed = true
+	}
+	if work.Admission != nil {
+		work.Admission = nil
 		changed = true
 	}
 	usageChanged, usageErr := r.accountBaseTurnUsageLocked(
@@ -352,7 +377,6 @@ func (r *Runtime) settleBaseTurnSnapshot(
 			result,
 		)
 	}
-	r.settleBaseTurnHandoffLocked(session, reference.TurnID)
 	_ = r.commitTerminalMutationLocked(
 		ctx,
 		session,
@@ -371,6 +395,143 @@ func baseTurnWorkOutput(turn basesession.Turn) BaseTurnOutput {
 	output.OperationID = operation.ID
 	output.Text = operation.StreamedText
 	return output
+}
+
+func baseTurnAdmissionMatches(
+	turn basesession.Turn,
+	admission BaseTurnAdmission,
+) bool {
+	return turn.Owner == admission.Owner &&
+		turn.Scope == admission.Scope &&
+		turn.Policy == admission.Policy
+}
+
+func baseTurnRetrySource(
+	work *BaseTurnWork,
+) basesession.TurnID {
+	if work == nil || len(work.PreviousReferences) == 0 {
+		return ""
+	}
+	return work.PreviousReferences[len(work.PreviousReferences)-1].TurnID
+}
+
+func baseTurnAdmissionFromSnapshot(
+	snapshot basesession.TurnSnapshot,
+) (BaseTurnAdmission, error) {
+	turn := snapshot.Turn
+	if turn.Owner.Category != basesession.TurnOwnerCategoryExternal ||
+		!turn.Scope.Isolated {
+		return BaseTurnAdmission{}, errors.New(
+			"retry source is not an isolated external Base Turn",
+		)
+	}
+	if len(turn.ModelOperations) == 0 {
+		return BaseTurnAdmission{}, errors.New(
+			"retry source Base Turn has no initial model operation",
+		)
+	}
+
+	initial := turn.ModelOperations[0]
+	if initial.Current.ID == "" {
+		return BaseTurnAdmission{}, errors.New(
+			"retry source Base Turn has no initial current message",
+		)
+	}
+	return BaseTurnAdmission{
+		Owner:              turn.Owner,
+		Scope:              turn.Scope,
+		Policy:             turn.Policy,
+		Defaults:           turn.Defaults,
+		CapturedInvocation: turn.CapturedInvocation,
+		History:            initial.History,
+		Current:            initial.Current,
+	}, nil
+}
+
+func (r *Runtime) prepareBaseTurnRetryAdmission(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	executionID ExecutionID,
+	itemID WorkItemID,
+	sourceTurnID basesession.TurnID,
+) {
+	r.mu.RLock()
+	closed := r.closed
+	service := r.baseTurns
+	r.mu.RUnlock()
+	if closed || service == nil {
+		return
+	}
+
+	snapshot, snapshotErr := service.GetTurnSnapshot(ctx, sourceTurnID)
+	var admission BaseTurnAdmission
+	if snapshotErr == nil {
+		if snapshot.SessionID != sessionID ||
+			snapshot.Turn.ID != sourceTurnID {
+			snapshotErr = errors.New(
+				"retry source Base Turn differs from the Workflow node owner",
+			)
+		} else {
+			admission, snapshotErr = baseTurnAdmissionFromSnapshot(snapshot)
+		}
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return
+	}
+	session, execution, err := r.executionLocked(sessionID, executionID)
+	if err != nil {
+		return
+	}
+	item := mutableWorkItem(execution, itemID)
+	if item == nil ||
+		item.State != WorkItemStateReady ||
+		item.Input.BaseTurn == nil {
+		return
+	}
+	work := item.Input.BaseTurn
+	if work.Admission != nil ||
+		baseTurnRetrySource(work) != sourceTurnID {
+		return
+	}
+
+	if snapshotErr != nil {
+		r.settleUndispatchedWorkLocked(
+			session,
+			execution,
+			item,
+			WorkItemStateFailed,
+			&SanitizedError{
+				Code:     "base_turn_retry_source_unavailable",
+				Category: ErrorCategoryExecution,
+				Message:  snapshotErr.Error(),
+			},
+			true,
+		)
+		_ = r.commitTerminalMutationLocked(
+			ctx,
+			session,
+			executionID,
+			checkpointReasonBaseTurnIntegrityFailed,
+			RuntimeEventWorkChanged,
+		)
+		return
+	}
+
+	previous := jsonutil.CloneJSONInValue(*session)
+	work.Admission = &admission
+	r.touchExecutionLocked(session, execution)
+	if err := r.persistLocked(
+		ctx,
+		checkpointReasonBaseTurnAdmission,
+		session,
+	); err != nil {
+		*session = previous
+		return
+	}
+	r.publishLocked(ctx, session, execution.ID, RuntimeEventWorkChanged)
 }
 
 func baseTurnOutcomeError(turn basesession.Turn) *SanitizedError {
@@ -543,6 +704,10 @@ func (r *Runtime) initializeBaseTurnWorkLocked(
 		return errors.New("base turn work item is unavailable")
 	}
 	work := item.Input.BaseTurn
+	if work.Admission == nil {
+		return errors.New("base turn admission payload is unavailable")
+	}
+	admission := work.Admission
 	if work.Reference == nil {
 		number := len(work.PreviousReferences) + 1
 		identity := string(execution.ID) + ":" + string(item.ID) + ":" + strconv.Itoa(number)
@@ -551,20 +716,20 @@ func (r *Runtime) initializeBaseTurnWorkLocked(
 			CommandID: basesession.CommandID("workflow-turn-start:" + identity),
 		}
 	}
-	if work.Owner.Category == "" {
-		work.Owner = basesession.TurnOwner{
+	if admission.Owner.Category == "" {
+		admission.Owner = basesession.TurnOwner{
 			Category: basesession.TurnOwnerCategoryExternal,
 			ID:       "workflow:" + string(execution.ID) + ":" + string(item.ID),
 		}
 	}
-	if !work.Scope.Isolated {
-		work.Scope = basesession.InteractionScope{
+	if !admission.Scope.Isolated {
+		admission.Scope = basesession.InteractionScope{
 			ID:       "workflow:" + string(execution.ID) + ":" + string(item.ID),
 			Isolated: true,
 		}
 	}
-	if work.Policy.Mode == "" {
-		work.Policy.Mode = basesession.TurnExecutionModeAgent
+	if admission.Policy.Mode == "" {
+		admission.Policy.Mode = basesession.TurnExecutionModeAgent
 	}
 	return nil
 }
@@ -636,6 +801,24 @@ func (r *Runtime) dispatchBaseTurn(
 		r.mu.Unlock()
 		return
 	}
+	work := item.Input.BaseTurn
+	retrySource := baseTurnRetrySource(work)
+	if item.State == WorkItemStateReady &&
+		work.Admission == nil &&
+		retrySource != "" &&
+		r.dispatchAllowedForWorkLocked(*execution, *item) &&
+		(item.Automatic || item.Requested) &&
+		!unresolvedDependencies(*execution, *item) {
+		r.mu.Unlock()
+		r.prepareBaseTurnRetryAdmission(
+			ctx,
+			sessionID,
+			executionID,
+			itemID,
+			retrySource,
+		)
+		return
+	}
 	if item.Input.BaseTurn.Reference == nil {
 		if item.State != WorkItemStateReady ||
 			r.initializeBaseTurnWorkLocked(execution, item) != nil {
@@ -644,7 +827,7 @@ func (r *Runtime) dispatchBaseTurn(
 		}
 	}
 
-	work := item.Input.BaseTurn
+	work = item.Input.BaseTurn
 	reference := work.Reference
 	if reference == nil {
 		r.mu.Unlock()
@@ -828,6 +1011,12 @@ func (r *Runtime) dispatchBaseTurn(
 		r.baseTurnAdmissions = make(map[baseTurnAdmissionKey]struct{})
 	}
 	r.baseTurnAdmissions[key] = struct{}{}
+	admission := work.Admission
+	if admission == nil {
+		delete(r.baseTurnAdmissions, key)
+		r.mu.Unlock()
+		return
+	}
 	service := r.baseTurns
 	admissionCtx, cancel := r.workContext(attempt.Deadline)
 	r.cancels[item.ID] = cancel
@@ -835,15 +1024,15 @@ func (r *Runtime) dispatchBaseTurn(
 		Meta:      basesession.CommandMeta{ID: reference.CommandID},
 		SessionID: session.ID,
 		TurnID:    reference.TurnID,
-		Owner:     work.Owner,
-		Scope:     work.Scope,
-		Policy:    work.Policy,
+		Owner:     admission.Owner,
+		Scope:     admission.Scope,
+		Policy:    admission.Policy,
 		Input: basesession.ExternalTurnInput{
-			History: work.History,
-			Current: work.Current,
+			History: admission.History,
+			Current: admission.Current,
 		},
-		Defaults:           work.Defaults,
-		CapturedInvocation: work.CapturedInvocation,
+		Defaults:           admission.Defaults,
+		CapturedInvocation: admission.CapturedInvocation,
 	}
 	r.mu.Unlock()
 
@@ -863,7 +1052,8 @@ func (r *Runtime) dispatchBaseTurn(
 	item = mutableWorkItem(execution, itemID)
 	delete(r.baseTurnAdmissions, key)
 	delete(r.cancels, itemID)
-	if item == nil || item.Input.BaseTurn == nil ||
+	if item == nil || item.State.Terminal() ||
+		item.Input.BaseTurn == nil ||
 		item.Input.BaseTurn.Reference == nil ||
 		item.Input.BaseTurn.Reference.TurnID != reference.TurnID {
 		return
@@ -902,6 +1092,7 @@ func (r *Runtime) dispatchBaseTurn(
 	}
 
 	reference.Admitted = true
+	item.Input.BaseTurn.Admission = nil
 	if attempt := baseTurnAttempt(execution, reference); attempt != nil {
 		attempt.State = AttemptStateDispatched
 	}
@@ -1122,32 +1313,6 @@ func (r *Runtime) queueBaseTurnCancellationLocked(
 	})
 }
 
-func (r *Runtime) queueBaseTurnContinuationsLocked(
-	execution *Execution,
-	commandID basesession.CommandID,
-) {
-	if execution == nil {
-		return
-	}
-	for index := range execution.WorkItems {
-		item := &execution.WorkItems[index]
-		if item.Input.BaseTurn == nil ||
-			item.Input.BaseTurn.Reference == nil ||
-			item.State.Terminal() {
-			continue
-		}
-		reference := item.Input.BaseTurn.Reference
-		next := basesession.CommandID(
-			"workflow-turn-continue:" + string(commandID) + ":" + string(reference.TurnID),
-		)
-		reference.Controls = append(reference.Controls, BaseTurnControl{
-			Kind:      BaseTurnControlKindContinue,
-			CommandID: next,
-			State:     BaseTurnControlStatePending,
-		})
-	}
-}
-
 func (r *Runtime) scheduleBaseTurnControlsLocked(
 	ctx context.Context,
 	session *Session,
@@ -1237,12 +1402,6 @@ func (r *Runtime) deliverBaseTurnControl(
 			SessionID: key.sessionID,
 			TurnID:    turnID,
 			Reason:    "owning Workflow execution was cancelled",
-		})
-	case BaseTurnControlKindContinue:
-		receipt, err = service.ContinueTurn(ctx, basesession.ContinueTurnCommand{
-			Meta:      basesession.CommandMeta{ID: key.commandID},
-			SessionID: key.sessionID,
-			TurnID:    turnID,
 		})
 	default:
 		err = errors.New("base turn control kind is invalid")
@@ -1470,15 +1629,16 @@ func (r *Runtime) applyBaseTurnHandoffLocked(
 
 func (r *Runtime) settleBaseTurnHandoffLocked(
 	session *Session,
-	turnID basesession.TurnID,
+	work *BaseTurnWork,
 ) {
-	if session == nil || turnID == "" {
+	if session == nil || work == nil || work.Handoff == nil ||
+		work.Handoff.ID == "" {
 		return
 	}
 	now := r.now()
 	for index := range session.ConversationOwnership {
 		ownership := &session.ConversationOwnership[index]
-		if ownership.ActiveHandoffID == "" || ownership.Owner.TurnID != turnID {
+		if ownership.ActiveHandoffID != work.Handoff.ID {
 			continue
 		}
 		if ownership.RestoreOnCompletion && ownership.PreviousOwner != nil {

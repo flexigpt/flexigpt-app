@@ -198,7 +198,6 @@ func (r *Runtime) createIndependentChildExecutionLocked(
 		return nil, fmt.Errorf("child execution %q already exists", intent.ExecutionID)
 	}
 	parentExecutionID := parent.ID
-	parentFrameID := parentFrame.ID
 
 	interpreter := r.interpreterLocked(intent.Program)
 	if interpreter == nil {
@@ -276,10 +275,6 @@ func (r *Runtime) createIndependentChildExecutionLocked(
 	if frameID == "" {
 		frameID = ProgramFrameID(r.newID())
 	}
-	handoffID := ""
-	if intent.Handoff != nil {
-		handoffID = intent.Handoff.ID
-	}
 
 	ports := bindFramePortPlans(intent.Ports, parentFrame.ID, frameID)
 	if intent.PortBoundary == ProgramFramePortBoundaryPublishedWorkflow {
@@ -301,7 +296,6 @@ func (r *Runtime) createIndependentChildExecutionLocked(
 		Owner:             ownership.Owner,
 		CancelWithParent:  ownership.CancelWithParent,
 		ChildBudget:       cloneExecutionBudget(effectiveBudget),
-		HandoffID:         handoffID,
 		Revision:          1,
 		State:             ExecutionStateRunning,
 		CreatedAt:         now,
@@ -325,7 +319,6 @@ func (r *Runtime) createIndependentChildExecutionLocked(
 			Budget:          cloneBudget(&effectiveBudget),
 			Usage:           ExecutionBudgetUsage{},
 			Evaluation:      cloneEvaluationBoundary(intent.Evaluation),
-			HandoffID:       handoffID,
 			Ports:           ports,
 			PortInputs:      clonePortInputs(intent.PortInputs),
 			PortDelivery:    intent.PortDelivery,
@@ -378,162 +371,7 @@ func (r *Runtime) createIndependentChildExecutionLocked(
 			"independent child execution disappeared during port preparation",
 		)
 	}
-
-	if intent.Handoff != nil {
-		parent = mutableSessionExecution(session, parentExecutionID)
-		if parent == nil {
-			return nil, errors.New("independent child parent execution is unavailable")
-		}
-		parentFrame = mutableFrame(parent, parentFrameID)
-		if parentFrame == nil {
-			return nil, errors.New("independent child parent frame is unavailable")
-		}
-		if err := r.applyConversationHandoffLocked(
-			session,
-			parent,
-			parentFrame,
-			created,
-			created.ProgramFrames[0].ID,
-			*intent.Handoff,
-		); err != nil {
-			return nil, err
-		}
-	}
 	return created, nil
-}
-
-func (r *Runtime) applyConversationHandoffLocked(
-	session *Session,
-	parent *Execution,
-	parentFrame *ProgramFrame,
-	child *Execution,
-	childFrameID ProgramFrameID,
-	intent ConversationHandoffIntent,
-) error {
-	if session == nil || parent == nil || parentFrame == nil || child == nil {
-		return errors.New("conversation handoff owner is unavailable")
-	}
-	if intent.ID == "" || intent.ConversationID == "" {
-		return errors.New("conversation handoff intent is incomplete")
-	}
-	if err := validatePin(intent.TargetAgent); err != nil {
-		return err
-	}
-
-	now := r.now()
-	source := ConversationParticipant{
-		Owner:       intent.Owner,
-		ExecutionID: parent.ID,
-		FrameID:     parentFrame.ID,
-	}
-	targetAgent := intent.TargetAgent
-	target := ConversationParticipant{
-		Owner:       intent.Owner,
-		ExecutionID: child.ID,
-		FrameID:     childFrameID,
-		TurnID:      "",
-		Agent:       &targetAgent,
-	}
-
-	for index := range session.ConversationOwnership {
-		value := &session.ConversationOwnership[index]
-		if value.ConversationID != intent.ConversationID {
-			continue
-		}
-		if value.ActiveHandoffID != "" && value.ActiveHandoffID != intent.ID {
-			return errors.New("conversation already has an active handoff")
-		}
-		if value.Owner.ExecutionID != "" {
-			source = cloneConversationParticipant(value.Owner)
-		}
-		value.PreviousOwner = &source
-		value.Owner = target
-		value.ActiveHandoffID = intent.ID
-		value.RestoreOnCompletion = intent.RestoreOnCompletion
-		value.UpdatedAt = now
-		value.CompletedAt = nil
-		return nil
-	}
-
-	session.ConversationOwnership = append(
-		session.ConversationOwnership,
-		ConversationOwnershipState{
-			ConversationID:      intent.ConversationID,
-			Owner:               target,
-			PreviousOwner:       &source,
-			ActiveHandoffID:     intent.ID,
-			RestoreOnCompletion: intent.RestoreOnCompletion,
-			UpdatedAt:           now,
-		},
-	)
-	return nil
-}
-
-func (r *Runtime) settleConversationHandoffLocked(
-	session *Session,
-	handoffID string,
-) {
-	if session == nil || handoffID == "" {
-		return
-	}
-	now := r.now()
-	for index := range session.ConversationOwnership {
-		value := &session.ConversationOwnership[index]
-		if value.ActiveHandoffID != handoffID {
-			continue
-		}
-		if value.Owner.TurnID != "" {
-			// Base Turn settlement owns this handoff.
-			continue
-		}
-		if value.RestoreOnCompletion && value.PreviousOwner != nil {
-			value.Owner = cloneConversationParticipant(*value.PreviousOwner)
-		}
-		value.ActiveHandoffID = ""
-		value.CompletedAt = &now
-		value.UpdatedAt = now
-		return
-	}
-}
-
-// recoverConversationOwnershipLocked prevents a restored Session from
-// retaining a live-handoff routing pointer to an Execution that already
-// settled before the process stopped. Retain preserves the selected Agent;
-// restore returns the previous semantic owner.
-func (r *Runtime) recoverConversationOwnershipLocked(
-	session *Session,
-	now time.Time,
-) bool {
-	if session == nil {
-		return false
-	}
-	changed := false
-	for index := range session.ConversationOwnership {
-		ownership := &session.ConversationOwnership[index]
-		if ownership.ConversationID != string(session.ID) ||
-			ownership.ActiveHandoffID == "" ||
-			ownership.Owner.ExecutionID == "" {
-			continue
-		}
-		execution := mutableSessionExecution(
-			session,
-			ownership.Owner.ExecutionID,
-		)
-		if execution != nil && !execution.State.Terminal() {
-			continue
-		}
-		if ownership.RestoreOnCompletion &&
-			ownership.PreviousOwner != nil {
-			ownership.Owner = cloneConversationParticipant(
-				*ownership.PreviousOwner,
-			)
-		}
-		ownership.ActiveHandoffID = ""
-		ownership.CompletedAt = &now
-		ownership.UpdatedAt = now
-		changed = true
-	}
-	return changed
 }
 
 func (r *Runtime) settleTerminalExecutionLocked(
@@ -543,7 +381,6 @@ func (r *Runtime) settleTerminalExecutionLocked(
 	if session == nil || execution == nil || !execution.State.Terminal() {
 		return
 	}
-	r.settleConversationHandoffLocked(session, execution.HandoffID)
 	r.cancelExecutionDueTimesLocked(*execution)
 	if execution.Outcome != nil {
 		switch execution.Outcome.Kind {

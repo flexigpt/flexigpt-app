@@ -17,6 +17,15 @@ func ToolAvailableForModel(tool mcpServer.MCPToolCapability) bool {
 		mcpApps.ToolVisibleToModel(tool.App)
 }
 
+// ToolAvailableForDirectTool checks the direct Tool boundary. Direct user and
+// automation invocations do not require provider-model visibility, but they
+// cannot use an MCP App-scoped Tool because they have no App instance or view.
+func ToolAvailableForDirectTool(tool mcpServer.MCPToolCapability) bool {
+	return tool.Enabled &&
+		tool.TaskSupport != mcpServer.MCPTaskSupportRequired &&
+		!mcpApps.ToolRequiresAppScope(tool.App)
+}
+
 func MCPServerDisplayLabel(
 	status *mcpServer.MCPServerRuntimeSnapshot,
 ) string {

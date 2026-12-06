@@ -359,7 +359,7 @@ func validateApprovalSummary(value mcpServer.MCPApprovalSummary) error {
 	if err := value.Server.Validate(); err != nil {
 		return err
 	}
-	if err := validateInvocationSource(value.Source); err != nil {
+	if err := value.Source.Validate(); err != nil {
 		return err
 	}
 	if value.Source == mcpServer.MCPInvocationSourceApp &&
@@ -395,22 +395,6 @@ func cloneApprovalSummary(
 		append([]byte(nil), []byte(input.Arguments)...),
 	)
 	return output
-}
-
-func validateInvocationSource(value mcpServer.MCPInvocationSource) error {
-	switch value {
-	case mcpServer.MCPInvocationSourceModel,
-		mcpServer.MCPInvocationSourceUser,
-		mcpServer.MCPInvocationSourceApp,
-		mcpServer.MCPInvocationSourceAutomation:
-		return nil
-	default:
-		return fmt.Errorf(
-			"%w: invalid MCP invocation source %q",
-			mcpServer.ErrInvalid,
-			value,
-		)
-	}
 }
 
 func randomApprovalToken(bytes int) (string, error) {

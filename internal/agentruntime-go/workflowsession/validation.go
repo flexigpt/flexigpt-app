@@ -994,18 +994,46 @@ func (p WorkItemPayload) Validate(kind WorkItemType) error {
 	return nil
 }
 
-func (w BaseTurnWork) Validate() error {
+func (a BaseTurnAdmission) Validate() error {
 	if err := basesession.ValidateID(
 		"base turn current message ID",
-		string(w.Current.ID),
+		string(a.Current.ID),
 	); err != nil {
 		return err
 	}
-	if err := w.Policy.Validate(); err != nil {
+	if err := a.Policy.Validate(); err != nil {
 		return err
 	}
-	if w.CapturedInvocation != nil {
-		if err := w.CapturedInvocation.Validate(); err != nil {
+	if a.CapturedInvocation != nil {
+		if err := a.CapturedInvocation.Validate(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (w BaseTurnWork) Validate() error {
+	switch {
+	case w.Reference == nil:
+		if w.Admission == nil && len(w.PreviousReferences) == 0 {
+			return errors.New(
+				"base turn work has no admission or retry source",
+			)
+		}
+	case w.Reference.Admitted:
+		if w.Admission != nil {
+			return errors.New(
+				"admitted base turn work retains an admission payload",
+			)
+		}
+	case w.Admission == nil:
+		return errors.New(
+			"unadmitted base turn work has no admission payload",
+		)
+	}
+
+	if w.Admission != nil {
+		if err := w.Admission.Validate(); err != nil {
 			return err
 		}
 	}

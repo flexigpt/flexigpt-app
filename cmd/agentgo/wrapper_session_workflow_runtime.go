@@ -198,37 +198,6 @@ func (w *WorkflowSessionWrapper) ExecuteWorkItems(
 	)
 }
 
-func (w *WorkflowSessionWrapper) ContinueExecution(
-	command workflowsessionRuntime.ContinueExecutionCommand,
-) (*workflowsessionRuntime.CommandReceipt, error) {
-	return withWorkflowSessionRuntime(
-		w,
-		func(runtimeValue *workflowsessionRuntime.Runtime) (
-			*workflowsessionRuntime.CommandReceipt,
-			error,
-		) {
-			return runtimeValue.ContinueExecution(context.Background(), command)
-		},
-	)
-}
-
-func (w *WorkflowSessionWrapper) CompleteConversationHandoff(
-	command workflowsessionRuntime.CompleteConversationHandoffCommand,
-) (*workflowsessionRuntime.CommandReceipt, error) {
-	return withWorkflowSessionRuntime(
-		w,
-		func(runtimeValue *workflowsessionRuntime.Runtime) (
-			*workflowsessionRuntime.CommandReceipt,
-			error,
-		) {
-			return runtimeValue.CompleteConversationHandoff(
-				context.Background(),
-				command,
-			)
-		},
-	)
-}
-
 func (w *WorkflowSessionWrapper) PauseExecution(
 	command workflowsessionRuntime.PauseExecutionCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {

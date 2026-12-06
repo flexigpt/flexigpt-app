@@ -429,6 +429,16 @@ Workflow state records the relationship between:
 
 The relationship must support idempotent restart and command replay.
 
+Workflow retains concrete Base admission facts only while a persisted node
+start intent has not yet produced an admitted Base Turn. Those temporary facts
+include the isolated transcript, defaults, and captured invocation.
+
+After Base accepts the Turn, or Workflow reconciliation observes the admitted
+Turn, Workflow removes those facts and retains only graph-owned references.
+A graph retry reads the first operation of the prior authoritative Base Turn
+to construct the next pending Base admission. It does not retain a second
+executable transcript or model configuration after admission.
+
 ### 5.2. Input capture and history
 
 Normal chat uses the normal Session conversation and its history policy.
@@ -535,6 +545,11 @@ A Workflow handoff records graph-level routing and return policy:
 - Whether routing returns to the previous owner after completion.
 
 BaseSession owns the resulting coherent Turns and their messages, Tools, waits, and App state.
+
+The referenced Base Turn settles a handoff when its graph node reaches its
+final terminal state. Rejected, cancelled, budget-blocked, and other
+non-admitted Base Turn outcomes also settle the graph handoff. Workflow has no
+separate complete-handoff command or child-frame handoff lifecycle.
 
 The remaining handoff behavior must use the Base interaction boundary. A long-lived Workflow-owned Agent loop must not recreate the deleted normal conversation runtime.
 
@@ -880,7 +895,10 @@ Workflow LLM invocation templates and captured invocations are now separate
 durable types. The interpreter evaluates a template once at the graph logical
 boundary. A captured invocation retains its logical capture time, literal
 messages, instructions, defaults, target facts, and graph context. BaseTurnWork
-then retains the concrete Base interaction boundary.
+retains the concrete Base interaction boundary only while Base admission is
+pending. After admission, the WorkItem retains the Base Turn relationship and
+graph provenance only. A graph retry reconstructs a new pending admission from
+the prior Base Turn’s first operation.
 
 The source-pinned `PreparedContributionPlan` is now BaseSession-owned. Workflow
 setup creates it, BaseSession lowers it in recorded contribution order, and
@@ -919,7 +937,8 @@ Workflow Model and Agent nodes pass captured MCP context through their isolated
 Base Turn message boundary. They pass captured MCP provider Tool choices and
 Base bindings through a Base-owned `CapturedInvocation`. Base setup consumes
 those facts directly and does not rediscover MCP Tool choices while it prepares
-the Turn.
+the Turn. Workflow removes those copied pending-admission facts after the
+referenced Base Turn is admitted.
 
 Direct Workflow Tool WorkItems retain their admitted Base Tool proposal. The
 graph binder creates only the ephemeral `basesession.ToolCall` required by the
@@ -1017,6 +1036,12 @@ Resolved observations in the supplied implementation:
       referenced Base Turn is admitted.
 - [x] User direct approval resolution claims pending work once and expires
       process-private pending data without creating persistent execution state.
+- [x] Base Turn WorkItems discard their admission transcript, defaults, and
+      captured invocation after Base admission. Graph retry reconstructs a new
+      pending admission from the previous authoritative Base Turn.
+- [x] Workflow continuation controls, execution automation controls, and
+      child-frame handoff completion paths were removed. Base Turn controls and
+      terminal settlement are the only coherent-interaction control boundary.
 
 ## 10. Pending implementation tasks
 
@@ -1063,6 +1088,9 @@ Completion condition: every Model or Agent interaction executes through BaseSess
 - [x] Preserve graph-visible output selection with Base provenance.
 - [x] Make completion processing idempotent.
 - [x] Route handoff interactions through the same Base Turn boundary.
+- [x] Remove Base admission payloads after accepted or observed admission and
+      reconstruct retry admission from the prior Base Turn instead of retaining
+      duplicate Workflow-owned interaction facts.
 
 Completion condition: interruption before or after Base admission cannot create duplicate Turns or lose graph completion.
 
@@ -1097,6 +1125,8 @@ Completion condition: one model Tool request has one authoritative call, result 
 - [x] Preserve graph aggregate budgets and cleanup limits.
 - [x] Permit eligible uncertain and non-idempotent Tool retry without bypassing domain checks.
 - [x] Reconcile recovery-review and terminal-owner restrictions with required manual retry behavior.
+- [x] Keep Workflow pause and cancellation graph-scoped. Base continuation,
+      Tool automation, and Turn controls remain Base-owned.
 
 Completion condition: controls and retries operate at the intended owner boundary without duplicate dispatch, lost history, or duplicate usage charges.
 
@@ -1180,6 +1210,12 @@ Completion condition: the graph engine retains its existing functional purpose w
 - [x] Consolidate MCP selection constraints, resource-template expansion,
       completion interpretation, and attachment provider-content adaptation in
       their owning domain or setup package.
+- [x] Replace cloned whole-WorkItem retry history with attempt-owned output
+      evidence only when retry transfers ownership away from current WorkItem
+      output.
+- [x] Remove obsolete Workflow continuation, automatic Tool control, and
+      child-frame handoff controls. Base Turn terminal settlement now owns
+      coherent interaction completion.
 
 Completion condition: remaining similar structures have a documented functional difference, not only a different name or package.
 
@@ -1206,6 +1242,9 @@ Completion condition: remaining similar structures have a documented functional 
 - [x] Keep assistant Markdown outside Tool execution authority.
 - [x] Use existing Workflow state for graph-owned direct Tool lifecycle facts.
       Add no anonymous host, synthetic Session, or direct Tool Store document.
+- [x] Keep MCP App-scoped Tools out of user and automation direct execution.
+      Model visibility applies only to model-originated provider Tool exposure;
+      direct Go and MCP Tool preparation uses the direct execution boundary.
 - [x] Remove unused generic Service and Activity capability paths.
 
 Completion condition: a Go or MCP Tool has one native direct execution
@@ -1246,6 +1285,15 @@ own graph facts; user direct execution creates no durable record.
       manual execution. Direct Tool adaptation, MCP invocation validation,
       and approval identity preserve the source from Workflow dispatch through
       policy evaluation and approval resolution.
+- [x] Reconcile Base Turn payload retention with graph retry. Workflow drops
+      copied interaction facts after Base admission, rebuilds a retry admission
+      from the prior Base Turn’s first operation, and cannot overwrite an
+      already terminal graph node with a late Base admission response.
+- [x] Reconcile direct MCP Tool scope with MCP Apps metadata. User and
+      automation direct calls reject App-scoped Tools, while provider model
+      visibility remains specific to model-originated Tool choices.
+- [x] Replace the duplicate Workflow retry snapshot with the existing graph
+      Attempt relation as the owner of a retried output.
 
 ## 11. Completion criteria
 
