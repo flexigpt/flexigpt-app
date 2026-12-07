@@ -729,10 +729,13 @@ Shutdown closes graph scheduling and active Base interactions before dependent d
 Checked items identify implementation authored in the delivered patch set.
 Application and executable verification remain separate completion states.
 
-- [ ] Define the common application submission, receipt, result, target, and version contracts.
+- [x] Define the common application submission, receipt, result, target, and version contracts.
 - [ ] Add typed callable binding declarations and binding-aware Workflow planning.
+- [x] Add Model and Agent callable binding declarations, default bindings, caller replacement selection, and binding-aware planning.
+- [ ] Extend callable binding replacement to direct Tool, MCP Tool, and nested Workflow targets.
 - [x] Define Base foreground participation, conversation-input admission, exact history boundaries, and semantic publication contracts.
-- [ ] Define durable selected Workflow, binding generation, foreground Execution ownership, initialization, and closing state.
+- [x] Define durable selected Workflow, binding generation, foreground Execution ownership, and Execution-origin state.
+- [ ] Define durable initialization and closing barriers.
 - [x] Add request preparation that captures attachments without model dispatch.
 - [x] Add prepared conversation-input admission with stable message identity.
 - [x] Reuse admitted foreground input when an external owner admits its Base Turn.
@@ -749,15 +752,25 @@ Application and executable verification remain separate completion states.
 - [x] Propagate Base command checkpoint failure to command callers.
 - [x] Retain blocked Base effects and retry their commits before dispatch.
 - [x] Re-establish checkpoint visibility before returning an accepted duplicate Base command.
-- [ ] Implement the complete WorkflowSession application service below Wails.
-- [ ] Add recoverable submission coordination, stable subcommands, pending input transfer, and foreground Execution claims.
-- [ ] Add the built-in Base Workflow, installation, catalog selection, and default-selection support.
-- [ ] Implement selected Workflow and callable-binding changes.
-- [ ] Expose every mapped Base command and request-response helper through the application service.
-- [ ] Expose graph controls with explicit entity and wait ownership.
-- [ ] Add explicit manual graph WorkItem retry where required.
-- [ ] Compose Session snapshots, event envelopes, listing, search, and complete semantic export.
-- [ ] Coordinate edit-and-resend with new Workflow admission and historical Execution provenance.
+- [x] Implement the setup-owned WorkflowSession application service.
+- [ ] Wire the application service as the sole Wails Session transport surface.
+- [x] Add recoverable submission coordination, durable pending input transfer, and recovery replay after process interruption.
+- [x] Persist foreground submission ownership before Base conversation input admission.
+- [x] Retry pending Base input admission and internal Workflow start from durable submission state.
+- [x] Preserve selected Workflow origin and binding generation while a pending submission starts.
+- [x] Add stable submission subcommand identities for Base creation, input admission, and Workflow selection.
+- [x] Add foreground Execution claims and reject concurrent foreground submission.
+- [x] Add the built-in Base Workflow Artifact.
+- [ ] Add built-in installation, catalog selection, and application default-selection support.
+- [x] Implement selected Workflow changes for future admissions.
+- [x] Implement Model and Agent binding changes for future admissions.
+- [x] Expose mapped Base command and request-response helpers through the application service.
+- [x] Expose graph controls with explicit entity and wait ownership through the application service.
+- [x] Add explicit manual graph WorkItem retry for eligible Tool and Base Turn work.
+- [x] Compose Base and Workflow snapshots through the application service.
+- [ ] Compose unified event envelopes, paginated listing, search, and complete semantic export through the application service.
+- [x] Route edit-and-resend through unified submission, prepared conversation replacement, and Workflow Execution origin capture.
+- [ ] Preserve historical Execution provenance as a first-class replacement relation.
 - [ ] Coordinate closing barriers, triggers, cancellation, bounded cleanup, canonical deletion, and recovery.
 - [ ] Add durable graph publication obligations and recoverable publication delivery.
 - [x] Carry Base Turn limits through invocation templates, capture, graph admission, dispatch, and retry reconstruction.
@@ -768,7 +781,7 @@ Application and executable verification remain separate completion states.
 - [x] Retain Base Turn cancellation and settlement obligations when graph cleanup expires.
 - [x] Add periodic authoritative Base reconciliation for missed notifications.
 - [x] Release graph mutexes on closed, missing-owner, and stale-admission response paths.
-- [ ] Replace the split Wails Session surfaces with the unified service.
+- [ ] Replace split Wails Session surfaces with the unified service after Base Workflow installation provides the default Artifact selection.
 - [ ] Remove superseded public Session entry points and redundant orchestration behavior.
 - [ ] Remove the v2 Session APIs after the complete v3 functional set is available.
 - [ ] Apply formatting, compile affected packages, and reconcile all resulting integration findings.

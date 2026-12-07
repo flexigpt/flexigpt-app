@@ -41,6 +41,14 @@ type BaseTurnService interface {
 		ctx context.Context,
 		command basesession.StartExternalTurnCommand,
 	) (*basesession.CommandReceipt, error)
+	AdmitConversationInput(
+		ctx context.Context,
+		command basesession.AdmitConversationInputCommand,
+	) (*basesession.CommandReceipt, error)
+	GetSession(
+		ctx context.Context,
+		id basesession.SessionID,
+	) (basesession.Session, error)
 	GetTurnSnapshot(
 		ctx context.Context,
 		id basesession.TurnID,
@@ -818,9 +826,15 @@ func (r *Runtime) initializeBaseTurnWorkLocked(
 
 	admission := work.Admission
 	if admission.Owner.Category == "" {
+		ownerID := "workflow:" +
+			string(execution.ID) + ":" +
+			string(item.ID)
+		if admission.Foreground {
+			ownerID = "workflow-execution:" + string(execution.ID)
+		}
 		admission.Owner = basesession.TurnOwner{
 			Category: basesession.TurnOwnerCategoryExternal,
-			ID:       "workflow:" + string(execution.ID) + ":" + string(item.ID),
+			ID:       ownerID,
 		}
 	}
 	if admission.Foreground {

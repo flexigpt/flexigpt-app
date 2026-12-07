@@ -1,0 +1,50 @@
+apiVersion: v1
+type: workflow
+name: base
+displayName: Base Workflow
+description: Built-in foreground Session workflow for ordinary Agent chat.
+labels:
+  category: core
+
+inputSchema: true
+outputSchema: true
+
+bindings:
+  primaryAgent:
+    kind: agent
+    allowOverride: true
+    default:
+      kind: agent
+      ref: base
+      scope: builtin
+    interface:
+      inputSchema: true
+      outputSchema: true
+      modes:
+        - invoke
+      context:
+        conversation: true
+
+targets:
+  primaryAgent:
+    kind: agent
+    binding: primaryAgent
+    interface:
+      inputSchema: true
+      outputSchema: true
+      modes:
+        - invoke
+      context:
+        conversation: true
+
+steps:
+  - id: respond
+    call:
+      target: primaryAgent
+      input: null
+      context:
+        conversation:
+          $expr: interaction.conversation
+
+output:
+  $expr: steps.respond.output

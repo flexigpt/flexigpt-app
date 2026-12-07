@@ -1,0 +1,810 @@
+package workflowruntime
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
+)
+
+const defaultWorkflowAgentBinding = "primaryAgent"
+
+type SessionServiceConfig struct {
+	DefaultWorkflow     basesession.ArtifactSelection
+	DefaultAgentBinding string
+}
+
+type SessionCommandMeta struct {
+	ID                        basesession.CommandID `json:"id"`
+	ExpectedBaseRevision      *basesession.Revision `json:"expectedBaseRevision,omitempty"`
+	ExpectedWorkflowRevision  *basesession.Revision `json:"expectedWorkflowRevision,omitempty"`
+	ExpectedTurnRevision      *basesession.Revision `json:"expectedTurnRevision,omitempty"`
+	ExpectedExecutionRevision *basesession.Revision `json:"expectedExecutionRevision,omitempty"`
+}
+
+type WorkflowSelectionRequest struct {
+	Workflow basesession.ArtifactSelection            `json:"workflow"`
+	Bindings map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
+}
+
+type CreateSessionCommand struct {
+	Meta      SessionCommandMeta               `json:"meta"`
+	SessionID basesession.SessionID            `json:"sessionID,omitempty"`
+	Title     string                           `json:"title,omitempty"`
+	Defaults  basesession.SessionConfiguration `json:"defaults,omitzero"`
+	Workflow  *WorkflowSelectionRequest        `json:"workflow,omitempty"`
+}
+
+type SubmitInput struct {
+	Message *basesession.UserInput  `json:"message,omitempty"`
+	Data    jsonutil.CanonicalValue `json:"data,omitempty"`
+}
+
+type SubmitCommand struct {
+	Meta                      SessionCommandMeta                       `json:"meta"`
+	SessionID                 basesession.SessionID                    `json:"sessionID"`
+	ExecutionID               workflowsessionRuntime.ExecutionID       `json:"executionID,omitempty"`
+	Input                     SubmitInput                              `json:"input"`
+	Configuration             *basesession.SessionConfiguration        `json:"configuration,omitempty"`
+	Workflow                  *WorkflowSelectionRequest                `json:"workflowSelection,omitempty"`
+	Bindings                  map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
+	Limits                    *basesession.TurnLimits                  `json:"limits,omitempty"`
+	ReplaceMessageID          basesession.MessageID                    `json:"replaceMessageID,omitempty"`
+	CarryForwardToolResultIDs []basesession.ToolResultID               `json:"carryForwardToolResultIDs,omitempty"`
+}
+
+// SessionSubmitCommandIdentity is the caller-owned durable identity for a
+// unified submission. It deliberately excludes generated message, Base
+// subcommand, and Execution identities.
+type SessionSubmitCommandIdentity struct {
+	Meta                      SessionCommandMeta                       `json:"meta"`
+	SessionID                 basesession.SessionID                    `json:"sessionID"`
+	ExecutionID               workflowsessionRuntime.ExecutionID       `json:"executionID,omitempty"`
+	Input                     SubmitInput                              `json:"input"`
+	Configuration             *basesession.SessionConfiguration        `json:"configuration,omitempty"`
+	Workflow                  *WorkflowSelectionRequest                `json:"workflowSelection,omitempty"`
+	Bindings                  map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
+	Limits                    *basesession.TurnLimits                  `json:"limits,omitempty"`
+	ReplaceMessageID          basesession.MessageID                    `json:"replaceMessageID,omitempty"`
+	CarryForwardToolResultIDs []basesession.ToolResultID               `json:"carryForwardToolResultIDs,omitempty"`
+}
+
+type SessionCommandReceipt struct {
+	CommandID        basesession.CommandID              `json:"commandID"`
+	Accepted         bool                               `json:"accepted"`
+	Duplicate        bool                               `json:"duplicate,omitempty"`
+	Pending          bool                               `json:"pending,omitempty"`
+	SessionID        basesession.SessionID              `json:"sessionID,omitempty"`
+	BaseRevision     basesession.Revision               `json:"baseRevision,omitempty"`
+	WorkflowRevision basesession.Revision               `json:"workflowRevision,omitempty"`
+	ExecutionID      workflowsessionRuntime.ExecutionID `json:"executionID,omitempty"`
+	MessageIDs       []basesession.MessageID            `json:"messageIDs,omitempty"`
+	Message          string                             `json:"message,omitempty"`
+}
+
+type UnifiedSessionSnapshot struct {
+	Base                  basesession.SessionSnapshot               `json:"base"`
+	Workflow              workflowsessionRuntime.WorkflowProjection `json:"workflow"`
+	Selection             *workflowsessionRuntime.WorkflowSelection `json:"selection,omitempty"`
+	ForegroundExecutionID workflowsessionRuntime.ExecutionID        `json:"foregroundExecutionID,omitempty"`
+}
+
+type SessionService struct {
+	base      *basesession.Runtime
+	workflow  *workflowsessionRuntime.Runtime
+	admission *Admission
+	config    SessionServiceConfig
+}
+
+func (v WorkflowSelectionRequest) Validate() error {
+	if err := basesession.ValidateArtifactSelection(v.Workflow); err != nil {
+		return err
+	}
+	for name, selection := range v.Bindings {
+		if err := basesession.ValidateID("workflow binding name", name); err != nil {
+			return err
+		}
+		if err := basesession.ValidateArtifactSelection(selection); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func NewSessionService(
+	base *basesession.Runtime,
+	workflow *workflowsessionRuntime.Runtime,
+	admission *Admission,
+	config SessionServiceConfig,
+) (*SessionService, error) {
+	if base == nil || workflow == nil || admission == nil {
+		return nil, errors.New(
+			"unified workflow session service dependencies are incomplete",
+		)
+	}
+	if config.DefaultAgentBinding == "" {
+		config.DefaultAgentBinding = defaultWorkflowAgentBinding
+	}
+
+	return &SessionService{
+		base:      base,
+		workflow:  workflow,
+		admission: admission,
+		config:    config,
+	}, nil
+}
+
+func (m SessionCommandMeta) Validate() error {
+	return basesession.ValidateID("session command id", string(m.ID))
+}
+
+func (s *SessionService) CreateSession(
+	ctx context.Context,
+	command CreateSessionCommand,
+) (*SessionCommandReceipt, error) {
+	if err := command.Meta.Validate(); err != nil {
+		return nil, err
+	}
+	selection, err := s.requestedSelection(command.Workflow)
+	if err != nil {
+		return nil, err
+	}
+
+	defaults := basesession.InvocationDefaultsFromConfiguration(command.Defaults)
+	if _, err := s.admission.PrepareWorkflowTemplate(
+		ctx,
+		selection.Workflow,
+		selection.Bindings,
+		&defaults,
+	); err != nil {
+		return nil, err
+	}
+
+	baseID := derivedCommandID(command.Meta.ID, "create-base")
+	baseReceipt, err := s.base.CreateSession(
+		ctx,
+		basesession.CreateSessionCommand{
+			Meta:      command.Meta.baseMeta(baseID),
+			SessionID: command.SessionID,
+			Title:     command.Title,
+			Defaults:  command.Defaults,
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	if baseReceipt == nil || !baseReceipt.Accepted {
+		return receiptFromBase(baseReceipt), nil
+	}
+
+	baseSession, err := s.base.GetSession(ctx, baseReceipt.SessionID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.workflow.SynchronizeBaseSession(ctx, baseSession); err != nil {
+		return nil, err
+	}
+
+	workflowReceipt, err := s.workflow.SelectWorkflow(
+		ctx,
+		workflowsessionRuntime.SelectWorkflowCommand{
+			Meta:      command.Meta.workflowMeta(command.Meta.ID),
+			SessionID: baseReceipt.SessionID,
+			Workflow:  selection.Workflow,
+			Bindings:  selection.Bindings,
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	return s.receipt(
+		ctx,
+		baseReceipt.SessionID,
+		baseReceipt,
+		workflowReceipt,
+	), nil
+}
+
+func (s *SessionService) SelectWorkflow(
+	ctx context.Context,
+	meta SessionCommandMeta,
+	sessionID basesession.SessionID,
+	selection WorkflowSelectionRequest,
+) (*SessionCommandReceipt, error) {
+	if err := meta.Validate(); err != nil {
+		return nil, err
+	}
+	if err := selection.Validate(); err != nil {
+		return nil, err
+	}
+
+	baseSession, err := s.base.GetSession(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if meta.ExpectedBaseRevision != nil &&
+		*meta.ExpectedBaseRevision != baseSession.Revision {
+		return nil, fmt.Errorf(
+			"base session revision mismatch: expected %d, current %d",
+			*meta.ExpectedBaseRevision,
+			baseSession.Revision,
+		)
+	}
+
+	defaults := basesession.InvocationDefaultsFromConfiguration(baseSession.Defaults)
+	if _, err := s.admission.PrepareWorkflowTemplate(
+		ctx,
+		selection.Workflow,
+		selection.Bindings,
+		&defaults,
+	); err != nil {
+		return nil, err
+	}
+
+	receipt, err := s.workflow.SelectWorkflow(
+		ctx,
+		workflowsessionRuntime.SelectWorkflowCommand{
+			Meta:      meta.workflowMeta(meta.ID),
+			SessionID: sessionID,
+			Workflow:  selection.Workflow,
+			Bindings:  selection.Bindings,
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	return s.receipt(ctx, sessionID, nil, receipt), nil
+}
+
+func (s *SessionService) Submit(
+	ctx context.Context,
+	command SubmitCommand,
+) (*SessionCommandReceipt, error) {
+	if err := command.Meta.Validate(); err != nil {
+		return nil, err
+	}
+	if command.SessionID == "" {
+		return nil, errors.New("submission session id is required")
+	}
+	if len(command.Input.Data) != 0 && !command.Input.Data.Valid() {
+		return nil, errors.New("submission data is not canonical json")
+	}
+	if err := basesession.ValidateTurnLimits(command.Limits); err != nil {
+		return nil, err
+	}
+
+	identity := SessionSubmitCommandIdentity(command)
+	if existing, found, err := s.workflow.FindCommandReceipt(
+		ctx,
+		command.SessionID,
+		command.Meta.workflowMeta(command.Meta.ID),
+		identity,
+	); err != nil || found {
+		if err != nil {
+			return nil, err
+		}
+		return s.receipt(ctx, command.SessionID, nil, existing), nil
+	}
+
+	if command.Workflow != nil {
+		if _, err := s.SelectWorkflow(
+			ctx,
+			SessionCommandMeta{
+				ID:                       derivedCommandID(command.Meta.ID, "select-workflow"),
+				ExpectedBaseRevision:     command.Meta.ExpectedBaseRevision,
+				ExpectedWorkflowRevision: command.Meta.ExpectedWorkflowRevision,
+			},
+			command.SessionID,
+			*command.Workflow,
+		); err != nil {
+			return nil, err
+		}
+		command.Meta.ExpectedWorkflowRevision = nil
+	}
+
+	baseSession, err := s.base.GetSession(ctx, command.SessionID)
+	if err != nil {
+		return nil, err
+	}
+	if command.Meta.ExpectedBaseRevision != nil &&
+		*command.Meta.ExpectedBaseRevision != baseSession.Revision {
+		return nil, fmt.Errorf(
+			"base session revision mismatch: expected %d, current %d",
+			*command.Meta.ExpectedBaseRevision,
+			baseSession.Revision,
+		)
+	}
+
+	selection, err := s.workflow.GetWorkflowSelection(ctx, command.SessionID)
+	if err != nil {
+		return nil, err
+	}
+
+	executionID := command.ExecutionID
+	if executionID == "" {
+		executionID = workflowsessionRuntime.ExecutionID(
+			"workflow-submission:" + string(command.Meta.ID),
+		)
+	}
+	if err := basesession.ValidateID(
+		"workflow submission execution id",
+		string(executionID),
+	); err != nil {
+		return nil, err
+	}
+
+	effectiveConfiguration := baseSession.Defaults
+	if command.Configuration != nil {
+		effectiveConfiguration = *command.Configuration
+	}
+
+	bindings := maps.Clone(selection.Bindings)
+	if bindings == nil {
+		bindings = make(map[string]basesession.ArtifactSelection)
+	}
+	maps.Copy(bindings, command.Bindings)
+	if _, exists := bindings[s.config.DefaultAgentBinding]; !exists &&
+		effectiveConfiguration.Agent != nil {
+		bindings[s.config.DefaultAgentBinding] = *effectiveConfiguration.Agent
+	}
+
+	var (
+		preparedInput *basesession.PreparedConversationInput
+		interaction   *workflowsessionRuntime.WorkflowInteraction
+	)
+	if command.Input.Message != nil {
+		owner := basesession.TurnOwner{
+			Category: basesession.TurnOwnerCategoryExternal,
+			ID:       "workflow-execution:" + string(executionID),
+		}
+		prepared, prepareErr := s.base.PrepareConversationInput(
+			ctx,
+			basesession.PrepareConversationInputRequest{
+				SessionID:                 command.SessionID,
+				Owner:                     owner,
+				MessageID:                 basesession.MessageID("workflow-message:" + string(command.Meta.ID)),
+				Input:                     *command.Input.Message,
+				Defaults:                  command.Configuration,
+				Boundary:                  new(basesession.ConversationBoundaryForSession(baseSession)),
+				ReplaceMessageID:          command.ReplaceMessageID,
+				CarryForwardToolResultIDs: command.CarryForwardToolResultIDs,
+			},
+		)
+		if prepareErr != nil {
+			return nil, prepareErr
+		}
+		preparedInput = &prepared
+		interaction = &workflowsessionRuntime.WorkflowInteraction{
+			Message:      &prepared.Current,
+			Conversation: &prepared.Boundary,
+			History:      baseSession.Conversation.Messages,
+		}
+	}
+
+	input := command.Input.Data
+	if len(input) == 0 {
+		input = jsonutil.MustCanonicalValue(map[string]any{})
+	}
+	defaults := basesession.InvocationDefaultsFromConfiguration(
+		effectiveConfiguration,
+	)
+	program, err := s.admission.PrepareWorkflow(
+		ctx,
+		PreparationRequest{
+			Workflow:           selection.Workflow,
+			Input:              input,
+			Bindings:           bindings,
+			Interaction:        interaction,
+			InvocationDefaults: &defaults,
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	if program.Artifact == nil {
+		return nil, errors.New("prepared Workflow has no artifact pin")
+	}
+
+	origin := &workflowsessionRuntime.WorkflowExecutionOrigin{
+		Workflow:          *program.Artifact,
+		BindingGeneration: selection.Generation,
+		Bindings:          maps.Clone(bindings),
+		Foreground:        preparedInput != nil,
+		ReplacesMessageID: command.ReplaceMessageID,
+	}
+	if preparedInput != nil {
+		origin.InputMessageID = preparedInput.Current.ID
+	}
+
+	workflowReceipt, err := s.workflow.SubmitSessionWork(
+		ctx,
+		workflowsessionRuntime.SubmitSessionWorkCommand{
+			Meta:               command.Meta.workflowMeta(command.Meta.ID),
+			SessionID:          command.SessionID,
+			ExecutionID:        executionID,
+			Program:            program,
+			Origin:             *origin,
+			PreparedInput:      preparedInput,
+			SubmissionIdentity: identity,
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	return s.receipt(ctx, command.SessionID, nil, workflowReceipt), nil
+}
+
+func (s *SessionService) EditAndResend(
+	ctx context.Context,
+	command SubmitCommand,
+) (*SessionCommandReceipt, error) {
+	if command.ReplaceMessageID == "" {
+		return nil, errors.New("replacement message id is required")
+	}
+	if command.Input.Message == nil {
+		return nil, errors.New("replacement submission requires message input")
+	}
+	return s.Submit(ctx, command)
+}
+
+func (s *SessionService) GetSessionSnapshot(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+) (UnifiedSessionSnapshot, error) {
+	baseSnapshot, err := s.base.GetSessionSnapshot(ctx, sessionID)
+	if err != nil {
+		return UnifiedSessionSnapshot{}, err
+	}
+	workflowSession, err := s.workflow.GetSession(ctx, sessionID)
+	if err != nil {
+		return UnifiedSessionSnapshot{}, err
+	}
+	composed, err := workflowsessionRuntime.SessionFromBase(
+		baseSnapshot.Session,
+		workflowsessionRuntime.StateFromSession(workflowSession),
+	)
+	if err != nil {
+		return UnifiedSessionSnapshot{}, err
+	}
+	return UnifiedSessionSnapshot{
+		Base:                  baseSnapshot,
+		Workflow:              workflowsessionRuntime.BuildWorkflowProjection(composed),
+		Selection:             cloneWorkflowSelectionForResponse(composed.WorkflowSelection),
+		ForegroundExecutionID: composed.ForegroundExecutionID,
+	}, nil
+}
+
+func (s *SessionService) GetTurnSnapshot(
+	ctx context.Context,
+	turnID basesession.TurnID,
+) (basesession.TurnSnapshot, error) {
+	return s.base.GetTurnSnapshot(ctx, turnID)
+}
+
+func (s *SessionService) GetConversation(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+) (basesession.ConversationProjection, error) {
+	session, err := s.base.GetSession(ctx, sessionID)
+	if err != nil {
+		return basesession.ConversationProjection{}, err
+	}
+	return basesession.BuildConversationProjection(session), nil
+}
+
+func (s *SessionService) RenameSession(
+	ctx context.Context,
+	command basesession.RenameSessionCommand,
+) (*basesession.CommandReceipt, error) {
+	return s.base.RenameSession(ctx, command)
+}
+
+func (s *SessionService) UpdateSessionConfiguration(
+	ctx context.Context,
+	command basesession.UpdateSessionConfigurationCommand,
+) (*basesession.CommandReceipt, error) {
+	return s.base.UpdateSessionConfiguration(ctx, command)
+}
+
+func (s *SessionService) UpdateContinuationInput(
+	ctx context.Context,
+	command basesession.UpdateContinuationInputCommand,
+) (*basesession.CommandReceipt, error) {
+	return s.base.UpdateContinuationInput(ctx, command)
+}
+
+func (s *SessionService) ContinueTurn(
+	ctx context.Context,
+	command basesession.ContinueTurnCommand,
+) (*basesession.CommandReceipt, error) {
+	return s.base.ContinueTurn(ctx, command)
+}
+
+func (s *SessionService) ExecuteCalls(
+	ctx context.Context,
+	command basesession.ExecuteCallsCommand,
+) (*basesession.CommandReceipt, error) {
+	return s.base.ExecuteCalls(ctx, command)
+}
+
+func (s *SessionService) RetryCall(
+	ctx context.Context,
+	command basesession.RetryCallCommand,
+) (*basesession.CommandReceipt, error) {
+	return s.base.RetryCall(ctx, command)
+}
+
+func (s *SessionService) SkipCall(
+	ctx context.Context,
+	command basesession.SkipCallCommand,
+) (*basesession.CommandReceipt, error) {
+	return s.base.SkipCall(ctx, command)
+}
+
+func (s *SessionService) CompleteCallAsError(
+	ctx context.Context,
+	command basesession.CompleteCallAsErrorCommand,
+) (*basesession.CommandReceipt, error) {
+	return s.base.CompleteCallAsError(ctx, command)
+}
+
+func (s *SessionService) ResolveTurnWait(
+	ctx context.Context,
+	command basesession.ResolveWaitCommand,
+) (*basesession.CommandReceipt, error) {
+	return s.base.ResolveWait(ctx, command)
+}
+
+func (s *SessionService) SetAutomationHold(
+	ctx context.Context,
+	command basesession.SetAutomationHoldCommand,
+) (*basesession.CommandReceipt, error) {
+	return s.base.SetAutomationHold(ctx, command)
+}
+
+func (s *SessionService) PauseTurn(
+	ctx context.Context,
+	command basesession.PauseTurnCommand,
+) (*basesession.CommandReceipt, error) {
+	return s.base.PauseTurn(ctx, command)
+}
+
+func (s *SessionService) ResumeTurn(
+	ctx context.Context,
+	command basesession.ResumeTurnCommand,
+) (*basesession.CommandReceipt, error) {
+	return s.base.ResumeTurn(ctx, command)
+}
+
+func (s *SessionService) CancelTurn(
+	ctx context.Context,
+	command basesession.CancelTurnCommand,
+) (*basesession.CommandReceipt, error) {
+	return s.base.CancelTurn(ctx, command)
+}
+
+func (s *SessionService) OpenAppView(
+	ctx context.Context,
+	command basesession.OpenAppViewCommand,
+) (*basesession.CommandReceipt, error) {
+	return s.base.OpenAppView(ctx, command)
+}
+
+func (s *SessionService) ExecuteAppTool(
+	ctx context.Context,
+	command basesession.ExecuteAppToolCommand,
+) (*basesession.CommandReceipt, error) {
+	return s.base.ExecuteAppTool(ctx, command)
+}
+
+func (s *SessionService) StageAppContext(
+	ctx context.Context,
+	command basesession.StageAppContextCommand,
+) (*basesession.CommandReceipt, error) {
+	return s.base.StageAppContext(ctx, command)
+}
+
+func (s *SessionService) ReadAppResource(
+	ctx context.Context,
+	request basesession.ReadAppResourceRequest,
+) (basesession.AppResourceReadResult, error) {
+	return s.base.ReadAppResource(ctx, request)
+}
+
+func (s *SessionService) PrepareUserMessageSkillTemplate(
+	ctx context.Context,
+	request basesession.UserMessageSkillTemplatePreparationRequest,
+) (basesession.UserMessageSkillTemplateResult, error) {
+	return s.base.PrepareUserMessageSkillTemplate(ctx, request)
+}
+
+func (s *SessionService) PreviewInstructionSkill(
+	ctx context.Context,
+	request basesession.InstructionSkillPreviewRequest,
+) (basesession.InstructionSkillPreviewResult, error) {
+	return s.base.PreviewInstructionSkill(ctx, request)
+}
+
+func (s *SessionService) ExecuteDirectTool(
+	ctx context.Context,
+	command basesession.ExecuteDirectToolCommand,
+) (basesession.DirectToolResponse, error) {
+	return s.base.ExecuteDirectTool(ctx, command)
+}
+
+func (s *SessionService) ResolveDirectToolWait(
+	ctx context.Context,
+	command basesession.ResolveDirectToolWaitCommand,
+) (basesession.DirectToolResponse, error) {
+	return s.base.ResolveDirectToolWait(ctx, command)
+}
+
+func (s *SessionService) PauseExecution(
+	ctx context.Context,
+	command workflowsessionRuntime.PauseExecutionCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return s.workflow.PauseExecution(ctx, command)
+}
+
+func (s *SessionService) ResumeExecution(
+	ctx context.Context,
+	command workflowsessionRuntime.ResumeExecutionCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return s.workflow.ResumeExecution(ctx, command)
+}
+
+func (s *SessionService) CancelExecution(
+	ctx context.Context,
+	command workflowsessionRuntime.CancelExecutionCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return s.workflow.CancelExecution(ctx, command)
+}
+
+func (s *SessionService) ResolveWorkflowWait(
+	ctx context.Context,
+	command workflowsessionRuntime.ResolveWaitCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return s.workflow.ResolveWait(ctx, command)
+}
+
+func (s *SessionService) RetryWorkItem(
+	ctx context.Context,
+	command workflowsessionRuntime.RetryWorkItemCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return s.workflow.RetryWorkItem(ctx, command)
+}
+
+func (s *SessionService) SignalExecution(
+	ctx context.Context,
+	command workflowsessionRuntime.SignalExecutionCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return s.workflow.SignalExecution(ctx, command)
+}
+
+func (s *SessionService) ExecuteWorkItems(
+	ctx context.Context,
+	command workflowsessionRuntime.ExecuteWorkItemsCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return s.workflow.ExecuteWorkItems(ctx, command)
+}
+
+func (m SessionCommandMeta) baseMeta(
+	id basesession.CommandID,
+) basesession.CommandMeta {
+	return basesession.CommandMeta{
+		ID:                      id,
+		ExpectedSessionRevision: m.ExpectedBaseRevision,
+		ExpectedTurnRevision:    m.ExpectedTurnRevision,
+	}
+}
+
+func (m SessionCommandMeta) workflowMeta(
+	id basesession.CommandID,
+) workflowsessionRuntime.CommandMeta {
+	return workflowsessionRuntime.CommandMeta{
+		ID:                        id,
+		ExpectedSessionRevision:   m.ExpectedWorkflowRevision,
+		ExpectedExecutionRevision: m.ExpectedExecutionRevision,
+	}
+}
+
+func (s *SessionService) requestedSelection(
+	value *WorkflowSelectionRequest,
+) (WorkflowSelectionRequest, error) {
+	if value == nil {
+		if s.config.DefaultWorkflow.RootID == "" ||
+			s.config.DefaultWorkflow.ArtifactID == "" {
+			return WorkflowSelectionRequest{}, errors.New(
+				"workflow selection is required because no default Workflow is configured",
+			)
+		}
+		value = &WorkflowSelectionRequest{
+			Workflow: s.config.DefaultWorkflow,
+		}
+	}
+	if err := value.Validate(); err != nil {
+		return WorkflowSelectionRequest{}, err
+	}
+
+	return WorkflowSelectionRequest{
+		Workflow: value.Workflow,
+		Bindings: maps.Clone(value.Bindings),
+	}, nil
+}
+
+func (s *SessionService) receipt(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	base *basesession.CommandReceipt,
+	workflow *workflowsessionRuntime.CommandReceipt,
+) *SessionCommandReceipt {
+	output := &SessionCommandReceipt{SessionID: sessionID}
+	if base != nil {
+		output.CommandID = base.CommandID
+		output.Accepted = base.Accepted
+		output.Duplicate = base.Duplicate
+		output.BaseRevision = base.SessionRevision
+		output.MessageIDs = append([]basesession.MessageID(nil), base.MessageIDs...)
+		output.Message = base.Message
+	}
+	if workflow != nil {
+		output.CommandID = workflow.CommandID
+		output.Accepted = workflow.Accepted
+		output.Duplicate = workflow.Duplicate
+		output.Pending = workflow.Pending
+		output.WorkflowRevision = workflow.SessionRevision
+		output.ExecutionID = workflow.ExecutionID
+		if workflow.Message != "" {
+			output.Message = workflow.Message
+		}
+	}
+	if session, err := s.base.GetSession(ctx, sessionID); err == nil {
+		output.BaseRevision = session.Revision
+	}
+	if session, err := s.workflow.GetSession(ctx, sessionID); err == nil {
+		output.WorkflowRevision = session.WorkflowRevision
+	}
+	return output
+}
+
+func receiptFromBase(
+	receipt *basesession.CommandReceipt,
+) *SessionCommandReceipt {
+	if receipt == nil {
+		return nil
+	}
+	return &SessionCommandReceipt{
+		CommandID:    receipt.CommandID,
+		Accepted:     receipt.Accepted,
+		Duplicate:    receipt.Duplicate,
+		SessionID:    receipt.SessionID,
+		Pending:      false,
+		BaseRevision: receipt.SessionRevision,
+		MessageIDs:   append([]basesession.MessageID(nil), receipt.MessageIDs...),
+		Message:      receipt.Message,
+	}
+}
+
+func cloneWorkflowSelectionForResponse(
+	value *workflowsessionRuntime.WorkflowSelection,
+) *workflowsessionRuntime.WorkflowSelection {
+	if value == nil {
+		return nil
+	}
+	output := *value
+	output.Bindings = maps.Clone(value.Bindings)
+	return &output
+}
+
+func derivedCommandID(
+	parent basesession.CommandID,
+	operation string,
+) basesession.CommandID {
+	return basesession.CommandID(
+		"workflow-session:" + operation + ":" + string(parent),
+	)
+}

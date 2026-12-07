@@ -33,14 +33,39 @@ type Session struct {
 	// WorkflowRevision, WorkflowUpdatedAt, WorkflowEventSequence, and
 	// WorkflowCommands are extension-scoped facts. They do not replace or
 	// duplicate BaseSession revision, events, or normal command records.
-	WorkflowRevision      basesession.Revision         `json:"workflowRevision"`
-	WorkflowUpdatedAt     time.Time                    `json:"workflowUpdatedAt"`
-	Timeline              []Activity                   `json:"timeline"`
-	Executions            []Execution                  `json:"executions"`
-	ConversationOwnership []ConversationOwnershipState `json:"conversationOwnership,omitempty"`
-	Triggers              []TriggerRegistration        `json:"triggers,omitempty"`
-	WorkflowEventSequence uint64                       `json:"workflowEventSequence"`
-	WorkflowCommands      []CommandRecord              `json:"workflowCommands,omitempty"`
+	WorkflowRevision       basesession.Revision         `json:"workflowRevision"`
+	WorkflowUpdatedAt      time.Time                    `json:"workflowUpdatedAt"`
+	WorkflowSelection      *WorkflowSelection           `json:"workflowSelection,omitempty"`
+	ForegroundExecutionID  ExecutionID                  `json:"foregroundExecutionID,omitempty"`
+	ForegroundSubmissionID basesession.CommandID        `json:"foregroundSubmissionID,omitempty"`
+	Submissions            []SessionSubmission          `json:"submissions,omitempty"`
+	Timeline               []Activity                   `json:"timeline"`
+	Executions             []Execution                  `json:"executions"`
+	ConversationOwnership  []ConversationOwnershipState `json:"conversationOwnership,omitempty"`
+	Triggers               []TriggerRegistration        `json:"triggers,omitempty"`
+	WorkflowEventSequence  uint64                       `json:"workflowEventSequence"`
+	WorkflowCommands       []CommandRecord              `json:"workflowCommands,omitempty"`
+}
+
+// WorkflowSelection identifies the process selected for future Session
+// submissions. Executions retain their own captured origin and are not
+// rewritten when this value changes.
+type WorkflowSelection struct {
+	Workflow   basesession.ArtifactSelection            `json:"workflow"`
+	Bindings   map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
+	Generation basesession.Revision                     `json:"generation"`
+	UpdatedAt  time.Time                                `json:"updatedAt"`
+}
+
+// WorkflowExecutionOrigin captures the selected Workflow generation used when
+// an Execution was admitted. Bindings are captured values, not live selectors.
+type WorkflowExecutionOrigin struct {
+	Workflow          basesession.ArtifactPin                  `json:"workflow"`
+	BindingGeneration basesession.Revision                     `json:"bindingGeneration"`
+	Bindings          map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
+	Foreground        bool                                     `json:"foreground,omitempty"`
+	InputMessageID    basesession.MessageID                    `json:"inputMessageID,omitempty"`
+	ReplacesMessageID basesession.MessageID                    `json:"replacesMessageID,omitempty"`
 }
 
 type ActivityKind string
@@ -224,6 +249,7 @@ type ConversationHandoffIntent struct {
 type Execution struct {
 	ID                ExecutionID                  `json:"id"`
 	SessionID         basesession.SessionID        `json:"sessionID"`
+	Origin            *WorkflowExecutionOrigin     `json:"origin,omitempty"`
 	Revision          basesession.Revision         `json:"revision"`
 	State             ExecutionState               `json:"state"`
 	CreatedAt         time.Time                    `json:"createdAt"`
@@ -1377,6 +1403,7 @@ type CommandRecord struct {
 type CommandReceipt struct {
 	CommandID         basesession.CommandID       `json:"commandID"`
 	Accepted          bool                        `json:"accepted"`
+	Pending           bool                        `json:"pending,omitempty"`
 	Duplicate         bool                        `json:"duplicate,omitempty"`
 	SessionID         basesession.SessionID       `json:"sessionID,omitempty"`
 	ExecutionID       ExecutionID                 `json:"executionID,omitempty"`
@@ -1399,6 +1426,16 @@ type ProgramFrameBindingCloser interface {
 	CloseProgramFrameBinding(ctx context.Context, executionID ExecutionID, frameID ProgramFrameID) error
 }
 
+type SubmitSessionWorkCommand struct {
+	Meta               CommandMeta                            `json:"meta"`
+	SessionID          basesession.SessionID                  `json:"sessionID"`
+	ExecutionID        ExecutionID                            `json:"executionID"`
+	Program            ProgramSnapshot                        `json:"program"`
+	Origin             WorkflowExecutionOrigin                `json:"origin"`
+	PreparedInput      *basesession.PreparedConversationInput `json:"preparedInput,omitempty"`
+	SubmissionIdentity any                                    `json:"-"`
+}
+
 // WorkflowStartCommandIdentity is the caller-owned command identity for a
 // prepared Workflow start. Runtime stores its receipt against this value,
 // rather than against the regenerated ProgramSnapshot.
@@ -1414,11 +1451,13 @@ type WorkflowStartCommandIdentity struct {
 }
 
 type StartWorkflowCommand struct {
-	Meta            CommandMeta                   `json:"meta"`
-	SessionID       basesession.SessionID         `json:"sessionID"`
-	ExecutionID     ExecutionID                   `json:"executionID,omitempty"`
-	Program         ProgramSnapshot               `json:"program"`
-	CommandIdentity *WorkflowStartCommandIdentity `json:"-"`
+	Meta               CommandMeta                   `json:"meta"`
+	SessionID          basesession.SessionID         `json:"sessionID"`
+	Origin             *WorkflowExecutionOrigin      `json:"origin,omitempty"`
+	SubmissionIdentity any                           `json:"-"`
+	ExecutionID        ExecutionID                   `json:"executionID,omitempty"`
+	Program            ProgramSnapshot               `json:"program"`
+	CommandIdentity    *WorkflowStartCommandIdentity `json:"-"`
 }
 
 // WorkflowTriggerRegistrationCommandIdentity is the stable caller-owned
@@ -1435,6 +1474,20 @@ type RegisterWorkflowTriggersCommand struct {
 	SessionID       basesession.SessionID                       `json:"sessionID"`
 	Program         ProgramSnapshot                             `json:"program"`
 	CommandIdentity *WorkflowTriggerRegistrationCommandIdentity `json:"-"`
+}
+
+type SelectWorkflowCommand struct {
+	Meta      CommandMeta                              `json:"meta"`
+	SessionID basesession.SessionID                    `json:"sessionID"`
+	Workflow  basesession.ArtifactSelection            `json:"workflow"`
+	Bindings  map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
+}
+
+type RetryWorkItemCommand struct {
+	Meta        CommandMeta           `json:"meta"`
+	SessionID   basesession.SessionID `json:"sessionID"`
+	ExecutionID ExecutionID           `json:"executionID"`
+	WorkItemID  WorkItemID            `json:"workItemID"`
 }
 
 type SetTriggerRegistrationStateCommand struct {

@@ -35,6 +35,58 @@ func validateID(subject, value string) error {
 	return nil
 }
 
+func (s WorkflowSelection) Validate() error {
+	if err := basesession.ValidateArtifactSelection(s.Workflow); err != nil {
+		return err
+	}
+	if s.Generation == 0 || s.UpdatedAt.IsZero() {
+		return errors.New(
+			"workflow selection generation or update time is invalid",
+		)
+	}
+	return validateWorkflowBindingSelections(s.Bindings)
+}
+
+func (o WorkflowExecutionOrigin) Validate() error {
+	if err := basesession.ValidateArtifactPin(o.Workflow); err != nil {
+		return err
+	}
+	if o.BindingGeneration == 0 {
+		return errors.New(
+			"workflow execution origin binding generation is invalid",
+		)
+	}
+	if err := validateWorkflowBindingSelections(o.Bindings); err != nil {
+		return err
+	}
+	if o.Foreground {
+		if err := basesession.ValidateID(
+			"foreground execution input message ID",
+			string(o.InputMessageID),
+		); err != nil {
+			return err
+		}
+	} else if o.InputMessageID != "" {
+		return errors.New(
+			"non-foreground workflow execution has an input message identity",
+		)
+	}
+	if o.ReplacesMessageID != "" {
+		if err := basesession.ValidateID(
+			"workflow execution replacement message ID",
+			string(o.ReplacesMessageID),
+		); err != nil {
+			return err
+		}
+		if !o.Foreground {
+			return errors.New(
+				"non-foreground workflow execution replaces a conversation message",
+			)
+		}
+	}
+	return nil
+}
+
 func (s Session) Validate() error {
 	if err := s.Session.Validate(); err != nil {
 		return err
@@ -46,6 +98,11 @@ func (s Session) Validate() error {
 	}
 	if s.WorkflowRevision != 0 && s.WorkflowUpdatedAt.IsZero() {
 		return errors.New("workflow update timestamp is required")
+	}
+	if s.WorkflowSelection != nil {
+		if err := s.WorkflowSelection.Validate(); err != nil {
+			return err
+		}
 	}
 
 	activityIDs := make(map[ActivityID]struct{}, len(s.Timeline))
@@ -68,6 +125,65 @@ func (s Session) Validate() error {
 			return fmt.Errorf("duplicate execution %q", execution.ID)
 		}
 		executionIDs[execution.ID] = struct{}{}
+	}
+
+	submissionIDs := make(map[basesession.CommandID]struct{}, len(s.Submissions))
+	activeSubmission := basesession.CommandID("")
+	for index := range s.Submissions {
+		submission := s.Submissions[index]
+		if err := submission.Validate(s.ID); err != nil {
+			return fmt.Errorf("submission %d: %w", index, err)
+		}
+		if _, duplicate := submissionIDs[submission.CommandID]; duplicate {
+			return fmt.Errorf(
+				"duplicate session submission command %q",
+				submission.CommandID,
+			)
+		}
+		submissionIDs[submission.CommandID] = struct{}{}
+		if submission.State.Terminal() || !submission.Origin.Foreground {
+			continue
+		}
+		if activeSubmission != "" {
+			return errors.New(
+				"session has more than one active foreground submission",
+			)
+		}
+		activeSubmission = submission.CommandID
+	}
+
+	activeForeground := ExecutionID("")
+	for _, execution := range s.Executions {
+		if execution.State.Terminal() ||
+			execution.Origin == nil ||
+			!execution.Origin.Foreground {
+			continue
+		}
+		if activeForeground != "" {
+			return errors.New("session has more than one active foreground execution")
+		}
+		activeForeground = execution.ID
+	}
+	if s.ForegroundExecutionID != activeForeground {
+		return errors.New(
+			"session foreground execution differs from active execution state",
+		)
+	}
+	if activeSubmission == "" {
+		if s.ForegroundSubmissionID != "" {
+			return errors.New(
+				"session foreground submission differs from active submission state",
+			)
+		}
+	} else if s.ForegroundSubmissionID != activeSubmission {
+		return errors.New(
+			"session foreground submission differs from active submission state",
+		)
+	}
+	if activeSubmission != "" && activeForeground != "" {
+		return errors.New(
+			"session has active foreground execution and unstarted foreground submission",
+		)
 	}
 
 	baseTurns := make(map[basesession.TurnID]basesession.Turn, len(s.Turns))
@@ -220,6 +336,11 @@ func (e Execution) Validate(sessionID basesession.SessionID) error {
 	}
 	if e.SessionID != sessionID || e.Revision == 0 || e.CreatedAt.IsZero() || e.UpdatedAt.IsZero() {
 		return errors.New("invalid execution identity, revision, or timestamps")
+	}
+	if e.Origin != nil {
+		if err := e.Origin.Validate(); err != nil {
+			return err
+		}
 	}
 	switch e.State {
 	case ExecutionStateQueued, ExecutionStateRunning, ExecutionStateWaiting, ExecutionStatePaused,

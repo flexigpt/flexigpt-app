@@ -242,19 +242,38 @@
 		"target": {
 			"type": "object",
 			"additionalProperties": false,
-			"required": ["kind", "ref"],
+			"required": ["kind"],
 			"properties": {
 				"kind": {
 					"enum": ["agent", "tool", "model", "workflow"]
 				},
 				"ref": { "$ref": "#/$defs/text" },
+				"binding": { "$ref": "#/$defs/name" },
 				"scope": { "const": "builtin" },
 				"locator": { "$ref": "#/$defs/locator" },
 				"server": { "$ref": "#/$defs/reference" },
 				"interface": { "$ref": "#/$defs/interface" }
 			},
 			"allOf": [
-				{ "not": { "required": ["scope", "locator"] } },
+				{
+					"oneOf": [
+						{
+							"required": ["ref"],
+							"not": { "required": ["binding"] }
+						},
+						{
+							"required": ["binding"],
+							"not": {
+								"anyOf": [
+									{ "required": ["ref"] },
+									{ "required": ["scope"] },
+									{ "required": ["locator"] },
+									{ "required": ["server"] }
+								]
+							}
+						}
+					]
+				},
 				{
 					"if": { "required": ["server"] },
 					"then": {
@@ -264,6 +283,23 @@
 						}
 					}
 				}
+			]
+		},
+		"callableBinding": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind"],
+			"properties": {
+				"kind": {
+					"enum": ["agent", "tool", "model", "workflow"]
+				},
+				"default": { "$ref": "#/$defs/target" },
+				"interface": { "$ref": "#/$defs/interface" },
+				"allowOverride": { "type": "boolean" }
+			},
+			"anyOf": [
+				{ "required": ["default"] },
+				{ "properties": { "allowOverride": { "const": true } } }
 			]
 		},
 		"interface": {
@@ -396,6 +432,12 @@
 					"maxProperties": 4096,
 					"propertyNames": { "$ref": "#/$defs/name" },
 					"additionalProperties": { "$ref": "#/$defs/target" }
+				},
+				"bindings": {
+					"type": "object",
+					"maxProperties": 4096,
+					"propertyNames": { "$ref": "#/$defs/name" },
+					"additionalProperties": { "$ref": "#/$defs/callableBinding" }
 				},
 				"requirements": {
 					"type": "object",

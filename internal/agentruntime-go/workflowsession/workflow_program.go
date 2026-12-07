@@ -618,6 +618,7 @@ func NewWorkflowInterpreter() (*WorkflowInterpreter, error) {
 		cel.Variable("input", cel.DynType),
 		cel.Variable("state", cel.DynType),
 		cel.Variable("steps", cel.MapType(cel.StringType, cel.DynType)),
+		cel.Variable("interaction", cel.DynType),
 		cel.Variable("context", cel.DynType),
 		cel.Variable(workflowCELMessagesVariable, cel.DynType),
 		cel.Variable("item", cel.DynType),
@@ -3455,7 +3456,17 @@ func workflowActivation(
 		}
 		steps[outcome.ID] = value
 	}
-
+	var interaction any
+	if program.Scope.Interaction != nil {
+		value, encodeErr := canonicalWorkflowValue(*program.Scope.Interaction)
+		if encodeErr != nil {
+			return nil, encodeErr
+		}
+		interaction, err = workflowActivationValue(value)
+		if err != nil {
+			return nil, err
+		}
+	}
 	var item any
 	if program.Scope.Item != nil {
 		item, err = workflowActivationValue(*program.Scope.Item)
@@ -3480,6 +3491,7 @@ func workflowActivation(
 		currentState,
 		steps,
 		item,
+		interaction,
 		contextValue,
 		messages,
 	)
@@ -3491,6 +3503,7 @@ func workflowActivationWithScope(
 	currentState any,
 	steps map[string]any,
 	item any,
+	interaction any,
 	contextValue any,
 	messagesValue any,
 ) (map[string]any, error) {
@@ -3556,6 +3569,7 @@ func workflowActivationWithScope(
 		"input":                     input,
 		"state":                     currentState,
 		"steps":                     steps,
+		"interaction":               interaction,
 		"context":                   contextValue,
 		workflowCELMessagesVariable: messagesValue,
 		"item":                      item,

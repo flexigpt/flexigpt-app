@@ -120,6 +120,14 @@ func compileWorkflowLLMInvocationTemplate(
 		output.DefaultsOverride = defaults
 	}
 
+	if value, found := call.Context[workflowLLMContextConversation]; found {
+		conversation, err := compileWorkflowValue(value)
+		if err != nil {
+			return nil, err
+		}
+		output.Conversation = &conversation
+	}
+
 	if err := output.Validate(); err != nil {
 		return nil, err
 	}

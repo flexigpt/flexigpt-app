@@ -14,14 +14,18 @@ import (
 // normal conversation, attachment source references, or normal turn state.
 // Its revision, event sequence, and command ledger are Workflow-scoped.
 type State struct {
-	WorkflowRevision      basesession.Revision         `json:"revision"`
-	WorkflowUpdatedAt     time.Time                    `json:"updatedAt,omitzero"`
-	Activities            []Activity                   `json:"activities,omitempty"`
-	Executions            []Execution                  `json:"executions,omitempty"`
-	ConversationOwnership []ConversationOwnershipState `json:"conversationOwnership,omitempty"`
-	Triggers              []TriggerRegistration        `json:"triggers,omitempty"`
-	WorkflowEventSequence uint64                       `json:"eventSequence"`
-	WorkflowCommands      []CommandRecord              `json:"commands,omitempty"`
+	WorkflowRevision       basesession.Revision         `json:"revision"`
+	WorkflowSelection      *WorkflowSelection           `json:"workflowSelection,omitempty"`
+	ForegroundExecutionID  ExecutionID                  `json:"foregroundExecutionID,omitempty"`
+	ForegroundSubmissionID basesession.CommandID        `json:"foregroundSubmissionID,omitempty"`
+	Submissions            []SessionSubmission          `json:"submissions,omitempty"`
+	WorkflowUpdatedAt      time.Time                    `json:"updatedAt,omitzero"`
+	Activities             []Activity                   `json:"activities,omitempty"`
+	Executions             []Execution                  `json:"executions,omitempty"`
+	ConversationOwnership  []ConversationOwnershipState `json:"conversationOwnership,omitempty"`
+	Triggers               []TriggerRegistration        `json:"triggers,omitempty"`
+	WorkflowEventSequence  uint64                       `json:"eventSequence"`
+	WorkflowCommands       []CommandRecord              `json:"commands,omitempty"`
 }
 
 func CloneState(value State) State {
@@ -33,14 +37,18 @@ func CloneState(value State) State {
 // normal-session document. Persistence owns the following snapshot boundary.
 func StateFromSession(value Session) State {
 	return State{
-		WorkflowRevision:      value.WorkflowRevision,
-		WorkflowUpdatedAt:     value.WorkflowUpdatedAt,
-		Activities:            value.Timeline,
-		Executions:            value.Executions,
-		ConversationOwnership: value.ConversationOwnership,
-		Triggers:              value.Triggers,
-		WorkflowEventSequence: value.WorkflowEventSequence,
-		WorkflowCommands:      value.WorkflowCommands,
+		WorkflowRevision:       value.WorkflowRevision,
+		WorkflowSelection:      cloneWorkflowSelection(value.WorkflowSelection),
+		ForegroundExecutionID:  value.ForegroundExecutionID,
+		ForegroundSubmissionID: value.ForegroundSubmissionID,
+		Submissions:            cloneSessionSubmissions(value.Submissions),
+		WorkflowUpdatedAt:      value.WorkflowUpdatedAt,
+		Activities:             value.Timeline,
+		Executions:             value.Executions,
+		ConversationOwnership:  value.ConversationOwnership,
+		Triggers:               value.Triggers,
+		WorkflowEventSequence:  value.WorkflowEventSequence,
+		WorkflowCommands:       value.WorkflowCommands,
 	}
 }
 
@@ -55,15 +63,19 @@ func SessionFromBase(
 	}
 
 	return Session{
-		Session:               base,
-		WorkflowRevision:      workflow.WorkflowRevision,
-		WorkflowUpdatedAt:     workflow.WorkflowUpdatedAt,
-		Timeline:              workflow.Activities,
-		Executions:            workflow.Executions,
-		ConversationOwnership: workflow.ConversationOwnership,
-		Triggers:              workflow.Triggers,
-		WorkflowEventSequence: workflow.WorkflowEventSequence,
-		WorkflowCommands:      workflow.WorkflowCommands,
+		Session:                base,
+		WorkflowRevision:       workflow.WorkflowRevision,
+		WorkflowSelection:      cloneWorkflowSelection(workflow.WorkflowSelection),
+		ForegroundExecutionID:  workflow.ForegroundExecutionID,
+		ForegroundSubmissionID: workflow.ForegroundSubmissionID,
+		Submissions:            cloneSessionSubmissions(workflow.Submissions),
+		WorkflowUpdatedAt:      workflow.WorkflowUpdatedAt,
+		Timeline:               workflow.Activities,
+		Executions:             workflow.Executions,
+		ConversationOwnership:  workflow.ConversationOwnership,
+		Triggers:               workflow.Triggers,
+		WorkflowEventSequence:  workflow.WorkflowEventSequence,
+		WorkflowCommands:       workflow.WorkflowCommands,
 	}, nil
 }
 
@@ -73,6 +85,22 @@ func (s State) Validate(base basesession.Session) error {
 		return err
 	}
 	return value.Validate()
+}
+
+func cloneWorkflowSelection(
+	value *WorkflowSelection,
+) *WorkflowSelection {
+	if value == nil {
+		return nil
+	}
+	copyValue := cloneWorkflowSelectionValue(*value)
+	return &copyValue
+}
+
+func cloneSessionSubmissions(
+	values []SessionSubmission,
+) []SessionSubmission {
+	return jsonutil.CloneJSONInValue(values)
 }
 
 func RequireBaseSessionState(value *basesession.Session) error {

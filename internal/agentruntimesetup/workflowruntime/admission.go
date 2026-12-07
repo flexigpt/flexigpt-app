@@ -172,6 +172,8 @@ func NewAdmission(
 type PreparationRequest struct {
 	Workflow           basesession.ArtifactSelection
 	Input              jsonutil.CanonicalValue
+	Bindings           map[string]basesession.ArtifactSelection
+	Interaction        *workflowsessionRuntime.WorkflowInteraction
 	InvocationDefaults *basesession.InvocationDefaults
 }
 
@@ -179,6 +181,7 @@ type PreparationRequest struct {
 // trigger ProgramSnapshot.
 type TriggerPreparationRequest struct {
 	Workflow           basesession.ArtifactSelection
+	Bindings           map[string]basesession.ArtifactSelection
 	InvocationDefaults *basesession.InvocationDefaults
 }
 
@@ -208,6 +211,8 @@ func (a *Admission) PrepareWorkflow(
 		request.Input,
 		true,
 		request.InvocationDefaults,
+		request.Bindings,
+		request.Interaction,
 	)
 	if err != nil {
 		return workflowsessionRuntime.ProgramSnapshot{}, err
@@ -224,8 +229,35 @@ func (a *Admission) PrepareWorkflowTriggers(
 	return a.prepareWorkflowTriggers(
 		ctx,
 		request.Workflow,
+		request.Bindings,
 		request.InvocationDefaults,
 	)
+}
+
+// PrepareWorkflowTemplate validates a selected Workflow without binding one
+// submission input. Session creation and selection use this boundary.
+func (a *Admission) PrepareWorkflowTemplate(
+	ctx context.Context,
+	selection basesession.ArtifactSelection,
+	bindings map[string]basesession.ArtifactSelection,
+	defaults *basesession.InvocationDefaults,
+) (workflowsessionRuntime.ProgramSnapshot, error) {
+	ref := artifactModel.ArtifactRef{
+		RootID:     rootModel.RootID(selection.RootID),
+		ArtifactID: artifactModel.ArtifactID(selection.ArtifactID),
+	}
+	result, err := a.admitRoot(
+		ctx,
+		ref,
+		selection,
+		nil,
+		false,
+		defaults,
+		bindings,
+		nil,
+	)
+
+	return result.Program, err
 }
 
 func (a *Admission) AdmitWorkflow(
@@ -265,6 +297,7 @@ func (a *Admission) VerifyArtifactPin(
 func (a *Admission) prepareWorkflowTriggers(
 	ctx context.Context,
 	selection basesession.ArtifactSelection,
+	bindings map[string]basesession.ArtifactSelection,
 	defaults *basesession.InvocationDefaults,
 ) (workflowsessionRuntime.ProgramSnapshot, error) {
 	if selection.RootID == "" || selection.ArtifactID == "" {
@@ -284,6 +317,8 @@ func (a *Admission) prepareWorkflowTriggers(
 		nil,
 		false,
 		defaults,
+		bindings,
+		nil,
 	)
 	if err != nil {
 		return workflowsessionRuntime.ProgramSnapshot{}, err
@@ -423,6 +458,8 @@ func (a *Admission) admitRoot(
 	input jsonutil.CanonicalValue,
 	inputBound bool,
 	defaults *basesession.InvocationDefaults,
+	bindings map[string]basesession.ArtifactSelection,
+	interaction *workflowsessionRuntime.WorkflowInteraction,
 ) (workflowsessionRuntime.WorkflowAdmissionResult, error) {
 	plan, err := a.workflows.ResolvePlan(ctx, ref)
 	if err != nil {
@@ -448,6 +485,8 @@ func (a *Admission) admitRoot(
 		closure,
 		inputBound,
 		defaults,
+		bindings,
+		interaction,
 		nil,
 	)
 }
@@ -460,6 +499,8 @@ func (a *Admission) admitPlanned(
 	closure *workflowAdmissionClosure,
 	inputBound bool,
 	defaults *basesession.InvocationDefaults,
+	bindings map[string]basesession.ArtifactSelection,
+	interaction *workflowsessionRuntime.WorkflowInteraction,
 	inheritedOwnerModel *basesession.ArtifactPin,
 ) (workflowsessionRuntime.WorkflowAdmissionResult, error) {
 	if selection.RootID != string(plan.artifact.RootID) ||
@@ -525,6 +566,7 @@ func (a *Admission) admitPlanned(
 		closure,
 		defaults,
 		&ownerModel,
+		bindings,
 	)
 	if err != nil {
 		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
@@ -545,6 +587,13 @@ func (a *Admission) admitPlanned(
 		targetTransports,
 	); err != nil {
 		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
+	}
+
+	if interaction != nil {
+		if err := interaction.Validate(); err != nil {
+			return workflowsessionRuntime.WorkflowAdmissionResult{}, err
+		}
+		program.Scope.Interaction = interaction
 	}
 
 	if err := program.Validate(); err != nil {
@@ -574,6 +623,7 @@ func (a *Admission) bindCallableTargets(
 	closure *workflowAdmissionClosure,
 	defaults *basesession.InvocationDefaults,
 	ownerModel **basesession.ArtifactPin,
+	bindings map[string]basesession.ArtifactSelection,
 ) (
 	map[string]WorkflowInvocationTargetCapabilities,
 	error,
@@ -585,6 +635,15 @@ func (a *Admission) bindCallableTargets(
 	transports := make(
 		map[string]WorkflowInvocationTargetCapabilities,
 		len(plan.facts.Inventory.CallableTargets),
+	)
+	if err := validateWorkflowBindingSelections(
+		plan.facts.Document,
+		bindings,
+	); err != nil {
+		return nil, err
+	}
+	bindingPlans := workflowBindingPlanIndex(
+		plan.facts.Inventory.Bindings,
 	)
 	for _, targetPlan := range plan.facts.Inventory.CallableTargets {
 		if _, duplicate := program.Targets[targetPlan.Name]; duplicate {
@@ -601,6 +660,8 @@ func (a *Admission) bindCallableTargets(
 			closure,
 			defaults,
 			ownerModel,
+			bindings,
+			bindingPlans,
 		)
 		if err != nil {
 			return nil, err
@@ -650,8 +711,21 @@ func (a *Admission) bindTarget(
 	closure *workflowAdmissionClosure,
 	defaults *basesession.InvocationDefaults,
 	ownerModel **basesession.ArtifactPin,
+	bindings map[string]basesession.ArtifactSelection,
+	bindingPlans map[string]workflowAPI.BindingPlan,
 ) (workflowsessionRuntime.WorkflowTarget, error) {
 	target := targetPlan.Target
+
+	if target.Binding != "" {
+		return a.bindInvocationBinding(
+			ctx,
+			document,
+			targetPlan,
+			closure,
+			bindings,
+			bindingPlans,
+		)
+	}
 
 	switch target.Kind {
 	case workflowv1.TargetTool:
@@ -784,6 +858,8 @@ func (a *Admission) bindTarget(
 			closure,
 			false,
 			defaults,
+			nil,
+			nil,
 			inheritedOwner,
 		)
 		if err != nil {

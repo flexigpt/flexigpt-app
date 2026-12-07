@@ -132,6 +132,7 @@ func (r *Runtime) Restore(ctx context.Context) error {
 		return err
 	}
 	r.reconcileReferencedBaseTurns(ctx, "")
+	r.resumePendingSubmissions(ctx)
 
 	r.resumeRestoredWork(ctx)
 
@@ -239,6 +240,11 @@ func (r *Runtime) StartWorkflow(ctx context.Context, command StartWorkflowComman
 	if command.Meta.ID == "" {
 		return nil, errors.New("invalid workflow start command")
 	}
+	if command.Origin != nil {
+		if err := command.Origin.Validate(); err != nil {
+			return nil, err
+		}
+	}
 	workflowProgram, err := validatePreparedWorkflowStartProgram(command.Program)
 	if err != nil {
 		return nil, err
@@ -265,6 +271,20 @@ func (r *Runtime) StartWorkflow(ctx context.Context, command StartWorkflowComman
 	executionID := command.ExecutionID
 	if executionID == "" {
 		executionID = ExecutionID(r.newID())
+	}
+	if err := r.validateWorkflowStartOriginLocked(
+		session,
+		executionID,
+		command.Origin,
+	); err != nil {
+		receipt := r.rejectLocked(
+			session,
+			command.Meta,
+			command,
+			err.Error(),
+		)
+		r.mu.Unlock()
+		return receipt, nil
 	}
 
 	interpreter := r.interpreterLocked(command.Program)
@@ -302,6 +322,7 @@ func (r *Runtime) StartWorkflow(ctx context.Context, command StartWorkflowComman
 	}
 	previous := jsonutil.CloneJSONInValue(*session)
 	now := r.now()
+
 	state, err := interpreter.InitialState(command.Program, now)
 	if err != nil {
 		r.mu.Unlock()
@@ -309,6 +330,7 @@ func (r *Runtime) StartWorkflow(ctx context.Context, command StartWorkflowComman
 	}
 	execution := Execution{
 		ID:              executionID,
+		Origin:          cloneWorkflowExecutionOrigin(command.Origin),
 		SessionID:       session.ID,
 		RootExecutionID: executionID,
 		Lifetime:        ExecutionChildLifetimeRoot,
@@ -344,6 +366,9 @@ func (r *Runtime) StartWorkflow(ctx context.Context, command StartWorkflowComman
 		Resources:      resources,
 		ResourceLeases: []ResourceLease{},
 		ResourceRates:  []ResourceRateWindow{},
+	}
+	if command.Origin != nil && command.Origin.Foreground {
+		session.ForegroundExecutionID = executionID
 	}
 	session.Executions = append(session.Executions, execution)
 	active := &session.Executions[len(session.Executions)-1]
@@ -3206,8 +3231,15 @@ func (r *Runtime) rejectLocked(session *Session, meta CommandMeta, payload any, 
 func commandFingerprintPayload(value any) any {
 	switch command := value.(type) {
 	case StartWorkflowCommand:
+		if command.SubmissionIdentity != nil {
+			return command.SubmissionIdentity
+		}
 		if command.CommandIdentity != nil {
 			return *command.CommandIdentity
+		}
+	case SubmitSessionWorkCommand:
+		if command.SubmissionIdentity != nil {
+			return command.SubmissionIdentity
 		}
 	case RegisterWorkflowTriggersCommand:
 		if command.CommandIdentity != nil {
@@ -3671,7 +3703,20 @@ func (r *Runtime) recoverLocked(
 			changed = true
 		}
 	}
-	if changed {
+	submissionChanged, submissionErr := r.normalizeSessionSubmissionsLocked(
+		session,
+	)
+	if submissionErr != nil {
+		return changed, submissionErr
+	}
+	foregroundChanged, foregroundErr := r.normalizeForegroundExecutionLocked(
+		session,
+	)
+	if foregroundErr != nil {
+		return changed, foregroundErr
+	}
+	if changed || submissionChanged || foregroundChanged {
+		changed = true
 		r.touchSessionLocked(session)
 	}
 	return changed, nil

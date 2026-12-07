@@ -381,6 +381,10 @@ func (r *Runtime) settleTerminalExecutionLocked(
 	if session == nil || execution == nil || !execution.State.Terminal() {
 		return
 	}
+	if session.ForegroundExecutionID == execution.ID {
+		session.ForegroundExecutionID = ""
+	}
+
 	r.cancelExecutionDueTimesLocked(*execution)
 	if execution.Outcome != nil {
 		switch execution.Outcome.Kind {

@@ -108,16 +108,17 @@ type WorkflowDocument struct {
 	InputSchema  Schema `json:"inputSchema"`
 	OutputSchema Schema `json:"outputSchema"`
 
-	Schemas      map[string]Schema        `json:"schemas,omitempty"`
-	Targets      map[string]Target        `json:"targets,omitempty"`
-	TargetSets   map[string]TargetSet     `json:"targetSets,omitempty"`
-	Events       map[string]EventContract `json:"events,omitempty"`
-	Channels     map[string]Channel       `json:"channels,omitempty"`
-	Ports        map[string]PortBinding   `json:"ports,omitempty"`
-	Triggers     map[string]Trigger       `json:"triggers,omitempty"`
-	Requirements map[string]Target        `json:"requirements,omitempty"`
-	Resources    map[string]Resource      `json:"resources,omitempty"`
-	Limits       *Limits                  `json:"limits,omitempty"`
+	Schemas      map[string]Schema          `json:"schemas,omitempty"`
+	Targets      map[string]Target          `json:"targets,omitempty"`
+	Bindings     map[string]CallableBinding `json:"bindings,omitempty"`
+	TargetSets   map[string]TargetSet       `json:"targetSets,omitempty"`
+	Events       map[string]EventContract   `json:"events,omitempty"`
+	Channels     map[string]Channel         `json:"channels,omitempty"`
+	Ports        map[string]PortBinding     `json:"ports,omitempty"`
+	Triggers     map[string]Trigger         `json:"triggers,omitempty"`
+	Requirements map[string]Target          `json:"requirements,omitempty"`
+	Resources    map[string]Resource        `json:"resources,omitempty"`
+	Limits       *Limits                    `json:"limits,omitempty"`
 }
 
 func (v WorkflowDocument) CanonicalSchema(

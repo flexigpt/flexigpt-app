@@ -20,6 +20,7 @@ import (
 // Artifact relationship lookup from CapabilityPlan.
 type Inventory struct {
 	CallableTargets []TargetPlan        `json:"callableTargets"`
+	Bindings        []BindingPlan       `json:"bindings,omitempty"`
 	Requirements    []TargetPlan        `json:"requirements"`
 	Calls           []CallSite          `json:"calls"`
 	ContextUses     []ContextUse        `json:"contextUses"`
@@ -38,6 +39,15 @@ type TargetPlan struct {
 
 	UsesComposition bool              `json:"usesComposition"`
 	Resolution      *TargetResolution `json:"resolution,omitempty"`
+}
+
+// BindingPlan captures the default source target for one caller-selectable
+// binding. A nil Default requires an admission-time caller selection.
+type BindingPlan struct {
+	Path    string                     `json:"path"`
+	Name    string                     `json:"name"`
+	Binding workflowv1.CallableBinding `json:"binding"`
+	Default *TargetPlan                `json:"default,omitempty"`
 }
 
 // TargetResolution is the planning-owned relationship result for one
@@ -162,7 +172,7 @@ func buildWorkflowInventory(
 	document workflowv1.WorkflowDocument,
 	capabilities composition.CapabilityPlan,
 ) (Inventory, error) {
-	callableTargets, requirements, err := targetPlansForDocument(
+	callableTargets, bindings, requirements, err := targetPlansForDocument(
 		document,
 		capabilities,
 	)
@@ -174,6 +184,7 @@ func buildWorkflowInventory(
 		document: document,
 		inventory: Inventory{
 			CallableTargets: callableTargets,
+			Bindings:        bindings,
 			Requirements:    requirements,
 			Calls:           []CallSite{},
 			ContextUses:     []ContextUse{},
@@ -201,14 +212,19 @@ func buildWorkflowInventory(
 func targetPlansForDocument(
 	document workflowv1.WorkflowDocument,
 	capabilities composition.CapabilityPlan,
-) (t, reqs []TargetPlan, err error) {
+) (
+	targets []TargetPlan,
+	bindings []BindingPlan,
+	requirements []TargetPlan,
+	err error,
+) {
 	occurrences := make(
 		map[string]composition.CapabilityOccurrence,
 		len(capabilities.Occurrences),
 	)
 	for _, occurrence := range capabilities.Occurrences {
 		if _, duplicate := occurrences[occurrence.Path]; duplicate {
-			return nil, nil, fmt.Errorf(
+			return nil, nil, nil, fmt.Errorf(
 				"%w: Workflow capability path %q is repeated",
 				storeSpec.ErrIdentityConflict,
 				occurrence.Path,
@@ -223,17 +239,21 @@ func targetPlansForDocument(
 		occurrences,
 	)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	requirements, err := targetPlansForGroup(
+	bindings, err = bindingPlansForDocument(document, occurrences)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	requirements, err = targetPlansForGroup(
 		"requirements",
 		document.Requirements,
 		occurrences,
 	)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return callableTargets, requirements, nil
+	return callableTargets, bindings, requirements, nil
 }
 
 func targetPlansForGroup(
@@ -259,35 +279,86 @@ func targetPlansForGroup(
 		}
 
 		path := groupPath + "/" + name
-		plan := TargetPlan{
-			Path:            path,
-			Name:            name,
-			Target:          target,
-			UsesComposition: target.UsesArtifactComposition(),
-		}
-		if plan.UsesComposition {
-			occurrence, found := occurrences[path]
-			if !found {
-				return nil, fmt.Errorf(
-					"%w: Workflow %s %q has no composition result",
-					storeSpec.ErrInvalid,
-					groupPath,
-					name,
-				)
-			}
-			resolution := targetResolutionForOccurrence(occurrence)
-			plan.Resolution = &resolution
-		} else if _, found := occurrences[path]; found {
-			return nil, fmt.Errorf(
-				"%w: Workflow %s %q unexpectedly has a composition result",
-				storeSpec.ErrInvalid,
-				groupPath,
-				name,
-			)
+		plan, err := targetPlanForTarget(path, name, target, occurrences)
+		if err != nil {
+			return nil, err
 		}
 		output = append(output, plan)
 	}
 	return output, nil
+}
+
+func bindingPlansForDocument(
+	document workflowv1.WorkflowDocument,
+	occurrences map[string]composition.CapabilityOccurrence,
+) ([]BindingPlan, error) {
+	output := make([]BindingPlan, 0, len(document.Bindings))
+	for _, name := range sortedBindingNames(document.Bindings) {
+		binding, err := jsonutil.CloneJSON(document.Bindings[name])
+		if err != nil {
+			return nil, fmt.Errorf(
+				"clone Workflow binding %q: %w",
+				name,
+				err,
+			)
+		}
+		plan := BindingPlan{
+			Path:    "bindings/" + name,
+			Name:    name,
+			Binding: binding,
+		}
+		if binding.Default != nil {
+			defaultTarget, cloneErr := cloneWorkflowTarget(*binding.Default)
+			if cloneErr != nil {
+				return nil, cloneErr
+			}
+			defaultPlan, planErr := targetPlanForTarget(
+				plan.Path+"/default",
+				name,
+				defaultTarget,
+				occurrences,
+			)
+			if planErr != nil {
+				return nil, planErr
+			}
+			plan.Default = &defaultPlan
+		}
+		output = append(output, plan)
+	}
+	return output, nil
+}
+
+func targetPlanForTarget(
+	path string,
+	name string,
+	target workflowv1.Target,
+	occurrences map[string]composition.CapabilityOccurrence,
+) (TargetPlan, error) {
+	plan := TargetPlan{
+		Path:            path,
+		Name:            name,
+		Target:          target,
+		UsesComposition: target.UsesArtifactComposition(),
+	}
+	if plan.UsesComposition {
+		occurrence, found := occurrences[path]
+		if !found {
+			return TargetPlan{}, fmt.Errorf(
+				"%w: Workflow target %q has no composition result",
+				storeSpec.ErrInvalid,
+				path,
+			)
+		}
+		resolution := targetResolutionForOccurrence(occurrence)
+		plan.Resolution = &resolution
+	} else if _, found := occurrences[path]; found {
+		return TargetPlan{}, fmt.Errorf(
+			"%w: Workflow target %q unexpectedly has a composition result",
+			storeSpec.ErrInvalid,
+			path,
+		)
+	}
+	return plan, nil
 }
 
 func targetResolutionForOccurrence(
@@ -304,6 +375,17 @@ func targetResolutionForOccurrence(
 		ref := *occurrence.Target.Artifact
 		output.ResolvedArtifactRef = &ref
 	}
+	return output
+}
+
+func sortedBindingNames(
+	values map[string]workflowv1.CallableBinding,
+) []string {
+	output := make([]string, 0, len(values))
+	for name := range values {
+		output = append(output, name)
+	}
+	sort.Strings(output)
 	return output
 }
 
@@ -764,6 +846,9 @@ func (b *inventoryBuilder) callTargetUses(
 				storeSpec.ErrInvalid,
 				name,
 			)
+		}
+		if target.Binding != "" && target.Interface == nil {
+			target.Interface = b.document.Bindings[target.Binding].Interface
 		}
 		output = append(output, TargetUse{
 			Name: name,

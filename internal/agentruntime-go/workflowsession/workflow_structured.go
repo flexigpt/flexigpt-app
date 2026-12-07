@@ -107,6 +107,7 @@ type WorkflowScopeContext struct {
 	CausalEffectWorkItemIDs []WorkItemID                `json:"causalEffectWorkItemIDs,omitempty"`
 	OuterSubscriptions      []WorkflowSubscriptionState `json:"outerSubscriptions,omitempty"`
 	Context                 *jsonutil.CanonicalValue    `json:"context,omitempty"`
+	Interaction             *WorkflowInteraction        `json:"interaction,omitempty"`
 	Item                    *jsonutil.CanonicalValue    `json:"item,omitempty"`
 	Index                   *int                        `json:"index,omitempty"`
 	Result                  *jsonutil.CanonicalValue    `json:"result,omitempty"`
@@ -138,6 +139,11 @@ func (s WorkflowScopeContext) Validate() error {
 	}
 	if s.Context != nil && !s.Context.Valid() {
 		return errors.New("workflow scope context is invalid")
+	}
+	if s.Interaction != nil {
+		if err := s.Interaction.Validate(); err != nil {
+			return err
+		}
 	}
 	if s.Item != nil && !s.Item.Valid() {
 		return errors.New("workflow scope item is invalid")
@@ -2626,6 +2632,7 @@ func workflowInheritedChildScope(
 		CausalEffectWorkItemIDs: workflowCausalEffectWorkItemIDs(state),
 		OuterSubscriptions:      cloneWorkflowSubscriptionStates(state.Subscriptions),
 		Context:                 cloneWorkflowCanonicalPointer(parent.Context),
+		Interaction:             cloneWorkflowInteraction(parent.Interaction),
 		Item:                    cloneWorkflowCanonicalPointer(parent.Item),
 		Index:                   cloneWorkflowIndex(parent.Index),
 		Result:                  cloneWorkflowCanonicalPointer(parent.Result),
@@ -2698,6 +2705,7 @@ func cloneWorkflowScopeContext(value WorkflowScopeContext) WorkflowScopeContext 
 	output.CausalEffectWorkItemIDs = append([]WorkItemID(nil), value.CausalEffectWorkItemIDs...)
 	output.OuterSubscriptions = cloneWorkflowSubscriptionStates(value.OuterSubscriptions)
 	output.Context = cloneWorkflowCanonicalPointer(value.Context)
+	output.Interaction = cloneWorkflowInteraction(value.Interaction)
 	output.Item = cloneWorkflowCanonicalPointer(value.Item)
 	output.Index = cloneWorkflowIndex(value.Index)
 	output.Result = cloneWorkflowCanonicalPointer(value.Result)

@@ -65,5 +65,33 @@ func workflowRelationships(entry declaration.Entry) ([]coreinterpretation.Relati
 			})
 		}
 	}
+	for _, name := range sortedKeys(document.Bindings) {
+		binding := document.Bindings[name]
+		if binding.Default == nil {
+			continue
+		}
+		member, artifactBacked, err := binding.Default.DeclarationMember()
+		if err != nil {
+			return nil, err
+		}
+		if !artifactBacked {
+			continue
+		}
+		form, err := member.MemberForm()
+		if err != nil {
+			return nil, err
+		}
+		output = append(output, coreinterpretation.Relationship{
+			Path: []string{
+				"bindings",
+				name,
+				"default",
+			},
+			Declared: member,
+			Form:     form,
+			Required: true,
+		})
+	}
+
 	return output, nil
 }

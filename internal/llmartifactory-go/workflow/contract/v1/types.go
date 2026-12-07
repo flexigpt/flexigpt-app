@@ -71,11 +71,22 @@ type Reference struct {
 // Every target selects an Artifact-backed declaration.
 type Target struct {
 	Kind      TargetKind              `json:"kind"`
+	Binding   string                  `json:"binding,omitempty"`
 	Ref       string                  `json:"ref"`
 	Scope     declaration.LookupScope `json:"scope,omitempty"`
 	Locator   *declaration.Locator    `json:"locator,omitempty"`
 	Server    *Reference              `json:"server,omitempty"`
 	Interface *CallableInterface      `json:"interface,omitempty"`
+}
+
+// CallableBinding declares a caller-selectable Artifact target. A binding can
+// provide a source-backed default and can permit a caller to replace that
+// default for future Workflow admissions.
+type CallableBinding struct {
+	Kind          TargetKind         `json:"kind"`
+	Default       *Target            `json:"default,omitempty"`
+	Interface     *CallableInterface `json:"interface,omitempty"`
+	AllowOverride bool               `json:"allowOverride,omitempty"`
 }
 
 type CallableInterface struct {

@@ -178,6 +178,7 @@ func (s *WorkflowCommandService) RegisterWorkflowTriggers(
 		ctx,
 		TriggerPreparationRequest{
 			Workflow:           request.Workflow,
+			Bindings:           nil,
 			InvocationDefaults: &defaults,
 		},
 	)

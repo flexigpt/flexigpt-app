@@ -60,12 +60,37 @@ func (v WorkflowDocument) validateFields() error {
 
 func (v *validator) declarations() error {
 	d := v.document
+	for _, name := range sortedKeys(d.Bindings) {
+		if err := validateName("callable binding name", name); err != nil {
+			return err
+		}
+		if err := v.callableBinding(name, d.Bindings[name]); err != nil {
+			return err
+		}
+	}
 	for _, group := range []map[string]Target{d.Targets, d.Requirements} {
 		for _, name := range sortedKeys(group) {
 			if err := validateName("callable dependency name", name); err != nil {
 				return err
 			}
 			target := group[name]
+			if target.Binding != "" {
+				binding, found := d.Bindings[target.Binding]
+				if !found {
+					return invalid(
+						"target %q refers to unknown binding %q",
+						name,
+						target.Binding,
+					)
+				}
+				if binding.Kind != target.Kind {
+					return invalid(
+						"target %q kind differs from binding %q",
+						name,
+						target.Binding,
+					)
+				}
+			}
 			if _, _, err := target.DeclarationMember(); err != nil {
 				return fmt.Errorf("dependency %q: %w", name, err)
 			}
@@ -140,6 +165,50 @@ func (v *validator) declarations() error {
 				return err
 			}
 		}
+	}
+	return nil
+}
+
+func (v *validator) callableBinding(
+	name string,
+	binding CallableBinding,
+) error {
+	switch binding.Kind {
+	case TargetAgent, TargetTool, TargetModel, TargetWorkflow:
+	default:
+		return invalid(
+			"callable binding %q has unsupported target kind %q",
+			name,
+			binding.Kind,
+		)
+	}
+	if binding.Default == nil {
+		if !binding.AllowOverride {
+			return invalid(
+				"callable binding %q requires a default or allowOverride",
+				name,
+			)
+		}
+		return nil
+	}
+	if binding.Default.Binding != "" {
+		return invalid(
+			"callable binding %q default cannot reference another binding",
+			name,
+		)
+	}
+	if binding.Default.Kind != binding.Kind {
+		return invalid(
+			"callable binding %q default target kind differs from binding kind",
+			name,
+		)
+	}
+	if _, _, err := binding.Default.DeclarationMember(); err != nil {
+		return fmt.Errorf(
+			"callable binding %q default: %w",
+			name,
+			err,
+		)
 	}
 	return nil
 }
@@ -863,6 +932,9 @@ func (v *validator) call(call Call, step Step, scope expressionScope) error {
 		if !found {
 			return invalid("call refers to unknown target %q", name)
 		}
+		if target.Binding != "" && target.Interface == nil {
+			target.Interface = v.document.Bindings[target.Binding].Interface
+		}
 		targets = append(targets, target)
 		if allowed != nil &&
 			allowed.Resolved == nil &&
@@ -949,6 +1021,9 @@ func (v *validator) callInterface(call Call, contract *CallableInterface, scope 
 // Artifact composition. It is a classification helper for already validated
 // Workflow declarations and does not validate the target by itself.
 func (t Target) UsesArtifactComposition() bool {
+	if t.Binding != "" {
+		return false
+	}
 	switch t.Kind {
 	case TargetAgent, TargetTool, TargetModel, TargetWorkflow:
 		return true
@@ -962,10 +1037,34 @@ func (t Target) DeclarationMember() (declaration.Entry, bool, error) {
 	if err := t.validateDeclarationTarget(); err != nil {
 		return declaration.Entry{}, false, err
 	}
+	if t.Binding != "" {
+		return declaration.Entry{}, false, nil
+	}
+
 	return t.declarationMemberForValidatedTarget()
 }
 
 func (t Target) validateDeclarationTarget() error {
+	switch t.Kind {
+	case TargetAgent, TargetTool, TargetModel, TargetWorkflow:
+	default:
+		return invalid("unsupported target kind %q", t.Kind)
+	}
+
+	if t.Binding != "" {
+		if err := validateName("callable binding", t.Binding); err != nil {
+			return err
+		}
+		if t.Ref != "" || t.Scope != "" || t.Locator != nil ||
+			t.Server != nil {
+			return invalid(
+				"binding target %q cannot also select a direct source target",
+				t.Binding,
+			)
+		}
+		return nil
+	}
+
 	if err := storeSpec.ValidateRequiredText("callable reference", t.Ref, storeSpec.MaxURIBytes); err != nil {
 		return err
 	}
