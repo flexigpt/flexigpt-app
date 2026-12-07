@@ -11,7 +11,6 @@ import (
 
 func cloneWorkflowSelectionValue(value WorkflowSelection) WorkflowSelection {
 	output := value
-	output.Bindings = maps.Clone(value.Bindings)
 	return output
 }
 
@@ -22,7 +21,6 @@ func cloneWorkflowExecutionOrigin(
 		return nil
 	}
 	output := *value
-	output.Bindings = maps.Clone(value.Bindings)
 	return &output
 }
 
@@ -32,6 +30,27 @@ func workflowSelectionsEqual(
 ) bool {
 	return left.Workflow == right.Workflow &&
 		maps.Equal(left.Bindings, right.Bindings)
+}
+
+func expectedBindingGenerationMessage(
+	session *Session,
+	meta CommandMeta,
+) string {
+	if meta.ExpectedBindingGeneration == nil {
+		return ""
+	}
+	current := basesession.Revision(0)
+	if session != nil && session.WorkflowSelection != nil {
+		current = session.WorkflowSelection.Generation
+	}
+	if current == *meta.ExpectedBindingGeneration {
+		return ""
+	}
+	return fmt.Sprintf(
+		"workflow binding generation mismatch: expected %d, current %d",
+		*meta.ExpectedBindingGeneration,
+		current,
+	)
 }
 
 func activeForegroundExecution(
@@ -159,9 +178,19 @@ func (r *Runtime) SelectWorkflow(
 		command.SessionID,
 		command,
 		func(session *Session) (*CommandReceipt, error) {
+			if message := expectedBindingGenerationMessage(
+				session,
+				command.Meta,
+			); message != "" {
+				return &CommandReceipt{
+					CommandID: command.Meta.ID,
+					SessionID: session.ID,
+					Message:   message,
+				}, nil
+			}
 			next := WorkflowSelection{
 				Workflow: command.Workflow,
-				Bindings: maps.Clone(command.Bindings),
+				Bindings: command.Bindings,
 			}
 			if current := session.WorkflowSelection; current != nil {
 				next.Generation = current.Generation
@@ -213,7 +242,7 @@ func (r *Runtime) GetWorkflowSelection(
 			"session has no selected Workflow",
 		)
 	}
-	return cloneWorkflowSelectionValue(*session.WorkflowSelection), nil
+	return *session.WorkflowSelection, nil
 }
 
 func validateWorkflowBindingSelections(

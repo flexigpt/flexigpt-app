@@ -84,6 +84,19 @@ func (o WorkflowExecutionOrigin) Validate() error {
 			)
 		}
 	}
+	if o.ReplacesExecutionID != "" {
+		if o.ReplacesMessageID == "" {
+			return errors.New(
+				"workflow replacement execution has no replacement message",
+			)
+		}
+		if err := validateID(
+			"workflow execution replacement execution ID",
+			string(o.ReplacesExecutionID),
+		); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

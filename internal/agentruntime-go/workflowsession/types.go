@@ -60,12 +60,13 @@ type WorkflowSelection struct {
 // WorkflowExecutionOrigin captures the selected Workflow generation used when
 // an Execution was admitted. Bindings are captured values, not live selectors.
 type WorkflowExecutionOrigin struct {
-	Workflow          basesession.ArtifactPin                  `json:"workflow"`
-	BindingGeneration basesession.Revision                     `json:"bindingGeneration"`
-	Bindings          map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
-	Foreground        bool                                     `json:"foreground,omitempty"`
-	InputMessageID    basesession.MessageID                    `json:"inputMessageID,omitempty"`
-	ReplacesMessageID basesession.MessageID                    `json:"replacesMessageID,omitempty"`
+	Workflow            basesession.ArtifactPin                  `json:"workflow"`
+	BindingGeneration   basesession.Revision                     `json:"bindingGeneration"`
+	Bindings            map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
+	Foreground          bool                                     `json:"foreground,omitempty"`
+	InputMessageID      basesession.MessageID                    `json:"inputMessageID,omitempty"`
+	ReplacesMessageID   basesession.MessageID                    `json:"replacesMessageID,omitempty"`
+	ReplacesExecutionID ExecutionID                              `json:"replacesExecutionID,omitempty"`
 }
 
 type ActivityKind string
@@ -1391,6 +1392,7 @@ type CommandMeta struct {
 	ID                        basesession.CommandID `json:"id"`
 	ExpectedSessionRevision   *basesession.Revision `json:"expectedSessionRevision,omitempty"`
 	ExpectedExecutionRevision *basesession.Revision `json:"expectedExecutionRevision,omitempty"`
+	ExpectedBindingGeneration *basesession.Revision `json:"expectedBindingGeneration,omitempty"`
 }
 
 type CommandRecord struct {

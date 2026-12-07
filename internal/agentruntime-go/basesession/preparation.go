@@ -198,7 +198,7 @@ func (r *Runtime) prepareModelOperationForDispatch(
 		History:              cloneConversationMessages(operation.History),
 		Current:              cloneConversationMessage(operation.Current),
 		ContinuationRevision: operation.ContinuationRevision,
-		CapturedInvocation:   turn.CapturedInvocation,
+		CapturedInvocation:   operation.CapturedInvocation,
 		Replay:               replay,
 	}
 	r.mu.RUnlock()

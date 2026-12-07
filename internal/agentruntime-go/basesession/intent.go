@@ -344,16 +344,17 @@ type ResolutionItem struct {
 }
 
 type OperationResolutionSummary struct {
-	Version      uint32                 `json:"version"`
-	Agent        *ResolutionItem        `json:"agent,omitempty"`
-	Workspace    *ResolutionItem        `json:"workspace,omitempty"`
-	Model        *ResolutionItem        `json:"model,omitempty"`
-	Instructions []ResolutionItem       `json:"instructions,omitempty"`
-	Tools        []ResolutionItem       `json:"tools,omitempty"`
-	Skills       []ResolutionItem       `json:"skills,omitempty"`
-	MCP          []ResolutionItem       `json:"mcp,omitempty"`
-	Attachments  []ResolutionItem       `json:"attachments,omitempty"`
-	Diagnostics  []ResolutionDiagnostic `json:"diagnostics,omitempty"`
+	Version           uint32                      `json:"version"`
+	Agent             *ResolutionItem             `json:"agent,omitempty"`
+	Workspace         *ResolutionItem             `json:"workspace,omitempty"`
+	Model             *ResolutionItem             `json:"model,omitempty"`
+	Instructions      []ResolutionItem            `json:"instructions,omitempty"`
+	Tools             []ResolutionItem            `json:"tools,omitempty"`
+	Skills            []ResolutionItem            `json:"skills,omitempty"`
+	MCP               []ResolutionItem            `json:"mcp,omitempty"`
+	Attachments       []ResolutionItem            `json:"attachments,omitempty"`
+	Diagnostics       []ResolutionDiagnostic      `json:"diagnostics,omitempty"`
+	ContributionOrder []PreparedContributionOrder `json:"contributionOrder,omitempty"`
 }
 
 type PreparationState string

@@ -461,7 +461,8 @@ type PreparedToolChoice struct {
 // preparation without rebuilding a Workflow-selected request from live
 // Agent, Workspace, or MCP graphs.
 type CapturedInvocation struct {
-	ToolChoices []PreparedToolChoice `json:"toolChoices,omitempty"`
+	ToolChoices       []PreparedToolChoice        `json:"toolChoices,omitempty"`
+	ContributionOrder []PreparedContributionOrder `json:"contributionOrder,omitempty"`
 }
 
 type Wait struct {
@@ -540,6 +541,7 @@ type ModelOperation struct {
 	Defaults             SessionConfiguration      `json:"defaults"`
 	History              []ConversationMessage     `json:"history,omitempty"`
 	Current              ConversationMessage       `json:"current"`
+	CapturedInvocation   *CapturedInvocation       `json:"capturedInvocation,omitempty"`
 	ContinuationRevision Revision                  `json:"continuationRevision,omitempty"`
 	StreamedText         string                    `json:"streamedText,omitempty"`
 	StreamedThinking     string                    `json:"streamedThinking,omitempty"`
@@ -570,7 +572,6 @@ type Turn struct {
 	UpdatedAt              time.Time             `json:"updatedAt"`
 	Driver                 DriverState           `json:"driver"`
 	Defaults               SessionConfiguration  `json:"defaults"`
-	CapturedInvocation     *CapturedInvocation   `json:"capturedInvocation,omitempty"`
 	SkillState             SkillSessionState     `json:"skillState"`
 	Controls               AutomationControls    `json:"controls"`
 	Limits                 TurnLimits            `json:"limits"`

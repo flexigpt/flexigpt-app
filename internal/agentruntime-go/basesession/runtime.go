@@ -1209,6 +1209,7 @@ func (r *Runtime) resumeRecoveredModelLocked(
 		latest.Current.ID,
 		nil,
 		&operationDefaults,
+		latest.CapturedInvocation,
 		nil,
 		false,
 		effects,

@@ -351,13 +351,16 @@ func ApplyPreparedContributionPlan(
 		)
 	}
 
-	captured := &CapturedInvocation{}
+	captured := &CapturedInvocation{
+		ContributionOrder: prepared.ContributionOrder,
+	}
 	contextValues := make([]string, 0, len(prepared.WorkspaceContext))
 
 	textByKey := make(map[string]int, len(prepared.Texts))
 	toolByKey := make(map[string]int, len(prepared.Tools))
 	skillByKey := make(map[string]int, len(prepared.Skills))
 	mcpByKey := make(map[string]int, len(prepared.MCP))
+
 	for index := range prepared.Texts {
 		textByKey[PreparedContributionKey(
 			PreparedContributionKindText,
@@ -525,7 +528,8 @@ func ApplyPreparedContributionPlan(
 	}
 	appendWorkspace()
 
-	if len(captured.ToolChoices) == 0 {
+	if len(captured.ToolChoices) == 0 &&
+		len(captured.ContributionOrder) == 0 {
 		captured = nil
 	}
 	return defaults, captured, contextValues, nil

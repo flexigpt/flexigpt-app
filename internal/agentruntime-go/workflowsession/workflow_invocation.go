@@ -344,8 +344,6 @@ func (i *WorkflowInterpreter) prepareCapturedWorkflowLLMInvocation(
 	if err := captured.Validate(); err != nil {
 		return preparedWorkflowBaseInvocation{}, err
 	}
-	defaults := *captured.Defaults
-
 	prepared, found := captured.PreparedTargets[targetName]
 	if !found {
 		return preparedWorkflowBaseInvocation{}, errors.New(
@@ -378,6 +376,7 @@ func (i *WorkflowInterpreter) prepareCapturedWorkflowLLMInvocation(
 		)
 	}
 
+	defaults := *captured.Defaults
 	defaults, capturedInvocation, context, err := basesession.ApplyPreparedContributionPlan(
 		defaults,
 		prepared,

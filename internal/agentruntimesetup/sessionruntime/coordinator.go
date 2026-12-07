@@ -155,17 +155,11 @@ func (c *coordinator) PrepareSubmission(
 	ctx context.Context,
 	request basesession.SubmissionPreparationRequest,
 ) (basesession.PreparedSubmission, error) {
-	defaults, err := jsonutil.CloneJSON(request.Defaults)
-	if err != nil {
-		return basesession.PreparedSubmission{}, err
-	}
+	defaults := request.Defaults
 	if err := normalizeConfigurationIntent(&defaults); err != nil {
 		return basesession.PreparedSubmission{}, err
 	}
-	input, err := cloneBaseUserInput(request.Input)
-	if err != nil {
-		return basesession.PreparedSubmission{}, err
-	}
+	input := request.Input
 	if err := normalizeAppContextUpdates(input.AppContext); err != nil {
 		return basesession.PreparedSubmission{}, err
 	}
@@ -443,6 +437,12 @@ func (c *coordinator) PrepareModelOperation(
 		toolChoices:    toolChoices,
 		bindings:       bindings,
 		skills:         skills,
+	}
+	if request.CapturedInvocation != nil {
+		// Workflow setup has already selected and ordered these source
+		// contributions. Keep that provenance with the Base operation rather
+		// than reconstructing another ordering from current source state.
+		plan.summary.ContributionOrder = request.CapturedInvocation.ContributionOrder
 	}
 
 	fingerprint, err := preparedOperationFingerprint(
@@ -754,23 +754,6 @@ func (c *coordinator) renderSelectedSkill(
 	}
 
 	return sessionArtifactReference(value.Artifact), rendered.Body.Text, nil
-}
-
-func cloneBaseUserInput(
-	value basesession.UserInput,
-) (basesession.UserInput, error) {
-	output, err := jsonutil.CloneJSON(value)
-	if err != nil {
-		return basesession.UserInput{}, err
-	}
-	references, err := jsonutil.CloneJSON(value.AttachmentReferences)
-	if err != nil {
-		return basesession.UserInput{}, err
-	}
-	output.MessageID = value.MessageID
-	output.MessageCreatedAt = value.MessageCreatedAt
-	output.AttachmentReferences = references
-	return output, nil
 }
 
 func normalizeConfigurationIntent(

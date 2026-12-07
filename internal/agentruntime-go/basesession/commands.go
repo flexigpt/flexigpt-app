@@ -2278,6 +2278,7 @@ func (r *Runtime) startTurnLocked(
 		inputMessage.ID,
 		nil,
 		nil,
+		initial.CapturedInvocation,
 		&initial.Prepared,
 		false,
 		effects,
@@ -2310,6 +2311,7 @@ func (r *Runtime) startModelOperationLocked(
 	currentMessageID MessageID,
 	historyOverride *[]ConversationMessage,
 	operationDefaults *SessionConfiguration,
+	capturedInvocation *CapturedInvocation,
 	prepared *OperationPreparation,
 	automatic bool,
 	effects *runtimeEffects,
@@ -2367,6 +2369,7 @@ func (r *Runtime) startModelOperationLocked(
 		History:   cloneConversationMessages(history),
 		Current:   cloneConversationMessage(current),
 
+		CapturedInvocation:   capturedInvocation,
 		ContinuationRevision: turn.Continuation.ConsumedRevision,
 		Preparation: OperationPreparation{
 			State: PreparationStatePending,
@@ -2480,6 +2483,12 @@ func (r *Runtime) beginContinuationModelLocked(
 		value := jsonutil.CloneJSONInValue(*staged.Defaults)
 		operationDefaults = &value
 	}
+	capturedInvocation := latestCapturedInvocation(turn)
+	if staged.Defaults != nil {
+		// An explicit continuation configuration is a new invocation boundary.
+		// Do not retain prepared MCP or Tool choices from an earlier operation.
+		capturedInvocation = nil
+	}
 
 	inputMessage := ConversationMessage{
 		ID:                   messageID,
@@ -2510,6 +2519,7 @@ func (r *Runtime) beginContinuationModelLocked(
 		inputMessage.ID,
 		nil,
 		operationDefaults,
+		capturedInvocation,
 		nil,
 		automatic,
 		effects,
@@ -2545,6 +2555,18 @@ func (r *Runtime) beginContinuationModelLocked(
 		ContinuationRevisionEventData{Revision: turn.Continuation.ConsumedRevision},
 	)
 	return work, nil
+}
+
+func latestCapturedInvocation(turn *Turn) *CapturedInvocation {
+	if turn == nil {
+		return nil
+	}
+	for _, v := range slices.Backward(turn.ModelOperations) {
+		if v.CapturedInvocation != nil {
+			return v.CapturedInvocation
+		}
+	}
+	return nil
 }
 
 func isContinuationToolResult(call ToolCall) bool {

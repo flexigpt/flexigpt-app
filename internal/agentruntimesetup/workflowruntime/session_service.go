@@ -24,6 +24,7 @@ type SessionCommandMeta struct {
 	ExpectedWorkflowRevision  *basesession.Revision `json:"expectedWorkflowRevision,omitempty"`
 	ExpectedTurnRevision      *basesession.Revision `json:"expectedTurnRevision,omitempty"`
 	ExpectedExecutionRevision *basesession.Revision `json:"expectedExecutionRevision,omitempty"`
+	ExpectedBindingGeneration *basesession.Revision `json:"expectedBindingGeneration,omitempty"`
 }
 
 type WorkflowSelectionRequest struct {
@@ -222,6 +223,25 @@ func (s *SessionService) SelectWorkflow(
 		return nil, err
 	}
 
+	workflowCommand := workflowsessionRuntime.SelectWorkflowCommand{
+		Meta:      meta.workflowMeta(meta.ID),
+		SessionID: sessionID,
+		Workflow:  selection.Workflow,
+		Bindings:  selection.Bindings,
+	}
+	existing, found, err := s.workflow.FindCommandReceipt(
+		ctx,
+		sessionID,
+		workflowCommand.Meta,
+		workflowCommand,
+	)
+	if err != nil || found {
+		if err != nil {
+			return nil, err
+		}
+		return s.receipt(ctx, sessionID, nil, existing), nil
+	}
+
 	baseSession, err := s.base.GetSession(ctx, sessionID)
 	if err != nil {
 		return nil, err
@@ -234,6 +254,19 @@ func (s *SessionService) SelectWorkflow(
 			baseSession.Revision,
 		)
 	}
+	if meta.ExpectedBindingGeneration != nil {
+		current, currentErr := s.workflow.GetWorkflowSelection(ctx, sessionID)
+		if currentErr != nil {
+			return nil, currentErr
+		}
+		if current.Generation != *meta.ExpectedBindingGeneration {
+			return nil, fmt.Errorf(
+				"workflow binding generation mismatch: expected %d, current %d",
+				*meta.ExpectedBindingGeneration,
+				current.Generation,
+			)
+		}
+	}
 
 	defaults := basesession.InvocationDefaultsFromConfiguration(baseSession.Defaults)
 	if _, err := s.admission.PrepareWorkflowTemplate(
@@ -245,15 +278,7 @@ func (s *SessionService) SelectWorkflow(
 		return nil, err
 	}
 
-	receipt, err := s.workflow.SelectWorkflow(
-		ctx,
-		workflowsessionRuntime.SelectWorkflowCommand{
-			Meta:      meta.workflowMeta(meta.ID),
-			SessionID: sessionID,
-			Workflow:  selection.Workflow,
-			Bindings:  selection.Bindings,
-		},
-	)
+	receipt, err := s.workflow.SelectWorkflow(ctx, workflowCommand)
 	if err != nil {
 		return nil, err
 	}
@@ -294,9 +319,10 @@ func (s *SessionService) Submit(
 		if _, err := s.SelectWorkflow(
 			ctx,
 			SessionCommandMeta{
-				ID:                       derivedCommandID(command.Meta.ID, "select-workflow"),
-				ExpectedBaseRevision:     command.Meta.ExpectedBaseRevision,
-				ExpectedWorkflowRevision: command.Meta.ExpectedWorkflowRevision,
+				ID:                        derivedCommandID(command.Meta.ID, "select-workflow"),
+				ExpectedBaseRevision:      command.Meta.ExpectedBaseRevision,
+				ExpectedWorkflowRevision:  command.Meta.ExpectedWorkflowRevision,
+				ExpectedBindingGeneration: command.Meta.ExpectedBindingGeneration,
 			},
 			command.SessionID,
 			*command.Workflow,
@@ -304,6 +330,7 @@ func (s *SessionService) Submit(
 			return nil, err
 		}
 		command.Meta.ExpectedWorkflowRevision = nil
+		command.Meta.ExpectedBindingGeneration = nil
 	}
 
 	baseSession, err := s.base.GetSession(ctx, command.SessionID)
@@ -322,6 +349,14 @@ func (s *SessionService) Submit(
 	selection, err := s.workflow.GetWorkflowSelection(ctx, command.SessionID)
 	if err != nil {
 		return nil, err
+	}
+	if command.Meta.ExpectedBindingGeneration != nil &&
+		*command.Meta.ExpectedBindingGeneration != selection.Generation {
+		return nil, fmt.Errorf(
+			"workflow binding generation mismatch: expected %d, current %d",
+			*command.Meta.ExpectedBindingGeneration,
+			selection.Generation,
+		)
 	}
 
 	executionID := command.ExecutionID
@@ -342,14 +377,22 @@ func (s *SessionService) Submit(
 		effectiveConfiguration = *command.Configuration
 	}
 
-	bindings := maps.Clone(selection.Bindings)
-	if bindings == nil {
-		bindings = make(map[string]basesession.ArtifactSelection)
+	bindings := selection.Bindings
+	_, hasSelectedAgent := bindings[s.config.DefaultAgentBinding]
+	needsMergedBindings := len(command.Bindings) != 0 ||
+		(!hasSelectedAgent && effectiveConfiguration.Agent != nil)
+	if needsMergedBindings {
+		bindings = make(
+			map[string]basesession.ArtifactSelection,
+			len(selection.Bindings)+len(command.Bindings)+1,
+		)
+		maps.Copy(bindings, selection.Bindings)
+		maps.Copy(bindings, command.Bindings)
 	}
-	maps.Copy(bindings, command.Bindings)
-	if _, exists := bindings[s.config.DefaultAgentBinding]; !exists &&
-		effectiveConfiguration.Agent != nil {
-		bindings[s.config.DefaultAgentBinding] = *effectiveConfiguration.Agent
+	if effectiveConfiguration.Agent != nil {
+		if _, exists := bindings[s.config.DefaultAgentBinding]; !exists {
+			bindings[s.config.DefaultAgentBinding] = *effectiveConfiguration.Agent
+		}
 	}
 
 	var (
@@ -357,6 +400,7 @@ func (s *SessionService) Submit(
 		interaction   *workflowsessionRuntime.WorkflowInteraction
 	)
 	if command.Input.Message != nil {
+		boundary := basesession.ConversationBoundaryForSession(baseSession)
 		owner := basesession.TurnOwner{
 			Category: basesession.TurnOwnerCategoryExternal,
 			ID:       "workflow-execution:" + string(executionID),
@@ -369,7 +413,7 @@ func (s *SessionService) Submit(
 				MessageID:                 basesession.MessageID("workflow-message:" + string(command.Meta.ID)),
 				Input:                     *command.Input.Message,
 				Defaults:                  command.Configuration,
-				Boundary:                  new(basesession.ConversationBoundaryForSession(baseSession)),
+				Boundary:                  &boundary,
 				ReplaceMessageID:          command.ReplaceMessageID,
 				CarryForwardToolResultIDs: command.CarryForwardToolResultIDs,
 			},
@@ -409,12 +453,21 @@ func (s *SessionService) Submit(
 		return nil, errors.New("prepared Workflow has no artifact pin")
 	}
 
+	replacesExecutionID, err := s.executionForReplacement(
+		ctx,
+		command.SessionID,
+		command.ReplaceMessageID,
+	)
+	if err != nil {
+		return nil, err
+	}
 	origin := &workflowsessionRuntime.WorkflowExecutionOrigin{
-		Workflow:          *program.Artifact,
-		BindingGeneration: selection.Generation,
-		Bindings:          maps.Clone(bindings),
-		Foreground:        preparedInput != nil,
-		ReplacesMessageID: command.ReplaceMessageID,
+		Workflow:            *program.Artifact,
+		BindingGeneration:   selection.Generation,
+		Bindings:            bindings,
+		Foreground:          preparedInput != nil,
+		ReplacesMessageID:   command.ReplaceMessageID,
+		ReplacesExecutionID: replacesExecutionID,
 	}
 	if preparedInput != nil {
 		origin.InputMessageID = preparedInput.Current.ID
@@ -709,7 +762,30 @@ func (m SessionCommandMeta) workflowMeta(
 		ID:                        id,
 		ExpectedSessionRevision:   m.ExpectedWorkflowRevision,
 		ExpectedExecutionRevision: m.ExpectedExecutionRevision,
+		ExpectedBindingGeneration: m.ExpectedBindingGeneration,
 	}
+}
+
+func (s *SessionService) executionForReplacement(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	messageID basesession.MessageID,
+) (workflowsessionRuntime.ExecutionID, error) {
+	if messageID == "" {
+		return "", nil
+	}
+	session, err := s.workflow.GetSession(ctx, sessionID)
+	if err != nil {
+		return "", err
+	}
+	for _, execution := range session.Executions {
+		if execution.Origin == nil ||
+			execution.Origin.InputMessageID != messageID {
+			continue
+		}
+		return execution.ID, nil
+	}
+	return "", nil
 }
 
 func (s *SessionService) requestedSelection(
@@ -732,7 +808,7 @@ func (s *SessionService) requestedSelection(
 
 	return WorkflowSelectionRequest{
 		Workflow: value.Workflow,
-		Bindings: maps.Clone(value.Bindings),
+		Bindings: value.Bindings,
 	}, nil
 }
 
@@ -795,9 +871,7 @@ func cloneWorkflowSelectionForResponse(
 	if value == nil {
 		return nil
 	}
-	output := *value
-	output.Bindings = maps.Clone(value.Bindings)
-	return &output
+	return value
 }
 
 func derivedCommandID(

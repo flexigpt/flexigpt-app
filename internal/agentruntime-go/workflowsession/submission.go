@@ -86,6 +86,7 @@ func (s SessionSubmission) Validate(sessionID basesession.SessionID) error {
 		}
 		if err := validateSubmissionPreparedInput(
 			sessionID,
+			s.ExecutionID,
 			s.Origin,
 			*s.PreparedInput,
 		); err != nil {
@@ -99,6 +100,7 @@ func (s SessionSubmission) Validate(sessionID basesession.SessionID) error {
 		if s.Origin.Foreground && s.PreparedInput != nil {
 			if err := validateSubmissionPreparedInput(
 				sessionID,
+				s.ExecutionID,
 				s.Origin,
 				*s.PreparedInput,
 			); err != nil {
@@ -140,6 +142,7 @@ func (s SessionSubmission) Validate(sessionID basesession.SessionID) error {
 
 func validateSubmissionPreparedInput(
 	sessionID basesession.SessionID,
+	executionID ExecutionID,
 	origin WorkflowExecutionOrigin,
 	input basesession.PreparedConversationInput,
 ) error {
@@ -153,21 +156,12 @@ func validateSubmissionPreparedInput(
 		input.Current.InputOwner.Category !=
 			basesession.TurnOwnerCategoryExternal ||
 		input.Current.InputOwner.ID !=
-			"workflow-execution:"+string(origin.InputMessageID) &&
-			input.Current.InputOwner.ID !=
-				"workflow-execution:"+string(origin.ExecutionID()) {
+			"workflow-execution:"+string(executionID) {
 		return errors.New(
 			"workflow submission input owner differs from execution",
 		)
 	}
 	return nil
-}
-
-// ExecutionID returns the execution identity encoded in the external-owner
-// form only where a submission origin retains one. The method exists to keep
-// owner validation local to submission persistence.
-func (o WorkflowExecutionOrigin) ExecutionID() ExecutionID {
-	return ""
 }
 
 func mutableSessionSubmission(
@@ -198,6 +192,24 @@ func activeForegroundSubmission(
 			continue
 		}
 		return submission
+	}
+	return nil
+}
+
+func validateSubmissionOriginSelection(
+	session *Session,
+	origin WorkflowExecutionOrigin,
+) error {
+	if session == nil || session.WorkflowSelection == nil {
+		return errors.New("session has no selected Workflow")
+	}
+	selection := session.WorkflowSelection
+	if selection.Generation != origin.BindingGeneration ||
+		selection.Workflow.RootID != origin.Workflow.RootID ||
+		selection.Workflow.ArtifactID != origin.Workflow.ArtifactID {
+		return errors.New(
+			"selected Workflow changed while submission was prepared; retry",
+		)
 	}
 	return nil
 }
@@ -245,6 +257,26 @@ func (r *Runtime) SubmitSessionWork(
 					Message:   "execution id already exists",
 				}, nil
 			}
+			if message := expectedBindingGenerationMessage(
+				session,
+				command.Meta,
+			); message != "" {
+				return &CommandReceipt{
+					CommandID: command.Meta.ID,
+					SessionID: session.ID,
+					Message:   message,
+				}, nil
+			}
+			if err := validateSubmissionOriginSelection(
+				session,
+				command.Origin,
+			); err != nil {
+				return &CommandReceipt{
+					CommandID: command.Meta.ID,
+					SessionID: session.ID,
+					Message:   err.Error(),
+				}, nil
+			}
 			if command.Origin.Foreground {
 				if activeForegroundExecution(session) != nil ||
 					activeForegroundSubmission(session) != nil {
@@ -266,9 +298,9 @@ func (r *Runtime) SubmitSessionWork(
 				StartCommandID: basesession.CommandID(
 					"workflow-submit-start:" + string(command.Meta.ID),
 				),
-				Origin:        jsonutil.CloneJSONInValue(command.Origin),
-				Program:       jsonutil.CloneJSONInValue(command.Program),
-				PreparedInput: jsonutil.CloneJSONInValue(command.PreparedInput),
+				Origin:        command.Origin,
+				Program:       command.Program,
+				PreparedInput: command.PreparedInput,
 				State:         SessionSubmissionStateStarting,
 				CreatedAt:     now,
 				UpdatedAt:     now,

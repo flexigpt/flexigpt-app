@@ -550,7 +550,7 @@ func baseTurnAdmissionFromSnapshot(
 		Scope:              turn.Scope,
 		Policy:             turn.Policy,
 		Defaults:           turn.Defaults,
-		CapturedInvocation: turn.CapturedInvocation,
+		CapturedInvocation: initial.CapturedInvocation,
 		History:            initial.History,
 		Current:            initial.Current,
 	}, nil

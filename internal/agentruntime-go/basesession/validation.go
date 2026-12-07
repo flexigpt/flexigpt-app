@@ -251,13 +251,9 @@ func (t Turn) Validate(sessionID SessionID) error {
 	if err := validateTurnAdmission(t.Owner, t.Scope, t.Policy); err != nil {
 		return err
 	}
-	if t.CapturedInvocation != nil {
-		if err := t.CapturedInvocation.Validate(); err != nil {
-			return err
-		}
-	}
 
-	// Invocation configuration is validated by its owning setup boundary.
+	// Model operations own their captured invocation facts. This lets a
+	// continuation replace configuration without retaining prior Tool choices.
 	return nil
 }
 

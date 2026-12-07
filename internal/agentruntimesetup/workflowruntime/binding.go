@@ -8,6 +8,7 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/contributionruntime"
+	"github.com/flexigpt/flexigpt-app/internal/cryptoutil"
 	workflowAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow"
 	workflowv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow/contract/v1"
 )
@@ -52,6 +53,8 @@ func (a *Admission) bindInvocationBinding(
 	document workflowv1.WorkflowDocument,
 	targetPlan workflowAPI.TargetPlan,
 	closure *workflowAdmissionClosure,
+	defaults *basesession.InvocationDefaults,
+	ownerModel **basesession.ArtifactPin,
 	bindings map[string]basesession.ArtifactSelection,
 	plans map[string]workflowAPI.BindingPlan,
 ) (workflowsessionRuntime.WorkflowTarget, error) {
@@ -76,50 +79,15 @@ func (a *Admission) bindInvocationBinding(
 		effective.Interface = binding.Interface
 	}
 
-	var pin basesession.ArtifactPin
-	if selected, overridden := bindings[source.Binding]; overridden {
-		if !binding.AllowOverride {
-			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
-				"workflow binding %q does not allow caller replacement",
-				source.Binding,
-			)
-		}
-		value, err := contributionruntime.PinArtifactSelection(
-			ctx,
-			a.artifacts,
-			selected,
-		)
-		if err != nil {
-			return workflowsessionRuntime.WorkflowTarget{}, err
-		}
-		pin = value
-	} else {
-		plan, found := plans[source.Binding]
-		if !found || plan.Default == nil {
-			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
-				"%w: workflow binding %q requires a caller selection",
-				ErrBindingUnavailable,
-				source.Binding,
-			)
-		}
-		if plan.Default.Target.Kind != source.Kind {
-			return workflowsessionRuntime.WorkflowTarget{}, errors.New(
-				"workflow binding default kind differs from target kind",
-			)
-		}
-		ref, found := workflowTargetArtifactRef(*plan.Default)
-		if !found {
-			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
-				"%w: workflow binding %q default has no source-backed Artifact",
-				ErrBindingUnavailable,
-				source.Binding,
-			)
-		}
-		value, err := a.pinClosureArtifact(ctx, closure, ref)
-		if err != nil {
-			return workflowsessionRuntime.WorkflowTarget{}, err
-		}
-		pin = value
+	pin, selection, defaultPlan, overridden, err := a.bindingSelection(
+		ctx,
+		source.Binding,
+		closure,
+		bindings,
+		plans,
+	)
+	if err != nil {
+		return workflowsessionRuntime.WorkflowTarget{}, err
 	}
 
 	switch effective.Kind {
@@ -151,11 +119,288 @@ func (a *Admission) bindInvocationBinding(
 			},
 		)
 
+	case workflowv1.TargetTool:
+		if binding.Default != nil && binding.Default.Server != nil {
+			if a.mcpTools == nil {
+				return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
+					"%w: MCP Tool binding %q has no MCP preparation service",
+					ErrBindingUnavailable,
+					source.Binding,
+				)
+			}
+			tool, prepareErr := a.mcpTools.PrepareDirectMCPTool(
+				ctx,
+				pin,
+				binding.Default.Ref,
+			)
+			if prepareErr != nil {
+				return workflowsessionRuntime.WorkflowTarget{}, prepareErr
+			}
+			return finalizeWorkflowTarget(
+				document,
+				effective,
+				workflowsessionRuntime.WorkflowTarget{
+					Kind:     workflowsessionRuntime.WorkflowTargetMCPTool,
+					Artifact: &pin,
+					Tool:     &tool,
+					Effect: workflowsessionRuntime.EffectContract{
+						Kind: workflowsessionRuntime.EffectKindNonIdempotent,
+					},
+					DeclarationPath: targetPlan.Path,
+				},
+			)
+		}
+
+		if a.tools == nil {
+			return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
+				"%w: direct Tool binding %q has no Tool preparation service",
+				ErrBindingUnavailable,
+				source.Binding,
+			)
+		}
+		providerManaged, inspectErr := a.tools.IsProviderManagedTool(ctx, pin)
+		if inspectErr != nil {
+			return workflowsessionRuntime.WorkflowTarget{}, inspectErr
+		}
+		if providerManaged {
+			if ownerModel == nil {
+				return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
+					"%w: provider-managed Tool binding %q has no Model owner",
+					ErrBindingUnavailable,
+					source.Binding,
+				)
+			}
+			if *ownerModel == nil {
+				value, ownerErr := a.workflowOwnerModel(ctx, defaults)
+				if ownerErr != nil {
+					return workflowsessionRuntime.WorkflowTarget{}, ownerErr
+				}
+				*ownerModel = value
+			}
+			if *ownerModel == nil {
+				return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
+					"%w: provider-managed Tool binding %q requires a Model owner",
+					ErrBindingUnavailable,
+					source.Binding,
+				)
+			}
+			return finalizeWorkflowTarget(
+				document,
+				effective,
+				workflowsessionRuntime.WorkflowTarget{
+					Kind: workflowsessionRuntime.WorkflowTargetProviderTool,
+					ProviderTool: &workflowsessionRuntime.ProviderManagedToolTarget{
+						OwnerModel: **ownerModel,
+						Artifact:   pin,
+					},
+					Effect: workflowsessionRuntime.EffectContract{
+						Kind: workflowsessionRuntime.EffectKindRead,
+					},
+					DeclarationPath: targetPlan.Path,
+				},
+			)
+		}
+
+		tool, prepareErr := a.tools.PrepareDirectTool(ctx, pin)
+		if prepareErr != nil {
+			return workflowsessionRuntime.WorkflowTarget{}, prepareErr
+		}
+		return finalizeWorkflowTarget(
+			document,
+			effective,
+			workflowsessionRuntime.WorkflowTarget{
+				Kind:     workflowsessionRuntime.WorkflowTargetTool,
+				Artifact: &pin,
+				Tool:     &tool,
+				Effect: workflowsessionRuntime.EffectContract{
+					Kind: workflowsessionRuntime.EffectKindNonIdempotent,
+				},
+				DeclarationPath: targetPlan.Path,
+			},
+		)
+
+	case workflowv1.TargetWorkflow:
+		nested, nestedErr := a.bindInvocationWorkflow(
+			ctx,
+			selection,
+			defaultPlan,
+			overridden,
+			closure,
+			defaults,
+			ownerModel,
+		)
+		if nestedErr != nil {
+			return workflowsessionRuntime.WorkflowTarget{}, nestedErr
+		}
+		return finalizeWorkflowTarget(
+			document,
+			effective,
+			workflowsessionRuntime.WorkflowTarget{
+				Kind:          workflowsessionRuntime.WorkflowTargetWorkflow,
+				NestedProgram: &nested.Program,
+				Effect: workflowsessionRuntime.EffectContract{
+					Kind: workflowsessionRuntime.EffectKindRead,
+				},
+				DeclarationPath: targetPlan.Path,
+			},
+		)
+
 	default:
 		return workflowsessionRuntime.WorkflowTarget{}, fmt.Errorf(
-			"%w: binding %q currently supports only model and agent targets",
+			"%w: binding %q has an unsupported target kind %q",
 			ErrBindingUnavailable,
 			source.Binding,
+			effective.Kind,
 		)
 	}
+}
+
+func (a *Admission) bindingSelection(
+	ctx context.Context,
+	name string,
+	closure *workflowAdmissionClosure,
+	selections map[string]basesession.ArtifactSelection,
+	plans map[string]workflowAPI.BindingPlan,
+) (
+	basesession.ArtifactPin,
+	basesession.ArtifactSelection,
+	*workflowAPI.TargetPlan,
+	bool,
+	error,
+) {
+	plan, found := plans[name]
+	if !found {
+		return basesession.ArtifactPin{},
+			basesession.ArtifactSelection{},
+			nil,
+			false,
+			fmt.Errorf("workflow binding %q has no planning facts", name)
+	}
+	if selected, overridden := selections[name]; overridden {
+		pin, err := contributionruntime.PinArtifactSelection(
+			ctx,
+			a.artifacts,
+			selected,
+		)
+		if err != nil {
+			return basesession.ArtifactPin{},
+				basesession.ArtifactSelection{},
+				nil,
+				false,
+				err
+		}
+		return pin, selected, plan.Default, true, nil
+	}
+	if plan.Default == nil {
+		return basesession.ArtifactPin{},
+			basesession.ArtifactSelection{},
+			nil,
+			false,
+			fmt.Errorf(
+				"%w: workflow binding %q requires a caller selection",
+				ErrBindingUnavailable,
+				name,
+			)
+	}
+	ref, found := workflowTargetArtifactRef(*plan.Default)
+	if !found {
+		return basesession.ArtifactPin{},
+			basesession.ArtifactSelection{},
+			nil,
+			false,
+			fmt.Errorf(
+				"%w: workflow binding %q default has no source-backed Artifact",
+				ErrBindingUnavailable,
+				name,
+			)
+	}
+	pin, err := a.pinClosureArtifact(ctx, closure, ref)
+	if err != nil {
+		return basesession.ArtifactPin{},
+			basesession.ArtifactSelection{},
+			nil,
+			false,
+			err
+	}
+	return pin,
+		workflowSelectionForAdmissionPlan(workflowAdmissionPlan{
+			artifact:         ref,
+			revision:         pin.Revision,
+			definitionDigest: cryptoutil.Digest(pin.Digest),
+		}),
+		plan.Default,
+		false,
+		nil
+}
+
+func (a *Admission) bindInvocationWorkflow(
+	ctx context.Context,
+	selection basesession.ArtifactSelection,
+	defaultPlan *workflowAPI.TargetPlan,
+	overridden bool,
+	closure *workflowAdmissionClosure,
+	defaults *basesession.InvocationDefaults,
+	ownerModel **basesession.ArtifactPin,
+) (workflowsessionRuntime.WorkflowAdmissionResult, error) {
+	var inheritedOwnerModel *basesession.ArtifactPin
+	if ownerModel != nil {
+		inheritedOwnerModel = *ownerModel
+	}
+
+	if !overridden && defaultPlan != nil {
+		ref, found := workflowTargetArtifactRef(*defaultPlan)
+		if !found {
+			return workflowsessionRuntime.WorkflowAdmissionResult{}, fmt.Errorf(
+				"%w: workflow binding default has no source-backed Workflow",
+				ErrBindingUnavailable,
+			)
+		}
+		planned, found := closure.workflow(ref)
+		if !found {
+			return workflowsessionRuntime.WorkflowAdmissionResult{}, fmt.Errorf(
+				"%w: Workflow binding default is absent from the static closure",
+				ErrBindingUnavailable,
+			)
+		}
+		return a.admitPlanned(
+			ctx,
+			planned,
+			workflowSelectionForAdmissionPlan(planned),
+			nil,
+			closure,
+			false,
+			defaults,
+			nil,
+			nil,
+			inheritedOwnerModel,
+		)
+	}
+
+	ref := contributionruntime.ArtifactRefForSelection(selection)
+	plan, err := a.workflows.ResolvePlan(ctx, ref)
+	if err != nil {
+		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
+	}
+	if !plan.CompositionComplete {
+		return workflowsessionRuntime.WorkflowAdmissionResult{}, fmt.Errorf(
+			"%w: unresolved required workflow capability",
+			ErrBindingUnavailable,
+		)
+	}
+	selectedClosure, root, err := workflowAdmissionClosureFromPlan(plan)
+	if err != nil {
+		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
+	}
+	return a.admitPlanned(
+		ctx,
+		root,
+		selection,
+		nil,
+		selectedClosure,
+		false,
+		defaults,
+		nil,
+		nil,
+		inheritedOwnerModel,
+	)
 }

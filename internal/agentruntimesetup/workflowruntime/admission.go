@@ -722,6 +722,8 @@ func (a *Admission) bindTarget(
 			document,
 			targetPlan,
 			closure,
+			defaults,
+			ownerModel,
 			bindings,
 			bindingPlans,
 		)

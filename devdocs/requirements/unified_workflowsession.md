@@ -309,6 +309,8 @@ WorkflowSession:
 - Admits a new Execution for the replacement submission.
 - Uses the current selected Workflow unless the request explicitly selects another one.
 - Links the new submission to its replaced conversation position.
+- Records the replaced Workflow Execution identity when the replaced message
+  originated from a Workflow Execution.
 - Preserves earlier Execution history.
 
 Editing conversation history does not undo external effects or rerun previous graph operations.
@@ -410,6 +412,11 @@ Explicit continuation configuration applies to the next operation at the valid B
 
 Contribution preparation preserves source identity, ordering, inclusion decisions, and diagnostics. Flattening Agent or Workspace contributions must not remove the provenance required by the current resolution UI.
 
+Captured Workflow invocation facts are operation-scoped. A continuation with
+explicit configuration starts from that configuration and does not retain the
+previous operation's captured Tool choices. A continuation without explicit
+configuration can reuse the immutable capture of its preceding operation.
+
 ## 5. Complex Workflow functionality support
 
 ### 5.1. Shared interaction boundary
@@ -464,6 +471,12 @@ Planning resolves supplied binding selections and defaults before producing the 
 The Base Workflow exposes a primary Agent binding with the Base Agent as its default.
 
 This capability does not permit a graph expression to introduce an unplanned Artifact target during execution.
+
+Callable bindings support Agent, Model, direct Tool, MCP Tool, and nested
+Workflow targets. For an MCP Tool binding, the declaration default retains
+the MCP Tool name and a caller replacement selects the MCP Server Artifact.
+Provider-managed Tools remain Model interaction facts and are admitted through
+their owning Base Turn.
 
 ### 5.4. Target and Model precedence
 
@@ -732,7 +745,7 @@ Application and executable verification remain separate completion states.
 - [x] Define the common application submission, receipt, result, target, and version contracts.
 - [ ] Add typed callable binding declarations and binding-aware Workflow planning.
 - [x] Add Model and Agent callable binding declarations, default bindings, caller replacement selection, and binding-aware planning.
-- [ ] Extend callable binding replacement to direct Tool, MCP Tool, and nested Workflow targets.
+- [x] Extend callable binding replacement to direct Tool, MCP Tool, provider-managed Tool, and nested Workflow targets.
 - [x] Define Base foreground participation, conversation-input admission, exact history boundaries, and semantic publication contracts.
 - [x] Define durable selected Workflow, binding generation, foreground Execution ownership, and Execution-origin state.
 - [ ] Define durable initialization and closing barriers.
@@ -744,8 +757,9 @@ Application and executable verification remain separate completion states.
 - [x] Retain an explicit Session or invocation Model for Agent contribution preparation.
 - [x] Keep a fixed Model target authoritative through explicit contribution preparation.
 - [x] Add shared Base messages to Workflow message capture, including identity, App context, metadata, Tool results, and provider protocol facts.
-- [ ] Preserve complete contribution-resolution diagnostics and source provenance through invocation lowering.
-- [ ] Refresh captured contribution facts correctly when continuation configuration changes.
+- [x] Preserve captured contribution ordering and owner provenance through invocation lowering.
+- [ ] Add a source-preparation diagnostic contract where setup can emit diagnostics before invocation lowering.
+- [x] Refresh captured contribution facts correctly when continuation configuration changes.
 - [x] Add idempotent semantic conversation publication with source references and an exact conversation boundary.
 - [x] Add prepared conversation replacement and authoritative Tool-result carry-forward.
 - [x] Increment conversation epoch on history replacement to invalidate stale publication.
@@ -768,9 +782,10 @@ Application and executable verification remain separate completion states.
 - [x] Expose graph controls with explicit entity and wait ownership through the application service.
 - [x] Add explicit manual graph WorkItem retry for eligible Tool and Base Turn work.
 - [x] Compose Base and Workflow snapshots through the application service.
+- [x] Remove redundant request-owned cloning from unified selection and submission admission paths.
 - [ ] Compose unified event envelopes, paginated listing, search, and complete semantic export through the application service.
 - [x] Route edit-and-resend through unified submission, prepared conversation replacement, and Workflow Execution origin capture.
-- [ ] Preserve historical Execution provenance as a first-class replacement relation.
+- [x] Preserve historical Workflow Execution provenance as a first-class replacement relation.
 - [ ] Coordinate closing barriers, triggers, cancellation, bounded cleanup, canonical deletion, and recovery.
 - [ ] Add durable graph publication obligations and recoverable publication delivery.
 - [x] Carry Base Turn limits through invocation templates, capture, graph admission, dispatch, and retry reconstruction.
