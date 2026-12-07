@@ -14,11 +14,14 @@ import (
 // normal conversation, attachment source references, or normal turn state.
 // Its revision, event sequence, and command ledger are Workflow-scoped.
 type State struct {
+	WorkflowInitialized    bool                         `json:"workflowInitialized"`
 	WorkflowRevision       basesession.Revision         `json:"revision"`
 	WorkflowSelection      *WorkflowSelection           `json:"workflowSelection,omitempty"`
+	Closing                *SessionClosing              `json:"closing,omitempty"`
 	ForegroundExecutionID  ExecutionID                  `json:"foregroundExecutionID,omitempty"`
 	ForegroundSubmissionID basesession.CommandID        `json:"foregroundSubmissionID,omitempty"`
 	Submissions            []SessionSubmission          `json:"submissions,omitempty"`
+	Publications           []ConversationPublication    `json:"publications,omitempty"`
 	WorkflowUpdatedAt      time.Time                    `json:"updatedAt,omitzero"`
 	Activities             []Activity                   `json:"activities,omitempty"`
 	Executions             []Execution                  `json:"executions,omitempty"`
@@ -37,11 +40,14 @@ func CloneState(value State) State {
 // normal-session document. Persistence owns the following snapshot boundary.
 func StateFromSession(value Session) State {
 	return State{
+		WorkflowInitialized:    value.WorkflowInitialized,
 		WorkflowRevision:       value.WorkflowRevision,
 		WorkflowSelection:      cloneWorkflowSelection(value.WorkflowSelection),
+		Closing:                value.Closing,
 		ForegroundExecutionID:  value.ForegroundExecutionID,
 		ForegroundSubmissionID: value.ForegroundSubmissionID,
 		Submissions:            cloneSessionSubmissions(value.Submissions),
+		Publications:           value.Publications,
 		WorkflowUpdatedAt:      value.WorkflowUpdatedAt,
 		Activities:             value.Timeline,
 		Executions:             value.Executions,
@@ -64,11 +70,14 @@ func SessionFromBase(
 
 	return Session{
 		Session:                base,
+		WorkflowInitialized:    workflow.WorkflowInitialized,
 		WorkflowRevision:       workflow.WorkflowRevision,
 		WorkflowSelection:      cloneWorkflowSelection(workflow.WorkflowSelection),
+		Closing:                workflow.Closing,
 		ForegroundExecutionID:  workflow.ForegroundExecutionID,
 		ForegroundSubmissionID: workflow.ForegroundSubmissionID,
 		Submissions:            cloneSessionSubmissions(workflow.Submissions),
+		Publications:           workflow.Publications,
 		WorkflowUpdatedAt:      workflow.WorkflowUpdatedAt,
 		Timeline:               workflow.Activities,
 		Executions:             workflow.Executions,

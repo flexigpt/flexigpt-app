@@ -42,6 +42,7 @@ type PreparedConversationInput struct {
 	SessionID                 SessionID            `json:"sessionID"`
 	Owner                     TurnOwner            `json:"owner"`
 	Boundary                  ConversationBoundary `json:"boundary"`
+	ResultBoundary            ConversationBoundary `json:"resultBoundary"`
 	Current                   ConversationMessage  `json:"current"`
 	Defaults                  SessionConfiguration `json:"defaults"`
 	PersistConfiguration      bool                 `json:"persistConfiguration"`
@@ -113,6 +114,22 @@ func requireConversationBoundary(
 		)
 	}
 	return nil
+}
+
+// preparedConversationInputResultBoundary is the exact shared-conversation
+// boundary after BaseSession admits a prepared user message. WorkflowSession
+// uses this transferred fact for later foreground Base Turn admission.
+func preparedConversationInputResultBoundary(
+	input PreparedConversationInput,
+) ConversationBoundary {
+	result := input.Boundary
+	result.Revision++
+	if input.ReplaceMessageID != "" {
+		result.Revision++
+		result.Epoch++
+	}
+	result.MessageID = input.Current.ID
+	return result
 }
 
 func (r *Runtime) PrepareConversationInput(
@@ -216,7 +233,7 @@ func (r *Runtime) PrepareConversationInput(
 		return PreparedConversationInput{}, err
 	}
 
-	return PreparedConversationInput{
+	output := PreparedConversationInput{
 		SessionID:                 request.SessionID,
 		Owner:                     owner,
 		Boundary:                  boundary,
@@ -225,7 +242,9 @@ func (r *Runtime) PrepareConversationInput(
 		PersistConfiguration:      prepared.PersistConfiguration,
 		ReplaceMessageID:          request.ReplaceMessageID,
 		CarryForwardToolResultIDs: request.CarryForwardToolResultIDs,
-	}, nil
+	}
+	output.ResultBoundary = preparedConversationInputResultBoundary(output)
+	return output, nil
 }
 
 func (r *Runtime) AdmitConversationInput(
@@ -243,6 +262,12 @@ func (r *Runtime) AdmitConversationInput(
 			if prepared.SessionID != command.SessionID {
 				return CommandReceipt{}, errors.New(
 					"prepared input belongs to another session",
+				)
+			}
+			if prepared.ResultBoundary !=
+				preparedConversationInputResultBoundary(prepared) {
+				return CommandReceipt{}, errors.New(
+					"prepared conversation result boundary is invalid",
 				)
 			}
 			if err := requireConversationBoundary(session, prepared.Boundary); err != nil {

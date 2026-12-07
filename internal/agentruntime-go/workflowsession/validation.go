@@ -112,8 +112,16 @@ func (s Session) Validate() error {
 	if s.WorkflowRevision != 0 && s.WorkflowUpdatedAt.IsZero() {
 		return errors.New("workflow update timestamp is required")
 	}
+	if s.WorkflowInitialized && s.WorkflowSelection == nil {
+		return errors.New("initialized session has no selected Workflow")
+	}
 	if s.WorkflowSelection != nil {
 		if err := s.WorkflowSelection.Validate(); err != nil {
+			return err
+		}
+	}
+	if s.Closing != nil {
+		if err := s.Closing.Validate(); err != nil {
 			return err
 		}
 	}
@@ -163,6 +171,17 @@ func (s Session) Validate() error {
 			)
 		}
 		activeSubmission = submission.CommandID
+	}
+
+	publications := make(map[basesession.CommandID]struct{}, len(s.Publications))
+	for index, publication := range s.Publications {
+		if err := publication.Validate(); err != nil {
+			return fmt.Errorf("publication %d: %w", index, err)
+		}
+		if _, duplicate := publications[publication.CommandID]; duplicate {
+			return errors.New("workflow publication command is duplicated")
+		}
+		publications[publication.CommandID] = struct{}{}
 	}
 
 	activeForeground := ExecutionID("")
@@ -1135,11 +1154,17 @@ func (a BaseTurnAdmission) Validate() error {
 	if a.Conversation != nil {
 		if !a.Foreground || a.Scope.Isolated ||
 			a.Conversation.MessageID == "" ||
+			a.CurrentMessageID == "" ||
 			len(a.History) != 0 ||
 			a.Current.ID != "" {
 			return errors.New("foreground Base input reference is invalid")
 		}
 	} else {
+		if a.CurrentMessageID != "" || a.ReuseConversationInput {
+			return errors.New(
+				"explicit Base input cannot reuse a conversation message",
+			)
+		}
 		if err := basesession.ValidateID(
 			"base turn current message ID",
 			string(a.Current.ID),

@@ -50,14 +50,15 @@ func (failure *OperationPreparationFailureError) Unwrap() error {
 }
 
 type initialModelOperation struct {
-	TurnID             TurnID
-	OperationID        ModelOperationID
-	Defaults           SessionConfiguration
-	History            []ConversationMessage
-	ExplicitHistory    bool
-	Current            ConversationMessage
-	CapturedInvocation *CapturedInvocation
-	Prepared           OperationPreparation
+	TurnID                  TurnID
+	OperationID             ModelOperationID
+	Defaults                SessionConfiguration
+	History                 []ConversationMessage
+	ExplicitHistory         bool
+	Current                 ConversationMessage
+	CapturedInvocation      *CapturedInvocation
+	Prepared                OperationPreparation
+	ReusesConversationInput bool
 }
 
 func (r *Runtime) prepareInitialModelOperation(

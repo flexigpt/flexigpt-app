@@ -93,6 +93,7 @@ type PreparedContributionPlan struct {
 	MCP                      []PreparedMCPContribution   `json:"mcp,omitempty"`
 	WorkspaceInstructions    []Instruction               `json:"workspaceInstructions,omitempty"`
 	WorkspaceContext         []string                    `json:"workspaceContext,omitempty"`
+	Diagnostics              []ResolutionDiagnostic      `json:"diagnostics,omitempty"`
 	ContributionOrder        []PreparedContributionOrder `json:"contributionOrder,omitempty"`
 }
 
@@ -353,6 +354,7 @@ func ApplyPreparedContributionPlan(
 
 	captured := &CapturedInvocation{
 		ContributionOrder: prepared.ContributionOrder,
+		SourceDiagnostics: prepared.Diagnostics,
 	}
 	contextValues := make([]string, 0, len(prepared.WorkspaceContext))
 
@@ -529,7 +531,8 @@ func ApplyPreparedContributionPlan(
 	appendWorkspace()
 
 	if len(captured.ToolChoices) == 0 &&
-		len(captured.ContributionOrder) == 0 {
+		len(captured.ContributionOrder) == 0 &&
+		len(captured.SourceDiagnostics) == 0 {
 		captured = nil
 	}
 	return defaults, captured, contextValues, nil

@@ -133,9 +133,13 @@ func (r *Runtime) StartExternalTurn(
 		if err := requireConversationBoundary(sessionValue, *command.Conversation); err != nil {
 			return rejectInput(err)
 		}
+		currentMessageID := command.Conversation.MessageID
+		if command.CurrentMessageID != "" {
+			currentMessageID = command.CurrentMessageID
+		}
 		current, found := conversationMessageByID(
 			sessionValue.Conversation.Messages,
-			command.Conversation.MessageID,
+			currentMessageID,
 		)
 		if !found || current.Role != MessageRoleUser {
 			return rejectInput(errors.New(
@@ -144,7 +148,8 @@ func (r *Runtime) StartExternalTurn(
 		}
 		if current.InputOwner == nil ||
 			normalizedTurnOwner(*current.InputOwner) != owner ||
-			current.ModelOperationID != "" {
+			(current.ModelOperationID != "" &&
+				!command.ReuseConversationInput) {
 			return rejectInput(errors.New(
 				"foreground input is already consumed or belongs to another owner",
 			))
@@ -155,6 +160,10 @@ func (r *Runtime) StartExternalTurn(
 			current.ID,
 			command.Defaults.History,
 		)
+	} else if command.ReuseConversationInput {
+		return rejectInput(errors.New(
+			"reused conversation input requires a foreground conversation boundary",
+		))
 	} else {
 		if input.Current.Role != MessageRoleUser ||
 			!conversationMessageHasInput(input.Current) {
@@ -210,6 +219,9 @@ func (r *Runtime) StartExternalTurn(
 		command.CapturedInvocation,
 		input,
 	)
+	if preparationErr == nil {
+		initial.ReusesConversationInput = command.ReuseConversationInput
+	}
 
 	r.mu.Lock()
 	if r.closed {
@@ -368,12 +380,20 @@ func (r *Runtime) startExternalTurnLocked(
 		)
 		if index >= 0 {
 			current := &sessionValue.Conversation.Messages[index]
-			if current.ModelOperationID != "" {
+			if current.ModelOperationID != "" &&
+				!initial.ReusesConversationInput {
 				return CommandReceipt{}, errors.New("foreground input is already consumed")
 			}
-			*current = initial.Current
-			sessionValue.Conversation.Revision++
+			if !initial.ReusesConversationInput {
+				*current = initial.Current
+				sessionValue.Conversation.Revision++
+			}
 		} else {
+			if initial.ReusesConversationInput {
+				return CommandReceipt{}, errors.New(
+					"reused foreground input is unavailable from the conversation",
+				)
+			}
 			appendTurnConversationMessage(sessionValue, nil, initial.Current)
 		}
 	}
@@ -418,6 +438,7 @@ func (r *Runtime) startExternalTurnLocked(
 		initial.CapturedInvocation,
 		&initial.Prepared,
 		false,
+		initial.ReusesConversationInput,
 		effects,
 	)
 	if err != nil {

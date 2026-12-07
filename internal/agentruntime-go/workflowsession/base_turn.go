@@ -45,6 +45,14 @@ type BaseTurnService interface {
 		ctx context.Context,
 		command basesession.AdmitConversationInputCommand,
 	) (*basesession.CommandReceipt, error)
+	PublishConversation(
+		ctx context.Context,
+		command basesession.PublishConversationCommand,
+	) (*basesession.CommandReceipt, error)
+	DeleteSession(
+		ctx context.Context,
+		command basesession.DeleteSessionCommand,
+	) (*basesession.CommandReceipt, error)
 	GetSession(
 		ctx context.Context,
 		id basesession.SessionID,
@@ -524,6 +532,7 @@ func baseTurnRetrySource(
 
 func baseTurnAdmissionFromSnapshot(
 	snapshot basesession.TurnSnapshot,
+	base basesession.Session,
 ) (BaseTurnAdmission, error) {
 	turn := snapshot.Turn
 	if turn.Owner.Category != basesession.TurnOwnerCategoryExternal {
@@ -542,6 +551,21 @@ func baseTurnAdmissionFromSnapshot(
 		return BaseTurnAdmission{}, errors.New(
 			"retry source Base Turn has no initial current message",
 		)
+	}
+	if !turn.Scope.Isolated {
+		boundary := basesession.ConversationBoundaryForSession(base)
+		return BaseTurnAdmission{
+			Foreground:             true,
+			Conversation:           &boundary,
+			CurrentMessageID:       initial.Current.ID,
+			ReuseConversationInput: true,
+			Limits:                 &turn.Limits,
+			Owner:                  turn.Owner,
+			Scope:                  turn.Scope,
+			Policy:                 turn.Policy,
+			Defaults:               turn.Defaults,
+			CapturedInvocation:     initial.CapturedInvocation,
+		}, nil
 	}
 	return BaseTurnAdmission{
 		Foreground:         !turn.Scope.Isolated,
@@ -572,6 +596,7 @@ func (r *Runtime) prepareBaseTurnRetryAdmission(
 	}
 
 	snapshot, snapshotErr := service.GetTurnSnapshot(ctx, sourceTurnID)
+	var base basesession.Session
 	var admission BaseTurnAdmission
 	if snapshotErr == nil {
 		if snapshot.SessionID != sessionID ||
@@ -580,7 +605,13 @@ func (r *Runtime) prepareBaseTurnRetryAdmission(
 				"retry source Base Turn differs from the Workflow node owner",
 			)
 		} else {
-			admission, snapshotErr = baseTurnAdmissionFromSnapshot(snapshot)
+			base, snapshotErr = service.GetSession(ctx, sessionID)
+			if snapshotErr == nil {
+				admission, snapshotErr = baseTurnAdmissionFromSnapshot(
+					snapshot,
+					base,
+				)
+			}
 		}
 	}
 
@@ -1131,14 +1162,16 @@ func (r *Runtime) dispatchBaseTurn(
 	admissionCtx, cancel := r.workContext(attempt.Deadline)
 	r.cancels[item.ID] = cancel
 	request := basesession.StartExternalTurnCommand{
-		Conversation:   admission.Conversation,
-		CurrentContext: admission.CurrentContext,
-		Meta:           basesession.CommandMeta{ID: reference.CommandID},
-		SessionID:      session.ID,
-		TurnID:         reference.TurnID,
-		Owner:          admission.Owner,
-		Scope:          admission.Scope,
-		Policy:         admission.Policy,
+		Conversation:           admission.Conversation,
+		CurrentMessageID:       admission.CurrentMessageID,
+		ReuseConversationInput: admission.ReuseConversationInput,
+		CurrentContext:         admission.CurrentContext,
+		Meta:                   basesession.CommandMeta{ID: reference.CommandID},
+		SessionID:              session.ID,
+		TurnID:                 reference.TurnID,
+		Owner:                  admission.Owner,
+		Scope:                  admission.Scope,
+		Policy:                 admission.Policy,
 		Input: basesession.ExternalTurnInput{
 			History: admission.History,
 			Current: admission.Current,

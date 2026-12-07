@@ -194,6 +194,14 @@ func (c *coordinator) PrepareModelOperation(
 		mcpRequired:           make(map[string]bool),
 	}
 
+	if request.CapturedInvocation != nil {
+		plan.summary.ContributionOrder = request.CapturedInvocation.ContributionOrder
+		plan.summary.Diagnostics = append(
+			plan.summary.Diagnostics,
+			request.CapturedInvocation.SourceDiagnostics...,
+		)
+	}
+
 	if err := c.resolveAgent(ctx, request.Defaults.Agent, &plan); err != nil {
 		return basesession.OperationPreparation{}, err
 	}
@@ -437,12 +445,6 @@ func (c *coordinator) PrepareModelOperation(
 		toolChoices:    toolChoices,
 		bindings:       bindings,
 		skills:         skills,
-	}
-	if request.CapturedInvocation != nil {
-		// Workflow setup has already selected and ordered these source
-		// contributions. Keep that provenance with the Base operation rather
-		// than reconstructing another ordering from current source state.
-		plan.summary.ContributionOrder = request.CapturedInvocation.ContributionOrder
 	}
 
 	fingerprint, err := preparedOperationFingerprint(

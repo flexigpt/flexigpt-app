@@ -593,8 +593,12 @@ func (i *WorkflowInterpreter) invokeWorkflowLLMTarget(
 		CapturedInvocation: invocation.CapturedInvocation,
 	}
 	if len(invocation.Messages) != 0 {
+		admission.CurrentMessageID = invocation.Messages[len(invocation.Messages)-1].ID
 		admission.History = invocation.Messages[:len(invocation.Messages)-1]
 		admission.Current = invocation.Messages[len(invocation.Messages)-1]
+	}
+	if captured.Conversation != nil {
+		admission.CurrentMessageID = captured.Conversation.MessageID
 	}
 	for _, value := range admission.CurrentContext {
 		if strings.TrimSpace(value) == "" {

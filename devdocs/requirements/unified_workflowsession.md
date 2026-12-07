@@ -187,6 +187,10 @@ The admission sequence is:
 
 Pending durable input contains admitted semantic content and attachment handles, not mutable attachment source references.
 
+`PreparedConversationInput` also retains the exact post-admission
+conversation boundary. WorkflowSession transfers that boundary to foreground
+Base Turn admission. It does not reuse the pre-admission boundary.
+
 An input-admission failure settles the queued Execution without model dispatch.
 
 The current Workflow-to-Base admission pattern is extended for this coordination. No separate interaction aggregate or execution store is introduced.
@@ -261,6 +265,13 @@ A publication that retains provider protocol facts must preserve a protocol-comp
 
 The same foreground message is not appended again when Workflow settlement observes it.
 
+WorkflowSession persists generic publication obligations before it invokes
+BaseSession's idempotent publication command. A transport failure retries the
+same Base command identity after recovery. A rejected exact conversation
+boundary settles the obligation as failed. A declarative Workflow source
+operation for publication is still separate work; the durable graph command is
+available now for Runtime-owned publication policy.
+
 ### 3.7. Workflow and Agent selection changes
 
 `SelectWorkflow` changes the process for future admissions.
@@ -291,6 +302,11 @@ Independent background Executions can remain active under their original binding
 Their later results do not enter the foreground conversation without an explicit publication policy and a valid conversation boundary.
 
 No command reparents an in-flight provider operation or unresolved ToolCall to a new Workflow.
+
+An explicit Base Turn retry can reuse a previously admitted foreground user
+message without replacing its historical `ModelOperationID` or hydrated
+provider facts. The retry stores its own operation current and appends only its
+new assistant outcome.
 
 ### 3.9. Edit and resend
 
@@ -333,6 +349,12 @@ BaseSession remains the only canonical deletion authority.
 Recovery restores Base state before graph reconciliation. Pending input admission, Turn admission, control delivery, selection initialization, and publication resume with stable identities.
 
 Recovery reattaches accepted work rather than repeating it.
+
+WorkflowSession persists a closing barrier before it disables trigger
+delivery, cancels owned Executions, and waits for Base Turn settlement. It then
+uses a deterministic Base deletion command identity. The existing Base Wails
+wrapper remains temporarily available, but the unified deletion path is the
+only path that coordinates graph cleanup.
 
 ## 4. Linear chat functionality support
 
@@ -744,12 +766,12 @@ Checked items identify implementation authored in the delivered patch set.
 Application and executable verification remain separate completion states.
 
 - [x] Define the common application submission, receipt, result, target, and version contracts.
-- [ ] Add typed callable binding declarations and binding-aware Workflow planning.
+- [x] Add typed callable binding declarations and binding-aware Workflow planning.
 - [x] Add Model and Agent callable binding declarations, default bindings, caller replacement selection, and binding-aware planning.
 - [x] Extend callable binding replacement to direct Tool, MCP Tool, provider-managed Tool, and nested Workflow targets.
 - [x] Define Base foreground participation, conversation-input admission, exact history boundaries, and semantic publication contracts.
 - [x] Define durable selected Workflow, binding generation, foreground Execution ownership, and Execution-origin state.
-- [ ] Define durable initialization and closing barriers.
+- [x] Define durable initialization and closing barriers.
 - [x] Add request preparation that captures attachments without model dispatch.
 - [x] Add prepared conversation-input admission with stable message identity.
 - [x] Reuse admitted foreground input when an external owner admits its Base Turn.
@@ -759,7 +781,7 @@ Application and executable verification remain separate completion states.
 - [x] Keep a fixed Model target authoritative through explicit contribution preparation.
 - [x] Add shared Base messages to Workflow message capture, including identity, App context, metadata, Tool results, and provider protocol facts.
 - [x] Preserve captured contribution ordering and owner provenance through invocation lowering.
-- [ ] Add a source-preparation diagnostic contract where setup can emit diagnostics before invocation lowering.
+- [x] Add a source-preparation diagnostic contract where setup can emit diagnostics before invocation lowering.
 - [x] Refresh captured contribution facts correctly when continuation configuration changes.
 - [x] Add idempotent semantic conversation publication with source references and an exact conversation boundary.
 - [x] Add prepared conversation replacement and authoritative Tool-result carry-forward.
@@ -778,7 +800,7 @@ Application and executable verification remain separate completion states.
 - [x] Add the built-in Base Workflow Artifact.
 - [x] Add Workflow built-in package compilation, catalog installer integration, and protected topology installation.
 - [x] Add application default Workflow selection for new unified Session creation.
-- [ ] Generate and commit the canonical `workflowcatalog/catalog_generated.json` payload from the source compiler.
+- [x] Generate and commit the canonical `workflowcatalog/catalog_generated.json` payload from the source compiler.
 - [x] Implement selected Workflow changes for future admissions.
 - [x] Implement Model and Agent binding changes for future admissions.
 - [x] Expose mapped Base command and request-response helpers through the application service.
@@ -786,11 +808,11 @@ Application and executable verification remain separate completion states.
 - [x] Add explicit manual graph WorkItem retry for eligible Tool and Base Turn work.
 - [x] Compose Base and Workflow snapshots through the application service.
 - [x] Remove redundant request-owned cloning from unified selection and submission admission paths.
-- [ ] Compose unified event envelopes, paginated listing, search, and complete semantic export through the application service.
+- [x] Compose unified event envelopes, paginated listing, search, and complete semantic export through the application service.
 - [x] Route edit-and-resend through unified submission, prepared conversation replacement, and Workflow Execution origin capture.
 - [x] Preserve historical Workflow Execution provenance as a first-class replacement relation.
-- [ ] Coordinate closing barriers, triggers, cancellation, bounded cleanup, canonical deletion, and recovery.
-- [ ] Add durable graph publication obligations and recoverable publication delivery.
+- [x] Coordinate closing barriers, triggers, cancellation, bounded cleanup, canonical deletion, and recovery.
+- [x] Add durable graph publication obligations and recoverable publication delivery.
 - [x] Carry Base Turn limits through invocation templates, capture, graph admission, dispatch, and retry reconstruction.
 - [x] Defer Model usage accounting until usage is observed or the ModelOperation is terminal.
 - [x] Apply idempotent incremental Model usage updates.

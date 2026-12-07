@@ -8,7 +8,9 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/contributionruntime"
+	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	"github.com/flexigpt/flexigpt-app/internal/cryptoutil"
+	"github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/core/declaration"
 	workflowAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow"
 	workflowv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow/contract/v1"
 )
@@ -82,6 +84,7 @@ func (a *Admission) bindInvocationBinding(
 	pin, selection, defaultPlan, overridden, err := a.bindingSelection(
 		ctx,
 		source.Binding,
+		binding,
 		closure,
 		bindings,
 		plans,
@@ -258,6 +261,7 @@ func (a *Admission) bindInvocationBinding(
 func (a *Admission) bindingSelection(
 	ctx context.Context,
 	name string,
+	binding workflowv1.CallableBinding,
 	closure *workflowAdmissionClosure,
 	selections map[string]basesession.ArtifactSelection,
 	plans map[string]workflowAPI.BindingPlan,
@@ -277,10 +281,10 @@ func (a *Admission) bindingSelection(
 			fmt.Errorf("workflow binding %q has no planning facts", name)
 	}
 	if selected, overridden := selections[name]; overridden {
-		pin, err := contributionruntime.PinArtifactSelection(
+		pin, err := a.pinBindingSelection(
 			ctx,
-			a.artifacts,
 			selected,
+			binding,
 		)
 		if err != nil {
 			return basesession.ArtifactPin{},
@@ -331,6 +335,64 @@ func (a *Admission) bindingSelection(
 		plan.Default,
 		false,
 		nil
+}
+
+func (a *Admission) pinBindingSelection(
+	ctx context.Context,
+	selection basesession.ArtifactSelection,
+	binding workflowv1.CallableBinding,
+) (basesession.ArtifactPin, error) {
+	ref := contributionruntime.ArtifactRefForSelection(selection)
+	artifactValue, err := contributionruntime.ReadArtifact(
+		ctx,
+		a.artifacts,
+		ref,
+	)
+	if err != nil {
+		return basesession.ArtifactPin{}, err
+	}
+
+	expectedKind, err := bindingArtifactKind(binding)
+	if err != nil {
+		return basesession.ArtifactPin{}, err
+	}
+	if artifactValue.Kind != expectedKind {
+		return basesession.ArtifactPin{}, fmt.Errorf(
+			"workflow binding %q requires artifact kind %q, got %q",
+			binding.Kind,
+			expectedKind,
+			artifactValue.Kind,
+		)
+	}
+
+	pin, err := contributionruntime.PinAvailableArtifact(artifactValue)
+	if err != nil {
+		return basesession.ArtifactPin{}, err
+	}
+	if err := basesession.CheckArtifactSelectionPin(selection, pin); err != nil {
+		return basesession.ArtifactPin{}, err
+	}
+	return pin, nil
+}
+
+func bindingArtifactKind(
+	binding workflowv1.CallableBinding,
+) (artifactModel.ArtifactKind, error) {
+	if binding.Kind == workflowv1.TargetTool &&
+		binding.Default != nil &&
+		binding.Default.Server != nil {
+		return artifactModel.ArtifactKind(declaration.TypeMCP), nil
+	}
+	switch binding.Kind {
+	case workflowv1.TargetAgent, workflowv1.TargetTool,
+		workflowv1.TargetModel, workflowv1.TargetWorkflow:
+		return artifactModel.ArtifactKind(binding.Kind), nil
+	default:
+		return "", fmt.Errorf(
+			"workflow binding has unsupported target kind %q",
+			binding.Kind,
+		)
+	}
 }
 
 func (a *Admission) bindInvocationWorkflow(

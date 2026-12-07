@@ -2281,6 +2281,7 @@ func (r *Runtime) startTurnLocked(
 		initial.CapturedInvocation,
 		&initial.Prepared,
 		false,
+		false,
 		effects,
 	)
 	if err != nil {
@@ -2314,6 +2315,7 @@ func (r *Runtime) startModelOperationLocked(
 	capturedInvocation *CapturedInvocation,
 	prepared *OperationPreparation,
 	automatic bool,
+	reusesConversationInput bool,
 	effects *runtimeEffects,
 ) (runtimeWork, error) {
 	if turn.Limits.MaxModelOperations > 0 &&
@@ -2350,15 +2352,17 @@ func (r *Runtime) startModelOperationLocked(
 	}
 
 	current.ModelOperationID = operationID
-	if !setTurnConversationOperation(
-		sessionValue,
-		turn,
-		currentMessageID,
-		operationID,
-	) {
-		return runtimeWork{}, errors.New(
-			"model operation current message was not found",
-		)
+	if !reusesConversationInput {
+		if !setTurnConversationOperation(
+			sessionValue,
+			turn,
+			currentMessageID,
+			operationID,
+		) {
+			return runtimeWork{}, errors.New(
+				"model operation current message was not found",
+			)
+		}
 	}
 
 	operation := ModelOperation{
@@ -2369,8 +2373,9 @@ func (r *Runtime) startModelOperationLocked(
 		History:   cloneConversationMessages(history),
 		Current:   cloneConversationMessage(current),
 
-		CapturedInvocation:   capturedInvocation,
-		ContinuationRevision: turn.Continuation.ConsumedRevision,
+		CapturedInvocation:      capturedInvocation,
+		ContinuationRevision:    turn.Continuation.ConsumedRevision,
+		ReusesConversationInput: reusesConversationInput,
 		Preparation: OperationPreparation{
 			State: PreparationStatePending,
 		},
@@ -2522,6 +2527,7 @@ func (r *Runtime) beginContinuationModelLocked(
 		capturedInvocation,
 		nil,
 		automatic,
+		false,
 		effects,
 	)
 	if err != nil {

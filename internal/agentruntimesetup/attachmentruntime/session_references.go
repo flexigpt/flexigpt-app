@@ -34,7 +34,6 @@ func (m *ReferenceMaterializer) PrepareAttachments(
 		return nil, nil
 	}
 
-	output := make([]attachmentRuntime.AttachmentReference, 0, len(references))
 	for index := range references {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -59,11 +58,10 @@ func (m *ReferenceMaterializer) PrepareAttachments(
 		if err != nil {
 			return nil, fmt.Errorf("capture attachment %d: %w", index, err)
 		}
-		reference := inspection.Reference
-		reference.Handle = &handle
-		output = append(output, reference)
+		references[index] = inspection.Reference
+		references[index].Handle = &handle
 	}
-	return output, nil
+	return references, nil
 }
 
 // ContentBlocksForHandles materializes canonical BaseSession attachment

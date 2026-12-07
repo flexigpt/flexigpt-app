@@ -463,6 +463,7 @@ type PreparedToolChoice struct {
 type CapturedInvocation struct {
 	ToolChoices       []PreparedToolChoice        `json:"toolChoices,omitempty"`
 	ContributionOrder []PreparedContributionOrder `json:"contributionOrder,omitempty"`
+	SourceDiagnostics []ResolutionDiagnostic      `json:"sourceDiagnostics,omitempty"`
 }
 
 type Wait struct {
@@ -533,28 +534,29 @@ type DriverState struct {
 }
 
 type ModelOperation struct {
-	ID                   ModelOperationID          `json:"id"`
-	State                ModelOperationState       `json:"state"`
-	StartedAt            time.Time                 `json:"startedAt,omitzero"`
-	FinishedAt           time.Time                 `json:"finishedAt,omitzero"`
-	Automatic            bool                      `json:"automatic,omitempty"`
-	Defaults             SessionConfiguration      `json:"defaults"`
-	History              []ConversationMessage     `json:"history,omitempty"`
-	Current              ConversationMessage       `json:"current"`
-	CapturedInvocation   *CapturedInvocation       `json:"capturedInvocation,omitempty"`
-	ContinuationRevision Revision                  `json:"continuationRevision,omitempty"`
-	StreamedText         string                    `json:"streamedText,omitempty"`
-	StreamedThinking     string                    `json:"streamedThinking,omitempty"`
-	ProtocolOutputs      []jsonutil.CanonicalValue `json:"protocolOutputs,omitempty"`
-	ToolCallIDs          []ToolCallID              `json:"toolCallIDs,omitempty"`
-	Error                *OperationError           `json:"error,omitempty"`
-	Preparation          OperationPreparation      `json:"preparation"`
-	Usable               bool                      `json:"usable"`
-	Usage                *inferenceSpec.Usage      `json:"usage,omitempty"`
-	DebugDetails         jsonutil.CanonicalValue   `json:"debugDetails,omitempty"`
-	DebugDetailsError    string                    `json:"debugDetailsError,omitempty"`
-	Metadata             jsonutil.CanonicalValue   `json:"metadata,omitempty"`
-	RuntimeMetadata      jsonutil.CanonicalValue   `json:"runtimeMetadata,omitempty"`
+	ID                      ModelOperationID          `json:"id"`
+	State                   ModelOperationState       `json:"state"`
+	StartedAt               time.Time                 `json:"startedAt,omitzero"`
+	FinishedAt              time.Time                 `json:"finishedAt,omitzero"`
+	Automatic               bool                      `json:"automatic,omitempty"`
+	Defaults                SessionConfiguration      `json:"defaults"`
+	History                 []ConversationMessage     `json:"history,omitempty"`
+	Current                 ConversationMessage       `json:"current"`
+	CapturedInvocation      *CapturedInvocation       `json:"capturedInvocation,omitempty"`
+	ContinuationRevision    Revision                  `json:"continuationRevision,omitempty"`
+	ReusesConversationInput bool                      `json:"reusesConversationInput,omitempty"`
+	StreamedText            string                    `json:"streamedText,omitempty"`
+	StreamedThinking        string                    `json:"streamedThinking,omitempty"`
+	ProtocolOutputs         []jsonutil.CanonicalValue `json:"protocolOutputs,omitempty"`
+	ToolCallIDs             []ToolCallID              `json:"toolCallIDs,omitempty"`
+	Error                   *OperationError           `json:"error,omitempty"`
+	Preparation             OperationPreparation      `json:"preparation"`
+	Usable                  bool                      `json:"usable"`
+	Usage                   *inferenceSpec.Usage      `json:"usage,omitempty"`
+	DebugDetails            jsonutil.CanonicalValue   `json:"debugDetails,omitempty"`
+	DebugDetailsError       string                    `json:"debugDetailsError,omitempty"`
+	Metadata                jsonutil.CanonicalValue   `json:"metadata,omitempty"`
+	RuntimeMetadata         jsonutil.CanonicalValue   `json:"runtimeMetadata,omitempty"`
 }
 
 type Turn struct {
@@ -719,18 +721,20 @@ type StartTurnCommand struct {
 }
 
 type StartExternalTurnCommand struct {
-	Conversation       *ConversationBoundary `json:"conversation,omitempty"`
-	CurrentContext     []string              `json:"currentContext,omitempty"`
-	Meta               CommandMeta           `json:"meta"`
-	SessionID          SessionID             `json:"sessionID"`
-	TurnID             TurnID                `json:"turnID"`
-	Owner              TurnOwner             `json:"owner"`
-	Scope              InteractionScope      `json:"scope"`
-	Policy             TurnExecutionPolicy   `json:"policy"`
-	Input              ExternalTurnInput     `json:"input"`
-	Defaults           SessionConfiguration  `json:"defaults"`
-	CapturedInvocation *CapturedInvocation   `json:"capturedInvocation,omitempty"`
-	Limits             *TurnLimits           `json:"limits,omitempty"`
+	Conversation           *ConversationBoundary `json:"conversation,omitempty"`
+	CurrentMessageID       MessageID             `json:"currentMessageID,omitempty"`
+	ReuseConversationInput bool                  `json:"reuseConversationInput,omitempty"`
+	CurrentContext         []string              `json:"currentContext,omitempty"`
+	Meta                   CommandMeta           `json:"meta"`
+	SessionID              SessionID             `json:"sessionID"`
+	TurnID                 TurnID                `json:"turnID"`
+	Owner                  TurnOwner             `json:"owner"`
+	Scope                  InteractionScope      `json:"scope"`
+	Policy                 TurnExecutionPolicy   `json:"policy"`
+	Input                  ExternalTurnInput     `json:"input"`
+	Defaults               SessionConfiguration  `json:"defaults"`
+	CapturedInvocation     *CapturedInvocation   `json:"capturedInvocation,omitempty"`
+	Limits                 *TurnLimits           `json:"limits,omitempty"`
 }
 
 type UpdateContinuationInputCommand struct {

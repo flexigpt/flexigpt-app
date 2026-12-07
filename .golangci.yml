@@ -496,6 +496,7 @@ linters:
             - "github.com/flexigpt/flexigpt-app/internal/backgroundutil"
             - "github.com/flexigpt/flexigpt-app/internal/llmtoolsutil"
             - "github.com/flexigpt/flexigpt-app/internal/mcppolicy"
+            - "github.com/flexigpt/flexigpt-app/internal/sessionstorev3"
 
             - "github.com/flexigpt/inference-go$"
             - "github.com/flexigpt/inference-go/"

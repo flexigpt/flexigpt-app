@@ -698,6 +698,13 @@ func (r *Runtime) acceptTriggerEvent(
 		command.SessionID,
 		identity,
 		func(session *Session) (*CommandReceipt, error) {
+			if message := workflowSessionAdmissionMessage(session); message != "" {
+				return &CommandReceipt{
+					CommandID: command.Meta.ID,
+					SessionID: session.ID,
+					Message:   message,
+				}, nil
+			}
 			event := TriggerEventEnvelope{
 				ID:          command.EventID,
 				Type:        command.Name,

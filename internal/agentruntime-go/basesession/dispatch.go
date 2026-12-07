@@ -504,33 +504,47 @@ func (r *Runtime) finishModelExecution(
 	operation.StreamedText = result.Text
 	operation.StreamedThinking = result.Thinking
 
-	if current := mutableTurnConversationMessage(
-		sessionValue,
-		turn,
-		operation.Current.ID,
-	); current != nil {
-		if len(result.HydratedCurrentContext) != 0 {
-			current.InjectedContext = append(
-				[]string(nil),
-				result.HydratedCurrentContext...,
-			)
-			operation.Current.InjectedContext = append(
-				[]string(nil),
-				result.HydratedCurrentContext...,
-			)
-		}
-		if len(result.HydratedCurrentInputs) != 0 {
-			current.ProtocolInputs = jsonutil.CloneJSONInValue(result.HydratedCurrentInputs)
-			current.AttachmentsHydrated = current.AttachmentsHydrated || result.AttachmentsHydrated
-		}
-		if len(result.RuntimeMetadata) != 0 {
-			current.RuntimeMetadata = result.RuntimeMetadata.Clone()
-		}
-		if len(result.Metadata) != 0 {
-			current.Metadata = result.Metadata.Clone()
-		}
-		if !turnUsesIsolatedTranscript(turn) {
-			sessionValue.Conversation.Revision++
+	if len(result.HydratedCurrentContext) != 0 {
+		operation.Current.InjectedContext = result.HydratedCurrentContext
+	}
+	if len(result.HydratedCurrentInputs) != 0 {
+		operation.Current.ProtocolInputs = result.HydratedCurrentInputs
+		operation.Current.AttachmentsHydrated =
+			operation.Current.AttachmentsHydrated || result.AttachmentsHydrated
+	}
+	if len(result.RuntimeMetadata) != 0 {
+		operation.Current.RuntimeMetadata = result.RuntimeMetadata
+	}
+	if len(result.Metadata) != 0 {
+		operation.Current.Metadata = result.Metadata
+	}
+
+	// A retry can reuse an existing foreground user message while preserving
+	// the historical ModelOperationID and hydrated provider facts attached to
+	// that earlier operation. The retry owns its private operation current.
+	if !operation.ReusesConversationInput {
+		if current := mutableTurnConversationMessage(
+			sessionValue,
+			turn,
+			operation.Current.ID,
+		); current != nil {
+			if len(result.HydratedCurrentContext) != 0 {
+				current.InjectedContext = result.HydratedCurrentContext
+			}
+			if len(result.HydratedCurrentInputs) != 0 {
+				current.ProtocolInputs = result.HydratedCurrentInputs
+				current.AttachmentsHydrated =
+					current.AttachmentsHydrated || result.AttachmentsHydrated
+			}
+			if len(result.RuntimeMetadata) != 0 {
+				current.RuntimeMetadata = result.RuntimeMetadata
+			}
+			if len(result.Metadata) != 0 {
+				current.Metadata = result.Metadata
+			}
+			if !turnUsesIsolatedTranscript(turn) {
+				sessionValue.Conversation.Revision++
+			}
 		}
 	}
 

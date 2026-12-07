@@ -9,6 +9,7 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
+	"github.com/flexigpt/flexigpt-app/internal/sessionstorev3"
 )
 
 const defaultWorkflowAgentBinding = "primaryAgent"
@@ -38,6 +39,12 @@ type CreateSessionCommand struct {
 	Title     string                           `json:"title,omitempty"`
 	Defaults  basesession.SessionConfiguration `json:"defaults,omitzero"`
 	Workflow  *WorkflowSelectionRequest        `json:"workflow,omitempty"`
+}
+
+type DeleteSessionCommand struct {
+	Meta      SessionCommandMeta    `json:"meta"`
+	SessionID basesession.SessionID `json:"sessionID"`
+	Reason    string                `json:"reason,omitempty"`
 }
 
 type SubmitInput struct {
@@ -91,13 +98,47 @@ type UnifiedSessionSnapshot struct {
 	Base                  basesession.SessionSnapshot               `json:"base"`
 	Workflow              workflowsessionRuntime.WorkflowProjection `json:"workflow"`
 	Selection             *workflowsessionRuntime.WorkflowSelection `json:"selection,omitempty"`
+	Closing               *workflowsessionRuntime.SessionClosing    `json:"closing,omitempty"`
+	Ready                 bool                                      `json:"ready"`
 	ForegroundExecutionID workflowsessionRuntime.ExecutionID        `json:"foregroundExecutionID,omitempty"`
+	BaseEventSequence     uint64                                    `json:"baseEventSequence"`
+	WorkflowEventSequence uint64                                    `json:"workflowEventSequence"`
+}
+
+type UnifiedSessionEventOwner string
+
+const (
+	UnifiedSessionEventOwnerBase     UnifiedSessionEventOwner = "base"
+	UnifiedSessionEventOwnerWorkflow UnifiedSessionEventOwner = "workflow"
+)
+
+// UnifiedSessionEvent is the application event envelope. Base and Workflow
+// event sequences remain independent and snapshots remain authoritative.
+type UnifiedSessionEvent struct {
+	Owner     UnifiedSessionEventOwner             `json:"owner"`
+	SessionID basesession.SessionID                `json:"sessionID"`
+	Base      *basesession.RuntimeEvent            `json:"base,omitempty"`
+	Workflow  *workflowsessionRuntime.RuntimeEvent `json:"workflow,omitempty"`
+}
+
+type SessionQueryPort interface {
+	ListSessions(
+		request sessionstorev3.ListSessionsRequest,
+	) (sessionstorev3.SessionPage, error)
+	SearchSessions(
+		ctx context.Context,
+		request sessionstorev3.SearchSessionsRequest,
+	) (sessionstorev3.SessionPage, error)
+	ExportSemanticSession(
+		id basesession.SessionID,
+	) (sessionstorev3.SemanticSessionExport, error)
 }
 
 type SessionService struct {
 	base      *basesession.Runtime
 	workflow  *workflowsessionRuntime.Runtime
 	admission *Admission
+	store     SessionQueryPort
 	config    SessionServiceConfig
 }
 
@@ -120,9 +161,10 @@ func NewSessionService(
 	base *basesession.Runtime,
 	workflow *workflowsessionRuntime.Runtime,
 	admission *Admission,
+	store SessionQueryPort,
 	config SessionServiceConfig,
 ) (*SessionService, error) {
-	if base == nil || workflow == nil || admission == nil {
+	if base == nil || workflow == nil || admission == nil || store == nil {
 		return nil, errors.New(
 			"unified workflow session service dependencies are incomplete",
 		)
@@ -135,6 +177,7 @@ func NewSessionService(
 		base:      base,
 		workflow:  workflow,
 		admission: admission,
+		store:     store,
 		config:    config,
 	}, nil
 }
@@ -154,22 +197,10 @@ func (s *SessionService) CreateSession(
 	if err != nil {
 		return nil, err
 	}
-
-	defaults := basesession.InvocationDefaultsFromConfiguration(command.Defaults)
-	if _, err := s.admission.PrepareWorkflowTemplate(
-		ctx,
-		selection.Workflow,
-		selection.Bindings,
-		&defaults,
-	); err != nil {
-		return nil, err
-	}
-
-	baseID := derivedCommandID(command.Meta.ID, "create-base")
 	baseReceipt, err := s.base.CreateSession(
 		ctx,
 		basesession.CreateSessionCommand{
-			Meta:      command.Meta.baseMeta(baseID),
+			Meta:      command.Meta.baseMeta(derivedCommandID(command.Meta.ID, "create-base")),
 			SessionID: command.SessionID,
 			Title:     command.Title,
 			Defaults:  command.Defaults,
@@ -189,25 +220,60 @@ func (s *SessionService) CreateSession(
 	if err := s.workflow.SynchronizeBaseSession(ctx, baseSession); err != nil {
 		return nil, err
 	}
-
-	workflowReceipt, err := s.workflow.SelectWorkflow(
-		ctx,
-		workflowsessionRuntime.SelectWorkflowCommand{
-			Meta:      command.Meta.workflowMeta(command.Meta.ID),
-			SessionID: baseReceipt.SessionID,
-			Workflow:  selection.Workflow,
-			Bindings:  selection.Bindings,
+	selectionCommand := workflowsessionRuntime.SelectWorkflowCommand{
+		Meta: workflowsessionRuntime.CommandMeta{
+			ID: derivedCommandID(command.Meta.ID, "create-workflow-selection"),
 		},
-	)
+		SessionID: baseReceipt.SessionID,
+		Workflow:  selection.Workflow,
+		Bindings:  selection.Bindings,
+	}
+	if existing, found, err := s.workflow.FindCommandReceipt(
+		ctx,
+		baseReceipt.SessionID,
+		selectionCommand.Meta,
+		selectionCommand,
+	); err != nil || found {
+		if err != nil {
+			return nil, err
+		}
+		output := s.receipt(ctx, baseReceipt.SessionID, baseReceipt, existing)
+		output.CommandID = command.Meta.ID
+		return output, nil
+	}
+	workflowSession, err := s.workflow.GetSession(ctx, baseReceipt.SessionID)
 	if err != nil {
 		return nil, err
 	}
-	return s.receipt(
+	if workflowSession.WorkflowInitialized {
+		return nil, errors.New(
+			"session initialization is already owned by another command",
+		)
+	}
+
+	defaults := basesession.InvocationDefaultsFromConfiguration(
+		baseSession.Defaults,
+	)
+	if _, err := s.admission.PrepareWorkflowTemplate(
+		ctx,
+		selection.Workflow,
+		selection.Bindings,
+		&defaults,
+	); err != nil {
+		return nil, err
+	}
+	workflowReceipt, err := s.workflow.SelectWorkflow(ctx, selectionCommand)
+	if err != nil {
+		return nil, err
+	}
+	output := s.receipt(
 		ctx,
 		baseReceipt.SessionID,
 		baseReceipt,
 		workflowReceipt,
-	), nil
+	)
+	output.CommandID = command.Meta.ID
+	return output, nil
 }
 
 func (s *SessionService) SelectWorkflow(
@@ -422,10 +488,19 @@ func (s *SessionService) Submit(
 			return nil, prepareErr
 		}
 		preparedInput = &prepared
+		history := baseSession.Conversation.Messages
+		if command.ReplaceMessageID != "" {
+			for index := range history {
+				if history[index].ID == command.ReplaceMessageID {
+					history = history[:index]
+					break
+				}
+			}
+		}
 		interaction = &workflowsessionRuntime.WorkflowInteraction{
 			Message:      &prepared.Current,
-			Conversation: &prepared.Boundary,
-			History:      baseSession.Conversation.Messages,
+			Conversation: &prepared.ResultBoundary,
+			History:      history,
 		}
 	}
 
@@ -504,6 +579,86 @@ func (s *SessionService) EditAndResend(
 	return s.Submit(ctx, command)
 }
 
+func (s *SessionService) DeleteSession(
+	ctx context.Context,
+	command DeleteSessionCommand,
+) (*SessionCommandReceipt, error) {
+	if err := command.Meta.Validate(); err != nil {
+		return nil, err
+	}
+	baseDeleteID := derivedCommandID(command.Meta.ID, "delete-base")
+	baseSession, err := s.base.GetSession(ctx, command.SessionID)
+	if errors.Is(err, basesession.ErrSessionNotFound) {
+		receipt, deleteErr := s.base.DeleteSession(
+			ctx,
+			basesession.DeleteSessionCommand{
+				Meta:      command.Meta.baseMeta(baseDeleteID),
+				SessionID: command.SessionID,
+			},
+		)
+		return receiptFromBase(receipt), deleteErr
+	}
+	if err != nil {
+		return nil, err
+	}
+	if command.Meta.ExpectedBaseRevision != nil &&
+		*command.Meta.ExpectedBaseRevision != baseSession.Revision {
+		return nil, fmt.Errorf(
+			"base session revision mismatch: expected %d, current %d",
+			*command.Meta.ExpectedBaseRevision,
+			baseSession.Revision,
+		)
+	}
+	if err := s.workflow.SynchronizeBaseSession(ctx, baseSession); err != nil {
+		return nil, err
+	}
+	receipt, err := s.workflow.BeginSessionClose(
+		ctx,
+		workflowsessionRuntime.BeginSessionCloseCommand{
+			Meta: command.Meta.workflowMeta(
+				derivedCommandID(command.Meta.ID, "close"),
+			),
+			SessionID:           command.SessionID,
+			BaseDeleteCommandID: baseDeleteID,
+			Reason:              command.Reason,
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	output := s.receipt(ctx, command.SessionID, nil, receipt)
+	output.CommandID = command.Meta.ID
+	return output, nil
+}
+
+func (s *SessionService) PublishConversation(
+	ctx context.Context,
+	command workflowsessionRuntime.PublishConversationCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return s.workflow.PublishConversation(ctx, command)
+}
+
+func (s *SessionService) ListSessions(
+	_ context.Context,
+	request sessionstorev3.ListSessionsRequest,
+) (sessionstorev3.SessionPage, error) {
+	return s.store.ListSessions(request)
+}
+
+func (s *SessionService) SearchSessions(
+	ctx context.Context,
+	request sessionstorev3.SearchSessionsRequest,
+) (sessionstorev3.SessionPage, error) {
+	return s.store.SearchSessions(ctx, request)
+}
+
+func (s *SessionService) ExportSession(
+	_ context.Context,
+	sessionID basesession.SessionID,
+) (sessionstorev3.SemanticSessionExport, error) {
+	return s.store.ExportSemanticSession(sessionID)
+}
+
 func (s *SessionService) GetSessionSnapshot(
 	ctx context.Context,
 	sessionID basesession.SessionID,
@@ -524,10 +679,15 @@ func (s *SessionService) GetSessionSnapshot(
 		return UnifiedSessionSnapshot{}, err
 	}
 	return UnifiedSessionSnapshot{
-		Base:                  baseSnapshot,
-		Workflow:              workflowsessionRuntime.BuildWorkflowProjection(composed),
-		Selection:             cloneWorkflowSelectionForResponse(composed.WorkflowSelection),
+		Base:      baseSnapshot,
+		Workflow:  workflowsessionRuntime.BuildWorkflowProjection(composed),
+		Selection: composed.WorkflowSelection,
+		Closing:   composed.Closing,
+		Ready: composed.WorkflowInitialized && composed.WorkflowSelection != nil &&
+			composed.Closing == nil,
 		ForegroundExecutionID: composed.ForegroundExecutionID,
+		BaseEventSequence:     baseSnapshot.Sequence,
+		WorkflowEventSequence: composed.WorkflowEventSequence,
 	}, nil
 }
 
@@ -834,6 +994,10 @@ func (s *SessionService) receipt(
 		output.Pending = workflow.Pending
 		output.WorkflowRevision = workflow.SessionRevision
 		output.ExecutionID = workflow.ExecutionID
+		output.MessageIDs = append(
+			output.MessageIDs,
+			workflow.MessageIDs...,
+		)
 		if workflow.Message != "" {
 			output.Message = workflow.Message
 		}
@@ -863,15 +1027,6 @@ func receiptFromBase(
 		MessageIDs:   append([]basesession.MessageID(nil), receipt.MessageIDs...),
 		Message:      receipt.Message,
 	}
-}
-
-func cloneWorkflowSelectionForResponse(
-	value *workflowsessionRuntime.WorkflowSelection,
-) *workflowsessionRuntime.WorkflowSelection {
-	if value == nil {
-		return nil
-	}
-	return value
 }
 
 func derivedCommandID(

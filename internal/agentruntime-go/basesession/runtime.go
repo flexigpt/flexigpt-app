@@ -1037,7 +1037,7 @@ func (r *Runtime) prepareSubmission(
 		ctx,
 		SubmissionPreparationRequest{
 			SessionID:            sessionID,
-			Defaults:             jsonutil.CloneJSONInValue(defaults),
+			Defaults:             defaults,
 			Input:                input,
 			OperationID:          operationID,
 			PersistConfiguration: persistConfiguration,
@@ -1059,11 +1059,7 @@ func (r *Runtime) prepareAttachments(
 	if len(references) == 0 {
 		return nil, nil
 	}
-	normalized, err := r.deps.Attachments.PrepareAttachments(ctx, owner, jsonutil.CloneJSONInValue(references))
-	if err != nil {
-		return nil, fmt.Errorf("prepare attachments: %w", err)
-	}
-	return normalized, nil
+	return r.deps.Attachments.PrepareAttachments(ctx, owner, references)
 }
 
 func attachmentStorageOwner(
@@ -1211,6 +1207,7 @@ func (r *Runtime) resumeRecoveredModelLocked(
 		&operationDefaults,
 		latest.CapturedInvocation,
 		nil,
+		false,
 		false,
 		effects,
 	)

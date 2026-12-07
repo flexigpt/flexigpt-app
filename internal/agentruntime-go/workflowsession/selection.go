@@ -53,6 +53,19 @@ func expectedBindingGenerationMessage(
 	)
 }
 
+func workflowSessionAdmissionMessage(session *Session) string {
+	if session == nil {
+		return "workflow session is unavailable"
+	}
+	if !session.WorkflowInitialized || session.WorkflowSelection == nil {
+		return "workflow session initialization is incomplete"
+	}
+	if session.Closing != nil {
+		return workflowClosing
+	}
+	return ""
+}
+
 func activeForegroundExecution(
 	session *Session,
 ) *Execution {
@@ -178,6 +191,13 @@ func (r *Runtime) SelectWorkflow(
 		command.SessionID,
 		command,
 		func(session *Session) (*CommandReceipt, error) {
+			if session.Closing != nil {
+				return &CommandReceipt{
+					CommandID: command.Meta.ID,
+					SessionID: session.ID,
+					Message:   workflowClosing,
+				}, nil
+			}
 			if message := expectedBindingGenerationMessage(
 				session,
 				command.Meta,
@@ -207,6 +227,7 @@ func (r *Runtime) SelectWorkflow(
 				return nil, err
 			}
 			session.WorkflowSelection = &next
+			session.WorkflowInitialized = true
 			r.touchSessionLocked(session)
 
 			return &CommandReceipt{
@@ -237,7 +258,8 @@ func (r *Runtime) GetWorkflowSelection(
 	if session == nil {
 		return WorkflowSelection{}, ErrSessionNotFound
 	}
-	if session.WorkflowSelection == nil {
+	if !session.WorkflowInitialized ||
+		session.WorkflowSelection == nil {
 		return WorkflowSelection{}, errors.New(
 			"session has no selected Workflow",
 		)

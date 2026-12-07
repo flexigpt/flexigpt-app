@@ -154,6 +154,7 @@ func InitComposedWorkflowSessionRuntime(
 		params.BaseTurns,
 		runtimeValue,
 		params.Workflow,
+		store,
 		workflowruntime.SessionServiceConfig{
 			DefaultWorkflow: params.DefaultWorkflow,
 		},

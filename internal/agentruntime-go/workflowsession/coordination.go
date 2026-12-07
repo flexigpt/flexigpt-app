@@ -1139,3 +1139,330 @@ func completionWorkItemResult(
 		}, true
 	}
 }
+
+func (s ConversationPublicationState) Terminal() bool {
+	switch s {
+	case ConversationPublicationStateDelivered,
+		ConversationPublicationStateFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+func (p ConversationPublication) Validate() error {
+	if err := basesession.ValidateID(
+		"conversation publication command id",
+		string(p.CommandID),
+	); err != nil {
+		return err
+	}
+	if err := basesession.ValidateID(
+		"conversation publication base command id",
+		string(p.BaseCommandID),
+	); err != nil {
+		return err
+	}
+	if p.ExecutionID != "" {
+		if err := validateID(
+			"conversation publication execution id",
+			string(p.ExecutionID),
+		); err != nil {
+			return err
+		}
+	}
+	if p.CreatedAt.IsZero() || p.UpdatedAt.IsZero() {
+		return errors.New("conversation publication timestamps are required")
+	}
+	for _, message := range p.Messages {
+		if err := basesession.ValidateConversationMessage(message); err != nil {
+			return err
+		}
+	}
+	switch p.State {
+	case ConversationPublicationStatePending:
+		if p.Error != nil {
+			return errors.New("pending conversation publication has an error")
+		}
+	case ConversationPublicationStateDelivered:
+		if p.Error != nil {
+			return errors.New("delivered conversation publication has an error")
+		}
+	case ConversationPublicationStateFailed:
+		if p.Error == nil {
+			return errors.New("failed conversation publication has no error")
+		}
+		if err := validateReconciliationError(p.Error); err != nil {
+			return err
+		}
+	default:
+		return errors.New("conversation publication state is invalid")
+	}
+	return nil
+}
+
+func mutableConversationPublication(
+	session *Session,
+	commandID basesession.CommandID,
+) *ConversationPublication {
+	if session == nil {
+		return nil
+	}
+	for index := range session.Publications {
+		if session.Publications[index].CommandID == commandID {
+			return &session.Publications[index]
+		}
+	}
+	return nil
+}
+
+// PublishConversation persists an idempotent Workflow-to-Base publication
+// obligation. The Base command is delivered only after this Workflow state is
+// durable and is retried with the same Base command identity after recovery.
+func (r *Runtime) PublishConversation(
+	ctx context.Context,
+	command PublishConversationCommand,
+) (*CommandReceipt, error) {
+	receipt, err := r.changeSession(
+		ctx,
+		command.Meta,
+		command.SessionID,
+		command,
+		func(session *Session) (*CommandReceipt, error) {
+			if message := workflowSessionAdmissionMessage(session); message != "" {
+				return &CommandReceipt{
+					CommandID: command.Meta.ID,
+					SessionID: session.ID,
+					Message:   message,
+				}, nil
+			}
+			if mutableConversationPublication(session, command.Meta.ID) != nil {
+				return nil, errors.New(
+					"conversation publication command already exists",
+				)
+			}
+			now := r.now()
+			session.Publications = append(session.Publications, ConversationPublication{
+				CommandID: command.Meta.ID,
+				BaseCommandID: basesession.CommandID(
+					"workflow-publication:" + string(command.Meta.ID),
+				),
+				ExecutionID: command.ExecutionID,
+				Boundary:    command.Boundary,
+				Source:      command.Source,
+				Messages:    command.Messages,
+				State:       ConversationPublicationStatePending,
+				CreatedAt:   now,
+				UpdatedAt:   now,
+			})
+			r.touchSessionLocked(session)
+			return &CommandReceipt{
+				CommandID:       command.Meta.ID,
+				Accepted:        true,
+				Pending:         true,
+				SessionID:       session.ID,
+				ExecutionID:     command.ExecutionID,
+				SessionRevision: workflowSessionRevision(session),
+			}, nil
+		},
+	)
+	if err != nil || receipt == nil || !receipt.Accepted {
+		return receipt, err
+	}
+	r.scheduleConversationPublication(ctx, command.SessionID, command.Meta.ID)
+	return receipt, nil
+}
+
+func (r *Runtime) resumePendingPublications(ctx context.Context) {
+	r.mu.RLock()
+	pending := make([]struct {
+		sessionID basesession.SessionID
+		commandID basesession.CommandID
+	}, 0)
+	for sessionID, session := range r.sessions {
+		if session.Closing != nil {
+			continue
+		}
+		for _, publication := range session.Publications {
+			if publication.State != ConversationPublicationStatePending {
+				continue
+			}
+			pending = append(pending, struct {
+				sessionID basesession.SessionID
+				commandID basesession.CommandID
+			}{sessionID, publication.CommandID})
+		}
+	}
+	r.mu.RUnlock()
+
+	for _, publication := range pending {
+		r.scheduleConversationPublication(
+			context.WithoutCancel(ctx),
+			publication.sessionID,
+			publication.commandID,
+		)
+	}
+}
+
+func (r *Runtime) scheduleConversationPublication(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	commandID basesession.CommandID,
+) {
+	if r == nil || commandID == "" {
+		return
+	}
+	r.launchAsync("WorkflowSession conversation publication", func() {
+		timer := time.NewTimer(baseTurnRetryDelay)
+		defer timer.Stop()
+		select {
+		case <-r.lifecycleCtx.Done():
+			return
+		case <-timer.C:
+		}
+		r.dispatchConversationPublication(
+			context.WithoutCancel(ctx),
+			sessionID,
+			commandID,
+		)
+	}, nil)
+}
+
+func (r *Runtime) dispatchConversationPublication(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	commandID basesession.CommandID,
+) {
+	r.mu.RLock()
+	session := r.sessions[sessionID]
+	publication := mutableConversationPublication(session, commandID)
+	service := r.baseTurns
+	if r.closed || session == nil || session.Closing != nil ||
+		publication == nil ||
+		publication.State != ConversationPublicationStatePending {
+		r.mu.RUnlock()
+		return
+	}
+	snapshot := jsonutil.CloneJSONInValue(*publication)
+	r.mu.RUnlock()
+
+	if service == nil {
+		r.scheduleConversationPublication(ctx, sessionID, commandID)
+		return
+	}
+
+	receipt, err := service.PublishConversation(
+		ctx,
+		basesession.PublishConversationCommand{
+			Meta:      basesession.CommandMeta{ID: snapshot.BaseCommandID},
+			SessionID: sessionID,
+			Boundary:  snapshot.Boundary,
+			Source:    snapshot.Source,
+			Messages:  snapshot.Messages,
+		},
+	)
+	if err != nil {
+		r.scheduleConversationPublication(ctx, sessionID, commandID)
+		return
+	}
+	if receipt == nil || !receipt.Accepted {
+		message := "Base conversation publication was rejected"
+		if receipt != nil && receipt.Message != "" {
+			message = receipt.Message
+		}
+		r.settleConversationPublication(
+			ctx,
+			sessionID,
+			commandID,
+			nil,
+			&SanitizedError{
+				Code:     "conversation_publication_rejected",
+				Category: ErrorCategoryExecution,
+				Message:  message,
+			},
+		)
+		return
+	}
+	r.settleConversationPublication(
+		ctx,
+		sessionID,
+		commandID,
+		receipt,
+		nil,
+	)
+}
+
+func (r *Runtime) settleConversationPublication(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	commandID basesession.CommandID,
+	baseReceipt *basesession.CommandReceipt,
+	failure *SanitizedError,
+) {
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return
+	}
+	session := r.sessions[sessionID]
+	publication := mutableConversationPublication(session, commandID)
+	if session == nil || publication == nil ||
+		publication.State != ConversationPublicationStatePending {
+		r.mu.Unlock()
+		return
+	}
+
+	previous := jsonutil.CloneJSONInValue(*session)
+	now := r.now()
+	if failure == nil {
+		publication.State = ConversationPublicationStateDelivered
+		publication.MessageIDs = baseReceipt.MessageIDs
+		publication.Error = nil
+	} else {
+		publication.State = ConversationPublicationStateFailed
+		publication.Error = failure
+	}
+	publication.UpdatedAt = now
+	r.touchSessionLocked(session)
+	updatePublicationReceiptLocked(
+		session,
+		commandID,
+		publication,
+	)
+	if err := r.persistLocked(
+		ctx,
+		checkpointReasonSubmissionStarted,
+		session,
+	); err != nil {
+		*session = previous
+		r.mu.Unlock()
+		r.scheduleConversationPublication(ctx, sessionID, commandID)
+		return
+	}
+	r.publishLocked(ctx, session, publication.ExecutionID, RuntimeEventSessionChanged)
+	r.mu.Unlock()
+}
+
+func updatePublicationReceiptLocked(
+	session *Session,
+	commandID basesession.CommandID,
+	publication *ConversationPublication,
+) {
+	if session == nil || publication == nil {
+		return
+	}
+	for index := range session.WorkflowCommands {
+		record := &session.WorkflowCommands[index]
+		if record.ID != commandID {
+			continue
+		}
+		record.Receipt.Pending = false
+		record.Receipt.MessageIDs = publication.MessageIDs
+		record.Receipt.Message = ""
+		if publication.Error != nil {
+			record.Receipt.Message = publication.Error.Message
+		}
+		record.Receipt.SessionRevision = workflowSessionRevision(session)
+		return
+	}
+}

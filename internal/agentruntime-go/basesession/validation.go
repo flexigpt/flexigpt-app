@@ -134,6 +134,11 @@ func (v CapturedInvocation) Validate() error {
 			return err
 		}
 	}
+	for _, order := range v.ContributionOrder {
+		if err := order.Validate(); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

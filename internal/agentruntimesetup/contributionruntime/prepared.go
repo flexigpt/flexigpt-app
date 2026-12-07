@@ -181,15 +181,12 @@ func ReadArtifact(
 	return values[0], nil
 }
 
-func PinArtifactRef(
-	ctx context.Context,
-	artifacts ArtifactReader,
-	ref artifactModel.ArtifactRef,
+// PinAvailableArtifact converts one already-read available Artifact into the
+// shared immutable pin. Callers that have inspected the Artifact family can
+// avoid a second source read before they apply a typed-family constraint.
+func PinAvailableArtifact(
+	value artifactModel.Artifact,
 ) (basesession.ArtifactPin, error) {
-	value, err := ReadArtifact(ctx, artifacts, ref)
-	if err != nil {
-		return basesession.ArtifactPin{}, err
-	}
 	if value.ResolvedDefinition == nil ||
 		strings.TrimSpace(string(*value.ResolvedDefinition)) == "" ||
 		value.State != artifactModel.StateAvailable ||
@@ -204,6 +201,18 @@ func PinArtifactRef(
 		Revision:   value.Revision,
 		Digest:     string(*value.ResolvedDefinition),
 	}, nil
+}
+
+func PinArtifactRef(
+	ctx context.Context,
+	artifacts ArtifactReader,
+	ref artifactModel.ArtifactRef,
+) (basesession.ArtifactPin, error) {
+	value, err := ReadArtifact(ctx, artifacts, ref)
+	if err != nil {
+		return basesession.ArtifactPin{}, err
+	}
+	return PinAvailableArtifact(value)
 }
 
 func PinArtifactSelection(

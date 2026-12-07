@@ -250,6 +250,13 @@ func (r *Runtime) SubmitSessionWork(
 		command.SessionID,
 		command,
 		func(session *Session) (*CommandReceipt, error) {
+			if message := workflowSessionAdmissionMessage(session); message != "" {
+				return &CommandReceipt{
+					CommandID: command.Meta.ID,
+					SessionID: session.ID,
+					Message:   message,
+				}, nil
+			}
 			if mutableSessionExecution(session, command.ExecutionID) != nil {
 				return &CommandReceipt{
 					CommandID: command.Meta.ID,
@@ -342,6 +349,9 @@ func (r *Runtime) resumePendingSubmissions(ctx context.Context) {
 		commandID basesession.CommandID
 	}, 0)
 	for sessionID, session := range r.sessions {
+		if session.Closing != nil {
+			continue
+		}
 		for _, submission := range session.Submissions {
 			if submission.State.Terminal() {
 				continue
@@ -588,7 +598,8 @@ func (r *Runtime) markSubmissionStarting(
 		return false
 	}
 	submission := mutableSessionSubmission(session, commandID)
-	if submission == nil || submission.State.Terminal() {
+	if session.Closing != nil ||
+		submission == nil || submission.State.Terminal() {
 		return false
 	}
 	if submission.State == SessionSubmissionStateStarting {

@@ -133,6 +133,8 @@ func (r *Runtime) Restore(ctx context.Context) error {
 	}
 	r.reconcileReferencedBaseTurns(ctx, "")
 	r.resumePendingSubmissions(ctx)
+	r.resumePendingPublications(ctx)
+	r.resumePendingSessionClosures(ctx)
 
 	r.resumeRestoredWork(ctx)
 
@@ -262,6 +264,11 @@ func (r *Runtime) StartWorkflow(ctx context.Context, command StartWorkflowComman
 	if receipt, found, err := r.commandReceiptLocked(session, command.Meta, command); err != nil || found {
 		r.mu.Unlock()
 		return receipt, err
+	}
+	if message := workflowSessionAdmissionMessage(session); message != "" {
+		receipt := r.rejectLocked(session, command.Meta, command, message)
+		r.mu.Unlock()
+		return receipt, nil
 	}
 	if message := expectedSessionRevision(session, command.Meta); message != "" {
 		receipt := r.rejectLocked(session, command.Meta, command, message)
@@ -451,6 +458,13 @@ func (r *Runtime) RegisterWorkflowTriggers(
 		command.SessionID,
 		command,
 		func(session *Session) (*CommandReceipt, error) {
+			if message := workflowSessionAdmissionMessage(session); message != "" {
+				return &CommandReceipt{
+					CommandID: command.Meta.ID,
+					SessionID: session.ID,
+					Message:   message,
+				}, nil
+			}
 			interpreter := r.interpreterLocked(command.Program)
 			if interpreter == nil {
 				return &CommandReceipt{
@@ -3702,6 +3716,10 @@ func (r *Runtime) recoverLocked(
 			)
 			changed = true
 		}
+	}
+	if session.WorkflowSelection != nil && !session.WorkflowInitialized {
+		session.WorkflowInitialized = true
+		changed = true
 	}
 	submissionChanged, submissionErr := r.normalizeSessionSubmissionsLocked(
 		session,

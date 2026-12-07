@@ -33,12 +33,15 @@ type Session struct {
 	// WorkflowRevision, WorkflowUpdatedAt, WorkflowEventSequence, and
 	// WorkflowCommands are extension-scoped facts. They do not replace or
 	// duplicate BaseSession revision, events, or normal command records.
+	WorkflowInitialized    bool                         `json:"workflowInitialized"`
 	WorkflowRevision       basesession.Revision         `json:"workflowRevision"`
 	WorkflowUpdatedAt      time.Time                    `json:"workflowUpdatedAt"`
 	WorkflowSelection      *WorkflowSelection           `json:"workflowSelection,omitempty"`
+	Closing                *SessionClosing              `json:"closing,omitempty"`
 	ForegroundExecutionID  ExecutionID                  `json:"foregroundExecutionID,omitempty"`
 	ForegroundSubmissionID basesession.CommandID        `json:"foregroundSubmissionID,omitempty"`
 	Submissions            []SessionSubmission          `json:"submissions,omitempty"`
+	Publications           []ConversationPublication    `json:"publications,omitempty"`
 	Timeline               []Activity                   `json:"timeline"`
 	Executions             []Execution                  `json:"executions"`
 	ConversationOwnership  []ConversationOwnershipState `json:"conversationOwnership,omitempty"`
@@ -67,6 +70,41 @@ type WorkflowExecutionOrigin struct {
 	InputMessageID      basesession.MessageID                    `json:"inputMessageID,omitempty"`
 	ReplacesMessageID   basesession.MessageID                    `json:"replacesMessageID,omitempty"`
 	ReplacesExecutionID ExecutionID                              `json:"replacesExecutionID,omitempty"`
+}
+
+// SessionClosing is the durable application close barrier. It prevents new
+// Workflow admission while Runtime cancels owned graph work and waits for
+// Base Turn settlement before it invokes BaseSession deletion authority.
+type SessionClosing struct {
+	CommandID           basesession.CommandID `json:"commandID"`
+	BaseDeleteCommandID basesession.CommandID `json:"baseDeleteCommandID"`
+	RequestedAt         time.Time             `json:"requestedAt"`
+	Reason              string                `json:"reason,omitempty"`
+}
+
+type ConversationPublicationState string
+
+const (
+	ConversationPublicationStatePending   ConversationPublicationState = "pending"
+	ConversationPublicationStateDelivered ConversationPublicationState = "delivered"
+	ConversationPublicationStateFailed    ConversationPublicationState = "failed"
+)
+
+// ConversationPublication is a durable Workflow-to-Base publication
+// obligation. It retains semantic messages and source provenance only. Base
+// remains the single conversation mutation authority.
+type ConversationPublication struct {
+	CommandID     basesession.CommandID             `json:"commandID"`
+	BaseCommandID basesession.CommandID             `json:"baseCommandID"`
+	ExecutionID   ExecutionID                       `json:"executionID,omitempty"`
+	Boundary      basesession.ConversationBoundary  `json:"boundary"`
+	Source        basesession.MessageProvenance     `json:"source"`
+	Messages      []basesession.ConversationMessage `json:"messages"`
+	MessageIDs    []basesession.MessageID           `json:"messageIDs,omitempty"`
+	State         ConversationPublicationState      `json:"state"`
+	Error         *SanitizedError                   `json:"error,omitempty"`
+	CreatedAt     time.Time                         `json:"createdAt"`
+	UpdatedAt     time.Time                         `json:"updatedAt"`
 }
 
 type ActivityKind string
@@ -742,17 +780,19 @@ type WorkItem struct {
 // but Base has not accepted the Turn. Runtime removes it after acceptance or
 // authoritative Base snapshot reconciliation.
 type BaseTurnAdmission struct {
-	Foreground         bool                              `json:"foreground,omitempty"`
-	Conversation       *basesession.ConversationBoundary `json:"conversation,omitempty"`
-	CurrentContext     []string                          `json:"currentContext,omitempty"`
-	Limits             *basesession.TurnLimits           `json:"limits,omitempty"`
-	Owner              basesession.TurnOwner             `json:"owner"`
-	Scope              basesession.InteractionScope      `json:"scope"`
-	Policy             basesession.TurnExecutionPolicy   `json:"policy"`
-	Defaults           basesession.SessionConfiguration  `json:"defaults"`
-	CapturedInvocation *basesession.CapturedInvocation   `json:"capturedInvocation,omitempty"`
-	History            []basesession.ConversationMessage `json:"history,omitempty"`
-	Current            basesession.ConversationMessage   `json:"current"`
+	Foreground             bool                              `json:"foreground,omitempty"`
+	Conversation           *basesession.ConversationBoundary `json:"conversation,omitempty"`
+	CurrentMessageID       basesession.MessageID             `json:"currentMessageID,omitempty"`
+	ReuseConversationInput bool                              `json:"reuseConversationInput,omitempty"`
+	CurrentContext         []string                          `json:"currentContext,omitempty"`
+	Limits                 *basesession.TurnLimits           `json:"limits,omitempty"`
+	Owner                  basesession.TurnOwner             `json:"owner"`
+	Scope                  basesession.InteractionScope      `json:"scope"`
+	Policy                 basesession.TurnExecutionPolicy   `json:"policy"`
+	Defaults               basesession.SessionConfiguration  `json:"defaults"`
+	CapturedInvocation     *basesession.CapturedInvocation   `json:"capturedInvocation,omitempty"`
+	History                []basesession.ConversationMessage `json:"history,omitempty"`
+	Current                basesession.ConversationMessage   `json:"current"`
 }
 
 // BaseTurnWork is one graph node's durable relation to a BaseSession Turn.
@@ -1413,6 +1453,7 @@ type CommandReceipt struct {
 	ExecutionRevision basesession.Revision        `json:"executionRevision,omitempty"`
 	ActivityIDs       []ActivityID                `json:"activityIDs,omitempty"`
 	WorkItemIDs       []WorkItemID                `json:"workItemIDs,omitempty"`
+	MessageIDs        []basesession.MessageID     `json:"messageIDs,omitempty"`
 	WaitIDs           []basesession.WaitID        `json:"waitIDs,omitempty"`
 	AppInstanceIDs    []basesession.AppInstanceID `json:"appInstanceIDs,omitempty"`
 	Message           string                      `json:"message,omitempty"`
@@ -1483,6 +1524,22 @@ type SelectWorkflowCommand struct {
 	SessionID basesession.SessionID                    `json:"sessionID"`
 	Workflow  basesession.ArtifactSelection            `json:"workflow"`
 	Bindings  map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
+}
+
+type BeginSessionCloseCommand struct {
+	Meta                CommandMeta           `json:"meta"`
+	SessionID           basesession.SessionID `json:"sessionID"`
+	BaseDeleteCommandID basesession.CommandID `json:"baseDeleteCommandID"`
+	Reason              string                `json:"reason,omitempty"`
+}
+
+type PublishConversationCommand struct {
+	Meta        CommandMeta                       `json:"meta"`
+	SessionID   basesession.SessionID             `json:"sessionID"`
+	ExecutionID ExecutionID                       `json:"executionID,omitempty"`
+	Boundary    basesession.ConversationBoundary  `json:"boundary"`
+	Source      basesession.MessageProvenance     `json:"source"`
+	Messages    []basesession.ConversationMessage `json:"messages"`
 }
 
 type RetryWorkItemCommand struct {

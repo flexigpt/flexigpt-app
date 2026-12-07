@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
+
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 )
 
 const (
@@ -11,6 +14,7 @@ const (
 	executionCancelledMessage    = "execution was cancelled"
 	frameBindingCleanupOp        = "session-v3 committed program frame binding cleanup"
 	executionBindingCleanupOp    = "session-v3 committed execution binding cleanup"
+	workflowClosing              = "workflow session is closing"
 	lifecycleKeySeparator        = "\x00"
 )
 
@@ -473,4 +477,219 @@ func (r *Runtime) commitTerminalMutationLocked(
 	r.armSessionExecutionTimersLocked(ctx, session)
 	r.publishLocked(ctx, session, execution.ID, event)
 	return true
+}
+
+func (v SessionClosing) Validate() error {
+	if err := validateID(
+		"workflow session close command id",
+		string(v.CommandID),
+	); err != nil {
+		return err
+	}
+	if err := basesession.ValidateID(
+		"workflow session base delete command id",
+		string(v.BaseDeleteCommandID),
+	); err != nil {
+		return err
+	}
+	if v.RequestedAt.IsZero() {
+		return errors.New("workflow session close has no request time")
+	}
+	return nil
+}
+
+// BeginSessionClose persists the close barrier before it disables triggers,
+// cancels owned graph work, and schedules BaseSession canonical deletion.
+func (r *Runtime) BeginSessionClose(
+	ctx context.Context,
+	command BeginSessionCloseCommand,
+) (*CommandReceipt, error) {
+	receipt, err := r.changeSession(
+		ctx,
+		command.Meta,
+		command.SessionID,
+		command,
+		func(session *Session) (*CommandReceipt, error) {
+			if session.Closing != nil {
+				return &CommandReceipt{
+					CommandID: command.Meta.ID,
+					SessionID: session.ID,
+					Message:   "workflow session is already closing",
+				}, nil
+			}
+			if err := basesession.ValidateID(
+				"workflow session base delete command id",
+				string(command.BaseDeleteCommandID),
+			); err != nil {
+				return nil, err
+			}
+
+			now := r.now()
+			failure := &SanitizedError{
+				Code:     "session_closing",
+				Category: ErrorCategoryCancellation,
+				Message:  workflowClosing,
+			}
+			for index := range session.Triggers {
+				trigger := &session.Triggers[index]
+				r.cancelTriggerLocked(session.ID, trigger.ID)
+				trigger.State = TriggerRegistrationStateDisabled
+				trigger.UpdatedAt = now
+			}
+			for index := range session.Submissions {
+				submission := &session.Submissions[index]
+				if submission.State.Terminal() {
+					continue
+				}
+				submission.State = SessionSubmissionStateFailed
+				submission.Program = ProgramSnapshot{}
+				submission.PreparedInput = nil
+				submission.Error = failure
+				submission.UpdatedAt = now
+				updateSubmissionReceiptLocked(
+					session,
+					submission.CommandID,
+					func(receipt *CommandReceipt) {
+						receipt.Pending = false
+						receipt.Message = failure.Message
+					},
+				)
+			}
+			session.ForegroundSubmissionID = ""
+			for index := range session.Publications {
+				publication := &session.Publications[index]
+				if publication.State != ConversationPublicationStatePending {
+					continue
+				}
+				publication.State = ConversationPublicationStateFailed
+				publication.Error = failure
+				publication.UpdatedAt = now
+				updatePublicationReceiptLocked(
+					session,
+					publication.CommandID,
+					publication,
+				)
+			}
+
+			roots := make([]ExecutionID, 0, len(session.Executions))
+			for _, execution := range session.Executions {
+				if execution.ParentExecutionID == "" && !execution.State.Terminal() {
+					roots = append(roots, execution.ID)
+				}
+			}
+			for _, executionID := range roots {
+				execution := mutableSessionExecution(session, executionID)
+				if execution != nil {
+					r.cancelIndependentExecutionLocked(
+						ctx,
+						session,
+						execution,
+						firstText(command.Reason, failure.Message),
+					)
+				}
+			}
+
+			session.Closing = &SessionClosing{
+				CommandID:           command.Meta.ID,
+				BaseDeleteCommandID: command.BaseDeleteCommandID,
+				RequestedAt:         now,
+				Reason:              command.Reason,
+			}
+			r.touchSessionLocked(session)
+			return &CommandReceipt{
+				CommandID:       command.Meta.ID,
+				Accepted:        true,
+				Pending:         true,
+				SessionID:       session.ID,
+				SessionRevision: workflowSessionRevision(session),
+			}, nil
+		},
+	)
+	if err != nil || receipt == nil || !receipt.Accepted {
+		return receipt, err
+	}
+	r.scheduleSessionClose(ctx, command.SessionID)
+	return receipt, nil
+}
+
+func (r *Runtime) resumePendingSessionClosures(ctx context.Context) {
+	r.mu.RLock()
+	ids := make([]basesession.SessionID, 0)
+	for id, session := range r.sessions {
+		if session.Closing != nil {
+			ids = append(ids, id)
+		}
+	}
+	r.mu.RUnlock()
+	for _, id := range ids {
+		r.scheduleSessionClose(context.WithoutCancel(ctx), id)
+	}
+}
+
+func (r *Runtime) scheduleSessionClose(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+) {
+	r.launchAsync("WorkflowSession close coordinator", func() {
+		timer := time.NewTimer(baseTurnRetryDelay)
+		defer timer.Stop()
+		select {
+		case <-r.lifecycleCtx.Done():
+			return
+		case <-timer.C:
+		}
+		r.dispatchSessionClose(context.WithoutCancel(ctx), sessionID)
+	}, nil)
+}
+
+func (r *Runtime) dispatchSessionClose(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+) {
+	r.mu.RLock()
+	session := r.sessions[sessionID]
+	var closing *SessionClosing
+	if session != nil && session.Closing != nil {
+		value := *session.Closing
+		closing = &value
+	}
+	ready := session != nil && closing != nil
+	if ready {
+		for _, submission := range session.Submissions {
+			if !submission.State.Terminal() {
+				ready = false
+				break
+			}
+		}
+		for _, execution := range session.Executions {
+			if !execution.State.Terminal() {
+				ready = false
+				break
+			}
+		}
+	}
+	service := r.baseTurns
+	closed := r.closed
+	r.mu.RUnlock()
+
+	if closed || closing == nil {
+		return
+	}
+	if !ready || service == nil {
+		r.scheduleSessionClose(ctx, sessionID)
+		return
+	}
+
+	receipt, err := service.DeleteSession(
+		ctx,
+		basesession.DeleteSessionCommand{
+			Meta:      basesession.CommandMeta{ID: closing.BaseDeleteCommandID},
+			SessionID: sessionID,
+		},
+	)
+	if err != nil || receipt == nil || !receipt.Accepted {
+		r.scheduleSessionClose(ctx, sessionID)
+		return
+	}
+	_ = r.ForgetBaseSession(ctx, sessionID)
 }
