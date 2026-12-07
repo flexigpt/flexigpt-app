@@ -10,7 +10,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as basesession$0 from "../../internal/agentruntime-go/basesession/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as workflowsession$0 from "../../internal/agentruntime-go/workflowsession/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as sessionstorev3$0 from "../../internal/sessionstorev3/models.js";
+
+export function ExportSemanticSession(sessionID: basesession$0.SessionID): $CancellablePromise<sessionstorev3$0.SemanticSessionExport> {
+    return $Call.ByName("main.SessionStoreWrapper.ExportSemanticSession", sessionID);
+}
 
 export function ExportSession(sessionID: basesession$0.SessionID): $CancellablePromise<basesession$0.Session> {
     return $Call.ByName("main.SessionStoreWrapper.ExportSession", sessionID);
@@ -22,6 +29,14 @@ export function ListSessions(request: sessionstorev3$0.BaseListSessionsRequest):
 
 export function ListTurns(request: sessionstorev3$0.BaseListTurnsRequest): $CancellablePromise<basesession$0.TurnListItem[] | null> {
     return $Call.ByName("main.SessionStoreWrapper.ListTurns", request);
+}
+
+export function ListWorkflowExecutions(request: sessionstorev3$0.ListExecutionsRequest): $CancellablePromise<sessionstorev3$0.ExecutionListItem[] | null> {
+    return $Call.ByName("main.SessionStoreWrapper.ListWorkflowExecutions", request);
+}
+
+export function ListWorkflowSessions(request: sessionstorev3$0.ListSessionsRequest): $CancellablePromise<sessionstorev3$0.SessionPage> {
+    return $Call.ByName("main.SessionStoreWrapper.ListWorkflowSessions", request);
 }
 
 export function ReadConversation(sessionID: basesession$0.SessionID): $CancellablePromise<basesession$0.ConversationProjection> {
@@ -36,6 +51,26 @@ export function ReadTurn(sessionID: basesession$0.SessionID, turnID: basesession
     return $Call.ByName("main.SessionStoreWrapper.ReadTurn", sessionID, turnID);
 }
 
+export function ReadWorkflow(sessionID: basesession$0.SessionID): $CancellablePromise<workflowsession$0.WorkflowProjection> {
+    return $Call.ByName("main.SessionStoreWrapper.ReadWorkflow", sessionID);
+}
+
+export function ReadWorkflowExecution(sessionID: basesession$0.SessionID, executionID: workflowsession$0.ExecutionID): $CancellablePromise<workflowsession$0.Execution> {
+    return $Call.ByName("main.SessionStoreWrapper.ReadWorkflowExecution", sessionID, executionID);
+}
+
+/**
+ * ReadWorkflowSession exposes the canonical composed Store document without
+ * adding a SessionStore dependency to agentruntime setup.
+ */
+export function ReadWorkflowSession(sessionID: basesession$0.SessionID): $CancellablePromise<workflowsession$0.Session> {
+    return $Call.ByName("main.SessionStoreWrapper.ReadWorkflowSession", sessionID);
+}
+
 export function SearchSessions(request: sessionstorev3$0.BaseSearchSessionsRequest): $CancellablePromise<sessionstorev3$0.BaseSessionPage> {
     return $Call.ByName("main.SessionStoreWrapper.SearchSessions", request);
+}
+
+export function SearchWorkflowSessions(request: sessionstorev3$0.SearchSessionsRequest): $CancellablePromise<sessionstorev3$0.SessionPage> {
+    return $Call.ByName("main.SessionStoreWrapper.SearchWorkflowSessions", request);
 }

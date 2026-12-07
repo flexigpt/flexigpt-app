@@ -41,6 +41,10 @@ export function ExecuteCalls(command: basesession$0.ExecuteCallsCommand): $Cance
     return $Call.ByName("main.SessionRuntimeWrapper.ExecuteCalls", command);
 }
 
+export function ExecuteDirectTool(command: basesession$0.ExecuteDirectToolCommand): $CancellablePromise<basesession$0.DirectToolResponse> {
+    return $Call.ByName("main.SessionRuntimeWrapper.ExecuteDirectTool", command);
+}
+
 export function GetSessionSnapshot(sessionID: basesession$0.SessionID): $CancellablePromise<basesession$0.SessionSnapshot> {
     return $Call.ByName("main.SessionRuntimeWrapper.GetSessionSnapshot", sessionID);
 }
@@ -75,6 +79,10 @@ export function ReadAppResource(request: basesession$0.ReadAppResourceRequest): 
 
 export function RenameSession(command: basesession$0.RenameSessionCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {
     return $Call.ByName("main.SessionRuntimeWrapper.RenameSession", command);
+}
+
+export function ResolveDirectToolWait(command: basesession$0.ResolveDirectToolWaitCommand): $CancellablePromise<basesession$0.DirectToolResponse> {
+    return $Call.ByName("main.SessionRuntimeWrapper.ResolveDirectToolWait", command);
 }
 
 export function ResolveWait(command: basesession$0.ResolveWaitCommand): $CancellablePromise<basesession$0.CommandReceipt | null> {

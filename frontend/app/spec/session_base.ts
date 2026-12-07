@@ -355,6 +355,13 @@ export interface SessionCommandReceipt {
 	commandID: CommandID;
 	accepted: boolean;
 	duplicate?: boolean;
+	/**
+	 * Message identities accepted by the command. This includes a submitted
+	 * foreground message and message groups accepted by publication commands.
+	 */
+	messageIDs?: string[];
+	conversationRevision?: SessionRevision;
+	conversationEpoch?: SessionRevision;
 	sessionID?: SessionID;
 	turnID?: TurnID;
 	sessionRevision?: SessionRevision;

@@ -130,6 +130,17 @@ export interface CancelTurnCommand {
     "reason"?: string;
 }
 
+/**
+ * CapturedInvocation contains source facts that must be consumed by Base
+ * preparation without rebuilding a Workflow-selected request from live
+ * Agent, Workspace, or MCP graphs.
+ */
+export interface CapturedInvocation {
+    "toolChoices"?: PreparedToolChoice[] | null;
+    "contributionOrder"?: PreparedContributionOrder[] | null;
+    "sourceDiagnostics"?: ResolutionDiagnostic[] | null;
+}
+
 export enum CollectionOverrideMode {
     /**
      * The Go zero value for the underlying type of the enum.
@@ -156,6 +167,9 @@ export interface CommandMeta {
 }
 
 export interface CommandReceipt {
+    "messageIDs"?: MessageID[] | null;
+    "conversationRevision"?: Revision;
+    "conversationEpoch"?: Revision;
     "commandID": CommandID;
     "accepted": boolean;
     "duplicate"?: boolean;
@@ -224,10 +238,24 @@ export interface ContinueTurnCommand {
 }
 
 export interface Conversation {
+    "revision": Revision;
+    "epoch": Revision;
     "messages": ConversationMessage[] | null;
 }
 
+/**
+ * ConversationBoundary identifies an exact foreground conversation state.
+ * Epoch changes when history is replaced. Revision also changes on append.
+ */
+export interface ConversationBoundary {
+    "revision": Revision;
+    "epoch": Revision;
+    "messageID"?: MessageID;
+}
+
 export interface ConversationMessage {
+    "inputOwner"?: TurnOwner | null;
+    "provenance"?: MessageProvenance | null;
     "id": MessageID;
     "createdAt": string;
     "role": MessageRole;
@@ -280,6 +308,69 @@ export enum DiagnosticSeverity {
     DiagnosticSeverityError = "error",
 };
 
+export interface DirectToolInvocation {
+    "id": DirectToolInvocationID;
+    "origin": DirectToolOrigin;
+    "tool": PreparedDirectTool;
+    "arguments"?: jsonutil$0.CanonicalValue;
+}
+
+export type DirectToolInvocationID = string;
+
+export enum DirectToolOrigin {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    DirectToolOriginModel = "model",
+    DirectToolOriginUser = "user",
+    DirectToolOriginApp = "app",
+    DirectToolOriginAutomation = "automation",
+};
+
+export interface DirectToolResponse {
+    "invocationID": DirectToolInvocationID;
+    "state": DirectToolState;
+    "result"?: ToolExecutionResult | null;
+    "wait"?: DirectToolWait | null;
+}
+
+export enum DirectToolState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    DirectToolStateWaiting = "waiting",
+    DirectToolStateCompleted = "completed",
+};
+
+export interface DirectToolTarget {
+    "kind": DirectToolTargetKind;
+    "artifact"?: ArtifactSelection | null;
+    "mcpServer"?: ArtifactSelection | null;
+    "mcpToolName"?: string;
+}
+
+export enum DirectToolTargetKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    DirectToolTargetArtifact = "artifact",
+    DirectToolTargetMCP = "mcp",
+};
+
+export interface DirectToolWait {
+    "kind": WaitKind;
+    "summary"?: jsonutil$0.CanonicalValue;
+    "inputSchema"?: jsonutil$0.CanonicalValue;
+    "allowedResolutions"?: WaitResolution[] | null;
+    "expiresAt"?: string | null;
+}
+
 export interface DriverState {
     "kind": string;
     "version": number;
@@ -313,6 +404,13 @@ export interface ExecuteCallsCommand {
     "turnID": TurnID;
     "callIDs"?: ToolCallID[] | null;
     "continue": boolean;
+}
+
+export interface ExecuteDirectToolCommand {
+    "invocationID"?: DirectToolInvocationID;
+    "origin"?: DirectToolOrigin;
+    "target": DirectToolTarget;
+    "arguments"?: jsonutil$0.CanonicalValue;
 }
 
 export interface HistorySelection {
@@ -349,6 +447,81 @@ export interface InstructionSkillPreviewRequest {
 export interface InstructionSkillPreviewResult {
     "skill": ArtifactReference;
     "text": string;
+}
+
+/**
+ * InteractionScope selects the transcript boundary of a Turn. Normal Turns
+ * use the Session conversation. Isolated Turns retain their own transcript.
+ */
+export interface InteractionScope {
+    "id"?: string;
+    "isolated"?: boolean;
+}
+
+export enum InvocationDefaultField {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    InvocationDefaultFieldModel = "model",
+    InvocationDefaultFieldModelOverrides = "modelOverrides",
+    InvocationDefaultFieldAgent = "agent",
+    InvocationDefaultFieldWorkspace = "workspace",
+    InvocationDefaultFieldWorkspaceOverrides = "workspaceOverrides",
+    InvocationDefaultFieldSystemInstructions = "systemInstructions",
+    InvocationDefaultFieldInstructionArtifacts = "instructionArtifacts",
+    InvocationDefaultFieldMetadata = "metadata",
+    InvocationDefaultFieldHistory = "history",
+    InvocationDefaultFieldToolSelections = "toolSelections",
+    InvocationDefaultFieldSkills = "skills",
+    InvocationDefaultFieldActiveSkills = "activeSkills",
+    InvocationDefaultFieldMCP = "mcp",
+};
+
+/**
+ * InvocationDefaults is the effective normal-session invocation configuration.
+ * BaseSession owns this value. WorkflowSession can consume it as an immutable
+ * invocation input but does not own a second configuration model.
+ */
+export interface InvocationDefaults {
+    "model"?: ArtifactSelection | null;
+    "modelOverrides"?: ModelDefaultsOverride;
+    "agent"?: ArtifactSelection | null;
+    "workspace"?: ArtifactSelection | null;
+    "workspaceOverrides"?: WorkspaceSelectionOverrides;
+    "systemInstructions"?: Instruction[] | null;
+    "instructionArtifacts"?: ArtifactSelection[] | null;
+    "metadata"?: jsonutil$0.CanonicalValue;
+    "history"?: HistorySelection;
+    "toolSelections"?: ToolSelection[] | null;
+    "skills"?: ArtifactSelection[] | null;
+    "activeSkills"?: ArtifactSelection[] | null;
+    "mcp"?: MCPServerSelection[] | null;
+    "collectionPolicies"?: SessionCollectionPolicies;
+}
+
+/**
+ * InvocationDefaultsOverride changes one invocation without creating another
+ * Session configuration contract. Set values apply first. Clear values apply
+ * last.
+ */
+export interface InvocationDefaultsOverride {
+    "model"?: ArtifactSelection | null;
+    "modelOverrides"?: ModelDefaultsOverride | null;
+    "agent"?: ArtifactSelection | null;
+    "workspace"?: ArtifactSelection | null;
+    "workspaceOverrides"?: WorkspaceSelectionOverrides | null;
+    "systemInstructions"?: Instruction[] | null;
+    "instructionArtifacts"?: ArtifactSelection[] | null;
+    "metadata"?: jsonutil$0.CanonicalValue | null;
+    "history"?: HistorySelection | null;
+    "toolSelections"?: ToolSelection[] | null;
+    "skills"?: ArtifactSelection[] | null;
+    "activeSkills"?: ArtifactSelection[] | null;
+    "mcp"?: MCPServerSelection[] | null;
+    "collectionPolicies"?: SessionCollectionPolicies | null;
+    "clear"?: InvocationDefaultField[] | null;
 }
 
 export interface MCPPromptResolution {
@@ -447,6 +620,13 @@ export interface MCPToolSelection {
 
 export type MessageID = string;
 
+export interface MessageProvenance {
+    "owner": TurnOwner;
+    "turnID"?: TurnID;
+    "operationID"?: ModelOperationID;
+    "messageIDs"?: MessageID[] | null;
+}
+
 export enum MessageRole {
     /**
      * The Go zero value for the underlying type of the enum.
@@ -458,21 +638,6 @@ export enum MessageRole {
     MessageRoleUser = "user",
     MessageRoleAssistant = "assistant",
     MessageRoleTool = "tool",
-};
-
-export enum MessageStatus {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    MessageStatusAccepted = "accepted",
-    MessageStatusContinuation = "continuation",
-    MessageStatusCompleted = "completed",
-    MessageStatusFailed = "failed",
-    MessageStatusCancelled = "cancelled",
-    MessageStatusUncertain = "uncertain",
-    MessageStatusInterrupted = "interrupted",
 };
 
 export interface ModelCacheControlOverride {
@@ -532,7 +697,9 @@ export interface ModelOperation {
     "defaults": SessionConfiguration;
     "history"?: ConversationMessage[] | null;
     "current": ConversationMessage;
+    "capturedInvocation"?: CapturedInvocation | null;
     "continuationRevision"?: Revision;
+    "reusesConversationInput"?: boolean;
     "streamedText"?: string;
     "streamedThinking"?: string;
     "protocolOutputs"?: jsonutil$0.CanonicalValue[] | null;
@@ -610,6 +777,17 @@ export interface OperationPreparation {
     "resolution": OperationResolutionSummary;
     "effectiveSkills"?: ArtifactReference[] | null;
     "activeSkills"?: ArtifactReference[] | null;
+
+    /**
+     * Durable provider facts are immutable operation history. They contain
+     * no credential value, provider client, callback, or private Skill
+     * session. Setup rehydrates private resources only when recovery needs it.
+     */
+    "runtimeConfiguration"?: jsonutil$0.CanonicalValue;
+    "providerInputs"?: jsonutil$0.CanonicalValue[] | null;
+    "currentProviderInputs"?: jsonutil$0.CanonicalValue[] | null;
+    "providerToolChoices"?: jsonutil$0.CanonicalValue[] | null;
+    "providerToolProposals"?: ToolCallProposal[] | null;
 }
 
 export interface OperationPreparationFailureDetails {
@@ -629,6 +807,7 @@ export interface OperationResolutionSummary {
     "mcp"?: ResolutionItem[] | null;
     "attachments"?: ResolutionItem[] | null;
     "diagnostics"?: ResolutionDiagnostic[] | null;
+    "contributionOrder"?: PreparedContributionOrder[] | null;
 }
 
 export interface PauseTurnCommand {
@@ -647,6 +826,142 @@ export enum PreparationState {
     PreparationStatePrepared = "prepared",
     PreparationStateFailed = "failed",
 };
+
+/**
+ * PreparedContributionKind identifies a source-pinned contribution captured
+ * before an externally owned Base Turn is admitted.
+ */
+export enum PreparedContributionKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    PreparedContributionKindModel = "model",
+    PreparedContributionKindAgent = "agent",
+    PreparedContributionKindWorkspace = "workspace",
+    PreparedContributionKindWorkspacePrompt = "workspacePrompt",
+    PreparedContributionKindText = "text",
+    PreparedContributionKindTool = "tool",
+    PreparedContributionKindSkill = "skill",
+    PreparedContributionKindMCP = "mcp",
+};
+
+export interface PreparedContributionOrder {
+    "kind": PreparedContributionKind;
+    "key": string;
+    "owner": ConfigurationOwner;
+}
+
+/**
+ * PreparedContributionPlan is the source-pinned input to a Base interaction.
+ * Workflow setup creates it. BaseSession owns its conversion into an admitted
+ * invocation configuration and captured provider Tool choices.
+ */
+export interface PreparedContributionPlan {
+    "model"?: ArtifactPin | null;
+    "agent"?: ArtifactPin | null;
+    "workspace"?: ArtifactPin | null;
+    "includeModelSystemPrompt"?: boolean | null;
+    "texts"?: PreparedTextContribution[] | null;
+    "tools"?: PreparedToolContribution[] | null;
+    "skills"?: PreparedSkillContribution[] | null;
+    "mcp"?: PreparedMCPContribution[] | null;
+    "workspaceInstructions"?: Instruction[] | null;
+    "workspaceContext"?: string[] | null;
+    "diagnostics"?: ResolutionDiagnostic[] | null;
+    "contributionOrder"?: PreparedContributionOrder[] | null;
+}
+
+/**
+ * PreparedConversationInput contains no mutable attachment source references.
+ * An orchestrator can retain it while durable Base admission is pending.
+ */
+export interface PreparedConversationInput {
+    "sessionID": SessionID;
+    "owner": TurnOwner;
+    "boundary": ConversationBoundary;
+    "resultBoundary": ConversationBoundary;
+    "current": ConversationMessage;
+    "defaults": SessionConfiguration;
+    "persistConfiguration": boolean;
+    "replaceMessageID"?: MessageID;
+    "carryForwardToolResultIDs"?: ToolResultID[] | null;
+}
+
+export interface PreparedDirectTool {
+    "name": string;
+    "displayName"?: string;
+    "description"?: string;
+    "type"?: spec$0.ToolType;
+    "binding": ToolBinding;
+}
+
+/**
+ * PreparedMCPContribution carries captured discovery and provider Tool facts.
+ * It contains no client, credential, authorization token, or connection.
+ */
+export interface PreparedMCPContribution {
+    "server": ArtifactPin;
+    "includeServerInstructions"?: boolean;
+    "toolExposure": MCPToolExposure;
+    "tools"?: MCPToolSelection[] | null;
+    "resources"?: MCPResourceSelection[] | null;
+    "resourceTemplates"?: MCPResourceTemplateSelection[] | null;
+    "prompts"?: MCPPromptSelection[] | null;
+    "owner": ConfigurationOwner;
+    "prepared"?: boolean;
+    "discoveryDigest"?: string;
+    "serverDisplay"?: string;
+    "context"?: string[] | null;
+    "preparedTools"?: PreparedToolChoice[] | null;
+}
+
+export interface PreparedSkillContribution {
+    "artifact": ArtifactPin;
+    "enabled"?: boolean;
+    "active"?: boolean;
+    "instructions"?: boolean;
+    "instructionContent"?: string;
+    "owner": ConfigurationOwner;
+}
+
+export interface PreparedTextContribution {
+    "artifact": ArtifactPin;
+    "insert": PreparedTextInsert;
+    "content"?: string;
+    "label"?: string;
+    "owner": ConfigurationOwner;
+    "included": boolean;
+}
+
+export enum PreparedTextInsert {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    PreparedTextInsertInstructions = "instructions",
+    PreparedTextInsertUserMessage = "user-message",
+};
+
+/**
+ * PreparedToolChoice is an immutable provider Tool choice and its Base-owned
+ * binding. Source planning can capture this value before an externally owned
+ * Turn is admitted. BaseSession remains the only owner of provider execution
+ * and model-originated Tool lifecycle.
+ */
+export interface PreparedToolChoice {
+    "choice": jsonutil$0.CanonicalValue;
+    "proposal": ToolCallProposal;
+}
+
+export interface PreparedToolContribution {
+    "artifact": ArtifactPin;
+    "userArguments"?: jsonutil$0.CanonicalValue;
+    "autoExecute"?: boolean | null;
+    "owner": ConfigurationOwner;
+}
 
 export interface ReadAppResourceRequest {
     "sessionID": SessionID;
@@ -695,6 +1010,12 @@ export enum ResolutionState {
     ResolutionStateBlocked = "blocked",
     ResolutionStateStale = "stale",
 };
+
+export interface ResolveDirectToolWaitCommand {
+    "invocationID": DirectToolInvocationID;
+    "resolution": WaitResolution;
+    "input"?: jsonutil$0.CanonicalValue;
+}
 
 export interface ResolveWaitCommand {
     "meta": CommandMeta;
@@ -804,11 +1125,6 @@ export interface SkillResolutionState {
     "sessionAvailable": boolean;
 }
 
-export interface SkillSelectionState {
-    "enabled"?: ArtifactPin[] | null;
-    "active"?: ArtifactPin[] | null;
-}
-
 export interface SkillSessionState {
     "id"?: string;
     "generation": Revision;
@@ -914,6 +1230,23 @@ export interface ToolCall {
 
 export type ToolCallID = string;
 
+export interface ToolCallProposal {
+    "id"?: ToolCallID;
+    "providerCallID"?: string;
+    "name": string;
+    "choiceID"?: string;
+    "displayName"?: string;
+    "description"?: string;
+    "type"?: spec$0.ToolType;
+    "arguments"?: jsonutil$0.CanonicalValue;
+    "binding": ToolBinding;
+    "required": boolean;
+    "providerManaged"?: boolean;
+    "automatic"?: boolean;
+    "source"?: ToolCallSource;
+    "error"?: string;
+}
+
 export enum ToolCallSource {
     /**
      * The Go zero value for the underlying type of the enum.
@@ -921,7 +1254,9 @@ export enum ToolCallSource {
     $zero = "",
 
     ToolCallSourceModel = "model",
+    ToolCallSourceUser = "user",
     ToolCallSourceApp = "app",
+    ToolCallSourceAutomation = "automation",
 };
 
 export enum ToolCallState {
@@ -946,16 +1281,17 @@ export enum ToolCallState {
     ToolCallStateObserved = "observed",
 };
 
-export enum ToolOutputKind {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    ToolOutputKindSuccess = "success",
-    ToolOutputKindError = "error",
-    ToolOutputKindSkipped = "skipped",
-};
+export interface ToolExecutionResult {
+    "hasResult": boolean;
+    "kind": ToolResultKind;
+    "text"?: string;
+    "contents"?: spec$0.ToolOutputItemUnion[] | null;
+    "structured"?: jsonutil$0.CanonicalValue;
+    "app"?: jsonutil$0.CanonicalValue;
+    "error"?: string;
+    "skillSessionActive"?: ArtifactReference[] | null;
+    "skillSessionActiveKnown"?: boolean;
+}
 
 export interface ToolOverride {
     "key": string;
@@ -1011,8 +1347,12 @@ export interface ToolSelectionIntent {
 export interface Turn {
     "id": TurnID;
     "sessionID": SessionID;
-    "parentTurnID"?: TurnID;
-    "rootTurnID"?: TurnID;
+    "parentTurnID": TurnID;
+    "rootTurnID": TurnID;
+    "owner": TurnOwner;
+    "scope": InteractionScope;
+    "policy": TurnExecutionPolicy;
+    "transcript": ConversationMessage[] | null;
     "revision": Revision;
     "state": TurnState;
     "createdAt": string;
@@ -1033,6 +1373,20 @@ export interface Turn {
     "activeModelOperationID"?: ModelOperationID;
     "outcome"?: TurnOutcome | null;
     "eventSequence": number;
+}
+
+export enum TurnExecutionMode {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    TurnExecutionModeAgent = "agent",
+    TurnExecutionModeSingleModel = "singleModel",
+};
+
+export interface TurnExecutionPolicy {
+    "mode"?: TurnExecutionMode;
 }
 
 export type TurnID = string;
@@ -1068,6 +1422,25 @@ export enum TurnOutcomeKind {
     TurnOutcomeCompleted = "completed",
     TurnOutcomeFailed = "failed",
     TurnOutcomeCancelled = "cancelled",
+};
+
+/**
+ * TurnOwner identifies the durable owner of a coherent interaction. BaseSession
+ * accepts external owner categories without importing WorkflowSession types.
+ */
+export interface TurnOwner {
+    "category"?: TurnOwnerCategory;
+    "id"?: string;
+}
+
+export enum TurnOwnerCategory {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    TurnOwnerCategoryNormal = "normal",
+    TurnOwnerCategoryExternal = "external",
 };
 
 export interface TurnSnapshot {

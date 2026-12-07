@@ -87,10 +87,6 @@ export interface MCPSettingsView {
     "revision": number;
 }
 
-/**
- * WorkflowStartCommand is the transport command accepted by the setup-owned
- * Workflow command service. Runtime v3 receives only a prepared ProgramSnapshot.
- */
 export interface WorkflowStartCommand {
     "meta": workflowsession$0.CommandMeta;
     "sessionID": basesession$0.SessionID;

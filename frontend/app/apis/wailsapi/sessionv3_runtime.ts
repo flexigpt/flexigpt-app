@@ -1,128 +1,145 @@
 import { Events } from '@wailsio/runtime';
 
 import type {
+	CancelTurnCommand,
+	CompleteCallAsErrorCommand,
+	ContinueTurnCommand,
+	DeleteSessionCommand,
+	EditAndResendCommand,
+	ExecuteCallsCommand,
+	PauseTurnCommand,
+	RenameSessionCommand,
+	ResumeTurnCommand,
+	RetryCallCommand,
+	SessionInstructionSkillPreviewRequest,
+	SessionInstructionSkillPreviewResult,
+	SessionUserMessageSkillTemplateCommand,
+	SessionUserMessageSkillTemplateResult,
+	SetAutomationHoldCommand,
+	SkipCallCommand,
+	UpdateContinuationInputCommand,
+	UpdateSessionConfigurationCommand,
+} from '@/spec/session';
+import type { SessionCommandMeta, SessionID, TurnID } from '@/spec/session_base';
+import type {
+	MCPAppExecuteToolCommand,
+	MCPAppOpenViewCommand,
+	MCPAppReadResourceRequest,
+	MCPAppResourceReadResult,
+	MCPAppStageContextCommand,
+} from '@/spec/session_mcp';
+import type { SessionStoreConversationProjection } from '@/spec/sessionstore';
+import type {
 	SessionV3AcceptTriggerEventCommand,
-	SessionV3ActivityProjection,
-	SessionV3AppInstance,
-	SessionV3AppResourceReadRequest,
-	SessionV3AppResourceReadResult,
 	SessionV3CancelExecutionCommand,
 	SessionV3CommandReceipt,
-	SessionV3CompleteConversationHandoffCommand,
-	SessionV3CompleteToolCallAsErrorCommand,
-	SessionV3ContinueExecutionCommand,
-	SessionV3ConversationProjection,
 	SessionV3CreateSessionCommand,
-	SessionV3DeleteSessionCommand,
-	SessionV3EditAndResendCommand,
-	SessionV3ExecuteAppToolCommand,
-	SessionV3ExecuteToolCallsCommand,
+	SessionV3DirectToolResponse,
+	SessionV3ExecuteDirectToolCommand,
 	SessionV3ExecuteWorkItemsCommand,
 	SessionV3Execution,
 	SessionV3ExecutionID,
 	SessionV3ExecutionListItem,
-	SessionV3ExecutionUsageProjection,
-	SessionV3InstructionSkillPreviewRequest,
-	SessionV3InstructionSkillPreviewResult,
-	SessionV3ListExecutionsRequest,
-	SessionV3ListSessionsRequest,
-	SessionV3ModelOperationProjection,
-	SessionV3OpenAppViewCommand,
 	SessionV3PauseExecutionCommand,
-	SessionV3RenameSessionCommand,
-	SessionV3ResolveWaitCommand,
+	SessionV3PublishConversationCommand,
+	SessionV3ResolveDirectToolWaitCommand,
+	SessionV3ResolveWorkflowWaitCommand,
 	SessionV3ResumeExecutionCommand,
-	SessionV3RetryToolCallCommand,
+	SessionV3RetryWorkItemCommand,
 	SessionV3RuntimeEvent,
-	SessionV3SearchSessionsRequest,
 	SessionV3SemanticSessionExport,
-	SessionV3Session,
+	SessionV3SessionCommandMeta,
 	SessionV3SessionID,
 	SessionV3SessionPage,
-	SessionV3SessionRuntimeProjection,
-	SessionV3SessionSnapshotProjection,
-	SessionV3SetAutomationHoldCommand,
 	SessionV3SetTriggerRegistrationStateCommand,
 	SessionV3SignalExecutionCommand,
-	SessionV3SkipToolCallCommand,
-	SessionV3StageAppContextCommand,
-	SessionV3SubmitMessageCommand,
-	SessionV3ToolAttemptProjection,
-	SessionV3ToolCallProjection,
-	SessionV3UpdateContinuationInputCommand,
-	SessionV3UpdateSessionDefaultsCommand,
-	SessionV3UserMessageSkillTemplatePreparationRequest,
-	SessionV3UserMessageSkillTemplateResult,
-	SessionV3WaitProjection,
+	SessionV3SubmitCommand,
+	SessionV3UnifiedSessionSnapshot,
+	SessionV3UnifiedTurnSnapshot,
+	SessionV3WorkflowCommandMeta,
 	SessionV3WorkflowProjection,
+	SessionV3WorkflowSelectionRequest,
+	SessionV3WorkflowSession,
 } from '@/spec/sessionv3';
 import type { WorkflowStartCommand, WorkflowTriggerRegistrationCommand } from '@/spec/workflow';
+import { SessionAutomationHoldScope, SessionWaitResolution } from '@/spec/session_base';
 import {
-	SessionV3AutomationHoldScope,
+	SessionV3RuntimeEventKind,
 	SessionV3TriggerRegistrationState,
 	SessionV3WaitResolution,
 } from '@/spec/sessionv3';
 
 import type { ISessionV3API } from '@/apis/interface';
 import {
-	sessionV3CommandReceiptFromWails,
+	sessionV3BaseCommandReceiptFromWails,
+	sessionV3ConversationProjectionFromWails,
+	sessionV3DirectToolResponseFromWails,
+	sessionV3ExecutionFromWails,
 	sessionV3ExecutionListFromWails,
-	sessionV3ProjectionArrayFromWails,
-	sessionV3ProjectionFromWails,
 	sessionV3RuntimeEventFromWails,
 	sessionV3SemanticSessionExportFromWails,
+	sessionV3SessionCommandReceiptFromWails,
 	sessionV3SessionPageFromWails,
+	sessionV3UnifiedSessionSnapshotFromWails,
+	sessionV3UnifiedTurnSnapshotFromWails,
+	sessionV3WorkflowCommandReceiptFromWails,
+	sessionV3WorkflowProjectionFromWails,
+	sessionV3WorkflowSessionFromWails,
 } from '@/apis/wailsapi/sessionv3_projection';
-import { enumToWails } from '@/apis/wailsapi/transport';
+import { enumToWails, requiredObject } from '@/apis/wailsapi/transport';
+import {
+	ExportSemanticSession,
+	ListWorkflowExecutions,
+	ListWorkflowSessions,
+	ReadWorkflow,
+	ReadWorkflowExecution,
+	ReadWorkflowSession,
+	SearchWorkflowSessions,
+} from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/sessionstorewrapper';
 import {
 	AcceptTriggerEvent,
-	Activities,
-	Apps,
 	CancelExecution,
-	CompleteConversationHandoff,
-	CompleteToolCallAsError,
-	ContinueExecution,
-	Conversation,
+	CancelTurn,
+	CompleteCallAsError,
+	ContinueTurn,
 	CreateSession,
 	DeleteSession,
 	EditAndResend,
 	ExecuteAppTool,
-	ExecuteToolCalls,
+	ExecuteCalls,
+	ExecuteDirectTool,
 	ExecuteWorkItems,
-	ExportSession,
-	ListExecutions,
-	ListSessions,
-	ModelOperations,
+	GetConversation,
+	GetSessionSnapshot,
+	GetTurnSnapshot,
 	OpenAppView,
 	PauseExecution,
+	PauseTurn,
 	PrepareUserMessageSkillTemplate,
 	PreviewInstructionSkill,
+	PublishConversation,
+	PublishRuntimeEvent,
 	ReadAppResource,
-	Execution as ReadExecution,
-	Session as ReadSession,
-	Workflow as ReadWorkflow,
 	RegisterWorkflowTriggers,
 	RenameSession,
-	ResolveWait,
+	ResolveDirectToolWait,
+	ResolveTurnWait,
+	ResolveWorkflowWait,
 	ResumeExecution,
-	RetryToolCall,
-	SearchSessions,
-	SessionRuntimeProjection,
+	ResumeTurn,
+	RetryCall,
+	RetryWorkItem,
+	SelectWorkflow,
 	SetAutomationHold,
 	SetTriggerRegistrationState,
 	SignalExecution,
-	SkipToolCall,
-	Snapshot,
+	SkipCall,
 	StageAppContext,
 	StartWorkflow,
-	SubmitMessage,
-	ToolAttempts,
-	ToolCalls,
+	Submit,
 	UpdateContinuationInput,
-	UpdateSessionDefaults,
-	Usage,
-	Waits,
-} from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/sessionv3wrapper';
+	UpdateSessionConfiguration,
+} from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/workflowsessionwrapper';
 
 const SESSION_V3_RUNTIME_EVENT_NAME = 'session-v3-runtime:event';
 
@@ -131,6 +148,15 @@ type RuntimeEventListener = (event: SessionV3RuntimeEvent) => void;
 const runtimeEventListeners = new Set<RuntimeEventListener>();
 let runtimeEventBridgeAttached = false;
 let runtimeEventBridgeUnsubscribe: (() => void) | undefined;
+
+type WailsSetTriggerRegistrationStateCommand = Parameters<typeof SetTriggerRegistrationState>[0];
+type WailsResolveWorkflowWaitCommand = Parameters<typeof ResolveWorkflowWait>[0];
+type WailsResolveTurnWaitCommand = Parameters<typeof ResolveTurnWait>[0];
+type WailsSetAutomationHoldCommand = Parameters<typeof SetAutomationHold>[0];
+type WailsExecuteDirectToolCommand = Parameters<typeof ExecuteDirectTool>[0];
+type WailsResolveDirectToolWaitCommand = Parameters<typeof ResolveDirectToolWait>[0];
+type WailsPublishConversationCommand = Parameters<typeof PublishConversation>[0];
+type WailsRuntimeEvent = Parameters<typeof PublishRuntimeEvent>[0];
 
 function dispatchRuntimeEvent(raw: unknown): void {
 	let event: SessionV3RuntimeEvent;
@@ -173,52 +199,201 @@ function detachRuntimeEventBridgeWhenUnused(): void {
 	unsubscribe?.();
 }
 
-function triggerRegistrationStateCommandToWails(
-	command: SessionV3SetTriggerRegistrationStateCommand
-): Parameters<typeof SetTriggerRegistrationState>[0] {
+function workflowMetaToWails(meta: SessionV3WorkflowCommandMeta) {
 	return {
-		...command,
-		state: enumToWails<
-			SessionV3TriggerRegistrationState,
-			NonNullable<Parameters<typeof SetTriggerRegistrationState>[0]['state']>
-		>(command.state, SessionV3TriggerRegistrationState, 'SetTriggerRegistrationStateCommand.state'),
+		id: meta.id,
+		expectedSessionRevision: meta.expectedSessionRevision,
+		expectedExecutionRevision: meta.expectedExecutionRevision,
+		expectedBindingGeneration: meta.expectedBindingGeneration,
 	};
 }
 
-function resolveWaitCommandToWails(command: SessionV3ResolveWaitCommand): Parameters<typeof ResolveWait>[0] {
+function sessionMetaToWails(meta: SessionV3SessionCommandMeta) {
+	return {
+		id: meta.id,
+		expectedBaseRevision: meta.expectedBaseRevision,
+		expectedWorkflowRevision: meta.expectedWorkflowRevision,
+		expectedTurnRevision: meta.expectedTurnRevision,
+		expectedExecutionRevision: meta.expectedExecutionRevision,
+		expectedBindingGeneration: meta.expectedBindingGeneration,
+	};
+}
+
+function workflowSelectionToWails(selection: SessionV3WorkflowSelectionRequest) {
+	return {
+		workflow: {
+			rootID: selection.workflow.rootID,
+			artifactID: selection.workflow.artifactID,
+			expectedRevision: selection.workflow.expectedRevision,
+			expectedDigest: selection.workflow.expectedDigest,
+		},
+		bindings: selection.bindings,
+	};
+}
+
+function createSessionCommandToWails(command: SessionV3CreateSessionCommand) {
 	return {
 		...command,
-		resolution: enumToWails<SessionV3WaitResolution, NonNullable<Parameters<typeof ResolveWait>[0]['resolution']>>(
-			command.resolution,
-			SessionV3WaitResolution,
-			'ResolveWaitCommand.resolution'
+		meta: sessionMetaToWails(command.meta),
+		workflow: command.workflow ? workflowSelectionToWails(command.workflow) : undefined,
+	};
+}
+
+function submitCommandToWails(command: SessionV3SubmitCommand) {
+	return {
+		...command,
+		meta: sessionMetaToWails(command.meta),
+		workflowSelection: command.workflowSelection ? workflowSelectionToWails(command.workflowSelection) : undefined,
+	};
+}
+
+function triggerRegistrationStateCommandToWails(
+	command: SessionV3SetTriggerRegistrationStateCommand
+): WailsSetTriggerRegistrationStateCommand {
+	return {
+		...command,
+		meta: workflowMetaToWails(command.meta),
+		state: enumToWails<SessionV3TriggerRegistrationState, WailsSetTriggerRegistrationStateCommand['state']>(
+			command.state,
+			SessionV3TriggerRegistrationState,
+			'SetTriggerRegistrationStateCommand.state'
 		),
 	};
 }
 
-function automationHoldCommandToWails(
-	command: SessionV3SetAutomationHoldCommand
-): Parameters<typeof SetAutomationHold>[0] {
-	const { scope, ...commandWithoutScope } = command;
+function resolveWorkflowWaitCommandToWails(
+	command: SessionV3ResolveWorkflowWaitCommand
+): WailsResolveWorkflowWaitCommand {
+	return {
+		...command,
+		meta: workflowMetaToWails(command.meta),
+		resolution: enumToWails<SessionV3WaitResolution, WailsResolveWorkflowWaitCommand['resolution']>(
+			command.resolution,
+			SessionV3WaitResolution,
+			'ResolveWorkflowWaitCommand.resolution'
+		),
+	};
+}
+
+function resolveTurnWaitCommandToWails(command: {
+	meta: SessionCommandMeta;
+	sessionID: SessionID;
+	turnID: TurnID;
+	waitID: string;
+	resolution: SessionWaitResolution;
+	input?: unknown;
+}): WailsResolveTurnWaitCommand {
+	return {
+		...command,
+		resolution: enumToWails<SessionWaitResolution, WailsResolveTurnWaitCommand['resolution']>(
+			command.resolution,
+			SessionWaitResolution,
+			'ResolveTurnWaitCommand.resolution'
+		),
+	};
+}
+
+function automationHoldCommandToWails(command: SetAutomationHoldCommand): WailsSetAutomationHoldCommand {
+	const { scope, ...rest } = command;
 
 	return {
-		...commandWithoutScope,
+		...rest,
 		...(scope === undefined
 			? {}
 			: {
-					scope: enumToWails<
-						SessionV3AutomationHoldScope,
-						NonNullable<Parameters<typeof SetAutomationHold>[0]['scope']>
-					>(scope, SessionV3AutomationHoldScope, 'SetAutomationHoldCommand.scope'),
+					scope: enumToWails<SessionAutomationHoldScope, NonNullable<WailsSetAutomationHoldCommand['scope']>>(
+						scope,
+						SessionAutomationHoldScope,
+						'SetAutomationHoldCommand.scope'
+					),
 				}),
 	};
 }
 
+function directToolCommandToWails(command: SessionV3ExecuteDirectToolCommand): WailsExecuteDirectToolCommand {
+	const { origin, target, ...rest } = command;
+
+	return {
+		...rest,
+		...(origin === undefined
+			? {}
+			: {
+					origin: enumToWails<
+						NonNullable<SessionV3ExecuteDirectToolCommand['origin']>,
+						NonNullable<WailsExecuteDirectToolCommand['origin']>
+					>(
+						origin,
+						{
+							Model: 'model',
+							User: 'user',
+							App: 'app',
+							Automation: 'automation',
+						} as const,
+						'ExecuteDirectToolCommand.origin'
+					),
+				}),
+		target: {
+			...target,
+			kind: enumToWails<
+				SessionV3ExecuteDirectToolCommand['target']['kind'],
+				WailsExecuteDirectToolCommand['target']['kind']
+			>(
+				target.kind,
+				{
+					Artifact: 'artifact',
+					MCP: 'mcp',
+				} as const,
+				'ExecuteDirectToolCommand.target.kind'
+			),
+		},
+	};
+}
+
+function resolveDirectToolWaitCommandToWails(
+	command: SessionV3ResolveDirectToolWaitCommand
+): WailsResolveDirectToolWaitCommand {
+	return {
+		...command,
+		resolution: enumToWails<SessionWaitResolution, WailsResolveDirectToolWaitCommand['resolution']>(
+			command.resolution,
+			SessionWaitResolution,
+			'ResolveDirectToolWaitCommand.resolution'
+		),
+	};
+}
+
+function publishConversationCommandToWails(
+	command: SessionV3PublishConversationCommand
+): WailsPublishConversationCommand {
+	/*
+	 * SessionV3PublishConversationCommand deliberately exposes frontend
+	 * projection records. The generated wrapper requires its backend DTO.
+	 * The command carries no frontend-only state, and the backend remains the
+	 * authoritative validator of the publication message group.
+	 */
+	return {
+		...command,
+		meta: workflowMetaToWails(command.meta),
+	} as unknown as WailsPublishConversationCommand;
+}
+
+function runtimeEventToWails(event: SessionV3RuntimeEvent): WailsRuntimeEvent {
+	return {
+		...event,
+		kind: enumToWails<SessionV3RuntimeEventKind, WailsRuntimeEvent['kind']>(
+			event.kind,
+			SessionV3RuntimeEventKind,
+			'PublishRuntimeEvent.kind'
+		),
+	};
+}
+
 /**
- * Wails transport adapter for the backend-owned SessionV3Wrapper.
+ * Wails adapter for the generated WorkflowSessionWrapper and SessionStoreWrapper.
  *
- * It contains the only frontend imports of generated Session V3 bindings.
- * The public application surface is SessionV3ManagementAPI.
+ * The generated bridge contains no SessionV3Wrapper module. The WorkflowSession
+ * and Store wrappers are the generated backend transport for the Session V3
+ * frontend façade.
  */
 export class WailsSessionV3API implements ISessionV3API {
 	subscribeRuntimeEvents(listener: RuntimeEventListener): () => void {
@@ -239,28 +414,43 @@ export class WailsSessionV3API implements ISessionV3API {
 	}
 
 	async createSession(command: SessionV3CreateSessionCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
-			await CreateSession(command as Parameters<typeof CreateSession>[0]),
+		return sessionV3SessionCommandReceiptFromWails(
+			await CreateSession(createSessionCommandToWails(command) as Parameters<typeof CreateSession>[0]),
 			'CreateSession'
 		);
 	}
 
-	async submitMessage(command: SessionV3SubmitMessageCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
-			await SubmitMessage(command as Parameters<typeof SubmitMessage>[0]),
-			'SubmitMessage'
+	async submit(command: SessionV3SubmitCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3SessionCommandReceiptFromWails(
+			await Submit(submitCommandToWails(command) as Parameters<typeof Submit>[0]),
+			'Submit'
+		);
+	}
+
+	async selectWorkflow(
+		meta: SessionV3SessionCommandMeta,
+		sessionID: SessionV3SessionID,
+		selection: SessionV3WorkflowSelectionRequest
+	): Promise<SessionV3CommandReceipt> {
+		return sessionV3SessionCommandReceiptFromWails(
+			await SelectWorkflow(
+				sessionMetaToWails(meta) as Parameters<typeof SelectWorkflow>[0],
+				sessionID as Parameters<typeof SelectWorkflow>[1],
+				workflowSelectionToWails(selection) as Parameters<typeof SelectWorkflow>[2]
+			),
+			'SelectWorkflow'
 		);
 	}
 
 	async startWorkflow(command: WorkflowStartCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
+		return sessionV3WorkflowCommandReceiptFromWails(
 			await StartWorkflow(command as Parameters<typeof StartWorkflow>[0]),
 			'StartWorkflow'
 		);
 	}
 
 	async registerWorkflowTriggers(command: WorkflowTriggerRegistrationCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
+		return sessionV3WorkflowCommandReceiptFromWails(
 			await RegisterWorkflowTriggers(command as Parameters<typeof RegisterWorkflowTriggers>[0]),
 			'RegisterWorkflowTriggers'
 		);
@@ -269,310 +459,287 @@ export class WailsSessionV3API implements ISessionV3API {
 	async setTriggerRegistrationState(
 		command: SessionV3SetTriggerRegistrationStateCommand
 	): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
+		return sessionV3WorkflowCommandReceiptFromWails(
 			await SetTriggerRegistrationState(triggerRegistrationStateCommandToWails(command)),
 			'SetTriggerRegistrationState'
 		);
 	}
 
 	async acceptTriggerEvent(command: SessionV3AcceptTriggerEventCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
+		return sessionV3WorkflowCommandReceiptFromWails(
 			await AcceptTriggerEvent(command as Parameters<typeof AcceptTriggerEvent>[0]),
 			'AcceptTriggerEvent'
 		);
 	}
 
 	async signalExecution(command: SessionV3SignalExecutionCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
+		return sessionV3WorkflowCommandReceiptFromWails(
 			await SignalExecution(command as Parameters<typeof SignalExecution>[0]),
 			'SignalExecution'
 		);
 	}
 
 	async executeWorkItems(command: SessionV3ExecuteWorkItemsCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
+		return sessionV3WorkflowCommandReceiptFromWails(
 			await ExecuteWorkItems(command as Parameters<typeof ExecuteWorkItems>[0]),
 			'ExecuteWorkItems'
 		);
 	}
 
-	async continueExecution(command: SessionV3ContinueExecutionCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
-			await ContinueExecution(command as Parameters<typeof ContinueExecution>[0]),
-			'ContinueExecution'
-		);
-	}
-
-	async completeConversationHandoff(
-		command: SessionV3CompleteConversationHandoffCommand
-	): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
-			await CompleteConversationHandoff(command as Parameters<typeof CompleteConversationHandoff>[0]),
-			'CompleteConversationHandoff'
+	async retryWorkItem(command: SessionV3RetryWorkItemCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3WorkflowCommandReceiptFromWails(
+			await RetryWorkItem(command as Parameters<typeof RetryWorkItem>[0]),
+			'RetryWorkItem'
 		);
 	}
 
 	async pauseExecution(command: SessionV3PauseExecutionCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
+		return sessionV3WorkflowCommandReceiptFromWails(
 			await PauseExecution(command as Parameters<typeof PauseExecution>[0]),
 			'PauseExecution'
 		);
 	}
 
 	async resumeExecution(command: SessionV3ResumeExecutionCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
+		return sessionV3WorkflowCommandReceiptFromWails(
 			await ResumeExecution(command as Parameters<typeof ResumeExecution>[0]),
 			'ResumeExecution'
 		);
 	}
 
 	async cancelExecution(command: SessionV3CancelExecutionCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
+		return sessionV3WorkflowCommandReceiptFromWails(
 			await CancelExecution(command as Parameters<typeof CancelExecution>[0]),
 			'CancelExecution'
 		);
 	}
 
-	async resolveWait(command: SessionV3ResolveWaitCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(await ResolveWait(resolveWaitCommandToWails(command)), 'ResolveWait');
-	}
-
-	async renameSession(command: SessionV3RenameSessionCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
-			await RenameSession(command as Parameters<typeof RenameSession>[0]),
-			'RenameSession'
+	async resolveWorkflowWait(command: SessionV3ResolveWorkflowWaitCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3WorkflowCommandReceiptFromWails(
+			await ResolveWorkflowWait(resolveWorkflowWaitCommandToWails(command)),
+			'ResolveWorkflowWait'
 		);
 	}
 
-	async updateSessionDefaults(command: SessionV3UpdateSessionDefaultsCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
-			await UpdateSessionDefaults(command as Parameters<typeof UpdateSessionDefaults>[0]),
-			'UpdateSessionDefaults'
+	async updateSessionConfiguration(command: UpdateSessionConfigurationCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3BaseCommandReceiptFromWails(
+			await UpdateSessionConfiguration(command as Parameters<typeof UpdateSessionConfiguration>[0])
 		);
+	}
+
+	async renameSession(command: RenameSessionCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3BaseCommandReceiptFromWails(await RenameSession(command as Parameters<typeof RenameSession>[0]));
+	}
+
+	async deleteSession(command: DeleteSessionCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3BaseCommandReceiptFromWails(await DeleteSession(command as Parameters<typeof DeleteSession>[0]));
+	}
+
+	async updateContinuationInput(command: UpdateContinuationInputCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3BaseCommandReceiptFromWails(
+			await UpdateContinuationInput(command as Parameters<typeof UpdateContinuationInput>[0])
+		);
+	}
+
+	async continueTurn(command: ContinueTurnCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3BaseCommandReceiptFromWails(await ContinueTurn(command as Parameters<typeof ContinueTurn>[0]));
+	}
+
+	async executeCalls(command: ExecuteCallsCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3BaseCommandReceiptFromWails(await ExecuteCalls(command as Parameters<typeof ExecuteCalls>[0]));
+	}
+
+	async retryCall(command: RetryCallCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3BaseCommandReceiptFromWails(await RetryCall(command as Parameters<typeof RetryCall>[0]));
+	}
+
+	async skipCall(command: SkipCallCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3BaseCommandReceiptFromWails(await SkipCall(command as Parameters<typeof SkipCall>[0]));
+	}
+
+	async completeCallAsError(command: CompleteCallAsErrorCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3BaseCommandReceiptFromWails(
+			// oxlint-disable-next-line unicorn/throw-new-error
+			await CompleteCallAsError(command as Parameters<typeof CompleteCallAsError>[0])
+		);
+	}
+
+	async resolveTurnWait(command: {
+		meta: SessionCommandMeta;
+		sessionID: SessionID;
+		turnID: TurnID;
+		waitID: string;
+		resolution: SessionWaitResolution;
+		input?: unknown;
+	}): Promise<SessionV3CommandReceipt> {
+		return sessionV3BaseCommandReceiptFromWails(await ResolveTurnWait(resolveTurnWaitCommandToWails(command)));
+	}
+
+	async setAutomationHold(command: SetAutomationHoldCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3BaseCommandReceiptFromWails(await SetAutomationHold(automationHoldCommandToWails(command)));
+	}
+
+	async pauseTurn(command: PauseTurnCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3BaseCommandReceiptFromWails(await PauseTurn(command as Parameters<typeof PauseTurn>[0]));
+	}
+
+	async resumeTurn(command: ResumeTurnCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3BaseCommandReceiptFromWails(await ResumeTurn(command as Parameters<typeof ResumeTurn>[0]));
+	}
+
+	async cancelTurn(command: CancelTurnCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3BaseCommandReceiptFromWails(await CancelTurn(command as Parameters<typeof CancelTurn>[0]));
+	}
+
+	async editAndResend(command: EditAndResendCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3BaseCommandReceiptFromWails(await EditAndResend(command as Parameters<typeof EditAndResend>[0]));
 	}
 
 	async prepareUserMessageSkillTemplate(
-		request: SessionV3UserMessageSkillTemplatePreparationRequest
-	): Promise<SessionV3UserMessageSkillTemplateResult> {
-		return sessionV3ProjectionFromWails<SessionV3UserMessageSkillTemplateResult>(
-			await PrepareUserMessageSkillTemplate(request as Parameters<typeof PrepareUserMessageSkillTemplate>[0]),
+		command: SessionUserMessageSkillTemplateCommand
+	): Promise<SessionUserMessageSkillTemplateResult> {
+		return requiredObject<SessionUserMessageSkillTemplateResult>(
+			await PrepareUserMessageSkillTemplate(command as Parameters<typeof PrepareUserMessageSkillTemplate>[0]),
 			'PrepareUserMessageSkillTemplate'
 		);
 	}
 
 	async previewInstructionSkill(
-		request: SessionV3InstructionSkillPreviewRequest
-	): Promise<SessionV3InstructionSkillPreviewResult> {
-		return sessionV3ProjectionFromWails<SessionV3InstructionSkillPreviewResult>(
-			await PreviewInstructionSkill(request as Parameters<typeof PreviewInstructionSkill>[0]),
+		command: SessionInstructionSkillPreviewRequest
+	): Promise<SessionInstructionSkillPreviewResult> {
+		return requiredObject<SessionInstructionSkillPreviewResult>(
+			await PreviewInstructionSkill(command as Parameters<typeof PreviewInstructionSkill>[0]),
 			'PreviewInstructionSkill'
 		);
 	}
 
-	async updateContinuationInput(command: SessionV3UpdateContinuationInputCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
-			await UpdateContinuationInput(command as Parameters<typeof UpdateContinuationInput>[0]),
-			'UpdateContinuationInput'
+	async openAppView(command: MCPAppOpenViewCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3BaseCommandReceiptFromWails(await OpenAppView(command as Parameters<typeof OpenAppView>[0]));
+	}
+
+	async executeAppTool(command: MCPAppExecuteToolCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3BaseCommandReceiptFromWails(await ExecuteAppTool(command as Parameters<typeof ExecuteAppTool>[0]));
+	}
+
+	async stageAppContext(command: MCPAppStageContextCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3BaseCommandReceiptFromWails(
+			await StageAppContext(command as Parameters<typeof StageAppContext>[0])
 		);
 	}
 
-	async executeToolCalls(command: SessionV3ExecuteToolCallsCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
-			await ExecuteToolCalls(command as Parameters<typeof ExecuteToolCalls>[0]),
-			'ExecuteToolCalls'
-		);
-	}
-
-	async retryToolCall(command: SessionV3RetryToolCallCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
-			await RetryToolCall(command as Parameters<typeof RetryToolCall>[0]),
-			'RetryToolCall'
-		);
-	}
-
-	async skipToolCall(command: SessionV3SkipToolCallCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
-			await SkipToolCall(command as Parameters<typeof SkipToolCall>[0]),
-			'SkipToolCall'
-		);
-	}
-
-	async completeToolCallAsError(command: SessionV3CompleteToolCallAsErrorCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
-			// oxlint-disable-next-line unicorn/throw-new-error
-			await CompleteToolCallAsError(command as Parameters<typeof CompleteToolCallAsError>[0]),
-			'CompleteToolCallAsError'
-		);
-	}
-
-	async setAutomationHold(command: SessionV3SetAutomationHoldCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
-			await SetAutomationHold(automationHoldCommandToWails(command)),
-			'SetAutomationHold'
-		);
-	}
-
-	async openAppView(command: SessionV3OpenAppViewCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
-			await OpenAppView(command as Parameters<typeof OpenAppView>[0]),
-			'OpenAppView'
-		);
-	}
-
-	async executeAppTool(command: SessionV3ExecuteAppToolCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
-			await ExecuteAppTool(command as Parameters<typeof ExecuteAppTool>[0]),
-			'ExecuteAppTool'
-		);
-	}
-
-	async stageAppContext(command: SessionV3StageAppContextCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
-			await StageAppContext(command as Parameters<typeof StageAppContext>[0]),
-			'StageAppContext'
-		);
-	}
-
-	async readAppResource(request: SessionV3AppResourceReadRequest): Promise<SessionV3AppResourceReadResult> {
-		return sessionV3ProjectionFromWails<SessionV3AppResourceReadResult>(
+	async readAppResource(request: MCPAppReadResourceRequest): Promise<MCPAppResourceReadResult> {
+		return requiredObject<MCPAppResourceReadResult>(
 			await ReadAppResource(request as Parameters<typeof ReadAppResource>[0]),
 			'ReadAppResource'
 		);
 	}
 
-	async editAndResend(command: SessionV3EditAndResendCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
-			await EditAndResend(command as Parameters<typeof EditAndResend>[0]),
-			'EditAndResend'
+	async executeDirectTool(command: SessionV3ExecuteDirectToolCommand): Promise<SessionV3DirectToolResponse> {
+		return sessionV3DirectToolResponseFromWails(
+			await ExecuteDirectTool(directToolCommandToWails(command)),
+			'ExecuteDirectTool'
 		);
 	}
 
-	async deleteSession(command: SessionV3DeleteSessionCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3CommandReceiptFromWails(
-			await DeleteSession(command as Parameters<typeof DeleteSession>[0]),
-			'DeleteSession'
+	async resolveDirectToolWait(command: SessionV3ResolveDirectToolWaitCommand): Promise<SessionV3DirectToolResponse> {
+		return sessionV3DirectToolResponseFromWails(
+			await ResolveDirectToolWait(resolveDirectToolWaitCommandToWails(command)),
+			'ResolveDirectToolWait'
 		);
 	}
 
-	async conversation(id: SessionV3SessionID): Promise<SessionV3ConversationProjection> {
-		return sessionV3ProjectionFromWails<SessionV3ConversationProjection>(
-			await Conversation(id as Parameters<typeof Conversation>[0]),
-			'Conversation'
+	async publishConversation(command: SessionV3PublishConversationCommand): Promise<SessionV3CommandReceipt> {
+		return sessionV3WorkflowCommandReceiptFromWails(
+			await PublishConversation(publishConversationCommandToWails(command)),
+			'PublishConversation'
 		);
 	}
 
-	async activities(id: SessionV3SessionID): Promise<SessionV3ActivityProjection> {
-		return sessionV3ProjectionFromWails<SessionV3ActivityProjection>(
-			await Activities(id as Parameters<typeof Activities>[0]),
-			'Activities'
+	async publishRuntimeEvent(event: SessionV3RuntimeEvent): Promise<void> {
+		await PublishRuntimeEvent(runtimeEventToWails(event));
+	}
+
+	async getConversation(sessionID: SessionV3SessionID): Promise<SessionStoreConversationProjection> {
+		return sessionV3ConversationProjectionFromWails(
+			await GetConversation(sessionID as Parameters<typeof GetConversation>[0]),
+			'GetConversation'
 		);
 	}
 
-	async sessionRuntimeProjection(id: SessionV3SessionID): Promise<SessionV3SessionRuntimeProjection> {
-		return sessionV3ProjectionFromWails<SessionV3SessionRuntimeProjection>(
-			await SessionRuntimeProjection(id as Parameters<typeof SessionRuntimeProjection>[0]),
-			'SessionRuntimeProjection'
+	async getSessionSnapshot(sessionID: SessionV3SessionID): Promise<SessionV3UnifiedSessionSnapshot> {
+		return sessionV3UnifiedSessionSnapshotFromWails(
+			await GetSessionSnapshot(sessionID as Parameters<typeof GetSessionSnapshot>[0]),
+			'GetSessionSnapshot'
 		);
 	}
 
-	async snapshot(id: SessionV3SessionID): Promise<SessionV3SessionSnapshotProjection> {
-		return sessionV3ProjectionFromWails<SessionV3SessionSnapshotProjection>(
-			await Snapshot(id as Parameters<typeof Snapshot>[0]),
-			'Snapshot'
+	async getTurnSnapshot(turnID: TurnID): Promise<SessionV3UnifiedTurnSnapshot> {
+		return sessionV3UnifiedTurnSnapshotFromWails(
+			await GetTurnSnapshot(turnID as Parameters<typeof GetTurnSnapshot>[0]),
+			'GetTurnSnapshot'
 		);
 	}
 
-	async modelOperations(id: SessionV3SessionID): Promise<SessionV3ModelOperationProjection[]> {
-		return sessionV3ProjectionArrayFromWails<SessionV3ModelOperationProjection>(
-			await ModelOperations(id as Parameters<typeof ModelOperations>[0]),
-			'ModelOperations'
+	async readWorkflow(sessionID: SessionV3SessionID): Promise<SessionV3WorkflowProjection> {
+		return sessionV3WorkflowProjectionFromWails(
+			await ReadWorkflow(sessionID as Parameters<typeof ReadWorkflow>[0]),
+			'ReadWorkflow'
 		);
 	}
 
-	async toolCalls(id: SessionV3SessionID): Promise<SessionV3ToolCallProjection[]> {
-		return sessionV3ProjectionArrayFromWails<SessionV3ToolCallProjection>(
-			await ToolCalls(id as Parameters<typeof ToolCalls>[0]),
-			'ToolCalls'
+	async readWorkflowSession(sessionID: SessionV3SessionID): Promise<SessionV3WorkflowSession> {
+		return sessionV3WorkflowSessionFromWails(
+			await ReadWorkflowSession(sessionID as Parameters<typeof ReadWorkflowSession>[0]),
+			'ReadWorkflowSession'
 		);
 	}
 
-	async toolAttempts(id: SessionV3SessionID): Promise<SessionV3ToolAttemptProjection[]> {
-		return sessionV3ProjectionArrayFromWails<SessionV3ToolAttemptProjection>(
-			await ToolAttempts(id as Parameters<typeof ToolAttempts>[0]),
-			'ToolAttempts'
-		);
-	}
-
-	async waits(id: SessionV3SessionID): Promise<SessionV3WaitProjection[]> {
-		return sessionV3ProjectionArrayFromWails<SessionV3WaitProjection>(
-			await Waits(id as Parameters<typeof Waits>[0]),
-			'Waits'
-		);
-	}
-
-	async apps(id: SessionV3SessionID): Promise<SessionV3AppInstance[]> {
-		return sessionV3ProjectionArrayFromWails<SessionV3AppInstance>(
-			await Apps(id as Parameters<typeof Apps>[0]),
-			'Apps'
-		);
-	}
-
-	async usage(id: SessionV3SessionID): Promise<SessionV3ExecutionUsageProjection[]> {
-		return sessionV3ProjectionArrayFromWails<SessionV3ExecutionUsageProjection>(
-			await Usage(id as Parameters<typeof Usage>[0]),
-			'Usage'
-		);
-	}
-
-	async workflow(id: SessionV3SessionID): Promise<SessionV3WorkflowProjection> {
-		return sessionV3ProjectionFromWails<SessionV3WorkflowProjection>(
-			await ReadWorkflow(id as Parameters<typeof ReadWorkflow>[0]),
-			'Workflow'
-		);
-	}
-
-	async execution(sessionID: SessionV3SessionID, executionID: SessionV3ExecutionID): Promise<SessionV3Execution> {
-		return sessionV3ProjectionFromWails<SessionV3Execution>(
-			await ReadExecution(
-				sessionID as Parameters<typeof ReadExecution>[0],
-				executionID as Parameters<typeof ReadExecution>[1]
+	async readWorkflowExecution(
+		sessionID: SessionV3SessionID,
+		executionID: SessionV3ExecutionID
+	): Promise<SessionV3Execution> {
+		return sessionV3ExecutionFromWails(
+			await ReadWorkflowExecution(
+				sessionID as Parameters<typeof ReadWorkflowExecution>[0],
+				executionID as Parameters<typeof ReadWorkflowExecution>[1]
 			),
-			'Execution'
+			'ReadWorkflowExecution'
 		);
 	}
 
-	async listSessions(request: SessionV3ListSessionsRequest): Promise<SessionV3SessionPage> {
+	async listWorkflowSessions(request: { pageSize?: number; pageToken?: string }): Promise<SessionV3SessionPage> {
 		return sessionV3SessionPageFromWails(
-			await ListSessions(request as Parameters<typeof ListSessions>[0]),
-			'ListSessions'
+			await ListWorkflowSessions(request as Parameters<typeof ListWorkflowSessions>[0]),
+			'ListWorkflowSessions'
 		);
 	}
 
-	async searchSessions(request: SessionV3SearchSessionsRequest): Promise<SessionV3SessionPage> {
+	async searchWorkflowSessions(request: {
+		query: string;
+		pageSize?: number;
+		pageToken?: string;
+	}): Promise<SessionV3SessionPage> {
 		return sessionV3SessionPageFromWails(
-			await SearchSessions(request as Parameters<typeof SearchSessions>[0]),
-			'SearchSessions'
+			await SearchWorkflowSessions(request as Parameters<typeof SearchWorkflowSessions>[0]),
+			'SearchWorkflowSessions'
 		);
 	}
 
-	async listExecutions(request: SessionV3ListExecutionsRequest): Promise<SessionV3ExecutionListItem[]> {
+	async listWorkflowExecutions(request: {
+		sessionID: SessionV3SessionID;
+		activeOnly?: boolean;
+		limit?: number;
+	}): Promise<SessionV3ExecutionListItem[]> {
 		return sessionV3ExecutionListFromWails(
-			await ListExecutions(request as Parameters<typeof ListExecutions>[0]),
-			'ListExecutions'
+			await ListWorkflowExecutions(request as Parameters<typeof ListWorkflowExecutions>[0]),
+			'ListWorkflowExecutions'
 		);
 	}
 
-	async session(id: SessionV3SessionID): Promise<SessionV3Session> {
-		return sessionV3ProjectionFromWails<SessionV3Session>(
-			await ReadSession(id as Parameters<typeof ReadSession>[0]),
-			'Session'
-		);
-	}
-
-	async exportSession(id: SessionV3SessionID): Promise<SessionV3SemanticSessionExport> {
+	async exportSemanticSession(sessionID: SessionV3SessionID): Promise<SessionV3SemanticSessionExport> {
 		return sessionV3SemanticSessionExportFromWails(
-			await ExportSession(id as Parameters<typeof ExportSession>[0]),
-			'ExportSession'
+			await ExportSemanticSession(sessionID as Parameters<typeof ExportSemanticSession>[0]),
+			'ExportSemanticSession'
 		);
 	}
 }

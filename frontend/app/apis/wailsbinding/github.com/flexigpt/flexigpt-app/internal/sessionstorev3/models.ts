@@ -74,9 +74,11 @@ export interface SemanticSessionExport {
 export interface SessionListItem {
     "id": basesession$0.SessionID;
     "revision": basesession$0.Revision;
+    "workflowRevision"?: basesession$0.Revision;
     "title"?: string;
     "createdAt": string;
     "updatedAt": string;
+    "workflowUpdatedAt": string;
     "executionCount": number;
     "activeExecutionIDs"?: workflowsession$0.ExecutionID[] | null;
     "turnCount"?: number;

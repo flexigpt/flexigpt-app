@@ -33,6 +33,15 @@ export function sessionCommandReceiptFromWails(value: unknown, operation: string
 	return {
 		commandID: requireWailsString(receipt.commandID, `${operation}.commandID`),
 		accepted: requireWailsBoolean(receipt.accepted, `${operation}.accepted`),
+		messageIDs: stringArrayFromWails(receipt.messageIDs, `${operation}.messageIDs`),
+		conversationRevision:
+			receipt.conversationRevision === null || receipt.conversationRevision === undefined
+				? undefined
+				: requireWailsFiniteNumber(receipt.conversationRevision, `${operation}.conversationRevision`),
+		conversationEpoch:
+			receipt.conversationEpoch === null || receipt.conversationEpoch === undefined
+				? undefined
+				: requireWailsFiniteNumber(receipt.conversationEpoch, `${operation}.conversationEpoch`),
 		duplicate:
 			receipt.duplicate === undefined ? undefined : requireWailsBoolean(receipt.duplicate, `${operation}.duplicate`),
 		sessionID: optionalWailsString(receipt.sessionID, `${operation}.sessionID`),

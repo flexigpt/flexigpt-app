@@ -133,61 +133,36 @@ import type {
 } from '@/spec/sessionstore';
 import type {
 	SessionV3AcceptTriggerEventCommand,
-	SessionV3ActivityProjection,
-	SessionV3AppInstance,
-	SessionV3AppResourceReadRequest,
-	SessionV3AppResourceReadResult,
 	SessionV3CancelExecutionCommand,
 	SessionV3CommandReceipt,
-	SessionV3CompleteConversationHandoffCommand,
-	SessionV3CompleteToolCallAsErrorCommand,
-	SessionV3ContinueExecutionCommand,
-	SessionV3ConversationProjection,
 	SessionV3CreateSessionCommand,
-	SessionV3DeleteSessionCommand,
-	SessionV3EditAndResendCommand,
-	SessionV3ExecuteAppToolCommand,
-	SessionV3ExecuteToolCallsCommand,
+	SessionV3DirectToolResponse,
+	SessionV3ExecuteDirectToolCommand,
 	SessionV3ExecuteWorkItemsCommand,
 	SessionV3Execution,
 	SessionV3ExecutionID,
 	SessionV3ExecutionListItem,
 	SessionV3ExecutionObserver,
-	SessionV3ExecutionUsageProjection,
-	SessionV3InstructionSkillPreviewRequest,
-	SessionV3InstructionSkillPreviewResult,
-	SessionV3ListExecutionsRequest,
-	SessionV3ListSessionsRequest,
-	SessionV3ModelOperationProjection,
-	SessionV3OpenAppViewCommand,
 	SessionV3PauseExecutionCommand,
-	SessionV3RenameSessionCommand,
-	SessionV3ResolveWaitCommand,
+	SessionV3PublishConversationCommand,
+	SessionV3ResolveDirectToolWaitCommand,
+	SessionV3ResolveWorkflowWaitCommand,
 	SessionV3ResumeExecutionCommand,
-	SessionV3RetryToolCallCommand,
+	SessionV3RetryWorkItemCommand,
 	SessionV3RuntimeEvent,
-	SessionV3SearchSessionsRequest,
 	SessionV3SemanticSessionExport,
-	SessionV3Session,
+	SessionV3SessionCommandMeta,
 	SessionV3SessionID,
 	SessionV3SessionPage,
-	SessionV3SessionRuntimeProjection,
-	SessionV3SessionSnapshotProjection,
-	SessionV3SetAutomationHoldCommand,
 	SessionV3SetTriggerRegistrationStateCommand,
 	SessionV3SignalExecutionCommand,
-	SessionV3SkipToolCallCommand,
 	SessionV3SnapshotObserver,
-	SessionV3StageAppContextCommand,
-	SessionV3SubmitMessageCommand,
-	SessionV3ToolAttemptProjection,
-	SessionV3ToolCallProjection,
-	SessionV3UpdateContinuationInputCommand,
-	SessionV3UpdateSessionDefaultsCommand,
-	SessionV3UserMessageSkillTemplatePreparationRequest,
-	SessionV3UserMessageSkillTemplateResult,
-	SessionV3WaitProjection,
+	SessionV3SubmitCommand,
+	SessionV3UnifiedSessionSnapshot,
+	SessionV3UnifiedTurnSnapshot,
 	SessionV3WorkflowProjection,
+	SessionV3WorkflowSelectionRequest,
+	SessionV3WorkflowSession,
 } from '@/spec/sessionv3';
 import type { AppTheme, DebugSettings, SettingsSchema } from '@/spec/setting';
 import type {
@@ -327,7 +302,12 @@ export interface ISessionV3API {
 	subscribeRuntimeEvents: (listener: (event: SessionV3RuntimeEvent) => void) => () => void;
 
 	createSession: (command: SessionV3CreateSessionCommand) => Promise<SessionV3CommandReceipt>;
-	submitMessage: (command: SessionV3SubmitMessageCommand) => Promise<SessionV3CommandReceipt>;
+	submit: (command: SessionV3SubmitCommand) => Promise<SessionV3CommandReceipt>;
+	selectWorkflow: (
+		meta: SessionV3SessionCommandMeta,
+		sessionID: SessionV3SessionID,
+		selection: SessionV3WorkflowSelectionRequest
+	) => Promise<SessionV3CommandReceipt>;
 
 	startWorkflow: (command: WorkflowStartCommand) => Promise<SessionV3CommandReceipt>;
 	registerWorkflowTriggers: (command: WorkflowTriggerRegistrationCommand) => Promise<SessionV3CommandReceipt>;
@@ -335,60 +315,69 @@ export interface ISessionV3API {
 		command: SessionV3SetTriggerRegistrationStateCommand
 	) => Promise<SessionV3CommandReceipt>;
 	acceptTriggerEvent: (command: SessionV3AcceptTriggerEventCommand) => Promise<SessionV3CommandReceipt>;
-
 	signalExecution: (command: SessionV3SignalExecutionCommand) => Promise<SessionV3CommandReceipt>;
 	executeWorkItems: (command: SessionV3ExecuteWorkItemsCommand) => Promise<SessionV3CommandReceipt>;
-	continueExecution: (command: SessionV3ContinueExecutionCommand) => Promise<SessionV3CommandReceipt>;
-	completeConversationHandoff: (
-		command: SessionV3CompleteConversationHandoffCommand
-	) => Promise<SessionV3CommandReceipt>;
+	retryWorkItem: (command: SessionV3RetryWorkItemCommand) => Promise<SessionV3CommandReceipt>;
 	pauseExecution: (command: SessionV3PauseExecutionCommand) => Promise<SessionV3CommandReceipt>;
 	resumeExecution: (command: SessionV3ResumeExecutionCommand) => Promise<SessionV3CommandReceipt>;
 	cancelExecution: (command: SessionV3CancelExecutionCommand) => Promise<SessionV3CommandReceipt>;
-	resolveWait: (command: SessionV3ResolveWaitCommand) => Promise<SessionV3CommandReceipt>;
+	resolveWorkflowWait: (command: SessionV3ResolveWorkflowWaitCommand) => Promise<SessionV3CommandReceipt>;
 
-	renameSession: (command: SessionV3RenameSessionCommand) => Promise<SessionV3CommandReceipt>;
-	updateSessionDefaults: (command: SessionV3UpdateSessionDefaultsCommand) => Promise<SessionV3CommandReceipt>;
+	updateSessionConfiguration: (command: UpdateSessionConfigurationCommand) => Promise<SessionV3CommandReceipt>;
+	renameSession: (command: RenameSessionCommand) => Promise<SessionV3CommandReceipt>;
+	deleteSession: (command: DeleteSessionCommand) => Promise<SessionV3CommandReceipt>;
+	updateContinuationInput: (command: UpdateContinuationInputCommand) => Promise<SessionV3CommandReceipt>;
+	continueTurn: (command: ContinueTurnCommand) => Promise<SessionV3CommandReceipt>;
+	executeCalls: (command: ExecuteCallsCommand) => Promise<SessionV3CommandReceipt>;
+	retryCall: (command: RetryCallCommand) => Promise<SessionV3CommandReceipt>;
+	skipCall: (command: SkipCallCommand) => Promise<SessionV3CommandReceipt>;
+	completeCallAsError: (command: CompleteCallAsErrorCommand) => Promise<SessionV3CommandReceipt>;
+	resolveTurnWait: (command: ResolveWaitCommand) => Promise<SessionV3CommandReceipt>;
+	setAutomationHold: (command: SetAutomationHoldCommand) => Promise<SessionV3CommandReceipt>;
+	pauseTurn: (command: PauseTurnCommand) => Promise<SessionV3CommandReceipt>;
+	resumeTurn: (command: ResumeTurnCommand) => Promise<SessionV3CommandReceipt>;
+	cancelTurn: (command: CancelTurnCommand) => Promise<SessionV3CommandReceipt>;
+	editAndResend: (command: EditAndResendCommand) => Promise<SessionV3CommandReceipt>;
+
 	prepareUserMessageSkillTemplate: (
-		request: SessionV3UserMessageSkillTemplatePreparationRequest
-	) => Promise<SessionV3UserMessageSkillTemplateResult>;
+		command: SessionUserMessageSkillTemplateCommand
+	) => Promise<SessionUserMessageSkillTemplateResult>;
 	previewInstructionSkill: (
-		request: SessionV3InstructionSkillPreviewRequest
-	) => Promise<SessionV3InstructionSkillPreviewResult>;
-	updateContinuationInput: (command: SessionV3UpdateContinuationInputCommand) => Promise<SessionV3CommandReceipt>;
+		command: SessionInstructionSkillPreviewRequest
+	) => Promise<SessionInstructionSkillPreviewResult>;
 
-	executeToolCalls: (command: SessionV3ExecuteToolCallsCommand) => Promise<SessionV3CommandReceipt>;
-	retryToolCall: (command: SessionV3RetryToolCallCommand) => Promise<SessionV3CommandReceipt>;
-	skipToolCall: (command: SessionV3SkipToolCallCommand) => Promise<SessionV3CommandReceipt>;
-	completeToolCallAsError: (command: SessionV3CompleteToolCallAsErrorCommand) => Promise<SessionV3CommandReceipt>;
-	setAutomationHold: (command: SessionV3SetAutomationHoldCommand) => Promise<SessionV3CommandReceipt>;
+	openAppView: (command: MCPAppOpenViewCommand) => Promise<SessionV3CommandReceipt>;
+	executeAppTool: (command: MCPAppExecuteToolCommand) => Promise<SessionV3CommandReceipt>;
+	stageAppContext: (command: MCPAppStageContextCommand) => Promise<SessionV3CommandReceipt>;
+	readAppResource: (request: MCPAppReadResourceRequest) => Promise<MCPAppResourceReadResult>;
 
-	openAppView: (command: SessionV3OpenAppViewCommand) => Promise<SessionV3CommandReceipt>;
-	executeAppTool: (command: SessionV3ExecuteAppToolCommand) => Promise<SessionV3CommandReceipt>;
-	stageAppContext: (command: SessionV3StageAppContextCommand) => Promise<SessionV3CommandReceipt>;
-	readAppResource: (request: SessionV3AppResourceReadRequest) => Promise<SessionV3AppResourceReadResult>;
+	executeDirectTool: (command: SessionV3ExecuteDirectToolCommand) => Promise<SessionV3DirectToolResponse>;
+	resolveDirectToolWait: (command: SessionV3ResolveDirectToolWaitCommand) => Promise<SessionV3DirectToolResponse>;
 
-	editAndResend: (command: SessionV3EditAndResendCommand) => Promise<SessionV3CommandReceipt>;
-	deleteSession: (command: SessionV3DeleteSessionCommand) => Promise<SessionV3CommandReceipt>;
+	publishConversation: (command: SessionV3PublishConversationCommand) => Promise<SessionV3CommandReceipt>;
+	publishRuntimeEvent: (event: SessionV3RuntimeEvent) => Promise<void>;
 
-	conversation: (id: SessionV3SessionID) => Promise<SessionV3ConversationProjection>;
-	activities: (id: SessionV3SessionID) => Promise<SessionV3ActivityProjection>;
-	sessionRuntimeProjection: (id: SessionV3SessionID) => Promise<SessionV3SessionRuntimeProjection>;
-	snapshot: (id: SessionV3SessionID) => Promise<SessionV3SessionSnapshotProjection>;
-	modelOperations: (id: SessionV3SessionID) => Promise<SessionV3ModelOperationProjection[]>;
-	toolCalls: (id: SessionV3SessionID) => Promise<SessionV3ToolCallProjection[]>;
-	toolAttempts: (id: SessionV3SessionID) => Promise<SessionV3ToolAttemptProjection[]>;
-	waits: (id: SessionV3SessionID) => Promise<SessionV3WaitProjection[]>;
-	apps: (id: SessionV3SessionID) => Promise<SessionV3AppInstance[]>;
-	usage: (id: SessionV3SessionID) => Promise<SessionV3ExecutionUsageProjection[]>;
-	workflow: (id: SessionV3SessionID) => Promise<SessionV3WorkflowProjection>;
-	execution: (sessionID: SessionV3SessionID, executionID: SessionV3ExecutionID) => Promise<SessionV3Execution>;
-
-	listSessions: (request: SessionV3ListSessionsRequest) => Promise<SessionV3SessionPage>;
-	searchSessions: (request: SessionV3SearchSessionsRequest) => Promise<SessionV3SessionPage>;
-	listExecutions: (request: SessionV3ListExecutionsRequest) => Promise<SessionV3ExecutionListItem[]>;
-	session: (id: SessionV3SessionID) => Promise<SessionV3Session>;
-	exportSession: (id: SessionV3SessionID) => Promise<SessionV3SemanticSessionExport>;
+	getConversation: (sessionID: SessionV3SessionID) => Promise<SessionStoreConversationProjection>;
+	getSessionSnapshot: (sessionID: SessionV3SessionID) => Promise<SessionV3UnifiedSessionSnapshot>;
+	getTurnSnapshot: (turnID: TurnID) => Promise<SessionV3UnifiedTurnSnapshot>;
+	readWorkflow: (sessionID: SessionV3SessionID) => Promise<SessionV3WorkflowProjection>;
+	readWorkflowSession: (sessionID: SessionV3SessionID) => Promise<SessionV3WorkflowSession>;
+	readWorkflowExecution: (
+		sessionID: SessionV3SessionID,
+		executionID: SessionV3ExecutionID
+	) => Promise<SessionV3Execution>;
+	listWorkflowSessions: (request: { pageSize?: number; pageToken?: string }) => Promise<SessionV3SessionPage>;
+	searchWorkflowSessions: (request: {
+		query: string;
+		pageSize?: number;
+		pageToken?: string;
+	}) => Promise<SessionV3SessionPage>;
+	listWorkflowExecutions: (request: {
+		sessionID: SessionV3SessionID;
+		activeOnly?: boolean;
+		limit?: number;
+	}) => Promise<SessionV3ExecutionListItem[]>;
+	exportSemanticSession: (sessionID: SessionV3SessionID) => Promise<SessionV3SemanticSessionExport>;
 }
 
 export interface ISessionV3ManagementAPI extends ISessionV3API {
