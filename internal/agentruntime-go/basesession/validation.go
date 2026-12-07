@@ -264,63 +264,16 @@ func (t Turn) Validate(sessionID SessionID) error {
 
 func CloneSession(value Session) Session {
 	cloned := jsonutil.CloneJSONInValue(value)
-	for index := range value.Turns {
-		cloned.Turns[index].Transcript = cloneConversationMessages(
-			value.Turns[index].Transcript,
-		)
-	}
-	for index := range value.Conversation.Messages {
-		if index < len(cloned.Conversation.Messages) {
-			cloned.Conversation.Messages[index].AttachmentReferences = jsonutil.CloneJSONInValue(
-				value.Conversation.Messages[index].AttachmentReferences,
-			)
-		}
-	}
-	for turnIndex := range value.Turns {
-		if turnIndex >= len(cloned.Turns) {
-			break
-		}
-		cloned.Turns[turnIndex].Continuation.AttachmentReferences = jsonutil.CloneJSONInValue(
-			value.Turns[turnIndex].Continuation.AttachmentReferences,
-		)
-		for opIndex := range value.Turns[turnIndex].ModelOperations {
-			if opIndex >= len(cloned.Turns[turnIndex].ModelOperations) {
-				break
-			}
-			srcOp := value.Turns[turnIndex].ModelOperations[opIndex]
-			dstOp := &cloned.Turns[turnIndex].ModelOperations[opIndex]
-			dstOp.Current.AttachmentReferences = jsonutil.CloneJSONInValue(srcOp.Current.AttachmentReferences)
-			for histIndex := range srcOp.History {
-				if histIndex < len(dstOp.History) {
-					dstOp.History[histIndex].AttachmentReferences = jsonutil.CloneJSONInValue(
-						srcOp.History[histIndex].AttachmentReferences,
-					)
-				}
-			}
-		}
+	for index := range cloned.Turns {
+		// Continuation shares its request wire shape with UserInput, but
+		// source references are command-only and never belong in a snapshot.
+		cloned.Turns[index].Continuation.AttachmentReferences = nil
 	}
 	return cloned
 }
 
 func CloneTurn(value Turn) Turn {
 	cloned := jsonutil.CloneJSONInValue(value)
-	cloned.Continuation.AttachmentReferences = jsonutil.CloneJSONInValue(value.Continuation.AttachmentReferences)
-	cloned.Transcript = cloneConversationMessages(value.Transcript)
-
-	for opIndex := range value.ModelOperations {
-		if opIndex >= len(cloned.ModelOperations) {
-			break
-		}
-		srcOp := value.ModelOperations[opIndex]
-		dstOp := &cloned.ModelOperations[opIndex]
-		dstOp.Current.AttachmentReferences = jsonutil.CloneJSONInValue(srcOp.Current.AttachmentReferences)
-		for histIndex := range srcOp.History {
-			if histIndex < len(dstOp.History) {
-				dstOp.History[histIndex].AttachmentReferences = jsonutil.CloneJSONInValue(
-					srcOp.History[histIndex].AttachmentReferences,
-				)
-			}
-		}
-	}
+	cloned.Continuation.AttachmentReferences = nil
 	return cloned
 }

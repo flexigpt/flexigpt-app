@@ -65,6 +65,9 @@ func (v *SubmitLimits) Validate() error {
 	if err := basesession.ValidateTurnLimits(v.Turn); err != nil {
 		return err
 	}
+	if v.Execution == nil {
+		return nil
+	}
 	return v.Execution.Validate()
 }
 
@@ -119,6 +122,23 @@ type UnifiedSessionSnapshot struct {
 	ForegroundExecutionID workflowsessionRuntime.ExecutionID        `json:"foregroundExecutionID,omitempty"`
 	BaseEventSequence     uint64                                    `json:"baseEventSequence"`
 	WorkflowEventSequence uint64                                    `json:"workflowEventSequence"`
+}
+
+// TurnWorkflowProvenance identifies every graph WorkItem and graph Attempt
+// that owns or historically owned the returned Base Turn.
+type TurnWorkflowProvenance struct {
+	ExecutionID      workflowsessionRuntime.ExecutionID    `json:"executionID"`
+	WorkItemID       workflowsessionRuntime.WorkItemID     `json:"workItemID"`
+	FrameID          workflowsessionRuntime.ProgramFrameID `json:"frameID"`
+	AttemptIDs       []workflowsessionRuntime.AttemptID    `json:"attemptIDs,omitempty"`
+	CurrentReference bool                                  `json:"currentReference,omitempty"`
+}
+
+// UnifiedTurnSnapshot preserves the complete Base Turn read model and adds
+// graph-owned provenance without duplicating Base Turn state.
+type UnifiedTurnSnapshot struct {
+	Base     basesession.TurnSnapshot `json:"base"`
+	Workflow []TurnWorkflowProvenance `json:"workflow,omitempty"`
 }
 
 type UnifiedSessionEventOwner string
@@ -701,8 +721,58 @@ func (s *SessionService) GetSessionSnapshot(
 func (s *SessionService) GetTurnSnapshot(
 	ctx context.Context,
 	turnID basesession.TurnID,
-) (basesession.TurnSnapshot, error) {
-	return s.base.GetTurnSnapshot(ctx, turnID)
+) (UnifiedTurnSnapshot, error) {
+	baseSnapshot, err := s.base.GetTurnSnapshot(ctx, turnID)
+	if err != nil {
+		return UnifiedTurnSnapshot{}, err
+	}
+	output := UnifiedTurnSnapshot{Base: baseSnapshot}
+
+	workflowSession, err := s.workflow.GetSession(ctx, baseSnapshot.SessionID)
+	if errors.Is(err, workflowsessionRuntime.ErrSessionNotFound) {
+		return output, nil
+	}
+	if err != nil {
+		return UnifiedTurnSnapshot{}, err
+	}
+	output.Workflow = workflowTurnProvenance(workflowSession, turnID)
+	return output, nil
+}
+
+func workflowTurnProvenance(
+	session workflowsessionRuntime.Session,
+	turnID basesession.TurnID,
+) []TurnWorkflowProvenance {
+	output := make([]TurnWorkflowProvenance, 0)
+	for _, execution := range session.Executions {
+		for _, item := range execution.WorkItems {
+			if item.Input.BaseTurn == nil {
+				continue
+			}
+
+			current := item.Input.BaseTurn.Reference != nil &&
+				item.Input.BaseTurn.Reference.TurnID == turnID
+			attemptIDs := make([]workflowsessionRuntime.AttemptID, 0)
+			for _, attempt := range execution.Attempts {
+				if attempt.WorkItemID == item.ID &&
+					attempt.BaseTurnID == turnID {
+					attemptIDs = append(attemptIDs, attempt.ID)
+				}
+			}
+			if !current && len(attemptIDs) == 0 {
+				continue
+			}
+
+			output = append(output, TurnWorkflowProvenance{
+				ExecutionID:      execution.ID,
+				WorkItemID:       item.ID,
+				FrameID:          item.FrameID,
+				AttemptIDs:       attemptIDs,
+				CurrentReference: current,
+			})
+		}
+	}
+	return output
 }
 
 func (s *SessionService) GetConversation(

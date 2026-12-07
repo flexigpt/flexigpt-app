@@ -1092,7 +1092,7 @@ func canonicalValue(
 	if !value.Valid() {
 		return nil, errors.New("value is not canonical JSON")
 	}
-	return value.Clone(), nil
+	return value, nil
 }
 
 func artifactRef(selection basesession.ArtifactSelection) (artifactModel.ArtifactRef, error) {

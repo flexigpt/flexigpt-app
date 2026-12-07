@@ -21,18 +21,19 @@ const (
 )
 
 type SessionSubmission struct {
-	CommandID       basesession.CommandID                  `json:"commandID"`
-	ExecutionID     ExecutionID                            `json:"executionID"`
-	InputCommandID  basesession.CommandID                  `json:"inputCommandID,omitempty"`
-	StartCommandID  basesession.CommandID                  `json:"startCommandID"`
-	Origin          WorkflowExecutionOrigin                `json:"origin"`
-	Program         ProgramSnapshot                        `json:"program"`
-	ExecutionLimits *ExecutionBudget                       `json:"executionLimits,omitempty"`
-	PreparedInput   *basesession.PreparedConversationInput `json:"preparedInput,omitempty"`
-	State           SessionSubmissionState                 `json:"state"`
-	Error           *SanitizedError                        `json:"error,omitempty"`
-	CreatedAt       time.Time                              `json:"createdAt"`
-	UpdatedAt       time.Time                              `json:"updatedAt"`
+	CommandID             basesession.CommandID                  `json:"commandID"`
+	ExecutionID           ExecutionID                            `json:"executionID"`
+	InputCommandID        basesession.CommandID                  `json:"inputCommandID,omitempty"`
+	StartCommandID        basesession.CommandID                  `json:"startCommandID"`
+	Origin                WorkflowExecutionOrigin                `json:"origin"`
+	Program               ProgramSnapshot                        `json:"program"`
+	ExecutionLimits       *ExecutionBudget                       `json:"executionLimits,omitempty"`
+	PreparedInput         *basesession.PreparedConversationInput `json:"preparedInput,omitempty"`
+	AdmittedInputBoundary *basesession.ConversationBoundary      `json:"admittedInputBoundary,omitempty"`
+	State                 SessionSubmissionState                 `json:"state"`
+	Error                 *SanitizedError                        `json:"error,omitempty"`
+	CreatedAt             time.Time                              `json:"createdAt"`
+	UpdatedAt             time.Time                              `json:"updatedAt"`
 }
 
 func (s SessionSubmissionState) Terminal() bool {
@@ -74,6 +75,9 @@ func (s SessionSubmission) Validate(sessionID basesession.SessionID) error {
 	if err := s.Origin.Validate(); err != nil {
 		return err
 	}
+	if err := validateSubmissionAdmittedInputBoundary(s.Origin, s.AdmittedInputBoundary); err != nil {
+		return err
+	}
 	if s.ExecutionLimits != nil {
 		if err := s.ExecutionLimits.Validate(); err != nil {
 			return err
@@ -88,6 +92,11 @@ func (s SessionSubmission) Validate(sessionID basesession.SessionID) error {
 		if !s.Origin.Foreground || s.PreparedInput == nil {
 			return errors.New(
 				"pending input submission has no foreground input",
+			)
+		}
+		if *s.AdmittedInputBoundary != s.PreparedInput.ResultBoundary {
+			return errors.New(
+				"pending input submission boundary differs from prepared input",
 			)
 		}
 		if err := validateSubmissionPreparedInput(
@@ -111,6 +120,11 @@ func (s SessionSubmission) Validate(sessionID basesession.SessionID) error {
 				*s.PreparedInput,
 			); err != nil {
 				return err
+			}
+			if *s.AdmittedInputBoundary != s.PreparedInput.ResultBoundary {
+				return errors.New(
+					"starting submission boundary differs from prepared input",
+				)
 			}
 		}
 		if _, err := validatePreparedWorkflowStartProgram(s.Program); err != nil {
@@ -144,6 +158,31 @@ func (s SessionSubmission) Validate(sessionID basesession.SessionID) error {
 
 	default:
 		return errors.New("workflow submission state is invalid")
+	}
+	return nil
+}
+
+func validateSubmissionAdmittedInputBoundary(
+	origin WorkflowExecutionOrigin,
+	boundary *basesession.ConversationBoundary,
+) error {
+	if !origin.Foreground {
+		if boundary != nil {
+			return errors.New(
+				"non-foreground workflow submission has an admitted input boundary",
+			)
+		}
+		return nil
+	}
+	if boundary == nil || boundary.MessageID == "" {
+		return errors.New(
+			"foreground workflow submission has no admitted input boundary",
+		)
+	}
+	if boundary.MessageID != origin.InputMessageID {
+		return errors.New(
+			"workflow submission input boundary differs from execution origin",
+		)
 	}
 	return nil
 }
@@ -304,6 +343,11 @@ func (r *Runtime) SubmitSessionWork(
 			}
 
 			now := r.now()
+			var admittedInputBoundary *basesession.ConversationBoundary
+			if command.Origin.Foreground {
+				boundary := command.PreparedInput.ResultBoundary
+				admittedInputBoundary = &boundary
+			}
 			submission := SessionSubmission{
 				CommandID:   command.Meta.ID,
 				ExecutionID: command.ExecutionID,
@@ -313,13 +357,14 @@ func (r *Runtime) SubmitSessionWork(
 				StartCommandID: basesession.CommandID(
 					"workflow-submit-start:" + string(command.Meta.ID),
 				),
-				Origin:          command.Origin,
-				Program:         command.Program,
-				ExecutionLimits: command.ExecutionLimits,
-				PreparedInput:   command.PreparedInput,
-				State:           SessionSubmissionStateStarting,
-				CreatedAt:       now,
-				UpdatedAt:       now,
+				Origin:                command.Origin,
+				Program:               command.Program,
+				ExecutionLimits:       command.ExecutionLimits,
+				PreparedInput:         command.PreparedInput,
+				AdmittedInputBoundary: admittedInputBoundary,
+				State:                 SessionSubmissionStateStarting,
+				CreatedAt:             now,
+				UpdatedAt:             now,
 			}
 			if command.Origin.Foreground {
 				submission.State = SessionSubmissionStatePendingInput
@@ -587,8 +632,12 @@ func submissionInputAdmitted(
 				"existing submission message belongs to another owner",
 			)
 		}
-		if submission.PreparedInput != nil &&
-			basesession.ConversationBoundaryForSession(base) != submission.PreparedInput.ResultBoundary {
+		expectedBoundary := submission.AdmittedInputBoundary
+		if expectedBoundary == nil && submission.PreparedInput != nil {
+			expectedBoundary = &submission.PreparedInput.ResultBoundary
+		}
+		if expectedBoundary != nil &&
+			basesession.ConversationBoundaryForSession(base) != *expectedBoundary {
 			return false, errors.New("admitted submission input has an unexpected conversation boundary")
 		}
 		return true, nil
@@ -616,15 +665,18 @@ func (r *Runtime) markSubmissionStarting(
 		submission == nil || submission.State.Terminal() {
 		return false
 	}
-	if submission.State == SessionSubmissionStateStarting {
-		return true
-	}
-	if submission.State != SessionSubmissionStatePendingInput {
+	if submission.State != SessionSubmissionStatePendingInput &&
+		submission.State != SessionSubmissionStateStarting {
 		return false
+	}
+	if submission.State == SessionSubmissionStateStarting &&
+		submission.PreparedInput == nil {
+		return true
 	}
 
 	previous := jsonutil.CloneJSONInValue(*session)
 	submission.State = SessionSubmissionStateStarting
+	submission.PreparedInput = nil
 	submission.UpdatedAt = r.now()
 	r.touchSessionLocked(session)
 	if err := r.persistLocked(

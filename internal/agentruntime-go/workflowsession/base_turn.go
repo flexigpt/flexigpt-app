@@ -733,6 +733,43 @@ func (r *Runtime) initializeBaseTurnWorkLocked(
 	return nil
 }
 
+// initializePendingBaseTurnLocked creates the next stable Base Turn identity
+// for a retry. It reuses BaseSession retry reconstruction instead of retaining
+// the prior executable transcript in Workflow state.
+func (r *Runtime) initializePendingBaseTurnLocked(
+	session *Session,
+	execution *Execution,
+	item *WorkItem,
+) error {
+	if session == nil || execution == nil || item == nil ||
+		item.Input.BaseTurn == nil {
+		return errors.New("base turn retry owner is unavailable")
+	}
+	if item.Input.BaseTurn.Reference != nil {
+		return nil
+	}
+	if err := r.initializeBaseTurnWorkLocked(execution, item); err != nil {
+		return err
+	}
+	if item.Input.BaseTurn.Reference == nil {
+		return errors.New("base turn retry has no new admission reference")
+	}
+	if item.Input.BaseTurn.Handoff == nil {
+		return nil
+	}
+	frame := mutableFrame(execution, item.FrameID)
+	if frame == nil {
+		return errors.New("base turn handoff frame is unavailable")
+	}
+	return r.applyBaseTurnHandoffLocked(
+		session,
+		execution,
+		frame,
+		*item,
+		*item.Input.BaseTurn.Handoff,
+	)
+}
+
 func (r *Runtime) baseTurnAdmissionAllowedLocked(
 	execution Execution,
 	item WorkItem,
@@ -796,6 +833,41 @@ func (r *Runtime) dispatchBaseTurn(
 
 	work := item.Input.BaseTurn
 	reference := work.Reference
+	var retrySnapshot *Session
+	if reference == nil {
+		before := jsonutil.CloneJSONInValue(*session)
+		retrySnapshot = &before
+		if initializeErr := r.initializePendingBaseTurnLocked(
+			session,
+			execution,
+			item,
+		); initializeErr != nil {
+			execution = r.settleUndispatchedWorkLocked(
+				session,
+				execution,
+				item,
+				WorkItemStateFailed,
+				&SanitizedError{
+					Code:     "base_turn_admission_initialization_failed",
+					Category: ErrorCategoryExecution,
+					Message:  initializeErr.Error(),
+				},
+				true,
+			)
+			if execution != nil {
+				_ = r.commitTerminalMutationLocked(
+					ctx,
+					session,
+					execution.ID,
+					checkpointReasonBaseTurnIntegrityFailed,
+					RuntimeEventWorkChanged,
+				)
+			}
+			r.mu.Unlock()
+			return
+		}
+		reference = work.Reference
+	}
 	if reference == nil {
 		r.mu.Unlock()
 		return
@@ -937,7 +1009,11 @@ func (r *Runtime) dispatchBaseTurn(
 		r.touchExecutionLocked(session, execution)
 		if err := r.persistLocked(ctx, checkpointReasonBaseTurnAdmission, session); err != nil {
 			delete(r.baseTurnAdmissions, key)
-			*session = previous
+			if retrySnapshot != nil {
+				*session = *retrySnapshot
+			} else {
+				*session = previous
+			}
 			r.mu.Unlock()
 			return
 		}
@@ -1651,7 +1727,11 @@ func (r *Runtime) applyBaseTurnHandoffLocked(
 		if current.ConversationID != intent.ConversationID {
 			continue
 		}
-		current.PreviousOwner = &current.Owner
+		if current.ActiveHandoffID == intent.ID {
+			return nil
+		}
+		previous := cloneConversationParticipant(current.Owner)
+		current.PreviousOwner = &previous
 		current.Owner = target
 		current.ActiveHandoffID = intent.ID
 		current.RestoreOnCompletion = intent.RestoreOnCompletion

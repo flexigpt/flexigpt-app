@@ -795,9 +795,7 @@ func eventData(value runtimeEventData) jsonutil.CanonicalValue {
 }
 
 func cloneConversationMessage(value ConversationMessage) ConversationMessage {
-	cloned := jsonutil.CloneJSONInValue(value)
-	cloned.AttachmentReferences = jsonutil.CloneJSONInValue(value.AttachmentReferences)
-	return cloned
+	return jsonutil.CloneJSONInValue(value)
 }
 
 func cloneConversationMessages(values []ConversationMessage) []ConversationMessage {

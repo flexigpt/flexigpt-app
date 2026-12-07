@@ -159,6 +159,10 @@ Request-owned values can move directly into durable admission and command
 state. Copies remain only where a runtime lock is released, a mutable runtime
 aggregate is exposed as a snapshot, or a durable checkpoint requires isolation.
 
+After Base admits a foreground message, WorkflowSession removes the copied
+prepared-input payload. It retains the origin message identity and exact
+post-admission conversation boundary while Workflow start remains pending.
+
 ## 3. End-to-end flows
 
 ### 3.1. Session creation
@@ -198,6 +202,9 @@ The admission sequence is:
 - Release graph scheduling only after the required Base input and graph intent are durable.
 
 Pending durable input contains admitted semantic content and attachment handles, not mutable attachment source references.
+
+After Base input admission is accepted or observed, pending Workflow state
+retains its exact result boundary but not a second message payload.
 
 `PreparedConversationInput` also retains the exact post-admission
 conversation boundary. WorkflowSession transfers that boundary to foreground
@@ -325,6 +332,10 @@ message without replacing its historical `ModelOperationID` or hydrated provider
 facts. BaseSession reconstructs this retry from the prior authoritative Turn;
 WorkflowSession retains and submits only the source Turn identity. The retry
 stores its own operation current and appends only its new assistant outcome.
+Each retry receives a fresh Base Turn identity and deterministic Base command
+identity. Once a source Turn exists, WorkflowSession discards the original
+admission payload and does not retain a second executable transcript or
+captured invocation.
 
 ### 3.9. Edit and resend
 
@@ -628,6 +639,10 @@ until the final transport replacement removes the duplicate surface.
 
 A command that targets a Base entity does not become a graph command merely because it is exposed through WorkflowSession.
 
+The unified `GetTurnSnapshot` result contains the complete Base Turn snapshot
+and additive Workflow provenance for every owning Execution, WorkItem, and
+historical graph Attempt.
+
 ### 6.3. BaseSession enhancements
 
 BaseSession requires the following extensions:
@@ -836,6 +851,7 @@ Application and executable verification remain separate completion states.
 - [x] Add recoverable submission coordination, durable pending input transfer, and recovery replay after process interruption.
 - [x] Persist foreground submission ownership before Base conversation input admission.
 - [x] Retry pending Base input admission and internal Workflow start from durable submission state.
+- [x] Remove copied pending input content after Base admission while retaining the admitted message identity and exact post-admission boundary.
 - [x] Preserve selected Workflow origin and binding generation while a pending submission starts.
 - [x] Add stable submission subcommand identities for Base creation, input admission, and Workflow selection.
 - [x] Add foreground Execution claims and reject concurrent foreground submission.
@@ -852,8 +868,10 @@ Application and executable verification remain separate completion states.
 - [x] Prepare direct-only invocation configuration through BaseSession before Workflow lowering.
 - [x] Compose Base and Workflow snapshots through the application service.
 - [x] Remove redundant request-owned cloning from unified selection, submission, Base input, continuation, and App admission paths.
+- [x] Remove command-only attachment source references from Base snapshot cloning and move request-owned canonical values directly into Workflow setup and Go Tool dispatch.
 - [x] Keep agentruntime setup independent from SessionStore and expose canonical Store APIs through the dedicated SessionStore wrapper.
 - [x] Compose unified event envelopes and composed snapshots through the application service; expose paginated listing, search, projection, and semantic export through the dedicated Store wrapper.
+- [x] Add Base Turn graph provenance to the unified Turn snapshot without copying Base Turn state.
 - [x] Route edit-and-resend through unified submission, prepared conversation replacement, and Workflow Execution origin capture.
 - [x] Preserve historical Workflow Execution provenance as a first-class replacement relation.
 - [x] Coordinate closing barriers, triggers, cancellation, bounded cleanup, canonical deletion, and recovery.
@@ -867,7 +885,9 @@ Application and executable verification remain separate completion states.
 - [x] Retain Base Turn cancellation and settlement obligations when graph cleanup expires.
 - [x] Add periodic authoritative Base reconciliation for missed notifications.
 - [x] Release graph mutexes on closed, missing-owner, and stale-admission response paths.
-- [ ] Replace split Wails Session surfaces with the unified service after Base Workflow installation provides the default Artifact selection.
-- [ ] Remove superseded public Session entry points and redundant orchestration behavior.
+- [x] Allocate a fresh Base Turn reference for each retry and use BaseSession source-Turn reconstruction after the initial admission.
+- [x] Clear original Base admission facts after source-Turn transfer and preserve conversation handoff ownership without aliasing its prior owner.
+- [ ] Replace split Wails Session surfaces with the unified service after retirement of the retained BaseSession Wails wrapper is approved.
+- [ ] Remove superseded public Session entry points and redundant orchestration behavior after the transport consolidation.
 - [ ] Remove the v2 Session APIs after the complete v3 functional set is available.
 - [ ] Apply formatting, compile affected packages, and reconcile all resulting integration findings.

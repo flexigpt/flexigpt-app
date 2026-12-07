@@ -190,10 +190,12 @@ func (w *WorkflowSessionWrapper) GetSessionSnapshot(
 
 func (w *WorkflowSessionWrapper) GetTurnSnapshot(
 	turnID basesession.TurnID,
-) (basesession.TurnSnapshot, error) {
+) (workflowruntime.UnifiedTurnSnapshot, error) {
 	return withUnifiedSessionService(
 		w,
-		func(service *workflowruntime.SessionService) (basesession.TurnSnapshot, error) {
+		func(
+			service *workflowruntime.SessionService,
+		) (workflowruntime.UnifiedTurnSnapshot, error) {
 			return service.GetTurnSnapshot(context.Background(), turnID)
 		},
 	)

@@ -144,7 +144,7 @@ func (e *GoExecutor) ExecuteTool(
 		)
 	}
 
-	args := request.ToolCall.Arguments.Clone()
+	args := request.ToolCall.Arguments
 	if len(bytes.TrimSpace(args)) == 0 {
 		args = jsonutil.CanonicalValue(`{}`)
 	}

@@ -120,7 +120,7 @@ func compileWorkflowProgramWithInput(
 		Version:      workflowsessionRuntime.WorkflowInterpreterVersion,
 		InputSchema:  inputSchema,
 		OutputSchema: outputSchema,
-		Input:        input.Clone(),
+		Input:        input,
 		InputBound:   inputBound,
 		Root:         root,
 		Targets:      make(map[string]workflowsessionRuntime.WorkflowTarget),
