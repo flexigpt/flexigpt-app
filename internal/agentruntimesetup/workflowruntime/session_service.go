@@ -9,7 +9,6 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
-	"github.com/flexigpt/flexigpt-app/internal/sessionstorev3"
 )
 
 const defaultWorkflowAgentBinding = "primaryAgent"
@@ -121,24 +120,10 @@ type UnifiedSessionEvent struct {
 	Workflow  *workflowsessionRuntime.RuntimeEvent `json:"workflow,omitempty"`
 }
 
-type SessionQueryPort interface {
-	ListSessions(
-		request sessionstorev3.ListSessionsRequest,
-	) (sessionstorev3.SessionPage, error)
-	SearchSessions(
-		ctx context.Context,
-		request sessionstorev3.SearchSessionsRequest,
-	) (sessionstorev3.SessionPage, error)
-	ExportSemanticSession(
-		id basesession.SessionID,
-	) (sessionstorev3.SemanticSessionExport, error)
-}
-
 type SessionService struct {
 	base      *basesession.Runtime
 	workflow  *workflowsessionRuntime.Runtime
 	admission *Admission
-	store     SessionQueryPort
 	config    SessionServiceConfig
 }
 
@@ -161,10 +146,9 @@ func NewSessionService(
 	base *basesession.Runtime,
 	workflow *workflowsessionRuntime.Runtime,
 	admission *Admission,
-	store SessionQueryPort,
 	config SessionServiceConfig,
 ) (*SessionService, error) {
-	if base == nil || workflow == nil || admission == nil || store == nil {
+	if base == nil || workflow == nil || admission == nil {
 		return nil, errors.New(
 			"unified workflow session service dependencies are incomplete",
 		)
@@ -177,7 +161,6 @@ func NewSessionService(
 		base:      base,
 		workflow:  workflow,
 		admission: admission,
-		store:     store,
 		config:    config,
 	}, nil
 }
@@ -638,27 +621,6 @@ func (s *SessionService) PublishConversation(
 	return s.workflow.PublishConversation(ctx, command)
 }
 
-func (s *SessionService) ListSessions(
-	_ context.Context,
-	request sessionstorev3.ListSessionsRequest,
-) (sessionstorev3.SessionPage, error) {
-	return s.store.ListSessions(request)
-}
-
-func (s *SessionService) SearchSessions(
-	ctx context.Context,
-	request sessionstorev3.SearchSessionsRequest,
-) (sessionstorev3.SessionPage, error) {
-	return s.store.SearchSessions(ctx, request)
-}
-
-func (s *SessionService) ExportSession(
-	_ context.Context,
-	sessionID basesession.SessionID,
-) (sessionstorev3.SemanticSessionExport, error) {
-	return s.store.ExportSemanticSession(sessionID)
-}
-
 func (s *SessionService) GetSessionSnapshot(
 	ctx context.Context,
 	sessionID basesession.SessionID,
@@ -984,7 +946,7 @@ func (s *SessionService) receipt(
 		output.Accepted = base.Accepted
 		output.Duplicate = base.Duplicate
 		output.BaseRevision = base.SessionRevision
-		output.MessageIDs = append([]basesession.MessageID(nil), base.MessageIDs...)
+		output.MessageIDs = base.MessageIDs
 		output.Message = base.Message
 	}
 	if workflow != nil {
@@ -994,10 +956,14 @@ func (s *SessionService) receipt(
 		output.Pending = workflow.Pending
 		output.WorkflowRevision = workflow.SessionRevision
 		output.ExecutionID = workflow.ExecutionID
-		output.MessageIDs = append(
-			output.MessageIDs,
-			workflow.MessageIDs...,
-		)
+		if len(output.MessageIDs) == 0 {
+			output.MessageIDs = workflow.MessageIDs
+		} else {
+			output.MessageIDs = append(
+				output.MessageIDs,
+				workflow.MessageIDs...,
+			)
+		}
 		if workflow.Message != "" {
 			output.Message = workflow.Message
 		}
@@ -1024,7 +990,7 @@ func receiptFromBase(
 		SessionID:    receipt.SessionID,
 		Pending:      false,
 		BaseRevision: receipt.SessionRevision,
-		MessageIDs:   append([]basesession.MessageID(nil), receipt.MessageIDs...),
+		MessageIDs:   receipt.MessageIDs,
 		Message:      receipt.Message,
 	}
 }

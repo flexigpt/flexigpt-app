@@ -284,7 +284,7 @@ func (r *Runtime) ExecuteAppTool(
 			TurnID:    command.TurnID,
 			App:       appSnapshot,
 			ToolName:  strings.TrimSpace(command.ToolName),
-			Arguments: command.Arguments.Clone(),
+			Arguments: command.Arguments,
 		},
 	)
 
@@ -376,8 +376,8 @@ func (r *Runtime) ExecuteAppTool(
 		Name:              proposal.Name,
 		ChoiceID:          proposal.ChoiceID,
 		Type:              proposal.Type,
-		Arguments:         proposal.Arguments.Clone(),
-		Binding:           jsonutil.CloneJSONInValue(proposal.Binding),
+		Arguments:         proposal.Arguments,
+		Binding:           proposal.Binding,
 		Required:          false,
 		ProviderManaged:   false,
 		Automatic:         false,
@@ -505,7 +505,7 @@ func (r *Runtime) StageAppContext(
 			TurnID:    command.TurnID,
 			App:       appSnapshot,
 			ViewID:    command.ViewID,
-			Update:    jsonutil.CloneJSONInValue(command.Update),
+			Update:    command.Update,
 		},
 	)
 
@@ -573,7 +573,7 @@ func (r *Runtime) StageAppContext(
 		update.UpdatedAt = r.now()
 	}
 
-	turn.Continuation.AppContext = append(turn.Continuation.AppContext, jsonutil.CloneJSONInValue(update))
+	turn.Continuation.AppContext = append(turn.Continuation.AppContext, update)
 	turn.Continuation.Revision++
 	turn.Continuation.UpdatedAt = r.now()
 	r.touchTurnLocked(sessionValue, turn)
@@ -676,7 +676,7 @@ func (r *Runtime) recordAppInstanceLocked(
 		ServerID:          route.ServerID,
 		ResourceURI:       route.ResourceURI,
 		CreatedAt:         r.now(),
-		Route:             cloneAppRoute(route),
+		Route:             route,
 	}
 	turn.Apps = append(turn.Apps, instance)
 	result.AppInstanceID = instance.ID

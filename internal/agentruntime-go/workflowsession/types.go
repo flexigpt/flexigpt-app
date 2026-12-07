@@ -805,9 +805,12 @@ type BaseTurnWork struct {
 	Handoff   *ConversationHandoffIntent `json:"handoff,omitempty"`
 
 	// RetrySourceTurnID exists only between retry scheduling and persistence
-	// of the next Base admission facts. Retry-boundary Model and Agent
-	// children use the same source-only transfer. Historical relations belong
-	// to Attempt.
+	// of the next Base admission. BaseSession reconstructs the source Turn
+	// semantics from this identity. WorkflowSession does not retain a copied
+	// transcript, invocation, configuration, or provider preparation.
+	//
+	// Retry-boundary Model and Agent children use the same source-only
+	// transfer. Historical relations belong to Attempt.
 	RetrySourceTurnID basesession.TurnID `json:"retrySourceTurnID,omitempty"`
 }
 

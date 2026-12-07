@@ -10,7 +10,6 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/workflowruntime"
 	"github.com/flexigpt/flexigpt-app/internal/backgroundutil"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
-	"github.com/flexigpt/flexigpt-app/internal/sessionstorev3"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -38,7 +37,6 @@ type WorkflowSessionWrapper struct {
 	bridge               *baseWorkflowSessionBridge
 	baseEventUnsubscribe func()
 	baseEventDone        chan struct{}
-	store                *sessionstorev3.Store
 	commands             *workflowruntime.WorkflowCommandService
 	service              *workflowruntime.SessionService
 	desktop              *application.App
@@ -62,13 +60,11 @@ type WorkflowTriggerRegistrationCommand struct {
 func InitWorkflowSessionWrapper(
 	wrapper *WorkflowSessionWrapper,
 	runtimeValue *workflowsessionRuntime.Runtime,
-	store *sessionstorev3.Store,
 	commands *workflowruntime.WorkflowCommandService,
 	service *workflowruntime.SessionService,
 ) error {
 	if wrapper == nil ||
 		runtimeValue == nil ||
-		store == nil ||
 		commands == nil ||
 		service == nil {
 		return errWorkflowSessionDependencies
@@ -81,7 +77,6 @@ func InitWorkflowSessionWrapper(
 		return errWorkflowSessionAlreadyInit
 	}
 	wrapper.runtime = runtimeValue
-	wrapper.store = store
 	wrapper.commands = commands
 	wrapper.service = service
 	return nil
@@ -181,36 +176,6 @@ func (w *WorkflowSessionWrapper) PublishConversation(
 		return nil, err
 	}
 	return service.PublishConversation(context.Background(), command)
-}
-
-func (w *WorkflowSessionWrapper) ListSessions(
-	request sessionstorev3.ListSessionsRequest,
-) (sessionstorev3.SessionPage, error) {
-	service, err := w.unifiedSessionService()
-	if err != nil {
-		return sessionstorev3.SessionPage{}, err
-	}
-	return service.ListSessions(context.Background(), request)
-}
-
-func (w *WorkflowSessionWrapper) SearchSessions(
-	request sessionstorev3.SearchSessionsRequest,
-) (sessionstorev3.SessionPage, error) {
-	service, err := w.unifiedSessionService()
-	if err != nil {
-		return sessionstorev3.SessionPage{}, err
-	}
-	return service.SearchSessions(context.Background(), request)
-}
-
-func (w *WorkflowSessionWrapper) ExportSession(
-	sessionID basesession.SessionID,
-) (sessionstorev3.SemanticSessionExport, error) {
-	service, err := w.unifiedSessionService()
-	if err != nil {
-		return sessionstorev3.SemanticSessionExport{}, err
-	}
-	return service.ExportSession(context.Background(), sessionID)
 }
 
 func (w *WorkflowSessionWrapper) GetSessionSnapshot(
@@ -390,47 +355,6 @@ func (w *WorkflowSessionWrapper) ResolveWait(
 	)
 }
 
-func (w *WorkflowSessionWrapper) Workflow(
-	id basesession.SessionID,
-) (workflowsessionRuntime.WorkflowProjection, error) {
-	store, err := w.projectionStore()
-	if err != nil {
-		return workflowsessionRuntime.WorkflowProjection{}, err
-	}
-	return store.ReadWorkflow(id)
-}
-
-func (w *WorkflowSessionWrapper) Execution(
-	sessionID basesession.SessionID,
-	executionID workflowsessionRuntime.ExecutionID,
-) (workflowsessionRuntime.Execution, error) {
-	store, err := w.projectionStore()
-	if err != nil {
-		return workflowsessionRuntime.Execution{}, err
-	}
-	return store.ReadExecution(sessionID, executionID)
-}
-
-func (w *WorkflowSessionWrapper) ListExecutions(
-	request sessionstorev3.ListExecutionsRequest,
-) ([]sessionstorev3.ExecutionListItem, error) {
-	store, err := w.projectionStore()
-	if err != nil {
-		return nil, err
-	}
-	return store.ListExecutions(request)
-}
-
-func (w *WorkflowSessionWrapper) ExportWorkflowState(
-	id basesession.SessionID,
-) (sessionstorev3.SemanticSessionExport, error) {
-	store, err := w.projectionStore()
-	if err != nil {
-		return sessionstorev3.SemanticSessionExport{}, err
-	}
-	return store.ExportSemanticSession(id)
-}
-
 func (w *WorkflowSessionWrapper) workflowCommands() (
 	*workflowruntime.WorkflowCommandService,
 	error,
@@ -531,20 +455,6 @@ func (w *WorkflowSessionWrapper) ensureBaseSession(
 	return bridge.EnsureBaseSession(ctx, sessionValue)
 }
 
-func (w *WorkflowSessionWrapper) projectionStore() (*sessionstorev3.Store, error) {
-	if w == nil {
-		return nil, errWorkflowSessionClosed
-	}
-	w.mu.RLock()
-	store := w.store
-	closed := w.closed
-	w.mu.RUnlock()
-	if closed || store == nil {
-		return nil, errWorkflowSessionClosed
-	}
-	return store, nil
-}
-
 func (w *WorkflowSessionWrapper) setApplication(desktop *application.App) {
 	if w == nil {
 		return
@@ -619,7 +529,6 @@ func (w *WorkflowSessionWrapper) close() {
 	w.bridge = nil
 	w.baseEventUnsubscribe = nil
 	w.baseEventDone = nil
-	w.store = nil
 	w.commands = nil
 	w.service = nil
 	w.desktop = nil

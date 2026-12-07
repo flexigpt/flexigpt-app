@@ -373,6 +373,10 @@ func (r *Runtime) settleBaseTurnSnapshot(
 		work.Admission = nil
 		changed = true
 	}
+	if work.RetrySourceTurnID != "" {
+		work.RetrySourceTurnID = ""
+		changed = true
+	}
 	if retryChanged, retryErr := r.transferRetryBaseTurnSourceLocked(
 		execution,
 		item,
@@ -519,159 +523,6 @@ func baseTurnAdmissionMatches(
 	return turn.Owner == admission.Owner &&
 		turn.Scope == admission.Scope &&
 		turn.Policy == admission.Policy
-}
-
-func baseTurnRetrySource(
-	work *BaseTurnWork,
-) basesession.TurnID {
-	if work == nil {
-		return ""
-	}
-	return work.RetrySourceTurnID
-}
-
-func baseTurnAdmissionFromSnapshot(
-	snapshot basesession.TurnSnapshot,
-	base basesession.Session,
-) (BaseTurnAdmission, error) {
-	turn := snapshot.Turn
-	if turn.Owner.Category != basesession.TurnOwnerCategoryExternal {
-		return BaseTurnAdmission{}, errors.New(
-			"retry source is not an externally owned Base Turn",
-		)
-	}
-	if len(turn.ModelOperations) == 0 {
-		return BaseTurnAdmission{}, errors.New(
-			"retry source Base Turn has no initial model operation",
-		)
-	}
-
-	initial := turn.ModelOperations[0]
-	if initial.Current.ID == "" {
-		return BaseTurnAdmission{}, errors.New(
-			"retry source Base Turn has no initial current message",
-		)
-	}
-	if !turn.Scope.Isolated {
-		boundary := basesession.ConversationBoundaryForSession(base)
-		return BaseTurnAdmission{
-			Foreground:             true,
-			Conversation:           &boundary,
-			CurrentMessageID:       initial.Current.ID,
-			ReuseConversationInput: true,
-			Limits:                 &turn.Limits,
-			Owner:                  turn.Owner,
-			Scope:                  turn.Scope,
-			Policy:                 turn.Policy,
-			Defaults:               turn.Defaults,
-			CapturedInvocation:     initial.CapturedInvocation,
-		}, nil
-	}
-	return BaseTurnAdmission{
-		Foreground:         !turn.Scope.Isolated,
-		Limits:             &turn.Limits,
-		Owner:              turn.Owner,
-		Scope:              turn.Scope,
-		Policy:             turn.Policy,
-		Defaults:           turn.Defaults,
-		CapturedInvocation: initial.CapturedInvocation,
-		History:            initial.History,
-		Current:            initial.Current,
-	}, nil
-}
-
-func (r *Runtime) prepareBaseTurnRetryAdmission(
-	ctx context.Context,
-	sessionID basesession.SessionID,
-	executionID ExecutionID,
-	itemID WorkItemID,
-	sourceTurnID basesession.TurnID,
-) {
-	r.mu.RLock()
-	closed := r.closed
-	service := r.baseTurns
-	r.mu.RUnlock()
-	if closed || service == nil {
-		return
-	}
-
-	snapshot, snapshotErr := service.GetTurnSnapshot(ctx, sourceTurnID)
-	var base basesession.Session
-	var admission BaseTurnAdmission
-	if snapshotErr == nil {
-		if snapshot.SessionID != sessionID ||
-			snapshot.Turn.ID != sourceTurnID {
-			snapshotErr = errors.New(
-				"retry source Base Turn differs from the Workflow node owner",
-			)
-		} else {
-			base, snapshotErr = service.GetSession(ctx, sessionID)
-			if snapshotErr == nil {
-				admission, snapshotErr = baseTurnAdmissionFromSnapshot(
-					snapshot,
-					base,
-				)
-			}
-		}
-	}
-
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.closed {
-		return
-	}
-	session, execution, err := r.executionLocked(sessionID, executionID)
-	if err != nil {
-		return
-	}
-	item := mutableWorkItem(execution, itemID)
-	if item == nil ||
-		item.State != WorkItemStateReady ||
-		item.Input.BaseTurn == nil {
-		return
-	}
-	work := item.Input.BaseTurn
-	if work.Admission != nil ||
-		baseTurnRetrySource(work) != sourceTurnID {
-		return
-	}
-
-	if snapshotErr != nil {
-		r.settleUndispatchedWorkLocked(
-			session,
-			execution,
-			item,
-			WorkItemStateFailed,
-			&SanitizedError{
-				Code:     "base_turn_retry_source_unavailable",
-				Category: ErrorCategoryExecution,
-				Message:  snapshotErr.Error(),
-			},
-			true,
-		)
-		_ = r.commitTerminalMutationLocked(
-			ctx,
-			session,
-			executionID,
-			checkpointReasonBaseTurnIntegrityFailed,
-			RuntimeEventWorkChanged,
-		)
-		return
-	}
-
-	previous := jsonutil.CloneJSONInValue(*session)
-	work.Admission = &admission
-	work.RetrySourceTurnID = ""
-	r.touchExecutionLocked(session, execution)
-	if err := r.persistLocked(
-		ctx,
-		checkpointReasonBaseTurnAdmission,
-		session,
-	); err != nil {
-		*session = previous
-		return
-	}
-	r.publishLocked(ctx, session, execution.ID, RuntimeEventWorkChanged)
 }
 
 func baseTurnOutcomeError(turn basesession.Turn) *SanitizedError {
@@ -942,33 +793,8 @@ func (r *Runtime) dispatchBaseTurn(
 		r.mu.Unlock()
 		return
 	}
-	work := item.Input.BaseTurn
-	retrySource := baseTurnRetrySource(work)
-	if item.State == WorkItemStateReady &&
-		work.Admission == nil &&
-		retrySource != "" &&
-		r.dispatchAllowedForWorkLocked(*execution, *item) &&
-		(item.Automatic || item.Requested) &&
-		!unresolvedDependencies(*execution, *item) {
-		r.mu.Unlock()
-		r.prepareBaseTurnRetryAdmission(
-			ctx,
-			sessionID,
-			executionID,
-			itemID,
-			retrySource,
-		)
-		return
-	}
-	if item.Input.BaseTurn.Reference == nil {
-		if item.State != WorkItemStateReady ||
-			r.initializeBaseTurnWorkLocked(execution, item) != nil {
-			r.mu.Unlock()
-			return
-		}
-	}
 
-	work = item.Input.BaseTurn
+	work := item.Input.BaseTurn
 	reference := work.Reference
 	if reference == nil {
 		r.mu.Unlock()
@@ -1152,8 +978,10 @@ func (r *Runtime) dispatchBaseTurn(
 		r.baseTurnAdmissions = make(map[baseTurnAdmissionKey]struct{})
 	}
 	r.baseTurnAdmissions[key] = struct{}{}
+
 	admission := work.Admission
-	if admission == nil {
+	retrySource := work.RetrySourceTurnID
+	if admission == nil && retrySource == "" {
 		delete(r.baseTurnAdmissions, key)
 		r.mu.Unlock()
 		return
@@ -1162,23 +990,27 @@ func (r *Runtime) dispatchBaseTurn(
 	admissionCtx, cancel := r.workContext(attempt.Deadline)
 	r.cancels[item.ID] = cancel
 	request := basesession.StartExternalTurnCommand{
-		Conversation:           admission.Conversation,
-		CurrentMessageID:       admission.CurrentMessageID,
-		ReuseConversationInput: admission.ReuseConversationInput,
-		CurrentContext:         admission.CurrentContext,
-		Meta:                   basesession.CommandMeta{ID: reference.CommandID},
-		SessionID:              session.ID,
-		TurnID:                 reference.TurnID,
-		Owner:                  admission.Owner,
-		Scope:                  admission.Scope,
-		Policy:                 admission.Policy,
-		Input: basesession.ExternalTurnInput{
+		Meta:      basesession.CommandMeta{ID: reference.CommandID},
+		SessionID: session.ID,
+		TurnID:    reference.TurnID,
+	}
+	if retrySource != "" {
+		request.RetrySourceTurnID = retrySource
+	} else {
+		request.Conversation = admission.Conversation
+		request.CurrentMessageID = admission.CurrentMessageID
+		request.ReuseConversationInput = admission.ReuseConversationInput
+		request.CurrentContext = admission.CurrentContext
+		request.Owner = admission.Owner
+		request.Scope = admission.Scope
+		request.Policy = admission.Policy
+		request.Input = basesession.ExternalTurnInput{
 			History: admission.History,
 			Current: admission.Current,
-		},
-		Defaults:           admission.Defaults,
-		CapturedInvocation: admission.CapturedInvocation,
-		Limits:             admission.Limits,
+		}
+		request.Defaults = admission.Defaults
+		request.CapturedInvocation = admission.CapturedInvocation
+		request.Limits = admission.Limits
 	}
 	r.mu.Unlock()
 
@@ -1282,6 +1114,7 @@ func (r *Runtime) dispatchBaseTurn(
 
 	reference.Admitted = true
 	item.Input.BaseTurn.Admission = nil
+	item.Input.BaseTurn.RetrySourceTurnID = ""
 	if execution.Controls.CancellationRequested ||
 		reference.ConstraintError != nil {
 		r.queueBaseTurnCancellationLocked(execution, item)

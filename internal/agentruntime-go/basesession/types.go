@@ -9,7 +9,7 @@ import (
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 )
 
-const SchemaVersion = "session-runtime/v3-attachments"
+const SchemaVersion = "session-runtime/v3-workflowsession"
 
 type (
 	SessionID        string
@@ -724,17 +724,21 @@ type StartExternalTurnCommand struct {
 	Conversation           *ConversationBoundary `json:"conversation,omitempty"`
 	CurrentMessageID       MessageID             `json:"currentMessageID,omitempty"`
 	ReuseConversationInput bool                  `json:"reuseConversationInput,omitempty"`
-	CurrentContext         []string              `json:"currentContext,omitempty"`
-	Meta                   CommandMeta           `json:"meta"`
-	SessionID              SessionID             `json:"sessionID"`
-	TurnID                 TurnID                `json:"turnID"`
-	Owner                  TurnOwner             `json:"owner"`
-	Scope                  InteractionScope      `json:"scope"`
-	Policy                 TurnExecutionPolicy   `json:"policy"`
-	Input                  ExternalTurnInput     `json:"input"`
-	Defaults               SessionConfiguration  `json:"defaults"`
-	CapturedInvocation     *CapturedInvocation   `json:"capturedInvocation,omitempty"`
-	Limits                 *TurnLimits           `json:"limits,omitempty"`
+	// RetrySourceTurnID asks BaseSession to reconstruct an external Turn
+	// retry from its authoritative source Turn. Callers do not copy the
+	// source transcript, defaults, invocation facts, or foreground boundary.
+	RetrySourceTurnID  TurnID               `json:"retrySourceTurnID,omitempty"`
+	CurrentContext     []string             `json:"currentContext,omitempty"`
+	Meta               CommandMeta          `json:"meta"`
+	SessionID          SessionID            `json:"sessionID"`
+	TurnID             TurnID               `json:"turnID"`
+	Owner              TurnOwner            `json:"owner"`
+	Scope              InteractionScope     `json:"scope"`
+	Policy             TurnExecutionPolicy  `json:"policy"`
+	Input              ExternalTurnInput    `json:"input"`
+	Defaults           SessionConfiguration `json:"defaults"`
+	CapturedInvocation *CapturedInvocation  `json:"capturedInvocation,omitempty"`
+	Limits             *TurnLimits          `json:"limits,omitempty"`
 }
 
 type UpdateContinuationInputCommand struct {

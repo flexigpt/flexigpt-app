@@ -106,7 +106,7 @@ func (r *Runtime) CreateSession(
 		Title:     strings.TrimSpace(command.Title),
 		CreatedAt: now,
 		UpdatedAt: now,
-		Defaults:  jsonutil.CloneJSONInValue(preparedDefaults),
+		Defaults:  preparedDefaults,
 	}
 	r.sessions[sessionID] = sessionValue
 
@@ -265,7 +265,7 @@ func (r *Runtime) UpdateSessionConfiguration(
 		return &receipt, nil
 	}
 
-	defaults := jsonutil.CloneJSONInValue(command.Defaults)
+	defaults := command.Defaults
 	sessionRevisionBeforePreparation := sessionValue.Revision
 	r.mu.Unlock()
 
@@ -310,7 +310,7 @@ func (r *Runtime) UpdateSessionConfiguration(
 		return &receipt, nil
 	}
 
-	sessionValue.Defaults = jsonutil.CloneJSONInValue(preparedDefaults)
+	sessionValue.Defaults = preparedDefaults
 	r.touchSessionLocked(sessionValue)
 
 	receipt := CommandReceipt{
@@ -468,7 +468,7 @@ func (r *Runtime) StartTurn(
 	effectiveDefaults := jsonutil.CloneJSONInValue(sessionValue.Defaults)
 	persistConfiguration := command.Defaults != nil
 	if command.Defaults != nil {
-		effectiveDefaults = jsonutil.CloneJSONInValue(*command.Defaults)
+		effectiveDefaults = *command.Defaults
 	}
 
 	plannedTurnID := command.TurnID
@@ -478,10 +478,9 @@ func (r *Runtime) StartTurn(
 	plannedOperationID := ModelOperationID(r.newID())
 	plannedMessageID := MessageID(r.newID())
 	plannedMessageCreatedAt := r.now()
-	preparedInput := jsonutil.CloneJSONInValue(command.Input)
+	preparedInput := command.Input
 	preparedInput.MessageID = plannedMessageID
 	preparedInput.MessageCreatedAt = plannedMessageCreatedAt
-	preparedInput.AttachmentReferences = jsonutil.CloneJSONInValue(command.Input.AttachmentReferences)
 	messagesBeforePreparation := cloneConversationMessages(sessionValue.Conversation.Messages)
 	sessionRevisionBeforePreparation := sessionValue.Revision
 
@@ -562,7 +561,7 @@ func (r *Runtime) StartTurn(
 
 	var turnDefaults *SessionConfiguration
 	if prepared.PersistConfiguration {
-		value := jsonutil.CloneJSONInValue(prepared.Defaults)
+		value := prepared.Defaults
 		turnDefaults = &value
 	}
 
@@ -683,7 +682,7 @@ func (r *Runtime) UpdateContinuationInput(
 		MessageCreatedAt:     plannedMessageCreatedAt,
 		Text:                 command.Input.Text,
 		Attachments:          command.Input.Attachments,
-		AttachmentReferences: jsonutil.CloneJSONInValue(command.Input.AttachmentReferences),
+		AttachmentReferences: command.Input.AttachmentReferences,
 		AppContext:           command.Input.AppContext,
 		Metadata:             command.Input.Metadata,
 	}
@@ -743,12 +742,12 @@ func (r *Runtime) UpdateContinuationInput(
 		return &receipt, nil
 	}
 
-	input := jsonutil.CloneJSONInValue(command.Input)
+	input := command.Input
 	input.Text = prepared.Input.Text
 	input.Attachments = prepared.Input.Attachments
-	input.AttachmentReferences = jsonutil.CloneJSONInValue(prepared.Input.AttachmentReferences)
+	input.AttachmentReferences = prepared.Input.AttachmentReferences
 	input.AppContext = prepared.Input.AppContext
-	input.Metadata = prepared.Input.Metadata.Clone()
+	input.Metadata = prepared.Input.Metadata
 	input.MessageID = prepared.Input.MessageID
 	input.MessageCreatedAt = prepared.Input.MessageCreatedAt
 	if command.Input.Defaults != nil {
@@ -1475,7 +1474,7 @@ func (r *Runtime) ResolveWait(
 		TurnID:     command.TurnID,
 		WaitID:     command.WaitID,
 		Resolution: command.Resolution,
-		Input:      command.Input.Clone(),
+		Input:      command.Input,
 	})
 
 	receipt := CommandReceipt{
@@ -1831,10 +1830,9 @@ func (r *Runtime) EditAndResend(
 			}
 			snapshot.operationID = ModelOperationID(r.newID())
 			snapshot.messageID = MessageID(r.newID())
-			snapshot.input = jsonutil.CloneJSONInValue(command.Input)
+			snapshot.input = command.Input
 			snapshot.input.MessageID = snapshot.messageID
 			snapshot.input.MessageCreatedAt = r.now()
-			snapshot.input.AttachmentReferences = jsonutil.CloneJSONInValue(command.Input.AttachmentReferences)
 			snapshot.persistConf = command.Defaults != nil
 			snapshot.toolResults, snapshot.carryErr = carryForwardToolResults(
 				sessionValue.Conversation.Messages[index].ToolResults,
@@ -2055,7 +2053,7 @@ func carryForwardToolResults(
 		if _, found := want[result.ID]; !found {
 			continue
 		}
-		output = append(output, jsonutil.CloneJSONInValue(result))
+		output = append(output, result)
 		delete(want, result.ID)
 	}
 	if len(want) != 0 {
@@ -2080,7 +2078,7 @@ func (r *Runtime) beginCommandLocked(
 		if previous.Fingerprint != fingerprint {
 			return CommandReceipt{}, false, "", ErrCommandIDConflict
 		}
-		return jsonutil.CloneJSONInValue(previous.Receipt), true, fingerprint, nil
+		return previous.Receipt, true, fingerprint, nil
 	}
 
 	if r.commandReservations == nil {
@@ -2106,7 +2104,7 @@ func (r *Runtime) finishCommandLocked(
 	record := CommandRecord{
 		ID:          meta.ID,
 		Fingerprint: fingerprint,
-		Receipt:     jsonutil.CloneJSONInValue(receipt),
+		Receipt:     receipt,
 		RecordedAt:  r.now(),
 	}
 	r.commandRecords[meta.ID] = record
@@ -2149,7 +2147,7 @@ func preparationFailureDetails(cause error) *OperationPreparationFailureDetails 
 	return &OperationPreparationFailureDetails{
 		Code:       failure.Code,
 		Message:    failure.Error(),
-		Resolution: jsonutil.CloneJSONInValue(failure.Summary),
+		Resolution: failure.Summary,
 	}
 }
 

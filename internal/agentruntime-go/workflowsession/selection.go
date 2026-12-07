@@ -14,16 +14,6 @@ func cloneWorkflowSelectionValue(value WorkflowSelection) WorkflowSelection {
 	return output
 }
 
-func cloneWorkflowExecutionOrigin(
-	value *WorkflowExecutionOrigin,
-) *WorkflowExecutionOrigin {
-	if value == nil {
-		return nil
-	}
-	output := *value
-	return &output
-}
-
 func workflowSelectionsEqual(
 	left WorkflowSelection,
 	right WorkflowSelection,

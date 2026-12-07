@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/sessionstorev3"
 )
 
@@ -115,6 +116,107 @@ func (w *SessionStoreWrapper) ExportSession(
 		w,
 		func(store *sessionstorev3.Store) (basesession.Session, error) {
 			return store.ExportBaseSession(sessionID)
+		},
+	)
+}
+
+// ReadWorkflowSession exposes the canonical composed Store document without
+// adding a SessionStore dependency to agentruntime setup.
+func (w *SessionStoreWrapper) ReadWorkflowSession(
+	sessionID basesession.SessionID,
+) (workflowsessionRuntime.Session, error) {
+	return withSessionStore(
+		w,
+		func(store *sessionstorev3.Store) (
+			workflowsessionRuntime.Session,
+			error,
+		) {
+			return store.ReadSession(sessionID)
+		},
+	)
+}
+
+func (w *SessionStoreWrapper) ReadWorkflow(
+	sessionID basesession.SessionID,
+) (workflowsessionRuntime.WorkflowProjection, error) {
+	return withSessionStore(
+		w,
+		func(store *sessionstorev3.Store) (
+			workflowsessionRuntime.WorkflowProjection,
+			error,
+		) {
+			return store.ReadWorkflow(sessionID)
+		},
+	)
+}
+
+func (w *SessionStoreWrapper) ReadWorkflowExecution(
+	sessionID basesession.SessionID,
+	executionID workflowsessionRuntime.ExecutionID,
+) (workflowsessionRuntime.Execution, error) {
+	return withSessionStore(
+		w,
+		func(store *sessionstorev3.Store) (
+			workflowsessionRuntime.Execution,
+			error,
+		) {
+			return store.ReadExecution(sessionID, executionID)
+		},
+	)
+}
+
+func (w *SessionStoreWrapper) ListWorkflowExecutions(
+	request sessionstorev3.ListExecutionsRequest,
+) ([]sessionstorev3.ExecutionListItem, error) {
+	return withSessionStore(
+		w,
+		func(store *sessionstorev3.Store) (
+			[]sessionstorev3.ExecutionListItem,
+			error,
+		) {
+			return store.ListExecutions(request)
+		},
+	)
+}
+
+func (w *SessionStoreWrapper) ListWorkflowSessions(
+	request sessionstorev3.ListSessionsRequest,
+) (sessionstorev3.SessionPage, error) {
+	return withSessionStore(
+		w,
+		func(store *sessionstorev3.Store) (
+			sessionstorev3.SessionPage,
+			error,
+		) {
+			return store.ListSessions(request)
+		},
+	)
+}
+
+func (w *SessionStoreWrapper) SearchWorkflowSessions(
+	request sessionstorev3.SearchSessionsRequest,
+) (sessionstorev3.SessionPage, error) {
+	return withSessionStore(
+		w,
+		func(store *sessionstorev3.Store) (
+			sessionstorev3.SessionPage,
+			error,
+		) {
+			return store.SearchSessions(context.Background(), request)
+		},
+	)
+}
+
+func (w *SessionStoreWrapper) ExportSemanticSession(
+	sessionID basesession.SessionID,
+) (sessionstorev3.SemanticSessionExport, error) {
+	return withSessionStore(
+		w,
+		func(store *sessionstorev3.Store) (
+			sessionstorev3.SemanticSessionExport,
+			error,
+		) {
+			return store.ExportSemanticSession(sessionID)
 		},
 	)
 }

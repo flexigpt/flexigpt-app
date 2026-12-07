@@ -147,6 +147,10 @@ The Wails bridge already creates detached request values. Requests and responses
 
 Runtime synchronization and durable snapshot boundaries remain responsible for protecting concurrently mutable runtime state. Transport forwarding adds no cloning layer.
 
+Request-owned values can move directly into durable admission and command
+state. Copies remain only where a runtime lock is released, a mutable runtime
+aggregate is exposed as a snapshot, or a durable checkpoint requires isolation.
+
 ## 3. End-to-end flows
 
 ### 3.1. Session creation
@@ -304,9 +308,10 @@ Their later results do not enter the foreground conversation without an explicit
 No command reparents an in-flight provider operation or unresolved ToolCall to a new Workflow.
 
 An explicit Base Turn retry can reuse a previously admitted foreground user
-message without replacing its historical `ModelOperationID` or hydrated
-provider facts. The retry stores its own operation current and appends only its
-new assistant outcome.
+message without replacing its historical `ModelOperationID` or hydrated provider
+facts. BaseSession reconstructs this retry from the prior authoritative Turn;
+WorkflowSession retains and submits only the source Turn identity. The retry
+stores its own operation current and appends only its new assistant outcome.
 
 ### 3.9. Edit and resend
 
@@ -556,6 +561,10 @@ The current Base runtime remains an internal dependency. Its public Wails Sessio
 
 No legacy method aliases are required.
 
+Until Wails transport consolidation is complete, the dedicated SessionStore
+wrapper exposes canonical list, read, search, projection, and export APIs.
+Runtime setup does not import or own SessionStore implementations.
+
 ### 6.2. API mapping
 
 | Current API                                     | Unified application API or behavior                        | Functional owner                                         |
@@ -605,6 +614,7 @@ BaseSession requires the following extensions:
 - Conversation-scoped active-writer checks independent of owner category.
 - Reuse of an already admitted current message without duplicate insertion.
 - Explicit history boundaries suitable for delayed graph admission.
+- Source-Turn retry admission that reconstructs external Turn facts internally.
 - Generic idempotent publication of selected results.
 - Conversation replacement that can be coordinated with later Workflow admission.
 - Reliable command commit results.
@@ -627,8 +637,12 @@ The service composes:
 - Workflow planning and admission.
 - Default Workflow selection.
 - Declared invocation bindings.
-- Canonical query and export ports.
-- Event forwarding.
+- Composed live read models and event forwarding.
+
+Canonical Store query, projection, search, and export operations remain owned
+by the dedicated SessionStore wrapper during transport transition. The setup
+service depends only on BaseSession, WorkflowSession, and Workflow admission
+contracts.
 
 The existing `WorkflowCommandService` is a suitable starting point. The graph runtime remains focused on graph state machines.
 
@@ -758,6 +772,9 @@ Required composition changes include:
 - Canonical checkpoint synchronization below the transport layer.
 - One Wails Session binding and event-forwarding surface.
 
+Before that final binding consolidation, SessionStore APIs remain exposed from
+their dedicated wrapper and are not dependencies of agentruntime setup.
+
 Shutdown closes graph scheduling and active Base interactions before dependent domain services and the Store.
 
 ## 8. Implementation task list
@@ -775,6 +792,7 @@ Application and executable verification remain separate completion states.
 - [x] Add request preparation that captures attachments without model dispatch.
 - [x] Add prepared conversation-input admission with stable message identity.
 - [x] Reuse admitted foreground input when an external owner admits its Base Turn.
+- [x] Move external Base Turn retry reconstruction into BaseSession and retain only source Turn identity in Workflow retry state.
 - [x] Enforce one active foreground writer independently of owner category.
 - [x] Preserve isolated interaction admission for independent graph nodes.
 - [x] Retain an explicit Session or invocation Model for Agent contribution preparation.
@@ -807,8 +825,9 @@ Application and executable verification remain separate completion states.
 - [x] Expose graph controls with explicit entity and wait ownership through the application service.
 - [x] Add explicit manual graph WorkItem retry for eligible Tool and Base Turn work.
 - [x] Compose Base and Workflow snapshots through the application service.
-- [x] Remove redundant request-owned cloning from unified selection and submission admission paths.
-- [x] Compose unified event envelopes, paginated listing, search, and complete semantic export through the application service.
+- [x] Remove redundant request-owned cloning from unified selection, submission, Base input, continuation, and App admission paths.
+- [x] Keep agentruntime setup independent from SessionStore and expose canonical Store APIs through the dedicated SessionStore wrapper.
+- [x] Compose unified event envelopes and composed snapshots through the application service; expose paginated listing, search, projection, and semantic export through the dedicated Store wrapper.
 - [x] Route edit-and-resend through unified submission, prepared conversation replacement, and Workflow Execution origin capture.
 - [x] Preserve historical Workflow Execution provenance as a first-class replacement relation.
 - [x] Coordinate closing barriers, triggers, cancellation, bounded cleanup, canonical deletion, and recovery.

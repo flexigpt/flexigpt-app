@@ -978,21 +978,12 @@ func (r *Runtime) prepareSubmission(
 	operationID ModelOperationID,
 	persistConfiguration bool,
 ) (PreparedSubmission, error) {
-	messageID := input.MessageID
-	messageCreatedAt := input.MessageCreatedAt
-	refs := jsonutil.CloneJSONInValue(input.AttachmentReferences)
-	input = jsonutil.CloneJSONInValue(input)
-	input.MessageID = messageID
-	input.MessageCreatedAt = messageCreatedAt
-	input.AttachmentReferences = refs
-
+	// Wails supplies detached request values. This runtime owns the value
+	// after admission, so copying request-owned slices and maps here only
+	// creates redundant allocations.
 	if len(input.Attachments) != 0 {
-		handles := append(
-			[]attachmentRuntime.AttachmentHandle(nil),
-			input.Attachments...,
-		)
-		for index := range handles {
-			if err := handles[index].Validate(); err != nil {
+		for index := range input.Attachments {
+			if err := input.Attachments[index].Validate(); err != nil {
 				return PreparedSubmission{}, fmt.Errorf(
 					"validate attachment handle %d: %w",
 					index,
@@ -1000,13 +991,12 @@ func (r *Runtime) prepareSubmission(
 				)
 			}
 		}
-		input.Attachments = handles
 	}
 
 	if len(input.AttachmentReferences) != 0 {
 		normalizedRefs, err := r.prepareAttachments(
 			ctx,
-			attachmentStorageOwner(sessionID, messageID, messageCreatedAt),
+			attachmentStorageOwner(sessionID, input.MessageID, input.MessageCreatedAt),
 			input.AttachmentReferences,
 		)
 		if err != nil {
@@ -1369,7 +1359,7 @@ func (r *Runtime) prepareConfiguration(
 	if err != nil {
 		return SessionConfiguration{}, err
 	}
-	return jsonutil.CloneJSONInValue(prepared.Defaults), nil
+	return prepared.Defaults, nil
 }
 
 func retryToolMutationMessage(turn *Turn, call *ToolCall) string {

@@ -2669,6 +2669,7 @@ func (p WorkflowProgram) Validate() error {
 			return errors.New("workflow program target name is empty")
 		}
 	}
+
 	for name, set := range p.TargetSets {
 		if err := validateID("workflow target set name", name); err != nil {
 			return err

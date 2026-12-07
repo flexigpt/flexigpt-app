@@ -337,7 +337,7 @@ func (r *Runtime) StartWorkflow(ctx context.Context, command StartWorkflowComman
 	}
 	execution := Execution{
 		ID:              executionID,
-		Origin:          cloneWorkflowExecutionOrigin(command.Origin),
+		Origin:          command.Origin,
 		SessionID:       session.ID,
 		RootExecutionID: executionID,
 		Lifetime:        ExecutionChildLifetimeRoot,

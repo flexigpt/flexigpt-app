@@ -154,7 +154,6 @@ func InitComposedWorkflowSessionRuntime(
 		params.BaseTurns,
 		runtimeValue,
 		params.Workflow,
-		store,
 		workflowruntime.SessionServiceConfig{
 			DefaultWorkflow: params.DefaultWorkflow,
 		},
@@ -175,7 +174,6 @@ func InitComposedWorkflowSessionRuntime(
 	if err := InitWorkflowSessionWrapper(
 		wrapper,
 		runtimeValue,
-		store,
 		commands,
 		service,
 	); err != nil {

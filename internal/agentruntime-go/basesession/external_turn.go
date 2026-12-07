@@ -6,6 +6,67 @@ import (
 	"fmt"
 )
 
+// populateExternalTurnRetryLocked derives a new external Turn admission from
+// one authoritative prior Base Turn. WorkflowSession retains only the source
+// Turn identity between attempts. BaseSession retains ownership of transcript
+// selection, foreground reuse semantics, defaults, limits, and captured
+// invocation facts.
+func (r *Runtime) populateExternalTurnRetryLocked(
+	sessionValue *Session,
+	command *StartExternalTurnCommand,
+) error {
+	if sessionValue == nil {
+		return ErrSessionNotFound
+	}
+	if command == nil {
+		return errors.New("external turn retry command is unavailable")
+	}
+
+	source := findTurn(sessionValue, command.RetrySourceTurnID)
+	if source == nil {
+		return ErrTurnNotFound
+	}
+	if len(source.ModelOperations) == 0 {
+		return errors.New("retry source turn has no model operation")
+	}
+
+	initial := source.ModelOperations[0]
+	if initial.Current.ID == "" {
+		return errors.New("retry source turn has no initial current message")
+	}
+
+	command.Owner = source.Owner
+	command.Scope = source.Scope
+	command.Policy = source.Policy
+	command.Defaults = source.Defaults
+	limits := source.Limits
+	command.Limits = &limits
+	command.CapturedInvocation = initial.CapturedInvocation
+	command.CurrentContext = nil
+	command.Conversation = nil
+	command.CurrentMessageID = ""
+	command.ReuseConversationInput = false
+	command.Input = ExternalTurnInput{}
+
+	if source.Scope.Isolated {
+		// The new Turn gets a distinct transcript slice. Message values remain
+		// immutable historical facts and do not need a deep request clone.
+		history := make([]ConversationMessage, len(initial.History))
+		copy(history, initial.History)
+		command.Input = ExternalTurnInput{
+			History: history,
+			Current: initial.Current,
+		}
+		return nil
+	}
+
+	boundary := ConversationBoundaryForSession(*sessionValue)
+	command.Conversation = &boundary
+	command.CurrentMessageID = initial.Current.ID
+	command.ReuseConversationInput = true
+	return nil
+}
+
 // StartExternalTurn admits one coherent interaction owned by another runtime.
 // Its transcript is isolated from normal Session conversation history.
 func (r *Runtime) StartExternalTurn(
@@ -55,6 +116,22 @@ func (r *Runtime) StartExternalTurn(
 		})
 		r.mu.Unlock()
 		return &receipt, nil
+	}
+	if command.RetrySourceTurnID != "" {
+		if retryErr := r.populateExternalTurnRetryLocked(
+			sessionValue,
+			&command,
+		); retryErr != nil {
+			receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
+				CommandID:       command.Meta.ID,
+				SessionID:       command.SessionID,
+				TurnID:          command.TurnID,
+				SessionRevision: sessionValue.Revision,
+				Message:         retryErr.Error(),
+			})
+			r.mu.Unlock()
+			return &receipt, nil
+		}
 	}
 
 	owner := normalizedTurnOwner(command.Owner)
@@ -179,10 +256,12 @@ func (r *Runtime) StartExternalTurn(
 		}
 		input.Current.InputOwner = &owner
 	}
-	input.Current.InjectedContext = append(
-		input.Current.InjectedContext,
-		command.CurrentContext...,
-	)
+	if len(command.CurrentContext) != 0 {
+		input.Current.InjectedContext = append(
+			input.Current.InjectedContext,
+			command.CurrentContext...,
+		)
+	}
 	if err := ValidateConversationMessage(input.Current); err != nil {
 		return rejectInput(err)
 	}
@@ -371,8 +450,13 @@ func (r *Runtime) startExternalTurnLocked(
 		Limits: normalizedLimits,
 	}
 	if scope.Isolated {
-		//nolint:gocritic // Appended to transcript.
-		turnValue.Transcript = append(input.History, initial.Current)
+		turnValue.Transcript = make(
+			[]ConversationMessage,
+			0,
+			len(input.History)+1,
+		)
+		turnValue.Transcript = append(turnValue.Transcript, input.History...)
+		turnValue.Transcript = append(turnValue.Transcript, initial.Current)
 	} else {
 		index := conversationMessageIndex(
 			sessionValue.Conversation.Messages,
