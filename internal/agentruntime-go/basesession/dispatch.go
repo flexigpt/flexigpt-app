@@ -87,7 +87,7 @@ func (r *Runtime) dispatchModel(ctx context.Context, work runtimeWork) {
 			r.checkpointLocked(&effects, RuntimeEventTurnStateChanged, sessionValue, turn)
 		}
 		r.mu.Unlock()
-		r.flushEffects(operationCtx, effects)
+		_ = r.flushEffects(operationCtx, effects)
 		return
 	}
 
@@ -110,7 +110,7 @@ func (r *Runtime) dispatchModel(ctx context.Context, work runtimeWork) {
 	)
 	r.checkpointLocked(&effects, RuntimeEventModelOperationStarted, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(operationCtx, effects)
+	_ = r.flushEffects(operationCtx, effects)
 
 	prepared, preparationErr := r.prepareModelOperationForDispatch(operationCtx, work)
 	if preparationErr != nil {
@@ -173,7 +173,7 @@ func (r *Runtime) dispatchModel(ctx context.Context, work runtimeWork) {
 		effects = runtimeEffects{}
 		r.checkpointLocked(&effects, RuntimeEventTurnStateChanged, sessionValue, turn)
 		r.mu.Unlock()
-		r.flushEffects(operationCtx, effects)
+		_ = r.flushEffects(operationCtx, effects)
 		return
 	}
 	if operation == nil ||
@@ -216,7 +216,7 @@ func (r *Runtime) dispatchModel(ctx context.Context, work runtimeWork) {
 	)
 	r.checkpointLocked(&effects, RuntimeEventModelOperationStarted, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(operationCtx, effects)
+	_ = r.flushEffects(operationCtx, effects)
 
 	result, executeErr := r.deps.Model.ExecuteModel(
 		operationCtx,
@@ -332,13 +332,13 @@ func (r *Runtime) ensureSkillSessionForModel(
 			})
 		}
 		r.mu.Unlock()
-		r.flushEffects(ctx, effects)
+		_ = r.flushEffects(ctx, effects)
 		return nil
 	}
 
 	if previousID != "" && turn.SkillState.EstablishedGeneration == generation {
 		r.mu.Unlock()
-		r.flushEffects(ctx, effects)
+		_ = r.flushEffects(ctx, effects)
 		return nil
 	}
 
@@ -363,7 +363,7 @@ func (r *Runtime) ensureSkillSessionForModel(
 		r.checkpointLocked(&effects, RuntimeEventSkillSessionChanged, sessionValue, turn)
 	}
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
+	_ = r.flushEffects(ctx, effects)
 
 	result, ensureErr := r.deps.Skills.EnsureSkillSession(
 		ctx,
@@ -426,7 +426,7 @@ func (r *Runtime) ensureSkillSessionForModel(
 	)
 	r.checkpointLocked(&effects, RuntimeEventSkillSessionChanged, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
+	_ = r.flushEffects(ctx, effects)
 	return nil
 }
 
@@ -529,6 +529,9 @@ func (r *Runtime) finishModelExecution(
 		if len(result.Metadata) != 0 {
 			current.Metadata = result.Metadata.Clone()
 		}
+		if !turnUsesIsolatedTranscript(turn) {
+			sessionValue.Conversation.Revision++
+		}
 	}
 
 	if len(result.ProtocolOutputs) != 0 ||
@@ -620,7 +623,7 @@ func (r *Runtime) finishModelExecution(
 
 	r.checkpointLocked(&effects, RuntimeEventModelOperationFinished, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
+	_ = r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) appendModelStream(
@@ -683,7 +686,7 @@ func (r *Runtime) appendModelStream(
 		r.checkpointLocked(&effects, RuntimeEventModelOutputAppended, sessionValue, turn)
 	}
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
+	_ = r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) registerToolCallLocked(
@@ -787,7 +790,7 @@ func (r *Runtime) dispatchToolEvaluation(ctx context.Context, work runtimeWork) 
 			r.checkpointLocked(&effects, RuntimeEventTurnStateChanged, sessionValue, turn)
 		}
 		r.mu.Unlock()
-		r.flushEffects(evaluationCtx, effects)
+		_ = r.flushEffects(evaluationCtx, effects)
 		return
 	}
 
@@ -818,7 +821,7 @@ func (r *Runtime) dispatchToolEvaluation(ctx context.Context, work runtimeWork) 
 	)
 	r.checkpointLocked(&effects, RuntimeEventToolEvaluationStarted, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(evaluationCtx, effects)
+	_ = r.flushEffects(evaluationCtx, effects)
 
 	evaluation, evaluationErr := r.deps.Tools.EvaluateTool(evaluationCtx, request)
 
@@ -875,7 +878,7 @@ func (r *Runtime) dispatchToolEvaluation(ctx context.Context, work runtimeWork) 
 		}
 		r.checkpointLocked(&effects, RuntimeEventToolCallFailed, sessionValue, turn)
 		r.mu.Unlock()
-		r.flushEffects(evaluationCtx, effects)
+		_ = r.flushEffects(evaluationCtx, effects)
 		return
 	}
 
@@ -1006,7 +1009,7 @@ func (r *Runtime) dispatchToolEvaluation(ctx context.Context, work runtimeWork) 
 
 	r.checkpointLocked(&effects, RuntimeEventToolEvaluationStarted, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(evaluationCtx, effects)
+	_ = r.flushEffects(evaluationCtx, effects)
 }
 
 func (r *Runtime) dispatchToolExecution(ctx context.Context, work runtimeWork) {
@@ -1053,7 +1056,7 @@ func (r *Runtime) dispatchToolExecution(ctx context.Context, work runtimeWork) {
 			r.checkpointLocked(&effects, RuntimeEventTurnStateChanged, sessionValue, turn)
 		}
 		r.mu.Unlock()
-		r.flushEffects(executionCtx, effects)
+		_ = r.flushEffects(executionCtx, effects)
 		return
 	}
 
@@ -1101,7 +1104,7 @@ func (r *Runtime) dispatchToolExecution(ctx context.Context, work runtimeWork) {
 	)
 	r.checkpointLocked(&effects, RuntimeEventToolAttemptStarted, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(executionCtx, effects)
+	_ = r.flushEffects(executionCtx, effects)
 
 	result, executionErr := r.deps.Tools.ExecuteTool(executionCtx, request)
 
@@ -1194,7 +1197,7 @@ func (r *Runtime) dispatchToolExecution(ctx context.Context, work runtimeWork) {
 
 	r.checkpointLocked(&effects, RuntimeEventToolResultRecorded, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(executionCtx, effects)
+	_ = r.flushEffects(executionCtx, effects)
 }
 
 func (r *Runtime) dispatchWaitResolution(ctx context.Context, work runtimeWork) {
@@ -1296,7 +1299,7 @@ func (r *Runtime) dispatchWaitResolution(ctx context.Context, work runtimeWork) 
 		)
 		r.checkpointLocked(&effects, RuntimeEventTurnFailed, sessionValue, turn)
 		r.mu.Unlock()
-		r.flushEffects(resolutionCtx, effects)
+		_ = r.flushEffects(resolutionCtx, effects)
 		return
 	}
 
@@ -1321,7 +1324,7 @@ func (r *Runtime) dispatchWaitResolution(ctx context.Context, work runtimeWork) 
 		)
 		r.checkpointLocked(&effects, RuntimeEventWaitRequested, sessionValue, turn)
 		r.mu.Unlock()
-		r.flushEffects(resolutionCtx, effects)
+		_ = r.flushEffects(resolutionCtx, effects)
 		return
 	}
 
@@ -1385,7 +1388,7 @@ func (r *Runtime) dispatchWaitResolution(ctx context.Context, work runtimeWork) 
 	}
 	r.checkpointLocked(&effects, RuntimeEventWaitResolved, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(resolutionCtx, effects)
+	_ = r.flushEffects(resolutionCtx, effects)
 }
 
 func (r *Runtime) dispatchWaitExpiry(ctx context.Context, work runtimeWork) {
@@ -1539,7 +1542,7 @@ func (r *Runtime) dispatchWaitExpiry(ctx context.Context, work runtimeWork) {
 
 	r.checkpointLocked(&effects, RuntimeEventWaitExpired, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
+	_ = r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) markWaitInvalid(ctx context.Context, work runtimeWork) {
@@ -1595,7 +1598,7 @@ func (r *Runtime) markWaitInvalid(ctx context.Context, work runtimeWork) {
 		)
 		r.checkpointLocked(&effects, RuntimeEventTurnFailed, sessionValue, turn)
 		r.mu.Unlock()
-		r.flushEffects(ctx, effects)
+		_ = r.flushEffects(ctx, effects)
 		return
 	}
 
@@ -1633,7 +1636,7 @@ func (r *Runtime) markWaitInvalid(ctx context.Context, work runtimeWork) {
 	}
 	r.checkpointLocked(&effects, RuntimeEventToolCallFailed, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
+	_ = r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) failToolWithoutResult(ctx context.Context, work runtimeWork, message string) {
@@ -1683,7 +1686,7 @@ func (r *Runtime) failToolWithoutResult(ctx context.Context, work runtimeWork, m
 	}
 	r.checkpointLocked(&effects, RuntimeEventToolCallFailed, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
+	_ = r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) recordExecutionResultLocked(

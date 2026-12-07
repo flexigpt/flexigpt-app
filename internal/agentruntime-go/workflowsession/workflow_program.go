@@ -193,6 +193,8 @@ type WorkflowCall struct {
 // template. Workflow Runtime evaluates it once at the graph logical boundary.
 // It contains no concrete message transcript.
 type WorkflowLLMInvocationTemplate struct {
+	Conversation        *WorkflowValue                  `json:"conversation,omitempty"`
+	TurnLimits          *basesession.TurnLimits         `json:"turnLimits,omitempty"`
 	MessageSegments     []WorkflowLLMMessageSegment     `json:"messageSegments,omitempty"`
 	InstructionSegments []WorkflowLLMInstructionSegment `json:"instructionSegments,omitempty"`
 
@@ -213,6 +215,8 @@ type WorkflowLLMInvocationTemplate struct {
 // Later Model and Agent retries retain only that Base Turn identity and ask
 // BaseSession to reconstruct the next admission from its first operation.
 type CapturedWorkflowLLMInvocation struct {
+	Conversation    *basesession.ConversationBoundary               `json:"conversation,omitempty"`
+	TurnLimits      *basesession.TurnLimits                         `json:"turnLimits,omitempty"`
 	Defaults        *basesession.InvocationDefaults                 `json:"defaults"`
 	Messages        []WorkflowLLMMessage                            `json:"messages"`
 	Instructions    []WorkflowLLMInstruction                        `json:"instructions,omitempty"`
@@ -231,6 +235,7 @@ type WorkflowLLMInstructionSegment struct {
 }
 
 type WorkflowLLMMessage struct {
+	Message     *basesession.ConversationMessage     `json:"message,omitempty"`
 	Role        basesession.MessageRole              `json:"role"`
 	Text        *WorkflowValue                       `json:"text,omitempty"`
 	Attachments []attachmentRuntime.AttachmentHandle `json:"attachments,omitempty"`

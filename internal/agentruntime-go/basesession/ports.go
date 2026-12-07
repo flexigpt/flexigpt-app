@@ -231,6 +231,8 @@ type AttachmentPreparer interface {
 type RuntimeEventKind string
 
 const (
+	RuntimeEventConversationInputAdmitted   RuntimeEventKind = "conversationInputAdmitted"
+	RuntimeEventConversationPublished       RuntimeEventKind = "conversationPublished"
 	RuntimeEventSessionCreated              RuntimeEventKind = "sessionCreated"
 	RuntimeEventSessionRenamed              RuntimeEventKind = "sessionRenamed"
 	RuntimeEventSessionDeleted              RuntimeEventKind = "sessionDeleted"
@@ -359,6 +361,7 @@ type RecoveryWaitSummary struct {
 }
 
 func (Session) runtimeEventData()                              {}
+func (ConversationMessage) runtimeEventData()                  {}
 func (SessionConfiguration) runtimeEventData()                 {}
 func (SessionRenamedEventData) runtimeEventData()              {}
 func (TurnStateChangedEventData) runtimeEventData()            {}

@@ -715,6 +715,10 @@ type WorkItem struct {
 // but Base has not accepted the Turn. Runtime removes it after acceptance or
 // authoritative Base snapshot reconciliation.
 type BaseTurnAdmission struct {
+	Foreground         bool                              `json:"foreground,omitempty"`
+	Conversation       *basesession.ConversationBoundary `json:"conversation,omitempty"`
+	CurrentContext     []string                          `json:"currentContext,omitempty"`
+	Limits             *basesession.TurnLimits           `json:"limits,omitempty"`
 	Owner              basesession.TurnOwner             `json:"owner"`
 	Scope              basesession.InteractionScope      `json:"scope"`
 	Policy             basesession.TurnExecutionPolicy   `json:"policy"`
@@ -764,14 +768,20 @@ type BaseTurnControl struct {
 	Error     string                `json:"error,omitempty"`
 }
 
+type BaseTurnOperationUsage struct {
+	OperationID basesession.ModelOperationID `json:"operationID"`
+	Tokens      int                          `json:"tokens"`
+	Settled     bool                         `json:"settled"`
+}
+
 type BaseTurnReference struct {
-	TurnID                basesession.TurnID             `json:"turnID"`
-	CommandID             basesession.CommandID          `json:"commandID"`
-	Admitted              bool                           `json:"admitted"`
-	Controls              []BaseTurnControl              `json:"controls,omitempty"`
-	ConstraintError       *SanitizedError                `json:"constraintError,omitempty"`
-	AccountedOperations   []basesession.ModelOperationID `json:"accountedOperations,omitempty"`
-	AccountedToolAttempts []basesession.ToolAttemptID    `json:"accountedToolAttempts,omitempty"`
+	TurnID                basesession.TurnID          `json:"turnID"`
+	CommandID             basesession.CommandID       `json:"commandID"`
+	Admitted              bool                        `json:"admitted"`
+	Controls              []BaseTurnControl           `json:"controls,omitempty"`
+	ConstraintError       *SanitizedError             `json:"constraintError,omitempty"`
+	AccountedOperations   []BaseTurnOperationUsage    `json:"accountedOperations,omitempty"`
+	AccountedToolAttempts []basesession.ToolAttemptID `json:"accountedToolAttempts,omitempty"`
 }
 
 // BaseTurnOutput is a deliberate graph projection. The Base Turn and its

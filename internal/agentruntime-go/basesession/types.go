@@ -339,10 +339,14 @@ type Continuation struct {
 }
 
 type Conversation struct {
+	Revision Revision              `json:"revision"`
+	Epoch    Revision              `json:"epoch"`
 	Messages []ConversationMessage `json:"messages"`
 }
 
 type ConversationMessage struct {
+	InputOwner           *TurnOwner                              `json:"inputOwner,omitempty"`
+	Provenance           *MessageProvenance                      `json:"provenance,omitempty"`
 	ID                   MessageID                               `json:"id"`
 	CreatedAt            time.Time                               `json:"createdAt"`
 	Role                 MessageRole                             `json:"role"`
@@ -661,6 +665,9 @@ type OperationPreparationFailureDetails struct {
 }
 
 type CommandReceipt struct {
+	MessageIDs               []MessageID                         `json:"messageIDs,omitempty"`
+	ConversationRevision     Revision                            `json:"conversationRevision,omitempty"`
+	ConversationEpoch        Revision                            `json:"conversationEpoch,omitempty"`
 	CommandID                CommandID                           `json:"commandID"`
 	Accepted                 bool                                `json:"accepted"`
 	Duplicate                bool                                `json:"duplicate,omitempty"`
@@ -711,16 +718,18 @@ type StartTurnCommand struct {
 }
 
 type StartExternalTurnCommand struct {
-	Meta               CommandMeta          `json:"meta"`
-	SessionID          SessionID            `json:"sessionID"`
-	TurnID             TurnID               `json:"turnID"`
-	Owner              TurnOwner            `json:"owner"`
-	Scope              InteractionScope     `json:"scope"`
-	Policy             TurnExecutionPolicy  `json:"policy"`
-	Input              ExternalTurnInput    `json:"input"`
-	Defaults           SessionConfiguration `json:"defaults"`
-	CapturedInvocation *CapturedInvocation  `json:"capturedInvocation,omitempty"`
-	Limits             *TurnLimits          `json:"limits,omitempty"`
+	Conversation       *ConversationBoundary `json:"conversation,omitempty"`
+	CurrentContext     []string              `json:"currentContext,omitempty"`
+	Meta               CommandMeta           `json:"meta"`
+	SessionID          SessionID             `json:"sessionID"`
+	TurnID             TurnID                `json:"turnID"`
+	Owner              TurnOwner             `json:"owner"`
+	Scope              InteractionScope      `json:"scope"`
+	Policy             TurnExecutionPolicy   `json:"policy"`
+	Input              ExternalTurnInput     `json:"input"`
+	Defaults           SessionConfiguration  `json:"defaults"`
+	CapturedInvocation *CapturedInvocation   `json:"capturedInvocation,omitempty"`
+	Limits             *TurnLimits           `json:"limits,omitempty"`
 }
 
 type UpdateContinuationInputCommand struct {

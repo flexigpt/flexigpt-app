@@ -2,6 +2,7 @@ package workflowsession
 
 import (
 	"errors"
+	"math"
 )
 
 const (
@@ -182,6 +183,32 @@ func (r *Runtime) reserveScopedBudgetForOwnerLocked(
 	budgetScopeID string,
 	requests ...budgetMetricRequest,
 ) error {
+	return r.applyScopedBudgetForOwnerLocked(
+		execution, item, frameID, budgetScopeID, false, requests...,
+	)
+}
+
+// Observed usage has already occurred. Limits can stop subsequent work, but
+// they cannot remove incurred usage from the accounting record.
+func (r *Runtime) recordObservedScopedBudgetLocked(
+	execution *Execution,
+	item *WorkItem,
+	frameID ProgramFrameID,
+	requests ...budgetMetricRequest,
+) error {
+	return r.applyScopedBudgetForOwnerLocked(
+		execution, item, frameID, "", true, requests...,
+	)
+}
+
+func (r *Runtime) applyScopedBudgetForOwnerLocked(
+	execution *Execution,
+	item *WorkItem,
+	frameID ProgramFrameID,
+	budgetScopeID string,
+	observed bool,
+	requests ...budgetMetricRequest,
+) error {
 	if execution == nil {
 		return errors.New("execution budget owner is unavailable")
 	}
@@ -256,9 +283,13 @@ func (r *Runtime) reserveScopedBudgetForOwnerLocked(
 		}
 	}
 
+	var exceeded error
 	for _, counter := range counters {
 		if counter.Current == nil {
 			return errors.New("execution budget metric is unavailable")
+		}
+		if *counter.Current > math.MaxInt-counter.Increment {
+			return errors.New("execution budget usage exceeds the supported integer range")
 		}
 		if err := checkBudgetCount(
 			counter.Limit,
@@ -266,13 +297,16 @@ func (r *Runtime) reserveScopedBudgetForOwnerLocked(
 			counter.Increment,
 			counter.Label,
 		); err != nil {
-			return err
+			if !observed {
+				return err
+			}
+			exceeded = errors.Join(exceeded, err)
 		}
 	}
 	for _, counter := range counters {
 		*counter.Current += counter.Increment
 	}
-	return nil
+	return exceeded
 }
 
 func (r *Runtime) reserveMessageBudgetForWorkLocked(

@@ -20,6 +20,8 @@ const (
 	invocationContextInstructions = "instructions"
 	invocationContextMessages     = "messages"
 	invocationContextDefaults     = "defaults"
+	invocationContextConversation = "conversation"
+	invocationContextTurnLimits   = "turnLimits"
 )
 
 // ModelAgentInvocationAdapter is Workflow setup composition over existing
@@ -97,6 +99,8 @@ func (*ModelAgentInvocationAdapter) ModelInvocationCapabilities() WorkflowInvoca
 			invocationContextInstructions,
 			invocationContextMessages,
 			invocationContextDefaults,
+			invocationContextConversation,
+			invocationContextTurnLimits,
 		},
 		OutputPorts:       true,
 		StreamOutputPorts: true,
@@ -114,6 +118,8 @@ func (*ModelAgentInvocationAdapter) AgentInvocationCapabilities() WorkflowInvoca
 			invocationContextInstructions,
 			invocationContextMessages,
 			invocationContextDefaults,
+			invocationContextConversation,
+			invocationContextTurnLimits,
 		},
 		OutputPorts:       true,
 		StreamOutputPorts: true,

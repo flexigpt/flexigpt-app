@@ -28,8 +28,7 @@ func (r *Runtime) StartExternalTurn(
 	}
 	if duplicate {
 		r.mu.Unlock()
-		previous.Duplicate = true
-		return &previous, nil
+		return r.duplicateCommandResult(ctx, previous)
 	}
 
 	sessionValue := r.sessions[command.SessionID]
@@ -112,6 +111,72 @@ func (r *Runtime) StartExternalTurn(
 	}
 
 	input := command.Input
+	conversationRevision := sessionValue.Conversation.Revision
+	rejectInput := func(cause error) (*CommandReceipt, error) {
+		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
+			CommandID:       command.Meta.ID,
+			SessionID:       command.SessionID,
+			TurnID:          turnID,
+			SessionRevision: sessionValue.Revision,
+			Message:         cause.Error(),
+		})
+		r.mu.Unlock()
+		return &receipt, nil
+	}
+	if command.Scope.Isolated {
+		if command.Conversation != nil {
+			return rejectInput(errors.New(
+				"isolated turn cannot consume a foreground conversation boundary",
+			))
+		}
+	} else if command.Conversation != nil {
+		if err := requireConversationBoundary(sessionValue, *command.Conversation); err != nil {
+			return rejectInput(err)
+		}
+		current, found := conversationMessageByID(
+			sessionValue.Conversation.Messages,
+			command.Conversation.MessageID,
+		)
+		if !found || current.Role != MessageRoleUser {
+			return rejectInput(errors.New(
+				"foreground turn requires an admitted user message",
+			))
+		}
+		if current.InputOwner == nil ||
+			normalizedTurnOwner(*current.InputOwner) != owner ||
+			current.ModelOperationID != "" {
+			return rejectInput(errors.New(
+				"foreground input is already consumed or belongs to another owner",
+			))
+		}
+		input.Current = cloneConversationMessage(current)
+		input.History = selectHistory(
+			sessionValue.Conversation.Messages,
+			current.ID,
+			command.Defaults.History,
+		)
+	} else {
+		if input.Current.Role != MessageRoleUser ||
+			!conversationMessageHasInput(input.Current) {
+			return rejectInput(errors.New(
+				"foreground turn requires explicit user interaction input",
+			))
+		}
+		if conversationMessageIndex(
+			sessionValue.Conversation.Messages,
+			input.Current.ID,
+		) >= 0 {
+			input.Current.ID = MessageID("external-input:" + string(turnID))
+		}
+		input.Current.InputOwner = &owner
+	}
+	input.Current.InjectedContext = append(
+		input.Current.InjectedContext,
+		command.CurrentContext...,
+	)
+	if err := ValidateConversationMessage(input.Current); err != nil {
+		return rejectInput(err)
+	}
 	now := r.now()
 	for index := range input.History {
 		if input.History[index].ID == "" {
@@ -187,6 +252,12 @@ func (r *Runtime) StartExternalTurn(
 		r.mu.Unlock()
 		return &receipt, nil
 	}
+	if !command.Scope.Isolated &&
+		sessionValue.Conversation.Revision != conversationRevision {
+		return rejectInput(errors.New(
+			"foreground conversation changed while turn admission was prepared",
+		))
+	}
 	if preparationErr != nil {
 		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
 			CommandID:          command.Meta.ID,
@@ -225,9 +296,14 @@ func (r *Runtime) StartExternalTurn(
 	}
 
 	r.finishCommandLocked(command.Meta, fingerprint, receipt)
+	r.checkpointLocked(
+		&effects,
+		RuntimeEventTurnAccepted,
+		sessionValue,
+		findTurn(sessionValue, receipt.TurnID),
+	)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
-	return &receipt, nil
+	return &receipt, r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) startExternalTurnLocked(
@@ -276,13 +352,31 @@ func (r *Runtime) startExternalTurnLocked(
 		Driver:             driver.InitialState(),
 		Defaults:           initial.Defaults,
 		CapturedInvocation: initial.CapturedInvocation,
-		Transcript:         append(input.History, initial.Current),
 		SkillState: SkillSessionState{
 			Generation: 1,
 			Enabled:    initial.Prepared.EffectiveSkills,
 			Active:     initial.Prepared.ActiveSkills,
 		},
 		Limits: normalizedLimits,
+	}
+	if scope.Isolated {
+		//nolint:gocritic // Appended to transcript.
+		turnValue.Transcript = append(input.History, initial.Current)
+	} else {
+		index := conversationMessageIndex(
+			sessionValue.Conversation.Messages,
+			initial.Current.ID,
+		)
+		if index >= 0 {
+			current := &sessionValue.Conversation.Messages[index]
+			if current.ModelOperationID != "" {
+				return CommandReceipt{}, errors.New("foreground input is already consumed")
+			}
+			*current = initial.Current
+			sessionValue.Conversation.Revision++
+		} else {
+			appendTurnConversationMessage(sessionValue, nil, initial.Current)
+		}
 	}
 	sessionValue.Turns = append(sessionValue.Turns, turnValue)
 	turn := &sessionValue.Turns[len(sessionValue.Turns)-1]
@@ -334,7 +428,6 @@ func (r *Runtime) startExternalTurnLocked(
 	}
 
 	effects.work = append(effects.work, work)
-	r.checkpointLocked(effects, RuntimeEventTurnAccepted, sessionValue, turn)
 	return CommandReceipt{
 		CommandID:       commandID,
 		Accepted:        true,

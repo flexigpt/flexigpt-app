@@ -45,11 +45,12 @@ func validateTurnAdmission(
 		if err := ValidateID("turn owner identity", owner.ID); err != nil {
 			return err
 		}
-		if !scope.Isolated {
-			return errors.New("external turn requires an isolated interaction scope")
-		}
-		if err := ValidateID("interaction scope identity", scope.ID); err != nil {
-			return err
+		if scope.Isolated {
+			if err := ValidateID("interaction scope identity", scope.ID); err != nil {
+				return err
+			}
+		} else if scope.ID != "" {
+			return errors.New("foreground interaction scope cannot have an isolated scope identity")
 		}
 	}
 
@@ -113,6 +114,9 @@ func setTurnConversationOperation(
 		return false
 	}
 	message.ModelOperationID = operationID
+	if !turnUsesIsolatedTranscript(turn) {
+		sessionValue.Conversation.Revision++
+	}
 	return true
 }
 
@@ -129,16 +133,17 @@ func appendTurnConversationMessage(
 		sessionValue.Conversation.Messages,
 		message,
 	)
+	sessionValue.Conversation.Revision++
 }
 
-func activeNormalTurn(sessionValue *Session) *Turn {
+func activeConversationTurn(sessionValue *Session) *Turn {
 	if sessionValue == nil {
 		return nil
 	}
 	for index := range sessionValue.Turns {
 		turn := &sessionValue.Turns[index]
 		if turn.State.Terminal() ||
-			normalizedTurnOwner(turn.Owner).Category != TurnOwnerCategoryNormal {
+			turnUsesIsolatedTranscript(turn) {
 			continue
 		}
 		return turn
@@ -155,6 +160,9 @@ func activeExternalTurn(
 		return nil
 	}
 	owner = normalizedTurnOwner(owner)
+	if !scope.Isolated {
+		return activeConversationTurn(sessionValue)
+	}
 	for index := range sessionValue.Turns {
 		turn := &sessionValue.Turns[index]
 		if turn.State.Terminal() ||

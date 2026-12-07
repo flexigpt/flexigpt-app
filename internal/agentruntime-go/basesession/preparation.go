@@ -75,18 +75,9 @@ func (r *Runtime) prepareInitialModelOperation(
 	if messageCreatedAt.IsZero() {
 		messageCreatedAt = r.now()
 	}
-	current := ConversationMessage{
-		ID:                   currentMessageID,
-		CreatedAt:            messageCreatedAt,
-		Role:                 MessageRoleUser,
-		Status:               string(MessageStatusAccepted),
-		Text:                 input.Text,
-		Attachments:          jsonutil.CloneJSONInValue(input.Attachments),
-		AttachmentReferences: jsonutil.CloneJSONInValue(input.AttachmentReferences),
-		AppContext:           jsonutil.CloneJSONInValue(input.AppContext),
-		ToolResults:          jsonutil.CloneJSONInValue(toolResults),
-		Metadata:             input.Metadata.Clone(),
-	}
+	input.MessageID = currentMessageID
+	input.MessageCreatedAt = messageCreatedAt
+	current := conversationMessageForUserInput(input, toolResults)
 
 	prospective := append(cloneConversationMessages(messages), current)
 	history := selectHistory(prospective, current.ID, defaults.History)
@@ -274,7 +265,7 @@ func (r *Runtime) prepareModelOperationForDispatch(
 	)
 	r.checkpointLocked(&effects, RuntimeEventModelOperationPrepared, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
+	_ = r.flushEffects(ctx, effects)
 
 	return cloneOperationPreparation(prepared), nil
 }

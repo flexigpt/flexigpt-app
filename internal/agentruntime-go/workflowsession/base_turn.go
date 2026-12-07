@@ -85,14 +85,29 @@ func (r *Runtime) BindBaseTurns(service BaseTurnService) error {
 	r.launchAsync("WorkflowSession Base Turn notifications", func() {
 		defer close(done)
 		defer unsubscribe()
-		for event := range events {
+		ticker := time.NewTicker(baseTurnRetryDelay)
+		defer ticker.Stop()
+		for {
+			var event basesession.RuntimeEvent
+			select {
+			case next, open := <-events:
+				if !open {
+					return
+				}
+				event = next
+			case <-ticker.C:
+			}
 			r.mu.RLock()
 			current := r.baseTurnGeneration == generation && !r.closed
 			r.mu.RUnlock()
 			if !current {
 				return
 			}
-			r.handleBaseTurnEvent(context.Background(), event)
+			if event.SessionID == "" {
+				r.reconcileReferencedBaseTurns(context.Background(), "")
+			} else {
+				r.handleBaseTurnEvent(context.Background(), event)
+			}
 		}
 	}, nil)
 	return nil
@@ -226,19 +241,26 @@ func (r *Runtime) settleBaseTurnSnapshot(
 				location.workItemID,
 			)
 			_, admissionInFlight := r.baseTurnAdmissions[key]
-			if execution.Controls.CancellationRequested &&
+			if (execution.Controls.CancellationRequested ||
+				reference.ConstraintError != nil) &&
 				!admissionInFlight &&
 				errors.Is(snapshotErr, basesession.ErrTurnNotFound) {
+				state := WorkItemStateCancelled
+				failure := &SanitizedError{
+					Code:     workflowCancelledBeforeInvocation,
+					Category: ErrorCategoryCancellation,
+					Message:  baseTurnCancelledMessage,
+				}
+				if reference.ConstraintError != nil {
+					state = WorkItemStateFailed
+					failure = cloneWorkflowSanitizedError(reference.ConstraintError)
+				}
 				execution = r.settleUndispatchedWorkLocked(
 					session,
 					execution,
 					item,
-					WorkItemStateCancelled,
-					&SanitizedError{
-						Code:     workflowCancelledBeforeInvocation,
-						Category: ErrorCategoryCancellation,
-						Message:  baseTurnCancelledMessage,
-					},
+					state,
+					failure,
 					true,
 				)
 				if execution != nil {
@@ -359,7 +381,8 @@ func (r *Runtime) settleBaseTurnSnapshot(
 	} else if retryChanged {
 		changed = true
 	}
-	if execution.Controls.CancellationRequested {
+	if execution.Controls.CancellationRequested ||
+		reference.ConstraintError != nil {
 		controlCount := len(reference.Controls)
 		r.queueBaseTurnCancellationLocked(execution, item)
 		if len(reference.Controls) != controlCount {
@@ -495,10 +518,9 @@ func baseTurnAdmissionFromSnapshot(
 	snapshot basesession.TurnSnapshot,
 ) (BaseTurnAdmission, error) {
 	turn := snapshot.Turn
-	if turn.Owner.Category != basesession.TurnOwnerCategoryExternal ||
-		!turn.Scope.Isolated {
+	if turn.Owner.Category != basesession.TurnOwnerCategoryExternal {
 		return BaseTurnAdmission{}, errors.New(
-			"retry source is not an isolated external Base Turn",
+			"retry source is not an externally owned Base Turn",
 		)
 	}
 	if len(turn.ModelOperations) == 0 {
@@ -514,6 +536,8 @@ func baseTurnAdmissionFromSnapshot(
 		)
 	}
 	return BaseTurnAdmission{
+		Foreground:         !turn.Scope.Isolated,
+		Limits:             &turn.Limits,
 		Owner:              turn.Owner,
 		Scope:              turn.Scope,
 		Policy:             turn.Policy,
@@ -640,36 +664,59 @@ func (r *Runtime) accountBaseTurnUsageLocked(
 		return false, errors.New("base turn usage owner is unavailable")
 	}
 	reference := item.Input.BaseTurn.Reference
-	operations := make(map[basesession.ModelOperationID]struct{}, len(reference.AccountedOperations))
-	for _, id := range reference.AccountedOperations {
-		operations[id] = struct{}{}
+	operations := make(map[basesession.ModelOperationID]int, len(reference.AccountedOperations))
+	for index, usage := range reference.AccountedOperations {
+		operations[usage.OperationID] = index
 	}
 	changed := false
 	var accountingErr error
 	for _, operation := range turn.ModelOperations {
-		if _, found := operations[operation.ID]; found {
+		if !operation.State.Terminal() && operation.Usage == nil {
 			continue
 		}
 		tokens, err := basesession.ModelUsageTokenCount(operation.Usage)
 		if err != nil {
 			return changed, err
 		}
-		if tokens != 0 {
-			if err := r.reserveScopedBudgetLocked(
+		index, found := operations[operation.ID]
+		previousTokens := 0
+		if found {
+			previous := reference.AccountedOperations[index]
+			previousTokens = previous.Tokens
+			if previous.Settled {
+				continue
+			}
+		}
+		if tokens < previousTokens {
+			return changed, errors.New("base operation usage decreased")
+		}
+		if increment := tokens - previousTokens; increment != 0 {
+			if err := r.recordObservedScopedBudgetLocked(
 				execution,
 				item,
 				item.FrameID,
 				budgetMetricRequest{
 					Metric:    budgetMetricModelTokens,
-					Increment: tokens,
+					Increment: increment,
 					Label:     budgetLabelModelTokens,
 				},
 			); err != nil {
 				accountingErr = errors.Join(accountingErr, err)
 			}
 		}
-		reference.AccountedOperations = append(reference.AccountedOperations, operation.ID)
-		changed = true
+		next := BaseTurnOperationUsage{
+			OperationID: operation.ID,
+			Tokens:      tokens,
+			Settled:     operation.State.Terminal(),
+		}
+		if !found {
+			operations[operation.ID] = len(reference.AccountedOperations)
+			reference.AccountedOperations = append(reference.AccountedOperations, next)
+			changed = true
+		} else if reference.AccountedOperations[index] != next {
+			reference.AccountedOperations[index] = next
+			changed = true
+		}
 	}
 
 	attempts := make(map[basesession.ToolAttemptID]struct{}, len(reference.AccountedToolAttempts))
@@ -681,7 +728,7 @@ func (r *Runtime) accountBaseTurnUsageLocked(
 			if _, found := attempts[attempt.ID]; found {
 				continue
 			}
-			if err := r.reserveScopedBudgetLocked(
+			if err := r.recordObservedScopedBudgetLocked(
 				execution,
 				item,
 				item.FrameID,
@@ -776,7 +823,9 @@ func (r *Runtime) initializeBaseTurnWorkLocked(
 			ID:       "workflow:" + string(execution.ID) + ":" + string(item.ID),
 		}
 	}
-	if !admission.Scope.Isolated {
+	if admission.Foreground {
+		admission.Scope = basesession.InteractionScope{}
+	} else if !admission.Scope.Isolated {
 		admission.Scope = basesession.InteractionScope{
 			ID:       "workflow:" + string(execution.ID) + ":" + string(item.ID),
 			Isolated: true,
@@ -795,6 +844,7 @@ func (r *Runtime) baseTurnAdmissionAllowedLocked(
 	if item.Type != WorkItemTypeBaseTurn ||
 		item.Input.BaseTurn == nil ||
 		item.Input.BaseTurn.Reference == nil ||
+		item.Input.BaseTurn.Reference.ConstraintError != nil ||
 		item.Input.BaseTurn.Reference.Admitted ||
 		!r.executionDispatchAvailableLocked(execution) {
 		return false
@@ -1067,18 +1117,21 @@ func (r *Runtime) dispatchBaseTurn(
 	admissionCtx, cancel := r.workContext(attempt.Deadline)
 	r.cancels[item.ID] = cancel
 	request := basesession.StartExternalTurnCommand{
-		Meta:      basesession.CommandMeta{ID: reference.CommandID},
-		SessionID: session.ID,
-		TurnID:    reference.TurnID,
-		Owner:     admission.Owner,
-		Scope:     admission.Scope,
-		Policy:    admission.Policy,
+		Conversation:   admission.Conversation,
+		CurrentContext: admission.CurrentContext,
+		Meta:           basesession.CommandMeta{ID: reference.CommandID},
+		SessionID:      session.ID,
+		TurnID:         reference.TurnID,
+		Owner:          admission.Owner,
+		Scope:          admission.Scope,
+		Policy:         admission.Policy,
 		Input: basesession.ExternalTurnInput{
 			History: admission.History,
 			Current: admission.Current,
 		},
 		Defaults:           admission.Defaults,
 		CapturedInvocation: admission.CapturedInvocation,
+		Limits:             admission.Limits,
 	}
 	r.mu.Unlock()
 
@@ -1088,11 +1141,13 @@ func (r *Runtime) dispatchBaseTurn(
 	r.mu.Lock()
 	if r.closed {
 		delete(r.baseTurnAdmissions, key)
+		r.mu.Unlock()
 		return
 	}
 	session, execution, err = r.executionLocked(sessionID, executionID)
 	if err != nil {
 		delete(r.baseTurnAdmissions, key)
+		r.mu.Unlock()
 		return
 	}
 	item = mutableWorkItem(execution, itemID)
@@ -1102,6 +1157,7 @@ func (r *Runtime) dispatchBaseTurn(
 		item.Input.BaseTurn == nil ||
 		item.Input.BaseTurn.Reference == nil ||
 		item.Input.BaseTurn.Reference.TurnID != reference.TurnID {
+		r.mu.Unlock()
 		return
 	}
 	reference = item.Input.BaseTurn.Reference
@@ -1179,6 +1235,10 @@ func (r *Runtime) dispatchBaseTurn(
 
 	reference.Admitted = true
 	item.Input.BaseTurn.Admission = nil
+	if execution.Controls.CancellationRequested ||
+		reference.ConstraintError != nil {
+		r.queueBaseTurnCancellationLocked(execution, item)
+	}
 	if _, retryErr := r.transferRetryBaseTurnSourceLocked(
 		execution,
 		item,

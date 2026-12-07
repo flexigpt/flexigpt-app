@@ -995,11 +995,26 @@ func (p WorkItemPayload) Validate(kind WorkItemType) error {
 }
 
 func (a BaseTurnAdmission) Validate() error {
-	if err := basesession.ValidateID(
-		"base turn current message ID",
-		string(a.Current.ID),
-	); err != nil {
+	if err := basesession.ValidateTurnLimits(a.Limits); err != nil {
 		return err
+	}
+	if a.Conversation != nil {
+		if !a.Foreground || a.Scope.Isolated ||
+			a.Conversation.MessageID == "" ||
+			len(a.History) != 0 ||
+			a.Current.ID != "" {
+			return errors.New("foreground Base input reference is invalid")
+		}
+	} else {
+		if err := basesession.ValidateID(
+			"base turn current message ID",
+			string(a.Current.ID),
+		); err != nil {
+			return err
+		}
+		if err := basesession.ValidateConversationMessage(a.Current); err != nil {
+			return err
+		}
 	}
 	if err := a.Policy.Validate(); err != nil {
 		return err

@@ -42,17 +42,17 @@ Long-lived processes can retain an Execution across several explicit signals or 
 
 ### 1.4. Responsibility boundaries
 
-| Owner | Responsibility |
-|---|---|
-| WorkflowSession application service | Complete application API, effective Workflow selection, submission coordination, command routing, and composed read models |
-| WorkflowSession graph runtime | Executions, frames, WorkItems, scheduling, graph waits, resources, graph retries, budgets, and cleanup |
-| BaseSession | Session identity and configuration, conversation semantics, input admission, Turns, ModelOperations, model Tool protocol, continuation, Skills, Apps, and Base controls |
-| Workflow Artifact domain | Declaration grammar, typed binding declarations, composition, static relationships, interfaces, and source planning |
-| Workflow setup | Resolve invocation bindings, capture source facts, lower admitted plans, and prepare graph admission |
-| Shared Session setup | Prepare and execute Base interactions through domain APIs |
-| Native domains | Inference, Attachment, Tool, MCP, Skill, and other native behavior |
-| Canonical Store | Owner-preserving persistence, deletion barriers, restoration, indexes, search, and semantic export |
-| Wails wrapper | Transport delegation and event forwarding |
+| Owner                               | Responsibility                                                                                                                                                          |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WorkflowSession application service | Complete application API, effective Workflow selection, submission coordination, command routing, and composed read models                                              |
+| WorkflowSession graph runtime       | Executions, frames, WorkItems, scheduling, graph waits, resources, graph retries, budgets, and cleanup                                                                  |
+| BaseSession                         | Session identity and configuration, conversation semantics, input admission, Turns, ModelOperations, model Tool protocol, continuation, Skills, Apps, and Base controls |
+| Workflow Artifact domain            | Declaration grammar, typed binding declarations, composition, static relationships, interfaces, and source planning                                                     |
+| Workflow setup                      | Resolve invocation bindings, capture source facts, lower admitted plans, and prepare graph admission                                                                    |
+| Shared Session setup                | Prepare and execute Base interactions through domain APIs                                                                                                               |
+| Native domains                      | Inference, Attachment, Tool, MCP, Skill, and other native behavior                                                                                                      |
+| Canonical Store                     | Owner-preserving persistence, deletion barriers, restoration, indexes, search, and semantic export                                                                      |
+| Wails wrapper                       | Transport delegation and event forwarding                                                                                                                               |
 
 The application service is the desired application composition boundary. It is not a compatibility layer for a previous public Session system.
 
@@ -94,16 +94,16 @@ Direct graph work can run without a model Turn.
 
 The public submission contract contains:
 
-| Field | Meaning |
-|---|---|
-| `meta` | Stable command identity and explicitly named expected versions |
-| `sessionID` | Canonical Session identity |
-| `input.message` | Optional shared Base user input, including text, attachments, App context, and metadata |
-| `input.data` | Optional structured Workflow input |
-| `configuration` | Optional invocation configuration using the Base configuration contract |
-| `bindings` | Optional values for Workflow-declared callable bindings |
-| `limits` | Explicit Base Turn and graph limits |
-| `workflowSelection` | Optional explicit selection change admitted with this submission |
+| Field               | Meaning                                                                                 |
+| ------------------- | --------------------------------------------------------------------------------------- |
+| `meta`              | Stable command identity and explicitly named expected versions                          |
+| `sessionID`         | Canonical Session identity                                                              |
+| `input.message`     | Optional shared Base user input, including text, attachments, App context, and metadata |
+| `input.data`        | Optional structured Workflow input                                                      |
+| `configuration`     | Optional invocation configuration using the Base configuration contract                 |
+| `bindings`          | Optional values for Workflow-declared callable bindings                                 |
+| `limits`            | Explicit Base Turn and graph limits                                                     |
+| `workflowSelection` | Optional explicit selection change admitted with this submission                        |
 
 There is no `normal` versus `workflow` submission format.
 
@@ -340,20 +340,20 @@ The proposed built-in Artifact is `base`, with a display name such as `Base Work
 
 Its process consists of one Agent-policy interaction.
 
-| Property | Required behavior |
-|---|---|
-| Message input | Standard Base user input |
-| Structured input | Optional; not required for ordinary chat |
-| Agent binding | Named primary Agent binding |
-| Default Agent | Built-in `base` Agent |
-| Agent override | Any available Agent selected through that binding |
-| Model selection | Explicit invocation Model, then Session Model, then Agent Model contribution |
-| History | Normal Base conversation history policy |
-| Conversation | Foreground participation |
-| Completion | Coherent Base Turn completion |
-| Output | Normal rich conversation projection and Turn references |
-| Retry | No additional automatic whole-Turn retry unless explicitly configured |
-| Limits | Existing Base Turn defaults and explicit caller limits |
+| Property         | Required behavior                                                            |
+| ---------------- | ---------------------------------------------------------------------------- |
+| Message input    | Standard Base user input                                                     |
+| Structured input | Optional; not required for ordinary chat                                     |
+| Agent binding    | Named primary Agent binding                                                  |
+| Default Agent    | Built-in `base` Agent                                                        |
+| Agent override   | Any available Agent selected through that binding                            |
+| Model selection  | Explicit invocation Model, then Session Model, then Agent Model contribution |
+| History          | Normal Base conversation history policy                                      |
+| Conversation     | Foreground participation                                                     |
+| Completion       | Coherent Base Turn completion                                                |
+| Output           | Normal rich conversation projection and Turn references                      |
+| Retry            | No additional automatic whole-Turn retry unless explicitly configured        |
+| Limits           | Existing Base Turn defaults and explicit caller limits                       |
 
 The Artifact adds no business-specific instructions or mandatory Tools.
 
@@ -469,13 +469,13 @@ This capability does not permit a graph expression to introduce an unplanned Art
 
 Precedence follows the target contract.
 
-| Target form | Selection rule |
-|---|---|
-| Fixed Model | The target Model is authoritative |
-| Fixed Agent | The target Agent is authoritative; an exposed Model override can supply or replace its Model |
-| Agent binding | The admitted binding determines the Agent; normal exposed Model precedence applies |
-| Several graph Agents | Each target or binding retains its own identity |
-| Provider-managed Tool | Its owning Model interaction remains explicit |
+| Target form           | Selection rule                                                                               |
+| --------------------- | -------------------------------------------------------------------------------------------- |
+| Fixed Model           | The target Model is authoritative                                                            |
+| Fixed Agent           | The target Agent is authoritative; an exposed Model override can supply or replace its Model |
+| Agent binding         | The admitted binding determines the Agent; normal exposed Model precedence applies           |
+| Several graph Agents  | Each target or binding retains its own identity                                              |
+| Provider-managed Tool | Its owning Model interaction remains explicit                                                |
 
 The current unconditional removal of both inherited Model and Agent selectors is replaced with these target-specific rules.
 
@@ -497,15 +497,15 @@ Workflow selection is compulsory for durable Session interaction. It does not re
 
 Control scope remains explicit.
 
-| Control | Meaning |
-|---|---|
-| Pause Turn | Apply Base Turn pause semantics |
-| Pause Execution | Stop new graph admission and scheduling; active Turns continue |
-| Cancel Turn | Cancel the coherent interaction and let the graph observe its outcome |
-| Cancel Execution | Stop graph work, cancel owned Turns, and run required cleanup |
-| Retry ToolCall | Retry eligible unconsumed Base Tool work |
-| Retry WorkItem | Start a new graph attempt under graph lifecycle rules |
-| Change selected Workflow | Affect future admissions |
+| Control                  | Meaning                                                               |
+| ------------------------ | --------------------------------------------------------------------- |
+| Pause Turn               | Apply Base Turn pause semantics                                       |
+| Pause Execution          | Stop new graph admission and scheduling; active Turns continue        |
+| Cancel Turn              | Cancel the coherent interaction and let the graph observe its outcome |
+| Cancel Execution         | Stop graph work, cancel owned Turns, and run required cleanup         |
+| Retry ToolCall           | Retry eligible unconsumed Base Tool work                              |
+| Retry WorkItem           | Start a new graph attempt under graph lifecycle rules                 |
+| Change selected Workflow | Affect future admissions                                              |
 
 Uniform public input does not imply support for native model input ports. Current model-node input-port restrictions remain explicit until a separate capability is implemented.
 
@@ -523,41 +523,41 @@ No legacy method aliases are required.
 
 ### 6.2. API mapping
 
-| Current API | Unified application API or behavior | Functional owner |
-|---|---|---|
-| `CreateSession` | `CreateSession`, including effective Workflow selection | Service coordination, Base lifecycle, Workflow selection |
-| `RenameSession` | Same function | Base |
-| `UpdateSessionConfiguration` | Same function for Base configuration | Base |
-| No current equivalent | `SelectWorkflow` and declared binding updates | Workflow |
-| `StartTurn` | `Submit` under the selected Workflow | Workflow admission, Base execution |
-| `StartWorkflow` | `Submit` using standard message and structured-data input | Workflow |
-| `UpdateContinuationInput` | Same function with explicit Turn target | Base |
-| `ContinueTurn` | Same function | Base |
-| `ExecuteCalls` | Same function | Base |
-| `RetryCall` | Same function | Base |
-| `SkipCall` | Same function | Base |
-| `CompleteCallAsError` | Same function | Base |
-| Base `ResolveWait` | Resolve a Turn-owned wait through an explicit owner target | Base |
-| `SetAutomationHold` | Same function | Base |
-| `PauseTurn`, `ResumeTurn`, `CancelTurn` | Same functions | Base |
-| `EditAndResend` | Conversation replacement plus a new Workflow admission | Base and Workflow |
-| `PrepareUserMessageSkillTemplate` | Same request-response capability | Shared Session setup |
-| `PreviewInstructionSkill` | Same request-response capability | Shared Session setup |
-| `OpenAppView` | Same function with original Turn and App identities | Base |
-| `ExecuteAppTool` | Same function | Base and MCP |
-| `StageAppContext` | Same function | Base and MCP |
-| `ReadAppResource` | Same request-response capability | Base authorization and MCP |
-| `ExecuteDirectTool` | Same session-free capability | Shared direct Tool path |
-| `ResolveDirectToolWait` | Same session-free capability | Shared direct Tool path |
-| `GetSessionSnapshot` | Composed Session snapshot | Service read model |
-| `GetTurnSnapshot` | Full Base Turn snapshot with additive graph provenance | Base read model |
-| Runtime `ListSessions` and Store `ListSessions` | One paginated application listing | Canonical Store |
-| Store `ReadSession` | Canonical composed Session read | Canonical Store |
-| Store `ReadConversation` | Shared conversation projection | Base projection |
-| Store `ReadTurn`, `ListTurns` | Full Turn inspection and listing | Base projection |
-| Store `SearchSessions` | Search published conversation and graph-visible facts | Canonical Store |
-| Store `ExportSession` | Complete semantic Session export | Canonical Store |
-| `DeleteSession` | Coordinated close, settlement, and canonical deletion | Service, Workflow, and Base |
+| Current API                                     | Unified application API or behavior                        | Functional owner                                         |
+| ----------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------- |
+| `CreateSession`                                 | `CreateSession`, including effective Workflow selection    | Service coordination, Base lifecycle, Workflow selection |
+| `RenameSession`                                 | Same function                                              | Base                                                     |
+| `UpdateSessionConfiguration`                    | Same function for Base configuration                       | Base                                                     |
+| No current equivalent                           | `SelectWorkflow` and declared binding updates              | Workflow                                                 |
+| `StartTurn`                                     | `Submit` under the selected Workflow                       | Workflow admission, Base execution                       |
+| `StartWorkflow`                                 | `Submit` using standard message and structured-data input  | Workflow                                                 |
+| `UpdateContinuationInput`                       | Same function with explicit Turn target                    | Base                                                     |
+| `ContinueTurn`                                  | Same function                                              | Base                                                     |
+| `ExecuteCalls`                                  | Same function                                              | Base                                                     |
+| `RetryCall`                                     | Same function                                              | Base                                                     |
+| `SkipCall`                                      | Same function                                              | Base                                                     |
+| `CompleteCallAsError`                           | Same function                                              | Base                                                     |
+| Base `ResolveWait`                              | Resolve a Turn-owned wait through an explicit owner target | Base                                                     |
+| `SetAutomationHold`                             | Same function                                              | Base                                                     |
+| `PauseTurn`, `ResumeTurn`, `CancelTurn`         | Same functions                                             | Base                                                     |
+| `EditAndResend`                                 | Conversation replacement plus a new Workflow admission     | Base and Workflow                                        |
+| `PrepareUserMessageSkillTemplate`               | Same request-response capability                           | Shared Session setup                                     |
+| `PreviewInstructionSkill`                       | Same request-response capability                           | Shared Session setup                                     |
+| `OpenAppView`                                   | Same function with original Turn and App identities        | Base                                                     |
+| `ExecuteAppTool`                                | Same function                                              | Base and MCP                                             |
+| `StageAppContext`                               | Same function                                              | Base and MCP                                             |
+| `ReadAppResource`                               | Same request-response capability                           | Base authorization and MCP                               |
+| `ExecuteDirectTool`                             | Same session-free capability                               | Shared direct Tool path                                  |
+| `ResolveDirectToolWait`                         | Same session-free capability                               | Shared direct Tool path                                  |
+| `GetSessionSnapshot`                            | Composed Session snapshot                                  | Service read model                                       |
+| `GetTurnSnapshot`                               | Full Base Turn snapshot with additive graph provenance     | Base read model                                          |
+| Runtime `ListSessions` and Store `ListSessions` | One paginated application listing                          | Canonical Store                                          |
+| Store `ReadSession`                             | Canonical composed Session read                            | Canonical Store                                          |
+| Store `ReadConversation`                        | Shared conversation projection                             | Base projection                                          |
+| Store `ReadTurn`, `ListTurns`                   | Full Turn inspection and listing                           | Base projection                                          |
+| Store `SearchSessions`                          | Search published conversation and graph-visible facts      | Canonical Store                                          |
+| Store `ExportSession`                           | Complete semantic Session export                           | Canonical Store                                          |
+| `DeleteSession`                                 | Coordinated close, settlement, and canonical deletion      | Service, Workflow, and Base                              |
 
 A command that targets a Base entity does not become a graph command merely because it is exposed through WorkflowSession.
 
@@ -631,20 +631,20 @@ Static source validity remains Workflow-domain-owned. Runtime setup resolves cur
 
 ### 7.4. Existing graph API mapping
 
-| Current Workflow API | Unified behavior |
-|---|---|
-| `StartWorkflow` | New execution admission through `Submit` |
-| `RegisterWorkflowTriggers` | Retained, with explicit Workflow and binding capture |
-| `SetTriggerRegistrationState` | Retained |
-| `AcceptTriggerEvent` | Retained |
-| `SignalExecution` | Retained for explicit delivery to an existing Execution |
-| `ExecuteWorkItems` | Retained |
-| `PauseExecution`, `ResumeExecution`, `CancelExecution` | Retained with unchanged graph scope |
-| Workflow `ResolveWait` | Retained through an explicit graph-wait target |
-| `Workflow` | Graph detail within the composed read surface |
-| `Execution`, `ListExecutions` | Retained |
-| `ExportWorkflowState` | Replaced by complete semantic Session export |
-| No exposed manual WorkItem retry | Add an explicit command where graph retry is required |
+| Current Workflow API                                   | Unified behavior                                        |
+| ------------------------------------------------------ | ------------------------------------------------------- |
+| `StartWorkflow`                                        | New execution admission through `Submit`                |
+| `RegisterWorkflowTriggers`                             | Retained, with explicit Workflow and binding capture    |
+| `SetTriggerRegistrationState`                          | Retained                                                |
+| `AcceptTriggerEvent`                                   | Retained                                                |
+| `SignalExecution`                                      | Retained for explicit delivery to an existing Execution |
+| `ExecuteWorkItems`                                     | Retained                                                |
+| `PauseExecution`, `ResumeExecution`, `CancelExecution` | Retained with unchanged graph scope                     |
+| Workflow `ResolveWait`                                 | Retained through an explicit graph-wait target          |
+| `Workflow`                                             | Graph detail within the composed read surface           |
+| `Execution`, `ListExecutions`                          | Retained                                                |
+| `ExportWorkflowState`                                  | Replaced by complete semantic Session export            |
+| No exposed manual WorkItem retry                       | Add an explicit command where graph retry is required   |
 
 Turn wait resolution and graph wait resolution can share a public command envelope with a tagged owner target. They retain different runtime handlers and validation.
 
@@ -726,80 +726,49 @@ Shutdown closes graph scheduling and active Base interactions before dependent d
 
 ## 8. Implementation task list
 
-### Wave 1: Shared contracts and Artifact capability
+Checked items identify implementation authored in the delivered patch set.
+Application and executable verification remain separate completion states.
 
-These workstreams can advance independently against the agreed contracts.
-
-- [ ] Define the common submission, receipt, result, target, and version contracts.
-  Completion condition: ordinary chat and structured Workflow submissions use the same application interaction envelope.
-
+- [ ] Define the common application submission, receipt, result, target, and version contracts.
 - [ ] Add typed callable binding declarations and binding-aware Workflow planning.
-  Completion condition: the same Base Workflow can admit the Base Agent or another selected Agent without source rewriting.
-
-- [ ] Define Base foreground participation, input admission, history-boundary, and publication contracts.
-  Completion condition: these contracts contain no Workflow package dependency.
-
-- [ ] Define Session selection, foreground ownership, initialization, and closing state.
-  Completion condition: selected Workflow lifetime is separate from Execution lifetime.
-
-### Wave 2: Base behavior and shared preparation
-
-- [ ] Implement prepared conversation-input admission and reuse by later Turn admission.
-  Completion condition: one submission produces one canonical current user message.
-
-- [ ] Separate external ownership from foreground or isolated conversation policy.
-  Completion condition: Workflow-owned foreground Turns preserve normal history and active-writer behavior.
-
-- [ ] Reconcile Model precedence for Agent targets and exposed overrides.
-  Completion condition: the supplied Base Agent runs with a Session-selected Model.
-
-- [ ] Preserve the full Base message and configuration contract through Workflow invocation capture.
-  Completion condition: App context, attachments, message identity, protocol facts, and diagnostics are not reduced to text-only messages.
-
-- [ ] Implement generic output publication and coordinated conversation replacement.
-  Completion condition: isolated graph results can enter the same conversation without duplicate model lifecycle state.
-
-- [ ] Return reliable Base command commit results.
-  Completion condition: an accepted durable admission is distinguishable from an uncommitted mutation.
-
-### Wave 3: Unified admission and Base Workflow
-
+- [x] Define Base foreground participation, conversation-input admission, exact history boundaries, and semantic publication contracts.
+- [ ] Define durable selected Workflow, binding generation, foreground Execution ownership, initialization, and closing state.
+- [x] Add request preparation that captures attachments without model dispatch.
+- [x] Add prepared conversation-input admission with stable message identity.
+- [x] Reuse admitted foreground input when an external owner admits its Base Turn.
+- [x] Enforce one active foreground writer independently of owner category.
+- [x] Preserve isolated interaction admission for independent graph nodes.
+- [x] Retain an explicit Session or invocation Model for Agent contribution preparation.
+- [x] Keep a fixed Model target authoritative through explicit contribution preparation.
+- [x] Add shared Base messages to Workflow message capture, including identity, App context, metadata, Tool results, and provider protocol facts.
+- [ ] Preserve complete contribution-resolution diagnostics and source provenance through invocation lowering.
+- [ ] Refresh captured contribution facts correctly when continuation configuration changes.
+- [x] Add idempotent semantic conversation publication with source references and an exact conversation boundary.
+- [x] Add prepared conversation replacement and authoritative Tool-result carry-forward.
+- [x] Increment conversation epoch on history replacement to invalidate stale publication.
+- [x] Propagate Base command checkpoint failure to command callers.
+- [x] Retain blocked Base effects and retry their commits before dispatch.
+- [x] Re-establish checkpoint visibility before returning an accepted duplicate Base command.
 - [ ] Implement the complete WorkflowSession application service below Wails.
-  Completion condition: transport code contains no Session admission or orchestration behavior.
-
-- [ ] Add recoverable submission coordination, stable subcommands, and foreground claims.
-  Completion condition: interruption cannot duplicate messages, Executions, Turns, or publications.
-
-- [ ] Add the built-in Base Workflow and its installation and selection support.
-  Completion condition: an omitted Workflow selection admits ordinary chat through the graph path.
-
-- [ ] Implement selected Workflow and binding changes.
-  Completion condition: subsequent submissions change process while active and historical work retains its captured identity.
-
-### Wave 4: Functional completeness and read surfaces
-
-- [ ] Expose every mapped Base command and request-response helper.
-  Completion condition: all listed linear-session functions are available through the unified service.
-
+- [ ] Add recoverable submission coordination, stable subcommands, pending input transfer, and foreground Execution claims.
+- [ ] Add the built-in Base Workflow, installation, catalog selection, and default-selection support.
+- [ ] Implement selected Workflow and callable-binding changes.
+- [ ] Expose every mapped Base command and request-response helper through the application service.
 - [ ] Expose graph controls with explicit entity and wait ownership.
-  Completion condition: Turn intervention and graph intervention cannot route to the wrong owner.
-
-- [ ] Compose snapshots, event envelopes, listing, search, and semantic export.
-  Completion condition: graph functionality is additive and full Base detail remains accessible.
-
-- [ ] Complete edit-and-resend, deletion, recovery, and late-publication handling.
-  Completion condition: conversation changes preserve historical evidence and block stale foreground output.
-
-### Wave 5: Integration completion and old entry-point removal
-
-- [ ] Correct Turn-limit propagation, usage accounting, commit reporting, and active-work recovery obligations.
-  Completion condition: the Base Workflow preserves the limits and durable behavior required by ordinary chat.
-
+- [ ] Add explicit manual graph WorkItem retry where required.
+- [ ] Compose Session snapshots, event envelopes, listing, search, and complete semantic export.
+- [ ] Coordinate edit-and-resend with new Workflow admission and historical Execution provenance.
+- [ ] Coordinate closing barriers, triggers, cancellation, bounded cleanup, canonical deletion, and recovery.
+- [ ] Add durable graph publication obligations and recoverable publication delivery.
+- [x] Carry Base Turn limits through invocation templates, capture, graph admission, dispatch, and retry reconstruction.
+- [x] Defer Model usage accounting until usage is observed or the ModelOperation is terminal.
+- [x] Apply idempotent incremental Model usage updates.
+- [x] Record observed usage above graph limits before requesting cancellation.
+- [x] Preserve resource leases held by admitted active Base Turns during recovery.
+- [x] Retain Base Turn cancellation and settlement obligations when graph cleanup expires.
+- [x] Add periodic authoritative Base reconciliation for missed notifications.
+- [x] Release graph mutexes on closed, missing-owner, and stale-admission response paths.
 - [ ] Replace the split Wails Session surfaces with the unified service.
-  Completion condition: no application Session model-work path bypasses Workflow admission.
-
 - [ ] Remove superseded public Session entry points and redundant orchestration behavior.
-  Completion condition: Base remains the execution foundation, while WorkflowSession is the only application Session system.
-
-- [ ] Remove the v2 Session APIs when the v3 functional set is complete.
-  Completion condition: all required Session functionality is supplied by the unified v3 system.
+- [ ] Remove the v2 Session APIs after the complete v3 functional set is available.
+- [ ] Apply formatting, compile affected packages, and reconcile all resulting integration findings.

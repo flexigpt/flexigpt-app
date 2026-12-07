@@ -36,8 +36,7 @@ func (r *Runtime) CreateSession(
 	}
 	if duplicate {
 		r.mu.Unlock()
-		previous.Duplicate = true
-		return &previous, nil
+		return r.duplicateCommandResult(ctx, previous)
 	}
 
 	sessionID := command.SessionID
@@ -123,8 +122,7 @@ func (r *Runtime) CreateSession(
 	r.recordSessionEventLocked(&effects, sessionValue, command.Meta.ID, RuntimeEventSessionCreated, sessionValue)
 	r.checkpointLocked(&effects, RuntimeEventSessionCreated, sessionValue, nil)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
-	return &receipt, nil
+	return &receipt, r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) DeleteSession(
@@ -144,8 +142,7 @@ func (r *Runtime) DeleteSession(
 	}
 	if duplicate {
 		r.mu.Unlock()
-		previous.Duplicate = true
-		return &previous, nil
+		return r.duplicateCommandResult(ctx, previous)
 	}
 
 	sessionValue := r.sessions[command.SessionID]
@@ -168,7 +165,7 @@ func (r *Runtime) DeleteSession(
 		r.mu.Unlock()
 		return &receipt, nil
 	}
-	if active := activeNormalTurn(sessionValue); active != nil {
+	if active := activeConversationTurn(sessionValue); active != nil {
 		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
 			CommandID:       command.Meta.ID,
 			SessionID:       command.SessionID,
@@ -224,8 +221,7 @@ func (r *Runtime) DeleteSession(
 		Commands:  r.commandRecordsForSessionLocked(sessionValue.ID),
 	})
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
-	return &receipt, nil
+	return &receipt, r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) UpdateSessionConfiguration(
@@ -245,8 +241,7 @@ func (r *Runtime) UpdateSessionConfiguration(
 	}
 	if duplicate {
 		r.mu.Unlock()
-		previous.Duplicate = true
-		return &previous, nil
+		return r.duplicateCommandResult(ctx, previous)
 	}
 
 	sessionValue := r.sessions[command.SessionID]
@@ -336,8 +331,7 @@ func (r *Runtime) UpdateSessionConfiguration(
 	)
 	r.checkpointLocked(&effects, RuntimeEventSessionConfigurationChanged, sessionValue, nil)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
-	return &receipt, nil
+	return &receipt, r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) RenameSession(
@@ -357,8 +351,7 @@ func (r *Runtime) RenameSession(
 	}
 	if duplicate {
 		r.mu.Unlock()
-		previous.Duplicate = true
-		return &previous, nil
+		return r.duplicateCommandResult(ctx, previous)
 	}
 
 	sessionValue := r.sessions[command.SessionID]
@@ -406,8 +399,7 @@ func (r *Runtime) RenameSession(
 	}
 	r.finishCommandLocked(command.Meta, fingerprint, receipt)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
-	return &receipt, nil
+	return &receipt, r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) StartTurn(
@@ -427,8 +419,7 @@ func (r *Runtime) StartTurn(
 	}
 	if duplicate {
 		r.mu.Unlock()
-		previous.Duplicate = true
-		return &previous, nil
+		return r.duplicateCommandResult(ctx, previous)
 	}
 
 	sessionValue := r.sessions[command.SessionID]
@@ -451,7 +442,7 @@ func (r *Runtime) StartTurn(
 		r.mu.Unlock()
 		return &receipt, nil
 	}
-	if active := activeNormalTurn(sessionValue); active != nil {
+	if active := activeConversationTurn(sessionValue); active != nil {
 		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
 			CommandID:       command.Meta.ID,
 			SessionID:       command.SessionID,
@@ -545,7 +536,7 @@ func (r *Runtime) StartTurn(
 		r.mu.Unlock()
 		return &receipt, nil
 	}
-	if active := activeNormalTurn(sessionValue); active != nil {
+	if active := activeConversationTurn(sessionValue); active != nil {
 		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
 			CommandID:       command.Meta.ID,
 			SessionID:       command.SessionID,
@@ -598,8 +589,7 @@ func (r *Runtime) StartTurn(
 
 	r.finishCommandLocked(command.Meta, fingerprint, receipt)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
-	return &receipt, nil
+	return &receipt, r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) UpdateContinuationInput(
@@ -619,8 +609,7 @@ func (r *Runtime) UpdateContinuationInput(
 	}
 	if duplicate {
 		r.mu.Unlock()
-		previous.Duplicate = true
-		return &previous, nil
+		return r.duplicateCommandResult(ctx, previous)
 	}
 
 	sessionValue, turn, lookupErr := r.sessionAndTurnLocked(command.SessionID, command.TurnID)
@@ -797,8 +786,7 @@ func (r *Runtime) UpdateContinuationInput(
 	)
 	r.checkpointLocked(&effects, RuntimeEventContinuationUpdated, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
-	return &receipt, nil
+	return &receipt, r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) ContinueTurn(
@@ -818,8 +806,7 @@ func (r *Runtime) ContinueTurn(
 	}
 	if duplicate {
 		r.mu.Unlock()
-		previous.Duplicate = true
-		return &previous, nil
+		return r.duplicateCommandResult(ctx, previous)
 	}
 
 	sessionValue, turn, lookupErr := r.sessionAndTurnLocked(command.SessionID, command.TurnID)
@@ -928,8 +915,7 @@ func (r *Runtime) ContinueTurn(
 	r.finishCommandLocked(command.Meta, fingerprint, receipt)
 	r.checkpointLocked(&effects, RuntimeEventContinuationConsumed, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
-	return &receipt, nil
+	return &receipt, r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) ExecuteCalls(
@@ -949,8 +935,7 @@ func (r *Runtime) ExecuteCalls(
 	}
 	if duplicate {
 		r.mu.Unlock()
-		previous.Duplicate = true
-		return &previous, nil
+		return r.duplicateCommandResult(ctx, previous)
 	}
 
 	sessionValue, turn, lookupErr := r.sessionAndTurnLocked(command.SessionID, command.TurnID)
@@ -1106,8 +1091,7 @@ func (r *Runtime) ExecuteCalls(
 	r.finishCommandLocked(command.Meta, fingerprint, receipt)
 	r.checkpointLocked(&effects, RuntimeEventTurnStateChanged, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
-	return &receipt, nil
+	return &receipt, r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) RetryCall(
@@ -1127,8 +1111,7 @@ func (r *Runtime) RetryCall(
 	}
 	if duplicate {
 		r.mu.Unlock()
-		previous.Duplicate = true
-		return &previous, nil
+		return r.duplicateCommandResult(ctx, previous)
 	}
 
 	sessionValue, turn, lookupErr := r.sessionAndTurnLocked(command.SessionID, command.TurnID)
@@ -1264,8 +1247,7 @@ func (r *Runtime) RetryCall(
 	r.finishCommandLocked(command.Meta, fingerprint, receipt)
 	r.checkpointLocked(&effects, RuntimeEventTurnStateChanged, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
-	return &receipt, nil
+	return &receipt, r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) SkipCall(
@@ -1319,8 +1301,7 @@ func (r *Runtime) ResolveWait(
 	}
 	if duplicate {
 		r.mu.Unlock()
-		previous.Duplicate = true
-		return &previous, nil
+		return r.duplicateCommandResult(ctx, previous)
 	}
 
 	sessionValue, turn, lookupErr := r.sessionAndTurnLocked(command.SessionID, command.TurnID)
@@ -1468,8 +1449,7 @@ func (r *Runtime) ResolveWait(
 		r.finishCommandLocked(command.Meta, fingerprint, receipt)
 		r.checkpointLocked(&effects, RuntimeEventWaitResolved, sessionValue, turn)
 		r.mu.Unlock()
-		r.flushEffects(ctx, effects)
-		return &receipt, nil
+		return &receipt, r.flushEffects(ctx, effects)
 	}
 
 	wait.Status = WaitStatusResolving
@@ -1510,8 +1490,7 @@ func (r *Runtime) ResolveWait(
 	r.finishCommandLocked(command.Meta, fingerprint, receipt)
 	r.checkpointLocked(&effects, RuntimeEventWaitResolved, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
-	return &receipt, nil
+	return &receipt, r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) SetAutomationHold(
@@ -1531,8 +1510,7 @@ func (r *Runtime) SetAutomationHold(
 	}
 	if duplicate {
 		r.mu.Unlock()
-		previous.Duplicate = true
-		return &previous, nil
+		return r.duplicateCommandResult(ctx, previous)
 	}
 
 	sessionValue, turn, lookupErr := r.sessionAndTurnLocked(command.SessionID, command.TurnID)
@@ -1686,8 +1664,7 @@ func (r *Runtime) SetAutomationHold(
 	r.finishCommandLocked(command.Meta, fingerprint, receipt)
 	r.checkpointLocked(&effects, RuntimeEventAutomationChanged, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
-	return &receipt, nil
+	return &receipt, r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) PauseTurn(
@@ -1721,8 +1698,7 @@ func (r *Runtime) CancelTurn(
 	}
 	if duplicate {
 		r.mu.Unlock()
-		previous.Duplicate = true
-		return &previous, nil
+		return r.duplicateCommandResult(ctx, previous)
 	}
 
 	sessionValue, turn, lookupErr := r.sessionAndTurnLocked(command.SessionID, command.TurnID)
@@ -1803,8 +1779,7 @@ func (r *Runtime) CancelTurn(
 	r.finishCommandLocked(command.Meta, fingerprint, receipt)
 	r.checkpointLocked(&effects, RuntimeEventTurnCancelled, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
-	return &receipt, nil
+	return &receipt, r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) EditAndResend(
@@ -1837,7 +1812,7 @@ func (r *Runtime) EditAndResend(
 	if sessionValue != nil &&
 		(hasUserInput(command.Input) || len(command.CarryForwardToolResultIDs) != 0) &&
 		expectedSessionRevisionMessage(sessionValue, command.Meta.ExpectedSessionRevision) == "" &&
-		activeNormalTurn(sessionValue) == nil {
+		activeConversationTurn(sessionValue) == nil {
 		index := -1
 		for i, message := range sessionValue.Conversation.Messages {
 			if message.ID == command.ReplaceMessageID {
@@ -1914,8 +1889,7 @@ func (r *Runtime) EditAndResend(
 	}
 	if duplicate {
 		r.mu.Unlock()
-		previous.Duplicate = true
-		return &previous, nil
+		return r.duplicateCommandResult(ctx, previous)
 	}
 
 	sessionValue = r.sessions[command.SessionID]
@@ -1938,7 +1912,7 @@ func (r *Runtime) EditAndResend(
 		r.mu.Unlock()
 		return &receipt, nil
 	}
-	if active := activeNormalTurn(sessionValue); active != nil {
+	if active := activeConversationTurn(sessionValue); active != nil {
 		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
 			CommandID:       command.Meta.ID,
 			SessionID:       command.SessionID,
@@ -2057,8 +2031,7 @@ func (r *Runtime) EditAndResend(
 
 	r.finishCommandLocked(command.Meta, fingerprint, receipt)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
-	return &receipt, nil
+	return &receipt, r.flushEffects(ctx, effects)
 }
 
 func carryForwardToolResults(
@@ -2218,7 +2191,7 @@ func (r *Runtime) startTurnLocked(
 	limits *TurnLimits,
 	effects *runtimeEffects,
 ) (CommandReceipt, error) {
-	if !hasUserInput(input) {
+	if !hasUserInput(input) && len(initial.Current.ToolResults) == 0 {
 		return CommandReceipt{}, errors.New(
 			"turn input must contain text, attachments, tool results, or MCP App context",
 		)
@@ -2266,7 +2239,7 @@ func (r *Runtime) startTurnLocked(
 	}
 
 	inputMessage := initial.Current
-	sessionValue.Conversation.Messages = append(sessionValue.Conversation.Messages, inputMessage)
+	appendTurnConversationMessage(sessionValue, nil, inputMessage)
 	sessionValue.Turns = append(sessionValue.Turns, turnValue)
 	turn := &sessionValue.Turns[len(sessionValue.Turns)-1]
 	r.turnToSession[turnID] = sessionValue.ID
@@ -2317,7 +2290,6 @@ func (r *Runtime) startTurnLocked(
 	}
 
 	effects.work = append(effects.work, work)
-	r.checkpointLocked(effects, RuntimeEventTurnAccepted, sessionValue, turn)
 
 	return CommandReceipt{
 		CommandID:       commandID,
@@ -2617,8 +2589,7 @@ func (r *Runtime) completeCallWithResult(
 	}
 	if duplicate {
 		r.mu.Unlock()
-		previous.Duplicate = true
-		return &previous, nil
+		return r.duplicateCommandResult(ctx, previous)
 	}
 
 	sessionValue, turn, lookupErr := r.sessionAndTurnLocked(sessionID, turnID)
@@ -2752,8 +2723,7 @@ func (r *Runtime) completeCallWithResult(
 	r.finishCommandLocked(meta, fingerprint, receipt)
 	r.checkpointLocked(&effects, RuntimeEventToolResultRecorded, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
-	return &receipt, nil
+	return &receipt, r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) setPause(
@@ -2788,8 +2758,7 @@ func (r *Runtime) setPause(
 	}
 	if duplicate {
 		r.mu.Unlock()
-		previous.Duplicate = true
-		return &previous, nil
+		return r.duplicateCommandResult(ctx, previous)
 	}
 
 	sessionValue, turn, lookupErr := r.sessionAndTurnLocked(sessionID, turnID)
@@ -2881,8 +2850,7 @@ func (r *Runtime) setPause(
 	r.finishCommandLocked(meta, fingerprint, receipt)
 	r.checkpointLocked(&effects, RuntimeEventTurnStateChanged, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
-	return &receipt, nil
+	return &receipt, r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) advanceDriverLocked(

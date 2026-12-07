@@ -480,9 +480,8 @@ func activityBudgetBytes(activity Activity) (int, error) {
 func budgetFailure(
 	err error,
 ) (*SanitizedError, bool) {
-	//nolint:errorlint // Type assertion on wrapped errors is not handled.
-	value, found := err.(*SanitizedError)
-	if !found || value == nil {
+	var value *SanitizedError
+	if !errors.As(err, &value) || value == nil {
 		return nil, false
 	}
 	return cloneWorkflowSanitizedError(value), true
@@ -825,6 +824,19 @@ func (r *Runtime) expireCleanupWorkItemLocked(
 	expired *SanitizedError,
 ) {
 	if execution == nil || item == nil || item.State.Terminal() {
+		return
+	}
+
+	if item.Type == WorkItemTypeBaseTurn &&
+		item.Input.BaseTurn != nil &&
+		item.Input.BaseTurn.Reference != nil {
+		reference := item.Input.BaseTurn.Reference
+		setBaseTurnConstraintError(reference, expired)
+		r.queueBaseTurnCancellationLocked(execution, item)
+		item.UpdatedAt = now
+		// Base settlement remains authoritative, including an admission
+		// accepted before its response was lost. Periodic reconciliation
+		// observes admission or confirmed non-admission.
 		return
 	}
 

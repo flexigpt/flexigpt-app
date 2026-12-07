@@ -88,6 +88,9 @@ func WithDriver(driver ExecutionDriver) RuntimeOption {
 type Runtime struct {
 	mu sync.RWMutex
 
+	commitMu       sync.Mutex
+	pendingEffects []runtimeEffects
+
 	deps RuntimeDependencies
 
 	sessions          map[SessionID]*Session
@@ -598,31 +601,46 @@ func (r *Runtime) launchEffectWithFailure(
 	r.effectMu.Unlock()
 }
 
-func (r *Runtime) flushEffects(ctx context.Context, effects runtimeEffects) {
+func (r *Runtime) flushEffects(ctx context.Context, effects runtimeEffects) error {
 	effectCtx := context.WithoutCancel(ctx)
 	for _, cancel := range effects.cancels {
 		cancel()
 	}
-	committed := true
-	for _, checkpoint := range effects.checkpoints {
-		if !r.commitCheckpoint(effectCtx, checkpoint) {
-			committed = false
+	effects.cancels = nil
+
+	r.commitMu.Lock()
+	defer r.commitMu.Unlock()
+	if len(effects.checkpoints) != 0 ||
+		len(effects.deletedSessions) != 0 ||
+		len(effects.events) != 0 ||
+		len(effects.work) != 0 {
+		r.pendingEffects = append(r.pendingEffects, effects)
+	}
+	for len(r.pendingEffects) != 0 {
+		pending := r.pendingEffects[0]
+		for _, checkpoint := range pending.checkpoints {
+			if err := r.commitCheckpoint(effectCtx, checkpoint); err != nil {
+				return err
+			}
+		}
+		for _, tombstone := range pending.deletedSessions {
+			if err := r.commitSessionDeletion(effectCtx, tombstone); err != nil {
+				return err
+			}
+		}
+		r.pendingEffects[0] = runtimeEffects{}
+		r.pendingEffects = r.pendingEffects[1:]
+		for _, event := range pending.events {
+			r.publishEvent(effectCtx, event)
+		}
+		for _, work := range pending.work {
+			r.launchWork(effectCtx, work)
 		}
 	}
-	for _, tombstone := range effects.deletedSessions {
-		if !r.commitSessionDeletion(effectCtx, tombstone) {
-			committed = false
-		}
+	if len(r.pendingEffects) == 0 {
+		r.pendingEffects = nil
 	}
-	if !committed {
-		return
-	}
-	for _, event := range effects.events {
-		r.publishEvent(effectCtx, event)
-	}
-	for _, work := range effects.work {
-		r.launchWork(effectCtx, work)
-	}
+	return nil
 }
 
 func (r *Runtime) publishEvent(ctx context.Context, event RuntimeEvent) {
@@ -680,14 +698,14 @@ func checkpointCommitted(err error) bool {
 func (r *Runtime) commitCheckpoint(
 	ctx context.Context,
 	checkpoint CheckpointView,
-) bool {
+) error {
 	if r.deps.Checkpoints == nil {
-		return true
+		return nil
 	}
 
 	err := r.deps.Checkpoints.HandleCheckpoint(context.WithoutCancel(ctx), checkpoint)
 	if checkpointCommitted(err) {
-		return true
+		return nil
 	}
 	r.reportDiagnostic(ctx, RuntimeDiagnostic{
 		SessionID: checkpoint.Session.ID,
@@ -696,29 +714,35 @@ func (r *Runtime) commitCheckpoint(
 		Cause:     err.Error(),
 		At:        r.now(),
 	})
-	return false
+	return err
 }
 
 func (r *Runtime) commitSessionDeletion(
 	ctx context.Context,
 	tombstone SessionTombstone,
-) bool {
+) error {
 	if tombstoneSink, ok := r.deps.Checkpoints.(SessionTombstoneSink); ok {
 		err := tombstoneSink.HandleBaseSessionTombstone(
 			context.WithoutCancel(ctx),
 			tombstone,
 		)
-		return checkpointCommitted(err)
+		if checkpointCommitted(err) {
+			return nil
+		}
+		return err
 	}
 	deletionSink, ok := r.deps.Checkpoints.(SessionDeletionSink)
 	if !ok {
-		return true
+		return nil
 	}
 	err := deletionSink.HandleSessionDeleted(
 		context.WithoutCancel(ctx),
 		tombstone.SessionID,
 	)
-	return checkpointCommitted(err)
+	if checkpointCommitted(err) {
+		return nil
+	}
+	return err
 }
 
 func (r *Runtime) reportDiagnostic(ctx context.Context, diagnostic RuntimeDiagnostic) {
@@ -840,15 +864,14 @@ func (r runtimeRestorer) RestoreSession(ctx context.Context, sessionValue Sessio
 				}
 			}
 			if !turn.State.Terminal() {
-				if normalizedTurnOwner(turn.Owner).Category == TurnOwnerCategoryNormal &&
-					activeFound {
+				if !turn.Scope.Isolated && activeFound {
 					return fmt.Errorf(
 						"recovery turn %q conflicts with another active turn in session %q",
 						turn.ID,
 						copyValue.ID,
 					)
 				}
-				if normalizedTurnOwner(turn.Owner).Category == TurnOwnerCategoryNormal {
+				if !turn.Scope.Isolated {
 					activeFound = true
 				} else if duplicate := activeExternalTurn(
 					&copyValue,
@@ -886,7 +909,7 @@ func (r runtimeRestorer) RestoreSession(ctx context.Context, sessionValue Sessio
 		return restoreErr
 	}
 	if recoveryCheckpoint {
-		r.runtime.flushEffects(ctx, effects)
+		_ = r.runtime.flushEffects(ctx, effects)
 	}
 	return nil
 }

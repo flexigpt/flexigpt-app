@@ -632,6 +632,13 @@ func normalizeRecoveredResources(
 			WorkItemStateDispatched,
 			WorkItemStateRetryWaiting:
 			active[item.ID] = struct{}{}
+		case WorkItemStateWaiting:
+			if item.Type == WorkItemTypeBaseTurn &&
+				item.Input.BaseTurn != nil &&
+				item.Input.BaseTurn.Reference != nil &&
+				item.Input.BaseTurn.Reference.Admitted {
+				active[item.ID] = struct{}{}
+			}
 		default:
 		}
 	}

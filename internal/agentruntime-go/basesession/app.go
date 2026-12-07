@@ -110,8 +110,7 @@ func (r *Runtime) OpenAppView(
 	}
 	if duplicate {
 		r.mu.Unlock()
-		previous.Duplicate = true
-		return &previous, nil
+		return r.duplicateCommandResult(ctx, previous)
 	}
 
 	sessionValue, turn, err := r.sessionAndTurnLocked(command.SessionID, command.TurnID)
@@ -197,8 +196,7 @@ func (r *Runtime) OpenAppView(
 	r.finishCommandLocked(command.Meta, fingerprint, receipt)
 	r.checkpointLocked(&effects, RuntimeEventAppViewOpened, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
-	return &receipt, nil
+	return &receipt, r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) ExecuteAppTool(
@@ -218,8 +216,7 @@ func (r *Runtime) ExecuteAppTool(
 	}
 	if duplicate {
 		r.mu.Unlock()
-		previous.Duplicate = true
-		return &previous, nil
+		return r.duplicateCommandResult(ctx, previous)
 	}
 
 	sessionValue, turn, err := r.sessionAndTurnLocked(command.SessionID, command.TurnID)
@@ -423,8 +420,7 @@ func (r *Runtime) ExecuteAppTool(
 	r.finishCommandLocked(command.Meta, fingerprint, receipt)
 	r.checkpointLocked(&effects, RuntimeEventToolCallProposed, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
-	return &receipt, nil
+	return &receipt, r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) StageAppContext(
@@ -444,8 +440,7 @@ func (r *Runtime) StageAppContext(
 	}
 	if duplicate {
 		r.mu.Unlock()
-		previous.Duplicate = true
-		return &previous, nil
+		return r.duplicateCommandResult(ctx, previous)
 	}
 
 	sessionValue, turn, err := r.sessionAndTurnLocked(command.SessionID, command.TurnID)
@@ -612,8 +607,7 @@ func (r *Runtime) StageAppContext(
 	r.finishCommandLocked(command.Meta, fingerprint, receipt)
 	r.checkpointLocked(&effects, RuntimeEventAppContextStaged, sessionValue, turn)
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
-	return &receipt, nil
+	return &receipt, r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) ReadAppResource(

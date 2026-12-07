@@ -127,7 +127,7 @@ func (r *Runtime) finishPanickedToolWork(
 	r.checkpointLocked(&effects, RuntimeEventToolCallFailed, sessionValue, turn)
 
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
+	_ = r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) finishPanickedWaitWork(
@@ -179,7 +179,7 @@ func (r *Runtime) finishPanickedWaitWork(
 	r.checkpointLocked(&effects, RuntimeEventWaitResolved, sessionValue, turn)
 
 	r.mu.Unlock()
-	r.flushEffects(ctx, effects)
+	_ = r.flushEffects(ctx, effects)
 }
 
 func (r *Runtime) invalidatePanickedWaitLocked(

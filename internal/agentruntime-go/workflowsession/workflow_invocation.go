@@ -4,8 +4,8 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"strings"
 
-	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
@@ -20,11 +20,25 @@ const (
 type preparedWorkflowBaseInvocation struct {
 	Defaults           basesession.InvocationDefaults
 	Messages           []basesession.ConversationMessage
+	Context            []string
 	CapturedInvocation *basesession.CapturedInvocation
 }
 
 func (v WorkflowLLMInvocationTemplate) Validate() error {
-	if len(v.MessageSegments) == 0 {
+	if (len(v.MessageSegments) == 0) == (v.Conversation == nil) {
+		return errors.New(
+			"workflow invocation requires messages or a foreground conversation boundary",
+		)
+	}
+	if v.Conversation != nil {
+		if err := v.Conversation.Validate(); err != nil {
+			return err
+		}
+	}
+	if err := basesession.ValidateTurnLimits(v.TurnLimits); err != nil {
+		return err
+	}
+	if len(v.MessageSegments) == 0 && v.Conversation == nil {
 		return errors.New("workflow model or agent invocation requires messages")
 	}
 	if v.Defaults != nil && v.DefaultsOverride != nil {
@@ -87,9 +101,12 @@ func (v CapturedWorkflowLLMInvocation) Validate() error {
 	if v.CapturedAt.IsZero() {
 		return errors.New("captured workflow model or agent invocation has no logical time")
 	}
-	if len(v.Messages) == 0 {
+	if err := basesession.ValidateTurnLimits(v.TurnLimits); err != nil {
+		return err
+	}
+	if (len(v.Messages) == 0) == (v.Conversation == nil) {
 		return errors.New(
-			"captured workflow model or agent invocation has no messages",
+			"captured workflow invocation requires messages or a foreground conversation boundary",
 		)
 	}
 	if len(v.PreparedTargets) == 0 {
@@ -111,6 +128,14 @@ func (v CapturedWorkflowLLMInvocation) Validate() error {
 }
 
 func (v WorkflowLLMMessage) Validate() error {
+	if v.Message != nil {
+		if v.Role != "" || v.Text != nil || len(v.Attachments) != 0 {
+			return errors.New(
+				"workflow message cannot contain both a shared message and template fields",
+			)
+		}
+		return basesession.ValidateConversationMessage(*v.Message)
+	}
 	switch v.Role {
 	case basesession.MessageRoleSystem,
 		basesession.MessageRoleDeveloper,
@@ -153,6 +178,20 @@ func (i *WorkflowInterpreter) captureWorkflowLLMInvocation(
 		Defaults:        template.Defaults,
 		PreparedTargets: template.PreparedTargets,
 		CapturedAt:      state.LogicalTime.UTC(),
+		TurnLimits:      template.TurnLimits,
+	}
+	if template.Conversation != nil {
+		value, err := i.evaluate(*template.Conversation, program, state)
+		if err != nil {
+			return CapturedWorkflowLLMInvocation{}, err
+		}
+		boundary, err := jsonutil.DecodeCanonicalValue[basesession.ConversationBoundary](value)
+		if err != nil || boundary.MessageID == "" {
+			return CapturedWorkflowLLMInvocation{}, errors.New(
+				"workflow foreground conversation boundary is invalid",
+			)
+		}
+		output.Conversation = &boundary
 	}
 	for _, segment := range template.MessageSegments {
 		values := segment.Messages
@@ -167,6 +206,13 @@ func (i *WorkflowInterpreter) captureWorkflowLLMInvocation(
 			}
 		}
 		for _, message := range values {
+			if message.Message != nil {
+				output.Messages = append(
+					output.Messages,
+					WorkflowLLMMessage{Message: message.Message},
+				)
+				continue
+			}
 			captured := WorkflowLLMMessage{
 				Role:        message.Role,
 				Attachments: message.Attachments,
@@ -244,25 +290,15 @@ func (i *WorkflowInterpreter) captureWorkflowCallInvocation(
 func decodeWorkflowLLMMessageCollection(
 	value jsonutil.CanonicalValue,
 ) ([]WorkflowLLMMessage, error) {
-	var values []struct {
-		Role        basesession.MessageRole              `json:"role"`
-		Text        *string                              `json:"text,omitempty"`
-		Attachments []attachmentRuntime.AttachmentHandle `json:"attachments,omitempty"`
-	}
+	var values []basesession.ConversationMessage
 	if err := jsonutil.DecodeCanonicalInto(value, &values); err != nil || len(values) == 0 {
 		return nil, errors.New("workflow message collection did not produce typed messages")
 	}
 	output := make([]WorkflowLLMMessage, 0, len(values))
 	for _, value := range values {
+		current := value
 		message := WorkflowLLMMessage{
-			Role:        value.Role,
-			Attachments: jsonutil.CloneJSONInValue(value.Attachments),
-		}
-		if value.Text != nil {
-			message.Text = &WorkflowValue{
-				Kind:    WorkflowValueLiteral,
-				Literal: jsonutil.MustCanonicalValue(*value.Text),
-			}
+			Message: &current,
 		}
 		if err := message.Validate(); err != nil {
 			return nil, err
@@ -353,6 +389,19 @@ func (i *WorkflowInterpreter) prepareCapturedWorkflowLLMInvocation(
 	messages := make([]basesession.ConversationMessage, 0, len(captured.Messages))
 	for index := range captured.Messages {
 		message := captured.Messages[index]
+		if message.Message != nil {
+			current := *message.Message
+			if current.ID == "" {
+				current.ID = basesession.MessageID(
+					workflowLLMMessagePrefix + string(frame.ID) + ":" + path + ":" + strconv.Itoa(index),
+				)
+			}
+			if current.CreatedAt.IsZero() {
+				current.CreatedAt = captured.CapturedAt
+			}
+			messages = append(messages, current)
+			continue
+		}
 		text := ""
 		if message.Text != nil {
 			text, err = capturedWorkflowLLMText(*message.Text)
@@ -376,12 +425,16 @@ func (i *WorkflowInterpreter) prepareCapturedWorkflowLLMInvocation(
 			Attachments: message.Attachments,
 		})
 	}
-	if len(messages) == 0 {
+	if len(messages) == 0 && captured.Conversation == nil {
 		return preparedWorkflowBaseInvocation{}, errors.New(
 			"workflow model or agent invocation produced no concrete messages",
 		)
 	}
-	messages[len(messages)-1].InjectedContext = context
+	if len(messages) != 0 {
+		last := &messages[len(messages)-1]
+		last.InjectedContext = append(last.InjectedContext, context...)
+		context = nil
+	}
 
 	for _, instruction := range captured.Instructions {
 		content, instructionErr := capturedWorkflowLLMText(
@@ -403,6 +456,7 @@ func (i *WorkflowInterpreter) prepareCapturedWorkflowLLMInvocation(
 	return preparedWorkflowBaseInvocation{
 		Defaults:           defaults,
 		Messages:           messages,
+		Context:            context,
 		CapturedInvocation: capturedInvocation,
 	}, nil
 }
@@ -424,11 +478,10 @@ func workflowInvocationOverridesTarget(
 	if value == nil {
 		return false
 	}
-	if value.Model != nil || value.Agent != nil {
+	if value.Agent != nil {
 		return true
 	}
-	return slices.Contains(value.Clear, basesession.InvocationDefaultFieldModel) ||
-		slices.Contains(value.Clear, basesession.InvocationDefaultFieldAgent)
+	return slices.Contains(value.Clear, basesession.InvocationDefaultFieldAgent)
 }
 
 func (i *WorkflowInterpreter) invokeWorkflowLLMTarget(
@@ -517,7 +570,7 @@ func (i *WorkflowInterpreter) invokeWorkflowLLMTarget(
 			},
 		)
 	}
-	if len(invocation.Messages) == 0 {
+	if len(invocation.Messages) == 0 && captured.Conversation == nil {
 		return workflowFailure(
 			state,
 			"workflow_invocation_prepare_failed",
@@ -532,11 +585,24 @@ func (i *WorkflowInterpreter) invokeWorkflowLLMTarget(
 		policy.Mode = basesession.TurnExecutionModeAgent
 	}
 	admission := BaseTurnAdmission{
+		Foreground:         captured.Conversation != nil,
+		Conversation:       captured.Conversation,
+		CurrentContext:     invocation.Context,
+		Limits:             captured.TurnLimits,
 		Policy:             policy,
 		Defaults:           basesession.SessionConfigurationFromInvocationDefaults(invocation.Defaults),
 		CapturedInvocation: invocation.CapturedInvocation,
-		History:            invocation.Messages[:len(invocation.Messages)-1],
-		Current:            invocation.Messages[len(invocation.Messages)-1],
+	}
+	if len(invocation.Messages) != 0 {
+		admission.History = invocation.Messages[:len(invocation.Messages)-1]
+		admission.Current = invocation.Messages[len(invocation.Messages)-1]
+	}
+	for _, value := range admission.CurrentContext {
+		if strings.TrimSpace(value) == "" {
+			return workflowFailure(
+				state, "workflow_invocation_input_invalid", "prepared context is empty",
+			)
+		}
 	}
 
 	return i.workflowStepWork(

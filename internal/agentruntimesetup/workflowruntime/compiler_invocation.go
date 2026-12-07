@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
@@ -20,6 +21,8 @@ const (
 	workflowLLMContextDefaults     = "defaults"
 	workflowLLMContextInstructions = "instructions"
 	workflowLLMContextMessages     = "messages"
+	workflowLLMContextConversation = "conversation"
+	workflowLLMContextTurnLimits   = "turnLimits"
 
 	workflowLLMFieldAttachments = "attachments"
 	workflowLLMFieldContent     = "content"
@@ -37,24 +40,45 @@ const (
 func compileWorkflowLLMInvocationTemplate(
 	call workflowv1.Call,
 ) (*workflowsessionRuntime.WorkflowLLMInvocationTemplate, error) {
-	inputSegment, err := compileWorkflowLLMMessageSegment(
-		call.Input,
-		"workflow model or agent input messages",
-	)
-	if err != nil {
-		return nil, err
+	output := &workflowsessionRuntime.WorkflowLLMInvocationTemplate{}
+	if value, found := call.Context[workflowLLMContextConversation]; found {
+		conversation, err := compileWorkflowValue(value)
+		if err != nil {
+			return nil, err
+		}
+		output.Conversation = &conversation
+		if raw := bytes.TrimSpace(call.Input); !bytes.Equal(raw, []byte("null")) {
+			return nil, errors.New(
+				"foreground conversation invocation uses null call input",
+			)
+		}
+	} else {
+		inputSegment, err := compileWorkflowLLMMessageSegment(
+			call.Input,
+			"workflow model or agent input messages",
+		)
+		if err != nil {
+			return nil, err
+		}
+		output.MessageSegments = []workflowsessionRuntime.WorkflowLLMMessageSegment{inputSegment}
 	}
-
-	output := &workflowsessionRuntime.WorkflowLLMInvocationTemplate{
-		MessageSegments: []workflowsessionRuntime.WorkflowLLMMessageSegment{
-			inputSegment,
-		},
+	if value, found := call.Context[workflowLLMContextTurnLimits]; found {
+		var limits basesession.TurnLimits
+		if err := jsonutil.DecodeCanonicalInto(value, &limits); err != nil {
+			return nil, errors.New("turnLimits must be a literal Base Turn limits object")
+		}
+		if err := basesession.ValidateTurnLimits(&limits); err != nil {
+			return nil, err
+		}
+		output.TurnLimits = &limits
 	}
 	for name := range call.Context {
 		switch name {
 		case workflowLLMContextInstructions,
 			workflowLLMContextMessages,
-			workflowLLMContextDefaults:
+			workflowLLMContextDefaults,
+			workflowLLMContextConversation,
+			workflowLLMContextTurnLimits:
 		default:
 			return nil, fmt.Errorf(
 				"workflow model or agent context form %q is unsupported",
@@ -115,7 +139,6 @@ func captureWorkflowInvocationDefaults(
 		return basesession.InvocationDefaults{}, err
 	}
 
-	defaults.Model = nil
 	defaults.Agent = nil
 	return defaults, nil
 }
@@ -176,6 +199,21 @@ func compileWorkflowLLMMessage(
 			"%s item must be an object",
 			label,
 		)
+	}
+	if messageRaw, found := object["message"]; found {
+		if len(object) != 1 {
+			return workflowsessionRuntime.WorkflowLLMMessage{}, errors.New(
+				"shared Workflow message cannot contain template fields",
+			)
+		}
+		var message basesession.ConversationMessage
+		if err := jsonutil.DecodeCanonicalInto(messageRaw, &message); err != nil {
+			return workflowsessionRuntime.WorkflowLLMMessage{}, err
+		}
+		if err := basesession.ValidateConversationMessage(message); err != nil {
+			return workflowsessionRuntime.WorkflowLLMMessage{}, err
+		}
+		return workflowsessionRuntime.WorkflowLLMMessage{Message: &message}, nil
 	}
 	for name := range object {
 		switch name {
@@ -325,7 +363,7 @@ func compileWorkflowLLMDefaults(
 			"workflow model or agent defaults must be a typed defaults object",
 		)
 	}
-	if output.Model != nil || output.Agent != nil ||
+	if output.Agent != nil ||
 		slicesContainTargetClear(output.Clear) {
 		return nil, errors.New(
 			"workflow model or agent defaults cannot replace the selected target",
@@ -337,13 +375,7 @@ func compileWorkflowLLMDefaults(
 func slicesContainTargetClear(
 	values []basesession.InvocationDefaultField,
 ) bool {
-	for _, value := range values {
-		if value == basesession.InvocationDefaultFieldModel ||
-			value == basesession.InvocationDefaultFieldAgent {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(values, basesession.InvocationDefaultFieldAgent)
 }
 
 func workflowCallAtDeclarationPath(
