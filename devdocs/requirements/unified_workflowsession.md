@@ -359,7 +359,7 @@ Its process consists of one Agent-policy interaction.
 
 The Artifact adds no business-specific instructions or mandatory Tools.
 
-The built-in installation can use a proposed path such as `internal/artifactbuiltin/workflows/core-workflows/base/workflow.yaml`.
+The built-in installation uses `internal/artifactbuiltin/workflows/core-workflows/base/workflow.yaml`.
 
 ### 4.2. Foreground ownership
 
@@ -727,7 +727,8 @@ Application startup installs and exposes the Base Workflow through the existing 
 
 Required composition changes include:
 
-- Built-in Workflow installation.
+- Built-in Workflow package compilation, generated-catalog loading, and
+  protected topology installation.
 - Catalog access and default Workflow selection.
 - Binding-aware planning.
 - Construction of the unified Session service.
@@ -775,7 +776,9 @@ Application and executable verification remain separate completion states.
 - [x] Add stable submission subcommand identities for Base creation, input admission, and Workflow selection.
 - [x] Add foreground Execution claims and reject concurrent foreground submission.
 - [x] Add the built-in Base Workflow Artifact.
-- [ ] Add built-in installation, catalog selection, and application default-selection support.
+- [x] Add Workflow built-in package compilation, catalog installer integration, and protected topology installation.
+- [x] Add application default Workflow selection for new unified Session creation.
+- [ ] Generate and commit the canonical `workflowcatalog/catalog_generated.json` payload from the source compiler.
 - [x] Implement selected Workflow changes for future admissions.
 - [x] Implement Model and Agent binding changes for future admissions.
 - [x] Expose mapped Base command and request-response helpers through the application service.

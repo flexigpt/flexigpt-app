@@ -20,11 +20,12 @@ import (
 var builtinTopologyYAML []byte
 
 const (
-	BuiltinSourceRolePackages    = "packages"
-	BuiltinEmbeddedPackageSkills = "skills"
-	BuiltinEmbeddedPackageAgents = "agents"
-	BuiltinEmbeddedPackageMCPs   = "mcps"
-	BuiltinEmbeddedPackageTools  = "tools"
+	BuiltinSourceRolePackages       = "packages"
+	BuiltinEmbeddedPackageSkills    = "skills"
+	BuiltinEmbeddedPackageAgents    = "agents"
+	BuiltinEmbeddedPackageMCPs      = "mcps"
+	BuiltinEmbeddedPackageTools     = "tools"
+	BuiltinEmbeddedPackageWorkflows = "workflows"
 )
 
 type ApplicationStorageKey string
@@ -511,6 +512,7 @@ func loadBuiltinTopology(
 		BuiltinEmbeddedPackageAgents,
 		BuiltinEmbeddedPackageMCPs,
 		BuiltinEmbeddedPackageTools,
+		BuiltinEmbeddedPackageWorkflows,
 	} {
 		if _, found := embeddedRoots[required]; !found {
 			return builtinTopologyConfig{}, fmt.Errorf(
@@ -521,10 +523,11 @@ func loadBuiltinTopology(
 		}
 	}
 	supportedEmbeddedPackages := map[string]struct{}{
-		BuiltinEmbeddedPackageSkills: {},
-		BuiltinEmbeddedPackageAgents: {},
-		BuiltinEmbeddedPackageMCPs:   {},
-		BuiltinEmbeddedPackageTools:  {},
+		BuiltinEmbeddedPackageSkills:    {},
+		BuiltinEmbeddedPackageAgents:    {},
+		BuiltinEmbeddedPackageMCPs:      {},
+		BuiltinEmbeddedPackageTools:     {},
+		BuiltinEmbeddedPackageWorkflows: {},
 	}
 	for name := range embeddedRoots {
 		if _, supported := supportedEmbeddedPackages[name]; supported {

@@ -72,7 +72,7 @@ type Reference struct {
 type Target struct {
 	Kind      TargetKind              `json:"kind"`
 	Binding   string                  `json:"binding,omitempty"`
-	Ref       string                  `json:"ref"`
+	Ref       string                  `json:"ref,omitempty"`
 	Scope     declaration.LookupScope `json:"scope,omitempty"`
 	Locator   *declaration.Locator    `json:"locator,omitempty"`
 	Server    *Reference              `json:"server,omitempty"`

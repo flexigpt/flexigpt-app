@@ -1,0 +1,152 @@
+{
+  "format": "artifact-compiled-package-set/v1",
+  "hydration": {
+    "fingerprint": "sha256:157b6a2193f27b0c05d0b52ccec45397b3dd6703a9407bd0576f991e8e05fd2c",
+    "installerName": "workflow-builtins",
+    "rootID": "0192c4c0-0000-7000-8000-000000000001",
+    "sourceID": "0192c4c0-0001-7000-8000-000000000001"
+  },
+  "name": "workflows",
+  "packages": [
+    {
+      "address": {
+        "kind": "workflow-plugin",
+        "name": "core-workflows",
+        "version": "unversioned"
+      },
+      "documents": [
+        {
+          "artifacts": [
+            {
+              "definition": {
+                "body": {
+                  "bindings": {
+                    "primaryAgent": {
+                      "allowOverride": true,
+                      "default": {
+                        "kind": "agent",
+                        "ref": "base",
+                        "scope": "builtin"
+                      },
+                      "interface": {
+                        "context": {
+                          "conversation": true
+                        },
+                        "inputSchema": true,
+                        "modes": [
+                          "invoke"
+                        ],
+                        "outputSchema": true
+                      },
+                      "kind": "agent"
+                    }
+                  },
+                  "description": "Built-in foreground Session workflow for ordinary Agent chat.",
+                  "displayName": "Base Workflow",
+                  "inputSchema": true,
+                  "labels": {
+                    "category": "core"
+                  },
+                  "name": "base",
+                  "output": {
+                    "$expr": "steps.respond.output"
+                  },
+                  "outputSchema": true,
+                  "steps": [
+                    {
+                      "call": {
+                        "context": {
+                          "conversation": {
+                            "$expr": "interaction.conversation"
+                          }
+                        },
+                        "input": null,
+                        "target": "primaryAgent"
+                      },
+                      "id": "respond"
+                    }
+                  ],
+                  "targets": {
+                    "primaryAgent": {
+                      "binding": "primaryAgent",
+                      "interface": {
+                        "context": {
+                          "conversation": true
+                        },
+                        "inputSchema": true,
+                        "modes": [
+                          "invoke"
+                        ],
+                        "outputSchema": true
+                      },
+                      "kind": "agent"
+                    }
+                  },
+                  "type": "workflow"
+                },
+                "description": "Built-in foreground Session workflow for ordinary Agent chat.",
+                "digest": "sha256:2ee9d1c966d2a013ef1b3309eb2f6cb00017e4ab5a474e537570bf37c0d2b703",
+                "displayName": "Base Workflow",
+                "kind": "workflow",
+                "labels": {
+                  "category": "core"
+                },
+                "logicalName": "base",
+                "schemaID": "artifact.workflow.v1",
+                "schemaVersion": "v1"
+              }
+            }
+          ],
+          "digest": "sha256:4cc8fdc3276f4ed3608cb3f43f45b3d4db830ed08e9c69a6cd91bb609ed1f699",
+          "locator": "base/workflow.yaml"
+        },
+        {
+          "artifacts": [
+            {
+              "definition": {
+                "body": {
+                  "description": "Application-provided Workflow Artifacts.",
+                  "displayName": "Core Workflows",
+                  "members": [
+                    {
+                      "locator": "base/workflow.yaml",
+                      "name": "base",
+                      "type": "workflow"
+                    }
+                  ],
+                  "name": "core-workflows",
+                  "type": "plugin"
+                },
+                "description": "Application-provided Workflow Artifacts.",
+                "digest": "sha256:6f7e257582475ec7bbd1cd27a1c76513e7e7040228d0a34d91257911e5c3edf8",
+                "displayName": "Core Workflows",
+                "kind": "plugin",
+                "logicalName": "core-workflows",
+                "schemaID": "artifact.plugin.v1",
+                "schemaVersion": "v1"
+              }
+            }
+          ],
+          "digest": "sha256:0f1356289fe8e05faed5fd26de78140d41766efcbfe959b1a5605b53653e732b",
+          "locator": "plugin.yaml"
+        }
+      ],
+      "embeddedRoot": "core-workflows",
+      "files": [
+        {
+          "content": "YXBpVmVyc2lvbjogdjEKdHlwZTogd29ya2Zsb3cKbmFtZTogYmFzZQpkaXNwbGF5TmFtZTogQmFzZSBXb3JrZmxvdwpkZXNjcmlwdGlvbjogQnVpbHQtaW4gZm9yZWdyb3VuZCBTZXNzaW9uIHdvcmtmbG93IGZvciBvcmRpbmFyeSBBZ2VudCBjaGF0LgpsYWJlbHM6CiAgY2F0ZWdvcnk6IGNvcmUKCmlucHV0U2NoZW1hOiB0cnVlCm91dHB1dFNjaGVtYTogdHJ1ZQoKYmluZGluZ3M6CiAgcHJpbWFyeUFnZW50OgogICAga2luZDogYWdlbnQKICAgIGFsbG93T3ZlcnJpZGU6IHRydWUKICAgIGRlZmF1bHQ6CiAgICAgIGtpbmQ6IGFnZW50CiAgICAgIHJlZjogYmFzZQogICAgICBzY29wZTogYnVpbHRpbgogICAgaW50ZXJmYWNlOgogICAgICBpbnB1dFNjaGVtYTogdHJ1ZQogICAgICBvdXRwdXRTY2hlbWE6IHRydWUKICAgICAgbW9kZXM6CiAgICAgICAgLSBpbnZva2UKICAgICAgY29udGV4dDoKICAgICAgICBjb252ZXJzYXRpb246IHRydWUKCnRhcmdldHM6CiAgcHJpbWFyeUFnZW50OgogICAga2luZDogYWdlbnQKICAgIGJpbmRpbmc6IHByaW1hcnlBZ2VudAogICAgaW50ZXJmYWNlOgogICAgICBpbnB1dFNjaGVtYTogdHJ1ZQogICAgICBvdXRwdXRTY2hlbWE6IHRydWUKICAgICAgbW9kZXM6CiAgICAgICAgLSBpbnZva2UKICAgICAgY29udGV4dDoKICAgICAgICBjb252ZXJzYXRpb246IHRydWUKCnN0ZXBzOgogIC0gaWQ6IHJlc3BvbmQKICAgIGNhbGw6CiAgICAgIHRhcmdldDogcHJpbWFyeUFnZW50CiAgICAgIGlucHV0OiBudWxsCiAgICAgIGNvbnRleHQ6CiAgICAgICAgY29udmVyc2F0aW9uOgogICAgICAgICAgJGV4cHI6IGludGVyYWN0aW9uLmNvbnZlcnNhdGlvbgoKb3V0cHV0OgogICRleHByOiBzdGVwcy5yZXNwb25kLm91dHB1dAo=",
+          "digest": "sha256:4cc8fdc3276f4ed3608cb3f43f45b3d4db830ed08e9c69a6cd91bb609ed1f699",
+          "locator": "base/workflow.yaml",
+          "size": 878
+        },
+        {
+          "content": "dHlwZTogcGx1Z2luCm5hbWU6IGNvcmUtd29ya2Zsb3dzCmRpc3BsYXlOYW1lOiBDb3JlIFdvcmtmbG93cwpkZXNjcmlwdGlvbjogQXBwbGljYXRpb24tcHJvdmlkZWQgV29ya2Zsb3cgQXJ0aWZhY3RzLgoKbWVtYmVyczoKICAtIHR5cGU6IHdvcmtmbG93CiAgICBuYW1lOiBiYXNlCiAgICBsb2NhdG9yOiBiYXNlL3dvcmtmbG93LnlhbWw=",
+          "digest": "sha256:0f1356289fe8e05faed5fd26de78140d41766efcbfe959b1a5605b53653e732b",
+          "locator": "plugin.yaml",
+          "size": 191
+        }
+      ],
+      "fingerprint": "sha256:628751ff1600769be39cb91a26c51e97d6a0f2032f0d719a8634d85ca25bcca4"
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
+	"github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/core/declaration"
 )
 
 func workflowSource(steps, extra string) []byte {
@@ -96,6 +97,43 @@ func TestTransformCommonOutputSchema(t *testing.T) {
 	]`, "")
 	if _, err := DecodeWorkflowJSON(raw); err == nil {
 		t.Fatal("literal transform violated its step outputSchema")
+	}
+}
+
+func TestBoundTargetSurvivesSourceDefinitionRoundTrip(t *testing.T) {
+	raw := workflowSource(
+		`[{"id":"invoke","call":{"target":"primaryAgent","input":null}}]`,
+		`,
+		"bindings":{
+			"primaryAgent":{
+				"kind":"agent",
+				"default":{"kind":"agent","ref":"base"}
+			}
+		},
+		"targets":{
+			"primaryAgent":{
+				"kind":"agent",
+				"binding":"primaryAgent"
+			}
+		}`,
+	)
+
+	document, err := DecodeWorkflowJSON(raw)
+	if err != nil {
+		t.Fatalf("decode source Workflow with bound target: %v", err)
+	}
+
+	definition, err := DefinitionForDocument(document)
+	if err != nil {
+		t.Fatalf("create Workflow Definition with bound target: %v", err)
+	}
+
+	entry, err := declaration.DecodeCanonicalEntryJSON(definition.Body)
+	if err != nil {
+		t.Fatalf("decode canonical Workflow Definition: %v", err)
+	}
+	if _, err := DecodeWorkflowEntry(entry); err != nil {
+		t.Fatalf("decode admitted Workflow with bound target: %v", err)
 	}
 }
 

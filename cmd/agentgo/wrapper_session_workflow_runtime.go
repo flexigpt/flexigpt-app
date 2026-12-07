@@ -34,6 +34,7 @@ type WorkflowSessionWrapper struct {
 	bridge   *baseWorkflowSessionBridge
 	store    *sessionstorev3.Store
 	commands *workflowruntime.WorkflowCommandService
+	service  *workflowruntime.SessionService
 	desktop  *application.App
 	closed   bool
 }
@@ -57,11 +58,13 @@ func InitWorkflowSessionWrapper(
 	runtimeValue *workflowsessionRuntime.Runtime,
 	store *sessionstorev3.Store,
 	commands *workflowruntime.WorkflowCommandService,
+	service *workflowruntime.SessionService,
 ) error {
 	if wrapper == nil ||
 		runtimeValue == nil ||
 		store == nil ||
-		commands == nil {
+		commands == nil ||
+		service == nil {
 		return errWorkflowSessionDependencies
 	}
 
@@ -74,6 +77,7 @@ func InitWorkflowSessionWrapper(
 	wrapper.runtime = runtimeValue
 	wrapper.store = store
 	wrapper.commands = commands
+	wrapper.service = service
 	return nil
 }
 
@@ -95,6 +99,73 @@ func (w *WorkflowSessionWrapper) PublishRuntimeEvent(
 	}
 	desktop.Event.Emit(workflowSessionRuntimeEventName, event)
 	return nil
+}
+
+func (w *WorkflowSessionWrapper) CreateSession(
+	command workflowruntime.CreateSessionCommand,
+) (*workflowruntime.SessionCommandReceipt, error) {
+	service, err := w.unifiedSessionService()
+	if err != nil {
+		return nil, err
+	}
+	return service.CreateSession(context.Background(), command)
+}
+
+func (w *WorkflowSessionWrapper) SelectWorkflow(
+	meta workflowruntime.SessionCommandMeta,
+	sessionID basesession.SessionID,
+	selection workflowruntime.WorkflowSelectionRequest,
+) (*workflowruntime.SessionCommandReceipt, error) {
+	service, err := w.unifiedSessionService()
+	if err != nil {
+		return nil, err
+	}
+	return service.SelectWorkflow(
+		context.Background(),
+		meta,
+		sessionID,
+		selection,
+	)
+}
+
+func (w *WorkflowSessionWrapper) Submit(
+	command workflowruntime.SubmitCommand,
+) (*workflowruntime.SessionCommandReceipt, error) {
+	service, err := w.unifiedSessionService()
+	if err != nil {
+		return nil, err
+	}
+	return service.Submit(context.Background(), command)
+}
+
+func (w *WorkflowSessionWrapper) EditAndResend(
+	command workflowruntime.SubmitCommand,
+) (*workflowruntime.SessionCommandReceipt, error) {
+	service, err := w.unifiedSessionService()
+	if err != nil {
+		return nil, err
+	}
+	return service.EditAndResend(context.Background(), command)
+}
+
+func (w *WorkflowSessionWrapper) GetSessionSnapshot(
+	sessionID basesession.SessionID,
+) (workflowruntime.UnifiedSessionSnapshot, error) {
+	service, err := w.unifiedSessionService()
+	if err != nil {
+		return workflowruntime.UnifiedSessionSnapshot{}, err
+	}
+	return service.GetSessionSnapshot(context.Background(), sessionID)
+}
+
+func (w *WorkflowSessionWrapper) GetConversation(
+	sessionID basesession.SessionID,
+) (basesession.ConversationProjection, error) {
+	service, err := w.unifiedSessionService()
+	if err != nil {
+		return basesession.ConversationProjection{}, err
+	}
+	return service.GetConversation(context.Background(), sessionID)
 }
 
 func (w *WorkflowSessionWrapper) StartWorkflow(
@@ -312,6 +383,23 @@ func (w *WorkflowSessionWrapper) workflowCommands() (
 	return commands, nil
 }
 
+func (w *WorkflowSessionWrapper) unifiedSessionService() (
+	*workflowruntime.SessionService,
+	error,
+) {
+	if w == nil {
+		return nil, errWorkflowSessionClosed
+	}
+	w.mu.RLock()
+	service := w.service
+	closed := w.closed
+	w.mu.RUnlock()
+	if closed || service == nil {
+		return nil, errWorkflowSessionClosed
+	}
+	return service, nil
+}
+
 func (w *WorkflowSessionWrapper) setBaseSessionBridge(
 	base *basesession.Runtime,
 	bridge *baseWorkflowSessionBridge,
@@ -414,6 +502,7 @@ func (w *WorkflowSessionWrapper) close() {
 	w.bridge = nil
 	w.store = nil
 	w.commands = nil
+	w.service = nil
 	w.desktop = nil
 	w.closed = true
 	w.mu.Unlock()

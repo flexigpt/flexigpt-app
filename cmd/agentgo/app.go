@@ -8,7 +8,9 @@ import (
 	"path/filepath"
 	"sync"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/artifactbuiltin/toolcatalog"
+	"github.com/flexigpt/flexigpt-app/internal/artifactbuiltin/workflowcatalog"
 	installFlow "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/flow/install"
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
 	"github.com/flexigpt/flexigpt-app/internal/artifactsetup"
@@ -34,29 +36,30 @@ type App struct {
 	window       *application.WebviewWindow
 	shutdownOnce sync.Once
 
-	settingStoreAPI       *SettingStoreWrapper
-	sessionStoreAPI       *SessionStoreWrapper
-	modelStoreAPI         *ModelStoreWrapper
-	modelAggregateAPI     *ModelAggregateWrapper
-	toolStoreAPI          *ToolStoreWrapper
-	toolBuiltInInstaller  installFlow.HydrationInstaller
-	modelBuiltInInstaller installFlow.HydrationInstaller
-	agentStoreAPI         *AgentStoreWrapper
-	textStoreAPI          *TextStoreWrapper
-	agentBuiltInInstaller installFlow.HydrationInstaller
-	skillStoreAPI         *SkillStoreWrapper
-	skillBuiltInInstaller installFlow.HydrationInstaller
-	skillAggregateAPI     *SkillAggregateWrapper
-	skillRuntimeAPI       *SkillRuntimeWrapper
-	mcpStoreAPI           *MCPStoreWrapper
-	mcpRuntimeAPI         *MCPRuntimeWrapper
-	mcpAggregateAPI       *MCPAggregateWrapper
-	mcpBuiltInInstaller   installFlow.HydrationInstaller
-	completionAPI         *CompletionWrapper
-	workspaceStoreAPI     *WorkspaceStoreWrapper
-	workspaceRuntimeAPI   *WorkspaceRuntimeWrapper
-	sessionRuntimeAPI     *SessionRuntimeWrapper
-	workflowSessionAPI    *WorkflowSessionWrapper
+	settingStoreAPI          *SettingStoreWrapper
+	sessionStoreAPI          *SessionStoreWrapper
+	modelStoreAPI            *ModelStoreWrapper
+	modelAggregateAPI        *ModelAggregateWrapper
+	toolStoreAPI             *ToolStoreWrapper
+	toolBuiltInInstaller     installFlow.HydrationInstaller
+	modelBuiltInInstaller    installFlow.HydrationInstaller
+	agentStoreAPI            *AgentStoreWrapper
+	textStoreAPI             *TextStoreWrapper
+	agentBuiltInInstaller    installFlow.HydrationInstaller
+	skillStoreAPI            *SkillStoreWrapper
+	skillBuiltInInstaller    installFlow.HydrationInstaller
+	skillAggregateAPI        *SkillAggregateWrapper
+	skillRuntimeAPI          *SkillRuntimeWrapper
+	workflowBuiltInInstaller installFlow.HydrationInstaller
+	mcpStoreAPI              *MCPStoreWrapper
+	mcpRuntimeAPI            *MCPRuntimeWrapper
+	mcpAggregateAPI          *MCPAggregateWrapper
+	mcpBuiltInInstaller      installFlow.HydrationInstaller
+	completionAPI            *CompletionWrapper
+	workspaceStoreAPI        *WorkspaceStoreWrapper
+	workspaceRuntimeAPI      *WorkspaceRuntimeWrapper
+	sessionRuntimeAPI        *SessionRuntimeWrapper
+	workflowSessionAPI       *WorkflowSessionWrapper
 
 	artifactStoreSetup *artifactsetup.Handle
 
@@ -543,6 +546,22 @@ func (a *App) initManagers() {
 	}
 	slog.Info("agent built-in installer initialized")
 
+	a.workflowBuiltInInstaller, err = NewWorkflowBuiltInInstaller(
+		artifactComposition.Topology,
+	)
+	if err != nil {
+		slog.Error(
+			"couldn't initialize workflow built-in installer",
+			"error",
+			err,
+		)
+		panic(
+			"failed to initialize managers: workflow built-in installer initialization failed\n" +
+				err.Error(),
+		)
+	}
+	slog.Info("workflow built-in installer initialized")
+
 	skillInference, err := initSkillRuntimeWrappers(
 		a.skillAggregateAPI,
 		artifactComposition.Artifacts,
@@ -647,6 +666,7 @@ func (a *App) initManagers() {
 		a.skillBuiltInInstaller,
 		a.mcpBuiltInInstaller,
 		a.agentBuiltInInstaller,
+		a.workflowBuiltInInstaller,
 	)
 	if err != nil {
 		slog.Error(
@@ -737,7 +757,7 @@ func (a *App) initManagers() {
 
 	workflowAdmission, err := newWorkflowSessionAdmission(
 		artifactComposition.Artifacts,
-		artifactCompositionResolver,
+		artifactSetup.Workflow,
 		a.toolStoreAPI.api,
 		modelRuntime,
 		a.agentStoreAPI.api,
@@ -763,6 +783,10 @@ func (a *App) initManagers() {
 			Workflow:    workflowAdmission,
 			BaseTurns:   a.sessionRuntimeAPI.baseSessionRuntime(),
 			DirectTools: a.sessionRuntimeAPI.directToolService(),
+			DefaultWorkflow: basesession.ArtifactSelection{
+				RootID:     string(topology.BuiltinRootID()),
+				ArtifactID: workflowcatalog.BaseWorkflowArtifactID,
+			},
 		},
 	); err != nil {
 		closeErr := sessionStore.Close()
@@ -855,6 +879,7 @@ func (a *App) closeManagers() {
 	a.skillBuiltInInstaller = nil
 	a.mcpBuiltInInstaller = nil
 	a.agentBuiltInInstaller = nil
+	a.workflowBuiltInInstaller = nil
 	a.modelBuiltInInstaller = nil
 	a.toolBuiltInInstaller = nil
 	if a.artifactStoreSetup != nil {

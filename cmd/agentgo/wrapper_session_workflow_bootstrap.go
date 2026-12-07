@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	mcpConnection "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/mcp/connection"
@@ -13,9 +12,11 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/skillruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/toolruntime"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/workflowruntime"
+	"github.com/flexigpt/flexigpt-app/internal/artifactbuiltin/workflowcatalog"
 	"github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact"
+	installFlow "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/flow/install"
+	installModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/flow/install/model"
 	agentAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/agent"
-	"github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/core/composition"
 	textAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/text"
 	toolAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/tool"
 	workflowAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow"
@@ -23,16 +24,27 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/sessionstorev3"
 )
 
+func NewWorkflowBuiltInInstaller(
+	hydrator installModel.CompiledHydrationCoordinator,
+) (installFlow.HydrationInstaller, error) {
+	return workflowcatalog.NewInstaller(
+		workflowcatalog.InstallerDependencies{
+			Hydrator: hydrator,
+		},
+	)
+}
+
 type WorkflowSessionParams struct {
-	Events      workflowsessionRuntime.EventPublisher
-	Workflow    *workflowruntime.Admission
-	BaseTurns   *basesession.Runtime
-	DirectTools basesession.DirectToolService
+	Events          workflowsessionRuntime.EventPublisher
+	Workflow        *workflowruntime.Admission
+	BaseTurns       *basesession.Runtime
+	DirectTools     basesession.DirectToolService
+	DefaultWorkflow basesession.ArtifactSelection
 }
 
 func newWorkflowSessionAdmission(
 	artifacts artifact.API,
-	resolver *composition.Resolver,
+	workflows *workflowAPI.Service,
 	tools *toolAPI.Service,
 	models *modelruntime.SourceResolver,
 	agents *agentAPI.Service,
@@ -42,10 +54,8 @@ func newWorkflowSessionAdmission(
 	skillResolver *skillruntime.Resolver,
 	skillService *skillRuntime.Service,
 ) (*workflowruntime.Admission, error) {
-	if resolver == nil {
-		return nil, errors.New("workflow composition resolver is unavailable")
-	}
 	if artifacts == nil ||
+		workflows == nil ||
 		tools == nil ||
 		models == nil ||
 		agents == nil ||
@@ -57,10 +67,6 @@ func newWorkflowSessionAdmission(
 		return nil, errWorkflowSessionDependencies
 	}
 
-	workflows, err := workflowAPI.NewService(resolver)
-	if err != nil {
-		return nil, err
-	}
 	toolInspector, err := toolruntime.NewDirectToolPreparer(tools)
 	if err != nil {
 		return nil, err
@@ -103,7 +109,8 @@ func InitComposedWorkflowSessionRuntime(
 ) error {
 	if wrapper == nil ||
 		store == nil ||
-		params.Workflow == nil {
+		params.Workflow == nil ||
+		params.BaseTurns == nil {
 		return errWorkflowSessionDependencies
 	}
 
@@ -143,6 +150,19 @@ func InitComposedWorkflowSessionRuntime(
 		return err
 	}
 
+	service, err := workflowruntime.NewSessionService(
+		params.BaseTurns,
+		runtimeValue,
+		params.Workflow,
+		workflowruntime.SessionServiceConfig{
+			DefaultWorkflow: params.DefaultWorkflow,
+		},
+	)
+	if err != nil {
+		runtimeValue.Close()
+		return err
+	}
+
 	commands, err := workflowruntime.NewWorkflowCommandService(
 		runtimeValue,
 		params.Workflow,
@@ -156,6 +176,7 @@ func InitComposedWorkflowSessionRuntime(
 		runtimeValue,
 		store,
 		commands,
+		service,
 	); err != nil {
 		runtimeValue.Close()
 		return err

@@ -379,6 +379,18 @@ func IsToolPackageDocument(locator storeSpec.Locator) bool {
 	return IsDocument(locator, DocumentUseToolPackage)
 }
 
+func WorkflowPackageDocumentFiles() []storeSpec.Locator {
+	return MustDocumentFiles(DocumentUseWorkflowPackage)
+}
+
+func DefaultWorkflowPackageDocumentFile() storeSpec.Locator {
+	return MustDefaultDocumentFile(DocumentUseWorkflowPackage)
+}
+
+func IsWorkflowPackageDocument(locator storeSpec.Locator) bool {
+	return IsDocument(locator, DocumentUseWorkflowPackage)
+}
+
 func ModelProviderDocumentFiles() []storeSpec.Locator {
 	return MustDocumentFiles(DocumentUseModelProviderPackage)
 }

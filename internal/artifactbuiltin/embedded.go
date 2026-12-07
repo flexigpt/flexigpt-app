@@ -33,6 +33,18 @@ func EmbeddedAgentPackages() (fs.FS, error) {
 	)
 }
 
+//go:embed workflows
+var embeddedWorkflowsFS embed.FS
+
+func EmbeddedWorkflowPackages() (fs.FS, error) {
+	return embeddedSubtree(
+		embeddedWorkflowsFS,
+		topology.MustBuiltinEmbeddedPackageRoot(
+			topology.BuiltinEmbeddedPackageWorkflows,
+		),
+	)
+}
+
 //go:embed mcps
 var embeddedMCPFS embed.FS
 

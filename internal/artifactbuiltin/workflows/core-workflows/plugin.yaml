@@ -1,0 +1,9 @@
+type: plugin
+name: core-workflows
+displayName: Core Workflows
+description: Application-provided Workflow Artifacts.
+
+members:
+  - type: workflow
+    name: base
+    locator: base/workflow.yaml

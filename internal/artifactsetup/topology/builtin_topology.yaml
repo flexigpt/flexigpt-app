@@ -52,3 +52,4 @@ builtin:
     agents: "agents"
     mcps: "mcps"
     tools: "tools"
+    workflows: "workflows"
