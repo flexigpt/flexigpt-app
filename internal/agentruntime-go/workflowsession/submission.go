@@ -21,17 +21,18 @@ const (
 )
 
 type SessionSubmission struct {
-	CommandID      basesession.CommandID                  `json:"commandID"`
-	ExecutionID    ExecutionID                            `json:"executionID"`
-	InputCommandID basesession.CommandID                  `json:"inputCommandID,omitempty"`
-	StartCommandID basesession.CommandID                  `json:"startCommandID"`
-	Origin         WorkflowExecutionOrigin                `json:"origin"`
-	Program        ProgramSnapshot                        `json:"program"`
-	PreparedInput  *basesession.PreparedConversationInput `json:"preparedInput,omitempty"`
-	State          SessionSubmissionState                 `json:"state"`
-	Error          *SanitizedError                        `json:"error,omitempty"`
-	CreatedAt      time.Time                              `json:"createdAt"`
-	UpdatedAt      time.Time                              `json:"updatedAt"`
+	CommandID       basesession.CommandID                  `json:"commandID"`
+	ExecutionID     ExecutionID                            `json:"executionID"`
+	InputCommandID  basesession.CommandID                  `json:"inputCommandID,omitempty"`
+	StartCommandID  basesession.CommandID                  `json:"startCommandID"`
+	Origin          WorkflowExecutionOrigin                `json:"origin"`
+	Program         ProgramSnapshot                        `json:"program"`
+	ExecutionLimits *ExecutionBudget                       `json:"executionLimits,omitempty"`
+	PreparedInput   *basesession.PreparedConversationInput `json:"preparedInput,omitempty"`
+	State           SessionSubmissionState                 `json:"state"`
+	Error           *SanitizedError                        `json:"error,omitempty"`
+	CreatedAt       time.Time                              `json:"createdAt"`
+	UpdatedAt       time.Time                              `json:"updatedAt"`
 }
 
 func (s SessionSubmissionState) Terminal() bool {
@@ -73,6 +74,11 @@ func (s SessionSubmission) Validate(sessionID basesession.SessionID) error {
 	if err := s.Origin.Validate(); err != nil {
 		return err
 	}
+	if s.ExecutionLimits != nil {
+		if err := s.ExecutionLimits.Validate(); err != nil {
+			return err
+		}
+	}
 	if s.CreatedAt.IsZero() || s.UpdatedAt.IsZero() {
 		return errors.New("workflow submission timestamps are required")
 	}
@@ -113,6 +119,7 @@ func (s SessionSubmission) Validate(sessionID basesession.SessionID) error {
 
 	case SessionSubmissionStateStarted:
 		if s.Error != nil || s.PreparedInput != nil ||
+			s.ExecutionLimits != nil ||
 			s.Program.InterpreterID != "" ||
 			s.Program.InterpreterVersion != 0 ||
 			len(s.Program.Payload) != 0 {
@@ -123,6 +130,7 @@ func (s SessionSubmission) Validate(sessionID basesession.SessionID) error {
 
 	case SessionSubmissionStateFailed:
 		if s.Error == nil || s.PreparedInput != nil ||
+			s.ExecutionLimits != nil ||
 			s.Program.InterpreterID != "" ||
 			s.Program.InterpreterVersion != 0 ||
 			len(s.Program.Payload) != 0 {
@@ -305,12 +313,13 @@ func (r *Runtime) SubmitSessionWork(
 				StartCommandID: basesession.CommandID(
 					"workflow-submit-start:" + string(command.Meta.ID),
 				),
-				Origin:        command.Origin,
-				Program:       command.Program,
-				PreparedInput: command.PreparedInput,
-				State:         SessionSubmissionStateStarting,
-				CreatedAt:     now,
-				UpdatedAt:     now,
+				Origin:          command.Origin,
+				Program:         command.Program,
+				ExecutionLimits: command.ExecutionLimits,
+				PreparedInput:   command.PreparedInput,
+				State:           SessionSubmissionStateStarting,
+				CreatedAt:       now,
+				UpdatedAt:       now,
 			}
 			if command.Origin.Foreground {
 				submission.State = SessionSubmissionStatePendingInput
@@ -505,10 +514,11 @@ func (r *Runtime) dispatchSubmission(
 			Meta: CommandMeta{
 				ID: submission.StartCommandID,
 			},
-			SessionID:   sessionID,
-			ExecutionID: submission.ExecutionID,
-			Program:     submission.Program,
-			Origin:      &submission.Origin,
+			SessionID:       sessionID,
+			ExecutionID:     submission.ExecutionID,
+			Program:         submission.Program,
+			Origin:          &submission.Origin,
+			ExecutionLimits: submission.ExecutionLimits,
 		},
 	)
 	if startErr != nil {
@@ -576,6 +586,10 @@ func submissionInputAdmitted(
 			return false, errors.New(
 				"existing submission message belongs to another owner",
 			)
+		}
+		if submission.PreparedInput != nil &&
+			basesession.ConversationBoundaryForSession(base) != submission.PreparedInput.ResultBoundary {
+			return false, errors.New("admitted submission input has an unexpected conversation boundary")
 		}
 		return true, nil
 	}
@@ -652,6 +666,7 @@ func (r *Runtime) completeSubmission(
 	submission.ExecutionID = executionID
 	submission.Program = ProgramSnapshot{}
 	submission.PreparedInput = nil
+	submission.ExecutionLimits = nil
 	submission.Error = nil
 	submission.UpdatedAt = r.now()
 	if session.ForegroundSubmissionID == commandID {
@@ -711,6 +726,7 @@ func (r *Runtime) failSubmission(
 	submission.State = SessionSubmissionStateFailed
 	submission.Program = ProgramSnapshot{}
 	submission.PreparedInput = nil
+	submission.ExecutionLimits = nil
 	submission.Error = failure
 	submission.UpdatedAt = r.now()
 	if session.ForegroundSubmissionID == commandID {
@@ -771,6 +787,7 @@ func (r *Runtime) normalizeSessionSubmissionsLocked(
 			submission.State = SessionSubmissionStateStarted
 			submission.Program = ProgramSnapshot{}
 			submission.PreparedInput = nil
+			submission.ExecutionLimits = nil
 			submission.Error = nil
 			submission.UpdatedAt = r.now()
 			updateSubmissionReceiptLocked(

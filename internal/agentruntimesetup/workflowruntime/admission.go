@@ -175,6 +175,7 @@ type PreparationRequest struct {
 	Bindings           map[string]basesession.ArtifactSelection
 	Interaction        *workflowsessionRuntime.WorkflowInteraction
 	InvocationDefaults *basesession.InvocationDefaults
+	TurnLimits         *basesession.TurnLimits
 }
 
 // TriggerPreparationRequest is the setup-owned request for one input-unbound
@@ -199,6 +200,9 @@ func (a *Admission) PrepareWorkflow(
 			"invalid workflow preparation request",
 		)
 	}
+	if err := basesession.ValidateTurnLimits(request.TurnLimits); err != nil {
+		return workflowsessionRuntime.ProgramSnapshot{}, err
+	}
 
 	ref := artifactModel.ArtifactRef{
 		RootID:     rootModel.RootID(request.Workflow.RootID),
@@ -215,6 +219,9 @@ func (a *Admission) PrepareWorkflow(
 		request.Interaction,
 	)
 	if err != nil {
+		return workflowsessionRuntime.ProgramSnapshot{}, err
+	}
+	if err := workflowsessionRuntime.ApplyProgramTurnLimits(&result.Program, request.TurnLimits); err != nil {
 		return workflowsessionRuntime.ProgramSnapshot{}, err
 	}
 	return result.Program, nil
@@ -274,8 +281,9 @@ func (a *Admission) AdmitWorkflow(
 	program, err := a.PrepareWorkflow(
 		ctx,
 		PreparationRequest{
-			Workflow: request.Workflow,
-			Input:    request.Input,
+			Workflow:   request.Workflow,
+			Input:      request.Input,
+			TurnLimits: request.TurnLimits,
 		},
 	)
 	return workflowsessionRuntime.WorkflowAdmissionResult{Program: program}, err

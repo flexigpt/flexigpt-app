@@ -281,7 +281,7 @@ func (p *Preparer) Prepare(
 		) {
 			continue
 		}
-		normalized := jsonutil.CloneJSONInValue(item)
+		normalized := item
 		if normalized.ToolExposure == "" {
 			normalized.ToolExposure = basesession.MCPToolExposureAll
 		}
@@ -1670,9 +1670,10 @@ func resolveSpecificDefaults(
 	if request.Defaults == nil && request.DefaultsOverride == nil {
 		return basesession.InvocationDefaults{}, false, false, nil
 	}
+
 	base := basesession.InvocationDefaults{}
 	if request.Defaults != nil {
-		base = jsonutil.CloneJSONInValue(*request.Defaults)
+		base = *request.Defaults
 	}
 	workspaceCleared := false
 	if request.DefaultsOverride != nil {

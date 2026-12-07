@@ -47,10 +47,10 @@ func (m *ReferenceMaterializer) PrepareAttachments(
 				err,
 			)
 		}
-		handle, err := m.runtime.Capture(
+		handle, err := m.runtime.CaptureInspected(
 			ctx,
 			owner,
-			inspection.Reference,
+			inspection,
 			attachmentRuntime.CaptureOptions{
 				CaptureAllAvailable: true,
 			},

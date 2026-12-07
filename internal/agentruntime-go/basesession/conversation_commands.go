@@ -94,6 +94,44 @@ func (r *Runtime) GetConversationBoundary(
 	return ConversationBoundaryForSession(*session), nil
 }
 
+// HistoryForPreparedConversationInput returns the exact BaseSession history
+// projection that will be selected when the prepared current user message is
+// admitted. WorkflowSession uses this Base-owned transfer instead of applying
+// its own history policy.
+func HistoryForPreparedConversationInput(
+	session Session,
+	input PreparedConversationInput,
+) ([]ConversationMessage, error) {
+	if input.SessionID != session.ID {
+		return nil, errors.New(
+			"prepared conversation input belongs to another session",
+		)
+	}
+	if err := requireConversationBoundary(&session, input.Boundary); err != nil {
+		return nil, err
+	}
+
+	beforeCurrent := session.Conversation.Messages
+	if input.ReplaceMessageID != "" {
+		index := conversationMessageIndex(
+			beforeCurrent,
+			input.ReplaceMessageID,
+		)
+		if index < 0 ||
+			beforeCurrent[index].Role != MessageRoleUser {
+			return nil, errors.New(
+				"replacement must identify a user conversation message",
+			)
+		}
+		beforeCurrent = beforeCurrent[:index]
+	}
+	return selectHistoryBeforeCurrent(
+		beforeCurrent,
+		input.Current,
+		input.Defaults.History,
+	), nil
+}
+
 func requireConversationBoundary(
 	session *Session,
 	expected ConversationBoundary,

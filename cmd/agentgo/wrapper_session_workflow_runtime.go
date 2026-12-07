@@ -188,6 +188,17 @@ func (w *WorkflowSessionWrapper) GetSessionSnapshot(
 	return service.GetSessionSnapshot(context.Background(), sessionID)
 }
 
+func (w *WorkflowSessionWrapper) GetTurnSnapshot(
+	turnID basesession.TurnID,
+) (basesession.TurnSnapshot, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (basesession.TurnSnapshot, error) {
+			return service.GetTurnSnapshot(context.Background(), turnID)
+		},
+	)
+}
+
 func (w *WorkflowSessionWrapper) GetConversation(
 	sessionID basesession.SessionID,
 ) (basesession.ConversationProjection, error) {
@@ -196,6 +207,237 @@ func (w *WorkflowSessionWrapper) GetConversation(
 		return basesession.ConversationProjection{}, err
 	}
 	return service.GetConversation(context.Background(), sessionID)
+}
+
+func (w *WorkflowSessionWrapper) RenameSession(
+	command basesession.RenameSessionCommand,
+) (*basesession.CommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
+			return service.RenameSession(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) UpdateSessionConfiguration(
+	command basesession.UpdateSessionConfigurationCommand,
+) (*basesession.CommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
+			return service.UpdateSessionConfiguration(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) UpdateContinuationInput(
+	command basesession.UpdateContinuationInputCommand,
+) (*basesession.CommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
+			return service.UpdateContinuationInput(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) ContinueTurn(
+	command basesession.ContinueTurnCommand,
+) (*basesession.CommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
+			return service.ContinueTurn(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) ExecuteCalls(
+	command basesession.ExecuteCallsCommand,
+) (*basesession.CommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
+			return service.ExecuteCalls(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) RetryCall(
+	command basesession.RetryCallCommand,
+) (*basesession.CommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
+			return service.RetryCall(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) SkipCall(
+	command basesession.SkipCallCommand,
+) (*basesession.CommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
+			return service.SkipCall(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) CompleteCallAsError(
+	command basesession.CompleteCallAsErrorCommand,
+) (*basesession.CommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
+			return service.CompleteCallAsError(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) ResolveTurnWait(
+	command basesession.ResolveWaitCommand,
+) (*basesession.CommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
+			return service.ResolveTurnWait(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) SetAutomationHold(
+	command basesession.SetAutomationHoldCommand,
+) (*basesession.CommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
+			return service.SetAutomationHold(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) PauseTurn(
+	command basesession.PauseTurnCommand,
+) (*basesession.CommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
+			return service.PauseTurn(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) ResumeTurn(
+	command basesession.ResumeTurnCommand,
+) (*basesession.CommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
+			return service.ResumeTurn(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) CancelTurn(
+	command basesession.CancelTurnCommand,
+) (*basesession.CommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
+			return service.CancelTurn(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) OpenAppView(
+	command basesession.OpenAppViewCommand,
+) (*basesession.CommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
+			return service.OpenAppView(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) ExecuteAppTool(
+	command basesession.ExecuteAppToolCommand,
+) (*basesession.CommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
+			return service.ExecuteAppTool(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) StageAppContext(
+	command basesession.StageAppContextCommand,
+) (*basesession.CommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
+			return service.StageAppContext(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) ReadAppResource(
+	request basesession.ReadAppResourceRequest,
+) (basesession.AppResourceReadResult, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (basesession.AppResourceReadResult, error) {
+			return service.ReadAppResource(context.Background(), request)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) PrepareUserMessageSkillTemplate(
+	request basesession.UserMessageSkillTemplatePreparationRequest,
+) (basesession.UserMessageSkillTemplateResult, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (basesession.UserMessageSkillTemplateResult, error) {
+			return service.PrepareUserMessageSkillTemplate(context.Background(), request)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) PreviewInstructionSkill(
+	request basesession.InstructionSkillPreviewRequest,
+) (basesession.InstructionSkillPreviewResult, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (basesession.InstructionSkillPreviewResult, error) {
+			return service.PreviewInstructionSkill(context.Background(), request)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) ExecuteDirectTool(
+	command basesession.ExecuteDirectToolCommand,
+) (basesession.DirectToolResponse, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (basesession.DirectToolResponse, error) {
+			return service.ExecuteDirectTool(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) ResolveDirectToolWait(
+	command basesession.ResolveDirectToolWaitCommand,
+) (basesession.DirectToolResponse, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (basesession.DirectToolResponse, error) {
+			return service.ResolveDirectToolWait(context.Background(), command)
+		},
+	)
 }
 
 func (w *WorkflowSessionWrapper) StartWorkflow(
@@ -243,13 +485,13 @@ func (w *WorkflowSessionWrapper) RegisterWorkflowTriggers(
 func (w *WorkflowSessionWrapper) SetTriggerRegistrationState(
 	command workflowsessionRuntime.SetTriggerRegistrationStateCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
-	return withWorkflowSessionRuntime(
+	return withUnifiedSessionService(
 		w,
-		func(runtimeValue *workflowsessionRuntime.Runtime) (
+		func(service *workflowruntime.SessionService) (
 			*workflowsessionRuntime.CommandReceipt,
 			error,
 		) {
-			return runtimeValue.SetTriggerRegistrationState(
+			return service.SetTriggerRegistrationState(
 				context.Background(),
 				command,
 			)
@@ -260,13 +502,13 @@ func (w *WorkflowSessionWrapper) SetTriggerRegistrationState(
 func (w *WorkflowSessionWrapper) AcceptTriggerEvent(
 	command workflowsessionRuntime.AcceptTriggerEventCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
-	return withWorkflowSessionRuntime(
+	return withUnifiedSessionService(
 		w,
-		func(runtimeValue *workflowsessionRuntime.Runtime) (
+		func(service *workflowruntime.SessionService) (
 			*workflowsessionRuntime.CommandReceipt,
 			error,
 		) {
-			return runtimeValue.AcceptTriggerEvent(context.Background(), command)
+			return service.AcceptTriggerEvent(context.Background(), command)
 		},
 	)
 }
@@ -274,13 +516,13 @@ func (w *WorkflowSessionWrapper) AcceptTriggerEvent(
 func (w *WorkflowSessionWrapper) SignalExecution(
 	command workflowsessionRuntime.SignalExecutionCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
-	return withWorkflowSessionRuntime(
+	return withUnifiedSessionService(
 		w,
-		func(runtimeValue *workflowsessionRuntime.Runtime) (
+		func(service *workflowruntime.SessionService) (
 			*workflowsessionRuntime.CommandReceipt,
 			error,
 		) {
-			return runtimeValue.SignalExecution(context.Background(), command)
+			return service.SignalExecution(context.Background(), command)
 		},
 	)
 }
@@ -288,13 +530,13 @@ func (w *WorkflowSessionWrapper) SignalExecution(
 func (w *WorkflowSessionWrapper) ExecuteWorkItems(
 	command workflowsessionRuntime.ExecuteWorkItemsCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
-	return withWorkflowSessionRuntime(
+	return withUnifiedSessionService(
 		w,
-		func(runtimeValue *workflowsessionRuntime.Runtime) (
+		func(service *workflowruntime.SessionService) (
 			*workflowsessionRuntime.CommandReceipt,
 			error,
 		) {
-			return runtimeValue.ExecuteWorkItems(context.Background(), command)
+			return service.ExecuteWorkItems(context.Background(), command)
 		},
 	)
 }
@@ -302,13 +544,13 @@ func (w *WorkflowSessionWrapper) ExecuteWorkItems(
 func (w *WorkflowSessionWrapper) PauseExecution(
 	command workflowsessionRuntime.PauseExecutionCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
-	return withWorkflowSessionRuntime(
+	return withUnifiedSessionService(
 		w,
-		func(runtimeValue *workflowsessionRuntime.Runtime) (
+		func(service *workflowruntime.SessionService) (
 			*workflowsessionRuntime.CommandReceipt,
 			error,
 		) {
-			return runtimeValue.PauseExecution(context.Background(), command)
+			return service.PauseExecution(context.Background(), command)
 		},
 	)
 }
@@ -316,13 +558,13 @@ func (w *WorkflowSessionWrapper) PauseExecution(
 func (w *WorkflowSessionWrapper) ResumeExecution(
 	command workflowsessionRuntime.ResumeExecutionCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
-	return withWorkflowSessionRuntime(
+	return withUnifiedSessionService(
 		w,
-		func(runtimeValue *workflowsessionRuntime.Runtime) (
+		func(service *workflowruntime.SessionService) (
 			*workflowsessionRuntime.CommandReceipt,
 			error,
 		) {
-			return runtimeValue.ResumeExecution(context.Background(), command)
+			return service.ResumeExecution(context.Background(), command)
 		},
 	)
 }
@@ -330,27 +572,41 @@ func (w *WorkflowSessionWrapper) ResumeExecution(
 func (w *WorkflowSessionWrapper) CancelExecution(
 	command workflowsessionRuntime.CancelExecutionCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
-	return withWorkflowSessionRuntime(
+	return withUnifiedSessionService(
 		w,
-		func(runtimeValue *workflowsessionRuntime.Runtime) (
+		func(service *workflowruntime.SessionService) (
 			*workflowsessionRuntime.CommandReceipt,
 			error,
 		) {
-			return runtimeValue.CancelExecution(context.Background(), command)
+			return service.CancelExecution(context.Background(), command)
 		},
 	)
 }
 
-func (w *WorkflowSessionWrapper) ResolveWait(
+func (w *WorkflowSessionWrapper) ResolveWorkflowWait(
 	command workflowsessionRuntime.ResolveWaitCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
-	return withWorkflowSessionRuntime(
+	return withUnifiedSessionService(
 		w,
-		func(runtimeValue *workflowsessionRuntime.Runtime) (
+		func(service *workflowruntime.SessionService) (
 			*workflowsessionRuntime.CommandReceipt,
 			error,
 		) {
-			return runtimeValue.ResolveWait(context.Background(), command)
+			return service.ResolveWorkflowWait(context.Background(), command)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) RetryWorkItem(
+	command workflowsessionRuntime.RetryWorkItemCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (
+			*workflowsessionRuntime.CommandReceipt,
+			error,
+		) {
+			return service.RetryWorkItem(context.Background(), command)
 		},
 	)
 }
@@ -387,6 +643,18 @@ func (w *WorkflowSessionWrapper) unifiedSessionService() (
 		return nil, errWorkflowSessionClosed
 	}
 	return service, nil
+}
+
+func withUnifiedSessionService[T any](
+	wrapper *WorkflowSessionWrapper,
+	callback func(*workflowruntime.SessionService) (T, error),
+) (T, error) {
+	var zero T
+	service, err := wrapper.unifiedSessionService()
+	if err != nil {
+		return zero, err
+	}
+	return callback(service)
 }
 
 func (w *WorkflowSessionWrapper) setBaseSessionBridge(
@@ -547,22 +815,4 @@ func (w *WorkflowSessionWrapper) close() {
 	if runtimeValue != nil {
 		runtimeValue.Close()
 	}
-}
-
-func withWorkflowSessionRuntime[T any](
-	wrapper *WorkflowSessionWrapper,
-	callback func(*workflowsessionRuntime.Runtime) (T, error),
-) (T, error) {
-	var zero T
-	if wrapper == nil {
-		return zero, errWorkflowSessionClosed
-	}
-	wrapper.mu.RLock()
-	runtimeValue := wrapper.runtime
-	closed := wrapper.closed
-	wrapper.mu.RUnlock()
-	if closed || runtimeValue == nil {
-		return zero, errWorkflowSessionClosed
-	}
-	return callback(runtimeValue)
 }

@@ -192,6 +192,33 @@ func (r *Runtime) Restore(ctx context.Context) error {
 	return r.deps.Recovery.Restore(ctx, runtimeRestorer{runtime: r})
 }
 
+// PrepareInvocationConfiguration applies the Base-owned configuration
+// preparation path without admitting a message or a Turn. WorkflowSession uses
+// this for direct-only submissions. Foreground submissions obtain the same
+// prepared configuration from PrepareConversationInput.
+func (r *Runtime) PrepareInvocationConfiguration(
+	ctx context.Context,
+	sessionID SessionID,
+	defaults SessionConfiguration,
+) (SessionConfiguration, error) {
+	if r == nil {
+		return SessionConfiguration{}, ErrRuntimeClosed
+	}
+
+	r.mu.RLock()
+	if r.closed {
+		r.mu.RUnlock()
+		return SessionConfiguration{}, ErrRuntimeClosed
+	}
+	if r.sessions[sessionID] == nil {
+		r.mu.RUnlock()
+		return SessionConfiguration{}, ErrSessionNotFound
+	}
+	r.mu.RUnlock()
+
+	return r.prepareConfiguration(ctx, sessionID, defaults)
+}
+
 func (r *Runtime) PrepareUserMessageSkillTemplate(
 	ctx context.Context,
 	request UserMessageSkillTemplatePreparationRequest,

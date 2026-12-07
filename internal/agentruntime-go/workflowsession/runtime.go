@@ -305,10 +305,20 @@ func (r *Runtime) StartWorkflow(ctx context.Context, command StartWorkflowComman
 		r.mu.Unlock()
 		return receipt, nil
 	}
-	budget, deadline, err := initialExecutionBudget(
-		workflowProgram.Limits,
-		r.now(),
-	)
+
+	budgetSource := workflowProgram.Limits
+	if command.ExecutionLimits != nil {
+		budgetSource, err = narrowExecutionBudget(
+			budgetSource,
+			*command.ExecutionLimits,
+		)
+		if err != nil {
+			receipt := r.rejectLocked(session, command.Meta, command, err.Error())
+			r.mu.Unlock()
+			return receipt, nil
+		}
+	}
+	budget, deadline, err := initialExecutionBudget(budgetSource, r.now())
 	if err != nil {
 		receipt := r.rejectLocked(session, command.Meta, command, err.Error())
 		r.mu.Unlock()

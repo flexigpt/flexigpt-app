@@ -148,6 +148,24 @@ func (r *Runtime) Capture(
 	return r.captureRegular(ctx, owner, inspection, options)
 }
 
+// CaptureInspected stores a representation from an already inspected source.
+// It avoids a second source inspection when a Session admission path needs the
+// normalized reference as well as its durable handle.
+func (r *Runtime) CaptureInspected(
+	ctx context.Context,
+	owner AttachmentStorageOwner,
+	inspection AttachmentInspection,
+	options CaptureOptions,
+) (AttachmentHandle, error) {
+	if r == nil || r.snapshots == nil {
+		return AttachmentHandle{}, errors.New("attachment runtime is unavailable")
+	}
+	if err := owner.Validate(); err != nil {
+		return AttachmentHandle{}, err
+	}
+	return r.captureRegular(ctx, owner, inspection, options)
+}
+
 func (r *Runtime) Materialize(
 	ctx context.Context,
 	handle AttachmentHandle,

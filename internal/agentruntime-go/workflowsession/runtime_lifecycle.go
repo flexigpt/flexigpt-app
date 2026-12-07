@@ -544,6 +544,7 @@ func (r *Runtime) BeginSessionClose(
 				submission.State = SessionSubmissionStateFailed
 				submission.Program = ProgramSnapshot{}
 				submission.PreparedInput = nil
+				submission.ExecutionLimits = nil
 				submission.Error = failure
 				submission.UpdatedAt = now
 				updateSubmissionReceiptLocked(

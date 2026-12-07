@@ -1377,6 +1377,7 @@ type WorkflowAdmissionRequest struct {
 	ExecutionID ExecutionID                   `json:"executionID"`
 	Workflow    basesession.ArtifactSelection `json:"workflow"`
 	Input       jsonutil.CanonicalValue       `json:"input"`
+	TurnLimits  *basesession.TurnLimits       `json:"turnLimits,omitempty"`
 }
 
 type WorkflowAdmissionResult struct {
@@ -1478,6 +1479,7 @@ type SubmitSessionWorkCommand struct {
 	ExecutionID        ExecutionID                            `json:"executionID"`
 	Program            ProgramSnapshot                        `json:"program"`
 	Origin             WorkflowExecutionOrigin                `json:"origin"`
+	ExecutionLimits    *ExecutionBudget                       `json:"executionLimits,omitempty"`
 	PreparedInput      *basesession.PreparedConversationInput `json:"preparedInput,omitempty"`
 	SubmissionIdentity any                                    `json:"-"`
 }
@@ -1503,6 +1505,7 @@ type StartWorkflowCommand struct {
 	SubmissionIdentity any                           `json:"-"`
 	ExecutionID        ExecutionID                   `json:"executionID,omitempty"`
 	Program            ProgramSnapshot               `json:"program"`
+	ExecutionLimits    *ExecutionBudget              `json:"executionLimits,omitempty"`
 	CommandIdentity    *WorkflowStartCommandIdentity `json:"-"`
 }
 

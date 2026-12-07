@@ -3153,7 +3153,24 @@ func selectHistory(
 		return nil
 	}
 
-	beforeCurrent := messages[:currentIndex]
+	return selectHistoryBeforeCurrent(
+		messages[:currentIndex],
+		messages[currentIndex],
+		selection,
+	)
+}
+
+// selectHistoryBeforeCurrent applies the normal BaseSession history policy to
+// a current message that is not yet appended to beforeCurrent. It is shared by
+// ordinary Turn admission and prepared Workflow conversation input transfer.
+func selectHistoryBeforeCurrent(
+	beforeCurrent []ConversationMessage,
+	current ConversationMessage,
+	selection HistorySelection,
+) []ConversationMessage {
+	if len(beforeCurrent) == 0 {
+		return nil
+	}
 	if selection.All {
 		return cloneConversationMessages(beforeCurrent)
 	}
@@ -3161,31 +3178,40 @@ func selectHistory(
 	previousTurns := max(selection.IncludePreviousUserTurns, 0)
 	targetPureUsers := previousTurns + 1
 	pureUsers := 0
-	start := 0
 
-	for index := currentIndex; index >= 0; index-- {
-		message := messages[index]
+	if current.Role == MessageRoleUser && len(current.ToolResults) == 0 {
+		pureUsers++
+	}
+
+	start := -1
+	if pureUsers >= targetPureUsers {
+		start = len(beforeCurrent)
+	}
+	for index := len(beforeCurrent) - 1; index >= 0 && start < 0; index-- {
+		message := beforeCurrent[index]
 		if message.Role != MessageRoleUser || len(message.ToolResults) != 0 {
 			continue
 		}
 		pureUsers++
 		if pureUsers >= targetPureUsers {
 			start = index
-			break
 		}
 	}
 
-	if start == 0 {
+	if start <= 0 {
 		return cloneConversationMessages(beforeCurrent)
 	}
 
-	history := make([]ConversationMessage, 0, currentIndex)
-	for _, message := range messages[:start] {
+	history := make([]ConversationMessage, 0, len(beforeCurrent))
+	for _, message := range beforeCurrent[:start] {
 		if message.Role == MessageRoleSystem || message.Role == MessageRoleDeveloper {
 			history = append(history, cloneConversationMessage(message))
 		}
 	}
-	history = append(history, cloneConversationMessages(messages[start:currentIndex])...)
+	history = append(
+		history,
+		cloneConversationMessages(beforeCurrent[start:])...,
+	)
 	return history
 }
 

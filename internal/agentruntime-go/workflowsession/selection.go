@@ -11,6 +11,7 @@ import (
 
 func cloneWorkflowSelectionValue(value WorkflowSelection) WorkflowSelection {
 	output := value
+	output.Bindings = maps.Clone(value.Bindings)
 	return output
 }
 
@@ -254,7 +255,7 @@ func (r *Runtime) GetWorkflowSelection(
 			"session has no selected Workflow",
 		)
 	}
-	return *session.WorkflowSelection, nil
+	return cloneWorkflowSelectionValue(*session.WorkflowSelection), nil
 }
 
 func validateWorkflowBindingSelections(

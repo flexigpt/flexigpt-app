@@ -107,6 +107,14 @@ The public submission contract contains:
 
 There is no `normal` versus `workflow` submission format.
 
+`limits` has two explicit scopes:
+
+- `limits.turn` applies to each Base Turn admitted by this submission.
+- `limits.execution` narrows the Workflow Artifact execution budget.
+
+The caller cannot widen an Artifact-declared graph limit. A direct-only
+submission can use either limit without creating a synthetic Base message.
+
 The Base Workflow accepts ordinary message input without requiring business data. A direct-only Workflow can accept structured data without requiring a message or Agent.
 
 New submissions, Turn continuation, graph signals, and wait responses remain separate command meanings. The service does not infer their meaning from the presence of text.
@@ -194,6 +202,11 @@ Pending durable input contains admitted semantic content and attachment handles,
 `PreparedConversationInput` also retains the exact post-admission
 conversation boundary. WorkflowSession transfers that boundary to foreground
 Base Turn admission. It does not reuse the pre-admission boundary.
+
+BaseSession also derives the selected `interaction.history` projection from
+the prepared input, its history policy, and its replacement boundary.
+WorkflowSession transfers that Base-derived projection into Workflow
+evaluation. It does not independently select conversation history.
 
 An input-admission failure settles the queued Execution without model dispatch.
 
@@ -439,6 +452,11 @@ Explicit continuation configuration applies to the next operation at the valid B
 
 Contribution preparation preserves source identity, ordering, inclusion decisions, and diagnostics. Flattening Agent or Workspace contributions must not remove the provenance required by the current resolution UI.
 
+An explicit direct-only submission configuration uses the BaseSession
+configuration-preparation path before Workflow planning. A foreground
+submission uses the same prepared configuration fact returned with its
+prepared conversation input.
+
 Captured Workflow invocation facts are operation-scoped. A continuation with
 explicit configuration starts from that configuration and does not retain the
 previous operation's captured Tool choices. A continuation without explicit
@@ -564,6 +582,11 @@ No legacy method aliases are required.
 Until Wails transport consolidation is complete, the dedicated SessionStore
 wrapper exposes canonical list, read, search, projection, and export APIs.
 Runtime setup does not import or own SessionStore implementations.
+
+During the transport transition, the WorkflowSession Wails wrapper exposes
+the complete unified command surface, including Base-owned controls and
+request-response helpers. The legacy BaseSession wrapper remains registered
+until the final transport replacement removes the duplicate surface.
 
 ### 6.2. API mapping
 
@@ -792,6 +815,7 @@ Application and executable verification remain separate completion states.
 - [x] Add request preparation that captures attachments without model dispatch.
 - [x] Add prepared conversation-input admission with stable message identity.
 - [x] Reuse admitted foreground input when an external owner admits its Base Turn.
+- [x] Derive Workflow interaction history from BaseSession prepared-input history selection and replacement behavior.
 - [x] Move external Base Turn retry reconstruction into BaseSession and retain only source Turn identity in Workflow retry state.
 - [x] Enforce one active foreground writer independently of owner category.
 - [x] Preserve isolated interaction admission for independent graph nodes.
@@ -823,7 +847,9 @@ Application and executable verification remain separate completion states.
 - [x] Implement Model and Agent binding changes for future admissions.
 - [x] Expose mapped Base command and request-response helpers through the application service.
 - [x] Expose graph controls with explicit entity and wait ownership through the application service.
+- [x] Expose mapped Base controls and graph controls from the WorkflowSession Wails wrapper while retaining the BaseSession wrapper during transport transition.
 - [x] Add explicit manual graph WorkItem retry for eligible Tool and Base Turn work.
+- [x] Prepare direct-only invocation configuration through BaseSession before Workflow lowering.
 - [x] Compose Base and Workflow snapshots through the application service.
 - [x] Remove redundant request-owned cloning from unified selection, submission, Base input, continuation, and App admission paths.
 - [x] Keep agentruntime setup independent from SessionStore and expose canonical Store APIs through the dedicated SessionStore wrapper.
@@ -832,7 +858,8 @@ Application and executable verification remain separate completion states.
 - [x] Preserve historical Workflow Execution provenance as a first-class replacement relation.
 - [x] Coordinate closing barriers, triggers, cancellation, bounded cleanup, canonical deletion, and recovery.
 - [x] Add durable graph publication obligations and recoverable publication delivery.
-- [x] Carry Base Turn limits through invocation templates, capture, graph admission, dispatch, and retry reconstruction.
+- [x] Carry public Submit Base Turn limits through nested invocation templates, capture, graph admission, dispatch, and retry reconstruction.
+- [x] Persist and apply public Submit execution-budget narrowing during durable Workflow admission.
 - [x] Defer Model usage accounting until usage is observed or the ModelOperation is terminal.
 - [x] Apply idempotent incremental Model usage updates.
 - [x] Record observed usage above graph limits before requesting cancellation.

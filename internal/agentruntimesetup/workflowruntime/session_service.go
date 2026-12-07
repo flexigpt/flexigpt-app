@@ -51,6 +51,23 @@ type SubmitInput struct {
 	Data    jsonutil.CanonicalValue `json:"data,omitempty"`
 }
 
+// SubmitLimits has separate Base Turn and graph scopes. The graph scope can
+// only narrow limits declared by the admitted Workflow Artifact.
+type SubmitLimits struct {
+	Turn      *basesession.TurnLimits                 `json:"turn,omitempty"`
+	Execution *workflowsessionRuntime.ExecutionBudget `json:"execution,omitempty"`
+}
+
+func (v *SubmitLimits) Validate() error {
+	if v == nil {
+		return nil
+	}
+	if err := basesession.ValidateTurnLimits(v.Turn); err != nil {
+		return err
+	}
+	return v.Execution.Validate()
+}
+
 type SubmitCommand struct {
 	Meta                      SessionCommandMeta                       `json:"meta"`
 	SessionID                 basesession.SessionID                    `json:"sessionID"`
@@ -59,7 +76,7 @@ type SubmitCommand struct {
 	Configuration             *basesession.SessionConfiguration        `json:"configuration,omitempty"`
 	Workflow                  *WorkflowSelectionRequest                `json:"workflowSelection,omitempty"`
 	Bindings                  map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
-	Limits                    *basesession.TurnLimits                  `json:"limits,omitempty"`
+	Limits                    *SubmitLimits                            `json:"limits,omitempty"`
 	ReplaceMessageID          basesession.MessageID                    `json:"replaceMessageID,omitempty"`
 	CarryForwardToolResultIDs []basesession.ToolResultID               `json:"carryForwardToolResultIDs,omitempty"`
 }
@@ -75,7 +92,7 @@ type SessionSubmitCommandIdentity struct {
 	Configuration             *basesession.SessionConfiguration        `json:"configuration,omitempty"`
 	Workflow                  *WorkflowSelectionRequest                `json:"workflowSelection,omitempty"`
 	Bindings                  map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
-	Limits                    *basesession.TurnLimits                  `json:"limits,omitempty"`
+	Limits                    *SubmitLimits                            `json:"limits,omitempty"`
 	ReplaceMessageID          basesession.MessageID                    `json:"replaceMessageID,omitempty"`
 	CarryForwardToolResultIDs []basesession.ToolResultID               `json:"carryForwardToolResultIDs,omitempty"`
 }
@@ -334,6 +351,20 @@ func (s *SessionService) SelectWorkflow(
 	return s.receipt(ctx, sessionID, nil, receipt), nil
 }
 
+func (s *SessionService) SetTriggerRegistrationState(
+	ctx context.Context,
+	command workflowsessionRuntime.SetTriggerRegistrationStateCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return s.workflow.SetTriggerRegistrationState(ctx, command)
+}
+
+func (s *SessionService) AcceptTriggerEvent(
+	ctx context.Context,
+	command workflowsessionRuntime.AcceptTriggerEventCommand,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	return s.workflow.AcceptTriggerEvent(ctx, command)
+}
+
 func (s *SessionService) Submit(
 	ctx context.Context,
 	command SubmitCommand,
@@ -347,7 +378,7 @@ func (s *SessionService) Submit(
 	if len(command.Input.Data) != 0 && !command.Input.Data.Valid() {
 		return nil, errors.New("submission data is not canonical json")
 	}
-	if err := basesession.ValidateTurnLimits(command.Limits); err != nil {
+	if err := command.Limits.Validate(); err != nil {
 		return nil, err
 	}
 
@@ -421,33 +452,11 @@ func (s *SessionService) Submit(
 		return nil, err
 	}
 
-	effectiveConfiguration := baseSession.Defaults
-	if command.Configuration != nil {
-		effectiveConfiguration = *command.Configuration
-	}
-
-	bindings := selection.Bindings
-	_, hasSelectedAgent := bindings[s.config.DefaultAgentBinding]
-	needsMergedBindings := len(command.Bindings) != 0 ||
-		(!hasSelectedAgent && effectiveConfiguration.Agent != nil)
-	if needsMergedBindings {
-		bindings = make(
-			map[string]basesession.ArtifactSelection,
-			len(selection.Bindings)+len(command.Bindings)+1,
-		)
-		maps.Copy(bindings, selection.Bindings)
-		maps.Copy(bindings, command.Bindings)
-	}
-	if effectiveConfiguration.Agent != nil {
-		if _, exists := bindings[s.config.DefaultAgentBinding]; !exists {
-			bindings[s.config.DefaultAgentBinding] = *effectiveConfiguration.Agent
-		}
-	}
-
 	var (
 		preparedInput *basesession.PreparedConversationInput
 		interaction   *workflowsessionRuntime.WorkflowInteraction
 	)
+	effectiveConfiguration := baseSession.Defaults
 	if command.Input.Message != nil {
 		boundary := basesession.ConversationBoundaryForSession(baseSession)
 		owner := basesession.TurnOwner{
@@ -470,21 +479,55 @@ func (s *SessionService) Submit(
 		if prepareErr != nil {
 			return nil, prepareErr
 		}
-		preparedInput = &prepared
-		history := baseSession.Conversation.Messages
-		if command.ReplaceMessageID != "" {
-			for index := range history {
-				if history[index].ID == command.ReplaceMessageID {
-					history = history[:index]
-					break
-				}
-			}
+		history, historyErr := basesession.HistoryForPreparedConversationInput(
+			baseSession,
+			prepared,
+		)
+		if historyErr != nil {
+			return nil, historyErr
 		}
+		preparedInput = &prepared
+		effectiveConfiguration = prepared.Defaults
 		interaction = &workflowsessionRuntime.WorkflowInteraction{
 			Message:      &prepared.Current,
 			Conversation: &prepared.ResultBoundary,
 			History:      history,
 		}
+	} else if command.Configuration != nil {
+		preparedConfiguration, prepareErr := s.base.PrepareInvocationConfiguration(
+			ctx,
+			command.SessionID,
+			*command.Configuration,
+		)
+		if prepareErr != nil {
+			return nil, prepareErr
+		}
+		effectiveConfiguration = preparedConfiguration
+	}
+
+	bindings := selection.Bindings
+	_, hasSelectedAgent := bindings[s.config.DefaultAgentBinding]
+	needsMergedBindings := len(command.Bindings) != 0 ||
+		(!hasSelectedAgent && effectiveConfiguration.Agent != nil)
+	if needsMergedBindings {
+		bindings = make(
+			map[string]basesession.ArtifactSelection,
+			len(selection.Bindings)+len(command.Bindings)+1,
+		)
+		maps.Copy(bindings, selection.Bindings)
+		maps.Copy(bindings, command.Bindings)
+	}
+	if effectiveConfiguration.Agent != nil {
+		if _, exists := bindings[s.config.DefaultAgentBinding]; !exists {
+			bindings[s.config.DefaultAgentBinding] = *effectiveConfiguration.Agent
+		}
+	}
+
+	var turnLimits *basesession.TurnLimits
+	var executionLimits *workflowsessionRuntime.ExecutionBudget
+	if command.Limits != nil {
+		turnLimits = command.Limits.Turn
+		executionLimits = command.Limits.Execution
 	}
 
 	input := command.Input.Data
@@ -502,6 +545,7 @@ func (s *SessionService) Submit(
 			Bindings:           bindings,
 			Interaction:        interaction,
 			InvocationDefaults: &defaults,
+			TurnLimits:         turnLimits,
 		},
 	)
 	if err != nil {
@@ -540,6 +584,7 @@ func (s *SessionService) Submit(
 			Program:            program,
 			Origin:             *origin,
 			PreparedInput:      preparedInput,
+			ExecutionLimits:    executionLimits,
 			SubmissionIdentity: identity,
 		},
 	)
