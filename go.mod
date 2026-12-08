@@ -14,7 +14,7 @@ require (
 	github.com/flexigpt/llmtools-go v0.25.2
 	github.com/flexigpt/mapstore-go v0.4.6
 	github.com/glebarez/go-sqlite v1.23.0
-	github.com/modelcontextprotocol/go-sdk v1.9.0
+	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/wailsapp/wails/v3 v3.1.0
 	go.yaml.in/yaml/v4 v4.0.0
