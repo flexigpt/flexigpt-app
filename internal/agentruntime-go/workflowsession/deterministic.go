@@ -10,13 +10,13 @@ import (
 )
 
 const (
-	deterministicBindingVersion           = "session-v3-deterministic/v1"
-	deterministicReceiptSystem            = "session-v3-deterministic"
-	deterministicForkReceiptSystem        = "session-v3-fork"
-	deterministicJoinReceiptSystem        = "session-v3-join"
-	deterministicReconcileReceiptSystem   = "session-v3-reconciliation"
-	deterministicResolverReceiptSystem    = "session-v3-target-resolver"
-	deterministicCompensationIntentSystem = "session-v3-compensation-intent"
+	deterministicBindingVersion           = "workflowsession-deterministic/v1"
+	deterministicReceiptSystem            = "workflowsession-deterministic"
+	deterministicForkReceiptSystem        = "workflowsession-fork"
+	deterministicJoinReceiptSystem        = "workflowsession-join"
+	deterministicReconcileReceiptSystem   = "workflowsession-reconciliation"
+	deterministicResolverReceiptSystem    = "workflowsession-target-resolver"
+	deterministicCompensationIntentSystem = "workflowsession-compensation-intent"
 )
 
 type deterministicCompensationIntentOutput struct {

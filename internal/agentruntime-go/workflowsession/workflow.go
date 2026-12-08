@@ -4,7 +4,7 @@ import "errors"
 
 // ValidatePreparedWorkflowStart validates only the prepared runtime snapshot
 // envelope. Source grammar, static schemas, CEL scope, target relationships,
-// and interfaces were validated before this value reached Runtime v3.
+// and interfaces were validated before this value reached Runtime.
 func ValidatePreparedWorkflowStart(
 	program ProgramSnapshot,
 ) error {

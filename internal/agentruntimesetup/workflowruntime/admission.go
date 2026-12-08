@@ -1,5 +1,5 @@
 // Package workflowruntime compiles planning-owned Workflow Artifact closures
-// into runtime-neutral Session v3 WorkflowProgram snapshots. It does not
+// into runtime-neutral Session WorkflowProgram snapshots. It does not
 // execute Workflow behavior.
 package workflowruntime
 

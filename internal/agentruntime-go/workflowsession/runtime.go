@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	frameReceiptSystem   = "session-v3-frame"
+	frameReceiptSystem   = "workflowsession-frame"
 	errCommandIDRequired = "command id is required"
 )
 
@@ -943,7 +943,7 @@ func (r *Runtime) launchWork(
 	for _, itemID := range items {
 		id := itemID
 		r.launchAsync(
-			"session-v3 WorkItem dispatch",
+			"workflowsession WorkItem dispatch",
 			func() {
 				r.dispatchOne(r.lifecycleCtx, sessionID, executionID, id)
 			},
@@ -1902,7 +1902,7 @@ func (r *Runtime) dispatchBoundWork(
 	}
 	r.publishLocked(ctx, session, execution.ID, RuntimeEventWorkChanged)
 	r.launchAsync(
-		"session-v3 WorkItem execution",
+		"workflowsession WorkItem execution",
 		func() {
 			r.executeOne(
 				r.lifecycleCtx,
@@ -2685,7 +2685,7 @@ func (r *Runtime) scheduleWaitDeadlineLocked(
 	}
 	deadline := wakeAt.UTC()
 	r.launchAsync(
-		"session-v3 wait deadline",
+		"workflowsession wait deadline",
 		func() {
 			r.expireAt(waitCtx, sessionID, executionID, wait.ID, deadline)
 		},
@@ -3173,7 +3173,7 @@ func (r *Runtime) publishLocked(ctx context.Context, session *Session, execution
 		Kind:        kind,
 		At:          r.now(),
 	}
-	r.launchAsync("session-v3 event publication", func() {
+	r.launchAsync("workflowsession event publication", func() {
 		_ = r.deps.Events.PublishRuntimeEvent(r.lifecycleCtx, event)
 	}, nil)
 }

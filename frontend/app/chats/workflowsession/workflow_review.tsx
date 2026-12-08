@@ -2,8 +2,7 @@ import { useMemo, useState } from 'react';
 import { FiAlertTriangle, FiCheck, FiClock, FiMessageSquare } from 'react-icons/fi';
 
 import type { SessionOpaqueJSON, SessionWait, SessionWaitResolution } from '@/spec/session_base';
-import type { SessionV3WaitResolution } from '@/spec/sessionv3';
-import type { WorkflowWait } from '@/spec/workflowsession';
+import type { WorkflowSessionWaitResolution, WorkflowWait } from '@/spec/workflowsession';
 
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
@@ -46,7 +45,7 @@ interface WorkflowSessionReviewModalProps {
 	onClose: () => void;
 	onResolve: (
 		item: WorkflowSessionReviewItem,
-		resolution: SessionV3WaitResolution | SessionWaitResolution,
+		resolution: WorkflowSessionWaitResolution | SessionWaitResolution,
 		input?: SessionOpaqueJSON
 	) => Promise<void>;
 }
@@ -69,7 +68,7 @@ export function WorkflowSessionReviewModal({ isOpen, items, onClose, onResolve }
 			: (selected.workflowWait?.request.allowedResolutions ?? []);
 
 	const rawInput = drafts[selected.key] ?? '';
-	const submit = (resolution: SessionV3WaitResolution | SessionWaitResolution) => {
+	const submit = (resolution: WorkflowSessionWaitResolution | SessionWaitResolution) => {
 		let input: SessionOpaqueJSON;
 		if (rawInput.trim()) {
 			try {

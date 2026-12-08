@@ -14,7 +14,7 @@ import (
 const (
 	maximumTriggerOccurrences                               = 65_536
 	maximumTriggerCalendarSearch                            = 3_200_000
-	triggerTimerOperation                                   = "session-v3 trigger timer"
+	triggerTimerOperation                                   = "workflowsession trigger timer"
 	triggerEventSourceSchedule                              = "schedule"
 	triggerOccurrenceStateAccepted   TriggerOccurrenceState = "accepted"
 	triggerOccurrenceStateStarted    TriggerOccurrenceState = "started"

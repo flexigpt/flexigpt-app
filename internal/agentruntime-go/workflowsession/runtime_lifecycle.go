@@ -12,8 +12,8 @@ import (
 const (
 	maxExecutionSettlementPasses = 64
 	executionCancelledMessage    = "execution was cancelled"
-	frameBindingCleanupOp        = "session-v3 committed program frame binding cleanup"
-	executionBindingCleanupOp    = "session-v3 committed execution binding cleanup"
+	frameBindingCleanupOp        = "workflowsession committed program frame binding cleanup"
+	executionBindingCleanupOp    = "workflowsession committed execution binding cleanup"
 	workflowClosing              = "workflow session is closing"
 	lifecycleKeySeparator        = "\x00"
 )

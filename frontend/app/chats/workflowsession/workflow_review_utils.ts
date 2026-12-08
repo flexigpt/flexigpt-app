@@ -2,7 +2,7 @@ import type { SessionSnapshot } from '@/spec/session';
 import type { SessionWait } from '@/spec/session_base';
 import type { WorkflowSessionSnapshot, WorkflowWait } from '@/spec/workflowsession';
 import { SessionWaitKind, SessionWaitStatus } from '@/spec/session_base';
-import { SessionV3WaitKind, SessionV3WaitStatus } from '@/spec/sessionv3';
+import { WorkflowSessionWaitKind, WorkflowSessionWaitStatus } from '@/spec/workflowsession';
 
 import type { WorkflowSessionReviewItem } from '@/chats/workflowsession/workflow_review';
 
@@ -30,19 +30,19 @@ function titleForTurnWait(wait: SessionWait): string {
 
 function titleForWorkflowWait(wait: WorkflowWait): string {
 	switch (wait.request.kind) {
-		case SessionV3WaitKind.Human:
+		case WorkflowSessionWaitKind.Human:
 			return 'Workflow response';
-		case SessionV3WaitKind.Manual:
+		case WorkflowSessionWaitKind.Manual:
 			return 'Manual Workflow step';
-		case SessionV3WaitKind.Approval:
+		case WorkflowSessionWaitKind.Approval:
 			return 'Workflow approval';
-		case SessionV3WaitKind.Recovery:
+		case WorkflowSessionWaitKind.Recovery:
 			return 'Workflow recovery review';
-		case SessionV3WaitKind.Timer:
+		case WorkflowSessionWaitKind.Timer:
 			return 'Workflow timer';
-		case SessionV3WaitKind.Event:
+		case WorkflowSessionWaitKind.Event:
 			return 'Workflow event wait';
-		case SessionV3WaitKind.Channel:
+		case WorkflowSessionWaitKind.Channel:
 			return 'Workflow channel wait';
 		default:
 			return 'Workflow request';
@@ -76,7 +76,7 @@ export function collectWorkflowSessionReviewItems(
 
 	for (const execution of workflow?.workflow.executions ?? []) {
 		for (const wait of execution.waits ?? []) {
-			if (wait.status !== SessionV3WaitStatus.Pending && wait.status !== SessionV3WaitStatus.Resolving) {
+			if (wait.status !== WorkflowSessionWaitStatus.Pending && wait.status !== WorkflowSessionWaitStatus.Resolving) {
 				continue;
 			}
 			output.push({

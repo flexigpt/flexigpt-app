@@ -1,5 +1,5 @@
 import type { WorkflowExecution, WorkflowSessionSnapshot, WorkflowWorkItem } from '@/spec/workflowsession';
-import { SessionV3WorkItemState, SessionV3WorkItemType } from '@/spec/sessionv3';
+import { WorkflowSessionWorkItemState, WorkflowSessionWorkItemType } from '@/spec/workflowsession';
 
 const TERMINAL_EXECUTION_STATES = new Set(['completed', 'failed', 'cancelled']);
 
@@ -17,13 +17,13 @@ export interface WorkflowManualWorkItem {
 
 function workItemLabel(item: WorkflowWorkItem): string {
 	switch (item.type) {
-		case SessionV3WorkItemType.Tool:
+		case WorkflowSessionWorkItemType.Tool:
 			return 'Workflow Tool';
-		case SessionV3WorkItemType.BaseTurn:
+		case WorkflowSessionWorkItemType.BaseTurn:
 			return 'Workflow response';
-		case SessionV3WorkItemType.Transform:
+		case WorkflowSessionWorkItemType.Transform:
 			return 'Workflow transformation';
-		case SessionV3WorkItemType.Condition:
+		case WorkflowSessionWorkItemType.Condition:
 			return 'Workflow decision';
 		default:
 			return 'Workflow step';
@@ -40,11 +40,11 @@ export function manualWorkflowWorkItems(execution: WorkflowExecution | undefined
 			return [];
 		}
 
-		const canExecute = item.state === SessionV3WorkItemState.Ready;
+		const canExecute = item.state === WorkflowSessionWorkItemState.Ready;
 		const canRetry =
-			item.state === SessionV3WorkItemState.Failed ||
-			item.state === SessionV3WorkItemState.Blocked ||
-			item.state === SessionV3WorkItemState.Uncertain;
+			item.state === WorkflowSessionWorkItemState.Failed ||
+			item.state === WorkflowSessionWorkItemState.Blocked ||
+			item.state === WorkflowSessionWorkItemState.Uncertain;
 
 		if (!canExecute && !canRetry) {
 			return [];

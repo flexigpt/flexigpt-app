@@ -1,4 +1,4 @@
-package sessionstorev3
+package sessionstore
 
 import (
 	"context"
@@ -33,8 +33,8 @@ const (
 	defaultPageSize          = 24
 	maxPageSize              = 256
 	maximumDocumentBytes     = 64 << 20
-	sessionFTSDatabaseFile   = "sessions-v3.fts.sqlite"
-	sessionFTSTable          = "sessions_v3"
+	sessionFTSDatabaseFile   = "sessions-v4.fts.sqlite"
+	sessionFTSTable          = "sessions_v4"
 	sessionFTSFieldTitle     = "title"
 	sessionFTSFieldUser      = "user"
 	sessionFTSFieldAssistant = "assistant"
@@ -595,7 +595,7 @@ func (s *Store) rebuildDerivedLocked(ctx context.Context) error {
 // requestDerivedRepair avoids taking Store.mu from the mapstore listener,
 // which can run during a document write that already owns that lock.
 func (s *Store) requestDerivedRepair() {
-	backgroundutil.Launch(&s.maintenanceWG, "SessionStoreV3 derived repair request", func() {
+	backgroundutil.Launch(&s.maintenanceWG, "SessionStore derived repair request", func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if s.closed {

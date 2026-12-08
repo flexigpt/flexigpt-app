@@ -170,9 +170,6 @@ func MergeModelDefaultsOverride(
 	return output
 }
 
-// EffectiveModelDefaultsOverride retains the legacy V3 temperature field as
-// an input compatibility layer while all new request-default fields use the
-// typed override surface.
 func EffectiveModelDefaultsOverride(
 	value ModelDefaultsOverride,
 	legacyTemperature *float64,

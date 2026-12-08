@@ -21,7 +21,7 @@ import (
 	toolAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/tool"
 	workflowAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow"
 	workspaceAPI "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workspace"
-	"github.com/flexigpt/flexigpt-app/internal/sessionstorev3"
+	"github.com/flexigpt/flexigpt-app/internal/sessionstore"
 )
 
 func NewWorkflowBuiltInInstaller(
@@ -105,7 +105,7 @@ func newWorkflowSessionAdmission(
 func InitComposedWorkflowSessionRuntime(
 	ctx context.Context,
 	wrapper *WorkflowSessionWrapper,
-	store *sessionstorev3.Store,
+	store *sessionstore.Store,
 	params WorkflowSessionParams,
 ) error {
 	if wrapper == nil ||

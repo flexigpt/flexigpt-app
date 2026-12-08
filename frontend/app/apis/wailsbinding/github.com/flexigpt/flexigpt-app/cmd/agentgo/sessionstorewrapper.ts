@@ -13,9 +13,9 @@ import * as basesession$0 from "../../internal/agentruntime-go/basesession/model
 import * as workflowsession$0 from "../../internal/agentruntime-go/workflowsession/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as sessionstorev3$0 from "../../internal/sessionstorev3/models.js";
+import * as sessionstore$0 from "../../internal/sessionstore/models.js";
 
-export function ExportSemanticSession(sessionID: basesession$0.SessionID): $CancellablePromise<sessionstorev3$0.SemanticSessionExport> {
+export function ExportSemanticSession(sessionID: basesession$0.SessionID): $CancellablePromise<sessionstore$0.SemanticSessionExport> {
     return $Call.ByName("main.SessionStoreWrapper.ExportSemanticSession", sessionID);
 }
 
@@ -23,19 +23,19 @@ export function ExportSession(sessionID: basesession$0.SessionID): $CancellableP
     return $Call.ByName("main.SessionStoreWrapper.ExportSession", sessionID);
 }
 
-export function ListSessions(request: sessionstorev3$0.BaseListSessionsRequest): $CancellablePromise<sessionstorev3$0.BaseSessionPage> {
+export function ListSessions(request: sessionstore$0.BaseListSessionsRequest): $CancellablePromise<sessionstore$0.BaseSessionPage> {
     return $Call.ByName("main.SessionStoreWrapper.ListSessions", request);
 }
 
-export function ListTurns(request: sessionstorev3$0.BaseListTurnsRequest): $CancellablePromise<basesession$0.TurnListItem[] | null> {
+export function ListTurns(request: sessionstore$0.BaseListTurnsRequest): $CancellablePromise<basesession$0.TurnListItem[] | null> {
     return $Call.ByName("main.SessionStoreWrapper.ListTurns", request);
 }
 
-export function ListWorkflowExecutions(request: sessionstorev3$0.ListExecutionsRequest): $CancellablePromise<sessionstorev3$0.ExecutionListItem[] | null> {
+export function ListWorkflowExecutions(request: sessionstore$0.ListExecutionsRequest): $CancellablePromise<sessionstore$0.ExecutionListItem[] | null> {
     return $Call.ByName("main.SessionStoreWrapper.ListWorkflowExecutions", request);
 }
 
-export function ListWorkflowSessions(request: sessionstorev3$0.ListSessionsRequest): $CancellablePromise<sessionstorev3$0.SessionPage> {
+export function ListWorkflowSessions(request: sessionstore$0.ListSessionsRequest): $CancellablePromise<sessionstore$0.SessionPage> {
     return $Call.ByName("main.SessionStoreWrapper.ListWorkflowSessions", request);
 }
 
@@ -67,10 +67,10 @@ export function ReadWorkflowSession(sessionID: basesession$0.SessionID): $Cancel
     return $Call.ByName("main.SessionStoreWrapper.ReadWorkflowSession", sessionID);
 }
 
-export function SearchSessions(request: sessionstorev3$0.BaseSearchSessionsRequest): $CancellablePromise<sessionstorev3$0.BaseSessionPage> {
+export function SearchSessions(request: sessionstore$0.BaseSearchSessionsRequest): $CancellablePromise<sessionstore$0.BaseSessionPage> {
     return $Call.ByName("main.SessionStoreWrapper.SearchSessions", request);
 }
 
-export function SearchWorkflowSessions(request: sessionstorev3$0.SearchSessionsRequest): $CancellablePromise<sessionstorev3$0.SessionPage> {
+export function SearchWorkflowSessions(request: sessionstore$0.SearchSessionsRequest): $CancellablePromise<sessionstore$0.SessionPage> {
     return $Call.ByName("main.SessionStoreWrapper.SearchWorkflowSessions", request);
 }

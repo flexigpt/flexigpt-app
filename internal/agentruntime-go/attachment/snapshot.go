@@ -55,7 +55,7 @@ func validateAttachmentStoragePart(name, value string) error {
 	return nil
 }
 
-// AttachmentHandle is the only attachment value stored by Session V3.
+// AttachmentHandle is the only attachment value stored.
 //
 // It intentionally contains no file content, URL-fetched bytes, local path,
 // or native resource. Label and mode are message-specific presentation and

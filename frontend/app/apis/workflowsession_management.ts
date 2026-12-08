@@ -32,7 +32,6 @@ import type {
 	SessionStoreSearchSessionsRequest,
 	SessionStoreSessionPage,
 } from '@/spec/sessionstore';
-import type { SessionV3SubmitCommand } from '@/spec/sessionv3';
 import type {
 	WorkflowAcceptTriggerEventCommand,
 	WorkflowCancelExecutionCommand,
@@ -58,6 +57,7 @@ import type {
 	WorkflowSessionSnapshot,
 	WorkflowSessionSnapshotObservation,
 	WorkflowSessionSnapshotObserver,
+	WorkflowSessionSubmitCommand,
 	WorkflowSessionTurnObserver,
 	WorkflowSessionTurnSnapshot,
 	WorkflowSetTriggerRegistrationStateCommand,
@@ -70,10 +70,10 @@ import type {
 	WorkflowSessionPreparationRequest,
 	WorkflowSessionPreparationSummary,
 } from '@/spec/workflowsession_catalog';
-import { SessionV3RuntimeEventKind } from '@/spec/sessionv3';
 import {
 	WorkflowExecutionObservationKind as WorkflowExecutionObservationKindValue,
 	WorkflowSessionEventOwner,
+	WorkflowSessionRuntimeEventKind,
 	WorkflowSessionSnapshotObservationKind,
 	WorkflowSessionTurnObservationKind,
 } from '@/spec/workflowsession';
@@ -101,7 +101,7 @@ interface WorkflowSessionObserverState {
  *
  * This is the frontend boundary for durable Session work. It delegates all
  * Base-owned controls to the unified backend service and keeps graph controls
- * explicit. The old V3 transport name remains below this class only.
+ * explicit.
  */
 export class WorkflowSessionManagementAPI {
 	private readonly sessionObservers = new Map<WorkflowSessionID, WorkflowSessionObserverState>();
@@ -304,7 +304,7 @@ export class WorkflowSessionManagementAPI {
 		return this.api.prepareWorkflowSubmission(request);
 	}
 
-	submit(command: SessionV3SubmitCommand): Promise<WorkflowSessionCommandReceipt> {
+	submit(command: WorkflowSessionSubmitCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.submit(command);
 	}
 
@@ -548,7 +548,7 @@ export class WorkflowSessionManagementAPI {
 			return;
 		}
 
-		if (event.kind === SessionV3RuntimeEventKind.SessionDeleted) {
+		if (event.kind === WorkflowSessionRuntimeEventKind.SessionDeleted) {
 			this.emit(state, {
 				kind: WorkflowSessionSnapshotObservationKind.Deleted,
 				event,
@@ -582,8 +582,8 @@ export class WorkflowSessionManagementAPI {
 				return true;
 
 			default: {
-				const unreachableOwner: never = event.owner;
-				throw new Error(`Unsupported WorkflowSession event owner: ${String(unreachableOwner)}`);
+				const unreachableOwner = event.owner;
+				throw new Error(`Unsupported WorkflowSession event owner: ${unreachableOwner}`);
 			}
 		}
 	}

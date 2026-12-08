@@ -16,7 +16,7 @@ import (
 const (
 	maximumCoordinationRecords = 65_536
 	maximumCoordinationBytes   = 32 << 20
-	sessionV3Completion        = "session-v3-completion"
+	workflowSessionCompletion  = "workflowsession-completion"
 )
 
 type eventWaitOutput struct {
@@ -274,7 +274,7 @@ func (r *Runtime) dispatchEmit(
 
 	bound := BoundWork{
 		SemanticBinding: SemanticBinding{
-			Version:           "session-v3-coordination/v1",
+			Version:           "workflowsession-coordination/v1",
 			TargetFingerprint: "emit:" + string(item.ID),
 			BoundAt:           r.now(),
 		},
@@ -316,7 +316,7 @@ func (r *Runtime) dispatchEmit(
 					Value: value,
 					Emit:  &receipt,
 					Receipt: &ExternalReceipt{
-						System:      "session-v3-coordination",
+						System:      "workflowsession-coordination",
 						Reference:   receipt.ID,
 						ConfirmedAt: receipt.AcceptedAt,
 					},
@@ -688,7 +688,7 @@ func (r *Runtime) wakeEventWaitsLocked(
 			wait,
 			response,
 			&ExternalReceipt{
-				System:      "session-v3-event",
+				System:      "workflowsession-event",
 				Reference:   signal.ID,
 				ConfirmedAt: r.now(),
 			},
@@ -806,7 +806,7 @@ func (r *Runtime) wakeChannelWaitsLocked(
 			wait,
 			response,
 			&ExternalReceipt{
-				System:      "session-v3-channel",
+				System:      "workflowsession-channel",
 				Reference:   message.ID,
 				ConfirmedAt: r.now(),
 			},
@@ -911,7 +911,7 @@ func (r *Runtime) wakeCompletionWorkWaitsLocked(
 			wait,
 			value,
 			&ExternalReceipt{
-				System:      sessionV3Completion,
+				System:      workflowSessionCompletion,
 				Reference:   string(completed.ID),
 				ConfirmedAt: r.now(),
 			},
@@ -962,7 +962,7 @@ func (r *Runtime) wakeCompletionFrameWaitsLocked(
 				receipt = cloneReconciliationReceipt(frame.Receipt)
 				if receipt == nil {
 					receipt = &ExternalReceipt{
-						System:      sessionV3Completion,
+						System:      workflowSessionCompletion,
 						Reference:   string(frame.ID),
 						ConfirmedAt: r.now(),
 					}
@@ -1012,7 +1012,7 @@ func (r *Runtime) wakeCompletionFrameWaitsLocked(
 			wait,
 			value,
 			&ExternalReceipt{
-				System:      sessionV3Completion,
+				System:      workflowSessionCompletion,
 				Reference:   string(frame.ID),
 				ConfirmedAt: r.now(),
 			},

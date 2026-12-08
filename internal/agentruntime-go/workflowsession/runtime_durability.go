@@ -312,7 +312,7 @@ func (r *Runtime) settleTimerLocked(
 		Output: &WorkItemOutput{
 			Value: wait.Response.Clone(),
 			Receipt: &ExternalReceipt{
-				System:      "session-v3-timer",
+				System:      "workflowsession-timer",
 				Reference:   string(wait.ID),
 				ConfirmedAt: now,
 			},

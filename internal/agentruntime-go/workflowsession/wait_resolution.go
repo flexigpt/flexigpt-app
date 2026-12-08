@@ -107,7 +107,7 @@ func (r *Runtime) launchAcceptedWaitResolution(
 	executionID ExecutionID,
 	waitID basesession.WaitID,
 ) {
-	r.launchAsync("session-v3 wait resolution", func() {
+	r.launchAsync("workflowsession wait resolution", func() {
 		r.resolveAcceptedWaitResolution(ctx, sessionID, executionID, waitID)
 	}, nil)
 }

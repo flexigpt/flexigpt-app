@@ -84,7 +84,7 @@ function nativeFileDropFromWails(args: readonly unknown[]): {
 
 	// Wails v2 delivered x, y, paths as positional arguments. Retaining this
 	// branch makes the bridge tolerant while moving the subscription itself to
-	// the v3 event API.
+	// the event API.
 	if (typeof first === 'number' && typeof second === 'number') {
 		return {
 			x: requireWailsFiniteNumber(first, `${FILE_DROP_EVENT}.x`),

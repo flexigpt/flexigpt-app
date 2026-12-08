@@ -9,9 +9,7 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
-// SchemaVersion existing inline-attachment V3 documents are deliberately incompatible.
-// Session V3 attachment snapshots live in sessionstorev3/attachments.
-const SchemaVersion = "session-runtime/v3-attachments"
+const SchemaVersion = "session-runtime/attachments"
 
 type (
 	ExecutionID         string

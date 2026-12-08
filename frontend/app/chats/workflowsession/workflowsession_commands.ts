@@ -5,7 +5,7 @@ import type {
 	WorkflowSessionCommandReceipt,
 	WorkflowSessionSnapshot,
 } from '@/spec/workflowsession';
-import { SessionV3ExecutionState } from '@/spec/sessionv3';
+import { WorkflowSessionExecutionState } from '@/spec/workflowsession';
 
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
@@ -62,9 +62,9 @@ export function workflowExecutionIsActive(execution: Pick<WorkflowExecution, 'st
 	}
 
 	return (
-		execution.state !== SessionV3ExecutionState.Completed &&
-		execution.state !== SessionV3ExecutionState.Failed &&
-		execution.state !== SessionV3ExecutionState.Cancelled
+		execution.state !== WorkflowSessionExecutionState.Completed &&
+		execution.state !== WorkflowSessionExecutionState.Failed &&
+		execution.state !== WorkflowSessionExecutionState.Cancelled
 	);
 }
 

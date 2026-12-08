@@ -9,7 +9,7 @@ import (
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 )
 
-const SchemaVersion = "session-runtime/v3-workflowsession"
+const SchemaVersion = "session-runtime/workflowsession"
 
 type (
 	SessionID        string

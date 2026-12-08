@@ -274,7 +274,7 @@ func (r *Runtime) armRetryLocked(
 	retryAt := item.RetryState.NextAttemptAt.UTC()
 
 	r.launchAsync(
-		"session-v3 retry timer",
+		"workflowsession retry timer",
 		func() {
 			r.waitForRetry(
 				retryCtx,

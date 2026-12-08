@@ -496,7 +496,7 @@ func (r *Runtime) wakeCompletionExecutionWaitsLocked(
 				wait,
 				value,
 				&ExternalReceipt{
-					System:      sessionV3Completion,
+					System:      workflowSessionCompletion,
 					Reference:   string(completed.ID),
 					ConfirmedAt: r.now(),
 				},

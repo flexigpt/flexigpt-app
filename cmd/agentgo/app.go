@@ -18,7 +18,7 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/artifactsetup/topology"
 	"github.com/flexigpt/flexigpt-app/internal/artifactsetup/workspace"
 	"github.com/flexigpt/flexigpt-app/internal/artifactsetup/workspacepreferences"
-	"github.com/flexigpt/flexigpt-app/internal/sessionstorev3"
+	"github.com/flexigpt/flexigpt-app/internal/sessionstore"
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/adrg/xdg"
@@ -243,7 +243,7 @@ func ensureAppPrivateDirectory(location string) error {
 }
 
 func (a *App) initManagers() {
-	sessionStore, err := sessionstorev3.New(a.sessionsDirPath)
+	sessionStore, err := sessionstore.New(a.sessionsDirPath)
 	if err != nil {
 		slog.Error(
 			"couldn't initialize canonical session store",

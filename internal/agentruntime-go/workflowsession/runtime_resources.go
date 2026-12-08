@@ -479,7 +479,7 @@ func (r *Runtime) armResourceWaitLocked(
 	wakeAt := item.ResourceWait.WakeAt.UTC()
 	generation := item.ResourceWait.Generation
 	r.launchAsync(
-		"session-v3 resource wait timer",
+		"workflowsession resource wait timer",
 		func() {
 			r.waitForResource(
 				waitCtx,

@@ -1,4 +1,4 @@
-package sessionstorev3
+package sessionstore
 
 import (
 	"context"
