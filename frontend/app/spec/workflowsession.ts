@@ -362,7 +362,7 @@ export interface WorkflowSessionSanitizedError {
 	causes?: WorkflowSessionSanitizedError[];
 }
 
-export interface WorkflowSessionCommandRejection {
+interface WorkflowSessionCommandRejection {
 	code: string;
 	message: string;
 	owner?: 'base' | 'workflow' | 'turn' | 'execution' | 'binding' | 'conversation';
@@ -624,7 +624,7 @@ export interface WorkflowSessionAttempt {
 	[key: string]: unknown;
 }
 
-export interface WorkflowSessionWorkItem {
+interface WorkflowSessionWorkItem {
 	id: WorkflowSessionWorkItemID;
 	frameID: WorkflowSessionProgramFrameID;
 	type: WorkflowSessionWorkItemType | WorkflowWorkItemType;
@@ -760,7 +760,7 @@ export interface WorkflowSessionTriggerRegistration {
 	updatedAt: string;
 }
 
-export interface WorkflowSessionWorkflowSelection {
+interface WorkflowSessionWorkflowSelection {
 	workflow: WorkflowSessionArtifactSelection;
 	bindings?: Record<string, WorkflowSessionArtifactSelection>;
 	generation: SessionRevision;
@@ -832,7 +832,7 @@ export interface WorkflowSessionUnifiedSessionSnapshot {
 	workflowEventSequence: number;
 }
 
-export interface WorkflowSessionTurnWorkflowProvenance {
+interface WorkflowSessionTurnWorkflowProvenance {
 	executionID: WorkflowExecutionID;
 	workItemID: WorkflowSessionWorkItemID;
 	frameID: WorkflowSessionProgramFrameID;
@@ -1086,7 +1086,7 @@ export interface WorkflowSessionCommandMeta {
 	expectedBindingGeneration?: SessionRevision;
 }
 
-export interface WorkflowExecutionCommandMeta {
+interface WorkflowExecutionCommandMeta {
 	id: string;
 	expectedSessionRevision?: SessionRevision;
 	expectedExecutionRevision?: SessionRevision;
@@ -1123,6 +1123,14 @@ export interface WorkflowSessionTurnSnapshot {
 	workflowRevision?: SessionRevision;
 	turn: SessionTurn;
 	provenance?: WorkflowSessionTurnWorkflowProvenance[];
+}
+
+interface WorkflowExecutionOutcome {
+	kind: WorkflowSessionExecutionOutcomeKind | WorkflowExecutionOutcomeKind;
+	code?: string;
+	message?: string;
+	error?: WorkflowSessionSanitizedError;
+	completedAt: string;
 }
 
 export interface WorkflowExecution {
@@ -1173,14 +1181,6 @@ export interface WorkflowActivity {
 	[key: string]: unknown;
 }
 
-export interface WorkflowExecutionOutcome {
-	kind: WorkflowSessionExecutionOutcomeKind | WorkflowExecutionOutcomeKind;
-	code?: string;
-	message?: string;
-	error?: WorkflowSessionSanitizedError;
-	completedAt: string;
-}
-
 export interface WorkflowWorkItem {
 	id: WorkflowSessionWorkItemID;
 	frameID: WorkflowSessionProgramFrameID;
@@ -1227,21 +1227,6 @@ export interface WorkflowWait {
 	[key: string]: unknown;
 }
 
-export interface WorkflowSessionListItem {
-	id: WorkflowExecutionID;
-	revision: SessionRevision;
-	state: WorkflowSessionExecutionState;
-	createdAt: string;
-	updatedAt: string;
-	outcome?: WorkflowExecutionOutcome;
-	waitCount: number;
-}
-
-export interface WorkflowSessionPage {
-	items: WorkflowSessionSessionListItem[];
-	nextPageToken?: string;
-}
-
 export interface WorkflowAcceptTriggerEventCommand {
 	meta: WorkflowExecutionCommandMeta;
 	sessionID: SessionID;
@@ -1266,13 +1251,6 @@ export interface WorkflowCreateSessionCommand {
 	title?: string;
 	defaults?: SessionConfiguration;
 	workflow?: WorkflowSessionSelectionRequest;
-}
-
-export interface WorkflowDirectToolResponse {
-	invocationID: string;
-	state: 'waiting' | 'completed';
-	result?: Record<string, unknown>;
-	wait?: Record<string, unknown>;
 }
 
 export interface WorkflowExecuteDirectToolCommand {
@@ -1395,47 +1373,3 @@ export interface WorkflowExecutionObservation {
 	event?: WorkflowSessionRuntimeEvent;
 	error?: unknown;
 }
-
-/**
- * Public workflow discovery and entry-description contract.
- *
- * The interface defines the frontend requirement. The attached generated
- * transport does not yet expose these methods, so the current composer uses
- * the effective Base Workflow fallback without fabricating a workflow ID.
- */
-export interface WorkflowSessionWorkflowOption {
-	/**
-	 * Omitted selection represents the configured default, which resolves to
-	 * Base Workflow when the application has no other default.
-	 */
-	selection?: WorkflowSessionSelectionRequest;
-	displayName: string;
-	description?: string;
-	available: boolean;
-	availabilityReason?: string;
-	isDefault?: boolean;
-}
-
-export interface WorkflowSessionSubmissionDraft {
-	/**
-	 * This is a local preparation draft. It does not establish a Session,
-	 * Execution, or persisted Workflow selection until a durable command.
-	 */
-	message?: SessionUserInput;
-	data?: WorkflowSessionCanonicalValue;
-	configuration?: SessionConfiguration;
-	workflowSelection?: WorkflowSessionSelectionRequest;
-	bindings?: Record<string, WorkflowSessionArtifactSelection>;
-	limits?: WorkflowSessionSubmitLimits;
-}
-
-export interface WorkflowSessionPublicationDraft {
-	messages: SessionConversationMessage[];
-	sourceDescription?: string;
-}
-
-export type WorkflowSessionSnapshotObserver = (observation: WorkflowSessionSnapshotObservation) => void;
-
-export type WorkflowExecutionObserver = (observation: WorkflowExecutionObservation) => void;
-
-export type WorkflowSessionTurnObserver = (observation: WorkflowSessionTurnObservation) => void;

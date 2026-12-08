@@ -42,7 +42,6 @@ import type {
 	WorkflowExecution,
 	WorkflowExecutionID,
 	WorkflowExecutionObservation,
-	WorkflowExecutionObserver,
 	WorkflowPauseExecutionCommand,
 	WorkflowPublishConversationCommand,
 	WorkflowResolveDirectToolWaitCommand,
@@ -56,9 +55,8 @@ import type {
 	WorkflowSessionSemanticExport,
 	WorkflowSessionSnapshot,
 	WorkflowSessionSnapshotObservation,
-	WorkflowSessionSnapshotObserver,
 	WorkflowSessionSubmitCommand,
-	WorkflowSessionTurnObserver,
+	WorkflowSessionTurnObservation,
 	WorkflowSessionTurnSnapshot,
 	WorkflowSetTriggerRegistrationStateCommand,
 	WorkflowSignalExecutionCommand,
@@ -79,6 +77,12 @@ import {
 } from '@/spec/workflowsession';
 
 import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
+
+type WorkflowSessionSnapshotObserver = (observation: WorkflowSessionSnapshotObservation) => void;
+
+type WorkflowExecutionObserver = (observation: WorkflowExecutionObservation) => void;
+
+type WorkflowSessionTurnObserver = (observation: WorkflowSessionTurnObservation) => void;
 
 interface WorkflowSessionObserverState {
 	sessionID: SessionID;

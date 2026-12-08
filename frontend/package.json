@@ -161,8 +161,7 @@
 		],
 		"ignore": [
 			"app/apis/wailsbinding/**",
-			"app/spec/model.ts",
-			"app/spec/workflowsession.ts"
+			"app/spec/model.ts"
 		],
 		"ignoreBinaries": [],
 		"ignoreDependencies": [
