@@ -3,16 +3,10 @@ package main
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"sync"
 
-	"github.com/wailsapp/wails/v3/pkg/application"
-
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
-	"github.com/flexigpt/flexigpt-app/internal/backgroundutil"
 )
-
-const sessionRuntimeEventName = "session-runtime:event"
 
 type SessionRuntimeWrapper struct {
 	mu sync.RWMutex
@@ -305,75 +299,6 @@ func withSessionRuntime[T any](
 		}
 		return callback(runtimeValue)
 	})
-}
-
-// setApplication binds the core subscription to the Wails v3 transport.
-// The context controls forwarding lifetime. Snapshots remain authoritative:
-// the event is only a notification to refresh attached BaseSession views.
-func (w *SessionRuntimeWrapper) setApplication(ctx context.Context, desktop *application.App) {
-	if w == nil || ctx == nil || desktop == nil {
-		return
-	}
-
-	w.mu.Lock()
-	previousUnsubscribe := w.eventUnsubscribe
-	previousDone := w.eventDone
-	w.eventUnsubscribe = nil
-	w.eventDone = nil
-	runtimeValue := w.runtime
-	w.mu.Unlock()
-
-	if previousUnsubscribe != nil {
-		previousUnsubscribe()
-	}
-	if previousDone != nil {
-		<-previousDone
-	}
-	if runtimeValue == nil {
-		return
-	}
-
-	events, unsubscribe := runtimeValue.Subscribe(256)
-	done := make(chan struct{})
-
-	w.mu.Lock()
-	if w.runtime != runtimeValue {
-		w.mu.Unlock()
-		unsubscribe()
-		return
-	}
-	w.eventUnsubscribe = unsubscribe
-	w.eventDone = done
-	w.mu.Unlock()
-
-	backgroundutil.Launch(
-		nil,
-		"Wails Session event forwarding",
-		func() {
-			defer close(done)
-			defer unsubscribe()
-
-			for {
-				select {
-				case <-ctx.Done():
-					return
-				case event, open := <-events:
-					if !open {
-						return
-					}
-					desktop.Event.Emit(sessionRuntimeEventName, event)
-				}
-			}
-		},
-		func(failure backgroundutil.PanicFailureError) {
-			slog.Error(
-				"session Wails event bridge panicked",
-				"operation", failure.Operation,
-				"error", failure.Error(),
-				"stack", string(failure.Stack),
-			)
-		},
-	)
 }
 
 func (w *SessionRuntimeWrapper) baseSessionRuntime() *basesession.Runtime {

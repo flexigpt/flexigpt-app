@@ -33,7 +33,6 @@ import type {
 	SessionStoreSessionPage,
 } from '@/spec/sessionstore';
 import type { SessionV3SubmitCommand } from '@/spec/sessionv3';
-import type { WorkflowTriggerRegistrationCommand } from '@/spec/workflow';
 import type {
 	WorkflowAcceptTriggerEventCommand,
 	WorkflowCancelExecutionCommand,
@@ -64,6 +63,13 @@ import type {
 	WorkflowSetTriggerRegistrationStateCommand,
 	WorkflowSignalExecutionCommand,
 } from '@/spec/workflowsession';
+import type {
+	WorkflowSessionCatalogOption,
+	WorkflowSessionEntryDescription,
+	WorkflowSessionEntryDescriptionRequest,
+	WorkflowSessionPreparationRequest,
+	WorkflowSessionPreparationSummary,
+} from '@/spec/workflowsession_catalog';
 import { SessionV3RuntimeEventKind } from '@/spec/sessionv3';
 import {
 	WorkflowExecutionObservationKind as WorkflowExecutionObservationKindValue,
@@ -284,6 +290,20 @@ export class WorkflowSessionManagementAPI {
 		return this.api.createSession(command);
 	}
 
+	listWorkflowOptions(): Promise<WorkflowSessionCatalogOption[]> {
+		return this.api.listWorkflowOptions();
+	}
+
+	getWorkflowEntryDescription(
+		request: WorkflowSessionEntryDescriptionRequest = {}
+	): Promise<WorkflowSessionEntryDescription> {
+		return this.api.getWorkflowEntryDescription(request);
+	}
+
+	prepareWorkflowSubmission(request: WorkflowSessionPreparationRequest): Promise<WorkflowSessionPreparationSummary> {
+		return this.api.prepareWorkflowSubmission(request);
+	}
+
 	submit(command: SessionV3SubmitCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.submit(command);
 	}
@@ -388,10 +408,6 @@ export class WorkflowSessionManagementAPI {
 
 	acceptTriggerEvent(command: WorkflowAcceptTriggerEventCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.acceptTriggerEvent(command);
-	}
-
-	registerWorkflowTriggers(command: WorkflowTriggerRegistrationCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.registerWorkflowTriggers(command);
 	}
 
 	publishConversation(command: WorkflowPublishConversationCommand): Promise<WorkflowSessionCommandReceipt> {

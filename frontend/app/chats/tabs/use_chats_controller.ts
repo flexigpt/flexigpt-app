@@ -23,12 +23,6 @@ import type { ConversationSearchHandle } from '@/chats/search/conversation_searc
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import type { InitialChatsModel } from '@/chats/tabs/tabs_persistence';
 import {
-	requireAcceptedSessionCommand,
-	selectedSessionTurn,
-	sessionCommandMeta,
-} from '@/chats/session/session_commands';
-import { projectSessionSnapshotToConversation, sessionTurnIsActive } from '@/chats/session/session_projection';
-import {
 	createEmptyTab,
 	isScratchTab,
 	MAX_TABS,
@@ -37,6 +31,12 @@ import {
 	toTimestampMap,
 } from '@/chats/tabs/tabs_model';
 import { buildInitialChatsModel, writePersistedChatsPageState } from '@/chats/tabs/tabs_persistence';
+import {
+	requireAcceptedSessionCommand,
+	selectedSessionTurn,
+	sessionCommandMeta,
+} from '@/chats/workflowsession/base_commands';
+import { projectSessionSnapshotToConversation, sessionTurnIsActive } from '@/chats/workflowsession/base_projection';
 import {
 	requireAcceptedWorkflowSessionCommand,
 	workflowSessionBaseCommandMeta,
@@ -252,7 +252,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		[markInputMounted, tabStore]
 	);
 
-	const openConversationIds = useMemo(() => tabs.map(tab => tab.conversation.id).filter(Boolean), [tabs]);
+	const openConversationIds = useMemo(() => tabs.flatMap(tab => (tab.sessionID ? [tab.sessionID] : [])), [tabs]);
 
 	const scrollTopSnapshotRef = useRef(initialModel.scrollTopByTab ?? {});
 	const persistNowRef = useRef<() => void>(() => {});
@@ -1075,7 +1075,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 
 	const handleSelectSession = useCallback(
 		async (item: SessionStoreSessionListItem) => {
-			const alreadyOpen = tabsRef.current.find(tab => tab.conversation.id === item.id);
+			const alreadyOpen = tabsRef.current.find(tab => tab.sessionID === item.id);
 			if (alreadyOpen) {
 				selectTab(alreadyOpen.tabId);
 				void ensureTabLoaded(alreadyOpen.tabId);

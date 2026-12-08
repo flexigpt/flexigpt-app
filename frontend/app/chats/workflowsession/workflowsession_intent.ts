@@ -3,11 +3,14 @@ import type { SessionConfiguration } from '@/spec/session';
 import type { SessionV3SubmitInput } from '@/spec/sessionv3';
 
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
-import { buildSessionSubmissionIntent } from '@/chats/session/session_intent';
+import { buildSessionSubmissionIntent } from '@/chats/workflowsession/base_intent';
 
 export interface WorkflowSessionSubmissionIntent {
 	configuration: SessionConfiguration;
 	input: SessionV3SubmitInput;
+	workflowSelection?: EditorSubmitPayload['workflowSelection'];
+	bindings?: EditorSubmitPayload['workflowBindings'];
+	limits?: EditorSubmitPayload['workflowLimits'];
 }
 
 /**
@@ -20,11 +23,21 @@ export async function buildWorkflowSessionSubmissionIntent(
 	model: UIModelOption
 ): Promise<WorkflowSessionSubmissionIntent> {
 	const base = await buildSessionSubmissionIntent(payload, model);
+	const message = base.input;
+	const hasSharedMessage =
+		Boolean(message.text?.trim()) ||
+		(message.attachments?.length ?? 0) > 0 ||
+		(message.attachmentReferences?.length ?? 0) > 0 ||
+		(message.appContext?.length ?? 0) > 0;
 
 	return {
 		configuration: base.defaults,
 		input: {
-			message: base.input,
+			...(hasSharedMessage ? { message } : {}),
+			...(payload.workflowData === undefined ? {} : { data: payload.workflowData }),
 		},
+		...(payload.workflowSelection ? { workflowSelection: payload.workflowSelection } : {}),
+		...(payload.workflowBindings ? { bindings: payload.workflowBindings } : {}),
+		...(payload.workflowLimits ? { limits: payload.workflowLimits } : {}),
 	};
 }

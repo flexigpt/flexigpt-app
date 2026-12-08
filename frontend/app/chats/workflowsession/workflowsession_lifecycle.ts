@@ -1,9 +1,65 @@
-import type { WorkflowExecution, WorkflowSessionSnapshot } from '@/spec/workflowsession';
+import type { WorkflowExecution, WorkflowSessionSnapshot, WorkflowWorkItem } from '@/spec/workflowsession';
+import { SessionV3WorkItemState, SessionV3WorkItemType } from '@/spec/sessionv3';
 
 const TERMINAL_EXECUTION_STATES = new Set(['completed', 'failed', 'cancelled']);
 
 export function workflowSessionIsClosing(snapshot: WorkflowSessionSnapshot | undefined): boolean {
 	return snapshot?.closing !== undefined;
+}
+
+export interface WorkflowManualWorkItem {
+	executionID: string;
+	workItemID: string;
+	label: string;
+	canExecute: boolean;
+	canRetry: boolean;
+}
+
+function workItemLabel(item: WorkflowWorkItem): string {
+	switch (item.type) {
+		case SessionV3WorkItemType.Tool:
+			return 'Workflow Tool';
+		case SessionV3WorkItemType.BaseTurn:
+			return 'Workflow response';
+		case SessionV3WorkItemType.Transform:
+			return 'Workflow transformation';
+		case SessionV3WorkItemType.Condition:
+			return 'Workflow decision';
+		default:
+			return 'Workflow step';
+	}
+}
+
+export function manualWorkflowWorkItems(execution: WorkflowExecution | undefined): WorkflowManualWorkItem[] {
+	if (!execution) {
+		return [];
+	}
+
+	return execution.workItems.flatMap(item => {
+		if (item.automatic) {
+			return [];
+		}
+
+		const canExecute = item.state === SessionV3WorkItemState.Ready;
+		const canRetry =
+			item.state === SessionV3WorkItemState.Failed ||
+			item.state === SessionV3WorkItemState.Blocked ||
+			item.state === SessionV3WorkItemState.Uncertain;
+
+		if (!canExecute && !canRetry) {
+			return [];
+		}
+
+		return [
+			{
+				executionID: execution.id,
+				workItemID: item.id,
+				label: workItemLabel(item),
+				canExecute,
+				canRetry,
+			},
+		];
+	});
 }
 
 function workflowSessionForegroundExecution(

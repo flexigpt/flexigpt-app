@@ -166,7 +166,13 @@ import type {
 import type { TextMaterialization } from '@/spec/text';
 import type { ResolvedToolView, ToolStoreListItem, ToolView } from '@/spec/tool';
 import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/spec/unified_diff';
-import type { WorkflowTriggerRegistrationCommand } from '@/spec/workflow';
+import type {
+	WorkflowSessionCatalogOption,
+	WorkflowSessionEntryDescription,
+	WorkflowSessionEntryDescriptionRequest,
+	WorkflowSessionPreparationRequest,
+	WorkflowSessionPreparationSummary,
+} from '@/spec/workflowsession_catalog';
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDefaultPolicyView,
@@ -242,13 +248,17 @@ export interface IWorkflowSessionTransportAPI {
 	subscribeRuntimeEvents: (listener: (event: SessionV3RuntimeEvent) => void) => () => void;
 
 	createSession: (command: SessionV3CreateSessionCommand) => Promise<SessionV3CommandReceipt>;
+	listWorkflowOptions: () => Promise<WorkflowSessionCatalogOption[]>;
+	getWorkflowEntryDescription: (
+		request: WorkflowSessionEntryDescriptionRequest
+	) => Promise<WorkflowSessionEntryDescription>;
+	prepareWorkflowSubmission: (request: WorkflowSessionPreparationRequest) => Promise<WorkflowSessionPreparationSummary>;
 	submit: (command: SessionV3SubmitCommand) => Promise<SessionV3CommandReceipt>;
 	selectWorkflow: (
 		meta: SessionV3SessionCommandMeta,
 		sessionID: SessionV3SessionID,
 		selection: SessionV3WorkflowSelectionRequest
 	) => Promise<SessionV3CommandReceipt>;
-	registerWorkflowTriggers: (command: WorkflowTriggerRegistrationCommand) => Promise<SessionV3CommandReceipt>;
 	setTriggerRegistrationState: (
 		command: SessionV3SetTriggerRegistrationStateCommand
 	) => Promise<SessionV3CommandReceipt>;

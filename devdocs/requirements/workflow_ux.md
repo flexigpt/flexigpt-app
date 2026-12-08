@@ -1288,7 +1288,7 @@ Relevant current sources:
 Tasks:
 
 - [x] Establish `WorkflowSessionManagementAPI` and the corresponding transport interface as the application Session boundary.
-- [ ] Move the feature under `workflowsession` folders and update imports, component names, hooks, and view-model names.
+- [x] Move active Session composer, projection, intent, attachment, command, and capability modules under `chats/workflowsession`.
 - [ ] Replace versioned public frontend names with WorkflowSession names.
 - [ ] Use Session, Execution, and Turn for lifecycle types and state.
 - [x] Retain shared Base domain contracts through the unified surface without exposing a second application Session service.
@@ -1320,8 +1320,8 @@ Relevant current sources:
 Tasks:
 
 - [ ] Complete C1, C2, and C3 for discovery, entry description, overrides, and effective preparation.
-- [ ] Add the compulsory Workflow selector using the existing searchable selected-item pattern.
-- [ ] Keep Workflow selection visible when Model setup is incomplete.
+- [x] Add the compulsory Workflow selector using the existing searchable selected-item pattern.
+- [x] Keep Workflow selection visible when Model setup is incomplete.
 - [ ] Resolve omitted Model selections through the existing application-default policy.
 - [ ] Preserve automatic-default origin separately from explicit consumer Model intent.
 - [ ] Bind Base Workflow Agent selection through its declared primary role.
@@ -1333,7 +1333,7 @@ Tasks:
 - [ ] Evaluate provider-specific selections using the affected participants’ existing capability states.
 - [ ] Preserve all current Model parameters, including advanced provider settings.
 - [ ] Present changed or unavailable explicit selections without silently replacing them.
-- [ ] Update starter links to resolve a Workflow selection and input draft through the new contract.
+- [x] Update starter links to resolve a Workflow selection and input draft through the catalog contract.
 - [ ] Verify that a message-only Base Workflow draft starts with no additional configuration interaction.
 
 ### 7.3 Additional business input and attachment destinations
@@ -1353,19 +1353,19 @@ Relevant current sources:
 
 Tasks:
 
-- [ ] Add the conditional circular input button directly above Send/start.
-- [ ] Implement red incomplete/invalid state and orange valid-editable state.
-- [ ] Add accessible state text and the minimal default/edited distinction.
-- [ ] Implement the additional-input modal with required fields, defaults, validation, reset, and JSON entry.
-- [ ] Preserve modal drafts when closed.
-- [ ] Support canonical primitive, object, collection, null, omitted, and empty values.
-- [ ] Use declared primary-text mapping to connect composer text to business input.
-- [ ] Permit valid empty input without fabricated message content.
+- [x] Add the conditional circular input button directly above Send/start.
+- [x] Implement red incomplete/invalid state and orange valid-editable state.
+- [x] Add accessible state text and the minimal default/edited distinction.
+- [x] Implement the additional-input modal with top-level fields, defaults, validation, reset, and JSON entry.
+- [x] Preserve modal drafts when closed.
+- [x] Support canonical primitive, object, collection, null, omitted, and empty values.
+- [x] Use declared primary-text mapping to connect composer text to business input.
+- [x] Permit valid empty input without fabricated message content.
 - [ ] Default attachments to shared user-message input.
 - [ ] Add optional attachment-destination controls inside the existing dropdown pattern.
 - [ ] Preserve captured handles during edit and continuation.
 - [ ] Retain folder filtering, content modes, added/not-added candidates, and unavailable-file correction.
-- [ ] Derive start enablement from the existing input, selection, and runtime states.
+- [x] Derive start enablement from the existing input, Workflow input, selection, and runtime states.
 - [ ] Verify required, defaulted, optional, invalid-JSON, attachment-only, and valid-empty submissions.
 
 ### 7.4 Submission, command identity, and automatic saving
@@ -1478,7 +1478,7 @@ Relevant current sources:
 Tasks:
 
 - [ ] Preserve the full action-relevant Tool state, including blocked, uncertain, provider-managed, and consumed-result facts.
-- [ ] Add manual Workflow WorkItem chips with explicit step attribution.
+- [x] Add manual Workflow WorkItem chips with explicit step attribution.
 - [ ] Route chip actions through their original owner.
 - [ ] Preserve current individual and batch Tool actions.
 - [ ] Preserve Execute and continue behavior.
@@ -1506,8 +1506,8 @@ Relevant current sources:
 Tasks:
 
 - [ ] Complete C7 for response authority and action eligibility.
-- [ ] Collect Base waits and Workflow waits into one review presentation.
-- [ ] Add one composer review chip with pending counts.
+- [x] Collect Base waits and Workflow waits into one review presentation.
+- [x] Add one composer review chip with pending counts.
 - [ ] Deduplicate requests that describe the same pending operation.
 - [ ] Preserve existing MCP argument and approval details.
 - [ ] Add typed human response, authentication, configuration, recovery, and informational views.

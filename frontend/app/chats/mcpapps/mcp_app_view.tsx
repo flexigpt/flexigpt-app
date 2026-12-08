@@ -26,7 +26,7 @@ import { buildMCPAppHostContext } from '@/chats/mcpapps/mcp_app_host_context';
 import { MCPAppPostMessageBridge } from '@/chats/mcpapps/mcp_app_postmessage_bridge';
 import { MCPAppRPCRouter } from '@/chats/mcpapps/mcp_app_rpc_router';
 import { MCPAppSandbox } from '@/chats/mcpapps/mcp_app_sandbox';
-import { decodeSessionOpaqueJSON } from '@/chats/session/session_projection';
+import { decodeSessionOpaqueJSON } from '@/chats/workflowsession/base_projection';
 import {
 	requireAcceptedWorkflowSessionCommand,
 	workflowSessionBaseCommandMeta,

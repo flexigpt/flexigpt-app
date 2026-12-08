@@ -5,7 +5,7 @@ import { AgentSkillUseMode, isAgentSkillUseAsInstructions } from '@/spec/agent';
 import { CapabilityResolutionStatus } from '@/spec/artifact';
 import { SessionActivityOverrideMode } from '@/spec/session_base';
 
-import { sessionArtifactKey, sessionCapabilityKey } from '@/chats/session/session_capability_key';
+import { sessionArtifactKey, sessionCapabilityKey } from '@/chats/workflowsession/base_capability_key';
 
 export interface AgentToolProjection {
 	occurrence: AgentCapabilityOccurrence;

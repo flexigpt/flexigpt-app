@@ -9,13 +9,11 @@ import (
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/workflowruntime"
 	"github.com/flexigpt/flexigpt-app/internal/backgroundutil"
-	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 const (
-	workflowSessionRuntimeEventName = "workflow-session-runtime:event"
-	unifiedSessionRuntimeEventName  = "workflow-session:event"
+	unifiedSessionRuntimeEventName = "workflow-session:event"
 )
 
 var (
@@ -37,18 +35,9 @@ type WorkflowSessionWrapper struct {
 	bridge               *baseWorkflowSessionBridge
 	baseEventUnsubscribe func()
 	baseEventDone        chan struct{}
-	commands             *workflowruntime.WorkflowCommandService
 	service              *workflowruntime.SessionService
 	desktop              *application.App
 	closed               bool
-}
-
-type WorkflowStartCommand struct {
-	Meta        workflowsessionRuntime.CommandMeta `json:"meta"`
-	SessionID   basesession.SessionID              `json:"sessionID"`
-	ExecutionID workflowsessionRuntime.ExecutionID `json:"executionID,omitempty"`
-	Workflow    basesession.ArtifactSelection      `json:"workflow"`
-	Input       jsonutil.CanonicalValue            `json:"input"`
 }
 
 type WorkflowTriggerRegistrationCommand struct {
@@ -60,12 +49,10 @@ type WorkflowTriggerRegistrationCommand struct {
 func InitWorkflowSessionWrapper(
 	wrapper *WorkflowSessionWrapper,
 	runtimeValue *workflowsessionRuntime.Runtime,
-	commands *workflowruntime.WorkflowCommandService,
 	service *workflowruntime.SessionService,
 ) error {
 	if wrapper == nil ||
 		runtimeValue == nil ||
-		commands == nil ||
 		service == nil {
 		return errWorkflowSessionDependencies
 	}
@@ -77,38 +64,28 @@ func InitWorkflowSessionWrapper(
 		return errWorkflowSessionAlreadyInit
 	}
 	wrapper.runtime = runtimeValue
-	wrapper.commands = commands
 	wrapper.service = service
 	return nil
 }
 
-func (w *WorkflowSessionWrapper) PublishRuntimeEvent(
-	_ context.Context,
+type workflowSessionRuntimeEventPublisher struct {
+	wrapper *WorkflowSessionWrapper
+}
+
+func newWorkflowSessionRuntimeEventPublisher(
+	wrapper *WorkflowSessionWrapper,
+) workflowsessionRuntime.EventPublisher {
+	return workflowSessionRuntimeEventPublisher{wrapper: wrapper}
+}
+
+func (p workflowSessionRuntimeEventPublisher) PublishRuntimeEvent(
+	ctx context.Context,
 	event workflowsessionRuntime.RuntimeEvent,
 ) error {
-	if w == nil {
+	if p.wrapper == nil {
 		return nil
 	}
-
-	w.mu.RLock()
-	desktop := w.desktop
-	closed := w.closed
-	w.mu.RUnlock()
-
-	if closed || desktop == nil {
-		return nil
-	}
-
-	desktop.Event.Emit(workflowSessionRuntimeEventName, event)
-	desktop.Event.Emit(
-		unifiedSessionRuntimeEventName,
-		workflowruntime.UnifiedSessionEvent{
-			Owner:     workflowruntime.UnifiedSessionEventOwnerWorkflow,
-			SessionID: event.SessionID,
-			Workflow:  &event,
-		},
-	)
-	return nil
+	return p.wrapper.publishRuntimeEvent(ctx, event)
 }
 
 func (w *WorkflowSessionWrapper) CreateSession(
@@ -211,178 +188,240 @@ func (w *WorkflowSessionWrapper) GetConversation(
 	return service.GetConversation(context.Background(), sessionID)
 }
 
-func (w *WorkflowSessionWrapper) RenameSession(
-	command basesession.RenameSessionCommand,
-) (*basesession.CommandReceipt, error) {
+func (w *WorkflowSessionWrapper) ListWorkflowOptions() (
+	[]workflowruntime.WorkflowCatalogOption,
+	error,
+) {
 	return withUnifiedSessionService(
 		w,
-		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
-			return service.RenameSession(context.Background(), command)
+		func(
+			service *workflowruntime.SessionService,
+		) ([]workflowruntime.WorkflowCatalogOption, error) {
+			return service.ListWorkflowOptions(context.Background())
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) GetWorkflowEntryDescription(
+	request workflowruntime.WorkflowEntryDescriptionRequest,
+) (workflowruntime.WorkflowEntryDescription, error) {
+	return withUnifiedSessionService(
+		w,
+		func(
+			service *workflowruntime.SessionService,
+		) (workflowruntime.WorkflowEntryDescription, error) {
+			return service.GetWorkflowEntryDescription(
+				context.Background(),
+				request,
+			)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) PrepareWorkflowSubmission(
+	request workflowruntime.WorkflowPreparationRequest,
+) (workflowruntime.WorkflowPreparationSummary, error) {
+	return withUnifiedSessionService(
+		w,
+		func(
+			service *workflowruntime.SessionService,
+		) (workflowruntime.WorkflowPreparationSummary, error) {
+			return service.PrepareWorkflowSubmission(
+				context.Background(),
+				request,
+			)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) RenameSession(
+	command basesession.RenameSessionCommand,
+) (*workflowruntime.SessionCommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*workflowruntime.SessionCommandReceipt, error) {
+			receipt, err := service.RenameSession(context.Background(), command)
+			return workflowSessionReceiptFromBase(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) UpdateSessionConfiguration(
 	command basesession.UpdateSessionConfigurationCommand,
-) (*basesession.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
-		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
-			return service.UpdateSessionConfiguration(context.Background(), command)
+		func(service *workflowruntime.SessionService) (*workflowruntime.SessionCommandReceipt, error) {
+			receipt, err := service.UpdateSessionConfiguration(context.Background(), command)
+			return workflowSessionReceiptFromBase(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) UpdateContinuationInput(
 	command basesession.UpdateContinuationInputCommand,
-) (*basesession.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
-		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
-			return service.UpdateContinuationInput(context.Background(), command)
+		func(service *workflowruntime.SessionService) (*workflowruntime.SessionCommandReceipt, error) {
+			receipt, err := service.UpdateContinuationInput(context.Background(), command)
+			return workflowSessionReceiptFromBase(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) ContinueTurn(
 	command basesession.ContinueTurnCommand,
-) (*basesession.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
-		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
-			return service.ContinueTurn(context.Background(), command)
+		func(service *workflowruntime.SessionService) (*workflowruntime.SessionCommandReceipt, error) {
+			receipt, err := service.ContinueTurn(context.Background(), command)
+			return workflowSessionReceiptFromBase(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) ExecuteCalls(
 	command basesession.ExecuteCallsCommand,
-) (*basesession.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
-		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
-			return service.ExecuteCalls(context.Background(), command)
+		func(service *workflowruntime.SessionService) (*workflowruntime.SessionCommandReceipt, error) {
+			receipt, err := service.ExecuteCalls(context.Background(), command)
+			return workflowSessionReceiptFromBase(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) RetryCall(
 	command basesession.RetryCallCommand,
-) (*basesession.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
-		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
-			return service.RetryCall(context.Background(), command)
+		func(service *workflowruntime.SessionService) (*workflowruntime.SessionCommandReceipt, error) {
+			receipt, err := service.RetryCall(context.Background(), command)
+			return workflowSessionReceiptFromBase(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) SkipCall(
 	command basesession.SkipCallCommand,
-) (*basesession.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
-		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
-			return service.SkipCall(context.Background(), command)
+		func(service *workflowruntime.SessionService) (*workflowruntime.SessionCommandReceipt, error) {
+			receipt, err := service.SkipCall(context.Background(), command)
+			return workflowSessionReceiptFromBase(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) CompleteCallAsError(
 	command basesession.CompleteCallAsErrorCommand,
-) (*basesession.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
-		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
-			return service.CompleteCallAsError(context.Background(), command)
+		func(service *workflowruntime.SessionService) (*workflowruntime.SessionCommandReceipt, error) {
+			receipt, err := service.CompleteCallAsError(context.Background(), command)
+			return workflowSessionReceiptFromBase(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) ResolveTurnWait(
 	command basesession.ResolveWaitCommand,
-) (*basesession.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
-		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
-			return service.ResolveTurnWait(context.Background(), command)
+		func(service *workflowruntime.SessionService) (*workflowruntime.SessionCommandReceipt, error) {
+			receipt, err := service.ResolveTurnWait(context.Background(), command)
+			return workflowSessionReceiptFromBase(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) SetAutomationHold(
 	command basesession.SetAutomationHoldCommand,
-) (*basesession.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
-		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
-			return service.SetAutomationHold(context.Background(), command)
+		func(service *workflowruntime.SessionService) (*workflowruntime.SessionCommandReceipt, error) {
+			receipt, err := service.SetAutomationHold(context.Background(), command)
+			return workflowSessionReceiptFromBase(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) PauseTurn(
 	command basesession.PauseTurnCommand,
-) (*basesession.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
-		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
-			return service.PauseTurn(context.Background(), command)
+		func(service *workflowruntime.SessionService) (*workflowruntime.SessionCommandReceipt, error) {
+			receipt, err := service.PauseTurn(context.Background(), command)
+			return workflowSessionReceiptFromBase(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) ResumeTurn(
 	command basesession.ResumeTurnCommand,
-) (*basesession.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
-		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
-			return service.ResumeTurn(context.Background(), command)
+		func(service *workflowruntime.SessionService) (*workflowruntime.SessionCommandReceipt, error) {
+			receipt, err := service.ResumeTurn(context.Background(), command)
+			return workflowSessionReceiptFromBase(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) CancelTurn(
 	command basesession.CancelTurnCommand,
-) (*basesession.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
-		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
-			return service.CancelTurn(context.Background(), command)
+		func(service *workflowruntime.SessionService) (*workflowruntime.SessionCommandReceipt, error) {
+			receipt, err := service.CancelTurn(context.Background(), command)
+			return workflowSessionReceiptFromBase(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) OpenAppView(
 	command basesession.OpenAppViewCommand,
-) (*basesession.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
-		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
-			return service.OpenAppView(context.Background(), command)
+		func(service *workflowruntime.SessionService) (*workflowruntime.SessionCommandReceipt, error) {
+			receipt, err := service.OpenAppView(context.Background(), command)
+			return workflowSessionReceiptFromBase(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) ExecuteAppTool(
 	command basesession.ExecuteAppToolCommand,
-) (*basesession.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
-		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
-			return service.ExecuteAppTool(context.Background(), command)
+		func(service *workflowruntime.SessionService) (*workflowruntime.SessionCommandReceipt, error) {
+			receipt, err := service.ExecuteAppTool(context.Background(), command)
+			return workflowSessionReceiptFromBase(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) StageAppContext(
 	command basesession.StageAppContextCommand,
-) (*basesession.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
-		func(service *workflowruntime.SessionService) (*basesession.CommandReceipt, error) {
-			return service.StageAppContext(context.Background(), command)
+		func(service *workflowruntime.SessionService) (*workflowruntime.SessionCommandReceipt, error) {
+			receipt, err := service.StageAppContext(context.Background(), command)
+			return workflowSessionReceiptFromBase(receipt), err
 		},
 	)
 }
@@ -442,192 +481,274 @@ func (w *WorkflowSessionWrapper) ResolveDirectToolWait(
 	)
 }
 
-func (w *WorkflowSessionWrapper) StartWorkflow(
-	command WorkflowStartCommand,
-) (*workflowsessionRuntime.CommandReceipt, error) {
-	if err := w.ensureBaseSession(context.Background(), command.SessionID); err != nil {
-		return nil, err
-	}
-	commands, err := w.workflowCommands()
-	if err != nil {
-		return nil, err
-	}
-	return commands.StartWorkflow(
-		context.Background(),
-		workflowruntime.WorkflowStartRequest{
-			Meta:        command.Meta,
-			SessionID:   command.SessionID,
-			ExecutionID: command.ExecutionID,
-			Workflow:    command.Workflow,
-			Input:       command.Input,
-		},
-	)
-}
-
-func (w *WorkflowSessionWrapper) RegisterWorkflowTriggers(
-	command WorkflowTriggerRegistrationCommand,
-) (*workflowsessionRuntime.CommandReceipt, error) {
-	if err := w.ensureBaseSession(context.Background(), command.SessionID); err != nil {
-		return nil, err
-	}
-	commands, err := w.workflowCommands()
-	if err != nil {
-		return nil, err
-	}
-	return commands.RegisterWorkflowTriggers(
-		context.Background(),
-		workflowruntime.WorkflowTriggerRegistrationRequest{
-			Meta:      command.Meta,
-			SessionID: command.SessionID,
-			Workflow:  command.Workflow,
-		},
-	)
-}
-
 func (w *WorkflowSessionWrapper) SetTriggerRegistrationState(
 	command workflowsessionRuntime.SetTriggerRegistrationStateCommand,
-) (*workflowsessionRuntime.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
 		func(service *workflowruntime.SessionService) (
-			*workflowsessionRuntime.CommandReceipt,
+			*workflowruntime.SessionCommandReceipt,
 			error,
 		) {
-			return service.SetTriggerRegistrationState(
+			receipt, err := service.SetTriggerRegistrationState(
 				context.Background(),
 				command,
 			)
+			return workflowSessionReceiptFromRuntime(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) AcceptTriggerEvent(
 	command workflowsessionRuntime.AcceptTriggerEventCommand,
-) (*workflowsessionRuntime.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
 		func(service *workflowruntime.SessionService) (
-			*workflowsessionRuntime.CommandReceipt,
+			*workflowruntime.SessionCommandReceipt,
 			error,
 		) {
-			return service.AcceptTriggerEvent(context.Background(), command)
+			receipt, err := service.AcceptTriggerEvent(
+				context.Background(),
+				command,
+			)
+			return workflowSessionReceiptFromRuntime(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) SignalExecution(
 	command workflowsessionRuntime.SignalExecutionCommand,
-) (*workflowsessionRuntime.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
 		func(service *workflowruntime.SessionService) (
-			*workflowsessionRuntime.CommandReceipt,
+			*workflowruntime.SessionCommandReceipt,
 			error,
 		) {
-			return service.SignalExecution(context.Background(), command)
+			receipt, err := service.SignalExecution(
+				context.Background(),
+				command,
+			)
+			return workflowSessionReceiptFromRuntime(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) ExecuteWorkItems(
 	command workflowsessionRuntime.ExecuteWorkItemsCommand,
-) (*workflowsessionRuntime.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
 		func(service *workflowruntime.SessionService) (
-			*workflowsessionRuntime.CommandReceipt,
+			*workflowruntime.SessionCommandReceipt,
 			error,
 		) {
-			return service.ExecuteWorkItems(context.Background(), command)
+			receipt, err := service.ExecuteWorkItems(
+				context.Background(),
+				command,
+			)
+			return workflowSessionReceiptFromRuntime(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) PauseExecution(
 	command workflowsessionRuntime.PauseExecutionCommand,
-) (*workflowsessionRuntime.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
 		func(service *workflowruntime.SessionService) (
-			*workflowsessionRuntime.CommandReceipt,
+			*workflowruntime.SessionCommandReceipt,
 			error,
 		) {
-			return service.PauseExecution(context.Background(), command)
+			receipt, err := service.PauseExecution(
+				context.Background(),
+				command,
+			)
+			return workflowSessionReceiptFromRuntime(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) ResumeExecution(
 	command workflowsessionRuntime.ResumeExecutionCommand,
-) (*workflowsessionRuntime.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
 		func(service *workflowruntime.SessionService) (
-			*workflowsessionRuntime.CommandReceipt,
+			*workflowruntime.SessionCommandReceipt,
 			error,
 		) {
-			return service.ResumeExecution(context.Background(), command)
+			receipt, err := service.ResumeExecution(
+				context.Background(),
+				command,
+			)
+			return workflowSessionReceiptFromRuntime(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) CancelExecution(
 	command workflowsessionRuntime.CancelExecutionCommand,
-) (*workflowsessionRuntime.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
 		func(service *workflowruntime.SessionService) (
-			*workflowsessionRuntime.CommandReceipt,
+			*workflowruntime.SessionCommandReceipt,
 			error,
 		) {
-			return service.CancelExecution(context.Background(), command)
+			receipt, err := service.CancelExecution(
+				context.Background(),
+				command,
+			)
+			return workflowSessionReceiptFromRuntime(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) ResolveWorkflowWait(
 	command workflowsessionRuntime.ResolveWaitCommand,
-) (*workflowsessionRuntime.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
 		func(service *workflowruntime.SessionService) (
-			*workflowsessionRuntime.CommandReceipt,
+			*workflowruntime.SessionCommandReceipt,
 			error,
 		) {
-			return service.ResolveWorkflowWait(context.Background(), command)
+			receipt, err := service.ResolveWorkflowWait(context.Background(), command)
+			return workflowSessionReceiptFromRuntime(receipt), err
 		},
 	)
 }
 
 func (w *WorkflowSessionWrapper) RetryWorkItem(
 	command workflowsessionRuntime.RetryWorkItemCommand,
-) (*workflowsessionRuntime.CommandReceipt, error) {
+) (*workflowruntime.SessionCommandReceipt, error) {
 	return withUnifiedSessionService(
 		w,
 		func(service *workflowruntime.SessionService) (
-			*workflowsessionRuntime.CommandReceipt,
+			*workflowruntime.SessionCommandReceipt,
 			error,
 		) {
-			return service.RetryWorkItem(context.Background(), command)
+			receipt, err := service.RetryWorkItem(context.Background(), command)
+			return workflowSessionReceiptFromRuntime(receipt), err
 		},
 	)
 }
 
-func (w *WorkflowSessionWrapper) workflowCommands() (
-	*workflowruntime.WorkflowCommandService,
-	error,
-) {
-	if w == nil {
-		return nil, errWorkflowSessionClosed
+func withUnifiedSessionService[T any](
+	wrapper *WorkflowSessionWrapper,
+	callback func(*workflowruntime.SessionService) (T, error),
+) (T, error) {
+	var zero T
+	service, err := wrapper.unifiedSessionService()
+	if err != nil {
+		return zero, err
 	}
+	return callback(service)
+}
+
+func (w *WorkflowSessionWrapper) publishRuntimeEvent(
+	_ context.Context,
+	event workflowsessionRuntime.RuntimeEvent,
+) error {
+	if w == nil {
+		return nil
+	}
+
 	w.mu.RLock()
-	commands := w.commands
+	desktop := w.desktop
 	closed := w.closed
 	w.mu.RUnlock()
-	if closed || commands == nil {
-		return nil, errWorkflowSessionClosed
+
+	if closed || desktop == nil {
+		return nil
 	}
-	return commands, nil
+
+	desktop.Event.Emit(
+		unifiedSessionRuntimeEventName,
+		workflowruntime.UnifiedSessionEvent{
+			Owner:     workflowruntime.UnifiedSessionEventOwnerWorkflow,
+			SessionID: event.SessionID,
+			Workflow:  &event,
+		},
+	)
+	return nil
+}
+
+func workflowSessionReceiptFromBase(
+	receipt *basesession.CommandReceipt,
+) *workflowruntime.SessionCommandReceipt {
+	if receipt == nil {
+		return nil
+	}
+
+	output := &workflowruntime.SessionCommandReceipt{
+		CommandID:                receipt.CommandID,
+		Accepted:                 receipt.Accepted,
+		Committed:                receipt.Accepted,
+		Duplicate:                receipt.Duplicate,
+		SessionID:                receipt.SessionID,
+		BaseRevision:             receipt.SessionRevision,
+		TurnID:                   receipt.TurnID,
+		TurnRevision:             receipt.TurnRevision,
+		MessageIDs:               receipt.MessageIDs,
+		OperationIDs:             receipt.OperationIDs,
+		ToolCallIDs:              receipt.ToolCallIDs,
+		AlreadyActiveToolCallIDs: receipt.AlreadyActiveToolCallIDs,
+		WaitIDs:                  receipt.WaitIDs,
+		Message:                  receipt.Message,
+	}
+	if receipt.PreparationFailure != nil {
+		output.PreparationFailure = &workflowruntime.SessionPreparationFailure{
+			Code:       receipt.PreparationFailure.Code,
+			Message:    receipt.PreparationFailure.Message,
+			Resolution: receipt.PreparationFailure.Resolution,
+		}
+	}
+	if !receipt.Accepted {
+		output.Rejection = &workflowruntime.SessionCommandRejection{
+			Code:    workflowruntime.SessionCommandRejectionCodeRejected,
+			Owner:   workflowruntime.SessionCommandRejectionOwnerBase,
+			Message: receipt.Message,
+		}
+	}
+	return output
+}
+
+func workflowSessionReceiptFromRuntime(
+	receipt *workflowsessionRuntime.CommandReceipt,
+) *workflowruntime.SessionCommandReceipt {
+	if receipt == nil {
+		return nil
+	}
+
+	output := &workflowruntime.SessionCommandReceipt{
+		CommandID:         receipt.CommandID,
+		Accepted:          receipt.Accepted,
+		Committed:         receipt.Accepted,
+		Duplicate:         receipt.Duplicate,
+		Pending:           receipt.Pending,
+		SessionID:         receipt.SessionID,
+		WorkflowRevision:  receipt.SessionRevision,
+		ExecutionID:       receipt.ExecutionID,
+		ExecutionRevision: receipt.ExecutionRevision,
+		ActivityIDs:       receipt.ActivityIDs,
+		WorkItemIDs:       receipt.WorkItemIDs,
+		WaitIDs:           receipt.WaitIDs,
+		AppInstanceIDs:    receipt.AppInstanceIDs,
+		MessageIDs:        receipt.MessageIDs,
+		Message:           receipt.Message,
+	}
+	if !receipt.Accepted {
+		output.Rejection = &workflowruntime.SessionCommandRejection{
+			Code:    workflowruntime.SessionCommandRejectionCodeRejected,
+			Owner:   workflowruntime.SessionCommandRejectionOwnerWorkflow,
+			Message: receipt.Message,
+		}
+	}
+	return output
 }
 
 func (w *WorkflowSessionWrapper) unifiedSessionService() (
@@ -645,18 +766,6 @@ func (w *WorkflowSessionWrapper) unifiedSessionService() (
 		return nil, errWorkflowSessionClosed
 	}
 	return service, nil
-}
-
-func withUnifiedSessionService[T any](
-	wrapper *WorkflowSessionWrapper,
-	callback func(*workflowruntime.SessionService) (T, error),
-) (T, error) {
-	var zero T
-	service, err := wrapper.unifiedSessionService()
-	if err != nil {
-		return zero, err
-	}
-	return callback(service)
 }
 
 func (w *WorkflowSessionWrapper) setBaseSessionBridge(
@@ -695,34 +804,6 @@ func (w *WorkflowSessionWrapper) setBaseSessionBridge(
 		previousBridge.UnbindWorkflowRuntime(previousRuntime)
 	}
 	return nil
-}
-
-func (w *WorkflowSessionWrapper) ensureBaseSession(
-	ctx context.Context,
-	id basesession.SessionID,
-) error {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-
-	w.mu.RLock()
-	base := w.base
-	bridge := w.bridge
-	runtimeValue := w.runtime
-	closed := w.closed
-	w.mu.RUnlock()
-	if closed || runtimeValue == nil {
-		return errWorkflowSessionClosed
-	}
-	if base == nil || bridge == nil {
-		return errWorkflowSessionDependencies
-	}
-
-	sessionValue, err := base.GetSession(ctx, id)
-	if err != nil {
-		return err
-	}
-	return bridge.EnsureBaseSession(ctx, sessionValue)
 }
 
 func (w *WorkflowSessionWrapper) setApplication(desktop *application.App) {
@@ -799,7 +880,6 @@ func (w *WorkflowSessionWrapper) close() {
 	w.bridge = nil
 	w.baseEventUnsubscribe = nil
 	w.baseEventDone = nil
-	w.commands = nil
 	w.service = nil
 	w.desktop = nil
 	w.closed = true

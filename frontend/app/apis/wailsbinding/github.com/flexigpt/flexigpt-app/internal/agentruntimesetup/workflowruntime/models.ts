@@ -37,14 +37,67 @@ export interface SessionCommandMeta {
 export interface SessionCommandReceipt {
     "commandID": basesession$0.CommandID;
     "accepted": boolean;
+    "committed": boolean;
     "duplicate"?: boolean;
     "pending"?: boolean;
     "sessionID"?: basesession$0.SessionID;
     "baseRevision"?: basesession$0.Revision;
     "workflowRevision"?: basesession$0.Revision;
+    "turnID"?: basesession$0.TurnID;
+    "turnRevision"?: basesession$0.Revision;
     "executionID"?: workflowsession$0.ExecutionID;
+    "executionRevision"?: basesession$0.Revision;
+    "workflowEventSequence"?: number;
     "messageIDs"?: basesession$0.MessageID[] | null;
+    "operationIDs"?: basesession$0.ModelOperationID[] | null;
+    "toolCallIDs"?: basesession$0.ToolCallID[] | null;
+    "alreadyActiveToolCallIDs"?: basesession$0.ToolCallID[] | null;
+    "waitIDs"?: basesession$0.WaitID[] | null;
+    "activityIDs"?: workflowsession$0.ActivityID[] | null;
+    "workItemIDs"?: workflowsession$0.WorkItemID[] | null;
+    "appInstanceIDs"?: basesession$0.AppInstanceID[] | null;
+    "rejection"?: SessionCommandRejection | null;
+    "preparationFailure"?: SessionPreparationFailure | null;
     "message"?: string;
+}
+
+export interface SessionCommandRejection {
+    "code": SessionCommandRejectionCode;
+    "owner": SessionCommandRejectionOwner;
+    "message": string;
+    "retryable"?: boolean;
+    "details"?: jsonutil$0.CanonicalValue;
+}
+
+export enum SessionCommandRejectionCode {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    SessionCommandRejectionCodeRejected = "rejected",
+    SessionCommandRejectionCodeConflict = "conflict",
+    SessionCommandRejectionCodeClosed = "closed",
+};
+
+export enum SessionCommandRejectionOwner {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    SessionCommandRejectionOwnerBase = "base",
+    SessionCommandRejectionOwnerWorkflow = "workflow",
+    SessionCommandRejectionOwnerTurn = "turn",
+    SessionCommandRejectionOwnerExecution = "execution",
+    SessionCommandRejectionOwnerBinding = "binding",
+    SessionCommandRejectionOwnerConversation = "conversation",
+};
+
+export interface SessionPreparationFailure {
+    "code": string;
+    "message": string;
+    "resolution": basesession$0.OperationResolutionSummary;
 }
 
 export interface SubmitCommand {
@@ -104,6 +157,134 @@ export interface UnifiedSessionSnapshot {
 export interface UnifiedTurnSnapshot {
     "base": basesession$0.TurnSnapshot;
     "workflow"?: TurnWorkflowProvenance[] | null;
+}
+
+export enum WorkflowAttachmentDestinationKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowAttachmentDestinationSharedMessage = "sharedMessage",
+    WorkflowAttachmentDestinationWorkflowData = "workflowData",
+};
+
+export interface WorkflowCatalogOption {
+    "workflow": basesession$0.ArtifactSelection;
+    "displayName": string;
+    "description"?: string;
+    "availability": WorkflowOptionAvailability;
+    "availabilityReason"?: string;
+    "isDefault"?: boolean;
+}
+
+export interface WorkflowEntryAttachmentDestination {
+    "key": string;
+    "displayName": string;
+    "description"?: string;
+    "kind": WorkflowAttachmentDestinationKind;
+    "default"?: boolean;
+}
+
+export interface WorkflowEntryDescription {
+    "workflow": WorkflowCatalogOption;
+    "input"?: WorkflowEntryInput | null;
+    "participants": WorkflowEntryParticipant[] | null;
+    "attachmentDestinations": WorkflowEntryAttachmentDestination[] | null;
+    "triggers": WorkflowEntryTrigger[] | null;
+}
+
+export interface WorkflowEntryDescriptionRequest {
+    "sessionID"?: basesession$0.SessionID;
+    "selection"?: WorkflowSelectionRequest | null;
+}
+
+export interface WorkflowEntryInput {
+    "available": boolean;
+    "schema"?: jsonutil$0.CanonicalValue;
+    "defaultValue"?: jsonutil$0.CanonicalValue;
+    "required": boolean;
+    "primaryTextDestination"?: string;
+    "supportsJSON": boolean;
+}
+
+export interface WorkflowEntryParticipant {
+    "key": string;
+    "displayName": string;
+    "description"?: string;
+    "kind": WorkflowParticipantKind;
+    "replaceable": boolean;
+}
+
+export interface WorkflowEntryTrigger {
+    "name": string;
+    "displayName": string;
+    "description"?: string;
+}
+
+export enum WorkflowOptionAvailability {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowOptionAvailabilityAvailable = "available",
+    WorkflowOptionAvailabilityUnavailable = "unavailable",
+};
+
+export enum WorkflowParticipantKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowParticipantKindAgent = "agent",
+    WorkflowParticipantKindModel = "model",
+    WorkflowParticipantKindTool = "tool",
+    WorkflowParticipantKindWorkflow = "workflow",
+    WorkflowParticipantKindStep = "step",
+};
+
+export interface WorkflowPreparationDiagnostic {
+    "code": string;
+    "message": string;
+    "severity": WorkflowPreparationSeverity;
+}
+
+export interface WorkflowPreparationParticipant {
+    "key": string;
+    "displayName": string;
+    "kind": WorkflowParticipantKind;
+    "modelDisplayName"?: string;
+    "modelSource"?: string;
+}
+
+export interface WorkflowPreparationRequest {
+    "sessionID"?: basesession$0.SessionID;
+    "input": SubmitInput;
+    "configuration"?: basesession$0.SessionConfiguration | null;
+    "workflowSelection"?: WorkflowSelectionRequest | null;
+    "bindings"?: { [_ in string]?: basesession$0.ArtifactSelection } | null;
+    "limits"?: SubmitLimits | null;
+}
+
+export enum WorkflowPreparationSeverity {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowPreparationSeverityInfo = "info",
+    WorkflowPreparationSeverityWarning = "warning",
+    WorkflowPreparationSeverityError = "error",
+};
+
+export interface WorkflowPreparationSummary {
+    "entry": WorkflowEntryDescription;
+    "ready": boolean;
+    "effectiveModelCount": number;
+    "participants": WorkflowPreparationParticipant[] | null;
+    "diagnostics"?: WorkflowPreparationDiagnostic[] | null;
 }
 
 export interface WorkflowSelectionRequest {

@@ -18,12 +18,15 @@ import type { EditorAreaHandle } from '@/chats/composer/editor/editor_area';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { AgentInstructionSourceDeclaration } from '@/chats/composer/skills/use_agent_system_prompt';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
+import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
 import { useAgentManager } from '@/chats/composer/agents/use_agent_manager';
 import { EditorArea } from '@/chats/composer/editor/editor_area';
 import { ContextBar } from '@/chats/composer/editor/editor_context_bar';
 import { useComposerContextState } from '@/chats/composer/editor/use_editor_context_state';
 import { RestoreRequestGuard } from '@/chats/composer/restore_request_guard';
 import { useAgentSystemPrompt } from '@/chats/composer/skills/use_agent_system_prompt';
+import { WorkflowAdditionalInputModal } from '@/chats/workflowsession/workflow_additional_input_modal';
+import { useWorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
 
 export interface ComposerBoxHandle {
 	getUIModelOption(): UIModelOption;
@@ -78,6 +81,11 @@ interface ComposerBoxProps {
 	onSkipSessionToolCall: (call: UIToolCall) => void;
 	stagedAppContextUpdateCount: number;
 	onDiscardStagedAppContext: () => void;
+	reviewItemCount: number;
+	onOpenReview: () => void;
+	workflowManualItems: WorkflowManualWorkItem[];
+	onExecuteWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
+	onRetryWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
 	workflowSelection?: WorkflowSessionSelection;
 }
 
@@ -106,6 +114,11 @@ export const ComposerBox = memo(
 			onSkipSessionToolCall,
 			stagedAppContextUpdateCount,
 			onDiscardStagedAppContext,
+			reviewItemCount,
+			onOpenReview,
+			workflowManualItems,
+			onExecuteWorkflowWorkItem,
+			onRetryWorkflowWorkItem,
 			workflowSelection,
 		},
 		ref
@@ -116,6 +129,8 @@ export const ComposerBox = memo(
 		const restoreGuardRef = useRef(new RestoreRequestGuard());
 		const composerContext = useComposerContextState();
 		const systemPrompt = useAgentSystemPrompt({
+			// Workflow-owned business input is local composer state. It is not
+			// persisted until Submit durably admits an Execution.
 			modelDefaultPrompt: composerContext.selectedModel.systemPrompt,
 			modelOptionsLoaded: composerContext.modelOptionsLoaded,
 		});
@@ -142,6 +157,7 @@ export const ComposerBox = memo(
 			[systemPrompt]
 		);
 
+		const workflowDraft = useWorkflowSessionDraft(workflowSelection);
 		const agent = useAgentManager(composerContext, {
 			applyUserMessageStarter: applyAgentUserMessageStarter,
 			replaceAgentInstructionSources,
@@ -198,6 +214,7 @@ export const ComposerBox = memo(
 			preEditConfigurationRef.current = undefined;
 			agent.clearAgentTracking();
 			sessionConfigurationBaselineRef.current = undefined;
+			workflowDraft.reset();
 
 			const editor = editorAreaRef.current;
 			editor?.resetEditor();
@@ -213,7 +230,7 @@ export const ComposerBox = memo(
 
 			const model = composerContext.resetForNewConversation();
 			systemPrompt.resetForNewConversation(model.systemPrompt);
-		}, [agent, composerContext, systemPrompt]);
+		}, [agent, composerContext, systemPrompt, workflowDraft]);
 
 		const resetForNewConversation = useCallback(async () => {
 			resetComposerState();
@@ -224,6 +241,10 @@ export const ComposerBox = memo(
 			async (payload: EditorSubmitPayload): Promise<void> => {
 				if (isAdmissionClosed) {
 					throw new Error('This conversation is closing or unavailable for new messages.');
+				}
+
+				if (workflowDraft.inputControl.blocksSubmission) {
+					throw new Error(workflowDraft.inputControl.accessibleLabel);
 				}
 
 				if (!composerContext.hasRunnableModel) {
@@ -275,6 +296,12 @@ export const ComposerBox = memo(
 									agentSkillActivityInclusionKeys: agent.releasedAgentSkillActivityOverrideKeys,
 								}
 							: {}),
+						...(workflowDraft.selection ? { workflowSelection: workflowDraft.selection } : {}),
+						...(workflowDraft.dataForSubmission(payload.text) === undefined
+							? {}
+							: {
+									workflowData: workflowDraft.dataForSubmission(payload.text),
+								}),
 						modelSelectionSource:
 							agent.selectedAgent && agent.agentModelRef && composerContext.modelSelectionSource === 'agent'
 								? 'agent'
@@ -300,6 +327,7 @@ export const ComposerBox = memo(
 				composerContext.modelSelectionSource,
 				isAdmissionClosed,
 				onSend,
+				workflowDraft,
 			]
 		);
 
@@ -320,6 +348,10 @@ export const ComposerBox = memo(
 				loadWorkflowStarter: async starter => {
 					resetComposerState();
 					editorAreaRef.current?.setDraftText(starter.draft ?? '');
+
+					if (starter.workflowID) {
+						await workflowDraft.selectWorkflowByArtifactID(starter.workflowID);
+					}
 
 					if (!starter.agent) {
 						return agent.resetToDefaultAgent();
@@ -383,13 +415,14 @@ export const ComposerBox = memo(
 				resetComposerState,
 				restoreComposerConfiguration,
 				systemPrompt,
+				workflowDraft,
 			]
 		);
 
 		return (
 			<div className="bg-base-200 flex w-full min-w-0 flex-col overflow-hidden">
 				<div className="shrink-0">
-					<ContextBar context={composerContext} agent={agent} workflowSelection={workflowSelection} />
+					<ContextBar context={composerContext} agent={agent} workflowDraft={workflowDraft} />
 				</div>
 
 				<EditorArea
@@ -419,6 +452,24 @@ export const ComposerBox = memo(
 					onSkipSessionToolCall={onSkipSessionToolCall}
 					stagedAppContextUpdateCount={stagedAppContextUpdateCount}
 					onDiscardStagedAppContext={onDiscardStagedAppContext}
+					workflowInput={workflowDraft.inputControl}
+					reviewItemCount={reviewItemCount}
+					onOpenReview={onOpenReview}
+					workflowManualItems={workflowManualItems}
+					onExecuteWorkflowWorkItem={onExecuteWorkflowWorkItem}
+					onRetryWorkflowWorkItem={onRetryWorkflowWorkItem}
+				/>
+
+				<WorkflowAdditionalInputModal
+					isOpen={workflowDraft.inputModalOpen}
+					description={workflowDraft.entry?.input}
+					value={workflowDraft.data}
+					state={workflowDraft.inputState}
+					error={workflowDraft.inputError}
+					onChange={workflowDraft.setData}
+					onError={workflowDraft.setInputError}
+					onReset={workflowDraft.resetData}
+					onClose={workflowDraft.closeInputModal}
 				/>
 			</div>
 		);

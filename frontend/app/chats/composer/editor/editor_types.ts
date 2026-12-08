@@ -11,6 +11,11 @@ import type { SessionArtifactSelection } from '@/spec/session_base';
 import type { MCPAppModelContextUpdate, MCPConversationContext } from '@/spec/session_mcp';
 import type { SkillRef } from '@/spec/skill';
 import type { ToolSelectionIssue, ToolStoreChoice, UIToolStoreChoice } from '@/spec/tool';
+import type {
+	WorkflowSessionCanonicalValue,
+	WorkflowSessionSelectionRequest,
+	WorkflowSessionSubmitLimits,
+} from '@/spec/workflowsession';
 import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/spec/workspace';
 
 type AgentCapabilityExclusionKind = 'instruction' | 'tool' | 'skill' | 'mcp';
@@ -100,4 +105,8 @@ export interface EditorSubmitPayload {
 	workspaceSelection?: WorkspaceConversationSelection;
 	workspacePlan?: WorkspaceRuntimePlan;
 	carryForwardToolResultIDs?: string[];
+	workflowSelection?: WorkflowSessionSelectionRequest;
+	workflowData?: WorkflowSessionCanonicalValue;
+	workflowBindings?: Record<string, SessionArtifactSelection>;
+	workflowLimits?: WorkflowSessionSubmitLimits;
 }

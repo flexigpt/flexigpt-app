@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
@@ -16,6 +15,7 @@ const defaultWorkflowAgentBinding = "primaryAgent"
 type SessionServiceConfig struct {
 	DefaultWorkflow     basesession.ArtifactSelection
 	DefaultAgentBinding string
+	Catalog             WorkflowCatalog
 }
 
 type SessionCommandMeta struct {
@@ -100,17 +100,64 @@ type SessionSubmitCommandIdentity struct {
 	CarryForwardToolResultIDs []basesession.ToolResultID               `json:"carryForwardToolResultIDs,omitempty"`
 }
 
+type SessionCommandRejectionOwner string
+
+const (
+	SessionCommandRejectionOwnerBase         SessionCommandRejectionOwner = "base"
+	SessionCommandRejectionOwnerWorkflow     SessionCommandRejectionOwner = "workflow"
+	SessionCommandRejectionOwnerTurn         SessionCommandRejectionOwner = "turn"
+	SessionCommandRejectionOwnerExecution    SessionCommandRejectionOwner = "execution"
+	SessionCommandRejectionOwnerBinding      SessionCommandRejectionOwner = "binding"
+	SessionCommandRejectionOwnerConversation SessionCommandRejectionOwner = "conversation"
+)
+
+type SessionCommandRejectionCode string
+
+const (
+	SessionCommandRejectionCodeRejected SessionCommandRejectionCode = "rejected"
+	SessionCommandRejectionCodeConflict SessionCommandRejectionCode = "conflict"
+	SessionCommandRejectionCodeClosed   SessionCommandRejectionCode = "closed"
+)
+
+type SessionCommandRejection struct {
+	Code      SessionCommandRejectionCode  `json:"code"`
+	Owner     SessionCommandRejectionOwner `json:"owner"`
+	Message   string                       `json:"message"`
+	Retryable bool                         `json:"retryable,omitempty"`
+	Details   jsonutil.CanonicalValue      `json:"details,omitempty"`
+}
+
+type SessionPreparationFailure struct {
+	Code       string                                 `json:"code"`
+	Message    string                                 `json:"message"`
+	Resolution basesession.OperationResolutionSummary `json:"resolution"`
+}
+
 type SessionCommandReceipt struct {
-	CommandID        basesession.CommandID              `json:"commandID"`
-	Accepted         bool                               `json:"accepted"`
-	Duplicate        bool                               `json:"duplicate,omitempty"`
-	Pending          bool                               `json:"pending,omitempty"`
-	SessionID        basesession.SessionID              `json:"sessionID,omitempty"`
-	BaseRevision     basesession.Revision               `json:"baseRevision,omitempty"`
-	WorkflowRevision basesession.Revision               `json:"workflowRevision,omitempty"`
-	ExecutionID      workflowsessionRuntime.ExecutionID `json:"executionID,omitempty"`
-	MessageIDs       []basesession.MessageID            `json:"messageIDs,omitempty"`
-	Message          string                             `json:"message,omitempty"`
+	CommandID                basesession.CommandID               `json:"commandID"`
+	Accepted                 bool                                `json:"accepted"`
+	Committed                bool                                `json:"committed"`
+	Duplicate                bool                                `json:"duplicate,omitempty"`
+	Pending                  bool                                `json:"pending,omitempty"`
+	SessionID                basesession.SessionID               `json:"sessionID,omitempty"`
+	BaseRevision             basesession.Revision                `json:"baseRevision,omitempty"`
+	WorkflowRevision         basesession.Revision                `json:"workflowRevision,omitempty"`
+	TurnID                   basesession.TurnID                  `json:"turnID,omitempty"`
+	TurnRevision             basesession.Revision                `json:"turnRevision,omitempty"`
+	ExecutionID              workflowsessionRuntime.ExecutionID  `json:"executionID,omitempty"`
+	ExecutionRevision        basesession.Revision                `json:"executionRevision,omitempty"`
+	WorkflowEventSequence    uint64                              `json:"workflowEventSequence,omitempty"`
+	MessageIDs               []basesession.MessageID             `json:"messageIDs,omitempty"`
+	OperationIDs             []basesession.ModelOperationID      `json:"operationIDs,omitempty"`
+	ToolCallIDs              []basesession.ToolCallID            `json:"toolCallIDs,omitempty"`
+	AlreadyActiveToolCallIDs []basesession.ToolCallID            `json:"alreadyActiveToolCallIDs,omitempty"`
+	WaitIDs                  []basesession.WaitID                `json:"waitIDs,omitempty"`
+	ActivityIDs              []workflowsessionRuntime.ActivityID `json:"activityIDs,omitempty"`
+	WorkItemIDs              []workflowsessionRuntime.WorkItemID `json:"workItemIDs,omitempty"`
+	AppInstanceIDs           []basesession.AppInstanceID         `json:"appInstanceIDs,omitempty"`
+	Rejection                *SessionCommandRejection            `json:"rejection,omitempty"`
+	PreparationFailure       *SessionPreparationFailure          `json:"preparationFailure,omitempty"`
+	Message                  string                              `json:"message,omitempty"`
 }
 
 type UnifiedSessionSnapshot struct {
@@ -525,23 +572,11 @@ func (s *SessionService) Submit(
 		effectiveConfiguration = preparedConfiguration
 	}
 
-	bindings := selection.Bindings
-	_, hasSelectedAgent := bindings[s.config.DefaultAgentBinding]
-	needsMergedBindings := len(command.Bindings) != 0 ||
-		(!hasSelectedAgent && effectiveConfiguration.Agent != nil)
-	if needsMergedBindings {
-		bindings = make(
-			map[string]basesession.ArtifactSelection,
-			len(selection.Bindings)+len(command.Bindings)+1,
-		)
-		maps.Copy(bindings, selection.Bindings)
-		maps.Copy(bindings, command.Bindings)
-	}
-	if effectiveConfiguration.Agent != nil {
-		if _, exists := bindings[s.config.DefaultAgentBinding]; !exists {
-			bindings[s.config.DefaultAgentBinding] = *effectiveConfiguration.Agent
-		}
-	}
+	bindings := s.effectiveWorkflowBindings(
+		selection.Bindings,
+		effectiveConfiguration,
+		command.Bindings,
+	)
 
 	var turnLimits *basesession.TurnLimits
 	var executionLimits *workflowsessionRuntime.ExecutionBudget
@@ -1059,18 +1094,44 @@ func (s *SessionService) receipt(
 	if base != nil {
 		output.CommandID = base.CommandID
 		output.Accepted = base.Accepted
+		output.Committed = base.Accepted
 		output.Duplicate = base.Duplicate
 		output.BaseRevision = base.SessionRevision
+		output.TurnID = base.TurnID
+		output.TurnRevision = base.TurnRevision
 		output.MessageIDs = base.MessageIDs
+		output.OperationIDs = base.OperationIDs
+		output.ToolCallIDs = base.ToolCallIDs
+		output.AlreadyActiveToolCallIDs = base.AlreadyActiveToolCallIDs
+		output.WaitIDs = base.WaitIDs
 		output.Message = base.Message
+		if base.PreparationFailure != nil {
+			output.PreparationFailure = &SessionPreparationFailure{
+				Code:       base.PreparationFailure.Code,
+				Message:    base.PreparationFailure.Message,
+				Resolution: base.PreparationFailure.Resolution,
+			}
+		}
+		if !base.Accepted {
+			output.Rejection = sessionCommandRejection(
+				SessionCommandRejectionOwnerBase,
+				base.Message,
+			)
+		}
 	}
 	if workflow != nil {
 		output.CommandID = workflow.CommandID
 		output.Accepted = workflow.Accepted
+		output.Committed = workflow.Accepted
 		output.Duplicate = workflow.Duplicate
 		output.Pending = workflow.Pending
 		output.WorkflowRevision = workflow.SessionRevision
 		output.ExecutionID = workflow.ExecutionID
+		output.ExecutionRevision = workflow.ExecutionRevision
+		output.ActivityIDs = workflow.ActivityIDs
+		output.WorkItemIDs = workflow.WorkItemIDs
+		output.WaitIDs = workflow.WaitIDs
+		output.AppInstanceIDs = workflow.AppInstanceIDs
 		if len(output.MessageIDs) == 0 {
 			output.MessageIDs = workflow.MessageIDs
 		} else {
@@ -1088,8 +1149,31 @@ func (s *SessionService) receipt(
 	}
 	if session, err := s.workflow.GetSession(ctx, sessionID); err == nil {
 		output.WorkflowRevision = session.WorkflowRevision
+		output.WorkflowEventSequence = session.WorkflowEventSequence
+		if output.ExecutionID != "" {
+			for _, execution := range session.Executions {
+				if execution.ID == output.ExecutionID {
+					output.ExecutionRevision = execution.Revision
+					break
+				}
+			}
+		}
 	}
 	return output
+}
+
+func sessionCommandRejection(
+	owner SessionCommandRejectionOwner,
+	message string,
+) *SessionCommandRejection {
+	if message == "" {
+		message = "WorkflowSession rejected the command."
+	}
+	return &SessionCommandRejection{
+		Code:    SessionCommandRejectionCodeRejected,
+		Owner:   owner,
+		Message: message,
+	}
 }
 
 func receiptFromBase(
@@ -1098,16 +1182,37 @@ func receiptFromBase(
 	if receipt == nil {
 		return nil
 	}
-	return &SessionCommandReceipt{
-		CommandID:    receipt.CommandID,
-		Accepted:     receipt.Accepted,
-		Duplicate:    receipt.Duplicate,
-		SessionID:    receipt.SessionID,
-		Pending:      false,
-		BaseRevision: receipt.SessionRevision,
-		MessageIDs:   receipt.MessageIDs,
-		Message:      receipt.Message,
+	output := &SessionCommandReceipt{
+		CommandID:                receipt.CommandID,
+		Accepted:                 receipt.Accepted,
+		Committed:                receipt.Accepted,
+		Duplicate:                receipt.Duplicate,
+		SessionID:                receipt.SessionID,
+		Pending:                  false,
+		BaseRevision:             receipt.SessionRevision,
+		TurnID:                   receipt.TurnID,
+		TurnRevision:             receipt.TurnRevision,
+		MessageIDs:               receipt.MessageIDs,
+		OperationIDs:             receipt.OperationIDs,
+		ToolCallIDs:              receipt.ToolCallIDs,
+		AlreadyActiveToolCallIDs: receipt.AlreadyActiveToolCallIDs,
+		WaitIDs:                  receipt.WaitIDs,
+		Message:                  receipt.Message,
 	}
+	if receipt.PreparationFailure != nil {
+		output.PreparationFailure = &SessionPreparationFailure{
+			Code:       receipt.PreparationFailure.Code,
+			Message:    receipt.PreparationFailure.Message,
+			Resolution: receipt.PreparationFailure.Resolution,
+		}
+	}
+	if !receipt.Accepted {
+		output.Rejection = sessionCommandRejection(
+			SessionCommandRejectionOwnerBase,
+			receipt.Message,
+		)
+	}
+	return output
 }
 
 func derivedCommandID(

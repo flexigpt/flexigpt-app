@@ -40,6 +40,7 @@ type WorkflowSessionParams struct {
 	BaseTurns       *basesession.Runtime
 	DirectTools     basesession.DirectToolService
 	DefaultWorkflow basesession.ArtifactSelection
+	Catalog         workflowruntime.WorkflowCatalog
 }
 
 func newWorkflowSessionAdmission(
@@ -127,7 +128,13 @@ func InitComposedWorkflowSessionRuntime(
 
 	events := params.Events
 	if events == nil {
-		events = wrapper
+		events = newWorkflowSessionRuntimeEventPublisher(wrapper)
+	}
+	catalog := params.Catalog
+	if catalog == nil {
+		catalog = workflowruntime.NewStaticWorkflowCatalog(
+			params.DefaultWorkflow,
+		)
 	}
 	dependencies := workflowsessionRuntime.RuntimeDependencies{
 		Binder:      baseBinder,
@@ -156,16 +163,8 @@ func InitComposedWorkflowSessionRuntime(
 		params.Workflow,
 		workflowruntime.SessionServiceConfig{
 			DefaultWorkflow: params.DefaultWorkflow,
+			Catalog:         catalog,
 		},
-	)
-	if err != nil {
-		runtimeValue.Close()
-		return err
-	}
-
-	commands, err := workflowruntime.NewWorkflowCommandService(
-		runtimeValue,
-		params.Workflow,
 	)
 	if err != nil {
 		runtimeValue.Close()
@@ -174,7 +173,6 @@ func InitComposedWorkflowSessionRuntime(
 	if err := InitWorkflowSessionWrapper(
 		wrapper,
 		runtimeValue,
-		commands,
 		service,
 	); err != nil {
 		runtimeValue.Close()

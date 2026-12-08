@@ -1,6 +1,17 @@
 import type { KeyboardEvent as ReactKeyboardEvent, SubmitEventHandler } from 'react';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { FiAlertTriangle, FiEdit2, FiFastForward, FiPlay, FiSend, FiTool, FiTrash2, FiX } from 'react-icons/fi';
+import {
+	FiAlertTriangle,
+	FiCheck,
+	FiEdit2,
+	FiFastForward,
+	FiPlay,
+	FiSend,
+	FiSliders,
+	FiTool,
+	FiTrash2,
+	FiX,
+} from 'react-icons/fi';
 
 import { useMenuStore, useStoreState } from '@ariakit/react';
 import { Plate, PlateContent } from 'platejs/react';
@@ -15,6 +26,7 @@ import type { ToolArgsTarget, ToolListItem, ToolSelectionIssue, ToolStoreChoice 
 import type { WorkspaceConversationSelection } from '@/spec/workspace';
 import { SkillSessionSyncMode } from '@/spec/skill';
 import { ToolImplType } from '@/spec/tool';
+import { WorkflowSessionAdditionalInputState } from '@/spec/workflowsession_catalog';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
@@ -33,6 +45,8 @@ import type { AgentSystemPromptController } from '@/chats/composer/skills/use_ag
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
+import type { WorkflowComposerInputControl } from '@/chats/workflowsession/workflowsession_draft';
+import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
 import { DirectoryChip } from '@/chats/composer/attachments/attachment_directory_chip';
 import { isAttachmentMissing, uiAttachmentKey } from '@/chats/composer/attachments/attachment_editor_utils';
 import { StandaloneAttachmentsChip } from '@/chats/composer/attachments/attachment_standalone_chips';
@@ -66,7 +80,8 @@ import {
 	effectiveArtifactSelections,
 	hydrateSessionMCPOverrides,
 	hydrateSessionToolOverrides,
-} from '@/chats/session/session_composer_restore';
+} from '@/chats/workflowsession/base_composer_restore';
+import { WorkflowWorkItemChips } from '@/chats/workflowsession/workflow_work_item_chips';
 
 interface SkillStateApplyOptions {
 	syncSession?: SkillSessionSyncMode;
@@ -125,6 +140,12 @@ interface EditorAreaProps {
 	onSkipSessionToolCall: (call: UIToolCall) => void;
 	stagedAppContextUpdateCount: number;
 	onDiscardStagedAppContext: () => void;
+	workflowInput?: WorkflowComposerInputControl;
+	reviewItemCount: number;
+	onOpenReview: () => void;
+	workflowManualItems: WorkflowManualWorkItem[];
+	onExecuteWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
+	onRetryWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
 }
 
 function focusMenuSearchOrFirstItem(menuElement: HTMLElement | null | undefined) {
@@ -167,6 +188,12 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		onSkipSessionToolCall,
 		stagedAppContextUpdateCount,
 		onDiscardStagedAppContext,
+		workflowInput,
+		reviewItemCount,
+		onOpenReview,
+		workflowManualItems,
+		onExecuteWorkflowWorkItem,
+		onRetryWorkflowWorkItem,
 	},
 	ref
 ) {
@@ -370,7 +397,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		directoryGroups.length > 0 ||
 		toolOutputs.length > 0 ||
 		sessionToolCalls.length > 0 ||
-		sessionToolOutputs.length > 0;
+		sessionToolOutputs.length > 0 ||
+		workflowManualItems.length > 0;
 
 	useEffect(() => {
 		return () => {
@@ -776,8 +804,10 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		const hasAttachments = attachments.length > 0;
 		const hasOutputs = toolOutputs.length > 0;
 		const hasMCPContent = mcp.selectedServerCount > 0 || mcpAppContextUpdates.length > 0;
+		const hasWorkflowData = workflowInput?.hasSubmissionData ?? false;
+		const allowsEmptyWorkflowSubmission = workflowInput?.allowsEmptySubmission ?? false;
 
-		return hasAttachments || hasOutputs || hasMCPContent;
+		return hasAttachments || hasOutputs || hasMCPContent || hasWorkflowData || allowsEmptyWorkflowSubmission;
 	}, [
 		attachments.length,
 		hasBlockingToolArgs,
@@ -789,6 +819,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		mcp.selectedServerCount,
 		mcpAppContextUpdates.length,
 		toolOutputs.length,
+		workflowInput?.allowsEmptySubmission,
+		workflowInput?.hasSubmissionData,
 		workspaceExecutionBlocked,
 	]);
 
@@ -878,6 +910,10 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			setSubmitError('Some local attachments are no longer available. Ignore them or remove them before sending.');
 			return;
 		}
+		if (workflowInput?.blocksSubmission) {
+			setSubmitError(workflowInput.accessibleLabel);
+			return;
+		}
 
 		if (isSubmittingRef.current || isInputLocked || !isSendButtonEnabled) {
 			return;
@@ -913,13 +949,17 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			const hasAttachmentsToSend = attachments.length > 0;
 			const hasToolOutputsToSend = finalToolOutputs.length > 0;
 			const hasMCPContentToSend = mcp.selectedServerCount > 0 || mcpAppContextUpdates.length > 0;
+			const hasWorkflowData = workflowInput?.hasSubmissionData ?? false;
+			const allowsEmptyWorkflowSubmission = workflowInput?.allowsEmptySubmission ?? false;
 
 			if (
 				!hasNonEmptyText &&
 				!hasAttachmentsToSend &&
 				!hasToolOutputsToSend &&
 				!hasMCPContentToSend &&
-				!hasContinuationToSend
+				!hasContinuationToSend &&
+				!hasWorkflowData &&
+				!allowsEmptyWorkflowSubmission
 			) {
 				setSubmitError('Nothing to send. Add text, attachments, tool outputs, or MCP context first.');
 				return;
@@ -1031,6 +1071,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		toolSelectionIssues,
 		webSearchTemplates,
 		workspace,
+		workflowInput,
 		workspaceExecutionBlocked,
 	]);
 
@@ -1672,12 +1713,64 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 												setToolOutputs(previous => previous.filter(candidate => candidate.id !== output.id));
 											}}
 										/>
+										<WorkflowWorkItemChips
+											items={workflowManualItems}
+											onExecute={onExecuteWorkflowWorkItem}
+											onRetry={onRetryWorkflowWorkItem}
+										/>
 									</div>
 								) : null}
 							</div>
 						</div>
 
 						<div className="flex shrink-0 flex-col items-end justify-end gap-2 p-1">
+							{workflowInput?.visible ? (
+								<HoverTip content={workflowInput.accessibleLabel} placement="left">
+									<button
+										type="button"
+										className={`btn btn-circle btn-sm bg-base-100 shrink-0 border-2 ${
+											workflowInput.state === WorkflowSessionAdditionalInputState.Incomplete ||
+											workflowInput.state === WorkflowSessionAdditionalInputState.Invalid
+												? 'border-error text-error'
+												: 'border-warning text-warning'
+										}`}
+										onClick={workflowInput.open}
+										aria-label={workflowInput.accessibleLabel}
+									>
+										{workflowInput.state === WorkflowSessionAdditionalInputState.Incomplete ||
+										workflowInput.state === WorkflowSessionAdditionalInputState.Invalid ? (
+											<FiAlertTriangle size={17} aria-hidden="true" />
+										) : (
+											<FiSliders size={17} aria-hidden="true" />
+										)}
+										<span className="sr-only">{workflowInput.accessibleLabel}</span>
+										{workflowInput.state === WorkflowSessionAdditionalInputState.Edited ? (
+											<FiCheck
+												className="bg-base-100 absolute right-0 bottom-0 rounded-full"
+												size={10}
+												aria-hidden="true"
+											/>
+										) : null}
+									</button>
+								</HoverTip>
+							) : null}
+
+							{reviewItemCount > 0 ? (
+								<HoverTip
+									content={`${reviewItemCount} request${reviewItemCount === 1 ? '' : 's'} need review`}
+									placement="left"
+								>
+									<button
+										type="button"
+										className="btn btn-circle btn-info btn-sm shrink-0"
+										onClick={onOpenReview}
+										aria-label={`${reviewItemCount} requests need review`}
+									>
+										<span className="text-xs font-semibold">{reviewItemCount}</span>
+									</button>
+								</HoverTip>
+							) : null}
+
 							{showPendingToolControls ? (
 								<>
 									<HoverTip content="Execute pending Session tools" placement="left">
@@ -1726,7 +1819,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 								</HoverTip>
 							) : null}
 
-							<HoverTip content={sendActionText} placement="left">
+							<HoverTip content={workflowInput?.submitLabel ?? sendActionText} placement="left">
 								<button
 									type="button"
 									className={`btn btn-circle btn-neutral btn-sm shrink-0 ${!isSendButtonEnabled ? 'btn-disabled' : ''}`}
@@ -1737,7 +1830,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 										}
 										void doSubmit();
 									}}
-									aria-label={sendActionText}
+									aria-label={workflowInput?.submitLabel ?? sendActionText}
 								>
 									<FiSend size={18} />
 								</button>

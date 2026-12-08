@@ -18,6 +18,7 @@ export const workflowSessionLabels = {
 } as const;
 
 export function workflowSessionDisplayName(selection?: WorkflowSessionSelection): string {
+	// Catalog discovery enriches current selections for future preparation.
 	const displayName = selection?.displayName?.trim();
 
 	if (displayName) {
@@ -28,12 +29,6 @@ export function workflowSessionDisplayName(selection?: WorkflowSessionSelection)
 	// is unavailable. Omitted selection has the documented Base Workflow
 	// meaning; an explicit unavailable selection remains a generic Workflow.
 	return selection ? 'Workflow' : 'Base Workflow';
-}
-
-export function workflowSessionDescription(selection?: WorkflowSessionSelection): string | undefined {
-	const description = selection?.description?.trim();
-
-	return description || undefined;
 }
 
 export function humanizeWorkflowState(value: string | undefined): string {

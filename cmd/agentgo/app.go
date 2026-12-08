@@ -82,9 +82,6 @@ func (a *App) ServiceStartup(
 	if a.desktop == nil || a.window == nil {
 		return errors.New("wails application is not initialized")
 	}
-	if a.sessionRuntimeAPI != nil {
-		a.sessionRuntimeAPI.setApplication(a.ctx, a.desktop)
-	}
 	if a.workflowSessionAPI != nil {
 		a.workflowSessionAPI.setApplication(a.desktop)
 	}
@@ -779,7 +776,9 @@ func (a *App) initManagers() {
 		a.workflowSessionAPI,
 		sessionStore,
 		WorkflowSessionParams{
-			Events:      a.workflowSessionAPI,
+			Events: newWorkflowSessionRuntimeEventPublisher(
+				a.workflowSessionAPI,
+			),
 			Workflow:    workflowAdmission,
 			BaseTurns:   a.sessionRuntimeAPI.baseSessionRuntime(),
 			DirectTools: a.sessionRuntimeAPI.directToolService(),

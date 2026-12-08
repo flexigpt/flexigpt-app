@@ -9,6 +9,7 @@ import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
+import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
 import { ComposerBox } from '@/chats/composer/composer_box';
 
 function TabInputPaneInner(props: {
@@ -47,6 +48,11 @@ function TabInputPaneInner(props: {
 	onSkipSessionToolCall: (call: UIToolCall) => void;
 	stagedAppContextUpdateCount: number;
 	onDiscardStagedAppContext: () => void;
+	reviewItemCount: number;
+	onOpenReview: () => void;
+	workflowManualItems: WorkflowManualWorkItem[];
+	onExecuteWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
+	onRetryWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
 	workflowSelection?: WorkflowSessionSelection;
 }) {
 	const {
@@ -76,6 +82,11 @@ function TabInputPaneInner(props: {
 		onSkipSessionToolCall,
 		stagedAppContextUpdateCount,
 		onDiscardStagedAppContext,
+		reviewItemCount,
+		onOpenReview,
+		workflowManualItems,
+		onExecuteWorkflowWorkItem,
+		onRetryWorkflowWorkItem,
 		workflowSelection,
 	} = props;
 
@@ -129,6 +140,11 @@ function TabInputPaneInner(props: {
 				onSkipSessionToolCall={onSkipSessionToolCall}
 				stagedAppContextUpdateCount={stagedAppContextUpdateCount}
 				onDiscardStagedAppContext={onDiscardStagedAppContext}
+				reviewItemCount={reviewItemCount}
+				onOpenReview={onOpenReview}
+				workflowManualItems={workflowManualItems}
+				onExecuteWorkflowWorkItem={onExecuteWorkflowWorkItem}
+				onRetryWorkflowWorkItem={onRetryWorkflowWorkItem}
 				workflowSelection={workflowSelection}
 			/>
 		</div>
@@ -163,6 +179,8 @@ export const TabInputPane = memo(TabInputPaneInner, (previous, next) => {
 		previous.sessionToolCalls === next.sessionToolCalls &&
 		previous.sessionToolOutputs === next.sessionToolOutputs &&
 		previous.stagedAppContextUpdateCount === next.stagedAppContextUpdateCount &&
+		previous.reviewItemCount === next.reviewItemCount &&
+		previous.workflowManualItems === next.workflowManualItems &&
 		previous.workflowSelection?.generation === next.workflowSelection?.generation &&
 		previous.workflowSelection?.workflow.artifactID === next.workflowSelection?.workflow.artifactID
 	);

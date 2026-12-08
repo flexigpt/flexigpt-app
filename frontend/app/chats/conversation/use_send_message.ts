@@ -13,14 +13,14 @@ import { workflowSessionManagementAPI } from '@/apis/baseapi';
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
-import { continuationInputForTurn } from '@/chats/session/session_attachment_input';
-import { selectedSessionTurn } from '@/chats/session/session_commands';
-import { getSessionTurnComposerState } from '@/chats/session/session_composer_state';
+import { continuationInputForTurn } from '@/chats/workflowsession/base_attachment_input';
+import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
+import { getSessionTurnComposerState } from '@/chats/workflowsession/base_composer_state';
 import {
 	projectSessionSnapshotToConversation,
 	sessionConfigurationForMessage,
 	sessionTurnIsActive,
-} from '@/chats/session/session_projection';
+} from '@/chats/workflowsession/base_projection';
 import {
 	requireAcceptedWorkflowSessionCommand,
 	workflowExecutionIsActive,
@@ -138,6 +138,11 @@ export function useSendMessage({
 							meta: workflowSessionCommandMeta(),
 							title,
 							defaults: submission.configuration,
+							...(submission.workflowSelection
+								? {
+										workflow: submission.workflowSelection,
+									}
+								: {}),
 						}),
 						'Create WorkflowSession'
 					);
@@ -163,6 +168,8 @@ export function useSendMessage({
 							sessionID: created.sessionID,
 							input: submission.input,
 							configuration: submission.configuration,
+							...(submission.bindings ? { bindings: submission.bindings } : {}),
+							...(submission.limits ? { limits: submission.limits } : {}),
 						}),
 						'Submit WorkflowSession work'
 					);
@@ -209,6 +216,9 @@ export function useSendMessage({
 						sessionID: tab.sessionID,
 						input: submission.input,
 						configuration: submission.configuration,
+						...(submission.workflowSelection ? { workflowSelection: submission.workflowSelection } : {}),
+						...(submission.bindings ? { bindings: submission.bindings } : {}),
+						...(submission.limits ? { limits: submission.limits } : {}),
 					}),
 					'Submit WorkflowSession work'
 				);
@@ -407,6 +417,9 @@ export function useSendMessage({
 						replaceMessageID: tab.editingMessageId,
 						input: submission.input,
 						configuration: submission.configuration,
+						...(submission.workflowSelection ? { workflowSelection: submission.workflowSelection } : {}),
+						...(submission.bindings ? { bindings: submission.bindings } : {}),
+						...(submission.limits ? { limits: submission.limits } : {}),
 						...(payload.carryForwardToolResultIDs?.length
 							? {
 									carryForwardToolResultIDs: payload.carryForwardToolResultIDs,

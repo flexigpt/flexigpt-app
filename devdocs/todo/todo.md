@@ -15,6 +15,8 @@
 - [ ] need model name nad reasoning/temp somewhere when composer is hidden
 - [ ] a lot of diffs in the chat slows down the chat a lot especially when streaming later.
 - [ ] add file in diff always said need info even if a evidence in previous attached files says that there is a valid and inside the already attached paths exist. we should not exec on relative paths, but if a concrete absolute path which is inside any of the folders of previously attached files exist then we should say ok to that path.
+- [ ] previous hunks next hunks need some coloring
+- [ ] already applied hunk shoudl not block hunk application or file application
 
 ## M-n
 

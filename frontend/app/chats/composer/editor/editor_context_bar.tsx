@@ -4,7 +4,6 @@ import { FiSettings, FiSliders } from 'react-icons/fi';
 import { Link } from 'react-router';
 
 import type { ModelRequestPatch, UIModelOption } from '@/spec/model';
-import type { WorkflowSessionSelection } from '@/spec/workflowsession';
 import { ReasoningType } from '@/spec/inference';
 import { SessionModelDefaultField } from '@/spec/session';
 
@@ -13,6 +12,7 @@ import { HoverTip } from '@/components/hover_tip';
 
 import type { AgentManagerState } from '@/chats/composer/agents/use_agent_manager';
 import type { ComposerContextController } from '@/chats/composer/editor/use_editor_context_state';
+import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
 import { AgentDropdown } from '@/chats/composer/agents/agent_dropdown';
 import { AdvancedParamsModal } from '@/chats/composer/models/advanced_params_modal';
 import { ModelDropdown } from '@/chats/composer/models/model_dropdown';
@@ -26,7 +26,7 @@ import { WorkflowSelector } from '@/chats/workflowsession/workflow_selector';
 interface ContextBarProps {
 	context: ComposerContextController;
 	agent: AgentManagerState;
-	workflowSelection?: WorkflowSessionSelection;
+	workflowDraft: WorkflowSessionDraft;
 }
 
 function ModelSetupAction({
@@ -77,14 +77,14 @@ function getHybridReasoningPreference(patch: ModelRequestPatch | undefined): boo
 	return undefined;
 }
 
-export function ContextBar({ context, agent, workflowSelection }: ContextBarProps) {
+export function ContextBar({ context, agent, workflowDraft }: ContextBarProps) {
 	const [isAdvancedModalOpen, setIsAdvancedModalOpen] = useState(false);
 	const hybridPreference = getHybridReasoningPreference(context.selectedModel.requestPatch);
 
 	if (!context.hasRunnableModel) {
 		return (
 			<div className="bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 sm:grid-cols-2 xl:mx-4">
-				<WorkflowSelector selection={workflowSelection} disabled={false} />
+				<WorkflowSelector draft={workflowDraft} disabled={false} />
 				<ModelSetupAction
 					unavailableReason={context.modelCatalogUnavailableReason}
 					hasCatalogError={context.modelCatalogError !== null}
@@ -95,7 +95,7 @@ export function ContextBar({ context, agent, workflowSelection }: ContextBarProp
 
 	return (
 		<div className="bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 sm:grid-cols-2 xl:mx-4 xl:grid-cols-7">
-			<WorkflowSelector selection={workflowSelection} />
+			<WorkflowSelector draft={workflowDraft} />
 
 			<AgentDropdown manager={agent} />
 

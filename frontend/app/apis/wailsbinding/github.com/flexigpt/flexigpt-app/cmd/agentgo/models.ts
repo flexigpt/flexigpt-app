@@ -9,22 +9,13 @@ import * as document$0 from "../../../agentskills-go/document/models.js";
 import * as spec$0 from "../../../agentskills-go/runtime/spec/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as basesession$0 from "../../internal/agentruntime-go/basesession/models.js";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as auth$0 from "../../internal/agentruntime-go/mcp/auth/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as server$0 from "../../internal/agentruntime-go/mcp/server/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as workflowsession$0 from "../../internal/agentruntime-go/workflowsession/models.js";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as model$0 from "../../internal/artifactory-go/store/artifact/model/models.js";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
-import * as jsonutil$0 from "../../internal/jsonutil/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as mcp$0 from "../../internal/llmartifactory-go/mcp/models.js";
@@ -85,18 +76,4 @@ export interface MCPServerRuntimeDetails {
 export interface MCPSettingsView {
     "settings": auth$0.MCPAuthSettings;
     "revision": number;
-}
-
-export interface WorkflowStartCommand {
-    "meta": workflowsession$0.CommandMeta;
-    "sessionID": basesession$0.SessionID;
-    "executionID"?: workflowsession$0.ExecutionID;
-    "workflow": basesession$0.ArtifactSelection;
-    "input": jsonutil$0.CanonicalValue;
-}
-
-export interface WorkflowTriggerRegistrationCommand {
-    "meta": workflowsession$0.CommandMeta;
-    "sessionID": basesession$0.SessionID;
-    "workflow": basesession$0.ArtifactSelection;
 }

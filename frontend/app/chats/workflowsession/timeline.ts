@@ -9,7 +9,7 @@ import {
 	WorkflowWorkItemType,
 } from '@/spec/workflowsession';
 
-import { projectSessionSnapshotToConversation } from '@/chats/session/session_projection';
+import { projectSessionSnapshotToConversation } from '@/chats/workflowsession/base_projection';
 import { workflowSessionDisplayName } from '@/chats/workflowsession/workflowsession_presentation';
 
 type WorkflowTimelineOrigin = 'workflow' | 'workflow-tool' | 'request' | 'result' | 'recovery';

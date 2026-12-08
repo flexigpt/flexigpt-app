@@ -29,7 +29,7 @@ export function parseChatWorkflowStarterSearchParams(searchParams: URLSearchPara
 
 	return {
 		workflowID: workflowID || undefined,
-		draft,
+		draft: draft,
 		agent: hasCompleteAgentRef
 			? {
 					rootID: agentRootID,

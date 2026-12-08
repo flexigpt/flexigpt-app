@@ -61,15 +61,18 @@ import type {
 	SessionV3WorkflowSelectionRequest,
 	SessionV3WorkflowSession,
 } from '@/spec/sessionv3';
-import type { WorkflowStartCommand, WorkflowTriggerRegistrationCommand } from '@/spec/workflow';
+import type {
+	WorkflowSessionCatalogOption,
+	WorkflowSessionEntryDescription,
+	WorkflowSessionEntryDescriptionRequest,
+	WorkflowSessionPreparationRequest,
+	WorkflowSessionPreparationSummary,
+} from '@/spec/workflowsession_catalog';
 import { SessionAutomationHoldScope, SessionWaitResolution } from '@/spec/session_base';
-import {
-	SessionV3RuntimeEventKind,
-	SessionV3TriggerRegistrationState,
-	SessionV3WaitResolution,
-} from '@/spec/sessionv3';
+import { SessionV3TriggerRegistrationState, SessionV3WaitResolution } from '@/spec/sessionv3';
 
 import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
+import { enumToWails, requiredObject } from '@/apis/wailsapi/transport';
 import {
 	sessionV3BaseCommandReceiptFromWails,
 	sessionV3ConversationProjectionFromWails,
@@ -85,8 +88,10 @@ import {
 	sessionV3WorkflowCommandReceiptFromWails,
 	sessionV3WorkflowProjectionFromWails,
 	sessionV3WorkflowSessionFromWails,
-} from '@/apis/wailsapi/sessionv3_projection';
-import { enumToWails, requiredObject } from '@/apis/wailsapi/transport';
+	workflowSessionCatalogOptionsFromWails,
+	workflowSessionEntryDescriptionFromWails,
+	workflowSessionPreparationSummaryFromWails,
+} from '@/apis/wailsapi/workflowsession_projection';
 import {
 	ExportSemanticSession,
 	ListWorkflowExecutions,
@@ -112,15 +117,16 @@ import {
 	GetConversation,
 	GetSessionSnapshot,
 	GetTurnSnapshot,
+	GetWorkflowEntryDescription,
+	ListWorkflowOptions,
 	OpenAppView,
 	PauseExecution,
 	PauseTurn,
 	PrepareUserMessageSkillTemplate,
+	PrepareWorkflowSubmission,
 	PreviewInstructionSkill,
 	PublishConversation,
-	PublishRuntimeEvent,
 	ReadAppResource,
-	RegisterWorkflowTriggers,
 	RenameSession,
 	ResolveDirectToolWait,
 	ResolveTurnWait,
@@ -135,13 +141,12 @@ import {
 	SignalExecution,
 	SkipCall,
 	StageAppContext,
-	StartWorkflow,
 	Submit,
 	UpdateContinuationInput,
 	UpdateSessionConfiguration,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/workflowsessionwrapper';
 
-const SESSION_V3_RUNTIME_EVENT_NAME = 'session-v3-runtime:event';
+const WORKFLOW_SESSION_RUNTIME_EVENT_NAME = 'workflow-session:event';
 
 type RuntimeEventListener = (event: SessionV3RuntimeEvent) => void;
 
@@ -156,15 +161,14 @@ type WailsSetAutomationHoldCommand = Parameters<typeof SetAutomationHold>[0];
 type WailsExecuteDirectToolCommand = Parameters<typeof ExecuteDirectTool>[0];
 type WailsResolveDirectToolWaitCommand = Parameters<typeof ResolveDirectToolWait>[0];
 type WailsPublishConversationCommand = Parameters<typeof PublishConversation>[0];
-type WailsRuntimeEvent = Parameters<typeof PublishRuntimeEvent>[0];
 
 function dispatchRuntimeEvent(raw: unknown): void {
 	let event: SessionV3RuntimeEvent;
 
 	try {
-		event = sessionV3RuntimeEventFromWails(raw, SESSION_V3_RUNTIME_EVENT_NAME);
+		event = sessionV3RuntimeEventFromWails(raw, WORKFLOW_SESSION_RUNTIME_EVENT_NAME);
 	} catch (error) {
-		console.error('Invalid Session V3 runtime event payload:', error, raw);
+		console.error('Invalid WorkflowSession runtime event payload:', error, raw);
 		return;
 	}
 
@@ -172,7 +176,7 @@ function dispatchRuntimeEvent(raw: unknown): void {
 		try {
 			listener(event);
 		} catch (error) {
-			console.error('Session V3 runtime event listener failed:', error);
+			console.error('WorkflowSession runtime event listener failed:', error);
 		}
 	}
 }
@@ -182,7 +186,7 @@ function attachRuntimeEventBridge(): void {
 		return;
 	}
 
-	runtimeEventBridgeUnsubscribe = Events.On(SESSION_V3_RUNTIME_EVENT_NAME, payload => {
+	runtimeEventBridgeUnsubscribe = Events.On(WORKFLOW_SESSION_RUNTIME_EVENT_NAME, payload => {
 		dispatchRuntimeEvent(payload);
 	});
 	runtimeEventBridgeAttached = true;
@@ -377,17 +381,6 @@ function publishConversationCommandToWails(
 	} as unknown as WailsPublishConversationCommand;
 }
 
-function runtimeEventToWails(event: SessionV3RuntimeEvent): WailsRuntimeEvent {
-	return {
-		...event,
-		kind: enumToWails<SessionV3RuntimeEventKind, WailsRuntimeEvent['kind']>(
-			event.kind,
-			SessionV3RuntimeEventKind,
-			'PublishRuntimeEvent.kind'
-		),
-	};
-}
-
 /**
  * Private Wails adapter for WorkflowSessionWrapper and SessionStoreWrapper.
  *
@@ -411,6 +404,28 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 			runtimeEventListeners.delete(listener);
 			detachRuntimeEventBridgeWhenUnused();
 		};
+	}
+
+	async listWorkflowOptions(): Promise<WorkflowSessionCatalogOption[]> {
+		return workflowSessionCatalogOptionsFromWails(await ListWorkflowOptions(), 'ListWorkflowOptions');
+	}
+
+	async getWorkflowEntryDescription(
+		request: WorkflowSessionEntryDescriptionRequest
+	): Promise<WorkflowSessionEntryDescription> {
+		return workflowSessionEntryDescriptionFromWails(
+			await GetWorkflowEntryDescription(request as Parameters<typeof GetWorkflowEntryDescription>[0]),
+			'GetWorkflowEntryDescription'
+		);
+	}
+
+	async prepareWorkflowSubmission(
+		request: WorkflowSessionPreparationRequest
+	): Promise<WorkflowSessionPreparationSummary> {
+		return workflowSessionPreparationSummaryFromWails(
+			await PrepareWorkflowSubmission(request as Parameters<typeof PrepareWorkflowSubmission>[0]),
+			'PrepareWorkflowSubmission'
+		);
 	}
 
 	async createSession(command: SessionV3CreateSessionCommand): Promise<SessionV3CommandReceipt> {
@@ -439,20 +454,6 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 				workflowSelectionToWails(selection) as Parameters<typeof SelectWorkflow>[2]
 			),
 			'SelectWorkflow'
-		);
-	}
-
-	async startWorkflow(command: WorkflowStartCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3WorkflowCommandReceiptFromWails(
-			await StartWorkflow(command as Parameters<typeof StartWorkflow>[0]),
-			'StartWorkflow'
-		);
-	}
-
-	async registerWorkflowTriggers(command: WorkflowTriggerRegistrationCommand): Promise<SessionV3CommandReceipt> {
-		return sessionV3WorkflowCommandReceiptFromWails(
-			await RegisterWorkflowTriggers(command as Parameters<typeof RegisterWorkflowTriggers>[0]),
-			'RegisterWorkflowTriggers'
 		);
 	}
 
@@ -653,10 +654,6 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 			await PublishConversation(publishConversationCommandToWails(command)),
 			'PublishConversation'
 		);
-	}
-
-	async publishRuntimeEvent(event: SessionV3RuntimeEvent): Promise<void> {
-		await PublishRuntimeEvent(runtimeEventToWails(event));
 	}
 
 	async getConversation(sessionID: SessionV3SessionID): Promise<SessionStoreConversationProjection> {

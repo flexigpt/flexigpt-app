@@ -1,8 +1,9 @@
-import { FiCheck, FiGitBranch } from 'react-icons/fi';
+import { useMemo } from 'react';
+import { FiAlertTriangle, FiCheck, FiGitBranch, FiRefreshCw } from 'react-icons/fi';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { WorkflowSessionSelection } from '@/spec/workflowsession';
+import { WorkflowSessionWorkflowAvailability } from '@/spec/workflowsession_catalog';
 
 import {
 	actionTriggerChipButtonClasses,
@@ -12,40 +13,63 @@ import {
 	ActionTriggerMenuHeader,
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuItemClasses,
+	actionTriggerMenuMetaClasses,
 } from '@/components/action_trigger_chip';
 import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { HoverTip } from '@/components/hover_tip';
-
+import { SearchableMenuInput } from '@/components/searchmenu/searchable_menu';
 import {
-	workflowSessionDescription,
-	workflowSessionDisplayName,
-} from '@/chats/workflowsession/workflowsession_presentation';
+	focusFirstSearchableMenuItem,
+	isSearchQueryActive,
+	rankSearchableItems,
+	useSearchableMenuState,
+} from '@/components/searchmenu/searchable_menu_utils';
+
+import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
+import { workflowSessionDisplayName } from '@/chats/workflowsession/workflowsession_presentation';
 
 interface WorkflowSelectorProps {
-	selection?: WorkflowSessionSelection;
+	draft: WorkflowSessionDraft;
 	disabled?: boolean;
 }
 
-/**
- * The selected Workflow is always visible. The generated bridge supplied to
- * this frontend does not yet expose Workflow discovery or entry descriptions,
- * so this component deliberately shows the effective Base fallback rather
- * than guessing an Artifact identifier.
- */
-export function WorkflowSelector({ selection, disabled = false }: WorkflowSelectorProps) {
-	const menu = useMenuStore({
-		placement: 'top-start',
-		focusLoop: true,
-	});
+function optionKey(option: WorkflowSessionDraft['options'][number]): string {
+	return `${option.selection.workflow.rootID}:${option.selection.workflow.artifactID}`;
+}
+
+export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorProps) {
+	const menu = useMenuStore({ placement: 'top-start', focusLoop: true });
 	const open = useStoreState(menu, 'open');
-	const hasExplicitSelection = selection !== undefined;
-	const label = workflowSessionDisplayName(selection);
-	const description = workflowSessionDescription(selection);
+	const contentElement = useStoreState(menu, 'contentElement');
+	const [query, setQuery] = useSearchableMenuState(open);
+
+	const visibleOptions = useMemo(() => {
+		if (!isSearchQueryActive(query)) {
+			return draft.options;
+		}
+
+		return rankSearchableItems(draft.options, {
+			query,
+			getKey: optionKey,
+			getFields: option => [
+				{ value: option.displayName, weight: 6 },
+				{ value: option.description, weight: 3 },
+				{ value: option.availabilityReason, weight: 1 },
+			],
+			fallbackCompare: (left, right) => left.displayName.localeCompare(right.displayName),
+		});
+	}, [draft.options, query]);
+
+	const selected = draft.selectedOption;
+	const label = selected?.displayName ?? workflowSessionDisplayName();
+	const firstAvailable = visibleOptions.find(
+		option => option.availability === WorkflowSessionWorkflowAvailability.Available
+	);
 
 	return (
 		<div className="relative w-full">
 			<HoverTip
-				content="Workflow is required. Base Workflow is used when no explicit workflow is selected."
+				content="Workflow selection applies to the next execution. Existing executions keep their accepted Workflow."
 				placement="top"
 				wrapperElement="div"
 				wrapperClassName="w-full"
@@ -54,11 +78,7 @@ export function WorkflowSelector({ selection, disabled = false }: WorkflowSelect
 					store={menu}
 					disabled={disabled}
 					className={`${actionTriggerChipButtonClasses} w-full justify-center ${
-						hasExplicitSelection
-							? 'border-secondary/50 bg-secondary/10 hover:bg-secondary/15'
-							: open
-								? 'border-base-300 bg-base-300/60'
-								: ''
+						selected ? 'border-secondary/50 bg-secondary/10 hover:bg-secondary/15' : ''
 					}`}
 					aria-label={`Workflow: ${label}`}
 				>
@@ -75,35 +95,102 @@ export function WorkflowSelector({ selection, disabled = false }: WorkflowSelect
 
 			<ActionTriggerMenu store={menu}>
 				<ActionTriggerMenuHeader>
+					<SearchableMenuInput
+						open={open}
+						query={query}
+						onQueryChange={setQuery}
+						placeholder="Search Workflows…"
+						disabled={draft.loading}
+						onFocusFirstItem={() => {
+							focusFirstSearchableMenuItem(contentElement);
+						}}
+						onEnterFirstResult={() => {
+							if (firstAvailable) {
+								draft.selectWorkflow(firstAvailable.selection);
+								menu.hide();
+							}
+						}}
+						onEscape={() => {
+							menu.hide();
+						}}
+					/>
+
 					<div className={actionTriggerMenuHeaderRowClasses}>
-						<div className="min-w-0 flex-1 truncate text-xs font-semibold">Workflow</div>
-						<span className="text-base-content/60 text-[11px]">Required</span>
+						<span className="min-w-0 flex-1 truncate text-xs font-semibold">Workflow</span>
+						<div className="flex shrink-0 items-center gap-2">
+							<span className={actionTriggerMenuMetaClasses}>Required</span>
+							<button
+								type="button"
+								className="btn btn-ghost btn-xs rounded-lg"
+								disabled={draft.loading}
+								onClick={() => {
+									void draft.selectWorkflowByArtifactID('');
+								}}
+								title="Refresh Workflow choices"
+							>
+								<FiRefreshCw size={13} />
+							</button>
+						</div>
 					</div>
+
+					{draft.error ? (
+						<div className="alert alert-warning rounded-xl text-xs">
+							<FiAlertTriangle size={14} />
+							<span>{draft.error}</span>
+						</div>
+					) : null}
 				</ActionTriggerMenuHeader>
 
-				<ActionTriggerMenuBody>
-					<MenuItem
-						store={menu}
-						disabled
-						hideOnClick={false}
-						className={`${actionTriggerMenuItemClasses} cursor-default justify-between opacity-100`}
-					>
-						<span>{label}</span>
-						<FiCheck size={14} className="text-secondary" aria-label="Selected workflow" />
-					</MenuItem>
+				<ActionTriggerMenuBody className="space-y-1">
+					{draft.loading && visibleOptions.length === 0 ? (
+						<div className={`${actionTriggerMenuItemClasses} text-base-content/60 cursor-default`}>
+							Loading Workflows…
+						</div>
+					) : null}
 
-					<div className="text-base-content/70 rounded-xl p-2 text-xs">
-						{description
-							? description
-							: 'Workflow discovery is not exposed by this installed bridge yet. New conversations use Base Workflow, and existing conversations retain their accepted workflow selection.'}
-					</div>
+					{visibleOptions.map(option => {
+						const available = option.availability === WorkflowSessionWorkflowAvailability.Available;
+						const selectedOption = selected && optionKey(selected) === optionKey(option);
+
+						return (
+							<MenuItem
+								key={optionKey(option)}
+								store={menu}
+								hideOnClick={available}
+								disabled={!available}
+								data-searchable-menu-item="true"
+								className={`${actionTriggerMenuItemClasses} min-h-14 items-start`}
+								onClick={() => {
+									if (!available) {
+										return;
+									}
+									draft.selectWorkflow(option.selection);
+								}}
+							>
+								<FiGitBranch size={14} className="mt-0.5 shrink-0" />
+								<div className="min-w-0 flex-1">
+									<div className="truncate text-xs font-medium">{option.displayName}</div>
+									{option.description ? (
+										<div className="text-base-content/70 mt-1 line-clamp-2 text-xs">{option.description}</div>
+									) : null}
+									{!available ? (
+										<div className="text-warning mt-1 text-xs">
+											{option.availabilityReason || 'This Workflow is unavailable.'}
+										</div>
+									) : null}
+								</div>
+								{option.isDefault ? <span className="badge badge-ghost badge-xs">Default</span> : null}
+								{selectedOption ? <FiCheck size={14} className="text-secondary mt-0.5 shrink-0" /> : null}
+							</MenuItem>
+						);
+					})}
 				</ActionTriggerMenuBody>
 
 				<ComposerDropdownSelectedPanel
-					label="Effective workflow"
-					ariaLabel="Effective workflow"
+					label="Selected Workflow"
+					ariaLabel="Selected Workflow"
 					isEmpty={false}
-					help="The workflow affects future submissions only. Existing executions keep their accepted workflow."
+					help="A Workflow controls future submission admission. The current conversation and historical executions remain unchanged."
 				>
 					<div className="bg-base-200 flex min-w-0 items-center gap-2 rounded-xl px-2 py-1">
 						<FiGitBranch size={13} className="shrink-0" />

@@ -1,0 +1,637 @@
+package workflowruntime
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"maps"
+	"sort"
+	"strings"
+
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
+	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
+)
+
+const workflowDisplayName = "Workflow"
+
+type WorkflowOptionAvailability string
+
+const (
+	WorkflowOptionAvailabilityAvailable   WorkflowOptionAvailability = "available"
+	WorkflowOptionAvailabilityUnavailable WorkflowOptionAvailability = "unavailable"
+)
+
+type WorkflowCatalogOption struct {
+	Workflow           basesession.ArtifactSelection `json:"workflow"`
+	DisplayName        string                        `json:"displayName"`
+	Description        string                        `json:"description,omitempty"`
+	Availability       WorkflowOptionAvailability    `json:"availability"`
+	AvailabilityReason string                        `json:"availabilityReason,omitempty"`
+	IsDefault          bool                          `json:"isDefault,omitempty"`
+}
+
+type WorkflowParticipantKind string
+
+const (
+	WorkflowParticipantKindAgent    WorkflowParticipantKind = "agent"
+	WorkflowParticipantKindModel    WorkflowParticipantKind = "model"
+	WorkflowParticipantKindTool     WorkflowParticipantKind = "tool"
+	WorkflowParticipantKindWorkflow WorkflowParticipantKind = "workflow"
+	WorkflowParticipantKindStep     WorkflowParticipantKind = "step"
+)
+
+type WorkflowEntryParticipant struct {
+	Key         string                  `json:"key"`
+	DisplayName string                  `json:"displayName"`
+	Description string                  `json:"description,omitempty"`
+	Kind        WorkflowParticipantKind `json:"kind"`
+	Replaceable bool                    `json:"replaceable"`
+}
+
+type WorkflowEntryInput struct {
+	Available              bool                    `json:"available"`
+	Schema                 jsonutil.CanonicalValue `json:"schema,omitempty"`
+	DefaultValue           jsonutil.CanonicalValue `json:"defaultValue,omitempty"`
+	Required               bool                    `json:"required"`
+	PrimaryTextDestination string                  `json:"primaryTextDestination,omitempty"`
+	SupportsJSON           bool                    `json:"supportsJSON"`
+}
+
+type WorkflowAttachmentDestinationKind string
+
+const (
+	WorkflowAttachmentDestinationSharedMessage WorkflowAttachmentDestinationKind = "sharedMessage"
+	WorkflowAttachmentDestinationWorkflowData  WorkflowAttachmentDestinationKind = "workflowData"
+)
+
+type WorkflowEntryAttachmentDestination struct {
+	Key         string                            `json:"key"`
+	DisplayName string                            `json:"displayName"`
+	Description string                            `json:"description,omitempty"`
+	Kind        WorkflowAttachmentDestinationKind `json:"kind"`
+	Default     bool                              `json:"default,omitempty"`
+}
+
+type WorkflowEntryTrigger struct {
+	Name        string `json:"name"`
+	DisplayName string `json:"displayName"`
+	Description string `json:"description,omitempty"`
+}
+
+type WorkflowEntryDescription struct {
+	Workflow               WorkflowCatalogOption                `json:"workflow"`
+	Input                  *WorkflowEntryInput                  `json:"input,omitempty"`
+	Participants           []WorkflowEntryParticipant           `json:"participants"`
+	AttachmentDestinations []WorkflowEntryAttachmentDestination `json:"attachmentDestinations"`
+	Triggers               []WorkflowEntryTrigger               `json:"triggers"`
+}
+
+type WorkflowPreparationSeverity string
+
+const (
+	WorkflowPreparationSeverityInfo    WorkflowPreparationSeverity = "info"
+	WorkflowPreparationSeverityWarning WorkflowPreparationSeverity = "warning"
+	WorkflowPreparationSeverityError   WorkflowPreparationSeverity = "error"
+)
+
+type WorkflowPreparationDiagnostic struct {
+	Code     string                      `json:"code"`
+	Message  string                      `json:"message"`
+	Severity WorkflowPreparationSeverity `json:"severity"`
+}
+
+type WorkflowPreparationParticipant struct {
+	Key              string                  `json:"key"`
+	DisplayName      string                  `json:"displayName"`
+	Kind             WorkflowParticipantKind `json:"kind"`
+	ModelDisplayName string                  `json:"modelDisplayName,omitempty"`
+	ModelSource      string                  `json:"modelSource,omitempty"`
+}
+
+type WorkflowPreparationSummary struct {
+	Entry               WorkflowEntryDescription         `json:"entry"`
+	Ready               bool                             `json:"ready"`
+	EffectiveModelCount int                              `json:"effectiveModelCount"`
+	Participants        []WorkflowPreparationParticipant `json:"participants"`
+	Diagnostics         []WorkflowPreparationDiagnostic  `json:"diagnostics,omitempty"`
+}
+
+type WorkflowEntryDescriptionRequest struct {
+	SessionID basesession.SessionID     `json:"sessionID,omitempty"`
+	Selection *WorkflowSelectionRequest `json:"selection,omitempty"`
+}
+
+type WorkflowPreparationRequest struct {
+	SessionID     basesession.SessionID                    `json:"sessionID,omitempty"`
+	Input         SubmitInput                              `json:"input"`
+	Configuration *basesession.SessionConfiguration        `json:"configuration,omitempty"`
+	Workflow      *WorkflowSelectionRequest                `json:"workflowSelection,omitempty"`
+	Bindings      map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
+	Limits        *SubmitLimits                            `json:"limits,omitempty"`
+}
+
+// WorkflowCatalog is setup-owned. It is intentionally narrow so application
+// composition can later provide installed Artifact discovery without making
+// Session Runtime depend on an Artifact Store or a Store wrapper.
+type WorkflowCatalog interface {
+	ListWorkflowOptions(
+		ctx context.Context,
+	) ([]WorkflowCatalogOption, error)
+}
+
+type StaticWorkflowCatalog struct {
+	options []WorkflowCatalogOption
+}
+
+func NewStaticWorkflowCatalog(
+	defaultWorkflow basesession.ArtifactSelection,
+) *StaticWorkflowCatalog {
+	if defaultWorkflow.RootID == "" || defaultWorkflow.ArtifactID == "" {
+		return &StaticWorkflowCatalog{}
+	}
+
+	return &StaticWorkflowCatalog{
+		options: []WorkflowCatalogOption{{
+			Workflow:     defaultWorkflow,
+			DisplayName:  "Base Workflow",
+			Description:  "A standard conversation response.",
+			Availability: WorkflowOptionAvailabilityAvailable,
+			IsDefault:    true,
+		}},
+	}
+}
+
+func (c *StaticWorkflowCatalog) ListWorkflowOptions(
+	_ context.Context,
+) ([]WorkflowCatalogOption, error) {
+	if c == nil {
+		return nil, nil
+	}
+	return jsonutil.CloneJSONInValue(c.options), nil
+}
+
+func (s *SessionService) ListWorkflowOptions(
+	ctx context.Context,
+) ([]WorkflowCatalogOption, error) {
+	if s == nil {
+		return nil, errors.New("workflow session service is unavailable")
+	}
+
+	catalog := s.config.Catalog
+	if catalog == nil {
+		catalog = NewStaticWorkflowCatalog(s.config.DefaultWorkflow)
+	}
+
+	options, err := catalog.ListWorkflowOptions(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	seen := make(map[string]struct{}, len(options))
+	for index := range options {
+		option := &options[index]
+		if err := basesession.ValidateArtifactSelection(option.Workflow); err != nil {
+			return nil, err
+		}
+		if strings.TrimSpace(option.DisplayName) == "" {
+			option.DisplayName = workflowDisplayName
+		}
+		switch option.Availability {
+		case "":
+			option.Availability = WorkflowOptionAvailabilityAvailable
+		case WorkflowOptionAvailabilityAvailable,
+			WorkflowOptionAvailabilityUnavailable:
+		default:
+			return nil, errors.New("workflow catalog option availability is invalid")
+		}
+
+		key := option.Workflow.CanonicalKey()
+		if _, duplicate := seen[key]; duplicate {
+			return nil, errors.New("workflow catalog contains a duplicate selection")
+		}
+		seen[key] = struct{}{}
+	}
+
+	sort.Slice(options, func(left, right int) bool {
+		if options[left].IsDefault != options[right].IsDefault {
+			return options[left].IsDefault
+		}
+		return strings.ToLower(options[left].DisplayName) < strings.ToLower(options[right].DisplayName)
+	})
+	return options, nil
+}
+
+func (s *SessionService) GetWorkflowEntryDescription(
+	ctx context.Context,
+	request WorkflowEntryDescriptionRequest,
+) (WorkflowEntryDescription, error) {
+	if s == nil {
+		return WorkflowEntryDescription{}, errors.New(
+			"workflow session service is unavailable",
+		)
+	}
+
+	selection, err := s.workflowSelectionForRequest(
+		ctx,
+		request.SessionID,
+		request.Selection,
+	)
+	if err != nil {
+		return WorkflowEntryDescription{}, err
+	}
+
+	defaults := basesession.InvocationDefaults{}
+	programSnapshot, err := s.admission.PrepareWorkflowTemplate(
+		ctx,
+		selection.Workflow,
+		selection.Bindings,
+		&defaults,
+	)
+	if err != nil {
+		return WorkflowEntryDescription{}, err
+	}
+
+	program, err := jsonutil.DecodeCanonicalValue[workflowsessionRuntime.WorkflowProgram](programSnapshot.Payload)
+	if err != nil {
+		return WorkflowEntryDescription{}, err
+	}
+
+	option, err := s.workflowCatalogOptionFor(ctx, selection.Workflow)
+	if err != nil {
+		return WorkflowEntryDescription{}, err
+	}
+	option.Availability = WorkflowOptionAvailabilityAvailable
+	option.AvailabilityReason = ""
+
+	return workflowEntryDescriptionFromProgram(option, program), nil
+}
+
+func (s *SessionService) PrepareWorkflowSubmission(
+	ctx context.Context,
+	request WorkflowPreparationRequest,
+) (WorkflowPreparationSummary, error) {
+	if s == nil {
+		return WorkflowPreparationSummary{}, errors.New(
+			"workflow session service is unavailable",
+		)
+	}
+	if err := request.Limits.Validate(); err != nil {
+		return WorkflowPreparationSummary{}, err
+	}
+
+	selection, err := s.workflowSelectionForRequest(
+		ctx,
+		request.SessionID,
+		request.Workflow,
+	)
+	if err != nil {
+		return WorkflowPreparationSummary{}, err
+	}
+
+	entry, err := s.GetWorkflowEntryDescription(
+		ctx,
+		WorkflowEntryDescriptionRequest{
+			SessionID: request.SessionID,
+			Selection: &selection,
+		},
+	)
+	if err != nil {
+		return WorkflowPreparationSummary{}, err
+	}
+
+	summary := WorkflowPreparationSummary{
+		Entry:        entry,
+		Participants: []WorkflowPreparationParticipant{},
+	}
+
+	effectiveConfiguration := basesession.SessionConfiguration{}
+	if request.SessionID != "" {
+		baseSession, readErr := s.base.GetSession(ctx, request.SessionID)
+		if readErr != nil {
+			return WorkflowPreparationSummary{}, readErr
+		}
+		effectiveConfiguration = baseSession.Defaults
+		if request.Configuration != nil {
+			prepared, prepareErr := s.base.PrepareInvocationConfiguration(
+				ctx,
+				request.SessionID,
+				*request.Configuration,
+			)
+			if prepareErr != nil {
+				summary.Diagnostics = append(
+					summary.Diagnostics,
+					WorkflowPreparationDiagnostic{
+						Code:     "configuration_invalid",
+						Message:  prepareErr.Error(),
+						Severity: WorkflowPreparationSeverityError,
+					},
+				)
+				return summary, nil
+			}
+			effectiveConfiguration = prepared
+		}
+	} else if request.Configuration != nil {
+		effectiveConfiguration = jsonutil.CloneJSONInValue(
+			*request.Configuration,
+		)
+	}
+
+	input := request.Input.Data
+	if len(input) == 0 {
+		input = jsonutil.MustCanonicalValue(map[string]any{})
+	}
+
+	var turnLimits *basesession.TurnLimits
+	if request.Limits != nil {
+		turnLimits = request.Limits.Turn
+	}
+	defaults := basesession.InvocationDefaultsFromConfiguration(
+		effectiveConfiguration,
+	)
+	bindings := s.effectiveWorkflowBindings(
+		selection.Bindings,
+		effectiveConfiguration,
+		request.Bindings,
+	)
+
+	programSnapshot, prepareErr := s.admission.PrepareWorkflow(
+		ctx,
+		PreparationRequest{
+			Workflow:           selection.Workflow,
+			Input:              input,
+			Bindings:           bindings,
+			InvocationDefaults: &defaults,
+			TurnLimits:         turnLimits,
+		},
+	)
+	if prepareErr != nil {
+		summary.Diagnostics = append(
+			summary.Diagnostics,
+			WorkflowPreparationDiagnostic{
+				Code:     "workflow_preparation_failed",
+				Message:  prepareErr.Error(),
+				Severity: WorkflowPreparationSeverityError,
+			},
+		)
+		return summary, nil
+	}
+
+	program, decodeErr := jsonutil.DecodeCanonicalValue[workflowsessionRuntime.WorkflowProgram](programSnapshot.Payload)
+	if decodeErr != nil {
+		return WorkflowPreparationSummary{}, decodeErr
+	}
+
+	names := make([]string, 0, len(program.Targets))
+	for name := range program.Targets {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	for _, name := range names {
+		target := program.Targets[name]
+		kind := workflowParticipantKindForTarget(target.Kind)
+		participant := WorkflowPreparationParticipant{
+			Key:         name,
+			DisplayName: workflowParticipantDisplayName(name, kind),
+			Kind:        kind,
+		}
+		switch target.Kind {
+		case workflowsessionRuntime.WorkflowTargetModel,
+			workflowsessionRuntime.WorkflowTargetAgent,
+			workflowsessionRuntime.WorkflowTargetProviderTool:
+			summary.EffectiveModelCount++
+			participant.ModelDisplayName = "Effective Model"
+			participant.ModelSource = "Workflow preparation"
+		default:
+		}
+		summary.Participants = append(summary.Participants, participant)
+	}
+
+	summary.Ready = true
+	return summary, nil
+}
+
+func (s *SessionService) workflowSelectionForRequest(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	explicit *WorkflowSelectionRequest,
+) (WorkflowSelectionRequest, error) {
+	if explicit != nil {
+		return s.requestedSelection(explicit)
+	}
+	if sessionID == "" {
+		return s.requestedSelection(nil)
+	}
+
+	current, err := s.workflow.GetWorkflowSelection(ctx, sessionID)
+	if err != nil {
+		return WorkflowSelectionRequest{}, err
+	}
+	return WorkflowSelectionRequest{
+		Workflow: current.Workflow,
+		Bindings: current.Bindings,
+	}, nil
+}
+
+func (s *SessionService) workflowCatalogOptionFor(
+	ctx context.Context,
+	selection basesession.ArtifactSelection,
+) (WorkflowCatalogOption, error) {
+	options, err := s.ListWorkflowOptions(ctx)
+	if err != nil {
+		return WorkflowCatalogOption{}, err
+	}
+	for _, option := range options {
+		if option.Workflow.RootID == selection.RootID &&
+			option.Workflow.ArtifactID == selection.ArtifactID {
+			return option, nil
+		}
+	}
+
+	displayName := workflowDisplayName
+	if selection.RootID == s.config.DefaultWorkflow.RootID &&
+		selection.ArtifactID == s.config.DefaultWorkflow.ArtifactID {
+		displayName = "Base Workflow"
+	}
+	return WorkflowCatalogOption{
+		Workflow:     selection,
+		DisplayName:  displayName,
+		Availability: WorkflowOptionAvailabilityAvailable,
+	}, nil
+}
+
+func (s *SessionService) effectiveWorkflowBindings(
+	selected map[string]basesession.ArtifactSelection,
+	configuration basesession.SessionConfiguration,
+	requested map[string]basesession.ArtifactSelection,
+) map[string]basesession.ArtifactSelection {
+	hasSelectedAgent := false
+	if selected != nil {
+		_, hasSelectedAgent = selected[s.config.DefaultAgentBinding]
+	}
+
+	if len(requested) == 0 &&
+		(configuration.Agent == nil || hasSelectedAgent) {
+		return selected
+	}
+
+	bindings := make(
+		map[string]basesession.ArtifactSelection,
+		len(selected)+len(requested)+1,
+	)
+	maps.Copy(bindings, selected)
+	maps.Copy(bindings, requested)
+	if configuration.Agent != nil {
+		if _, found := bindings[s.config.DefaultAgentBinding]; !found {
+			bindings[s.config.DefaultAgentBinding] = *configuration.Agent
+		}
+	}
+	return bindings
+}
+
+func workflowEntryDescriptionFromProgram(
+	option WorkflowCatalogOption,
+	program workflowsessionRuntime.WorkflowProgram,
+) WorkflowEntryDescription {
+	output := WorkflowEntryDescription{
+		Workflow: option,
+		AttachmentDestinations: []WorkflowEntryAttachmentDestination{{
+			Key:         string(WorkflowAttachmentDestinationSharedMessage),
+			DisplayName: "Shared message",
+			Description: "Attach to the conversation message.",
+			Kind:        WorkflowAttachmentDestinationSharedMessage,
+			Default:     true,
+		}},
+		Participants: []WorkflowEntryParticipant{},
+		Triggers:     []WorkflowEntryTrigger{},
+	}
+
+	input := workflowEntryInput(program.InputSchema)
+	if input.Available {
+		output.Input = &input
+	}
+
+	names := make([]string, 0, len(program.Targets))
+	for name := range program.Targets {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	for _, name := range names {
+		target := program.Targets[name]
+		kind := workflowParticipantKindForTarget(target.Kind)
+		output.Participants = append(
+			output.Participants,
+			WorkflowEntryParticipant{
+				Key:         name,
+				DisplayName: workflowParticipantDisplayName(name, kind),
+				Kind:        kind,
+			},
+		)
+	}
+
+	for _, trigger := range program.Triggers {
+		output.Triggers = append(
+			output.Triggers,
+			WorkflowEntryTrigger{
+				Name: trigger.Name,
+				DisplayName: workflowParticipantDisplayName(
+					trigger.Name,
+					WorkflowParticipantKindStep,
+				),
+			},
+		)
+	}
+	return output
+}
+
+func workflowEntryInput(
+	schema jsonutil.CanonicalValue,
+) WorkflowEntryInput {
+	output := WorkflowEntryInput{
+		Schema:       schema.Clone(),
+		SupportsJSON: true,
+	}
+	if len(schema) == 0 {
+		return output
+	}
+
+	var root map[string]json.RawMessage
+	if err := jsonutil.DecodeCanonicalInto(schema, &root); err != nil ||
+		root == nil {
+		output.Available = true
+		output.Required = true
+		return output
+	}
+
+	var properties map[string]json.RawMessage
+	_ = jsonutil.DecodeCanonicalInto(root["properties"], &properties)
+
+	var required []string
+	_ = jsonutil.DecodeCanonicalInto(root["required"], &required)
+
+	if defaultValue, found := root["default"]; found {
+		if value, err := jsonutil.CanonicalValueFrom(defaultValue); err == nil {
+			output.DefaultValue = value
+		}
+	}
+
+	output.Required = len(required) != 0
+	output.Available = output.Required || len(properties) != 0
+	return output
+}
+
+func workflowParticipantKindForTarget(
+	value workflowsessionRuntime.WorkflowTargetKind,
+) WorkflowParticipantKind {
+	switch value {
+	case workflowsessionRuntime.WorkflowTargetAgent:
+		return WorkflowParticipantKindAgent
+	case workflowsessionRuntime.WorkflowTargetModel:
+		return WorkflowParticipantKindModel
+	case workflowsessionRuntime.WorkflowTargetTool,
+		workflowsessionRuntime.WorkflowTargetMCPTool,
+		workflowsessionRuntime.WorkflowTargetProviderTool:
+		return WorkflowParticipantKindTool
+	case workflowsessionRuntime.WorkflowTargetWorkflow:
+		return WorkflowParticipantKindWorkflow
+	default:
+		return WorkflowParticipantKindStep
+	}
+}
+
+func workflowParticipantDisplayName(
+	value string,
+	kind WorkflowParticipantKind,
+) string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		switch kind {
+		case WorkflowParticipantKindAgent:
+			return "Agent"
+		case WorkflowParticipantKindModel:
+			return "Model"
+		case WorkflowParticipantKindTool:
+			return "Tool"
+		case WorkflowParticipantKindWorkflow:
+			return workflowDisplayName
+		default:
+			return "Workflow step"
+		}
+	}
+
+	var words []string
+	for _, part := range strings.FieldsFunc(value, func(r rune) bool {
+		return r == '-' || r == '_' || r == '.'
+	}) {
+		if part == "" {
+			continue
+		}
+		words = append(words, strings.ToUpper(part[:1])+part[1:])
+	}
+	if len(words) == 0 {
+		return "Workflow step"
+	}
+	return strings.Join(words, " ")
+}

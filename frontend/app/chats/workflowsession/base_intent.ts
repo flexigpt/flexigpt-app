@@ -21,8 +21,8 @@ import { mcpManagementAPI } from '@/apis/baseapi';
 import { toolIdentityKey } from '@/apis/tool_management';
 
 import type { AgentCapabilityExclusion, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
-import { sessionUserInputFromComposer } from '@/chats/session/session_attachment_input';
-import { sessionCapabilityKey } from '@/chats/session/session_capability_key';
+import { sessionUserInputFromComposer } from '@/chats/workflowsession/base_attachment_input';
+import { sessionCapabilityKey } from '@/chats/workflowsession/base_capability_key';
 
 export interface SessionSubmissionIntent {
 	defaults: SessionConfiguration;

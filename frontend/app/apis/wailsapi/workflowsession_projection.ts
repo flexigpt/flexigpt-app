@@ -1,5 +1,6 @@
 import type {
 	SessionV3Activity,
+	SessionV3ArtifactSelection,
 	SessionV3Attempt,
 	SessionV3CommandReceipt,
 	SessionV3ConversationProjection,
@@ -21,10 +22,16 @@ import type {
 	SessionV3WaitRequest,
 	SessionV3WorkflowCommandRecord,
 	SessionV3WorkflowProjection,
+	SessionV3WorkflowSelectionRequest,
 	SessionV3WorkflowSession,
 	SessionV3WorkflowState,
 	SessionV3WorkflowStepOutcomeProjection,
 } from '@/spec/sessionv3';
+import type {
+	WorkflowSessionCatalogOption,
+	WorkflowSessionEntryDescription,
+	WorkflowSessionPreparationSummary,
+} from '@/spec/workflowsession_catalog';
 import { SessionToolResultKind } from '@/spec/session_base';
 import {
 	SessionV3ActionKind,
@@ -58,6 +65,12 @@ import {
 	SessionV3WorkItemState,
 	SessionV3WorkItemType,
 } from '@/spec/sessionv3';
+import {
+	WorkflowSessionAttachmentDestinationKind,
+	WorkflowSessionParticipantKind,
+	WorkflowSessionPreparationSeverity,
+	WorkflowSessionWorkflowAvailability,
+} from '@/spec/workflowsession_catalog';
 
 import {
 	sessionCommandReceiptFromWails,
@@ -74,6 +87,7 @@ import {
 	requireWailsFiniteNumber,
 	requireWailsString,
 	stringArrayFromWails,
+	wailsArrayOrEmpty,
 	wailsObjectArrayOrEmpty,
 } from '@/apis/wailsapi/transport';
 
@@ -160,7 +174,7 @@ function waitRequestFromWails(value: unknown, operation: string): SessionV3WaitR
 	return {
 		...request,
 		kind: enumFromWails(request.kind, SessionV3WaitKind, `${operation}.kind`),
-		allowedResolutions: wailsObjectArrayOrEmpty(request.allowedResolutions, `${operation}.allowedResolutions`).map(
+		allowedResolutions: wailsArrayOrEmpty(request.allowedResolutions, `${operation}.allowedResolutions`).map(
 			(resolution, index) =>
 				enumFromWails(resolution, SessionV3WaitResolution, `${operation}.allowedResolutions[${index}]`)
 		),
@@ -257,7 +271,7 @@ function workItemFromWails(value: unknown, operation: string): Record<string, un
 										categories:
 											retryMatch.categories === null || retryMatch.categories === undefined
 												? undefined
-												: wailsObjectArrayOrEmpty(retryMatch.categories, `${operation}.retry.match.categories`).map(
+												: wailsArrayOrEmpty(retryMatch.categories, `${operation}.retry.match.categories`).map(
 														(category, index) =>
 															enumFromWails(
 																category,
@@ -268,7 +282,7 @@ function workItemFromWails(value: unknown, operation: string): Record<string, un
 										effectStates:
 											retryMatch.effectStates === null || retryMatch.effectStates === undefined
 												? undefined
-												: wailsObjectArrayOrEmpty(retryMatch.effectStates, `${operation}.retry.match.effectStates`).map(
+												: wailsArrayOrEmpty(retryMatch.effectStates, `${operation}.retry.match.effectStates`).map(
 														(state, index) =>
 															enumFromWails(
 																state,
@@ -810,18 +824,163 @@ export function sessionV3SemanticSessionExportFromWails(
 	};
 }
 
-export function sessionV3RuntimeEventFromWails(value: unknown, operation: string): SessionV3RuntimeEvent {
-	const envelope = requiredObject<Record<string, unknown>>(value, operation);
-	const event =
-		typeof envelope.sessionID === 'string'
-			? envelope
-			: requiredObject<Record<string, unknown>>(envelope.data, `${operation}.data`);
+function artifactSelectionFromWails(value: unknown, operation: string): SessionV3ArtifactSelection {
+	const artifact = requiredObject<Record<string, unknown>>(value, operation);
 
 	return {
-		sessionID: requireWailsString(event.sessionID, `${operation}.sessionID`),
+		rootID: requireWailsString(artifact.rootID, `${operation}.rootID`),
+		artifactID: requireWailsString(artifact.artifactID, `${operation}.artifactID`),
+		expectedRevision:
+			artifact.expectedRevision === null || artifact.expectedRevision === undefined
+				? undefined
+				: requireWailsFiniteNumber(artifact.expectedRevision, `${operation}.expectedRevision`),
+		expectedDigest: optionalWailsString(artifact.expectedDigest, `${operation}.expectedDigest`),
+	};
+}
+
+function workflowSelectionRequestFromWails(value: unknown, operation: string): SessionV3WorkflowSelectionRequest {
+	const selection = requiredObject<Record<string, unknown>>(value, operation);
+	const rawBindings =
+		selection.bindings === null || selection.bindings === undefined
+			? undefined
+			: requiredObject<Record<string, unknown>>(selection.bindings, `${operation}.bindings`);
+	const bindings: Record<string, SessionV3ArtifactSelection> = {};
+
+	if (rawBindings !== undefined) {
+		for (const key of Object.keys(rawBindings)) {
+			bindings[key] = artifactSelectionFromWails(rawBindings[key], `${operation}.bindings[${JSON.stringify(key)}]`);
+		}
+	}
+
+	return {
+		workflow: artifactSelectionFromWails(selection.workflow, `${operation}.workflow`),
+		...(rawBindings === undefined ? {} : { bindings }),
+	};
+}
+
+function workflowCatalogOptionFromWails(value: unknown, operation: string): WorkflowSessionCatalogOption {
+	const option = requiredObject<Record<string, unknown>>(value, operation);
+	const availability = enumFromWails(
+		option.availability,
+		WorkflowSessionWorkflowAvailability,
+		`${operation}.availability`
+	);
+
+	return {
+		selection: workflowSelectionRequestFromWails(option, operation),
+		displayName: requireWailsString(option.displayName, `${operation}.displayName`),
+		description: optionalWailsString(option.description, `${operation}.description`),
+		availability,
+		availabilityReason: optionalWailsString(option.availabilityReason, `${operation}.availabilityReason`),
+		isDefault:
+			option.isDefault === null || option.isDefault === undefined
+				? undefined
+				: requireWailsBoolean(option.isDefault, `${operation}.isDefault`),
+	};
+}
+
+export function workflowSessionCatalogOptionsFromWails(
+	value: unknown,
+	operation: string
+): WorkflowSessionCatalogOption[] {
+	return wailsObjectArrayOrEmpty(value, operation).map((option, index) =>
+		workflowCatalogOptionFromWails(option, `${operation}[${index}]`)
+	);
+}
+
+export function workflowSessionEntryDescriptionFromWails(
+	value: unknown,
+	operation: string
+): WorkflowSessionEntryDescription {
+	const entry = requiredObject<Record<string, unknown>>(value, operation);
+	const input = optionalObject(entry.input, `${operation}.input`);
+
+	return {
+		workflow: workflowCatalogOptionFromWails(entry.workflow, `${operation}.workflow`),
+		input: input
+			? {
+					available: requireWailsBoolean(input.available, `${operation}.input.available`),
+					schema: input.schema,
+					defaultValue: input.defaultValue,
+					required: requireWailsBoolean(input.required, `${operation}.input.required`),
+					primaryTextDestination: optionalWailsString(
+						input.primaryTextDestination,
+						`${operation}.input.primaryTextDestination`
+					),
+					supportsJSON: requireWailsBoolean(input.supportsJSON, `${operation}.input.supportsJSON`),
+				}
+			: undefined,
+		participants: wailsObjectArrayOrEmpty(entry.participants, `${operation}.participants`).map((item, index) => {
+			const participant = requiredObject<Record<string, unknown>>(item, `${operation}.participants[${index}]`);
+			const kind = enumFromWails(
+				participant.kind,
+				WorkflowSessionParticipantKind,
+				`${operation}.participants[${index}].kind`
+			);
+
+			return {
+				key: requireWailsString(participant.key, `${operation}.participants[${index}].key`),
+				displayName: requireWailsString(participant.displayName, `${operation}.participants[${index}].displayName`),
+				description: optionalWailsString(participant.description, `${operation}.participants[${index}].description`),
+				kind,
+				replaceable: requireWailsBoolean(participant.replaceable, `${operation}.participants[${index}].replaceable`),
+			};
+		}),
+		attachmentDestinations: wailsObjectArrayOrEmpty(
+			entry.attachmentDestinations,
+			`${operation}.attachmentDestinations`
+		).map((item, index) => {
+			const destination = requiredObject<Record<string, unknown>>(
+				item,
+				`${operation}.attachmentDestinations[${index}]`
+			);
+			const kind = enumFromWails(
+				destination.kind,
+				WorkflowSessionAttachmentDestinationKind,
+				`${operation}.attachmentDestinations[${index}].kind`
+			);
+
+			return {
+				key: requireWailsString(destination.key, `${operation}.attachmentDestinations[${index}].key`),
+				displayName: requireWailsString(
+					destination.displayName,
+					`${operation}.attachmentDestinations[${index}].displayName`
+				),
+				description: optionalWailsString(
+					destination.description,
+					`${operation}.attachmentDestinations[${index}].description`
+				),
+				kind,
+				isDefault:
+					destination.default === null || destination.default === undefined
+						? undefined
+						: requireWailsBoolean(destination.default, `${operation}.attachmentDestinations[${index}].default`),
+			};
+		}),
+		triggers: wailsObjectArrayOrEmpty(entry.triggers, `${operation}.triggers`).map((item, index) => {
+			const trigger = requiredObject<Record<string, unknown>>(item, `${operation}.triggers[${index}]`);
+			return {
+				name: requireWailsString(trigger.name, `${operation}.triggers[${index}].name`),
+				displayName: requireWailsString(trigger.displayName, `${operation}.triggers[${index}].displayName`),
+				description: optionalWailsString(trigger.description, `${operation}.triggers[${index}].description`),
+			};
+		}),
+	};
+}
+
+export function sessionV3RuntimeEventFromWails(value: unknown, operation: string): SessionV3RuntimeEvent {
+	const envelope = requiredObject<Record<string, unknown>>(value, operation);
+	const owner = enumFromWails(envelope.owner, SessionV3RuntimeEventOwner, `${operation}.owner`);
+	const event =
+		owner === SessionV3RuntimeEventOwner.Base
+			? requiredObject<Record<string, unknown>>(envelope.base, `${operation}.base`)
+			: requiredObject<Record<string, unknown>>(envelope.workflow, `${operation}.workflow`);
+
+	return {
+		sessionID: requireWailsString(envelope.sessionID, `${operation}.sessionID`),
 		executionID: optionalWailsString(event.executionID, `${operation}.executionID`),
 		sequence: requireWailsFiniteNumber(event.sequence, `${operation}.sequence`),
-		owner: enumFromWails(event.owner, SessionV3RuntimeEventOwner, `${operation}.owner`),
+		owner,
 		baseSequence:
 			event.baseSequence === null || event.baseSequence === undefined
 				? undefined
@@ -848,4 +1007,46 @@ export function sessionV3DirectToolResponseFromWails(value: unknown, operation: 
 		invocationID: requireWailsString(response.invocationID, `${operation}.invocationID`),
 		state,
 	} as SessionV3DirectToolResponse;
+}
+
+export function workflowSessionPreparationSummaryFromWails(
+	value: unknown,
+	operation: string
+): WorkflowSessionPreparationSummary {
+	const summary = requiredObject<Record<string, unknown>>(value, operation);
+
+	return {
+		entry: workflowSessionEntryDescriptionFromWails(summary.entry, `${operation}.entry`),
+		ready: requireWailsBoolean(summary.ready, `${operation}.ready`),
+		effectiveModelCount: requireWailsFiniteNumber(summary.effectiveModelCount, `${operation}.effectiveModelCount`),
+		participants: wailsObjectArrayOrEmpty(summary.participants, `${operation}.participants`).map((item, index) => {
+			const participant = requiredObject<Record<string, unknown>>(item, `${operation}.participants[${index}]`);
+			const kind = enumFromWails(
+				participant.kind,
+				WorkflowSessionParticipantKind,
+				`${operation}.participants[${index}].kind`
+			);
+
+			return {
+				key: requireWailsString(participant.key, `${operation}.participants[${index}].key`),
+				displayName: requireWailsString(participant.displayName, `${operation}.participants[${index}].displayName`),
+				kind,
+				modelDisplayName: optionalWailsString(
+					participant.modelDisplayName,
+					`${operation}.participants[${index}].modelDisplayName`
+				),
+				modelSource: optionalWailsString(participant.modelSource, `${operation}.participants[${index}].modelSource`),
+			};
+		}),
+		diagnostics: optionalArray(summary.diagnostics, `${operation}.diagnostics`, (item, field) => {
+			const diagnostic = requiredObject<Record<string, unknown>>(item, field);
+			const severity = enumFromWails(diagnostic.severity, WorkflowSessionPreparationSeverity, `${field}.severity`);
+
+			return {
+				code: requireWailsString(diagnostic.code, `${field}.code`),
+				message: requireWailsString(diagnostic.message, `${field}.message`),
+				severity,
+			};
+		}),
+	};
 }

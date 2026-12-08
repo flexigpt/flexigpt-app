@@ -1121,28 +1121,6 @@ export interface RetryWorkItemCommand {
     "workItemID": WorkItemID;
 }
 
-export interface RuntimeEvent {
-    "sessionID": basesession$0.SessionID;
-    "executionID"?: ExecutionID;
-    "sequence": number;
-    "kind": RuntimeEventKind;
-    "at": string;
-}
-
-export enum RuntimeEventKind {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    RuntimeEventSessionCreated = "sessionCreated",
-    RuntimeEventSessionChanged = "sessionChanged",
-    RuntimeEventExecutionChanged = "executionChanged",
-    RuntimeEventWorkChanged = "workChanged",
-    RuntimeEventWaitChanged = "waitChanged",
-    RuntimeEventRecoveryApplied = "recoveryApplied",
-};
-
 export interface SanitizedError {
     "code": string;
     "category"?: ErrorCategory;

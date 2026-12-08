@@ -29,7 +29,7 @@ import {
 	projectAgentToolCapabilities,
 	sameAgentDefinition,
 } from '@/chats/composer/agents/agent_projection';
-import { sessionCapabilityKey } from '@/chats/session/session_capability_key';
+import { sessionCapabilityKey } from '@/chats/workflowsession/base_capability_key';
 
 interface AgentComposerContext {
 	selectedModel: UIModelOption;
