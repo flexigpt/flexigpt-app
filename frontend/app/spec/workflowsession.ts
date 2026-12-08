@@ -1,7 +1,8 @@
 import type { SessionConfiguration, SessionConversationMessage, SessionTurn, SessionUserInput } from '@/spec/session';
-import type { SessionRevision, TurnID } from '@/spec/session_base';
+import type { SessionID, SessionRevision, TurnID } from '@/spec/session_base';
 import type {
 	SessionV3AcceptTriggerEventCommand,
+	SessionV3Activity,
 	SessionV3ArtifactSelection,
 	SessionV3CancelExecutionCommand,
 	SessionV3CanonicalValue,
@@ -23,7 +24,6 @@ import type {
 	SessionV3RuntimeEvent,
 	SessionV3SemanticSessionExport,
 	SessionV3SessionCommandMeta,
-	SessionV3SessionID,
 	SessionV3SessionPage,
 	SessionV3SetTriggerRegistrationStateCommand,
 	SessionV3SignalExecutionCommand,
@@ -55,7 +55,7 @@ export {
  * Application code imports this module and does not consume versioned Session
  * contracts directly.
  */
-export type WorkflowSessionID = SessionV3SessionID;
+export type WorkflowSessionID = SessionID;
 export type WorkflowExecutionID = SessionV3ExecutionID;
 export type WorkflowSessionCanonicalValue = SessionV3CanonicalValue;
 
@@ -104,7 +104,7 @@ export interface WorkflowSessionTurnSnapshot {
 
 export type WorkflowSessionWorkflowProjection = SessionV3WorkflowProjection;
 export type WorkflowExecution = SessionV3Execution;
-export type WorkflowActivity = SessionV3WorkflowProjection['activities'][number];
+export type WorkflowActivity = SessionV3Activity;
 export type WorkflowExecutionOutcome = SessionV3ExecutionOutcome;
 export type WorkflowWorkItem = SessionV3WorkItem;
 export type WorkflowWait = SessionV3Wait;

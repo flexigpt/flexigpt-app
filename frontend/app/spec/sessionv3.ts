@@ -42,7 +42,7 @@ import type {
 import type { SessionStoreConversationProjection } from '@/spec/sessionstore';
 
 export type SessionV3CanonicalValue = unknown;
-export type SessionV3SessionID = SessionID;
+export type WorkflowSessionID = SessionID;
 export type SessionV3ExecutionID = string;
 export type SessionV3WorkItemID = string;
 export type SessionV3ProgramFrameID = string;
@@ -585,7 +585,7 @@ export interface SessionV3TriggerExecution {
 
 export interface SessionV3Execution {
 	id: SessionV3ExecutionID;
-	sessionID: SessionV3SessionID;
+	sessionID: WorkflowSessionID;
 	revision: SessionV3Revision;
 	state: SessionV3ExecutionState;
 	createdAt: string;
@@ -707,7 +707,7 @@ export interface SessionV3WorkflowSession {
 
 export interface SessionV3WorkflowProjection {
 	schemaVersion: string;
-	sessionID: SessionV3SessionID;
+	sessionID: WorkflowSessionID;
 	sessionRevision: SessionV3Revision;
 	activities: SessionV3Activity[];
 	executions: SessionV3Execution[];
@@ -756,7 +756,7 @@ export interface SessionV3UnifiedTurnSnapshot {
 export type SessionV3ConversationProjection = SessionStoreConversationProjection;
 
 export interface SessionV3SessionListItem {
-	id: SessionV3SessionID;
+	id: WorkflowSessionID;
 	revision: SessionV3Revision;
 	workflowRevision?: SessionV3Revision;
 	title?: string;
@@ -793,7 +793,7 @@ export interface SessionV3CommandReceipt {
 	 */
 	committed?: boolean;
 	pending?: boolean;
-	sessionID?: SessionV3SessionID;
+	sessionID?: WorkflowSessionID;
 	baseRevision?: SessionV3Revision;
 	workflowRevision?: SessionV3Revision;
 	sessionRevision?: SessionV3Revision;
@@ -840,7 +840,7 @@ export interface SessionV3SemanticSessionExport {
 
 export interface SessionV3CreateSessionCommand {
 	meta: SessionV3SessionCommandMeta;
-	sessionID?: SessionV3SessionID;
+	sessionID?: WorkflowSessionID;
 	title?: string;
 	defaults?: SessionConfiguration;
 	workflow?: SessionV3WorkflowSelectionRequest;
@@ -861,7 +861,7 @@ export interface SessionV3SubmitLimits {
 
 export interface SessionV3SubmitCommand {
 	meta: SessionV3SessionCommandMeta;
-	sessionID: SessionV3SessionID;
+	sessionID: WorkflowSessionID;
 	executionID?: SessionV3ExecutionID;
 	input: SessionV3SubmitInput;
 	configuration?: SessionConfiguration;
@@ -874,14 +874,14 @@ export interface SessionV3SubmitCommand {
 
 export interface SessionV3SetTriggerRegistrationStateCommand {
 	meta: SessionV3WorkflowCommandMeta;
-	sessionID: SessionV3SessionID;
+	sessionID: WorkflowSessionID;
 	triggerID: SessionV3TriggerID;
 	state: SessionV3TriggerRegistrationState;
 }
 
 export interface SessionV3AcceptTriggerEventCommand {
 	meta: SessionV3WorkflowCommandMeta;
-	sessionID: SessionV3SessionID;
+	sessionID: WorkflowSessionID;
 	source: string;
 	eventID: string;
 	name: string;
@@ -892,7 +892,7 @@ export interface SessionV3AcceptTriggerEventCommand {
 
 export interface SessionV3SignalExecutionCommand {
 	meta: SessionV3WorkflowCommandMeta;
-	sessionID: SessionV3SessionID;
+	sessionID: WorkflowSessionID;
 	executionID: SessionV3ExecutionID;
 	signalID?: string;
 	source?: string;
@@ -903,40 +903,40 @@ export interface SessionV3SignalExecutionCommand {
 
 export interface SessionV3ExecuteWorkItemsCommand {
 	meta: SessionV3WorkflowCommandMeta;
-	sessionID: SessionV3SessionID;
+	sessionID: WorkflowSessionID;
 	executionID: SessionV3ExecutionID;
 	workItemIDs: SessionV3WorkItemID[];
 }
 
 export interface SessionV3RetryWorkItemCommand {
 	meta: SessionV3WorkflowCommandMeta;
-	sessionID: SessionV3SessionID;
+	sessionID: WorkflowSessionID;
 	executionID: SessionV3ExecutionID;
 	workItemID: SessionV3WorkItemID;
 }
 
 export interface SessionV3PauseExecutionCommand {
 	meta: SessionV3WorkflowCommandMeta;
-	sessionID: SessionV3SessionID;
+	sessionID: WorkflowSessionID;
 	executionID: SessionV3ExecutionID;
 }
 
 export interface SessionV3ResumeExecutionCommand {
 	meta: SessionV3WorkflowCommandMeta;
-	sessionID: SessionV3SessionID;
+	sessionID: WorkflowSessionID;
 	executionID: SessionV3ExecutionID;
 }
 
 export interface SessionV3CancelExecutionCommand {
 	meta: SessionV3WorkflowCommandMeta;
-	sessionID: SessionV3SessionID;
+	sessionID: WorkflowSessionID;
 	executionID: SessionV3ExecutionID;
 	reason?: string;
 }
 
 export interface SessionV3ResolveWorkflowWaitCommand {
 	meta: SessionV3WorkflowCommandMeta;
-	sessionID: SessionV3SessionID;
+	sessionID: WorkflowSessionID;
 	executionID: SessionV3ExecutionID;
 	waitID: SessionV3WaitID;
 	resolution: SessionV3WaitResolution;
@@ -949,7 +949,7 @@ export interface SessionV3ResolveWorkflowWaitCommand {
 
 export interface SessionV3PublishConversationCommand {
 	meta: SessionV3WorkflowCommandMeta;
-	sessionID: SessionV3SessionID;
+	sessionID: WorkflowSessionID;
 	executionID?: SessionV3ExecutionID;
 	boundary: {
 		revision: number;
@@ -996,7 +996,7 @@ export interface SessionV3DirectToolResponse {
 }
 
 export interface SessionV3RuntimeEvent {
-	sessionID: SessionV3SessionID;
+	sessionID: WorkflowSessionID;
 	executionID?: SessionV3ExecutionID;
 	sequence: number;
 	owner: SessionV3RuntimeEventOwner;
@@ -1029,7 +1029,7 @@ export enum SessionV3ExecutionObservationKind {
 export interface SessionV3ExecutionObservation {
 	kind: SessionV3ExecutionObservationKind;
 	snapshot?: SessionV3Execution;
-	sessionID?: SessionV3SessionID;
+	sessionID?: WorkflowSessionID;
 	executionID?: SessionV3ExecutionID;
 	event?: SessionV3RuntimeEvent;
 	error?: unknown;

@@ -49,7 +49,6 @@ import type {
 	SessionV3RuntimeEvent,
 	SessionV3SemanticSessionExport,
 	SessionV3SessionCommandMeta,
-	SessionV3SessionID,
 	SessionV3SessionPage,
 	SessionV3SetTriggerRegistrationStateCommand,
 	SessionV3SignalExecutionCommand,
@@ -60,6 +59,7 @@ import type {
 	SessionV3WorkflowProjection,
 	SessionV3WorkflowSelectionRequest,
 	SessionV3WorkflowSession,
+	WorkflowSessionID,
 } from '@/spec/sessionv3';
 import type {
 	WorkflowSessionCatalogOption,
@@ -381,13 +381,6 @@ function publishConversationCommandToWails(
 	} as unknown as WailsPublishConversationCommand;
 }
 
-/**
- * Private Wails adapter for WorkflowSessionWrapper and SessionStoreWrapper.
- *
- * Generated Go DTOs still use the historical SessionV3 type names. They are
- * contained at this transport boundary and are never exposed to application
- * components.
- */
 export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 	subscribeRuntimeEvents(listener: RuntimeEventListener): () => void {
 		runtimeEventListeners.add(listener);
@@ -444,7 +437,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 
 	async selectWorkflow(
 		meta: SessionV3SessionCommandMeta,
-		sessionID: SessionV3SessionID,
+		sessionID: WorkflowSessionID,
 		selection: SessionV3WorkflowSelectionRequest
 	): Promise<SessionV3CommandReceipt> {
 		return sessionV3SessionCommandReceiptFromWails(
@@ -656,14 +649,14 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 		);
 	}
 
-	async getConversation(sessionID: SessionV3SessionID): Promise<SessionStoreConversationProjection> {
+	async getConversation(sessionID: WorkflowSessionID): Promise<SessionStoreConversationProjection> {
 		return sessionV3ConversationProjectionFromWails(
 			await GetConversation(sessionID as Parameters<typeof GetConversation>[0]),
 			'GetConversation'
 		);
 	}
 
-	async getSessionSnapshot(sessionID: SessionV3SessionID): Promise<SessionV3UnifiedSessionSnapshot> {
+	async getSessionSnapshot(sessionID: WorkflowSessionID): Promise<SessionV3UnifiedSessionSnapshot> {
 		return sessionV3UnifiedSessionSnapshotFromWails(
 			await GetSessionSnapshot(sessionID as Parameters<typeof GetSessionSnapshot>[0]),
 			'GetSessionSnapshot'
@@ -677,14 +670,14 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 		);
 	}
 
-	async readWorkflow(sessionID: SessionV3SessionID): Promise<SessionV3WorkflowProjection> {
+	async readWorkflow(sessionID: WorkflowSessionID): Promise<SessionV3WorkflowProjection> {
 		return sessionV3WorkflowProjectionFromWails(
 			await ReadWorkflow(sessionID as Parameters<typeof ReadWorkflow>[0]),
 			'ReadWorkflow'
 		);
 	}
 
-	async readWorkflowSession(sessionID: SessionV3SessionID): Promise<SessionV3WorkflowSession> {
+	async readWorkflowSession(sessionID: WorkflowSessionID): Promise<SessionV3WorkflowSession> {
 		return sessionV3WorkflowSessionFromWails(
 			await ReadWorkflowSession(sessionID as Parameters<typeof ReadWorkflowSession>[0]),
 			'ReadWorkflowSession'
@@ -692,7 +685,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 	}
 
 	async readWorkflowExecution(
-		sessionID: SessionV3SessionID,
+		sessionID: WorkflowSessionID,
 		executionID: SessionV3ExecutionID
 	): Promise<SessionV3Execution> {
 		return sessionV3ExecutionFromWails(
@@ -723,7 +716,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 	}
 
 	async listWorkflowExecutions(request: {
-		sessionID: SessionV3SessionID;
+		sessionID: WorkflowSessionID;
 		activeOnly?: boolean;
 		limit?: number;
 	}): Promise<SessionV3ExecutionListItem[]> {
@@ -733,7 +726,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 		);
 	}
 
-	async exportSemanticSession(sessionID: SessionV3SessionID): Promise<SessionV3SemanticSessionExport> {
+	async exportSemanticSession(sessionID: WorkflowSessionID): Promise<SessionV3SemanticSessionExport> {
 		return sessionV3SemanticSessionExportFromWails(
 			await ExportSemanticSession(sessionID as Parameters<typeof ExportSemanticSession>[0]),
 			'ExportSemanticSession'

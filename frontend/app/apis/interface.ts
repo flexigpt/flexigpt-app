@@ -136,7 +136,6 @@ import type {
 	SessionV3RuntimeEvent,
 	SessionV3SemanticSessionExport,
 	SessionV3SessionCommandMeta,
-	SessionV3SessionID,
 	SessionV3SessionPage,
 	SessionV3SetTriggerRegistrationStateCommand,
 	SessionV3SignalExecutionCommand,
@@ -146,6 +145,7 @@ import type {
 	SessionV3WorkflowProjection,
 	SessionV3WorkflowSelectionRequest,
 	SessionV3WorkflowSession,
+	WorkflowSessionID,
 } from '@/spec/sessionv3';
 import type { AppTheme, DebugSettings, SettingsSchema } from '@/spec/setting';
 import type {
@@ -256,7 +256,7 @@ export interface IWorkflowSessionTransportAPI {
 	submit: (command: SessionV3SubmitCommand) => Promise<SessionV3CommandReceipt>;
 	selectWorkflow: (
 		meta: SessionV3SessionCommandMeta,
-		sessionID: SessionV3SessionID,
+		sessionID: WorkflowSessionID,
 		selection: SessionV3WorkflowSelectionRequest
 	) => Promise<SessionV3CommandReceipt>;
 	setTriggerRegistrationState: (
@@ -304,13 +304,13 @@ export interface IWorkflowSessionTransportAPI {
 
 	publishConversation: (command: SessionV3PublishConversationCommand) => Promise<SessionV3CommandReceipt>;
 
-	getConversation: (sessionID: SessionV3SessionID) => Promise<SessionStoreConversationProjection>;
-	getSessionSnapshot: (sessionID: SessionV3SessionID) => Promise<SessionV3UnifiedSessionSnapshot>;
+	getConversation: (sessionID: WorkflowSessionID) => Promise<SessionStoreConversationProjection>;
+	getSessionSnapshot: (sessionID: WorkflowSessionID) => Promise<SessionV3UnifiedSessionSnapshot>;
 	getTurnSnapshot: (turnID: TurnID) => Promise<SessionV3UnifiedTurnSnapshot>;
-	readWorkflow: (sessionID: SessionV3SessionID) => Promise<SessionV3WorkflowProjection>;
-	readWorkflowSession: (sessionID: SessionV3SessionID) => Promise<SessionV3WorkflowSession>;
+	readWorkflow: (sessionID: WorkflowSessionID) => Promise<SessionV3WorkflowProjection>;
+	readWorkflowSession: (sessionID: WorkflowSessionID) => Promise<SessionV3WorkflowSession>;
 	readWorkflowExecution: (
-		sessionID: SessionV3SessionID,
+		sessionID: WorkflowSessionID,
 		executionID: SessionV3ExecutionID
 	) => Promise<SessionV3Execution>;
 	listWorkflowSessions: (request: { pageSize?: number; pageToken?: string }) => Promise<SessionV3SessionPage>;
@@ -320,11 +320,11 @@ export interface IWorkflowSessionTransportAPI {
 		pageToken?: string;
 	}) => Promise<SessionV3SessionPage>;
 	listWorkflowExecutions: (request: {
-		sessionID: SessionV3SessionID;
+		sessionID: WorkflowSessionID;
 		activeOnly?: boolean;
 		limit?: number;
 	}) => Promise<SessionV3ExecutionListItem[]>;
-	exportSemanticSession: (sessionID: SessionV3SessionID) => Promise<SessionV3SemanticSessionExport>;
+	exportSemanticSession: (sessionID: WorkflowSessionID) => Promise<SessionV3SemanticSessionExport>;
 }
 
 export interface IModelStoreAPI {
