@@ -14,7 +14,6 @@ import type {
 	SessionWaitResolution,
 	TurnID,
 } from '@/spec/session_base';
-import type { SessionStoreConversationProjection } from '@/spec/sessionstore';
 
 /**
  * Application-facing WorkflowSession terminology.
@@ -23,11 +22,10 @@ import type { SessionStoreConversationProjection } from '@/spec/sessionstore';
  * Application code imports this module and does not consume versioned Session
  * contracts directly.
  */
-export type WorkflowSessionID = SessionID;
+
 export type WorkflowExecutionID = string;
 export type WorkflowSessionCanonicalValue = unknown;
 
-type WorkflowSessionRevision = SessionRevision;
 type WorkflowSessionWorkItemID = string;
 type WorkflowSessionProgramFrameID = string;
 type WorkflowSessionAttemptID = string;
@@ -332,24 +330,24 @@ export enum WorkflowSessionEventOwner {
 
 export interface WorkflowSessionWorkflowCommandMeta {
 	id: string;
-	expectedSessionRevision?: WorkflowSessionRevision;
-	expectedExecutionRevision?: WorkflowSessionRevision;
-	expectedBindingGeneration?: WorkflowSessionRevision;
+	expectedSessionRevision?: SessionRevision;
+	expectedExecutionRevision?: SessionRevision;
+	expectedBindingGeneration?: SessionRevision;
 }
 
 export interface WorkflowSessionSessionCommandMeta {
 	id: string;
-	expectedBaseRevision?: WorkflowSessionRevision;
-	expectedWorkflowRevision?: WorkflowSessionRevision;
-	expectedTurnRevision?: WorkflowSessionRevision;
-	expectedExecutionRevision?: WorkflowSessionRevision;
-	expectedBindingGeneration?: WorkflowSessionRevision;
+	expectedBaseRevision?: SessionRevision;
+	expectedWorkflowRevision?: SessionRevision;
+	expectedTurnRevision?: SessionRevision;
+	expectedExecutionRevision?: SessionRevision;
+	expectedBindingGeneration?: SessionRevision;
 }
 
 export interface WorkflowSessionArtifactSelection {
 	rootID: string;
 	artifactID: string;
-	expectedRevision?: WorkflowSessionRevision;
+	expectedRevision?: SessionRevision;
 	expectedDigest?: string;
 }
 
@@ -375,7 +373,7 @@ export interface WorkflowSessionCommandRejection {
 interface WorkflowSessionArtifactPin {
 	rootID: string;
 	artifactID: string;
-	revision: WorkflowSessionRevision;
+	revision: SessionRevision;
 	digest: string;
 }
 
@@ -560,39 +558,6 @@ interface WorkflowSessionDirectToolTarget {
 	mcpToolName?: string;
 }
 
-interface WorkflowSessionAttachmentDestinationDescription {
-	key: string;
-	displayName: string;
-	description?: string;
-}
-
-interface WorkflowSessionTriggerDescription {
-	name: string;
-	displayName: string;
-	description?: string;
-}
-
-interface WorkflowSessionPreparationParticipant {
-	key: string;
-	displayName: string;
-	modelDisplayName?: string;
-	modelSource?: string;
-}
-
-interface WorkflowSessionPreparationDiagnostic {
-	code: string;
-	message: string;
-	severity: 'info' | 'warning' | 'error';
-}
-
-interface WorkflowSessionPreparationCommand {
-	input: WorkflowSessionSubmitInput;
-	configuration?: SessionConfiguration;
-	bindings?: Record<string, WorkflowSessionArtifactSelection>;
-	limits?: WorkflowSessionSubmitLimits;
-	workflowSelection?: WorkflowSessionWorkflowSelectionRequest;
-}
-
 export interface WorkflowSessionActivity {
 	id: WorkflowSessionActivityID;
 	kind: WorkflowSessionActivityKind | WorkflowActivityKind;
@@ -731,8 +696,8 @@ export interface WorkflowSessionExecutionOutcome {
 
 export interface WorkflowSessionExecution {
 	id: WorkflowExecutionID;
-	sessionID: WorkflowSessionID;
-	revision: WorkflowSessionRevision;
+	sessionID: SessionID;
+	revision: SessionRevision;
 	state: WorkflowSessionExecutionState;
 	createdAt: string;
 	updatedAt: string;
@@ -798,7 +763,7 @@ export interface WorkflowSessionTriggerRegistration {
 export interface WorkflowSessionWorkflowSelection {
 	workflow: WorkflowSessionArtifactSelection;
 	bindings?: Record<string, WorkflowSessionArtifactSelection>;
-	generation: WorkflowSessionRevision;
+	generation: SessionRevision;
 	updatedAt: string;
 	displayName?: string;
 	description?: string;
@@ -811,7 +776,7 @@ export interface WorkflowSessionWorkflowSelectionRequest {
 
 export interface WorkflowSessionWorkflowState {
 	workflowInitialized: boolean;
-	revision: WorkflowSessionRevision;
+	revision: SessionRevision;
 	workflowSelection?: WorkflowSessionWorkflowSelection;
 	closing?: WorkflowSessionSessionClosing;
 	foregroundExecutionID?: WorkflowExecutionID;
@@ -827,7 +792,7 @@ export interface WorkflowSessionWorkflowState {
 export interface WorkflowSessionWorkflowSession {
 	base: Session;
 	workflowInitialized: boolean;
-	workflowRevision: WorkflowSessionRevision;
+	workflowRevision: SessionRevision;
 	workflowUpdatedAt: string;
 	workflowSelection?: WorkflowSessionWorkflowSelection;
 	closing?: WorkflowSessionSessionClosing;
@@ -843,8 +808,8 @@ export interface WorkflowSessionWorkflowSession {
 
 export interface WorkflowSessionWorkflowProjection {
 	schemaVersion: string;
-	sessionID: WorkflowSessionID;
-	sessionRevision: WorkflowSessionRevision;
+	sessionID: SessionID;
+	sessionRevision: SessionRevision;
 	activities: WorkflowSessionActivity[];
 	executions: WorkflowSessionExecution[];
 	stepOutcomes: WorkflowSessionWorkflowStepOutcomeProjection[];
@@ -880,12 +845,10 @@ export interface WorkflowSessionUnifiedTurnSnapshot {
 	workflow?: WorkflowSessionTurnWorkflowProvenance[];
 }
 
-export type WorkflowSessionConversationProjection = SessionStoreConversationProjection;
-
 export interface WorkflowSessionSessionListItem {
-	id: WorkflowSessionID;
-	revision: WorkflowSessionRevision;
-	workflowRevision?: WorkflowSessionRevision;
+	id: SessionID;
+	revision: SessionRevision;
+	workflowRevision?: SessionRevision;
 	title?: string;
 	createdAt: string;
 	updatedAt: string;
@@ -903,7 +866,7 @@ export interface WorkflowSessionSessionPage {
 
 export interface WorkflowSessionExecutionListItem {
 	id: WorkflowExecutionID;
-	revision: WorkflowSessionRevision;
+	revision: SessionRevision;
 	state: WorkflowSessionExecutionState;
 	createdAt: string;
 	updatedAt: string;
@@ -924,15 +887,15 @@ export interface WorkflowSessionCommandReceipt {
 	 */
 	committed?: boolean;
 	pending?: boolean;
-	sessionID?: WorkflowSessionID;
-	baseRevision?: WorkflowSessionRevision;
-	workflowRevision?: WorkflowSessionRevision;
-	sessionRevision?: WorkflowSessionRevision;
-	turnRevision?: WorkflowSessionRevision;
+	sessionID?: SessionID;
+	baseRevision?: SessionRevision;
+	workflowRevision?: SessionRevision;
+	sessionRevision?: SessionRevision;
+	turnRevision?: SessionRevision;
 	executionID?: WorkflowExecutionID;
 	turnID?: TurnID;
-	workflowEventSequence?: WorkflowSessionRevision;
-	executionRevision?: WorkflowSessionRevision;
+	workflowEventSequence?: SessionRevision;
+	executionRevision?: SessionRevision;
 	messageIDs?: string[];
 	activityIDs?: WorkflowSessionActivityID[];
 	workItemIDs?: WorkflowSessionWorkItemID[];
@@ -961,7 +924,7 @@ export interface WorkflowSessionSemanticExport {
 
 export interface WorkflowSessionCreateSessionCommand {
 	meta: WorkflowSessionSessionCommandMeta;
-	sessionID?: WorkflowSessionID;
+	sessionID?: SessionID;
 	title?: string;
 	defaults?: SessionConfiguration;
 	workflow?: WorkflowSessionWorkflowSelectionRequest;
@@ -979,7 +942,7 @@ export interface WorkflowSessionSubmitLimits {
 
 export interface WorkflowSessionSubmitCommand {
 	meta: WorkflowSessionSessionCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	executionID?: WorkflowExecutionID;
 	input: WorkflowSessionSubmitInput;
 	configuration?: SessionConfiguration;
@@ -992,14 +955,14 @@ export interface WorkflowSessionSubmitCommand {
 
 export interface WorkflowSessionSetTriggerRegistrationStateCommand {
 	meta: WorkflowSessionWorkflowCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	triggerID: WorkflowSessionTriggerID;
 	state: WorkflowSessionTriggerRegistrationState;
 }
 
 export interface WorkflowSessionAcceptTriggerEventCommand {
 	meta: WorkflowSessionWorkflowCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	source: string;
 	eventID: string;
 	name: string;
@@ -1010,7 +973,7 @@ export interface WorkflowSessionAcceptTriggerEventCommand {
 
 export interface WorkflowSessionSignalExecutionCommand {
 	meta: WorkflowSessionWorkflowCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	executionID: WorkflowExecutionID;
 	signalID?: string;
 	source?: string;
@@ -1021,40 +984,40 @@ export interface WorkflowSessionSignalExecutionCommand {
 
 export interface WorkflowSessionExecuteWorkItemsCommand {
 	meta: WorkflowSessionWorkflowCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	executionID: WorkflowExecutionID;
 	workItemIDs: WorkflowSessionWorkItemID[];
 }
 
 export interface WorkflowSessionRetryWorkItemCommand {
 	meta: WorkflowSessionWorkflowCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	executionID: WorkflowExecutionID;
 	workItemID: WorkflowSessionWorkItemID;
 }
 
 export interface WorkflowSessionPauseExecutionCommand {
 	meta: WorkflowSessionWorkflowCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	executionID: WorkflowExecutionID;
 }
 
 export interface WorkflowSessionResumeExecutionCommand {
 	meta: WorkflowSessionWorkflowCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	executionID: WorkflowExecutionID;
 }
 
 export interface WorkflowSessionCancelExecutionCommand {
 	meta: WorkflowSessionWorkflowCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	executionID: WorkflowExecutionID;
 	reason?: string;
 }
 
 export interface WorkflowSessionResolveWorkflowWaitCommand {
 	meta: WorkflowSessionWorkflowCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	executionID: WorkflowExecutionID;
 	waitID: WorkflowSessionWaitID;
 	resolution: WorkflowSessionWaitResolution;
@@ -1064,7 +1027,7 @@ export interface WorkflowSessionResolveWorkflowWaitCommand {
 
 export interface WorkflowSessionPublishConversationCommand {
 	meta: WorkflowSessionWorkflowCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	executionID?: WorkflowExecutionID;
 	boundary: WorkflowSessionPublishConversationBoundary;
 	source: WorkflowSessionPublishConversationSource;
@@ -1096,7 +1059,7 @@ export interface WorkflowSessionDirectToolResponse {
  * they never contain rendering state.
  */
 export interface WorkflowSessionRuntimeEvent {
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	executionID?: WorkflowExecutionID;
 	sequence: number;
 	owner: WorkflowSessionRuntimeEventOwner | WorkflowSessionEventOwner;
@@ -1155,7 +1118,7 @@ export interface WorkflowSessionSnapshot {
 }
 
 export interface WorkflowSessionTurnSnapshot {
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	baseRevision: SessionRevision;
 	workflowRevision?: SessionRevision;
 	turn: SessionTurn;
@@ -1164,7 +1127,7 @@ export interface WorkflowSessionTurnSnapshot {
 
 export interface WorkflowExecution {
 	id: WorkflowExecutionID;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	revision: SessionRevision;
 	state: WorkflowSessionExecutionState;
 	createdAt: string;
@@ -1281,7 +1244,7 @@ export interface WorkflowSessionPage {
 
 export interface WorkflowAcceptTriggerEventCommand {
 	meta: WorkflowExecutionCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	source: string;
 	eventID: string;
 	name: string;
@@ -1292,14 +1255,14 @@ export interface WorkflowAcceptTriggerEventCommand {
 
 export interface WorkflowCancelExecutionCommand {
 	meta: WorkflowExecutionCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	executionID: WorkflowExecutionID;
 	reason?: string;
 }
 
 export interface WorkflowCreateSessionCommand {
 	meta: WorkflowSessionCommandMeta;
-	sessionID?: WorkflowSessionID;
+	sessionID?: SessionID;
 	title?: string;
 	defaults?: SessionConfiguration;
 	workflow?: WorkflowSessionSelectionRequest;
@@ -1321,20 +1284,20 @@ export interface WorkflowExecuteDirectToolCommand {
 
 export interface WorkflowExecuteWorkItemsCommand {
 	meta: WorkflowExecutionCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	executionID: WorkflowExecutionID;
 	workItemIDs: WorkflowSessionWorkItemID[];
 }
 
 export interface WorkflowPauseExecutionCommand {
 	meta: WorkflowExecutionCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	executionID: WorkflowExecutionID;
 }
 
 export interface WorkflowPublishConversationCommand {
 	meta: WorkflowExecutionCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	executionID?: WorkflowExecutionID;
 	boundary: WorkflowSessionPublishConversationBoundary;
 	source: WorkflowSessionPublishConversationSource;
@@ -1349,7 +1312,7 @@ export interface WorkflowResolveDirectToolWaitCommand {
 
 export interface WorkflowResolveWorkflowWaitCommand {
 	meta: WorkflowExecutionCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	executionID: WorkflowExecutionID;
 	waitID: WorkflowSessionWaitID;
 	resolution: WorkflowSessionWaitResolution;
@@ -1359,27 +1322,27 @@ export interface WorkflowResolveWorkflowWaitCommand {
 
 export interface WorkflowResumeExecutionCommand {
 	meta: WorkflowExecutionCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	executionID: WorkflowExecutionID;
 }
 
 export interface WorkflowRetryWorkItemCommand {
 	meta: WorkflowExecutionCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	executionID: WorkflowExecutionID;
 	workItemID: WorkflowSessionWorkItemID;
 }
 
 export interface WorkflowSetTriggerRegistrationStateCommand {
 	meta: WorkflowExecutionCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	triggerID: WorkflowSessionTriggerID;
 	state: WorkflowSessionTriggerRegistrationState;
 }
 
 export interface WorkflowSignalExecutionCommand {
 	meta: WorkflowExecutionCommandMeta;
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	executionID: WorkflowExecutionID;
 	signalID?: string;
 	source?: string;
@@ -1412,7 +1375,7 @@ export enum WorkflowSessionTurnObservationKind {
 export interface WorkflowSessionTurnObservation {
 	kind: WorkflowSessionTurnObservationKind;
 	snapshot?: WorkflowSessionTurnSnapshot;
-	sessionID?: WorkflowSessionID;
+	sessionID?: SessionID;
 	turnID?: TurnID;
 	event?: WorkflowSessionRuntimeEvent;
 	error?: unknown;
@@ -1427,7 +1390,7 @@ export enum WorkflowExecutionObservationKind {
 export interface WorkflowExecutionObservation {
 	kind: WorkflowExecutionObservationKind;
 	snapshot?: WorkflowExecution;
-	sessionID?: WorkflowSessionID;
+	sessionID?: SessionID;
 	executionID?: WorkflowExecutionID;
 	event?: WorkflowSessionRuntimeEvent;
 	error?: unknown;
@@ -1451,43 +1414,6 @@ export interface WorkflowSessionWorkflowOption {
 	available: boolean;
 	availabilityReason?: string;
 	isDefault?: boolean;
-}
-
-export interface WorkflowSessionParticipantDescription {
-	key: string;
-	displayName: string;
-	description?: string;
-	kind: 'agent' | 'model' | 'tool' | 'workflow' | 'step';
-	replaceable: boolean;
-}
-
-export interface WorkflowSessionAdditionalInputDescription {
-	schema?: WorkflowSessionCanonicalValue;
-	defaultValue?: WorkflowSessionCanonicalValue;
-	required: boolean;
-	primaryTextDestination?: string;
-	supportsJSON: boolean;
-}
-
-export interface WorkflowSessionEntryDescription {
-	workflow: WorkflowSessionWorkflowOption;
-	additionalInput?: WorkflowSessionAdditionalInputDescription;
-	participants: WorkflowSessionParticipantDescription[];
-	supportedAttachmentDestinations?: WorkflowSessionAttachmentDestinationDescription[];
-	triggerDescriptions?: WorkflowSessionTriggerDescription[];
-}
-
-export interface WorkflowSessionPreparationSummary {
-	workflow: WorkflowSessionWorkflowOption;
-	effectiveModelCount: number;
-	participants: WorkflowSessionPreparationParticipant[];
-	diagnostics?: WorkflowSessionPreparationDiagnostic[];
-}
-
-export interface WorkflowSessionDiscoveryAPI {
-	listWorkflowOptions(): Promise<WorkflowSessionWorkflowOption[]>;
-	getWorkflowEntryDescription(selection?: WorkflowSessionSelectionRequest): Promise<WorkflowSessionEntryDescription>;
-	prepareSubmission(command: WorkflowSessionPreparationCommand): Promise<WorkflowSessionPreparationSummary>;
 }
 
 export interface WorkflowSessionSubmissionDraft {

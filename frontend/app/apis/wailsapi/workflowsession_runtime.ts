@@ -40,7 +40,6 @@ import type {
 	WorkflowSessionExecuteWorkItemsCommand,
 	WorkflowSessionExecution,
 	WorkflowSessionExecutionListItem,
-	WorkflowSessionID,
 	WorkflowSessionPauseExecutionCommand,
 	WorkflowSessionPublishConversationCommand,
 	WorkflowSessionResolveDirectToolWaitCommand,
@@ -437,7 +436,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 
 	async selectWorkflow(
 		meta: WorkflowSessionSessionCommandMeta,
-		sessionID: WorkflowSessionID,
+		sessionID: SessionID,
 		selection: WorkflowSessionWorkflowSelectionRequest
 	): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionSessionCommandReceiptFromWails(
@@ -669,14 +668,14 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 		);
 	}
 
-	async getConversation(sessionID: WorkflowSessionID): Promise<SessionStoreConversationProjection> {
+	async getConversation(sessionID: SessionID): Promise<SessionStoreConversationProjection> {
 		return workflowSessionConversationProjectionFromWails(
 			await GetConversation(sessionID as Parameters<typeof GetConversation>[0]),
 			'GetConversation'
 		);
 	}
 
-	async getSessionSnapshot(sessionID: WorkflowSessionID): Promise<WorkflowSessionUnifiedSessionSnapshot> {
+	async getSessionSnapshot(sessionID: SessionID): Promise<WorkflowSessionUnifiedSessionSnapshot> {
 		return workflowSessionUnifiedSessionSnapshotFromWails(
 			await GetSessionSnapshot(sessionID as Parameters<typeof GetSessionSnapshot>[0]),
 			'GetSessionSnapshot'
@@ -690,14 +689,14 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 		);
 	}
 
-	async readWorkflow(sessionID: WorkflowSessionID): Promise<WorkflowSessionWorkflowProjection> {
+	async readWorkflow(sessionID: SessionID): Promise<WorkflowSessionWorkflowProjection> {
 		return workflowSessionWorkflowProjectionFromWails(
 			await ReadWorkflow(sessionID as Parameters<typeof ReadWorkflow>[0]),
 			'ReadWorkflow'
 		);
 	}
 
-	async readWorkflowSession(sessionID: WorkflowSessionID): Promise<WorkflowSessionWorkflowSession> {
+	async readWorkflowSession(sessionID: SessionID): Promise<WorkflowSessionWorkflowSession> {
 		return workflowSessionWorkflowSessionFromWails(
 			await ReadWorkflowSession(sessionID as Parameters<typeof ReadWorkflowSession>[0]),
 			'ReadWorkflowSession'
@@ -705,7 +704,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 	}
 
 	async readWorkflowExecution(
-		sessionID: WorkflowSessionID,
+		sessionID: SessionID,
 		executionID: WorkflowExecutionID
 	): Promise<WorkflowSessionExecution> {
 		return workflowSessionExecutionFromWails(
@@ -736,7 +735,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 	}
 
 	async listWorkflowExecutions(request: {
-		sessionID: WorkflowSessionID;
+		sessionID: SessionID;
 		activeOnly?: boolean;
 		limit?: number;
 	}): Promise<WorkflowSessionExecutionListItem[]> {
@@ -746,7 +745,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 		);
 	}
 
-	async exportSemanticSession(sessionID: WorkflowSessionID): Promise<WorkflowSessionSemanticExport> {
+	async exportSemanticSession(sessionID: SessionID): Promise<WorkflowSessionSemanticExport> {
 		return workflowSessionSemanticSessionExportFromWails(
 			await ExportSemanticSession(sessionID as Parameters<typeof ExportSemanticSession>[0]),
 			'ExportSemanticSession'

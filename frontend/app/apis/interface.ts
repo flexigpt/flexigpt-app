@@ -101,7 +101,7 @@ import type {
 	UpdateContinuationInputCommand,
 	UpdateSessionConfigurationCommand,
 } from '@/spec/session';
-import type { TurnID } from '@/spec/session_base';
+import type { SessionID, TurnID } from '@/spec/session_base';
 import type {
 	MCPAppExecuteToolCommand,
 	MCPAppOpenViewCommand,
@@ -146,7 +146,6 @@ import type {
 	WorkflowSessionExecuteWorkItemsCommand,
 	WorkflowSessionExecution,
 	WorkflowSessionExecutionListItem,
-	WorkflowSessionID,
 	WorkflowSessionPauseExecutionCommand,
 	WorkflowSessionPublishConversationCommand,
 	WorkflowSessionResolveDirectToolWaitCommand,
@@ -256,7 +255,7 @@ export interface IWorkflowSessionTransportAPI {
 	submit: (command: WorkflowSessionSubmitCommand) => Promise<WorkflowSessionCommandReceipt>;
 	selectWorkflow: (
 		meta: WorkflowSessionSessionCommandMeta,
-		sessionID: WorkflowSessionID,
+		sessionID: SessionID,
 		selection: WorkflowSessionWorkflowSelectionRequest
 	) => Promise<WorkflowSessionCommandReceipt>;
 	setTriggerRegistrationState: (
@@ -306,15 +305,12 @@ export interface IWorkflowSessionTransportAPI {
 
 	publishConversation: (command: WorkflowSessionPublishConversationCommand) => Promise<WorkflowSessionCommandReceipt>;
 
-	getConversation: (sessionID: WorkflowSessionID) => Promise<SessionStoreConversationProjection>;
-	getSessionSnapshot: (sessionID: WorkflowSessionID) => Promise<WorkflowSessionUnifiedSessionSnapshot>;
+	getConversation: (sessionID: SessionID) => Promise<SessionStoreConversationProjection>;
+	getSessionSnapshot: (sessionID: SessionID) => Promise<WorkflowSessionUnifiedSessionSnapshot>;
 	getTurnSnapshot: (turnID: TurnID) => Promise<WorkflowSessionUnifiedTurnSnapshot>;
-	readWorkflow: (sessionID: WorkflowSessionID) => Promise<WorkflowSessionWorkflowProjection>;
-	readWorkflowSession: (sessionID: WorkflowSessionID) => Promise<WorkflowSessionWorkflowSession>;
-	readWorkflowExecution: (
-		sessionID: WorkflowSessionID,
-		executionID: WorkflowExecutionID
-	) => Promise<WorkflowSessionExecution>;
+	readWorkflow: (sessionID: SessionID) => Promise<WorkflowSessionWorkflowProjection>;
+	readWorkflowSession: (sessionID: SessionID) => Promise<WorkflowSessionWorkflowSession>;
+	readWorkflowExecution: (sessionID: SessionID, executionID: WorkflowExecutionID) => Promise<WorkflowSessionExecution>;
 	listWorkflowSessions: (request: { pageSize?: number; pageToken?: string }) => Promise<WorkflowSessionSessionPage>;
 	searchWorkflowSessions: (request: {
 		query: string;
@@ -322,11 +318,11 @@ export interface IWorkflowSessionTransportAPI {
 		pageToken?: string;
 	}) => Promise<WorkflowSessionSessionPage>;
 	listWorkflowExecutions: (request: {
-		sessionID: WorkflowSessionID;
+		sessionID: SessionID;
 		activeOnly?: boolean;
 		limit?: number;
 	}) => Promise<WorkflowSessionExecutionListItem[]>;
-	exportSemanticSession: (sessionID: WorkflowSessionID) => Promise<WorkflowSessionSemanticExport>;
+	exportSemanticSession: (sessionID: SessionID) => Promise<WorkflowSessionSemanticExport>;
 }
 
 export interface IModelStoreAPI {

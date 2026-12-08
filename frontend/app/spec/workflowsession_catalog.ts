@@ -1,8 +1,8 @@
 import type { SessionConfiguration, SessionUserInput } from '@/spec/session';
+import type { SessionID } from '@/spec/session_base';
 import type {
 	WorkflowSessionArtifactSelection,
 	WorkflowSessionCanonicalValue,
-	WorkflowSessionID,
 	WorkflowSessionSelectionRequest,
 	WorkflowSessionSubmitLimits,
 } from '@/spec/workflowsession';
@@ -91,7 +91,7 @@ export interface WorkflowSessionEntryDescription {
 }
 
 export interface WorkflowSessionEntryDescriptionRequest {
-	sessionID?: WorkflowSessionID;
+	sessionID?: SessionID;
 	selection?: WorkflowSessionSelectionRequest;
 }
 
@@ -123,7 +123,7 @@ interface WorkflowSessionPreparationInput {
 }
 
 export interface WorkflowSessionPreparationRequest {
-	sessionID?: WorkflowSessionID;
+	sessionID?: SessionID;
 	input: WorkflowSessionPreparationInput;
 	configuration?: SessionConfiguration;
 	workflowSelection?: WorkflowSessionSelectionRequest;

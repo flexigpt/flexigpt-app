@@ -19,6 +19,7 @@ import type {
 	UpdateContinuationInputCommand,
 	UpdateSessionConfigurationCommand,
 } from '@/spec/session';
+import type { SessionID } from '@/spec/session_base';
 import type {
 	MCPAppExecuteToolCommand,
 	MCPAppOpenViewCommand,
@@ -50,7 +51,6 @@ import type {
 	WorkflowRetryWorkItemCommand,
 	WorkflowSessionCommandMeta,
 	WorkflowSessionCommandReceipt,
-	WorkflowSessionID,
 	WorkflowSessionRuntimeEvent,
 	WorkflowSessionSelectionRequest,
 	WorkflowSessionSemanticExport,
@@ -81,7 +81,7 @@ import {
 import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
 
 interface WorkflowSessionObserverState {
-	sessionID: WorkflowSessionID;
+	sessionID: SessionID;
 	listeners: Set<WorkflowSessionSnapshotObserver>;
 
 	lastBaseEventSequence: number;
@@ -104,7 +104,7 @@ interface WorkflowSessionObserverState {
  * explicit.
  */
 export class WorkflowSessionManagementAPI {
-	private readonly sessionObservers = new Map<WorkflowSessionID, WorkflowSessionObserverState>();
+	private readonly sessionObservers = new Map<SessionID, WorkflowSessionObserverState>();
 	private runtimeEventUnsubscribe: (() => void) | undefined;
 
 	constructor(private readonly api: IWorkflowSessionTransportAPI) {}
@@ -115,7 +115,7 @@ export class WorkflowSessionManagementAPI {
 		});
 	}
 
-	observeSession(sessionID: WorkflowSessionID, listener: WorkflowSessionSnapshotObserver): () => void {
+	observeSession(sessionID: SessionID, listener: WorkflowSessionSnapshotObserver): () => void {
 		if (!sessionID.trim()) {
 			throw new Error('Session ID is required.');
 		}
@@ -162,7 +162,7 @@ export class WorkflowSessionManagementAPI {
 	 * Base Turn observation remains a Base-derived read model. It is exposed
 	 * through WorkflowSession so Apps do not need a second Session transport.
 	 */
-	observeTurn(sessionID: WorkflowSessionID, turnID: string, listener: WorkflowSessionTurnObserver): () => void {
+	observeTurn(sessionID: SessionID, turnID: string, listener: WorkflowSessionTurnObserver): () => void {
 		return this.observeSession(sessionID, observation => {
 			switch (observation.kind) {
 				case WorkflowSessionSnapshotObservationKind.Snapshot: {
@@ -233,7 +233,7 @@ export class WorkflowSessionManagementAPI {
 	}
 
 	observeExecution(
-		sessionID: WorkflowSessionID,
+		sessionID: SessionID,
 		executionID: WorkflowExecutionID,
 		listener: WorkflowExecutionObserver
 	): () => void {
@@ -310,7 +310,7 @@ export class WorkflowSessionManagementAPI {
 
 	selectWorkflow(
 		meta: WorkflowSessionCommandMeta,
-		sessionID: WorkflowSessionID,
+		sessionID: SessionID,
 		selection: WorkflowSessionSelectionRequest
 	): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.selectWorkflow(meta, sessionID, selection);
@@ -450,11 +450,11 @@ export class WorkflowSessionManagementAPI {
 		return this.api.readAppResource(request);
 	}
 
-	getConversation(sessionID: WorkflowSessionID): Promise<SessionStoreConversationProjection> {
+	getConversation(sessionID: SessionID): Promise<SessionStoreConversationProjection> {
 		return this.api.getConversation(sessionID);
 	}
 
-	getSessionSnapshot(sessionID: WorkflowSessionID): Promise<WorkflowSessionSnapshot> {
+	getSessionSnapshot(sessionID: SessionID): Promise<WorkflowSessionSnapshot> {
 		return this.api.getSessionSnapshot(sessionID);
 	}
 
@@ -469,7 +469,7 @@ export class WorkflowSessionManagementAPI {
 		};
 	}
 
-	readExecution(sessionID: WorkflowSessionID, executionID: WorkflowExecutionID): Promise<WorkflowExecution> {
+	readExecution(sessionID: SessionID, executionID: WorkflowExecutionID): Promise<WorkflowExecution> {
 		return this.api.readWorkflowExecution(sessionID, executionID);
 	}
 
@@ -517,7 +517,7 @@ export class WorkflowSessionManagementAPI {
 		};
 	}
 
-	exportSemanticSession(sessionID: WorkflowSessionID): Promise<WorkflowSessionSemanticExport> {
+	exportSemanticSession(sessionID: SessionID): Promise<WorkflowSessionSemanticExport> {
 		return this.api.exportSemanticSession(sessionID);
 	}
 

@@ -1,9 +1,9 @@
+import type { SessionStoreConversationProjection } from '@/spec/sessionstore';
 import type {
 	WorkflowSessionActivity,
 	WorkflowSessionArtifactSelection,
 	WorkflowSessionAttempt,
 	WorkflowSessionCommandReceipt,
-	WorkflowSessionConversationProjection,
 	WorkflowSessionDirectToolResponse,
 	WorkflowSessionExecution,
 	WorkflowSessionExecutionListItem,
@@ -619,7 +619,7 @@ export function workflowSessionUnifiedTurnSnapshotFromWails(
 export function workflowSessionConversationProjectionFromWails(
 	value: unknown,
 	operation: string
-): WorkflowSessionConversationProjection {
+): SessionStoreConversationProjection {
 	return sessionConversationProjectionFromWails(value, operation);
 }
 
