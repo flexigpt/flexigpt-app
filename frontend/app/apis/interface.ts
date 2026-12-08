@@ -142,7 +142,6 @@ import type {
 	SessionV3Execution,
 	SessionV3ExecutionID,
 	SessionV3ExecutionListItem,
-	SessionV3ExecutionObserver,
 	SessionV3PauseExecutionCommand,
 	SessionV3PublishConversationCommand,
 	SessionV3ResolveDirectToolWaitCommand,
@@ -156,7 +155,6 @@ import type {
 	SessionV3SessionPage,
 	SessionV3SetTriggerRegistrationStateCommand,
 	SessionV3SignalExecutionCommand,
-	SessionV3SnapshotObserver,
 	SessionV3SubmitCommand,
 	SessionV3UnifiedSessionSnapshot,
 	SessionV3UnifiedTurnSnapshot,
@@ -378,17 +376,6 @@ export interface ISessionV3API {
 		limit?: number;
 	}) => Promise<SessionV3ExecutionListItem[]>;
 	exportSemanticSession: (sessionID: SessionV3SessionID) => Promise<SessionV3SemanticSessionExport>;
-}
-
-export interface ISessionV3ManagementAPI extends ISessionV3API {
-	observeSession: (sessionID: SessionV3SessionID, listener: SessionV3SnapshotObserver) => () => void;
-	observeExecution: (
-		sessionID: SessionV3SessionID,
-		executionID: SessionV3ExecutionID,
-		listener: SessionV3ExecutionObserver
-	) => () => void;
-
-	dispose: () => void;
 }
 
 export interface IModelStoreAPI {

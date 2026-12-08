@@ -44,6 +44,7 @@ import {
 	SessionV3ProgramFrameState,
 	SessionV3ResourceWaitReason,
 	SessionV3RuntimeEventKind,
+	SessionV3RuntimeEventOwner,
 	SessionV3TriggerOccurrenceState,
 	SessionV3TriggerRegistrationState,
 	SessionV3WaitKind,
@@ -585,11 +586,20 @@ export function sessionV3SessionCommandReceiptFromWails(value: unknown, operatio
 			receipt.duplicate === null || receipt.duplicate === undefined
 				? undefined
 				: requireWailsBoolean(receipt.duplicate, `${operation}.duplicate`),
+		committed:
+			receipt.committed === null || receipt.committed === undefined
+				? undefined
+				: requireWailsBoolean(receipt.committed, `${operation}.committed`),
 		pending:
 			receipt.pending === null || receipt.pending === undefined
 				? undefined
 				: requireWailsBoolean(receipt.pending, `${operation}.pending`),
 		sessionID: optionalWailsString(receipt.sessionID, `${operation}.sessionID`),
+		turnID: optionalWailsString(receipt.turnID, `${operation}.turnID`),
+		turnRevision:
+			receipt.turnRevision === null || receipt.turnRevision === undefined
+				? undefined
+				: requireWailsFiniteNumber(receipt.turnRevision, `${operation}.turnRevision`),
 		baseRevision:
 			receipt.baseRevision === null || receipt.baseRevision === undefined
 				? undefined
@@ -599,6 +609,14 @@ export function sessionV3SessionCommandReceiptFromWails(value: unknown, operatio
 				? undefined
 				: requireWailsFiniteNumber(receipt.workflowRevision, `${operation}.workflowRevision`),
 		executionID: optionalWailsString(receipt.executionID, `${operation}.executionID`),
+		executionRevision:
+			receipt.executionRevision === null || receipt.executionRevision === undefined
+				? undefined
+				: requireWailsFiniteNumber(receipt.executionRevision, `${operation}.executionRevision`),
+		workflowEventSequence:
+			receipt.workflowEventSequence === null || receipt.workflowEventSequence === undefined
+				? undefined
+				: requireWailsFiniteNumber(receipt.workflowEventSequence, `${operation}.workflowEventSequence`),
 		messageIDs: stringArrayFromWails(receipt.messageIDs, `${operation}.messageIDs`),
 		message: optionalWailsString(receipt.message, `${operation}.message`),
 	};
@@ -614,11 +632,24 @@ export function sessionV3WorkflowCommandReceiptFromWails(value: unknown, operati
 			receipt.duplicate === null || receipt.duplicate === undefined
 				? undefined
 				: requireWailsBoolean(receipt.duplicate, `${operation}.duplicate`),
+		committed:
+			receipt.committed === null || receipt.committed === undefined
+				? undefined
+				: requireWailsBoolean(receipt.committed, `${operation}.committed`),
 		pending:
 			receipt.pending === null || receipt.pending === undefined
 				? undefined
 				: requireWailsBoolean(receipt.pending, `${operation}.pending`),
 		sessionID: optionalWailsString(receipt.sessionID, `${operation}.sessionID`),
+		turnID: optionalWailsString(receipt.turnID, `${operation}.turnID`),
+		turnRevision:
+			receipt.turnRevision === null || receipt.turnRevision === undefined
+				? undefined
+				: requireWailsFiniteNumber(receipt.turnRevision, `${operation}.turnRevision`),
+		baseRevision:
+			receipt.baseRevision === null || receipt.baseRevision === undefined
+				? undefined
+				: requireWailsFiniteNumber(receipt.baseRevision, `${operation}.baseRevision`),
 		sessionRevision:
 			receipt.sessionRevision === null || receipt.sessionRevision === undefined
 				? undefined
@@ -629,6 +660,10 @@ export function sessionV3WorkflowCommandReceiptFromWails(value: unknown, operati
 				? undefined
 				: requireWailsFiniteNumber(receipt.executionRevision, `${operation}.executionRevision`),
 		activityIDs: stringArrayFromWails(receipt.activityIDs, `${operation}.activityIDs`),
+		workflowEventSequence:
+			receipt.workflowEventSequence === null || receipt.workflowEventSequence === undefined
+				? undefined
+				: requireWailsFiniteNumber(receipt.workflowEventSequence, `${operation}.workflowEventSequence`),
 		workItemIDs: stringArrayFromWails(receipt.workItemIDs, `${operation}.workItemIDs`),
 		messageIDs: stringArrayFromWails(receipt.messageIDs, `${operation}.messageIDs`),
 		waitIDs: stringArrayFromWails(receipt.waitIDs, `${operation}.waitIDs`),
@@ -751,6 +786,15 @@ export function sessionV3RuntimeEventFromWails(value: unknown, operation: string
 		sessionID: requireWailsString(event.sessionID, `${operation}.sessionID`),
 		executionID: optionalWailsString(event.executionID, `${operation}.executionID`),
 		sequence: requireWailsFiniteNumber(event.sequence, `${operation}.sequence`),
+		owner: optionalEnum(event.owner, SessionV3RuntimeEventOwner, `${operation}.owner`),
+		baseSequence:
+			event.baseSequence === null || event.baseSequence === undefined
+				? undefined
+				: requireWailsFiniteNumber(event.baseSequence, `${operation}.baseSequence`),
+		workflowSequence:
+			event.workflowSequence === null || event.workflowSequence === undefined
+				? undefined
+				: requireWailsFiniteNumber(event.workflowSequence, `${operation}.workflowSequence`),
 		kind: enumFromWails(event.kind, SessionV3RuntimeEventKind, `${operation}.kind`),
 		at: requireWailsString(event.at, `${operation}.at`),
 	};

@@ -3,6 +3,7 @@ import { memo, useCallback, useMemo } from 'react';
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
 import type { UIModelOption } from '@/spec/model';
 import type { SessionConfiguration } from '@/spec/session';
+import type { WorkflowSessionSelection } from '@/spec/workflowsession';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
@@ -45,6 +46,7 @@ function TabInputPaneInner(props: {
 	onSkipSessionToolCall: (call: UIToolCall) => void;
 	stagedAppContextUpdateCount: number;
 	onDiscardStagedAppContext: () => void;
+	workflowSelection?: WorkflowSessionSelection;
 }) {
 	const {
 		tabId,
@@ -72,6 +74,7 @@ function TabInputPaneInner(props: {
 		onSkipSessionToolCall,
 		stagedAppContextUpdateCount,
 		onDiscardStagedAppContext,
+		workflowSelection,
 	} = props;
 
 	const composerRef = useMemo(() => setInputRef(tabId), [setInputRef, tabId]);
@@ -123,6 +126,7 @@ function TabInputPaneInner(props: {
 				onSkipSessionToolCall={onSkipSessionToolCall}
 				stagedAppContextUpdateCount={stagedAppContextUpdateCount}
 				onDiscardStagedAppContext={onDiscardStagedAppContext}
+				workflowSelection={workflowSelection}
 			/>
 		</div>
 	);
@@ -154,6 +158,8 @@ export const TabInputPane = memo(TabInputPaneInner, (previous, next) => {
 		previous.canContinueWithoutDraft === next.canContinueWithoutDraft &&
 		previous.sessionToolCalls === next.sessionToolCalls &&
 		previous.sessionToolOutputs === next.sessionToolOutputs &&
-		previous.stagedAppContextUpdateCount === next.stagedAppContextUpdateCount
+		previous.stagedAppContextUpdateCount === next.stagedAppContextUpdateCount &&
+		previous.workflowSelection?.generation === next.workflowSelection?.generation &&
+		previous.workflowSelection?.workflow.artifactID === next.workflowSelection?.workflow.artifactID
 	);
 });

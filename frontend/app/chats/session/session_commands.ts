@@ -1,5 +1,5 @@
 import type { SessionSnapshot, SessionTurn } from '@/spec/session';
-import type { SessionCommandMeta, SessionCommandReceipt, SessionRevision } from '@/spec/session_base';
+import type { SessionCommandMeta, SessionRevision } from '@/spec/session_base';
 import { SessionTurnState } from '@/spec/session_base';
 
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
@@ -23,10 +23,12 @@ export function sessionCommandMeta(
 	};
 }
 
-export function requireAcceptedSessionCommand(
-	receipt: SessionCommandReceipt,
-	operation: string
-): SessionCommandReceipt {
+export function requireAcceptedSessionCommand<
+	T extends {
+		accepted: boolean;
+		message?: string;
+	},
+>(receipt: T, operation: string): T {
 	if (receipt.accepted) {
 		return receipt;
 	}

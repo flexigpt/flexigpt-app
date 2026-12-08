@@ -1,5 +1,6 @@
 import type { Conversation, SessionSnapshot } from '@/spec/session';
 import type { SessionID, TurnID } from '@/spec/session_base';
+import type { WorkflowExecutionID, WorkflowSessionSnapshot } from '@/spec/workflowsession';
 
 import { ensureMakeID } from '@/lib/uuid_utils';
 
@@ -19,7 +20,10 @@ export interface ChatTabState {
 	sessionID?: SessionID;
 	activeTurnID?: TurnID;
 	pendingTurnID?: TurnID;
+	activeExecutionID?: WorkflowExecutionID;
+	pendingExecutionID?: WorkflowExecutionID;
 	sessionSnapshot?: SessionSnapshot;
+	workflowSessionSnapshot?: WorkflowSessionSnapshot;
 	runtimeError?: string;
 
 	isLoaded: boolean;

@@ -1287,19 +1287,19 @@ Relevant current sources:
 
 Tasks:
 
-- [ ] Establish `WorkflowSessionManagementAPI` and the corresponding transport interface as the application Session boundary.
+- [x] Establish `WorkflowSessionManagementAPI` and the corresponding transport interface as the application Session boundary.
 - [ ] Move the feature under `workflowsession` folders and update imports, component names, hooks, and view-model names.
 - [ ] Replace versioned public frontend names with WorkflowSession names.
 - [ ] Use Session, Execution, and Turn for lifecycle types and state.
 - [ ] Retain shared Base domain contracts through the unified surface without exposing a second application Session service.
-- [ ] Route new durable work through unified submission.
-- [ ] Route deletion through coordinated WorkflowSession deletion.
-- [ ] Preserve canonical Store query ownership where the dedicated Store wrapper remains necessary.
+- [x] Route new durable work through unified submission.
+- [x] Route deletion through coordinated WorkflowSession deletion.
+- [x] Preserve canonical Store query ownership where the dedicated Store wrapper remains necessary.
 - [ ] Consolidate Wails registration and event forwarding onto the unified application surface.
 - [ ] Remove superseded public Session entry points and compatibility aliases.
-- [ ] Introduce the central Session-label and phrase-formatting module.
+- [x] Introduce the central Session-label and phrase-formatting module.
 - [ ] Update all dependent consumers, including Skill helpers, search, export, and Apps.
-- [ ] Use a new local view-state version so previous Session references are not restored.
+- [x] Use a new local view-state version so previous Session references are not restored.
 
 ### 7.2 Workflow discovery, defaults, and scoped preparation
 
@@ -1385,10 +1385,10 @@ Relevant current sources:
 Tasks:
 
 - [ ] Complete C5 for receipt, rejection, and owner-version mapping.
-- [ ] Build unified submission intent with message, business data, configuration, bindings, scoped overrides, and separate limits.
+- [x] Build unified submission intent with message, business data, configuration, bindings, scoped overrides, and separate limits.
 - [ ] Preserve exact command values and command identities for interrupted-response retries.
 - [ ] Coordinate Session creation, accepted preference saving, and submission using their individual receipts.
-- [ ] Replace pending-Turn acknowledgement with pending-Execution admission state.
+- [x] Replace pending-Turn acknowledgement with pending-Execution admission state.
 - [ ] Attach Turn controls when authoritative relationships become available.
 - [ ] Preserve structured preparation diagnostics through the command handler.
 - [ ] Clear submitted draft content only after durable acceptance.
@@ -1418,7 +1418,7 @@ Relevant current sources:
 Tasks:
 
 - [ ] Complete C6 for execution relationships, conversation scope, captured display facts, and progress.
-- [ ] Introduce typed timeline-item and activity-card presentation models.
+- [x] Introduce typed timeline-item and activity-card presentation models.
 - [ ] Reuse existing message content, thinking, media, citation, Tool, App, and details components.
 - [ ] Add role, Agent, step, and Workflow attribution using display names.
 - [ ] Distinguish Model, provider, Workflow, App, human-response, and recovery origins.
@@ -1450,8 +1450,8 @@ Relevant current sources:
 Tasks:
 
 - [ ] Complete C4, C6, and C9 for owner-aware events, restoration facts, and deletion observation.
-- [ ] Track Base and Workflow cursors independently.
-- [ ] Preserve monotonic owner state when applying composed snapshots.
+- [x] Track Base and Workflow cursors independently.
+- [x] Preserve monotonic owner state when applying composed snapshots.
 - [ ] Retain coalesced authoritative refresh behavior.
 - [ ] Add explicit closing, deleted, unavailable, and refresh-error handling.
 - [ ] Restore Workflow selection, Session defaults, Executions, Turns, waits, continuation, results, and triggers.
@@ -1531,8 +1531,8 @@ Relevant current sources:
 
 Tasks:
 
-- [ ] Add visibly scoped Execution, Turn, and automation controls.
-- [ ] Make primary foreground cancellation target the Execution.
+- [x] Add visibly scoped Execution, Turn, and automation controls.
+- [x] Make primary foreground cancellation target the Execution.
 - [ ] Preserve Turn pause, resume, and cancellation in response activity.
 - [ ] Keep scheduling pause distinct from active-response pause and automation hold.
 - [ ] Display simultaneous paused-scheduling and active-response state.
@@ -1634,11 +1634,11 @@ Relevant current sources:
 
 Tasks:
 
-- [ ] Route complete export through semantic Session export.
+- [x] Route complete export through semantic Session export.
 - [ ] Preserve Base and Workflow facts and their owner versions.
 - [ ] Support export while work is active without changing execution state.
 - [ ] Keep complete export distinct from any rendered-transcript convenience export.
-- [ ] Route all deletion through the unified closing and cleanup path.
+- [x] Route all deletion through the unified closing and cleanup path.
 - [ ] Retain deletion command identity across interrupted-response retries.
 - [ ] Display closing state and disable new admission.
 - [ ] Keep deletion failures visible with retry.

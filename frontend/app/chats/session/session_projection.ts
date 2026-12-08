@@ -24,7 +24,6 @@ import { ToolOutputKind, ToolStoreChoiceType } from '@/spec/tool';
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
 import { deriveUIFieldsFromOutputUnion } from '@/chats/conversation/completion_helper';
-import { selectedSessionTurn } from '@/chats/session/session_commands';
 
 interface IndexedToolCall {
 	call: SessionToolCall;
@@ -658,35 +657,34 @@ function projectTerminalTurnOutcome(
 	};
 }
 
-export function projectSessionSnapshotToConversation(
-	snapshot: SessionSnapshot,
-	preferredTurnID?: string
-): Conversation {
-	const selectedTurn = selectedSessionTurn(snapshot, preferredTurnID);
+export function projectSessionSnapshotToConversation(snapshot: SessionSnapshot): Conversation {
 	const index = indexTurns(snapshot);
 	const messages =
 		snapshot.session.conversation.messages?.map(message => projectConversationMessage(message, snapshot, index)) ?? [];
 
-	if (selectedTurn?.activeModelOperationID) {
+	for (const turn of snapshot.turns) {
+		if (!turn.activeModelOperationID) {
+			continue;
+		}
+
 		const hasPersistedAssistantForActiveOperation = snapshot.session.conversation.messages?.some(
 			message =>
-				message.role === SessionMessageRole.Assistant &&
-				message.modelOperationID === selectedTurn.activeModelOperationID
+				message.role === SessionMessageRole.Assistant && message.modelOperationID === turn.activeModelOperationID
 		);
 
 		if (!hasPersistedAssistantForActiveOperation) {
-			const transient = projectActiveOperation(selectedTurn);
+			const transient = projectActiveOperation(turn);
 			if (transient) {
 				messages.push(transient);
 			}
 		}
 	}
 
-	const terminalOutcome = selectedTurn
-		? projectTerminalTurnOutcome(selectedTurn, snapshot.session.conversation.messages ?? [])
-		: undefined;
-	if (terminalOutcome) {
-		messages.push(terminalOutcome);
+	for (const turn of snapshot.turns) {
+		const terminalOutcome = projectTerminalTurnOutcome(turn, snapshot.session.conversation.messages ?? []);
+		if (terminalOutcome) {
+			messages.push(terminalOutcome);
+		}
 	}
 
 	return {

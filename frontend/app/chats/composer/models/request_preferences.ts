@@ -1,4 +1,4 @@
-import type { OutputVerbosity, ReasoningLevel } from '@/spec/inference';
+import type { ReasoningLevel } from '@/spec/inference';
 import type { ModelDefaults, ModelRequestPatch } from '@/spec/model';
 import { ReasoningType } from '@/spec/inference';
 import { SessionModelDefaultField } from '@/spec/session';
@@ -183,27 +183,4 @@ export function setHybridTokensPreference(
 	});
 
 	return removeRequestClear(next, SessionModelDefaultField.Reasoning);
-}
-
-export function setOutputVerbosityPreference(
-	patch: ModelRequestPatch | undefined,
-	verbosity?: OutputVerbosity
-): ModelRequestPatch | undefined {
-	const next = editRequestDefaults(patch, defaults => {
-		const output = { ...defaults.output };
-
-		if (verbosity === undefined) {
-			delete output.verbosity;
-		} else {
-			output.verbosity = verbosity;
-		}
-
-		if (Object.keys(output).length === 0) {
-			delete defaults.output;
-		} else {
-			defaults.output = output;
-		}
-	});
-
-	return removeRequestClear(next, SessionModelDefaultField.Output);
 }

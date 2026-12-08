@@ -179,6 +179,11 @@ export enum SessionV3RuntimeEventKind {
 	RecoveryApplied = 'recoveryApplied',
 }
 
+export enum SessionV3RuntimeEventOwner {
+	Base = 'base',
+	Workflow = 'workflow',
+}
+
 export enum SessionV3TriggerOccurrenceState {
 	Accepted = 'accepted',
 	Started = 'started',
@@ -780,6 +785,10 @@ export interface SessionV3CommandReceipt {
 	commandID: string;
 	accepted: boolean;
 	duplicate?: boolean;
+	/**
+	 * Durable admission checkpoint status when the backend can report it.
+	 */
+	committed?: boolean;
 	pending?: boolean;
 	sessionID?: SessionV3SessionID;
 	baseRevision?: SessionV3Revision;
@@ -787,6 +796,8 @@ export interface SessionV3CommandReceipt {
 	sessionRevision?: SessionV3Revision;
 	turnRevision?: SessionV3Revision;
 	executionID?: SessionV3ExecutionID;
+	turnID?: TurnID;
+	workflowEventSequence?: SessionV3Revision;
 	executionRevision?: SessionV3Revision;
 	messageIDs?: string[];
 	activityIDs?: SessionV3ActivityID[];
@@ -978,6 +989,9 @@ export interface SessionV3RuntimeEvent {
 	sessionID: SessionV3SessionID;
 	executionID?: SessionV3ExecutionID;
 	sequence: number;
+	owner?: SessionV3RuntimeEventOwner;
+	baseSequence?: number;
+	workflowSequence?: number;
 	kind: SessionV3RuntimeEventKind;
 	at: string;
 }
@@ -985,6 +999,8 @@ export interface SessionV3RuntimeEvent {
 export enum SessionV3SnapshotObservationKind {
 	Snapshot = 'snapshot',
 	Error = 'error',
+	Deleted = 'deleted',
+	Unavailable = 'unavailable',
 }
 
 export interface SessionV3SnapshotObservation {

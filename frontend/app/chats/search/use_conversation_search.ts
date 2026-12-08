@@ -4,7 +4,7 @@ import type { SessionStoreSessionListItem } from '@/spec/sessionstore';
 
 import { cleanSearchQuery } from '@/lib/title_utils';
 
-import { sessionManagementAPI } from '@/apis/baseapi';
+import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
 import type { SearchResult } from '@/chats/search/conversation_search_utils';
 import {
@@ -55,6 +55,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 	const [recentSessions, setRecentSessions] = useState<SessionStoreSessionListItem[]>([]);
 	const [deleteTarget, setDeleteTarget] = useState<SessionStoreSessionListItem | null>(null);
 	const [deleteLoading, setDeleteLoading] = useState(false);
+	const [deleteError, setDeleteError] = useState<string | undefined>();
 
 	const debounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const recentsNextTokenRef = useRef<string | undefined>(undefined);
@@ -81,7 +82,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 				setSearchState(prev => ({ ...prev, loading: true, error: undefined }));
 			}
 
-			const page = await sessionManagementAPI.listSessions({
+			const page = await workflowSessionManagementAPI.listSessions({
 				pageToken: token,
 				pageSize: 20,
 			});
@@ -178,7 +179,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 			}
 
 			try {
-				const page = await sessionManagementAPI.searchSessions({
+				const page = await workflowSessionManagementAPI.searchSessions({
 					query,
 					pageToken: token,
 					pageSize: 20,
@@ -356,6 +357,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 
 	const askDeleteSession = useCallback((session: SessionStoreSessionListItem) => {
 		setDeleteTarget(session);
+		setDeleteError(undefined);
 	}, []);
 
 	const cancelDeleteConversation = useCallback(() => {
@@ -370,15 +372,16 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 		}
 
 		setDeleteLoading(true);
+		let deleted = false;
 
 		try {
-			const snapshot = await sessionManagementAPI.getSessionSnapshot(deleteTarget.id);
+			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(deleteTarget.id);
 			requireAcceptedSessionCommand(
-				await sessionManagementAPI.deleteSession({
-					meta: sessionCommandMeta(snapshot.session.revision),
+				await workflowSessionManagementAPI.deleteSession({
+					meta: sessionCommandMeta(snapshot.base.session.revision),
 					sessionID: deleteTarget.id,
 				}),
-				'Delete Session'
+				'Delete conversation'
 			);
 
 			const nextRecentSessions = recentSessionsRef.current.filter(session => session.id !== deleteTarget.id);
@@ -404,11 +407,17 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 			if (searchState.query.trim() === '') {
 				void loadRecentConversations();
 			}
+			deleted = true;
 		} catch (error) {
 			console.error(error);
+			setDeleteError(
+				error instanceof Error ? error.message : 'The conversation could not be deleted. Retry the same request.'
+			);
 		} finally {
 			setDeleteLoading(false);
-			setDeleteTarget(null);
+			if (deleted) {
+				setDeleteTarget(null);
+			}
 		}
 	}, [deleteTarget, loadRecentConversations, searchState.query]);
 
@@ -486,6 +495,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 		pickSession,
 		deleteTarget,
 		deleteLoading,
+		deleteError,
 		askDeleteSession,
 		cancelDeleteConversation,
 		confirmDeleteConversation,

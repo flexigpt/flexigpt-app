@@ -24,7 +24,7 @@ import { ToolOutputKind } from '@/spec/tool';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
-import { sessionManagementAPI } from '@/apis/baseapi';
+import { sessionManagementAPI, workflowSessionManagementAPI } from '@/apis/baseapi';
 
 import { ButtonScrollToBottom, ButtonScrollToTop } from '@/components/button_scroll_top_bottom';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
@@ -35,6 +35,7 @@ import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import type { MCPAppModelContextUpdateEventDetail, MCPAppUIMessageEventDetail } from '@/chats/mcpapps/mcp_app_events';
 import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
+import type { WorkflowTimelineItem } from '@/chats/workflowsession/timeline';
 import { TabInputPane } from '@/chats/conversation/conversation_input_pane';
 import { useAttachmentsDropTarget } from '@/chats/conversation/use_attachments_drop_target';
 import { useInputRegistry } from '@/chats/conversation/use_input_registry';
@@ -50,6 +51,13 @@ import {
 import { getSessionTurnComposerState } from '@/chats/session/session_composer_state';
 import { projectSessionTurnToolActivity } from '@/chats/session/session_projection';
 import { SessionWaitModal } from '@/chats/session/session_wait_modal';
+import { projectBaseConversationTimeline, projectWorkflowSessionTimeline } from '@/chats/workflowsession/timeline';
+import { WorkflowActivityCard } from '@/chats/workflowsession/workflow_activity_card';
+import {
+	requireAcceptedWorkflowSessionCommand,
+	workflowExecutionCommandMeta,
+	workflowExecutionIsActive,
+} from '@/chats/workflowsession/workflowsession_commands';
 
 const EMPTY_MESSAGES: ConversationMessage[] = [];
 const EMPTY_DIFF_CANDIDATE_PATHS = new Map<string, string[]>();
@@ -537,9 +545,38 @@ function scheduleDeferredUIWork(work: () => void): () => void {
 	};
 }
 
-type MessageItemRenderer = (
+function activeStreamingMessageIDs(snapshot: ChatTabState['sessionSnapshot']): Set<string> {
+	const ids = new Set<string>();
+
+	if (!snapshot) {
+		return ids;
+	}
+
+	for (const turn of snapshot.turns) {
+		for (const operation of turn.modelOperations ?? []) {
+			if (
+				operation.state !== SessionOperationState.Queued &&
+				operation.state !== SessionOperationState.Preparing &&
+				operation.state !== SessionOperationState.Running
+			) {
+				continue;
+			}
+
+			ids.add(`session-stream:${turn.id}:${operation.id}`);
+			for (const message of snapshot.session.conversation.messages) {
+				if (message.modelOperationID === operation.id) {
+					ids.add(message.id);
+				}
+			}
+		}
+	}
+
+	return ids;
+}
+
+type TimelineItemRenderer = (
+	item: WorkflowTimelineItem,
 	index: number,
-	message: ConversationMessage,
 	turnContextMessage: ConversationMessage | undefined,
 	diffCandidatePaths: string[] | undefined,
 	diffCandidatePathsReady: boolean,
@@ -594,22 +631,63 @@ const ConversationMessageRow = memo(function ConversationMessageRow({
 	return <ChatMessage {...messageProps} onEdit={onEdit} />;
 });
 
+interface TimelineRenderItem {
+	item: WorkflowTimelineItem;
+	index: number;
+	turnContextMessage?: ConversationMessage;
+	diffCandidatePaths?: string[];
+	diffCandidatePathsReady: boolean;
+	deferRichRendering: boolean;
+}
+
+function buildTimelineRenderItems(
+	items: WorkflowTimelineItem[],
+	messages: ConversationMessage[],
+	diffCandidatePathsByMessageID: ReadonlyMap<string, string[]>,
+	diffCandidatePathsState: Map<string, string[]> | null,
+	deferRichWork: boolean,
+	richReadyCount: number
+): TimelineRenderItem[] {
+	return items.map((item, index) => {
+		if (item.kind === 'activity') {
+			return {
+				item,
+				index,
+				diffCandidatePathsReady: false,
+				deferRichRendering: deferRichWork,
+			};
+		}
+
+		const messageRenderIndex = items.slice(0, index).filter(candidate => candidate.kind === 'message').length;
+
+		return {
+			item,
+			index,
+			turnContextMessage: messages[item.messageIndex + 1],
+			diffCandidatePaths: diffCandidatePathsByMessageID.get(item.message.id),
+			diffCandidatePathsReady: diffCandidatePathsState?.has(item.message.id) ?? false,
+			deferRichRendering: deferRichWork || messageRenderIndex >= richReadyCount,
+		};
+	});
+}
+
 const ConversationMessageList = memo(function ConversationMessageList(props: {
+	items: WorkflowTimelineItem[];
 	messages: ConversationMessage[];
-	renderItem: MessageItemRenderer;
-	isBusy: boolean;
+	renderItem: TimelineItemRenderer;
 	deferRichWork: boolean;
 }) {
-	const { messages, renderItem, isBusy, deferRichWork } = props;
+	const { items, messages, renderItem, deferRichWork } = props;
+	const messageItemCount = items.filter(item => item.kind === 'message').length;
 
 	const [richReadyCount, setRichReadyCount] = useState(() => {
 		if (deferRichWork || shouldDeferInitialRichRendering(messages)) {
 			return 0;
 		}
-		return Math.max(0, messages.length - (isBusy ? 1 : 0));
+		return messageItemCount;
 	});
 
-	const richRenderTargetCount = deferRichWork ? 0 : Math.max(0, messages.length - (isBusy ? 1 : 0));
+	const richRenderTargetCount = deferRichWork ? 0 : messageItemCount;
 
 	useEffect(() => {
 		if (richReadyCount >= richRenderTargetCount) {
@@ -697,15 +775,22 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 
 	const diffCandidatePathsByMessageID = diffCandidatePathsState ?? EMPTY_DIFF_CANDIDATE_PATHS;
 
-	return messages.map((message, index) => (
-		<div key={message.id} data-chat-message-index={index}>
+	return buildTimelineRenderItems(
+		items,
+		messages,
+		diffCandidatePathsByMessageID,
+		diffCandidatePathsState,
+		deferRichWork,
+		richReadyCount
+	).map(timelineRenderItem => (
+		<div key={timelineRenderItem.item.id} data-chat-message-index={timelineRenderItem.index}>
 			{renderItem(
-				index,
-				message,
-				messages[index + 1],
-				diffCandidatePathsByMessageID.get(message.id),
-				diffCandidatePathsState?.has(message.id) ?? false,
-				deferRichWork || index >= richReadyCount || (isBusy && index === messages.length - 1)
+				timelineRenderItem.item,
+				timelineRenderItem.index,
+				timelineRenderItem.turnContextMessage,
+				timelineRenderItem.diffCandidatePaths,
+				timelineRenderItem.diffCandidatePathsReady,
+				timelineRenderItem.deferRichRendering
 			)}
 		</div>
 	));
@@ -762,6 +847,11 @@ interface TurnCancellationConfirmation {
 	turnID: string;
 }
 
+interface ExecutionCancellationConfirmation {
+	tabId: string;
+	executionID: string;
+}
+
 function isCurrentTurnCancellationConfirmation(
 	confirmation: TurnCancellationConfirmation | null,
 	tabs: ChatTabState[]
@@ -775,6 +865,19 @@ function isCurrentTurnCancellationConfirmation(
 	const turn = snapshot ? selectedSessionTurn(snapshot, tab?.activeTurnID) : undefined;
 
 	return turn?.id === confirmation.turnID && getSessionTurnComposerState(turn).isActive;
+}
+
+function isCurrentExecutionCancellationConfirmation(
+	confirmation: ExecutionCancellationConfirmation | null,
+	tabs: ChatTabState[]
+): boolean {
+	if (!confirmation) {
+		return false;
+	}
+
+	const snapshot = tabs.find(tab => tab.tabId === confirmation.tabId)?.workflowSessionSnapshot;
+	const execution = snapshot?.workflow.executions.find(candidate => candidate.id === confirmation.executionID);
+	return workflowExecutionIsActive(execution);
 }
 
 function ConversationAreaInner(
@@ -800,16 +903,36 @@ function ConversationAreaInner(
 	const activeTurn = activeTab?.sessionSnapshot
 		? selectedSessionTurn(activeTab.sessionSnapshot, activeTab.activeTurnID)
 		: undefined;
+	const activeWorkflowSnapshot = activeTab?.workflowSessionSnapshot;
+	const activeForegroundExecution = activeWorkflowSnapshot?.foregroundExecutionID
+		? activeWorkflowSnapshot.workflow.executions.find(
+				execution => execution.id === activeWorkflowSnapshot.foregroundExecutionID
+			)
+		: undefined;
+	const activeStreamingIDs = useMemo(
+		() => activeStreamingMessageIDs(activeTab?.sessionSnapshot),
+		[activeTab?.sessionSnapshot]
+	);
 	const pendingTurnAcknowledgement =
 		activeTab?.pendingTurnID !== undefined &&
 		!activeTab.sessionSnapshot?.turns.some(turn => turn.id === activeTab.pendingTurnID);
-	const activeTabIsGenerating = turnHasGeneratingModelOperation(activeTurn);
+	const pendingExecutionAcknowledgement =
+		activeTab?.pendingExecutionID !== undefined &&
+		!activeWorkflowSnapshot?.workflow.executions.some(execution => execution.id === activeTab.pendingExecutionID);
+	const activeTabIsGenerating = activeStreamingIDs.size > 0;
 	const [waitResolutionState, setWaitResolutionState] = useState<WaitResolutionState | null>(null);
 	const [sessionActionErrorState, setSessionActionErrorState] = useState<SessionActionErrorState | null>(null);
 	const sessionActionsInFlightRef = useRef(new Set<string>());
 	const sessionActionError = sessionActionErrorState?.tabId === activeTabId ? sessionActionErrorState.message : null;
 	const messages = activeTab?.conversation?.messages ?? EMPTY_MESSAGES;
-	const messageCount = messages.length;
+	const timelineItems = useMemo(
+		() =>
+			activeWorkflowSnapshot
+				? projectWorkflowSessionTimeline(activeWorkflowSnapshot, messages)
+				: projectBaseConversationTimeline(messages),
+		[activeWorkflowSnapshot, messages]
+	);
+	const messageCount = timelineItems.length;
 
 	const responseTimingByMessageID = useMemo(
 		() => assistantResponseTimingByMessageID(activeTab?.sessionSnapshot),
@@ -839,11 +962,17 @@ function ConversationAreaInner(
 	const [turnCancellationConfirmation, setTurnCancellationConfirmation] = useState<TurnCancellationConfirmation | null>(
 		null
 	);
+	const [executionCancellationConfirmation, setExecutionCancellationConfirmation] =
+		useState<ExecutionCancellationConfirmation | null>(null);
 	const [dismissedManualComposerRequirementKeyByTab, setDismissedManualComposerRequirementKeyByTab] = useState<
 		Record<string, string>
 	>({});
 	const composerToggleButtonRef = useRef<HTMLButtonElement | null>(null);
 	const turnCancellationConfirmationOpen = isCurrentTurnCancellationConfirmation(turnCancellationConfirmation, tabs);
+	const executionCancellationConfirmationOpen = isCurrentExecutionCancellationConfirmation(
+		executionCancellationConfirmation,
+		tabs
+	);
 
 	const activeTabStartsInWritingMode =
 		activeTab !== undefined && !activeTab.sessionID && !activeTab.isHydrating && messageCount === 0;
@@ -983,7 +1112,11 @@ function ConversationAreaInner(
 		[activeSessionToolCalls]
 	);
 
-	const showStopRunControl = !activeTabIsHydrating && !activeEditingMessageId && activeTurnComposerState.isActive;
+	const hasActiveForegroundExecution = workflowExecutionIsActive(activeForegroundExecution);
+	const showStopRunControl =
+		!activeTabIsHydrating &&
+		!activeEditingMessageId &&
+		(hasActiveForegroundExecution || activeTurnComposerState.isActive);
 	const showAutomationRunControl =
 		showStopRunControl && (hasAutomaticToolCalls || hasAutomaticToolConfiguration || automationHoldEnabled);
 	const sideRunStatusIsRunning = !composerVisible && activeToolActivityCount > 0;
@@ -1286,7 +1419,7 @@ function ConversationAreaInner(
 		(call: UIToolCall) =>
 			turnCommandForToolCall(call, async (sessionID, sessionRevision, turnID, turnRevision, callID) => {
 				requireAcceptedSessionCommand(
-					await sessionManagementAPI.retryCall({
+					await workflowSessionManagementAPI.retryCall({
 						meta: sessionCommandMeta(sessionRevision, turnRevision),
 						sessionID,
 						turnID,
@@ -1303,7 +1436,7 @@ function ConversationAreaInner(
 			turnCommandForToolCall(call, async (sessionID, sessionRevision, turnID, turnRevision, callID) => {
 				if (call.status === UIToolCallStatus.Failed) {
 					requireAcceptedSessionCommand(
-						await sessionManagementAPI.completeCallAsError({
+						await workflowSessionManagementAPI.completeCallAsError({
 							meta: sessionCommandMeta(sessionRevision, turnRevision),
 							sessionID,
 							turnID,
@@ -1316,7 +1449,7 @@ function ConversationAreaInner(
 				}
 
 				requireAcceptedSessionCommand(
-					await sessionManagementAPI.skipCall({
+					await workflowSessionManagementAPI.skipCall({
 						meta: sessionCommandMeta(sessionRevision, turnRevision),
 						sessionID,
 						turnID,
@@ -1341,7 +1474,7 @@ function ConversationAreaInner(
 				}
 
 				requireAcceptedSessionCommand(
-					await sessionManagementAPI.executeCalls({
+					await workflowSessionManagementAPI.executeCalls({
 						meta: sessionCommandMeta(sessionRevision, turnRevision),
 						sessionID,
 						turnID,
@@ -1362,7 +1495,7 @@ function ConversationAreaInner(
 
 		return turnCommand(async (sessionID, sessionRevision, turnID, turnRevision) => {
 			requireAcceptedSessionCommand(
-				await sessionManagementAPI.updateContinuationInput({
+				await workflowSessionManagementAPI.updateContinuationInput({
 					meta: sessionCommandMeta(sessionRevision, turnRevision),
 					sessionID,
 					turnID,
@@ -1383,7 +1516,7 @@ function ConversationAreaInner(
 				const enabled = !automationHoldEnabled;
 
 				requireAcceptedSessionCommand(
-					await sessionManagementAPI.setAutomationHold({
+					await workflowSessionManagementAPI.setAutomationHold({
 						meta: sessionCommandMeta(sessionRevision, turnRevision),
 						sessionID,
 						turnID,
@@ -1445,7 +1578,7 @@ function ConversationAreaInner(
 		// Cancellation is intentionally best-effort. Streaming changes Session
 		// and Turn revisions continuously, so a revision captured by the UI is
 		// expected to be stale by the time the user presses Stop.
-		const receipt = await sessionManagementAPI.cancelTurn({
+		const receipt = await workflowSessionManagementAPI.cancelTurn({
 			meta: sessionCommandMeta(),
 			sessionID: tab.sessionID,
 			turnID: turn.id,
@@ -1460,20 +1593,96 @@ function ConversationAreaInner(
 		requireAcceptedSessionCommand(receipt, 'Cancel Turn');
 	}, []);
 
-	const requestStopTurnForTab = useCallback((tabId: string) => {
+	const cancelExecutionForTab = useCallback(async (tabId: string, expectedExecutionID?: string) => {
 		const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
-		const snapshot = tab?.sessionSnapshot;
-		const turn = snapshot ? selectedSessionTurn(snapshot, tab?.activeTurnID) : undefined;
+		const snapshot = tab?.workflowSessionSnapshot;
+		const execution = snapshot?.foregroundExecutionID
+			? snapshot.workflow.executions.find(candidate => candidate.id === snapshot.foregroundExecutionID)
+			: undefined;
 
-		if (!turn || !getSessionTurnComposerState(turn).isActive) {
+		if (
+			!tab?.sessionID ||
+			!snapshot ||
+			!execution ||
+			!workflowExecutionIsActive(execution) ||
+			(expectedExecutionID !== undefined && execution.id !== expectedExecutionID)
+		) {
 			return;
 		}
 
-		setTurnCancellationConfirmation({
-			tabId,
-			turnID: turn.id,
-		});
+		requireAcceptedWorkflowSessionCommand(
+			await workflowSessionManagementAPI.cancelExecution({
+				meta: workflowExecutionCommandMeta(snapshot, execution),
+				sessionID: tab.sessionID,
+				executionID: execution.id,
+			}),
+			'Cancel execution'
+		);
 	}, []);
+
+	const toggleExecutionPause = useCallback(async () => {
+		const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
+		const snapshot = tab?.workflowSessionSnapshot;
+		const execution = snapshot?.foregroundExecutionID
+			? snapshot.workflow.executions.find(candidate => candidate.id === snapshot.foregroundExecutionID)
+			: undefined;
+
+		if (!tab?.sessionID || !snapshot || !execution || !workflowExecutionIsActive(execution)) {
+			throw new Error('The active execution is unavailable.');
+		}
+
+		const command = {
+			meta: workflowExecutionCommandMeta(snapshot, execution),
+			sessionID: tab.sessionID,
+			executionID: execution.id,
+		};
+
+		requireAcceptedWorkflowSessionCommand(
+			execution.controls.paused
+				? await workflowSessionManagementAPI.resumeExecution(command)
+				: await workflowSessionManagementAPI.pauseExecution(command),
+			execution.controls.paused ? 'Resume workflow scheduling' : 'Pause workflow scheduling'
+		);
+	}, [activeTabId]);
+
+	const requestStopTurnForTab = useCallback(
+		(tabId: string) => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
+			const snapshot = tab?.sessionSnapshot;
+			const turn = snapshot ? selectedSessionTurn(snapshot, tab?.activeTurnID) : undefined;
+
+			if (!turn || !getSessionTurnComposerState(turn).isActive) {
+				return;
+			}
+
+			setTurnCancellationConfirmation({
+				tabId,
+				turnID: turn.id,
+			});
+		},
+		[setTurnCancellationConfirmation]
+	);
+
+	const requestStopResponseForTab = useCallback(
+		(tabId: string) => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
+			const snapshot = tab?.workflowSessionSnapshot;
+			const execution = snapshot?.foregroundExecutionID
+				? snapshot.workflow.executions.find(candidate => candidate.id === snapshot.foregroundExecutionID)
+				: undefined;
+
+			if (execution && workflowExecutionIsActive(execution)) {
+				setExecutionCancellationConfirmation({
+					tabId,
+					executionID: execution.id,
+				});
+				return;
+			}
+
+			requestStopTurnForTab(tabId);
+		},
+		[requestStopTurnForTab, setExecutionCancellationConfirmation]
+	);
 
 	const confirmCancelTurn = useCallback(() => {
 		const confirmation = turnCancellationConfirmation;
@@ -1489,7 +1698,28 @@ function ConversationAreaInner(
 				message: sessionActionErrorMessage(error),
 			});
 		});
-	}, [cancelTurnForTab, turnCancellationConfirmation]);
+	}, [cancelTurnForTab, setSessionActionErrorState, setTurnCancellationConfirmation, turnCancellationConfirmation]);
+
+	const confirmCancelExecution = useCallback(() => {
+		const confirmation = executionCancellationConfirmation;
+		setExecutionCancellationConfirmation(null);
+
+		if (!confirmation) {
+			return;
+		}
+
+		void cancelExecutionForTab(confirmation.tabId, confirmation.executionID).catch((error: unknown) => {
+			setSessionActionErrorState({
+				tabId: confirmation.tabId,
+				message: sessionActionErrorMessage(error),
+			});
+		});
+	}, [
+		cancelExecutionForTab,
+		executionCancellationConfirmation,
+		setExecutionCancellationConfirmation,
+		setSessionActionErrorState,
+	]);
 
 	const resolveWait = useCallback(
 		async (wait: SessionWait, resolution: SessionWaitResolution, input?: SessionOpaqueJSON) => {
@@ -1501,7 +1731,7 @@ function ConversationAreaInner(
 			try {
 				await turnCommand(async (sessionID, sessionRevision, turnID, turnRevision) => {
 					requireAcceptedSessionCommand(
-						await sessionManagementAPI.resolveWait({
+						await workflowSessionManagementAPI.resolveTurnWait({
 							meta: sessionCommandMeta(sessionRevision, turnRevision),
 							sessionID,
 							turnID,
@@ -1611,7 +1841,7 @@ function ConversationAreaInner(
 			openSkillsMenu: openSkillsMenuForTab,
 			openMCPMenu: openMCPMenuForTab,
 			openWorkspaceMenu: openWorkspaceMenuForTab,
-			requestStopResponse: requestStopTurnForTab,
+			requestStopResponse: requestStopResponseForTab,
 			setScrollTopForTab,
 			resetScrollToTop,
 			getScrollTopByTabSnapshot,
@@ -1628,7 +1858,7 @@ function ConversationAreaInner(
 			openWorkspaceMenuForTab,
 			openTemplateMenuForTab,
 			openToolMenuForTab,
-			requestStopTurnForTab,
+			requestStopResponseForTab,
 			restoreSessionConfiguration,
 			resetComposerForNewConversation,
 			resetScrollToTop,
@@ -1640,16 +1870,20 @@ function ConversationAreaInner(
 
 	const itemContent = useCallback(
 		(
+			item: WorkflowTimelineItem,
 			index: number,
-			message: ConversationMessage,
 			turnContextMessage: ConversationMessage | undefined,
 			diffCandidatePaths: string[] | undefined,
 			diffCandidatePathsReady: boolean,
 			deferRichRendering: boolean
 		) => {
-			const isLast = index === messageCount - 1;
+			if (item.kind === 'activity') {
+				return <WorkflowActivityCard activity={item.activity} />;
+			}
+
+			const { message } = item;
 			const isAssistant = message.role === RoleEnum.Assistant;
-			const rowIsBusy = isLast && activeTabIsGenerating && isAssistant;
+			const rowIsBusy = isAssistant && activeStreamingIDs.has(message.id);
 			const responseTiming = isAssistant ? responseTimingByMessageID.get(message.id) : undefined;
 
 			if (rowIsBusy) {
@@ -1687,9 +1921,8 @@ function ConversationAreaInner(
 		[
 			activeEditingMessageId,
 			activeTabId,
-			activeTabIsGenerating,
+			activeStreamingIDs,
 			beginEditMessageAndShowComposer,
-			messageCount,
 			responseTimingByMessageID,
 		]
 	);
@@ -1764,10 +1997,12 @@ function ConversationAreaInner(
 									<span className="min-w-0 wrap-break-word">{sessionActionError}</span>
 								</div>
 							) : null}
-							{pendingTurnAcknowledgement ? (
+							{pendingTurnAcknowledgement || pendingExecutionAcknowledgement ? (
 								<output className="border-info/30 bg-info/10 mb-2 flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm">
 									<span className="loading loading-dots loading-sm" aria-hidden="true" />
-									<span className="min-w-0 wrap-break-word">Turn accepted. Preparing the authoritative operation…</span>
+									<span className="min-w-0 wrap-break-word">
+										Execution accepted. Preparing the authoritative workflow state…
+									</span>
 								</output>
 							) : null}
 							{activeTabIsHydrating && messageCount === 0 ? (
@@ -1777,9 +2012,9 @@ function ConversationAreaInner(
 							) : (
 								<ConversationMessageList
 									key={`${activeTabId}:${activeTab?.conversation.id ?? ''}`}
+									items={timelineItems}
 									messages={messages}
 									renderItem={itemContent}
-									isBusy={activeTabIsGenerating}
 									deferRichWork={activeTabIsHydrating}
 								/>
 							)}
@@ -1843,15 +2078,41 @@ function ConversationAreaInner(
 					}
 				>
 					<section className="pointer-events-auto flex flex-col items-center gap-2" aria-label="Conversation actions">
-						{showStopRunControl ? (
-							<HoverTip content={activeTabIsGenerating ? 'Stop response' : 'Cancel active turn'} placement="left">
+						{hasActiveForegroundExecution ? (
+							<HoverTip
+								content={
+									activeForegroundExecution?.controls.paused
+										? 'Resume workflow scheduling'
+										: 'Pause workflow scheduling'
+								}
+								placement="left"
+							>
 								<button
 									type="button"
 									className="btn btn-md btn-circle btn-neutral p-2"
 									onClick={() => {
-										requestStopTurnForTab(activeTabId);
+										runSessionAction(toggleExecutionPause);
 									}}
-									aria-label={activeTabIsGenerating ? 'Stop response' : 'Cancel active turn'}
+									aria-label={
+										activeForegroundExecution?.controls.paused
+											? 'Resume workflow scheduling'
+											: 'Pause workflow scheduling'
+									}
+								>
+									{activeForegroundExecution?.controls.paused ? <FiPlay size={24} /> : <FiPause size={24} />}
+								</button>
+							</HoverTip>
+						) : null}
+
+						{showStopRunControl ? (
+							<HoverTip content={hasActiveForegroundExecution ? 'Cancel execution' : 'Stop response'} placement="left">
+								<button
+									type="button"
+									className="btn btn-md btn-circle btn-neutral p-2"
+									onClick={() => {
+										requestStopResponseForTab(activeTabId);
+									}}
+									aria-label={hasActiveForegroundExecution ? 'Cancel execution' : 'Stop response'}
 								>
 									<FiSquare size={24} />
 								</button>
@@ -2009,6 +2270,7 @@ function ConversationAreaInner(
 										onDiscardStagedAppContext={() => {
 											runSessionAction(clearStagedAppContext);
 										}}
+										workflowSelection={tab.workflowSessionSnapshot?.selection}
 									/>
 								);
 							})()
@@ -2026,6 +2288,16 @@ function ConversationAreaInner(
 				title="Cancel active turn?"
 				message="Partial output already received remains in the conversation. Stop the request?"
 				confirmButtonText="Cancel turn"
+			/>
+			<DeleteConfirmationModal
+				isOpen={executionCancellationConfirmationOpen}
+				onClose={() => {
+					setExecutionCancellationConfirmation(null);
+				}}
+				onConfirm={confirmCancelExecution}
+				title="Cancel execution?"
+				message="This cancels owned workflow work and starts required cleanup. Partial output remains available."
+				confirmButtonText="Cancel execution"
 			/>
 
 			{(() => {

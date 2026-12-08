@@ -7,6 +7,7 @@ import type { RestorableConversationContext, SessionConfiguration } from '@/spec
 import type { MCPAppModelContextUpdate } from '@/spec/session_mcp';
 import type { SkillRef } from '@/spec/skill';
 import type { ToolStoreChoice } from '@/spec/tool';
+import type { WorkflowSessionSelection } from '@/spec/workflowsession';
 import { SkillSessionSyncMode } from '@/spec/skill';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
@@ -76,6 +77,7 @@ interface ComposerBoxProps {
 	onSkipSessionToolCall: (call: UIToolCall) => void;
 	stagedAppContextUpdateCount: number;
 	onDiscardStagedAppContext: () => void;
+	workflowSelection?: WorkflowSessionSelection;
 }
 
 export const ComposerBox = memo(
@@ -102,6 +104,7 @@ export const ComposerBox = memo(
 			onSkipSessionToolCall,
 			stagedAppContextUpdateCount,
 			onDiscardStagedAppContext,
+			workflowSelection,
 		},
 		ref
 	) {
@@ -379,7 +382,7 @@ export const ComposerBox = memo(
 		return (
 			<div className="bg-base-200 flex w-full min-w-0 flex-col overflow-hidden">
 				<div className="shrink-0">
-					<ContextBar context={composerContext} agent={agent} />
+					<ContextBar context={composerContext} agent={agent} workflowSelection={workflowSelection} />
 				</div>
 
 				<EditorArea

@@ -1,14 +1,14 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { OutputVerbosity, ReasoningLevel } from '@/spec/inference';
+import type { ReasoningLevel } from '@/spec/inference';
 import type { IncludePreviousMessages, UIModelOption } from '@/spec/model';
 import type { RestorableConversationContext, SessionConfiguration, SessionModelDefaultsOverride } from '@/spec/session';
 import { ReasoningType } from '@/spec/inference';
 import { DefaultUIModelOption } from '@/spec/model';
 import { SessionModelDefaultField } from '@/spec/session';
 
-import { getSupportedReasoningLevels, supportsOutputVerbosity } from '@/lib/model_capability_helpers';
+import { getSupportedReasoningLevels } from '@/lib/model_capability_helpers';
 
 import type { ModelCatalogUnavailableReason } from '@/apis/model_management';
 import { modelManagementAPI } from '@/apis/baseapi';
@@ -23,7 +23,6 @@ import {
 import {
 	setHybridReasoningPreference,
 	setHybridTokensPreference,
-	setOutputVerbosityPreference,
 	setReasoningLevelPreference,
 	setTemperaturePreference,
 } from '@/chats/composer/models/request_preferences';
@@ -91,14 +90,12 @@ export interface ComposerContextController {
 	setTemperature(temp?: number): void;
 	setReasoningLevel(level?: ReasoningLevel): void;
 	setHybridTokens(tokens?: number): void;
-	setOutputVerbosity(verbosity?: OutputVerbosity): void;
 
 	applyAdvancedModel(updatedModel: UIModelOption): void;
 	restoreConversationContext(context: RestorableConversationContext): UIModelOption | null;
 	restoreSessionConfiguration(configuration: SessionConfiguration): UIModelOption | null;
 	resetForNewConversation(): UIModelOption;
 
-	verbosityEnabled: boolean;
 	reasoningLevelOptions: ReasoningLevel[];
 }
 
@@ -365,16 +362,6 @@ export function useComposerContextState(): ComposerContextController {
 		[applySelectedModel]
 	);
 
-	const setOutputVerbosity = useCallback(
-		(verbosity?: OutputVerbosity) => {
-			applySelectedModel(current => ({
-				...current,
-				requestPatch: setOutputVerbosityPreference(current.requestPatch, verbosity),
-			}));
-		},
-		[applySelectedModel]
-	);
-
 	const applyAdvancedModel = useCallback(
 		(updated: UIModelOption) => {
 			applySelectedModel(updated);
@@ -458,12 +445,10 @@ export function useComposerContextState(): ComposerContextController {
 		setTemperature,
 		setReasoningLevel,
 		setHybridTokens,
-		setOutputVerbosity,
 		applyAdvancedModel,
 		restoreConversationContext,
 		restoreSessionConfiguration,
 		resetForNewConversation,
-		verbosityEnabled: supportsOutputVerbosity(selectedModel.capabilities),
 		reasoningLevelOptions: getSupportedReasoningLevels(selectedModel.capabilities),
 	};
 }

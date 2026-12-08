@@ -13,7 +13,9 @@ import { getUUIDv7 } from '@/lib/uuid_utils';
 
 import { clampActiveSkillRefsToEnabled, normalizeSkillRefs } from '@/apis/skill_management';
 
-export function initConversation(title = 'New Conversation'): Conversation {
+import { workflowSessionLabels } from '@/chats/workflowsession/workflowsession_presentation';
+
+export function initConversation(title = workflowSessionLabels.new): Conversation {
 	return {
 		schemaVersion: 'v1',
 		id: getUUIDv7(),

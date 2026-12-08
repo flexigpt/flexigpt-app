@@ -4,14 +4,14 @@ import { FiAlertTriangle } from 'react-icons/fi';
 import type { SessionToolResult } from '@/spec/session';
 import type { MCPContent } from '@/spec/session_mcp';
 import { MCP_APP_HTML_MIME_TYPE } from '@/spec/mcp';
-import { SessionTurnObservationKind } from '@/spec/session';
 import { SessionToolCallSource, SessionToolResultKind } from '@/spec/session_base';
 import { MCPContentType } from '@/spec/session_mcp';
+import { WorkflowSessionTurnObservationKind } from '@/spec/workflowsession';
 
 import { isJSONObject } from '@/lib/jsonschema_utils';
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
-import { backendAPI, sessionManagementAPI } from '@/apis/baseapi';
+import { backendAPI, workflowSessionManagementAPI } from '@/apis/baseapi';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
@@ -334,7 +334,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 		void (async () => {
 			try {
 				const opened = requireAcceptedSessionCommand(
-					await sessionManagementAPI.openAppView({
+					await workflowSessionManagementAPI.openAppView({
 						meta: sessionCommandMeta(revisionsRef.current.sessionRevision, revisionsRef.current.turnRevision),
 						sessionID: instance.session.sessionID,
 						turnID: instance.session.turnID,
@@ -349,7 +349,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 					turnRevision: opened.turnRevision ?? revisionsRef.current.turnRevision,
 				};
 
-				const raw = await sessionManagementAPI.readAppResource({
+				const raw = await workflowSessionManagementAPI.readAppResource({
 					sessionID: instance.session.sessionID,
 					turnID: instance.session.turnID,
 					appInstanceID: instance.session.appInstanceID,
@@ -499,7 +499,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 				allowAppToolCalls: routerInstance.allowToolCalls ?? true,
 				executeAppTool: async (toolName, args) => {
 					const receipt = requireAcceptedSessionCommand(
-						await sessionManagementAPI.executeAppTool({
+						await workflowSessionManagementAPI.executeAppTool({
 							meta: sessionCommandMeta(revisionsRef.current.sessionRevision, revisionsRef.current.turnRevision),
 							sessionID: instance.session.sessionID,
 							turnID: instance.session.turnID,
@@ -522,7 +522,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 					return waitForAppToolResult(callID);
 				},
 				readAppResource: async resourceURI => {
-					const response = await sessionManagementAPI.readAppResource({
+					const response = await workflowSessionManagementAPI.readAppResource({
 						sessionID: instance.session.sessionID,
 						turnID: instance.session.turnID,
 						appInstanceID: instance.session.appInstanceID,
@@ -533,7 +533,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 				},
 				stageModelContext: async update => {
 					const receipt = requireAcceptedSessionCommand(
-						await sessionManagementAPI.stageAppContext({
+						await workflowSessionManagementAPI.stageAppContext({
 							meta: sessionCommandMeta(revisionsRef.current.sessionRevision, revisionsRef.current.turnRevision),
 							sessionID: instance.session.sessionID,
 							turnID: instance.session.turnID,
@@ -752,45 +752,49 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 	useEffect(() => {
 		const sentResultIDs = new Set<string>();
 
-		return sessionManagementAPI.observeTurn(instance.session.sessionID, instance.session.turnID, observation => {
-			if (observation.kind !== SessionTurnObservationKind.Snapshot || !observation.snapshot) {
-				return;
-			}
-
-			revisionsRef.current = {
-				sessionRevision: observation.snapshot.sessionRevision,
-				turnRevision: observation.snapshot.turn.revision,
-			};
-
-			for (const call of observation.snapshot.turn.toolCalls ?? []) {
-				if (call.source !== SessionToolCallSource.App || call.appInstanceID !== instance.session.appInstanceID) {
-					continue;
+		return workflowSessionManagementAPI.observeTurn(
+			instance.session.sessionID,
+			instance.session.turnID,
+			observation => {
+				if (observation.kind !== WorkflowSessionTurnObservationKind.Snapshot || !observation.snapshot) {
+					return;
 				}
 
-				for (const result of call.results ?? []) {
-					const appToolResult = sessionToolResultToAppToolCallResult(result);
-					settleAppToolResult(call.id, appToolResult);
+				revisionsRef.current = {
+					sessionRevision: observation.snapshot.baseRevision,
+					turnRevision: observation.snapshot.turn.revision,
+				};
 
-					if (sentResultIDs.has(result.id)) {
-						continue;
-					}
-					sentResultIDs.add(result.id);
-
-					const bridge = bridgeRef.current;
-					if (!bridge) {
+				for (const call of observation.snapshot.turn.toolCalls ?? []) {
+					if (call.source !== SessionToolCallSource.App || call.appInstanceID !== instance.session.appInstanceID) {
 						continue;
 					}
 
-					bridge.sendNotification('ui/notifications/tool-result', {
-						toolName: result.name,
-						toolUseID: result.providerCallID || result.callID,
-						content: appToolResult.content,
-						structuredContent: appToolResult.structuredContent,
-						isError: appToolResult.isError,
-					});
+					for (const result of call.results ?? []) {
+						const appToolResult = sessionToolResultToAppToolCallResult(result);
+						settleAppToolResult(call.id, appToolResult);
+
+						if (sentResultIDs.has(result.id)) {
+							continue;
+						}
+						sentResultIDs.add(result.id);
+
+						const bridge = bridgeRef.current;
+						if (!bridge) {
+							continue;
+						}
+
+						bridge.sendNotification('ui/notifications/tool-result', {
+							toolName: result.name,
+							toolUseID: result.providerCallID || result.callID,
+							content: appToolResult.content,
+							structuredContent: appToolResult.structuredContent,
+							isError: appToolResult.isError,
+						});
+					}
 				}
 			}
-		});
+		);
 	}, [instance.session.appInstanceID, instance.session.turnID, instance.session.sessionID, settleAppToolResult]);
 
 	useEffect(() => {

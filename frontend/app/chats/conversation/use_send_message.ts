@@ -2,13 +2,13 @@ import type { RefObject } from 'react';
 import { useCallback } from 'react';
 
 import type { UIModelOption } from '@/spec/model';
-import type { SessionConfiguration, SessionSnapshot } from '@/spec/session';
+import type { SessionConfiguration } from '@/spec/session';
+import type { WorkflowSessionSnapshot } from '@/spec/workflowsession';
 import { RoleEnum } from '@/spec/inference';
-import { SessionTurnState } from '@/spec/session_base';
 
 import { generateTitle } from '@/lib/title_utils';
 
-import { sessionManagementAPI } from '@/apis/baseapi';
+import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
@@ -20,12 +20,17 @@ import {
 	sessionCommandMeta,
 } from '@/chats/session/session_commands';
 import { getSessionTurnComposerState } from '@/chats/session/session_composer_state';
-import { buildSessionSubmissionIntent } from '@/chats/session/session_intent';
 import {
 	projectSessionSnapshotToConversation,
 	sessionConfigurationForMessage,
 	sessionTurnIsActive,
 } from '@/chats/session/session_projection';
+import {
+	requireAcceptedWorkflowSessionCommand,
+	workflowExecutionIsActive,
+	workflowSessionCommandMeta,
+} from '@/chats/workflowsession/workflowsession_commands';
+import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_intent';
 
 interface UseSendMessageArgs {
 	tabsRef: RefObject<ChatTabState[]>;
@@ -45,29 +50,46 @@ export function useSendMessage({
 	inputRefs,
 }: UseSendMessageArgs) {
 	const refreshAcceptedSnapshot = useCallback(
-		async (tabId: string, sessionID: string, preferredTurnID?: string): Promise<SessionSnapshot | undefined> => {
+		async (
+			tabId: string,
+			sessionID: string,
+			preferredTurnID?: string
+		): Promise<WorkflowSessionSnapshot | undefined> => {
 			try {
-				const snapshot = await sessionManagementAPI.getSessionSnapshot(sessionID);
-				const selectedTurn = selectedSessionTurn(snapshot, preferredTurnID);
+				const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(sessionID);
+				const baseSnapshot = snapshot.base;
+				const selectedTurn = selectedSessionTurn(baseSnapshot, preferredTurnID);
+				const foregroundExecution = snapshot.foregroundExecutionID
+					? snapshot.workflow.executions.find(execution => execution.id === snapshot.foregroundExecutionID)
+					: undefined;
+				const foregroundExecutionIsActive = workflowExecutionIsActive(foregroundExecution);
 
 				updateTab(tabId, current => {
 					if (
 						current.sessionID !== sessionID ||
-						(current.sessionSnapshot !== undefined && current.sessionSnapshot.sequence > snapshot.sequence)
+						(current.workflowSessionSnapshot !== undefined &&
+							current.workflowSessionSnapshot.baseEventSequence > snapshot.baseEventSequence &&
+							current.workflowSessionSnapshot.workflowEventSequence > snapshot.workflowEventSequence)
 					) {
 						return current;
 					}
 
 					const pendingTurnAcknowledged =
-						current.pendingTurnID !== undefined && snapshot.turns.some(turn => turn.id === current.pendingTurnID);
+						current.pendingTurnID !== undefined && baseSnapshot.turns.some(turn => turn.id === current.pendingTurnID);
+					const pendingExecutionAcknowledged =
+						current.pendingExecutionID !== undefined &&
+						snapshot.workflow.executions.some(execution => execution.id === current.pendingExecutionID);
 
 					return {
 						...current,
-						sessionSnapshot: snapshot,
-						conversation: projectSessionSnapshotToConversation(snapshot, selectedTurn?.id),
+						sessionSnapshot: baseSnapshot,
+						workflowSessionSnapshot: snapshot,
+						conversation: projectSessionSnapshotToConversation(baseSnapshot),
 						activeTurnID: selectedTurn?.id,
+						activeExecutionID: snapshot.foregroundExecutionID,
 						pendingTurnID: pendingTurnAcknowledged ? undefined : current.pendingTurnID,
-						isBusy: sessionTurnIsActive(selectedTurn),
+						pendingExecutionID: pendingExecutionAcknowledged ? undefined : current.pendingExecutionID,
+						isBusy: sessionTurnIsActive(selectedTurn) || foregroundExecutionIsActive,
 					};
 				});
 
@@ -96,23 +118,23 @@ export function useSendMessage({
 			}
 
 			try {
-				const submission = await buildSessionSubmissionIntent(payload, options);
+				const submission = await buildWorkflowSessionSubmissionIntent(payload, options);
 
 				if (!tab.sessionID) {
 					const title = tab.manualTitleLocked
 						? tab.conversation.title
 						: generateTitle(payload.text || tab.conversation.title).title;
-					const created = requireAcceptedSessionCommand(
-						await sessionManagementAPI.createSession({
-							meta: sessionCommandMeta(),
+					const created = requireAcceptedWorkflowSessionCommand(
+						await workflowSessionManagementAPI.createSession({
+							meta: workflowSessionCommandMeta(),
 							title,
-							defaults: submission.defaults,
+							defaults: submission.configuration,
 						}),
-						'Create Session'
+						'Create WorkflowSession'
 					);
 
-					if (!created.sessionID || created.sessionRevision === undefined) {
-						throw new Error('Session Runtime accepted creation without returning a Session identity.');
+					if (!created.sessionID) {
+						throw new Error('WorkflowSession accepted creation without returning a Session identity.');
 					}
 
 					updateTab(tabId, current => ({
@@ -122,64 +144,74 @@ export function useSendMessage({
 						isPersisted: true,
 					}));
 
-					const started = requireAcceptedSessionCommand(
-						await sessionManagementAPI.startTurn({
-							meta: sessionCommandMeta(created.sessionRevision),
+					const submitted = requireAcceptedWorkflowSessionCommand(
+						await workflowSessionManagementAPI.submit({
+							meta: workflowSessionCommandMeta({
+								expectedBaseRevision: created.baseRevision ?? created.sessionRevision,
+								expectedWorkflowRevision: created.workflowRevision,
+							}),
 							sessionID: created.sessionID,
 							input: submission.input,
+							configuration: submission.configuration,
 						}),
-						'Start Turn'
+						'Submit WorkflowSession work'
 					);
 					updateTab(tabId, current => ({
 						...current,
-						activeTurnID: started.turnID,
-						pendingTurnID: started.turnID,
+						activeTurnID: submitted.turnID,
+						pendingTurnID: submitted.turnID,
+						activeExecutionID: submitted.executionID,
+						pendingExecutionID: submitted.executionID,
 						isBusy: true,
 						runtimeError: undefined,
 					}));
-					await refreshAcceptedSnapshot(tabId, created.sessionID, started.turnID);
+					await refreshAcceptedSnapshot(tabId, created.sessionID, submitted.turnID);
 					scrollTabToBottomSoon(tabId);
-					return submission.defaults;
+					return submission.configuration;
 				}
 
-				const snapshot = await sessionManagementAPI.getSessionSnapshot(tab.sessionID);
+				const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
 
-				if (
-					snapshot.turns.some(
-						turn =>
-							turn.state !== SessionTurnState.Completed &&
-							turn.state !== SessionTurnState.Failed &&
-							turn.state !== SessionTurnState.Cancelled
-					)
-				) {
-					throw new Error('This Session already has an active Turn.');
+				if (snapshot.foregroundExecutionID) {
+					const foreground = snapshot.workflow.executions.find(
+						execution => execution.id === snapshot.foregroundExecutionID
+					);
+					if (workflowExecutionIsActive(foreground)) {
+						throw new Error('This Conversation already has active foreground work.');
+					}
 				}
 
-				const started = requireAcceptedSessionCommand(
-					await sessionManagementAPI.startTurn({
-						meta: sessionCommandMeta(snapshot.session.revision),
+				const submitted = requireAcceptedWorkflowSessionCommand(
+					await workflowSessionManagementAPI.submit({
+						meta: workflowSessionCommandMeta({
+							expectedBaseRevision: snapshot.base.session.revision,
+							expectedBindingGeneration: snapshot.selection?.generation,
+						}),
 						sessionID: tab.sessionID,
 						input: submission.input,
-						defaults: submission.defaults,
+						configuration: submission.configuration,
 					}),
-					'Start Turn'
+					'Submit WorkflowSession work'
 				);
 				updateTab(tabId, current => ({
 					...current,
-					activeTurnID: started.turnID,
-					pendingTurnID: started.turnID,
+					activeTurnID: submitted.turnID,
+					pendingTurnID: submitted.turnID,
+					activeExecutionID: submitted.executionID,
+					pendingExecutionID: submitted.executionID,
 					isBusy: true,
 					runtimeError: undefined,
 				}));
-				await refreshAcceptedSnapshot(tabId, tab.sessionID, started.turnID);
+				await refreshAcceptedSnapshot(tabId, tab.sessionID, submitted.turnID);
 				scrollTabToBottomSoon(tabId);
-				return submission.defaults;
+				return submission.configuration;
 			} catch (submitError) {
 				updateTab(tabId, current => ({
 					...current,
 					isBusy: false,
 					pendingTurnID: undefined,
-					runtimeError: submitError instanceof Error ? submitError.message : 'Session submission failed.',
+					pendingExecutionID: undefined,
+					runtimeError: submitError instanceof Error ? submitError.message : 'WorkflowSession submission failed.',
 				}));
 				throw submitError;
 			}
@@ -209,7 +241,8 @@ export function useSendMessage({
 			try {
 				// Tool execution and wait resolution can advance the revision
 				// between the last rendered snapshot and clicking Send.
-				const snapshot = await sessionManagementAPI.getSessionSnapshot(tab.sessionID);
+				const workflowSnapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+				const snapshot = workflowSnapshot.base;
 				const turn = selectedSessionTurn(snapshot, tab.activeTurnID);
 
 				if (!turn) {
@@ -220,20 +253,20 @@ export function useSendMessage({
 					throw new Error('This Turn cannot accept continuation input until its current wait is resolved.');
 				}
 
-				const submission = await buildSessionSubmissionIntent(payload, options);
+				const submission = await buildWorkflowSessionSubmissionIntent(payload, options);
 				const unconsumedContinuation =
 					turn.continuation.revision > (turn.continuation.consumedRevision ?? 0) ? turn.continuation : undefined;
 				const continuation = continuationInputForTurn({
 					continuation: turn.continuation,
-					text: submission.input.text?.trim() ? submission.input.text : unconsumedContinuation?.text,
+					text: submission.input.message?.text?.trim() ? submission.input.message.text : unconsumedContinuation?.text,
 					durableAttachments: unconsumedContinuation?.attachments,
 					durableAppContext: unconsumedContinuation?.appContext,
-					sourceInput: submission.input,
-					defaults: submission.defaults,
+					sourceInput: submission.input.message ?? {},
+					defaults: submission.configuration,
 				});
 
 				const staged = requireAcceptedSessionCommand(
-					await sessionManagementAPI.updateContinuationInput({
+					await workflowSessionManagementAPI.updateContinuationInput({
 						meta: sessionCommandMeta(snapshot.session.revision, turn.revision),
 						sessionID: tab.sessionID,
 						turnID: turn.id,
@@ -252,12 +285,12 @@ export function useSendMessage({
 						...current,
 						runtimeError: undefined,
 					}));
-					return submission.defaults;
+					return submission.configuration;
 				}
 
 				try {
 					requireAcceptedSessionCommand(
-						await sessionManagementAPI.continueTurn({
+						await workflowSessionManagementAPI.continueTurn({
 							meta: sessionCommandMeta(
 								staged.sessionRevision ?? snapshot.session.revision,
 								staged.turnRevision ?? turn.revision
@@ -272,15 +305,20 @@ export function useSendMessage({
 					// The draft was accepted into continuation input already.
 					// Keeping it in the editor would stage attachments/context
 					// a second time when the user retries.
-					const refreshed = await sessionManagementAPI.getSessionSnapshot(tab.sessionID).catch(() => undefined);
+					const refreshed = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID).catch(() => undefined);
 					updateTab(tabId, current => ({
 						...current,
-						...(refreshed ? { sessionSnapshot: refreshed } : {}),
+						...(refreshed
+							? {
+									sessionSnapshot: refreshed.base,
+									workflowSessionSnapshot: refreshed,
+								}
+							: {}),
 						runtimeError: `Input was staged, but the Turn could not be continued. Send again to retry. ${
 							error instanceof Error ? error.message : ''
 						}`.trim(),
 					}));
-					return submission.defaults;
+					return submission.configuration;
 				}
 
 				updateTab(tabId, current => ({
@@ -289,7 +327,7 @@ export function useSendMessage({
 					runtimeError: undefined,
 				}));
 				scrollTabToBottomSoon(tabId);
-				return submission.defaults;
+				return submission.configuration;
 			} catch (error) {
 				updateTab(tabId, current => ({
 					...current,
@@ -323,7 +361,8 @@ export function useSendMessage({
 				);
 				const existingAttachmentHandles = durableMessage?.attachments ?? [];
 				const originalConfiguration = sessionConfigurationForMessage(tab.sessionSnapshot, tab.editingMessageId);
-				const submission = await buildSessionSubmissionIntent(
+				const workflowSnapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+				const submission = await buildWorkflowSessionSubmissionIntent(
 					{
 						...payload,
 						existingAttachmentHandles,
@@ -331,33 +370,37 @@ export function useSendMessage({
 					},
 					options
 				);
-				const resent = requireAcceptedSessionCommand(
-					await sessionManagementAPI.editAndResend({
-						meta: sessionCommandMeta(tab.sessionSnapshot.session.revision),
+				const resent = requireAcceptedWorkflowSessionCommand(
+					await workflowSessionManagementAPI.submit({
+						meta: workflowSessionCommandMeta({
+							expectedBaseRevision: workflowSnapshot.base.session.revision,
+							expectedBindingGeneration: workflowSnapshot.selection?.generation,
+						}),
 						sessionID: tab.sessionID,
-						...(tab.activeTurnID ? { turnID: tab.activeTurnID } : {}),
 						replaceMessageID: tab.editingMessageId,
 						input: submission.input,
-						defaults: submission.defaults,
+						configuration: submission.configuration,
 						...(payload.carryForwardToolResultIDs?.length
 							? {
 									carryForwardToolResultIDs: payload.carryForwardToolResultIDs,
 								}
 							: {}),
 					}),
-					'Edit and resend Turn'
+					'Replace and submit WorkflowSession work'
 				);
 				updateTab(tabId, current => ({
 					...current,
 					editingMessageId: null,
 					activeTurnID: resent.turnID,
 					pendingTurnID: resent.turnID,
+					activeExecutionID: resent.executionID,
+					pendingExecutionID: resent.executionID,
 					isBusy: true,
 					runtimeError: undefined,
 				}));
 				await refreshAcceptedSnapshot(tabId, tab.sessionID, resent.turnID);
 				scrollTabToBottomSoon(tabId);
-				return submission.defaults;
+				return submission.configuration;
 			}
 
 			return updateStreamingMessage(tabId, payload, options);

@@ -27,7 +27,6 @@ import { AgentManagementAPI } from '@/apis/agent_management';
 import { MCPManagementAPI } from '@/apis/mcp_management';
 import { ModelManagementAPI } from '@/apis/model_management';
 import { SessionManagementAPI } from '@/apis/session_management';
-import { SessionV3ManagementAPI } from '@/apis/sessionv3_management';
 import { SkillManagementAPI } from '@/apis/skill_management';
 import { ToolManagementAPI } from '@/apis/tool_management';
 import { WailsAgentStoreAPI } from '@/apis/wailsapi/agent_store';
@@ -48,6 +47,7 @@ import { WailsTextStoreAPI } from '@/apis/wailsapi/text_store';
 import { WailsToolStoreAPI } from '@/apis/wailsapi/tool_store';
 import { WailsWorkspaceRuntimeAPI } from '@/apis/wailsapi/workspace_runtime';
 import { WailsWorkspaceStoreAPI } from '@/apis/wailsapi/workspace_store';
+import { WorkflowSessionManagementAPI } from '@/apis/workflowsession_management';
 import { WorkspaceManagementAPI } from '@/apis/workspace_management';
 
 export let log: ILogger;
@@ -83,9 +83,8 @@ export let workspaceManagementAPI: WorkspaceManagementAPI;
 let agentStoreAPI: IAgentStoreAPI;
 export let agentManagementAPI: AgentManagementAPI;
 
-let sessionV3API: ISessionV3API;
-/** @public */
-export let sessionV3ManagementAPI: SessionV3ManagementAPI;
+export let workflowSessionManagementAPI: WorkflowSessionManagementAPI;
+let workflowSessionTransport: ISessionV3API;
 
 /** @public */
 export let textStoreAPI: ITextStoreAPI;
@@ -102,8 +101,8 @@ if (IS_WAILS_PLATFORM) {
 	sessionStoreAPI = new WailsSessionStoreAPI();
 	// BaseSession owns normal chat Session and Turn behavior.
 	sessionManagementAPI = new SessionManagementAPI(sessionRuntimeAPI, sessionStoreAPI);
-	sessionV3API = new WailsSessionV3API();
-	sessionV3ManagementAPI = new SessionV3ManagementAPI(sessionV3API);
+	workflowSessionTransport = new WailsSessionV3API();
+	workflowSessionManagementAPI = new WorkflowSessionManagementAPI(workflowSessionTransport);
 
 	modelStoreAPI = new WailsModelStoreAPI();
 	modelAggregateAPI = new WailsModelAggregateAPI();
@@ -119,7 +118,7 @@ if (IS_WAILS_PLATFORM) {
 		skillAggregateAPI,
 		toolManagementAPI,
 		modelManagementAPI,
-		sessionManagementAPI
+		workflowSessionManagementAPI
 	);
 
 	mcpStoreAPI = new WailsMCPStoreAPI();

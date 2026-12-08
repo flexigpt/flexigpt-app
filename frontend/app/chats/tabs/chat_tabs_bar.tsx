@@ -10,6 +10,7 @@ import { DownloadButton } from '@/components/download_button';
 import { HoverTip } from '@/components/hover_tip';
 
 import { sanitizeConversationTitle } from '@/chats/tabs/tabs_model';
+import { workflowSessionLabels } from '@/chats/workflowsession/workflowsession_presentation';
 
 interface ChatTabBarItem {
 	tabId: string;
@@ -250,7 +251,9 @@ function ChatTabsBarContent({
 
 				<HoverTip
 					content={
-						tabs.length >= maxTabs ? `New chat (reuses the scratch tab at the ${maxTabs}-tab limit)` : 'New chat'
+						tabs.length >= maxTabs
+							? `New conversation (reuses the scratch tab at the ${maxTabs}-tab limit)`
+							: workflowSessionLabels.new
 					}
 					placement="left"
 				>
@@ -258,22 +261,22 @@ function ChatTabsBarContent({
 						type="button"
 						className="btn btn-ghost btn-circle btn-xs mt-2 shrink-0 p-0 opacity-80 hover:opacity-100"
 						onClick={onNewTab}
-						aria-label="New chat"
+						aria-label={workflowSessionLabels.new}
 					>
 						<FiPlus size={18} />
 					</button>
 				</HoverTip>
 			</div>
 
-			<HoverTip content="Export current chat as JSON" placement="left">
+			<HoverTip content={`${workflowSessionLabels.export} as JSON`} placement="left">
 				<DownloadButton
 					language="json"
 					valueFetcher={getConversationForExport}
 					size={18}
 					fileprefix="conversation"
 					className="btn btn-ghost btn-circle btn-xs mr-2 shrink-0 p-0 opacity-80 hover:opacity-100"
-					aria-label="Export Chat"
-					title="Export Chat"
+					aria-label={workflowSessionLabels.export}
+					title={workflowSessionLabels.export}
 				/>
 			</HoverTip>
 		</div>

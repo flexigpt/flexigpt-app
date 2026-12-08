@@ -2,14 +2,14 @@ import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import { initConversation } from '@/chats/conversation/hydration_helper';
 import { createEmptyTab, MAX_TABS } from '@/chats/tabs/tabs_model';
 
-const CHAT_TABS_PERSIST_KEY = 'app.chats.tabs.v1';
+const CHAT_TABS_PERSIST_KEY = 'app.workflowsession.tabs.v1';
 
 function canUseStorage(): boolean {
 	return typeof window !== 'undefined' && typeof localStorage !== 'undefined';
 }
 
-interface PersistedChatsPageStateV1 {
-	v: 2;
+interface PersistedWorkflowSessionPageState {
+	v: 1;
 	selectedTabId: string;
 	tabs: Array<{
 		tabId: string;
@@ -29,7 +29,7 @@ export interface InitialChatsModel {
 	lastActivatedAtByTab: Record<string, number>;
 }
 
-function readPersistedChatsPageState(): PersistedChatsPageStateV1 | null {
+function readPersistedChatsPageState(): PersistedWorkflowSessionPageState | null {
 	if (!canUseStorage()) {
 		return null;
 	}
@@ -40,8 +40,8 @@ function readPersistedChatsPageState(): PersistedChatsPageStateV1 | null {
 			return null;
 		}
 
-		const parsed = JSON.parse(raw) as PersistedChatsPageStateV1;
-		if (!parsed || parsed.v !== 2) {
+		const parsed = JSON.parse(raw) as PersistedWorkflowSessionPageState;
+		if (!parsed || parsed.v !== 1) {
 			return null;
 		}
 		if (!Array.isArray(parsed.tabs)) {
@@ -54,7 +54,7 @@ function readPersistedChatsPageState(): PersistedChatsPageStateV1 | null {
 	}
 }
 
-export function writePersistedChatsPageState(state: PersistedChatsPageStateV1): void {
+export function writePersistedChatsPageState(state: PersistedWorkflowSessionPageState): void {
 	if (!canUseStorage()) {
 		return;
 	}

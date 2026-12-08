@@ -2,9 +2,10 @@ import type { Dispatch, SetStateAction, SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertCircle, FiHelpCircle } from 'react-icons/fi';
 
-import type { CacheControlKind, CacheControlTTLSelection } from '@/spec/inference';
+import type { CacheControlKind, CacheControlTTLSelection, OutputVerbosity } from '@/spec/inference';
 import type { ModelOutputFormat, UIModelOption } from '@/spec/model';
-import { OutputFormatKind, ReasoningSummaryStyle } from '@/spec/inference';
+import { OutputFormatKind, OutputVerbosity as OutputVerbosityValue, ReasoningSummaryStyle } from '@/spec/inference';
+import { getOutputVerbosityDisplayName } from '@/spec/inference_labels';
 import { SessionModelDefaultField } from '@/spec/session';
 
 import { focusTextInputAtEnd } from '@/lib/focus_input';
@@ -23,6 +24,7 @@ import {
 	getStopSequencesPolicy,
 	getSupportedOutputFormats,
 	getTopLevelCacheControlCapabilities,
+	supportsOutputVerbosity,
 	supportsReasoningSummaryStyle,
 } from '@/lib/model_capability_helpers';
 import { parseOptionalPositiveInteger } from '@/lib/number_utils';
@@ -56,6 +58,7 @@ interface AdvancedParamsModalProps {
 type OutputFormatChoice = 'default' | 'text' | 'jsonSchema';
 type SummaryStyleChoice = '' | ReasoningSummaryStyle;
 type StreamChoice = 'default' | 'enabled' | 'disabled';
+type OutputVerbosityChoice = '' | OutputVerbosity;
 type CacheControlMode = 'default' | 'enabled' | 'disabled';
 type StrictChoice = '' | 'true' | 'false';
 
@@ -73,6 +76,24 @@ const strictChoiceItems: Record<StrictChoice, { isEnabled: boolean; displayName:
 	'': { isEnabled: true, displayName: 'Default' },
 	true: { isEnabled: true, displayName: 'Strict' },
 	false: { isEnabled: true, displayName: 'Non-strict' },
+};
+
+const outputVerbosityItems: Record<OutputVerbosityChoice, { isEnabled: boolean; displayName: string }> = {
+	'': { isEnabled: true, displayName: 'Default' },
+	[OutputVerbosityValue.Low]: { isEnabled: true, displayName: getOutputVerbosityDisplayName(OutputVerbosityValue.Low) },
+	[OutputVerbosityValue.Medium]: {
+		isEnabled: true,
+		displayName: getOutputVerbosityDisplayName(OutputVerbosityValue.Medium),
+	},
+	[OutputVerbosityValue.High]: {
+		isEnabled: true,
+		displayName: getOutputVerbosityDisplayName(OutputVerbosityValue.High),
+	},
+	[OutputVerbosityValue.XHigh]: {
+		isEnabled: true,
+		displayName: getOutputVerbosityDisplayName(OutputVerbosityValue.XHigh),
+	},
+	[OutputVerbosityValue.Max]: { isEnabled: true, displayName: getOutputVerbosityDisplayName(OutputVerbosityValue.Max) },
 };
 
 function getInitialOutputFormatChoice(kind: OutputFormatKind | undefined): OutputFormatChoice {
@@ -140,6 +161,7 @@ function AdvancedParamsModalInner({ currentModel, effectiveReasoningEnabled, onS
 	const requestDefaults = currentModel.requestPatch?.defaults;
 	const requestClear = currentModel.requestPatch?.clear ?? [];
 
+	const outputVerbositySupported = supportsOutputVerbosity(currentModel.capabilities);
 	const supportedOutputFormats = useMemo(
 		() => getSupportedOutputFormats(currentModel.capabilities),
 		[currentModel.capabilities]
@@ -264,6 +286,9 @@ function AdvancedParamsModalInner({ currentModel, effectiveReasoningEnabled, onS
 	const [outputFormatChoice, setOutputFormatChoice] = useState<OutputFormatChoice>(() =>
 		getInitialOutputFormatChoice(requestDefaults?.output?.format?.kind)
 	);
+	const [outputVerbosity, setOutputVerbosity] = useState<OutputVerbosityChoice>(() => {
+		return requestDefaults?.output?.verbosity ?? '';
+	});
 
 	const requestJSONSchema = requestDefaults?.output?.format?.jsonSchema;
 	const [jsonSchemaName, setJsonSchemaName] = useState(() => requestJSONSchema?.name ?? '');
@@ -489,6 +514,12 @@ function AdvancedParamsModalInner({ currentModel, effectiveReasoningEnabled, onS
 
 			const output = { ...defaults.output };
 
+			if (outputVerbosity) {
+				output.verbosity = outputVerbosity;
+			} else {
+				delete output.verbosity;
+			}
+
 			if (outputFormatChoice === 'default') {
 				delete output.format;
 			} else if (outputFormatChoice === 'text' && outputFormatItems.text.isEnabled) {
@@ -533,7 +564,7 @@ function AdvancedParamsModalInner({ currentModel, effectiveReasoningEnabled, onS
 			requestPatch = removeRequestClear(requestPatch, SessionModelDefaultField.Reasoning);
 		}
 
-		if (outputFormatChoice !== 'default') {
+		if (outputFormatChoice !== 'default' || outputVerbosity) {
 			requestPatch = removeRequestClear(requestPatch, SessionModelDefaultField.Output);
 		}
 
@@ -714,6 +745,25 @@ function AdvancedParamsModalInner({ currentModel, effectiveReasoningEnabled, onS
 							/>
 						</div>
 					</div>
+
+					{outputVerbositySupported ? (
+						<div className="grid grid-cols-12 items-center gap-2">
+							<div className="label col-span-4">
+								<span className="text-sm">Output verbosity</span>
+								<HelpHint content="Default leaves verbosity to the selected model, Agent, Workflow, or provider." />
+							</div>
+							<div className="col-span-8">
+								<Dropdown<OutputVerbosityChoice>
+									dropdownItems={outputVerbosityItems}
+									selectedKey={outputVerbosity}
+									onChange={setOutputVerbosity}
+									filterDisabled={false}
+									title="Select output verbosity"
+									getDisplayName={value => outputVerbosityItems[value].displayName}
+								/>
+							</div>
+						</div>
+					) : null}
 
 					{outputFormatChoice === 'jsonSchema' && (
 						<>

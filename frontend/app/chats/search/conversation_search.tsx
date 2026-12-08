@@ -10,6 +10,7 @@ import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal'
 
 import { ConversationSearchDropdown } from '@/chats/search/conversation_search_dropdown';
 import { useConversationSearch } from '@/chats/search/use_conversation_search';
+import { workflowSessionLabels } from '@/chats/workflowsession/workflowsession_presentation';
 
 export interface ConversationSearchHandle {
 	focusInput: () => void;
@@ -49,6 +50,7 @@ export const ConversationSearch = forwardRef<ConversationSearchHandle, Conversat
 			pickSession,
 			deleteTarget,
 			deleteLoading,
+			deleteError,
 			askDeleteSession,
 			cancelDeleteConversation,
 			confirmDeleteConversation,
@@ -158,7 +160,7 @@ export const ConversationSearch = forwardRef<ConversationSearchHandle, Conversat
 						onChange={handleInputChange}
 						onFocus={handleFocus}
 						onKeyDown={handleKeyDown}
-						placeholder="Search conversations..."
+						placeholder={workflowSessionLabels.searchPlaceholder}
 						className="placeholder:app-text-neutral w-full bg-transparent text-sm outline-none"
 						spellCheck={false}
 					/>
@@ -195,8 +197,12 @@ export const ConversationSearch = forwardRef<ConversationSearchHandle, Conversat
 					isOpen={!!deleteTarget}
 					onClose={cancelDeleteConversation}
 					onConfirm={confirmDeleteConversation}
-					title="Delete conversation?"
-					message={`Are you sure you want to delete "${deleteTarget?.title || 'Conversation'}"? This action cannot be undone.`}
+					title={deleteError ? 'Deletion failed. Retry?' : 'Delete conversation?'}
+					message={
+						deleteError
+							? `${deleteError}\n\nThe conversation remains available. Retry deletion when ready.`
+							: `Are you sure you want to delete "${deleteTarget?.title || 'Conversation'}"? This action cannot be undone.`
+					}
 					confirmButtonText={deleteLoading ? 'Deleting…' : 'Delete'}
 				/>
 			</div>

@@ -4,6 +4,7 @@ import { FiSettings, FiSliders } from 'react-icons/fi';
 import { Link } from 'react-router';
 
 import type { ModelRequestPatch, UIModelOption } from '@/spec/model';
+import type { WorkflowSessionSelection } from '@/spec/workflowsession';
 import { ReasoningType } from '@/spec/inference';
 import { SessionModelDefaultField } from '@/spec/session';
 
@@ -15,16 +16,17 @@ import type { ComposerContextController } from '@/chats/composer/editor/use_edit
 import { AgentDropdown } from '@/chats/composer/agents/agent_dropdown';
 import { AdvancedParamsModal } from '@/chats/composer/models/advanced_params_modal';
 import { ModelDropdown } from '@/chats/composer/models/model_dropdown';
-import { OutputVerbosityDropdown } from '@/chats/composer/models/output_verbosity_dropdown';
 import { PreviousMessagesDropdown } from '@/chats/composer/models/previous_messages_dropdown';
 import { HybridReasoningCheckbox } from '@/chats/composer/models/reasoning_hybrid_checkbox';
 import { SingleReasoningDropdown } from '@/chats/composer/models/reasoning_levels_dropdown';
 import { ReasoningTokensDropdown } from '@/chats/composer/models/reasoning_tokens_dropdown';
 import { TemperatureDropdown } from '@/chats/composer/models/temperature_dropdown';
+import { WorkflowSelector } from '@/chats/workflowsession/workflow_selector';
 
 interface ContextBarProps {
 	context: ComposerContextController;
 	agent: AgentManagerState;
+	workflowSelection?: WorkflowSessionSelection;
 }
 
 function ModelSetupAction({
@@ -75,13 +77,14 @@ function getHybridReasoningPreference(patch: ModelRequestPatch | undefined): boo
 	return undefined;
 }
 
-export function ContextBar({ context, agent }: ContextBarProps) {
+export function ContextBar({ context, agent, workflowSelection }: ContextBarProps) {
 	const [isAdvancedModalOpen, setIsAdvancedModalOpen] = useState(false);
 	const hybridPreference = getHybridReasoningPreference(context.selectedModel.requestPatch);
 
 	if (!context.hasRunnableModel) {
 		return (
 			<div className="bg-base-200 mx-1 flex items-center justify-between gap-2 p-1 xl:mx-4">
+				<WorkflowSelector selection={workflowSelection} disabled={false} />
 				<ModelSetupAction
 					unavailableReason={context.modelCatalogUnavailableReason}
 					hasCatalogError={context.modelCatalogError !== null}
@@ -92,6 +95,8 @@ export function ContextBar({ context, agent }: ContextBarProps) {
 
 	return (
 		<div className="bg-base-200 mx-1 flex items-center justify-between gap-2 p-1 xl:mx-4">
+			<WorkflowSelector selection={workflowSelection} />
+
 			<AgentDropdown manager={agent} />
 
 			<ModelDropdown
@@ -145,16 +150,6 @@ export function ContextBar({ context, agent }: ContextBarProps) {
 					}}
 				/>
 			)}
-
-			{context.verbosityEnabled ? (
-				<OutputVerbosityDropdown
-					sdkType={context.selectedModel.providerSDKType}
-					verbosity={context.selectedModel.requestPatch?.defaults?.output?.verbosity}
-					setVerbosity={o => {
-						context.setOutputVerbosity(o);
-					}}
-				/>
-			) : null}
 
 			<PreviousMessagesDropdown value={context.includePreviousMessages} setValue={context.setIncludePreviousMessages} />
 
