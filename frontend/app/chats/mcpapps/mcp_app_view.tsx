@@ -6,7 +6,7 @@ import type { MCPContent } from '@/spec/session_mcp';
 import { MCP_APP_HTML_MIME_TYPE } from '@/spec/mcp';
 import { SessionToolCallSource, SessionToolResultKind } from '@/spec/session_base';
 import { MCPContentType } from '@/spec/session_mcp';
-import { WorkflowSessionTurnObservationKind } from '@/spec/workflowsession';
+import { WorkflowTurnObservationKind } from '@/spec/workflowsession';
 
 import { isJSONObject } from '@/lib/jsonschema_utils';
 import { getUUIDv7 } from '@/lib/uuid_utils';
@@ -765,13 +765,13 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 			instance.session.sessionID,
 			instance.session.turnID,
 			observation => {
-				if (observation.kind !== WorkflowSessionTurnObservationKind.Snapshot || !observation.snapshot) {
+				if (observation.kind !== WorkflowTurnObservationKind.Snapshot || !observation.snapshot) {
 					if (
-						observation.kind === WorkflowSessionTurnObservationKind.Deleted ||
-						observation.kind === WorkflowSessionTurnObservationKind.Unavailable
+						observation.kind === WorkflowTurnObservationKind.Deleted ||
+						observation.kind === WorkflowTurnObservationKind.Unavailable
 					) {
 						setSessionError('The MCP App is unavailable because its owning conversation or response has settled.');
-					} else if (observation.kind === WorkflowSessionTurnObservationKind.Error) {
+					} else if (observation.kind === WorkflowTurnObservationKind.Error) {
 						setSessionError(
 							observation.error instanceof Error
 								? observation.error.message

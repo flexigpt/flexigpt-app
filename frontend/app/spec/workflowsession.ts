@@ -610,7 +610,7 @@ export interface WorkflowSessionWorkflowStepOutcomeProjection {
 	outcomes: WorkflowSessionWorkflowStepOutcome[];
 }
 
-interface WorkflowSessionTurnWorkflowProvenance {
+interface WorkflowTurnWorkflowProvenance {
 	executionID: WorkflowExecutionID;
 	workItemID: WorkflowSessionWorkItemID;
 	frameID: WorkflowSessionProgramFrameID;
@@ -620,7 +620,7 @@ interface WorkflowSessionTurnWorkflowProvenance {
 
 export interface WorkflowSessionUnifiedTurnSnapshot {
 	base: SessionTurnSnapshot;
-	workflow?: WorkflowSessionTurnWorkflowProvenance[];
+	workflow?: WorkflowTurnWorkflowProvenance[];
 }
 
 export interface WorkflowSessionSessionListItem {
@@ -801,12 +801,12 @@ export interface WorkflowSessionSnapshot {
 	workflowEventSequence: number;
 }
 
-export interface WorkflowSessionTurnSnapshot {
+export interface WorkflowTurnSnapshot {
 	sessionID: SessionID;
 	baseRevision: SessionRevision;
 	workflowRevision?: SessionRevision;
 	turn: SessionTurn;
-	provenance?: WorkflowSessionTurnWorkflowProvenance[];
+	provenance?: WorkflowTurnWorkflowProvenance[];
 }
 
 export interface WorkflowExecution {
@@ -1019,16 +1019,16 @@ export interface WorkflowSessionSnapshotObservation {
 	error?: unknown;
 }
 
-export enum WorkflowSessionTurnObservationKind {
+export enum WorkflowTurnObservationKind {
 	Snapshot = 'snapshot',
 	Unavailable = 'unavailable',
 	Deleted = 'deleted',
 	Error = 'error',
 }
 
-export interface WorkflowSessionTurnObservation {
-	kind: WorkflowSessionTurnObservationKind;
-	snapshot?: WorkflowSessionTurnSnapshot;
+export interface WorkflowTurnObservation {
+	kind: WorkflowTurnObservationKind;
+	snapshot?: WorkflowTurnSnapshot;
 	sessionID?: SessionID;
 	turnID?: TurnID;
 	event?: WorkflowSessionRuntimeEvent;

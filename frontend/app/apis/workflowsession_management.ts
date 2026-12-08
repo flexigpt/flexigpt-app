@@ -56,10 +56,10 @@ import type {
 	WorkflowSessionSnapshot,
 	WorkflowSessionSnapshotObservation,
 	WorkflowSessionSubmitCommand,
-	WorkflowSessionTurnObservation,
-	WorkflowSessionTurnSnapshot,
 	WorkflowSetTriggerRegistrationStateCommand,
 	WorkflowSignalExecutionCommand,
+	WorkflowTurnObservation,
+	WorkflowTurnSnapshot,
 } from '@/spec/workflowsession';
 import type {
 	WorkflowSessionCatalogOption,
@@ -73,7 +73,7 @@ import {
 	WorkflowSessionEventOwner,
 	WorkflowSessionRuntimeEventKind,
 	WorkflowSessionSnapshotObservationKind,
-	WorkflowSessionTurnObservationKind,
+	WorkflowTurnObservationKind,
 } from '@/spec/workflowsession';
 
 import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
@@ -82,7 +82,7 @@ type WorkflowSessionSnapshotObserver = (observation: WorkflowSessionSnapshotObse
 
 type WorkflowExecutionObserver = (observation: WorkflowExecutionObservation) => void;
 
-type WorkflowSessionTurnObserver = (observation: WorkflowSessionTurnObservation) => void;
+type WorkflowTurnObserver = (observation: WorkflowTurnObservation) => void;
 
 interface WorkflowSessionObserverState {
 	sessionID: SessionID;
@@ -166,13 +166,13 @@ export class WorkflowSessionManagementAPI {
 	 * Base Turn observation remains a Base-derived read model. It is exposed
 	 * through WorkflowSession so Apps do not need a second Session transport.
 	 */
-	observeTurn(sessionID: SessionID, turnID: string, listener: WorkflowSessionTurnObserver): () => void {
+	observeTurn(sessionID: SessionID, turnID: string, listener: WorkflowTurnObserver): () => void {
 		return this.observeSession(sessionID, observation => {
 			switch (observation.kind) {
 				case WorkflowSessionSnapshotObservationKind.Snapshot: {
 					if (!observation.snapshot) {
 						listener({
-							kind: WorkflowSessionTurnObservationKind.Unavailable,
+							kind: WorkflowTurnObservationKind.Unavailable,
 							sessionID,
 							turnID,
 							event: observation.event,
@@ -183,7 +183,7 @@ export class WorkflowSessionManagementAPI {
 					const turn = observation.snapshot.base.turns.find(candidate => candidate.id === turnID);
 					if (!turn) {
 						listener({
-							kind: WorkflowSessionTurnObservationKind.Unavailable,
+							kind: WorkflowTurnObservationKind.Unavailable,
 							sessionID,
 							turnID,
 							event: observation.event,
@@ -191,7 +191,7 @@ export class WorkflowSessionManagementAPI {
 						return;
 					}
 
-					const turnSnapshot: WorkflowSessionTurnSnapshot = {
+					const turnSnapshot: WorkflowTurnSnapshot = {
 						sessionID,
 						baseRevision: observation.snapshot.base.session.revision,
 						workflowRevision: observation.snapshot.workflow.sessionRevision,
@@ -199,7 +199,7 @@ export class WorkflowSessionManagementAPI {
 					};
 
 					listener({
-						kind: WorkflowSessionTurnObservationKind.Snapshot,
+						kind: WorkflowTurnObservationKind.Snapshot,
 						event: observation.event,
 						snapshot: turnSnapshot,
 					});
@@ -208,7 +208,7 @@ export class WorkflowSessionManagementAPI {
 
 				case WorkflowSessionSnapshotObservationKind.Deleted:
 					listener({
-						kind: WorkflowSessionTurnObservationKind.Deleted,
+						kind: WorkflowTurnObservationKind.Deleted,
 						sessionID,
 						turnID,
 						event: observation.event,
@@ -217,7 +217,7 @@ export class WorkflowSessionManagementAPI {
 
 				case WorkflowSessionSnapshotObservationKind.Unavailable:
 					listener({
-						kind: WorkflowSessionTurnObservationKind.Unavailable,
+						kind: WorkflowTurnObservationKind.Unavailable,
 						sessionID,
 						turnID,
 						event: observation.event,
@@ -226,7 +226,7 @@ export class WorkflowSessionManagementAPI {
 
 				case WorkflowSessionSnapshotObservationKind.Error:
 					listener({
-						kind: WorkflowSessionTurnObservationKind.Error,
+						kind: WorkflowTurnObservationKind.Error,
 						sessionID,
 						turnID,
 						event: observation.event,
@@ -462,7 +462,7 @@ export class WorkflowSessionManagementAPI {
 		return this.api.getSessionSnapshot(sessionID);
 	}
 
-	async getTurnSnapshot(turnID: string): Promise<WorkflowSessionTurnSnapshot> {
+	async getTurnSnapshot(turnID: string): Promise<WorkflowTurnSnapshot> {
 		const snapshot = await this.api.getTurnSnapshot(turnID);
 
 		return {
