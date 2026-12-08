@@ -32,7 +32,7 @@ import type {
 	SessionStoreListSessionsRequest,
 	SessionStoreSearchSessionsRequest,
 	SessionStoreSessionPage,
-} from '@/spec/sessionstore';
+} from '@/spec/session_store';
 import type {
 	WorkflowAcceptTriggerEventCommand,
 	WorkflowCancelExecutionCommand,

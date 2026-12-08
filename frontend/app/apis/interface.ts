@@ -115,7 +115,7 @@ import type {
 	MCPReadResourceResponseBody,
 	MCPServerRuntimeDetails,
 } from '@/spec/session_mcp';
-import type { SessionStoreConversationProjection } from '@/spec/sessionstore';
+import type { SessionStoreConversationProjection } from '@/spec/session_store';
 import type { AppTheme, DebugSettings, SettingsSchema } from '@/spec/setting';
 import type {
 	ArtifactSkillDetails,

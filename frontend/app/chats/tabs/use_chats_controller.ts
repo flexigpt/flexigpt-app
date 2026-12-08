@@ -5,7 +5,7 @@ import { useStoreState } from '@ariakit/react';
 import { useTabStore } from '@ariakit/react/tab';
 
 import type { Conversation } from '@/spec/session';
-import type { SessionStoreSessionListItem } from '@/spec/sessionstore';
+import type { SessionStoreSessionListItem } from '@/spec/session_store';
 import type { WorkflowSessionSnapshot } from '@/spec/workflowsession';
 import { RoleEnum } from '@/spec/inference';
 import { WorkflowSessionSnapshotObservationKind } from '@/spec/workflowsession';

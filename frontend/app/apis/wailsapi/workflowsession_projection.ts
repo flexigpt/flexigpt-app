@@ -1,4 +1,4 @@
-import type { SessionStoreConversationProjection } from '@/spec/sessionstore';
+import type { SessionStoreConversationProjection } from '@/spec/session_store';
 import type {
 	WorkflowSessionActivity,
 	WorkflowSessionArtifactSelection,

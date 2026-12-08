@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { SessionStoreSessionListItem } from '@/spec/sessionstore';
+import type { SessionStoreSessionListItem } from '@/spec/session_store';
 
 import { cleanSearchQuery } from '@/lib/title_utils';
 

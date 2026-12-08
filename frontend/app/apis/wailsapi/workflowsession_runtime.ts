@@ -28,7 +28,7 @@ import type {
 	MCPAppResourceReadResult,
 	MCPAppStageContextCommand,
 } from '@/spec/session_mcp';
-import type { SessionStoreConversationProjection } from '@/spec/sessionstore';
+import type { SessionStoreConversationProjection } from '@/spec/session_store';
 import type {
 	WorkflowExecutionID,
 	WorkflowSessionAcceptTriggerEventCommand,
