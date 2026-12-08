@@ -1,5 +1,5 @@
-import type { SessionArtifactSelection } from '@/spec/core';
 import type { SessionRuntimeEvent } from '@/spec/session_base';
+import type { SessionArtifactSelection } from '@/spec/session_core';
 import type { SessionStoreConversationProjection } from '@/spec/session_store';
 import type { SessionDirectToolResponse } from '@/spec/session_tool';
 import type {

@@ -6,7 +6,7 @@ import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
 import type { UIModelOption } from '@/spec/model';
 import type { SessionActiveSkillOverride, SessionConfiguration } from '@/spec/session_base';
 import { artifactRefKey, CapabilityResolutionStatus } from '@/spec/artifact';
-import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/core';
+import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_core';
 
 import { getErrorMessage } from '@/lib/error_utils';
 

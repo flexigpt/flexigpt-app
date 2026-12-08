@@ -26,7 +26,6 @@ import type {
 	FileFilter,
 	PathAttachmentsResult,
 } from '@/spec/attachment';
-import type { SessionID, TurnID } from '@/spec/core';
 import type {
 	ManagedMCPCreateRequest,
 	ManagedMCPCreateResult,
@@ -102,6 +101,7 @@ import type {
 	UpdateContinuationInputCommand,
 	UpdateSessionConfigurationCommand,
 } from '@/spec/session_base';
+import type { SessionID, TurnID } from '@/spec/session_core';
 import type {
 	MCPAppExecuteToolCommand,
 	MCPAppOpenViewCommand,

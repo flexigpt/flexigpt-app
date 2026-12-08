@@ -1,5 +1,5 @@
-import type { SessionID, SessionRevision, TurnID } from '@/spec/core';
 import type { SessionConversationMessage } from '@/spec/session_base';
+import type { SessionID, SessionRevision, TurnID } from '@/spec/session_core';
 
 /**
  * BaseSession Store read projections.

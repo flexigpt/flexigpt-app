@@ -1,5 +1,4 @@
 import type { ArtifactRef } from '@/spec/artifact';
-import type { SessionArtifactSelection } from '@/spec/core';
 import type { UIModelOption } from '@/spec/model';
 import type {
 	SessionActiveSkillOverride,
@@ -10,11 +9,12 @@ import type {
 	SessionToolOverride,
 	SessionUserInput,
 } from '@/spec/session_base';
+import type { SessionArtifactSelection } from '@/spec/session_core';
 import type { MCPServerOverride, MCPServerSelection } from '@/spec/session_mcp';
 import type { WorkspaceConversationResourceSelectionRef, WorkspaceRuntimePlan } from '@/spec/workspace';
 import { artifactRefKey } from '@/spec/artifact';
-import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/core';
 import { SessionModelDefaultField } from '@/spec/session_base';
+import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_core';
 import { MCPToolExposure } from '@/spec/session_mcp';
 
 import { mcpManagementAPI } from '@/apis/baseapi';

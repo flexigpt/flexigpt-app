@@ -1,18 +1,5 @@
 import type { ArtifactRef } from '@/spec/artifact';
 import type {
-	AppInstanceID,
-	AppViewID,
-	OperationID,
-	SessionArtifactSelection,
-	SessionCollectionOverrideMode,
-	SessionCommandMeta,
-	SessionID,
-	SessionOpaqueJSON,
-	SessionRevision,
-	ToolCallID,
-	TurnID,
-} from '@/spec/core';
-import type {
 	MCPApprovalRule,
 	MCPAppVisibility,
 	MCPAuthState,
@@ -25,6 +12,19 @@ import type {
 	MCPServerRuntimeSnapshot,
 	MCPTimestamp,
 } from '@/spec/mcp';
+import type {
+	AppInstanceID,
+	AppViewID,
+	OperationID,
+	SessionArtifactSelection,
+	SessionCollectionOverrideMode,
+	SessionCommandMeta,
+	SessionID,
+	SessionOpaqueJSON,
+	SessionRevision,
+	ToolCallID,
+	TurnID,
+} from '@/spec/session_core';
 
 /**
  * Session and MCP interaction contracts.

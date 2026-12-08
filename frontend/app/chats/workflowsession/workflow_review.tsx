@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { FiAlertTriangle, FiCheck, FiClock, FiMessageSquare } from 'react-icons/fi';
 
-import type { SessionOpaqueJSON } from '@/spec/core';
+import type { SessionOpaqueJSON } from '@/spec/session_core';
 import type { SessionWait, SessionWaitResolution } from '@/spec/session_tool';
 import type { WorkflowWait, WorkflowWaitResolution } from '@/spec/session_workflow';
 

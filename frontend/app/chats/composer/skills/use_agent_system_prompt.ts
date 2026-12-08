@@ -4,9 +4,9 @@ import type { ArtifactRef } from '@/spec/artifact';
 import type { ModelParam } from '@/spec/inference';
 import type { SessionConfiguration, SessionInstructionOverride } from '@/spec/session_base';
 import type { SkillRef } from '@/spec/skill';
-import { SessionCollectionOverrideMode } from '@/spec/core';
 import { PREVIOUS_CONVO_SYSTEM_PROMPT_IDENTITY_KEY, PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID } from '@/spec/model';
 import { SessionModelDefaultField } from '@/spec/session_base';
+import { SessionCollectionOverrideMode } from '@/spec/session_core';
 
 import { dedupeStringArray } from '@/lib/obj_utils';
 

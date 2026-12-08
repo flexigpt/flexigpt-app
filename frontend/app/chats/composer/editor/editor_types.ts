@@ -1,6 +1,5 @@
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
 import type { Attachment, UIAttachment } from '@/spec/attachment';
-import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/spec/core';
 import type { UIToolOutput } from '@/spec/inference';
 import type {
 	SessionActiveSkillOverride,
@@ -8,6 +7,7 @@ import type {
 	SessionConfiguration,
 	SessionInstructionOverride,
 } from '@/spec/session_base';
+import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/spec/session_core';
 import type { MCPAppModelContextUpdate, MCPConversationContext } from '@/spec/session_mcp';
 import type { SessionWorkflowSubmitLimits } from '@/spec/session_workflow';
 import type { SkillRef } from '@/spec/skill';

@@ -7,7 +7,7 @@ import type {
 	ToolCallID,
 	ToolResultID,
 	WaitID,
-} from '@/spec/core';
+} from '@/spec/session_core';
 import type { ToolOutputUnion } from '@/spec/tool';
 
 /**

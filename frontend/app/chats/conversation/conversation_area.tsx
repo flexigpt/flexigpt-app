@@ -14,9 +14,9 @@ import {
 import { FiChevronDown, FiChevronUp, FiEdit, FiMinimize2, FiPause, FiPlay, FiSquare } from 'react-icons/fi';
 
 import type { Attachment } from '@/spec/attachment';
-import type { SessionOpaqueJSON } from '@/spec/core';
 import type { UIToolCall } from '@/spec/inference';
 import type { Conversation, ConversationMessage, SessionConfiguration, SessionTurn } from '@/spec/session_base';
+import type { SessionOpaqueJSON } from '@/spec/session_core';
 import type { SessionWaitResolution } from '@/spec/session_tool';
 import { RoleEnum, UIToolCallStatus } from '@/spec/inference';
 import { MCPExecutionMode } from '@/spec/mcp';

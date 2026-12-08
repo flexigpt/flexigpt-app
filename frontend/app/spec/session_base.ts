@@ -1,6 +1,20 @@
 import type { ArtifactRef } from '@/spec/artifact';
 import type { Attachment, AttachmentContentBlockMode, AttachmentKind } from '@/spec/attachment';
 import type {
+	InferenceError,
+	InferenceUsage,
+	InputUnion,
+	ModelParam,
+	OutputUnion,
+	ReasoningContent,
+	RoleEnum,
+	Status,
+	ToolChoice,
+	UIToolCall,
+	UIToolOutput,
+	URLCitation,
+} from '@/spec/inference';
+import type {
 	CommandID,
 	MessageID,
 	OperationID,
@@ -16,21 +30,7 @@ import type {
 	ToolResultID,
 	TurnID,
 	WaitID,
-} from '@/spec/core';
-import type {
-	InferenceError,
-	InferenceUsage,
-	InputUnion,
-	ModelParam,
-	OutputUnion,
-	ReasoningContent,
-	RoleEnum,
-	Status,
-	ToolChoice,
-	UIToolCall,
-	UIToolOutput,
-	URLCitation,
-} from '@/spec/inference';
+} from '@/spec/session_core';
 import type {
 	MCPAppContextUpdate,
 	MCPAppInstance,

@@ -1,14 +1,4 @@
 import type {
-	CommandID,
-	SessionArtifactPin,
-	SessionArtifactSelection,
-	SessionID,
-	SessionOpaqueJSON,
-	SessionRevision,
-	TurnID,
-	WaitID,
-} from '@/spec/core';
-import type {
 	Session,
 	SessionConfiguration,
 	SessionConversationBoundary,
@@ -22,6 +12,16 @@ import type {
 	SessionTurnSnapshot,
 	SessionUserInput,
 } from '@/spec/session_base';
+import type {
+	CommandID,
+	SessionArtifactPin,
+	SessionArtifactSelection,
+	SessionID,
+	SessionOpaqueJSON,
+	SessionRevision,
+	TurnID,
+	WaitID,
+} from '@/spec/session_core';
 import type { SessionDirectToolInvocation, SessionDirectToolResult, SessionWaitStatus } from '@/spec/session_tool';
 import type { WorkflowSelection } from '@/spec/workflow';
 

@@ -1,4 +1,4 @@
-import type { SessionCommandMeta, SessionRevision } from '@/spec/core';
+import type { SessionCommandMeta, SessionRevision } from '@/spec/session_core';
 import type {
 	SessionWorkflowCommandMeta,
 	SessionWorkflowCommandReceipt,

@@ -1,5 +1,4 @@
 // oxlint-disable typescript/parameter-properties
-import type { SessionID } from '@/spec/core';
 import type {
 	CancelTurnCommand,
 	CompleteCallAsErrorCommand,
@@ -20,6 +19,7 @@ import type {
 	UpdateContinuationInputCommand,
 	UpdateSessionConfigurationCommand,
 } from '@/spec/session_base';
+import type { SessionID } from '@/spec/session_core';
 import type {
 	MCPAppExecuteToolCommand,
 	MCPAppOpenViewCommand,

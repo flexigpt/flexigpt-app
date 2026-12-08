@@ -1,5 +1,5 @@
-import type { SessionCommandMeta, SessionRevision } from '@/spec/core';
 import type { SessionSnapshot, SessionTurn } from '@/spec/session_base';
+import type { SessionCommandMeta, SessionRevision } from '@/spec/session_core';
 import { SessionTurnState } from '@/spec/session_base';
 
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';

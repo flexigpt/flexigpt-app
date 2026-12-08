@@ -1,7 +1,7 @@
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
-import type { SessionArtifactSelection } from '@/spec/core';
 import type { MCPPromptRef, MCPResourceRef, MCPResourceTemplateRef } from '@/spec/mcp';
 import type { SessionActiveSkillOverride, SessionArtifactOverride, SessionToolOverride } from '@/spec/session_base';
+import type { SessionArtifactSelection } from '@/spec/session_core';
 import type {
 	MCPConversationContext,
 	MCPPromptSelection,
@@ -12,7 +12,7 @@ import type {
 } from '@/spec/session_mcp';
 import type { ToolSelectionIssue, ToolStoreChoice } from '@/spec/tool';
 import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/spec/artifact';
-import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/core';
+import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_core';
 
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 

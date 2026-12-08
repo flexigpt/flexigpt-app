@@ -1,6 +1,5 @@
 import { Events } from '@wailsio/runtime';
 
-import type { SessionCommandMeta, SessionID, TurnID } from '@/spec/core';
 import type {
 	CancelTurnCommand,
 	CompleteCallAsErrorCommand,
@@ -21,6 +20,7 @@ import type {
 	UpdateContinuationInputCommand,
 	UpdateSessionConfigurationCommand,
 } from '@/spec/session_base';
+import type { SessionCommandMeta, SessionID, TurnID } from '@/spec/session_core';
 import type {
 	MCPAppExecuteToolCommand,
 	MCPAppOpenViewCommand,
