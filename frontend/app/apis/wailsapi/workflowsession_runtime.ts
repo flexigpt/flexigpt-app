@@ -58,9 +58,8 @@ import type {
 	SessionV3WorkflowProjection,
 	SessionV3WorkflowSelectionRequest,
 	SessionV3WorkflowSession,
-	WorkflowSessionID,
 } from '@/spec/sessionv3';
-import type { WorkflowExecutionID } from '@/spec/workflowsession';
+import type { WorkflowExecutionID, WorkflowSessionID } from '@/spec/workflowsession';
 import type {
 	WorkflowSessionCatalogOption,
 	WorkflowSessionEntryDescription,

@@ -144,8 +144,6 @@ import type {
 	SessionV3WorkflowProjection,
 	SessionV3WorkflowSelectionRequest,
 	SessionV3WorkflowSession,
-	WorkflowExecutionID,
-	WorkflowSessionID,
 } from '@/spec/sessionv3';
 import type { AppTheme, DebugSettings, SettingsSchema } from '@/spec/setting';
 import type {
@@ -166,6 +164,7 @@ import type {
 import type { TextMaterialization } from '@/spec/text';
 import type { ResolvedToolView, ToolStoreListItem, ToolView } from '@/spec/tool';
 import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/spec/unified_diff';
+import type { WorkflowExecutionID, WorkflowSessionID } from '@/spec/workflowsession';
 import type {
 	WorkflowSessionCatalogOption,
 	WorkflowSessionEntryDescription,

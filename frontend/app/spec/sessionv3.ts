@@ -1,58 +1,32 @@
 import type {
-	CancelTurnCommand,
-	CompleteCallAsErrorCommand,
-	ContinueTurnCommand,
-	DeleteSessionCommand,
-	EditAndResendCommand,
-	ExecuteCallsCommand,
-	PauseTurnCommand,
-	RenameSessionCommand,
-	ResumeTurnCommand,
-	RetryCallCommand,
 	Session,
 	SessionConfiguration,
 	SessionConversationMessage,
-	SessionInstructionSkillPreviewRequest,
-	SessionInstructionSkillPreviewResult,
 	SessionSnapshot,
 	SessionTurnSnapshot,
 	SessionUserInput,
-	SessionUserMessageSkillTemplateCommand,
-	SessionUserMessageSkillTemplateResult,
-	SetAutomationHoldCommand,
-	SkipCallCommand,
-	UpdateContinuationInputCommand,
-	UpdateSessionConfigurationCommand,
 } from '@/spec/session';
 import type {
-	SessionCommandMeta,
 	SessionID,
 	SessionOperationResolutionSummary,
 	SessionRevision,
 	SessionWaitResolution,
 	TurnID,
 } from '@/spec/session_base';
-import type {
-	MCPAppExecuteToolCommand,
-	MCPAppOpenViewCommand,
-	MCPAppReadResourceRequest,
-	MCPAppResourceReadResult,
-	MCPAppStageContextCommand,
-} from '@/spec/session_mcp';
 import type { SessionStoreConversationProjection } from '@/spec/sessionstore';
 
-export type WorkflowSessionCanonicalValue = unknown;
-export type WorkflowSessionID = SessionID;
-export type WorkflowExecutionID = string;
+type WorkflowSessionCanonicalValue = unknown;
+type WorkflowSessionID = SessionID;
+type WorkflowExecutionID = string;
 
-export type SessionV3WorkItemID = string;
-export type SessionV3ProgramFrameID = string;
-export type SessionV3AttemptID = string;
-export type SessionV3WaitID = string;
-export type SessionV3ActivityID = string;
-export type SessionV3TriggerID = string;
-export type SessionV3TriggerOccurrenceID = string;
-export type SessionV3Revision = SessionRevision;
+type SessionV3WorkItemID = string;
+type SessionV3ProgramFrameID = string;
+type SessionV3AttemptID = string;
+type SessionV3WaitID = string;
+type SessionV3ActivityID = string;
+type SessionV3TriggerID = string;
+type SessionV3TriggerOccurrenceID = string;
+type SessionV3Revision = SessionRevision;
 
 export enum SessionV3ActionKind {
 	Tool = 'tool',
@@ -302,11 +276,6 @@ export interface SessionV3WorkflowCommandMeta {
 	expectedBindingGeneration?: SessionV3Revision;
 }
 
-/**
- * Maintains the existing workflow command import contract.
- */
-export type SessionV3CommandMeta = SessionV3WorkflowCommandMeta;
-
 export interface SessionV3SessionCommandMeta {
 	id: string;
 	expectedBaseRevision?: SessionV3Revision;
@@ -323,7 +292,7 @@ export interface SessionV3ArtifactSelection {
 	expectedDigest?: string;
 }
 
-export interface SessionV3ArtifactPin {
+interface SessionV3ArtifactPin {
 	rootID: string;
 	artifactID: string;
 	revision: SessionV3Revision;
@@ -341,19 +310,19 @@ export interface SessionV3SanitizedError {
 	causes?: SessionV3SanitizedError[];
 }
 
-export interface SessionV3ExternalReceipt {
+interface SessionV3ExternalReceipt {
 	system: string;
 	reference: string;
 	confirmedAt: string;
 	effectState?: SessionV3EffectState;
 }
 
-export interface SessionV3ExecutionBudgetCost {
+interface SessionV3ExecutionBudgetCost {
 	amount: number;
 	currency: string;
 }
 
-export interface SessionV3ExecutionBudget {
+interface SessionV3ExecutionBudget {
 	duration?: string;
 	stepExecutions?: number;
 	callAttempts?: number;
@@ -368,7 +337,7 @@ export interface SessionV3ExecutionBudget {
 	cost?: SessionV3ExecutionBudgetCost;
 }
 
-export interface SessionV3ExecutionBudgetUsage {
+interface SessionV3ExecutionBudgetUsage {
 	stepExecutions: number;
 	callAttempts: number;
 	modelTokens: number;
@@ -379,7 +348,7 @@ export interface SessionV3ExecutionBudgetUsage {
 	cost: number;
 }
 
-export interface SessionV3EffectContract {
+interface SessionV3EffectContract {
 	kind: SessionV3EffectKind;
 	idempotencyKey?: string;
 	keyedNative?: boolean;
@@ -423,7 +392,7 @@ export interface SessionV3Activity {
 	[key: string]: unknown;
 }
 
-export interface SessionV3PortPlan {
+interface SessionV3PortPlan {
 	name: string;
 	direction: SessionV3WorkflowPortDirection;
 	stream?: boolean;
@@ -438,7 +407,7 @@ export interface SessionV3PortPlan {
 	declarationPath?: string;
 }
 
-export interface SessionV3PortInput {
+interface SessionV3PortInput {
 	name: string;
 	channel: string;
 	cursor?: number;
@@ -577,7 +546,7 @@ export interface SessionV3ExecutionOutcome {
 	completedAt: string;
 }
 
-export interface SessionV3TriggerExecution {
+interface SessionV3TriggerExecution {
 	registrationID: SessionV3TriggerID;
 	occurrenceID: SessionV3TriggerOccurrenceID;
 	instanceKey?: string;
@@ -667,7 +636,7 @@ export interface SessionV3WorkflowSelectionRequest {
 	bindings?: Record<string, SessionV3ArtifactSelection>;
 }
 
-export interface SessionV3SessionClosing {
+interface SessionV3SessionClosing {
 	commandID: string;
 	baseDeleteCommandID: string;
 	requestedAt: string;
@@ -969,7 +938,7 @@ export interface SessionV3PublishConversationCommand {
 	messages: SessionConversationMessage[];
 }
 
-export interface SessionV3DirectToolTarget {
+interface SessionV3DirectToolTarget {
 	kind: 'artifact' | 'mcp';
 	artifact?: SessionV3ArtifactSelection;
 	mcpServer?: SessionV3ArtifactSelection;
@@ -1006,65 +975,3 @@ export interface SessionV3RuntimeEvent {
 	kind: SessionV3RuntimeEventKind;
 	at: string;
 }
-
-export enum SessionV3SnapshotObservationKind {
-	Snapshot = 'snapshot',
-	Error = 'error',
-	Deleted = 'deleted',
-	Unavailable = 'unavailable',
-}
-
-export interface SessionV3SnapshotObservation {
-	kind: SessionV3SnapshotObservationKind;
-	snapshot?: SessionV3UnifiedSessionSnapshot;
-	event?: SessionV3RuntimeEvent;
-	error?: unknown;
-}
-
-export enum SessionV3ExecutionObservationKind {
-	Snapshot = 'snapshot',
-	Unavailable = 'unavailable',
-	Error = 'error',
-}
-
-export interface SessionV3ExecutionObservation {
-	kind: SessionV3ExecutionObservationKind;
-	snapshot?: SessionV3Execution;
-	sessionID?: WorkflowSessionID;
-	executionID?: WorkflowExecutionID;
-	event?: SessionV3RuntimeEvent;
-	error?: unknown;
-}
-
-export type SessionV3SnapshotObserver = (observation: SessionV3SnapshotObservation) => void;
-
-export type SessionV3ExecutionObserver = (observation: SessionV3ExecutionObservation) => void;
-
-export type SessionV3BaseCommand =
-	| UpdateSessionConfigurationCommand
-	| RenameSessionCommand
-	| DeleteSessionCommand
-	| ContinueTurnCommand
-	| ExecuteCallsCommand
-	| RetryCallCommand
-	| SkipCallCommand
-	| CompleteCallAsErrorCommand
-	| PauseTurnCommand
-	| ResumeTurnCommand
-	| CancelTurnCommand
-	| EditAndResendCommand
-	| UpdateContinuationInputCommand
-	| SetAutomationHoldCommand;
-
-export type SessionV3SkillTemplateCommand = SessionUserMessageSkillTemplateCommand;
-export type SessionV3SkillTemplateResult = SessionUserMessageSkillTemplateResult;
-export type SessionV3InstructionPreviewRequest = SessionInstructionSkillPreviewRequest;
-export type SessionV3InstructionPreviewResult = SessionInstructionSkillPreviewResult;
-
-export type SessionV3AppOpenCommand = MCPAppOpenViewCommand;
-export type SessionV3AppExecuteToolCommand = MCPAppExecuteToolCommand;
-export type SessionV3AppStageContextCommand = MCPAppStageContextCommand;
-export type SessionV3AppReadResourceRequest = MCPAppReadResourceRequest;
-export type SessionV3AppReadResourceResult = MCPAppResourceReadResult;
-
-export type SessionV3BaseCommandMeta = SessionCommandMeta;
