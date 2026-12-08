@@ -5,14 +5,12 @@ import type {
 	SessionV3Activity,
 	SessionV3ArtifactSelection,
 	SessionV3CancelExecutionCommand,
-	SessionV3CanonicalValue,
 	SessionV3CommandReceipt,
 	SessionV3CreateSessionCommand,
 	SessionV3DirectToolResponse,
 	SessionV3ExecuteDirectToolCommand,
 	SessionV3ExecuteWorkItemsCommand,
 	SessionV3Execution,
-	SessionV3ExecutionID,
 	SessionV3ExecutionListItem,
 	SessionV3ExecutionOutcome,
 	SessionV3PauseExecutionCommand,
@@ -56,8 +54,8 @@ export {
  * contracts directly.
  */
 export type WorkflowSessionID = SessionID;
-export type WorkflowExecutionID = SessionV3ExecutionID;
-export type WorkflowSessionCanonicalValue = SessionV3CanonicalValue;
+export type WorkflowExecutionID = string;
+export type WorkflowSessionCanonicalValue = unknown;
 
 export type WorkflowSessionArtifactSelection = SessionV3ArtifactSelection;
 export type WorkflowSessionSelectionRequest = SessionV3WorkflowSelectionRequest;

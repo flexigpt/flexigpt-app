@@ -125,7 +125,6 @@ import type {
 	SessionV3ExecuteDirectToolCommand,
 	SessionV3ExecuteWorkItemsCommand,
 	SessionV3Execution,
-	SessionV3ExecutionID,
 	SessionV3ExecutionListItem,
 	SessionV3PauseExecutionCommand,
 	SessionV3PublishConversationCommand,
@@ -145,6 +144,7 @@ import type {
 	SessionV3WorkflowProjection,
 	SessionV3WorkflowSelectionRequest,
 	SessionV3WorkflowSession,
+	WorkflowExecutionID,
 	WorkflowSessionID,
 } from '@/spec/sessionv3';
 import type { AppTheme, DebugSettings, SettingsSchema } from '@/spec/setting';
@@ -311,7 +311,7 @@ export interface IWorkflowSessionTransportAPI {
 	readWorkflowSession: (sessionID: WorkflowSessionID) => Promise<SessionV3WorkflowSession>;
 	readWorkflowExecution: (
 		sessionID: WorkflowSessionID,
-		executionID: SessionV3ExecutionID
+		executionID: WorkflowExecutionID
 	) => Promise<SessionV3Execution>;
 	listWorkflowSessions: (request: { pageSize?: number; pageToken?: string }) => Promise<SessionV3SessionPage>;
 	searchWorkflowSessions: (request: {

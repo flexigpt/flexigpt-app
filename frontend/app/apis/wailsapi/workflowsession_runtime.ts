@@ -38,7 +38,6 @@ import type {
 	SessionV3ExecuteDirectToolCommand,
 	SessionV3ExecuteWorkItemsCommand,
 	SessionV3Execution,
-	SessionV3ExecutionID,
 	SessionV3ExecutionListItem,
 	SessionV3PauseExecutionCommand,
 	SessionV3PublishConversationCommand,
@@ -61,6 +60,7 @@ import type {
 	SessionV3WorkflowSession,
 	WorkflowSessionID,
 } from '@/spec/sessionv3';
+import type { WorkflowExecutionID } from '@/spec/workflowsession';
 import type {
 	WorkflowSessionCatalogOption,
 	WorkflowSessionEntryDescription,
@@ -686,7 +686,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 
 	async readWorkflowExecution(
 		sessionID: WorkflowSessionID,
-		executionID: SessionV3ExecutionID
+		executionID: WorkflowExecutionID
 	): Promise<SessionV3Execution> {
 		return sessionV3ExecutionFromWails(
 			await ReadWorkflowExecution(

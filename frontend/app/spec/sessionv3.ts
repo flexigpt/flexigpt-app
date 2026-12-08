@@ -41,9 +41,10 @@ import type {
 } from '@/spec/session_mcp';
 import type { SessionStoreConversationProjection } from '@/spec/sessionstore';
 
-export type SessionV3CanonicalValue = unknown;
+export type WorkflowSessionCanonicalValue = unknown;
 export type WorkflowSessionID = SessionID;
-export type SessionV3ExecutionID = string;
+export type WorkflowExecutionID = string;
+
 export type SessionV3WorkItemID = string;
 export type SessionV3ProgramFrameID = string;
 export type SessionV3AttemptID = string;
@@ -336,7 +337,7 @@ export interface SessionV3SanitizedError {
 	retryable?: boolean;
 	stepPath?: string;
 	effectState?: SessionV3EffectState;
-	details?: SessionV3CanonicalValue;
+	details?: WorkflowSessionCanonicalValue;
 	causes?: SessionV3SanitizedError[];
 }
 
@@ -391,7 +392,7 @@ export interface SessionV3Activity {
 	kind: SessionV3ActivityKind;
 	visibility: SessionV3ActivityVisibility;
 	createdAt: string;
-	executionID?: SessionV3ExecutionID;
+	executionID?: WorkflowExecutionID;
 	frameID?: SessionV3ProgramFrameID;
 	workItemID?: SessionV3WorkItemID;
 	attemptID?: SessionV3AttemptID;
@@ -401,7 +402,7 @@ export interface SessionV3Activity {
 		summary?: string;
 		actionKind?: SessionV3ActionKind;
 		outcome?: string;
-		output?: SessionV3CanonicalValue;
+		output?: WorkflowSessionCanonicalValue;
 		error?: SessionV3SanitizedError;
 		receipt?: SessionV3ExternalReceipt;
 	};
@@ -409,7 +410,7 @@ export interface SessionV3Activity {
 		phase: SessionV3WorkflowActivityPhase;
 		summary?: string;
 		path?: string;
-		output?: SessionV3CanonicalValue;
+		output?: WorkflowSessionCanonicalValue;
 		error?: SessionV3SanitizedError;
 	};
 	wait?: {
@@ -426,8 +427,8 @@ export interface SessionV3PortPlan {
 	name: string;
 	direction: SessionV3WorkflowPortDirection;
 	stream?: boolean;
-	schema: SessionV3CanonicalValue;
-	channelSchema: SessionV3CanonicalValue;
+	schema: WorkflowSessionCanonicalValue;
+	channelSchema: WorkflowSessionCanonicalValue;
 	channel: string;
 	access: SessionV3WorkflowPortAccess;
 	maxMessages?: number;
@@ -441,21 +442,21 @@ export interface SessionV3PortInput {
 	name: string;
 	channel: string;
 	cursor?: number;
-	values?: SessionV3CanonicalValue[];
+	values?: WorkflowSessionCanonicalValue[];
 	streamed?: boolean;
 	captured?: boolean;
 }
 
 export interface SessionV3WaitRequest {
 	kind: SessionV3WaitKind;
-	summary?: SessionV3CanonicalValue;
-	inputSchema?: SessionV3CanonicalValue;
+	summary?: WorkflowSessionCanonicalValue;
+	inputSchema?: WorkflowSessionCanonicalValue;
 	allowedResolutions: SessionV3WaitResolution[];
 	deadline?: string;
 	runtimeBound: boolean;
-	correlation?: SessionV3CanonicalValue;
-	correlationSchema?: SessionV3CanonicalValue;
-	dataSchema?: SessionV3CanonicalValue;
+	correlation?: WorkflowSessionCanonicalValue;
+	correlationSchema?: WorkflowSessionCanonicalValue;
+	dataSchema?: WorkflowSessionCanonicalValue;
 	eventSource?: string;
 	subscription?: string;
 	subscriptionFrameID?: SessionV3ProgramFrameID;
@@ -463,7 +464,7 @@ export interface SessionV3WaitRequest {
 	channel?: string;
 	cursor?: number;
 	consume?: boolean;
-	request?: SessionV3CanonicalValue;
+	request?: WorkflowSessionCanonicalValue;
 	[key: string]: unknown;
 }
 
@@ -473,7 +474,7 @@ export interface SessionV3Wait {
 	status: SessionV3WaitStatus;
 	request: SessionV3WaitRequest;
 	resolution?: SessionV3WaitResolution;
-	response?: SessionV3CanonicalValue;
+	response?: WorkflowSessionCanonicalValue;
 	createdAt: string;
 	updatedAt: string;
 	error?: SessionV3SanitizedError;
@@ -491,7 +492,7 @@ export interface SessionV3Attempt {
 	deadline?: string;
 	finishedAt?: string;
 	receipt?: SessionV3ExternalReceipt;
-	output?: SessionV3CanonicalValue;
+	output?: WorkflowSessionCanonicalValue;
 	error?: SessionV3SanitizedError;
 	[key: string]: unknown;
 }
@@ -540,12 +541,12 @@ export interface SessionV3ProgramFrame {
 		interpreterVersion: number;
 		artifact?: SessionV3ArtifactPin;
 		definitionDigest?: string;
-		payload?: SessionV3CanonicalValue;
+		payload?: WorkflowSessionCanonicalValue;
 	};
 	state: {
 		type: string;
 		version: number;
-		data?: SessionV3CanonicalValue;
+		data?: WorkflowSessionCanonicalValue;
 	};
 	status: SessionV3ProgramFrameState;
 	path?: string;
@@ -557,12 +558,12 @@ export interface SessionV3ProgramFrame {
 	budget?: SessionV3ExecutionBudget;
 	usage: SessionV3ExecutionBudgetUsage;
 	childFrameIDs?: SessionV3ProgramFrameID[];
-	childExecutionIDs?: SessionV3ExecutionID[];
+	childExecutionIDs?: WorkflowExecutionID[];
 	workItemIDs?: SessionV3WorkItemID[];
 	ports?: SessionV3PortPlan[];
 	portInputs?: SessionV3PortInput[];
 	portDelivery?: SessionV3FramePortDeliveryMode;
-	output?: SessionV3CanonicalValue;
+	output?: WorkflowSessionCanonicalValue;
 	receipt?: SessionV3ExternalReceipt;
 	error?: SessionV3SanitizedError;
 	[key: string]: unknown;
@@ -584,20 +585,20 @@ export interface SessionV3TriggerExecution {
 }
 
 export interface SessionV3Execution {
-	id: SessionV3ExecutionID;
+	id: WorkflowExecutionID;
 	sessionID: WorkflowSessionID;
 	revision: SessionV3Revision;
 	state: SessionV3ExecutionState;
 	createdAt: string;
 	updatedAt: string;
-	parentExecutionID?: SessionV3ExecutionID;
-	rootExecutionID?: SessionV3ExecutionID;
+	parentExecutionID?: WorkflowExecutionID;
+	rootExecutionID?: WorkflowExecutionID;
 	parentFrameID?: SessionV3ProgramFrameID;
 	lifetime?: SessionV3ExecutionChildLifetime;
 	owner?: string;
 	cancelWithParent?: boolean;
 	childBudget: SessionV3ExecutionBudget;
-	childExecutionIDs?: SessionV3ExecutionID[];
+	childExecutionIDs?: WorkflowExecutionID[];
 	deadline?: string;
 	budget: SessionV3ExecutionBudget;
 	usage: SessionV3ExecutionBudgetUsage;
@@ -624,12 +625,12 @@ export interface SessionV3TriggerOccurrence {
 	sourceID: string;
 	occurredAt: string;
 	acceptedAt: string;
-	data?: SessionV3CanonicalValue;
-	correlation?: SessionV3CanonicalValue;
-	input: SessionV3CanonicalValue;
+	data?: WorkflowSessionCanonicalValue;
+	correlation?: WorkflowSessionCanonicalValue;
+	input: WorkflowSessionCanonicalValue;
 	instanceKey?: string;
 	state: SessionV3TriggerOccurrenceState;
-	executionID?: SessionV3ExecutionID;
+	executionID?: WorkflowExecutionID;
 	queuePosition?: number;
 	error?: SessionV3SanitizedError;
 }
@@ -678,7 +679,7 @@ export interface SessionV3WorkflowState {
 	revision: SessionV3Revision;
 	workflowSelection?: SessionV3WorkflowSelection;
 	closing?: SessionV3SessionClosing;
-	foregroundExecutionID?: SessionV3ExecutionID;
+	foregroundExecutionID?: WorkflowExecutionID;
 	foregroundSubmissionID?: string;
 	activities?: SessionV3Activity[];
 	executions?: SessionV3Execution[];
@@ -695,7 +696,7 @@ export interface SessionV3WorkflowSession {
 	workflowUpdatedAt: string;
 	workflowSelection?: SessionV3WorkflowSelection;
 	closing?: SessionV3SessionClosing;
-	foregroundExecutionID?: SessionV3ExecutionID;
+	foregroundExecutionID?: WorkflowExecutionID;
 	foregroundSubmissionID?: string;
 	timeline?: SessionV3Activity[];
 	executions?: SessionV3Execution[];
@@ -715,12 +716,12 @@ export interface SessionV3WorkflowProjection {
 }
 
 export interface SessionV3WorkflowStepOutcomeProjection {
-	executionID: SessionV3ExecutionID;
+	executionID: WorkflowExecutionID;
 	frameID: SessionV3ProgramFrameID;
 	outcomes: Array<{
 		id: string;
 		status: SessionV3WorkflowStepOutcomeStatus;
-		output?: SessionV3CanonicalValue;
+		output?: WorkflowSessionCanonicalValue;
 		target?: string;
 		receipt?: SessionV3ExternalReceipt;
 		error?: SessionV3SanitizedError;
@@ -735,13 +736,13 @@ export interface SessionV3UnifiedSessionSnapshot {
 	selection?: SessionV3WorkflowSelection;
 	closing?: SessionV3SessionClosing;
 	ready: boolean;
-	foregroundExecutionID?: SessionV3ExecutionID;
+	foregroundExecutionID?: WorkflowExecutionID;
 	baseEventSequence: number;
 	workflowEventSequence: number;
 }
 
 export interface SessionV3TurnWorkflowProvenance {
-	executionID: SessionV3ExecutionID;
+	executionID: WorkflowExecutionID;
 	workItemID: SessionV3WorkItemID;
 	frameID: SessionV3ProgramFrameID;
 	attemptIDs?: SessionV3AttemptID[];
@@ -764,7 +765,7 @@ export interface SessionV3SessionListItem {
 	updatedAt: string;
 	workflowUpdatedAt: string;
 	executionCount: number;
-	activeExecutionIDs?: SessionV3ExecutionID[];
+	activeExecutionIDs?: WorkflowExecutionID[];
 	turnCount?: number;
 	activeTurnIDs?: TurnID[];
 }
@@ -775,7 +776,7 @@ export interface SessionV3SessionPage {
 }
 
 export interface SessionV3ExecutionListItem {
-	id: SessionV3ExecutionID;
+	id: WorkflowExecutionID;
 	revision: SessionV3Revision;
 	state: SessionV3ExecutionState;
 	createdAt: string;
@@ -798,7 +799,7 @@ export interface SessionV3CommandReceipt {
 	workflowRevision?: SessionV3Revision;
 	sessionRevision?: SessionV3Revision;
 	turnRevision?: SessionV3Revision;
-	executionID?: SessionV3ExecutionID;
+	executionID?: WorkflowExecutionID;
 	turnID?: TurnID;
 	workflowEventSequence?: SessionV3Revision;
 	executionRevision?: SessionV3Revision;
@@ -817,7 +818,7 @@ export interface SessionV3CommandReceipt {
 		message: string;
 		owner?: 'base' | 'workflow' | 'turn' | 'execution' | 'binding' | 'conversation';
 		retryable?: boolean;
-		details?: SessionV3CanonicalValue;
+		details?: WorkflowSessionCanonicalValue;
 	};
 	preparationFailure?: {
 		code: string;
@@ -848,7 +849,7 @@ export interface SessionV3CreateSessionCommand {
 
 export interface SessionV3SubmitInput {
 	message?: SessionUserInput;
-	data?: SessionV3CanonicalValue;
+	data?: WorkflowSessionCanonicalValue;
 }
 
 export interface SessionV3SubmitLimits {
@@ -862,7 +863,7 @@ export interface SessionV3SubmitLimits {
 export interface SessionV3SubmitCommand {
 	meta: SessionV3SessionCommandMeta;
 	sessionID: WorkflowSessionID;
-	executionID?: SessionV3ExecutionID;
+	executionID?: WorkflowExecutionID;
 	input: SessionV3SubmitInput;
 	configuration?: SessionConfiguration;
 	workflowSelection?: SessionV3WorkflowSelectionRequest;
@@ -885,62 +886,62 @@ export interface SessionV3AcceptTriggerEventCommand {
 	source: string;
 	eventID: string;
 	name: string;
-	data: SessionV3CanonicalValue;
-	correlation?: SessionV3CanonicalValue;
+	data: WorkflowSessionCanonicalValue;
+	correlation?: WorkflowSessionCanonicalValue;
 	occurredAt: string;
 }
 
 export interface SessionV3SignalExecutionCommand {
 	meta: SessionV3WorkflowCommandMeta;
 	sessionID: WorkflowSessionID;
-	executionID: SessionV3ExecutionID;
+	executionID: WorkflowExecutionID;
 	signalID?: string;
 	source?: string;
 	name: string;
-	correlation?: SessionV3CanonicalValue;
-	data: SessionV3CanonicalValue;
+	correlation?: WorkflowSessionCanonicalValue;
+	data: WorkflowSessionCanonicalValue;
 }
 
 export interface SessionV3ExecuteWorkItemsCommand {
 	meta: SessionV3WorkflowCommandMeta;
 	sessionID: WorkflowSessionID;
-	executionID: SessionV3ExecutionID;
+	executionID: WorkflowExecutionID;
 	workItemIDs: SessionV3WorkItemID[];
 }
 
 export interface SessionV3RetryWorkItemCommand {
 	meta: SessionV3WorkflowCommandMeta;
 	sessionID: WorkflowSessionID;
-	executionID: SessionV3ExecutionID;
+	executionID: WorkflowExecutionID;
 	workItemID: SessionV3WorkItemID;
 }
 
 export interface SessionV3PauseExecutionCommand {
 	meta: SessionV3WorkflowCommandMeta;
 	sessionID: WorkflowSessionID;
-	executionID: SessionV3ExecutionID;
+	executionID: WorkflowExecutionID;
 }
 
 export interface SessionV3ResumeExecutionCommand {
 	meta: SessionV3WorkflowCommandMeta;
 	sessionID: WorkflowSessionID;
-	executionID: SessionV3ExecutionID;
+	executionID: WorkflowExecutionID;
 }
 
 export interface SessionV3CancelExecutionCommand {
 	meta: SessionV3WorkflowCommandMeta;
 	sessionID: WorkflowSessionID;
-	executionID: SessionV3ExecutionID;
+	executionID: WorkflowExecutionID;
 	reason?: string;
 }
 
 export interface SessionV3ResolveWorkflowWaitCommand {
 	meta: SessionV3WorkflowCommandMeta;
 	sessionID: WorkflowSessionID;
-	executionID: SessionV3ExecutionID;
+	executionID: WorkflowExecutionID;
 	waitID: SessionV3WaitID;
 	resolution: SessionV3WaitResolution;
-	response?: SessionV3CanonicalValue;
+	response?: WorkflowSessionCanonicalValue;
 	actor?: {
 		id: string;
 		roles?: string[];
@@ -950,7 +951,7 @@ export interface SessionV3ResolveWorkflowWaitCommand {
 export interface SessionV3PublishConversationCommand {
 	meta: SessionV3WorkflowCommandMeta;
 	sessionID: WorkflowSessionID;
-	executionID?: SessionV3ExecutionID;
+	executionID?: WorkflowExecutionID;
 	boundary: {
 		revision: number;
 		epoch: number;
@@ -979,13 +980,13 @@ export interface SessionV3ExecuteDirectToolCommand {
 	invocationID?: string;
 	origin?: 'model' | 'user' | 'app' | 'automation';
 	target: SessionV3DirectToolTarget;
-	arguments?: SessionV3CanonicalValue;
+	arguments?: WorkflowSessionCanonicalValue;
 }
 
 export interface SessionV3ResolveDirectToolWaitCommand {
 	invocationID: string;
 	resolution: SessionWaitResolution;
-	input?: SessionV3CanonicalValue;
+	input?: WorkflowSessionCanonicalValue;
 }
 
 export interface SessionV3DirectToolResponse {
@@ -997,7 +998,7 @@ export interface SessionV3DirectToolResponse {
 
 export interface SessionV3RuntimeEvent {
 	sessionID: WorkflowSessionID;
-	executionID?: SessionV3ExecutionID;
+	executionID?: WorkflowExecutionID;
 	sequence: number;
 	owner: SessionV3RuntimeEventOwner;
 	baseSequence?: number;
@@ -1030,7 +1031,7 @@ export interface SessionV3ExecutionObservation {
 	kind: SessionV3ExecutionObservationKind;
 	snapshot?: SessionV3Execution;
 	sessionID?: WorkflowSessionID;
-	executionID?: SessionV3ExecutionID;
+	executionID?: WorkflowExecutionID;
 	event?: SessionV3RuntimeEvent;
 	error?: unknown;
 }
