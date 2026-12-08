@@ -8,6 +8,8 @@ import { initConversation } from '@/chats/conversation/hydration_helper';
 
 export const MAX_TABS = 16;
 
+type WorkflowSessionViewLifecycle = 'draft' | 'ready' | 'closing' | 'deleted' | 'unavailable';
+
 interface PendingTabTitle {
 	title: string;
 	previousTitle: string;
@@ -25,6 +27,7 @@ export interface ChatTabState {
 	sessionSnapshot?: SessionSnapshot;
 	workflowSessionSnapshot?: WorkflowSessionSnapshot;
 	runtimeError?: string;
+	sessionLifecycle: WorkflowSessionViewLifecycle;
 
 	isLoaded: boolean;
 	isBusy: boolean;
@@ -60,6 +63,7 @@ export function createEmptyTab(tabId: string = ensureMakeID()): ChatTabState {
 		tabId,
 		conversation: initConversation(),
 		isLoaded: true,
+		sessionLifecycle: 'draft',
 		isBusy: false,
 		isHydrating: false,
 		composerConfigurationRestored: true,

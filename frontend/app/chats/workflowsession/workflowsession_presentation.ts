@@ -1,3 +1,11 @@
+import type { WorkflowSessionSelection } from '@/spec/workflowsession';
+
+/**
+ * Central user-facing Session terminology.
+ *
+ * Application lifecycle code continues to use Session, Execution, and Turn.
+ * This module controls only product wording.
+ */
 export const workflowSessionLabels = {
 	singular: 'Conversation',
 	plural: 'Conversations',
@@ -8,6 +16,25 @@ export const workflowSessionLabels = {
 	rename: 'Rename conversation',
 	empty: 'Start a conversation to see it here',
 } as const;
+
+export function workflowSessionDisplayName(selection?: WorkflowSessionSelection): string {
+	const displayName = selection?.displayName?.trim();
+
+	if (displayName) {
+		return displayName;
+	}
+
+	// Do not expose an Artifact identifier when historical catalog enrichment
+	// is unavailable. Omitted selection has the documented Base Workflow
+	// meaning; an explicit unavailable selection remains a generic Workflow.
+	return selection ? 'Workflow' : 'Base Workflow';
+}
+
+export function workflowSessionDescription(selection?: WorkflowSessionSelection): string | undefined {
+	const description = selection?.description?.trim();
+
+	return description || undefined;
+}
 
 export function humanizeWorkflowState(value: string | undefined): string {
 	if (!value?.trim()) {
@@ -21,8 +48,8 @@ export function humanizeWorkflowState(value: string | undefined): string {
 }
 
 /**
- * Preserve canonical JSON semantics. In particular, false, zero, null, empty
- * strings, and empty collections are valid workflow results.
+ * Preserve canonical JSON semantics. In particular, false, zero, null,
+ * empty strings, and empty collections are valid Workflow results.
  */
 export function formatWorkflowCanonicalValue(value: unknown): string {
 	if (value === undefined) {

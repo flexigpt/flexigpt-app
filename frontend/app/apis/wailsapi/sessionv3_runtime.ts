@@ -69,7 +69,7 @@ import {
 	SessionV3WaitResolution,
 } from '@/spec/sessionv3';
 
-import type { ISessionV3API } from '@/apis/interface';
+import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
 import {
 	sessionV3BaseCommandReceiptFromWails,
 	sessionV3ConversationProjectionFromWails,
@@ -389,13 +389,13 @@ function runtimeEventToWails(event: SessionV3RuntimeEvent): WailsRuntimeEvent {
 }
 
 /**
- * Wails adapter for the generated WorkflowSessionWrapper and SessionStoreWrapper.
+ * Private Wails adapter for WorkflowSessionWrapper and SessionStoreWrapper.
  *
- * The generated bridge contains no SessionV3Wrapper module. The WorkflowSession
- * and Store wrappers are the generated backend transport for the Session V3
- * frontend façade.
+ * Generated Go DTOs still use the historical SessionV3 type names. They are
+ * contained at this transport boundary and are never exposed to application
+ * components.
  */
-export class WailsSessionV3API implements ISessionV3API {
+export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 	subscribeRuntimeEvents(listener: RuntimeEventListener): () => void {
 		runtimeEventListeners.add(listener);
 		attachRuntimeEventBridge();

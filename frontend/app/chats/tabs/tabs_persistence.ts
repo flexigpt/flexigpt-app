@@ -108,6 +108,7 @@ export function buildInitialChatsModel(): InitialChatsModel {
 			sessionID: tab.sessionID,
 			isLoaded: !tab.sessionID,
 			isBusy: false,
+			sessionLifecycle: tab.sessionID ? 'ready' : 'draft',
 			isHydrating: false,
 			composerConfigurationRestored: !tab.sessionID,
 			isPersisted: Boolean(tab.sessionID),

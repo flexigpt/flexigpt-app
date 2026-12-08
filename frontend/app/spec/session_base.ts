@@ -180,48 +180,6 @@ export enum SessionTurnOutcomeKind {
 	Cancelled = 'cancelled',
 }
 
-export enum SessionRuntimeEventKind {
-	SessionCreated = 'sessionCreated',
-	SessionRenamed = 'sessionRenamed',
-	SessionDeleted = 'sessionDeleted',
-	SessionConfigurationChanged = 'sessionConfigurationChanged',
-
-	TurnAccepted = 'turnAccepted',
-	TurnStateChanged = 'turnStateChanged',
-	TurnCompleted = 'turnCompleted',
-	TurnFailed = 'turnFailed',
-	TurnCancelled = 'turnCancelled',
-
-	ModelOperationQueued = 'modelOperationQueued',
-	ModelOperationStarted = 'modelOperationStarted',
-	ModelOutputAppended = 'modelOutputAppended',
-	ModelOperationFinished = 'modelOperationFinished',
-
-	ToolCallProposed = 'toolCallProposed',
-	ToolEvaluationStarted = 'toolEvaluationStarted',
-	ToolCallsExecutionRequested = 'toolCallsExecutionRequested',
-	ToolCallRetried = 'toolCallRetried',
-	ToolAttemptStarted = 'toolAttemptStarted',
-	ToolResultRecorded = 'toolResultRecorded',
-	ToolCallFailed = 'toolCallFailed',
-
-	WaitRequested = 'waitRequested',
-	WaitResolutionRequested = 'waitResolutionRequested',
-	WaitResolved = 'waitResolved',
-	WaitExpired = 'waitExpired',
-
-	ContinuationUpdated = 'continuationUpdated',
-	ContinuationConsumed = 'continuationConsumed',
-	AutomationChanged = 'automationChanged',
-	SkillSessionChanged = 'skillSessionChanged',
-
-	RecoveryApplied = 'recoveryApplied',
-	ModelOperationPrepared = 'modelOperationPrepared',
-	AppInstanceCreated = 'appInstanceCreated',
-	AppViewOpened = 'appViewOpened',
-	AppContextStaged = 'appContextStaged',
-}
-
 export interface SessionArtifactSelection extends ArtifactRef {
 	expectedRevision?: SessionRevision;
 	expectedDigest?: string;
@@ -388,19 +346,4 @@ export interface SessionWait {
 	updatedAt: string;
 	expiresAt?: string;
 	error?: string;
-}
-
-export interface SessionRuntimeEvent {
-	sessionID: SessionID;
-	turnID?: TurnID;
-	sequence: number;
-	turnSequence?: number;
-	commandID?: CommandID;
-	operationID?: OperationID;
-	toolCallID?: ToolCallID;
-	toolAttemptID?: ToolAttemptID;
-	waitID?: WaitID;
-	kind: SessionRuntimeEventKind;
-	at: string;
-	data?: SessionOpaqueJSON;
 }

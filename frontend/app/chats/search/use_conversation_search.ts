@@ -14,7 +14,10 @@ import {
 	sortConversationSearchResults,
 	uniqBy,
 } from '@/chats/search/conversation_search_utils';
-import { requireAcceptedSessionCommand, sessionCommandMeta } from '@/chats/session/session_commands';
+import {
+	requireAcceptedWorkflowSessionCommand,
+	workflowSessionBaseCommandMeta,
+} from '@/chats/workflowsession/workflowsession_commands';
 
 interface SearchState {
 	query: string;
@@ -63,6 +66,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 	const recentSessionsRef = useRef<SessionStoreSessionListItem[]>([]);
 	const searchRequestSeqRef = useRef(0);
 	const searchStateRef = useRef(searchState);
+	const deleteCommandMetaBySessionIDRef = useRef(new Map<string, ReturnType<typeof workflowSessionBaseCommandMeta>>());
 
 	const invalidatePendingSearches = useCallback(() => {
 		searchRequestSeqRef.current += 1;
@@ -358,6 +362,9 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 	const askDeleteSession = useCallback((session: SessionStoreSessionListItem) => {
 		setDeleteTarget(session);
 		setDeleteError(undefined);
+		if (!deleteCommandMetaBySessionIDRef.current.has(session.id)) {
+			deleteCommandMetaBySessionIDRef.current.set(session.id, workflowSessionBaseCommandMeta());
+		}
 	}, []);
 
 	const cancelDeleteConversation = useCallback(() => {
@@ -375,10 +382,12 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 		let deleted = false;
 
 		try {
-			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(deleteTarget.id);
-			requireAcceptedSessionCommand(
+			const meta = deleteCommandMetaBySessionIDRef.current.get(deleteTarget.id) ?? workflowSessionBaseCommandMeta();
+			deleteCommandMetaBySessionIDRef.current.set(deleteTarget.id, meta);
+
+			requireAcceptedWorkflowSessionCommand(
 				await workflowSessionManagementAPI.deleteSession({
-					meta: sessionCommandMeta(snapshot.base.session.revision),
+					meta,
 					sessionID: deleteTarget.id,
 				}),
 				'Delete conversation'
@@ -408,6 +417,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 				void loadRecentConversations();
 			}
 			deleted = true;
+			deleteCommandMetaBySessionIDRef.current.delete(deleteTarget.id);
 		} catch (error) {
 			console.error(error);
 			setDeleteError(

@@ -32,7 +32,6 @@ import type {
 	SessionOperationResolutionSummary,
 	SessionOperationState,
 	SessionRevision,
-	SessionRuntimeEvent,
 	SessionToolAttemptState,
 	SessionToolBindingKind,
 	SessionToolCallSource,
@@ -593,61 +592,11 @@ export interface SessionListItem {
 	updatedAt: string;
 	turnCount: number;
 	activeTurns?: TurnID[];
-}
-
-export interface SessionTurnListItem {
-	id: TurnID;
-	sessionID: SessionID;
-	revision: SessionRevision;
-	state: SessionTurnState;
-	createdAt: string;
-	updatedAt: string;
-	pendingWaitCount: number;
-	outcome?: SessionTurnOutcome;
-}
-
-/**
- * Flat snapshot-observer result. Event payloads are notification metadata;
- * consumers render only the authoritative snapshot.
- */
-export enum SessionSnapshotObservationKind {
-	Snapshot = 'snapshot',
-	Deleted = 'deleted',
-	Error = 'error',
-}
-
-export interface SessionSnapshotObservation {
-	kind: SessionSnapshotObservationKind;
-	snapshot?: SessionSnapshot;
-	event?: SessionRuntimeEvent;
-	error?: unknown;
-}
-
-export enum SessionTurnObservationKind {
-	Snapshot = 'snapshot',
-	Unavailable = 'unavailable',
-	Deleted = 'deleted',
-	Error = 'error',
-}
-
-export interface SessionTurnObservation {
-	kind: SessionTurnObservationKind;
-	snapshot?: SessionTurnSnapshot;
-	sessionID?: SessionID;
-	turnID?: TurnID;
-	event?: SessionRuntimeEvent;
-	error?: unknown;
-}
-
-export type SessionSnapshotObserver = (observation: SessionSnapshotObservation) => void;
-
-export type SessionTurnObserver = (observation: SessionTurnObservation) => void;
-
-export interface CreateSessionCommand {
-	meta: SessionCommandMeta;
-	sessionID?: SessionID;
-	title?: string;
-	defaults: SessionConfiguration;
+	workflowRevision?: SessionRevision;
+	workflowDisplayName?: string;
+	executionCount?: number;
+	activeExecutionIDs?: string[];
+	pendingActionCount?: number;
 }
 
 export interface UpdateSessionConfigurationCommand {
@@ -665,15 +614,6 @@ export interface RenameSessionCommand {
 export interface DeleteSessionCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
-}
-
-export interface StartTurnCommand {
-	meta: SessionCommandMeta;
-	sessionID: SessionID;
-	turnID?: TurnID;
-	input: SessionUserInput;
-	defaults?: SessionConfiguration;
-	limits?: SessionTurnLimits;
 }
 
 export interface UpdateContinuationInputCommand {

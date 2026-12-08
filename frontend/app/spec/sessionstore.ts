@@ -1,4 +1,4 @@
-import type { SessionConversationMessage, SessionListItem, SessionTurnListItem } from '@/spec/session';
+import type { SessionConversationMessage, SessionListItem } from '@/spec/session';
 import type { SessionID, TurnID } from '@/spec/session_base';
 
 export interface SessionStoreConversationProjection {
@@ -33,11 +33,3 @@ export interface SessionStoreSessionPage {
 	items: SessionStoreSessionListItem[];
 	nextPageToken?: string;
 }
-
-export interface SessionStoreListTurnsRequest {
-	sessionID: SessionID;
-	activeOnly?: boolean;
-	limit?: number;
-}
-
-export type SessionStoreTurnListItem = SessionTurnListItem;

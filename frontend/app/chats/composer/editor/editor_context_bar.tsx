@@ -83,7 +83,7 @@ export function ContextBar({ context, agent, workflowSelection }: ContextBarProp
 
 	if (!context.hasRunnableModel) {
 		return (
-			<div className="bg-base-200 mx-1 flex items-center justify-between gap-2 p-1 xl:mx-4">
+			<div className="bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 sm:grid-cols-2 xl:mx-4">
 				<WorkflowSelector selection={workflowSelection} disabled={false} />
 				<ModelSetupAction
 					unavailableReason={context.modelCatalogUnavailableReason}
@@ -94,7 +94,7 @@ export function ContextBar({ context, agent, workflowSelection }: ContextBarProp
 	}
 
 	return (
-		<div className="bg-base-200 mx-1 flex items-center justify-between gap-2 p-1 xl:mx-4">
+		<div className="bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 sm:grid-cols-2 xl:mx-4 xl:grid-cols-7">
 			<WorkflowSelector selection={workflowSelection} />
 
 			<AgentDropdown manager={agent} />

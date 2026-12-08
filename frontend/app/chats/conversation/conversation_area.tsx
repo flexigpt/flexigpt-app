@@ -24,7 +24,7 @@ import { ToolOutputKind } from '@/spec/tool';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
-import { sessionManagementAPI, workflowSessionManagementAPI } from '@/apis/baseapi';
+import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
 import { ButtonScrollToBottom, ButtonScrollToTop } from '@/components/button_scroll_top_bottom';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
@@ -43,11 +43,7 @@ import { useScrollRestore } from '@/chats/conversation/use_scroll_restore';
 import { useSendMessage } from '@/chats/conversation/use_send_message';
 import { MCP_APP_MODEL_CONTEXT_UPDATE_EVENT, MCP_APP_UI_MESSAGE_EVENT } from '@/chats/mcpapps/mcp_app_events';
 import { ChatMessage } from '@/chats/messages/message';
-import {
-	requireAcceptedSessionCommand,
-	selectedSessionTurn,
-	sessionCommandMeta,
-} from '@/chats/session/session_commands';
+import { selectedSessionTurn } from '@/chats/session/session_commands';
 import { getSessionTurnComposerState } from '@/chats/session/session_composer_state';
 import { projectSessionTurnToolActivity } from '@/chats/session/session_projection';
 import { SessionWaitModal } from '@/chats/session/session_wait_modal';
@@ -57,7 +53,12 @@ import {
 	requireAcceptedWorkflowSessionCommand,
 	workflowExecutionCommandMeta,
 	workflowExecutionIsActive,
+	workflowSessionBaseCommandMeta,
 } from '@/chats/workflowsession/workflowsession_commands';
+import {
+	workflowSessionClosingMessage,
+	workflowSessionIsClosing,
+} from '@/chats/workflowsession/workflowsession_lifecycle';
 
 const EMPTY_MESSAGES: ConversationMessage[] = [];
 const EMPTY_DIFF_CANDIDATE_PATHS = new Map<string, string[]>();
@@ -909,6 +910,11 @@ function ConversationAreaInner(
 				execution => execution.id === activeWorkflowSnapshot.foregroundExecutionID
 			)
 		: undefined;
+	const activeAdmissionClosed =
+		activeTab?.sessionLifecycle === 'closing' ||
+		activeTab?.sessionLifecycle === 'deleted' ||
+		activeTab?.sessionLifecycle === 'unavailable' ||
+		workflowSessionIsClosing(activeWorkflowSnapshot);
 	const activeStreamingIDs = useMemo(
 		() => activeStreamingMessageIDs(activeTab?.sessionSnapshot),
 		[activeTab?.sessionSnapshot]
@@ -1031,6 +1037,7 @@ function ConversationAreaInner(
 
 	const composerVisible =
 		activeTab !== undefined &&
+		!activeAdmissionClosed &&
 		!activeTabIsGenerating &&
 		(composerVisibilityOverride === true ||
 			(composerVisibilityOverride === undefined && defaultComposerVisible) ||
@@ -1401,9 +1408,9 @@ function ConversationAreaInner(
 	const executeSessionToolCall = useCallback(
 		(call: UIToolCall, continueTurn = false) =>
 			turnCommandForToolCall(call, async (sessionID, sessionRevision, turnID, turnRevision, callID) => {
-				requireAcceptedSessionCommand(
-					await sessionManagementAPI.executeCalls({
-						meta: sessionCommandMeta(sessionRevision, turnRevision),
+				requireAcceptedWorkflowSessionCommand(
+					await workflowSessionManagementAPI.executeCalls({
+						meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
 						sessionID,
 						turnID,
 						callIDs: [callID],
@@ -1418,9 +1425,9 @@ function ConversationAreaInner(
 	const retrySessionToolCall = useCallback(
 		(call: UIToolCall) =>
 			turnCommandForToolCall(call, async (sessionID, sessionRevision, turnID, turnRevision, callID) => {
-				requireAcceptedSessionCommand(
+				requireAcceptedWorkflowSessionCommand(
 					await workflowSessionManagementAPI.retryCall({
-						meta: sessionCommandMeta(sessionRevision, turnRevision),
+						meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
 						sessionID,
 						turnID,
 						callID,
@@ -1435,9 +1442,9 @@ function ConversationAreaInner(
 		(call: UIToolCall) =>
 			turnCommandForToolCall(call, async (sessionID, sessionRevision, turnID, turnRevision, callID) => {
 				if (call.status === UIToolCallStatus.Failed) {
-					requireAcceptedSessionCommand(
+					requireAcceptedWorkflowSessionCommand(
 						await workflowSessionManagementAPI.completeCallAsError({
-							meta: sessionCommandMeta(sessionRevision, turnRevision),
+							meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
 							sessionID,
 							turnID,
 							callID,
@@ -1448,9 +1455,9 @@ function ConversationAreaInner(
 					return;
 				}
 
-				requireAcceptedSessionCommand(
+				requireAcceptedWorkflowSessionCommand(
 					await workflowSessionManagementAPI.skipCall({
-						meta: sessionCommandMeta(sessionRevision, turnRevision),
+						meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
 						sessionID,
 						turnID,
 						callID,
@@ -1473,9 +1480,9 @@ function ConversationAreaInner(
 					throw new Error('There are no pending Tool calls ready to run.');
 				}
 
-				requireAcceptedSessionCommand(
+				requireAcceptedWorkflowSessionCommand(
 					await workflowSessionManagementAPI.executeCalls({
-						meta: sessionCommandMeta(sessionRevision, turnRevision),
+						meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
 						sessionID,
 						turnID,
 						callIDs: pendingExecutableToolCallIDs,
@@ -1494,9 +1501,9 @@ function ConversationAreaInner(
 		}
 
 		return turnCommand(async (sessionID, sessionRevision, turnID, turnRevision) => {
-			requireAcceptedSessionCommand(
+			requireAcceptedWorkflowSessionCommand(
 				await workflowSessionManagementAPI.updateContinuationInput({
-					meta: sessionCommandMeta(sessionRevision, turnRevision),
+					meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
 					sessionID,
 					turnID,
 					expectedInputRevision: continuation.revision,
@@ -1515,9 +1522,9 @@ function ConversationAreaInner(
 			turnCommand(async (sessionID, sessionRevision, turnID, turnRevision) => {
 				const enabled = !automationHoldEnabled;
 
-				requireAcceptedSessionCommand(
+				requireAcceptedWorkflowSessionCommand(
 					await workflowSessionManagementAPI.setAutomationHold({
-						meta: sessionCommandMeta(sessionRevision, turnRevision),
+						meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
 						sessionID,
 						turnID,
 						tools: true,
@@ -1577,20 +1584,25 @@ function ConversationAreaInner(
 
 		// Cancellation is intentionally best-effort. Streaming changes Session
 		// and Turn revisions continuously, so a revision captured by the UI is
-		// expected to be stale by the time the user presses Stop.
+		// expected to be stale by the time the user presses Stop. A rejected
+		// cancellation is accepted only after an authoritative read confirms
+		// that completion won the race.
 		const receipt = await workflowSessionManagementAPI.cancelTurn({
-			meta: sessionCommandMeta(),
+			meta: workflowSessionBaseCommandMeta(),
 			sessionID: tab.sessionID,
 			turnID: turn.id,
 		});
 
-		// This is harmless when a completion won the race with Stop. The next
-		// authoritative snapshot will show the terminal response.
-		if (!receipt.accepted && receipt.message?.includes('already terminal')) {
-			return;
+		if (!receipt.accepted) {
+			const refreshed = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID).catch(() => undefined);
+			const refreshedTurn = refreshed?.base.turns.find(candidate => candidate.id === turn.id);
+
+			if (refreshedTurn && !getSessionTurnComposerState(refreshedTurn).isActive) {
+				return;
+			}
 		}
 
-		requireAcceptedSessionCommand(receipt, 'Cancel Turn');
+		requireAcceptedWorkflowSessionCommand(receipt, 'Cancel response');
 	}, []);
 
 	const cancelExecutionForTab = useCallback(async (tabId: string, expectedExecutionID?: string) => {
@@ -1730,9 +1742,9 @@ function ConversationAreaInner(
 
 			try {
 				await turnCommand(async (sessionID, sessionRevision, turnID, turnRevision) => {
-					requireAcceptedSessionCommand(
+					requireAcceptedWorkflowSessionCommand(
 						await workflowSessionManagementAPI.resolveTurnWait({
-							meta: sessionCommandMeta(sessionRevision, turnRevision),
+							meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
 							sessionID,
 							turnID,
 							waitID: wait.id,
@@ -1987,6 +1999,14 @@ function ConversationAreaInner(
 				>
 					<div className="mx-auto w-11/12 pb-4">
 						<div ref={setScrollContentRef}>
+							{activeAdmissionClosed ? (
+								<output className="alert alert-warning mb-2 rounded-2xl text-sm">
+									<span className="min-w-0 wrap-break-word">
+										{workflowSessionClosingMessage(activeWorkflowSnapshot) ??
+											'This conversation is unavailable for new messages.'}
+									</span>
+								</output>
+							) : null}
 							{activeTab?.runtimeError ? (
 								<div className="alert alert-error mb-2 rounded-2xl text-sm" role="alert">
 									<span className="min-w-0 wrap-break-word">{activeTab.runtimeError}</span>
@@ -2219,6 +2239,11 @@ function ConversationAreaInner(
 								const composerState = getSessionTurnComposerState(tabTurn, (activity?.outputs.length ?? 0) > 0);
 								const allowContinuationInput = !suppressRuntimeActivity && composerState.canStageContinuationInput;
 								const continuationCanContinue = !suppressRuntimeActivity && composerState.canComposeContinuationInput;
+								const admissionClosed =
+									tab.sessionLifecycle === 'closing' ||
+									tab.sessionLifecycle === 'deleted' ||
+									tab.sessionLifecycle === 'unavailable' ||
+									workflowSessionIsClosing(tab.workflowSessionSnapshot);
 								const showRuntimeControls =
 									tab.tabId === activeTabId && !suppressRuntimeActivity && composerState.isActive;
 
@@ -2232,6 +2257,7 @@ function ConversationAreaInner(
 										isGenerating={turnHasGeneratingModelOperation(tabTurn)}
 										isHydrating={tab.isHydrating || !(tab.isLoaded ?? true)}
 										allowContinuationInput={allowContinuationInput}
+										isAdmissionClosed={admissionClosed}
 										continuationCanContinue={continuationCanContinue}
 										editingMessageId={tab.editingMessageId}
 										runtimeStateUpdatedAt={tabTurn?.updatedAt}

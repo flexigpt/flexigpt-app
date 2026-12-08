@@ -173,6 +173,7 @@ export enum SessionV3ResourceWaitReason {
 export enum SessionV3RuntimeEventKind {
 	SessionCreated = 'sessionCreated',
 	SessionChanged = 'sessionChanged',
+	SessionDeleted = 'sessionDeleted',
 	ExecutionChanged = 'executionChanged',
 	WorkChanged = 'workChanged',
 	WaitChanged = 'waitChanged',
@@ -656,6 +657,8 @@ export interface SessionV3WorkflowSelection {
 	bindings?: Record<string, SessionV3ArtifactSelection>;
 	generation: SessionV3Revision;
 	updatedAt: string;
+	displayName?: string;
+	description?: string;
 }
 
 export interface SessionV3WorkflowSelectionRequest {
@@ -809,6 +812,13 @@ export interface SessionV3CommandReceipt {
 	alreadyActiveToolCallIDs?: string[];
 	starterText?: string;
 	message?: string;
+	rejection?: {
+		code: string;
+		message: string;
+		owner?: 'base' | 'workflow' | 'turn' | 'execution' | 'binding' | 'conversation';
+		retryable?: boolean;
+		details?: SessionV3CanonicalValue;
+	};
 	preparationFailure?: {
 		code: string;
 		message: string;
@@ -989,7 +999,7 @@ export interface SessionV3RuntimeEvent {
 	sessionID: SessionV3SessionID;
 	executionID?: SessionV3ExecutionID;
 	sequence: number;
-	owner?: SessionV3RuntimeEventOwner;
+	owner: SessionV3RuntimeEventOwner;
 	baseSequence?: number;
 	workflowSequence?: number;
 	kind: SessionV3RuntimeEventKind;

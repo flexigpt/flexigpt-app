@@ -16,6 +16,11 @@ import {
 import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { HoverTip } from '@/components/hover_tip';
 
+import {
+	workflowSessionDescription,
+	workflowSessionDisplayName,
+} from '@/chats/workflowsession/workflowsession_presentation';
+
 interface WorkflowSelectorProps {
 	selection?: WorkflowSessionSelection;
 	disabled?: boolean;
@@ -34,7 +39,8 @@ export function WorkflowSelector({ selection, disabled = false }: WorkflowSelect
 	});
 	const open = useStoreState(menu, 'open');
 	const hasExplicitSelection = selection !== undefined;
-	const label = hasExplicitSelection ? 'Selected workflow' : 'Base Workflow';
+	const label = workflowSessionDisplayName(selection);
+	const description = workflowSessionDescription(selection);
 
 	return (
 		<div className="relative w-full">
@@ -87,8 +93,9 @@ export function WorkflowSelector({ selection, disabled = false }: WorkflowSelect
 					</MenuItem>
 
 					<div className="text-base-content/70 rounded-xl p-2 text-xs">
-						Workflow discovery is not exposed by this installed bridge yet. New conversations use Base Workflow, and
-						existing conversations retain their accepted workflow selection.
+						{description
+							? description
+							: 'Workflow discovery is not exposed by this installed bridge yet. New conversations use Base Workflow, and existing conversations retain their accepted workflow selection.'}
 					</div>
 				</ActionTriggerMenuBody>
 

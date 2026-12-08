@@ -44,6 +44,9 @@ export function WorkflowActivityCard({ activity }: { activity: WorkflowTimelineA
 	const origin = originPresentation(activity.origin);
 	const hasContent = activity.content !== undefined;
 	const details = hasContent ? formatWorkflowCanonicalValue(activity.content) : undefined;
+	const attribution = [activity.participantDisplayName, activity.workflowDisplayName]
+		.filter((value): value is string => Boolean(value?.trim()))
+		.join(' · ');
 
 	return (
 		<article
@@ -61,6 +64,7 @@ export function WorkflowActivityCard({ activity }: { activity: WorkflowTimelineA
 						{activity.state ? (
 							<span className="badge badge-ghost badge-xs">{humanizeWorkflowState(activity.state)}</span>
 						) : null}
+						{attribution ? <span className="text-base-content/60 min-w-0 truncate text-xs">{attribution}</span> : null}
 					</div>
 
 					<div className="mt-1 font-medium wrap-break-word">{activity.title}</div>

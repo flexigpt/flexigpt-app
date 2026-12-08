@@ -122,6 +122,19 @@ function sanitizedErrorFromWails(value: unknown, operation: string): SessionV3Sa
 	} as SessionV3SanitizedError;
 }
 
+function commandRejectionFromWails(
+	value: unknown,
+	operation: string
+): NonNullable<SessionV3CommandReceipt['rejection']> {
+	const rejection = requiredObject<Record<string, unknown>>(value, operation);
+
+	return {
+		...rejection,
+		code: requireWailsString(rejection.code, `${operation}.code`),
+		message: requireWailsString(rejection.message, `${operation}.message`),
+	} as NonNullable<SessionV3CommandReceipt['rejection']>;
+}
+
 function effectContractFromWails(value: unknown, operation: string): Record<string, unknown> {
 	const effect = requiredObject<Record<string, unknown>>(value, operation);
 
@@ -613,6 +626,16 @@ export function sessionV3SessionCommandReceiptFromWails(value: unknown, operatio
 			receipt.executionRevision === null || receipt.executionRevision === undefined
 				? undefined
 				: requireWailsFiniteNumber(receipt.executionRevision, `${operation}.executionRevision`),
+		rejection:
+			receipt.rejection === null || receipt.rejection === undefined
+				? undefined
+				: commandRejectionFromWails(receipt.rejection, `${operation}.rejection`),
+		operationIDs: stringArrayFromWails(receipt.operationIDs, `${operation}.operationIDs`),
+		toolCallIDs: stringArrayFromWails(receipt.toolCallIDs, `${operation}.toolCallIDs`),
+		alreadyActiveToolCallIDs: stringArrayFromWails(
+			receipt.alreadyActiveToolCallIDs,
+			`${operation}.alreadyActiveToolCallIDs`
+		),
 		workflowEventSequence:
 			receipt.workflowEventSequence === null || receipt.workflowEventSequence === undefined
 				? undefined
@@ -659,6 +682,16 @@ export function sessionV3WorkflowCommandReceiptFromWails(value: unknown, operati
 			receipt.executionRevision === null || receipt.executionRevision === undefined
 				? undefined
 				: requireWailsFiniteNumber(receipt.executionRevision, `${operation}.executionRevision`),
+		rejection:
+			receipt.rejection === null || receipt.rejection === undefined
+				? undefined
+				: commandRejectionFromWails(receipt.rejection, `${operation}.rejection`),
+		operationIDs: stringArrayFromWails(receipt.operationIDs, `${operation}.operationIDs`),
+		toolCallIDs: stringArrayFromWails(receipt.toolCallIDs, `${operation}.toolCallIDs`),
+		alreadyActiveToolCallIDs: stringArrayFromWails(
+			receipt.alreadyActiveToolCallIDs,
+			`${operation}.alreadyActiveToolCallIDs`
+		),
 		activityIDs: stringArrayFromWails(receipt.activityIDs, `${operation}.activityIDs`),
 		workflowEventSequence:
 			receipt.workflowEventSequence === null || receipt.workflowEventSequence === undefined
@@ -683,6 +716,7 @@ export function sessionV3BaseCommandReceiptFromWails(
 		accepted: receipt.accepted,
 		duplicate: receipt.duplicate,
 		sessionID: receipt.sessionID,
+		baseRevision: receipt.sessionRevision,
 		sessionRevision: receipt.sessionRevision,
 		turnRevision: receipt.turnRevision,
 		messageIDs: receipt.messageIDs,
@@ -692,6 +726,7 @@ export function sessionV3BaseCommandReceiptFromWails(
 		alreadyActiveToolCallIDs: receipt.alreadyActiveToolCallIDs,
 		starterText: receipt.starterText,
 		message: receipt.message,
+		rejection: undefined,
 		preparationFailure: receipt.preparationFailure,
 	};
 }
@@ -786,7 +821,7 @@ export function sessionV3RuntimeEventFromWails(value: unknown, operation: string
 		sessionID: requireWailsString(event.sessionID, `${operation}.sessionID`),
 		executionID: optionalWailsString(event.executionID, `${operation}.executionID`),
 		sequence: requireWailsFiniteNumber(event.sequence, `${operation}.sequence`),
-		owner: optionalEnum(event.owner, SessionV3RuntimeEventOwner, `${operation}.owner`),
+		owner: enumFromWails(event.owner, SessionV3RuntimeEventOwner, `${operation}.owner`),
 		baseSequence:
 			event.baseSequence === null || event.baseSequence === undefined
 				? undefined

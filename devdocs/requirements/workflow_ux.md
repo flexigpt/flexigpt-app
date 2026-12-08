@@ -1291,14 +1291,14 @@ Tasks:
 - [ ] Move the feature under `workflowsession` folders and update imports, component names, hooks, and view-model names.
 - [ ] Replace versioned public frontend names with WorkflowSession names.
 - [ ] Use Session, Execution, and Turn for lifecycle types and state.
-- [ ] Retain shared Base domain contracts through the unified surface without exposing a second application Session service.
+- [x] Retain shared Base domain contracts through the unified surface without exposing a second application Session service.
 - [x] Route new durable work through unified submission.
 - [x] Route deletion through coordinated WorkflowSession deletion.
 - [x] Preserve canonical Store query ownership where the dedicated Store wrapper remains necessary.
 - [ ] Consolidate Wails registration and event forwarding onto the unified application surface.
 - [ ] Remove superseded public Session entry points and compatibility aliases.
 - [x] Introduce the central Session-label and phrase-formatting module.
-- [ ] Update all dependent consumers, including Skill helpers, search, export, and Apps.
+- [x] Update all dependent consumers, including Skill helpers, search, export, and Apps.
 - [x] Use a new local view-state version so previous Session references are not restored.
 
 ### 7.2 Workflow discovery, defaults, and scoped preparation
@@ -1394,7 +1394,7 @@ Tasks:
 - [ ] Clear submitted draft content only after durable acceptance.
 - [ ] Preserve accepted state when a subsequent refresh fails.
 - [ ] Preserve the message draft when preference saving succeeds and submission is rejected.
-- [ ] Apply foreground ownership across graph-only intervals.
+- [x] Apply foreground ownership across graph-only intervals.
 - [ ] Keep Session defaults separate from one-execution overrides.
 - [ ] Remove redundant frontend message-saving behavior.
 - [ ] Verify rejected, duplicate, pending, accepted-with-refresh-failure, and interrupted create/submit cases.
@@ -1453,13 +1453,13 @@ Tasks:
 - [x] Track Base and Workflow cursors independently.
 - [x] Preserve monotonic owner state when applying composed snapshots.
 - [ ] Retain coalesced authoritative refresh behavior.
-- [ ] Add explicit closing, deleted, unavailable, and refresh-error handling.
+- [x] Add explicit closing, deleted, unavailable, and refresh-error handling.
 - [ ] Restore Workflow selection, Session defaults, Executions, Turns, waits, continuation, results, and triggers.
 - [ ] Preserve separate inspection selection and foreground ownership.
 - [ ] Store composer input, structured-input drafts, scoped override drafts, review drafts, and view state independently from accepted snapshots.
 - [ ] Apply restoration guards across every asynchronous enrichment step.
 - [ ] Use captured historical facts before current catalog enrichment.
-- [ ] Refresh authoritative state on view reattachment and relevant application lifecycle events.
+- [x] Refresh authoritative state on view reattachment and relevant application lifecycle events.
 - [ ] Ensure hydration issues no submit, Tool execution, continuation, signal, publication, or trigger-registration command.
 - [ ] Verify recovery with active streams, pending requests, accepted continuation, and unavailable current Artifacts.
 
@@ -1539,7 +1539,7 @@ Tasks:
 - [ ] Build cancellation review from actual child ownership and cancellation relationships.
 - [ ] Observe cancellation, settlement, cleanup, and terminal state.
 - [ ] Preserve independent work according to its captured lifetime.
-- [ ] Replace error-message substring matching with typed rejection handling or authoritative terminal-state confirmation.
+- [x] Replace error-message substring matching with typed rejection handling or authoritative terminal-state confirmation.
 - [ ] Preserve future-admission selection changes during active execution.
 - [ ] Verify controls before the first Turn, between Turns, during waits, during streaming, and during cleanup.
 
@@ -1639,7 +1639,7 @@ Tasks:
 - [ ] Support export while work is active without changing execution state.
 - [ ] Keep complete export distinct from any rendered-transcript convenience export.
 - [x] Route all deletion through the unified closing and cleanup path.
-- [ ] Retain deletion command identity across interrupted-response retries.
+- [x] Retain deletion command identity across interrupted-response retries.
 - [ ] Display closing state and disable new admission.
 - [ ] Keep deletion failures visible with retry.
 - [ ] Reconcile search results and open views after authoritative deletion.
@@ -1694,7 +1694,6 @@ Existing Ariakit components and presentation-redaction helpers provide useful fo
 Relevant current sources:
 
 - Existing Ariakit dropdown and tab components.
-- `lib/user_facing_presentation`.
 - Composer keyboard shortcuts.
 - Modal controller and dialog components.
 

@@ -63,6 +63,7 @@ interface ComposerBoxProps {
 	isGenerating: boolean;
 	allowContinuationInput?: boolean;
 	continuationCanContinue?: boolean;
+	isAdmissionClosed?: boolean;
 	isHydrating: boolean;
 	shortcutConfig: ShortcutConfig;
 	editingMessageId: string | null;
@@ -90,6 +91,7 @@ export const ComposerBox = memo(
 			isGenerating,
 			allowContinuationInput = false,
 			continuationCanContinue = false,
+			isAdmissionClosed = false,
 			isHydrating,
 			shortcutConfig,
 			editingMessageId,
@@ -220,6 +222,10 @@ export const ComposerBox = memo(
 
 		const handleSubmit = useCallback(
 			async (payload: EditorSubmitPayload): Promise<void> => {
+				if (isAdmissionClosed) {
+					throw new Error('This conversation is closing or unavailable for new messages.');
+				}
+
 				if (!composerContext.hasRunnableModel) {
 					throw new Error('Select an available model before sending.');
 				}
@@ -292,6 +298,7 @@ export const ComposerBox = memo(
 				composerContext.modelOptions,
 				composerContext.hasRunnableModel,
 				composerContext.modelSelectionSource,
+				isAdmissionClosed,
 				onSend,
 			]
 		);
@@ -393,7 +400,9 @@ export const ComposerBox = memo(
 					agentManager={agent}
 					submissionMode={allowContinuationInput ? 'continuation' : 'message'}
 					continuationCanContinue={continuationCanContinue}
-					isInputLocked={(isBusy && !allowContinuationInput) || isHydrating || !composerContext.hasRunnableModel}
+					isInputLocked={
+						(isBusy && !allowContinuationInput) || isHydrating || isAdmissionClosed || !composerContext.hasRunnableModel
+					}
 					currentProviderSDKType={composerContext.modelOptions.providerSDKType}
 					shortcutConfig={shortcutConfig}
 					onSubmit={handleSubmit}

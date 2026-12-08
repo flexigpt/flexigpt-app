@@ -801,9 +801,10 @@ export function useComposerAttachments({
 					if (!transferredKeys) {
 						return group;
 					}
-					return Object.assign(group, {
+					return {
+						...group,
 						ownedAttachmentKeys: mergeUniqueStrings(group.ownedAttachmentKeys, transferredKeys),
-					});
+					};
 				});
 			});
 		},

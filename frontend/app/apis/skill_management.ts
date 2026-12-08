@@ -51,7 +51,12 @@ import { SkillInsert } from '@/spec/skill';
 import { mapWithConcurrency, throwIfAborted } from '@/lib/async_utils';
 import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 
-import type { ISessionManagementAPI, ISkillAggregateAPI, ISkillStoreAPI, IToolTargetResolver } from '@/apis/interface';
+import type {
+	ISkillAggregateAPI,
+	ISkillStoreAPI,
+	IToolTargetResolver,
+	IWorkflowSessionHelperAPI,
+} from '@/apis/interface';
 import type { ModelManagementAPI, ModelManagementItem } from '@/apis/model_management';
 
 export function skillRefKey(ref: SkillRef): string {
@@ -213,7 +218,7 @@ export class SkillManagementAPI {
 		private readonly tools: IToolTargetResolver,
 		private readonly models: ModelManagementAPI,
 		private readonly sessions: Pick<
-			ISessionManagementAPI,
+			IWorkflowSessionHelperAPI,
 			'previewInstructionSkill' | 'prepareUserMessageSkillTemplate'
 		>
 	) {}
@@ -756,7 +761,7 @@ export class SkillManagementAPI {
 				}
 
 				if (!rendered.text.trim()) {
-					throw new Error(`Instruction Skill "${skillRef.artifactID}" rendered no instruction text.`);
+					throw new Error('Instruction Skill rendered no instruction text.');
 				}
 
 				return {

@@ -84,7 +84,6 @@ import type {
 	CancelTurnCommand,
 	CompleteCallAsErrorCommand,
 	ContinueTurnCommand,
-	CreateSessionCommand,
 	DeleteSessionCommand,
 	EditAndResendCommand,
 	ExecuteCallsCommand,
@@ -93,23 +92,16 @@ import type {
 	ResolveWaitCommand,
 	ResumeTurnCommand,
 	RetryCallCommand,
-	Session,
 	SessionInstructionSkillPreviewRequest,
 	SessionInstructionSkillPreviewResult,
-	SessionListItem,
-	SessionSnapshot,
-	SessionSnapshotObserver,
-	SessionTurnObserver,
-	SessionTurnSnapshot,
 	SessionUserMessageSkillTemplateCommand,
 	SessionUserMessageSkillTemplateResult,
 	SetAutomationHoldCommand,
 	SkipCallCommand,
-	StartTurnCommand,
 	UpdateContinuationInputCommand,
 	UpdateSessionConfigurationCommand,
 } from '@/spec/session';
-import type { SessionCommandReceipt, SessionID, SessionRuntimeEvent, TurnID } from '@/spec/session_base';
+import type { TurnID } from '@/spec/session_base';
 import type {
 	MCPAppExecuteToolCommand,
 	MCPAppOpenViewCommand,
@@ -123,14 +115,7 @@ import type {
 	MCPReadResourceResponseBody,
 	MCPServerRuntimeDetails,
 } from '@/spec/session_mcp';
-import type {
-	SessionStoreConversationProjection,
-	SessionStoreListSessionsRequest,
-	SessionStoreListTurnsRequest,
-	SessionStoreSearchSessionsRequest,
-	SessionStoreSessionPage,
-	SessionStoreTurnListItem,
-} from '@/spec/sessionstore';
+import type { SessionStoreConversationProjection } from '@/spec/sessionstore';
 import type {
 	SessionV3AcceptTriggerEventCommand,
 	SessionV3CancelExecutionCommand,
@@ -181,7 +166,7 @@ import type {
 import type { TextMaterialization } from '@/spec/text';
 import type { ResolvedToolView, ToolStoreListItem, ToolView } from '@/spec/tool';
 import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/spec/unified_diff';
-import type { WorkflowStartCommand, WorkflowTriggerRegistrationCommand } from '@/spec/workflow';
+import type { WorkflowTriggerRegistrationCommand } from '@/spec/workflow';
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDefaultPolicyView,
@@ -233,70 +218,27 @@ export interface ISettingStoreAPI {
 	getSettings: (forceFetch?: boolean) => Promise<SettingsSchema>;
 }
 
-export interface ISessionRuntimeAPI {
-	subscribeRuntimeEvents(listener: (event: SessionRuntimeEvent) => void): () => void;
-
-	prepareUserMessageSkillTemplate(
+/**
+ * Request-response helpers remain Base-owned but are reached only through
+ * WorkflowSession in the application.
+ */
+export interface IWorkflowSessionHelperAPI {
+	prepareUserMessageSkillTemplate: (
 		command: SessionUserMessageSkillTemplateCommand
-	): Promise<SessionUserMessageSkillTemplateResult>;
-	previewInstructionSkill(
+	) => Promise<SessionUserMessageSkillTemplateResult>;
+	previewInstructionSkill: (
 		command: SessionInstructionSkillPreviewRequest
-	): Promise<SessionInstructionSkillPreviewResult>;
-
-	openAppView(command: MCPAppOpenViewCommand): Promise<SessionCommandReceipt>;
-	executeAppTool(command: MCPAppExecuteToolCommand): Promise<SessionCommandReceipt>;
-	stageAppContext(command: MCPAppStageContextCommand): Promise<SessionCommandReceipt>;
-	readAppResource(request: MCPAppReadResourceRequest): Promise<MCPAppResourceReadResult>;
-
-	createSession(command: CreateSessionCommand): Promise<SessionCommandReceipt>;
-	updateSessionConfiguration(command: UpdateSessionConfigurationCommand): Promise<SessionCommandReceipt>;
-	renameSession(command: RenameSessionCommand): Promise<SessionCommandReceipt>;
-	deleteSession(command: DeleteSessionCommand): Promise<SessionCommandReceipt>;
-
-	startTurn(command: StartTurnCommand): Promise<SessionCommandReceipt>;
-	updateContinuationInput(command: UpdateContinuationInputCommand): Promise<SessionCommandReceipt>;
-	continueTurn(command: ContinueTurnCommand): Promise<SessionCommandReceipt>;
-	executeCalls(command: ExecuteCallsCommand): Promise<SessionCommandReceipt>;
-	retryCall(command: RetryCallCommand): Promise<SessionCommandReceipt>;
-	skipCall(command: SkipCallCommand): Promise<SessionCommandReceipt>;
-	completeCallAsError(command: CompleteCallAsErrorCommand): Promise<SessionCommandReceipt>;
-	resolveWait(command: ResolveWaitCommand): Promise<SessionCommandReceipt>;
-	setAutomationHold(command: SetAutomationHoldCommand): Promise<SessionCommandReceipt>;
-	pauseTurn(command: PauseTurnCommand): Promise<SessionCommandReceipt>;
-	resumeTurn(command: ResumeTurnCommand): Promise<SessionCommandReceipt>;
-	cancelTurn(command: CancelTurnCommand): Promise<SessionCommandReceipt>;
-	editAndResend(command: EditAndResendCommand): Promise<SessionCommandReceipt>;
-
-	getSessionSnapshot(sessionID: SessionID): Promise<SessionSnapshot>;
-	getTurnSnapshot(turnID: TurnID): Promise<SessionTurnSnapshot>;
-	listLiveSessions(): Promise<SessionListItem[]>;
-}
-
-export interface ISessionStoreAPI {
-	readSession(sessionID: SessionID): Promise<Session>;
-	readConversation(sessionID: SessionID): Promise<SessionStoreConversationProjection>;
-	readTurn(sessionID: SessionID, turnID: TurnID): Promise<SessionTurnSnapshot>;
-	listSessions(request?: SessionStoreListSessionsRequest): Promise<SessionStoreSessionPage>;
-	searchSessions(request: SessionStoreSearchSessionsRequest): Promise<SessionStoreSessionPage>;
-	listTurns(request: SessionStoreListTurnsRequest): Promise<SessionStoreTurnListItem[]>;
-	exportSession(sessionID: SessionID): Promise<Session>;
-}
-
-export interface ISessionManagementAPI extends ISessionRuntimeAPI, ISessionStoreAPI {
-	observeSession(sessionID: SessionID, listener: SessionSnapshotObserver): () => void;
-
-	observeTurn(sessionID: SessionID, turnID: TurnID, listener: SessionTurnObserver): () => void;
-
-	dispose(): void;
+	) => Promise<SessionInstructionSkillPreviewResult>;
 }
 
 /**
- * Frontend transport contract for the backend-owned SessionV3Wrapper.
+ * Private frontend transport contract for the backend-owned
+ * WorkflowSessionWrapper.
  *
  * Wails implementations are private. Application code receives this contract
- * only through SessionV3ManagementAPI.
+ * only through WorkflowSessionManagementAPI.
  */
-export interface ISessionV3API {
+export interface IWorkflowSessionTransportAPI {
 	subscribeRuntimeEvents: (listener: (event: SessionV3RuntimeEvent) => void) => () => void;
 
 	createSession: (command: SessionV3CreateSessionCommand) => Promise<SessionV3CommandReceipt>;
@@ -306,8 +248,6 @@ export interface ISessionV3API {
 		sessionID: SessionV3SessionID,
 		selection: SessionV3WorkflowSelectionRequest
 	) => Promise<SessionV3CommandReceipt>;
-
-	startWorkflow: (command: WorkflowStartCommand) => Promise<SessionV3CommandReceipt>;
 	registerWorkflowTriggers: (command: WorkflowTriggerRegistrationCommand) => Promise<SessionV3CommandReceipt>;
 	setTriggerRegistrationState: (
 		command: SessionV3SetTriggerRegistrationStateCommand
@@ -353,7 +293,6 @@ export interface ISessionV3API {
 	resolveDirectToolWait: (command: SessionV3ResolveDirectToolWaitCommand) => Promise<SessionV3DirectToolResponse>;
 
 	publishConversation: (command: SessionV3PublishConversationCommand) => Promise<SessionV3CommandReceipt>;
-	publishRuntimeEvent: (event: SessionV3RuntimeEvent) => Promise<void>;
 
 	getConversation: (sessionID: SessionV3SessionID) => Promise<SessionStoreConversationProjection>;
 	getSessionSnapshot: (sessionID: SessionV3SessionID) => Promise<SessionV3UnifiedSessionSnapshot>;

@@ -12,21 +12,18 @@ import type {
 	IMCPStoreAPI,
 	IModelAggregateAPI,
 	IModelStoreAPI,
-	ISessionRuntimeAPI,
-	ISessionStoreAPI,
-	ISessionV3API,
 	ISettingStoreAPI,
 	ISkillAggregateAPI,
 	ISkillStoreAPI,
 	ITextStoreAPI,
 	IToolStoreAPI,
+	IWorkflowSessionTransportAPI,
 	IWorkspaceRuntimeAPI,
 	IWorkspaceStoreAPI,
 } from '@/apis/interface';
 import { AgentManagementAPI } from '@/apis/agent_management';
 import { MCPManagementAPI } from '@/apis/mcp_management';
 import { ModelManagementAPI } from '@/apis/model_management';
-import { SessionManagementAPI } from '@/apis/session_management';
 import { SkillManagementAPI } from '@/apis/skill_management';
 import { ToolManagementAPI } from '@/apis/tool_management';
 import { WailsAgentStoreAPI } from '@/apis/wailsapi/agent_store';
@@ -37,9 +34,7 @@ import { WailsMCPRuntimeAPI } from '@/apis/wailsapi/mcp_runtime';
 import { WailsMCPStoreAPI } from '@/apis/wailsapi/mcp_store';
 import { WailsModelAggregateAPI } from '@/apis/wailsapi/model_aggregate';
 import { WailsModelStoreAPI } from '@/apis/wailsapi/model_store';
-import { WailsSessionRuntimeAPI } from '@/apis/wailsapi/session_runtime';
-import { WailsSessionStoreAPI } from '@/apis/wailsapi/session_store';
-import { WailsSessionV3API } from '@/apis/wailsapi/sessionv3_runtime';
+import { WailsWorkflowSessionAPI } from '@/apis/wailsapi/sessionv3_runtime';
 import { WailsSettingStoreAPI } from '@/apis/wailsapi/settingstore';
 import { WailsSkillAggregateAPI } from '@/apis/wailsapi/skill_aggregate';
 import { WailsSkillStoreAPI } from '@/apis/wailsapi/skill_store';
@@ -55,10 +50,6 @@ export let log: ILogger;
 export let attachmentsDropAPI: IAttachmentsDropAPI;
 export let backendAPI: IBackendAPI;
 export let settingstoreAPI: ISettingStoreAPI;
-
-let sessionRuntimeAPI: ISessionRuntimeAPI;
-let sessionStoreAPI: ISessionStoreAPI;
-export let sessionManagementAPI: SessionManagementAPI;
 
 let modelStoreAPI: IModelStoreAPI;
 let modelAggregateAPI: IModelAggregateAPI;
@@ -84,7 +75,7 @@ let agentStoreAPI: IAgentStoreAPI;
 export let agentManagementAPI: AgentManagementAPI;
 
 export let workflowSessionManagementAPI: WorkflowSessionManagementAPI;
-let workflowSessionTransport: ISessionV3API;
+let workflowSessionTransport: IWorkflowSessionTransportAPI;
 
 /** @public */
 export let textStoreAPI: ITextStoreAPI;
@@ -97,11 +88,7 @@ if (IS_WAILS_PLATFORM) {
 	backendAPI = new WailsBackendAPI();
 	settingstoreAPI = new WailsSettingStoreAPI();
 
-	sessionRuntimeAPI = new WailsSessionRuntimeAPI();
-	sessionStoreAPI = new WailsSessionStoreAPI();
-	// BaseSession owns normal chat Session and Turn behavior.
-	sessionManagementAPI = new SessionManagementAPI(sessionRuntimeAPI, sessionStoreAPI);
-	workflowSessionTransport = new WailsSessionV3API();
+	workflowSessionTransport = new WailsWorkflowSessionAPI();
 	workflowSessionManagementAPI = new WorkflowSessionManagementAPI(workflowSessionTransport);
 
 	modelStoreAPI = new WailsModelStoreAPI();

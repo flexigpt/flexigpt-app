@@ -37,7 +37,16 @@ import {
 	toTimestampMap,
 } from '@/chats/tabs/tabs_model';
 import { buildInitialChatsModel, writePersistedChatsPageState } from '@/chats/tabs/tabs_persistence';
-import { workflowExecutionIsActive } from '@/chats/workflowsession/workflowsession_commands';
+import {
+	requireAcceptedWorkflowSessionCommand,
+	workflowSessionBaseCommandMeta,
+} from '@/chats/workflowsession/workflowsession_commands';
+import {
+	workflowExecutionIsActive,
+	workflowSessionHasActiveForegroundExecution,
+	workflowSessionIsClosing,
+} from '@/chats/workflowsession/workflowsession_lifecycle';
+import { workflowSessionLabels } from '@/chats/workflowsession/workflowsession_presentation';
 
 interface UseChatsControllerArgs {
 	conversationAreaRef: RefObject<ConversationAreaHandle | null>;
@@ -73,6 +82,16 @@ async function yieldUntilAfterNextPaint(): Promise<void> {
 			window.setTimeout(resolve, 0);
 		});
 	});
+}
+
+function workflowSnapshotHasActiveWork(snapshot: WorkflowSessionSnapshot): boolean {
+	return (
+		sessionTurnIsActive(selectedSessionTurn(snapshot.base)) || workflowSessionHasActiveForegroundExecution(snapshot)
+	);
+}
+
+function lifecycleFromSnapshot(snapshot: WorkflowSessionSnapshot): ChatTabState['sessionLifecycle'] {
+	return workflowSessionIsClosing(snapshot) ? 'closing' : 'ready';
 }
 
 function buildNormalizedInitialModel(): InitialChatsModel {
@@ -395,12 +414,12 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 
 			void workflowSessionManagementAPI
 				.renameSession({
-					meta: sessionCommandMeta(snapshot.session.revision),
+					meta: workflowSessionBaseCommandMeta(snapshot.session.revision),
 					sessionID: snapshot.session.id,
 					title: nextTitle,
 				})
 				.then(receipt => {
-					requireAcceptedSessionCommand(receipt, 'Rename Session');
+					requireAcceptedWorkflowSessionCommand(receipt, 'Rename conversation');
 				})
 				.catch((error: unknown) => {
 					console.error('Failed to refine Session title:', error);
@@ -448,6 +467,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					workflowSessionSnapshot: snapshot,
 					activeTurnID: activeTurn?.id,
 					activeExecutionID: snapshot.foregroundExecutionID,
+					sessionLifecycle: lifecycleFromSnapshot(snapshot),
 					conversation,
 					isLoaded: true,
 					isHydrating: composerConfigurationRestored ? previous.isHydrating : true,
@@ -489,9 +509,18 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				} else if (observation.kind === WorkflowSessionSnapshotObservationKind.Deleted) {
 					updateTab(tabId, tab => ({
 						...tab,
+						sessionLifecycle: 'deleted',
 						isBusy: false,
 						isHydrating: false,
-						runtimeError: 'This Session was deleted.',
+						runtimeError: 'This conversation was deleted.',
+					}));
+				} else if (observation.kind === WorkflowSessionSnapshotObservationKind.Unavailable) {
+					updateTab(tabId, tab => ({
+						...tab,
+						sessionLifecycle: 'unavailable',
+						isBusy: false,
+						isHydrating: false,
+						runtimeError: 'This conversation is unavailable.',
 					}));
 				}
 			});
@@ -550,7 +579,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 						return;
 					}
 
-					const activeTurn = selectedSessionTurn(snapshot.base);
 					updateTab(tabId, previous => {
 						if (previous.sessionID !== snapshot.base.session.id) {
 							return previous;
@@ -561,7 +589,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 							isLoaded: true,
 							isHydrating: false,
 							composerConfigurationRestored: true,
-							isBusy: sessionTurnIsActive(activeTurn),
+							isBusy: workflowSnapshotHasActiveWork(snapshot),
 						};
 					});
 				} catch (tabError) {
@@ -616,6 +644,38 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			sessionObservers.clear();
 		};
 	}, []);
+
+	useEffect(() => {
+		const refreshAttachedSessions = () => {
+			if (document.visibilityState === 'hidden') {
+				return;
+			}
+
+			for (const tab of tabsRef.current) {
+				if (!tab.sessionID || tab.sessionLifecycle === 'deleted') {
+					continue;
+				}
+
+				void workflowSessionManagementAPI
+					.getSessionSnapshot(tab.sessionID)
+					.then(snapshot => {
+						applySessionSnapshot(tab.tabId, snapshot);
+					})
+					.catch(() => {
+						// The active observer exposes authoritative refresh errors.
+						// A lifecycle refresh must not replace the last readable UI.
+					});
+			}
+		};
+
+		window.addEventListener('focus', refreshAttachedSessions);
+		document.addEventListener('visibilitychange', refreshAttachedSessions);
+
+		return () => {
+			window.removeEventListener('focus', refreshAttachedSessions);
+			document.removeEventListener('visibilitychange', refreshAttachedSessions);
+		};
+	}, [applySessionSnapshot]);
 
 	useEffect(() => {
 		const active = tabs.find(tab => tab.tabId === selectedTabId);
@@ -964,12 +1024,13 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					activeTurnID: selectedSessionTurn(baseSnapshot)?.id,
 					activeExecutionID: selectedChat.foregroundExecutionID,
 					composerConfigurationRestored: false,
+					sessionLifecycle: lifecycleFromSnapshot(selectedChat),
 					conversation: hydrated,
 					isPersisted: true,
 					manualTitleLocked: false,
 					pendingTitle: undefined,
 					editingMessageId: null,
-					isBusy: sessionTurnIsActive(selectedSessionTurn(baseSnapshot)),
+					isBusy: workflowSnapshotHasActiveWork(selectedChat),
 					isLoaded: true,
 					isHydrating: true,
 				}));
@@ -984,13 +1045,11 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					baseSnapshot.session.defaults
 				);
 
-				const selectedTurn = selectedSessionTurn(baseSnapshot);
-
 				updateTab(tabId, tab => ({
 					...tab,
 					isPersisted: true,
 					editingMessageId: null,
-					isBusy: sessionTurnIsActive(selectedTurn),
+					isBusy: workflowSnapshotHasActiveWork(selectedChat),
 					isLoaded: true,
 					isHydrating: false,
 					composerConfigurationRestored: true,
@@ -1063,7 +1122,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				selectTab(targetId);
 				await loadConversationIntoTab(targetId, {
 					id: baseSnapshot.session.id,
-					title: baseSnapshot.session.title || 'Conversation',
+					title: baseSnapshot.session.title || workflowSessionLabels.singular,
 					updatedAt: baseSnapshot.session.updatedAt,
 					createdAt: baseSnapshot.session.createdAt,
 					revision: baseSnapshot.session.revision,

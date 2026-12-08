@@ -14,11 +14,7 @@ import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import { continuationInputForTurn } from '@/chats/session/session_attachment_input';
-import {
-	requireAcceptedSessionCommand,
-	selectedSessionTurn,
-	sessionCommandMeta,
-} from '@/chats/session/session_commands';
+import { selectedSessionTurn } from '@/chats/session/session_commands';
 import { getSessionTurnComposerState } from '@/chats/session/session_composer_state';
 import {
 	projectSessionSnapshotToConversation,
@@ -28,9 +24,14 @@ import {
 import {
 	requireAcceptedWorkflowSessionCommand,
 	workflowExecutionIsActive,
+	workflowSessionBaseCommandMeta,
 	workflowSessionCommandMeta,
 } from '@/chats/workflowsession/workflowsession_commands';
 import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_intent';
+import {
+	workflowSessionCanAcceptSubmission,
+	workflowSessionIsClosing,
+} from '@/chats/workflowsession/workflowsession_lifecycle';
 
 interface UseSendMessageArgs {
 	tabsRef: RefObject<ChatTabState[]>;
@@ -86,6 +87,7 @@ export function useSendMessage({
 						workflowSessionSnapshot: snapshot,
 						conversation: projectSessionSnapshotToConversation(baseSnapshot),
 						activeTurnID: selectedTurn?.id,
+						sessionLifecycle: snapshot.closing ? 'closing' : 'ready',
 						activeExecutionID: snapshot.foregroundExecutionID,
 						pendingTurnID: pendingTurnAcknowledged ? undefined : current.pendingTurnID,
 						pendingExecutionID: pendingExecutionAcknowledged ? undefined : current.pendingExecutionID,
@@ -116,6 +118,13 @@ export function useSendMessage({
 			if (!tab) {
 				return undefined;
 			}
+			if (
+				tab.sessionLifecycle === 'closing' ||
+				tab.sessionLifecycle === 'deleted' ||
+				tab.sessionLifecycle === 'unavailable'
+			) {
+				throw new Error('This conversation is unavailable for new messages.');
+			}
 
 			try {
 				const submission = await buildWorkflowSessionSubmissionIntent(payload, options);
@@ -141,13 +150,14 @@ export function useSendMessage({
 						...current,
 						sessionID: created.sessionID,
 						composerConfigurationRestored: true,
+						sessionLifecycle: 'ready',
 						isPersisted: true,
 					}));
 
 					const submitted = requireAcceptedWorkflowSessionCommand(
 						await workflowSessionManagementAPI.submit({
 							meta: workflowSessionCommandMeta({
-								expectedBaseRevision: created.baseRevision ?? created.sessionRevision,
+								expectedBaseRevision: created.baseRevision,
 								expectedWorkflowRevision: created.workflowRevision,
 							}),
 							sessionID: created.sessionID,
@@ -172,6 +182,14 @@ export function useSendMessage({
 
 				const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
 
+				if (!workflowSessionCanAcceptSubmission(snapshot)) {
+					throw new Error(
+						workflowSessionIsClosing(snapshot)
+							? 'This conversation is closing and cannot accept a new message.'
+							: 'This conversation is still initializing and cannot accept a new message.'
+					);
+				}
+
 				if (snapshot.foregroundExecutionID) {
 					const foreground = snapshot.workflow.executions.find(
 						execution => execution.id === snapshot.foregroundExecutionID
@@ -185,6 +203,7 @@ export function useSendMessage({
 					await workflowSessionManagementAPI.submit({
 						meta: workflowSessionCommandMeta({
 							expectedBaseRevision: snapshot.base.session.revision,
+							expectedWorkflowRevision: snapshot.workflow.sessionRevision,
 							expectedBindingGeneration: snapshot.selection?.generation,
 						}),
 						sessionID: tab.sessionID,
@@ -265,9 +284,9 @@ export function useSendMessage({
 					defaults: submission.configuration,
 				});
 
-				const staged = requireAcceptedSessionCommand(
+				const staged = requireAcceptedWorkflowSessionCommand(
 					await workflowSessionManagementAPI.updateContinuationInput({
-						meta: sessionCommandMeta(snapshot.session.revision, turn.revision),
+						meta: workflowSessionBaseCommandMeta(snapshot.session.revision, turn.revision),
 						sessionID: tab.sessionID,
 						turnID: turn.id,
 						expectedInputRevision: turn.continuation.revision,
@@ -289,10 +308,10 @@ export function useSendMessage({
 				}
 
 				try {
-					requireAcceptedSessionCommand(
+					requireAcceptedWorkflowSessionCommand(
 						await workflowSessionManagementAPI.continueTurn({
-							meta: sessionCommandMeta(
-								staged.sessionRevision ?? snapshot.session.revision,
+							meta: workflowSessionBaseCommandMeta(
+								staged.baseRevision ?? snapshot.session.revision,
 								staged.turnRevision ?? turn.revision
 							),
 							sessionID: tab.sessionID,
@@ -348,6 +367,13 @@ export function useSendMessage({
 			if (!tab) {
 				return undefined;
 			}
+			if (
+				tab.sessionLifecycle === 'closing' ||
+				tab.sessionLifecycle === 'deleted' ||
+				tab.sessionLifecycle === 'unavailable'
+			) {
+				throw new Error('This conversation is unavailable for new messages.');
+			}
 			if (tab.isBusy || tab.isHydrating) {
 				throw new Error('Wait for the current operation to finish before sending.');
 			}
@@ -374,6 +400,7 @@ export function useSendMessage({
 					await workflowSessionManagementAPI.submit({
 						meta: workflowSessionCommandMeta({
 							expectedBaseRevision: workflowSnapshot.base.session.revision,
+							expectedWorkflowRevision: workflowSnapshot.workflow.sessionRevision,
 							expectedBindingGeneration: workflowSnapshot.selection?.generation,
 						}),
 						sessionID: tab.sessionID,

@@ -26,8 +26,11 @@ import { buildMCPAppHostContext } from '@/chats/mcpapps/mcp_app_host_context';
 import { MCPAppPostMessageBridge } from '@/chats/mcpapps/mcp_app_postmessage_bridge';
 import { MCPAppRPCRouter } from '@/chats/mcpapps/mcp_app_rpc_router';
 import { MCPAppSandbox } from '@/chats/mcpapps/mcp_app_sandbox';
-import { requireAcceptedSessionCommand, sessionCommandMeta } from '@/chats/session/session_commands';
 import { decodeSessionOpaqueJSON } from '@/chats/session/session_projection';
+import {
+	requireAcceptedWorkflowSessionCommand,
+	workflowSessionBaseCommandMeta,
+} from '@/chats/workflowsession/workflowsession_commands';
 
 const APP_MIME = MCP_APP_HTML_MIME_TYPE;
 const NORMALIZED_APP_MIME = APP_MIME.toLowerCase().replaceAll(/\s/g, '');
@@ -301,7 +304,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 	const [viewID] = useState(() => `mcp-app-view-${getUUIDv7()}`);
 	const appLabel = instance.displayName?.trim() || 'MCP App';
 	const revisionsRef = useRef({
-		sessionRevision: instance.session.sessionRevision,
+		baseRevision: instance.session.sessionRevision,
 		turnRevision: instance.session.turnRevision,
 	});
 
@@ -333,9 +336,9 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 
 		void (async () => {
 			try {
-				const opened = requireAcceptedSessionCommand(
+				const opened = requireAcceptedWorkflowSessionCommand(
 					await workflowSessionManagementAPI.openAppView({
-						meta: sessionCommandMeta(revisionsRef.current.sessionRevision, revisionsRef.current.turnRevision),
+						meta: workflowSessionBaseCommandMeta(revisionsRef.current.baseRevision, revisionsRef.current.turnRevision),
 						sessionID: instance.session.sessionID,
 						turnID: instance.session.turnID,
 						appInstanceID: instance.session.appInstanceID,
@@ -345,7 +348,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 				);
 
 				revisionsRef.current = {
-					sessionRevision: opened.sessionRevision ?? revisionsRef.current.sessionRevision,
+					baseRevision: opened.baseRevision ?? revisionsRef.current.baseRevision,
 					turnRevision: opened.turnRevision ?? revisionsRef.current.turnRevision,
 				};
 
@@ -498,9 +501,12 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 				isActive: isMCPAppViewActive,
 				allowAppToolCalls: routerInstance.allowToolCalls ?? true,
 				executeAppTool: async (toolName, args) => {
-					const receipt = requireAcceptedSessionCommand(
+					const receipt = requireAcceptedWorkflowSessionCommand(
 						await workflowSessionManagementAPI.executeAppTool({
-							meta: sessionCommandMeta(revisionsRef.current.sessionRevision, revisionsRef.current.turnRevision),
+							meta: workflowSessionBaseCommandMeta(
+								revisionsRef.current.baseRevision,
+								revisionsRef.current.turnRevision
+							),
 							sessionID: instance.session.sessionID,
 							turnID: instance.session.turnID,
 							appInstanceID: instance.session.appInstanceID,
@@ -511,7 +517,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 						'Execute MCP App Tool'
 					);
 					revisionsRef.current = {
-						sessionRevision: receipt.sessionRevision ?? revisionsRef.current.sessionRevision,
+						baseRevision: receipt.baseRevision ?? revisionsRef.current.baseRevision,
 						turnRevision: receipt.turnRevision ?? revisionsRef.current.turnRevision,
 					};
 					const callID = receipt.toolCallIDs?.[0];
@@ -532,9 +538,12 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 					return decodeSessionOpaqueJSON(response.content);
 				},
 				stageModelContext: async update => {
-					const receipt = requireAcceptedSessionCommand(
+					const receipt = requireAcceptedWorkflowSessionCommand(
 						await workflowSessionManagementAPI.stageAppContext({
-							meta: sessionCommandMeta(revisionsRef.current.sessionRevision, revisionsRef.current.turnRevision),
+							meta: workflowSessionBaseCommandMeta(
+								revisionsRef.current.baseRevision,
+								revisionsRef.current.turnRevision
+							),
 							sessionID: instance.session.sessionID,
 							turnID: instance.session.turnID,
 							appInstanceID: instance.session.appInstanceID,
@@ -559,7 +568,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 						'Stage MCP App context'
 					);
 					revisionsRef.current = {
-						sessionRevision: receipt.sessionRevision ?? revisionsRef.current.sessionRevision,
+						baseRevision: receipt.baseRevision ?? revisionsRef.current.baseRevision,
 						turnRevision: receipt.turnRevision ?? revisionsRef.current.turnRevision,
 					};
 				},
@@ -757,11 +766,23 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 			instance.session.turnID,
 			observation => {
 				if (observation.kind !== WorkflowSessionTurnObservationKind.Snapshot || !observation.snapshot) {
+					if (
+						observation.kind === WorkflowSessionTurnObservationKind.Deleted ||
+						observation.kind === WorkflowSessionTurnObservationKind.Unavailable
+					) {
+						setSessionError('The MCP App is unavailable because its owning conversation or response has settled.');
+					} else if (observation.kind === WorkflowSessionTurnObservationKind.Error) {
+						setSessionError(
+							observation.error instanceof Error
+								? observation.error.message
+								: 'The MCP App could not refresh its owning response.'
+						);
+					}
 					return;
 				}
 
 				revisionsRef.current = {
-					sessionRevision: observation.snapshot.baseRevision,
+					baseRevision: observation.snapshot.baseRevision,
 					turnRevision: observation.snapshot.turn.revision,
 				};
 

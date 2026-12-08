@@ -1,3 +1,4 @@
+import type { SessionCommandMeta, SessionRevision } from '@/spec/session_base';
 import type {
 	WorkflowExecution,
 	WorkflowSessionCommandMeta,
@@ -40,6 +41,21 @@ export function workflowSessionCommandMeta(
 	};
 }
 
+/**
+ * Base-owned commands remain exposed through WorkflowSession. Their metadata
+ * uses Base revision names and must not be mixed with Workflow revisions.
+ */
+export function workflowSessionBaseCommandMeta(
+	baseRevision?: SessionRevision,
+	turnRevision?: SessionRevision
+): SessionCommandMeta {
+	return {
+		id: commandID(),
+		...(baseRevision === undefined ? {} : { expectedSessionRevision: baseRevision }),
+		...(turnRevision === undefined ? {} : { expectedTurnRevision: turnRevision }),
+	};
+}
+
 export function workflowExecutionIsActive(execution: Pick<WorkflowExecution, 'state'> | undefined): boolean {
 	if (!execution) {
 		return false;
@@ -58,6 +74,7 @@ export function workflowExecutionCommandMeta(
 ): WorkflowSessionCommandMeta {
 	return workflowSessionCommandMeta({
 		expectedBaseRevision: snapshot.base.session.revision,
+		expectedWorkflowRevision: snapshot.workflow.sessionRevision,
 		expectedExecutionRevision: execution.revision,
 		expectedBindingGeneration: snapshot.selection?.generation,
 	});
@@ -67,9 +84,15 @@ export function requireAcceptedWorkflowSessionCommand<T extends WorkflowSessionC
 	receipt: T,
 	operation: string
 ): T {
-	if (receipt.accepted) {
+	if (receipt.accepted && receipt.committed !== false) {
 		return receipt;
 	}
 
-	throw new Error(receipt.message?.trim() || `${operation} was rejected by WorkflowSession.`);
+	throw new Error(
+		receipt.rejection?.message?.trim() ||
+			receipt.message?.trim() ||
+			(receipt.accepted
+				? `${operation} was not durably committed by WorkflowSession.`
+				: `${operation} was rejected by WorkflowSession.`)
+	);
 }

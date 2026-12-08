@@ -946,7 +946,7 @@ export class MCPManagementAPI {
 		}
 
 		if (stillMissing.length > 0) {
-			throw new Error(`MCP servers not found for artifact(s): ${stillMissing.join(', ')}.`);
+			throw new Error('One or more selected MCP servers are unavailable.');
 		}
 		return output;
 	}

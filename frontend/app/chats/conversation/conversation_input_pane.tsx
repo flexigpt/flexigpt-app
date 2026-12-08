@@ -20,6 +20,7 @@ function TabInputPaneInner(props: {
 	isHydrating: boolean;
 	allowContinuationInput: boolean;
 	continuationCanContinue: boolean;
+	isAdmissionClosed: boolean;
 	editingMessageId: string | null;
 	runtimeStateUpdatedAt?: string;
 	setInputRef: (tabId: string) => (inst: ComposerBoxHandle | null) => void;
@@ -57,6 +58,7 @@ function TabInputPaneInner(props: {
 		isHydrating,
 		allowContinuationInput,
 		continuationCanContinue,
+		isAdmissionClosed,
 		editingMessageId,
 		setInputRef,
 		shortcutConfig,
@@ -113,6 +115,7 @@ function TabInputPaneInner(props: {
 				isHydrating={isHydrating}
 				allowContinuationInput={allowContinuationInput}
 				continuationCanContinue={continuationCanContinue}
+				isAdmissionClosed={isAdmissionClosed}
 				shortcutConfig={shortcutConfig}
 				editingMessageId={editingMessageId}
 				onCancelEditing={onCancelEditing}
@@ -150,6 +153,7 @@ export const TabInputPane = memo(TabInputPaneInner, (previous, next) => {
 		previous.isHydrating === next.isHydrating &&
 		previous.allowContinuationInput === next.allowContinuationInput &&
 		previous.continuationCanContinue === next.continuationCanContinue &&
+		previous.isAdmissionClosed === next.isAdmissionClosed &&
 		previous.editingMessageId === next.editingMessageId &&
 		previous.runtimeStateUpdatedAt === next.runtimeStateUpdatedAt &&
 		previous.shortcutConfig === next.shortcutConfig &&

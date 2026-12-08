@@ -1,49 +1,99 @@
 import type { SessionConfiguration, SessionConversationMessage, SessionTurn, SessionUserInput } from '@/spec/session';
 import type { SessionRevision, TurnID } from '@/spec/session_base';
 import type {
+	SessionV3AcceptTriggerEventCommand,
 	SessionV3ArtifactSelection,
+	SessionV3CancelExecutionCommand,
 	SessionV3CanonicalValue,
 	SessionV3CommandReceipt,
+	SessionV3CreateSessionCommand,
+	SessionV3DirectToolResponse,
+	SessionV3ExecuteDirectToolCommand,
+	SessionV3ExecuteWorkItemsCommand,
 	SessionV3Execution,
 	SessionV3ExecutionID,
 	SessionV3ExecutionListItem,
 	SessionV3ExecutionOutcome,
-	SessionV3ExecutionState,
+	SessionV3PauseExecutionCommand,
+	SessionV3PublishConversationCommand,
+	SessionV3ResolveDirectToolWaitCommand,
+	SessionV3ResolveWorkflowWaitCommand,
+	SessionV3ResumeExecutionCommand,
+	SessionV3RetryWorkItemCommand,
 	SessionV3RuntimeEvent,
 	SessionV3SemanticSessionExport,
 	SessionV3SessionCommandMeta,
 	SessionV3SessionID,
 	SessionV3SessionPage,
+	SessionV3SetTriggerRegistrationStateCommand,
+	SessionV3SignalExecutionCommand,
 	SessionV3SubmitCommand,
 	SessionV3SubmitLimits,
 	SessionV3TurnWorkflowProvenance,
 	SessionV3UnifiedSessionSnapshot,
 	SessionV3Wait,
+	SessionV3WorkflowCommandMeta,
 	SessionV3WorkflowProjection,
 	SessionV3WorkflowSelection,
 	SessionV3WorkflowSelectionRequest,
 	SessionV3WorkItem,
 } from '@/spec/sessionv3';
 
+export {
+	SessionV3ActionKind as WorkflowActionKind,
+	SessionV3ActivityKind as WorkflowActivityKind,
+	SessionV3WorkflowActivityPhase as WorkflowActivityPhase,
+	SessionV3ActivityVisibility as WorkflowActivityVisibility,
+	SessionV3ExecutionOutcomeKind as WorkflowExecutionOutcomeKind,
+	SessionV3WorkItemType as WorkflowWorkItemType,
+} from '@/spec/sessionv3';
+
 /**
  * Application-facing WorkflowSession terminology.
  *
- * The currently generated transport still uses SessionV3 names internally.
- * New application code imports this module instead of importing the versioned
- * transport contract directly.
+ * Generated Go DTO names remain isolated below the Wails transport boundary.
+ * Application code imports this module and does not consume versioned Session
+ * contracts directly.
  */
 export type WorkflowSessionID = SessionV3SessionID;
 export type WorkflowExecutionID = SessionV3ExecutionID;
 export type WorkflowSessionCanonicalValue = SessionV3CanonicalValue;
 
 export type WorkflowSessionArtifactSelection = SessionV3ArtifactSelection;
-export type WorkflowSessionSelection = SessionV3WorkflowSelection;
 export type WorkflowSessionSelectionRequest = SessionV3WorkflowSelectionRequest;
 export type WorkflowSessionCommandMeta = SessionV3SessionCommandMeta;
+export type WorkflowExecutionCommandMeta = SessionV3WorkflowCommandMeta;
 export type WorkflowSessionSubmitLimits = SessionV3SubmitLimits;
 export type WorkflowSessionSubmitCommand = SessionV3SubmitCommand;
 
-export type WorkflowSessionSnapshot = SessionV3UnifiedSessionSnapshot;
+export type WorkflowAcceptTriggerEventCommand = SessionV3AcceptTriggerEventCommand;
+export type WorkflowCancelExecutionCommand = SessionV3CancelExecutionCommand;
+export type WorkflowCreateSessionCommand = SessionV3CreateSessionCommand;
+export type WorkflowDirectToolResponse = SessionV3DirectToolResponse;
+export type WorkflowExecuteDirectToolCommand = SessionV3ExecuteDirectToolCommand;
+export type WorkflowExecuteWorkItemsCommand = SessionV3ExecuteWorkItemsCommand;
+export type WorkflowPauseExecutionCommand = SessionV3PauseExecutionCommand;
+export type WorkflowPublishConversationCommand = SessionV3PublishConversationCommand;
+export type WorkflowResolveDirectToolWaitCommand = SessionV3ResolveDirectToolWaitCommand;
+export type WorkflowResolveWorkflowWaitCommand = SessionV3ResolveWorkflowWaitCommand;
+export type WorkflowResumeExecutionCommand = SessionV3ResumeExecutionCommand;
+export type WorkflowRetryWorkItemCommand = SessionV3RetryWorkItemCommand;
+export type WorkflowSetTriggerRegistrationStateCommand = SessionV3SetTriggerRegistrationStateCommand;
+export type WorkflowSignalExecutionCommand = SessionV3SignalExecutionCommand;
+
+export interface WorkflowSessionSelection extends SessionV3WorkflowSelection {
+	/**
+	 * Captured user-facing facts remain usable if the current catalog item
+	 * becomes unavailable. Never render Artifact identifiers as a fallback.
+	 */
+	displayName?: string;
+	description?: string;
+}
+
+export interface WorkflowSessionSnapshot extends Omit<SessionV3UnifiedSessionSnapshot, 'selection'> {
+	selection?: WorkflowSessionSelection;
+}
+
 export interface WorkflowSessionTurnSnapshot {
 	sessionID: WorkflowSessionID;
 	baseRevision: SessionRevision;
@@ -54,7 +104,7 @@ export interface WorkflowSessionTurnSnapshot {
 
 export type WorkflowSessionWorkflowProjection = SessionV3WorkflowProjection;
 export type WorkflowExecution = SessionV3Execution;
-export type WorkflowExecutionState = SessionV3ExecutionState;
+export type WorkflowActivity = SessionV3WorkflowProjection['activities'][number];
 export type WorkflowExecutionOutcome = SessionV3ExecutionOutcome;
 export type WorkflowWorkItem = SessionV3WorkItem;
 export type WorkflowWait = SessionV3Wait;
@@ -67,17 +117,27 @@ export enum WorkflowSessionEventOwner {
 	Workflow = 'workflow',
 }
 
+export interface WorkflowSessionCommandRejection {
+	code: string;
+	message: string;
+	owner?: 'base' | 'workflow' | 'turn' | 'execution' | 'binding' | 'conversation';
+	retryable?: boolean;
+	details?: WorkflowSessionCanonicalValue;
+}
+
 /**
  * Owner-aware notification metadata. Notifications request a snapshot refresh;
  * they never contain rendering state.
  */
 export interface WorkflowSessionRuntimeEvent extends Omit<SessionV3RuntimeEvent, 'owner'> {
-	owner?: WorkflowSessionEventOwner;
+	owner: WorkflowSessionEventOwner;
 	baseSequence?: number;
 	workflowSequence?: number;
 }
 
 export interface WorkflowSessionCommandReceipt extends SessionV3CommandReceipt {
+	rejection?: WorkflowSessionCommandRejection;
+
 	/**
 	 * True when the command reached its durable admission checkpoint.
 	 *
@@ -87,7 +147,6 @@ export interface WorkflowSessionCommandReceipt extends SessionV3CommandReceipt {
 	committed?: boolean;
 
 	turnID?: TurnID;
-	turnRevision?: number;
 }
 
 export enum WorkflowSessionSnapshotObservationKind {
@@ -217,6 +276,10 @@ export interface WorkflowSessionDiscoveryAPI {
 }
 
 export interface WorkflowSessionSubmissionDraft {
+	/**
+	 * This is a local preparation draft. It does not establish a Session,
+	 * Execution, or persisted Workflow selection until a durable command.
+	 */
 	message?: SessionUserInput;
 	data?: WorkflowSessionCanonicalValue;
 	configuration?: SessionConfiguration;
