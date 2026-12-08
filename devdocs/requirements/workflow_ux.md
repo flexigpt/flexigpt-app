@@ -1,617 +1,1713 @@
-# Session UX proposal for Agents and Workflows
+# WorkflowSession UX and UI specification
 
-## 1. Terminology and recommended direction
+## 1. Goal, objectives, and scope
 
-**One tab represents one Session.** A Session contains its messages, configuration, Workflow runs, results, and pending requests.
+### 1.1 Goal
 
-“Chat” is the page name. “Conversation” is mostly a synonym in the existing source. Neither term represents an additional user-facing object in this proposal. The functional term below is Session.
+Provide a simple conversation surface for LLM-oriented work, with Workflow orchestration available through the same composer and activity timeline.
 
-| Term              | Defined meaning                                                                                                                             |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Session           | The persistent unit displayed in one tab. A new tab remains a Session draft until the first accepted action creates the persistent Session. |
-| Agent             | A reusable reasoning configuration, including instructions and selected capabilities.                                                       |
-| Workflow          | A declared process that coordinates Agents, Models, Tools, and other operations.                                                            |
-| Run               | An execution of Agent behavior or a Workflow. A Run belongs to a Session. A normal Agent Run can remain open between messages.              |
-| Participant       | An Agent or Model role within a Workflow. The same Agent can serve several distinct roles.                                                  |
-| Session responder | The Agent currently receiving ordinary Session messages. Background Workflow participants are not automatically Session responders.         |
+Ordinary use should require only message entry and submission. Workflow selection, configuration, attachments, Tools, Skills, MCP, and Workspace context should have suitable defaults. Additional controls remain available when the user needs them.
 
-A Workflow Run and its child work remain in the same Session. Additional participants do not automatically create tabs.
+### 1.2 Objectives
 
-### Recommended direction
+The implementation shall:
 
-Enhance the existing composer and execution controls into one shared experience for Agents and Workflows.
+- Make Workflow selection compulsory and visible.
+- Preserve the current low-effort ordinary-message experience through Base Workflow.
+- Make a valid effective Model compulsory.
+- Use application defaults when the Workflow, selected Agent, and consumer configuration omit a Model.
+- Allow consumer overrides for all applicable Workflow execution choices.
+- Keep the visible composer close to its current layout.
+- Place additional business input behind a compact composer input modal.
+- Present messages, process activity, requests, and results in one chronological pane.
+- Preserve automatic Tool execution and automatic continuation.
+- Provide clear manual controls without requiring routine manual intervention.
+- Restore accepted work accurately after navigation, tab closure, or application restart.
+- Preserve all current Session, Turn, Tool, Skill, MCP, attachment, App, inspection, search, export, and deletion functions.
 
-The proposed changes are:
+### 1.3 Breaking cutover
 
-- Extend the Agent selector to include Workflows.
-- Retain the existing Model, parameter, Tool, Skill, MCP, Workspace, and attachment controls.
-- Extend those controls to show Workflow contributions, shared defaults, and scoped consumer overrides.
-- Enhance current Tool activity and approval handling into one shared runtime review experience.
-- Add compact Workflow progress and explicit final results.
+This is a breaking cutover from Session v2 to v3. The replacement application feature and public frontend surface shall be named `WorkflowSession`.
 
-A valid Model remains compulsory. This experience supports LLM-oriented Workflows, including Workflows that inherit the Model from the composer.
+- Previous Sessions are not expected to load.
+- Session migration is outside scope.
+- Compatibility aliases and fallback reads through previous Session APIs are outside scope.
+- Previous cached tab state can be discarded through a new local view-state version.
+- New code shall use `workflowsession` naming rather than `sessionv3`, `sessionv2`, or separate application-facing BaseSession and WorkflowSession paths.
+- The backend BaseSession implementation remains the private execution foundation described by the unified requirements.
 
-The result is an extension of the current Session UX, rather than a separate Workflow application.
+### 1.4 Source basis
 
-## 2. Existing foundation and enhancements
+Target lifecycle and ownership follow `devdocs/requirements/unified_workflowsession.md`, together with the product requirements in this document.
 
-| Area                 | Current foundation                                                                                                 | Proposed enhancement                                                                                      |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| Selection            | Searchable Agent selector, default Agent, availability, and details.                                               | Agents and Workflows in the same selector.                                                                |
-| Configuration        | Inherited Agent contributions remain visible in existing controls. Consumer choices can override inherited values. | Apply the same model to Workflow entry settings and participant settings, with explicit scope.            |
-| Input                | Message text, attachments, templates, and structured Tool options.                                                 | Add typed Workflow input within the same composer experience.                                             |
-| Active work          | Tool activity chips, manual execution, retry, skip, error submission, and continuation.                            | Extend the active-work area to cover Workflow steps and pending requests.                                 |
-| Approvals            | Existing wait modal with MCP details, allowed resolutions, structured input, and expiry.                           | Enhance the same review flow to handle multiple requests, human work, and recovery.                       |
-| Progress and history | Streams, partial output, Tool results, message details, tabs, search, reopening, and export.                       | Add participant attribution, concurrent activity, explicit Workflow outcomes, and multiple Run awareness. |
+Current frontend observations come from the supplied application interfaces, façades, specifications, composer, message rendering, Session projections, controls, tab management, search, and MCP App source.
 
-These foundations are present in the supplied frontend source. Workflow execution, participant-scoped configuration, and the complete review experience are proposed enhancements, not existing frontend behavior.
+The public contract additions identified below describe requirements for the supplied frontend surface. Some required facts may already exist inside Go and need transport exposure or stronger typing.
 
-## 3. Shared selection and composer behavior
+## 2. Canonical model and architectural invariants
 
-### 3.1 Agent/Workflow selection
+### 2.1 Canonical lifecycle terms
 
-The current Agent selector becomes a grouped selector:
+The implementation and technical documentation shall use these lifecycle terms.
 
-- Agents, including Base and the configured default.
-- Workflows.
+| Term          | Meaning                                                                                                  |
+| ------------- | -------------------------------------------------------------------------------------------------------- |
+| Session       | The durable interaction context represented by one tab                                                   |
+| Execution     | One accepted Workflow invocation, including its process work, Turns, waits, attempts, and outcome        |
+| Turn          | One coherent Model interaction, including Model operations, Model-originated Tool work, and continuation |
+| Workflow      | The selected process definition used for future submissions                                              |
+| Participant   | A named role or call within a Workflow                                                                   |
+| Activity card | A frontend presentation of a message, operation, request, result, or other visible execution fact        |
 
-Selecting an Agent prepares the existing message flow.
+A new submission creates an Execution.
 
-Selecting a Workflow prepares a new Workflow Run. Selection alone neither starts execution nor activates declared triggers.
+A Turn continuation, Tool response, human response, signal, or wait resolution targets existing work. These commands retain their distinct meanings.
 
-The configured default Agent remains the starting selection for a new Session. Previous Workflow use does not silently become the default action for the next Session.
+A long-lived Execution can accept several explicit responses or signals. Ordinary Base Workflow messages normally create separate, short Executions.
 
-### 3.2 The composer remains the configuration entry point
+An activity card is a rendering model. It introduces no additional durable application aggregate.
 
-Selecting a Workflow retains the current configuration controls.
+### 2.2 User-facing Session name
 
-The composer continues to answer:
+The current user-facing name remains “Conversation” and “Conversations”.
 
-- Which Model and parameters are effective?
-- Which Tools, Skills, and MCP capabilities are available?
-- Which Workspace and attachments are included?
-- Which values come from defaults?
-- Which values have explicit consumer overrides?
+A central presentation module shall supply:
 
-Workflow selection changes the meaning and scope of the displayed configuration. It does not replace configuration with a read-only process description.
+- Singular and plural Session labels.
+- New, search, export, delete, rename, and empty-state wording.
+- Sentence-formatting helpers where a simple label substitution is insufficient.
 
-For a simple Workflow with inherited settings, the experience remains close to the current Agent experience.
+Changing that module shall be sufficient to change the user-facing Session name.
 
-For a Workflow with different participant configurations, the same controls expose those differences through their existing selected-item and details patterns.
+Application code shall continue to use Session terminology. A separate internal Conversation or Chat lifecycle shall not be introduced.
 
-### Decision and tradeoff
+Execution and Turn details can use contextual wording:
 
-A shared selector and composer are preferred over separate Workflow launch and configuration screens.
+- Workflow display name and execution state.
+- Participant role and Agent display name.
+- “Current response” for Turn-specific controls.
+- “Execution details” where an explicit lifecycle label is useful.
 
-A separate launch screen could present every process setting at once. It would also duplicate the existing Model and capability controls. The shared composer preserves familiar defaults and places additional control inside existing menus and options.
+### 2.3 Simplicity and progressive disclosure
 
-## 4. Defaults, Workflow settings, and consumer overrides
+The default surface shall provide:
 
-### 4.1 Run entry configuration
+- A selected Workflow.
+- An effective Model.
+- The current configuration controls.
+- The text composer.
+- Send or start.
+- Additional input only when required.
+- Manual-action and review indicators only when relevant.
 
-Run entry configuration means the execution settings supplied when a Workflow Run starts:
+Optional configuration shall remain accessible through existing dropdown, selected-item, and modal patterns.
 
-- Model selection and Model parameters.
-- Instructions.
-- Tools.
-- Skills and their active state.
-- MCP selections.
-- Workspace contributions.
-- Applicable history and context settings.
+Routine use shall not require a launch wizard, participant-by-participant setup, or repeated approval of inherited defaults.
 
-Run entry configuration is separate from Workflow business input.
+### 2.4 Separation of concerns
 
-For example, a release identifier is business input. A selected Model and an additional review Skill are execution configuration.
+The architecture shall preserve these responsibilities:
 
-Both belong to the same preparation experience, but remain distinguishable.
+- WorkflowSession coordinates Session commands, selection, admission, and composed reads.
+- Workflow execution owns process scheduling, direct WorkItems, graph waits, retries, resources, and cleanup.
+- Base execution owns Turns, Model operations, Model-originated Tools, continuation, Skills, and Apps.
+- Native domain services own their existing Model, attachment, Tool, MCP, Skill, and Workspace behavior.
+- Canonical Store persistence owns durable Session facts and semantic export.
+- The frontend owns drafts, presentation, navigation, and explicit user intent.
 
-### 4.2 Default inheritance
+The frontend shall observe accepted automation rather than implement another scheduler.
 
-The normal case requires no manual configuration.
+### 2.5 One canonical conversation history
 
-A participant can receive its configuration from:
+The visible timeline and Model conversation history have separate purposes.
 
-- Explicit Workflow call settings.
-- The selected Agent and its contributions.
+- Admitted messages and published content form canonical conversation history.
+- Execution activity can appear in the same visual pane without entering Model history.
+- Isolated participant transcripts retain their execution scope.
+- Publication makes selected content available to the Session conversation through the backend publication contract.
+- Display, expansion, filtering, and inspection have no conversation-publication side effect.
+
+### 2.6 Defaults, consumer intent, and captured evidence
+
+The implementation shall retain separate representations for:
+
+- Inherited defaults.
+- Explicit consumer overrides.
+- Effective preparation.
+- Accepted execution configuration.
+- Immutable operation evidence.
+
+Displaying an inherited value shall preserve its inherited status.
+
+Changes to current Session defaults or source Artifacts affect future admissions. Accepted Executions, Turns, and Model operations retain their captured facts.
+
+### 2.7 Complete consumer override capability
+
+The user shall be able to override all applicable execution choices supplied by a Workflow, Agent, or inherited configuration.
+
+This includes choices supplied directly by Workflow source, rather than only choices already exposed as replaceable bindings.
+
+Replacement remains subject to:
+
+- Required callable interfaces.
+- Supported Model capabilities.
+- Authorization policy.
+- Supported context destinations.
+- Execution limits and other enforced process constraints.
+
+These conditions are validation boundaries. They do not turn inherited selections into permanently read-only UI values.
+
+### 2.8 Stable ownership
+
+Controls and responses shall retain the identity of their owning:
+
+- Session.
+- Execution.
+- Turn.
+- WorkItem or attempt.
+- ToolCall.
+- Wait.
+- App instance and view.
+
+Changing selection or inspecting another activity shall preserve the ownership of accepted work.
+
+### 2.9 Durable acceptance and observation
+
+Acceptance means the stated command has been durably admitted.
+
+- Acceptance does not imply execution completion.
+- An accepted submission can remain queued or pending preparation.
+- Notifications request state refresh.
+- Authoritative snapshots repair missed notifications.
+- Base and Workflow versions and event cursors remain independently tracked.
+- Command retries after an interrupted response reuse the original command identity and request value.
+
+### 2.10 Internal identifiers remain internal
+
+Runtime and storage identifiers shall remain outside rendered UI presentation.
+
+This includes labels, tooltips, accessible names, notifications, errors, inspection panels, and empty-state fallbacks.
+
+User-facing presentation shall use:
+
+- Display names.
+- Logical names that are intended for users.
+- Participant roles.
+- Step titles.
+- Meaningful source descriptions.
+- Generic type labels when a name is unavailable.
+
+Examples of acceptable fallbacks include “Tool”, “Workflow step”, “Participant”, and “Unavailable Model”.
+
+Artifact identifiers, command identifiers, provider-routing names, internal paths, opaque handles, and digests shall not become fallback display names.
+
+Identifiers remain available internally for routing, deduplication, and semantic export. User-authored business identifiers and message content retain their original meaning.
+
+## 3. Functional requirements and default behavior
+
+### 3.1 Default-selection rules
+
+| Area                      | Default behavior                                                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Workflow                  | Configured application default, otherwise Base Workflow                                                                   |
+| Agent role                | Workflow-declared Agent, otherwise the applicable configured Agent default or Base Agent                                  |
+| Model                     | Explicit applicable consumer selection, otherwise Workflow or Agent selection, otherwise the existing application default |
+| Model parameters          | Existing inherited defaults until explicitly changed                                                                      |
+| Instructions              | Existing applicable Model, Agent, Workflow, Workspace, and consumer contributions                                         |
+| Tools                     | Existing applicable inherited selections and execution settings                                                           |
+| Skills                    | Existing enabled, active, and instruction-only distinctions                                                               |
+| MCP                       | Existing selected or inherited integrations under their current configuration and policy                                  |
+| Workspace                 | Existing configured default and applicable selection behavior                                                             |
+| History                   | Existing application and Session history behavior                                                                         |
+| Attachments               | Shared user-message input by default                                                                                      |
+| Additional business input | Valid declared defaults, with required omissions indicated                                                                |
+| Tool execution            | Existing automatic or manual settings                                                                                     |
+| Continuation              | Existing automatic-continuation behavior and explicit holds                                                               |
+| Triggers                  | Explicit activation, separate from a direct submission                                                                    |
+
+An invalid explicit selection shall remain visible for correction. Automatic fallback applies to omitted selections.
+
+Selecting an Agent replaces the applicable role binding. It does not combine that Agent with Base Agent.
+
+A direct Model step can retain its Model target without an artificial Agent selection.
+
+### 3.2 Compulsory Model behavior
+
+A valid effective Model is compulsory for work launched from this surface.
+
+- When a Workflow selects a Model, that selection supplies the inherited value.
+- When the selected Agent supplies a Model, that selection supplies the inherited value where applicable.
+- When both omit a Model, the existing configured application default is selected automatically.
+- Several valid participant Models satisfy the requirement without another global user selection.
+- A Workflow with valid empty business input still requires an effective Model.
+- Direct operations remain direct operations. The Model requirement creates no synthetic Model call or Turn.
+
+When the current Model catalog contains zero runnable Models:
+
+- New Execution submission is unavailable.
+- The UI presents the existing Model setup route.
+- Inspection, draft preparation, configuration repair, export, deletion, and controls needed to settle existing work remain accessible.
+
+This product scope is LLM-oriented, with direct process operations between Model interactions.
+
+### 3.3 Readiness uses existing states
+
+Readiness shall be derived from existing manager and runtime state.
+
+Examples include:
+
+- Model catalog loading and runnable-Model state.
+- Selected option availability.
+- MCP configuration, connection, discovery, and authorization state.
+- Workspace selection resolution.
+- Tool argument validity.
+- Skill availability.
+- Runtime action eligibility.
+- Session initialization and closing state.
+
+The implementation shall preserve the existing preparation and admission paths.
+
+Additional credential probes, test inference calls, duplicate connection checks, or a separate frontend readiness service are outside this design.
+
+A configuration preview can compose existing facts for display and validation. It shall not create a second health-check system.
+
+The backend remains authoritative when sources or runtime state change between presentation and command admission.
+
+### 3.4 Functional preservation
+
+The replacement shall retain:
+
+- Session creation, naming, configuration, listing, search, reading, export, and deletion.
+- Multiple historical Turns and Executions.
+- Agent and Model selection.
+- Model parameters and provider-specific settings.
+- Instructions and instruction Artifact overrides.
+- Workspace selection and contribution overrides.
+- Tools, arguments, and automatic-execution settings.
+- Enabled, active, and instruction-only Skills.
+- MCP instructions, Tools, resources, templates, prompts, policy, and authorization.
+- Text and attachment submission.
+- Captured attachment reuse.
+- Approved App context.
+- Text and thinking streaming.
+- Provider protocol output.
+- Usage, preparation diagnostics, and debugger information.
+- Manual Tool execution, retry, skip, error completion, and continuation.
+- Automation holds.
+- Turn pause, resume, and cancellation.
+- Recovery review.
+- Edit-and-resend and explicit Tool-result carry-forward.
+- Skill templates and instruction previews.
+- App views, App Tools, resource reads, and context staging.
+- Automatic Tool execution and automatic continuation.
+
+Workflow execution adds direct operations, concurrency, process waits, child work, retries, triggers, budgets, reconciliation, and cleanup to that foundation.
+
+## 4. Common UX surfaces
+
+### 4.1 Composer
+
+The composer remains the primary input and configuration surface.
+
+It contains:
+
+- Compulsory Workflow selection.
+- Applicable Agent or participant selection.
+- Model and parameter controls.
+- Existing attachment and capability dropdowns.
+- Primary text input.
+- Conditional manual-action chips.
+- One review chip.
+- A conditional additional-input button.
+- The primary submission button.
+
+The composer can remain visually compact while an Execution contains substantial process activity.
+
+Opening the composer during execution can permit preparation of later work. Submission and runtime action eligibility are evaluated separately from text-editing availability.
+
+### 4.2 Additional-input button and modal
+
+A circular additional-input button appears directly above the primary Send or start button when the selected Workflow needs business input beyond the main text editor.
+
+The button is absent for ordinary Base Workflow messaging.
+
+#### Indicator states
+
+| State                                      | Presentation                               | Submission effect                                     |
+| ------------------------------------------ | ------------------------------------------ | ----------------------------------------------------- |
+| Required values missing or input invalid   | Red ring and an incomplete/error glyph     | Start unavailable                                     |
+| Valid defaults available                   | Orange ring                                | Start available when other requirements are satisfied |
+| Valid consumer-edited values               | Orange ring with a small edited-state mark | Start available when other requirements are satisfied |
+| Optional editable input, currently omitted | Orange ring                                | Start available                                       |
+| Input description loading                  | Neutral loading presentation               | Start waits for required entry information            |
+| Input description unavailable              | Error presentation with a repair action    | Start unavailable for that Workflow                   |
+
+Orange indicates that additional input is available for review or editing. It does not indicate an error.
+
+Color shall have a text and accessible-name equivalent, such as:
+
+- “Additional input: two required values missing.”
+- “Additional input: using defaults.”
+- “Additional input: edited.”
+- “Additional input: optional values available.”
+
+A tooltip and the modal header can provide the short “Using defaults” or “Edited” summary without adding a permanent field panel.
+
+#### Modal behavior
+
+The modal contains:
+
+- Required and optional business fields.
+- Declared defaults.
+- Validation feedback.
+- A complete JSON alternative where supported.
+- An explicit example-insertion action.
+- Reset-to-default actions.
+
+Closing the modal preserves its draft, including incomplete input.
+
+“Done” validates and focuses the first unresolved field when necessary. Closing the modal does not imply submission.
+
+Text intended as the main message or primary free-text business input remains in the composer.
+
+### 4.3 Unified chronological timeline
+
+The current message pane becomes a heterogeneous activity timeline.
+
+It contains, as applicable:
+
+- User messages.
+- Accepted execution-start records.
+- Model responses and thinking.
+- Model-originated Tool activity.
+- App-originated Tool activity.
+- Direct Workflow operations.
+- Workflow decisions.
+- Requests and waits.
+- Retry attempts.
+- Child-work summaries.
+- Reconciliation and cleanup.
+- Final results and terminal outcomes.
+
+Ordinary Base Workflow messaging retains its familiar user-message and assistant-response structure.
+
+A separate activity sidebar or execution-output pane is unnecessary.
+
+### 4.4 Activity card structure
+
+An activity-card layer shall wrap or reuse the current message card.
+
+A card can contain:
+
+- Type-appropriate icon.
+- Role or activity label.
+- Agent, participant, or step display name.
+- Workflow display name where needed for attribution.
+- State.
+- Main content.
+- Relevant Tool calls and outputs.
+- Media.
+- Compact controls or links to review.
+- Expanded details.
+
+For Model responses, the current CPU icon remains suitable. Attribution can read:
+
+> Reviewer · Review Agent
+
+A direct process operation can read:
+
+> Workflow step · Publish release
+
+A declared condition can read:
+
+> Workflow decision · Choose review route
+
+An App-originated request can read:
+
+> App request · Release dashboard
+
+### 4.5 Activity origin remains clear
+
+| Activity                             | Presentation meaning                                                    |
+| ------------------------------------ | ----------------------------------------------------------------------- |
+| Model-originated Tool call           | The Model requested the operation within its Turn                       |
+| Provider-managed Tool                | The provider performed work within Model execution                      |
+| Direct Workflow Tool step            | The Workflow scheduled the operation directly                           |
+| Workflow condition or transformation | The process evaluated a declared operation                              |
+| App-originated Tool call             | The App requested the operation through its original Turn and App scope |
+| Human response                       | The user answered a named request                                       |
+| Recovery or compensation             | The runtime performed the stated recovery activity                      |
+
+The presentation shall retain these distinctions in summaries and details.
+
+A generic CPU or Tool icon alone is insufficient when the origin affects available actions or interpretation.
+
+### 4.6 Ordering and concurrency
+
+The timeline uses occurrence order.
+
+- A card retains its position while streaming or changing state.
+- Updating a card does not move it to the end.
+- Concurrent Executions can interleave in the same timeline.
+- Attribution identifies each card’s owning process and participant.
+- New meaningful attempts and outcomes appear at their occurrence position.
+- Activity inside a card is ordered within that card.
+
+Per-owner event sequence numbers shall not be compared to establish a global visual order.
+
+Internal bookkeeping remains collapsed or omitted according to its user/audit visibility. Its detailed evidence remains accessible through the relevant card.
+
+### 4.7 Composer chips and review access
+
+Composer chips provide compact runtime access:
+
+- Eligible manual Tool calls.
+- Eligible manual Workflow steps.
+- Results waiting for continuation.
+- Accepted staged input.
+- One review chip with the pending-request count.
+
+The review chip opens the common request-review modal.
+
+When the composer is hidden, a compact pending-action indicator remains accessible from the active Execution card or existing floating controls. Activating it reveals the relevant composer controls or review modal.
+
+### 4.8 Keyboard and accessibility
+
+Ariakit remains the preferred primitive library. It supplies menu, tab, focus, and dialog behavior where those primitives are used correctly.
+
+Application-specific keyboard behavior still requires explicit implementation.
+
+All functions shall support:
+
+- Keyboard activation.
+- Predictable focus order.
+- Visible focus.
+- Accessible names.
+- Disabled-state explanations.
+- Modal focus containment.
+- Focus restoration to the active opener.
+- Escape behavior that preserves drafts where closing is allowed.
+- First-error focus after failed validation.
+
+Streaming and background updates shall preserve focus and the user’s inspection target.
+
+Pending counts and state changes can use concise announcements. Token-by-token output shall not repeatedly announce the full message.
+
+## 5. UX flows
+
+### 5.1 Open a new Session draft
+
+A new tab opens with:
+
+- The effective default Workflow.
+- Applicable default Agent selection.
+- Effective Model selection.
+- Existing default configuration.
+- Empty text input.
+- No additional-input button unless the Workflow requires additional business input.
+
+For Base Workflow, the user can type and send immediately when the existing Model state permits execution.
+
+Selecting a Workflow, editing configuration, or opening an input modal remains draft preparation. The first accepted persistent action establishes the Session.
+
+Previous Workflow use shall not become the default for another new Session unless the application default was explicitly changed.
+
+### 5.2 Select or change the Workflow
+
+The compulsory Workflow selector uses the current searchable dropdown pattern.
+
+It shows:
+
+- Name and description.
+- Availability.
+- Selected state.
+- Details access.
+- Relevant entry requirements.
+
+Selecting a Workflow updates:
+
+- Entry input.
+- Participant roles.
+- Effective configuration.
+- Additional-input requirements.
+- Submission wording.
+
+Applicable explicit consumer choices remain consumer choices. Inherited values are recalculated from the new process.
+
+An override whose former destination is unavailable remains visible for correction or reset.
+
+For an existing Session, an accepted selection change affects future admissions. Existing Executions retain their captured selection.
+
+### 5.3 Configure shared and participant-specific choices
+
+Normal composer edits apply to the displayed preparation scope.
+
+For a non-Base Workflow, the default scope is:
+
+> Shared for the next execution
+
+Options provide:
+
+- Shared execution settings.
+- Named participant settings.
+- Named call or direct-operation settings.
+
+The scope is stated in the selected-item area of the relevant control.
+
+#### Precedence
+
+Applicable consumer choices take priority in this order:
+
+- Participant- or call-specific consumer override.
+- Shared execution consumer override.
+- Workflow call configuration.
+- Selected Agent contributions.
 - Workflow entry defaults.
 - Session defaults.
 - Application defaults.
 
-A Workflow that supplies no Model or Model settings uses the applicable composer defaults.
+Model target replacement is applied through the target-selection contract. Once replaced, that effective target becomes authoritative for preparation.
 
-Selected shared Skills, Tools, and MCP capabilities are also available to eligible LLM participants through the shared configuration. Their presence means availability, not guaranteed use.
+#### Collections
 
-The Workflow therefore remains understandable as several participants working with shared defaults, with specific configurations where required.
+Tools, Skills, MCP selections, and instruction sources support:
 
-### 4.3 Consumer override precedence
+- Identity-based combination.
+- More-specific item configuration.
+- Explicit exclusion.
+- Full replacement where applicable.
+- Restoration of inheritance.
 
-Explicit consumer changes take priority over inherited configurable values.
+Removing an LLM-available Tool leaves an explicit Workflow operation visible under its own target settings.
 
-The proposed precedence is:
+#### Model controls
 
-| Priority | Configuration source                                                           |
-| -------- | ------------------------------------------------------------------------------ |
-| Highest  | Explicit consumer override for a specific participant or call                  |
-| 2        | Explicit shared consumer override for the Run                                  |
-| 3        | Workflow participant/call configuration, including its selected Agent baseline |
-| 4        | Workflow entry defaults                                                        |
-| 5        | Session defaults                                                               |
-| Lowest   | Application defaults                                                           |
+The Model control shows:
 
-Workflow call settings take precedence over the Agent baseline that the call uses.
+- One effective Model when shared.
+- “Multiple Models” when participants differ.
+- The source of an inherited selection.
+- Explicit override state.
+- Reset actions.
 
-Required interfaces, authorization rules, and fixed target constraints are boundaries on configuration. Those constraints remain authoritative rather than acting as another default layer.
+Parameter controls show a shared value or “Multiple values”.
 
-Two distinctions are essential:
+Provider-specific compatibility follows the affected participants’ existing capability information.
 
-- A displayed inherited value remains a default until explicitly changed.
-- An explicit consumer choice remains an override until reset.
+### 5.4 Enter text and additional business input
 
-Selecting a Workflow preserves applicable consumer choices. It does not silently convert every displayed Session default into a shared override.
+The composer remains the primary free-text surface.
 
-Fallback resolves an omitted value. An invalid explicit selection produces an actionable problem rather than silent substitution.
+Default behavior is:
 
-### 4.4 Default edit scope
+- Composer text becomes shared user-message input.
+- Additional business fields appear in the input modal.
+- A Workflow-declared primary text destination can connect composer text to its business input.
+- That connection is supplied by the entry description rather than inferred from field names.
 
-In Workflow preparation, ordinary composer edits apply as shared overrides for the new Run.
+Examples:
+
+| Workflow entry                               | Composer                                              | Additional-input modal                   |
+| -------------------------------------------- | ----------------------------------------------------- | ---------------------------------------- |
+| Standard message                             | Message text                                          | Absent                                   |
+| Primary request plus release options         | Request text                                          | Release identifier, environment, options |
+| Structured object with no primary text field | Optional shared message                               | Business object                          |
+| String business input                        | Primary string input, with its destination identified | Additional fields only if declared       |
+| Valid empty input                            | Optional message                                      | Defaults or optional fields, if any      |
+
+Omission, empty string, zero, `false`, empty collections, and `null` retain their contract meanings.
+
+A business field named “model” remains a business field.
+
+### 5.5 Attach files, folders, links, and other context
+
+Attaching content uses the current picker and dropdown behavior.
+
+The default destination is shared user-message input.
+
+This preserves:
+
+- File and folder selection.
+- Folder filtering.
+- Added and not-added candidates.
+- Content-mode selection.
+- Missing-file correction.
+- URL normalization.
+- Attachment capture.
+- Historical captured handles.
+
+The attachment dropdown can expose destination overrides when supported by the Workflow entry contract.
+
+Additional destination controls remain optional. Ordinary attachments need no routing setup.
+
+The default user-message destination establishes the canonical input location. A Workflow then uses that shared input through its declared context policy.
+
+Where a requested destination is unsupported, the UI preserves the attachment and identifies the correction needed.
+
+Approved App context retains its original ownership and continuation route.
+
+### 5.6 Save preferences and submit new work
+
+The frontend distinguishes Session preferences from one-execution overrides.
+
+#### Base Workflow preferences
+
+Normal Base Workflow composer preferences retain the current persistent-choice behavior.
+
+- Accepted preferences become Session defaults for later submissions.
+- A new Session can capture them during creation.
+- An existing Session saves changed defaults through the configuration command.
+- Submission captures the intended configuration for that Execution.
+
+If default saving succeeds and submission is rejected, the draft remains and the UI can state:
+
+> Settings saved. Message requires correction.
+
+#### Other Workflow overrides
+
+Shared and participant-specific overrides apply to the prepared Execution.
+
+An explicit “Use as conversation defaults” action can save applicable shared values as Session defaults. Participant-specific values remain associated with their named process destinations.
+
+#### Automatic save during execution
+
+Accepted runtime work is saved by the backend.
+
+The frontend shall:
+
+- Submit durable commands.
+- Observe execution state.
+- Retain pending command identities.
+- Avoid separate message or graph persistence.
+- Distinguish a save/admission failure from a state-refresh failure.
+
+An accepted pending submission has a durable recorded intent even when its first Turn is still being prepared.
+
+Live streamed content can advance between durable checkpoints. The UI shall not claim per-token persistence without an authoritative checkpoint fact.
+
+### 5.7 Handle submission acceptance and failure
+
+The primary action identifies its meaning:
+
+- Send message.
+- Start execution.
+- Stage input.
+- Send and continue.
+- Submit response.
+- Replace and start.
+
+The UI distinguishes:
+
+| State                           | Behavior                                                  |
+| ------------------------------- | --------------------------------------------------------- |
+| Preparing                       | Submission is being constructed and admitted              |
+| Rejected                        | Draft and configuration remain editable                   |
+| Accepted and pending            | Execution is recorded and preparation continues           |
+| Queued                          | Execution is waiting for applicable work                  |
+| Running                         | Activity is progressing                                   |
+| Refresh failed after acceptance | Accepted state remains visible; observation can retry     |
+| Response outcome unknown        | Acceptance is checked using the original command identity |
+
+Preparation errors identify the affected input, participant, or contribution.
+
+Draft clearing follows durable acceptance. An accepted submission shall not be reconstructed as an unsubmitted message because a later refresh fails.
+
+### 5.8 Prepare the next action after acceptance
+
+For Base Workflow, the composer remains ready for the next ordinary message when foreground admission permits it.
+
+For another Workflow:
+
+- The accepted launch becomes historical timeline content.
+- The previous launch action is disarmed.
+- “New execution” prepares another invocation.
+- “Message” visibly selects Base Workflow for ordinary input.
+
+The selected Workflow remains explicit until changed.
+
+This keeps repeated process execution deliberate while preserving a simple route back to ordinary messaging.
+
+A targeted Turn continuation or execution response identifies its existing destination in the composer. It does not create another Execution.
+
+### 5.9 Observe execution and automatic progress
+
+The timeline displays current activity without requiring the composer to remain open.
+
+Supported summaries include:
+
+| Process behavior | Compact summary                         |
+| ---------------- | --------------------------------------- |
+| Ordered work     | Current step                            |
+| Parallel work    | Running and settled branch counts       |
+| Collection work  | Completed count and known total         |
+| Repetition       | Current iteration and limit             |
+| State machine    | Current state and awaited condition     |
+| Child work       | Child status and relationship           |
+| Retry            | Attempt and scheduled retry time        |
+| Resource wait    | Current capacity or resource dependency |
+| Recovery         | Reconciliation activity                 |
+| Cleanup          | Cleanup progress and outcome            |
+
+Percentages require a reliable total.
+
+Several states can coexist. An Execution can have an approval request while other branches continue.
+
+Automatic progress remains runtime-owned:
+
+- Automatic Model Tool calls execute under existing settings and policy.
+- Automatic continuation submits eligible results within the same Turn.
+- Automatic Workflow WorkItems follow process scheduling.
+- Settled Base work advances its owning Workflow at the declared completion boundary.
+
+Reopening or rerendering shall not initiate these operations again.
+
+### 5.10 Execute manual Tools and manual Workflow steps
+
+Eligible manual work appears as composer chips using the existing interaction pattern.
+
+#### Model-originated Tool work
+
+The chip can provide the existing eligible actions:
+
+- Execute.
+- Retry.
+- Skip.
+- Use error.
+- Inspect.
+
+Batch controls can provide:
+
+- Execute pending Tools.
+- Execute and continue.
+
+#### Direct Workflow work
+
+Manual direct operations use comparable chips with explicit step attribution.
+
+Their execute and retry actions target the Workflow WorkItem.
+
+The available action set follows the backend contract. Model Tool actions such as Skip and Use error are offered to direct Workflow work only when an equivalent process action is explicitly supported.
+
+#### Blocking behavior
+
+Actions remain unavailable while their required dependencies are unresolved.
 
 Examples include:
 
-- Selecting another Model.
-- Setting a temperature.
-- Adding a Skill.
-- Removing an inherited optional Tool.
-- Changing an applicable MCP selection.
+- Continuation waiting for required Tool results.
+- Tool execution waiting for authorization.
+- Execution start waiting for required business input.
+- A retry waiting for an eligible lifecycle state.
+- Foreground submission waiting for the current foreground owner to settle.
 
-The affected scope is stated in the selected-item area: “Shared for this Run”.
+The disabled action identifies the reason and provides access to the relevant chip or review item.
 
-The enhanced existing options modal provides narrower control:
+Independent background work and unrelated Sessions remain usable.
 
-- Shared Run settings.
-- A specific participant or call.
+### 5.11 Review permissions, human requests, authentication, and recovery
 
-Participant-level changes apply to the named role or call, not to the Agent definition globally. This matters when one Agent is used for several different tasks.
+One review chip provides access to all pending review items in the Session.
 
-Fixed values remain visible with their reason. The scope summary identifies affected participants and any fixed exceptions. Incompatible overrides within the selected scope require correction before start.
+The modal supports navigation between items and grouping by Execution.
 
-### 4.5 Existing controls show the effective configuration
+Each item shows:
 
-| Existing control | Workflow enhancement                                                                                                                                         |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Model            | Show the effective Model, or “Multiple Models” when participant Models differ. Opening the control shows the shared setting and participant selections.      |
-| Model parameters | Show the effective value, or “Multiple values” when necessary. An ordinary edit creates a shared Run override.                                               |
-| Tools            | Show shared LLM capabilities and participant contributions. Explicit Workflow Tool operations remain distinguishable from Tools available for LLM selection. |
-| Skills           | Show shared Skills and participant-specific Skills. Preserve the current enabled, active, and instruction-only distinctions.                                 |
-| MCP              | Show selected servers, their contributions, and the participants or steps that use them.                                                                     |
-| Workspace        | Show the selected contribution source and its applicable scope.                                                                                              |
-| History          | Identify the eligible LLM context affected by the selection.                                                                                                 |
+- Workflow and participant or step name.
+- Purpose.
+- Requested action.
+- Arguments or response schema.
+- Deadline.
+- Assignment information where applicable.
+- Available resolutions.
+- Consequences of the selected action.
 
-The current source labels, such as Agent and Session, extend to include Workflow and participant/call ownership.
-
-Useful reset actions follow the same pattern:
-
-- Use inherited value.
-- Use Workflow defaults.
-- Use Agent defaults.
-- Remove this Run override.
-
-A reset clears the consumer override. It does not remove the underlying declaration.
-
-### 4.6 Collection behavior
-
-Tools, Skills, MCP selections, and instruction sources require collection semantics rather than a single scalar precedence rule.
-
-The proposed behavior retains the existing approach:
-
-- Contributions combine by identity.
-- A more-specific configuration of the same item takes precedence.
-- Explicit exclusions remove inherited optional contributions.
-- Full replacement remains an advanced choice.
-- Required process operations remain distinct from optional LLM capabilities.
-
-For example, removing a Tool from the set available to an Agent does not remove an explicit Workflow step that calls that Tool.
-
-The same distinction applies to automatic execution. A Tool’s automatic-execution setting governs eligible Agent-generated calls. Workflow step scheduling follows the Workflow.
-
-### 4.7 Model requirement
-
-A valid Model is compulsory for this experience.
-
-The requirement can be satisfied by:
-
-- A Workflow-selected Model.
-- An Agent-selected Model.
-- A consumer-selected Model.
-- An applicable Session or application default.
-
-A Workflow with several declared Models satisfies the requirement through its effective Model configuration. A second user selection is unnecessary when those Models are already valid.
-
-Start remains unavailable when a required effective Model is missing, unavailable, or incompatible.
-
-Purely non-LLM Workflows are outside this product scope. Deterministic operations, Tools, Services, and Activities remain valid parts of an LLM-oriented Workflow.
-
-This is a product-scope decision for the proposed UX. The declaration language itself has a wider scope. [6]
-
-### 4.8 Configuration examples
-
-| Situation                                        | Effective behavior                                                                             |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| Workflow supplies no Model or Skills             | The composer Model and applicable shared Skills are used.                                      |
-| Workflow supplies Researcher and Reviewer Models | Both remain visible and effective without further changes.                                     |
-| A shared consumer Model override is selected     | The selected Model applies to configurable participants in that Run.                           |
-| A Reviewer-specific override is then added       | Reviewer uses its specific override; other applicable participants retain the shared override. |
-
-### Decision and tradeoff
-
-Shared overrides are preferred over requiring participant-by-participant editing for common changes.
-
-Participant exceptions remain available inside options. This adds some scope information to configuration review, but preserves both convenience and deliberate control.
-
-### 4.9 Configuration availability and context transfer
-
-Shared configuration does not imply unrestricted sharing of Session contents.
-
-- A selected Skill makes the Skill available to eligible LLM participants.
-- A selected Tool makes the Tool available for eligible calls.
-- History selection applies only to accepted LLM context.
-- Attachments and Workspace content follow their declared or supported context destinations.
-- MCP App context follows its approved ownership and continuation route.
-
-Capability availability and message-content transfer remain separate facts.
-
-This preserves the HLD’s explicit context boundary while allowing useful shared defaults. [6]
-
-## 5. Workflow input and start behavior
-
-### 5.1 Input within the same composer
-
-The Workflow input contract determines the entry method.
-
-| Input shape                                 | Proposed experience                                                        |
-| ------------------------------------------- | -------------------------------------------------------------------------- |
-| String input                                | Existing text-entry interaction                                            |
-| One main text field with additional options | Labelled primary text entry, with additional fields in options             |
-| Structured object                           | Required fields available directly or through the input section of options |
-| Complex JSON                                | Full JSON entry with schema information                                    |
-| Valid empty input                           | Start without a dummy message                                              |
-
-The same enhanced options experience contains Workflow input and advanced configuration. A separate launch wizard is unnecessary.
-
-The composer clearly separates:
-
-- Input values for the process.
-- Execution configuration for the participants.
-
-A business field named `model` does not automatically become a Model override.
-
-### 5.2 Input defaults and control
-
-- Valid declared defaults initialize the draft.
-- Required values without defaults remain incomplete.
-- Examples are inserted only through an explicit action.
-- Omission, zero, `false`, empty collections, and `null` retain their meanings.
-- A complete JSON alternative remains available when field-based entry cannot represent the contract.
-- Validation errors identify the affected value and preserve the draft.
-
-The current structured-input pattern is enhanced for this purpose, including the Workflow schema’s supported value types.
-
-### 5.3 Attachments
-
-Attachments continue through the existing attachment control.
-
-The launch review identifies the accepted destination, such as a declared input field or an eligible entry context.
-
-An attachment without an accepted destination remains visibly unresolved. The attachment control supports correction or retention for a later message. Start does not silently discard or broadcast the attachment.
-
-### 5.4 Start and acceptance
-
-The primary action becomes “Start workflow”.
-
-The experience distinguishes:
-
-- Preparing.
-- Start accepted.
-- Running.
-- Completed or another terminal outcome.
-
-A failed start preserves input and overrides.
-
-Once accepted:
-
-- The Run retains its submitted input and effective prepared configuration.
-- The composer returns to ordinary message entry for the Session responder.
-- The Workflow remains accessible through Session activity.
-- Another invocation requires “Run again” or another explicit Workflow start.
-
-Run-specific overrides remain attached to the Run. They do not silently become Session defaults.
-
-Later composer changes affect the next eligible message or new Run, rather than rewriting prepared calls.
-
-### Decision and tradeoff
-
-Returning to message entry after acceptance is preferred over leaving the Workflow launch action armed.
-
-Repeated execution requires one additional deliberate action. This prevents a follow-up message from accidentally starting the same external process again.
-
-## 6. Shared Session activity
-
-### 6.1 Enhancement of current active-work controls
-
-The current Run status, Tool activity chips, and pending-Tool controls become one shared Session activity experience.
-
-This experience handles both Agent and Workflow work.
-
-The compact activity area shows:
-
-- Selected Run.
-- Current activity.
-- Running work count.
-- Pending-action count.
-- Relevant quick actions.
-
-It remains reachable when the main composer is hidden.
-
-Opening an activity item expands the same shared details and review experience. Agent Tool work and Workflow work use one collection of runtime items, rather than separate queues.
-
-Existing quick actions can remain for simple eligible Tool work. Those actions operate on the same runtime item shown in detailed review.
-
-### 6.2 Progress information
-
-| Runtime behavior           | Default summary                      | Expanded information                               |
-| -------------------------- | ------------------------------------ | -------------------------------------------------- |
-| Ordered work               | Current activity                     | Earlier steps, outputs, and skipped work           |
-| Parallel work              | Running and settled branch counts    | Separate branch activity                           |
-| Collection processing      | Completed items and captured total   | Item results and failures                          |
-| Repetition                 | Current iteration and relevant limit | Earlier iterations and exhaustion result           |
-| State machine              | Current state and awaited condition  | State transitions                                  |
-| Nested or independent work | Linked child status                  | Ownership, lifetime, and cancellation relationship |
-| Retry                      | Attempt and next retry time          | Earlier attempts and retained error                |
-| Recovery or compensation   | Current recovery activity            | Original effect and cleanup outcome                |
-
-A fixed percentage is shown only when the total work is known.
-
-An idle Agent Run is shown as ready for a message. A long-lived open Run is not continuously described as generating.
-
-Several conditions can coexist. For example, one branch can await approval while two other branches continue running.
-
-### 6.3 Multiple Runs
-
-A Session can contain several Runs.
-
-The activity area preserves the selected Run and provides access to the others. A new update does not automatically replace the selected inspection target.
-
-An unrelated Workflow wait does not automatically disable ordinary Session messages. Message availability follows the Session responder’s actual state.
-
-### 6.4 Participant messages and handoff
-
-Participant messages identify the producing Agent and task. Concurrent streams remain separate.
-
-Internal transformations, state changes, and channel records remain in activity details by default. They do not become artificial assistant messages.
-
-A participant invocation leaves the Session responder unchanged.
-
-A handoff of the Session message route changes the Session responder and states the relationship clearly:
-
-“Reviewer is the Session responder. Part of Release review.”
-
-During handoff:
-
-- Ordinary messages go to that responder.
-- Eligible Tool and continuation controls follow that responder.
-- “Finish conversation” is available when handoff completion is permitted.
-- The completion behavior identifies whether the previous responder returns or the current Agent remains.
-
-The action label can retain the backend’s existing handoff terminology, but the functional meaning remains Session responder completion.
-
-Inspecting another Run never changes the message destination.
-
-## 7. Enhanced approval and request review
-
-### 7.1 One superset review flow
-
-The current approval/wait modal is enhanced into the shared runtime review flow.
-
-It handles:
+The review surface handles:
 
 - Existing MCP approvals.
-- Existing manual Tool work.
-- Human response requests.
-- Authentication and configuration requests.
-- Recovery review.
+- Human responses.
+- Authentication.
+- Configuration repair.
+- Recovery.
 - Informational waits.
 
-The enhancement replaces the current first-pending-wait behavior with a navigable set of pending items, grouped by Run.
+Execution permission, business response, and cancellation remain separate actions.
 
-Each item identifies:
+Approval does not change the configured automatic/manual execution setting. After approval:
 
-- Owning Run and step.
-- Purpose.
-- Requested decision or response.
-- Assignee restrictions.
-- Deadline.
-- Available actions and their consequences.
+- Automatic work continues when runtime policy permits it.
+- Manual work remains available through its manual control when required.
 
-Agent and Workflow requests use this one review flow.
+Informational timer, event, channel, child, or capacity waits show their dependency. Interactive controls appear only where supported.
 
-### 7.2 Request-specific interaction
+Closing review preserves response drafts and pending counts.
 
-| Request type                                          | Interaction                                                                |
-| ----------------------------------------------------- | -------------------------------------------------------------------------- |
-| Execution approval                                    | Arguments, risk, and permitted approval or denial scope                    |
-| Manual Tool work                                      | Existing eligible Run, Retry, Skip, Use error, and continuation actions    |
-| Human response                                        | Schema-based response entry with a JSON alternative                        |
-| Authentication or configuration                       | Targeted authorization or repair                                           |
-| Recovery review                                       | Available evidence and permitted recovery decisions                        |
-| Timer                                                 | Scheduled resumption information                                           |
-| External event                                        | Expected event information and authorized event submission where supported |
-| Channel, child completion, resource, or capacity wait | Waiting reason and access to the dependency                                |
+After response submission, the item remains resolving until authoritative state confirms the transition.
 
-Informational waits do not receive a generic “Continue” action.
+### 5.12 Stage input and continue a Turn
 
-An accepted external event is reported as accepted. Progress is reported only when the Workflow consumes the event and advances.
+The composer identifies the target response when it is in continuation mode.
 
-### 7.3 Decision semantics
+Accepted continuation can contain:
 
-Three meanings remain separate:
+- Text.
+- Captured attachments.
+- Approved App context.
+- Applicable configuration for the next Model operation.
 
-- Permission to execute an operation.
-- A business response, such as approval or rejection.
-- Cancellation of the Run.
+The existing two-command behavior remains:
 
-A business rejection can be a valid response that allows the Workflow to continue normally.
+- Accept staged continuation input.
+- Continue when the Turn is eligible.
 
-Human response actions require assignment authority. Opening a request does not establish that authority.
+If staging succeeds and continuation fails:
 
-For MCP approvals:
+- Staged content remains accepted.
+- The editor does not recreate the same submitted attachments or context.
+- A continuation retry targets the accepted state.
+- Reopening restores the accepted staged content.
 
-- Approve once remains the conservative default.
-- Session-scoped approval is explicit.
-- The affected approval scope is visible.
-- Automatic execution remains separate from authorization.
+An explicit continuation configuration applies at the next valid operation boundary. Its captured contributions are refreshed for that operation.
 
-### 7.4 Deferral and resolution
+A continuation without explicit configuration can retain the previous operation’s capture according to backend behavior.
 
-The review modal can close while requests remain pending.
+### 5.13 Pause, hold, stop, and cancel
 
-Closing it preserves the response draft and leaves the pending count visible. Other Session activity remains accessible.
+Controls shall expose their scope visually.
 
-After submission, the request remains visibly resolving until authoritative state confirms the result.
+Tooltips can provide additional explanation, but the scope shall also appear in visible labels, captions, or the owning card.
 
-The same rule applies to current continuation behavior: accepted staged input remains accepted even when subsequent continuation fails. A continuation retry does not submit the same content again.
+#### Control presentation
 
-### Decision and tradeoff
+| Visible action   | Scope caption    | Meaning                                                      |
+| ---------------- | ---------------- | ------------------------------------------------------------ |
+| Hold automation  | Current response | Hold applicable automatic Tools and continuation             |
+| Pause workflow   | Scheduling only  | Pause new process scheduling for this Execution              |
+| Resume workflow  | Scheduling       | Resume that paused scheduling                                |
+| Pause response   | Current response | Apply Turn pause behavior                                    |
+| Resume response  | Current response | Resume that Turn                                             |
+| Stop response    | Current response | Cancel the named Turn and let its Workflow handle the result |
+| Cancel execution | Whole execution  | Cancel owned process work and perform required cleanup       |
 
-A dismissible shared review flow is preferred over a mandatory modal for every wait.
+“Cancel workflow” shall have one defined execution-level meaning if that wording is used. A separate cancellation lifecycle for the saved Workflow definition is outside this design.
 
-The tradeoff is that a request can remain unanswered longer. Persistent pending counts and deadlines preserve awareness while allowing unrelated work to continue.
+Trigger deactivation is labelled separately.
 
-## 8. Execution controls and effect safety
+#### Compact placement
 
-### 8.1 Clear control meanings
+- The active Execution card provides Pause workflow and Cancel execution.
+- A currently active response provides its response-specific controls when applicable.
+- Existing floating controls can mirror the primary foreground cancellation action with a visible scope caption.
+- Automation hold remains a separate control.
 
-| Control           | Meaning                                                             |
-| ----------------- | ------------------------------------------------------------------- |
-| Run pending Tools | Execute eligible calls in the identified Agent Tool batch.          |
-| Continue          | Resume an eligible continuation.                                    |
-| Hold automation   | Apply the existing scoped hold to automatic Tools and continuation. |
-| Pause Run         | Request suspension at the supported Runtime boundary.               |
-| Resume Run        | Resume the same paused Run.                                         |
-| Cancel Run        | Cancel the named Run under its child and cleanup relationships.     |
-| Run again         | Prepare a new invocation from reviewed input.                       |
+For ordinary Base Workflow, the primary cancellation retains the familiar ability to stop the response and settle its containing Execution.
 
-The existing automation hold and Workflow pause remain distinct actions within the same controls.
+#### Paused scheduling
 
-Pause does not imply that an external operation has stopped or that deadlines have been extended.
+An Execution can show:
 
-Available actions follow the actual runtime state. Provider-managed Tools remain part of Model execution rather than receiving local execution actions.
+> Workflow scheduling paused. Reviewer response continues.
 
-### 8.2 Cancellation
+Active operations and deadlines retain their actual runtime behavior.
 
-Cancellation identifies its scope and consequences:
+#### Cancellation review
 
-- Attached work affected.
-- Independent child Runs affected.
+Cancellation identifies:
+
+- Owned work affected.
+- Attached child work affected.
+- Independent child work affected by explicit cancellation relationships.
 - Independent work that can remain active.
-- External effects that may already have occurred.
+- Recorded external operations.
 - Cleanup that can continue.
 
-The visible states distinguish cancellation requested, cleanup in progress, and terminal cancellation.
+Visible states distinguish cancellation requested, settlement, cleanup, and terminal cancellation.
 
-Partial output remains available. Cancellation is not presented as rollback.
+Partial output remains available.
 
-### 8.3 Retry and uncertain effects
+### 5.14 Change selections while work is active
 
-Retry follows effect safety.
+Workflow, Agent, Model, and other preparation changes affect future eligible work.
 
-An ordinary failure and an unconfirmed external effect receive different explanations. For example:
+The UI distinguishes:
 
-“Publishing may have completed. The external result is not yet confirmed.”
+- Current Execution configuration.
+- Next-submission selection.
+- A targeted continuation’s applicable configuration.
 
-The shared recovery review retains:
+An immediate process change consists of:
 
-- Original operation and captured input.
-- Available receipts and external evidence.
-- Confirmed and unconfirmed facts.
-- Permitted recovery actions.
+- Request cancellation of current foreground work.
+- Observe required settlement.
+- Submit under the new selection.
 
-An Agent’s “Use error” action does not become a way to confirm an uncertain Workflow effect.
+Existing ToolCalls, provider operations, App instances, and accepted waits retain their original scope.
 
-Reconciliation and compensation remain identifiable activities. Compensation failure remains attached to the primary failure or cancellation.
+Inspecting another Execution changes the inspection target only.
 
-A terminal Run can still carry an unresolved-effect warning. [6]
+### 5.15 Handle completion, results, failure, and retry
 
-## 9. Results, history, and continuity
-
-### 9.1 Explicit Workflow result
-
-The final result comes from the Workflow’s explicit output or Workflow-level return.
+The Workflow-level output defines the final Execution result.
 
 Supported results include:
 
 - Text.
 - Structured values.
-- Actual files and media.
-- A valid `null` value.
-- Failure, cancellation, and uncertain outcomes.
+- Files and media.
+- A valid `null`.
+- Empty or omitted output.
+- Failure.
+- Cancellation.
+- Unconfirmed external outcome.
 
-The last participant message is not automatically the final Workflow result.
+A completed process can return a business result such as “Declined”.
 
-Process completion and business outcome remain separate. A completed review can legitimately return “Declined”.
+The final result card shows process outcome and business result separately.
 
-“Use result in a message” creates a draft and makes the transfer into the next Session message explicit.
+If content is already published in the conversation, the result card links to that content and retains its provenance.
 
-### 9.2 Reuse and editing
+“Use result in a message” creates a draft with an explicit source relationship.
 
-“Run again” opens the previous input and configuration as a new launch draft.
+#### Error placement
 
-Changes in Workflow revision remain visible before another start. The previous Run remains unchanged.
+- Input errors appear in the input surface.
+- Preparation errors appear with the rejected submission.
+- Model errors appear with their response card.
+- Tool errors appear with their Tool activity.
+- Process errors appear with the Execution.
+- Cleanup errors remain connected to the primary outcome.
+- Observation errors appear as refresh problems while retaining the last known state.
 
-Existing edit-and-resend remains available for eligible Agent messages.
+An Execution that fails before producing a Turn still receives a complete visible terminal card.
 
-Accepted Workflow launches and human decisions remain historical execution facts. Their reuse creates a new draft or Run rather than rewriting accepted work.
+#### Retry meanings
 
-Editing visible history does not imply reversal of external effects.
+The UI distinguishes:
 
-### 9.3 Reopening
+- Retry Tool call.
+- Retry Workflow step.
+- Retry continuation.
+- New execution.
 
-Closing a tab closes the view rather than cancelling work.
+Recovery details retain:
 
-Reopening the Session restores:
+- Original operation and input.
+- Earlier attempts.
+- External receipts.
+- Confirmed and unconfirmed facts.
+- Available reconciliation or compensation actions.
 
-- Run status.
-- Pending requests.
-- Session responder.
-- Accepted continuation input.
-- Results and unresolved-effect information.
+Unconfirmed work retains its distinct state until the authoritative recovery path resolves it.
 
-Reopening never starts the Workflow again.
+### 5.16 Edit and resend
 
-Workflow-only Sessions remain searchable and receive a useful title from the Workflow name and available input. Export remains Session-based and includes recorded execution facts, not only visible message text.
+Eligible user messages retain edit-and-resend.
 
-### 9.4 Declared triggers
+Preparation restores:
 
-A direct start creates one Workflow Run.
+- Original message text.
+- Captured attachment handles.
+- Original applicable configuration.
+- Explicit Tool-result carry-forward choices.
+- The current selected Workflow, unless the replacement explicitly selects another one.
 
-Trigger activation remains a separate explicit runtime action within detailed Session activity. Review includes the declared schedule or event, time zone, overlap behavior, and missed-occurrence behavior.
+The replacement creates a new Execution at the selected conversation position.
 
-Trigger-generated Runs identify their origin.
+Historical Executions and operation evidence remain available.
 
-Deactivating a registration and cancelling an existing Run remain separate actions.
+The UI explains that later visible conversation content will be replaced and that recorded external operations remain historical facts.
 
-Trigger authoring, schedule editing, and catalog management remain within the later management UX.
+Late results based on the replaced boundary can remain unpublished. Their activity and outcome remain accessible.
 
-## 10. Source basis and coverage
+### 5.17 Prepare another Execution from history
 
-Current-state findings are based on the supplied source. The HLDs are treated as implemented target behavior, as requested.
+“New execution from these settings” opens a preparation draft from recorded input and consumer configuration.
 
-- [1] Agent selection and inherited configuration: `composer/agents/agent_dropdown.tsx`, `composer/agents/use_agent_manager.ts`, `composer/editor/editor_context_bar.tsx`, and `composer/models/model_dropdown.tsx`.
-- [2] Composer configuration and submission: `composer/composer_box.tsx`, `composer/editor/editor_area.tsx`, `session/session_intent.ts`, and `conversation/use_send_message.ts`.
-- [3] Runtime controls and review: `conversation/conversation_area.tsx`, `composer/editor/session_tool_activity_chips.tsx`, `session/session_composer_state.ts`, and `session/session_wait_modal.tsx`.
-- [4] Messages and results: `messages/message.tsx`, `messages/message_attachments_bar.tsx`, `composer/tools/tool_details_modal.tsx`, and `mcpapps/mcp_app_view.tsx`.
-- [5] Session navigation and restoration: `tabs/use_chats_controller.ts`, `tabs/tabs_persistence.ts`, `conversation/starter_intent.ts`, and `session/session_projection.ts`.
-- [6] Target semantics: `devdocs/requirements/workflow_artifact.md`, `devdocs/requirements/workflow_runtime.md`, and `devdocs/requirements/sessionv2_to_sessionv3_migration.md`.
-- [7] V3 operation surface: `cmd/agentgo/wrapper_sessionv3_runtime.go`.
+The draft review identifies:
 
-Frontend paths above are relative to `frontend/app/chats/`.
+- Workflow definition changes.
+- Missing or changed selections.
+- Changed participant destinations.
+- Overrides that need remapping.
+- Unsupported context destinations.
 
-Shared and participant-specific consumer override rules are proposal decisions. The supplied wrapper alone does not establish every editable configuration scope. Exact existing support requires the omitted V3 defaults, override, and action-eligibility definitions. Arbitrary process editing, target replacement, and in-flight state editing are not assumed.
+Accepted historical input and human responses remain unchanged.
+
+### 5.18 Reopen and hydrate a Session
+
+Hydration restores:
+
+- Selected Workflow and binding selections.
+- Session defaults.
+- Published messages.
+- Executions and outcomes.
+- Active Turns and streams.
+- Pending manual work and reviews.
+- Accepted continuation.
+- Results and recovery state.
+- Trigger registrations.
+- App ownership and availability.
+
+The timeline becomes readable before current catalog enrichment completes.
+
+Historical display uses captured names and execution facts. Current catalog state determines future preparation availability.
+
+Hydration preserves separate state for:
+
+- Accepted Session facts.
+- Accepted Execution input and configuration.
+- Accepted Turn continuation.
+- Local unsubmitted composer input.
+- Local review drafts.
+- Selected inspection target.
+
+Asynchronous restoration shall preserve newer user edits.
+
+Reopening observes work. Backend recovery resumes accepted work under stable command identities.
+
+### 5.19 Close or evict a tab
+
+Closing a tab closes its view.
+
+It does not cancel the Session’s Executions or disable triggers.
+
+Tab-limit eviction follows the same rule.
+
+Reopening restores current state from the backend. Local draft persistence follows the new WorkflowSession view-state contract.
+
+### 5.20 Rename and search
+
+Rename is available for a persistent Session, including one with no published messages.
+
+Automatic titles can use:
+
+- Workflow display name.
+- Suitable primary text.
+- Suitable business-input summary.
+
+Manual titles remain authoritative.
+
+Search covers published conversation and intended user-visible execution facts.
+
+Private transcripts remain outside searchable conversation content unless the backend explicitly exposes the relevant facts.
+
+Search rows can show:
+
+- Session title.
+- Relevant activity time.
+- Active-execution indication.
+- Pending-action indication.
+- Meaningful match information when supplied.
+
+An API result without a match category shall use a generic Session-match presentation.
+
+### 5.21 Export during or after execution
+
+Export remains Session-based.
+
+The export includes complete semantic Base and Workflow facts, including accepted input, execution state, outcomes, and provenance supported by the canonical export contract.
+
+Export during execution:
+
+- Reads a consistent available durable snapshot.
+- Identifies active work in the exported data.
+- Leaves execution and scheduling unchanged.
+- Uses the existing semantic export boundary.
+
+A rendered transcript export, if retained as an additional convenience, shall have a distinct label from complete Session export.
+
+### 5.22 Delete during or after execution
+
+Deletion uses the unified coordinated path.
+
+The UI shows deletion in progress while the backend:
+
+- Closes new admission.
+- Disables trigger admission.
+- Cancels owned active work.
+- Performs required bounded cleanup.
+- Commits canonical deletion.
+
+The Session becomes unavailable for new submission while closing.
+
+A failure retains a visible error and a retry action. Retrying an interrupted deletion continues the same command.
+
+Search and open views remove or mark the Session after authoritative deletion is established.
+
+### 5.23 Activate and manage declared triggers
+
+Direct submission creates one Execution.
+
+Trigger activation is an explicit action available from Execution or Workflow details in the same timeline experience.
+
+Review includes:
+
+- Schedule or event.
+- Time zone.
+- Overlap behavior.
+- Missed-occurrence behavior.
+- Captured Workflow and configuration selections.
+
+Trigger-created Executions identify their origin.
+
+Changing Session selection leaves existing registrations under their captured identity.
+
+Deactivation and cancellation remain separate:
+
+- Deactivate trigger stops future trigger admission.
+- Cancel execution targets existing work.
+
+Trigger authoring and catalog management remain separate management functions.
+
+### 5.24 Preserve Skill helpers, Apps, and direct utilities
+
+Skill templates render into composer text and retain approved resource-attachment behavior.
+
+Instruction previews remain request-response helpers.
+
+MCP Apps retain:
+
+- Original Turn and App ownership.
+- Resource reads.
+- App Tool execution.
+- Approved context staging.
+- Approved draft-message insertion.
+- Existing sandbox and policy behavior.
+
+User direct Tool utilities retain their supported session-free request-response lifecycle.
+
+These helpers do not create an Execution unless the user submits durable Session work.
+
+## 6. Public contract requirements
+
+### 6.1 Existing usable foundation
+
+The supplied unified interface already exposes:
+
+- Session creation and submission.
+- Workflow selection.
+- Base Turn controls.
+- Base Tool controls.
+- Continuation.
+- Workflow execution controls.
+- Workflow wait resolution.
+- Direct WorkItem execution and retry.
+- Skill helpers.
+- App helpers.
+- Composed Session and Turn reads.
+- Execution reads.
+- Listing and search.
+- Semantic export.
+- Trigger commands.
+- Conversation publication.
+
+These operations provide the execution foundation for the UX.
+
+### 6.2 Contract completion register
+
+| Ref | Required contract                                     | Evidence in supplied surface                                                                                               | Completion needed                                                                                                                                               |
+| --- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1  | Workflow discovery and entry description              | Application interfaces provide Workflow commands but no catalog, default, or entry-description query                       | Expose selectable Workflows, effective default, schemas, defaults, primary-text mapping, participants, bindings, context destinations, and trigger descriptions |
+| C2  | Complete scoped overrides                             | Submission contains one configuration and an Artifact-selection binding map                                                | Support participant/call configuration and replacement of source-fixed targets, including applicable direct-operation settings                                  |
+| C3  | Effective preparation summary                         | Base operation preparation exists; Agent preview exists; complete Workflow preparation preview is absent                   | Compose targets, effective Models, contribution sources, exclusions, context eligibility, and diagnostics using existing resolution facts                       |
+| C4  | Owner-aware observation                               | V3 events contain one sequence without owner; observer combines snapshot cursors with a numeric maximum                    | Expose owner-aware notifications and preserve independent snapshot cursors                                                                                      |
+| C5  | Receipt and revision semantics                        | V3 receipt contains acceptance and pending state, but lacks a typed Turn reference and general typed rejection reason      | Establish entity relationships, typed rejection reasons, durable-admission meaning, and exact owner-version mapping                                             |
+| C6  | Typed Execution presentation                          | Extensive state exists, with some relationships inside generic records or opaque payloads                                  | Type WorkItem-to-Turn links, conversation scope, admitted input/configuration, captured names, public result association, and useful progress facts             |
+| C7  | Response authority and action eligibility             | Waits contain allowed resolutions and a caller-supplied actor                                                              | Expose or document assignment authority, approval scope, eligible recovery actions, and required action payloads                                                |
+| C8  | Trigger review and capture                            | Trigger commands and records exist; registration has no explicit scoped configuration fields                               | Establish captured selection semantics and expose schedule, time-zone, overlap, and missed-occurrence facts                                                     |
+| C9  | Closing, deletion, and persistence observation        | Closing appears in snapshots; V3 observer has no deleted observation                                                       | Establish deleted/unavailable distinctions and expose persistence failures through an authoritative error path                                                  |
+| C10 | Direct result media and optional publication controls | Canonical values and publication command exist; file-result interpretation and public conversation boundary are incomplete | Document media values or content references; expose boundary and eligibility if direct user publication is offered                                              |
+
+These are public contract requirements. They shall not be replaced by frontend inspection of opaque program payloads or undocumented metadata.
+
+### 6.3 Scope and provenance requirements
+
+The public preparation and presentation contracts need stable selectors for:
+
+- Participant role.
+- Call or declaration destination.
+- Nested Workflow destination.
+- Direct operation target.
+
+Artifact identity alone is insufficient when the same Agent serves several roles.
+
+Captured display information shall remain usable after the current Artifact changes or becomes unavailable.
+
+Workflow and participant provenance shall be represented explicitly. The current Base ownership enum alone cannot describe every source required by the configuration UI.
+
+### 6.4 Existing capability boundaries
+
+The UI shall retain explicit support boundaries where applicable:
+
+- Native Model input-port restrictions.
+- Context-destination restrictions.
+- Provider-managed Tool behavior.
+- Callable-interface compatibility.
+- Artifact-declared execution limits.
+- Monetary budgets that require a setup-owned meter.
+- Current recovery and compensation action support.
+
+A consumer can narrow execution limits. Accepted limits cannot exceed enforced process constraints.
+
+### 6.5 Verification coverage
+
+This specification is grounded in the supplied frontend source and requirements.
+
+The bodies of the actual Wails transport implementations, generated Go DTOs, Go service, and installed Base Workflow were not included in the supplied source.
+
+For C1 to C10, the implementing work shall establish whether completion requires:
+
+- Exposing an existing backend fact.
+- Correcting a frontend type or transport mapping.
+- Extending a public read projection.
+- Adding backend command or preparation behavior.
+
+Existing backend implementation shall be reused where it supplies the required contract.
+
+## 7. Implementation details and functional task list
+
+All tasks below describe implementation work. The existing names listed as source locations identify current files; replacement application naming follows this specification.
+
+### 7.1 Unified WorkflowSession application access and naming
+
+The current application constructs both `SessionManagementAPI` and `SessionV3ManagementAPI` in `apis/baseapi.ts`. Chat, search, Skill helpers, and Apps still consume the former.
+
+The replacement needs one application-facing WorkflowSession façade and one coherent public contract.
+
+Relevant current sources:
+
+- `apis/baseapi.ts`.
+- `apis/interface.ts`.
+- `apis/session_management.ts`.
+- `apis/sessionv3_management.ts`.
+- `spec/session.ts`.
+- `spec/session_base.ts`.
+- `spec/sessionv3.ts`.
+- `spec/sessionstore.ts`.
+- `spec/workflow.ts`.
+
+Tasks:
+
+- [ ] Establish `WorkflowSessionManagementAPI` and the corresponding transport interface as the application Session boundary.
+- [ ] Move the feature under `workflowsession` folders and update imports, component names, hooks, and view-model names.
+- [ ] Replace versioned public frontend names with WorkflowSession names.
+- [ ] Use Session, Execution, and Turn for lifecycle types and state.
+- [ ] Retain shared Base domain contracts through the unified surface without exposing a second application Session service.
+- [ ] Route new durable work through unified submission.
+- [ ] Route deletion through coordinated WorkflowSession deletion.
+- [ ] Preserve canonical Store query ownership where the dedicated Store wrapper remains necessary.
+- [ ] Consolidate Wails registration and event forwarding onto the unified application surface.
+- [ ] Remove superseded public Session entry points and compatibility aliases.
+- [ ] Introduce the central Session-label and phrase-formatting module.
+- [ ] Update all dependent consumers, including Skill helpers, search, export, and Apps.
+- [ ] Use a new local view-state version so previous Session references are not restored.
+
+### 7.2 Workflow discovery, defaults, and scoped preparation
+
+The current Agent manager represents one selected Agent, and the context state represents one selected Model. Capability dropdowns receive Agent-specific projections directly.
+
+This functionality needs a preparation model that can represent shared defaults and named destinations.
+
+Relevant current sources:
+
+- `chats/composer/agents/agent_dropdown.tsx`.
+- `chats/composer/agents/use_agent_manager.ts`.
+- `chats/composer/agents/agent_projection.ts`.
+- `chats/composer/editor/editor_context_bar.tsx`.
+- `chats/composer/editor/use_editor_context_state.ts`.
+- `chats/composer/models/request_preferences.ts`.
+- Capability dropdowns under `chats/composer/`.
+
+Tasks:
+
+- [ ] Complete C1, C2, and C3 for discovery, entry description, overrides, and effective preparation.
+- [ ] Add the compulsory Workflow selector using the existing searchable selected-item pattern.
+- [ ] Keep Workflow selection visible when Model setup is incomplete.
+- [ ] Resolve omitted Model selections through the existing application-default policy.
+- [ ] Preserve automatic-default origin separately from explicit consumer Model intent.
+- [ ] Bind Base Workflow Agent selection through its declared primary role.
+- [ ] Represent multiple Agent and Model destinations by stable role/call selectors.
+- [ ] Add shared and destination-specific editing scope to existing configuration controls.
+- [ ] Extend contribution ownership to Workflow and participant sources.
+- [ ] Preserve sparse overrides, explicit exclusions, collection replacement, and reset semantics.
+- [ ] Allow source-fixed target replacement through the supported contract.
+- [ ] Evaluate provider-specific selections using the affected participants’ existing capability states.
+- [ ] Preserve all current Model parameters, including advanced provider settings.
+- [ ] Present changed or unavailable explicit selections without silently replacing them.
+- [ ] Update starter links to resolve a Workflow selection and input draft through the new contract.
+- [ ] Verify that a message-only Base Workflow draft starts with no additional configuration interaction.
+
+### 7.3 Additional business input and attachment destinations
+
+The current editor supports message and continuation modes and enables submission from message-like content.
+
+This functionality adds structured and empty Workflow input while keeping the main editor and button stack compact.
+
+Relevant current sources:
+
+- `chats/composer/editor/editor_area.tsx`.
+- `chats/composer/editor/editor_types.ts`.
+- `chats/composer/composer_box.tsx`.
+- `chats/composer/tools/tool_user_args_modal.tsx`.
+- `chats/composer/attachments/`.
+- `chats/session/session_attachment_input.ts`.
+
+Tasks:
+
+- [ ] Add the conditional circular input button directly above Send/start.
+- [ ] Implement red incomplete/invalid state and orange valid-editable state.
+- [ ] Add accessible state text and the minimal default/edited distinction.
+- [ ] Implement the additional-input modal with required fields, defaults, validation, reset, and JSON entry.
+- [ ] Preserve modal drafts when closed.
+- [ ] Support canonical primitive, object, collection, null, omitted, and empty values.
+- [ ] Use declared primary-text mapping to connect composer text to business input.
+- [ ] Permit valid empty input without fabricated message content.
+- [ ] Default attachments to shared user-message input.
+- [ ] Add optional attachment-destination controls inside the existing dropdown pattern.
+- [ ] Preserve captured handles during edit and continuation.
+- [ ] Retain folder filtering, content modes, added/not-added candidates, and unavailable-file correction.
+- [ ] Derive start enablement from the existing input, selection, and runtime states.
+- [ ] Verify required, defaulted, optional, invalid-JSON, attachment-only, and valid-empty submissions.
+
+### 7.4 Submission, command identity, and automatic saving
+
+The current send path creates a Base Session, starts a Turn, and expects a Turn reference in the receipt.
+
+The replacement submission path must track an Execution before any Turn exists and preserve partial acceptance across create, preference saving, and submission.
+
+Relevant current sources:
+
+- `chats/conversation/use_send_message.ts`.
+- `chats/conversation/conversation_input_pane.tsx`.
+- `chats/session/session_intent.ts`.
+- `chats/session/session_commands.ts`.
+- `chats/tabs/tabs_model.ts`.
+
+Tasks:
+
+- [ ] Complete C5 for receipt, rejection, and owner-version mapping.
+- [ ] Build unified submission intent with message, business data, configuration, bindings, scoped overrides, and separate limits.
+- [ ] Preserve exact command values and command identities for interrupted-response retries.
+- [ ] Coordinate Session creation, accepted preference saving, and submission using their individual receipts.
+- [ ] Replace pending-Turn acknowledgement with pending-Execution admission state.
+- [ ] Attach Turn controls when authoritative relationships become available.
+- [ ] Preserve structured preparation diagnostics through the command handler.
+- [ ] Clear submitted draft content only after durable acceptance.
+- [ ] Preserve accepted state when a subsequent refresh fails.
+- [ ] Preserve the message draft when preference saving succeeds and submission is rejected.
+- [ ] Apply foreground ownership across graph-only intervals.
+- [ ] Keep Session defaults separate from one-execution overrides.
+- [ ] Remove redundant frontend message-saving behavior.
+- [ ] Verify rejected, duplicate, pending, accepted-with-refresh-failure, and interrupted create/submit cases.
+
+### 7.5 Unified timeline and activity cards
+
+The current message renderer already handles rich text, thinking, Tools, media, Apps, and details. Its parent assumes a single selected Turn and treats the last assistant row as the active stream.
+
+The replacement needs a heterogeneous timeline projection with per-item activity state.
+
+Relevant current sources:
+
+- `chats/conversation/conversation_area.tsx`.
+- `chats/session/session_projection.ts`.
+- `chats/messages/message.tsx`.
+- `chats/messages/message_content_card.tsx`.
+- `chats/messages/message_attachments_bar.tsx`.
+- `chats/messages/message_footer.tsx`.
+- `chats/messages/message_media_content.tsx`.
+
+Tasks:
+
+- [ ] Complete C6 for execution relationships, conversation scope, captured display facts, and progress.
+- [ ] Introduce typed timeline-item and activity-card presentation models.
+- [ ] Reuse existing message content, thinking, media, citation, Tool, App, and details components.
+- [ ] Add role, Agent, step, and Workflow attribution using display names.
+- [ ] Distinguish Model, provider, Workflow, App, human-response, and recovery origins.
+- [ ] Preserve stable occurrence order while cards update.
+- [ ] Support concurrent streams with independent active state.
+- [ ] Keep isolated transcripts scoped to their participant activity.
+- [ ] Deduplicate execution-start cards against their admitted message representation.
+- [ ] Deduplicate published content and Execution results through provenance.
+- [ ] Render terminal outcomes for Executions that create no Turn.
+- [ ] Keep bookkeeping activity collapsed according to visibility.
+- [ ] Preserve current scroll restoration, auto-follow, message navigation, Markdown, and diff behavior.
+- [ ] Verify interleaved parallel work and streaming updates without card relocation or focus changes.
+
+### 7.6 Snapshot observation, hydration, and local drafts
+
+The current V3 observer combines Base and Workflow event cursors with `Math.max`. Its event type has no owner, and it has no deleted observation.
+
+The replacement needs owner-aware observation and a restoration model that protects local edits.
+
+Relevant current sources:
+
+- `apis/sessionv3_management.ts`.
+- `chats/tabs/use_chats_controller.ts`.
+- `chats/tabs/tabs_model.ts`.
+- `chats/tabs/tabs_persistence.ts`.
+- `chats/composer/restore_request_guard.ts`.
+- `chats/conversation/use_input_registry.ts`.
+
+Tasks:
+
+- [ ] Complete C4, C6, and C9 for owner-aware events, restoration facts, and deletion observation.
+- [ ] Track Base and Workflow cursors independently.
+- [ ] Preserve monotonic owner state when applying composed snapshots.
+- [ ] Retain coalesced authoritative refresh behavior.
+- [ ] Add explicit closing, deleted, unavailable, and refresh-error handling.
+- [ ] Restore Workflow selection, Session defaults, Executions, Turns, waits, continuation, results, and triggers.
+- [ ] Preserve separate inspection selection and foreground ownership.
+- [ ] Store composer input, structured-input drafts, scoped override drafts, review drafts, and view state independently from accepted snapshots.
+- [ ] Apply restoration guards across every asynchronous enrichment step.
+- [ ] Use captured historical facts before current catalog enrichment.
+- [ ] Refresh authoritative state on view reattachment and relevant application lifecycle events.
+- [ ] Ensure hydration issues no submit, Tool execution, continuation, signal, publication, or trigger-registration command.
+- [ ] Verify recovery with active streams, pending requests, accepted continuation, and unavailable current Artifacts.
+
+### 7.7 Manual work, automatic execution, and continuation
+
+The current composer Tool chips and continuation flow are suitable interaction foundations. The current Tool projection reduces some richer states and omits provider-managed status.
+
+Relevant current sources:
+
+- `chats/composer/editor/session_tool_activity_chips.tsx`.
+- `chats/session/session_composer_state.ts`.
+- `chats/session/session_projection.ts`.
+- `chats/conversation/use_send_message.ts`.
+- `chats/conversation/conversation_area.tsx`.
+
+Tasks:
+
+- [ ] Preserve the full action-relevant Tool state, including blocked, uncertain, provider-managed, and consumed-result facts.
+- [ ] Add manual Workflow WorkItem chips with explicit step attribution.
+- [ ] Route chip actions through their original owner.
+- [ ] Preserve current individual and batch Tool actions.
+- [ ] Preserve Execute and continue behavior.
+- [ ] Keep automatic Tools and automatic continuation runtime-owned.
+- [ ] Extend observation and presentation to automatic direct Workflow scheduling.
+- [ ] Keep authorization and automatic/manual execution settings separate.
+- [ ] Derive disabled controls from unresolved dependencies and existing runtime eligibility.
+- [ ] Preserve accepted staged input after a continuation failure.
+- [ ] Refresh captured contributions correctly when continuation includes explicit configuration.
+- [ ] Verify that hydration neither repeats accepted work nor suppresses legitimate backend automation.
+
+### 7.8 Common review, permissions, and response drafts
+
+The current wait modal opens the first pending Base wait and blocks closing.
+
+The replacement needs one dismissible, navigable review collection with owner-specific actions.
+
+Relevant current sources:
+
+- `chats/session/session_wait_modal.tsx`.
+- `chats/session/session_composer_state.ts`.
+- `chats/conversation/conversation_area.tsx`.
+- Existing MCP authorization and configuration modals.
+
+Tasks:
+
+- [ ] Complete C7 for response authority and action eligibility.
+- [ ] Collect Base waits and Workflow waits into one review presentation.
+- [ ] Add one composer review chip with pending counts.
+- [ ] Deduplicate requests that describe the same pending operation.
+- [ ] Preserve existing MCP argument and approval details.
+- [ ] Add typed human response, authentication, configuration, recovery, and informational views.
+- [ ] Preserve response drafts by full owner and request identity.
+- [ ] Support close and reopen without resolving the request.
+- [ ] Keep accepted responses visibly resolving until confirmed.
+- [ ] Apply assignment authority from the backend contract.
+- [ ] Separate permission, business response, and cancellation controls.
+- [ ] Block dependent actions with visible reasons while keeping unrelated work available.
+- [ ] Verify multiple simultaneous requests, expiry, rejection, refresh failure, and response retry.
+
+### 7.9 Execution and Turn controls
+
+The current primary Stop action cancels the selected Turn. Workflow execution requires control through intervals with no active Turn.
+
+Relevant current sources:
+
+- `chats/conversation/conversation_area.tsx`.
+- `chats/session/session_commands.ts`.
+- Unified execution and Turn command interfaces.
+
+Tasks:
+
+- [ ] Add visibly scoped Execution, Turn, and automation controls.
+- [ ] Make primary foreground cancellation target the Execution.
+- [ ] Preserve Turn pause, resume, and cancellation in response activity.
+- [ ] Keep scheduling pause distinct from active-response pause and automation hold.
+- [ ] Display simultaneous paused-scheduling and active-response state.
+- [ ] Build cancellation review from actual child ownership and cancellation relationships.
+- [ ] Observe cancellation, settlement, cleanup, and terminal state.
+- [ ] Preserve independent work according to its captured lifetime.
+- [ ] Replace error-message substring matching with typed rejection handling or authoritative terminal-state confirmation.
+- [ ] Preserve future-admission selection changes during active execution.
+- [ ] Verify controls before the first Turn, between Turns, during waits, during streaming, and during cleanup.
+
+### 7.10 Results, media, failure, and recovery
+
+The current Base projection supplies Turn failure fallbacks. Workflow results also need canonical-value and process-outcome rendering.
+
+Relevant current sources:
+
+- `chats/session/session_projection.ts`.
+- `chats/messages/message_media_content.tsx`.
+- `chats/composer/tools/tool_details_modal.tsx`.
+- Execution outcome, frame output, attempt, and effect contracts.
+
+Tasks:
+
+- [ ] Complete C6 and C10 for public final-result association and media representation.
+- [ ] Render Workflow canonical values through type and property-presence checks.
+- [ ] Preserve valid null, false, zero, strings, arrays, and empty values.
+- [ ] Retain Base protocol decoding only where the generated transport type requires it.
+- [ ] Add final result and no-output completion cards.
+- [ ] Separate process outcome from business result.
+- [ ] Preserve partial text, thinking, Tool output, and media after failure or cancellation.
+- [ ] Add attempt, receipt, reconciliation, compensation, and unresolved-effect presentation.
+- [ ] Offer only supported retry and recovery actions.
+- [ ] Add Use result in a message.
+- [ ] Verify completion without assistant text, primitive output, media output, pre-Turn failure, and cleanup failure.
+
+### 7.11 Editing and execution reuse
+
+Current edit restoration uses original operation configuration and captured attachment handles.
+
+The unified replacement adds Workflow input, binding capture, and execution provenance.
+
+Relevant current sources:
+
+- `chats/conversation/use_send_message.ts`.
+- `chats/session/session_projection.ts`.
+- `chats/session/session_attachment_input.ts`.
+- `chats/composer/composer_box.tsx`.
+
+Tasks:
+
+- [ ] Restore original message content, captured handles, and applicable configuration.
+- [ ] Use unified replacement submission with the current selected Workflow unless explicitly changed.
+- [ ] Preserve explicit Tool-result carry-forward.
+- [ ] Retain replaced Execution relationships and historical evidence.
+- [ ] Preserve unpublished late results after a boundary replacement.
+- [ ] Implement new preparation from recorded Execution input and override intent.
+- [ ] Identify source changes and unavailable override destinations before another submission.
+- [ ] Preserve pre-edit preparation when editing is cancelled.
+- [ ] Verify editing under a changed Workflow selection and reuse after Artifact changes.
+
+### 7.12 Session navigation, titles, and search
+
+The current controller derives automatic titles from user messages and enables rename from message presence.
+
+The replacement must also support Sessions whose useful content is business input and process activity.
+
+Relevant current sources:
+
+- `chats/tabs/use_chats_controller.ts`.
+- `chats/tabs/tabs_model.ts`.
+- `chats/tabs/chat_tabs_bar.tsx`.
+- `chats/search/`.
+
+Tasks:
+
+- [ ] Base persistent-Session actions on Session existence rather than message count.
+- [ ] Add Workflow and business-input title generation.
+- [ ] Preserve manual title authority.
+- [ ] Use canonical unified listing and search.
+- [ ] Include graph-visible activity changes in search refresh invalidation.
+- [ ] Present generic Session matches when match metadata is absent.
+- [ ] Add active-execution and pending-action summaries where supported.
+- [ ] Preserve selected inspection state during unrelated updates.
+- [ ] Keep tab closure and tab-limit eviction view-only.
+- [ ] Verify reopening and search for Sessions with no published assistant message.
+
+### 7.13 Semantic export and coordinated deletion
+
+Current export uses the Base-only export route, and search deletion closes its dialog after logging a failure.
+
+The replacement requires complete semantic export and recoverable coordinated deletion.
+
+Relevant current sources:
+
+- `chats/tabs/use_chats_controller.ts`.
+- `chats/search/use_conversation_search.ts`.
+- `chats/tabs/chat_tabs_bar.tsx`.
+- Unified export and deletion interfaces.
+
+Tasks:
+
+- [ ] Route complete export through semantic Session export.
+- [ ] Preserve Base and Workflow facts and their owner versions.
+- [ ] Support export while work is active without changing execution state.
+- [ ] Keep complete export distinct from any rendered-transcript convenience export.
+- [ ] Route all deletion through the unified closing and cleanup path.
+- [ ] Retain deletion command identity across interrupted-response retries.
+- [ ] Display closing state and disable new admission.
+- [ ] Keep deletion failures visible with retry.
+- [ ] Reconcile search results and open views after authoritative deletion.
+- [ ] Verify active-execution export, pending-request export, deletion during cleanup, and interrupted deletion recovery.
+
+### 7.14 Skill helpers, MCP Apps, and direct utilities
+
+The existing Skill façade receives Session helpers from the older application façade. MCP App views use Base receipt fields and a Base Turn observer.
+
+Relevant current sources:
+
+- `apis/skill_management.ts`.
+- `chats/composer/skills/skill_template_bottom_bar_chip.tsx`.
+- `chats/mcpapps/mcp_app_view.tsx`.
+- `chats/mcpapps/mcp_app_rpc_router.ts`.
+- `chats/mcpapps/mcp_app_sandbox.tsx`.
+
+Tasks:
+
+- [ ] Inject unified Skill template and instruction-preview helpers.
+- [ ] Preserve explicit template-resource selection and attachment behavior.
+- [ ] Add unified Turn observation for App consumers.
+- [ ] Map App command receipts to the correct Base owner revisions.
+- [ ] Preserve original Turn, App, and view ownership.
+- [ ] Retain App resource reads, Tool results, approved drafts, and context staging.
+- [ ] Preserve sandbox, CSP, authorization, and view teardown behavior.
+- [ ] Show meaningful unavailable states after Session closing or owner settlement.
+- [ ] Preserve direct utility request-response behavior without artificial Session creation.
+- [ ] Verify App activity within foreground and isolated Workflow-owned Turns.
+
+### 7.15 Trigger activation and inspection
+
+The supplied interface already has registration, state-change, event-delivery, and Execution-signal commands.
+
+The main additions concern captured configuration and review detail.
+
+Tasks:
+
+- [ ] Complete C8 for trigger review and capture semantics.
+- [ ] Add explicit trigger activation from Workflow details in the timeline experience.
+- [ ] Display schedule/event, time-zone, overlap, and missed-occurrence information.
+- [ ] Show captured selections and configuration.
+- [ ] Identify trigger origin on created Executions.
+- [ ] Keep deactivation separate from Execution cancellation.
+- [ ] Restore registrations and pending occurrences during hydration.
+- [ ] Verify that direct submission, selection changes, and reopening leave trigger activation explicit.
+
+### 7.16 Presentation integrity and keyboard operation
+
+Existing Ariakit components and presentation-redaction helpers provide useful foundations. Custom rows, composer modes, heterogeneous activity, and the new modal require application-level integration.
+
+Relevant current sources:
+
+- Existing Ariakit dropdown and tab components.
+- `lib/user_facing_presentation`.
+- Composer keyboard shortcuts.
+- Modal controller and dialog components.
+
+Tasks:
+
+- [ ] Apply centralized Session labels to all visible and accessible wording.
+- [ ] Audit names, tooltips, error messages, modal details, and fallbacks for internal identifier exposure.
+- [ ] Render captured display names and human-readable diagnostics instead of raw runtime objects.
+- [ ] Preserve user-authored content and business identifiers.
+- [ ] Implement keyboard access for Workflow selection, input modal, manual chips, review navigation, and scoped controls.
+- [ ] Add visible non-color indicators for input and request state.
+- [ ] Preserve focus after modal closure and asynchronous updates.
+- [ ] Focus the first invalid input after failed validation.
+- [ ] Keep hidden composers outside the active focus path.
+- [ ] Preserve current keyboard shortcuts while updating their scoped command targets.
+- [ ] Verify complete keyboard operation, concurrent-stream focus stability, and name-only presentation across ordinary and multi-participant execution.
