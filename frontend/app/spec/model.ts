@@ -34,7 +34,7 @@ export enum ModelAuthenticationMode {
 	BearerToken = 'bearerToken',
 }
 
-export enum ModelModalityIn {
+enum ModelModalityIn {
 	Text = 'textIn',
 	Image = 'imageIn',
 	File = 'fileIn',
@@ -42,7 +42,7 @@ export enum ModelModalityIn {
 	Video = 'videoIn',
 }
 
-export enum ModelModalityOut {
+enum ModelModalityOut {
 	Text = 'textOut',
 	Image = 'imageOut',
 	File = 'fileOut',
@@ -50,35 +50,35 @@ export enum ModelModalityOut {
 	Video = 'videoOut',
 }
 
-export enum ModelToolType {
+enum ModelToolType {
 	Function = 'function',
 	Custom = 'custom',
 	WebSearch = 'webSearch',
 }
 
-export enum ModelToolPolicyMode {
+enum ModelToolPolicyMode {
 	Auto = 'auto',
 	Any = 'any',
 	Tool = 'tool',
 	None = 'none',
 }
 
-export enum ModelClientToolOutputFormat {
+enum ModelClientToolOutputFormat {
 	String = 'string',
 	ContentItemList = 'contentItemList',
 }
 
-export enum ModelOutputTokenParameterName {
+enum ModelOutputTokenParameterName {
 	MaxCompletionTokens = 'maxCompletionTokens',
 	MaxTokens = 'maxTokens',
 }
 
-export enum ModelToolChoiceParameterStyle {
+enum ModelToolChoiceParameterStyle {
 	AllowedTools = 'allowedTools',
 	RequiredNamed = 'requiredNamed',
 }
 
-export enum DefaultModelSource {
+enum DefaultModelSource {
 	DefaultModelSourceMutableArtifactData = 'mutableArtifactData',
 	DefaultModelSourceProtectedOverlay = 'protectedOverlay',
 	DefaultModelSourceProviderDeclaration = 'providerDeclaration',
@@ -91,11 +91,11 @@ export interface DefaultModelSelection {
 	source: DefaultModelSource;
 }
 
-export type ModelReasoningLevel = ReasoningLevel | '';
+type ModelReasoningLevel = ReasoningLevel | '';
 
-export type ModelJSONSchema = Record<string, unknown> | boolean;
+type ModelJSONSchema = Record<string, unknown> | boolean;
 
-export type ModelAdapterParameters = Record<string, unknown>;
+type ModelAdapterParameters = Record<string, unknown>;
 
 export interface ModelArtifactNameReference {
 	name: string;
@@ -119,7 +119,7 @@ export interface ModelAuthentication {
 	prefix?: string;
 }
 
-export interface ModelReasoningDefaults {
+interface ModelReasoningDefaults {
 	type?: ReasoningType;
 	level?: ModelReasoningLevel;
 	tokens?: number;
@@ -128,7 +128,7 @@ export interface ModelReasoningDefaults {
 	mode?: string;
 }
 
-export interface ModelOutputJSONSchema {
+interface ModelOutputJSONSchema {
 	name?: string;
 	description?: string;
 	schema?: ModelJSONSchema;
@@ -159,14 +159,14 @@ export interface ModelDefaults {
 	adapterParameters?: ModelAdapterParameters;
 }
 
-export interface ModelReasoningTokenBudgetCapabilities {
+interface ModelReasoningTokenBudgetCapabilities {
 	minAllowed?: number;
 	maxAllowed?: number;
 	zeroAllowed?: boolean;
 	minusOneAllowed?: boolean;
 }
 
-export interface ModelReasoningCapabilities {
+interface ModelReasoningCapabilities {
 	supportsReasoningConfig?: boolean;
 	supportedReasoningTypes?: ReasoningType[];
 	supportedReasoningLevels?: ReasoningLevel[];
@@ -178,18 +178,18 @@ export interface ModelReasoningCapabilities {
 	temperatureDisallowedWhenEnabled?: boolean;
 }
 
-export interface ModelStopSequenceCapabilities {
+interface ModelStopSequenceCapabilities {
 	isSupported?: boolean;
 	disallowedWithReasoning?: boolean;
 	maxSequences?: number;
 }
 
-export interface ModelOutputCapabilities {
+interface ModelOutputCapabilities {
 	supportedOutputFormats?: OutputFormatKind[];
 	supportsVerbosity?: boolean;
 }
 
-export interface ModelToolCapabilities {
+interface ModelToolCapabilities {
 	supportedToolTypes?: ModelToolType[];
 	supportedToolPolicyModes?: ModelToolPolicyMode[];
 	supportsParallelToolCalls?: boolean;
@@ -214,7 +214,7 @@ export interface ModelCacheCapabilities {
 	toolOutput?: ModelCacheControlCapabilities;
 }
 
-export interface ModelParameterDialect {
+interface ModelParameterDialect {
 	maxOutputTokensParamName?: ModelOutputTokenParameterName;
 	toolChoiceParamStyle?: ModelToolChoiceParameterStyle;
 }
@@ -258,7 +258,7 @@ export interface ModelDocument {
 	adapterParameters?: ModelAdapterParameters;
 }
 
-export interface ModelProviderSettings {
+interface ModelProviderSettings {
 	revision: number;
 	connection?: ModelConnection;
 	defaults?: ModelDefaults;
@@ -267,7 +267,7 @@ export interface ModelProviderSettings {
 	adapterParameters?: ModelAdapterParameters;
 }
 
-export interface ModelSettings {
+interface ModelSettings {
 	revision: number;
 	defaults?: ModelDefaults;
 	capabilities?: ModelCapabilities;

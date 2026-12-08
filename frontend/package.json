@@ -160,8 +160,7 @@
 			"enumMembers"
 		],
 		"ignore": [
-			"app/apis/wailsbinding/**",
-			"app/spec/model.ts"
+			"app/apis/wailsbinding/**"
 		],
 		"ignoreBinaries": [],
 		"ignoreDependencies": [
