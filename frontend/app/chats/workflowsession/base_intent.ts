@@ -13,7 +13,7 @@ import type { SessionArtifactSelection } from '@/spec/session_base';
 import type { MCPServerOverride, MCPServerSelection } from '@/spec/session_mcp';
 import type { WorkspaceConversationResourceSelectionRef, WorkspaceRuntimePlan } from '@/spec/workspace';
 import { artifactRefKey } from '@/spec/artifact';
-import { emptySessionConfiguration, SessionModelDefaultField } from '@/spec/session';
+import { SessionModelDefaultField } from '@/spec/session';
 import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_base';
 import { MCPToolExposure } from '@/spec/session_mcp';
 
@@ -601,6 +601,13 @@ function instructionOverridesFromPayload(payload: EditorSubmitPayload): SessionI
 	}
 
 	return output;
+}
+
+function emptySessionConfiguration(): SessionConfiguration {
+	return {
+		modelOverrides: {},
+		history: {},
+	};
 }
 
 function buildSessionConfiguration(
