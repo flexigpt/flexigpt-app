@@ -1,10 +1,16 @@
-import type { SessionConversationMessage, SessionListItem } from '@/spec/session';
-import type { SessionID, TurnID } from '@/spec/session_base';
+import type { SessionID, SessionRevision, TurnID } from '@/spec/core';
+import type { SessionConversationMessage } from '@/spec/session_base';
+
+/**
+ * BaseSession Store read projections.
+ *
+ * Workflow execution listing belongs to `session_workflow.ts`.
+ */
 
 export interface SessionStoreConversationProjection {
 	schemaVersion: string;
 	sessionID: SessionID;
-	sessionRevision: number;
+	sessionRevision: SessionRevision;
 	title?: string;
 	createdAt: string;
 	updatedAt: string;
@@ -21,15 +27,4 @@ export interface SessionStoreSearchSessionsRequest {
 	query: string;
 	pageSize?: number;
 	pageToken?: string;
-}
-
-export type SessionStoreSessionListItem = SessionListItem;
-
-/**
- * Store search uses the canonical BaseSession list projection. It does not
- * expose a separate persisted Conversation aggregate.
- */
-export interface SessionStoreSessionPage {
-	items: SessionStoreSessionListItem[];
-	nextPageToken?: string;
 }

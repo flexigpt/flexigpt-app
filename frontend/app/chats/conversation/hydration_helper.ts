@@ -1,6 +1,6 @@
 import type { ArtifactRef } from '@/spec/artifact';
 import type { ModelParam } from '@/spec/inference';
-import type { Conversation, ConversationMessage, RestorableConversationContext } from '@/spec/session';
+import type { Conversation, ConversationMessage, RestorableConversationContext } from '@/spec/session_base';
 import type { MCPAppModelContextUpdate, MCPConversationContext } from '@/spec/session_mcp';
 import type { SkillRef } from '@/spec/skill';
 import type { ToolSelectionIssue, ToolStoreChoice } from '@/spec/tool';

@@ -1,13 +1,13 @@
 import type { UIModelOption } from '@/spec/model';
-import type { SessionConfiguration } from '@/spec/session';
-import type { WorkflowSessionSubmitInput } from '@/spec/workflowsession';
+import type { SessionConfiguration } from '@/spec/session_base';
+import type { SessionWorkflowSubmitInput } from '@/spec/session_workflow';
 
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import { buildSessionSubmissionIntent } from '@/chats/workflowsession/base_intent';
 
-export interface WorkflowSessionSubmissionIntent {
+export interface SessionWorkflowSubmissionIntent {
 	configuration: SessionConfiguration;
-	input: WorkflowSessionSubmitInput;
+	input: SessionWorkflowSubmitInput;
 	workflowSelection?: EditorSubmitPayload['workflowSelection'];
 	bindings?: EditorSubmitPayload['workflowBindings'];
 	limits?: EditorSubmitPayload['workflowLimits'];
@@ -21,7 +21,7 @@ export interface WorkflowSessionSubmissionIntent {
 export async function buildWorkflowSessionSubmissionIntent(
 	payload: EditorSubmitPayload,
 	model: UIModelOption
-): Promise<WorkflowSessionSubmissionIntent> {
+): Promise<SessionWorkflowSubmissionIntent> {
 	const base = await buildSessionSubmissionIntent(payload, model);
 	const message = base.input;
 	const hasSharedMessage =

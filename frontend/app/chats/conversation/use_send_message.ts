@@ -2,8 +2,8 @@ import type { RefObject } from 'react';
 import { useCallback } from 'react';
 
 import type { UIModelOption } from '@/spec/model';
-import type { SessionConfiguration } from '@/spec/session';
-import type { WorkflowSessionSnapshot } from '@/spec/workflowsession';
+import type { SessionConfiguration } from '@/spec/session_base';
+import type { SessionWorkflowSnapshot } from '@/spec/session_workflow';
 import { RoleEnum } from '@/spec/inference';
 
 import { generateTitle } from '@/lib/title_utils';
@@ -55,7 +55,7 @@ export function useSendMessage({
 			tabId: string,
 			sessionID: string,
 			preferredTurnID?: string
-		): Promise<WorkflowSessionSnapshot | undefined> => {
+		): Promise<SessionWorkflowSnapshot | undefined> => {
 			try {
 				const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(sessionID);
 				const baseSnapshot = snapshot.base;

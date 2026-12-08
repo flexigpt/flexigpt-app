@@ -1,11 +1,11 @@
-import type { SessionCommandMeta, SessionRevision } from '@/spec/session_base';
+import type { SessionCommandMeta, SessionRevision } from '@/spec/core';
 import type {
+	SessionWorkflowCommandMeta,
+	SessionWorkflowCommandReceipt,
+	SessionWorkflowSnapshot,
 	WorkflowExecution,
-	WorkflowSessionCommandMeta,
-	WorkflowSessionCommandReceipt,
-	WorkflowSessionSnapshot,
-} from '@/spec/workflowsession';
-import { WorkflowSessionExecutionState } from '@/spec/workflowsession';
+} from '@/spec/session_workflow';
+import { WorkflowExecutionState } from '@/spec/session_workflow';
 
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
@@ -26,7 +26,7 @@ export function workflowSessionCommandMeta(
 		expectedExecutionRevision?: number;
 		expectedBindingGeneration?: number;
 	} = {}
-): WorkflowSessionCommandMeta {
+): SessionWorkflowCommandMeta {
 	return {
 		id: args.id ?? commandID(),
 		...(args.expectedBaseRevision === undefined ? {} : { expectedBaseRevision: args.expectedBaseRevision }),
@@ -62,16 +62,16 @@ export function workflowExecutionIsActive(execution: Pick<WorkflowExecution, 'st
 	}
 
 	return (
-		execution.state !== WorkflowSessionExecutionState.Completed &&
-		execution.state !== WorkflowSessionExecutionState.Failed &&
-		execution.state !== WorkflowSessionExecutionState.Cancelled
+		execution.state !== WorkflowExecutionState.Completed &&
+		execution.state !== WorkflowExecutionState.Failed &&
+		execution.state !== WorkflowExecutionState.Cancelled
 	);
 }
 
 export function workflowExecutionCommandMeta(
-	snapshot: WorkflowSessionSnapshot,
+	snapshot: SessionWorkflowSnapshot,
 	execution: WorkflowExecution
-): WorkflowSessionCommandMeta {
+): SessionWorkflowCommandMeta {
 	return workflowSessionCommandMeta({
 		expectedBaseRevision: snapshot.base.session.revision,
 		expectedWorkflowRevision: snapshot.workflow.sessionRevision,
@@ -80,11 +80,11 @@ export function workflowExecutionCommandMeta(
 	});
 }
 
-export function requireAcceptedWorkflowSessionCommand<T extends WorkflowSessionCommandReceipt>(
+export function requireAcceptedWorkflowSessionCommand<T extends SessionWorkflowCommandReceipt>(
 	receipt: T,
 	operation: string
 ): T {
-	if (receipt.accepted && receipt.committed !== false) {
+	if (receipt.accepted && receipt.committed) {
 		return receipt;
 	}
 

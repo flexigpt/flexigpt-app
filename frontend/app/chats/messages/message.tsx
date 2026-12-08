@@ -2,7 +2,7 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { FiAlertTriangle, FiCpu, FiUser } from 'react-icons/fi';
 
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
-import type { ConversationMessage } from '@/spec/session';
+import type { ConversationMessage } from '@/spec/session_base';
 import type { ToolSelectionIssue, ToolStoreChoice } from '@/spec/tool';
 import { RoleEnum, Status } from '@/spec/inference';
 

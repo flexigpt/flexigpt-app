@@ -1,11 +1,11 @@
-import type { SessionStoreSessionListItem } from '@/spec/session_store';
+import type { SessionListItem } from '@/spec/session_base';
 
 import { extractTimeFromUUIDv7Str } from '@/lib/uuid_utils';
 
 export const CACHE_EXPIRY_TIME = 60_000;
 
 export interface SearchResult {
-	searchSession: SessionStoreSessionListItem;
+	searchSession: SessionListItem;
 	matchType: 'title' | 'message';
 	snippet?: string;
 }
@@ -16,7 +16,7 @@ export interface SearchResult {
  * retain the old UUIDv7 timestamp fallback without putting Date objects back
  * into the application conversation contract.
  */
-export function sessionSearchDate(session: SessionStoreSessionListItem): Date {
+export function sessionSearchDate(session: SessionListItem): Date {
 	const updatedAt = session.updatedAt ? new Date(session.updatedAt) : undefined;
 
 	return updatedAt && !Number.isNaN(updatedAt.getTime()) ? updatedAt : extractTimeFromUUIDv7Str(session.id);
@@ -78,7 +78,7 @@ export function sortConversationSearchResults(a: SearchResult, b: SearchResult):
 	return a.matchType === 'title' ? -1 : 1;
 }
 
-export function sessionsToSearchResults(sessions: SessionStoreSessionListItem[]): SearchResult[] {
+export function sessionsToSearchResults(sessions: SessionListItem[]): SearchResult[] {
 	return sessions.map(session => ({
 		searchSession: session,
 		matchType: 'title',

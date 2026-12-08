@@ -1,7 +1,7 @@
 import type { ReasoningLevel } from '@/spec/inference';
 import type { ModelDefaults, ModelRequestPatch } from '@/spec/model';
 import { ReasoningType } from '@/spec/inference';
-import { SessionModelDefaultField } from '@/spec/session';
+import { SessionModelDefaultField } from '@/spec/session_base';
 
 import { omitManyKeys } from '@/lib/obj_utils';
 

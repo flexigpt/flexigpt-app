@@ -2,11 +2,11 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { ArtifactRef } from '@/spec/artifact';
 import type { ModelParam } from '@/spec/inference';
-import type { SessionConfiguration, SessionInstructionOverride } from '@/spec/session';
+import type { SessionConfiguration, SessionInstructionOverride } from '@/spec/session_base';
 import type { SkillRef } from '@/spec/skill';
+import { SessionCollectionOverrideMode } from '@/spec/core';
 import { PREVIOUS_CONVO_SYSTEM_PROMPT_IDENTITY_KEY, PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID } from '@/spec/model';
-import { SessionModelDefaultField } from '@/spec/session';
-import { SessionCollectionOverrideMode } from '@/spec/session_base';
+import { SessionModelDefaultField } from '@/spec/session_base';
 
 import { dedupeStringArray } from '@/lib/obj_utils';
 

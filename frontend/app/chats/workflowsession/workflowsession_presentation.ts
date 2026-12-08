@@ -1,4 +1,4 @@
-import type { WorkflowSessionSelection } from '@/spec/workflowsession';
+import type { SessionWorkflowSelection } from '@/spec/session_workflow';
 
 /**
  * Central user-facing Session terminology.
@@ -17,7 +17,7 @@ export const workflowSessionLabels = {
 	empty: 'Start a conversation to see it here',
 } as const;
 
-export function workflowSessionDisplayName(selection?: WorkflowSessionSelection): string {
+export function workflowSessionDisplayName(selection?: SessionWorkflowSelection): string {
 	// Catalog discovery enriches current selections for future preparation.
 	const displayName = selection?.displayName?.trim();
 

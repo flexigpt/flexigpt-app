@@ -3,11 +3,11 @@ import { forwardRef, memo, useCallback, useImperativeHandle, useRef } from 'reac
 import type { AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
 import type { UIModelOption } from '@/spec/model';
-import type { RestorableConversationContext, SessionConfiguration } from '@/spec/session';
+import type { RestorableConversationContext, SessionConfiguration } from '@/spec/session_base';
 import type { MCPAppModelContextUpdate } from '@/spec/session_mcp';
+import type { SessionWorkflowSelection } from '@/spec/session_workflow';
 import type { SkillRef } from '@/spec/skill';
 import type { ToolStoreChoice } from '@/spec/tool';
-import type { WorkflowSessionSelection } from '@/spec/workflowsession';
 import { SkillSessionSyncMode } from '@/spec/skill';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
@@ -86,7 +86,7 @@ interface ComposerBoxProps {
 	workflowManualItems: WorkflowManualWorkItem[];
 	onExecuteWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
 	onRetryWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
-	workflowSelection?: WorkflowSessionSelection;
+	workflowSelection?: SessionWorkflowSelection;
 }
 
 export const ComposerBox = memo(

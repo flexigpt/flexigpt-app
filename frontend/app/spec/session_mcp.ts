@@ -1,5 +1,18 @@
 import type { ArtifactRef } from '@/spec/artifact';
 import type {
+	AppInstanceID,
+	AppViewID,
+	OperationID,
+	SessionArtifactSelection,
+	SessionCollectionOverrideMode,
+	SessionCommandMeta,
+	SessionID,
+	SessionOpaqueJSON,
+	SessionRevision,
+	ToolCallID,
+	TurnID,
+} from '@/spec/core';
+import type {
 	MCPApprovalRule,
 	MCPAppVisibility,
 	MCPAuthState,
@@ -12,19 +25,13 @@ import type {
 	MCPServerRuntimeSnapshot,
 	MCPTimestamp,
 } from '@/spec/mcp';
-import type {
-	AppInstanceID,
-	AppViewID,
-	OperationID,
-	SessionArtifactSelection,
-	SessionCollectionOverrideMode,
-	SessionCommandMeta,
-	SessionID,
-	SessionOpaqueJSON,
-	SessionRevision,
-	ToolCallID,
-	TurnID,
-} from '@/spec/session_base';
+
+/**
+ * Session and MCP interaction contracts.
+ *
+ * MCP transport, authorization, server discovery, and runtime connectivity
+ * remain outside this file.
+ */
 
 export interface MCPDiscoveryPage<T> {
 	items: T[];
@@ -52,10 +59,6 @@ export interface MCPPromptSelection extends MCPPromptRef {
 	argumentValues?: Record<string, string>;
 }
 
-/**
- * Runtime-discovered MCP Tool selection. This is used by Composer discovery,
- * tool output rendering, and provider-tool binding projections.
- */
 export interface MCPToolSelection {
 	server: MCPRuntimeServerID;
 	toolName: string;
@@ -187,10 +190,7 @@ export interface MCPRuntimeServerView {
 }
 
 /**
- * Session-owned MCP selection and override intent.
- *
- * These records are artifact-backed and durable. They do not carry a
- * process-local MCP runtime server ID.
+ * Durable Session-owned MCP selection.
  */
 export enum MCPToolExposure {
 	None = 'none',
@@ -240,9 +240,8 @@ export interface MCPServerOverride {
 }
 
 /**
- * Composer/runtime MCP selection. Runtime server IDs are process-local and
- * are converted to durable MCPServerOverride records only at Session-command
- * admission.
+ * Runtime MCP selection is process-local. Session command admission converts
+ * it to durable `MCPServerOverride` records.
  */
 interface MCPRuntimeServerSelection {
 	server: MCPRuntimeServerID;
@@ -270,9 +269,6 @@ interface MCPAppContextContent {
 	displayName?: string;
 }
 
-/**
- * Durable BaseSession Turn continuation context accepted by StageAppContext.
- */
 export interface MCPAppContextUpdate {
 	appInstanceID: AppInstanceID;
 	viewID: AppViewID;
@@ -287,10 +283,6 @@ export interface MCPAppContextUpdate {
 	structuredContentLabel?: string;
 }
 
-/**
- * App-side proposal shape used before the owning MCP App view stages a
- * Session-scoped MCPAppContextUpdate.
- */
 export interface MCPAppModelContextUpdate {
 	instanceID?: string;
 	server: MCPRuntimeServerID;

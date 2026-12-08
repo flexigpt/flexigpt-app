@@ -4,11 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStoreState } from '@ariakit/react';
 import { useTabStore } from '@ariakit/react/tab';
 
-import type { Conversation } from '@/spec/session';
-import type { SessionStoreSessionListItem } from '@/spec/session_store';
-import type { WorkflowSessionSnapshot } from '@/spec/workflowsession';
+import type { Conversation, SessionListItem } from '@/spec/session_base';
+import type { SessionWorkflowSnapshot } from '@/spec/session_workflow';
 import { RoleEnum } from '@/spec/inference';
-import { WorkflowSessionSnapshotObservationKind } from '@/spec/workflowsession';
+import { SessionWorkflowSnapshotObservationKind } from '@/spec/session_workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { defaultShortcutConfig, useChatShortcuts } from '@/lib/keyboard_shortcuts';
@@ -84,13 +83,13 @@ async function yieldUntilAfterNextPaint(): Promise<void> {
 	});
 }
 
-function workflowSnapshotHasActiveWork(snapshot: WorkflowSessionSnapshot): boolean {
+function workflowSnapshotHasActiveWork(snapshot: SessionWorkflowSnapshot): boolean {
 	return (
 		sessionTurnIsActive(selectedSessionTurn(snapshot.base)) || workflowSessionHasActiveForegroundExecution(snapshot)
 	);
 }
 
-function lifecycleFromSnapshot(snapshot: WorkflowSessionSnapshot): ChatTabState['sessionLifecycle'] {
+function lifecycleFromSnapshot(snapshot: SessionWorkflowSnapshot): ChatTabState['sessionLifecycle'] {
 	return workflowSessionIsClosing(snapshot) ? 'closing' : 'ready';
 }
 
@@ -429,7 +428,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	);
 
 	const applySessionSnapshot = useCallback(
-		(tabId: string, snapshot: WorkflowSessionSnapshot) => {
+		(tabId: string, snapshot: SessionWorkflowSnapshot) => {
 			const baseSnapshot = snapshot.base;
 			const activeTurn = selectedSessionTurn(baseSnapshot);
 			const projectedConversation = projectSessionSnapshotToConversation(baseSnapshot);
@@ -498,15 +497,15 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			}
 
 			const unsubscribe = workflowSessionManagementAPI.observeSession(sessionID, observation => {
-				if (observation.kind === WorkflowSessionSnapshotObservationKind.Snapshot && observation.snapshot) {
+				if (observation.kind === SessionWorkflowSnapshotObservationKind.Snapshot && observation.snapshot) {
 					applySessionSnapshot(tabId, observation.snapshot);
-				} else if (observation.kind === WorkflowSessionSnapshotObservationKind.Error) {
+				} else if (observation.kind === SessionWorkflowSnapshotObservationKind.Error) {
 					updateTab(tabId, tab => ({
 						...tab,
 						runtimeError:
 							observation.error instanceof Error ? observation.error.message : 'Session snapshot refresh failed.',
 					}));
-				} else if (observation.kind === WorkflowSessionSnapshotObservationKind.Deleted) {
+				} else if (observation.kind === SessionWorkflowSnapshotObservationKind.Deleted) {
 					updateTab(tabId, tab => ({
 						...tab,
 						sessionLifecycle: 'deleted',
@@ -514,7 +513,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 						isHydrating: false,
 						runtimeError: 'This conversation was deleted.',
 					}));
-				} else if (observation.kind === WorkflowSessionSnapshotObservationKind.Unavailable) {
+				} else if (observation.kind === SessionWorkflowSnapshotObservationKind.Unavailable) {
 					updateTab(tabId, tab => ({
 						...tab,
 						sessionLifecycle: 'unavailable',
@@ -995,7 +994,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	);
 
 	const loadConversationIntoTab = useCallback(
-		async (tabId: string, item: SessionStoreSessionListItem) => {
+		async (tabId: string, item: SessionListItem) => {
 			const loadVersion = beginTabLoad(tabId);
 			conversationAreaRef.current?.hideComposer(tabId);
 
@@ -1074,7 +1073,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	);
 
 	const handleSelectSession = useCallback(
-		async (item: SessionStoreSessionListItem) => {
+		async (item: SessionListItem) => {
 			const alreadyOpen = tabsRef.current.find(tab => tab.sessionID === item.id);
 			if (alreadyOpen) {
 				selectTab(alreadyOpen.tabId);

@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AgentCapabilityOccurrence, AgentResolution } from '@/spec/agent';
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
 import type { UIModelOption } from '@/spec/model';
-import type { SessionActiveSkillOverride, SessionConfiguration } from '@/spec/session';
+import type { SessionActiveSkillOverride, SessionConfiguration } from '@/spec/session_base';
 import { artifactRefKey, CapabilityResolutionStatus } from '@/spec/artifact';
-import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_base';
+import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/core';
 
 import { getErrorMessage } from '@/lib/error_utils';
 

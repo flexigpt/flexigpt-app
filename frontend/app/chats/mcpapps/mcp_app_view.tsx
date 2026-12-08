@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle } from 'react-icons/fi';
 
-import type { SessionToolResult } from '@/spec/session';
 import type { MCPContent } from '@/spec/session_mcp';
+import type { SessionToolResult } from '@/spec/session_tool';
 import { MCP_APP_HTML_MIME_TYPE } from '@/spec/mcp';
-import { SessionToolCallSource, SessionToolResultKind } from '@/spec/session_base';
 import { MCPContentType } from '@/spec/session_mcp';
-import { WorkflowTurnObservationKind } from '@/spec/workflowsession';
+import { SessionToolCallSource, SessionToolResultKind } from '@/spec/session_tool';
+import { SessionWorkflowTurnObservationKind } from '@/spec/session_workflow';
 
 import { isJSONObject } from '@/lib/jsonschema_utils';
 import { getUUIDv7 } from '@/lib/uuid_utils';
@@ -765,13 +765,13 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 			instance.session.sessionID,
 			instance.session.turnID,
 			observation => {
-				if (observation.kind !== WorkflowTurnObservationKind.Snapshot || !observation.snapshot) {
+				if (observation.kind !== SessionWorkflowTurnObservationKind.Snapshot || !observation.snapshot) {
 					if (
-						observation.kind === WorkflowTurnObservationKind.Deleted ||
-						observation.kind === WorkflowTurnObservationKind.Unavailable
+						observation.kind === SessionWorkflowTurnObservationKind.Deleted ||
+						observation.kind === SessionWorkflowTurnObservationKind.Unavailable
 					) {
 						setSessionError('The MCP App is unavailable because its owning conversation or response has settled.');
-					} else if (observation.kind === WorkflowTurnObservationKind.Error) {
+					} else if (observation.kind === SessionWorkflowTurnObservationKind.Error) {
 						setSessionError(
 							observation.error instanceof Error
 								? observation.error.message
@@ -782,11 +782,11 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 				}
 
 				revisionsRef.current = {
-					baseRevision: observation.snapshot.baseRevision,
-					turnRevision: observation.snapshot.turn.revision,
+					baseRevision: observation.snapshot.base.sessionRevision,
+					turnRevision: observation.snapshot.base.turn.revision,
 				};
 
-				for (const call of observation.snapshot.turn.toolCalls ?? []) {
+				for (const call of observation.snapshot.base.turn.toolCalls ?? []) {
 					if (call.source !== SessionToolCallSource.App || call.appInstanceID !== instance.session.appInstanceID) {
 						continue;
 					}

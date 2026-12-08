@@ -1,18 +1,58 @@
 import type { ArtifactRef } from '@/spec/artifact';
+import type { Attachment, AttachmentContentBlockMode, AttachmentKind } from '@/spec/attachment';
+import type {
+	CommandID,
+	MessageID,
+	OperationID,
+	SessionActivityOverrideMode,
+	SessionArtifactSelection,
+	SessionCollectionOverrideMode,
+	SessionCommandMeta,
+	SessionID,
+	SessionOpaqueJSON,
+	SessionRevision,
+	ToolAttemptID,
+	ToolCallID,
+	ToolResultID,
+	TurnID,
+	WaitID,
+} from '@/spec/core';
+import type {
+	InferenceError,
+	InferenceUsage,
+	InputUnion,
+	ModelParam,
+	OutputUnion,
+	ReasoningContent,
+	RoleEnum,
+	Status,
+	ToolChoice,
+	UIToolCall,
+	UIToolOutput,
+	URLCitation,
+} from '@/spec/inference';
+import type {
+	MCPAppContextUpdate,
+	MCPAppInstance,
+	MCPAppModelContextUpdate,
+	MCPConversationContext,
+	MCPProviderToolMapping,
+	MCPServerOverride,
+} from '@/spec/session_mcp';
+import type {
+	SessionPreparedToolChoice,
+	SessionToolCall,
+	SessionToolCallProposal,
+	SessionToolResult,
+	SessionWait,
+	SessionWaitResolution,
+} from '@/spec/session_tool';
+import type { ToolSelection, ToolSelectionIssue, ToolStoreChoice } from '@/spec/tool';
+import type { WorkspaceConversationSelection, WorkspaceConversationUsage } from '@/spec/workspace';
 
-export type SessionID = string;
-export type TurnID = string;
-export type CommandID = string;
-export type OperationID = string;
-export type ToolCallID = string;
-export type ToolAttemptID = string;
-export type ToolResultID = string;
-export type WaitID = string;
-export type AppInstanceID = string;
-export type AppViewID = string;
-export type SessionRevision = number;
-
-export type SessionOpaqueJSON = unknown;
+/**
+ * Durable BaseSession aggregate contracts.
+ */
 
 export enum SessionMessageRole {
 	System = 'system',
@@ -20,6 +60,26 @@ export enum SessionMessageRole {
 	User = 'user',
 	Assistant = 'assistant',
 	Tool = 'tool',
+}
+
+enum SessionMessageStatus {
+	Accepted = 'accepted',
+	Continuation = 'continuation',
+	Completed = 'completed',
+	Failed = 'failed',
+	Cancelled = 'cancelled',
+	Uncertain = 'uncertain',
+	Interrupted = 'interrupted',
+}
+
+enum SessionTurnOwnerCategory {
+	Normal = 'normal',
+	External = 'external',
+}
+
+enum SessionTurnExecutionMode {
+	Agent = 'agent',
+	SingleModel = 'singleModel',
 }
 
 export enum SessionTurnState {
@@ -43,103 +103,15 @@ export enum SessionOperationState {
 	Cancelled = 'cancelled',
 }
 
-export enum SessionToolCallState {
-	Proposed = 'proposed',
-	Pending = 'pending',
-	EvaluationQueued = 'evaluationQueued',
-	Evaluating = 'evaluating',
-	Ready = 'ready',
-	ExecutionQueued = 'executionQueued',
-	Waiting = 'waiting',
-	Running = 'running',
-	Resolved = 'resolved',
-	Blocked = 'blocked',
-	Uncertain = 'uncertain',
-	Failed = 'failed',
-	Cancelled = 'cancelled',
-	Observed = 'observed',
-}
-
-export enum SessionToolAttemptState {
-	Queued = 'queued',
-	Running = 'running',
-	Completed = 'completed',
-	Failed = 'failed',
-	Cancelled = 'cancelled',
-	Uncertain = 'uncertain',
-}
-
-export enum SessionToolResultKind {
-	Success = 'success',
-	Error = 'error',
-	Skipped = 'skipped',
-	Uncertain = 'uncertain',
-}
-
-export enum SessionToolBindingKind {
-	Go = 'go',
-	MCP = 'mcp',
-	Skill = 'skill',
-	Provider = 'provider',
-	Unresolved = 'unresolved',
-}
-
-export enum SessionToolCallSource {
-	Model = 'model',
-	App = 'app',
-}
-
-export enum SessionWaitKind {
-	Approval = 'approval',
-	ManualToolExecution = 'manualToolExecution',
-	UserInput = 'userInput',
-	Configuration = 'configuration',
-	Authentication = 'authentication',
-	ContinuationReview = 'continuationReview',
-	Recovery = 'recovery',
-}
-
-export enum SessionWaitStatus {
-	Pending = 'pending',
-	Resolving = 'resolving',
-	Resolved = 'resolved',
-	Expired = 'expired',
-	Cancelled = 'cancelled',
-	Invalid = 'invalid',
-}
-
-export enum SessionWaitResolution {
-	ApproveOnce = 'approveOnce',
-	ApproveAlways = 'approveAlways',
-	DenyOnce = 'denyOnce',
-	DenyAlways = 'denyAlways',
-	Continue = 'continue',
-	Cancel = 'cancel',
-}
-
 export enum SessionAutomationHoldScope {
 	OneBatch = 'oneBatch',
 	Indefinite = 'indefinite',
 }
 
-export enum SessionAttachmentReferenceKind {
-	File = 'file',
-	Image = 'image',
-	URL = 'url',
-	Generic = 'generic',
-}
-
-export enum SessionCollectionOverrideMode {
-	Inherit = 'inherit',
-	Add = 'add',
-	Remove = 'remove',
-	Replace = 'replace',
-}
-
-export enum SessionActivityOverrideMode {
-	Inherit = 'inherit',
-	Activate = 'activate',
-	Deactivate = 'deactivate',
+enum SessionTurnOutcomeKind {
+	Completed = 'completed',
+	Failed = 'failed',
+	Cancelled = 'cancelled',
 }
 
 export enum SessionConfigurationOwner {
@@ -149,7 +121,7 @@ export enum SessionConfigurationOwner {
 	Workspace = 'workspace',
 	Session = 'session',
 	Invocation = 'invocation',
-	Turn = 'turn',
+	Run = 'run',
 	User = 'user',
 }
 
@@ -174,38 +146,332 @@ enum SessionPreparationState {
 	Failed = 'failed',
 }
 
-export enum SessionTurnOutcomeKind {
-	Completed = 'completed',
-	Failed = 'failed',
-	Cancelled = 'cancelled',
-}
-
-export interface SessionArtifactSelection extends ArtifactRef {
-	expectedRevision?: SessionRevision;
-	expectedDigest?: string;
-}
-
-export interface SessionCommandMeta {
-	id: CommandID;
-	expectedSessionRevision?: SessionRevision;
-	expectedTurnRevision?: SessionRevision;
-}
-
-interface SessionResolvedArtifact extends ArtifactRef {
-	revision?: SessionRevision;
-	digest?: string;
-	displayName?: string;
-	description?: string;
-	sourceLocation?: string;
-	sourceLocations?: string[];
-}
-
 export enum SessionWorkspaceContextOutcome {
 	Included = 'included',
 	PartiallyIncluded = 'partiallyIncluded',
 	NotIncluded = 'notIncluded',
 	NotAllowed = 'notAllowed',
 	Unavailable = 'unavailable',
+}
+
+enum SessionMCPSelectionAvailability {
+	Available = 'available',
+	Unavailable = 'unavailable',
+}
+
+export enum SessionAttachmentReferenceKind {
+	File = 'file',
+	Image = 'image',
+	URL = 'url',
+	Generic = 'generic',
+}
+
+export enum SessionModelDefaultField {
+	AdapterParameters = 'adapterParameters',
+	CacheControl = 'cacheControl',
+	MaxOutputTokens = 'maxOutputTokens',
+	MaxPromptTokens = 'maxPromptTokens',
+	Output = 'output',
+	Reasoning = 'reasoning',
+	StopSequences = 'stopSequences',
+	Stream = 'stream',
+	SystemPrompt = 'systemPrompt',
+	Temperature = 'temperature',
+	TimeoutMS = 'timeoutMS',
+}
+
+enum SessionPreparedContributionKind {
+	Model = 'model',
+	Agent = 'agent',
+	Workspace = 'workspace',
+	WorkspacePrompt = 'workspacePrompt',
+	Text = 'text',
+	Tool = 'tool',
+	Skill = 'skill',
+	MCP = 'mcp',
+}
+
+interface SessionTurnOwner {
+	category?: SessionTurnOwnerCategory;
+	id?: string;
+}
+
+interface SessionInteractionScope {
+	id?: string;
+	isolated?: boolean;
+}
+
+interface SessionTurnExecutionPolicy {
+	mode?: SessionTurnExecutionMode;
+}
+
+export interface SessionArtifactOverride {
+	key: string;
+	mode: SessionCollectionOverrideMode;
+	value?: SessionArtifactSelection;
+}
+
+interface SessionInstructionSelection {
+	key?: string;
+	artifact?: SessionArtifactSelection;
+	text?: string;
+	label?: string;
+}
+
+export interface SessionInstructionOverride {
+	key: string;
+	mode: SessionCollectionOverrideMode;
+	value?: SessionInstructionSelection;
+}
+
+interface SessionToolSelectionIntent {
+	key?: string;
+	artifact: SessionArtifactSelection;
+	autoExecute?: boolean;
+	userArguments?: SessionOpaqueJSON;
+}
+
+export interface SessionToolOverride {
+	key: string;
+	mode: SessionCollectionOverrideMode;
+	value?: SessionToolSelectionIntent;
+}
+
+export interface SessionActiveSkillOverride {
+	key: string;
+	mode: SessionActivityOverrideMode;
+	value?: SessionArtifactSelection;
+}
+
+interface SessionModelReasoningOverride {
+	type?: string;
+	level?: string;
+	tokens?: number;
+	summaryStyle?: string;
+	context?: string;
+	mode?: string;
+}
+
+interface SessionModelCacheControlOverride {
+	kind?: string;
+	ttl?: string;
+	key?: string;
+}
+
+interface SessionModelOutputJSONSchemaOverride {
+	name?: string;
+	description?: string;
+	schema?: SessionOpaqueJSON;
+	strict?: boolean;
+}
+
+interface SessionModelOutputFormatOverride {
+	kind?: string;
+	jsonSchema?: SessionModelOutputJSONSchemaOverride;
+}
+
+interface SessionModelOutputOverride {
+	verbosity?: string;
+	format?: SessionModelOutputFormatOverride;
+}
+
+export interface SessionModelDefaultsOverride {
+	stream?: boolean;
+	maxPromptTokens?: number;
+	maxOutputTokens?: number;
+	temperature?: number;
+	systemPrompt?: string;
+	timeoutMS?: number;
+	reasoning?: SessionModelReasoningOverride;
+	cacheControl?: SessionModelCacheControlOverride;
+	output?: SessionModelOutputOverride;
+	stopSequences?: string[];
+	adapterParameters?: Record<string, SessionOpaqueJSON>;
+	clear?: SessionModelDefaultField[];
+}
+
+interface SessionHistorySelection {
+	all?: boolean;
+	includePreviousUserTurns?: number;
+}
+
+export interface SessionWorkspaceSelectionIntent {
+	workspace: SessionArtifactSelection;
+	context?: SessionArtifactOverride[];
+	skills?: SessionArtifactOverride[];
+	mcp?: MCPServerOverride[];
+}
+
+export interface SessionConfiguration {
+	agent?: SessionArtifactSelection;
+	workspace?: SessionWorkspaceSelectionIntent;
+	model?: SessionArtifactSelection;
+	modelOverrides: SessionModelDefaultsOverride;
+	instructions?: SessionInstructionOverride[];
+	tools?: SessionToolOverride[];
+	skills?: SessionArtifactOverride[];
+	activeSkills?: SessionActiveSkillOverride[];
+	mcp?: MCPServerOverride[];
+	history: SessionHistorySelection;
+	metadata?: SessionOpaqueJSON;
+}
+
+interface SessionLocalAttachmentReference {
+	path?: string;
+	originalPath?: string;
+	name?: string;
+	exists: boolean;
+	isDirectory?: boolean;
+	size?: number;
+	originalSize?: number;
+	modifiedAt?: string;
+	originalModifiedAt?: string;
+	mimeType?: string;
+	width?: number;
+	height?: number;
+	format?: string;
+}
+
+interface SessionURLAttachmentReference {
+	url: string;
+	normalized?: string;
+	original?: string;
+}
+
+interface SessionGenericAttachmentReference {
+	handle: string;
+	originalHandle?: string;
+}
+
+export interface SessionAttachmentHandle {
+	attachmentID: string;
+	snapshotID: string;
+	label?: string;
+	mode: AttachmentContentBlockMode;
+	kind?: AttachmentKind;
+	digest?: string;
+}
+
+export interface SessionAttachmentReference {
+	handle?: SessionAttachmentHandle;
+	kind: SessionAttachmentReferenceKind;
+	label?: string;
+	mode?: AttachmentContentBlockMode;
+	availableModes?: AttachmentContentBlockMode[];
+	file?: SessionLocalAttachmentReference;
+	image?: SessionLocalAttachmentReference;
+	url?: SessionURLAttachmentReference;
+	generic?: SessionGenericAttachmentReference;
+}
+
+export interface SessionUserInput {
+	text?: string;
+	attachments?: SessionAttachmentHandle[];
+	attachmentReferences?: SessionAttachmentReference[];
+	appContext?: MCPAppContextUpdate[];
+	metadata?: SessionOpaqueJSON;
+}
+
+export interface SessionContinuation {
+	revision: SessionRevision;
+	consumedRevision?: SessionRevision;
+	messageID?: MessageID;
+	messageCreatedAt?: string;
+	text?: string;
+	attachments?: SessionAttachmentHandle[];
+	attachmentReferences?: SessionAttachmentReference[];
+	appContext?: MCPAppContextUpdate[];
+	defaults?: SessionConfiguration;
+	metadata?: SessionOpaqueJSON;
+	updatedAt?: string;
+}
+
+export interface SessionUserMessageSkillTemplateCommand {
+	sessionID?: SessionID;
+	skill: SessionArtifactSelection;
+	arguments?: Record<string, string>;
+}
+
+export interface SessionUserMessageSkillTemplateResult {
+	skill: ArtifactRef;
+	text: string;
+}
+
+export interface SessionInstructionSkillPreviewRequest {
+	skill: SessionArtifactSelection;
+	arguments?: Record<string, string>;
+}
+
+export interface SessionInstructionSkillPreviewResult {
+	skill: ArtifactRef;
+	text: string;
+}
+
+export interface SessionTurnLimits {
+	maxModelOperations?: number;
+	maxToolAttempts?: number;
+}
+
+interface SessionAutomationHold {
+	enabled: boolean;
+	scope?: SessionAutomationHoldScope;
+	targetOperationID?: OperationID;
+	setByCommandID?: CommandID;
+}
+
+interface SessionAutomationControls {
+	automaticTools: SessionAutomationHold;
+	automaticContinuation: SessionAutomationHold;
+	paused: boolean;
+	cancellationRequested: boolean;
+}
+
+interface SessionSkillState {
+	id?: string;
+	generation: SessionRevision;
+	establishedGeneration?: SessionRevision;
+	enabled?: ArtifactRef[];
+	active?: ArtifactRef[];
+}
+
+export interface SessionConversationBoundary {
+	revision: SessionRevision;
+	epoch: SessionRevision;
+	messageID?: MessageID;
+}
+
+export interface SessionMessageProvenance {
+	owner: SessionTurnOwner;
+	turnID?: TurnID;
+	operationID?: OperationID;
+	messageIDs?: MessageID[];
+}
+
+export interface SessionConversationMessage {
+	inputOwner?: SessionTurnOwner;
+	provenance?: SessionMessageProvenance;
+	id: MessageID;
+	createdAt: string;
+	role: SessionMessageRole;
+	status?: SessionMessageStatus | string;
+	text?: string;
+	attachments?: SessionAttachmentHandle[];
+	attachmentsHydrated?: boolean;
+	protocolInputs?: SessionOpaqueJSON[];
+	protocolOutputs?: SessionOpaqueJSON[];
+	toolResults?: SessionToolResult[];
+	appContext?: MCPAppContextUpdate[];
+	injectedContext?: string[];
+	modelOperationID?: OperationID;
+	error?: SessionOperationError;
+	metadata?: SessionOpaqueJSON;
+	runtimeMetadata?: SessionOpaqueJSON;
+}
+
+interface SessionConversation {
+	revision: SessionRevision;
+	epoch: SessionRevision;
+	messages: SessionConversationMessage[];
 }
 
 interface SessionSkillResolutionState {
@@ -217,11 +483,6 @@ interface SessionSkillResolutionState {
 interface SessionWorkspaceContextResolution {
 	outcome: SessionWorkspaceContextOutcome;
 	diagnosticSummary?: string;
-}
-
-enum SessionMCPSelectionAvailability {
-	Available = 'available',
-	Unavailable = 'unavailable',
 }
 
 interface SessionMCPToolResolution {
@@ -256,6 +517,15 @@ interface SessionMCPResolutionDetails {
 	prompts?: SessionMCPPromptResolution[];
 }
 
+interface SessionResolvedArtifact extends ArtifactRef {
+	revision?: SessionRevision;
+	digest?: string;
+	displayName?: string;
+	description?: string;
+	sourceLocation?: string;
+	sourceLocations?: string[];
+}
+
 export interface SessionResolutionItem {
 	key: string;
 	kind: string;
@@ -276,6 +546,12 @@ interface SessionResolutionDiagnostic {
 	key?: string;
 }
 
+interface SessionPreparedContributionOrder {
+	kind: SessionPreparedContributionKind;
+	key: string;
+	owner: SessionConfigurationOwner;
+}
+
 export interface SessionOperationResolutionSummary {
 	version: number;
 	agent?: SessionResolutionItem;
@@ -287,37 +563,119 @@ export interface SessionOperationResolutionSummary {
 	mcp?: SessionResolutionItem[];
 	attachments?: SessionResolutionItem[];
 	diagnostics?: SessionResolutionDiagnostic[];
+	contributionOrder?: SessionPreparedContributionOrder[];
 }
 
-export interface SessionOperationPreparationFailureDetails {
+interface SessionOperationPreparationFailureDetails {
 	code: string;
 	message: string;
 	resolution: SessionOperationResolutionSummary;
 }
 
-export interface SessionOperationPreparation {
+interface SessionOperationPreparation {
 	state: SessionPreparationState;
 	fingerprint?: string;
 	preparedAt?: string;
 	resolution: SessionOperationResolutionSummary;
 	effectiveSkills?: ArtifactRef[];
 	activeSkills?: ArtifactRef[];
+	runtimeConfiguration?: SessionOpaqueJSON;
+	providerInputs?: SessionOpaqueJSON[];
+	currentProviderInputs?: SessionOpaqueJSON[];
+	providerToolChoices?: SessionOpaqueJSON[];
+	providerToolProposals?: SessionToolCallProposal[];
 }
 
-export interface SessionOperationError {
+interface SessionOperationError {
 	code: string;
 	message: string;
+}
+
+interface SessionCapturedInvocation {
+	toolChoices?: SessionPreparedToolChoice[];
+	contributionOrder?: SessionPreparedContributionOrder[];
+	sourceDiagnostics?: SessionResolutionDiagnostic[];
+}
+
+export interface SessionModelOperation {
+	id: OperationID;
+	state: SessionOperationState;
+	startedAt?: string;
+	finishedAt?: string;
+	automatic?: boolean;
+	defaults: SessionConfiguration;
+	history?: SessionConversationMessage[];
+	current: SessionConversationMessage;
+	capturedInvocation?: SessionCapturedInvocation;
+	continuationRevision?: SessionRevision;
+	reusesConversationInput?: boolean;
+	streamedText?: string;
+	streamedThinking?: string;
+	protocolOutputs?: SessionOpaqueJSON[];
+	toolCallIDs?: ToolCallID[];
+	error?: SessionOperationError;
+	preparation: SessionOperationPreparation;
+	usable: boolean;
+	usage?: InferenceUsage;
+	debugDetails?: SessionOpaqueJSON;
+	debugDetailsError?: string;
+	metadata?: SessionOpaqueJSON;
+	runtimeMetadata?: SessionOpaqueJSON;
+}
+
+interface SessionDriverState {
+	kind: string;
+	version: number;
+	data?: SessionOpaqueJSON;
+}
+
+interface SessionTurnUsage {
+	modelOperations: number;
+	toolAttempts: number;
+}
+
+interface SessionTurnOutcome {
+	kind: SessionTurnOutcomeKind;
+	code?: string;
+	message?: string;
+}
+
+export interface SessionTurn {
+	id: TurnID;
+	sessionID: SessionID;
+	parentTurnID: TurnID;
+	rootTurnID: TurnID;
+	owner: SessionTurnOwner;
+	scope: SessionInteractionScope;
+	policy: SessionTurnExecutionPolicy;
+	transcript: SessionConversationMessage[];
+	revision: SessionRevision;
+	state: SessionTurnState;
+	createdAt: string;
+	updatedAt: string;
+	driver: SessionDriverState;
+	defaults: SessionConfiguration;
+	skillState: SessionSkillState;
+	controls: SessionAutomationControls;
+	limits: SessionTurnLimits;
+	usage: SessionTurnUsage;
+	continuation: SessionContinuation;
+	modelOperations?: SessionModelOperation[];
+	toolCalls?: SessionToolCall[];
+	waits?: SessionWait[];
+	apps?: MCPAppInstance[];
+	requestedToolCallIDs?: ToolCallID[];
+	continuationRequested?: boolean;
+	activeModelOperationID?: OperationID;
+	outcome?: SessionTurnOutcome;
+	eventSequence: number;
 }
 
 export interface SessionCommandReceipt {
 	commandID: CommandID;
 	accepted: boolean;
 	duplicate?: boolean;
-	/**
-	 * Message identities accepted by the command. This includes a submitted
-	 * foreground message and message groups accepted by publication commands.
-	 */
-	messageIDs?: string[];
+	messageIDs?: MessageID[];
 	conversationRevision?: SessionRevision;
 	conversationEpoch?: SessionRevision;
 	sessionID?: SessionID;
@@ -333,17 +691,287 @@ export interface SessionCommandReceipt {
 	preparationFailure?: SessionOperationPreparationFailureDetails;
 }
 
-export interface SessionWait {
-	id: WaitID;
-	kind: SessionWaitKind;
-	status: SessionWaitStatus;
-	operationID?: OperationID;
-	toolCallID?: ToolCallID;
-	summary?: SessionOpaqueJSON;
-	inputSchema?: SessionOpaqueJSON;
-	allowedResolutions?: SessionWaitResolution[];
+interface SessionCommandRecord {
+	id: CommandID;
+	fingerprint: string;
+	receipt: SessionCommandReceipt;
+	recordedAt: string;
+}
+
+export interface Session {
+	id: SessionID;
+	revision: SessionRevision;
+	title?: string;
 	createdAt: string;
 	updatedAt: string;
-	expiresAt?: string;
-	error?: string;
+	defaults: SessionConfiguration;
+	conversation: SessionConversation;
+	turns: SessionTurn[];
+	eventSequence: number;
+	commands?: SessionCommandRecord[];
+}
+
+export interface SessionSnapshot {
+	session: Session;
+	turns: SessionTurn[];
+	sequence: number;
+}
+
+export interface SessionTurnSnapshot {
+	sessionID: SessionID;
+	sessionRevision: SessionRevision;
+	turn: SessionTurn;
+}
+
+export interface SessionListItem {
+	id: SessionID;
+	revision: SessionRevision;
+	title?: string;
+	createdAt: string;
+	updatedAt: string;
+	turnCount: number;
+	activeTurns?: TurnID[];
+}
+
+export interface UpdateSessionConfigurationCommand {
+	meta: SessionCommandMeta;
+	sessionID: SessionID;
+	defaults: SessionConfiguration;
+}
+
+export interface RenameSessionCommand {
+	meta: SessionCommandMeta;
+	sessionID: SessionID;
+	title: string;
+}
+
+export interface DeleteSessionCommand {
+	meta: SessionCommandMeta;
+	sessionID: SessionID;
+}
+
+export interface UpdateContinuationInputCommand {
+	meta: SessionCommandMeta;
+	sessionID: SessionID;
+	turnID: TurnID;
+	expectedInputRevision?: SessionRevision;
+	input: SessionContinuation;
+}
+
+export interface ContinueTurnCommand {
+	meta: SessionCommandMeta;
+	sessionID: SessionID;
+	turnID: TurnID;
+}
+
+export interface ExecuteCallsCommand {
+	meta: SessionCommandMeta;
+	sessionID: SessionID;
+	turnID: TurnID;
+	callIDs?: ToolCallID[];
+	continue: boolean;
+}
+
+export interface RetryCallCommand {
+	meta: SessionCommandMeta;
+	sessionID: SessionID;
+	turnID: TurnID;
+	callID: ToolCallID;
+}
+
+export interface SkipCallCommand {
+	meta: SessionCommandMeta;
+	sessionID: SessionID;
+	turnID: TurnID;
+	callID: ToolCallID;
+}
+
+export interface CompleteCallAsErrorCommand {
+	meta: SessionCommandMeta;
+	sessionID: SessionID;
+	turnID: TurnID;
+	callID: ToolCallID;
+	error: string;
+}
+
+export interface ResolveWaitCommand {
+	meta: SessionCommandMeta;
+	sessionID: SessionID;
+	turnID: TurnID;
+	waitID: WaitID;
+	resolution: SessionWaitResolution;
+	input?: SessionOpaqueJSON;
+}
+
+export interface SetAutomationHoldCommand {
+	meta: SessionCommandMeta;
+	sessionID: SessionID;
+	turnID: TurnID;
+	tools: boolean;
+	continuation: boolean;
+	enabled: boolean;
+	scope?: SessionAutomationHoldScope;
+}
+
+export interface PauseTurnCommand {
+	meta: SessionCommandMeta;
+	sessionID: SessionID;
+	turnID: TurnID;
+}
+
+export interface ResumeTurnCommand {
+	meta: SessionCommandMeta;
+	sessionID: SessionID;
+	turnID: TurnID;
+}
+
+export interface CancelTurnCommand {
+	meta: SessionCommandMeta;
+	sessionID: SessionID;
+	turnID: TurnID;
+	reason?: string;
+}
+
+export interface EditAndResendCommand {
+	meta: SessionCommandMeta;
+	sessionID: SessionID;
+	replaceMessageID: MessageID;
+	turnID?: TurnID;
+	input: SessionUserInput;
+	carryForwardToolResultIDs?: ToolResultID[];
+	defaults?: SessionConfiguration;
+	limits?: SessionTurnLimits;
+}
+
+export interface SessionPreparedConversationInput {
+	sessionID: SessionID;
+	owner: SessionTurnOwner;
+	boundary: SessionConversationBoundary;
+	resultBoundary: SessionConversationBoundary;
+	current: SessionConversationMessage;
+	defaults: SessionConfiguration;
+	persistConfiguration: boolean;
+	replaceMessageID?: MessageID;
+	carryForwardToolResultIDs?: ToolResultID[];
+}
+
+export enum SessionRuntimeEventKind {
+	ConversationInputAdmitted = 'conversationInputAdmitted',
+	ConversationPublished = 'conversationPublished',
+	SessionCreated = 'sessionCreated',
+	SessionRenamed = 'sessionRenamed',
+	SessionDeleted = 'sessionDeleted',
+	SessionConfigurationChanged = 'sessionConfigurationChanged',
+	TurnAccepted = 'turnAccepted',
+	TurnStateChanged = 'turnStateChanged',
+	ModelOperationQueued = 'modelOperationQueued',
+	ModelOperationStarted = 'modelOperationStarted',
+	ModelOutputAppended = 'modelOutputAppended',
+	ModelOperationFinished = 'modelOperationFinished',
+	ToolCallProposed = 'toolCallProposed',
+	ToolEvaluationStarted = 'toolEvaluationStarted',
+	ToolCallsExecutionRequested = 'toolCallsExecutionRequested',
+	ToolCallRetried = 'toolCallRetried',
+	ToolAttemptStarted = 'toolAttemptStarted',
+	ToolResultRecorded = 'toolResultRecorded',
+	ToolCallFailed = 'toolCallFailed',
+	WaitRequested = 'waitRequested',
+	WaitResolutionRequested = 'waitResolutionRequested',
+	WaitResolved = 'waitResolved',
+	WaitExpired = 'waitExpired',
+	ContinuationUpdated = 'continuationUpdated',
+	ContinuationConsumed = 'continuationConsumed',
+	AutomationChanged = 'automationChanged',
+	SkillSessionChanged = 'skillSessionChanged',
+	TurnCompleted = 'turnCompleted',
+	TurnFailed = 'turnFailed',
+	TurnCancelled = 'turnCancelled',
+	RecoveryApplied = 'recoveryApplied',
+	ModelOperationPrepared = 'modelOperationPrepared',
+	AppInstanceCreated = 'appInstanceCreated',
+	AppViewOpened = 'appViewOpened',
+	AppContextStaged = 'appContextStaged',
+}
+
+export interface SessionRuntimeEvent {
+	sessionID: SessionID;
+	turnID?: TurnID;
+	sequence: number;
+	turnSequence?: number;
+	commandID?: CommandID;
+	operationID?: OperationID;
+	toolCallID?: ToolCallID;
+	toolAttemptID?: ToolAttemptID;
+	waitID?: WaitID;
+	kind: SessionRuntimeEventKind;
+	at: string;
+	data?: SessionOpaqueJSON;
+}
+
+/**
+ * Session-derived frontend rendering projection.
+ *
+ * This is not the durable BaseSession aggregate.
+ */
+export interface ConversationMessage {
+	id: string;
+	createdAt: string;
+	role: RoleEnum;
+	status: Status;
+
+	modelParam?: ModelParam;
+	modelRef?: ArtifactRef;
+	inputs?: InputUnion[];
+	outputs?: OutputUnion[];
+
+	toolChoices?: ToolChoice[];
+	toolSelections?: ToolSelection[];
+	mcpContext?: MCPConversationContext;
+	mcpToolMappings?: MCPProviderToolMapping[];
+	mcpAppContextUpdates?: MCPAppModelContextUpdate[];
+	attachments?: Attachment[];
+	attachmentHandles?: SessionAttachmentHandle[];
+	operationResolution?: SessionOperationResolutionSummary;
+	appContextUpdates?: MCPAppContextUpdate[];
+	enabledSkillRefs?: ArtifactRef[];
+	activeSkillRefs?: ArtifactRef[];
+	workspaceSelection?: WorkspaceConversationSelection;
+	workspaceUsage?: WorkspaceConversationUsage;
+
+	usage?: InferenceUsage;
+	error?: InferenceError;
+	meta?: Record<string, unknown>;
+	debugDetails?: unknown;
+	debugDetailsError?: string;
+
+	uiContent: string;
+	uiReasoningContents?: ReasoningContent[];
+	uiToolCalls?: UIToolCall[];
+	uiToolOutputs?: UIToolOutput[];
+	uiToolChoices?: ToolStoreChoice[];
+	uiToolSelectionIssues?: ToolSelectionIssue[];
+	uiCitations?: URLCitation[];
+}
+
+export interface Conversation {
+	schemaVersion: string;
+	id: string;
+	title: string;
+	createdAt: string;
+	updatedAt: string;
+	messages: ConversationMessage[];
+	meta?: Record<string, unknown>;
+}
+
+export interface RestorableConversationContext {
+	modelRef?: ArtifactRef;
+	modelParam?: ModelParam;
+	toolChoices: ToolStoreChoice[];
+	toolSelectionIssues?: ToolSelectionIssue[];
+	mcpContext?: MCPConversationContext;
+	mcpAppContextUpdates?: MCPAppModelContextUpdate[];
+	webSearchChoices: ToolStoreChoice[];
+	enabledSkillRefs: ArtifactRef[];
+	activeSkillRefs: ArtifactRef[];
+	workspaceSelection?: WorkspaceConversationSelection;
 }

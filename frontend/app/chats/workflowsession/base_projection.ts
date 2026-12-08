@@ -6,19 +6,13 @@ import type {
 	SessionConversationMessage,
 	SessionModelOperation,
 	SessionSnapshot,
-	SessionToolCall,
-	SessionToolResult,
 	SessionTurn,
-} from '@/spec/session';
-import type { MCPAppInstance, MCPAppRenderTarget, MCPContent } from '@/spec/session_mcp';
-import { RoleEnum, Status, UIToolCallStatus } from '@/spec/inference';
-import {
-	SessionMessageRole,
-	SessionOperationState,
-	SessionToolCallState,
-	SessionToolResultKind,
-	SessionTurnState,
 } from '@/spec/session_base';
+import type { MCPAppInstance, MCPAppRenderTarget, MCPContent } from '@/spec/session_mcp';
+import type { SessionToolCall, SessionToolResult } from '@/spec/session_tool';
+import { RoleEnum, Status, UIToolCallStatus } from '@/spec/inference';
+import { SessionMessageRole, SessionOperationState, SessionTurnState } from '@/spec/session_base';
+import { SessionToolCallState, SessionToolResultKind } from '@/spec/session_tool';
 import { ToolOutputKind, ToolStoreChoiceType } from '@/spec/tool';
 
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';

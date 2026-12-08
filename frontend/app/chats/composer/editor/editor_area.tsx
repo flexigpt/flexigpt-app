@@ -19,14 +19,14 @@ import { Plate, PlateContent } from 'platejs/react';
 import type { AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
 import type { ProviderSDKType } from '@/spec/provider_sdk';
-import type { SessionConfiguration } from '@/spec/session';
+import type { SessionConfiguration } from '@/spec/session_base';
 import type { MCPAppModelContextUpdate, MCPConversationContext } from '@/spec/session_mcp';
 import type { SkillRef } from '@/spec/skill';
 import type { ToolArgsTarget, ToolListItem, ToolSelectionIssue, ToolStoreChoice } from '@/spec/tool';
 import type { WorkspaceConversationSelection } from '@/spec/workspace';
 import { SkillSessionSyncMode } from '@/spec/skill';
 import { ToolImplType } from '@/spec/tool';
-import { WorkflowSessionAdditionalInputState } from '@/spec/workflowsession_catalog';
+import { WorkflowAdditionalInputState } from '@/spec/workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
@@ -1729,22 +1729,22 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 									<button
 										type="button"
 										className={`btn btn-circle btn-sm bg-base-100 shrink-0 border-2 ${
-											workflowInput.state === WorkflowSessionAdditionalInputState.Incomplete ||
-											workflowInput.state === WorkflowSessionAdditionalInputState.Invalid
+											workflowInput.state === WorkflowAdditionalInputState.Incomplete ||
+											workflowInput.state === WorkflowAdditionalInputState.Invalid
 												? 'border-error text-error'
 												: 'border-warning text-warning'
 										}`}
 										onClick={workflowInput.open}
 										aria-label={workflowInput.accessibleLabel}
 									>
-										{workflowInput.state === WorkflowSessionAdditionalInputState.Incomplete ||
-										workflowInput.state === WorkflowSessionAdditionalInputState.Invalid ? (
+										{workflowInput.state === WorkflowAdditionalInputState.Incomplete ||
+										workflowInput.state === WorkflowAdditionalInputState.Invalid ? (
 											<FiAlertTriangle size={17} aria-hidden="true" />
 										) : (
 											<FiSliders size={17} aria-hidden="true" />
 										)}
 										<span className="sr-only">{workflowInput.accessibleLabel}</span>
-										{workflowInput.state === WorkflowSessionAdditionalInputState.Edited ? (
+										{workflowInput.state === WorkflowAdditionalInputState.Edited ? (
 											<FiCheck
 												className="bg-base-100 absolute right-0 bottom-0 rounded-full"
 												size={10}

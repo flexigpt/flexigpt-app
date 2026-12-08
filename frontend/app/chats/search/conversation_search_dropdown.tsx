@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 
-import type { SessionStoreSessionListItem } from '@/spec/session_store';
+import type { SessionListItem } from '@/spec/session_base';
 
 import { GroupedDropdown } from '@/components/date_grouped_dropdown';
 
@@ -16,8 +16,8 @@ interface ConversationSearchDropdownProps {
 	onLoadMore: () => void;
 	onRetry: () => void;
 	focusedIndex: number;
-	onPick: (item: SessionStoreSessionListItem) => void;
-	onAskDelete: (item: SessionStoreSessionListItem) => void;
+	onPick: (item: SessionListItem) => void;
+	onAskDelete: (item: SessionListItem) => void;
 	query: string;
 	showSearchAllHintShortQuery: boolean;
 	openSessionIdSet: Set<string>;

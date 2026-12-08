@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle, FiCheck, FiCode, FiRotateCcw } from 'react-icons/fi';
 
-import type { WorkflowSessionEntryInput } from '@/spec/workflowsession_catalog';
-import { WorkflowSessionAdditionalInputState } from '@/spec/workflowsession_catalog';
+import type { WorkflowEntryInput } from '@/spec/workflow';
+import { WorkflowAdditionalInputState } from '@/spec/workflow';
 
 import { buildExampleFromDraft7Schema, isJSONObject } from '@/lib/jsonschema_utils';
 
@@ -13,9 +13,9 @@ import { ModalHeader } from '@/components/modal/modal_header';
 
 interface WorkflowAdditionalInputModalProps {
 	isOpen: boolean;
-	description?: WorkflowSessionEntryInput;
+	description?: WorkflowEntryInput;
 	value: unknown;
-	state: WorkflowSessionAdditionalInputState;
+	state: WorkflowAdditionalInputState;
 	error?: string;
 	onChange: (value: unknown) => void;
 	onError: (message?: string) => void;
@@ -35,7 +35,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function propertyDefinitions(description?: WorkflowSessionEntryInput): PropertyDefinition[] {
+function propertyDefinitions(description?: WorkflowEntryInput): PropertyDefinition[] {
 	if (!isRecord(description?.schema) || !isRecord(description.schema.properties)) {
 		return [];
 	}
@@ -65,17 +65,17 @@ function initialRaw(value: unknown): string {
 	return JSON.stringify(value, null, 2);
 }
 
-function stateSummary(state: WorkflowSessionAdditionalInputState): string {
+function stateSummary(state: WorkflowAdditionalInputState): string {
 	switch (state) {
-		case WorkflowSessionAdditionalInputState.Incomplete:
+		case WorkflowAdditionalInputState.Incomplete:
 			return 'Required values are missing.';
-		case WorkflowSessionAdditionalInputState.Invalid:
+		case WorkflowAdditionalInputState.Invalid:
 			return 'The current value is invalid.';
-		case WorkflowSessionAdditionalInputState.Defaulted:
+		case WorkflowAdditionalInputState.Defaulted:
 			return 'Using defaults.';
-		case WorkflowSessionAdditionalInputState.Edited:
+		case WorkflowAdditionalInputState.Edited:
 			return 'Edited.';
-		case WorkflowSessionAdditionalInputState.Optional:
+		case WorkflowAdditionalInputState.Optional:
 			return 'Optional values are available.';
 		default:
 			return '';
@@ -95,7 +95,7 @@ export function WorkflowAdditionalInputModal({
 }: WorkflowAdditionalInputModalProps) {
 	const [raw, setRaw] = useState(() => initialRaw(value));
 	const [localError, setLocalError] = useState<string>();
-	const lastDescriptionRef = useRef<WorkflowSessionEntryInput | undefined>(undefined);
+	const lastDescriptionRef = useRef<WorkflowEntryInput | undefined>(undefined);
 	const jsonInputRef = useRef<HTMLTextAreaElement | null>(null);
 	const properties = useMemo(() => propertyDefinitions(description), [description]);
 
@@ -158,10 +158,7 @@ export function WorkflowAdditionalInputModal({
 			return;
 		}
 
-		if (
-			state === WorkflowSessionAdditionalInputState.Incomplete ||
-			state === WorkflowSessionAdditionalInputState.Invalid
-		) {
+		if (state === WorkflowAdditionalInputState.Incomplete || state === WorkflowAdditionalInputState.Invalid) {
 			jsonInputRef.current?.focus();
 			return;
 		}

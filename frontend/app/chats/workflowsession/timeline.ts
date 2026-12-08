@@ -1,5 +1,5 @@
-import type { ConversationMessage } from '@/spec/session';
-import type { WorkflowActivity, WorkflowSessionSnapshot } from '@/spec/workflowsession';
+import type { ConversationMessage } from '@/spec/session_base';
+import type { SessionWorkflowSnapshot, WorkflowActivity } from '@/spec/session_workflow';
 import {
 	WorkflowActionKind,
 	WorkflowActivityKind,
@@ -7,7 +7,7 @@ import {
 	WorkflowActivityVisibility,
 	WorkflowExecutionOutcomeKind,
 	WorkflowWorkItemType,
-} from '@/spec/workflowsession';
+} from '@/spec/session_workflow';
 
 import { projectSessionSnapshotToConversation } from '@/chats/workflowsession/base_projection';
 import { workflowSessionDisplayName } from '@/chats/workflowsession/workflowsession_presentation';
@@ -147,10 +147,6 @@ function timelineActivityFromRuntime(
 		title: activityTitle(activity),
 		state: activityState(activity),
 		workflowDisplayName,
-		participantDisplayName:
-			typeof activity.participantDisplayName === 'string'
-				? activity.participantDisplayName.trim() || undefined
-				: undefined,
 		summary:
 			activity.kind === WorkflowActivityKind.Action
 				? activity.action?.summary
@@ -166,7 +162,7 @@ function timelineActivityFromRuntime(
 }
 
 function terminalActivityForExecution(
-	snapshot: WorkflowSessionSnapshot,
+	snapshot: SessionWorkflowSnapshot,
 	workflowDisplayName: string
 ): WorkflowTimelineActivity[] {
 	const activities: WorkflowTimelineActivity[] = [];
@@ -225,7 +221,7 @@ export function projectBaseConversationTimeline(messages: ConversationMessage[])
 }
 
 export function projectWorkflowSessionTimeline(
-	snapshot: WorkflowSessionSnapshot,
+	snapshot: SessionWorkflowSnapshot,
 	preprojectedMessages?: ConversationMessage[]
 ): WorkflowTimelineItem[] {
 	const messages = preprojectedMessages ?? projectSessionSnapshotToConversation(snapshot.base).messages;

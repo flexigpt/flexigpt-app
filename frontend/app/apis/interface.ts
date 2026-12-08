@@ -26,6 +26,7 @@ import type {
 	FileFilter,
 	PathAttachmentsResult,
 } from '@/spec/attachment';
+import type { SessionID, TurnID } from '@/spec/core';
 import type {
 	ManagedMCPCreateRequest,
 	ManagedMCPCreateResult,
@@ -100,8 +101,7 @@ import type {
 	SkipCallCommand,
 	UpdateContinuationInputCommand,
 	UpdateSessionConfigurationCommand,
-} from '@/spec/session';
-import type { SessionID, TurnID } from '@/spec/session_base';
+} from '@/spec/session_base';
 import type {
 	MCPAppExecuteToolCommand,
 	MCPAppOpenViewCommand,
@@ -115,7 +115,43 @@ import type {
 	MCPReadResourceResponseBody,
 	MCPServerRuntimeDetails,
 } from '@/spec/session_mcp';
-import type { SessionStoreConversationProjection } from '@/spec/session_store';
+import type {
+	SessionStoreConversationProjection,
+	SessionStoreListSessionsRequest,
+	SessionStoreSearchSessionsRequest,
+} from '@/spec/session_store';
+import type {
+	ExecuteSessionDirectToolCommand,
+	ResolveSessionDirectToolWaitCommand,
+	SessionDirectToolResponse,
+} from '@/spec/session_tool';
+import type {
+	SessionWorkflow,
+	SessionWorkflowCommandMeta,
+	SessionWorkflowCommandReceipt,
+	SessionWorkflowCreateCommand,
+	SessionWorkflowEvent,
+	SessionWorkflowPage,
+	SessionWorkflowPreparationRequest,
+	SessionWorkflowSemanticExport,
+	SessionWorkflowSnapshot,
+	SessionWorkflowSubmitCommand,
+	SessionWorkflowTurnSnapshot,
+	WorkflowAcceptTriggerEventCommand,
+	WorkflowCancelExecutionCommand,
+	WorkflowExecuteWorkItemsCommand,
+	WorkflowExecution,
+	WorkflowExecutionID,
+	WorkflowExecutionListItem,
+	WorkflowPauseExecutionCommand,
+	WorkflowProjection,
+	WorkflowPublishConversationCommand,
+	WorkflowResolveWaitCommand,
+	WorkflowResumeExecutionCommand,
+	WorkflowRetryWorkItemCommand,
+	WorkflowSetTriggerRegistrationStateCommand,
+	WorkflowSignalExecutionCommand,
+} from '@/spec/session_workflow';
 import type { AppTheme, DebugSettings, SettingsSchema } from '@/spec/setting';
 import type {
 	ArtifactSkillDetails,
@@ -136,42 +172,12 @@ import type { TextMaterialization } from '@/spec/text';
 import type { ResolvedToolView, ToolStoreListItem, ToolView } from '@/spec/tool';
 import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/spec/unified_diff';
 import type {
-	WorkflowAcceptTriggerEventCommand,
-	WorkflowCancelExecutionCommand,
-	WorkflowCreateSessionCommand,
-	WorkflowExecuteDirectToolCommand,
-	WorkflowExecuteWorkItemsCommand,
-	WorkflowExecution,
-	WorkflowExecutionID,
-	WorkflowPauseExecutionCommand,
-	WorkflowPublishConversationCommand,
-	WorkflowResolveDirectToolWaitCommand,
-	WorkflowResolveWorkflowWaitCommand,
-	WorkflowResumeExecutionCommand,
-	WorkflowRetryWorkItemCommand,
-	WorkflowSessionCommandMeta,
-	WorkflowSessionCommandReceipt,
-	WorkflowSessionDirectToolResponse,
-	WorkflowSessionExecutionListItem,
-	WorkflowSessionRuntimeEvent,
-	WorkflowSessionSelectionRequest,
-	WorkflowSessionSemanticExport,
-	WorkflowSessionSessionPage,
-	WorkflowSessionSnapshot,
-	WorkflowSessionSubmitCommand,
-	WorkflowSessionUnifiedTurnSnapshot,
-	WorkflowSessionWorkflowProjection,
-	WorkflowSessionWorkflowSession,
-	WorkflowSetTriggerRegistrationStateCommand,
-	WorkflowSignalExecutionCommand,
-} from '@/spec/workflowsession';
-import type {
-	WorkflowSessionCatalogOption,
-	WorkflowSessionEntryDescription,
-	WorkflowSessionEntryDescriptionRequest,
-	WorkflowSessionPreparationRequest,
-	WorkflowSessionPreparationSummary,
-} from '@/spec/workflowsession_catalog';
+	WorkflowEntryDescription,
+	WorkflowEntryDescriptionRequest,
+	WorkflowOption,
+	WorkflowPreparationSummary,
+	WorkflowSelection,
+} from '@/spec/workflow';
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDefaultPolicyView,
@@ -244,47 +250,45 @@ export interface IWorkflowSessionHelperAPI {
  * only through WorkflowSessionManagementAPI.
  */
 export interface IWorkflowSessionTransportAPI {
-	subscribeRuntimeEvents: (listener: (event: WorkflowSessionRuntimeEvent) => void) => () => void;
+	subscribeRuntimeEvents: (listener: (event: SessionWorkflowEvent) => void) => () => void;
 
-	createSession: (command: WorkflowCreateSessionCommand) => Promise<WorkflowSessionCommandReceipt>;
-	listWorkflowOptions: () => Promise<WorkflowSessionCatalogOption[]>;
-	getWorkflowEntryDescription: (
-		request: WorkflowSessionEntryDescriptionRequest
-	) => Promise<WorkflowSessionEntryDescription>;
-	prepareWorkflowSubmission: (request: WorkflowSessionPreparationRequest) => Promise<WorkflowSessionPreparationSummary>;
-	submit: (command: WorkflowSessionSubmitCommand) => Promise<WorkflowSessionCommandReceipt>;
+	createSession: (command: SessionWorkflowCreateCommand) => Promise<SessionWorkflowCommandReceipt>;
+	listWorkflowOptions: () => Promise<WorkflowOption[]>;
+	getWorkflowEntryDescription: (request: WorkflowEntryDescriptionRequest) => Promise<WorkflowEntryDescription>;
+	prepareWorkflowSubmission: (request: SessionWorkflowPreparationRequest) => Promise<WorkflowPreparationSummary>;
+	submit: (command: SessionWorkflowSubmitCommand) => Promise<SessionWorkflowCommandReceipt>;
 	selectWorkflow: (
-		meta: WorkflowSessionCommandMeta,
+		meta: SessionWorkflowCommandMeta,
 		sessionID: SessionID,
-		selection: WorkflowSessionSelectionRequest
-	) => Promise<WorkflowSessionCommandReceipt>;
+		selection: WorkflowSelection
+	) => Promise<SessionWorkflowCommandReceipt>;
 	setTriggerRegistrationState: (
 		command: WorkflowSetTriggerRegistrationStateCommand
-	) => Promise<WorkflowSessionCommandReceipt>;
-	acceptTriggerEvent: (command: WorkflowAcceptTriggerEventCommand) => Promise<WorkflowSessionCommandReceipt>;
-	signalExecution: (command: WorkflowSignalExecutionCommand) => Promise<WorkflowSessionCommandReceipt>;
-	executeWorkItems: (command: WorkflowExecuteWorkItemsCommand) => Promise<WorkflowSessionCommandReceipt>;
-	retryWorkItem: (command: WorkflowRetryWorkItemCommand) => Promise<WorkflowSessionCommandReceipt>;
-	pauseExecution: (command: WorkflowPauseExecutionCommand) => Promise<WorkflowSessionCommandReceipt>;
-	resumeExecution: (command: WorkflowResumeExecutionCommand) => Promise<WorkflowSessionCommandReceipt>;
-	cancelExecution: (command: WorkflowCancelExecutionCommand) => Promise<WorkflowSessionCommandReceipt>;
-	resolveWorkflowWait: (command: WorkflowResolveWorkflowWaitCommand) => Promise<WorkflowSessionCommandReceipt>;
+	) => Promise<SessionWorkflowCommandReceipt>;
+	acceptTriggerEvent: (command: WorkflowAcceptTriggerEventCommand) => Promise<SessionWorkflowCommandReceipt>;
+	signalExecution: (command: WorkflowSignalExecutionCommand) => Promise<SessionWorkflowCommandReceipt>;
+	executeWorkItems: (command: WorkflowExecuteWorkItemsCommand) => Promise<SessionWorkflowCommandReceipt>;
+	retryWorkItem: (command: WorkflowRetryWorkItemCommand) => Promise<SessionWorkflowCommandReceipt>;
+	pauseExecution: (command: WorkflowPauseExecutionCommand) => Promise<SessionWorkflowCommandReceipt>;
+	resumeExecution: (command: WorkflowResumeExecutionCommand) => Promise<SessionWorkflowCommandReceipt>;
+	cancelExecution: (command: WorkflowCancelExecutionCommand) => Promise<SessionWorkflowCommandReceipt>;
+	resolveWorkflowWait: (command: WorkflowResolveWaitCommand) => Promise<SessionWorkflowCommandReceipt>;
 
-	updateSessionConfiguration: (command: UpdateSessionConfigurationCommand) => Promise<WorkflowSessionCommandReceipt>;
-	renameSession: (command: RenameSessionCommand) => Promise<WorkflowSessionCommandReceipt>;
-	deleteSession: (command: DeleteSessionCommand) => Promise<WorkflowSessionCommandReceipt>;
-	updateContinuationInput: (command: UpdateContinuationInputCommand) => Promise<WorkflowSessionCommandReceipt>;
-	continueTurn: (command: ContinueTurnCommand) => Promise<WorkflowSessionCommandReceipt>;
-	executeCalls: (command: ExecuteCallsCommand) => Promise<WorkflowSessionCommandReceipt>;
-	retryCall: (command: RetryCallCommand) => Promise<WorkflowSessionCommandReceipt>;
-	skipCall: (command: SkipCallCommand) => Promise<WorkflowSessionCommandReceipt>;
-	completeCallAsError: (command: CompleteCallAsErrorCommand) => Promise<WorkflowSessionCommandReceipt>;
-	resolveTurnWait: (command: ResolveWaitCommand) => Promise<WorkflowSessionCommandReceipt>;
-	setAutomationHold: (command: SetAutomationHoldCommand) => Promise<WorkflowSessionCommandReceipt>;
-	pauseTurn: (command: PauseTurnCommand) => Promise<WorkflowSessionCommandReceipt>;
-	resumeTurn: (command: ResumeTurnCommand) => Promise<WorkflowSessionCommandReceipt>;
-	cancelTurn: (command: CancelTurnCommand) => Promise<WorkflowSessionCommandReceipt>;
-	editAndResend: (command: EditAndResendCommand) => Promise<WorkflowSessionCommandReceipt>;
+	updateSessionConfiguration: (command: UpdateSessionConfigurationCommand) => Promise<SessionWorkflowCommandReceipt>;
+	renameSession: (command: RenameSessionCommand) => Promise<SessionWorkflowCommandReceipt>;
+	deleteSession: (command: DeleteSessionCommand) => Promise<SessionWorkflowCommandReceipt>;
+	updateContinuationInput: (command: UpdateContinuationInputCommand) => Promise<SessionWorkflowCommandReceipt>;
+	continueTurn: (command: ContinueTurnCommand) => Promise<SessionWorkflowCommandReceipt>;
+	executeCalls: (command: ExecuteCallsCommand) => Promise<SessionWorkflowCommandReceipt>;
+	retryCall: (command: RetryCallCommand) => Promise<SessionWorkflowCommandReceipt>;
+	skipCall: (command: SkipCallCommand) => Promise<SessionWorkflowCommandReceipt>;
+	completeCallAsError: (command: CompleteCallAsErrorCommand) => Promise<SessionWorkflowCommandReceipt>;
+	resolveTurnWait: (command: ResolveWaitCommand) => Promise<SessionWorkflowCommandReceipt>;
+	setAutomationHold: (command: SetAutomationHoldCommand) => Promise<SessionWorkflowCommandReceipt>;
+	pauseTurn: (command: PauseTurnCommand) => Promise<SessionWorkflowCommandReceipt>;
+	resumeTurn: (command: ResumeTurnCommand) => Promise<SessionWorkflowCommandReceipt>;
+	cancelTurn: (command: CancelTurnCommand) => Promise<SessionWorkflowCommandReceipt>;
+	editAndResend: (command: EditAndResendCommand) => Promise<SessionWorkflowCommandReceipt>;
 
 	prepareUserMessageSkillTemplate: (
 		command: SessionUserMessageSkillTemplateCommand
@@ -293,34 +297,30 @@ export interface IWorkflowSessionTransportAPI {
 		command: SessionInstructionSkillPreviewRequest
 	) => Promise<SessionInstructionSkillPreviewResult>;
 
-	openAppView: (command: MCPAppOpenViewCommand) => Promise<WorkflowSessionCommandReceipt>;
-	executeAppTool: (command: MCPAppExecuteToolCommand) => Promise<WorkflowSessionCommandReceipt>;
-	stageAppContext: (command: MCPAppStageContextCommand) => Promise<WorkflowSessionCommandReceipt>;
+	openAppView: (command: MCPAppOpenViewCommand) => Promise<SessionWorkflowCommandReceipt>;
+	executeAppTool: (command: MCPAppExecuteToolCommand) => Promise<SessionWorkflowCommandReceipt>;
+	stageAppContext: (command: MCPAppStageContextCommand) => Promise<SessionWorkflowCommandReceipt>;
 	readAppResource: (request: MCPAppReadResourceRequest) => Promise<MCPAppResourceReadResult>;
 
-	executeDirectTool: (command: WorkflowExecuteDirectToolCommand) => Promise<WorkflowSessionDirectToolResponse>;
-	resolveDirectToolWait: (command: WorkflowResolveDirectToolWaitCommand) => Promise<WorkflowSessionDirectToolResponse>;
+	executeDirectTool: (command: ExecuteSessionDirectToolCommand) => Promise<SessionDirectToolResponse>;
+	resolveDirectToolWait: (command: ResolveSessionDirectToolWaitCommand) => Promise<SessionDirectToolResponse>;
 
-	publishConversation: (command: WorkflowPublishConversationCommand) => Promise<WorkflowSessionCommandReceipt>;
+	publishConversation: (command: WorkflowPublishConversationCommand) => Promise<SessionWorkflowCommandReceipt>;
 
 	getConversation: (sessionID: SessionID) => Promise<SessionStoreConversationProjection>;
-	getSessionSnapshot: (sessionID: SessionID) => Promise<WorkflowSessionSnapshot>;
-	getTurnSnapshot: (turnID: TurnID) => Promise<WorkflowSessionUnifiedTurnSnapshot>;
-	readWorkflow: (sessionID: SessionID) => Promise<WorkflowSessionWorkflowProjection>;
-	readWorkflowSession: (sessionID: SessionID) => Promise<WorkflowSessionWorkflowSession>;
+	getSessionSnapshot: (sessionID: SessionID) => Promise<SessionWorkflowSnapshot>;
+	getTurnSnapshot: (turnID: TurnID) => Promise<SessionWorkflowTurnSnapshot>;
+	readWorkflow: (sessionID: SessionID) => Promise<WorkflowProjection>;
+	readWorkflowSession: (sessionID: SessionID) => Promise<SessionWorkflow>;
 	readWorkflowExecution: (sessionID: SessionID, executionID: WorkflowExecutionID) => Promise<WorkflowExecution>;
-	listWorkflowSessions: (request: { pageSize?: number; pageToken?: string }) => Promise<WorkflowSessionSessionPage>;
-	searchWorkflowSessions: (request: {
-		query: string;
-		pageSize?: number;
-		pageToken?: string;
-	}) => Promise<WorkflowSessionSessionPage>;
+	listWorkflowSessions(request: SessionStoreListSessionsRequest): Promise<SessionWorkflowPage>;
+	searchWorkflowSessions(request: SessionStoreSearchSessionsRequest): Promise<SessionWorkflowPage>;
 	listWorkflowExecutions: (request: {
 		sessionID: SessionID;
 		activeOnly?: boolean;
 		limit?: number;
-	}) => Promise<WorkflowSessionExecutionListItem[]>;
-	exportSemanticSession: (sessionID: SessionID) => Promise<WorkflowSessionSemanticExport>;
+	}) => Promise<WorkflowExecutionListItem[]>;
+	exportSemanticSession: (sessionID: SessionID) => Promise<SessionWorkflowSemanticExport>;
 }
 
 export interface IModelStoreAPI {

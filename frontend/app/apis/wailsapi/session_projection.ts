@@ -1,5 +1,10 @@
-import type { Session, SessionSnapshot, SessionTurn, SessionTurnSnapshot } from '@/spec/session';
-import type { SessionCommandReceipt } from '@/spec/session_base';
+import type {
+	Session,
+	SessionCommandReceipt,
+	SessionSnapshot,
+	SessionTurn,
+	SessionTurnSnapshot,
+} from '@/spec/session_base';
 import type { SessionStoreConversationProjection } from '@/spec/session_store';
 
 import {

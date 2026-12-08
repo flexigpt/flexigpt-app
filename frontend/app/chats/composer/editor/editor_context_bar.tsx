@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 
 import type { ModelRequestPatch, UIModelOption } from '@/spec/model';
 import { ReasoningType } from '@/spec/inference';
-import { SessionModelDefaultField } from '@/spec/session';
+import { SessionModelDefaultField } from '@/spec/session_base';
 
 import { actionTriggerChipButtonClasses, ActionTriggerChipContent } from '@/components/action_trigger_chip';
 import { HoverTip } from '@/components/hover_tip';

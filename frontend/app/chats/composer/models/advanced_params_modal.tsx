@@ -6,7 +6,7 @@ import type { CacheControlKind, CacheControlTTLSelection, OutputVerbosity } from
 import type { ModelOutputFormat, UIModelOption } from '@/spec/model';
 import { OutputFormatKind, OutputVerbosity as OutputVerbosityValue, ReasoningSummaryStyle } from '@/spec/inference';
 import { getOutputVerbosityDisplayName } from '@/spec/inference_labels';
-import { SessionModelDefaultField } from '@/spec/session';
+import { SessionModelDefaultField } from '@/spec/session_base';
 
 import { focusTextInputAtEnd } from '@/lib/focus_input';
 import { MAX_JSON_SCHEMA_INPUT_CHARS, tryParseJSONObject } from '@/lib/jsonschema_utils';

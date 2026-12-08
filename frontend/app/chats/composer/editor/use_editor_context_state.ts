@@ -3,10 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ReasoningLevel } from '@/spec/inference';
 import type { IncludePreviousMessages, UIModelOption } from '@/spec/model';
-import type { RestorableConversationContext, SessionConfiguration, SessionModelDefaultsOverride } from '@/spec/session';
+import type {
+	RestorableConversationContext,
+	SessionConfiguration,
+	SessionModelDefaultsOverride,
+} from '@/spec/session_base';
 import { ReasoningType } from '@/spec/inference';
 import { DefaultUIModelOption } from '@/spec/model';
-import { SessionModelDefaultField } from '@/spec/session';
+import { SessionModelDefaultField } from '@/spec/session_base';
 
 import { getSupportedReasoningLevels } from '@/lib/model_capability_helpers';
 

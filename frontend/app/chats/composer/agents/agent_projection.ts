@@ -1,9 +1,9 @@
 import type { AgentCapabilityOccurrence, AgentResolution, AgentView } from '@/spec/agent';
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
-import type { SessionActiveSkillOverride } from '@/spec/session';
+import type { SessionActiveSkillOverride } from '@/spec/session_base';
 import { AgentSkillUseMode, isAgentSkillUseAsInstructions } from '@/spec/agent';
 import { CapabilityResolutionStatus } from '@/spec/artifact';
-import { SessionActivityOverrideMode } from '@/spec/session_base';
+import { SessionActivityOverrideMode } from '@/spec/core';
 
 import { sessionArtifactKey, sessionCapabilityKey } from '@/chats/workflowsession/base_capability_key';
 

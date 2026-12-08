@@ -1,5 +1,5 @@
 import type { ArtifactRef } from '@/spec/artifact';
-import type { SessionInstructionOverride } from '@/spec/session';
+import type { SessionInstructionOverride } from '@/spec/session_base';
 import type { SkillRef } from '@/spec/skill';
 
 const SYSTEM_PROMPT_SEPARATOR = '\n---\n';

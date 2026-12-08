@@ -11,7 +11,7 @@ import type {
 	ReasoningType,
 } from '@/spec/inference';
 import type { ProviderSDKType } from '@/spec/provider_sdk';
-import type { SessionModelDefaultField } from '@/spec/session';
+import type { SessionModelDefaultField } from '@/spec/session_base';
 
 export const PREVIOUS_CONVO_SYSTEM_PROMPT_IDENTITY_KEY = '__conversation__:previous-system-prompt';
 export const PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID = '__conversation__';

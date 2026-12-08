@@ -5,7 +5,7 @@ import type {
 	SessionConfiguration,
 	SessionContinuation,
 	SessionUserInput,
-} from '@/spec/session';
+} from '@/spec/session_base';
 import type { MCPAppContextUpdate } from '@/spec/session_mcp';
 import { AttachmentKind } from '@/spec/attachment';
 import { SessionAttachmentReferenceKind } from '@/spec/session_base';

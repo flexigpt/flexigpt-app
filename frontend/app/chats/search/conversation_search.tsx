@@ -4,7 +4,7 @@ import { FiSearch } from 'react-icons/fi';
 
 import { Popover, usePopoverStore, useStoreState } from '@ariakit/react';
 
-import type { SessionStoreSessionListItem } from '@/spec/session_store';
+import type { SessionListItem } from '@/spec/session_base';
 
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 
@@ -17,7 +17,7 @@ export interface ConversationSearchHandle {
 }
 
 interface ConversationSearchProps {
-	onSelectSession: (item: SessionStoreSessionListItem) => Promise<void>;
+	onSelectSession: (item: SessionListItem) => Promise<void>;
 	refreshKey: number;
 	openSessionIds: string[];
 	compact: boolean;
@@ -86,7 +86,7 @@ export const ConversationSearch = forwardRef<ConversationSearchHandle, Conversat
 		);
 
 		const handlePick = useCallback(
-			(session: SessionStoreSessionListItem) => {
+			(session: SessionListItem) => {
 				popover.setOpen(false);
 				setFocusedIndex(-1);
 				inputRef.current?.blur();

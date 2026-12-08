@@ -1,8 +1,8 @@
-import type { SessionSnapshot } from '@/spec/session';
-import type { SessionWait } from '@/spec/session_base';
-import type { WorkflowSessionSnapshot, WorkflowWait } from '@/spec/workflowsession';
-import { SessionWaitKind, SessionWaitStatus } from '@/spec/session_base';
-import { WorkflowSessionWaitKind } from '@/spec/workflowsession';
+import type { SessionSnapshot } from '@/spec/session_base';
+import type { SessionWait } from '@/spec/session_tool';
+import type { SessionWorkflowSnapshot, WorkflowWait } from '@/spec/session_workflow';
+import { SessionWaitKind, SessionWaitStatus } from '@/spec/session_tool';
+import { WorkflowWaitKind } from '@/spec/session_workflow';
 
 import type { WorkflowSessionReviewItem } from '@/chats/workflowsession/workflow_review';
 
@@ -30,19 +30,19 @@ function titleForTurnWait(wait: SessionWait): string {
 
 function titleForWorkflowWait(wait: WorkflowWait): string {
 	switch (wait.request.kind) {
-		case WorkflowSessionWaitKind.Human:
+		case WorkflowWaitKind.Human:
 			return 'Workflow response';
-		case WorkflowSessionWaitKind.Manual:
+		case WorkflowWaitKind.Manual:
 			return 'Manual Workflow step';
-		case WorkflowSessionWaitKind.Approval:
+		case WorkflowWaitKind.Approval:
 			return 'Workflow approval';
-		case WorkflowSessionWaitKind.Recovery:
+		case WorkflowWaitKind.Recovery:
 			return 'Workflow recovery review';
-		case WorkflowSessionWaitKind.Timer:
+		case WorkflowWaitKind.Timer:
 			return 'Workflow timer';
-		case WorkflowSessionWaitKind.Event:
+		case WorkflowWaitKind.Event:
 			return 'Workflow event wait';
-		case WorkflowSessionWaitKind.Channel:
+		case WorkflowWaitKind.Channel:
 			return 'Workflow channel wait';
 		default:
 			return 'Workflow request';
@@ -51,7 +51,7 @@ function titleForWorkflowWait(wait: WorkflowWait): string {
 
 export function collectWorkflowSessionReviewItems(
 	base: SessionSnapshot | undefined,
-	workflow: WorkflowSessionSnapshot | undefined
+	workflow: SessionWorkflowSnapshot | undefined
 ): WorkflowSessionReviewItem[] {
 	const output: WorkflowSessionReviewItem[] = [];
 

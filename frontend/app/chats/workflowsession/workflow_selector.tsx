@@ -3,7 +3,8 @@ import { FiAlertTriangle, FiCheck, FiGitBranch, FiRefreshCw } from 'react-icons/
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import { WorkflowSessionWorkflowAvailability } from '@/spec/workflowsession_catalog';
+import type { WorkflowOption } from '@/spec/workflow';
+import { WorkflowOptionAvailability } from '@/spec/workflow';
 
 import {
 	actionTriggerChipButtonClasses,
@@ -33,8 +34,8 @@ interface WorkflowSelectorProps {
 	disabled?: boolean;
 }
 
-function optionKey(option: WorkflowSessionDraft['options'][number]): string {
-	return `${option.selection.workflow.rootID}:${option.selection.workflow.artifactID}`;
+function optionKey(option: WorkflowOption): string {
+	return `${option.workflow.rootID}:${option.workflow.artifactID}`;
 }
 
 export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorProps) {
@@ -62,9 +63,7 @@ export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorPr
 
 	const selected = draft.selectedOption;
 	const label = selected?.displayName ?? workflowSessionDisplayName();
-	const firstAvailable = visibleOptions.find(
-		option => option.availability === WorkflowSessionWorkflowAvailability.Available
-	);
+	const firstAvailable = visibleOptions.find(option => option.availability === WorkflowOptionAvailability.Available);
 
 	return (
 		<div className="relative w-full">
@@ -106,7 +105,9 @@ export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorPr
 						}}
 						onEnterFirstResult={() => {
 							if (firstAvailable) {
-								draft.selectWorkflow(firstAvailable.selection);
+								draft.selectWorkflow({
+									workflow: firstAvailable.workflow,
+								});
 								menu.hide();
 							}
 						}}
@@ -124,7 +125,7 @@ export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorPr
 								className="btn btn-ghost btn-xs rounded-lg"
 								disabled={draft.loading}
 								onClick={() => {
-									void draft.selectWorkflowByArtifactID('');
+									void draft.reloadOptions();
 								}}
 								title="Refresh Workflow choices"
 							>
@@ -149,7 +150,7 @@ export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorPr
 					) : null}
 
 					{visibleOptions.map(option => {
-						const available = option.availability === WorkflowSessionWorkflowAvailability.Available;
+						const available = option.availability === WorkflowOptionAvailability.Available;
 						const selectedOption = selected && optionKey(selected) === optionKey(option);
 
 						return (
@@ -164,7 +165,9 @@ export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorPr
 									if (!available) {
 										return;
 									}
-									draft.selectWorkflow(option.selection);
+									draft.selectWorkflow({
+										workflow: option.workflow,
+									});
 								}}
 							>
 								<FiGitBranch size={14} className="mt-0.5 shrink-0" />

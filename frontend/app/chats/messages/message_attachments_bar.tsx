@@ -16,8 +16,7 @@ import {
 import { Menu, MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
-import type { SessionAttachmentHandle } from '@/spec/session';
-import type { SessionOperationResolutionSummary } from '@/spec/session_base';
+import type { SessionAttachmentHandle, SessionOperationResolutionSummary } from '@/spec/session_base';
 import type { MCPAppContextUpdate } from '@/spec/session_mcp';
 import type { ToolSelectionIssue, ToolStoreChoice } from '@/spec/tool';
 import { AttachmentContentBlockMode, AttachmentKind } from '@/spec/attachment';

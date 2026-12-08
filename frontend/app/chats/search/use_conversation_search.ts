@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { SessionStoreSessionListItem } from '@/spec/session_store';
+import type { SessionListItem } from '@/spec/session_base';
+import type { SessionWorkflowListItem } from '@/spec/session_workflow';
 
 import { cleanSearchQuery } from '@/lib/title_utils';
 
@@ -38,12 +39,20 @@ interface SearchCacheEntry {
 const searchCache = new Map<string, SearchCacheEntry>();
 
 interface UseConversationSearchArgs {
-	onSelectSession: (item: SessionStoreSessionListItem) => Promise<void>;
+	onSelectSession: (item: SessionListItem) => Promise<void>;
 	refreshKey: number;
 }
 
-function toSearchItem(value: SessionStoreSessionListItem): SessionStoreSessionListItem {
-	return value;
+function toSearchItem(value: SessionWorkflowListItem): SessionListItem {
+	return {
+		id: value.id,
+		revision: value.revision,
+		title: value.title,
+		createdAt: value.createdAt,
+		updatedAt: value.updatedAt,
+		turnCount: value.turnCount ?? 0,
+		activeTurns: value.activeTurnIDs,
+	};
 }
 
 export function useConversationSearch({ onSelectSession, refreshKey }: UseConversationSearchArgs) {
@@ -55,15 +64,15 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 		searchedMessages: false,
 	});
 
-	const [recentSessions, setRecentSessions] = useState<SessionStoreSessionListItem[]>([]);
-	const [deleteTarget, setDeleteTarget] = useState<SessionStoreSessionListItem | null>(null);
+	const [recentSessions, setRecentSessions] = useState<SessionListItem[]>([]);
+	const [deleteTarget, setDeleteTarget] = useState<SessionListItem | null>(null);
 	const [deleteLoading, setDeleteLoading] = useState(false);
 	const [deleteError, setDeleteError] = useState<string | undefined>();
 
 	const debounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const recentsNextTokenRef = useRef<string | undefined>(undefined);
 	const recentsHasMoreRef = useRef(false);
-	const recentSessionsRef = useRef<SessionStoreSessionListItem[]>([]);
+	const recentSessionsRef = useRef<SessionListItem[]>([]);
 	const searchRequestSeqRef = useRef(0);
 	const searchStateRef = useRef(searchState);
 	const deleteCommandMetaBySessionIDRef = useRef(new Map<string, ReturnType<typeof workflowSessionBaseCommandMeta>>());
@@ -352,14 +361,14 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 	}, [performSearch, searchState.query]);
 
 	const pickSession = useCallback(
-		async (session: SessionStoreSessionListItem) => {
+		async (session: SessionListItem) => {
 			await onSelectSession(session);
 			setSearchState(prev => ({ ...prev, query: '', searchedMessages: false }));
 		},
 		[onSelectSession]
 	);
 
-	const askDeleteSession = useCallback((session: SessionStoreSessionListItem) => {
+	const askDeleteSession = useCallback((session: SessionListItem) => {
 		setDeleteTarget(session);
 		setDeleteError(undefined);
 		if (!deleteCommandMetaBySessionIDRef.current.has(session.id)) {

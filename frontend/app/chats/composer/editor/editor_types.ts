@@ -1,17 +1,18 @@
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
 import type { Attachment, UIAttachment } from '@/spec/attachment';
+import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/spec/core';
 import type { UIToolOutput } from '@/spec/inference';
 import type {
 	SessionActiveSkillOverride,
 	SessionAttachmentHandle,
 	SessionConfiguration,
 	SessionInstructionOverride,
-} from '@/spec/session';
-import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/spec/session_base';
+} from '@/spec/session_base';
 import type { MCPAppModelContextUpdate, MCPConversationContext } from '@/spec/session_mcp';
+import type { SessionWorkflowSubmitLimits } from '@/spec/session_workflow';
 import type { SkillRef } from '@/spec/skill';
 import type { ToolSelectionIssue, ToolStoreChoice, UIToolStoreChoice } from '@/spec/tool';
-import type { WorkflowSessionSelectionRequest, WorkflowSessionSubmitLimits } from '@/spec/workflowsession';
+import type { WorkflowSelection } from '@/spec/workflow';
 import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/spec/workspace';
 
 type AgentCapabilityExclusionKind = 'instruction' | 'tool' | 'skill' | 'mcp';
@@ -101,8 +102,8 @@ export interface EditorSubmitPayload {
 	workspaceSelection?: WorkspaceConversationSelection;
 	workspacePlan?: WorkspaceRuntimePlan;
 	carryForwardToolResultIDs?: string[];
-	workflowSelection?: WorkflowSessionSelectionRequest;
+	workflowSelection?: WorkflowSelection;
 	workflowData?: SessionOpaqueJSON;
 	workflowBindings?: Record<string, SessionArtifactSelection>;
-	workflowLimits?: WorkflowSessionSubmitLimits;
+	workflowLimits?: SessionWorkflowSubmitLimits;
 }

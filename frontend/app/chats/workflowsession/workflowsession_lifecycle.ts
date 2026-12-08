@@ -1,9 +1,9 @@
-import type { WorkflowExecution, WorkflowSessionSnapshot, WorkflowWorkItem } from '@/spec/workflowsession';
-import { WorkflowSessionWorkItemState, WorkflowWorkItemType } from '@/spec/workflowsession';
+import type { SessionWorkflowSnapshot, WorkflowExecution, WorkflowWorkItem } from '@/spec/session_workflow';
+import { WorkflowWorkItemState, WorkflowWorkItemType } from '@/spec/session_workflow';
 
 const TERMINAL_EXECUTION_STATES = new Set(['completed', 'failed', 'cancelled']);
 
-export function workflowSessionIsClosing(snapshot: WorkflowSessionSnapshot | undefined): boolean {
+export function workflowSessionIsClosing(snapshot: SessionWorkflowSnapshot | undefined): boolean {
 	return snapshot?.closing !== undefined;
 }
 
@@ -40,11 +40,11 @@ export function manualWorkflowWorkItems(execution: WorkflowExecution | undefined
 			return [];
 		}
 
-		const canExecute = item.state === WorkflowSessionWorkItemState.Ready;
+		const canExecute = item.state === WorkflowWorkItemState.Ready;
 		const canRetry =
-			item.state === WorkflowSessionWorkItemState.Failed ||
-			item.state === WorkflowSessionWorkItemState.Blocked ||
-			item.state === WorkflowSessionWorkItemState.Uncertain;
+			item.state === WorkflowWorkItemState.Failed ||
+			item.state === WorkflowWorkItemState.Blocked ||
+			item.state === WorkflowWorkItemState.Uncertain;
 
 		if (!canExecute && !canRetry) {
 			return [];
@@ -63,7 +63,7 @@ export function manualWorkflowWorkItems(execution: WorkflowExecution | undefined
 }
 
 function workflowSessionForegroundExecution(
-	snapshot: WorkflowSessionSnapshot | undefined
+	snapshot: SessionWorkflowSnapshot | undefined
 ): WorkflowExecution | undefined {
 	const executionID = snapshot?.foregroundExecutionID;
 
@@ -82,11 +82,11 @@ export function workflowExecutionIsActive(execution: Pick<WorkflowExecution, 'st
 	return !TERMINAL_EXECUTION_STATES.has(execution.state);
 }
 
-export function workflowSessionHasActiveForegroundExecution(snapshot: WorkflowSessionSnapshot | undefined): boolean {
+export function workflowSessionHasActiveForegroundExecution(snapshot: SessionWorkflowSnapshot | undefined): boolean {
 	return workflowExecutionIsActive(workflowSessionForegroundExecution(snapshot));
 }
 
-export function workflowSessionCanAcceptSubmission(snapshot: WorkflowSessionSnapshot | undefined): boolean {
+export function workflowSessionCanAcceptSubmission(snapshot: SessionWorkflowSnapshot | undefined): boolean {
 	if (!snapshot) {
 		return true;
 	}
@@ -94,7 +94,7 @@ export function workflowSessionCanAcceptSubmission(snapshot: WorkflowSessionSnap
 	return snapshot.ready && !workflowSessionIsClosing(snapshot);
 }
 
-export function workflowSessionClosingMessage(snapshot: WorkflowSessionSnapshot | undefined): string | undefined {
+export function workflowSessionClosingMessage(snapshot: SessionWorkflowSnapshot | undefined): string | undefined {
 	if (!workflowSessionIsClosing(snapshot)) {
 		return undefined;
 	}
