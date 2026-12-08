@@ -1,42 +1,44 @@
 import type { SessionStoreConversationProjection } from '@/spec/session_store';
 import type {
-	WorkflowSessionActivity,
+	WorkflowActivity,
+	WorkflowExecution,
+	WorkflowExecutionOutcome,
 	WorkflowSessionArtifactSelection,
 	WorkflowSessionAttempt,
 	WorkflowSessionCommandReceipt,
 	WorkflowSessionDirectToolResponse,
-	WorkflowSessionExecution,
 	WorkflowSessionExecutionListItem,
-	WorkflowSessionExecutionOutcome,
 	WorkflowSessionProgramFrame,
 	WorkflowSessionRuntimeEvent,
 	WorkflowSessionSanitizedError,
+	WorkflowSessionSelectionRequest,
 	WorkflowSessionSemanticExport,
 	WorkflowSessionSessionListItem,
 	WorkflowSessionSessionPage,
+	WorkflowSessionSnapshot,
 	WorkflowSessionTriggerOccurrence,
 	WorkflowSessionTriggerRegistration,
-	WorkflowSessionUnifiedSessionSnapshot,
 	WorkflowSessionUnifiedTurnSnapshot,
-	WorkflowSessionWait,
 	WorkflowSessionWaitRequest,
 	WorkflowSessionWorkflowCommandRecord,
 	WorkflowSessionWorkflowProjection,
-	WorkflowSessionWorkflowSelectionRequest,
 	WorkflowSessionWorkflowSession,
 	WorkflowSessionWorkflowState,
 	WorkflowSessionWorkflowStepOutcomeProjection,
+	WorkflowWait,
 } from '@/spec/workflowsession';
 import type {
 	WorkflowSessionCatalogOption,
 	WorkflowSessionEntryDescription,
 	WorkflowSessionPreparationSummary,
 } from '@/spec/workflowsession_catalog';
-import { SessionToolResultKind } from '@/spec/session_base';
+import { SessionToolResultKind, SessionWaitStatus } from '@/spec/session_base';
 import {
-	WorkflowSessionActionKind,
-	WorkflowSessionActivityKind,
-	WorkflowSessionActivityVisibility,
+	WorkflowActionKind,
+	WorkflowActivityKind,
+	WorkflowActivityPhase,
+	WorkflowActivityVisibility,
+	WorkflowExecutionOutcomeKind,
 	WorkflowSessionAttemptState,
 	WorkflowSessionChildFrameLifetime,
 	WorkflowSessionCompensationErrorPolicy,
@@ -44,26 +46,23 @@ import {
 	WorkflowSessionEffectKind,
 	WorkflowSessionEffectState,
 	WorkflowSessionErrorCategory,
+	WorkflowSessionEventOwner,
 	WorkflowSessionExecutionChildLifetime,
-	WorkflowSessionExecutionOutcomeKind,
 	WorkflowSessionExecutionState,
 	WorkflowSessionFramePortDeliveryMode,
 	WorkflowSessionProgramFrameState,
 	WorkflowSessionResourceWaitReason,
 	WorkflowSessionRuntimeEventKind,
-	WorkflowSessionRuntimeEventOwner,
 	WorkflowSessionTriggerOccurrenceState,
 	WorkflowSessionTriggerRegistrationState,
 	WorkflowSessionWaitKind,
 	WorkflowSessionWaitResolution,
-	WorkflowSessionWaitStatus,
-	WorkflowSessionWorkflowActivityPhase,
 	WorkflowSessionWorkflowPortAccess,
 	WorkflowSessionWorkflowPortDirection,
 	WorkflowSessionWorkflowStepOutcomeStatus,
 	WorkflowSessionWorkflowTriggerKind,
 	WorkflowSessionWorkItemState,
-	WorkflowSessionWorkItemType,
+	WorkflowWorkItemType,
 } from '@/spec/workflowsession';
 import {
 	WorkflowSessionAttachmentDestinationKind,
@@ -181,19 +180,19 @@ function waitRequestFromWails(value: unknown, operation: string): WorkflowSessio
 	} as WorkflowSessionWaitRequest;
 }
 
-function waitFromWails(value: unknown, operation: string): WorkflowSessionWait {
+function waitFromWails(value: unknown, operation: string): WorkflowWait {
 	const wait = requiredObject<Record<string, unknown>>(value, operation);
 
 	return {
 		...wait,
-		status: enumFromWails(wait.status, WorkflowSessionWaitStatus, `${operation}.status`),
+		status: enumFromWails(wait.status, SessionWaitStatus, `${operation}.status`),
 		request: waitRequestFromWails(wait.request, `${operation}.request`),
 		resolution: optionalEnum(wait.resolution, WorkflowSessionWaitResolution, `${operation}.resolution`),
 		error:
 			wait.error === null || wait.error === undefined
 				? undefined
 				: sanitizedErrorFromWails(wait.error, `${operation}.error`),
-	} as WorkflowSessionWait;
+	} as WorkflowWait;
 }
 
 function attemptFromWails(value: unknown, operation: string): WorkflowSessionAttempt {
@@ -250,7 +249,7 @@ function workItemFromWails(value: unknown, operation: string): Record<string, un
 
 	return {
 		...item,
-		type: enumFromWails(item.type, WorkflowSessionWorkItemType, `${operation}.type`),
+		type: enumFromWails(item.type, WorkflowWorkItemType, `${operation}.type`),
 		state: enumFromWails(item.state, WorkflowSessionWorkItemState, `${operation}.state`),
 		effect: effectContractFromWails(item.effect, `${operation}.effect`),
 		effectState: optionalEnum(item.effectState, WorkflowSessionEffectState, `${operation}.effectState`),
@@ -334,17 +333,17 @@ function programFrameFromWails(value: unknown, operation: string): WorkflowSessi
 	} as WorkflowSessionProgramFrame;
 }
 
-function executionOutcomeFromWails(value: unknown, operation: string): WorkflowSessionExecutionOutcome {
+function executionOutcomeFromWails(value: unknown, operation: string): WorkflowExecutionOutcome {
 	const outcome = requiredObject<Record<string, unknown>>(value, operation);
 
 	return {
 		...outcome,
-		kind: enumFromWails(outcome.kind, WorkflowSessionExecutionOutcomeKind, `${operation}.kind`),
+		kind: enumFromWails(outcome.kind, WorkflowExecutionOutcomeKind, `${operation}.kind`),
 		error:
 			outcome.error === null || outcome.error === undefined
 				? undefined
 				: sanitizedErrorFromWails(outcome.error, `${operation}.error`),
-	} as WorkflowSessionExecutionOutcome;
+	} as WorkflowExecutionOutcome;
 }
 
 function triggerOccurrenceFromWails(value: unknown, operation: string): WorkflowSessionTriggerOccurrence {
@@ -371,7 +370,7 @@ function triggerRegistrationFromWails(value: unknown, operation: string): Workfl
 	} as WorkflowSessionTriggerRegistration;
 }
 
-function activityFromWails(value: unknown, operation: string): WorkflowSessionActivity {
+function activityFromWails(value: unknown, operation: string): WorkflowActivity {
 	const activity = requiredObject<Record<string, unknown>>(value, operation);
 	const action = optionalObject(activity.action, `${operation}.action`);
 	const workflow = optionalObject(activity.workflow, `${operation}.workflow`);
@@ -379,14 +378,14 @@ function activityFromWails(value: unknown, operation: string): WorkflowSessionAc
 
 	return {
 		...activity,
-		kind: enumFromWails(activity.kind, WorkflowSessionActivityKind, `${operation}.kind`),
-		visibility: enumFromWails(activity.visibility, WorkflowSessionActivityVisibility, `${operation}.visibility`),
+		kind: enumFromWails(activity.kind, WorkflowActivityKind, `${operation}.kind`),
+		visibility: enumFromWails(activity.visibility, WorkflowActivityVisibility, `${operation}.visibility`),
 		action:
 			action === undefined
 				? undefined
 				: {
 						...action,
-						actionKind: optionalEnum(action.actionKind, WorkflowSessionActionKind, `${operation}.action.actionKind`),
+						actionKind: optionalEnum(action.actionKind, WorkflowActionKind, `${operation}.action.actionKind`),
 						error:
 							action.error === null || action.error === undefined
 								? undefined
@@ -397,7 +396,7 @@ function activityFromWails(value: unknown, operation: string): WorkflowSessionAc
 				? undefined
 				: {
 						...workflow,
-						phase: enumFromWails(workflow.phase, WorkflowSessionWorkflowActivityPhase, `${operation}.workflow.phase`),
+						phase: enumFromWails(workflow.phase, WorkflowActivityPhase, `${operation}.workflow.phase`),
 						error:
 							workflow.error === null || workflow.error === undefined
 								? undefined
@@ -408,17 +407,17 @@ function activityFromWails(value: unknown, operation: string): WorkflowSessionAc
 				? undefined
 				: {
 						...wait,
-						status: enumFromWails(wait.status, WorkflowSessionWaitStatus, `${operation}.wait.status`),
+						status: enumFromWails(wait.status, SessionWaitStatus, `${operation}.wait.status`),
 						resolution: optionalEnum(wait.resolution, WorkflowSessionWaitResolution, `${operation}.wait.resolution`),
 						error:
 							wait.error === null || wait.error === undefined
 								? undefined
 								: sanitizedErrorFromWails(wait.error, `${operation}.wait.error`),
 					},
-	} as WorkflowSessionActivity;
+	} as WorkflowActivity;
 }
 
-function executionFromWails(value: unknown, operation: string): WorkflowSessionExecution {
+function executionFromWails(value: unknown, operation: string): WorkflowExecution {
 	const execution = requiredObject<Record<string, unknown>>(value, operation);
 	const effects =
 		execution.effects === null || execution.effects === undefined
@@ -466,10 +465,10 @@ function executionFromWails(value: unknown, operation: string): WorkflowSessionE
 			execution.outcome === null || execution.outcome === undefined
 				? undefined
 				: executionOutcomeFromWails(execution.outcome, `${operation}.outcome`),
-	} as WorkflowSessionExecution;
+	} as WorkflowExecution;
 }
 
-export function workflowSessionExecutionFromWails(value: unknown, operation: string): WorkflowSessionExecution {
+export function workflowSessionExecutionFromWails(value: unknown, operation: string): WorkflowExecution {
 	return executionFromWails(value, operation);
 }
 
@@ -584,7 +583,7 @@ function workflowSessionWorkflowStateFromWails(value: unknown, operation: string
 export function workflowSessionUnifiedSessionSnapshotFromWails(
 	value: unknown,
 	operation: string
-): WorkflowSessionUnifiedSessionSnapshot {
+): WorkflowSessionSnapshot {
 	const snapshot = requiredObject<Record<string, unknown>>(value, operation);
 
 	return {
@@ -597,7 +596,7 @@ export function workflowSessionUnifiedSessionSnapshotFromWails(
 			snapshot.workflowEventSequence,
 			`${operation}.workflowEventSequence`
 		),
-	} as WorkflowSessionUnifiedSessionSnapshot;
+	} as WorkflowSessionSnapshot;
 }
 
 export function workflowSessionUnifiedTurnSnapshotFromWails(
@@ -875,7 +874,7 @@ function artifactSelectionFromWails(value: unknown, operation: string): Workflow
 	};
 }
 
-function workflowSelectionRequestFromWails(value: unknown, operation: string): WorkflowSessionWorkflowSelectionRequest {
+function workflowSelectionRequestFromWails(value: unknown, operation: string): WorkflowSessionSelectionRequest {
 	const selection = requiredObject<Record<string, unknown>>(value, operation);
 	const rawBindings =
 		selection.bindings === null || selection.bindings === undefined
@@ -1007,9 +1006,9 @@ export function workflowSessionEntryDescriptionFromWails(
 
 export function workflowSessionRuntimeEventFromWails(value: unknown, operation: string): WorkflowSessionRuntimeEvent {
 	const envelope = requiredObject<Record<string, unknown>>(value, operation);
-	const owner = enumFromWails(envelope.owner, WorkflowSessionRuntimeEventOwner, `${operation}.owner`);
+	const owner = enumFromWails(envelope.owner, WorkflowSessionEventOwner, `${operation}.owner`);
 	const event =
-		owner === WorkflowSessionRuntimeEventOwner.Base
+		owner === WorkflowSessionEventOwner.Base
 			? requiredObject<Record<string, unknown>>(envelope.base, `${operation}.base`)
 			: requiredObject<Record<string, unknown>>(envelope.workflow, `${operation}.workflow`);
 

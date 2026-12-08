@@ -1,8 +1,7 @@
 import type { SessionConfiguration, SessionUserInput } from '@/spec/session';
-import type { SessionID } from '@/spec/session_base';
+import type { SessionID, SessionOpaqueJSON } from '@/spec/session_base';
 import type {
 	WorkflowSessionArtifactSelection,
-	WorkflowSessionCanonicalValue,
 	WorkflowSessionSelectionRequest,
 	WorkflowSessionSubmitLimits,
 } from '@/spec/workflowsession';
@@ -61,8 +60,8 @@ interface WorkflowSessionEntryParticipant {
 
 export interface WorkflowSessionEntryInput {
 	available: boolean;
-	schema?: WorkflowSessionCanonicalValue;
-	defaultValue?: WorkflowSessionCanonicalValue;
+	schema?: SessionOpaqueJSON;
+	defaultValue?: SessionOpaqueJSON;
 	required: boolean;
 	primaryTextDestination?: string;
 	supportsJSON: boolean;
@@ -119,7 +118,7 @@ export interface WorkflowSessionPreparationSummary {
 
 interface WorkflowSessionPreparationInput {
 	message?: SessionUserInput;
-	data?: WorkflowSessionCanonicalValue;
+	data?: SessionOpaqueJSON;
 }
 
 export interface WorkflowSessionPreparationRequest {

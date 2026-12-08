@@ -289,7 +289,7 @@ export interface SessionOperationResolutionSummary {
 	diagnostics?: SessionResolutionDiagnostic[];
 }
 
-interface SessionOperationPreparationFailureDetails {
+export interface SessionOperationPreparationFailureDetails {
 	code: string;
 	message: string;
 	resolution: SessionOperationResolutionSummary;

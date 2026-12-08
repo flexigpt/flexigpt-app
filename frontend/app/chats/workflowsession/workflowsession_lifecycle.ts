@@ -1,5 +1,5 @@
 import type { WorkflowExecution, WorkflowSessionSnapshot, WorkflowWorkItem } from '@/spec/workflowsession';
-import { WorkflowSessionWorkItemState, WorkflowSessionWorkItemType } from '@/spec/workflowsession';
+import { WorkflowSessionWorkItemState, WorkflowWorkItemType } from '@/spec/workflowsession';
 
 const TERMINAL_EXECUTION_STATES = new Set(['completed', 'failed', 'cancelled']);
 
@@ -17,13 +17,13 @@ export interface WorkflowManualWorkItem {
 
 function workItemLabel(item: WorkflowWorkItem): string {
 	switch (item.type) {
-		case WorkflowSessionWorkItemType.Tool:
+		case WorkflowWorkItemType.Tool:
 			return 'Workflow Tool';
-		case WorkflowSessionWorkItemType.BaseTurn:
+		case WorkflowWorkItemType.BaseTurn:
 			return 'Workflow response';
-		case WorkflowSessionWorkItemType.Transform:
+		case WorkflowWorkItemType.Transform:
 			return 'Workflow transformation';
-		case WorkflowSessionWorkItemType.Condition:
+		case WorkflowWorkItemType.Condition:
 			return 'Workflow decision';
 		default:
 			return 'Workflow step';

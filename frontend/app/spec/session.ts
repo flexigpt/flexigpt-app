@@ -284,7 +284,7 @@ export interface SessionInstructionSkillPreviewResult {
 	text: string;
 }
 
-interface SessionTurnLimits {
+export interface SessionTurnLimits {
 	maxModelOperations?: number;
 	maxToolAttempts?: number;
 }

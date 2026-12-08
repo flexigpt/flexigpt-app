@@ -30,35 +30,35 @@ import type {
 } from '@/spec/session_mcp';
 import type { SessionStoreConversationProjection } from '@/spec/session_store';
 import type {
+	WorkflowAcceptTriggerEventCommand,
+	WorkflowCancelExecutionCommand,
+	WorkflowCreateSessionCommand,
+	WorkflowExecuteDirectToolCommand,
+	WorkflowExecuteWorkItemsCommand,
+	WorkflowExecution,
+	WorkflowExecutionCommandMeta,
 	WorkflowExecutionID,
-	WorkflowSessionAcceptTriggerEventCommand,
-	WorkflowSessionCancelExecutionCommand,
+	WorkflowPauseExecutionCommand,
+	WorkflowPublishConversationCommand,
+	WorkflowResolveDirectToolWaitCommand,
+	WorkflowResolveWorkflowWaitCommand,
+	WorkflowResumeExecutionCommand,
+	WorkflowRetryWorkItemCommand,
+	WorkflowSessionCommandMeta,
 	WorkflowSessionCommandReceipt,
-	WorkflowSessionCreateSessionCommand,
 	WorkflowSessionDirectToolResponse,
-	WorkflowSessionExecuteDirectToolCommand,
-	WorkflowSessionExecuteWorkItemsCommand,
-	WorkflowSessionExecution,
 	WorkflowSessionExecutionListItem,
-	WorkflowSessionPauseExecutionCommand,
-	WorkflowSessionPublishConversationCommand,
-	WorkflowSessionResolveDirectToolWaitCommand,
-	WorkflowSessionResolveWorkflowWaitCommand,
-	WorkflowSessionResumeExecutionCommand,
-	WorkflowSessionRetryWorkItemCommand,
 	WorkflowSessionRuntimeEvent,
+	WorkflowSessionSelectionRequest,
 	WorkflowSessionSemanticExport,
-	WorkflowSessionSessionCommandMeta,
 	WorkflowSessionSessionPage,
-	WorkflowSessionSetTriggerRegistrationStateCommand,
-	WorkflowSessionSignalExecutionCommand,
+	WorkflowSessionSnapshot,
 	WorkflowSessionSubmitCommand,
-	WorkflowSessionUnifiedSessionSnapshot,
 	WorkflowSessionUnifiedTurnSnapshot,
-	WorkflowSessionWorkflowCommandMeta,
 	WorkflowSessionWorkflowProjection,
-	WorkflowSessionWorkflowSelectionRequest,
 	WorkflowSessionWorkflowSession,
+	WorkflowSetTriggerRegistrationStateCommand,
+	WorkflowSignalExecutionCommand,
 } from '@/spec/workflowsession';
 import type {
 	WorkflowSessionCatalogOption,
@@ -202,7 +202,7 @@ function detachRuntimeEventBridgeWhenUnused(): void {
 	unsubscribe?.();
 }
 
-function workflowMetaToWails(meta: WorkflowSessionWorkflowCommandMeta) {
+function workflowMetaToWails(meta: WorkflowExecutionCommandMeta) {
 	return {
 		id: meta.id,
 		expectedSessionRevision: meta.expectedSessionRevision,
@@ -211,7 +211,7 @@ function workflowMetaToWails(meta: WorkflowSessionWorkflowCommandMeta) {
 	};
 }
 
-function sessionMetaToWails(meta: WorkflowSessionSessionCommandMeta) {
+function sessionMetaToWails(meta: WorkflowSessionCommandMeta) {
 	return {
 		id: meta.id,
 		expectedBaseRevision: meta.expectedBaseRevision,
@@ -222,7 +222,7 @@ function sessionMetaToWails(meta: WorkflowSessionSessionCommandMeta) {
 	};
 }
 
-function workflowSelectionToWails(selection: WorkflowSessionWorkflowSelectionRequest) {
+function workflowSelectionToWails(selection: WorkflowSessionSelectionRequest) {
 	return {
 		workflow: {
 			rootID: selection.workflow.rootID,
@@ -234,7 +234,7 @@ function workflowSelectionToWails(selection: WorkflowSessionWorkflowSelectionReq
 	};
 }
 
-function createSessionCommandToWails(command: WorkflowSessionCreateSessionCommand) {
+function createSessionCommandToWails(command: WorkflowCreateSessionCommand) {
 	return {
 		...command,
 		meta: sessionMetaToWails(command.meta),
@@ -251,7 +251,7 @@ function submitCommandToWails(command: WorkflowSessionSubmitCommand) {
 }
 
 function triggerRegistrationStateCommandToWails(
-	command: WorkflowSessionSetTriggerRegistrationStateCommand
+	command: WorkflowSetTriggerRegistrationStateCommand
 ): WailsSetTriggerRegistrationStateCommand {
 	return {
 		...command,
@@ -265,7 +265,7 @@ function triggerRegistrationStateCommandToWails(
 }
 
 function resolveWorkflowWaitCommandToWails(
-	command: WorkflowSessionResolveWorkflowWaitCommand
+	command: WorkflowResolveWorkflowWaitCommand
 ): WailsResolveWorkflowWaitCommand {
 	return {
 		...command,
@@ -313,7 +313,7 @@ function automationHoldCommandToWails(command: SetAutomationHoldCommand): WailsS
 	};
 }
 
-function directToolCommandToWails(command: WorkflowSessionExecuteDirectToolCommand): WailsExecuteDirectToolCommand {
+function directToolCommandToWails(command: WorkflowExecuteDirectToolCommand): WailsExecuteDirectToolCommand {
 	const { origin, target, ...rest } = command;
 
 	return {
@@ -322,7 +322,7 @@ function directToolCommandToWails(command: WorkflowSessionExecuteDirectToolComma
 			? {}
 			: {
 					origin: enumToWails<
-						NonNullable<WorkflowSessionExecuteDirectToolCommand['origin']>,
+						NonNullable<WorkflowExecuteDirectToolCommand['origin']>,
 						NonNullable<WailsExecuteDirectToolCommand['origin']>
 					>(
 						origin,
@@ -338,7 +338,7 @@ function directToolCommandToWails(command: WorkflowSessionExecuteDirectToolComma
 		target: {
 			...target,
 			kind: enumToWails<
-				WorkflowSessionExecuteDirectToolCommand['target']['kind'],
+				WorkflowExecuteDirectToolCommand['target']['kind'],
 				WailsExecuteDirectToolCommand['target']['kind']
 			>(
 				target.kind,
@@ -353,7 +353,7 @@ function directToolCommandToWails(command: WorkflowSessionExecuteDirectToolComma
 }
 
 function resolveDirectToolWaitCommandToWails(
-	command: WorkflowSessionResolveDirectToolWaitCommand
+	command: WorkflowResolveDirectToolWaitCommand
 ): WailsResolveDirectToolWaitCommand {
 	return {
 		...command,
@@ -366,10 +366,10 @@ function resolveDirectToolWaitCommandToWails(
 }
 
 function publishConversationCommandToWails(
-	command: WorkflowSessionPublishConversationCommand
+	command: WorkflowPublishConversationCommand
 ): WailsPublishConversationCommand {
 	/*
-	 * WorkflowSessionPublishConversationCommand deliberately exposes frontend
+	 * WorkflowPublishConversationCommand deliberately exposes frontend
 	 * projection records. The generated wrapper requires its backend DTO.
 	 * The command carries no frontend-only state, and the backend remains the
 	 * authoritative validator of the publication message group.
@@ -420,7 +420,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 		);
 	}
 
-	async createSession(command: WorkflowSessionCreateSessionCommand): Promise<WorkflowSessionCommandReceipt> {
+	async createSession(command: WorkflowCreateSessionCommand): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionSessionCommandReceiptFromWails(
 			await CreateSession(createSessionCommandToWails(command) as Parameters<typeof CreateSession>[0]),
 			'CreateSession'
@@ -435,9 +435,9 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 	}
 
 	async selectWorkflow(
-		meta: WorkflowSessionSessionCommandMeta,
+		meta: WorkflowSessionCommandMeta,
 		sessionID: SessionID,
-		selection: WorkflowSessionWorkflowSelectionRequest
+		selection: WorkflowSessionSelectionRequest
 	): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionSessionCommandReceiptFromWails(
 			await SelectWorkflow(
@@ -450,7 +450,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 	}
 
 	async setTriggerRegistrationState(
-		command: WorkflowSessionSetTriggerRegistrationStateCommand
+		command: WorkflowSetTriggerRegistrationStateCommand
 	): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionWorkflowCommandReceiptFromWails(
 			await SetTriggerRegistrationState(triggerRegistrationStateCommandToWails(command)),
@@ -458,58 +458,56 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 		);
 	}
 
-	async acceptTriggerEvent(command: WorkflowSessionAcceptTriggerEventCommand): Promise<WorkflowSessionCommandReceipt> {
+	async acceptTriggerEvent(command: WorkflowAcceptTriggerEventCommand): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionWorkflowCommandReceiptFromWails(
 			await AcceptTriggerEvent(command as Parameters<typeof AcceptTriggerEvent>[0]),
 			'AcceptTriggerEvent'
 		);
 	}
 
-	async signalExecution(command: WorkflowSessionSignalExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
+	async signalExecution(command: WorkflowSignalExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionWorkflowCommandReceiptFromWails(
 			await SignalExecution(command as Parameters<typeof SignalExecution>[0]),
 			'SignalExecution'
 		);
 	}
 
-	async executeWorkItems(command: WorkflowSessionExecuteWorkItemsCommand): Promise<WorkflowSessionCommandReceipt> {
+	async executeWorkItems(command: WorkflowExecuteWorkItemsCommand): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionWorkflowCommandReceiptFromWails(
 			await ExecuteWorkItems(command as Parameters<typeof ExecuteWorkItems>[0]),
 			'ExecuteWorkItems'
 		);
 	}
 
-	async retryWorkItem(command: WorkflowSessionRetryWorkItemCommand): Promise<WorkflowSessionCommandReceipt> {
+	async retryWorkItem(command: WorkflowRetryWorkItemCommand): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionWorkflowCommandReceiptFromWails(
 			await RetryWorkItem(command as Parameters<typeof RetryWorkItem>[0]),
 			'RetryWorkItem'
 		);
 	}
 
-	async pauseExecution(command: WorkflowSessionPauseExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
+	async pauseExecution(command: WorkflowPauseExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionWorkflowCommandReceiptFromWails(
 			await PauseExecution(command as Parameters<typeof PauseExecution>[0]),
 			'PauseExecution'
 		);
 	}
 
-	async resumeExecution(command: WorkflowSessionResumeExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
+	async resumeExecution(command: WorkflowResumeExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionWorkflowCommandReceiptFromWails(
 			await ResumeExecution(command as Parameters<typeof ResumeExecution>[0]),
 			'ResumeExecution'
 		);
 	}
 
-	async cancelExecution(command: WorkflowSessionCancelExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
+	async cancelExecution(command: WorkflowCancelExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionWorkflowCommandReceiptFromWails(
 			await CancelExecution(command as Parameters<typeof CancelExecution>[0]),
 			'CancelExecution'
 		);
 	}
 
-	async resolveWorkflowWait(
-		command: WorkflowSessionResolveWorkflowWaitCommand
-	): Promise<WorkflowSessionCommandReceipt> {
+	async resolveWorkflowWait(command: WorkflowResolveWorkflowWaitCommand): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionWorkflowCommandReceiptFromWails(
 			await ResolveWorkflowWait(resolveWorkflowWaitCommandToWails(command)),
 			'ResolveWorkflowWait'
@@ -641,9 +639,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 		);
 	}
 
-	async executeDirectTool(
-		command: WorkflowSessionExecuteDirectToolCommand
-	): Promise<WorkflowSessionDirectToolResponse> {
+	async executeDirectTool(command: WorkflowExecuteDirectToolCommand): Promise<WorkflowSessionDirectToolResponse> {
 		return workflowSessionDirectToolResponseFromWails(
 			await ExecuteDirectTool(directToolCommandToWails(command)),
 			'ExecuteDirectTool'
@@ -651,7 +647,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 	}
 
 	async resolveDirectToolWait(
-		command: WorkflowSessionResolveDirectToolWaitCommand
+		command: WorkflowResolveDirectToolWaitCommand
 	): Promise<WorkflowSessionDirectToolResponse> {
 		return workflowSessionDirectToolResponseFromWails(
 			await ResolveDirectToolWait(resolveDirectToolWaitCommandToWails(command)),
@@ -659,9 +655,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 		);
 	}
 
-	async publishConversation(
-		command: WorkflowSessionPublishConversationCommand
-	): Promise<WorkflowSessionCommandReceipt> {
+	async publishConversation(command: WorkflowPublishConversationCommand): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionWorkflowCommandReceiptFromWails(
 			await PublishConversation(publishConversationCommandToWails(command)),
 			'PublishConversation'
@@ -675,7 +669,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 		);
 	}
 
-	async getSessionSnapshot(sessionID: SessionID): Promise<WorkflowSessionUnifiedSessionSnapshot> {
+	async getSessionSnapshot(sessionID: SessionID): Promise<WorkflowSessionSnapshot> {
 		return workflowSessionUnifiedSessionSnapshotFromWails(
 			await GetSessionSnapshot(sessionID as Parameters<typeof GetSessionSnapshot>[0]),
 			'GetSessionSnapshot'
@@ -703,10 +697,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 		);
 	}
 
-	async readWorkflowExecution(
-		sessionID: SessionID,
-		executionID: WorkflowExecutionID
-	): Promise<WorkflowSessionExecution> {
+	async readWorkflowExecution(sessionID: SessionID, executionID: WorkflowExecutionID): Promise<WorkflowExecution> {
 		return workflowSessionExecutionFromWails(
 			await ReadWorkflowExecution(
 				sessionID as Parameters<typeof ReadWorkflowExecution>[0],

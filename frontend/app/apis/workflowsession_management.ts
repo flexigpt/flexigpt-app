@@ -587,6 +587,7 @@ export class WorkflowSessionManagementAPI {
 
 			default: {
 				const unreachableOwner = event.owner;
+				// oxlint-disable-next-line typescript/restrict-template-expressions
 				throw new Error(`Unsupported WorkflowSession event owner: ${unreachableOwner}`);
 			}
 		}

@@ -2,7 +2,7 @@ import type { SessionSnapshot } from '@/spec/session';
 import type { SessionWait } from '@/spec/session_base';
 import type { WorkflowSessionSnapshot, WorkflowWait } from '@/spec/workflowsession';
 import { SessionWaitKind, SessionWaitStatus } from '@/spec/session_base';
-import { WorkflowSessionWaitKind, WorkflowSessionWaitStatus } from '@/spec/workflowsession';
+import { WorkflowSessionWaitKind } from '@/spec/workflowsession';
 
 import type { WorkflowSessionReviewItem } from '@/chats/workflowsession/workflow_review';
 
@@ -76,7 +76,7 @@ export function collectWorkflowSessionReviewItems(
 
 	for (const execution of workflow?.workflow.executions ?? []) {
 		for (const wait of execution.waits ?? []) {
-			if (wait.status !== WorkflowSessionWaitStatus.Pending && wait.status !== WorkflowSessionWaitStatus.Resolving) {
+			if (wait.status !== SessionWaitStatus.Pending && wait.status !== SessionWaitStatus.Resolving) {
 				continue;
 			}
 			output.push({
