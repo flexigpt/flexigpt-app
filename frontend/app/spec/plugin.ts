@@ -22,7 +22,7 @@ export enum PluginMemberForm {
 	Selector = 'selector',
 }
 
-export interface PluginMembershipPolicy {
+interface PluginMembershipPolicy {
 	mode: PluginMembershipMode;
 	allowedTypes?: ArtifactKind[];
 	allowedForms?: PluginMemberForm[];
@@ -137,7 +137,7 @@ export interface PluginCapabilityPlan {
 	complete: boolean;
 }
 
-export interface PluginDirectSelectorMatch {
+interface PluginDirectSelectorMatch {
 	artifact: ArtifactRef;
 	status: CapabilityResolutionStatus;
 	target?: CapabilityTarget;
@@ -145,7 +145,7 @@ export interface PluginDirectSelectorMatch {
 	message?: string;
 }
 
-export interface PluginDirectMember {
+interface PluginDirectMember {
 	index: number;
 	entry: PluginMemberView;
 	status: CapabilityResolutionStatus;

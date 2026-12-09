@@ -18,7 +18,7 @@ export enum WorkflowOptionAvailability {
 	Unavailable = 'unavailable',
 }
 
-export enum WorkflowParticipantKind {
+enum WorkflowParticipantKind {
 	Agent = 'agent',
 	Model = 'model',
 	Tool = 'tool',
@@ -26,12 +26,12 @@ export enum WorkflowParticipantKind {
 	Step = 'step',
 }
 
-export enum WorkflowAttachmentDestinationKind {
+enum WorkflowAttachmentDestinationKind {
 	SharedMessage = 'sharedMessage',
 	WorkflowData = 'workflowData',
 }
 
-export enum WorkflowPreparationSeverity {
+enum WorkflowPreparationSeverity {
 	Info = 'info',
 	Warning = 'warning',
 	Error = 'error',
@@ -63,7 +63,7 @@ export interface WorkflowCatalogOption {
 	isDefault?: boolean;
 }
 
-export interface WorkflowEntryParticipant {
+interface WorkflowEntryParticipant {
 	key: string;
 	displayName: string;
 	description?: string;
@@ -80,7 +80,7 @@ export interface WorkflowEntryInput {
 	supportsJSON: boolean;
 }
 
-export interface WorkflowEntryAttachmentDestination {
+interface WorkflowEntryAttachmentDestination {
 	key: string;
 	displayName: string;
 	description?: string;
@@ -88,7 +88,7 @@ export interface WorkflowEntryAttachmentDestination {
 	default?: boolean;
 }
 
-export interface WorkflowEntryTrigger {
+interface WorkflowEntryTrigger {
 	name: string;
 	displayName: string;
 	description?: string;
@@ -107,7 +107,7 @@ export interface WorkflowEntryDescriptionRequest {
 	selection?: WorkflowSelectionRequest;
 }
 
-export interface WorkflowPreparationParticipant {
+interface WorkflowPreparationParticipant {
 	key: string;
 	displayName: string;
 	kind: WorkflowParticipantKind;
@@ -115,7 +115,7 @@ export interface WorkflowPreparationParticipant {
 	modelSource?: string;
 }
 
-export interface WorkflowPreparationDiagnostic {
+interface WorkflowPreparationDiagnostic {
 	code: string;
 	message: string;
 	severity: WorkflowPreparationSeverity;

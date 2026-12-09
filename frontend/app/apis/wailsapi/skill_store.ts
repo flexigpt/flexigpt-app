@@ -43,7 +43,7 @@ import {
 	pluginViewFromWails,
 	storeSkillListItemFromWails,
 } from '@/apis/wailsapi/list_item_projection';
-import { enumFromWails, goBytesToWails, requiredObject, wailsObjectArrayOrEmpty } from '@/apis/wailsapi/transport';
+import { enumFromWails, fromWails, goBytesToWails, toWails } from '@/apis/wailsapi/transport';
 import {
 	AddSkillPath,
 	AddSkillPluginMember,
@@ -95,21 +95,12 @@ function managedSkillRequestForWails<T extends ManagedSkillCreateRequest | Manag
 
 export class WailsSkillStoreAPI implements ISkillStoreAPI {
 	async getArtifactSkillDetails(skill: ArtifactRef, expectedRevision: number): Promise<ArtifactSkillDetails> {
-		const details = requiredObject<ArtifactSkillDetails>(
-			await GetArtifactSkillDetails(skill as Parameters<typeof GetArtifactSkillDetails>[0], expectedRevision),
-			'GetArtifactSkillDetails'
+		const details = fromWails<ArtifactSkillDetails>(
+			await GetArtifactSkillDetails(skill as Parameters<typeof GetArtifactSkillDetails>[0], expectedRevision)
 		);
-		return {
-			...details,
-			artifact: {
-				...details.artifact,
-				state: enumFromWails(details.artifact.state, ArtifactState, 'GetArtifactSkillDetails.artifact.state'),
-			},
-			document: {
-				...details.document,
-				insert: enumFromWails(details.document.insert, SkillInsert, 'GetArtifactSkillDetails.document.insert'),
-			},
-		};
+		enumFromWails(details.artifact.state, ArtifactState, 'GetArtifactSkillDetails.artifact.state');
+		enumFromWails(details.document.insert, SkillInsert, 'GetArtifactSkillDetails.document.insert');
+		return details;
 	}
 
 	async addSkillPluginMember(request: AddPluginMemberRequest): Promise<PluginView> {
@@ -120,10 +111,7 @@ export class WailsSkillStoreAPI implements ISkillStoreAPI {
 	}
 
 	async addSkillPath(request: SkillPathRegistration): Promise<SkillPathRegistrationResult> {
-		return requiredObject<SkillPathRegistrationResult>(
-			await AddSkillPath(request as Parameters<typeof AddSkillPath>[0]),
-			'AddSkillPath'
-		);
+		return fromWails<SkillPathRegistrationResult>(await AddSkillPath(request as Parameters<typeof AddSkillPath>[0]));
 	}
 
 	async attachSkillArtifactToPlugin(request: AddPluginArtifactMemberRequest): Promise<PluginView> {
@@ -136,18 +124,22 @@ export class WailsSkillStoreAPI implements ISkillStoreAPI {
 	async createManagedSkill(request: ManagedSkillCreateRequest): Promise<ManagedSkillCreateResult> {
 		const wailsRequest = managedSkillRequestForWails(request);
 
-		return pluginResultFromWails<ManagedSkillCreateResult>(
-			await CreateManagedSkill(wailsRequest as unknown as Parameters<typeof CreateManagedSkill>[0]),
-			'CreateManagedSkill'
+		return fromWails<ManagedSkillCreateResult>(
+			pluginResultFromWails(
+				await CreateManagedSkill(toWails<Parameters<typeof CreateManagedSkill>[0]>(wailsRequest)),
+				'CreateManagedSkill'
+			)
 		);
 	}
 
 	async replaceManagedSkill(request: ManagedSkillReplaceRequest): Promise<ManagedSkillReplaceResult> {
 		const wailsRequest = managedSkillRequestForWails(request);
 
-		return pluginResultFromWails<ManagedSkillReplaceResult>(
-			await ReplaceManagedSkill(wailsRequest as unknown as Parameters<typeof ReplaceManagedSkill>[0]),
-			'ReplaceManagedSkill'
+		return fromWails<ManagedSkillReplaceResult>(
+			pluginResultFromWails(
+				await ReplaceManagedSkill(toWails<Parameters<typeof ReplaceManagedSkill>[0]>(wailsRequest)),
+				'ReplaceManagedSkill'
+			)
 		);
 	}
 
@@ -163,14 +155,18 @@ export class WailsSkillStoreAPI implements ISkillStoreAPI {
 	}
 
 	async getManagedSkillDocument(skill: ArtifactRef): Promise<StoreManagedSkillDocument> {
-		return requiredObject<StoreManagedSkillDocument>(
-			await GetManagedSkillDocument(skill as Parameters<typeof GetManagedSkillDocument>[0]),
-			'GetManagedSkillDocument'
+		const managed = fromWails<StoreManagedSkillDocument>(
+			await GetManagedSkillDocument(skill as Parameters<typeof GetManagedSkillDocument>[0])
 		);
+		enumFromWails(managed.artifact.state, ArtifactState, 'GetManagedSkillDocument.artifact.state');
+		enumFromWails(managed.document.insert, SkillInsert, 'GetManagedSkillDocument.document.insert');
+		return managed;
 	}
 
 	async getSkill(skill: ArtifactRef): Promise<StoreArtifact> {
-		return requiredObject<StoreArtifact>(await GetSkill(skill as Parameters<typeof GetSkill>[0]), 'GetSkill');
+		const artifact = fromWails<StoreArtifact>(await GetSkill(skill as Parameters<typeof GetSkill>[0]));
+		enumFromWails(artifact.state, ArtifactState, 'GetSkill.state');
+		return artifact;
 	}
 
 	async getSkillPlugin(plugin: ArtifactRef): Promise<PluginView> {
@@ -178,35 +174,39 @@ export class WailsSkillStoreAPI implements ISkillStoreAPI {
 	}
 
 	async listSkillPluginMemberships(skill: ArtifactRef): Promise<ArtifactPluginMembershipView[]> {
-		return wailsObjectArrayOrEmpty(
-			await ListSkillPluginMemberships(skill as Parameters<typeof ListSkillPluginMemberships>[0]),
-			'ListSkillPluginMemberships'
-		).map((value, index) => artifactPluginMembershipFromWails(value, `ListSkillPluginMemberships[${index}]`));
+		const memberships = fromWails<ArtifactPluginMembershipView[]>(
+			await ListSkillPluginMemberships(skill as Parameters<typeof ListSkillPluginMemberships>[0])
+		);
+		memberships.forEach((membership, index) =>
+			artifactPluginMembershipFromWails(membership, `ListSkillPluginMemberships[${index}]`)
+		);
+		return memberships;
 	}
 
 	async listSkillPlugins(rootID: ArtifactRootID): Promise<PluginListItem[]> {
-		return wailsObjectArrayOrEmpty(
-			await ListSkillPlugins(rootID as Parameters<typeof ListSkillPlugins>[0]),
-			'ListSkillPlugins'
-		).map((value, index) => pluginListItemFromWails(value, `ListSkillPlugins[${index}]`));
+		const plugins = fromWails<PluginListItem[]>(
+			await ListSkillPlugins(rootID as Parameters<typeof ListSkillPlugins>[0])
+		);
+		plugins.forEach((plugin, index) => pluginListItemFromWails(plugin, `ListSkillPlugins[${index}]`));
+		return plugins;
 	}
 
 	async listSkillPluginsForManagement(): Promise<PluginListItem[]> {
-		return wailsObjectArrayOrEmpty(await ListSkillPluginsForManagement(), 'ListSkillPluginsForManagement').map(
-			(value, index) => pluginListItemFromWails(value, `ListSkillPluginsForManagement[${index}]`)
-		);
+		const plugins = fromWails<PluginListItem[]>(await ListSkillPluginsForManagement());
+		plugins.forEach((plugin, index) => pluginListItemFromWails(plugin, `ListSkillPluginsForManagement[${index}]`));
+		return plugins;
 	}
 
 	async listSkills(rootID: ArtifactRootID): Promise<StoreSkillListItem[]> {
-		return wailsObjectArrayOrEmpty(await ListSkills(rootID as Parameters<typeof ListSkills>[0]), 'ListSkills').map(
-			(value, index) => storeSkillListItemFromWails(value, `ListSkills[${index}]`)
-		);
+		const skills = fromWails<StoreSkillListItem[]>(await ListSkills(rootID as Parameters<typeof ListSkills>[0]));
+		skills.forEach((skill, index) => storeSkillListItemFromWails(skill, `ListSkills[${index}]`));
+		return skills;
 	}
 
 	async listSkillsForManagement(): Promise<StoreSkillListItem[]> {
-		return wailsObjectArrayOrEmpty(await ListSkillsForManagement(), 'ListSkillsForManagement').map((value, index) =>
-			storeSkillListItemFromWails(value, `ListSkillsForManagement[${index}]`)
-		);
+		const skills = fromWails<StoreSkillListItem[]>(await ListSkillsForManagement());
+		skills.forEach((skill, index) => storeSkillListItemFromWails(skill, `ListSkillsForManagement[${index}]`));
+		return skills;
 	}
 
 	async purgeSkill(skill: ArtifactRef, expectedRevision: number): Promise<void> {
@@ -221,9 +221,8 @@ export class WailsSkillStoreAPI implements ISkillStoreAPI {
 	}
 
 	async registerSkillDirectory(request: SkillDirectoryRegistration): Promise<StoreArtifactSourceSummary> {
-		return requiredObject<StoreArtifactSourceSummary>(
-			await RegisterSkillDirectory(request as Parameters<typeof RegisterSkillDirectory>[0]),
-			'RegisterSkillDirectory'
+		return fromWails<StoreArtifactSourceSummary>(
+			await RegisterSkillDirectory(request as Parameters<typeof RegisterSkillDirectory>[0])
 		);
 	}
 
@@ -256,9 +255,8 @@ export class WailsSkillStoreAPI implements ISkillStoreAPI {
 	}
 
 	async setSkillEnabled(skill: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<StoreArtifact> {
-		return requiredObject<StoreArtifact>(
-			await SetSkillEnabled(skill as Parameters<typeof SetSkillEnabled>[0], expectedRevision, enabled),
-			'SetSkillEnabled'
+		return fromWails<StoreArtifact>(
+			await SetSkillEnabled(skill as Parameters<typeof SetSkillEnabled>[0], expectedRevision, enabled)
 		);
 	}
 

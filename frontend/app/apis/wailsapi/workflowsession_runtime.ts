@@ -80,13 +80,7 @@ import { DirectToolOrigin, DirectToolTargetKind, SessionWaitResolution } from '@
 import { WorkflowTriggerRegistrationState, WorkflowWaitResolution } from '@/spec/session_workflow';
 
 import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
-import {
-	sessionConfigurationToWails,
-	sessionContinuationToWails,
-	sessionConversationMessageToWails,
-	sessionUserInputToWails,
-} from '@/apis/wailsapi/session_enum_projection';
-import { enumToWails, goBytesToWails, requiredObject } from '@/apis/wailsapi/transport';
+import { enumToWails, fromWails, goBytesToWails, toWails } from '@/apis/wailsapi/transport';
 import {
 	workflowSessionCatalogOptionsFromWails,
 	workflowSessionConversationProjectionFromWails,
@@ -249,16 +243,7 @@ function workflowSelectionToWails(selection: WorkflowSelectionRequest) {
 }
 
 function createSessionCommandToWails(command: WorkflowSessionCreateCommand) {
-	const { defaults, workflow, ...rest } = command;
-
-	return {
-		...rest,
-		meta: sessionMetaToWails(command.meta),
-		...(defaults === undefined
-			? {}
-			: { defaults: sessionConfigurationToWails(defaults, 'CreateSessionCommand.defaults') }),
-		...(workflow === undefined ? {} : { workflow: workflowSelectionToWails(workflow) }),
-	};
+	return toWails<Parameters<typeof CreateSession>[0]>(command);
 }
 
 function appContextUpdateToWails(update: MCPAppContextUpdate, operation: string): Record<string, unknown> {
@@ -315,17 +300,10 @@ function submitCommandToWails(command: WorkflowSubmissionCommand) {
 			...(message === undefined
 				? {}
 				: {
-						message: withWailsAppContext(
-							sessionUserInputToWails(message, 'SubmitCommand.input.message'),
-							'SubmitCommand.input.message'
-						),
+						message: withWailsAppContext(message, 'SubmitCommand.input.message'),
 					}),
 		},
-		...(configuration === undefined
-			? {}
-			: {
-					configuration: sessionConfigurationToWails(configuration, 'SubmitCommand.configuration'),
-				}),
+		...(configuration === undefined ? {} : { configuration }),
 		...(workflowSelection === undefined ? {} : { workflowSelection: workflowSelectionToWails(workflowSelection) }),
 	};
 }
@@ -341,17 +319,10 @@ function workflowPreparationRequestToWails(request: WorkflowPreparationRequest) 
 			...(message === undefined
 				? {}
 				: {
-						message: withWailsAppContext(
-							sessionUserInputToWails(message, 'WorkflowPreparationRequest.input.message'),
-							'WorkflowPreparationRequest.input.message'
-						),
+						message: withWailsAppContext(message, 'WorkflowPreparationRequest.input.message'),
 					}),
 		},
-		...(configuration === undefined
-			? {}
-			: {
-					configuration: sessionConfigurationToWails(configuration, 'WorkflowPreparationRequest.configuration'),
-				}),
+		...(configuration === undefined ? {} : { configuration }),
 		...(workflowSelection === undefined ? {} : { workflowSelection: workflowSelectionToWails(workflowSelection) }),
 	};
 }
@@ -368,13 +339,10 @@ function updateContinuationInputCommandToWails(
 ): WailsUpdateContinuationInputCommand {
 	const { input, ...rest } = command;
 
-	return {
+	return toWails<WailsUpdateContinuationInputCommand>({
 		...rest,
-		input: withWailsAppContext(
-			sessionContinuationToWails(input, 'UpdateContinuationInputCommand.input'),
-			'UpdateContinuationInputCommand.input'
-		),
-	} as unknown as WailsUpdateContinuationInputCommand;
+		input: withWailsAppContext(input, 'UpdateContinuationInputCommand.input'),
+	});
 }
 
 function triggerRegistrationStateCommandToWails(
@@ -471,25 +439,22 @@ function publishConversationCommandToWails(
 ): WailsPublishConversationCommand {
 	const { messages, ...rest } = command;
 
-	return {
+	return toWails<WailsPublishConversationCommand>({
 		...rest,
 		meta: workflowMetaToWails(command.meta),
 		messages: messages.map((message, index) =>
-			withWailsAppContext(
-				sessionConversationMessageToWails(message, `PublishConversationCommand.messages[${index}]`),
-				`PublishConversationCommand.messages[${index}]`
-			)
+			withWailsAppContext(message, `PublishConversationCommand.messages[${index}]`)
 		),
-	} as unknown as WailsPublishConversationCommand;
+	});
 }
 
 function stageAppContextCommandToWails(command: MCPAppStageContextCommand): WailsStageAppContextCommand {
 	const { update, ...rest } = command;
 
-	return {
+	return toWails<WailsStageAppContextCommand>({
 		...rest,
 		update: appContextUpdateToWails(update, 'StageAppContextCommand.update'),
-	} as unknown as WailsStageAppContextCommand;
+	});
 }
 
 export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
@@ -626,10 +591,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 
 	async updateSessionConfiguration(command: UpdateSessionConfigurationCommand): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionRuntimeCommandReceiptFromWails(
-			await UpdateSessionConfiguration({
-				...command,
-				defaults: sessionConfigurationToWails(command.defaults, 'UpdateSessionConfigurationCommand.defaults'),
-			} as Parameters<typeof UpdateSessionConfiguration>[0]),
+			await UpdateSessionConfiguration(command as Parameters<typeof UpdateSessionConfiguration>[0]),
 			'UpdateSessionConfiguration'
 		);
 	}
@@ -743,17 +705,15 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 	async prepareUserMessageSkillTemplate(
 		command: UserMessageSkillTemplatePreparationRequest
 	): Promise<UserMessageSkillTemplateResult> {
-		return requiredObject<UserMessageSkillTemplateResult>(
-			await PrepareUserMessageSkillTemplate(command as Parameters<typeof PrepareUserMessageSkillTemplate>[0]),
-			'PrepareUserMessageSkillTemplate'
-		);
+		return (await PrepareUserMessageSkillTemplate(
+			command as Parameters<typeof PrepareUserMessageSkillTemplate>[0]
+		)) as UserMessageSkillTemplateResult;
 	}
 
 	async previewInstructionSkill(command: InstructionSkillPreviewRequest): Promise<InstructionSkillPreviewResult> {
-		return requiredObject<InstructionSkillPreviewResult>(
-			await PreviewInstructionSkill(command as Parameters<typeof PreviewInstructionSkill>[0]),
-			'PreviewInstructionSkill'
-		);
+		return (await PreviewInstructionSkill(
+			command as Parameters<typeof PreviewInstructionSkill>[0]
+		)) as InstructionSkillPreviewResult;
 	}
 
 	async openAppView(command: MCPAppOpenViewCommand): Promise<WorkflowSessionCommandReceipt> {
@@ -778,10 +738,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 	}
 
 	async readAppResource(request: MCPAppReadResourceRequest): Promise<MCPAppResourceReadResult> {
-		return requiredObject<MCPAppResourceReadResult>(
-			await ReadAppResource(request as Parameters<typeof ReadAppResource>[0]),
-			'ReadAppResource'
-		);
+		return fromWails<MCPAppResourceReadResult>(await ReadAppResource(request as Parameters<typeof ReadAppResource>[0]));
 	}
 
 	async executeDirectTool(command: ExecuteDirectToolCommand): Promise<DirectToolResponse> {
@@ -800,7 +757,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 
 	async publishConversation(command: WorkflowPublishConversationCommand): Promise<WorkflowCommandReceipt> {
 		const resp = await PublishConversation(publishConversationCommandToWails(command));
-		return resp as WorkflowCommandReceipt;
+		return fromWails<WorkflowCommandReceipt>(resp);
 	}
 
 	async getConversation(sessionID: SessionID): Promise<ConversationProjection> {
@@ -849,13 +806,15 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 	}
 
 	async listWorkflowSessions(request: ListWorkflowSessionsRequest): Promise<WorkflowSessionPage> {
-		return (await ListWorkflowSessions(request as Parameters<typeof ListWorkflowSessions>[0])) as WorkflowSessionPage;
+		return fromWails<WorkflowSessionPage>(
+			await ListWorkflowSessions(request as Parameters<typeof ListWorkflowSessions>[0])
+		);
 	}
 
 	async searchWorkflowSessions(request: SearchWorkflowSessionsRequest): Promise<WorkflowSessionPage> {
-		return (await SearchWorkflowSessions(
-			request as Parameters<typeof SearchWorkflowSessions>[0]
-		)) as WorkflowSessionPage;
+		return fromWails<WorkflowSessionPage>(
+			await SearchWorkflowSessions(request as Parameters<typeof SearchWorkflowSessions>[0])
+		);
 	}
 
 	async listWorkflowExecutions(request: ListWorkflowExecutionsRequest): Promise<WorkflowExecutionListItem[]> {

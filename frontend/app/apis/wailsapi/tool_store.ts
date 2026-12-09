@@ -1,7 +1,7 @@
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
 import type { PluginListItem, PluginView } from '@/spec/plugin';
 import type { ResolvedToolView, ToolImplementationView, ToolListItem, ToolView } from '@/spec/tool';
-import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/spec/artifact';
+import { CapabilityTargetForm } from '@/spec/artifact';
 import { ToolImplType, ToolStoreChoiceType } from '@/spec/tool';
 
 import type { IToolStoreAPI } from '@/apis/interface';
@@ -12,16 +12,7 @@ import {
 	pluginViewFromWails,
 	toolListItemFromWails,
 } from '@/apis/wailsapi/list_item_projection';
-import {
-	enumFromWails,
-	enumToWails,
-	jsonSchemaFromWails,
-	nonBlankStringToWails,
-	optionalWailsString,
-	requiredObject,
-	requireNonBlankString,
-	wailsObjectArrayOrEmpty,
-} from '@/apis/wailsapi/transport';
+import { enumFromWails, fromWails, jsonSchemaFromWails, toWails } from '@/apis/wailsapi/transport';
 import {
 	GetTool,
 	GetToolPlugin,
@@ -34,69 +25,35 @@ import {
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/toolstorewrapper';
 
 function toolViewFromWails(value: unknown, operation: string): ToolView {
-	const tool = requiredObject<ToolView>(value, operation);
-	const rawImplementation = requiredObject<Record<string, unknown>>(tool.implementation, `${operation}.implementation`);
-	const kind = enumFromWails(rawImplementation.kind, ToolImplType, `${operation}.implementation.kind`);
+	const tool = value as ToolView & Record<string, unknown>;
+	const implementation = tool.implementation as ToolImplementationView & Record<string, unknown>;
+	const kind = enumFromWails(implementation.kind, ToolImplType, `${operation}.implementation.kind`);
 
-	const implementation: ToolImplementationView =
-		kind === ToolImplType.SDK
-			? {
-					kind,
-					sdkType: requireNonBlankString(rawImplementation.sdkType, `${operation}.implementation.sdkType`),
-					sdkToolType: enumFromWails(
-						rawImplementation.sdkToolType,
-						ToolStoreChoiceType,
-						`${operation}.implementation.sdkToolType`
-					),
-				}
-			: {
-					kind,
-					function: optionalWailsString(rawImplementation.function, `${operation}.implementation.function`),
-				};
+	if (kind === ToolImplType.SDK) {
+		enumFromWails(implementation.sdkToolType, ToolStoreChoiceType, `${operation}.implementation.sdkToolType`);
+	}
 
-	return {
-		...tool,
-		implementation,
-		inputSchema: jsonSchemaFromWails(tool.inputSchema, `${operation}.inputSchema`),
-		userArgSchema:
-			tool.userArgSchema === null || tool.userArgSchema === undefined
-				? undefined
-				: jsonSchemaFromWails(tool.userArgSchema, `${operation}.userArgSchema`),
-		outputSchema:
-			tool.outputSchema === null || tool.outputSchema === undefined
-				? undefined
-				: jsonSchemaFromWails(tool.outputSchema, `${operation}.outputSchema`),
-	};
+	tool.inputSchema = jsonSchemaFromWails(tool.inputSchema, `${operation}.inputSchema`);
+
+	if (tool.userArgSchema !== null && tool.userArgSchema !== undefined) {
+		tool.userArgSchema = jsonSchemaFromWails(tool.userArgSchema, `${operation}.userArgSchema`);
+	}
+
+	if (tool.outputSchema !== null && tool.outputSchema !== undefined) {
+		tool.outputSchema = jsonSchemaFromWails(tool.outputSchema, `${operation}.outputSchema`);
+	}
+
+	return tool;
 }
 
 function resolvedToolViewFromWails(value: unknown, operation: string): ResolvedToolView {
-	const resolved = requiredObject<ResolvedToolView>(value, operation);
-
-	return {
-		tool: toolViewFromWails(resolved.tool, `${operation}.tool`),
-		plugin: pluginViewFromWails(resolved.plugin, `${operation}.plugin`),
-	};
+	const resolved = value as ResolvedToolView;
+	toolViewFromWails(resolved.tool, `${operation}.tool`);
+	pluginViewFromWails(resolved.plugin, `${operation}.plugin`);
+	return resolved;
 }
 
 function capabilityTargetToWails(target: CapabilityTarget): WailsCapabilityTarget {
-	const operation = 'ResolveToolTarget.target';
-	const form = enumToWails<CapabilityTargetForm, WailsCapabilityTarget['form']>(
-		target.form,
-		CapabilityTargetForm,
-		`${operation}.form`
-	);
-	const provenance = enumToWails<CapabilityTargetProvenance, WailsCapabilityTarget['provenance']>(
-		target.provenance,
-		CapabilityTargetProvenance,
-		`${operation}.provenance`
-	);
-	const base = {
-		form,
-		type: nonBlankStringToWails<WailsCapabilityTarget['type']>(target.type, `${operation}.type`),
-		name: requireNonBlankString(target.name, `${operation}.name`),
-		provenance,
-	};
-
 	if (target.form !== CapabilityTargetForm.Artifact) {
 		throw new Error('ResolveToolTarget supports only Artifact capability targets.');
 	}
@@ -105,20 +62,14 @@ function capabilityTargetToWails(target: CapabilityTarget): WailsCapabilityTarge
 		throw new Error('Artifact capability target has no Artifact reference.');
 	}
 
-	return {
-		...base,
-		artifact: {
-			rootID: target.artifact.rootID,
-			artifactID: target.artifact.artifactID,
-		},
-	};
+	return toWails<WailsCapabilityTarget>(target);
 }
 
 export class WailsToolStoreAPI implements IToolStoreAPI {
 	async listToolPlugins(): Promise<PluginListItem[]> {
-		return wailsObjectArrayOrEmpty(await ListToolPlugins(), 'ListToolPlugins').map((value, index) =>
-			pluginListItemFromWails(value, `ListToolPlugins[${index}]`)
-		);
+		const plugins = fromWails<PluginListItem[]>(await ListToolPlugins());
+		plugins.forEach((plugin, index) => pluginListItemFromWails(plugin, `ListToolPlugins[${index}]`));
+		return plugins;
 	}
 
 	async getToolPlugin(plugin: ArtifactRef): Promise<PluginView> {
@@ -126,10 +77,9 @@ export class WailsToolStoreAPI implements IToolStoreAPI {
 	}
 
 	async listPluginTools(plugin: ArtifactRef): Promise<ToolListItem[]> {
-		return wailsObjectArrayOrEmpty(
-			await ListPluginTools(plugin as Parameters<typeof ListPluginTools>[0]),
-			'ListPluginTools'
-		).map((tool, index) => toolListItemFromWails(tool, `ListPluginTools[${index}]`));
+		const tools = fromWails<ToolListItem[]>(await ListPluginTools(plugin as Parameters<typeof ListPluginTools>[0]));
+		tools.forEach((tool, index) => toolListItemFromWails(tool, `ListPluginTools[${index}]`));
+		return tools;
 	}
 
 	async getTool(tool: ArtifactRef): Promise<ToolView> {

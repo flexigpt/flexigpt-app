@@ -69,7 +69,7 @@ export enum WorkflowActivityVisibility {
 	Both = 'both',
 }
 
-export enum WorkflowAttemptState {
+enum WorkflowAttemptState {
 	Intent = 'intent',
 	Dispatched = 'dispatched',
 	Confirmed = 'confirmed',
@@ -78,17 +78,17 @@ export enum WorkflowAttemptState {
 	Cancelled = 'cancelled',
 }
 
-export enum WorkflowChildFrameLifetime {
+enum WorkflowChildFrameLifetime {
 	Attached = 'attached',
 	Independent = 'independent',
 }
 
-export enum WorkflowCompensationErrorPolicy {
+enum WorkflowCompensationErrorPolicy {
 	Continue = 'continue',
 	Stop = 'stop',
 }
 
-export enum WorkflowCompensationState {
+enum WorkflowCompensationState {
 	Pending = 'pending',
 	Dispatching = 'dispatching',
 	Completed = 'completed',
@@ -97,14 +97,14 @@ export enum WorkflowCompensationState {
 	Skipped = 'skipped',
 }
 
-export enum WorkflowEffectKind {
+enum WorkflowEffectKind {
 	Read = 'read',
 	Idempotent = 'idempotent',
 	Keyed = 'keyed',
 	NonIdempotent = 'nonIdempotent',
 }
 
-export enum WorkflowEffectState {
+enum WorkflowEffectState {
 	NotApplicable = 'notApplicable',
 	NotStarted = 'notStarted',
 	Dispatched = 'dispatched',
@@ -116,7 +116,7 @@ export enum WorkflowEffectState {
 	CompensationFailed = 'compensationFailed',
 }
 
-export enum WorkflowErrorCategory {
+enum WorkflowErrorCategory {
 	Validation = 'validation',
 	Routing = 'routing',
 	Execution = 'execution',
@@ -142,7 +142,7 @@ export enum WorkflowExecutionState {
 	Cancelled = 'cancelled',
 }
 
-export enum WorkflowExecutionChildLifetime {
+enum WorkflowExecutionChildLifetime {
 	Root = 'root',
 	Independent = 'independent',
 }
@@ -156,12 +156,12 @@ export enum WorkflowExecutionOutcomeKind {
 	Cancelled = 'cancelled',
 }
 
-export enum WorkflowFramePortDeliveryMode {
+enum WorkflowFramePortDeliveryMode {
 	Deliver = 'deliver',
 	ForwardOnly = 'forwardOnly',
 }
 
-export enum WorkflowProgramFrameState {
+enum WorkflowProgramFrameState {
 	Queued = 'queued',
 	Running = 'running',
 	Waiting = 'waiting',
@@ -170,13 +170,13 @@ export enum WorkflowProgramFrameState {
 	Cancelled = 'cancelled',
 }
 
-export enum WorkflowResourceWaitReason {
+enum WorkflowResourceWaitReason {
 	Concurrency = 'concurrency',
 	Keyed = 'keyed',
 	Rate = 'rate',
 }
 
-export enum WorkflowTriggerOccurrenceState {
+enum WorkflowTriggerOccurrenceState {
 	Accepted = 'accepted',
 	Started = 'started',
 	Signalled = 'signalled',
@@ -262,18 +262,18 @@ export enum WorkflowActivityPhase {
 	TriggerSignal = 'trigger-signal',
 }
 
-export enum WorkflowPortAccess {
+enum WorkflowPortAccess {
 	Read = 'read',
 	Write = 'write',
 	ReadWrite = 'read-write',
 }
 
-export enum WorkflowPortDirection {
+enum WorkflowPortDirection {
 	Input = 'input',
 	Output = 'output',
 }
 
-export enum WorkflowStepOutcomeStatus {
+enum WorkflowStepOutcomeStatus {
 	Succeeded = 'succeeded',
 	Skipped = 'skipped',
 	Cancelled = 'cancelled',
@@ -281,7 +281,7 @@ export enum WorkflowStepOutcomeStatus {
 	Uncertain = 'uncertain',
 }
 
-export enum WorkflowTriggerKind {
+enum WorkflowTriggerKind {
 	Event = 'event',
 	Schedule = 'schedule',
 }
@@ -301,7 +301,7 @@ export enum WorkflowConversationPublicationState {
 	Failed = 'failed',
 }
 
-export enum WorkflowRuntimeEventKind {
+enum WorkflowRuntimeEventKind {
 	SessionCreated = 'sessionCreated',
 	SessionChanged = 'sessionChanged',
 	ExecutionChanged = 'executionChanged',
@@ -315,7 +315,7 @@ export enum WorkflowSessionEventOwner {
 	Workflow = 'workflow',
 }
 
-export interface WorkflowSanitizedError {
+interface WorkflowSanitizedError {
 	code: string;
 	category?: WorkflowErrorCategory;
 	message: string;
@@ -494,7 +494,7 @@ interface WorkflowWaitAssignees {
 	roles?: string[];
 }
 
-export interface WorkflowWaitRequest {
+interface WorkflowWaitRequest {
 	kind: WorkflowWaitKind;
 	summary?: SessionOpaqueJSON;
 	inputSchema?: SessionOpaqueJSON;
@@ -553,7 +553,7 @@ export interface WorkflowWait {
 	resolutionIntent?: WorkflowWaitResolutionIntent;
 }
 
-export interface WorkflowAttempt {
+interface WorkflowAttempt {
 	id: WorkflowAttemptID;
 	workItemID: WorkflowWorkItemID;
 	state: WorkflowAttemptState;
@@ -678,7 +678,7 @@ interface WorkflowForkWork {
 	childFrames: WorkflowProgramFrameID[];
 }
 
-export enum WorkflowJoinWorkPolicy {
+enum WorkflowJoinWorkPolicy {
 	ChildSettled = 'child-settled',
 }
 
@@ -926,7 +926,7 @@ interface WorkflowProgramFrameIntent {
 	evaluation?: WorkflowEvaluationBoundary;
 }
 
-export interface WorkflowProgramFrame {
+interface WorkflowProgramFrame {
 	id: WorkflowProgramFrameID;
 	parentFrameID?: WorkflowProgramFrameID;
 	lifetime?: WorkflowChildFrameLifetime;
@@ -975,7 +975,7 @@ interface WorkflowTriggerExecution {
 	occurredAt: string;
 }
 
-export interface WorkflowExecutionControls {
+interface WorkflowExecutionControls {
 	paused: boolean;
 	cancellationRequested: boolean;
 }
@@ -1182,7 +1182,7 @@ export interface WorkflowExecution {
 	eventSequence: number;
 }
 
-export interface WorkflowTriggerOccurrence {
+interface WorkflowTriggerOccurrence {
 	id: WorkflowTriggerOccurrenceID;
 	source: string;
 	sourceID: string;
@@ -1198,7 +1198,7 @@ export interface WorkflowTriggerOccurrence {
 	error?: WorkflowSanitizedError;
 }
 
-export interface WorkflowTriggerRegistration {
+interface WorkflowTriggerRegistration {
 	id: WorkflowTriggerID;
 	workflow: SessionArtifactPin;
 	program: WorkflowProgramSnapshot;
@@ -1334,6 +1334,14 @@ export interface WorkflowSession {
 	workflowCommands?: WorkflowCommandRecord[];
 }
 
+interface WorkflowRuntimeEvent {
+	sessionID: SessionID;
+	executionID?: WorkflowExecutionID;
+	sequence: number;
+	kind: WorkflowRuntimeEventKind;
+	at: string;
+}
+
 /**
  * Application event emitted by the Wails wrapper.
  *
@@ -1359,7 +1367,7 @@ export interface WorkflowStepOutcome {
 	declarationPath?: string;
 }
 
-export interface WorkflowStepOutcomeProjection {
+interface WorkflowStepOutcomeProjection {
 	executionID: WorkflowExecutionID;
 	frameID: WorkflowProgramFrameID;
 	outcomes: WorkflowStepOutcome[];
@@ -1598,14 +1606,6 @@ export interface WorkflowPublishConversationCommand {
 	boundary: ConversationBoundary;
 	source: MessageProvenance;
 	messages: ConversationMessage[];
-}
-
-export interface WorkflowRuntimeEvent {
-	sessionID: SessionID;
-	executionID?: WorkflowExecutionID;
-	sequence: number;
-	kind: WorkflowRuntimeEventKind;
-	at: string;
 }
 
 export enum UIWorkflowSessionSnapshotObservationKind {

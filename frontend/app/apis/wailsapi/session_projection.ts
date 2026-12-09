@@ -10,161 +10,124 @@ import type {
 } from '@/spec/session_base';
 import type { MCPAppContextContent, MCPAppContextUpdate } from '@/spec/session_base_mcp';
 
-import {
-	assertSessionContinuationEnumContract,
-	assertSessionConversationMessageEnumContract,
-	assertSessionEnumContract,
-	assertSessionModelOperationEnumContract,
-	assertSessionTurnEnumContract,
-} from '@/apis/wailsapi/session_enum_projection';
-import {
-	goBytesFromWails,
-	requiredObject,
-	requireWailsFiniteNumber,
-	requireWailsString,
-	wailsObjectArrayOrEmpty,
-} from '@/apis/wailsapi/transport';
+import { fromWails, goBytesFromWails } from '@/apis/wailsapi/transport';
 
 function appContextUpdateFromWails(value: unknown, operation: string): MCPAppContextUpdate {
-	const rawUpdate = requiredObject<Record<string, unknown>>(value, operation);
-	const update = requiredObject<MCPAppContextUpdate>(value, operation);
+	const update = value as Record<string, unknown>;
 
-	return {
-		...update,
-		content:
-			rawUpdate.content === null || rawUpdate.content === undefined
-				? undefined
-				: wailsObjectArrayOrEmpty(rawUpdate.content, `${operation}.content`).map((v, index) => {
-						const rawContent = requiredObject<Record<string, unknown>>(v, `${operation}.content[${index}]`);
-						const content = requiredObject<MCPAppContextContent>(v, `${operation}.content[${index}]`);
+	if (Array.isArray(update.content)) {
+		update.content.forEach((contentValue, index) => {
+			const content = contentValue as MCPAppContextContent & Record<string, unknown>;
+			content.data = goBytesFromWails(content.data, `${operation}.content[${index}].data`);
+		});
+	}
 
-						return {
-							...content,
-							data: goBytesFromWails(rawContent.data, `${operation}.content[${index}].data`),
-						};
-					}),
-	};
+	return fromWails<MCPAppContextUpdate>(value);
 }
 
 export function sessionConversationMessageFromWails(value: unknown, operation: string): ConversationMessage {
-	const rawMessage = requiredObject<Record<string, unknown>>(value, operation);
-	assertSessionConversationMessageEnumContract(rawMessage, operation);
-	const message = requiredObject<ConversationMessage>(value, operation);
+	const message = value as Record<string, unknown>;
 
-	return {
-		...message,
-		appContext:
-			rawMessage.appContext === null || rawMessage.appContext === undefined
-				? undefined
-				: wailsObjectArrayOrEmpty(rawMessage.appContext, `${operation}.appContext`).map((context, index) =>
-						appContextUpdateFromWails(context, `${operation}.appContext[${index}]`)
-					),
-	};
+	if (Array.isArray(message.appContext)) {
+		message.appContext.forEach((context, index) => {
+			appContextUpdateFromWails(context, `${operation}.appContext[${index}]`);
+		});
+	}
+
+	return fromWails<ConversationMessage>(value);
 }
 
 function continuationFromWails(value: unknown, operation: string): Continuation {
-	const rawContinuation = requiredObject<Record<string, unknown>>(value, operation);
-	assertSessionContinuationEnumContract(rawContinuation, operation);
-	const continuation = requiredObject<Continuation>(value, operation);
+	const continuation = value as Record<string, unknown>;
 
-	return {
-		...continuation,
-		appContext:
-			rawContinuation.appContext === null || rawContinuation.appContext === undefined
-				? undefined
-				: wailsObjectArrayOrEmpty(rawContinuation.appContext, `${operation}.appContext`).map((context, index) =>
-						appContextUpdateFromWails(context, `${operation}.appContext[${index}]`)
-					),
-	};
+	if (Array.isArray(continuation.appContext)) {
+		continuation.appContext.forEach((context, index) => {
+			appContextUpdateFromWails(context, `${operation}.appContext[${index}]`);
+		});
+	}
+
+	return fromWails<Continuation>(value);
 }
 
 function modelOperationFromWails(value: unknown, operation: string): ModelOperation {
-	const rawOperation = requiredObject<Record<string, unknown>>(value, operation);
-	assertSessionModelOperationEnumContract(rawOperation, operation);
-	const modelOperation = requiredObject<ModelOperation>(value, operation);
+	const modelOperation = value as Record<string, unknown>;
+	sessionConversationMessageFromWails(modelOperation.current, `${operation}.current`);
 
-	return {
-		...modelOperation,
-		current: sessionConversationMessageFromWails(rawOperation.current, `${operation}.current`),
-		history:
-			rawOperation.history === null || rawOperation.history === undefined
-				? undefined
-				: wailsObjectArrayOrEmpty(rawOperation.history, `${operation}.history`).map((message, index) =>
-						sessionConversationMessageFromWails(message, `${operation}.history[${index}]`)
-					),
-	};
+	if (Array.isArray(modelOperation.history)) {
+		modelOperation.history.forEach((message, index) => {
+			sessionConversationMessageFromWails(message, `${operation}.history[${index}]`);
+		});
+	}
+
+	return fromWails<ModelOperation>(value);
 }
 
 export function sessionFromWails(value: unknown, operation: string): Session {
-	const rawSession = requiredObject<Record<string, unknown>>(value, operation);
-	assertSessionEnumContract(rawSession, operation);
-	const session = requiredObject<Session>(value, operation);
-	const rawConversation = requiredObject<Record<string, unknown>>(rawSession.conversation, `${operation}.conversation`);
+	const session = value as Record<string, unknown>;
+	const conversation = session.conversation as Record<string, unknown>;
 
-	return {
-		...session,
-		conversation: {
-			...session.conversation,
-			messages: wailsObjectArrayOrEmpty(rawConversation.messages, `${operation}.conversation.messages`).map(
-				(message, index) => sessionConversationMessageFromWails(message, `${operation}.conversation.messages[${index}]`)
-			),
-		},
-		turns: wailsObjectArrayOrEmpty(rawSession.turns, `${operation}.turns`).map((turn, index) =>
-			sessionTurnFromWails(turn, `${operation}.turns[${index}]`)
-		),
-	};
+	if (Array.isArray(conversation.messages)) {
+		conversation.messages.forEach((message, index) => {
+			sessionConversationMessageFromWails(message, `${operation}.conversation.messages[${index}]`);
+		});
+	}
+
+	if (Array.isArray(session.turns)) {
+		session.turns.forEach((turn, index) => {
+			sessionTurnFromWails(turn, `${operation}.turns[${index}]`);
+		});
+	}
+
+	return fromWails<Session>(value);
 }
 
 function sessionTurnFromWails(value: unknown, operation: string): Turn {
-	const rawTurn = requiredObject<Record<string, unknown>>(value, operation);
-	assertSessionTurnEnumContract(rawTurn, operation);
-	const turn = requiredObject<Turn>(value, operation);
+	const turn = value as Record<string, unknown>;
 
-	return {
-		...turn,
-		transcript: wailsObjectArrayOrEmpty(rawTurn.transcript, `${operation}.transcript`).map((message, index) =>
-			sessionConversationMessageFromWails(message, `${operation}.transcript[${index}]`)
-		),
-		continuation: continuationFromWails(rawTurn.continuation, `${operation}.continuation`),
-		modelOperations:
-			rawTurn.modelOperations === null || rawTurn.modelOperations === undefined
-				? undefined
-				: wailsObjectArrayOrEmpty(rawTurn.modelOperations, `${operation}.modelOperations`).map(
-						(modelOperation, index) => modelOperationFromWails(modelOperation, `${operation}.modelOperations[${index}]`)
-					),
-	};
+	if (Array.isArray(turn.transcript)) {
+		turn.transcript.forEach((message, index) => {
+			sessionConversationMessageFromWails(message, `${operation}.transcript[${index}]`);
+		});
+	}
+
+	continuationFromWails(turn.continuation, `${operation}.continuation`);
+
+	if (Array.isArray(turn.modelOperations)) {
+		turn.modelOperations.forEach((modelOperation, index) => {
+			modelOperationFromWails(modelOperation, `${operation}.modelOperations[${index}]`);
+		});
+	}
+
+	return fromWails<Turn>(value);
 }
 
 export function sessionSnapshotFromWails(value: unknown, operation: string): SessionSnapshot {
-	const snapshot = requiredObject<Record<string, unknown>>(value, operation);
+	const snapshot = value as Record<string, unknown>;
+	sessionFromWails(snapshot.session, `${operation}.session`);
 
-	return {
-		session: sessionFromWails(snapshot.session, `${operation}.session`),
-		turns: wailsObjectArrayOrEmpty(snapshot.turns, `${operation}.turns`).map((turn, index) =>
-			sessionTurnFromWails(turn, `${operation}.turns[${index}]`)
-		),
-		sequence: requireWailsFiniteNumber(snapshot.sequence, `${operation}.sequence`),
-	};
+	if (Array.isArray(snapshot.turns)) {
+		snapshot.turns.forEach((turn, index) => {
+			sessionTurnFromWails(turn, `${operation}.turns[${index}]`);
+		});
+	}
+
+	return fromWails<SessionSnapshot>(value);
 }
 
 export function sessionTurnSnapshotFromWails(value: unknown, operation: string): TurnSnapshot {
-	const snapshot = requiredObject<Record<string, unknown>>(value, operation);
-
-	return {
-		sessionID: requireWailsString(snapshot.sessionID, `${operation}.sessionID`),
-		sessionRevision: requireWailsFiniteNumber(snapshot.sessionRevision, `${operation}.sessionRevision`),
-		turn: sessionTurnFromWails(snapshot.turn, `${operation}.turn`),
-	};
+	const snapshot = value as Record<string, unknown>;
+	sessionTurnFromWails(snapshot.turn, `${operation}.turn`);
+	return fromWails<TurnSnapshot>(value);
 }
 
 export function sessionConversationProjectionFromWails(value: unknown, operation: string): ConversationProjection {
-	const rawProjection = requiredObject<Record<string, unknown>>(value, operation);
-	const projection = requiredObject<ConversationProjection>(value, operation);
+	const projection = value as Record<string, unknown>;
 
-	return {
-		...projection,
-		messages: wailsObjectArrayOrEmpty(rawProjection.messages, `${operation}.messages`).map((message, index) =>
-			sessionConversationMessageFromWails(message, `${operation}.messages[${index}]`)
-		),
-	};
+	if (Array.isArray(projection.messages)) {
+		projection.messages.forEach((message, index) => {
+			sessionConversationMessageFromWails(message, `${operation}.messages[${index}]`);
+		});
+	}
+
+	return fromWails<ConversationProjection>(value);
 }

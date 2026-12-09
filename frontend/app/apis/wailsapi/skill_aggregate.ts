@@ -2,7 +2,7 @@ import type { ArtifactRef } from '@/spec/artifact';
 import type { ArtifactSkillFilter, ArtifactSkillSummary, ResolvedArtifactSkill } from '@/spec/skill';
 
 import type { ISkillAggregateAPI } from '@/apis/interface';
-import { requiredObject, requireWailsString, wailsObjectArrayOrEmpty } from '@/apis/wailsapi/transport';
+import { fromWails } from '@/apis/wailsapi/transport';
 import {
 	DescribeArtifactSkill,
 	GetArtifactSkillsPrompt,
@@ -13,37 +13,28 @@ import {
 
 export class WailsSkillAggregateAPI implements ISkillAggregateAPI {
 	async getArtifactSkillsPrompt(filter: ArtifactSkillFilter): Promise<string> {
-		return requireWailsString(
-			await GetArtifactSkillsPrompt(filter as Parameters<typeof GetArtifactSkillsPrompt>[0]),
-			'GetArtifactSkillsPrompt'
-		);
+		return await GetArtifactSkillsPrompt(filter as Parameters<typeof GetArtifactSkillsPrompt>[0]);
 	}
 
 	async resolveArtifactSkill(skill: ArtifactRef): Promise<ResolvedArtifactSkill> {
-		return requiredObject<ResolvedArtifactSkill>(
-			await ResolveArtifactSkill(skill as Parameters<typeof ResolveArtifactSkill>[0]),
-			'ResolveArtifactSkill'
+		return fromWails<ResolvedArtifactSkill>(
+			await ResolveArtifactSkill(skill as Parameters<typeof ResolveArtifactSkill>[0])
 		);
 	}
 
 	async resolveArtifactSkills(skills: ArtifactRef[]): Promise<ResolvedArtifactSkill[]> {
-		return wailsObjectArrayOrEmpty<ResolvedArtifactSkill>(
-			await ResolveArtifactSkills(skills as Parameters<typeof ResolveArtifactSkills>[0]),
-			'ResolveArtifactSkills'
+		return fromWails<ResolvedArtifactSkill[]>(
+			await ResolveArtifactSkills(skills as Parameters<typeof ResolveArtifactSkills>[0])
 		);
 	}
 
 	async listArtifactSkillRefs(filter: ArtifactSkillFilter): Promise<ArtifactRef[]> {
-		return wailsObjectArrayOrEmpty<ArtifactRef>(
-			await ListArtifactSkillRefs(filter as Parameters<typeof ListArtifactSkillRefs>[0]),
-			'ListArtifactSkillRefs'
-		);
+		return fromWails<ArtifactRef[]>(await ListArtifactSkillRefs(filter as Parameters<typeof ListArtifactSkillRefs>[0]));
 	}
 
 	async describeArtifactSkill(skill: ArtifactRef): Promise<ArtifactSkillSummary> {
-		return requiredObject<ArtifactSkillSummary>(
-			await DescribeArtifactSkill(skill as Parameters<typeof DescribeArtifactSkill>[0]),
-			'DescribeArtifactSkill'
+		return fromWails<ArtifactSkillSummary>(
+			await DescribeArtifactSkill(skill as Parameters<typeof DescribeArtifactSkill>[0])
 		);
 	}
 }

@@ -29,7 +29,7 @@ import {
 	pluginViewFromWails,
 } from '@/apis/wailsapi/list_item_projection';
 import { mcpPolicyViewFromWails, mcpServerSecretsViewFromWails } from '@/apis/wailsapi/mcp_projection';
-import { optionalWailsString, requiredObject, wailsObjectArrayOrEmpty } from '@/apis/wailsapi/transport';
+import { fromWails } from '@/apis/wailsapi/transport';
 import {
 	AddMCPPluginMember,
 	AddMCPServerToPlugin,
@@ -93,67 +93,54 @@ export class WailsMCPStoreAPI implements IMCPStoreAPI {
 	}
 
 	async getMCPSettings(): Promise<MCPSettings> {
-		const value = requiredObject<{ settings: { oauthLoopbackListenAddr?: string }; revision: number }>(
-			await GetMCPSettings(),
-			'GetMCPSettings'
+		const value = fromWails<{ revision: number; settings: { oauthLoopbackListenAddr?: string } }>(
+			await GetMCPSettings()
 		);
 		return { revision: value.revision, oauthLoopbackListenAddr: value.settings.oauthLoopbackListenAddr };
 	}
 
 	async listMCPPluginMemberships(artifact: ArtifactRef): Promise<ArtifactPluginMembershipView[]> {
-		return wailsObjectArrayOrEmpty(
-			await ListMCPPluginMemberships(artifact as Parameters<typeof ListMCPPluginMemberships>[0]),
-			'ListMCPPluginMemberships'
-		).map((value, index) => artifactPluginMembershipFromWails(value, `ListMCPPluginMemberships[${index}]`));
+		const memberships = fromWails<ArtifactPluginMembershipView[]>(
+			await ListMCPPluginMemberships(artifact as Parameters<typeof ListMCPPluginMemberships>[0])
+		);
+		memberships.forEach((membership, index) =>
+			artifactPluginMembershipFromWails(membership, `ListMCPPluginMemberships[${index}]`)
+		);
+		return memberships;
 	}
 
 	async listMCPPlugins(rootID: ArtifactRootID): Promise<PluginListItem[]> {
-		return wailsObjectArrayOrEmpty(
-			await ListMCPPlugins(rootID as Parameters<typeof ListMCPPlugins>[0]),
-			'ListMCPPlugins'
-		).map((value, index) => pluginListItemFromWails(value, `ListMCPPlugins[${index}]`));
+		const plugins = fromWails<PluginListItem[]>(await ListMCPPlugins(rootID as Parameters<typeof ListMCPPlugins>[0]));
+		plugins.forEach((plugin, index) => pluginListItemFromWails(plugin, `ListMCPPlugins[${index}]`));
+		return plugins;
 	}
 
 	async listMCPPluginsPage(pageSize: number, pageToken = ''): Promise<MCPPluginPage> {
-		const page = requiredObject<Record<string, unknown>>(
-			await ListMCPPluginsPage(pageSize, pageToken),
-			'ListMCPPluginsPage'
-		);
-
-		return {
-			items: wailsObjectArrayOrEmpty(page.items, 'ListMCPPluginsPage.items').map((value, index) =>
-				pluginListItemFromWails(value, `ListMCPPluginsPage.items[${index}]`)
-			),
-			nextPageToken: optionalWailsString(page.nextPageToken, 'ListMCPPluginsPage.nextPageToken') || undefined,
-		};
+		const page = fromWails<MCPPluginPage>(await ListMCPPluginsPage(pageSize, pageToken));
+		page.items.forEach((plugin, index) => pluginListItemFromWails(plugin, `ListMCPPluginsPage.items[${index}]`));
+		return page;
 	}
 
 	async listMCPPolicies(rootID: ArtifactRootID): Promise<MCPPolicyListItem[]> {
-		return wailsObjectArrayOrEmpty(
-			await ListMCPPolicies(rootID as Parameters<typeof ListMCPPolicies>[0]),
-			'ListMCPPolicies'
-		).map((value, index) => mcpPolicyListItemFromWails(value, `ListMCPPolicies[${index}]`));
+		const policies = fromWails<MCPPolicyListItem[]>(
+			await ListMCPPolicies(rootID as Parameters<typeof ListMCPPolicies>[0])
+		);
+		policies.forEach((policy, index) => mcpPolicyListItemFromWails(policy, `ListMCPPolicies[${index}]`));
+		return policies;
 	}
 
 	async listMCPServers(rootID: ArtifactRootID): Promise<MCPServerListItem[]> {
-		return wailsObjectArrayOrEmpty(
-			await ListMCPServers(rootID as Parameters<typeof ListMCPServers>[0]),
-			'ListMCPServers'
-		).map((value, index) => mcpServerListItemFromWails(value, `ListMCPServers[${index}]`));
+		const servers = fromWails<MCPServerListItem[]>(
+			await ListMCPServers(rootID as Parameters<typeof ListMCPServers>[0])
+		);
+		servers.forEach((server, index) => mcpServerListItemFromWails(server, `ListMCPServers[${index}]`));
+		return servers;
 	}
 
 	async listMCPServersPage(pageSize: number, pageToken = ''): Promise<MCPServerPage> {
-		const page = requiredObject<Record<string, unknown>>(
-			await ListMCPServersPage(pageSize, pageToken),
-			'ListMCPServersPage'
-		);
-
-		return {
-			items: wailsObjectArrayOrEmpty(page.items, 'ListMCPServersPage.items').map((value, index) =>
-				mcpServerListItemFromWails(value, `ListMCPServersPage.items[${index}]`)
-			),
-			nextPageToken: optionalWailsString(page.nextPageToken, 'ListMCPServersPage.nextPageToken') || undefined,
-		};
+		const page = fromWails<MCPServerPage>(await ListMCPServersPage(pageSize, pageToken));
+		page.items.forEach((server, index) => mcpServerListItemFromWails(server, `ListMCPServersPage.items[${index}]`));
+		return page;
 	}
 
 	async removeMCPPluginMember(request: RemovePluginMemberRequest): Promise<PluginView> {
@@ -174,9 +161,8 @@ export class WailsMCPStoreAPI implements IMCPStoreAPI {
 		expectedRevision: number,
 		settings: { oauthLoopbackListenAddr?: string }
 	): Promise<MCPSettings> {
-		const value = requiredObject<{ settings: { oauthLoopbackListenAddr?: string }; revision: number }>(
-			await SaveMCPSettings(expectedRevision, settings as Parameters<typeof SaveMCPSettings>[1]),
-			'SaveMCPSettings'
+		const value = fromWails<{ revision: number; settings: { oauthLoopbackListenAddr?: string } }>(
+			await SaveMCPSettings(expectedRevision, settings as Parameters<typeof SaveMCPSettings>[1])
 		);
 		return { revision: value.revision, oauthLoopbackListenAddr: value.settings.oauthLoopbackListenAddr };
 	}

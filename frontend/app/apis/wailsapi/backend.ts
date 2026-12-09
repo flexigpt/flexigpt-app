@@ -4,7 +4,7 @@ import { sprintf } from 'sprintf-js';
 
 import type { Attachment, DirectoryAttachmentsResult, FileFilter, PathAttachmentsResult } from '@/spec/attachment';
 import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/spec/unified_diff';
-import { FileExt } from '@/spec/attachment';
+import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/spec/unified_diff';
 
 import type { IBackendAPI, ILogger } from '@/apis/interface';
 import {
@@ -12,15 +12,7 @@ import {
 	directoryAttachmentsResultFromWails,
 	pathAttachmentsResultFromWails,
 } from '@/apis/wailsapi/attachment_projection';
-import {
-	enumToWails,
-	requireNonBlankString,
-	requireWailsBody,
-	requireWailsBoolean,
-	requireWailsString,
-	wailsArrayOrEmpty,
-	wailsObjectArrayOrEmpty,
-} from '@/apis/wailsapi/transport';
+import { enumFromWails, fromWails, toWails } from '@/apis/wailsapi/transport';
 import {
 	ApplyUnifiedDiff,
 	GetAppVersion,
@@ -76,13 +68,22 @@ function formatMessage(args: unknown[]): string {
 	return args.map(a => stringifyLogArg(a)).join(' ');
 }
 
-function toWailsFileFilters(filters?: readonly FileFilter[]): Array<{ DisplayName: string; Extensions: FileExt[] }> {
-	return (filters ?? []).map((filter, filterIndex) => ({
-		DisplayName: filter.DisplayName,
-		Extensions: filter.Extensions.map((extension, extensionIndex) =>
-			enumToWails(extension, FileExt, `FileFilter[${filterIndex}].Extensions[${extensionIndex}]`)
-		),
-	}));
+function applyUnifiedDiffFromWails(value: unknown, operation: string): ApplyUnifiedDiffOut {
+	const output = value as Record<string, unknown>;
+
+	enumFromWails(output.status, ApplyUnifiedDiffStatus, `${operation}.status`);
+
+	if (Array.isArray(output.diagnostics)) {
+		output.diagnostics.forEach((diagnostic, index) => {
+			enumFromWails(
+				(diagnostic as Record<string, unknown>).level,
+				ApplyUnifiedDiffDiagnosticLevel,
+				`${operation}.diagnostics[${index}].level`
+			);
+		});
+	}
+
+	return value as ApplyUnifiedDiffOut;
 }
 
 function submitFrontendLog(operation: string, request: PromiseLike<void>): void {
@@ -150,33 +151,23 @@ export class WailsBackendAPI implements IBackendAPI {
 	}
 
 	async isAppWindowMaximised(): Promise<boolean> {
-		return requireWailsBoolean(await Window.IsMaximised(), 'Window.IsMaximised');
+		return await Window.IsMaximised();
 	}
 
 	async getAppVersion(): Promise<string> {
-		return requireWailsString(await GetAppVersion(), 'GetAppVersion');
+		return await GetAppVersion();
 	}
 
 	async ping(): Promise<string> {
-		return requireWailsString(await Ping(), 'Ping');
+		return await Ping();
 	}
 
 	async pickDirectoryPath(): Promise<string | undefined> {
-		const result = await PickDirectory();
-		if (result === null || result === undefined) {
-			return undefined;
-		}
-
-		const path = requireWailsString(result, 'PickDirectory').trim();
-		return path || undefined;
+		return (await PickDirectory()) || undefined;
 	}
 
 	async pickFilePaths(allowMultiple: boolean): Promise<string[]> {
-		const paths = await PickFiles(allowMultiple);
-
-		return wailsArrayOrEmpty(paths, 'PickFiles')
-			.map((path, index) => requireWailsString(path, `PickFiles[${index}]`).trim())
-			.filter(Boolean);
+		return (await PickFiles(allowMultiple)) ?? [];
 	}
 
 	// Implement the log method
@@ -198,7 +189,7 @@ export class WailsBackendAPI implements IBackendAPI {
 	}
 
 	openURL(url: string): void {
-		void Browser.OpenURL(requireNonBlankString(url, 'url'));
+		void Browser.OpenURL(url);
 	}
 
 	async openURLAsAttachment(rawURL: string): Promise<Attachment | undefined> {
@@ -211,11 +202,7 @@ export class WailsBackendAPI implements IBackendAPI {
 	}
 
 	async saveFile(defaultFilename: string, contentBase64: string, additionalFilters?: Array<FileFilter>): Promise<void> {
-		await SaveFile(
-			defaultFilename,
-			contentBase64,
-			toWailsFileFilters(additionalFilters) as unknown as Parameters<typeof SaveFile>[2]
-		);
+		await SaveFile(defaultFilename, contentBase64, toWails<Parameters<typeof SaveFile>[2]>(additionalFilters ?? null));
 	}
 
 	async openMultipleFilesAsAttachments(
@@ -224,11 +211,11 @@ export class WailsBackendAPI implements IBackendAPI {
 	): Promise<Attachment[]> {
 		const attachments = await OpenMultipleFilesAsAttachments(
 			allowMultiple,
-			toWailsFileFilters(additionalFilters) as unknown as Parameters<typeof OpenMultipleFilesAsAttachments>[1]
+			toWails<Parameters<typeof OpenMultipleFilesAsAttachments>[1]>(additionalFilters ?? null)
 		);
-		return wailsObjectArrayOrEmpty(attachments, 'OpenMultipleFilesAsAttachments').map((attachment, index) =>
-			attachmentFromWails(attachment, `OpenMultipleFilesAsAttachments[${index}]`)
-		);
+		const result = fromWails<Attachment[]>(attachments ?? []);
+		result.forEach((attachment, index) => attachmentFromWails(attachment, `OpenMultipleFilesAsAttachments[${index}]`));
+		return result;
 	}
 
 	async openDirectoryAsAttachments(maxFiles: number): Promise<DirectoryAttachmentsResult> {
@@ -244,6 +231,6 @@ export class WailsBackendAPI implements IBackendAPI {
 
 	async applyUnifiedDiff(args: ApplyUnifiedDiffArgs): Promise<ApplyUnifiedDiffOut> {
 		const resp = await ApplyUnifiedDiff(args as Parameters<typeof ApplyUnifiedDiff>[0]);
-		return requireWailsBody(resp as ApplyUnifiedDiffOut | null | undefined, 'ApplyUnifiedDiff');
+		return applyUnifiedDiffFromWails(resp, 'ApplyUnifiedDiff');
 	}
 }

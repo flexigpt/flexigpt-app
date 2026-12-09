@@ -97,7 +97,7 @@ type ModelJSONSchema = Record<string, unknown> | boolean;
 
 type ModelAdapterParameters = Record<string, unknown>;
 
-export interface ModelArtifactNameReference {
+interface ModelArtifactNameReference {
 	name: string;
 	scope?: ModelLookupScope;
 }

@@ -12,7 +12,6 @@ import type {
 	MCPRuntimeServerID,
 	MCPServerData,
 	MCPServerDetails,
-	MCPServerInstallationDataView,
 	MCPServerInstallationView,
 	MCPServerRuntimeDetails,
 	MCPServerRuntimeSnapshot,
@@ -28,15 +27,7 @@ import {
 	mcpPolicyFromWails,
 	mcpServerDocumentFromWails,
 } from '@/apis/wailsapi/mcp_projection';
-import {
-	enumFromWails,
-	optionalWailsString,
-	requiredObject,
-	requireWailsBoolean,
-	wailsArrayOrEmpty,
-	wailsObjectArrayOrEmpty,
-	wailsRecordOrEmpty,
-} from '@/apis/wailsapi/transport';
+import { enumFromWails, fromWails } from '@/apis/wailsapi/transport';
 import {
 	ClearMCPServerSecret,
 	CreateMCPServer,
@@ -57,30 +48,32 @@ export class WailsMCPAggregateAPI implements IMCPAggregateAPI {
 	}
 
 	async listMCPPluginServers(plugin: ArtifactRef): Promise<MCPServerDetails[]> {
-		return wailsObjectArrayOrEmpty(
-			await ListMCPPluginServers(plugin as Parameters<typeof ListMCPPluginServers>[0]),
-			'ListMCPPluginServers'
-		).map((value, index) => serverDetailsFromWails(value, `ListMCPPluginServers[${index}]`));
+		const servers = fromWails<MCPServerDetails[]>(
+			await ListMCPPluginServers(plugin as Parameters<typeof ListMCPPluginServers>[0])
+		);
+		servers.forEach((server, index) => serverDetailsFromWails(server, `ListMCPPluginServers[${index}]`));
+		return servers;
 	}
 
 	async getMCPServersForRuntimeServers(servers: MCPRuntimeServerID[]): Promise<MCPServerRuntimeDetails[]> {
-		return wailsObjectArrayOrEmpty(
-			await GetMCPServersForRuntimeServers(servers as Parameters<typeof GetMCPServersForRuntimeServers>[0]),
-			'GetMCPServersForRuntimeServers'
-		).map((value, index) => mcpServerRuntimeDetailsFromWails(value, `GetMCPServersForRuntimeServers[${index}]`));
+		const details = fromWails<MCPServerRuntimeDetails[]>(
+			await GetMCPServersForRuntimeServers(servers as Parameters<typeof GetMCPServersForRuntimeServers>[0])
+		);
+		details.forEach((detail, index) =>
+			mcpServerRuntimeDetailsFromWails(detail, `GetMCPServersForRuntimeServers[${index}]`)
+		);
+		return details;
 	}
 
 	async createMCPServer(request: ManagedMCPCreateRequest): Promise<ManagedMCPCreateResult> {
-		return pluginResultFromWails<ManagedMCPCreateResult>(
-			await CreateMCPServer(managedMCPCreateRequestToWails(request)),
-			'CreateMCPServer'
+		return fromWails<ManagedMCPCreateResult>(
+			pluginResultFromWails(await CreateMCPServer(managedMCPCreateRequestToWails(request)), 'CreateMCPServer')
 		);
 	}
 
 	async updateMCPServer(request: ManagedMCPReplaceRequest): Promise<ManagedMCPReplaceResult> {
-		return pluginResultFromWails<ManagedMCPReplaceResult>(
-			await UpdateMCPServer(managedMCPReplaceRequestToWails(request)),
-			'UpdateMCPServer'
+		return fromWails<ManagedMCPReplaceResult>(
+			pluginResultFromWails(await UpdateMCPServer(managedMCPReplaceRequestToWails(request)), 'UpdateMCPServer')
 		);
 	}
 
@@ -89,9 +82,8 @@ export class WailsMCPAggregateAPI implements IMCPAggregateAPI {
 	}
 
 	async saveMCPPolicy(request: ManagedMCPPolicyUpsertRequest): Promise<ManagedMCPPolicyUpsertResult> {
-		return pluginResultFromWails<ManagedMCPPolicyUpsertResult>(
-			await SaveMCPPolicy(managedMCPPolicyUpsertRequestToWails(request)),
-			'SaveMCPPolicy'
+		return fromWails<ManagedMCPPolicyUpsertResult>(
+			pluginResultFromWails(await SaveMCPPolicy(managedMCPPolicyUpsertRequestToWails(request)), 'SaveMCPPolicy')
 		);
 	}
 
@@ -130,105 +122,55 @@ export class WailsMCPAggregateAPI implements IMCPAggregateAPI {
 }
 
 function mcpServerRuntimeSnapshotFromWails(value: unknown, operation: string): MCPServerRuntimeSnapshot {
-	const snapshot = requiredObject<MCPServerRuntimeSnapshot>(value, operation);
-
-	return {
-		...snapshot,
-		status: enumFromWails(snapshot.status, MCPServerStatus, `${operation}.status`),
-	};
+	const snapshot = value as MCPServerRuntimeSnapshot;
+	enumFromWails(snapshot.status, MCPServerStatus, `${operation}.status`);
+	return snapshot;
 }
 
 function mcpAuthStatusFromWails(value: unknown, operation: string): MCPAuthStatus {
-	const status = requiredObject<MCPAuthStatus>(value, operation);
-
-	return {
-		...status,
-		authMode: enumFromWails(status.authMode, MCPHTTPAuthMode, `${operation}.authMode`),
-		state: enumFromWails(status.state, MCPAuthState, `${operation}.state`),
-		scopes: wailsArrayOrEmpty<string>(status.scopes, `${operation}.scopes`),
-	};
+	const status = value as MCPAuthStatus;
+	enumFromWails(status.authMode, MCPHTTPAuthMode, `${operation}.authMode`);
+	enumFromWails(status.state, MCPAuthState, `${operation}.state`);
+	return status;
 }
 
-function mcpOAuthAuthorizationFromWails(value: unknown, operation: string): MCPOAuthAuthorization {
-	return requiredObject<MCPOAuthAuthorization>(value, operation);
+function mcpOAuthAuthorizationFromWails(value: unknown, _operation: string): MCPOAuthAuthorization {
+	return value as MCPOAuthAuthorization;
 }
 
 function mcpAuthHealthFromWails(value: unknown, operation: string): MCPAuthHealth {
-	const health = requiredObject<MCPAuthHealth>(value, operation);
-
-	return {
-		...health,
-		authMode: enumFromWails(health.authMode, MCPHTTPAuthMode, `${operation}.authMode`),
-		state: enumFromWails(health.state, MCPAuthHealthState, `${operation}.state`),
-		scopes: wailsArrayOrEmpty<string>(health.scopes, `${operation}.scopes`),
-	};
+	const health = value as MCPAuthHealth;
+	enumFromWails(health.authMode, MCPHTTPAuthMode, `${operation}.authMode`);
+	enumFromWails(health.state, MCPAuthHealthState, `${operation}.state`);
+	return health;
 }
 
 function mcpServerRuntimeDetailsFromWails(value: unknown, operation: string): MCPServerRuntimeDetails {
-	const details = requiredObject<MCPServerRuntimeDetails>(value, operation);
+	const details = value as MCPServerRuntimeDetails;
+	mcpServerRuntimeSnapshotFromWails(details.connection, `${operation}.connection`);
 
-	return {
-		...details,
-		connection: mcpServerRuntimeSnapshotFromWails(details.connection, `${operation}.connection`),
-		authorization:
-			details.authorization === null || details.authorization === undefined
-				? undefined
-				: mcpAuthStatusFromWails(details.authorization, `${operation}.authorization`),
-		pendingAuthorization:
-			details.pendingAuthorization === null || details.pendingAuthorization === undefined
-				? undefined
-				: mcpOAuthAuthorizationFromWails(details.pendingAuthorization, `${operation}.pendingAuthorization`),
-	};
+	if (details.authorization !== null && details.authorization !== undefined) {
+		mcpAuthStatusFromWails(details.authorization, `${operation}.authorization`);
+	}
+
+	if (details.pendingAuthorization !== null && details.pendingAuthorization !== undefined) {
+		mcpOAuthAuthorizationFromWails(details.pendingAuthorization, `${operation}.pendingAuthorization`);
+	}
+
+	return details;
 }
 
 function serverDetailsFromWails(value: unknown, operation: string): MCPServerDetails {
-	const details = requiredObject<MCPServerDetails>(value, operation);
-
-	return {
-		...details,
-		settings: installationViewFromWails(details.settings, `${operation}.settings`),
-		policy: {
-			...details.policy,
-			body: mcpPolicyFromWails(details.policy.body, `${operation}.policy.body`),
-		},
-		authorization: mcpAuthHealthFromWails(details.authorization, `${operation}.authorization`),
-		connection: mcpServerRuntimeSnapshotFromWails(details.connection, `${operation}.connection`),
-	};
+	const details = value as MCPServerDetails;
+	installationViewFromWails(details.settings, `${operation}.settings`);
+	mcpPolicyFromWails(details.policy.body, `${operation}.policy.body`);
+	mcpAuthHealthFromWails(details.authorization, `${operation}.authorization`);
+	mcpServerRuntimeSnapshotFromWails(details.connection, `${operation}.connection`);
+	return details;
 }
 
 function installationViewFromWails(value: unknown, operation: string): MCPServerInstallationView {
-	const view = requiredObject<MCPServerInstallationView>(value, operation);
-	const rawInstallation = requiredObject<Record<string, unknown>>(view.installation, `${operation}.installation`);
-	const rawInputs = wailsRecordOrEmpty(rawInstallation.inputs, `${operation}.installation.inputs`);
-	const inputs = Object.fromEntries(
-		Object.entries(rawInputs).map(([name, rawInput]) => {
-			const input = requiredObject<Record<string, unknown>>(rawInput, `${operation}.installation.inputs.${name}`);
-			return [
-				name,
-				{
-					value: optionalWailsString(input.value, `${operation}.installation.inputs.${name}.value`),
-					secretConfigured: requireWailsBoolean(
-						input.secretConfigured,
-						`${operation}.installation.inputs.${name}.secretConfigured`
-					),
-				},
-			] as const;
-		})
-	);
-
-	return {
-		...view,
-		document: mcpServerDocumentFromWails(view.document, `${operation}.document`),
-		installation: {
-			selectedConnectionProfile: optionalWailsString(
-				rawInstallation.selectedConnectionProfile,
-				`${operation}.installation.selectedConnectionProfile`
-			),
-			inputs,
-			additionalPolicies: wailsObjectArrayOrEmpty(
-				rawInstallation.additionalPolicies,
-				`${operation}.installation.additionalPolicies`
-			),
-		} satisfies MCPServerInstallationDataView,
-	};
+	const view = value as MCPServerInstallationView;
+	mcpServerDocumentFromWails(view.document, `${operation}.document`);
+	return view;
 }

@@ -15,7 +15,7 @@ import {
 	managedProviderCreateRequestToWails,
 	managedProviderReplaceRequestToWails,
 } from '@/apis/wailsapi/model_request_projection';
-import { optionalWailsBody, requiredObject } from '@/apis/wailsapi/transport';
+import { fromWails } from '@/apis/wailsapi/transport';
 import {
 	ClearDefaultProvider,
 	ClearProviderAPIKey,
@@ -33,11 +33,11 @@ import {
 
 export class WailsModelAggregateAPI implements IModelAggregateAPI {
 	async getDefaultProvider(): Promise<ArtifactRef | undefined> {
-		return optionalWailsBody<ArtifactRef>(await GetDefaultProvider(), 'GetDefaultProvider');
+		return fromWails<ArtifactRef | null>(await GetDefaultProvider()) ?? undefined;
 	}
 
 	async getDefaultModel(): Promise<DefaultModelSelection> {
-		return requiredObject<DefaultModelSelection>(await GetDefaultModel(), 'GetDefaultModel');
+		return fromWails<DefaultModelSelection>(await GetDefaultModel());
 	}
 
 	async setDefaultProvider(provider: ArtifactRef): Promise<void> {
@@ -49,9 +49,8 @@ export class WailsModelAggregateAPI implements IModelAggregateAPI {
 	}
 
 	async saveProviderSettings(request: SaveProviderSettingsRequest): Promise<ModelProviderView> {
-		return requiredObject<ModelProviderView>(
-			await SaveProviderSettings(request as Parameters<typeof SaveProviderSettings>[0]),
-			'SaveProviderSettings'
+		return fromWails<ModelProviderView>(
+			await SaveProviderSettings(request as Parameters<typeof SaveProviderSettings>[0])
 		);
 	}
 
@@ -60,21 +59,17 @@ export class WailsModelAggregateAPI implements IModelAggregateAPI {
 		expectedProviderRevision: number,
 		expectedSettingsRevision: number
 	): Promise<ModelProviderView> {
-		return requiredObject<ModelProviderView>(
+		return fromWails<ModelProviderView>(
 			await ResetProviderSettings(
 				ref as Parameters<typeof ResetProviderSettings>[0],
 				expectedProviderRevision,
 				expectedSettingsRevision
-			),
-			'ResetProviderSettings'
+			)
 		);
 	}
 
 	async setProviderAPIKey(request: SetProviderAPIKeyRequest): Promise<ProviderAPIKeyStatus> {
-		return requiredObject<ProviderAPIKeyStatus>(
-			await SetProviderAPIKey(request as Parameters<typeof SetProviderAPIKey>[0]),
-			'SetProviderAPIKey'
-		);
+		return fromWails<ProviderAPIKeyStatus>(await SetProviderAPIKey(request as Parameters<typeof SetProviderAPIKey>[0]));
 	}
 
 	async clearProviderAPIKey(
@@ -82,28 +77,21 @@ export class WailsModelAggregateAPI implements IModelAggregateAPI {
 		expectedProviderRevision: number,
 		expectedAPIKeyRevision: number
 	): Promise<ProviderAPIKeyStatus> {
-		return requiredObject<ProviderAPIKeyStatus>(
+		return fromWails<ProviderAPIKeyStatus>(
 			await ClearProviderAPIKey(
 				ref as Parameters<typeof ClearProviderAPIKey>[0],
 				expectedProviderRevision,
 				expectedAPIKeyRevision
-			),
-			'ClearProviderAPIKey'
+			)
 		);
 	}
 
 	async createProvider(request: ManagedProviderCreateRequest): Promise<ManagedProviderResult> {
-		return requiredObject<ManagedProviderResult>(
-			await CreateProvider(managedProviderCreateRequestToWails(request)),
-			'CreateProvider'
-		);
+		return fromWails<ManagedProviderResult>(await CreateProvider(managedProviderCreateRequestToWails(request)));
 	}
 
 	async updateProvider(request: ManagedProviderReplaceRequest): Promise<ManagedProviderResult> {
-		return requiredObject<ManagedProviderResult>(
-			await UpdateProvider(managedProviderReplaceRequestToWails(request)),
-			'UpdateProvider'
-		);
+		return fromWails<ManagedProviderResult>(await UpdateProvider(managedProviderReplaceRequestToWails(request)));
 	}
 
 	async deleteProvider(ref: ArtifactRef, expectedProviderRevision: number): Promise<void> {
@@ -115,9 +103,8 @@ export class WailsModelAggregateAPI implements IModelAggregateAPI {
 		expectedProviderRevision: number,
 		enabled: boolean
 	): Promise<StoreArtifact> {
-		return requiredObject<StoreArtifact>(
-			await SetProviderEnabled(ref as Parameters<typeof SetProviderEnabled>[0], expectedProviderRevision, enabled),
-			'SetProviderEnabled'
+		return fromWails<StoreArtifact>(
+			await SetProviderEnabled(ref as Parameters<typeof SetProviderEnabled>[0], expectedProviderRevision, enabled)
 		);
 	}
 }

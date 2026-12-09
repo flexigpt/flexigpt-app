@@ -67,12 +67,12 @@ export enum SessionMessageRole {
  * Generated counterpart: `basesession.TurnOwnerCategory`.
  * This is exported because transport projection validates it.
  */
-export enum SessionTurnOwnerCategory {
+enum SessionTurnOwnerCategory {
 	Normal = 'normal',
 	External = 'external',
 }
 
-export enum SessionTurnExecutionMode {
+enum SessionTurnExecutionMode {
 	Agent = 'agent',
 	SingleModel = 'singleModel',
 }
@@ -103,7 +103,7 @@ export enum SessionAutomationHoldScope {
 	Indefinite = 'indefinite',
 }
 
-export enum SessionTurnOutcomeKind {
+enum SessionTurnOutcomeKind {
 	Completed = 'completed',
 	Failed = 'failed',
 	Cancelled = 'cancelled',
@@ -129,13 +129,13 @@ export enum SessionResolutionState {
 	Stale = 'stale',
 }
 
-export enum SessionDiagnosticSeverity {
+enum SessionDiagnosticSeverity {
 	Info = 'info',
 	Warning = 'warning',
 	Error = 'error',
 }
 
-export enum SessionPreparationState {
+enum SessionPreparationState {
 	Pending = 'pending',
 	Prepared = 'prepared',
 	Failed = 'failed',
@@ -149,7 +149,7 @@ export enum SessionWorkspaceContextOutcome {
 	Unavailable = 'unavailable',
 }
 
-export enum SessionMCPSelectionAvailability {
+enum SessionMCPSelectionAvailability {
 	Available = 'available',
 	Unavailable = 'unavailable',
 }
@@ -168,7 +168,7 @@ export enum SessionModelDefaultField {
 	TimeoutMS = 'timeoutMS',
 }
 
-export enum SessionPreparedContributionKind {
+enum SessionPreparedContributionKind {
 	Model = 'model',
 	Agent = 'agent',
 	Workspace = 'workspace',

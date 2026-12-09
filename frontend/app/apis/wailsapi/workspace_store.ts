@@ -2,19 +2,17 @@ import type { ArtifactRef } from '@/spec/artifact';
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDefaultPolicyView,
-	WorkspaceDirectoryListItem,
 	WorkspaceDirectoryRef,
 	WorkspaceDirectoryView,
-	WorkspaceDirectoryWorkspace,
 	WorkspacePage,
 	WorkspacePageRequest,
 	WorkspaceSourceExport,
 } from '@/spec/workspace';
-import { WorkspaceDirectoryOrigin } from '@/spec/workspace';
+import { WorkspaceDirectoryOrigin, WorkspaceSourceFormat } from '@/spec/workspace';
 
 import type { IWorkspaceStoreAPI } from '@/apis/interface';
 import { workspaceDirectoryListItemFromWails } from '@/apis/wailsapi/list_item_projection';
-import { enumFromWails, optionalWailsString, requiredObject, wailsObjectArrayOrEmpty } from '@/apis/wailsapi/transport';
+import { enumFromWails, fromWails } from '@/apis/wailsapi/transport';
 import {
 	ClearDefaultWorkspace,
 	ExportWorkspaceSource,
@@ -32,25 +30,18 @@ import {
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/workspacestorewrapper';
 
 function projectWorkspaceDirectory(value: unknown, operation: string): WorkspaceDirectoryView {
-	const directory = requiredObject<WorkspaceDirectoryView>(value, operation);
-	const workspaces = wailsObjectArrayOrEmpty<WorkspaceDirectoryWorkspace>(
-		directory.workspaces,
-		`${operation}.workspaces`
-	);
+	const directory = value as WorkspaceDirectoryView;
 
-	for (const workspace of workspaces) {
-		workspace.origin = enumFromWails(workspace.origin, WorkspaceDirectoryOrigin, `${operation}.workspaces.origin`);
+	for (const [index, workspace] of directory.workspaces.entries()) {
+		enumFromWails(workspace.origin, WorkspaceDirectoryOrigin, `${operation}.workspaces[${index}].origin`);
 	}
 
-	return {
-		...directory,
-		workspaces,
-	};
+	return directory;
 }
 
 export class WailsWorkspaceStoreAPI implements IWorkspaceStoreAPI {
 	async getWorkspaceDefaultPolicy(): Promise<WorkspaceDefaultPolicyView> {
-		return requiredObject<WorkspaceDefaultPolicyView>(await GetWorkspaceDefaultPolicy(), 'GetWorkspaceDefaultPolicy');
+		return (await GetWorkspaceDefaultPolicy()) as WorkspaceDefaultPolicyView;
 	}
 
 	async getWorkspaceDirectory(directory: WorkspaceDirectoryRef): Promise<WorkspaceDirectoryView> {
@@ -61,25 +52,18 @@ export class WailsWorkspaceStoreAPI implements IWorkspaceStoreAPI {
 	}
 
 	async listWorkspaceDirectories(request: WorkspacePageRequest): Promise<WorkspacePage> {
-		const page = requiredObject<WorkspacePage>(
-			await ListWorkspaceDirectories(request as Parameters<typeof ListWorkspaceDirectories>[0]),
-			'ListWorkspaceDirectories'
-		);
-
-		return {
-			...page,
-			items: wailsObjectArrayOrEmpty(page.items, 'ListWorkspaceDirectories.items').map(
-				(value, index): WorkspaceDirectoryListItem =>
-					workspaceDirectoryListItemFromWails(value, `ListWorkspaceDirectories.items[${index}]`)
-			),
-			nextCursor: optionalWailsString(page.nextCursor, 'ListWorkspaceDirectories.nextCursor') || undefined,
-		};
+		const page = (await ListWorkspaceDirectories(
+			request as Parameters<typeof ListWorkspaceDirectories>[0]
+		)) as WorkspacePage;
+		page.items.forEach((directory, index) => {
+			workspaceDirectoryListItemFromWails(directory, `ListWorkspaceDirectories.items[${index}]`);
+		});
+		return page;
 	}
 
 	async listWorkspaceDirectoryArtifacts(directory: WorkspaceDirectoryRef): Promise<WorkspaceArtifactView[]> {
-		return wailsObjectArrayOrEmpty<WorkspaceArtifactView>(
-			await ListWorkspaceDirectoryArtifacts(directory as Parameters<typeof ListWorkspaceDirectoryArtifacts>[0]),
-			'ListWorkspaceDirectoryArtifacts'
+		return fromWails<WorkspaceArtifactView[]>(
+			await ListWorkspaceDirectoryArtifacts(directory as Parameters<typeof ListWorkspaceDirectoryArtifacts>[0])
 		);
 	}
 
@@ -104,14 +88,13 @@ export class WailsWorkspaceStoreAPI implements IWorkspaceStoreAPI {
 		expectedRevision: number,
 		enabled: boolean
 	): Promise<WorkspaceArtifactView> {
-		return requiredObject<WorkspaceArtifactView>(
+		return fromWails<WorkspaceArtifactView>(
 			await SetWorkspaceDirectoryArtifactEnabled(
 				directory as Parameters<typeof SetWorkspaceDirectoryArtifactEnabled>[0],
 				artifact as Parameters<typeof SetWorkspaceDirectoryArtifactEnabled>[1],
 				expectedRevision,
 				enabled
-			),
-			'SetWorkspaceDirectoryArtifactEnabled'
+			)
 		);
 	}
 
@@ -138,16 +121,15 @@ export class WailsWorkspaceStoreAPI implements IWorkspaceStoreAPI {
 		directory: WorkspaceDirectoryRef,
 		workspace: ArtifactRef
 	): Promise<WorkspaceSourceExport> {
-		return requiredObject<WorkspaceSourceExport>(
-			await ExportWorkspaceSource(
-				directory as Parameters<typeof ExportWorkspaceSource>[0],
-				workspace as Parameters<typeof ExportWorkspaceSource>[1]
-			),
-			'ExportWorkspaceSource'
-		);
+		const source = (await ExportWorkspaceSource(
+			directory as Parameters<typeof ExportWorkspaceSource>[0],
+			workspace as Parameters<typeof ExportWorkspaceSource>[1]
+		)) as WorkspaceSourceExport;
+		enumFromWails(source.format, WorkspaceSourceFormat, 'ExportWorkspaceSource.format');
+		return source;
 	}
 	async getDefaultWorkspace(): Promise<ArtifactRef | null> {
-		return requiredObject<ArtifactRef>(await GetDefaultWorkspace(), 'GetDefaultWorkspace');
+		return (await GetDefaultWorkspace()) as ArtifactRef | null;
 	}
 
 	async setDefaultWorkspace(ref: ArtifactRef): Promise<void> {

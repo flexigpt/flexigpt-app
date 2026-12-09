@@ -6,12 +6,6 @@ import { getUUIDv7 } from '@/lib/uuid_utils';
 
 import type { IAttachmentsDropAPI } from '@/apis/interface';
 import { pathAttachmentsResultFromWails } from '@/apis/wailsapi/attachment_projection';
-import {
-	requiredObject,
-	requireWailsFiniteNumber,
-	requireWailsString,
-	wailsArrayOrEmpty,
-} from '@/apis/wailsapi/transport';
 import { GetPathsAsAttachments } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/app';
 
 import { MAX_DIRECTORY_FILES_TO_SCAN } from '@/chats/composer/attachments/attachment_editor_utils';
@@ -30,17 +24,13 @@ let onNoTarget: ((payload: AttachmentsDroppedPayload) => void) | null = null;
 
 async function handleFileDrop(x: number, y: number, paths: string[]) {
 	try {
-		const normalizedPaths = wailsArrayOrEmpty<string>(paths, 'wails:file-drop.paths').map((path, index) =>
-			requireWailsString(path, `wails:file-drop.paths[${index}]`)
-		);
-
-		if (normalizedPaths.length === 0) {
+		if (paths.length === 0) {
 			console.error('empty paths in file drop');
 			return;
 		}
 
 		const pathResults = pathAttachmentsResultFromWails(
-			await GetPathsAsAttachments(normalizedPaths, MAX_DIRECTORY_FILES_TO_SCAN),
+			await GetPathsAsAttachments(paths, MAX_DIRECTORY_FILES_TO_SCAN),
 			'GetPathsAsAttachments'
 		);
 
@@ -87,22 +77,20 @@ function nativeFileDropFromWails(args: readonly unknown[]): {
 	// the event API.
 	if (typeof first === 'number' && typeof second === 'number') {
 		return {
-			x: requireWailsFiniteNumber(first, `${FILE_DROP_EVENT}.x`),
-			y: requireWailsFiniteNumber(second, `${FILE_DROP_EVENT}.y`),
-			paths: wailsArrayOrEmpty<string>(third, `${FILE_DROP_EVENT}.paths`),
+			x: first,
+			y: second,
+			paths: (third ?? []) as string[],
 		};
 	}
 
-	const event = requiredObject<Record<string, unknown>>(first, FILE_DROP_EVENT);
+	const event = first as Record<string, unknown>;
 	const payload =
-		event.paths !== undefined || event.Paths !== undefined
-			? event
-			: requiredObject<Record<string, unknown>>(event.data, `${FILE_DROP_EVENT}.data`);
+		event.paths !== undefined || event.Paths !== undefined ? event : (event.data as Record<string, unknown>);
 
 	return {
-		x: requireWailsFiniteNumber(payload.x ?? payload.X, `${FILE_DROP_EVENT}.x`),
-		y: requireWailsFiniteNumber(payload.y ?? payload.Y, `${FILE_DROP_EVENT}.y`),
-		paths: wailsArrayOrEmpty<string>(payload.paths ?? payload.Paths, `${FILE_DROP_EVENT}.paths`),
+		x: (payload.x ?? payload.X) as number,
+		y: (payload.y ?? payload.Y) as number,
+		paths: (payload.paths ?? payload.Paths ?? []) as string[],
 	};
 }
 

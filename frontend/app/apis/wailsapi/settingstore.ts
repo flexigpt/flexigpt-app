@@ -1,5 +1,5 @@
 import type { AppTheme, DebugSettings, SettingsSchema } from '@/spec/setting';
-import { DebugLogLevel, DEFAULT_DEBUG_SETTINGS, ThemeType } from '@/spec/setting';
+import { DebugLogLevel, ThemeType } from '@/spec/setting';
 
 import type { ISettingStoreAPI } from '@/apis/interface';
 import type {
@@ -10,27 +10,18 @@ import type {
 	SetAppThemeRequestBody as WailsSetAppThemeRequestBody,
 	SetDebugSettingsRequest as WailsSetDebugSettingsRequest,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/internal/setting/models';
-import {
-	enumFromWails,
-	enumToWails,
-	optionalWailsBody,
-	requiredWailsResponseBody,
-	requireWailsBody,
-	requireWailsBoolean,
-	requireWailsString,
-} from '@/apis/wailsapi/transport';
+import { enumFromWails, enumToWails, fromWails } from '@/apis/wailsapi/transport';
 import {
 	GetSettings,
 	SetAppTheme,
 	SetDebugSettings,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/settingstorewrapper';
 
-function booleanOrDefault(value: unknown, fallback: boolean, field: string): boolean {
-	if (value === null || value === undefined) {
-		return fallback;
-	}
-
-	return requireWailsBoolean(value, field);
+interface WailsSettingsResponse {
+	Body: {
+		appTheme: WailsAppTheme;
+		debug: WailsDebugSettings;
+	};
 }
 
 export class WailsSettingStoreAPI implements ISettingStoreAPI {
@@ -69,34 +60,11 @@ export class WailsSettingStoreAPI implements ISettingStoreAPI {
 		const request: WailsGetSettingsRequest = {
 			ForceFetch: Boolean(forceFetch),
 		};
-		const body = requiredWailsResponseBody<{
-			appTheme: WailsAppTheme;
-			debug?: WailsDebugSettings | null;
-		}>(await GetSettings(request), 'GetSettings');
-		const appTheme = requireWailsBody<WailsAppTheme>(body.appTheme, 'GetSettings.appTheme');
-		const debug = optionalWailsBody<WailsDebugSettings>(body.debug, 'GetSettings.debug');
+		const body = fromWails<WailsSettingsResponse>(await GetSettings(request)).Body;
 
-		return {
-			appTheme: {
-				type: enumFromWails(appTheme.type, ThemeType, 'settings.appTheme.type'),
-				name: requireWailsString(appTheme.name, 'settings.appTheme.name'),
-			},
-			debug: {
-				logLLMReqResp: booleanOrDefault(
-					debug?.logLLMReqResp,
-					DEFAULT_DEBUG_SETTINGS.logLLMReqResp,
-					'settings.debug.logLLMReqResp'
-				),
-				disableContentStripping: booleanOrDefault(
-					debug?.disableContentStripping,
-					DEFAULT_DEBUG_SETTINGS.disableContentStripping,
-					'settings.debug.disableContentStripping'
-				),
-				logLevel:
-					debug?.logLevel === null || debug?.logLevel === undefined
-						? DEFAULT_DEBUG_SETTINGS.logLevel
-						: enumFromWails(debug.logLevel, DebugLogLevel, 'settings.debug.logLevel'),
-			},
-		};
+		enumFromWails(body.appTheme.type, ThemeType, 'GetSettings.Body.appTheme.type');
+		enumFromWails(body.debug.logLevel, DebugLogLevel, 'GetSettings.Body.debug.logLevel');
+
+		return fromWails<SettingsSchema>(body);
 	}
 }

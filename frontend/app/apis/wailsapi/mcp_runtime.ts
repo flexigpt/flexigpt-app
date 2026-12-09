@@ -23,15 +23,7 @@ import {
 } from '@/spec/mcp';
 
 import type { IMCPRuntimeAPI } from '@/apis/interface';
-import {
-	enumFromWails,
-	goBytesFromWails,
-	optionalWailsString,
-	requiredObject,
-	requireWailsBoolean,
-	wailsArrayOrEmpty,
-	wailsObjectArrayOrEmpty,
-} from '@/apis/wailsapi/transport';
+import { enumFromWails, fromWails, goBytesFromWails } from '@/apis/wailsapi/transport';
 import {
 	CancelMCPServerAuthorization,
 	CompleteMCPArgument,
@@ -47,121 +39,84 @@ import {
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/mcpruntimewrapper';
 
 function runtimeSnapshotFromWails(value: unknown, operation: string): MCPServerRuntimeSnapshot {
-	const snapshot = requiredObject<MCPServerRuntimeSnapshot>(value, operation);
-
-	return {
-		...snapshot,
-		status: enumFromWails(snapshot.status, MCPServerStatus, `${operation}.status`),
-	};
+	const snapshot = value as MCPServerRuntimeSnapshot;
+	enumFromWails(snapshot.status, MCPServerStatus, `${operation}.status`);
+	return snapshot;
 }
 
 function mcpContentFromWails(value: unknown, operation: string): MCPContent {
-	const rawContent = requiredObject<Record<string, unknown>>(value, operation);
-	const content = requiredObject<MCPContent>(value, operation);
-	let resource: MCPContent['resource'];
+	const content = value as MCPContent & Record<string, unknown>;
+	enumFromWails(content.type, MCPContentType, `${operation}.type`);
 
-	if (rawContent.resource !== null && rawContent.resource !== undefined) {
-		const rawResource = requiredObject<Record<string, unknown>>(rawContent.resource, `${operation}.resource`);
-
-		resource = {
-			...rawResource,
-			blob: goBytesFromWails(rawResource.blob, `${operation}.resource.blob`),
-		} as MCPContent['resource'];
+	if (content.data !== null && content.data !== undefined) {
+		content.data = goBytesFromWails(content.data, `${operation}.data`);
 	}
 
-	return {
-		...content,
-		type: enumFromWails(rawContent.type, MCPContentType, `${operation}.type`),
-		data: goBytesFromWails(rawContent.data, `${operation}.data`),
-		resource,
-	};
+	if (content.resource !== null && content.resource !== undefined) {
+		const resource = content.resource as NonNullable<MCPContent['resource']> & Record<string, unknown>;
+		resource.blob = goBytesFromWails(resource.blob, `${operation}.resource.blob`);
+	}
+
+	return content;
 }
 
 function mcpPromptResponseFromWails(value: unknown, operation: string): MCPGetPromptResponseBody {
-	const rawResponse = requiredObject<Record<string, unknown>>(value, operation);
-	const response = requiredObject<MCPGetPromptResponseBody>(value, operation);
+	const response = value as MCPGetPromptResponseBody;
 
-	return {
-		...response,
-		messages:
-			rawResponse.messages === null || rawResponse.messages === undefined
-				? undefined
-				: (wailsObjectArrayOrEmpty(rawResponse.messages, `${operation}.messages`).map((rawMessage, index) => {
-						const message = requiredObject<Record<string, unknown>>(rawMessage, `${operation}.messages[${index}]`);
+	if (Array.isArray(response.messages)) {
+		response.messages.forEach((message, index) => {
+			mcpContentFromWails(message.content, `${operation}.messages[${index}].content`);
+		});
+	}
 
-						return {
-							...message,
-							content: mcpContentFromWails(message.content, `${operation}.messages[${index}].content`),
-						};
-					}) as MCPGetPromptResponseBody['messages']),
-	};
+	return response;
 }
 
 function mcpReadResourceResponseFromWails(value: unknown, operation: string): MCPReadResourceResponseBody {
-	const rawResponse = requiredObject<Record<string, unknown>>(value, operation);
-	const response = requiredObject<MCPReadResourceResponseBody>(value, operation);
+	const response = value as MCPReadResourceResponseBody;
 
-	return {
-		...response,
-		contents:
-			rawResponse.contents === null || rawResponse.contents === undefined
-				? undefined
-				: (wailsObjectArrayOrEmpty(rawResponse.contents, `${operation}.contents`).map((content, index) =>
-						mcpContentFromWails(content, `${operation}.contents[${index}]`)
-					) as MCPReadResourceResponseBody['contents']),
-	};
+	if (Array.isArray(response.contents)) {
+		response.contents.forEach((content, index) => {
+			mcpContentFromWails(content, `${operation}.contents[${index}]`);
+		});
+	}
+
+	return response;
 }
 
 function mcpToolCapabilityFromWails(value: unknown, operation: string): MCPToolCapability {
-	const tool = requiredObject<MCPToolCapability>(value, operation);
+	const tool = value as MCPToolCapability;
+	enumFromWails(tool.inferredRisk, MCPToolRisk, `${operation}.inferredRisk`);
+	enumFromWails(tool.approvalRule, MCPApprovalRule, `${operation}.approvalRule`);
+	enumFromWails(tool.executionMode, MCPExecutionMode, `${operation}.executionMode`);
+	enumFromWails(tool.taskSupport, MCPTaskSupport, `${operation}.taskSupport`);
 
-	return {
-		...tool,
-		inferredRisk: enumFromWails(tool.inferredRisk, MCPToolRisk, `${operation}.inferredRisk`),
-		approvalRule: enumFromWails(tool.approvalRule, MCPApprovalRule, `${operation}.approvalRule`),
-		executionMode: enumFromWails(tool.executionMode, MCPExecutionMode, `${operation}.executionMode`),
-		taskSupport: enumFromWails(tool.taskSupport, MCPTaskSupport, `${operation}.taskSupport`),
-		app:
-			tool.app === null || tool.app === undefined
-				? undefined
-				: {
-						...tool.app,
-						visibility: wailsArrayOrEmpty(tool.app.visibility, `${operation}.app.visibility`).map((item, index) =>
-							enumFromWails(item, UIMCPAppVisibility, `${operation}.app.visibility[${index}]`)
-						),
-					},
-	};
+	if (Array.isArray(tool.app?.visibility)) {
+		tool.app.visibility.forEach((visibility, index) => {
+			enumFromWails(visibility, UIMCPAppVisibility, `${operation}.app.visibility[${index}]`);
+		});
+	}
+
+	return tool;
 }
 
-function discoveryPageFromWails<T extends object>(value: unknown, operation: string): MCPDiscoveryPage<T> {
-	const page = requiredObject<MCPDiscoveryPage<T>>(value, operation);
-
-	return {
-		...page,
-		items: wailsObjectArrayOrEmpty<T>(page.items, `${operation}.items`),
-		nextPageToken: optionalWailsString(page.nextPageToken, `${operation}.nextPageToken`) || undefined,
-	};
+function discoveryPageFromWails<T extends object>(value: unknown, _operation: string, _item?: T): MCPDiscoveryPage<T> {
+	return fromWails<MCPDiscoveryPage<T>>(value);
 }
 
 export class WailsMCPRuntimeAPI implements IMCPRuntimeAPI {
 	async cancelMCPServerAuthorization(server: MCPRuntimeServerID): Promise<boolean> {
-		return requireWailsBoolean(
-			await CancelMCPServerAuthorization(server as Parameters<typeof CancelMCPServerAuthorization>[0]),
-			'CancelMCPServerAuthorization'
-		);
+		return await CancelMCPServerAuthorization(server as Parameters<typeof CancelMCPServerAuthorization>[0]);
 	}
 
 	async completeMCPArgument(
 		server: MCPRuntimeServerID,
 		request: MCPCompleteArgumentRequestBody
 	): Promise<MCPCompletionResult> {
-		return requiredObject<MCPCompletionResult>(
-			await CompleteMCPArgument(
-				server as Parameters<typeof CompleteMCPArgument>[0],
-				request as Parameters<typeof CompleteMCPArgument>[1]
-			),
-			'CompleteMCPArgument'
-		);
+		return (await CompleteMCPArgument(
+			server as Parameters<typeof CompleteMCPArgument>[0],
+			request as Parameters<typeof CompleteMCPArgument>[1]
+		)) as MCPCompletionResult;
 	}
 
 	async connectMCPServer(server: MCPRuntimeServerID): Promise<MCPServerRuntimeSnapshot> {
@@ -233,10 +188,11 @@ export class WailsMCPRuntimeAPI implements IMCPRuntimeAPI {
 			'ListMCPServerTools'
 		);
 
-		return {
-			...page,
-			items: page.items.map((tool, index) => mcpToolCapabilityFromWails(tool, `ListMCPServerTools.items[${index}]`)),
-		};
+		page.items.forEach((tool, index) => {
+			mcpToolCapabilityFromWails(tool, `ListMCPServerTools.items[${index}]`);
+		});
+
+		return page;
 	}
 
 	async readMCPResource(server: MCPRuntimeServerID, uri: string): Promise<MCPReadResourceResponseBody> {

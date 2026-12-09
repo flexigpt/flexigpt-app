@@ -35,14 +35,7 @@ import {
 	pluginResultFromWails,
 	pluginViewFromWails,
 } from '@/apis/wailsapi/list_item_projection';
-import {
-	enumFromWails,
-	optionalWailsString,
-	requiredObject,
-	requireWailsBoolean,
-	requireWailsString,
-	wailsObjectArrayOrEmpty,
-} from '@/apis/wailsapi/transport';
+import { enumFromWails, fromWails } from '@/apis/wailsapi/transport';
 import {
 	AddAgentPluginArtifactMember,
 	AddAgentPluginMember,
@@ -73,77 +66,46 @@ import {
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/agentstorewrapper';
 
 function agentCapabilityPlanFromWails(value: unknown, operation: string): AgentCapabilityPlan {
-	const plan = requiredObject<Record<string, unknown>>(value, operation);
+	const plan = value as Record<string, unknown>;
 
-	return {
-		occurrences: wailsObjectArrayOrEmpty(plan.occurrences, `${operation}.occurrences`).map((rawOccurrence, index) => {
-			const occurrence = requiredObject<Record<string, unknown>>(rawOccurrence, `${operation}.occurrences[${index}]`);
+	if (Array.isArray(plan.occurrences)) {
+		plan.occurrences.forEach((occurrenceValue, index) => {
+			const occurrence = occurrenceValue as Record<string, unknown>;
+			const field = `${operation}.occurrences[${index}]`;
 
-			return {
-				path: requireWailsString(occurrence.path, `${operation}.occurrences[${index}].path`),
-				type: requireWailsString(occurrence.type, `${operation}.occurrences[${index}].type`),
-				name: optionalWailsString(occurrence.name, `${operation}.occurrences[${index}].name`),
-				status: enumFromWails(
-					occurrence.status,
-					{
-						Available: CapabilityResolutionStatus.Available,
-						Unavailable: CapabilityResolutionStatus.Unavailable,
-						Ambiguous: CapabilityResolutionStatus.Ambiguous,
-					} satisfies Record<string, CapabilityResolutionStatus>,
-					`${operation}.occurrences[${index}].status`
-				),
-				required: requireWailsBoolean(occurrence.required, `${operation}.occurrences[${index}].required`),
-				target:
-					occurrence.target === null || occurrence.target === undefined
-						? undefined
-						: capabilityTargetFromWails(occurrence.target, `${operation}.occurrences[${index}].target`),
-				autoExecute:
-					occurrence.autoExecute === null || occurrence.autoExecute === undefined
-						? undefined
-						: requireWailsBoolean(occurrence.autoExecute, `${operation}.occurrences[${index}].autoExecute`),
-				includeSystemPrompt:
-					occurrence.includeSystemPrompt === null || occurrence.includeSystemPrompt === undefined
-						? undefined
-						: requireWailsBoolean(
-								occurrence.includeSystemPrompt,
-								`${operation}.occurrences[${index}].includeSystemPrompt`
-							),
-				skillUseMode:
-					occurrence.skillUseMode === null || occurrence.skillUseMode === undefined
-						? undefined
-						: enumFromWails(
-								occurrence.skillUseMode,
-								AgentSkillUseMode,
-								`${operation}.occurrences[${index}].skillUseMode`
-							),
-				code: optionalWailsString(occurrence.code, `${operation}.occurrences[${index}].code`),
-				message: optionalWailsString(occurrence.message, `${operation}.occurrences[${index}].message`),
-			};
-		}),
-		complete: requireWailsBoolean(plan.complete, `${operation}.complete`),
-	};
+			enumFromWails(occurrence.status, CapabilityResolutionStatus, `${field}.status`);
+
+			if (occurrence.target !== null && occurrence.target !== undefined) {
+				capabilityTargetFromWails(occurrence.target, `${field}.target`);
+			}
+
+			if (occurrence.skillUseMode !== null && occurrence.skillUseMode !== undefined) {
+				enumFromWails(occurrence.skillUseMode, AgentSkillUseMode, `${field}.skillUseMode`);
+			}
+		});
+	}
+
+	return fromWails<AgentCapabilityPlan>(value);
 }
 
 function agentResolutionFromWails(value: unknown, operation: string): AgentResolution {
-	const resolution = requiredObject<Record<string, unknown>>(value, operation);
-
-	return {
-		agent: agentViewFromWails(resolution.agent, `${operation}.agent`),
-		capabilities: agentCapabilityPlanFromWails(resolution.capabilities, `${operation}.capabilities`),
-	};
+	const resolution = value as Record<string, unknown>;
+	agentViewFromWails(resolution.agent, `${operation}.agent`);
+	agentCapabilityPlanFromWails(resolution.capabilities, `${operation}.capabilities`);
+	return fromWails<AgentResolution>(value);
 }
 
 export class WailsAgentStoreAPI implements IAgentStoreAPI {
 	async listAgents(request: ListAgentsRequest): Promise<AgentView[]> {
-		return wailsObjectArrayOrEmpty(await ListAgents(request as Parameters<typeof ListAgents>[0]), 'ListAgents').map(
-			(value, index) => agentViewFromWails(value, `ListAgents[${index}]`)
-		);
+		const agents = fromWails<AgentView[]>(await ListAgents(request as Parameters<typeof ListAgents>[0]));
+		agents.forEach((agent, index) => agentViewFromWails(agent, `ListAgents[${index}]`));
+		return agents;
 	}
 
 	async listAgentsForManagement(): Promise<AgentView[]> {
-		return wailsObjectArrayOrEmpty(await ListAgentsForManagement(), 'ListAgentsForManagement').map((value, index) =>
-			agentViewFromWails(value, `ListAgentsForManagement[${index}]`)
-		);
+		const agents = fromWails<AgentView[]>(await ListAgentsForManagement());
+		agents.forEach((agent, index) => agentViewFromWails(agent, `ListAgentsForManagement[${index}]`));
+		return agents;
 	}
 
 	async getAgent(agent: ArtifactRef): Promise<AgentView> {
@@ -215,16 +177,17 @@ export class WailsAgentStoreAPI implements IAgentStoreAPI {
 	}
 
 	async listAgentPlugins(rootID: ArtifactRootID): Promise<PluginListItem[]> {
-		return wailsObjectArrayOrEmpty(
-			await ListAgentPlugins(rootID as Parameters<typeof ListAgentPlugins>[0]),
-			'ListAgentPlugins'
-		).map((value, index) => pluginListItemFromWails(value, `ListAgentPlugins[${index}]`));
+		const plugins = fromWails<PluginListItem[]>(
+			await ListAgentPlugins(rootID as Parameters<typeof ListAgentPlugins>[0])
+		);
+		plugins.forEach((plugin, index) => pluginListItemFromWails(plugin, `ListAgentPlugins[${index}]`));
+		return plugins;
 	}
 
 	async listAgentPluginsForManagement(): Promise<PluginListItem[]> {
-		return wailsObjectArrayOrEmpty(await ListAgentPluginsForManagement(), 'ListAgentPluginsForManagement').map(
-			(value, index) => pluginListItemFromWails(value, `ListAgentPluginsForManagement[${index}]`)
-		);
+		const plugins = fromWails<PluginListItem[]>(await ListAgentPluginsForManagement());
+		plugins.forEach((plugin, index) => pluginListItemFromWails(plugin, `ListAgentPluginsForManagement[${index}]`));
+		return plugins;
 	}
 
 	async updateAgentPlugin(request: UpdatePluginRequest): Promise<PluginView> {
@@ -246,36 +209,27 @@ export class WailsAgentStoreAPI implements IAgentStoreAPI {
 	}
 
 	async listAgentImportDestinations(): Promise<AgentImportDestination[]> {
-		return wailsObjectArrayOrEmpty<AgentImportDestination>(
-			await ListAgentImportDestinations(),
-			'ListAgentImportDestinations'
-		);
+		return fromWails<AgentImportDestination[]>(await ListAgentImportDestinations());
 	}
 
 	async previewAgentImport(request: AgentImportPreviewRequest): Promise<AgentImportPreview> {
-		return requiredObject<AgentImportPreview>(
-			await PreviewAgentImport(request as Parameters<typeof PreviewAgentImport>[0]),
-			'PreviewAgentImport'
-		);
+		return fromWails<AgentImportPreview>(await PreviewAgentImport(request as Parameters<typeof PreviewAgentImport>[0]));
 	}
 
 	async commitAgentImport(request: AgentImportCommitRequest): Promise<AgentImportCommitResult> {
-		const result = pluginResultFromWails<AgentImportCommitResult>(
-			await CommitAgentImport(request as Parameters<typeof CommitAgentImport>[0]),
-			'CommitAgentImport'
+		const result = fromWails<AgentImportCommitResult>(
+			pluginResultFromWails(
+				await CommitAgentImport(request as Parameters<typeof CommitAgentImport>[0]),
+				'CommitAgentImport'
+			)
 		);
 
-		return {
-			...result,
-			agent: agentViewFromWails(result.agent, 'CommitAgentImport.agent'),
-		};
+		agentViewFromWails(result.agent, 'CommitAgentImport.agent');
+		return result;
 	}
 
 	async exportAgent(agent: ArtifactRef): Promise<AgentExportResult> {
-		return requiredObject<AgentExportResult>(
-			await ExportAgent({ agent } as Parameters<typeof ExportAgent>[0]),
-			'ExportAgent'
-		);
+		return fromWails<AgentExportResult>(await ExportAgent({ agent } as Parameters<typeof ExportAgent>[0]));
 	}
 
 	async deleteManagedAgent(agent: ArtifactRef, expectedRevision: number): Promise<void> {
@@ -290,7 +244,7 @@ export class WailsAgentStoreAPI implements IAgentStoreAPI {
 	}
 
 	async getDefaultAgent(): Promise<ArtifactRef | null> {
-		return requiredObject<ArtifactRef>(await GetDefaultAgent(), 'GetDefaultAgent');
+		return fromWails<ArtifactRef | null>(await GetDefaultAgent());
 	}
 
 	async setDefaultAgent(ref: ArtifactRef): Promise<void> {
