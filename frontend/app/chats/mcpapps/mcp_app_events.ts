@@ -1,4 +1,4 @@
-import type { MCPAppModelContextUpdate } from '@/spec/session_mcp';
+import type { UIMCPAppModelContextUpdate } from '@/spec/session_mcp';
 
 import type { MCPAppInstance } from '@/chats/mcpapps/mcp_app_types';
 
@@ -17,11 +17,11 @@ export interface MCPAppUIMessageEventDetail {
 
 export interface MCPAppModelContextUpdateEventDetail {
 	instance: MCPAppInstance;
-	update: MCPAppModelContextUpdate;
+	update: UIMCPAppModelContextUpdate;
 }
 
 export type MCPAppModelContextUpdatePayload = Omit<
-	MCPAppModelContextUpdate,
+	UIMCPAppModelContextUpdate,
 	'instanceID' | 'resourceUri' | 'server' | 'updatedAt'
 >;
 

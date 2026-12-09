@@ -7,14 +7,16 @@ import type {
 	ManagedMCPReplaceRequest,
 	ManagedMCPReplaceResult,
 	MCPAuthHealth,
+	MCPAuthStatus,
+	MCPOAuthAuthorization,
 	MCPRuntimeServerID,
 	MCPServerData,
 	MCPServerDetails,
 	MCPServerInstallationDataView,
 	MCPServerInstallationView,
+	MCPServerRuntimeDetails,
 	MCPServerRuntimeSnapshot,
 } from '@/spec/mcp';
-import type { MCPAuthStatus, MCPOAuthAuthorization, MCPServerRuntimeDetails } from '@/spec/session_mcp';
 import { MCPAuthHealthState, MCPAuthState, MCPHTTPAuthMode, MCPServerStatus } from '@/spec/mcp';
 
 import type { IMCPAggregateAPI } from '@/apis/interface';

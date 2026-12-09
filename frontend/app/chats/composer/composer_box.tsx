@@ -4,7 +4,7 @@ import type { AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
 import type { UIModelOption } from '@/spec/model';
 import type { SessionConfiguration, UIRestorableConversationContext } from '@/spec/session_base';
-import type { MCPAppModelContextUpdate } from '@/spec/session_mcp';
+import type { UIMCPAppModelContextUpdate } from '@/spec/session_mcp';
 import type { SkillRef } from '@/spec/skill';
 import type { UIToolStoreChoice } from '@/spec/tool';
 import type { WorkflowSelectionRequest } from '@/spec/workflow';
@@ -44,7 +44,7 @@ export interface ComposerBoxHandle {
 	loadExternalMessage(message: EditorExternalMessage): void;
 	setConversationToolsFromChoices(tools: UIToolStoreChoice[]): void;
 	setWebSearchFromChoices(tools: UIToolStoreChoice[]): void;
-	appendMCPAppContextUpdate(update: MCPAppModelContextUpdate): void;
+	appendMCPAppContextUpdate(update: UIMCPAppModelContextUpdate): void;
 	applyAttachmentsDrop(payload: AttachmentsDroppedPayload): void;
 	setSkillStateFromMessage(
 		enabledRefs: SkillRef[],

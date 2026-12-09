@@ -4,16 +4,14 @@ import type {
 	MCPPromptRef,
 	MCPResourceRef,
 	MCPResourceTemplateRef,
+	MCPRuntimePromptSelection,
+	MCPRuntimeResourceTemplateSelection,
 	MCPRuntimeServerID,
+	MCPRuntimeToolSelection,
 	MCPToolCapability,
 	UIMCPRuntimeServerView,
 } from '@/spec/mcp';
-import type {
-	MCPPromptSelection,
-	MCPResourceTemplateSelection,
-	MCPToolSelection,
-	UIMCPConversationContext,
-} from '@/spec/session_mcp';
+import type { UIMCPConversationContext } from '@/spec/session_mcp';
 import { MCPServerStatus, MCPServerType, MCPTransportType } from '@/spec/mcp';
 import { MCPToolExposure } from '@/spec/session_mcp';
 
@@ -136,7 +134,7 @@ function optionFromServer(
 	};
 }
 
-function toolToSelection(tool: MCPToolCapability): MCPToolSelection {
+function toolToSelection(tool: MCPToolCapability): MCPRuntimeToolSelection {
 	return {
 		server: tool.server,
 		toolName: tool.toolName,
@@ -1017,7 +1015,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 	const toggleResourceTemplate = useCallback(
 		(template: MCPResourceTemplateRef, selected: boolean, fallbackSelection?: MCPComposerServerSelection) => {
 			const key = mcpServerKey(template.server);
-			const selection: MCPResourceTemplateSelection = {
+			const selection: MCPRuntimeResourceTemplateSelection = {
 				...template,
 				argumentValues: {},
 			};
@@ -1045,7 +1043,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 	const togglePrompt = useCallback(
 		(prompt: MCPPromptRef, selected: boolean, fallbackSelection?: MCPComposerServerSelection) => {
 			const key = mcpServerKey(prompt.server);
-			const selection: MCPPromptSelection = {
+			const selection: MCPRuntimePromptSelection = {
 				...prompt,
 				argumentValues: {},
 			};

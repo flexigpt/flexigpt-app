@@ -1,20 +1,12 @@
 import type {
 	MCPApprovalRule,
-	MCPAuthStatus as MCPAuthStatusDTO,
-	MCPCompleteArgumentRequestBody as MCPCompleteArgumentRequestBodyDTO,
-	MCPCompletionResult as MCPCompletionResultDTO,
-	MCPContent as MCPContentDTO,
-	MCPDiscoveryPage as MCPDiscoveryPageDTO,
+	MCPContent,
 	MCPExecutionMode,
-	MCPGetPromptResponseBody as MCPGetPromptResponseBodyDTO,
-	MCPOAuthAuthorization as MCPOAuthAuthorizationDTO,
-	MCPReadResourceResponseBody as MCPReadResourceResponseBodyDTO,
 	MCPResourceRef,
 	MCPRuntimePromptSelection,
 	MCPRuntimeResourceTemplateSelection,
 	MCPRuntimeServerID,
 	MCPRuntimeToolSelection,
-	MCPServerRuntimeDetails as MCPServerRuntimeDetailsDTO,
 	MCPTimestamp,
 	UIMCPAppVisibility,
 } from '@/spec/mcp';
@@ -135,7 +127,7 @@ export interface UIMCPAppModelContextUpdate {
 	server: MCPRuntimeServerID;
 	resourceUri?: string;
 	viewID?: AppViewID;
-	content?: MCPContentDTO[];
+	content?: MCPContent[];
 	structuredContent?: SessionOpaqueJSON;
 	updatedAt?: MCPTimestamp;
 	rawArguments?: SessionOpaqueJSON;
@@ -162,7 +154,7 @@ export interface UIMCPProviderToolMapping {
 export interface UIMCPToolAppRenderInfo {
 	resourceUri?: string;
 	mimeType?: string;
-	content?: MCPContentDTO[];
+	content?: MCPContent[];
 	structuredContent?: SessionOpaqueJSON;
 	isError?: boolean;
 	allowAppInitiatedToolCalls?: boolean;
@@ -257,27 +249,6 @@ export interface MCPAppReadResourceRequest {
 export interface MCPAppResourceReadResult {
 	content: SessionOpaqueJSON;
 }
-
-/**
- * Temporary migration aliases. Move generic MCP imports to mcp.ts, then
- * replace frontend-only projection names with their UI-prefixed equivalents.
- */
-export type MCPDiscoveryPage<T> = MCPDiscoveryPageDTO<T>;
-export type MCPContent = MCPContentDTO;
-export type MCPReadResourceResponseBody = MCPReadResourceResponseBodyDTO;
-export type MCPGetPromptResponseBody = MCPGetPromptResponseBodyDTO;
-export type MCPCompletionResult = MCPCompletionResultDTO;
-export type MCPCompleteArgumentRequestBody = MCPCompleteArgumentRequestBodyDTO;
-export type MCPAuthStatus = MCPAuthStatusDTO;
-export type MCPOAuthAuthorization = MCPOAuthAuthorizationDTO;
-export type MCPServerRuntimeDetails = MCPServerRuntimeDetailsDTO;
-
-export type MCPToolSelection = MCPRuntimeToolSelection;
-export type MCPResourceTemplateSelection = MCPRuntimeResourceTemplateSelection;
-export type MCPPromptSelection = MCPRuntimePromptSelection;
-
-export type MCPAppRenderTarget = UIMCPAppRenderTarget;
-export type MCPAppModelContextUpdate = UIMCPAppModelContextUpdate;
 
 export interface MCPAppResourceReadResult {
 	content: SessionOpaqueJSON;

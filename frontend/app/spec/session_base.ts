@@ -34,7 +34,6 @@ import type {
 import type {
 	MCPAppContextUpdate,
 	MCPAppInstance,
-	MCPAppModelContextUpdate,
 	MCPServerOverride,
 	UIMCPAppModelContextUpdate,
 	UIMCPConversationContext,
@@ -962,17 +961,9 @@ export interface UIRestorableConversationContext {
 	toolChoices: UIToolStoreChoice[];
 	toolSelectionIssues?: UIToolSelectionIssue[];
 	mcpContext?: UIMCPConversationContext;
-	mcpAppContextUpdates?: MCPAppModelContextUpdate[];
+	mcpAppContextUpdates?: UIMCPAppModelContextUpdate[];
 	webSearchChoices: UIToolStoreChoice[];
 	enabledSkillRefs: ArtifactRef[];
 	activeSkillRefs: ArtifactRef[];
 	workspaceSelection?: WorkspaceConversationSelection;
 }
-
-/**
- * Temporary migration aliases. Replace imports before deleting these aliases.
- */
-export type SessionUserMessageSkillTemplateCommand = UserMessageSkillTemplatePreparationRequest;
-export type SessionUserMessageSkillTemplateResult = UserMessageSkillTemplateResult;
-export type SessionInstructionSkillPreviewRequest = InstructionSkillPreviewRequest;
-export type SessionInstructionSkillPreviewResult = InstructionSkillPreviewResult;

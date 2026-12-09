@@ -20,7 +20,7 @@ import type { AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
 import type { ProviderSDKType } from '@/spec/provider_sdk';
 import type { SessionConfiguration } from '@/spec/session_base';
-import type { MCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_mcp';
+import type { UIMCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_mcp';
 import type { SkillRef } from '@/spec/skill';
 import type { ToolArgsTarget, UIToolCatalogEntry, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import type { WorkspaceConversationSelection } from '@/spec/workspace';
@@ -105,8 +105,8 @@ export interface EditorAreaHandle {
 	setConversationToolsFromChoices: (tools: UIToolStoreChoice[]) => void;
 	setToolSelectionIssues: (issues: UIToolSelectionIssue[]) => void;
 	setMCPContextFromMessage: (context?: UIMCPConversationContext) => void;
-	setMCPAppContextUpdatesFromMessage: (updates?: MCPAppModelContextUpdate[]) => void;
-	appendMCPAppContextUpdate: (update: MCPAppModelContextUpdate) => void;
+	setMCPAppContextUpdatesFromMessage: (updates?: UIMCPAppModelContextUpdate[]) => void;
+	appendMCPAppContextUpdate: (update: UIMCPAppModelContextUpdate) => void;
 	clearMCPContext: () => void;
 	setWebSearchFromChoices: (tools: UIToolStoreChoice[]) => void;
 	applyAttachmentsDrop: (payload: AttachmentsDroppedPayload) => void;
@@ -279,7 +279,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const isSubmittingRef = useRef(false);
 	const submitVisualFrameRef = useRef<number | null>(null);
 
-	const [mcpAppContextUpdates, setMCPAppContextUpdates] = useState<MCPAppModelContextUpdate[]>([]);
+	const [mcpAppContextUpdates, setMCPAppContextUpdates] = useState<UIMCPAppModelContextUpdate[]>([]);
 	const [toolOutputs, setToolOutputs] = useState<UIToolOutput[]>([]);
 	const [renderOnlySkillRefs, setRenderOnlySkillRefs] = useState<SkillRef[]>([]);
 

@@ -22,11 +22,12 @@ import type {
 	MCPPromptRef,
 	MCPResourceRef,
 	MCPResourceTemplateRef,
+	MCPRuntimePromptSelection,
+	MCPRuntimeResourceTemplateSelection,
 	MCPRuntimeServerID,
 	MCPServerView,
 	MCPToolCapability,
 } from '@/spec/mcp';
-import type { MCPPromptSelection, MCPResourceTemplateSelection } from '@/spec/session_mcp';
 import {
 	getMCPStatusBadgeClass,
 	getMCPStatusLabel,
@@ -307,7 +308,7 @@ function MCPArgumentFields({
 	server: MCPRuntimeServerID;
 	refType: UIMCPCompletionRefType;
 	name: string;
-	item: MCPPromptSelection | MCPResourceTemplateSelection;
+	item: MCPRuntimePromptSelection | MCPRuntimeResourceTemplateSelection;
 	disabled?: boolean;
 	onValueChange: (argumentName: string, value: string) => void;
 }) {

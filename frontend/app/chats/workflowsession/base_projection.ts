@@ -6,6 +6,7 @@ import type {
 	UIToolCall,
 	UIToolOutput,
 } from '@/spec/inference';
+import type { MCPContent } from '@/spec/mcp';
 import type {
 	SessionConfiguration,
 	SessionConversationMessage,
@@ -15,7 +16,7 @@ import type {
 	UIConversation,
 	UIConversationMessage,
 } from '@/spec/session_base';
-import type { MCPAppInstance, MCPAppRenderTarget, MCPContent } from '@/spec/session_mcp';
+import type { MCPAppInstance, UIMCPAppRenderTarget } from '@/spec/session_mcp';
 import type { SessionToolCall, SessionToolResult } from '@/spec/session_tool';
 import { ContentItemKind, RoleEnum, Status, UIToolCallStatus } from '@/spec/inference';
 import { SessionMessageRole, SessionOperationState, SessionTurnState } from '@/spec/session_base';
@@ -309,7 +310,7 @@ function appRenderTarget(
 	app: MCPAppInstance | undefined,
 	sessionSnapshot: SessionSnapshot,
 	turn: SessionTurn | undefined
-): MCPAppRenderTarget | undefined {
+): UIMCPAppRenderTarget | undefined {
 	if (!app || !turn) {
 		return undefined;
 	}

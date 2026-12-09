@@ -1,5 +1,5 @@
 import type { UIToolOutput } from '@/spec/inference';
-import type { MCPAppRenderTarget } from '@/spec/session_mcp';
+import type { UIMCPAppRenderTarget } from '@/spec/session_mcp';
 
 /**
  * Runtime-only handle for one MCP App view. Apps are never persisted; this
@@ -7,7 +7,7 @@ import type { MCPAppRenderTarget } from '@/spec/session_mcp';
  */
 export interface MCPAppInstance {
 	instanceID: string;
-	session: MCPAppRenderTarget;
+	session: UIMCPAppRenderTarget;
 	server: string;
 	resourceUri: string;
 	mimeType?: string;

@@ -3,7 +3,7 @@ import type { Attachment, AttachmentHandle, UIAttachment } from '@/spec/attachme
 import type { UIToolOutput } from '@/spec/inference';
 import type { SessionActiveSkillOverride, SessionConfiguration, SessionInstructionOverride } from '@/spec/session_base';
 import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/spec/session_core';
-import type { MCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_mcp';
+import type { UIMCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_mcp';
 import type { WorkflowSubmitLimits } from '@/spec/session_workflow';
 import type { SkillRef } from '@/spec/skill';
 import type { UISelectedToolStoreChoice, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
@@ -42,7 +42,7 @@ export interface EditorExternalMessage {
 	toolChoices?: UIToolStoreChoice[];
 	toolSelectionIssues?: UIToolSelectionIssue[];
 	mcpContext?: UIMCPConversationContext;
-	mcpAppContextUpdates?: MCPAppModelContextUpdate[];
+	mcpAppContextUpdates?: UIMCPAppModelContextUpdate[];
 	toolOutputs?: UIToolOutput[];
 	enabledSkillRefs?: SkillRef[];
 	activeSkillRefs?: SkillRef[];
@@ -78,7 +78,7 @@ export interface EditorSubmitPayload {
 	toolOutputs: UIToolOutput[];
 	finalToolChoices: UIToolStoreChoice[];
 	mcpContext?: UIMCPConversationContext;
-	mcpAppContextUpdates?: MCPAppModelContextUpdate[];
+	mcpAppContextUpdates?: UIMCPAppModelContextUpdate[];
 	enabledSkillRefs?: SkillRef[];
 	enabledSkillSelections?: SessionArtifactSelection[];
 	activeSkillRefs?: SkillRef[];

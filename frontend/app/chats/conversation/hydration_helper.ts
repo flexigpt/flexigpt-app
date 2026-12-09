@@ -1,7 +1,7 @@
 import type { ArtifactRef } from '@/spec/artifact';
 import type { ModelParam } from '@/spec/inference';
 import type { UIConversation, UIConversationMessage, UIRestorableConversationContext } from '@/spec/session_base';
-import type { MCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_mcp';
+import type { UIMCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_mcp';
 import type { SkillRef } from '@/spec/skill';
 import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import type { WorkspaceConversationSelection } from '@/spec/workspace';
@@ -39,7 +39,7 @@ function deriveMCPContextFromMessages(messages: UIConversationMessage[]): UIMCPC
 
 function deriveMCPAppContextUpdatesFromMessages(
 	messages: UIConversationMessage[]
-): MCPAppModelContextUpdate[] | undefined {
+): UIMCPAppModelContextUpdate[] | undefined {
 	for (let i = messages.length - 1; i >= 0; i -= 1) {
 		const message = messages[i];
 		if (message.role !== RoleEnum.User) {

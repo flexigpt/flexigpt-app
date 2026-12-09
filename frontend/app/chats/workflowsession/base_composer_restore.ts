@@ -1,15 +1,15 @@
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
-import type { MCPPromptRef, MCPResourceRef, MCPResourceTemplateRef } from '@/spec/mcp';
+import type {
+	MCPPromptRef,
+	MCPResourceRef,
+	MCPResourceTemplateRef,
+	MCPRuntimePromptSelection,
+	MCPRuntimeResourceTemplateSelection,
+	MCPRuntimeToolSelection,
+} from '@/spec/mcp';
 import type { SessionActiveSkillOverride, SessionArtifactOverride, SessionToolOverride } from '@/spec/session_base';
 import type { SessionArtifactSelection } from '@/spec/session_core';
-import type {
-	MCPPromptSelection,
-	MCPResourceTemplateSelection,
-	MCPServerOverride,
-	MCPServerSelection,
-	MCPToolSelection,
-	UIMCPConversationContext,
-} from '@/spec/session_mcp';
+import type { MCPServerOverride, MCPServerSelection, UIMCPConversationContext } from '@/spec/session_mcp';
 import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/spec/artifact';
 import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_core';
@@ -292,8 +292,8 @@ export async function hydrateSessionMCPOverrides(
 	);
 	const servers = [];
 	const resources: MCPResourceRef[] = [];
-	const resourceTemplates: MCPResourceTemplateSelection[] = [];
-	const prompts: MCPPromptSelection[] = [];
+	const resourceTemplates: MCPRuntimeResourceTemplateSelection[] = [];
+	const prompts: MCPRuntimePromptSelection[] = [];
 
 	for (const selection of selections) {
 		const runtimeServerID = serverIDs.get(`${selection.server.rootID}:${selection.server.artifactID}`);
@@ -301,12 +301,12 @@ export async function hydrateSessionMCPOverrides(
 			throw new Error(`MCP server "${selection.server.artifactID}" could not be restored.`);
 		}
 
-		const selectedTools: MCPToolSelection[] = (selection.selectedTools ?? []).map(tool => ({
+		const selectedTools: MCPRuntimeToolSelection[] = (selection.selectedTools ?? []).map(tool => ({
 			server: runtimeServerID,
 			toolName: tool.toolName,
 			digest: tool.expectedDigest,
-			approvalRule: tool.approvalRule as MCPToolSelection['approvalRule'],
-			executionMode: tool.executionMode as MCPToolSelection['executionMode'],
+			approvalRule: tool.approvalRule as MCPRuntimeToolSelection['approvalRule'],
+			executionMode: tool.executionMode as MCPRuntimeToolSelection['executionMode'],
 		}));
 
 		servers.push({
@@ -332,7 +332,7 @@ export async function hydrateSessionMCPOverrides(
 				displayName: template.uriTemplate,
 				digest: template.expectedDigest,
 				argumentValues: template.arguments,
-			} satisfies MCPResourceTemplateRef & MCPResourceTemplateSelection);
+			} satisfies MCPResourceTemplateRef & MCPRuntimeResourceTemplateSelection);
 		}
 
 		for (const prompt of selection.prompts ?? []) {
@@ -342,7 +342,7 @@ export async function hydrateSessionMCPOverrides(
 				displayName: prompt.promptName,
 				digest: prompt.expectedDigest,
 				argumentValues: prompt.arguments,
-			} satisfies MCPPromptRef & MCPPromptSelection);
+			} satisfies MCPPromptRef & MCPRuntimePromptSelection);
 		}
 	}
 

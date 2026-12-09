@@ -1,4 +1,4 @@
-import type { MCPContent } from '@/spec/session_mcp';
+import type { MCPContent } from '@/spec/mcp';
 
 import { isJSONObject } from '@/lib/jsonschema_utils';
 

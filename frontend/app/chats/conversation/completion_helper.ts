@@ -9,7 +9,7 @@ import type {
 	URLCitation,
 	WebSearchToolOutputItemUnion,
 } from '@/spec/inference';
-import type { MCPToolSelection } from '@/spec/session_mcp';
+import type { MCPRuntimeToolSelection } from '@/spec/mcp';
 import type { UIToolOutputUnion, UIToolSelection, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import { CitationKind, ContentItemKind, ImageDetail, OutputKind, UIToolCallStatus } from '@/spec/inference';
 import { ToolImplType, ToolStoreChoiceType, UIToolOutputKind } from '@/spec/tool';
@@ -115,8 +115,8 @@ export function getDebugDetailsMarkdown(
 
 function findMCPToolSelectionForToolLike(
 	value: { choiceID?: string; name?: string },
-	mcpToolSelectionMap?: Map<string, MCPToolSelection>
-): MCPToolSelection | undefined {
+	mcpToolSelectionMap?: Map<string, MCPRuntimeToolSelection>
+): MCPRuntimeToolSelection | undefined {
 	if (!mcpToolSelectionMap) {
 		return undefined;
 	}
@@ -176,7 +176,7 @@ function collectToolCallsFromOutputs(
 export function deriveUIFieldsFromOutputUnion(
 	outputs: OutputUnion[] | undefined,
 	choiceMap: Map<string, UIToolStoreChoice>,
-	mcpToolSelectionMap?: Map<string, MCPToolSelection>,
+	mcpToolSelectionMap?: Map<string, MCPRuntimeToolSelection>,
 	selectionIssues?: Map<string, UIToolSelectionIssue>
 ): {
 	uiContent: string;
@@ -318,7 +318,7 @@ function toolSelectionFromChoice(choice: UIToolSelection): UIToolSelection {
 function deriveUIToolCallFromToolCall(
 	toolCall: ToolCall | undefined,
 	choiceMap: Map<string, UIToolStoreChoice>,
-	mcpToolSelectionMap?: Map<string, MCPToolSelection>,
+	mcpToolSelectionMap?: Map<string, MCPRuntimeToolSelection>,
 	selectionIssues?: Map<string, UIToolSelectionIssue>
 ): UIToolCall | undefined {
 	if (!toolCall) {
@@ -445,7 +445,7 @@ function buildUIToolOutputFromToolOutput(
 	out: ToolOutput,
 	choiceMap: Map<string, UIToolStoreChoice>,
 	toolCallMap?: Map<string, ToolCall>,
-	mcpToolSelectionMap?: Map<string, MCPToolSelection>,
+	mcpToolSelectionMap?: Map<string, MCPRuntimeToolSelection>,
 	selectionIssues?: Map<string, UIToolSelectionIssue>
 ): UIToolOutput {
 	const isError = out.isError;

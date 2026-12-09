@@ -20,10 +20,10 @@ import type {
 	UpdatePluginRequest,
 } from '@/spec/plugin';
 import type {
-	SessionInstructionSkillPreviewRequest,
-	SessionInstructionSkillPreviewResult,
-	SessionUserMessageSkillTemplateCommand,
-	SessionUserMessageSkillTemplateResult,
+	InstructionSkillPreviewRequest,
+	InstructionSkillPreviewResult,
+	UserMessageSkillTemplatePreparationRequest,
+	UserMessageSkillTemplateResult,
 } from '@/spec/session_base';
 import type {
 	ArtifactSkillDetails,
@@ -709,9 +709,7 @@ export class SkillManagementAPI {
 		return this.store.getArtifactSkillDetails(skill, expectedRevision);
 	}
 
-	previewInstructionSkill(
-		command: SessionInstructionSkillPreviewRequest
-	): Promise<SessionInstructionSkillPreviewResult> {
+	previewInstructionSkill(command: InstructionSkillPreviewRequest): Promise<InstructionSkillPreviewResult> {
 		return this.sessions.previewInstructionSkill(command);
 	}
 
@@ -775,8 +773,8 @@ export class SkillManagementAPI {
 	}
 
 	prepareUserMessageSkillTemplate(
-		command: SessionUserMessageSkillTemplateCommand
-	): Promise<SessionUserMessageSkillTemplateResult> {
+		command: UserMessageSkillTemplatePreparationRequest
+	): Promise<UserMessageSkillTemplateResult> {
 		return this.sessions.prepareUserMessageSkillTemplate(command);
 	}
 

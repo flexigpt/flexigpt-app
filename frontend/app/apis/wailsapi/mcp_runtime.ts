@@ -1,19 +1,17 @@
 import type {
+	MCPCompleteArgumentRequestBody,
+	MCPCompletionResult,
+	MCPContent,
+	MCPDiscoveryPage,
+	MCPGetPromptResponseBody,
 	MCPPromptRef,
+	MCPReadResourceResponseBody,
 	MCPResourceRef,
 	MCPResourceTemplateRef,
 	MCPRuntimeServerID,
 	MCPServerRuntimeSnapshot,
 	MCPToolCapability,
 } from '@/spec/mcp';
-import type {
-	MCPCompleteArgumentRequestBody,
-	MCPCompletionResult,
-	MCPContent,
-	MCPDiscoveryPage,
-	MCPGetPromptResponseBody,
-	MCPReadResourceResponseBody,
-} from '@/spec/session_mcp';
 import {
 	MCPApprovalRule,
 	MCPContentType,

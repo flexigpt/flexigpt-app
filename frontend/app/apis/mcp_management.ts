@@ -4,10 +4,15 @@ import type {
 	MCPAuthenticationDeclaration,
 	MCPAuthHealth,
 	MCPAuthSettings,
+	MCPCompleteArgumentRequestBody,
+	MCPCompletionResult,
+	MCPDiscoveryPage,
+	MCPGetPromptResponseBody,
 	MCPHTTPSecretDraft,
 	MCPPluginView,
 	MCPPolicy,
 	MCPPromptRef,
+	MCPReadResourceResponseBody,
 	MCPResourceRef,
 	MCPResourceTemplateRef,
 	MCPRuntimeServerID,
@@ -17,6 +22,7 @@ import type {
 	MCPServerDraft,
 	MCPServerInstallationDataView,
 	MCPServerListItem,
+	MCPServerRuntimeDetails,
 	MCPServerRuntimeSnapshot,
 	MCPServerSetupView,
 	MCPServerView,
@@ -37,14 +43,6 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/spec/plugin';
-import type {
-	MCPCompleteArgumentRequestBody,
-	MCPCompletionResult,
-	MCPDiscoveryPage,
-	MCPGetPromptResponseBody,
-	MCPReadResourceResponseBody,
-	MCPServerRuntimeDetails,
-} from '@/spec/session_mcp';
 import type { ResolvedToolView } from '@/spec/tool';
 import { ArtifactState } from '@/spec/artifact';
 import {

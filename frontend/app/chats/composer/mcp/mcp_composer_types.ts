@@ -5,18 +5,16 @@ import type {
 	MCPPromptRef,
 	MCPResourceRef,
 	MCPResourceTemplateRef,
+	MCPRuntimePromptSelection,
+	MCPRuntimeResourceTemplateSelection,
 	MCPRuntimeServerID,
+	MCPRuntimeToolSelection,
 	MCPServerRuntimeSnapshot,
 	MCPServerView,
 	MCPToolCapability,
 	MCPTransportType,
 } from '@/spec/mcp';
-import type {
-	MCPPromptSelection,
-	MCPResourceTemplateSelection,
-	MCPToolSelection,
-	UIMCPConversationContext,
-} from '@/spec/session_mcp';
+import type { UIMCPConversationContext } from '@/spec/session_mcp';
 import { MCPToolExposure } from '@/spec/session_mcp';
 
 export interface MCPComposerServerOption {
@@ -41,10 +39,10 @@ export interface MCPComposerServerSelection {
 	server: MCPRuntimeServerID;
 	snapshotDigest?: string;
 	toolExposure: MCPToolExposure;
-	selectedTools: MCPToolSelection[];
+	selectedTools: MCPRuntimeToolSelection[];
 	selectedResources: MCPResourceRef[];
-	selectedResourceTemplates: MCPResourceTemplateSelection[];
-	selectedPrompts: MCPPromptSelection[];
+	selectedResourceTemplates: MCPRuntimeResourceTemplateSelection[];
+	selectedPrompts: MCPRuntimePromptSelection[];
 	includeServerInstructions?: boolean;
 }
 
@@ -141,7 +139,7 @@ export function mcpServerKey(server: MCPRuntimeServerID): string {
 	return server;
 }
 
-export function mcpToolKey(tool: Pick<MCPToolCapability | MCPToolSelection, 'server' | 'toolName'>): string {
+export function mcpToolKey(tool: Pick<MCPToolCapability | MCPRuntimeToolSelection, 'server' | 'toolName'>): string {
 	return `${mcpServerKey(tool.server)}::${tool.toolName}`;
 }
 
