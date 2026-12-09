@@ -1,7 +1,7 @@
 import type { ArtifactRef } from '@/spec/artifact';
 import type { ModelParam } from '@/spec/inference';
 import type { UIConversation, UIConversationMessage, UIRestorableConversationContext } from '@/spec/session_base';
-import type { UIMCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_mcp';
+import type { UIMCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_base_mcp';
 import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import type { WorkspaceConversationSelection } from '@/spec/workspace';
 import { RoleEnum } from '@/spec/inference';

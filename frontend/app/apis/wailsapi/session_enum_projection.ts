@@ -13,13 +13,13 @@ import type {
 	SessionUserInput,
 	SessionWorkspaceSelectionIntent,
 } from '@/spec/session_base';
-import type { MCPServerOverride, MCPServerSelection } from '@/spec/session_mcp';
+import type { MCPServerOverride, MCPServerSelection } from '@/spec/session_base_mcp';
 import type {
 	DirectToolInvocation,
 	DirectToolResponse,
 	SessionToolResult,
 	ToolExecutionResult,
-} from '@/spec/session_tool';
+} from '@/spec/session_base_tool';
 import { AttachmentContentBlockMode, AttachmentKind, AttachmentReferenceKind } from '@/spec/attachment';
 import { ContentItemKind, ImageDetail, ToolType } from '@/spec/inference';
 import {
@@ -39,8 +39,8 @@ import {
 	SessionTurnState,
 	SessionWorkspaceContextOutcome,
 } from '@/spec/session_base';
-import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_core';
-import { MCPToolExposure } from '@/spec/session_mcp';
+import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_base_core';
+import { MCPToolExposure } from '@/spec/session_base_mcp';
 import {
 	DirectToolOrigin,
 	DirectToolState,
@@ -52,7 +52,7 @@ import {
 	SessionWaitKind,
 	SessionWaitResolution,
 	SessionWaitStatus,
-} from '@/spec/session_tool';
+} from '@/spec/session_base_tool';
 
 import {
 	enumFromWails,

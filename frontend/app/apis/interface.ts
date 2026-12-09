@@ -105,14 +105,19 @@ import type {
 	UserMessageSkillTemplatePreparationRequest,
 	UserMessageSkillTemplateResult,
 } from '@/spec/session_base';
-import type { SessionID, TurnID } from '@/spec/session_core';
+import type { SessionID, TurnID } from '@/spec/session_base_core';
 import type {
 	MCPAppExecuteToolCommand,
 	MCPAppOpenViewCommand,
 	MCPAppReadResourceRequest,
 	MCPAppResourceReadResult,
 	MCPAppStageContextCommand,
-} from '@/spec/session_mcp';
+} from '@/spec/session_base_mcp';
+import type {
+	DirectToolResponse,
+	ExecuteDirectToolCommand,
+	ResolveDirectToolWaitCommand,
+} from '@/spec/session_base_tool';
 import type {
 	ListExecutionsRequest,
 	ListSessionsRequest,
@@ -121,7 +126,6 @@ import type {
 	WorkflowExecutionListItem,
 	WorkflowSessionPage,
 } from '@/spec/session_store';
-import type { DirectToolResponse, ExecuteDirectToolCommand, ResolveDirectToolWaitCommand } from '@/spec/session_tool';
 import type {
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,

@@ -18,7 +18,7 @@ import { Menu, MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariaki
 import type { AttachmentHandle } from '@/spec/attachment';
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
 import type { SessionOperationResolutionSummary } from '@/spec/session_base';
-import type { MCPAppContextUpdate } from '@/spec/session_mcp';
+import type { MCPAppContextUpdate } from '@/spec/session_base_mcp';
 import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import { AttachmentContentBlockMode, AttachmentKind } from '@/spec/attachment';
 import { MCPExecutionMode } from '@/spec/mcp';

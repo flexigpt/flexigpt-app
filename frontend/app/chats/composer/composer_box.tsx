@@ -5,7 +5,7 @@ import type { AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
 import type { UIModelOption } from '@/spec/model';
 import type { SessionConfiguration, UIRestorableConversationContext } from '@/spec/session_base';
-import type { UIMCPAppModelContextUpdate } from '@/spec/session_mcp';
+import type { UIMCPAppModelContextUpdate } from '@/spec/session_base_mcp';
 import type { UIToolStoreChoice } from '@/spec/tool';
 import type { WorkflowSelectionRequest } from '@/spec/workflow';
 import { SkillSessionSyncMode } from '@/spec/skill';

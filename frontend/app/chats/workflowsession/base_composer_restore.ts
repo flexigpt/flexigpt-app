@@ -8,11 +8,11 @@ import type {
 	MCPRuntimeToolSelection,
 } from '@/spec/mcp';
 import type { SessionActiveSkillOverride, SessionArtifactOverride, SessionToolOverride } from '@/spec/session_base';
-import type { SessionArtifactSelection } from '@/spec/session_core';
-import type { MCPServerOverride, MCPServerSelection, UIMCPConversationContext } from '@/spec/session_mcp';
+import type { SessionArtifactSelection } from '@/spec/session_base_core';
+import type { MCPServerOverride, MCPServerSelection, UIMCPConversationContext } from '@/spec/session_base_mcp';
 import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/spec/artifact';
-import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_core';
+import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_base_core';
 
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 

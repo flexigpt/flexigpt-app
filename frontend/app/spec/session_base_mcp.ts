@@ -22,7 +22,7 @@ import type {
 	SessionRevision,
 	ToolCallID,
 	TurnID,
-} from '@/spec/session_core';
+} from '@/spec/session_base_core';
 
 /**
  * Durable Session-owned MCP selection.

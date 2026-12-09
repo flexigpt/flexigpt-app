@@ -1,5 +1,5 @@
 import type { SessionSnapshot, UIConversation } from '@/spec/session_base';
-import type { SessionID, TurnID } from '@/spec/session_core';
+import type { SessionID, TurnID } from '@/spec/session_base_core';
 import type { UnifiedSessionSnapshot, WorkflowExecutionID } from '@/spec/session_workflow';
 
 import { ensureMakeID } from '@/lib/uuid_utils';

@@ -1,7 +1,7 @@
 import type { SessionSnapshot } from '@/spec/session_base';
-import type { SessionWait } from '@/spec/session_tool';
+import type { SessionWait } from '@/spec/session_base_tool';
 import type { UnifiedSessionSnapshot, WorkflowWait } from '@/spec/session_workflow';
-import { SessionWaitKind, SessionWaitStatus } from '@/spec/session_tool';
+import { SessionWaitKind, SessionWaitStatus } from '@/spec/session_base_tool';
 import { WorkflowWaitKind, WorkflowWaitStatus } from '@/spec/session_workflow';
 
 import type { WorkflowSessionReviewItem } from '@/chats/workflowsession/workflow_review';

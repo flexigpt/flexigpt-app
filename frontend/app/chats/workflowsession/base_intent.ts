@@ -9,13 +9,13 @@ import type {
 	SessionToolOverride,
 	SessionUserInput,
 } from '@/spec/session_base';
-import type { SessionArtifactSelection } from '@/spec/session_core';
-import type { MCPAppContextUpdate, MCPServerOverride, MCPServerSelection } from '@/spec/session_mcp';
+import type { SessionArtifactSelection } from '@/spec/session_base_core';
+import type { MCPAppContextUpdate, MCPServerOverride, MCPServerSelection } from '@/spec/session_base_mcp';
 import type { WorkspaceConversationResourceSelectionRef, WorkspaceRuntimePlan } from '@/spec/workspace';
 import { artifactRefKey } from '@/spec/artifact';
 import { SessionModelDefaultField } from '@/spec/session_base';
-import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_core';
-import { MCPToolExposure } from '@/spec/session_mcp';
+import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_base_core';
+import { MCPToolExposure } from '@/spec/session_base_mcp';
 
 import { mcpManagementAPI } from '@/apis/baseapi';
 import { toolIdentityKey } from '@/apis/tool_management';

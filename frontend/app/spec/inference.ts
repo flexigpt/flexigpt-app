@@ -1,5 +1,5 @@
 import type { MCPRuntimeToolSelection } from '@/spec/mcp';
-import type { UIMCPAppRenderTarget, UIMCPToolAppRenderInfo } from '@/spec/session_mcp';
+import type { UIMCPAppRenderTarget, UIMCPToolAppRenderInfo } from '@/spec/session_base_mcp';
 import type { ToolStoreChoiceType, UIToolOutputUnion, UIToolSelection, UIToolStoreChoice } from '@/spec/tool';
 
 export enum RoleEnum {

@@ -14,8 +14,8 @@ import type {
 	MCPToolCapability,
 	MCPTransportType,
 } from '@/spec/mcp';
-import type { UIMCPConversationContext } from '@/spec/session_mcp';
-import { MCPToolExposure } from '@/spec/session_mcp';
+import type { UIMCPConversationContext } from '@/spec/session_base_mcp';
+import { MCPToolExposure } from '@/spec/session_base_mcp';
 
 export interface MCPComposerServerOption {
 	plugin: MCPPluginView;

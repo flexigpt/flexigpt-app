@@ -1,4 +1,4 @@
-import type { SessionArtifactSelection, SessionID, SessionOpaqueJSON } from '@/spec/session_core';
+import type { SessionArtifactSelection, SessionID, SessionOpaqueJSON } from '@/spec/session_base_core';
 
 /**
  * Workflow declaration-selection and workflow discovery contracts.

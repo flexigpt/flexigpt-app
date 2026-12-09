@@ -31,8 +31,8 @@ import type {
 	ToolResultID,
 	TurnID,
 	WaitID,
-} from '@/spec/session_core';
-import type { DirectToolInvocation, ToolExecutionResult } from '@/spec/session_tool';
+} from '@/spec/session_base_core';
+import type { DirectToolInvocation, ToolExecutionResult } from '@/spec/session_base_tool';
 import type { WorkflowSelectionRequest } from '@/spec/workflow';
 
 /**

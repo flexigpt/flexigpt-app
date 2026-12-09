@@ -1,6 +1,6 @@
 import type { SessionTurn } from '@/spec/session_base';
 import { SessionTurnState } from '@/spec/session_base';
-import { SessionToolCallState, SessionWaitStatus } from '@/spec/session_tool';
+import { SessionToolCallState, SessionWaitStatus } from '@/spec/session_base_tool';
 
 /**
  * A waiting Turn is still active, but is not necessarily busy generating.

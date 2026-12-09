@@ -1,12 +1,12 @@
 import type { ConversationProjection, SessionRuntimeEvent } from '@/spec/session_base';
-import type { SessionArtifactSelection } from '@/spec/session_core';
+import type { SessionArtifactSelection } from '@/spec/session_base_core';
+import type { DirectToolResponse } from '@/spec/session_base_tool';
 import type {
 	SemanticSessionExport,
 	WorkflowExecutionListItem,
 	WorkflowSessionListItem,
 	WorkflowSessionPage,
 } from '@/spec/session_store';
-import type { DirectToolResponse } from '@/spec/session_tool';
 import type {
 	SessionWorkflowCommandRejection,
 	SessionWorkflowTurnProvenance,

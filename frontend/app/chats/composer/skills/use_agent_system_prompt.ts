@@ -5,7 +5,7 @@ import type { ModelParam } from '@/spec/inference';
 import type { SessionConfiguration, SessionInstructionOverride } from '@/spec/session_base';
 import { PREVIOUS_CONVO_SYSTEM_PROMPT_IDENTITY_KEY, PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID } from '@/spec/model';
 import { SessionModelDefaultField } from '@/spec/session_base';
-import { SessionCollectionOverrideMode } from '@/spec/session_core';
+import { SessionCollectionOverrideMode } from '@/spec/session_base_core';
 
 import { dedupeStringArray } from '@/lib/obj_utils';
 

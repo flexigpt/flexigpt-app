@@ -11,9 +11,9 @@ import type {
 	MCPToolCapability,
 	UIMCPRuntimeServerView,
 } from '@/spec/mcp';
-import type { UIMCPConversationContext } from '@/spec/session_mcp';
+import type { UIMCPConversationContext } from '@/spec/session_base_mcp';
 import { MCPServerStatus, MCPServerType, MCPTransportType } from '@/spec/mcp';
-import { MCPToolExposure } from '@/spec/session_mcp';
+import { MCPToolExposure } from '@/spec/session_base_mcp';
 
 import { getErrorMessage } from '@/lib/error_utils';
 import { areComparableValuesEqual, omitManyKeys } from '@/lib/obj_utils';

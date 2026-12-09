@@ -2,7 +2,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { ArtifactRef } from '@/spec/artifact';
-import type { SessionArtifactSelection } from '@/spec/session_core';
+import type { SessionArtifactSelection } from '@/spec/session_base_core';
 import { ArtifactState } from '@/spec/artifact';
 import { SkillInsert, SkillSessionSyncMode } from '@/spec/skill';
 

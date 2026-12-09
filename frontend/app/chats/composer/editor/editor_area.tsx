@@ -21,7 +21,7 @@ import type { AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
 import type { ProviderSDKType } from '@/spec/provider_sdk';
 import type { SessionConfiguration } from '@/spec/session_base';
-import type { UIMCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_mcp';
+import type { UIMCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_base_mcp';
 import type { ToolArgsTarget, UIToolCatalogEntry, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import type { WorkspaceConversationSelection } from '@/spec/workspace';
 import { SkillSessionSyncMode } from '@/spec/skill';

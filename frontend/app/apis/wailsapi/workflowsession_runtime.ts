@@ -19,7 +19,7 @@ import type {
 	UserMessageSkillTemplatePreparationRequest,
 	UserMessageSkillTemplateResult,
 } from '@/spec/session_base';
-import type { SessionCommandMeta, SessionID, TurnID } from '@/spec/session_core';
+import type { SessionCommandMeta, SessionID, TurnID } from '@/spec/session_base_core';
 import type {
 	MCPAppContextUpdate,
 	MCPAppExecuteToolCommand,
@@ -27,7 +27,12 @@ import type {
 	MCPAppReadResourceRequest,
 	MCPAppResourceReadResult,
 	MCPAppStageContextCommand,
-} from '@/spec/session_mcp';
+} from '@/spec/session_base_mcp';
+import type {
+	DirectToolResponse,
+	ExecuteDirectToolCommand,
+	ResolveDirectToolWaitCommand,
+} from '@/spec/session_base_tool';
 import type {
 	ListExecutionsRequest,
 	ListSessionsRequest,
@@ -36,7 +41,6 @@ import type {
 	WorkflowExecutionListItem,
 	WorkflowSessionPage,
 } from '@/spec/session_store';
-import type { DirectToolResponse, ExecuteDirectToolCommand, ResolveDirectToolWaitCommand } from '@/spec/session_tool';
 import type {
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
@@ -72,7 +76,7 @@ import type {
 	WorkflowSelectionRequest,
 } from '@/spec/workflow';
 import { SessionAutomationHoldScope } from '@/spec/session_base';
-import { DirectToolOrigin, DirectToolTargetKind, SessionWaitResolution } from '@/spec/session_tool';
+import { DirectToolOrigin, DirectToolTargetKind, SessionWaitResolution } from '@/spec/session_base_tool';
 import { WorkflowTriggerRegistrationState, WorkflowWaitResolution, WorkflowWorkItemID } from '@/spec/session_workflow';
 
 import type { IWorkflowSessionTransportAPI } from '@/apis/interface';

@@ -1,6 +1,6 @@
 import type { Attachment, AttachmentHandle, AttachmentReference } from '@/spec/attachment';
 import type { SessionConfiguration, SessionContinuation, SessionUserInput } from '@/spec/session_base';
-import type { MCPAppContextUpdate } from '@/spec/session_mcp';
+import type { MCPAppContextUpdate } from '@/spec/session_base_mcp';
 import { AttachmentKind, AttachmentReferenceKind } from '@/spec/attachment';
 
 function attachmentHandleKey(handle: AttachmentHandle): string {

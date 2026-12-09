@@ -16,8 +16,8 @@ import { FiChevronDown, FiChevronUp, FiEdit, FiMinimize2, FiPause, FiPlay, FiSqu
 import type { Attachment } from '@/spec/attachment';
 import type { UIToolCall } from '@/spec/inference';
 import type { SessionConfiguration, SessionTurn, UIConversation, UIConversationMessage } from '@/spec/session_base';
-import type { SessionOpaqueJSON } from '@/spec/session_core';
-import type { SessionWaitResolution } from '@/spec/session_tool';
+import type { SessionOpaqueJSON } from '@/spec/session_base_core';
+import type { SessionWaitResolution } from '@/spec/session_base_tool';
 import { RoleEnum, UIToolCallStatus } from '@/spec/inference';
 import { MCPExecutionMode } from '@/spec/mcp';
 import { SessionAutomationHoldScope, SessionOperationState } from '@/spec/session_base';

@@ -9,7 +9,7 @@ import type {
 	ToolCallID,
 	ToolResultID,
 	WaitID,
-} from '@/spec/session_core';
+} from '@/spec/session_base_core';
 
 /**
  * BaseSession Tool, direct-Tool, and Tool-owned wait contracts.

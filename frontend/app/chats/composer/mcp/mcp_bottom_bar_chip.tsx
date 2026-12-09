@@ -37,7 +37,7 @@ import {
 	MCPServerStatus,
 	UIMCPCompletionRefType,
 } from '@/spec/mcp';
-import { MCPToolExposure } from '@/spec/session_mcp';
+import { MCPToolExposure } from '@/spec/session_base_mcp';
 
 import { mcpManagementAPI } from '@/apis/baseapi';
 import {

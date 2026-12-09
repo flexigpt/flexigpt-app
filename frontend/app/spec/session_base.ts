@@ -31,7 +31,7 @@ import type {
 	ToolResultID,
 	TurnID,
 	WaitID,
-} from '@/spec/session_core';
+} from '@/spec/session_base_core';
 import type {
 	MCPAppContextUpdate,
 	MCPAppInstance,
@@ -39,7 +39,7 @@ import type {
 	UIMCPAppModelContextUpdate,
 	UIMCPConversationContext,
 	UIMCPProviderToolMapping,
-} from '@/spec/session_mcp';
+} from '@/spec/session_base_mcp';
 import type {
 	SessionPreparedToolChoice,
 	SessionToolCall,
@@ -47,7 +47,7 @@ import type {
 	SessionToolResult,
 	SessionWait,
 	SessionWaitResolution,
-} from '@/spec/session_tool';
+} from '@/spec/session_base_tool';
 import type { UIToolSelection, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import type { WorkspaceConversationSelection, WorkspaceConversationUsage } from '@/spec/workspace';
 

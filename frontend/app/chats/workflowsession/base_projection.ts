@@ -16,11 +16,11 @@ import type {
 	UIConversation,
 	UIConversationMessage,
 } from '@/spec/session_base';
-import type { MCPAppInstance, UIMCPAppRenderTarget } from '@/spec/session_mcp';
-import type { SessionToolCall, SessionToolResult } from '@/spec/session_tool';
+import type { MCPAppInstance, UIMCPAppRenderTarget } from '@/spec/session_base_mcp';
+import type { SessionToolCall, SessionToolResult } from '@/spec/session_base_tool';
 import { ContentItemKind, RoleEnum, Status, UIToolCallStatus } from '@/spec/inference';
 import { SessionMessageRole, SessionOperationState, SessionTurnState } from '@/spec/session_base';
-import { SessionToolCallState, SessionToolResultKind } from '@/spec/session_tool';
+import { SessionToolCallState, SessionToolResultKind } from '@/spec/session_base_tool';
 import { ToolStoreChoiceType, UIToolOutputKind } from '@/spec/tool';
 
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';

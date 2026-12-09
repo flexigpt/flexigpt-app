@@ -8,7 +8,7 @@ import type {
 	SessionTurn,
 	SessionTurnSnapshot,
 } from '@/spec/session_base';
-import type { MCPAppContextContent, MCPAppContextUpdate } from '@/spec/session_mcp';
+import type { MCPAppContextContent, MCPAppContextUpdate } from '@/spec/session_base_mcp';
 
 import {
 	assertSessionContinuationEnumContract,

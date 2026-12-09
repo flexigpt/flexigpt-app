@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle } from 'react-icons/fi';
 
 import type { MCPContent } from '@/spec/mcp';
-import type { SessionToolResult } from '@/spec/session_tool';
+import type { SessionToolResult } from '@/spec/session_base_tool';
 import { MCP_APP_HTML_MIME_TYPE, MCPContentType } from '@/spec/mcp';
-import { SessionToolCallSource, SessionToolResultKind } from '@/spec/session_tool';
+import { SessionToolCallSource, SessionToolResultKind } from '@/spec/session_base_tool';
 import { UIWorkflowSessionTurnObservationKind } from '@/spec/session_workflow';
 
 import { isJSONObject } from '@/lib/jsonschema_utils';

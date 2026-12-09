@@ -1,5 +1,5 @@
 import type { Session, SessionListItem } from '@/spec/session_base';
-import type { SessionID, SessionRevision, TurnID } from '@/spec/session_core';
+import type { SessionID, SessionRevision, TurnID } from '@/spec/session_base_core';
 import type {
 	WorkflowExecutionID,
 	WorkflowExecutionOutcome,
