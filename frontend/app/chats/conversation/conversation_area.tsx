@@ -17,6 +17,7 @@ import type { Attachment } from '@/spec/attachment';
 import type { UIToolCall } from '@/spec/inference';
 import type { SessionConfiguration, Turn, UIConversation, UIConversationMessage } from '@/spec/session_base';
 import type { SessionToolCall } from '@/spec/session_base_tool';
+import type { WorkflowSelectionRequest } from '@/spec/workflow';
 import { RoleEnum, UIToolCallStatus } from '@/spec/inference';
 import { MCPExecutionMode } from '@/spec/mcp';
 import { SessionAutomationHoldScope, SessionOperationState } from '@/spec/session_base';
@@ -56,6 +57,7 @@ import {
 } from '@/chats/workflowsession/base_tool_actions';
 import { projectBaseConversationTimeline, projectWorkflowSessionTimeline } from '@/chats/workflowsession/timeline';
 import { WorkflowActivityCard } from '@/chats/workflowsession/workflow_activity_card';
+import { workflowSelectionKey } from '@/chats/workflowsession/workflow_input';
 import { WorkflowPreparationNotice } from '@/chats/workflowsession/workflow_preparation_notice';
 import { WorkflowSessionReviewModal } from '@/chats/workflowsession/workflow_review';
 import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';
@@ -65,10 +67,12 @@ import {
 	requireAcceptedWorkflowSessionCommand,
 	workflowExecutionCommandMeta,
 	workflowSessionBaseCommandMeta,
+	workflowSessionCommandMeta,
 } from '@/chats/workflowsession/workflowsession_commands';
 import {
 	manualWorkflowWorkItems,
 	workflowExecutionIsActive,
+	WorkflowManualWorkItemScope,
 	workflowSessionClosingMessage,
 	workflowSessionIsClosing,
 } from '@/chats/workflowsession/workflowsession_lifecycle';
@@ -965,10 +969,20 @@ function ConversationAreaInner(
 		() => collectWorkflowSessionReviewItems(activeTab?.sessionSnapshot, activeWorkflowSnapshot),
 		[activeTab?.sessionSnapshot, activeWorkflowSnapshot]
 	);
-	const workflowManualItems = useMemo(
-		() => manualWorkflowWorkItems(activeForegroundExecution),
-		[activeForegroundExecution]
-	);
+	const workflowManualItems = useMemo(() => {
+		if (!activeWorkflowSnapshot) {
+			return [];
+		}
+
+		return activeWorkflowSnapshot.workflow.executions.flatMap(execution =>
+			manualWorkflowWorkItems(
+				execution,
+				execution.id === activeWorkflowSnapshot.foregroundExecutionID
+					? WorkflowManualWorkItemScope.Foreground
+					: WorkflowManualWorkItemScope.Background
+			)
+		);
+	}, [activeWorkflowSnapshot]);
 	const hasAutomaticToolCalls = activeTurn?.toolCalls?.some(call => call.automatic === true) ?? false;
 	const hasAutomaticToolConfiguration = turnHasAutomaticToolDefaults(activeTurn);
 	const automationHoldEnabled =
@@ -1021,13 +1035,16 @@ function ConversationAreaInner(
 
 	const activeManualComposerRequirementKey = useMemo(() => {
 		const requirements = manualToolActionCalls.map(call => `tool:${call.id}:${call.status}`);
+		for (const item of workflowManualItems) {
+			requirements.push(`workflow:${item.executionID}:${item.workItemID}:${item.canExecute ? 'execute' : 'retry'}`);
+		}
 
 		if (hasContinuationAction) {
 			requirements.push(`continue:${activeTurn?.continuation.revision ?? ''}`);
 		}
 
 		return requirements.length > 0 ? `${activeTurn?.id ?? ''}:${requirements.join('|')}` : undefined;
-	}, [activeTurn, hasContinuationAction, manualToolActionCalls]);
+	}, [activeTurn, hasContinuationAction, manualToolActionCalls, workflowManualItems]);
 
 	const dismissedManualComposerRequirementKey = activeTabId
 		? dismissedManualComposerRequirementKeyByTab[activeTabId]
@@ -1572,6 +1589,51 @@ function ConversationAreaInner(
 				});
 		},
 		[activeTabId, setSessionActionErrorState]
+	);
+
+	const selectWorkflowForTab = useCallback(
+		async (tabId: string, selection: WorkflowSelectionRequest): Promise<boolean> => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
+			if (!tab?.sessionID) {
+				return true;
+			}
+
+			try {
+				const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+				const currentSelection: WorkflowSelectionRequest | undefined = snapshot.selection
+					? {
+							workflow: snapshot.selection.workflow,
+							...(snapshot.selection.bindings ? { bindings: snapshot.selection.bindings } : {}),
+						}
+					: undefined;
+
+				if (workflowSelectionKey(currentSelection) === workflowSelectionKey(selection)) {
+					return true;
+				}
+
+				requireAcceptedWorkflowSessionCommand(
+					await workflowSessionManagementAPI.selectWorkflow(
+						workflowSessionCommandMeta({
+							expectedWorkflowRevision: snapshot.workflow.sessionRevision,
+							expectedBindingGeneration: snapshot.selection?.generation,
+						}),
+						tab.sessionID,
+						selection
+					),
+					'Select Workflow'
+				);
+
+				await workflowSessionManagementAPI.refreshSession(tab.sessionID).catch(() => undefined);
+				return true;
+			} catch (error) {
+				setSessionActionErrorState({
+					tabId,
+					message: sessionActionErrorMessage(error),
+				});
+				return false;
+			}
+		},
+		[setSessionActionErrorState]
 	);
 
 	const cancelTurnForTab = useCallback(async (tabId: string, expectedTurnID?: string) => {
@@ -2419,6 +2481,7 @@ function ConversationAreaInner(
 											runSessionAction(() => retryWorkflowWorkItem(item));
 										}}
 										workflowSelection={tab.workflowSessionSnapshot?.selection}
+										onSelectWorkflow={selection => selectWorkflowForTab(tab.tabId, selection)}
 									/>
 								);
 							})()

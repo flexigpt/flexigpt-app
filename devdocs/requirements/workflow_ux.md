@@ -1425,7 +1425,7 @@ Tasks:
 - [ ] Preserve stable occurrence order while cards update.
 - [ ] Support concurrent streams with independent active state.
 - [ ] Keep isolated transcripts scoped to their participant activity.
-- [ ] Deduplicate execution-start cards against their admitted message representation.
+- [x] Deduplicate execution-start cards against their admitted message representation.
 - [ ] Deduplicate published content and Execution results through provenance.
 - [x] Render terminal outcomes for Executions that create no Turn.
 - [ ] Keep bookkeeping activity collapsed according to visibility.
@@ -1557,11 +1557,11 @@ Relevant current sources:
 Tasks:
 
 - [ ] Complete C6 and C10 for public final-result association and media representation.
-- [ ] Render Workflow canonical values through type and property-presence checks.
+- [x] Render Workflow canonical values through type and property-presence checks.
 - [ ] Preserve valid null, false, zero, strings, arrays, and empty values.
 - [ ] Retain Base protocol decoding only where the generated transport type requires it.
-- [ ] Add final result and no-output completion cards.
-- [ ] Separate process outcome from business result.
+- [x] Add final result and no-output completion cards.
+- [x] Separate process outcome from business result.
 - [ ] Preserve partial text, thinking, Tool output, and media after failure or cancellation.
 - [ ] Add attempt, receipt, reconciliation, compensation, and unresolved-effect presentation.
 - [ ] Offer only supported retry and recovery actions.

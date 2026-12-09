@@ -41,6 +41,10 @@ export interface WorkflowSessionDraft {
 	entry?: WorkflowEntryDescription;
 	selection?: WorkflowSelectionRequest;
 	selectedOption?: WorkflowCatalogOption;
+	/**
+	 * A local selection change that must be carried by the next admission.
+	 */
+	submissionSelection?: WorkflowSelectionRequest;
 	loading: boolean;
 	agentBinding?: WorkflowEntryParticipant;
 	agentSelectionLabel: string;
@@ -194,8 +198,10 @@ export function useWorkflowSessionDraft(
 	const catalogRequestRef = useRef(0);
 
 	const persistedKey = workflowSelectionKey(persistedSelection);
-	const requestedSelection = localSelection?.baseKey === persistedKey ? localSelection.selection : persistedSelection;
+	const localSelectionApplies = localSelection?.baseKey === persistedKey;
+	const requestedSelection = localSelectionApplies ? localSelection?.selection : persistedSelection;
 	const requestedKey = workflowSelectionKey(requestedSelection);
+	const submissionSelection = localSelectionApplies ? localSelection?.selection : undefined;
 	const draftKey = JSON.stringify([sessionID ?? '', requestedKey, resetGeneration]);
 	const descriptionKey = JSON.stringify([draftKey, entryRefresh]);
 	const entry = description.key === descriptionKey ? description.entry : undefined;
@@ -315,10 +321,14 @@ export function useWorkflowSessionDraft(
 
 	const selectWorkflow = useCallback(
 		(next?: WorkflowSelectionRequest) => {
-			setLocalSelection({
-				baseKey: persistedKey,
-				selection: next ? structuredClone(next) : undefined,
-			});
+			if (workflowSelectionKey(next) === persistedKey) {
+				setLocalSelection(undefined);
+			} else {
+				setLocalSelection({
+					baseKey: persistedKey,
+					selection: next ? structuredClone(next) : undefined,
+				});
+			}
 			setInputModalOpen(false);
 		},
 		[persistedKey]
@@ -446,6 +456,7 @@ export function useWorkflowSessionDraft(
 		entry,
 		selection,
 		selectedOption,
+		submissionSelection,
 		loading: optionsLoading || entryLoading,
 		agentBinding: agentSelection.binding,
 		agentSelectionLabel: agentSelection.label,

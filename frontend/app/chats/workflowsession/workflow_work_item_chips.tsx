@@ -1,6 +1,7 @@
 import { FiPlay, FiRefreshCw, FiTool } from 'react-icons/fi';
 
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
+import { WorkflowManualWorkItemScope } from '@/chats/workflowsession/workflowsession_lifecycle';
 
 interface WorkflowWorkItemChipsProps {
 	items: WorkflowManualWorkItem[];
@@ -15,40 +16,49 @@ export function WorkflowWorkItemChips({ items, onExecute, onRetry }: WorkflowWor
 
 	return (
 		<>
-			{items.map(item => (
-				<div
-					key={`${item.executionID}:${item.workItemID}`}
-					className="bg-base-200 flex h-7 shrink-0 items-center gap-2 rounded-2xl px-2 text-xs"
-					data-editor-workflow-work-item
-				>
-					<FiTool size={14} className="shrink-0" />
-					<span className="max-w-48 truncate">Workflow step · {item.label}</span>
-					{item.canExecute ? (
-						<button
-							type="button"
-							className="btn btn-ghost btn-xs gap-1 rounded-lg px-1 shadow-none"
-							onClick={() => {
-								onExecute(item);
-							}}
-						>
-							<FiPlay size={13} />
-							Execute
-						</button>
-					) : null}
-					{item.canRetry ? (
-						<button
-							type="button"
-							className="btn btn-ghost btn-xs gap-1 rounded-lg px-1 shadow-none"
-							onClick={() => {
-								onRetry(item);
-							}}
-						>
-							<FiRefreshCw size={13} />
-							Retry
-						</button>
-					) : null}
-				</div>
-			))}
+			{items.map(item => {
+				const scopeLabel =
+					item.scope === WorkflowManualWorkItemScope.Foreground ? 'Current execution' : 'Background execution';
+
+				return (
+					<div
+						key={`${item.executionID}:${item.workItemID}`}
+						className="bg-base-200 flex h-7 shrink-0 items-center gap-2 rounded-2xl px-2 text-xs"
+						data-editor-workflow-work-item
+					>
+						<FiTool size={14} className="shrink-0" />
+						<span className="max-w-64 truncate">
+							{scopeLabel} · Workflow step · {item.label}
+						</span>
+						{item.canExecute ? (
+							<button
+								type="button"
+								className="btn btn-ghost btn-xs gap-1 rounded-lg px-1 shadow-none"
+								onClick={() => {
+									onExecute(item);
+								}}
+								aria-label={`Execute ${scopeLabel.toLocaleLowerCase()} Workflow step: ${item.label}`}
+							>
+								<FiPlay size={13} />
+								Execute
+							</button>
+						) : null}
+						{item.canRetry ? (
+							<button
+								type="button"
+								className="btn btn-ghost btn-xs gap-1 rounded-lg px-1 shadow-none"
+								onClick={() => {
+									onRetry(item);
+								}}
+								aria-label={`Retry ${scopeLabel.toLocaleLowerCase()} Workflow step: ${item.label}`}
+							>
+								<FiRefreshCw size={13} />
+								Retry
+							</button>
+						) : null}
+					</div>
+				);
+			})}
 		</>
 	);
 }

@@ -1,11 +1,18 @@
 import type { UIConversationMessage } from '@/spec/session_base';
-import type { UnifiedSessionSnapshot, WorkflowActivity, WorkflowWorkItem } from '@/spec/session_workflow';
+import type {
+	UnifiedSessionSnapshot,
+	WorkflowActivity,
+	WorkflowExecution,
+	WorkflowWorkItem,
+} from '@/spec/session_workflow';
 import {
 	WorkflowActionKind,
 	WorkflowActivityKind,
 	WorkflowActivityPhase,
 	WorkflowActivityVisibility,
 	WorkflowExecutionOutcomeKind,
+	WorkflowExecutionState,
+	WorkflowWorkItemState,
 	WorkflowWorkItemType,
 } from '@/spec/session_workflow';
 
@@ -14,6 +21,7 @@ import { workflowSessionDisplayName } from '@/chats/workflowsession/workflowsess
 
 export enum WorkflowTimelineActivityOrigin {
 	Model = 'model',
+	Execution = 'execution',
 	Workflow = 'workflow',
 	WorkflowTool = 'workflowTool',
 	WorkflowDecision = 'workflowDecision',
@@ -63,6 +71,114 @@ function timestamp(value: string | undefined): number {
 	const parsed = Date.parse(value ?? '');
 
 	return Number.isFinite(parsed) ? parsed : Number.MAX_SAFE_INTEGER;
+}
+
+function executionProgressSummary(execution: WorkflowExecution): string | undefined {
+	const total = execution.workItems.length;
+	if (total === 0) {
+		return undefined;
+	}
+
+	let completed = 0;
+	let running = 0;
+	let waiting = 0;
+	let ready = 0;
+
+	for (const workItem of execution.workItems) {
+		switch (workItem.state) {
+			case WorkflowWorkItemState.Completed:
+				completed += 1;
+				break;
+			case WorkflowWorkItemState.Binding:
+			case WorkflowWorkItemState.Dispatched:
+			case WorkflowWorkItemState.Reconciling:
+				running += 1;
+				break;
+			case WorkflowWorkItemState.Waiting:
+			case WorkflowWorkItemState.ResourceWaiting:
+			case WorkflowWorkItemState.RetryWaiting:
+				waiting += 1;
+				break;
+			case WorkflowWorkItemState.Ready:
+				ready += 1;
+				break;
+			default:
+				break;
+		}
+	}
+
+	const parts = [`${completed} of ${total} step${total === 1 ? '' : 's'} completed`];
+	if (running > 0) {
+		parts.push(`${running} running`);
+	}
+	if (waiting > 0) {
+		parts.push(`${waiting} waiting`);
+	}
+	if (ready > 0) {
+		parts.push(`${ready} ready`);
+	}
+
+	return parts.join(' · ');
+}
+
+function executionStateSummary(execution: WorkflowExecution): string | undefined {
+	switch (execution.state) {
+		case WorkflowExecutionState.Queued:
+			return 'Queued for workflow scheduling.';
+		case WorkflowExecutionState.Waiting:
+			return 'Waiting for a workflow response or dependency.';
+		case WorkflowExecutionState.Paused:
+			return 'Workflow scheduling is paused.';
+		case WorkflowExecutionState.Cancelling:
+			return 'Cancellation and cleanup are in progress.';
+		default:
+			return undefined;
+	}
+}
+
+function executionStartActivities(
+	snapshot: UnifiedSessionSnapshot,
+	messages: UIConversationMessage[],
+	workflowDisplayName: string
+): WorkflowTimelineActivity[] {
+	return snapshot.workflow.executions.flatMap(execution => {
+		const hasBaseTurn = execution.workItems.some(item => item.type === WorkflowWorkItemType.BaseTurn);
+		const hasPublishedInput = Boolean(
+			execution.origin?.inputMessageID && messages.some(message => message.id === execution.origin?.inputMessageID)
+		);
+		const hasMeaningfulRuntimeStart = snapshot.workflow.activities.some(
+			activity =>
+				activity.executionID === execution.id &&
+				activity.kind === WorkflowActivityKind.Workflow &&
+				activity.workflow?.phase === WorkflowActivityPhase.Started &&
+				(Boolean(activity.workflow.summary?.trim()) ||
+					activity.workflow.output !== undefined ||
+					activity.workflow.error !== undefined)
+		);
+
+		if ((hasBaseTurn && hasPublishedInput) || hasMeaningfulRuntimeStart) {
+			return [];
+		}
+
+		const summary = executionProgressSummary(execution) ?? executionStateSummary(execution);
+
+		return [
+			{
+				id: `execution-start:${execution.id}`,
+				occurredAt: execution.createdAt,
+				origin: WorkflowTimelineActivityOrigin.Execution,
+				title: execution.parentExecutionID ? 'Child execution started' : 'Execution started',
+				state: execution.state,
+				...(summary ? { summary } : {}),
+				workflowDisplayName,
+				executionID: execution.id,
+			},
+		];
+	});
+}
+
+function executionResultValue(execution: WorkflowExecution): unknown {
+	return execution.programFrames.findLast(frame => frame.output !== undefined)?.output;
 }
 
 function workItemForActivity(
@@ -259,7 +375,7 @@ function terminalActivityForExecution(
 		}
 
 		const hasBaseTurn = execution.workItems.some(item => item.type === WorkflowWorkItemType.BaseTurn);
-		const lastOutput = execution.programFrames.findLast(frame => frame.output !== undefined)?.output;
+		const lastOutput = executionResultValue(execution);
 		const suppressOrdinaryForegroundCompletion =
 			hasBaseTurn &&
 			execution.outcome.kind === WorkflowExecutionOutcomeKind.Completed &&
@@ -283,7 +399,13 @@ function terminalActivityForExecution(
 			origin: WorkflowTimelineActivityOrigin.Result,
 			title: `${workflowDisplayName} ${outcome.toLowerCase()}`,
 			state: outcome,
-			summary: execution.outcome.message,
+			summary:
+				execution.outcome.message?.trim() ||
+				(execution.outcome.kind === WorkflowExecutionOutcomeKind.Completed
+					? 'Completed without a published result.'
+					: execution.outcome.kind === WorkflowExecutionOutcomeKind.Cancelled
+						? 'Execution was cancelled.'
+						: 'Execution failed.'),
 			content: lastOutput,
 			error: execution.outcome.error?.message ? { message: execution.outcome.error.message } : undefined,
 			workflowDisplayName,
@@ -317,6 +439,16 @@ export function projectWorkflowSessionTimeline(
 	for (const item of projectBaseConversationTimeline(messages)) {
 		items.push({
 			...item,
+			occurrence: occurrence++,
+		});
+	}
+
+	for (const activity of executionStartActivities(snapshot, messages, workflowDisplayName)) {
+		items.push({
+			kind: 'activity',
+			id: `activity:${activity.id}`,
+			occurredAt: activity.occurredAt,
+			activity,
 			occurrence: occurrence++,
 		});
 	}

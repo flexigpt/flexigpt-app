@@ -4,6 +4,7 @@ import { FiLayers, FiSettings, FiSliders } from 'react-icons/fi';
 import { Link } from 'react-router';
 
 import type { ModelRequestPatch, UIModelOption } from '@/spec/model';
+import type { WorkflowSelectionRequest } from '@/spec/workflow';
 import { ReasoningType } from '@/spec/inference';
 import { SessionModelDefaultField } from '@/spec/session_base';
 
@@ -27,6 +28,7 @@ interface ContextBarProps {
 	context: ComposerContextController;
 	agent: AgentManagerState;
 	workflowDraft: WorkflowSessionDraft;
+	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
 }
 
 function ModelSetupAction({
@@ -106,14 +108,14 @@ function AgentSelectionControl({
 	);
 }
 
-export function ContextBar({ context, agent, workflowDraft }: ContextBarProps) {
+export function ContextBar({ context, agent, workflowDraft, onSelectWorkflow }: ContextBarProps) {
 	const [isAdvancedModalOpen, setIsAdvancedModalOpen] = useState(false);
 	const hybridPreference = getHybridReasoningPreference(context.selectedModel.requestPatch);
 
 	if (context.allOptions.length === 0) {
 		return (
 			<div className="bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 sm:grid-cols-3 xl:mx-4">
-				<WorkflowSelector draft={workflowDraft} disabled={false} />
+				<WorkflowSelector draft={workflowDraft} disabled={false} onSelectWorkflow={onSelectWorkflow} />
 				<AgentSelectionControl agent={agent} workflowDraft={workflowDraft} />
 				<ModelSetupAction
 					unavailableReason={context.modelCatalogUnavailableReason}
@@ -125,7 +127,7 @@ export function ContextBar({ context, agent, workflowDraft }: ContextBarProps) {
 
 	return (
 		<div className="bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 sm:grid-cols-2 xl:mx-4 xl:grid-cols-7">
-			<WorkflowSelector draft={workflowDraft} />
+			<WorkflowSelector draft={workflowDraft} onSelectWorkflow={onSelectWorkflow} />
 
 			<AgentSelectionControl agent={agent} workflowDraft={workflowDraft} />
 

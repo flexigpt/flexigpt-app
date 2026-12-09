@@ -92,6 +92,7 @@ interface ComposerBoxProps {
 	onExecuteWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
 	onRetryWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
 	workflowSelection?: WorkflowSelectionRequest;
+	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
 }
 
 export const ComposerBox = memo(
@@ -126,6 +127,7 @@ export const ComposerBox = memo(
 			onExecuteWorkflowWorkItem,
 			onRetryWorkflowWorkItem,
 			workflowSelection,
+			onSelectWorkflow,
 		},
 		ref
 	) {
@@ -324,7 +326,7 @@ export const ComposerBox = memo(
 									agentSkillActivityInclusionKeys: agent.releasedAgentSkillActivityOverrideKeys,
 								}
 							: {}),
-						...(workflowDraft.selection ? { workflowSelection: workflowDraft.selection } : {}),
+						...(workflowDraft.submissionSelection ? { workflowSelection: workflowDraft.submissionSelection } : {}),
 						...(workflowData === undefined
 							? {}
 							: {
@@ -478,7 +480,12 @@ export const ComposerBox = memo(
 		return (
 			<div className="bg-base-200 flex w-full min-w-0 flex-col overflow-hidden">
 				<div className="shrink-0">
-					<ContextBar context={composerContext} agent={agent} workflowDraft={workflowDraft} />
+					<ContextBar
+						context={composerContext}
+						agent={agent}
+						workflowDraft={workflowDraft}
+						onSelectWorkflow={onSelectWorkflow}
+					/>
 					<div className="text-base-content/70 flex flex-wrap items-center justify-between gap-2 px-4 py-1 text-xs">
 						<span>Shared settings for the next execution</span>
 						<label className="flex items-center gap-2">

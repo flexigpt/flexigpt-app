@@ -18,6 +18,12 @@ function originPresentation(origin: WorkflowTimelineActivityOrigin) {
 				icon: <FiCpu size={15} />,
 			};
 
+		case WorkflowTimelineActivityOrigin.Execution:
+			return {
+				label: 'Execution',
+				icon: <FiGitBranch size={15} />,
+			};
+
 		case WorkflowTimelineActivityOrigin.WorkflowTool:
 			return {
 				label: 'Workflow step',
@@ -70,6 +76,7 @@ export function WorkflowActivityCard({ activity }: { activity: WorkflowTimelineA
 				redactInternalPresentationFields(normalizeStructuredJSONStringDeep(activity.content))
 			)
 		: undefined;
+	const visibleDetails = details === '' ? '""' : details;
 	const attribution = [activity.participantDisplayName, activity.workflowDisplayName]
 		.filter((value): value is string => Boolean(value?.trim()))
 		.join(' · ');
@@ -109,12 +116,19 @@ export function WorkflowActivityCard({ activity }: { activity: WorkflowTimelineA
 					) : null}
 
 					{details !== undefined ? (
-						<details className="mt-2">
-							<summary className="cursor-pointer text-xs font-medium">Details</summary>
-							<pre className="bg-base-100 mt-2 max-h-64 overflow-auto rounded-xl p-2 text-xs whitespace-pre-wrap">
-								{details}
-							</pre>
-						</details>
+						activity.origin === WorkflowTimelineActivityOrigin.Result ? (
+							<section className="border-base-content/10 bg-base-100 mt-2 rounded-xl border p-2">
+								<div className="text-xs font-medium">Business result</div>
+								<pre className="mt-2 max-h-64 overflow-auto text-xs whitespace-pre-wrap">{visibleDetails}</pre>
+							</section>
+						) : (
+							<details className="mt-2">
+								<summary className="cursor-pointer text-xs font-medium">Details</summary>
+								<pre className="bg-base-100 mt-2 max-h-64 overflow-auto rounded-xl p-2 text-xs whitespace-pre-wrap">
+									{visibleDetails}
+								</pre>
+							</details>
+						)
 					) : null}
 				</div>
 			</div>

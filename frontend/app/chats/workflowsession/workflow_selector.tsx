@@ -1,9 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { FiAlertTriangle, FiCheck, FiGitBranch, FiRefreshCw } from 'react-icons/fi';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { WorkflowCatalogOption } from '@/spec/workflow';
+import type { WorkflowCatalogOption, WorkflowSelectionRequest } from '@/spec/workflow';
 import { WorkflowOptionAvailability } from '@/spec/workflow';
 
 import {
@@ -32,17 +32,19 @@ import { workflowSessionDisplayName } from '@/chats/workflowsession/workflowsess
 interface WorkflowSelectorProps {
 	draft: WorkflowSessionDraft;
 	disabled?: boolean;
+	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
 }
 
 function optionKey(option: WorkflowCatalogOption): string {
 	return `${option.workflow.rootID}:${option.workflow.artifactID}`;
 }
 
-export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorProps) {
+export function WorkflowSelector({ draft, disabled = false, onSelectWorkflow }: WorkflowSelectorProps) {
 	const menu = useMenuStore({ placement: 'top-start', focusLoop: true });
 	const open = useStoreState(menu, 'open');
 	const contentElement = useStoreState(menu, 'contentElement');
 	const [query, setQuery] = useSearchableMenuState(open);
+	const [selecting, setSelecting] = useState(false);
 
 	const visibleOptions = useMemo(() => {
 		if (!isSearchQueryActive(query)) {
@@ -67,6 +69,41 @@ export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorPr
 		(draft.loading ? 'Loading Workflow' : draft.selection ? 'Unavailable Workflow' : workflowSessionDisplayName());
 	const firstAvailable = visibleOptions.find(option => option.availability === WorkflowOptionAvailability.Available);
 
+	const entryInputSummary =
+		draft.entry?.input?.available === true
+			? draft.entry.input.required
+				? 'Additional business input is required.'
+				: 'Additional business input is optional.'
+			: 'No additional business input.';
+	const participantNames =
+		draft.entry?.participants
+			.map(participant => participant.displayName.trim() || 'Participant')
+			.filter((value, index, values) => values.indexOf(value) === index) ?? [];
+	const attachmentDestination = draft.entry?.attachmentDestinations.find(
+		destination => destination.default
+	)?.displayName;
+
+	const chooseWorkflow = (selection: WorkflowSelectionRequest) => {
+		if (disabled || selecting) {
+			return;
+		}
+
+		void (async () => {
+			setSelecting(true);
+			try {
+				const accepted = onSelectWorkflow ? await onSelectWorkflow(selection) : true;
+				if (!accepted) {
+					return;
+				}
+
+				draft.selectWorkflow(selection);
+				menu.hide();
+			} finally {
+				setSelecting(false);
+			}
+		})();
+	};
+
 	return (
 		<div className="relative w-full">
 			<HoverTip
@@ -77,17 +114,24 @@ export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorPr
 			>
 				<MenuButton
 					store={menu}
-					disabled={disabled}
+					disabled={disabled || selecting}
 					className={`${actionTriggerChipButtonClasses} w-full justify-center ${
 						selected ? 'border-secondary/50 bg-secondary/10 hover:bg-secondary/15' : ''
 					}`}
 					aria-label={`Workflow: ${label}`}
+					aria-busy={selecting || undefined}
 				>
 					<ActionTriggerChipContent
 						icon={<FiGitBranch size={14} />}
 						label={label}
 						open={open}
-						suffix={<FiCheck size={14} className="shrink-0" />}
+						suffix={
+							selecting ? (
+								<span className="loading loading-spinner loading-xs" aria-hidden="true" />
+							) : selected ? (
+								<FiCheck size={14} className="shrink-0" />
+							) : undefined
+						}
 						className="w-full justify-center"
 						labelClassName="min-w-0 truncate text-center text-xs font-normal"
 					/>
@@ -101,16 +145,15 @@ export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorPr
 						query={query}
 						onQueryChange={setQuery}
 						placeholder="Search Workflows…"
-						disabled={draft.loading}
+						disabled={draft.loading || selecting}
 						onFocusFirstItem={() => {
 							focusFirstSearchableMenuItem(contentElement);
 						}}
 						onEnterFirstResult={() => {
 							if (firstAvailable) {
-								draft.selectWorkflow({
+								chooseWorkflow({
 									workflow: firstAvailable.workflow,
 								});
-								menu.hide();
 							}
 						}}
 						onEscape={() => {
@@ -125,7 +168,7 @@ export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorPr
 							<button
 								type="button"
 								className="btn btn-ghost btn-xs rounded-lg"
-								disabled={draft.loading}
+								disabled={draft.loading || selecting}
 								onClick={() => {
 									void draft.reloadOptions();
 								}}
@@ -160,14 +203,14 @@ export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorPr
 								key={optionKey(option)}
 								store={menu}
 								hideOnClick={available}
-								disabled={!available}
+								disabled={!available || selecting || disabled}
 								data-searchable-menu-item="true"
 								className={`${actionTriggerMenuItemClasses} min-h-14 items-start`}
 								onClick={() => {
-									if (!available) {
+									if (!available || selecting || disabled) {
 										return;
 									}
-									draft.selectWorkflow({
+									chooseWorkflow({
 										workflow: option.workflow,
 									});
 								}}
@@ -197,6 +240,19 @@ export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorPr
 					isEmpty={!selected}
 					help="A Workflow controls future submission admission. The current conversation and historical executions remain unchanged."
 				>
+					{draft.entry ? (
+						<section className="border-base-content/10 bg-base-100 space-y-1 rounded-xl border p-2 text-xs">
+							<div className="font-medium">Entry requirements</div>
+							<div className="text-base-content/70">{entryInputSummary}</div>
+							{participantNames.length > 0 ? (
+								<div className="text-base-content/70 wrap-break-word">Participants: {participantNames.join(', ')}</div>
+							) : null}
+							{attachmentDestination ? (
+								<div className="text-base-content/70">Default attachment destination: {attachmentDestination}</div>
+							) : null}
+						</section>
+					) : null}
+
 					<div className="bg-base-200 flex min-w-0 items-center gap-2 rounded-xl px-2 py-1">
 						<FiGitBranch size={13} className="shrink-0" />
 						<span className="min-w-0 flex-1 truncate text-xs font-medium">{label}</span>

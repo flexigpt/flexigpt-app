@@ -7,9 +7,15 @@ import type {
 } from '@/spec/session_workflow';
 import { WorkflowExecutionState, WorkflowWorkItemState, WorkflowWorkItemType } from '@/spec/session_workflow';
 
+export enum WorkflowManualWorkItemScope {
+	Foreground = 'foreground',
+	Background = 'background',
+}
+
 export interface WorkflowManualWorkItem {
 	executionID: WorkflowExecutionID;
 	workItemID: WorkflowWorkItemID;
+	scope: WorkflowManualWorkItemScope;
 	label: string;
 	canExecute: boolean;
 	canRetry: boolean;
@@ -47,7 +53,10 @@ export function workflowExecutionIsActive(execution: Pick<WorkflowExecution, 'st
 	);
 }
 
-export function manualWorkflowWorkItems(execution: WorkflowExecution | undefined): WorkflowManualWorkItem[] {
+export function manualWorkflowWorkItems(
+	execution: WorkflowExecution | undefined,
+	scope: WorkflowManualWorkItemScope = WorkflowManualWorkItemScope.Foreground
+): WorkflowManualWorkItem[] {
 	if (
 		!execution ||
 		!workflowExecutionIsActive(execution) ||
@@ -82,6 +91,7 @@ export function manualWorkflowWorkItems(execution: WorkflowExecution | undefined
 			{
 				executionID: execution.id,
 				workItemID: item.id,
+				scope,
 				label: workItemLabel(item),
 				canExecute,
 				canRetry,

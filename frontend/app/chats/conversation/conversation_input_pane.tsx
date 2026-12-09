@@ -4,6 +4,7 @@ import type { UIToolCall, UIToolOutput } from '@/spec/inference';
 import type { UIModelOption } from '@/spec/model';
 import type { SessionConfiguration } from '@/spec/session_base';
 import type { WorkflowSelection } from '@/spec/session_workflow';
+import type { WorkflowSelectionRequest } from '@/spec/workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
@@ -56,6 +57,7 @@ function TabInputPaneInner(props: {
 	onExecuteWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
 	onRetryWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
 	workflowSelection?: WorkflowSelection;
+	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
 }) {
 	const {
 		tabId,
@@ -91,6 +93,7 @@ function TabInputPaneInner(props: {
 		onExecuteWorkflowWorkItem,
 		onRetryWorkflowWorkItem,
 		workflowSelection,
+		onSelectWorkflow,
 	} = props;
 
 	const composerRef = useMemo(() => setInputRef(tabId), [setInputRef, tabId]);
@@ -150,6 +153,7 @@ function TabInputPaneInner(props: {
 				onExecuteWorkflowWorkItem={onExecuteWorkflowWorkItem}
 				onRetryWorkflowWorkItem={onRetryWorkflowWorkItem}
 				workflowSelection={workflowSelection}
+				onSelectWorkflow={onSelectWorkflow}
 			/>
 		</div>
 	);
@@ -187,6 +191,7 @@ export const TabInputPane = memo(TabInputPaneInner, (previous, next) => {
 		previous.reviewItemCount === next.reviewItemCount &&
 		previous.workflowManualItems === next.workflowManualItems &&
 		previous.workflowSelection?.generation === next.workflowSelection?.generation &&
+		previous.onSelectWorkflow === next.onSelectWorkflow &&
 		workflowSelectionKey(previous.workflowSelection) === workflowSelectionKey(next.workflowSelection)
 	);
 });
