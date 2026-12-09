@@ -26,10 +26,6 @@ function artifactRef(selection: SessionArtifactSelection): ArtifactRef {
 	};
 }
 
-function artifactKey(selection: SessionArtifactSelection): string {
-	return `artifact:${selection.rootID}:${selection.artifactID}`;
-}
-
 function commandChoiceID(): string {
 	try {
 		return getUUIDv7();
@@ -61,8 +57,7 @@ export function effectiveArtifactSelections(overrides: ArtifactOverride[] | unde
 	const order: string[] = [];
 	let replacementStarted = false;
 
-	const put = (selection: SessionArtifactSelection) => {
-		const key = artifactKey(selection);
+	const put = (key: string, selection: SessionArtifactSelection) => {
 		if (!byKey.has(key)) {
 			order.push(key);
 		}
@@ -85,13 +80,13 @@ export function effectiveArtifactSelections(overrides: ArtifactOverride[] | unde
 					replacementStarted = true;
 				}
 				if (override.value) {
-					put(override.value);
+					put(override.key, override.value);
 				}
 				break;
 
 			case SessionCollectionOverrideMode.Add:
 				if (override.value) {
-					put(override.value);
+					put(override.key, override.value);
 				}
 				break;
 		}
@@ -119,7 +114,7 @@ export function effectiveActiveSkillSelections(
 
 			case SessionActivityOverrideMode.Activate:
 				if (override.value) {
-					byKey.set(artifactKey(override.value), override.value);
+					byKey.set(override.key, override.value);
 				}
 				break;
 		}

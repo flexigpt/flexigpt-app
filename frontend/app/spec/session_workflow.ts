@@ -49,6 +49,8 @@ type WorkflowTriggerOccurrenceID = string;
 type WorkflowEffectRecordID = string;
 
 export type WorkflowWorkItemID = string;
+
+/** @public */
 export const WorkflowRecoveryWorkItemID: WorkflowWorkItemID = 'recovery';
 
 type WorkflowDuration = string;

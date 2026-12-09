@@ -126,6 +126,8 @@ interface EditorAreaProps {
 	isVisible: boolean;
 	agentManager?: AgentManagerState;
 	isInputLocked: boolean;
+	submissionBlockedReason?: string;
+	onDraftTextChange: (text: string) => void;
 	submissionMode?: 'message' | 'continuation';
 	continuationCanContinue?: boolean;
 	currentProviderSDKType: ProviderSDKType;
@@ -172,6 +174,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		isGenerating,
 		agentManager,
 		isInputLocked: inputLocked,
+		submissionBlockedReason,
+		onDraftTextChange,
 		isActive,
 		isVisible,
 		submissionMode = 'message',
@@ -797,7 +801,15 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	]);
 
 	const isSendButtonEnabled = useMemo(() => {
-		if (isInputLocked || isSubmitting || workspaceExecutionBlocked || hasBlockingToolArgs || hasMissingAttachments) {
+		if (
+			isInputLocked ||
+			isSubmitting ||
+			submissionBlockedReason ||
+			workflowInput?.blocksSubmission ||
+			workspaceExecutionBlocked ||
+			hasBlockingToolArgs ||
+			hasMissingAttachments
+		) {
 			return false;
 		}
 
@@ -824,7 +836,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		mcpAppContextUpdates.length,
 		toolOutputs.length,
 		workflowInput?.allowsEmptySubmission,
+		workflowInput?.blocksSubmission,
 		workflowInput?.hasSubmissionData,
+		submissionBlockedReason,
 		workspaceExecutionBlocked,
 	]);
 
@@ -907,11 +921,16 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const resetEditor = useCallback(() => {
 		clearComposerTransientState();
 		resetEditorDocument();
-	}, [clearComposerTransientState, resetEditorDocument]);
+		onDraftTextChange('');
+	}, [clearComposerTransientState, onDraftTextChange, resetEditorDocument]);
 
 	const doSubmit = useCallback(async () => {
 		if (hasMissingAttachments) {
 			setSubmitError('Some local attachments are no longer available. Ignore them or remove them before sending.');
+			return;
+		}
+		if (submissionBlockedReason) {
+			setSubmitError(submissionBlockedReason);
 			return;
 		}
 		if (workflowInput?.blocksSubmission) {
@@ -1072,6 +1091,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		setSubmitting,
 		systemPrompt,
 		toolOutputs,
+		submissionBlockedReason,
 		toolSelectionIssues,
 		webSearchTemplates,
 		workspace,
@@ -1120,6 +1140,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				clearComposerTransientState();
 
 				replaceEditorDocument(buildEditorValueFromPlainText(incoming.text ?? ''), 'end');
+				onDraftTextChange(incoming.text ?? '');
 				loadAttachmentsFromMessage(incoming.attachments);
 
 				const replaceContext = incoming.isEditing === true;
@@ -1204,6 +1225,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			getCurrentEnabledSkillRefs,
 			loadAttachmentsFromMessage,
 			mcp,
+			onDraftTextChange,
 			replaceEditorDocument,
 			toolSelectionIssues,
 			webSearchTemplates,
@@ -1216,12 +1238,13 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			closeAllMenus();
 			setSubmitError(null);
 			replaceEditorDocument(buildEditorValueFromPlainText(text), 'end');
+			onDraftTextChange(text);
 
 			window.requestAnimationFrame(() => {
 				focusEditorAtEnd();
 			});
 		},
-		[closeAllMenus, focusEditorAtEnd, replaceEditorDocument]
+		[closeAllMenus, focusEditorAtEnd, onDraftTextChange, replaceEditorDocument]
 	);
 
 	const setDraftTextIfEmpty = useCallback(
@@ -1242,6 +1265,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			return;
 		}
 
+		onDraftTextChange(editor.api.string([]));
 		handleAttachedToolsChanged();
 
 		if (submitError) {
@@ -1269,6 +1293,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		editingMessageId,
 		handleAttachedToolsChanged,
 		hasTextRef,
+		editor,
+		onDraftTextChange,
 		onEditorChange,
 		removedStandaloneAttachments.length,
 		restorePreEditContext,
@@ -1535,7 +1561,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const sendActionText =
 		submissionMode === 'continuation'
 			? continuationCanContinue
-				? 'Send and continue Run'
+				? 'Send and continue'
 				: 'Stage input for pending Tools'
 			: 'Send message';
 
@@ -1734,15 +1760,21 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 										type="button"
 										className={`btn btn-circle btn-sm bg-base-100 shrink-0 border-2 ${
 											workflowInput.state === UIWorkflowAdditionalInputState.Incomplete ||
-											workflowInput.state === UIWorkflowAdditionalInputState.Invalid
+											workflowInput.state === UIWorkflowAdditionalInputState.Invalid ||
+											workflowInput.state === UIWorkflowAdditionalInputState.Unavailable
 												? 'border-error text-error'
-												: 'border-warning text-warning'
+												: workflowInput.state === UIWorkflowAdditionalInputState.Loading
+													? 'border-base-content/30'
+													: 'border-warning text-warning'
 										}`}
 										onClick={workflowInput.open}
 										aria-label={workflowInput.accessibleLabel}
 									>
-										{workflowInput.state === UIWorkflowAdditionalInputState.Incomplete ||
-										workflowInput.state === UIWorkflowAdditionalInputState.Invalid ? (
+										{workflowInput.state === UIWorkflowAdditionalInputState.Loading ? (
+											<span className="loading loading-spinner loading-xs" aria-hidden="true" />
+										) : workflowInput.state === UIWorkflowAdditionalInputState.Incomplete ||
+										  workflowInput.state === UIWorkflowAdditionalInputState.Invalid ||
+										  workflowInput.state === UIWorkflowAdditionalInputState.Unavailable ? (
 											<FiAlertTriangle size={17} aria-hidden="true" />
 										) : (
 											<FiSliders size={17} aria-hidden="true" />
@@ -1823,7 +1855,10 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 								</HoverTip>
 							) : null}
 
-							<HoverTip content={workflowInput?.submitLabel ?? sendActionText} placement="left">
+							<HoverTip
+								content={submissionBlockedReason ?? workflowInput?.submitLabel ?? sendActionText}
+								placement="left"
+							>
 								<button
 									type="button"
 									className={`btn btn-circle btn-neutral btn-sm shrink-0 ${!isSendButtonEnabled ? 'btn-disabled' : ''}`}

@@ -1,18 +1,22 @@
-import type { UnifiedSessionSnapshot, WorkflowExecution, WorkflowWorkItem } from '@/spec/session_workflow';
-import { WorkflowWorkItemState, WorkflowWorkItemType } from '@/spec/session_workflow';
-
-const TERMINAL_EXECUTION_STATES = new Set(['completed', 'failed', 'cancelled']);
-
-export function workflowSessionIsClosing(snapshot: UnifiedSessionSnapshot | undefined): boolean {
-	return snapshot?.closing !== undefined;
-}
+import type {
+	UnifiedSessionSnapshot,
+	WorkflowExecution,
+	WorkflowExecutionID,
+	WorkflowWorkItem,
+	WorkflowWorkItemID,
+} from '@/spec/session_workflow';
+import { WorkflowExecutionState, WorkflowWorkItemState, WorkflowWorkItemType } from '@/spec/session_workflow';
 
 export interface WorkflowManualWorkItem {
-	executionID: string;
-	workItemID: string;
+	executionID: WorkflowExecutionID;
+	workItemID: WorkflowWorkItemID;
 	label: string;
 	canExecute: boolean;
 	canRetry: boolean;
+}
+
+export function workflowSessionIsClosing(snapshot: UnifiedSessionSnapshot | undefined): boolean {
+	return snapshot?.closing !== undefined;
 }
 
 function workItemLabel(item: WorkflowWorkItem): string {
@@ -25,26 +29,50 @@ function workItemLabel(item: WorkflowWorkItem): string {
 			return 'Workflow transformation';
 		case WorkflowWorkItemType.Condition:
 			return 'Workflow decision';
+		case WorkflowWorkItemType.Compensation:
+			return 'Workflow compensation';
+		case WorkflowWorkItemType.Reconciliation:
+			return 'Workflow reconciliation';
 		default:
 			return 'Workflow step';
 	}
 }
 
+export function workflowExecutionIsActive(execution: Pick<WorkflowExecution, 'state'> | undefined): boolean {
+	return Boolean(
+		execution &&
+		execution.state !== WorkflowExecutionState.Completed &&
+		execution.state !== WorkflowExecutionState.Failed &&
+		execution.state !== WorkflowExecutionState.Cancelled
+	);
+}
+
 export function manualWorkflowWorkItems(execution: WorkflowExecution | undefined): WorkflowManualWorkItem[] {
-	if (!execution) {
+	if (
+		!execution ||
+		!workflowExecutionIsActive(execution) ||
+		execution.controls.paused ||
+		execution.controls.cancellationRequested
+	) {
 		return [];
 	}
 
+	const itemsByID = new Map(execution.workItems.map(item => [item.id, item]));
+
 	return execution.workItems.flatMap(item => {
-		if (item.automatic) {
+		if (item.automatic || item.requested || item.consumedByWorkItemID) {
 			return [];
 		}
 
-		const canExecute = item.state === WorkflowWorkItemState.Ready;
+		const dependenciesComplete = (item.dependencies ?? []).every(
+			id => itemsByID.get(id)?.state === WorkflowWorkItemState.Completed
+		);
+		const canExecute = item.state === WorkflowWorkItemState.Ready && dependenciesComplete && !item.waitID;
+		const retryableType = item.type === WorkflowWorkItemType.Tool || item.type === WorkflowWorkItemType.BaseTurn;
 		const canRetry =
-			item.state === WorkflowWorkItemState.Failed ||
-			item.state === WorkflowWorkItemState.Blocked ||
-			item.state === WorkflowWorkItemState.Uncertain;
+			retryableType &&
+			!item.waitID &&
+			(item.state === WorkflowWorkItemState.Failed || item.state === WorkflowWorkItemState.Blocked);
 
 		if (!canExecute && !canRetry) {
 			return [];
@@ -62,42 +90,20 @@ export function manualWorkflowWorkItems(execution: WorkflowExecution | undefined
 	});
 }
 
-function workflowSessionForegroundExecution(
-	snapshot: UnifiedSessionSnapshot | undefined
-): WorkflowExecution | undefined {
-	const executionID = snapshot?.foregroundExecutionID;
-
-	if (!executionID) {
-		return undefined;
-	}
-
-	return snapshot.workflow.executions.find(execution => execution.id === executionID);
-}
-
-export function workflowExecutionIsActive(execution: Pick<WorkflowExecution, 'state'> | undefined): boolean {
-	if (!execution) {
-		return false;
-	}
-
-	return !TERMINAL_EXECUTION_STATES.has(execution.state);
-}
-
 export function workflowSessionHasActiveForegroundExecution(snapshot: UnifiedSessionSnapshot | undefined): boolean {
-	return workflowExecutionIsActive(workflowSessionForegroundExecution(snapshot));
+	const executionID = snapshot?.foregroundExecutionID;
+	return Boolean(
+		executionID &&
+		workflowExecutionIsActive(snapshot?.workflow.executions.find(execution => execution.id === executionID))
+	);
 }
 
 export function workflowSessionCanAcceptSubmission(snapshot: UnifiedSessionSnapshot | undefined): boolean {
-	if (!snapshot) {
-		return true;
-	}
-
-	return snapshot.ready && !workflowSessionIsClosing(snapshot);
+	return snapshot !== undefined && snapshot.ready && !workflowSessionIsClosing(snapshot);
 }
 
 export function workflowSessionClosingMessage(snapshot: UnifiedSessionSnapshot | undefined): string | undefined {
-	if (!workflowSessionIsClosing(snapshot)) {
-		return undefined;
-	}
-
-	return 'This conversation is closing. New messages are unavailable until deletion completes or is retried.';
+	return workflowSessionIsClosing(snapshot)
+		? 'This conversation is closing. New messages are unavailable while deletion is completed or retried.'
+		: undefined;
 }

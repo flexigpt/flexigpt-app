@@ -15,6 +15,13 @@ export interface ProviderSDKOption {
 	defaultHeaders: Record<string, string>;
 }
 
+/** @public */
+export interface ProviderSDKDefaults {
+	chatPath: string;
+	apiKeyHeaderKey: string;
+	defaultHeaders: Record<string, string>;
+}
+
 const SDK_DISPLAY_NAME: Record<ProviderSDKType, string> = {
 	[ProviderSDKType.ProviderSDKTypeAnthropic]: 'Anthropic Messages API',
 	[ProviderSDKType.ProviderSDKTypeOpenAIChatCompletions]: 'OpenAI ChatCompletions API',
@@ -23,10 +30,7 @@ const SDK_DISPLAY_NAME: Record<ProviderSDKType, string> = {
 	[ProviderSDKType.ProviderSDKTypeGoogleInteractions]: 'Google Interactions API',
 };
 
-const SDK_DEFAULTS: Record<
-	ProviderSDKType,
-	{ chatPath: string; apiKeyHeaderKey: string; defaultHeaders: Record<string, string> }
-> = {
+const SDK_DEFAULTS: Record<ProviderSDKType, ProviderSDKDefaults> = {
 	[ProviderSDKType.ProviderSDKTypeAnthropic]: {
 		chatPath: '/v1/messages',
 		apiKeyHeaderKey: 'x-api-key',

@@ -63,7 +63,14 @@ type OutputVerbosityChoice = '' | OutputVerbosity;
 type CacheControlMode = 'default' | 'enabled' | 'disabled';
 type StrictChoice = '' | 'true' | 'false';
 
-type ErrorKey = 'maxPromptLength' | 'maxOutputLength' | 'timeout' | 'stopSequences' | 'jsonSchemaName' | 'jsonSchema';
+type ErrorKey =
+	| 'maxPromptLength'
+	| 'maxOutputLength'
+	| 'timeout'
+	| 'stopSequences'
+	| 'jsonSchemaName'
+	| 'jsonSchema'
+	| 'adapterParameters';
 
 type AdvancedParamsModalInnerProps = Omit<AdvancedParamsModalProps, 'isOpen' | 'onClose'>;
 
@@ -302,6 +309,9 @@ function AdvancedParamsModalInner({ currentModel, effectiveReasoningEnabled, onS
 	);
 
 	const [stopSequencesText, setStopSequencesText] = useState(() => (requestDefaults?.stopSequences ?? []).join('\n'));
+	const [adapterParametersText, setAdapterParametersText] = useState(() =>
+		requestDefaults?.adapterParameters === undefined ? '' : JSON.stringify(requestDefaults.adapterParameters, null, 2)
+	);
 	const [errors, setErrors] = useState<Partial<Record<ErrorKey, string>>>({});
 
 	useEffect(() => {
@@ -443,6 +453,9 @@ function AdvancedParamsModalInner({ currentModel, effectiveReasoningEnabled, onS
 		const timeoutErr = validateNumberField('timeout', timeoutSec);
 		const stopErr = validateStopSequences(stopSequencesText);
 		const { nameErr, schemaErr } = validateJSONSchema(outputFormatChoice);
+		const adapterParameters = adapterParametersText.trim()
+			? tryParseJSONObject(adapterParametersText, 'Provider parameters', MAX_JSON_SCHEMA_INPUT_CHARS)
+			: undefined;
 
 		const nextCacheControl =
 			cacheControlMode === 'enabled'
@@ -464,6 +477,7 @@ function AdvancedParamsModalInner({ currentModel, effectiveReasoningEnabled, onS
 			stopSequences: stopErr,
 			jsonSchemaName: nameErr,
 			jsonSchema: schemaErr,
+			adapterParameters: adapterParameters && !adapterParameters.ok ? adapterParameters.error : undefined,
 		};
 
 		if (Object.values(nextErrors).some(Boolean)) {
@@ -559,6 +573,11 @@ function AdvancedParamsModalInner({ currentModel, effectiveReasoningEnabled, onS
 					defaults.stopSequences = stopSequences;
 				}
 			}
+			if (adapterParameters?.ok) {
+				defaults.adapterParameters = adapterParameters.value;
+			} else if (!adapterParametersText.trim()) {
+				delete defaults.adapterParameters;
+			}
 		});
 
 		if (reasoningSummaryStyle) {
@@ -568,6 +587,10 @@ function AdvancedParamsModalInner({ currentModel, effectiveReasoningEnabled, onS
 		if (outputFormatChoice !== 'default' || outputVerbosity) {
 			requestPatch = removeRequestClear(requestPatch, SessionModelDefaultField.Output);
 		}
+
+		requestPatch = adapterParametersText.trim()
+			? removeRequestClear(requestPatch, SessionModelDefaultField.AdapterParameters)
+			: inheritRequestDefault(requestPatch, SessionModelDefaultField.AdapterParameters);
 
 		switch (cacheControlMode) {
 			case 'default':
@@ -998,6 +1021,34 @@ function AdvancedParamsModalInner({ currentModel, effectiveReasoningEnabled, onS
 							</div>
 						</div>
 					)}
+
+					<div className="grid grid-cols-12 items-start gap-2">
+						<label htmlFor="advanced-adapter-parameters" className="label col-span-4">
+							<span className="text-sm">Provider parameters</span>
+							<HelpHint content="A JSON object with explicit provider adapter overrides. Blank restores inheritance." />
+						</label>
+						<div className="col-span-8">
+							<textarea
+								id="advanced-adapter-parameters"
+								className={`textarea w-full rounded-xl font-mono text-xs ${
+									errors.adapterParameters ? 'textarea-error' : ''
+								}`}
+								rows={8}
+								value={adapterParametersText}
+								onChange={event => {
+									setAdapterParametersText(event.currentTarget.value);
+									setErrors(previous => ({ ...previous, adapterParameters: undefined }));
+								}}
+								placeholder="Default: model / provider"
+								spellCheck={false}
+							/>
+							{errors.adapterParameters ? (
+								<p className="text-error mt-1 text-xs" role="alert">
+									{errors.adapterParameters}
+								</p>
+							) : null}
+						</div>
+					</div>
 				</ManagementModalBody>
 
 				<ModalActions>

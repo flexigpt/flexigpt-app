@@ -83,8 +83,9 @@ export function ContextBar({ context, agent, workflowDraft }: ContextBarProps) {
 
 	if (!context.hasRunnableModel) {
 		return (
-			<div className="bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 sm:grid-cols-2 xl:mx-4">
+			<div className="bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 sm:grid-cols-3 xl:mx-4">
 				<WorkflowSelector draft={workflowDraft} disabled={false} />
+				<AgentDropdown manager={agent} />
 				<ModelSetupAction
 					unavailableReason={context.modelCatalogUnavailableReason}
 					hasCatalogError={context.modelCatalogError !== null}
@@ -155,7 +156,7 @@ export function ContextBar({ context, agent, workflowDraft }: ContextBarProps) {
 
 			<div className="flex items-center justify-center">
 				<HoverTip
-					content="Advanced parameters: streaming, token limits, output format, stop sequences, raw JSON"
+					content="Advanced parameters: streaming, token limits, output format, verbosity, stop sequences, provider JSON"
 					placement="left"
 				>
 					<button

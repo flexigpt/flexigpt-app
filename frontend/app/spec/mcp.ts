@@ -332,7 +332,8 @@ export enum MCPTaskSupport {
 	Required = 'required',
 }
 
-interface MCPServerPolicy {
+/** @public */
+export interface MCPServerPolicy {
 	defaultApprovalRule: MCPApprovalRule;
 	defaultExecutionMode: MCPExecutionMode;
 	requireApprovalForUnknownRisk: boolean;
@@ -770,7 +771,7 @@ export interface MCPServerDraft {
 	httpOAuthClientCredentials: MCPOAuthClientCredentialsDraft;
 	httpClientIDMetadataDocumentURL: string;
 
-	defaultPolicy: MCPPolicy['defaultPolicy'];
+	defaultPolicy: MCPServerPolicy;
 	toolPolicies: Record<string, MCPToolPolicyOverride>;
 	appsPolicy: MCPAppsPolicy;
 }

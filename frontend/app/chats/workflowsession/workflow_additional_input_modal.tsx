@@ -1,25 +1,31 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle, FiCheck, FiCode, FiRotateCcw } from 'react-icons/fi';
 
-import type { WorkflowEntryInput } from '@/spec/workflow';
-import { UIWorkflowAdditionalInputState } from '@/spec/workflow';
+import type { WorkflowAdditionalInputValidation, WorkflowEntryInput } from '@/spec/workflow';
+import { UIWorkflowAdditionalInputState, UIWorkflowJSONType } from '@/spec/workflow';
 
 import { buildExampleFromDraft7Schema, isJSONObject } from '@/lib/jsonschema_utils';
+import { omitManyKeys } from '@/lib/obj_utils';
 
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
+import { isWorkflowInputRecord, workflowPrimaryTextProperty } from '@/chats/workflowsession/workflow_input';
+
 interface WorkflowAdditionalInputModalProps {
 	isOpen: boolean;
 	description?: WorkflowEntryInput;
 	value: unknown;
+	rawValue: string;
 	state: UIWorkflowAdditionalInputState;
 	error?: string;
 	onChange: (value: unknown) => void;
-	onError: (message?: string) => void;
+	onRawChange: (value: string) => void;
+	onValidate: () => WorkflowAdditionalInputValidation;
 	onReset: () => void;
+	onRetry: () => Promise<void>;
 	onClose: () => void;
 }
 
@@ -31,38 +37,34 @@ interface PropertyDefinition {
 	required: boolean;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return value !== null && typeof value === 'object' && !Array.isArray(value);
+enum BooleanFieldChoice {
+	Omitted = '',
+	True = 'true',
+	False = 'false',
 }
 
 function propertyDefinitions(description?: WorkflowEntryInput): PropertyDefinition[] {
-	if (!isRecord(description?.schema) || !isRecord(description.schema.properties)) {
+	const schema = description?.schema;
+	if (!isWorkflowInputRecord(schema) || !isWorkflowInputRecord(schema.properties)) {
 		return [];
 	}
-
+	const primaryProperty = workflowPrimaryTextProperty(description);
 	const required = new Set(
-		Array.isArray(description.schema.required)
-			? description.schema.required.filter((value): value is string => typeof value === 'string')
-			: []
+		Array.isArray(schema.required) ? schema.required.filter((value): value is string => typeof value === 'string') : []
 	);
 
-	return Object.entries(description.schema.properties).map(([key, schema]) => {
-		const property = isRecord(schema) ? schema : {};
-		return {
-			key,
-			type: typeof property.type === 'string' ? property.type : undefined,
-			title: typeof property.title === 'string' && property.title.trim() ? property.title : key,
-			description: typeof property.description === 'string' ? property.description : undefined,
-			required: required.has(key),
-		};
-	});
-}
-
-function initialRaw(value: unknown): string {
-	if (value === undefined) {
-		return '';
-	}
-	return JSON.stringify(value, null, 2);
+	return Object.entries(schema.properties)
+		.filter(([key]) => key !== primaryProperty)
+		.map(([key, value]) => {
+			const property = isWorkflowInputRecord(value) ? value : {};
+			return {
+				key,
+				type: typeof property.type === 'string' ? property.type : undefined,
+				title: typeof property.title === 'string' && property.title.trim() ? property.title : key,
+				description: typeof property.description === 'string' ? property.description : undefined,
+				required: required.has(key),
+			};
+		});
 }
 
 function stateSummary(state: UIWorkflowAdditionalInputState): string {
@@ -70,15 +72,19 @@ function stateSummary(state: UIWorkflowAdditionalInputState): string {
 		case UIWorkflowAdditionalInputState.Incomplete:
 			return 'Required values are missing.';
 		case UIWorkflowAdditionalInputState.Invalid:
-			return 'The current value is invalid.';
+			return 'The current value needs correction.';
 		case UIWorkflowAdditionalInputState.Defaulted:
 			return 'Using defaults.';
 		case UIWorkflowAdditionalInputState.Edited:
 			return 'Edited.';
 		case UIWorkflowAdditionalInputState.Optional:
 			return 'Optional values are available.';
+		case UIWorkflowAdditionalInputState.Loading:
+			return 'Loading Workflow input requirements.';
+		case UIWorkflowAdditionalInputState.Unavailable:
+			return 'Workflow input requirements are unavailable.';
 		default:
-			return '';
+			return 'Review Workflow input before starting.';
 	}
 }
 
@@ -86,233 +92,253 @@ export function WorkflowAdditionalInputModal({
 	isOpen,
 	description,
 	value,
+	rawValue,
 	state,
 	error,
 	onChange,
-	onError,
+	onRawChange,
+	onValidate,
 	onReset,
+	onRetry,
 	onClose,
 }: WorkflowAdditionalInputModalProps) {
-	const [raw, setRaw] = useState(() => initialRaw(value));
-	const [localError, setLocalError] = useState<string>();
-	const lastDescriptionRef = useRef<WorkflowEntryInput | undefined>(undefined);
+	const jsonID = useId();
 	const jsonInputRef = useRef<HTMLTextAreaElement | null>(null);
+	const errorRef = useRef<HTMLDivElement | null>(null);
+	const fieldRefs = useRef(new Map<string, HTMLInputElement | HTMLSelectElement>());
+	const [validationError, setValidationError] = useState<string>();
 	const properties = useMemo(() => propertyDefinitions(description), [description]);
 
-	useEffect(() => {
-		if (lastDescriptionRef.current === description) {
-			return;
-		}
-		lastDescriptionRef.current = description;
-		// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
-		setRaw(initialRaw(value));
-		// oxlint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
-		setLocalError(undefined);
-	}, [description, value]);
-
-	if (!isOpen || !description?.available) {
+	if (!isOpen) {
 		return null;
 	}
 
-	const applyRaw = (nextRaw: string): boolean => {
-		setRaw(nextRaw);
-		if (!nextRaw.trim()) {
-			onChange(undefined);
-			onError(undefined);
-			setLocalError(undefined);
-			return true;
-		}
-
-		try {
-			const nextValue = JSON.parse(nextRaw) as unknown;
-			onChange(nextValue);
-			onError(undefined);
-			setLocalError(undefined);
-			return true;
-		} catch {
-			const message = 'Additional input must contain valid JSON.';
-			onError(message);
-			setLocalError(message);
-			return false;
-		}
-	};
-
 	const updateField = (field: PropertyDefinition, next: unknown) => {
-		const base = isRecord(value) ? structuredClone(value) : {};
-		base[field.key] = next;
-		const nextRaw = JSON.stringify(base, null, 2);
-		void applyRaw(nextRaw);
-	};
-
-	const insertExample = () => {
-		if (!isJSONObject(description.schema)) {
-			return;
+		let record: Record<string, unknown> = isWorkflowInputRecord(value) ? structuredClone(value) : {};
+		if (next === undefined) {
+			record = omitManyKeys(record, [field.key]);
+		} else {
+			Object.defineProperty(record, field.key, {
+				value: next,
+				enumerable: true,
+				configurable: true,
+				writable: true,
+			});
 		}
-		const example = buildExampleFromDraft7Schema(description.schema);
-		void applyRaw(JSON.stringify(example, null, 2));
+		setValidationError(undefined);
+		onChange(record);
 	};
 
 	const done = () => {
-		if (!applyRaw(raw)) {
-			jsonInputRef.current?.focus();
+		const result = onValidate();
+		if (
+			result.state === UIWorkflowAdditionalInputState.Incomplete ||
+			result.state === UIWorkflowAdditionalInputState.Invalid ||
+			result.state === UIWorkflowAdditionalInputState.Unavailable ||
+			result.state === UIWorkflowAdditionalInputState.Loading
+		) {
+			setValidationError(result.error ?? stateSummary(result.state));
+			const field = result.invalidProperty ? fieldRefs.current.get(result.invalidProperty) : undefined;
+			(field ?? jsonInputRef.current ?? errorRef.current)?.focus();
 			return;
 		}
-
-		if (state === UIWorkflowAdditionalInputState.Incomplete || state === UIWorkflowAdditionalInputState.Invalid) {
-			jsonInputRef.current?.focus();
-			return;
-		}
+		setValidationError(undefined);
 		onClose();
 	};
 
-	const displayError = localError ?? error;
+	const displayError = error ?? validationError;
+	const unavailable =
+		state === UIWorkflowAdditionalInputState.Unavailable || state === UIWorkflowAdditionalInputState.Loading;
 
 	return (
-		<ModalDialog isOpen={true} onClose={onClose}>
+		<ModalDialog isOpen onClose={onClose}>
 			<div className="modal-box bg-base-200 flex max-h-[85vh] max-w-3xl flex-col overflow-hidden rounded-2xl p-0">
-				<ModalHeader
-					title="Additional input"
-					description={stateSummary(state) || 'Review Workflow business input before starting.'}
-					onClose={onClose}
-				/>
+				<ModalHeader title="Additional input" description={stateSummary(state)} onClose={onClose} />
 
 				<div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
-					{properties.length > 0 ? (
-						<section className="space-y-3" aria-label="Business input fields">
-							{properties.map(field => {
-								const record = isRecord(value) ? value : {};
-								const fieldValue = record[field.key];
-
-								if (field.type === 'boolean') {
-									return (
-										<label key={field.key} className="border-base-300 flex items-center gap-3 rounded-xl border p-3">
-											<input
-												type="checkbox"
-												className="checkbox"
-												checked={fieldValue === true}
-												onChange={event => {
-													updateField(field, event.currentTarget.checked);
-												}}
-											/>
-											<span className="min-w-0">
-												<span className="block text-sm font-medium">
-													{field.title}
-													{field.required ? ' required' : ''}
-												</span>
-												{field.description ? (
-													<span className="text-base-content/70 mt-1 block text-xs">{field.description}</span>
-												) : null}
-											</span>
-										</label>
-									);
-								}
-
-								if (field.type === 'number' || field.type === 'integer') {
-									return (
-										<label key={field.key} className="block">
-											<span className="text-sm font-medium">
-												{field.title}
-												{field.required ? ' required' : ''}
-											</span>
-											{field.description ? (
-												<span className="text-base-content/70 mt-1 block text-xs">{field.description}</span>
-											) : null}
-											<input
-												type="number"
-												className="input mt-2 w-full rounded-xl"
-												value={typeof fieldValue === 'number' ? String(fieldValue) : ''}
-												onChange={event => {
-													const rawValue = event.currentTarget.value;
-													updateField(field, rawValue === '' ? undefined : Number(rawValue));
-												}}
-											/>
-										</label>
-									);
-								}
-
-								if (field.type === 'string' || field.type === undefined) {
-									return (
-										<label key={field.key} className="block">
-											<span className="text-sm font-medium">
-												{field.title}
-												{field.required ? ' required' : ''}
-											</span>
-											{field.description ? (
-												<span className="text-base-content/70 mt-1 block text-xs">{field.description}</span>
-											) : null}
-											<input
-												type="text"
-												className="input mt-2 w-full rounded-xl"
-												value={typeof fieldValue === 'string' ? fieldValue : ''}
-												onChange={event => {
-													updateField(field, event.currentTarget.value);
-												}}
-											/>
-										</label>
-									);
-								}
-
-								return null;
-							})}
-						</section>
-					) : null}
-
-					{description.supportsJSON ? (
-						<section className="space-y-2">
-							<div className="flex flex-wrap items-center justify-between gap-2">
-								<label
-									htmlFor="workflow-additional-input-json"
-									className="flex items-center gap-2 text-sm font-semibold"
-								>
-									<FiCode size={14} />
-									JSON input
-								</label>
-								<div className="flex gap-2">
-									{isJSONObject(description.schema) ? (
-										<button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={insertExample}>
-											Use example
-										</button>
-									) : null}
-									<button
-										type="button"
-										className="btn btn-ghost btn-xs rounded-lg"
-										onClick={() => {
-											onReset();
-											setRaw(initialRaw(description.defaultValue));
-											setLocalError(undefined);
-										}}
-									>
-										<FiRotateCcw size={13} />
-										Reset
-									</button>
-								</div>
-							</div>
-							<textarea
-								id="workflow-additional-input-json"
-								ref={jsonInputRef}
-								className={`textarea min-h-48 w-full rounded-xl font-mono text-xs ${
-									displayError ? 'textarea-error' : ''
-								}`}
-								value={raw}
-								onChange={event => {
-									setRaw(event.currentTarget.value);
-									setLocalError(undefined);
-									onError(undefined);
+					{unavailable ? (
+						<div className="space-y-3 text-sm">
+							<p>{stateSummary(state)}</p>
+							<button
+								type="button"
+								className="btn btn-sm rounded-xl"
+								onClick={() => {
+									void onRetry();
 								}}
-								onBlur={() => {
-									void applyRaw(raw);
-								}}
-								placeholder={description.required ? '{\n  "field": "value"\n}' : 'Optional JSON input'}
-								spellCheck={false}
-							/>
-							{displayError ? (
-								<div className="text-error flex items-center gap-2 text-xs" role="alert">
-									<FiAlertTriangle size={13} />
-									<span>{displayError}</span>
-								</div>
+								disabled={state === UIWorkflowAdditionalInputState.Loading}
+							>
+								Refresh Workflow requirements
+							</button>
+						</div>
+					) : (
+						<>
+							{description?.primaryTextDestination ? (
+								<p className="text-base-content/70 text-xs">
+									The main composer supplies the declared primary text input.
+								</p>
 							) : null}
-						</section>
-					) : null}
+
+							<section className="space-y-3" aria-label="Business input fields">
+								{properties.map(field => {
+									const record = isWorkflowInputRecord(value) ? value : {};
+									const fieldValue = record[field.key];
+									const common = (
+										<>
+											<span className="text-sm font-medium">
+												{field.title}
+												{field.required ? ' required' : ''}
+											</span>
+											{field.description ? (
+												<span className="text-base-content/70 mt-1 block text-xs">{field.description}</span>
+											) : null}
+										</>
+									);
+
+									if (field.type === UIWorkflowJSONType.Boolean) {
+										return (
+											<label key={field.key} className="block">
+												{common}
+												<select
+													ref={element => {
+														if (element) {
+															fieldRefs.current.set(field.key, element);
+														} else {
+															fieldRefs.current.delete(field.key);
+														}
+													}}
+													className="select mt-2 w-full rounded-xl"
+													value={
+														fieldValue === true
+															? BooleanFieldChoice.True
+															: fieldValue === false
+																? BooleanFieldChoice.False
+																: BooleanFieldChoice.Omitted
+													}
+													onChange={event => {
+														switch (event.currentTarget.value) {
+															case 'true':
+																updateField(field, true);
+																break;
+															case 'false':
+																updateField(field, false);
+																break;
+															default:
+																updateField(field, undefined);
+														}
+													}}
+												>
+													<option value={BooleanFieldChoice.Omitted}>Not supplied</option>
+													<option value={BooleanFieldChoice.True}>True</option>
+													<option value={BooleanFieldChoice.False}>False</option>
+												</select>
+											</label>
+										);
+									}
+
+									const numeric = field.type === UIWorkflowJSONType.Number || field.type === UIWorkflowJSONType.Integer;
+									if (numeric || field.type === UIWorkflowJSONType.String) {
+										return (
+											<label key={field.key} className="block">
+												{common}
+												<input
+													ref={element => {
+														if (element) {
+															fieldRefs.current.set(field.key, element);
+														} else {
+															fieldRefs.current.delete(field.key);
+														}
+													}}
+													type={numeric ? 'number' : 'text'}
+													step={field.type === UIWorkflowJSONType.Integer ? 1 : 'any'}
+													className="input mt-2 w-full rounded-xl"
+													value={
+														typeof fieldValue === 'string' || typeof fieldValue === 'number' ? String(fieldValue) : ''
+													}
+													onChange={event => {
+														const raw = event.currentTarget.value;
+														updateField(field, numeric ? (raw === '' ? undefined : Number(raw)) : raw);
+													}}
+												/>
+											</label>
+										);
+									}
+
+									return (
+										<p key={field.key} className="text-base-content/70 text-xs">
+											{field.title}: use JSON input to edit this structured value.
+										</p>
+									);
+								})}
+							</section>
+
+							{description?.supportsJSON ? (
+								<section className="space-y-2">
+									<div className="flex flex-wrap items-center justify-between gap-2">
+										<label htmlFor={jsonID} className="flex items-center gap-2 text-sm font-semibold">
+											<FiCode size={14} />
+											JSON input
+										</label>
+										<div className="flex gap-2">
+											{isJSONObject(description.schema) ? (
+												<button
+													type="button"
+													className="btn btn-ghost btn-xs rounded-lg"
+													onClick={() => {
+														if (isJSONObject(description.schema)) {
+															onChange(buildExampleFromDraft7Schema(description.schema));
+															setValidationError(undefined);
+														}
+													}}
+												>
+													Use example
+												</button>
+											) : null}
+											<button
+												type="button"
+												className="btn btn-ghost btn-xs rounded-lg"
+												onClick={() => {
+													onReset();
+													setValidationError(undefined);
+												}}
+											>
+												<FiRotateCcw size={13} />
+												Reset
+											</button>
+										</div>
+									</div>
+									<textarea
+										id={jsonID}
+										ref={jsonInputRef}
+										className={`textarea min-h-48 w-full rounded-xl font-mono text-xs ${
+											displayError ? 'textarea-error' : ''
+										}`}
+										value={rawValue}
+										onChange={event => {
+											setValidationError(undefined);
+											onRawChange(event.currentTarget.value);
+										}}
+										placeholder="Blank omits the value. JSON null is an explicit value."
+										spellCheck={false}
+										aria-invalid={displayError ? true : undefined}
+									/>
+								</section>
+							) : (
+								<button type="button" className="btn btn-ghost btn-sm rounded-xl" onClick={onReset}>
+									<FiRotateCcw size={13} />
+									Reset to defaults
+								</button>
+							)}
+						</>
+					)}
+
+					<div ref={errorRef} tabIndex={-1}>
+						{displayError ? (
+							<div className="text-error flex items-start gap-2 text-xs" role="alert">
+								<FiAlertTriangle className="shrink-0" size={13} />
+								<span>{displayError}</span>
+							</div>
+						) : null}
+					</div>
 				</div>
 
 				<ModalActions>
@@ -325,7 +351,7 @@ export function WorkflowAdditionalInputModal({
 					</button>
 				</ModalActions>
 			</div>
-			<ModalBackdrop enabled={true} />
+			<ModalBackdrop enabled />
 		</ModalDialog>
 	);
 }

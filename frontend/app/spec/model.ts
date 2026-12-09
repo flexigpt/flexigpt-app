@@ -10,8 +10,8 @@ import type {
 	ReasoningSummaryStyle,
 	ReasoningType,
 } from '@/spec/inference';
-import type { ProviderSDKType } from '@/spec/provider_sdk';
 import type { SessionModelDefaultField } from '@/spec/session_base';
+import { ProviderSDKType } from '@/spec/provider_sdk';
 
 export const PREVIOUS_CONVO_SYSTEM_PROMPT_IDENTITY_KEY = '__conversation__:previous-system-prompt';
 export const PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID = '__conversation__';
@@ -428,7 +428,7 @@ export const DefaultUIModelOption: UIModelOption = {
 	logicalName: 'no-model',
 	providerName: 'no-provider',
 	providerAdapter: 'openai.responses',
-	providerSDKType: 'providerSDKTypeOpenAIResponses' as ProviderSDKType,
+	providerSDKType: ProviderSDKType.ProviderSDKTypeOpenAIResponses,
 	providerDisplayName: 'No Provider',
 	modelDisplayName: 'No Model Configured',
 	includePreviousMessages: 'all',

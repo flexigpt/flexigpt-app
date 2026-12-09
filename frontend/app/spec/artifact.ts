@@ -1,6 +1,6 @@
 export type ArtifactRootID = string;
 export type ArtifactSourceID = string;
-type ArtifactID = string;
+export type ArtifactID = string;
 type ArtifactStorageKey = string;
 
 /**

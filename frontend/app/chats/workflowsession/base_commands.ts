@@ -1,40 +1,5 @@
 import type { SessionSnapshot, Turn } from '@/spec/session_base';
-import type { SessionCommandMeta, SessionRevision } from '@/spec/session_base_core';
 import { SessionTurnState } from '@/spec/session_base';
-
-import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
-
-function newSessionCommandID(): string {
-	try {
-		return getUUIDv7();
-	} catch {
-		return ensureMakeID();
-	}
-}
-
-export function sessionCommandMeta(
-	sessionRevision?: SessionRevision,
-	turnRevision?: SessionRevision
-): SessionCommandMeta {
-	return {
-		id: newSessionCommandID(),
-		...(sessionRevision === undefined ? {} : { expectedSessionRevision: sessionRevision }),
-		...(turnRevision === undefined ? {} : { expectedTurnRevision: turnRevision }),
-	};
-}
-
-export function requireAcceptedSessionCommand<
-	T extends {
-		accepted: boolean;
-		message?: string;
-	},
->(receipt: T, operation: string): T {
-	if (receipt.accepted) {
-		return receipt;
-	}
-
-	throw new Error(receipt.message?.trim() || `${operation} was rejected by the Session Runtime.`);
-}
 
 function isTerminalSessionTurn(turn: Turn | undefined): boolean {
 	if (!turn) {
@@ -80,8 +45,10 @@ export function selectedSessionTurn(snapshot: SessionSnapshot, preferredTurnID?:
 		}
 	}
 
+	const foregroundTurns = snapshot.turns.filter(turn => !turn.scope.isolated);
+
 	return (
-		snapshot.turns.find(turn => !isTerminalSessionTurn(turn)) ??
-		[...snapshot.turns].toSorted(compareSessionTurnsNewestFirst)[0]
+		foregroundTurns.find(turn => !isTerminalSessionTurn(turn)) ??
+		foregroundTurns.toSorted(compareSessionTurnsNewestFirst)[0]
 	);
 }

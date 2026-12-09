@@ -62,7 +62,9 @@ export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorPr
 	}, [draft.options, query]);
 
 	const selected = draft.selectedOption;
-	const label = selected?.displayName ?? workflowSessionDisplayName();
+	const label =
+		selected?.displayName ??
+		(draft.loading ? 'Loading Workflow' : draft.selection ? 'Unavailable Workflow' : workflowSessionDisplayName());
 	const firstAvailable = visibleOptions.find(option => option.availability === WorkflowOptionAvailability.Available);
 
 	return (
@@ -192,7 +194,7 @@ export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorPr
 				<ComposerDropdownSelectedPanel
 					label="Selected Workflow"
 					ariaLabel="Selected Workflow"
-					isEmpty={false}
+					isEmpty={!selected}
 					help="A Workflow controls future submission admission. The current conversation and historical executions remain unchanged."
 				>
 					<div className="bg-base-200 flex min-w-0 items-center gap-2 rounded-xl px-2 py-1">

@@ -206,13 +206,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 				}
 
 				const nextToken = res.nextToken?.trim() || '';
-				const pageResults: SearchResult[] = res.sessions.map(searchSession => ({
-					searchSession,
-					matchType: (searchSession.title || 'UIConversation').toLowerCase().includes(rawQuery.toLowerCase())
-						? 'title'
-						: 'message',
-					snippet: '',
-				}));
+				const pageResults = sessionsToSearchResults(res.sessions);
 
 				const uniquePage = uniqBy(pageResults, result => result.searchSession.id);
 
@@ -281,6 +275,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 
 	const setQuery = useCallback(
 		(value: string) => {
+			invalidatePendingSearches();
 			setSearchState(prev => ({ ...prev, query: value, searchedMessages: false }));
 
 			if (debounceTimeoutRef.current) {

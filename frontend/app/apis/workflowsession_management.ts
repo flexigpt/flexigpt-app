@@ -78,6 +78,8 @@ import {
 
 import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
 
+import { mergeWorkflowSessionSnapshots } from '@/chats/workflowsession/snapshot_state';
+
 type WorkflowSessionSnapshotObserver = (observation: UIWorkflowSessionSnapshotObservation) => void;
 
 type WorkflowExecutionObserver = (observation: UIWorkflowExecutionObservation) => void;
@@ -110,11 +112,20 @@ interface WorkflowSessionObserverState {
 export class WorkflowSessionManagementAPI {
 	private readonly sessionObservers = new Map<SessionID, WorkflowSessionObserverState>();
 	private runtimeEventUnsubscribe: (() => void) | undefined;
+	private readonly snapshots = new Map<SessionID, UnifiedSessionSnapshot>();
 
 	constructor(private readonly api: IWorkflowSessionTransportAPI) {}
 
 	subscribeRuntimeEvents(listener: (event: WorkflowSessionEvent) => void): () => void {
-		return this.api.subscribeRuntimeEvents(listener);
+		return this.api.subscribeRuntimeEvents(event => {
+			if (
+				event.owner === WorkflowSessionEventOwner.Base &&
+				event.base?.kind === SessionRuntimeEventKind.SessionDeleted
+			) {
+				this.snapshots.delete(event.sessionID);
+			}
+			listener(event);
+		});
 	}
 
 	observeSession(sessionID: SessionID, listener: WorkflowSessionSnapshotObserver): () => void {
@@ -160,79 +171,128 @@ export class WorkflowSessionManagementAPI {
 		};
 	}
 
-	/**
-	 * Base Turn observation remains a Base-derived read model. It is exposed
-	 * through WorkflowSession so Apps do not need a second Session transport.
-	 */
 	observeTurn(sessionID: SessionID, turnID: TurnID, listener: WorkflowTurnObserver): () => void {
-		return this.observeSession(sessionID, observation => {
-			switch (observation.kind) {
-				case UIWorkflowSessionSnapshotObservationKind.Snapshot: {
-					if (!observation.snapshot) {
-						listener({
-							kind: UIWorkflowSessionTurnObservationKind.Unavailable,
-							sessionID,
-							turnID,
-							event: observation.event,
-						});
-						return;
-					}
+		if (!sessionID.trim() || !turnID.trim()) {
+			throw new Error('Conversation and response identities are required.');
+		}
 
-					const turn = observation.snapshot.base.turns.find(candidate => candidate.id === turnID);
-					if (!turn) {
-						listener({
-							kind: UIWorkflowSessionTurnObservationKind.Unavailable,
-							sessionID,
-							turnID,
-							event: observation.event,
-						});
-						return;
-					}
+		let stopped = false;
+		let queued = false;
+		let running = false;
+		let requested = false;
+		let pendingEvent: WorkflowSessionEvent | undefined;
+		let lastSnapshot: UnifiedTurnSnapshot | undefined;
 
-					const turnSnapshot: UnifiedTurnSnapshot = {
-						base: {
-							sessionID,
-							sessionRevision: observation.snapshot.base.session.revision,
-							turn,
-						},
-					};
-
-					listener({
-						kind: UIWorkflowSessionTurnObservationKind.Snapshot,
-						event: observation.event,
-						snapshot: turnSnapshot,
-					});
-					return;
-				}
-
-				case UIWorkflowSessionSnapshotObservationKind.Deleted:
-					listener({
-						kind: UIWorkflowSessionTurnObservationKind.Deleted,
-						sessionID,
-						turnID,
-						event: observation.event,
-					});
-					return;
-
-				case UIWorkflowSessionSnapshotObservationKind.Unavailable:
-					listener({
-						kind: UIWorkflowSessionTurnObservationKind.Unavailable,
-						sessionID,
-						turnID,
-						event: observation.event,
-					});
-					return;
-
-				case UIWorkflowSessionSnapshotObservationKind.Error:
-					listener({
-						kind: UIWorkflowSessionTurnObservationKind.Error,
-						sessionID,
-						turnID,
-						event: observation.event,
-						error: observation.error,
-					});
+		const emit = (observation: UIWorkflowSessionTurnObservation) => {
+			if (stopped) {
+				return;
 			}
+			try {
+				listener(observation);
+			} catch (error) {
+				console.error('WorkflowSession Turn observer failed:', error);
+			}
+		};
+
+		const flush = async (): Promise<void> => {
+			queued = false;
+			if (stopped || running) {
+				return;
+			}
+
+			running = true;
+			try {
+				// oxlint-disable-next-line no-unmodified-loop-condition
+				while (!stopped && requested) {
+					requested = false;
+					const event = pendingEvent;
+					pendingEvent = undefined;
+
+					try {
+						const snapshot = await this.api.getTurnSnapshot(turnID);
+						if (stopped) {
+							return;
+						}
+						if (snapshot.base.sessionID !== sessionID || snapshot.base.turn.id !== turnID) {
+							throw new Error('The response snapshot does not belong to the requested conversation.');
+						}
+						if (
+							lastSnapshot &&
+							(snapshot.base.sessionRevision < lastSnapshot.base.sessionRevision ||
+								snapshot.base.turn.revision < lastSnapshot.base.turn.revision)
+						) {
+							continue;
+						}
+
+						lastSnapshot = snapshot;
+						emit({
+							kind: UIWorkflowSessionTurnObservationKind.Snapshot,
+							sessionID,
+							turnID,
+							snapshot,
+							event,
+						});
+					} catch (error) {
+						emit({
+							kind: UIWorkflowSessionTurnObservationKind.Error,
+							sessionID,
+							turnID,
+							event,
+							error,
+						});
+					}
+				}
+			} finally {
+				running = false;
+			}
+		};
+
+		const request = (event?: WorkflowSessionEvent) => {
+			if (stopped) {
+				return;
+			}
+			requested = true;
+			if (event) {
+				pendingEvent = event;
+			}
+			if (queued || running) {
+				return;
+			}
+			queued = true;
+			queueMicrotask(() => {
+				void flush();
+			});
+		};
+
+		const unsubscribe = this.subscribeRuntimeEvents(event => {
+			if (event.sessionID !== sessionID) {
+				return;
+			}
+			if (
+				event.owner === WorkflowSessionEventOwner.Base &&
+				event.base?.kind === SessionRuntimeEventKind.SessionDeleted
+			) {
+				emit({
+					kind: UIWorkflowSessionTurnObservationKind.Deleted,
+					sessionID,
+					turnID,
+					event,
+				});
+				stopped = true;
+				return;
+			}
+			if (event.owner === WorkflowSessionEventOwner.Base && event.base?.turnID && event.base.turnID !== turnID) {
+				return;
+			}
+			request(event);
 		});
+
+		request();
+		return () => {
+			stopped = true;
+			requested = false;
+			unsubscribe();
+		};
 	}
 
 	observeExecution(
@@ -286,6 +346,7 @@ export class WorkflowSessionManagementAPI {
 		const unsubscribe = this.runtimeEventUnsubscribe;
 		this.runtimeEventUnsubscribe = undefined;
 		this.sessionObservers.clear();
+		this.snapshots.clear();
 		unsubscribe?.();
 	}
 
@@ -445,6 +506,10 @@ export class WorkflowSessionManagementAPI {
 		return this.api.stageAppContext(command);
 	}
 
+	editAndResend(command: WorkflowSubmissionCommand): Promise<WorkflowSessionCommandReceipt> {
+		return this.api.editAndResend(command);
+	}
+
 	readAppResource(request: MCPAppReadResourceRequest): Promise<MCPAppResourceReadResult> {
 		return this.api.readAppResource(request);
 	}
@@ -453,8 +518,15 @@ export class WorkflowSessionManagementAPI {
 		return this.api.getConversation(sessionID);
 	}
 
-	getSessionSnapshot(sessionID: SessionID): Promise<UnifiedSessionSnapshot> {
-		return this.api.getSessionSnapshot(sessionID);
+	async getSessionSnapshot(sessionID: SessionID): Promise<UnifiedSessionSnapshot> {
+		const incoming = await this.api.getSessionSnapshot(sessionID);
+		if (incoming.base.session.id !== sessionID || incoming.workflow.sessionID !== sessionID) {
+			throw new Error('The snapshot does not belong to the requested conversation.');
+		}
+
+		const snapshot = mergeWorkflowSessionSnapshots(this.snapshots.get(sessionID), incoming);
+		this.snapshots.set(sessionID, snapshot);
+		return snapshot;
 	}
 
 	async getTurnSnapshot(turnID: TurnID): Promise<UnifiedTurnSnapshot> {
@@ -482,7 +554,7 @@ export class WorkflowSessionManagementAPI {
 			return;
 		}
 
-		this.runtimeEventUnsubscribe = this.api.subscribeRuntimeEvents(event => {
+		this.runtimeEventUnsubscribe = this.subscribeRuntimeEvents(event => {
 			this.handleRuntimeEvent(event);
 		});
 	}
@@ -585,7 +657,7 @@ export class WorkflowSessionManagementAPI {
 				state.pendingEvent = undefined;
 
 				try {
-					const snapshot = await this.api.getSessionSnapshot(state.sessionID);
+					const snapshot = await this.getSessionSnapshot(state.sessionID);
 					const merged = this.mergeOwnerMonotonicSnapshot(state, snapshot);
 
 					if (this.sessionObservers.get(state.sessionID) !== state || !merged) {
@@ -629,38 +701,8 @@ export class WorkflowSessionManagementAPI {
 	private mergeOwnerMonotonicSnapshot(
 		state: WorkflowSessionObserverState,
 		snapshot: UnifiedSessionSnapshot
-	): UnifiedSessionSnapshot | undefined {
-		const previous = state.lastSnapshot;
-		const baseFresh = snapshot.baseEventSequence >= (previous?.baseEventSequence ?? -1);
-		const workflowFresh = snapshot.workflowEventSequence >= (previous?.workflowEventSequence ?? -1);
-
-		if (previous && !baseFresh && !workflowFresh) {
-			return undefined;
-		}
-
-		let merged = snapshot;
-
-		if (previous && !baseFresh) {
-			merged = {
-				...merged,
-				base: previous.base,
-				baseEventSequence: previous.baseEventSequence,
-			};
-		}
-
-		if (previous && !workflowFresh) {
-			merged = {
-				...merged,
-				workflow: previous.workflow,
-				selection: previous.selection,
-				closing: previous.closing,
-				ready: previous.ready,
-				foregroundExecutionID: previous.foregroundExecutionID,
-				workflowEventSequence: previous.workflowEventSequence,
-			};
-		}
-
-		return merged;
+	): UnifiedSessionSnapshot {
+		return mergeWorkflowSessionSnapshots(state.lastSnapshot, snapshot);
 	}
 
 	private emit(state: WorkflowSessionObserverState, observation: UIWorkflowSessionSnapshotObservation): void {

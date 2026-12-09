@@ -22,7 +22,6 @@ export function ConversationSearchRowMeta({ result, openSessionIdSet, onAskDelet
 
 	return (
 		<span className="inline-flex items-center gap-4">
-			{result.matchType === 'message' && <span className="max-w-48 truncate">{result.snippet}</span>}
 			<span className="whitespace-nowrap">{formatDateAsString(modifiedAt)}</span>
 
 			{!isOpenSession && (

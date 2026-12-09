@@ -11,6 +11,7 @@ import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
 import { ComposerBox } from '@/chats/composer/composer_box';
+import { workflowSelectionKey } from '@/chats/workflowsession/workflow_input';
 
 function TabInputPaneInner(props: {
 	tabId: string;
@@ -182,6 +183,6 @@ export const TabInputPane = memo(TabInputPaneInner, (previous, next) => {
 		previous.reviewItemCount === next.reviewItemCount &&
 		previous.workflowManualItems === next.workflowManualItems &&
 		previous.workflowSelection?.generation === next.workflowSelection?.generation &&
-		previous.workflowSelection?.workflow.artifactID === next.workflowSelection?.workflow.artifactID
+		workflowSelectionKey(previous.workflowSelection) === workflowSelectionKey(next.workflowSelection)
 	);
 });

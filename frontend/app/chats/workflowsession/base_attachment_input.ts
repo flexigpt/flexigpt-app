@@ -160,6 +160,7 @@ export function continuationInputForTurn(args: {
 		attachments: _discardedAttachments,
 		appContext: _discardedAppContext,
 		defaults: _discardedDefaults,
+		text: _discardedText,
 		...durableContinuation
 	} = args.continuation;
 

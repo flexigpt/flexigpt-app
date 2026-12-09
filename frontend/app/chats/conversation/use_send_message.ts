@@ -23,12 +23,12 @@ import {
 } from '@/chats/workflowsession/base_projection';
 import {
 	requireAcceptedWorkflowSessionCommand,
-	workflowExecutionIsActive,
 	workflowSessionBaseCommandMeta,
 	workflowSessionCommandMeta,
 } from '@/chats/workflowsession/workflowsession_commands';
 import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_intent';
 import {
+	workflowExecutionIsActive,
 	workflowSessionCanAcceptSubmission,
 	workflowSessionIsClosing,
 } from '@/chats/workflowsession/workflowsession_lifecycle';
@@ -403,7 +403,7 @@ export function useSendMessage({
 					options
 				);
 				const resent = requireAcceptedWorkflowSessionCommand(
-					await workflowSessionManagementAPI.submit({
+					await workflowSessionManagementAPI.editAndResend({
 						meta: workflowSessionCommandMeta({
 							expectedBaseRevision: workflowSnapshot.base.session.revision,
 							expectedWorkflowRevision: workflowSnapshot.workflow.sessionRevision,

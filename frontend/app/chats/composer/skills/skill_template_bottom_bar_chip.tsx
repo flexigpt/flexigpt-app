@@ -611,7 +611,9 @@ function SkillTemplateRenderModalContent({
 									(loaded.details.document.arguments ?? []).map(argument => [argument.name, argument.default ?? ''])
 								)
 							);
-							setSelectedResourcePaths([...new Set(loaded.details.resources.locations)]);
+							if (!resourceSelectionTouchedRef.current) {
+								setSelectedResourcePaths(uniqueTemplateResourcePaths(loaded.details.resources.locations));
+							}
 						}}
 						note="The complete verified template includes frontmatter and unrendered placeholders. Copy and Export use this same source."
 					/>

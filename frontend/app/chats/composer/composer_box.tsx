@@ -1,4 +1,4 @@
-import { forwardRef, memo, useCallback, useImperativeHandle, useRef } from 'react';
+import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } from 'react';
 
 import type { ArtifactRef } from '@/spec/artifact';
 import type { AttachmentsDroppedPayload } from '@/spec/attachment';
@@ -128,6 +128,7 @@ export const ComposerBox = memo(
 		const preEditConfigurationRef = useRef<SessionConfiguration | undefined>(undefined);
 		const restoreGuardRef = useRef(new RestoreRequestGuard());
 		const composerContext = useComposerContextState();
+		const [draftText, setDraftText] = useState('');
 		const systemPrompt = useAgentSystemPrompt({
 			// Workflow-owned business input is local composer state. It is not
 			// persisted until Submit durably admits an Execution.
@@ -157,7 +158,7 @@ export const ComposerBox = memo(
 			[systemPrompt]
 		);
 
-		const workflowDraft = useWorkflowSessionDraft(workflowSelection);
+		const workflowDraft = useWorkflowSessionDraft(workflowSelection, draftText);
 		const agent = useAgentManager(composerContext, {
 			applyUserMessageStarter: applyAgentUserMessageStarter,
 			replaceAgentInstructionSources,
@@ -243,7 +244,7 @@ export const ComposerBox = memo(
 					throw new Error('This conversation is closing or unavailable for new messages.');
 				}
 
-				if (workflowDraft.inputControl.blocksSubmission) {
+				if (!allowContinuationInput && workflowDraft.inputControl.blocksSubmission) {
 					throw new Error(workflowDraft.inputControl.accessibleLabel);
 				}
 
@@ -252,6 +253,7 @@ export const ComposerBox = memo(
 				}
 
 				const nonSessionSkillRefs = normalizeSkillRefs([...(payload.nonSessionSkillRefs ?? [])]);
+				const workflowData = allowContinuationInput ? undefined : workflowDraft.dataForSubmission(payload.text);
 
 				const acceptedConfiguration = await onSend(
 					{
@@ -297,10 +299,10 @@ export const ComposerBox = memo(
 								}
 							: {}),
 						...(workflowDraft.selection ? { workflowSelection: workflowDraft.selection } : {}),
-						...(workflowDraft.dataForSubmission(payload.text) === undefined
+						...(workflowData === undefined
 							? {}
 							: {
-									workflowData: workflowDraft.dataForSubmission(payload.text),
+									workflowData,
 								}),
 						modelSelectionSource:
 							agent.selectedAgent && agent.agentModelRef && composerContext.modelSelectionSource === 'agent'
@@ -322,6 +324,7 @@ export const ComposerBox = memo(
 			},
 			[
 				agent,
+				allowContinuationInput,
 				composerContext.modelOptions,
 				composerContext.hasRunnableModel,
 				composerContext.modelSelectionSource,
@@ -350,7 +353,10 @@ export const ComposerBox = memo(
 					editorAreaRef.current?.setDraftText(starter.draft ?? '');
 
 					if (starter.workflowID) {
-						await workflowDraft.selectWorkflowByArtifactID(starter.workflowID);
+						const selected = await workflowDraft.selectWorkflowByArtifactID(starter.workflowID);
+						if (!selected) {
+							return false;
+						}
 					}
 
 					if (!starter.agent) {
@@ -433,9 +439,15 @@ export const ComposerBox = memo(
 					agentManager={agent}
 					submissionMode={allowContinuationInput ? 'continuation' : 'message'}
 					continuationCanContinue={continuationCanContinue}
-					isInputLocked={
-						(isBusy && !allowContinuationInput) || isHydrating || isAdmissionClosed || !composerContext.hasRunnableModel
+					isInputLocked={isHydrating || isAdmissionClosed}
+					submissionBlockedReason={
+						!composerContext.hasRunnableModel
+							? 'Configure an available Model before starting new work.'
+							: isBusy && !allowContinuationInput
+								? 'The current foreground execution must settle before another submission.'
+								: undefined
 					}
+					onDraftTextChange={setDraftText}
 					currentProviderSDKType={composerContext.modelOptions.providerSDKType}
 					shortcutConfig={shortcutConfig}
 					onSubmit={handleSubmit}
@@ -452,7 +464,7 @@ export const ComposerBox = memo(
 					onSkipSessionToolCall={onSkipSessionToolCall}
 					stagedAppContextUpdateCount={stagedAppContextUpdateCount}
 					onDiscardStagedAppContext={onDiscardStagedAppContext}
-					workflowInput={workflowDraft.inputControl}
+					workflowInput={allowContinuationInput ? undefined : workflowDraft.inputControl}
 					reviewItemCount={reviewItemCount}
 					onOpenReview={onOpenReview}
 					workflowManualItems={workflowManualItems}
@@ -464,11 +476,14 @@ export const ComposerBox = memo(
 					isOpen={workflowDraft.inputModalOpen}
 					description={workflowDraft.entry?.input}
 					value={workflowDraft.data}
+					rawValue={workflowDraft.rawData}
 					state={workflowDraft.inputState}
 					error={workflowDraft.inputError}
 					onChange={workflowDraft.setData}
-					onError={workflowDraft.setInputError}
+					onRawChange={workflowDraft.setRawData}
+					onValidate={workflowDraft.validateInput}
 					onReset={workflowDraft.resetData}
+					onRetry={workflowDraft.reloadOptions}
 					onClose={workflowDraft.closeInputModal}
 				/>
 			</div>

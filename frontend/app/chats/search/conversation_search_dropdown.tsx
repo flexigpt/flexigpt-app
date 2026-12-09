@@ -70,12 +70,12 @@ export function ConversationSearchDropdown({
 		);
 	}
 
-	const SEARCHED_ALL = 'Searched all titles & messages';
-	const PRESS_ENTER_TO_SEARCH = 'Press Enter to search messages';
+	const SEARCHED_ALL = 'Searched conversation content and visible activity';
+	const PRESS_ENTER_TO_SEARCH = 'Press Enter to search all content';
 	const NO_CONVERSATIONS = 'No conversations yet';
 
 	const getTopBarContent = () => {
-		let left = 'Title & message matches';
+		let left = 'Conversation matches';
 		let right = '';
 
 		if (loading && results.length === 0) {
@@ -101,7 +101,7 @@ export function ConversationSearchDropdown({
 				left = 'Title matches';
 				right = PRESS_ENTER_TO_SEARCH;
 			} else {
-				left = 'Title & message matches';
+				left = 'Conversation matches';
 				right = SEARCHED_ALL;
 			}
 		}

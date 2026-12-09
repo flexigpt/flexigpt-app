@@ -30,11 +30,7 @@ import {
 	toTimestampMap,
 } from '@/chats/tabs/tabs_model';
 import { buildInitialChatsModel, writePersistedChatsPageState } from '@/chats/tabs/tabs_persistence';
-import {
-	requireAcceptedSessionCommand,
-	selectedSessionTurn,
-	sessionCommandMeta,
-} from '@/chats/workflowsession/base_commands';
+import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
 import { projectSessionSnapshotToConversation, sessionTurnIsActive } from '@/chats/workflowsession/base_projection';
 import {
 	requireAcceptedWorkflowSessionCommand,
@@ -962,12 +958,12 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 
 			void workflowSessionManagementAPI
 				.renameSession({
-					meta: sessionCommandMeta(),
+					meta: workflowSessionBaseCommandMeta(),
 					sessionID,
 					title: sanitized,
 				})
 				.then(receipt => {
-					requireAcceptedSessionCommand(receipt, 'Rename Session');
+					requireAcceptedWorkflowSessionCommand(receipt, 'Rename conversation');
 					scheduleSearchRefresh();
 				})
 				.catch((error: unknown) => {

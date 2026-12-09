@@ -1,13 +1,5 @@
 import type { SessionArtifactSelection, SessionID, SessionOpaqueJSON } from '@/spec/session_base_core';
 
-/**
- * Workflow declaration-selection and workflow discovery contracts.
- *
- * This file has no WorkflowSession runtime state, execution state, work item,
- * Session command, or BaseSession aggregate type.
- */
-
-/** @public */
 export interface WorkflowSelectionRequest {
 	workflow: SessionArtifactSelection;
 	bindings?: Record<string, SessionArtifactSelection>;
@@ -37,11 +29,6 @@ export enum WorkflowPreparationSeverity {
 	Error = 'error',
 }
 
-/**
- * Frontend-only Composer state for an additional Workflow input.
- *
- * This is not a Go runtime or persisted Session enum.
- */
 export enum UIWorkflowAdditionalInputState {
 	Unavailable = 'unavailable',
 	Loading = 'loading',
@@ -53,7 +40,28 @@ export enum UIWorkflowAdditionalInputState {
 	Invalid = 'invalid',
 }
 
-/** @public */
+export enum UIWorkflowInputOrigin {
+	Omitted = 'omitted',
+	Default = 'default',
+	Edited = 'edited',
+}
+
+export enum UIWorkflowJSONType {
+	Object = 'object',
+	Array = 'array',
+	String = 'string',
+	Number = 'number',
+	Integer = 'integer',
+	Boolean = 'boolean',
+	Null = 'null',
+}
+
+export interface WorkflowAdditionalInputValidation {
+	state: UIWorkflowAdditionalInputState;
+	error?: string;
+	invalidProperty?: string;
+}
+
 export interface WorkflowCatalogOption {
 	workflow: SessionArtifactSelection;
 	displayName: string;
@@ -63,7 +71,8 @@ export interface WorkflowCatalogOption {
 	isDefault?: boolean;
 }
 
-interface WorkflowEntryParticipant {
+/** @public */
+export interface WorkflowEntryParticipant {
 	key: string;
 	displayName: string;
 	description?: string;
@@ -80,7 +89,8 @@ export interface WorkflowEntryInput {
 	supportsJSON: boolean;
 }
 
-interface WorkflowEntryAttachmentDestination {
+/** @public */
+export interface WorkflowEntryAttachmentDestination {
 	key: string;
 	displayName: string;
 	description?: string;
@@ -88,7 +98,8 @@ interface WorkflowEntryAttachmentDestination {
 	default?: boolean;
 }
 
-interface WorkflowEntryTrigger {
+/** @public */
+export interface WorkflowEntryTrigger {
 	name: string;
 	displayName: string;
 	description?: string;
@@ -107,7 +118,8 @@ export interface WorkflowEntryDescriptionRequest {
 	selection?: WorkflowSelectionRequest;
 }
 
-interface WorkflowPreparationParticipant {
+/** @public */
+export interface WorkflowPreparationParticipant {
 	key: string;
 	displayName: string;
 	kind: WorkflowParticipantKind;
@@ -115,7 +127,8 @@ interface WorkflowPreparationParticipant {
 	modelSource?: string;
 }
 
-interface WorkflowPreparationDiagnostic {
+/** @public */
+export interface WorkflowPreparationDiagnostic {
 	code: string;
 	message: string;
 	severity: WorkflowPreparationSeverity;

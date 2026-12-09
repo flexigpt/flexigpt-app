@@ -16,13 +16,9 @@ import { FiChevronDown, FiChevronUp, FiEdit, FiMinimize2, FiPause, FiPlay, FiSqu
 import type { Attachment } from '@/spec/attachment';
 import type { UIToolCall } from '@/spec/inference';
 import type { SessionConfiguration, Turn, UIConversation, UIConversationMessage } from '@/spec/session_base';
-import type { SessionOpaqueJSON } from '@/spec/session_base_core';
-import type { SessionWaitResolution } from '@/spec/session_base_tool';
-import type { WorkflowWorkItemID } from '@/spec/session_workflow';
 import { RoleEnum, UIToolCallStatus } from '@/spec/inference';
 import { MCPExecutionMode } from '@/spec/mcp';
 import { SessionAutomationHoldScope, SessionOperationState } from '@/spec/session_base';
-import { WorkflowRecoveryWorkItemID } from '@/spec/session_workflow';
 import { UIToolOutputKind } from '@/spec/tool';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
@@ -39,6 +35,8 @@ import type { MCPAppModelContextUpdateEventDetail, MCPAppUIMessageEventDetail } 
 import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import type { WorkflowTimelineItem } from '@/chats/workflowsession/timeline';
+import type { WorkflowSessionReviewAction } from '@/chats/workflowsession/workflow_review_types';
+import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
 import { TabInputPane } from '@/chats/conversation/conversation_input_pane';
 import { useAttachmentsDropTarget } from '@/chats/conversation/use_attachments_drop_target';
 import { useInputRegistry } from '@/chats/conversation/use_input_registry';
@@ -52,18 +50,16 @@ import { projectSessionTurnToolActivity } from '@/chats/workflowsession/base_pro
 import { projectBaseConversationTimeline, projectWorkflowSessionTimeline } from '@/chats/workflowsession/timeline';
 import { WorkflowActivityCard } from '@/chats/workflowsession/workflow_activity_card';
 import { WorkflowSessionReviewModal } from '@/chats/workflowsession/workflow_review';
-import {
-	collectWorkflowSessionReviewItems,
-	WorkflowSessionReviewOwner,
-} from '@/chats/workflowsession/workflow_review_utils';
+import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';
+import { collectWorkflowSessionReviewItems } from '@/chats/workflowsession/workflow_review_utils';
 import {
 	requireAcceptedWorkflowSessionCommand,
 	workflowExecutionCommandMeta,
-	workflowExecutionIsActive,
 	workflowSessionBaseCommandMeta,
 } from '@/chats/workflowsession/workflowsession_commands';
 import {
 	manualWorkflowWorkItems,
+	workflowExecutionIsActive,
 	workflowSessionClosingMessage,
 	workflowSessionIsClosing,
 } from '@/chats/workflowsession/workflowsession_lifecycle';
@@ -77,15 +73,6 @@ const RICH_RENDER_DEFER_TEXT_LENGTH = 4_000;
 const RICH_RENDER_BATCH_SIZE = 1;
 const RICH_RENDER_IDLE_TIMEOUT_MS = 250;
 const FLOATING_COMPOSER_SCROLL_CLEARANCE = 24;
-
-function requireWorkflowWorkItemID(value: string): WorkflowWorkItemID {
-	switch (value) {
-		case 'recovery':
-			return WorkflowRecoveryWorkItemID;
-		default:
-			throw new Error(`Invalid Workflow WorkItem ID: ${value}`);
-	}
-}
 
 const DIFF_MARKDOWN_SIGNAL_PATTERN =
 	/```(?:diff|patch|udiff)\b|^diff --git\s|^Index:\s+|^@@|^\*\*\*\s+(?:Begin Patch|(?:Add|Update|Delete)\s+File:)\s*$|^---\s+.+\n\+\+\+\s+/im;
@@ -1057,7 +1044,6 @@ function ConversationAreaInner(
 	const composerVisible =
 		activeTab !== undefined &&
 		!activeAdmissionClosed &&
-		!activeTabIsGenerating &&
 		(composerVisibilityOverride === true ||
 			(composerVisibilityOverride === undefined && defaultComposerVisible) ||
 			shouldAutoRevealComposer);
@@ -1752,76 +1738,74 @@ function ConversationAreaInner(
 		setSessionActionErrorState,
 	]);
 
-	const resolveReviewItem = useCallback(
-		async (
-			item: (typeof reviewItems)[number],
-			resolution: SessionWaitResolution | string,
-			input?: SessionOpaqueJSON
-		) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
-			if (!tab?.sessionID) {
-				throw new Error('The active Session is unavailable.');
+	const resolveReviewItem = useCallback(async (action: WorkflowSessionReviewAction) => {
+		if (action.owner === WorkflowSessionReviewOwner.Turn) {
+			const { item } = action;
+			const snapshot = await workflowSessionManagementAPI.getTurnSnapshot(item.turnID);
+			if (snapshot.base.sessionID !== item.sessionID) {
+				throw new Error('The request does not belong to the owning conversation.');
+			}
+			const wait = snapshot.base.turn.waits?.find(candidate => candidate.id === item.waitID);
+			if (!wait?.allowedResolutions?.includes(action.resolution)) {
+				throw new Error('This response action is no longer available.');
 			}
 
-			if (item.owner === WorkflowSessionReviewOwner.Turn) {
-				const turn = tab.sessionSnapshot?.turns.find(candidate => candidate.id === item.turnID);
-				if (!turn) {
-					throw new Error('The owning response is unavailable.');
-				}
-				requireAcceptedWorkflowSessionCommand(
-					await workflowSessionManagementAPI.resolveTurnWait({
-						meta: workflowSessionBaseCommandMeta(tab.sessionSnapshot?.session.revision, turn.revision),
-						sessionID: tab.sessionID,
-						turnID: turn.id,
-						waitID: item.waitID,
-						resolution: resolution as SessionWaitResolution,
-						...(input === undefined ? {} : { input }),
-					}),
-					'Resolve response request'
-				);
-				return;
-			}
-
-			const snapshot = tab.workflowSessionSnapshot;
-			const execution = snapshot?.workflow.executions.find(candidate => candidate.id === item.executionID);
-			if (!snapshot || !execution) {
-				throw new Error('The owning Workflow execution is unavailable.');
-			}
 			requireAcceptedWorkflowSessionCommand(
-				await workflowSessionManagementAPI.resolveWorkflowWait({
-					meta: workflowExecutionCommandMeta(snapshot, execution),
-					sessionID: tab.sessionID,
-					executionID: execution.id,
+				await workflowSessionManagementAPI.resolveTurnWait({
+					meta: workflowSessionBaseCommandMeta(snapshot.base.sessionRevision, snapshot.base.turn.revision),
+					sessionID: item.sessionID,
+					turnID: item.turnID,
 					waitID: item.waitID,
-					resolution: resolution as never,
-					...(input === undefined ? {} : { response: input }),
+					resolution: action.resolution,
+					...(action.input === undefined ? {} : { input: action.input }),
 				}),
-				'Resolve Workflow request'
+				'Resolve response request'
 			);
-		},
-		[activeTabId]
-	);
+			return;
+		}
+
+		const { item } = action;
+		const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(item.sessionID);
+		const execution = snapshot.workflow.executions.find(candidate => candidate.id === item.executionID);
+		const wait = execution?.waits.find(candidate => candidate.id === item.waitID);
+		if (!execution || !wait?.request.allowedResolutions.includes(action.resolution)) {
+			throw new Error('This Workflow response action is no longer available.');
+		}
+
+		requireAcceptedWorkflowSessionCommand(
+			await workflowSessionManagementAPI.resolveWorkflowWait({
+				meta: workflowExecutionCommandMeta(snapshot, execution),
+				sessionID: item.sessionID,
+				executionID: item.executionID,
+				waitID: item.waitID,
+				resolution: action.resolution,
+				...(action.input === undefined ? {} : { response: action.input }),
+			}),
+			'Resolve Workflow request'
+		);
+	}, []);
 
 	const executeWorkflowWorkItem = useCallback(
-		async (workItemID: string) => {
+		async (item: WorkflowManualWorkItem) => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
-			const snapshot = tab?.workflowSessionSnapshot;
-			const execution = snapshot?.foregroundExecutionID
-				? snapshot.workflow.executions.find(candidate => candidate.id === snapshot.foregroundExecutionID)
-				: undefined;
-
-			if (!tab?.sessionID || !snapshot || !execution) {
-				throw new Error('The active Workflow execution is unavailable.');
+			if (!tab?.sessionID) {
+				throw new Error('The owning conversation is unavailable.');
 			}
 
-			const requestedWorkItemID = requireWorkflowWorkItemID(workItemID);
+			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+			const execution = snapshot.workflow.executions.find(candidate => candidate.id === item.executionID);
+			const eligible = manualWorkflowWorkItems(execution).find(candidate => candidate.workItemID === item.workItemID);
+
+			if (!execution || !eligible?.canExecute) {
+				throw new Error('This Workflow step is no longer ready for manual execution.');
+			}
 
 			requireAcceptedWorkflowSessionCommand(
 				await workflowSessionManagementAPI.executeWorkItems({
 					meta: workflowExecutionCommandMeta(snapshot, execution),
 					sessionID: tab.sessionID,
 					executionID: execution.id,
-					workItemIDs: [requestedWorkItemID],
+					workItemIDs: [eligible.workItemID],
 				}),
 				'Execute Workflow step'
 			);
@@ -1830,25 +1814,26 @@ function ConversationAreaInner(
 	);
 
 	const retryWorkflowWorkItem = useCallback(
-		async (workItemID: string) => {
+		async (item: WorkflowManualWorkItem) => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
-			const snapshot = tab?.workflowSessionSnapshot;
-			const execution = snapshot?.foregroundExecutionID
-				? snapshot.workflow.executions.find(candidate => candidate.id === snapshot.foregroundExecutionID)
-				: undefined;
-
-			if (!tab?.sessionID || !snapshot || !execution) {
-				throw new Error('The active Workflow execution is unavailable.');
+			if (!tab?.sessionID) {
+				throw new Error('The owning conversation is unavailable.');
 			}
 
-			const requestedWorkItemID = requireWorkflowWorkItemID(workItemID);
+			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+			const execution = snapshot.workflow.executions.find(candidate => candidate.id === item.executionID);
+			const eligible = manualWorkflowWorkItems(execution).find(candidate => candidate.workItemID === item.workItemID);
+
+			if (!execution || !eligible?.canRetry) {
+				throw new Error('This Workflow step is not eligible for retry. Review recovery requests when present.');
+			}
 
 			requireAcceptedWorkflowSessionCommand(
 				await workflowSessionManagementAPI.retryWorkItem({
 					meta: workflowExecutionCommandMeta(snapshot, execution),
 					sessionID: tab.sessionID,
 					executionID: execution.id,
-					workItemID: requestedWorkItemID,
+					workItemID: eligible.workItemID,
 				}),
 				'Retry Workflow step'
 			);
@@ -2185,6 +2170,29 @@ function ConversationAreaInner(
 					}
 				>
 					<section className="pointer-events-auto flex flex-col items-center gap-2" aria-label="UIConversation actions">
+						{reviewItems.length > 0 ? (
+							<button
+								type="button"
+								className="btn btn-info btn-sm rounded-xl"
+								onClick={() => {
+									setReviewOpen(true);
+								}}
+								aria-label={`Review ${reviewItems.length} pending requests`}
+							>
+								Review requests ({reviewItems.length})
+							</button>
+						) : null}
+						{workflowManualItems.length > 0 && !composerVisible ? (
+							<button
+								type="button"
+								className="btn btn-neutral btn-sm rounded-xl"
+								onClick={() => {
+									focusComposerForTab(activeTabId);
+								}}
+							>
+								Manual Workflow steps ({workflowManualItems.length})
+							</button>
+						) : null}
 						{hasActiveForegroundExecution ? (
 							<HoverTip
 								content={
@@ -2258,7 +2266,7 @@ function ConversationAreaInner(
 							<button
 								ref={composerToggleButtonRef}
 								type="button"
-								disabled={activeTabIsGenerating}
+								disabled={activeAdmissionClosed}
 								className="btn btn-md btn-circle btn-neutral p-2 disabled:cursor-not-allowed disabled:opacity-40"
 								onClick={() => {
 									if (!activeTabId) {
@@ -2389,10 +2397,10 @@ function ConversationAreaInner(
 										}}
 										workflowManualItems={tab.tabId === activeTabId ? workflowManualItems : []}
 										onExecuteWorkflowWorkItem={item => {
-											runSessionAction(() => executeWorkflowWorkItem(item.workItemID));
+											runSessionAction(() => executeWorkflowWorkItem(item));
 										}}
 										onRetryWorkflowWorkItem={item => {
-											runSessionAction(() => retryWorkflowWorkItem(item.workItemID));
+											runSessionAction(() => retryWorkflowWorkItem(item));
 										}}
 										workflowSelection={tab.workflowSessionSnapshot?.selection}
 									/>

@@ -14,6 +14,7 @@ function uuidValidateV7(id: string): boolean {
 	return uuidValidate(id) && uuidVersion(id) === 7;
 }
 
+/** @public */
 export function extractTimeFromUUIDv7Str(id: string): Date {
 	if (!uuidValidateV7(id)) {
 		throw new UUIDv7Error(`invalid UUID: ${id}`);

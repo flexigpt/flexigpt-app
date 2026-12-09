@@ -4,12 +4,8 @@ import type { UnifiedSessionSnapshot, WorkflowWait } from '@/spec/session_workfl
 import { SessionWaitKind, SessionWaitStatus } from '@/spec/session_base_tool';
 import { WorkflowWaitKind, WorkflowWaitStatus } from '@/spec/session_workflow';
 
-import type { WorkflowSessionReviewItem } from '@/chats/workflowsession/workflow_review';
-
-export enum WorkflowSessionReviewOwner {
-	Turn = 'turn',
-	Workflow = 'workflow',
-}
+import type { WorkflowSessionReviewItem } from '@/chats/workflowsession/workflow_review_types';
+import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';
 
 function titleForTurnWait(wait: TurnWait): string {
 	switch (wait.kind) {
@@ -23,6 +19,8 @@ function titleForTurnWait(wait: TurnWait): string {
 			return 'Configuration request';
 		case SessionWaitKind.Recovery:
 			return 'Recovery review';
+		case SessionWaitKind.ContinuationReview:
+			return 'Continuation review';
 		default:
 			return 'Response request';
 	}
@@ -44,9 +42,16 @@ function titleForWorkflowWait(wait: WorkflowWait): string {
 			return 'Workflow event wait';
 		case WorkflowWaitKind.Channel:
 			return 'Workflow channel wait';
+		case WorkflowWaitKind.Child:
+			return 'Child execution wait';
 		default:
 			return 'Workflow request';
 	}
+}
+
+function occurrenceTime(value: string): number {
+	const time = Date.parse(value);
+	return Number.isFinite(time) ? time : Number.MAX_SAFE_INTEGER;
 }
 
 export function collectWorkflowSessionReviewItems(
@@ -61,7 +66,8 @@ export function collectWorkflowSessionReviewItems(
 				continue;
 			}
 			output.push({
-				key: `turn:${turn.id}:${wait.id}`,
+				key: JSON.stringify([turn.sessionID, WorkflowSessionReviewOwner.Turn, turn.id, wait.id]),
+				sessionID: turn.sessionID,
 				owner: WorkflowSessionReviewOwner.Turn,
 				title: titleForTurnWait(wait),
 				summary: wait.summary,
@@ -80,7 +86,8 @@ export function collectWorkflowSessionReviewItems(
 				continue;
 			}
 			output.push({
-				key: `workflow:${execution.id}:${wait.id}`,
+				key: JSON.stringify([execution.sessionID, WorkflowSessionReviewOwner.Workflow, execution.id, wait.id]),
+				sessionID: execution.sessionID,
 				owner: WorkflowSessionReviewOwner.Workflow,
 				title: titleForWorkflowWait(wait),
 				summary: wait.request.summary,
@@ -93,9 +100,5 @@ export function collectWorkflowSessionReviewItems(
 		}
 	}
 
-	return output.toSorted((left, right) => {
-		const leftTime = Date.parse(left.createdAt);
-		const rightTime = Date.parse(right.createdAt);
-		return leftTime - rightTime;
-	});
+	return output.toSorted((left, right) => occurrenceTime(left.createdAt) - occurrenceTime(right.createdAt));
 }

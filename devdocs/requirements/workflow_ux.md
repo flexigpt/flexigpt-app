@@ -1331,7 +1331,7 @@ Tasks:
 - [ ] Preserve sparse overrides, explicit exclusions, collection replacement, and reset semantics.
 - [ ] Allow source-fixed target replacement through the supported contract.
 - [ ] Evaluate provider-specific selections using the affected participants’ existing capability states.
-- [ ] Preserve all current Model parameters, including advanced provider settings.
+- [x] Preserve all current Model parameters, including advanced provider settings.
 - [ ] Present changed or unavailable explicit selections without silently replacing them.
 - [x] Update starter links to resolve a Workflow selection and input draft through the catalog contract.
 - [ ] Verify that a message-only Base Workflow draft starts with no additional configuration interaction.
@@ -1361,10 +1361,10 @@ Tasks:
 - [x] Support canonical primitive, object, collection, null, omitted, and empty values.
 - [x] Use declared primary-text mapping to connect composer text to business input.
 - [x] Permit valid empty input without fabricated message content.
-- [ ] Default attachments to shared user-message input.
+- [x] Default attachments to shared user-message input.
 - [ ] Add optional attachment-destination controls inside the existing dropdown pattern.
-- [ ] Preserve captured handles during edit and continuation.
-- [ ] Retain folder filtering, content modes, added/not-added candidates, and unavailable-file correction.
+- [x] Preserve captured handles during edit and continuation.
+- [x] Retain folder filtering, content modes, added/not-added candidates, and unavailable-file correction.
 - [x] Derive start enablement from the existing input, Workflow input, selection, and runtime states.
 - [ ] Verify required, defaulted, optional, invalid-JSON, attachment-only, and valid-empty submissions.
 
@@ -1452,7 +1452,7 @@ Tasks:
 - [ ] Complete C4, C6, and C9 for owner-aware events, restoration facts, and deletion observation.
 - [x] Track Base and Workflow cursors independently.
 - [x] Preserve monotonic owner state when applying composed snapshots.
-- [ ] Retain coalesced authoritative refresh behavior.
+- [x] Retain coalesced authoritative refresh behavior.
 - [x] Add explicit closing, deleted, unavailable, and refresh-error handling.
 - [ ] Restore Workflow selection, Session defaults, Executions, Turns, waits, continuation, results, and triggers.
 - [ ] Preserve separate inspection selection and foreground ownership.
@@ -1479,10 +1479,10 @@ Tasks:
 
 - [ ] Preserve the full action-relevant Tool state, including blocked, uncertain, provider-managed, and consumed-result facts.
 - [x] Add manual Workflow WorkItem chips with explicit step attribution.
-- [ ] Route chip actions through their original owner.
+- [x] Route chip actions through their original owner.
 - [ ] Preserve current individual and batch Tool actions.
 - [ ] Preserve Execute and continue behavior.
-- [ ] Keep automatic Tools and automatic continuation runtime-owned.
+- [x] Keep automatic Tools and automatic continuation runtime-owned.
 - [ ] Extend observation and presentation to automatic direct Workflow scheduling.
 - [ ] Keep authorization and automatic/manual execution settings separate.
 - [ ] Derive disabled controls from unresolved dependencies and existing runtime eligibility.
@@ -1511,9 +1511,9 @@ Tasks:
 - [ ] Deduplicate requests that describe the same pending operation.
 - [ ] Preserve existing MCP argument and approval details.
 - [ ] Add typed human response, authentication, configuration, recovery, and informational views.
-- [ ] Preserve response drafts by full owner and request identity.
-- [ ] Support close and reopen without resolving the request.
-- [ ] Keep accepted responses visibly resolving until confirmed.
+- [x] Preserve response drafts by full owner and request identity.
+- [x] Support close and reopen without resolving the request.
+- [x] Keep accepted responses visibly resolving until confirmed.
 - [ ] Apply assignment authority from the backend contract.
 - [ ] Separate permission, business response, and cancellation controls.
 - [ ] Block dependent actions with visible reasons while keeping unrelated work available.
@@ -1659,11 +1659,11 @@ Relevant current sources:
 
 Tasks:
 
-- [ ] Inject unified Skill template and instruction-preview helpers.
-- [ ] Preserve explicit template-resource selection and attachment behavior.
-- [ ] Add unified Turn observation for App consumers.
-- [ ] Map App command receipts to the correct Base owner revisions.
-- [ ] Preserve original Turn, App, and view ownership.
+- [x] Inject unified Skill template and instruction-preview helpers.
+- [x] Preserve explicit template-resource selection and attachment behavior.
+- [x] Add unified Turn observation for App consumers.
+- [x] Map App command receipts to the correct Base owner revisions.
+- [x] Preserve original Turn, App, and view ownership.
 - [ ] Retain App resource reads, Tool results, approved drafts, and context staging.
 - [ ] Preserve sandbox, CSP, authorization, and view teardown behavior.
 - [ ] Show meaningful unavailable states after Session closing or owner settlement.
@@ -1710,3 +1710,29 @@ Tasks:
 - [ ] Keep hidden composers outside the active focus path.
 - [ ] Preserve current keyboard shortcuts while updating their scoped command targets.
 - [ ] Verify complete keyboard operation, concurrent-stream focus stability, and name-only presentation across ordinary and multi-participant execution.
+
+## 8. Frontend implementation evidence
+
+The current continuation patch authors the following corrections:
+
+- Workflow graph commands use `WorkflowCommandMeta` and Workflow-owned revisions.
+- Direct Session reads and observed Session reads preserve independent monotonic owner state.
+- Unified Turn observation reads `UnifiedTurnSnapshot`, including isolated Turns and Workflow provenance.
+- Workflow description requests use semantic selection keys. Rendering no longer restarts description loading or resets input drafts.
+- Additional-input JSON remains a local draft when invalid or when its modal closes.
+- Input validation includes the declared primary-text mapping before required-field checks.
+- Additional-input controls distinguish loading, unavailable, incomplete, defaulted, optional, and edited states.
+- Manual Workflow execution and retry retain the original Execution and WorkItem identities.
+- Uncertain external WorkItems do not receive an unconditional retry action.
+- Review actions use owner-discriminated types without resolution casts.
+- Review drafts include Session, owner, and Wait identity. Accepted responses remain resolving until observation changes the request.
+- Draft preparation remains available while foreground work runs or Model setup is incomplete.
+- Isolated Turn streams are not appended to the main conversation projection.
+- Consumed continuation text is not copied into a new staging command.
+- Provider adapter JSON is editable in Advanced parameters. Verbosity remains in Advanced parameters.
+- Search results without match metadata use generic conversation-match wording.
+- Template source enrichment preserves resource choices made while loading.
+
+These changes have not been compiled or executed in this delivery environment. Verification checkboxes remain open.
+
+Complete scoped preparation, historical result association, response authority, trigger review, and optional context destinations still require the relevant public contract facts. The frontend must not recover those facts by decoding opaque program payloads.

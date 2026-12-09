@@ -1,11 +1,11 @@
 import type { SessionCommandMeta, SessionRevision } from '@/spec/session_base_core';
 import type {
 	UnifiedSessionSnapshot,
+	WorkflowCommandMeta,
 	WorkflowExecution,
 	WorkflowSessionCommandMeta,
 	WorkflowSessionCommandReceipt,
 } from '@/spec/session_workflow';
-import { WorkflowExecutionState } from '@/spec/session_workflow';
 
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
@@ -17,34 +17,13 @@ function commandID(): string {
 	}
 }
 
-export function workflowSessionCommandMeta(
-	args: {
-		id?: string;
-		expectedBaseRevision?: number;
-		expectedWorkflowRevision?: number;
-		expectedTurnRevision?: number;
-		expectedExecutionRevision?: number;
-		expectedBindingGeneration?: number;
-	} = {}
-): WorkflowSessionCommandMeta {
+export function workflowSessionCommandMeta(args: Partial<WorkflowSessionCommandMeta> = {}): WorkflowSessionCommandMeta {
 	return {
+		...args,
 		id: args.id ?? commandID(),
-		...(args.expectedBaseRevision === undefined ? {} : { expectedBaseRevision: args.expectedBaseRevision }),
-		...(args.expectedWorkflowRevision === undefined ? {} : { expectedWorkflowRevision: args.expectedWorkflowRevision }),
-		...(args.expectedTurnRevision === undefined ? {} : { expectedTurnRevision: args.expectedTurnRevision }),
-		...(args.expectedExecutionRevision === undefined
-			? {}
-			: { expectedExecutionRevision: args.expectedExecutionRevision }),
-		...(args.expectedBindingGeneration === undefined
-			? {}
-			: { expectedBindingGeneration: args.expectedBindingGeneration }),
 	};
 }
 
-/**
- * Base-owned commands remain exposed through WorkflowSession. Their metadata
- * uses Base revision names and must not be mixed with Workflow revisions.
- */
 export function workflowSessionBaseCommandMeta(
 	baseRevision?: SessionRevision,
 	turnRevision?: SessionRevision
@@ -56,28 +35,34 @@ export function workflowSessionBaseCommandMeta(
 	};
 }
 
-export function workflowExecutionIsActive(execution: Pick<WorkflowExecution, 'state'> | undefined): boolean {
-	if (!execution) {
-		return false;
-	}
-
-	return (
-		execution.state !== WorkflowExecutionState.Completed &&
-		execution.state !== WorkflowExecutionState.Failed &&
-		execution.state !== WorkflowExecutionState.Cancelled
-	);
-}
-
+/**
+ * Workflow graph commands use the Workflow-owned Session revision.
+ * Base streaming revisions are not graph-command preconditions.
+ */
 export function workflowExecutionCommandMeta(
 	snapshot: UnifiedSessionSnapshot,
 	execution: WorkflowExecution
-): WorkflowSessionCommandMeta {
-	return workflowSessionCommandMeta({
-		expectedBaseRevision: snapshot.base.session.revision,
-		expectedWorkflowRevision: snapshot.workflow.sessionRevision,
+): WorkflowCommandMeta {
+	return {
+		id: commandID(),
+		expectedSessionRevision: snapshot.workflow.sessionRevision,
 		expectedExecutionRevision: execution.revision,
-		expectedBindingGeneration: snapshot.selection?.generation,
-	});
+	};
+}
+
+class WorkflowSessionCommandError extends Error {
+	readonly receipt: WorkflowSessionCommandReceipt;
+
+	constructor(receipt: WorkflowSessionCommandReceipt, operation: string) {
+		super(
+			receipt.preparationFailure?.message.trim() ||
+				receipt.rejection?.message.trim() ||
+				receipt.message?.trim() ||
+				(receipt.accepted ? `${operation} was not durably committed.` : `${operation} was rejected.`)
+		);
+		this.name = 'WorkflowSessionCommandError';
+		this.receipt = receipt;
+	}
 }
 
 export function requireAcceptedWorkflowSessionCommand<T extends WorkflowSessionCommandReceipt>(
@@ -88,11 +73,5 @@ export function requireAcceptedWorkflowSessionCommand<T extends WorkflowSessionC
 		return receipt;
 	}
 
-	throw new Error(
-		receipt.rejection?.message?.trim() ||
-			receipt.message?.trim() ||
-			(receipt.accepted
-				? `${operation} was not durably committed by WorkflowSession.`
-				: `${operation} was rejected by WorkflowSession.`)
-	);
+	throw new WorkflowSessionCommandError(receipt, operation);
 }

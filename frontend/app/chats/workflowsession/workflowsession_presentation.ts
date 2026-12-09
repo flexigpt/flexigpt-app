@@ -7,7 +7,7 @@ import type { WorkflowSelection } from '@/spec/session_workflow';
  * This module controls only product wording.
  */
 export const workflowSessionLabels = {
-	singular: 'UIConversation',
+	singular: 'Conversation',
 	plural: 'Conversations',
 	new: 'New conversation',
 	searchPlaceholder: 'Search conversations...',

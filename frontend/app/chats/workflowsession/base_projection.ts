@@ -173,7 +173,7 @@ function messageStatus(message: ConversationMessage, operation?: ModelOperation)
 	) {
 		return Status.Failed;
 	}
-	if (message.status === 'completed') {
+	if (message.status === Status.Completed || operation?.state === SessionOperationState.Completed) {
 		return Status.Completed;
 	}
 	return Status.None;
@@ -617,6 +617,10 @@ function projectActiveOperation(turn: Turn): UIConversationMessage | undefined {
 		return undefined;
 	}
 
+	if (operation.state === SessionOperationState.Completed) {
+		return undefined;
+	}
+
 	const status =
 		operation.state === SessionOperationState.Failed
 			? Status.Failed
@@ -702,7 +706,7 @@ function projectTerminalTurnOutcome(turn: Turn, messages: ConversationMessage[])
 	};
 
 	return {
-		id: `session-turn-outcome:${turn.id}:${turn.revision}`,
+		id: `session-turn-outcome:${turn.id}`,
 		createdAt: turn.updatedAt,
 		role: RoleEnum.Assistant,
 		status: cancelled ? Status.Cancelled : Status.Failed,
@@ -728,7 +732,7 @@ export function projectSessionSnapshotToConversation(snapshot: SessionSnapshot):
 		snapshot.session.conversation.messages?.map(message => projectConversationMessage(message, snapshot, index)) ?? [];
 
 	for (const turn of snapshot.turns) {
-		if (!turn.activeModelOperationID) {
+		if (turn.scope.isolated || !turn.activeModelOperationID) {
 			continue;
 		}
 
@@ -746,6 +750,9 @@ export function projectSessionSnapshotToConversation(snapshot: SessionSnapshot):
 	}
 
 	for (const turn of snapshot.turns) {
+		if (turn.scope.isolated) {
+			continue;
+		}
 		const terminalOutcome = projectTerminalTurnOutcome(turn, snapshot.session.conversation.messages ?? []);
 		if (terminalOutcome) {
 			messages.push(terminalOutcome);
