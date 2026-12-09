@@ -613,7 +613,8 @@ export interface SessionTurn {
 	eventSequence: number;
 }
 
-interface SessionCommandReceipt {
+/** @public */
+export interface SessionCommandReceipt {
 	commandID: CommandID;
 	accepted: boolean;
 	duplicate?: boolean;

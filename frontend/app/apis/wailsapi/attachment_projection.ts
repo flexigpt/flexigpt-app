@@ -1,5 +1,10 @@
-import type { Attachment, DirectoryAttachmentsResult, PathAttachmentsResult } from '@/spec/attachment';
-import { AttachmentContentBlockKind, AttachmentContentBlockMode, AttachmentKind } from '@/spec/attachment';
+import type {
+	Attachment,
+	AttachmentImageRef,
+	DirectoryAttachmentsResult,
+	PathAttachmentsResult,
+} from '@/spec/attachment';
+import { AttachmentContentBlockKind, AttachmentContentBlockMode, AttachmentKind, MIMEType } from '@/spec/attachment';
 
 import {
 	enumFromWails,
@@ -33,6 +38,19 @@ export function attachmentFromWails(value: unknown, operation: string): Attachme
 					};
 				})();
 
+	const imageRef =
+		rawAttachment.imageRef === null || rawAttachment.imageRef === undefined
+			? undefined
+			: (() => {
+					const rawImageRef = requiredObject<Record<string, unknown>>(rawAttachment.imageRef, `${operation}.imageRef`);
+					const current = requiredObject<AttachmentImageRef>(rawAttachment.imageRef, `${operation}.imageRef`);
+
+					return {
+						...current,
+						mimeType: optionalEnumFromWails(rawImageRef.mimeType, MIMEType, `${operation}.imageRef.mimeType`),
+					};
+				})();
+
 	return {
 		...attachment,
 		kind: enumFromWails(rawAttachment.kind, AttachmentKind, `${operation}.kind`),
@@ -44,6 +62,7 @@ export function attachmentFromWails(value: unknown, operation: string): Attachme
 						(mode, index) =>
 							enumFromWails(mode, AttachmentContentBlockMode, `${operation}.availableContentBlockModes[${index}]`)
 					),
+		imageRef,
 		contentBlock,
 	};
 }

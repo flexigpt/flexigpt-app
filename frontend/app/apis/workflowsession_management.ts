@@ -33,7 +33,7 @@ import type {
 	SemanticSessionExport,
 	WorkflowSessionPage,
 } from '@/spec/session_store';
-import type { ExecuteSessionDirectToolCommand, ResolveSessionDirectToolWaitCommand } from '@/spec/session_tool';
+import type { ExecuteDirectToolCommand, ResolveDirectToolWaitCommand } from '@/spec/session_tool';
 import type {
 	UIWorkflowExecutionObservation,
 	UIWorkflowSessionSnapshotObservation,
@@ -415,11 +415,11 @@ export class WorkflowSessionManagementAPI {
 		return this.api.publishConversation(command);
 	}
 
-	executeDirectTool(command: ExecuteSessionDirectToolCommand) {
+	executeDirectTool(command: ExecuteDirectToolCommand) {
 		return this.api.executeDirectTool(command);
 	}
 
-	resolveDirectToolWait(command: ResolveSessionDirectToolWaitCommand) {
+	resolveDirectToolWait(command: ResolveDirectToolWaitCommand) {
 		return this.api.resolveDirectToolWait(command);
 	}
 

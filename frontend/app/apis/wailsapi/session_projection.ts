@@ -8,7 +8,7 @@ import type {
 	SessionTurn,
 	SessionTurnSnapshot,
 } from '@/spec/session_base';
-import type { MCPAppContextUpdate } from '@/spec/session_mcp';
+import type { MCPAppContextContent, MCPAppContextUpdate } from '@/spec/session_mcp';
 
 import {
 	assertSessionContinuationEnumContract,
@@ -36,10 +36,7 @@ function appContextUpdateFromWails(value: unknown, operation: string): MCPAppCon
 				? undefined
 				: wailsObjectArrayOrEmpty(rawUpdate.content, `${operation}.content`).map((v, index) => {
 						const rawContent = requiredObject<Record<string, unknown>>(v, `${operation}.content[${index}]`);
-						const content = requiredObject<NonNullable<MCPAppContextUpdate['content']>[number]>(
-							v,
-							`${operation}.content[${index}]`
-						);
+						const content = requiredObject<MCPAppContextContent>(v, `${operation}.content[${index}]`);
 
 						return {
 							...content,

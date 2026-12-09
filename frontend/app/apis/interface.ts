@@ -121,11 +121,7 @@ import type {
 	WorkflowExecutionListItem,
 	WorkflowSessionPage,
 } from '@/spec/session_store';
-import type {
-	ExecuteSessionDirectToolCommand,
-	ResolveSessionDirectToolWaitCommand,
-	SessionDirectToolResponse,
-} from '@/spec/session_tool';
+import type { DirectToolResponse, ExecuteDirectToolCommand, ResolveDirectToolWaitCommand } from '@/spec/session_tool';
 import type {
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
@@ -298,8 +294,8 @@ export interface IWorkflowSessionTransportAPI {
 	stageAppContext: (command: MCPAppStageContextCommand) => Promise<WorkflowSessionCommandReceipt>;
 	readAppResource: (request: MCPAppReadResourceRequest) => Promise<MCPAppResourceReadResult>;
 
-	executeDirectTool: (command: ExecuteSessionDirectToolCommand) => Promise<SessionDirectToolResponse>;
-	resolveDirectToolWait: (command: ResolveSessionDirectToolWaitCommand) => Promise<SessionDirectToolResponse>;
+	executeDirectTool: (command: ExecuteDirectToolCommand) => Promise<DirectToolResponse>;
+	resolveDirectToolWait: (command: ResolveDirectToolWaitCommand) => Promise<DirectToolResponse>;
 
 	publishConversation: (command: WorkflowPublishConversationCommand) => Promise<WorkflowCommandReceipt>;
 

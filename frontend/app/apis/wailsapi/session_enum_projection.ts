@@ -1,4 +1,25 @@
-import type { SessionDirectToolResponse } from '@/spec/session_tool';
+import type { AttachmentHandle, AttachmentReference } from '@/spec/attachment';
+import type { ToolOutputItemUnion } from '@/spec/inference';
+import type {
+	SessionActiveSkillOverride,
+	SessionArtifactOverride,
+	SessionConfiguration,
+	SessionContinuation,
+	SessionConversationMessage,
+	SessionInstructionOverride,
+	SessionModelDefaultsOverride,
+	SessionToolOverride,
+	SessionTurnOwner,
+	SessionUserInput,
+	SessionWorkspaceSelectionIntent,
+} from '@/spec/session_base';
+import type { MCPServerOverride, MCPServerSelection } from '@/spec/session_mcp';
+import type {
+	DirectToolInvocation,
+	DirectToolResponse,
+	SessionToolResult,
+	ToolExecutionResult,
+} from '@/spec/session_tool';
 import { AttachmentContentBlockMode, AttachmentKind, AttachmentReferenceKind } from '@/spec/attachment';
 import { ContentItemKind, ImageDetail, ToolType } from '@/spec/inference';
 import {
@@ -21,7 +42,8 @@ import {
 import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_core';
 import { MCPToolExposure } from '@/spec/session_mcp';
 import {
-	SessionDirectToolState,
+	DirectToolOrigin,
+	DirectToolState,
 	SessionToolAttemptState,
 	SessionToolBindingKind,
 	SessionToolCallSource,
@@ -32,7 +54,13 @@ import {
 	SessionWaitStatus,
 } from '@/spec/session_tool';
 
-import { enumFromWails, requiredObject, wailsArrayOrEmpty, wailsObjectArrayOrEmpty } from '@/apis/wailsapi/transport';
+import {
+	enumFromWails,
+	enumToWails,
+	requiredObject,
+	wailsArrayOrEmpty,
+	wailsObjectArrayOrEmpty,
+} from '@/apis/wailsapi/transport';
 
 type WailsObject = Record<string, unknown>;
 
@@ -82,6 +110,292 @@ function optionalEnumArray<T extends string>(value: unknown, values: Readonly<Re
 	}
 
 	enumArray(value, values, field);
+}
+
+function optionalEnumToWails<T extends string>(
+	value: T | undefined,
+	values: Readonly<Record<string, T>>,
+	field: string
+): T | undefined {
+	if (value === undefined) {
+		return undefined;
+	}
+
+	return enumToWails(value, values, field);
+}
+
+function attachmentHandleToWails(handle: AttachmentHandle, field: string): AttachmentHandle {
+	const kind = optionalEnumToWails(handle.kind, AttachmentKind, `${field}.kind`);
+
+	return {
+		...handle,
+		mode: enumToWails(handle.mode, AttachmentContentBlockMode, `${field}.mode`),
+		...(kind === undefined ? {} : { kind }),
+	};
+}
+
+function attachmentReferenceToWails(reference: AttachmentReference, field: string): AttachmentReference {
+	const { handle, ...rest } = reference;
+
+	return {
+		...rest,
+		kind: enumToWails(reference.kind, AttachmentReferenceKind, `${field}.kind`),
+		...(handle === undefined ? {} : { handle: attachmentHandleToWails(handle, `${field}.handle`) }),
+	};
+}
+
+function toolOutputItemToWails(item: ToolOutputItemUnion, field: string): ToolOutputItemUnion {
+	const { imageItem, ...rest } = item;
+	const detail =
+		imageItem === undefined
+			? undefined
+			: optionalEnumToWails(imageItem.detail, ImageDetail, `${field}.imageItem.detail`);
+
+	return {
+		...rest,
+		kind: enumToWails(item.kind, ContentItemKind, `${field}.kind`),
+		...(imageItem === undefined
+			? {}
+			: {
+					imageItem: {
+						...imageItem,
+						...(detail === undefined ? {} : { detail }),
+					},
+				}),
+	};
+}
+
+function sessionToolResultToWails(result: SessionToolResult, field: string): SessionToolResult {
+	const { contents, type, ...rest } = result;
+	const mappedType = optionalEnumToWails(type, ToolType, `${field}.type`);
+
+	return {
+		...rest,
+		kind: enumToWails(result.kind, SessionToolResultKind, `${field}.kind`),
+		...(mappedType === undefined ? {} : { type: mappedType }),
+		...(contents === undefined
+			? {}
+			: {
+					contents: contents.map((item, index) => toolOutputItemToWails(item, `${field}.contents[${index}]`)),
+				}),
+	};
+}
+
+function turnOwnerToWails(owner: SessionTurnOwner, field: string): SessionTurnOwner {
+	const category = optionalEnumToWails(owner.category, SessionTurnOwnerCategory, `${field}.category`);
+
+	return {
+		...owner,
+		...(category === undefined ? {} : { category }),
+	};
+}
+
+export function sessionConversationMessageToWails(
+	message: SessionConversationMessage,
+	field: string
+): SessionConversationMessage {
+	const { attachments, inputOwner, provenance, toolResults, ...rest } = message;
+
+	return {
+		...rest,
+		role: enumToWails(message.role, SessionMessageRole, `${field}.role`),
+		...(attachments === undefined
+			? {}
+			: {
+					attachments: attachments.map((attachment, index) =>
+						attachmentHandleToWails(attachment, `${field}.attachments[${index}]`)
+					),
+				}),
+		...(inputOwner === undefined ? {} : { inputOwner: turnOwnerToWails(inputOwner, `${field}.inputOwner`) }),
+		...(provenance === undefined
+			? {}
+			: {
+					provenance: {
+						...provenance,
+						owner: turnOwnerToWails(provenance.owner, `${field}.provenance.owner`),
+					},
+				}),
+		...(toolResults === undefined
+			? {}
+			: {
+					toolResults: toolResults.map((result, index) =>
+						sessionToolResultToWails(result, `${field}.toolResults[${index}]`)
+					),
+				}),
+	};
+}
+
+export function sessionUserInputToWails(input: SessionUserInput, field: string): SessionUserInput {
+	const { attachmentReferences, attachments, ...rest } = input;
+
+	return {
+		...rest,
+		...(attachments === undefined
+			? {}
+			: {
+					attachments: attachments.map((attachment, index) =>
+						attachmentHandleToWails(attachment, `${field}.attachments[${index}]`)
+					),
+				}),
+		...(attachmentReferences === undefined
+			? {}
+			: {
+					attachmentReferences: attachmentReferences.map((reference, index) =>
+						attachmentReferenceToWails(reference, `${field}.attachmentReferences[${index}]`)
+					),
+				}),
+	};
+}
+
+function artifactOverrideToWails(override: SessionArtifactOverride, field: string): SessionArtifactOverride {
+	return {
+		...override,
+		mode: enumToWails(override.mode, SessionCollectionOverrideMode, `${field}.mode`),
+	};
+}
+
+function instructionOverrideToWails(override: SessionInstructionOverride, field: string): SessionInstructionOverride {
+	return {
+		...override,
+		mode: enumToWails(override.mode, SessionCollectionOverrideMode, `${field}.mode`),
+	};
+}
+
+function toolOverrideToWails(override: SessionToolOverride, field: string): SessionToolOverride {
+	return {
+		...override,
+		mode: enumToWails(override.mode, SessionCollectionOverrideMode, `${field}.mode`),
+	};
+}
+
+function activeSkillOverrideToWails(override: SessionActiveSkillOverride, field: string): SessionActiveSkillOverride {
+	return {
+		...override,
+		mode: enumToWails(override.mode, SessionActivityOverrideMode, `${field}.mode`),
+	};
+}
+
+function modelDefaultsOverrideToWails(
+	override: SessionModelDefaultsOverride,
+	field: string
+): SessionModelDefaultsOverride {
+	const { clear, ...rest } = override;
+
+	return {
+		...rest,
+		...(clear === undefined
+			? {}
+			: {
+					clear: clear.map((value, index) => enumToWails(value, SessionModelDefaultField, `${field}.clear[${index}]`)),
+				}),
+	};
+}
+
+function mcpServerSelectionToWails(selection: MCPServerSelection, field: string): MCPServerSelection {
+	return {
+		...selection,
+		toolExposure: enumToWails(selection.toolExposure, MCPToolExposure, `${field}.toolExposure`),
+	};
+}
+
+function mcpServerOverrideToWails(override: MCPServerOverride, field: string): MCPServerOverride {
+	const { value, ...rest } = override;
+
+	return {
+		...rest,
+		mode: enumToWails(override.mode, SessionCollectionOverrideMode, `${field}.mode`),
+		...(value === undefined ? {} : { value: mcpServerSelectionToWails(value, `${field}.value`) }),
+	};
+}
+
+function workspaceSelectionToWails(
+	selection: SessionWorkspaceSelectionIntent,
+	field: string
+): SessionWorkspaceSelectionIntent {
+	const { context, mcp, skills, ...rest } = selection;
+
+	return {
+		...rest,
+		...(context === undefined
+			? {}
+			: {
+					context: context.map((override, index) => artifactOverrideToWails(override, `${field}.context[${index}]`)),
+				}),
+		...(skills === undefined
+			? {}
+			: {
+					skills: skills.map((override, index) => artifactOverrideToWails(override, `${field}.skills[${index}]`)),
+				}),
+		...(mcp === undefined
+			? {}
+			: {
+					mcp: mcp.map((override, index) => mcpServerOverrideToWails(override, `${field}.mcp[${index}]`)),
+				}),
+	};
+}
+
+export function sessionConfigurationToWails(configuration: SessionConfiguration, field: string): SessionConfiguration {
+	const { activeSkills, instructions, mcp, modelOverrides, skills, tools, workspace, ...rest } = configuration;
+
+	return {
+		...rest,
+		...(workspace === undefined ? {} : { workspace: workspaceSelectionToWails(workspace, `${field}.workspace`) }),
+		...(modelOverrides === undefined
+			? {}
+			: { modelOverrides: modelDefaultsOverrideToWails(modelOverrides, `${field}.modelOverrides`) }),
+		...(instructions === undefined
+			? {}
+			: {
+					instructions: instructions.map((override, index) =>
+						instructionOverrideToWails(override, `${field}.instructions[${index}]`)
+					),
+				}),
+		...(tools === undefined
+			? {}
+			: {
+					tools: tools.map((override, index) => toolOverrideToWails(override, `${field}.tools[${index}]`)),
+				}),
+		...(skills === undefined
+			? {}
+			: {
+					skills: skills.map((override, index) => artifactOverrideToWails(override, `${field}.skills[${index}]`)),
+				}),
+		...(activeSkills === undefined
+			? {}
+			: {
+					activeSkills: activeSkills.map((override, index) =>
+						activeSkillOverrideToWails(override, `${field}.activeSkills[${index}]`)
+					),
+				}),
+		...(mcp === undefined
+			? {}
+			: {
+					mcp: mcp.map((override, index) => mcpServerOverrideToWails(override, `${field}.mcp[${index}]`)),
+				}),
+	};
+}
+
+export function sessionContinuationToWails(input: SessionContinuation, field: string): SessionContinuation {
+	const { attachmentReferences, attachments, defaults, ...rest } = input;
+
+	return {
+		...rest,
+		...(attachments === undefined
+			? {}
+			: {
+					attachments: attachments.map((attachment, index) =>
+						attachmentHandleToWails(attachment, `${field}.attachments[${index}]`)
+					),
+				}),
+		...(attachmentReferences === undefined
+			? {}
+			: {
+					attachmentReferences: attachmentReferences.map((reference, index) =>
+						attachmentReferenceToWails(reference, `${field}.attachmentReferences[${index}]`)
+					),
+				}),
+		...(defaults === undefined ? {} : { defaults: sessionConfigurationToWails(defaults, `${field}.defaults`) }),
+	};
 }
 
 function assertArtifactSelection(value: unknown, field: string): void {
@@ -174,13 +488,6 @@ function assertWait(value: unknown, field: string): void {
 
 	enumFromWails(wait.kind, SessionWaitKind, `${field}.kind`);
 	enumFromWails(wait.status, SessionWaitStatus, `${field}.status`);
-	optionalEnumArray(wait.allowedResolutions, SessionWaitResolution, `${field}.allowedResolutions`);
-}
-
-function assertDirectToolWait(value: unknown, field: string): void {
-	const wait = objectAt(value, field);
-
-	enumFromWails(wait.kind, SessionWaitKind, `${field}.kind`);
 	optionalEnumArray(wait.allowedResolutions, SessionWaitResolution, `${field}.allowedResolutions`);
 }
 
@@ -512,6 +819,10 @@ export function assertSessionCapturedInvocationEnumContract(value: unknown, oper
 	assertCapturedInvocation(value, operation);
 }
 
+export function assertSessionOperationResolutionSummaryEnumContract(value: unknown, operation: string): void {
+	assertOperationResolutionSummary(value, operation);
+}
+
 export function assertSessionTurnOwnerEnumContract(value: unknown, operation: string): void {
 	assertTurnOwner(value, operation);
 }
@@ -520,22 +831,63 @@ export function assertSessionTurnExecutionPolicyEnumContract(value: unknown, ope
 	assertTurnExecutionPolicy(value, operation);
 }
 
-export function sessionDirectToolResponseFromWails(value: unknown, operation: string): SessionDirectToolResponse {
+export function toolExecutionResultFromWails(value: unknown, operation: string): ToolExecutionResult {
+	const result = objectAt(value, operation);
+	assertDirectToolResult(result, operation);
+
+	return {
+		...result,
+		kind: enumFromWails(result.kind, SessionToolResultKind, `${operation}.kind`),
+	} as ToolExecutionResult;
+}
+
+export function directToolInvocationFromWails(value: unknown, operation: string): DirectToolInvocation {
+	const invocation = objectAt(value, operation);
+	const tool = objectAt(invocation.tool, `${operation}.tool`);
+	const binding = objectAt(tool.binding, `${operation}.tool.binding`);
+
+	return {
+		...invocation,
+		origin: enumFromWails(invocation.origin, DirectToolOrigin, `${operation}.origin`),
+		tool: {
+			...tool,
+			type:
+				tool.type === null || tool.type === undefined
+					? undefined
+					: enumFromWails(tool.type, ToolType, `${operation}.tool.type`),
+			binding: {
+				...binding,
+				kind: enumFromWails(binding.kind, SessionToolBindingKind, `${operation}.tool.binding.kind`),
+			},
+		},
+	} as DirectToolInvocation;
+}
+
+export function directToolResponseFromWails(value: unknown, operation: string): DirectToolResponse {
 	const response = objectAt(value, operation);
-	const state = enumFromWails(response.state, SessionDirectToolState, `${operation}.state`);
+	const state = enumFromWails(response.state, DirectToolState, `${operation}.state`);
 
 	const result = optionalObjectAt(response.result, `${operation}.result`);
-	if (result !== undefined) {
-		assertDirectToolResult(result, `${operation}.result`);
-	}
-
 	const wait = optionalObjectAt(response.wait, `${operation}.wait`);
-	if (wait !== undefined) {
-		assertDirectToolWait(wait, `${operation}.wait`);
-	}
 
 	return {
 		...response,
 		state,
-	} as SessionDirectToolResponse;
+		...(result === undefined ? {} : { result: toolExecutionResultFromWails(result, `${operation}.result`) }),
+		...(wait === undefined
+			? {}
+			: {
+					wait: {
+						...wait,
+						kind: enumFromWails(wait.kind, SessionWaitKind, `${operation}.wait.kind`),
+						allowedResolutions:
+							wait.allowedResolutions === null || wait.allowedResolutions === undefined
+								? undefined
+								: wailsArrayOrEmpty(wait.allowedResolutions, `${operation}.wait.allowedResolutions`).map(
+										(resolution, index) =>
+											enumFromWails(resolution, SessionWaitResolution, `${operation}.wait.allowedResolutions[${index}]`)
+									),
+					},
+				}),
+	} as DirectToolResponse;
 }

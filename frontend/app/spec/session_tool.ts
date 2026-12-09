@@ -1,8 +1,8 @@
-import type { ArtifactRef } from '@/spec/artifact';
 import type { ToolOutputItemUnion, ToolType } from '@/spec/inference';
 import type {
 	AppInstanceID,
 	ModelOperationID,
+	SessionArtifactReference,
 	SessionArtifactSelection,
 	SessionOpaqueJSON,
 	ToolAttemptID,
@@ -193,31 +193,31 @@ export interface SessionWait {
 	error?: string;
 }
 
-export enum SessionDirectToolOrigin {
+export enum DirectToolOrigin {
 	Model = 'model',
 	User = 'user',
 	App = 'app',
 	Automation = 'automation',
 }
 
-export enum SessionDirectToolTargetKind {
+export enum DirectToolTargetKind {
 	Artifact = 'artifact',
 	MCP = 'mcp',
 }
 
-export enum SessionDirectToolState {
+export enum DirectToolState {
 	Waiting = 'waiting',
 	Completed = 'completed',
 }
 
-interface SessionDirectToolTarget {
-	kind: SessionDirectToolTargetKind;
+interface DirectToolTarget {
+	kind: DirectToolTargetKind;
 	artifact?: SessionArtifactSelection;
 	mcpServer?: SessionArtifactSelection;
 	mcpToolName?: string;
 }
 
-interface SessionPreparedDirectTool {
+interface PreparedDirectTool {
 	name: string;
 	displayName?: string;
 	description?: string;
@@ -225,14 +225,14 @@ interface SessionPreparedDirectTool {
 	binding: SessionToolBinding;
 }
 
-export interface SessionDirectToolInvocation {
+export interface DirectToolInvocation {
 	id: DirectToolInvocationID;
-	origin: SessionDirectToolOrigin;
-	tool: SessionPreparedDirectTool;
+	origin: DirectToolOrigin;
+	tool: PreparedDirectTool;
 	arguments?: SessionOpaqueJSON;
 }
 
-export interface SessionDirectToolResult {
+export interface ToolExecutionResult {
 	hasResult: boolean;
 	kind: SessionToolResultKind;
 	text?: string;
@@ -240,11 +240,11 @@ export interface SessionDirectToolResult {
 	structured?: SessionOpaqueJSON;
 	app?: SessionOpaqueJSON;
 	error?: string;
-	skillSessionActive?: ArtifactRef[];
+	skillSessionActive?: SessionArtifactReference[];
 	skillSessionActiveKnown?: boolean;
 }
 
-interface SessionDirectToolWait {
+interface DirectToolWait {
 	kind: SessionWaitKind;
 	summary?: SessionOpaqueJSON;
 	inputSchema?: SessionOpaqueJSON;
@@ -252,21 +252,21 @@ interface SessionDirectToolWait {
 	expiresAt?: string;
 }
 
-export interface SessionDirectToolResponse {
+export interface DirectToolResponse {
 	invocationID: DirectToolInvocationID;
-	state: SessionDirectToolState;
-	result?: SessionDirectToolResult;
-	wait?: SessionDirectToolWait;
+	state: DirectToolState;
+	result?: ToolExecutionResult;
+	wait?: DirectToolWait;
 }
 
-export interface ExecuteSessionDirectToolCommand {
+export interface ExecuteDirectToolCommand {
 	invocationID?: DirectToolInvocationID;
-	origin?: SessionDirectToolOrigin;
-	target: SessionDirectToolTarget;
+	origin?: DirectToolOrigin;
+	target: DirectToolTarget;
 	arguments?: SessionOpaqueJSON;
 }
 
-export interface ResolveSessionDirectToolWaitCommand {
+export interface ResolveDirectToolWaitCommand {
 	invocationID: DirectToolInvocationID;
 	resolution: SessionWaitResolution;
 	input?: SessionOpaqueJSON;

@@ -32,7 +32,7 @@ import type {
 	TurnID,
 	WaitID,
 } from '@/spec/session_core';
-import type { SessionDirectToolInvocation, SessionDirectToolResult } from '@/spec/session_tool';
+import type { DirectToolInvocation, ToolExecutionResult } from '@/spec/session_tool';
 import type { WorkflowSelectionRequest } from '@/spec/workflow';
 
 /**
@@ -50,6 +50,11 @@ type WorkflowEffectRecordID = string;
 
 /**
  * Exact frontend projection of generated `workflowsession.WorkItemID`.
+ *
+ * The current backend exposes only the recovery work item as externally
+ * addressable. Keep this as a closed enum until the backend adds additional
+ * Wails-visible work item IDs. Do not convert this type to string only from
+ * a future runtime implementation change.
  */
 export enum WorkflowWorkItemID {
 	RecoveryReview = 'recovery',
@@ -290,14 +295,16 @@ export enum WorkflowTriggerKind {
 	Schedule = 'schedule',
 }
 
-enum SessionWorkflowSubmissionState {
+/** @public */
+export enum SessionWorkflowSubmissionState {
 	PendingInput = 'pendingInput',
 	Starting = 'starting',
 	Started = 'started',
 	Failed = 'failed',
 }
 
-enum SessionWorkflowPublicationState {
+/** @public */
+export enum SessionWorkflowPublicationState {
 	Pending = 'pending',
 	Delivered = 'delivered',
 	Failed = 'failed',
@@ -328,19 +335,22 @@ export interface WorkflowSanitizedError {
 	causes?: WorkflowSanitizedError[];
 }
 
-interface WorkflowExternalReceipt {
+/** @public */
+export interface WorkflowExternalReceipt {
 	system: string;
 	reference: string;
 	confirmedAt: string;
 	effectState?: WorkflowEffectState;
 }
 
-interface WorkflowExecutionBudgetCost {
+/** @public */
+export interface WorkflowExecutionBudgetCost {
 	amount: number;
 	currency: string;
 }
 
-interface WorkflowExecutionBudget {
+/** @public */
+export interface WorkflowExecutionBudget {
 	duration?: WorkflowDuration;
 	stepExecutions?: number;
 	callAttempts?: number;
@@ -355,7 +365,8 @@ interface WorkflowExecutionBudget {
 	cost?: WorkflowExecutionBudgetCost;
 }
 
-interface WorkflowExecutionBudgetUsage {
+/** @public */
+export interface WorkflowExecutionBudgetUsage {
 	stepExecutions: number;
 	callAttempts: number;
 	modelTokens: number;
@@ -366,7 +377,8 @@ interface WorkflowExecutionBudgetUsage {
 	cost: number;
 }
 
-interface WorkflowCleanupState {
+/** @public */
+export interface WorkflowCleanupState {
 	active: boolean;
 	startedAt?: string;
 	deadline?: string;
@@ -375,7 +387,8 @@ interface WorkflowCleanupState {
 	primary?: WorkflowSanitizedError;
 }
 
-interface WorkflowEffectContract {
+/** @public */
+export interface WorkflowEffectContract {
 	kind: WorkflowEffectKind;
 	idempotencyKey?: string;
 	keyedNative?: boolean;
@@ -581,11 +594,13 @@ interface WorkflowBaseTurnAdmission {
 	current: SessionConversationMessage;
 }
 
-enum WorkflowBaseTurnControlKind {
+/** @public */
+export enum WorkflowBaseTurnControlKind {
 	Cancel = 'cancel',
 }
 
-enum WorkflowBaseTurnControlState {
+/** @public */
+export enum WorkflowBaseTurnControlState {
 	Pending = 'pending',
 	Delivered = 'delivered',
 	Failed = 'failed',
@@ -636,7 +651,7 @@ interface WorkflowBaseTurnOutput {
 }
 
 interface WorkflowToolWork {
-	invocation: SessionDirectToolInvocation;
+	invocation: DirectToolInvocation;
 }
 
 interface WorkflowChildCallWork {
@@ -722,13 +737,15 @@ interface WorkflowCompensationWork {
 	completed: SessionOpaqueJSON;
 }
 
-interface WorkflowOperationTargetFacts {
+/** @public */
+export interface WorkflowOperationTargetFacts {
 	name: string;
 	workItemType: WorkflowWorkItemType;
 	binding?: WorkflowSemanticBinding;
 }
 
-interface WorkflowOperationFacts {
+/** @public */
+export interface WorkflowOperationFacts {
 	workItemID: WorkflowWorkItemID;
 	attemptID?: WorkflowAttemptID;
 	input: SessionOpaqueJSON;
@@ -759,7 +776,8 @@ interface WorkflowWorkItemInput {
 	reconciliation?: WorkflowReconciliationWork;
 }
 
-interface WorkflowSemanticBinding {
+/** @public */
+export interface WorkflowSemanticBinding {
 	version: string;
 	artifacts?: SessionArtifactPin[];
 	targetFingerprint: string;
@@ -776,7 +794,7 @@ interface WorkflowEmitReceipt {
 
 interface WorkflowWorkItemOutput {
 	baseTurn?: WorkflowBaseTurnOutput;
-	tool?: SessionDirectToolResult;
+	tool?: ToolExecutionResult;
 	value?: SessionOpaqueJSON;
 	emit?: WorkflowEmitReceipt;
 	targetResolver?: WorkflowTargetResolverOutput;
@@ -879,12 +897,14 @@ interface WorkflowForkBoundary {
 	continueParent?: boolean;
 }
 
-interface WorkflowJoinBoundary {
+/** @public */
+export interface WorkflowJoinBoundary {
 	workItemID: WorkflowWorkItemID;
 	childFrameID: WorkflowProgramFrameID;
 }
 
-enum WorkflowProgramFramePortBoundary {
+/** @public */
+export enum WorkflowProgramFramePortBoundary {
 	PublishedWorkflow = 'publishedWorkflow',
 }
 
@@ -964,7 +984,7 @@ interface WorkflowTriggerExecution {
 	occurredAt: string;
 }
 
-interface WorkflowExecutionControls {
+export interface WorkflowExecutionControls {
 	paused: boolean;
 	cancellationRequested: boolean;
 }
@@ -1003,7 +1023,8 @@ interface WorkflowSubscriptionConsumption {
 	subscription: string;
 }
 
-interface WorkflowResourceLease {
+/** @public */
+export interface WorkflowResourceLease {
 	workItemID?: WorkflowWorkItemID;
 	frameID?: WorkflowProgramFrameID;
 	resource: string;
@@ -1018,7 +1039,8 @@ interface WorkflowResourceRateWindow {
 	unitsConsumed: number;
 }
 
-interface WorkflowExecutionSignal {
+/** @public */
+export interface WorkflowExecutionSignal {
 	id: string;
 	name: string;
 	source?: string;
@@ -1050,7 +1072,8 @@ interface WorkflowConversationOwnershipState {
 	completedAt?: string;
 }
 
-interface WorkflowChannelMessage {
+/** @public */
+export interface WorkflowChannelMessage {
 	id: string;
 	sequence: number;
 	channel: string;
@@ -1065,7 +1088,8 @@ interface WorkflowChannelMessage {
 	attemptID?: WorkflowAttemptID;
 }
 
-interface WorkflowChannelLog {
+/** @public */
+export interface WorkflowChannelLog {
 	name: string;
 	nextSequence: number;
 	maxMessages?: number;
@@ -1074,7 +1098,8 @@ interface WorkflowChannelLog {
 	messages: WorkflowChannelMessage[];
 }
 
-interface WorkflowChannelForward {
+/** @public */
+export interface WorkflowChannelForward {
 	sourceChannel: string;
 	targetExecutionID: WorkflowExecutionID;
 	targetChannel: string;
@@ -1089,7 +1114,8 @@ interface WorkflowChannelForward {
 	receivingBudgetScope?: string;
 }
 
-interface WorkflowCompletedOperationFacts {
+/** @public */
+export interface WorkflowCompletedOperationFacts {
 	originalWorkItemID: WorkflowWorkItemID;
 	originalAttemptID: WorkflowAttemptID;
 	originalFrameID: WorkflowProgramFrameID;
@@ -1105,7 +1131,8 @@ interface WorkflowCompletedOperationFacts {
 	receipt?: WorkflowExternalReceipt;
 }
 
-interface WorkflowEffectRecord {
+/** @public */
+export interface WorkflowEffectRecord {
 	id: WorkflowEffectRecordID;
 	originalWorkItemID: WorkflowWorkItemID;
 	originalFrameID: WorkflowProgramFrameID;
@@ -1329,19 +1356,22 @@ export interface WorkflowSessionEvent {
 	workflow?: WorkflowRuntimeEvent;
 }
 
+/** @public */
+export interface WorkflowStepOutcome {
+	id: string;
+	status: WorkflowStepOutcomeStatus;
+	output?: SessionOpaqueJSON;
+	target?: string;
+	receipt?: WorkflowExternalReceipt;
+	error?: WorkflowSanitizedError;
+	effectState?: WorkflowEffectState;
+	declarationPath?: string;
+}
+
 export interface WorkflowStepOutcomeProjection {
 	executionID: WorkflowExecutionID;
 	frameID: WorkflowProgramFrameID;
-	outcomes: Array<{
-		id: string;
-		status: WorkflowStepOutcomeStatus;
-		output?: SessionOpaqueJSON;
-		target?: string;
-		receipt?: WorkflowExternalReceipt;
-		error?: WorkflowSanitizedError;
-		effectState?: WorkflowEffectState;
-		declarationPath?: string;
-	}>;
+	outcomes: WorkflowStepOutcome[];
 }
 
 export interface WorkflowProjection {
@@ -1364,7 +1394,8 @@ export interface UnifiedSessionSnapshot {
 	workflowEventSequence: number;
 }
 
-interface SessionWorkflowTurnProvenance {
+/** @public */
+export interface SessionWorkflowTurnProvenance {
 	executionID: WorkflowExecutionID;
 	workItemID: WorkflowWorkItemID;
 	frameID: WorkflowProgramFrameID;
@@ -1390,7 +1421,8 @@ export interface WorkflowSessionCommandMeta {
 	expectedBindingGeneration?: SessionRevision;
 }
 
-enum WorkflowSessionCommandRejectionOwner {
+/** @public */
+export enum WorkflowSessionCommandRejectionOwner {
 	Base = 'base',
 	Workflow = 'workflow',
 	Turn = 'turn',
@@ -1399,13 +1431,15 @@ enum WorkflowSessionCommandRejectionOwner {
 	UIConversation = 'conversation',
 }
 
-enum WorkflowSessionCommandRejectionCode {
+/** @public */
+export enum WorkflowSessionCommandRejectionCode {
 	Rejected = 'rejected',
 	Conflict = 'conflict',
 	Closed = 'closed',
 }
 
-interface SessionWorkflowCommandRejection {
+/** @public */
+export interface SessionWorkflowCommandRejection {
 	code: WorkflowSessionCommandRejectionCode;
 	owner: WorkflowSessionCommandRejectionOwner;
 	message: string;
@@ -1413,7 +1447,8 @@ interface SessionWorkflowCommandRejection {
 	details?: SessionOpaqueJSON;
 }
 
-interface WorkflowSessionPreparationFailure {
+/** @public */
+export interface WorkflowSessionPreparationFailure {
 	code: string;
 	message: string;
 	resolution: SessionOperationResolutionSummary;

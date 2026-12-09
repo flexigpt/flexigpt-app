@@ -36,11 +36,7 @@ import type {
 	WorkflowExecutionListItem,
 	WorkflowSessionPage,
 } from '@/spec/session_store';
-import type {
-	ExecuteSessionDirectToolCommand,
-	ResolveSessionDirectToolWaitCommand,
-	SessionDirectToolResponse,
-} from '@/spec/session_tool';
+import type { DirectToolResponse, ExecuteDirectToolCommand, ResolveDirectToolWaitCommand } from '@/spec/session_tool';
 import type {
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
@@ -76,10 +72,16 @@ import type {
 	WorkflowSelectionRequest,
 } from '@/spec/workflow';
 import { SessionAutomationHoldScope } from '@/spec/session_base';
-import { SessionDirectToolOrigin, SessionDirectToolTargetKind, SessionWaitResolution } from '@/spec/session_tool';
+import { DirectToolOrigin, DirectToolTargetKind, SessionWaitResolution } from '@/spec/session_tool';
 import { WorkflowTriggerRegistrationState, WorkflowWaitResolution, WorkflowWorkItemID } from '@/spec/session_workflow';
 
 import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
+import {
+	sessionConfigurationToWails,
+	sessionContinuationToWails,
+	sessionConversationMessageToWails,
+	sessionUserInputToWails,
+} from '@/apis/wailsapi/session_enum_projection';
 import { enumToWails, goBytesToWails, requiredObject } from '@/apis/wailsapi/transport';
 import {
 	workflowCommandReceiptFromWails,
@@ -247,10 +249,15 @@ function workflowSelectionToWails(selection: WorkflowSelectionRequest) {
 }
 
 function createSessionCommandToWails(command: WorkflowSessionCreateCommand) {
+	const { defaults, workflow, ...rest } = command;
+
 	return {
-		...command,
+		...rest,
 		meta: sessionMetaToWails(command.meta),
-		workflow: command.workflow ? workflowSelectionToWails(command.workflow) : undefined,
+		...(defaults === undefined
+			? {}
+			: { defaults: sessionConfigurationToWails(defaults, 'CreateSessionCommand.defaults') }),
+		...(workflow === undefined ? {} : { workflow: workflowSelectionToWails(workflow) }),
 	};
 }
 
@@ -297,7 +304,7 @@ function withWailsAppContext(
 }
 
 function submitCommandToWails(command: WorkflowSubmitCommand) {
-	const { input, ...rest } = command;
+	const { configuration, input, workflowSelection, ...rest } = command;
 	const { message, ...inputRest } = input;
 
 	return {
@@ -308,10 +315,44 @@ function submitCommandToWails(command: WorkflowSubmitCommand) {
 			...(message === undefined
 				? {}
 				: {
-						message: withWailsAppContext(message, 'SubmitCommand.input.message'),
+						message: withWailsAppContext(
+							sessionUserInputToWails(message, 'SubmitCommand.input.message'),
+							'SubmitCommand.input.message'
+						),
 					}),
 		},
-		workflowSelection: command.workflowSelection ? workflowSelectionToWails(command.workflowSelection) : undefined,
+		...(configuration === undefined
+			? {}
+			: {
+					configuration: sessionConfigurationToWails(configuration, 'SubmitCommand.configuration'),
+				}),
+		...(workflowSelection === undefined ? {} : { workflowSelection: workflowSelectionToWails(workflowSelection) }),
+	};
+}
+
+function workflowPreparationRequestToWails(request: WorkflowPreparationRequest) {
+	const { configuration, input, workflowSelection, ...rest } = request;
+	const { message, ...inputRest } = input;
+
+	return {
+		...rest,
+		input: {
+			...inputRest,
+			...(message === undefined
+				? {}
+				: {
+						message: withWailsAppContext(
+							sessionUserInputToWails(message, 'WorkflowPreparationRequest.input.message'),
+							'WorkflowPreparationRequest.input.message'
+						),
+					}),
+		},
+		...(configuration === undefined
+			? {}
+			: {
+					configuration: sessionConfigurationToWails(configuration, 'WorkflowPreparationRequest.configuration'),
+				}),
+		...(workflowSelection === undefined ? {} : { workflowSelection: workflowSelectionToWails(workflowSelection) }),
 	};
 }
 
@@ -327,12 +368,12 @@ function updateContinuationInputCommandToWails(
 ): WailsUpdateContinuationInputCommand {
 	const { input, ...rest } = command;
 
-	// appContext content data changes from frontend number[] values to Wails
-	// base64 strings. The generated command type cannot express this
-	// transport-only transformation.
 	return {
 		...rest,
-		input: withWailsAppContext(input, 'UpdateContinuationInputCommand.input'),
+		input: withWailsAppContext(
+			sessionContinuationToWails(input, 'UpdateContinuationInputCommand.input'),
+			'UpdateContinuationInputCommand.input'
+		),
 	} as unknown as WailsUpdateContinuationInputCommand;
 }
 
@@ -397,7 +438,7 @@ function automationHoldCommandToWails(command: SetAutomationHoldCommand): WailsS
 	};
 }
 
-function directToolCommandToWails(command: ExecuteSessionDirectToolCommand): WailsExecuteDirectToolCommand {
+function directToolCommandToWails(command: ExecuteDirectToolCommand): WailsExecuteDirectToolCommand {
 	const { origin, target, ...rest } = command;
 
 	return {
@@ -405,18 +446,16 @@ function directToolCommandToWails(command: ExecuteSessionDirectToolCommand): Wai
 		...(origin === undefined
 			? {}
 			: {
-					origin: enumToWails(origin, SessionDirectToolOrigin, 'ExecuteDirectToolCommand.origin'),
+					origin: enumToWails(origin, DirectToolOrigin, 'ExecuteDirectToolCommand.origin'),
 				}),
 		target: {
 			...target,
-			kind: enumToWails(target.kind, SessionDirectToolTargetKind, 'ExecuteDirectToolCommand.target.kind'),
+			kind: enumToWails(target.kind, DirectToolTargetKind, 'ExecuteDirectToolCommand.target.kind'),
 		},
 	};
 }
 
-function resolveDirectToolWaitCommandToWails(
-	command: ResolveSessionDirectToolWaitCommand
-): WailsResolveDirectToolWaitCommand {
+function resolveDirectToolWaitCommandToWails(command: ResolveDirectToolWaitCommand): WailsResolveDirectToolWaitCommand {
 	return {
 		...command,
 		resolution: enumToWails<SessionWaitResolution, WailsResolveDirectToolWaitCommand['resolution']>(
@@ -462,7 +501,10 @@ function publishConversationCommandToWails(
 		...rest,
 		meta: workflowMetaToWails(command.meta),
 		messages: messages.map((message, index) =>
-			withWailsAppContext(message, `PublishConversationCommand.messages[${index}]`)
+			withWailsAppContext(
+				sessionConversationMessageToWails(message, `PublishConversationCommand.messages[${index}]`),
+				`PublishConversationCommand.messages[${index}]`
+			)
 		),
 	} as unknown as WailsPublishConversationCommand;
 }
@@ -507,7 +549,9 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 
 	async prepareWorkflowSubmission(request: WorkflowPreparationRequest): Promise<WorkflowPreparationSummary> {
 		return workflowSessionPreparationSummaryFromWails(
-			await PrepareWorkflowSubmission(request as Parameters<typeof PrepareWorkflowSubmission>[0]),
+			await PrepareWorkflowSubmission(
+				workflowPreparationRequestToWails(request) as Parameters<typeof PrepareWorkflowSubmission>[0]
+			),
 			'PrepareWorkflowSubmission'
 		);
 	}
@@ -608,7 +652,10 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 
 	async updateSessionConfiguration(command: UpdateSessionConfigurationCommand): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionRuntimeCommandReceiptFromWails(
-			await UpdateSessionConfiguration(command as Parameters<typeof UpdateSessionConfiguration>[0]),
+			await UpdateSessionConfiguration({
+				...command,
+				defaults: sessionConfigurationToWails(command.defaults, 'UpdateSessionConfigurationCommand.defaults'),
+			} as Parameters<typeof UpdateSessionConfiguration>[0]),
 			'UpdateSessionConfiguration'
 		);
 	}
@@ -763,14 +810,14 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 		);
 	}
 
-	async executeDirectTool(command: ExecuteSessionDirectToolCommand): Promise<SessionDirectToolResponse> {
+	async executeDirectTool(command: ExecuteDirectToolCommand): Promise<DirectToolResponse> {
 		return workflowSessionDirectToolResponseFromWails(
 			await ExecuteDirectTool(directToolCommandToWails(command)),
 			'ExecuteDirectTool'
 		);
 	}
 
-	async resolveDirectToolWait(command: ResolveSessionDirectToolWaitCommand): Promise<SessionDirectToolResponse> {
+	async resolveDirectToolWait(command: ResolveDirectToolWaitCommand): Promise<DirectToolResponse> {
 		return workflowSessionDirectToolResponseFromWails(
 			await ResolveDirectToolWait(resolveDirectToolWaitCommandToWails(command)),
 			'ResolveDirectToolWait'

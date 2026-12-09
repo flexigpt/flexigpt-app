@@ -4,6 +4,7 @@ import { sprintf } from 'sprintf-js';
 
 import type { Attachment, DirectoryAttachmentsResult, FileFilter, PathAttachmentsResult } from '@/spec/attachment';
 import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/spec/unified_diff';
+import { FileExt } from '@/spec/attachment';
 
 import type { IBackendAPI, ILogger } from '@/apis/interface';
 import {
@@ -12,6 +13,7 @@ import {
 	pathAttachmentsResultFromWails,
 } from '@/apis/wailsapi/attachment_projection';
 import {
+	enumToWails,
 	requireNonBlankString,
 	requireWailsBody,
 	requireWailsBoolean,
@@ -74,10 +76,12 @@ function formatMessage(args: unknown[]): string {
 	return args.map(a => stringifyLogArg(a)).join(' ');
 }
 
-function toWailsFileFilters(filters?: readonly FileFilter[]): Array<{ DisplayName: string; Extensions: string[] }> {
-	return (filters ?? []).map(filter => ({
+function toWailsFileFilters(filters?: readonly FileFilter[]): Array<{ DisplayName: string; Extensions: FileExt[] }> {
+	return (filters ?? []).map((filter, filterIndex) => ({
 		DisplayName: filter.DisplayName,
-		Extensions: [...filter.Extensions],
+		Extensions: filter.Extensions.map((extension, extensionIndex) =>
+			enumToWails(extension, FileExt, `FileFilter[${filterIndex}].Extensions[${extensionIndex}]`)
+		),
 	}));
 }
 

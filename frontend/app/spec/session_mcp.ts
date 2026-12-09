@@ -97,7 +97,8 @@ export interface UIMCPConversationContext {
 	prompts?: MCPRuntimePromptSelection[];
 }
 
-interface MCPAppContextContent {
+/** @public */
+export interface MCPAppContextContent {
 	type: string;
 	text?: string;
 	uri?: string;

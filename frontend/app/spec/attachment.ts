@@ -11,6 +11,99 @@ export enum AttachmentKind {
 	commit = 'commit',
 }
 
+/** @public */
+export enum FileExt {
+	ExtTxt = '.txt',
+	ExtMd = '.md',
+	ExtMarkdown = '.markdown',
+	ExtMdx = '.mdx',
+	ExtLog = '.log',
+	ExtJSON = '.json',
+	ExtYAML = '.yaml',
+	ExtYML = '.yml',
+	ExtTOML = '.toml',
+	ExtJS = '.js',
+	ExtTS = '.ts',
+	ExtTSX = '.tsx',
+	ExtJSX = '.jsx',
+	ExtPY = '.py',
+	ExtGO = '.go',
+	ExtRS = '.rs',
+	ExtJAVA = '.java',
+	ExtC = '.c',
+	ExtCPP = '.cpp',
+	ExtH = '.h',
+	ExtHPP = '.hpp',
+	ExtCS = '.cs',
+	ExtRB = '.rb',
+	ExtPHP = '.php',
+	ExtHTML = '.html',
+	ExtHTM = '.htm',
+	ExtCSS = '.css',
+	ExtSCSS = '.scss',
+	ExtLESS = '.less',
+	ExtSQL = '.sql',
+	ExtMod = '.mod',
+	ExtSum = '.sum',
+	ExtJSONL = '.jsonl',
+	ExtShell = '.sh',
+	ExtSWIFT = '.swift',
+	ExtM = '.m',
+	ExtKT = '.kt',
+	ExtPL = '.pl',
+	ExtSCALA = '.scala',
+	ExtHS = '.hs',
+	ExtLUA = '.lua',
+	ExtDART = '.dart',
+	ExtCmake = '.cmake',
+	ExtBazel = '.bazel',
+	ExtJPG = '.jpg',
+	ExtJPEG = '.jpeg',
+	ExtPNG = '.png',
+	ExtGIF = '.gif',
+	ExtWEBP = '.webp',
+	ExtBMP = '.bmp',
+	ExtSVG = '.svg',
+	ExtPDF = '.pdf',
+	ExtDOC = '.doc',
+	ExtDOCX = '.docx',
+	ExtPPT = '.ppt',
+	ExtPPTX = '.pptx',
+	ExtXLS = '.xls',
+	ExtXLSX = '.xlsx',
+	ExtODT = '.odt',
+	ExtODS = '.ods',
+}
+
+/** @public */
+export enum MIMEType {
+	MIMEApplicationOctetStream = 'application/octet-stream',
+	MIMETextPlain = 'text/plain; charset=utf-8',
+	MIMETextMarkdown = 'text/markdown; charset=utf-8',
+	MIMETextHTML = 'text/html; charset=utf-8',
+	MIMETextCSS = 'text/css; charset=utf-8',
+	MIMEApplicationJSON = 'application/json',
+	MIMEApplicationYAML = 'application/x-yaml',
+	MIMEApplicationTOML = 'application/toml',
+	MIMEApplicationSQL = 'application/sql',
+	MIMEApplicationJS = 'application/javascript',
+	MIMEImageJPEG = 'image/jpeg',
+	MIMEImagePNG = 'image/png',
+	MIMEImageGIF = 'image/gif',
+	MIMEImageWEBP = 'image/webp',
+	MIMEImageBMP = 'image/bmp',
+	MIMEImageSVG = 'image/svg+xml',
+	MIMEApplicationPDF = 'application/pdf',
+	MIMEApplicationMSWord = 'application/msword',
+	MIMEApplicationMSPowerPt = 'application/vnd.ms-powerpoint',
+	MIMEApplicationMSExcel = 'application/vnd.ms-excel',
+	MIMEApplicationOpenXMLDoc = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+	MIMEApplicationOpenXMLPPT = 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+	MIMEApplicationOpenXMLXLS = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+	MIMEApplicationODT = 'application/vnd.oasis.opendocument.text',
+	MIMEApplicationODS = 'application/vnd.oasis.opendocument.spreadsheet',
+}
+
 export enum AttachmentContentBlockMode {
 	text = 'text',
 	file = 'file',
@@ -73,7 +166,8 @@ interface AttachmentFileRef {
 	origModTime: string;
 }
 
-interface AttachmentImageRef {
+/** @public */
+export interface AttachmentImageRef {
 	path: string;
 	name: string;
 	exists: boolean;
@@ -82,7 +176,7 @@ interface AttachmentImageRef {
 	width?: number;
 	height?: number;
 	format?: string;
-	mimeType?: string;
+	mimeType?: MIMEType;
 	origPath: string;
 	origSize: number;
 
@@ -204,7 +298,7 @@ export interface AttachmentReference {
 
 export interface FileFilter {
 	DisplayName: string;
-	Extensions: string[];
+	Extensions: FileExt[];
 }
 
 export interface DirectoryOverflowInfo {
