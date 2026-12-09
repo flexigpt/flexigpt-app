@@ -1,9 +1,9 @@
 import type { SessionCommandMeta, SessionRevision } from '@/spec/session_core';
 import type {
-	SessionWorkflowCommandMeta,
-	SessionWorkflowCommandReceipt,
-	SessionWorkflowSnapshot,
+	UnifiedSessionSnapshot,
 	WorkflowExecution,
+	WorkflowSessionCommandMeta,
+	WorkflowSessionCommandReceipt,
 } from '@/spec/session_workflow';
 import { WorkflowExecutionState } from '@/spec/session_workflow';
 
@@ -26,7 +26,7 @@ export function workflowSessionCommandMeta(
 		expectedExecutionRevision?: number;
 		expectedBindingGeneration?: number;
 	} = {}
-): SessionWorkflowCommandMeta {
+): WorkflowSessionCommandMeta {
 	return {
 		id: args.id ?? commandID(),
 		...(args.expectedBaseRevision === undefined ? {} : { expectedBaseRevision: args.expectedBaseRevision }),
@@ -69,9 +69,9 @@ export function workflowExecutionIsActive(execution: Pick<WorkflowExecution, 'st
 }
 
 export function workflowExecutionCommandMeta(
-	snapshot: SessionWorkflowSnapshot,
+	snapshot: UnifiedSessionSnapshot,
 	execution: WorkflowExecution
-): SessionWorkflowCommandMeta {
+): WorkflowSessionCommandMeta {
 	return workflowSessionCommandMeta({
 		expectedBaseRevision: snapshot.base.session.revision,
 		expectedWorkflowRevision: snapshot.workflow.sessionRevision,
@@ -80,7 +80,7 @@ export function workflowExecutionCommandMeta(
 	});
 }
 
-export function requireAcceptedWorkflowSessionCommand<T extends SessionWorkflowCommandReceipt>(
+export function requireAcceptedWorkflowSessionCommand<T extends WorkflowSessionCommandReceipt>(
 	receipt: T,
 	operation: string
 ): T {

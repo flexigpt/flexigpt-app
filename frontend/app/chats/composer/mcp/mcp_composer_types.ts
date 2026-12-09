@@ -12,10 +12,10 @@ import type {
 	MCPTransportType,
 } from '@/spec/mcp';
 import type {
-	MCPConversationContext,
 	MCPPromptSelection,
 	MCPResourceTemplateSelection,
 	MCPToolSelection,
+	UIMCPConversationContext,
 } from '@/spec/session_mcp';
 import { MCPToolExposure } from '@/spec/session_mcp';
 
@@ -76,7 +76,7 @@ export interface UseComposerMCPResult {
 	loading: boolean;
 	error?: string;
 	selectedByServerKey: Record<string, MCPComposerServerSelection>;
-	mcpContext?: MCPConversationContext;
+	mcpContext?: UIMCPConversationContext;
 	selectedServerCount: number;
 	selectedToolCount: number;
 	selectedResourceCount: number;
@@ -88,7 +88,7 @@ export interface UseComposerMCPResult {
 	refreshRuntimeStates: () => Promise<void>;
 	refreshServer: (server: MCPRuntimeServerID) => Promise<void>;
 	ensureDiscoveryLoaded: (server: MCPRuntimeServerID) => Promise<void>;
-	prepareForSubmit: () => Promise<MCPConversationContext | undefined>;
+	prepareForSubmit: () => Promise<UIMCPConversationContext | undefined>;
 
 	connectServer: (server: MCPRuntimeServerID) => Promise<void>;
 	disconnectServer: (server: MCPRuntimeServerID) => Promise<void>;
@@ -134,7 +134,7 @@ export interface UseComposerMCPResult {
 		fallbackSelection?: MCPComposerServerSelection
 	) => void;
 	clear: () => void;
-	restoreContext: (context?: MCPConversationContext) => void;
+	restoreContext: (context?: UIMCPConversationContext) => void;
 }
 
 export function mcpServerKey(server: MCPRuntimeServerID): string {
@@ -207,7 +207,7 @@ export function countMissingRequiredMCPArguments(
 
 export function mcpSelectionToContext(
 	selectedByServerKey: Record<string, MCPComposerServerSelection>
-): MCPConversationContext | undefined {
+): UIMCPConversationContext | undefined {
 	const selections = Object.values(selectedByServerKey);
 	if (selections.length === 0) {
 		return undefined;
@@ -240,7 +240,9 @@ export function mcpSelectionToContext(
 	};
 }
 
-export function mcpContextToSelectionMap(context?: MCPConversationContext): Record<string, MCPComposerServerSelection> {
+export function mcpContextToSelectionMap(
+	context?: UIMCPConversationContext
+): Record<string, MCPComposerServerSelection> {
 	if (!context) {
 		return {};
 	}

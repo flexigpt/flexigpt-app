@@ -2,7 +2,7 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { FiAlertTriangle, FiCpu, FiUser } from 'react-icons/fi';
 
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
-import type { ConversationMessage } from '@/spec/session_base';
+import type { UIConversationMessage } from '@/spec/session_base';
 import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import { RoleEnum, Status } from '@/spec/inference';
 
@@ -26,7 +26,7 @@ import { mediaItemsFromOutputUnions, MessageMediaContent } from '@/chats/message
 import { MessageThinkingSection } from '@/chats/messages/message_thinking_section';
 
 interface ChatMessageProps {
-	message: ConversationMessage;
+	message: UIConversationMessage;
 	isBusy: boolean;
 	isEditing: boolean;
 	deferRichRendering: boolean;
@@ -40,7 +40,7 @@ interface ChatMessageProps {
 	 * its assistant response can supply recorded selections. For an assistant
 	 * message, the following user message can hold its tool results.
 	 */
-	turnContextMessage?: ConversationMessage;
+	turnContextMessage?: UIConversationMessage;
 }
 
 function stringArraysEqual(left?: string[], right?: string[]): boolean {
@@ -140,7 +140,7 @@ function propsAreEqual(prev: ChatMessageProps, next: ChatMessageProps) {
 		return false;
 	}
 
-	// If the *object reference* for the ConversationMessage changes
+	// If the *object reference* for the UIConversationMessage changes
 	// react must re-render (content edited, message appended).
 	if (prev.message !== next.message) {
 		return false;
@@ -150,7 +150,7 @@ function propsAreEqual(prev: ChatMessageProps, next: ChatMessageProps) {
 	return true;
 }
 
-function terminalStateMessage(message: ConversationMessage): string | null {
+function terminalStateMessage(message: UIConversationMessage): string | null {
 	switch (message.status) {
 		case Status.Cancelled:
 			return message.error?.message?.trim()

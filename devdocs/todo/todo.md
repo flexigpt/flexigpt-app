@@ -17,6 +17,7 @@
 - [ ] add file in diff always said need info even if a evidence in previous attached files says that there is a valid and inside the already attached paths exist. we should not exec on relative paths, but if a concrete absolute path which is inside any of the folders of previously attached files exist then we should say ok to that path.
 - [ ] previous hunks next hunks need some coloring
 - [ ] already applied hunk shoudl not block hunk application or file application
+- [ ] after applied we need to show x already applied out of n rather than 0 out of n again
 
 ## M-n
 

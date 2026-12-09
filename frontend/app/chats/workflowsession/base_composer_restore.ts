@@ -3,12 +3,12 @@ import type { MCPPromptRef, MCPResourceRef, MCPResourceTemplateRef } from '@/spe
 import type { SessionActiveSkillOverride, SessionArtifactOverride, SessionToolOverride } from '@/spec/session_base';
 import type { SessionArtifactSelection } from '@/spec/session_core';
 import type {
-	MCPConversationContext,
 	MCPPromptSelection,
 	MCPResourceTemplateSelection,
 	MCPServerOverride,
 	MCPServerSelection,
 	MCPToolSelection,
+	UIMCPConversationContext,
 } from '@/spec/session_mcp';
 import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/spec/artifact';
@@ -281,7 +281,7 @@ function effectiveMCPSelections(overrides: MCPServerOverride[] | undefined): MCP
 
 export async function hydrateSessionMCPOverrides(
 	overrides: MCPServerOverride[] | undefined
-): Promise<MCPConversationContext | undefined> {
+): Promise<UIMCPConversationContext | undefined> {
 	const selections = effectiveMCPSelections(overrides);
 	if (selections.length === 0) {
 		return undefined;

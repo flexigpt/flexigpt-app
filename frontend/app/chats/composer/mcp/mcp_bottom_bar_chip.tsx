@@ -34,8 +34,9 @@ import {
 	MCPAuthHealthState,
 	MCPHTTPAuthMode,
 	MCPServerStatus,
+	UIMCPCompletionRefType,
 } from '@/spec/mcp';
-import { MCPCompletionRefType, MCPToolExposure } from '@/spec/session_mcp';
+import { MCPToolExposure } from '@/spec/session_mcp';
 
 import { mcpManagementAPI } from '@/apis/baseapi';
 import {
@@ -304,7 +305,7 @@ function MCPArgumentFields({
 	onValueChange,
 }: {
 	server: MCPRuntimeServerID;
-	refType: MCPCompletionRefType;
+	refType: UIMCPCompletionRefType;
 	name: string;
 	item: MCPPromptSelection | MCPResourceTemplateSelection;
 	disabled?: boolean;
@@ -675,7 +676,7 @@ function ServerDiscoverySection({
 										{selectedTemplate ? (
 											<MCPArgumentFields
 												server={template.server}
-												refType={MCPCompletionRefType.Resource}
+												refType={UIMCPCompletionRefType.Resource}
 												name={template.uriTemplate}
 												item={selectedTemplate}
 												disabled={isInputLocked}
@@ -741,7 +742,7 @@ function ServerDiscoverySection({
 										{selectedPrompt ? (
 											<MCPArgumentFields
 												server={prompt.server}
-												refType={MCPCompletionRefType.Prompt}
+												refType={UIMCPCompletionRefType.Prompt}
 												name={prompt.promptName}
 												item={selectedPrompt}
 												disabled={isInputLocked}

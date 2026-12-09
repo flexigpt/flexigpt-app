@@ -1,6 +1,6 @@
 import type {
+	ConversationProjection,
 	Session,
-	SessionCommandReceipt,
 	SessionContinuation,
 	SessionConversationMessage,
 	SessionModelOperation,
@@ -9,64 +9,14 @@ import type {
 	SessionTurnSnapshot,
 } from '@/spec/session_base';
 import type { MCPAppContextUpdate } from '@/spec/session_mcp';
-import type { SessionStoreConversationProjection } from '@/spec/session_store';
 
 import {
 	goBytesFromWails,
-	optionalWailsString,
 	requiredObject,
-	requireWailsBoolean,
 	requireWailsFiniteNumber,
 	requireWailsString,
-	stringArrayFromWails,
 	wailsObjectArrayOrEmpty,
 } from '@/apis/wailsapi/transport';
-
-export function sessionCommandReceiptFromWails(value: unknown, operation: string): SessionCommandReceipt {
-	const receipt = requiredObject<Record<string, unknown>>(value, operation);
-
-	return {
-		commandID: requireWailsString(receipt.commandID, `${operation}.commandID`),
-		accepted: requireWailsBoolean(receipt.accepted, `${operation}.accepted`),
-		messageIDs: stringArrayFromWails(receipt.messageIDs, `${operation}.messageIDs`),
-		conversationRevision:
-			receipt.conversationRevision === null || receipt.conversationRevision === undefined
-				? undefined
-				: requireWailsFiniteNumber(receipt.conversationRevision, `${operation}.conversationRevision`),
-		conversationEpoch:
-			receipt.conversationEpoch === null || receipt.conversationEpoch === undefined
-				? undefined
-				: requireWailsFiniteNumber(receipt.conversationEpoch, `${operation}.conversationEpoch`),
-		duplicate:
-			receipt.duplicate === undefined ? undefined : requireWailsBoolean(receipt.duplicate, `${operation}.duplicate`),
-		sessionID: optionalWailsString(receipt.sessionID, `${operation}.sessionID`),
-		turnID: optionalWailsString(receipt.turnID, `${operation}.turnID`),
-		sessionRevision:
-			receipt.sessionRevision === undefined
-				? undefined
-				: requireWailsFiniteNumber(receipt.sessionRevision, `${operation}.sessionRevision`),
-		turnRevision:
-			receipt.turnRevision === undefined
-				? undefined
-				: requireWailsFiniteNumber(receipt.turnRevision, `${operation}.turnRevision`),
-		operationIDs: stringArrayFromWails(receipt.operationIDs, `${operation}.operationIDs`),
-		toolCallIDs: stringArrayFromWails(receipt.toolCallIDs, `${operation}.toolCallIDs`),
-		waitIDs: stringArrayFromWails(receipt.waitIDs, `${operation}.waitIDs`),
-		alreadyActiveToolCallIDs: stringArrayFromWails(
-			receipt.alreadyActiveToolCallIDs,
-			`${operation}.alreadyActiveToolCallIDs`
-		),
-		starterText: optionalWailsString(receipt.starterText, `${operation}.starterText`),
-		message: optionalWailsString(receipt.message, `${operation}.message`),
-		preparationFailure:
-			receipt.preparationFailure === null || receipt.preparationFailure === undefined
-				? undefined
-				: requiredObject<NonNullable<SessionCommandReceipt['preparationFailure']>>(
-						receipt.preparationFailure,
-						`${operation}.preparationFailure`
-					),
-	};
-}
 
 function appContextUpdateFromWails(value: unknown, operation: string): MCPAppContextUpdate {
 	const rawUpdate = requiredObject<Record<string, unknown>>(value, operation);
@@ -198,12 +148,9 @@ export function sessionTurnSnapshotFromWails(value: unknown, operation: string):
 	};
 }
 
-export function sessionConversationProjectionFromWails(
-	value: unknown,
-	operation: string
-): SessionStoreConversationProjection {
+export function sessionConversationProjectionFromWails(value: unknown, operation: string): ConversationProjection {
 	const rawProjection = requiredObject<Record<string, unknown>>(value, operation);
-	const projection = requiredObject<SessionStoreConversationProjection>(value, operation);
+	const projection = requiredObject<ConversationProjection>(value, operation);
 
 	return {
 		...projection,

@@ -134,6 +134,9 @@ export interface Attachment {
 	contentBlock?: ContentBlock;
 }
 
+type AttachmentID = string;
+type AttachmentSnapshotID = string;
+
 /**
  * Durable attachment reference identity captured during Session admission.
  */
@@ -149,8 +152,8 @@ export enum AttachmentReferenceKind {
  * messages and continuations.
  */
 export interface AttachmentHandle {
-	attachmentID: string;
-	snapshotID: string;
+	attachmentID: AttachmentID;
+	snapshotID: AttachmentSnapshotID;
 	label?: string;
 	mode: AttachmentContentBlockMode;
 	kind?: AttachmentKind;
@@ -191,8 +194,8 @@ export interface AttachmentReference {
 	handle?: AttachmentHandle;
 	kind: AttachmentReferenceKind;
 	label?: string;
-	mode?: AttachmentContentBlockMode;
-	availableModes?: AttachmentContentBlockMode[];
+	mode?: string;
+	availableModes?: string[];
 	file?: LocalAttachmentReference;
 	image?: LocalAttachmentReference;
 	url?: URLAttachmentReference;

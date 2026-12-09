@@ -3,11 +3,11 @@ import { forwardRef, memo, useCallback, useImperativeHandle, useRef } from 'reac
 import type { AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
 import type { UIModelOption } from '@/spec/model';
-import type { RestorableConversationContext, SessionConfiguration } from '@/spec/session_base';
+import type { SessionConfiguration, UIRestorableConversationContext } from '@/spec/session_base';
 import type { MCPAppModelContextUpdate } from '@/spec/session_mcp';
-import type { SessionWorkflowSelection } from '@/spec/session_workflow';
 import type { SkillRef } from '@/spec/skill';
 import type { UIToolStoreChoice } from '@/spec/tool';
+import type { WorkflowSelectionRequest } from '@/spec/workflow';
 import { SkillSessionSyncMode } from '@/spec/skill';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
@@ -54,7 +54,7 @@ export interface ComposerBoxHandle {
 			forceResetSession?: boolean;
 		}
 	): void;
-	restoreConversationContext(context: RestorableConversationContext): void;
+	restoreConversationContext(context: UIRestorableConversationContext): void;
 	restoreSessionConfiguration(configuration: SessionConfiguration): Promise<void>;
 }
 
@@ -86,7 +86,7 @@ interface ComposerBoxProps {
 	workflowManualItems: WorkflowManualWorkItem[];
 	onExecuteWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
 	onRetryWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
-	workflowSelection?: SessionWorkflowSelection;
+	workflowSelection?: WorkflowSelectionRequest;
 }
 
 export const ComposerBox = memo(

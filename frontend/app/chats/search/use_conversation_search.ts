@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { SessionListItem } from '@/spec/session_base';
-import type { SessionWorkflowListItem } from '@/spec/session_workflow';
+import type { WorkflowSessionListItem } from '@/spec/session_workflow';
 
 import { cleanSearchQuery } from '@/lib/title_utils';
 
@@ -43,7 +43,7 @@ interface UseConversationSearchArgs {
 	refreshKey: number;
 }
 
-function toSearchItem(value: SessionWorkflowListItem): SessionListItem {
+function toSearchItem(value: WorkflowSessionListItem): SessionListItem {
 	return {
 		id: value.id,
 		revision: value.revision,
@@ -117,7 +117,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 
 				if (activeQuery.length > 0 && activeQuery.length < 3) {
 					const filtered = nextRecentSessions.filter(session =>
-						(session.title || 'Conversation').toLowerCase().includes(activeQuery.toLowerCase())
+						(session.title || 'UIConversation').toLowerCase().includes(activeQuery.toLowerCase())
 					);
 
 					return {
@@ -208,7 +208,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 				const nextToken = res.nextToken?.trim() || '';
 				const pageResults: SearchResult[] = res.sessions.map(searchSession => ({
 					searchSession,
-					matchType: (searchSession.title || 'Conversation').toLowerCase().includes(rawQuery.toLowerCase())
+					matchType: (searchSession.title || 'UIConversation').toLowerCase().includes(rawQuery.toLowerCase())
 						? 'title'
 						: 'message',
 					snippet: '',
@@ -263,7 +263,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 	const filterLocalResults = useCallback(
 		(query: string) => {
 			const filtered = recentSessions.filter(session =>
-				(session.title || 'Conversation').toLowerCase().includes(query.toLowerCase())
+				(session.title || 'UIConversation').toLowerCase().includes(query.toLowerCase())
 			);
 
 			setSearchState(prev => ({

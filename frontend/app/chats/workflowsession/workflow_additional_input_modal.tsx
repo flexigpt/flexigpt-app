@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle, FiCheck, FiCode, FiRotateCcw } from 'react-icons/fi';
 
 import type { WorkflowEntryInput } from '@/spec/workflow';
-import { WorkflowAdditionalInputState } from '@/spec/workflow';
+import { UIWorkflowAdditionalInputState } from '@/spec/workflow';
 
 import { buildExampleFromDraft7Schema, isJSONObject } from '@/lib/jsonschema_utils';
 
@@ -15,7 +15,7 @@ interface WorkflowAdditionalInputModalProps {
 	isOpen: boolean;
 	description?: WorkflowEntryInput;
 	value: unknown;
-	state: WorkflowAdditionalInputState;
+	state: UIWorkflowAdditionalInputState;
 	error?: string;
 	onChange: (value: unknown) => void;
 	onError: (message?: string) => void;
@@ -65,17 +65,17 @@ function initialRaw(value: unknown): string {
 	return JSON.stringify(value, null, 2);
 }
 
-function stateSummary(state: WorkflowAdditionalInputState): string {
+function stateSummary(state: UIWorkflowAdditionalInputState): string {
 	switch (state) {
-		case WorkflowAdditionalInputState.Incomplete:
+		case UIWorkflowAdditionalInputState.Incomplete:
 			return 'Required values are missing.';
-		case WorkflowAdditionalInputState.Invalid:
+		case UIWorkflowAdditionalInputState.Invalid:
 			return 'The current value is invalid.';
-		case WorkflowAdditionalInputState.Defaulted:
+		case UIWorkflowAdditionalInputState.Defaulted:
 			return 'Using defaults.';
-		case WorkflowAdditionalInputState.Edited:
+		case UIWorkflowAdditionalInputState.Edited:
 			return 'Edited.';
-		case WorkflowAdditionalInputState.Optional:
+		case UIWorkflowAdditionalInputState.Optional:
 			return 'Optional values are available.';
 		default:
 			return '';
@@ -158,7 +158,7 @@ export function WorkflowAdditionalInputModal({
 			return;
 		}
 
-		if (state === WorkflowAdditionalInputState.Incomplete || state === WorkflowAdditionalInputState.Invalid) {
+		if (state === UIWorkflowAdditionalInputState.Incomplete || state === UIWorkflowAdditionalInputState.Invalid) {
 			jsonInputRef.current?.focus();
 			return;
 		}

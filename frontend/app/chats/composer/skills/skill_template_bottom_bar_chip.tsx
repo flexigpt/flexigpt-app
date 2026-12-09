@@ -956,6 +956,9 @@ function SkillTemplateBottomBarChipInner({
 			}
 
 			const rendered = await skillManagementAPI.prepareUserMessageSkillTemplate({
+				// Template insertion is prepared before a Session admission.
+				// The generated Wails request requires the Go zero SessionID.
+				sessionID: '',
 				skill: {
 					rootID: item.ref.rootID,
 					artifactID: item.ref.artifactID,

@@ -1,3 +1,4 @@
+// oxlint-disable typescript/no-empty-interface typescript/no-empty-object-type
 import type { ArtifactRef, ArtifactState, StoreArtifact, StoreArtifactAddress } from '@/spec/artifact';
 import type { PluginListItem, PluginView } from '@/spec/plugin';
 
@@ -7,6 +8,106 @@ type MCPRuntimeCatalogID = string;
 
 export const MCP_SCHEMA_VERSION = 'v1';
 export const MCP_APP_HTML_MIME_TYPE = 'text/html;profile=mcp-app';
+
+/**
+ * Frontend normalization for the separate generated MCP page DTOs.
+ *
+ * The generated API still exposes named page DTOs below. Use those DTOs at a
+ * direct Wails boundary when the endpoint return type identifies one.
+ */
+export interface MCPDiscoveryPage<T> {
+	items: T[];
+	nextPageToken?: string;
+}
+
+export enum MCPContentType {
+	Text = 'text',
+	Image = 'image',
+	Audio = 'audio',
+	ResourceLink = 'resource_link',
+	Resource = 'resource',
+}
+
+interface MCPIcon {
+	src: string;
+	mimeType?: string;
+	sizes?: string[];
+	theme?: string;
+}
+
+interface MCPResourceContents {
+	uri: string;
+	mimeType?: string;
+	text?: string;
+	blob?: number[];
+	_meta?: Record<string, unknown>;
+}
+
+/** @public */
+export interface MCPContent {
+	type: MCPContentType;
+	text?: string;
+	data?: number[];
+	mimeType?: string;
+	uri?: string;
+	name?: string;
+	title?: string;
+	description?: string;
+	size?: number;
+	resource?: MCPResourceContents;
+	annotations?: Record<string, unknown>;
+	_meta?: Record<string, unknown>;
+	icons?: MCPIcon[];
+}
+
+interface MCPPromptMessage {
+	role: string;
+	content: MCPContent;
+}
+
+/** @public */
+export interface MCPReadResourceResponseBody {
+	server: MCPRuntimeServerID;
+	uri: string;
+	contents?: MCPContent[];
+}
+
+/** @public */
+export interface MCPGetPromptResponseBody {
+	server: MCPRuntimeServerID;
+	promptName: string;
+	description?: string;
+	messages?: MCPPromptMessage[];
+}
+
+/** @public */
+export interface MCPCompletionResult {
+	values?: string[];
+	total?: number;
+	hasMore?: boolean;
+}
+
+/**
+ * The generated binding declares refType as string. Keep this DTO broad so
+ * future backend values are not rejected at the transport boundary.
+ */
+/** @public */
+export interface MCPCompleteArgumentRequestBody {
+	refType: string;
+	name: string;
+	argumentName: string;
+	argumentValue?: string;
+	context?: Record<string, string>;
+}
+
+/**
+ * Frontend-only known values for UI validation. This is not the Wails DTO
+ * type used by MCPCompleteArgumentRequestBody.refType.
+ */
+export enum UIMCPCompletionRefType {
+	Resource = 'resource',
+	Prompt = 'prompt',
+}
 
 export interface MCPPluginPage {
 	items: PluginListItem[];
@@ -93,6 +194,25 @@ export enum MCPAuthState {
 	Expired = 'expired',
 	InsufficientScope = 'insufficientScope',
 	Error = 'error',
+}
+
+/** @public */
+export interface MCPAuthStatus {
+	server: MCPRuntimeServerID;
+	authMode: MCPHTTPAuthMode;
+	state: MCPAuthState;
+	scopes?: string[];
+	expiresAt?: MCPTimestamp;
+	lastError?: string;
+	authorizationServer?: string;
+	resource?: string;
+}
+
+/** @public */
+export interface MCPOAuthAuthorization {
+	server: MCPRuntimeServerID;
+	authorizationURL: string;
+	expiresAt?: MCPTimestamp;
 }
 
 export enum MCPAuthHealthState {
@@ -201,7 +321,7 @@ export function getMCPToolRiskLabel(value: MCPToolRisk): string {
 	}
 }
 
-export enum MCPAppVisibility {
+export enum UIMCPAppVisibility {
 	Model = 'model',
 	App = 'app',
 }
@@ -448,16 +568,18 @@ interface MCPServerCapabilitiesSummary {
 	extensions?: Record<string, unknown>;
 }
 
+interface MCPImplementationInfo {
+	name?: string;
+	version?: string;
+}
+
 export interface MCPServerRuntimeSnapshot {
 	server: MCPRuntimeServerID;
 	catalog: MCPRuntimeCatalogID;
 	status: MCPServerStatus;
 	generation: number;
 	negotiatedProtocolVersion?: string;
-	serverInfo?: {
-		name?: string;
-		version?: string;
-	};
+	serverInfo?: MCPImplementationInfo;
 	serverCapabilities?: MCPServerCapabilitiesSummary;
 	instructions?: string;
 	lastError?: string;
@@ -468,6 +590,25 @@ export interface MCPServerRuntimeSnapshot {
 	resourceTemplateCount: number;
 	promptCount: number;
 	snapshotDigest?: string;
+}
+
+/** @public */
+export interface MCPServerRuntimeDetails {
+	ref: ArtifactRef;
+	connection: MCPServerRuntimeSnapshot;
+	authorization?: MCPAuthStatus;
+	pendingAuthorization?: MCPOAuthAuthorization;
+}
+
+/**
+ * Frontend runtime view. It is not a generated backend DTO.
+ */
+export interface UIMCPRuntimeServerView {
+	ref: ArtifactRef;
+	runtimeServerID: MCPRuntimeServerID;
+	authorization?: MCPAuthStatus;
+	pendingAuthorization?: MCPOAuthAuthorization;
+	runtime: MCPServerRuntimeSnapshot;
 }
 
 export interface MCPServerDetails {
@@ -644,7 +785,7 @@ interface MCPToolAnnotations {
 
 interface MCPToolAppInfo {
 	resourceUri?: string;
-	visibility?: MCPAppVisibility[];
+	visibility?: UIMCPAppVisibility[];
 }
 
 export interface MCPToolCapability {
@@ -714,6 +855,45 @@ export interface MCPPromptRef {
 	arguments?: Record<string, MCPArgumentDefinition>;
 	digest?: string;
 }
+
+/** @public */
+export interface MCPRuntimeResourceTemplateSelection extends MCPResourceTemplateRef {
+	argumentValues?: Record<string, string>;
+}
+
+/** @public */
+export interface MCPRuntimePromptSelection extends MCPPromptRef {
+	argumentValues?: Record<string, string>;
+}
+
+/**
+ * Frontend runtime selection hydrated from MCP discovery. This is distinct
+ * from the durable SessionMCPToolSelection in session_mcp.ts.
+ */
+/** @public */
+export interface MCPRuntimeToolSelection {
+	server: MCPRuntimeServerID;
+	toolName: string;
+	providerToolName?: string;
+	choiceID?: string;
+	digest?: string;
+	approvalRule?: MCPApprovalRule;
+	executionMode?: MCPExecutionMode;
+	appResourceUri?: string;
+	visibility?: UIMCPAppVisibility[];
+}
+
+/** @public */
+export interface MCPPromptPage extends MCPDiscoveryPage<MCPPromptRef> {}
+
+/** @public */
+export interface MCPResourcePage extends MCPDiscoveryPage<MCPResourceRef> {}
+
+/** @public */
+export interface MCPResourceTemplatePage extends MCPDiscoveryPage<MCPResourceTemplateRef> {}
+
+/** @public */
+export interface MCPToolCapabilityPage extends MCPDiscoveryPage<MCPToolCapability> {}
 
 const STATUS_BADGE_LAYOUT = 'h-auto max-w-full whitespace-normal break-words px-2 py-1 text-center leading-tight';
 

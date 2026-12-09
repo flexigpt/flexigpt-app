@@ -1,15 +1,19 @@
 // oxlint-disable react/set-state-in-effect react-you-might-not-need-an-effect/no-chain-state-updates
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { SessionWorkflowSelection } from '@/spec/session_workflow';
-import type { WorkflowEntryDescription, WorkflowEntryInput, WorkflowOption, WorkflowSelection } from '@/spec/workflow';
-import { WorkflowAdditionalInputState } from '@/spec/workflow';
+import type {
+	WorkflowCatalogOption,
+	WorkflowEntryDescription,
+	WorkflowEntryInput,
+	WorkflowSelectionRequest,
+} from '@/spec/workflow';
+import { UIWorkflowAdditionalInputState } from '@/spec/workflow';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
 export interface WorkflowComposerInputControl {
 	visible: boolean;
-	state: WorkflowAdditionalInputState;
+	state: UIWorkflowAdditionalInputState;
 	accessibleLabel: string;
 	blocksSubmission: boolean;
 	hasSubmissionData: boolean;
@@ -19,21 +23,21 @@ export interface WorkflowComposerInputControl {
 }
 
 export interface WorkflowSessionDraft {
-	options: WorkflowOption[];
+	options: WorkflowCatalogOption[];
 	entry?: WorkflowEntryDescription;
-	selection?: WorkflowSelection;
-	selectedOption?: WorkflowOption;
+	selection?: WorkflowSelectionRequest;
+	selectedOption?: WorkflowCatalogOption;
 	loading: boolean;
 	error?: string;
 
 	data?: unknown;
-	inputState: WorkflowAdditionalInputState;
+	inputState: UIWorkflowAdditionalInputState;
 	inputError?: string;
 	inputModalOpen: boolean;
 
 	inputControl: WorkflowComposerInputControl;
 
-	selectWorkflow: (selection?: WorkflowSelection) => void;
+	selectWorkflow: (selection?: WorkflowSelectionRequest) => void;
 	selectWorkflowByArtifactID: (artifactID: string) => Promise<boolean>;
 	reloadOptions: () => Promise<void>;
 	setData: (value: unknown) => void;
@@ -45,7 +49,7 @@ export interface WorkflowSessionDraft {
 	dataForSubmission: (messageText: string) => unknown;
 }
 
-function artifactSelectionKey(selection: WorkflowSelection['workflow']): string {
+function artifactSelectionKey(selection: WorkflowSelectionRequest['workflow']): string {
 	return [
 		selection.rootID,
 		selection.artifactID,
@@ -54,7 +58,7 @@ function artifactSelectionKey(selection: WorkflowSelection['workflow']): string 
 	].join(':');
 }
 
-function selectionKey(selection: WorkflowSelection | undefined): string {
+function selectionKey(selection: WorkflowSelectionRequest | undefined): string {
 	if (!selection) {
 		return 'default';
 	}
@@ -70,13 +74,13 @@ function selectionKey(selection: WorkflowSelection | undefined): string {
 	return `${artifactSelectionKey(selection.workflow)}:${bindingValue}`;
 }
 
-function selectionFromOption(option: WorkflowOption): WorkflowSelection {
+function selectionFromOption(option: WorkflowCatalogOption): WorkflowSelectionRequest {
 	return {
 		workflow: structuredClone(option.workflow),
 	};
 }
 
-function selectionFromSnapshot(selection: SessionWorkflowSelection | undefined): WorkflowSelection | undefined {
+function selectionFromSnapshot(selection: WorkflowSelectionRequest | undefined): WorkflowSelectionRequest | undefined {
 	if (!selection) {
 		return undefined;
 	}
@@ -92,7 +96,10 @@ function selectionFromSnapshot(selection: SessionWorkflowSelection | undefined):
 	};
 }
 
-function optionMatchesSelection(option: WorkflowOption, selection: WorkflowSelection | undefined): boolean {
+function optionMatchesSelection(
+	option: WorkflowCatalogOption,
+	selection: WorkflowSelectionRequest | undefined
+): boolean {
 	if (!selection) {
 		return false;
 	}
@@ -120,40 +127,40 @@ function validateAdditionalInput(
 	value: unknown,
 	parseError: string | undefined,
 	origin: 'default' | 'edited' | 'omitted'
-): WorkflowAdditionalInputState {
+): UIWorkflowAdditionalInputState {
 	if (!description?.available) {
-		return WorkflowAdditionalInputState.NotRequired;
+		return UIWorkflowAdditionalInputState.NotRequired;
 	}
 	if (parseError) {
-		return WorkflowAdditionalInputState.Invalid;
+		return UIWorkflowAdditionalInputState.Invalid;
 	}
 	if (value === undefined) {
-		return description.required ? WorkflowAdditionalInputState.Incomplete : WorkflowAdditionalInputState.Optional;
+		return description.required ? UIWorkflowAdditionalInputState.Incomplete : UIWorkflowAdditionalInputState.Optional;
 	}
 
 	const requiredKeys = descriptionRequiredKeys(description);
 	if (requiredKeys.length > 0 && (!isRecord(value) || requiredKeys.some(key => !(key in value)))) {
-		return WorkflowAdditionalInputState.Incomplete;
+		return UIWorkflowAdditionalInputState.Incomplete;
 	}
 
-	return origin === 'edited' ? WorkflowAdditionalInputState.Edited : WorkflowAdditionalInputState.Defaulted;
+	return origin === 'edited' ? UIWorkflowAdditionalInputState.Edited : UIWorkflowAdditionalInputState.Defaulted;
 }
 
-function additionalInputAccessibleLabel(state: WorkflowAdditionalInputState): string {
+function additionalInputAccessibleLabel(state: UIWorkflowAdditionalInputState): string {
 	switch (state) {
-		case WorkflowAdditionalInputState.Incomplete:
+		case UIWorkflowAdditionalInputState.Incomplete:
 			return 'Additional input: required values are missing.';
-		case WorkflowAdditionalInputState.Invalid:
+		case UIWorkflowAdditionalInputState.Invalid:
 			return 'Additional input: the entered value is invalid.';
-		case WorkflowAdditionalInputState.Defaulted:
+		case UIWorkflowAdditionalInputState.Defaulted:
 			return 'Additional input: using defaults.';
-		case WorkflowAdditionalInputState.Edited:
+		case UIWorkflowAdditionalInputState.Edited:
 			return 'Additional input: edited.';
-		case WorkflowAdditionalInputState.Optional:
+		case UIWorkflowAdditionalInputState.Optional:
 			return 'Additional input: optional values are available.';
-		case WorkflowAdditionalInputState.Loading:
+		case UIWorkflowAdditionalInputState.Loading:
 			return 'Additional input: loading.';
-		case WorkflowAdditionalInputState.Unavailable:
+		case UIWorkflowAdditionalInputState.Unavailable:
 			return 'Additional input: unavailable.';
 		default:
 			return 'Additional input is not required.';
@@ -191,10 +198,10 @@ function assignPrimaryText(current: unknown, destination: string | undefined, te
 }
 
 export function useWorkflowSessionDraft(
-	persistedSelection: SessionWorkflowSelection | undefined
+	persistedSelection: WorkflowSelectionRequest | undefined
 ): WorkflowSessionDraft {
-	const [options, setOptions] = useState<WorkflowOption[]>([]);
-	const [explicitSelection, setExplicitSelection] = useState<WorkflowSelection | undefined>();
+	const [options, setOptions] = useState<WorkflowCatalogOption[]>([]);
+	const [explicitSelection, setExplicitSelection] = useState<WorkflowSelectionRequest | undefined>();
 	const [entry, setEntry] = useState<WorkflowEntryDescription>();
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string>();
@@ -280,14 +287,14 @@ export function useWorkflowSessionDraft(
 	const inputState = useMemo(
 		() =>
 			loading && entry === undefined
-				? WorkflowAdditionalInputState.Loading
+				? UIWorkflowAdditionalInputState.Loading
 				: error
-					? WorkflowAdditionalInputState.Unavailable
+					? UIWorkflowAdditionalInputState.Unavailable
 					: validateAdditionalInput(entry?.input, data, inputError, dataOrigin),
 		[data, dataOrigin, entry, error, inputError, loading]
 	);
 
-	const selectWorkflow = useCallback((selection?: WorkflowSelection) => {
+	const selectWorkflow = useCallback((selection?: WorkflowSelectionRequest) => {
 		setExplicitSelection(selection ? structuredClone(selection) : undefined);
 	}, []);
 
@@ -348,10 +355,10 @@ export function useWorkflowSessionDraft(
 	const inputControl = useMemo<WorkflowComposerInputControl>(() => {
 		const visible = entry?.input?.available === true;
 		const blocksSubmission =
-			inputState === WorkflowAdditionalInputState.Loading ||
-			inputState === WorkflowAdditionalInputState.Unavailable ||
-			inputState === WorkflowAdditionalInputState.Incomplete ||
-			inputState === WorkflowAdditionalInputState.Invalid;
+			inputState === UIWorkflowAdditionalInputState.Loading ||
+			inputState === UIWorkflowAdditionalInputState.Unavailable ||
+			inputState === UIWorkflowAdditionalInputState.Incomplete ||
+			inputState === UIWorkflowAdditionalInputState.Invalid;
 
 		return {
 			visible,
@@ -363,7 +370,7 @@ export function useWorkflowSessionDraft(
 				visible &&
 				!entry?.input?.required &&
 				data === undefined &&
-				inputState === WorkflowAdditionalInputState.Optional,
+				inputState === UIWorkflowAdditionalInputState.Optional,
 			submitLabel:
 				selectedOption?.isDefault === true || effectiveSelection === undefined ? 'Send message' : 'Start execution',
 			open: () => {

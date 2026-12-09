@@ -1,4 +1,5 @@
-import type { ToolOutputItemUnion } from '@/spec/inference';
+import type { ArtifactRef } from '@/spec/artifact';
+import type { ToolOutputItemUnion, ToolType } from '@/spec/inference';
 import type {
 	AppInstanceID,
 	OperationID,
@@ -16,6 +17,9 @@ import type {
  * These types do not own a Session aggregate. `session_base.ts` owns durable
  * Turn and Session state that contains these values.
  */
+
+/** @public */
+export type DirectToolInvocationID = string;
 
 export enum SessionToolCallState {
 	Proposed = 'proposed',
@@ -105,7 +109,7 @@ export interface SessionToolResult {
 	providerCallID?: string;
 	name: string;
 	choiceID?: string;
-	type?: string;
+	type?: ToolType;
 	kind: SessionToolResultKind;
 	text?: string;
 	structured?: SessionOpaqueJSON;
@@ -135,7 +139,7 @@ export interface SessionToolCall {
 	choiceID?: string;
 	displayName?: string;
 	description?: string;
-	type?: string;
+	type?: ToolType;
 	arguments?: SessionOpaqueJSON;
 	binding: SessionToolBinding;
 	required: boolean;
@@ -159,7 +163,7 @@ export interface SessionToolCallProposal {
 	choiceID?: string;
 	displayName?: string;
 	description?: string;
-	type?: string;
+	type?: ToolType;
 	arguments?: SessionOpaqueJSON;
 	binding: SessionToolBinding;
 	required: boolean;
@@ -214,13 +218,13 @@ interface SessionDirectToolTarget {
 }
 
 export interface SessionDirectToolInvocation {
-	id: string;
+	id: DirectToolInvocationID;
 	origin: SessionDirectToolOrigin;
 	tool: {
 		name: string;
 		displayName?: string;
 		description?: string;
-		type?: string;
+		type?: ToolType;
 		binding: SessionToolBinding;
 	};
 	arguments?: SessionOpaqueJSON;
@@ -234,6 +238,8 @@ export interface SessionDirectToolResult {
 	structured?: SessionOpaqueJSON;
 	app?: SessionOpaqueJSON;
 	error?: string;
+	skillSessionActive?: ArtifactRef[];
+	skillSessionActiveKnown?: boolean;
 }
 
 interface SessionDirectToolWait {
@@ -245,21 +251,21 @@ interface SessionDirectToolWait {
 }
 
 export interface SessionDirectToolResponse {
-	invocationID: string;
+	invocationID: DirectToolInvocationID;
 	state: SessionDirectToolState;
 	result?: SessionDirectToolResult;
 	wait?: SessionDirectToolWait;
 }
 
 export interface ExecuteSessionDirectToolCommand {
-	invocationID?: string;
+	invocationID?: DirectToolInvocationID;
 	origin?: SessionDirectToolOrigin;
 	target: SessionDirectToolTarget;
 	arguments?: SessionOpaqueJSON;
 }
 
 export interface ResolveSessionDirectToolWaitCommand {
-	invocationID: string;
+	invocationID: DirectToolInvocationID;
 	resolution: SessionWaitResolution;
 	input?: SessionOpaqueJSON;
 }

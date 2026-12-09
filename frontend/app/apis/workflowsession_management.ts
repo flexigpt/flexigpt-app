@@ -3,23 +3,23 @@ import type {
 	CancelTurnCommand,
 	CompleteCallAsErrorCommand,
 	ContinueTurnCommand,
-	DeleteSessionCommand,
+	ConversationProjection,
 	ExecuteCallsCommand,
+	InstructionSkillPreviewRequest,
+	InstructionSkillPreviewResult,
 	PauseTurnCommand,
 	RenameSessionCommand,
 	ResolveWaitCommand,
 	ResumeTurnCommand,
 	RetryCallCommand,
-	SessionInstructionSkillPreviewRequest,
-	SessionInstructionSkillPreviewResult,
-	SessionUserMessageSkillTemplateCommand,
-	SessionUserMessageSkillTemplateResult,
 	SetAutomationHoldCommand,
 	SkipCallCommand,
 	UpdateContinuationInputCommand,
 	UpdateSessionConfigurationCommand,
+	UserMessageSkillTemplatePreparationRequest,
+	UserMessageSkillTemplateResult,
 } from '@/spec/session_base';
-import type { SessionID } from '@/spec/session_core';
+import type { SessionID, TurnID } from '@/spec/session_core';
 import type {
 	MCPAppExecuteToolCommand,
 	MCPAppOpenViewCommand,
@@ -27,61 +27,59 @@ import type {
 	MCPAppResourceReadResult,
 	MCPAppStageContextCommand,
 } from '@/spec/session_mcp';
-import type {
-	SessionStoreConversationProjection,
-	SessionStoreListSessionsRequest,
-	SessionStoreSearchSessionsRequest,
-} from '@/spec/session_store';
+import type { ListSessionsRequest, SearchSessionsRequest } from '@/spec/session_store';
 import type { ExecuteSessionDirectToolCommand, ResolveSessionDirectToolWaitCommand } from '@/spec/session_tool';
 import type {
-	SessionWorkflowCommandMeta,
-	SessionWorkflowCommandReceipt,
-	SessionWorkflowCreateCommand,
-	SessionWorkflowEvent,
-	SessionWorkflowPage,
-	SessionWorkflowPreparationRequest,
-	SessionWorkflowSemanticExport,
-	SessionWorkflowSnapshot,
-	SessionWorkflowSnapshotObservation,
-	SessionWorkflowSubmitCommand,
-	SessionWorkflowTurnObservation,
-	SessionWorkflowTurnSnapshot,
+	SemanticSessionExport,
+	UIWorkflowExecutionObservation,
+	UIWorkflowSessionSnapshotObservation,
+	UIWorkflowSessionTurnObservation,
+	UnifiedSessionSnapshot,
+	UnifiedTurnSnapshot,
 	WorkflowAcceptTriggerEventCommand,
 	WorkflowCancelExecutionCommand,
+	WorkflowCommandReceipt,
 	WorkflowExecuteWorkItemsCommand,
 	WorkflowExecution,
 	WorkflowExecutionID,
-	WorkflowExecutionObservation,
 	WorkflowPauseExecutionCommand,
+	WorkflowPreparationRequest,
 	WorkflowPublishConversationCommand,
 	WorkflowResolveWaitCommand,
 	WorkflowResumeExecutionCommand,
 	WorkflowRetryWorkItemCommand,
+	WorkflowSessionCommandMeta,
+	WorkflowSessionCommandReceipt,
+	WorkflowSessionCreateCommand,
+	WorkflowSessionDeleteCommand,
+	WorkflowSessionEvent,
+	WorkflowSessionPage,
 	WorkflowSetTriggerRegistrationStateCommand,
 	WorkflowSignalExecutionCommand,
+	WorkflowSubmitCommand,
 } from '@/spec/session_workflow';
 import type {
+	WorkflowCatalogOption,
 	WorkflowEntryDescription,
 	WorkflowEntryDescriptionRequest,
-	WorkflowOption,
 	WorkflowPreparationSummary,
-	WorkflowSelection,
+	WorkflowSelectionRequest,
 } from '@/spec/workflow';
 import { SessionRuntimeEventKind } from '@/spec/session_base';
 import {
-	SessionWorkflowEventOwner,
-	SessionWorkflowSnapshotObservationKind,
-	SessionWorkflowTurnObservationKind,
-	WorkflowExecutionObservationKind as WorkflowExecutionObservationKindValue,
+	UIWorkflowExecutionObservationKind,
+	UIWorkflowSessionSnapshotObservationKind,
+	UIWorkflowSessionTurnObservationKind,
+	WorkflowSessionEventOwner,
 } from '@/spec/session_workflow';
 
 import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
 
-type WorkflowSessionSnapshotObserver = (observation: SessionWorkflowSnapshotObservation) => void;
+type WorkflowSessionSnapshotObserver = (observation: UIWorkflowSessionSnapshotObservation) => void;
 
-type WorkflowExecutionObserver = (observation: WorkflowExecutionObservation) => void;
+type WorkflowExecutionObserver = (observation: UIWorkflowExecutionObservation) => void;
 
-type WorkflowTurnObserver = (observation: SessionWorkflowTurnObservation) => void;
+type WorkflowTurnObserver = (observation: UIWorkflowSessionTurnObservation) => void;
 
 interface WorkflowSessionObserverState {
 	sessionID: SessionID;
@@ -91,9 +89,9 @@ interface WorkflowSessionObserverState {
 	lastWorkflowEventSequence: number;
 	lastBaseSnapshotSequence: number;
 	lastWorkflowSnapshotSequence: number;
-	lastSnapshot?: SessionWorkflowSnapshot;
+	lastSnapshot?: UnifiedSessionSnapshot;
 
-	pendingEvent?: SessionWorkflowEvent;
+	pendingEvent?: WorkflowSessionEvent;
 	refreshQueued: boolean;
 	refreshRequested: boolean;
 	refreshRunning: boolean;
@@ -112,7 +110,7 @@ export class WorkflowSessionManagementAPI {
 
 	constructor(private readonly api: IWorkflowSessionTransportAPI) {}
 
-	subscribeRuntimeEvents(listener: (event: SessionWorkflowEvent) => void): () => void {
+	subscribeRuntimeEvents(listener: (event: WorkflowSessionEvent) => void): () => void {
 		return this.api.subscribeRuntimeEvents(listener);
 	}
 
@@ -163,13 +161,13 @@ export class WorkflowSessionManagementAPI {
 	 * Base Turn observation remains a Base-derived read model. It is exposed
 	 * through WorkflowSession so Apps do not need a second Session transport.
 	 */
-	observeTurn(sessionID: SessionID, turnID: string, listener: WorkflowTurnObserver): () => void {
+	observeTurn(sessionID: SessionID, turnID: TurnID, listener: WorkflowTurnObserver): () => void {
 		return this.observeSession(sessionID, observation => {
 			switch (observation.kind) {
-				case SessionWorkflowSnapshotObservationKind.Snapshot: {
+				case UIWorkflowSessionSnapshotObservationKind.Snapshot: {
 					if (!observation.snapshot) {
 						listener({
-							kind: SessionWorkflowTurnObservationKind.Unavailable,
+							kind: UIWorkflowSessionTurnObservationKind.Unavailable,
 							sessionID,
 							turnID,
 							event: observation.event,
@@ -180,7 +178,7 @@ export class WorkflowSessionManagementAPI {
 					const turn = observation.snapshot.base.turns.find(candidate => candidate.id === turnID);
 					if (!turn) {
 						listener({
-							kind: SessionWorkflowTurnObservationKind.Unavailable,
+							kind: UIWorkflowSessionTurnObservationKind.Unavailable,
 							sessionID,
 							turnID,
 							event: observation.event,
@@ -188,7 +186,7 @@ export class WorkflowSessionManagementAPI {
 						return;
 					}
 
-					const turnSnapshot: SessionWorkflowTurnSnapshot = {
+					const turnSnapshot: UnifiedTurnSnapshot = {
 						base: {
 							sessionID,
 							sessionRevision: observation.snapshot.base.session.revision,
@@ -197,34 +195,34 @@ export class WorkflowSessionManagementAPI {
 					};
 
 					listener({
-						kind: SessionWorkflowTurnObservationKind.Snapshot,
+						kind: UIWorkflowSessionTurnObservationKind.Snapshot,
 						event: observation.event,
 						snapshot: turnSnapshot,
 					});
 					return;
 				}
 
-				case SessionWorkflowSnapshotObservationKind.Deleted:
+				case UIWorkflowSessionSnapshotObservationKind.Deleted:
 					listener({
-						kind: SessionWorkflowTurnObservationKind.Deleted,
+						kind: UIWorkflowSessionTurnObservationKind.Deleted,
 						sessionID,
 						turnID,
 						event: observation.event,
 					});
 					return;
 
-				case SessionWorkflowSnapshotObservationKind.Unavailable:
+				case UIWorkflowSessionSnapshotObservationKind.Unavailable:
 					listener({
-						kind: SessionWorkflowTurnObservationKind.Unavailable,
+						kind: UIWorkflowSessionTurnObservationKind.Unavailable,
 						sessionID,
 						turnID,
 						event: observation.event,
 					});
 					return;
 
-				case SessionWorkflowSnapshotObservationKind.Error:
+				case UIWorkflowSessionSnapshotObservationKind.Error:
 					listener({
-						kind: SessionWorkflowTurnObservationKind.Error,
+						kind: UIWorkflowSessionTurnObservationKind.Error,
 						sessionID,
 						turnID,
 						event: observation.event,
@@ -240,44 +238,44 @@ export class WorkflowSessionManagementAPI {
 		listener: WorkflowExecutionObserver
 	): () => void {
 		return this.observeSession(sessionID, observation => {
-			if (observation.kind === SessionWorkflowSnapshotObservationKind.Snapshot) {
+			if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Snapshot) {
 				const execution = observation.snapshot?.workflow.executions.find(candidate => candidate.id === executionID);
 
 				if (!execution) {
 					listener({
-						kind: WorkflowExecutionObservationKindValue.Unavailable,
+						kind: UIWorkflowExecutionObservationKind.Unavailable,
 						sessionID,
 						executionID,
 						event: observation.event,
-					} satisfies WorkflowExecutionObservation);
+					} satisfies UIWorkflowExecutionObservation);
 					return;
 				}
 
 				listener({
-					kind: WorkflowExecutionObservationKindValue.Snapshot,
+					kind: UIWorkflowExecutionObservationKind.Snapshot,
 					snapshot: execution,
 					event: observation.event,
-				} satisfies WorkflowExecutionObservation);
+				} satisfies UIWorkflowExecutionObservation);
 				return;
 			}
 
-			if (observation.kind === SessionWorkflowSnapshotObservationKind.Error) {
+			if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Error) {
 				listener({
-					kind: WorkflowExecutionObservationKindValue.Error,
+					kind: UIWorkflowExecutionObservationKind.Error,
 					sessionID,
 					executionID,
 					event: observation.event,
 					error: observation.error,
-				} satisfies WorkflowExecutionObservation);
+				} satisfies UIWorkflowExecutionObservation);
 				return;
 			}
 
 			listener({
-				kind: WorkflowExecutionObservationKindValue.Unavailable,
+				kind: UIWorkflowExecutionObservationKind.Unavailable,
 				sessionID,
 				executionID,
 				event: observation.event,
-			} satisfies WorkflowExecutionObservation);
+			} satisfies UIWorkflowExecutionObservation);
 		});
 	}
 
@@ -288,11 +286,11 @@ export class WorkflowSessionManagementAPI {
 		unsubscribe?.();
 	}
 
-	createSession(command: SessionWorkflowCreateCommand): Promise<SessionWorkflowCommandReceipt> {
+	createSession(command: WorkflowSessionCreateCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.createSession(command);
 	}
 
-	listWorkflowOptions(): Promise<WorkflowOption[]> {
+	listWorkflowOptions(): Promise<WorkflowCatalogOption[]> {
 		return this.api.listWorkflowOptions();
 	}
 
@@ -300,117 +298,117 @@ export class WorkflowSessionManagementAPI {
 		return this.api.getWorkflowEntryDescription(request);
 	}
 
-	prepareWorkflowSubmission(request: SessionWorkflowPreparationRequest): Promise<WorkflowPreparationSummary> {
+	prepareWorkflowSubmission(request: WorkflowPreparationRequest): Promise<WorkflowPreparationSummary> {
 		return this.api.prepareWorkflowSubmission(request);
 	}
 
-	submit(command: SessionWorkflowSubmitCommand): Promise<SessionWorkflowCommandReceipt> {
+	submit(command: WorkflowSubmitCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.submit(command);
 	}
 
 	selectWorkflow(
-		meta: SessionWorkflowCommandMeta,
+		meta: WorkflowSessionCommandMeta,
 		sessionID: SessionID,
-		selection: WorkflowSelection
-	): Promise<SessionWorkflowCommandReceipt> {
+		selection: WorkflowSelectionRequest
+	): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.selectWorkflow(meta, sessionID, selection);
 	}
 
-	updateContinuationInput(command: UpdateContinuationInputCommand): Promise<SessionWorkflowCommandReceipt> {
+	updateContinuationInput(command: UpdateContinuationInputCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.updateContinuationInput(command);
 	}
 
-	continueTurn(command: ContinueTurnCommand): Promise<SessionWorkflowCommandReceipt> {
+	continueTurn(command: ContinueTurnCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.continueTurn(command);
 	}
 
-	executeCalls(command: ExecuteCallsCommand): Promise<SessionWorkflowCommandReceipt> {
+	executeCalls(command: ExecuteCallsCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.executeCalls(command);
 	}
 
-	retryCall(command: RetryCallCommand): Promise<SessionWorkflowCommandReceipt> {
+	retryCall(command: RetryCallCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.retryCall(command);
 	}
 
-	skipCall(command: SkipCallCommand): Promise<SessionWorkflowCommandReceipt> {
+	skipCall(command: SkipCallCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.skipCall(command);
 	}
 
-	completeCallAsError(command: CompleteCallAsErrorCommand): Promise<SessionWorkflowCommandReceipt> {
+	completeCallAsError(command: CompleteCallAsErrorCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.completeCallAsError(command);
 	}
 
-	resolveTurnWait(command: ResolveWaitCommand): Promise<SessionWorkflowCommandReceipt> {
+	resolveTurnWait(command: ResolveWaitCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.resolveTurnWait(command);
 	}
 
-	setAutomationHold(command: SetAutomationHoldCommand): Promise<SessionWorkflowCommandReceipt> {
+	setAutomationHold(command: SetAutomationHoldCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.setAutomationHold(command);
 	}
 
-	pauseTurn(command: PauseTurnCommand): Promise<SessionWorkflowCommandReceipt> {
+	pauseTurn(command: PauseTurnCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.pauseTurn(command);
 	}
 
-	resumeTurn(command: ResumeTurnCommand): Promise<SessionWorkflowCommandReceipt> {
+	resumeTurn(command: ResumeTurnCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.resumeTurn(command);
 	}
 
-	cancelTurn(command: CancelTurnCommand): Promise<SessionWorkflowCommandReceipt> {
+	cancelTurn(command: CancelTurnCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.cancelTurn(command);
 	}
 
-	updateSessionConfiguration(command: UpdateSessionConfigurationCommand): Promise<SessionWorkflowCommandReceipt> {
+	updateSessionConfiguration(command: UpdateSessionConfigurationCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.updateSessionConfiguration(command);
 	}
 
-	renameSession(command: RenameSessionCommand): Promise<SessionWorkflowCommandReceipt> {
+	renameSession(command: RenameSessionCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.renameSession(command);
 	}
 
-	deleteSession(command: DeleteSessionCommand): Promise<SessionWorkflowCommandReceipt> {
+	deleteSession(command: WorkflowSessionDeleteCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.deleteSession(command);
 	}
 
-	pauseExecution(command: WorkflowPauseExecutionCommand): Promise<SessionWorkflowCommandReceipt> {
+	pauseExecution(command: WorkflowPauseExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.pauseExecution(command);
 	}
 
-	resumeExecution(command: WorkflowResumeExecutionCommand): Promise<SessionWorkflowCommandReceipt> {
+	resumeExecution(command: WorkflowResumeExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.resumeExecution(command);
 	}
 
-	cancelExecution(command: WorkflowCancelExecutionCommand): Promise<SessionWorkflowCommandReceipt> {
+	cancelExecution(command: WorkflowCancelExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.cancelExecution(command);
 	}
 
-	executeWorkItems(command: WorkflowExecuteWorkItemsCommand): Promise<SessionWorkflowCommandReceipt> {
+	executeWorkItems(command: WorkflowExecuteWorkItemsCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.executeWorkItems(command);
 	}
 
-	retryWorkItem(command: WorkflowRetryWorkItemCommand): Promise<SessionWorkflowCommandReceipt> {
+	retryWorkItem(command: WorkflowRetryWorkItemCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.retryWorkItem(command);
 	}
 
-	resolveWorkflowWait(command: WorkflowResolveWaitCommand): Promise<SessionWorkflowCommandReceipt> {
+	resolveWorkflowWait(command: WorkflowResolveWaitCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.resolveWorkflowWait(command);
 	}
 
-	signalExecution(command: WorkflowSignalExecutionCommand): Promise<SessionWorkflowCommandReceipt> {
+	signalExecution(command: WorkflowSignalExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.signalExecution(command);
 	}
 
 	setTriggerRegistrationState(
 		command: WorkflowSetTriggerRegistrationStateCommand
-	): Promise<SessionWorkflowCommandReceipt> {
+	): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.setTriggerRegistrationState(command);
 	}
 
-	acceptTriggerEvent(command: WorkflowAcceptTriggerEventCommand): Promise<SessionWorkflowCommandReceipt> {
+	acceptTriggerEvent(command: WorkflowAcceptTriggerEventCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.acceptTriggerEvent(command);
 	}
 
-	publishConversation(command: WorkflowPublishConversationCommand): Promise<SessionWorkflowCommandReceipt> {
+	publishConversation(command: WorkflowPublishConversationCommand): Promise<WorkflowCommandReceipt> {
 		return this.api.publishConversation(command);
 	}
 
@@ -423,26 +421,24 @@ export class WorkflowSessionManagementAPI {
 	}
 
 	prepareUserMessageSkillTemplate(
-		command: SessionUserMessageSkillTemplateCommand
-	): Promise<SessionUserMessageSkillTemplateResult> {
+		command: UserMessageSkillTemplatePreparationRequest
+	): Promise<UserMessageSkillTemplateResult> {
 		return this.api.prepareUserMessageSkillTemplate(command);
 	}
 
-	previewInstructionSkill(
-		command: SessionInstructionSkillPreviewRequest
-	): Promise<SessionInstructionSkillPreviewResult> {
+	previewInstructionSkill(command: InstructionSkillPreviewRequest): Promise<InstructionSkillPreviewResult> {
 		return this.api.previewInstructionSkill(command);
 	}
 
-	openAppView(command: MCPAppOpenViewCommand): Promise<SessionWorkflowCommandReceipt> {
+	openAppView(command: MCPAppOpenViewCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.openAppView(command);
 	}
 
-	executeAppTool(command: MCPAppExecuteToolCommand): Promise<SessionWorkflowCommandReceipt> {
+	executeAppTool(command: MCPAppExecuteToolCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.executeAppTool(command);
 	}
 
-	stageAppContext(command: MCPAppStageContextCommand): Promise<SessionWorkflowCommandReceipt> {
+	stageAppContext(command: MCPAppStageContextCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.stageAppContext(command);
 	}
 
@@ -450,15 +446,15 @@ export class WorkflowSessionManagementAPI {
 		return this.api.readAppResource(request);
 	}
 
-	getConversation(sessionID: SessionID): Promise<SessionStoreConversationProjection> {
+	getConversation(sessionID: SessionID): Promise<ConversationProjection> {
 		return this.api.getConversation(sessionID);
 	}
 
-	getSessionSnapshot(sessionID: SessionID): Promise<SessionWorkflowSnapshot> {
+	getSessionSnapshot(sessionID: SessionID): Promise<UnifiedSessionSnapshot> {
 		return this.api.getSessionSnapshot(sessionID);
 	}
 
-	async getTurnSnapshot(turnID: string): Promise<SessionWorkflowTurnSnapshot> {
+	async getTurnSnapshot(turnID: TurnID): Promise<UnifiedTurnSnapshot> {
 		return this.api.getTurnSnapshot(turnID);
 	}
 
@@ -466,15 +462,15 @@ export class WorkflowSessionManagementAPI {
 		return this.api.readWorkflowExecution(sessionID, executionID);
 	}
 
-	async listSessions(request: SessionStoreListSessionsRequest = {}): Promise<SessionWorkflowPage> {
+	async listSessions(request: ListSessionsRequest = {}): Promise<WorkflowSessionPage> {
 		return this.api.listWorkflowSessions(request);
 	}
 
-	async searchSessions(request: SessionStoreSearchSessionsRequest): Promise<SessionWorkflowPage> {
+	async searchSessions(request: SearchSessionsRequest): Promise<WorkflowSessionPage> {
 		return this.api.searchWorkflowSessions(request);
 	}
 
-	exportSemanticSession(sessionID: SessionID): Promise<SessionWorkflowSemanticExport> {
+	exportSemanticSession(sessionID: SessionID): Promise<SemanticSessionExport> {
 		return this.api.exportSemanticSession(sessionID);
 	}
 
@@ -484,7 +480,7 @@ export class WorkflowSessionManagementAPI {
 		}
 
 		this.runtimeEventUnsubscribe = this.api.subscribeRuntimeEvents(event => {
-			this.handleRuntimeEvent(event as unknown as SessionWorkflowEvent);
+			this.handleRuntimeEvent(event as unknown as WorkflowSessionEvent);
 		});
 	}
 
@@ -498,16 +494,16 @@ export class WorkflowSessionManagementAPI {
 		unsubscribe?.();
 	}
 
-	private handleRuntimeEvent(event: SessionWorkflowEvent): void {
+	private handleRuntimeEvent(event: WorkflowSessionEvent): void {
 		const state = this.sessionObservers.get(event.sessionID);
 
 		if (!state) {
 			return;
 		}
 
-		if (event.owner === SessionWorkflowEventOwner.Base && event.base?.kind === SessionRuntimeEventKind.SessionDeleted) {
+		if (event.owner === WorkflowSessionEventOwner.Base && event.base?.kind === SessionRuntimeEventKind.SessionDeleted) {
 			this.emit(state, {
-				kind: SessionWorkflowSnapshotObservationKind.Deleted,
+				kind: UIWorkflowSessionSnapshotObservationKind.Deleted,
 				event,
 			});
 			this.sessionObservers.delete(event.sessionID);
@@ -522,9 +518,9 @@ export class WorkflowSessionManagementAPI {
 		this.requestSnapshot(state, event);
 	}
 
-	private eventAdvancesOwner(state: WorkflowSessionObserverState, event: SessionWorkflowEvent): boolean {
+	private eventAdvancesOwner(state: WorkflowSessionObserverState, event: WorkflowSessionEvent): boolean {
 		switch (event.owner) {
-			case SessionWorkflowEventOwner.Base: {
+			case WorkflowSessionEventOwner.Base: {
 				const sequence = event.base?.sequence;
 				if (sequence === undefined || sequence <= state.lastBaseEventSequence) {
 					return false;
@@ -533,7 +529,7 @@ export class WorkflowSessionManagementAPI {
 				return true;
 			}
 
-			case SessionWorkflowEventOwner.Workflow: {
+			case WorkflowSessionEventOwner.Workflow: {
 				const sequence = event.workflow?.sequence;
 				if (sequence === undefined || sequence <= state.lastWorkflowEventSequence) {
 					return false;
@@ -550,7 +546,7 @@ export class WorkflowSessionManagementAPI {
 		}
 	}
 
-	private requestSnapshot(state: WorkflowSessionObserverState, event?: SessionWorkflowEvent): void {
+	private requestSnapshot(state: WorkflowSessionObserverState, event?: WorkflowSessionEvent): void {
 		if (this.sessionObservers.get(state.sessionID) !== state) {
 			return;
 		}
@@ -602,7 +598,7 @@ export class WorkflowSessionManagementAPI {
 					}
 
 					this.emit(state, {
-						kind: SessionWorkflowSnapshotObservationKind.Snapshot,
+						kind: UIWorkflowSessionSnapshotObservationKind.Snapshot,
 						snapshot: merged,
 						event,
 					});
@@ -612,7 +608,7 @@ export class WorkflowSessionManagementAPI {
 					}
 
 					this.emit(state, {
-						kind: SessionWorkflowSnapshotObservationKind.Error,
+						kind: UIWorkflowSessionSnapshotObservationKind.Error,
 						event,
 						error,
 					});
@@ -629,8 +625,8 @@ export class WorkflowSessionManagementAPI {
 
 	private mergeOwnerMonotonicSnapshot(
 		state: WorkflowSessionObserverState,
-		snapshot: SessionWorkflowSnapshot
-	): SessionWorkflowSnapshot | undefined {
+		snapshot: UnifiedSessionSnapshot
+	): UnifiedSessionSnapshot | undefined {
 		const previous = state.lastSnapshot;
 		const baseFresh = snapshot.baseEventSequence >= (previous?.baseEventSequence ?? -1);
 		const workflowFresh = snapshot.workflowEventSequence >= (previous?.workflowEventSequence ?? -1);
@@ -664,7 +660,7 @@ export class WorkflowSessionManagementAPI {
 		return merged;
 	}
 
-	private emit(state: WorkflowSessionObserverState, observation: SessionWorkflowSnapshotObservation): void {
+	private emit(state: WorkflowSessionObserverState, observation: UIWorkflowSessionSnapshotObservation): void {
 		for (const listener of state.listeners) {
 			try {
 				listener(observation);

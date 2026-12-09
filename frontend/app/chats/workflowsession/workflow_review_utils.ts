@@ -1,8 +1,8 @@
 import type { SessionSnapshot } from '@/spec/session_base';
 import type { SessionWait } from '@/spec/session_tool';
-import type { SessionWorkflowSnapshot, WorkflowWait } from '@/spec/session_workflow';
+import type { UnifiedSessionSnapshot, WorkflowWait } from '@/spec/session_workflow';
 import { SessionWaitKind, SessionWaitStatus } from '@/spec/session_tool';
-import { WorkflowWaitKind } from '@/spec/session_workflow';
+import { WorkflowWaitKind, WorkflowWaitStatus } from '@/spec/session_workflow';
 
 import type { WorkflowSessionReviewItem } from '@/chats/workflowsession/workflow_review';
 
@@ -51,7 +51,7 @@ function titleForWorkflowWait(wait: WorkflowWait): string {
 
 export function collectWorkflowSessionReviewItems(
 	base: SessionSnapshot | undefined,
-	workflow: SessionWorkflowSnapshot | undefined
+	workflow: UnifiedSessionSnapshot | undefined
 ): WorkflowSessionReviewItem[] {
 	const output: WorkflowSessionReviewItem[] = [];
 
@@ -76,7 +76,7 @@ export function collectWorkflowSessionReviewItems(
 
 	for (const execution of workflow?.workflow.executions ?? []) {
 		for (const wait of execution.waits ?? []) {
-			if (wait.status !== SessionWaitStatus.Pending && wait.status !== SessionWaitStatus.Resolving) {
+			if (wait.status !== WorkflowWaitStatus.Pending && wait.status !== WorkflowWaitStatus.Resolving) {
 				continue;
 			}
 			output.push({

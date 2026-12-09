@@ -133,7 +133,7 @@ export function ConversationSearchDropdown({
 							}}
 							getKey={result => result.searchSession.id}
 							// oxlint-disable-next-line react/no-unstable-nested-components
-							getLabel={result => <span className="truncate">{result.searchSession.title || 'Conversation'}</span>}
+							getLabel={result => <span className="truncate">{result.searchSession.title || 'UIConversation'}</span>}
 							onPick={result => {
 								onPick(result.searchSession);
 							}}

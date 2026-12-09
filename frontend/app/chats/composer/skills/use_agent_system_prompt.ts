@@ -66,7 +66,7 @@ function previousConversationPrompt(prompt: string): SystemInstructionSource {
 		identityKey: PREVIOUS_CONVO_SYSTEM_PROMPT_IDENTITY_KEY,
 		sourceKind: 'restored-conversation',
 		pluginID: PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID,
-		pluginDisplayName: 'Conversation',
+		pluginDisplayName: 'UIConversation',
 		pluginSlug: 'conversation',
 		displayName: 'Previous conversation prompt',
 		sourceSlug: 'previous-conversation-prompt',
@@ -414,7 +414,7 @@ export function useAgentSystemPrompt(args: {
 
 	const restoreSessionConfiguration = useCallback(
 		(configuration: SessionConfiguration) => {
-			const clearModelDefault = configuration.modelOverrides.clear?.includes(SessionModelDefaultField.SystemPrompt);
+			const clearModelDefault = configuration.modelOverrides?.clear?.includes(SessionModelDefaultField.SystemPrompt);
 			const s = sessionInstructionSources(configuration);
 
 			setRestoredPrompt(null);

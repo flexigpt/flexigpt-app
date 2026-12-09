@@ -7,7 +7,8 @@ import type { SessionArtifactSelection, SessionID, SessionOpaqueJSON } from '@/s
  * Session command, or BaseSession aggregate type.
  */
 
-export interface WorkflowSelection {
+/** @public */
+export interface WorkflowSelectionRequest {
 	workflow: SessionArtifactSelection;
 	bindings?: Record<string, SessionArtifactSelection>;
 }
@@ -41,7 +42,7 @@ export enum WorkflowPreparationSeverity {
  *
  * This is not a Go runtime or persisted Session enum.
  */
-export enum WorkflowAdditionalInputState {
+export enum UIWorkflowAdditionalInputState {
 	Unavailable = 'unavailable',
 	Loading = 'loading',
 	NotRequired = 'notRequired',
@@ -52,7 +53,8 @@ export enum WorkflowAdditionalInputState {
 	Invalid = 'invalid',
 }
 
-export interface WorkflowOption {
+/** @public */
+export interface WorkflowCatalogOption {
 	workflow: SessionArtifactSelection;
 	displayName: string;
 	description?: string;
@@ -93,7 +95,7 @@ interface WorkflowEntryTrigger {
 }
 
 export interface WorkflowEntryDescription {
-	workflow: WorkflowOption;
+	workflow: WorkflowCatalogOption;
 	input?: WorkflowEntryInput;
 	participants: WorkflowEntryParticipant[];
 	attachmentDestinations: WorkflowEntryAttachmentDestination[];
@@ -102,7 +104,7 @@ export interface WorkflowEntryDescription {
 
 export interface WorkflowEntryDescriptionRequest {
 	sessionID?: SessionID;
-	selection?: WorkflowSelection;
+	selection?: WorkflowSelectionRequest;
 }
 
 interface WorkflowPreparationParticipant {

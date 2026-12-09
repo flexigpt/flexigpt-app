@@ -1,13 +1,13 @@
 import type { UIModelOption } from '@/spec/model';
 import type { SessionConfiguration } from '@/spec/session_base';
-import type { SessionWorkflowSubmitInput } from '@/spec/session_workflow';
+import type { WorkflowSubmitInput } from '@/spec/session_workflow';
 
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import { buildSessionSubmissionIntent } from '@/chats/workflowsession/base_intent';
 
 export interface SessionWorkflowSubmissionIntent {
 	configuration: SessionConfiguration;
-	input: SessionWorkflowSubmitInput;
+	input: WorkflowSubmitInput;
 	workflowSelection?: EditorSubmitPayload['workflowSelection'];
 	bindings?: EditorSubmitPayload['workflowBindings'];
 	limits?: EditorSubmitPayload['workflowLimits'];

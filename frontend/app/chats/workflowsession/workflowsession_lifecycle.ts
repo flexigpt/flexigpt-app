@@ -1,9 +1,9 @@
-import type { SessionWorkflowSnapshot, WorkflowExecution, WorkflowWorkItem } from '@/spec/session_workflow';
+import type { UnifiedSessionSnapshot, WorkflowExecution, WorkflowWorkItem } from '@/spec/session_workflow';
 import { WorkflowWorkItemState, WorkflowWorkItemType } from '@/spec/session_workflow';
 
 const TERMINAL_EXECUTION_STATES = new Set(['completed', 'failed', 'cancelled']);
 
-export function workflowSessionIsClosing(snapshot: SessionWorkflowSnapshot | undefined): boolean {
+export function workflowSessionIsClosing(snapshot: UnifiedSessionSnapshot | undefined): boolean {
 	return snapshot?.closing !== undefined;
 }
 
@@ -63,7 +63,7 @@ export function manualWorkflowWorkItems(execution: WorkflowExecution | undefined
 }
 
 function workflowSessionForegroundExecution(
-	snapshot: SessionWorkflowSnapshot | undefined
+	snapshot: UnifiedSessionSnapshot | undefined
 ): WorkflowExecution | undefined {
 	const executionID = snapshot?.foregroundExecutionID;
 
@@ -82,11 +82,11 @@ export function workflowExecutionIsActive(execution: Pick<WorkflowExecution, 'st
 	return !TERMINAL_EXECUTION_STATES.has(execution.state);
 }
 
-export function workflowSessionHasActiveForegroundExecution(snapshot: SessionWorkflowSnapshot | undefined): boolean {
+export function workflowSessionHasActiveForegroundExecution(snapshot: UnifiedSessionSnapshot | undefined): boolean {
 	return workflowExecutionIsActive(workflowSessionForegroundExecution(snapshot));
 }
 
-export function workflowSessionCanAcceptSubmission(snapshot: SessionWorkflowSnapshot | undefined): boolean {
+export function workflowSessionCanAcceptSubmission(snapshot: UnifiedSessionSnapshot | undefined): boolean {
 	if (!snapshot) {
 		return true;
 	}
@@ -94,7 +94,7 @@ export function workflowSessionCanAcceptSubmission(snapshot: SessionWorkflowSnap
 	return snapshot.ready && !workflowSessionIsClosing(snapshot);
 }
 
-export function workflowSessionClosingMessage(snapshot: SessionWorkflowSnapshot | undefined): string | undefined {
+export function workflowSessionClosingMessage(snapshot: UnifiedSessionSnapshot | undefined): string | undefined {
 	if (!workflowSessionIsClosing(snapshot)) {
 		return undefined;
 	}

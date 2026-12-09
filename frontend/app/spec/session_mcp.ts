@@ -1,16 +1,22 @@
-import type { ArtifactRef } from '@/spec/artifact';
 import type {
 	MCPApprovalRule,
-	MCPAppVisibility,
-	MCPAuthState,
+	MCPAuthStatus as MCPAuthStatusDTO,
+	MCPCompleteArgumentRequestBody as MCPCompleteArgumentRequestBodyDTO,
+	MCPCompletionResult as MCPCompletionResultDTO,
+	MCPContent as MCPContentDTO,
+	MCPDiscoveryPage as MCPDiscoveryPageDTO,
 	MCPExecutionMode,
-	MCPHTTPAuthMode,
-	MCPPromptRef,
+	MCPGetPromptResponseBody as MCPGetPromptResponseBodyDTO,
+	MCPOAuthAuthorization as MCPOAuthAuthorizationDTO,
+	MCPReadResourceResponseBody as MCPReadResourceResponseBodyDTO,
 	MCPResourceRef,
-	MCPResourceTemplateRef,
+	MCPRuntimePromptSelection,
+	MCPRuntimeResourceTemplateSelection,
 	MCPRuntimeServerID,
-	MCPServerRuntimeSnapshot,
+	MCPRuntimeToolSelection,
+	MCPServerRuntimeDetails as MCPServerRuntimeDetailsDTO,
 	MCPTimestamp,
+	UIMCPAppVisibility,
 } from '@/spec/mcp';
 import type {
 	AppInstanceID,
@@ -27,169 +33,6 @@ import type {
 } from '@/spec/session_core';
 
 /**
- * Session and MCP interaction contracts.
- *
- * MCP transport, authorization, server discovery, and runtime connectivity
- * remain outside this file.
- */
-
-export interface MCPDiscoveryPage<T> {
-	items: T[];
-	nextPageToken?: string;
-}
-
-export enum MCPContentType {
-	Text = 'text',
-	Image = 'image',
-	Audio = 'audio',
-	ResourceLink = 'resource_link',
-	Resource = 'resource',
-}
-
-export enum MCPCompletionRefType {
-	Resource = 'resource',
-	Prompt = 'prompt',
-}
-
-export interface MCPResourceTemplateSelection extends MCPResourceTemplateRef {
-	argumentValues?: Record<string, string>;
-}
-
-export interface MCPPromptSelection extends MCPPromptRef {
-	argumentValues?: Record<string, string>;
-}
-
-export interface MCPToolSelection {
-	server: MCPRuntimeServerID;
-	toolName: string;
-	providerToolName?: string;
-	choiceID?: string;
-	digest?: string;
-	approvalRule?: MCPApprovalRule;
-	executionMode?: MCPExecutionMode;
-	appResourceUri?: string;
-	visibility?: MCPAppVisibility[];
-}
-
-export interface MCPProviderToolMapping {
-	server: MCPRuntimeServerID;
-	providerToolName: string;
-	choiceID: string;
-	toolName: string;
-	toolDigest: string;
-	approvalRule?: MCPApprovalRule;
-	executionMode?: MCPExecutionMode;
-	appResourceUri?: string;
-	visibility?: MCPAppVisibility[];
-}
-
-interface MCPIcon {
-	src: string;
-	mimeType?: string;
-	sizes?: string[];
-	theme?: string;
-}
-
-interface MCPResourceContents {
-	uri: string;
-	mimeType?: string;
-	text?: string;
-	blob?: number[];
-	_meta?: Record<string, unknown>;
-}
-
-export interface MCPContent {
-	type: MCPContentType;
-	text?: string;
-	data?: number[];
-	mimeType?: string;
-	uri?: string;
-	name?: string;
-	title?: string;
-	description?: string;
-	size?: number;
-	resource?: MCPResourceContents;
-	annotations?: Record<string, unknown>;
-	_meta?: Record<string, unknown>;
-	icons?: MCPIcon[];
-}
-
-interface MCPPromptMessage {
-	role: string;
-	content: MCPContent;
-}
-
-export interface MCPToolAppRenderInfo {
-	resourceUri?: string;
-	mimeType?: string;
-	content?: MCPContent[];
-	structuredContent?: SessionOpaqueJSON;
-	isError?: boolean;
-	allowAppInitiatedToolCalls?: boolean;
-	requireApprovalForOpenLink?: boolean;
-	requireApprovalForContextUpdates?: boolean;
-}
-
-export interface MCPReadResourceResponseBody {
-	server: MCPRuntimeServerID;
-	uri: string;
-	contents?: MCPContent[];
-}
-
-export interface MCPGetPromptResponseBody {
-	server: MCPRuntimeServerID;
-	promptName: string;
-	description?: string;
-	messages?: MCPPromptMessage[];
-}
-
-export interface MCPCompletionResult {
-	values?: string[];
-	total?: number;
-	hasMore?: boolean;
-}
-
-export interface MCPAuthStatus {
-	server: MCPRuntimeServerID;
-	authMode: MCPHTTPAuthMode;
-	state: MCPAuthState;
-	scopes?: string[];
-	expiresAt?: MCPTimestamp;
-	lastError?: string;
-	authorizationServer?: string;
-	resource?: string;
-}
-
-export interface MCPOAuthAuthorization {
-	server: MCPRuntimeServerID;
-	authorizationURL: string;
-	expiresAt?: MCPTimestamp;
-}
-
-export interface MCPCompleteArgumentRequestBody {
-	refType: MCPCompletionRefType;
-	name: string;
-	argumentName: string;
-	argumentValue?: string;
-	context?: Record<string, string>;
-}
-
-export interface MCPServerRuntimeDetails {
-	ref: ArtifactRef;
-	connection: MCPServerRuntimeSnapshot;
-	authorization?: MCPAuthStatus;
-	pendingAuthorization?: MCPOAuthAuthorization;
-}
-
-export interface MCPRuntimeServerView {
-	ref: ArtifactRef;
-	runtimeServerID: MCPRuntimeServerID;
-	authorization?: MCPAuthStatus;
-	pendingAuthorization?: MCPOAuthAuthorization;
-	runtime: MCPServerRuntimeSnapshot;
-}
-
-/**
  * Durable Session-owned MCP selection.
  */
 export enum MCPToolExposure {
@@ -198,25 +41,25 @@ export enum MCPToolExposure {
 	Selected = 'selected',
 }
 
-interface MCPServerToolSelection {
+interface SessionMCPToolSelection {
 	toolName: string;
 	expectedDigest?: string;
-	approvalRule?: MCPApprovalRule;
-	executionMode?: MCPExecutionMode;
+	approvalRule?: string;
+	executionMode?: string;
 }
 
-interface MCPServerResourceSelection {
+interface SessionMCPResourceSelection {
 	uri: string;
 	expectedDigest?: string;
 }
 
-interface MCPServerResourceTemplateSelection {
+interface SessionMCPResourceTemplateSelection {
 	uriTemplate: string;
 	expectedDigest?: string;
 	arguments?: Record<string, string>;
 }
 
-interface MCPServerPromptSelection {
+interface SessionMCPPromptSelection {
 	promptName: string;
 	expectedDigest?: string;
 	arguments?: Record<string, string>;
@@ -227,10 +70,10 @@ export interface MCPServerSelection {
 	server: SessionArtifactSelection;
 	includeServerInstructions?: boolean;
 	toolExposure: MCPToolExposure;
-	selectedTools?: MCPServerToolSelection[];
-	resources?: MCPServerResourceSelection[];
-	resourceTemplates?: MCPServerResourceTemplateSelection[];
-	prompts?: MCPServerPromptSelection[];
+	selectedTools?: SessionMCPToolSelection[];
+	resources?: SessionMCPResourceSelection[];
+	resourceTemplates?: SessionMCPResourceTemplateSelection[];
+	prompts?: SessionMCPPromptSelection[];
 }
 
 export interface MCPServerOverride {
@@ -243,19 +86,23 @@ export interface MCPServerOverride {
  * Runtime MCP selection is process-local. Session command admission converts
  * it to durable `MCPServerOverride` records.
  */
-interface MCPRuntimeServerSelection {
+interface UIMCPRuntimeServerSelection {
 	server: MCPRuntimeServerID;
 	snapshotDigest?: string;
 	toolExposure: MCPToolExposure;
-	selectedTools?: MCPToolSelection[];
+	selectedTools?: MCPRuntimeToolSelection[];
 	includeServerInstructions?: boolean;
 }
 
-export interface MCPConversationContext {
-	servers: MCPRuntimeServerSelection[];
+/**
+ * Frontend conversation rendering context. This is not a durable Session
+ * MCP selection DTO.
+ */
+export interface UIMCPConversationContext {
+	servers: UIMCPRuntimeServerSelection[];
 	resources?: MCPResourceRef[];
-	resourceTemplates?: MCPResourceTemplateSelection[];
-	prompts?: MCPPromptSelection[];
+	resourceTemplates?: MCPRuntimeResourceTemplateSelection[];
+	prompts?: MCPRuntimePromptSelection[];
 }
 
 interface MCPAppContextContent {
@@ -276,22 +123,51 @@ export interface MCPAppContextUpdate {
 	resourceURI?: string;
 	content?: MCPAppContextContent[];
 	structuredContent?: SessionOpaqueJSON;
-	updatedAt?: string;
+	updatedAt: string;
 	serverDisplayName?: string;
 	appDisplayName?: string;
 	contextLabel?: string;
 	structuredContentLabel?: string;
 }
 
-export interface MCPAppModelContextUpdate {
+export interface UIMCPAppModelContextUpdate {
 	instanceID?: string;
 	server: MCPRuntimeServerID;
 	resourceUri?: string;
 	viewID?: AppViewID;
-	content?: MCPContent[];
+	content?: MCPContentDTO[];
 	structuredContent?: SessionOpaqueJSON;
 	updatedAt?: MCPTimestamp;
 	rawArguments?: SessionOpaqueJSON;
+}
+
+/**
+ * Frontend-only provider mapping used by rendered conversation content.
+ */
+export interface UIMCPProviderToolMapping {
+	server: MCPRuntimeServerID;
+	providerToolName: string;
+	choiceID: string;
+	toolName: string;
+	toolDigest: string;
+	approvalRule?: MCPApprovalRule;
+	executionMode?: MCPExecutionMode;
+	appResourceUri?: string;
+	visibility?: UIMCPAppVisibility[];
+}
+
+/**
+ * Frontend-only MCP App render payload.
+ */
+export interface UIMCPToolAppRenderInfo {
+	resourceUri?: string;
+	mimeType?: string;
+	content?: MCPContentDTO[];
+	structuredContent?: SessionOpaqueJSON;
+	isError?: boolean;
+	allowAppInitiatedToolCalls?: boolean;
+	requireApprovalForOpenLink?: boolean;
+	requireApprovalForContextUpdates?: boolean;
 }
 
 export interface MCPAppInstance {
@@ -307,7 +183,10 @@ export interface MCPAppInstance {
 	unavailableReason?: string;
 }
 
-export interface MCPAppRenderTarget {
+/*
++ * Frontend route identity for a Session-owned MCP App.
++ */
+export interface UIMCPAppRenderTarget {
 	sessionID: SessionID;
 	turnID: TurnID;
 	appInstanceID: AppInstanceID;
@@ -317,6 +196,11 @@ export interface MCPAppRenderTarget {
 	turnRevision: SessionRevision;
 }
 
+/**
+ * Durable Base Session command for opening an MCP App view.
+ *
+ * Generated counterpart: basesession.OpenAppViewCommand.
+ */
 export interface MCPAppOpenViewCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
@@ -325,6 +209,11 @@ export interface MCPAppOpenViewCommand {
 	viewID: AppViewID;
 }
 
+/**
+ * Durable Base Session command for an MCP App initiated Tool call.
+ *
+ * Generated counterpart: basesession.ExecuteAppToolCommand.
+ */
 export interface MCPAppExecuteToolCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
@@ -335,6 +224,11 @@ export interface MCPAppExecuteToolCommand {
 	arguments?: SessionOpaqueJSON;
 }
 
+/**
+ * Durable Base Session command for staging MCP App context.
+ *
+ * Generated counterpart: basesession.StageAppContextCommand.
+ */
 export interface MCPAppStageContextCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
@@ -344,6 +238,11 @@ export interface MCPAppStageContextCommand {
 	update: MCPAppContextUpdate;
 }
 
+/**
+ * Durable Base Session request for reading an MCP App resource.
+ *
+ * Generated counterpart: basesession.ReadAppResourceRequest.
+ */
 export interface MCPAppReadResourceRequest {
 	sessionID: SessionID;
 	turnID: TurnID;
@@ -351,6 +250,34 @@ export interface MCPAppReadResourceRequest {
 	viewID: AppViewID;
 	resourceURI?: string;
 }
+
+/**
+ * Generated counterpart: basesession.AppResourceReadResult.
+ */
+export interface MCPAppResourceReadResult {
+	content: SessionOpaqueJSON;
+}
+
+/**
+ * Temporary migration aliases. Move generic MCP imports to mcp.ts, then
+ * replace frontend-only projection names with their UI-prefixed equivalents.
+ */
+export type MCPDiscoveryPage<T> = MCPDiscoveryPageDTO<T>;
+export type MCPContent = MCPContentDTO;
+export type MCPReadResourceResponseBody = MCPReadResourceResponseBodyDTO;
+export type MCPGetPromptResponseBody = MCPGetPromptResponseBodyDTO;
+export type MCPCompletionResult = MCPCompletionResultDTO;
+export type MCPCompleteArgumentRequestBody = MCPCompleteArgumentRequestBodyDTO;
+export type MCPAuthStatus = MCPAuthStatusDTO;
+export type MCPOAuthAuthorization = MCPOAuthAuthorizationDTO;
+export type MCPServerRuntimeDetails = MCPServerRuntimeDetailsDTO;
+
+export type MCPToolSelection = MCPRuntimeToolSelection;
+export type MCPResourceTemplateSelection = MCPRuntimeResourceTemplateSelection;
+export type MCPPromptSelection = MCPRuntimePromptSelection;
+
+export type MCPAppRenderTarget = UIMCPAppRenderTarget;
+export type MCPAppModelContextUpdate = UIMCPAppModelContextUpdate;
 
 export interface MCPAppResourceReadResult {
 	content: SessionOpaqueJSON;

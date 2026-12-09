@@ -3,11 +3,11 @@ import type { Attachment, AttachmentHandle, UIAttachment } from '@/spec/attachme
 import type { UIToolOutput } from '@/spec/inference';
 import type { SessionActiveSkillOverride, SessionConfiguration, SessionInstructionOverride } from '@/spec/session_base';
 import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/spec/session_core';
-import type { MCPAppModelContextUpdate, MCPConversationContext } from '@/spec/session_mcp';
-import type { SessionWorkflowSubmitLimits } from '@/spec/session_workflow';
+import type { MCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_mcp';
+import type { WorkflowSubmitLimits } from '@/spec/session_workflow';
 import type { SkillRef } from '@/spec/skill';
 import type { UISelectedToolStoreChoice, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
-import type { WorkflowSelection } from '@/spec/workflow';
+import type { WorkflowSelectionRequest } from '@/spec/workflow';
 import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/spec/workspace';
 
 type AgentCapabilityExclusionKind = 'instruction' | 'tool' | 'skill' | 'mcp';
@@ -41,7 +41,7 @@ export interface EditorExternalMessage {
 	attachmentHandles?: AttachmentHandle[];
 	toolChoices?: UIToolStoreChoice[];
 	toolSelectionIssues?: UIToolSelectionIssue[];
-	mcpContext?: MCPConversationContext;
+	mcpContext?: UIMCPConversationContext;
 	mcpAppContextUpdates?: MCPAppModelContextUpdate[];
 	toolOutputs?: UIToolOutput[];
 	enabledSkillRefs?: SkillRef[];
@@ -77,7 +77,7 @@ export interface EditorSubmitPayload {
 	existingAttachmentHandles?: AttachmentHandle[];
 	toolOutputs: UIToolOutput[];
 	finalToolChoices: UIToolStoreChoice[];
-	mcpContext?: MCPConversationContext;
+	mcpContext?: UIMCPConversationContext;
 	mcpAppContextUpdates?: MCPAppModelContextUpdate[];
 	enabledSkillRefs?: SkillRef[];
 	enabledSkillSelections?: SessionArtifactSelection[];
@@ -97,8 +97,8 @@ export interface EditorSubmitPayload {
 	workspaceSelection?: WorkspaceConversationSelection;
 	workspacePlan?: WorkspaceRuntimePlan;
 	carryForwardToolResultIDs?: string[];
-	workflowSelection?: WorkflowSelection;
+	workflowSelection?: WorkflowSelectionRequest;
 	workflowData?: SessionOpaqueJSON;
 	workflowBindings?: Record<string, SessionArtifactSelection>;
-	workflowLimits?: SessionWorkflowSubmitLimits;
+	workflowLimits?: WorkflowSubmitLimits;
 }

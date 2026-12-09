@@ -37,9 +37,9 @@ import type {
 	MCPPluginPage,
 	MCPPolicyListItem,
 	MCPPolicyView,
-	MCPPromptRef,
-	MCPResourceRef,
-	MCPResourceTemplateRef,
+	MCPPromptPage,
+	MCPResourcePage,
+	MCPResourceTemplatePage,
 	MCPRuntimeServerID,
 	MCPServerData,
 	MCPServerDetails,
@@ -48,7 +48,7 @@ import type {
 	MCPServerRuntimeSnapshot,
 	MCPServerSecretsView,
 	MCPSettings,
-	MCPToolCapability,
+	MCPToolCapabilityPage,
 } from '@/spec/mcp';
 import type {
 	DefaultModelSelection,
@@ -84,22 +84,21 @@ import type {
 	CancelTurnCommand,
 	CompleteCallAsErrorCommand,
 	ContinueTurnCommand,
-	DeleteSessionCommand,
-	EditAndResendCommand,
+	ConversationProjection,
 	ExecuteCallsCommand,
+	InstructionSkillPreviewRequest,
+	InstructionSkillPreviewResult,
 	PauseTurnCommand,
 	RenameSessionCommand,
 	ResolveWaitCommand,
 	ResumeTurnCommand,
 	RetryCallCommand,
-	SessionInstructionSkillPreviewRequest,
-	SessionInstructionSkillPreviewResult,
-	SessionUserMessageSkillTemplateCommand,
-	SessionUserMessageSkillTemplateResult,
 	SetAutomationHoldCommand,
 	SkipCallCommand,
 	UpdateContinuationInputCommand,
 	UpdateSessionConfigurationCommand,
+	UserMessageSkillTemplatePreparationRequest,
+	UserMessageSkillTemplateResult,
 } from '@/spec/session_base';
 import type { SessionID, TurnID } from '@/spec/session_core';
 import type {
@@ -110,47 +109,44 @@ import type {
 	MCPAppStageContextCommand,
 	MCPCompleteArgumentRequestBody,
 	MCPCompletionResult,
-	MCPDiscoveryPage,
 	MCPGetPromptResponseBody,
 	MCPReadResourceResponseBody,
 	MCPServerRuntimeDetails,
 } from '@/spec/session_mcp';
-import type {
-	SessionStoreConversationProjection,
-	SessionStoreListSessionsRequest,
-	SessionStoreSearchSessionsRequest,
-} from '@/spec/session_store';
+import type { ListExecutionsRequest, ListSessionsRequest, SearchSessionsRequest } from '@/spec/session_store';
 import type {
 	ExecuteSessionDirectToolCommand,
 	ResolveSessionDirectToolWaitCommand,
 	SessionDirectToolResponse,
 } from '@/spec/session_tool';
 import type {
-	SessionWorkflowCommandMeta,
-	SessionWorkflowCommandReceipt,
-	SessionWorkflowCreateCommand,
-	SessionWorkflowEvent,
-	SessionWorkflowPage,
-	SessionWorkflowPreparationRequest,
-	SessionWorkflowSemanticExport,
-	SessionWorkflowSnapshot,
-	SessionWorkflowSubmitCommand,
-	SessionWorkflowTurnSnapshot,
+	SemanticSessionExport,
+	UnifiedSessionSnapshot,
+	UnifiedTurnSnapshot,
 	WorkflowAcceptTriggerEventCommand,
 	WorkflowCancelExecutionCommand,
+	WorkflowCommandReceipt,
 	WorkflowExecuteWorkItemsCommand,
 	WorkflowExecution,
 	WorkflowExecutionID,
 	WorkflowExecutionListItem,
 	WorkflowPauseExecutionCommand,
+	WorkflowPreparationRequest,
 	WorkflowProjection,
 	WorkflowPublishConversationCommand,
 	WorkflowResolveWaitCommand,
 	WorkflowResumeExecutionCommand,
 	WorkflowRetryWorkItemCommand,
 	WorkflowSession,
+	WorkflowSessionCommandMeta,
+	WorkflowSessionCommandReceipt,
+	WorkflowSessionCreateCommand,
+	WorkflowSessionDeleteCommand,
+	WorkflowSessionEvent,
+	WorkflowSessionPage,
 	WorkflowSetTriggerRegistrationStateCommand,
 	WorkflowSignalExecutionCommand,
+	WorkflowSubmitCommand,
 } from '@/spec/session_workflow';
 import type { AppTheme, DebugSettings, SettingsSchema } from '@/spec/setting';
 import type {
@@ -172,11 +168,11 @@ import type { TextMaterialization } from '@/spec/text';
 import type { ResolvedToolView, ToolListItem, ToolView } from '@/spec/tool';
 import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/spec/unified_diff';
 import type {
+	WorkflowCatalogOption,
 	WorkflowEntryDescription,
 	WorkflowEntryDescriptionRequest,
-	WorkflowOption,
 	WorkflowPreparationSummary,
-	WorkflowSelection,
+	WorkflowSelectionRequest,
 } from '@/spec/workflow';
 import type {
 	WorkspaceArtifactView,
@@ -235,11 +231,9 @@ export interface ISettingStoreAPI {
  */
 export interface IWorkflowSessionHelperAPI {
 	prepareUserMessageSkillTemplate: (
-		command: SessionUserMessageSkillTemplateCommand
-	) => Promise<SessionUserMessageSkillTemplateResult>;
-	previewInstructionSkill: (
-		command: SessionInstructionSkillPreviewRequest
-	) => Promise<SessionInstructionSkillPreviewResult>;
+		command: UserMessageSkillTemplatePreparationRequest
+	) => Promise<UserMessageSkillTemplateResult>;
+	previewInstructionSkill: (command: InstructionSkillPreviewRequest) => Promise<InstructionSkillPreviewResult>;
 }
 
 /**
@@ -250,77 +244,71 @@ export interface IWorkflowSessionHelperAPI {
  * only through WorkflowSessionManagementAPI.
  */
 export interface IWorkflowSessionTransportAPI {
-	subscribeRuntimeEvents: (listener: (event: SessionWorkflowEvent) => void) => () => void;
+	subscribeRuntimeEvents: (listener: (event: WorkflowSessionEvent) => void) => () => void;
 
-	createSession: (command: SessionWorkflowCreateCommand) => Promise<SessionWorkflowCommandReceipt>;
-	listWorkflowOptions: () => Promise<WorkflowOption[]>;
+	createSession: (command: WorkflowSessionCreateCommand) => Promise<WorkflowSessionCommandReceipt>;
+	listWorkflowOptions: () => Promise<WorkflowCatalogOption[]>;
 	getWorkflowEntryDescription: (request: WorkflowEntryDescriptionRequest) => Promise<WorkflowEntryDescription>;
-	prepareWorkflowSubmission: (request: SessionWorkflowPreparationRequest) => Promise<WorkflowPreparationSummary>;
-	submit: (command: SessionWorkflowSubmitCommand) => Promise<SessionWorkflowCommandReceipt>;
+	prepareWorkflowSubmission: (request: WorkflowPreparationRequest) => Promise<WorkflowPreparationSummary>;
+	submit: (command: WorkflowSubmitCommand) => Promise<WorkflowSessionCommandReceipt>;
 	selectWorkflow: (
-		meta: SessionWorkflowCommandMeta,
+		meta: WorkflowSessionCommandMeta,
 		sessionID: SessionID,
-		selection: WorkflowSelection
-	) => Promise<SessionWorkflowCommandReceipt>;
+		selection: WorkflowSelectionRequest
+	) => Promise<WorkflowSessionCommandReceipt>;
 	setTriggerRegistrationState: (
 		command: WorkflowSetTriggerRegistrationStateCommand
-	) => Promise<SessionWorkflowCommandReceipt>;
-	acceptTriggerEvent: (command: WorkflowAcceptTriggerEventCommand) => Promise<SessionWorkflowCommandReceipt>;
-	signalExecution: (command: WorkflowSignalExecutionCommand) => Promise<SessionWorkflowCommandReceipt>;
-	executeWorkItems: (command: WorkflowExecuteWorkItemsCommand) => Promise<SessionWorkflowCommandReceipt>;
-	retryWorkItem: (command: WorkflowRetryWorkItemCommand) => Promise<SessionWorkflowCommandReceipt>;
-	pauseExecution: (command: WorkflowPauseExecutionCommand) => Promise<SessionWorkflowCommandReceipt>;
-	resumeExecution: (command: WorkflowResumeExecutionCommand) => Promise<SessionWorkflowCommandReceipt>;
-	cancelExecution: (command: WorkflowCancelExecutionCommand) => Promise<SessionWorkflowCommandReceipt>;
-	resolveWorkflowWait: (command: WorkflowResolveWaitCommand) => Promise<SessionWorkflowCommandReceipt>;
+	) => Promise<WorkflowSessionCommandReceipt>;
+	acceptTriggerEvent: (command: WorkflowAcceptTriggerEventCommand) => Promise<WorkflowSessionCommandReceipt>;
+	signalExecution: (command: WorkflowSignalExecutionCommand) => Promise<WorkflowSessionCommandReceipt>;
+	executeWorkItems: (command: WorkflowExecuteWorkItemsCommand) => Promise<WorkflowSessionCommandReceipt>;
+	retryWorkItem: (command: WorkflowRetryWorkItemCommand) => Promise<WorkflowSessionCommandReceipt>;
+	pauseExecution: (command: WorkflowPauseExecutionCommand) => Promise<WorkflowSessionCommandReceipt>;
+	resumeExecution: (command: WorkflowResumeExecutionCommand) => Promise<WorkflowSessionCommandReceipt>;
+	cancelExecution: (command: WorkflowCancelExecutionCommand) => Promise<WorkflowSessionCommandReceipt>;
+	resolveWorkflowWait: (command: WorkflowResolveWaitCommand) => Promise<WorkflowSessionCommandReceipt>;
 
-	updateSessionConfiguration: (command: UpdateSessionConfigurationCommand) => Promise<SessionWorkflowCommandReceipt>;
-	renameSession: (command: RenameSessionCommand) => Promise<SessionWorkflowCommandReceipt>;
-	deleteSession: (command: DeleteSessionCommand) => Promise<SessionWorkflowCommandReceipt>;
-	updateContinuationInput: (command: UpdateContinuationInputCommand) => Promise<SessionWorkflowCommandReceipt>;
-	continueTurn: (command: ContinueTurnCommand) => Promise<SessionWorkflowCommandReceipt>;
-	executeCalls: (command: ExecuteCallsCommand) => Promise<SessionWorkflowCommandReceipt>;
-	retryCall: (command: RetryCallCommand) => Promise<SessionWorkflowCommandReceipt>;
-	skipCall: (command: SkipCallCommand) => Promise<SessionWorkflowCommandReceipt>;
-	completeCallAsError: (command: CompleteCallAsErrorCommand) => Promise<SessionWorkflowCommandReceipt>;
-	resolveTurnWait: (command: ResolveWaitCommand) => Promise<SessionWorkflowCommandReceipt>;
-	setAutomationHold: (command: SetAutomationHoldCommand) => Promise<SessionWorkflowCommandReceipt>;
-	pauseTurn: (command: PauseTurnCommand) => Promise<SessionWorkflowCommandReceipt>;
-	resumeTurn: (command: ResumeTurnCommand) => Promise<SessionWorkflowCommandReceipt>;
-	cancelTurn: (command: CancelTurnCommand) => Promise<SessionWorkflowCommandReceipt>;
-	editAndResend: (command: EditAndResendCommand) => Promise<SessionWorkflowCommandReceipt>;
+	updateSessionConfiguration: (command: UpdateSessionConfigurationCommand) => Promise<WorkflowSessionCommandReceipt>;
+	renameSession: (command: RenameSessionCommand) => Promise<WorkflowSessionCommandReceipt>;
+	deleteSession: (command: WorkflowSessionDeleteCommand) => Promise<WorkflowSessionCommandReceipt>;
+	updateContinuationInput: (command: UpdateContinuationInputCommand) => Promise<WorkflowSessionCommandReceipt>;
+	continueTurn: (command: ContinueTurnCommand) => Promise<WorkflowSessionCommandReceipt>;
+	executeCalls: (command: ExecuteCallsCommand) => Promise<WorkflowSessionCommandReceipt>;
+	retryCall: (command: RetryCallCommand) => Promise<WorkflowSessionCommandReceipt>;
+	skipCall: (command: SkipCallCommand) => Promise<WorkflowSessionCommandReceipt>;
+	completeCallAsError: (command: CompleteCallAsErrorCommand) => Promise<WorkflowSessionCommandReceipt>;
+	resolveTurnWait: (command: ResolveWaitCommand) => Promise<WorkflowSessionCommandReceipt>;
+	setAutomationHold: (command: SetAutomationHoldCommand) => Promise<WorkflowSessionCommandReceipt>;
+	pauseTurn: (command: PauseTurnCommand) => Promise<WorkflowSessionCommandReceipt>;
+	resumeTurn: (command: ResumeTurnCommand) => Promise<WorkflowSessionCommandReceipt>;
+	cancelTurn: (command: CancelTurnCommand) => Promise<WorkflowSessionCommandReceipt>;
+	editAndResend: (command: WorkflowSubmitCommand) => Promise<WorkflowSessionCommandReceipt>;
 
 	prepareUserMessageSkillTemplate: (
-		command: SessionUserMessageSkillTemplateCommand
-	) => Promise<SessionUserMessageSkillTemplateResult>;
-	previewInstructionSkill: (
-		command: SessionInstructionSkillPreviewRequest
-	) => Promise<SessionInstructionSkillPreviewResult>;
+		command: UserMessageSkillTemplatePreparationRequest
+	) => Promise<UserMessageSkillTemplateResult>;
+	previewInstructionSkill: (command: InstructionSkillPreviewRequest) => Promise<InstructionSkillPreviewResult>;
 
-	openAppView: (command: MCPAppOpenViewCommand) => Promise<SessionWorkflowCommandReceipt>;
-	executeAppTool: (command: MCPAppExecuteToolCommand) => Promise<SessionWorkflowCommandReceipt>;
-	stageAppContext: (command: MCPAppStageContextCommand) => Promise<SessionWorkflowCommandReceipt>;
+	openAppView: (command: MCPAppOpenViewCommand) => Promise<WorkflowSessionCommandReceipt>;
+	executeAppTool: (command: MCPAppExecuteToolCommand) => Promise<WorkflowSessionCommandReceipt>;
+	stageAppContext: (command: MCPAppStageContextCommand) => Promise<WorkflowSessionCommandReceipt>;
 	readAppResource: (request: MCPAppReadResourceRequest) => Promise<MCPAppResourceReadResult>;
 
 	executeDirectTool: (command: ExecuteSessionDirectToolCommand) => Promise<SessionDirectToolResponse>;
 	resolveDirectToolWait: (command: ResolveSessionDirectToolWaitCommand) => Promise<SessionDirectToolResponse>;
 
-	publishConversation: (command: WorkflowPublishConversationCommand) => Promise<SessionWorkflowCommandReceipt>;
+	publishConversation: (command: WorkflowPublishConversationCommand) => Promise<WorkflowCommandReceipt>;
 
-	getConversation: (sessionID: SessionID) => Promise<SessionStoreConversationProjection>;
-	getSessionSnapshot: (sessionID: SessionID) => Promise<SessionWorkflowSnapshot>;
-	getTurnSnapshot: (turnID: TurnID) => Promise<SessionWorkflowTurnSnapshot>;
+	getConversation: (sessionID: SessionID) => Promise<ConversationProjection>;
+	getSessionSnapshot: (sessionID: SessionID) => Promise<UnifiedSessionSnapshot>;
+	getTurnSnapshot: (turnID: TurnID) => Promise<UnifiedTurnSnapshot>;
 	readWorkflow: (sessionID: SessionID) => Promise<WorkflowProjection>;
 	readWorkflowSession: (sessionID: SessionID) => Promise<WorkflowSession>;
 	readWorkflowExecution: (sessionID: SessionID, executionID: WorkflowExecutionID) => Promise<WorkflowExecution>;
-	listWorkflowSessions(request: SessionStoreListSessionsRequest): Promise<SessionWorkflowPage>;
-	searchWorkflowSessions(request: SessionStoreSearchSessionsRequest): Promise<SessionWorkflowPage>;
-	listWorkflowExecutions: (request: {
-		sessionID: SessionID;
-		activeOnly?: boolean;
-		limit?: number;
-	}) => Promise<WorkflowExecutionListItem[]>;
-	exportSemanticSession: (sessionID: SessionID) => Promise<SessionWorkflowSemanticExport>;
+	listWorkflowSessions(request: ListSessionsRequest): Promise<WorkflowSessionPage>;
+	searchWorkflowSessions(request: SearchSessionsRequest): Promise<WorkflowSessionPage>;
+	listWorkflowExecutions: (request: ListExecutionsRequest) => Promise<WorkflowExecutionListItem[]>;
+	exportSemanticSession: (sessionID: SessionID) => Promise<SemanticSessionExport>;
 }
 
 export interface IModelStoreAPI {
@@ -672,29 +660,17 @@ export interface IMCPRuntimeAPI {
 		promptArguments: Record<string, string>
 	): Promise<MCPGetPromptResponseBody>;
 
-	listMCPServerPrompts(
-		server: MCPRuntimeServerID,
-		pageSize: number,
-		pageToken?: string
-	): Promise<MCPDiscoveryPage<MCPPromptRef>>;
+	listMCPServerPrompts(server: MCPRuntimeServerID, pageSize: number, pageToken?: string): Promise<MCPPromptPage>;
 
-	listMCPServerResources(
-		server: MCPRuntimeServerID,
-		pageSize: number,
-		pageToken?: string
-	): Promise<MCPDiscoveryPage<MCPResourceRef>>;
+	listMCPServerResources(server: MCPRuntimeServerID, pageSize: number, pageToken?: string): Promise<MCPResourcePage>;
 
 	listMCPServerResourceTemplates(
 		server: MCPRuntimeServerID,
 		pageSize: number,
 		pageToken?: string
-	): Promise<MCPDiscoveryPage<MCPResourceTemplateRef>>;
+	): Promise<MCPResourceTemplatePage>;
 
-	listMCPServerTools(
-		server: MCPRuntimeServerID,
-		pageSize: number,
-		pageToken?: string
-	): Promise<MCPDiscoveryPage<MCPToolCapability>>;
+	listMCPServerTools(server: MCPRuntimeServerID, pageSize: number, pageToken?: string): Promise<MCPToolCapabilityPage>;
 
 	readMCPResource(server: MCPRuntimeServerID, uri: string): Promise<MCPReadResourceResponseBody>;
 	refreshMCPServer(server: MCPRuntimeServerID): Promise<MCPServerRuntimeSnapshot>;

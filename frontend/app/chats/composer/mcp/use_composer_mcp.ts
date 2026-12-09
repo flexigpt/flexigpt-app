@@ -6,13 +6,13 @@ import type {
 	MCPResourceTemplateRef,
 	MCPRuntimeServerID,
 	MCPToolCapability,
+	UIMCPRuntimeServerView,
 } from '@/spec/mcp';
 import type {
-	MCPConversationContext,
 	MCPPromptSelection,
 	MCPResourceTemplateSelection,
-	MCPRuntimeServerView,
 	MCPToolSelection,
+	UIMCPConversationContext,
 } from '@/spec/session_mcp';
 import { MCPServerStatus, MCPServerType, MCPTransportType } from '@/spec/mcp';
 import { MCPToolExposure } from '@/spec/session_mcp';
@@ -546,7 +546,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 	}, [ensureDiscoveryLoaded, options, selectedServerKeys]);
 
 	const applyRuntimeView = useCallback(
-		(view: MCPRuntimeServerView) => {
+		(view: UIMCPRuntimeServerView) => {
 			const key = mcpServerKey(view.runtimeServerID);
 			const current = optionsRef.current.find(option => optionKey(option) === key);
 			if (!current || view.runtime.generation < (current.runtime?.generation ?? 0)) {
@@ -1135,13 +1135,13 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 		setSelectedByServerKey({});
 	}, []);
 
-	const restoreContext = useCallback((context?: MCPConversationContext) => {
+	const restoreContext = useCallback((context?: UIMCPConversationContext) => {
 		const next = mcpContextToSelectionMap(context);
 		selectedByServerKeyRef.current = next;
 		setSelectedByServerKey(next);
 	}, []);
 
-	const prepareForSubmit = useCallback(async (): Promise<MCPConversationContext | undefined> => {
+	const prepareForSubmit = useCallback(async (): Promise<UIMCPConversationContext | undefined> => {
 		const currentSelections = selectedByServerKeyRef.current;
 		if (Object.keys(currentSelections).length === 0) {
 			return undefined;

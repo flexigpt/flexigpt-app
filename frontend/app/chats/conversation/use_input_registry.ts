@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 import type { AttachmentsDroppedPayload } from '@/spec/attachment';
-import type { Conversation, SessionConfiguration } from '@/spec/session_base';
+import type { SessionConfiguration, UIConversation } from '@/spec/session_base';
 
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { EditorExternalMessage } from '@/chats/composer/editor/editor_types';
@@ -30,7 +30,7 @@ interface UseInputRegistryArgs {
 export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 	const inputRefs = useRef(new Map<string, ComposerBoxHandle | null>());
 	const pendingDropsRef = useRef<PendingDrop[]>([]);
-	const pendingConversationContextsRef = useRef(new Map<string, Conversation>());
+	const pendingConversationContextsRef = useRef(new Map<string, UIConversation>());
 	const pendingSessionConfigurationsRef = useRef(new Map<string, PendingSessionConfiguration>());
 	const pendingWorkflowStartersRef = useRef(new Map<string, ChatWorkflowStarter>());
 	const pendingExternalMessagesRef = useRef(new Map<string, PendingExternalMessage>());
@@ -92,13 +92,13 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 		pendingDropsRef.current = remaining;
 	}, [tabExists, tryApplyDropToTab]);
 
-	const applyConversationContextToInput = useCallback((input: ComposerBoxHandle, conversation: Conversation) => {
+	const applyConversationContextToInput = useCallback((input: ComposerBoxHandle, conversation: UIConversation) => {
 		input.resetEditor();
 		input.restoreConversationContext(deriveRestorableConversationContextFromMessages(conversation.messages));
 	}, []);
 
 	const tryApplyConversationContextToTab = useCallback(
-		(tabId: string, conversation: Conversation): boolean => {
+		(tabId: string, conversation: UIConversation): boolean => {
 			const input = inputRefs.current.get(tabId);
 			if (!input) {
 				return false;
@@ -293,7 +293,7 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 	);
 
 	const syncComposerFromConversation = useCallback(
-		(tabId: string, conversation: Conversation) => {
+		(tabId: string, conversation: UIConversation) => {
 			if (tryApplyConversationContextToTab(tabId, conversation)) {
 				pendingConversationContextsRef.current.delete(tabId);
 				return;

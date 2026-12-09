@@ -7,13 +7,13 @@ import type {
 	UIToolOutput,
 } from '@/spec/inference';
 import type {
-	Conversation,
-	ConversationMessage,
 	SessionConfiguration,
 	SessionConversationMessage,
 	SessionModelOperation,
 	SessionSnapshot,
 	SessionTurn,
+	UIConversation,
+	UIConversationMessage,
 } from '@/spec/session_base';
 import type { MCPAppInstance, MCPAppRenderTarget, MCPContent } from '@/spec/session_mcp';
 import type { SessionToolCall, SessionToolResult } from '@/spec/session_tool';
@@ -490,7 +490,7 @@ function protocolOutputs(message: SessionConversationMessage): OutputUnion[] {
 }
 
 /*
- * `injectedContext` is intentionally not copied into ConversationMessage
+ * `injectedContext` is intentionally not copied into UIConversationMessage
  * content. It is backend-authored semantic replay material. ProtocolInputs
  * remain authoritative when present; InjectedContext is the safe fallback
  * used by runtime setup when protocol inputs are unavailable.
@@ -499,7 +499,7 @@ function projectConversationMessage(
 	message: SessionConversationMessage,
 	sessionSnapshot: SessionSnapshot,
 	index: SessionTurnIndex
-): ConversationMessage {
+): UIConversationMessage {
 	const outputs = protocolOutputs(message);
 	const indexedOperation = message.modelOperationID
 		? (() => {
@@ -609,7 +609,7 @@ function projectConversationMessage(
 	};
 }
 
-function projectActiveOperation(turn: SessionTurn): ConversationMessage | undefined {
+function projectActiveOperation(turn: SessionTurn): UIConversationMessage | undefined {
 	const operation = turn.modelOperations?.find(candidate => candidate.id === turn.activeModelOperationID);
 
 	if (!operation) {
@@ -666,7 +666,7 @@ function latestConversationUserMessageID(messages: SessionConversationMessage[])
 function projectTerminalTurnOutcome(
 	turn: SessionTurn,
 	messages: SessionConversationMessage[]
-): ConversationMessage | undefined {
+): UIConversationMessage | undefined {
 	if (turn.state !== SessionTurnState.Failed && turn.state !== SessionTurnState.Cancelled) {
 		return undefined;
 	}
@@ -724,7 +724,7 @@ function projectTerminalTurnOutcome(
 	};
 }
 
-export function projectSessionSnapshotToConversation(snapshot: SessionSnapshot): Conversation {
+export function projectSessionSnapshotToConversation(snapshot: SessionSnapshot): UIConversation {
 	const index = indexTurns(snapshot);
 	const messages =
 		snapshot.session.conversation.messages?.map(message => projectConversationMessage(message, snapshot, index)) ?? [];
@@ -757,7 +757,7 @@ export function projectSessionSnapshotToConversation(snapshot: SessionSnapshot):
 	return {
 		schemaVersion: 'session-v1',
 		id: snapshot.session.id,
-		title: snapshot.session.title || 'Conversation',
+		title: snapshot.session.title || 'UIConversation',
 		createdAt: snapshot.session.createdAt,
 		updatedAt: snapshot.session.updatedAt,
 		messages,

@@ -1,6 +1,6 @@
-import type { Conversation, SessionSnapshot } from '@/spec/session_base';
+import type { SessionSnapshot, UIConversation } from '@/spec/session_base';
 import type { SessionID, TurnID } from '@/spec/session_core';
-import type { SessionWorkflowSnapshot, WorkflowExecutionID } from '@/spec/session_workflow';
+import type { UnifiedSessionSnapshot, WorkflowExecutionID } from '@/spec/session_workflow';
 
 import { ensureMakeID } from '@/lib/uuid_utils';
 
@@ -17,7 +17,7 @@ interface PendingTabTitle {
 
 export interface ChatTabState {
 	tabId: string;
-	conversation: Conversation;
+	conversation: UIConversation;
 
 	sessionID?: SessionID;
 	activeTurnID?: TurnID;
@@ -25,7 +25,7 @@ export interface ChatTabState {
 	activeExecutionID?: WorkflowExecutionID;
 	pendingExecutionID?: WorkflowExecutionID;
 	sessionSnapshot?: SessionSnapshot;
-	workflowSessionSnapshot?: SessionWorkflowSnapshot;
+	workflowSessionSnapshot?: UnifiedSessionSnapshot;
 	runtimeError?: string;
 	sessionLifecycle: WorkflowSessionViewLifecycle;
 

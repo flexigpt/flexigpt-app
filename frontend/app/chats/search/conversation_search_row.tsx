@@ -76,7 +76,7 @@ export function ConversationSearchFlatRow({
 					onPick(result.searchSession);
 				}}
 			>
-				<span className="truncate">{result.searchSession.title || 'Conversation'}</span>
+				<span className="truncate">{result.searchSession.title || 'UIConversation'}</span>
 			</button>
 
 			<span className="app-text-neutral hidden text-xs lg:block">

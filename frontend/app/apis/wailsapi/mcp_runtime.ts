@@ -16,13 +16,13 @@ import type {
 } from '@/spec/session_mcp';
 import {
 	MCPApprovalRule,
-	MCPAppVisibility,
+	MCPContentType,
 	MCPExecutionMode,
 	MCPServerStatus,
 	MCPTaskSupport,
 	MCPToolRisk,
+	UIMCPAppVisibility,
 } from '@/spec/mcp';
-import { MCPContentType } from '@/spec/session_mcp';
 
 import type { IMCPRuntimeAPI } from '@/apis/interface';
 import {
@@ -129,7 +129,7 @@ function mcpToolCapabilityFromWails(value: unknown, operation: string): MCPToolC
 				: {
 						...tool.app,
 						visibility: wailsArrayOrEmpty(tool.app.visibility, `${operation}.app.visibility`).map((item, index) =>
-							enumFromWails(item, MCPAppVisibility, `${operation}.app.visibility[${index}]`)
+							enumFromWails(item, UIMCPAppVisibility, `${operation}.app.visibility[${index}]`)
 						),
 					},
 	};

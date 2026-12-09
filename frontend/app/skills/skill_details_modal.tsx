@@ -201,6 +201,9 @@ function SkillPreviewSection({ skill, source }: { skill: SkillDetailsSubject; so
 				const result =
 					source.details.document.insert === SkillInsert.UserMessage
 						? await skillManagementAPI.prepareUserMessageSkillTemplate({
+								// Sessionless management preview uses the Go zero SessionID.
+								// The Wails DTO still requires the field on the wire.
+								sessionID: '',
 								skill: selection,
 								arguments: argumentsValue,
 							})

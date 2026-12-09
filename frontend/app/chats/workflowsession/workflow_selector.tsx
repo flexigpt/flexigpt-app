@@ -3,7 +3,7 @@ import { FiAlertTriangle, FiCheck, FiGitBranch, FiRefreshCw } from 'react-icons/
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { WorkflowOption } from '@/spec/workflow';
+import type { WorkflowCatalogOption } from '@/spec/workflow';
 import { WorkflowOptionAvailability } from '@/spec/workflow';
 
 import {
@@ -34,7 +34,7 @@ interface WorkflowSelectorProps {
 	disabled?: boolean;
 }
 
-function optionKey(option: WorkflowOption): string {
+function optionKey(option: WorkflowCatalogOption): string {
 	return `${option.workflow.rootID}:${option.workflow.artifactID}`;
 }
 

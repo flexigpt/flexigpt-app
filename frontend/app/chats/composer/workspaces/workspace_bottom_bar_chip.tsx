@@ -393,7 +393,7 @@ function WorkspaceBottomBarChipContent({
 				onClose={() => {
 					setIsDirectoryRegistrationOpen(false);
 				}}
-				title="Add Workspace Directory to Conversation"
+				title="Add Workspace Directory to UIConversation"
 				description="Choose a repository directory. Its effective Workspace will be selected for this conversation after discovery succeeds."
 				onRegister={async path => {
 					setActionError(null);

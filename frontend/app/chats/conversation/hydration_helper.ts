@@ -1,7 +1,7 @@
 import type { ArtifactRef } from '@/spec/artifact';
 import type { ModelParam } from '@/spec/inference';
-import type { Conversation, ConversationMessage, RestorableConversationContext } from '@/spec/session_base';
-import type { MCPAppModelContextUpdate, MCPConversationContext } from '@/spec/session_mcp';
+import type { UIConversation, UIConversationMessage, UIRestorableConversationContext } from '@/spec/session_base';
+import type { MCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_mcp';
 import type { SkillRef } from '@/spec/skill';
 import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import type { WorkspaceConversationSelection } from '@/spec/workspace';
@@ -15,7 +15,7 @@ import { clampActiveSkillRefsToEnabled, normalizeSkillRefs } from '@/apis/skill_
 
 import { workflowSessionLabels } from '@/chats/workflowsession/workflowsession_presentation';
 
-export function initConversation(title = workflowSessionLabels.new): Conversation {
+export function initConversation(title = workflowSessionLabels.new): UIConversation {
 	return {
 		schemaVersion: 'v1',
 		id: getUUIDv7(),
@@ -26,7 +26,7 @@ export function initConversation(title = workflowSessionLabels.new): Conversatio
 	};
 }
 
-function deriveMCPContextFromMessages(messages: ConversationMessage[]): MCPConversationContext | undefined {
+function deriveMCPContextFromMessages(messages: UIConversationMessage[]): UIMCPConversationContext | undefined {
 	for (let i = messages.length - 1; i >= 0; i -= 1) {
 		const message = messages[i];
 		if (message.role !== RoleEnum.User) {
@@ -38,7 +38,7 @@ function deriveMCPContextFromMessages(messages: ConversationMessage[]): MCPConve
 }
 
 function deriveMCPAppContextUpdatesFromMessages(
-	messages: ConversationMessage[]
+	messages: UIConversationMessage[]
 ): MCPAppModelContextUpdate[] | undefined {
 	for (let i = messages.length - 1; i >= 0; i -= 1) {
 		const message = messages[i];
@@ -50,7 +50,7 @@ function deriveMCPAppContextUpdatesFromMessages(
 	return undefined;
 }
 
-function deriveConversationToolsFromMessages(messages: ConversationMessage[]): UIToolStoreChoice[] {
+function deriveConversationToolsFromMessages(messages: UIConversationMessage[]): UIToolStoreChoice[] {
 	for (let i = messages.length - 1; i >= 0; i -= 1) {
 		const message = messages[i];
 		if (message.role !== RoleEnum.User) {
@@ -61,7 +61,7 @@ function deriveConversationToolsFromMessages(messages: ConversationMessage[]): U
 	return [];
 }
 
-function deriveWebSearchChoiceFromMessages(messages: ConversationMessage[]): UIToolStoreChoice[] {
+function deriveWebSearchChoiceFromMessages(messages: UIConversationMessage[]): UIToolStoreChoice[] {
 	for (let i = messages.length - 1; i >= 0; i -= 1) {
 		const message = messages[i];
 		if (message.role !== RoleEnum.User) {
@@ -72,7 +72,7 @@ function deriveWebSearchChoiceFromMessages(messages: ConversationMessage[]): UIT
 	return [];
 }
 
-function deriveToolSelectionIssues(messages: ConversationMessage[]): UIToolSelectionIssue[] {
+function deriveToolSelectionIssues(messages: UIConversationMessage[]): UIToolSelectionIssue[] {
 	for (const message of messages.toReversed()) {
 		if (message.role === RoleEnum.User) {
 			return message.uiToolSelectionIssues ?? [];
@@ -81,7 +81,7 @@ function deriveToolSelectionIssues(messages: ConversationMessage[]): UIToolSelec
 	return [];
 }
 
-function deriveEnabledSkillRefsFromMessages(messages: ConversationMessage[]): SkillRef[] {
+function deriveEnabledSkillRefsFromMessages(messages: UIConversationMessage[]): SkillRef[] {
 	for (let i = messages.length - 1; i >= 0; i -= 1) {
 		const message = messages[i];
 		if (message.role !== RoleEnum.User) {
@@ -92,7 +92,7 @@ function deriveEnabledSkillRefsFromMessages(messages: ConversationMessage[]): Sk
 	return [];
 }
 
-function deriveActiveSkillRefsFromMessages(messages: ConversationMessage[]): SkillRef[] {
+function deriveActiveSkillRefsFromMessages(messages: UIConversationMessage[]): SkillRef[] {
 	for (let i = messages.length - 1; i >= 0; i -= 1) {
 		const message = messages[i];
 		if (message.role !== RoleEnum.User) {
@@ -104,7 +104,7 @@ function deriveActiveSkillRefsFromMessages(messages: ConversationMessage[]): Ski
 }
 
 function deriveWorkspaceSelectionFromMessages(
-	messages: ConversationMessage[]
+	messages: UIConversationMessage[]
 ): WorkspaceConversationSelection | undefined {
 	for (let i = messages.length - 1; i >= 0; i -= 1) {
 		const message = messages[i];
@@ -116,7 +116,7 @@ function deriveWorkspaceSelectionFromMessages(
 	return undefined;
 }
 
-function findLastModelRef(messages: ConversationMessage[]): ArtifactRef | undefined {
+function findLastModelRef(messages: UIConversationMessage[]): ArtifactRef | undefined {
 	for (let i = messages.length - 1; i >= 0; i -= 1) {
 		const ref = messages[i].modelRef;
 		if (!ref) {
@@ -130,7 +130,7 @@ function findLastModelRef(messages: ConversationMessage[]): ArtifactRef | undefi
 	return undefined;
 }
 
-function findLastModelParam(messages: ConversationMessage[]): ModelParam | undefined {
+function findLastModelParam(messages: UIConversationMessage[]): ModelParam | undefined {
 	for (let i = messages.length - 1; i >= 0; i -= 1) {
 		const modelParam = messages[i].modelParam;
 		if (modelParam) {
@@ -141,8 +141,8 @@ function findLastModelParam(messages: ConversationMessage[]): ModelParam | undef
 }
 
 export function deriveRestorableConversationContextFromMessages(
-	messages: ConversationMessage[]
-): RestorableConversationContext {
+	messages: UIConversationMessage[]
+): UIRestorableConversationContext {
 	const enabledSkillRefs = normalizeSkillRefs(deriveEnabledSkillRefsFromMessages(messages));
 	const activeSkillRefs = clampActiveSkillRefsToEnabled(enabledSkillRefs, deriveActiveSkillRefsFromMessages(messages));
 	return {

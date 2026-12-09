@@ -1,4 +1,4 @@
-import type { SessionWorkflowSelection } from '@/spec/session_workflow';
+import type { WorkflowSessionSelection } from '@/spec/session_workflow';
 
 /**
  * Central user-facing Session terminology.
@@ -7,7 +7,7 @@ import type { SessionWorkflowSelection } from '@/spec/session_workflow';
  * This module controls only product wording.
  */
 export const workflowSessionLabels = {
-	singular: 'Conversation',
+	singular: 'UIConversation',
 	plural: 'Conversations',
 	new: 'New conversation',
 	searchPlaceholder: 'Search conversations...',
@@ -17,14 +17,7 @@ export const workflowSessionLabels = {
 	empty: 'Start a conversation to see it here',
 } as const;
 
-export function workflowSessionDisplayName(selection?: SessionWorkflowSelection): string {
-	// Catalog discovery enriches current selections for future preparation.
-	const displayName = selection?.displayName?.trim();
-
-	if (displayName) {
-		return displayName;
-	}
-
+export function workflowSessionDisplayName(selection?: WorkflowSessionSelection): string {
 	// Do not expose an Artifact identifier when historical catalog enrichment
 	// is unavailable. Omitted selection has the documented Base Workflow
 	// meaning; an explicit unavailable selection remains a generic Workflow.

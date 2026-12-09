@@ -1,4 +1,5 @@
-import type { MCPAppRenderTarget, MCPToolAppRenderInfo, MCPToolSelection } from '@/spec/session_mcp';
+import type { MCPRuntimeToolSelection } from '@/spec/mcp';
+import type { UIMCPAppRenderTarget, UIMCPToolAppRenderInfo } from '@/spec/session_mcp';
 import type { ToolStoreChoiceType, UIToolOutputUnion, UIToolSelection, UIToolStoreChoice } from '@/spec/tool';
 
 export enum RoleEnum {
@@ -250,6 +251,7 @@ interface ContentItemImage {
 
 interface ContentItemText {
 	text: string;
+	signature?: string;
 	citations?: Citation[];
 }
 
@@ -355,7 +357,7 @@ export interface WebSearchToolOutputItemUnion {
 	errorItem?: WebSearchToolOutputError;
 }
 
-enum ToolType {
+export enum ToolType {
 	Function = 'function',
 	Custom = 'custom',
 	WebSearch = 'webSearch',
@@ -485,7 +487,7 @@ export interface UIToolCall {
 	 * Optional MCP identity for dynamically hydrated MCP tool calls.
 	 * Static FlexiGPT tools use `toolStoreChoice`; MCP tools use this.
 	 */
-	mcpToolSelection?: MCPToolSelection;
+	mcpToolSelection?: MCPRuntimeToolSelection;
 
 	/**
 	 * UI-only hydration flag.
@@ -526,18 +528,18 @@ export interface UIToolOutput {
 	/**
 	 * Optional MCP identity for dynamically executed MCP tool outputs.
 	 */
-	mcpToolSelection?: MCPToolSelection;
+	mcpToolSelection?: MCPRuntimeToolSelection;
 	/**
 	 * Optional MCP Apps render info for tool calls that produced a UI resource.
 	 */
-	mcpApp?: MCPToolAppRenderInfo;
+	mcpApp?: UIMCPToolAppRenderInfo;
 
 	/**
 	 * Session-scoped route for an MCP App created by this Tool result.
 	 * Unlike mcpApp metadata, this identifies the authoritative Session Runtime
 	 * command boundary for resource reads, app tools, and staged context.
 	 */
-	sessionApp?: MCPAppRenderTarget;
+	sessionApp?: UIMCPAppRenderTarget;
 
 	/** Short human-readable label used in chips. */
 	summary: string;

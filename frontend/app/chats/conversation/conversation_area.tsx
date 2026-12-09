@@ -15,7 +15,7 @@ import { FiChevronDown, FiChevronUp, FiEdit, FiMinimize2, FiPause, FiPlay, FiSqu
 
 import type { Attachment } from '@/spec/attachment';
 import type { UIToolCall } from '@/spec/inference';
-import type { Conversation, ConversationMessage, SessionConfiguration, SessionTurn } from '@/spec/session_base';
+import type { SessionConfiguration, SessionTurn, UIConversation, UIConversationMessage } from '@/spec/session_base';
 import type { SessionOpaqueJSON } from '@/spec/session_core';
 import type { SessionWaitResolution } from '@/spec/session_tool';
 import { RoleEnum, UIToolCallStatus } from '@/spec/inference';
@@ -66,7 +66,7 @@ import {
 	workflowSessionIsClosing,
 } from '@/chats/workflowsession/workflowsession_lifecycle';
 
-const EMPTY_MESSAGES: ConversationMessage[] = [];
+const EMPTY_MESSAGES: UIConversationMessage[] = [];
 const EMPTY_DIFF_CANDIDATE_PATHS = new Map<string, string[]>();
 const EMPTY_TOOL_CALLS: UIToolCall[] = [];
 const MAX_DIFF_CANDIDATE_PATHS = 1024;
@@ -421,16 +421,16 @@ function extractPathMentionsFromStructuredText(text: string | undefined): string
 }
 
 interface CachedMessageCandidatePathSources {
-	uiContent: ConversationMessage['uiContent'];
-	attachments: ConversationMessage['attachments'];
-	uiToolCalls: ConversationMessage['uiToolCalls'];
-	uiToolOutputs: ConversationMessage['uiToolOutputs'];
+	uiContent: UIConversationMessage['uiContent'];
+	attachments: UIConversationMessage['attachments'];
+	uiToolCalls: UIConversationMessage['uiToolCalls'];
+	uiToolOutputs: UIConversationMessage['uiToolOutputs'];
 	sources: CandidatePathSource[];
 }
 
-const MESSAGE_CANDIDATE_PATH_SOURCE_CACHE = new WeakMap<ConversationMessage, CachedMessageCandidatePathSources>();
+const MESSAGE_CANDIDATE_PATH_SOURCE_CACHE = new WeakMap<UIConversationMessage, CachedMessageCandidatePathSources>();
 
-function getMessageCandidatePathSources(message: ConversationMessage): CandidatePathSource[] {
+function getMessageCandidatePathSources(message: UIConversationMessage): CandidatePathSource[] {
 	const cached = MESSAGE_CANDIDATE_PATH_SOURCE_CACHE.get(message);
 	if (
 		cached &&
@@ -484,7 +484,7 @@ function getMessageCandidatePathSources(message: ConversationMessage): Candidate
 	return out;
 }
 
-function buildDiffCandidatePathsByMessageID(messages: ConversationMessage[]): Map<string, string[]> {
+function buildDiffCandidatePathsByMessageID(messages: UIConversationMessage[]): Map<string, string[]> {
 	const byID = new Map<string, string[]>();
 	const seen = new Set<string>();
 	let cumulative: string[] = [];
@@ -512,7 +512,7 @@ function buildDiffCandidatePathsByMessageID(messages: ConversationMessage[]): Ma
 	return byID;
 }
 
-function shouldDeferInitialRichRendering(messages: ConversationMessage[]): boolean {
+function shouldDeferInitialRichRendering(messages: UIConversationMessage[]): boolean {
 	if (messages.length >= RICH_RENDER_DEFER_MESSAGE_COUNT) {
 		return true;
 	}
@@ -528,7 +528,7 @@ function shouldDeferInitialRichRendering(messages: ConversationMessage[]): boole
 	return false;
 }
 
-function conversationMayContainApplicableDiff(messages: ConversationMessage[]): boolean {
+function conversationMayContainApplicableDiff(messages: UIConversationMessage[]): boolean {
 	return messages.some(message => DIFF_MARKDOWN_SIGNAL_PATTERN.test(message.uiContent ?? ''));
 }
 
@@ -584,7 +584,7 @@ function activeStreamingMessageIDs(snapshot: ChatTabState['sessionSnapshot']): S
 type TimelineItemRenderer = (
 	item: WorkflowTimelineItem,
 	index: number,
-	turnContextMessage: ConversationMessage | undefined,
+	turnContextMessage: UIConversationMessage | undefined,
 	diffCandidatePaths: string[] | undefined,
 	diffCandidatePathsReady: boolean,
 	deferRichRendering: boolean
@@ -641,7 +641,7 @@ const ConversationMessageRow = memo(function ConversationMessageRow({
 interface TimelineRenderItem {
 	item: WorkflowTimelineItem;
 	index: number;
-	turnContextMessage?: ConversationMessage;
+	turnContextMessage?: UIConversationMessage;
 	diffCandidatePaths?: string[];
 	diffCandidatePathsReady: boolean;
 	deferRichRendering: boolean;
@@ -649,7 +649,7 @@ interface TimelineRenderItem {
 
 function buildTimelineRenderItems(
 	items: WorkflowTimelineItem[],
-	messages: ConversationMessage[],
+	messages: UIConversationMessage[],
 	diffCandidatePathsByMessageID: ReadonlyMap<string, string[]>,
 	diffCandidatePathsState: Map<string, string[]> | null,
 	deferRichWork: boolean,
@@ -680,7 +680,7 @@ function buildTimelineRenderItems(
 
 const ConversationMessageList = memo(function ConversationMessageList(props: {
 	items: WorkflowTimelineItem[];
-	messages: ConversationMessage[];
+	messages: UIConversationMessage[];
 	renderItem: TimelineItemRenderer;
 	deferRichWork: boolean;
 }) {
@@ -805,7 +805,7 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 
 export interface ConversationAreaHandle {
 	disposeTabRuntime: (tabId: string) => void;
-	syncComposerFromConversation: (tabId: string, conv: Conversation) => void;
+	syncComposerFromConversation: (tabId: string, conv: UIConversation) => void;
 	resetComposerForNewConversation: (tabId: string) => Promise<void>;
 	hideComposer: (tabId: string) => void;
 	restoreComposerFromSessionConfiguration: (tabId: string, configuration: SessionConfiguration) => Promise<void>;
@@ -834,7 +834,7 @@ interface ConversationAreaProps {
 	shortcutConfig: ShortcutConfig;
 	initialScrollTopByTab?: Record<string, number>;
 	updateTab: (tabId: string, updater: (tab: ChatTabState) => ChatTabState) => void;
-	saveUpdatedConversation: (tabId: string, updatedConv: Conversation, titleWasExternallyChanged?: boolean) => void;
+	saveUpdatedConversation: (tabId: string, updatedConv: UIConversation, titleWasExternallyChanged?: boolean) => void;
 	openSessionForMCPAppMessage: (sessionID: string) => Promise<string | null>;
 }
 
@@ -1956,7 +1956,7 @@ function ConversationAreaInner(
 		(
 			item: WorkflowTimelineItem,
 			index: number,
-			turnContextMessage: ConversationMessage | undefined,
+			turnContextMessage: UIConversationMessage | undefined,
 			diffCandidatePaths: string[] | undefined,
 			diffCandidatePathsReady: boolean,
 			deferRichRendering: boolean
@@ -2119,7 +2119,7 @@ function ConversationAreaInner(
 				</div>
 
 				<div className="pointer-events-none absolute top-8 right-8 z-30 xl:right-24">
-					<nav className="pointer-events-auto flex flex-col items-center gap-1" aria-label="Conversation navigation">
+					<nav className="pointer-events-auto flex flex-col items-center gap-1" aria-label="UIConversation navigation">
 						<HoverTip content="Scroll to top" placement="left">
 							<ButtonScrollToTop
 								onScrollToTop={scrollActiveToTop}
@@ -2169,7 +2169,7 @@ function ConversationAreaInner(
 						composerVisible ? { bottom: `${composerPanelHeight + FLOATING_COMPOSER_SCROLL_CLEARANCE}px` } : undefined
 					}
 				>
-					<section className="pointer-events-auto flex flex-col items-center gap-2" aria-label="Conversation actions">
+					<section className="pointer-events-auto flex flex-col items-center gap-2" aria-label="UIConversation actions">
 						{hasActiveForegroundExecution ? (
 							<HoverTip
 								content={

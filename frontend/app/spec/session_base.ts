@@ -35,9 +35,10 @@ import type {
 	MCPAppContextUpdate,
 	MCPAppInstance,
 	MCPAppModelContextUpdate,
-	MCPConversationContext,
-	MCPProviderToolMapping,
 	MCPServerOverride,
+	UIMCPAppModelContextUpdate,
+	UIMCPConversationContext,
+	UIMCPProviderToolMapping,
 } from '@/spec/session_mcp';
 import type {
 	SessionPreparedToolChoice,
@@ -184,17 +185,17 @@ enum SessionPreparedContributionKind {
 	MCP = 'mcp',
 }
 
-interface SessionTurnOwner {
+export interface SessionTurnOwner {
 	category?: SessionTurnOwnerCategory;
 	id?: string;
 }
 
-interface SessionInteractionScope {
+export interface SessionInteractionScope {
 	id?: string;
 	isolated?: boolean;
 }
 
-interface SessionTurnExecutionPolicy {
+export interface SessionTurnExecutionPolicy {
 	mode?: SessionTurnExecutionMode;
 }
 
@@ -302,13 +303,13 @@ export interface SessionConfiguration {
 	agent?: SessionArtifactSelection;
 	workspace?: SessionWorkspaceSelectionIntent;
 	model?: SessionArtifactSelection;
-	modelOverrides: SessionModelDefaultsOverride;
+	modelOverrides?: SessionModelDefaultsOverride;
 	instructions?: SessionInstructionOverride[];
 	tools?: SessionToolOverride[];
 	skills?: SessionArtifactOverride[];
 	activeSkills?: SessionActiveSkillOverride[];
 	mcp?: MCPServerOverride[];
-	history: SessionHistorySelection;
+	history?: SessionHistorySelection;
 	metadata?: SessionOpaqueJSON;
 }
 
@@ -334,23 +335,23 @@ export interface SessionContinuation {
 	updatedAt?: string;
 }
 
-export interface SessionUserMessageSkillTemplateCommand {
-	sessionID?: SessionID;
+export interface UserMessageSkillTemplatePreparationRequest {
+	sessionID: SessionID;
 	skill: SessionArtifactSelection;
 	arguments?: Record<string, string>;
 }
 
-export interface SessionUserMessageSkillTemplateResult {
+export interface UserMessageSkillTemplateResult {
 	skill: ArtifactRef;
 	text: string;
 }
 
-export interface SessionInstructionSkillPreviewRequest {
+export interface InstructionSkillPreviewRequest {
 	skill: SessionArtifactSelection;
 	arguments?: Record<string, string>;
 }
 
-export interface SessionInstructionSkillPreviewResult {
+export interface InstructionSkillPreviewResult {
 	skill: ArtifactRef;
 	text: string;
 }
@@ -619,7 +620,7 @@ export interface SessionTurn {
 	eventSequence: number;
 }
 
-export interface SessionCommandReceipt {
+interface SessionCommandReceipt {
 	commandID: CommandID;
 	accepted: boolean;
 	duplicate?: boolean;
@@ -665,6 +666,18 @@ export interface SessionSnapshot {
 	sequence: number;
 }
 
+/** @public */
+export interface ConversationProjection {
+	schemaVersion: string;
+	sessionID: SessionID;
+	sessionRevision: SessionRevision;
+	title?: string;
+	createdAt: string;
+	updatedAt: string;
+	messages: SessionConversationMessage[];
+	associatedTurnIDs?: TurnID[];
+}
+
 export interface SessionTurnSnapshot {
 	sessionID: SessionID;
 	sessionRevision: SessionRevision;
@@ -681,6 +694,36 @@ export interface SessionListItem {
 	activeTurns?: TurnID[];
 }
 
+/** @public */
+export interface TurnListItem {
+	id: TurnID;
+	sessionID: SessionID;
+	revision: SessionRevision;
+	state: SessionTurnState;
+	createdAt: string;
+	updatedAt: string;
+	pendingWaitCount: number;
+	outcome?: SessionTurnOutcome;
+}
+
+/** @public */
+export interface CreateSessionCommand {
+	meta: SessionCommandMeta;
+	sessionID?: SessionID;
+	title?: string;
+	defaults?: SessionConfiguration;
+}
+
+/** @public */
+export interface StartTurnCommand {
+	meta: SessionCommandMeta;
+	sessionID: SessionID;
+	turnID?: TurnID;
+	input: SessionUserInput;
+	defaults?: SessionConfiguration;
+	limits?: SessionTurnLimits;
+}
+
 export interface UpdateSessionConfigurationCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
@@ -693,6 +736,7 @@ export interface RenameSessionCommand {
 	title: string;
 }
 
+/** @public */
 export interface DeleteSessionCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
@@ -780,6 +824,7 @@ export interface CancelTurnCommand {
 	reason?: string;
 }
 
+/** @public */
 export interface EditAndResendCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
@@ -861,7 +906,7 @@ export interface SessionRuntimeEvent {
  *
  * This is not the durable BaseSession aggregate.
  */
-export interface ConversationMessage {
+export interface UIConversationMessage {
 	id: string;
 	createdAt: string;
 	role: RoleEnum;
@@ -874,9 +919,9 @@ export interface ConversationMessage {
 
 	toolChoices?: ToolChoice[];
 	toolSelections?: UIToolSelection[];
-	mcpContext?: MCPConversationContext;
-	mcpToolMappings?: MCPProviderToolMapping[];
-	mcpAppContextUpdates?: MCPAppModelContextUpdate[];
+	mcpContext?: UIMCPConversationContext;
+	mcpToolMappings?: UIMCPProviderToolMapping[];
+	mcpAppContextUpdates?: UIMCPAppModelContextUpdate[];
 	attachments?: Attachment[];
 	attachmentHandles?: AttachmentHandle[];
 	operationResolution?: SessionOperationResolutionSummary;
@@ -901,25 +946,33 @@ export interface ConversationMessage {
 	uiCitations?: URLCitation[];
 }
 
-export interface Conversation {
+export interface UIConversation {
 	schemaVersion: string;
 	id: string;
 	title: string;
 	createdAt: string;
 	updatedAt: string;
-	messages: ConversationMessage[];
+	messages: UIConversationMessage[];
 	meta?: Record<string, unknown>;
 }
 
-export interface RestorableConversationContext {
+export interface UIRestorableConversationContext {
 	modelRef?: ArtifactRef;
 	modelParam?: ModelParam;
 	toolChoices: UIToolStoreChoice[];
 	toolSelectionIssues?: UIToolSelectionIssue[];
-	mcpContext?: MCPConversationContext;
+	mcpContext?: UIMCPConversationContext;
 	mcpAppContextUpdates?: MCPAppModelContextUpdate[];
 	webSearchChoices: UIToolStoreChoice[];
 	enabledSkillRefs: ArtifactRef[];
 	activeSkillRefs: ArtifactRef[];
 	workspaceSelection?: WorkspaceConversationSelection;
 }
+
+/**
+ * Temporary migration aliases. Replace imports before deleting these aliases.
+ */
+export type SessionUserMessageSkillTemplateCommand = UserMessageSkillTemplatePreparationRequest;
+export type SessionUserMessageSkillTemplateResult = UserMessageSkillTemplateResult;
+export type SessionInstructionSkillPreviewRequest = InstructionSkillPreviewRequest;
+export type SessionInstructionSkillPreviewResult = InstructionSkillPreviewResult;

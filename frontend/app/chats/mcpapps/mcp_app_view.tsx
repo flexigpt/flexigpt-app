@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle } from 'react-icons/fi';
 
-import type { MCPContent } from '@/spec/session_mcp';
+import type { MCPContent } from '@/spec/mcp';
 import type { SessionToolResult } from '@/spec/session_tool';
-import { MCP_APP_HTML_MIME_TYPE } from '@/spec/mcp';
-import { MCPContentType } from '@/spec/session_mcp';
+import { MCP_APP_HTML_MIME_TYPE, MCPContentType } from '@/spec/mcp';
 import { SessionToolCallSource, SessionToolResultKind } from '@/spec/session_tool';
-import { SessionWorkflowTurnObservationKind } from '@/spec/session_workflow';
+import { UIWorkflowSessionTurnObservationKind } from '@/spec/session_workflow';
 
 import { isJSONObject } from '@/lib/jsonschema_utils';
 import { getUUIDv7 } from '@/lib/uuid_utils';
@@ -563,6 +562,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 									data: content.data ?? content.resource?.blob,
 								})),
 								structuredContent: update.structuredContent,
+								updatedAt: new Date().toISOString(),
 							},
 						}),
 						'Stage MCP App context'
@@ -765,13 +765,13 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 			instance.session.sessionID,
 			instance.session.turnID,
 			observation => {
-				if (observation.kind !== SessionWorkflowTurnObservationKind.Snapshot || !observation.snapshot) {
+				if (observation.kind !== UIWorkflowSessionTurnObservationKind.Snapshot || !observation.snapshot) {
 					if (
-						observation.kind === SessionWorkflowTurnObservationKind.Deleted ||
-						observation.kind === SessionWorkflowTurnObservationKind.Unavailable
+						observation.kind === UIWorkflowSessionTurnObservationKind.Deleted ||
+						observation.kind === UIWorkflowSessionTurnObservationKind.Unavailable
 					) {
 						setSessionError('The MCP App is unavailable because its owning conversation or response has settled.');
-					} else if (observation.kind === SessionWorkflowTurnObservationKind.Error) {
+					} else if (observation.kind === UIWorkflowSessionTurnObservationKind.Error) {
 						setSessionError(
 							observation.error instanceof Error
 								? observation.error.message

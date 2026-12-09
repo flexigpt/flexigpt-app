@@ -201,7 +201,7 @@ export const ConversationSearch = forwardRef<ConversationSearchHandle, Conversat
 					message={
 						deleteError
 							? `${deleteError}\n\nThe conversation remains available. Retry deletion when ready.`
-							: `Are you sure you want to delete "${deleteTarget?.title || 'Conversation'}"? This action cannot be undone.`
+							: `Are you sure you want to delete "${deleteTarget?.title || 'UIConversation'}"? This action cannot be undone.`
 					}
 					confirmButtonText={deleteLoading ? 'Deleting…' : 'Delete'}
 				/>

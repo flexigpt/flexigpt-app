@@ -10,7 +10,7 @@ import type {
 	SessionUserInput,
 } from '@/spec/session_base';
 import type { SessionArtifactSelection } from '@/spec/session_core';
-import type { MCPServerOverride, MCPServerSelection } from '@/spec/session_mcp';
+import type { MCPAppContextUpdate, MCPServerOverride, MCPServerSelection } from '@/spec/session_mcp';
 import type { WorkspaceConversationResourceSelectionRef, WorkspaceRuntimePlan } from '@/spec/workspace';
 import { artifactRefKey } from '@/spec/artifact';
 import { SessionModelDefaultField } from '@/spec/session_base';
@@ -870,8 +870,8 @@ async function mcpOverridesFromPayload(payload: EditorSubmitPayload): Promise<MC
 	return overrides;
 }
 
-function appContextFromPayload(payload: EditorSubmitPayload) {
-	const output = [];
+function appContextFromPayload(payload: EditorSubmitPayload): MCPAppContextUpdate[] {
+	const output: MCPAppContextUpdate[] = [];
 
 	for (const update of payload.mcpAppContextUpdates ?? []) {
 		if (
@@ -900,7 +900,7 @@ function appContextFromPayload(payload: EditorSubmitPayload) {
 				data: content.data ?? content.resource?.blob,
 			})),
 			structuredContent: update.structuredContent,
-			updatedAt: update.updatedAt,
+			updatedAt: update.updatedAt ?? new Date().toISOString(),
 		});
 	}
 

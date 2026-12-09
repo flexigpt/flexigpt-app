@@ -20,13 +20,13 @@ import type { AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
 import type { ProviderSDKType } from '@/spec/provider_sdk';
 import type { SessionConfiguration } from '@/spec/session_base';
-import type { MCPAppModelContextUpdate, MCPConversationContext } from '@/spec/session_mcp';
+import type { MCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_mcp';
 import type { SkillRef } from '@/spec/skill';
 import type { ToolArgsTarget, UIToolCatalogEntry, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import type { WorkspaceConversationSelection } from '@/spec/workspace';
 import { SkillSessionSyncMode } from '@/spec/skill';
 import { ToolImplType } from '@/spec/tool';
-import { WorkflowAdditionalInputState } from '@/spec/workflow';
+import { UIWorkflowAdditionalInputState } from '@/spec/workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
@@ -104,7 +104,7 @@ export interface EditorAreaHandle {
 	resetEditor: () => void;
 	setConversationToolsFromChoices: (tools: UIToolStoreChoice[]) => void;
 	setToolSelectionIssues: (issues: UIToolSelectionIssue[]) => void;
-	setMCPContextFromMessage: (context?: MCPConversationContext) => void;
+	setMCPContextFromMessage: (context?: UIMCPConversationContext) => void;
 	setMCPAppContextUpdatesFromMessage: (updates?: MCPAppModelContextUpdate[]) => void;
 	appendMCPAppContextUpdate: (update: MCPAppModelContextUpdate) => void;
 	clearMCPContext: () => void;
@@ -526,7 +526,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const preEditConversationToolsRef = useRef<ConversationToolStateEntry[] | null>(null);
 	const preEditWebSearchTemplatesRef = useRef<WebSearchChoiceTemplate[] | null>(null);
 	const preEditToolSelectionIssuesRef = useRef<UIToolSelectionIssue[] | null>(null);
-	const preEditMCPContextRef = useRef<MCPConversationContext | undefined | null>(null);
+	const preEditMCPContextRef = useRef<UIMCPConversationContext | undefined | null>(null);
 	const preEditEnabledSkillRefsRef = useRef<SkillRef[] | null>(null);
 	const preEditActiveSkillRefsRef = useRef<SkillRef[] | null>(null);
 	const preEditWorkspaceSelectionRef = useRef<WorkspaceConversationSelection | undefined | null>(null);
@@ -971,7 +971,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			const webSearchChoices = buildWebSearchChoicesForSubmit(webSearchTemplates);
 			const finalToolChoices = dedupeToolChoices([...explicitChoices, ...conversationChoices, ...webSearchChoices]);
 
-			let preparedMCPContext: MCPConversationContext | undefined;
+			let preparedMCPContext: UIMCPConversationContext | undefined;
 			try {
 				preparedMCPContext = await mcp.prepareForSubmit();
 			} catch (error) {
@@ -1729,22 +1729,22 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 									<button
 										type="button"
 										className={`btn btn-circle btn-sm bg-base-100 shrink-0 border-2 ${
-											workflowInput.state === WorkflowAdditionalInputState.Incomplete ||
-											workflowInput.state === WorkflowAdditionalInputState.Invalid
+											workflowInput.state === UIWorkflowAdditionalInputState.Incomplete ||
+											workflowInput.state === UIWorkflowAdditionalInputState.Invalid
 												? 'border-error text-error'
 												: 'border-warning text-warning'
 										}`}
 										onClick={workflowInput.open}
 										aria-label={workflowInput.accessibleLabel}
 									>
-										{workflowInput.state === WorkflowAdditionalInputState.Incomplete ||
-										workflowInput.state === WorkflowAdditionalInputState.Invalid ? (
+										{workflowInput.state === UIWorkflowAdditionalInputState.Incomplete ||
+										workflowInput.state === UIWorkflowAdditionalInputState.Invalid ? (
 											<FiAlertTriangle size={17} aria-hidden="true" />
 										) : (
 											<FiSliders size={17} aria-hidden="true" />
 										)}
 										<span className="sr-only">{workflowInput.accessibleLabel}</span>
-										{workflowInput.state === WorkflowAdditionalInputState.Edited ? (
+										{workflowInput.state === UIWorkflowAdditionalInputState.Edited ? (
 											<FiCheck
 												className="bg-base-100 absolute right-0 bottom-0 rounded-full"
 												size={10}

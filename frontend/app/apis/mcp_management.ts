@@ -26,6 +26,7 @@ import type {
 	MCPSetupSubmissionValue,
 	MCPStdioSecretDraft,
 	MCPToolCapability,
+	UIMCPRuntimeServerView,
 } from '@/spec/mcp';
 import type {
 	AddPluginArtifactMemberRequest,
@@ -42,7 +43,6 @@ import type {
 	MCPDiscoveryPage,
 	MCPGetPromptResponseBody,
 	MCPReadResourceResponseBody,
-	MCPRuntimeServerView,
 	MCPServerRuntimeDetails,
 } from '@/spec/session_mcp';
 import type { ResolvedToolView } from '@/spec/tool';
@@ -52,7 +52,6 @@ import {
 	getMCPServerAuthHealthStateLabel,
 	MCP_SCHEMA_VERSION,
 	MCPApprovalRule,
-	MCPAppVisibility,
 	MCPAuthHealthState,
 	MCPAuthState,
 	MCPExecutionMode,
@@ -63,6 +62,7 @@ import {
 	MCPServerType,
 	MCPTransportType,
 	MCPTrustLevel,
+	UIMCPAppVisibility,
 } from '@/spec/mcp';
 import { pluginListItemFromPluginView } from '@/spec/plugin';
 
@@ -89,8 +89,8 @@ const MCP_RUNTIME_READ_BATCH_SIZE = 256;
 interface RuntimeRead {
 	server: MCPRuntimeServerID;
 	expiresAt: number;
-	promise: Promise<MCPRuntimeServerView>;
-	resolve: (value: MCPRuntimeServerView) => void;
+	promise: Promise<UIMCPRuntimeServerView>;
+	resolve: (value: UIMCPRuntimeServerView) => void;
 	reject: (error: unknown) => void;
 }
 
@@ -482,7 +482,7 @@ export function isMCPToolVisibleToModel(tool: Pick<MCPToolCapability, 'app'>): b
 		return true;
 	}
 
-	return visibility.includes(MCPAppVisibility.Model);
+	return visibility.includes(UIMCPAppVisibility.Model);
 }
 
 export function serverDisplayName(server: MCPServerView): string {
@@ -810,7 +810,7 @@ export class MCPManagementAPI {
 		);
 	}
 
-	async getMCPServerForRuntimeServer(server: MCPRuntimeServerID): Promise<MCPRuntimeServerView> {
+	async getMCPServerForRuntimeServer(server: MCPRuntimeServerID): Promise<UIMCPRuntimeServerView> {
 		const servers = await this.getMCPServersForRuntimeServers([server]);
 		if (servers !== null && servers !== undefined && servers.length > 0) {
 			return servers[0];
@@ -818,7 +818,7 @@ export class MCPManagementAPI {
 		throw new Error('could not get servers');
 	}
 
-	getMCPServersForRuntimeServers(servers: MCPRuntimeServerID[]): Promise<MCPRuntimeServerView[]> {
+	getMCPServersForRuntimeServers(servers: MCPRuntimeServerID[]): Promise<UIMCPRuntimeServerView[]> {
 		const reads = [...new Set(servers)].map(server => {
 			const existing = this.runtimeReads.get(server);
 			if (existing && existing.expiresAt > Date.now()) {
@@ -827,7 +827,7 @@ export class MCPManagementAPI {
 			let resolve!: RuntimeRead['resolve'];
 			let reject!: RuntimeRead['reject'];
 			// oxlint-disable-next-line promise/param-names
-			const promise = new Promise<MCPRuntimeServerView>((accept, decline) => {
+			const promise = new Promise<UIMCPRuntimeServerView>((accept, decline) => {
 				resolve = accept;
 				reject = decline;
 			});
@@ -1325,7 +1325,7 @@ export class MCPManagementAPI {
 		};
 	}
 
-	private toRuntimeServerView(details: MCPServerRuntimeDetails): MCPRuntimeServerView {
+	private toRuntimeServerView(details: MCPServerRuntimeDetails): UIMCPRuntimeServerView {
 		return {
 			ref: details.ref,
 			runtimeServerID: details.connection.server,
@@ -1392,7 +1392,7 @@ export class MCPManagementAPI {
 // observations replace only its live authorization fields.
 export function getMCPRuntimeAuthHealth(
 	base: MCPAuthHealth | undefined,
-	view: MCPRuntimeServerView
+	view: UIMCPRuntimeServerView
 ): MCPAuthHealth | undefined {
 	if (!base) {
 		return undefined;

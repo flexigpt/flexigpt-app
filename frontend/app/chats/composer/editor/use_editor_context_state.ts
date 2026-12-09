@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReasoningLevel } from '@/spec/inference';
 import type { IncludePreviousMessages, UIModelOption } from '@/spec/model';
 import type {
-	RestorableConversationContext,
 	SessionConfiguration,
 	SessionModelDefaultsOverride,
+	UIRestorableConversationContext,
 } from '@/spec/session_base';
 import { ReasoningType } from '@/spec/inference';
 import { DefaultUIModelOption } from '@/spec/model';
@@ -33,25 +33,25 @@ import {
 
 type ComposerModelSelectionSource = 'session' | 'agent';
 
-function requestPatchFromSessionOverrides(overrides: SessionModelDefaultsOverride) {
+function requestPatchFromSessionOverrides(overrides?: SessionModelDefaultsOverride) {
+	const source: SessionModelDefaultsOverride = overrides ?? {};
+
 	const defaults = {
-		...(overrides.stream === undefined ? {} : { stream: overrides.stream }),
-		...(overrides.maxPromptTokens === undefined ? {} : { maxPromptTokens: overrides.maxPromptTokens }),
-		...(overrides.maxOutputTokens === undefined ? {} : { maxOutputTokens: overrides.maxOutputTokens }),
-		...(overrides.temperature === undefined ? {} : { temperature: overrides.temperature }),
-		...(overrides.systemPrompt === undefined ? {} : { systemPrompt: overrides.systemPrompt }),
-		...(overrides.timeoutMS === undefined ? {} : { timeoutMS: overrides.timeoutMS }),
-		...(overrides.reasoning ? { reasoning: structuredClone(overrides.reasoning) } : {}),
-		...(overrides.cacheControl ? { cacheControl: structuredClone(overrides.cacheControl) } : {}),
-		...(overrides.output ? { output: structuredClone(overrides.output) } : {}),
-		...(overrides.stopSequences ? { stopSequences: [...overrides.stopSequences] } : {}),
-		...(overrides.adapterParameters ? { adapterParameters: structuredClone(overrides.adapterParameters) } : {}),
+		...(source.stream === undefined ? {} : { stream: source.stream }),
+		...(source.maxPromptTokens === undefined ? {} : { maxPromptTokens: source.maxPromptTokens }),
+		...(source.maxOutputTokens === undefined ? {} : { maxOutputTokens: source.maxOutputTokens }),
+		...(source.temperature === undefined ? {} : { temperature: source.temperature }),
+		...(source.systemPrompt === undefined ? {} : { systemPrompt: source.systemPrompt }),
+		...(source.timeoutMS === undefined ? {} : { timeoutMS: source.timeoutMS }),
+		...(source.reasoning ? { reasoning: structuredClone(source.reasoning) } : {}),
+		...(source.cacheControl ? { cacheControl: structuredClone(source.cacheControl) } : {}),
+		...(source.output ? { output: structuredClone(source.output) } : {}),
+		...(source.stopSequences ? { stopSequences: [...source.stopSequences] } : {}),
+		...(source.adapterParameters ? { adapterParameters: structuredClone(source.adapterParameters) } : {}),
 	};
 
 	const knownClearFields = new Set(Object.values(SessionModelDefaultField));
-	const clear = (overrides.clear ?? []).filter(field =>
-		knownClearFields.has(field as string as SessionModelDefaultField)
-	);
+	const clear = (source.clear ?? []).filter(field => knownClearFields.has(field as string as SessionModelDefaultField));
 
 	if (Object.keys(defaults).length === 0 && clear.length === 0) {
 		return undefined;
@@ -64,11 +64,11 @@ function requestPatchFromSessionOverrides(overrides: SessionModelDefaultsOverrid
 }
 
 function includePreviousMessagesFromSession(configuration: SessionConfiguration): IncludePreviousMessages {
-	if (configuration.history.all) {
+	if (configuration.history?.all) {
 		return 'all';
 	}
 
-	return Math.max(0, configuration.history.includePreviousUserTurns ?? 0);
+	return Math.max(0, configuration.history?.includePreviousUserTurns ?? 0);
 }
 
 export interface ComposerContextController {
@@ -96,7 +96,7 @@ export interface ComposerContextController {
 	setHybridTokens(tokens?: number): void;
 
 	applyAdvancedModel(updatedModel: UIModelOption): void;
-	restoreConversationContext(context: RestorableConversationContext): UIModelOption | null;
+	restoreConversationContext(context: UIRestorableConversationContext): UIModelOption | null;
 	restoreSessionConfiguration(configuration: SessionConfiguration): UIModelOption | null;
 	resetForNewConversation(): UIModelOption;
 
@@ -121,7 +121,7 @@ export function useComposerContextState(): ComposerContextController {
 	const allOptionsRef = useRef(allOptions);
 	const defaultModelRef = useRef(DefaultUIModelOption);
 	const hybridReasoningRef = useRef(isHybridReasoningEnabled);
-	const pendingRestoreRef = useRef<RestorableConversationContext | null>(null);
+	const pendingRestoreRef = useRef<UIRestorableConversationContext | null>(null);
 	const pendingSessionConfigurationRef = useRef<SessionConfiguration | null>(null);
 	const modelSelectionSourceRef = useRef<ComposerModelSelectionSource>('session');
 
@@ -151,7 +151,7 @@ export function useComposerContextState(): ComposerContextController {
 		[]
 	);
 
-	const applyRestoredContext = useCallback((context: RestorableConversationContext, options: UIModelOption[]) => {
+	const applyRestoredContext = useCallback((context: UIRestorableConversationContext, options: UIModelOption[]) => {
 		const fallback = defaultModelRef.current ?? options[0] ?? DefaultUIModelOption;
 		const next = resolveRestoredSelectedModel(options, fallback, context.modelRef, context.modelParam);
 
@@ -179,7 +179,7 @@ export function useComposerContextState(): ComposerContextController {
 					: {}),
 			} as UIModelOption;
 			const reasoningCleared =
-				configuration.modelOverrides.clear?.includes(SessionModelDefaultField.Reasoning) ?? false;
+				configuration.modelOverrides?.clear?.includes(SessionModelDefaultField.Reasoning) ?? false;
 			const nextHybridReasoningEnabled = isHybridReasoningModel(restored) && !reasoningCleared;
 
 			selectedModelRef.current = restored;
@@ -374,7 +374,7 @@ export function useComposerContextState(): ComposerContextController {
 	);
 
 	const restoreConversationContext = useCallback(
-		(context: RestorableConversationContext) => {
+		(context: UIRestorableConversationContext) => {
 			pendingRestoreRef.current = context;
 			pendingSessionConfigurationRef.current = null;
 

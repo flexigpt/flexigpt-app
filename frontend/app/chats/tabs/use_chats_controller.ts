@@ -4,10 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStoreState } from '@ariakit/react';
 import { useTabStore } from '@ariakit/react/tab';
 
-import type { Conversation, SessionListItem } from '@/spec/session_base';
-import type { SessionWorkflowSnapshot } from '@/spec/session_workflow';
+import type { SessionListItem, UIConversation } from '@/spec/session_base';
+import type { UnifiedSessionSnapshot } from '@/spec/session_workflow';
 import { RoleEnum } from '@/spec/inference';
-import { SessionWorkflowSnapshotObservationKind } from '@/spec/session_workflow';
+import { UIWorkflowSessionSnapshotObservationKind } from '@/spec/session_workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { defaultShortcutConfig, useChatShortcuts } from '@/lib/keyboard_shortcuts';
@@ -83,13 +83,13 @@ async function yieldUntilAfterNextPaint(): Promise<void> {
 	});
 }
 
-function workflowSnapshotHasActiveWork(snapshot: SessionWorkflowSnapshot): boolean {
+function workflowSnapshotHasActiveWork(snapshot: UnifiedSessionSnapshot): boolean {
 	return (
 		sessionTurnIsActive(selectedSessionTurn(snapshot.base)) || workflowSessionHasActiveForegroundExecution(snapshot)
 	);
 }
 
-function lifecycleFromSnapshot(snapshot: SessionWorkflowSnapshot): ChatTabState['sessionLifecycle'] {
+function lifecycleFromSnapshot(snapshot: UnifiedSessionSnapshot): ChatTabState['sessionLifecycle'] {
 	return workflowSessionIsClosing(snapshot) ? 'closing' : 'ready';
 }
 
@@ -377,7 +377,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	);
 
 	const maybeAutomaticallyRenameSession = useCallback(
-		(tabId: string, snapshot: NonNullable<ChatTabState['sessionSnapshot']>, conversation: Conversation) => {
+		(tabId: string, snapshot: NonNullable<ChatTabState['sessionSnapshot']>, conversation: UIConversation) => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
 
 			if (!tab || tab.sessionID !== snapshot.session.id || tab.manualTitleLocked) {
@@ -398,7 +398,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 							return second.score > first.score ? second.title : first.title;
 						})();
 			const nextTitle = sanitizeConversationTitle(proposed);
-			const currentTitle = snapshot.session.title || 'Conversation';
+			const currentTitle = snapshot.session.title || 'UIConversation';
 
 			if (!nextTitle || nextTitle === currentTitle) {
 				return;
@@ -428,7 +428,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	);
 
 	const applySessionSnapshot = useCallback(
-		(tabId: string, snapshot: SessionWorkflowSnapshot) => {
+		(tabId: string, snapshot: UnifiedSessionSnapshot) => {
 			const baseSnapshot = snapshot.base;
 			const activeTurn = selectedSessionTurn(baseSnapshot);
 			const projectedConversation = projectSessionSnapshotToConversation(baseSnapshot);
@@ -497,15 +497,15 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			}
 
 			const unsubscribe = workflowSessionManagementAPI.observeSession(sessionID, observation => {
-				if (observation.kind === SessionWorkflowSnapshotObservationKind.Snapshot && observation.snapshot) {
+				if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Snapshot && observation.snapshot) {
 					applySessionSnapshot(tabId, observation.snapshot);
-				} else if (observation.kind === SessionWorkflowSnapshotObservationKind.Error) {
+				} else if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Error) {
 					updateTab(tabId, tab => ({
 						...tab,
 						runtimeError:
 							observation.error instanceof Error ? observation.error.message : 'Session snapshot refresh failed.',
 					}));
-				} else if (observation.kind === SessionWorkflowSnapshotObservationKind.Deleted) {
+				} else if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Deleted) {
 					updateTab(tabId, tab => ({
 						...tab,
 						sessionLifecycle: 'deleted',
@@ -513,7 +513,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 						isHydrating: false,
 						runtimeError: 'This conversation was deleted.',
 					}));
-				} else if (observation.kind === SessionWorkflowSnapshotObservationKind.Unavailable) {
+				} else if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Unavailable) {
 					updateTab(tabId, tab => ({
 						...tab,
 						sessionLifecycle: 'unavailable',
@@ -797,7 +797,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	}, [persistNow]);
 
 	const saveUpdatedConversation = useCallback(
-		(tabId: string, updatedConv: Conversation, titleWasExternallyChanged = false) => {
+		(tabId: string, updatedConv: UIConversation, titleWasExternallyChanged = false) => {
 			updateTab(tabId, current => ({
 				...current,
 				conversation: updatedConv,
