@@ -3,7 +3,7 @@ import { memo, useCallback, useMemo } from 'react';
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
 import type { UIModelOption } from '@/spec/model';
 import type { SessionConfiguration } from '@/spec/session_base';
-import type { WorkflowSessionSelection } from '@/spec/session_workflow';
+import type { WorkflowSelection } from '@/spec/session_workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
@@ -53,7 +53,7 @@ function TabInputPaneInner(props: {
 	workflowManualItems: WorkflowManualWorkItem[];
 	onExecuteWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
 	onRetryWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
-	workflowSelection?: WorkflowSessionSelection;
+	workflowSelection?: WorkflowSelection;
 }) {
 	const {
 		tabId,

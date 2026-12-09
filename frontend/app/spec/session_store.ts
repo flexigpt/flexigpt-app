@@ -12,20 +12,20 @@ import type {
  */
 
 /** @public */
-export interface BaseListSessionsRequest {
+export interface ListBaseSessionsRequest {
 	pageSize?: number;
 	pageToken?: string;
 }
 
 /** @public */
-export interface BaseSearchSessionsRequest {
+export interface SearchBaseSessionsRequest {
 	query: string;
 	pageSize?: number;
 	pageToken?: string;
 }
 
 /** @public */
-export interface BaseListTurnsRequest {
+export interface ListBaseTurnsRequest {
 	sessionID: SessionID;
 	activeOnly?: boolean;
 	limit?: number;
@@ -72,20 +72,20 @@ export interface SemanticSessionExport {
 }
 
 /** @public */
-export interface ListSessionsRequest {
+export interface ListWorkflowSessionsRequest {
 	pageSize?: number;
 	pageToken?: string;
 }
 
 /** @public */
-export interface SearchSessionsRequest {
+export interface SearchWorkflowSessionsRequest {
 	query: string;
 	pageSize?: number;
 	pageToken?: string;
 }
 
 /** @public */
-export interface ListExecutionsRequest {
+export interface ListWorkflowExecutionsRequest {
 	sessionID: SessionID;
 	activeOnly?: boolean;
 	limit?: number;

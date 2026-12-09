@@ -97,7 +97,7 @@ export enum SessionWaitResolution {
 	Cancel = 'cancel',
 }
 
-interface SessionToolBinding {
+interface ToolBinding {
 	kind: SessionToolBindingKind;
 	data?: SessionOpaqueJSON;
 }
@@ -120,7 +120,7 @@ export interface SessionToolResult {
 	createdAt: string;
 }
 
-interface SessionToolAttempt {
+interface ToolBinding {
 	id: ToolAttemptID;
 	callID: ToolCallID;
 	state: SessionToolAttemptState;
@@ -141,14 +141,14 @@ export interface SessionToolCall {
 	description?: string;
 	type?: ToolType;
 	arguments?: SessionOpaqueJSON;
-	binding: SessionToolBinding;
+	binding: ToolBinding;
 	required: boolean;
 	providerManaged?: boolean;
 	automatic?: boolean;
 	source?: SessionToolCallSource;
 	appInstanceID?: AppInstanceID;
 	state: SessionToolCallState;
-	attempts?: SessionToolAttempt[];
+	attempts?: ToolBinding[];
 	results?: SessionToolResult[];
 	selectedResultID?: ToolResultID;
 	waitID?: WaitID;
@@ -156,7 +156,7 @@ export interface SessionToolCall {
 	consumedByOperationID?: ModelOperationID;
 }
 
-export interface SessionToolCallProposal {
+export interface ToolCallProposal {
 	id?: ToolCallID;
 	providerCallID?: string;
 	name: string;
@@ -165,7 +165,7 @@ export interface SessionToolCallProposal {
 	description?: string;
 	type?: ToolType;
 	arguments?: SessionOpaqueJSON;
-	binding: SessionToolBinding;
+	binding: ToolBinding;
 	required: boolean;
 	providerManaged?: boolean;
 	automatic?: boolean;
@@ -173,12 +173,12 @@ export interface SessionToolCallProposal {
 	error?: string;
 }
 
-export interface SessionPreparedToolChoice {
+export interface PreparedToolChoice {
 	choice: SessionOpaqueJSON;
-	proposal: SessionToolCallProposal;
+	proposal: ToolCallProposal;
 }
 
-export interface SessionWait {
+export interface TurnWait {
 	id: WaitID;
 	kind: SessionWaitKind;
 	status: SessionWaitStatus;
@@ -222,7 +222,7 @@ interface PreparedDirectTool {
 	displayName?: string;
 	description?: string;
 	type?: ToolType;
-	binding: SessionToolBinding;
+	binding: ToolBinding;
 }
 
 export interface DirectToolInvocation {

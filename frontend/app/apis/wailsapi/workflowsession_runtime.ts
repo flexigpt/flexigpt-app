@@ -34,9 +34,9 @@ import type {
 	ResolveDirectToolWaitCommand,
 } from '@/spec/session_base_tool';
 import type {
-	ListExecutionsRequest,
-	ListSessionsRequest,
-	SearchSessionsRequest,
+	ListWorkflowExecutionsRequest,
+	ListWorkflowSessionsRequest,
+	SearchWorkflowSessionsRequest,
 	SemanticSessionExport,
 	WorkflowExecutionListItem,
 	WorkflowSessionPage,
@@ -880,21 +880,21 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 		);
 	}
 
-	async listWorkflowSessions(request: ListSessionsRequest): Promise<WorkflowSessionPage> {
+	async listWorkflowSessions(request: ListWorkflowSessionsRequest): Promise<WorkflowSessionPage> {
 		return workflowSessionSessionPageFromWails(
 			await ListWorkflowSessions(request as Parameters<typeof ListWorkflowSessions>[0]),
 			'ListWorkflowSessions'
 		);
 	}
 
-	async searchWorkflowSessions(request: SearchSessionsRequest): Promise<WorkflowSessionPage> {
+	async searchWorkflowSessions(request: SearchWorkflowSessionsRequest): Promise<WorkflowSessionPage> {
 		return workflowSessionSessionPageFromWails(
 			await SearchWorkflowSessions(request as Parameters<typeof SearchWorkflowSessions>[0]),
 			'SearchWorkflowSessions'
 		);
 	}
 
-	async listWorkflowExecutions(request: ListExecutionsRequest): Promise<WorkflowExecutionListItem[]> {
+	async listWorkflowExecutions(request: ListWorkflowExecutionsRequest): Promise<WorkflowExecutionListItem[]> {
 		return workflowSessionExecutionListFromWails(
 			await ListWorkflowExecutions(request as Parameters<typeof ListWorkflowExecutions>[0]),
 			'ListWorkflowExecutions'

@@ -119,9 +119,9 @@ import type {
 	ResolveDirectToolWaitCommand,
 } from '@/spec/session_base_tool';
 import type {
-	ListExecutionsRequest,
-	ListSessionsRequest,
-	SearchSessionsRequest,
+	ListWorkflowExecutionsRequest,
+	ListWorkflowSessionsRequest,
+	SearchWorkflowSessionsRequest,
 	SemanticSessionExport,
 	WorkflowExecutionListItem,
 	WorkflowSessionPage,
@@ -309,9 +309,9 @@ export interface IWorkflowSessionTransportAPI {
 	readWorkflow: (sessionID: SessionID) => Promise<WorkflowProjection>;
 	readWorkflowSession: (sessionID: SessionID) => Promise<WorkflowSession>;
 	readWorkflowExecution: (sessionID: SessionID, executionID: WorkflowExecutionID) => Promise<WorkflowExecution>;
-	listWorkflowSessions(request: ListSessionsRequest): Promise<WorkflowSessionPage>;
-	searchWorkflowSessions(request: SearchSessionsRequest): Promise<WorkflowSessionPage>;
-	listWorkflowExecutions: (request: ListExecutionsRequest) => Promise<WorkflowExecutionListItem[]>;
+	listWorkflowSessions(request: ListWorkflowSessionsRequest): Promise<WorkflowSessionPage>;
+	searchWorkflowSessions(request: SearchWorkflowSessionsRequest): Promise<WorkflowSessionPage>;
+	listWorkflowExecutions: (request: ListWorkflowExecutionsRequest) => Promise<WorkflowExecutionListItem[]>;
 	exportSemanticSession: (sessionID: SessionID) => Promise<SemanticSessionExport>;
 }
 

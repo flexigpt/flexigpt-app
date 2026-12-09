@@ -1225,21 +1225,21 @@ export interface WorkflowTriggerRegistration {
 	updatedAt: string;
 }
 
-export interface WorkflowSessionSelection {
+export interface WorkflowSelection {
 	workflow: SessionArtifactSelection;
 	bindings?: Record<string, SessionArtifactSelection>;
 	generation: SessionRevision;
 	updatedAt: string;
 }
 
-interface SessionWorkflowClosing {
+interface WorkflowClosing {
 	commandID: CommandID;
 	baseDeleteCommandID: CommandID;
 	requestedAt: string;
 	reason?: string;
 }
 
-interface SessionWorkflowSubmission {
+interface WorkflowSubmission {
 	commandID: CommandID;
 	executionID: WorkflowExecutionID;
 	inputCommandID?: CommandID;
@@ -1255,7 +1255,7 @@ interface SessionWorkflowSubmission {
 	updatedAt: string;
 }
 
-interface SessionWorkflowConversationPublication {
+interface WorkflowConversationPublication {
 	commandID: CommandID;
 	baseCommandID: CommandID;
 	executionID?: WorkflowExecutionID;
@@ -1304,11 +1304,11 @@ export interface WorkflowState {
 	workflowInitialized: boolean;
 	revision: SessionRevision;
 	workflowSelection?: WorkflowSelectionRequest;
-	closing?: SessionWorkflowClosing;
+	closing?: WorkflowClosing;
 	foregroundExecutionID?: WorkflowExecutionID;
 	foregroundSubmissionID?: CommandID;
-	submissions?: SessionWorkflowSubmission[];
-	publications?: SessionWorkflowConversationPublication[];
+	submissions?: WorkflowSubmission[];
+	publications?: WorkflowConversationPublication[];
 	updatedAt?: string;
 	activities?: WorkflowActivity[];
 	executions?: WorkflowExecution[];
@@ -1330,11 +1330,11 @@ export interface WorkflowSession {
 	workflowRevision: SessionRevision;
 	workflowUpdatedAt: string;
 	workflowSelection?: WorkflowSelectionRequest;
-	closing?: SessionWorkflowClosing;
+	closing?: WorkflowClosing;
 	foregroundExecutionID?: WorkflowExecutionID;
 	foregroundSubmissionID?: CommandID;
-	submissions?: SessionWorkflowSubmission[];
-	publications?: SessionWorkflowConversationPublication[];
+	submissions?: WorkflowSubmission[];
+	publications?: WorkflowConversationPublication[];
 	timeline?: WorkflowActivity[];
 	executions?: WorkflowExecution[];
 	conversationOwnership?: WorkflowConversationOwnershipState[];
@@ -1386,8 +1386,8 @@ export interface WorkflowProjection {
 export interface UnifiedSessionSnapshot {
 	base: SessionSnapshot;
 	workflow: WorkflowProjection;
-	selection?: WorkflowSessionSelection;
-	closing?: SessionWorkflowClosing;
+	selection?: WorkflowSelection;
+	closing?: WorkflowClosing;
 	ready: boolean;
 	foregroundExecutionID?: WorkflowExecutionID;
 	baseEventSequence: number;
@@ -1395,7 +1395,7 @@ export interface UnifiedSessionSnapshot {
 }
 
 /** @public */
-export interface SessionWorkflowTurnProvenance {
+export interface WorkflowTurnProvenance {
 	executionID: WorkflowExecutionID;
 	workItemID: WorkflowWorkItemID;
 	frameID: WorkflowProgramFrameID;
@@ -1405,7 +1405,7 @@ export interface SessionWorkflowTurnProvenance {
 
 export interface UnifiedTurnSnapshot {
 	base: TurnSnapshot;
-	workflow?: SessionWorkflowTurnProvenance[];
+	workflow?: WorkflowTurnProvenance[];
 }
 
 /**
@@ -1439,7 +1439,7 @@ export enum WorkflowSessionCommandRejectionCode {
 }
 
 /** @public */
-export interface SessionWorkflowCommandRejection {
+export interface WorkflowSessionCommandRejection {
 	code: WorkflowSessionCommandRejectionCode;
 	owner: WorkflowSessionCommandRejectionOwner;
 	message: string;
@@ -1476,7 +1476,7 @@ export interface WorkflowSessionCommandReceipt {
 	activityIDs?: WorkflowActivityID[];
 	workItemIDs?: WorkflowWorkItemID[];
 	appInstanceIDs?: AppInstanceID[];
-	rejection?: SessionWorkflowCommandRejection;
+	rejection?: WorkflowSessionCommandRejection;
 	preparationFailure?: WorkflowSessionPreparationFailure;
 	message?: string;
 }

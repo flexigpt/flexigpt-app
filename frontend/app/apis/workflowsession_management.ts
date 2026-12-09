@@ -29,8 +29,8 @@ import type {
 } from '@/spec/session_base_mcp';
 import type { ExecuteDirectToolCommand, ResolveDirectToolWaitCommand } from '@/spec/session_base_tool';
 import type {
-	ListSessionsRequest,
-	SearchSessionsRequest,
+	ListWorkflowSessionsRequest,
+	SearchWorkflowSessionsRequest,
 	SemanticSessionExport,
 	WorkflowSessionPage,
 } from '@/spec/session_store';
@@ -465,11 +465,11 @@ export class WorkflowSessionManagementAPI {
 		return this.api.readWorkflowExecution(sessionID, executionID);
 	}
 
-	async listSessions(request: ListSessionsRequest = {}): Promise<WorkflowSessionPage> {
+	async listSessions(request: ListWorkflowSessionsRequest = {}): Promise<WorkflowSessionPage> {
 		return this.api.listWorkflowSessions(request);
 	}
 
-	async searchSessions(request: SearchSessionsRequest): Promise<WorkflowSessionPage> {
+	async searchSessions(request: SearchWorkflowSessionsRequest): Promise<WorkflowSessionPage> {
 		return this.api.searchWorkflowSessions(request);
 	}
 

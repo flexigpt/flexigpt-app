@@ -1,5 +1,5 @@
 import type { SessionSnapshot } from '@/spec/session_base';
-import type { SessionWait } from '@/spec/session_base_tool';
+import type { TurnWait } from '@/spec/session_base_tool';
 import type { UnifiedSessionSnapshot, WorkflowWait } from '@/spec/session_workflow';
 import { SessionWaitKind, SessionWaitStatus } from '@/spec/session_base_tool';
 import { WorkflowWaitKind, WorkflowWaitStatus } from '@/spec/session_workflow';
@@ -11,7 +11,7 @@ export enum WorkflowSessionReviewOwner {
 	Workflow = 'workflow',
 }
 
-function titleForTurnWait(wait: SessionWait): string {
+function titleForTurnWait(wait: TurnWait): string {
 	switch (wait.kind) {
 		case SessionWaitKind.Approval:
 			return 'Tool approval';

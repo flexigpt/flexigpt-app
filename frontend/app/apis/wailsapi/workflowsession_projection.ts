@@ -8,8 +8,6 @@ import type {
 	WorkflowSessionPage,
 } from '@/spec/session_store';
 import type {
-	SessionWorkflowCommandRejection,
-	SessionWorkflowTurnProvenance,
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
 	WorkflowActivity,
@@ -37,16 +35,18 @@ import type {
 	WorkflowResourceLease,
 	WorkflowRuntimeEvent,
 	WorkflowSanitizedError,
+	WorkflowSelection,
 	WorkflowSemanticBinding,
 	WorkflowSession,
 	WorkflowSessionCommandReceipt,
+	WorkflowSessionCommandRejection,
 	WorkflowSessionEvent,
 	WorkflowSessionPreparationFailure,
-	WorkflowSessionSelection,
 	WorkflowState,
 	WorkflowStepOutcomeProjection,
 	WorkflowTriggerOccurrence,
 	WorkflowTriggerRegistration,
+	WorkflowTurnProvenance,
 	WorkflowWait,
 	WorkflowWaitRequest,
 	WorkflowWorkItem,
@@ -257,7 +257,7 @@ function forkBoundaryFromWails(value: unknown, operation: string): Record<string
 	};
 }
 
-function commandRejectionFromWails(value: unknown, operation: string): SessionWorkflowCommandRejection {
+function commandRejectionFromWails(value: unknown, operation: string): WorkflowSessionCommandRejection {
 	const rejection = requiredObject<Record<string, unknown>>(value, operation);
 
 	return {
@@ -269,7 +269,7 @@ function commandRejectionFromWails(value: unknown, operation: string): SessionWo
 			rejection.retryable === null || rejection.retryable === undefined
 				? undefined
 				: requireWailsBoolean(rejection.retryable, `${operation}.retryable`),
-	} as SessionWorkflowCommandRejection;
+	} as WorkflowSessionCommandRejection;
 }
 
 function effectContractFromWails(value: unknown, operation: string): WorkflowEffectContract {
@@ -1119,13 +1119,13 @@ export function workflowSessionUnifiedSessionSnapshotFromWails(
 	} as UnifiedSessionSnapshot;
 }
 
-function workflowTurnProvenanceFromWails(value: unknown, operation: string): SessionWorkflowTurnProvenance {
+function workflowTurnProvenanceFromWails(value: unknown, operation: string): WorkflowTurnProvenance {
 	const provenance = requiredObject<Record<string, unknown>>(value, operation);
 
 	return {
 		...provenance,
 		workItemID: workflowWorkItemIDFromWails(provenance.workItemID, `${operation}.workItemID`),
-	} as SessionWorkflowTurnProvenance;
+	} as WorkflowTurnProvenance;
 }
 
 export function workflowSessionUnifiedTurnSnapshotFromWails(value: unknown, operation: string): UnifiedTurnSnapshot {
@@ -1364,7 +1364,7 @@ function sessionWorkflowSelectionFromWails(value: unknown, operation: string) {
 		bindings: requested.bindings,
 		generation: requireWailsFiniteNumber(selection.generation, `${operation}.generation`),
 		updatedAt: requireWailsString(selection.updatedAt, `${operation}.updatedAt`),
-	} satisfies WorkflowSessionSelection;
+	} satisfies WorkflowSelection;
 }
 
 function workflowSelectionRequestFromWails(value: unknown, operation: string): WorkflowSelectionRequest {

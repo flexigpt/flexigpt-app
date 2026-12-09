@@ -41,12 +41,12 @@ import type {
 	UIMCPProviderToolMapping,
 } from '@/spec/session_base_mcp';
 import type {
-	SessionPreparedToolChoice,
+	PreparedToolChoice,
 	SessionToolCall,
-	SessionToolCallProposal,
 	SessionToolResult,
-	SessionWait,
 	SessionWaitResolution,
+	ToolCallProposal,
+	TurnWait,
 } from '@/spec/session_base_tool';
 import type { UIToolSelection, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import type { WorkspaceConversationSelection, WorkspaceConversationUsage } from '@/spec/workspace';
@@ -525,7 +525,7 @@ interface OperationPreparation {
 	providerInputs?: SessionOpaqueJSON[];
 	currentProviderInputs?: SessionOpaqueJSON[];
 	providerToolChoices?: SessionOpaqueJSON[];
-	providerToolProposals?: SessionToolCallProposal[];
+	providerToolProposals?: ToolCallProposal[];
 }
 
 interface OperationError {
@@ -534,7 +534,7 @@ interface OperationError {
 }
 
 export interface CapturedInvocation {
-	toolChoices?: SessionPreparedToolChoice[];
+	toolChoices?: PreparedToolChoice[];
 	contributionOrder?: PreparedContributionOrder[];
 	sourceDiagnostics?: ResolutionDiagnostic[];
 }
@@ -604,7 +604,7 @@ export interface Turn {
 	continuation: Continuation;
 	modelOperations?: ModelOperation[];
 	toolCalls?: SessionToolCall[];
-	waits?: SessionWait[];
+	waits?: TurnWait[];
 	apps?: MCPAppInstance[];
 	requestedToolCallIDs?: ToolCallID[];
 	continuationRequested?: boolean;
