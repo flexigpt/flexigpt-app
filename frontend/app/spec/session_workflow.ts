@@ -48,17 +48,8 @@ type WorkflowTriggerID = string;
 type WorkflowTriggerOccurrenceID = string;
 type WorkflowEffectRecordID = string;
 
-/**
- * Exact frontend projection of generated `workflowsession.WorkItemID`.
- *
- * The current backend exposes only the recovery work item as externally
- * addressable. Keep this as a closed enum until the backend adds additional
- * Wails-visible work item IDs. Do not convert this type to string only from
- * a future runtime implementation change.
- */
-export enum WorkflowWorkItemID {
-	RecoveryReview = 'recovery',
-}
+export type WorkflowWorkItemID = string;
+export const WorkflowRecoveryWorkItemID: WorkflowWorkItemID = 'recovery';
 
 type WorkflowDuration = string;
 
@@ -1293,7 +1284,7 @@ export interface WorkflowCommandReceipt {
 	message?: string;
 }
 
-export interface WorkflowCommandRecord {
+interface WorkflowCommandRecord {
 	id: CommandID;
 	fingerprint: string;
 	receipt: WorkflowCommandReceipt;

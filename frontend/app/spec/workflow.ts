@@ -63,7 +63,7 @@ export interface WorkflowCatalogOption {
 	isDefault?: boolean;
 }
 
-interface WorkflowEntryParticipant {
+export interface WorkflowEntryParticipant {
 	key: string;
 	displayName: string;
 	description?: string;
@@ -80,7 +80,7 @@ export interface WorkflowEntryInput {
 	supportsJSON: boolean;
 }
 
-interface WorkflowEntryAttachmentDestination {
+export interface WorkflowEntryAttachmentDestination {
 	key: string;
 	displayName: string;
 	description?: string;
@@ -88,7 +88,7 @@ interface WorkflowEntryAttachmentDestination {
 	default?: boolean;
 }
 
-interface WorkflowEntryTrigger {
+export interface WorkflowEntryTrigger {
 	name: string;
 	displayName: string;
 	description?: string;
@@ -107,7 +107,7 @@ export interface WorkflowEntryDescriptionRequest {
 	selection?: WorkflowSelectionRequest;
 }
 
-interface WorkflowPreparationParticipant {
+export interface WorkflowPreparationParticipant {
 	key: string;
 	displayName: string;
 	kind: WorkflowParticipantKind;
@@ -115,7 +115,7 @@ interface WorkflowPreparationParticipant {
 	modelSource?: string;
 }
 
-interface WorkflowPreparationDiagnostic {
+export interface WorkflowPreparationDiagnostic {
 	code: string;
 	message: string;
 	severity: WorkflowPreparationSeverity;

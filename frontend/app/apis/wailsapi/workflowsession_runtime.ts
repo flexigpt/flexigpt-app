@@ -77,7 +77,7 @@ import type {
 } from '@/spec/workflow';
 import { SessionAutomationHoldScope } from '@/spec/session_base';
 import { DirectToolOrigin, DirectToolTargetKind, SessionWaitResolution } from '@/spec/session_base_tool';
-import { WorkflowTriggerRegistrationState, WorkflowWaitResolution, WorkflowWorkItemID } from '@/spec/session_workflow';
+import { WorkflowTriggerRegistrationState, WorkflowWaitResolution } from '@/spec/session_workflow';
 
 import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
 import {
@@ -88,7 +88,6 @@ import {
 } from '@/apis/wailsapi/session_enum_projection';
 import { enumToWails, goBytesToWails, requiredObject } from '@/apis/wailsapi/transport';
 import {
-	workflowCommandReceiptFromWails,
 	workflowSessionCatalogOptionsFromWails,
 	workflowSessionConversationProjectionFromWails,
 	workflowSessionDirectToolResponseFromWails,
@@ -100,7 +99,6 @@ import {
 	workflowSessionPreparationSummaryFromWails,
 	workflowSessionRuntimeCommandReceiptFromWails,
 	workflowSessionSemanticSessionExportFromWails,
-	workflowSessionSessionPageFromWails,
 	workflowSessionUnifiedSessionSnapshotFromWails,
 	workflowSessionUnifiedTurnSnapshotFromWails,
 	workflowSessionWorkflowProjectionFromWails,
@@ -176,8 +174,6 @@ type WailsResolveDirectToolWaitCommand = Parameters<typeof ResolveDirectToolWait
 type WailsPublishConversationCommand = Parameters<typeof PublishConversation>[0];
 type WailsStageAppContextCommand = Parameters<typeof StageAppContext>[0];
 type WailsUpdateContinuationInputCommand = Parameters<typeof UpdateContinuationInput>[0];
-type WailsExecuteWorkItemsCommand = Parameters<typeof ExecuteWorkItems>[0];
-type WailsRetryWorkItemCommand = Parameters<typeof RetryWorkItem>[0];
 
 function dispatchRuntimeEvent(raw: unknown): void {
 	let event: WorkflowSessionEvent;
@@ -470,32 +466,6 @@ function resolveDirectToolWaitCommandToWails(command: ResolveDirectToolWaitComma
 	};
 }
 
-function executeWorkItemsCommandToWails(command: WorkflowExecuteWorkItemsCommand): WailsExecuteWorkItemsCommand {
-	return {
-		...command,
-		meta: workflowMetaToWails(command.meta),
-		workItemIDs: command.workItemIDs.map((workItemID, index) =>
-			enumToWails<WorkflowWorkItemID, NonNullable<WailsExecuteWorkItemsCommand['workItemIDs']>[number]>(
-				workItemID,
-				WorkflowWorkItemID,
-				`ExecuteWorkItemsCommand.workItemIDs[${index}]`
-			)
-		),
-	};
-}
-
-function retryWorkItemCommandToWails(command: WorkflowRetryWorkItemCommand): WailsRetryWorkItemCommand {
-	return {
-		...command,
-		meta: workflowMetaToWails(command.meta),
-		workItemID: enumToWails<WorkflowWorkItemID, WailsRetryWorkItemCommand['workItemID']>(
-			command.workItemID,
-			WorkflowWorkItemID,
-			'RetryWorkItemCommand.workItemID'
-		),
-	};
-}
-
 function publishConversationCommandToWails(
 	command: WorkflowPublishConversationCommand
 ): WailsPublishConversationCommand {
@@ -614,14 +584,14 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 
 	async executeWorkItems(command: WorkflowExecuteWorkItemsCommand): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionRuntimeCommandReceiptFromWails(
-			await ExecuteWorkItems(executeWorkItemsCommandToWails(command)),
+			await ExecuteWorkItems(command as Parameters<typeof ExecuteWorkItems>[0]),
 			'ExecuteWorkItems'
 		);
 	}
 
 	async retryWorkItem(command: WorkflowRetryWorkItemCommand): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionRuntimeCommandReceiptFromWails(
-			await RetryWorkItem(retryWorkItemCommandToWails(command)),
+			await RetryWorkItem(command as Parameters<typeof RetryWorkItem>[0]),
 			'RetryWorkItem'
 		);
 	}
@@ -829,10 +799,8 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 	}
 
 	async publishConversation(command: WorkflowPublishConversationCommand): Promise<WorkflowCommandReceipt> {
-		return workflowCommandReceiptFromWails(
-			await PublishConversation(publishConversationCommandToWails(command)),
-			'PublishConversation'
-		);
+		const resp = await PublishConversation(publishConversationCommandToWails(command));
+		return resp as WorkflowCommandReceipt;
 	}
 
 	async getConversation(sessionID: SessionID): Promise<ConversationProjection> {
@@ -881,17 +849,13 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 	}
 
 	async listWorkflowSessions(request: ListWorkflowSessionsRequest): Promise<WorkflowSessionPage> {
-		return workflowSessionSessionPageFromWails(
-			await ListWorkflowSessions(request as Parameters<typeof ListWorkflowSessions>[0]),
-			'ListWorkflowSessions'
-		);
+		return (await ListWorkflowSessions(request as Parameters<typeof ListWorkflowSessions>[0])) as WorkflowSessionPage;
 	}
 
 	async searchWorkflowSessions(request: SearchWorkflowSessionsRequest): Promise<WorkflowSessionPage> {
-		return workflowSessionSessionPageFromWails(
-			await SearchWorkflowSessions(request as Parameters<typeof SearchWorkflowSessions>[0]),
-			'SearchWorkflowSessions'
-		);
+		return (await SearchWorkflowSessions(
+			request as Parameters<typeof SearchWorkflowSessions>[0]
+		)) as WorkflowSessionPage;
 	}
 
 	async listWorkflowExecutions(request: ListWorkflowExecutionsRequest): Promise<WorkflowExecutionListItem[]> {

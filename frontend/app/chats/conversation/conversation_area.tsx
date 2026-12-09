@@ -18,10 +18,11 @@ import type { UIToolCall } from '@/spec/inference';
 import type { SessionConfiguration, Turn, UIConversation, UIConversationMessage } from '@/spec/session_base';
 import type { SessionOpaqueJSON } from '@/spec/session_base_core';
 import type { SessionWaitResolution } from '@/spec/session_base_tool';
+import type { WorkflowWorkItemID } from '@/spec/session_workflow';
 import { RoleEnum, UIToolCallStatus } from '@/spec/inference';
 import { MCPExecutionMode } from '@/spec/mcp';
 import { SessionAutomationHoldScope, SessionOperationState } from '@/spec/session_base';
-import { WorkflowWorkItemID } from '@/spec/session_workflow';
+import { WorkflowRecoveryWorkItemID } from '@/spec/session_workflow';
 import { UIToolOutputKind } from '@/spec/tool';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
@@ -79,8 +80,8 @@ const FLOATING_COMPOSER_SCROLL_CLEARANCE = 24;
 
 function requireWorkflowWorkItemID(value: string): WorkflowWorkItemID {
 	switch (value) {
-		case WorkflowWorkItemID.RecoveryReview.toString():
-			return WorkflowWorkItemID.RecoveryReview;
+		case 'recovery':
+			return WorkflowRecoveryWorkItemID;
 		default:
 			throw new Error(`Invalid Workflow WorkItem ID: ${value}`);
 	}
