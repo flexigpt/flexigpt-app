@@ -1294,7 +1294,7 @@ interface WorkflowCommandRecord {
 export interface WorkflowState {
 	workflowInitialized: boolean;
 	revision: SessionRevision;
-	workflowSelection?: WorkflowSelectionRequest;
+	workflowSelection?: WorkflowSelection;
 	closing?: WorkflowClosing;
 	foregroundExecutionID?: WorkflowExecutionID;
 	foregroundSubmissionID?: CommandID;
@@ -1320,7 +1320,7 @@ export interface WorkflowSession {
 	workflowInitialized: boolean;
 	workflowRevision: SessionRevision;
 	workflowUpdatedAt: string;
-	workflowSelection?: WorkflowSelectionRequest;
+	workflowSelection?: WorkflowSelection;
 	closing?: WorkflowClosing;
 	foregroundExecutionID?: WorkflowExecutionID;
 	foregroundSubmissionID?: CommandID;

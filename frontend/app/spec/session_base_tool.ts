@@ -120,7 +120,7 @@ export interface SessionToolResult {
 	createdAt: string;
 }
 
-interface ToolBinding {
+interface ToolAttempt {
 	id: ToolAttemptID;
 	callID: ToolCallID;
 	state: SessionToolAttemptState;
@@ -148,7 +148,7 @@ export interface SessionToolCall {
 	source?: SessionToolCallSource;
 	appInstanceID?: AppInstanceID;
 	state: SessionToolCallState;
-	attempts?: ToolBinding[];
+	attempts?: ToolAttempt[];
 	results?: SessionToolResult[];
 	selectedResultID?: ToolResultID;
 	waitID?: WaitID;
