@@ -494,7 +494,7 @@ export interface InvocationDefaults {
     "instructionArtifacts"?: ArtifactSelection[] | null;
     "metadata"?: jsonutil$0.CanonicalValue;
     "history"?: HistorySelection;
-    "toolSelections"?: UIToolSelection[] | null;
+    "toolSelections"?: ToolSelection[] | null;
     "skills"?: ArtifactSelection[] | null;
     "activeSkills"?: ArtifactSelection[] | null;
     "mcp"?: MCPServerSelection[] | null;
@@ -516,7 +516,7 @@ export interface InvocationDefaultsOverride {
     "instructionArtifacts"?: ArtifactSelection[] | null;
     "metadata"?: jsonutil$0.CanonicalValue | null;
     "history"?: HistorySelection | null;
-    "toolSelections"?: UIToolSelection[] | null;
+    "toolSelections"?: ToolSelection[] | null;
     "skills"?: ArtifactSelection[] | null;
     "activeSkills"?: ArtifactSelection[] | null;
     "mcp"?: MCPServerSelection[] | null;
@@ -1331,7 +1331,7 @@ export enum ToolResultKind {
     ToolResultKindUncertain = "uncertain",
 };
 
-export interface UIToolSelection {
+export interface ToolSelection {
     "artifact": ArtifactSelection;
     "userArguments"?: jsonutil$0.CanonicalValue;
     "autoExecute"?: boolean | null;

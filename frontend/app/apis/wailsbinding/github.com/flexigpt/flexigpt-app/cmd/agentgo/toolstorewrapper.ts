@@ -36,7 +36,7 @@ export function ListToolPlugins(): $CancellablePromise<plugin$0.ListItem[] | nul
 
 /**
  * MapToolTarget returns the canonical source-backed capability target for one
- * enabled Tool. It is safe to persist in conversation UIToolSelection state.
+ * enabled Tool. It is safe to persist in conversation ToolSelection state.
  */
 export function MapToolTarget(ref: model$0.ArtifactRef): $CancellablePromise<composition$0.CapabilityTarget> {
     return $Call.ByName("main.ToolStoreWrapper.MapToolTarget", ref);
