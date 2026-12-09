@@ -1178,12 +1178,13 @@ export interface SessionWorkflowState {
 }
 
 /**
- * Process-local composite Session view.
+ * Process-local composite WorkflowSession view.
  *
- * BaseSession fields are embedded at the JSON top level. This interface must
- * extend `Session`, not contain a named `base` property.
+ * BaseSession remains nested under `base`, exactly as exposed by
+ * `workflowsession.Session`.
  */
-export interface SessionWorkflow extends Session {
+export interface WorkflowSession {
+	base: Session;
 	workflowInitialized: boolean;
 	workflowRevision: SessionRevision;
 	workflowUpdatedAt: string;

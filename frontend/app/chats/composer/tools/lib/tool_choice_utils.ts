@@ -1,9 +1,9 @@
-import type { ToolSelection, ToolStoreChoice, UIToolStoreChoice } from '@/spec/tool';
+import type { UISelectedToolStoreChoice, UIToolSelection, UIToolStoreChoice } from '@/spec/tool';
 
 import { toolIdentityKey } from '@/apis/tool_management';
 
 /** Editor selection to frontend choice. */
-export function uiToolChoiceToToolStoreChoice(att: UIToolStoreChoice): ToolStoreChoice {
+export function uiToolChoiceToToolStoreChoice(att: UISelectedToolStoreChoice): UIToolStoreChoice {
 	return {
 		choiceID: att.choiceID,
 		target: att.target,
@@ -22,7 +22,7 @@ export function uiToolChoiceToToolStoreChoice(att: UIToolStoreChoice): ToolStore
 	};
 }
 
-export function dedupeToolChoices<T extends ToolSelection>(choices: T[]): T[] {
+export function dedupeToolChoices<T extends UIToolSelection>(choices: T[]): T[] {
 	const output: T[] = [];
 	const seen = new Set<string>();
 

@@ -1,6 +1,6 @@
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
 import type { PluginListItem, PluginView } from '@/spec/plugin';
-import type { ResolvedToolView, ToolImplementationView, ToolStoreListItem, ToolView } from '@/spec/tool';
+import type { ResolvedToolView, ToolImplementationView, ToolListItem, ToolView } from '@/spec/tool';
 import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/spec/artifact';
 import { ToolImplType, ToolStoreChoiceType } from '@/spec/tool';
 
@@ -10,7 +10,7 @@ import {
 	capabilityTargetFromWails,
 	pluginListItemFromWails,
 	pluginViewFromWails,
-	toolStoreListItemFromWails,
+	toolListItemFromWails,
 } from '@/apis/wailsapi/list_item_projection';
 import {
 	enumFromWails,
@@ -97,8 +97,12 @@ function capabilityTargetToWails(target: CapabilityTarget): WailsCapabilityTarge
 		provenance,
 	};
 
+	if (target.form !== CapabilityTargetForm.Artifact) {
+		throw new Error('ResolveToolTarget supports only Artifact capability targets.');
+	}
+
 	if (!target.artifact) {
-		throw new Error('Artifact capability targets require an Artifact reference.');
+		throw new Error('Artifact capability target has no Artifact reference.');
 	}
 
 	return {
@@ -121,11 +125,11 @@ export class WailsToolStoreAPI implements IToolStoreAPI {
 		return pluginViewFromWails(await GetToolPlugin(plugin as Parameters<typeof GetToolPlugin>[0]), 'GetToolPlugin');
 	}
 
-	async listPluginTools(plugin: ArtifactRef): Promise<ToolStoreListItem[]> {
+	async listPluginTools(plugin: ArtifactRef): Promise<ToolListItem[]> {
 		return wailsObjectArrayOrEmpty(
 			await ListPluginTools(plugin as Parameters<typeof ListPluginTools>[0]),
 			'ListPluginTools'
-		).map((tool, index) => toolStoreListItemFromWails(tool, `ListPluginTools[${index}]`));
+		).map((tool, index) => toolListItemFromWails(tool, `ListPluginTools[${index}]`));
 	}
 
 	async getTool(tool: ArtifactRef): Promise<ToolView> {

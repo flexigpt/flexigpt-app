@@ -126,7 +126,6 @@ import type {
 	SessionDirectToolResponse,
 } from '@/spec/session_tool';
 import type {
-	SessionWorkflow,
 	SessionWorkflowCommandMeta,
 	SessionWorkflowCommandReceipt,
 	SessionWorkflowCreateCommand,
@@ -149,6 +148,7 @@ import type {
 	WorkflowResolveWaitCommand,
 	WorkflowResumeExecutionCommand,
 	WorkflowRetryWorkItemCommand,
+	WorkflowSession,
 	WorkflowSetTriggerRegistrationStateCommand,
 	WorkflowSignalExecutionCommand,
 } from '@/spec/session_workflow';
@@ -169,7 +169,7 @@ import type {
 	StoreSkillListItem,
 } from '@/spec/skill';
 import type { TextMaterialization } from '@/spec/text';
-import type { ResolvedToolView, ToolStoreListItem, ToolView } from '@/spec/tool';
+import type { ResolvedToolView, ToolListItem, ToolView } from '@/spec/tool';
 import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/spec/unified_diff';
 import type {
 	WorkflowEntryDescription,
@@ -311,7 +311,7 @@ export interface IWorkflowSessionTransportAPI {
 	getSessionSnapshot: (sessionID: SessionID) => Promise<SessionWorkflowSnapshot>;
 	getTurnSnapshot: (turnID: TurnID) => Promise<SessionWorkflowTurnSnapshot>;
 	readWorkflow: (sessionID: SessionID) => Promise<WorkflowProjection>;
-	readWorkflowSession: (sessionID: SessionID) => Promise<SessionWorkflow>;
+	readWorkflowSession: (sessionID: SessionID) => Promise<WorkflowSession>;
 	readWorkflowExecution: (sessionID: SessionID, executionID: WorkflowExecutionID) => Promise<WorkflowExecution>;
 	listWorkflowSessions(request: SessionStoreListSessionsRequest): Promise<SessionWorkflowPage>;
 	searchWorkflowSessions(request: SessionStoreSearchSessionsRequest): Promise<SessionWorkflowPage>;
@@ -389,7 +389,7 @@ export interface IToolStoreAPI {
 
 	getToolPlugin(plugin: ArtifactRef): Promise<PluginView>;
 
-	listPluginTools(plugin: ArtifactRef): Promise<ToolStoreListItem[]>;
+	listPluginTools(plugin: ArtifactRef): Promise<ToolListItem[]>;
 
 	getTool(tool: ArtifactRef): Promise<ToolView>;
 

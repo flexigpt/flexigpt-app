@@ -1,11 +1,11 @@
-import type { ToolStoreChoice, ToolView, UIToolUserArgsStatus } from '@/spec/tool';
+import type { ToolView, UIToolStoreChoice, UIToolUserArgsStatus } from '@/spec/tool';
 import { ToolStoreChoiceType } from '@/spec/tool';
 
 import { toolIdentityKey } from '@/apis/tool_management';
 
 export interface ConversationToolStateEntry {
 	key: string;
-	toolStoreChoice: ToolStoreChoice;
+	toolStoreChoice: UIToolStoreChoice;
 	enabled: boolean;
 	toolDefinition?: ToolView;
 	toolLoadError?: string;
@@ -16,7 +16,7 @@ export interface ConversationToolStateEntry {
  * Input is frontend-enriched choices. Stored ToolSelections must first be
  * hydrated through toolManagementAPI.
  */
-export function toolStoreChoicesToConversationTools(choices: ToolStoreChoice[]): ConversationToolStateEntry[] {
+export function toolStoreChoicesToConversationTools(choices: UIToolStoreChoice[]): ConversationToolStateEntry[] {
 	const output: ConversationToolStateEntry[] = [];
 	const seen = new Set<string>();
 
@@ -33,8 +33,8 @@ export function toolStoreChoicesToConversationTools(choices: ToolStoreChoice[]):
 	return output;
 }
 
-export function conversationToolsToChoices(entries: ConversationToolStateEntry[]): ToolStoreChoice[] {
-	const output: ToolStoreChoice[] = [];
+export function conversationToolsToChoices(entries: ConversationToolStateEntry[]): UIToolStoreChoice[] {
+	const output: UIToolStoreChoice[] = [];
 	const seen = new Set<string>();
 
 	for (const entry of entries ?? []) {
@@ -53,7 +53,7 @@ export function conversationToolsToChoices(entries: ConversationToolStateEntry[]
 
 export function mergeConversationToolsWithNewChoices(
 	previous: ConversationToolStateEntry[],
-	choices: ToolStoreChoice[]
+	choices: UIToolStoreChoice[]
 ): ConversationToolStateEntry[] {
 	if (!choices?.length) {
 		return previous;

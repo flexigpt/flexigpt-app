@@ -4,13 +4,13 @@ import type { PluginListItem, PluginView } from '@/spec/plugin';
 import type {
 	ResolvedToolView,
 	ToolListItem,
-	ToolSelection,
-	ToolStoreChoice,
-	ToolStoreListItem,
 	ToolView,
+	UIToolCatalogEntry,
+	UIToolSelection,
+	UIToolStoreChoice,
 } from '@/spec/tool';
-import { ArtifactState } from '@/spec/artifact';
-import { ToolImplType, ToolStoreChoiceType, toolStoreListItemFromView } from '@/spec/tool';
+import { ArtifactState, CapabilityTargetForm } from '@/spec/artifact';
+import { toolListItemFromView as rawToolListItemFromView, ToolImplType, ToolStoreChoiceType } from '@/spec/tool';
 
 import { mapWithConcurrency, throwIfAborted } from '@/lib/async_utils';
 import { getErrorMessage } from '@/lib/error_utils';
@@ -21,14 +21,28 @@ import type { IToolStoreAPI } from '@/apis/interface';
 
 export interface ToolPluginData {
 	plugin: PluginListItem;
-	tools: ToolStoreListItem[];
+	tools: ToolListItem[];
 	toolsLoaded: boolean;
 	isLoadingTools: boolean;
 	toolLoadError?: string;
 }
 
 export function toolIdentityKey(target: CapabilityTarget): string {
-	return JSON.stringify(['artifact', target.artifact.rootID, target.artifact.artifactID, target.type, target.name]);
+	if (target.form === CapabilityTargetForm.Artifact) {
+		if (!target.artifact) {
+			throw new Error(`Artifact target ${target.name} has no Artifact reference.`);
+		}
+
+		return JSON.stringify(['artifact', target.artifact.rootID, target.artifact.artifactID, target.type, target.name]);
+	}
+
+	return JSON.stringify([
+		'direct',
+		target.providerIdentity ?? '',
+		target.providerLocalID ?? '',
+		target.type,
+		target.name,
+	]);
 }
 
 /** Formats provider-facing tool names, not mapped target identifiers. */
@@ -46,7 +60,7 @@ export function getPrettyToolName(name: string): string {
 	return base.replaceAll(/[-_]/g, ' ');
 }
 
-export function toolArtifactRef(tool: ToolView | ToolStoreListItem): ArtifactRef {
+export function toolArtifactRef(tool: ToolView | ToolListItem): ArtifactRef {
 	if ('ref' in tool) {
 		return tool.ref;
 	}
@@ -72,7 +86,7 @@ export function toolArtifactKey(ref: ArtifactRef): string {
 	return JSON.stringify([ref.rootID, ref.artifactID]);
 }
 
-export function toolDisplayName(tool: Pick<ToolView | ToolStoreListItem, 'displayName' | 'name'>): string {
+export function toolDisplayName(tool: Pick<ToolView | ToolListItem, 'displayName' | 'name'>): string {
 	return tool.displayName || tool.name;
 }
 
@@ -86,7 +100,10 @@ function toolChoiceType(tool: ToolView): ToolStoreChoiceType {
 		: (tool.implementation.sdkToolType ?? ToolStoreChoiceType.Function);
 }
 
-export function toolStoreChoiceFromSelection(selection: ToolSelection, resolved: ResolvedToolView): ToolStoreChoice {
+export function uiToolStoreChoiceFromSelection(
+	selection: UIToolSelection,
+	resolved: ResolvedToolView
+): UIToolStoreChoice {
 	const tool = resolved.tool;
 
 	return {
@@ -107,10 +124,10 @@ export function toolStoreChoiceFromSelection(selection: ToolSelection, resolved:
 	};
 }
 
-export function toolChoiceFromListItem(
-	item: ToolListItem,
+export function uiToolChoiceFromCatalogEntry(
+	item: UIToolCatalogEntry,
 	autoExecute = item.toolDefinition.autoExecute
-): ToolStoreChoice {
+): UIToolStoreChoice {
 	const tool = item.toolDefinition;
 
 	return {
@@ -137,7 +154,7 @@ export function toolChoiceFromListItem(
 export class ToolManagementAPI {
 	constructor(private readonly store: IToolStoreAPI) {}
 
-	private readonly composerSelectableToolsCatalog = createSharedAsyncCatalog<ToolListItem[]>(() =>
+	private readonly composerSelectableToolsCatalog = createSharedAsyncCatalog<UIToolCatalogEntry[]>(() =>
 		this.listSelectableToolsUncached()
 	);
 
@@ -149,7 +166,7 @@ export class ToolManagementAPI {
 		return this.store.getToolPlugin(plugin);
 	}
 
-	listPluginTools(plugin: ArtifactRef): Promise<ToolStoreListItem[]> {
+	listPluginTools(plugin: ArtifactRef): Promise<ToolListItem[]> {
 		return this.store.listPluginTools(plugin);
 	}
 
@@ -210,7 +227,7 @@ export class ToolManagementAPI {
 		}
 	}
 
-	listComposerSelectableTools(force = false): Promise<ToolListItem[]> {
+	listComposerSelectableTools(force = false): Promise<UIToolCatalogEntry[]> {
 		return this.composerSelectableToolsCatalog.load(force);
 	}
 
@@ -218,7 +235,7 @@ export class ToolManagementAPI {
 		this.composerSelectableToolsCatalog.invalidate();
 	}
 
-	listSelectableTools(signal?: AbortSignal): Promise<ToolListItem[]> {
+	listSelectableTools(signal?: AbortSignal): Promise<UIToolCatalogEntry[]> {
 		return this.listSelectableToolsUncached(signal);
 	}
 
@@ -234,19 +251,19 @@ export class ToolManagementAPI {
 		return (await this.store.resolveToolTarget(target)).tool;
 	}
 
-	async hydrateToolSelection(selection: ToolSelection): Promise<ToolStoreChoice> {
-		return toolStoreChoiceFromSelection(selection, await this.store.resolveToolTarget(selection.target));
+	async hydrateToolSelection(selection: UIToolSelection): Promise<UIToolStoreChoice> {
+		return uiToolStoreChoiceFromSelection(selection, await this.store.resolveToolTarget(selection.target));
 	}
 
-	hydrateToolSelections(selections: ToolSelection[]): Promise<ToolStoreChoice[]> {
+	hydrateToolSelections(selections: UIToolSelection[]): Promise<UIToolStoreChoice[]> {
 		return mapWithConcurrency(selections, 4, selection => this.hydrateToolSelection(selection));
 	}
 
-	toolListItemFromView(tool: ToolView): ToolStoreListItem {
-		return toolStoreListItemFromView(tool);
+	toolListItemFromView(tool: ToolView): ToolListItem {
+		return rawToolListItemFromView(tool);
 	}
 
-	private async listSelectableToolsUncached(signal?: AbortSignal): Promise<ToolListItem[]> {
+	private async listSelectableToolsUncached(signal?: AbortSignal): Promise<UIToolCatalogEntry[]> {
 		const plugins = await this.store.listToolPlugins();
 		if (signal) {
 			throwIfAborted(signal);

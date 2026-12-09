@@ -7,7 +7,7 @@ import type { RestorableConversationContext, SessionConfiguration } from '@/spec
 import type { MCPAppModelContextUpdate } from '@/spec/session_mcp';
 import type { SessionWorkflowSelection } from '@/spec/session_workflow';
 import type { SkillRef } from '@/spec/skill';
-import type { ToolStoreChoice } from '@/spec/tool';
+import type { UIToolStoreChoice } from '@/spec/tool';
 import { SkillSessionSyncMode } from '@/spec/skill';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
@@ -42,8 +42,8 @@ export interface ComposerBoxHandle {
 	openWorkspaceMenu(): void;
 	loadWorkflowStarter(starter: ChatWorkflowStarter): Promise<boolean>;
 	loadExternalMessage(message: EditorExternalMessage): void;
-	setConversationToolsFromChoices(tools: ToolStoreChoice[]): void;
-	setWebSearchFromChoices(tools: ToolStoreChoice[]): void;
+	setConversationToolsFromChoices(tools: UIToolStoreChoice[]): void;
+	setWebSearchFromChoices(tools: UIToolStoreChoice[]): void;
 	appendMCPAppContextUpdate(update: MCPAppModelContextUpdate): void;
 	applyAttachmentsDrop(payload: AttachmentsDroppedPayload): void;
 	setSkillStateFromMessage(

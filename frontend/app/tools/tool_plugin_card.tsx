@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { FiChevronDown, FiChevronUp, FiEye, FiRefreshCw } from 'react-icons/fi';
 
 import type { PluginListItem } from '@/spec/plugin';
-import type { ToolStoreListItem } from '@/spec/tool';
+import type { ToolListItem } from '@/spec/tool';
 
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
@@ -22,14 +22,14 @@ import { ToolPluginDetailsModal } from '@/tools/tool_plugin_details_modal';
 
 interface ToolPluginCardProps {
 	plugin: PluginListItem;
-	tools: ToolStoreListItem[];
+	tools: ToolListItem[];
 	toolsLoaded: boolean;
 	isLoadingTools: boolean;
 	toolLoadError?: string;
 	onLoadTools: () => Promise<void>;
 	onRefreshTools: () => Promise<void>;
 	onTogglePluginEnable: (plugin: PluginListItem, enabled: boolean) => Promise<void>;
-	onToggleToolEnable: (plugin: PluginListItem, tool: ToolStoreListItem, enabled: boolean) => Promise<void>;
+	onToggleToolEnable: (plugin: PluginListItem, tool: ToolListItem, enabled: boolean) => Promise<void>;
 }
 
 export function ToolPluginCard({
@@ -46,7 +46,7 @@ export function ToolPluginCard({
 	const [expanded, setExpanded] = useState(false);
 	const [alertMessage, setAlertMessage] = useState('');
 	const [isPluginDetailsOpen, setIsPluginDetailsOpen] = useState(false);
-	const [toolToView, setToolToView] = useState<ToolStoreListItem | null>(null);
+	const [toolToView, setToolToView] = useState<ToolListItem | null>(null);
 	const { isPending, runAction } = usePendingActions();
 
 	const run = async (key: string, action: () => Promise<void>) => {

@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { FiRefreshCw } from 'react-icons/fi';
 
 import type { PluginListItem } from '@/spec/plugin';
-import type { ToolStoreListItem } from '@/spec/tool';
+import type { ToolListItem } from '@/spec/tool';
 import { pluginListItemFromPluginView } from '@/spec/plugin';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
@@ -108,7 +108,7 @@ export default function ToolsPage() {
 	);
 
 	const toggleTool = useCallback(
-		async (plugin: PluginListItem, tool: ToolStoreListItem, enabled: boolean) => {
+		async (plugin: PluginListItem, tool: ToolListItem, enabled: boolean) => {
 			const updated = await toolManagementAPI.setToolEnabled(toolArtifactRef(tool), tool.revision, enabled);
 			const pluginKey = toolArtifactKey(toolPluginRef(plugin));
 			const toolKey = toolArtifactKey(toolArtifactRef(tool));

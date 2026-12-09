@@ -134,6 +134,71 @@ export interface Attachment {
 	contentBlock?: ContentBlock;
 }
 
+/**
+ * Durable attachment reference identity captured during Session admission.
+ */
+export enum AttachmentReferenceKind {
+	File = 'file',
+	Image = 'image',
+	URL = 'url',
+	Generic = 'generic',
+}
+
+/**
+ * AttachmentHandle is the durable attachment value retained by Session
+ * messages and continuations.
+ */
+export interface AttachmentHandle {
+	attachmentID: string;
+	snapshotID: string;
+	label?: string;
+	mode: AttachmentContentBlockMode;
+	kind?: AttachmentKind;
+	digest?: string;
+}
+
+interface LocalAttachmentReference {
+	path?: string;
+	originalPath?: string;
+	name?: string;
+	exists: boolean;
+	isDirectory?: boolean;
+	size?: number;
+	originalSize?: number;
+	modifiedAt?: string;
+	originalModifiedAt?: string;
+	mimeType?: string;
+	width?: number;
+	height?: number;
+	format?: string;
+}
+
+interface URLAttachmentReference {
+	url: string;
+	normalized?: string;
+	original?: string;
+}
+
+interface GenericAttachmentReference {
+	handle: string;
+	originalHandle?: string;
+}
+
+/**
+ * Durable Attachment-domain reference accepted by Session command admission.
+ */
+export interface AttachmentReference {
+	handle?: AttachmentHandle;
+	kind: AttachmentReferenceKind;
+	label?: string;
+	mode?: AttachmentContentBlockMode;
+	availableModes?: AttachmentContentBlockMode[];
+	file?: LocalAttachmentReference;
+	image?: LocalAttachmentReference;
+	url?: URLAttachmentReference;
+	generic?: GenericAttachmentReference;
+}
+
 export interface FileFilter {
 	DisplayName: string;
 	Extensions: string[];

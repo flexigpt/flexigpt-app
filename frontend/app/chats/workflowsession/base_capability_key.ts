@@ -8,5 +8,8 @@ export function sessionArtifactKey(ref: Pick<ArtifactRef, 'rootID' | 'artifactID
  * Session collection override keys use the durable Artifact identity.
  */
 export function sessionCapabilityKey(target: CapabilityTarget): string {
-	return sessionArtifactKey(target.artifact);
+	if (target.artifact) {
+		return sessionArtifactKey(target.artifact);
+	}
+	return '';
 }

@@ -1,4 +1,11 @@
-import type { InputUnion, OutputUnion, ReasoningContent, UIToolCall, UIToolOutput } from '@/spec/inference';
+import type {
+	InputUnion,
+	OutputUnion,
+	ReasoningContent,
+	ToolOutputItemUnion,
+	UIToolCall,
+	UIToolOutput,
+} from '@/spec/inference';
 import type {
 	Conversation,
 	ConversationMessage,
@@ -10,10 +17,10 @@ import type {
 } from '@/spec/session_base';
 import type { MCPAppInstance, MCPAppRenderTarget, MCPContent } from '@/spec/session_mcp';
 import type { SessionToolCall, SessionToolResult } from '@/spec/session_tool';
-import { RoleEnum, Status, UIToolCallStatus } from '@/spec/inference';
+import { ContentItemKind, RoleEnum, Status, UIToolCallStatus } from '@/spec/inference';
 import { SessionMessageRole, SessionOperationState, SessionTurnState } from '@/spec/session_base';
 import { SessionToolCallState, SessionToolResultKind } from '@/spec/session_tool';
-import { ToolOutputKind, ToolStoreChoiceType } from '@/spec/tool';
+import { ToolStoreChoiceType, UIToolOutputKind } from '@/spec/tool';
 
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
@@ -233,6 +240,71 @@ function toolChoiceType(value: string | undefined): ToolStoreChoiceType {
 	}
 }
 
+function uiToolOutputsFromSessionResult(
+	contents: ToolOutputItemUnion[] | undefined
+): NonNullable<UIToolOutput['toolOutputs']> {
+	const outputs: NonNullable<UIToolOutput['toolOutputs']> = [];
+
+	const appendText = (text: string) => {
+		outputs.push({
+			kind: UIToolOutputKind.Text,
+			textItem: { text },
+		});
+	};
+
+	for (const content of contents ?? []) {
+		switch (content.kind) {
+			case ContentItemKind.Text:
+				if (content.textItem?.text !== undefined) {
+					appendText(content.textItem.text);
+				}
+				break;
+
+			case ContentItemKind.Image: {
+				const image = content.imageItem;
+
+				if (image?.imageData !== undefined) {
+					outputs.push({
+						kind: UIToolOutputKind.Image,
+						imageItem: {
+							detail: image.detail ?? 'auto',
+							imageName: image.imageName ?? 'image',
+							imageMIME: image.imageMIME ?? 'application/octet-stream',
+							imageData: image.imageData,
+						},
+					});
+				} else if (image?.imageURL) {
+					appendText(`Image URL: ${image.imageURL}`);
+				}
+				break;
+			}
+
+			case ContentItemKind.File: {
+				const file = content.fileItem;
+
+				if (file?.fileData !== undefined) {
+					outputs.push({
+						kind: UIToolOutputKind.File,
+						fileItem: {
+							fileName: file.fileName ?? 'file',
+							fileMIME: file.fileMIME ?? 'application/octet-stream',
+							fileData: file.fileData,
+						},
+					});
+				} else if (file?.fileURL) {
+					appendText(`File URL: ${file.fileURL}`);
+				}
+				break;
+			}
+
+			default:
+				break;
+		}
+	}
+
+	return outputs;
+}
+
 function appRenderTarget(
 	app: MCPAppInstance | undefined,
 	sessionSnapshot: SessionSnapshot,
@@ -275,6 +347,7 @@ function toolOutputFromResult(
 	}>(result.app);
 
 	const text = result.text || result.error || 'Tool completed without textual output.';
+	const toolOutputs = uiToolOutputsFromSessionResult(result.contents);
 
 	return {
 		id: result.id,
@@ -286,7 +359,7 @@ function toolOutputFromResult(
 		choiceID: result.choiceID ?? call?.choiceID ?? '',
 		type: toolChoiceType(result.type || call?.type),
 		summary: result.kind === SessionToolResultKind.Success ? `Result: ${displayName}` : `Tool error: ${displayName}`,
-		toolOutputs: result.contents?.length ? result.contents : [{ kind: ToolOutputKind.Text, textItem: { text } }],
+		toolOutputs: toolOutputs.length > 0 ? toolOutputs : [{ kind: UIToolOutputKind.Text, textItem: { text } }],
 		isError: result.kind !== SessionToolResultKind.Success,
 		isSkipped: result.kind === SessionToolResultKind.Skipped,
 		errorMessage: result.error,

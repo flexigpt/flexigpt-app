@@ -3,7 +3,6 @@ import type { SessionArtifactSelection } from '@/spec/session_core';
 import type { SessionStoreConversationProjection } from '@/spec/session_store';
 import type { SessionDirectToolResponse } from '@/spec/session_tool';
 import type {
-	SessionWorkflow,
 	SessionWorkflowCommandReceipt,
 	SessionWorkflowEvent,
 	SessionWorkflowListItem,
@@ -23,6 +22,7 @@ import type {
 	WorkflowProjection,
 	WorkflowRuntimeEvent,
 	WorkflowSanitizedError,
+	WorkflowSession,
 	WorkflowStepOutcomeProjection,
 	WorkflowTriggerOccurrence,
 	WorkflowTriggerRegistration,
@@ -540,12 +540,13 @@ export function workflowSessionWorkflowProjectionFromWails(value: unknown, opera
 	};
 }
 
-export function workflowSessionWorkflowSessionFromWails(value: unknown, operation: string): SessionWorkflow {
+export function workflowSessionFromWails(value: unknown, operation: string): WorkflowSession {
 	const session = requiredObject<Record<string, unknown>>(value, operation);
-	const base = sessionFromWails(session, operation);
+	const base = sessionFromWails(session.base, `${operation}.base`);
 
 	return {
-		...base,
+		...session,
+		base,
 		workflowInitialized: requireWailsBoolean(session.workflowInitialized, `${operation}.workflowInitialized`),
 		workflowRevision: requireWailsFiniteNumber(session.workflowRevision, `${operation}.workflowRevision`),
 		workflowUpdatedAt: requireWailsString(session.workflowUpdatedAt, `${operation}.workflowUpdatedAt`),
@@ -566,7 +567,7 @@ export function workflowSessionWorkflowSessionFromWails(value: unknown, operatio
 				: wailsObjectArrayOrEmpty(session.workflowCommands, `${operation}.workflowCommands`).map((command, index) =>
 						workflowSessionWorkflowCommandRecordFromWails(command, `${operation}.workflowCommands[${index}]`)
 					),
-	} as SessionWorkflow;
+	} as WorkflowSession;
 }
 
 function workflowSessionWorkflowStateFromWails(value: unknown, operation: string): SessionWorkflowState {

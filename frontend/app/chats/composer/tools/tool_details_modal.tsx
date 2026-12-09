@@ -1,8 +1,8 @@
 import { FiTool } from 'react-icons/fi';
 
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
-import type { ToolOutputUnion, ToolSelection, ToolStoreChoice } from '@/spec/tool';
-import { ToolOutputKind } from '@/spec/tool';
+import type { UIToolOutputUnion, UIToolSelection, UIToolStoreChoice } from '@/spec/tool';
+import { UIToolOutputKind } from '@/spec/tool';
 
 import {
 	buildJSONCodeBlock,
@@ -25,13 +25,13 @@ import { ModalHeader } from '@/components/modal/modal_header';
 import { MessageContentCard } from '@/chats/messages/message_content_card';
 import { mediaItemsFromToolOutputItems, MessageMediaContent } from '@/chats/messages/message_media_content';
 
-function buildToolOutputItemLabel(item: ToolOutputUnion, index: number): string {
+function buildToolOutputItemLabel(item: UIToolOutputUnion, index: number): string {
 	switch (item.kind) {
-		case ToolOutputKind.Text:
+		case UIToolOutputKind.Text:
 			return `Text item ${index + 1}`;
-		case ToolOutputKind.Image:
+		case UIToolOutputKind.Image:
 			return `Image item ${index + 1}`;
-		case ToolOutputKind.File:
+		case UIToolOutputKind.File:
 			return `File item ${index + 1}`;
 
 		default:
@@ -39,13 +39,13 @@ function buildToolOutputItemLabel(item: ToolOutputUnion, index: number): string 
 	}
 }
 
-function buildToolOutputItemsMarkdown(items?: ToolOutputUnion[]): string | null {
+function buildToolOutputItemsMarkdown(items?: UIToolOutputUnion[]): string | null {
 	if (!items || items.length === 0) {
 		return null;
 	}
 
 	const nonEmptyItems = items.filter(item => {
-		if (item.kind === ToolOutputKind.Text) {
+		if (item.kind === UIToolOutputKind.Text) {
 			return (item.textItem?.text?.trim().length ?? 0) > 0;
 		}
 		return true;
@@ -55,7 +55,7 @@ function buildToolOutputItemsMarkdown(items?: ToolOutputUnion[]): string | null 
 		return null;
 	}
 
-	if (nonEmptyItems.length === 1 && nonEmptyItems[0].kind === ToolOutputKind.Text) {
+	if (nonEmptyItems.length === 1 && nonEmptyItems[0].kind === UIToolOutputKind.Text) {
 		return buildJSONOrTextCodeBlock(nonEmptyItems[0].textItem?.text) ?? null;
 	}
 	const parts: string[] = [];
@@ -63,7 +63,7 @@ function buildToolOutputItemsMarkdown(items?: ToolOutputUnion[]): string | null 
 	for (const [index, item] of nonEmptyItems.entries()) {
 		parts.push(`#### ${buildToolOutputItemLabel(item, index)}`, '');
 
-		if (item.kind === ToolOutputKind.Text) {
+		if (item.kind === UIToolOutputKind.Text) {
 			parts.push(buildJSONOrTextCodeBlock(item.textItem?.text) ?? '_Empty text item._');
 		} else {
 			parts.push(buildJSONCodeBlock(normalizeStructuredJSONStringDeep(item)));
@@ -77,8 +77,8 @@ function buildToolOutputItemsMarkdown(items?: ToolOutputUnion[]): string | null 
 }
 
 export type ToolDetailsState =
-	| { kind: 'choice'; choice: ToolStoreChoice }
-	| { kind: 'selection'; selection: ToolSelection; message?: string }
+	| { kind: 'choice'; choice: UIToolStoreChoice }
+	| { kind: 'selection'; selection: UIToolSelection; message?: string }
 	| { kind: 'call'; call: UIToolCall }
 	| { kind: 'output'; output: UIToolOutput }
 	| null;
@@ -88,7 +88,7 @@ interface ToolDetailsModalProps {
 	onClose: () => void;
 }
 
-function getChoiceDisplayInfo(c: ToolStoreChoice) {
+function getChoiceDisplayInfo(c: UIToolStoreChoice) {
 	const display = c.displayName || c.target.name || 'Tool';
 	return { display };
 }
@@ -138,7 +138,7 @@ function buildPayload(state: Exclude<ToolDetailsState, null>): { title: string; 
 }
 
 // Human-oriented "primary" view for a tool choice.
-function buildChoicePrimaryContent(choice: ToolStoreChoice): string {
+function buildChoicePrimaryContent(choice: UIToolStoreChoice): string {
 	const { display } = getChoiceDisplayInfo(choice);
 	const lines: string[] = [`### Tool: ${display}`];
 

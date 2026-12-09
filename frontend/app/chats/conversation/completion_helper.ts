@@ -10,9 +10,9 @@ import type {
 	WebSearchToolOutputItemUnion,
 } from '@/spec/inference';
 import type { MCPToolSelection } from '@/spec/session_mcp';
-import type { ToolOutputUnion, ToolSelection, ToolSelectionIssue, ToolStoreChoice } from '@/spec/tool';
+import type { UIToolOutputUnion, UIToolSelection, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import { CitationKind, ContentItemKind, ImageDetail, OutputKind, UIToolCallStatus } from '@/spec/inference';
-import { ToolImplType, ToolOutputKind, ToolStoreChoiceType } from '@/spec/tool';
+import { ToolImplType, ToolStoreChoiceType, UIToolOutputKind } from '@/spec/tool';
 
 import { buildJSONOrTextCodeBlock } from '@/lib/jsonschema_utils';
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
@@ -175,9 +175,9 @@ function collectToolCallsFromOutputs(
 
 export function deriveUIFieldsFromOutputUnion(
 	outputs: OutputUnion[] | undefined,
-	choiceMap: Map<string, ToolStoreChoice>,
+	choiceMap: Map<string, UIToolStoreChoice>,
 	mcpToolSelectionMap?: Map<string, MCPToolSelection>,
-	selectionIssues?: Map<string, ToolSelectionIssue>
+	selectionIssues?: Map<string, UIToolSelectionIssue>
 ): {
 	uiContent: string;
 	uiReasoningContents?: ReasoningContent[];
@@ -306,7 +306,7 @@ export function deriveUIFieldsFromOutputUnion(
 	};
 }
 
-function toolSelectionFromChoice(choice: ToolSelection): ToolSelection {
+function toolSelectionFromChoice(choice: UIToolSelection): UIToolSelection {
 	return {
 		choiceID: choice.choiceID,
 		target: choice.target,
@@ -317,9 +317,9 @@ function toolSelectionFromChoice(choice: ToolSelection): ToolSelection {
 
 function deriveUIToolCallFromToolCall(
 	toolCall: ToolCall | undefined,
-	choiceMap: Map<string, ToolStoreChoice>,
+	choiceMap: Map<string, UIToolStoreChoice>,
 	mcpToolSelectionMap?: Map<string, MCPToolSelection>,
-	selectionIssues?: Map<string, ToolSelectionIssue>
+	selectionIssues?: Map<string, UIToolSelectionIssue>
 ): UIToolCall | undefined {
 	if (!toolCall) {
 		return undefined;
@@ -363,12 +363,12 @@ function deriveUIToolCallFromToolCall(
 	};
 }
 
-function mapToolOutputItemsToToolOutputs(contents?: ToolOutputItemUnion[]): ToolOutputUnion[] | undefined {
+function mapToolOutputItemsToToolOutputs(contents?: ToolOutputItemUnion[]): UIToolOutputUnion[] | undefined {
 	if (!contents?.length) {
 		return undefined;
 	}
 
-	const outputs: ToolOutputUnion[] = [];
+	const outputs: UIToolOutputUnion[] = [];
 
 	for (const item of contents) {
 		switch (item.kind) {
@@ -377,7 +377,7 @@ function mapToolOutputItemsToToolOutputs(contents?: ToolOutputItemUnion[]): Tool
 
 				if (text !== null) {
 					outputs.push({
-						kind: ToolOutputKind.Text,
+						kind: UIToolOutputKind.Text,
 						textItem: { text: text ?? '' },
 					});
 				}
@@ -388,7 +388,7 @@ function mapToolOutputItemsToToolOutputs(contents?: ToolOutputItemUnion[]): Tool
 				const img = item.imageItem;
 				if (img) {
 					outputs.push({
-						kind: ToolOutputKind.Image,
+						kind: UIToolOutputKind.Image,
 						imageItem: {
 							detail: (img.detail ?? ImageDetail.Auto) as string,
 							imageName: img.imageName ?? '',
@@ -404,7 +404,7 @@ function mapToolOutputItemsToToolOutputs(contents?: ToolOutputItemUnion[]): Tool
 				const file = item.fileItem;
 				if (file) {
 					outputs.push({
-						kind: ToolOutputKind.File,
+						kind: UIToolOutputKind.File,
 						fileItem: {
 							fileName: file.fileName ?? '',
 							fileMIME: file.fileMIME ?? '',
@@ -424,13 +424,13 @@ function mapToolOutputItemsToToolOutputs(contents?: ToolOutputItemUnion[]): Tool
 	return outputs.length > 0 ? outputs : undefined;
 }
 
-function extractPrimaryTextFromToolOutputs(outputs?: ToolOutputUnion[]): string | undefined {
+function extractPrimaryTextFromToolOutputs(outputs?: UIToolOutputUnion[]): string | undefined {
 	if (!outputs?.length) {
 		return undefined;
 	}
 
 	const texts = outputs
-		.filter(o => o.kind === ToolOutputKind.Text && o.textItem?.text)
+		.filter(o => o.kind === UIToolOutputKind.Text && o.textItem?.text)
 		.map(o => o.textItem?.text.trim())
 		.filter(Boolean);
 
@@ -443,10 +443,10 @@ function extractPrimaryTextFromToolOutputs(outputs?: ToolOutputUnion[]): string 
 
 function buildUIToolOutputFromToolOutput(
 	out: ToolOutput,
-	choiceMap: Map<string, ToolStoreChoice>,
+	choiceMap: Map<string, UIToolStoreChoice>,
 	toolCallMap?: Map<string, ToolCall>,
 	mcpToolSelectionMap?: Map<string, MCPToolSelection>,
-	selectionIssues?: Map<string, ToolSelectionIssue>
+	selectionIssues?: Map<string, UIToolSelectionIssue>
 ): UIToolOutput {
 	const isError = out.isError;
 	const toolStoreChoice = choiceMap.get(out.choiceID);

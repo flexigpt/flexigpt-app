@@ -244,6 +244,7 @@ export interface MCPPolicy {
 
 interface MCPInputBinding {
 	value?: string;
+	secretRef?: string;
 }
 
 export interface MCPServerData {

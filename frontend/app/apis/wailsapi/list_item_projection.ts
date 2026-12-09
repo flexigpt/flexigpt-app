@@ -21,7 +21,7 @@ import type {
 	PluginView,
 } from '@/spec/plugin';
 import type { StoreSkillListItem } from '@/spec/skill';
-import type { ToolStoreListItem } from '@/spec/tool';
+import type { ToolListItem } from '@/spec/tool';
 import type { WorkspaceDirectoryListItem } from '@/spec/workspace';
 import {
 	ArtifactState,
@@ -78,9 +78,23 @@ export function capabilityTargetFromWails(value: unknown, field: string): Capabi
 		form,
 		type: requireWailsString(target.type, `${field}.type`) as ArtifactKind,
 		name: requireWailsString(target.name, `${field}.name`),
-		artifact: artifactRefFromWails(target.artifact, `${field}.artifact`),
 		provenance,
+		evidence: optionalWailsString(target.evidence, `${field}.evidence`),
 	};
+
+	if (target.artifact !== null && target.artifact !== undefined) {
+		output.artifact = artifactRefFromWails(target.artifact, `${field}.artifact`);
+	}
+
+	const providerIdentity = optionalWailsString(target.providerIdentity, `${field}.providerIdentity`);
+	if (providerIdentity !== undefined) {
+		output.providerIdentity = providerIdentity;
+	}
+
+	const providerLocalID = optionalWailsString(target.providerLocalID, `${field}.providerLocalID`);
+	if (providerLocalID !== undefined) {
+		output.providerLocalID = providerLocalID;
+	}
 
 	return output;
 }
@@ -291,8 +305,9 @@ export function agentViewFromWails(value: unknown, field: string): AgentView {
 	};
 }
 
-export function toolStoreListItemFromWails(value: unknown, field: string): ToolStoreListItem {
+export function toolListItemFromWails(value: unknown, field: string): ToolListItem {
 	const item = requiredObject<Record<string, unknown>>(value, field);
+
 	return artifactListFields(item, field);
 }
 

@@ -6,7 +6,7 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
 import type { ProviderSDKType } from '@/spec/provider_sdk';
-import type { ToolListItem, ToolStoreChoice } from '@/spec/tool';
+import type { UIToolCatalogEntry, UIToolStoreChoice } from '@/spec/tool';
 import { ToolImplType, ToolStoreChoiceType } from '@/spec/tool';
 
 import { getUUIDv7 } from '@/lib/uuid_utils';
@@ -18,7 +18,7 @@ import {
 	toolArtifactKey,
 	toolDisplayName,
 	toolIdentityKey,
-	toolStoreChoiceFromSelection,
+	uiToolStoreChoiceFromSelection,
 } from '@/apis/tool_management';
 
 import {
@@ -65,7 +65,7 @@ interface ToolsBottomBarChipProps {
 	attachedToolEntries: AttachedToolEntry[];
 	conversationToolsState: ConversationToolStateEntry[];
 	setConversationToolsState: Dispatch<SetStateAction<ConversationToolStateEntry[]>>;
-	onAttachTool: (item: ToolListItem, autoExecute: boolean) => void;
+	onAttachTool: (item: UIToolCatalogEntry, autoExecute: boolean) => void;
 	onDetachToolByKey: (key: string) => void;
 	onSetAttachedToolAutoExecute: (key: string, autoExecute: boolean) => void;
 	onRemoveAttachedTool: (entry: AttachedToolEntry) => void;
@@ -83,7 +83,7 @@ interface ToolsBottomBarChipProps {
 interface ToolPluginGroup {
 	key: string;
 	name: string;
-	available: ToolListItem[];
+	available: UIToolCatalogEntry[];
 }
 
 const EMPTY_AGENT_TOOL_PROJECTIONS: readonly AgentToolProjection[] = [];
@@ -95,19 +95,19 @@ function stop(event: SyntheticEvent | MouseEvent) {
 	event.stopPropagation();
 }
 
-function itemKey(item: ToolListItem): string {
+function itemKey(item: UIToolCatalogEntry): string {
 	return toolIdentityKey(item.target);
 }
 
-function itemLabel(item: ToolListItem): string {
+function itemLabel(item: UIToolCatalogEntry): string {
 	return `${item.pluginName}/${item.toolDefinition.name}@${item.toolDefinition.version}`;
 }
 
-function compareItems(left: ToolListItem, right: ToolListItem): number {
+function compareItems(left: UIToolCatalogEntry, right: UIToolCatalogEntry): number {
 	return collator.compare(itemLabel(left), itemLabel(right)) || collator.compare(itemKey(left), itemKey(right));
 }
 
-function itemSearchFields(item: ToolListItem) {
+function itemSearchFields(item: UIToolCatalogEntry) {
 	return [
 		{ value: item.toolDefinition.displayName, weight: 7 },
 		{ value: item.toolDefinition.name, weight: 6 },
@@ -203,7 +203,7 @@ export function ToolsBottomBarChip({
 		[attached]
 	);
 	const agentToolProjections = agentManager?.agentToolProjections ?? EMPTY_AGENT_TOOL_PROJECTIONS;
-	const [agentToolChoices, setAgentToolChoices] = useState<Map<string, ToolStoreChoice>>(() => new Map());
+	const [agentToolChoices, setAgentToolChoices] = useState<Map<string, UIToolStoreChoice>>(() => new Map());
 	const agentToolProjectionSignature = agentToolProjections
 		.map(projection => `${agentToolProjectionKey(projection)}:${projection.autoExecute ? '1' : '0'}`)
 		.join('|');
@@ -222,7 +222,7 @@ export function ToolsBottomBarChip({
 		void Promise.all(
 			missing.map(async projection => {
 				const resolved = await toolManagementAPI.resolveToolTarget(projection.target);
-				const choice = toolStoreChoiceFromSelection(
+				const choice = uiToolStoreChoiceFromSelection(
 					{
 						choiceID: getUUIDv7(),
 						target: projection.target,
@@ -401,7 +401,7 @@ export function ToolsBottomBarChip({
 		? `${resultCount} match${resultCount === 1 ? '' : 'es'}`
 		: `${resultCount} available · ${configuredCount} added`;
 
-	const autoExecuteFor = (item: ToolListItem) => {
+	const autoExecuteFor = (item: UIToolCatalogEntry) => {
 		if (item.toolDefinition.implementation.kind !== ToolImplType.Go) {
 			return false;
 		}
@@ -409,7 +409,7 @@ export function ToolsBottomBarChip({
 		return attachedByKey.get(key)?.autoExecute ?? autoOverrides[key] ?? item.toolDefinition.autoExecute;
 	};
 
-	const selectWebSearch = (item: ToolListItem) => {
+	const selectWebSearch = (item: UIToolCatalogEntry) => {
 		setWebSearchTemplates(previous => {
 			const template = webSearchTemplateFromToolListItem(item);
 			const existing = previous.find(value => webSearchIdentityKey(value) === webSearchIdentityKey(template));
@@ -426,13 +426,13 @@ export function ToolsBottomBarChip({
 
 	const promoteAgentTool = async (
 		projection: AgentToolProjection,
-		patch: Partial<Pick<ToolStoreChoice, 'autoExecute' | 'userArgSchemaInstance'>>
-	): Promise<ToolStoreChoice> => {
+		patch: Partial<Pick<UIToolStoreChoice, 'autoExecute' | 'userArgSchemaInstance'>>
+	): Promise<UIToolStoreChoice> => {
 		const key = agentToolProjectionKey(projection);
 		const existingChoice = agentToolChoices.get(key);
 		const choice =
 			existingChoice ??
-			toolStoreChoiceFromSelection(
+			uiToolStoreChoiceFromSelection(
 				{
 					choiceID: getUUIDv7(),
 					target: projection.target,
@@ -463,7 +463,7 @@ export function ToolsBottomBarChip({
 		});
 	};
 
-	const renderAvailable = (item: ToolListItem) => {
+	const renderAvailable = (item: UIToolCatalogEntry) => {
 		const key = itemKey(item);
 		const toggle = () => {
 			onAttachTool(item, autoExecuteFor(item));
@@ -645,7 +645,7 @@ export function ToolsBottomBarChip({
 		);
 	};
 
-	const renderWebSearch = (item: ToolListItem) => {
+	const renderWebSearch = (item: UIToolCatalogEntry) => {
 		const selected = activeWebSearch && itemKey(item) === webSearchIdentityKey(activeWebSearch);
 		const hasSchema = item.toolDefinition.userArgSchema !== undefined;
 

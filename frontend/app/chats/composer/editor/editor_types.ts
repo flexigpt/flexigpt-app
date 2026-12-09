@@ -1,17 +1,12 @@
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
-import type { Attachment, UIAttachment } from '@/spec/attachment';
+import type { Attachment, AttachmentHandle, UIAttachment } from '@/spec/attachment';
 import type { UIToolOutput } from '@/spec/inference';
-import type {
-	SessionActiveSkillOverride,
-	SessionAttachmentHandle,
-	SessionConfiguration,
-	SessionInstructionOverride,
-} from '@/spec/session_base';
+import type { SessionActiveSkillOverride, SessionConfiguration, SessionInstructionOverride } from '@/spec/session_base';
 import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/spec/session_core';
 import type { MCPAppModelContextUpdate, MCPConversationContext } from '@/spec/session_mcp';
 import type { SessionWorkflowSubmitLimits } from '@/spec/session_workflow';
 import type { SkillRef } from '@/spec/skill';
-import type { ToolSelectionIssue, ToolStoreChoice, UIToolStoreChoice } from '@/spec/tool';
+import type { UISelectedToolStoreChoice, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import type { WorkflowSelection } from '@/spec/workflow';
 import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/spec/workspace';
 
@@ -43,9 +38,9 @@ export interface EditorExternalMessage {
 	 * They are preserved by edit-and-resend command construction, not loaded
 	 * into Composer picker attachment state.
 	 */
-	attachmentHandles?: SessionAttachmentHandle[];
-	toolChoices?: ToolStoreChoice[];
-	toolSelectionIssues?: ToolSelectionIssue[];
+	attachmentHandles?: AttachmentHandle[];
+	toolChoices?: UIToolStoreChoice[];
+	toolSelectionIssues?: UIToolSelectionIssue[];
 	mcpContext?: MCPConversationContext;
 	mcpAppContextUpdates?: MCPAppModelContextUpdate[];
 	toolOutputs?: UIToolOutput[];
@@ -73,22 +68,22 @@ export interface EditorSubmitPayload {
 	agentSkillActivityOverrides?: SessionActiveSkillOverride[];
 	agentSkillActivityInclusionKeys?: string[];
 	sessionConfigurationBaseline?: SessionConfiguration;
-	attachedTools: UIToolStoreChoice[];
+	attachedTools: UISelectedToolStoreChoice[];
 	attachments: UIAttachment[];
 	/**
 	 * Existing immutable handles to preserve during edit-and-resend.
 	 * New picker attachments remain in `attachments`.
 	 */
-	existingAttachmentHandles?: SessionAttachmentHandle[];
+	existingAttachmentHandles?: AttachmentHandle[];
 	toolOutputs: UIToolOutput[];
-	finalToolChoices: ToolStoreChoice[];
+	finalToolChoices: UIToolStoreChoice[];
 	mcpContext?: MCPConversationContext;
 	mcpAppContextUpdates?: MCPAppModelContextUpdate[];
 	enabledSkillRefs?: SkillRef[];
 	enabledSkillSelections?: SessionArtifactSelection[];
 	activeSkillRefs?: SkillRef[];
 	activeSkillSelections?: SessionArtifactSelection[];
-	unresolvedToolSelections?: ToolSelectionIssue[];
+	unresolvedToolSelections?: UIToolSelectionIssue[];
 	/**
 	 * Skills whose content was rendered into draft text or inline system
 	 * instructions for this turn. These are intentionally not Skill-session

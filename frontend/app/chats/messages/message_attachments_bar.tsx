@@ -15,10 +15,11 @@ import {
 
 import { Menu, MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
+import type { AttachmentHandle } from '@/spec/attachment';
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
-import type { SessionAttachmentHandle, SessionOperationResolutionSummary } from '@/spec/session_base';
+import type { SessionOperationResolutionSummary } from '@/spec/session_base';
 import type { MCPAppContextUpdate } from '@/spec/session_mcp';
-import type { ToolSelectionIssue, ToolStoreChoice } from '@/spec/tool';
+import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import { AttachmentContentBlockMode, AttachmentKind } from '@/spec/attachment';
 import { MCPExecutionMode } from '@/spec/mcp';
 import { ToolStoreChoiceType } from '@/spec/tool';
@@ -189,7 +190,7 @@ function MessageBarGroupChip<T>({
 }
 
 interface MessageAttachmentHandleChipProps {
-	attachmentHandle: SessionAttachmentHandle;
+	attachmentHandle: AttachmentHandle;
 	fullWidth?: boolean;
 }
 
@@ -234,7 +235,7 @@ function MessageAttachmentHandleChip({ attachmentHandle, fullWidth = false }: Me
 }
 
 interface MessageToolChoiceChipProps {
-	tool: ToolStoreChoice;
+	tool: UIToolStoreChoice;
 	fullWidth?: boolean;
 	onClick?: () => void;
 }
@@ -406,7 +407,7 @@ function MessageWebSearchToolChoiceChip({ tool, fullWidth = false, onClick }: Me
 }
 
 interface AttachmentsGroupChipProps {
-	attachmentHandles: SessionAttachmentHandle[];
+	attachmentHandles: AttachmentHandle[];
 }
 
 function AttachmentsGroupChip({ attachmentHandles }: AttachmentsGroupChipProps) {
@@ -431,8 +432,8 @@ function AttachmentsGroupChip({ attachmentHandles }: AttachmentsGroupChipProps) 
 }
 
 interface ToolChoicesGroupChipProps {
-	tools: ToolStoreChoice[];
-	onToolChoiceDetails?: (choice: ToolStoreChoice) => void;
+	tools: UIToolStoreChoice[];
+	onToolChoiceDetails?: (choice: UIToolStoreChoice) => void;
 }
 
 function ToolChoicesGroupChip({ tools, onToolChoiceDetails }: ToolChoicesGroupChipProps) {
@@ -564,8 +565,8 @@ function WebSearchCallsGroupChip({ calls, onCallDetails }: WebSearchCallsGroupCh
 }
 
 interface WebSearchChoicesGroupChipProps {
-	choices: ToolStoreChoice[];
-	onChoiceDetails?: (choice: ToolStoreChoice) => void;
+	choices: UIToolStoreChoice[];
+	onChoiceDetails?: (choice: UIToolStoreChoice) => void;
 }
 
 function WebSearchChoicesGroupChip({ choices, onChoiceDetails }: WebSearchChoicesGroupChipProps) {
@@ -592,15 +593,15 @@ function WebSearchChoicesGroupChip({ choices, onChoiceDetails }: WebSearchChoice
 
 interface MessageAttachmentsBarProps {
 	isUser: boolean;
-	attachmentHandles?: SessionAttachmentHandle[];
-	toolChoices?: ToolStoreChoice[];
-	toolSelectionIssues?: ToolSelectionIssue[];
-	onToolSelectionIssueDetails?: (issue: ToolSelectionIssue) => void;
+	attachmentHandles?: AttachmentHandle[];
+	toolChoices?: UIToolStoreChoice[];
+	toolSelectionIssues?: UIToolSelectionIssue[];
+	onToolSelectionIssueDetails?: (issue: UIToolSelectionIssue) => void;
 	operationResolution?: SessionOperationResolutionSummary;
 	appContextUpdates?: MCPAppContextUpdate[];
 	toolCalls?: UIToolCall[];
 	toolOutputs?: UIToolOutput[];
-	onToolChoiceDetails?: (choice: ToolStoreChoice) => void;
+	onToolChoiceDetails?: (choice: UIToolStoreChoice) => void;
 	onToolCallDetails?: (call: UIToolCall) => void;
 	onToolOutputDetails?: (output: UIToolOutput) => void;
 }

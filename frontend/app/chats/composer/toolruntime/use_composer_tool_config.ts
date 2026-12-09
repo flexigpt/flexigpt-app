@@ -1,14 +1,14 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { ResolvedToolView, ToolStoreChoice } from '@/spec/tool';
+import type { ResolvedToolView, UIToolStoreChoice } from '@/spec/tool';
 import { ToolStoreChoiceType } from '@/spec/tool';
 
 import { getErrorMessage } from '@/lib/error_utils';
 import { resolveStateUpdate } from '@/lib/hook_utils';
 
 import { toolManagementAPI } from '@/apis/baseapi';
-import { toolIdentityKey, toolStoreChoiceFromSelection } from '@/apis/tool_management';
+import { toolIdentityKey, uiToolStoreChoiceFromSelection } from '@/apis/tool_management';
 
 import type { AttachedToolEntry } from '@/chats/composer/platedoc/tool_document_ops';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
@@ -29,8 +29,8 @@ export function useComposerToolConfig({ getAttachedToolEntries }: UseComposerToo
 	toolArgsBlocked: boolean;
 	recomputeAttachedToolArgsBlocked: () => void;
 	clearAttachedToolValidation: () => void;
-	applyConversationToolsFromChoices: (tools: ToolStoreChoice[]) => void;
-	applyWebSearchFromChoices: (tools: ToolStoreChoice[]) => void;
+	applyConversationToolsFromChoices: (tools: UIToolStoreChoice[]) => void;
+	applyWebSearchFromChoices: (tools: UIToolStoreChoice[]) => void;
 } {
 	const mountedRef = useRef(true);
 	const [conversationToolsState, setConversationToolsStateRaw] = useState<ConversationToolStateEntry[]>([]);
@@ -63,7 +63,7 @@ export function useComposerToolConfig({ getAttachedToolEntries }: UseComposerToo
 				return entry;
 			}
 
-			const choice = resolved ? toolStoreChoiceFromSelection(entry.toolStoreChoice, resolved) : entry.toolStoreChoice;
+			const choice = resolved ? uiToolStoreChoiceFromSelection(entry.toolStoreChoice, resolved) : entry.toolStoreChoice;
 
 			return {
 				...entry,
@@ -173,14 +173,14 @@ export function useComposerToolConfig({ getAttachedToolEntries }: UseComposerToo
 	);
 
 	const applyConversationToolsFromChoices = useCallback(
-		(tools: ToolStoreChoice[]) => {
+		(tools: UIToolStoreChoice[]) => {
 			setConversationToolsState(toolStoreChoicesToConversationTools(tools));
 		},
 		[setConversationToolsState]
 	);
 
 	const applyWebSearchFromChoices = useCallback(
-		(tools: ToolStoreChoice[]) => {
+		(tools: UIToolStoreChoice[]) => {
 			setWebSearchTemplates(
 				(tools ?? [])
 					.filter(tool => tool.toolType === ToolStoreChoiceType.WebSearch)

@@ -139,25 +139,30 @@ export interface StoreManagedPackageFile {
 
 export enum CapabilityTargetForm {
 	Artifact = 'artifact',
+	Direct = 'direct',
 }
 
 export enum CapabilityTargetProvenance {
 	CurrentRoot = 'currentRoot',
 	BuiltinScope = 'builtinScope',
 	CompositionSource = 'compositionSource',
+	DirectCapability = 'directCapability',
 }
 
 /**
  * Exact frontend projection of generated `composition.CapabilityTarget`.
  *
- * Capability targets preserve the source-backed Artifact identity.
+ * Artifact targets preserve source-backed Artifact identity. Direct targets
+ * preserve provider-owned identity that has no Artifact record.
  */
 export interface CapabilityTarget {
-	form: CapabilityTargetForm.Artifact;
+	form: CapabilityTargetForm;
 	type: ArtifactKind;
 	name: string;
 	provenance: CapabilityTargetProvenance;
-	artifact: ArtifactRef;
+	artifact?: ArtifactRef;
+	providerIdentity?: string;
+	providerLocalID?: string;
 	evidence?: ArtifactDigest;
 }
 

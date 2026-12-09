@@ -1,5 +1,5 @@
 import type { MCPAppRenderTarget, MCPToolAppRenderInfo, MCPToolSelection } from '@/spec/session_mcp';
-import type { ToolOutputUnion, ToolSelection, ToolStoreChoice, ToolStoreChoiceType } from '@/spec/tool';
+import type { ToolStoreChoiceType, UIToolOutputUnion, UIToolSelection, UIToolStoreChoice } from '@/spec/tool';
 
 export enum RoleEnum {
 	System = 'system',
@@ -467,7 +467,7 @@ export interface UIToolCall {
 	status: UIToolCallStatus;
 	/**
 	 * Optional. Some tool calls are injected at runtime (e.g. skills-*) and do not
-	 * correspond to a stored ToolSelection.
+	 * correspond to a stored UIToolSelection.
 	 */
 	/**
 	 * Session Runtime-owned execution preference for this proposed call.
@@ -476,10 +476,10 @@ export interface UIToolCall {
 	 */
 	automatic?: boolean;
 
-	toolStoreChoice?: ToolStoreChoice;
+	toolStoreChoice?: UIToolStoreChoice;
 
 	/** Original selection, including when its current Tool metadata is unavailable. */
-	toolSelection?: ToolSelection;
+	toolSelection?: UIToolSelection;
 
 	/**
 	 * Optional MCP identity for dynamically hydrated MCP tool calls.
@@ -520,9 +520,9 @@ export interface UIToolOutput {
 	 * Optional for the same reason as UIToolCall.toolStoreChoice.
 	 * For regular tool-store tools we typically hydrate this.
 	 */
-	toolStoreChoice?: ToolStoreChoice;
+	toolStoreChoice?: UIToolStoreChoice;
 	/** Original selection retained independently of current metadata availability. */
-	toolSelection?: ToolSelection;
+	toolSelection?: UIToolSelection;
 	/**
 	 * Optional MCP identity for dynamically executed MCP tool outputs.
 	 */
@@ -541,7 +541,7 @@ export interface UIToolOutput {
 
 	/** Short human-readable label used in chips. */
 	summary: string;
-	toolOutputs?: ToolOutputUnion[];
+	toolOutputs?: UIToolOutputUnion[];
 	webSearchToolOutputItems?: WebSearchToolOutputItemUnion[];
 
 	isError?: boolean;

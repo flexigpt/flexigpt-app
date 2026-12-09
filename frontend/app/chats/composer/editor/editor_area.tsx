@@ -22,7 +22,7 @@ import type { ProviderSDKType } from '@/spec/provider_sdk';
 import type { SessionConfiguration } from '@/spec/session_base';
 import type { MCPAppModelContextUpdate, MCPConversationContext } from '@/spec/session_mcp';
 import type { SkillRef } from '@/spec/skill';
-import type { ToolArgsTarget, ToolListItem, ToolSelectionIssue, ToolStoreChoice } from '@/spec/tool';
+import type { ToolArgsTarget, UIToolCatalogEntry, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import type { WorkspaceConversationSelection } from '@/spec/workspace';
 import { SkillSessionSyncMode } from '@/spec/skill';
 import { ToolImplType } from '@/spec/tool';
@@ -102,13 +102,13 @@ export interface EditorAreaHandle {
 	setDraftText: (text: string) => void;
 	setDraftTextIfEmpty: (text: string) => boolean;
 	resetEditor: () => void;
-	setConversationToolsFromChoices: (tools: ToolStoreChoice[]) => void;
-	setToolSelectionIssues: (issues: ToolSelectionIssue[]) => void;
+	setConversationToolsFromChoices: (tools: UIToolStoreChoice[]) => void;
+	setToolSelectionIssues: (issues: UIToolSelectionIssue[]) => void;
 	setMCPContextFromMessage: (context?: MCPConversationContext) => void;
 	setMCPAppContextUpdatesFromMessage: (updates?: MCPAppModelContextUpdate[]) => void;
 	appendMCPAppContextUpdate: (update: MCPAppModelContextUpdate) => void;
 	clearMCPContext: () => void;
-	setWebSearchFromChoices: (tools: ToolStoreChoice[]) => void;
+	setWebSearchFromChoices: (tools: UIToolStoreChoice[]) => void;
 	applyAttachmentsDrop: (payload: AttachmentsDroppedPayload) => void;
 	setSkillStateFromMessage: (enabledRefs: SkillRef[], activeRefs: SkillRef[], options?: SkillStateApplyOptions) => void;
 	setInstalledSkillStateFromAgent: (enabledRefs: SkillRef[], activeRefs: SkillRef[]) => void;
@@ -286,7 +286,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const isLoadingExternalMessageRef = useRef(false);
 	const externalMessageLoadReleaseTimerRef = useRef<number | null>(null);
 	const toolCatalog = useTools();
-	const [toolSelectionIssues, setToolSelectionIssues] = useState<ToolSelectionIssue[]>([]);
+	const [toolSelectionIssues, setToolSelectionIssues] = useState<UIToolSelectionIssue[]>([]);
 	const [toolDetailsState, setToolDetailsState] = useState<ToolDetailsState>(null);
 	const [toolArgsTarget, setToolArgsTarget] = useState<ToolArgsTarget | null>(null);
 
@@ -436,7 +436,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	);
 
 	const handleAttachTool = useCallback(
-		(item: ToolListItem, autoExecute: boolean) => {
+		(item: UIToolCatalogEntry, autoExecute: boolean) => {
 			const identityKey = toolIdentityKey(item.target);
 			if (attachedToolIdentityKeys.has(identityKey)) {
 				return;
@@ -525,7 +525,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 	const preEditConversationToolsRef = useRef<ConversationToolStateEntry[] | null>(null);
 	const preEditWebSearchTemplatesRef = useRef<WebSearchChoiceTemplate[] | null>(null);
-	const preEditToolSelectionIssuesRef = useRef<ToolSelectionIssue[] | null>(null);
+	const preEditToolSelectionIssuesRef = useRef<UIToolSelectionIssue[] | null>(null);
 	const preEditMCPContextRef = useRef<MCPConversationContext | undefined | null>(null);
 	const preEditEnabledSkillRefsRef = useRef<SkillRef[] | null>(null);
 	const preEditActiveSkillRefsRef = useRef<SkillRef[] | null>(null);
@@ -940,7 +940,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		setSubmitting(true);
 
 		let didSend = false;
-		let submittedToolChoices: ToolStoreChoice[] | null = null;
+		let submittedToolChoices: UIToolStoreChoice[] | null = null;
 
 		try {
 			const textToSend = editor.api.string([]);
@@ -1037,7 +1037,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 				if (submittedToolChoices && submittedToolChoices.length > 0) {
 					setConversationToolsState(previous =>
-						mergeConversationToolsWithNewChoices(previous, submittedToolChoices as ToolStoreChoice[])
+						mergeConversationToolsWithNewChoices(previous, submittedToolChoices as UIToolStoreChoice[])
 					);
 				}
 			}

@@ -1,5 +1,5 @@
 import type { ArtifactRef } from '@/spec/artifact';
-import type { Attachment, AttachmentContentBlockMode, AttachmentKind } from '@/spec/attachment';
+import type { Attachment, AttachmentHandle, AttachmentReference } from '@/spec/attachment';
 import type {
 	InferenceError,
 	InferenceUsage,
@@ -47,7 +47,7 @@ import type {
 	SessionWait,
 	SessionWaitResolution,
 } from '@/spec/session_tool';
-import type { ToolSelection, ToolSelectionIssue, ToolStoreChoice } from '@/spec/tool';
+import type { UIToolSelection, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import type { WorkspaceConversationSelection, WorkspaceConversationUsage } from '@/spec/workspace';
 
 /**
@@ -159,13 +159,6 @@ enum SessionMCPSelectionAvailability {
 	Unavailable = 'unavailable',
 }
 
-export enum SessionAttachmentReferenceKind {
-	File = 'file',
-	Image = 'image',
-	URL = 'url',
-	Generic = 'generic',
-}
-
 export enum SessionModelDefaultField {
 	AdapterParameters = 'adapterParameters',
 	CacheControl = 'cacheControl',
@@ -224,11 +217,14 @@ export interface SessionInstructionOverride {
 	value?: SessionInstructionSelection;
 }
 
-interface SessionToolSelectionIntent {
-	key?: string;
+interface SessionToolSelection {
 	artifact: SessionArtifactSelection;
-	autoExecute?: boolean;
 	userArguments?: SessionOpaqueJSON;
+	autoExecute?: boolean;
+}
+
+interface SessionToolSelectionIntent extends SessionToolSelection {
+	key?: string;
 }
 
 export interface SessionToolOverride {
@@ -316,58 +312,10 @@ export interface SessionConfiguration {
 	metadata?: SessionOpaqueJSON;
 }
 
-interface SessionLocalAttachmentReference {
-	path?: string;
-	originalPath?: string;
-	name?: string;
-	exists: boolean;
-	isDirectory?: boolean;
-	size?: number;
-	originalSize?: number;
-	modifiedAt?: string;
-	originalModifiedAt?: string;
-	mimeType?: string;
-	width?: number;
-	height?: number;
-	format?: string;
-}
-
-interface SessionURLAttachmentReference {
-	url: string;
-	normalized?: string;
-	original?: string;
-}
-
-interface SessionGenericAttachmentReference {
-	handle: string;
-	originalHandle?: string;
-}
-
-export interface SessionAttachmentHandle {
-	attachmentID: string;
-	snapshotID: string;
-	label?: string;
-	mode: AttachmentContentBlockMode;
-	kind?: AttachmentKind;
-	digest?: string;
-}
-
-export interface SessionAttachmentReference {
-	handle?: SessionAttachmentHandle;
-	kind: SessionAttachmentReferenceKind;
-	label?: string;
-	mode?: AttachmentContentBlockMode;
-	availableModes?: AttachmentContentBlockMode[];
-	file?: SessionLocalAttachmentReference;
-	image?: SessionLocalAttachmentReference;
-	url?: SessionURLAttachmentReference;
-	generic?: SessionGenericAttachmentReference;
-}
-
 export interface SessionUserInput {
 	text?: string;
-	attachments?: SessionAttachmentHandle[];
-	attachmentReferences?: SessionAttachmentReference[];
+	attachments?: AttachmentHandle[];
+	attachmentReferences?: AttachmentReference[];
 	appContext?: MCPAppContextUpdate[];
 	metadata?: SessionOpaqueJSON;
 }
@@ -378,8 +326,8 @@ export interface SessionContinuation {
 	messageID?: MessageID;
 	messageCreatedAt?: string;
 	text?: string;
-	attachments?: SessionAttachmentHandle[];
-	attachmentReferences?: SessionAttachmentReference[];
+	attachments?: AttachmentHandle[];
+	attachmentReferences?: AttachmentReference[];
 	appContext?: MCPAppContextUpdate[];
 	defaults?: SessionConfiguration;
 	metadata?: SessionOpaqueJSON;
@@ -455,7 +403,7 @@ export interface SessionConversationMessage {
 	role: SessionMessageRole;
 	status?: SessionMessageStatus | string;
 	text?: string;
-	attachments?: SessionAttachmentHandle[];
+	attachments?: AttachmentHandle[];
 	attachmentsHydrated?: boolean;
 	protocolInputs?: SessionOpaqueJSON[];
 	protocolOutputs?: SessionOpaqueJSON[];
@@ -925,12 +873,12 @@ export interface ConversationMessage {
 	outputs?: OutputUnion[];
 
 	toolChoices?: ToolChoice[];
-	toolSelections?: ToolSelection[];
+	toolSelections?: UIToolSelection[];
 	mcpContext?: MCPConversationContext;
 	mcpToolMappings?: MCPProviderToolMapping[];
 	mcpAppContextUpdates?: MCPAppModelContextUpdate[];
 	attachments?: Attachment[];
-	attachmentHandles?: SessionAttachmentHandle[];
+	attachmentHandles?: AttachmentHandle[];
 	operationResolution?: SessionOperationResolutionSummary;
 	appContextUpdates?: MCPAppContextUpdate[];
 	enabledSkillRefs?: ArtifactRef[];
@@ -948,8 +896,8 @@ export interface ConversationMessage {
 	uiReasoningContents?: ReasoningContent[];
 	uiToolCalls?: UIToolCall[];
 	uiToolOutputs?: UIToolOutput[];
-	uiToolChoices?: ToolStoreChoice[];
-	uiToolSelectionIssues?: ToolSelectionIssue[];
+	uiToolChoices?: UIToolStoreChoice[];
+	uiToolSelectionIssues?: UIToolSelectionIssue[];
 	uiCitations?: URLCitation[];
 }
 
@@ -966,11 +914,11 @@ export interface Conversation {
 export interface RestorableConversationContext {
 	modelRef?: ArtifactRef;
 	modelParam?: ModelParam;
-	toolChoices: ToolStoreChoice[];
-	toolSelectionIssues?: ToolSelectionIssue[];
+	toolChoices: UIToolStoreChoice[];
+	toolSelectionIssues?: UIToolSelectionIssue[];
 	mcpContext?: MCPConversationContext;
 	mcpAppContextUpdates?: MCPAppModelContextUpdate[];
-	webSearchChoices: ToolStoreChoice[];
+	webSearchChoices: UIToolStoreChoice[];
 	enabledSkillRefs: ArtifactRef[];
 	activeSkillRefs: ArtifactRef[];
 	workspaceSelection?: WorkspaceConversationSelection;

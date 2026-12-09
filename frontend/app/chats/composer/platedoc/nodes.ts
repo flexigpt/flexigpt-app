@@ -1,6 +1,6 @@
 import type { TElement, TText } from 'platejs';
 
-import type { ToolView, UIToolStoreChoice } from '@/spec/tool';
+import type { ToolView, UISelectedToolStoreChoice } from '@/spec/tool';
 
 export const KEY_TOOL_SELECTION = 'toolSelection';
 
@@ -10,7 +10,7 @@ export const KEY_TOOL_SELECTION = 'toolSelection';
  * Plate's generic transform APIs.
  */
 export type ToolSelectionElementNode = TElement &
-	UIToolStoreChoice & {
+	UISelectedToolStoreChoice & {
 		type: typeof KEY_TOOL_SELECTION;
 		toolSnapshot?: ToolView;
 		overrides?: {

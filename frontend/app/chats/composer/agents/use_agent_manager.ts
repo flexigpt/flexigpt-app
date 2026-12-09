@@ -114,13 +114,7 @@ function capabilityTargetKey(target: CapabilityTarget): string {
 }
 
 function cloneCapabilityTarget(target: CapabilityTarget): CapabilityTarget {
-	return {
-		...target,
-		artifact: {
-			rootID: target.artifact.rootID,
-			artifactID: target.artifact.artifactID,
-		},
-	};
+	return structuredClone(target);
 }
 
 function capabilityExclusionForOccurrence(occurrence: AgentCapabilityOccurrence): AgentCapabilityExclusion | undefined {

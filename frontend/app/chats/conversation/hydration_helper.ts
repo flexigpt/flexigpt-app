@@ -3,7 +3,7 @@ import type { ModelParam } from '@/spec/inference';
 import type { Conversation, ConversationMessage, RestorableConversationContext } from '@/spec/session_base';
 import type { MCPAppModelContextUpdate, MCPConversationContext } from '@/spec/session_mcp';
 import type { SkillRef } from '@/spec/skill';
-import type { ToolSelectionIssue, ToolStoreChoice } from '@/spec/tool';
+import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import type { WorkspaceConversationSelection } from '@/spec/workspace';
 import { RoleEnum } from '@/spec/inference';
 import { ToolStoreChoiceType } from '@/spec/tool';
@@ -50,7 +50,7 @@ function deriveMCPAppContextUpdatesFromMessages(
 	return undefined;
 }
 
-function deriveConversationToolsFromMessages(messages: ConversationMessage[]): ToolStoreChoice[] {
+function deriveConversationToolsFromMessages(messages: ConversationMessage[]): UIToolStoreChoice[] {
 	for (let i = messages.length - 1; i >= 0; i -= 1) {
 		const message = messages[i];
 		if (message.role !== RoleEnum.User) {
@@ -61,7 +61,7 @@ function deriveConversationToolsFromMessages(messages: ConversationMessage[]): T
 	return [];
 }
 
-function deriveWebSearchChoiceFromMessages(messages: ConversationMessage[]): ToolStoreChoice[] {
+function deriveWebSearchChoiceFromMessages(messages: ConversationMessage[]): UIToolStoreChoice[] {
 	for (let i = messages.length - 1; i >= 0; i -= 1) {
 		const message = messages[i];
 		if (message.role !== RoleEnum.User) {
@@ -72,7 +72,7 @@ function deriveWebSearchChoiceFromMessages(messages: ConversationMessage[]): Too
 	return [];
 }
 
-function deriveToolSelectionIssues(messages: ConversationMessage[]): ToolSelectionIssue[] {
+function deriveToolSelectionIssues(messages: ConversationMessage[]): UIToolSelectionIssue[] {
 	for (const message of messages.toReversed()) {
 		if (message.role === RoleEnum.User) {
 			return message.uiToolSelectionIssues ?? [];

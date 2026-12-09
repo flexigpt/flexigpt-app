@@ -1,3 +1,4 @@
+import type { ToolOutputItemUnion } from '@/spec/inference';
 import type {
 	AppInstanceID,
 	OperationID,
@@ -8,7 +9,6 @@ import type {
 	ToolResultID,
 	WaitID,
 } from '@/spec/session_core';
-import type { ToolOutputUnion } from '@/spec/tool';
 
 /**
  * BaseSession Tool, direct-Tool, and Tool-owned wait contracts.
@@ -109,7 +109,7 @@ export interface SessionToolResult {
 	kind: SessionToolResultKind;
 	text?: string;
 	structured?: SessionOpaqueJSON;
-	contents?: ToolOutputUnion[];
+	contents?: ToolOutputItemUnion[];
 	app?: SessionOpaqueJSON;
 	error?: string;
 	appInstanceID?: AppInstanceID;
@@ -230,7 +230,7 @@ export interface SessionDirectToolResult {
 	hasResult: boolean;
 	kind: SessionToolResultKind;
 	text?: string;
-	contents?: ToolOutputUnion[];
+	contents?: ToolOutputItemUnion[];
 	structured?: SessionOpaqueJSON;
 	app?: SessionOpaqueJSON;
 	error?: string;

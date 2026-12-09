@@ -10,14 +10,14 @@ import type {
 	MCPServerSelection,
 	MCPToolSelection,
 } from '@/spec/session_mcp';
-import type { ToolSelectionIssue, ToolStoreChoice } from '@/spec/tool';
+import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/spec/artifact';
 import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_core';
 
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
 import { mcpManagementAPI, toolManagementAPI } from '@/apis/baseapi';
-import { toolStoreChoiceFromSelection } from '@/apis/tool_management';
+import { uiToolStoreChoiceFromSelection } from '@/apis/tool_management';
 
 function artifactRef(selection: SessionArtifactSelection): ArtifactRef {
 	return {
@@ -173,9 +173,9 @@ function effectiveToolOverrides(overrides: SessionToolOverride[] | undefined): S
 
 export async function hydrateSessionToolOverrides(
 	overrides: SessionToolOverride[] | undefined
-): Promise<{ choices: ToolStoreChoice[]; issues: ToolSelectionIssue[] }> {
-	const choices: ToolStoreChoice[] = [];
-	const issues: ToolSelectionIssue[] = [];
+): Promise<{ choices: UIToolStoreChoice[]; issues: UIToolSelectionIssue[] }> {
+	const choices: UIToolStoreChoice[] = [];
+	const issues: UIToolSelectionIssue[] = [];
 
 	for (const override of effectiveToolOverrides(overrides)) {
 		const value = override.value;
@@ -191,7 +191,7 @@ export async function hydrateSessionToolOverrides(
 		try {
 			const target = await toolManagementAPI.mapToolTarget(artifactRef(artifact));
 			const resolved = await toolManagementAPI.resolveToolTarget(target);
-			const choice = toolStoreChoiceFromSelection(
+			const choice = uiToolStoreChoiceFromSelection(
 				{
 					choiceID: commandChoiceID(),
 					target,

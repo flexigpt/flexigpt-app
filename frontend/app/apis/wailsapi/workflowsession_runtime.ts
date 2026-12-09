@@ -22,6 +22,7 @@ import type {
 } from '@/spec/session_base';
 import type { SessionCommandMeta, SessionID, TurnID } from '@/spec/session_core';
 import type {
+	MCPAppContextUpdate,
 	MCPAppExecuteToolCommand,
 	MCPAppOpenViewCommand,
 	MCPAppReadResourceRequest,
@@ -35,7 +36,6 @@ import type {
 	SessionDirectToolResponse,
 } from '@/spec/session_tool';
 import type {
-	SessionWorkflow,
 	SessionWorkflowCommandMeta,
 	SessionWorkflowCommandReceipt,
 	SessionWorkflowCreateCommand,
@@ -59,6 +59,7 @@ import type {
 	WorkflowResolveWaitCommand,
 	WorkflowResumeExecutionCommand,
 	WorkflowRetryWorkItemCommand,
+	WorkflowSession,
 	WorkflowSetTriggerRegistrationStateCommand,
 	WorkflowSignalExecutionCommand,
 } from '@/spec/session_workflow';
@@ -74,7 +75,7 @@ import { SessionDirectToolOrigin, SessionDirectToolTargetKind, SessionWaitResolu
 import { WorkflowTriggerRegistrationState, WorkflowWaitResolution } from '@/spec/session_workflow';
 
 import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
-import { enumToWails, requiredObject } from '@/apis/wailsapi/transport';
+import { enumToWails, goBytesToWails, requiredObject } from '@/apis/wailsapi/transport';
 import {
 	workflowSessionBaseCommandReceiptFromWails,
 	workflowSessionCatalogOptionsFromWails,
@@ -84,6 +85,7 @@ import {
 	workflowSessionEventFromWails,
 	workflowSessionExecutionFromWails,
 	workflowSessionExecutionListFromWails,
+	workflowSessionFromWails,
 	workflowSessionPreparationSummaryFromWails,
 	workflowSessionSemanticSessionExportFromWails,
 	workflowSessionSessionCommandReceiptFromWails,
@@ -92,7 +94,6 @@ import {
 	workflowSessionUnifiedTurnSnapshotFromWails,
 	workflowSessionWorkflowCommandReceiptFromWails,
 	workflowSessionWorkflowProjectionFromWails,
-	workflowSessionWorkflowSessionFromWails,
 } from '@/apis/wailsapi/workflowsession_projection';
 import {
 	ExportSemanticSession,
@@ -163,6 +164,7 @@ type WailsSetAutomationHoldCommand = Parameters<typeof SetAutomationHold>[0];
 type WailsExecuteDirectToolCommand = Parameters<typeof ExecuteDirectTool>[0];
 type WailsResolveDirectToolWaitCommand = Parameters<typeof ResolveDirectToolWait>[0];
 type WailsPublishConversationCommand = Parameters<typeof PublishConversation>[0];
+type WailsStageAppContextCommand = Parameters<typeof StageAppContext>[0];
 
 function dispatchRuntimeEvent(raw: unknown): void {
 	let event: SessionWorkflowEvent;
@@ -245,10 +247,63 @@ function createSessionCommandToWails(command: SessionWorkflowCreateCommand) {
 	};
 }
 
-function submitCommandToWails(command: SessionWorkflowSubmitCommand) {
+function appContextUpdateToWails(update: MCPAppContextUpdate, operation: string): Record<string, unknown> {
+	const { content, ...rest } = update;
+
 	return {
-		...command,
+		...rest,
+		...(content === undefined
+			? {}
+			: {
+					content: content.map((item, index) => {
+						const { data, ...contentRest } = item;
+
+						return {
+							...contentRest,
+							...(data === undefined
+								? {}
+								: {
+										data: goBytesToWails(data, `${operation}.content[${index}].data`),
+									}),
+						};
+					}),
+				}),
+	};
+}
+
+function withWailsAppContext(
+	value: { appContext?: MCPAppContextUpdate[] },
+	operation: string
+): Record<string, unknown> {
+	const { appContext, ...rest } = value;
+
+	return {
+		...rest,
+		...(appContext === undefined
+			? {}
+			: {
+					appContext: appContext.map((update, index) =>
+						appContextUpdateToWails(update, `${operation}.appContext[${index}]`)
+					),
+				}),
+	};
+}
+
+function submitCommandToWails(command: SessionWorkflowSubmitCommand) {
+	const { input, ...rest } = command;
+	const { message, ...inputRest } = input;
+
+	return {
+		...rest,
 		meta: sessionMetaToWails(command.meta),
+		input: {
+			...inputRest,
+			...(message === undefined
+				? {}
+				: {
+						message: withWailsAppContext(message, 'SubmitCommand.input.message'),
+					}),
+		},
 		workflowSelection: command.workflowSelection ? workflowSelectionToWails(command.workflowSelection) : undefined,
 	};
 }
@@ -347,16 +402,24 @@ function resolveDirectToolWaitCommandToWails(
 function publishConversationCommandToWails(
 	command: WorkflowPublishConversationCommand
 ): WailsPublishConversationCommand {
-	/*
-	 * WorkflowPublishConversationCommand deliberately exposes frontend
-	 * projection records. The generated wrapper requires its backend DTO.
-	 * The command carries no frontend-only state, and the backend remains the
-	 * authoritative validator of the publication message group.
-	 */
+	const { messages, ...rest } = command;
+
 	return {
-		...command,
+		...rest,
 		meta: workflowMetaToWails(command.meta),
+		messages: messages.map((message, index) =>
+			withWailsAppContext(message, `PublishConversationCommand.messages[${index}]`)
+		),
 	} as unknown as WailsPublishConversationCommand;
+}
+
+function stageAppContextCommandToWails(command: MCPAppStageContextCommand): WailsStageAppContextCommand {
+	const { update, ...rest } = command;
+
+	return {
+		...rest,
+		update: appContextUpdateToWails(update, 'StageAppContextCommand.update'),
+	} as unknown as WailsStageAppContextCommand;
 }
 
 export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
@@ -602,9 +665,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 	}
 
 	async stageAppContext(command: MCPAppStageContextCommand): Promise<SessionWorkflowCommandReceipt> {
-		return workflowSessionBaseCommandReceiptFromWails(
-			await StageAppContext(command as Parameters<typeof StageAppContext>[0])
-		);
+		return workflowSessionBaseCommandReceiptFromWails(await StageAppContext(stageAppContextCommandToWails(command)));
 	}
 
 	async readAppResource(request: MCPAppReadResourceRequest): Promise<MCPAppResourceReadResult> {
@@ -663,8 +724,8 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 		);
 	}
 
-	async readWorkflowSession(sessionID: SessionID): Promise<SessionWorkflow> {
-		return workflowSessionWorkflowSessionFromWails(
+	async readWorkflowSession(sessionID: SessionID): Promise<WorkflowSession> {
+		return workflowSessionFromWails(
 			await ReadWorkflowSession(sessionID as Parameters<typeof ReadWorkflowSession>[0]),
 			'ReadWorkflowSession'
 		);

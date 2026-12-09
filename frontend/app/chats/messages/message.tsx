@@ -3,7 +3,7 @@ import { FiAlertTriangle, FiCpu, FiUser } from 'react-icons/fi';
 
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
 import type { ConversationMessage } from '@/spec/session_base';
-import type { ToolSelectionIssue, ToolStoreChoice } from '@/spec/tool';
+import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import { RoleEnum, Status } from '@/spec/inference';
 
 import { MessageDiffScope } from '@/components/markdown/message_diff_scope';
@@ -195,10 +195,10 @@ export const ChatMessage = memo(function ChatMessage({
 	const handleDisableMarkdownChange = useCallback((checked: boolean) => {
 		setRenderMarkdown(!checked);
 	}, []);
-	const handleToolChoiceDetails = useCallback((choice: ToolStoreChoice) => {
+	const handleToolChoiceDetails = useCallback((choice: UIToolStoreChoice) => {
 		setToolDetailsState({ kind: 'choice', choice });
 	}, []);
-	const handleToolSelectionIssueDetails = useCallback((issue: ToolSelectionIssue) => {
+	const handleToolSelectionIssueDetails = useCallback((issue: UIToolSelectionIssue) => {
 		setToolDetailsState({ kind: 'selection', selection: issue.selection, message: issue.message });
 	}, []);
 	const handleToolCallDetails = useCallback((call: UIToolCall) => {

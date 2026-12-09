@@ -173,6 +173,9 @@ export interface ResolvedArtifactSkill {
 	Revision: number;
 	DefinitionDigest: ArtifactDigest;
 	Enabled: boolean;
+	DisplayName: string;
+	Description: string;
+	SourceLocation: string;
 }
 
 /**

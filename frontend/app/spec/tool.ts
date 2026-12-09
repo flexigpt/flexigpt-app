@@ -62,12 +62,9 @@ export interface ResolvedToolView {
 }
 
 /**
- * Exact frontend projection of generated `consumerapi.ToolListItem`.
- *
- * This is intentionally distinct from the composer-only enriched
- * `ToolListItem` below.
+ * Exact frontend projection of generated `tool.ToolListItem`.
  */
-export interface ToolStoreListItem {
+export interface ToolListItem {
 	ref: ArtifactRef;
 	name: string;
 	displayName: string;
@@ -79,7 +76,7 @@ export interface ToolStoreListItem {
 	builtIn: boolean;
 }
 
-export function toolStoreListItemFromView(tool: ToolView): ToolStoreListItem {
+export function toolListItemFromView(tool: ToolView): ToolListItem {
 	return {
 		ref: {
 			rootID: tool.artifact.rootID,
@@ -96,8 +93,12 @@ export function toolStoreListItemFromView(tool: ToolView): ToolStoreListItem {
 	};
 }
 
-/** Exact aggregate.ToolSelection wire and persistence contract. */
-export interface ToolSelection {
+/**
+ * Frontend-only composer selection.
+ *
+ * This is not `basesession.ToolSelection`.
+ */
+export interface UIToolSelection {
 	choiceID: string;
 	target: CapabilityTarget;
 	autoExecute: boolean;
@@ -105,16 +106,16 @@ export interface ToolSelection {
 }
 
 /** UI-only diagnostic. The original selection remains available for inspection. */
-export interface ToolSelectionIssue {
-	selection: ToolSelection;
+export interface UIToolSelectionIssue {
+	selection: UIToolSelection;
 	message: string;
 }
 
 /**
- * Frontend-only metadata accompanying a backend ToolSelection.
+ * Frontend-only metadata accompanying a `UIToolSelection`.
  * Obtain this metadata from the Tool aggregate, never by decoding target.
  */
-export interface ToolStoreChoice extends ToolSelection {
+export interface UIToolStoreChoice extends UIToolSelection {
 	toolType: ToolStoreChoiceType;
 	implementationKind: ToolImplType;
 	sdkType?: string;
@@ -129,49 +130,55 @@ export interface ToolStoreChoice extends ToolSelection {
 	pluginName?: string;
 }
 
-export interface UIToolStoreChoice extends ToolStoreChoice {
+export interface UISelectedToolStoreChoice extends UIToolStoreChoice {
 	selectionID: string;
 }
 
 /**
- * Frontend-only composer catalog entry. This is hydrated from a `ToolStoreListItem` plus `GetTool` and `MapToolTarget`.
+ * Frontend-only composer catalog entry hydrated from raw `ToolListItem`,
+ * `GetTool`, and `MapToolTarget`.
  */
-export interface ToolListItem {
+export interface UIToolCatalogEntry {
 	target: CapabilityTarget;
 	pluginRef: ArtifactRef;
 	pluginName: string;
 	toolDefinition: ToolView;
 }
 
-export enum ToolOutputKind {
+/**
+ * Frontend rendering payload.
+ *
+ * This deliberately differs from backend `inference.ToolOutputItemUnion`.
+ */
+export enum UIToolOutputKind {
 	None = 'none',
 	Text = 'text',
 	Image = 'image',
 	File = 'file',
 }
 
-interface ToolOutputFile {
+interface UIToolOutputFile {
 	fileName: string;
 	fileMIME: string;
 	fileData: string;
 }
 
-interface ToolOutputImage {
+interface UIToolOutputImage {
 	detail: string;
 	imageName: string;
 	imageMIME: string;
 	imageData: string;
 }
 
-interface ToolOutputText {
+interface UIToolOutputText {
 	text: string;
 }
 
-export interface ToolOutputUnion {
-	kind: ToolOutputKind;
-	textItem?: ToolOutputText;
-	imageItem?: ToolOutputImage;
-	fileItem?: ToolOutputFile;
+export interface UIToolOutputUnion {
+	kind: UIToolOutputKind;
+	textItem?: UIToolOutputText;
+	imageItem?: UIToolOutputImage;
+	fileItem?: UIToolOutputFile;
 }
 
 export interface UIToolUserArgsStatus {

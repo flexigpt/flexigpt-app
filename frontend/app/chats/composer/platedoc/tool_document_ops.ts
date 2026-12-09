@@ -2,18 +2,18 @@ import type { Path } from 'platejs';
 import type { PlateEditor } from 'platejs/react';
 import { ElementApi, NodeApi } from 'platejs';
 
-import type { ToolListItem, ToolView, UIToolStoreChoice } from '@/spec/tool';
+import type { ToolView, UISelectedToolStoreChoice, UIToolCatalogEntry } from '@/spec/tool';
 import { ToolImplType } from '@/spec/tool';
 
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
-import { toolChoiceFromListItem, toolIdentityKey } from '@/apis/tool_management';
+import { toolIdentityKey, uiToolChoiceFromCatalogEntry } from '@/apis/tool_management';
 
 import type { ToolSelectionElementNode } from '@/chats/composer/platedoc/nodes';
 import { KEY_TOOL_SELECTION } from '@/chats/composer/platedoc/nodes';
 import { uiToolChoiceToToolStoreChoice } from '@/chats/composer/tools/lib/tool_choice_utils';
 
-export interface AttachedToolEntry extends UIToolStoreChoice {
+export interface AttachedToolEntry extends UISelectedToolStoreChoice {
 	toolSnapshot?: ToolView;
 	overrides?: ToolSelectionElementNode['overrides'];
 }
@@ -29,13 +29,13 @@ function toAttachedToolEntry(node: ToolSelectionElementNode): AttachedToolEntry 
 	};
 }
 
-export function insertToolSelectionNode(editor: PlateEditor, item: ToolListItem, autoExecute: boolean): void {
+export function insertToolSelectionNode(editor: PlateEditor, item: UIToolCatalogEntry, autoExecute: boolean): void {
 	const key = toolIdentityKey(item.target);
 	if (getAttachedToolEntries(editor).some(entry => toolIdentityKey(entry.target) === key)) {
 		return;
 	}
 
-	const choice = toolChoiceFromListItem(item, autoExecute);
+	const choice = uiToolChoiceFromCatalogEntry(item, autoExecute);
 	const node: ToolSelectionElementNode = {
 		...choice,
 		target: { ...choice.target },
@@ -70,7 +70,7 @@ export function getAttachedToolEntries(editor: PlateEditor, uniqueByIdentity = t
 	return output;
 }
 
-export function getAttachedTools(editor: PlateEditor): UIToolStoreChoice[] {
+export function getAttachedTools(editor: PlateEditor): UISelectedToolStoreChoice[] {
 	return getAttachedToolEntries(editor).map(entry => ({
 		...uiToolChoiceToToolStoreChoice(entry),
 		selectionID: entry.selectionID,

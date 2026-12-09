@@ -1,22 +1,15 @@
-import type { Attachment } from '@/spec/attachment';
-import type {
-	SessionAttachmentHandle,
-	SessionAttachmentReference,
-	SessionConfiguration,
-	SessionContinuation,
-	SessionUserInput,
-} from '@/spec/session_base';
+import type { Attachment, AttachmentHandle, AttachmentReference } from '@/spec/attachment';
+import type { SessionConfiguration, SessionContinuation, SessionUserInput } from '@/spec/session_base';
 import type { MCPAppContextUpdate } from '@/spec/session_mcp';
-import { AttachmentKind } from '@/spec/attachment';
-import { SessionAttachmentReferenceKind } from '@/spec/session_base';
+import { AttachmentKind, AttachmentReferenceKind } from '@/spec/attachment';
 
-function attachmentHandleKey(handle: SessionAttachmentHandle): string {
+function attachmentHandleKey(handle: AttachmentHandle): string {
 	return `${handle.snapshotID}:${handle.attachmentID}`;
 }
 
-function cloneAttachmentHandles(handles: SessionAttachmentHandle[] | undefined): SessionAttachmentHandle[] {
+function cloneAttachmentHandles(handles: AttachmentHandle[] | undefined): AttachmentHandle[] {
 	const seen = new Set<string>();
-	const output: SessionAttachmentHandle[] = [];
+	const output: AttachmentHandle[] = [];
 
 	for (const handle of handles ?? []) {
 		const key = attachmentHandleKey(handle);
@@ -32,7 +25,7 @@ function cloneAttachmentHandles(handles: SessionAttachmentHandle[] | undefined):
 	return output;
 }
 
-function sessionAttachmentReferenceFromAttachment(attachment: Attachment): SessionAttachmentReference {
+function sessionAttachmentReferenceFromAttachment(attachment: Attachment): AttachmentReference {
 	const common = {
 		label: attachment.label || undefined,
 		mode: attachment.mode,
@@ -46,7 +39,7 @@ function sessionAttachmentReferenceFromAttachment(attachment: Attachment): Sessi
 			}
 			return {
 				...common,
-				kind: SessionAttachmentReferenceKind.File,
+				kind: AttachmentReferenceKind.File,
 				file: {
 					path: attachment.fileRef.path,
 					originalPath: attachment.fileRef.origPath,
@@ -67,7 +60,7 @@ function sessionAttachmentReferenceFromAttachment(attachment: Attachment): Sessi
 			}
 			return {
 				...common,
-				kind: SessionAttachmentReferenceKind.Image,
+				kind: AttachmentReferenceKind.Image,
 				image: {
 					path: attachment.imageRef.path,
 					originalPath: attachment.imageRef.origPath,
@@ -92,7 +85,7 @@ function sessionAttachmentReferenceFromAttachment(attachment: Attachment): Sessi
 			}
 			return {
 				...common,
-				kind: SessionAttachmentReferenceKind.URL,
+				kind: AttachmentReferenceKind.URL,
 				url: {
 					url: attachment.urlRef.url,
 					normalized: attachment.urlRef.normalized,
@@ -109,7 +102,7 @@ function sessionAttachmentReferenceFromAttachment(attachment: Attachment): Sessi
 			}
 			return {
 				...common,
-				kind: SessionAttachmentReferenceKind.Generic,
+				kind: AttachmentReferenceKind.Generic,
 				generic: {
 					handle: attachment.genericRef.handle,
 					originalHandle: attachment.genericRef.origHandle,
@@ -127,13 +120,13 @@ function sessionAttachmentReferenceFromAttachment(attachment: Attachment): Sessi
  * immutable handles already owned by a durable message.
  *
  * Picker attachments are command-only source inputs. They are never placed in
- * `attachments`, which is reserved for immutable SessionAttachmentHandle
+ * `attachments`, which is reserved for immutable AttachmentHandle
  * values already captured by the backend.
  */
 export function sessionUserInputFromComposer(args: {
 	text?: string;
 	sourceAttachments: Attachment[];
-	existingAttachmentHandles?: SessionAttachmentHandle[];
+	existingAttachmentHandles?: AttachmentHandle[];
 	appContext?: MCPAppContextUpdate[];
 }): SessionUserInput {
 	const attachmentReferences = args.sourceAttachments.map(sessionAttachmentReferenceFromAttachment);
@@ -157,7 +150,7 @@ export function sessionUserInputFromComposer(args: {
 export function continuationInputForTurn(args: {
 	continuation: SessionContinuation;
 	text?: string;
-	durableAttachments?: SessionAttachmentHandle[];
+	durableAttachments?: AttachmentHandle[];
 	durableAppContext?: MCPAppContextUpdate[];
 	sourceInput: SessionUserInput;
 	defaults: SessionConfiguration;

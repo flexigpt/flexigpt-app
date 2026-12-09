@@ -1,13 +1,18 @@
 import type {
 	Session,
 	SessionCommandReceipt,
+	SessionContinuation,
+	SessionConversationMessage,
+	SessionModelOperation,
 	SessionSnapshot,
 	SessionTurn,
 	SessionTurnSnapshot,
 } from '@/spec/session_base';
+import type { MCPAppContextUpdate } from '@/spec/session_mcp';
 import type { SessionStoreConversationProjection } from '@/spec/session_store';
 
 import {
+	goBytesFromWails,
 	optionalWailsString,
 	requiredObject,
 	requireWailsBoolean,
@@ -63,12 +68,112 @@ export function sessionCommandReceiptFromWails(value: unknown, operation: string
 	};
 }
 
+function appContextUpdateFromWails(value: unknown, operation: string): MCPAppContextUpdate {
+	const rawUpdate = requiredObject<Record<string, unknown>>(value, operation);
+	const update = requiredObject<MCPAppContextUpdate>(value, operation);
+
+	return {
+		...update,
+		content:
+			rawUpdate.content === null || rawUpdate.content === undefined
+				? undefined
+				: wailsObjectArrayOrEmpty(rawUpdate.content, `${operation}.content`).map((v, index) => {
+						const rawContent = requiredObject<Record<string, unknown>>(v, `${operation}.content[${index}]`);
+						const content = requiredObject<NonNullable<MCPAppContextUpdate['content']>[number]>(
+							v,
+							`${operation}.content[${index}]`
+						);
+
+						return {
+							...content,
+							data: goBytesFromWails(rawContent.data, `${operation}.content[${index}].data`),
+						};
+					}),
+	};
+}
+
+function conversationMessageFromWails(value: unknown, operation: string): SessionConversationMessage {
+	const rawMessage = requiredObject<Record<string, unknown>>(value, operation);
+	const message = requiredObject<SessionConversationMessage>(value, operation);
+
+	return {
+		...message,
+		appContext:
+			rawMessage.appContext === null || rawMessage.appContext === undefined
+				? undefined
+				: wailsObjectArrayOrEmpty(rawMessage.appContext, `${operation}.appContext`).map((context, index) =>
+						appContextUpdateFromWails(context, `${operation}.appContext[${index}]`)
+					),
+	};
+}
+
+function continuationFromWails(value: unknown, operation: string): SessionContinuation {
+	const rawContinuation = requiredObject<Record<string, unknown>>(value, operation);
+	const continuation = requiredObject<SessionContinuation>(value, operation);
+
+	return {
+		...continuation,
+		appContext:
+			rawContinuation.appContext === null || rawContinuation.appContext === undefined
+				? undefined
+				: wailsObjectArrayOrEmpty(rawContinuation.appContext, `${operation}.appContext`).map((context, index) =>
+						appContextUpdateFromWails(context, `${operation}.appContext[${index}]`)
+					),
+	};
+}
+
+function modelOperationFromWails(value: unknown, operation: string): SessionModelOperation {
+	const rawOperation = requiredObject<Record<string, unknown>>(value, operation);
+	const modelOperation = requiredObject<SessionModelOperation>(value, operation);
+
+	return {
+		...modelOperation,
+		current: conversationMessageFromWails(rawOperation.current, `${operation}.current`),
+		history:
+			rawOperation.history === null || rawOperation.history === undefined
+				? undefined
+				: wailsObjectArrayOrEmpty(rawOperation.history, `${operation}.history`).map((message, index) =>
+						conversationMessageFromWails(message, `${operation}.history[${index}]`)
+					),
+	};
+}
+
 export function sessionFromWails(value: unknown, operation: string): Session {
-	return requiredObject<Session>(value, operation);
+	const rawSession = requiredObject<Record<string, unknown>>(value, operation);
+	const session = requiredObject<Session>(value, operation);
+	const rawConversation = requiredObject<Record<string, unknown>>(rawSession.conversation, `${operation}.conversation`);
+
+	return {
+		...session,
+		conversation: {
+			...session.conversation,
+			messages: wailsObjectArrayOrEmpty(rawConversation.messages, `${operation}.conversation.messages`).map(
+				(message, index) => conversationMessageFromWails(message, `${operation}.conversation.messages[${index}]`)
+			),
+		},
+		turns: wailsObjectArrayOrEmpty(rawSession.turns, `${operation}.turns`).map((turn, index) =>
+			sessionTurnFromWails(turn, `${operation}.turns[${index}]`)
+		),
+	};
 }
 
 function sessionTurnFromWails(value: unknown, operation: string): SessionTurn {
-	return requiredObject<SessionTurn>(value, operation);
+	const rawTurn = requiredObject<Record<string, unknown>>(value, operation);
+	const turn = requiredObject<SessionTurn>(value, operation);
+
+	return {
+		...turn,
+		transcript: wailsObjectArrayOrEmpty(rawTurn.transcript, `${operation}.transcript`).map((message, index) =>
+			conversationMessageFromWails(message, `${operation}.transcript[${index}]`)
+		),
+		continuation: continuationFromWails(rawTurn.continuation, `${operation}.continuation`),
+		modelOperations:
+			rawTurn.modelOperations === null || rawTurn.modelOperations === undefined
+				? undefined
+				: wailsObjectArrayOrEmpty(rawTurn.modelOperations, `${operation}.modelOperations`).map(
+						(modelOperation, index) => modelOperationFromWails(modelOperation, `${operation}.modelOperations[${index}]`)
+					),
+	};
 }
 
 export function sessionSnapshotFromWails(value: unknown, operation: string): SessionSnapshot {
@@ -97,5 +202,13 @@ export function sessionConversationProjectionFromWails(
 	value: unknown,
 	operation: string
 ): SessionStoreConversationProjection {
-	return requiredObject<SessionStoreConversationProjection>(value, operation);
+	const rawProjection = requiredObject<Record<string, unknown>>(value, operation);
+	const projection = requiredObject<SessionStoreConversationProjection>(value, operation);
+
+	return {
+		...projection,
+		messages: wailsObjectArrayOrEmpty(rawProjection.messages, `${operation}.messages`).map((message, index) =>
+			conversationMessageFromWails(message, `${operation}.messages[${index}]`)
+		),
+	};
 }

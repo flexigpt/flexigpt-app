@@ -21,7 +21,7 @@ import type { SessionWaitResolution } from '@/spec/session_tool';
 import { RoleEnum, UIToolCallStatus } from '@/spec/inference';
 import { MCPExecutionMode } from '@/spec/mcp';
 import { SessionAutomationHoldScope, SessionOperationState } from '@/spec/session_base';
-import { ToolOutputKind } from '@/spec/tool';
+import { UIToolOutputKind } from '@/spec/tool';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
@@ -468,7 +468,7 @@ function getMessageCandidatePathSources(message: ConversationMessage): Candidate
 		}
 
 		for (const item of output.toolOutputs ?? []) {
-			if (item.kind === ToolOutputKind.File && item.fileItem?.fileName) {
+			if (item.kind === UIToolOutputKind.File && item.fileItem?.fileName) {
 				out.push({ path: item.fileItem.fileName });
 			}
 		}

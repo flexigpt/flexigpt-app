@@ -6,7 +6,7 @@ import type { MenuStore } from '@ariakit/react';
 import type { PathAttachmentsResult, UIAttachment } from '@/spec/attachment';
 import type { ProviderSDKType } from '@/spec/provider_sdk';
 import type { SkillRef } from '@/spec/skill';
-import type { ToolListItem } from '@/spec/tool';
+import type { UIToolCatalogEntry } from '@/spec/tool';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { formatShortcut } from '@/lib/keyboard_shortcuts';
@@ -66,7 +66,7 @@ interface EditorBottomBarProps {
 	attachedToolEntries: AttachedToolEntry[];
 	conversationToolsState: ConversationToolStateEntry[];
 	setConversationToolsState: Dispatch<SetStateAction<ConversationToolStateEntry[]>>;
-	onAttachTool: (item: ToolListItem, autoExecute: boolean) => void;
+	onAttachTool: (item: UIToolCatalogEntry, autoExecute: boolean) => void;
 	onDetachToolByKey: (key: string) => void;
 	onSetAttachedToolAutoExecute: (key: string, autoExecute: boolean) => void;
 	onRemoveAttachedTool: (entry: AttachedToolEntry) => void;

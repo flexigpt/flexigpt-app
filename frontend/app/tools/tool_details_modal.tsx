@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 
 import type { ArtifactRef } from '@/spec/artifact';
-import type { ToolStoreListItem, ToolView } from '@/spec/tool';
+import type { ToolListItem, ToolView } from '@/spec/tool';
 
 import { throwIfAborted } from '@/lib/async_utils';
 
@@ -33,7 +33,7 @@ interface ToolDetailsModalProps {
 }
 
 // oxlint-disable-next-line react/only-export-components
-export function toolDetailsSubjectFromListItem(tool: ToolStoreListItem): ToolDetailsSubject {
+export function toolDetailsSubjectFromListItem(tool: ToolListItem): ToolDetailsSubject {
 	return {
 		ref: tool.ref,
 		revision: tool.revision,

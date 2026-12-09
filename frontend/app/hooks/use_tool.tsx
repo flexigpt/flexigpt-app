@@ -1,18 +1,18 @@
 import { useCallback } from 'react';
 
-import type { ToolListItem } from '@/spec/tool';
+import type { UIToolCatalogEntry } from '@/spec/tool';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
 import { toolManagementAPI } from '@/apis/baseapi';
 
 export function useTools() {
-	const load = useCallback(async (_signal: AbortSignal): Promise<ToolListItem[]> => {
+	const load = useCallback(async (_signal: AbortSignal): Promise<UIToolCatalogEntry[]> => {
 		return toolManagementAPI.listComposerSelectableTools();
 	}, []);
 
 	const resource = useAsyncResource(load, {
-		initialData: [] as ToolListItem[],
+		initialData: [] as UIToolCatalogEntry[],
 	});
 
 	const refresh = useCallback(() => {
