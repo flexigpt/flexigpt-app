@@ -483,7 +483,7 @@ export class WorkflowSessionManagementAPI {
 		}
 
 		this.runtimeEventUnsubscribe = this.api.subscribeRuntimeEvents(event => {
-			this.handleRuntimeEvent(event as unknown as WorkflowSessionEvent);
+			this.handleRuntimeEvent(event);
 		});
 	}
 

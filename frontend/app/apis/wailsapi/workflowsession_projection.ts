@@ -12,6 +12,8 @@ import type {
 	WorkflowState,
 } from '@/spec/session_workflow';
 import type { WorkflowCatalogOption, WorkflowEntryDescription, WorkflowPreparationSummary } from '@/spec/workflow';
+import { SessionRuntimeEventKind } from '@/spec/session_base';
+import { WorkflowRuntimeEventKind, WorkflowSessionEventOwner } from '@/spec/session_workflow';
 
 import {
 	sessionConversationMessageFromWails,
@@ -20,7 +22,7 @@ import {
 	sessionSnapshotFromWails,
 	sessionTurnSnapshotFromWails,
 } from '@/apis/wailsapi/session_projection';
-import { fromWails } from '@/apis/wailsapi/transport';
+import { enumFromWails, fromWails } from '@/apis/wailsapi/transport';
 
 function record(value: unknown): Record<string, unknown> {
 	return value as Record<string, unknown>;
@@ -171,7 +173,19 @@ export function workflowSessionEntryDescriptionFromWails(value: unknown, _operat
 	return fromWails<WorkflowEntryDescription>(value);
 }
 
-export function workflowSessionEventFromWails(value: unknown, _operation: string): WorkflowSessionEvent {
+export function workflowSessionEventFromWails(value: unknown, operation: string): WorkflowSessionEvent {
+	const event = record(value);
+
+	enumFromWails(event.owner, WorkflowSessionEventOwner, `${operation}.owner`);
+
+	if (event.base !== null && event.base !== undefined) {
+		enumFromWails(record(event.base).kind, SessionRuntimeEventKind, `${operation}.base.kind`);
+	}
+
+	if (event.workflow !== null && event.workflow !== undefined) {
+		enumFromWails(record(event.workflow).kind, WorkflowRuntimeEventKind, `${operation}.workflow.kind`);
+	}
+
 	return fromWails<WorkflowSessionEvent>(value);
 }
 

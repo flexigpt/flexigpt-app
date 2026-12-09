@@ -301,7 +301,7 @@ export enum WorkflowConversationPublicationState {
 	Failed = 'failed',
 }
 
-enum WorkflowRuntimeEventKind {
+export enum WorkflowRuntimeEventKind {
 	SessionCreated = 'sessionCreated',
 	SessionChanged = 'sessionChanged',
 	ExecutionChanged = 'executionChanged',
