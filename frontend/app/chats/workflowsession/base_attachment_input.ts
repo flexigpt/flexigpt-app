@@ -1,5 +1,5 @@
 import type { Attachment, AttachmentHandle, AttachmentReference } from '@/spec/attachment';
-import type { SessionConfiguration, SessionContinuation, SessionUserInput } from '@/spec/session_base';
+import type { Continuation, SessionConfiguration, UserInput } from '@/spec/session_base';
 import type { MCPAppContextUpdate } from '@/spec/session_base_mcp';
 import { AttachmentKind, AttachmentReferenceKind } from '@/spec/attachment';
 
@@ -128,7 +128,7 @@ export function sessionUserInputFromComposer(args: {
 	sourceAttachments: Attachment[];
 	existingAttachmentHandles?: AttachmentHandle[];
 	appContext?: MCPAppContextUpdate[];
-}): SessionUserInput {
+}): UserInput {
 	const attachmentReferences = args.sourceAttachments.map(sessionAttachmentReferenceFromAttachment);
 	const attachments = cloneAttachmentHandles(args.existingAttachmentHandles);
 
@@ -148,13 +148,13 @@ export function sessionUserInputFromComposer(args: {
  * Accepted continuation state contains only immutable attachment handles.
  */
 export function continuationInputForTurn(args: {
-	continuation: SessionContinuation;
+	continuation: Continuation;
 	text?: string;
 	durableAttachments?: AttachmentHandle[];
 	durableAppContext?: MCPAppContextUpdate[];
-	sourceInput: SessionUserInput;
+	sourceInput: UserInput;
 	defaults: SessionConfiguration;
-}): SessionContinuation {
+}): Continuation {
 	const {
 		attachmentReferences: _discardedAttachmentReferences,
 		attachments: _discardedAttachments,

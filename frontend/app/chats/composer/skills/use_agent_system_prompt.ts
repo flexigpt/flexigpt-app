@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { ArtifactRef } from '@/spec/artifact';
 import type { ModelParam } from '@/spec/inference';
-import type { SessionConfiguration, SessionInstructionOverride } from '@/spec/session_base';
+import type { InstructionOverride, SessionConfiguration } from '@/spec/session_base';
 import { PREVIOUS_CONVO_SYSTEM_PROMPT_IDENTITY_KEY, PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID } from '@/spec/model';
 import { SessionModelDefaultField } from '@/spec/session_base';
 import { SessionCollectionOverrideMode } from '@/spec/session_base_core';
@@ -38,7 +38,7 @@ export interface AgentSystemPromptController {
 	selectedInstructionSourceKeys: string[];
 	selectedInstructionSkillRefs: ArtifactRef[];
 	resolvedSystemPrompt: string;
-	selectedSessionInstructionOverrides: SessionInstructionOverride[];
+	selectedSessionInstructionOverrides: InstructionOverride[];
 	additionalSessionInstructionText: string;
 
 	setIncludeModelDefault(next: boolean): void;

@@ -1,20 +1,20 @@
 import type {
+	CapturedInvocation,
+	ConversationBoundary,
+	ConversationMessage,
+	InteractionScope,
+	MessageProvenance,
+	OperationResolutionSummary,
+	PreparedConversationInput,
 	Session,
-	SessionCapturedInvocation,
 	SessionConfiguration,
-	SessionConversationBoundary,
-	SessionConversationMessage,
-	SessionInteractionScope,
-	SessionMessageProvenance,
-	SessionOperationResolutionSummary,
-	SessionPreparedConversationInput,
 	SessionRuntimeEvent,
 	SessionSnapshot,
-	SessionTurnExecutionPolicy,
-	SessionTurnLimits,
-	SessionTurnOwner,
-	SessionTurnSnapshot,
-	SessionUserInput,
+	TurnExecutionPolicy,
+	TurnLimits,
+	TurnOwner,
+	TurnSnapshot,
+	UserInput,
 } from '@/spec/session_base';
 import type {
 	AppInstanceID,
@@ -580,18 +580,18 @@ export interface WorkflowAttempt {
 
 interface WorkflowBaseTurnAdmission {
 	foreground?: boolean;
-	conversation?: SessionConversationBoundary;
+	conversation?: ConversationBoundary;
 	currentMessageID?: MessageID;
 	reuseConversationInput?: boolean;
 	currentContext?: string[];
-	limits?: SessionTurnLimits;
-	owner: SessionTurnOwner;
-	scope: SessionInteractionScope;
-	policy: SessionTurnExecutionPolicy;
+	limits?: TurnLimits;
+	owner: TurnOwner;
+	scope: InteractionScope;
+	policy: TurnExecutionPolicy;
 	defaults: SessionConfiguration;
-	capturedInvocation?: SessionCapturedInvocation;
-	history?: SessionConversationMessage[];
-	current: SessionConversationMessage;
+	capturedInvocation?: CapturedInvocation;
+	history?: ConversationMessage[];
+	current: ConversationMessage;
 }
 
 /** @public */
@@ -1247,8 +1247,8 @@ interface SessionWorkflowSubmission {
 	origin: WorkflowExecutionOrigin;
 	program: WorkflowProgramSnapshot;
 	executionLimits?: WorkflowExecutionBudget;
-	preparedInput?: SessionPreparedConversationInput;
-	admittedInputBoundary?: SessionConversationBoundary;
+	preparedInput?: PreparedConversationInput;
+	admittedInputBoundary?: ConversationBoundary;
 	state: SessionWorkflowSubmissionState;
 	error?: WorkflowSanitizedError;
 	createdAt: string;
@@ -1259,9 +1259,9 @@ interface SessionWorkflowConversationPublication {
 	commandID: CommandID;
 	baseCommandID: CommandID;
 	executionID?: WorkflowExecutionID;
-	boundary: SessionConversationBoundary;
-	source: SessionMessageProvenance;
-	messages: SessionConversationMessage[];
+	boundary: ConversationBoundary;
+	source: MessageProvenance;
+	messages: ConversationMessage[];
 	messageIDs?: MessageID[];
 	state: SessionWorkflowPublicationState;
 	error?: WorkflowSanitizedError;
@@ -1404,7 +1404,7 @@ export interface SessionWorkflowTurnProvenance {
 }
 
 export interface UnifiedTurnSnapshot {
-	base: SessionTurnSnapshot;
+	base: TurnSnapshot;
 	workflow?: SessionWorkflowTurnProvenance[];
 }
 
@@ -1451,7 +1451,7 @@ export interface SessionWorkflowCommandRejection {
 export interface WorkflowSessionPreparationFailure {
 	code: string;
 	message: string;
-	resolution: SessionOperationResolutionSummary;
+	resolution: OperationResolutionSummary;
 }
 
 export interface WorkflowSessionCommandReceipt {
@@ -1497,12 +1497,12 @@ export interface WorkflowSessionDeleteCommand {
 }
 
 export interface WorkflowSubmitInput {
-	message?: SessionUserInput;
+	message?: UserInput;
 	data?: SessionOpaqueJSON;
 }
 
 export interface WorkflowSubmitLimits {
-	turn?: SessionTurnLimits;
+	turn?: TurnLimits;
 	execution?: WorkflowExecutionBudget;
 }
 
@@ -1604,9 +1604,9 @@ export interface WorkflowPublishConversationCommand {
 	meta: WorkflowCommandMeta;
 	sessionID: SessionID;
 	executionID?: WorkflowExecutionID;
-	boundary: SessionConversationBoundary;
-	source: SessionMessageProvenance;
-	messages: SessionConversationMessage[];
+	boundary: ConversationBoundary;
+	source: MessageProvenance;
+	messages: ConversationMessage[];
 }
 
 export interface WorkflowRuntimeEvent {

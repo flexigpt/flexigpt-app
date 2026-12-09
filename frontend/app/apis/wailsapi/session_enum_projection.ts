@@ -1,17 +1,17 @@
 import type { AttachmentHandle, AttachmentReference } from '@/spec/attachment';
 import type { ToolOutputItemUnion } from '@/spec/inference';
 import type {
-	SessionActiveSkillOverride,
-	SessionArtifactOverride,
+	ActiveSkillOverride,
+	ArtifactOverride,
+	Continuation,
+	ConversationMessage,
+	InstructionOverride,
+	ModelDefaultsOverride,
 	SessionConfiguration,
-	SessionContinuation,
-	SessionConversationMessage,
-	SessionInstructionOverride,
-	SessionModelDefaultsOverride,
-	SessionToolOverride,
-	SessionTurnOwner,
-	SessionUserInput,
-	SessionWorkspaceSelectionIntent,
+	ToolOverride,
+	TurnOwner,
+	UserInput,
+	WorkspaceSelectionIntent,
 } from '@/spec/session_base';
 import type { MCPServerOverride, MCPServerSelection } from '@/spec/session_base_mcp';
 import type {
@@ -181,7 +181,7 @@ function sessionToolResultToWails(result: SessionToolResult, field: string): Ses
 	};
 }
 
-function turnOwnerToWails(owner: SessionTurnOwner, field: string): SessionTurnOwner {
+function turnOwnerToWails(owner: TurnOwner, field: string): TurnOwner {
 	const category = optionalEnumToWails(owner.category, SessionTurnOwnerCategory, `${field}.category`);
 
 	return {
@@ -190,10 +190,7 @@ function turnOwnerToWails(owner: SessionTurnOwner, field: string): SessionTurnOw
 	};
 }
 
-export function sessionConversationMessageToWails(
-	message: SessionConversationMessage,
-	field: string
-): SessionConversationMessage {
+export function sessionConversationMessageToWails(message: ConversationMessage, field: string): ConversationMessage {
 	const { attachments, inputOwner, provenance, toolResults, ...rest } = message;
 
 	return {
@@ -225,7 +222,7 @@ export function sessionConversationMessageToWails(
 	};
 }
 
-export function sessionUserInputToWails(input: SessionUserInput, field: string): SessionUserInput {
+export function sessionUserInputToWails(input: UserInput, field: string): UserInput {
 	const { attachmentReferences, attachments, ...rest } = input;
 
 	return {
@@ -247,38 +244,35 @@ export function sessionUserInputToWails(input: SessionUserInput, field: string):
 	};
 }
 
-function artifactOverrideToWails(override: SessionArtifactOverride, field: string): SessionArtifactOverride {
+function artifactOverrideToWails(override: ArtifactOverride, field: string): ArtifactOverride {
 	return {
 		...override,
 		mode: enumToWails(override.mode, SessionCollectionOverrideMode, `${field}.mode`),
 	};
 }
 
-function instructionOverrideToWails(override: SessionInstructionOverride, field: string): SessionInstructionOverride {
+function instructionOverrideToWails(override: InstructionOverride, field: string): InstructionOverride {
 	return {
 		...override,
 		mode: enumToWails(override.mode, SessionCollectionOverrideMode, `${field}.mode`),
 	};
 }
 
-function toolOverrideToWails(override: SessionToolOverride, field: string): SessionToolOverride {
+function toolOverrideToWails(override: ToolOverride, field: string): ToolOverride {
 	return {
 		...override,
 		mode: enumToWails(override.mode, SessionCollectionOverrideMode, `${field}.mode`),
 	};
 }
 
-function activeSkillOverrideToWails(override: SessionActiveSkillOverride, field: string): SessionActiveSkillOverride {
+function activeSkillOverrideToWails(override: ActiveSkillOverride, field: string): ActiveSkillOverride {
 	return {
 		...override,
 		mode: enumToWails(override.mode, SessionActivityOverrideMode, `${field}.mode`),
 	};
 }
 
-function modelDefaultsOverrideToWails(
-	override: SessionModelDefaultsOverride,
-	field: string
-): SessionModelDefaultsOverride {
+function modelDefaultsOverrideToWails(override: ModelDefaultsOverride, field: string): ModelDefaultsOverride {
 	const { clear, ...rest } = override;
 
 	return {
@@ -308,10 +302,7 @@ function mcpServerOverrideToWails(override: MCPServerOverride, field: string): M
 	};
 }
 
-function workspaceSelectionToWails(
-	selection: SessionWorkspaceSelectionIntent,
-	field: string
-): SessionWorkspaceSelectionIntent {
+function workspaceSelectionToWails(selection: WorkspaceSelectionIntent, field: string): WorkspaceSelectionIntent {
 	const { context, mcp, skills, ...rest } = selection;
 
 	return {
@@ -375,7 +366,7 @@ export function sessionConfigurationToWails(configuration: SessionConfiguration,
 	};
 }
 
-export function sessionContinuationToWails(input: SessionContinuation, field: string): SessionContinuation {
+export function sessionContinuationToWails(input: Continuation, field: string): Continuation {
 	const { attachmentReferences, attachments, defaults, ...rest } = input;
 
 	return {

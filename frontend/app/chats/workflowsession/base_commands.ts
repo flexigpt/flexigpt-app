@@ -1,4 +1,4 @@
-import type { SessionSnapshot, SessionTurn } from '@/spec/session_base';
+import type { SessionSnapshot, Turn } from '@/spec/session_base';
 import type { SessionCommandMeta, SessionRevision } from '@/spec/session_base_core';
 import { SessionTurnState } from '@/spec/session_base';
 
@@ -36,7 +36,7 @@ export function requireAcceptedSessionCommand<
 	throw new Error(receipt.message?.trim() || `${operation} was rejected by the Session Runtime.`);
 }
 
-function isTerminalSessionTurn(turn: SessionTurn | undefined): boolean {
+function isTerminalSessionTurn(turn: Turn | undefined): boolean {
 	if (!turn) {
 		return true;
 	}
@@ -56,7 +56,7 @@ function sessionTurnTimestampMilliseconds(value: string | undefined): number {
 // Go serializes time.Time as RFC3339Nano, where the fractional part is
 // optional. A lexical comparison can therefore rank "...:01Z" after
 // "...:01.100Z", even though the latter is newer.
-function compareSessionTurnsNewestFirst(left: SessionTurn, right: SessionTurn): number {
+function compareSessionTurnsNewestFirst(left: Turn, right: Turn): number {
 	const leftUpdatedAt = sessionTurnTimestampMilliseconds(left.updatedAt);
 	const rightUpdatedAt = sessionTurnTimestampMilliseconds(right.updatedAt);
 	if (leftUpdatedAt !== rightUpdatedAt) {
@@ -72,7 +72,7 @@ function compareSessionTurnsNewestFirst(left: SessionTurn, right: SessionTurn): 
 	return right.id.localeCompare(left.id);
 }
 
-export function selectedSessionTurn(snapshot: SessionSnapshot, preferredTurnID?: string): SessionTurn | undefined {
+export function selectedSessionTurn(snapshot: SessionSnapshot, preferredTurnID?: string): Turn | undefined {
 	if (preferredTurnID) {
 		const preferred = snapshot.turns.find(turn => turn.id === preferredTurnID);
 		if (preferred) {

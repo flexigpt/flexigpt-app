@@ -1,6 +1,6 @@
 import type { AgentCapabilityOccurrence, AgentResolution, AgentView } from '@/spec/agent';
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
-import type { SessionActiveSkillOverride } from '@/spec/session_base';
+import type { ActiveSkillOverride } from '@/spec/session_base';
 import { AgentSkillUseMode, isAgentSkillUseAsInstructions } from '@/spec/agent';
 import { CapabilityResolutionStatus } from '@/spec/artifact';
 import { SessionActivityOverrideMode } from '@/spec/session_base_core';
@@ -37,7 +37,7 @@ export interface AgentInstructionSourceDeclaration {
 }
 
 export interface AgentSkillActivityChange {
-	override?: SessionActiveSkillOverride;
+	override?: ActiveSkillOverride;
 	releasedOverrideKey?: string;
 }
 
@@ -169,7 +169,7 @@ export function projectAgentInstructionSources(
 
 export function effectiveAgentSkillActive(
 	projection: AgentSkillProjection,
-	override: SessionActiveSkillOverride | undefined
+	override: ActiveSkillOverride | undefined
 ): boolean {
 	switch (override?.mode) {
 		case SessionActivityOverrideMode.Activate:

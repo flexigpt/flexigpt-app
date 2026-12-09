@@ -8,11 +8,11 @@ import type {
 } from '@/spec/inference';
 import type { MCPContent } from '@/spec/mcp';
 import type {
+	ConversationMessage,
+	ModelOperation,
 	SessionConfiguration,
-	SessionConversationMessage,
-	SessionModelOperation,
 	SessionSnapshot,
-	SessionTurn,
+	Turn,
 	UIConversation,
 	UIConversationMessage,
 } from '@/spec/session_base';
@@ -29,16 +29,16 @@ import { deriveUIFieldsFromOutputUnion } from '@/chats/conversation/completion_h
 
 interface IndexedToolCall {
 	call: SessionToolCall;
-	turn: SessionTurn;
+	turn: Turn;
 }
 
 interface IndexedOperation {
-	operation: SessionModelOperation;
-	turn: SessionTurn;
+	operation: ModelOperation;
+	turn: Turn;
 }
 
 interface SessionTurnIndex {
-	turnsByOperationID: Map<string, SessionTurn>;
+	turnsByOperationID: Map<string, Turn>;
 	callsByOperationID: Map<string, SessionToolCall[]>;
 	callsByID: Map<string, IndexedToolCall>;
 	appsByTurnID: Map<string, Map<string, MCPAppInstance>>;
@@ -76,7 +76,7 @@ export function decodeSessionOpaqueJSON<T>(value: unknown): T | undefined {
 	return undefined;
 }
 
-function debugDetailsForOperation(operation: SessionModelOperation | undefined): unknown {
+function debugDetailsForOperation(operation: ModelOperation | undefined): unknown {
 	if (operation?.debugDetails !== undefined && operation.debugDetails !== null) {
 		return redactInternalPresentationFields(decodeSessionOpaqueJSON<unknown>(operation.debugDetails));
 	}
@@ -84,7 +84,7 @@ function debugDetailsForOperation(operation: SessionModelOperation | undefined):
 	return undefined;
 }
 
-function debugDetailsErrorForOperation(operation: SessionModelOperation | undefined): string | undefined {
+function debugDetailsErrorForOperation(operation: ModelOperation | undefined): string | undefined {
 	const value = operation?.debugDetailsError;
 	if (typeof value !== 'string') {
 		return undefined;
@@ -95,7 +95,7 @@ function debugDetailsErrorForOperation(operation: SessionModelOperation | undefi
 }
 
 function indexTurns(snapshot: SessionSnapshot): SessionTurnIndex {
-	const turnsByOperationID = new Map<string, SessionTurn>();
+	const turnsByOperationID = new Map<string, Turn>();
 	const callsByOperationID = new Map<string, SessionToolCall[]>();
 	const callsByID = new Map<string, IndexedToolCall>();
 	const appsByTurnID = new Map<string, Map<string, MCPAppInstance>>();
@@ -154,7 +154,7 @@ function messageRole(role: SessionMessageRole): RoleEnum {
 	}
 }
 
-function messageStatus(message: SessionConversationMessage, operation?: SessionModelOperation): Status {
+function messageStatus(message: ConversationMessage, operation?: ModelOperation): Status {
 	if (message.status === Status.Cancelled || operation?.state === SessionOperationState.Cancelled) {
 		return Status.Cancelled;
 	}
@@ -180,7 +180,7 @@ function messageStatus(message: SessionConversationMessage, operation?: SessionM
 }
 
 function terminalReasoningContents(
-	operation: SessionModelOperation | undefined,
+	operation: ModelOperation | undefined,
 	derived: ReasoningContent[] | undefined,
 	terminal: boolean
 ): ReasoningContent[] | undefined {
@@ -309,7 +309,7 @@ function uiToolOutputsFromSessionResult(
 function appRenderTarget(
 	app: MCPAppInstance | undefined,
 	sessionSnapshot: SessionSnapshot,
-	turn: SessionTurn | undefined
+	turn: Turn | undefined
 ): UIMCPAppRenderTarget | undefined {
 	if (!app || !turn) {
 		return undefined;
@@ -329,7 +329,7 @@ function appRenderTarget(
 function toolOutputFromResult(
 	result: SessionToolResult,
 	call: SessionToolCall | undefined,
-	turn: SessionTurn | undefined,
+	turn: Turn | undefined,
 	sessionSnapshot: SessionSnapshot,
 	appsByID: Map<string, MCPAppInstance> | undefined
 ): UIToolOutput {
@@ -405,7 +405,7 @@ function uiToolCallFromSession(call: SessionToolCall): UIToolCall {
 
 export function projectSessionTurnToolActivity(
 	snapshot: SessionSnapshot,
-	turn: SessionTurn | undefined
+	turn: Turn | undefined
 ): {
 	calls: UIToolCall[];
 	outputs: UIToolOutput[];
@@ -477,7 +477,7 @@ export function sessionConfigurationForMessage(
 	return undefined;
 }
 
-function protocolOutputs(message: SessionConversationMessage): OutputUnion[] {
+function protocolOutputs(message: ConversationMessage): OutputUnion[] {
 	const output: OutputUnion[] = [];
 
 	for (const raw of message.protocolOutputs ?? []) {
@@ -497,7 +497,7 @@ function protocolOutputs(message: SessionConversationMessage): OutputUnion[] {
  * used by runtime setup when protocol inputs are unavailable.
  */
 function projectConversationMessage(
-	message: SessionConversationMessage,
+	message: ConversationMessage,
 	sessionSnapshot: SessionSnapshot,
 	index: SessionTurnIndex
 ): UIConversationMessage {
@@ -545,7 +545,7 @@ function projectConversationMessage(
 	const projectToolResult = (
 		result: SessionToolResult,
 		call: SessionToolCall | undefined,
-		turn: SessionTurn | undefined
+		turn: Turn | undefined
 	): UIToolOutput => {
 		const apps = turn ? index.appsByTurnID.get(turn.id) : appsByID;
 		return toolOutputFromResult(result, call, turn, sessionSnapshot, apps);
@@ -610,7 +610,7 @@ function projectConversationMessage(
 	};
 }
 
-function projectActiveOperation(turn: SessionTurn): UIConversationMessage | undefined {
+function projectActiveOperation(turn: Turn): UIConversationMessage | undefined {
 	const operation = turn.modelOperations?.find(candidate => candidate.id === turn.activeModelOperationID);
 
 	if (!operation) {
@@ -653,7 +653,7 @@ function projectActiveOperation(turn: SessionTurn): UIConversationMessage | unde
 	};
 }
 
-function latestConversationUserMessageID(messages: SessionConversationMessage[]): string | undefined {
+function latestConversationUserMessageID(messages: ConversationMessage[]): string | undefined {
 	for (let index = messages.length - 1; index >= 0; index -= 1) {
 		const message = messages[index];
 		if (message.role === SessionMessageRole.User) {
@@ -664,10 +664,7 @@ function latestConversationUserMessageID(messages: SessionConversationMessage[])
 	return undefined;
 }
 
-function projectTerminalTurnOutcome(
-	turn: SessionTurn,
-	messages: SessionConversationMessage[]
-): UIConversationMessage | undefined {
+function projectTerminalTurnOutcome(turn: Turn, messages: ConversationMessage[]): UIConversationMessage | undefined {
 	if (turn.state !== SessionTurnState.Failed && turn.state !== SessionTurnState.Cancelled) {
 		return undefined;
 	}
@@ -765,7 +762,7 @@ export function projectSessionSnapshotToConversation(snapshot: SessionSnapshot):
 	};
 }
 
-export function sessionTurnIsActive(turn: SessionTurn | undefined): boolean {
+export function sessionTurnIsActive(turn: Turn | undefined): boolean {
 	return Boolean(
 		turn &&
 		turn.state !== SessionTurnState.Completed &&

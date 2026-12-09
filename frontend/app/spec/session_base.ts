@@ -179,59 +179,59 @@ export enum SessionPreparedContributionKind {
 	MCP = 'mcp',
 }
 
-export interface SessionTurnOwner {
+export interface TurnOwner {
 	category?: SessionTurnOwnerCategory;
 	id?: string;
 }
 
-export interface SessionInteractionScope {
+export interface InteractionScope {
 	id?: string;
 	isolated?: boolean;
 }
 
-export interface SessionTurnExecutionPolicy {
+export interface TurnExecutionPolicy {
 	mode?: SessionTurnExecutionMode;
 }
 
-export interface SessionArtifactOverride {
+export interface ArtifactOverride {
 	key: string;
 	mode: SessionCollectionOverrideMode;
 	value?: SessionArtifactSelection;
 }
 
-interface SessionInstructionSelection {
+interface InstructionSelection {
 	key?: string;
 	artifact?: SessionArtifactSelection;
 	text?: string;
 	label?: string;
 }
 
-export interface SessionInstructionOverride {
+export interface InstructionOverride {
 	key: string;
 	mode: SessionCollectionOverrideMode;
-	value?: SessionInstructionSelection;
+	value?: InstructionSelection;
 }
 
-interface SessionToolSelectionIntent {
+interface ToolSelectionIntent {
 	key?: string;
 	artifact: SessionArtifactSelection;
 	userArguments?: SessionOpaqueJSON;
 	autoExecute?: boolean;
 }
 
-export interface SessionToolOverride {
+export interface ToolOverride {
 	key: string;
 	mode: SessionCollectionOverrideMode;
-	value?: SessionToolSelectionIntent;
+	value?: ToolSelectionIntent;
 }
 
-export interface SessionActiveSkillOverride {
+export interface ActiveSkillOverride {
 	key: string;
 	mode: SessionActivityOverrideMode;
 	value?: SessionArtifactSelection;
 }
 
-interface SessionModelReasoningOverride {
+interface ModelReasoningOverride {
 	type?: string;
 	level?: string;
 	tokens?: number;
@@ -240,71 +240,71 @@ interface SessionModelReasoningOverride {
 	mode?: string;
 }
 
-interface SessionModelCacheControlOverride {
+interface ModelCacheControlOverride {
 	kind?: string;
 	ttl?: string;
 	key?: string;
 }
 
-interface SessionModelOutputJSONSchemaOverride {
+interface ModelOutputJSONSchemaOverride {
 	name?: string;
 	description?: string;
 	schema?: SessionOpaqueJSON;
 	strict?: boolean;
 }
 
-interface SessionModelOutputFormatOverride {
+interface ModelOutputFormatOverride {
 	kind?: string;
-	jsonSchema?: SessionModelOutputJSONSchemaOverride;
+	jsonSchema?: ModelOutputJSONSchemaOverride;
 }
 
-interface SessionModelOutputOverride {
+interface ModelOutputOverride {
 	verbosity?: string;
-	format?: SessionModelOutputFormatOverride;
+	format?: ModelOutputFormatOverride;
 }
 
-export interface SessionModelDefaultsOverride {
+export interface ModelDefaultsOverride {
 	stream?: boolean;
 	maxPromptTokens?: number;
 	maxOutputTokens?: number;
 	temperature?: number;
 	systemPrompt?: string;
 	timeoutMS?: number;
-	reasoning?: SessionModelReasoningOverride;
-	cacheControl?: SessionModelCacheControlOverride;
-	output?: SessionModelOutputOverride;
+	reasoning?: ModelReasoningOverride;
+	cacheControl?: ModelCacheControlOverride;
+	output?: ModelOutputOverride;
 	stopSequences?: string[];
 	adapterParameters?: Record<string, SessionOpaqueJSON>;
 	clear?: SessionModelDefaultField[];
 }
 
-interface SessionHistorySelection {
+interface HistorySelection {
 	all?: boolean;
 	includePreviousUserTurns?: number;
 }
 
-export interface SessionWorkspaceSelectionIntent {
+export interface WorkspaceSelectionIntent {
 	workspace: SessionArtifactSelection;
-	context?: SessionArtifactOverride[];
-	skills?: SessionArtifactOverride[];
+	context?: ArtifactOverride[];
+	skills?: ArtifactOverride[];
 	mcp?: MCPServerOverride[];
 }
 
 export interface SessionConfiguration {
 	agent?: SessionArtifactSelection;
-	workspace?: SessionWorkspaceSelectionIntent;
+	workspace?: WorkspaceSelectionIntent;
 	model?: SessionArtifactSelection;
-	modelOverrides?: SessionModelDefaultsOverride;
-	instructions?: SessionInstructionOverride[];
-	tools?: SessionToolOverride[];
-	skills?: SessionArtifactOverride[];
-	activeSkills?: SessionActiveSkillOverride[];
+	modelOverrides?: ModelDefaultsOverride;
+	instructions?: InstructionOverride[];
+	tools?: ToolOverride[];
+	skills?: ArtifactOverride[];
+	activeSkills?: ActiveSkillOverride[];
 	mcp?: MCPServerOverride[];
-	history?: SessionHistorySelection;
+	history?: HistorySelection;
 	metadata?: SessionOpaqueJSON;
 }
 
-export interface SessionUserInput {
+export interface UserInput {
 	text?: string;
 	attachments?: AttachmentHandle[];
 	attachmentReferences?: AttachmentReference[];
@@ -312,7 +312,7 @@ export interface SessionUserInput {
 	metadata?: SessionOpaqueJSON;
 }
 
-export interface SessionContinuation {
+export interface Continuation {
 	revision: SessionRevision;
 	consumedRevision?: SessionRevision;
 	messageID?: MessageID;
@@ -347,26 +347,26 @@ export interface InstructionSkillPreviewResult {
 	text: string;
 }
 
-export interface SessionTurnLimits {
+export interface TurnLimits {
 	maxModelOperations?: number;
 	maxToolAttempts?: number;
 }
 
-interface SessionAutomationHold {
+interface AutomationHold {
 	enabled: boolean;
 	scope?: SessionAutomationHoldScope;
 	targetOperationID?: ModelOperationID;
 	setByCommandID?: CommandID;
 }
 
-interface SessionAutomationControls {
-	automaticTools: SessionAutomationHold;
-	automaticContinuation: SessionAutomationHold;
+interface AutomationControls {
+	automaticTools: AutomationHold;
+	automaticContinuation: AutomationHold;
 	paused: boolean;
 	cancellationRequested: boolean;
 }
 
-interface SessionSkillState {
+interface SkillSessionState {
 	id?: string;
 	generation: SessionRevision;
 	establishedGeneration?: SessionRevision;
@@ -374,22 +374,22 @@ interface SessionSkillState {
 	active?: SessionArtifactReference[];
 }
 
-export interface SessionConversationBoundary {
+export interface ConversationBoundary {
 	revision: SessionRevision;
 	epoch: SessionRevision;
 	messageID?: MessageID;
 }
 
-export interface SessionMessageProvenance {
-	owner: SessionTurnOwner;
+export interface MessageProvenance {
+	owner: TurnOwner;
 	turnID?: TurnID;
 	operationID?: ModelOperationID;
 	messageIDs?: MessageID[];
 }
 
-export interface SessionConversationMessage {
-	inputOwner?: SessionTurnOwner;
-	provenance?: SessionMessageProvenance;
+export interface ConversationMessage {
+	inputOwner?: TurnOwner;
+	provenance?: MessageProvenance;
 	id: MessageID;
 	createdAt: string;
 	role: SessionMessageRole;
@@ -403,61 +403,61 @@ export interface SessionConversationMessage {
 	appContext?: MCPAppContextUpdate[];
 	injectedContext?: string[];
 	modelOperationID?: ModelOperationID;
-	error?: SessionOperationError;
+	error?: OperationError;
 	metadata?: SessionOpaqueJSON;
 	runtimeMetadata?: SessionOpaqueJSON;
 }
 
-interface SessionConversation {
+interface Conversation {
 	revision: SessionRevision;
 	epoch: SessionRevision;
-	messages: SessionConversationMessage[];
+	messages: ConversationMessage[];
 }
 
-interface SessionSkillResolutionState {
+interface SkillResolutionState {
 	enabled: boolean;
 	active: boolean;
 	sessionAvailable: boolean;
 }
 
-interface SessionWorkspaceContextResolution {
+interface WorkspaceContextResolution {
 	outcome: SessionWorkspaceContextOutcome;
 	diagnosticSummary?: string;
 }
 
-interface SessionMCPToolResolution {
+interface MCPToolResolution {
 	displayName: string;
 	description?: string;
 	availability: SessionMCPSelectionAvailability;
 }
 
-interface SessionMCPResourceResolution {
+interface MCPResourceResolution {
 	displayName: string;
 	description?: string;
 	availability: SessionMCPSelectionAvailability;
 }
 
-interface SessionMCPResourceTemplateResolution {
+interface MCPResourceTemplateResolution {
 	displayName: string;
 	description?: string;
 	availability: SessionMCPSelectionAvailability;
 }
 
-interface SessionMCPPromptResolution {
+interface MCPPromptResolution {
 	displayName: string;
 	description?: string;
 	availability: SessionMCPSelectionAvailability;
 }
 
-interface SessionMCPResolutionDetails {
+interface MCPResolutionDetails {
 	instructionsIncluded: boolean;
-	tools?: SessionMCPToolResolution[];
-	resources?: SessionMCPResourceResolution[];
-	resourceTemplates?: SessionMCPResourceTemplateResolution[];
-	prompts?: SessionMCPPromptResolution[];
+	tools?: MCPToolResolution[];
+	resources?: MCPResourceResolution[];
+	resourceTemplates?: MCPResourceTemplateResolution[];
+	prompts?: MCPPromptResolution[];
 }
 
-interface SessionResolvedArtifact {
+interface ResolvedArtifact {
 	rootID: ArtifactRef['rootID'];
 	artifactID: ArtifactRef['artifactID'];
 	revision?: SessionRevision;
@@ -468,57 +468,57 @@ interface SessionResolvedArtifact {
 	sourceLocations?: string[];
 }
 
-export interface SessionResolutionItem {
+export interface ResolutionItem {
 	key: string;
 	kind: string;
 	owner: SessionConfigurationOwner;
 	state: SessionResolutionState;
 	selected?: SessionArtifactSelection;
-	used?: SessionResolvedArtifact;
+	used?: ResolvedArtifact;
 	reason?: string;
-	skill?: SessionSkillResolutionState;
-	workspaceContext?: SessionWorkspaceContextResolution;
-	mcp?: SessionMCPResolutionDetails;
+	skill?: SkillResolutionState;
+	workspaceContext?: WorkspaceContextResolution;
+	mcp?: MCPResolutionDetails;
 }
 
-interface SessionResolutionDiagnostic {
+interface ResolutionDiagnostic {
 	severity: SessionDiagnosticSeverity;
 	code: string;
 	message: string;
 	key?: string;
 }
 
-interface SessionPreparedContributionOrder {
+interface PreparedContributionOrder {
 	kind: SessionPreparedContributionKind;
 	key: string;
 	owner: SessionConfigurationOwner;
 }
 
-export interface SessionOperationResolutionSummary {
+export interface OperationResolutionSummary {
 	version: number;
-	agent?: SessionResolutionItem;
-	workspace?: SessionResolutionItem;
-	model?: SessionResolutionItem;
-	instructions?: SessionResolutionItem[];
-	tools?: SessionResolutionItem[];
-	skills?: SessionResolutionItem[];
-	mcp?: SessionResolutionItem[];
-	attachments?: SessionResolutionItem[];
-	diagnostics?: SessionResolutionDiagnostic[];
-	contributionOrder?: SessionPreparedContributionOrder[];
+	agent?: ResolutionItem;
+	workspace?: ResolutionItem;
+	model?: ResolutionItem;
+	instructions?: ResolutionItem[];
+	tools?: ResolutionItem[];
+	skills?: ResolutionItem[];
+	mcp?: ResolutionItem[];
+	attachments?: ResolutionItem[];
+	diagnostics?: ResolutionDiagnostic[];
+	contributionOrder?: PreparedContributionOrder[];
 }
 
-interface SessionOperationPreparationFailureDetails {
+interface OperationPreparationFailureDetails {
 	code: string;
 	message: string;
-	resolution: SessionOperationResolutionSummary;
+	resolution: OperationResolutionSummary;
 }
 
-interface SessionOperationPreparation {
+interface OperationPreparation {
 	state: SessionPreparationState;
 	fingerprint?: string;
 	preparedAt?: string;
-	resolution: SessionOperationResolutionSummary;
+	resolution: OperationResolutionSummary;
 	effectiveSkills?: SessionArtifactReference[];
 	activeSkills?: SessionArtifactReference[];
 	runtimeConfiguration?: SessionOpaqueJSON;
@@ -528,35 +528,35 @@ interface SessionOperationPreparation {
 	providerToolProposals?: SessionToolCallProposal[];
 }
 
-interface SessionOperationError {
+interface OperationError {
 	code: string;
 	message: string;
 }
 
-export interface SessionCapturedInvocation {
+export interface CapturedInvocation {
 	toolChoices?: SessionPreparedToolChoice[];
-	contributionOrder?: SessionPreparedContributionOrder[];
-	sourceDiagnostics?: SessionResolutionDiagnostic[];
+	contributionOrder?: PreparedContributionOrder[];
+	sourceDiagnostics?: ResolutionDiagnostic[];
 }
 
-export interface SessionModelOperation {
+export interface ModelOperation {
 	id: ModelOperationID;
 	state: SessionOperationState;
 	startedAt?: string;
 	finishedAt?: string;
 	automatic?: boolean;
 	defaults: SessionConfiguration;
-	history?: SessionConversationMessage[];
-	current: SessionConversationMessage;
-	capturedInvocation?: SessionCapturedInvocation;
+	history?: ConversationMessage[];
+	current: ConversationMessage;
+	capturedInvocation?: CapturedInvocation;
 	continuationRevision?: SessionRevision;
 	reusesConversationInput?: boolean;
 	streamedText?: string;
 	streamedThinking?: string;
 	protocolOutputs?: SessionOpaqueJSON[];
 	toolCallIDs?: ToolCallID[];
-	error?: SessionOperationError;
-	preparation: SessionOperationPreparation;
+	error?: OperationError;
+	preparation: OperationPreparation;
 	usable: boolean;
 	usage?: InferenceUsage;
 	debugDetails?: SessionOpaqueJSON;
@@ -565,51 +565,51 @@ export interface SessionModelOperation {
 	runtimeMetadata?: SessionOpaqueJSON;
 }
 
-interface SessionDriverState {
+interface DriverState {
 	kind: string;
 	version: number;
 	data?: SessionOpaqueJSON;
 }
 
-interface SessionTurnUsage {
+interface TurnUsage {
 	modelOperations: number;
 	toolAttempts: number;
 }
 
-interface SessionTurnOutcome {
+interface TurnOutcome {
 	kind: SessionTurnOutcomeKind;
 	code?: string;
 	message?: string;
 }
 
-export interface SessionTurn {
+export interface Turn {
 	id: TurnID;
 	sessionID: SessionID;
 	parentTurnID: TurnID;
 	rootTurnID: TurnID;
-	owner: SessionTurnOwner;
-	scope: SessionInteractionScope;
-	policy: SessionTurnExecutionPolicy;
-	transcript: SessionConversationMessage[];
+	owner: TurnOwner;
+	scope: InteractionScope;
+	policy: TurnExecutionPolicy;
+	transcript: ConversationMessage[];
 	revision: SessionRevision;
 	state: SessionTurnState;
 	createdAt: string;
 	updatedAt: string;
-	driver: SessionDriverState;
+	driver: DriverState;
 	defaults: SessionConfiguration;
-	skillState: SessionSkillState;
-	controls: SessionAutomationControls;
-	limits: SessionTurnLimits;
-	usage: SessionTurnUsage;
-	continuation: SessionContinuation;
-	modelOperations?: SessionModelOperation[];
+	skillState: SkillSessionState;
+	controls: AutomationControls;
+	limits: TurnLimits;
+	usage: TurnUsage;
+	continuation: Continuation;
+	modelOperations?: ModelOperation[];
 	toolCalls?: SessionToolCall[];
 	waits?: SessionWait[];
 	apps?: MCPAppInstance[];
 	requestedToolCallIDs?: ToolCallID[];
 	continuationRequested?: boolean;
 	activeModelOperationID?: ModelOperationID;
-	outcome?: SessionTurnOutcome;
+	outcome?: TurnOutcome;
 	eventSequence: number;
 }
 
@@ -631,7 +631,7 @@ export interface SessionCommandReceipt {
 	alreadyActiveToolCallIDs?: ToolCallID[];
 	starterText?: string;
 	message?: string;
-	preparationFailure?: SessionOperationPreparationFailureDetails;
+	preparationFailure?: OperationPreparationFailureDetails;
 }
 
 interface SessionCommandRecord {
@@ -648,15 +648,15 @@ export interface Session {
 	createdAt: string;
 	updatedAt: string;
 	defaults: SessionConfiguration;
-	conversation: SessionConversation;
-	turns: SessionTurn[];
+	conversation: Conversation;
+	turns: Turn[];
 	eventSequence: number;
 	commands?: SessionCommandRecord[];
 }
 
 export interface SessionSnapshot {
 	session: Session;
-	turns: SessionTurn[];
+	turns: Turn[];
 	sequence: number;
 }
 
@@ -668,14 +668,14 @@ export interface ConversationProjection {
 	title?: string;
 	createdAt: string;
 	updatedAt: string;
-	messages: SessionConversationMessage[];
+	messages: ConversationMessage[];
 	associatedTurnIDs?: TurnID[];
 }
 
-export interface SessionTurnSnapshot {
+export interface TurnSnapshot {
 	sessionID: SessionID;
 	sessionRevision: SessionRevision;
-	turn: SessionTurn;
+	turn: Turn;
 }
 
 export interface SessionListItem {
@@ -697,7 +697,7 @@ export interface TurnListItem {
 	createdAt: string;
 	updatedAt: string;
 	pendingWaitCount: number;
-	outcome?: SessionTurnOutcome;
+	outcome?: TurnOutcome;
 }
 
 /** @public */
@@ -713,9 +713,9 @@ export interface StartTurnCommand {
 	meta: SessionCommandMeta;
 	sessionID: SessionID;
 	turnID?: TurnID;
-	input: SessionUserInput;
+	input: UserInput;
 	defaults?: SessionConfiguration;
-	limits?: SessionTurnLimits;
+	limits?: TurnLimits;
 }
 
 export interface UpdateSessionConfigurationCommand {
@@ -741,7 +741,7 @@ export interface UpdateContinuationInputCommand {
 	sessionID: SessionID;
 	turnID: TurnID;
 	expectedInputRevision?: SessionRevision;
-	input: SessionContinuation;
+	input: Continuation;
 }
 
 export interface ContinueTurnCommand {
@@ -824,18 +824,18 @@ export interface EditAndResendCommand {
 	sessionID: SessionID;
 	replaceMessageID: MessageID;
 	turnID?: TurnID;
-	input: SessionUserInput;
+	input: UserInput;
 	carryForwardToolResultIDs?: ToolResultID[];
 	defaults?: SessionConfiguration;
-	limits?: SessionTurnLimits;
+	limits?: TurnLimits;
 }
 
-export interface SessionPreparedConversationInput {
+export interface PreparedConversationInput {
 	sessionID: SessionID;
-	owner: SessionTurnOwner;
-	boundary: SessionConversationBoundary;
-	resultBoundary: SessionConversationBoundary;
-	current: SessionConversationMessage;
+	owner: TurnOwner;
+	boundary: ConversationBoundary;
+	resultBoundary: ConversationBoundary;
+	current: ConversationMessage;
 	defaults: SessionConfiguration;
 	persistConfiguration: boolean;
 	replaceMessageID?: MessageID;
@@ -918,7 +918,7 @@ export interface UIConversationMessage {
 	mcpAppContextUpdates?: UIMCPAppModelContextUpdate[];
 	attachments?: Attachment[];
 	attachmentHandles?: AttachmentHandle[];
-	operationResolution?: SessionOperationResolutionSummary;
+	operationResolution?: OperationResolutionSummary;
 	appContextUpdates?: MCPAppContextUpdate[];
 	enabledSkillRefs?: ArtifactRef[];
 	activeSkillRefs?: ArtifactRef[];

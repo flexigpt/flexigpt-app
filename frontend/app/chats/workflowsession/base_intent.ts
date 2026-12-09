@@ -1,13 +1,13 @@
 import type { ArtifactRef } from '@/spec/artifact';
 import type { UIModelOption } from '@/spec/model';
 import type {
-	SessionActiveSkillOverride,
-	SessionArtifactOverride,
+	ActiveSkillOverride,
+	ArtifactOverride,
+	InstructionOverride,
+	ModelDefaultsOverride,
 	SessionConfiguration,
-	SessionInstructionOverride,
-	SessionModelDefaultsOverride,
-	SessionToolOverride,
-	SessionUserInput,
+	ToolOverride,
+	UserInput,
 } from '@/spec/session_base';
 import type { SessionArtifactSelection } from '@/spec/session_base_core';
 import type { MCPAppContextUpdate, MCPServerOverride, MCPServerSelection } from '@/spec/session_base_mcp';
@@ -26,7 +26,7 @@ import { sessionCapabilityKey } from '@/chats/workflowsession/base_capability_ke
 
 export interface SessionSubmissionIntent {
 	defaults: SessionConfiguration;
-	input: SessionUserInput;
+	input: UserInput;
 }
 
 function artifactSelection(ref: ArtifactRef, revision?: number, digest?: string): SessionArtifactSelection {
@@ -160,16 +160,16 @@ function mergeCollectionOverrides<T, O extends CollectionOverride<T>>(
 }
 
 function mergeToolOverrideValue(
-	previous: NonNullable<SessionToolOverride['value']> | undefined,
-	next: NonNullable<SessionToolOverride['value']>
-): NonNullable<SessionToolOverride['value']> {
+	previous: NonNullable<ToolOverride['value']> | undefined,
+	next: NonNullable<ToolOverride['value']>
+): NonNullable<ToolOverride['value']> {
 	return {
 		...cloneConfigurationValue(next),
 		artifact: preserveArtifactSelectionPins(previous?.artifact, next.artifact),
 	};
 }
 
-function hasArtifactToolOverride(override: SessionToolOverride): boolean {
+function hasArtifactToolOverride(override: ToolOverride): boolean {
 	return !override.value || Boolean(override.value.artifact);
 }
 
@@ -209,21 +209,21 @@ function mergeMCPServerSelection(
 }
 
 function mergeActiveSkillOverrides(
-	baseline: SessionActiveSkillOverride[] | undefined,
-	generated: SessionActiveSkillOverride[] | undefined,
+	baseline: ActiveSkillOverride[] | undefined,
+	generated: ActiveSkillOverride[] | undefined,
 	releasedRemoveKeys: ReadonlySet<string>
-): SessionActiveSkillOverride[] | undefined {
+): ActiveSkillOverride[] | undefined {
 	if (!baseline?.length) {
 		return generated?.length ? cloneConfigurationValue(generated) : undefined;
 	}
 
-	const generatedByKey = new Map<string, SessionActiveSkillOverride>();
+	const generatedByKey = new Map<string, ActiveSkillOverride>();
 	for (const override of generated ?? []) {
 		generatedByKey.set(override.key, override);
 	}
 
 	const emittedGeneratedKeys = new Set<string>();
-	const output: SessionActiveSkillOverride[] = [];
+	const output: ActiveSkillOverride[] = [];
 
 	for (const previous of baseline) {
 		const next = generatedByKey.get(previous.key);
@@ -274,10 +274,10 @@ function mergeActiveSkillOverrides(
 }
 
 function mergeInstructionOverrides(
-	baseline: SessionInstructionOverride[] | undefined,
-	generated: SessionInstructionOverride[] | undefined,
+	baseline: InstructionOverride[] | undefined,
+	generated: InstructionOverride[] | undefined,
 	releasedRemoveKeys: ReadonlySet<string>
-): SessionInstructionOverride[] | undefined {
+): InstructionOverride[] | undefined {
 	const next = [...(generated ?? [])];
 	const generatedKeys = new Set(next.map(override => override.key));
 
@@ -287,7 +287,7 @@ function mergeInstructionOverrides(
 		}
 	}
 
-	return mergeCollectionOverrides<NonNullable<SessionInstructionOverride['value']>, SessionInstructionOverride>(
+	return mergeCollectionOverrides<NonNullable<InstructionOverride['value']>, InstructionOverride>(
 		baseline,
 		next,
 		(previous, current) => ({
@@ -317,13 +317,13 @@ function mergeWorkspaceIntent(
 	return {
 		...cloneConfigurationValue(generated),
 		workspace: preserveArtifactSelectionPins(baseline.workspace, generated.workspace),
-		context: mergeCollectionOverrides<SessionArtifactSelection, SessionArtifactOverride>(
+		context: mergeCollectionOverrides<SessionArtifactSelection, ArtifactOverride>(
 			baseline.context,
 			generated.context,
 			(previous, current) => preserveArtifactSelectionPins(previous, current),
 			releasedRemoveKeys
 		),
-		skills: mergeCollectionOverrides<SessionArtifactSelection, SessionArtifactOverride>(
+		skills: mergeCollectionOverrides<SessionArtifactSelection, ArtifactOverride>(
 			baseline.skills,
 			generated.skills,
 			(previous, current) => preserveArtifactSelectionPins(previous, current),
@@ -372,7 +372,7 @@ function mergeSessionConfiguration(
 		modelOverrides: cloneConfigurationValue(generated.modelOverrides),
 		instructions: mergeInstructionOverrides(baseline.instructions, generated.instructions, releasedRemoveKeys),
 		tools: mergeCollectionOverrides(baselineTools, generatedTools, mergeToolOverrideValue, releasedRemoveKeys),
-		skills: mergeCollectionOverrides<SessionArtifactSelection, SessionArtifactOverride>(
+		skills: mergeCollectionOverrides<SessionArtifactSelection, ArtifactOverride>(
 			baseline.skills,
 			generated.skills,
 			(previous, current) => preserveArtifactSelectionPins(previous, current),
@@ -401,7 +401,7 @@ function nonSessionSkillKeysFromPayload(payload: EditorSubmitPayload): Set<strin
 	return keys;
 }
 
-function nonSessionSkillRemovalOverrides(keys: ReadonlySet<string>): SessionArtifactOverride[] {
+function nonSessionSkillRemovalOverrides(keys: ReadonlySet<string>): ArtifactOverride[] {
 	return [...keys].map(key => ({
 		key,
 		mode: SessionCollectionOverrideMode.Remove,
@@ -422,7 +422,7 @@ function parseOptionalJSON(raw: string | undefined, field: string): unknown {
 function modelOverridesFromComposer(
 	model: UIModelOption,
 	includeModelDefault: boolean | undefined
-): SessionModelDefaultsOverride {
+): ModelDefaultsOverride {
 	const defaults = model.requestPatch?.defaults;
 	const clear = new Set(model.requestPatch?.clear);
 
@@ -452,9 +452,9 @@ function modelOverridesFromComposer(
 	};
 }
 
-function toolOverridesFromChoices(payload: EditorSubmitPayload): SessionToolOverride[] {
+function toolOverridesFromChoices(payload: EditorSubmitPayload): ToolOverride[] {
 	const seen = new Set<string>();
-	const overrides: SessionToolOverride[] = [];
+	const overrides: ToolOverride[] = [];
 
 	for (const choice of payload.finalToolChoices) {
 		if (!choice.target?.artifact) {
@@ -486,10 +486,10 @@ function toolOverridesFromChoices(payload: EditorSubmitPayload): SessionToolOver
 function artifactOverridesForWorkspace(
 	baselineRefs: ArtifactRef[],
 	selectedRefs: Array<{ artifact: ArtifactRef }> | undefined
-): SessionArtifactOverride[] {
+): ArtifactOverride[] {
 	const selectedByKey = new Map((selectedRefs ?? []).map(value => [artifactRefKey(value.artifact), value.artifact]));
 	const baselineByKey = new Map(baselineRefs.map(ref => [artifactRefKey(ref), ref]));
-	const output: SessionArtifactOverride[] = [];
+	const output: ArtifactOverride[] = [];
 
 	for (const [key] of baselineByKey) {
 		if (!selectedByKey.has(key)) {
@@ -574,7 +574,7 @@ function workspaceSelectionFromPayload(payload: EditorSubmitPayload): SessionCon
 	};
 }
 
-function instructionOverridesFromPayload(payload: EditorSubmitPayload): SessionInstructionOverride[] {
+function instructionOverridesFromPayload(payload: EditorSubmitPayload): InstructionOverride[] {
 	const output = (payload.selectedSessionInstructionOverrides ?? []).map(override => structuredClone(override));
 	const text = payload.additionalSessionInstructionText?.trim();
 
@@ -583,7 +583,7 @@ function instructionOverridesFromPayload(payload: EditorSubmitPayload): SessionI
 	}
 
 	const key = 'inline:composer-system-instructions';
-	const inlineOverride: SessionInstructionOverride = {
+	const inlineOverride: InstructionOverride = {
 		key,
 		mode: SessionCollectionOverrideMode.Add,
 		value: {
@@ -613,7 +613,7 @@ function emptySessionConfiguration(): SessionConfiguration {
 function buildSessionConfiguration(
 	payload: EditorSubmitPayload,
 	model: UIModelOption,
-	composerToolOverrides: SessionToolOverride[],
+	composerToolOverrides: ToolOverride[],
 	skillOverrides: ReturnType<typeof skillOverridesFromPayload>,
 	agentExclusions: ReturnType<typeof agentCapabilityExclusionOverrides>,
 	composerMCPOverrides: MCPServerOverride[]
@@ -697,14 +697,14 @@ export async function buildSessionSubmissionIntent(
 }
 
 function agentCapabilityExclusionOverrides(exclusions: AgentCapabilityExclusion[] | undefined): {
-	instructions: SessionInstructionOverride[];
-	tools: SessionToolOverride[];
-	skills: SessionArtifactOverride[];
+	instructions: InstructionOverride[];
+	tools: ToolOverride[];
+	skills: ArtifactOverride[];
 	mcp: MCPServerOverride[];
 } {
-	const instructions: SessionInstructionOverride[] = [];
-	const tools: SessionToolOverride[] = [];
-	const skills: SessionArtifactOverride[] = [];
+	const instructions: InstructionOverride[] = [];
+	const tools: ToolOverride[] = [];
+	const skills: ArtifactOverride[] = [];
 	const mcp: MCPServerOverride[] = [];
 
 	for (const exclusion of exclusions ?? []) {
@@ -742,7 +742,7 @@ function agentCapabilityExclusionOverrides(exclusions: AgentCapabilityExclusion[
 
 function skillOverridesFromPayload(payload: EditorSubmitPayload) {
 	const seenEnabled = new Set<string>();
-	const skills: SessionArtifactOverride[] = [];
+	const skills: ArtifactOverride[] = [];
 
 	for (const selection of payload.enabledSkillSelections ?? payload.enabledSkillRefs ?? []) {
 		const ref = artifactSelection(
@@ -764,7 +764,7 @@ function skillOverridesFromPayload(payload: EditorSubmitPayload) {
 		});
 	}
 
-	const activeByKey = new Map<string, SessionActiveSkillOverride>();
+	const activeByKey = new Map<string, ActiveSkillOverride>();
 
 	for (const selection of payload.activeSkillSelections ?? payload.activeSkillRefs ?? []) {
 		const ref = artifactSelection(

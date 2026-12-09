@@ -1,12 +1,12 @@
 import type {
+	Continuation,
+	ConversationMessage,
 	ConversationProjection,
+	ModelOperation,
 	Session,
-	SessionContinuation,
-	SessionConversationMessage,
-	SessionModelOperation,
 	SessionSnapshot,
-	SessionTurn,
-	SessionTurnSnapshot,
+	Turn,
+	TurnSnapshot,
 } from '@/spec/session_base';
 import type { MCPAppContextContent, MCPAppContextUpdate } from '@/spec/session_base_mcp';
 
@@ -46,10 +46,10 @@ function appContextUpdateFromWails(value: unknown, operation: string): MCPAppCon
 	};
 }
 
-export function sessionConversationMessageFromWails(value: unknown, operation: string): SessionConversationMessage {
+export function sessionConversationMessageFromWails(value: unknown, operation: string): ConversationMessage {
 	const rawMessage = requiredObject<Record<string, unknown>>(value, operation);
 	assertSessionConversationMessageEnumContract(rawMessage, operation);
-	const message = requiredObject<SessionConversationMessage>(value, operation);
+	const message = requiredObject<ConversationMessage>(value, operation);
 
 	return {
 		...message,
@@ -62,10 +62,10 @@ export function sessionConversationMessageFromWails(value: unknown, operation: s
 	};
 }
 
-function continuationFromWails(value: unknown, operation: string): SessionContinuation {
+function continuationFromWails(value: unknown, operation: string): Continuation {
 	const rawContinuation = requiredObject<Record<string, unknown>>(value, operation);
 	assertSessionContinuationEnumContract(rawContinuation, operation);
-	const continuation = requiredObject<SessionContinuation>(value, operation);
+	const continuation = requiredObject<Continuation>(value, operation);
 
 	return {
 		...continuation,
@@ -78,10 +78,10 @@ function continuationFromWails(value: unknown, operation: string): SessionContin
 	};
 }
 
-function modelOperationFromWails(value: unknown, operation: string): SessionModelOperation {
+function modelOperationFromWails(value: unknown, operation: string): ModelOperation {
 	const rawOperation = requiredObject<Record<string, unknown>>(value, operation);
 	assertSessionModelOperationEnumContract(rawOperation, operation);
-	const modelOperation = requiredObject<SessionModelOperation>(value, operation);
+	const modelOperation = requiredObject<ModelOperation>(value, operation);
 
 	return {
 		...modelOperation,
@@ -115,10 +115,10 @@ export function sessionFromWails(value: unknown, operation: string): Session {
 	};
 }
 
-function sessionTurnFromWails(value: unknown, operation: string): SessionTurn {
+function sessionTurnFromWails(value: unknown, operation: string): Turn {
 	const rawTurn = requiredObject<Record<string, unknown>>(value, operation);
 	assertSessionTurnEnumContract(rawTurn, operation);
-	const turn = requiredObject<SessionTurn>(value, operation);
+	const turn = requiredObject<Turn>(value, operation);
 
 	return {
 		...turn,
@@ -147,7 +147,7 @@ export function sessionSnapshotFromWails(value: unknown, operation: string): Ses
 	};
 }
 
-export function sessionTurnSnapshotFromWails(value: unknown, operation: string): SessionTurnSnapshot {
+export function sessionTurnSnapshotFromWails(value: unknown, operation: string): TurnSnapshot {
 	const snapshot = requiredObject<Record<string, unknown>>(value, operation);
 
 	return {

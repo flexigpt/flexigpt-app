@@ -7,7 +7,7 @@ import type {
 	MCPRuntimeResourceTemplateSelection,
 	MCPRuntimeToolSelection,
 } from '@/spec/mcp';
-import type { SessionActiveSkillOverride, SessionArtifactOverride, SessionToolOverride } from '@/spec/session_base';
+import type { ActiveSkillOverride, ArtifactOverride, ToolOverride } from '@/spec/session_base';
 import type { SessionArtifactSelection } from '@/spec/session_base_core';
 import type { MCPServerOverride, MCPServerSelection, UIMCPConversationContext } from '@/spec/session_base_mcp';
 import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
@@ -56,9 +56,7 @@ function rawJSONText(value: unknown): string | undefined {
 	return encoded === undefined ? undefined : encoded;
 }
 
-export function effectiveArtifactSelections(
-	overrides: SessionArtifactOverride[] | undefined
-): SessionArtifactSelection[] {
+export function effectiveArtifactSelections(overrides: ArtifactOverride[] | undefined): SessionArtifactSelection[] {
 	const byKey = new Map<string, SessionArtifactSelection>();
 	const order: string[] = [];
 	let replacementStarted = false;
@@ -106,7 +104,7 @@ export function effectiveArtifactSelections(
 }
 
 export function effectiveActiveSkillSelections(
-	overrides: SessionActiveSkillOverride[] | undefined
+	overrides: ActiveSkillOverride[] | undefined
 ): SessionArtifactSelection[] {
 	const byKey = new Map<string, SessionArtifactSelection>();
 
@@ -130,8 +128,8 @@ export function effectiveActiveSkillSelections(
 	return [...byKey.values()];
 }
 
-function effectiveToolOverrides(overrides: SessionToolOverride[] | undefined): SessionToolOverride[] {
-	const byKey = new Map<string, SessionToolOverride>();
+function effectiveToolOverrides(overrides: ToolOverride[] | undefined): ToolOverride[] {
+	const byKey = new Map<string, ToolOverride>();
 	const order: string[] = [];
 	let replacementStarted = false;
 
@@ -172,7 +170,7 @@ function effectiveToolOverrides(overrides: SessionToolOverride[] | undefined): S
 }
 
 export async function hydrateSessionToolOverrides(
-	overrides: SessionToolOverride[] | undefined
+	overrides: ToolOverride[] | undefined
 ): Promise<{ choices: UIToolStoreChoice[]; issues: UIToolSelectionIssue[] }> {
 	const choices: UIToolStoreChoice[] = [];
 	const issues: UIToolSelectionIssue[] = [];

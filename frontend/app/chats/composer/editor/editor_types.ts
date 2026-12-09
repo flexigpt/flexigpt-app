@@ -1,7 +1,7 @@
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
 import type { Attachment, AttachmentHandle, UIAttachment } from '@/spec/attachment';
 import type { UIToolOutput } from '@/spec/inference';
-import type { SessionActiveSkillOverride, SessionConfiguration, SessionInstructionOverride } from '@/spec/session_base';
+import type { ActiveSkillOverride, InstructionOverride, SessionConfiguration } from '@/spec/session_base';
 import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/spec/session_base_core';
 import type { UIMCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_base_mcp';
 import type { WorkflowSubmitLimits } from '@/spec/session_workflow';
@@ -56,7 +56,7 @@ export interface EditorSubmitPayload {
 	 * separately so their raw mode, key, and pinned Artifact selection survive.
 	 */
 	additionalSessionInstructionText?: string;
-	selectedSessionInstructionOverrides?: SessionInstructionOverride[];
+	selectedSessionInstructionOverrides?: InstructionOverride[];
 	includeModelDefault?: boolean;
 	agentRef?: ArtifactRef;
 	agentSelection?: SessionArtifactSelection;
@@ -64,7 +64,7 @@ export interface EditorSubmitPayload {
 	modelSelectionSource?: 'session' | 'agent';
 	agentCapabilityExclusions?: AgentCapabilityExclusion[];
 	agentCapabilityInclusionKeys?: string[];
-	agentSkillActivityOverrides?: SessionActiveSkillOverride[];
+	agentSkillActivityOverrides?: ActiveSkillOverride[];
 	agentSkillActivityInclusionKeys?: string[];
 	sessionConfigurationBaseline?: SessionConfiguration;
 	attachedTools: UISelectedToolStoreChoice[];

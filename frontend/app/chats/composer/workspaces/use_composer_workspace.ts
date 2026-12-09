@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ArtifactRef, CapabilityOccurrence } from '@/spec/artifact';
-import type { SessionArtifactOverride, SessionWorkspaceSelectionIntent } from '@/spec/session_base';
+import type { ArtifactOverride, WorkspaceSelectionIntent } from '@/spec/session_base';
 import type { MCPServerOverride } from '@/spec/session_base_mcp';
 import type {
 	WorkspaceConversationResourceSelectionRef,
@@ -74,7 +74,7 @@ export interface ComposerWorkspaceController {
 	refreshWorkspaces: () => Promise<void>;
 	attachWorkspace: (workspace: ComposerWorkspaceCandidate) => Promise<void>;
 	restoreSelection: (selection?: WorkspaceConversationSelection, syncSkills?: boolean) => Promise<void>;
-	restoreSessionIntent: (intent?: SessionWorkspaceSelectionIntent, syncSkills?: boolean) => Promise<void>;
+	restoreSessionIntent: (intent?: WorkspaceSelectionIntent, syncSkills?: boolean) => Promise<void>;
 	detachWorkspace: (syncSkills?: boolean) => Promise<void>;
 	updateSelectionFromCurrentContents: () => Promise<void>;
 	toggleContext: (context: WorkspacePromptContribution, selected: boolean) => void;
@@ -169,7 +169,7 @@ function selectionFromPlan(
 
 function applyArtifactOverrides(
 	baseline: WorkspaceConversationResourceSelectionRef[],
-	overrides: SessionArtifactOverride[] | undefined
+	overrides: ArtifactOverride[] | undefined
 ): WorkspaceConversationResourceSelectionRef[] {
 	const byKey = new Map(baseline.map(value => [artifactRefKey(value.artifact), value] as const));
 	const order = baseline.map(value => artifactRefKey(value.artifact));
@@ -269,7 +269,7 @@ function applyMCPOverrides(
 function selectionFromSessionIntent(
 	candidate: ComposerWorkspaceCandidate,
 	plan: WorkspaceRuntimePlan,
-	intent: SessionWorkspaceSelectionIntent
+	intent: WorkspaceSelectionIntent
 ): WorkspaceConversationSelection {
 	const baseline = selectionFromPlan(candidate, plan);
 
@@ -390,7 +390,7 @@ export function useComposerWorkspace({
 			candidate: ComposerWorkspaceCandidate,
 			existingSelection?: WorkspaceConversationSelection,
 			syncSession = SkillSessionSyncMode.EnsureIfEnabled,
-			intent?: SessionWorkspaceSelectionIntent
+			intent?: WorkspaceSelectionIntent
 		) => {
 			const version = requestVersion.current + 1;
 			requestVersion.current = version;
@@ -521,7 +521,7 @@ export function useComposerWorkspace({
 	);
 
 	const restoreSessionIntent = useCallback(
-		async (intent?: SessionWorkspaceSelectionIntent, syncSkills = true) => {
+		async (intent?: WorkspaceSelectionIntent, syncSkills = true) => {
 			if (!intent) {
 				await detachWorkspace(syncSkills);
 				return;

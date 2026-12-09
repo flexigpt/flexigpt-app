@@ -2,7 +2,7 @@ import { FiChevronRight, FiServer } from 'react-icons/fi';
 
 import { Menu, MenuButton, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { SessionOperationResolutionSummary } from '@/spec/session_base';
+import type { OperationResolutionSummary } from '@/spec/session_base';
 import { SessionResolutionState } from '@/spec/session_base';
 
 import { getMessageBarChipClassName } from '@/chats/messages/message_bar_chip_utils';
@@ -37,7 +37,7 @@ function namedItems(
 	);
 }
 
-export function MCPMessageContextChip({ resolution }: { resolution?: SessionOperationResolutionSummary }) {
+export function MCPMessageContextChip({ resolution }: { resolution?: OperationResolutionSummary }) {
 	const servers = resolution?.mcp ?? [];
 	const count = servers.length;
 	const menu = useMenuStore({ placement: 'bottom-start', focusLoop: true });

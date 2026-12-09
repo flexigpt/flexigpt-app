@@ -3,11 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ReasoningLevel } from '@/spec/inference';
 import type { IncludePreviousMessages, UIModelOption } from '@/spec/model';
-import type {
-	SessionConfiguration,
-	SessionModelDefaultsOverride,
-	UIRestorableConversationContext,
-} from '@/spec/session_base';
+import type { ModelDefaultsOverride, SessionConfiguration, UIRestorableConversationContext } from '@/spec/session_base';
 import { ReasoningType } from '@/spec/inference';
 import { DefaultUIModelOption } from '@/spec/model';
 import { SessionModelDefaultField } from '@/spec/session_base';
@@ -33,8 +29,8 @@ import {
 
 type ComposerModelSelectionSource = 'session' | 'agent';
 
-function requestPatchFromSessionOverrides(overrides?: SessionModelDefaultsOverride) {
-	const source: SessionModelDefaultsOverride = overrides ?? {};
+function requestPatchFromSessionOverrides(overrides?: ModelDefaultsOverride) {
+	const source: ModelDefaultsOverride = overrides ?? {};
 
 	const defaults = {
 		...(source.stream === undefined ? {} : { stream: source.stream }),

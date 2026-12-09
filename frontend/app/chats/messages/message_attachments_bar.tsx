@@ -17,7 +17,7 @@ import { Menu, MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariaki
 
 import type { AttachmentHandle } from '@/spec/attachment';
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
-import type { SessionOperationResolutionSummary } from '@/spec/session_base';
+import type { OperationResolutionSummary } from '@/spec/session_base';
 import type { MCPAppContextUpdate } from '@/spec/session_base_mcp';
 import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import { AttachmentContentBlockMode, AttachmentKind } from '@/spec/attachment';
@@ -597,7 +597,7 @@ interface MessageAttachmentsBarProps {
 	toolChoices?: UIToolStoreChoice[];
 	toolSelectionIssues?: UIToolSelectionIssue[];
 	onToolSelectionIssueDetails?: (issue: UIToolSelectionIssue) => void;
-	operationResolution?: SessionOperationResolutionSummary;
+	operationResolution?: OperationResolutionSummary;
 	appContextUpdates?: MCPAppContextUpdate[];
 	toolCalls?: UIToolCall[];
 	toolOutputs?: UIToolOutput[];

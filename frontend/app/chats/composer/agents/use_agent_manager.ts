@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AgentCapabilityOccurrence, AgentResolution } from '@/spec/agent';
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
 import type { UIModelOption } from '@/spec/model';
-import type { SessionActiveSkillOverride, SessionConfiguration } from '@/spec/session_base';
+import type { ActiveSkillOverride, SessionConfiguration } from '@/spec/session_base';
 import { artifactRefKey, CapabilityResolutionStatus } from '@/spec/artifact';
 import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_base_core';
 
@@ -69,7 +69,7 @@ export interface AgentManagerState {
 	isTrackingOnly: boolean;
 	capabilityExclusions: AgentCapabilityExclusion[];
 	releasedCapabilityExclusionKeys: string[];
-	agentSkillActivityOverrides: SessionActiveSkillOverride[];
+	agentSkillActivityOverrides: ActiveSkillOverride[];
 	releasedAgentSkillActivityOverrideKeys: string[];
 	agentSelectionPinRefreshRequested: boolean;
 	agentToolProjections: AgentToolProjection[];
@@ -212,7 +212,7 @@ export function useAgentManager(context: AgentComposerContext, options: AgentMan
 	const [preparedStarter, setPreparedStarter] = useState<AgentStarterPreview | null>(null);
 	const [selectedAgentResolution, setSelectedAgentResolution] = useState<AgentResolution | null>(null);
 	const [agentSelectionPinRefreshRequested, setAgentSelectionPinRefreshRequested] = useState(false);
-	const [agentSkillActivityOverrides, setAgentSkillActivityOverrides] = useState<SessionActiveSkillOverride[]>([]);
+	const [agentSkillActivityOverrides, setAgentSkillActivityOverrides] = useState<ActiveSkillOverride[]>([]);
 	const [releasedAgentSkillActivityOverrideKeys, setReleasedAgentSkillActivityOverrideKeys] = useState<string[]>([]);
 
 	const selectedAgentKeyRef = useRef<string | null>(null);

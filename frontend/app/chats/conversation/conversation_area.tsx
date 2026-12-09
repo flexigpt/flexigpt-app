@@ -15,7 +15,7 @@ import { FiChevronDown, FiChevronUp, FiEdit, FiMinimize2, FiPause, FiPlay, FiSqu
 
 import type { Attachment } from '@/spec/attachment';
 import type { UIToolCall } from '@/spec/inference';
-import type { SessionConfiguration, SessionTurn, UIConversation, UIConversationMessage } from '@/spec/session_base';
+import type { SessionConfiguration, Turn, UIConversation, UIConversationMessage } from '@/spec/session_base';
 import type { SessionOpaqueJSON } from '@/spec/session_base_core';
 import type { SessionWaitResolution } from '@/spec/session_base_tool';
 import { RoleEnum, UIToolCallStatus } from '@/spec/inference';
@@ -128,7 +128,7 @@ function resolveActiveTab(tabs: ChatTabState[], selectedTabId: string): ChatTabS
 	return tabs.find(tab => tab.tabId === selectedTabId) ?? tabs[0];
 }
 
-function turnHasGeneratingModelOperation(turn: SessionTurn | undefined): boolean {
+function turnHasGeneratingModelOperation(turn: Turn | undefined): boolean {
 	if (!turn?.activeModelOperationID) {
 		return false;
 	}
@@ -142,7 +142,7 @@ function turnHasGeneratingModelOperation(turn: SessionTurn | undefined): boolean
 	);
 }
 
-function turnHasAutomaticToolDefaults(turn: SessionTurn | undefined): boolean {
+function turnHasAutomaticToolDefaults(turn: Turn | undefined): boolean {
 	return (
 		turn?.modelOperations?.some(operation => {
 			const defaults = operation.defaults;

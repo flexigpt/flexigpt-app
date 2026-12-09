@@ -1,5 +1,5 @@
 import type { ArtifactRef } from '@/spec/artifact';
-import type { SessionInstructionOverride } from '@/spec/session_base';
+import type { InstructionOverride } from '@/spec/session_base';
 
 const SYSTEM_PROMPT_SEPARATOR = '\n---\n';
 
@@ -15,7 +15,7 @@ export interface SystemInstructionSource {
 	pluginSlug?: string;
 	isBuiltIn: boolean;
 	skillRef?: ArtifactRef;
-	sessionOverride?: SessionInstructionOverride;
+	sessionOverride?: InstructionOverride;
 	agentOccurrencePath?: string;
 	agentArtifact?: ArtifactRef;
 }

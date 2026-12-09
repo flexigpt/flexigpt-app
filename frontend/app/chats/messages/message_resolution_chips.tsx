@@ -2,17 +2,17 @@ import { FiChevronRight, FiFileText, FiFolderPlus, FiServer, FiZap } from 'react
 
 import { Menu, MenuButton, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { SessionOperationResolutionSummary, SessionResolutionItem } from '@/spec/session_base';
+import type { OperationResolutionSummary, ResolutionItem } from '@/spec/session_base';
 import type { MCPAppContextUpdate } from '@/spec/session_base_mcp';
 import { SessionConfigurationOwner, SessionResolutionState, SessionWorkspaceContextOutcome } from '@/spec/session_base';
 
 import { getMessageBarChipClassName } from '@/chats/messages/message_bar_chip_utils';
 
-function itemLabel(item: SessionResolutionItem | undefined, unavailable: string): string {
+function itemLabel(item: ResolutionItem | undefined, unavailable: string): string {
 	return item?.used?.displayName?.trim() || unavailable;
 }
 
-function sourceLocations(item: SessionResolutionItem): string[] {
+function sourceLocations(item: ResolutionItem): string[] {
 	const values = item.used?.sourceLocations?.filter(Boolean) ?? [];
 	if (values.length > 0) {
 		return values;
@@ -38,15 +38,15 @@ function contextOutcomeLabel(value: SessionWorkspaceContextOutcome | undefined):
 	}
 }
 
-function isWorkspaceContext(item: SessionResolutionItem): boolean {
+function isWorkspaceContext(item: ResolutionItem): boolean {
 	return item.owner === SessionConfigurationOwner.Workspace && item.kind === 'workspaceContext';
 }
 
-function isWorkspaceSkill(item: SessionResolutionItem): boolean {
+function isWorkspaceSkill(item: ResolutionItem): boolean {
 	return item.owner === SessionConfigurationOwner.Workspace && item.kind === 'skill';
 }
 
-function ContextLocations({ item }: { item: SessionResolutionItem }) {
+function ContextLocations({ item }: { item: ResolutionItem }) {
 	const locations = sourceLocations(item);
 	if (locations.length === 0) {
 		return null;
@@ -63,7 +63,7 @@ function ContextLocations({ item }: { item: SessionResolutionItem }) {
 	);
 }
 
-export function MessageSkillsResolutionChip({ resolution }: { resolution?: SessionOperationResolutionSummary }) {
+export function MessageSkillsResolutionChip({ resolution }: { resolution?: OperationResolutionSummary }) {
 	const skills = resolution?.skills ?? [];
 	const menu = useMenuStore({ placement: 'bottom-start', focusLoop: true });
 	const open = useStoreState(menu, 'open');
@@ -138,7 +138,7 @@ export function MessageSkillsResolutionChip({ resolution }: { resolution?: Sessi
 	);
 }
 
-export function MessageWorkspaceResolutionChip({ resolution }: { resolution?: SessionOperationResolutionSummary }) {
+export function MessageWorkspaceResolutionChip({ resolution }: { resolution?: OperationResolutionSummary }) {
 	const workspace = resolution?.workspace;
 	const contexts = (resolution?.instructions ?? []).filter(i => {
 		return isWorkspaceContext(i);

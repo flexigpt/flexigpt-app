@@ -1,4 +1,4 @@
-import type { SessionTurn } from '@/spec/session_base';
+import type { Turn } from '@/spec/session_base';
 import { SessionTurnState } from '@/spec/session_base';
 import { SessionToolCallState, SessionWaitStatus } from '@/spec/session_base_tool';
 
@@ -7,7 +7,7 @@ import { SessionToolCallState, SessionWaitStatus } from '@/spec/session_base_too
  * Keep continuation eligibility in one place so rendering and submission
  * enforce the same rules.
  */
-export function getSessionTurnComposerState(turn: SessionTurn | undefined, hasUnconsumedToolResults = false) {
+export function getSessionTurnComposerState(turn: Turn | undefined, hasUnconsumedToolResults = false) {
 	const isActive = Boolean(
 		turn &&
 		turn.state !== SessionTurnState.Completed &&
