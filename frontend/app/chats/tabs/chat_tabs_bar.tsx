@@ -244,7 +244,11 @@ function ChatTabsBarContent({
 					ref={tabsViewportRef}
 					className="min-w-0 self-stretch overflow-x-auto overflow-y-hidden overscroll-contain px-1"
 				>
-					<TabList store={store} aria-label="Chat tabs" className="flex h-full w-max items-end gap-1 p-0">
+					<TabList
+						store={store}
+						aria-label={workflowSessionLabels.tabList}
+						className="flex h-full w-max items-end gap-1 p-0"
+					>
 						{elements}
 					</TabList>
 				</div>

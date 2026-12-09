@@ -10,12 +10,25 @@ export const workflowSessionLabels = {
 	singular: 'Conversation',
 	plural: 'Conversations',
 	new: 'New conversation',
+	fallbackTitle: 'Conversation',
+	tabList: 'Conversation tabs',
+	navigation: 'Conversation navigation',
+	actions: 'Conversation actions',
 	searchPlaceholder: 'Search conversations...',
 	export: 'Export complete conversation',
 	delete: 'Delete conversation',
 	rename: 'Rename conversation',
 	empty: 'Start a conversation to see it here',
 } as const;
+
+export function workflowSessionTitle(title?: string | null): string {
+	const value = title?.trim();
+	return value || workflowSessionLabels.fallbackTitle;
+}
+
+export function workflowSessionDeleteMessage(title?: string | null): string {
+	return `Are you sure you want to delete "${workflowSessionTitle(title)}"? This action cannot be undone.`;
+}
 
 export function workflowSessionDisplayName(selection?: WorkflowSelection): string {
 	// Do not expose an Artifact identifier when historical catalog enrichment

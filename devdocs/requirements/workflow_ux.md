@@ -1427,7 +1427,7 @@ Tasks:
 - [ ] Keep isolated transcripts scoped to their participant activity.
 - [ ] Deduplicate execution-start cards against their admitted message representation.
 - [ ] Deduplicate published content and Execution results through provenance.
-- [ ] Render terminal outcomes for Executions that create no Turn.
+- [x] Render terminal outcomes for Executions that create no Turn.
 - [ ] Keep bookkeeping activity collapsed according to visibility.
 - [ ] Preserve current scroll restoration, auto-follow, message navigation, Markdown, and diff behavior.
 - [ ] Verify interleaved parallel work and streaming updates without card relocation or focus changes.
@@ -1732,6 +1732,12 @@ The current continuation patch authors the following corrections:
 - Provider adapter JSON is editable in Advanced parameters. Verbosity remains in Advanced parameters.
 - Search results without match metadata use generic conversation-match wording.
 - Template source enrichment preserves resource choices made while loading.
+
+This continuation additionally:
+
+- Limits composer Agent replacement to exactly one declared replaceable Agent binding. Fixed, absent, and multi-role Workflows no longer emit an unrelated global Agent binding during Submit.
+- Projects typed Workflow work-item origin into timeline cards without using program payloads or declaration-path identifiers.
+- Shows terminal cards for direct and no-Turn Executions while suppressing ordinary successful foreground Base Workflow completion duplicates.
 
 These changes have not been compiled or executed in this delivery environment. Verification checkboxes remain open.
 

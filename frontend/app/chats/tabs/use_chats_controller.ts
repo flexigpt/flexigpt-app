@@ -8,6 +8,7 @@ import type { SessionListItem, UIConversation } from '@/spec/session_base';
 import type { UnifiedSessionSnapshot } from '@/spec/session_workflow';
 import { RoleEnum } from '@/spec/inference';
 import { UIWorkflowSessionSnapshotObservationKind } from '@/spec/session_workflow';
+import { UIWorkflowSessionViewLifecycle } from '@/spec/session_workflow_ui';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { defaultShortcutConfig, useChatShortcuts } from '@/lib/keyboard_shortcuts';
@@ -41,7 +42,7 @@ import {
 	workflowSessionHasActiveForegroundExecution,
 	workflowSessionIsClosing,
 } from '@/chats/workflowsession/workflowsession_lifecycle';
-import { workflowSessionLabels } from '@/chats/workflowsession/workflowsession_presentation';
+import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/workflowsession_presentation';
 
 interface UseChatsControllerArgs {
 	conversationAreaRef: RefObject<ConversationAreaHandle | null>;
@@ -86,7 +87,9 @@ function workflowSnapshotHasActiveWork(snapshot: UnifiedSessionSnapshot): boolea
 }
 
 function lifecycleFromSnapshot(snapshot: UnifiedSessionSnapshot): ChatTabState['sessionLifecycle'] {
-	return workflowSessionIsClosing(snapshot) ? 'closing' : 'ready';
+	return workflowSessionIsClosing(snapshot)
+		? UIWorkflowSessionViewLifecycle.Closing
+		: UIWorkflowSessionViewLifecycle.Ready;
 }
 
 function buildNormalizedInitialModel(): InitialChatsModel {
@@ -387,7 +390,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 							return second.score > first.score ? second.title : first.title;
 						})();
 			const nextTitle = sanitizeConversationTitle(proposed);
-			const currentTitle = snapshot.session.title || 'UIConversation';
+			const currentTitle = workflowSessionTitle(snapshot.session.title);
 
 			if (!nextTitle || nextTitle === currentTitle) {
 				return;
@@ -501,7 +504,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				} else if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Deleted) {
 					updateTab(tabId, tab => ({
 						...tab,
-						sessionLifecycle: 'deleted',
+						sessionLifecycle: UIWorkflowSessionViewLifecycle.Deleted,
 						isBusy: false,
 						isHydrating: false,
 						runtimeError: 'This conversation was deleted.',
@@ -509,7 +512,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				} else if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Unavailable) {
 					updateTab(tabId, tab => ({
 						...tab,
-						sessionLifecycle: 'unavailable',
+						sessionLifecycle: UIWorkflowSessionViewLifecycle.Unavailable,
 						isBusy: false,
 						isHydrating: false,
 						runtimeError: 'This conversation is unavailable.',
@@ -644,7 +647,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			}
 
 			for (const tab of tabsRef.current) {
-				if (!tab.sessionID || tab.sessionLifecycle === 'deleted') {
+				if (!tab.sessionID || tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Deleted) {
 					continue;
 				}
 

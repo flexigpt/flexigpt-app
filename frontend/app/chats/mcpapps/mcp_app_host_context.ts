@@ -1,66 +1,89 @@
 // Build the host context returned to the App view in response to `ui/initialize` or `initialize`.
-export interface MCPAppInitializeResult {
-	protocolVersion: '2026-01-26';
-	hostCapabilities: {
-		openLinks?: Record<string, never>;
-		serverTools?: {
-			listChanged?: boolean;
-		};
-		serverResources?: {
-			listChanged?: boolean;
-		};
-		sandbox?: {
-			permissions?: Record<string, unknown>;
-			csp?: Record<string, unknown>;
-		};
-	};
-	hostInfo: {
-		name: string;
-		version: string;
-		platform: 'desktop';
-	};
-	hostContext: {
-		theme: 'light' | 'dark';
-		displayMode: 'inline';
-		availableDisplayModes: Array<'inline'>;
-		locale?: string;
-		timeZone?: string;
-		userAgent?: string;
-		platform: 'desktop';
-		containerDimensions?: {
-			width?: number;
-			height?: number;
-			maxWidth?: number;
-			maxHeight?: number;
-		};
-	};
+enum MCPAppHostTheme {
+	Light = 'light',
+	Dark = 'dark',
 }
 
-function getPreferredTheme(): 'light' | 'dark' {
+enum MCPAppHostDisplayMode {
+	Inline = 'inline',
+}
+
+enum MCPAppHostPlatform {
+	Desktop = 'desktop',
+}
+
+interface MCPAppHostServerCapabilities {
+	listChanged?: boolean;
+}
+
+interface MCPAppHostSandboxCapabilities {
+	permissions?: Record<string, unknown>;
+	csp?: Record<string, unknown>;
+}
+
+interface MCPAppHostCapabilities {
+	openLinks?: Record<string, never>;
+	serverTools?: MCPAppHostServerCapabilities;
+	serverResources?: MCPAppHostServerCapabilities;
+	sandbox?: MCPAppHostSandboxCapabilities;
+}
+
+interface MCPAppHostInfo {
+	name: string;
+	version: string;
+	platform: MCPAppHostPlatform;
+}
+
+interface MCPAppContainerDimensions {
+	width?: number;
+	height?: number;
+	maxWidth?: number;
+	maxHeight?: number;
+}
+
+interface MCPAppHostContext {
+	theme: MCPAppHostTheme;
+	displayMode: MCPAppHostDisplayMode;
+	availableDisplayModes: MCPAppHostDisplayMode[];
+	locale?: string;
+	timeZone?: string;
+	userAgent?: string;
+	platform: MCPAppHostPlatform;
+	containerDimensions?: MCPAppContainerDimensions;
+}
+
+export interface MCPAppInitializeResult {
+	protocolVersion: '2026-01-26';
+	hostCapabilities: MCPAppHostCapabilities;
+	hostInfo: MCPAppHostInfo;
+	hostContext: MCPAppHostContext;
+}
+
+function getPreferredTheme(): MCPAppHostTheme {
 	if (typeof document !== 'undefined') {
 		const computedScheme = document.defaultView
 			?.getComputedStyle(document.documentElement)
 			.colorScheme.trim()
 			.toLowerCase();
 		if (computedScheme === 'dark') {
-			return 'dark';
+			return MCPAppHostTheme.Dark;
 		}
 		if (computedScheme === 'light') {
-			return 'light';
+			return MCPAppHostTheme.Light;
 		}
 
 		const attr = document.documentElement.dataset.theme;
 		if (attr && /dark/i.test(attr)) {
-			return 'dark';
+			return MCPAppHostTheme.Dark;
 		}
 		if (attr && /light/i.test(attr)) {
-			return 'light';
+			return MCPAppHostTheme.Light;
 		}
 	}
 	if (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-		return 'dark';
+		return MCPAppHostTheme.Dark;
 	}
-	return 'light';
+	return MCPAppHostTheme.Light;
 }
 
 export function buildMCPAppHostContext(opts?: {
@@ -68,7 +91,7 @@ export function buildMCPAppHostContext(opts?: {
 	height?: number;
 	allowToolCalls?: boolean;
 }): MCPAppInitializeResult {
-	const theme: 'light' | 'dark' = getPreferredTheme();
+	const theme = getPreferredTheme();
 	return {
 		protocolVersion: '2026-01-26',
 		hostCapabilities: {
@@ -80,16 +103,16 @@ export function buildMCPAppHostContext(opts?: {
 		hostInfo: {
 			name: 'FlexiGPT',
 			version: 'dev',
-			platform: 'desktop',
+			platform: MCPAppHostPlatform.Desktop,
 		},
 		hostContext: {
 			theme,
-			displayMode: 'inline',
-			availableDisplayModes: ['inline'],
+			displayMode: MCPAppHostDisplayMode.Inline,
+			availableDisplayModes: [MCPAppHostDisplayMode.Inline],
 			locale: navigator.language,
 			timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 			userAgent: 'FlexiGPT/dev',
-			platform: 'desktop',
+			platform: MCPAppHostPlatform.Desktop,
 			containerDimensions: {
 				width: opts?.width,
 				height: opts?.height,

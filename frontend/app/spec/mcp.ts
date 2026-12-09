@@ -35,12 +35,25 @@ interface MCPIcon {
 	theme?: string;
 }
 
-interface MCPResourceContents {
+export interface MCPResourceContents {
 	uri: string;
 	mimeType?: string;
 	text?: string;
 	blob?: number[];
 	_meta?: Record<string, unknown>;
+}
+
+export function isMCPContentType(value: unknown): value is MCPContentType {
+	switch (value) {
+		case MCPContentType.Text:
+		case MCPContentType.Image:
+		case MCPContentType.Audio:
+		case MCPContentType.ResourceLink:
+		case MCPContentType.Resource:
+			return true;
+		default:
+			return false;
+	}
 }
 
 /** @public */

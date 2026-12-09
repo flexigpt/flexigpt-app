@@ -4,7 +4,7 @@ import { useCallback, useRef } from 'react';
 import type { UIModelOption } from '@/spec/model';
 import type { SessionConfiguration } from '@/spec/session_base';
 import { RoleEnum } from '@/spec/inference';
-import { UIWorkflowSessionPreferenceScope } from '@/spec/session_workflow_ui';
+import { UIWorkflowSessionPreferenceScope, UIWorkflowSessionViewLifecycle } from '@/spec/session_workflow_ui';
 
 import { generateTitle } from '@/lib/title_utils';
 
@@ -164,9 +164,9 @@ export function useSendMessage({
 				return undefined;
 			}
 			if (
-				tab.sessionLifecycle === 'closing' ||
-				tab.sessionLifecycle === 'deleted' ||
-				tab.sessionLifecycle === 'unavailable' ||
+				tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Closing ||
+				tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Deleted ||
+				tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Unavailable ||
 				workflowSessionIsClosing(tab.workflowSessionSnapshot)
 			) {
 				throw new Error('This conversation is unavailable for new submissions.');

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FiSettings, FiSliders } from 'react-icons/fi';
+import { FiLayers, FiSettings, FiSliders } from 'react-icons/fi';
 
 import { Link } from 'react-router';
 
@@ -77,6 +77,35 @@ function getHybridReasoningPreference(patch: ModelRequestPatch | undefined): boo
 	return undefined;
 }
 
+function AgentSelectionControl({
+	agent,
+	workflowDraft,
+}: {
+	agent: AgentManagerState;
+	workflowDraft: WorkflowSessionDraft;
+}) {
+	if (workflowDraft.agentBinding) {
+		return <AgentDropdown manager={agent} />;
+	}
+
+	return (
+		<HoverTip content={workflowDraft.agentSelectionHelp} placement="top" wrapperElement="div" wrapperClassName="w-full">
+			<output
+				className={`${actionTriggerChipButtonClasses} pointer-events-none w-full justify-center opacity-70`}
+				aria-label={workflowDraft.agentSelectionHelp}
+			>
+				<ActionTriggerChipContent
+					icon={<FiLayers size={14} />}
+					label={workflowDraft.agentSelectionLabel}
+					showChevron={false}
+					className="w-full justify-center"
+					labelClassName="min-w-0 truncate text-center text-xs font-normal"
+				/>
+			</output>
+		</HoverTip>
+	);
+}
+
 export function ContextBar({ context, agent, workflowDraft }: ContextBarProps) {
 	const [isAdvancedModalOpen, setIsAdvancedModalOpen] = useState(false);
 	const hybridPreference = getHybridReasoningPreference(context.selectedModel.requestPatch);
@@ -85,7 +114,7 @@ export function ContextBar({ context, agent, workflowDraft }: ContextBarProps) {
 		return (
 			<div className="bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 sm:grid-cols-3 xl:mx-4">
 				<WorkflowSelector draft={workflowDraft} disabled={false} />
-				<AgentDropdown manager={agent} />
+				<AgentSelectionControl agent={agent} workflowDraft={workflowDraft} />
 				<ModelSetupAction
 					unavailableReason={context.modelCatalogUnavailableReason}
 					hasCatalogError={context.modelCatalogError !== null}
@@ -98,7 +127,7 @@ export function ContextBar({ context, agent, workflowDraft }: ContextBarProps) {
 		<div className="bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 sm:grid-cols-2 xl:mx-4 xl:grid-cols-7">
 			<WorkflowSelector draft={workflowDraft} />
 
-			<AgentDropdown manager={agent} />
+			<AgentSelectionControl agent={agent} workflowDraft={workflowDraft} />
 
 			<ModelDropdown
 				selectedModel={context.selectedModel}

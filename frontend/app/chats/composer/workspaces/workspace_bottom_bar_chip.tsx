@@ -28,6 +28,7 @@ import type {
 	ComposerWorkspaceController,
 } from '@/chats/composer/workspaces/use_composer_workspace';
 import { WorkspaceDirectorySelectionModal } from '@/chats/composer/workspaces/workspace_selection_modal';
+import { workflowSessionLabels } from '@/chats/workflowsession/workflowsession_presentation';
 import { getWorkspaceContentCounts } from '@/workspaces/workspace_contents';
 import { WorkspaceDirectoryRegistrationModal } from '@/workspaces/workspace_directory_registration_modal';
 import { workspaceDisplayName as formatWorkspaceDisplayName } from '@/workspaces/workspace_presentation';
@@ -393,8 +394,8 @@ function WorkspaceBottomBarChipContent({
 				onClose={() => {
 					setIsDirectoryRegistrationOpen(false);
 				}}
-				title="Add Workspace Directory to UIConversation"
-				description="Choose a repository directory. Its effective Workspace will be selected for this conversation after discovery succeeds."
+				title={`Add Workspace Directory to ${workflowSessionLabels.singular}`}
+				description={`Choose a repository directory. Its effective Workspace will be selected for this ${workflowSessionLabels.singular.toLocaleLowerCase()} after discovery succeeds.`}
 				onRegister={async path => {
 					setActionError(null);
 

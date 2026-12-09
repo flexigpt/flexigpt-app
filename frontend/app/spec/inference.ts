@@ -117,7 +117,7 @@ export function isOutputFormatKind(value: unknown): value is OutputFormatKind {
 export interface JSONSchemaParam {
 	name: string;
 	description?: string;
-	schema?: Record<string, any>;
+	schema?: Record<string, unknown>;
 	strict?: boolean;
 }
 
@@ -316,7 +316,7 @@ interface WebSearchToolCallSearchSource {
 interface WebSearchToolCallSearch {
 	query: string;
 	sources?: WebSearchToolCallSearchSource[];
-	input?: Record<string, any>;
+	input?: Record<string, unknown>;
 }
 interface WebSearchToolCallItemUnion {
 	kind: WebSearchToolCallKind;
@@ -570,7 +570,7 @@ export interface UIToolOutput {
 	 * UI/runtime metadata returned by built-in Skill orchestration.
 	 * This is not provider tool content and must not be presented as model-authored output.
 	 */
-	skillRuntimeMeta?: Record<string, any>;
+	skillRuntimeMeta?: Record<string, unknown>;
 
 	arguments?: string;
 	webSearchToolCallItems?: WebSearchToolCallItemUnion[];

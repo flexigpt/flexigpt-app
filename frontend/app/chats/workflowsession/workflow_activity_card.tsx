@@ -1,32 +1,54 @@
-import { FiAlertTriangle, FiCheckCircle, FiClock, FiGitBranch, FiRefreshCw, FiTool } from 'react-icons/fi';
+import { FiAlertTriangle, FiCheckCircle, FiClock, FiCpu, FiGitBranch, FiRefreshCw, FiTool } from 'react-icons/fi';
+
+import { normalizeStructuredJSONStringDeep } from '@/lib/jsonschema_utils';
+import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
 import type { WorkflowTimelineActivity } from '@/chats/workflowsession/timeline';
+import { WorkflowTimelineActivityOrigin } from '@/chats/workflowsession/timeline';
 import {
 	formatWorkflowCanonicalValue,
 	humanizeWorkflowState,
 } from '@/chats/workflowsession/workflowsession_presentation';
 
-function originPresentation(origin: WorkflowTimelineActivity['origin']) {
+function originPresentation(origin: WorkflowTimelineActivityOrigin) {
 	switch (origin) {
-		case 'workflow-tool':
+		case WorkflowTimelineActivityOrigin.Model:
+			return {
+				label: 'Model response',
+				icon: <FiCpu size={15} />,
+			};
+
+		case WorkflowTimelineActivityOrigin.WorkflowTool:
 			return {
 				label: 'Workflow step',
 				icon: <FiTool size={15} />,
 			};
 
-		case 'request':
+		case WorkflowTimelineActivityOrigin.WorkflowDecision:
+			return {
+				label: 'Workflow decision',
+				icon: <FiGitBranch size={15} />,
+			};
+
+		case WorkflowTimelineActivityOrigin.WorkflowTransformation:
+			return {
+				label: 'Workflow transformation',
+				icon: <FiGitBranch size={15} />,
+			};
+
+		case WorkflowTimelineActivityOrigin.Request:
 			return {
 				label: 'Request',
 				icon: <FiClock size={15} />,
 			};
 
-		case 'result':
+		case WorkflowTimelineActivityOrigin.Result:
 			return {
 				label: 'Execution result',
 				icon: <FiCheckCircle size={15} />,
 			};
 
-		case 'recovery':
+		case WorkflowTimelineActivityOrigin.Recovery:
 			return {
 				label: 'Recovery activity',
 				icon: <FiRefreshCw size={15} />,
@@ -43,7 +65,11 @@ function originPresentation(origin: WorkflowTimelineActivity['origin']) {
 export function WorkflowActivityCard({ activity }: { activity: WorkflowTimelineActivity }) {
 	const origin = originPresentation(activity.origin);
 	const hasContent = activity.content !== undefined;
-	const details = hasContent ? formatWorkflowCanonicalValue(activity.content) : undefined;
+	const details = hasContent
+		? formatWorkflowCanonicalValue(
+				redactInternalPresentationFields(normalizeStructuredJSONStringDeep(activity.content))
+			)
+		: undefined;
 	const attribution = [activity.participantDisplayName, activity.workflowDisplayName]
 		.filter((value): value is string => Boolean(value?.trim()))
 		.join(' · ');

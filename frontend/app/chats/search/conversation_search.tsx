@@ -10,7 +10,10 @@ import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal'
 
 import { ConversationSearchDropdown } from '@/chats/search/conversation_search_dropdown';
 import { useConversationSearch } from '@/chats/search/use_conversation_search';
-import { workflowSessionLabels } from '@/chats/workflowsession/workflowsession_presentation';
+import {
+	workflowSessionDeleteMessage,
+	workflowSessionLabels,
+} from '@/chats/workflowsession/workflowsession_presentation';
 
 export interface ConversationSearchHandle {
 	focusInput: () => void;
@@ -201,7 +204,7 @@ export const ConversationSearch = forwardRef<ConversationSearchHandle, Conversat
 					message={
 						deleteError
 							? `${deleteError}\n\nThe conversation remains available. Retry deletion when ready.`
-							: `Are you sure you want to delete "${deleteTarget?.title || 'UIConversation'}"? This action cannot be undone.`
+							: workflowSessionDeleteMessage(deleteTarget?.title)
 					}
 					confirmButtonText={deleteLoading ? 'Deleting…' : 'Delete'}
 				/>

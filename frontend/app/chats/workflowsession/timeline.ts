@@ -1,5 +1,5 @@
 import type { UIConversationMessage } from '@/spec/session_base';
-import type { UnifiedSessionSnapshot, WorkflowActivity } from '@/spec/session_workflow';
+import type { UnifiedSessionSnapshot, WorkflowActivity, WorkflowWorkItem } from '@/spec/session_workflow';
 import {
 	WorkflowActionKind,
 	WorkflowActivityKind,
@@ -12,38 +12,52 @@ import {
 import { projectSessionSnapshotToConversation } from '@/chats/workflowsession/base_projection';
 import { workflowSessionDisplayName } from '@/chats/workflowsession/workflowsession_presentation';
 
-type WorkflowTimelineOrigin = 'workflow' | 'workflow-tool' | 'request' | 'result' | 'recovery';
+export enum WorkflowTimelineActivityOrigin {
+	Model = 'model',
+	Workflow = 'workflow',
+	WorkflowTool = 'workflowTool',
+	WorkflowDecision = 'workflowDecision',
+	WorkflowTransformation = 'workflowTransformation',
+	Request = 'request',
+	Result = 'result',
+	Recovery = 'recovery',
+}
+
+interface WorkflowTimelineActivityError {
+	message: string;
+}
 
 export interface WorkflowTimelineActivity {
 	id: string;
 	occurredAt: string;
-	origin: WorkflowTimelineOrigin;
+	origin: WorkflowTimelineActivityOrigin;
 	title: string;
 	state?: string;
 	summary?: string;
 	content?: unknown;
-	error?: {
-		message: string;
-	};
+	error?: WorkflowTimelineActivityError;
 	workflowDisplayName?: string;
 	participantDisplayName?: string;
 	executionID?: string;
+	workItemType?: WorkflowWorkItemType;
 }
 
-export type WorkflowTimelineItem =
-	| {
-			kind: 'message';
-			id: string;
-			occurredAt: string;
-			message: UIConversationMessage;
-			messageIndex: number;
-	  }
-	| {
-			kind: 'activity';
-			id: string;
-			occurredAt: string;
-			activity: WorkflowTimelineActivity;
-	  };
+interface WorkflowMessageTimelineItem {
+	kind: 'message';
+	id: string;
+	occurredAt: string;
+	message: UIConversationMessage;
+	messageIndex: number;
+}
+
+interface WorkflowActivityTimelineItem {
+	kind: 'activity';
+	id: string;
+	occurredAt: string;
+	activity: WorkflowTimelineActivity;
+}
+
+export type WorkflowTimelineItem = WorkflowMessageTimelineItem | WorkflowActivityTimelineItem;
 
 function timestamp(value: string | undefined): number {
 	const parsed = Date.parse(value ?? '');
@@ -51,35 +65,102 @@ function timestamp(value: string | undefined): number {
 	return Number.isFinite(parsed) ? parsed : Number.MAX_SAFE_INTEGER;
 }
 
-function activityTitle(activity: WorkflowActivity): string {
-	switch (activity.kind) {
-		case WorkflowActivityKind.Action:
-			return activity.action?.title?.trim() || 'Workflow step';
+function workItemForActivity(
+	snapshot: UnifiedSessionSnapshot,
+	activity: WorkflowActivity
+): WorkflowWorkItem | undefined {
+	if (!activity.executionID || !activity.workItemID) {
+		return undefined;
+	}
 
-		case WorkflowActivityKind.Wait:
-			return 'Request';
+	return snapshot.workflow.executions
+		.find(execution => execution.id === activity.executionID)
+		?.workItems.find(workItem => workItem.id === activity.workItemID);
+}
 
-		case WorkflowActivityKind.Workflow:
-			return activity.workflow?.summary?.trim() || 'Workflow activity';
-
+function workItemTitle(type: WorkflowWorkItemType): string {
+	switch (type) {
+		case WorkflowWorkItemType.BaseTurn:
+			return 'Model response';
+		case WorkflowWorkItemType.Tool:
+			return 'Workflow Tool';
+		case WorkflowWorkItemType.Transform:
+			return 'Workflow transformation';
+		case WorkflowWorkItemType.Condition:
+			return 'Workflow decision';
+		case WorkflowWorkItemType.ChildCall:
+			return 'Child workflow';
+		case WorkflowWorkItemType.StateUpdate:
+			return 'Workflow update';
+		case WorkflowWorkItemType.Wait:
+			return 'Workflow wait';
+		case WorkflowWorkItemType.Emit:
+			return 'Workflow event';
+		case WorkflowWorkItemType.Compensation:
+			return 'Workflow compensation';
+		case WorkflowWorkItemType.Reconciliation:
+			return 'Workflow reconciliation';
 		default:
-			return 'Workflow activity';
+			return 'Workflow step';
 	}
 }
 
-function activityOrigin(activity: WorkflowActivity): WorkflowTimelineOrigin {
+function workItemOrigin(type: WorkflowWorkItemType): WorkflowTimelineActivityOrigin {
+	switch (type) {
+		case WorkflowWorkItemType.BaseTurn:
+			return WorkflowTimelineActivityOrigin.Model;
+		case WorkflowWorkItemType.Tool:
+			return WorkflowTimelineActivityOrigin.WorkflowTool;
+		case WorkflowWorkItemType.Condition:
+			return WorkflowTimelineActivityOrigin.WorkflowDecision;
+		case WorkflowWorkItemType.Transform:
+		case WorkflowWorkItemType.StateUpdate:
+			return WorkflowTimelineActivityOrigin.WorkflowTransformation;
+		case WorkflowWorkItemType.Wait:
+			return WorkflowTimelineActivityOrigin.Request;
+		case WorkflowWorkItemType.Compensation:
+		case WorkflowWorkItemType.Reconciliation:
+			return WorkflowTimelineActivityOrigin.Recovery;
+		default:
+			return WorkflowTimelineActivityOrigin.Workflow;
+	}
+}
+
+function activityTitle(activity: WorkflowActivity, workItem: WorkflowWorkItem | undefined): string {
+	const actionTitle = activity.action?.title?.trim();
+	if (actionTitle) {
+		return actionTitle;
+	}
+
+	switch (activity.kind) {
+		case WorkflowActivityKind.Wait:
+			return 'Request';
+		case WorkflowActivityKind.Workflow:
+			return activity.workflow?.summary?.trim() || 'Workflow activity';
+		default:
+			return workItem ? workItemTitle(workItem.type) : 'Workflow activity';
+	}
+}
+
+function activityOrigin(
+	activity: WorkflowActivity,
+	workItem: WorkflowWorkItem | undefined
+): WorkflowTimelineActivityOrigin {
+	if (workItem) {
+		return workItemOrigin(workItem.type);
+	}
+
 	switch (activity.kind) {
 		case WorkflowActivityKind.Action:
-			return activity.action?.actionKind === WorkflowActionKind.Tool ? 'workflow-tool' : 'workflow';
-
+			return activity.action?.actionKind === WorkflowActionKind.Tool
+				? WorkflowTimelineActivityOrigin.WorkflowTool
+				: WorkflowTimelineActivityOrigin.Workflow;
 		case WorkflowActivityKind.Wait:
-			return 'request';
-
+			return WorkflowTimelineActivityOrigin.Request;
 		case WorkflowActivityKind.Workflow:
-			return activity.workflow?.phase === WorkflowActivityPhase.Triggered ? 'recovery' : 'workflow';
-
+			return WorkflowTimelineActivityOrigin.Workflow;
 		default:
-			return 'workflow';
+			return WorkflowTimelineActivityOrigin.Workflow;
 	}
 }
 
@@ -123,9 +204,13 @@ function activityError(activity: WorkflowActivity): { message: string } | undefi
 }
 
 function timelineActivityFromRuntime(
+	snapshot: UnifiedSessionSnapshot,
 	activity: WorkflowActivity,
 	workflowDisplayName: string
 ): WorkflowTimelineActivity | undefined {
+	const workItem = workItemForActivity(snapshot, activity);
+	const waitSummary = activity.wait?.summary;
+
 	/*
 	 * Start records with no summary or output duplicate the admitted user
 	 * message for ordinary Base Workflow submissions. Keep meaningful starts,
@@ -143,8 +228,8 @@ function timelineActivityFromRuntime(
 	return {
 		id: activity.id,
 		occurredAt: activity.createdAt,
-		origin: activityOrigin(activity),
-		title: activityTitle(activity),
+		origin: activityOrigin(activity, workItem),
+		title: activityTitle(activity, workItem),
 		state: activityState(activity),
 		workflowDisplayName,
 		summary:
@@ -152,12 +237,13 @@ function timelineActivityFromRuntime(
 				? activity.action?.summary
 				: activity.kind === WorkflowActivityKind.Workflow
 					? activity.workflow?.summary
-					: activity.wait?.summary && typeof activity.wait.summary === 'string'
-						? activity.wait.summary
+					: typeof waitSummary === 'string'
+						? waitSummary
 						: undefined,
 		content: activityContent(activity),
 		error: activityError(activity),
 		executionID: activity.executionID,
+		workItemType: workItem?.type,
 	};
 }
 
@@ -173,19 +259,17 @@ function terminalActivityForExecution(
 		}
 
 		const hasBaseTurn = execution.workItems.some(item => item.type === WorkflowWorkItemType.BaseTurn);
-		const hasVisibleTerminalActivity = snapshot.workflow.activities.some(
-			activity =>
-				activity.executionID === execution.id &&
-				(activity.action?.outcome === 'completed' ||
-					activity.action?.outcome === 'failed' ||
-					activity.workflow?.phase === WorkflowActivityPhase.Signal)
-		);
+		const lastOutput = execution.programFrames.findLast(frame => frame.output !== undefined)?.output;
+		const suppressOrdinaryForegroundCompletion =
+			hasBaseTurn &&
+			execution.outcome.kind === WorkflowExecutionOutcomeKind.Completed &&
+			lastOutput === undefined &&
+			execution.outcome.error === undefined;
 
-		if (hasBaseTurn && hasVisibleTerminalActivity) {
+		if (suppressOrdinaryForegroundCompletion) {
 			continue;
 		}
 
-		const lastOutput = execution.programFrames.findLast(frame => frame.output !== undefined)?.output;
 		const outcome =
 			execution.outcome.kind === WorkflowExecutionOutcomeKind.Completed
 				? 'Completed'
@@ -196,7 +280,7 @@ function terminalActivityForExecution(
 		activities.push({
 			id: `execution-outcome:${execution.id}`,
 			occurredAt: execution.outcome.completedAt,
-			origin: 'result',
+			origin: WorkflowTimelineActivityOrigin.Result,
 			title: `${workflowDisplayName} ${outcome.toLowerCase()}`,
 			state: outcome,
 			summary: execution.outcome.message,
@@ -242,7 +326,7 @@ export function projectWorkflowSessionTimeline(
 			continue;
 		}
 
-		const projected = timelineActivityFromRuntime(activity, workflowDisplayName);
+		const projected = timelineActivityFromRuntime(snapshot, activity, workflowDisplayName);
 		if (!projected) {
 			continue;
 		}

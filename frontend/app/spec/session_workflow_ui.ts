@@ -1,5 +1,13 @@
 import type { CommandID } from '@/spec/session_base_core';
 
+export enum UIWorkflowSessionViewLifecycle {
+	Draft = 'draft',
+	Ready = 'ready',
+	Closing = 'closing',
+	Deleted = 'deleted',
+	Unavailable = 'unavailable',
+}
+
 export enum UIWorkflowSessionPreferenceScope {
 	Execution = 'execution',
 	Session = 'session',

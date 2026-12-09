@@ -8,6 +8,7 @@ import { HoverTip } from '@/components/hover_tip';
 
 import type { SearchResult } from '@/chats/search/conversation_search_utils';
 import { sessionSearchDate } from '@/chats/search/conversation_search_utils';
+import { workflowSessionTitle } from '@/chats/workflowsession/workflowsession_presentation';
 
 interface ConversationSearchRowMetaProps {
 	result: SearchResult;
@@ -75,7 +76,7 @@ export function ConversationSearchFlatRow({
 					onPick(result.searchSession);
 				}}
 			>
-				<span className="truncate">{result.searchSession.title || 'UIConversation'}</span>
+				<span className="truncate">{workflowSessionTitle(result.searchSession.title)}</span>
 			</button>
 
 			<span className="app-text-neutral hidden text-xs lg:block">

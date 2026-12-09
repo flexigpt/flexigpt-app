@@ -176,7 +176,7 @@ function buildCallPrimaryContent(call: UIToolCall): string {
 		lines.push('### Arguments: no arguments provided for this call');
 	}
 
-	if (call.webSearchToolCallItems && (call.webSearchToolCallItems as any[]).length > 0) {
+	if (call.webSearchToolCallItems && call.webSearchToolCallItems.length > 0) {
 		lines.push('', '### Web-search call items', '', buildJSONCodeBlock(call.webSearchToolCallItems));
 	}
 

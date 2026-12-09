@@ -20,6 +20,7 @@ import type { SessionToolCall } from '@/spec/session_base_tool';
 import { RoleEnum, UIToolCallStatus } from '@/spec/inference';
 import { MCPExecutionMode } from '@/spec/mcp';
 import { SessionAutomationHoldScope, SessionOperationState } from '@/spec/session_base';
+import { UIWorkflowSessionViewLifecycle } from '@/spec/session_workflow_ui';
 import { UIToolOutputKind } from '@/spec/tool';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
@@ -71,6 +72,7 @@ import {
 	workflowSessionClosingMessage,
 	workflowSessionIsClosing,
 } from '@/chats/workflowsession/workflowsession_lifecycle';
+import { workflowSessionLabels } from '@/chats/workflowsession/workflowsession_presentation';
 
 const EMPTY_MESSAGES: UIConversationMessage[] = [];
 const EMPTY_DIFF_CANDIDATE_PATHS = new Map<string, string[]>();
@@ -914,9 +916,9 @@ function ConversationAreaInner(
 			)
 		: undefined;
 	const activeAdmissionClosed =
-		activeTab?.sessionLifecycle === 'closing' ||
-		activeTab?.sessionLifecycle === 'deleted' ||
-		activeTab?.sessionLifecycle === 'unavailable' ||
+		activeTab?.sessionLifecycle === UIWorkflowSessionViewLifecycle.Closing ||
+		activeTab?.sessionLifecycle === UIWorkflowSessionViewLifecycle.Deleted ||
+		activeTab?.sessionLifecycle === UIWorkflowSessionViewLifecycle.Unavailable ||
 		workflowSessionIsClosing(activeWorkflowSnapshot);
 	const activeStreamingIDs = useMemo(
 		() => activeStreamingMessageIDs(activeTab?.sessionSnapshot),
@@ -2156,7 +2158,10 @@ function ConversationAreaInner(
 				</div>
 
 				<div className="pointer-events-none absolute top-8 right-8 z-30 xl:right-24">
-					<nav className="pointer-events-auto flex flex-col items-center gap-1" aria-label="UIConversation navigation">
+					<nav
+						className="pointer-events-auto flex flex-col items-center gap-1"
+						aria-label={workflowSessionLabels.navigation}
+					>
 						<HoverTip content="Scroll to top" placement="left">
 							<ButtonScrollToTop
 								onScrollToTop={scrollActiveToTop}
@@ -2206,7 +2211,10 @@ function ConversationAreaInner(
 						composerVisible ? { bottom: `${composerPanelHeight + FLOATING_COMPOSER_SCROLL_CLEARANCE}px` } : undefined
 					}
 				>
-					<section className="pointer-events-auto flex flex-col items-center gap-2" aria-label="UIConversation actions">
+					<section
+						className="pointer-events-auto flex flex-col items-center gap-2"
+						aria-label={workflowSessionLabels.actions}
+					>
 						{activeTab?.pendingAdmission ? (
 							<button
 								type="button"
@@ -2342,9 +2350,9 @@ function ConversationAreaInner(
 								const allowContinuationInput = !suppressRuntimeActivity && composerState.canStageContinuationInput;
 								const continuationCanContinue = !suppressRuntimeActivity && composerState.canComposeContinuationInput;
 								const admissionClosed =
-									tab.sessionLifecycle === 'closing' ||
-									tab.sessionLifecycle === 'deleted' ||
-									tab.sessionLifecycle === 'unavailable' ||
+									tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Closing ||
+									tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Deleted ||
+									tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Unavailable ||
 									workflowSessionIsClosing(tab.workflowSessionSnapshot);
 								const showRuntimeControls =
 									tab.tabId === activeTabId && !suppressRuntimeActivity && composerState.isActive;

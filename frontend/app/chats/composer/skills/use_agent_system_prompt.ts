@@ -13,6 +13,7 @@ import { skillRefKey } from '@/apis/skill_management';
 
 import type { SystemInstructionSource } from '@/chats/composer/skills/prompt_utils';
 import { buildEffectiveSystemPrompt } from '@/chats/composer/skills/prompt_utils';
+import { workflowSessionLabels } from '@/chats/workflowsession/workflowsession_presentation';
 
 interface RenderedInstructionSkillSource {
 	identityKey?: string;
@@ -65,7 +66,7 @@ function previousConversationPrompt(prompt: string): SystemInstructionSource {
 		identityKey: PREVIOUS_CONVO_SYSTEM_PROMPT_IDENTITY_KEY,
 		sourceKind: 'restored-conversation',
 		pluginID: PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID,
-		pluginDisplayName: 'UIConversation',
+		pluginDisplayName: workflowSessionLabels.singular,
 		pluginSlug: 'conversation',
 		displayName: 'Previous conversation prompt',
 		sourceSlug: 'previous-conversation-prompt',

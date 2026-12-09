@@ -27,6 +27,7 @@ import { redactInternalPresentationFields } from '@/lib/user_facing_presentation
 
 import { deriveUIFieldsFromOutputUnion } from '@/chats/conversation/completion_helper';
 import { sessionToolCallActions } from '@/chats/workflowsession/base_tool_actions';
+import { workflowSessionTitle } from '@/chats/workflowsession/workflowsession_presentation';
 
 interface IndexedToolCall {
 	call: SessionToolCall;
@@ -787,7 +788,7 @@ export function projectSessionSnapshotToConversation(snapshot: SessionSnapshot):
 	return {
 		schemaVersion: 'session-v1',
 		id: snapshot.session.id,
-		title: snapshot.session.title || 'UIConversation',
+		title: workflowSessionTitle(snapshot.session.title),
 		createdAt: snapshot.session.createdAt,
 		updatedAt: snapshot.session.updatedAt,
 		messages,

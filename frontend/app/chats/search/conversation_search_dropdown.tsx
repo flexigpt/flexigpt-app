@@ -7,6 +7,7 @@ import { GroupedDropdown } from '@/components/date_grouped_dropdown';
 import type { SearchResult } from '@/chats/search/conversation_search_utils';
 import { ConversationSearchFlatRow, ConversationSearchRowMeta } from '@/chats/search/conversation_search_row';
 import { sessionSearchDate } from '@/chats/search/conversation_search_utils';
+import { workflowSessionTitle } from '@/chats/workflowsession/workflowsession_presentation';
 
 interface ConversationSearchDropdownProps {
 	results: SearchResult[];
@@ -133,7 +134,7 @@ export function ConversationSearchDropdown({
 							}}
 							getKey={result => result.searchSession.id}
 							// oxlint-disable-next-line react/no-unstable-nested-components
-							getLabel={result => <span className="truncate">{result.searchSession.title || 'UIConversation'}</span>}
+							getLabel={result => <span className="truncate">{workflowSessionTitle(result.searchSession.title)}</span>}
 							onPick={result => {
 								onPick(result.searchSession);
 							}}

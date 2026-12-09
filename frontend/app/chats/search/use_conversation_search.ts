@@ -19,6 +19,7 @@ import {
 	requireAcceptedWorkflowSessionCommand,
 	workflowSessionBaseCommandMeta,
 } from '@/chats/workflowsession/workflowsession_commands';
+import { workflowSessionTitle } from '@/chats/workflowsession/workflowsession_presentation';
 
 interface SearchState {
 	query: string;
@@ -117,7 +118,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 
 				if (activeQuery.length > 0 && activeQuery.length < 3) {
 					const filtered = nextRecentSessions.filter(session =>
-						(session.title || 'UIConversation').toLowerCase().includes(activeQuery.toLowerCase())
+						workflowSessionTitle(session.title).toLowerCase().includes(activeQuery.toLowerCase())
 					);
 
 					return {
@@ -257,7 +258,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 	const filterLocalResults = useCallback(
 		(query: string) => {
 			const filtered = recentSessions.filter(session =>
-				(session.title || 'UIConversation').toLowerCase().includes(query.toLowerCase())
+				workflowSessionTitle(session.title).toLowerCase().includes(query.toLowerCase())
 			);
 
 			setSearchState(prev => ({

@@ -1,3 +1,5 @@
+import { UIWorkflowSessionViewLifecycle } from '@/spec/session_workflow_ui';
+
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import { initConversation } from '@/chats/conversation/hydration_helper';
 import { createEmptyTab, MAX_TABS } from '@/chats/tabs/tabs_model';
@@ -108,7 +110,7 @@ export function buildInitialChatsModel(): InitialChatsModel {
 			sessionID: tab.sessionID,
 			isLoaded: !tab.sessionID,
 			isBusy: false,
-			sessionLifecycle: tab.sessionID ? 'ready' : 'draft',
+			sessionLifecycle: tab.sessionID ? UIWorkflowSessionViewLifecycle.Ready : UIWorkflowSessionViewLifecycle.Draft,
 			isHydrating: false,
 			composerConfigurationRestored: !tab.sessionID,
 			isPersisted: Boolean(tab.sessionID),

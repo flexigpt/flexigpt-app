@@ -1,4 +1,5 @@
-import type { MCPContent } from '@/spec/mcp';
+import type { MCPContent, MCPResourceContents } from '@/spec/mcp';
+import { isMCPContentType, MCPContentType } from '@/spec/mcp';
 
 import { isJSONObject } from '@/lib/jsonschema_utils';
 
@@ -12,6 +13,111 @@ import {
 
 function errorResp(id: JSONRPCRequest['id'], code: number, message: string): JSONRPCResponse {
 	return { jsonrpc: '2.0', id, error: { code, message } };
+}
+
+function optionalString(value: Record<string, unknown>, key: string): string | undefined {
+	const candidate = value[key];
+	return typeof candidate === 'string' ? candidate : undefined;
+}
+
+function optionalNonNegativeNumber(value: Record<string, unknown>, key: string): number | undefined {
+	const candidate = value[key];
+	return typeof candidate === 'number' && Number.isFinite(candidate) && candidate >= 0 ? candidate : undefined;
+}
+
+function byteArray(value: unknown): number[] | undefined {
+	if (!Array.isArray(value)) {
+		return undefined;
+	}
+
+	const bytes: number[] = [];
+	for (const item of value) {
+		if (typeof item !== 'number' || !Number.isInteger(item) || item < 0 || item > 255) {
+			return undefined;
+		}
+		bytes.push(item);
+	}
+
+	return bytes;
+}
+
+function parseMCPResourceContents(value: unknown): MCPResourceContents | undefined {
+	if (!isJSONObject(value)) {
+		return undefined;
+	}
+
+	const uri = optionalString(value, 'uri');
+	if (!uri) {
+		return undefined;
+	}
+
+	const blob = value['blob'] === undefined ? undefined : byteArray(value['blob']);
+	if (value['blob'] !== undefined && blob === undefined) {
+		return undefined;
+	}
+
+	return {
+		uri,
+		...(optionalString(value, 'mimeType') === undefined ? {} : { mimeType: optionalString(value, 'mimeType') }),
+		...(optionalString(value, 'text') === undefined ? {} : { text: optionalString(value, 'text') }),
+		...(blob === undefined ? {} : { blob }),
+	};
+}
+
+function parseMCPContent(value: unknown): MCPContent | undefined {
+	if (!isJSONObject(value) || !isMCPContentType(value['type'])) {
+		return undefined;
+	}
+
+	const data = value['data'] === undefined ? undefined : byteArray(value['data']);
+	if (value['data'] !== undefined && data === undefined) {
+		return undefined;
+	}
+
+	const resource = value['resource'] === undefined ? undefined : parseMCPResourceContents(value['resource']);
+	if (value['resource'] !== undefined && resource === undefined) {
+		return undefined;
+	}
+	if (value['type'] === MCPContentType.Resource && resource === undefined) {
+		return undefined;
+	}
+
+	const size = optionalNonNegativeNumber(value, 'size');
+	if (value['size'] !== undefined && size === undefined) {
+		return undefined;
+	}
+
+	return {
+		type: value['type'],
+		...(optionalString(value, 'text') === undefined ? {} : { text: optionalString(value, 'text') }),
+		...(data === undefined ? {} : { data }),
+		...(optionalString(value, 'mimeType') === undefined ? {} : { mimeType: optionalString(value, 'mimeType') }),
+		...(optionalString(value, 'uri') === undefined ? {} : { uri: optionalString(value, 'uri') }),
+		...(optionalString(value, 'name') === undefined ? {} : { name: optionalString(value, 'name') }),
+		...(optionalString(value, 'title') === undefined ? {} : { title: optionalString(value, 'title') }),
+		...(optionalString(value, 'description') === undefined
+			? {}
+			: { description: optionalString(value, 'description') }),
+		...(size === undefined ? {} : { size }),
+		...(resource === undefined ? {} : { resource }),
+	};
+}
+
+function parseMCPContentList(value: unknown): MCPContent[] | undefined {
+	if (!Array.isArray(value)) {
+		return undefined;
+	}
+
+	const content: MCPContent[] = [];
+	for (const item of value) {
+		const parsed = parseMCPContent(item);
+		if (!parsed) {
+			return undefined;
+		}
+		content.push(parsed);
+	}
+
+	return content;
 }
 
 export interface MCPAppToolCallResult {
@@ -198,12 +304,16 @@ export class MCPAppRPCRouter {
 	private async handleUpdateModelContext(req: JSONRPCRequest): Promise<JSONRPCResponse> {
 		const params = isJSONObject(req.params) ? req.params : {};
 
-		let content: any;
+		let content: MCPContent[] | undefined;
 		if (params.content !== undefined) {
-			if (!Array.isArray(params.content)) {
-				return errorResp(req.id, JSONRPC_ERR_INVALID_PARAMS, 'ui/update-model-context content must be an array');
+			content = parseMCPContentList(params.content);
+			if (!content) {
+				return errorResp(
+					req.id,
+					JSONRPC_ERR_INVALID_PARAMS,
+					'ui/update-model-context content must be an array of valid MCP content items'
+				);
 			}
-			content = params.content;
 		}
 
 		let structuredContent: Record<string, unknown> | undefined;
@@ -215,14 +325,14 @@ export class MCPAppRPCRouter {
 					'ui/update-model-context structuredContent must be an object'
 				);
 			}
-			structuredContent = params.structuredContent;
+			structuredContent = { ...params.structuredContent };
 		}
 		const update: MCPAppModelContextUpdatePayload = {
-			content,
+			...(content === undefined ? {} : { content }),
 			...(structuredContent !== undefined ? { structuredContent } : {}),
 		};
 
-		if (!content && structuredContent === undefined) {
+		if (content === undefined && structuredContent === undefined) {
 			return errorResp(
 				req.id,
 				JSONRPC_ERR_INVALID_PARAMS,

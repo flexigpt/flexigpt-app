@@ -3,14 +3,13 @@ import type { SessionID, TurnID } from '@/spec/session_base_core';
 import type { UnifiedSessionSnapshot, WorkflowExecutionID } from '@/spec/session_workflow';
 import type { UIWorkflowSessionPendingAdmission } from '@/spec/session_workflow_ui';
 import type { WorkflowPreparationSummary } from '@/spec/workflow';
+import { UIWorkflowSessionViewLifecycle } from '@/spec/session_workflow_ui';
 
 import { ensureMakeID } from '@/lib/uuid_utils';
 
 import { initConversation } from '@/chats/conversation/hydration_helper';
 
 export const MAX_TABS = 16;
-
-type WorkflowSessionViewLifecycle = 'draft' | 'ready' | 'closing' | 'deleted' | 'unavailable';
 
 interface PendingTabTitle {
 	title: string;
@@ -32,7 +31,7 @@ export interface ChatTabState {
 	runtimeNotice?: string;
 	pendingAdmission?: UIWorkflowSessionPendingAdmission;
 	preparationSummary?: WorkflowPreparationSummary;
-	sessionLifecycle: WorkflowSessionViewLifecycle;
+	sessionLifecycle: UIWorkflowSessionViewLifecycle;
 
 	isLoaded: boolean;
 	isBusy: boolean;
@@ -68,7 +67,7 @@ export function createEmptyTab(tabId: string = ensureMakeID()): ChatTabState {
 		tabId,
 		conversation: initConversation(),
 		isLoaded: true,
-		sessionLifecycle: 'draft',
+		sessionLifecycle: UIWorkflowSessionViewLifecycle.Draft,
 		isBusy: false,
 		isHydrating: false,
 		composerConfigurationRestored: true,

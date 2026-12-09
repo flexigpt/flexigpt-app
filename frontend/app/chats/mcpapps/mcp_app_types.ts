@@ -34,11 +34,17 @@ export interface JSONRPCNotification {
 	params?: unknown;
 }
 
+interface JSONRPCError {
+	code: number;
+	message: string;
+	data?: unknown;
+}
+
 export interface JSONRPCResponse {
 	jsonrpc: '2.0';
 	id: number | string;
 	result?: unknown;
-	error?: { code: number; message: string; data?: unknown };
+	error?: JSONRPCError;
 }
 
 export type JSONRPCMessage = JSONRPCRequest | JSONRPCNotification | JSONRPCResponse;
@@ -55,7 +61,7 @@ function isJSONRPCID(value: unknown): value is number | string {
 	return typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value));
 }
 
-function isJSONRPCError(value: unknown): value is NonNullable<JSONRPCResponse['error']> {
+function isJSONRPCError(value: unknown): value is JSONRPCError {
 	return (
 		isJSONRPCObject(value) &&
 		typeof value.code === 'number' &&

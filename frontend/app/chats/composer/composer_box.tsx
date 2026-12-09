@@ -12,7 +12,6 @@ import type { WorkflowSelectionRequest } from '@/spec/workflow';
 import { UIModelSelectionSource } from '@/spec/model';
 import { UIWorkflowSessionPreferenceScope } from '@/spec/session_workflow_ui';
 import { SkillSessionSyncMode } from '@/spec/skill';
-import { WorkflowParticipantKind } from '@/spec/workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
@@ -267,27 +266,24 @@ export const ComposerBox = memo(
 
 				const nonSessionSkillRefs = normalizeSkillRefs([...(payload.nonSessionSkillRefs ?? [])]);
 				const workflowData = allowContinuationInput ? undefined : workflowDraft.dataForSubmission(payload.text);
-				const agentSelection: SessionArtifactSelection | undefined = agent.selectedAgent
-					? {
-							...agent.selectedAgent.ref,
-							...(agent.selectedAgent.agent.revision > 0
-								? { expectedRevision: agent.selectedAgent.agent.revision }
-								: {}),
-							...(agent.selectedAgent.agent.definitionDigest
-								? { expectedDigest: agent.selectedAgent.agent.definitionDigest }
-								: {}),
-						}
-					: undefined;
-				const agentBindings =
-					workflowDraft.entry?.participants.filter(
-						participant => participant.kind === WorkflowParticipantKind.Agent && participant.replaceable
-					) ?? [];
+				const selectedWorkflowAgentBinding = workflowDraft.agentBinding;
+				const selectedAgent = agent.selectedAgent;
+				const agentSelection: SessionArtifactSelection | undefined =
+					selectedWorkflowAgentBinding && selectedAgent
+						? {
+								...selectedAgent.ref,
+								...(selectedAgent.agent.revision > 0 ? { expectedRevision: selectedAgent.agent.revision } : {}),
+								...(selectedAgent.agent.definitionDigest
+									? { expectedDigest: selectedAgent.agent.definitionDigest }
+									: {}),
+							}
+						: undefined;
 				const bindings = {
 					...workflowDraft.selection?.bindings,
 					...payload.workflowBindings,
 				};
-				if (agentBindings.length === 1 && agentSelection) {
-					bindings[agentBindings[0].key] = agentSelection;
+				if (selectedWorkflowAgentBinding && agentSelection) {
+					bindings[selectedWorkflowAgentBinding.key] = agentSelection;
 				}
 
 				const acceptedConfiguration = await onSend(
@@ -297,29 +293,33 @@ export const ComposerBox = memo(
 							? structuredClone(sessionConfigurationBaselineRef.current)
 							: undefined,
 						...(nonSessionSkillRefs.length > 0 ? { nonSessionSkillRefs } : {}),
-						agentRef: agent.selectedAgent?.ref,
-						agentSelection: agentSelection,
-						...(agent.agentSelectionPinRefreshRequested
+						...(agentSelection && selectedAgent
+							? {
+									agentRef: selectedAgent.ref,
+									agentSelection,
+								}
+							: {}),
+						...(agentSelection && agent.agentSelectionPinRefreshRequested
 							? {
 									agentSelectionRefreshRequested: true,
 								}
 							: {}),
-						...(agent.capabilityExclusions.length > 0
+						...(agentSelection && agent.capabilityExclusions.length > 0
 							? {
 									agentCapabilityExclusions: agent.capabilityExclusions,
 								}
 							: {}),
-						...(agent.releasedCapabilityExclusionKeys.length > 0
+						...(agentSelection && agent.releasedCapabilityExclusionKeys.length > 0
 							? {
 									agentCapabilityInclusionKeys: agent.releasedCapabilityExclusionKeys,
 								}
 							: {}),
-						...(agent.agentSkillActivityOverrides.length > 0
+						...(agentSelection && agent.agentSkillActivityOverrides.length > 0
 							? {
 									agentSkillActivityOverrides: agent.agentSkillActivityOverrides,
 								}
 							: {}),
-						...(agent.releasedAgentSkillActivityOverrideKeys.length > 0
+						...(agentSelection && agent.releasedAgentSkillActivityOverrideKeys.length > 0
 							? {
 									agentSkillActivityInclusionKeys: agent.releasedAgentSkillActivityOverrideKeys,
 								}
@@ -467,10 +467,10 @@ export const ComposerBox = memo(
 			requestPatch: composerContext.modelOptions.requestPatch,
 			modelSource: composerContext.modelSelectionSource,
 			history: composerContext.includePreviousMessages,
-			agent: agent.selectedAgentKey,
-			agentRevision: agent.selectedAgent?.agent.revision,
-			agentExclusions: agent.capabilityExclusions,
-			agentActivity: agent.agentSkillActivityOverrides,
+			agent: workflowDraft.agentBinding ? agent.selectedAgentKey : undefined,
+			agentRevision: workflowDraft.agentBinding ? agent.selectedAgent?.agent.revision : undefined,
+			agentExclusions: workflowDraft.agentBinding ? agent.capabilityExclusions : [],
+			agentActivity: workflowDraft.agentBinding ? agent.agentSkillActivityOverrides : [],
 			workflow: workflowDraft.selection,
 			workflowInput: workflowDraft.rawData,
 			preferenceScope,
@@ -505,7 +505,7 @@ export const ComposerBox = memo(
 					isGenerating={isGenerating}
 					isActive={isActive}
 					isVisible={isVisible}
-					agentManager={agent}
+					agentManager={workflowDraft.agentBinding ? agent : undefined}
 					submissionMode={allowContinuationInput ? 'continuation' : 'message'}
 					continuationCanContinue={continuationCanContinue}
 					isInputLocked={isHydrating || isAdmissionClosed}

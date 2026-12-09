@@ -5,9 +5,15 @@ import type {
 	WorkflowAdditionalInputValidation,
 	WorkflowCatalogOption,
 	WorkflowEntryDescription,
+	WorkflowEntryParticipant,
 	WorkflowSelectionRequest,
 } from '@/spec/workflow';
-import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin, WorkflowOptionAvailability } from '@/spec/workflow';
+import {
+	UIWorkflowAdditionalInputState,
+	UIWorkflowInputOrigin,
+	WorkflowOptionAvailability,
+	WorkflowParticipantKind,
+} from '@/spec/workflow';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
@@ -36,6 +42,9 @@ export interface WorkflowSessionDraft {
 	selection?: WorkflowSelectionRequest;
 	selectedOption?: WorkflowCatalogOption;
 	loading: boolean;
+	agentBinding?: WorkflowEntryParticipant;
+	agentSelectionLabel: string;
+	agentSelectionHelp: string;
 	error?: string;
 	data?: unknown;
 	rawData: string;
@@ -65,6 +74,12 @@ interface WorkflowDescriptionState {
 	key: string;
 	entry?: WorkflowEntryDescription;
 	error?: string;
+}
+
+interface WorkflowAgentSelectionPresentation {
+	binding?: WorkflowEntryParticipant;
+	label: string;
+	help: string;
 }
 
 interface WorkflowInputDraft {
@@ -103,6 +118,55 @@ function inputLabel(validation: WorkflowAdditionalInputValidation): string {
 	}
 }
 
+function workflowAgentSelectionPresentation(
+	entry: WorkflowEntryDescription | undefined,
+	loading: boolean,
+	error: string | undefined
+): WorkflowAgentSelectionPresentation {
+	if (loading) {
+		return {
+			label: 'Agent role loading',
+			help: 'The selected Workflow is loading its Agent-role declaration.',
+		};
+	}
+
+	if (error || !entry) {
+		return {
+			label: 'Agent role unavailable',
+			help: error ?? 'The selected Workflow could not describe its Agent-role declaration.',
+		};
+	}
+
+	const agentParticipants = entry.participants.filter(
+		participant => participant.kind === WorkflowParticipantKind.Agent
+	);
+	const replaceableParticipants = agentParticipants.filter(participant => participant.replaceable);
+
+	if (replaceableParticipants.length === 1) {
+		const binding = replaceableParticipants[0];
+		return {
+			binding,
+			label: binding.displayName || 'Agent',
+			help: `Agent selection applies to ${binding.displayName || 'the declared Agent role'} for the next execution.`,
+		};
+	}
+
+	if (replaceableParticipants.length > 1) {
+		return {
+			label: 'Multiple Agent roles',
+			help: 'This Workflow has several replaceable Agent roles. Role-specific selection is not available in this composer yet.',
+		};
+	}
+
+	return {
+		label: agentParticipants.length > 0 ? 'Agent fixed by Workflow' : 'No Agent role',
+		help:
+			agentParticipants.length > 0
+				? 'This Workflow fixes its Agent target and does not expose an Agent replacement in this composer.'
+				: 'This Workflow has no Agent role for this submission.',
+	};
+}
+
 function emptyInputDraft(key: string): WorkflowInputDraft {
 	return {
 		key,
@@ -137,6 +201,7 @@ export function useWorkflowSessionDraft(
 	const entry = description.key === descriptionKey ? description.entry : undefined;
 	const entryError = description.key === descriptionKey ? description.error : undefined;
 	const entryLoading = description.key !== descriptionKey;
+	const agentSelection = workflowAgentSelectionPresentation(entry, entryLoading, entryError);
 	const currentDraft = inputDraft.key === draftKey ? inputDraft : emptyInputDraft(draftKey);
 
 	const commitInput = useCallback((next: WorkflowInputDraft) => {
@@ -382,6 +447,9 @@ export function useWorkflowSessionDraft(
 		selection,
 		selectedOption,
 		loading: optionsLoading || entryLoading,
+		agentBinding: agentSelection.binding,
+		agentSelectionLabel: agentSelection.label,
+		agentSelectionHelp: agentSelection.help,
 		error: entryError ?? catalogError,
 		data: currentDraft.value,
 		rawData: currentDraft.raw,

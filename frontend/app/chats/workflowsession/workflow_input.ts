@@ -101,15 +101,28 @@ export function workflowInputWithPrimaryText(
 
 function canonicalJSON(value: unknown): string | undefined {
 	if (Array.isArray(value)) {
-		return JSON.stringify(value.map(item => canonicalJSON(item)));
+		const items = value.map(item => canonicalJSON(item));
+		if (items.some(item => item === undefined)) {
+			return undefined;
+		}
+		return `[${items.join(',')}]`;
 	}
+
 	if (isWorkflowInputRecord(value)) {
-		return JSON.stringify(
-			Object.keys(value)
-				.toSorted()
-				.map(key => [key, canonicalJSON(value[key])])
-		);
+		const entries: string[] = [];
+
+		for (const key of Object.keys(value).toSorted()) {
+			const serialized = canonicalJSON(value[key]);
+			if (serialized === undefined) {
+				return undefined;
+			}
+
+			entries.push(`${JSON.stringify(key)}:${serialized}`);
+		}
+
+		return `{${entries.join(',')}}`;
 	}
+
 	return JSON.stringify(value);
 }
 
