@@ -150,7 +150,7 @@ import type {
 	WorkflowSessionEvent,
 	WorkflowSetTriggerRegistrationStateCommand,
 	WorkflowSignalExecutionCommand,
-	WorkflowSubmitCommand,
+	WorkflowSubmissionCommand,
 } from '@/spec/session_workflow';
 import type { AppTheme, DebugSettings, SettingsSchema } from '@/spec/setting';
 import type {
@@ -254,7 +254,7 @@ export interface IWorkflowSessionTransportAPI {
 	listWorkflowOptions: () => Promise<WorkflowCatalogOption[]>;
 	getWorkflowEntryDescription: (request: WorkflowEntryDescriptionRequest) => Promise<WorkflowEntryDescription>;
 	prepareWorkflowSubmission: (request: WorkflowPreparationRequest) => Promise<WorkflowPreparationSummary>;
-	submit: (command: WorkflowSubmitCommand) => Promise<WorkflowSessionCommandReceipt>;
+	submit: (command: WorkflowSubmissionCommand) => Promise<WorkflowSessionCommandReceipt>;
 	selectWorkflow: (
 		meta: WorkflowSessionCommandMeta,
 		sessionID: SessionID,
@@ -286,7 +286,7 @@ export interface IWorkflowSessionTransportAPI {
 	pauseTurn: (command: PauseTurnCommand) => Promise<WorkflowSessionCommandReceipt>;
 	resumeTurn: (command: ResumeTurnCommand) => Promise<WorkflowSessionCommandReceipt>;
 	cancelTurn: (command: CancelTurnCommand) => Promise<WorkflowSessionCommandReceipt>;
-	editAndResend: (command: WorkflowSubmitCommand) => Promise<WorkflowSessionCommandReceipt>;
+	editAndResend: (command: WorkflowSubmissionCommand) => Promise<WorkflowSessionCommandReceipt>;
 
 	prepareUserMessageSkillTemplate: (
 		command: UserMessageSkillTemplatePreparationRequest

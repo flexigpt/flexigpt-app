@@ -48,8 +48,6 @@ import type {
 } from '@/spec/workflow';
 import { SessionRuntimeEventKind } from '@/spec/session_base';
 import {
-	SessionWorkflowPublicationState,
-	SessionWorkflowSubmissionState,
 	WorkflowActionKind,
 	WorkflowActivityKind,
 	WorkflowActivityPhase,
@@ -60,6 +58,7 @@ import {
 	WorkflowChildFrameLifetime,
 	WorkflowCompensationErrorPolicy,
 	WorkflowCompensationState,
+	WorkflowConversationPublicationState,
 	WorkflowEffectKind,
 	WorkflowEffectState,
 	WorkflowErrorCategory,
@@ -78,6 +77,7 @@ import {
 	WorkflowSessionCommandRejectionOwner,
 	WorkflowSessionEventOwner,
 	WorkflowStepOutcomeStatus,
+	WorkflowSubmissionState,
 	WorkflowTriggerKind,
 	WorkflowTriggerOccurrenceState,
 	WorkflowTriggerRegistrationState,
@@ -758,7 +758,7 @@ function workflowSubmissionFromWails(value: unknown, operation: string): Record<
 
 	return {
 		...submission,
-		state: enumFromWails(submission.state, SessionWorkflowSubmissionState, `${operation}.state`),
+		state: enumFromWails(submission.state, WorkflowSubmissionState, `${operation}.state`),
 		preparedInput:
 			preparedInput === undefined
 				? undefined
@@ -781,7 +781,7 @@ function workflowConversationPublicationFromWails(value: unknown, operation: str
 
 	return {
 		...publication,
-		state: enumFromWails(publication.state, SessionWorkflowPublicationState, `${operation}.state`),
+		state: enumFromWails(publication.state, WorkflowConversationPublicationState, `${operation}.state`),
 		source,
 		messages: wailsObjectArrayOrEmpty(publication.messages, `${operation}.messages`).map((message, index) =>
 			sessionConversationMessageFromWails(message, `${operation}.messages[${index}]`)

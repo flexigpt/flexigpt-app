@@ -287,7 +287,7 @@ export enum WorkflowTriggerKind {
 }
 
 /** @public */
-export enum SessionWorkflowSubmissionState {
+export enum WorkflowSubmissionState {
 	PendingInput = 'pendingInput',
 	Starting = 'starting',
 	Started = 'started',
@@ -295,7 +295,7 @@ export enum SessionWorkflowSubmissionState {
 }
 
 /** @public */
-export enum SessionWorkflowPublicationState {
+export enum WorkflowConversationPublicationState {
 	Pending = 'pending',
 	Delivered = 'delivered',
 	Failed = 'failed',
@@ -1240,7 +1240,7 @@ interface WorkflowSubmission {
 	executionLimits?: WorkflowExecutionBudget;
 	preparedInput?: PreparedConversationInput;
 	admittedInputBoundary?: ConversationBoundary;
-	state: SessionWorkflowSubmissionState;
+	state: WorkflowSubmissionState;
 	error?: WorkflowSanitizedError;
 	createdAt: string;
 	updatedAt: string;
@@ -1254,7 +1254,7 @@ interface WorkflowConversationPublication {
 	source: MessageProvenance;
 	messages: ConversationMessage[];
 	messageIDs?: MessageID[];
-	state: SessionWorkflowPublicationState;
+	state: WorkflowConversationPublicationState;
 	error?: WorkflowSanitizedError;
 	createdAt: string;
 	updatedAt: string;
@@ -1487,36 +1487,36 @@ export interface WorkflowSessionDeleteCommand {
 	reason?: string;
 }
 
-export interface WorkflowSubmitInput {
+export interface WorkflowSubmissionInput {
 	message?: UserInput;
 	data?: SessionOpaqueJSON;
 }
 
-export interface WorkflowSubmitLimits {
+export interface WorkflowSubmissionLimits {
 	turn?: TurnLimits;
 	execution?: WorkflowExecutionBudget;
 }
 
-export interface WorkflowSubmitCommand {
+export interface WorkflowSubmissionCommand {
 	meta: WorkflowSessionCommandMeta;
 	sessionID: SessionID;
 	executionID?: WorkflowExecutionID;
-	input: WorkflowSubmitInput;
+	input: WorkflowSubmissionInput;
 	configuration?: SessionConfiguration;
 	workflowSelection?: WorkflowSelectionRequest;
 	bindings?: Record<string, SessionArtifactSelection>;
-	limits?: WorkflowSubmitLimits;
+	limits?: WorkflowSubmissionLimits;
 	replaceMessageID?: MessageID;
 	carryForwardToolResultIDs?: ToolResultID[];
 }
 
 export interface WorkflowPreparationRequest {
 	sessionID?: SessionID;
-	input: WorkflowSubmitInput;
+	input: WorkflowSubmissionInput;
 	configuration?: SessionConfiguration;
 	workflowSelection?: WorkflowSelectionRequest;
 	bindings?: Record<string, SessionArtifactSelection>;
-	limits?: WorkflowSubmitLimits;
+	limits?: WorkflowSubmissionLimits;
 }
 
 export interface WorkflowSetTriggerRegistrationStateCommand {

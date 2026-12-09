@@ -4,7 +4,7 @@ import type { UIToolOutput } from '@/spec/inference';
 import type { ActiveSkillOverride, InstructionOverride, SessionConfiguration } from '@/spec/session_base';
 import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/spec/session_base_core';
 import type { UIMCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_base_mcp';
-import type { WorkflowSubmitLimits } from '@/spec/session_workflow';
+import type { WorkflowSubmissionLimits } from '@/spec/session_workflow';
 import type { UISelectedToolStoreChoice, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import type { WorkflowSelectionRequest } from '@/spec/workflow';
 import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/spec/workspace';
@@ -99,5 +99,5 @@ export interface EditorSubmitPayload {
 	workflowSelection?: WorkflowSelectionRequest;
 	workflowData?: SessionOpaqueJSON;
 	workflowBindings?: Record<string, SessionArtifactSelection>;
-	workflowLimits?: WorkflowSubmitLimits;
+	workflowLimits?: WorkflowSubmissionLimits;
 }

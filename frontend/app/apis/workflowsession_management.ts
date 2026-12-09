@@ -59,7 +59,7 @@ import type {
 	WorkflowSessionEvent,
 	WorkflowSetTriggerRegistrationStateCommand,
 	WorkflowSignalExecutionCommand,
-	WorkflowSubmitCommand,
+	WorkflowSubmissionCommand,
 } from '@/spec/session_workflow';
 import type {
 	WorkflowCatalogOption,
@@ -305,7 +305,7 @@ export class WorkflowSessionManagementAPI {
 		return this.api.prepareWorkflowSubmission(request);
 	}
 
-	submit(command: WorkflowSubmitCommand): Promise<WorkflowSessionCommandReceipt> {
+	submit(command: WorkflowSubmissionCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.submit(command);
 	}
 

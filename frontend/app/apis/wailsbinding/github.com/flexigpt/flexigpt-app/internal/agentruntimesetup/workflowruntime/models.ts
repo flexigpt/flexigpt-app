@@ -127,18 +127,6 @@ export interface SubmitLimits {
     "execution"?: workflowsession$0.ExecutionBudget | null;
 }
 
-/**
- * TurnWorkflowProvenance identifies every graph WorkItem and graph Attempt
- * that owns or historically owned the returned Base Turn.
- */
-export interface TurnWorkflowProvenance {
-    "executionID": workflowsession$0.ExecutionID;
-    "workItemID": workflowsession$0.WorkItemID;
-    "frameID": workflowsession$0.ProgramFrameID;
-    "attemptIDs"?: workflowsession$0.AttemptID[] | null;
-    "currentReference"?: boolean;
-}
-
 export interface UnifiedSessionSnapshot {
     "base": basesession$0.SessionSnapshot;
     "workflow": workflowsession$0.WorkflowProjection;
@@ -156,7 +144,7 @@ export interface UnifiedSessionSnapshot {
  */
 export interface UnifiedTurnSnapshot {
     "base": basesession$0.TurnSnapshot;
-    "workflow"?: TurnWorkflowProvenance[] | null;
+    "workflow"?: WorkflowTurnProvenance[] | null;
 }
 
 export enum WorkflowAttachmentDestinationKind {
@@ -290,4 +278,16 @@ export interface WorkflowPreparationSummary {
 export interface WorkflowSelectionRequest {
     "workflow": basesession$0.ArtifactSelection;
     "bindings"?: { [_ in string]?: basesession$0.ArtifactSelection } | null;
+}
+
+/**
+ * WorkflowTurnProvenance identifies every graph WorkItem and graph Attempt
+ * that owns or historically owned the returned Base Turn.
+ */
+export interface WorkflowTurnProvenance {
+    "executionID": workflowsession$0.ExecutionID;
+    "workItemID": workflowsession$0.WorkItemID;
+    "frameID": workflowsession$0.ProgramFrameID;
+    "attemptIDs"?: workflowsession$0.AttemptID[] | null;
+    "currentReference"?: boolean;
 }

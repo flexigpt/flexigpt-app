@@ -66,7 +66,7 @@ import type {
 	WorkflowSessionEvent,
 	WorkflowSetTriggerRegistrationStateCommand,
 	WorkflowSignalExecutionCommand,
-	WorkflowSubmitCommand,
+	WorkflowSubmissionCommand,
 } from '@/spec/session_workflow';
 import type {
 	WorkflowCatalogOption,
@@ -303,7 +303,7 @@ function withWailsAppContext(
 	};
 }
 
-function submitCommandToWails(command: WorkflowSubmitCommand) {
+function submitCommandToWails(command: WorkflowSubmissionCommand) {
 	const { configuration, input, workflowSelection, ...rest } = command;
 	const { message, ...inputRest } = input;
 
@@ -537,7 +537,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 		);
 	}
 
-	async submit(command: WorkflowSubmitCommand): Promise<WorkflowSessionCommandReceipt> {
+	async submit(command: WorkflowSubmissionCommand): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionRuntimeCommandReceiptFromWails(
 			await Submit(submitCommandToWails(command) as Parameters<typeof Submit>[0]),
 			'Submit'
@@ -733,7 +733,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 		);
 	}
 
-	async editAndResend(command: WorkflowSubmitCommand): Promise<WorkflowSessionCommandReceipt> {
+	async editAndResend(command: WorkflowSubmissionCommand): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionRuntimeCommandReceiptFromWails(
 			await EditAndResend(submitCommandToWails(command) as Parameters<typeof EditAndResend>[0]),
 			'EditAndResend'

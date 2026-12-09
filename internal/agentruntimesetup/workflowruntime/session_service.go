@@ -171,9 +171,9 @@ type UnifiedSessionSnapshot struct {
 	WorkflowEventSequence uint64                                    `json:"workflowEventSequence"`
 }
 
-// TurnWorkflowProvenance identifies every graph WorkItem and graph Attempt
+// WorkflowTurnProvenance identifies every graph WorkItem and graph Attempt
 // that owns or historically owned the returned Base Turn.
-type TurnWorkflowProvenance struct {
+type WorkflowTurnProvenance struct {
 	ExecutionID      workflowsessionRuntime.ExecutionID    `json:"executionID"`
 	WorkItemID       workflowsessionRuntime.WorkItemID     `json:"workItemID"`
 	FrameID          workflowsessionRuntime.ProgramFrameID `json:"frameID"`
@@ -185,7 +185,7 @@ type TurnWorkflowProvenance struct {
 // graph-owned provenance without duplicating Base Turn state.
 type UnifiedTurnSnapshot struct {
 	Base     basesession.TurnSnapshot `json:"base"`
-	Workflow []TurnWorkflowProvenance `json:"workflow,omitempty"`
+	Workflow []WorkflowTurnProvenance `json:"workflow,omitempty"`
 }
 
 type UnifiedSessionEventOwner string
@@ -777,8 +777,8 @@ func (s *SessionService) GetTurnSnapshot(
 func workflowTurnProvenance(
 	session workflowsessionRuntime.Session,
 	turnID basesession.TurnID,
-) []TurnWorkflowProvenance {
-	output := make([]TurnWorkflowProvenance, 0)
+) []WorkflowTurnProvenance {
+	output := make([]WorkflowTurnProvenance, 0)
 	for _, execution := range session.Executions {
 		for _, item := range execution.WorkItems {
 			if item.Input.BaseTurn == nil {
@@ -798,7 +798,7 @@ func workflowTurnProvenance(
 				continue
 			}
 
-			output = append(output, TurnWorkflowProvenance{
+			output = append(output, WorkflowTurnProvenance{
 				ExecutionID:      execution.ID,
 				WorkItemID:       item.ID,
 				FrameID:          item.FrameID,
