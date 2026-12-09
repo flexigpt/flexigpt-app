@@ -13,6 +13,7 @@ import type { SessionArtifactSelection } from '@/spec/session_base_core';
 import type { MCPAppContextUpdate, MCPServerOverride, MCPServerSelection } from '@/spec/session_base_mcp';
 import type { WorkspaceConversationResourceSelectionRef, WorkspaceRuntimePlan } from '@/spec/workspace';
 import { artifactRefKey } from '@/spec/artifact';
+import { UIModelSelectionSource } from '@/spec/model';
 import { SessionModelDefaultField } from '@/spec/session_base';
 import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_base_core';
 import { MCPToolExposure } from '@/spec/session_base_mcp';
@@ -364,11 +365,7 @@ function mergeSessionConfiguration(
 			payload.workspaceSelection && !payload.workspacePlan && baseline.workspace
 				? cloneConfigurationValue(baseline.workspace)
 				: mergeWorkspaceIntent(baseline.workspace, generated.workspace, releasedRemoveKeys),
-		model: generated.model
-			? preserveArtifactSelectionPins(baseline.model, generated.model)
-			: payload.modelSelectionSource === 'agent' && payload.agentRef
-				? undefined
-				: cloneConfigurationValue(baseline.model),
+		model: generated.model ? preserveArtifactSelectionPins(baseline.model, generated.model) : undefined,
 		modelOverrides: cloneConfigurationValue(generated.modelOverrides),
 		instructions: mergeInstructionOverrides(baseline.instructions, generated.instructions, releasedRemoveKeys),
 		tools: mergeCollectionOverrides(baselineTools, generatedTools, mergeToolOverrideValue, releasedRemoveKeys),
@@ -630,11 +627,9 @@ function buildSessionConfiguration(
 	configuration.agent = payload.agentSelection ?? (payload.agentRef ? artifactSelection(payload.agentRef) : undefined);
 	configuration.workspace = workspaceSelectionFromPayload(payload);
 	configuration.model =
-		payload.modelSelectionSource === 'agent' && payload.agentRef
-			? undefined
-			: model.model
-				? artifactSelection(model.model, model.modelArtifactRevision, model.modelDefinitionDigest)
-				: undefined;
+		payload.modelSelectionSource === UIModelSelectionSource.Session && model.model
+			? artifactSelection(model.model, model.modelArtifactRevision, model.modelDefinitionDigest)
+			: undefined;
 	configuration.modelOverrides = modelOverridesFromComposer(model, payload.includeModelDefault);
 	configuration.instructions = [...instructionOverrides, ...agentExclusions.instructions];
 	configuration.tools = [

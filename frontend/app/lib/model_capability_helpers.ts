@@ -8,6 +8,7 @@ import {
 	orderedReasoningLevels,
 	ReasoningLevel,
 } from '@/spec/inference';
+import { ProviderSDKType } from '@/spec/provider_sdk';
 
 function pick<T>(modelValue: T | undefined, providerValue: T | undefined): T | undefined {
 	return modelValue !== undefined ? modelValue : providerValue;
@@ -49,8 +50,8 @@ function mergeCacheCapabilities(
 }
 
 function sdkBaseCacheCapabilities(sdkType: string): ModelCacheCapabilities | undefined {
-	switch (sdkType) {
-		case 'providerSDKTypeAnthropicMessages':
+	switch (sdkType as ProviderSDKType) {
+		case ProviderSDKType.ProviderSDKTypeAnthropic:
 			return {
 				supportsAutomaticCaching: false,
 				topLevel: {
@@ -59,7 +60,7 @@ function sdkBaseCacheCapabilities(sdkType: string): ModelCacheCapabilities | und
 					supportsKey: false,
 				},
 			};
-		case 'providerSDKTypeOpenAIResponses':
+		case ProviderSDKType.ProviderSDKTypeOpenAIResponses:
 			return {
 				supportsAutomaticCaching: true,
 				topLevel: {

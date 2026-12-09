@@ -81,7 +81,7 @@ export function ContextBar({ context, agent, workflowDraft }: ContextBarProps) {
 	const [isAdvancedModalOpen, setIsAdvancedModalOpen] = useState(false);
 	const hybridPreference = getHybridReasoningPreference(context.selectedModel.requestPatch);
 
-	if (!context.hasRunnableModel) {
+	if (context.allOptions.length === 0) {
 		return (
 			<div className="bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 sm:grid-cols-3 xl:mx-4">
 				<WorkflowSelector draft={workflowDraft} disabled={false} />
@@ -106,6 +106,7 @@ export function ContextBar({ context, agent, workflowDraft }: ContextBarProps) {
 				allOptions={context.allOptions}
 				modelSelectionSource={context.modelSelectionSource}
 				agentModelRef={agent.agentModelRef}
+				onUseApplicationModel={context.useApplicationModel}
 				onUseAgentModel={() => {
 					void agent.resetModelToAgent();
 				}}

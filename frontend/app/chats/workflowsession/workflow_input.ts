@@ -52,8 +52,12 @@ export function workflowPrimaryTextProperty(description: WorkflowEntryInput | un
 		return undefined;
 	}
 
-	const path = primaryTextPath(destination);
-	return path.length === 1 ? path[0] : undefined;
+	try {
+		const path = primaryTextPath(destination);
+		return path.length === 1 ? path[0] : undefined;
+	} catch {
+		return undefined;
+	}
 }
 
 export function workflowInputWithPrimaryText(

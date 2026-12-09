@@ -349,7 +349,22 @@ export class WorkflowSessionManagementAPI {
 		this.snapshots.clear();
 		unsubscribe?.();
 	}
-
+	async refreshSession(sessionID: SessionID): Promise<UnifiedSessionSnapshot> {
+		const snapshot = await this.getSessionSnapshot(sessionID);
+		const state = this.sessionObservers.get(sessionID);
+		if (state) {
+			const merged = mergeWorkflowSessionSnapshots(state.lastSnapshot, snapshot);
+			state.lastSnapshot = merged;
+			state.lastBaseSnapshotSequence = merged.baseEventSequence;
+			state.lastWorkflowSnapshotSequence = merged.workflowEventSequence;
+			this.emit(state, {
+				kind: UIWorkflowSessionSnapshotObservationKind.Snapshot,
+				snapshot: merged,
+			});
+			return merged;
+		}
+		return snapshot;
+	}
 	createSession(command: WorkflowSessionCreateCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.createSession(command);
 	}

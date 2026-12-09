@@ -6,6 +6,7 @@ import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
 import type { UIModelOption } from '@/spec/model';
 import type { ActiveSkillOverride, SessionConfiguration } from '@/spec/session_base';
 import { artifactRefKey, CapabilityResolutionStatus } from '@/spec/artifact';
+import { UIModelSelectionSource } from '@/spec/model';
 import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_base_core';
 
 import { getErrorMessage } from '@/lib/error_utils';
@@ -35,10 +36,14 @@ interface AgentComposerContext {
 	selectedModel: UIModelOption;
 	allOptions: UIModelOption[];
 	modelOptionsLoaded: boolean;
-	modelSelectionSource: 'session' | 'agent';
+	modelSelectionSource: UIModelSelectionSource;
 	handleSetSelectedModel: Dispatch<SetStateAction<UIModelOption>>;
-	setModelSelectionSource: (source: 'session' | 'agent') => void;
-	setAgentModelPreview: (model: UIModelOption | undefined, agentOwnsModel: boolean) => void;
+	setModelSelectionSource: (source: UIModelSelectionSource) => void;
+	setAgentModelPreview: (
+		model: UIModelOption | undefined,
+		agentModelRef: ArtifactRef | undefined,
+		forceAgent?: boolean
+	) => void;
 }
 
 interface AgentManagerOptions {
@@ -50,7 +55,7 @@ interface AgentManagerOptions {
 
 interface PendingRestoredAgent {
 	agent: ArtifactRef;
-	modelSelectionSource: 'session' | 'agent';
+	modelSelectionSource: UIModelSelectionSource;
 	exclusionKeys: string[];
 	configuration?: SessionConfiguration;
 }
@@ -96,7 +101,7 @@ export interface AgentManagerState {
 	clearAgentTracking(): void;
 	restoreSelectedAgent(
 		agent?: ArtifactRef,
-		modelSelectionSource?: 'session' | 'agent',
+		modelSelectionSource?: UIModelSelectionSource,
 		configuration?: SessionConfiguration
 	): Promise<boolean>;
 	getCapabilityExclusion(occurrence: AgentCapabilityOccurrence): AgentCapabilityExclusion | undefined;
@@ -493,11 +498,8 @@ export function useAgentManager(context: AgentComposerContext, options: AgentMan
 				}
 
 				publishAgentInstructionSources(resolution, starter);
-				if (context.modelSelectionSource === 'agent') {
-					context.setAgentModelPreview(
-						resolveAgentModelOption(resolution),
-						resolvedAgentModelRef(resolution) !== undefined
-					);
+				if (context.modelSelectionSource === UIModelSelectionSource.Agent) {
+					context.setAgentModelPreview(resolveAgentModelOption(resolution), resolvedAgentModelRef(resolution));
 				}
 				setPreparedStarter(starter ?? null);
 				setSelectedAgentResolution(resolution);
@@ -518,8 +520,8 @@ export function useAgentManager(context: AgentComposerContext, options: AgentMan
 
 	const hasTrackedAgent = useCallback(() => {
 		const trackedKey = selectedAgentKeyRef.current;
-		return trackedKey !== null && agentOptions.some(option => option.key === trackedKey);
-	}, [agentOptions]);
+		return trackedKey !== null;
+	}, []);
 
 	const selectAgent = useCallback(
 		async (agentRef: ArtifactRef): Promise<boolean> => {
@@ -591,7 +593,7 @@ export function useAgentManager(context: AgentComposerContext, options: AgentMan
 				}
 
 				const localAgentModelRef = resolvedAgentModelRef(resolution);
-				context.setAgentModelPreview(resolveAgentModelOption(resolution), localAgentModelRef !== undefined);
+				context.setAgentModelPreview(resolveAgentModelOption(resolution), localAgentModelRef);
 				if (!isReapplyingCurrentAgent) {
 					replaceExcludedCapabilityKeys([]);
 					setReleasedCapabilityExclusionKeys([]);
@@ -630,7 +632,7 @@ export function useAgentManager(context: AgentComposerContext, options: AgentMan
 	const restoreSelectedAgent = useCallback(
 		async (
 			agent?: ArtifactRef,
-			modelSelectionSource: 'session' | 'agent' = 'agent',
+			modelSelectionSource = UIModelSelectionSource.Agent,
 			configuration?: SessionConfiguration
 		): Promise<boolean> => {
 			const restoreRequest = restoreRequestSeqRef.current + 1;
@@ -642,7 +644,9 @@ export function useAgentManager(context: AgentComposerContext, options: AgentMan
 			setReleasedAgentSkillActivityOverrideKeys([]);
 
 			// Do not claim Agent ownership until its resolved capability plan proves it.
-			context.setModelSelectionSource('session');
+			context.setModelSelectionSource(
+				configuration?.model ? UIModelSelectionSource.Session : UIModelSelectionSource.Application
+			);
 
 			if (!agent) {
 				pendingRestoredAgentRef.current = null;
@@ -671,7 +675,7 @@ export function useAgentManager(context: AgentComposerContext, options: AgentMan
 				replaceExcludedCapabilityKeys([]);
 				setPreparedStarter(null);
 				setAgentSkillActivityOverrides([]);
-				setTrackedAgent(null);
+				setTrackedAgent(artifactRefKey(agent), true);
 				setActionError('The Session-selected Agent is no longer available in the current catalog.');
 				return false;
 			}
@@ -691,9 +695,9 @@ export function useAgentManager(context: AgentComposerContext, options: AgentMan
 				replaceExcludedCapabilityKeys(exclusionKeys);
 				restoreAgentSkillActivityOverrides(resolution, configuration);
 				publishAgentInstructionSources(resolution, starter);
-				if (modelSelectionSource === 'agent') {
+				if (modelSelectionSource === UIModelSelectionSource.Agent) {
 					const localAgentModelRef = resolvedAgentModelRef(resolution);
-					context.setAgentModelPreview(resolveAgentModelOption(resolution), localAgentModelRef !== undefined);
+					context.setAgentModelPreview(resolveAgentModelOption(resolution), localAgentModelRef);
 				}
 				setTrackedAgent(option.key, true, resolution);
 			} catch {
@@ -703,7 +707,9 @@ export function useAgentManager(context: AgentComposerContext, options: AgentMan
 
 				// A stale/missing Agent must not leave the Model control falsely
 				// marked as Agent-owned.
-				context.setModelSelectionSource('session');
+				context.setModelSelectionSource(
+					configuration?.model ? UIModelSelectionSource.Session : UIModelSelectionSource.Application
+				);
 				replaceExcludedCapabilityKeys(exclusionKeys);
 				setAgentSkillActivityOverrides([]);
 				setTrackedAgent(option.key, true);
@@ -793,10 +799,7 @@ export function useAgentManager(context: AgentComposerContext, options: AgentMan
 				return false;
 			}
 
-			context.setAgentModelPreview(
-				resolveAgentModelOption(resolution),
-				resolvedAgentModelRef(resolution) !== undefined
-			);
+			context.setAgentModelPreview(resolveAgentModelOption(resolution), resolvedAgentModelRef(resolution), true);
 
 			if (!sameAgentDefinition(currentSelectedAgentResolution?.agent, resolution.agent)) {
 				setAgentSelectionPinRefreshRequested(true);
@@ -847,7 +850,7 @@ export function useAgentManager(context: AgentComposerContext, options: AgentMan
 		pendingRestoredAgentRef.current = null;
 		agentInstructionSourcesClearerRef.current?.();
 		autoEnsureCatalogKeyRef.current = null;
-		context.setModelSelectionSource('session');
+		context.setAgentModelPreview(undefined, undefined);
 		replaceExcludedCapabilityKeys([]);
 		setPreparedStarter(null);
 		setReleasedCapabilityExclusionKeys([]);
@@ -1094,17 +1097,6 @@ export function useAgentManager(context: AgentComposerContext, options: AgentMan
 	]);
 
 	useEffect(() => {
-		if (selectedAgentKey === null || selectedAgent !== null) {
-			return;
-		}
-
-		void Promise.resolve().then(() => {
-			clearAgentTracking();
-			return ensureDefaultAgent();
-		});
-	}, [clearAgentTracking, ensureDefaultAgent, selectedAgent, selectedAgentKey]);
-
-	useEffect(() => {
 		if (loading || !context.modelOptionsLoaded || isApplying || isApplyingRef.current || hasTrackedAgent()) {
 			return;
 		}
@@ -1127,7 +1119,7 @@ export function useAgentManager(context: AgentComposerContext, options: AgentMan
 		defaultAgentKey: defaultAgent?.key ?? null,
 		isDefaultAgentSelected,
 
-		selectedAgentKey: selectedAgent?.key ?? null,
+		selectedAgentKey,
 		selectedAgent,
 		selectedAgentResolution: currentSelectedAgentResolution,
 		preparedStarter,

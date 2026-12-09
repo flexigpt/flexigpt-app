@@ -1,5 +1,6 @@
 import type { ArtifactRef, ArtifactState, CapabilityTarget, StoreArtifact } from '@/spec/artifact';
 import type { PluginView } from '@/spec/plugin';
+import { ToolType } from '@/spec/inference';
 
 import type { JSONObject, JSONRawString } from '@/lib/jsonschema_utils';
 
@@ -19,6 +20,17 @@ export enum ToolStoreChoiceType {
 	Function = 'function',
 	Custom = 'custom',
 	WebSearch = 'webSearch',
+}
+
+export function toolStoreChoiceTypeFromInference(type: ToolType): ToolStoreChoiceType {
+	switch (type) {
+		case ToolType.Function:
+			return ToolStoreChoiceType.Function;
+		case ToolType.Custom:
+			return ToolStoreChoiceType.Custom;
+		case ToolType.WebSearch:
+			return ToolStoreChoiceType.WebSearch;
+	}
 }
 
 export type ToolJSONSchema = JSONObject | boolean;

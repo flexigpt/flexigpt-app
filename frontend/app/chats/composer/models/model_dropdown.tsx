@@ -6,6 +6,7 @@ import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/reac
 
 import type { ArtifactRef } from '@/spec/artifact';
 import type { UIModelOption } from '@/spec/model';
+import { UIModelSelectionSource } from '@/spec/model';
 
 import {
 	actionTriggerChipButtonClasses,
@@ -85,23 +86,25 @@ interface ModelDropdownProps {
 	selectedModel: UIModelOption;
 	setSelectedModel: Dispatch<SetStateAction<UIModelOption>>;
 	allOptions: UIModelOption[];
-	modelSelectionSource?: 'session' | 'agent';
+	modelSelectionSource: UIModelSelectionSource;
 	agentModelRef?: ArtifactRef;
 	onUseAgentModel?: () => void;
+	onUseApplicationModel: () => void;
 }
 
 export function ModelDropdown({
 	selectedModel,
 	setSelectedModel,
 	allOptions,
-	modelSelectionSource = 'session',
+	modelSelectionSource,
 	agentModelRef,
 	onUseAgentModel,
+	onUseApplicationModel,
 }: ModelDropdownProps) {
 	const currentKey = modelKey(selectedModel);
 	const menu = useMenuStore({ placement: 'top-start', focusLoop: true });
 	const providerGroups = useMemo(() => groupModelOptionsByProvider(allOptions), [allOptions]);
-	const agentOwnsModel = modelSelectionSource === 'agent';
+	const agentOwnsModel = modelSelectionSource === UIModelSelectionSource.Agent;
 	const isAgentOwnedModel = (model: UIModelOption) =>
 		agentOwnsModel &&
 		agentModelRef?.rootID === model.model?.rootID &&
@@ -267,20 +270,42 @@ export function ModelDropdown({
 									? 'Choosing a model above creates a Session model override.'
 									: ''
 						}
-						summary={<span>{agentOwnsModel ? 'Agent source' : ''}</span>}
+						summary={
+							<span>
+								{agentOwnsModel
+									? 'Agent source'
+									: modelSelectionSource === UIModelSelectionSource.Application
+										? 'Application default'
+										: 'Explicit shared override'}
+							</span>
+						}
 						actions={
-							!agentOwnsModel && agentModelRef && onUseAgentModel ? (
-								<button
-									type="button"
-									className="btn btn-ghost btn-xs rounded-lg"
-									onClick={() => {
-										onUseAgentModel();
-										menu.hide();
-									}}
-								>
-									Use Agent model
-								</button>
-							) : undefined
+							<>
+								{!agentOwnsModel && agentModelRef && onUseAgentModel ? (
+									<button
+										type="button"
+										className="btn btn-ghost btn-xs rounded-lg"
+										onClick={() => {
+											onUseAgentModel();
+											menu.hide();
+										}}
+									>
+										Use Agent model
+									</button>
+								) : null}
+								{modelSelectionSource !== UIModelSelectionSource.Application ? (
+									<button
+										type="button"
+										className="btn btn-ghost btn-xs rounded-lg"
+										onClick={() => {
+											onUseApplicationModel();
+											menu.hide();
+										}}
+									>
+										Use application default
+									</button>
+								) : null}
+							</>
 						}
 					>
 						{agentModelMissingFromCatalog ? (

@@ -1,5 +1,14 @@
 import type { KeyboardEvent as ReactKeyboardEvent, SubmitEventHandler } from 'react';
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import {
+	forwardRef,
+	useCallback,
+	useEffect,
+	useImperativeHandle,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from 'react';
 import {
 	FiAlertTriangle,
 	FiCheck,
@@ -17,7 +26,7 @@ import { useMenuStore, useStoreState } from '@ariakit/react';
 import { Plate, PlateContent } from 'platejs/react';
 
 import type { ArtifactRef } from '@/spec/artifact';
-import type { AttachmentsDroppedPayload } from '@/spec/attachment';
+import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
 import type { ProviderSDKType } from '@/spec/provider_sdk';
 import type { SessionConfiguration } from '@/spec/session_base';
@@ -81,6 +90,7 @@ import {
 	hydrateSessionMCPOverrides,
 	hydrateSessionToolOverrides,
 } from '@/chats/workflowsession/base_composer_restore';
+import { CapturedAttachmentChips } from '@/chats/workflowsession/captured_attachment_chips';
 import { WorkflowWorkItemChips } from '@/chats/workflowsession/workflow_work_item_chips';
 
 interface SkillStateApplyOptions {
@@ -118,6 +128,8 @@ export interface EditorAreaHandle {
 	setInstalledSkillStateFromAgent: (enabledRefs: ArtifactRef[], activeRefs: ArtifactRef[]) => void;
 	setWorkspaceSelectionFromMessage: (selection?: WorkspaceConversationSelection, syncSkills?: boolean) => void;
 	restoreSessionConfiguration: (configuration: SessionConfiguration) => Promise<void>;
+	isDraftUnchanged: (identity: string) => boolean;
+	acknowledgeSubmission: (identity: string) => boolean;
 }
 
 interface EditorAreaProps {
@@ -128,6 +140,7 @@ interface EditorAreaProps {
 	isInputLocked: boolean;
 	submissionBlockedReason?: string;
 	onDraftTextChange: (text: string) => void;
+	preparationKey: string;
 	submissionMode?: 'message' | 'continuation';
 	continuationCanContinue?: boolean;
 	currentProviderSDKType: ProviderSDKType;
@@ -176,6 +189,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		isInputLocked: inputLocked,
 		submissionBlockedReason,
 		onDraftTextChange,
+		preparationKey,
 		isActive,
 		isVisible,
 		submissionMode = 'message',
@@ -289,6 +303,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 	const [mcpAppContextUpdates, setMCPAppContextUpdates] = useState<UIMCPAppModelContextUpdate[]>([]);
 	const [toolOutputs, setToolOutputs] = useState<UIToolOutput[]>([]);
+	const [attachmentHandles, setAttachmentHandles] = useState<AttachmentHandle[]>([]);
 	const [renderOnlySkillRefs, setRenderOnlySkillRefs] = useState<ArtifactRef[]>([]);
 
 	const isLoadingExternalMessageRef = useRef(false);
@@ -401,6 +416,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 	const hasEditorChips =
 		attachments.length > 0 ||
+		attachmentHandles.length > 0 ||
 		removedStandaloneAttachments.length > 0 ||
 		directoryGroups.length > 0 ||
 		toolOutputs.length > 0 ||
@@ -799,7 +815,47 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		setWebSearchTemplates,
 		workspace,
 	]);
-
+	const getDraftIdentity = useCallback(
+		() =>
+			JSON.stringify({
+				preparationKey,
+				document: editor.children,
+				attachments,
+				attachmentHandles,
+				tools: conversationToolsState,
+				webSearch: webSearchTemplates,
+				mcp: mcp.mcpContext,
+				appContext: mcpAppContextUpdates,
+				toolOutputs,
+				enabledSkills: getCurrentInstalledEnabledSkillRefs(),
+				activeSkills: getCurrentActiveSkillRefs(),
+				workspace: workspace.getSelectionSnapshot(),
+				instructions: systemPrompt.selectedSessionInstructionOverrides,
+				additionalInstructions: systemPrompt.additionalSessionInstructionText,
+				includeModelDefault: systemPrompt.includeModelDefault,
+				renderOnlySkillRefs,
+			}),
+		[
+			preparationKey,
+			editor,
+			attachments,
+			attachmentHandles,
+			conversationToolsState,
+			webSearchTemplates,
+			mcp.mcpContext,
+			mcpAppContextUpdates,
+			toolOutputs,
+			getCurrentInstalledEnabledSkillRefs,
+			getCurrentActiveSkillRefs,
+			workspace,
+			systemPrompt,
+			renderOnlySkillRefs,
+		]
+	);
+	const getDraftIdentityRef = useRef(getDraftIdentity);
+	useLayoutEffect(() => {
+		getDraftIdentityRef.current = getDraftIdentity;
+	}, [getDraftIdentity]);
 	const isSendButtonEnabled = useMemo(() => {
 		if (
 			isInputLocked ||
@@ -817,7 +873,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			return true;
 		}
 
-		const hasAttachments = attachments.length > 0;
+		const hasAttachments = attachments.length > 0 || attachmentHandles.length > 0;
 		const hasOutputs = toolOutputs.length > 0;
 		const hasMCPContent = mcp.selectedServerCount > 0 || mcpAppContextUpdates.length > 0;
 		const hasWorkflowData = workflowInput?.hasSubmissionData ?? false;
@@ -826,6 +882,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		return hasAttachments || hasOutputs || hasMCPContent || hasWorkflowData || allowsEmptyWorkflowSubmission;
 	}, [
 		attachments.length,
+		attachmentHandles.length,
 		hasBlockingToolArgs,
 		hasContinuationToSend,
 		hasText,
@@ -913,6 +970,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		setToolArgsTarget(null);
 		clearAttachments();
 		setToolOutputs([]);
+		setAttachmentHandles([]);
 		clearAttachedToolValidation();
 		setMCPAppContextUpdates([]);
 		setRenderOnlySkillRefs([]);
@@ -964,12 +1022,13 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 		let didSend = false;
 		let submittedToolChoices: UIToolStoreChoice[] | null = null;
+		const submittedDraftIdentity = getDraftIdentityRef.current();
 
 		try {
 			const textToSend = editor.api.string([]);
 			const finalToolOutputs = toolOutputs;
 			const hasNonEmptyText = textToSend.trim().length > 0;
-			const hasAttachmentsToSend = attachments.length > 0;
+			const hasAttachmentsToSend = attachments.length > 0 || attachmentHandles.length > 0;
 			const hasToolOutputsToSend = finalToolOutputs.length > 0;
 			const hasMCPContentToSend = mcp.selectedServerCount > 0 || mcpAppContextUpdates.length > 0;
 			const hasWorkflowData = workflowInput?.hasSubmissionData ?? false;
@@ -1009,6 +1068,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 			const payload: EditorSubmitPayload = {
 				text: textToSend,
+				draftIdentity: submittedDraftIdentity,
+				existingAttachmentHandles: structuredClone(attachmentHandles),
 				additionalSessionInstructionText: systemPrompt.additionalSessionInstructionText.trim() || undefined,
 				selectedSessionInstructionOverrides:
 					systemPrompt.selectedSessionInstructionOverrides.length > 0
@@ -1054,7 +1115,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		} finally {
 			setSubmitting(false);
 
-			if (didSend) {
+			if (didSend && getDraftIdentityRef.current() === submittedDraftIdentity) {
 				resetEditor();
 				clearPreEditSnapshot();
 
@@ -1067,6 +1128,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		}
 	}, [
 		attachments,
+		attachmentHandles,
 		clearPreEditSnapshot,
 		closeAllMenus,
 		conversationToolsState,
@@ -1142,6 +1204,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				replaceEditorDocument(buildEditorValueFromPlainText(incoming.text ?? ''), 'end');
 				onDraftTextChange(incoming.text ?? '');
 				loadAttachmentsFromMessage(incoming.attachments);
+				setAttachmentHandles(structuredClone(incoming.attachmentHandles ?? []));
 
 				const replaceContext = incoming.isEditing === true;
 				if (replaceContext || incoming.toolChoices !== undefined) {
@@ -1527,6 +1590,15 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				void workspace.restoreSelection(selection, syncSkills);
 			},
 			restoreSessionConfiguration,
+			isDraftUnchanged: identity => getDraftIdentityRef.current() === identity,
+			acknowledgeSubmission: identity => {
+				if (getDraftIdentityRef.current() !== identity) {
+					return false;
+				}
+				resetEditor();
+				clearPreEditSnapshot();
+				return true;
+			},
 		}),
 		[
 			applyConversationToolsFromChoices,
@@ -1702,6 +1774,19 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 										className="app-scrollbar-thin flex w-max shrink-0 flex-nowrap items-center gap-1 p-1"
 										style={{ scrollbarGutter: 'stable' }}
 									>
+										<CapturedAttachmentChips
+											handles={attachmentHandles}
+											disabled={isInputLocked || isSubmitting}
+											onRemove={handle => {
+												setAttachmentHandles(previous =>
+													previous.filter(
+														candidate =>
+															candidate.attachmentID !== handle.attachmentID ||
+															candidate.snapshotID !== handle.snapshotID
+													)
+												);
+											}}
+										/>
 										{/* Aggregated chip for standalone attachments */}
 										<StandaloneAttachmentsChip
 											attachments={standaloneAttachments}

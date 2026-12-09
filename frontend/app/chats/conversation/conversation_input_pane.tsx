@@ -20,6 +20,7 @@ function TabInputPaneInner(props: {
 	isBusy: boolean;
 	isGenerating: boolean;
 	isHydrating: boolean;
+	hasPendingAdmission: boolean;
 	allowContinuationInput: boolean;
 	continuationCanContinue: boolean;
 	isAdmissionClosed: boolean;
@@ -63,6 +64,7 @@ function TabInputPaneInner(props: {
 		isBusy,
 		isGenerating,
 		isHydrating,
+		hasPendingAdmission,
 		allowContinuationInput,
 		continuationCanContinue,
 		isAdmissionClosed,
@@ -125,6 +127,7 @@ function TabInputPaneInner(props: {
 				isBusy={isBusy}
 				isGenerating={isGenerating}
 				isHydrating={isHydrating}
+				hasPendingAdmission={hasPendingAdmission}
 				allowContinuationInput={allowContinuationInput}
 				continuationCanContinue={continuationCanContinue}
 				isAdmissionClosed={isAdmissionClosed}
@@ -168,6 +171,7 @@ export const TabInputPane = memo(TabInputPaneInner, (previous, next) => {
 		previous.isBusy === next.isBusy &&
 		previous.isGenerating === next.isGenerating &&
 		previous.isHydrating === next.isHydrating &&
+		previous.hasPendingAdmission === next.hasPendingAdmission &&
 		previous.allowContinuationInput === next.allowContinuationInput &&
 		previous.continuationCanContinue === next.continuationCanContinue &&
 		previous.isAdmissionClosed === next.isAdmissionClosed &&

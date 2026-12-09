@@ -1,10 +1,12 @@
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
 import type { Attachment, AttachmentHandle, UIAttachment } from '@/spec/attachment';
 import type { UIToolOutput } from '@/spec/inference';
+import type { UIModelSelectionSource } from '@/spec/model';
 import type { ActiveSkillOverride, InstructionOverride, SessionConfiguration } from '@/spec/session_base';
 import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/spec/session_base_core';
 import type { UIMCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_base_mcp';
 import type { WorkflowSubmissionLimits } from '@/spec/session_workflow';
+import type { UIWorkflowSessionPreferenceScope } from '@/spec/session_workflow_ui';
 import type { UISelectedToolStoreChoice, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import type { WorkflowSelectionRequest } from '@/spec/workflow';
 import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/spec/workspace';
@@ -50,6 +52,9 @@ export interface EditorExternalMessage {
 
 export interface EditorSubmitPayload {
 	text: string;
+	draftIdentity: string;
+	preferenceScope?: UIWorkflowSessionPreferenceScope;
+	workflowDisplayName?: string;
 	/**
 	 * Text authored by non-session instruction sources, such as an explicit
 	 * flattened Skill source. Restored Session instruction overrides are kept
@@ -61,7 +66,7 @@ export interface EditorSubmitPayload {
 	agentRef?: ArtifactRef;
 	agentSelection?: SessionArtifactSelection;
 	agentSelectionRefreshRequested?: boolean;
-	modelSelectionSource?: 'session' | 'agent';
+	modelSelectionSource?: UIModelSelectionSource;
 	agentCapabilityExclusions?: AgentCapabilityExclusion[];
 	agentCapabilityInclusionKeys?: string[];
 	agentSkillActivityOverrides?: ActiveSkillOverride[];

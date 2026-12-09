@@ -47,7 +47,6 @@ export default function ChatsPage() {
 		initialScrollTopByTab,
 		shortcutConfig,
 		updateTab,
-		saveUpdatedConversation,
 		selectTab,
 		openNewTab,
 		closeTab,
@@ -148,7 +147,6 @@ export default function ChatsPage() {
 					shortcutConfig={shortcutConfig}
 					initialScrollTopByTab={initialScrollTopByTab}
 					updateTab={updateTab}
-					saveUpdatedConversation={saveUpdatedConversation}
 					openSessionForMCPAppMessage={openSessionForMCPAppMessage}
 				/>
 			</div>

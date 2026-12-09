@@ -50,7 +50,7 @@ export function workflowExecutionCommandMeta(
 	};
 }
 
-class WorkflowSessionCommandError extends Error {
+export class WorkflowSessionCommandError extends Error {
 	readonly receipt: WorkflowSessionCommandReceipt;
 
 	constructor(receipt: WorkflowSessionCommandReceipt, operation: string) {

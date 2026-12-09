@@ -1,5 +1,12 @@
 import type { MCPRuntimeToolSelection } from '@/spec/mcp';
+import type { ModelOperationID, WaitID } from '@/spec/session_base_core';
 import type { UIMCPAppRenderTarget, UIMCPToolAppRenderInfo } from '@/spec/session_base_mcp';
+import type {
+	SessionToolCallSource,
+	SessionToolCallState,
+	UISessionToolCallActions,
+	UISessionToolCallOwner,
+} from '@/spec/session_base_tool';
 import type { ToolStoreChoiceType, UIToolOutputUnion, UIToolSelection, UIToolStoreChoice } from '@/spec/tool';
 
 export enum RoleEnum {
@@ -445,6 +452,10 @@ export enum UIToolCallStatus {
 	Succeeded = 'succeeded',
 	Failed = 'failed',
 	Discarded = 'discarded',
+	Blocked = 'blocked',
+	Uncertain = 'uncertain',
+	Waiting = 'waiting',
+	Cancelled = 'cancelled',
 }
 
 /**
@@ -463,6 +474,13 @@ export interface UIToolCall {
 	type: ToolStoreChoiceType;
 	choiceID: string;
 	status: UIToolCallStatus;
+	sessionState?: SessionToolCallState;
+	sessionOwner?: UISessionToolCallOwner;
+	sessionActions?: UISessionToolCallActions;
+	providerManaged?: boolean;
+	consumedByOperationID?: ModelOperationID;
+	waitID?: WaitID;
+	source?: SessionToolCallSource;
 	/**
 	 * Optional. Some tool calls are injected at runtime (e.g. skills-*) and do not
 	 * correspond to a stored UIToolSelection.
@@ -544,6 +562,8 @@ export interface UIToolOutput {
 
 	isError?: boolean;
 	isSkipped?: boolean;
+	isUncertain?: boolean;
+	source?: SessionToolCallSource;
 	errorMessage?: string;
 
 	/**

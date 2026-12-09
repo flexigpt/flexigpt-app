@@ -2,8 +2,9 @@ import { FiPlay, FiRefreshCw, FiTerminal, FiTool, FiX } from 'react-icons/fi';
 
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
 import { UIToolCallStatus } from '@/spec/inference';
+import { SessionToolCallSource } from '@/spec/session_base_tool';
 
-import { getPrettyToolName } from '@/apis/tool_management';
+import { humanizeWorkflowState } from '@/chats/workflowsession/workflowsession_presentation';
 
 interface SessionToolActivityChipsProps {
 	runtimeCalls: UIToolCall[];
@@ -22,7 +23,7 @@ function callMatchesOutput(call: UIToolCall, output: UIToolOutput): boolean {
 }
 
 function toolCallLabel(call: UIToolCall): string {
-	return call.mcpToolSelection?.toolName || getPrettyToolName(call.name);
+	return call.displayName?.trim() || 'Tool';
 }
 
 function RuntimeToolCallChip({
@@ -39,9 +40,14 @@ function RuntimeToolCallChip({
 	onInspect: () => void;
 }) {
 	const label = toolCallLabel(call);
-	const isPending = call.status === UIToolCallStatus.Pending;
 	const isRunning = call.status === UIToolCallStatus.Running;
 	const isFailed = call.status === UIToolCallStatus.Failed;
+	const actions = call.sessionActions;
+	const origin = call.providerManaged
+		? 'Provider Tool'
+		: call.source === SessionToolCallSource.App
+			? 'App request'
+			: 'Model Tool';
 
 	return (
 		<div
@@ -62,8 +68,11 @@ function RuntimeToolCallChip({
 				)}
 				<span className="max-w-64 truncate">{label}</span>
 			</button>
-			<span className={`px-1 text-[11px] ${isFailed ? 'text-error' : 'text-base-content/60'}`}>{call.status}</span>
-			{isPending ? (
+			<span className="text-base-content/60 text-[10px]">{origin}</span>
+			<span className={`px-1 text-[11px] ${isFailed ? 'text-error' : 'text-base-content/60'}`} title={actions?.reason}>
+				{humanizeWorkflowState(call.sessionState ?? call.status)}
+			</span>
+			{actions?.canExecute ? (
 				<button
 					type="button"
 					className="btn btn-ghost btn-xs text-primary gap-1 rounded-lg px-1 shadow-none"
@@ -74,7 +83,7 @@ function RuntimeToolCallChip({
 					Run
 				</button>
 			) : null}
-			{isFailed ? (
+			{actions?.canRetry ? (
 				<button
 					type="button"
 					className="btn btn-ghost btn-xs text-warning gap-1 rounded-lg px-1 shadow-none"
@@ -85,16 +94,16 @@ function RuntimeToolCallChip({
 					Retry
 				</button>
 			) : null}
-			{isPending || isFailed ? (
+			{actions?.canSkip || actions?.canUseError ? (
 				<button
 					type="button"
 					className="btn btn-ghost btn-xs text-error gap-1 rounded-lg px-1 shadow-none"
 					onClick={onSkip}
-					title={isFailed ? 'Submit failure as an error result' : 'Skip Tool call'}
-					aria-label={`${isFailed ? 'Submit failure' : 'Skip Tool call'}: ${label}`}
+					title={actions.canUseError ? 'Submit failure as an error result' : 'Skip Tool call'}
+					aria-label={`${actions.canUseError ? 'Submit failure' : 'Skip Tool call'}: ${label}`}
 				>
 					<FiX size={13} />
-					{isFailed ? 'Use error' : 'Skip'}
+					{actions.canUseError ? 'Use error' : 'Skip'}
 				</button>
 			) : null}
 		</div>
@@ -112,8 +121,14 @@ function ToolOutputChip({
 	onInspect: () => void;
 	onRemove?: () => void;
 }) {
-	const label = output.summary || `Result: ${getPrettyToolName(output.name)}`;
-	const status = output.isSkipped ? 'Skipped' : output.isError ? 'Error result' : 'Result';
+	const label = output.summary || `Result: ${output.displayName?.trim() || 'Tool'}`;
+	const status = output.isUncertain
+		? 'Unconfirmed outcome'
+		: output.isSkipped
+			? 'Skipped'
+			: output.isError
+				? 'Error result'
+				: 'Result';
 
 	return (
 		<div

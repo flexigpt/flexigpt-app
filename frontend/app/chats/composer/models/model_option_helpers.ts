@@ -2,11 +2,15 @@ import type { ArtifactRef } from '@/spec/artifact';
 import type { ModelParam } from '@/spec/inference';
 import type { IncludePreviousMessages, UIModelOption } from '@/spec/model';
 import { ReasoningType } from '@/spec/inference';
+import { SessionModelDefaultField } from '@/spec/session_base';
 
 import { modelRefEqual } from '@/apis/model_management';
 
 export function isHybridReasoningModel(model: UIModelOption): boolean {
-	return model.reasoning?.type === ReasoningType.HybridWithTokens;
+	if (model.requestPatch?.clear?.includes(SessionModelDefaultField.Reasoning)) {
+		return false;
+	}
+	return (model.requestPatch?.defaults?.reasoning?.type ?? model.reasoning?.type) === ReasoningType.HybridWithTokens;
 }
 
 export function buildModelOptionsWithPreviousMessages(

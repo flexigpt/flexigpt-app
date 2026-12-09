@@ -19,6 +19,12 @@ export const DEFAULT_REASONING_TOKENS = 1024;
 
 export type IncludePreviousMessages = number | 'all';
 
+export enum UIModelSelectionSource {
+	Application = 'application',
+	Session = 'session',
+	Agent = 'agent',
+}
+
 export enum ModelArtifactType {
 	Model = 'model',
 	Provider = 'model.provider',
@@ -119,7 +125,7 @@ export interface ModelAuthentication {
 	prefix?: string;
 }
 
-interface ModelReasoningDefaults {
+export interface ModelReasoningDefaults {
 	type?: ReasoningType;
 	level?: ModelReasoningLevel;
 	tokens?: number;
@@ -128,7 +134,7 @@ interface ModelReasoningDefaults {
 	mode?: string;
 }
 
-interface ModelOutputJSONSchema {
+export interface ModelOutputJSONSchema {
 	name?: string;
 	description?: string;
 	schema?: ModelJSONSchema;
@@ -157,6 +163,16 @@ export interface ModelDefaults {
 	output?: ModelOutputDefaults;
 	stopSequences?: string[];
 	adapterParameters?: ModelAdapterParameters;
+}
+
+export interface ModelRequestCacheControl {
+	kind?: CacheControlKind;
+	ttl?: CacheControlTTL;
+	key?: string;
+}
+
+export interface ModelRequestDefaults extends Omit<ModelDefaults, 'cacheControl'> {
+	cacheControl?: ModelRequestCacheControl;
 }
 
 interface ModelReasoningTokenBudgetCapabilities {
@@ -386,7 +402,7 @@ export interface ManagedModelResult {
 }
 
 export interface ModelRequestPatch {
-	defaults?: ModelDefaults;
+	defaults?: ModelRequestDefaults;
 	clear?: SessionModelDefaultField[];
 }
 

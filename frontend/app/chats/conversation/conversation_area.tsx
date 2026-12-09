@@ -11,11 +11,12 @@ import {
 	useRef,
 	useState,
 } from 'react';
-import { FiChevronDown, FiChevronUp, FiEdit, FiMinimize2, FiPause, FiPlay, FiSquare } from 'react-icons/fi';
+import { FiChevronDown, FiChevronUp, FiEdit, FiMinimize2 } from 'react-icons/fi';
 
 import type { Attachment } from '@/spec/attachment';
 import type { UIToolCall } from '@/spec/inference';
 import type { SessionConfiguration, Turn, UIConversation, UIConversationMessage } from '@/spec/session_base';
+import type { SessionToolCall } from '@/spec/session_base_tool';
 import { RoleEnum, UIToolCallStatus } from '@/spec/inference';
 import { MCPExecutionMode } from '@/spec/mcp';
 import { SessionAutomationHoldScope, SessionOperationState } from '@/spec/session_base';
@@ -47,11 +48,18 @@ import { ChatMessage } from '@/chats/messages/message';
 import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
 import { getSessionTurnComposerState } from '@/chats/workflowsession/base_composer_state';
 import { projectSessionTurnToolActivity } from '@/chats/workflowsession/base_projection';
+import {
+	sessionToolActionAllowed,
+	sessionToolCallActions,
+	UISessionToolAction,
+} from '@/chats/workflowsession/base_tool_actions';
 import { projectBaseConversationTimeline, projectWorkflowSessionTimeline } from '@/chats/workflowsession/timeline';
 import { WorkflowActivityCard } from '@/chats/workflowsession/workflow_activity_card';
+import { WorkflowPreparationNotice } from '@/chats/workflowsession/workflow_preparation_notice';
 import { WorkflowSessionReviewModal } from '@/chats/workflowsession/workflow_review';
 import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';
 import { collectWorkflowSessionReviewItems } from '@/chats/workflowsession/workflow_review_utils';
+import { WorkflowRuntimeControls } from '@/chats/workflowsession/workflow_runtime_controls';
 import {
 	requireAcceptedWorkflowSessionCommand,
 	workflowExecutionCommandMeta,
@@ -197,9 +205,7 @@ function areConversationAreaPropsEqual(prev: ConversationAreaProps, next: Conver
 	if (prev.updateTab !== next.updateTab) {
 		return false;
 	}
-	if (prev.saveUpdatedConversation !== next.saveUpdatedConversation) {
-		return false;
-	}
+
 	if (prev.openSessionForMCPAppMessage !== next.openSessionForMCPAppMessage) {
 		return false;
 	}
@@ -832,7 +838,6 @@ interface ConversationAreaProps {
 	shortcutConfig: ShortcutConfig;
 	initialScrollTopByTab?: Record<string, number>;
 	updateTab: (tabId: string, updater: (tab: ChatTabState) => ChatTabState) => void;
-	saveUpdatedConversation: (tabId: string, updatedConv: UIConversation, titleWasExternallyChanged?: boolean) => void;
 	openSessionForMCPAppMessage: (sessionID: string) => Promise<string | null>;
 }
 
@@ -1003,25 +1008,14 @@ function ConversationAreaInner(
 		}
 
 		return activeSessionToolCalls.filter(call => {
-			if (call.status === UIToolCallStatus.Failed) {
-				return !activeTabIsGenerating;
-			}
-
-			return (
-				activeTurnComposerState.canRunPendingToolCalls &&
-				call.status === UIToolCallStatus.Pending &&
-				(!call.automatic || automationHoldEnabled)
+			return Boolean(
+				call.sessionActions?.canExecute ||
+				call.sessionActions?.canRetry ||
+				call.sessionActions?.canSkip ||
+				call.sessionActions?.canUseError
 			);
 		});
-	}, [
-		activeEditingMessageId,
-		activeTurnComposerState.canRunPendingToolCalls,
-		activeTurnComposerState.isActive,
-		activeSessionToolCalls,
-		activeTabIsGenerating,
-		activeTabIsHydrating,
-		automationHoldEnabled,
-	]);
+	}, [activeEditingMessageId, activeTurnComposerState.isActive, activeSessionToolCalls, activeTabIsHydrating]);
 
 	const activeManualComposerRequirementKey = useMemo(() => {
 		const requirements = manualToolActionCalls.map(call => `tool:${call.id}:${call.status}`);
@@ -1323,7 +1317,13 @@ function ConversationAreaInner(
 		initialScrollTopByTab,
 	});
 
-	const { sendMessageForTab, stageContinuationForTab, beginEditMessageForTab, cancelEditingForTab } = useSendMessage({
+	const {
+		sendMessageForTab,
+		retryPendingSubmissionForTab,
+		stageContinuationForTab,
+		beginEditMessageForTab,
+		cancelEditingForTab,
+	} = useSendMessage({
 		tabsRef,
 		updateTab,
 		scrollTabToBottomSoon,
@@ -1368,108 +1368,108 @@ function ConversationAreaInner(
 	const turnCommandForToolCall = useCallback(
 		async (
 			call: UIToolCall,
+			actionKind: UISessionToolAction,
 			action: (
 				sessionID: string,
 				sessionRevision: number,
 				turnID: string,
 				turnRevision: number,
-				callID: string
+				sessionCall: SessionToolCall
 			) => Promise<void>
 		) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
-			const snapshot = tab?.sessionSnapshot;
-			if (!snapshot || !tab?.sessionID) {
-				throw new Error('The active Session snapshot is unavailable.');
-			}
-			if (tab.editingMessageId) {
-				throw new Error('Finish or cancel editing before changing Tool calls.');
+			const owner = call.sessionOwner;
+			if (!owner) {
+				throw new Error('This historical Tool call has no active command target.');
 			}
 
-			const ownerTurn = snapshot.turns.find(turn =>
-				turn.toolCalls?.some(
-					sessionCall =>
-						sessionCall.id === call.id ||
-						(Boolean(sessionCall.providerCallID) && sessionCall.providerCallID === call.callID)
-				)
-			);
-			const sessionCall = ownerTurn?.toolCalls?.find(
-				candidate =>
-					candidate.id === call.id || (Boolean(candidate.providerCallID) && candidate.providerCallID === call.callID)
-			);
-
-			if (!ownerTurn || !sessionCall) {
-				throw new Error('The owning Turn for this Tool call is unavailable.');
-			}
-			const selectedTurn = selectedSessionTurn(snapshot, tab.activeTurnID);
-			if (ownerTurn.id !== selectedTurn?.id || !getSessionTurnComposerState(ownerTurn).isActive) {
-				throw new Error('This Tool call no longer belongs to the active Turn.');
+			const snapshot = await workflowSessionManagementAPI.getTurnSnapshot(owner.turnID);
+			if (snapshot.base.sessionID !== owner.sessionID) {
+				throw new Error('The Tool call does not belong to the owning conversation.');
 			}
 
-			await action(tab.sessionID, snapshot.session.revision, ownerTurn.id, ownerTurn.revision, sessionCall.id);
+			const turn = snapshot.base.turn;
+			const sessionCall = turn.toolCalls?.find(candidate => candidate.id === call.id);
+			if (!sessionCall) {
+				throw new Error('The owning Tool call is unavailable.');
+			}
+			const eligibility = sessionToolCallActions(sessionCall, turn);
+			if (!sessionToolActionAllowed(eligibility, actionKind)) {
+				throw new Error(eligibility.reason || 'This Tool action is no longer available.');
+			}
+
+			await action(owner.sessionID, snapshot.base.sessionRevision, turn.id, turn.revision, sessionCall);
 		},
-		[activeTabId]
+		[]
 	);
 
 	const executeSessionToolCall = useCallback(
 		(call: UIToolCall, continueTurn = false) =>
-			turnCommandForToolCall(call, async (sessionID, sessionRevision, turnID, turnRevision, callID) => {
-				requireAcceptedWorkflowSessionCommand(
-					await workflowSessionManagementAPI.executeCalls({
-						meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
-						sessionID,
-						turnID,
-						callIDs: [callID],
-						continue: continueTurn,
-					}),
-					'Execute Tool call'
-				);
-			}),
+			turnCommandForToolCall(
+				call,
+				UISessionToolAction.Execute,
+				async (sessionID, sessionRevision, turnID, turnRevision, sessionCall) => {
+					requireAcceptedWorkflowSessionCommand(
+						await workflowSessionManagementAPI.executeCalls({
+							meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
+							sessionID,
+							turnID,
+							callIDs: [sessionCall.id],
+							continue: continueTurn,
+						}),
+						'Execute Tool call'
+					);
+					await workflowSessionManagementAPI.refreshSession(sessionID);
+				}
+			),
 		[turnCommandForToolCall]
 	);
 
 	const retrySessionToolCall = useCallback(
 		(call: UIToolCall) =>
-			turnCommandForToolCall(call, async (sessionID, sessionRevision, turnID, turnRevision, callID) => {
-				requireAcceptedWorkflowSessionCommand(
-					await workflowSessionManagementAPI.retryCall({
-						meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
-						sessionID,
-						turnID,
-						callID,
-					}),
-					'Retry Tool call'
-				);
-			}),
+			turnCommandForToolCall(
+				call,
+				UISessionToolAction.Retry,
+				async (sessionID, sessionRevision, turnID, turnRevision, sessionCall) => {
+					requireAcceptedWorkflowSessionCommand(
+						await workflowSessionManagementAPI.retryCall({
+							meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
+							sessionID,
+							turnID,
+							callID: sessionCall.id,
+						}),
+						'Retry Tool call'
+					);
+					await workflowSessionManagementAPI.refreshSession(sessionID);
+				}
+			),
 		[turnCommandForToolCall]
 	);
 
 	const skipSessionToolCall = useCallback(
 		(call: UIToolCall) =>
-			turnCommandForToolCall(call, async (sessionID, sessionRevision, turnID, turnRevision, callID) => {
-				if (call.status === UIToolCallStatus.Failed) {
-					requireAcceptedWorkflowSessionCommand(
-						await workflowSessionManagementAPI.completeCallAsError({
-							meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
-							sessionID,
-							turnID,
-							callID,
-							error: call.errorMessage?.trim() || 'The Tool call failed before producing a usable result.',
-						}),
-						'Submit Tool error'
-					);
-					return;
+			turnCommandForToolCall(
+				call,
+				call.sessionActions?.canUseError ? UISessionToolAction.UseError : UISessionToolAction.Skip,
+				async (sessionID, sessionRevision, turnID, turnRevision, sessionCall) => {
+					const meta = workflowSessionBaseCommandMeta(sessionRevision, turnRevision);
+					const receipt = call.sessionActions?.canUseError
+						? await workflowSessionManagementAPI.completeCallAsError({
+								meta,
+								sessionID,
+								turnID,
+								callID: sessionCall.id,
+								error: sessionCall.lastFailure?.trim() || 'The Tool call failed without a usable result.',
+							})
+						: await workflowSessionManagementAPI.skipCall({
+								meta,
+								sessionID,
+								turnID,
+								callID: sessionCall.id,
+							});
+					requireAcceptedWorkflowSessionCommand(receipt, 'Resolve Tool call');
+					await workflowSessionManagementAPI.refreshSession(sessionID);
 				}
-
-				requireAcceptedWorkflowSessionCommand(
-					await workflowSessionManagementAPI.skipCall({
-						meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
-						sessionID,
-						turnID,
-						callID,
-					}),
-					'Skip Tool call'
-				);
-			}),
+			),
 		[turnCommandForToolCall]
 	);
 
@@ -1661,6 +1661,35 @@ function ConversationAreaInner(
 			execution.controls.paused ? 'Resume workflow scheduling' : 'Pause workflow scheduling'
 		);
 	}, [activeTabId]);
+
+	const toggleResponsePause = useCallback(async () => {
+		const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
+		if (!tab?.sessionID || !activeTurn) {
+			throw new Error('The current response is unavailable.');
+		}
+
+		const snapshot = await workflowSessionManagementAPI.getTurnSnapshot(activeTurn.id);
+		if (snapshot.base.sessionID !== tab.sessionID) {
+			throw new Error('The response does not belong to this conversation.');
+		}
+		const turn = snapshot.base.turn;
+		if (!getSessionTurnComposerState(turn).isActive) {
+			throw new Error('The response has already settled.');
+		}
+
+		const command = {
+			meta: workflowSessionBaseCommandMeta(snapshot.base.sessionRevision, turn.revision),
+			sessionID: tab.sessionID,
+			turnID: turn.id,
+		};
+		requireAcceptedWorkflowSessionCommand(
+			turn.controls.paused
+				? await workflowSessionManagementAPI.resumeTurn(command)
+				: await workflowSessionManagementAPI.pauseTurn(command),
+			turn.controls.paused ? 'Resume response' : 'Pause response'
+		);
+		await workflowSessionManagementAPI.refreshSession(tab.sessionID);
+	}, [activeTabId, activeTurn]);
 
 	const requestStopTurnForTab = useCallback(
 		(tabId: string) => {
@@ -2079,6 +2108,14 @@ function ConversationAreaInner(
 									</span>
 								</output>
 							) : null}
+							{activeTab?.runtimeNotice ? (
+								<output className="alert alert-info mb-2 rounded-2xl text-sm">
+									<span>{activeTab.runtimeNotice}</span>
+								</output>
+							) : null}
+							{activeTab?.preparationSummary ? (
+								<WorkflowPreparationNotice summary={activeTab.preparationSummary} />
+							) : null}
 							{activeTab?.runtimeError ? (
 								<div className="alert alert-error mb-2 rounded-2xl text-sm" role="alert">
 									<span className="min-w-0 wrap-break-word">{activeTab.runtimeError}</span>
@@ -2170,6 +2207,18 @@ function ConversationAreaInner(
 					}
 				>
 					<section className="pointer-events-auto flex flex-col items-center gap-2" aria-label="UIConversation actions">
+						{activeTab?.pendingAdmission ? (
+							<button
+								type="button"
+								className="btn btn-warning btn-sm rounded-xl"
+								onClick={() => {
+									runSessionAction(() => retryPendingSubmissionForTab(activeTabId));
+								}}
+								title={activeTab.pendingAdmission.message ?? 'Retry the original command without rebuilding its input.'}
+							>
+								Retry submission
+							</button>
+						) : null}
 						{reviewItems.length > 0 ? (
 							<button
 								type="button"
@@ -2193,70 +2242,28 @@ function ConversationAreaInner(
 								Manual Workflow steps ({workflowManualItems.length})
 							</button>
 						) : null}
-						{hasActiveForegroundExecution ? (
-							<HoverTip
-								content={
-									activeForegroundExecution?.controls.paused
-										? 'Resume workflow scheduling'
-										: 'Pause workflow scheduling'
-								}
-								placement="left"
-							>
-								<button
-									type="button"
-									className="btn btn-md btn-circle btn-neutral p-2"
-									onClick={() => {
-										runSessionAction(toggleExecutionPause);
-									}}
-									aria-label={
-										activeForegroundExecution?.controls.paused
-											? 'Resume workflow scheduling'
-											: 'Pause workflow scheduling'
-									}
-								>
-									{activeForegroundExecution?.controls.paused ? <FiPlay size={24} /> : <FiPause size={24} />}
-								</button>
-							</HoverTip>
-						) : null}
-
 						{showStopRunControl ? (
-							<HoverTip content={hasActiveForegroundExecution ? 'Cancel execution' : 'Stop response'} placement="left">
-								<button
-									type="button"
-									className="btn btn-md btn-circle btn-neutral p-2"
-									onClick={() => {
-										requestStopResponseForTab(activeTabId);
-									}}
-									aria-label={hasActiveForegroundExecution ? 'Cancel execution' : 'Stop response'}
-								>
-									<FiSquare size={24} />
-								</button>
-							</HoverTip>
-						) : null}
-
-						{showAutomationRunControl ? (
-							<HoverTip
-								content={
-									automationHoldEnabled
-										? 'Resume automatic tools and continuation'
-										: 'Hold the next automatic tool and continuation batch'
-								}
-								placement="left"
-							>
-								<button
-									type="button"
-									className={`btn btn-circle btn-neutral btn-md p-2 ${
-										automationHoldEnabled ? 'text-warning hover:bg-warning/10' : ''
-									}`}
-									onClick={() => {
-										runSessionAction(toggleAutomationHold);
-									}}
-									aria-label={automationHoldEnabled ? 'Resume automation' : 'Hold automation'}
-									aria-pressed={automationHoldEnabled}
-								>
-									{automationHoldEnabled ? <FiPlay size={24} /> : <FiPause size={24} />}
-								</button>
-							</HoverTip>
+							<WorkflowRuntimeControls
+								execution={hasActiveForegroundExecution ? activeForegroundExecution : undefined}
+								turn={activeTurnComposerState.isActive ? activeTurn : undefined}
+								showAutomation={showAutomationRunControl}
+								automationHeld={automationHoldEnabled}
+								onToggleWorkflowPause={() => {
+									runSessionAction(toggleExecutionPause);
+								}}
+								onCancelExecution={() => {
+									requestStopResponseForTab(activeTabId);
+								}}
+								onToggleResponsePause={() => {
+									runSessionAction(toggleResponsePause);
+								}}
+								onStopResponse={() => {
+									requestStopTurnForTab(activeTabId);
+								}}
+								onToggleAutomation={() => {
+									runSessionAction(toggleAutomationHold);
+								}}
+							/>
 						) : null}
 
 						<HoverTip
@@ -2351,6 +2358,7 @@ function ConversationAreaInner(
 										isBusy={tab.isBusy}
 										isGenerating={turnHasGeneratingModelOperation(tabTurn)}
 										isHydrating={tab.isHydrating || !(tab.isLoaded ?? true)}
+										hasPendingAdmission={Boolean(tab.pendingAdmission)}
 										allowContinuationInput={allowContinuationInput}
 										isAdmissionClosed={admissionClosed}
 										continuationCanContinue={continuationCanContinue}

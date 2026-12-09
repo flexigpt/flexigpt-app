@@ -246,7 +246,7 @@ interface ModelCacheControlOverride {
 	key?: string;
 }
 
-interface ModelOutputJSONSchemaOverride {
+export interface ModelOutputJSONSchemaOverride {
 	name?: string;
 	description?: string;
 	schema?: SessionOpaqueJSON;

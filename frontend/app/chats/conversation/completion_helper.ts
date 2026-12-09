@@ -12,7 +12,7 @@ import type {
 import type { MCPRuntimeToolSelection } from '@/spec/mcp';
 import type { UIToolOutputUnion, UIToolSelection, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import { CitationKind, ContentItemKind, ImageDetail, OutputKind, UIToolCallStatus } from '@/spec/inference';
-import { ToolImplType, ToolStoreChoiceType, UIToolOutputKind } from '@/spec/tool';
+import { ToolImplType, ToolStoreChoiceType, toolStoreChoiceTypeFromInference, UIToolOutputKind } from '@/spec/tool';
 
 import { buildJSONOrTextCodeBlock } from '@/lib/jsonschema_utils';
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
@@ -331,7 +331,7 @@ function deriveUIToolCallFromToolCall(
 	const choiceID = toolCall.choiceID || mcpToolSelection?.choiceID || toolCall.callID || toolCall.name;
 	const toolStoreChoice = toolCall.choiceID ? choiceMap.get(toolCall.choiceID) : undefined;
 
-	const type = toolCall.type as unknown as ToolStoreChoiceType;
+	const type = toolStoreChoiceTypeFromInference(toolCall.type);
 	const issue = selectionIssues?.get(toolCall.choiceID);
 	const providerManaged =
 		type === ToolStoreChoiceType.WebSearch || toolStoreChoice?.implementationKind === ToolImplType.SDK;
@@ -474,7 +474,7 @@ function buildUIToolOutputFromToolOutput(
 		choiceID: out.choiceID,
 
 		// ToolType and ToolStoreChoiceType share the same string enum values.
-		type: out.type as unknown as ToolStoreChoiceType,
+		type: toolStoreChoiceTypeFromInference(out.type),
 
 		summary: summary,
 		toolOutputs: toolOutputs,

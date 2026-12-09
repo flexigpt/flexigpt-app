@@ -1,4 +1,5 @@
 import type { CacheControl, CacheControlKind, CacheControlTTL } from '@/spec/inference';
+import type { ModelRequestCacheControl } from '@/spec/model';
 import { CACHE_CONTROL_KIND_LABELS, CACHE_CONTROL_TTL_LABELS } from '@/spec/inference_labels';
 
 export const CACHE_CONTROL_TTL_PROVIDER_DEFAULT = '__provider_default__' as const;
@@ -7,7 +8,7 @@ export type CacheControlTTLSelection = CacheControlTTL | typeof CACHE_CONTROL_TT
 
 export function resolveSupportedCacheControlKinds(
 	supportedKinds: CacheControlKind[] | undefined,
-	existing?: CacheControl
+	existing?: ModelRequestCacheControl
 ): CacheControlKind[] {
 	const next =
 		supportedKinds && supportedKinds.length > 0 ? [...supportedKinds] : existing?.kind ? [existing.kind] : [];
@@ -16,14 +17,14 @@ export function resolveSupportedCacheControlKinds(
 
 export function resolveSupportedCacheControlTTLs(
 	supportedTTLs: CacheControlTTL[] | undefined,
-	existing?: CacheControl
+	existing?: ModelRequestCacheControl
 ): CacheControlTTL[] {
 	const next = supportedTTLs && supportedTTLs.length > 0 ? [...supportedTTLs] : existing?.ttl ? [existing.ttl] : [];
 	return [...new Set(next)];
 }
 
 export function getInitialCacheControlKind(
-	existing: CacheControl | undefined,
+	existing: ModelRequestCacheControl | undefined,
 	supportedKinds: CacheControlKind[]
 ): CacheControlKind | '' {
 	if (existing?.kind && supportedKinds.includes(existing.kind)) {
@@ -33,7 +34,7 @@ export function getInitialCacheControlKind(
 }
 
 export function getInitialCacheControlTTLSelection(
-	existing: CacheControl | undefined,
+	existing: ModelRequestCacheControl | undefined,
 	supportedTTLs: CacheControlTTL[]
 ): CacheControlTTLSelection {
 	if (existing?.ttl && supportedTTLs.includes(existing.ttl)) {

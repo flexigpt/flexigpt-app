@@ -26,6 +26,7 @@ import { ToolStoreChoiceType, UIToolOutputKind } from '@/spec/tool';
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
 import { deriveUIFieldsFromOutputUnion } from '@/chats/conversation/completion_helper';
+import { sessionToolCallActions } from '@/chats/workflowsession/base_tool_actions';
 
 interface IndexedToolCall {
 	call: SessionToolCall;
@@ -206,7 +207,6 @@ function toolCallStatus(state: SessionToolCallState): UIToolCallStatus {
 		case SessionToolCallState.Evaluating:
 		case SessionToolCallState.EvaluationQueued:
 		case SessionToolCallState.ExecutionQueued:
-		case SessionToolCallState.Waiting:
 			return UIToolCallStatus.Running;
 
 		case SessionToolCallState.Resolved:
@@ -214,8 +214,15 @@ function toolCallStatus(state: SessionToolCallState): UIToolCallStatus {
 			return UIToolCallStatus.Succeeded;
 
 		case SessionToolCallState.Failed:
-		case SessionToolCallState.Cancelled:
 			return UIToolCallStatus.Failed;
+		case SessionToolCallState.Waiting:
+			return UIToolCallStatus.Waiting;
+		case SessionToolCallState.Blocked:
+			return UIToolCallStatus.Blocked;
+		case SessionToolCallState.Uncertain:
+			return UIToolCallStatus.Uncertain;
+		case SessionToolCallState.Cancelled:
+			return UIToolCallStatus.Cancelled;
 
 		default:
 			return UIToolCallStatus.Pending;
@@ -359,10 +366,19 @@ function toolOutputFromResult(
 		appToolName: call?.name,
 		choiceID: result.choiceID ?? call?.choiceID ?? '',
 		type: toolChoiceType(result.type || call?.type),
-		summary: result.kind === SessionToolResultKind.Success ? `Result: ${displayName}` : `Tool error: ${displayName}`,
+		summary:
+			result.kind === SessionToolResultKind.Uncertain
+				? `Outcome unconfirmed: ${displayName}`
+				: result.kind === SessionToolResultKind.Skipped
+					? `Skipped: ${displayName}`
+					: result.kind === SessionToolResultKind.Success
+						? `Result: ${displayName}`
+						: `Tool error: ${displayName}`,
 		toolOutputs: toolOutputs.length > 0 ? toolOutputs : [{ kind: UIToolOutputKind.Text, textItem: { text } }],
 		isError: result.kind !== SessionToolResultKind.Success,
 		isSkipped: result.kind === SessionToolResultKind.Skipped,
+		isUncertain: result.kind === SessionToolResultKind.Uncertain,
+		source: call?.source,
 		errorMessage: result.error,
 		arguments: call
 			? typeof call.arguments === 'string'
@@ -386,7 +402,7 @@ function toolOutputFromResult(
 	};
 }
 
-function uiToolCallFromSession(call: SessionToolCall): UIToolCall {
+function uiToolCallFromSession(call: SessionToolCall, turn?: Turn): UIToolCall {
 	const displayName = call.displayName?.trim() || 'Tool';
 	return {
 		id: call.id,
@@ -398,6 +414,18 @@ function uiToolCallFromSession(call: SessionToolCall): UIToolCall {
 		choiceID: call.choiceID ?? '',
 		type: toolChoiceType(call.type),
 		status: toolCallStatus(call.state),
+		sessionState: call.state,
+		sessionOwner: turn
+			? {
+					sessionID: turn.sessionID,
+					turnID: turn.id,
+				}
+			: undefined,
+		sessionActions: sessionToolCallActions(call, turn),
+		providerManaged: call.providerManaged,
+		consumedByOperationID: call.consumedByOperationID,
+		waitID: call.waitID,
+		source: call.source,
 		automatic: call.automatic,
 		errorMessage: call.lastFailure,
 	};
@@ -446,7 +474,7 @@ export function projectSessionTurnToolActivity(
 
 	return {
 		calls: composerCalls.map(c => {
-			return uiToolCallFromSession(c);
+			return uiToolCallFromSession(c, turn);
 		}),
 		outputs: results.map(({ call, result }) => toolOutputFromResult(result, call, turn, snapshot, appsByID)),
 	};
@@ -527,7 +555,7 @@ function projectConversationMessage(
 			: undefined;
 
 	const isAssistantMessage = message.role === SessionMessageRole.Assistant;
-	const projectedStatus = messageStatus(message, operation);
+	const projectedStatus = messageStatus(message, isAssistantMessage ? operation : undefined);
 	const uiReasoningContents = terminalReasoningContents(
 		operation,
 		derived.uiReasoningContents,
@@ -596,7 +624,7 @@ function projectConversationMessage(
 		uiToolCalls: isAssistantMessage
 			? operationCalls.length > 0
 				? operationCalls.map(t => {
-						return uiToolCallFromSession(t);
+						return uiToolCallFromSession(t, operationTurn);
 					})
 				: derived.uiToolCalls
 			: undefined,
@@ -617,23 +645,20 @@ function projectActiveOperation(turn: Turn): UIConversationMessage | undefined {
 		return undefined;
 	}
 
-	if (operation.state === SessionOperationState.Completed) {
+	if (
+		operation.state === SessionOperationState.Completed ||
+		operation.state === SessionOperationState.Failed ||
+		operation.state === SessionOperationState.Cancelled
+	) {
 		return undefined;
 	}
 
-	const status =
-		operation.state === SessionOperationState.Failed
-			? Status.Failed
-			: operation.state === SessionOperationState.Cancelled
-				? Status.Cancelled
-				: operation.state === SessionOperationState.Interrupted
-					? Status.Incomplete
-					: Status.InProgress;
+	const status = operation.state === SessionOperationState.Interrupted ? Status.Incomplete : Status.InProgress;
 
 	const toolCalls = turn.toolCalls
 		?.filter(call => call.originOperationID === operation.id)
 		.map(t => {
-			return uiToolCallFromSession(t);
+			return uiToolCallFromSession(t, turn);
 		});
 
 	return {

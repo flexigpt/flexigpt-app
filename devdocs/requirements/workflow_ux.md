@@ -1322,9 +1322,9 @@ Tasks:
 - [ ] Complete C1, C2, and C3 for discovery, entry description, overrides, and effective preparation.
 - [x] Add the compulsory Workflow selector using the existing searchable selected-item pattern.
 - [x] Keep Workflow selection visible when Model setup is incomplete.
-- [ ] Resolve omitted Model selections through the existing application-default policy.
-- [ ] Preserve automatic-default origin separately from explicit consumer Model intent.
-- [ ] Bind Base Workflow Agent selection through its declared primary role.
+- [x] Resolve omitted Model selections through the existing application-default policy.
+- [x] Preserve automatic-default origin separately from explicit consumer Model intent.
+- [x] Bind Base Workflow Agent selection through its declared primary role.
 - [ ] Represent multiple Agent and Model destinations by stable role/call selectors.
 - [ ] Add shared and destination-specific editing scope to existing configuration controls.
 - [ ] Extend contribution ownership to Workflow and participant sources.
@@ -1332,7 +1332,7 @@ Tasks:
 - [ ] Allow source-fixed target replacement through the supported contract.
 - [ ] Evaluate provider-specific selections using the affected participants’ existing capability states.
 - [x] Preserve all current Model parameters, including advanced provider settings.
-- [ ] Present changed or unavailable explicit selections without silently replacing them.
+- [x] Present changed or unavailable explicit selections without silently replacing them.
 - [x] Update starter links to resolve a Workflow selection and input draft through the catalog contract.
 - [ ] Verify that a message-only Base Workflow draft starts with no additional configuration interaction.
 
@@ -1387,16 +1387,16 @@ Tasks:
 - [ ] Complete C5 for receipt, rejection, and owner-version mapping.
 - [x] Build unified submission intent with message, business data, configuration, bindings, scoped overrides, and separate limits.
 - [ ] Preserve exact command values and command identities for interrupted-response retries.
-- [ ] Coordinate Session creation, accepted preference saving, and submission using their individual receipts.
+- [x] Coordinate Session creation, accepted preference saving, and submission using their individual receipts.
 - [x] Replace pending-Turn acknowledgement with pending-Execution admission state.
 - [ ] Attach Turn controls when authoritative relationships become available.
-- [ ] Preserve structured preparation diagnostics through the command handler.
-- [ ] Clear submitted draft content only after durable acceptance.
-- [ ] Preserve accepted state when a subsequent refresh fails.
-- [ ] Preserve the message draft when preference saving succeeds and submission is rejected.
+- [x] Preserve structured preparation diagnostics through the command handler.
+- [x] Clear submitted draft content only after durable acceptance.
+- [x] Preserve accepted state when a subsequent refresh fails.
+- [x] Preserve the message draft when preference saving succeeds and submission is rejected.
 - [x] Apply foreground ownership across graph-only intervals.
-- [ ] Keep Session defaults separate from one-execution overrides.
-- [ ] Remove redundant frontend message-saving behavior.
+- [x] Keep Session defaults separate from one-execution overrides.
+- [x] Remove redundant frontend message-saving behavior.
 - [ ] Verify rejected, duplicate, pending, accepted-with-refresh-failure, and interrupted create/submit cases.
 
 ### 7.5 Unified timeline and activity cards
@@ -1477,7 +1477,7 @@ Relevant current sources:
 
 Tasks:
 
-- [ ] Preserve the full action-relevant Tool state, including blocked, uncertain, provider-managed, and consumed-result facts.
+- [x] Preserve the full action-relevant Tool state, including blocked, uncertain, provider-managed, and consumed-result facts.
 - [x] Add manual Workflow WorkItem chips with explicit step attribution.
 - [x] Route chip actions through their original owner.
 - [ ] Preserve current individual and batch Tool actions.
@@ -1533,9 +1533,9 @@ Tasks:
 
 - [x] Add visibly scoped Execution, Turn, and automation controls.
 - [x] Make primary foreground cancellation target the Execution.
-- [ ] Preserve Turn pause, resume, and cancellation in response activity.
-- [ ] Keep scheduling pause distinct from active-response pause and automation hold.
-- [ ] Display simultaneous paused-scheduling and active-response state.
+- [x] Preserve Turn pause, resume, and cancellation in response activity.
+- [x] Keep scheduling pause distinct from active-response pause and automation hold.
+- [x] Display simultaneous paused-scheduling and active-response state.
 - [ ] Build cancellation review from actual child ownership and cancellation relationships.
 - [ ] Observe cancellation, settlement, cleanup, and terminal state.
 - [ ] Preserve independent work according to its captured lifetime.
@@ -1736,3 +1736,28 @@ The current continuation patch authors the following corrections:
 These changes have not been compiled or executed in this delivery environment. Verification checkboxes remain open.
 
 Complete scoped preparation, historical result association, response authority, trigger review, and optional context destinations still require the relevant public contract facts. The frontend must not recover those facts by decoding opaque program payloads.
+
+### Retained admission and preparation continuation
+
+The frontend now retains the original create, configuration-save, Submit, and
+edit-and-resend commands for retry during the mounted view lifetime. A retry
+does not reconstruct submitted input from the current composer. Newer local
+drafts are preserved when an earlier retained submission is accepted.
+
+Model preparation distinguishes application-default selection, Agent-owned
+selection, and explicit consumer selection. An unavailable explicit Model or
+Agent remains a correction target rather than silently becoming a different
+selection.
+
+The common response controls expose separate scheduling, response, and
+automation scopes. Tool chips retain original ownership and action-relevant
+runtime state. Uncertain and blocked Tool work does not receive a blind retry
+action.
+
+The exact-command retention task remains open for continuation staging,
+review responses, deletion reconciliation, and persistence across navigation
+or application restart.
+
+Conversation-default saving is explicit. Automatic Base-only preference
+saving remains separate follow-up work; `isDefault` is not treated as proof
+that a catalog option is Base Workflow.

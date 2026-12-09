@@ -1,6 +1,8 @@
 import type { SessionSnapshot, UIConversation } from '@/spec/session_base';
 import type { SessionID, TurnID } from '@/spec/session_base_core';
 import type { UnifiedSessionSnapshot, WorkflowExecutionID } from '@/spec/session_workflow';
+import type { UIWorkflowSessionPendingAdmission } from '@/spec/session_workflow_ui';
+import type { WorkflowPreparationSummary } from '@/spec/workflow';
 
 import { ensureMakeID } from '@/lib/uuid_utils';
 
@@ -27,6 +29,9 @@ export interface ChatTabState {
 	sessionSnapshot?: SessionSnapshot;
 	workflowSessionSnapshot?: UnifiedSessionSnapshot;
 	runtimeError?: string;
+	runtimeNotice?: string;
+	pendingAdmission?: UIWorkflowSessionPendingAdmission;
+	preparationSummary?: WorkflowPreparationSummary;
 	sessionLifecycle: WorkflowSessionViewLifecycle;
 
 	isLoaded: boolean;

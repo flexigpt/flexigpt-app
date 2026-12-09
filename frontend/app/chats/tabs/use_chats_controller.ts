@@ -252,12 +252,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	const scrollTopSnapshotRef = useRef(initialModel.scrollTopByTab ?? {});
 	const persistNowRef = useRef<() => void>(() => {});
 	const schedulePersistRef = useRef<() => void>(() => {});
-	const saveQueueByTabRef = useRef(new Map<string, Promise<void>>());
-	// Backend-acknowledged storage state for this controller lifetime.
-	//
-	// tab.isPersisted is UI state and must not decide whether the next write
-	// can use PutMessagesToConversation. In particular, a failed initial
-	// PutConversation must not be followed by a message-only update.
 	const sessionObserverByTabRef = useRef(
 		new Map<
 			string,
@@ -296,7 +290,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			conversationAreaRef.current?.disposeTabRuntime(tabId);
 			lastActivatedAtRef.current.delete(tabId);
 			hydratePromiseByTabRef.current.delete(tabId);
-			saveQueueByTabRef.current.delete(tabId);
 			tabLoadVersionRef.current.delete(tabId);
 		},
 		[conversationAreaRef]
@@ -468,7 +461,11 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					isHydrating: composerConfigurationRestored ? previous.isHydrating : true,
 					composerConfigurationRestored,
 					isPersisted: true,
-					isBusy: sessionTurnIsActive(activeTurn) || foregroundExecutionIsActive,
+					isBusy:
+						Boolean(previous.pendingAdmission) ||
+						(previous.pendingExecutionID !== undefined && !acknowledgedExecutionNowVisible) ||
+						sessionTurnIsActive(activeTurn) ||
+						foregroundExecutionIsActive,
 					pendingTurnID: acknowledgedTurnNowVisible ? undefined : previous.pendingTurnID,
 					pendingExecutionID: acknowledgedExecutionNowVisible ? undefined : previous.pendingExecutionID,
 					pendingTitle: pendingTitleAcknowledged ? undefined : pendingTitle,
@@ -791,20 +788,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			persistNow();
 		};
 	}, [persistNow]);
-
-	const saveUpdatedConversation = useCallback(
-		(tabId: string, updatedConv: UIConversation, titleWasExternallyChanged = false) => {
-			updateTab(tabId, current => ({
-				...current,
-				conversation: updatedConv,
-				isLoaded: true,
-				isPersisted: Boolean(current.sessionID),
-				manualTitleLocked: titleWasExternallyChanged ? true : current.manualTitleLocked,
-				isHydrating: false,
-			}));
-		},
-		[updateTab]
-	);
 
 	const getOrCreateScratchTabForStarter = useCallback((): string => {
 		const scratch = tabsRef.current.find(isScratchTab);
@@ -1225,7 +1208,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		initialScrollTopByTab: initialModel.scrollTopByTab,
 		shortcutConfig,
 		updateTab,
-		saveUpdatedConversation,
 		selectTab,
 		openNewTab,
 		closeTab,

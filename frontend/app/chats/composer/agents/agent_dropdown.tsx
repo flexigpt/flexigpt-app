@@ -118,7 +118,9 @@ export function AgentDropdown({ manager }: AgentDropdownProps) {
 		? getPrimaryUserFacingLabel(manager.selectedAgent.displayName, manager.selectedAgent.agent.name)
 		: manager.loading
 			? 'Loading Agent...'
-			: 'Agent';
+			: manager.selectedAgentKey
+				? 'Unavailable Agent'
+				: 'Agent';
 	const triggerTitle = manager.selectedAgent ? 'Change the selected Agent' : 'Apply an Agent starter recipe';
 
 	const sortedAgentOptions = useMemo(

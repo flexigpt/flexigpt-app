@@ -1,27 +1,24 @@
 import type { UIModelOption } from '@/spec/model';
 import type { SessionConfiguration } from '@/spec/session_base';
-import type { WorkflowSubmissionInput } from '@/spec/session_workflow';
+import type { SessionArtifactSelection } from '@/spec/session_base_core';
+import type { WorkflowSubmissionInput, WorkflowSubmissionLimits } from '@/spec/session_workflow';
+import type { WorkflowSelectionRequest } from '@/spec/workflow';
 
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import { buildSessionSubmissionIntent } from '@/chats/workflowsession/base_intent';
 
-export interface SessionWorkflowSubmissionIntent {
+export interface WorkflowSessionSubmissionIntent {
 	configuration: SessionConfiguration;
 	input: WorkflowSubmissionInput;
-	workflowSelection?: EditorSubmitPayload['workflowSelection'];
-	bindings?: EditorSubmitPayload['workflowBindings'];
-	limits?: EditorSubmitPayload['workflowLimits'];
+	workflowSelection?: WorkflowSelectionRequest;
+	bindings?: Record<string, SessionArtifactSelection>;
+	limits?: WorkflowSubmissionLimits;
 }
 
-/**
- * The existing Base preparation path remains authoritative for shared message
- * input and invocation configuration. WorkflowSession receives that prepared
- * Base input through the single unified Submit envelope.
- */
 export async function buildWorkflowSessionSubmissionIntent(
 	payload: EditorSubmitPayload,
 	model: UIModelOption
-): Promise<SessionWorkflowSubmissionIntent> {
+): Promise<WorkflowSessionSubmissionIntent> {
 	const base = await buildSessionSubmissionIntent(payload, model);
 	const message = base.input;
 	const hasSharedMessage =

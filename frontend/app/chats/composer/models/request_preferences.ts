@@ -1,11 +1,11 @@
 import type { ReasoningLevel } from '@/spec/inference';
-import type { ModelDefaults, ModelRequestPatch } from '@/spec/model';
+import type { ModelRequestDefaults, ModelRequestPatch } from '@/spec/model';
 import { ReasoningType } from '@/spec/inference';
 import { SessionModelDefaultField } from '@/spec/session_base';
 
 import { omitManyKeys } from '@/lib/obj_utils';
 
-const CLEAR_FIELD_DEFAULT_KEY: Record<SessionModelDefaultField, keyof ModelDefaults> = {
+const CLEAR_FIELD_DEFAULT_KEY: Record<SessionModelDefaultField, keyof ModelRequestDefaults> = {
 	[SessionModelDefaultField.AdapterParameters]: 'adapterParameters',
 	[SessionModelDefaultField.CacheControl]: 'cacheControl',
 	[SessionModelDefaultField.MaxOutputTokens]: 'maxOutputTokens',
@@ -23,7 +23,7 @@ function clonePatch(patch?: ModelRequestPatch): ModelRequestPatch {
 	return patch ? structuredClone(patch) : {};
 }
 
-function compactDefaults(defaults: ModelDefaults) {
+function compactDefaults(defaults: ModelRequestDefaults) {
 	if (defaults.reasoning && Object.keys(defaults.reasoning).length === 0) {
 		delete defaults.reasoning;
 	}
@@ -49,7 +49,7 @@ function finishPatch(patch: ModelRequestPatch): ModelRequestPatch | undefined {
 
 export function editRequestDefaults(
 	patch: ModelRequestPatch | undefined,
-	edit: (defaults: ModelDefaults) => void
+	edit: (defaults: ModelRequestDefaults) => void
 ): ModelRequestPatch | undefined {
 	const next = clonePatch(patch);
 	const defaults = structuredClone(next.defaults ?? {});
