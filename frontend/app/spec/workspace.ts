@@ -13,8 +13,6 @@ import type {
 	StoreArtifactSourceSummary,
 } from '@/spec/artifact';
 
-export type WorkspaceRef = ArtifactRef;
-
 export enum WorkspaceDirectoryOrigin {
 	Default = 'default',
 	Manifest = 'manifest',

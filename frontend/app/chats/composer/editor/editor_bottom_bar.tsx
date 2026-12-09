@@ -3,9 +3,9 @@ import { memo, useMemo } from 'react';
 
 import type { MenuStore } from '@ariakit/react';
 
+import type { ArtifactRef } from '@/spec/artifact';
 import type { PathAttachmentsResult, UIAttachment } from '@/spec/attachment';
 import type { ProviderSDKType } from '@/spec/provider_sdk';
-import type { SkillRef } from '@/spec/skill';
 import type { UIToolCatalogEntry } from '@/spec/tool';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
@@ -39,7 +39,7 @@ interface EditorBottomBarProps {
 	onOpenAttachmentUrlModal?: () => void;
 	onUrlAttachmentModalClose?: () => void;
 	onInsertTemplateText: (text: string) => Promise<void> | void;
-	onTemplateRendered: (skillRef: SkillRef) => void;
+	onTemplateRendered: (skillRef: ArtifactRef) => void;
 	attachments: UIAttachment[];
 	removedStandaloneAttachments: UIAttachment[];
 	directoryGroups: DirectoryAttachmentGroup[];
@@ -85,15 +85,15 @@ interface EditorBottomBarProps {
 	skillsLoading?: boolean;
 	templateSkills: ComposerSkillCatalogItem[];
 	skillsLoadError?: string | null;
-	enabledSkillRefs: SkillRef[];
-	activeSkillRefs: SkillRef[];
-	setEnabledSkillRefs: Dispatch<SetStateAction<SkillRef[]>>;
-	setActiveSkillRefs: Dispatch<SetStateAction<SkillRef[]>>;
+	enabledSkillRefs: ArtifactRef[];
+	activeSkillRefs: ArtifactRef[];
+	setEnabledSkillRefs: Dispatch<SetStateAction<ArtifactRef[]>>;
+	setActiveSkillRefs: Dispatch<SetStateAction<ArtifactRef[]>>;
 	onEnableAllSkills: () => void;
 	onDisableAllSkills: () => void;
 	onRefreshSkills: () => Promise<void>;
 	systemPrompt: AgentSystemPromptController;
-	workspaceActiveSkillRefs: SkillRef[];
+	workspaceActiveSkillRefs: ArtifactRef[];
 	isInputLocked?: boolean;
 	mcpState: UseComposerMCPResult;
 	mcpAppContextUpdateCount?: number;

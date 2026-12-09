@@ -3,7 +3,6 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ArtifactRef } from '@/spec/artifact';
 import type { ModelParam } from '@/spec/inference';
 import type { SessionConfiguration, SessionInstructionOverride } from '@/spec/session_base';
-import type { SkillRef } from '@/spec/skill';
 import { PREVIOUS_CONVO_SYSTEM_PROMPT_IDENTITY_KEY, PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID } from '@/spec/model';
 import { SessionModelDefaultField } from '@/spec/session_base';
 import { SessionCollectionOverrideMode } from '@/spec/session_core';
@@ -37,7 +36,7 @@ export interface AgentSystemPromptController {
 	instructionSources: SystemInstructionSource[];
 	includeModelDefault: boolean;
 	selectedInstructionSourceKeys: string[];
-	selectedInstructionSkillRefs: SkillRef[];
+	selectedInstructionSkillRefs: ArtifactRef[];
 	resolvedSystemPrompt: string;
 	selectedSessionInstructionOverrides: SessionInstructionOverride[];
 	additionalSessionInstructionText: string;
@@ -219,7 +218,7 @@ export function useAgentSystemPrompt(args: {
 	const selectedInstructionSkillRefs = useMemo(() => {
 		const selected = new Set(selectedInstructionSourceKeys);
 		const seen = new Set<string>();
-		const refs: SkillRef[] = [];
+		const refs: ArtifactRef[] = [];
 
 		for (const source of sources) {
 			if (source.sourceKind !== 'skill' || !source.skillRef || !selected.has(source.identityKey)) {

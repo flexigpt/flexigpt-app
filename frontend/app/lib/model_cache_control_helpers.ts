@@ -1,6 +1,9 @@
-import type { CacheControl, CacheControlKind, CacheControlTTL, CacheControlTTLSelection } from '@/spec/inference';
-import { CACHE_CONTROL_TTL_PROVIDER_DEFAULT } from '@/spec/inference';
+import type { CacheControl, CacheControlKind, CacheControlTTL } from '@/spec/inference';
 import { CACHE_CONTROL_KIND_LABELS, CACHE_CONTROL_TTL_LABELS } from '@/spec/inference_labels';
+
+export const CACHE_CONTROL_TTL_PROVIDER_DEFAULT = '__provider_default__' as const;
+
+export type CacheControlTTLSelection = CacheControlTTL | typeof CACHE_CONTROL_TTL_PROVIDER_DEFAULT;
 
 export function resolveSupportedCacheControlKinds(
 	supportedKinds: CacheControlKind[] | undefined,

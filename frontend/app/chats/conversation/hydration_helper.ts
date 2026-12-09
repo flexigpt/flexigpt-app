@@ -2,7 +2,6 @@ import type { ArtifactRef } from '@/spec/artifact';
 import type { ModelParam } from '@/spec/inference';
 import type { UIConversation, UIConversationMessage, UIRestorableConversationContext } from '@/spec/session_base';
 import type { UIMCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_mcp';
-import type { SkillRef } from '@/spec/skill';
 import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import type { WorkspaceConversationSelection } from '@/spec/workspace';
 import { RoleEnum } from '@/spec/inference';
@@ -81,7 +80,7 @@ function deriveToolSelectionIssues(messages: UIConversationMessage[]): UIToolSel
 	return [];
 }
 
-function deriveEnabledSkillRefsFromMessages(messages: UIConversationMessage[]): SkillRef[] {
+function deriveEnabledSkillRefsFromMessages(messages: UIConversationMessage[]): ArtifactRef[] {
 	for (let i = messages.length - 1; i >= 0; i -= 1) {
 		const message = messages[i];
 		if (message.role !== RoleEnum.User) {
@@ -92,7 +91,7 @@ function deriveEnabledSkillRefsFromMessages(messages: UIConversationMessage[]): 
 	return [];
 }
 
-function deriveActiveSkillRefsFromMessages(messages: UIConversationMessage[]): SkillRef[] {
+function deriveActiveSkillRefsFromMessages(messages: UIConversationMessage[]): ArtifactRef[] {
 	for (let i = messages.length - 1; i >= 0; i -= 1) {
 		const message = messages[i];
 		if (message.role !== RoleEnum.User) {

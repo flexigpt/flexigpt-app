@@ -2,12 +2,13 @@ import type { Dispatch, SetStateAction, SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertCircle, FiHelpCircle } from 'react-icons/fi';
 
-import type { CacheControlKind, CacheControlTTLSelection, OutputVerbosity } from '@/spec/inference';
+import type { CacheControlKind, OutputVerbosity } from '@/spec/inference';
 import type { ModelOutputFormat, UIModelOption } from '@/spec/model';
 import { OutputFormatKind, OutputVerbosity as OutputVerbosityValue, ReasoningSummaryStyle } from '@/spec/inference';
 import { getOutputVerbosityDisplayName } from '@/spec/inference_labels';
 import { SessionModelDefaultField } from '@/spec/session_base';
 
+import type { CacheControlTTLSelection } from '@/lib/model_cache_control_helpers';
 import { focusTextInputAtEnd } from '@/lib/focus_input';
 import { MAX_JSON_SCHEMA_INPUT_CHARS, tryParseJSONObject } from '@/lib/jsonschema_utils';
 import {

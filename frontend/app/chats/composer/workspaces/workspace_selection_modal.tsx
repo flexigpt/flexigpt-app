@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { FiAlertCircle, FiCheck, FiRefreshCw, FiSettings, FiX } from 'react-icons/fi';
 
 import type { ArtifactRef } from '@/spec/artifact';
-import type { SkillRef } from '@/spec/skill';
 import type {
 	WorkspaceConversationResourceSelectionRef,
 	WorkspaceMCPServer,
@@ -32,7 +31,7 @@ interface WorkspaceSelectionModalProps {
 	isOpen: boolean;
 	onClose: () => void;
 	state: ComposerWorkspaceController;
-	activeSkillRefs: SkillRef[];
+	activeSkillRefs: ArtifactRef[];
 	isInputLocked?: boolean;
 }
 

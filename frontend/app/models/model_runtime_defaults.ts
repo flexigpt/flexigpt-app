@@ -1,8 +1,7 @@
-import type { CacheControlKind, CacheControlTTLSelection, JSONSchemaParam, OutputVerbosity } from '@/spec/inference';
+import type { CacheControlKind, JSONSchemaParam, OutputVerbosity } from '@/spec/inference';
 import type { ModelCapabilities, ModelDefaults } from '@/spec/model';
 import type { ProviderSDKType } from '@/spec/provider_sdk';
 import {
-	CACHE_CONTROL_TTL_PROVIDER_DEFAULT,
 	isOutputFormatKind,
 	isOutputVerbosity,
 	isReasoningLevel,
@@ -15,9 +14,11 @@ import {
 } from '@/spec/inference';
 import { DEFAULT_REASONING_TOKENS } from '@/spec/model';
 
+import type { CacheControlTTLSelection } from '@/lib/model_cache_control_helpers';
 import { formatJSON, MAX_JSON_SCHEMA_INPUT_CHARS, tryParseJSONObject } from '@/lib/jsonschema_utils';
 import {
 	buildCacheControlFromForm,
+	CACHE_CONTROL_TTL_PROVIDER_DEFAULT,
 	getInitialCacheControlKind,
 	getInitialCacheControlTTLSelection,
 	resolveSupportedCacheControlKinds,

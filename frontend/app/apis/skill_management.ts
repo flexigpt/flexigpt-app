@@ -39,7 +39,6 @@ import type {
 	SkillDocumentInput,
 	SkillPathRegistration,
 	SkillPathRegistrationResult,
-	SkillRef,
 	SkillResourceInfo,
 	StoreManagedSkillDocument,
 	StoreSkillListItem,
@@ -59,7 +58,7 @@ import type {
 } from '@/apis/interface';
 import type { ModelManagementAPI, ModelManagementItem } from '@/apis/model_management';
 
-export function skillRefKey(ref: SkillRef): string {
+export function skillRefKey(ref: ArtifactRef): string {
 	return artifactRefKey(ref);
 }
 
@@ -92,9 +91,9 @@ function isSkillArtifactRef(ref: unknown): ref is ArtifactRef {
 	);
 }
 
-function dedupeSkillRefs(refs: SkillRef[] | null | undefined): SkillRef[] {
+function dedupeSkillRefs(refs: ArtifactRef[] | null | undefined): ArtifactRef[] {
 	const seen = new Set<string>();
-	const out: SkillRef[] = [];
+	const out: ArtifactRef[] = [];
 	for (const r of refs ?? []) {
 		if (!isSkillArtifactRef(r)) {
 			continue;
@@ -108,14 +107,14 @@ function dedupeSkillRefs(refs: SkillRef[] | null | undefined): SkillRef[] {
 	return out;
 }
 
-export const normalizeSkillRefs = (refs: SkillRef[] | null | undefined): SkillRef[] => {
+export const normalizeSkillRefs = (refs: ArtifactRef[] | null | undefined): ArtifactRef[] => {
 	return dedupeSkillRefs(refs ?? []);
 };
 
 export const clampActiveSkillRefsToEnabled = (
-	enabledRefs: SkillRef[] | null | undefined,
-	activeRefs: SkillRef[] | null | undefined
-): SkillRef[] => {
+	enabledRefs: ArtifactRef[] | null | undefined,
+	activeRefs: ArtifactRef[] | null | undefined
+): ArtifactRef[] => {
 	const enabled = normalizeSkillRefs(enabledRefs);
 	if (enabled.length === 0) {
 		return [];

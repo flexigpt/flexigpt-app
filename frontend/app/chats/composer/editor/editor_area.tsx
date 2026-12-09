@@ -16,12 +16,12 @@ import {
 import { useMenuStore, useStoreState } from '@ariakit/react';
 import { Plate, PlateContent } from 'platejs/react';
 
+import type { ArtifactRef } from '@/spec/artifact';
 import type { AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
 import type { ProviderSDKType } from '@/spec/provider_sdk';
 import type { SessionConfiguration } from '@/spec/session_base';
 import type { UIMCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_mcp';
-import type { SkillRef } from '@/spec/skill';
 import type { ToolArgsTarget, UIToolCatalogEntry, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import type { WorkspaceConversationSelection } from '@/spec/workspace';
 import { SkillSessionSyncMode } from '@/spec/skill';
@@ -110,8 +110,12 @@ export interface EditorAreaHandle {
 	clearMCPContext: () => void;
 	setWebSearchFromChoices: (tools: UIToolStoreChoice[]) => void;
 	applyAttachmentsDrop: (payload: AttachmentsDroppedPayload) => void;
-	setSkillStateFromMessage: (enabledRefs: SkillRef[], activeRefs: SkillRef[], options?: SkillStateApplyOptions) => void;
-	setInstalledSkillStateFromAgent: (enabledRefs: SkillRef[], activeRefs: SkillRef[]) => void;
+	setSkillStateFromMessage: (
+		enabledRefs: ArtifactRef[],
+		activeRefs: ArtifactRef[],
+		options?: SkillStateApplyOptions
+	) => void;
+	setInstalledSkillStateFromAgent: (enabledRefs: ArtifactRef[], activeRefs: ArtifactRef[]) => void;
 	setWorkspaceSelectionFromMessage: (selection?: WorkspaceConversationSelection, syncSkills?: boolean) => void;
 	restoreSessionConfiguration: (configuration: SessionConfiguration) => Promise<void>;
 }
@@ -281,7 +285,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 	const [mcpAppContextUpdates, setMCPAppContextUpdates] = useState<UIMCPAppModelContextUpdate[]>([]);
 	const [toolOutputs, setToolOutputs] = useState<UIToolOutput[]>([]);
-	const [renderOnlySkillRefs, setRenderOnlySkillRefs] = useState<SkillRef[]>([]);
+	const [renderOnlySkillRefs, setRenderOnlySkillRefs] = useState<ArtifactRef[]>([]);
 
 	const isLoadingExternalMessageRef = useRef(false);
 	const externalMessageLoadReleaseTimerRef = useRef<number | null>(null);
@@ -527,8 +531,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const preEditWebSearchTemplatesRef = useRef<WebSearchChoiceTemplate[] | null>(null);
 	const preEditToolSelectionIssuesRef = useRef<UIToolSelectionIssue[] | null>(null);
 	const preEditMCPContextRef = useRef<UIMCPConversationContext | undefined | null>(null);
-	const preEditEnabledSkillRefsRef = useRef<SkillRef[] | null>(null);
-	const preEditActiveSkillRefsRef = useRef<SkillRef[] | null>(null);
+	const preEditEnabledSkillRefsRef = useRef<ArtifactRef[] | null>(null);
+	const preEditActiveSkillRefsRef = useRef<ArtifactRef[] | null>(null);
 	const preEditWorkspaceSelectionRef = useRef<WorkspaceConversationSelection | undefined | null>(null);
 
 	const templateMenuOpen = useStoreState(templateMenu, 'open');
@@ -877,7 +881,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		setIsSubmitting(current => (current === next ? current : next));
 	}, []);
 
-	const handleTemplateRendered = useCallback((skillRef: SkillRef) => {
+	const handleTemplateRendered = useCallback((skillRef: ArtifactRef) => {
 		setRenderOnlySkillRefs(previous =>
 			normalizeSkillRefs([...previous, { rootID: skillRef.rootID, artifactID: skillRef.artifactID }])
 		);

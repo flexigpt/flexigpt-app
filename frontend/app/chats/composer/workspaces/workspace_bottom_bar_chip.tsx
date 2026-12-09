@@ -4,7 +4,7 @@ import { FiAlertCircle, FiCheck, FiEdit, FiFolderPlus, FiRefreshCw, FiX } from '
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
-import type { SkillRef } from '@/spec/skill';
+import type { ArtifactRef } from '@/spec/artifact';
 import { ArtifactState } from '@/spec/artifact';
 import { WorkspaceDirectoryOrigin } from '@/spec/workspace';
 
@@ -35,7 +35,7 @@ import { workspaceDisplayName as formatWorkspaceDisplayName } from '@/workspaces
 interface WorkspaceBottomBarChipProps {
 	store: MenuStore;
 	state: ComposerWorkspaceController;
-	activeSkillRefs: SkillRef[];
+	activeSkillRefs: ArtifactRef[];
 	isInputLocked?: boolean;
 }
 

@@ -15,8 +15,8 @@ import {
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
+import type { ArtifactRef } from '@/spec/artifact';
 import type { PluginListItem } from '@/spec/plugin';
-import type { SkillRef } from '@/spec/skill';
 import { ArtifactState } from '@/spec/artifact';
 import { SkillInsert } from '@/spec/skill';
 
@@ -98,12 +98,12 @@ function selectable(item: ComposerSkillCatalogItem): boolean {
 	);
 }
 
-function addSkillRef(refs: SkillRef[], ref: SkillRef): SkillRef[] {
+function addSkillRef(refs: ArtifactRef[], ref: ArtifactRef): ArtifactRef[] {
 	const key = skillRefKey(ref);
 	return [...refs.filter(value => skillRefKey(value) !== key), ref];
 }
 
-function removeSkillRef(refs: SkillRef[], ref: SkillRef): SkillRef[] {
+function removeSkillRef(refs: ArtifactRef[], ref: ArtifactRef): ArtifactRef[] {
 	const key = skillRefKey(ref);
 	return refs.filter(value => skillRefKey(value) !== key);
 }
@@ -115,10 +115,10 @@ interface SkillsBottomBarChipProps {
 	allSkills: ComposerSkillCatalogItem[];
 	loading: boolean;
 	loadError?: string | null;
-	enabledSkillRefs: SkillRef[];
-	activeSkillRefs: SkillRef[];
-	setEnabledSkillRefs: Dispatch<SetStateAction<SkillRef[]>>;
-	setActiveSkillRefs: Dispatch<SetStateAction<SkillRef[]>>;
+	enabledSkillRefs: ArtifactRef[];
+	activeSkillRefs: ArtifactRef[];
+	setEnabledSkillRefs: Dispatch<SetStateAction<ArtifactRef[]>>;
+	setActiveSkillRefs: Dispatch<SetStateAction<ArtifactRef[]>>;
 	onEnableAll: () => void;
 	onDisableAll: () => void;
 	onRefreshSkills: () => Promise<void>;
@@ -133,7 +133,7 @@ interface PendingManagedSkillAction {
 
 const EMPTY_AGENT_SKILL_PROJECTIONS: readonly AgentSkillProjection[] = [];
 
-function skillRef(item: ComposerSkillCatalogItem): SkillRef {
+function skillRef(item: ComposerSkillCatalogItem): ArtifactRef {
 	return {
 		rootID: item.ref.rootID,
 		artifactID: item.ref.artifactID,
@@ -394,7 +394,7 @@ export function SkillsBottomBarChip({
 		[enabledSkillRefs, instructionSkillByKey]
 	);
 
-	const openSkillDetails = (ref: SkillRef, fallbackLabel: string, sourceLabel: string) => {
+	const openSkillDetails = (ref: ArtifactRef, fallbackLabel: string, sourceLabel: string) => {
 		const knownSkill = instructionSkillByKey.get(skillRefKey(ref));
 
 		setViewedSkillSubject(null);

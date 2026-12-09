@@ -1,11 +1,11 @@
 import { forwardRef, memo, useCallback, useImperativeHandle, useRef } from 'react';
 
+import type { ArtifactRef } from '@/spec/artifact';
 import type { AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
 import type { UIModelOption } from '@/spec/model';
 import type { SessionConfiguration, UIRestorableConversationContext } from '@/spec/session_base';
 import type { UIMCPAppModelContextUpdate } from '@/spec/session_mcp';
-import type { SkillRef } from '@/spec/skill';
 import type { UIToolStoreChoice } from '@/spec/tool';
 import type { WorkflowSelectionRequest } from '@/spec/workflow';
 import { SkillSessionSyncMode } from '@/spec/skill';
@@ -47,8 +47,8 @@ export interface ComposerBoxHandle {
 	appendMCPAppContextUpdate(update: UIMCPAppModelContextUpdate): void;
 	applyAttachmentsDrop(payload: AttachmentsDroppedPayload): void;
 	setSkillStateFromMessage(
-		enabledRefs: SkillRef[],
-		activeRefs: SkillRef[],
+		enabledRefs: ArtifactRef[],
+		activeRefs: ArtifactRef[],
 		options?: {
 			syncSession?: SkillSessionSyncMode;
 			forceResetSession?: boolean;

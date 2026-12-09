@@ -5,7 +5,6 @@ import type { SessionActiveSkillOverride, SessionConfiguration, SessionInstructi
 import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/spec/session_core';
 import type { UIMCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_mcp';
 import type { WorkflowSubmitLimits } from '@/spec/session_workflow';
-import type { SkillRef } from '@/spec/skill';
 import type { UISelectedToolStoreChoice, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import type { WorkflowSelectionRequest } from '@/spec/workflow';
 import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/spec/workspace';
@@ -44,8 +43,8 @@ export interface EditorExternalMessage {
 	mcpContext?: UIMCPConversationContext;
 	mcpAppContextUpdates?: UIMCPAppModelContextUpdate[];
 	toolOutputs?: UIToolOutput[];
-	enabledSkillRefs?: SkillRef[];
-	activeSkillRefs?: SkillRef[];
+	enabledSkillRefs?: ArtifactRef[];
+	activeSkillRefs?: ArtifactRef[];
 	workspaceSelection?: WorkspaceConversationSelection;
 }
 
@@ -79,9 +78,9 @@ export interface EditorSubmitPayload {
 	finalToolChoices: UIToolStoreChoice[];
 	mcpContext?: UIMCPConversationContext;
 	mcpAppContextUpdates?: UIMCPAppModelContextUpdate[];
-	enabledSkillRefs?: SkillRef[];
+	enabledSkillRefs?: ArtifactRef[];
 	enabledSkillSelections?: SessionArtifactSelection[];
-	activeSkillRefs?: SkillRef[];
+	activeSkillRefs?: ArtifactRef[];
 	activeSkillSelections?: SessionArtifactSelection[];
 	unresolvedToolSelections?: UIToolSelectionIssue[];
 	/**
@@ -93,7 +92,7 @@ export interface EditorSubmitPayload {
 	 * This is frontend-only intent metadata; it is converted into normal
 	 * Session Skill Remove overrides before the request is sent.
 	 */
-	nonSessionSkillRefs?: SkillRef[];
+	nonSessionSkillRefs?: ArtifactRef[];
 	workspaceSelection?: WorkspaceConversationSelection;
 	workspacePlan?: WorkspaceRuntimePlan;
 	carryForwardToolResultIDs?: string[];

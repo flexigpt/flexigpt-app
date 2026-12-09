@@ -1,9 +1,8 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
+import type { ArtifactRef } from '@/spec/artifact';
 import type { SessionArtifactSelection } from '@/spec/session_core';
-import type { SkillRef } from '@/spec/skill';
-import type { WorkspaceRef } from '@/spec/workspace';
 import { ArtifactState } from '@/spec/artifact';
 import { SkillInsert, SkillSessionSyncMode } from '@/spec/skill';
 
@@ -19,8 +18,8 @@ import { clampActiveSkillRefsToEnabled, normalizeSkillRefs, skillRefKey } from '
 interface ApplySkillSelectionStateOptions {
 	syncSession?: SkillSessionSyncMode;
 	forceResetSession?: boolean;
-	workspace?: WorkspaceRef | null;
-	workspaceSkillRefs?: SkillRef[];
+	workspace?: ArtifactRef | null;
+	workspaceSkillRefs?: ArtifactRef[];
 }
 
 interface UseComposerSkillsResult {
@@ -28,41 +27,41 @@ interface UseComposerSkillsResult {
 	templateSkills: ComposerSkillCatalogItem[];
 	skillsLoading: boolean;
 	skillsLoadError: string | null;
-	enabledSkillRefs: SkillRef[];
-	activeSkillRefs: SkillRef[];
-	installedEnabledSkillRefs: SkillRef[];
-	installedActiveSkillRefs: SkillRef[];
-	setEnabledSkillRefs: Dispatch<SetStateAction<SkillRef[]>>;
-	setActiveSkillRefs: Dispatch<SetStateAction<SkillRef[]>>;
+	enabledSkillRefs: ArtifactRef[];
+	activeSkillRefs: ArtifactRef[];
+	installedEnabledSkillRefs: ArtifactRef[];
+	installedActiveSkillRefs: ArtifactRef[];
+	setEnabledSkillRefs: Dispatch<SetStateAction<ArtifactRef[]>>;
+	setActiveSkillRefs: Dispatch<SetStateAction<ArtifactRef[]>>;
 	enableAllSkills: () => void;
 	disableAllSkills: () => void;
 	refreshSkills: () => Promise<void>;
 	applySkillSelectionState: (
-		nextEnabledInput: SkillRef[] | null | undefined,
-		nextActiveInput: SkillRef[] | null | undefined,
+		nextEnabledInput: ArtifactRef[] | null | undefined,
+		nextActiveInput: ArtifactRef[] | null | undefined,
 		options?: ApplySkillSelectionStateOptions
 	) => Promise<void>;
 	applyWorkspaceSkillSelectionState: (
-		workspace: WorkspaceRef | undefined,
-		nextWorkspaceEnabledInput: SkillRef[] | null | undefined,
-		nextWorkspaceActiveInput: SkillRef[] | null | undefined,
+		workspace: ArtifactRef | undefined,
+		nextWorkspaceEnabledInput: ArtifactRef[] | null | undefined,
+		nextWorkspaceActiveInput: ArtifactRef[] | null | undefined,
 		options?: Omit<ApplySkillSelectionStateOptions, 'workspace' | 'workspaceSkillRefs'>
 	) => Promise<void>;
 	applyInstalledSkillSelectionState: (
-		nextEnabledInput: SkillRef[] | null | undefined,
-		nextActiveInput: SkillRef[] | null | undefined,
+		nextEnabledInput: ArtifactRef[] | null | undefined,
+		nextActiveInput: ArtifactRef[] | null | undefined,
 		options?: ApplySkillSelectionStateOptions
 	) => Promise<void>;
-	getCurrentEnabledSkillRefs: () => SkillRef[];
-	getCurrentActiveSkillRefs: () => SkillRef[];
-	getCurrentInstalledEnabledSkillRefs: () => SkillRef[];
-	getCurrentInstalledActiveSkillRefs: () => SkillRef[];
+	getCurrentEnabledSkillRefs: () => ArtifactRef[];
+	getCurrentActiveSkillRefs: () => ArtifactRef[];
+	getCurrentInstalledEnabledSkillRefs: () => ArtifactRef[];
+	getCurrentInstalledActiveSkillRefs: () => ArtifactRef[];
 	getCurrentInstalledEnabledSkillSelections: () => SessionArtifactSelection[];
 	getCurrentActiveSkillSelections: () => SessionArtifactSelection[];
 	getCurrentInstalledActiveSkillSelections: () => SessionArtifactSelection[];
 }
 
-const areSkillRefListsEqual = (a: SkillRef[] | null | undefined, b: SkillRef[] | null | undefined): boolean => {
+const areSkillRefListsEqual = (a: ArtifactRef[] | null | undefined, b: ArtifactRef[] | null | undefined): boolean => {
 	const left = normalizeSkillRefs(a);
 	const right = normalizeSkillRefs(b);
 
@@ -78,7 +77,7 @@ const areSkillRefListsEqual = (a: SkillRef[] | null | undefined, b: SkillRef[] |
 	return true;
 };
 
-function catalogItemRef(item: ComposerSkillCatalogItem): SkillRef {
+function catalogItemRef(item: ComposerSkillCatalogItem): ArtifactRef {
 	return {
 		rootID: item.ref.rootID,
 		artifactID: item.ref.artifactID,
@@ -112,8 +111,8 @@ function isInstructionSkill(item: ComposerSkillCatalogItem): boolean {
 }
 
 export function useComposerSkills(): UseComposerSkillsResult {
-	const [enabledSkillRefs, setEnabledSkillRefsRaw] = useState<SkillRef[]>([]);
-	const [activeSkillRefs, setActiveSkillRefsRaw] = useState<SkillRef[]>([]);
+	const [enabledSkillRefs, setEnabledSkillRefsRaw] = useState<ArtifactRef[]>([]);
+	const [activeSkillRefs, setActiveSkillRefsRaw] = useState<ArtifactRef[]>([]);
 	const [workspaceSkillRefKeys, setWorkspaceSkillRefKeys] = useState<ReadonlySet<string>>(() => new Set());
 
 	const loadComposerSkills = useCallback(async (_signal: AbortSignal) => {
@@ -133,9 +132,9 @@ export function useComposerSkills(): UseComposerSkillsResult {
 		return catalogError ? getErrorMessage(catalogError, 'Failed to load the Skills catalog.') : null;
 	}, [catalogError]);
 
-	const enabledSkillRefsRef = useRef<SkillRef[]>([]);
-	const activeSkillRefsRef = useRef<SkillRef[]>([]);
-	const workspaceRefRef = useRef<WorkspaceRef | undefined>(undefined);
+	const enabledSkillRefsRef = useRef<ArtifactRef[]>([]);
+	const activeSkillRefsRef = useRef<ArtifactRef[]>([]);
+	const workspaceRefRef = useRef<ArtifactRef | undefined>(undefined);
 	const workspaceSkillRefKeysRef = useRef<Set<string>>(new Set());
 
 	const runtimeResolvedSkills = useMemo(() => composerSkills.filter(skill => skill.runtimeResolved), [composerSkills]);
@@ -157,12 +156,12 @@ export function useComposerSkills(): UseComposerSkillsResult {
 		[runtimeResolvedSkills]
 	);
 
-	const updateEnabledSkillRefsState = useCallback((next: SkillRef[]) => {
+	const updateEnabledSkillRefsState = useCallback((next: ArtifactRef[]) => {
 		enabledSkillRefsRef.current = next;
 		setEnabledSkillRefsRaw(prev => (areSkillRefListsEqual(prev, next) ? prev : next));
 	}, []);
 
-	const updateActiveSkillRefsState = useCallback((next: SkillRef[]) => {
+	const updateActiveSkillRefsState = useCallback((next: ArtifactRef[]) => {
 		const clampedNext = clampActiveSkillRefsToEnabled(enabledSkillRefsRef.current, next);
 		activeSkillRefsRef.current = clampedNext;
 		setActiveSkillRefsRaw(prev => (areSkillRefListsEqual(prev, clampedNext) ? prev : clampedNext));
@@ -206,8 +205,8 @@ export function useComposerSkills(): UseComposerSkillsResult {
 
 	const applySkillSelectionState = useCallback(
 		async (
-			nextEnabledInput: SkillRef[] | null | undefined,
-			nextActiveInput: SkillRef[] | null | undefined,
+			nextEnabledInput: ArtifactRef[] | null | undefined,
+			nextActiveInput: ArtifactRef[] | null | undefined,
 			options?: ApplySkillSelectionStateOptions
 		) => {
 			const replacesWorkspace = options?.workspace !== undefined;
@@ -237,9 +236,9 @@ export function useComposerSkills(): UseComposerSkillsResult {
 
 	const applyWorkspaceSkillSelectionState = useCallback(
 		async (
-			nextWorkspace: WorkspaceRef | undefined,
-			nextWorkspaceEnabledInput: SkillRef[] | null | undefined,
-			nextWorkspaceActiveInput: SkillRef[] | null | undefined,
+			nextWorkspace: ArtifactRef | undefined,
+			nextWorkspaceEnabledInput: ArtifactRef[] | null | undefined,
+			nextWorkspaceActiveInput: ArtifactRef[] | null | undefined,
 			options?: Omit<ApplySkillSelectionStateOptions, 'workspace' | 'workspaceSkillRefs'>
 		) => {
 			const previousWorkspaceKeys = workspaceSkillRefKeysRef.current;
@@ -274,8 +273,8 @@ export function useComposerSkills(): UseComposerSkillsResult {
 
 	const applyInstalledSkillSelectionState = useCallback(
 		async (
-			nextInstalledEnabledInput: SkillRef[] | null | undefined,
-			nextInstalledActiveInput: SkillRef[] | null | undefined,
+			nextInstalledEnabledInput: ArtifactRef[] | null | undefined,
+			nextInstalledActiveInput: ArtifactRef[] | null | undefined,
 			options?: ApplySkillSelectionStateOptions
 		) => {
 			const workspaceKeys = workspaceSkillRefKeysRef.current;
@@ -297,7 +296,7 @@ export function useComposerSkills(): UseComposerSkillsResult {
 		[applySkillSelectionState, getCurrentActiveSkillRefs, getCurrentEnabledSkillRefs]
 	);
 
-	const setEnabledSkillRefs = useCallback<Dispatch<SetStateAction<SkillRef[]>>>(
+	const setEnabledSkillRefs = useCallback<Dispatch<SetStateAction<ArtifactRef[]>>>(
 		update => {
 			const prevEnabled = enabledSkillRefsRef.current;
 			const nextEnabled = resolveStateUpdate(update, prevEnabled);
@@ -308,7 +307,7 @@ export function useComposerSkills(): UseComposerSkillsResult {
 		[applySkillSelectionState]
 	);
 
-	const setActiveSkillRefs = useCallback<Dispatch<SetStateAction<SkillRef[]>>>(
+	const setActiveSkillRefs = useCallback<Dispatch<SetStateAction<ArtifactRef[]>>>(
 		update => {
 			const prevActive = activeSkillRefsRef.current;
 			const nextActive = resolveStateUpdate(update, prevActive);
@@ -356,7 +355,7 @@ export function useComposerSkills(): UseComposerSkillsResult {
 	}, [applySkillSelectionState]);
 
 	const selectionForRef = useCallback(
-		(ref: SkillRef): SessionArtifactSelection => {
+		(ref: ArtifactRef): SessionArtifactSelection => {
 			const item = catalogByRefKey.get(skillRefKey(ref));
 			return item ? catalogItemSelection(item) : { rootID: ref.rootID, artifactID: ref.artifactID };
 		},

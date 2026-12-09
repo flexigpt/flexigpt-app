@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
-import type { CacheControlKind, CacheControlTTLSelection } from '@/spec/inference';
+import type { CacheControlKind } from '@/spec/inference';
 import type { ModelCapabilities } from '@/spec/model';
 import type { ProviderSDKType } from '@/spec/provider_sdk';
 import {
@@ -17,6 +17,7 @@ import {
 	getReasoningLevelDisplayName,
 } from '@/spec/inference_labels';
 
+import type { CacheControlTTLSelection } from '@/lib/model_cache_control_helpers';
 import {
 	buildCacheControlKindDropdownItems,
 	buildCacheControlTTLDropdownItems,

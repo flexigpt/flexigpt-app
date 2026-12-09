@@ -3,14 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ArtifactRef, CapabilityOccurrence } from '@/spec/artifact';
 import type { SessionArtifactOverride, SessionWorkspaceSelectionIntent } from '@/spec/session_base';
 import type { MCPServerOverride } from '@/spec/session_mcp';
-import type { SkillRef } from '@/spec/skill';
 import type {
 	WorkspaceConversationResourceSelectionRef,
 	WorkspaceConversationSelection,
 	WorkspaceDirectoryView,
 	WorkspaceMCPServer,
 	WorkspacePromptContribution,
-	WorkspaceRef,
 	WorkspaceRuntimePlan,
 	WorkspaceSkill,
 } from '@/spec/workspace';
@@ -34,12 +32,12 @@ interface SkillSelectionApplyOptions {
 
 export interface UseComposerWorkspaceArgs {
 	applyWorkspaceSkillSelectionState: (
-		workspace: WorkspaceRef | undefined,
-		workspaceEnabled: SkillRef[],
-		workspaceActive: SkillRef[],
+		workspace: ArtifactRef | undefined,
+		workspaceEnabled: ArtifactRef[],
+		workspaceActive: ArtifactRef[],
 		options?: SkillSelectionApplyOptions
 	) => Promise<void>;
-	getCurrentActiveSkillRefs: () => SkillRef[];
+	getCurrentActiveSkillRefs: () => ArtifactRef[];
 }
 
 export interface ComposerWorkspaceCandidate {
@@ -377,7 +375,7 @@ export function useComposerWorkspace({
 				.filter(
 					skill => skill.insert === WorkspaceInsertTarget.Instructions && selected.has(artifactRefKey(skill.artifact))
 				)
-				.map(skill => skill.artifact as SkillRef);
+				.map(skill => skill.artifact as ArtifactRef);
 
 			const enabledKeys = new Set(enabled.map(value => artifactRefKey(value)));
 			const active = getCurrentActiveSkillRefs().filter(value => enabledKeys.has(artifactRefKey(value)));
@@ -671,7 +669,7 @@ export function useComposerWorkspace({
 						candidate.insert === WorkspaceInsertTarget.Instructions &&
 						selectedSkillKeys.has(artifactRefKey(candidate.artifact))
 				)
-				.map(candidate => candidate.artifact as SkillRef);
+				.map(candidate => candidate.artifact as ArtifactRef);
 			const enabledKeys = new Set(
 				enabled.map(e => {
 					return artifactRefKey(e);
@@ -684,7 +682,7 @@ export function useComposerWorkspace({
 			);
 
 			if (active) {
-				activeByKey.set(artifactRefKey(skill.artifact), skill.artifact as SkillRef);
+				activeByKey.set(artifactRefKey(skill.artifact), skill.artifact as ArtifactRef);
 			} else {
 				activeByKey.delete(artifactRefKey(skill.artifact));
 			}

@@ -1,4 +1,5 @@
-import type { WorkspaceDirectoryRef, WorkspaceRef, WorkspaceSourceExport } from '@/spec/workspace';
+import type { ArtifactRef } from '@/spec/artifact';
+import type { WorkspaceDirectoryRef, WorkspaceSourceExport } from '@/spec/workspace';
 
 import { workspaceManagementAPI } from '@/apis/baseapi';
 
@@ -9,7 +10,7 @@ import { workspaceSourceExtension } from '@/workspaces/workspace_source_utils';
 
 async function loadWorkspaceSource(
 	directory: WorkspaceDirectoryRef,
-	workspace: WorkspaceRef
+	workspace: ArtifactRef
 ): Promise<ManagementArtifactSourceValue<WorkspaceSourceExport>> {
 	const source = await workspaceManagementAPI.exportWorkspaceSource(directory, workspace);
 	const extension = workspaceSourceExtension(source.format);
@@ -24,7 +25,7 @@ async function loadWorkspaceSource(
 
 interface WorkspaceSourceProps {
 	directory: WorkspaceDirectoryRef;
-	workspace: WorkspaceRef;
+	workspace: ArtifactRef;
 }
 
 export function WorkspaceSource({ directory, workspace }: WorkspaceSourceProps) {

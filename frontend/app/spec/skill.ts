@@ -10,8 +10,6 @@ import type {
 } from '@/spec/artifact';
 import type { PluginView } from '@/spec/plugin';
 
-export type SkillRef = ArtifactRef;
-
 export enum SkillSessionSyncMode {
 	None = 'none',
 	IfSessionExists = 'if-session-exists',
