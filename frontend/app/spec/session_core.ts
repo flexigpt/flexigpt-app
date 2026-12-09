@@ -11,7 +11,7 @@ export type SessionID = string;
 export type TurnID = string;
 export type MessageID = string;
 export type CommandID = string;
-export type OperationID = string;
+export type ModelOperationID = string;
 export type ToolCallID = string;
 export type ToolAttemptID = string;
 export type ToolResultID = string;
@@ -22,12 +22,26 @@ export type SessionRevision = number;
 
 export type SessionOpaqueJSON = unknown;
 
-export interface SessionArtifactSelection extends ArtifactRef {
+/**
+ * Session-owned Artifact identity. This maps generated
+ * `basesession.ArtifactReference` and is intentionally distinct from the
+ * Artifact Store's `ArtifactRef`.
+ */
+export interface SessionArtifactReference {
+	rootID: ArtifactRef['rootID'];
+	artifactID: ArtifactRef['artifactID'];
+}
+
+export interface SessionArtifactSelection {
+	rootID: ArtifactRef['rootID'];
+	artifactID: ArtifactRef['artifactID'];
 	expectedRevision?: SessionRevision;
 	expectedDigest?: string;
 }
 
-export interface SessionArtifactPin extends ArtifactRef {
+export interface SessionArtifactPin {
+	rootID: ArtifactRef['rootID'];
+	artifactID: ArtifactRef['artifactID'];
 	revision: SessionRevision;
 	digest: string;
 }

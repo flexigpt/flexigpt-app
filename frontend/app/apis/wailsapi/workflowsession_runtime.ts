@@ -28,14 +28,20 @@ import type {
 	MCPAppResourceReadResult,
 	MCPAppStageContextCommand,
 } from '@/spec/session_mcp';
-import type { ListExecutionsRequest, ListSessionsRequest, SearchSessionsRequest } from '@/spec/session_store';
+import type {
+	ListExecutionsRequest,
+	ListSessionsRequest,
+	SearchSessionsRequest,
+	SemanticSessionExport,
+	WorkflowExecutionListItem,
+	WorkflowSessionPage,
+} from '@/spec/session_store';
 import type {
 	ExecuteSessionDirectToolCommand,
 	ResolveSessionDirectToolWaitCommand,
 	SessionDirectToolResponse,
 } from '@/spec/session_tool';
 import type {
-	SemanticSessionExport,
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
 	WorkflowAcceptTriggerEventCommand,
@@ -45,7 +51,6 @@ import type {
 	WorkflowExecuteWorkItemsCommand,
 	WorkflowExecution,
 	WorkflowExecutionID,
-	WorkflowExecutionListItem,
 	WorkflowPauseExecutionCommand,
 	WorkflowPreparationRequest,
 	WorkflowProjection,
@@ -59,7 +64,6 @@ import type {
 	WorkflowSessionCreateCommand,
 	WorkflowSessionDeleteCommand,
 	WorkflowSessionEvent,
-	WorkflowSessionPage,
 	WorkflowSetTriggerRegistrationStateCommand,
 	WorkflowSignalExecutionCommand,
 	WorkflowSubmitCommand,
@@ -73,7 +77,7 @@ import type {
 } from '@/spec/workflow';
 import { SessionAutomationHoldScope } from '@/spec/session_base';
 import { SessionDirectToolOrigin, SessionDirectToolTargetKind, SessionWaitResolution } from '@/spec/session_tool';
-import { WorkflowTriggerRegistrationState, WorkflowWaitResolution } from '@/spec/session_workflow';
+import { WorkflowTriggerRegistrationState, WorkflowWaitResolution, WorkflowWorkItemID } from '@/spec/session_workflow';
 
 import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
 import { enumToWails, goBytesToWails, requiredObject } from '@/apis/wailsapi/transport';
@@ -166,6 +170,8 @@ type WailsResolveDirectToolWaitCommand = Parameters<typeof ResolveDirectToolWait
 type WailsPublishConversationCommand = Parameters<typeof PublishConversation>[0];
 type WailsStageAppContextCommand = Parameters<typeof StageAppContext>[0];
 type WailsUpdateContinuationInputCommand = Parameters<typeof UpdateContinuationInput>[0];
+type WailsExecuteWorkItemsCommand = Parameters<typeof ExecuteWorkItems>[0];
+type WailsRetryWorkItemCommand = Parameters<typeof RetryWorkItem>[0];
 
 function dispatchRuntimeEvent(raw: unknown): void {
 	let event: WorkflowSessionEvent;
@@ -421,6 +427,32 @@ function resolveDirectToolWaitCommandToWails(
 	};
 }
 
+function executeWorkItemsCommandToWails(command: WorkflowExecuteWorkItemsCommand): WailsExecuteWorkItemsCommand {
+	return {
+		...command,
+		meta: workflowMetaToWails(command.meta),
+		workItemIDs: command.workItemIDs.map((workItemID, index) =>
+			enumToWails<WorkflowWorkItemID, NonNullable<WailsExecuteWorkItemsCommand['workItemIDs']>[number]>(
+				workItemID,
+				WorkflowWorkItemID,
+				`ExecuteWorkItemsCommand.workItemIDs[${index}]`
+			)
+		),
+	};
+}
+
+function retryWorkItemCommandToWails(command: WorkflowRetryWorkItemCommand): WailsRetryWorkItemCommand {
+	return {
+		...command,
+		meta: workflowMetaToWails(command.meta),
+		workItemID: enumToWails<WorkflowWorkItemID, WailsRetryWorkItemCommand['workItemID']>(
+			command.workItemID,
+			WorkflowWorkItemID,
+			'RetryWorkItemCommand.workItemID'
+		),
+	};
+}
+
 function publishConversationCommandToWails(
 	command: WorkflowPublishConversationCommand
 ): WailsPublishConversationCommand {
@@ -534,14 +566,14 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 
 	async executeWorkItems(command: WorkflowExecuteWorkItemsCommand): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionRuntimeCommandReceiptFromWails(
-			await ExecuteWorkItems(command as Parameters<typeof ExecuteWorkItems>[0]),
+			await ExecuteWorkItems(executeWorkItemsCommandToWails(command)),
 			'ExecuteWorkItems'
 		);
 	}
 
 	async retryWorkItem(command: WorkflowRetryWorkItemCommand): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionRuntimeCommandReceiptFromWails(
-			await RetryWorkItem(command as Parameters<typeof RetryWorkItem>[0]),
+			await RetryWorkItem(retryWorkItemCommandToWails(command)),
 			'RetryWorkItem'
 		);
 	}

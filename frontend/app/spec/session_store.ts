@@ -1,10 +1,14 @@
-import type { SessionListItem } from '@/spec/session_base';
-import type { SessionID } from '@/spec/session_core';
+import type { Session, SessionListItem } from '@/spec/session_base';
+import type { SessionID, SessionRevision, TurnID } from '@/spec/session_core';
+import type {
+	WorkflowExecutionID,
+	WorkflowExecutionOutcome,
+	WorkflowExecutionState,
+	WorkflowState,
+} from '@/spec/session_workflow';
 
 /**
- * BaseSession Store read projections.
- *
- * Workflow execution listing belongs to `session_workflow.ts`.
+ * Session Store read and export projections.
  */
 
 /** @public */
@@ -31,6 +35,40 @@ export interface BaseListTurnsRequest {
 export interface BaseSessionPage {
 	items: SessionListItem[];
 	nextPageToken?: string;
+}
+
+export interface WorkflowSessionListItem {
+	id: SessionID;
+	revision: SessionRevision;
+	workflowRevision?: SessionRevision;
+	title?: string;
+	createdAt: string;
+	updatedAt: string;
+	workflowUpdatedAt: string;
+	executionCount: number;
+	activeExecutionIDs?: WorkflowExecutionID[];
+	turnCount?: number;
+	activeTurnIDs?: TurnID[];
+}
+
+export interface WorkflowSessionPage {
+	items: WorkflowSessionListItem[];
+	nextPageToken?: string;
+}
+
+export interface WorkflowExecutionListItem {
+	id: WorkflowExecutionID;
+	revision: SessionRevision;
+	state: WorkflowExecutionState;
+	createdAt: string;
+	updatedAt: string;
+	outcome?: WorkflowExecutionOutcome;
+	waitCount: number;
+}
+
+export interface SemanticSessionExport {
+	base: Session;
+	workflow?: WorkflowState;
 }
 
 /** @public */

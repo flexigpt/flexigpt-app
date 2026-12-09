@@ -11,6 +11,13 @@ import type {
 import type { MCPAppContextUpdate } from '@/spec/session_mcp';
 
 import {
+	assertSessionContinuationEnumContract,
+	assertSessionConversationMessageEnumContract,
+	assertSessionEnumContract,
+	assertSessionModelOperationEnumContract,
+	assertSessionTurnEnumContract,
+} from '@/apis/wailsapi/session_enum_projection';
+import {
 	goBytesFromWails,
 	requiredObject,
 	requireWailsFiniteNumber,
@@ -42,8 +49,9 @@ function appContextUpdateFromWails(value: unknown, operation: string): MCPAppCon
 	};
 }
 
-function conversationMessageFromWails(value: unknown, operation: string): SessionConversationMessage {
+export function sessionConversationMessageFromWails(value: unknown, operation: string): SessionConversationMessage {
 	const rawMessage = requiredObject<Record<string, unknown>>(value, operation);
+	assertSessionConversationMessageEnumContract(rawMessage, operation);
 	const message = requiredObject<SessionConversationMessage>(value, operation);
 
 	return {
@@ -59,6 +67,7 @@ function conversationMessageFromWails(value: unknown, operation: string): Sessio
 
 function continuationFromWails(value: unknown, operation: string): SessionContinuation {
 	const rawContinuation = requiredObject<Record<string, unknown>>(value, operation);
+	assertSessionContinuationEnumContract(rawContinuation, operation);
 	const continuation = requiredObject<SessionContinuation>(value, operation);
 
 	return {
@@ -74,22 +83,24 @@ function continuationFromWails(value: unknown, operation: string): SessionContin
 
 function modelOperationFromWails(value: unknown, operation: string): SessionModelOperation {
 	const rawOperation = requiredObject<Record<string, unknown>>(value, operation);
+	assertSessionModelOperationEnumContract(rawOperation, operation);
 	const modelOperation = requiredObject<SessionModelOperation>(value, operation);
 
 	return {
 		...modelOperation,
-		current: conversationMessageFromWails(rawOperation.current, `${operation}.current`),
+		current: sessionConversationMessageFromWails(rawOperation.current, `${operation}.current`),
 		history:
 			rawOperation.history === null || rawOperation.history === undefined
 				? undefined
 				: wailsObjectArrayOrEmpty(rawOperation.history, `${operation}.history`).map((message, index) =>
-						conversationMessageFromWails(message, `${operation}.history[${index}]`)
+						sessionConversationMessageFromWails(message, `${operation}.history[${index}]`)
 					),
 	};
 }
 
 export function sessionFromWails(value: unknown, operation: string): Session {
 	const rawSession = requiredObject<Record<string, unknown>>(value, operation);
+	assertSessionEnumContract(rawSession, operation);
 	const session = requiredObject<Session>(value, operation);
 	const rawConversation = requiredObject<Record<string, unknown>>(rawSession.conversation, `${operation}.conversation`);
 
@@ -98,7 +109,7 @@ export function sessionFromWails(value: unknown, operation: string): Session {
 		conversation: {
 			...session.conversation,
 			messages: wailsObjectArrayOrEmpty(rawConversation.messages, `${operation}.conversation.messages`).map(
-				(message, index) => conversationMessageFromWails(message, `${operation}.conversation.messages[${index}]`)
+				(message, index) => sessionConversationMessageFromWails(message, `${operation}.conversation.messages[${index}]`)
 			),
 		},
 		turns: wailsObjectArrayOrEmpty(rawSession.turns, `${operation}.turns`).map((turn, index) =>
@@ -109,12 +120,13 @@ export function sessionFromWails(value: unknown, operation: string): Session {
 
 function sessionTurnFromWails(value: unknown, operation: string): SessionTurn {
 	const rawTurn = requiredObject<Record<string, unknown>>(value, operation);
+	assertSessionTurnEnumContract(rawTurn, operation);
 	const turn = requiredObject<SessionTurn>(value, operation);
 
 	return {
 		...turn,
 		transcript: wailsObjectArrayOrEmpty(rawTurn.transcript, `${operation}.transcript`).map((message, index) =>
-			conversationMessageFromWails(message, `${operation}.transcript[${index}]`)
+			sessionConversationMessageFromWails(message, `${operation}.transcript[${index}]`)
 		),
 		continuation: continuationFromWails(rawTurn.continuation, `${operation}.continuation`),
 		modelOperations:
@@ -155,7 +167,7 @@ export function sessionConversationProjectionFromWails(value: unknown, operation
 	return {
 		...projection,
 		messages: wailsObjectArrayOrEmpty(rawProjection.messages, `${operation}.messages`).map((message, index) =>
-			conversationMessageFromWails(message, `${operation}.messages[${index}]`)
+			sessionConversationMessageFromWails(message, `${operation}.messages[${index}]`)
 		),
 	};
 }

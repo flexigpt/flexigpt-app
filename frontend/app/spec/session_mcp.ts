@@ -13,7 +13,7 @@ import type {
 import type {
 	AppInstanceID,
 	AppViewID,
-	OperationID,
+	ModelOperationID,
 	SessionArtifactSelection,
 	SessionCollectionOverrideMode,
 	SessionCommandMeta,
@@ -166,7 +166,7 @@ export interface MCPAppInstance {
 	id: AppInstanceID;
 	sessionID: SessionID;
 	turnID: TurnID;
-	originOperationID: OperationID;
+	originOperationID: ModelOperationID;
 	originToolCallID: ToolCallID;
 	serverID: MCPRuntimeServerID;
 	resourceURI?: string;
@@ -246,10 +246,6 @@ export interface MCPAppReadResourceRequest {
 /**
  * Generated counterpart: basesession.AppResourceReadResult.
  */
-export interface MCPAppResourceReadResult {
-	content: SessionOpaqueJSON;
-}
-
 export interface MCPAppResourceReadResult {
 	content: SessionOpaqueJSON;
 }

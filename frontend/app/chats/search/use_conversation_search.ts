@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { SessionListItem } from '@/spec/session_base';
-import type { WorkflowSessionListItem } from '@/spec/session_workflow';
+import type { WorkflowSessionListItem } from '@/spec/session_store';
 
 import { cleanSearchQuery } from '@/lib/title_utils';
 

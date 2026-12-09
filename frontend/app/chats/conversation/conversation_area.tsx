@@ -21,6 +21,7 @@ import type { SessionWaitResolution } from '@/spec/session_tool';
 import { RoleEnum, UIToolCallStatus } from '@/spec/inference';
 import { MCPExecutionMode } from '@/spec/mcp';
 import { SessionAutomationHoldScope, SessionOperationState } from '@/spec/session_base';
+import { WorkflowWorkItemID } from '@/spec/session_workflow';
 import { UIToolOutputKind } from '@/spec/tool';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
@@ -75,6 +76,15 @@ const RICH_RENDER_DEFER_TEXT_LENGTH = 4_000;
 const RICH_RENDER_BATCH_SIZE = 1;
 const RICH_RENDER_IDLE_TIMEOUT_MS = 250;
 const FLOATING_COMPOSER_SCROLL_CLEARANCE = 24;
+
+function requireWorkflowWorkItemID(value: string): WorkflowWorkItemID {
+	switch (value) {
+		case WorkflowWorkItemID.RecoveryReview.toString():
+			return WorkflowWorkItemID.RecoveryReview;
+		default:
+			throw new Error(`Invalid Workflow WorkItem ID: ${value}`);
+	}
+}
 
 const DIFF_MARKDOWN_SIGNAL_PATTERN =
 	/```(?:diff|patch|udiff)\b|^diff --git\s|^Index:\s+|^@@|^\*\*\*\s+(?:Begin Patch|(?:Add|Update|Delete)\s+File:)\s*$|^---\s+.+\n\+\+\+\s+/im;
@@ -1803,12 +1813,14 @@ function ConversationAreaInner(
 				throw new Error('The active Workflow execution is unavailable.');
 			}
 
+			const requestedWorkItemID = requireWorkflowWorkItemID(workItemID);
+
 			requireAcceptedWorkflowSessionCommand(
 				await workflowSessionManagementAPI.executeWorkItems({
 					meta: workflowExecutionCommandMeta(snapshot, execution),
 					sessionID: tab.sessionID,
 					executionID: execution.id,
-					workItemIDs: [workItemID],
+					workItemIDs: [requestedWorkItemID],
 				}),
 				'Execute Workflow step'
 			);
@@ -1828,12 +1840,14 @@ function ConversationAreaInner(
 				throw new Error('The active Workflow execution is unavailable.');
 			}
 
+			const requestedWorkItemID = requireWorkflowWorkItemID(workItemID);
+
 			requireAcceptedWorkflowSessionCommand(
 				await workflowSessionManagementAPI.retryWorkItem({
 					meta: workflowExecutionCommandMeta(snapshot, execution),
 					sessionID: tab.sessionID,
 					executionID: execution.id,
-					workItemID,
+					workItemID: requestedWorkItemID,
 				}),
 				'Retry Workflow step'
 			);

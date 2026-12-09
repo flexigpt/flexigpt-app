@@ -113,14 +113,20 @@ import type {
 	MCPAppResourceReadResult,
 	MCPAppStageContextCommand,
 } from '@/spec/session_mcp';
-import type { ListExecutionsRequest, ListSessionsRequest, SearchSessionsRequest } from '@/spec/session_store';
+import type {
+	ListExecutionsRequest,
+	ListSessionsRequest,
+	SearchSessionsRequest,
+	SemanticSessionExport,
+	WorkflowExecutionListItem,
+	WorkflowSessionPage,
+} from '@/spec/session_store';
 import type {
 	ExecuteSessionDirectToolCommand,
 	ResolveSessionDirectToolWaitCommand,
 	SessionDirectToolResponse,
 } from '@/spec/session_tool';
 import type {
-	SemanticSessionExport,
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
 	WorkflowAcceptTriggerEventCommand,
@@ -129,7 +135,6 @@ import type {
 	WorkflowExecuteWorkItemsCommand,
 	WorkflowExecution,
 	WorkflowExecutionID,
-	WorkflowExecutionListItem,
 	WorkflowPauseExecutionCommand,
 	WorkflowPreparationRequest,
 	WorkflowProjection,
@@ -143,7 +148,6 @@ import type {
 	WorkflowSessionCreateCommand,
 	WorkflowSessionDeleteCommand,
 	WorkflowSessionEvent,
-	WorkflowSessionPage,
 	WorkflowSetTriggerRegistrationStateCommand,
 	WorkflowSignalExecutionCommand,
 	WorkflowSubmitCommand,

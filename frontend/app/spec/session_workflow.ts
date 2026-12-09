@@ -1,5 +1,6 @@
 import type {
 	Session,
+	SessionCapturedInvocation,
 	SessionConfiguration,
 	SessionConversationBoundary,
 	SessionConversationMessage,
@@ -19,7 +20,7 @@ import type {
 	AppInstanceID,
 	CommandID,
 	MessageID,
-	OperationID,
+	ModelOperationID,
 	SessionArtifactPin,
 	SessionArtifactSelection,
 	SessionID,
@@ -39,13 +40,22 @@ import type { WorkflowSelectionRequest } from '@/spec/workflow';
  */
 
 export type WorkflowExecutionID = string;
+
 type WorkflowActivityID = string;
 type WorkflowProgramFrameID = string;
-type WorkflowWorkItemID = string;
 type WorkflowAttemptID = string;
 type WorkflowTriggerID = string;
 type WorkflowTriggerOccurrenceID = string;
 type WorkflowEffectRecordID = string;
+
+/**
+ * Exact frontend projection of generated `workflowsession.WorkItemID`.
+ */
+export enum WorkflowWorkItemID {
+	RecoveryReview = 'recovery',
+}
+
+type WorkflowDuration = string;
 
 export enum WorkflowActionKind {
 	Tool = 'tool',
@@ -331,7 +341,7 @@ interface WorkflowExecutionBudgetCost {
 }
 
 interface WorkflowExecutionBudget {
-	duration?: string;
+	duration?: WorkflowDuration;
 	stepExecutions?: number;
 	callAttempts?: number;
 	workflowDepth?: number;
@@ -341,7 +351,7 @@ interface WorkflowExecutionBudget {
 	messageBytes?: number;
 	eventCount?: number;
 	eventBytes?: number;
-	cleanupDuration?: string;
+	cleanupDuration?: WorkflowDuration;
 	cost?: WorkflowExecutionBudgetCost;
 }
 
@@ -491,7 +501,11 @@ export interface WorkflowWaitRequest {
 	correlationSchema?: SessionOpaqueJSON;
 	dataSchema?: SessionOpaqueJSON;
 	eventSource?: string;
-	filter?: SessionOpaqueJSON;
+	/**
+	 * Generated `WorkflowWaitFilter` contains interpreter state and program
+	 * expressions. It is intentionally removed from the frontend read model
+	 * until the backend exposes a dedicated safe projection.
+	 */
 	subscription?: string;
 	subscriptionFrameID?: WorkflowProgramFrameID;
 	signal?: string;
@@ -562,7 +576,7 @@ interface WorkflowBaseTurnAdmission {
 	scope: SessionInteractionScope;
 	policy: SessionTurnExecutionPolicy;
 	defaults: SessionConfiguration;
-	capturedInvocation?: SessionOpaqueJSON;
+	capturedInvocation?: SessionCapturedInvocation;
 	history?: SessionConversationMessage[];
 	current: SessionConversationMessage;
 }
@@ -585,7 +599,7 @@ interface WorkflowBaseTurnControl {
 }
 
 interface WorkflowBaseTurnOperationUsage {
-	operationID: OperationID;
+	operationID: ModelOperationID;
 	tokens: number;
 	settled: boolean;
 }
@@ -617,7 +631,7 @@ interface WorkflowBaseTurnWork {
 
 interface WorkflowBaseTurnOutput {
 	turnID: TurnID;
-	operationID?: OperationID;
+	operationID?: ModelOperationID;
 	text?: string;
 }
 
@@ -721,7 +735,7 @@ interface WorkflowOperationFacts {
 	target: WorkflowOperationTargetFacts;
 	idempotencyKey?: string;
 	receipt?: WorkflowExternalReceipt;
-	uncertainty: WorkflowSanitizedError;
+	uncertainty?: WorkflowSanitizedError;
 }
 
 interface WorkflowReconciliationWork {
@@ -776,8 +790,8 @@ interface WorkflowRetryState {
 }
 
 interface WorkflowRetryBackoff {
-	initial: string;
-	maximum?: string;
+	initial: WorkflowDuration;
+	maximum?: WorkflowDuration;
 	multiplier?: number;
 	jitter?: number;
 }
@@ -794,7 +808,7 @@ interface WorkflowRetryPolicy {
 	maxAttempts: number;
 	match: WorkflowRetryMatcher;
 	backoff: WorkflowRetryBackoff;
-	perAttemptTimeout: string;
+	perAttemptTimeout: WorkflowDuration;
 }
 
 interface WorkflowResourceClaim {
@@ -823,11 +837,10 @@ export interface WorkflowWorkItem {
 	effect: WorkflowEffectContract;
 	effectState?: WorkflowEffectState;
 	/**
-	 * The generated value is WorkflowEffectPlan, which embeds WorkflowBlock
-	 * interpreter declarations. It remains opaque pending backend exposure
+	 * Generated `WorkflowEffectPlan` contains interpreter declarations and is
+	 * intentionally excluded from the frontend read model pending backend API
 	 * review.
 	 */
-	effectPlan?: SessionOpaqueJSON;
 	automatic: boolean;
 	retry?: WorkflowRetryPolicy;
 	retryState?: WorkflowRetryState;
@@ -981,7 +994,7 @@ interface WorkflowResourceDefinition {
 
 interface WorkflowResourceRate {
 	units: number;
-	per: string;
+	per: WorkflowDuration;
 	burst?: number;
 }
 
@@ -1101,10 +1114,9 @@ interface WorkflowEffectRecord {
 	dependencies?: WorkflowWorkItemID[];
 	completed: WorkflowCompletedOperationFacts;
 	/**
-	 * The generated value is WorkflowBlock interpreter state. It remains
-	 * opaque pending backend exposure review.
+	 * Generated `WorkflowBlock` compensation declarations are intentionally
+	 * excluded from the frontend read model pending backend API review.
 	 */
-	compensation?: SessionOpaqueJSON;
 	compensationPolicy: WorkflowCompensationErrorPolicy;
 	state: WorkflowCompensationState;
 	compensationWorkItemID?: WorkflowWorkItemID;
@@ -1186,7 +1198,9 @@ export interface WorkflowTriggerRegistration {
 	updatedAt: string;
 }
 
-export interface WorkflowSessionSelection extends WorkflowSelectionRequest {
+export interface WorkflowSessionSelection {
+	workflow: SessionArtifactSelection;
+	bindings?: Record<string, SessionArtifactSelection>;
 	generation: SessionRevision;
 	updatedAt: string;
 }
@@ -1221,7 +1235,7 @@ interface SessionWorkflowConversationPublication {
 	boundary: SessionConversationBoundary;
 	source: SessionMessageProvenance;
 	messages: SessionConversationMessage[];
-	messageIDs?: string[];
+	messageIDs?: MessageID[];
 	state: SessionWorkflowPublicationState;
 	error?: WorkflowSanitizedError;
 	createdAt: string;
@@ -1246,9 +1260,9 @@ export interface WorkflowCommandReceipt {
 	executionRevision?: SessionRevision;
 	activityIDs?: WorkflowActivityID[];
 	workItemIDs?: WorkflowWorkItemID[];
-	messageIDs?: string[];
+	messageIDs?: MessageID[];
 	waitIDs?: WaitID[];
-	appInstanceIDs?: string[];
+	appInstanceIDs?: AppInstanceID[];
 	message?: string;
 }
 
@@ -1363,35 +1377,6 @@ export interface UnifiedTurnSnapshot {
 	workflow?: SessionWorkflowTurnProvenance[];
 }
 
-export interface WorkflowSessionListItem {
-	id: SessionID;
-	revision: SessionRevision;
-	workflowRevision?: SessionRevision;
-	title?: string;
-	createdAt: string;
-	updatedAt: string;
-	workflowUpdatedAt: string;
-	executionCount: number;
-	activeExecutionIDs?: WorkflowExecutionID[];
-	turnCount?: number;
-	activeTurnIDs?: TurnID[];
-}
-
-export interface WorkflowSessionPage {
-	items: WorkflowSessionListItem[];
-	nextPageToken?: string;
-}
-
-export interface WorkflowExecutionListItem {
-	id: WorkflowExecutionID;
-	revision: SessionRevision;
-	state: WorkflowExecutionState;
-	createdAt: string;
-	updatedAt: string;
-	outcome?: WorkflowExecutionOutcome;
-	waitCount: number;
-}
-
 /**
  * Application-facing command metadata for coordinated BaseSession and Workflow
  * Session commands.
@@ -1449,7 +1434,7 @@ export interface WorkflowSessionCommandReceipt {
 	executionRevision?: SessionRevision;
 	workflowEventSequence?: number;
 	messageIDs?: MessageID[];
-	operationIDs?: OperationID[];
+	operationIDs?: ModelOperationID[];
 	toolCallIDs?: ToolCallID[];
 	alreadyActiveToolCallIDs?: ToolCallID[];
 	waitIDs?: WaitID[];
@@ -1577,10 +1562,7 @@ export interface WorkflowResolveWaitCommand {
 	waitID: WaitID;
 	resolution: WorkflowWaitResolution;
 	response?: SessionOpaqueJSON;
-	actor?: {
-		id: string;
-		roles?: string[];
-	};
+	actor?: WorkflowHumanActor;
 }
 
 export interface WorkflowPublishConversationCommand {
@@ -1598,11 +1580,6 @@ export interface WorkflowRuntimeEvent {
 	sequence: number;
 	kind: WorkflowRuntimeEventKind;
 	at: string;
-}
-
-export interface SemanticSessionExport {
-	base: Session;
-	workflow?: WorkflowState;
 }
 
 export enum UIWorkflowSessionSnapshotObservationKind {

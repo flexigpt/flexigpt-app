@@ -27,10 +27,14 @@ import type {
 	MCPAppResourceReadResult,
 	MCPAppStageContextCommand,
 } from '@/spec/session_mcp';
-import type { ListSessionsRequest, SearchSessionsRequest } from '@/spec/session_store';
+import type {
+	ListSessionsRequest,
+	SearchSessionsRequest,
+	SemanticSessionExport,
+	WorkflowSessionPage,
+} from '@/spec/session_store';
 import type { ExecuteSessionDirectToolCommand, ResolveSessionDirectToolWaitCommand } from '@/spec/session_tool';
 import type {
-	SemanticSessionExport,
 	UIWorkflowExecutionObservation,
 	UIWorkflowSessionSnapshotObservation,
 	UIWorkflowSessionTurnObservation,
@@ -53,7 +57,6 @@ import type {
 	WorkflowSessionCreateCommand,
 	WorkflowSessionDeleteCommand,
 	WorkflowSessionEvent,
-	WorkflowSessionPage,
 	WorkflowSetTriggerRegistrationStateCommand,
 	WorkflowSignalExecutionCommand,
 	WorkflowSubmitCommand,

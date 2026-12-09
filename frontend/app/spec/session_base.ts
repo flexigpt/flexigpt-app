@@ -17,8 +17,9 @@ import type {
 import type {
 	CommandID,
 	MessageID,
-	OperationID,
+	ModelOperationID,
 	SessionActivityOverrideMode,
+	SessionArtifactReference,
 	SessionArtifactSelection,
 	SessionCollectionOverrideMode,
 	SessionCommandMeta,
@@ -62,22 +63,16 @@ export enum SessionMessageRole {
 	Tool = 'tool',
 }
 
-enum SessionMessageStatus {
-	Accepted = 'accepted',
-	Continuation = 'continuation',
-	Completed = 'completed',
-	Failed = 'failed',
-	Cancelled = 'cancelled',
-	Uncertain = 'uncertain',
-	Interrupted = 'interrupted',
-}
-
-enum SessionTurnOwnerCategory {
+/**
+ * Generated counterpart: `basesession.TurnOwnerCategory`.
+ * This is exported because transport projection validates it.
+ */
+export enum SessionTurnOwnerCategory {
 	Normal = 'normal',
 	External = 'external',
 }
 
-enum SessionTurnExecutionMode {
+export enum SessionTurnExecutionMode {
 	Agent = 'agent',
 	SingleModel = 'singleModel',
 }
@@ -108,7 +103,7 @@ export enum SessionAutomationHoldScope {
 	Indefinite = 'indefinite',
 }
 
-enum SessionTurnOutcomeKind {
+export enum SessionTurnOutcomeKind {
 	Completed = 'completed',
 	Failed = 'failed',
 	Cancelled = 'cancelled',
@@ -134,13 +129,13 @@ export enum SessionResolutionState {
 	Stale = 'stale',
 }
 
-enum SessionDiagnosticSeverity {
+export enum SessionDiagnosticSeverity {
 	Info = 'info',
 	Warning = 'warning',
 	Error = 'error',
 }
 
-enum SessionPreparationState {
+export enum SessionPreparationState {
 	Pending = 'pending',
 	Prepared = 'prepared',
 	Failed = 'failed',
@@ -154,7 +149,7 @@ export enum SessionWorkspaceContextOutcome {
 	Unavailable = 'unavailable',
 }
 
-enum SessionMCPSelectionAvailability {
+export enum SessionMCPSelectionAvailability {
 	Available = 'available',
 	Unavailable = 'unavailable',
 }
@@ -173,7 +168,7 @@ export enum SessionModelDefaultField {
 	TimeoutMS = 'timeoutMS',
 }
 
-enum SessionPreparedContributionKind {
+export enum SessionPreparedContributionKind {
 	Model = 'model',
 	Agent = 'agent',
 	Workspace = 'workspace',
@@ -217,14 +212,11 @@ export interface SessionInstructionOverride {
 	value?: SessionInstructionSelection;
 }
 
-interface SessionToolSelection {
+interface SessionToolSelectionIntent {
+	key?: string;
 	artifact: SessionArtifactSelection;
 	userArguments?: SessionOpaqueJSON;
 	autoExecute?: boolean;
-}
-
-interface SessionToolSelectionIntent extends SessionToolSelection {
-	key?: string;
 }
 
 export interface SessionToolOverride {
@@ -341,7 +333,7 @@ export interface UserMessageSkillTemplatePreparationRequest {
 }
 
 export interface UserMessageSkillTemplateResult {
-	skill: ArtifactRef;
+	skill: SessionArtifactReference;
 	text: string;
 }
 
@@ -351,7 +343,7 @@ export interface InstructionSkillPreviewRequest {
 }
 
 export interface InstructionSkillPreviewResult {
-	skill: ArtifactRef;
+	skill: SessionArtifactReference;
 	text: string;
 }
 
@@ -363,7 +355,7 @@ export interface SessionTurnLimits {
 interface SessionAutomationHold {
 	enabled: boolean;
 	scope?: SessionAutomationHoldScope;
-	targetOperationID?: OperationID;
+	targetOperationID?: ModelOperationID;
 	setByCommandID?: CommandID;
 }
 
@@ -378,8 +370,8 @@ interface SessionSkillState {
 	id?: string;
 	generation: SessionRevision;
 	establishedGeneration?: SessionRevision;
-	enabled?: ArtifactRef[];
-	active?: ArtifactRef[];
+	enabled?: SessionArtifactReference[];
+	active?: SessionArtifactReference[];
 }
 
 export interface SessionConversationBoundary {
@@ -391,7 +383,7 @@ export interface SessionConversationBoundary {
 export interface SessionMessageProvenance {
 	owner: SessionTurnOwner;
 	turnID?: TurnID;
-	operationID?: OperationID;
+	operationID?: ModelOperationID;
 	messageIDs?: MessageID[];
 }
 
@@ -401,7 +393,7 @@ export interface SessionConversationMessage {
 	id: MessageID;
 	createdAt: string;
 	role: SessionMessageRole;
-	status?: SessionMessageStatus | string;
+	status?: string;
 	text?: string;
 	attachments?: AttachmentHandle[];
 	attachmentsHydrated?: boolean;
@@ -410,7 +402,7 @@ export interface SessionConversationMessage {
 	toolResults?: SessionToolResult[];
 	appContext?: MCPAppContextUpdate[];
 	injectedContext?: string[];
-	modelOperationID?: OperationID;
+	modelOperationID?: ModelOperationID;
 	error?: SessionOperationError;
 	metadata?: SessionOpaqueJSON;
 	runtimeMetadata?: SessionOpaqueJSON;
@@ -465,7 +457,9 @@ interface SessionMCPResolutionDetails {
 	prompts?: SessionMCPPromptResolution[];
 }
 
-interface SessionResolvedArtifact extends ArtifactRef {
+interface SessionResolvedArtifact {
+	rootID: ArtifactRef['rootID'];
+	artifactID: ArtifactRef['artifactID'];
 	revision?: SessionRevision;
 	digest?: string;
 	displayName?: string;
@@ -525,8 +519,8 @@ interface SessionOperationPreparation {
 	fingerprint?: string;
 	preparedAt?: string;
 	resolution: SessionOperationResolutionSummary;
-	effectiveSkills?: ArtifactRef[];
-	activeSkills?: ArtifactRef[];
+	effectiveSkills?: SessionArtifactReference[];
+	activeSkills?: SessionArtifactReference[];
 	runtimeConfiguration?: SessionOpaqueJSON;
 	providerInputs?: SessionOpaqueJSON[];
 	currentProviderInputs?: SessionOpaqueJSON[];
@@ -539,14 +533,14 @@ interface SessionOperationError {
 	message: string;
 }
 
-interface SessionCapturedInvocation {
+export interface SessionCapturedInvocation {
 	toolChoices?: SessionPreparedToolChoice[];
 	contributionOrder?: SessionPreparedContributionOrder[];
 	sourceDiagnostics?: SessionResolutionDiagnostic[];
 }
 
 export interface SessionModelOperation {
-	id: OperationID;
+	id: ModelOperationID;
 	state: SessionOperationState;
 	startedAt?: string;
 	finishedAt?: string;
@@ -614,7 +608,7 @@ export interface SessionTurn {
 	apps?: MCPAppInstance[];
 	requestedToolCallIDs?: ToolCallID[];
 	continuationRequested?: boolean;
-	activeModelOperationID?: OperationID;
+	activeModelOperationID?: ModelOperationID;
 	outcome?: SessionTurnOutcome;
 	eventSequence: number;
 }
@@ -630,7 +624,7 @@ interface SessionCommandReceipt {
 	turnID?: TurnID;
 	sessionRevision?: SessionRevision;
 	turnRevision?: SessionRevision;
-	operationIDs?: OperationID[];
+	operationIDs?: ModelOperationID[];
 	toolCallIDs?: ToolCallID[];
 	waitIDs?: WaitID[];
 	alreadyActiveToolCallIDs?: ToolCallID[];
@@ -891,7 +885,7 @@ export interface SessionRuntimeEvent {
 	sequence: number;
 	turnSequence?: number;
 	commandID?: CommandID;
-	operationID?: OperationID;
+	operationID?: ModelOperationID;
 	toolCallID?: ToolCallID;
 	toolAttemptID?: ToolAttemptID;
 	waitID?: WaitID;

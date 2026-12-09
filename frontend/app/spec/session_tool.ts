@@ -2,7 +2,7 @@ import type { ArtifactRef } from '@/spec/artifact';
 import type { ToolOutputItemUnion, ToolType } from '@/spec/inference';
 import type {
 	AppInstanceID,
-	OperationID,
+	ModelOperationID,
 	SessionArtifactSelection,
 	SessionOpaqueJSON,
 	ToolAttemptID,
@@ -38,7 +38,7 @@ export enum SessionToolCallState {
 	Observed = 'observed',
 }
 
-enum SessionToolAttemptState {
+export enum SessionToolAttemptState {
 	Queued = 'queued',
 	Running = 'running',
 	Completed = 'completed',
@@ -54,7 +54,7 @@ export enum SessionToolResultKind {
 	Uncertain = 'uncertain',
 }
 
-enum SessionToolBindingKind {
+export enum SessionToolBindingKind {
 	Go = 'go',
 	MCP = 'mcp',
 	Skill = 'skill',
@@ -133,7 +133,7 @@ interface SessionToolAttempt {
 
 export interface SessionToolCall {
 	id: ToolCallID;
-	originOperationID: OperationID;
+	originOperationID: ModelOperationID;
 	providerCallID?: string;
 	name: string;
 	choiceID?: string;
@@ -153,7 +153,7 @@ export interface SessionToolCall {
 	selectedResultID?: ToolResultID;
 	waitID?: WaitID;
 	lastFailure?: string;
-	consumedByOperationID?: OperationID;
+	consumedByOperationID?: ModelOperationID;
 }
 
 export interface SessionToolCallProposal {
@@ -182,7 +182,7 @@ export interface SessionWait {
 	id: WaitID;
 	kind: SessionWaitKind;
 	status: SessionWaitStatus;
-	operationID?: OperationID;
+	operationID?: ModelOperationID;
 	toolCallID?: ToolCallID;
 	summary?: SessionOpaqueJSON;
 	inputSchema?: SessionOpaqueJSON;
@@ -205,7 +205,7 @@ export enum SessionDirectToolTargetKind {
 	MCP = 'mcp',
 }
 
-enum SessionDirectToolState {
+export enum SessionDirectToolState {
 	Waiting = 'waiting',
 	Completed = 'completed',
 }
@@ -217,16 +217,18 @@ interface SessionDirectToolTarget {
 	mcpToolName?: string;
 }
 
+interface SessionPreparedDirectTool {
+	name: string;
+	displayName?: string;
+	description?: string;
+	type?: ToolType;
+	binding: SessionToolBinding;
+}
+
 export interface SessionDirectToolInvocation {
 	id: DirectToolInvocationID;
 	origin: SessionDirectToolOrigin;
-	tool: {
-		name: string;
-		displayName?: string;
-		description?: string;
-		type?: ToolType;
-		binding: SessionToolBinding;
-	};
+	tool: SessionPreparedDirectTool;
 	arguments?: SessionOpaqueJSON;
 }
 
