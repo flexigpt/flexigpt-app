@@ -12,6 +12,14 @@ import type {
 } from '@/spec/model';
 
 import type { IModelStoreAPI } from '@/apis/interface';
+import { artifactFromWails } from '@/apis/wailsapi/list_item_projection';
+import {
+	managedArtifactResultFromWails,
+	modelListItemFromWails,
+	modelProviderListItemFromWails,
+	modelProviderViewFromWails,
+	modelViewFromWails,
+} from '@/apis/wailsapi/model_projection';
 import {
 	managedModelCreateRequestToWails,
 	managedModelReplaceRequestToWails,
@@ -33,21 +41,29 @@ import {
 
 export class WailsModelStoreAPI implements IModelStoreAPI {
 	async listProviders(rootID?: ArtifactRootID): Promise<ModelProviderListItem[]> {
-		return fromWails<ModelProviderListItem[]>(
+		const providers = fromWails<ModelProviderListItem[]>(
 			await ListProviders((rootID ?? '') as Parameters<typeof ListProviders>[0])
 		);
+		providers.forEach((provider, index) => {
+			modelProviderListItemFromWails(provider, `ListProviders[${index}]`);
+		});
+		return providers;
 	}
 
 	async listModels(rootID?: ArtifactRootID): Promise<ModelListItem[]> {
-		return fromWails<ModelListItem[]>(await ListModels((rootID ?? '') as Parameters<typeof ListModels>[0]));
+		const models = fromWails<ModelListItem[]>(await ListModels((rootID ?? '') as Parameters<typeof ListModels>[0]));
+		models.forEach((model, index) => {
+			modelListItemFromWails(model, `ListModels[${index}]`);
+		});
+		return models;
 	}
 
 	async getProvider(ref: ArtifactRef): Promise<ModelProviderView> {
-		return fromWails<ModelProviderView>(await GetProvider(ref as Parameters<typeof GetProvider>[0]));
+		return modelProviderViewFromWails(await GetProvider(ref as Parameters<typeof GetProvider>[0]), 'GetProvider');
 	}
 
 	async getModel(ref: ArtifactRef): Promise<ModelView> {
-		return fromWails<ModelView>(await GetModel(ref as Parameters<typeof GetModel>[0]));
+		return modelViewFromWails(await GetModel(ref as Parameters<typeof GetModel>[0]), 'GetModel');
 	}
 
 	async getProviderAPIKeyStatus(ref: ArtifactRef): Promise<ProviderAPIKeyStatus> {
@@ -57,11 +73,17 @@ export class WailsModelStoreAPI implements IModelStoreAPI {
 	}
 
 	async createModel(request: ManagedModelCreateRequest): Promise<ManagedModelResult> {
-		return fromWails<ManagedModelResult>(await CreateModel(managedModelCreateRequestToWails(request)));
+		return managedArtifactResultFromWails(
+			fromWails<ManagedModelResult>(await CreateModel(managedModelCreateRequestToWails(request))),
+			'CreateModel'
+		);
 	}
 
 	async updateModel(request: ManagedModelReplaceRequest): Promise<ManagedModelResult> {
-		return fromWails<ManagedModelResult>(await UpdateModel(managedModelReplaceRequestToWails(request)));
+		return managedArtifactResultFromWails(
+			fromWails<ManagedModelResult>(await UpdateModel(managedModelReplaceRequestToWails(request))),
+			'UpdateModel'
+		);
 	}
 
 	async deleteModel(ref: ArtifactRef, expectedRevision: number): Promise<void> {
@@ -69,7 +91,10 @@ export class WailsModelStoreAPI implements IModelStoreAPI {
 	}
 
 	async saveModelSettings(request: SaveModelSettingsRequest): Promise<ModelView> {
-		return fromWails<ModelView>(await SaveModelSettings(request as Parameters<typeof SaveModelSettings>[0]));
+		return modelViewFromWails(
+			await SaveModelSettings(request as Parameters<typeof SaveModelSettings>[0]),
+			'SaveModelSettings'
+		);
 	}
 
 	async resetModelSettings(
@@ -77,18 +102,21 @@ export class WailsModelStoreAPI implements IModelStoreAPI {
 		expectedModelRevision: number,
 		expectedSettingsRevision: number
 	): Promise<ModelView> {
-		return fromWails<ModelView>(
+		return modelViewFromWails(
 			await ResetModelSettings(
 				ref as Parameters<typeof ResetModelSettings>[0],
 				expectedModelRevision,
 				expectedSettingsRevision
-			)
+			),
+			'ResetModelSettings'
 		);
 	}
 
 	async setModelEnabled(ref: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<StoreArtifact> {
-		return fromWails<StoreArtifact>(
+		const artifact = fromWails<StoreArtifact>(
 			await SetModelEnabled(ref as Parameters<typeof SetModelEnabled>[0], expectedRevision, enabled)
 		);
+		artifactFromWails(artifact, 'SetModelEnabled');
+		return artifact;
 	}
 }

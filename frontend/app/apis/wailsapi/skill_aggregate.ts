@@ -1,8 +1,9 @@
 import type { ArtifactRef } from '@/spec/artifact';
 import type { ArtifactSkillFilter, ArtifactSkillSummary, ResolvedArtifactSkill } from '@/spec/skill';
+import { SkillInsert } from '@/spec/skill';
 
 import type { ISkillAggregateAPI } from '@/apis/interface';
-import { fromWails } from '@/apis/wailsapi/transport';
+import { enumFromWails, fromWails } from '@/apis/wailsapi/transport';
 import {
 	DescribeArtifactSkill,
 	GetArtifactSkillsPrompt,
@@ -33,8 +34,10 @@ export class WailsSkillAggregateAPI implements ISkillAggregateAPI {
 	}
 
 	async describeArtifactSkill(skill: ArtifactRef): Promise<ArtifactSkillSummary> {
-		return fromWails<ArtifactSkillSummary>(
+		const summary = fromWails<ArtifactSkillSummary>(
 			await DescribeArtifactSkill(skill as Parameters<typeof DescribeArtifactSkill>[0])
 		);
+		summary.Insert = enumFromWails(summary.Insert, SkillInsert, 'DescribeArtifactSkill.Insert');
+		return summary;
 	}
 }

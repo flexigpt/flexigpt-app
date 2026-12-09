@@ -9,7 +9,11 @@ import type {
 import { WorkspaceInsertTarget, WorkspacePromptCompositionStatus } from '@/spec/workspace';
 
 import type { IWorkspaceRuntimeAPI } from '@/apis/interface';
-import { capabilityPlanFromWails } from '@/apis/wailsapi/list_item_projection';
+import {
+	artifactDiagnosticsFromWails,
+	artifactFromWails,
+	capabilityPlanFromWails,
+} from '@/apis/wailsapi/list_item_projection';
 import { enumFromWails } from '@/apis/wailsapi/transport';
 import {
 	ComposeWorkspacePrompt,
@@ -22,13 +26,22 @@ function projectWorkspacePromptPlan(value: unknown, operation: string): Workspac
 	const plan = value as WorkspacePromptPlan;
 
 	for (const [index, contribution] of plan.contributions.entries()) {
-		enumFromWails(contribution.insert, WorkspaceInsertTarget, `${operation}.contributions[${index}].insert`);
+		contribution.insert = enumFromWails(
+			contribution.insert,
+			WorkspaceInsertTarget,
+			`${operation}.contributions[${index}].insert`
+		);
 	}
 
 	for (const [index, decision] of plan.decisions.entries()) {
-		enumFromWails(decision.status, WorkspacePromptCompositionStatus, `${operation}.decisions[${index}].status`);
+		decision.status = enumFromWails(
+			decision.status,
+			WorkspacePromptCompositionStatus,
+			`${operation}.decisions[${index}].status`
+		);
 	}
 
+	artifactDiagnosticsFromWails(plan.diagnostics, `${operation}.diagnostics`);
 	return plan;
 }
 
@@ -37,7 +50,7 @@ function projectWorkspaceSkillLoadPlan(value: unknown, operation: string): Works
 
 	for (const [index, skill] of plan.skills.entries()) {
 		if (skill.insert !== undefined) {
-			enumFromWails(skill.insert, WorkspaceInsertTarget, `${operation}.skills[${index}].insert`);
+			skill.insert = enumFromWails(skill.insert, WorkspaceInsertTarget, `${operation}.skills[${index}].insert`);
 		}
 	}
 
@@ -46,6 +59,7 @@ function projectWorkspaceSkillLoadPlan(value: unknown, operation: string): Works
 
 function projectWorkspaceRuntimePlan(value: unknown, operation: string): WorkspaceRuntimePlan {
 	const plan = value as WorkspaceRuntimePlan;
+	artifactFromWails(plan.workspace.artifact, `${operation}.workspace.artifact`);
 	capabilityPlanFromWails(plan.capabilities, `${operation}.capabilities`);
 	projectWorkspacePromptPlan(plan.prompt, `${operation}.prompt`);
 	projectWorkspaceSkillLoadPlan(plan.skills, `${operation}.skills`);

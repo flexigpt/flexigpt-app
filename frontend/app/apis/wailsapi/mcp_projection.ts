@@ -21,6 +21,7 @@ import type {
 	ManagedMCPPolicyUpsertRequest as WailsManagedMCPPolicyUpsertRequest,
 	ManagedMCPReplaceRequest as WailsManagedMCPReplaceRequest,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/mcp/models';
+import { artifactFromWails } from '@/apis/wailsapi/list_item_projection';
 import { enumFromWails, fromWails, toWails } from '@/apis/wailsapi/transport';
 
 export function managedMCPCreateRequestToWails(request: ManagedMCPCreateRequest): WailsManagedMCPCreateRequest {
@@ -92,6 +93,7 @@ export function mcpPolicyFromWails(value: unknown, operation: string): MCPPolicy
 export function mcpPolicyViewFromWails(value: unknown, operation: string): MCPPolicyView {
 	const view = value as MCPPolicyView;
 	mcpPolicyFromWails(view.body, `${operation}.body`);
+	artifactFromWails(view.artifact, `${operation}.artifact`);
 	return view;
 }
 

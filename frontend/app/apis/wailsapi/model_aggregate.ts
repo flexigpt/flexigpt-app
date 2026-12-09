@@ -11,6 +11,12 @@ import type {
 } from '@/spec/model';
 
 import type { IModelAggregateAPI } from '@/apis/interface';
+import { artifactFromWails } from '@/apis/wailsapi/list_item_projection';
+import {
+	defaultModelSelectionFromWails,
+	managedArtifactResultFromWails,
+	modelProviderViewFromWails,
+} from '@/apis/wailsapi/model_projection';
 import {
 	managedProviderCreateRequestToWails,
 	managedProviderReplaceRequestToWails,
@@ -37,7 +43,7 @@ export class WailsModelAggregateAPI implements IModelAggregateAPI {
 	}
 
 	async getDefaultModel(): Promise<DefaultModelSelection> {
-		return fromWails<DefaultModelSelection>(await GetDefaultModel());
+		return defaultModelSelectionFromWails(await GetDefaultModel(), 'GetDefaultModel');
 	}
 
 	async setDefaultProvider(provider: ArtifactRef): Promise<void> {
@@ -49,8 +55,9 @@ export class WailsModelAggregateAPI implements IModelAggregateAPI {
 	}
 
 	async saveProviderSettings(request: SaveProviderSettingsRequest): Promise<ModelProviderView> {
-		return fromWails<ModelProviderView>(
-			await SaveProviderSettings(request as Parameters<typeof SaveProviderSettings>[0])
+		return modelProviderViewFromWails(
+			await SaveProviderSettings(request as Parameters<typeof SaveProviderSettings>[0]),
+			'SaveProviderSettings'
 		);
 	}
 
@@ -59,12 +66,13 @@ export class WailsModelAggregateAPI implements IModelAggregateAPI {
 		expectedProviderRevision: number,
 		expectedSettingsRevision: number
 	): Promise<ModelProviderView> {
-		return fromWails<ModelProviderView>(
+		return modelProviderViewFromWails(
 			await ResetProviderSettings(
 				ref as Parameters<typeof ResetProviderSettings>[0],
 				expectedProviderRevision,
 				expectedSettingsRevision
-			)
+			),
+			'ResetProviderSettings'
 		);
 	}
 
@@ -87,11 +95,17 @@ export class WailsModelAggregateAPI implements IModelAggregateAPI {
 	}
 
 	async createProvider(request: ManagedProviderCreateRequest): Promise<ManagedProviderResult> {
-		return fromWails<ManagedProviderResult>(await CreateProvider(managedProviderCreateRequestToWails(request)));
+		return managedArtifactResultFromWails(
+			fromWails<ManagedProviderResult>(await CreateProvider(managedProviderCreateRequestToWails(request))),
+			'CreateProvider'
+		);
 	}
 
 	async updateProvider(request: ManagedProviderReplaceRequest): Promise<ManagedProviderResult> {
-		return fromWails<ManagedProviderResult>(await UpdateProvider(managedProviderReplaceRequestToWails(request)));
+		return managedArtifactResultFromWails(
+			fromWails<ManagedProviderResult>(await UpdateProvider(managedProviderReplaceRequestToWails(request))),
+			'UpdateProvider'
+		);
 	}
 
 	async deleteProvider(ref: ArtifactRef, expectedProviderRevision: number): Promise<void> {
@@ -103,8 +117,10 @@ export class WailsModelAggregateAPI implements IModelAggregateAPI {
 		expectedProviderRevision: number,
 		enabled: boolean
 	): Promise<StoreArtifact> {
-		return fromWails<StoreArtifact>(
+		const artifact = fromWails<StoreArtifact>(
 			await SetProviderEnabled(ref as Parameters<typeof SetProviderEnabled>[0], expectedProviderRevision, enabled)
 		);
+		artifactFromWails(artifact, 'SetProviderEnabled');
+		return artifact;
 	}
 }

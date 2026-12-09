@@ -7,6 +7,7 @@ import { ToolImplType, ToolStoreChoiceType } from '@/spec/tool';
 import type { IToolStoreAPI } from '@/apis/interface';
 import type { CapabilityTarget as WailsCapabilityTarget } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/core/composition/models';
 import {
+	artifactFromWails,
 	capabilityTargetFromWails,
 	pluginListItemFromWails,
 	pluginViewFromWails,
@@ -29,8 +30,13 @@ function toolViewFromWails(value: unknown, operation: string): ToolView {
 	const implementation = tool.implementation as ToolImplementationView & Record<string, unknown>;
 	const kind = enumFromWails(implementation.kind, ToolImplType, `${operation}.implementation.kind`);
 
-	if (kind === ToolImplType.SDK) {
-		enumFromWails(implementation.sdkToolType, ToolStoreChoiceType, `${operation}.implementation.sdkToolType`);
+	artifactFromWails(tool.artifact, `${operation}.artifact`);
+	if (kind === ToolImplType.SDK && implementation.sdkToolType !== null && implementation.sdkToolType !== undefined) {
+		implementation.sdkToolType = enumFromWails(
+			implementation.sdkToolType,
+			ToolStoreChoiceType,
+			`${operation}.implementation.sdkToolType`
+		);
 	}
 
 	tool.inputSchema = jsonSchemaFromWails(tool.inputSchema, `${operation}.inputSchema`);

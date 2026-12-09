@@ -34,7 +34,7 @@ export enum ModelAuthenticationMode {
 	BearerToken = 'bearerToken',
 }
 
-enum ModelModalityIn {
+export enum ModelModalityIn {
 	Text = 'textIn',
 	Image = 'imageIn',
 	File = 'fileIn',
@@ -42,7 +42,7 @@ enum ModelModalityIn {
 	Video = 'videoIn',
 }
 
-enum ModelModalityOut {
+export enum ModelModalityOut {
 	Text = 'textOut',
 	Image = 'imageOut',
 	File = 'fileOut',
@@ -50,35 +50,35 @@ enum ModelModalityOut {
 	Video = 'videoOut',
 }
 
-enum ModelToolType {
+export enum ModelToolType {
 	Function = 'function',
 	Custom = 'custom',
 	WebSearch = 'webSearch',
 }
 
-enum ModelToolPolicyMode {
+export enum ModelToolPolicyMode {
 	Auto = 'auto',
 	Any = 'any',
 	Tool = 'tool',
 	None = 'none',
 }
 
-enum ModelClientToolOutputFormat {
+export enum ModelClientToolOutputFormat {
 	String = 'string',
 	ContentItemList = 'contentItemList',
 }
 
-enum ModelOutputTokenParameterName {
+export enum ModelOutputTokenParameterName {
 	MaxCompletionTokens = 'maxCompletionTokens',
 	MaxTokens = 'maxTokens',
 }
 
-enum ModelToolChoiceParameterStyle {
+export enum ModelToolChoiceParameterStyle {
 	AllowedTools = 'allowedTools',
 	RequiredNamed = 'requiredNamed',
 }
 
-enum DefaultModelSource {
+export enum DefaultModelSource {
 	DefaultModelSourceMutableArtifactData = 'mutableArtifactData',
 	DefaultModelSourceProtectedOverlay = 'protectedOverlay',
 	DefaultModelSourceProviderDeclaration = 'providerDeclaration',

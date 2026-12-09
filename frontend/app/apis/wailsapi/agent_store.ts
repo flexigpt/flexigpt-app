@@ -22,10 +22,18 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/spec/plugin';
-import { AgentSkillUseMode } from '@/spec/agent';
-import { CapabilityResolutionStatus } from '@/spec/artifact';
+import { AgentImportIssueSeverity, AgentImportRelationshipStatus, AgentSkillUseMode } from '@/spec/agent';
+import { CapabilityResolutionStatus, CapabilityTargetForm, CapabilityTargetProvenance } from '@/spec/artifact';
+import { MCPHTTPAuthMode, MCPInputKind, MCPTransportType } from '@/spec/mcp';
 
 import type { IAgentStoreAPI } from '@/apis/interface';
+import {
+	arrayField,
+	enumField,
+	objectField,
+	optionalEnumField,
+	projectWailsEnumSchema,
+} from '@/apis/wailsapi/enum_projection';
 import {
 	agentViewFromWails,
 	capabilityTargetFromWails,
@@ -94,6 +102,40 @@ function agentResolutionFromWails(value: unknown, operation: string): AgentResol
 	agentCapabilityPlanFromWails(resolution.capabilities, `${operation}.capabilities`);
 	return fromWails<AgentResolution>(value);
 }
+
+const capabilityTargetEnumSchema = objectField({
+	form: enumField(CapabilityTargetForm),
+	provenance: enumField(CapabilityTargetProvenance),
+});
+
+const agentMCPSetupDescriptorEnumSchema = objectField({
+	transport: optionalEnumField(MCPTransportType),
+	authMode: optionalEnumField(MCPHTTPAuthMode),
+	inputs: arrayField(
+		objectField({
+			kind: enumField(MCPInputKind),
+		})
+	),
+});
+
+const agentImportPreviewEnumSchema = objectField({
+	issues: arrayField(
+		objectField({
+			severity: enumField(AgentImportIssueSeverity),
+		})
+	),
+	relationships: arrayField(
+		objectField({
+			status: enumField(AgentImportRelationshipStatus),
+			target: capabilityTargetEnumSchema,
+		})
+	),
+	mcpSetupDescriptors: arrayField(agentMCPSetupDescriptorEnumSchema),
+});
+
+const agentImportCommitEnumSchema = objectField({
+	mcpSetupDescriptors: arrayField(agentMCPSetupDescriptorEnumSchema),
+});
 
 export class WailsAgentStoreAPI implements IAgentStoreAPI {
 	async listAgents(request: ListAgentsRequest): Promise<AgentView[]> {
@@ -213,7 +255,9 @@ export class WailsAgentStoreAPI implements IAgentStoreAPI {
 	}
 
 	async previewAgentImport(request: AgentImportPreviewRequest): Promise<AgentImportPreview> {
-		return fromWails<AgentImportPreview>(await PreviewAgentImport(request as Parameters<typeof PreviewAgentImport>[0]));
+		const preview = await PreviewAgentImport(request as Parameters<typeof PreviewAgentImport>[0]);
+		projectWailsEnumSchema(preview, agentImportPreviewEnumSchema, 'PreviewAgentImport');
+		return fromWails<AgentImportPreview>(preview);
 	}
 
 	async commitAgentImport(request: AgentImportCommitRequest): Promise<AgentImportCommitResult> {
@@ -225,6 +269,7 @@ export class WailsAgentStoreAPI implements IAgentStoreAPI {
 		);
 
 		agentViewFromWails(result.agent, 'CommitAgentImport.agent');
+		projectWailsEnumSchema(result, agentImportCommitEnumSchema, 'CommitAgentImport');
 		return result;
 	}
 

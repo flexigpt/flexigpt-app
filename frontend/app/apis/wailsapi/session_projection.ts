@@ -10,6 +10,15 @@ import type {
 } from '@/spec/session_base';
 import type { MCPAppContextContent, MCPAppContextUpdate } from '@/spec/session_base_mcp';
 
+import {
+	projectContinuationEnums,
+	projectConversationMessageEnums,
+	projectConversationProjectionEnums,
+	projectModelOperationEnums,
+	projectSessionEnums,
+	projectSessionSnapshotEnums,
+	projectTurnSnapshotEnums,
+} from '@/apis/wailsapi/session_enum_projection';
 import { fromWails, goBytesFromWails } from '@/apis/wailsapi/transport';
 
 function appContextUpdateFromWails(value: unknown, operation: string): MCPAppContextUpdate {
@@ -34,6 +43,7 @@ export function sessionConversationMessageFromWails(value: unknown, operation: s
 		});
 	}
 
+	projectConversationMessageEnums(value, operation);
 	return fromWails<ConversationMessage>(value);
 }
 
@@ -46,6 +56,7 @@ function continuationFromWails(value: unknown, operation: string): Continuation 
 		});
 	}
 
+	projectContinuationEnums(value, operation);
 	return fromWails<Continuation>(value);
 }
 
@@ -59,6 +70,7 @@ function modelOperationFromWails(value: unknown, operation: string): ModelOperat
 		});
 	}
 
+	projectModelOperationEnums(value, operation);
 	return fromWails<ModelOperation>(value);
 }
 
@@ -78,6 +90,7 @@ export function sessionFromWails(value: unknown, operation: string): Session {
 		});
 	}
 
+	projectSessionEnums(value, operation);
 	return fromWails<Session>(value);
 }
 
@@ -111,12 +124,14 @@ export function sessionSnapshotFromWails(value: unknown, operation: string): Ses
 		});
 	}
 
+	projectSessionSnapshotEnums(value, operation);
 	return fromWails<SessionSnapshot>(value);
 }
 
 export function sessionTurnSnapshotFromWails(value: unknown, operation: string): TurnSnapshot {
 	const snapshot = value as Record<string, unknown>;
 	sessionTurnFromWails(snapshot.turn, `${operation}.turn`);
+	projectTurnSnapshotEnums(value, operation);
 	return fromWails<TurnSnapshot>(value);
 }
 
@@ -129,5 +144,6 @@ export function sessionConversationProjectionFromWails(value: unknown, operation
 		});
 	}
 
+	projectConversationProjectionEnums(value, operation);
 	return fromWails<ConversationProjection>(value);
 }

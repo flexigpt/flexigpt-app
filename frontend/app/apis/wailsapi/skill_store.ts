@@ -30,11 +30,11 @@ import type {
 	StoreManagedSkillDocument,
 	StoreSkillListItem,
 } from '@/spec/skill';
-import { ArtifactState } from '@/spec/artifact';
 import { SkillInsert } from '@/spec/skill';
 
 import type { ISkillStoreAPI } from '@/apis/interface';
 import {
+	artifactFromWails,
 	artifactPluginMembershipFromWails,
 	capabilityPlanFromWails,
 	pluginCapabilityPlanFromWails,
@@ -98,7 +98,7 @@ export class WailsSkillStoreAPI implements ISkillStoreAPI {
 		const details = fromWails<ArtifactSkillDetails>(
 			await GetArtifactSkillDetails(skill as Parameters<typeof GetArtifactSkillDetails>[0], expectedRevision)
 		);
-		enumFromWails(details.artifact.state, ArtifactState, 'GetArtifactSkillDetails.artifact.state');
+		artifactFromWails(details.artifact, 'GetArtifactSkillDetails.artifact');
 		enumFromWails(details.document.insert, SkillInsert, 'GetArtifactSkillDetails.document.insert');
 		return details;
 	}
@@ -111,7 +111,11 @@ export class WailsSkillStoreAPI implements ISkillStoreAPI {
 	}
 
 	async addSkillPath(request: SkillPathRegistration): Promise<SkillPathRegistrationResult> {
-		return fromWails<SkillPathRegistrationResult>(await AddSkillPath(request as Parameters<typeof AddSkillPath>[0]));
+		const result = fromWails<SkillPathRegistrationResult>(
+			await AddSkillPath(request as Parameters<typeof AddSkillPath>[0])
+		);
+		artifactFromWails(result.artifact, 'AddSkillPath.artifact');
+		return result;
 	}
 
 	async attachSkillArtifactToPlugin(request: AddPluginArtifactMemberRequest): Promise<PluginView> {
@@ -124,23 +128,27 @@ export class WailsSkillStoreAPI implements ISkillStoreAPI {
 	async createManagedSkill(request: ManagedSkillCreateRequest): Promise<ManagedSkillCreateResult> {
 		const wailsRequest = managedSkillRequestForWails(request);
 
-		return fromWails<ManagedSkillCreateResult>(
+		const result = fromWails<ManagedSkillCreateResult>(
 			pluginResultFromWails(
 				await CreateManagedSkill(toWails<Parameters<typeof CreateManagedSkill>[0]>(wailsRequest)),
 				'CreateManagedSkill'
 			)
 		);
+		artifactFromWails(result.artifact, 'CreateManagedSkill.artifact');
+		return result;
 	}
 
 	async replaceManagedSkill(request: ManagedSkillReplaceRequest): Promise<ManagedSkillReplaceResult> {
 		const wailsRequest = managedSkillRequestForWails(request);
 
-		return fromWails<ManagedSkillReplaceResult>(
+		const result = fromWails<ManagedSkillReplaceResult>(
 			pluginResultFromWails(
 				await ReplaceManagedSkill(toWails<Parameters<typeof ReplaceManagedSkill>[0]>(wailsRequest)),
 				'ReplaceManagedSkill'
 			)
 		);
+		artifactFromWails(result.artifact, 'ReplaceManagedSkill.artifact');
+		return result;
 	}
 
 	async createSkillPlugin(request: CreatePluginRequest): Promise<PluginView> {
@@ -158,14 +166,14 @@ export class WailsSkillStoreAPI implements ISkillStoreAPI {
 		const managed = fromWails<StoreManagedSkillDocument>(
 			await GetManagedSkillDocument(skill as Parameters<typeof GetManagedSkillDocument>[0])
 		);
-		enumFromWails(managed.artifact.state, ArtifactState, 'GetManagedSkillDocument.artifact.state');
+		artifactFromWails(managed.artifact, 'GetManagedSkillDocument.artifact');
 		enumFromWails(managed.document.insert, SkillInsert, 'GetManagedSkillDocument.document.insert');
 		return managed;
 	}
 
 	async getSkill(skill: ArtifactRef): Promise<StoreArtifact> {
 		const artifact = fromWails<StoreArtifact>(await GetSkill(skill as Parameters<typeof GetSkill>[0]));
-		enumFromWails(artifact.state, ArtifactState, 'GetSkill.state');
+		artifactFromWails(artifact, 'GetSkill');
 		return artifact;
 	}
 
@@ -255,9 +263,11 @@ export class WailsSkillStoreAPI implements ISkillStoreAPI {
 	}
 
 	async setSkillEnabled(skill: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<StoreArtifact> {
-		return fromWails<StoreArtifact>(
+		const artifact = fromWails<StoreArtifact>(
 			await SetSkillEnabled(skill as Parameters<typeof SetSkillEnabled>[0], expectedRevision, enabled)
 		);
+		artifactFromWails(artifact, 'SetSkillEnabled');
+		return artifact;
 	}
 
 	async updateSkillPlugin(request: UpdatePluginRequest): Promise<PluginView> {

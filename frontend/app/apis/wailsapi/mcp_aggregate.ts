@@ -19,7 +19,7 @@ import type {
 import { MCPAuthHealthState, MCPAuthState, MCPHTTPAuthMode, MCPServerStatus } from '@/spec/mcp';
 
 import type { IMCPAggregateAPI } from '@/apis/interface';
-import { pluginResultFromWails } from '@/apis/wailsapi/list_item_projection';
+import { artifactFromWails, pluginResultFromWails } from '@/apis/wailsapi/list_item_projection';
 import {
 	managedMCPCreateRequestToWails,
 	managedMCPPolicyUpsertRequestToWails,
@@ -66,15 +66,19 @@ export class WailsMCPAggregateAPI implements IMCPAggregateAPI {
 	}
 
 	async createMCPServer(request: ManagedMCPCreateRequest): Promise<ManagedMCPCreateResult> {
-		return fromWails<ManagedMCPCreateResult>(
+		const result = fromWails<ManagedMCPCreateResult>(
 			pluginResultFromWails(await CreateMCPServer(managedMCPCreateRequestToWails(request)), 'CreateMCPServer')
 		);
+		artifactFromWails(result.artifact, 'CreateMCPServer.artifact');
+		return result;
 	}
 
 	async updateMCPServer(request: ManagedMCPReplaceRequest): Promise<ManagedMCPReplaceResult> {
-		return fromWails<ManagedMCPReplaceResult>(
+		const result = fromWails<ManagedMCPReplaceResult>(
 			pluginResultFromWails(await UpdateMCPServer(managedMCPReplaceRequestToWails(request)), 'UpdateMCPServer')
 		);
+		artifactFromWails(result.artifact, 'UpdateMCPServer.artifact');
+		return result;
 	}
 
 	async deleteMCPServer(server: ArtifactRef, expectedRevision: number): Promise<void> {
@@ -82,9 +86,11 @@ export class WailsMCPAggregateAPI implements IMCPAggregateAPI {
 	}
 
 	async saveMCPPolicy(request: ManagedMCPPolicyUpsertRequest): Promise<ManagedMCPPolicyUpsertResult> {
-		return fromWails<ManagedMCPPolicyUpsertResult>(
+		const result = fromWails<ManagedMCPPolicyUpsertResult>(
 			pluginResultFromWails(await SaveMCPPolicy(managedMCPPolicyUpsertRequestToWails(request)), 'SaveMCPPolicy')
 		);
+		artifactFromWails(result.artifact, 'SaveMCPPolicy.artifact');
+		return result;
 	}
 
 	async deleteMCPPolicy(policy: ArtifactRef, expectedRevision: number): Promise<void> {
@@ -172,5 +178,6 @@ function serverDetailsFromWails(value: unknown, operation: string): MCPServerDet
 function installationViewFromWails(value: unknown, operation: string): MCPServerInstallationView {
 	const view = value as MCPServerInstallationView;
 	mcpServerDocumentFromWails(view.document, `${operation}.document`);
+	artifactFromWails(view.artifact, `${operation}.artifact`);
 	return view;
 }

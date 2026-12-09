@@ -12,6 +12,7 @@ import type { StoreSkillListItem } from '@/spec/skill';
 import type { ToolListItem } from '@/spec/tool';
 import type { WorkspaceDirectoryListItem } from '@/spec/workspace';
 import {
+	ArtifactDiagnosticSeverity,
 	ArtifactState,
 	CapabilityResolutionStatus,
 	CapabilityTargetForm,
@@ -42,11 +43,34 @@ function each(value: unknown, project: (value: unknown, index: number) => void):
 	}
 }
 
-function projectArtifact(value: unknown, field: string): void {
-	const artifact = raw(value);
-	if (artifact) {
-		enumFromWails(artifact.state, ArtifactState, `${field}.state`);
+function projectArtifactDiagnostic(value: unknown, field: string): void {
+	const diagnostic = raw(value);
+
+	if (!diagnostic) {
+		return;
 	}
+
+	diagnostic.severity = enumFromWails(diagnostic.severity, ArtifactDiagnosticSeverity, `${field}.severity`);
+}
+
+export function artifactDiagnosticsFromWails(value: unknown, field: string): void {
+	each(value, (diagnostic, index) => {
+		projectArtifactDiagnostic(diagnostic, `${field}[${index}]`);
+	});
+}
+
+export function artifactFromWails(value: unknown, field: string): void {
+	const artifact = raw(value);
+	if (!artifact) {
+		return;
+	}
+
+	artifact.state = enumFromWails(artifact.state, ArtifactState, `${field}.state`);
+	artifactDiagnosticsFromWails(artifact.diagnostics, `${field}.diagnostics`);
+}
+
+function projectArtifact(value: unknown, field: string): void {
+	artifactFromWails(value, field);
 }
 
 function projectJSONRecord(value: unknown, field: string): void {

@@ -18,7 +18,7 @@ export enum WorkflowOptionAvailability {
 	Unavailable = 'unavailable',
 }
 
-enum WorkflowParticipantKind {
+export enum WorkflowParticipantKind {
 	Agent = 'agent',
 	Model = 'model',
 	Tool = 'tool',
@@ -26,12 +26,12 @@ enum WorkflowParticipantKind {
 	Step = 'step',
 }
 
-enum WorkflowAttachmentDestinationKind {
+export enum WorkflowAttachmentDestinationKind {
 	SharedMessage = 'sharedMessage',
 	WorkflowData = 'workflowData',
 }
 
-enum WorkflowPreparationSeverity {
+export enum WorkflowPreparationSeverity {
 	Info = 'info',
 	Warning = 'warning',
 	Error = 'error',

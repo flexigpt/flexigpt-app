@@ -69,7 +69,7 @@ export enum WorkflowActivityVisibility {
 	Both = 'both',
 }
 
-enum WorkflowAttemptState {
+export enum WorkflowAttemptState {
 	Intent = 'intent',
 	Dispatched = 'dispatched',
 	Confirmed = 'confirmed',
@@ -78,17 +78,17 @@ enum WorkflowAttemptState {
 	Cancelled = 'cancelled',
 }
 
-enum WorkflowChildFrameLifetime {
+export enum WorkflowChildFrameLifetime {
 	Attached = 'attached',
 	Independent = 'independent',
 }
 
-enum WorkflowCompensationErrorPolicy {
+export enum WorkflowCompensationErrorPolicy {
 	Continue = 'continue',
 	Stop = 'stop',
 }
 
-enum WorkflowCompensationState {
+export enum WorkflowCompensationState {
 	Pending = 'pending',
 	Dispatching = 'dispatching',
 	Completed = 'completed',
@@ -97,14 +97,14 @@ enum WorkflowCompensationState {
 	Skipped = 'skipped',
 }
 
-enum WorkflowEffectKind {
+export enum WorkflowEffectKind {
 	Read = 'read',
 	Idempotent = 'idempotent',
 	Keyed = 'keyed',
 	NonIdempotent = 'nonIdempotent',
 }
 
-enum WorkflowEffectState {
+export enum WorkflowEffectState {
 	NotApplicable = 'notApplicable',
 	NotStarted = 'notStarted',
 	Dispatched = 'dispatched',
@@ -116,7 +116,7 @@ enum WorkflowEffectState {
 	CompensationFailed = 'compensationFailed',
 }
 
-enum WorkflowErrorCategory {
+export enum WorkflowErrorCategory {
 	Validation = 'validation',
 	Routing = 'routing',
 	Execution = 'execution',
@@ -142,7 +142,7 @@ export enum WorkflowExecutionState {
 	Cancelled = 'cancelled',
 }
 
-enum WorkflowExecutionChildLifetime {
+export enum WorkflowExecutionChildLifetime {
 	Root = 'root',
 	Independent = 'independent',
 }
@@ -156,12 +156,12 @@ export enum WorkflowExecutionOutcomeKind {
 	Cancelled = 'cancelled',
 }
 
-enum WorkflowFramePortDeliveryMode {
+export enum WorkflowFramePortDeliveryMode {
 	Deliver = 'deliver',
 	ForwardOnly = 'forwardOnly',
 }
 
-enum WorkflowProgramFrameState {
+export enum WorkflowProgramFrameState {
 	Queued = 'queued',
 	Running = 'running',
 	Waiting = 'waiting',
@@ -170,13 +170,13 @@ enum WorkflowProgramFrameState {
 	Cancelled = 'cancelled',
 }
 
-enum WorkflowResourceWaitReason {
+export enum WorkflowResourceWaitReason {
 	Concurrency = 'concurrency',
 	Keyed = 'keyed',
 	Rate = 'rate',
 }
 
-enum WorkflowTriggerOccurrenceState {
+export enum WorkflowTriggerOccurrenceState {
 	Accepted = 'accepted',
 	Started = 'started',
 	Signalled = 'signalled',
@@ -262,18 +262,18 @@ export enum WorkflowActivityPhase {
 	TriggerSignal = 'trigger-signal',
 }
 
-enum WorkflowPortAccess {
+export enum WorkflowPortAccess {
 	Read = 'read',
 	Write = 'write',
 	ReadWrite = 'read-write',
 }
 
-enum WorkflowPortDirection {
+export enum WorkflowPortDirection {
 	Input = 'input',
 	Output = 'output',
 }
 
-enum WorkflowStepOutcomeStatus {
+export enum WorkflowStepOutcomeStatus {
 	Succeeded = 'succeeded',
 	Skipped = 'skipped',
 	Cancelled = 'cancelled',
@@ -281,7 +281,7 @@ enum WorkflowStepOutcomeStatus {
 	Uncertain = 'uncertain',
 }
 
-enum WorkflowTriggerKind {
+export enum WorkflowTriggerKind {
 	Event = 'event',
 	Schedule = 'schedule',
 }
@@ -678,7 +678,7 @@ interface WorkflowForkWork {
 	childFrames: WorkflowProgramFrameID[];
 }
 
-enum WorkflowJoinWorkPolicy {
+export enum WorkflowJoinWorkPolicy {
 	ChildSettled = 'child-settled',
 }
 

@@ -8,10 +8,15 @@ import type {
 	WorkspacePageRequest,
 	WorkspaceSourceExport,
 } from '@/spec/workspace';
+import { ArtifactState } from '@/spec/artifact';
 import { WorkspaceDirectoryOrigin, WorkspaceSourceFormat } from '@/spec/workspace';
 
 import type { IWorkspaceStoreAPI } from '@/apis/interface';
-import { workspaceDirectoryListItemFromWails } from '@/apis/wailsapi/list_item_projection';
+import {
+	artifactDiagnosticsFromWails,
+	artifactFromWails,
+	workspaceDirectoryListItemFromWails,
+} from '@/apis/wailsapi/list_item_projection';
 import { enumFromWails, fromWails } from '@/apis/wailsapi/transport';
 import {
 	ClearDefaultWorkspace,
@@ -33,9 +38,15 @@ function projectWorkspaceDirectory(value: unknown, operation: string): Workspace
 	const directory = value as WorkspaceDirectoryView;
 
 	for (const [index, workspace] of directory.workspaces.entries()) {
-		enumFromWails(workspace.origin, WorkspaceDirectoryOrigin, `${operation}.workspaces[${index}].origin`);
+		workspace.origin = enumFromWails(
+			workspace.origin,
+			WorkspaceDirectoryOrigin,
+			`${operation}.workspaces[${index}].origin`
+		);
+		artifactFromWails(workspace.workspace.artifact, `${operation}.workspaces[${index}].workspace.artifact`);
 	}
 
+	artifactDiagnosticsFromWails(directory.diagnostics, `${operation}.diagnostics`);
 	return directory;
 }
 
@@ -62,9 +73,13 @@ export class WailsWorkspaceStoreAPI implements IWorkspaceStoreAPI {
 	}
 
 	async listWorkspaceDirectoryArtifacts(directory: WorkspaceDirectoryRef): Promise<WorkspaceArtifactView[]> {
-		return fromWails<WorkspaceArtifactView[]>(
+		const artifacts = fromWails<WorkspaceArtifactView[]>(
 			await ListWorkspaceDirectoryArtifacts(directory as Parameters<typeof ListWorkspaceDirectoryArtifacts>[0])
 		);
+		artifacts.forEach((artifact, index) => {
+			artifact.state = enumFromWails(artifact.state, ArtifactState, `ListWorkspaceDirectoryArtifacts[${index}].state`);
+		});
+		return artifacts;
 	}
 
 	async refreshWorkspaceDirectory(directory: WorkspaceDirectoryRef): Promise<WorkspaceDirectoryView> {
@@ -88,7 +103,7 @@ export class WailsWorkspaceStoreAPI implements IWorkspaceStoreAPI {
 		expectedRevision: number,
 		enabled: boolean
 	): Promise<WorkspaceArtifactView> {
-		return fromWails<WorkspaceArtifactView>(
+		const result = fromWails<WorkspaceArtifactView>(
 			await SetWorkspaceDirectoryArtifactEnabled(
 				directory as Parameters<typeof SetWorkspaceDirectoryArtifactEnabled>[0],
 				artifact as Parameters<typeof SetWorkspaceDirectoryArtifactEnabled>[1],
@@ -96,6 +111,8 @@ export class WailsWorkspaceStoreAPI implements IWorkspaceStoreAPI {
 				enabled
 			)
 		);
+		result.state = enumFromWails(result.state, ArtifactState, 'SetWorkspaceDirectoryArtifactEnabled.state');
+		return result;
 	}
 
 	async setWorkspaceDirectoryEnabled(

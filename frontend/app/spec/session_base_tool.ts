@@ -38,7 +38,7 @@ export enum SessionToolCallState {
 	Observed = 'observed',
 }
 
-enum SessionToolAttemptState {
+export enum SessionToolAttemptState {
 	Queued = 'queued',
 	Running = 'running',
 	Completed = 'completed',
@@ -54,7 +54,7 @@ export enum SessionToolResultKind {
 	Uncertain = 'uncertain',
 }
 
-enum SessionToolBindingKind {
+export enum SessionToolBindingKind {
 	Go = 'go',
 	MCP = 'mcp',
 	Skill = 'skill',
@@ -205,7 +205,7 @@ export enum DirectToolTargetKind {
 	MCP = 'mcp',
 }
 
-enum DirectToolState {
+export enum DirectToolState {
 	Waiting = 'waiting',
 	Completed = 'completed',
 }
