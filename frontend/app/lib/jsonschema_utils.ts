@@ -4,7 +4,13 @@ export interface JSONObject {
 	[key: string]: JSONValue | undefined;
 }
 
-type JSONValue = JSONPrimitive | JSONObject | JSONValue[];
+export type JSONValue = JSONPrimitive | JSONObject | JSONValue[];
+
+/**
+ * A JSON Schema document can be a boolean schema or a JSON object.
+ * Domain contracts use this shared type instead of local schema replicas.
+ */
+export type JSONSchema = boolean | JSONObject;
 
 export type JSONRawString = string;
 

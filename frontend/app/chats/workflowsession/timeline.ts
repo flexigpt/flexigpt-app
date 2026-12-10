@@ -242,6 +242,102 @@ function workItemOrigin(type: WorkflowWorkItemType): WorkflowTimelineActivityOri
 	}
 }
 
+const USER_VISIBLE_WORK_ITEM_TYPES = new Set<WorkflowWorkItemType>([
+	WorkflowWorkItemType.Tool,
+	WorkflowWorkItemType.Transform,
+	WorkflowWorkItemType.Condition,
+	WorkflowWorkItemType.ChildCall,
+	WorkflowWorkItemType.Wait,
+	WorkflowWorkItemType.Compensation,
+	WorkflowWorkItemType.Reconciliation,
+]);
+
+function workItemActivityKey(executionID: string, workItemID: string): string {
+	return `${executionID}:${workItemID}`;
+}
+
+function shouldProjectSyntheticWorkItem(item: WorkflowWorkItem): boolean {
+	if (item.type === WorkflowWorkItemType.BaseTurn) {
+		return item.input.baseTurn?.admission?.scope.isolated === true;
+	}
+
+	if (!USER_VISIBLE_WORK_ITEM_TYPES.has(item.type)) {
+		return false;
+	}
+
+	return (
+		item.state !== WorkflowWorkItemState.Ready ||
+		item.dispatchedAt !== undefined ||
+		item.completedAt !== undefined ||
+		item.output !== undefined ||
+		item.error !== undefined
+	);
+}
+
+function workItemStateSummary(item: WorkflowWorkItem): string | undefined {
+	switch (item.state) {
+		case WorkflowWorkItemState.Binding:
+			return 'Preparing this workflow step.';
+		case WorkflowWorkItemState.Dispatched:
+			return 'This workflow step is running.';
+		case WorkflowWorkItemState.RetryWaiting:
+			return 'Waiting before the next workflow retry.';
+		case WorkflowWorkItemState.ResourceWaiting:
+			return 'Waiting for workflow capacity.';
+		case WorkflowWorkItemState.Waiting:
+			return 'Waiting for a workflow response or dependency.';
+		case WorkflowWorkItemState.Reconciling:
+			return 'Reconciling an external outcome.';
+		case WorkflowWorkItemState.Completed:
+			return 'Workflow step completed.';
+		case WorkflowWorkItemState.Failed:
+			return 'Workflow step failed.';
+		case WorkflowWorkItemState.Uncertain:
+			return 'The external outcome needs review.';
+		case WorkflowWorkItemState.Cancelled:
+			return 'Workflow step was cancelled.';
+		case WorkflowWorkItemState.Blocked:
+			return 'Workflow step is blocked.';
+		default:
+			return undefined;
+	}
+}
+
+function syntheticWorkItemActivities(
+	snapshot: UnifiedSessionSnapshot,
+	workflowDisplayName: string,
+	runtimeWorkItemKeys: ReadonlySet<string>
+): WorkflowTimelineActivity[] {
+	const activities: WorkflowTimelineActivity[] = [];
+
+	for (const execution of snapshot.workflow.executions) {
+		for (const item of execution.workItems) {
+			const key = workItemActivityKey(execution.id, item.id);
+			if (!shouldProjectSyntheticWorkItem(item) || runtimeWorkItemKeys.has(key)) {
+				continue;
+			}
+
+			activities.push({
+				id: `work-item:${key}`,
+				// A WorkItem can update repeatedly. Its creation time is stable,
+				// so an update does not move its card in the timeline.
+				occurredAt: item.createdAt,
+				origin: workItemOrigin(item.type),
+				title: item.type === WorkflowWorkItemType.BaseTurn ? 'Isolated model response' : workItemTitle(item.type),
+				state: item.state,
+				summary: workItemStateSummary(item),
+				...(item.output === undefined ? {} : { content: item.output }),
+				...(item.error?.message ? { error: { message: item.error.message } } : {}),
+				workflowDisplayName,
+				executionID: execution.id,
+				workItemType: item.type,
+			});
+		}
+	}
+
+	return activities;
+}
+
 function activityTitle(activity: WorkflowActivity, workItem: WorkflowWorkItem | undefined): string {
 	const actionTitle = activity.action?.title?.trim();
 	if (actionTitle) {
@@ -443,6 +539,14 @@ export function projectWorkflowSessionTimeline(
 		});
 	}
 
+	const runtimeWorkItemKeys = new Set(
+		snapshot.workflow.activities.flatMap(activity =>
+			activity.executionID && activity.workItemID
+				? [workItemActivityKey(activity.executionID, activity.workItemID)]
+				: []
+		)
+	);
+
 	for (const activity of executionStartActivities(snapshot, messages, workflowDisplayName)) {
 		items.push({
 			kind: 'activity',
@@ -468,6 +572,16 @@ export function projectWorkflowSessionTimeline(
 			id: `activity:${projected.id}`,
 			occurredAt: projected.occurredAt,
 			activity: projected,
+			occurrence: occurrence++,
+		});
+	}
+
+	for (const activity of syntheticWorkItemActivities(snapshot, workflowDisplayName, runtimeWorkItemKeys)) {
+		items.push({
+			kind: 'activity',
+			id: `activity:${activity.id}`,
+			occurredAt: activity.occurredAt,
+			activity,
 			occurrence: occurrence++,
 		});
 	}

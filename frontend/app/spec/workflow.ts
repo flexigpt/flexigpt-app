@@ -1,5 +1,7 @@
 import type { SessionArtifactSelection, SessionID } from '@/spec/session_base_core';
 
+import type { JSONSchema, JSONValue } from '@/lib/jsonschema_utils';
+
 export interface WorkflowSelectionRequest {
 	workflow: SessionArtifactSelection;
 	bindings?: Record<string, SessionArtifactSelection>;
@@ -56,55 +58,6 @@ export enum UIWorkflowJSONType {
 	Null = 'null',
 }
 
-type WorkflowJSONValue = string | number | boolean | null | WorkflowJSONObject | WorkflowJSONValue[];
-
-interface WorkflowJSONObject {
-	[key: string]: WorkflowJSONValue | undefined;
-}
-
-/**
- * Typed Draft-07-compatible Workflow entry schema. The index signature keeps
- * backend-defined JSON Schema keywords representable without using opaque
- * payload types for known entry-description fields.
- */
-type WorkflowJSONSchema = boolean | WorkflowJSONSchemaObject;
-
-interface WorkflowJSONSchemaObject {
-	$id?: string;
-	$schema?: string;
-	title?: string;
-	description?: string;
-	type?: UIWorkflowJSONType | UIWorkflowJSONType[];
-	properties?: Record<string, WorkflowJSONSchema>;
-	required?: string[];
-	enum?: WorkflowJSONValue[];
-	const?: WorkflowJSONValue;
-	default?: WorkflowJSONValue;
-	examples?: WorkflowJSONValue[];
-	items?: WorkflowJSONSchema | WorkflowJSONSchema[];
-	additionalProperties?: WorkflowJSONSchema;
-	patternProperties?: Record<string, WorkflowJSONSchema>;
-	allOf?: WorkflowJSONSchema[];
-	anyOf?: WorkflowJSONSchema[];
-	oneOf?: WorkflowJSONSchema[];
-	if?: WorkflowJSONSchema;
-	then?: WorkflowJSONSchema;
-	else?: WorkflowJSONSchema;
-	minItems?: number;
-	maxItems?: number;
-	minProperties?: number;
-	maxProperties?: number;
-	minLength?: number;
-	maxLength?: number;
-	minimum?: number;
-	maximum?: number;
-	multipleOf?: number;
-	uniqueItems?: boolean;
-	format?: string;
-	[keyword: string]:
-		WorkflowJSONValue | WorkflowJSONSchema | WorkflowJSONSchema[] | Record<string, WorkflowJSONSchema> | undefined;
-}
-
 export interface WorkflowAdditionalInputValidation {
 	state: UIWorkflowAdditionalInputState;
 	error?: string;
@@ -131,8 +84,8 @@ export interface WorkflowEntryParticipant {
 
 export interface WorkflowEntryInput {
 	available: boolean;
-	schema?: WorkflowJSONSchema;
-	defaultValue?: WorkflowJSONValue;
+	schema?: JSONSchema;
+	defaultValue?: JSONValue;
 	required: boolean;
 	primaryTextDestination?: string;
 	supportsJSON: boolean;

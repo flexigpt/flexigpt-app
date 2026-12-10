@@ -18,7 +18,7 @@ import {
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
 import {
-	validateWorkflowAdditionalInput,
+	deriveWorkflowAdditionalInputState,
 	workflowHasAdditionalInput,
 	workflowInputJSON,
 	workflowInputWithPrimaryText,
@@ -299,7 +299,7 @@ export function useWorkflowSessionDraft(
 			const draft = inputDraftRef.current.key === draftKey ? inputDraftRef.current : emptyInputDraft(draftKey);
 			try {
 				const mapped = workflowInputWithPrimaryText(entry.input, draft.value, text);
-				return validateWorkflowAdditionalInput(entry.input, mapped, draft.origin, draft.parseError);
+				return deriveWorkflowAdditionalInputState(entry.input, mapped, draft.origin, draft.parseError);
 			} catch (error) {
 				return {
 					state: UIWorkflowAdditionalInputState.Invalid,

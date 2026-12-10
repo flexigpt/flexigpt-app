@@ -3,6 +3,7 @@ import { memo, useCallback, useMemo } from 'react';
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
 import type { UIModelOption } from '@/spec/model';
 import type { SessionConfiguration } from '@/spec/session_base';
+import type { SessionID } from '@/spec/session_base_core';
 import type { WorkflowSelection } from '@/spec/session_workflow';
 import type { WorkflowSelectionRequest } from '@/spec/workflow';
 
@@ -16,6 +17,7 @@ import { workflowSelectionKey } from '@/chats/workflowsession/workflow_input';
 
 function TabInputPaneInner(props: {
 	tabId: string;
+	sessionID?: SessionID;
 	active: boolean;
 	visible: boolean;
 	isBusy: boolean;
@@ -62,6 +64,7 @@ function TabInputPaneInner(props: {
 	const {
 		tabId,
 		active,
+		sessionID,
 		visible,
 		isBusy,
 		isGenerating,
@@ -154,6 +157,7 @@ function TabInputPaneInner(props: {
 				onRetryWorkflowWorkItem={onRetryWorkflowWorkItem}
 				workflowSelection={workflowSelection}
 				onSelectWorkflow={onSelectWorkflow}
+				sessionID={sessionID}
 			/>
 		</div>
 	);
@@ -161,6 +165,9 @@ function TabInputPaneInner(props: {
 
 export const TabInputPane = memo(TabInputPaneInner, (previous, next) => {
 	if (previous.tabId !== next.tabId || previous.active !== next.active || previous.visible !== next.visible) {
+		return false;
+	}
+	if (previous.sessionID !== next.sessionID) {
 		return false;
 	}
 

@@ -5,7 +5,7 @@ import type { AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { UIToolCall, UIToolOutput } from '@/spec/inference';
 import type { UIModelOption } from '@/spec/model';
 import type { SessionConfiguration, UIRestorableConversationContext } from '@/spec/session_base';
-import type { SessionArtifactSelection } from '@/spec/session_base_core';
+import type { SessionArtifactSelection, SessionID } from '@/spec/session_base_core';
 import type { UIMCPAppModelContextUpdate } from '@/spec/session_base_mcp';
 import type { UIToolStoreChoice } from '@/spec/tool';
 import type { WorkflowSelectionRequest } from '@/spec/workflow';
@@ -92,6 +92,7 @@ interface ComposerBoxProps {
 	onExecuteWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
 	onRetryWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
 	workflowSelection?: WorkflowSelectionRequest;
+	sessionID?: SessionID;
 	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
 }
 
@@ -127,6 +128,7 @@ export const ComposerBox = memo(
 			onExecuteWorkflowWorkItem,
 			onRetryWorkflowWorkItem,
 			workflowSelection,
+			sessionID,
 			onSelectWorkflow,
 		},
 		ref
@@ -167,7 +169,7 @@ export const ComposerBox = memo(
 			[systemPrompt]
 		);
 
-		const workflowDraft = useWorkflowSessionDraft(workflowSelection, draftText);
+		const workflowDraft = useWorkflowSessionDraft(workflowSelection, draftText, sessionID);
 		const agent = useAgentManager(composerContext, {
 			applyUserMessageStarter: applyAgentUserMessageStarter,
 			replaceAgentInstructionSources,

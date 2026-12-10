@@ -17,10 +17,12 @@ import type { Attachment } from '@/spec/attachment';
 import type { UIToolCall } from '@/spec/inference';
 import type { SessionConfiguration, Turn, UIConversation, UIConversationMessage } from '@/spec/session_base';
 import type { SessionToolCall } from '@/spec/session_base_tool';
+import type { WorkflowExecution } from '@/spec/session_workflow';
 import type { WorkflowSelectionRequest } from '@/spec/workflow';
 import { RoleEnum, UIToolCallStatus } from '@/spec/inference';
 import { MCPExecutionMode } from '@/spec/mcp';
 import { SessionAutomationHoldScope, SessionOperationState } from '@/spec/session_base';
+import { WorkflowCompensationState, WorkflowExecutionChildLifetime } from '@/spec/session_workflow';
 import { UIWorkflowSessionViewLifecycle } from '@/spec/session_workflow_ui';
 import { UIToolOutputKind } from '@/spec/tool';
 
@@ -890,6 +892,66 @@ function isCurrentExecutionCancellationConfirmation(
 	return workflowExecutionIsActive(execution);
 }
 
+function executionCancellationMessage(
+	execution: WorkflowExecution | undefined,
+	executions: WorkflowExecution[]
+): string {
+	if (!execution) {
+		return 'This cancels owned workflow work and starts required cleanup. Partial output remains available.';
+	}
+
+	const childIDs = new Set(execution.childExecutionIDs);
+	const childExecutions = executions.filter(candidate => childIDs.has(candidate.id));
+	const attachedChildren = childExecutions.filter(
+		child =>
+			child.cancelWithParent === true ||
+			(child.cancelWithParent === undefined && child.lifetime !== WorkflowExecutionChildLifetime.Independent)
+	);
+	const independentChildren = childExecutions.filter(child => !attachedChildren.includes(child));
+	const activeAttachedChildren = attachedChildren.filter(a => {
+		return workflowExecutionIsActive(a);
+	}).length;
+	const activeIndependentChildren = independentChildren.filter(a => {
+		return workflowExecutionIsActive(a);
+	}).length;
+	const recordedExternalEffects = (execution.effects ?? []).filter(effect => effect.receipt !== undefined).length;
+	const uncertainEffects = (execution.effects ?? []).filter(
+		effect => effect.state === WorkflowCompensationState.Uncertain || effect.state === WorkflowCompensationState.Failed
+	).length;
+
+	const lines = ['This cancels work owned by this execution and starts required cleanup.'];
+
+	if (activeAttachedChildren > 0) {
+		lines.push(
+			`${activeAttachedChildren} active attached child execution${
+				activeAttachedChildren === 1 ? '' : 's'
+			} will also be cancelled.`
+		);
+	} else if (attachedChildren.length > 0) {
+		lines.push('Attached child executions are already settling or settled.');
+	}
+
+	if (activeIndependentChildren > 0) {
+		lines.push(
+			`${activeIndependentChildren} independent child execution${
+				activeIndependentChildren === 1 ? '' : 's'
+			} will remain active.`
+		);
+	}
+
+	if (recordedExternalEffects > 0) {
+		lines.push(
+			`${recordedExternalEffects} recorded external operation${recordedExternalEffects === 1 ? '' : 's'} remain historical facts.`
+		);
+	}
+	if (uncertainEffects > 0) {
+		lines.push(`${uncertainEffects} external outcome${uncertainEffects === 1 ? '' : 's'} still need reconciliation.`);
+	}
+
+	lines.push('Partial output remains available.');
+	return lines.join('\n\n');
+}
+
 function ConversationAreaInner(
 	{
 		tabs,
@@ -1006,6 +1068,15 @@ function ConversationAreaInner(
 		executionCancellationConfirmation,
 		tabs
 	);
+	const executionCancellationSnapshot = executionCancellationConfirmation
+		? tabs.find(tab => tab.tabId === executionCancellationConfirmation.tabId)?.workflowSessionSnapshot
+		: undefined;
+	const executionBeingCancelled =
+		executionCancellationConfirmation && executionCancellationSnapshot
+			? executionCancellationSnapshot.workflow.executions.find(
+					execution => execution.id === executionCancellationConfirmation.executionID
+				)
+			: undefined;
 
 	const activeTabStartsInWritingMode =
 		activeTab !== undefined && !activeTab.sessionID && !activeTab.isHydrating && messageCount === 0;
@@ -2423,6 +2494,7 @@ function ConversationAreaInner(
 									<TabInputPane
 										key={tab.tabId}
 										tabId={tab.tabId}
+										sessionID={tab.sessionID}
 										active={tab.tabId === selectedTabId}
 										visible={tab.tabId === selectedTabId && composerVisible}
 										isBusy={tab.isBusy}
@@ -2496,9 +2568,9 @@ function ConversationAreaInner(
 					setTurnCancellationConfirmation(null);
 				}}
 				onConfirm={confirmCancelTurn}
-				title="Cancel active turn?"
-				message="Partial output already received remains in the conversation. Stop the request?"
-				confirmButtonText="Cancel turn"
+				title="Stop current response?"
+				message="Partial output already received remains in the conversation. Stop this response?"
+				confirmButtonText="Stop response"
 			/>
 			<DeleteConfirmationModal
 				isOpen={executionCancellationConfirmationOpen}
@@ -2507,7 +2579,10 @@ function ConversationAreaInner(
 				}}
 				onConfirm={confirmCancelExecution}
 				title="Cancel execution?"
-				message="This cancels owned workflow work and starts required cleanup. Partial output remains available."
+				message={executionCancellationMessage(
+					executionBeingCancelled,
+					executionCancellationSnapshot?.workflow.executions ?? []
+				)}
 				confirmButtonText="Cancel execution"
 			/>
 

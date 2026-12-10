@@ -1,5 +1,18 @@
 import type { UnifiedSessionSnapshot } from '@/spec/session_workflow';
 
+function ownerSnapshotIsFresh(
+	incomingEventSequence: number,
+	previousEventSequence: number,
+	incomingRevision: number,
+	previousRevision: number
+): boolean {
+	if (incomingEventSequence !== previousEventSequence) {
+		return incomingEventSequence > previousEventSequence;
+	}
+
+	return incomingRevision >= previousRevision;
+}
+
 /**
  * Merge each owner independently. A late direct read must not undo a newer
  * owner snapshot already received through observation.
@@ -12,12 +25,18 @@ export function mergeWorkflowSessionSnapshots(
 		return incoming;
 	}
 
-	const baseFresh =
-		incoming.baseEventSequence >= previous.baseEventSequence &&
-		incoming.base.session.revision >= previous.base.session.revision;
-	const workflowFresh =
-		incoming.workflowEventSequence >= previous.workflowEventSequence &&
-		incoming.workflow.sessionRevision >= previous.workflow.sessionRevision;
+	const baseFresh = ownerSnapshotIsFresh(
+		incoming.baseEventSequence,
+		previous.baseEventSequence,
+		incoming.base.session.revision,
+		previous.base.session.revision
+	);
+	const workflowFresh = ownerSnapshotIsFresh(
+		incoming.workflowEventSequence,
+		previous.workflowEventSequence,
+		incoming.workflow.sessionRevision,
+		previous.workflow.sessionRevision
+	);
 
 	if (!baseFresh && !workflowFresh) {
 		return previous;

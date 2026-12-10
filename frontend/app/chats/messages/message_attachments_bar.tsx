@@ -22,6 +22,7 @@ import type { MCPAppContextUpdate } from '@/spec/session_base_mcp';
 import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
 import { AttachmentContentBlockMode, AttachmentKind } from '@/spec/attachment';
 import { MCPExecutionMode } from '@/spec/mcp';
+import { SessionToolCallSource } from '@/spec/session_base_tool';
 import { ToolStoreChoiceType } from '@/spec/tool';
 
 import { getPrettyToolName } from '@/apis/tool_management';
@@ -264,6 +265,27 @@ function MessageToolChoiceChip({ tool, fullWidth = false, onClick }: MessageTool
 	);
 }
 
+function toolActivityOriginLabel(args: {
+	source?: SessionToolCallSource;
+	providerManaged?: boolean;
+	type: ToolStoreChoiceType;
+}): string {
+	if (args.providerManaged || args.type === ToolStoreChoiceType.WebSearch) {
+		return 'Provider';
+	}
+
+	switch (args.source) {
+		case SessionToolCallSource.App:
+			return 'App';
+		case SessionToolCallSource.Automation:
+			return 'Automatic';
+		case SessionToolCallSource.User:
+			return 'User';
+		default:
+			return 'Model';
+	}
+}
+
 interface MessageToolCallChipProps {
 	call: UIToolCall;
 	fullWidth?: boolean;
@@ -276,13 +298,14 @@ interface MessageToolCallChipProps {
 function MessageToolCallChip({ call, fullWidth = false, onClick }: MessageToolCallChipProps) {
 	const label = call.displayName?.trim() || 'Tool';
 
+	const origin = toolActivityOriginLabel(call);
 	const statusLabel = call.status ? ` (${call.status})` : '';
 	const isAutoExecute =
 		Boolean(call.automatic) ||
 		Boolean(call.toolStoreChoice?.autoExecute) ||
 		call.mcpToolSelection?.executionMode === MCPExecutionMode.Auto;
 	const autoLabel = isAutoExecute ? ' • Auto-execute: enabled' : '';
-	const title = `Suggested tool call: ${label}${statusLabel}${autoLabel}`;
+	const title = `Suggested tool call: ${label}${statusLabel}${autoLabel} • Origin: ${origin}`;
 
 	return (
 		<MessageBarChip
@@ -294,6 +317,7 @@ function MessageToolCallChip({ call, fullWidth = false, onClick }: MessageToolCa
 			onClick={onClick}
 			trailing={
 				<>
+					<span className="badge badge-ghost badge-xs">{origin}</span>
 					{isAutoExecute ? <span className="badge badge-ghost badge-xs">Auto</span> : null}
 					<FiCode className="text-base-content/60" title="Details" size={14} />
 				</>
@@ -315,7 +339,8 @@ interface MessageToolOutputChipProps {
 function MessageToolOutputChip({ output, fullWidth = false, onClick }: MessageToolOutputChipProps) {
 	const displayName = output.displayName?.trim() || 'Tool';
 	const label = output.summary || `Result: ${displayName}`;
-	const titleLines = [label, `Tool: ${displayName}`];
+	const origin = toolActivityOriginLabel(output);
+	const titleLines = [label, `Tool: ${displayName}`, `Origin: ${origin}`];
 
 	const title = titleLines.join('\n');
 
@@ -327,7 +352,12 @@ function MessageToolOutputChip({ output, fullWidth = false, onClick }: MessageTo
 			dataMessageChip="tool-output"
 			fullWidth={fullWidth}
 			onClick={onClick}
-			trailing={<FiCode className="text-base-content/60" title="Details" size={14} />}
+			trailing={
+				<>
+					<span className="badge badge-ghost badge-xs">{origin}</span>
+					<FiCode className="text-base-content/60" title="Details" size={14} />
+				</>
+			}
 		/>
 	);
 }

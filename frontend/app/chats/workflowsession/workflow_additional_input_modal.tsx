@@ -4,7 +4,13 @@ import { FiAlertTriangle, FiCheck, FiCode, FiRotateCcw } from 'react-icons/fi';
 import type { WorkflowAdditionalInputValidation, WorkflowEntryInput } from '@/spec/workflow';
 import { UIWorkflowAdditionalInputState, UIWorkflowJSONType } from '@/spec/workflow';
 
-import { buildExampleFromDraft7Schema, isJSONObject } from '@/lib/jsonschema_utils';
+import {
+	buildExampleFromDraft7Schema,
+	getJSONObject,
+	getPropertiesFromJSONSchema,
+	getRequiredFromJSONSchema,
+	isJSONObject,
+} from '@/lib/jsonschema_utils';
 import { omitManyKeys } from '@/lib/obj_utils';
 
 import { ModalActions } from '@/components/modal/modal_actions';
@@ -44,24 +50,27 @@ enum BooleanFieldChoice {
 }
 
 function propertyDefinitions(description?: WorkflowEntryInput): PropertyDefinition[] {
-	const schema = description?.schema;
-	if (!isWorkflowInputRecord(schema) || !isWorkflowInputRecord(schema.properties)) {
+	const properties = getPropertiesFromJSONSchema(description?.schema);
+	if (!properties) {
 		return [];
 	}
-	const primaryProperty = workflowPrimaryTextProperty(description);
-	const required = new Set(
-		Array.isArray(schema.required) ? schema.required.filter((value): value is string => typeof value === 'string') : []
-	);
 
-	return Object.entries(schema.properties)
+	const primaryProperty = workflowPrimaryTextProperty(description);
+	const required = new Set(getRequiredFromJSONSchema(description?.schema));
+
+	return Object.entries(properties)
 		.filter(([key]) => key !== primaryProperty)
 		.map(([key, value]) => {
-			const property = isWorkflowInputRecord(value) ? value : {};
+			const property = getJSONObject(value);
+			const propertyType = property?.['type'];
+			const title = property?.['title'];
+			const fieldDescription = property?.['description'];
+
 			return {
 				key,
-				type: typeof property.type === 'string' ? property.type : undefined,
-				title: typeof property.title === 'string' && property.title.trim() ? property.title : key,
-				description: typeof property.description === 'string' ? property.description : undefined,
+				type: typeof propertyType === 'string' ? propertyType : undefined,
+				title: typeof title === 'string' && title.trim() ? title : key,
+				description: typeof fieldDescription === 'string' ? fieldDescription : undefined,
 				required: required.has(key),
 			};
 		});
@@ -114,7 +123,7 @@ export function WorkflowAdditionalInputModal({
 	}
 
 	const updateField = (field: PropertyDefinition, next: unknown) => {
-		let record: Record<string, unknown> = isWorkflowInputRecord(value) ? structuredClone(value) : {};
+		let record: Record<string, unknown> = isJSONObject(value) ? { ...value } : {};
 		if (next === undefined) {
 			record = omitManyKeys(record, [field.key]);
 		} else {

@@ -1359,6 +1359,7 @@ Tasks:
 - [x] Implement the additional-input modal with top-level fields, defaults, validation, reset, and JSON entry.
 - [x] Preserve modal drafts when closed.
 - [x] Support canonical primitive, object, collection, null, omitted, and empty values.
+- [x] Keep shared JSON Schema types and example generation in `lib/jsonschema_utils`; defer semantic Workflow-input admission to backend preparation.
 - [x] Use declared primary-text mapping to connect composer text to business input.
 - [x] Permit valid empty input without fabricated message content.
 - [x] Default attachments to shared user-message input.
@@ -1483,7 +1484,7 @@ Tasks:
 - [ ] Preserve current individual and batch Tool actions.
 - [ ] Preserve Execute and continue behavior.
 - [x] Keep automatic Tools and automatic continuation runtime-owned.
-- [ ] Extend observation and presentation to automatic direct Workflow scheduling.
+- [x] Extend observation and presentation to automatic direct Workflow scheduling.
 - [ ] Keep authorization and automatic/manual execution settings separate.
 - [ ] Derive disabled controls from unresolved dependencies and existing runtime eligibility.
 - [ ] Preserve accepted staged input after a continuation failure.
@@ -1536,7 +1537,7 @@ Tasks:
 - [x] Preserve Turn pause, resume, and cancellation in response activity.
 - [x] Keep scheduling pause distinct from active-response pause and automation hold.
 - [x] Display simultaneous paused-scheduling and active-response state.
-- [ ] Build cancellation review from actual child ownership and cancellation relationships.
+- [x] Build cancellation review from actual child ownership and cancellation relationships.
 - [ ] Observe cancellation, settlement, cleanup, and terminal state.
 - [ ] Preserve independent work according to its captured lifetime.
 - [x] Replace error-message substring matching with typed rejection handling or authoritative terminal-state confirmation.
