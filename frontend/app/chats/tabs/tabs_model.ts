@@ -51,10 +51,10 @@ interface NormalizedTabsResult {
 	addedScratchTabId: string | null;
 }
 
-// keep letters, digits, space and hyphen; trim & limit to 64 chars
+// Titles are user content. Preserve Unicode and punctuation.
 export const sanitizeConversationTitle = (raw: string): string =>
 	raw
-		.replaceAll(/[^a-zA-Z0-9 -]/g, '') //  ← note the blank space and the hyphen at the end
+		.replaceAll(/[\u0000-\u001F\u007F]/g, ' ')
 		.trim()
 		.slice(0, 64);
 

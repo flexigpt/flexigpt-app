@@ -1,3 +1,4 @@
+import type { TurnID } from '@/spec/session_base_core';
 import type {
 	UnifiedSessionSnapshot,
 	WorkflowExecution,
@@ -25,7 +26,7 @@ export function workflowSessionIsClosing(snapshot: UnifiedSessionSnapshot | unde
 	return snapshot?.closing !== undefined;
 }
 
-function workItemLabel(item: WorkflowWorkItem): string {
+export function workItemLabel(item: WorkflowWorkItem): string {
 	switch (item.type) {
 		case WorkflowWorkItemType.Tool:
 			return 'Workflow Tool';
@@ -42,6 +43,14 @@ function workItemLabel(item: WorkflowWorkItem): string {
 		default:
 			return 'Workflow step';
 	}
+}
+
+export function workflowWorkItemTurnID(execution: WorkflowExecution, item: WorkflowWorkItem): TurnID | undefined {
+	return (
+		item.input.baseTurn?.reference?.turnID ??
+		execution.attempts.findLast(attempt => attempt.workItemID === item.id && attempt.baseTurnID !== undefined)
+			?.baseTurnID
+	);
 }
 
 export function workflowExecutionIsActive(execution: Pick<WorkflowExecution, 'state'> | undefined): boolean {

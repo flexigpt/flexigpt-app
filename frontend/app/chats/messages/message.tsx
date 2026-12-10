@@ -32,7 +32,7 @@ interface ChatMessageProps {
 	deferRichRendering: boolean;
 	diffCandidatePaths?: string[];
 	diffCandidatePathsReady?: boolean;
-	onEdit: () => void;
+	onEdit?: () => void;
 	streamSource?: MessageStreamSource;
 	responseTiming?: AssistantResponseTiming;
 	/**
@@ -212,6 +212,13 @@ export const ChatMessage = memo(function ChatMessage({
 
 	const baseContent = message.uiContent ?? '';
 	const hasAnyContent = /\S/.test(baseContent);
+	const responseAttribution = [
+		message.operationResolution?.agent?.used?.displayName?.trim(),
+		message.operationResolution?.model?.used?.displayName?.trim(),
+	]
+		.filter((value): value is string => Boolean(value))
+		.filter((value, index, values) => values.indexOf(value) === index)
+		.join(' · ');
 	const hasTerminalFailure =
 		message.status === Status.Failed || message.status === Status.Cancelled || message.status === Status.Incomplete;
 	const hasError = hasTerminalFailure || !!message.error;
@@ -357,6 +364,9 @@ export const ChatMessage = memo(function ChatMessage({
 						</div>
 
 						<div className={`bg-base-100 col-span-10 mt-1 min-w-0 overflow-x-hidden rounded-2xl p-0 ${bubbleExtra}`}>
+							{!isUser && responseAttribution ? (
+								<div className="text-base-content/60 px-4 pt-2 text-xs wrap-break-word">{responseAttribution}</div>
+							) : null}
 							{!isUser && (hasAnyReasoning || (isBusy && streamSource)) && (
 								<MessageThinkingSection
 									isBusy={isBusy}

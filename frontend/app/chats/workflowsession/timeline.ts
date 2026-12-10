@@ -1,9 +1,11 @@
 import type { UIConversationMessage } from '@/spec/session_base';
+import type { TurnID } from '@/spec/session_base_core';
 import type {
 	UnifiedSessionSnapshot,
 	WorkflowActivity,
 	WorkflowExecution,
 	WorkflowWorkItem,
+	WorkflowWorkItemID,
 } from '@/spec/session_workflow';
 import {
 	WorkflowActionKind,
@@ -16,8 +18,10 @@ import {
 	WorkflowWorkItemType,
 } from '@/spec/session_workflow';
 
+import type { MessageMediaItem } from '@/chats/messages/message_media_content';
+import { mediaItemsFromToolOutputItems } from '@/chats/messages/message_media_content';
 import { projectSessionSnapshotToConversation } from '@/chats/workflowsession/base_projection';
-import { workflowSessionDisplayName } from '@/chats/workflowsession/workflowsession_presentation';
+import { workflowWorkItemTurnID } from '@/chats/workflowsession/workflowsession_lifecycle';
 
 export enum WorkflowTimelineActivityOrigin {
 	Model = 'model',
@@ -48,6 +52,9 @@ export interface WorkflowTimelineActivity {
 	participantDisplayName?: string;
 	executionID?: string;
 	workItemType?: WorkflowWorkItemType;
+	workItemID?: WorkflowWorkItemID;
+	turnID?: TurnID;
+	media?: MessageMediaItem[];
 }
 
 interface WorkflowMessageTimelineItem {
@@ -178,7 +185,7 @@ function executionStartActivities(
 }
 
 function executionResultValue(execution: WorkflowExecution): unknown {
-	return execution.programFrames.findLast(frame => frame.output !== undefined)?.output;
+	return execution.programFrames.find(frame => !frame.parentFrameID)?.output;
 }
 
 function workItemForActivity(
@@ -256,9 +263,15 @@ function workItemActivityKey(executionID: string, workItemID: string): string {
 	return `${executionID}:${workItemID}`;
 }
 
-function shouldProjectSyntheticWorkItem(item: WorkflowWorkItem): boolean {
+function shouldProjectSyntheticWorkItem(
+	snapshot: UnifiedSessionSnapshot,
+	execution: WorkflowExecution,
+	item: WorkflowWorkItem
+): boolean {
 	if (item.type === WorkflowWorkItemType.BaseTurn) {
-		return item.input.baseTurn?.admission?.scope.isolated === true;
+		const turnID = workflowWorkItemTurnID(execution, item);
+		const turn = snapshot.base.turns.find(candidate => candidate.id === turnID);
+		return turn?.scope.isolated === true || item.input.baseTurn?.admission?.scope.isolated === true;
 	}
 
 	if (!USER_VISIBLE_WORK_ITEM_TYPES.has(item.type)) {
@@ -303,6 +316,20 @@ function workItemStateSummary(item: WorkflowWorkItem): string | undefined {
 	}
 }
 
+function workItemContent(item: WorkflowWorkItem): unknown {
+	const output = item.output;
+	if (output && Object.hasOwn(output, 'value')) {
+		return output.value;
+	}
+	if (output?.tool?.structured !== undefined) {
+		return output.tool.structured;
+	}
+	if (output?.tool?.text !== undefined) {
+		return output.tool.text;
+	}
+	return output?.baseTurn?.text;
+}
+
 function syntheticWorkItemActivities(
 	snapshot: UnifiedSessionSnapshot,
 	workflowDisplayName: string,
@@ -313,7 +340,7 @@ function syntheticWorkItemActivities(
 	for (const execution of snapshot.workflow.executions) {
 		for (const item of execution.workItems) {
 			const key = workItemActivityKey(execution.id, item.id);
-			if (!shouldProjectSyntheticWorkItem(item) || runtimeWorkItemKeys.has(key)) {
+			if (!shouldProjectSyntheticWorkItem(snapshot, execution, item) || runtimeWorkItemKeys.has(key)) {
 				continue;
 			}
 
@@ -326,11 +353,14 @@ function syntheticWorkItemActivities(
 				title: item.type === WorkflowWorkItemType.BaseTurn ? 'Isolated model response' : workItemTitle(item.type),
 				state: item.state,
 				summary: workItemStateSummary(item),
-				...(item.output === undefined ? {} : { content: item.output }),
+				content: workItemContent(item),
 				...(item.error?.message ? { error: { message: item.error.message } } : {}),
 				workflowDisplayName,
 				executionID: execution.id,
 				workItemType: item.type,
+				workItemID: item.id,
+				turnID: workflowWorkItemTurnID(execution, item),
+				media: mediaItemsFromToolOutputItems(item.output?.tool?.contents),
 			});
 		}
 	}
@@ -456,6 +486,14 @@ function timelineActivityFromRuntime(
 		error: activityError(activity),
 		executionID: activity.executionID,
 		workItemType: workItem?.type,
+		workItemID: workItem?.id,
+		turnID: workItem
+			? (snapshot.workflow.executions
+					.find(execution => execution.id === activity.executionID)
+					?.attempts.findLast(attempt => attempt.workItemID === workItem.id && attempt.baseTurnID)?.baseTurnID ??
+				workItem.input.baseTurn?.reference?.turnID)
+			: undefined,
+		media: mediaItemsFromToolOutputItems(workItem?.output?.tool?.contents),
 	};
 }
 
@@ -529,7 +567,9 @@ export function projectWorkflowSessionTimeline(
 	const messages = preprojectedMessages ?? projectSessionSnapshotToConversation(snapshot.base).messages;
 
 	const items: Array<WorkflowTimelineItem & { occurrence: number }> = [];
-	const workflowDisplayName = workflowSessionDisplayName(snapshot.selection);
+	// Current selection is not historical execution attribution. The supplied
+	// execution origin retains pins but has no captured Workflow display name.
+	const workflowDisplayName = 'Workflow';
 	let occurrence = 0;
 
 	for (const item of projectBaseConversationTimeline(messages)) {
@@ -540,11 +580,13 @@ export function projectWorkflowSessionTimeline(
 	}
 
 	const runtimeWorkItemKeys = new Set(
-		snapshot.workflow.activities.flatMap(activity =>
-			activity.executionID && activity.workItemID
-				? [workItemActivityKey(activity.executionID, activity.workItemID)]
-				: []
-		)
+		snapshot.workflow.activities
+			.filter(activity => activity.visibility !== WorkflowActivityVisibility.Audit)
+			.flatMap(activity =>
+				activity.executionID && activity.workItemID
+					? [workItemActivityKey(activity.executionID, activity.workItemID)]
+					: []
+			)
 	);
 
 	for (const activity of executionStartActivities(snapshot, messages, workflowDisplayName)) {

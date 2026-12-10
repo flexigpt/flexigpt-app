@@ -2,6 +2,8 @@ import type { Turn } from '@/spec/session_base';
 import { SessionTurnState } from '@/spec/session_base';
 import { SessionToolCallState, SessionWaitKind, SessionWaitStatus } from '@/spec/session_base_tool';
 
+import { sessionToolCallActions } from '@/chats/workflowsession/base_tool_actions';
+
 export function getSessionTurnComposerState(turn: Turn | undefined, hasUnconsumedToolResults = false) {
 	const isActive = Boolean(
 		turn &&
@@ -18,13 +20,7 @@ export function getSessionTurnComposerState(turn: Turn | undefined, hasUnconsume
 		? (turn?.toolCalls ?? []).filter(call => !call.providerManaged && !call.consumedByOperationID)
 		: [];
 	const pendingExecutableToolCallIDs = calls
-		.filter(
-			call =>
-				!call.waitID &&
-				(call.state === SessionToolCallState.Proposed ||
-					call.state === SessionToolCallState.Pending ||
-					call.state === SessionToolCallState.Ready)
-		)
+		.filter(call => sessionToolCallActions(call, turn).canExecute)
 		.map(call => call.id);
 
 	const hasUnresolvedToolCalls = calls.some(
@@ -41,7 +37,12 @@ export function getSessionTurnComposerState(turn: Turn | undefined, hasUnconsume
 	);
 	const canContinueWithoutDraft =
 		canComposeContinuationInput &&
-		(hasStagedContinuation || hasUnconsumedToolResults || turn?.continuationRequested === true);
+		(hasStagedContinuation ||
+			hasUnconsumedToolResults ||
+			calls.some(
+				call => call.selectedResultID !== undefined && call.results?.some(result => result.id === call.selectedResultID)
+			) ||
+			turn?.continuationRequested === true);
 
 	return {
 		isActive,

@@ -79,13 +79,9 @@ export function workflowInputWithPrimaryText(
 
 	for (const segment of path.slice(0, -1)) {
 		const existing = Object.hasOwn(cursor, segment) ? cursor[segment] : undefined;
-		if (isJSONObject(existing)) {
-			cursor = existing;
-		} else {
-			const child: Record<string, unknown> = {};
-			cursor[segment] = child;
-			cursor = child;
-		}
+		const child: Record<string, unknown> = isJSONObject(existing) ? { ...existing } : {};
+		cursor[segment] = child;
+		cursor = child;
 	}
 
 	const finalSegment = path.at(-1);

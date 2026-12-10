@@ -8,7 +8,7 @@ import { HoverTip } from '@/components/hover_tip';
 
 import type { SearchResult } from '@/chats/search/conversation_search_utils';
 import { sessionSearchDate } from '@/chats/search/conversation_search_utils';
-import { workflowSessionTitle } from '@/chats/workflowsession/workflowsession_presentation';
+import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/workflowsession_presentation';
 
 interface ConversationSearchRowMetaProps {
 	result: SearchResult;
@@ -23,14 +23,19 @@ export function ConversationSearchRowMeta({ result, openSessionIdSet, onAskDelet
 
 	return (
 		<span className="inline-flex items-center gap-4">
+			{session.activeExecutionCount > 0 ? (
+				<span className="badge badge-info badge-xs whitespace-nowrap">
+					{session.activeExecutionCount} active execution{session.activeExecutionCount === 1 ? '' : 's'}
+				</span>
+			) : null}
 			<span className="whitespace-nowrap">{formatDateAsString(modifiedAt)}</span>
 
 			{!isOpenSession && (
-				<HoverTip content="Delete conversation" placement="right">
+				<HoverTip content={workflowSessionLabels.delete} placement="right">
 					<button
 						type="button"
 						className="btn btn-ghost btn-xs btn-circle size-5 min-h-0 shrink-0 p-0 shadow-none"
-						aria-label="Delete conversation"
+						aria-label={workflowSessionLabels.delete}
 						onClick={e => {
 							e.stopPropagation();
 							onAskDelete(session);

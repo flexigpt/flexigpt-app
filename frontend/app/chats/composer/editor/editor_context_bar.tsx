@@ -193,6 +193,7 @@ export function ContextBar({ context, agent, workflowDraft, onSelectWorkflow }: 
 				>
 					<button
 						type="button"
+						aria-label="Advanced Model parameters"
 						className={`${actionTriggerChipButtonClasses} justify-center p-0`}
 						onClick={() => {
 							setIsAdvancedModalOpen(true);

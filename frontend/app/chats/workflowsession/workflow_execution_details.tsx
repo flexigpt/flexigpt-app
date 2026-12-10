@@ -1,0 +1,450 @@
+import type { SessionSnapshot } from '@/spec/session_base';
+import type {
+	WorkflowActivity,
+	WorkflowExecution,
+	WorkflowExecutionID,
+	WorkflowExternalReceipt,
+	WorkflowWorkItem,
+	WorkflowWorkItemOutput,
+} from '@/spec/session_workflow';
+
+import { ModalActions } from '@/components/modal/modal_actions';
+import { ModalBackdrop } from '@/components/modal/modal_backdrop';
+import { ModalDialog } from '@/components/modal/modal_dialog';
+import { ModalHeader } from '@/components/modal/modal_header';
+
+import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
+import { mediaItemsFromToolOutputItems, MessageMediaContent } from '@/chats/messages/message_media_content';
+import { WorkflowTurnActivity } from '@/chats/workflowsession/workflow_turn_activity';
+import { WorkflowValue } from '@/chats/workflowsession/workflow_value';
+import { WorkflowWorkItemChips } from '@/chats/workflowsession/workflow_work_item_chips';
+import {
+	manualWorkflowWorkItems,
+	workflowExecutionIsActive,
+	WorkflowManualWorkItemScope,
+	workflowWorkItemTurnID,
+	workItemLabel,
+} from '@/chats/workflowsession/workflowsession_lifecycle';
+import { humanizeWorkflowState } from '@/chats/workflowsession/workflowsession_presentation';
+
+interface WorkflowExecutionDetailsModalProps {
+	isOpen: boolean;
+	execution?: WorkflowExecution;
+	executions: WorkflowExecution[];
+	activities: WorkflowActivity[];
+	base: SessionSnapshot;
+	isForeground: boolean;
+	onClose: () => void;
+	onInspectExecution: (executionID: WorkflowExecutionID) => void;
+	onTogglePause: () => void;
+	onCancel: () => void;
+	onOpenReview: () => void;
+	onExecute: (item: WorkflowManualWorkItem) => void;
+	onRetry: (item: WorkflowManualWorkItem) => void;
+}
+
+interface ExecutionUsageRow {
+	label: string;
+	used: number;
+	limit?: number;
+}
+
+function displayTime(value?: string): string | undefined {
+	if (!value) {
+		return undefined;
+	}
+	return new Date(value).toLocaleString();
+}
+
+function ReceiptDetails({ receipt }: { receipt?: WorkflowExternalReceipt }) {
+	if (!receipt) {
+		return null;
+	}
+
+	return (
+		<dl className="bg-base-100 space-y-1 rounded-xl p-2 text-xs">
+			<div>
+				<dt className="text-base-content/60 inline">External system: </dt>
+				<dd className="inline">{receipt.system}</dd>
+			</div>
+			<div>
+				<dt className="text-base-content/60 inline">External reference: </dt>
+				<dd className="inline wrap-break-word">{receipt.reference}</dd>
+			</div>
+			<div>
+				<dt className="text-base-content/60 inline">Confirmed: </dt>
+				<dd className="inline">{displayTime(receipt.confirmedAt)}</dd>
+			</div>
+			{receipt.effectState ? (
+				<div>
+					<dt className="text-base-content/60 inline">Effect: </dt>
+					<dd className="inline">{humanizeWorkflowState(receipt.effectState)}</dd>
+				</div>
+			) : null}
+		</dl>
+	);
+}
+
+function WorkItemOutput({ output }: { output?: WorkflowWorkItemOutput }) {
+	if (!output) {
+		return null;
+	}
+
+	const tool = output.tool;
+	const media = mediaItemsFromToolOutputItems(tool?.contents);
+
+	return (
+		<div className="space-y-2">
+			{output.baseTurn?.text !== undefined ? (
+				<WorkflowValue value={output.baseTurn.text} label="Response result" />
+			) : null}
+			{Object.hasOwn(output, 'value') ? <WorkflowValue value={output.value} label="Step result" /> : null}
+			{tool ? (
+				<>
+					<p className="text-xs">
+						Tool outcome: {humanizeWorkflowState(tool.kind)}
+						{tool.hasResult ? '' : ' · No result returned'}
+					</p>
+					{tool.text !== undefined ? <WorkflowValue value={tool.text} label="Tool text" /> : null}
+					{tool.structured !== undefined ? (
+						<WorkflowValue value={tool.structured} label="Structured Tool result" />
+					) : null}
+					{tool.contents?.map((content, index) =>
+						content.textItem?.text !== undefined ? (
+							<WorkflowValue key={index} value={content.textItem.text} label="Tool content" />
+						) : null
+					)}
+					<MessageMediaContent items={media} />
+					{tool.error ? <p className="text-error text-xs">{tool.error}</p> : null}
+				</>
+			) : null}
+			{output.emit ? <p className="text-xs">Event accepted: {displayTime(output.emit.acceptedAt)}</p> : null}
+			<ReceiptDetails receipt={output.receipt} />
+		</div>
+	);
+}
+
+function stepTitle(item: WorkflowWorkItem, activities: WorkflowActivity[], executionID: WorkflowExecutionID): string {
+	return (
+		activities
+			.findLast(
+				activity => activity.executionID === executionID && activity.workItemID === item.id && activity.action?.title
+			)
+			?.action?.title.trim() || workItemLabel(item)
+	);
+}
+
+function ExecutionUsage({ execution }: { execution: WorkflowExecution }) {
+	const rows: ExecutionUsageRow[] = [
+		{ label: 'Step executions', used: execution.usage.stepExecutions, limit: execution.budget.stepExecutions },
+		{ label: 'Call attempts', used: execution.usage.callAttempts, limit: execution.budget.callAttempts },
+		{ label: 'Model tokens', used: execution.usage.modelTokens, limit: execution.budget.modelTokens },
+		{ label: 'Messages', used: execution.usage.messageCount, limit: execution.budget.messageCount },
+		{ label: 'Message bytes', used: execution.usage.messageBytes, limit: execution.budget.messageBytes },
+		{ label: 'Events', used: execution.usage.eventCount, limit: execution.budget.eventCount },
+		{ label: 'Event bytes', used: execution.usage.eventBytes, limit: execution.budget.eventBytes },
+		{ label: 'Cost', used: execution.usage.cost, limit: execution.budget.cost?.amount },
+	];
+
+	return (
+		<details className="border-base-content/10 rounded-xl border p-3">
+			<summary className="cursor-pointer text-sm font-medium">Usage and limits</summary>
+			<dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+				{rows.map(row => (
+					<div key={row.label} className="contents">
+						<dt className="text-base-content/70">{row.label}</dt>
+						<dd>
+							{row.used.toLocaleString()}
+							{row.limit === undefined ? '' : ` / ${row.limit.toLocaleString()}`}
+							{row.label === 'Cost' && execution.budget.cost ? ` ${execution.budget.cost.currency}` : ''}
+						</dd>
+					</div>
+				))}
+				{execution.budget.duration ? (
+					<>
+						<dt className="text-base-content/70">Duration limit</dt>
+						<dd>{execution.budget.duration}</dd>
+					</>
+				) : null}
+				{execution.budget.concurrency !== undefined ? (
+					<>
+						<dt className="text-base-content/70">Concurrency limit</dt>
+						<dd>{execution.budget.concurrency}</dd>
+					</>
+				) : null}
+				{execution.deadline ? (
+					<>
+						<dt className="text-base-content/70">Deadline</dt>
+						<dd>{displayTime(execution.deadline)}</dd>
+					</>
+				) : null}
+			</dl>
+		</details>
+	);
+}
+
+export function WorkflowExecutionDetailsModal({
+	isOpen,
+	execution,
+	executions,
+	activities,
+	base,
+	isForeground,
+	onClose,
+	onInspectExecution,
+	onTogglePause,
+	onCancel,
+	onOpenReview,
+	onExecute,
+	onRetry,
+}: WorkflowExecutionDetailsModalProps) {
+	if (!isOpen || !execution) {
+		return null;
+	}
+
+	const active = workflowExecutionIsActive(execution);
+	const cancelling = execution.controls.cancellationRequested;
+	const rootFrame = execution.programFrames.find(frame => !frame.parentFrameID);
+	const children = executions.filter(candidate => execution.childExecutionIDs?.includes(candidate.id));
+	const manualItems = manualWorkflowWorkItems(
+		execution,
+		isForeground ? WorkflowManualWorkItemScope.Foreground : WorkflowManualWorkItemScope.Background
+	);
+
+	return (
+		<ModalDialog isOpen onClose={onClose}>
+			<div className="modal-box bg-base-200 flex max-h-[90vh] max-w-5xl flex-col overflow-hidden rounded-2xl p-0">
+				<ModalHeader
+					title="Execution details"
+					description={`${isForeground ? 'Foreground execution' : 'Execution'} · ${humanizeWorkflowState(execution.state)}`}
+					onClose={onClose}
+				/>
+
+				<div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+					<section className="space-y-2 text-xs" aria-label="Execution summary">
+						<p>Started: {displayTime(execution.createdAt)}</p>
+						{execution.outcome ? (
+							<p>
+								Process outcome: {humanizeWorkflowState(execution.outcome.kind)}
+								{execution.outcome.completedAt ? ` · ${displayTime(execution.outcome.completedAt)}` : ''}
+							</p>
+						) : null}
+						{execution.outcome?.message ? <p>{execution.outcome.message}</p> : null}
+						{execution.outcome?.error ? <p className="text-error">{execution.outcome.error.message}</p> : null}
+						{execution.trigger ? <p>Origin: explicitly registered trigger</p> : null}
+						{execution.parentExecutionID ? <p>This is a child execution.</p> : null}
+						{execution.controls.paused ? (
+							<output className="text-warning block">
+								Workflow scheduling is paused. Already active responses and external operations can continue.
+							</output>
+						) : null}
+						{cancelling ? (
+							<output className="text-warning block">
+								Cancellation requested. Owned work must settle before cancellation is complete.
+							</output>
+						) : null}
+					</section>
+
+					{active ? (
+						<section className="border-base-content/10 flex flex-wrap items-center gap-2 rounded-xl border p-3">
+							<button
+								type="button"
+								className="btn btn-neutral btn-sm rounded-xl"
+								disabled={cancelling}
+								onClick={onTogglePause}
+							>
+								{execution.controls.paused ? 'Resume workflow' : 'Pause workflow'}
+							</button>
+							<span className="text-base-content/60 text-xs">Scope: scheduling only</span>
+							<button
+								type="button"
+								className="btn btn-error btn-sm rounded-xl"
+								disabled={cancelling}
+								onClick={onCancel}
+							>
+								Cancel execution
+							</button>
+							<span className="text-base-content/60 text-xs">Scope: whole execution</span>
+						</section>
+					) : null}
+
+					{execution.waits.length > 0 ? (
+						<section className="border-base-content/10 space-y-2 rounded-xl border p-3">
+							<h2 className="text-sm font-medium">Requests and dependencies</h2>
+							{execution.waits.map(wait => (
+								<div key={wait.id} className="bg-base-100 rounded-lg p-2 text-xs">
+									<div className="flex flex-wrap items-center gap-2">
+										<span>{humanizeWorkflowState(wait.request.kind)}</span>
+										<span className="badge badge-ghost badge-xs">{humanizeWorkflowState(wait.status)}</span>
+									</div>
+									{wait.request.summary !== undefined ? (
+										<div className="mt-2">
+											<WorkflowValue value={wait.request.summary} label="Request" />
+										</div>
+									) : null}
+									{wait.request.timer ? (
+										<p className="mt-2">Scheduled: {displayTime(wait.request.timer.fireAt)}</p>
+									) : null}
+									{wait.request.deadline ? (
+										<p className="mt-2">Deadline: {displayTime(wait.request.deadline)}</p>
+									) : null}
+									{wait.error ? <p className="text-error mt-2">{wait.error.message}</p> : null}
+								</div>
+							))}
+							<button type="button" className="btn btn-info btn-sm rounded-xl" onClick={onOpenReview}>
+								Open request review
+							</button>
+						</section>
+					) : null}
+
+					<section className="space-y-2" aria-label="Workflow steps">
+						<h2 className="text-sm font-medium">Workflow steps</h2>
+						{execution.workItems.map(item => {
+							const turnID = workflowWorkItemTurnID(execution, item);
+							const turn = base.turns.find(candidate => candidate.id === turnID);
+							const attempts = execution.attempts.filter(attempt => attempt.workItemID === item.id);
+							const manual = manualItems.find(candidate => candidate.workItemID === item.id);
+
+							return (
+								<details key={item.id} className="border-base-content/10 rounded-xl border p-3">
+									<summary className="cursor-pointer text-sm">
+										<span className="font-medium">{stepTitle(item, activities, execution.id)}</span>
+										<span className="text-base-content/60 ml-2 text-xs">{humanizeWorkflowState(item.state)}</span>
+										{attempts.length > 0 ? (
+											<span className="text-base-content/60 ml-2 text-xs">
+												{attempts.length} attempt{attempts.length === 1 ? '' : 's'}
+											</span>
+										) : null}
+									</summary>
+
+									<div className="mt-3 space-y-3">
+										<p className="text-base-content/60 text-xs">
+											{item.automatic ? 'Automatic runtime scheduling' : 'Manual workflow work'}
+											{item.cleanup ? ' · Cleanup work' : ''}
+										</p>
+										{item.error ? <p className="text-error text-xs">{item.error.message}</p> : null}
+										{item.retryState ? (
+											<p className="text-xs">Next retry: {displayTime(item.retryState.nextAttemptAt)}</p>
+										) : null}
+										{item.resourceWait ? (
+											<p className="text-xs">
+												Waiting for {humanizeWorkflowState(item.resourceWait.reason).toLocaleLowerCase()}
+												{item.resourceWait.wakeAt ? ` until ${displayTime(item.resourceWait.wakeAt)}` : ''}.
+											</p>
+										) : null}
+										{manual ? (
+											<div className="flex flex-wrap gap-2">
+												<WorkflowWorkItemChips items={[manual]} onExecute={onExecute} onRetry={onRetry} />
+											</div>
+										) : null}
+										{turn ? (
+											<WorkflowTurnActivity snapshot={base} turn={turn} />
+										) : (
+											<WorkItemOutput output={item.output} />
+										)}
+
+										{attempts.map(attempt => (
+											<section key={attempt.id} className="bg-base-100 space-y-2 rounded-xl p-3">
+												<h3 className="text-xs font-medium">
+													Attempt {attempt.number} · {humanizeWorkflowState(attempt.state)}
+												</h3>
+												<p className="text-base-content/60 text-xs">
+													Started: {displayTime(attempt.startedAt)}
+													{attempt.finishedAt ? ` · Finished: ${displayTime(attempt.finishedAt)}` : ''}
+												</p>
+												{attempt.effectState ? (
+													<p className="text-xs">External effect: {humanizeWorkflowState(attempt.effectState)}</p>
+												) : null}
+												{attempt.error ? <p className="text-error text-xs">{attempt.error.message}</p> : null}
+												<ReceiptDetails receipt={attempt.receipt} />
+												<WorkItemOutput output={attempt.output} />
+											</section>
+										))}
+									</div>
+								</details>
+							);
+						})}
+						{execution.workItems.length === 0 ? (
+							<p className="text-base-content/60 text-xs">No workflow step has been admitted yet.</p>
+						) : null}
+					</section>
+
+					{children.length > 0 ? (
+						<section className="space-y-2" aria-label="Child executions">
+							<h2 className="text-sm font-medium">Child executions</h2>
+							{children.map((child, index) => (
+								<button
+									key={child.id}
+									type="button"
+									className="btn btn-ghost btn-sm h-auto w-full justify-between rounded-xl py-2 text-left"
+									onClick={() => {
+										onInspectExecution(child.id);
+									}}
+								>
+									<span>Child execution {index + 1}</span>
+									<span className="text-xs">{humanizeWorkflowState(child.state)}</span>
+								</button>
+							))}
+						</section>
+					) : null}
+
+					{execution.effects?.length ? (
+						<section className="space-y-2" aria-label="External effects and compensation">
+							<h2 className="text-sm font-medium">External effects and compensation</h2>
+							{execution.effects.map((effect, index) => (
+								<details key={effect.id} className="border-base-content/10 rounded-xl border p-3">
+									<summary className="cursor-pointer text-xs">
+										External operation {index + 1} · {humanizeWorkflowState(effect.completed.effectState)}
+										{' · '}Compensation: {humanizeWorkflowState(effect.state)}
+									</summary>
+									<div className="mt-3 space-y-2">
+										<ReceiptDetails receipt={effect.receipt ?? effect.completed.receipt} />
+										<WorkflowValue value={effect.completed.input} label="Recorded operation input" />
+										<WorkflowValue value={effect.completed.output} label="Recorded operation output" />
+										{effect.error ? <p className="text-error text-xs">{effect.error.message}</p> : null}
+									</div>
+								</details>
+							))}
+						</section>
+					) : null}
+
+					{execution.cleanup.active || execution.cleanup.startedAt ? (
+						<section className="border-base-content/10 space-y-2 rounded-xl border p-3">
+							<h2 className="text-sm font-medium">Cleanup</h2>
+							<p className="text-xs">
+								{execution.cleanup.expired
+									? 'Cleanup deadline reached'
+									: execution.cleanup.stopping
+										? 'Cleanup is settling'
+										: execution.cleanup.active
+											? 'Cleanup is active'
+											: 'Cleanup settled'}
+							</p>
+							{execution.cleanup.deadline ? (
+								<p className="text-xs">Deadline: {displayTime(execution.cleanup.deadline)}</p>
+							) : null}
+							{execution.cleanup.primary ? (
+								<p className="text-error text-xs">{execution.cleanup.primary.message}</p>
+							) : null}
+						</section>
+					) : null}
+
+					{rootFrame?.output !== undefined ? (
+						<WorkflowValue value={rootFrame.output} label="Business result" />
+					) : execution.outcome ? (
+						<p className="text-base-content/60 text-xs">The execution has no declared business output.</p>
+					) : null}
+
+					<ExecutionUsage execution={execution} />
+				</div>
+
+				<ModalActions>
+					<button type="button" className="btn btn-primary rounded-xl" onClick={onClose}>
+						Close
+					</button>
+				</ModalActions>
+			</div>
+			<ModalBackdrop enabled />
+		</ModalDialog>
+	);
+}

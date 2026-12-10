@@ -752,6 +752,40 @@ function projectTerminalTurnOutcome(turn: Turn, messages: ConversationMessage[])
 	};
 }
 
+export function projectSessionTurnTranscript(snapshot: SessionSnapshot, turn: Turn): UIConversationMessage[] {
+	const scopedSnapshot: SessionSnapshot = {
+		...snapshot,
+		session: {
+			...snapshot.session,
+			conversation: {
+				...snapshot.session.conversation,
+				messages: turn.transcript,
+			},
+		},
+		turns: [turn],
+	};
+	const index = indexTurns(scopedSnapshot);
+	const messages = turn.transcript.map(message => projectConversationMessage(message, scopedSnapshot, index));
+	const activeOperationID = turn.activeModelOperationID;
+	const activeOutputRecorded = turn.transcript.some(
+		message => message.role === SessionMessageRole.Assistant && message.modelOperationID === activeOperationID
+	);
+
+	if (activeOperationID && !activeOutputRecorded) {
+		const active = projectActiveOperation(turn);
+		if (active) {
+			messages.push(active);
+		}
+	}
+
+	const terminal = projectTerminalTurnOutcome(turn, turn.transcript);
+	if (terminal) {
+		messages.push(terminal);
+	}
+
+	return messages;
+}
+
 export function projectSessionSnapshotToConversation(snapshot: SessionSnapshot): UIConversation {
 	const index = indexTurns(snapshot);
 	const messages =

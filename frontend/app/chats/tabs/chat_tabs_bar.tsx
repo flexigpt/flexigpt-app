@@ -121,7 +121,7 @@ function ChatTabsBarContent({
 
 	for (const tab of tabs) {
 		const isActive = tab.tabId === selectedTabId;
-		const canRename = isActive && tab.renameEnabled && !tab.isBusy;
+		const canRename = isActive && tab.renameEnabled;
 		const isEditing = isActive && editingTabId === tab.tabId;
 
 		elements.push(
@@ -181,17 +181,18 @@ function ChatTabsBarContent({
 					{(tab.isBusy || canRename) && (
 						<div className="flex w-6 shrink-0 items-center justify-center">
 							{tab.isBusy ? (
-								<HoverTip content="Response in progress" placement="bottom">
+								<HoverTip content="Execution activity in progress" placement="bottom">
 									<span className="inline-flex">
 										<BusyDot />
 									</span>
 								</HoverTip>
-							) : canRename ? (
-								<HoverTip content="Rename tab" placement="bottom">
+							) : null}
+							{canRename ? (
+								<HoverTip content={workflowSessionLabels.rename} placement="bottom">
 									<button
 										type="button"
 										className="btn btn-ghost btn-xs btn-circle p-0 opacity-70 hover:opacity-100"
-										aria-label="Rename tab"
+										aria-label={workflowSessionLabels.rename}
 										onMouseDown={e => {
 											e.stopPropagation();
 										}}

@@ -1635,7 +1635,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			? continuationCanContinue
 				? 'Send and continue'
 				: 'Stage input for pending Tools'
-			: 'Send message';
+			: editingMessageId
+				? 'Replace and start'
+				: (workflowInput?.submitLabel ?? 'Send message');
 
 	const erroredToolOutputsReadyToSubmit =
 		toolOutputs.some(output => output.isError && !output.isSkipped) && !hasBlockingToolArgs && !isInputLocked;
@@ -1729,7 +1731,10 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 								<div className="flex min-h-0 items-center justify-end gap-2 pt-1 pr-3 pb-0 text-xs">
 									<div className="flex items-center gap-2">
 										<FiEdit2 size={14} />
-										<span>Editing an earlier message. Sending will replace it and drop all later messages.</span>
+										<span>
+											Replacing this message starts a new execution and replaces later conversation content. Recorded
+											external operations remain historical facts.
+										</span>
 									</div>
 									<button
 										type="button"
@@ -1843,7 +1848,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 								<HoverTip content={workflowInput.accessibleLabel} placement="left">
 									<button
 										type="button"
-										className={`btn btn-circle btn-sm bg-base-100 shrink-0 border-2 ${
+										className={`btn btn-circle btn-sm bg-base-100 relative order-1 shrink-0 border-2 ${
 											workflowInput.state === UIWorkflowAdditionalInputState.Incomplete ||
 											workflowInput.state === UIWorkflowAdditionalInputState.Invalid ||
 											workflowInput.state === UIWorkflowAdditionalInputState.Unavailable
@@ -1940,13 +1945,10 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 								</HoverTip>
 							) : null}
 
-							<HoverTip
-								content={submissionBlockedReason ?? workflowInput?.submitLabel ?? sendActionText}
-								placement="left"
-							>
+							<HoverTip content={submissionBlockedReason ?? sendActionText} placement="left">
 								<button
 									type="button"
-									className={`btn btn-circle btn-neutral btn-sm shrink-0 ${!isSendButtonEnabled ? 'btn-disabled' : ''}`}
+									className={`btn btn-circle btn-neutral btn-sm order-2 shrink-0 ${!isSendButtonEnabled ? 'btn-disabled' : ''}`}
 									disabled={!isSendButtonEnabled}
 									onClick={() => {
 										if (!isSendButtonEnabled) {
@@ -1954,7 +1956,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 										}
 										void doSubmit();
 									}}
-									aria-label={workflowInput?.submitLabel ?? sendActionText}
+									aria-label={sendActionText}
 								>
 									<FiSend size={18} />
 								</button>

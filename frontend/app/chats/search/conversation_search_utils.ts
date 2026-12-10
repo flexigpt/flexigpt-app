@@ -1,4 +1,5 @@
 import type { SessionListItem } from '@/spec/session_base';
+import type { WorkflowSessionListItem } from '@/spec/session_store';
 
 export const CACHE_EXPIRY_TIME = 60_000;
 
@@ -7,8 +8,12 @@ export enum ConversationSearchMatchKind {
 	Session = 'session',
 }
 
+export interface SearchSessionListItem extends SessionListItem {
+	activeExecutionCount: number;
+}
+
 export interface SearchResult {
-	searchSession: SessionListItem;
+	searchSession: SearchSessionListItem;
 	matchType: ConversationSearchMatchKind;
 }
 
@@ -43,7 +48,26 @@ export function sortConversationSearchResults(left: SearchResult, right: SearchR
 	return sessionSearchDate(right.searchSession).getTime() - sessionSearchDate(left.searchSession).getTime();
 }
 
-export function sessionsToSearchResults(sessions: SessionListItem[]): SearchResult[] {
+export function workflowSessionToSearchItem(value: WorkflowSessionListItem): SearchSessionListItem {
+	const baseTime = Date.parse(value.updatedAt);
+	const workflowTime = Date.parse(value.workflowUpdatedAt);
+
+	return {
+		id: value.id,
+		revision: value.revision,
+		title: value.title,
+		createdAt: value.createdAt,
+		updatedAt:
+			Number.isFinite(workflowTime) && (!Number.isFinite(baseTime) || workflowTime > baseTime)
+				? value.workflowUpdatedAt
+				: value.updatedAt,
+		turnCount: value.turnCount ?? 0,
+		activeTurns: value.activeTurnIDs,
+		activeExecutionCount: value.activeExecutionIDs?.length ?? 0,
+	};
+}
+
+export function sessionsToSearchResults(sessions: SearchSessionListItem[]): SearchResult[] {
 	return sessions.map(searchSession => ({
 		searchSession,
 		matchType: ConversationSearchMatchKind.Session,

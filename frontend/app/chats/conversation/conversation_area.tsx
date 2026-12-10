@@ -59,12 +59,14 @@ import {
 } from '@/chats/workflowsession/base_tool_actions';
 import { projectBaseConversationTimeline, projectWorkflowSessionTimeline } from '@/chats/workflowsession/timeline';
 import { WorkflowActivityCard } from '@/chats/workflowsession/workflow_activity_card';
+import { WorkflowExecutionDetailsModal } from '@/chats/workflowsession/workflow_execution_details';
 import { workflowSelectionKey } from '@/chats/workflowsession/workflow_input';
 import { WorkflowPreparationNotice } from '@/chats/workflowsession/workflow_preparation_notice';
 import { WorkflowSessionReviewModal } from '@/chats/workflowsession/workflow_review';
 import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';
 import { collectWorkflowSessionReviewItems } from '@/chats/workflowsession/workflow_review_utils';
 import { WorkflowRuntimeControls } from '@/chats/workflowsession/workflow_runtime_controls';
+import { WorkflowTurnActivity } from '@/chats/workflowsession/workflow_turn_activity';
 import {
 	requireAcceptedWorkflowSessionCommand,
 	workflowExecutionCommandMeta,
@@ -1059,6 +1061,11 @@ function ConversationAreaInner(
 	);
 	const [executionCancellationConfirmation, setExecutionCancellationConfirmation] =
 		useState<ExecutionCancellationConfirmation | null>(null);
+	const [executionDetails, setExecutionDetails] = useState<ExecutionCancellationConfirmation | null>(null);
+	const inspectedExecution =
+		executionDetails?.tabId === activeTabId
+			? activeWorkflowSnapshot?.workflow.executions.find(execution => execution.id === executionDetails.executionID)
+			: undefined;
 	const [dismissedManualComposerRequirementKeyByTab, setDismissedManualComposerRequirementKeyByTab] = useState<
 		Record<string, string>
 	>({});
@@ -1748,9 +1755,8 @@ function ConversationAreaInner(
 	const cancelExecutionForTab = useCallback(async (tabId: string, expectedExecutionID?: string) => {
 		const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
 		const snapshot = tab?.workflowSessionSnapshot;
-		const execution = snapshot?.foregroundExecutionID
-			? snapshot.workflow.executions.find(candidate => candidate.id === snapshot.foregroundExecutionID)
-			: undefined;
+		const executionID = expectedExecutionID ?? snapshot?.foregroundExecutionID;
+		const execution = snapshot?.workflow.executions.find(candidate => candidate.id === executionID);
 
 		if (
 			!tab?.sessionID ||
@@ -1772,30 +1778,34 @@ function ConversationAreaInner(
 		);
 	}, []);
 
-	const toggleExecutionPause = useCallback(async () => {
-		const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
-		const snapshot = tab?.workflowSessionSnapshot;
-		const execution = snapshot?.foregroundExecutionID
-			? snapshot.workflow.executions.find(candidate => candidate.id === snapshot.foregroundExecutionID)
-			: undefined;
+	const toggleExecutionPause = useCallback(
+		async (executionID?: string) => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
+			const snapshot = tab?.workflowSessionSnapshot;
+			const targetID = executionID ?? snapshot?.foregroundExecutionID;
+			const execution = targetID
+				? snapshot?.workflow.executions.find(candidate => candidate.id === targetID)
+				: undefined;
 
-		if (!tab?.sessionID || !snapshot || !execution || !workflowExecutionIsActive(execution)) {
-			throw new Error('The active execution is unavailable.');
-		}
+			if (!tab?.sessionID || !snapshot || !execution || !workflowExecutionIsActive(execution)) {
+				throw new Error('The active execution is unavailable.');
+			}
 
-		const command = {
-			meta: workflowExecutionCommandMeta(snapshot, execution),
-			sessionID: tab.sessionID,
-			executionID: execution.id,
-		};
+			const command = {
+				meta: workflowExecutionCommandMeta(snapshot, execution),
+				sessionID: tab.sessionID,
+				executionID: execution.id,
+			};
 
-		requireAcceptedWorkflowSessionCommand(
-			execution.controls.paused
-				? await workflowSessionManagementAPI.resumeExecution(command)
-				: await workflowSessionManagementAPI.pauseExecution(command),
-			execution.controls.paused ? 'Resume workflow scheduling' : 'Pause workflow scheduling'
-		);
-	}, [activeTabId]);
+			requireAcceptedWorkflowSessionCommand(
+				execution.controls.paused
+					? await workflowSessionManagementAPI.resumeExecution(command)
+					: await workflowSessionManagementAPI.pauseExecution(command),
+				execution.controls.paused ? 'Resume workflow scheduling' : 'Pause workflow scheduling'
+			);
+		},
+		[activeTabId]
+	);
 
 	const toggleResponsePause = useCallback(async () => {
 		const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
@@ -2125,8 +2135,39 @@ function ConversationAreaInner(
 			diffCandidatePathsReady: boolean,
 			deferRichRendering: boolean
 		) => {
+			const executionID =
+				item.kind === 'activity'
+					? item.activity.executionID
+					: activeWorkflowSnapshot?.workflow.executions.find(
+							execution => execution.origin?.inputMessageID === item.message.id
+						)?.id;
+			const executionAccess = executionID ? (
+				<div className="mx-2 mt-2 flex justify-end">
+					<button
+						type="button"
+						className="btn btn-ghost btn-xs rounded-lg"
+						onClick={() => {
+							setExecutionDetails({ tabId: activeTabId, executionID });
+						}}
+					>
+						Execution details
+					</button>
+				</div>
+			) : null;
 			if (item.kind === 'activity') {
-				return <WorkflowActivityCard activity={item.activity} />;
+				const turn = activeTab?.sessionSnapshot?.turns.find(
+					candidate => candidate.id === item.activity.turnID && candidate.scope.isolated
+				);
+				return (
+					<>
+						{executionAccess}
+						<WorkflowActivityCard activity={item.activity}>
+							{turn && activeTab?.sessionSnapshot ? (
+								<WorkflowTurnActivity snapshot={activeTab.sessionSnapshot} turn={turn} />
+							) : null}
+						</WorkflowActivityCard>
+					</>
+				);
 			}
 
 			const { message } = item;
@@ -2134,11 +2175,12 @@ function ConversationAreaInner(
 			const rowIsBusy = isAssistant && activeStreamingIDs.has(message.id);
 			const responseTiming = isAssistant ? responseTimingByMessageID.get(message.id) : undefined;
 
-			if (rowIsBusy) {
-				return (
+			return (
+				<>
+					{executionAccess}
 					<ConversationMessageRow
 						message={message}
-						isBusy={true}
+						isBusy={rowIsBusy}
 						isEditing={activeEditingMessageId === message.id}
 						turnContextMessage={turnContextMessage}
 						deferRichRendering={deferRichRendering}
@@ -2148,30 +2190,18 @@ function ConversationAreaInner(
 						diffCandidatePathsReady={diffCandidatePathsReady}
 						responseTiming={responseTiming}
 					/>
-				);
-			}
-
-			return (
-				<ConversationMessageRow
-					message={message}
-					isBusy={false}
-					isEditing={activeEditingMessageId === message.id}
-					turnContextMessage={turnContextMessage}
-					deferRichRendering={deferRichRendering}
-					tabId={activeTabId}
-					onEditMessage={beginEditMessageAndShowComposer}
-					diffCandidatePaths={diffCandidatePaths}
-					diffCandidatePathsReady={diffCandidatePathsReady}
-					responseTiming={responseTiming}
-				/>
+				</>
 			);
 		},
 		[
-			activeEditingMessageId,
 			activeTabId,
 			activeStreamingIDs,
-			beginEditMessageAndShowComposer,
 			responseTimingByMessageID,
+			activeWorkflowSnapshot,
+			activeEditingMessageId,
+			beginEditMessageAndShowComposer,
+			activeTab.sessionSnapshot,
+			setExecutionDetails,
 		]
 	);
 
@@ -2585,6 +2615,41 @@ function ConversationAreaInner(
 				)}
 				confirmButtonText="Cancel execution"
 			/>
+
+			{activeTab?.sessionSnapshot && inspectedExecution ? (
+				<WorkflowExecutionDetailsModal
+					isOpen
+					execution={inspectedExecution}
+					executions={activeWorkflowSnapshot?.workflow.executions ?? []}
+					activities={activeWorkflowSnapshot?.workflow.activities ?? []}
+					base={activeTab.sessionSnapshot}
+					isForeground={inspectedExecution.id === activeWorkflowSnapshot?.foregroundExecutionID}
+					onClose={() => {
+						setExecutionDetails(null);
+					}}
+					onInspectExecution={executionID => {
+						setExecutionDetails({ tabId: activeTabId, executionID });
+					}}
+					onTogglePause={() => {
+						runSessionAction(() => toggleExecutionPause(inspectedExecution.id));
+					}}
+					onCancel={() => {
+						setExecutionCancellationConfirmation({
+							tabId: activeTabId,
+							executionID: inspectedExecution.id,
+						});
+					}}
+					onOpenReview={() => {
+						setReviewOpen(true);
+					}}
+					onExecute={item => {
+						runSessionAction(() => executeWorkflowWorkItem(item));
+					}}
+					onRetry={item => {
+						runSessionAction(() => retryWorkflowWorkItem(item));
+					}}
+				/>
+			) : null}
 
 			<WorkflowSessionReviewModal
 				isOpen={reviewOpen}

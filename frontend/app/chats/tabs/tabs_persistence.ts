@@ -10,15 +10,17 @@ function canUseStorage(): boolean {
 	return typeof window !== 'undefined' && typeof localStorage !== 'undefined';
 }
 
+interface PersistedWorkflowSessionTabState {
+	tabId: string;
+	sessionID?: string;
+	title: string;
+	manualTitleLocked: boolean;
+}
+
 interface PersistedWorkflowSessionPageState {
 	v: 1;
 	selectedTabId: string;
-	tabs: Array<{
-		tabId: string;
-		sessionID?: string;
-		title: string;
-		manualTitleLocked: boolean;
-	}>;
+	tabs: PersistedWorkflowSessionTabState[];
 	scrollTopByTab?: Record<string, number>;
 	lastActivatedAtByTab?: Record<string, number>;
 }

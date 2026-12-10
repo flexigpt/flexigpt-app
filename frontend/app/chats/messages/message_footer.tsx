@@ -21,7 +21,7 @@ interface MessageFooterAreaProps {
 	messageID: string;
 	isUser: boolean;
 	cardCopyContent: string;
-	onEdit: () => void;
+	onEdit?: () => void;
 	reasoningContents?: ReasoningContent[];
 	isBusy: boolean;
 	bodyPresent: boolean;
@@ -263,7 +263,7 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 							</button>
 						</HoverTip>
 					)}
-					{isUser && !isBusy && (
+					{isUser && !isBusy && onEdit && (
 						<HoverTip content="Edit and resend from this message" placement="top">
 							<button
 								type="button"

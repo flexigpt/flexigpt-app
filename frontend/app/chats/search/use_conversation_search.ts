@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { SessionListItem } from '@/spec/session_base';
-import type { WorkflowSessionListItem } from '@/spec/session_store';
 
 import { cleanSearchQuery } from '@/lib/title_utils';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
-import type { SearchResult } from '@/chats/search/conversation_search_utils';
+import type { SearchResult, SearchSessionListItem } from '@/chats/search/conversation_search_utils';
 import {
 	CACHE_EXPIRY_TIME,
 	mergeUniqBy,
 	sessionsToSearchResults,
 	sortConversationSearchResults,
 	uniqBy,
+	workflowSessionToSearchItem,
 } from '@/chats/search/conversation_search_utils';
 import {
 	requireAcceptedWorkflowSessionCommand,
@@ -44,18 +44,6 @@ interface UseConversationSearchArgs {
 	refreshKey: number;
 }
 
-function toSearchItem(value: WorkflowSessionListItem): SessionListItem {
-	return {
-		id: value.id,
-		revision: value.revision,
-		title: value.title,
-		createdAt: value.createdAt,
-		updatedAt: value.updatedAt,
-		turnCount: value.turnCount ?? 0,
-		activeTurns: value.activeTurnIDs,
-	};
-}
-
 export function useConversationSearch({ onSelectSession, refreshKey }: UseConversationSearchArgs) {
 	const [searchState, setSearchState] = useState<SearchState>({
 		query: '',
@@ -65,7 +53,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 		searchedMessages: false,
 	});
 
-	const [recentSessions, setRecentSessions] = useState<SessionListItem[]>([]);
+	const [recentSessions, setRecentSessions] = useState<SearchSessionListItem[]>([]);
 	const [deleteTarget, setDeleteTarget] = useState<SessionListItem | null>(null);
 	const [deleteLoading, setDeleteLoading] = useState(false);
 	const [deleteError, setDeleteError] = useState<string | undefined>();
@@ -73,7 +61,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 	const debounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const recentsNextTokenRef = useRef<string | undefined>(undefined);
 	const recentsHasMoreRef = useRef(false);
-	const recentSessionsRef = useRef<SessionListItem[]>([]);
+	const recentSessionsRef = useRef<SearchSessionListItem[]>([]);
 	const searchRequestSeqRef = useRef(0);
 	const searchStateRef = useRef(searchState);
 	const deleteCommandMetaBySessionIDRef = useRef(new Map<string, ReturnType<typeof workflowSessionBaseCommandMeta>>());
@@ -100,7 +88,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 				pageToken: token,
 				pageSize: 20,
 			});
-			const sessions = page.items.map(toSearchItem);
+			const sessions = page.items.map(workflowSessionToSearchItem);
 			const nextToken = page.nextPageToken;
 			const trimmedNext = nextToken?.trim() || '';
 			const nextRecentSessions = append
@@ -199,7 +187,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 					pageSize: 20,
 				});
 				const res = {
-					sessions: page.items.map(toSearchItem),
+					sessions: page.items.map(workflowSessionToSearchItem),
 					nextToken: page.nextPageToken,
 				};
 				if (requestSeq !== searchRequestSeqRef.current) {

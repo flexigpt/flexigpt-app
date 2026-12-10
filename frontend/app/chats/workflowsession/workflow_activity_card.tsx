@@ -1,14 +1,11 @@
+import type { ReactNode } from 'react';
 import { FiAlertTriangle, FiCheckCircle, FiClock, FiCpu, FiGitBranch, FiRefreshCw, FiTool } from 'react-icons/fi';
 
-import { normalizeStructuredJSONStringDeep } from '@/lib/jsonschema_utils';
-import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
-
 import type { WorkflowTimelineActivity } from '@/chats/workflowsession/timeline';
+import { MessageMediaContent } from '@/chats/messages/message_media_content';
 import { WorkflowTimelineActivityOrigin } from '@/chats/workflowsession/timeline';
-import {
-	formatWorkflowCanonicalValue,
-	humanizeWorkflowState,
-} from '@/chats/workflowsession/workflowsession_presentation';
+import { WorkflowValue } from '@/chats/workflowsession/workflow_value';
+import { humanizeWorkflowState } from '@/chats/workflowsession/workflowsession_presentation';
 
 function originPresentation(origin: WorkflowTimelineActivityOrigin) {
 	switch (origin) {
@@ -68,15 +65,14 @@ function originPresentation(origin: WorkflowTimelineActivityOrigin) {
 	}
 }
 
-export function WorkflowActivityCard({ activity }: { activity: WorkflowTimelineActivity }) {
+interface WorkflowActivityCardProps {
+	activity: WorkflowTimelineActivity;
+	children?: ReactNode;
+}
+
+export function WorkflowActivityCard({ activity, children }: WorkflowActivityCardProps) {
 	const origin = originPresentation(activity.origin);
 	const hasContent = activity.content !== undefined;
-	const details = hasContent
-		? formatWorkflowCanonicalValue(
-				redactInternalPresentationFields(normalizeStructuredJSONStringDeep(activity.content))
-			)
-		: undefined;
-	const visibleDetails = details === '' ? '""' : details;
 	const attribution = [activity.participantDisplayName, activity.workflowDisplayName]
 		.filter((value): value is string => Boolean(value?.trim()))
 		.join(' · ');
@@ -115,18 +111,19 @@ export function WorkflowActivityCard({ activity }: { activity: WorkflowTimelineA
 						</div>
 					) : null}
 
-					{details !== undefined ? (
+					{children}
+					<MessageMediaContent items={activity.media ?? []} />
+					{hasContent && !children ? (
 						activity.origin === WorkflowTimelineActivityOrigin.Result ? (
-							<section className="border-base-content/10 bg-base-100 mt-2 rounded-xl border p-2">
-								<div className="text-xs font-medium">Business result</div>
-								<pre className="mt-2 max-h-64 overflow-auto text-xs whitespace-pre-wrap">{visibleDetails}</pre>
-							</section>
+							<div className="mt-2">
+								<WorkflowValue value={activity.content} label="Business result" />
+							</div>
 						) : (
 							<details className="mt-2">
 								<summary className="cursor-pointer text-xs font-medium">Details</summary>
-								<pre className="bg-base-100 mt-2 max-h-64 overflow-auto rounded-xl p-2 text-xs whitespace-pre-wrap">
-									{visibleDetails}
-								</pre>
+								<div className="mt-2">
+									<WorkflowValue value={activity.content} label="Activity result" />
+								</div>
 							</details>
 						)
 					) : null}

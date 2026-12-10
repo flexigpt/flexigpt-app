@@ -202,8 +202,11 @@ export function useWorkflowSessionDraft(
 	const requestedSelection = localSelectionApplies ? localSelection?.selection : persistedSelection;
 	const requestedKey = workflowSelectionKey(requestedSelection);
 	const submissionSelection = localSelectionApplies ? localSelection?.selection : undefined;
-	const draftKey = JSON.stringify([sessionID ?? '', requestedKey, resetGeneration]);
-	const descriptionKey = JSON.stringify([draftKey, entryRefresh]);
+	const inputSelectionKey = workflowSelectionKey(
+		requestedSelection ? { workflow: requestedSelection.workflow } : undefined
+	);
+	const draftKey = JSON.stringify([sessionID ?? '', inputSelectionKey, resetGeneration]);
+	const descriptionKey = JSON.stringify([draftKey, requestedKey, entryRefresh]);
 	const entry = description.key === descriptionKey ? description.entry : undefined;
 	const entryError = description.key === descriptionKey ? description.error : undefined;
 	const entryLoading = description.key !== descriptionKey;

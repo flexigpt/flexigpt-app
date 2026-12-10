@@ -785,7 +785,7 @@ interface WorkflowEmitReceipt {
 	acceptedAt: string;
 }
 
-interface WorkflowWorkItemOutput {
+export interface WorkflowWorkItemOutput {
 	baseTurn?: WorkflowBaseTurnOutput;
 	tool?: ToolExecutionResult;
 	value?: SessionOpaqueJSON;

@@ -1325,7 +1325,7 @@ Tasks:
 - [x] Resolve omitted Model selections through the existing application-default policy.
 - [x] Preserve automatic-default origin separately from explicit consumer Model intent.
 - [x] Bind Base Workflow Agent selection through its declared primary role.
-- [ ] Represent multiple Agent and Model destinations by stable role/call selectors.
+- [x] Represent multiple Agent and Model destinations by stable role/call selectors.
 - [ ] Add shared and destination-specific editing scope to existing configuration controls.
 - [ ] Extend contribution ownership to Workflow and participant sources.
 - [ ] Preserve sparse overrides, explicit exclusions, collection replacement, and reset semantics.
@@ -1420,12 +1420,12 @@ Tasks:
 
 - [ ] Complete C6 for execution relationships, conversation scope, captured display facts, and progress.
 - [x] Introduce typed timeline-item and activity-card presentation models.
-- [ ] Reuse existing message content, thinking, media, citation, Tool, App, and details components.
+- [x] Reuse existing message content, thinking, media, citation, Tool, App, and details components.
 - [ ] Add role, Agent, step, and Workflow attribution using display names.
 - [ ] Distinguish Model, provider, Workflow, App, human-response, and recovery origins.
 - [ ] Preserve stable occurrence order while cards update.
 - [ ] Support concurrent streams with independent active state.
-- [ ] Keep isolated transcripts scoped to their participant activity.
+- [x] Keep isolated transcripts scoped to their participant activity.
 - [x] Deduplicate execution-start cards against their admitted message representation.
 - [ ] Deduplicate published content and Execution results through provenance.
 - [x] Render terminal outcomes for Executions that create no Turn.
@@ -1538,7 +1538,7 @@ Tasks:
 - [x] Keep scheduling pause distinct from active-response pause and automation hold.
 - [x] Display simultaneous paused-scheduling and active-response state.
 - [x] Build cancellation review from actual child ownership and cancellation relationships.
-- [ ] Observe cancellation, settlement, cleanup, and terminal state.
+- [x] Observe cancellation, settlement, cleanup, and terminal state.
 - [ ] Preserve independent work according to its captured lifetime.
 - [x] Replace error-message substring matching with typed rejection handling or authoritative terminal-state confirmation.
 - [ ] Preserve future-admission selection changes during active execution.
@@ -1559,12 +1559,12 @@ Tasks:
 
 - [ ] Complete C6 and C10 for public final-result association and media representation.
 - [x] Render Workflow canonical values through type and property-presence checks.
-- [ ] Preserve valid null, false, zero, strings, arrays, and empty values.
+- [x] Preserve valid null, false, zero, strings, arrays, and empty values.
 - [ ] Retain Base protocol decoding only where the generated transport type requires it.
 - [x] Add final result and no-output completion cards.
 - [x] Separate process outcome from business result.
 - [ ] Preserve partial text, thinking, Tool output, and media after failure or cancellation.
-- [ ] Add attempt, receipt, reconciliation, compensation, and unresolved-effect presentation.
+- [x] Add attempt, receipt, reconciliation, compensation, and unresolved-effect presentation.
 - [ ] Offer only supported retry and recovery actions.
 - [ ] Add Use result in a message.
 - [ ] Verify completion without assistant text, primitive output, media output, pre-Turn failure, and cleanup failure.
@@ -1609,7 +1609,7 @@ Relevant current sources:
 
 Tasks:
 
-- [ ] Base persistent-Session actions on Session existence rather than message count.
+- [x] Base persistent-Session actions on Session existence rather than message count.
 - [ ] Add Workflow and business-input title generation.
 - [ ] Preserve manual title authority.
 - [ ] Use canonical unified listing and search.
@@ -1768,3 +1768,28 @@ or application restart.
 Conversation-default saving is explicit. Automatic Base-only preference
 saving remains separate follow-up work; `isDefault` is not treated as proof
 that a catalog option is Base Workflow.
+
+### Execution inspection and participant-target continuation
+
+- [x] Add Agent and Model target controls for declared replaceable participant bindings.
+- [x] Keep binding identity separate from participant display names.
+- [x] Retain business-input drafts while a binding change reloads entry description.
+- [x] Add Execution details access from admitted-message and activity representations.
+- [x] Keep Execution inspection separate from foreground ownership.
+- [x] Expose scheduling pause and whole-Execution cancellation for inspected background work.
+- [x] Display steps, attempts, external receipts, resource waits, retry times, child work, usage, and cleanup.
+- [x] Reuse rich message rendering for isolated participant transcripts without publishing them.
+- [x] Remove edit-and-resend from isolated transcript messages.
+- [x] Display captured Agent and Model names from operation preparation.
+- [x] Read Execution business output from its root frame, not an arbitrary last child frame.
+- [x] Preserve canonical business values without recursive JSON-string decoding or identifier-field redaction.
+- [x] Display direct Tool text, structured output, images, and files in Execution details.
+- [x] Keep audit-only activity from suppressing a user-visible synthetic step.
+- [x] Use the existing individual Tool action projection for batch execution eligibility.
+- [x] Put additional input immediately above the primary composer action.
+- [x] Name edit-and-resend as Replace and start.
+- [x] Include Workflow activity time and active-Execution counts in search presentation.
+- [x] Permit persistent-Session rename during execution and preserve Unicode title content.
+- [ ] Verify the new participant controls, Execution inspection, isolated Apps, and direct media against generated bindings.
+- [ ] Preserve a single activity identity when a streamed assistant placeholder becomes a durable message.
+- [ ] Replace generic historical Workflow labels when captured Workflow display facts are exposed.

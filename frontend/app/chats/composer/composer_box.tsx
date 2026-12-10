@@ -12,6 +12,7 @@ import type { WorkflowSelectionRequest } from '@/spec/workflow';
 import { UIModelSelectionSource } from '@/spec/model';
 import { UIWorkflowSessionPreferenceScope } from '@/spec/session_workflow_ui';
 import { SkillSessionSyncMode } from '@/spec/skill';
+import { WorkflowParticipantKind } from '@/spec/workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
@@ -29,6 +30,7 @@ import { useComposerContextState } from '@/chats/composer/editor/use_editor_cont
 import { RestoreRequestGuard } from '@/chats/composer/restore_request_guard';
 import { useAgentSystemPrompt } from '@/chats/composer/skills/use_agent_system_prompt';
 import { WorkflowAdditionalInputModal } from '@/chats/workflowsession/workflow_additional_input_modal';
+import { WorkflowParticipantTargetsModal } from '@/chats/workflowsession/workflow_participant_targets_modal';
 import { useWorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
 
 export interface ComposerBoxHandle {
@@ -140,6 +142,7 @@ export const ComposerBox = memo(
 		const composerContext = useComposerContextState();
 		const [draftText, setDraftText] = useState('');
 		const [preferenceScope, setPreferenceScope] = useState(UIWorkflowSessionPreferenceScope.Execution);
+		const [participantTargetsOpen, setParticipantTargetsOpen] = useState(false);
 		const systemPrompt = useAgentSystemPrompt({
 			// Workflow-owned business input is local composer state. It is not
 			// persisted until Submit durably admits an Execution.
@@ -232,6 +235,7 @@ export const ComposerBox = memo(
 			sessionConfigurationBaselineRef.current = undefined;
 			workflowDraft.reset();
 			setPreferenceScope(UIWorkflowSessionPreferenceScope.Execution);
+			setParticipantTargetsOpen(false);
 
 			const editor = editorAreaRef.current;
 			editor?.resetEditor();
@@ -479,6 +483,13 @@ export const ComposerBox = memo(
 			workflowInput: workflowDraft.rawData,
 			preferenceScope,
 		});
+		const participantTargetCount =
+			workflowDraft.entry?.participants.filter(
+				participant =>
+					participant.replaceable &&
+					(participant.kind === WorkflowParticipantKind.Model ||
+						(participant.kind === WorkflowParticipantKind.Agent && participant.key !== workflowDraft.agentBinding?.key))
+			).length ?? 0;
 		return (
 			<div className="bg-base-200 flex w-full min-w-0 flex-col overflow-hidden">
 				<div className="shrink-0">
@@ -489,7 +500,25 @@ export const ComposerBox = memo(
 						onSelectWorkflow={onSelectWorkflow}
 					/>
 					<div className="text-base-content/70 flex flex-wrap items-center justify-between gap-2 px-4 py-1 text-xs">
-						<span>Shared settings for the next execution</span>
+						<div className="flex flex-wrap items-center gap-2">
+							<span>
+								{allowContinuationInput
+									? 'Settings for the next response operation'
+									: 'Shared settings for the next execution'}
+							</span>
+							{!allowContinuationInput && participantTargetCount > 0 ? (
+								<button
+									type="button"
+									className="btn btn-ghost btn-xs rounded-lg"
+									disabled={isHydrating || isAdmissionClosed || hasPendingAdmission}
+									onClick={() => {
+										setParticipantTargetsOpen(true);
+									}}
+								>
+									Participant targets ({participantTargetCount})
+								</button>
+							) : null}
+						</div>
 						<label className="flex items-center gap-2">
 							<input
 								type="checkbox"
@@ -566,6 +595,17 @@ export const ComposerBox = memo(
 					onReset={workflowDraft.resetData}
 					onRetry={workflowDraft.reloadOptions}
 					onClose={workflowDraft.closeInputModal}
+				/>
+
+				<WorkflowParticipantTargetsModal
+					isOpen={participantTargetsOpen && isActive && isVisible}
+					draft={workflowDraft}
+					agents={agent.agentOptions}
+					models={composerContext.allOptions}
+					onSelectWorkflow={onSelectWorkflow}
+					onClose={() => {
+						setParticipantTargetsOpen(false);
+					}}
 				/>
 			</div>
 		);
