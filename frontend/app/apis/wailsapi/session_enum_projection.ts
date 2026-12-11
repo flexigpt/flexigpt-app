@@ -5,6 +5,7 @@ import {
 	SessionAutomationHoldScope,
 	SessionConfigurationOwner,
 	SessionDiagnosticSeverity,
+	SessionInvocationDefaultField,
 	SessionMCPSelectionAvailability,
 	SessionMessageRole,
 	SessionOperationState,
@@ -63,6 +64,12 @@ const toolOutputItemEnumSchema = objectField({
 	imageItem: objectField({
 		detail: optionalEnumField(ImageDetail),
 	}),
+});
+
+export const toolOutputItemsEnumSchema: WailsEnumSchema = arrayField(toolOutputItemEnumSchema);
+
+const modelDefaultsOverrideEnumSchema = objectField({
+	clear: arrayField(enumField(ModelDefaultField)),
 });
 
 const toolBindingEnumSchema = objectField({
@@ -150,20 +157,46 @@ const activeSkillOverrideEnumSchema = objectField({
 	mode: enumField(SessionActivityOverrideMode),
 });
 
+const workspaceSelectionOverridesEnumSchema = objectField({
+	context: arrayField(artifactOverrideEnumSchema),
+	skills: arrayField(artifactOverrideEnumSchema),
+	mcp: arrayField(mcpServerOverrideEnumSchema),
+});
+
+const sessionInstructionEnumSchema = objectField({
+	owner: optionalEnumField(SessionConfigurationOwner),
+});
+
+const sessionCollectionPolicyEnumSchema = objectField({
+	mode: optionalEnumField(SessionCollectionOverrideMode),
+});
+
+const sessionCollectionPoliciesEnumSchema = objectField({
+	systemInstructions: sessionCollectionPolicyEnumSchema,
+	instructionArtifacts: sessionCollectionPolicyEnumSchema,
+	toolSelections: sessionCollectionPolicyEnumSchema,
+	skills: sessionCollectionPolicyEnumSchema,
+	activeSkills: sessionCollectionPolicyEnumSchema,
+	mcp: sessionCollectionPolicyEnumSchema,
+});
+
 export const sessionConfigurationEnumSchema: WailsEnumSchema = objectField({
-	modelOverrides: objectField({
-		clear: arrayField(enumField(ModelDefaultField)),
-	}),
+	modelOverrides: modelDefaultsOverrideEnumSchema,
 	instructions: arrayField(instructionOverrideEnumSchema),
 	tools: arrayField(toolOverrideEnumSchema),
 	skills: arrayField(artifactOverrideEnumSchema),
 	activeSkills: arrayField(activeSkillOverrideEnumSchema),
 	mcp: arrayField(mcpServerOverrideEnumSchema),
-	workspace: objectField({
-		context: arrayField(artifactOverrideEnumSchema),
-		skills: arrayField(artifactOverrideEnumSchema),
-		mcp: arrayField(mcpServerOverrideEnumSchema),
-	}),
+	workspace: workspaceSelectionOverridesEnumSchema,
+});
+
+export const sessionInvocationDefaultsOverrideEnumSchema: WailsEnumSchema = objectField({
+	modelOverrides: modelDefaultsOverrideEnumSchema,
+	workspaceOverrides: workspaceSelectionOverridesEnumSchema,
+	systemInstructions: arrayField(sessionInstructionEnumSchema),
+	mcp: arrayField(mcpServerSelectionEnumSchema),
+	collectionPolicies: sessionCollectionPoliciesEnumSchema,
+	clear: arrayField(enumField(SessionInvocationDefaultField)),
 });
 
 const turnOwnerEnumSchema = objectField({

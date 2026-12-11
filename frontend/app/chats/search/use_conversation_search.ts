@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { SessionListItem } from '@/spec/session/base';
+import { UnifiedSessionReadState } from '@/spec/session/workflow';
 
 import { cleanSearchQuery } from '@/lib/title_utils';
 
@@ -57,6 +58,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 	const [deleteTarget, setDeleteTarget] = useState<SessionListItem | null>(null);
 	const [deleteLoading, setDeleteLoading] = useState(false);
 	const [deleteError, setDeleteError] = useState<string | undefined>();
+	const [deleteClosingMessage, setDeleteClosingMessage] = useState<string | undefined>();
 
 	const debounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const recentsNextTokenRef = useRef<string | undefined>(undefined);
@@ -65,6 +67,27 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 	const searchRequestSeqRef = useRef(0);
 	const searchStateRef = useRef(searchState);
 	const deleteCommandMetaBySessionIDRef = useRef(new Map<string, ReturnType<typeof workflowSessionBaseCommandMeta>>());
+
+	const removeSessionFromSearch = useCallback((sessionID: string) => {
+		const nextRecentSessions = recentSessionsRef.current.filter(session => session.id !== sessionID);
+
+		recentSessionsRef.current = nextRecentSessions;
+		setRecentSessions(nextRecentSessions);
+		setSearchState(previous => ({
+			...previous,
+			results: previous.results.filter(result => result.searchSession.id !== sessionID),
+		}));
+
+		searchCache.forEach((entry, key) => {
+			const filtered = entry.results.filter(result => result.searchSession.id !== sessionID);
+
+			if (filtered.length === 0) {
+				searchCache.delete(key);
+			} else if (filtered.length !== entry.results.length) {
+				searchCache.set(key, { ...entry, results: filtered });
+			}
+		});
+	}, []);
 
 	const invalidatePendingSearches = useCallback(() => {
 		searchRequestSeqRef.current += 1;
@@ -355,6 +378,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 	const askDeleteSession = useCallback((session: SessionListItem) => {
 		setDeleteTarget(session);
 		setDeleteError(undefined);
+		setDeleteClosingMessage(undefined);
 		if (!deleteCommandMetaBySessionIDRef.current.has(session.id)) {
 			deleteCommandMetaBySessionIDRef.current.set(session.id, workflowSessionBaseCommandMeta());
 		}
@@ -363,6 +387,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 	const cancelDeleteConversation = useCallback(() => {
 		if (!deleteLoading) {
 			setDeleteTarget(null);
+			setDeleteClosingMessage(undefined);
 		}
 	}, [deleteLoading]);
 
@@ -373,7 +398,6 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 
 		setDeleteLoading(true);
 		let deleted = false;
-
 		try {
 			const meta = deleteCommandMetaBySessionIDRef.current.get(deleteTarget.id) ?? workflowSessionBaseCommandMeta();
 			deleteCommandMetaBySessionIDRef.current.set(deleteTarget.id, meta);
@@ -386,31 +410,23 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 				'Delete conversation'
 			);
 
-			const nextRecentSessions = recentSessionsRef.current.filter(session => session.id !== deleteTarget.id);
+			const read = await workflowSessionManagementAPI.getSessionReadResult(deleteTarget.id);
 
-			recentSessionsRef.current = nextRecentSessions;
-			setRecentSessions(nextRecentSessions);
-
-			setSearchState(prev => ({
-				...prev,
-				results: prev.results.filter(result => result.searchSession.id !== deleteTarget.id),
-			}));
-
-			searchCache.forEach((entry, key) => {
-				const filtered = entry.results.filter(result => result.searchSession.id !== deleteTarget.id);
-
-				if (filtered.length === 0) {
-					searchCache.delete(key);
-				} else if (filtered.length !== entry.results.length) {
-					searchCache.set(key, { ...entry, results: filtered });
-				}
-			});
-
-			if (searchState.query.trim() === '') {
-				void loadRecentConversations();
+			if (read.state === UnifiedSessionReadState.Deleted) {
+				removeSessionFromSearch(deleteTarget.id);
+				deleted = true;
+				deleteCommandMetaBySessionIDRef.current.delete(deleteTarget.id);
+			} else if (read.state === UnifiedSessionReadState.Closing) {
+				setDeleteClosingMessage(
+					read.snapshot?.closing?.failure?.message ??
+						read.message ??
+						'Deletion is in progress. Accepted work is being cancelled and settled.'
+				);
+			} else {
+				setDeleteClosingMessage(
+					read.message ?? 'Deletion was accepted. The conversation will disappear after coordinated cleanup completes.'
+				);
 			}
-			deleted = true;
-			deleteCommandMetaBySessionIDRef.current.delete(deleteTarget.id);
 		} catch (error) {
 			console.error(error);
 			setDeleteError(
@@ -421,8 +437,11 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 			if (deleted) {
 				setDeleteTarget(null);
 			}
+			if (deleted && searchState.query.trim() === '') {
+				void loadRecentConversations();
+			}
 		}
-	}, [deleteTarget, loadRecentConversations, searchState.query]);
+	}, [deleteTarget, loadRecentConversations, removeSessionFromSearch, searchState.query]);
 
 	const retryCurrentMode = useCallback(() => {
 		if (!searchState.query.trim() || (searchState.query.length < 3 && !searchState.searchedMessages)) {
@@ -499,6 +518,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 		deleteTarget,
 		deleteLoading,
 		deleteError,
+		deleteClosingMessage,
 		askDeleteSession,
 		cancelDeleteConversation,
 		confirmDeleteConversation,

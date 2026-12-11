@@ -3,7 +3,7 @@ import { FiAlertTriangle, FiClock, FiMessageSquare } from 'react-icons/fi';
 
 import type { SessionOpaqueJSON } from '@/spec/session/base_core';
 import { SessionWaitResolution, SessionWaitStatus } from '@/spec/session/base_tool';
-import { WorkflowWaitResolution, WorkflowWaitStatus } from '@/spec/session/workflow';
+import { WorkflowActionKind, WorkflowWaitResolution, WorkflowWaitStatus } from '@/spec/session/workflow';
 
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
@@ -97,6 +97,16 @@ export function WorkflowSessionReviewModal({ isOpen, items, onClose, onResolve }
 	const summary = displayText(selected.summary);
 
 	const submit = (action: WorkflowSessionReviewAction) => {
+		const descriptor = selected.actions?.find(
+			actionDescriptor => actionDescriptor.kind === WorkflowActionKind.ResolveWait
+		);
+		if (descriptor && !descriptor.available) {
+			setErrors(current => ({
+				...current,
+				[action.item.key]: descriptor.disabledReason || 'This request is no longer available.',
+			}));
+			return;
+		}
 		if (resolving || inFlightRef.current.has(action.item.key)) {
 			return;
 		}
@@ -136,7 +146,8 @@ export function WorkflowSessionReviewModal({ isOpen, items, onClose, onResolve }
 			});
 	};
 
-	const actions =
+	const actionDescriptor = selected.actions?.find(action => action.kind === WorkflowActionKind.ResolveWait);
+	const actionButtons =
 		selected.owner === WorkflowSessionReviewOwner.Turn
 			? (selected.baseWait.allowedResolutions ?? []).map(resolution => {
 					const item = selected;
@@ -145,7 +156,7 @@ export function WorkflowSessionReviewModal({ isOpen, items, onClose, onResolve }
 							key={resolution}
 							type="button"
 							className={`btn rounded-xl ${resolution === SessionWaitResolution.Cancel ? 'btn-error' : 'btn-primary'}`}
-							disabled={resolving}
+							disabled={resolving || actionDescriptor?.available === false}
 							onClick={() => {
 								submit({
 									owner: WorkflowSessionReviewOwner.Turn,
@@ -165,7 +176,7 @@ export function WorkflowSessionReviewModal({ isOpen, items, onClose, onResolve }
 							key={resolution}
 							type="button"
 							className={`btn rounded-xl ${resolution === WorkflowWaitResolution.Cancel ? 'btn-error' : 'btn-primary'}`}
-							disabled={resolving}
+							disabled={resolving || actionDescriptor?.available === false}
 							onClick={() => {
 								submit({
 									owner: WorkflowSessionReviewOwner.Workflow,
@@ -249,11 +260,21 @@ export function WorkflowSessionReviewModal({ isOpen, items, onClose, onResolve }
 							</label>
 						) : null}
 
+						{actionDescriptor?.consequence ? (
+							<p className="text-base-content/70 text-xs">{actionDescriptor.consequence}</p>
+						) : null}
+
+						{actionDescriptor && !actionDescriptor.available ? (
+							<p className="text-warning text-xs">
+								{actionDescriptor.disabledReason || 'This request is not currently available.'}
+							</p>
+						) : null}
+
 						{resolving ? (
 							<output className="text-info block text-sm" aria-live="polite">
 								Response accepted or resolving. Waiting for authoritative confirmation.
 							</output>
-						) : actions.length === 0 ? (
+						) : actionButtons.length === 0 ? (
 							<p className="text-base-content/70 text-sm">
 								This request is informational. Its dependency is managed by the runtime.
 							</p>
@@ -277,7 +298,7 @@ export function WorkflowSessionReviewModal({ isOpen, items, onClose, onResolve }
 					<button type="button" className="btn bg-base-300 rounded-xl" onClick={onClose}>
 						Close
 					</button>
-					{actions}
+					{actionButtons}
 				</ModalActions>
 			</div>
 			<ModalBackdrop enabled />

@@ -10,6 +10,9 @@ import * as basesession$0 from "../basesession/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as jsonutil$0 from "../../jsonutil/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as spec$0 from "../../../../inference-go/spec/models.js";
 
 /**
  * AcceptTriggerEventCommand supplies one externally accepted event to the
@@ -344,7 +347,7 @@ export interface CleanupState {
 
 export interface CommandMeta {
     "id": basesession$0.CommandID;
-    "expectedSessionRevision"?: basesession$0.Revision | null;
+    "expectedWorkflowRevision"?: basesession$0.Revision | null;
     "expectedExecutionRevision"?: basesession$0.Revision | null;
     "expectedBindingGeneration"?: basesession$0.Revision | null;
 }
@@ -354,15 +357,18 @@ export interface CommandReceipt {
     "accepted": boolean;
     "pending"?: boolean;
     "duplicate"?: boolean;
+    "committed": boolean;
+    "derivedIndexPending"?: boolean;
     "sessionID"?: basesession$0.SessionID;
     "executionID"?: ExecutionID;
-    "sessionRevision"?: basesession$0.Revision;
+    "workflowRevision"?: basesession$0.Revision;
     "executionRevision"?: basesession$0.Revision;
     "activityIDs"?: ActivityID[] | null;
     "workItemIDs"?: WorkItemID[] | null;
     "messageIDs"?: basesession$0.MessageID[] | null;
     "waitIDs"?: basesession$0.WaitID[] | null;
     "appInstanceIDs"?: basesession$0.AppInstanceID[] | null;
+    "triggerIDs"?: TriggerID[] | null;
     "message"?: string;
 }
 
@@ -474,6 +480,16 @@ export interface ConversationPublication {
     "error"?: SanitizedError | null;
     "createdAt": string;
     "updatedAt": string;
+}
+
+export interface ConversationPublicationProjection {
+    "commandID": basesession$0.CommandID;
+    "executionID"?: ExecutionID;
+    "boundary": basesession$0.ConversationBoundary;
+    "state": ConversationPublicationState;
+    "messageIDs"?: basesession$0.MessageID[] | null;
+    "error"?: SanitizedError | null;
+    "updatedAtUnixMilli": number;
 }
 
 export enum ConversationPublicationState {
@@ -985,15 +1001,6 @@ export interface ProgramState {
     "data"?: jsonutil$0.CanonicalValue;
 }
 
-export interface PublishConversationCommand {
-    "meta": CommandMeta;
-    "sessionID": basesession$0.SessionID;
-    "executionID"?: ExecutionID;
-    "boundary": basesession$0.ConversationBoundary;
-    "source": basesession$0.MessageProvenance;
-    "messages": basesession$0.ConversationMessage[] | null;
-}
-
 /**
  * ReconciliationWork is a durable intent boundary. It records the original
  * operation facts before a reconciliation child ProgramFrame starts.
@@ -1157,9 +1164,11 @@ export interface Session {
     "workflowRevision": basesession$0.Revision;
     "workflowUpdatedAt": string;
     "workflowSelection"?: WorkflowSelection | null;
+    "workflowInitialization"?: SessionInitialization | null;
     "closing"?: SessionClosing | null;
     "foregroundExecutionID"?: ExecutionID;
     "foregroundSubmissionID"?: basesession$0.CommandID;
+    "destinationPreferences"?: WorkflowDestinationPreferenceSet[] | null;
     "submissions"?: SessionSubmission[] | null;
     "publications"?: ConversationPublication[] | null;
     "timeline": Activity[] | null;
@@ -1170,6 +1179,13 @@ export interface Session {
     "workflowCommands"?: CommandRecord[] | null;
 }
 
+export interface SessionCloseProgress {
+    "pendingSubmissions": number;
+    "activeExecutions": number;
+    "pendingPublications": number;
+    "activeTurns": number;
+}
+
 /**
  * SessionClosing is the durable application close barrier. It prevents new
  * Workflow admission while Runtime cancels owned graph work and waits for
@@ -1178,8 +1194,38 @@ export interface Session {
 export interface SessionClosing {
     "commandID": basesession$0.CommandID;
     "baseDeleteCommandID": basesession$0.CommandID;
+    "updatedAt": string;
+    "phase": SessionClosingPhase;
+    "progress": SessionCloseProgress;
+    "failure"?: SanitizedError | null;
+    "retryable": boolean;
+    "retryCommandID"?: basesession$0.CommandID;
     "requestedAt": string;
     "reason"?: string;
+}
+
+export enum SessionClosingPhase {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    SessionClosingPhaseCancelling = "cancelling",
+    SessionClosingPhaseSettling = "settling",
+    SessionClosingPhaseDeleting = "deleting",
+    SessionClosingPhaseFailed = "failed",
+};
+
+/**
+ * SessionInitialization is the Workflow-owned recovery obligation. It is
+ * removed only after the selected Workflow becomes durable.
+ */
+export interface SessionInitialization {
+    "commandID": basesession$0.CommandID;
+    "completionCommandID": basesession$0.CommandID;
+    "selection": WorkflowSelection;
+    "requestedAt": string;
+    "updatedAt": string;
 }
 
 export interface SessionSubmission {
@@ -1238,9 +1284,11 @@ export interface State {
     "workflowInitialized": boolean;
     "revision": basesession$0.Revision;
     "workflowSelection"?: WorkflowSelection | null;
+    "workflowInitialization"?: SessionInitialization | null;
     "closing"?: SessionClosing | null;
     "foregroundExecutionID"?: ExecutionID;
     "foregroundSubmissionID"?: basesession$0.CommandID;
+    "destinationPreferences"?: WorkflowDestinationPreferenceSet[] | null;
     "submissions"?: SessionSubmission[] | null;
     "publications"?: ConversationPublication[] | null;
     "updatedAt"?: string;
@@ -1320,6 +1368,11 @@ export interface TransformWork {
     "outputSchema"?: jsonutil$0.CanonicalValue;
 }
 
+export interface TriggerEventPresentation {
+    "event": string;
+    "behavior"?: WorkflowTriggerBehavior;
+}
+
 /**
  * TriggerExecution links an Execution to the trigger occurrence that started
  * it. The link is durable and lets signal and schedule overlap behavior select
@@ -1374,6 +1427,9 @@ export interface TriggerRegistration {
     "triggerName": string;
     "kind": WorkflowTriggerKind;
     "state": TriggerRegistrationState;
+    "revision": number;
+    "invocation"?: WorkflowTriggerInvocation | null;
+    "replacedBy"?: TriggerID;
     "nextOccurrence"?: string | null;
     "lastOccurrence"?: string | null;
     "lastLocalOccurrence"?: string;
@@ -1381,6 +1437,21 @@ export interface TriggerRegistration {
     "localOccurrenceSlots"?: string[] | null;
     "occurrences"?: TriggerOccurrence[] | null;
     "queue"?: TriggerOccurrenceID[] | null;
+    "createdAt": string;
+    "updatedAt": string;
+}
+
+export interface TriggerRegistrationPresentation {
+    "id": TriggerID;
+    "revision": number;
+    "triggerName": string;
+    "displayName": string;
+    "kind": WorkflowTriggerKind;
+    "state": TriggerRegistrationState;
+    "event"?: TriggerEventPresentation | null;
+    "schedule"?: TriggerSchedulePresentation | null;
+    "invocation"?: WorkflowTriggerInvocation | null;
+    "replacedBy"?: TriggerID;
     "createdAt": string;
     "updatedAt": string;
 }
@@ -1393,7 +1464,18 @@ export enum TriggerRegistrationState {
 
     TriggerRegistrationStateActive = "active",
     TriggerRegistrationStateDisabled = "disabled",
+    TriggerRegistrationStateRemoved = "removed",
 };
+
+export interface TriggerSchedulePresentation {
+    "calendar"?: string;
+    "interval"?: WorkflowDuration;
+    "timeZone"?: string;
+    "overlap"?: WorkflowTriggerOverlap;
+    "missed": WorkflowTriggerMissed;
+    "nextOccurrence"?: string | null;
+    "lastOccurrence"?: string | null;
+}
 
 export interface Wait {
     "id": basesession$0.WaitID;
@@ -1638,6 +1720,70 @@ export enum WorkItemType {
     WorkItemTypeReconciliation = "reconciliation",
 };
 
+export enum WorkflowActionAuthority {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowActionAuthorityLocalOnly = "localOnly",
+};
+
+export interface WorkflowActionDescriptor {
+    "kind": WorkflowActionKind;
+    "owner": WorkflowActionOwner;
+    "authority": WorkflowActionAuthority;
+    "available": boolean;
+    "disabledReason"?: string;
+    "consequence"?: string;
+    "inputSchema"?: jsonutil$0.CanonicalValue;
+    "allowedResolutions"?: WaitResolution[] | null;
+    "executionID"?: ExecutionID;
+    "workItemID"?: WorkItemID;
+    "turnID"?: basesession$0.TurnID;
+    "toolCallID"?: basesession$0.ToolCallID;
+    "waitID"?: basesession$0.WaitID;
+    "expectedBaseRevision"?: basesession$0.Revision;
+    "expectedWorkflowRevision"?: basesession$0.Revision;
+    "expectedTurnRevision"?: basesession$0.Revision;
+    "expectedExecutionRevision"?: basesession$0.Revision;
+}
+
+export enum WorkflowActionKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowActionPauseExecution = "pauseExecution",
+    WorkflowActionResumeExecution = "resumeExecution",
+    WorkflowActionCancelExecution = "cancelExecution",
+    WorkflowActionExecuteWorkItem = "executeWorkItem",
+    WorkflowActionRetryWorkItem = "retryWorkItem",
+    WorkflowActionResolveWait = "resolveWait",
+    WorkflowActionPauseTurn = "pauseTurn",
+    WorkflowActionResumeTurn = "resumeTurn",
+    WorkflowActionCancelTurn = "cancelTurn",
+    WorkflowActionContinueTurn = "continueTurn",
+    WorkflowActionExecuteToolCall = "executeToolCall",
+    WorkflowActionRetryToolCall = "retryToolCall",
+    WorkflowActionSkipToolCall = "skipToolCall",
+    WorkflowActionCompleteToolAsError = "completeToolAsError",
+};
+
+export enum WorkflowActionOwner {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowActionOwnerExecution = "execution",
+    WorkflowActionOwnerWorkItem = "workItem",
+    WorkflowActionOwnerTurn = "turn",
+    WorkflowActionOwnerToolCall = "toolCall",
+    WorkflowActionOwnerWait = "wait",
+};
+
 export interface WorkflowActivity {
     "phase": WorkflowActivityPhase;
     "summary"?: string;
@@ -1656,6 +1802,30 @@ export enum WorkflowActivityPhase {
     WorkflowActivityPhaseSignal = "signal",
     WorkflowActivityPhaseTriggered = "triggered",
     WorkflowActivityPhaseTriggerSignal = "trigger-signal",
+};
+
+export enum WorkflowAttachmentCardinality {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowAttachmentCardinalityOne = "one",
+    WorkflowAttachmentCardinalityMany = "many",
+};
+
+export interface WorkflowAttachmentInput {
+    "destination": string;
+    "attachments": attachment$0.AttachmentHandle[] | null;
+}
+
+export enum WorkflowAttachmentInteraction {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowAttachmentInteractionWorkflowData = "workflowData",
 };
 
 export interface WorkflowBlock {
@@ -1692,6 +1862,7 @@ export interface WorkflowCall {
     "internalLifecycleChild"?: boolean;
     "llmTemplate"?: WorkflowLLMInvocationTemplate | null;
     "capturedLLMInvocation"?: CapturedWorkflowLLMInvocation | null;
+    "directSettings"?: WorkflowDirectOperationSettings | null;
 
     /**
      * RetrySourceTurnID exists only while a retry boundary prepares its next
@@ -1831,6 +2002,71 @@ export interface WorkflowContextRequirement {
     "schema": jsonutil$0.CanonicalValue;
 }
 
+export interface WorkflowDestinationDisplay {
+    "destination": WorkflowDestinationRef;
+    "displayName": string;
+    "description"?: string;
+    "targetKind": WorkflowTargetKind;
+}
+
+/**
+ * WorkflowDestinationKind identifies a stable user-addressable Workflow
+ * destination. A call destination owns one invocation configuration. A
+ * binding destination owns a callable binding selection.
+ */
+export enum WorkflowDestinationKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowDestinationKindCall = "call",
+    WorkflowDestinationKindBinding = "binding",
+};
+
+/**
+ * WorkflowDestinationOverride preserves one sparse caller choice. Omission
+ * means inherit. Clear removes only the destination-specific caller choice.
+ */
+export interface WorkflowDestinationOverride {
+    "destination": WorkflowDestinationRef;
+    "state": WorkflowDestinationOverrideState;
+    "target"?: basesession$0.ArtifactSelection | null;
+    "configuration"?: basesession$0.InvocationDefaultsOverride | null;
+    "direct"?: WorkflowDirectOperationSettings | null;
+}
+
+export enum WorkflowDestinationOverrideState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowDestinationOverrideSet = "set",
+    WorkflowDestinationOverrideClear = "clear",
+};
+
+export interface WorkflowDestinationPreferenceSet {
+    "workflow": basesession$0.ArtifactSelection;
+    "overrides"?: WorkflowDestinationOverride[] | null;
+    "updatedAt": string;
+}
+
+export interface WorkflowDestinationRef {
+    "kind": WorkflowDestinationKind;
+    "callPath"?: string;
+    "bindingKey"?: string;
+}
+
+/**
+ * WorkflowDirectOperationSettings is the currently supported explicit
+ * destination-scoped setting set for direct Workflow Tool operations.
+ */
+export interface WorkflowDirectOperationSettings {
+    "arguments"?: jsonutil$0.CanonicalValue;
+    "automatic"?: boolean | null;
+}
+
 /**
  * WorkflowDuration is an ISO 8601 duration, not an arbitrary JSON value.
  * Calendar components remain separate from elapsed-time components.
@@ -1869,6 +2105,12 @@ export interface WorkflowEventWait {
     "consume"?: boolean;
 }
 
+export interface WorkflowExecutionDisplay {
+    "workflowName": string;
+    "workflowDescription"?: string;
+    "destinations"?: WorkflowDestinationDisplay[] | null;
+}
+
 /**
  * WorkflowExecutionOrigin captures the selected Workflow generation used when
  * an Execution was admitted. Bindings are captured values, not live selectors.
@@ -1881,6 +2123,45 @@ export interface WorkflowExecutionOrigin {
     "inputMessageID"?: basesession$0.MessageID;
     "replacesMessageID"?: basesession$0.MessageID;
     "replacesExecutionID"?: ExecutionID;
+    "invocation"?: WorkflowInvocation | null;
+    "display"?: WorkflowExecutionDisplay | null;
+}
+
+export interface WorkflowExecutionPresentation {
+    "executionID": ExecutionID;
+    "revision": basesession$0.Revision;
+    "state": ExecutionState;
+    "workflow"?: WorkflowExecutionDisplay | null;
+    "invocation"?: WorkflowInvocation | null;
+    "foreground": boolean;
+    "conversationScope": string;
+    "replacementMessageID"?: basesession$0.MessageID;
+    "replacementExecutionID"?: ExecutionID;
+    "progress": WorkflowExecutionProgress;
+    "workItems": WorkflowWorkItemPresentation[] | null;
+    "result"?: WorkflowExecutionResultPresentation | null;
+    "publications"?: ConversationPublicationProjection[] | null;
+    "actions": WorkflowActionDescriptor[] | null;
+    "outcome"?: ExecutionOutcome | null;
+    "createdAt": string;
+    "updatedAt": string;
+}
+
+export interface WorkflowExecutionProgress {
+    "totalWorkItems": number;
+    "completedWorkItems": number;
+    "failedWorkItems": number;
+    "waitingWorkItems": number;
+    "runningWorkItems": number;
+    "pendingWaits": number;
+    "attemptCount": number;
+}
+
+export interface WorkflowExecutionResultPresentation {
+    "present": boolean;
+    "value"?: jsonutil$0.CanonicalValue;
+    "sourceFrameID"?: ProgramFrameID;
+    "media"?: WorkflowResultMedia[] | null;
 }
 
 export interface WorkflowFail {
@@ -1932,6 +2213,18 @@ export interface WorkflowInteraction {
     "message"?: basesession$0.ConversationMessage | null;
     "conversation"?: basesession$0.ConversationBoundary | null;
     "history"?: basesession$0.ConversationMessage[] | null;
+}
+
+/**
+ * WorkflowInvocation captures accepted public invocation facts. Base Turn
+ * operation preparation remains the immutable detailed execution evidence.
+ */
+export interface WorkflowInvocation {
+    "input": jsonutil$0.CanonicalValue;
+    "configuration": basesession$0.SessionConfiguration;
+    "destinationOverrides"?: WorkflowDestinationOverride[] | null;
+    "turnLimits"?: basesession$0.TurnLimits | null;
+    "executionLimits"?: ExecutionBudget | null;
 }
 
 export interface WorkflowLLMInstruction {
@@ -2079,9 +2372,13 @@ export enum WorkflowPortDirection {
 export interface WorkflowProjection {
     "schemaVersion": string;
     "sessionID": basesession$0.SessionID;
-    "sessionRevision": basesession$0.Revision;
+    "workflowRevision": basesession$0.Revision;
     "activities": Activity[] | null;
     "executions": Execution[] | null;
+    "presentations": WorkflowExecutionPresentation[] | null;
+    "publications": ConversationPublicationProjection[] | null;
+    "destinationPreferences": WorkflowDestinationPreferenceSet[] | null;
+    "triggers": TriggerRegistrationPresentation[] | null;
     "stepOutcomes": WorkflowStepOutcomeProjection[] | null;
 }
 
@@ -2159,6 +2456,12 @@ export interface WorkflowResourceRate {
     "burst"?: number;
 }
 
+export interface WorkflowResultMedia {
+    "workItemID": WorkItemID;
+    "sourceStepID": string;
+    "contents": spec$0.ToolOutputItemUnion[] | null;
+}
+
 export interface WorkflowReturn {
     "to"?: WorkflowReturnDestination;
     "value": WorkflowValue;
@@ -2220,6 +2523,7 @@ export interface WorkflowScopeContext {
     "operation"?: jsonutil$0.CanonicalValue | null;
     "completed"?: jsonutil$0.CanonicalValue | null;
     "ports"?: PortInput[] | null;
+    "attachments"?: WorkflowAttachmentInput[] | null;
     "channelAliases"?: { [_ in string]?: string } | null;
     "saga"?: WorkflowSagaScope | null;
     "cleanup"?: boolean;
@@ -2368,6 +2672,20 @@ export interface WorkflowSubscriptionState {
     "bytes"?: number;
 }
 
+export enum WorkflowTargetKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowTargetTool = "tool",
+    WorkflowTargetMCPTool = "mcpTool",
+    WorkflowTargetWorkflow = "workflow",
+    WorkflowTargetAgent = "agent",
+    WorkflowTargetModel = "model",
+    WorkflowTargetProviderTool = "providerTool",
+};
+
 export interface WorkflowTargetSetState {
     "name": string;
     "members": string[] | null;
@@ -2377,6 +2695,29 @@ export interface WorkflowTargetSetState {
 export interface WorkflowTransform {
     "value": WorkflowValue;
     "outputSchema"?: jsonutil$0.CanonicalValue;
+}
+
+export enum WorkflowTriggerBehavior {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowTriggerBehaviorStart = "start",
+    WorkflowTriggerBehaviorSignal = "signal",
+    WorkflowTriggerBehaviorStartOrSignal = "start-or-signal",
+};
+
+/**
+ * WorkflowTriggerInvocation captures the selection and invocation facts used
+ * when a trigger registration was created or replaced.
+ */
+export interface WorkflowTriggerInvocation {
+    "workflow": basesession$0.ArtifactSelection;
+    "bindings"?: { [_ in string]?: basesession$0.ArtifactSelection } | null;
+    "configuration": basesession$0.SessionConfiguration;
+    "turnLimits"?: basesession$0.TurnLimits | null;
+    "executionLimits"?: ExecutionBudget | null;
 }
 
 /**
@@ -2392,6 +2733,34 @@ export enum WorkflowTriggerKind {
 
     WorkflowTriggerKindEvent = "event",
     WorkflowTriggerKindSchedule = "schedule",
+};
+
+export interface WorkflowTriggerMissed {
+    "mode"?: WorkflowTriggerMissedMode;
+    "maxOccurrences"?: number;
+}
+
+export enum WorkflowTriggerMissedMode {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowTriggerMissedSkip = "skip",
+    WorkflowTriggerMissedLatest = "latest",
+    WorkflowTriggerMissedCatchUp = "catch-up",
+};
+
+export enum WorkflowTriggerOverlap {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowTriggerOverlapAllow = "allow",
+    WorkflowTriggerOverlapSkip = "skip",
+    WorkflowTriggerOverlapQueue = "queue",
+    WorkflowTriggerOverlapReplace = "replace",
 };
 
 /**
@@ -2441,4 +2810,17 @@ export interface WorkflowWaitFilter {
     "steps": WorkflowStepOutcome[] | null;
     "scope": WorkflowScopeContext;
     "time": string;
+}
+
+export interface WorkflowWorkItemPresentation {
+    "id": WorkItemID;
+    "frameID": ProgramFrameID;
+    "type": WorkItemType;
+    "state": WorkItemState;
+    "displayName": string;
+    "attemptIDs"?: AttemptID[] | null;
+    "baseTurnID"?: basesession$0.TurnID;
+    "error"?: SanitizedError | null;
+    "createdAt": string;
+    "updatedAt": string;
 }

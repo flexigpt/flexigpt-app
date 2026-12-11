@@ -67,16 +67,36 @@ export function GetConversation(sessionID: basesession$0.SessionID): $Cancellabl
     return $Call.ByName("main.WorkflowSessionWrapper.GetConversation", sessionID);
 }
 
+export function GetSessionReadResult(sessionID: basesession$0.SessionID): $CancellablePromise<workflowruntime$0.UnifiedSessionReadResult> {
+    return $Call.ByName("main.WorkflowSessionWrapper.GetSessionReadResult", sessionID);
+}
+
 export function GetSessionSnapshot(sessionID: basesession$0.SessionID): $CancellablePromise<workflowruntime$0.UnifiedSessionSnapshot> {
     return $Call.ByName("main.WorkflowSessionWrapper.GetSessionSnapshot", sessionID);
+}
+
+export function GetTriggerRegistration(sessionID: basesession$0.SessionID, triggerID: workflowsession$0.TriggerID): $CancellablePromise<workflowsession$0.TriggerRegistrationPresentation> {
+    return $Call.ByName("main.WorkflowSessionWrapper.GetTriggerRegistration", sessionID, triggerID);
 }
 
 export function GetTurnSnapshot(turnID: basesession$0.TurnID): $CancellablePromise<workflowruntime$0.UnifiedTurnSnapshot> {
     return $Call.ByName("main.WorkflowSessionWrapper.GetTurnSnapshot", turnID);
 }
 
+export function GetWorkflowDestinationPreferences(sessionID: basesession$0.SessionID, selection: workflowruntime$0.WorkflowSelectionRequest | null): $CancellablePromise<[workflowsession$0.WorkflowDestinationPreferenceSet, boolean]> {
+    return $Call.ByName("main.WorkflowSessionWrapper.GetWorkflowDestinationPreferences", sessionID, selection);
+}
+
 export function GetWorkflowEntryDescription(request: workflowruntime$0.WorkflowEntryDescriptionRequest): $CancellablePromise<workflowruntime$0.WorkflowEntryDescription> {
     return $Call.ByName("main.WorkflowSessionWrapper.GetWorkflowEntryDescription", request);
+}
+
+export function ListTriggerRegistrations(sessionID: basesession$0.SessionID): $CancellablePromise<workflowsession$0.TriggerRegistrationPresentation[] | null> {
+    return $Call.ByName("main.WorkflowSessionWrapper.ListTriggerRegistrations", sessionID);
+}
+
+export function ListWorkflowBindingOptions(request: workflowruntime$0.WorkflowBindingOptionRequest): $CancellablePromise<workflowruntime$0.WorkflowBindingOption[] | null> {
+    return $Call.ByName("main.WorkflowSessionWrapper.ListWorkflowBindingOptions", request);
 }
 
 export function ListWorkflowOptions(): $CancellablePromise<workflowruntime$0.WorkflowCatalogOption[] | null> {
@@ -107,12 +127,20 @@ export function PreviewInstructionSkill(request: basesession$0.InstructionSkillP
     return $Call.ByName("main.WorkflowSessionWrapper.PreviewInstructionSkill", request);
 }
 
-export function PublishConversation(command: workflowsession$0.PublishConversationCommand): $CancellablePromise<workflowsession$0.CommandReceipt | null> {
-    return $Call.ByName("main.WorkflowSessionWrapper.PublishConversation", command);
+export function PublishExecutionResult(command: workflowruntime$0.PublishExecutionResultCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
+    return $Call.ByName("main.WorkflowSessionWrapper.PublishExecutionResult", command);
 }
 
 export function ReadAppResource(request: basesession$0.ReadAppResourceRequest): $CancellablePromise<basesession$0.AppResourceReadResult> {
     return $Call.ByName("main.WorkflowSessionWrapper.ReadAppResource", request);
+}
+
+export function RegisterWorkflowTriggers(command: workflowruntime$0.TriggerRegistrationCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
+    return $Call.ByName("main.WorkflowSessionWrapper.RegisterWorkflowTriggers", command);
+}
+
+export function RemoveTriggerRegistration(command: workflowruntime$0.RemoveTriggerRegistrationCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
+    return $Call.ByName("main.WorkflowSessionWrapper.RemoveTriggerRegistration", command);
 }
 
 export function RenameSession(command: basesession$0.RenameSessionCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
@@ -157,6 +185,10 @@ export function SetAutomationHold(command: basesession$0.SetAutomationHoldComman
 
 export function SetTriggerRegistrationState(command: workflowsession$0.SetTriggerRegistrationStateCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
     return $Call.ByName("main.WorkflowSessionWrapper.SetTriggerRegistrationState", command);
+}
+
+export function SetWorkflowDestinationPreferences(command: workflowruntime$0.SetWorkflowDestinationPreferencesCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
+    return $Call.ByName("main.WorkflowSessionWrapper.SetWorkflowDestinationPreferences", command);
 }
 
 export function SignalExecution(command: workflowsession$0.SignalExecutionCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {

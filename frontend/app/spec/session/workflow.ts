@@ -1,3 +1,4 @@
+import type { ToolOutputItemUnion } from '@/spec/inference';
 import type {
 	CapturedInvocation,
 	ConversationBoundary,
@@ -33,7 +34,13 @@ import type {
 	WaitID,
 } from '@/spec/session/base_core';
 import type { DirectToolInvocation, ToolExecutionResult } from '@/spec/session/base_tool';
-import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
+import type {
+	WorkflowAttachmentSubmissionInput,
+	WorkflowDestinationOverride,
+	WorkflowDestinationPreferenceSet,
+	WorkflowDestinationRef,
+	WorkflowSelectionRequest,
+} from '@/spec/session/workflow_base';
 
 /**
  * Durable Workflow extension and unified BaseSession plus Workflow contracts.
@@ -41,22 +48,51 @@ import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 
 export type WorkflowExecutionID = string;
 
-type WorkflowActivityID = string;
-type WorkflowProgramFrameID = string;
-type WorkflowAttemptID = string;
-type WorkflowTriggerID = string;
-type WorkflowTriggerOccurrenceID = string;
-type WorkflowEffectRecordID = string;
+export type WorkflowActivityID = string;
+export type WorkflowProgramFrameID = string;
+export type WorkflowAttemptID = string;
+export type WorkflowTriggerID = string;
+export type WorkflowTriggerOccurrenceID = string;
+export type WorkflowEffectRecordID = string;
 
 export type WorkflowWorkItemID = string;
 
 /** @public */
 export const WorkflowRecoveryWorkItemID: WorkflowWorkItemID = 'recovery';
 
-type WorkflowDuration = string;
+export type WorkflowDuration = string;
+
+export enum WorkflowActivityActionKind {
+	Tool = 'tool',
+}
+
+export enum WorkflowActionAuthority {
+	LocalOnly = 'localOnly',
+}
 
 export enum WorkflowActionKind {
-	Tool = 'tool',
+	PauseExecution = 'pauseExecution',
+	ResumeExecution = 'resumeExecution',
+	CancelExecution = 'cancelExecution',
+	ExecuteWorkItem = 'executeWorkItem',
+	RetryWorkItem = 'retryWorkItem',
+	ResolveWait = 'resolveWait',
+	PauseTurn = 'pauseTurn',
+	ResumeTurn = 'resumeTurn',
+	CancelTurn = 'cancelTurn',
+	ContinueTurn = 'continueTurn',
+	ExecuteToolCall = 'executeToolCall',
+	RetryToolCall = 'retryToolCall',
+	SkipToolCall = 'skipToolCall',
+	CompleteToolAsError = 'completeToolAsError',
+}
+
+export enum WorkflowActionOwner {
+	Execution = 'execution',
+	WorkItem = 'workItem',
+	Turn = 'turn',
+	ToolCall = 'toolCall',
+	Wait = 'wait',
 }
 
 export enum WorkflowActivityKind {
@@ -191,6 +227,31 @@ export enum WorkflowTriggerOccurrenceState {
 export enum WorkflowTriggerRegistrationState {
 	Active = 'active',
 	Disabled = 'disabled',
+	Removed = 'removed',
+}
+
+export enum WorkflowTriggerBehavior {
+	Start = 'start',
+	Signal = 'signal',
+	StartOrSignal = 'start-or-signal',
+}
+
+export interface WorkflowTriggerMissed {
+	mode?: WorkflowTriggerMissedMode;
+	maxOccurrences?: number;
+}
+
+export enum WorkflowTriggerMissedMode {
+	Skip = 'skip',
+	Latest = 'latest',
+	CatchUp = 'catch-up',
+}
+
+export enum WorkflowTriggerOverlap {
+	Allow = 'allow',
+	Skip = 'skip',
+	Queue = 'queue',
+	Replace = 'replace',
 }
 
 export enum WorkflowWaitKind {
@@ -336,6 +397,26 @@ export interface WorkflowExternalReceipt {
 	effectState?: WorkflowEffectState;
 }
 
+export interface WorkflowActionDescriptor {
+	kind: WorkflowActionKind;
+	owner: WorkflowActionOwner;
+	authority: WorkflowActionAuthority;
+	available: boolean;
+	disabledReason?: string;
+	consequence?: string;
+	inputSchema?: SessionOpaqueJSON;
+	allowedResolutions?: WorkflowWaitResolution[];
+	executionID?: WorkflowExecutionID;
+	workItemID?: WorkflowWorkItemID;
+	turnID?: TurnID;
+	toolCallID?: ToolCallID;
+	waitID?: WaitID;
+	expectedBaseRevision?: SessionRevision;
+	expectedWorkflowRevision?: SessionRevision;
+	expectedTurnRevision?: SessionRevision;
+	expectedExecutionRevision?: SessionRevision;
+}
+
 /** @public */
 export interface WorkflowExecutionBudgetCost {
 	amount: number;
@@ -392,7 +473,7 @@ export interface WorkflowEffectContract {
 interface WorkflowActionActivity {
 	title: string;
 	summary?: string;
-	actionKind?: WorkflowActionKind;
+	actionKind?: WorkflowActivityActionKind;
 	outcome?: string;
 	output?: SessionOpaqueJSON;
 	error?: WorkflowSanitizedError;
@@ -960,7 +1041,37 @@ interface WorkflowProgramFrame {
 	evaluation?: WorkflowEvaluationBoundary;
 }
 
-interface WorkflowExecutionOrigin {
+export enum WorkflowTargetKind {
+	Tool = 'tool',
+	MCPTool = 'mcpTool',
+	Workflow = 'workflow',
+	Agent = 'agent',
+	Model = 'model',
+	ProviderTool = 'providerTool',
+}
+
+export interface WorkflowDestinationDisplay {
+	destination: WorkflowDestinationRef;
+	displayName: string;
+	description?: string;
+	targetKind: WorkflowTargetKind;
+}
+
+export interface WorkflowExecutionDisplay {
+	workflowName: string;
+	workflowDescription?: string;
+	destinations?: WorkflowDestinationDisplay[];
+}
+
+export interface WorkflowInvocation {
+	input: SessionOpaqueJSON;
+	configuration: SessionConfiguration;
+	destinationOverrides?: WorkflowDestinationOverride[];
+	turnLimits?: TurnLimits;
+	executionLimits?: WorkflowExecutionBudget;
+}
+
+export interface WorkflowExecutionOrigin {
 	workflow: SessionArtifactPin;
 	bindingGeneration: SessionRevision;
 	bindings?: Record<string, SessionArtifactSelection>;
@@ -968,6 +1079,8 @@ interface WorkflowExecutionOrigin {
 	inputMessageID?: MessageID;
 	replacesMessageID?: MessageID;
 	replacesExecutionID?: WorkflowExecutionID;
+	invocation?: WorkflowInvocation;
+	display?: WorkflowExecutionDisplay;
 }
 
 interface WorkflowTriggerExecution {
@@ -1207,6 +1320,9 @@ interface WorkflowTriggerRegistration {
 	triggerName: string;
 	kind: WorkflowTriggerKind;
 	state: WorkflowTriggerRegistrationState;
+	revision: number;
+	invocation?: WorkflowTriggerInvocation;
+	replacedBy?: WorkflowTriggerID;
 	nextOccurrence?: string;
 	lastOccurrence?: string;
 	lastLocalOccurrence?: string;
@@ -1218,6 +1334,92 @@ interface WorkflowTriggerRegistration {
 	updatedAt: string;
 }
 
+export interface WorkflowTriggerEventPresentation {
+	event: string;
+	behavior?: WorkflowTriggerBehavior;
+}
+
+export interface WorkflowTriggerSchedulePresentation {
+	calendar?: string;
+	interval?: WorkflowDuration;
+	timeZone?: string;
+	overlap?: WorkflowTriggerOverlap;
+	missed: WorkflowTriggerMissed;
+	nextOccurrence?: string;
+	lastOccurrence?: string;
+}
+
+export interface WorkflowTriggerRegistrationPresentation {
+	id: WorkflowTriggerID;
+	revision: number;
+	triggerName: string;
+	displayName: string;
+	kind: WorkflowTriggerKind;
+	state: WorkflowTriggerRegistrationState;
+	event?: WorkflowTriggerEventPresentation;
+	schedule?: WorkflowTriggerSchedulePresentation;
+	invocation?: WorkflowTriggerInvocation;
+	replacedBy?: WorkflowTriggerID;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface WorkflowResultMedia {
+	workItemID: WorkflowWorkItemID;
+	sourceStepID: string;
+	contents: ToolOutputItemUnion[];
+}
+
+export interface WorkflowExecutionResultPresentation {
+	present: boolean;
+	value?: SessionOpaqueJSON;
+	sourceFrameID?: WorkflowProgramFrameID;
+	media?: WorkflowResultMedia[];
+}
+
+export interface WorkflowExecutionProgress {
+	totalWorkItems: number;
+	completedWorkItems: number;
+	failedWorkItems: number;
+	waitingWorkItems: number;
+	runningWorkItems: number;
+	pendingWaits: number;
+	attemptCount: number;
+}
+
+export interface WorkflowWorkItemPresentation {
+	id: WorkflowWorkItemID;
+	frameID: WorkflowProgramFrameID;
+	type: WorkflowWorkItemType;
+	state: WorkflowWorkItemState;
+	displayName: string;
+	attemptIDs?: WorkflowAttemptID[];
+	baseTurnID?: TurnID;
+	error?: WorkflowSanitizedError;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface WorkflowExecutionPresentation {
+	executionID: WorkflowExecutionID;
+	revision: SessionRevision;
+	state: WorkflowExecutionState;
+	workflow?: WorkflowExecutionDisplay;
+	invocation?: WorkflowInvocation;
+	foreground: boolean;
+	conversationScope: string;
+	replacementMessageID?: MessageID;
+	replacementExecutionID?: WorkflowExecutionID;
+	progress: WorkflowExecutionProgress;
+	workItems: WorkflowWorkItemPresentation[];
+	result?: WorkflowExecutionResultPresentation;
+	publications?: WorkflowConversationPublicationProjection[];
+	actions: WorkflowActionDescriptor[];
+	outcome?: WorkflowExecutionOutcome;
+	createdAt: string;
+	updatedAt: string;
+}
+
 export interface WorkflowSelection {
 	workflow: SessionArtifactSelection;
 	bindings?: Record<string, SessionArtifactSelection>;
@@ -1225,11 +1427,39 @@ export interface WorkflowSelection {
 	updatedAt: string;
 }
 
-interface WorkflowClosing {
+export interface WorkflowSessionCloseProgress {
+	pendingSubmissions: number;
+	activeExecutions: number;
+	pendingPublications: number;
+	activeTurns: number;
+}
+
+export enum WorkflowSessionClosingPhase {
+	Cancelling = 'cancelling',
+	Settling = 'settling',
+	Deleting = 'deleting',
+	Failed = 'failed',
+}
+
+export interface WorkflowClosing {
 	commandID: CommandID;
 	baseDeleteCommandID: CommandID;
+	updatedAt: string;
+	phase: WorkflowSessionClosingPhase;
+	progress: WorkflowSessionCloseProgress;
+	failure?: WorkflowSanitizedError;
+	retryable: boolean;
+	retryCommandID?: CommandID;
 	requestedAt: string;
 	reason?: string;
+}
+
+export interface WorkflowSessionInitialization {
+	commandID: CommandID;
+	completionCommandID: CommandID;
+	selection: WorkflowSelection;
+	requestedAt: string;
+	updatedAt: string;
 }
 
 interface WorkflowSubmission {
@@ -1262,9 +1492,19 @@ interface WorkflowConversationPublication {
 	updatedAt: string;
 }
 
+export interface WorkflowConversationPublicationProjection {
+	commandID: CommandID;
+	executionID?: WorkflowExecutionID;
+	boundary: ConversationBoundary;
+	state: WorkflowConversationPublicationState;
+	messageIDs?: MessageID[];
+	error?: WorkflowSanitizedError;
+	updatedAtUnixMilli: number;
+}
+
 export interface WorkflowCommandMeta {
 	id: CommandID;
-	expectedSessionRevision?: SessionRevision;
+	expectedWorkflowRevision?: SessionRevision;
 	expectedExecutionRevision?: SessionRevision;
 	expectedBindingGeneration?: SessionRevision;
 }
@@ -1274,15 +1514,18 @@ export interface WorkflowCommandReceipt {
 	accepted: boolean;
 	pending?: boolean;
 	duplicate?: boolean;
+	committed: boolean;
+	derivedIndexPending?: boolean;
 	sessionID?: SessionID;
 	executionID?: WorkflowExecutionID;
-	sessionRevision?: SessionRevision;
+	workflowRevision?: SessionRevision;
 	executionRevision?: SessionRevision;
 	activityIDs?: WorkflowActivityID[];
 	workItemIDs?: WorkflowWorkItemID[];
 	messageIDs?: MessageID[];
 	waitIDs?: WaitID[];
 	appInstanceIDs?: AppInstanceID[];
+	triggerIDs?: WorkflowTriggerID[];
 	message?: string;
 }
 
@@ -1297,9 +1540,11 @@ export interface WorkflowState {
 	workflowInitialized: boolean;
 	revision: SessionRevision;
 	workflowSelection?: WorkflowSelection;
+	workflowInitialization?: WorkflowSessionInitialization;
 	closing?: WorkflowClosing;
 	foregroundExecutionID?: WorkflowExecutionID;
 	foregroundSubmissionID?: CommandID;
+	destinationPreferences?: WorkflowDestinationPreferenceSet[];
 	submissions?: WorkflowSubmission[];
 	publications?: WorkflowConversationPublication[];
 	updatedAt?: string;
@@ -1323,9 +1568,11 @@ export interface WorkflowSession {
 	workflowRevision: SessionRevision;
 	workflowUpdatedAt: string;
 	workflowSelection?: WorkflowSelection;
+	workflowInitialization?: WorkflowSessionInitialization;
 	closing?: WorkflowClosing;
 	foregroundExecutionID?: WorkflowExecutionID;
 	foregroundSubmissionID?: CommandID;
+	destinationPreferences?: WorkflowDestinationPreferenceSet[];
 	submissions?: WorkflowSubmission[];
 	publications?: WorkflowConversationPublication[];
 	timeline?: WorkflowActivity[];
@@ -1334,6 +1581,33 @@ export interface WorkflowSession {
 	triggers?: WorkflowTriggerRegistration[];
 	workflowEventSequence: number;
 	workflowCommands?: WorkflowCommandRecord[];
+}
+
+export interface WorkflowTriggerInvocation {
+	workflow: SessionArtifactSelection;
+	bindings?: Record<string, SessionArtifactSelection>;
+	configuration: SessionConfiguration;
+	turnLimits?: TurnLimits;
+	executionLimits?: WorkflowExecutionBudget;
+}
+
+export interface WorkflowState {
+	workflowInitialized: boolean;
+	revision: SessionRevision;
+	workflowSelection?: WorkflowSelection;
+	workflowInitialization?: WorkflowSessionInitialization;
+	closing?: WorkflowClosing;
+	foregroundExecutionID?: WorkflowExecutionID;
+	foregroundSubmissionID?: CommandID;
+	submissions?: WorkflowSubmission[];
+	publications?: WorkflowConversationPublication[];
+	updatedAt?: string;
+	activities?: WorkflowActivity[];
+	executions?: WorkflowExecution[];
+	conversationOwnership?: WorkflowConversationOwnershipState[];
+	triggers?: WorkflowTriggerRegistration[];
+	eventSequence: number;
+	commands?: WorkflowCommandRecord[];
 }
 
 interface WorkflowRuntimeEvent {
@@ -1378,10 +1652,46 @@ interface WorkflowStepOutcomeProjection {
 export interface WorkflowProjection {
 	schemaVersion: string;
 	sessionID: SessionID;
-	sessionRevision: SessionRevision;
+	workflowRevision: SessionRevision;
 	activities: WorkflowActivity[];
 	executions: WorkflowExecution[];
+	presentations: WorkflowExecutionPresentation[];
+	publications: WorkflowConversationPublicationProjection[];
+	destinationPreferences: WorkflowDestinationPreferenceSet[];
+	triggers: WorkflowTriggerRegistrationPresentation[];
 	stepOutcomes: WorkflowStepOutcomeProjection[];
+}
+
+export enum UnifiedSessionReadState {
+	Available = 'available',
+	Initializing = 'initializing',
+	Closing = 'closing',
+	Deleted = 'deleted',
+	Unavailable = 'unavailable',
+}
+
+export interface UnifiedTimelineItem {
+	kind: string;
+	occurredAtUnixMilli: number;
+	tieBreaker: string;
+	message?: ConversationMessage;
+	activity?: WorkflowActivity;
+}
+
+export interface UnifiedWaitRelation {
+	baseTurnID: TurnID;
+	baseWaitID: WaitID;
+	executionID: WorkflowExecutionID;
+	workItemID: WorkflowWorkItemID;
+	workflowWaitID?: WaitID;
+}
+
+export interface UnifiedSessionPresentation {
+	authorityBoundary: WorkflowActionAuthority;
+	timeline: UnifiedTimelineItem[];
+	executions: WorkflowExecutionPresentation[];
+	actions: WorkflowActionDescriptor[];
+	waitRelations: UnifiedWaitRelation[];
 }
 
 export interface UnifiedSessionSnapshot {
@@ -1389,10 +1699,18 @@ export interface UnifiedSessionSnapshot {
 	workflow: WorkflowProjection;
 	selection?: WorkflowSelection;
 	closing?: WorkflowClosing;
+	initialization?: WorkflowSessionInitialization;
 	ready: boolean;
 	foregroundExecutionID?: WorkflowExecutionID;
 	baseEventSequence: number;
 	workflowEventSequence: number;
+	presentation: UnifiedSessionPresentation;
+}
+
+export interface UnifiedSessionReadResult {
+	state: UnifiedSessionReadState;
+	snapshot?: UnifiedSessionSnapshot;
+	message?: string;
 }
 
 /** @public */
@@ -1407,6 +1725,7 @@ export interface WorkflowTurnProvenance {
 export interface UnifiedTurnSnapshot {
 	base: TurnSnapshot;
 	workflow?: WorkflowTurnProvenance[];
+	actions: WorkflowActionDescriptor[];
 }
 
 /**
@@ -1459,6 +1778,7 @@ export interface WorkflowSessionCommandReceipt {
 	commandID: CommandID;
 	accepted: boolean;
 	committed: boolean;
+	derivedIndexPending?: boolean;
 	duplicate?: boolean;
 	pending?: boolean;
 	sessionID?: SessionID;
@@ -1476,6 +1796,7 @@ export interface WorkflowSessionCommandReceipt {
 	waitIDs?: WaitID[];
 	activityIDs?: WorkflowActivityID[];
 	workItemIDs?: WorkflowWorkItemID[];
+	triggerIDs?: WorkflowTriggerID[];
 	appInstanceIDs?: AppInstanceID[];
 	rejection?: WorkflowSessionCommandRejection;
 	preparationFailure?: WorkflowSessionPreparationFailure;
@@ -1500,11 +1821,17 @@ export interface WorkflowSessionDeleteCommand {
 export interface WorkflowSubmissionInput {
 	message?: UserInput;
 	data?: SessionOpaqueJSON;
+	attachments?: WorkflowAttachmentSubmissionInput[];
 }
 
 export interface WorkflowSubmissionLimits {
 	turn?: TurnLimits;
 	execution?: WorkflowExecutionBudget;
+}
+
+export interface WorkflowResultSourceReference {
+	executionID: WorkflowExecutionID;
+	expectedExecutionRevision?: SessionRevision;
 }
 
 export interface WorkflowSubmissionCommand {
@@ -1516,6 +1843,8 @@ export interface WorkflowSubmissionCommand {
 	workflowSelection?: WorkflowSelectionRequest;
 	bindings?: Record<string, SessionArtifactSelection>;
 	limits?: WorkflowSubmissionLimits;
+	destinationOverrides?: WorkflowDestinationOverride[];
+	resultSource?: WorkflowResultSourceReference;
 	replaceMessageID?: MessageID;
 	carryForwardToolResultIDs?: ToolResultID[];
 }
@@ -1527,6 +1856,7 @@ export interface WorkflowPreparationRequest {
 	workflowSelection?: WorkflowSelectionRequest;
 	bindings?: Record<string, SessionArtifactSelection>;
 	limits?: WorkflowSubmissionLimits;
+	destinationOverrides?: WorkflowDestinationOverride[];
 }
 
 export interface WorkflowSetTriggerRegistrationStateCommand {
@@ -1534,6 +1864,30 @@ export interface WorkflowSetTriggerRegistrationStateCommand {
 	sessionID: SessionID;
 	triggerID: WorkflowTriggerID;
 	state: WorkflowTriggerRegistrationState;
+}
+
+export interface WorkflowTriggerRegistrationCommand {
+	meta: WorkflowSessionCommandMeta;
+	sessionID: SessionID;
+	workflowSelection?: WorkflowSelectionRequest;
+	configuration?: SessionConfiguration;
+	bindings?: Record<string, SessionArtifactSelection>;
+	limits?: WorkflowSubmissionLimits;
+	triggerNames?: string[];
+	replaceTriggerIDs?: WorkflowTriggerID[];
+}
+
+export interface WorkflowRemoveTriggerRegistrationCommand {
+	meta: WorkflowSessionCommandMeta;
+	sessionID: SessionID;
+	triggerID: WorkflowTriggerID;
+}
+
+export interface WorkflowSetWorkflowDestinationPreferencesCommand {
+	meta: WorkflowSessionCommandMeta;
+	sessionID: SessionID;
+	workflowSelection?: WorkflowSelectionRequest;
+	overrides: WorkflowDestinationOverride[];
 }
 
 export interface WorkflowAcceptTriggerEventCommand {
@@ -1601,11 +1955,9 @@ export interface WorkflowResolveWaitCommand {
 	actor?: WorkflowHumanActor;
 }
 
-export interface WorkflowPublishConversationCommand {
-	meta: WorkflowCommandMeta;
+export interface WorkflowPublishExecutionResultCommand {
+	meta: WorkflowSessionCommandMeta;
 	sessionID: SessionID;
-	executionID?: WorkflowExecutionID;
+	executionID: WorkflowExecutionID;
 	boundary: ConversationBoundary;
-	source: MessageProvenance;
-	messages: ConversationMessage[];
 }

@@ -30,27 +30,31 @@ export function WorkflowWorkItemChips({ items, onExecute, onRetry }: WorkflowWor
 						<span className="max-w-64 truncate">
 							{scopeLabel} · Workflow step · {item.label}
 						</span>
-						{item.canExecute ? (
+						{item.canExecute || item.executeDisabledReason ? (
 							<button
 								type="button"
 								className="btn btn-ghost btn-xs gap-1 rounded-lg px-1 shadow-none"
+								disabled={!item.canExecute}
 								onClick={() => {
 									onExecute(item);
 								}}
 								aria-label={`Execute ${scopeLabel.toLocaleLowerCase()} Workflow step: ${item.label}`}
+								title={item.executeDisabledReason}
 							>
 								<FiPlay size={13} />
 								Execute
 							</button>
 						) : null}
-						{item.canRetry ? (
+						{item.canRetry || item.retryDisabledReason ? (
 							<button
 								type="button"
 								className="btn btn-ghost btn-xs gap-1 rounded-lg px-1 shadow-none"
+								disabled={!item.canRetry}
 								onClick={() => {
 									onRetry(item);
 								}}
 								aria-label={`Retry ${scopeLabel.toLocaleLowerCase()} Workflow step: ${item.label}`}
+								title={item.retryDisabledReason}
 							>
 								<FiRefreshCw size={13} />
 								Retry

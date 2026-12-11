@@ -54,6 +54,7 @@ export const ConversationSearch = forwardRef<ConversationSearchHandle, Conversat
 			deleteTarget,
 			deleteLoading,
 			deleteError,
+			deleteClosingMessage,
 			askDeleteSession,
 			cancelDeleteConversation,
 			confirmDeleteConversation,
@@ -200,13 +201,21 @@ export const ConversationSearch = forwardRef<ConversationSearchHandle, Conversat
 					isOpen={!!deleteTarget}
 					onClose={cancelDeleteConversation}
 					onConfirm={confirmDeleteConversation}
-					title={deleteError ? 'Deletion failed. Retry?' : 'Delete conversation?'}
+					title={
+						deleteError
+							? 'Deletion failed. Retry?'
+							: deleteClosingMessage
+								? 'Deletion in progress'
+								: 'Delete conversation?'
+					}
 					message={
 						deleteError
 							? `${deleteError}\n\nThe conversation remains available. Retry deletion when ready.`
-							: workflowSessionDeleteMessage(deleteTarget?.title)
+							: deleteClosingMessage
+								? deleteClosingMessage
+								: workflowSessionDeleteMessage(deleteTarget?.title)
 					}
-					confirmButtonText={deleteLoading ? 'Deleting…' : 'Delete'}
+					confirmButtonText={deleteLoading ? 'Deleting…' : deleteError ? 'Retry deletion' : 'Delete'}
 				/>
 			</div>
 		);

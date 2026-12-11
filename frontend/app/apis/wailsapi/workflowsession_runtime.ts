@@ -42,19 +42,20 @@ import type {
 	WorkflowSessionPage,
 } from '@/spec/session/store';
 import type {
+	UnifiedSessionReadResult,
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
 	WorkflowAcceptTriggerEventCommand,
 	WorkflowCancelExecutionCommand,
 	WorkflowCommandMeta,
-	WorkflowCommandReceipt,
 	WorkflowExecuteWorkItemsCommand,
 	WorkflowExecution,
 	WorkflowExecutionID,
 	WorkflowPauseExecutionCommand,
 	WorkflowPreparationRequest,
 	WorkflowProjection,
-	WorkflowPublishConversationCommand,
+	WorkflowPublishExecutionResultCommand,
+	WorkflowRemoveTriggerRegistrationCommand,
 	WorkflowResolveWaitCommand,
 	WorkflowResumeExecutionCommand,
 	WorkflowRetryWorkItemCommand,
@@ -65,11 +66,20 @@ import type {
 	WorkflowSessionDeleteCommand,
 	WorkflowSessionEvent,
 	WorkflowSetTriggerRegistrationStateCommand,
+	WorkflowSetWorkflowDestinationPreferencesCommand,
 	WorkflowSignalExecutionCommand,
 	WorkflowSubmissionCommand,
+	WorkflowTriggerID,
+	WorkflowTriggerRegistrationCommand,
+	WorkflowTriggerRegistrationPresentation,
 } from '@/spec/session/workflow';
 import type {
+	WorkflowBindingOption,
+	WorkflowBindingOptionRequest,
 	WorkflowCatalogOption,
+	WorkflowDestinationOverride,
+	WorkflowDestinationPreferenceSet,
+	WorkflowDestinationRef,
 	WorkflowEntryDescription,
 	WorkflowEntryDescriptionRequest,
 	WorkflowPreparationSummary,
@@ -78,12 +88,15 @@ import type {
 import { SessionAutomationHoldScope } from '@/spec/session/base';
 import { DirectToolOrigin, DirectToolTargetKind, SessionWaitResolution } from '@/spec/session/base_tool';
 import { WorkflowTriggerRegistrationState, WorkflowWaitResolution } from '@/spec/session/workflow';
+import { WorkflowDestinationKind, WorkflowDestinationOverrideState } from '@/spec/session/workflow_base';
 
 import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
 import { enumToWails, fromWails, goBytesToWails, toWails } from '@/apis/wailsapi/transport';
 import {
+	workflowSessionBindingOptionsFromWails,
 	workflowSessionCatalogOptionsFromWails,
 	workflowSessionConversationProjectionFromWails,
+	workflowSessionDestinationPreferencesFromWails,
 	workflowSessionDirectToolResponseFromWails,
 	workflowSessionEntryDescriptionFromWails,
 	workflowSessionEventFromWails,
@@ -91,8 +104,10 @@ import {
 	workflowSessionExecutionListFromWails,
 	workflowSessionFromWails,
 	workflowSessionPreparationSummaryFromWails,
+	workflowSessionReadResultFromWails,
 	workflowSessionRuntimeCommandReceiptFromWails,
 	workflowSessionSemanticSessionExportFromWails,
+	workflowSessionTriggerRegistrationPresentationFromWails,
 	workflowSessionUnifiedSessionSnapshotFromWails,
 	workflowSessionUnifiedTurnSnapshotFromWails,
 	workflowSessionWorkflowProjectionFromWails,
@@ -120,9 +135,14 @@ import {
 	ExecuteDirectTool,
 	ExecuteWorkItems,
 	GetConversation,
+	GetSessionReadResult,
 	GetSessionSnapshot,
+	GetTriggerRegistration,
 	GetTurnSnapshot,
+	GetWorkflowDestinationPreferences,
 	GetWorkflowEntryDescription,
+	ListTriggerRegistrations,
+	ListWorkflowBindingOptions,
 	ListWorkflowOptions,
 	OpenAppView,
 	PauseExecution,
@@ -130,8 +150,10 @@ import {
 	PrepareUserMessageSkillTemplate,
 	PrepareWorkflowSubmission,
 	PreviewInstructionSkill,
-	PublishConversation,
+	PublishExecutionResult,
 	ReadAppResource,
+	RegisterWorkflowTriggers,
+	RemoveTriggerRegistration,
 	RenameSession,
 	ResolveDirectToolWait,
 	ResolveTurnWait,
@@ -143,6 +165,7 @@ import {
 	SelectWorkflow,
 	SetAutomationHold,
 	SetTriggerRegistrationState,
+	SetWorkflowDestinationPreferences,
 	SignalExecution,
 	SkipCall,
 	StageAppContext,
@@ -165,9 +188,14 @@ type WailsResolveTurnWaitCommand = Parameters<typeof ResolveTurnWait>[0];
 type WailsSetAutomationHoldCommand = Parameters<typeof SetAutomationHold>[0];
 type WailsExecuteDirectToolCommand = Parameters<typeof ExecuteDirectTool>[0];
 type WailsResolveDirectToolWaitCommand = Parameters<typeof ResolveDirectToolWait>[0];
-type WailsPublishConversationCommand = Parameters<typeof PublishConversation>[0];
 type WailsStageAppContextCommand = Parameters<typeof StageAppContext>[0];
 type WailsUpdateContinuationInputCommand = Parameters<typeof UpdateContinuationInput>[0];
+type WailsPublishExecutionResultCommand = Parameters<typeof PublishExecutionResult>[0];
+type WailsRemoveTriggerRegistrationCommand = Parameters<typeof RemoveTriggerRegistration>[0];
+type WailsRegisterWorkflowTriggersCommand = Parameters<typeof RegisterWorkflowTriggers>[0];
+type WailsWorkflowBindingOptionRequest = Parameters<typeof ListWorkflowBindingOptions>[0];
+type WailsWorkflowSelectionRequest = Parameters<typeof SelectWorkflow>[2];
+type WailsSetWorkflowDestinationPreferencesCommand = Parameters<typeof SetWorkflowDestinationPreferences>[0];
 
 function dispatchRuntimeEvent(raw: unknown): void {
 	let event: WorkflowSessionEvent;
@@ -213,7 +241,7 @@ function detachRuntimeEventBridgeWhenUnused(): void {
 function workflowMetaToWails(meta: WorkflowCommandMeta) {
 	return {
 		id: meta.id,
-		expectedSessionRevision: meta.expectedSessionRevision,
+		expectedWorkflowRevision: meta.expectedWorkflowRevision,
 		expectedExecutionRevision: meta.expectedExecutionRevision,
 		expectedBindingGeneration: meta.expectedBindingGeneration,
 	};
@@ -230,16 +258,66 @@ function sessionMetaToWails(meta: WorkflowSessionCommandMeta) {
 	};
 }
 
-function workflowSelectionToWails(selection: WorkflowSelectionRequest) {
-	return {
+function workflowSelectionToWails(selection: WorkflowSelectionRequest): WailsWorkflowSelectionRequest {
+	return toWails<WailsWorkflowSelectionRequest>({
 		workflow: {
 			rootID: selection.workflow.rootID,
 			artifactID: selection.workflow.artifactID,
 			expectedRevision: selection.workflow.expectedRevision,
 			expectedDigest: selection.workflow.expectedDigest,
 		},
-		bindings: selection.bindings,
+		...(selection.bindings === undefined ? {} : { bindings: selection.bindings }),
+	});
+}
+
+function workflowDestinationRefToWails(
+	destination: WorkflowDestinationRef,
+	operation: string
+): Record<string, unknown> {
+	return {
+		...destination,
+		kind: enumToWails(destination.kind, WorkflowDestinationKind, `${operation}.kind`),
 	};
+}
+
+function workflowDestinationOverrideToWails(
+	override: WorkflowDestinationOverride,
+	operation: string
+): Record<string, unknown> {
+	const { destination, state, ...rest } = override;
+
+	return {
+		...rest,
+		destination: workflowDestinationRefToWails(destination, `${operation}.destination`),
+		state: enumToWails(state, WorkflowDestinationOverrideState, `${operation}.state`),
+	};
+}
+
+function workflowDestinationOverridesToWails(
+	overrides: WorkflowDestinationOverride[] | undefined,
+	operation: string
+): Record<string, unknown>[] | undefined {
+	return overrides?.map((override, index) => workflowDestinationOverrideToWails(override, `${operation}[${index}]`));
+}
+
+function workflowBindingOptionRequestToWails(request: WorkflowBindingOptionRequest): WailsWorkflowBindingOptionRequest {
+	const output: WailsWorkflowBindingOptionRequest = {
+		bindingKey: request.bindingKey,
+	};
+
+	if (request.sessionID !== undefined) {
+		output.sessionID = request.sessionID;
+	}
+
+	if (request.selection !== undefined) {
+		output.selection = request.selection === null ? null : workflowSelectionToWails(request.selection);
+	}
+
+	if (request.candidates !== undefined) {
+		output.candidates = request.candidates;
+	}
+
+	return output;
 }
 
 function createSessionCommandToWails(command: WorkflowSessionCreateCommand) {
@@ -289,7 +367,7 @@ function withWailsAppContext(
 }
 
 function submitCommandToWails(command: WorkflowSubmissionCommand) {
-	const { configuration, input, workflowSelection, ...rest } = command;
+	const { configuration, destinationOverrides, input, workflowSelection, ...rest } = command;
 	const { message, ...inputRest } = input;
 
 	return {
@@ -304,12 +382,20 @@ function submitCommandToWails(command: WorkflowSubmissionCommand) {
 					}),
 		},
 		...(configuration === undefined ? {} : { configuration }),
+		...(destinationOverrides === undefined
+			? {}
+			: {
+					destinationOverrides: workflowDestinationOverridesToWails(
+						destinationOverrides,
+						'SubmitCommand.destinationOverrides'
+					),
+				}),
 		...(workflowSelection === undefined ? {} : { workflowSelection: workflowSelectionToWails(workflowSelection) }),
 	};
 }
 
 function workflowPreparationRequestToWails(request: WorkflowPreparationRequest) {
-	const { configuration, input, workflowSelection, ...rest } = request;
+	const { configuration, destinationOverrides, input, workflowSelection, ...rest } = request;
 	const { message, ...inputRest } = input;
 
 	return {
@@ -323,8 +409,59 @@ function workflowPreparationRequestToWails(request: WorkflowPreparationRequest) 
 					}),
 		},
 		...(configuration === undefined ? {} : { configuration }),
+		...(destinationOverrides === undefined
+			? {}
+			: {
+					destinationOverrides: workflowDestinationOverridesToWails(
+						destinationOverrides,
+						'WorkflowPreparationRequest.destinationOverrides'
+					),
+				}),
 		...(workflowSelection === undefined ? {} : { workflowSelection: workflowSelectionToWails(workflowSelection) }),
 	};
+}
+
+function publishExecutionResultCommandToWails(
+	command: WorkflowPublishExecutionResultCommand
+): WailsPublishExecutionResultCommand {
+	return toWails<WailsPublishExecutionResultCommand>({
+		...command,
+		meta: sessionMetaToWails(command.meta),
+	});
+}
+
+function removeTriggerRegistrationCommandToWails(
+	command: WorkflowRemoveTriggerRegistrationCommand
+): WailsRemoveTriggerRegistrationCommand {
+	return toWails<WailsRemoveTriggerRegistrationCommand>({
+		...command,
+		meta: sessionMetaToWails(command.meta),
+	});
+}
+
+function registerWorkflowTriggersCommandToWails(
+	command: WorkflowTriggerRegistrationCommand
+): WailsRegisterWorkflowTriggersCommand {
+	const { workflowSelection, ...rest } = command;
+
+	return toWails<WailsRegisterWorkflowTriggersCommand>({
+		...rest,
+		meta: sessionMetaToWails(command.meta),
+		...(workflowSelection === undefined ? {} : { workflowSelection: workflowSelectionToWails(workflowSelection) }),
+	});
+}
+
+function setWorkflowDestinationPreferencesCommandToWails(
+	command: WorkflowSetWorkflowDestinationPreferencesCommand
+): WailsSetWorkflowDestinationPreferencesCommand {
+	const { overrides, workflowSelection, ...rest } = command;
+
+	return toWails<WailsSetWorkflowDestinationPreferencesCommand>({
+		...rest,
+		meta: sessionMetaToWails(command.meta),
+		overrides: workflowDestinationOverridesToWails(overrides, 'SetWorkflowDestinationPreferencesCommand.overrides'),
+		...(workflowSelection === undefined ? {} : { workflowSelection: workflowSelectionToWails(workflowSelection) }),
+	});
 }
 
 function deleteSessionCommandToWails(command: WorkflowSessionDeleteCommand) {
@@ -434,20 +571,6 @@ function resolveDirectToolWaitCommandToWails(command: ResolveDirectToolWaitComma
 	};
 }
 
-function publishConversationCommandToWails(
-	command: WorkflowPublishConversationCommand
-): WailsPublishConversationCommand {
-	const { messages, ...rest } = command;
-
-	return toWails<WailsPublishConversationCommand>({
-		...rest,
-		meta: workflowMetaToWails(command.meta),
-		messages: messages.map((message, index) =>
-			withWailsAppContext(message, `PublishConversationCommand.messages[${index}]`)
-		),
-	});
-}
-
 function stageAppContextCommandToWails(command: MCPAppStageContextCommand): WailsStageAppContextCommand {
 	const { update, ...rest } = command;
 
@@ -473,6 +596,54 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 			runtimeEventListeners.delete(listener);
 			detachRuntimeEventBridgeWhenUnused();
 		};
+	}
+
+	async getSessionReadResult(sessionID: SessionID): Promise<UnifiedSessionReadResult> {
+		return workflowSessionReadResultFromWails(
+			await GetSessionReadResult(sessionID as Parameters<typeof GetSessionReadResult>[0]),
+			'GetSessionReadResult'
+		);
+	}
+
+	async getTriggerRegistration(
+		sessionID: SessionID,
+		triggerID: WorkflowTriggerID
+	): Promise<WorkflowTriggerRegistrationPresentation> {
+		return workflowSessionTriggerRegistrationPresentationFromWails(
+			await GetTriggerRegistration(
+				sessionID as Parameters<typeof GetTriggerRegistration>[0],
+				triggerID as Parameters<typeof GetTriggerRegistration>[1]
+			),
+			'GetTriggerRegistration'
+		);
+	}
+
+	async getWorkflowDestinationPreferences(
+		sessionID: SessionID,
+		selection?: WorkflowSelectionRequest
+	): Promise<[WorkflowDestinationPreferenceSet, boolean]> {
+		return workflowSessionDestinationPreferencesFromWails(
+			await GetWorkflowDestinationPreferences(
+				sessionID as Parameters<typeof GetWorkflowDestinationPreferences>[0],
+				selection === undefined ? null : workflowSelectionToWails(selection)
+			),
+			'GetWorkflowDestinationPreferences'
+		);
+	}
+
+	async listTriggerRegistrations(sessionID: SessionID): Promise<WorkflowTriggerRegistrationPresentation[]> {
+		const values = (await ListTriggerRegistrations(sessionID as Parameters<typeof ListTriggerRegistrations>[0])) ?? [];
+
+		return values.map((value, index) =>
+			workflowSessionTriggerRegistrationPresentationFromWails(value, `ListTriggerRegistrations[${index}]`)
+		);
+	}
+
+	async listWorkflowBindingOptions(request: WorkflowBindingOptionRequest): Promise<WorkflowBindingOption[]> {
+		return workflowSessionBindingOptionsFromWails(
+			(await ListWorkflowBindingOptions(workflowBindingOptionRequestToWails(request))) ?? [],
+			'ListWorkflowBindingOptions'
+		);
 	}
 
 	async listWorkflowOptions(): Promise<WorkflowCatalogOption[]> {
@@ -518,9 +689,34 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 			await SelectWorkflow(
 				sessionMetaToWails(meta) as Parameters<typeof SelectWorkflow>[0],
 				sessionID as Parameters<typeof SelectWorkflow>[1],
-				workflowSelectionToWails(selection) as Parameters<typeof SelectWorkflow>[2]
+				workflowSelectionToWails(selection)
 			),
 			'SelectWorkflow'
+		);
+	}
+
+	async setWorkflowDestinationPreferences(
+		command: WorkflowSetWorkflowDestinationPreferencesCommand
+	): Promise<WorkflowSessionCommandReceipt> {
+		return workflowSessionRuntimeCommandReceiptFromWails(
+			await SetWorkflowDestinationPreferences(setWorkflowDestinationPreferencesCommandToWails(command)),
+			'SetWorkflowDestinationPreferences'
+		);
+	}
+
+	async registerWorkflowTriggers(command: WorkflowTriggerRegistrationCommand): Promise<WorkflowSessionCommandReceipt> {
+		return workflowSessionRuntimeCommandReceiptFromWails(
+			await RegisterWorkflowTriggers(registerWorkflowTriggersCommandToWails(command)),
+			'RegisterWorkflowTriggers'
+		);
+	}
+
+	async removeTriggerRegistration(
+		command: WorkflowRemoveTriggerRegistrationCommand
+	): Promise<WorkflowSessionCommandReceipt> {
+		return workflowSessionRuntimeCommandReceiptFromWails(
+			await RemoveTriggerRegistration(removeTriggerRegistrationCommandToWails(command)),
+			'RemoveTriggerRegistration'
 		);
 	}
 
@@ -755,9 +951,11 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 		);
 	}
 
-	async publishConversation(command: WorkflowPublishConversationCommand): Promise<WorkflowCommandReceipt> {
-		const resp = await PublishConversation(publishConversationCommandToWails(command));
-		return fromWails<WorkflowCommandReceipt>(resp);
+	async publishExecutionResult(command: WorkflowPublishExecutionResultCommand): Promise<WorkflowSessionCommandReceipt> {
+		return workflowSessionRuntimeCommandReceiptFromWails(
+			await PublishExecutionResult(publishExecutionResultCommandToWails(command)),
+			'PublishExecutionResult'
+		);
 	}
 
 	async getConversation(sessionID: SessionID): Promise<ConversationProjection> {

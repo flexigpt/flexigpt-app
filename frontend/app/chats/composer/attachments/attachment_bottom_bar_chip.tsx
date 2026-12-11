@@ -5,7 +5,10 @@ import { FiFolder, FiLink, FiPaperclip, FiUpload } from 'react-icons/fi';
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
+import type { AttachmentHandle } from '@/spec/attachment';
 import type { UIAttachment } from '@/spec/session/ui_conversation';
+import type { WorkflowEntryAttachmentDestination } from '@/spec/session/workflow_base';
+import { WorkflowAttachmentDestinationKind } from '@/spec/session/workflow_base';
 
 import {
 	actionTriggerChipButtonClasses,
@@ -23,6 +26,11 @@ import { HoverTip } from '@/components/hover_tip';
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
 import { uiAttachmentKey } from '@/chats/composer/attachments/attachment_editor_utils';
 import { UrlAttachmentModal } from '@/chats/composer/attachments/attachment_url_modal';
+import {
+	defaultWorkflowAttachmentDestination,
+	workflowAttachmentHandleKey,
+	workflowAttachmentSourceKey,
+} from '@/chats/workflowsession/workflow_attachment_routing';
 
 interface AttachmentBottomBarChipProps {
 	store: MenuStore;
@@ -36,7 +44,98 @@ interface AttachmentBottomBarChipProps {
 	attachments: UIAttachment[];
 	removedStandaloneAttachments: UIAttachment[];
 	directoryGroups: DirectoryAttachmentGroup[];
+	attachmentHandles?: AttachmentHandle[];
+	workflowAttachmentDestinations?: WorkflowEntryAttachmentDestination[];
+	workflowAttachmentDestinationByKey?: Readonly<Record<string, string>>;
+	onWorkflowAttachmentDestinationChange?: (attachmentKey: string, destination: string) => void;
 	isInputLocked?: boolean;
+}
+
+function workflowAttachmentDestinationLabel(destination: WorkflowEntryAttachmentDestination): string {
+	if (destination.displayName.trim()) {
+		return destination.displayName;
+	}
+
+	return destination.kind === WorkflowAttachmentDestinationKind.SharedMessage ? 'Shared message' : 'Workflow input';
+}
+
+function WorkflowAttachmentDestinationControls({
+	attachments,
+	attachmentHandles,
+	destinations,
+	destinationByAttachmentKey,
+	disabled,
+	onChange,
+}: {
+	attachments: UIAttachment[];
+	attachmentHandles: AttachmentHandle[];
+	destinations: WorkflowEntryAttachmentDestination[];
+	destinationByAttachmentKey: Readonly<Record<string, string>>;
+	disabled: boolean;
+	onChange?: (attachmentKey: string, destination: string) => void;
+}) {
+	const supportsWorkflowData = destinations.some(
+		destination => destination.kind === WorkflowAttachmentDestinationKind.WorkflowData
+	);
+
+	if (!supportsWorkflowData || !onChange) {
+		return null;
+	}
+
+	const defaultDestination = defaultWorkflowAttachmentDestination(destinations);
+	const routedItems = [
+		...attachments.map(attachment => ({
+			key: workflowAttachmentSourceKey(attachment),
+			label: attachment.label?.trim() || 'Attachment',
+		})),
+		...attachmentHandles.map(handle => ({
+			key: workflowAttachmentHandleKey(handle),
+			label: handle.label?.trim() || 'Captured attachment',
+		})),
+	];
+
+	if (routedItems.length === 0) {
+		return null;
+	}
+
+	return (
+		<section className="border-base-content/10 bg-base-100 mt-2 space-y-2 rounded-xl border p-2">
+			<div>
+				<div className="text-xs font-medium">Attachment destinations</div>
+				<p className="text-base-content/60 mt-1 text-[11px]">
+					Shared message input is the normal destination. Workflow data destinations are captured with the next
+					execution.
+				</p>
+			</div>
+
+			{routedItems.map(item => {
+				const selected = destinationByAttachmentKey[item.key] ?? defaultDestination ?? '';
+				const knownSelection = destinations.some(destination => destination.key === selected);
+
+				return (
+					<label key={item.key} className="flex min-w-0 items-center gap-2">
+						<span className="min-w-0 flex-1 truncate text-xs">{item.label}</span>
+						<select
+							data-disable-chat-shortcuts="true"
+							className="select select-xs max-w-48 rounded-lg"
+							value={selected}
+							disabled={disabled}
+							onChange={event => {
+								onChange(item.key, event.currentTarget.value);
+							}}
+						>
+							{selected && !knownSelection ? <option value={selected}>Unavailable destination</option> : null}
+							{destinations.map(destination => (
+								<option key={destination.key} value={destination.key}>
+									{workflowAttachmentDestinationLabel(destination)}
+								</option>
+							))}
+						</select>
+					</label>
+				);
+			})}
+		</section>
+	);
 }
 
 function AttachmentBottomBarChipInner({
@@ -51,6 +150,10 @@ function AttachmentBottomBarChipInner({
 	attachments,
 	removedStandaloneAttachments,
 	directoryGroups,
+	attachmentHandles = [],
+	workflowAttachmentDestinations = [],
+	workflowAttachmentDestinationByKey = {},
+	onWorkflowAttachmentDestinationChange,
 	isInputLocked = false,
 }: AttachmentBottomBarChipProps) {
 	const [isUrlModalOpen, setIsUrlModalOpen] = useState(false);
@@ -171,7 +274,14 @@ function AttachmentBottomBarChipInner({
 					emptyLabel="Choose Files, Folder, or Link / URL above to add it to this message."
 					help="Added files and folders appear in the composer attachment bar. Not-added candidates remain available there until restored, cleared, or sent."
 				>
-					{null}
+					<WorkflowAttachmentDestinationControls
+						attachments={attachments}
+						attachmentHandles={attachmentHandles}
+						destinations={workflowAttachmentDestinations}
+						destinationByAttachmentKey={workflowAttachmentDestinationByKey}
+						disabled={isInputLocked}
+						onChange={onWorkflowAttachmentDestinationChange}
+					/>
 				</ComposerDropdownSelectedPanel>
 			</ActionTriggerMenu>
 
@@ -212,6 +322,10 @@ export function AttachmentBottomBarChip(props: AttachmentBottomBarChipProps) {
 			attachments={props.attachments}
 			removedStandaloneAttachments={props.removedStandaloneAttachments}
 			directoryGroups={props.directoryGroups}
+			attachmentHandles={props.attachmentHandles}
+			workflowAttachmentDestinations={props.workflowAttachmentDestinations}
+			workflowAttachmentDestinationByKey={props.workflowAttachmentDestinationByKey}
+			onWorkflowAttachmentDestinationChange={props.onWorkflowAttachmentDestinationChange}
 			isInputLocked={isInputLocked}
 		/>
 	);

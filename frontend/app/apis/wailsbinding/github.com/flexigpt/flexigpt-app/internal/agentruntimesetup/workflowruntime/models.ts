@@ -3,6 +3,9 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as attachment$0 from "../../agentruntime-go/attachment/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as basesession$0 from "../../agentruntime-go/basesession/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -25,6 +28,19 @@ export interface DeleteSessionCommand {
     "reason"?: string;
 }
 
+export interface PublishExecutionResultCommand {
+    "meta": SessionCommandMeta;
+    "sessionID": basesession$0.SessionID;
+    "executionID": workflowsession$0.ExecutionID;
+    "boundary": basesession$0.ConversationBoundary;
+}
+
+export interface RemoveTriggerRegistrationCommand {
+    "meta": SessionCommandMeta;
+    "sessionID": basesession$0.SessionID;
+    "triggerID": workflowsession$0.TriggerID;
+}
+
 export interface SessionCommandMeta {
     "id": basesession$0.CommandID;
     "expectedBaseRevision"?: basesession$0.Revision | null;
@@ -38,6 +54,7 @@ export interface SessionCommandReceipt {
     "commandID": basesession$0.CommandID;
     "accepted": boolean;
     "committed": boolean;
+    "derivedIndexPending"?: boolean;
     "duplicate"?: boolean;
     "pending"?: boolean;
     "sessionID"?: basesession$0.SessionID;
@@ -55,6 +72,7 @@ export interface SessionCommandReceipt {
     "waitIDs"?: basesession$0.WaitID[] | null;
     "activityIDs"?: workflowsession$0.ActivityID[] | null;
     "workItemIDs"?: workflowsession$0.WorkItemID[] | null;
+    "triggerIDs"?: workflowsession$0.TriggerID[] | null;
     "appInstanceIDs"?: basesession$0.AppInstanceID[] | null;
     "rejection"?: SessionCommandRejection | null;
     "preparationFailure"?: SessionPreparationFailure | null;
@@ -100,6 +118,13 @@ export interface SessionPreparationFailure {
     "resolution": basesession$0.OperationResolutionSummary;
 }
 
+export interface SetWorkflowDestinationPreferencesCommand {
+    "meta": SessionCommandMeta;
+    "sessionID": basesession$0.SessionID;
+    "workflowSelection"?: WorkflowSelectionRequest | null;
+    "overrides": workflowsession$0.WorkflowDestinationOverride[] | null;
+}
+
 export interface SubmitCommand {
     "meta": SessionCommandMeta;
     "sessionID": basesession$0.SessionID;
@@ -109,13 +134,16 @@ export interface SubmitCommand {
     "workflowSelection"?: WorkflowSelectionRequest | null;
     "bindings"?: { [_ in string]?: basesession$0.ArtifactSelection } | null;
     "limits"?: SubmitLimits | null;
+    "destinationOverrides"?: workflowsession$0.WorkflowDestinationOverride[] | null;
     "replaceMessageID"?: basesession$0.MessageID;
     "carryForwardToolResultIDs"?: basesession$0.ToolResultID[] | null;
+    "resultSource"?: WorkflowResultSourceReference | null;
 }
 
 export interface SubmitInput {
     "message"?: basesession$0.UserInput | null;
     "data"?: jsonutil$0.CanonicalValue;
+    "attachments"?: WorkflowAttachmentSubmissionInput[] | null;
 }
 
 /**
@@ -127,15 +155,63 @@ export interface SubmitLimits {
     "execution"?: workflowsession$0.ExecutionBudget | null;
 }
 
+export interface TriggerRegistrationCommand {
+    "meta": SessionCommandMeta;
+    "sessionID": basesession$0.SessionID;
+    "workflowSelection"?: WorkflowSelectionRequest | null;
+    "configuration"?: basesession$0.SessionConfiguration | null;
+    "bindings"?: { [_ in string]?: basesession$0.ArtifactSelection } | null;
+    "limits"?: SubmitLimits | null;
+    "triggerNames"?: string[] | null;
+    "replaceTriggerIDs"?: workflowsession$0.TriggerID[] | null;
+}
+
+export interface UnifiedSessionPresentation {
+    "authorityBoundary": workflowsession$0.WorkflowActionAuthority;
+    "timeline": UnifiedTimelineItem[] | null;
+    "executions": workflowsession$0.WorkflowExecutionPresentation[] | null;
+    "actions": workflowsession$0.WorkflowActionDescriptor[] | null;
+    "waitRelations": UnifiedWaitRelation[] | null;
+}
+
+export interface UnifiedSessionReadResult {
+    "state": UnifiedSessionReadState;
+    "snapshot"?: UnifiedSessionSnapshot | null;
+    "message"?: string;
+}
+
+export enum UnifiedSessionReadState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    UnifiedSessionReadStateAvailable = "available",
+    UnifiedSessionReadStateInitializing = "initializing",
+    UnifiedSessionReadStateClosing = "closing",
+    UnifiedSessionReadStateDeleted = "deleted",
+    UnifiedSessionReadStateUnavailable = "unavailable",
+};
+
 export interface UnifiedSessionSnapshot {
     "base": basesession$0.SessionSnapshot;
     "workflow": workflowsession$0.WorkflowProjection;
     "selection"?: workflowsession$0.WorkflowSelection | null;
     "closing"?: workflowsession$0.SessionClosing | null;
+    "initialization"?: workflowsession$0.SessionInitialization | null;
     "ready": boolean;
     "foregroundExecutionID"?: workflowsession$0.ExecutionID;
     "baseEventSequence": number;
     "workflowEventSequence": number;
+    "presentation": UnifiedSessionPresentation;
+}
+
+export interface UnifiedTimelineItem {
+    "kind": string;
+    "occurredAtUnixMilli": number;
+    "tieBreaker": string;
+    "message"?: basesession$0.ConversationMessage | null;
+    "activity"?: workflowsession$0.Activity | null;
 }
 
 /**
@@ -145,6 +221,15 @@ export interface UnifiedSessionSnapshot {
 export interface UnifiedTurnSnapshot {
     "base": basesession$0.TurnSnapshot;
     "workflow"?: WorkflowTurnProvenance[] | null;
+    "actions": workflowsession$0.WorkflowActionDescriptor[] | null;
+}
+
+export interface UnifiedWaitRelation {
+    "baseTurnID": basesession$0.TurnID;
+    "baseWaitID": basesession$0.WaitID;
+    "executionID": workflowsession$0.ExecutionID;
+    "workItemID": workflowsession$0.WorkItemID;
+    "workflowWaitID"?: basesession$0.WaitID;
 }
 
 export enum WorkflowAttachmentDestinationKind {
@@ -155,6 +240,52 @@ export enum WorkflowAttachmentDestinationKind {
 
     WorkflowAttachmentDestinationSharedMessage = "sharedMessage",
     WorkflowAttachmentDestinationWorkflowData = "workflowData",
+};
+
+export interface WorkflowAttachmentSubmissionInput {
+    "destination": string;
+    "attachments"?: attachment$0.AttachmentHandle[] | null;
+    "attachmentReferences"?: attachment$0.AttachmentReference[] | null;
+}
+
+export interface WorkflowBindingDescriptor {
+    "key": string;
+    "displayName": string;
+    "description"?: string;
+    "targetFamily": WorkflowBindingTargetFamily;
+    "allowReplacement": boolean;
+    "mcpToolName"?: string;
+    "default"?: WorkflowBindingOption | null;
+    "effective"?: WorkflowBindingOption | null;
+    "options": WorkflowBindingOption[] | null;
+}
+
+export interface WorkflowBindingOption {
+    "selection": basesession$0.ArtifactSelection;
+    "displayName": string;
+    "availability": WorkflowOptionAvailability;
+    "availabilityReason"?: string;
+    "source": string;
+}
+
+export interface WorkflowBindingOptionRequest {
+    "sessionID"?: basesession$0.SessionID;
+    "selection"?: WorkflowSelectionRequest | null;
+    "bindingKey": string;
+    "candidates"?: basesession$0.ArtifactSelection[] | null;
+}
+
+export enum WorkflowBindingTargetFamily {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowBindingTargetFamilyAgent = "agent",
+    WorkflowBindingTargetFamilyModel = "model",
+    WorkflowBindingTargetFamilyTool = "tool",
+    WorkflowBindingTargetFamilyWorkflow = "workflow",
+    WorkflowBindingTargetFamilyMCPTool = "mcpTool",
 };
 
 export interface WorkflowCatalogOption {
@@ -172,12 +303,16 @@ export interface WorkflowEntryAttachmentDestination {
     "description"?: string;
     "kind": WorkflowAttachmentDestinationKind;
     "default"?: boolean;
+    "cardinality": workflowsession$0.WorkflowAttachmentCardinality;
+    "modes"?: string[] | null;
+    "interaction"?: workflowsession$0.WorkflowAttachmentInteraction;
 }
 
 export interface WorkflowEntryDescription {
     "workflow": WorkflowCatalogOption;
     "input"?: WorkflowEntryInput | null;
     "participants": WorkflowEntryParticipant[] | null;
+    "bindings": WorkflowBindingDescriptor[] | null;
     "attachmentDestinations": WorkflowEntryAttachmentDestination[] | null;
     "triggers": WorkflowEntryTrigger[] | null;
 }
@@ -189,6 +324,7 @@ export interface WorkflowEntryDescriptionRequest {
 
 export interface WorkflowEntryInput {
     "available": boolean;
+    "unavailableReason"?: string;
     "schema"?: jsonutil$0.CanonicalValue;
     "defaultValue"?: jsonutil$0.CanonicalValue;
     "required": boolean;
@@ -233,10 +369,83 @@ export enum WorkflowParticipantKind {
     WorkflowParticipantKindStep = "step",
 };
 
+export interface WorkflowPreparationAttachmentEligibility {
+    "destination": string;
+    "displayName": string;
+    "cardinality": workflowsession$0.WorkflowAttachmentCardinality;
+    "modes"?: string[] | null;
+    "interaction"?: workflowsession$0.WorkflowAttachmentInteraction;
+    "state": WorkflowPreparationAttachmentState;
+    "attachmentCount": number;
+    "sourceReferenceCount": number;
+    "reason"?: string;
+}
+
+export enum WorkflowPreparationAttachmentState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowPreparationAttachmentAvailable = "available",
+    WorkflowPreparationAttachmentAccepted = "accepted",
+    WorkflowPreparationAttachmentRequiresCapture = "requiresCapture",
+    WorkflowPreparationAttachmentDeferred = "deferred",
+    WorkflowPreparationAttachmentInvalid = "invalid",
+};
+
+export interface WorkflowPreparationCapabilities {
+    "modelRequired": boolean;
+    "supportsInvocationConfiguration": boolean;
+    "supportsDirectOperationSettings": boolean;
+    "supportsTurnLimits": boolean;
+    "contextForms"?: string[] | null;
+}
+
+export interface WorkflowPreparationContextEligibility {
+    "name": string;
+    "available": boolean;
+    "reason"?: string;
+}
+
+export interface WorkflowPreparationContribution {
+    "kind": string;
+    "owner": basesession$0.ConfigurationOwner;
+    "state": WorkflowPreparationContributionState;
+    "selection"?: basesession$0.ArtifactSelection | null;
+    "displayName": string;
+    "reason"?: string;
+}
+
+export enum WorkflowPreparationContributionState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowPreparationContributionIncluded = "included",
+    WorkflowPreparationContributionExcluded = "excluded",
+    WorkflowPreparationContributionUnavailable = "unavailable",
+};
+
+export interface WorkflowPreparationDestination {
+    "destination": workflowsession$0.WorkflowDestinationRef;
+    "displayName": string;
+    "targetKind": WorkflowParticipantKind;
+    "targetDisplayName": string;
+    "modelDisplayName"?: string;
+    "modelSource"?: string;
+    "configurationSource"?: string;
+    "contributions": WorkflowPreparationContribution[] | null;
+    "contextEligibility": WorkflowPreparationContextEligibility[] | null;
+    "capabilities": WorkflowPreparationCapabilities;
+}
+
 export interface WorkflowPreparationDiagnostic {
     "code": string;
     "message": string;
     "severity": WorkflowPreparationSeverity;
+    "subject"?: WorkflowPreparationSubject | null;
 }
 
 export interface WorkflowPreparationParticipant {
@@ -254,6 +463,7 @@ export interface WorkflowPreparationRequest {
     "workflowSelection"?: WorkflowSelectionRequest | null;
     "bindings"?: { [_ in string]?: basesession$0.ArtifactSelection } | null;
     "limits"?: SubmitLimits | null;
+    "destinationOverrides"?: workflowsession$0.WorkflowDestinationOverride[] | null;
 }
 
 export enum WorkflowPreparationSeverity {
@@ -267,12 +477,26 @@ export enum WorkflowPreparationSeverity {
     WorkflowPreparationSeverityError = "error",
 };
 
+export interface WorkflowPreparationSubject {
+    "bindingKey"?: string;
+    "destination"?: workflowsession$0.WorkflowDestinationRef | null;
+    "inputPath"?: string;
+    "configurationField"?: string;
+}
+
 export interface WorkflowPreparationSummary {
     "entry": WorkflowEntryDescription;
     "ready": boolean;
     "effectiveModelCount": number;
     "participants": WorkflowPreparationParticipant[] | null;
+    "destinations": WorkflowPreparationDestination[] | null;
+    "attachments": WorkflowPreparationAttachmentEligibility[] | null;
     "diagnostics"?: WorkflowPreparationDiagnostic[] | null;
+}
+
+export interface WorkflowResultSourceReference {
+    "executionID": workflowsession$0.ExecutionID;
+    "expectedExecutionRevision"?: basesession$0.Revision | null;
 }
 
 export interface WorkflowSelectionRequest {

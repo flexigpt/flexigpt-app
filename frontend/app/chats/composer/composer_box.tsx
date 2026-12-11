@@ -30,6 +30,7 @@ import { useComposerContextState } from '@/chats/composer/editor/use_editor_cont
 import { RestoreRequestGuard } from '@/chats/composer/restore_request_guard';
 import { useAgentSystemPrompt } from '@/chats/composer/skills/use_agent_system_prompt';
 import { WorkflowAdditionalInputModal } from '@/chats/workflowsession/workflow_additional_input_modal';
+import { WorkflowDestinationOverridesModal } from '@/chats/workflowsession/workflow_destination_overrides_modal';
 import { WorkflowParticipantTargetsModal } from '@/chats/workflowsession/workflow_participant_targets_modal';
 import { useWorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
 
@@ -143,6 +144,7 @@ export const ComposerBox = memo(
 		const [draftText, setDraftText] = useState('');
 		const [preferenceScope, setPreferenceScope] = useState(UIWorkflowSessionPreferenceScope.Execution);
 		const [participantTargetsOpen, setParticipantTargetsOpen] = useState(false);
+		const [destinationOverridesOpen, setDestinationOverridesOpen] = useState(false);
 		const systemPrompt = useAgentSystemPrompt({
 			// Workflow-owned business input is local composer state. It is not
 			// persisted until Submit durably admits an Execution.
@@ -210,8 +212,13 @@ export const ComposerBox = memo(
 				}
 
 				editorAreaRef.current?.loadExternalMessage(message);
+
+				if (message.isEditing) {
+					workflowDraft.restoreData(message.workflowData);
+					workflowDraft.restoreDestinationOverrides(message.workflowDestinationOverrides ?? []);
+				}
 			},
-			[restoreComposerConfiguration]
+			[restoreComposerConfiguration, workflowDraft]
 		);
 
 		const cancelEditingAndRestoreComposer = useCallback(() => {
@@ -236,6 +243,7 @@ export const ComposerBox = memo(
 			workflowDraft.reset();
 			setPreferenceScope(UIWorkflowSessionPreferenceScope.Execution);
 			setParticipantTargetsOpen(false);
+			setDestinationOverridesOpen(false);
 
 			const editor = editorAreaRef.current;
 			editor?.resetEditor();
@@ -268,7 +276,7 @@ export const ComposerBox = memo(
 					throw new Error(workflowDraft.inputControl.accessibleLabel);
 				}
 
-				if (!composerContext.hasRunnableModel) {
+				if (workflowDraft.requiresModel && !composerContext.hasRunnableModel) {
 					throw new Error('Select an available model before sending.');
 				}
 
@@ -290,6 +298,7 @@ export const ComposerBox = memo(
 					...workflowDraft.selection?.bindings,
 					...payload.workflowBindings,
 				};
+				const destinationOverrides = workflowDraft.destinationOverrides;
 				if (selectedWorkflowAgentBinding && agentSelection) {
 					bindings[selectedWorkflowAgentBinding.key] = agentSelection;
 				}
@@ -342,6 +351,7 @@ export const ComposerBox = memo(
 						preferenceScope,
 						workflowDisplayName: workflowDraft.selectedOption?.displayName,
 						...(Object.keys(bindings).length > 0 ? { workflowBindings: bindings } : {}),
+						...(destinationOverrides.length > 0 ? { workflowDestinationOverrides: destinationOverrides } : {}),
 					},
 					composerContext.modelOptions
 				);
@@ -481,6 +491,7 @@ export const ComposerBox = memo(
 			agentActivity: workflowDraft.agentBinding ? agent.agentSkillActivityOverrides : [],
 			workflow: workflowDraft.selection,
 			workflowInput: workflowDraft.rawData,
+			destinationOverrides: workflowDraft.destinationOverrides,
 			preferenceScope,
 		});
 		const participantTargetCount =
@@ -518,6 +529,18 @@ export const ComposerBox = memo(
 									Participant targets ({participantTargetCount})
 								</button>
 							) : null}
+							{!allowContinuationInput && workflowDraft.selection ? (
+								<button
+									type="button"
+									className="btn btn-ghost btn-xs rounded-lg"
+									disabled={isHydrating || isAdmissionClosed || hasPendingAdmission}
+									onClick={() => {
+										setDestinationOverridesOpen(true);
+									}}
+								>
+									Execution destinations
+								</button>
+							) : null}
 						</div>
 						<label className="flex items-center gap-2">
 							<input
@@ -551,7 +574,7 @@ export const ComposerBox = memo(
 					submissionBlockedReason={
 						hasPendingAdmission
 							? 'A submission needs confirmation. Retry the original submission.'
-							: !composerContext.hasRunnableModel
+							: workflowDraft.requiresModel && !composerContext.hasRunnableModel
 								? 'Configure an available Model before starting new work.'
 								: isBusy && !allowContinuationInput
 									? 'The current foreground execution must settle before another submission.'
@@ -575,6 +598,9 @@ export const ComposerBox = memo(
 					stagedAppContextUpdateCount={stagedAppContextUpdateCount}
 					onDiscardStagedAppContext={onDiscardStagedAppContext}
 					workflowInput={allowContinuationInput ? undefined : workflowDraft.inputControl}
+					workflowAttachmentDestinations={
+						allowContinuationInput ? undefined : workflowDraft.entry?.attachmentDestinations
+					}
 					reviewItemCount={reviewItemCount}
 					onOpenReview={onOpenReview}
 					workflowManualItems={workflowManualItems}
@@ -595,6 +621,17 @@ export const ComposerBox = memo(
 					onReset={workflowDraft.resetData}
 					onRetry={workflowDraft.reloadOptions}
 					onClose={workflowDraft.closeInputModal}
+				/>
+
+				<WorkflowDestinationOverridesModal
+					isOpen={destinationOverridesOpen && isActive && isVisible}
+					sessionID={sessionID}
+					draft={workflowDraft}
+					agents={agent.agentOptions}
+					models={composerContext.allOptions}
+					onClose={() => {
+						setDestinationOverridesOpen(false);
+					}}
 				/>
 
 				<WorkflowParticipantTargetsModal

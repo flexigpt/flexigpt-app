@@ -127,18 +127,19 @@ import type {
 	WorkflowSessionPage,
 } from '@/spec/session/store';
 import type {
+	UnifiedSessionReadResult,
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
 	WorkflowAcceptTriggerEventCommand,
 	WorkflowCancelExecutionCommand,
-	WorkflowCommandReceipt,
 	WorkflowExecuteWorkItemsCommand,
 	WorkflowExecution,
 	WorkflowExecutionID,
 	WorkflowPauseExecutionCommand,
 	WorkflowPreparationRequest,
 	WorkflowProjection,
-	WorkflowPublishConversationCommand,
+	WorkflowPublishExecutionResultCommand,
+	WorkflowRemoveTriggerRegistrationCommand,
 	WorkflowResolveWaitCommand,
 	WorkflowResumeExecutionCommand,
 	WorkflowRetryWorkItemCommand,
@@ -149,11 +150,18 @@ import type {
 	WorkflowSessionDeleteCommand,
 	WorkflowSessionEvent,
 	WorkflowSetTriggerRegistrationStateCommand,
+	WorkflowSetWorkflowDestinationPreferencesCommand,
 	WorkflowSignalExecutionCommand,
 	WorkflowSubmissionCommand,
+	WorkflowTriggerID,
+	WorkflowTriggerRegistrationCommand,
+	WorkflowTriggerRegistrationPresentation,
 } from '@/spec/session/workflow';
 import type {
+	WorkflowBindingOption,
+	WorkflowBindingOptionRequest,
 	WorkflowCatalogOption,
+	WorkflowDestinationPreferenceSet,
 	WorkflowEntryDescription,
 	WorkflowEntryDescriptionRequest,
 	WorkflowPreparationSummary,
@@ -252,13 +260,31 @@ export interface IWorkflowSessionTransportAPI {
 
 	createSession: (command: WorkflowSessionCreateCommand) => Promise<WorkflowSessionCommandReceipt>;
 	listWorkflowOptions: () => Promise<WorkflowCatalogOption[]>;
+	listWorkflowBindingOptions: (request: WorkflowBindingOptionRequest) => Promise<WorkflowBindingOption[]>;
 	getWorkflowEntryDescription: (request: WorkflowEntryDescriptionRequest) => Promise<WorkflowEntryDescription>;
+	getSessionReadResult: (sessionID: SessionID) => Promise<UnifiedSessionReadResult>;
+	getTriggerRegistration: (
+		sessionID: SessionID,
+		triggerID: WorkflowTriggerID
+	) => Promise<WorkflowTriggerRegistrationPresentation>;
+	getWorkflowDestinationPreferences: (
+		sessionID: SessionID,
+		selection?: WorkflowSelectionRequest
+	) => Promise<[WorkflowDestinationPreferenceSet, boolean]>;
+	listTriggerRegistrations: (sessionID: SessionID) => Promise<WorkflowTriggerRegistrationPresentation[]>;
 	prepareWorkflowSubmission: (request: WorkflowPreparationRequest) => Promise<WorkflowPreparationSummary>;
 	submit: (command: WorkflowSubmissionCommand) => Promise<WorkflowSessionCommandReceipt>;
 	selectWorkflow: (
 		meta: WorkflowSessionCommandMeta,
 		sessionID: SessionID,
 		selection: WorkflowSelectionRequest
+	) => Promise<WorkflowSessionCommandReceipt>;
+	setWorkflowDestinationPreferences: (
+		command: WorkflowSetWorkflowDestinationPreferencesCommand
+	) => Promise<WorkflowSessionCommandReceipt>;
+	registerWorkflowTriggers: (command: WorkflowTriggerRegistrationCommand) => Promise<WorkflowSessionCommandReceipt>;
+	removeTriggerRegistration: (
+		command: WorkflowRemoveTriggerRegistrationCommand
 	) => Promise<WorkflowSessionCommandReceipt>;
 	setTriggerRegistrationState: (
 		command: WorkflowSetTriggerRegistrationStateCommand
@@ -301,7 +327,7 @@ export interface IWorkflowSessionTransportAPI {
 	executeDirectTool: (command: ExecuteDirectToolCommand) => Promise<DirectToolResponse>;
 	resolveDirectToolWait: (command: ResolveDirectToolWaitCommand) => Promise<DirectToolResponse>;
 
-	publishConversation: (command: WorkflowPublishConversationCommand) => Promise<WorkflowCommandReceipt>;
+	publishExecutionResult: (command: WorkflowPublishExecutionResultCommand) => Promise<WorkflowSessionCommandReceipt>;
 
 	getConversation: (sessionID: SessionID) => Promise<ConversationProjection>;
 	getSessionSnapshot: (sessionID: SessionID) => Promise<UnifiedSessionSnapshot>;

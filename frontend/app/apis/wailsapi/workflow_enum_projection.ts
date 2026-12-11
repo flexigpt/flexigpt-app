@@ -1,6 +1,10 @@
-import { SessionTurnExecutionMode, SessionTurnOwnerCategory } from '@/spec/session/base';
+import { SessionConfigurationOwner, SessionTurnExecutionMode, SessionTurnOwnerCategory } from '@/spec/session/base';
 import {
+	UnifiedSessionReadState,
+	WorkflowActionAuthority,
 	WorkflowActionKind,
+	WorkflowActionOwner,
+	WorkflowActivityActionKind,
 	WorkflowActivityKind,
 	WorkflowActivityPhase,
 	WorkflowActivityVisibility,
@@ -24,12 +28,17 @@ import {
 	WorkflowProgramFramePortBoundary,
 	WorkflowProgramFrameState,
 	WorkflowResourceWaitReason,
+	WorkflowSessionClosingPhase,
 	WorkflowSessionCommandRejectionCode,
 	WorkflowSessionCommandRejectionOwner,
 	WorkflowStepOutcomeStatus,
 	WorkflowSubmissionState,
+	WorkflowTargetKind,
+	WorkflowTriggerBehavior,
 	WorkflowTriggerKind,
+	WorkflowTriggerMissedMode,
 	WorkflowTriggerOccurrenceState,
+	WorkflowTriggerOverlap,
 	WorkflowTriggerRegistrationState,
 	WorkflowWaitKind,
 	WorkflowWaitResolution,
@@ -38,9 +47,16 @@ import {
 	WorkflowWorkItemType,
 } from '@/spec/session/workflow';
 import {
+	WorkflowAttachmentCardinality,
 	WorkflowAttachmentDestinationKind,
+	WorkflowAttachmentInteraction,
+	WorkflowBindingTargetFamily,
+	WorkflowDestinationKind,
+	WorkflowDestinationOverrideState,
 	WorkflowOptionAvailability,
 	WorkflowParticipantKind,
+	WorkflowPreparationAttachmentState,
+	WorkflowPreparationContributionState,
 	WorkflowPreparationSeverity,
 } from '@/spec/session/workflow_base';
 
@@ -60,8 +76,10 @@ import {
 	preparedConversationInputEnumSchema,
 	sessionConfigurationEnumSchema,
 	sessionEnumSchema,
+	sessionInvocationDefaultsOverrideEnumSchema,
 	sessionSnapshotEnumSchema,
 	toolExecutionResultEnumSchema,
+	toolOutputItemsEnumSchema,
 	turnSnapshotEnumSchema,
 } from '@/apis/wailsapi/session_enum_projection';
 
@@ -75,6 +93,55 @@ sanitizedErrorFields.causes = arrayField(sanitizedErrorEnumSchema);
 
 const externalReceiptEnumSchema = objectField({
 	effectState: optionalEnumField(WorkflowEffectState),
+});
+
+const workflowClosingEnumSchema = objectField({
+	phase: enumField(WorkflowSessionClosingPhase),
+	failure: sanitizedErrorEnumSchema,
+});
+
+const workflowDestinationRefEnumSchema = objectField({
+	kind: enumField(WorkflowDestinationKind),
+});
+
+const workflowDestinationOverrideEnumSchema = objectField({
+	destination: workflowDestinationRefEnumSchema,
+	state: enumField(WorkflowDestinationOverrideState),
+	configuration: sessionInvocationDefaultsOverrideEnumSchema,
+});
+
+const workflowDestinationPreferenceSetEnumSchema = objectField({
+	overrides: arrayField(workflowDestinationOverrideEnumSchema),
+});
+
+const workflowDestinationDisplayEnumSchema = objectField({
+	destination: workflowDestinationRefEnumSchema,
+	targetKind: enumField(WorkflowTargetKind),
+});
+
+const workflowExecutionDisplayEnumSchema = objectField({
+	destinations: arrayField(workflowDestinationDisplayEnumSchema),
+});
+
+const workflowInvocationEnumSchema = objectField({
+	configuration: sessionConfigurationEnumSchema,
+	destinationOverrides: arrayField(workflowDestinationOverrideEnumSchema),
+});
+
+const workflowTriggerInvocationEnumSchema = objectField({
+	configuration: sessionConfigurationEnumSchema,
+});
+
+const workflowActionDescriptorEnumSchema = objectField({
+	kind: enumField(WorkflowActionKind),
+	owner: enumField(WorkflowActionOwner),
+	authority: enumField(WorkflowActionAuthority),
+	allowedResolutions: arrayField(enumField(WorkflowWaitResolution)),
+});
+
+const workflowExecutionOriginEnumSchema = objectField({
+	invocation: workflowInvocationEnumSchema,
+	display: workflowExecutionDisplayEnumSchema,
 });
 
 const portPlanEnumSchema = objectField({
@@ -102,7 +169,7 @@ const workflowActivityEnumSchema = objectField({
 	kind: enumField(WorkflowActivityKind),
 	visibility: enumField(WorkflowActivityVisibility),
 	action: objectField({
-		actionKind: optionalEnumField(WorkflowActionKind),
+		actionKind: optionalEnumField(WorkflowActivityActionKind),
 		error: sanitizedErrorEnumSchema,
 		receipt: externalReceiptEnumSchema,
 	}),
@@ -237,6 +304,7 @@ const workflowExecutionEnumSchema = objectField({
 	effects: arrayField(workflowEffectRecordEnumSchema),
 	waits: arrayField(workflowWaitEnumSchema),
 	outcome: workflowExecutionOutcomeEnumSchema,
+	origin: workflowExecutionOriginEnumSchema,
 });
 
 const workflowTriggerOccurrenceEnumSchema = objectField({
@@ -248,6 +316,26 @@ const workflowTriggerRegistrationEnumSchema = objectField({
 	kind: enumField(WorkflowTriggerKind),
 	state: enumField(WorkflowTriggerRegistrationState),
 	occurrences: arrayField(workflowTriggerOccurrenceEnumSchema),
+	invocation: workflowTriggerInvocationEnumSchema,
+});
+
+const workflowTriggerEventPresentationEnumSchema = objectField({
+	behavior: optionalEnumField(WorkflowTriggerBehavior),
+});
+
+const workflowTriggerSchedulePresentationEnumSchema = objectField({
+	overlap: optionalEnumField(WorkflowTriggerOverlap),
+	missed: objectField({
+		mode: optionalEnumField(WorkflowTriggerMissedMode),
+	}),
+});
+
+const workflowTriggerRegistrationPresentationEnumSchema = objectField({
+	kind: enumField(WorkflowTriggerKind),
+	state: enumField(WorkflowTriggerRegistrationState),
+	event: workflowTriggerEventPresentationEnumSchema,
+	schedule: workflowTriggerSchedulePresentationEnumSchema,
+	invocation: workflowTriggerInvocationEnumSchema,
 });
 
 const workflowSubmissionEnumSchema = objectField({
@@ -262,7 +350,39 @@ const workflowPublicationEnumSchema = objectField({
 	error: sanitizedErrorEnumSchema,
 });
 
+const workflowConversationPublicationProjectionEnumSchema = objectField({
+	state: enumField(WorkflowConversationPublicationState),
+	error: sanitizedErrorEnumSchema,
+});
+
+const workflowWorkItemPresentationEnumSchema = objectField({
+	type: enumField(WorkflowWorkItemType),
+	state: enumField(WorkflowWorkItemState),
+	error: sanitizedErrorEnumSchema,
+});
+
+const workflowExecutionResultPresentationEnumSchema = objectField({
+	media: arrayField(
+		objectField({
+			contents: toolOutputItemsEnumSchema,
+		})
+	),
+});
+
+const workflowExecutionPresentationEnumSchema = objectField({
+	state: enumField(WorkflowExecutionState),
+	workflow: workflowExecutionDisplayEnumSchema,
+	invocation: workflowInvocationEnumSchema,
+	workItems: arrayField(workflowWorkItemPresentationEnumSchema),
+	result: workflowExecutionResultPresentationEnumSchema,
+	publications: arrayField(workflowConversationPublicationProjectionEnumSchema),
+	actions: arrayField(workflowActionDescriptorEnumSchema),
+	outcome: workflowExecutionOutcomeEnumSchema,
+});
+
 const workflowStateEnumSchema = objectField({
+	closing: workflowClosingEnumSchema,
+	destinationPreferences: arrayField(workflowDestinationPreferenceSetEnumSchema),
 	submissions: arrayField(workflowSubmissionEnumSchema),
 	publications: arrayField(workflowPublicationEnumSchema),
 	activities: arrayField(workflowActivityEnumSchema),
@@ -272,6 +392,8 @@ const workflowStateEnumSchema = objectField({
 
 const workflowSessionEnumSchema = objectField({
 	base: sessionEnumSchema,
+	closing: workflowClosingEnumSchema,
+	destinationPreferences: arrayField(workflowDestinationPreferenceSetEnumSchema),
 	submissions: arrayField(workflowSubmissionEnumSchema),
 	publications: arrayField(workflowPublicationEnumSchema),
 	timeline: arrayField(workflowActivityEnumSchema),
@@ -289,6 +411,10 @@ const workflowStepOutcomeEnumSchema = objectField({
 const workflowProjectionEnumSchema = objectField({
 	activities: arrayField(workflowActivityEnumSchema),
 	executions: arrayField(workflowExecutionEnumSchema),
+	presentations: arrayField(workflowExecutionPresentationEnumSchema),
+	publications: arrayField(workflowConversationPublicationProjectionEnumSchema),
+	destinationPreferences: arrayField(workflowDestinationPreferenceSetEnumSchema),
+	triggers: arrayField(workflowTriggerRegistrationPresentationEnumSchema),
 	stepOutcomes: arrayField(
 		objectField({
 			outcomes: arrayField(workflowStepOutcomeEnumSchema),
@@ -310,18 +436,53 @@ const workflowCatalogOptionEnumSchema = objectField({
 	availability: enumField(WorkflowOptionAvailability),
 });
 
+const workflowBindingOptionEnumSchema = objectField({
+	availability: enumField(WorkflowOptionAvailability),
+});
+
+const workflowBindingDescriptorEnumSchema = objectField({
+	targetFamily: enumField(WorkflowBindingTargetFamily),
+	default: workflowBindingOptionEnumSchema,
+	effective: workflowBindingOptionEnumSchema,
+	options: arrayField(workflowBindingOptionEnumSchema),
+});
+
+const workflowEntryAttachmentDestinationEnumSchema = objectField({
+	kind: enumField(WorkflowAttachmentDestinationKind),
+	cardinality: enumField(WorkflowAttachmentCardinality),
+	interaction: optionalEnumField(WorkflowAttachmentInteraction),
+});
+
 const workflowEntryDescriptionEnumSchema = objectField({
 	workflow: workflowCatalogOptionEnumSchema,
+	bindings: arrayField(workflowBindingDescriptorEnumSchema),
 	participants: arrayField(
 		objectField({
 			kind: enumField(WorkflowParticipantKind),
 		})
 	),
-	attachmentDestinations: arrayField(
-		objectField({
-			kind: enumField(WorkflowAttachmentDestinationKind),
-		})
-	),
+	attachmentDestinations: arrayField(workflowEntryAttachmentDestinationEnumSchema),
+});
+
+const workflowPreparationContributionEnumSchema = objectField({
+	owner: enumField(SessionConfigurationOwner),
+	state: enumField(WorkflowPreparationContributionState),
+});
+
+const workflowPreparationDestinationEnumSchema = objectField({
+	destination: workflowDestinationRefEnumSchema,
+	targetKind: enumField(WorkflowParticipantKind),
+	contributions: arrayField(workflowPreparationContributionEnumSchema),
+});
+
+const workflowPreparationAttachmentEligibilityEnumSchema = objectField({
+	cardinality: enumField(WorkflowAttachmentCardinality),
+	interaction: optionalEnumField(WorkflowAttachmentInteraction),
+	state: enumField(WorkflowPreparationAttachmentState),
+});
+
+const workflowPreparationSubjectEnumSchema = objectField({
+	destination: workflowDestinationRefEnumSchema,
 });
 
 const workflowPreparationSummaryEnumSchema = objectField({
@@ -331,9 +492,12 @@ const workflowPreparationSummaryEnumSchema = objectField({
 			kind: enumField(WorkflowParticipantKind),
 		})
 	),
+	destinations: arrayField(workflowPreparationDestinationEnumSchema),
+	attachments: arrayField(workflowPreparationAttachmentEligibilityEnumSchema),
 	diagnostics: arrayField(
 		objectField({
 			severity: enumField(WorkflowPreparationSeverity),
+			subject: workflowPreparationSubjectEnumSchema,
 		})
 	),
 });
@@ -341,6 +505,35 @@ const workflowPreparationSummaryEnumSchema = objectField({
 const workflowExecutionListItemEnumSchema = objectField({
 	state: enumField(WorkflowExecutionState),
 	outcome: workflowExecutionOutcomeEnumSchema,
+});
+
+const unifiedTimelineItemEnumSchema = objectField({
+	message: conversationMessageEnumSchema,
+	activity: workflowActivityEnumSchema,
+});
+
+const unifiedSessionPresentationEnumSchema = objectField({
+	authorityBoundary: enumField(WorkflowActionAuthority),
+	timeline: arrayField(unifiedTimelineItemEnumSchema),
+	executions: arrayField(workflowExecutionPresentationEnumSchema),
+	actions: arrayField(workflowActionDescriptorEnumSchema),
+});
+
+const unifiedSessionSnapshotEnumSchema = objectField({
+	base: sessionSnapshotEnumSchema,
+	workflow: workflowProjectionEnumSchema,
+	closing: workflowClosingEnumSchema,
+	presentation: unifiedSessionPresentationEnumSchema,
+});
+
+const unifiedTurnSnapshotEnumSchema = objectField({
+	base: turnSnapshotEnumSchema,
+	actions: arrayField(workflowActionDescriptorEnumSchema),
+});
+
+const unifiedSessionReadResultEnumSchema = objectField({
+	state: enumField(UnifiedSessionReadState),
+	snapshot: unifiedSessionSnapshotEnumSchema,
 });
 
 export function projectWorkflowExecutionEnums(value: unknown, operation: string): void {
@@ -383,23 +576,26 @@ export function projectWorkflowDirectToolResponseEnums(value: unknown, operation
 	projectWailsEnumSchema(value, directToolResponseEnumSchema, operation);
 }
 
+export function projectWorkflowTriggerRegistrationPresentationEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, workflowTriggerRegistrationPresentationEnumSchema, operation);
+}
+
+export function projectWorkflowDestinationPreferenceSetEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, workflowDestinationPreferenceSetEnumSchema, operation);
+}
+
+export function projectWorkflowBindingOptionsEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, arrayField(workflowBindingOptionEnumSchema), operation);
+}
+
 export function projectUnifiedSessionSnapshotEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(
-		value,
-		objectField({
-			base: sessionSnapshotEnumSchema,
-			workflow: workflowProjectionEnumSchema,
-		}),
-		operation
-	);
+	projectWailsEnumSchema(value, unifiedSessionSnapshotEnumSchema, operation);
 }
 
 export function projectUnifiedTurnSnapshotEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(
-		value,
-		objectField({
-			base: turnSnapshotEnumSchema,
-		}),
-		operation
-	);
+	projectWailsEnumSchema(value, unifiedTurnSnapshotEnumSchema, operation);
+}
+
+export function projectUnifiedSessionReadResultEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, unifiedSessionReadResultEnumSchema, operation);
 }

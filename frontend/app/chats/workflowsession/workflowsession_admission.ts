@@ -174,6 +174,7 @@ export class WorkflowSessionAdmissionCoordinator {
 			...(intent.workflowSelection ? { workflowSelection: intent.workflowSelection } : {}),
 			...(intent.bindings ? { bindings: intent.bindings } : {}),
 			...(intent.limits ? { limits: intent.limits } : {}),
+			...(intent.destinationOverrides?.length ? { destinationOverrides: intent.destinationOverrides } : {}),
 		});
 		if (!summary.ready) {
 			throw new WorkflowSessionPreparationError(summary);
@@ -302,7 +303,7 @@ export class WorkflowSessionAdmissionCoordinator {
 				meta: workflowSessionCommandMeta({
 					id: attempt.commandID,
 					expectedBaseRevision: attempt.saveReceipt?.baseRevision ?? snapshot.base.session.revision,
-					expectedWorkflowRevision: attempt.saveReceipt?.workflowRevision ?? snapshot.workflow.sessionRevision,
+					expectedWorkflowRevision: attempt.saveReceipt?.workflowRevision ?? snapshot.workflow.workflowRevision,
 					expectedBindingGeneration: snapshot.selection?.generation,
 				}),
 				sessionID: attempt.sessionID,
@@ -311,6 +312,8 @@ export class WorkflowSessionAdmissionCoordinator {
 				...(intent.workflowSelection ? { workflowSelection: intent.workflowSelection } : {}),
 				...(intent.bindings ? { bindings: intent.bindings } : {}),
 				...(intent.limits ? { limits: intent.limits } : {}),
+				...(intent.destinationOverrides?.length ? { destinationOverrides: intent.destinationOverrides } : {}),
+				...(intent.resultSource ? { resultSource: intent.resultSource } : {}),
 				...(request.replaceMessageID ? { replaceMessageID: request.replaceMessageID } : {}),
 				...(request.carryForwardToolResultIDs?.length
 					? { carryForwardToolResultIDs: request.carryForwardToolResultIDs }

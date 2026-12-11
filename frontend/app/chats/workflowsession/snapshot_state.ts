@@ -34,8 +34,8 @@ export function mergeWorkflowSessionSnapshots(
 	const workflowFresh = ownerSnapshotIsFresh(
 		incoming.workflowEventSequence,
 		previous.workflowEventSequence,
-		incoming.workflow.sessionRevision,
-		previous.workflow.sessionRevision
+		incoming.workflow.workflowRevision,
+		previous.workflow.workflowRevision
 	);
 
 	if (!baseFresh && !workflowFresh) {

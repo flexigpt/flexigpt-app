@@ -4,6 +4,8 @@ import type { SessionID } from '@/spec/session/base_core';
 import type { UIWorkflowAdditionalInputValidation } from '@/spec/session/ui_workflow';
 import type {
 	WorkflowCatalogOption,
+	WorkflowDestinationOverride,
+	WorkflowDestinationRef,
 	WorkflowEntryDescription,
 	WorkflowEntryParticipant,
 	WorkflowSelectionRequest,
@@ -13,6 +15,11 @@ import { WorkflowOptionAvailability, WorkflowParticipantKind } from '@/spec/sess
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
+import {
+	clearWorkflowDestinationOverride,
+	removeWorkflowDestinationOverride,
+	replaceWorkflowDestinationOverride,
+} from '@/chats/workflowsession/workflow_destination_overrides';
 import {
 	deriveWorkflowAdditionalInputState,
 	workflowHasAdditionalInput,
@@ -44,6 +51,8 @@ export interface WorkflowSessionDraft {
 	loading: boolean;
 	agentBinding?: WorkflowEntryParticipant;
 	agentSelectionLabel: string;
+	requiresModel: boolean;
+	destinationOverrides: WorkflowDestinationOverride[];
 	agentSelectionHelp: string;
 	error?: string;
 	data?: unknown;
@@ -57,7 +66,13 @@ export interface WorkflowSessionDraft {
 	reloadOptions: () => Promise<void>;
 	setData: (value: unknown) => void;
 	setRawData: (value: string) => void;
+	restoreData: (value: unknown) => void;
 	resetData: () => void;
+	setDestinationOverride: (override: WorkflowDestinationOverride) => void;
+	clearDestinationOverride: (destination: WorkflowDestinationRef) => void;
+	removeDestinationOverride: (destination: WorkflowDestinationRef) => void;
+	restoreDestinationOverrides: (overrides: WorkflowDestinationOverride[]) => void;
+	clearDestinationOverrides: () => void;
 	openInputModal: () => void;
 	closeInputModal: () => void;
 	reset: () => void;
@@ -187,6 +202,7 @@ export function useWorkflowSessionDraft(
 	const [description, setDescription] = useState<WorkflowDescriptionState>({ key: '' });
 	const [inputDraft, setInputDraft] = useState<WorkflowInputDraft>(() => emptyInputDraft(''));
 	const [inputModalOpen, setInputModalOpen] = useState(false);
+	const [destinationOverrides, setDestinationOverrides] = useState<WorkflowDestinationOverride[]>([]);
 	const [entryRefresh, setEntryRefresh] = useState(0);
 	const [resetGeneration, setResetGeneration] = useState(0);
 	const inputDraftRef = useRef(inputDraft);
@@ -208,6 +224,12 @@ export function useWorkflowSessionDraft(
 	const entryLoading = description.key !== descriptionKey;
 	const agentSelection = workflowAgentSelectionPresentation(entry, entryLoading, entryError);
 	const currentDraft = inputDraft.key === draftKey ? inputDraft : emptyInputDraft(draftKey);
+	const requiresModel =
+		entryLoading ||
+		entry?.participants.some(
+			participant =>
+				participant.kind === WorkflowParticipantKind.Agent || participant.kind === WorkflowParticipantKind.Model
+		) === true;
 
 	const commitInput = useCallback((next: WorkflowInputDraft) => {
 		inputDraftRef.current = next;
@@ -367,6 +389,40 @@ export function useWorkflowSessionDraft(
 		[commitInput, draftKey]
 	);
 
+	const restoreData = useCallback(
+		(value: unknown) => {
+			commitInput({
+				key: draftKey,
+				value,
+				raw: workflowInputJSON(value),
+				origin: value === undefined ? UIWorkflowInputOrigin.Omitted : UIWorkflowInputOrigin.Edited,
+			});
+		},
+		[commitInput, draftKey]
+	);
+
+	const setDestinationOverride = useCallback((override: WorkflowDestinationOverride) => {
+		setDestinationOverrides(previous => replaceWorkflowDestinationOverride(previous, override));
+	}, []);
+
+	const clearDestinationOverride = useCallback((destination: WorkflowDestinationRef) => {
+		setDestinationOverrides(previous =>
+			replaceWorkflowDestinationOverride(previous, clearWorkflowDestinationOverride(destination))
+		);
+	}, []);
+
+	const removeDestinationOverride = useCallback((destination: WorkflowDestinationRef) => {
+		setDestinationOverrides(previous => removeWorkflowDestinationOverride(previous, destination));
+	}, []);
+
+	const restoreDestinationOverrides = useCallback((overrides: WorkflowDestinationOverride[]) => {
+		setDestinationOverrides(overrides);
+	}, []);
+
+	const clearDestinationOverrides = useCallback(() => {
+		setDestinationOverrides([]);
+	}, []);
+
 	const setRawData = useCallback(
 		(raw: string) => {
 			if (!raw.trim()) {
@@ -409,6 +465,7 @@ export function useWorkflowSessionDraft(
 		setLocalSelection({ baseKey: persistedKey });
 		setInputModalOpen(false);
 		commitInput(emptyInputDraft(''));
+		setDestinationOverrides([]);
 		setResetGeneration(value => value + 1);
 	}, [commitInput, persistedKey]);
 
@@ -459,6 +516,8 @@ export function useWorkflowSessionDraft(
 		loading: optionsLoading || entryLoading,
 		agentBinding: agentSelection.binding,
 		agentSelectionLabel: agentSelection.label,
+		requiresModel,
+		destinationOverrides,
 		agentSelectionHelp: agentSelection.help,
 		error: entryError ?? catalogError,
 		data: currentDraft.value,
@@ -472,7 +531,13 @@ export function useWorkflowSessionDraft(
 		reloadOptions,
 		setData,
 		setRawData,
+		restoreData,
 		resetData,
+		setDestinationOverride,
+		clearDestinationOverride,
+		removeDestinationOverride,
+		restoreDestinationOverrides,
+		clearDestinationOverrides,
 		openInputModal: () => {
 			setInputModalOpen(true);
 		},

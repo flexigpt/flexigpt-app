@@ -173,6 +173,8 @@ export interface CommandReceipt {
     "commandID": CommandID;
     "accepted": boolean;
     "duplicate"?: boolean;
+    "committed": boolean;
+    "derivedIndexPending"?: boolean;
     "sessionID"?: SessionID;
     "turnID"?: TurnID;
     "sessionRevision"?: Revision;
@@ -269,6 +271,7 @@ export interface ConversationMessage {
     "appContext"?: AppContextUpdate[] | null;
     "injectedContext"?: string[] | null;
     "modelOperationID"?: ModelOperationID;
+    "source"?: MessageSourceReference | null;
     "error"?: OperationError | null;
     "metadata"?: jsonutil$0.CanonicalValue;
     "runtimeMetadata"?: jsonutil$0.CanonicalValue;
@@ -290,6 +293,7 @@ export interface CreateSessionCommand {
     "sessionID"?: SessionID;
     "title"?: string;
     "defaults"?: SessionConfiguration;
+    "initialization"?: SessionInitializationIntent | null;
 }
 
 export interface DeleteSessionCommand {
@@ -639,6 +643,17 @@ export enum MessageRole {
     MessageRoleAssistant = "assistant",
     MessageRoleTool = "tool",
 };
+
+/**
+ * MessageSourceReference is a BaseSession-neutral provenance link for a
+ * user-authored message. WorkflowSession uses it for result-derived drafts
+ * without making BaseSession depend on Workflow types.
+ */
+export interface MessageSourceReference {
+    "namespace": string;
+    "kind": string;
+    "reference": string;
+}
 
 export interface ModelCacheControlOverride {
     "kind"?: string | null;
@@ -1066,6 +1081,7 @@ export interface Session {
     "turns": Turn[] | null;
     "eventSequence": number;
     "commands"?: CommandRecord[] | null;
+    "initialization"?: SessionInitializationIntent | null;
 }
 
 export interface SessionCollectionPolicies {
@@ -1092,6 +1108,16 @@ export interface SessionConfiguration {
 }
 
 export type SessionID = string;
+
+/**
+ * SessionInitializationIntent is an opaque application coordination marker.
+ * BaseSession persists and restores it but does not interpret its payload.
+ */
+export interface SessionInitializationIntent {
+    "commandID": CommandID;
+    "kind": string;
+    "payload": jsonutil$0.CanonicalValue;
+}
 
 export interface SessionListItem {
     "id": SessionID;
@@ -1489,6 +1515,7 @@ export interface UserInput {
     "attachments"?: attachment$0.AttachmentHandle[] | null;
     "attachmentReferences"?: attachment$0.AttachmentReference[] | null;
     "appContext"?: AppContextUpdate[] | null;
+    "source"?: MessageSourceReference | null;
     "metadata"?: jsonutil$0.CanonicalValue;
 }
 

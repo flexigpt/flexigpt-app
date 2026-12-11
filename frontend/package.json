@@ -160,7 +160,8 @@
 			"enumMembers"
 		],
 		"ignore": [
-			"app/apis/wailsbinding/**"
+			"app/apis/wailsbinding/**",
+			"app/spec/session/**"
 		],
 		"ignoreBinaries": [],
 		"ignoreDependencies": [

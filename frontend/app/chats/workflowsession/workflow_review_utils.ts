@@ -2,7 +2,7 @@ import type { SessionSnapshot } from '@/spec/session/base';
 import type { TurnWait } from '@/spec/session/base_tool';
 import type { UnifiedSessionSnapshot, WorkflowWait } from '@/spec/session/workflow';
 import { SessionWaitKind, SessionWaitStatus } from '@/spec/session/base_tool';
-import { WorkflowWaitKind, WorkflowWaitStatus } from '@/spec/session/workflow';
+import { WorkflowActionOwner, WorkflowWaitKind, WorkflowWaitStatus } from '@/spec/session/workflow';
 
 import type { WorkflowSessionReviewItem } from '@/chats/workflowsession/workflow_review_types';
 import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';
@@ -54,11 +54,34 @@ function occurrenceTime(value: string): number {
 	return Number.isFinite(time) ? time : Number.MAX_SAFE_INTEGER;
 }
 
+function actionsForWait(args: {
+	workflow: UnifiedSessionSnapshot | undefined;
+	waitID: string;
+	turnID?: string;
+	executionID?: string;
+}) {
+	const actions = [
+		...(args.workflow?.presentation.actions ?? []),
+		...(args.workflow?.presentation.executions.flatMap(execution => execution.actions) ?? []),
+	];
+
+	return actions.filter(
+		action =>
+			action.owner === WorkflowActionOwner.Wait &&
+			action.waitID === args.waitID &&
+			(args.turnID === undefined || action.turnID === args.turnID) &&
+			(args.executionID === undefined || action.executionID === args.executionID)
+	);
+}
+
 export function collectWorkflowSessionReviewItems(
 	base: SessionSnapshot | undefined,
 	workflow: UnifiedSessionSnapshot | undefined
 ): WorkflowSessionReviewItem[] {
 	const output: WorkflowSessionReviewItem[] = [];
+	const linkedWorkflowWaitIDs = new Set(
+		workflow?.presentation.waitRelations.flatMap(relation => (relation.workflowWaitID ? [relation.workflowWaitID] : []))
+	);
 
 	for (const turn of base?.turns ?? []) {
 		for (const wait of turn.waits ?? []) {
@@ -75,6 +98,11 @@ export function collectWorkflowSessionReviewItems(
 				createdAt: wait.createdAt,
 				turnID: turn.id,
 				waitID: wait.id,
+				actions: actionsForWait({
+					workflow,
+					waitID: wait.id,
+					turnID: turn.id,
+				}),
 				baseWait: wait,
 			});
 		}
@@ -83,6 +111,9 @@ export function collectWorkflowSessionReviewItems(
 	for (const execution of workflow?.workflow.executions ?? []) {
 		for (const wait of execution.waits ?? []) {
 			if (wait.status !== WorkflowWaitStatus.Pending && wait.status !== WorkflowWaitStatus.Resolving) {
+				continue;
+			}
+			if (linkedWorkflowWaitIDs.has(wait.id)) {
 				continue;
 			}
 			output.push({
@@ -95,6 +126,11 @@ export function collectWorkflowSessionReviewItems(
 				createdAt: wait.createdAt,
 				executionID: execution.id,
 				waitID: wait.id,
+				actions: actionsForWait({
+					workflow,
+					waitID: wait.id,
+					executionID: execution.id,
+				}),
 				workflowWait: wait,
 			});
 		}

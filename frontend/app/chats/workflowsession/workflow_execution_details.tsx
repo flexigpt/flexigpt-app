@@ -3,10 +3,12 @@ import type {
 	WorkflowActivity,
 	WorkflowExecution,
 	WorkflowExecutionID,
+	WorkflowExecutionPresentation,
 	WorkflowExternalReceipt,
 	WorkflowWorkItem,
 	WorkflowWorkItemOutput,
 } from '@/spec/session/workflow';
+import { WorkflowConversationPublicationState } from '@/spec/session/workflow';
 
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
@@ -33,6 +35,7 @@ interface WorkflowExecutionDetailsModalProps {
 	executions: WorkflowExecution[];
 	activities: WorkflowActivity[];
 	base: SessionSnapshot;
+	presentation?: WorkflowExecutionPresentation;
 	isForeground: boolean;
 	onClose: () => void;
 	onInspectExecution: (executionID: WorkflowExecutionID) => void;
@@ -41,6 +44,8 @@ interface WorkflowExecutionDetailsModalProps {
 	onOpenReview: () => void;
 	onExecute: (item: WorkflowManualWorkItem) => void;
 	onRetry: (item: WorkflowManualWorkItem) => void;
+	onUseResultInMessage?: () => void;
+	onPublishResult?: () => void;
 }
 
 interface ExecutionUsageRow {
@@ -189,6 +194,7 @@ export function WorkflowExecutionDetailsModal({
 	executions,
 	activities,
 	base,
+	presentation,
 	isForeground,
 	onClose,
 	onInspectExecution,
@@ -197,6 +203,8 @@ export function WorkflowExecutionDetailsModal({
 	onOpenReview,
 	onExecute,
 	onRetry,
+	onUseResultInMessage,
+	onPublishResult,
 }: WorkflowExecutionDetailsModalProps) {
 	if (!isOpen || !execution) {
 		return null;
@@ -204,12 +212,21 @@ export function WorkflowExecutionDetailsModal({
 
 	const active = workflowExecutionIsActive(execution);
 	const cancelling = execution.controls.cancellationRequested;
-	const rootFrame = execution.programFrames.find(frame => !frame.parentFrameID);
 	const children = executions.filter(candidate => execution.childExecutionIDs?.includes(candidate.id));
 	const manualItems = manualWorkflowWorkItems(
 		execution,
-		isForeground ? WorkflowManualWorkItemScope.Foreground : WorkflowManualWorkItemScope.Background
+		isForeground ? WorkflowManualWorkItemScope.Foreground : WorkflowManualWorkItemScope.Background,
+		presentation
 	);
+	const result = presentation?.result;
+	const resultPublished =
+		presentation?.publications?.some(
+			publication => publication.state === WorkflowConversationPublicationState.Delivered
+		) ?? false;
+	const resultMedia =
+		result?.media?.flatMap(media =>
+			mediaItemsFromToolOutputItems(media.contents, `workflow-result:${execution.id}:${media.workItemID}`)
+		) ?? [];
 
 	return (
 		<ModalDialog isOpen onClose={onClose}>
@@ -429,8 +446,28 @@ export function WorkflowExecutionDetailsModal({
 						</section>
 					) : null}
 
-					{rootFrame?.output !== undefined ? (
-						<WorkflowValue value={rootFrame.output} label="Business result" />
+					{result?.present ? (
+						<section className="space-y-2">
+							<WorkflowValue value={result.value} label="Business result" />
+							<MessageMediaContent items={resultMedia} />
+							<div className="flex flex-wrap gap-2">
+								{result.value !== undefined && onUseResultInMessage ? (
+									<button type="button" className="btn btn-ghost btn-sm rounded-xl" onClick={onUseResultInMessage}>
+										Use result in a message
+									</button>
+								) : null}
+								{onPublishResult ? (
+									<button
+										type="button"
+										className="btn btn-ghost btn-sm rounded-xl"
+										disabled={resultPublished}
+										onClick={onPublishResult}
+									>
+										{resultPublished ? 'Result published' : 'Publish result'}
+									</button>
+								) : null}
+							</div>
+						</section>
 					) : execution.outcome ? (
 						<p className="text-base-content/60 text-xs">The execution has no declared business output.</p>
 					) : null}

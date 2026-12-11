@@ -1859,10 +1859,10 @@ Tasks:
 - [x] Preserve automatic-default origin separately from explicit consumer Model intent.
 - [x] Bind Base Workflow Agent selection through its declared primary role.
 - [x] Represent multiple Agent and Model destinations by stable role/call selectors.
-- [ ] Add shared and destination-specific editing scope to existing configuration controls.
+- [x] Add shared and destination-specific editing scope to existing configuration controls.
 - [ ] Extend contribution ownership to Workflow and participant sources.
 - [ ] Preserve sparse overrides, explicit exclusions, collection replacement, and reset semantics.
-- [ ] Allow source-fixed target replacement through the supported contract.
+- [x] Allow source-fixed target replacement through the supported contract.
 - [ ] Evaluate provider-specific selections using the affected participants’ existing capability states.
 - [x] Preserve all current Model parameters, including advanced provider settings.
 - [x] Present changed or unavailable explicit selections without silently replacing them.
@@ -1896,7 +1896,7 @@ Tasks:
 - [x] Use declared primary-text mapping to connect composer text to business input.
 - [x] Permit valid empty input without fabricated message content.
 - [x] Default attachments to shared user-message input.
-- [ ] Add optional attachment-destination controls inside the existing dropdown pattern.
+- [x] Add optional attachment-destination controls inside the existing dropdown pattern.
 - [x] Preserve captured handles during edit and continuation.
 - [x] Retain folder filtering, content modes, added/not-added candidates, and unavailable-file correction.
 - [x] Derive start enablement from the existing input, Workflow input, selection, and runtime states.
@@ -1954,9 +1954,9 @@ Tasks:
 - [ ] Complete C6 for execution relationships, conversation scope, captured display facts, and progress.
 - [x] Introduce typed timeline-item and activity-card presentation models.
 - [x] Reuse existing message content, thinking, media, citation, Tool, App, and details components.
-- [ ] Add role, Agent, step, and Workflow attribution using display names.
+- [x] Add role, Agent, step, and Workflow attribution using display names.
 - [ ] Distinguish Model, provider, Workflow, App, human-response, and recovery origins.
-- [ ] Preserve stable occurrence order while cards update.
+- [x] Preserve stable occurrence order while cards update.
 - [ ] Support concurrent streams with independent active state.
 - [x] Keep isolated transcripts scoped to their participant activity.
 - [x] Deduplicate execution-start cards against their admitted message representation.
@@ -2042,13 +2042,13 @@ Tasks:
 - [ ] Complete C7 for response authority and action eligibility.
 - [x] Collect Base waits and Workflow waits into one review presentation.
 - [x] Add one composer review chip with pending counts.
-- [ ] Deduplicate requests that describe the same pending operation.
+- [x] Deduplicate requests that describe the same pending operation.
 - [ ] Preserve existing MCP argument and approval details.
 - [ ] Add typed human response, authentication, configuration, recovery, and informational views.
 - [x] Preserve response drafts by full owner and request identity.
 - [x] Support close and reopen without resolving the request.
 - [x] Keep accepted responses visibly resolving until confirmed.
-- [ ] Apply assignment authority from the backend contract.
+- [x] Apply assignment authority from the backend contract.
 - [ ] Separate permission, business response, and cancellation controls.
 - [ ] Block dependent actions with visible reasons while keeping unrelated work available.
 - [ ] Verify multiple simultaneous requests, expiry, rejection, refresh failure, and response retry.
@@ -2099,7 +2099,7 @@ Tasks:
 - [ ] Preserve partial text, thinking, Tool output, and media after failure or cancellation.
 - [x] Add attempt, receipt, reconciliation, compensation, and unresolved-effect presentation.
 - [ ] Offer only supported retry and recovery actions.
-- [ ] Add Use result in a message.
+- [x] Add Use result in a message.
 - [ ] Verify completion without assistant text, primitive output, media output, pre-Turn failure, and cleanup failure.
 
 ### 7.11 Editing and execution reuse
@@ -2174,9 +2174,9 @@ Tasks:
 - [ ] Keep complete export distinct from any rendered-transcript convenience export.
 - [x] Route all deletion through the unified closing and cleanup path.
 - [x] Retain deletion command identity across interrupted-response retries.
-- [ ] Display closing state and disable new admission.
-- [ ] Keep deletion failures visible with retry.
-- [ ] Reconcile search results and open views after authoritative deletion.
+- [x] Display closing state and disable new admission.
+- [x] Keep deletion failures visible with retry.
+- [x] Reconcile search results and open views after authoritative deletion.
 - [ ] Verify active-execution export, pending-request export, deletion during cleanup, and interrupted deletion recovery.
 
 ### 7.14 Skill helpers, MCP Apps, and direct utilities
@@ -2213,11 +2213,11 @@ The main additions concern captured configuration and review detail.
 Tasks:
 
 - [ ] Complete C8 for trigger review and capture semantics.
-- [ ] Add explicit trigger activation from Workflow details in the timeline experience.
-- [ ] Display schedule/event, time-zone, overlap, and missed-occurrence information.
-- [ ] Show captured selections and configuration.
+- [x] Add explicit trigger activation from Workflow details in the timeline experience.
+- [x] Display schedule/event, time-zone, overlap, and missed-occurrence information.
+- [x] Show captured selections and configuration.
 - [ ] Identify trigger origin on created Executions.
-- [ ] Keep deactivation separate from Execution cancellation.
+- [x] Keep deactivation separate from Execution cancellation.
 - [ ] Restore registrations and pending occurrences during hydration.
 - [ ] Verify that direct submission, selection changes, and reopening leave trigger activation explicit.
 
@@ -2328,5 +2328,5 @@ that a catalog option is Base Workflow.
 - [x] Include Workflow activity time and active-Execution counts in search presentation.
 - [x] Permit persistent-Session rename during execution and preserve Unicode title content.
 - [ ] Verify the new participant controls, Execution inspection, isolated Apps, and direct media against generated bindings.
-- [ ] Preserve a single activity identity when a streamed assistant placeholder becomes a durable message.
+- [x] Preserve a single activity identity when a streamed assistant placeholder becomes a durable message.
 - [ ] Replace generic historical Workflow labels when captured Workflow display facts are exposed.

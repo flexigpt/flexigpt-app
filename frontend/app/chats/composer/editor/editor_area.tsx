@@ -37,6 +37,8 @@ import type {
 	UIToolSelectionIssue,
 	UIToolStoreChoice,
 } from '@/spec/session/ui_tool';
+import type { WorkflowResultSourceReference } from '@/spec/session/workflow';
+import type { WorkflowEntryAttachmentDestination } from '@/spec/session/workflow_base';
 import type { ToolArgsTarget } from '@/spec/tool';
 import type { WorkspaceConversationSelection } from '@/spec/workspace';
 import { UIWorkflowAdditionalInputState } from '@/spec/session/ui_workflow';
@@ -97,6 +99,7 @@ import {
 	hydrateSessionToolOverrides,
 } from '@/chats/workflowsession/base_composer_restore';
 import { CapturedAttachmentChips } from '@/chats/workflowsession/captured_attachment_chips';
+import { workflowAttachmentInputsFromComposer } from '@/chats/workflowsession/workflow_attachment_routing';
 import { WorkflowWorkItemChips } from '@/chats/workflowsession/workflow_work_item_chips';
 
 interface SkillStateApplyOptions {
@@ -166,6 +169,7 @@ interface EditorAreaProps {
 	stagedAppContextUpdateCount: number;
 	onDiscardStagedAppContext: () => void;
 	workflowInput?: WorkflowComposerInputControl;
+	workflowAttachmentDestinations?: WorkflowEntryAttachmentDestination[];
 	reviewItemCount: number;
 	onOpenReview: () => void;
 	workflowManualItems: WorkflowManualWorkItem[];
@@ -217,6 +221,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		stagedAppContextUpdateCount,
 		onDiscardStagedAppContext,
 		workflowInput,
+		workflowAttachmentDestinations,
 		reviewItemCount,
 		onOpenReview,
 		workflowManualItems,
@@ -310,6 +315,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const [mcpAppContextUpdates, setMCPAppContextUpdates] = useState<UIMCPAppModelContextUpdate[]>([]);
 	const [toolOutputs, setToolOutputs] = useState<UIToolOutput[]>([]);
 	const [attachmentHandles, setAttachmentHandles] = useState<AttachmentHandle[]>([]);
+	const [workflowAttachmentRoutes, setWorkflowAttachmentRoutes] = useState<Record<string, string>>({});
+	const [workflowResultSource, setWorkflowResultSource] = useState<WorkflowResultSourceReference>();
 	const [renderOnlySkillRefs, setRenderOnlySkillRefs] = useState<ArtifactRef[]>([]);
 
 	const isLoadingExternalMessageRef = useRef(false);
@@ -828,6 +835,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				document: editor.children,
 				attachments,
 				attachmentHandles,
+				workflowAttachmentRoutes,
+				workflowResultSource,
 				tools: conversationToolsState,
 				webSearch: webSearchTemplates,
 				mcp: mcp.mcpContext,
@@ -846,6 +855,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			editor,
 			attachments,
 			attachmentHandles,
+			workflowAttachmentRoutes,
+			workflowResultSource,
 			conversationToolsState,
 			webSearchTemplates,
 			mcp.mcpContext,
@@ -978,6 +989,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		setToolOutputs([]);
 		setAttachmentHandles([]);
 		clearAttachedToolValidation();
+		setWorkflowAttachmentRoutes({});
+		setWorkflowResultSource(undefined);
 		setMCPAppContextUpdates([]);
 		setRenderOnlySkillRefs([]);
 	}, [clearAttachedToolValidation, clearAttachments, closeAllMenus, setSubmitting]);
@@ -1071,11 +1084,17 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				...systemPrompt.selectedInstructionSkillRefs,
 				...renderOnlySkillRefs,
 			]);
+			const routedAttachments = workflowAttachmentInputsFromComposer({
+				sourceAttachments: attachments,
+				attachmentHandles,
+				destinations: workflowAttachmentDestinations,
+				destinationByAttachmentKey: workflowAttachmentRoutes,
+			});
 
 			const payload: EditorSubmitPayload = {
 				text: textToSend,
 				draftIdentity: submittedDraftIdentity,
-				existingAttachmentHandles: structuredClone(attachmentHandles),
+				existingAttachmentHandles: routedAttachments.sharedAttachmentHandles,
 				additionalSessionInstructionText: systemPrompt.additionalSessionInstructionText.trim() || undefined,
 				selectedSessionInstructionOverrides:
 					systemPrompt.selectedSessionInstructionOverrides.length > 0
@@ -1083,7 +1102,10 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 						: undefined,
 				includeModelDefault: systemPrompt.includeModelDefault,
 				attachedTools,
-				attachments,
+				attachments: routedAttachments.sharedSourceAttachments,
+				...(routedAttachments.workflowAttachments.length > 0
+					? { workflowAttachments: routedAttachments.workflowAttachments }
+					: {}),
 				toolOutputs: finalToolOutputs,
 				finalToolChoices,
 				mcpContext: preparedMCPContext,
@@ -1106,6 +1128,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 							carryForwardToolResultIDs: [...new Set(finalToolOutputs.map(output => output.id).filter(Boolean))],
 						}
 					: {}),
+				...(workflowResultSource ? { workflowResultSource } : {}),
 			};
 
 			try {
@@ -1136,6 +1159,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		attachments,
 		attachmentHandles,
 		clearPreEditSnapshot,
+		workflowAttachmentDestinations,
+		workflowAttachmentRoutes,
+		workflowResultSource,
 		closeAllMenus,
 		conversationToolsState,
 		editingMessageId,
@@ -1211,6 +1237,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				onDraftTextChange(incoming.text ?? '');
 				loadAttachmentsFromMessage(incoming.attachments);
 				setAttachmentHandles(structuredClone(incoming.attachmentHandles ?? []));
+				setWorkflowAttachmentRoutes({});
+				setWorkflowResultSource(incoming.workflowResultSource);
 
 				const replaceContext = incoming.isEditing === true;
 				if (replaceContext || incoming.toolChoices !== undefined) {
@@ -1985,6 +2013,15 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 						attachments={attachments}
 						directoryGroups={directoryGroups}
 						removedStandaloneAttachments={removedStandaloneAttachments}
+						attachmentHandles={attachmentHandles}
+						workflowAttachmentDestinations={workflowAttachmentDestinations}
+						workflowAttachmentDestinationByKey={workflowAttachmentRoutes}
+						onWorkflowAttachmentDestinationChange={(attachmentKey, destination) => {
+							setWorkflowAttachmentRoutes(previous => ({
+								...previous,
+								[attachmentKey]: destination,
+							}));
+						}}
 						onInsertTemplateText={handleInsertTemplateText}
 						onAttachApprovedTemplateResourcePaths={attachApprovedTemplateResourcePaths}
 						templateMenuState={templateMenu}

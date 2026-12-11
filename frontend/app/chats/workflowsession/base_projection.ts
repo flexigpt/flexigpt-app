@@ -600,6 +600,7 @@ function projectConversationMessage(
 		createdAt: message.createdAt,
 		role: messageRole(message.role),
 		status: projectedStatus,
+		modelOperationID: message.modelOperationID ?? operation?.id,
 		modelRef,
 		attachmentHandles: message.attachments?.map(handle => structuredClone(handle)),
 		operationResolution: operation?.preparation.resolution,
@@ -662,6 +663,7 @@ function projectActiveOperation(turn: Turn): UIConversationMessage | undefined {
 		createdAt: operation.startedAt || operation.current.createdAt,
 		role: RoleEnum.Assistant,
 		status,
+		modelOperationID: operation.id,
 		error: operation.error,
 		operationResolution: operation.preparation.resolution,
 		uiContent: operation.streamedText || '',
@@ -731,6 +733,7 @@ function projectTerminalTurnOutcome(turn: Turn, messages: ConversationMessage[])
 		createdAt: turn.updatedAt,
 		role: RoleEnum.Assistant,
 		status: cancelled ? Status.Cancelled : Status.Failed,
+		modelOperationID: latestOperation.id,
 		error: terminalError,
 		// Never replace terminal partial output with a generic cancellation
 		// sentence. ChatMessage renders terminalError after this preserved body.

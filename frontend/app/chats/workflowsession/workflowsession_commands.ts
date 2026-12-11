@@ -24,6 +24,13 @@ export function workflowSessionCommandMeta(args: Partial<WorkflowSessionCommandM
 	};
 }
 
+export function workflowCommandMeta(expectedWorkflowRevision?: SessionRevision): WorkflowCommandMeta {
+	return {
+		id: commandID(),
+		...(expectedWorkflowRevision === undefined ? {} : { expectedWorkflowRevision }),
+	};
+}
+
 export function workflowSessionBaseCommandMeta(
 	baseRevision?: SessionRevision,
 	turnRevision?: SessionRevision
@@ -45,7 +52,7 @@ export function workflowExecutionCommandMeta(
 ): WorkflowCommandMeta {
 	return {
 		id: commandID(),
-		expectedSessionRevision: snapshot.workflow.sessionRevision,
+		expectedWorkflowRevision: snapshot.workflow.workflowRevision,
 		expectedExecutionRevision: execution.revision,
 	};
 }

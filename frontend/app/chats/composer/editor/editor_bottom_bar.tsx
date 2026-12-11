@@ -4,10 +4,11 @@ import { memo, useMemo } from 'react';
 import type { MenuStore } from '@ariakit/react';
 
 import type { ArtifactRef } from '@/spec/artifact';
-import type { PathAttachmentsResult } from '@/spec/attachment';
+import type { AttachmentHandle, PathAttachmentsResult } from '@/spec/attachment';
 import type { ProviderSDKType } from '@/spec/provider_sdk';
 import type { UIAttachment } from '@/spec/session/ui_conversation';
 import type { UIToolCatalogEntry } from '@/spec/session/ui_tool';
+import type { WorkflowEntryAttachmentDestination } from '@/spec/session/workflow_base';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { formatShortcut } from '@/lib/keyboard_shortcuts';
@@ -44,6 +45,10 @@ interface EditorBottomBarProps {
 	attachments: UIAttachment[];
 	removedStandaloneAttachments: UIAttachment[];
 	directoryGroups: DirectoryAttachmentGroup[];
+	attachmentHandles: AttachmentHandle[];
+	workflowAttachmentDestinations?: WorkflowEntryAttachmentDestination[];
+	workflowAttachmentDestinationByKey: Readonly<Record<string, string>>;
+	onWorkflowAttachmentDestinationChange: (attachmentKey: string, destination: string) => void;
 	onAttachApprovedTemplateResourcePaths: (
 		paths: string[],
 		canApply: () => boolean
@@ -113,6 +118,10 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 	attachments,
 	removedStandaloneAttachments,
 	directoryGroups,
+	attachmentHandles,
+	workflowAttachmentDestinations,
+	workflowAttachmentDestinationByKey,
+	onWorkflowAttachmentDestinationChange,
 	onAttachApprovedTemplateResourcePaths,
 	templateMenuState,
 	toolMenuState,
@@ -190,6 +199,10 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 						attachments={attachments}
 						removedStandaloneAttachments={removedStandaloneAttachments}
 						directoryGroups={directoryGroups}
+						attachmentHandles={attachmentHandles}
+						workflowAttachmentDestinations={workflowAttachmentDestinations}
+						workflowAttachmentDestinationByKey={workflowAttachmentDestinationByKey}
+						onWorkflowAttachmentDestinationChange={onWorkflowAttachmentDestinationChange}
 						isInputLocked={isInputLocked}
 					/>
 

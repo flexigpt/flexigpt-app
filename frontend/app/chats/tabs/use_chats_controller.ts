@@ -87,9 +87,11 @@ function workflowSnapshotHasActiveWork(snapshot: UnifiedSessionSnapshot): boolea
 }
 
 function lifecycleFromSnapshot(snapshot: UnifiedSessionSnapshot): ChatTabState['sessionLifecycle'] {
-	return workflowSessionIsClosing(snapshot)
-		? UIWorkflowSessionViewLifecycle.Closing
-		: UIWorkflowSessionViewLifecycle.Ready;
+	if (workflowSessionIsClosing(snapshot)) {
+		return UIWorkflowSessionViewLifecycle.Closing;
+	}
+
+	return snapshot.ready ? UIWorkflowSessionViewLifecycle.Ready : UIWorkflowSessionViewLifecycle.Initializing;
 }
 
 function buildNormalizedInitialModel(): InitialChatsModel {
@@ -516,6 +518,22 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 						isBusy: false,
 						isHydrating: false,
 						runtimeError: 'This conversation is unavailable.',
+					}));
+				} else if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Initializing) {
+					updateTab(tabId, tab => ({
+						...tab,
+						sessionLifecycle: UIWorkflowSessionViewLifecycle.Initializing,
+						isBusy: true,
+						isHydrating: false,
+						runtimeNotice: observation.message ?? 'This conversation is still being initialized.',
+					}));
+				} else if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Closing) {
+					updateTab(tabId, tab => ({
+						...tab,
+						sessionLifecycle: UIWorkflowSessionViewLifecycle.Closing,
+						isBusy: true,
+						isHydrating: false,
+						runtimeNotice: observation.message ?? 'This conversation is closing.',
 					}));
 				}
 			});

@@ -2,6 +2,7 @@ import type { ConversationProjection } from '@/spec/session/base';
 import type { DirectToolResponse } from '@/spec/session/base_tool';
 import type { SemanticSessionExport, WorkflowExecutionListItem } from '@/spec/session/store';
 import type {
+	UnifiedSessionReadResult,
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
 	WorkflowExecution,
@@ -10,9 +11,12 @@ import type {
 	WorkflowSessionCommandReceipt,
 	WorkflowSessionEvent,
 	WorkflowState,
+	WorkflowTriggerRegistrationPresentation,
 } from '@/spec/session/workflow';
 import type {
+	WorkflowBindingOption,
 	WorkflowCatalogOption,
+	WorkflowDestinationPreferenceSet,
 	WorkflowEntryDescription,
 	WorkflowPreparationSummary,
 } from '@/spec/session/workflow_base';
@@ -28,9 +32,12 @@ import {
 } from '@/apis/wailsapi/session_projection';
 import { enumFromWails, fromWails } from '@/apis/wailsapi/transport';
 import {
+	projectUnifiedSessionReadResultEnums,
 	projectUnifiedSessionSnapshotEnums,
 	projectUnifiedTurnSnapshotEnums,
+	projectWorkflowBindingOptionsEnums,
 	projectWorkflowCatalogOptionsEnums,
+	projectWorkflowDestinationPreferenceSetEnums,
 	projectWorkflowDirectToolResponseEnums,
 	projectWorkflowEntryDescriptionEnums,
 	projectWorkflowExecutionEnums,
@@ -40,6 +47,7 @@ import {
 	projectWorkflowSessionEnums,
 	projectWorkflowSessionReceiptEnums,
 	projectWorkflowStateEnums,
+	projectWorkflowTriggerRegistrationPresentationEnums,
 } from '@/apis/wailsapi/workflow_enum_projection';
 
 function record(value: unknown): Record<string, unknown> {
@@ -134,6 +142,18 @@ export function workflowSessionFromWails(value: unknown, operation: string): Wor
 	return fromWails<WorkflowSession>(value);
 }
 
+function projectUnifiedSessionPresentationBytes(value: unknown, operation: string): void {
+	const presentation = record(value);
+
+	each(presentation.timeline, (itemValue, index) => {
+		const item = record(itemValue);
+
+		if (item.message !== null && item.message !== undefined) {
+			sessionConversationMessageFromWails(item.message, `${operation}.timeline[${index}].message`);
+		}
+	});
+}
+
 function workflowSessionWorkflowStateFromWails(value: unknown, operation: string): WorkflowState {
 	projectWorkflowStateBytes(value, operation);
 	projectWorkflowStateEnums(value, operation);
@@ -147,6 +167,11 @@ export function workflowSessionUnifiedSessionSnapshotFromWails(
 	const snapshot = record(value);
 	sessionSnapshotFromWails(snapshot.base, `${operation}.base`);
 	workflowSessionWorkflowProjectionFromWails(snapshot.workflow, `${operation}.workflow`);
+
+	if (snapshot.presentation !== null && snapshot.presentation !== undefined) {
+		projectUnifiedSessionPresentationBytes(snapshot.presentation, `${operation}.presentation`);
+	}
+
 	projectUnifiedSessionSnapshotEnums(value, operation);
 	return fromWails<UnifiedSessionSnapshot>(value);
 }
@@ -155,6 +180,39 @@ export function workflowSessionUnifiedTurnSnapshotFromWails(value: unknown, oper
 	sessionTurnSnapshotFromWails(record(value).base, `${operation}.base`);
 	projectUnifiedTurnSnapshotEnums(value, operation);
 	return fromWails<UnifiedTurnSnapshot>(value);
+}
+
+export function workflowSessionReadResultFromWails(value: unknown, operation: string): UnifiedSessionReadResult {
+	const result = record(value);
+
+	if (result.snapshot !== null && result.snapshot !== undefined) {
+		workflowSessionUnifiedSessionSnapshotFromWails(result.snapshot, `${operation}.snapshot`);
+	}
+
+	projectUnifiedSessionReadResultEnums(value, operation);
+	return fromWails<UnifiedSessionReadResult>(value);
+}
+
+export function workflowSessionTriggerRegistrationPresentationFromWails(
+	value: unknown,
+	operation: string
+): WorkflowTriggerRegistrationPresentation {
+	projectWorkflowTriggerRegistrationPresentationEnums(value, operation);
+	return fromWails<WorkflowTriggerRegistrationPresentation>(value);
+}
+
+export function workflowSessionBindingOptionsFromWails(value: unknown, operation: string): WorkflowBindingOption[] {
+	projectWorkflowBindingOptionsEnums(value, operation);
+	return fromWails<WorkflowBindingOption[]>(value);
+}
+
+export function workflowSessionDestinationPreferencesFromWails(
+	value: unknown,
+	operation: string
+): [WorkflowDestinationPreferenceSet, boolean] {
+	const result = fromWails<[WorkflowDestinationPreferenceSet, boolean]>(value);
+	projectWorkflowDestinationPreferenceSetEnums(result[0], `${operation}[0]`);
+	return result;
 }
 
 export function workflowSessionConversationProjectionFromWails(

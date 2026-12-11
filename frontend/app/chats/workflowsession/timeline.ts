@@ -4,11 +4,13 @@ import type {
 	UnifiedSessionSnapshot,
 	WorkflowActivity,
 	WorkflowExecution,
+	WorkflowExecutionPresentation,
 	WorkflowWorkItem,
 	WorkflowWorkItemID,
 } from '@/spec/session/workflow';
+import { RoleEnum } from '@/spec/inference';
 import {
-	WorkflowActionKind,
+	WorkflowActivityActionKind,
 	WorkflowActivityKind,
 	WorkflowActivityPhase,
 	WorkflowActivityVisibility,
@@ -63,6 +65,8 @@ interface WorkflowMessageTimelineItem {
 	occurredAt: string;
 	message: UIConversationMessage;
 	messageIndex: number;
+	occurredAtUnixMilli?: number;
+	tieBreaker?: string;
 }
 
 interface WorkflowActivityTimelineItem {
@@ -70,6 +74,8 @@ interface WorkflowActivityTimelineItem {
 	id: string;
 	occurredAt: string;
 	activity: WorkflowTimelineActivity;
+	occurredAtUnixMilli?: number;
+	tieBreaker?: string;
 }
 
 export type WorkflowTimelineItem = WorkflowMessageTimelineItem | WorkflowActivityTimelineItem;
@@ -78,6 +84,66 @@ function timestamp(value: string | undefined): number {
 	const parsed = Date.parse(value ?? '');
 
 	return Number.isFinite(parsed) ? parsed : Number.MAX_SAFE_INTEGER;
+}
+
+interface WorkflowTimelineOccurrence {
+	occurredAtUnixMilli: number;
+	tieBreaker: string;
+}
+
+function workflowTimelineOccurrences(snapshot: UnifiedSessionSnapshot): {
+	messages: Map<string, WorkflowTimelineOccurrence>;
+	activities: Map<string, WorkflowTimelineOccurrence>;
+} {
+	const messages = new Map<string, WorkflowTimelineOccurrence>();
+	const activities = new Map<string, WorkflowTimelineOccurrence>();
+
+	for (const item of snapshot.presentation.timeline) {
+		const occurrence = {
+			occurredAtUnixMilli: item.occurredAtUnixMilli,
+			tieBreaker: item.tieBreaker,
+		};
+
+		if (item.message) {
+			messages.set(item.message.id, occurrence);
+		}
+		if (item.activity) {
+			activities.set(item.activity.id, occurrence);
+		}
+	}
+
+	return { messages, activities };
+}
+
+function executionPresentation(
+	snapshot: UnifiedSessionSnapshot,
+	executionID: string | undefined
+): WorkflowExecutionPresentation | undefined {
+	if (!executionID) {
+		return undefined;
+	}
+
+	return snapshot.presentation.executions.find(presentation => presentation.executionID === executionID);
+}
+
+function workflowDisplayNameForExecution(snapshot: UnifiedSessionSnapshot, executionID: string | undefined): string {
+	return executionPresentation(snapshot, executionID)?.workflow?.workflowName.trim() || 'Workflow';
+}
+
+function workItemPresentation(
+	snapshot: UnifiedSessionSnapshot,
+	executionID: string | undefined,
+	workItemID: string | undefined
+) {
+	return executionPresentation(snapshot, executionID)?.workItems.find(workItem => workItem.id === workItemID);
+}
+
+function messageTimelineID(message: UIConversationMessage): string {
+	if (message.role === RoleEnum.Assistant && message.modelOperationID) {
+		return `message:operation:${message.modelOperationID}`;
+	}
+
+	return `message:${message.id}`;
 }
 
 function executionProgressSummary(execution: WorkflowExecution): string | undefined {
@@ -145,10 +211,11 @@ function executionStateSummary(execution: WorkflowExecution): string | undefined
 
 function executionStartActivities(
 	snapshot: UnifiedSessionSnapshot,
-	messages: UIConversationMessage[],
-	workflowDisplayName: string
+	messages: UIConversationMessage[]
 ): WorkflowTimelineActivity[] {
 	return snapshot.workflow.executions.flatMap(execution => {
+		const _presentation = executionPresentation(snapshot, execution.id);
+		const workflowDisplayName = workflowDisplayNameForExecution(snapshot, execution.id);
 		const hasBaseTurn = execution.workItems.some(item => item.type === WorkflowWorkItemType.BaseTurn);
 		const hasPublishedInput = Boolean(
 			execution.origin?.inputMessageID && messages.some(message => message.id === execution.origin?.inputMessageID)
@@ -182,10 +249,6 @@ function executionStartActivities(
 			},
 		];
 	});
-}
-
-function executionResultValue(execution: WorkflowExecution): unknown {
-	return execution.programFrames.find(frame => !frame.parentFrameID)?.output;
 }
 
 function workItemForActivity(
@@ -332,7 +395,6 @@ function workItemContent(item: WorkflowWorkItem): unknown {
 
 function syntheticWorkItemActivities(
 	snapshot: UnifiedSessionSnapshot,
-	workflowDisplayName: string,
 	runtimeWorkItemKeys: ReadonlySet<string>
 ): WorkflowTimelineActivity[] {
 	const activities: WorkflowTimelineActivity[] = [];
@@ -344,18 +406,26 @@ function syntheticWorkItemActivities(
 				continue;
 			}
 
+			const presentation = workItemPresentation(snapshot, execution.id, item.id);
+			const workflowDisplayName = workflowDisplayNameForExecution(snapshot, execution.id);
 			activities.push({
 				id: `work-item:${key}`,
 				// A WorkItem can update repeatedly. Its creation time is stable,
 				// so an update does not move its card in the timeline.
 				occurredAt: item.createdAt,
 				origin: workItemOrigin(item.type),
-				title: item.type === WorkflowWorkItemType.BaseTurn ? 'Isolated model response' : workItemTitle(item.type),
+				title:
+					item.type === WorkflowWorkItemType.BaseTurn
+						? presentation?.displayName?.trim() || 'Isolated model response'
+						: presentation?.displayName?.trim() || workItemTitle(item.type),
 				state: item.state,
 				summary: workItemStateSummary(item),
 				content: workItemContent(item),
 				...(item.error?.message ? { error: { message: item.error.message } } : {}),
 				workflowDisplayName,
+				...(item.type === WorkflowWorkItemType.BaseTurn && presentation?.displayName
+					? { participantDisplayName: presentation.displayName }
+					: {}),
 				executionID: execution.id,
 				workItemType: item.type,
 				workItemID: item.id,
@@ -368,11 +438,16 @@ function syntheticWorkItemActivities(
 	return activities;
 }
 
-function activityTitle(activity: WorkflowActivity, workItem: WorkflowWorkItem | undefined): string {
+function activityTitle(
+	snapshot: UnifiedSessionSnapshot,
+	activity: WorkflowActivity,
+	workItem: WorkflowWorkItem | undefined
+): string {
 	const actionTitle = activity.action?.title?.trim();
 	if (actionTitle) {
 		return actionTitle;
 	}
+	const presentation = workItemPresentation(snapshot, activity.executionID, workItem?.id);
 
 	switch (activity.kind) {
 		case WorkflowActivityKind.Wait:
@@ -380,7 +455,7 @@ function activityTitle(activity: WorkflowActivity, workItem: WorkflowWorkItem | 
 		case WorkflowActivityKind.Workflow:
 			return activity.workflow?.summary?.trim() || 'Workflow activity';
 		default:
-			return workItem ? workItemTitle(workItem.type) : 'Workflow activity';
+			return presentation?.displayName?.trim() || (workItem ? workItemTitle(workItem.type) : 'Workflow activity');
 	}
 }
 
@@ -394,7 +469,7 @@ function activityOrigin(
 
 	switch (activity.kind) {
 		case WorkflowActivityKind.Action:
-			return activity.action?.actionKind === WorkflowActionKind.Tool
+			return activity.action?.actionKind === WorkflowActivityActionKind.Tool
 				? WorkflowTimelineActivityOrigin.WorkflowTool
 				: WorkflowTimelineActivityOrigin.Workflow;
 		case WorkflowActivityKind.Wait:
@@ -447,10 +522,11 @@ function activityError(activity: WorkflowActivity): { message: string } | undefi
 
 function timelineActivityFromRuntime(
 	snapshot: UnifiedSessionSnapshot,
-	activity: WorkflowActivity,
-	workflowDisplayName: string
+	activity: WorkflowActivity
 ): WorkflowTimelineActivity | undefined {
 	const workItem = workItemForActivity(snapshot, activity);
+	const presentation = workItemPresentation(snapshot, activity.executionID, workItem?.id);
+	const workflowDisplayName = workflowDisplayNameForExecution(snapshot, activity.executionID);
 	const waitSummary = activity.wait?.summary;
 
 	/*
@@ -471,9 +547,12 @@ function timelineActivityFromRuntime(
 		id: activity.id,
 		occurredAt: activity.createdAt,
 		origin: activityOrigin(activity, workItem),
-		title: activityTitle(activity, workItem),
+		title: activityTitle(snapshot, activity, workItem),
 		state: activityState(activity),
 		workflowDisplayName,
+		...(workItem?.type === WorkflowWorkItemType.BaseTurn && presentation?.displayName
+			? { participantDisplayName: presentation.displayName }
+			: {}),
 		summary:
 			activity.kind === WorkflowActivityKind.Action
 				? activity.action?.summary
@@ -497,10 +576,7 @@ function timelineActivityFromRuntime(
 	};
 }
 
-function terminalActivityForExecution(
-	snapshot: UnifiedSessionSnapshot,
-	workflowDisplayName: string
-): WorkflowTimelineActivity[] {
+function terminalActivityForExecution(snapshot: UnifiedSessionSnapshot): WorkflowTimelineActivity[] {
 	const activities: WorkflowTimelineActivity[] = [];
 
 	for (const execution of snapshot.workflow.executions) {
@@ -508,12 +584,14 @@ function terminalActivityForExecution(
 			continue;
 		}
 
+		const presentation = executionPresentation(snapshot, execution.id);
+		const result = presentation?.result;
+		const workflowDisplayName = workflowDisplayNameForExecution(snapshot, execution.id);
 		const hasBaseTurn = execution.workItems.some(item => item.type === WorkflowWorkItemType.BaseTurn);
-		const lastOutput = executionResultValue(execution);
 		const suppressOrdinaryForegroundCompletion =
 			hasBaseTurn &&
 			execution.outcome.kind === WorkflowExecutionOutcomeKind.Completed &&
-			lastOutput === undefined &&
+			!result?.present &&
 			execution.outcome.error === undefined;
 
 		if (suppressOrdinaryForegroundCompletion) {
@@ -540,10 +618,14 @@ function terminalActivityForExecution(
 					: execution.outcome.kind === WorkflowExecutionOutcomeKind.Cancelled
 						? 'Execution was cancelled.'
 						: 'Execution failed.'),
-			content: lastOutput,
+			content: result?.present ? result.value : undefined,
 			error: execution.outcome.error?.message ? { message: execution.outcome.error.message } : undefined,
 			workflowDisplayName,
 			executionID: execution.id,
+			media:
+				result?.media?.flatMap(media =>
+					mediaItemsFromToolOutputItems(media.contents, `workflow-result:${execution.id}:${media.workItemID}`)
+				) ?? [],
 		});
 	}
 
@@ -553,7 +635,7 @@ function terminalActivityForExecution(
 export function projectBaseConversationTimeline(messages: UIConversationMessage[]): WorkflowTimelineItem[] {
 	return messages.map((message, messageIndex) => ({
 		kind: 'message',
-		id: `message:${message.id}`,
+		id: messageTimelineID(message),
 		occurredAt: message.createdAt,
 		message,
 		messageIndex,
@@ -567,16 +649,26 @@ export function projectWorkflowSessionTimeline(
 	const messages = preprojectedMessages ?? projectSessionSnapshotToConversation(snapshot.base).messages;
 
 	const items: Array<WorkflowTimelineItem & { occurrence: number }> = [];
-	// Current selection is not historical execution attribution. The supplied
-	// execution origin retains pins but has no captured Workflow display name.
-	const workflowDisplayName = 'Workflow';
+	const occurrences = workflowTimelineOccurrences(snapshot);
 	let occurrence = 0;
-
-	for (const item of projectBaseConversationTimeline(messages)) {
+	const append = (item: WorkflowTimelineItem, known?: WorkflowTimelineOccurrence) => {
 		items.push({
 			...item,
+			...(known
+				? {
+						occurredAtUnixMilli: known.occurredAtUnixMilli,
+						tieBreaker: known.tieBreaker,
+					}
+				: {}),
 			occurrence: occurrence++,
 		});
+	};
+
+	for (const item of projectBaseConversationTimeline(messages)) {
+		if (item.kind !== 'message') {
+			continue;
+		}
+		append(item, occurrences.messages.get(item.message.id));
 	}
 
 	const runtimeWorkItemKeys = new Set(
@@ -589,14 +681,8 @@ export function projectWorkflowSessionTimeline(
 			)
 	);
 
-	for (const activity of executionStartActivities(snapshot, messages, workflowDisplayName)) {
-		items.push({
-			kind: 'activity',
-			id: `activity:${activity.id}`,
-			occurredAt: activity.occurredAt,
-			activity,
-			occurrence: occurrence++,
-		});
+	for (const activity of executionStartActivities(snapshot, messages)) {
+		append({ kind: 'activity', id: `activity:${activity.id}`, occurredAt: activity.occurredAt, activity });
 	}
 
 	for (const activity of snapshot.workflow.activities) {
@@ -604,38 +690,23 @@ export function projectWorkflowSessionTimeline(
 			continue;
 		}
 
-		const projected = timelineActivityFromRuntime(snapshot, activity, workflowDisplayName);
+		const projected = timelineActivityFromRuntime(snapshot, activity);
 		if (!projected) {
 			continue;
 		}
 
-		items.push({
-			kind: 'activity',
-			id: `activity:${projected.id}`,
-			occurredAt: projected.occurredAt,
-			activity: projected,
-			occurrence: occurrence++,
-		});
+		append(
+			{ kind: 'activity', id: `activity:${projected.id}`, occurredAt: projected.occurredAt, activity: projected },
+			occurrences.activities.get(activity.id)
+		);
 	}
 
-	for (const activity of syntheticWorkItemActivities(snapshot, workflowDisplayName, runtimeWorkItemKeys)) {
-		items.push({
-			kind: 'activity',
-			id: `activity:${activity.id}`,
-			occurredAt: activity.occurredAt,
-			activity,
-			occurrence: occurrence++,
-		});
+	for (const activity of syntheticWorkItemActivities(snapshot, runtimeWorkItemKeys)) {
+		append({ kind: 'activity', id: `activity:${activity.id}`, occurredAt: activity.occurredAt, activity });
 	}
 
-	for (const activity of terminalActivityForExecution(snapshot, workflowDisplayName)) {
-		items.push({
-			kind: 'activity',
-			id: `activity:${activity.id}`,
-			occurredAt: activity.occurredAt,
-			activity,
-			occurrence: occurrence++,
-		});
+	for (const activity of terminalActivityForExecution(snapshot)) {
+		append({ kind: 'activity', id: `activity:${activity.id}`, occurredAt: activity.occurredAt, activity });
 	}
 
 	return items
@@ -643,7 +714,16 @@ export function projectWorkflowSessionTimeline(
 			const leftTime = timestamp(left.occurredAt);
 			const rightTime = timestamp(right.occurredAt);
 
-			return leftTime === rightTime ? left.occurrence - right.occurrence : leftTime - rightTime;
+			const leftOccurrenceTime = left.occurredAtUnixMilli ?? leftTime;
+			const rightOccurrenceTime = right.occurredAtUnixMilli ?? rightTime;
+
+			if (leftOccurrenceTime !== rightOccurrenceTime) {
+				return leftOccurrenceTime - rightOccurrenceTime;
+			}
+
+			const tieBreak = (left.tieBreaker ?? left.id).localeCompare(right.tieBreaker ?? right.id);
+
+			return tieBreak === 0 ? left.occurrence - right.occurrence : tieBreak;
 		})
 		.map(({ occurrence: _occurrence, ...item }) => item);
 }

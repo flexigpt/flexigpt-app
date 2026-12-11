@@ -56,6 +56,7 @@ export interface UIConversationMessage {
 	status: Status;
 
 	modelParam?: ModelParam;
+	modelOperationID?: string;
 	modelRef?: ArtifactRef;
 	inputs?: InputUnion[];
 	outputs?: OutputUnion[];

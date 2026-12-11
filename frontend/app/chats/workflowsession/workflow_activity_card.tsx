@@ -68,11 +68,24 @@ function originPresentation(origin: WorkflowTimelineActivityOrigin) {
 interface WorkflowActivityCardProps {
 	activity: WorkflowTimelineActivity;
 	children?: ReactNode;
+	onUseResultInMessage?: () => void;
+	onPublishResult?: () => void;
+	resultPublished?: boolean;
 }
 
-export function WorkflowActivityCard({ activity, children }: WorkflowActivityCardProps) {
+export function WorkflowActivityCard({
+	activity,
+	children,
+	onUseResultInMessage,
+	onPublishResult,
+	resultPublished = false,
+}: WorkflowActivityCardProps) {
 	const origin = originPresentation(activity.origin);
 	const hasContent = activity.content !== undefined;
+	const canUseResult =
+		activity.origin === WorkflowTimelineActivityOrigin.Result &&
+		activity.executionID !== undefined &&
+		activity.content !== undefined;
 	const attribution = [activity.participantDisplayName, activity.workflowDisplayName]
 		.filter((value): value is string => Boolean(value?.trim()))
 		.join(' · ');
@@ -126,6 +139,25 @@ export function WorkflowActivityCard({ activity, children }: WorkflowActivityCar
 								</div>
 							</details>
 						)
+					) : null}
+					{canUseResult ? (
+						<div className="mt-3 flex flex-wrap gap-2">
+							{onUseResultInMessage ? (
+								<button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={onUseResultInMessage}>
+									Use result in a message
+								</button>
+							) : null}
+							{onPublishResult ? (
+								<button
+									type="button"
+									className="btn btn-ghost btn-xs rounded-lg"
+									disabled={resultPublished}
+									onClick={onPublishResult}
+								>
+									{resultPublished ? 'Result published' : 'Publish result'}
+								</button>
+							) : null}
+						</div>
 					) : null}
 				</div>
 			</div>

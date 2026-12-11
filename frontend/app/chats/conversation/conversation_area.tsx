@@ -18,14 +18,20 @@ import type { SessionConfiguration, Turn } from '@/spec/session/base';
 import type { SessionToolCall } from '@/spec/session/base_tool';
 import type { UIConversation, UIConversationMessage } from '@/spec/session/ui_conversation';
 import type { UIToolCall } from '@/spec/session/ui_tool';
-import type { WorkflowExecution } from '@/spec/session/workflow';
+import type { WorkflowExecution, WorkflowTriggerRegistrationState } from '@/spec/session/workflow';
 import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 import { RoleEnum } from '@/spec/inference';
 import { MCPExecutionMode } from '@/spec/mcp';
 import { SessionAutomationHoldScope, SessionOperationState } from '@/spec/session/base';
 import { UIToolCallStatus, UIToolOutputKind } from '@/spec/session/ui_tool';
 import { UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
-import { WorkflowCompensationState, WorkflowExecutionChildLifetime } from '@/spec/session/workflow';
+import {
+	WorkflowActionKind,
+	WorkflowActionOwner,
+	WorkflowCompensationState,
+	WorkflowConversationPublicationState,
+	WorkflowExecutionChildLifetime,
+} from '@/spec/session/workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
@@ -58,7 +64,11 @@ import {
 	sessionToolCallActions,
 	UISessionToolAction,
 } from '@/chats/workflowsession/base_tool_actions';
-import { projectBaseConversationTimeline, projectWorkflowSessionTimeline } from '@/chats/workflowsession/timeline';
+import {
+	projectBaseConversationTimeline,
+	projectWorkflowSessionTimeline,
+	WorkflowTimelineActivityOrigin,
+} from '@/chats/workflowsession/timeline';
 import { WorkflowActivityCard } from '@/chats/workflowsession/workflow_activity_card';
 import { WorkflowExecutionDetailsModal } from '@/chats/workflowsession/workflow_execution_details';
 import { workflowSelectionKey } from '@/chats/workflowsession/workflow_input';
@@ -67,9 +77,11 @@ import { WorkflowSessionReviewModal } from '@/chats/workflowsession/workflow_rev
 import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';
 import { collectWorkflowSessionReviewItems } from '@/chats/workflowsession/workflow_review_utils';
 import { WorkflowRuntimeControls } from '@/chats/workflowsession/workflow_runtime_controls';
+import { WorkflowTriggersModal } from '@/chats/workflowsession/workflow_triggers_modal';
 import { WorkflowTurnActivity } from '@/chats/workflowsession/workflow_turn_activity';
 import {
 	requireAcceptedWorkflowSessionCommand,
+	workflowCommandMeta,
 	workflowExecutionCommandMeta,
 	workflowSessionBaseCommandMeta,
 	workflowSessionCommandMeta,
@@ -81,7 +93,10 @@ import {
 	workflowSessionClosingMessage,
 	workflowSessionIsClosing,
 } from '@/chats/workflowsession/workflowsession_lifecycle';
-import { workflowSessionLabels } from '@/chats/workflowsession/workflowsession_presentation';
+import {
+	formatWorkflowCanonicalValue,
+	workflowSessionLabels,
+} from '@/chats/workflowsession/workflowsession_presentation';
 
 const EMPTY_MESSAGES: UIConversationMessage[] = [];
 const EMPTY_DIFF_CANDIDATE_PATHS = new Map<string, string[]>();
@@ -987,6 +1002,7 @@ function ConversationAreaInner(
 	const activeAdmissionClosed =
 		activeTab?.sessionLifecycle === UIWorkflowSessionViewLifecycle.Closing ||
 		activeTab?.sessionLifecycle === UIWorkflowSessionViewLifecycle.Deleted ||
+		activeTab?.sessionLifecycle === UIWorkflowSessionViewLifecycle.Initializing ||
 		activeTab?.sessionLifecycle === UIWorkflowSessionViewLifecycle.Unavailable ||
 		workflowSessionIsClosing(activeWorkflowSnapshot);
 	const activeStreamingIDs = useMemo(
@@ -1002,6 +1018,7 @@ function ConversationAreaInner(
 	const activeTabIsGenerating = activeStreamingIDs.size > 0;
 	const [sessionActionErrorState, setSessionActionErrorState] = useState<SessionActionErrorState | null>(null);
 	const [reviewOpen, setReviewOpen] = useState(false);
+	const [triggersOpen, setTriggersOpen] = useState(false);
 	const sessionActionsInFlightRef = useRef(new Set<string>());
 	const sessionActionError = sessionActionErrorState?.tabId === activeTabId ? sessionActionErrorState.message : null;
 	const messages = activeTab?.conversation?.messages ?? EMPTY_MESSAGES;
@@ -1039,14 +1056,19 @@ function ConversationAreaInner(
 			return [];
 		}
 
-		return activeWorkflowSnapshot.workflow.executions.flatMap(execution =>
-			manualWorkflowWorkItems(
+		return activeWorkflowSnapshot.workflow.executions.flatMap(execution => {
+			const presentation = activeWorkflowSnapshot.presentation.executions.find(
+				candidate => candidate.executionID === execution.id
+			);
+
+			return manualWorkflowWorkItems(
 				execution,
 				execution.id === activeWorkflowSnapshot.foregroundExecutionID
 					? WorkflowManualWorkItemScope.Foreground
-					: WorkflowManualWorkItemScope.Background
-			)
-		);
+					: WorkflowManualWorkItemScope.Background,
+				presentation
+			);
+		});
 	}, [activeWorkflowSnapshot]);
 	const hasAutomaticToolCalls = activeTurn?.toolCalls?.some(call => call.automatic === true) ?? false;
 	const hasAutomaticToolConfiguration = turnHasAutomaticToolDefaults(activeTurn);
@@ -1066,6 +1088,10 @@ function ConversationAreaInner(
 	const inspectedExecution =
 		executionDetails?.tabId === activeTabId
 			? activeWorkflowSnapshot?.workflow.executions.find(execution => execution.id === executionDetails.executionID)
+			: undefined;
+	const inspectedExecutionPresentation =
+		inspectedExecution && activeWorkflowSnapshot
+			? activeWorkflowSnapshot.presentation.executions.find(item => item.executionID === inspectedExecution.id)
 			: undefined;
 	const [dismissedManualComposerRequirementKeyByTab, setDismissedManualComposerRequirementKeyByTab] = useState<
 		Record<string, string>
@@ -1440,6 +1466,77 @@ function ConversationAreaInner(
 		[beginEditMessageForTab, focusComposerForTab]
 	);
 
+	const openExecutionResultInMessage = useCallback(
+		async (executionID: string) => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
+			if (!tab?.sessionID) {
+				throw new Error('The owning conversation is unavailable.');
+			}
+
+			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+			const presentation = snapshot.presentation.executions.find(candidate => candidate.executionID === executionID);
+			const result = presentation?.result;
+
+			if (!presentation || !result?.present || result.value === undefined) {
+				throw new Error('The selected execution has no reusable result.');
+			}
+
+			const loaded = loadExternalMessageForTab(tab.tabId, {
+				text: formatWorkflowCanonicalValue(result.value),
+				workflowResultSource: {
+					executionID,
+					expectedExecutionRevision: presentation.revision,
+				},
+			});
+
+			if (!loaded) {
+				throw new Error('The result draft could not be opened.');
+			}
+
+			focusComposerForTab(tab.tabId);
+		},
+		[activeTabId, focusComposerForTab, loadExternalMessageForTab]
+	);
+
+	const publishExecutionResult = useCallback(
+		async (executionID: string) => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
+			if (!tab?.sessionID) {
+				throw new Error('The owning conversation is unavailable.');
+			}
+
+			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+			const presentation = snapshot.presentation.executions.find(candidate => candidate.executionID === executionID);
+			const execution = snapshot.workflow.executions.find(candidate => candidate.id === executionID);
+
+			if (!presentation?.result?.present || !execution) {
+				throw new Error('The selected execution has no publishable result.');
+			}
+
+			const conversation = snapshot.base.session.conversation;
+			const currentMessage = conversation.messages.at(-1);
+			requireAcceptedWorkflowSessionCommand(
+				await workflowSessionManagementAPI.publishExecutionResult({
+					meta: workflowSessionCommandMeta({
+						expectedBaseRevision: snapshot.base.session.revision,
+						expectedWorkflowRevision: snapshot.workflow.workflowRevision,
+						expectedExecutionRevision: execution.revision,
+					}),
+					sessionID: tab.sessionID,
+					executionID,
+					boundary: {
+						revision: conversation.revision,
+						epoch: conversation.epoch,
+						...(currentMessage ? { messageID: currentMessage.id } : {}),
+					},
+				}),
+				'Publish execution result'
+			);
+			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
+		},
+		[activeTabId]
+	);
+
 	const turnCommand = useCallback(
 		async (
 			action: (sessionID: string, sessionRevision: number, turnID: string, turnRevision: number) => Promise<void>
@@ -1486,6 +1583,22 @@ function ConversationAreaInner(
 			}
 
 			const turn = snapshot.base.turn;
+			const descriptor = snapshot.actions.find(
+				act =>
+					act.owner === WorkflowActionOwner.ToolCall &&
+					act.toolCallID === call.id &&
+					act.kind ===
+						(actionKind === UISessionToolAction.Execute
+							? WorkflowActionKind.ExecuteToolCall
+							: actionKind === UISessionToolAction.Retry
+								? WorkflowActionKind.RetryToolCall
+								: actionKind === UISessionToolAction.Skip
+									? WorkflowActionKind.SkipToolCall
+									: WorkflowActionKind.CompleteToolAsError)
+			);
+			if (descriptor && !descriptor.available) {
+				throw new Error(descriptor.disabledReason || 'This Tool action is no longer available.');
+			}
 			const sessionCall = turn.toolCalls?.find(candidate => candidate.id === call.id);
 			if (!sessionCall) {
 				throw new Error('The owning Tool call is unavailable.');
@@ -1693,7 +1806,7 @@ function ConversationAreaInner(
 				requireAcceptedWorkflowSessionCommand(
 					await workflowSessionManagementAPI.selectWorkflow(
 						workflowSessionCommandMeta({
-							expectedWorkflowRevision: snapshot.workflow.sessionRevision,
+							expectedWorkflowRevision: snapshot.workflow.workflowRevision,
 							expectedBindingGeneration: snapshot.selection?.generation,
 						}),
 						tab.sessionID,
@@ -1969,10 +2082,17 @@ function ConversationAreaInner(
 
 			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
 			const execution = snapshot.workflow.executions.find(candidate => candidate.id === item.executionID);
-			const eligible = manualWorkflowWorkItems(execution).find(candidate => candidate.workItemID === item.workItemID);
+			const presentation = snapshot.presentation.executions.find(
+				candidate => candidate.executionID === item.executionID
+			);
+			const eligible = manualWorkflowWorkItems(execution, WorkflowManualWorkItemScope.Foreground, presentation).find(
+				candidate => candidate.workItemID === item.workItemID
+			);
 
 			if (!execution || !eligible?.canExecute) {
-				throw new Error('This Workflow step is no longer ready for manual execution.');
+				throw new Error(
+					eligible?.executeDisabledReason || 'This Workflow step is no longer ready for manual execution.'
+				);
 			}
 
 			requireAcceptedWorkflowSessionCommand(
@@ -1997,10 +2117,18 @@ function ConversationAreaInner(
 
 			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
 			const execution = snapshot.workflow.executions.find(candidate => candidate.id === item.executionID);
-			const eligible = manualWorkflowWorkItems(execution).find(candidate => candidate.workItemID === item.workItemID);
+			const presentation = snapshot.presentation.executions.find(
+				candidate => candidate.executionID === item.executionID
+			);
+			const eligible = manualWorkflowWorkItems(execution, WorkflowManualWorkItemScope.Foreground, presentation).find(
+				candidate => candidate.workItemID === item.workItemID
+			);
 
 			if (!execution || !eligible?.canRetry) {
-				throw new Error('This Workflow step is not eligible for retry. Review recovery requests when present.');
+				throw new Error(
+					eligible?.retryDisabledReason ||
+						'This Workflow step is not eligible for retry. Review recovery requests when present.'
+				);
 			}
 
 			requireAcceptedWorkflowSessionCommand(
@@ -2012,6 +2140,86 @@ function ConversationAreaInner(
 				}),
 				'Retry Workflow step'
 			);
+		},
+		[activeTabId]
+	);
+
+	const registerWorkflowTrigger = useCallback(
+		async (triggerName: string, replaceTriggerIDs?: string[]) => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
+			if (!tab?.sessionID) {
+				throw new Error('The owning conversation is unavailable.');
+			}
+
+			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+			const selection = snapshot.selection
+				? {
+						workflow: snapshot.selection.workflow,
+						...(snapshot.selection.bindings ? { bindings: snapshot.selection.bindings } : {}),
+					}
+				: undefined;
+
+			requireAcceptedWorkflowSessionCommand(
+				await workflowSessionManagementAPI.registerWorkflowTriggers({
+					meta: workflowSessionCommandMeta({
+						expectedBaseRevision: snapshot.base.session.revision,
+						expectedWorkflowRevision: snapshot.workflow.workflowRevision,
+						expectedBindingGeneration: snapshot.selection?.generation,
+					}),
+					sessionID: tab.sessionID,
+					...(selection ? { workflowSelection: selection } : {}),
+					triggerNames: [triggerName],
+					...(replaceTriggerIDs?.length ? { replaceTriggerIDs } : {}),
+				}),
+				'Register workflow trigger'
+			);
+			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
+		},
+		[activeTabId]
+	);
+
+	const setWorkflowTriggerState = useCallback(
+		async (triggerID: string, state: WorkflowTriggerRegistrationState) => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
+			if (!tab?.sessionID) {
+				throw new Error('The owning conversation is unavailable.');
+			}
+
+			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+			requireAcceptedWorkflowSessionCommand(
+				await workflowSessionManagementAPI.setTriggerRegistrationState({
+					meta: workflowCommandMeta(snapshot.workflow.workflowRevision),
+					sessionID: tab.sessionID,
+					triggerID,
+					state,
+				}),
+				'Update workflow trigger'
+			);
+			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
+		},
+		[activeTabId]
+	);
+
+	const removeWorkflowTrigger = useCallback(
+		async (triggerID: string) => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
+			if (!tab?.sessionID) {
+				throw new Error('The owning conversation is unavailable.');
+			}
+
+			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+			requireAcceptedWorkflowSessionCommand(
+				await workflowSessionManagementAPI.removeTriggerRegistration({
+					meta: workflowSessionCommandMeta({
+						expectedBaseRevision: snapshot.base.session.revision,
+						expectedWorkflowRevision: snapshot.workflow.workflowRevision,
+					}),
+					sessionID: tab.sessionID,
+					triggerID,
+				}),
+				'Remove workflow trigger'
+			);
+			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
 		},
 		[activeTabId]
 	);
@@ -2142,6 +2350,13 @@ function ConversationAreaInner(
 					: activeWorkflowSnapshot?.workflow.executions.find(
 							execution => execution.origin?.inputMessageID === item.message.id
 						)?.id;
+			const executionPresentation = executionID
+				? activeWorkflowSnapshot?.presentation.executions.find(presentation => presentation.executionID === executionID)
+				: undefined;
+			const resultPublished =
+				executionPresentation?.publications?.some(
+					publication => publication.state === WorkflowConversationPublicationState.Delivered
+				) ?? false;
 			const executionAccess = executionID ? (
 				<div className="mx-2 mt-2 flex justify-end">
 					<button
@@ -2162,7 +2377,27 @@ function ConversationAreaInner(
 				return (
 					<>
 						{executionAccess}
-						<WorkflowActivityCard activity={item.activity}>
+						<WorkflowActivityCard
+							activity={item.activity}
+							resultPublished={resultPublished}
+							onUseResultInMessage={
+								item.activity.origin === WorkflowTimelineActivityOrigin.Result &&
+								executionPresentation?.result?.present &&
+								executionPresentation.result.value !== undefined &&
+								executionID
+									? () => {
+											runSessionAction(() => openExecutionResultInMessage(executionID));
+										}
+									: undefined
+							}
+							onPublishResult={
+								item.activity.origin === WorkflowTimelineActivityOrigin.Result && executionID
+									? () => {
+											runSessionAction(() => publishExecutionResult(executionID));
+										}
+									: undefined
+							}
+						>
 							{turn && activeTab?.sessionSnapshot ? (
 								<WorkflowTurnActivity snapshot={activeTab.sessionSnapshot} turn={turn} />
 							) : null}
@@ -2202,7 +2437,10 @@ function ConversationAreaInner(
 			activeEditingMessageId,
 			beginEditMessageAndShowComposer,
 			activeTab.sessionSnapshot,
+			publishExecutionResult,
+			openExecutionResultInMessage,
 			setExecutionDetails,
+			runSessionAction,
 		]
 	);
 
@@ -2270,6 +2508,9 @@ function ConversationAreaInner(
 								<output className="alert alert-warning mb-2 rounded-2xl text-sm">
 									<span className="min-w-0 wrap-break-word">
 										{workflowSessionClosingMessage(activeWorkflowSnapshot) ??
+											(activeTab?.sessionLifecycle === UIWorkflowSessionViewLifecycle.Initializing
+												? 'This conversation is still being initialized.'
+												: undefined) ??
 											'This conversation is unavailable for new messages.'}
 									</span>
 								</output>
@@ -2403,6 +2644,17 @@ function ConversationAreaInner(
 								Review requests ({reviewItems.length})
 							</button>
 						) : null}
+						{activeWorkflowSnapshot && activeTab?.sessionID ? (
+							<button
+								type="button"
+								className="btn btn-neutral btn-sm rounded-xl"
+								onClick={() => {
+									setTriggersOpen(true);
+								}}
+							>
+								Workflow triggers
+							</button>
+						) : null}
 						{workflowManualItems.length > 0 && !composerVisible ? (
 							<button
 								type="button"
@@ -2516,6 +2768,7 @@ function ConversationAreaInner(
 								const admissionClosed =
 									tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Closing ||
 									tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Deleted ||
+									tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Initializing ||
 									tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Unavailable ||
 									workflowSessionIsClosing(tab.workflowSessionSnapshot);
 								const showRuntimeControls =
@@ -2624,6 +2877,7 @@ function ConversationAreaInner(
 					executions={activeWorkflowSnapshot?.workflow.executions ?? []}
 					activities={activeWorkflowSnapshot?.workflow.activities ?? []}
 					base={activeTab.sessionSnapshot}
+					presentation={inspectedExecutionPresentation}
 					isForeground={inspectedExecution.id === activeWorkflowSnapshot?.foregroundExecutionID}
 					onClose={() => {
 						setExecutionDetails(null);
@@ -2649,6 +2903,12 @@ function ConversationAreaInner(
 					onRetry={item => {
 						runSessionAction(() => retryWorkflowWorkItem(item));
 					}}
+					onUseResultInMessage={() => {
+						runSessionAction(() => openExecutionResultInMessage(inspectedExecution.id));
+					}}
+					onPublishResult={() => {
+						runSessionAction(() => publishExecutionResult(inspectedExecution.id));
+					}}
 				/>
 			) : null}
 
@@ -2660,6 +2920,29 @@ function ConversationAreaInner(
 				}}
 				onResolve={resolveReviewItem}
 			/>
+
+			{activeWorkflowSnapshot && activeTab?.sessionID ? (
+				<WorkflowTriggersModal
+					isOpen={triggersOpen}
+					sessionID={activeTab.sessionID}
+					snapshot={activeWorkflowSnapshot}
+					onClose={() => {
+						setTriggersOpen(false);
+					}}
+					onRegister={triggerName => {
+						runSessionAction(() => registerWorkflowTrigger(triggerName));
+					}}
+					onReplace={(triggerName, triggerID) => {
+						runSessionAction(() => registerWorkflowTrigger(triggerName, [triggerID]));
+					}}
+					onSetState={(triggerID, state) => {
+						runSessionAction(() => setWorkflowTriggerState(triggerID, state));
+					}}
+					onRemove={triggerID => {
+						runSessionAction(() => removeWorkflowTrigger(triggerID));
+					}}
+				/>
+			) : null}
 		</>
 	);
 }

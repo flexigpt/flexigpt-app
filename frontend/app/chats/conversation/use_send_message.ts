@@ -166,6 +166,7 @@ export function useSendMessage({
 			if (
 				tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Closing ||
 				tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Deleted ||
+				tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Initializing ||
 				tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Unavailable ||
 				workflowSessionIsClosing(tab.workflowSessionSnapshot)
 			) {
@@ -334,7 +335,12 @@ export function useSendMessage({
 			if (!message || message.role !== RoleEnum.User) {
 				return false;
 			}
-
+			const execution = tab.workflowSessionSnapshot?.workflow.executions.find(
+				candidate => candidate.origin?.inputMessageID === messageID
+			);
+			const presentation = execution
+				? tab.workflowSessionSnapshot?.presentation.executions.find(candidate => candidate.executionID === execution.id)
+				: undefined;
 			const external: EditorExternalMessage = {
 				text: message.uiContent,
 				isEditing: true,
@@ -352,6 +358,8 @@ export function useSendMessage({
 				enabledSkillRefs: message.enabledSkillRefs,
 				activeSkillRefs: message.activeSkillRefs,
 				workspaceSelection: message.workspaceSelection,
+				workflowData: presentation?.invocation?.input,
+				workflowDestinationOverrides: presentation?.invocation?.destinationOverrides,
 			};
 			inputRefs.current.get(tabID)?.loadExternalMessage(external);
 			updateTab(tabID, current => ({ ...current, editingMessageId: messageID }));

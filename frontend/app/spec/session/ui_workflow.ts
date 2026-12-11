@@ -1,5 +1,6 @@
 import type { CommandID, SessionID, TurnID } from '@/spec/session/base_core';
 import type {
+	UnifiedSessionReadState,
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
 	WorkflowExecution,
@@ -11,6 +12,7 @@ export enum UIWorkflowSessionViewLifecycle {
 	Draft = 'draft',
 	Ready = 'ready',
 	Closing = 'closing',
+	Initializing = 'initializing',
 	Deleted = 'deleted',
 	Unavailable = 'unavailable',
 }
@@ -73,6 +75,8 @@ export enum UIWorkflowSessionSnapshotObservationKind {
 	Snapshot = 'snapshot',
 	Deleted = 'deleted',
 	Unavailable = 'unavailable',
+	Initializing = 'initializing',
+	Closing = 'closing',
 	Error = 'error',
 }
 
@@ -81,6 +85,8 @@ export interface UIWorkflowSessionSnapshotObservation {
 	snapshot?: UnifiedSessionSnapshot;
 	event?: WorkflowSessionEvent;
 	error?: unknown;
+	readState?: UnifiedSessionReadState;
+	message?: string;
 }
 
 export enum UIWorkflowSessionTurnObservationKind {

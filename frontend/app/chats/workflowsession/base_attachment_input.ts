@@ -25,7 +25,7 @@ function cloneAttachmentHandles(handles: AttachmentHandle[] | undefined): Attach
 	return output;
 }
 
-function sessionAttachmentReferenceFromAttachment(attachment: Attachment): AttachmentReference {
+function sessionAttachmentReferenceFromComposer(attachment: Attachment): AttachmentReference {
 	const common = {
 		label: attachment.label || undefined,
 		mode: attachment.mode,
@@ -115,6 +115,14 @@ function sessionAttachmentReferenceFromAttachment(attachment: Attachment): Attac
 	}
 }
 
+export function sessionAttachmentReferencesFromComposer(
+	sourceAttachments: readonly Attachment[]
+): AttachmentReference[] {
+	return sourceAttachments.map(s => {
+		return sessionAttachmentReferenceFromComposer(s);
+	});
+}
+
 /**
  * Builds BaseSession command input from Composer-local source attachments and
  * immutable handles already owned by a durable message.
@@ -129,7 +137,7 @@ export function sessionUserInputFromComposer(args: {
 	existingAttachmentHandles?: AttachmentHandle[];
 	appContext?: MCPAppContextUpdate[];
 }): UserInput {
-	const attachmentReferences = args.sourceAttachments.map(sessionAttachmentReferenceFromAttachment);
+	const attachmentReferences = sessionAttachmentReferencesFromComposer(args.sourceAttachments);
 	const attachments = cloneAttachmentHandles(args.existingAttachmentHandles);
 
 	return {

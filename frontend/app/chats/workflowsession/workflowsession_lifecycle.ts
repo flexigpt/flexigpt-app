@@ -3,10 +3,17 @@ import type {
 	UnifiedSessionSnapshot,
 	WorkflowExecution,
 	WorkflowExecutionID,
+	WorkflowExecutionPresentation,
 	WorkflowWorkItem,
 	WorkflowWorkItemID,
 } from '@/spec/session/workflow';
-import { WorkflowExecutionState, WorkflowWorkItemState, WorkflowWorkItemType } from '@/spec/session/workflow';
+import {
+	WorkflowActionKind,
+	WorkflowExecutionState,
+	WorkflowSessionClosingPhase,
+	WorkflowWorkItemState,
+	WorkflowWorkItemType,
+} from '@/spec/session/workflow';
 
 export enum WorkflowManualWorkItemScope {
 	Foreground = 'foreground',
@@ -20,6 +27,8 @@ export interface WorkflowManualWorkItem {
 	label: string;
 	canExecute: boolean;
 	canRetry: boolean;
+	executeDisabledReason?: string;
+	retryDisabledReason?: string;
 }
 
 export function workflowSessionIsClosing(snapshot: UnifiedSessionSnapshot | undefined): boolean {
@@ -64,14 +73,46 @@ export function workflowExecutionIsActive(execution: Pick<WorkflowExecution, 'st
 
 export function manualWorkflowWorkItems(
 	execution: WorkflowExecution | undefined,
-	scope: WorkflowManualWorkItemScope = WorkflowManualWorkItemScope.Foreground
+	scope: WorkflowManualWorkItemScope = WorkflowManualWorkItemScope.Foreground,
+	presentation?: WorkflowExecutionPresentation
 ): WorkflowManualWorkItem[] {
-	if (
-		!execution ||
-		!workflowExecutionIsActive(execution) ||
-		execution.controls.paused ||
-		execution.controls.cancellationRequested
-	) {
+	if (!execution || !workflowExecutionIsActive(execution)) {
+		return [];
+	}
+
+	if (presentation) {
+		const rawWorkItems = new Map(execution.workItems.map(item => [item.id, item]));
+
+		return presentation.workItems.flatMap(item => {
+			const execute = presentation.actions.find(
+				action => action.kind === WorkflowActionKind.ExecuteWorkItem && action.workItemID === item.id
+			);
+			const retry = presentation.actions.find(
+				action => action.kind === WorkflowActionKind.RetryWorkItem && action.workItemID === item.id
+			);
+
+			if (!execute && !retry) {
+				return [];
+			}
+
+			const raw = rawWorkItems.get(item.id);
+
+			return [
+				{
+					executionID: execution.id,
+					workItemID: item.id,
+					scope,
+					label: item.displayName || (raw ? workItemLabel(raw) : 'Workflow step'),
+					canExecute: execute?.available === true,
+					canRetry: retry?.available === true,
+					...(execute?.disabledReason ? { executeDisabledReason: execute.disabledReason } : {}),
+					...(retry?.disabledReason ? { retryDisabledReason: retry.disabledReason } : {}),
+				},
+			];
+		});
+	}
+
+	if (execution.controls.paused || execution.controls.cancellationRequested) {
 		return [];
 	}
 
@@ -122,7 +163,41 @@ export function workflowSessionCanAcceptSubmission(snapshot: UnifiedSessionSnaps
 }
 
 export function workflowSessionClosingMessage(snapshot: UnifiedSessionSnapshot | undefined): string | undefined {
-	return workflowSessionIsClosing(snapshot)
-		? 'This conversation is closing. New messages are unavailable while deletion is completed or retried.'
-		: undefined;
+	const closing = snapshot?.closing;
+	if (!closing) {
+		return undefined;
+	}
+
+	const phase =
+		closing.phase === WorkflowSessionClosingPhase.Cancelling
+			? 'Cancellation is in progress.'
+			: closing.phase === WorkflowSessionClosingPhase.Settling
+				? 'Waiting for accepted work to settle.'
+				: closing.phase === WorkflowSessionClosingPhase.Deleting
+					? 'Committing deletion.'
+					: 'Deletion needs attention.';
+	const progress = closing.progress;
+	const remaining = [
+		progress.pendingSubmissions > 0
+			? `${progress.pendingSubmissions} submission${progress.pendingSubmissions === 1 ? '' : 's'}`
+			: undefined,
+		progress.activeExecutions > 0
+			? `${progress.activeExecutions} execution${progress.activeExecutions === 1 ? '' : 's'}`
+			: undefined,
+		progress.activeTurns > 0 ? `${progress.activeTurns} response${progress.activeTurns === 1 ? '' : 's'}` : undefined,
+		progress.pendingPublications > 0
+			? `${progress.pendingPublications} publication${progress.pendingPublications === 1 ? '' : 's'}`
+			: undefined,
+	]
+		.filter((value): value is string => value !== undefined)
+		.join(', ');
+
+	return [
+		phase,
+		remaining ? `Still settling: ${remaining}.` : undefined,
+		closing.failure?.message,
+		closing.retryable ? 'You can retry deletion after the reported work settles.' : undefined,
+	]
+		.filter((value): value is string => Boolean(value))
+		.join(' ');
 }

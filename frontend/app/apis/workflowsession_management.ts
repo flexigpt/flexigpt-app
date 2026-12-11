@@ -40,17 +40,18 @@ import type {
 	UIWorkflowSessionTurnObservation,
 } from '@/spec/session/ui_workflow';
 import type {
+	UnifiedSessionReadResult,
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
 	WorkflowAcceptTriggerEventCommand,
 	WorkflowCancelExecutionCommand,
-	WorkflowCommandReceipt,
 	WorkflowExecuteWorkItemsCommand,
 	WorkflowExecution,
 	WorkflowExecutionID,
 	WorkflowPauseExecutionCommand,
 	WorkflowPreparationRequest,
-	WorkflowPublishConversationCommand,
+	WorkflowPublishExecutionResultCommand,
+	WorkflowRemoveTriggerRegistrationCommand,
 	WorkflowResolveWaitCommand,
 	WorkflowResumeExecutionCommand,
 	WorkflowRetryWorkItemCommand,
@@ -60,11 +61,18 @@ import type {
 	WorkflowSessionDeleteCommand,
 	WorkflowSessionEvent,
 	WorkflowSetTriggerRegistrationStateCommand,
+	WorkflowSetWorkflowDestinationPreferencesCommand,
 	WorkflowSignalExecutionCommand,
 	WorkflowSubmissionCommand,
+	WorkflowTriggerID,
+	WorkflowTriggerRegistrationCommand,
+	WorkflowTriggerRegistrationPresentation,
 } from '@/spec/session/workflow';
 import type {
+	WorkflowBindingOption,
+	WorkflowBindingOptionRequest,
 	WorkflowCatalogOption,
+	WorkflowDestinationPreferenceSet,
 	WorkflowEntryDescription,
 	WorkflowEntryDescriptionRequest,
 	WorkflowPreparationSummary,
@@ -76,7 +84,7 @@ import {
 	UIWorkflowSessionSnapshotObservationKind,
 	UIWorkflowSessionTurnObservationKind,
 } from '@/spec/session/ui_workflow';
-import { WorkflowSessionEventOwner } from '@/spec/session/workflow';
+import { UnifiedSessionReadState, WorkflowSessionEventOwner } from '@/spec/session/workflow';
 
 import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
 
@@ -375,8 +383,49 @@ export class WorkflowSessionManagementAPI {
 		return this.api.listWorkflowOptions();
 	}
 
+	listWorkflowBindingOptions(request: WorkflowBindingOptionRequest): Promise<WorkflowBindingOption[]> {
+		return this.api.listWorkflowBindingOptions(request);
+	}
+
 	getWorkflowEntryDescription(request: WorkflowEntryDescriptionRequest = {}): Promise<WorkflowEntryDescription> {
 		return this.api.getWorkflowEntryDescription(request);
+	}
+
+	async getSessionReadResult(sessionID: SessionID): Promise<UnifiedSessionReadResult> {
+		const result = await this.api.getSessionReadResult(sessionID);
+
+		if (!result.snapshot) {
+			return result;
+		}
+		if (result.snapshot.base.session.id !== sessionID || result.snapshot.workflow.sessionID !== sessionID) {
+			throw new Error('The snapshot does not belong to the requested conversation.');
+		}
+
+		const snapshot = mergeWorkflowSessionSnapshots(this.snapshots.get(sessionID), result.snapshot);
+		this.snapshots.set(sessionID, snapshot);
+
+		return {
+			...result,
+			snapshot,
+		};
+	}
+
+	getTriggerRegistration(
+		sessionID: SessionID,
+		triggerID: WorkflowTriggerID
+	): Promise<WorkflowTriggerRegistrationPresentation> {
+		return this.api.getTriggerRegistration(sessionID, triggerID);
+	}
+
+	getWorkflowDestinationPreferences(
+		sessionID: SessionID,
+		selection?: WorkflowSelectionRequest
+	): Promise<[WorkflowDestinationPreferenceSet, boolean]> {
+		return this.api.getWorkflowDestinationPreferences(sessionID, selection);
+	}
+
+	listTriggerRegistrations(sessionID: SessionID): Promise<WorkflowTriggerRegistrationPresentation[]> {
+		return this.api.listTriggerRegistrations(sessionID);
 	}
 
 	prepareWorkflowSubmission(request: WorkflowPreparationRequest): Promise<WorkflowPreparationSummary> {
@@ -393,6 +442,20 @@ export class WorkflowSessionManagementAPI {
 		selection: WorkflowSelectionRequest
 	): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.selectWorkflow(meta, sessionID, selection);
+	}
+
+	setWorkflowDestinationPreferences(
+		command: WorkflowSetWorkflowDestinationPreferencesCommand
+	): Promise<WorkflowSessionCommandReceipt> {
+		return this.api.setWorkflowDestinationPreferences(command);
+	}
+
+	registerWorkflowTriggers(command: WorkflowTriggerRegistrationCommand): Promise<WorkflowSessionCommandReceipt> {
+		return this.api.registerWorkflowTriggers(command);
+	}
+
+	removeTriggerRegistration(command: WorkflowRemoveTriggerRegistrationCommand): Promise<WorkflowSessionCommandReceipt> {
+		return this.api.removeTriggerRegistration(command);
 	}
 
 	updateContinuationInput(command: UpdateContinuationInputCommand): Promise<WorkflowSessionCommandReceipt> {
@@ -489,8 +552,8 @@ export class WorkflowSessionManagementAPI {
 		return this.api.acceptTriggerEvent(command);
 	}
 
-	publishConversation(command: WorkflowPublishConversationCommand): Promise<WorkflowCommandReceipt> {
-		return this.api.publishConversation(command);
+	publishExecutionResult(command: WorkflowPublishExecutionResultCommand): Promise<WorkflowSessionCommandReceipt> {
+		return this.api.publishExecutionResult(command);
 	}
 
 	executeDirectTool(command: ExecuteDirectToolCommand) {
@@ -674,7 +737,27 @@ export class WorkflowSessionManagementAPI {
 				state.pendingEvent = undefined;
 
 				try {
-					const snapshot = await this.getSessionSnapshot(state.sessionID);
+					const read = await this.getSessionReadResult(state.sessionID);
+					if (!read.snapshot) {
+						const kind =
+							read.state === UnifiedSessionReadState.Deleted
+								? UIWorkflowSessionSnapshotObservationKind.Deleted
+								: read.state === UnifiedSessionReadState.Initializing
+									? UIWorkflowSessionSnapshotObservationKind.Initializing
+									: read.state === UnifiedSessionReadState.Closing
+										? UIWorkflowSessionSnapshotObservationKind.Closing
+										: UIWorkflowSessionSnapshotObservationKind.Unavailable;
+
+						this.emit(state, {
+							kind,
+							event,
+							readState: read.state,
+							message: read.message,
+						});
+						continue;
+					}
+
+					const snapshot = read.snapshot;
 					const merged = this.mergeOwnerMonotonicSnapshot(state, snapshot);
 
 					if (this.sessionObservers.get(state.sessionID) !== state || !merged) {

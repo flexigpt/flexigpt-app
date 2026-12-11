@@ -1,8 +1,12 @@
 import type { SessionConfiguration } from '@/spec/session/base';
 import type { SessionArtifactSelection } from '@/spec/session/base_core';
 import type { UIModelOption } from '@/spec/session/ui_model';
-import type { WorkflowSubmissionInput, WorkflowSubmissionLimits } from '@/spec/session/workflow';
-import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
+import type {
+	WorkflowResultSourceReference,
+	WorkflowSubmissionInput,
+	WorkflowSubmissionLimits,
+} from '@/spec/session/workflow';
+import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import { buildSessionSubmissionIntent } from '@/chats/workflowsession/base_intent';
@@ -13,6 +17,8 @@ export interface WorkflowSessionSubmissionIntent {
 	workflowSelection?: WorkflowSelectionRequest;
 	bindings?: Record<string, SessionArtifactSelection>;
 	limits?: WorkflowSubmissionLimits;
+	resultSource?: WorkflowResultSourceReference;
+	destinationOverrides?: WorkflowDestinationOverride[];
 }
 
 export async function buildWorkflowSessionSubmissionIntent(
@@ -32,9 +38,14 @@ export async function buildWorkflowSessionSubmissionIntent(
 		input: {
 			...(hasSharedMessage ? { message } : {}),
 			...(payload.workflowData === undefined ? {} : { data: payload.workflowData }),
+			...(payload.workflowAttachments?.length ? { attachments: payload.workflowAttachments } : {}),
 		},
 		...(payload.workflowSelection ? { workflowSelection: payload.workflowSelection } : {}),
 		...(payload.workflowBindings ? { bindings: payload.workflowBindings } : {}),
 		...(payload.workflowLimits ? { limits: payload.workflowLimits } : {}),
+		...(payload.workflowResultSource ? { resultSource: payload.workflowResultSource } : {}),
+		...(payload.workflowDestinationOverrides?.length
+			? { destinationOverrides: payload.workflowDestinationOverrides }
+			: {}),
 	};
 }

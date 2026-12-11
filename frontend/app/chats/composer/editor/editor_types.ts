@@ -12,8 +12,12 @@ import type {
 	UIToolStoreChoice,
 } from '@/spec/session/ui_tool';
 import type { UIWorkflowSessionPreferenceScope } from '@/spec/session/ui_workflow';
-import type { WorkflowSubmissionLimits } from '@/spec/session/workflow';
-import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
+import type { WorkflowResultSourceReference, WorkflowSubmissionLimits } from '@/spec/session/workflow';
+import type {
+	WorkflowAttachmentSubmissionInput,
+	WorkflowDestinationOverride,
+	WorkflowSelectionRequest,
+} from '@/spec/session/workflow_base';
 import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/spec/workspace';
 
 type AgentCapabilityExclusionKind = 'instruction' | 'tool' | 'skill' | 'mcp';
@@ -53,6 +57,9 @@ export interface EditorExternalMessage {
 	enabledSkillRefs?: ArtifactRef[];
 	activeSkillRefs?: ArtifactRef[];
 	workspaceSelection?: WorkspaceConversationSelection;
+	workflowResultSource?: WorkflowResultSourceReference;
+	workflowData?: SessionOpaqueJSON;
+	workflowDestinationOverrides?: WorkflowDestinationOverride[];
 }
 
 export interface EditorSubmitPayload {
@@ -108,6 +115,9 @@ export interface EditorSubmitPayload {
 	carryForwardToolResultIDs?: string[];
 	workflowSelection?: WorkflowSelectionRequest;
 	workflowData?: SessionOpaqueJSON;
+	workflowAttachments?: WorkflowAttachmentSubmissionInput[];
 	workflowBindings?: Record<string, SessionArtifactSelection>;
 	workflowLimits?: WorkflowSubmissionLimits;
+	workflowDestinationOverrides?: WorkflowDestinationOverride[];
+	workflowResultSource?: WorkflowResultSourceReference;
 }
