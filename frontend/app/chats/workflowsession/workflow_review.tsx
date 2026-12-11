@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle, FiClock, FiMessageSquare } from 'react-icons/fi';
 
-import type { SessionOpaqueJSON } from '@/spec/session_base_core';
-import { SessionWaitResolution, SessionWaitStatus } from '@/spec/session_base_tool';
-import { WorkflowWaitResolution, WorkflowWaitStatus } from '@/spec/session_workflow';
+import type { SessionOpaqueJSON } from '@/spec/session/base_core';
+import { SessionWaitResolution, SessionWaitStatus } from '@/spec/session/base_tool';
+import { WorkflowWaitResolution, WorkflowWaitStatus } from '@/spec/session/workflow';
 
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 

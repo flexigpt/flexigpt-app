@@ -1,7 +1,8 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { ResolvedToolView, UIToolStoreChoice } from '@/spec/tool';
+import type { UIToolStoreChoice } from '@/spec/session/ui_tool';
+import type { ResolvedToolView } from '@/spec/tool';
 import { ToolStoreChoiceType } from '@/spec/tool';
 
 import { getErrorMessage } from '@/lib/error_utils';

@@ -3,10 +3,11 @@ import { FiLayers, FiSettings, FiSliders } from 'react-icons/fi';
 
 import { Link } from 'react-router';
 
-import type { ModelRequestPatch, UIModelOption } from '@/spec/model';
-import type { WorkflowSelectionRequest } from '@/spec/workflow';
+import type { ModelRequestPatch } from '@/spec/model';
+import type { UIModelOption } from '@/spec/session/ui_model';
+import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 import { ReasoningType } from '@/spec/inference';
-import { SessionModelDefaultField } from '@/spec/session_base';
+import { ModelDefaultField } from '@/spec/model';
 
 import { actionTriggerChipButtonClasses, ActionTriggerChipContent } from '@/components/action_trigger_chip';
 import { HoverTip } from '@/components/hover_tip';
@@ -68,7 +69,7 @@ function ModelSetupAction({
 }
 
 function getHybridReasoningPreference(patch: ModelRequestPatch | undefined): boolean | undefined {
-	if (patch?.clear?.includes(SessionModelDefaultField.Reasoning)) {
+	if (patch?.clear?.includes(ModelDefaultField.Reasoning)) {
 		return false;
 	}
 

@@ -1,7 +1,8 @@
-import type { Turn } from '@/spec/session_base';
-import type { SessionToolCall, UISessionToolCallActions } from '@/spec/session_base_tool';
-import { SessionOperationState, SessionTurnState } from '@/spec/session_base';
-import { SessionToolCallState } from '@/spec/session_base_tool';
+import type { Turn } from '@/spec/session/base';
+import type { SessionToolCall } from '@/spec/session/base_tool';
+import type { UISessionToolCallActions } from '@/spec/session/ui_tool';
+import { SessionOperationState, SessionTurnState } from '@/spec/session/base';
+import { SessionToolCallState } from '@/spec/session/base_tool';
 
 export enum UISessionToolAction {
 	Execute = 'execute',

@@ -8,8 +8,8 @@ import type {
 	DirectoryAttachmentsResult,
 	DirectoryOverflowInfo,
 	PathAttachmentsResult,
-	UIAttachment,
 } from '@/spec/attachment';
+import type { UIAttachment } from '@/spec/session/ui_conversation';
 import { AttachmentKind } from '@/spec/attachment';
 
 import { resolveStateUpdate } from '@/lib/hook_utils';

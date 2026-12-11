@@ -1,4 +1,4 @@
-import type { UISelectedToolStoreChoice, UIToolSelection, UIToolStoreChoice } from '@/spec/tool';
+import type { UISelectedToolStoreChoice, UIToolSelection, UIToolStoreChoice } from '@/spec/session/ui_tool';
 
 import { toolIdentityKey } from '@/apis/tool_management';
 

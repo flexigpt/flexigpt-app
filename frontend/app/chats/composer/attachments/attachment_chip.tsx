@@ -1,6 +1,7 @@
 import { FiFileText, FiImage, FiLink, FiX } from 'react-icons/fi';
 
-import type { AttachmentContentBlockMode, UIAttachment } from '@/spec/attachment';
+import type { AttachmentContentBlockMode } from '@/spec/attachment';
+import type { UIAttachment } from '@/spec/session/ui_conversation';
 import { AttachmentKind } from '@/spec/attachment';
 
 import {

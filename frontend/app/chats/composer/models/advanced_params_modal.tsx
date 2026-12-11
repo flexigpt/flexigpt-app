@@ -3,10 +3,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertCircle, FiHelpCircle } from 'react-icons/fi';
 
 import type { CacheControlKind, OutputVerbosity } from '@/spec/inference';
-import type { ModelOutputFormat, UIModelOption } from '@/spec/model';
+import type { ModelOutputFormat } from '@/spec/model';
+import type { UIModelOption } from '@/spec/session/ui_model';
 import { OutputFormatKind, OutputVerbosity as OutputVerbosityValue, ReasoningSummaryStyle } from '@/spec/inference';
 import { getOutputVerbosityDisplayName } from '@/spec/inference_labels';
-import { SessionModelDefaultField } from '@/spec/session_base';
+import { ModelDefaultField } from '@/spec/model';
 
 import type { CacheControlTTLSelection } from '@/lib/model_cache_control_helpers';
 import { focusTextInputAtEnd } from '@/lib/focus_input';
@@ -208,7 +209,7 @@ function AdvancedParamsModalInner({ currentModel, effectiveReasoningEnabled, onS
 
 	const summaryStyleSupported = supportsReasoningSummaryStyle(currentModel.capabilities);
 	const reasoningEnabled =
-		!requestClear.includes(SessionModelDefaultField.Reasoning) &&
+		!requestClear.includes(ModelDefaultField.Reasoning) &&
 		(effectiveReasoningEnabled ?? Boolean(currentModel.reasoning));
 
 	const stopPolicy = useMemo(() => getStopSequencesPolicy(currentModel.capabilities), [currentModel.capabilities]);
@@ -275,7 +276,7 @@ function AdvancedParamsModalInner({ currentModel, effectiveReasoningEnabled, onS
 	);
 
 	const [cacheControlMode, setCacheControlMode] = useState<CacheControlMode>(() => {
-		if (requestClear.includes(SessionModelDefaultField.CacheControl)) {
+		if (requestClear.includes(ModelDefaultField.CacheControl)) {
 			return 'disabled';
 		}
 		return requestDefaults?.cacheControl ? 'enabled' : 'default';
@@ -581,24 +582,24 @@ function AdvancedParamsModalInner({ currentModel, effectiveReasoningEnabled, onS
 		});
 
 		if (reasoningSummaryStyle) {
-			requestPatch = removeRequestClear(requestPatch, SessionModelDefaultField.Reasoning);
+			requestPatch = removeRequestClear(requestPatch, ModelDefaultField.Reasoning);
 		}
 
 		if (outputFormatChoice !== 'default' || outputVerbosity) {
-			requestPatch = removeRequestClear(requestPatch, SessionModelDefaultField.Output);
+			requestPatch = removeRequestClear(requestPatch, ModelDefaultField.Output);
 		}
 
 		requestPatch = adapterParametersText.trim()
-			? removeRequestClear(requestPatch, SessionModelDefaultField.AdapterParameters)
-			: inheritRequestDefault(requestPatch, SessionModelDefaultField.AdapterParameters);
+			? removeRequestClear(requestPatch, ModelDefaultField.AdapterParameters)
+			: inheritRequestDefault(requestPatch, ModelDefaultField.AdapterParameters);
 
 		switch (cacheControlMode) {
 			case 'default':
-				requestPatch = inheritRequestDefault(requestPatch, SessionModelDefaultField.CacheControl);
+				requestPatch = inheritRequestDefault(requestPatch, ModelDefaultField.CacheControl);
 				break;
 
 			case 'disabled':
-				requestPatch = clearRequestDefault(requestPatch, SessionModelDefaultField.CacheControl);
+				requestPatch = clearRequestDefault(requestPatch, ModelDefaultField.CacheControl);
 				break;
 
 			case 'enabled':
@@ -606,7 +607,7 @@ function AdvancedParamsModalInner({ currentModel, effectiveReasoningEnabled, onS
 					requestPatch = editRequestDefaults(requestPatch, defaults => {
 						defaults.cacheControl = nextCacheControl;
 					});
-					requestPatch = removeRequestClear(requestPatch, SessionModelDefaultField.CacheControl);
+					requestPatch = removeRequestClear(requestPatch, ModelDefaultField.CacheControl);
 				}
 				break;
 		}

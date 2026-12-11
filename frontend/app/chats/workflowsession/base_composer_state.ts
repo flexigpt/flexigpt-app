@@ -1,6 +1,6 @@
-import type { Turn } from '@/spec/session_base';
-import { SessionTurnState } from '@/spec/session_base';
-import { SessionToolCallState, SessionWaitKind, SessionWaitStatus } from '@/spec/session_base_tool';
+import type { Turn } from '@/spec/session/base';
+import { SessionTurnState } from '@/spec/session/base';
+import { SessionToolCallState, SessionWaitKind, SessionWaitStatus } from '@/spec/session/base_tool';
 
 import { sessionToolCallActions } from '@/chats/workflowsession/base_tool_actions';
 

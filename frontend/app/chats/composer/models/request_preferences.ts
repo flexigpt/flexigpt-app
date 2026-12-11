@@ -1,22 +1,22 @@
 import type { ReasoningLevel } from '@/spec/inference';
 import type { ModelRequestDefaults, ModelRequestPatch } from '@/spec/model';
 import { ReasoningType } from '@/spec/inference';
-import { SessionModelDefaultField } from '@/spec/session_base';
+import { ModelDefaultField } from '@/spec/model';
 
 import { omitManyKeys } from '@/lib/obj_utils';
 
-const CLEAR_FIELD_DEFAULT_KEY: Record<SessionModelDefaultField, keyof ModelRequestDefaults> = {
-	[SessionModelDefaultField.AdapterParameters]: 'adapterParameters',
-	[SessionModelDefaultField.CacheControl]: 'cacheControl',
-	[SessionModelDefaultField.MaxOutputTokens]: 'maxOutputTokens',
-	[SessionModelDefaultField.MaxPromptTokens]: 'maxPromptTokens',
-	[SessionModelDefaultField.Output]: 'output',
-	[SessionModelDefaultField.Reasoning]: 'reasoning',
-	[SessionModelDefaultField.StopSequences]: 'stopSequences',
-	[SessionModelDefaultField.Stream]: 'stream',
-	[SessionModelDefaultField.SystemPrompt]: 'systemPrompt',
-	[SessionModelDefaultField.Temperature]: 'temperature',
-	[SessionModelDefaultField.TimeoutMS]: 'timeoutMS',
+const CLEAR_FIELD_DEFAULT_KEY: Record<ModelDefaultField, keyof ModelRequestDefaults> = {
+	[ModelDefaultField.AdapterParameters]: 'adapterParameters',
+	[ModelDefaultField.CacheControl]: 'cacheControl',
+	[ModelDefaultField.MaxOutputTokens]: 'maxOutputTokens',
+	[ModelDefaultField.MaxPromptTokens]: 'maxPromptTokens',
+	[ModelDefaultField.Output]: 'output',
+	[ModelDefaultField.Reasoning]: 'reasoning',
+	[ModelDefaultField.StopSequences]: 'stopSequences',
+	[ModelDefaultField.Stream]: 'stream',
+	[ModelDefaultField.SystemPrompt]: 'systemPrompt',
+	[ModelDefaultField.Temperature]: 'temperature',
+	[ModelDefaultField.TimeoutMS]: 'timeoutMS',
 };
 
 function clonePatch(patch?: ModelRequestPatch): ModelRequestPatch {
@@ -62,7 +62,7 @@ export function editRequestDefaults(
 
 export function removeRequestClear(
 	patch: ModelRequestPatch | undefined,
-	field: SessionModelDefaultField
+	field: ModelDefaultField
 ): ModelRequestPatch | undefined {
 	const next = clonePatch(patch);
 	next.clear = next.clear?.filter(value => value !== field);
@@ -71,7 +71,7 @@ export function removeRequestClear(
 
 export function inheritRequestDefault(
 	patch: ModelRequestPatch | undefined,
-	field: SessionModelDefaultField
+	field: ModelDefaultField
 ): ModelRequestPatch | undefined {
 	const next = clonePatch(patch);
 	const key = CLEAR_FIELD_DEFAULT_KEY[field];
@@ -86,7 +86,7 @@ export function inheritRequestDefault(
 
 export function clearRequestDefault(
 	patch: ModelRequestPatch | undefined,
-	field: SessionModelDefaultField
+	field: ModelDefaultField
 ): ModelRequestPatch | undefined {
 	const next = clonePatch(patch);
 	const key = CLEAR_FIELD_DEFAULT_KEY[field];
@@ -106,13 +106,13 @@ export function setTemperaturePreference(
 	temperature?: number
 ): ModelRequestPatch | undefined {
 	if (temperature === undefined) {
-		return inheritRequestDefault(patch, SessionModelDefaultField.Temperature);
+		return inheritRequestDefault(patch, ModelDefaultField.Temperature);
 	}
 
 	const next = editRequestDefaults(patch, defaults => {
 		defaults.temperature = temperature;
 	});
-	return removeRequestClear(next, SessionModelDefaultField.Temperature);
+	return removeRequestClear(next, ModelDefaultField.Temperature);
 }
 
 export function setReasoningLevelPreference(
@@ -137,7 +137,7 @@ export function setReasoningLevelPreference(
 		}
 	});
 
-	return removeRequestClear(next, SessionModelDefaultField.Reasoning);
+	return removeRequestClear(next, ModelDefaultField.Reasoning);
 }
 
 export function setHybridReasoningPreference(
@@ -145,11 +145,11 @@ export function setHybridReasoningPreference(
 	enabled?: boolean
 ): ModelRequestPatch | undefined {
 	if (enabled === undefined) {
-		return inheritRequestDefault(patch, SessionModelDefaultField.Reasoning);
+		return inheritRequestDefault(patch, ModelDefaultField.Reasoning);
 	}
 
 	if (!enabled) {
-		return clearRequestDefault(patch, SessionModelDefaultField.Reasoning);
+		return clearRequestDefault(patch, ModelDefaultField.Reasoning);
 	}
 
 	const next = editRequestDefaults(patch, defaults => {
@@ -159,7 +159,7 @@ export function setHybridReasoningPreference(
 		};
 	});
 
-	return removeRequestClear(next, SessionModelDefaultField.Reasoning);
+	return removeRequestClear(next, ModelDefaultField.Reasoning);
 }
 
 export function setHybridTokensPreference(
@@ -182,5 +182,5 @@ export function setHybridTokensPreference(
 		}
 	});
 
-	return removeRequestClear(next, SessionModelDefaultField.Reasoning);
+	return removeRequestClear(next, ModelDefaultField.Reasoning);
 }

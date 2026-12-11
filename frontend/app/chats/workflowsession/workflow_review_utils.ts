@@ -1,8 +1,8 @@
-import type { SessionSnapshot } from '@/spec/session_base';
-import type { TurnWait } from '@/spec/session_base_tool';
-import type { UnifiedSessionSnapshot, WorkflowWait } from '@/spec/session_workflow';
-import { SessionWaitKind, SessionWaitStatus } from '@/spec/session_base_tool';
-import { WorkflowWaitKind, WorkflowWaitStatus } from '@/spec/session_workflow';
+import type { SessionSnapshot } from '@/spec/session/base';
+import type { TurnWait } from '@/spec/session/base_tool';
+import type { UnifiedSessionSnapshot, WorkflowWait } from '@/spec/session/workflow';
+import { SessionWaitKind, SessionWaitStatus } from '@/spec/session/base_tool';
+import { WorkflowWaitKind, WorkflowWaitStatus } from '@/spec/session/workflow';
 
 import type { WorkflowSessionReviewItem } from '@/chats/workflowsession/workflow_review_types';
 import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';

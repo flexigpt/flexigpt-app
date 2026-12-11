@@ -5,8 +5,8 @@ import { FiCheck } from 'react-icons/fi';
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
 import type { ArtifactRef } from '@/spec/artifact';
-import type { UIModelOption } from '@/spec/model';
-import { UIModelSelectionSource } from '@/spec/model';
+import type { UIModelOption } from '@/spec/session/ui_model';
+import { UIModelSelectionSource } from '@/spec/session/ui_model';
 
 import {
 	actionTriggerChipButtonClasses,

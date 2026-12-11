@@ -342,14 +342,3 @@ export interface AttachmentsDroppedPayload {
 	errors?: string[];
 	maxFilesPerDirectory: number;
 }
-
-/**
- * UIAttachment is the composer-side shape; it extends the backend
- * Attachment with required mode/availableContentBlockModes and error flags.
- */
-export interface UIAttachment extends Attachment {
-	mode: AttachmentContentBlockMode;
-	availableContentBlockModes: AttachmentContentBlockMode[];
-	isError?: boolean;
-	errorReason?: AttachmentErrorReason;
-}

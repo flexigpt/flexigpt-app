@@ -1,9 +1,8 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { FiAlertTriangle, FiCpu, FiUser } from 'react-icons/fi';
 
-import type { UIToolCall, UIToolOutput } from '@/spec/inference';
-import type { UIConversationMessage } from '@/spec/session_base';
-import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
+import type { UIConversationMessage } from '@/spec/session/ui_conversation';
+import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/session/ui_tool';
 import { RoleEnum, Status } from '@/spec/inference';
 
 import { MessageDiffScope } from '@/components/markdown/message_diff_scope';

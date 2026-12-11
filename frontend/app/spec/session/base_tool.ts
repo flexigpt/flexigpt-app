@@ -4,14 +4,12 @@ import type {
 	ModelOperationID,
 	SessionArtifactReference,
 	SessionArtifactSelection,
-	SessionID,
 	SessionOpaqueJSON,
 	ToolAttemptID,
 	ToolCallID,
 	ToolResultID,
-	TurnID,
 	WaitID,
-} from '@/spec/session_base_core';
+} from '@/spec/session/base_core';
 
 /**
  * BaseSession Tool, direct-Tool, and Tool-owned wait contracts.
@@ -97,19 +95,6 @@ export enum SessionWaitResolution {
 	DenyAlways = 'denyAlways',
 	Continue = 'continue',
 	Cancel = 'cancel',
-}
-
-export interface UISessionToolCallOwner {
-	sessionID: SessionID;
-	turnID: TurnID;
-}
-
-export interface UISessionToolCallActions {
-	canExecute: boolean;
-	canRetry: boolean;
-	canSkip: boolean;
-	canUseError: boolean;
-	reason?: string;
 }
 
 interface ToolBinding {

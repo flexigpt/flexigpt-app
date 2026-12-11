@@ -5,7 +5,7 @@ import { FiFolder, FiLink, FiPaperclip, FiUpload } from 'react-icons/fi';
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
-import type { UIAttachment } from '@/spec/attachment';
+import type { UIAttachment } from '@/spec/session/ui_conversation';
 
 import {
 	actionTriggerChipButtonClasses,

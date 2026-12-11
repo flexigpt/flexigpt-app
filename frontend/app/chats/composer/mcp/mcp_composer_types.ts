@@ -8,14 +8,13 @@ import type {
 	MCPRuntimePromptSelection,
 	MCPRuntimeResourceTemplateSelection,
 	MCPRuntimeServerID,
-	MCPRuntimeToolSelection,
 	MCPServerRuntimeSnapshot,
 	MCPServerView,
 	MCPToolCapability,
 	MCPTransportType,
 } from '@/spec/mcp';
-import type { UIMCPConversationContext } from '@/spec/session_base_mcp';
-import { MCPToolExposure } from '@/spec/session_base_mcp';
+import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/spec/session/ui_mcp';
+import { MCPToolExposure } from '@/spec/session/base_mcp';
 
 export interface MCPComposerServerOption {
 	plugin: MCPPluginView;
@@ -39,7 +38,7 @@ export interface MCPComposerServerSelection {
 	server: MCPRuntimeServerID;
 	snapshotDigest?: string;
 	toolExposure: MCPToolExposure;
-	selectedTools: MCPRuntimeToolSelection[];
+	selectedTools: UIMCPRuntimeToolSelection[];
 	selectedResources: MCPResourceRef[];
 	selectedResourceTemplates: MCPRuntimeResourceTemplateSelection[];
 	selectedPrompts: MCPRuntimePromptSelection[];
@@ -139,7 +138,7 @@ export function mcpServerKey(server: MCPRuntimeServerID): string {
 	return server;
 }
 
-export function mcpToolKey(tool: Pick<MCPToolCapability | MCPRuntimeToolSelection, 'server' | 'toolName'>): string {
+export function mcpToolKey(tool: Pick<MCPToolCapability | UIMCPRuntimeToolSelection, 'server' | 'toolName'>): string {
 	return `${mcpServerKey(tool.server)}::${tool.toolName}`;
 }
 

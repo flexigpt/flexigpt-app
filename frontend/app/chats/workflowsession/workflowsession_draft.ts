@@ -1,19 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { SessionID } from '@/spec/session_base_core';
+import type { SessionID } from '@/spec/session/base_core';
+import type { UIWorkflowAdditionalInputValidation } from '@/spec/session/ui_workflow';
 import type {
-	WorkflowAdditionalInputValidation,
 	WorkflowCatalogOption,
 	WorkflowEntryDescription,
 	WorkflowEntryParticipant,
 	WorkflowSelectionRequest,
-} from '@/spec/workflow';
-import {
-	UIWorkflowAdditionalInputState,
-	UIWorkflowInputOrigin,
-	WorkflowOptionAvailability,
-	WorkflowParticipantKind,
-} from '@/spec/workflow';
+} from '@/spec/session/workflow_base';
+import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/spec/session/ui_workflow';
+import { WorkflowOptionAvailability, WorkflowParticipantKind } from '@/spec/session/workflow_base';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
@@ -65,7 +61,7 @@ export interface WorkflowSessionDraft {
 	openInputModal: () => void;
 	closeInputModal: () => void;
 	reset: () => void;
-	validateInput: () => WorkflowAdditionalInputValidation;
+	validateInput: () => UIWorkflowAdditionalInputValidation;
 	dataForSubmission: (messageText: string) => unknown;
 }
 
@@ -102,7 +98,7 @@ function optionMatches(option: WorkflowCatalogOption, selection: WorkflowSelecti
 	);
 }
 
-function inputLabel(validation: WorkflowAdditionalInputValidation): string {
+function inputLabel(validation: UIWorkflowAdditionalInputValidation): string {
 	switch (validation.state) {
 		case UIWorkflowAdditionalInputState.Incomplete:
 		case UIWorkflowAdditionalInputState.Invalid:
@@ -289,7 +285,7 @@ export function useWorkflowSessionDraft(
 	const selection = requestedSelection ?? (entry ? { workflow: structuredClone(entry.workflow.workflow) } : undefined);
 
 	const validateValue = useCallback(
-		(text: string): WorkflowAdditionalInputValidation => {
+		(text: string): UIWorkflowAdditionalInputValidation => {
 			if (entryLoading) {
 				return { state: UIWorkflowAdditionalInputState.Loading };
 			}

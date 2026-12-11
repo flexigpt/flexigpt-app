@@ -3,11 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { AgentCapabilityOccurrence, AgentResolution } from '@/spec/agent';
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
-import type { UIModelOption } from '@/spec/model';
-import type { ActiveSkillOverride, SessionConfiguration } from '@/spec/session_base';
+import type { ActiveSkillOverride, SessionConfiguration } from '@/spec/session/base';
+import type { UIModelOption } from '@/spec/session/ui_model';
 import { artifactRefKey, CapabilityResolutionStatus } from '@/spec/artifact';
-import { UIModelSelectionSource } from '@/spec/model';
-import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_base_core';
+import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session/base_core';
+import { UIModelSelectionSource } from '@/spec/session/ui_model';
 
 import { getErrorMessage } from '@/lib/error_utils';
 

@@ -1,4 +1,4 @@
-import type { SessionArtifactSelection, SessionID } from '@/spec/session_base_core';
+import type { SessionArtifactSelection, SessionID } from '@/spec/session/base_core';
 
 import type { JSONSchema, JSONValue } from '@/lib/jsonschema_utils';
 
@@ -29,39 +29,6 @@ export enum WorkflowPreparationSeverity {
 	Info = 'info',
 	Warning = 'warning',
 	Error = 'error',
-}
-
-export enum UIWorkflowAdditionalInputState {
-	Unavailable = 'unavailable',
-	Loading = 'loading',
-	NotRequired = 'notRequired',
-	Optional = 'optional',
-	Defaulted = 'defaulted',
-	Edited = 'edited',
-	Incomplete = 'incomplete',
-	Invalid = 'invalid',
-}
-
-export enum UIWorkflowInputOrigin {
-	Omitted = 'omitted',
-	Default = 'default',
-	Edited = 'edited',
-}
-
-export enum UIWorkflowJSONType {
-	Object = 'object',
-	Array = 'array',
-	String = 'string',
-	Number = 'number',
-	Integer = 'integer',
-	Boolean = 'boolean',
-	Null = 'null',
-}
-
-export interface WorkflowAdditionalInputValidation {
-	state: UIWorkflowAdditionalInputState;
-	error?: string;
-	invalidProperty?: string;
 }
 
 export interface WorkflowCatalogOption {

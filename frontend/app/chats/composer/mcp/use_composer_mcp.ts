@@ -7,13 +7,15 @@ import type {
 	MCPRuntimePromptSelection,
 	MCPRuntimeResourceTemplateSelection,
 	MCPRuntimeServerID,
-	MCPRuntimeToolSelection,
 	MCPToolCapability,
-	UIMCPRuntimeServerView,
 } from '@/spec/mcp';
-import type { UIMCPConversationContext } from '@/spec/session_base_mcp';
+import type {
+	UIMCPConversationContext,
+	UIMCPRuntimeServerView,
+	UIMCPRuntimeToolSelection,
+} from '@/spec/session/ui_mcp';
 import { MCPServerStatus, MCPServerType, MCPTransportType } from '@/spec/mcp';
-import { MCPToolExposure } from '@/spec/session_base_mcp';
+import { MCPToolExposure } from '@/spec/session/base_mcp';
 
 import { getErrorMessage } from '@/lib/error_utils';
 import { areComparableValuesEqual, omitManyKeys } from '@/lib/obj_utils';
@@ -134,7 +136,7 @@ function optionFromServer(
 	};
 }
 
-function toolToSelection(tool: MCPToolCapability): MCPRuntimeToolSelection {
+function toolToSelection(tool: MCPToolCapability): UIMCPRuntimeToolSelection {
 	return {
 		server: tool.server,
 		toolName: tool.toolName,

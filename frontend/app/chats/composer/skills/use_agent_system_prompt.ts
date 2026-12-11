@@ -2,10 +2,13 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { ArtifactRef } from '@/spec/artifact';
 import type { ModelParam } from '@/spec/inference';
-import type { InstructionOverride, SessionConfiguration } from '@/spec/session_base';
-import { PREVIOUS_CONVO_SYSTEM_PROMPT_IDENTITY_KEY, PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID } from '@/spec/model';
-import { SessionModelDefaultField } from '@/spec/session_base';
-import { SessionCollectionOverrideMode } from '@/spec/session_base_core';
+import type { InstructionOverride, SessionConfiguration } from '@/spec/session/base';
+import {
+	ModelDefaultField,
+	PREVIOUS_CONVO_SYSTEM_PROMPT_IDENTITY_KEY,
+	PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID,
+} from '@/spec/model';
+import { SessionCollectionOverrideMode } from '@/spec/session/base_core';
 
 import { dedupeStringArray } from '@/lib/obj_utils';
 
@@ -414,7 +417,7 @@ export function useAgentSystemPrompt(args: {
 
 	const restoreSessionConfiguration = useCallback(
 		(configuration: SessionConfiguration) => {
-			const clearModelDefault = configuration.modelOverrides?.clear?.includes(SessionModelDefaultField.SystemPrompt);
+			const clearModelDefault = configuration.modelOverrides?.clear?.includes(ModelDefaultField.SystemPrompt);
 			const s = sessionInstructionSources(configuration);
 
 			setRestoredPrompt(null);

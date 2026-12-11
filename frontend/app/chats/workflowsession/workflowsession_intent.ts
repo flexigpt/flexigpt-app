@@ -1,8 +1,8 @@
-import type { UIModelOption } from '@/spec/model';
-import type { SessionConfiguration } from '@/spec/session_base';
-import type { SessionArtifactSelection } from '@/spec/session_base_core';
-import type { WorkflowSubmissionInput, WorkflowSubmissionLimits } from '@/spec/session_workflow';
-import type { WorkflowSelectionRequest } from '@/spec/workflow';
+import type { SessionConfiguration } from '@/spec/session/base';
+import type { SessionArtifactSelection } from '@/spec/session/base_core';
+import type { UIModelOption } from '@/spec/session/ui_model';
+import type { WorkflowSubmissionInput, WorkflowSubmissionLimits } from '@/spec/session/workflow';
+import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import { buildSessionSubmissionIntent } from '@/chats/workflowsession/base_intent';

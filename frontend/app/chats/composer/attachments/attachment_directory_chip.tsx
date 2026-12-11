@@ -12,7 +12,7 @@ import {
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { UIAttachment } from '@/spec/attachment';
+import type { UIAttachment } from '@/spec/session/ui_conversation';
 import { AttachmentContentBlockMode } from '@/spec/attachment';
 
 import {

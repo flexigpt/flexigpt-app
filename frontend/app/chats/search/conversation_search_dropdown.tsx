@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 
-import type { SessionListItem } from '@/spec/session_base';
+import type { SessionListItem } from '@/spec/session/base';
 
 import { GroupedDropdown } from '@/components/date_grouped_dropdown';
 

@@ -1,9 +1,10 @@
-import type { SessionSnapshot, UIConversation } from '@/spec/session_base';
-import type { SessionID, TurnID } from '@/spec/session_base_core';
-import type { UnifiedSessionSnapshot, WorkflowExecutionID } from '@/spec/session_workflow';
-import type { UIWorkflowSessionPendingAdmission } from '@/spec/session_workflow_ui';
-import type { WorkflowPreparationSummary } from '@/spec/workflow';
-import { UIWorkflowSessionViewLifecycle } from '@/spec/session_workflow_ui';
+import type { SessionSnapshot } from '@/spec/session/base';
+import type { SessionID, TurnID } from '@/spec/session/base_core';
+import type { UIConversation } from '@/spec/session/ui_conversation';
+import type { UIWorkflowSessionPendingAdmission } from '@/spec/session/ui_workflow';
+import type { UnifiedSessionSnapshot, WorkflowExecutionID } from '@/spec/session/workflow';
+import type { WorkflowPreparationSummary } from '@/spec/session/workflow_base';
+import { UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
 
 import { ensureMakeID } from '@/lib/uuid_utils';
 

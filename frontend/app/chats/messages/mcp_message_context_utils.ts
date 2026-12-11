@@ -1,5 +1,5 @@
-import type { UIToolOutput } from '@/spec/inference';
 import type { MCPContent } from '@/spec/mcp';
+import type { UIToolOutput } from '@/spec/session/ui_tool';
 
 import { isJSONObject } from '@/lib/jsonschema_utils';
 

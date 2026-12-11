@@ -1,12 +1,12 @@
-import type { UIConversationMessage } from '@/spec/session_base';
-import type { TurnID } from '@/spec/session_base_core';
+import type { TurnID } from '@/spec/session/base_core';
+import type { UIConversationMessage } from '@/spec/session/ui_conversation';
 import type {
 	UnifiedSessionSnapshot,
 	WorkflowActivity,
 	WorkflowExecution,
 	WorkflowWorkItem,
 	WorkflowWorkItemID,
-} from '@/spec/session_workflow';
+} from '@/spec/session/workflow';
 import {
 	WorkflowActionKind,
 	WorkflowActivityKind,
@@ -16,7 +16,7 @@ import {
 	WorkflowExecutionState,
 	WorkflowWorkItemState,
 	WorkflowWorkItemType,
-} from '@/spec/session_workflow';
+} from '@/spec/session/workflow';
 
 import type { MessageMediaItem } from '@/chats/messages/message_media_content';
 import { mediaItemsFromToolOutputItems } from '@/chats/messages/message_media_content';

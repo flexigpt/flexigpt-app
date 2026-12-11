@@ -14,12 +14,12 @@ import type {
 } from '@/spec/mcp';
 import {
 	MCPApprovalRule,
+	MCPAppVisibility,
 	MCPContentType,
 	MCPExecutionMode,
 	MCPServerStatus,
 	MCPTaskSupport,
 	MCPToolRisk,
-	UIMCPAppVisibility,
 } from '@/spec/mcp';
 
 import type { IMCPRuntimeAPI } from '@/apis/interface';
@@ -93,7 +93,7 @@ function mcpToolCapabilityFromWails(value: unknown, operation: string): MCPToolC
 
 	if (Array.isArray(tool.app?.visibility)) {
 		tool.app.visibility.forEach((visibility, index) => {
-			enumFromWails(visibility, UIMCPAppVisibility, `${operation}.app.visibility[${index}]`);
+			enumFromWails(visibility, MCPAppVisibility, `${operation}.app.visibility[${index}]`);
 		});
 	}
 

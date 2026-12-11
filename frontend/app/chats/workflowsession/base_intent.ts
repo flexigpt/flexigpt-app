@@ -1,5 +1,4 @@
 import type { ArtifactRef } from '@/spec/artifact';
-import type { UIModelOption } from '@/spec/model';
 import type {
 	ActiveSkillOverride,
 	ArtifactOverride,
@@ -8,15 +7,16 @@ import type {
 	SessionConfiguration,
 	ToolOverride,
 	UserInput,
-} from '@/spec/session_base';
-import type { SessionArtifactSelection } from '@/spec/session_base_core';
-import type { MCPAppContextUpdate, MCPServerOverride, MCPServerSelection } from '@/spec/session_base_mcp';
+} from '@/spec/session/base';
+import type { SessionArtifactSelection } from '@/spec/session/base_core';
+import type { MCPAppContextUpdate, MCPServerOverride, MCPServerSelection } from '@/spec/session/base_mcp';
+import type { UIModelOption } from '@/spec/session/ui_model';
 import type { WorkspaceConversationResourceSelectionRef, WorkspaceRuntimePlan } from '@/spec/workspace';
 import { artifactRefKey } from '@/spec/artifact';
-import { UIModelSelectionSource } from '@/spec/model';
-import { SessionModelDefaultField } from '@/spec/session_base';
-import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_base_core';
-import { MCPToolExposure } from '@/spec/session_base_mcp';
+import { ModelDefaultField } from '@/spec/model';
+import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session/base_core';
+import { MCPToolExposure } from '@/spec/session/base_mcp';
+import { UIModelSelectionSource } from '@/spec/session/ui_model';
 
 import { mcpManagementAPI } from '@/apis/baseapi';
 import { toolIdentityKey } from '@/apis/tool_management';
@@ -424,9 +424,9 @@ function modelOverridesFromComposer(
 	const clear = new Set(model.requestPatch?.clear);
 
 	if (includeModelDefault === false) {
-		clear.add(SessionModelDefaultField.SystemPrompt);
+		clear.add(ModelDefaultField.SystemPrompt);
 	} else if (includeModelDefault === true) {
-		clear.delete(SessionModelDefaultField.SystemPrompt);
+		clear.delete(ModelDefaultField.SystemPrompt);
 	}
 
 	return {

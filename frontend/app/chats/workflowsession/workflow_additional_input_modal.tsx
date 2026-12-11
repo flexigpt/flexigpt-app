@@ -1,8 +1,9 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle, FiCheck, FiCode, FiRotateCcw } from 'react-icons/fi';
 
-import type { WorkflowAdditionalInputValidation, WorkflowEntryInput } from '@/spec/workflow';
-import { UIWorkflowAdditionalInputState, UIWorkflowJSONType } from '@/spec/workflow';
+import type { UIWorkflowAdditionalInputValidation } from '@/spec/session/ui_workflow';
+import type { WorkflowEntryInput } from '@/spec/session/workflow_base';
+import { UIWorkflowAdditionalInputState, UIWorkflowJSONType } from '@/spec/session/ui_workflow';
 
 import {
 	buildExampleFromDraft7Schema,
@@ -29,7 +30,7 @@ interface WorkflowAdditionalInputModalProps {
 	error?: string;
 	onChange: (value: unknown) => void;
 	onRawChange: (value: string) => void;
-	onValidate: () => WorkflowAdditionalInputValidation;
+	onValidate: () => UIWorkflowAdditionalInputValidation;
 	onReset: () => void;
 	onRetry: () => Promise<void>;
 	onClose: () => void;

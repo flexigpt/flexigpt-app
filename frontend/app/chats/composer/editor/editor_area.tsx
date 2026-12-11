@@ -27,15 +27,21 @@ import { Plate, PlateContent } from 'platejs/react';
 
 import type { ArtifactRef } from '@/spec/artifact';
 import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/spec/attachment';
-import type { UIToolCall, UIToolOutput } from '@/spec/inference';
 import type { ProviderSDKType } from '@/spec/provider_sdk';
-import type { SessionConfiguration } from '@/spec/session_base';
-import type { UIMCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_base_mcp';
-import type { ToolArgsTarget, UIToolCatalogEntry, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
+import type { SessionConfiguration } from '@/spec/session/base';
+import type { UIMCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session/ui_mcp';
+import type {
+	UIToolCall,
+	UIToolCatalogEntry,
+	UIToolOutput,
+	UIToolSelectionIssue,
+	UIToolStoreChoice,
+} from '@/spec/session/ui_tool';
+import type { ToolArgsTarget } from '@/spec/tool';
 import type { WorkspaceConversationSelection } from '@/spec/workspace';
+import { UIWorkflowAdditionalInputState } from '@/spec/session/ui_workflow';
 import { SkillSessionSyncMode } from '@/spec/skill';
 import { ToolImplType } from '@/spec/tool';
-import { UIWorkflowAdditionalInputState } from '@/spec/workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 

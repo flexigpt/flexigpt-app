@@ -1,10 +1,10 @@
 import type { RefObject } from 'react';
 import { useCallback, useRef } from 'react';
 
-import type { UIModelOption } from '@/spec/model';
-import type { SessionConfiguration } from '@/spec/session_base';
+import type { SessionConfiguration } from '@/spec/session/base';
+import type { UIModelOption } from '@/spec/session/ui_model';
 import { RoleEnum } from '@/spec/inference';
-import { UIWorkflowSessionPreferenceScope, UIWorkflowSessionViewLifecycle } from '@/spec/session_workflow_ui';
+import { UIWorkflowSessionPreferenceScope, UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
 
 import { generateTitle } from '@/lib/title_utils';
 

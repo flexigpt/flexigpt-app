@@ -4,11 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStoreState } from '@ariakit/react';
 import { useTabStore } from '@ariakit/react/tab';
 
-import type { SessionListItem, UIConversation } from '@/spec/session_base';
-import type { UnifiedSessionSnapshot } from '@/spec/session_workflow';
+import type { SessionListItem } from '@/spec/session/base';
+import type { UIConversation } from '@/spec/session/ui_conversation';
+import type { UnifiedSessionSnapshot } from '@/spec/session/workflow';
 import { RoleEnum } from '@/spec/inference';
-import { UIWorkflowSessionSnapshotObservationKind } from '@/spec/session_workflow';
-import { UIWorkflowSessionViewLifecycle } from '@/spec/session_workflow_ui';
+import { UIWorkflowSessionSnapshotObservationKind, UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { defaultShortcutConfig, useChatShortcuts } from '@/lib/keyboard_shortcuts';

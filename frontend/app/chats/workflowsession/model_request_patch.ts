@@ -7,7 +7,7 @@ import type {
 	ModelRequestDefaults,
 	ModelRequestPatch,
 } from '@/spec/model';
-import type { ModelDefaultsOverride, ModelOutputJSONSchemaOverride } from '@/spec/session_base';
+import type { ModelDefaultsOverride, ModelOutputJSONSchemaOverride } from '@/spec/session/base';
 import {
 	CacheControlKind,
 	CacheControlTTL,

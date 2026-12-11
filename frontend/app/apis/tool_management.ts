@@ -1,14 +1,8 @@
 // oxlint-disable typescript/parameter-properties
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
 import type { PluginListItem, PluginView } from '@/spec/plugin';
-import type {
-	ResolvedToolView,
-	ToolListItem,
-	ToolView,
-	UIToolCatalogEntry,
-	UIToolSelection,
-	UIToolStoreChoice,
-} from '@/spec/tool';
+import type { UIToolCatalogEntry, UIToolSelection, UIToolStoreChoice } from '@/spec/session/ui_tool';
+import type { ResolvedToolView, ToolListItem, ToolView } from '@/spec/tool';
 import { ArtifactState, CapabilityTargetForm } from '@/spec/artifact';
 import { toolListItemFromView as rawToolListItemFromView, ToolImplType, ToolStoreChoiceType } from '@/spec/tool';
 

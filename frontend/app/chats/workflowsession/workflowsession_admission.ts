@@ -1,12 +1,12 @@
-import type { SessionConfiguration, UpdateSessionConfigurationCommand } from '@/spec/session_base';
-import type { MessageID, SessionID, ToolResultID } from '@/spec/session_base_core';
+import type { SessionConfiguration, UpdateSessionConfigurationCommand } from '@/spec/session/base';
+import type { MessageID, SessionID, ToolResultID } from '@/spec/session/base_core';
+import type { UIWorkflowSessionPendingAdmission } from '@/spec/session/ui_workflow';
 import type {
 	WorkflowSessionCommandReceipt,
 	WorkflowSessionCreateCommand,
 	WorkflowSubmissionCommand,
-} from '@/spec/session_workflow';
-import type { UIWorkflowSessionPendingAdmission } from '@/spec/session_workflow_ui';
-import { UIWorkflowSessionAdmissionPhase, UIWorkflowSessionPreferenceScope } from '@/spec/session_workflow_ui';
+} from '@/spec/session/workflow';
+import { UIWorkflowSessionAdmissionPhase, UIWorkflowSessionPreferenceScope } from '@/spec/session/ui_workflow';
 
 import { getUUIDv7 } from '@/lib/uuid_utils';
 

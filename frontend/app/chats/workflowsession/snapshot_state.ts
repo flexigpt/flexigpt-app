@@ -1,4 +1,4 @@
-import type { UnifiedSessionSnapshot } from '@/spec/session_workflow';
+import type { UnifiedSessionSnapshot } from '@/spec/session/workflow';
 
 function ownerSnapshotIsFresh(
 	incomingEventSequence: number,

@@ -1,4 +1,4 @@
-import type { UIMCPAppModelContextUpdate } from '@/spec/session_base_mcp';
+import type { UIMCPAppModelContextUpdate } from '@/spec/session/ui_mcp';
 
 import type { MCPAppInstance } from '@/chats/mcpapps/mcp_app_types';
 

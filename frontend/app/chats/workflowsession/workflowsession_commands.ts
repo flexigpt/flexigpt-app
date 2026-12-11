@@ -1,11 +1,11 @@
-import type { SessionCommandMeta, SessionRevision } from '@/spec/session_base_core';
+import type { SessionCommandMeta, SessionRevision } from '@/spec/session/base_core';
 import type {
 	UnifiedSessionSnapshot,
 	WorkflowCommandMeta,
 	WorkflowExecution,
 	WorkflowSessionCommandMeta,
 	WorkflowSessionCommandReceipt,
-} from '@/spec/session_workflow';
+} from '@/spec/session/workflow';
 
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 

@@ -1,6 +1,7 @@
 import type { TElement, TText } from 'platejs';
 
-import type { ToolView, UISelectedToolStoreChoice } from '@/spec/tool';
+import type { UISelectedToolStoreChoice } from '@/spec/session/ui_tool';
+import type { ToolView } from '@/spec/tool';
 
 export const KEY_TOOL_SELECTION = 'toolSelection';
 

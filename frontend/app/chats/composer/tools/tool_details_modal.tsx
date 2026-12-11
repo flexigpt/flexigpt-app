@@ -1,8 +1,13 @@
 import { FiTool } from 'react-icons/fi';
 
-import type { UIToolCall, UIToolOutput } from '@/spec/inference';
-import type { UIToolOutputUnion, UIToolSelection, UIToolStoreChoice } from '@/spec/tool';
-import { UIToolOutputKind } from '@/spec/tool';
+import type {
+	UIToolCall,
+	UIToolOutput,
+	UIToolOutputUnion,
+	UIToolSelection,
+	UIToolStoreChoice,
+} from '@/spec/session/ui_tool';
+import { UIToolOutputKind } from '@/spec/session/ui_tool';
 
 import {
 	buildJSONCodeBlock,

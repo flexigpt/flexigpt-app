@@ -1,5 +1,5 @@
 import type { ProviderSDKType } from '@/spec/provider_sdk';
-import type { UISelectedToolStoreChoice, UIToolCatalogEntry, UIToolStoreChoice } from '@/spec/tool';
+import type { UISelectedToolStoreChoice, UIToolCatalogEntry, UIToolStoreChoice } from '@/spec/session/ui_tool';
 import { ToolImplType, ToolStoreChoiceType } from '@/spec/tool';
 
 import { getUUIDv7 } from '@/lib/uuid_utils';

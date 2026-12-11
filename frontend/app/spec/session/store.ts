@@ -1,11 +1,11 @@
-import type { Session, SessionListItem } from '@/spec/session_base';
-import type { SessionID, SessionRevision, TurnID } from '@/spec/session_base_core';
+import type { Session, SessionListItem } from '@/spec/session/base';
+import type { SessionID, SessionRevision, TurnID } from '@/spec/session/base_core';
 import type {
 	WorkflowExecutionID,
 	WorkflowExecutionOutcome,
 	WorkflowExecutionState,
 	WorkflowState,
-} from '@/spec/session_workflow';
+} from '@/spec/session/workflow';
 
 /**
  * Session Store read and export projections.

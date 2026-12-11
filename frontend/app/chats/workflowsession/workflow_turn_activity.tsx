@@ -1,4 +1,4 @@
-import type { SessionSnapshot, Turn } from '@/spec/session_base';
+import type { SessionSnapshot, Turn } from '@/spec/session/base';
 import { RoleEnum, Status } from '@/spec/inference';
 
 import { ChatMessage } from '@/chats/messages/message';

@@ -1,11 +1,11 @@
 import { memo, useCallback, useMemo } from 'react';
 
-import type { UIToolCall, UIToolOutput } from '@/spec/inference';
-import type { UIModelOption } from '@/spec/model';
-import type { SessionConfiguration } from '@/spec/session_base';
-import type { SessionID } from '@/spec/session_base_core';
-import type { WorkflowSelection } from '@/spec/session_workflow';
-import type { WorkflowSelectionRequest } from '@/spec/workflow';
+import type { SessionConfiguration } from '@/spec/session/base';
+import type { SessionID } from '@/spec/session/base_core';
+import type { UIModelOption } from '@/spec/session/ui_model';
+import type { UIToolCall, UIToolOutput } from '@/spec/session/ui_tool';
+import type { WorkflowSelection } from '@/spec/session/workflow';
+import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 

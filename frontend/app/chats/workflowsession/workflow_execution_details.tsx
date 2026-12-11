@@ -1,4 +1,4 @@
-import type { SessionSnapshot } from '@/spec/session_base';
+import type { SessionSnapshot } from '@/spec/session/base';
 import type {
 	WorkflowActivity,
 	WorkflowExecution,
@@ -6,7 +6,7 @@ import type {
 	WorkflowExternalReceipt,
 	WorkflowWorkItem,
 	WorkflowWorkItemOutput,
-} from '@/spec/session_workflow';
+} from '@/spec/session/workflow';
 
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';

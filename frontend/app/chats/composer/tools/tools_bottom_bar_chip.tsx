@@ -6,7 +6,7 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
 import type { ProviderSDKType } from '@/spec/provider_sdk';
-import type { UIToolCatalogEntry, UIToolStoreChoice } from '@/spec/tool';
+import type { UIToolCatalogEntry, UIToolStoreChoice } from '@/spec/session/ui_tool';
 import { ToolImplType, ToolStoreChoiceType } from '@/spec/tool';
 
 import { getUUIDv7 } from '@/lib/uuid_utils';

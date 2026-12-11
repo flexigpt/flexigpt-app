@@ -3,7 +3,8 @@ import { FiChevronDown, FiChevronUp, FiPaperclip, FiPlus, FiX } from 'react-icon
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { AttachmentContentBlockMode, UIAttachment } from '@/spec/attachment';
+import type { AttachmentContentBlockMode } from '@/spec/attachment';
+import type { UIAttachment } from '@/spec/session/ui_conversation';
 
 import {
 	actionTriggerChipButtonClasses,

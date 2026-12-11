@@ -1,4 +1,4 @@
-import type { WorkflowSelection } from '@/spec/session_workflow';
+import type { WorkflowSelection } from '@/spec/session/workflow';
 
 /**
  * Central user-facing Session terminology.

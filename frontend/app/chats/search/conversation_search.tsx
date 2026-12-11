@@ -4,7 +4,7 @@ import { FiSearch } from 'react-icons/fi';
 
 import { Popover, usePopoverStore, useStoreState } from '@ariakit/react';
 
-import type { SessionListItem } from '@/spec/session_base';
+import type { SessionListItem } from '@/spec/session/base';
 
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 

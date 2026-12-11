@@ -20,8 +20,8 @@ import type {
 	ProviderAPIKeyStatus,
 	SaveModelSettingsRequest,
 	SaveProviderSettingsRequest,
-	UIModelOption,
 } from '@/spec/model';
+import type { UIModelOption } from '@/spec/session/ui_model';
 import { ArtifactState, CapabilityTargetForm } from '@/spec/artifact';
 import { DefaultModelParams } from '@/spec/inference';
 import { ModelLookupScope } from '@/spec/model';

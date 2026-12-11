@@ -1,4 +1,5 @@
-import type { ToolView, UIToolStoreChoice, UIToolUserArgsStatus } from '@/spec/tool';
+import type { UIToolStoreChoice, UIToolUserArgsStatus } from '@/spec/session/ui_tool';
+import type { ToolView } from '@/spec/tool';
 import { ToolStoreChoiceType } from '@/spec/tool';
 
 import { toolIdentityKey } from '@/apis/tool_management';

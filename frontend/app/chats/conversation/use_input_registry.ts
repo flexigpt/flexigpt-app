@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 import type { AttachmentsDroppedPayload } from '@/spec/attachment';
-import type { SessionConfiguration, UIConversation } from '@/spec/session_base';
+import type { SessionConfiguration } from '@/spec/session/base';
+import type { UIConversation } from '@/spec/session/ui_conversation';
 
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { EditorExternalMessage } from '@/chats/composer/editor/editor_types';

@@ -1,5 +1,5 @@
-import type { WorkflowPreparationSummary } from '@/spec/workflow';
-import { WorkflowPreparationSeverity } from '@/spec/workflow';
+import type { WorkflowPreparationSummary } from '@/spec/session/workflow_base';
+import { WorkflowPreparationSeverity } from '@/spec/session/workflow_base';
 
 export class WorkflowSessionPreparationError extends Error {
 	readonly summary: WorkflowPreparationSummary;

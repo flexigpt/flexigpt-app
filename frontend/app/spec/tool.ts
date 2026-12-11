@@ -1,8 +1,8 @@
-import type { ArtifactRef, ArtifactState, CapabilityTarget, StoreArtifact } from '@/spec/artifact';
+import type { ArtifactRef, ArtifactState, StoreArtifact } from '@/spec/artifact';
 import type { PluginView } from '@/spec/plugin';
 import { ToolType } from '@/spec/inference';
 
-import type { JSONObject, JSONRawString } from '@/lib/jsonschema_utils';
+import type { JSONObject } from '@/lib/jsonschema_utils';
 
 export type ToolArgsTarget =
 	{ kind: 'attached'; selectionID: string } | { kind: 'conversation'; key: string } | { kind: 'webSearch' };
@@ -103,101 +103,4 @@ export function toolListItemFromView(tool: ToolView): ToolListItem {
 		definitionDigest: tool.definitionDigest,
 		builtIn: tool.builtIn,
 	};
-}
-
-/**
- * Frontend-only composer selection.
- *
- * This is not `basesession.ToolSelection`.
- */
-export interface UIToolSelection {
-	choiceID: string;
-	target: CapabilityTarget;
-	autoExecute: boolean;
-	userArgSchemaInstance?: JSONRawString;
-}
-
-/** UI-only diagnostic. The original selection remains available for inspection. */
-export interface UIToolSelectionIssue {
-	selection: UIToolSelection;
-	message: string;
-}
-
-/**
- * Frontend-only metadata accompanying a `UIToolSelection`.
- * Obtain this metadata from the Tool aggregate, never by decoding target.
- */
-export interface UIToolStoreChoice extends UIToolSelection {
-	toolType: ToolStoreChoiceType;
-	implementationKind: ToolImplType;
-	sdkType?: string;
-
-	displayName?: string;
-	description?: string;
-	toolVersion?: string;
-
-	artifactRevision?: number;
-	definitionDigest?: string;
-	pluginRef?: ArtifactRef;
-	pluginName?: string;
-}
-
-export interface UISelectedToolStoreChoice extends UIToolStoreChoice {
-	selectionID: string;
-}
-
-/**
- * Frontend-only composer catalog entry hydrated from raw `ToolListItem`,
- * `GetTool`, and `MapToolTarget`.
- */
-export interface UIToolCatalogEntry {
-	target: CapabilityTarget;
-	pluginRef: ArtifactRef;
-	pluginName: string;
-	toolDefinition: ToolView;
-}
-
-/**
- * Frontend rendering payload.
- *
- * This deliberately differs from backend `inference.ToolOutputItemUnion`.
- */
-export enum UIToolOutputKind {
-	None = 'none',
-	Text = 'text',
-	Image = 'image',
-	File = 'file',
-}
-
-interface UIToolOutputFile {
-	fileName: string;
-	fileMIME: string;
-	fileData: string;
-}
-
-interface UIToolOutputImage {
-	detail: string;
-	imageName: string;
-	imageMIME: string;
-	imageData: string;
-}
-
-interface UIToolOutputText {
-	text: string;
-}
-
-export interface UIToolOutputUnion {
-	kind: UIToolOutputKind;
-	textItem?: UIToolOutputText;
-	imageItem?: UIToolOutputImage;
-	fileItem?: UIToolOutputFile;
-}
-
-export interface UIToolUserArgsStatus {
-	hasSchema: boolean;
-	requiredKeys: string[];
-	missingRequired: string[];
-	isInstancePresent: boolean;
-	isInstanceJSONValid: boolean;
-	isSatisfied: boolean;
 }

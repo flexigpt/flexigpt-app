@@ -104,20 +104,20 @@ import type {
 	UpdateSessionConfigurationCommand,
 	UserMessageSkillTemplatePreparationRequest,
 	UserMessageSkillTemplateResult,
-} from '@/spec/session_base';
-import type { SessionID, TurnID } from '@/spec/session_base_core';
+} from '@/spec/session/base';
+import type { SessionID, TurnID } from '@/spec/session/base_core';
 import type {
 	MCPAppExecuteToolCommand,
 	MCPAppOpenViewCommand,
 	MCPAppReadResourceRequest,
 	MCPAppResourceReadResult,
 	MCPAppStageContextCommand,
-} from '@/spec/session_base_mcp';
+} from '@/spec/session/base_mcp';
 import type {
 	DirectToolResponse,
 	ExecuteDirectToolCommand,
 	ResolveDirectToolWaitCommand,
-} from '@/spec/session_base_tool';
+} from '@/spec/session/base_tool';
 import type {
 	ListWorkflowExecutionsRequest,
 	ListWorkflowSessionsRequest,
@@ -125,7 +125,7 @@ import type {
 	SemanticSessionExport,
 	WorkflowExecutionListItem,
 	WorkflowSessionPage,
-} from '@/spec/session_store';
+} from '@/spec/session/store';
 import type {
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
@@ -151,7 +151,14 @@ import type {
 	WorkflowSetTriggerRegistrationStateCommand,
 	WorkflowSignalExecutionCommand,
 	WorkflowSubmissionCommand,
-} from '@/spec/session_workflow';
+} from '@/spec/session/workflow';
+import type {
+	WorkflowCatalogOption,
+	WorkflowEntryDescription,
+	WorkflowEntryDescriptionRequest,
+	WorkflowPreparationSummary,
+	WorkflowSelectionRequest,
+} from '@/spec/session/workflow_base';
 import type { AppTheme, DebugSettings, SettingsSchema } from '@/spec/setting';
 import type {
 	ArtifactSkillDetails,
@@ -171,13 +178,6 @@ import type {
 import type { TextMaterialization } from '@/spec/text';
 import type { ResolvedToolView, ToolListItem, ToolView } from '@/spec/tool';
 import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/spec/unified_diff';
-import type {
-	WorkflowCatalogOption,
-	WorkflowEntryDescription,
-	WorkflowEntryDescriptionRequest,
-	WorkflowPreparationSummary,
-	WorkflowSelectionRequest,
-} from '@/spec/workflow';
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDefaultPolicyView,

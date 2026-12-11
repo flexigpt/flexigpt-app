@@ -2,9 +2,9 @@ import { FiChevronRight, FiFileText, FiFolderPlus, FiServer, FiZap } from 'react
 
 import { Menu, MenuButton, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { OperationResolutionSummary, ResolutionItem } from '@/spec/session_base';
-import type { MCPAppContextUpdate } from '@/spec/session_base_mcp';
-import { SessionConfigurationOwner, SessionResolutionState, SessionWorkspaceContextOutcome } from '@/spec/session_base';
+import type { OperationResolutionSummary, ResolutionItem } from '@/spec/session/base';
+import type { MCPAppContextUpdate } from '@/spec/session/base_mcp';
+import { SessionConfigurationOwner, SessionResolutionState, SessionWorkspaceContextOutcome } from '@/spec/session/base';
 
 import { getMessageBarChipClassName } from '@/chats/messages/message_bar_chip_utils';
 

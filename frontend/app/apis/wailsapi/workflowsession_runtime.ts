@@ -18,8 +18,8 @@ import type {
 	UpdateSessionConfigurationCommand,
 	UserMessageSkillTemplatePreparationRequest,
 	UserMessageSkillTemplateResult,
-} from '@/spec/session_base';
-import type { SessionCommandMeta, SessionID, TurnID } from '@/spec/session_base_core';
+} from '@/spec/session/base';
+import type { SessionCommandMeta, SessionID, TurnID } from '@/spec/session/base_core';
 import type {
 	MCPAppContextUpdate,
 	MCPAppExecuteToolCommand,
@@ -27,12 +27,12 @@ import type {
 	MCPAppReadResourceRequest,
 	MCPAppResourceReadResult,
 	MCPAppStageContextCommand,
-} from '@/spec/session_base_mcp';
+} from '@/spec/session/base_mcp';
 import type {
 	DirectToolResponse,
 	ExecuteDirectToolCommand,
 	ResolveDirectToolWaitCommand,
-} from '@/spec/session_base_tool';
+} from '@/spec/session/base_tool';
 import type {
 	ListWorkflowExecutionsRequest,
 	ListWorkflowSessionsRequest,
@@ -40,7 +40,7 @@ import type {
 	SemanticSessionExport,
 	WorkflowExecutionListItem,
 	WorkflowSessionPage,
-} from '@/spec/session_store';
+} from '@/spec/session/store';
 import type {
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
@@ -67,17 +67,17 @@ import type {
 	WorkflowSetTriggerRegistrationStateCommand,
 	WorkflowSignalExecutionCommand,
 	WorkflowSubmissionCommand,
-} from '@/spec/session_workflow';
+} from '@/spec/session/workflow';
 import type {
 	WorkflowCatalogOption,
 	WorkflowEntryDescription,
 	WorkflowEntryDescriptionRequest,
 	WorkflowPreparationSummary,
 	WorkflowSelectionRequest,
-} from '@/spec/workflow';
-import { SessionAutomationHoldScope } from '@/spec/session_base';
-import { DirectToolOrigin, DirectToolTargetKind, SessionWaitResolution } from '@/spec/session_base_tool';
-import { WorkflowTriggerRegistrationState, WorkflowWaitResolution } from '@/spec/session_workflow';
+} from '@/spec/session/workflow_base';
+import { SessionAutomationHoldScope } from '@/spec/session/base';
+import { DirectToolOrigin, DirectToolTargetKind, SessionWaitResolution } from '@/spec/session/base_tool';
+import { WorkflowTriggerRegistrationState, WorkflowWaitResolution } from '@/spec/session/workflow';
 
 import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
 import { enumToWails, fromWails, goBytesToWails, toWails } from '@/apis/wailsapi/transport';

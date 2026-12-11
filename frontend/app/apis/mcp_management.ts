@@ -32,7 +32,6 @@ import type {
 	MCPSetupSubmissionValue,
 	MCPStdioSecretDraft,
 	MCPToolCapability,
-	UIMCPRuntimeServerView,
 } from '@/spec/mcp';
 import type {
 	AddPluginArtifactMemberRequest,
@@ -43,6 +42,7 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/spec/plugin';
+import type { UIMCPRuntimeServerView } from '@/spec/session/ui_mcp';
 import type { ResolvedToolView } from '@/spec/tool';
 import { ArtifactState } from '@/spec/artifact';
 import {
@@ -50,6 +50,7 @@ import {
 	getMCPServerAuthHealthStateLabel,
 	MCP_SCHEMA_VERSION,
 	MCPApprovalRule,
+	MCPAppVisibility,
 	MCPAuthHealthState,
 	MCPAuthState,
 	MCPExecutionMode,
@@ -60,7 +61,6 @@ import {
 	MCPServerType,
 	MCPTransportType,
 	MCPTrustLevel,
-	UIMCPAppVisibility,
 } from '@/spec/mcp';
 import { pluginListItemFromPluginView } from '@/spec/plugin';
 
@@ -480,7 +480,7 @@ export function isMCPToolVisibleToModel(tool: Pick<MCPToolCapability, 'app'>): b
 		return true;
 	}
 
-	return visibility.includes(UIMCPAppVisibility.Model);
+	return visibility.includes(MCPAppVisibility.Model);
 }
 
 export function serverDisplayName(server: MCPServerView): string {

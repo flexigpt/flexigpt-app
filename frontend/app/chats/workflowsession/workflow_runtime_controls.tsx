@@ -1,6 +1,6 @@
-import type { Turn } from '@/spec/session_base';
-import type { WorkflowExecution } from '@/spec/session_workflow';
-import { SessionOperationState } from '@/spec/session_base';
+import type { Turn } from '@/spec/session/base';
+import type { WorkflowExecution } from '@/spec/session/workflow';
+import { SessionOperationState } from '@/spec/session/base';
 
 interface WorkflowRuntimeControlsProps {
 	execution?: WorkflowExecution;

@@ -1,6 +1,6 @@
-import type { ConversationProjection } from '@/spec/session_base';
-import type { DirectToolResponse } from '@/spec/session_base_tool';
-import type { SemanticSessionExport, WorkflowExecutionListItem } from '@/spec/session_store';
+import type { ConversationProjection } from '@/spec/session/base';
+import type { DirectToolResponse } from '@/spec/session/base_tool';
+import type { SemanticSessionExport, WorkflowExecutionListItem } from '@/spec/session/store';
 import type {
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
@@ -10,10 +10,14 @@ import type {
 	WorkflowSessionCommandReceipt,
 	WorkflowSessionEvent,
 	WorkflowState,
-} from '@/spec/session_workflow';
-import type { WorkflowCatalogOption, WorkflowEntryDescription, WorkflowPreparationSummary } from '@/spec/workflow';
-import { SessionRuntimeEventKind } from '@/spec/session_base';
-import { WorkflowRuntimeEventKind, WorkflowSessionEventOwner } from '@/spec/session_workflow';
+} from '@/spec/session/workflow';
+import type {
+	WorkflowCatalogOption,
+	WorkflowEntryDescription,
+	WorkflowPreparationSummary,
+} from '@/spec/session/workflow_base';
+import { SessionRuntimeEventKind } from '@/spec/session/base';
+import { WorkflowRuntimeEventKind, WorkflowSessionEventOwner } from '@/spec/session/workflow';
 
 import {
 	sessionConversationMessageFromWails,

@@ -14,17 +14,18 @@ import {
 import { FiChevronDown, FiChevronUp, FiEdit, FiMinimize2 } from 'react-icons/fi';
 
 import type { Attachment } from '@/spec/attachment';
-import type { UIToolCall } from '@/spec/inference';
-import type { SessionConfiguration, Turn, UIConversation, UIConversationMessage } from '@/spec/session_base';
-import type { SessionToolCall } from '@/spec/session_base_tool';
-import type { WorkflowExecution } from '@/spec/session_workflow';
-import type { WorkflowSelectionRequest } from '@/spec/workflow';
-import { RoleEnum, UIToolCallStatus } from '@/spec/inference';
+import type { SessionConfiguration, Turn } from '@/spec/session/base';
+import type { SessionToolCall } from '@/spec/session/base_tool';
+import type { UIConversation, UIConversationMessage } from '@/spec/session/ui_conversation';
+import type { UIToolCall } from '@/spec/session/ui_tool';
+import type { WorkflowExecution } from '@/spec/session/workflow';
+import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
+import { RoleEnum } from '@/spec/inference';
 import { MCPExecutionMode } from '@/spec/mcp';
-import { SessionAutomationHoldScope, SessionOperationState } from '@/spec/session_base';
-import { WorkflowCompensationState, WorkflowExecutionChildLifetime } from '@/spec/session_workflow';
-import { UIWorkflowSessionViewLifecycle } from '@/spec/session_workflow_ui';
-import { UIToolOutputKind } from '@/spec/tool';
+import { SessionAutomationHoldScope, SessionOperationState } from '@/spec/session/base';
+import { UIToolCallStatus, UIToolOutputKind } from '@/spec/session/ui_tool';
+import { UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
+import { WorkflowCompensationState, WorkflowExecutionChildLifetime } from '@/spec/session/workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 

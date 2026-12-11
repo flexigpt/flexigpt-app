@@ -16,13 +16,12 @@ import {
 import { Menu, MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
 import type { AttachmentHandle } from '@/spec/attachment';
-import type { UIToolCall, UIToolOutput } from '@/spec/inference';
-import type { OperationResolutionSummary } from '@/spec/session_base';
-import type { MCPAppContextUpdate } from '@/spec/session_base_mcp';
-import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
+import type { OperationResolutionSummary } from '@/spec/session/base';
+import type { MCPAppContextUpdate } from '@/spec/session/base_mcp';
+import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/session/ui_tool';
 import { AttachmentContentBlockMode, AttachmentKind } from '@/spec/attachment';
 import { MCPExecutionMode } from '@/spec/mcp';
-import { SessionToolCallSource } from '@/spec/session_base_tool';
+import { SessionToolCallSource } from '@/spec/session/base_tool';
 import { ToolStoreChoiceType } from '@/spec/tool';
 
 import { getPrettyToolName } from '@/apis/tool_management';

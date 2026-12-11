@@ -1,4 +1,4 @@
-import { UIWorkflowSessionViewLifecycle } from '@/spec/session_workflow_ui';
+import { UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
 
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import { initConversation } from '@/chats/conversation/hydration_helper';

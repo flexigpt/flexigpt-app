@@ -5,14 +5,14 @@ import type {
 	MCPResourceTemplateRef,
 	MCPRuntimePromptSelection,
 	MCPRuntimeResourceTemplateSelection,
-	MCPRuntimeToolSelection,
 } from '@/spec/mcp';
-import type { ActiveSkillOverride, ArtifactOverride, ToolOverride } from '@/spec/session_base';
-import type { SessionArtifactSelection } from '@/spec/session_base_core';
-import type { MCPServerOverride, MCPServerSelection, UIMCPConversationContext } from '@/spec/session_base_mcp';
-import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
+import type { ActiveSkillOverride, ArtifactOverride, ToolOverride } from '@/spec/session/base';
+import type { SessionArtifactSelection } from '@/spec/session/base_core';
+import type { MCPServerOverride, MCPServerSelection } from '@/spec/session/base_mcp';
+import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/spec/session/ui_mcp';
+import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/session/ui_tool';
 import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/spec/artifact';
-import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_base_core';
+import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session/base_core';
 
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
@@ -294,12 +294,12 @@ export async function hydrateSessionMCPOverrides(
 			throw new Error(`MCP server "${selection.server.artifactID}" could not be restored.`);
 		}
 
-		const selectedTools: MCPRuntimeToolSelection[] = (selection.selectedTools ?? []).map(tool => ({
+		const selectedTools: UIMCPRuntimeToolSelection[] = (selection.selectedTools ?? []).map(tool => ({
 			server: runtimeServerID,
 			toolName: tool.toolName,
 			digest: tool.expectedDigest,
-			approvalRule: tool.approvalRule as MCPRuntimeToolSelection['approvalRule'],
-			executionMode: tool.executionMode as MCPRuntimeToolSelection['executionMode'],
+			approvalRule: tool.approvalRule as UIMCPRuntimeToolSelection['approvalRule'],
+			executionMode: tool.executionMode as UIMCPRuntimeToolSelection['executionMode'],
 		}));
 
 		servers.push({

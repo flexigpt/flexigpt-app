@@ -7,8 +7,8 @@ import type {
 	SessionSnapshot,
 	Turn,
 	TurnSnapshot,
-} from '@/spec/session_base';
-import type { MCPAppContextContent, MCPAppContextUpdate } from '@/spec/session_base_mcp';
+} from '@/spec/session/base';
+import type { MCPAppContextContent, MCPAppContextUpdate } from '@/spec/session/base_mcp';
 
 import {
 	projectContinuationEnums,

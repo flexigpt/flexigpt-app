@@ -1,14 +1,3 @@
-import type { MCPRuntimeToolSelection } from '@/spec/mcp';
-import type { ModelOperationID, WaitID } from '@/spec/session_base_core';
-import type { UIMCPAppRenderTarget, UIMCPToolAppRenderInfo } from '@/spec/session_base_mcp';
-import type {
-	SessionToolCallSource,
-	SessionToolCallState,
-	UISessionToolCallActions,
-	UISessionToolCallOwner,
-} from '@/spec/session_base_tool';
-import type { ToolStoreChoiceType, UIToolOutputUnion, UIToolSelection, UIToolStoreChoice } from '@/spec/tool';
-
 export enum RoleEnum {
 	System = 'system',
 	Developer = 'developer',
@@ -318,7 +307,7 @@ interface WebSearchToolCallSearch {
 	sources?: WebSearchToolCallSearchSource[];
 	input?: Record<string, unknown>;
 }
-interface WebSearchToolCallItemUnion {
+export interface WebSearchToolCallItemUnion {
 	kind: WebSearchToolCallKind;
 	searchItem?: WebSearchToolCallSearch;
 	openPageItem?: WebSearchToolCallOpenPage;
@@ -444,134 +433,4 @@ export interface OutputUnion {
 	customToolCall?: ToolCall;
 	webSearchToolCall?: ToolCall;
 	webSearchToolOutput?: ToolOutput;
-}
-
-export enum UIToolCallStatus {
-	Pending = 'pending',
-	Running = 'running',
-	Succeeded = 'succeeded',
-	Failed = 'failed',
-	Discarded = 'discarded',
-	Blocked = 'blocked',
-	Uncertain = 'uncertain',
-	Waiting = 'waiting',
-	Cancelled = 'cancelled',
-}
-
-/**
- * UI representation of a tool call (for chips).
- * `type` is the inference ToolType (`function` | `custom` | `webSearch`),
- * but kept as string here to avoid a circular import.
- */
-export interface UIToolCall {
-	id: string;
-	callID: string;
-	name: string;
-	displayName?: string;
-	description?: string;
-	arguments?: string;
-	webSearchToolCallItems?: WebSearchToolCallItemUnion[];
-	type: ToolStoreChoiceType;
-	choiceID: string;
-	status: UIToolCallStatus;
-	sessionState?: SessionToolCallState;
-	sessionOwner?: UISessionToolCallOwner;
-	sessionActions?: UISessionToolCallActions;
-	providerManaged?: boolean;
-	consumedByOperationID?: ModelOperationID;
-	waitID?: WaitID;
-	source?: SessionToolCallSource;
-	/**
-	 * Optional. Some tool calls are injected at runtime (e.g. skills-*) and do not
-	 * correspond to a stored UIToolSelection.
-	 */
-	/**
-	 * Session Runtime-owned execution preference for this proposed call.
-	 * This is distinct from frontend-only tool picker state and is projected
-	 * directly from SessionToolCall.automatic.
-	 */
-	automatic?: boolean;
-
-	toolStoreChoice?: UIToolStoreChoice;
-
-	/** Original selection, including when its current Tool metadata is unavailable. */
-	toolSelection?: UIToolSelection;
-
-	/**
-	 * Optional MCP identity for dynamically hydrated MCP tool calls.
-	 * Static FlexiGPT tools use `toolStoreChoice`; MCP tools use this.
-	 */
-	mcpToolSelection?: MCPRuntimeToolSelection;
-
-	/**
-	 * UI-only hydration flag.
-	 * Restored tool calls from persisted history should be shown and remain
-	 * manually runnable, but must not enter the auto-exec / auto-submit flow
-	 * just because the underlying tool choice has autoExecute=true.
-	 */
-	suppressAutoExecute?: boolean;
-
-	errorMessage?: string;
-}
-
-export interface UIToolOutput {
-	id: string;
-	callID: string;
-	name: string;
-	displayName?: string;
-	description?: string;
-
-	/**
-	 * Runtime-only MCP App protocol tool name.
-	 *
-	 * This field is not user-facing. Normal chat UI must use `displayName`
-	 * and must never render this value.
-	 */
-	appToolName?: string;
-
-	type: ToolStoreChoiceType;
-	choiceID: string;
-
-	/**
-	 * Optional for the same reason as UIToolCall.toolStoreChoice.
-	 * For regular tool-store tools we typically hydrate this.
-	 */
-	toolStoreChoice?: UIToolStoreChoice;
-	/** Original selection retained independently of current metadata availability. */
-	toolSelection?: UIToolSelection;
-	/**
-	 * Optional MCP identity for dynamically executed MCP tool outputs.
-	 */
-	mcpToolSelection?: MCPRuntimeToolSelection;
-	/**
-	 * Optional MCP Apps render info for tool calls that produced a UI resource.
-	 */
-	mcpApp?: UIMCPToolAppRenderInfo;
-
-	/**
-	 * Session-scoped route for an MCP App created by this Tool result.
-	 * Unlike mcpApp metadata, this identifies the authoritative Session Runtime
-	 * command boundary for resource reads, app tools, and staged context.
-	 */
-	sessionApp?: UIMCPAppRenderTarget;
-
-	/** Short human-readable label used in chips. */
-	summary: string;
-	toolOutputs?: UIToolOutputUnion[];
-	webSearchToolOutputItems?: WebSearchToolOutputItemUnion[];
-
-	isError?: boolean;
-	isSkipped?: boolean;
-	isUncertain?: boolean;
-	source?: SessionToolCallSource;
-	errorMessage?: string;
-
-	/**
-	 * UI/runtime metadata returned by built-in Skill orchestration.
-	 * This is not provider tool content and must not be presented as model-authored output.
-	 */
-	skillRuntimeMeta?: Record<string, unknown>;
-
-	arguments?: string;
-	webSearchToolCallItems?: WebSearchToolCallItemUnion[];
 }

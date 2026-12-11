@@ -1,19 +1,7 @@
 import type { ArtifactRef } from '@/spec/artifact';
-import type { Attachment, AttachmentHandle, AttachmentReference } from '@/spec/attachment';
-import type {
-	InferenceError,
-	InferenceUsage,
-	InputUnion,
-	ModelParam,
-	OutputUnion,
-	ReasoningContent,
-	RoleEnum,
-	Status,
-	ToolChoice,
-	UIToolCall,
-	UIToolOutput,
-	URLCitation,
-} from '@/spec/inference';
+import type { AttachmentHandle, AttachmentReference } from '@/spec/attachment';
+import type { InferenceUsage } from '@/spec/inference';
+import type { ModelDefaultField } from '@/spec/model';
 import type {
 	CommandID,
 	MessageID,
@@ -31,15 +19,8 @@ import type {
 	ToolResultID,
 	TurnID,
 	WaitID,
-} from '@/spec/session_base_core';
-import type {
-	MCPAppContextUpdate,
-	MCPAppInstance,
-	MCPServerOverride,
-	UIMCPAppModelContextUpdate,
-	UIMCPConversationContext,
-	UIMCPProviderToolMapping,
-} from '@/spec/session_base_mcp';
+} from '@/spec/session/base_core';
+import type { MCPAppContextUpdate, MCPAppInstance, MCPServerOverride } from '@/spec/session/base_mcp';
 import type {
 	PreparedToolChoice,
 	SessionToolCall,
@@ -47,9 +28,7 @@ import type {
 	SessionWaitResolution,
 	ToolCallProposal,
 	TurnWait,
-} from '@/spec/session_base_tool';
-import type { UIToolSelection, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
-import type { WorkspaceConversationSelection, WorkspaceConversationUsage } from '@/spec/workspace';
+} from '@/spec/session/base_tool';
 
 /**
  * Durable BaseSession aggregate contracts.
@@ -152,20 +131,6 @@ export enum SessionWorkspaceContextOutcome {
 export enum SessionMCPSelectionAvailability {
 	Available = 'available',
 	Unavailable = 'unavailable',
-}
-
-export enum SessionModelDefaultField {
-	AdapterParameters = 'adapterParameters',
-	CacheControl = 'cacheControl',
-	MaxOutputTokens = 'maxOutputTokens',
-	MaxPromptTokens = 'maxPromptTokens',
-	Output = 'output',
-	Reasoning = 'reasoning',
-	StopSequences = 'stopSequences',
-	Stream = 'stream',
-	SystemPrompt = 'systemPrompt',
-	Temperature = 'temperature',
-	TimeoutMS = 'timeoutMS',
 }
 
 export enum SessionPreparedContributionKind {
@@ -275,7 +240,7 @@ export interface ModelDefaultsOverride {
 	output?: ModelOutputOverride;
 	stopSequences?: string[];
 	adapterParameters?: Record<string, SessionOpaqueJSON>;
-	clear?: SessionModelDefaultField[];
+	clear?: ModelDefaultField[];
 }
 
 interface HistorySelection {
@@ -893,72 +858,4 @@ export interface SessionRuntimeEvent {
 	kind: SessionRuntimeEventKind;
 	at: string;
 	data?: SessionOpaqueJSON;
-}
-
-/**
- * Session-derived frontend rendering projection.
- *
- * This is not the durable BaseSession aggregate.
- */
-export interface UIConversationMessage {
-	id: string;
-	createdAt: string;
-	role: RoleEnum;
-	status: Status;
-
-	modelParam?: ModelParam;
-	modelRef?: ArtifactRef;
-	inputs?: InputUnion[];
-	outputs?: OutputUnion[];
-
-	toolChoices?: ToolChoice[];
-	toolSelections?: UIToolSelection[];
-	mcpContext?: UIMCPConversationContext;
-	mcpToolMappings?: UIMCPProviderToolMapping[];
-	mcpAppContextUpdates?: UIMCPAppModelContextUpdate[];
-	attachments?: Attachment[];
-	attachmentHandles?: AttachmentHandle[];
-	operationResolution?: OperationResolutionSummary;
-	appContextUpdates?: MCPAppContextUpdate[];
-	enabledSkillRefs?: ArtifactRef[];
-	activeSkillRefs?: ArtifactRef[];
-	workspaceSelection?: WorkspaceConversationSelection;
-	workspaceUsage?: WorkspaceConversationUsage;
-
-	usage?: InferenceUsage;
-	error?: InferenceError;
-	meta?: Record<string, unknown>;
-	debugDetails?: unknown;
-	debugDetailsError?: string;
-
-	uiContent: string;
-	uiReasoningContents?: ReasoningContent[];
-	uiToolCalls?: UIToolCall[];
-	uiToolOutputs?: UIToolOutput[];
-	uiToolChoices?: UIToolStoreChoice[];
-	uiToolSelectionIssues?: UIToolSelectionIssue[];
-	uiCitations?: URLCitation[];
-}
-
-export interface UIConversation {
-	schemaVersion: string;
-	id: string;
-	title: string;
-	createdAt: string;
-	updatedAt: string;
-	messages: UIConversationMessage[];
-	meta?: Record<string, unknown>;
-}
-
-export interface UIRestorableConversationContext {
-	modelRef?: ArtifactRef;
-	modelParam?: ModelParam;
-	toolChoices: UIToolStoreChoice[];
-	toolSelectionIssues?: UIToolSelectionIssue[];
-	mcpContext?: UIMCPConversationContext;
-	mcpAppContextUpdates?: UIMCPAppModelContextUpdate[];
-	webSearchChoices: UIToolStoreChoice[];
-	enabledSkillRefs: ArtifactRef[];
-	activeSkillRefs: ArtifactRef[];
-	workspaceSelection?: WorkspaceConversationSelection;
 }

@@ -4,15 +4,21 @@ import type {
 	ToolCall,
 	ToolOutput,
 	ToolOutputItemUnion,
-	UIToolCall,
-	UIToolOutput,
 	URLCitation,
 	WebSearchToolOutputItemUnion,
 } from '@/spec/inference';
-import type { MCPRuntimeToolSelection } from '@/spec/mcp';
-import type { UIToolOutputUnion, UIToolSelection, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
-import { CitationKind, ContentItemKind, ImageDetail, OutputKind, UIToolCallStatus } from '@/spec/inference';
-import { ToolImplType, ToolStoreChoiceType, toolStoreChoiceTypeFromInference, UIToolOutputKind } from '@/spec/tool';
+import type { UIMCPRuntimeToolSelection } from '@/spec/session/ui_mcp';
+import type {
+	UIToolCall,
+	UIToolOutput,
+	UIToolOutputUnion,
+	UIToolSelection,
+	UIToolSelectionIssue,
+	UIToolStoreChoice,
+} from '@/spec/session/ui_tool';
+import { CitationKind, ContentItemKind, ImageDetail, OutputKind } from '@/spec/inference';
+import { UIToolCallStatus, UIToolOutputKind } from '@/spec/session/ui_tool';
+import { ToolImplType, ToolStoreChoiceType, toolStoreChoiceTypeFromInference } from '@/spec/tool';
 
 import { buildJSONOrTextCodeBlock } from '@/lib/jsonschema_utils';
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
@@ -115,8 +121,8 @@ export function getDebugDetailsMarkdown(
 
 function findMCPToolSelectionForToolLike(
 	value: { choiceID?: string; name?: string },
-	mcpToolSelectionMap?: Map<string, MCPRuntimeToolSelection>
-): MCPRuntimeToolSelection | undefined {
+	mcpToolSelectionMap?: Map<string, UIMCPRuntimeToolSelection>
+): UIMCPRuntimeToolSelection | undefined {
 	if (!mcpToolSelectionMap) {
 		return undefined;
 	}
@@ -176,7 +182,7 @@ function collectToolCallsFromOutputs(
 export function deriveUIFieldsFromOutputUnion(
 	outputs: OutputUnion[] | undefined,
 	choiceMap: Map<string, UIToolStoreChoice>,
-	mcpToolSelectionMap?: Map<string, MCPRuntimeToolSelection>,
+	mcpToolSelectionMap?: Map<string, UIMCPRuntimeToolSelection>,
 	selectionIssues?: Map<string, UIToolSelectionIssue>
 ): {
 	uiContent: string;
@@ -318,7 +324,7 @@ function toolSelectionFromChoice(choice: UIToolSelection): UIToolSelection {
 function deriveUIToolCallFromToolCall(
 	toolCall: ToolCall | undefined,
 	choiceMap: Map<string, UIToolStoreChoice>,
-	mcpToolSelectionMap?: Map<string, MCPRuntimeToolSelection>,
+	mcpToolSelectionMap?: Map<string, UIMCPRuntimeToolSelection>,
 	selectionIssues?: Map<string, UIToolSelectionIssue>
 ): UIToolCall | undefined {
 	if (!toolCall) {
@@ -445,7 +451,7 @@ function buildUIToolOutputFromToolOutput(
 	out: ToolOutput,
 	choiceMap: Map<string, UIToolStoreChoice>,
 	toolCallMap?: Map<string, ToolCall>,
-	mcpToolSelectionMap?: Map<string, MCPRuntimeToolSelection>,
+	mcpToolSelectionMap?: Map<string, UIMCPRuntimeToolSelection>,
 	selectionIssues?: Map<string, UIToolSelectionIssue>
 ): UIToolOutput {
 	const isError = out.isError;

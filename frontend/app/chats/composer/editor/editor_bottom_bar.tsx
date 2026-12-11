@@ -4,9 +4,10 @@ import { memo, useMemo } from 'react';
 import type { MenuStore } from '@ariakit/react';
 
 import type { ArtifactRef } from '@/spec/artifact';
-import type { PathAttachmentsResult, UIAttachment } from '@/spec/attachment';
+import type { PathAttachmentsResult } from '@/spec/attachment';
 import type { ProviderSDKType } from '@/spec/provider_sdk';
-import type { UIToolCatalogEntry } from '@/spec/tool';
+import type { UIAttachment } from '@/spec/session/ui_conversation';
+import type { UIToolCatalogEntry } from '@/spec/session/ui_tool';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { formatShortcut } from '@/lib/keyboard_shortcuts';

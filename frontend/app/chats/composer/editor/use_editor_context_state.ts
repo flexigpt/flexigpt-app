@@ -3,10 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ArtifactRef } from '@/spec/artifact';
 import type { ReasoningLevel } from '@/spec/inference';
-import type { IncludePreviousMessages, UIModelOption } from '@/spec/model';
-import type { SessionConfiguration, UIRestorableConversationContext } from '@/spec/session_base';
+import type { IncludePreviousMessages } from '@/spec/model';
+import type { SessionConfiguration } from '@/spec/session/base';
+import type { UIRestorableConversationContext } from '@/spec/session/ui_conversation';
+import type { UIModelOption } from '@/spec/session/ui_model';
 import { ReasoningType } from '@/spec/inference';
-import { DefaultUIModelOption, UIModelSelectionSource } from '@/spec/model';
+import { DefaultUIModelOption, UIModelSelectionSource } from '@/spec/session/ui_model';
 
 import { getSupportedReasoningLevels } from '@/lib/model_capability_helpers';
 

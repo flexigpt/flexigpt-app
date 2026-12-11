@@ -1,12 +1,12 @@
 import { AttachmentContentBlockMode, AttachmentKind, AttachmentReferenceKind } from '@/spec/attachment';
 import { CitationKind, ContentItemKind, ImageDetail, ToolType } from '@/spec/inference';
+import { ModelDefaultField } from '@/spec/model';
 import {
 	SessionAutomationHoldScope,
 	SessionConfigurationOwner,
 	SessionDiagnosticSeverity,
 	SessionMCPSelectionAvailability,
 	SessionMessageRole,
-	SessionModelDefaultField,
 	SessionOperationState,
 	SessionPreparationState,
 	SessionPreparedContributionKind,
@@ -16,9 +16,9 @@ import {
 	SessionTurnOwnerCategory,
 	SessionTurnState,
 	SessionWorkspaceContextOutcome,
-} from '@/spec/session_base';
-import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session_base_core';
-import { MCPToolExposure } from '@/spec/session_base_mcp';
+} from '@/spec/session/base';
+import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session/base_core';
+import { MCPToolExposure } from '@/spec/session/base_mcp';
 import {
 	DirectToolOrigin,
 	DirectToolState,
@@ -31,7 +31,7 @@ import {
 	SessionWaitKind,
 	SessionWaitResolution,
 	SessionWaitStatus,
-} from '@/spec/session_base_tool';
+} from '@/spec/session/base_tool';
 
 import type { WailsEnumSchema } from '@/apis/wailsapi/enum_projection';
 import {
@@ -152,7 +152,7 @@ const activeSkillOverrideEnumSchema = objectField({
 
 export const sessionConfigurationEnumSchema: WailsEnumSchema = objectField({
 	modelOverrides: objectField({
-		clear: arrayField(enumField(SessionModelDefaultField)),
+		clear: arrayField(enumField(ModelDefaultField)),
 	}),
 	instructions: arrayField(instructionOverrideEnumSchema),
 	tools: arrayField(toolOverrideEnumSchema),

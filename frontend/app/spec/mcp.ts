@@ -334,11 +334,6 @@ export function getMCPToolRiskLabel(value: MCPToolRisk): string {
 	}
 }
 
-export enum UIMCPAppVisibility {
-	Model = 'model',
-	App = 'app',
-}
-
 export enum MCPTaskSupport {
 	Forbidden = 'forbidden',
 	Optional = 'optional',
@@ -614,17 +609,6 @@ export interface MCPServerRuntimeDetails {
 	pendingAuthorization?: MCPOAuthAuthorization;
 }
 
-/**
- * Frontend runtime view. It is not a generated backend DTO.
- */
-export interface UIMCPRuntimeServerView {
-	ref: ArtifactRef;
-	runtimeServerID: MCPRuntimeServerID;
-	authorization?: MCPAuthStatus;
-	pendingAuthorization?: MCPOAuthAuthorization;
-	runtime: MCPServerRuntimeSnapshot;
-}
-
 export interface MCPServerDetails {
 	settings: MCPServerInstallationView;
 	policy: MCPEffectivePolicy;
@@ -797,9 +781,14 @@ interface MCPToolAnnotations {
 	title?: string;
 }
 
+export enum MCPAppVisibility {
+	Model = 'model',
+	App = 'app',
+}
+
 interface MCPToolAppInfo {
 	resourceUri?: string;
-	visibility?: UIMCPAppVisibility[];
+	visibility?: MCPAppVisibility[];
 }
 
 export interface MCPToolCapability {
@@ -878,23 +867,6 @@ export interface MCPRuntimeResourceTemplateSelection extends MCPResourceTemplate
 /** @public */
 export interface MCPRuntimePromptSelection extends MCPPromptRef {
 	argumentValues?: Record<string, string>;
-}
-
-/**
- * Frontend runtime selection hydrated from MCP discovery. This is distinct
- * from the durable SessionMCPToolSelection in session_mcp.ts.
- */
-/** @public */
-export interface MCPRuntimeToolSelection {
-	server: MCPRuntimeServerID;
-	toolName: string;
-	providerToolName?: string;
-	choiceID?: string;
-	digest?: string;
-	approvalRule?: MCPApprovalRule;
-	executionMode?: MCPExecutionMode;
-	appResourceUri?: string;
-	visibility?: UIMCPAppVisibility[];
 }
 
 /** @public */

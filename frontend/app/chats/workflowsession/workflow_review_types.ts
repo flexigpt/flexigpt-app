@@ -1,6 +1,6 @@
-import type { SessionID, SessionOpaqueJSON, TurnID, WaitID } from '@/spec/session_base_core';
-import type { SessionWaitResolution, TurnWait } from '@/spec/session_base_tool';
-import type { WorkflowExecutionID, WorkflowWait, WorkflowWaitResolution } from '@/spec/session_workflow';
+import type { SessionID, SessionOpaqueJSON, TurnID, WaitID } from '@/spec/session/base_core';
+import type { SessionWaitResolution, TurnWait } from '@/spec/session/base_tool';
+import type { WorkflowExecutionID, WorkflowWait, WorkflowWaitResolution } from '@/spec/session/workflow';
 
 export enum WorkflowSessionReviewOwner {
 	Turn = 'turn',

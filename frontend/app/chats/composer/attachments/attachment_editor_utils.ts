@@ -1,4 +1,5 @@
-import type { Attachment, DirectoryOverflowInfo, UIAttachment } from '@/spec/attachment';
+import type { Attachment, DirectoryOverflowInfo } from '@/spec/attachment';
+import type { UIAttachment } from '@/spec/session/ui_conversation';
 import { AttachmentContentBlockMode, AttachmentErrorReason, AttachmentKind } from '@/spec/attachment';
 
 const MAX_SINGLE_ATTACHMENT_BYTES = 16 * 1024 * 1024; // 16 MiB

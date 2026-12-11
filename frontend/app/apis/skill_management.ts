@@ -24,7 +24,7 @@ import type {
 	InstructionSkillPreviewResult,
 	UserMessageSkillTemplatePreparationRequest,
 	UserMessageSkillTemplateResult,
-} from '@/spec/session_base';
+} from '@/spec/session/base';
 import type {
 	ArtifactSkillDetails,
 	ArtifactSkillFilter,

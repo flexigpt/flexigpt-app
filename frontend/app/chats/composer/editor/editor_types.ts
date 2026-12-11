@@ -1,14 +1,19 @@
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
-import type { Attachment, AttachmentHandle, UIAttachment } from '@/spec/attachment';
-import type { UIToolOutput } from '@/spec/inference';
-import type { UIModelSelectionSource } from '@/spec/model';
-import type { ActiveSkillOverride, InstructionOverride, SessionConfiguration } from '@/spec/session_base';
-import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/spec/session_base_core';
-import type { UIMCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session_base_mcp';
-import type { WorkflowSubmissionLimits } from '@/spec/session_workflow';
-import type { UIWorkflowSessionPreferenceScope } from '@/spec/session_workflow_ui';
-import type { UISelectedToolStoreChoice, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/tool';
-import type { WorkflowSelectionRequest } from '@/spec/workflow';
+import type { Attachment, AttachmentHandle } from '@/spec/attachment';
+import type { ActiveSkillOverride, InstructionOverride, SessionConfiguration } from '@/spec/session/base';
+import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/spec/session/base_core';
+import type { UIAttachment } from '@/spec/session/ui_conversation';
+import type { UIMCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session/ui_mcp';
+import type { UIModelSelectionSource } from '@/spec/session/ui_model';
+import type {
+	UISelectedToolStoreChoice,
+	UIToolOutput,
+	UIToolSelectionIssue,
+	UIToolStoreChoice,
+} from '@/spec/session/ui_tool';
+import type { UIWorkflowSessionPreferenceScope } from '@/spec/session/ui_workflow';
+import type { WorkflowSubmissionLimits } from '@/spec/session/workflow';
+import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/spec/workspace';
 
 type AgentCapabilityExclusionKind = 'instruction' | 'tool' | 'skill' | 'mcp';

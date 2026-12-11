@@ -1,4 +1,5 @@
-import type { ToolJSONSchema, UIToolUserArgsStatus } from '@/spec/tool';
+import type { UIToolUserArgsStatus } from '@/spec/session/ui_tool';
+import type { ToolJSONSchema } from '@/spec/tool';
 
 import { getRequiredFromJSONSchema, isJSONObject } from '@/lib/jsonschema_utils';
 

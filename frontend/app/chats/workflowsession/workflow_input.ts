@@ -1,6 +1,7 @@
-import type { SessionArtifactSelection } from '@/spec/session_base_core';
-import type { WorkflowAdditionalInputValidation, WorkflowEntryInput, WorkflowSelectionRequest } from '@/spec/workflow';
-import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/spec/workflow';
+import type { SessionArtifactSelection } from '@/spec/session/base_core';
+import type { UIWorkflowAdditionalInputValidation } from '@/spec/session/ui_workflow';
+import type { WorkflowEntryInput, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
+import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/spec/session/ui_workflow';
 
 import { getPropertiesFromJSONSchema, isJSONObject } from '@/lib/jsonschema_utils';
 
@@ -100,7 +101,7 @@ export function deriveWorkflowAdditionalInputState(
 	value: unknown,
 	origin: UIWorkflowInputOrigin,
 	parseError?: string
-): WorkflowAdditionalInputValidation {
+): UIWorkflowAdditionalInputValidation {
 	if (parseError) {
 		return {
 			state: UIWorkflowAdditionalInputState.Invalid,

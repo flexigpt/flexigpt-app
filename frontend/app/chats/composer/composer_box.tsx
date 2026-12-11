@@ -2,17 +2,17 @@ import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } 
 
 import type { ArtifactRef } from '@/spec/artifact';
 import type { AttachmentsDroppedPayload } from '@/spec/attachment';
-import type { UIToolCall, UIToolOutput } from '@/spec/inference';
-import type { UIModelOption } from '@/spec/model';
-import type { SessionConfiguration, UIRestorableConversationContext } from '@/spec/session_base';
-import type { SessionArtifactSelection, SessionID } from '@/spec/session_base_core';
-import type { UIMCPAppModelContextUpdate } from '@/spec/session_base_mcp';
-import type { UIToolStoreChoice } from '@/spec/tool';
-import type { WorkflowSelectionRequest } from '@/spec/workflow';
-import { UIModelSelectionSource } from '@/spec/model';
-import { UIWorkflowSessionPreferenceScope } from '@/spec/session_workflow_ui';
+import type { SessionConfiguration } from '@/spec/session/base';
+import type { SessionArtifactSelection, SessionID } from '@/spec/session/base_core';
+import type { UIRestorableConversationContext } from '@/spec/session/ui_conversation';
+import type { UIMCPAppModelContextUpdate } from '@/spec/session/ui_mcp';
+import type { UIModelOption } from '@/spec/session/ui_model';
+import type { UIToolCall, UIToolOutput, UIToolStoreChoice } from '@/spec/session/ui_tool';
+import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
+import { UIModelSelectionSource } from '@/spec/session/ui_model';
+import { UIWorkflowSessionPreferenceScope } from '@/spec/session/ui_workflow';
+import { WorkflowParticipantKind } from '@/spec/session/workflow_base';
 import { SkillSessionSyncMode } from '@/spec/skill';
-import { WorkflowParticipantKind } from '@/spec/workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 

@@ -1,4 +1,4 @@
-import { SessionTurnExecutionMode, SessionTurnOwnerCategory } from '@/spec/session_base';
+import { SessionTurnExecutionMode, SessionTurnOwnerCategory } from '@/spec/session/base';
 import {
 	WorkflowActionKind,
 	WorkflowActivityKind,
@@ -36,13 +36,13 @@ import {
 	WorkflowWaitStatus,
 	WorkflowWorkItemState,
 	WorkflowWorkItemType,
-} from '@/spec/session_workflow';
+} from '@/spec/session/workflow';
 import {
 	WorkflowAttachmentDestinationKind,
 	WorkflowOptionAvailability,
 	WorkflowParticipantKind,
 	WorkflowPreparationSeverity,
-} from '@/spec/workflow';
+} from '@/spec/session/workflow_base';
 
 import type { WailsEnumSchema } from '@/apis/wailsapi/enum_projection';
 import {

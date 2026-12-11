@@ -1,11 +1,4 @@
-import type {
-	InputUnion,
-	OutputUnion,
-	ReasoningContent,
-	ToolOutputItemUnion,
-	UIToolCall,
-	UIToolOutput,
-} from '@/spec/inference';
+import type { InputUnion, OutputUnion, ReasoningContent, ToolOutputItemUnion } from '@/spec/inference';
 import type { MCPContent } from '@/spec/mcp';
 import type {
 	ConversationMessage,
@@ -13,15 +6,17 @@ import type {
 	SessionConfiguration,
 	SessionSnapshot,
 	Turn,
-	UIConversation,
-	UIConversationMessage,
-} from '@/spec/session_base';
-import type { MCPAppInstance, UIMCPAppRenderTarget } from '@/spec/session_base_mcp';
-import type { SessionToolCall, SessionToolResult } from '@/spec/session_base_tool';
-import { ContentItemKind, RoleEnum, Status, UIToolCallStatus } from '@/spec/inference';
-import { SessionMessageRole, SessionOperationState, SessionTurnState } from '@/spec/session_base';
-import { SessionToolCallState, SessionToolResultKind } from '@/spec/session_base_tool';
-import { ToolStoreChoiceType, UIToolOutputKind } from '@/spec/tool';
+} from '@/spec/session/base';
+import type { MCPAppInstance } from '@/spec/session/base_mcp';
+import type { SessionToolCall, SessionToolResult } from '@/spec/session/base_tool';
+import type { UIConversation, UIConversationMessage } from '@/spec/session/ui_conversation';
+import type { UIMCPAppRenderTarget } from '@/spec/session/ui_mcp';
+import type { UIToolCall, UIToolOutput } from '@/spec/session/ui_tool';
+import { ContentItemKind, RoleEnum, Status } from '@/spec/inference';
+import { SessionMessageRole, SessionOperationState, SessionTurnState } from '@/spec/session/base';
+import { SessionToolCallState, SessionToolResultKind } from '@/spec/session/base_tool';
+import { UIToolCallStatus, UIToolOutputKind } from '@/spec/session/ui_tool';
+import { ToolStoreChoiceType } from '@/spec/tool';
 
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 

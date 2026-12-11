@@ -15,7 +15,7 @@ import type {
 	TurnOwner,
 	TurnSnapshot,
 	UserInput,
-} from '@/spec/session_base';
+} from '@/spec/session/base';
 import type {
 	AppInstanceID,
 	CommandID,
@@ -31,9 +31,9 @@ import type {
 	ToolResultID,
 	TurnID,
 	WaitID,
-} from '@/spec/session_base_core';
-import type { DirectToolInvocation, ToolExecutionResult } from '@/spec/session_base_tool';
-import type { WorkflowSelectionRequest } from '@/spec/workflow';
+} from '@/spec/session/base_core';
+import type { DirectToolInvocation, ToolExecutionResult } from '@/spec/session/base_tool';
+import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 
 /**
  * Durable Workflow extension and unified BaseSession plus Workflow contracts.
@@ -1608,49 +1608,4 @@ export interface WorkflowPublishConversationCommand {
 	boundary: ConversationBoundary;
 	source: MessageProvenance;
 	messages: ConversationMessage[];
-}
-
-export enum UIWorkflowSessionSnapshotObservationKind {
-	Snapshot = 'snapshot',
-	Deleted = 'deleted',
-	Unavailable = 'unavailable',
-	Error = 'error',
-}
-
-export interface UIWorkflowSessionSnapshotObservation {
-	kind: UIWorkflowSessionSnapshotObservationKind;
-	snapshot?: UnifiedSessionSnapshot;
-	event?: WorkflowSessionEvent;
-	error?: unknown;
-}
-
-export enum UIWorkflowSessionTurnObservationKind {
-	Snapshot = 'snapshot',
-	Unavailable = 'unavailable',
-	Deleted = 'deleted',
-	Error = 'error',
-}
-
-export interface UIWorkflowSessionTurnObservation {
-	kind: UIWorkflowSessionTurnObservationKind;
-	snapshot?: UnifiedTurnSnapshot;
-	sessionID?: SessionID;
-	turnID?: TurnID;
-	event?: WorkflowSessionEvent;
-	error?: unknown;
-}
-
-export enum UIWorkflowExecutionObservationKind {
-	Snapshot = 'snapshot',
-	Unavailable = 'unavailable',
-	Error = 'error',
-}
-
-export interface UIWorkflowExecutionObservation {
-	kind: UIWorkflowExecutionObservationKind;
-	snapshot?: WorkflowExecution;
-	sessionID?: SessionID;
-	executionID?: WorkflowExecutionID;
-	event?: WorkflowSessionEvent;
-	error?: unknown;
 }

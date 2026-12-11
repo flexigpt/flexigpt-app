@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ArtifactRef, CapabilityOccurrence } from '@/spec/artifact';
-import type { ArtifactOverride, WorkspaceSelectionIntent } from '@/spec/session_base';
-import type { MCPServerOverride } from '@/spec/session_base_mcp';
+import type { ArtifactOverride, WorkspaceSelectionIntent } from '@/spec/session/base';
+import type { MCPServerOverride } from '@/spec/session/base_mcp';
 import type {
 	WorkspaceConversationResourceSelectionRef,
 	WorkspaceConversationSelection,
@@ -13,7 +13,7 @@ import type {
 	WorkspaceSkill,
 } from '@/spec/workspace';
 import { artifactRefKey, ArtifactState } from '@/spec/artifact';
-import { SessionCollectionOverrideMode } from '@/spec/session_base_core';
+import { SessionCollectionOverrideMode } from '@/spec/session/base_core';
 import { SkillSessionSyncMode } from '@/spec/skill';
 import { WorkspaceInsertTarget } from '@/spec/workspace';
 

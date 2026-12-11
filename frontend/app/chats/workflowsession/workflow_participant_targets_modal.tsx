@@ -1,10 +1,10 @@
 import { useState } from 'react';
 
-import type { UIModelOption } from '@/spec/model';
-import type { SessionArtifactSelection } from '@/spec/session_base_core';
-import type { WorkflowEntryParticipant, WorkflowSelectionRequest } from '@/spec/workflow';
+import type { SessionArtifactSelection } from '@/spec/session/base_core';
+import type { UIModelOption } from '@/spec/session/ui_model';
+import type { WorkflowEntryParticipant, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 import { artifactRefKey } from '@/spec/artifact';
-import { WorkflowParticipantKind } from '@/spec/workflow';
+import { WorkflowParticipantKind } from '@/spec/session/workflow_base';
 
 import { omitManyKeys } from '@/lib/obj_utils';
 
