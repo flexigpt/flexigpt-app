@@ -57,31 +57,19 @@ func workflowAttachmentPreviewInputs(
 		return nil, nil
 	}
 
+	// Preview retains immutable handles only. Mutable references are captured
+	// during durable Submit admission. Program validation remains the single
+	// semantic handle-validation path for both preview and Submit.
 	output := make(
 		[]workflowsessionRuntime.WorkflowAttachmentInput,
 		0,
 		len(values),
 	)
-	seen := make(map[string]struct{}, len(values))
 	for _, value := range values {
-		if len(value.AttachmentReferences) != 0 {
-			return nil, errors.New(
-				"workflow attachment source references require durable submission",
-			)
-		}
-		if _, duplicate := seen[value.Destination]; duplicate {
-			return nil, errors.New("workflow attachment destination is duplicated")
-		}
-		seen[value.Destination] = struct{}{}
-
-		input := workflowsessionRuntime.WorkflowAttachmentInput{
+		output = append(output, workflowsessionRuntime.WorkflowAttachmentInput{
 			Destination: value.Destination,
 			Attachments: value.Attachments,
-		}
-		if err := input.Validate(); err != nil {
-			return nil, err
-		}
-		output = append(output, input)
+		})
 	}
 	return output, nil
 }

@@ -16,7 +16,11 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
-const workflowDisplayName = "Workflow"
+const (
+	workflowDisplayName       = "Workflow"
+	effectiveModelDisplayName = "Effective Model"
+	workflowPreparationSource = "Workflow preparation"
+)
 
 type WorkflowOptionAvailability string
 
@@ -155,22 +159,80 @@ type WorkflowPreparationParticipant struct {
 	ModelSource      string                  `json:"modelSource,omitempty"`
 }
 
+type WorkflowPreparationContributionState string
+
+const (
+	WorkflowPreparationContributionIncluded    WorkflowPreparationContributionState = "included"
+	WorkflowPreparationContributionExcluded    WorkflowPreparationContributionState = "excluded"
+	WorkflowPreparationContributionUnavailable WorkflowPreparationContributionState = "unavailable"
+)
+
+type WorkflowPreparationContribution struct {
+	Kind        string                               `json:"kind"`
+	Owner       basesession.ConfigurationOwner       `json:"owner"`
+	State       WorkflowPreparationContributionState `json:"state"`
+	Selection   *basesession.ArtifactSelection       `json:"selection,omitempty"`
+	DisplayName string                               `json:"displayName"`
+	Reason      string                               `json:"reason,omitempty"`
+}
+
+type WorkflowPreparationContextEligibility struct {
+	Name      string `json:"name"`
+	Available bool   `json:"available"`
+	Reason    string `json:"reason,omitempty"`
+}
+
+type WorkflowPreparationCapabilities struct {
+	ModelRequired                   bool     `json:"modelRequired"`
+	SupportsInvocationConfiguration bool     `json:"supportsInvocationConfiguration"`
+	SupportsDirectOperationSettings bool     `json:"supportsDirectOperationSettings"`
+	SupportsTurnLimits              bool     `json:"supportsTurnLimits"`
+	ContextForms                    []string `json:"contextForms,omitempty"`
+}
+
+type WorkflowPreparationAttachmentState string
+
+const (
+	WorkflowPreparationAttachmentAvailable       WorkflowPreparationAttachmentState = "available"
+	WorkflowPreparationAttachmentAccepted        WorkflowPreparationAttachmentState = "accepted"
+	WorkflowPreparationAttachmentRequiresCapture WorkflowPreparationAttachmentState = "requiresCapture"
+	WorkflowPreparationAttachmentDeferred        WorkflowPreparationAttachmentState = "deferred"
+	WorkflowPreparationAttachmentInvalid         WorkflowPreparationAttachmentState = "invalid"
+)
+
+type WorkflowPreparationAttachmentEligibility struct {
+	Destination          string                                               `json:"destination"`
+	DisplayName          string                                               `json:"displayName"`
+	Cardinality          workflowsessionRuntime.WorkflowAttachmentCardinality `json:"cardinality"`
+	Modes                []string                                             `json:"modes,omitempty"`
+	Interaction          workflowsessionRuntime.WorkflowAttachmentInteraction `json:"interaction,omitempty"`
+	State                WorkflowPreparationAttachmentState                   `json:"state"`
+	AttachmentCount      int                                                  `json:"attachmentCount"`
+	SourceReferenceCount int                                                  `json:"sourceReferenceCount"`
+	Reason               string                                               `json:"reason,omitempty"`
+}
+
 type WorkflowPreparationDestination struct {
-	Destination       workflowsessionRuntime.WorkflowDestinationRef `json:"destination"`
-	DisplayName       string                                        `json:"displayName"`
-	TargetKind        WorkflowParticipantKind                       `json:"targetKind"`
-	TargetDisplayName string                                        `json:"targetDisplayName"`
-	ModelDisplayName  string                                        `json:"modelDisplayName,omitempty"`
-	ModelSource       string                                        `json:"modelSource,omitempty"`
+	Destination         workflowsessionRuntime.WorkflowDestinationRef `json:"destination"`
+	DisplayName         string                                        `json:"displayName"`
+	TargetKind          WorkflowParticipantKind                       `json:"targetKind"`
+	TargetDisplayName   string                                        `json:"targetDisplayName"`
+	ModelDisplayName    string                                        `json:"modelDisplayName,omitempty"`
+	ModelSource         string                                        `json:"modelSource,omitempty"`
+	ConfigurationSource string                                        `json:"configurationSource,omitempty"`
+	Contributions       []WorkflowPreparationContribution             `json:"contributions"`
+	ContextEligibility  []WorkflowPreparationContextEligibility       `json:"contextEligibility"`
+	Capabilities        WorkflowPreparationCapabilities               `json:"capabilities"`
 }
 
 type WorkflowPreparationSummary struct {
-	Entry               WorkflowEntryDescription         `json:"entry"`
-	Ready               bool                             `json:"ready"`
-	EffectiveModelCount int                              `json:"effectiveModelCount"`
-	Participants        []WorkflowPreparationParticipant `json:"participants"`
-	Destinations        []WorkflowPreparationDestination `json:"destinations"`
-	Diagnostics         []WorkflowPreparationDiagnostic  `json:"diagnostics,omitempty"`
+	Entry               WorkflowEntryDescription                   `json:"entry"`
+	Ready               bool                                       `json:"ready"`
+	EffectiveModelCount int                                        `json:"effectiveModelCount"`
+	Participants        []WorkflowPreparationParticipant           `json:"participants"`
+	Destinations        []WorkflowPreparationDestination           `json:"destinations"`
+	Attachments         []WorkflowPreparationAttachmentEligibility `json:"attachments"`
+	Diagnostics         []WorkflowPreparationDiagnostic            `json:"diagnostics,omitempty"`
 }
 
 type WorkflowBindingOptionRequest struct {
@@ -421,6 +483,7 @@ func (s *SessionService) PrepareWorkflowSubmission(
 		Entry:        entry,
 		Participants: []WorkflowPreparationParticipant{},
 		Destinations: []WorkflowPreparationDestination{},
+		Attachments:  []WorkflowPreparationAttachmentEligibility{},
 	}
 
 	effectiveConfiguration := basesession.SessionConfiguration{}
@@ -459,11 +522,33 @@ func (s *SessionService) PrepareWorkflowSubmission(
 		input = jsonutil.MustCanonicalValue(map[string]any{})
 	}
 
+	attachments, attachmentDiagnostics := workflowPreparationAttachmentEligibility(
+		entry.AttachmentDestinations,
+		request.Input,
+	)
+	summary.Attachments = attachments
+	summary.Diagnostics = append(
+		summary.Diagnostics,
+		attachmentDiagnostics...,
+	)
+	if workflowPreparationHasInvalidAttachment(summary.Attachments) {
+		return summary, nil
+	}
+
 	attachmentInputs, attachmentErr := workflowAttachmentPreviewInputs(
 		request.Input.Attachments,
 	)
 	if attachmentErr != nil {
-		return WorkflowPreparationSummary{}, attachmentErr
+		summary.Diagnostics = append(
+			summary.Diagnostics,
+			WorkflowPreparationDiagnostic{
+				Code:     "workflow_attachment_preview_invalid",
+				Message:  attachmentErr.Error(),
+				Severity: WorkflowPreparationSeverityError,
+				Subject:  &WorkflowPreparationSubject{InputPath: "attachments"},
+			},
+		)
+		return summary, nil
 	}
 
 	var turnLimits *basesession.TurnLimits
@@ -570,17 +655,22 @@ func (s *SessionService) PrepareWorkflowSubmission(
 			workflowsessionRuntime.WorkflowTargetAgent,
 			workflowsessionRuntime.WorkflowTargetProviderTool:
 			summary.EffectiveModelCount++
-			participant.ModelDisplayName = "Effective Model"
-			participant.ModelSource = "Workflow preparation"
+			participant.ModelDisplayName = effectiveModelDisplayName
+			participant.ModelSource = workflowPreparationSource
 		default:
 		}
 		summary.Participants = append(summary.Participants, participant)
 	}
 
-	summary.Destinations = workflowPreparationDestinations(
+	destinations, destinationDiagnostics := workflowPreparationDestinations(
 		program,
 	)
-	summary.Ready = true
+	summary.Destinations = destinations
+	summary.Diagnostics = append(
+		summary.Diagnostics,
+		destinationDiagnostics...,
+	)
+	summary.Ready = !workflowPreparationHasErrors(summary.Diagnostics)
 	return summary, nil
 }
 
@@ -900,8 +990,12 @@ func workflowParticipantDisplayName(
 
 func workflowPreparationDestinations(
 	program workflowsessionRuntime.WorkflowProgram,
-) []WorkflowPreparationDestination {
+) (
+	[]WorkflowPreparationDestination,
+	[]WorkflowPreparationDiagnostic,
+) {
 	output := []WorkflowPreparationDestination{}
+	diagnostics := []WorkflowPreparationDiagnostic{}
 	_ = workflowsessionRuntime.WalkWorkflowBlock(
 		&program.Root,
 		workflowsessionRuntime.WorkflowTreeVisitor{
@@ -933,19 +1027,664 @@ func workflowPreparationDestinations(
 					DisplayName:       displayName,
 					TargetKind:        kind,
 					TargetDisplayName: displayName,
+					Contributions:     []WorkflowPreparationContribution{},
+					ContextEligibility: workflowPreparationContextEligibility(
+						*node.Step.Call,
+					),
+					Capabilities: workflowPreparationCapabilities(
+						target,
+						*node.Step.Call,
+					),
 				}
-				switch target.Kind {
-				case workflowsessionRuntime.WorkflowTargetModel,
-					workflowsessionRuntime.WorkflowTargetAgent,
-					workflowsessionRuntime.WorkflowTargetProviderTool:
-					destination.ModelDisplayName = "Effective Model"
-					destination.ModelSource = "Workflow preparation"
-				default:
+				plan, prepared := workflowPreparationContributionPlan(
+					*node.Step.Call,
+					targetName,
+				)
+				if prepared {
+					destination.Contributions = workflowPreparationContributions(plan)
+					if owner, found := workflowPreparationModelOwner(plan); found {
+						destination.ModelDisplayName = effectiveModelDisplayName
+						destination.ModelSource = workflowPreparationOwnerLabel(owner)
+						destination.ConfigurationSource = workflowPreparationOwnerLabel(owner)
+					}
+					destinationRef := destination.Destination
+					diagnostics = append(
+						diagnostics,
+						workflowPreparationContributionDiagnostics(
+							destinationRef,
+							plan,
+						)...,
+					)
+				} else {
+					destination.Contributions = workflowPreparationTargetContribution(target)
+					destination.ConfigurationSource = "Workflow target"
+					if destination.Capabilities.ModelRequired {
+						destination.ModelDisplayName = effectiveModelDisplayName
+						destination.ModelSource = workflowPreparationSource
+					}
 				}
 				output = append(output, destination)
 				return nil
 			},
 		},
 	)
+	return output, diagnostics
+}
+
+func workflowPreparationContributionPlan(
+	call workflowsessionRuntime.WorkflowCall,
+	targetName string,
+) (basesession.PreparedContributionPlan, bool) {
+	if call.LLMTemplate != nil {
+		value, found := call.LLMTemplate.PreparedTargets[targetName]
+		return value, found
+	}
+	if call.CapturedLLMInvocation != nil {
+		value, found := call.CapturedLLMInvocation.PreparedTargets[targetName]
+		return value, found
+	}
+	return basesession.PreparedContributionPlan{}, false
+}
+
+func workflowPreparationCapabilities(
+	target workflowsessionRuntime.WorkflowTarget,
+	call workflowsessionRuntime.WorkflowCall,
+) WorkflowPreparationCapabilities {
+	output := WorkflowPreparationCapabilities{}
+	switch target.Kind {
+	case workflowsessionRuntime.WorkflowTargetModel,
+		workflowsessionRuntime.WorkflowTargetAgent,
+		workflowsessionRuntime.WorkflowTargetProviderTool:
+		output.ModelRequired = true
+		output.SupportsInvocationConfiguration = true
+		output.SupportsTurnLimits = true
+	case workflowsessionRuntime.WorkflowTargetTool,
+		workflowsessionRuntime.WorkflowTargetMCPTool:
+		output.SupportsDirectOperationSettings = true
+	default:
+	}
+
+	forms := make(map[string]struct{})
+	for _, contract := range []*workflowsessionRuntime.WorkflowCallableInterface{
+		target.Contract,
+		call.Contract,
+		call.SetContract,
+	} {
+		if contract == nil {
+			continue
+		}
+		for _, context := range contract.Context {
+			forms[context.Name] = struct{}{}
+		}
+	}
+	for name := range forms {
+		output.ContextForms = append(output.ContextForms, name)
+	}
+	sort.Strings(output.ContextForms)
 	return output
+}
+
+func workflowPreparationContextEligibility(
+	call workflowsessionRuntime.WorkflowCall,
+) []WorkflowPreparationContextEligibility {
+	if call.Context.Kind != workflowsessionRuntime.WorkflowValueObject {
+		return []WorkflowPreparationContextEligibility{}
+	}
+
+	output := make(
+		[]WorkflowPreparationContextEligibility,
+		0,
+		len(call.Context.Object),
+	)
+	for _, value := range call.Context.Object {
+		output = append(output, WorkflowPreparationContextEligibility{
+			Name:      value.Key,
+			Available: true,
+			Reason:    "Declared Workflow context is prepared for this destination.",
+		})
+	}
+	return output
+}
+
+func workflowPreparationModelOwner(
+	plan basesession.PreparedContributionPlan,
+) (basesession.ConfigurationOwner, bool) {
+	if plan.Model == nil {
+		return "", false
+	}
+	key := basesession.PreparedContributionKey(
+		basesession.PreparedContributionKindModel,
+		*plan.Model,
+	)
+	return workflowPreparationContributionOwner(
+		plan,
+		basesession.PreparedContributionKindModel,
+		key,
+		basesession.ConfigurationOwnerInvocation,
+	), true
+}
+
+func workflowPreparationContributionOwner(
+	plan basesession.PreparedContributionPlan,
+	kind basesession.PreparedContributionKind,
+	key string,
+	fallback basesession.ConfigurationOwner,
+) basesession.ConfigurationOwner {
+	for _, value := range plan.ContributionOrder {
+		if value.Kind == kind && value.Key == key {
+			return value.Owner
+		}
+	}
+	return fallback
+}
+
+func workflowPreparationOwnerLabel(
+	owner basesession.ConfigurationOwner,
+) string {
+	switch owner {
+	case basesession.ConfigurationOwnerPlatform:
+		return "Platform configuration"
+	case basesession.ConfigurationOwnerModel:
+		return "Model configuration"
+	case basesession.ConfigurationOwnerAgent:
+		return "Agent configuration"
+	case basesession.ConfigurationOwnerWorkspace:
+		return "Workspace configuration"
+	case basesession.ConfigurationOwnerSession:
+		return "Conversation configuration"
+	case basesession.ConfigurationOwnerInvocation:
+		return "Invocation configuration"
+	case basesession.ConfigurationOwnerRun:
+		return "Run configuration"
+	case basesession.ConfigurationOwnerUser:
+		return "User configuration"
+	default:
+		return workflowPreparationSource
+	}
+}
+
+func workflowPreparationSelection(
+	pin basesession.ArtifactPin,
+) *basesession.ArtifactSelection {
+	value := pin.Selection()
+	return &value
+}
+
+func workflowPreparationDisplayName(
+	value string,
+	fallback string,
+) string {
+	if value = strings.TrimSpace(value); value != "" {
+		return value
+	}
+	return fallback
+}
+
+type orderedWorkflowPreparationContribution struct {
+	value    WorkflowPreparationContribution
+	order    int
+	sequence int
+}
+
+func workflowPreparationContributions(
+	plan basesession.PreparedContributionPlan,
+) []WorkflowPreparationContribution {
+	values := make([]orderedWorkflowPreparationContribution, 0)
+	appendValue := func(
+		kind string,
+		owner basesession.ConfigurationOwner,
+		state WorkflowPreparationContributionState,
+		selection *basesession.ArtifactSelection,
+		displayName string,
+		reason string,
+		orderKind basesession.PreparedContributionKind,
+		orderKey string,
+	) {
+		order := len(plan.ContributionOrder) + len(values)
+		for index, item := range plan.ContributionOrder {
+			if item.Kind == orderKind && item.Key == orderKey {
+				order = index
+				break
+			}
+		}
+		values = append(values, orderedWorkflowPreparationContribution{
+			value: WorkflowPreparationContribution{
+				Kind:        kind,
+				Owner:       owner,
+				State:       state,
+				Selection:   selection,
+				DisplayName: displayName,
+				Reason:      reason,
+			},
+			order:    order,
+			sequence: len(values),
+		})
+	}
+
+	if plan.Model != nil {
+		key := basesession.PreparedContributionKey(
+			basesession.PreparedContributionKindModel,
+			*plan.Model,
+		)
+		appendValue(
+			"model",
+			workflowPreparationContributionOwner(
+				plan,
+				basesession.PreparedContributionKindModel,
+				key,
+				basesession.ConfigurationOwnerInvocation,
+			),
+			WorkflowPreparationContributionIncluded,
+			workflowPreparationSelection(*plan.Model),
+			"Model",
+			"",
+			basesession.PreparedContributionKindModel,
+			key,
+		)
+	}
+	if plan.Agent != nil {
+		key := basesession.PreparedContributionKey(
+			basesession.PreparedContributionKindAgent,
+			*plan.Agent,
+		)
+		appendValue(
+			"agent",
+			workflowPreparationContributionOwner(
+				plan,
+				basesession.PreparedContributionKindAgent,
+				key,
+				basesession.ConfigurationOwnerInvocation,
+			),
+			WorkflowPreparationContributionIncluded,
+			workflowPreparationSelection(*plan.Agent),
+			"Agent",
+			"",
+			basesession.PreparedContributionKindAgent,
+			key,
+		)
+	}
+	if plan.Workspace != nil {
+		key := basesession.PreparedContributionKey(
+			basesession.PreparedContributionKindWorkspace,
+			*plan.Workspace,
+		)
+		appendValue(
+			"workspace",
+			workflowPreparationContributionOwner(
+				plan,
+				basesession.PreparedContributionKindWorkspace,
+				key,
+				basesession.ConfigurationOwnerWorkspace,
+			),
+			WorkflowPreparationContributionIncluded,
+			workflowPreparationSelection(*plan.Workspace),
+			"Workspace",
+			"",
+			basesession.PreparedContributionKindWorkspace,
+			key,
+		)
+	}
+	for _, value := range plan.Texts {
+		key := basesession.PreparedContributionKey(
+			basesession.PreparedContributionKindText,
+			value.Artifact,
+		)
+		state := WorkflowPreparationContributionIncluded
+		reason := ""
+		if !value.Included {
+			state = WorkflowPreparationContributionExcluded
+			reason = "Source is excluded by the accepted contribution policy."
+		}
+		appendValue(
+			"instruction",
+			value.Owner,
+			state,
+			workflowPreparationSelection(value.Artifact),
+			workflowPreparationDisplayName(value.Label, "Instruction"),
+			reason,
+			basesession.PreparedContributionKindText,
+			key,
+		)
+	}
+	for _, value := range plan.Tools {
+		key := basesession.PreparedContributionKey(
+			basesession.PreparedContributionKindTool,
+			value.Artifact,
+		)
+		appendValue(
+			"tool",
+			value.Owner,
+			WorkflowPreparationContributionIncluded,
+			workflowPreparationSelection(value.Artifact),
+			"Tool",
+			"",
+			basesession.PreparedContributionKindTool,
+			key,
+		)
+	}
+	for _, value := range plan.Skills {
+		key := basesession.PreparedContributionKey(
+			basesession.PreparedContributionKindSkill,
+			value.Artifact,
+		)
+		state := WorkflowPreparationContributionIncluded
+		reason := ""
+		if !value.Enabled && !value.Instructions {
+			state = WorkflowPreparationContributionExcluded
+			reason = "Skill is not enabled for this destination."
+		}
+		appendValue(
+			"skill",
+			value.Owner,
+			state,
+			workflowPreparationSelection(value.Artifact),
+			"Skill",
+			reason,
+			basesession.PreparedContributionKindSkill,
+			key,
+		)
+	}
+	for _, value := range plan.MCP {
+		key := basesession.PreparedContributionKey(
+			basesession.PreparedContributionKindMCP,
+			value.Server,
+		)
+		appendValue(
+			"mcp",
+			value.Owner,
+			WorkflowPreparationContributionIncluded,
+			workflowPreparationSelection(value.Server),
+			workflowPreparationDisplayName(value.ServerDisplay, "MCP server"),
+			"",
+			basesession.PreparedContributionKindMCP,
+			key,
+		)
+	}
+	if plan.Workspace != nil &&
+		(len(plan.WorkspaceInstructions) != 0 ||
+			len(plan.WorkspaceContext) != 0) {
+		key := basesession.PreparedWorkspacePromptKey(*plan.Workspace)
+		appendValue(
+			"workspaceContext",
+			basesession.ConfigurationOwnerWorkspace,
+			WorkflowPreparationContributionIncluded,
+			workflowPreparationSelection(*plan.Workspace),
+			"Workspace context",
+			"",
+			basesession.PreparedContributionKindWorkspacePrompt,
+			key,
+		)
+	}
+
+	sort.SliceStable(values, func(left, right int) bool {
+		if values[left].order != values[right].order {
+			return values[left].order < values[right].order
+		}
+		return values[left].sequence < values[right].sequence
+	})
+
+	output := make([]WorkflowPreparationContribution, 0, len(values))
+	for _, value := range values {
+		output = append(output, value.value)
+	}
+	return output
+}
+
+func workflowPreparationTargetContribution(
+	target workflowsessionRuntime.WorkflowTarget,
+) []WorkflowPreparationContribution {
+	var (
+		selection   *basesession.ArtifactSelection
+		displayName string
+		kind        string
+	)
+
+	switch target.Kind {
+	case workflowsessionRuntime.WorkflowTargetTool,
+		workflowsessionRuntime.WorkflowTargetMCPTool:
+		kind = "directTool"
+		if target.Artifact != nil {
+			selection = workflowPreparationSelection(*target.Artifact)
+		}
+		if target.Tool != nil {
+			displayName = target.Tool.DisplayName
+		}
+	case workflowsessionRuntime.WorkflowTargetProviderTool:
+		kind = "providerTool"
+		if target.ProviderTool != nil {
+			selection = workflowPreparationSelection(target.ProviderTool.Artifact)
+		}
+	case workflowsessionRuntime.WorkflowTargetWorkflow:
+		kind = "nestedWorkflow"
+		if target.NestedProgram != nil && target.NestedProgram.Artifact != nil {
+			selection = workflowPreparationSelection(*target.NestedProgram.Artifact)
+		}
+	case workflowsessionRuntime.WorkflowTargetAgent:
+		kind = "agent"
+		if target.Artifact != nil {
+			selection = workflowPreparationSelection(*target.Artifact)
+		}
+	case workflowsessionRuntime.WorkflowTargetModel:
+		kind = "model"
+		if target.Artifact != nil {
+			selection = workflowPreparationSelection(*target.Artifact)
+		}
+	default:
+		return []WorkflowPreparationContribution{}
+	}
+
+	return []WorkflowPreparationContribution{{
+		Kind:        kind,
+		Owner:       basesession.ConfigurationOwnerInvocation,
+		State:       WorkflowPreparationContributionIncluded,
+		Selection:   selection,
+		DisplayName: workflowPreparationDisplayName(displayName, "Workflow target"),
+	}}
+}
+
+func workflowPreparationContributionDiagnostics(
+	destination workflowsessionRuntime.WorkflowDestinationRef,
+	plan basesession.PreparedContributionPlan,
+) []WorkflowPreparationDiagnostic {
+	output := make([]WorkflowPreparationDiagnostic, 0, len(plan.Diagnostics))
+	for _, value := range plan.Diagnostics {
+		subject := destination
+		output = append(output, WorkflowPreparationDiagnostic{
+			Code:     value.Code,
+			Message:  value.Message,
+			Severity: workflowPreparationSeverityFromBase(value.Severity),
+			Subject: &WorkflowPreparationSubject{
+				Destination: &subject,
+			},
+		})
+	}
+	return output
+}
+
+func workflowPreparationSeverityFromBase(
+	value basesession.DiagnosticSeverity,
+) WorkflowPreparationSeverity {
+	switch value {
+	case basesession.DiagnosticSeverityError:
+		return WorkflowPreparationSeverityError
+	case basesession.DiagnosticSeverityWarning:
+		return WorkflowPreparationSeverityWarning
+	default:
+		return WorkflowPreparationSeverityInfo
+	}
+}
+
+func workflowPreparationAttachmentEligibility(
+	destinations []WorkflowEntryAttachmentDestination,
+	input SubmitInput,
+) (
+	[]WorkflowPreparationAttachmentEligibility,
+	[]WorkflowPreparationDiagnostic,
+) {
+	output := make([]WorkflowPreparationAttachmentEligibility, 0, len(destinations))
+	index := make(map[string]int, len(destinations))
+	runtimeDestinations := make(
+		[]workflowsessionRuntime.WorkflowAttachmentDestination,
+		0,
+		len(destinations),
+	)
+
+	for _, destination := range destinations {
+		value := WorkflowPreparationAttachmentEligibility{
+			Destination: destination.Key,
+			DisplayName: destination.DisplayName,
+			Cardinality: destination.Cardinality,
+			Modes:       append([]string(nil), destination.Modes...),
+			Interaction: destination.Interaction,
+			State:       WorkflowPreparationAttachmentAvailable,
+		}
+		index[destination.Key] = len(output)
+		output = append(output, value)
+		if destination.Kind == WorkflowAttachmentDestinationWorkflowData {
+			runtimeDestinations = append(
+				runtimeDestinations,
+				workflowsessionRuntime.WorkflowAttachmentDestination{
+					Key:         destination.Key,
+					DisplayName: destination.DisplayName,
+					Description: destination.Description,
+					Cardinality: destination.Cardinality,
+					Modes:       append([]string(nil), destination.Modes...),
+					Interaction: destination.Interaction,
+				},
+			)
+		}
+	}
+
+	if input.Message != nil {
+		if sharedIndex, found := index[string(WorkflowAttachmentDestinationSharedMessage)]; found {
+			value := &output[sharedIndex]
+			value.AttachmentCount = len(input.Message.Attachments)
+			value.SourceReferenceCount = len(
+				input.Message.AttachmentReferences,
+			)
+			if value.AttachmentCount != 0 ||
+				value.SourceReferenceCount != 0 {
+				value.State = WorkflowPreparationAttachmentDeferred
+				value.Reason = "Shared-message attachment capture occurs during Submit."
+			}
+		}
+	}
+
+	previewInputs := make(
+		[]workflowsessionRuntime.WorkflowAttachmentInput,
+		0,
+		len(input.Attachments),
+	)
+	for _, value := range input.Attachments {
+		previewInputs = append(
+			previewInputs,
+			workflowsessionRuntime.WorkflowAttachmentInput{
+				Destination: value.Destination,
+				Attachments: value.Attachments,
+			},
+		)
+		if position, found := index[value.Destination]; found {
+			output[position].AttachmentCount += len(value.Attachments)
+			output[position].SourceReferenceCount += len(
+				value.AttachmentReferences,
+			)
+		}
+	}
+
+	assessments, assessmentErr := workflowsessionRuntime.AssessWorkflowAttachmentInputs(
+		runtimeDestinations,
+		previewInputs,
+	)
+	if assessmentErr != nil {
+		return output, []WorkflowPreparationDiagnostic{{
+			Code:     "workflow_attachment_destination_invalid",
+			Message:  assessmentErr.Error(),
+			Severity: WorkflowPreparationSeverityError,
+			Subject:  &WorkflowPreparationSubject{InputPath: "attachments"},
+		}}
+	}
+
+	for _, assessment := range assessments {
+		position, found := index[assessment.Destination]
+		if !found {
+			output = append(output, WorkflowPreparationAttachmentEligibility{
+				Destination: assessment.Destination,
+				DisplayName: "Workflow attachment",
+				State:       WorkflowPreparationAttachmentInvalid,
+				Reason:      assessment.Reason,
+			})
+			continue
+		}
+		value := &output[position]
+		if !assessment.Accepted {
+			value.State = WorkflowPreparationAttachmentInvalid
+			value.Reason = assessment.Reason
+			continue
+		}
+		if value.SourceReferenceCount == 0 &&
+			value.AttachmentCount != 0 {
+			value.State = WorkflowPreparationAttachmentAccepted
+		}
+	}
+
+	for index := range output {
+		value := &output[index]
+		if value.Cardinality ==
+			workflowsessionRuntime.WorkflowAttachmentCardinalityOne &&
+			value.AttachmentCount+value.SourceReferenceCount > 1 {
+			value.State = WorkflowPreparationAttachmentInvalid
+			value.Reason = "Workflow attachment destination accepts one attachment."
+			continue
+		}
+		if value.State == WorkflowPreparationAttachmentInvalid {
+			continue
+		}
+		if value.SourceReferenceCount != 0 {
+			value.State = WorkflowPreparationAttachmentRequiresCapture
+			value.Reason = "Attachment source references are captured during Submit."
+		}
+	}
+
+	diagnostics := make([]WorkflowPreparationDiagnostic, 0)
+	seenDiagnostics := make(map[string]struct{})
+	for _, value := range output {
+		if value.State != WorkflowPreparationAttachmentInvalid {
+			continue
+		}
+		if _, duplicate := seenDiagnostics[value.Destination]; duplicate {
+			continue
+		}
+		seenDiagnostics[value.Destination] = struct{}{}
+		diagnostics = append(diagnostics, WorkflowPreparationDiagnostic{
+			Code:     "workflow_attachment_ineligible",
+			Message:  value.Reason,
+			Severity: WorkflowPreparationSeverityError,
+			Subject: &WorkflowPreparationSubject{
+				InputPath: "attachments/" + value.Destination,
+			},
+		})
+	}
+	return output, diagnostics
+}
+
+func workflowPreparationHasInvalidAttachment(
+	values []WorkflowPreparationAttachmentEligibility,
+) bool {
+	for _, value := range values {
+		if value.State == WorkflowPreparationAttachmentInvalid {
+			return true
+		}
+	}
+	return false
+}
+
+func workflowPreparationHasErrors(
+	values []WorkflowPreparationDiagnostic,
+) bool {
+	for _, value := range values {
+		if value.Severity == WorkflowPreparationSeverityError {
+			return true
+		}
+	}
+	return false
 }

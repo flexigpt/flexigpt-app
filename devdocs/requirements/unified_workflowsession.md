@@ -852,8 +852,11 @@ Application and executable verification remain separate completion states.
 - [x] Keep Agent requirement admission independent of an Agent-owned Model;
       require an effective Model only at an admitted Model, Agent, or
       provider-managed Tool interaction boundary.
-- [ ] Project complete Base contribution inclusion, exclusion, attachment
-      eligibility, and correction selectors into `WorkflowPreparationSummary`.
+- [x] Project captured Base contribution inclusion, exclusion, source owner,
+      context eligibility, attachment eligibility, capability facts, and
+      correction selectors into `WorkflowPreparationSummary` without creating
+      a second Base interaction or capturing request-owned attachment sources
+      during preview.
 - [x] Add idempotent semantic conversation publication with source references and an exact conversation boundary.
 - [x] Add prepared conversation replacement and authoritative Tool-result carry-forward.
 - [x] Increment conversation epoch on history replacement to invalidate stale publication.
@@ -923,6 +926,9 @@ Application and executable verification remain separate completion states.
 - [x] Refresh unified Base and Workflow command receipts from owner command
       ledgers before they are returned. `committed` and
       `derivedIndexPending` now describe the authoritative checkpoint state.
+- [x] Return a non-accepted unified receipt for valid command requests that
+      fail during Workflow, Base configuration, attachment, or invocation
+      preparation before durable admission.
 - [x] Add explicit root Workflow result-media declarations and project only
       declared direct Tool media as final-result media.
 - [x] Prepare Model and Agent trigger invocations during trigger registration,

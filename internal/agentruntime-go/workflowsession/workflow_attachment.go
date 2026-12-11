@@ -35,6 +35,12 @@ type WorkflowAttachmentInput struct {
 	Attachments []attachmentRuntime.AttachmentHandle `json:"attachments"`
 }
 
+type WorkflowAttachmentInputEligibility struct {
+	Destination string `json:"destination"`
+	Accepted    bool   `json:"accepted"`
+	Reason      string `json:"reason,omitempty"`
+}
+
 func (v WorkflowAttachmentDestination) Validate() error {
 	if err := validateID("workflow attachment destination", v.Key); err != nil {
 		return err
@@ -100,48 +106,95 @@ func cloneWorkflowAttachmentInputs(
 	return output
 }
 
-func validateWorkflowAttachmentInputs(
+// AssessWorkflowAttachmentInputs evaluates immutable-handle eligibility
+// against declared Workflow data destinations. It does not inspect or capture
+// mutable attachment source references.
+func AssessWorkflowAttachmentInputs(
 	destinations []WorkflowAttachmentDestination,
 	inputs []WorkflowAttachmentInput,
-) error {
+) ([]WorkflowAttachmentInputEligibility, error) {
 	if len(inputs) == 0 {
-		return nil
+		return []WorkflowAttachmentInputEligibility{}, nil
 	}
 
 	byKey := make(map[string]WorkflowAttachmentDestination, len(destinations))
 	for _, destination := range destinations {
 		if err := destination.Validate(); err != nil {
-			return err
+			return nil, err
 		}
 		if _, duplicate := byKey[destination.Key]; duplicate {
-			return errors.New("workflow attachment destination is duplicated")
+			return nil, errors.New(
+				"workflow attachment destination is duplicated",
+			)
 		}
 		byKey[destination.Key] = destination
 	}
 
 	seen := make(map[string]struct{}, len(inputs))
+	output := make(
+		[]WorkflowAttachmentInputEligibility,
+		0,
+		len(inputs),
+	)
 	for _, input := range inputs {
+		result := WorkflowAttachmentInputEligibility{
+			Destination: input.Destination,
+		}
 		if err := input.Validate(); err != nil {
-			return err
+			result.Reason = err.Error()
+			output = append(output, result)
+			continue
 		}
 		if _, duplicate := seen[input.Destination]; duplicate {
-			return errors.New("workflow attachment input destination is duplicated")
+			result.Reason = "workflow attachment input destination is duplicated"
+			output = append(output, result)
+			continue
 		}
 		seen[input.Destination] = struct{}{}
 
 		destination, found := byKey[input.Destination]
 		if !found {
-			return errors.New("workflow attachment destination is unavailable")
+			result.Reason = "workflow attachment destination is unavailable"
+			output = append(output, result)
+			continue
 		}
 		if destination.Cardinality == WorkflowAttachmentCardinalityOne &&
 			len(input.Attachments) > 1 {
-			return errors.New("workflow attachment destination accepts one attachment")
+			result.Reason = "workflow attachment destination accepts one attachment"
+			output = append(output, result)
+			continue
 		}
 		for _, handle := range input.Attachments {
 			if !workflowAttachmentModeAllowed(destination, handle) {
-				return errors.New("workflow attachment mode is not accepted by its destination")
+				result.Reason = "workflow attachment mode is not accepted by its destination"
+				break
 			}
 		}
+		if result.Reason == "" {
+			result.Accepted = true
+		}
+		output = append(output, result)
+	}
+
+	return output, nil
+}
+
+func validateWorkflowAttachmentInputs(
+	destinations []WorkflowAttachmentDestination,
+	inputs []WorkflowAttachmentInput,
+) error {
+	eligibility, err := AssessWorkflowAttachmentInputs(
+		destinations,
+		inputs,
+	)
+	if err != nil {
+		return err
+	}
+	for _, value := range eligibility {
+		if value.Accepted {
+			continue
+		}
+		return errors.New(value.Reason)
 	}
 	return nil
 }
