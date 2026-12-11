@@ -1,9 +1,9 @@
-import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 
 import type { ArtifactRef } from '@/spec/artifact';
 import type { AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { SessionConfiguration } from '@/spec/session/base';
-import type { SessionArtifactSelection, SessionID } from '@/spec/session/base_core';
+import type { SessionID } from '@/spec/session/base_core';
 import type { UIRestorableConversationContext } from '@/spec/session/ui_conversation';
 import type { UIMCPAppModelContextUpdate } from '@/spec/session/ui_mcp';
 import type { UIModelOption } from '@/spec/session/ui_model';
@@ -11,7 +11,6 @@ import type { UIToolCall, UIToolOutput, UIToolStoreChoice } from '@/spec/session
 import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 import { UIModelSelectionSource } from '@/spec/session/ui_model';
 import { UIWorkflowSessionPreferenceScope } from '@/spec/session/ui_workflow';
-import { WorkflowParticipantKind } from '@/spec/session/workflow_base';
 import { SkillSessionSyncMode } from '@/spec/skill';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
@@ -32,6 +31,7 @@ import { useAgentSystemPrompt } from '@/chats/composer/skills/use_agent_system_p
 import { sessionInvocationModelOverrideFromComposer } from '@/chats/workflowsession/base_intent';
 import { WorkflowAdditionalInputModal } from '@/chats/workflowsession/workflow_additional_input_modal';
 import { WorkflowDestinationOverridesModal } from '@/chats/workflowsession/workflow_destination_overrides_modal';
+import { WorkflowLimitsModal } from '@/chats/workflowsession/workflow_limits_modal';
 import { WorkflowParticipantTargetsModal } from '@/chats/workflowsession/workflow_participant_targets_modal';
 import { useWorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
 
@@ -146,6 +146,7 @@ export const ComposerBox = memo(
 		const [preferenceScope, setPreferenceScope] = useState(UIWorkflowSessionPreferenceScope.Execution);
 		const [participantTargetsOpen, setParticipantTargetsOpen] = useState(false);
 		const [destinationOverridesOpen, setDestinationOverridesOpen] = useState(false);
+		const [limitsOpen, setLimitsOpen] = useState(false);
 		const systemPrompt = useAgentSystemPrompt({
 			// Workflow-owned business input is local composer state. It is not
 			// persisted until Submit durably admits an Execution.
@@ -177,11 +178,33 @@ export const ComposerBox = memo(
 
 		const workflowDraft = useWorkflowSessionDraft(workflowSelection, draftText, sessionID);
 		const agent = useAgentManager(composerContext, {
+			automaticDefault: false,
 			applyUserMessageStarter: applyAgentUserMessageStarter,
 			replaceAgentInstructionSources,
 			clearAgentInstructionSources,
 			setAgentInstructionSourceSelected,
 		});
+
+		const workflowAgentSelection = workflowDraft.agentBinding?.effective?.selection;
+		const workflowAgentSelectionKey = JSON.stringify(workflowAgentSelection ?? null);
+
+		useEffect(() => {
+			const explicitModel =
+				composerContext.modelSelectionSource === UIModelSelectionSource.Session
+					? composerContext.modelOptions.model
+					: undefined;
+			void agent.restoreSelectedAgent(
+				workflowAgentSelection,
+				explicitModel ? UIModelSelectionSource.Session : UIModelSelectionSource.Agent,
+				{
+					...sessionConfigurationBaselineRef.current,
+					model: explicitModel ? { ...explicitModel } : undefined,
+				}
+			);
+			// Only a binding change or completion of Agent catalog loading
+			// restores this inherited preview. Ordinary composer edits do not.
+			// oxlint-disable-next-line react/exhaustive-deps
+		}, [agent.loading, workflowAgentSelectionKey]);
 
 		const restoreComposerConfiguration = useCallback(
 			async (configuration: SessionConfiguration) => {
@@ -190,13 +213,13 @@ export const ComposerBox = memo(
 				systemPrompt.restoreSessionConfiguration(configuration);
 
 				await agent.restoreSelectedAgent(
-					configuration.agent,
+					workflowDraft.agentBinding?.effective?.selection,
 					configuration.model ? UIModelSelectionSource.Session : UIModelSelectionSource.Agent,
 					configuration
 				);
 				return restoreGuardRef.current.isCurrent(restoreGeneration);
 			},
-			[agent, composerContext, systemPrompt]
+			[agent, composerContext, systemPrompt, workflowDraft.agentBinding]
 		);
 
 		const loadExternalMessage = useCallback(
@@ -245,6 +268,7 @@ export const ComposerBox = memo(
 			setPreferenceScope(UIWorkflowSessionPreferenceScope.Execution);
 			setParticipantTargetsOpen(false);
 			setDestinationOverridesOpen(false);
+			setLimitsOpen(false);
 
 			const editor = editorAreaRef.current;
 			editor?.resetEditor();
@@ -264,8 +288,7 @@ export const ComposerBox = memo(
 
 		const resetForNewConversation = useCallback(async () => {
 			resetComposerState();
-			await agent.resetToDefaultAgent();
-		}, [agent, resetComposerState]);
+		}, [resetComposerState]);
 
 		const handleSubmit = useCallback(
 			async (payload: EditorSubmitPayload): Promise<void> => {
@@ -277,32 +300,15 @@ export const ComposerBox = memo(
 					throw new Error(workflowDraft.inputControl.accessibleLabel);
 				}
 
-				if (workflowDraft.requiresModel && !composerContext.hasRunnableModel) {
-					throw new Error('Select an available model before sending.');
-				}
-
 				const nonSessionSkillRefs = normalizeSkillRefs([...(payload.nonSessionSkillRefs ?? [])]);
 				const workflowData = allowContinuationInput ? undefined : workflowDraft.dataForSubmission(payload.text);
 				const selectedWorkflowAgentBinding = workflowDraft.agentBinding;
-				const selectedAgent = agent.selectedAgent;
-				const agentSelection: SessionArtifactSelection | undefined =
-					selectedWorkflowAgentBinding && selectedAgent
-						? {
-								...selectedAgent.ref,
-								...(selectedAgent.agent.revision > 0 ? { expectedRevision: selectedAgent.agent.revision } : {}),
-								...(selectedAgent.agent.definitionDigest
-									? { expectedDigest: selectedAgent.agent.definitionDigest }
-									: {}),
-							}
-						: undefined;
+				const agentSelection = selectedWorkflowAgentBinding?.effective?.selection;
 				const bindings = {
 					...workflowDraft.selection?.bindings,
 					...payload.workflowBindings,
 				};
 				const destinationOverrides = workflowDraft.destinationOverrides;
-				if (selectedWorkflowAgentBinding && agentSelection) {
-					bindings[selectedWorkflowAgentBinding.key] = agentSelection;
-				}
 
 				const acceptedConfiguration = await onSend(
 					{
@@ -311,17 +317,6 @@ export const ComposerBox = memo(
 							? structuredClone(sessionConfigurationBaselineRef.current)
 							: undefined,
 						...(nonSessionSkillRefs.length > 0 ? { nonSessionSkillRefs } : {}),
-						...(agentSelection && selectedAgent
-							? {
-									agentRef: selectedAgent.ref,
-									agentSelection,
-								}
-							: {}),
-						...(agentSelection && agent.agentSelectionPinRefreshRequested
-							? {
-									agentSelectionRefreshRequested: true,
-								}
-							: {}),
 						...(agentSelection && agent.capabilityExclusions.length > 0
 							? {
 									agentCapabilityExclusions: agent.capabilityExclusions,
@@ -350,6 +345,7 @@ export const ComposerBox = memo(
 								}),
 						modelSelectionSource: composerContext.modelSelectionSource,
 						preferenceScope,
+						workflowLimits: allowContinuationInput ? undefined : workflowDraft.limits,
 						workflowDisplayName: workflowDraft.selectedOption?.displayName,
 						...(Object.keys(bindings).length > 0 ? { workflowBindings: bindings } : {}),
 						...(destinationOverrides.length > 0 ? { workflowDestinationOverrides: destinationOverrides } : {}),
@@ -373,7 +369,6 @@ export const ComposerBox = memo(
 				agent,
 				allowContinuationInput,
 				composerContext.modelOptions,
-				composerContext.hasRunnableModel,
 				composerContext.modelSelectionSource,
 				isAdmissionClosed,
 				onSend,
@@ -400,23 +395,11 @@ export const ComposerBox = memo(
 					resetComposerState();
 					editorAreaRef.current?.setDraftText(starter.draft ?? '');
 
-					if (starter.workflowID) {
-						const selected = await workflowDraft.selectWorkflowByArtifactID(starter.workflowID);
-						if (!selected) {
-							return false;
-						}
+					if (!starter.workflowID && !starter.agent) {
+						return true;
 					}
 
-					if (!starter.agent) {
-						return agent.resetToDefaultAgent();
-					}
-
-					const applied = await agent.selectAgent(starter.agent);
-					if (!applied) {
-						await agent.resetToDefaultAgent();
-					}
-
-					return applied;
+					return workflowDraft.selectWorkflowByArtifactID(starter.workflowID ?? '', starter.agent);
 				},
 				loadExternalMessage,
 				setConversationToolsFromChoices: tools => editorAreaRef.current?.setConversationToolsFromChoices(tools),
@@ -493,15 +476,11 @@ export const ComposerBox = memo(
 			workflow: workflowDraft.selection,
 			workflowInput: workflowDraft.rawData,
 			destinationOverrides: workflowDraft.destinationOverrides,
+			limits: workflowDraft.limits,
 			preferenceScope,
 		});
 		const participantTargetCount =
-			workflowDraft.entry?.participants.filter(
-				participant =>
-					participant.replaceable &&
-					(participant.kind === WorkflowParticipantKind.Model ||
-						(participant.kind === WorkflowParticipantKind.Agent && participant.key !== workflowDraft.agentBinding?.key))
-			).length ?? 0;
+			workflowDraft.entry?.bindings.filter(binding => binding.allowReplacement).length ?? 0;
 		const destinationInvocationConfiguration = sessionInvocationModelOverrideFromComposer(
 			composerContext.modelOptions,
 			systemPrompt.includeModelDefault
@@ -515,6 +494,9 @@ export const ComposerBox = memo(
 						agent={agent}
 						workflowDraft={workflowDraft}
 						onSelectWorkflow={onSelectWorkflow}
+						onOpenWorkflowBindings={() => {
+							setParticipantTargetsOpen(true);
+						}}
 					/>
 					<div className="text-base-content/70 flex flex-wrap items-center justify-between gap-2 px-4 py-1 text-xs">
 						<div className="flex flex-wrap items-center gap-2">
@@ -532,7 +514,7 @@ export const ComposerBox = memo(
 										setParticipantTargetsOpen(true);
 									}}
 								>
-									Participant targets ({participantTargetCount})
+									Workflow bindings ({participantTargetCount})
 								</button>
 							) : null}
 							{!allowContinuationInput && workflowDraft.selection ? (
@@ -545,6 +527,18 @@ export const ComposerBox = memo(
 									}}
 								>
 									Execution destinations
+								</button>
+							) : null}
+							{!allowContinuationInput ? (
+								<button
+									type="button"
+									className="btn btn-ghost btn-xs rounded-lg"
+									disabled={isHydrating || isAdmissionClosed || hasPendingAdmission}
+									onClick={() => {
+										setLimitsOpen(true);
+									}}
+								>
+									Execution limits{workflowDraft.limits ? ' · Edited' : ''}
 								</button>
 							) : null}
 						</div>
@@ -580,11 +574,9 @@ export const ComposerBox = memo(
 					submissionBlockedReason={
 						hasPendingAdmission
 							? 'A submission needs confirmation. Retry the original submission.'
-							: workflowDraft.requiresModel && !composerContext.hasRunnableModel
-								? 'Configure an available Model before starting new work.'
-								: isBusy && !allowContinuationInput
-									? 'The current foreground execution must settle before another submission.'
-									: undefined
+							: isBusy && !allowContinuationInput
+								? 'The current foreground execution must settle before another submission.'
+								: undefined
 					}
 					onDraftTextChange={setDraftText}
 					currentProviderSDKType={composerContext.modelOptions.providerSDKType}
@@ -615,7 +607,7 @@ export const ComposerBox = memo(
 				/>
 
 				<WorkflowAdditionalInputModal
-					isOpen={workflowDraft.inputModalOpen}
+					isOpen={workflowDraft.inputModalOpen && isActive && isVisible}
 					description={workflowDraft.entry?.input}
 					value={workflowDraft.data}
 					rawValue={workflowDraft.rawData}
@@ -643,12 +635,22 @@ export const ComposerBox = memo(
 
 				<WorkflowParticipantTargetsModal
 					isOpen={participantTargetsOpen && isActive && isVisible}
+					sessionID={sessionID}
 					draft={workflowDraft}
 					agents={agent.agentOptions}
 					models={composerContext.allOptions}
 					onSelectWorkflow={onSelectWorkflow}
 					onClose={() => {
 						setParticipantTargetsOpen(false);
+					}}
+				/>
+
+				<WorkflowLimitsModal
+					isOpen={limitsOpen && isActive && isVisible}
+					value={workflowDraft.limits}
+					onChange={workflowDraft.setLimits}
+					onClose={() => {
+						setLimitsOpen(false);
 					}}
 				/>
 			</div>

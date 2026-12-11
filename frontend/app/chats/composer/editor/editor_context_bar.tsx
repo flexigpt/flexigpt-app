@@ -15,7 +15,6 @@ import { HoverTip } from '@/components/hover_tip';
 import type { AgentManagerState } from '@/chats/composer/agents/use_agent_manager';
 import type { ComposerContextController } from '@/chats/composer/editor/use_editor_context_state';
 import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
-import { AgentDropdown } from '@/chats/composer/agents/agent_dropdown';
 import { AdvancedParamsModal } from '@/chats/composer/models/advanced_params_modal';
 import { ModelDropdown } from '@/chats/composer/models/model_dropdown';
 import { PreviousMessagesDropdown } from '@/chats/composer/models/previous_messages_dropdown';
@@ -30,6 +29,7 @@ interface ContextBarProps {
 	agent: AgentManagerState;
 	workflowDraft: WorkflowSessionDraft;
 	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
+	onOpenWorkflowBindings: () => void;
 }
 
 function ModelSetupAction({
@@ -80,36 +80,34 @@ function getHybridReasoningPreference(patch: ModelRequestPatch | undefined): boo
 	return undefined;
 }
 
-function AgentSelectionControl({
-	agent,
-	workflowDraft,
-}: {
-	agent: AgentManagerState;
-	workflowDraft: WorkflowSessionDraft;
-}) {
-	if (workflowDraft.agentBinding) {
-		return <AgentDropdown manager={agent} />;
-	}
-
+function AgentSelectionControl({ workflowDraft, onOpen }: { workflowDraft: WorkflowSessionDraft; onOpen: () => void }) {
 	return (
 		<HoverTip content={workflowDraft.agentSelectionHelp} placement="top" wrapperElement="div" wrapperClassName="w-full">
-			<output
-				className={`${actionTriggerChipButtonClasses} pointer-events-none w-full justify-center opacity-70`}
-				aria-label={workflowDraft.agentSelectionHelp}
+			<button
+				type="button"
+				className={`${actionTriggerChipButtonClasses} w-full justify-center`}
+				onClick={onOpen}
+				aria-label={`Workflow bindings: ${workflowDraft.agentSelectionLabel}`}
 			>
 				<ActionTriggerChipContent
 					icon={<FiLayers size={14} />}
 					label={workflowDraft.agentSelectionLabel}
-					showChevron={false}
+					showChevron
 					className="w-full justify-center"
 					labelClassName="min-w-0 truncate text-center text-xs font-normal"
 				/>
-			</output>
+			</button>
 		</HoverTip>
 	);
 }
 
-export function ContextBar({ context, agent, workflowDraft, onSelectWorkflow }: ContextBarProps) {
+export function ContextBar({
+	context,
+	agent,
+	workflowDraft,
+	onSelectWorkflow,
+	onOpenWorkflowBindings,
+}: ContextBarProps) {
 	const [isAdvancedModalOpen, setIsAdvancedModalOpen] = useState(false);
 	const hybridPreference = getHybridReasoningPreference(context.selectedModel.requestPatch);
 
@@ -117,7 +115,7 @@ export function ContextBar({ context, agent, workflowDraft, onSelectWorkflow }: 
 		return (
 			<div className="bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 sm:grid-cols-3 xl:mx-4">
 				<WorkflowSelector draft={workflowDraft} disabled={false} onSelectWorkflow={onSelectWorkflow} />
-				<AgentSelectionControl agent={agent} workflowDraft={workflowDraft} />
+				<AgentSelectionControl workflowDraft={workflowDraft} onOpen={onOpenWorkflowBindings} />
 				<ModelSetupAction
 					unavailableReason={context.modelCatalogUnavailableReason}
 					hasCatalogError={context.modelCatalogError !== null}
@@ -130,7 +128,7 @@ export function ContextBar({ context, agent, workflowDraft, onSelectWorkflow }: 
 		<div className="bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 sm:grid-cols-2 xl:mx-4 xl:grid-cols-7">
 			<WorkflowSelector draft={workflowDraft} onSelectWorkflow={onSelectWorkflow} />
 
-			<AgentSelectionControl agent={agent} workflowDraft={workflowDraft} />
+			<AgentSelectionControl workflowDraft={workflowDraft} onOpen={onOpenWorkflowBindings} />
 
 			<ModelDropdown
 				selectedModel={context.selectedModel}

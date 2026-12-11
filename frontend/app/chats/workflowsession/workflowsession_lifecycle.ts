@@ -11,7 +11,6 @@ import {
 	WorkflowActionKind,
 	WorkflowExecutionState,
 	WorkflowSessionClosingPhase,
-	WorkflowWorkItemState,
 	WorkflowWorkItemType,
 } from '@/spec/session/workflow';
 
@@ -56,9 +55,8 @@ export function workItemLabel(item: WorkflowWorkItem): string {
 
 export function workflowWorkItemTurnID(execution: WorkflowExecution, item: WorkflowWorkItem): TurnID | undefined {
 	return (
-		item.input.baseTurn?.reference?.turnID ??
 		execution.attempts.findLast(attempt => attempt.workItemID === item.id && attempt.baseTurnID !== undefined)
-			?.baseTurnID
+			?.baseTurnID ?? item.input.baseTurn?.reference?.turnID
 	);
 }
 
@@ -76,11 +74,11 @@ export function manualWorkflowWorkItems(
 	scope: WorkflowManualWorkItemScope = WorkflowManualWorkItemScope.Foreground,
 	presentation?: WorkflowExecutionPresentation
 ): WorkflowManualWorkItem[] {
-	if (!execution || !workflowExecutionIsActive(execution)) {
+	if (!execution || !presentation) {
 		return [];
 	}
 
-	if (presentation) {
+	{
 		const rawWorkItems = new Map(execution.workItems.map(item => [item.id, item]));
 
 		return presentation.workItems.flatMap(item => {
@@ -111,43 +109,6 @@ export function manualWorkflowWorkItems(
 			];
 		});
 	}
-
-	if (execution.controls.paused || execution.controls.cancellationRequested) {
-		return [];
-	}
-
-	const itemsByID = new Map(execution.workItems.map(item => [item.id, item]));
-
-	return execution.workItems.flatMap(item => {
-		if (item.automatic || item.requested || item.consumedByWorkItemID) {
-			return [];
-		}
-
-		const dependenciesComplete = (item.dependencies ?? []).every(
-			id => itemsByID.get(id)?.state === WorkflowWorkItemState.Completed
-		);
-		const canExecute = item.state === WorkflowWorkItemState.Ready && dependenciesComplete && !item.waitID;
-		const retryableType = item.type === WorkflowWorkItemType.Tool || item.type === WorkflowWorkItemType.BaseTurn;
-		const canRetry =
-			retryableType &&
-			!item.waitID &&
-			(item.state === WorkflowWorkItemState.Failed || item.state === WorkflowWorkItemState.Blocked);
-
-		if (!canExecute && !canRetry) {
-			return [];
-		}
-
-		return [
-			{
-				executionID: execution.id,
-				workItemID: item.id,
-				scope,
-				label: workItemLabel(item),
-				canExecute,
-				canRetry,
-			},
-		];
-	});
 }
 
 export function workflowSessionHasActiveForegroundExecution(snapshot: UnifiedSessionSnapshot | undefined): boolean {

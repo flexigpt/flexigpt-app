@@ -371,7 +371,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	);
 
 	const maybeAutomaticallyRenameSession = useCallback(
-		(tabId: string, snapshot: NonNullable<SessionSnapshot>, conversation: UIConversation) => {
+		(tabId: string, snapshot: SessionSnapshot, conversation: UIConversation, workflowDisplayName?: string) => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
 
 			if (!tab || tab.sessionID !== snapshot.session.id || tab.manualTitleLocked) {
@@ -379,13 +379,15 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			}
 
 			const userMessages = conversation.messages.filter(message => message.role === RoleEnum.User);
-			if (userMessages.length > 2) {
+			if (userMessages.length > 2 || (userMessages.length === 0 && !workflowDisplayName)) {
 				return;
 			}
 
-			const first = generateTitle(userMessages[0].uiContent);
+			const first = generateTitle(
+				userMessages[0]?.uiContent || workflowDisplayName || snapshot.session.title || workflowSessionLabels.new
+			);
 			const proposed =
-				userMessages.length === 1
+				userMessages.length <= 1
 					? first.title
 					: (() => {
 							const second = generateTitle(userMessages[1].uiContent);
@@ -478,7 +480,12 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				};
 			});
 
-			maybeAutomaticallyRenameSession(tabId, baseSnapshot, projectedConversation);
+			maybeAutomaticallyRenameSession(
+				tabId,
+				baseSnapshot,
+				projectedConversation,
+				snapshot.presentation.executions[0]?.workflow?.workflowName
+			);
 		},
 		[maybeAutomaticallyRenameSession, updateTab]
 	);

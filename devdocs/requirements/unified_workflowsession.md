@@ -817,7 +817,7 @@ Shutdown closes graph scheduling and active Base interactions before dependent d
 
 ## 8. Implementation task list
 
-Checked items identify implementation authored in the delivered patch set.
+Checked items identify authored implementation.
 Application and executable verification remain separate completion states.
 
 - [x] Define the common application submission, receipt, result, target, and version contracts.

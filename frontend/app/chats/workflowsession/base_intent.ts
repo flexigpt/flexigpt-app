@@ -651,7 +651,9 @@ function buildSessionConfiguration(
 	configuration.agent = payload.agentSelection ?? (payload.agentRef ? artifactSelection(payload.agentRef) : undefined);
 	configuration.workspace = workspaceSelectionFromPayload(payload);
 	configuration.model =
-		payload.modelSelectionSource === UIModelSelectionSource.Session && model.model
+		(payload.modelSelectionSource === UIModelSelectionSource.Session ||
+			payload.modelSelectionSource === UIModelSelectionSource.Application) &&
+		model.model
 			? artifactSelection(model.model, model.modelArtifactRevision, model.modelDefinitionDigest)
 			: undefined;
 	configuration.modelOverrides = modelOverridesFromComposer(model, payload.includeModelDefault);

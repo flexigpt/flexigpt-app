@@ -820,7 +820,14 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 		deferRichWork,
 		richReadyCount
 	).map(timelineRenderItem => (
-		<div key={timelineRenderItem.item.id} data-chat-message-index={timelineRenderItem.index}>
+		<div
+			key={timelineRenderItem.item.id}
+			data-chat-message-index={timelineRenderItem.index}
+			data-workflow-message-id={
+				timelineRenderItem.item.kind === 'message' ? timelineRenderItem.item.message.id : undefined
+			}
+			tabIndex={timelineRenderItem.item.kind === 'message' ? -1 : undefined}
+		>
 			{renderItem(
 				timelineRenderItem.item,
 				timelineRenderItem.index,
@@ -1035,16 +1042,26 @@ function ConversationAreaInner(
 		() => assistantResponseTimingByMessageID(activeTab?.sessionSnapshot),
 		[activeTab?.sessionSnapshot]
 	);
+	const activeActions = useMemo(
+		() => [
+			...(activeWorkflowSnapshot?.presentation.actions ?? []),
+			...(activeWorkflowSnapshot?.presentation.executions.flatMap(execution => execution.actions) ?? []),
+		],
+		[activeWorkflowSnapshot?.presentation]
+	);
 
 	const activeSessionToolActivity = useMemo(
 		() =>
-			activeTab?.sessionSnapshot ? projectSessionTurnToolActivity(activeTab?.sessionSnapshot, activeTurn) : undefined,
-		[activeTurn, activeTab?.sessionSnapshot]
+			activeTab?.sessionSnapshot
+				? projectSessionTurnToolActivity(activeTab.sessionSnapshot, activeTurn, activeActions)
+				: undefined,
+		[activeActions, activeTurn, activeTab]
 	);
 
 	const activeTurnComposerState = getSessionTurnComposerState(
 		activeTurn,
-		(activeSessionToolActivity?.outputs.length ?? 0) > 0
+		(activeSessionToolActivity?.outputs.length ?? 0) > 0,
+		activeActions
 	);
 	const { pendingExecutableToolCallIDs, canRunPendingToolCalls } = activeTurnComposerState;
 	const reviewItems = useMemo(
@@ -1609,7 +1626,7 @@ function ConversationAreaInner(
 			if (!sessionCall) {
 				throw new Error('The owning Tool call is unavailable.');
 			}
-			const eligibility = sessionToolCallActions(sessionCall, turn);
+			const eligibility = sessionToolCallActions(sessionCall, snapshot.actions);
 			if (!sessionToolActionAllowed(eligibility, actionKind)) {
 				throw new Error(eligibility.reason || 'This Tool action is no longer available.');
 			}
@@ -2367,6 +2384,17 @@ function ConversationAreaInner(
 		]
 	);
 
+	const revealPublishedMessage = useCallback((messageIDs: readonly string[]) => {
+		for (const messageID of messageIDs) {
+			const element = document.querySelector<HTMLElement>(`[data-workflow-message-id="${CSS.escape(messageID)}"]`);
+			if (element) {
+				element.scrollIntoView({ block: 'center', behavior: 'auto' });
+				element.focus({ preventScroll: true });
+				return;
+			}
+		}
+	}, []);
+
 	const itemContent = useCallback(
 		(
 			item: WorkflowTimelineItem,
@@ -2389,6 +2417,10 @@ function ConversationAreaInner(
 				executionPresentation?.publications?.some(
 					publication => publication.state === WorkflowConversationPublicationState.Delivered
 				) ?? false;
+			const publishedMessageIDs =
+				executionPresentation?.publications?.flatMap(publication =>
+					publication.state === WorkflowConversationPublicationState.Delivered ? (publication.messageIDs ?? []) : []
+				) ?? [];
 			const executionAccess = executionID ? (
 				<div className="mx-2 mt-2 flex justify-end">
 					<button
@@ -2412,6 +2444,13 @@ function ConversationAreaInner(
 						<WorkflowActivityCard
 							activity={item.activity}
 							resultPublished={resultPublished}
+							onViewPublishedContent={
+								publishedMessageIDs.length > 0
+									? () => {
+											revealPublishedMessage(publishedMessageIDs);
+										}
+									: undefined
+							}
 							onUseResultInMessage={
 								item.activity.origin === WorkflowTimelineActivityOrigin.Result &&
 								executionPresentation?.result?.present &&
@@ -2468,7 +2507,8 @@ function ConversationAreaInner(
 			activeWorkflowSnapshot,
 			activeEditingMessageId,
 			beginEditMessageAndShowComposer,
-			activeTab.sessionSnapshot,
+			activeTab,
+			revealPublishedMessage,
 			publishExecutionResult,
 			openExecutionResultInMessage,
 			setExecutionDetails,
@@ -2796,6 +2836,11 @@ function ConversationAreaInner(
 								const tabTurn = tab.sessionSnapshot
 									? selectedSessionTurn(tab.sessionSnapshot, tab.activeTurnID)
 									: undefined;
+								const tabActions = [
+									...(tab.workflowSessionSnapshot?.presentation.actions ?? []),
+									...(tab.workflowSessionSnapshot?.presentation.executions.flatMap(execution => execution.actions) ??
+										[]),
+								];
 								const suppressRuntimeActivity =
 									Boolean(tab.editingMessageId) || tab.isHydrating || !(tab.isLoaded ?? true);
 								const activity = suppressRuntimeActivity
@@ -2803,9 +2848,13 @@ function ConversationAreaInner(
 									: tab.tabId === activeTabId
 										? activeSessionToolActivity
 										: tab.sessionSnapshot
-											? projectSessionTurnToolActivity(tab.sessionSnapshot, tabTurn)
+											? projectSessionTurnToolActivity(tab.sessionSnapshot, tabTurn, tabActions)
 											: undefined;
-								const composerState = getSessionTurnComposerState(tabTurn, (activity?.outputs.length ?? 0) > 0);
+								const composerState = getSessionTurnComposerState(
+									tabTurn,
+									(activity?.outputs.length ?? 0) > 0,
+									tabActions
+								);
 								const allowContinuationInput = !suppressRuntimeActivity && composerState.canStageContinuationInput;
 								const continuationCanContinue = !suppressRuntimeActivity && composerState.canComposeContinuationInput;
 								const admissionClosed =

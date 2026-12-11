@@ -1,14 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
-import type { SessionArtifactSelection } from '@/spec/session/base_core';
+import type { SessionArtifactSelection, SessionID } from '@/spec/session/base_core';
 import type { UIModelOption } from '@/spec/session/ui_model';
-import type { WorkflowEntryParticipant, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
+import type {
+	WorkflowBindingDescriptor,
+	WorkflowBindingOption,
+	WorkflowSelectionRequest,
+} from '@/spec/session/workflow_base';
 import { artifactRefKey } from '@/spec/artifact';
-import { WorkflowParticipantKind } from '@/spec/session/workflow_base';
+import { WorkflowBindingTargetFamily, WorkflowOptionAvailability } from '@/spec/session/workflow_base';
 
 import { omitManyKeys } from '@/lib/obj_utils';
 
 import type { AgentCatalogOption } from '@/apis/agent_management';
+import { mcpManagementAPI, toolManagementAPI, workflowSessionManagementAPI } from '@/apis/baseapi';
 
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
@@ -16,9 +21,11 @@ import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
+import { workflowSelectionKey } from '@/chats/workflowsession/workflow_input';
 
 interface WorkflowParticipantTargetsModalProps {
 	isOpen: boolean;
+	sessionID?: SessionID;
 	draft: WorkflowSessionDraft;
 	agents: AgentCatalogOption[];
 	models: UIModelOption[];
@@ -26,60 +33,37 @@ interface WorkflowParticipantTargetsModalProps {
 	onClose: () => void;
 }
 
-interface ParticipantTargetOption {
+interface BindingOptionsState {
 	key: string;
-	label: string;
-	selection: SessionArtifactSelection;
-	available: boolean;
-	description?: string;
+	options: Map<string, WorkflowBindingOption[]>;
 }
 
-function agentTargetOptions(agents: AgentCatalogOption[]): ParticipantTargetOption[] {
-	return agents.map(option => ({
-		key: artifactRefKey(option.ref),
-		label: option.displayName || 'Agent',
-		selection: {
-			...option.ref,
-			expectedRevision: option.agent.revision,
-			...(option.agent.definitionDigest ? { expectedDigest: option.agent.definitionDigest } : {}),
-		},
-		available: option.isSelectable,
-		description: option.availabilityReason ?? option.description,
-	}));
+function familyLabel(family: WorkflowBindingTargetFamily): string {
+	switch (family) {
+		case WorkflowBindingTargetFamily.Agent:
+			return 'Agent';
+		case WorkflowBindingTargetFamily.Model:
+			return 'Model';
+		case WorkflowBindingTargetFamily.Tool:
+			return 'Tool';
+		case WorkflowBindingTargetFamily.MCPTool:
+			return 'MCP server';
+		case WorkflowBindingTargetFamily.Workflow:
+			return 'Workflow';
+	}
 }
 
-function modelTargetOptions(models: UIModelOption[]): ParticipantTargetOption[] {
-	return models.flatMap(option =>
-		option.model
-			? [
-					{
-						key: artifactRefKey(option.model),
-						label: `${option.modelDisplayName || 'Model'} · ${option.providerDisplayName || 'Provider'}`,
-						selection: {
-							...option.model,
-							...(option.modelArtifactRevision === undefined ? {} : { expectedRevision: option.modelArtifactRevision }),
-							...(option.modelDefinitionDigest ? { expectedDigest: option.modelDefinitionDigest } : {}),
-						},
-						available: true,
-					},
-				]
-			: []
-	);
-}
-
-function editableParticipants(draft: WorkflowSessionDraft): WorkflowEntryParticipant[] {
-	return (
-		draft.entry?.participants.filter(
-			participant =>
-				participant.replaceable &&
-				(participant.kind === WorkflowParticipantKind.Model ||
-					(participant.kind === WorkflowParticipantKind.Agent && participant.key !== draft.agentBinding?.key))
-		) ?? []
-	);
+function uniqueSelections(values: SessionArtifactSelection[]): SessionArtifactSelection[] {
+	const byKey = new Map<string, SessionArtifactSelection>();
+	for (const value of values) {
+		byKey.set(artifactRefKey(value), value);
+	}
+	return [...byKey.values()];
 }
 
 export function WorkflowParticipantTargetsModal({
 	isOpen,
+	sessionID,
 	draft,
 	agents,
 	models,
@@ -87,33 +71,137 @@ export function WorkflowParticipantTargetsModal({
 	onClose,
 }: WorkflowParticipantTargetsModalProps) {
 	const [changingKey, setChangingKey] = useState<string>();
-	const participants = editableParticipants(draft);
+	const [loadedOptions, setLoadedOptions] = useState<BindingOptionsState>({
+		key: '',
+		options: new Map(),
+	});
+	const bindings = draft.entry?.bindings ?? [];
 	const selection = draft.selection;
+	const selectionKey = workflowSelectionKey(selection);
+	const candidates = useMemo(
+		() =>
+			uniqueSelections([
+				...agents.map(agent => ({
+					...agent.ref,
+					expectedRevision: agent.agent.revision,
+					...(agent.agent.definitionDigest ? { expectedDigest: agent.agent.definitionDigest } : {}),
+				})),
+				...models.flatMap(model =>
+					model.model
+						? [
+								{
+									...model.model,
+									...(model.modelArtifactRevision === undefined
+										? {}
+										: { expectedRevision: model.modelArtifactRevision }),
+									...(model.modelDefinitionDigest ? { expectedDigest: model.modelDefinitionDigest } : {}),
+								},
+							]
+						: []
+				),
+			]),
+		[agents, models]
+	);
+	const candidatesKey = JSON.stringify(candidates);
+	const bindingKey = JSON.stringify(bindings.map(binding => [binding.key, binding.allowReplacement]));
+	const requestKey = JSON.stringify([sessionID, selectionKey, candidatesKey, bindingKey]);
+
+	useEffect(() => {
+		if (!isOpen || !selection) {
+			return;
+		}
+
+		let active = true;
+
+		void (async () => {
+			const [tools, workflows, mcp] = await Promise.allSettled([
+				toolManagementAPI.listComposerSelectableTools(),
+				workflowSessionManagementAPI.listWorkflowOptions(),
+				mcpManagementAPI.listComposerMCPDeclarations(),
+			]);
+
+			const allCandidates = uniqueSelections([
+				...candidates,
+				...(tools.status === 'fulfilled'
+					? tools.value.flatMap(tool =>
+							tool.target.artifact
+								? [
+										{
+											...tool.target.artifact,
+											expectedRevision: tool.toolDefinition.artifact.revision,
+											expectedDigest: tool.toolDefinition.definitionDigest,
+										},
+									]
+								: []
+						)
+					: []),
+				...(workflows.status === 'fulfilled' ? workflows.value.map(workflow => workflow.workflow) : []),
+				...(mcp.status === 'fulfilled'
+					? mcp.value.flatMap(declaration =>
+							declaration.servers.map(server => ({
+								...server.ref,
+								expectedRevision: server.artifact.revision,
+								...(server.artifact.resolvedDefinition ? { expectedDigest: server.artifact.resolvedDefinition } : {}),
+							}))
+						)
+					: []),
+			]);
+
+			const results = await Promise.allSettled(
+				bindings
+					.filter(binding => binding.allowReplacement)
+					.map(async binding => ({
+						key: binding.key,
+						options: await workflowSessionManagementAPI.listWorkflowBindingOptions({
+							sessionID,
+							selection,
+							bindingKey: binding.key,
+							candidates: allCandidates,
+						}),
+					}))
+			);
+
+			if (!active) {
+				return;
+			}
+
+			setLoadedOptions({
+				key: requestKey,
+				options: new Map(
+					results.flatMap(result =>
+						result.status === 'fulfilled' ? [[result.value.key, result.value.options] as const] : []
+					)
+				),
+			});
+		})();
+
+		return () => {
+			active = false;
+		};
+		// Request-owned values are represented by the semantic keys.
+		// oxlint-disable-next-line react/exhaustive-deps
+	}, [isOpen, requestKey]);
 
 	if (!isOpen || !selection) {
 		return null;
 	}
 
-	const agentOptions = agentTargetOptions(agents);
-	const modelOptions = modelTargetOptions(models);
+	const loading = loadedOptions.key !== requestKey;
 
-	const selectTarget = async (participant: WorkflowEntryParticipant, option?: ParticipantTargetOption) => {
+	const selectTarget = async (binding: WorkflowBindingDescriptor, option?: WorkflowBindingOption) => {
 		if (changingKey !== undefined) {
 			return;
 		}
 
-		const bindings = option
-			? {
-					...selection.bindings,
-					[participant.key]: option.selection,
-				}
-			: omitManyKeys(selection.bindings ?? {}, [participant.key]);
+		const nextBindings = option
+			? { ...selection.bindings, [binding.key]: option.selection }
+			: omitManyKeys(selection.bindings ?? {}, [binding.key]);
 		const next: WorkflowSelectionRequest = {
 			workflow: selection.workflow,
-			...(Object.keys(bindings).length > 0 ? { bindings } : {}),
+			bindings: nextBindings,
 		};
 
-		setChangingKey(participant.key);
+		setChangingKey(binding.key);
 		try {
 			const accepted = onSelectWorkflow ? await onSelectWorkflow(next) : true;
 			if (accepted) {
@@ -128,69 +216,109 @@ export function WorkflowParticipantTargetsModal({
 		<ModalDialog isOpen onClose={onClose}>
 			<div className="modal-box bg-base-200 flex max-h-[85vh] max-w-3xl flex-col overflow-hidden rounded-2xl p-0">
 				<ModalHeader
-					title="Participant targets"
-					description="Selections apply to future admissions. Accepted work keeps its original targets."
+					title="Workflow bindings"
+					description="Selections affect future admissions. Accepted work keeps its captured targets."
 					onClose={onClose}
 				/>
 
 				<div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
 					<p className="text-base-content/70 text-xs">
-						Each selection replaces its named callable binding. Workflow selection restores the declared target. Shared
-						composer settings remain separate from these target choices.
+						Each control addresses one declared binding. Reset removes the explicit selection and restores its declared
+						fallback. Call-specific target changes remain available under Execution destinations.
 					</p>
 
-					{participants.map(participant => {
-						const options = participant.kind === WorkflowParticipantKind.Agent ? agentOptions : modelOptions;
-						const selected = selection.bindings?.[participant.key];
-						const selectedKey = selected ? artifactRefKey(selected) : '';
-						const selectedOption = options.find(option => option.key === selectedKey);
-						const unavailableSelection = selected !== undefined && !selectedOption;
+					{bindings.map(binding => {
+						const queriedOptions = loading ? undefined : loadedOptions.options.get(binding.key);
+						const options = queriedOptions ?? binding.options;
+						const explicit = selection.bindings?.[binding.key];
+						const selectedKey = explicit ? artifactRefKey(explicit) : '';
+						const selected = options.find(option => artifactRefKey(option.selection) === selectedKey);
+						const effective = binding.effective;
+						const optionQueryUnavailable = binding.allowReplacement && !loading && queriedOptions === undefined;
 
 						return (
-							<section key={participant.key} className="border-base-content/10 bg-base-100 rounded-xl border p-3">
-								<label className="block">
-									<span className="block text-sm font-medium">{participant.displayName || 'Participant'}</span>
-									{participant.description ? (
-										<span className="text-base-content/70 mt-1 block text-xs">{participant.description}</span>
-									) : null}
-
-									<select
-										className="select mt-3 w-full rounded-xl"
-										value={selectedKey}
-										disabled={changingKey !== undefined}
-										onChange={event => {
-											const key = event.currentTarget.value;
-											const option = options.find(candidate => candidate.key === key);
-											void selectTarget(participant, option);
-										}}
-									>
-										<option value="">Workflow selection</option>
-										{unavailableSelection ? (
-											<option value={selectedKey} disabled>
-												Unavailable saved selection
-											</option>
+							<section key={binding.key} className="border-base-content/10 bg-base-100 space-y-2 rounded-xl border p-3">
+								<div className="flex flex-wrap items-start justify-between gap-2">
+									<div className="min-w-0">
+										<h2 className="text-sm font-medium">{binding.displayName || familyLabel(binding.targetFamily)}</h2>
+										{binding.description ? (
+											<p className="text-base-content/70 mt-1 text-xs">{binding.description}</p>
 										) : null}
-										{options.map(option => (
-											<option key={option.key} value={option.key} disabled={!option.available}>
-												{option.label}
-												{option.available ? '' : ' (unavailable)'}
-											</option>
-										))}
-									</select>
-								</label>
-
-								<div className="text-base-content/60 mt-2 text-xs">
-									{selected ? 'Explicit participant override' : 'Inherited from the Workflow'}
+									</div>
+									<span className="badge badge-ghost badge-sm">{familyLabel(binding.targetFamily)}</span>
 								</div>
-								{selectedOption?.description ? (
-									<p className="text-base-content/70 mt-1 text-xs">{selectedOption.description}</p>
+
+								<p className="text-base-content/70 text-xs">
+									Effective selection: {effective?.displayName || familyLabel(binding.targetFamily)}
+								</p>
+								{binding.mcpToolName ? (
+									<p className="text-base-content/70 text-xs">Declared MCP Tool: {binding.mcpToolName}</p>
 								) : null}
-								{changingKey === participant.key ? (
-									<output className="text-info mt-2 block text-xs">Applying selection…</output>
+
+								{binding.allowReplacement ? (
+									<label className="block">
+										<span className="text-xs font-medium">Selection for future admissions</span>
+										<select
+											data-disable-chat-shortcuts="true"
+											className="select mt-2 w-full rounded-xl"
+											value={selectedKey}
+											disabled={loading || changingKey !== undefined || optionQueryUnavailable}
+											onChange={event => {
+												const option = options.find(
+													candidate => artifactRefKey(candidate.selection) === event.currentTarget.value
+												);
+												void selectTarget(binding, option);
+											}}
+										>
+											<option value="">
+												{binding.default?.displayName
+													? `Inherited: ${binding.default.displayName}`
+													: 'Use declared fallback'}
+											</option>
+											{explicit && !selected ? (
+												<option value={selectedKey}>Unavailable explicit selection</option>
+											) : null}
+											{options.map(option => (
+												<option
+													key={artifactRefKey(option.selection)}
+													value={artifactRefKey(option.selection)}
+													disabled={option.availability !== WorkflowOptionAvailability.Available}
+												>
+													{option.displayName || familyLabel(binding.targetFamily)}
+													{option.availability === WorkflowOptionAvailability.Available ? '' : ' (unavailable)'}
+												</option>
+											))}
+										</select>
+									</label>
+								) : (
+									<p className="text-base-content/60 text-xs">
+										This declared binding is fixed. Call-specific overrides are separate.
+									</p>
+								)}
+
+								<p className="text-base-content/60 text-xs">
+									{explicit ? 'Explicit binding selection' : 'Inherited binding selection'}
+								</p>
+								{selected?.availabilityReason || effective?.availabilityReason ? (
+									<p className="text-warning text-xs">
+										{selected?.availabilityReason ?? effective?.availabilityReason}
+									</p>
+								) : null}
+								{loading && binding.allowReplacement ? (
+									<output className="text-base-content/60 block text-xs">Loading compatible choices…</output>
+								) : null}
+								{optionQueryUnavailable ? (
+									<p className="text-warning text-xs">
+										Compatible choices are unavailable. Reopening this view refreshes them.
+									</p>
 								) : null}
 							</section>
 						);
 					})}
+
+					{bindings.length === 0 ? (
+						<p className="text-base-content/60 text-sm">This Workflow declares no callable bindings.</p>
+					) : null}
 				</div>
 
 				<ModalActions>

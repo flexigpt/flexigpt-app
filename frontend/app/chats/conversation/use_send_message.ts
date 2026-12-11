@@ -178,9 +178,6 @@ export function useSendMessage({
 			if (tab.isBusy || tab.isHydrating) {
 				throw new Error('The current foreground work must settle before another submission.');
 			}
-			if (!options.model) {
-				throw new Error('Select an available Model before submitting.');
-			}
 
 			buildingRef.current.add(tabID);
 			try {

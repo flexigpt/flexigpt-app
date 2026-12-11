@@ -8,7 +8,7 @@ import type {
 	WorkflowWorkItem,
 	WorkflowWorkItemOutput,
 } from '@/spec/session/workflow';
-import { WorkflowConversationPublicationState } from '@/spec/session/workflow';
+import { WorkflowActionKind, WorkflowConversationPublicationState } from '@/spec/session/workflow';
 
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
@@ -17,6 +17,7 @@ import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
 import { mediaItemsFromToolOutputItems, MessageMediaContent } from '@/chats/messages/message_media_content';
+import { workflowDestinationKey } from '@/chats/workflowsession/workflow_destination_overrides';
 import { WorkflowTurnActivity } from '@/chats/workflowsession/workflow_turn_activity';
 import { WorkflowValue } from '@/chats/workflowsession/workflow_value';
 import { WorkflowWorkItemChips } from '@/chats/workflowsession/workflow_work_item_chips';
@@ -214,6 +215,14 @@ export function WorkflowExecutionDetailsModal({
 
 	const active = workflowExecutionIsActive(execution);
 	const cancelling = execution.controls.cancellationRequested;
+	const pauseAction = presentation?.actions.find(
+		action =>
+			action.kind ===
+			(execution.controls.paused ? WorkflowActionKind.ResumeExecution : WorkflowActionKind.PauseExecution)
+	);
+	const cancelAction = presentation?.actions.find(action => action.kind === WorkflowActionKind.CancelExecution);
+	const invocation = presentation?.invocation;
+	const progress = presentation?.progress;
 	const children = executions.filter(candidate => execution.childExecutionIDs?.includes(candidate.id));
 	const manualItems = manualWorkflowWorkItems(
 		execution,
@@ -234,13 +243,23 @@ export function WorkflowExecutionDetailsModal({
 		<ModalDialog isOpen onClose={onClose}>
 			<div className="modal-box bg-base-200 flex max-h-[90vh] max-w-5xl flex-col overflow-hidden rounded-2xl p-0">
 				<ModalHeader
-					title="Execution details"
+					title={presentation?.workflow?.workflowName || 'Execution details'}
 					description={`${isForeground ? 'Foreground execution' : 'Execution'} · ${humanizeWorkflowState(execution.state)}`}
 					onClose={onClose}
 				/>
 
 				<div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
 					<section className="space-y-2 text-xs" aria-label="Execution summary">
+						{progress ? (
+							<output className="text-base-content/70 block">
+								{progress.completedWorkItems} steps completed · {progress.runningWorkItems} running ·{' '}
+								{progress.waitingWorkItems} waiting · {progress.failedWorkItems} failed
+								{progress.pendingWaits > 0 ? ` · ${progress.pendingWaits} pending requests` : ''}
+							</output>
+						) : null}
+						{presentation?.workflow?.workflowDescription ? (
+							<p className="text-base-content/70">{presentation.workflow.workflowDescription}</p>
+						) : null}
 						<p>Started: {displayTime(execution.createdAt)}</p>
 						{execution.outcome ? (
 							<p>
@@ -269,7 +288,8 @@ export function WorkflowExecutionDetailsModal({
 							<button
 								type="button"
 								className="btn btn-neutral btn-sm rounded-xl"
-								disabled={cancelling}
+								disabled={pauseAction?.available !== true}
+								title={pauseAction?.disabledReason}
 								onClick={onTogglePause}
 							>
 								{execution.controls.paused ? 'Resume workflow' : 'Pause workflow'}
@@ -278,13 +298,75 @@ export function WorkflowExecutionDetailsModal({
 							<button
 								type="button"
 								className="btn btn-error btn-sm rounded-xl"
-								disabled={cancelling}
+								disabled={cancelAction?.available !== true}
+								title={cancelAction?.disabledReason}
 								onClick={onCancel}
 							>
 								Cancel execution
 							</button>
 							<span className="text-base-content/60 text-xs">Scope: whole execution</span>
 						</section>
+					) : null}
+
+					{invocation ? (
+						<details className="border-base-content/10 rounded-xl border p-3">
+							<summary className="cursor-pointer text-sm font-medium">Accepted input and settings</summary>
+							<div className="mt-3 space-y-3">
+								<p className="text-base-content/60 text-xs">
+									These are captured admission facts. Current composer settings do not change this execution.
+								</p>
+								{invocation.input !== undefined ? (
+									<WorkflowValue value={invocation.input} label="Accepted business input" />
+								) : (
+									<p className="text-base-content/60 text-xs">No business input was supplied.</p>
+								)}
+								{invocation.configuration.modelOverrides ? (
+									<WorkflowValue value={invocation.configuration.modelOverrides} label="Accepted Model preferences" />
+								) : null}
+								<dl className="grid grid-cols-2 gap-2 text-xs">
+									<dt className="text-base-content/60">Instruction overrides</dt>
+									<dd>{invocation.configuration.instructions?.length ?? 0}</dd>
+									<dt className="text-base-content/60">Tool overrides</dt>
+									<dd>{invocation.configuration.tools?.length ?? 0}</dd>
+									<dt className="text-base-content/60">Skill overrides</dt>
+									<dd>{invocation.configuration.skills?.length ?? 0}</dd>
+									<dt className="text-base-content/60">MCP overrides</dt>
+									<dd>{invocation.configuration.mcp?.length ?? 0}</dd>
+								</dl>
+								{invocation.turnLimits ? (
+									<WorkflowValue value={invocation.turnLimits} label="Accepted response limits" />
+								) : null}
+								{invocation.executionLimits ? (
+									<WorkflowValue value={invocation.executionLimits} label="Accepted execution limits" />
+								) : null}
+								{invocation.destinationOverrides?.length ? (
+									<section className="space-y-2">
+										<h2 className="text-xs font-medium">Accepted destination overrides</h2>
+										{invocation.destinationOverrides.map(override => {
+											const display = presentation?.workflow?.destinations?.find(
+												destination =>
+													workflowDestinationKey(destination.destination) ===
+													workflowDestinationKey(override.destination)
+											);
+											return (
+												<div
+													key={workflowDestinationKey(override.destination)}
+													className="bg-base-100 space-y-1 rounded-lg p-2 text-xs"
+												>
+													<p className="font-medium">{display?.displayName || 'Workflow destination'}</p>
+													<p className="text-base-content/70">
+														{humanizeWorkflowState(override.state)}
+														{override.target ? ' · Target selection' : ''}
+														{override.configuration ? ' · Invocation settings' : ''}
+														{override.direct ? ' · Direct operation settings' : ''}
+													</p>
+												</div>
+											);
+										})}
+									</section>
+								) : null}
+							</div>
+						</details>
 					) : null}
 
 					{execution.waits.length > 0 ? (
@@ -319,7 +401,8 @@ export function WorkflowExecutionDetailsModal({
 					<section className="space-y-2" aria-label="Workflow steps">
 						<h2 className="text-sm font-medium">Workflow steps</h2>
 						{execution.workItems.map(item => {
-							const turnID = workflowWorkItemTurnID(execution, item);
+							const capturedStep = presentation?.workItems.find(candidate => candidate.id === item.id);
+							const turnID = capturedStep?.baseTurnID ?? workflowWorkItemTurnID(execution, item);
 							const turn = base.turns.find(candidate => candidate.id === turnID);
 							const attempts = execution.attempts.filter(attempt => attempt.workItemID === item.id);
 							const manual = manualItems.find(candidate => candidate.workItemID === item.id);
@@ -327,7 +410,9 @@ export function WorkflowExecutionDetailsModal({
 							return (
 								<details key={item.id} className="border-base-content/10 rounded-xl border p-3">
 									<summary className="cursor-pointer text-sm">
-										<span className="font-medium">{stepTitle(item, activities, execution.id)}</span>
+										<span className="font-medium">
+											{capturedStep?.displayName || stepTitle(item, activities, execution.id)}
+										</span>
 										<span className="text-base-content/60 ml-2 text-xs">{humanizeWorkflowState(item.state)}</span>
 										{attempts.length > 0 ? (
 											<span className="text-base-content/60 ml-2 text-xs">

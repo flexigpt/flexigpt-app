@@ -184,7 +184,9 @@ export function WorkflowDestinationOverridesModal({
 		void (async () => {
 			const [preparationResult, toolsResult, workflowsResult, mcpResult, preferencesResult] = await Promise.allSettled([
 				workflowSessionManagementAPI.prepareWorkflowSubmission({
-					input: {},
+					sessionID,
+					input: draft.data === undefined ? {} : { data: draft.data },
+					...(draft.limits ? { limits: draft.limits } : {}),
 					...(draft.selection ? { workflowSelection: draft.selection } : {}),
 					...(draft.destinationOverrides.length > 0 ? { destinationOverrides: draft.destinationOverrides } : {}),
 				}),
@@ -271,7 +273,16 @@ export function WorkflowDestinationOverridesModal({
 		return () => {
 			active = false;
 		};
-	}, [draft.destinationOverrides, draft.selection, isOpen, overridesKey, selectionKeyValue, sessionID]);
+	}, [
+		draft.data,
+		draft.destinationOverrides,
+		draft.limits,
+		draft.selection,
+		isOpen,
+		overridesKey,
+		selectionKeyValue,
+		sessionID,
+	]);
 
 	const unavailableOverrides = useMemo(() => {
 		const known = new Set(summary?.destinations.map(destination => workflowDestinationKey(destination.destination)));
@@ -593,6 +604,7 @@ export function WorkflowDestinationOverridesModal({
 					onSave={argumentsValue => {
 						const current = workflowDestinationOverrideFor(draft.destinationOverrides, activeDirectOverride);
 						const currentSet = current?.state === WorkflowDestinationOverrideState.Set ? current : undefined;
+						const { arguments: _previousArguments, ...directSettings } = currentSet?.direct ?? {};
 
 						draft.setDestinationOverride({
 							destination: activeDirectOverride,
@@ -600,7 +612,7 @@ export function WorkflowDestinationOverridesModal({
 							...(currentSet?.target ? { target: currentSet.target } : {}),
 							...(currentSet?.configuration ? { configuration: currentSet.configuration } : {}),
 							direct: {
-								...currentSet?.direct,
+								...directSettings,
 								...(argumentsValue === undefined ? {} : { arguments: argumentsValue }),
 							},
 						});

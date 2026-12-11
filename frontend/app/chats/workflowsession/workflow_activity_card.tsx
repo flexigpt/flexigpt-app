@@ -70,6 +70,7 @@ interface WorkflowActivityCardProps {
 	children?: ReactNode;
 	onUseResultInMessage?: () => void;
 	onPublishResult?: () => void;
+	onViewPublishedContent?: () => void;
 	resultPublished?: boolean;
 }
 
@@ -78,6 +79,7 @@ export function WorkflowActivityCard({
 	children,
 	onUseResultInMessage,
 	onPublishResult,
+	onViewPublishedContent,
 	resultPublished = false,
 }: WorkflowActivityCardProps) {
 	const origin = originPresentation(activity.origin);
@@ -125,8 +127,21 @@ export function WorkflowActivityCard({
 					) : null}
 
 					{children}
-					<MessageMediaContent items={activity.media ?? []} />
-					{hasContent && !children ? (
+					{activity.origin === WorkflowTimelineActivityOrigin.Result && resultPublished ? (
+						<div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+							<span className="text-base-content/70">The result is published in conversation history.</span>
+							{onViewPublishedContent ? (
+								<button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={onViewPublishedContent}>
+									View published content
+								</button>
+							) : null}
+						</div>
+					) : (
+						<MessageMediaContent items={activity.media ?? []} />
+					)}
+					{hasContent &&
+					!children &&
+					!(activity.origin === WorkflowTimelineActivityOrigin.Result && resultPublished) ? (
 						activity.origin === WorkflowTimelineActivityOrigin.Result ? (
 							<div className="mt-2">
 								<WorkflowValue value={activity.content} label="Business result" />

@@ -1792,9 +1792,11 @@ All tasks below describe implementation work. The existing names listed as sourc
 
 ### 7.1 Unified WorkflowSession application access and naming
 
-The current application constructs both `SessionManagementAPI` and `SessionV3ManagementAPI` in `apis/baseapi.ts`. Chat, search, Skill helpers, and Apps still consume the former.
+The supplied `apis/baseapi.ts` constructs one application-facing
+`WorkflowSessionManagementAPI`. Chat, search, Skill helpers, and Apps consume
+that unified facade. Canonical Store queries remain transport-owned below it.
 
-The replacement needs one application-facing WorkflowSession façade and one coherent public contract.
+Backend Wails registration consolidation remains a separate transport task.
 
 Relevant current sources:
 
@@ -1867,6 +1869,8 @@ Tasks:
 - [x] Preserve all current Model parameters, including advanced provider settings.
 - [x] Present changed or unavailable explicit selections without silently replacing them.
 - [x] Update starter links to resolve a Workflow selection and input draft through the catalog contract.
+- [x] Use declared binding descriptors and backend-evaluated binding options for Agent, Model, Tool, MCP Tool, and nested Workflow controls.
+- [x] Keep the single-Agent capability preview subordinate to the effective Workflow binding.
 - [ ] Verify that a message-only Base Workflow draft starts with no additional configuration interaction.
 
 ### 7.3 Additional business input and attachment destinations
@@ -1930,6 +1934,8 @@ Tasks:
 - [x] Preserve the message draft when preference saving succeeds and submission is rejected.
 - [x] Apply foreground ownership across graph-only intervals.
 - [x] Keep Session defaults separate from one-execution overrides.
+- [x] Add separate next-execution Turn and graph limit controls and include both scopes in submission intent.
+- [x] Leave Model-bearing admission decisions to backend preparation instead of requiring one shared frontend Model for every Workflow.
 - [x] Remove redundant frontend message-saving behavior.
 - [ ] Verify rejected, duplicate, pending, accepted-with-refresh-failure, and interrupted create/submit cases.
 
@@ -1960,7 +1966,7 @@ Tasks:
 - [ ] Support concurrent streams with independent active state.
 - [x] Keep isolated transcripts scoped to their participant activity.
 - [x] Deduplicate execution-start cards against their admitted message representation.
-- [ ] Deduplicate published content and Execution results through provenance.
+- [x] Replace duplicate published-result content in timeline result cards with access to the backend-referenced conversation messages.
 - [x] Render terminal outcomes for Executions that create no Turn.
 - [ ] Keep bookkeeping activity collapsed according to visibility.
 - [ ] Preserve current scroll restoration, auto-follow, message navigation, Markdown, and diff behavior.
@@ -1986,6 +1992,7 @@ Tasks:
 - [ ] Complete C4, C6, and C9 for owner-aware events, restoration facts, and deletion observation.
 - [x] Track Base and Workflow cursors independently.
 - [x] Preserve monotonic owner state when applying composed snapshots.
+- [x] Keep composed presentation, action descriptors, and owner state from one coherent authoritative snapshot.
 - [x] Retain coalesced authoritative refresh behavior.
 - [x] Add explicit closing, deleted, unavailable, and refresh-error handling.
 - [ ] Restore Workflow selection, Session defaults, Executions, Turns, waits, continuation, results, and triggers.
@@ -2014,6 +2021,7 @@ Tasks:
 - [x] Preserve the full action-relevant Tool state, including blocked, uncertain, provider-managed, and consumed-result facts.
 - [x] Add manual Workflow WorkItem chips with explicit step attribution.
 - [x] Route chip actions through their original owner.
+- [x] Derive manual Tool eligibility from backend action descriptors and remove the raw graph eligibility fallback.
 - [ ] Preserve current individual and batch Tool actions.
 - [ ] Preserve Execute and continue behavior.
 - [x] Keep automatic Tools and automatic continuation runtime-owned.
@@ -2143,6 +2151,7 @@ Relevant current sources:
 Tasks:
 
 - [x] Base persistent-Session actions on Session existence rather than message count.
+- [x] Generate a Workflow-based title without indexing an absent user message.
 - [ ] Add Workflow and business-input title generation.
 - [ ] Preserve manual title authority.
 - [ ] Use canonical unified listing and search.
@@ -2247,7 +2256,7 @@ Tasks:
 
 ## 8. Frontend implementation evidence
 
-The current continuation patch authors the following corrections:
+The frontend implementation includes the following corrections:
 
 - Workflow graph commands use `WorkflowCommandMeta` and Workflow-owned revisions.
 - Direct Session reads and observed Session reads preserve independent monotonic owner state.
@@ -2267,15 +2276,23 @@ The current continuation patch authors the following corrections:
 - Search results without match metadata use generic conversation-match wording.
 - Template source enrichment preserves resource choices made while loading.
 
-This continuation additionally:
+The current binding controls use `WorkflowEntryDescription.bindings` and
+`ListWorkflowBindingOptions`. Participant presentation keys are not treated
+as binding declarations.
+
+Additional implementation evidence:
 
 - Limits composer Agent replacement to exactly one declared replaceable Agent binding. Fixed, absent, and multi-role Workflows no longer emit an unrelated global Agent binding during Submit.
 - Projects typed Workflow work-item origin into timeline cards without using program payloads or declaration-path identifiers.
 - Shows terminal cards for direct and no-Turn Executions while suppressing ordinary successful foreground Base Workflow completion duplicates.
 
-These changes have not been compiled or executed in this delivery environment. Verification checkboxes remain open.
+Source review and implementation authoring are recorded separately from
+application and desktop verification. Interaction verification tasks remain
+open until their stated behavior is observed.
 
-Complete scoped preparation, historical result association, response authority, trigger review, and optional context destinations still require the relevant public contract facts. The frontend must not recover those facts by decoding opaque program payloads.
+The supplied public contracts provide scoped preparation, historical results,
+action authority, triggers, and attachment destinations. Remaining frontend
+work must consume these contracts without decoding opaque program payloads.
 
 ### Backend remaining-input register
 
@@ -2329,4 +2346,53 @@ that a catalog option is Base Workflow.
 - [x] Permit persistent-Session rename during execution and preserve Unicode title content.
 - [ ] Verify the new participant controls, Execution inspection, isolated Apps, and direct media against generated bindings.
 - [x] Preserve a single activity identity when a streamed assistant placeholder becomes a durable message.
-- [ ] Replace generic historical Workflow labels when captured Workflow display facts are exposed.
+- [x] Use captured Workflow and step display facts in Execution details.
+
+### Current frontend issue and completion register
+
+Checked items identify authored source changes. They do not identify applied
+or desktop-verified changes.
+
+- [x] F01: Participant keys were used as binding keys. Binding controls now
+      use typed declarations and backend-evaluated compatible options.
+- [x] F02: Automatic global Agent application could replace a Workflow's
+      inherited Agent. WorkflowSession now tracks the effective binding for
+      capability presentation and does not copy that preview into bindings.
+- [x] F03: Direct-only submissions were rejected when the shared Model was
+      absent. Submission now relies on backend preparation.
+- [x] F04: The visible application-default Model was omitted from caller
+      configuration. Application-default caller intent is now included.
+- [x] F05: Turn and graph limits had no composer controls. The next-execution
+      limits modal exposes both scopes without frontend budget validation.
+- [x] F06: Manual Tool and graph eligibility duplicated runtime rules.
+      Tool presentation now consumes action descriptors; the graph fallback
+      has been removed.
+- [x] F07: Published results duplicated conversation content. Result cards
+      retain the process outcome and link to published message references.
+- [x] F08: Raw WorkItem counting supplied misleading total-process progress.
+      Timeline summaries now use typed backend progress counts.
+- [x] F09: Execution details omitted captured input, override summaries,
+      Model preferences, and caller limits. These facts are now presented.
+- [x] F10: Composed snapshots could mix owner state with stale relationship
+      and action projections. A composed snapshot now replaces the previous
+      read only when neither owner moves backward.
+- [x] F11: An entry default could silently route ordinary attachments away
+      from the shared message. Shared-message routing has priority.
+- [x] F12: Clearing direct Tool arguments restored the previous arguments
+      through object spreading. The previous argument override is removed.
+- [x] F13: Automatic title generation indexed an absent user message.
+      Workflow-only Sessions now have a safe Workflow-name title source.
+- [x] F14: Missing Agent Models were described as previewed fallbacks.
+      The UI now reports the retained unavailable selection truthfully.
+- [x] F15: A hidden composer's additional-input modal could remain open.
+      Dialog visibility now follows its owning active composer.
+- [ ] F16: Complete per-destination invocation editing for instructions,
+      Tools, Skills, MCP, Workspace, exclusions, replacement, and clear.
+- [ ] F17: Retain exact continuation, review, publication, and trigger
+      commands across interrupted responses and navigation.
+- [ ] F18: Complete historical execution reuse and pre-edit draft restoration.
+- [ ] F19: Finish action-descriptor integration for floating Turn controls,
+      review resolution sets, and isolated participant controls.
+- [ ] F20: Complete field-oriented review views and trigger capture review.
+- [ ] F21: Verify binding changes, direct-only admission, limits, manual
+      Tools, publication links, and active-work hydration in the desktop UI.

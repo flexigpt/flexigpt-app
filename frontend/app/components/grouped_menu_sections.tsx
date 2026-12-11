@@ -51,6 +51,7 @@ interface GroupedMenuSubheadingProps {
 	separated?: boolean;
 }
 
+/** @public */
 export function GroupedMenuSubheading({ children, tone = 'muted', separated = false }: GroupedMenuSubheadingProps) {
 	const toneClass = tone === 'warning' ? 'text-warning opacity-80' : 'opacity-50';
 

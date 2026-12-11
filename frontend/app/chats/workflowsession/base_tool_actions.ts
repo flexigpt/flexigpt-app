@@ -1,8 +1,7 @@
-import type { Turn } from '@/spec/session/base';
 import type { SessionToolCall } from '@/spec/session/base_tool';
 import type { UISessionToolCallActions } from '@/spec/session/ui_tool';
-import { SessionOperationState, SessionTurnState } from '@/spec/session/base';
-import { SessionToolCallState } from '@/spec/session/base_tool';
+import type { WorkflowActionDescriptor } from '@/spec/session/workflow';
+import { WorkflowActionKind, WorkflowActionOwner } from '@/spec/session/workflow';
 
 export enum UISessionToolAction {
 	Execute = 'execute',
@@ -11,78 +10,34 @@ export enum UISessionToolAction {
 	UseError = 'useError',
 }
 
-function unavailable(reason: string): UISessionToolCallActions {
-	return {
-		canExecute: false,
-		canRetry: false,
-		canSkip: false,
-		canUseError: false,
-		reason,
-	};
-}
+export function sessionToolCallActions(
+	call: SessionToolCall,
+	descriptors: readonly WorkflowActionDescriptor[]
+): UISessionToolCallActions {
+	const actions = descriptors.filter(
+		descriptor => descriptor.owner === WorkflowActionOwner.ToolCall && descriptor.toolCallID === call.id
+	);
+	const available = (kind: WorkflowActionKind): boolean =>
+		actions.some(descriptor => descriptor.kind === kind && descriptor.available);
 
-export function sessionToolCallActions(call: SessionToolCall, turn: Turn | undefined): UISessionToolCallActions {
-	if (!turn) {
-		return unavailable('The owning response is unavailable.');
-	}
-	if (call.providerManaged) {
-		return unavailable('This Tool is managed by the Model provider.');
-	}
-	if (call.consumedByOperationID) {
-		return unavailable('This Tool result has already been consumed.');
-	}
-	if (
-		turn.state === SessionTurnState.Completed ||
-		turn.state === SessionTurnState.Failed ||
-		turn.state === SessionTurnState.Cancelled
-	) {
-		return unavailable('The owning response has settled.');
-	}
-	if (turn.controls.cancellationRequested) {
-		return unavailable('The owning response is being cancelled.');
-	}
-	if (turn.controls.paused) {
-		return unavailable('Resume the response before changing its Tool work.');
-	}
-
-	const activeOperation = turn.modelOperations?.find(operation => operation.id === turn.activeModelOperationID);
-	if (
-		activeOperation?.state === SessionOperationState.Queued ||
-		activeOperation?.state === SessionOperationState.Preparing ||
-		activeOperation?.state === SessionOperationState.Running
-	) {
-		return unavailable('The current Model operation is still running.');
-	}
-	if (call.waitID) {
-		return unavailable('Review the pending request for this Tool.');
-	}
-	if (call.state === SessionToolCallState.Uncertain) {
-		return unavailable('The external outcome is unconfirmed. Use recovery review.');
-	}
-	if (call.state === SessionToolCallState.Blocked) {
-		return unavailable('The Tool is blocked. Review its configuration or recovery request.');
-	}
-	if (call.state === SessionToolCallState.Cancelled) {
-		return unavailable('This Tool call was cancelled.');
-	}
-	if (turn.state !== SessionTurnState.Waiting) {
-		return unavailable('The response is not waiting for a manual Tool action.');
-	}
-	if (call.automatic && !turn.controls.automaticTools.enabled) {
-		return unavailable('Automatic execution is controlled by the runtime.');
-	}
-
-	const executable =
-		call.state === SessionToolCallState.Proposed ||
-		call.state === SessionToolCallState.Pending ||
-		call.state === SessionToolCallState.Ready;
-	const failed = call.state === SessionToolCallState.Failed;
+	const canExecute = available(WorkflowActionKind.ExecuteToolCall);
+	const canRetry = available(WorkflowActionKind.RetryToolCall);
+	const canSkip = available(WorkflowActionKind.SkipToolCall);
+	const canUseError = available(WorkflowActionKind.CompleteToolAsError);
+	const hasAvailableAction = canExecute || canRetry || canSkip || canUseError;
 
 	return {
-		canExecute: executable,
-		canRetry: failed,
-		canSkip: executable,
-		canUseError: failed,
+		canExecute,
+		canRetry,
+		canSkip,
+		canUseError,
+		...(hasAvailableAction
+			? {}
+			: {
+					reason:
+						actions.find(descriptor => descriptor.disabledReason)?.disabledReason ??
+						'No manual action is currently available for this Tool.',
+				}),
 	};
 }
 

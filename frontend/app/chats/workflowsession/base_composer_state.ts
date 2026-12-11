@@ -1,10 +1,16 @@
 import type { Turn } from '@/spec/session/base';
+import type { WorkflowActionDescriptor } from '@/spec/session/workflow';
 import { SessionTurnState } from '@/spec/session/base';
 import { SessionToolCallState, SessionWaitKind, SessionWaitStatus } from '@/spec/session/base_tool';
+import { WorkflowActionKind, WorkflowActionOwner } from '@/spec/session/workflow';
 
 import { sessionToolCallActions } from '@/chats/workflowsession/base_tool_actions';
 
-export function getSessionTurnComposerState(turn: Turn | undefined, hasUnconsumedToolResults = false) {
+export function getSessionTurnComposerState(
+	turn: Turn | undefined,
+	hasUnconsumedToolResults = false,
+	actions: readonly WorkflowActionDescriptor[] = []
+) {
 	const isActive = Boolean(
 		turn &&
 		turn.state !== SessionTurnState.Completed &&
@@ -20,7 +26,7 @@ export function getSessionTurnComposerState(turn: Turn | undefined, hasUnconsume
 		? (turn?.toolCalls ?? []).filter(call => !call.providerManaged && !call.consumedByOperationID)
 		: [];
 	const pendingExecutableToolCallIDs = calls
-		.filter(call => sessionToolCallActions(call, turn).canExecute)
+		.filter(call => sessionToolCallActions(call, actions).canExecute)
 		.map(call => call.id);
 
 	const hasUnresolvedToolCalls = calls.some(
@@ -30,19 +36,24 @@ export function getSessionTurnComposerState(turn: Turn | undefined, hasUnconsume
 	const isWaiting = turn?.state === SessionTurnState.Waiting && controlsPermitWork;
 	const isManualToolWait =
 		pendingWait?.status === SessionWaitStatus.Pending && pendingWait.kind === SessionWaitKind.ManualToolExecution;
-	const canStageContinuationInput = isWaiting && !pendingWait;
-	const canComposeContinuationInput = canStageContinuationInput && !hasUnresolvedToolCalls;
+	const canStageContinuationInput = isWaiting && (!pendingWait || isManualToolWait);
+	const canComposeContinuationInput = canStageContinuationInput && !hasUnresolvedToolCalls && !pendingWait;
 	const hasStagedContinuation = Boolean(
 		isActive && turn && turn.continuation.revision > (turn.continuation.consumedRevision ?? 0)
 	);
-	const canContinueWithoutDraft =
-		canComposeContinuationInput &&
-		(hasStagedContinuation ||
-			hasUnconsumedToolResults ||
-			calls.some(
-				call => call.selectedResultID !== undefined && call.results?.some(result => result.id === call.selectedResultID)
-			) ||
-			turn?.continuationRequested === true);
+	const continueAction = actions.find(
+		action =>
+			action.owner === WorkflowActionOwner.Turn &&
+			action.turnID === turn?.id &&
+			action.kind === WorkflowActionKind.ContinueTurn
+	);
+	const hasAcceptedContinuationContent =
+		hasStagedContinuation ||
+		hasUnconsumedToolResults ||
+		calls.some(
+			call => call.selectedResultID !== undefined && call.results?.some(result => result.id === call.selectedResultID)
+		) ||
+		turn?.continuationRequested === true;
 
 	return {
 		isActive,
@@ -51,7 +62,7 @@ export function getSessionTurnComposerState(turn: Turn | undefined, hasUnconsume
 		hasStagedContinuation,
 		canComposeContinuationInput,
 		canStageContinuationInput,
-		canContinueWithoutDraft,
-		canRunPendingToolCalls: isWaiting && (!pendingWait || isManualToolWait) && pendingExecutableToolCallIDs.length > 0,
+		canContinueWithoutDraft: hasAcceptedContinuationContent && continueAction?.available === true,
+		canRunPendingToolCalls: pendingExecutableToolCallIDs.length > 0,
 	};
 }

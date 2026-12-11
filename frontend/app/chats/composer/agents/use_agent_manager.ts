@@ -47,6 +47,7 @@ interface AgentComposerContext {
 }
 
 interface AgentManagerOptions {
+	automaticDefault?: boolean;
 	applyUserMessageStarter?: (text: string) => boolean;
 	replaceAgentInstructionSources?: (sources: AgentInstructionSourceDeclaration[]) => void;
 	clearAgentInstructionSources?: () => void;
@@ -1039,13 +1040,13 @@ export function useAgentManager(context: AgentComposerContext, options: AgentMan
 	);
 
 	useEffect(() => {
-		if (initialDefaultRequestRef.current) {
+		if (options.automaticDefault === false || initialDefaultRequestRef.current) {
 			return;
 		}
 
 		initialDefaultRequestRef.current = true;
 		void Promise.resolve().then(() => ensureDefaultAgent());
-	}, [ensureDefaultAgent]);
+	}, [ensureDefaultAgent, options.automaticDefault]);
 
 	useEffect(() => {
 		const pendingRestoredAgent = pendingRestoredAgentRef.current;
@@ -1097,7 +1098,14 @@ export function useAgentManager(context: AgentComposerContext, options: AgentMan
 	]);
 
 	useEffect(() => {
-		if (loading || !context.modelOptionsLoaded || isApplying || isApplyingRef.current || hasTrackedAgent()) {
+		if (
+			options.automaticDefault === false ||
+			loading ||
+			!context.modelOptionsLoaded ||
+			isApplying ||
+			isApplyingRef.current ||
+			hasTrackedAgent()
+		) {
 			return;
 		}
 
@@ -1107,7 +1115,15 @@ export function useAgentManager(context: AgentComposerContext, options: AgentMan
 
 		autoEnsureCatalogKeyRef.current = catalogIdentity;
 		void ensureDefaultAgent();
-	}, [catalogIdentity, context.modelOptionsLoaded, ensureDefaultAgent, hasTrackedAgent, isApplying, loading]);
+	}, [
+		catalogIdentity,
+		context.modelOptionsLoaded,
+		ensureDefaultAgent,
+		hasTrackedAgent,
+		isApplying,
+		loading,
+		options.automaticDefault,
+	]);
 
 	return {
 		agentOptions,

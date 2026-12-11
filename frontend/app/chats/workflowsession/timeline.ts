@@ -146,49 +146,21 @@ function messageTimelineID(message: UIConversationMessage): string {
 	return `message:${message.id}`;
 }
 
-function executionProgressSummary(execution: WorkflowExecution): string | undefined {
-	const total = execution.workItems.length;
-	if (total === 0) {
+function executionProgressSummary(presentation: WorkflowExecutionPresentation | undefined): string | undefined {
+	const progress = presentation?.progress;
+	if (!progress || progress.totalWorkItems === 0) {
 		return undefined;
 	}
 
-	let completed = 0;
-	let running = 0;
-	let waiting = 0;
-	let ready = 0;
-
-	for (const workItem of execution.workItems) {
-		switch (workItem.state) {
-			case WorkflowWorkItemState.Completed:
-				completed += 1;
-				break;
-			case WorkflowWorkItemState.Binding:
-			case WorkflowWorkItemState.Dispatched:
-			case WorkflowWorkItemState.Reconciling:
-				running += 1;
-				break;
-			case WorkflowWorkItemState.Waiting:
-			case WorkflowWorkItemState.ResourceWaiting:
-			case WorkflowWorkItemState.RetryWaiting:
-				waiting += 1;
-				break;
-			case WorkflowWorkItemState.Ready:
-				ready += 1;
-				break;
-			default:
-				break;
-		}
+	const parts = [`${progress.completedWorkItems} steps completed`];
+	if (progress.runningWorkItems > 0) {
+		parts.push(`${progress.runningWorkItems} running`);
 	}
-
-	const parts = [`${completed} of ${total} step${total === 1 ? '' : 's'} completed`];
-	if (running > 0) {
-		parts.push(`${running} running`);
+	if (progress.waitingWorkItems > 0) {
+		parts.push(`${progress.waitingWorkItems} waiting`);
 	}
-	if (waiting > 0) {
-		parts.push(`${waiting} waiting`);
-	}
-	if (ready > 0) {
-		parts.push(`${ready} ready`);
+	if (progress.failedWorkItems > 0) {
+		parts.push(`${progress.failedWorkItems} failed`);
 	}
 
 	return parts.join(' · ');
@@ -224,9 +196,8 @@ function executionStartActivities(
 	messages: UIConversationMessage[]
 ): WorkflowTimelineActivity[] {
 	return snapshot.workflow.executions.flatMap(execution => {
-		const _presentation = executionPresentation(snapshot, execution.id);
+		const presentation = executionPresentation(snapshot, execution.id);
 		const workflowDisplayName = workflowDisplayNameForExecution(snapshot, execution.id);
-		const hasBaseTurn = execution.workItems.some(item => item.type === WorkflowWorkItemType.BaseTurn);
 		const hasPublishedInput = Boolean(
 			execution.origin?.inputMessageID && messages.some(message => message.id === execution.origin?.inputMessageID)
 		);
@@ -240,7 +211,7 @@ function executionStartActivities(
 					activity.workflow.error !== undefined)
 		);
 
-		if ((hasBaseTurn && hasPublishedInput) || hasMeaningfulRuntimeStart) {
+		if (hasPublishedInput || hasMeaningfulRuntimeStart) {
 			return [];
 		}
 
@@ -248,7 +219,7 @@ function executionStartActivities(
 			executionTriggerSummary(snapshot, execution)
 				? `Started by ${executionTriggerSummary(snapshot, execution)}`
 				: undefined,
-			executionProgressSummary(execution) ?? executionStateSummary(execution),
+			executionProgressSummary(presentation) ?? executionStateSummary(execution),
 		]
 			.filter((value): value is string => Boolean(value))
 			.join(' · ');
@@ -353,9 +324,10 @@ function shouldProjectSyntheticWorkItem(
 	item: WorkflowWorkItem
 ): boolean {
 	if (item.type === WorkflowWorkItemType.BaseTurn) {
-		const turnID = workflowWorkItemTurnID(execution, item);
+		const turnID =
+			workItemPresentation(snapshot, execution.id, item.id)?.baseTurnID ?? workflowWorkItemTurnID(execution, item);
 		const turn = snapshot.base.turns.find(candidate => candidate.id === turnID);
-		return turn?.scope.isolated === true || item.input.baseTurn?.admission?.scope.isolated === true;
+		return turn?.scope.isolated === true;
 	}
 
 	if (!USER_VISIBLE_WORK_ITEM_TYPES.has(item.type)) {
@@ -450,7 +422,7 @@ function syntheticWorkItemActivities(
 				executionID: execution.id,
 				workItemType: item.type,
 				workItemID: item.id,
-				turnID: workflowWorkItemTurnID(execution, item),
+				turnID: presentation?.baseTurnID ?? workflowWorkItemTurnID(execution, item),
 				media: mediaItemsFromToolOutputItems(item.output?.tool?.contents),
 			});
 		}
@@ -610,6 +582,8 @@ function terminalActivityForExecution(snapshot: UnifiedSessionSnapshot): Workflo
 		const workflowDisplayName = workflowDisplayNameForExecution(snapshot, execution.id);
 		const hasBaseTurn = execution.workItems.some(item => item.type === WorkflowWorkItemType.BaseTurn);
 		const suppressOrdinaryForegroundCompletion =
+			presentation?.foreground === true &&
+			execution.workItems.length === 1 &&
 			hasBaseTurn &&
 			execution.outcome.kind === WorkflowExecutionOutcomeKind.Completed &&
 			!result?.present &&
@@ -635,7 +609,9 @@ function terminalActivityForExecution(snapshot: UnifiedSessionSnapshot): Workflo
 			summary:
 				execution.outcome.message?.trim() ||
 				(execution.outcome.kind === WorkflowExecutionOutcomeKind.Completed
-					? 'Completed without a published result.'
+					? result?.present
+						? 'The declared business result is available.'
+						: 'Completed without declared business output.'
 					: execution.outcome.kind === WorkflowExecutionOutcomeKind.Cancelled
 						? 'Execution was cancelled.'
 						: 'Execution failed.'),

@@ -12,6 +12,7 @@ import type { SessionToolCall, SessionToolResult } from '@/spec/session/base_too
 import type { UIConversation, UIConversationMessage } from '@/spec/session/ui_conversation';
 import type { UIMCPAppRenderTarget } from '@/spec/session/ui_mcp';
 import type { UIToolCall, UIToolOutput } from '@/spec/session/ui_tool';
+import type { WorkflowActionDescriptor } from '@/spec/session/workflow';
 import { ContentItemKind, RoleEnum, Status } from '@/spec/inference';
 import { SessionMessageRole, SessionOperationState, SessionTurnState } from '@/spec/session/base';
 import { SessionToolCallState, SessionToolResultKind } from '@/spec/session/base_tool';
@@ -398,7 +399,11 @@ function toolOutputFromResult(
 	};
 }
 
-function uiToolCallFromSession(call: SessionToolCall, turn?: Turn): UIToolCall {
+function uiToolCallFromSession(
+	call: SessionToolCall,
+	turn?: Turn,
+	actions: readonly WorkflowActionDescriptor[] = []
+): UIToolCall {
 	const displayName = call.displayName?.trim() || 'Tool';
 	return {
 		id: call.id,
@@ -417,7 +422,7 @@ function uiToolCallFromSession(call: SessionToolCall, turn?: Turn): UIToolCall {
 					turnID: turn.id,
 				}
 			: undefined,
-		sessionActions: sessionToolCallActions(call, turn),
+		sessionActions: sessionToolCallActions(call, actions),
 		providerManaged: call.providerManaged,
 		consumedByOperationID: call.consumedByOperationID,
 		waitID: call.waitID,
@@ -429,7 +434,8 @@ function uiToolCallFromSession(call: SessionToolCall, turn?: Turn): UIToolCall {
 
 export function projectSessionTurnToolActivity(
 	snapshot: SessionSnapshot,
-	turn: Turn | undefined
+	turn: Turn | undefined,
+	actions: readonly WorkflowActionDescriptor[] = []
 ): {
 	calls: UIToolCall[];
 	outputs: UIToolOutput[];
@@ -470,7 +476,7 @@ export function projectSessionTurnToolActivity(
 
 	return {
 		calls: composerCalls.map(c => {
-			return uiToolCallFromSession(c, turn);
+			return uiToolCallFromSession(c, turn, actions);
 		}),
 		outputs: results.map(({ call, result }) => toolOutputFromResult(result, call, turn, snapshot, appsByID)),
 	};

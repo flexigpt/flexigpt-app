@@ -31,8 +31,8 @@ export function defaultWorkflowAttachmentDestination(
 	const available = destinations ?? [];
 
 	return (
-		available.find(destination => destination.default)?.key ??
-		available.find(destination => destination.kind === WorkflowAttachmentDestinationKind.SharedMessage)?.key
+		available.find(destination => destination.kind === WorkflowAttachmentDestinationKind.SharedMessage)?.key ??
+		available.find(destination => destination.default)?.key
 	);
 }
 

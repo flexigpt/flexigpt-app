@@ -1,17 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import type { ArtifactRef } from '@/spec/artifact';
 import type { SessionID } from '@/spec/session/base_core';
 import type { UIWorkflowAdditionalInputValidation } from '@/spec/session/ui_workflow';
+import type { WorkflowSubmissionLimits } from '@/spec/session/workflow';
 import type {
+	WorkflowBindingDescriptor,
 	WorkflowCatalogOption,
 	WorkflowDestinationOverride,
 	WorkflowDestinationRef,
 	WorkflowEntryDescription,
-	WorkflowEntryParticipant,
 	WorkflowSelectionRequest,
 } from '@/spec/session/workflow_base';
 import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/spec/session/ui_workflow';
-import { WorkflowOptionAvailability, WorkflowParticipantKind } from '@/spec/session/workflow_base';
+import {
+	WorkflowBindingTargetFamily,
+	WorkflowOptionAvailability,
+	WorkflowParticipantKind,
+} from '@/spec/session/workflow_base';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
@@ -49,9 +55,11 @@ export interface WorkflowSessionDraft {
 	 */
 	submissionSelection?: WorkflowSelectionRequest;
 	loading: boolean;
-	agentBinding?: WorkflowEntryParticipant;
+	agentBinding?: WorkflowBindingDescriptor;
 	agentSelectionLabel: string;
 	requiresModel: boolean;
+	limits?: WorkflowSubmissionLimits;
+	setLimits: (limits?: WorkflowSubmissionLimits) => void;
 	destinationOverrides: WorkflowDestinationOverride[];
 	agentSelectionHelp: string;
 	error?: string;
@@ -62,7 +70,7 @@ export interface WorkflowSessionDraft {
 	inputModalOpen: boolean;
 	inputControl: WorkflowComposerInputControl;
 	selectWorkflow: (selection?: WorkflowSelectionRequest) => void;
-	selectWorkflowByArtifactID: (artifactID: string) => Promise<boolean>;
+	selectWorkflowByArtifactID: (artifactID: string, agent?: ArtifactRef) => Promise<boolean>;
 	reloadOptions: () => Promise<void>;
 	setData: (value: unknown) => void;
 	setRawData: (value: string) => void;
@@ -92,7 +100,7 @@ interface WorkflowDescriptionState {
 }
 
 interface WorkflowAgentSelectionPresentation {
-	binding?: WorkflowEntryParticipant;
+	binding?: WorkflowBindingDescriptor;
 	label: string;
 	help: string;
 }
@@ -152,16 +160,16 @@ function workflowAgentSelectionPresentation(
 		};
 	}
 
-	const agentParticipants = entry.participants.filter(
-		participant => participant.kind === WorkflowParticipantKind.Agent
+	const agentParticipants = entry.bindings.filter(
+		binding => binding.targetFamily === WorkflowBindingTargetFamily.Agent
 	);
-	const replaceableParticipants = agentParticipants.filter(participant => participant.replaceable);
+	const replaceableParticipants = agentParticipants.filter(binding => binding.allowReplacement);
 
 	if (replaceableParticipants.length === 1) {
 		const binding = replaceableParticipants[0];
 		return {
 			binding,
-			label: binding.displayName || 'Agent',
+			label: binding.effective?.displayName || binding.displayName || 'Agent',
 			help: `Agent selection applies to ${binding.displayName || 'the declared Agent role'} for the next execution.`,
 		};
 	}
@@ -169,7 +177,7 @@ function workflowAgentSelectionPresentation(
 	if (replaceableParticipants.length > 1) {
 		return {
 			label: 'Multiple Agent roles',
-			help: 'This Workflow has several replaceable Agent roles. Role-specific selection is not available in this composer yet.',
+			help: 'Open Workflow bindings to inspect and select each declared Agent role.',
 		};
 	}
 
@@ -203,6 +211,7 @@ export function useWorkflowSessionDraft(
 	const [inputDraft, setInputDraft] = useState<WorkflowInputDraft>(() => emptyInputDraft(''));
 	const [inputModalOpen, setInputModalOpen] = useState(false);
 	const [destinationOverrides, setDestinationOverrides] = useState<WorkflowDestinationOverride[]>([]);
+	const [limits, setLimits] = useState<WorkflowSubmissionLimits>();
 	const [entryRefresh, setEntryRefresh] = useState(0);
 	const [resetGeneration, setResetGeneration] = useState(0);
 	const inputDraftRef = useRef(inputDraft);
@@ -361,17 +370,40 @@ export function useWorkflowSessionDraft(
 	}, [loadOptions]);
 
 	const selectWorkflowByArtifactID = useCallback(
-		async (artifactID: string): Promise<boolean> => {
+		async (artifactID: string, agent?: ArtifactRef): Promise<boolean> => {
 			const available = options.length > 0 ? options : await workflowSessionManagementAPI.listWorkflowOptions();
-			const matches = available.filter(option => option.workflow.artifactID === artifactID.trim());
-			if (matches.length !== 1 || matches[0].availability !== WorkflowOptionAvailability.Available) {
+			const matches = artifactID.trim()
+				? available.filter(option => option.workflow.artifactID === artifactID.trim())
+				: [];
+			if (
+				artifactID.trim() &&
+				(matches.length !== 1 || matches[0].availability !== WorkflowOptionAvailability.Available)
+			) {
 				setCatalogError(
 					matches.length > 1 ? 'The starter Workflow selection is ambiguous.' : 'The requested Workflow is unavailable.'
 				);
 				return false;
 			}
 			setOptions(available);
-			selectWorkflow({ workflow: matches[0].workflow });
+			const nextSelection = matches[0] ? { workflow: matches[0].workflow } : undefined;
+			if (agent) {
+				const nextEntry = await workflowSessionManagementAPI.getWorkflowEntryDescription({
+					selection: nextSelection,
+				});
+				const agentBindings = nextEntry.bindings.filter(
+					binding => binding.targetFamily === WorkflowBindingTargetFamily.Agent && binding.allowReplacement
+				);
+				if (agentBindings.length !== 1) {
+					setCatalogError('Choose the intended Agent role under Workflow bindings.');
+					return false;
+				}
+				selectWorkflow({
+					workflow: nextEntry.workflow.workflow,
+					bindings: { [agentBindings[0].key]: agent },
+				});
+				return true;
+			}
+			selectWorkflow(nextSelection);
 			return true;
 		},
 		[options, selectWorkflow]
@@ -466,6 +498,7 @@ export function useWorkflowSessionDraft(
 		setInputModalOpen(false);
 		commitInput(emptyInputDraft(''));
 		setDestinationOverrides([]);
+		setLimits(undefined);
 		setResetGeneration(value => value + 1);
 	}, [commitInput, persistedKey]);
 
@@ -517,6 +550,8 @@ export function useWorkflowSessionDraft(
 		agentBinding: agentSelection.binding,
 		agentSelectionLabel: agentSelection.label,
 		requiresModel,
+		limits,
+		setLimits,
 		destinationOverrides,
 		agentSelectionHelp: agentSelection.help,
 		error: entryError ?? catalogError,
