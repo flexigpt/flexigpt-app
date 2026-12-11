@@ -82,12 +82,24 @@ export function collectWorkflowSessionReviewItems(
 	const linkedWorkflowWaitIDs = new Set(
 		workflow?.presentation.waitRelations.flatMap(relation => (relation.workflowWaitID ? [relation.workflowWaitID] : []))
 	);
+	const presentationForExecution = (executionID: string | undefined) =>
+		executionID
+			? workflow?.presentation.executions.find(presentation => presentation.executionID === executionID)
+			: undefined;
+	const workItemDisplayName = (executionID: string | undefined, workItemID: string | undefined) =>
+		presentationForExecution(executionID)?.workItems.find(workItem => workItem.id === workItemID)?.displayName;
+	const workflowDisplayName = (executionID: string | undefined) =>
+		presentationForExecution(executionID)?.workflow?.workflowName;
 
 	for (const turn of base?.turns ?? []) {
 		for (const wait of turn.waits ?? []) {
 			if (wait.status !== SessionWaitStatus.Pending && wait.status !== SessionWaitStatus.Resolving) {
 				continue;
 			}
+			const relation = workflow?.presentation.waitRelations.find(
+				candidate => candidate.baseTurnID === turn.id && candidate.baseWaitID === wait.id
+			);
+
 			output.push({
 				key: JSON.stringify([turn.sessionID, WorkflowSessionReviewOwner.Turn, turn.id, wait.id]),
 				sessionID: turn.sessionID,
@@ -96,6 +108,9 @@ export function collectWorkflowSessionReviewItems(
 				summary: wait.summary,
 				inputSchema: wait.inputSchema,
 				createdAt: wait.createdAt,
+				requestKind: wait.kind,
+				workflowDisplayName: workflowDisplayName(relation?.executionID),
+				participantDisplayName: workItemDisplayName(relation?.executionID, relation?.workItemID),
 				turnID: turn.id,
 				waitID: wait.id,
 				actions: actionsForWait({
@@ -116,6 +131,8 @@ export function collectWorkflowSessionReviewItems(
 			if (linkedWorkflowWaitIDs.has(wait.id)) {
 				continue;
 			}
+			const presentation = presentationForExecution(execution.id);
+
 			output.push({
 				key: JSON.stringify([execution.sessionID, WorkflowSessionReviewOwner.Workflow, execution.id, wait.id]),
 				sessionID: execution.sessionID,
@@ -124,6 +141,11 @@ export function collectWorkflowSessionReviewItems(
 				summary: wait.request.summary,
 				inputSchema: wait.request.inputSchema,
 				createdAt: wait.createdAt,
+				requestKind: wait.request.kind,
+				workflowDisplayName: presentation?.workflow?.workflowName,
+				participantDisplayName: presentation?.workItems.find(item => item.id === wait.workItemID)?.displayName,
+				assigneeUsers: wait.request.assignees?.users,
+				assigneeRoles: wait.request.assignees?.roles,
 				executionID: execution.id,
 				waitID: wait.id,
 				actions: actionsForWait({

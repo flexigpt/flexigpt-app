@@ -48,6 +48,7 @@ interface WorkflowExecutionDetailsModalProps {
 	onRetry: (item: WorkflowManualWorkItem) => void;
 	onUseResultInMessage?: () => void;
 	onPublishResult?: () => void;
+	onReuseExecution?: () => void;
 }
 
 interface ExecutionUsageRow {
@@ -208,6 +209,7 @@ export function WorkflowExecutionDetailsModal({
 	onRetry,
 	onUseResultInMessage,
 	onPublishResult,
+	onReuseExecution,
 }: WorkflowExecutionDetailsModalProps) {
 	if (!isOpen || !execution) {
 		return null;
@@ -563,6 +565,11 @@ export function WorkflowExecutionDetailsModal({
 				</div>
 
 				<ModalActions>
+					{invocation && onReuseExecution ? (
+						<button type="button" className="btn btn-neutral rounded-xl" onClick={onReuseExecution}>
+							New execution from these settings
+						</button>
+					) : null}
 					<button type="button" className="btn btn-primary rounded-xl" onClick={onClose}>
 						Close
 					</button>

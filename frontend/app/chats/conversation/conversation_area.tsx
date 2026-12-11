@@ -23,6 +23,7 @@ import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 import { RoleEnum } from '@/spec/inference';
 import { MCPExecutionMode } from '@/spec/mcp';
 import { SessionAutomationHoldScope, SessionOperationState } from '@/spec/session/base';
+import { SessionWaitResolution } from '@/spec/session/base_tool';
 import { UIToolCallStatus, UIToolOutputKind } from '@/spec/session/ui_tool';
 import { UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
 import {
@@ -31,6 +32,7 @@ import {
 	WorkflowCompensationState,
 	WorkflowConversationPublicationState,
 	WorkflowExecutionChildLifetime,
+	WorkflowWaitResolution,
 } from '@/spec/session/workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
@@ -47,8 +49,12 @@ import type { MCPAppModelContextUpdateEventDetail, MCPAppUIMessageEventDetail } 
 import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import type { WorkflowTimelineItem } from '@/chats/workflowsession/timeline';
-import type { WorkflowSessionReviewAction } from '@/chats/workflowsession/workflow_review_types';
+import type {
+	WorkflowSessionReviewAction,
+	WorkflowSessionReviewItem,
+} from '@/chats/workflowsession/workflow_review_types';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
+import type { WorkflowSessionRetainedCommand } from '@/chats/workflowsession/workflowsession_retained_commands';
 import { TabInputPane } from '@/chats/conversation/conversation_input_pane';
 import { useAttachmentsDropTarget } from '@/chats/conversation/use_attachments_drop_target';
 import { useInputRegistry } from '@/chats/conversation/use_input_registry';
@@ -84,6 +90,7 @@ import {
 	workflowCommandMeta,
 	workflowExecutionCommandMeta,
 	workflowSessionBaseCommandMeta,
+	WorkflowSessionCommandError,
 	workflowSessionCommandMeta,
 } from '@/chats/workflowsession/workflowsession_commands';
 import {
@@ -97,6 +104,13 @@ import {
 	formatWorkflowCanonicalValue,
 	workflowSessionLabels,
 } from '@/chats/workflowsession/workflowsession_presentation';
+import {
+	executeRetainedWorkflowSessionCommand,
+	findRetainedWorkflowSessionCommand,
+	removeRetainedWorkflowSessionCommand,
+	retainWorkflowSessionCommand,
+	WorkflowSessionRetainedCommandKind,
+} from '@/chats/workflowsession/workflowsession_retained_commands';
 
 const EMPTY_MESSAGES: UIConversationMessage[] = [];
 const EMPTY_DIFF_CANDIDATE_PATHS = new Map<string, string[]>();
@@ -185,6 +199,27 @@ function sessionActionErrorMessage(error: unknown): string {
 	}
 
 	return 'The Session Runtime could not accept this action.';
+}
+
+function sessionResolutionFromWorkflowResolution(
+	resolution: WorkflowWaitResolution
+): SessionWaitResolution | undefined {
+	switch (resolution) {
+		case WorkflowWaitResolution.ApproveOnce:
+			return SessionWaitResolution.ApproveOnce;
+		case WorkflowWaitResolution.ApproveAlways:
+			return SessionWaitResolution.ApproveAlways;
+		case WorkflowWaitResolution.DenyOnce:
+			return SessionWaitResolution.DenyOnce;
+		case WorkflowWaitResolution.DenyAlways:
+			return SessionWaitResolution.DenyAlways;
+		case WorkflowWaitResolution.Continue:
+			return SessionWaitResolution.Continue;
+		case WorkflowWaitResolution.Cancel:
+			return SessionWaitResolution.Cancel;
+		default:
+			return undefined;
+	}
 }
 
 function getMountedInputPaneSignature(
@@ -899,7 +934,7 @@ function isCurrentTurnCancellationConfirmation(
 
 	const tab = tabs.find(candidate => candidate.tabId === confirmation.tabId);
 	const snapshot = tab?.sessionSnapshot;
-	const turn = snapshot ? selectedSessionTurn(snapshot, tab?.activeTurnID) : undefined;
+	const turn = snapshot?.turns.find(candidate => candidate.id === confirmation.turnID);
 
 	return turn?.id === confirmation.turnID && getSessionTurnComposerState(turn).isActive;
 }
@@ -1521,11 +1556,38 @@ function ConversationAreaInner(
 		[activeTabId, focusComposerForTab, loadExternalMessageForTab]
 	);
 
+	const executeRetainedCommand = useCallback(async (entry: WorkflowSessionRetainedCommand, label: string) => {
+		const receipt = await executeRetainedWorkflowSessionCommand(workflowSessionManagementAPI, entry);
+
+		try {
+			const accepted = requireAcceptedWorkflowSessionCommand(receipt, label);
+			removeRetainedWorkflowSessionCommand(entry.commandID);
+			return accepted;
+		} catch (error) {
+			if (error instanceof WorkflowSessionCommandError && !error.receipt.accepted) {
+				removeRetainedWorkflowSessionCommand(entry.commandID);
+			}
+			throw error;
+		}
+	}, []);
+
 	const publishExecutionResult = useCallback(
 		async (executionID: string) => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
 			if (!tab?.sessionID) {
 				throw new Error('The owning conversation is unavailable.');
+			}
+
+			const subjectKey = `execution:${executionID}`;
+			const retained = findRetainedWorkflowSessionCommand({
+				kind: WorkflowSessionRetainedCommandKind.PublishExecutionResult,
+				sessionID: tab.sessionID,
+				subjectKey,
+			});
+			if (retained) {
+				await executeRetainedCommand(retained, 'Publish execution result');
+				await workflowSessionManagementAPI.refreshSession(tab.sessionID);
+				return;
 			}
 
 			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
@@ -1538,26 +1600,30 @@ function ConversationAreaInner(
 
 			const conversation = snapshot.base.session.conversation;
 			const currentMessage = conversation.messages.at(-1);
-			requireAcceptedWorkflowSessionCommand(
-				await workflowSessionManagementAPI.publishExecutionResult({
-					meta: workflowSessionCommandMeta({
-						expectedBaseRevision: snapshot.base.session.revision,
-						expectedWorkflowRevision: snapshot.workflow.workflowRevision,
-						expectedExecutionRevision: execution.revision,
-					}),
-					sessionID: tab.sessionID,
-					executionID,
-					boundary: {
-						revision: conversation.revision,
-						epoch: conversation.epoch,
-						...(currentMessage ? { messageID: currentMessage.id } : {}),
-					},
+			const command = {
+				meta: workflowSessionCommandMeta({
+					expectedBaseRevision: snapshot.base.session.revision,
+					expectedWorkflowRevision: snapshot.workflow.workflowRevision,
+					expectedExecutionRevision: execution.revision,
 				}),
-				'Publish execution result'
-			);
+				sessionID: tab.sessionID,
+				executionID,
+				boundary: {
+					revision: conversation.revision,
+					epoch: conversation.epoch,
+					...(currentMessage ? { messageID: currentMessage.id } : {}),
+				},
+			};
+			const retainedCommand = retainWorkflowSessionCommand({
+				kind: WorkflowSessionRetainedCommandKind.PublishExecutionResult,
+				sessionID: tab.sessionID,
+				subjectKey,
+				command,
+			});
+			await executeRetainedCommand(retainedCommand, 'Publish execution result');
 			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
 		},
-		[activeTabId]
+		[activeTabId, executeRetainedCommand]
 	);
 
 	const turnCommand = useCallback(
@@ -1854,7 +1920,11 @@ function ConversationAreaInner(
 	const cancelTurnForTab = useCallback(async (tabId: string, expectedTurnID?: string) => {
 		const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
 		const snapshot = tab?.sessionSnapshot;
-		const turn = snapshot ? selectedSessionTurn(snapshot, tab?.activeTurnID) : undefined;
+		const turn = snapshot
+			? expectedTurnID === undefined
+				? selectedSessionTurn(snapshot, tab?.activeTurnID)
+				: snapshot.turns.find(candidate => candidate.id === expectedTurnID)
+			: undefined;
 
 		if (
 			!tab?.sessionID ||
@@ -1951,16 +2021,29 @@ function ConversationAreaInner(
 		}
 
 		const snapshot = await workflowSessionManagementAPI.getTurnSnapshot(activeTurn.id);
-		if (snapshot.base.sessionID !== tab.sessionID) {
+		const turnID = snapshot.base.turn.id;
+		if (snapshot.base.sessionID !== tab.sessionID || turnID !== activeTurn.id) {
 			throw new Error('The response does not belong to this conversation.');
 		}
 		const turn = snapshot.base.turn;
 		if (!getSessionTurnComposerState(turn).isActive) {
 			throw new Error('The response has already settled.');
 		}
+		const descriptor = snapshot.actions.find(
+			action =>
+				action.owner === WorkflowActionOwner.Turn &&
+				action.turnID === turn.id &&
+				action.kind === (turn.controls.paused ? WorkflowActionKind.ResumeTurn : WorkflowActionKind.PauseTurn)
+		);
+		if (!descriptor?.available) {
+			throw new Error(descriptor?.disabledReason || 'This response action is no longer available.');
+		}
 
 		const command = {
-			meta: workflowSessionBaseCommandMeta(snapshot.base.sessionRevision, turn.revision),
+			meta: workflowSessionBaseCommandMeta(
+				descriptor.expectedBaseRevision ?? snapshot.base.sessionRevision,
+				descriptor.expectedTurnRevision ?? turn.revision
+			),
 			sessionID: tab.sessionID,
 			turnID: turn.id,
 		};
@@ -1974,18 +2057,20 @@ function ConversationAreaInner(
 	}, [activeTabId, activeTurn]);
 
 	const requestStopTurnForTab = useCallback(
-		(tabId: string) => {
+		(tabId: string, expectedTurnID?: string) => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
 			const snapshot = tab?.sessionSnapshot;
 			const turn = snapshot ? selectedSessionTurn(snapshot, tab?.activeTurnID) : undefined;
 
-			if (!turn || !getSessionTurnComposerState(turn).isActive) {
+			const target = expectedTurnID ? snapshot?.turns.find(candidate => candidate.id === expectedTurnID) : turn;
+
+			if (!target || !getSessionTurnComposerState(target).isActive) {
 				return;
 			}
 
 			setTurnCancellationConfirmation({
 				tabId,
-				turnID: turn.id,
+				turnID: target.id,
 			});
 		},
 		[setTurnCancellationConfirmation]
@@ -2049,52 +2134,109 @@ function ConversationAreaInner(
 		setSessionActionErrorState,
 	]);
 
-	const resolveReviewItem = useCallback(async (action: WorkflowSessionReviewAction) => {
-		if (action.owner === WorkflowSessionReviewOwner.Turn) {
-			const { item } = action;
-			const snapshot = await workflowSessionManagementAPI.getTurnSnapshot(item.turnID);
-			if (snapshot.base.sessionID !== item.sessionID) {
-				throw new Error('The request does not belong to the owning conversation.');
-			}
-			const wait = snapshot.base.turn.waits?.find(candidate => candidate.id === item.waitID);
-			if (!wait?.allowedResolutions?.includes(action.resolution)) {
-				throw new Error('This response action is no longer available.');
+	const resolveReviewItem = useCallback(
+		async (action: WorkflowSessionReviewAction) => {
+			if (action.owner === WorkflowSessionReviewOwner.Turn) {
+				const { item } = action;
+				const snapshot = await workflowSessionManagementAPI.getTurnSnapshot(item.turnID);
+				if (snapshot.base.sessionID !== item.sessionID) {
+					throw new Error('The request does not belong to the owning conversation.');
+				}
+				const descriptor = snapshot.actions.find(
+					candidate =>
+						candidate.owner === WorkflowActionOwner.Wait &&
+						candidate.waitID === item.waitID &&
+						candidate.turnID === item.turnID &&
+						candidate.kind === WorkflowActionKind.ResolveWait
+				);
+				const resolutionAvailable =
+					descriptor?.allowedResolutions?.some(
+						resolution => sessionResolutionFromWorkflowResolution(resolution) === action.resolution
+					) ?? false;
+				if (!descriptor?.available || !resolutionAvailable) {
+					throw new Error('This response action is no longer available.');
+				}
+
+				const retained = retainWorkflowSessionCommand({
+					kind: WorkflowSessionRetainedCommandKind.ResolveTurnWait,
+					sessionID: item.sessionID,
+					subjectKey: `turn:${item.turnID}:wait:${item.waitID}`,
+					command: {
+						meta: workflowSessionBaseCommandMeta(
+							descriptor.expectedBaseRevision ?? snapshot.base.sessionRevision,
+							descriptor.expectedTurnRevision ?? snapshot.base.turn.revision
+						),
+						sessionID: item.sessionID,
+						turnID: item.turnID,
+						waitID: item.waitID,
+						resolution: action.resolution,
+						...(action.input === undefined ? {} : { input: action.input }),
+					},
+				});
+
+				await executeRetainedCommand(retained, 'Resolve response request');
+				return;
 			}
 
-			requireAcceptedWorkflowSessionCommand(
-				await workflowSessionManagementAPI.resolveTurnWait({
-					meta: workflowSessionBaseCommandMeta(snapshot.base.sessionRevision, snapshot.base.turn.revision),
+			const { item } = action;
+			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(item.sessionID);
+			const execution = snapshot.workflow.executions.find(candidate => candidate.id === item.executionID);
+			const descriptor = snapshot.presentation.executions
+				.find(candidate => candidate.executionID === item.executionID)
+				?.actions.find(
+					candidate =>
+						candidate.owner === WorkflowActionOwner.Wait &&
+						candidate.waitID === item.waitID &&
+						candidate.executionID === item.executionID &&
+						candidate.kind === WorkflowActionKind.ResolveWait
+				);
+			if (!execution || !descriptor?.available || !descriptor.allowedResolutions?.includes(action.resolution)) {
+				throw new Error('This Workflow response action is no longer available.');
+			}
+
+			const retained = retainWorkflowSessionCommand({
+				kind: WorkflowSessionRetainedCommandKind.ResolveWorkflowWait,
+				sessionID: item.sessionID,
+				subjectKey: `execution:${item.executionID}:wait:${item.waitID}`,
+				command: {
+					meta: workflowExecutionCommandMeta(snapshot, execution),
 					sessionID: item.sessionID,
-					turnID: item.turnID,
+					executionID: item.executionID,
 					waitID: item.waitID,
 					resolution: action.resolution,
-					...(action.input === undefined ? {} : { input: action.input }),
-				}),
-				'Resolve response request'
-			);
-			return;
-		}
+					...(action.input === undefined ? {} : { response: action.input }),
+				},
+			});
 
-		const { item } = action;
-		const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(item.sessionID);
-		const execution = snapshot.workflow.executions.find(candidate => candidate.id === item.executionID);
-		const wait = execution?.waits.find(candidate => candidate.id === item.waitID);
-		if (!execution || !wait?.request.allowedResolutions.includes(action.resolution)) {
-			throw new Error('This Workflow response action is no longer available.');
-		}
+			await executeRetainedCommand(retained, 'Resolve Workflow request');
+		},
+		[executeRetainedCommand]
+	);
 
-		requireAcceptedWorkflowSessionCommand(
-			await workflowSessionManagementAPI.resolveWorkflowWait({
-				meta: workflowExecutionCommandMeta(snapshot, execution),
-				sessionID: item.sessionID,
-				executionID: item.executionID,
-				waitID: item.waitID,
-				resolution: action.resolution,
-				...(action.input === undefined ? {} : { response: action.input }),
-			}),
-			'Resolve Workflow request'
-		);
-	}, []);
+	const retryReviewItem = useCallback(
+		async (item: WorkflowSessionReviewItem) => {
+			const retained =
+				item.owner === WorkflowSessionReviewOwner.Turn
+					? findRetainedWorkflowSessionCommand({
+							kind: WorkflowSessionRetainedCommandKind.ResolveTurnWait,
+							sessionID: item.sessionID,
+							subjectKey: `turn:${item.turnID}:wait:${item.waitID}`,
+						})
+					: findRetainedWorkflowSessionCommand({
+							kind: WorkflowSessionRetainedCommandKind.ResolveWorkflowWait,
+							sessionID: item.sessionID,
+							subjectKey: `execution:${item.executionID}:wait:${item.waitID}`,
+						});
+
+			if (!retained) {
+				throw new Error('There is no retained response command to retry.');
+			}
+
+			await executeRetainedCommand(retained, 'Resolve response request');
+			await workflowSessionManagementAPI.refreshSession(item.sessionID);
+		},
+		[executeRetainedCommand]
+	);
 
 	const retrySessionDeletion = useCallback(async () => {
 		const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
@@ -2108,19 +2250,27 @@ function ConversationAreaInner(
 			throw new Error('Deletion cannot be retried yet.');
 		}
 
-		requireAcceptedWorkflowSessionCommand(
-			await workflowSessionManagementAPI.deleteSession({
-				meta: workflowSessionCommandMeta({
-					id: closing.retryCommandID ?? closing.commandID,
-					expectedBaseRevision: snapshot.base.session.revision,
-					expectedWorkflowRevision: snapshot.workflow.workflowRevision,
-				}),
+		const retained =
+			findRetainedWorkflowSessionCommand({
+				kind: WorkflowSessionRetainedCommandKind.DeleteSession,
 				sessionID: tab.sessionID,
-			}),
-			'Retry deletion'
-		);
+			}) ??
+			retainWorkflowSessionCommand({
+				kind: WorkflowSessionRetainedCommandKind.DeleteSession,
+				sessionID: tab.sessionID,
+				command: {
+					meta: workflowSessionCommandMeta({
+						id: closing.retryCommandID ?? closing.commandID,
+						expectedBaseRevision: snapshot.base.session.revision,
+						expectedWorkflowRevision: snapshot.workflow.workflowRevision,
+					}),
+					sessionID: tab.sessionID,
+				},
+			});
+
+		await executeRetainedCommand(retained, 'Retry deletion');
 		await workflowSessionManagementAPI.refreshSession(tab.sessionID);
-	}, [activeTabId]);
+	}, [activeTabId, executeRetainedCommand]);
 
 	const executeWorkflowWorkItem = useCallback(
 		async (item: WorkflowManualWorkItem) => {
@@ -2208,23 +2358,36 @@ function ConversationAreaInner(
 					}
 				: undefined;
 
-			requireAcceptedWorkflowSessionCommand(
-				await workflowSessionManagementAPI.registerWorkflowTriggers({
-					meta: workflowSessionCommandMeta({
-						expectedBaseRevision: snapshot.base.session.revision,
-						expectedWorkflowRevision: snapshot.workflow.workflowRevision,
-						expectedBindingGeneration: snapshot.selection?.generation,
-					}),
+			const subjectKey = `register:${triggerName}:${replaceTriggerIDs?.join(',') ?? ''}`;
+			const retained =
+				findRetainedWorkflowSessionCommand({
+					kind: WorkflowSessionRetainedCommandKind.RegisterTrigger,
 					sessionID: tab.sessionID,
-					...(selection ? { workflowSelection: selection } : {}),
-					triggerNames: [triggerName],
-					...(replaceTriggerIDs?.length ? { replaceTriggerIDs } : {}),
-				}),
-				'Register workflow trigger'
-			);
+					subjectKey,
+				}) ??
+				retainWorkflowSessionCommand({
+					kind: WorkflowSessionRetainedCommandKind.RegisterTrigger,
+					sessionID: tab.sessionID,
+					subjectKey,
+					command: {
+						meta: workflowSessionCommandMeta({
+							expectedBaseRevision: snapshot.base.session.revision,
+							expectedWorkflowRevision: snapshot.workflow.workflowRevision,
+							expectedBindingGeneration: snapshot.selection?.generation,
+						}),
+						sessionID: tab.sessionID,
+						...(selection ? { workflowSelection: selection } : {}),
+						configuration: snapshot.base.session.defaults,
+						...(selection?.bindings ? { bindings: selection.bindings } : {}),
+						triggerNames: [triggerName],
+						...(replaceTriggerIDs?.length ? { replaceTriggerIDs } : {}),
+					},
+				});
+
+			await executeRetainedCommand(retained, 'Register workflow trigger');
 			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
 		},
-		[activeTabId]
+		[activeTabId, executeRetainedCommand]
 	);
 
 	const setWorkflowTriggerState = useCallback(
@@ -2235,18 +2398,29 @@ function ConversationAreaInner(
 			}
 
 			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
-			requireAcceptedWorkflowSessionCommand(
-				await workflowSessionManagementAPI.setTriggerRegistrationState({
-					meta: workflowCommandMeta(snapshot.workflow.workflowRevision),
+			const subjectKey = `state:${triggerID}:${state}`;
+			const retained =
+				findRetainedWorkflowSessionCommand({
+					kind: WorkflowSessionRetainedCommandKind.SetTriggerState,
 					sessionID: tab.sessionID,
-					triggerID,
-					state,
-				}),
-				'Update workflow trigger'
-			);
+					subjectKey,
+				}) ??
+				retainWorkflowSessionCommand({
+					kind: WorkflowSessionRetainedCommandKind.SetTriggerState,
+					sessionID: tab.sessionID,
+					subjectKey,
+					command: {
+						meta: workflowCommandMeta(snapshot.workflow.workflowRevision),
+						sessionID: tab.sessionID,
+						triggerID,
+						state,
+					},
+				});
+
+			await executeRetainedCommand(retained, 'Update workflow trigger');
 			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
 		},
-		[activeTabId]
+		[activeTabId, executeRetainedCommand]
 	);
 
 	const removeWorkflowTrigger = useCallback(
@@ -2257,20 +2431,31 @@ function ConversationAreaInner(
 			}
 
 			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
-			requireAcceptedWorkflowSessionCommand(
-				await workflowSessionManagementAPI.removeTriggerRegistration({
-					meta: workflowSessionCommandMeta({
-						expectedBaseRevision: snapshot.base.session.revision,
-						expectedWorkflowRevision: snapshot.workflow.workflowRevision,
-					}),
+			const subjectKey = `remove:${triggerID}`;
+			const retained =
+				findRetainedWorkflowSessionCommand({
+					kind: WorkflowSessionRetainedCommandKind.RemoveTrigger,
 					sessionID: tab.sessionID,
-					triggerID,
-				}),
-				'Remove workflow trigger'
-			);
+					subjectKey,
+				}) ??
+				retainWorkflowSessionCommand({
+					kind: WorkflowSessionRetainedCommandKind.RemoveTrigger,
+					sessionID: tab.sessionID,
+					subjectKey,
+					command: {
+						meta: workflowSessionCommandMeta({
+							expectedBaseRevision: snapshot.base.session.revision,
+							expectedWorkflowRevision: snapshot.workflow.workflowRevision,
+						}),
+						sessionID: tab.sessionID,
+						triggerID,
+					},
+				});
+
+			await executeRetainedCommand(retained, 'Remove workflow trigger');
 			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
 		},
-		[activeTabId]
+		[activeTabId, executeRetainedCommand]
 	);
 
 	const disposeTabRuntime = useCallback(
@@ -2395,6 +2580,55 @@ function ConversationAreaInner(
 		}
 	}, []);
 
+	const reuseExecutionSettings = useCallback(
+		async (executionID: string) => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
+			if (!tab?.sessionID) {
+				throw new Error('The owning conversation is unavailable.');
+			}
+
+			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+			const execution = snapshot.workflow.executions.find(candidate => candidate.id === executionID);
+			const presentation = snapshot.presentation.executions.find(candidate => candidate.executionID === executionID);
+			if (!execution?.origin || !presentation?.invocation) {
+				throw new Error('The accepted execution settings are unavailable.');
+			}
+
+			const sourceMessage = execution.origin.inputMessageID
+				? snapshot.base.session.conversation.messages.find(message => message.id === execution.origin?.inputMessageID)
+				: undefined;
+			const workflowSelection: WorkflowSelectionRequest = {
+				workflow: {
+					rootID: execution.origin.workflow.rootID,
+					artifactID: execution.origin.workflow.artifactID,
+					expectedRevision: execution.origin.workflow.revision,
+					expectedDigest: execution.origin.workflow.digest,
+				},
+				...(execution.origin.bindings ? { bindings: execution.origin.bindings } : {}),
+			};
+
+			const loaded = loadExternalMessageForTab(tab.tabId, {
+				text: sourceMessage?.text ?? '',
+				sessionConfiguration: presentation.invocation.configuration,
+				attachmentHandles: sourceMessage?.attachments,
+				workflowSelection,
+				workflowData: presentation.invocation.input,
+				workflowDestinationOverrides: presentation.invocation.destinationOverrides,
+				workflowLimits: {
+					turn: presentation.invocation.turnLimits,
+					execution: presentation.invocation.executionLimits,
+				},
+			});
+
+			if (!loaded) {
+				throw new Error('The execution settings could not be restored into the composer.');
+			}
+
+			focusComposerForTab(tab.tabId);
+		},
+		[activeTabId, focusComposerForTab, loadExternalMessageForTab]
+	);
+
 	const itemContent = useCallback(
 		(
 			item: WorkflowTimelineItem,
@@ -2470,7 +2704,17 @@ function ConversationAreaInner(
 							}
 						>
 							{turn && activeTab?.sessionSnapshot ? (
-								<WorkflowTurnActivity snapshot={activeTab.sessionSnapshot} turn={turn} />
+								<WorkflowTurnActivity
+									snapshot={activeTab.sessionSnapshot}
+									turn={turn}
+									actions={activeActions}
+									onTogglePause={() => {
+										runSessionAction(toggleResponsePause);
+									}}
+									onStop={() => {
+										requestStopTurnForTab(activeTabId, turn.id);
+									}}
+								/>
 							) : null}
 						</WorkflowActivityCard>
 					</>
@@ -2508,9 +2752,12 @@ function ConversationAreaInner(
 			activeEditingMessageId,
 			beginEditMessageAndShowComposer,
 			activeTab,
+			activeActions,
 			revealPublishedMessage,
 			publishExecutionResult,
 			openExecutionResultInMessage,
+			requestStopTurnForTab,
+			toggleResponsePause,
 			setExecutionDetails,
 			runSessionAction,
 		]
@@ -2753,6 +3000,7 @@ function ConversationAreaInner(
 							<WorkflowRuntimeControls
 								execution={hasActiveForegroundExecution ? activeForegroundExecution : undefined}
 								turn={activeTurnComposerState.isActive ? activeTurn : undefined}
+								actions={activeActions}
 								showAutomation={showAutomationRunControl}
 								automationHeld={automationHoldEnabled}
 								onToggleWorkflowPause={() => {
@@ -2870,6 +3118,7 @@ function ConversationAreaInner(
 									<TabInputPane
 										key={tab.tabId}
 										tabId={tab.tabId}
+										tabID={tab.tabId}
 										sessionID={tab.sessionID}
 										active={tab.tabId === selectedTabId}
 										visible={tab.tabId === selectedTabId && composerVisible}
@@ -2999,6 +3248,9 @@ function ConversationAreaInner(
 					onUseResultInMessage={() => {
 						runSessionAction(() => openExecutionResultInMessage(inspectedExecution.id));
 					}}
+					onReuseExecution={() => {
+						runSessionAction(() => reuseExecutionSettings(inspectedExecution.id));
+					}}
 					onPublishResult={() => {
 						runSessionAction(() => publishExecutionResult(inspectedExecution.id));
 					}}
@@ -3012,6 +3264,9 @@ function ConversationAreaInner(
 					setReviewOpen(false);
 				}}
 				onResolve={resolveReviewItem}
+				onRetryRetained={item => {
+					return retryReviewItem(item);
+				}}
 			/>
 
 			{activeWorkflowSnapshot && activeTab?.sessionID ? (

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import type { ArtifactRef } from '@/spec/artifact';
 import type { SessionID } from '@/spec/session/base_core';
@@ -45,6 +45,16 @@ export interface WorkflowComposerInputControl {
 	open: () => void;
 }
 
+export interface WorkflowSessionDraftSnapshot {
+	selection?: WorkflowSelectionRequest;
+	data?: unknown;
+	rawData: string;
+	origin: UIWorkflowInputOrigin;
+	parseError?: string;
+	destinationOverrides: WorkflowDestinationOverride[];
+	limits?: WorkflowSubmissionLimits;
+}
+
 export interface WorkflowSessionDraft {
 	options: WorkflowCatalogOption[];
 	entry?: WorkflowEntryDescription;
@@ -79,6 +89,9 @@ export interface WorkflowSessionDraft {
 	setDestinationOverride: (override: WorkflowDestinationOverride) => void;
 	clearDestinationOverride: (destination: WorkflowDestinationRef) => void;
 	removeDestinationOverride: (destination: WorkflowDestinationRef) => void;
+	captureSnapshot: () => WorkflowSessionDraftSnapshot;
+	restoreSnapshot: (snapshot: WorkflowSessionDraftSnapshot) => void;
+	clearSubmissionDraft: () => void;
 	restoreDestinationOverrides: (overrides: WorkflowDestinationOverride[]) => void;
 	clearDestinationOverrides: () => void;
 	openInputModal: () => void;
@@ -214,9 +227,13 @@ export function useWorkflowSessionDraft(
 	const [limits, setLimits] = useState<WorkflowSubmissionLimits>();
 	const [entryRefresh, setEntryRefresh] = useState(0);
 	const [resetGeneration, setResetGeneration] = useState(0);
+	const [snapshotRestoreVersion, setSnapshotRestoreVersion] = useState(0);
 	const inputDraftRef = useRef(inputDraft);
 	const entryRequestRef = useRef(0);
 	const catalogRequestRef = useRef(0);
+	const pendingSnapshotRestoreRef = useRef<{ key: string; snapshot: WorkflowSessionDraftSnapshot } | undefined>(
+		undefined
+	);
 
 	const persistedKey = workflowSelectionKey(persistedSelection);
 	const localSelectionApplies = localSelection?.baseKey === persistedKey;
@@ -312,8 +329,28 @@ export function useWorkflowSessionDraft(
 		// oxlint-disable-next-line react/exhaustive-deps
 	}, [descriptionKey, commitInput]);
 
+	useLayoutEffect(() => {
+		const pending = pendingSnapshotRestoreRef.current;
+
+		if (!pending || pending.key !== requestedKey) {
+			return;
+		}
+
+		commitInput({
+			key: draftKey,
+			value: pending.snapshot.data === undefined ? undefined : structuredClone(pending.snapshot.data),
+			raw: pending.snapshot.rawData,
+			origin: pending.snapshot.origin,
+			...(pending.snapshot.parseError ? { parseError: pending.snapshot.parseError } : {}),
+		});
+		pendingSnapshotRestoreRef.current = undefined;
+	}, [commitInput, draftKey, requestedKey, snapshotRestoreVersion]);
+
 	const selectedOption = entry?.workflow ?? options.find(option => optionMatches(option, requestedSelection));
-	const selection = requestedSelection ?? (entry ? { workflow: structuredClone(entry.workflow.workflow) } : undefined);
+	const selection = useMemo(
+		() => requestedSelection ?? (entry ? { workflow: structuredClone(entry.workflow.workflow) } : undefined),
+		[entry, requestedSelection]
+	);
 
 	const validateValue = useCallback(
 		(text: string): UIWorkflowAdditionalInputValidation => {
@@ -447,6 +484,45 @@ export function useWorkflowSessionDraft(
 		setDestinationOverrides(previous => removeWorkflowDestinationOverride(previous, destination));
 	}, []);
 
+	const captureSnapshot = useCallback((): WorkflowSessionDraftSnapshot => {
+		const draft = inputDraftRef.current.key === draftKey ? inputDraftRef.current : emptyInputDraft(draftKey);
+
+		return {
+			...(selection ? { selection: structuredClone(selection) } : {}),
+			...(draft.value === undefined ? {} : { data: structuredClone(draft.value) }),
+			rawData: draft.raw,
+			origin: draft.origin,
+			...(draft.parseError ? { parseError: draft.parseError } : {}),
+			destinationOverrides: structuredClone(destinationOverrides),
+			...(limits ? { limits: structuredClone(limits) } : {}),
+		};
+	}, [destinationOverrides, draftKey, limits, selection]);
+
+	const restoreSnapshot = useCallback(
+		(snapshot: WorkflowSessionDraftSnapshot) => {
+			const nextSelection = snapshot.selection ? structuredClone(snapshot.selection) : undefined;
+			const nextKey = workflowSelectionKey(nextSelection);
+
+			pendingSnapshotRestoreRef.current = {
+				key: nextKey,
+				snapshot: structuredClone(snapshot),
+			};
+			setSnapshotRestoreVersion(version => version + 1);
+			setLocalSelection(
+				nextKey === persistedKey
+					? undefined
+					: {
+							baseKey: persistedKey,
+							selection: nextSelection,
+						}
+			);
+			setDestinationOverrides(structuredClone(snapshot.destinationOverrides));
+			setLimits(snapshot.limits === undefined ? undefined : structuredClone(snapshot.limits));
+			setInputModalOpen(false);
+		},
+		[persistedKey]
+	);
+
 	const restoreDestinationOverrides = useCallback((overrides: WorkflowDestinationOverride[]) => {
 		setDestinationOverrides(overrides);
 	}, []);
@@ -493,6 +569,13 @@ export function useWorkflowSessionDraft(
 		});
 	}, [commitInput, draftKey, entry?.input?.defaultValue]);
 
+	const clearSubmissionDraft = useCallback(() => {
+		resetData();
+		setDestinationOverrides([]);
+		setLimits(undefined);
+		setInputModalOpen(false);
+	}, [resetData]);
+
 	const reset = useCallback(() => {
 		setLocalSelection({ baseKey: persistedKey });
 		setInputModalOpen(false);
@@ -500,6 +583,7 @@ export function useWorkflowSessionDraft(
 		setDestinationOverrides([]);
 		setLimits(undefined);
 		setResetGeneration(value => value + 1);
+		pendingSnapshotRestoreRef.current = undefined;
 	}, [commitInput, persistedKey]);
 
 	const dataForSubmission = useCallback(
@@ -571,6 +655,9 @@ export function useWorkflowSessionDraft(
 		setDestinationOverride,
 		clearDestinationOverride,
 		removeDestinationOverride,
+		captureSnapshot,
+		restoreSnapshot,
+		clearSubmissionDraft,
 		restoreDestinationOverrides,
 		clearDestinationOverrides,
 		openInputModal: () => {

@@ -7,7 +7,7 @@ import type {
 	WorkflowTriggerID,
 	WorkflowTriggerRegistrationPresentation,
 } from '@/spec/session/workflow';
-import type { WorkflowEntryDescription } from '@/spec/session/workflow_base';
+import type { WorkflowEntryDescription, WorkflowEntryTrigger } from '@/spec/session/workflow_base';
 import { WorkflowTriggerKind, WorkflowTriggerRegistrationState } from '@/spec/session/workflow';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
@@ -17,6 +17,7 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
+import { WorkflowValue } from '@/chats/workflowsession/workflow_value';
 import { humanizeWorkflowState } from '@/chats/workflowsession/workflowsession_presentation';
 
 interface WorkflowTriggersModalProps {
@@ -87,6 +88,60 @@ function registrationTitle(
 	);
 }
 
+function capturedConfigurationFacts(registration: WorkflowTriggerRegistrationPresentation): string[] {
+	const configuration = registration.invocation?.configuration;
+	if (!configuration) {
+		return ['Workflow defaults'];
+	}
+
+	// oxlint-disable-next-line unicorn/prefer-spread
+	return [
+		configuration.model ? 'Model selection' : undefined,
+		configuration.agent ? 'Agent selection' : undefined,
+		configuration.workspace ? 'Workspace selection' : undefined,
+		(configuration.instructions?.length ?? 0) > 0 ? 'Instruction overrides' : undefined,
+		(configuration.tools?.length ?? 0) > 0 ? 'Tool overrides' : undefined,
+		(configuration.skills?.length ?? 0) > 0 ? 'Skill overrides' : undefined,
+		(configuration.mcp?.length ?? 0) > 0 ? 'MCP overrides' : undefined,
+	]
+		.filter((value): value is string => value !== undefined)
+		.concat(['Workflow defaults']);
+}
+
+function CapturedInvocationReview({
+	registration,
+	entry,
+}: {
+	registration: WorkflowTriggerRegistrationPresentation;
+	entry?: WorkflowEntryDescription;
+}) {
+	const invocation = registration.invocation;
+	if (!invocation) {
+		return <p className="text-base-content/60 mt-3 text-xs">The trigger uses declared Workflow defaults.</p>;
+	}
+
+	const bindings = Object.keys(invocation.bindings ?? {}).map(key => {
+		return entry?.bindings.find(binding => binding.key === key)?.displayName || 'Workflow binding';
+	});
+
+	return (
+		<details className="border-base-content/10 mt-3 rounded-xl border p-2">
+			<summary className="cursor-pointer text-xs font-medium">Captured trigger invocation</summary>
+			<div className="mt-3 space-y-2 text-xs">
+				<p>Workflow, bindings, configuration, and limits below are fixed for future trigger occurrences.</p>
+				<p>Configuration: {capturedConfigurationFacts(registration).join(' · ')}</p>
+				{bindings.length > 0 ? <p>Binding selections: {bindings.join(', ')}</p> : null}
+				{invocation.turnLimits ? (
+					<WorkflowValue value={invocation.turnLimits} label="Captured response limits" />
+				) : null}
+				{invocation.executionLimits ? (
+					<WorkflowValue value={invocation.executionLimits} label="Captured execution limits" />
+				) : null}
+			</div>
+		</details>
+	);
+}
+
 export function WorkflowTriggersModal({
 	isOpen,
 	sessionID,
@@ -99,6 +154,7 @@ export function WorkflowTriggersModal({
 }: WorkflowTriggersModalProps) {
 	const [entry, setEntry] = useState<WorkflowEntryDescription>();
 	const selectionGeneration = snapshot.selection?.generation;
+	const [activationTarget, setActivationTarget] = useState<WorkflowEntryTrigger>();
 	const registrations = snapshot.workflow.triggers;
 
 	useEffect(() => {
@@ -148,6 +204,37 @@ export function WorkflowTriggersModal({
 				/>
 
 				<div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
+					{activationTarget ? (
+						<section className="border-info/30 bg-info/10 rounded-xl border p-3">
+							<h2 className="text-sm font-medium">Review trigger activation</h2>
+							<p className="mt-1 text-xs">
+								{activationTarget.displayName || 'This trigger'} will capture the currently selected Workflow, binding
+								selections, and conversation defaults. Future composer changes do not modify the registration.
+							</p>
+							<div className="mt-3 flex flex-wrap gap-2">
+								<button
+									type="button"
+									className="btn btn-primary btn-sm rounded-xl"
+									onClick={() => {
+										onRegister(activationTarget.name);
+										setActivationTarget(undefined);
+									}}
+								>
+									Capture and activate
+								</button>
+								<button
+									type="button"
+									className="btn btn-ghost btn-sm rounded-xl"
+									onClick={() => {
+										setActivationTarget(undefined);
+									}}
+								>
+									Cancel
+								</button>
+							</div>
+						</section>
+					) : null}
+
 					<section className="space-y-2">
 						<div className="flex items-center gap-2">
 							<FiGitBranch size={15} aria-hidden="true" />
@@ -175,7 +262,7 @@ export function WorkflowTriggersModal({
 													type="button"
 													className="btn btn-primary btn-sm rounded-xl"
 													onClick={() => {
-														onRegister(trigger.name);
+														setActivationTarget(trigger);
 													}}
 												>
 													<FiPlay size={13} />
@@ -259,6 +346,7 @@ export function WorkflowTriggersModal({
 											))}
 											<div>{capturedInvocationSummary(registration)}</div>
 										</div>
+										<CapturedInvocationReview registration={registration} entry={entry} />
 									</section>
 								);
 							})

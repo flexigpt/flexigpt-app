@@ -1,4 +1,4 @@
-import type { SessionCommandMeta, SessionRevision } from '@/spec/session/base_core';
+import type { CommandID, SessionCommandMeta, SessionRevision } from '@/spec/session/base_core';
 import type {
 	UnifiedSessionSnapshot,
 	WorkflowCommandMeta,
@@ -33,10 +33,11 @@ export function workflowCommandMeta(expectedWorkflowRevision?: SessionRevision):
 
 export function workflowSessionBaseCommandMeta(
 	baseRevision?: SessionRevision,
-	turnRevision?: SessionRevision
+	turnRevision?: SessionRevision,
+	id?: CommandID
 ): SessionCommandMeta {
 	return {
-		id: commandID(),
+		id: id ?? commandID(),
 		...(baseRevision === undefined ? {} : { expectedSessionRevision: baseRevision }),
 		...(turnRevision === undefined ? {} : { expectedTurnRevision: turnRevision }),
 	};

@@ -21,6 +21,7 @@ import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
+import { WorkflowDestinationInvocationModal } from '@/chats/workflowsession/workflow_destination_invocation_modal';
 import {
 	workflowDestinationKey,
 	workflowDestinationOverrideFor,
@@ -149,6 +150,11 @@ interface DirectSettingsTarget {
 	schema?: ToolJSONSchema;
 }
 
+interface InvocationSettingsTarget {
+	destinationKey: string;
+	title: string;
+}
+
 function hasInvocationConfiguration(value: SessionInvocationDefaultsOverride | undefined): boolean {
 	return value !== undefined && Object.keys(value).length > 0;
 }
@@ -167,6 +173,7 @@ export function WorkflowDestinationOverridesModal({
 	const [workflowOptions, setWorkflowOptions] = useState<DestinationTargetOption[]>([]);
 	const [mcpServerOptions, setMCPServerOptions] = useState<DestinationTargetOption[]>([]);
 	const [directSettingsTarget, setDirectSettingsTarget] = useState<DirectSettingsTarget>();
+	const [invocationSettingsTarget, setInvocationSettingsTarget] = useState<InvocationSettingsTarget>();
 	const [hasSavedPreferences, setHasSavedPreferences] = useState(false);
 	const [loading, setLoading] = useState(false);
 	const selectionKeyValue = JSON.stringify(draft.selection);
@@ -319,6 +326,11 @@ export function WorkflowDestinationOverridesModal({
 		? summary?.destinations.find(
 				destination => workflowDestinationKey(destination.destination) === directSettingsTarget.destinationKey
 			)?.destination
+		: undefined;
+	const activeInvocationDestination = invocationSettingsTarget
+		? summary?.destinations.find(
+				destination => workflowDestinationKey(destination.destination) === invocationSettingsTarget.destinationKey
+			)
 		: undefined;
 	const directArguments =
 		activeDirectOverride === undefined
@@ -481,6 +493,20 @@ export function WorkflowDestinationOverridesModal({
 									</div>
 								) : null}
 
+								{destination.capabilities.supportsInvocationConfiguration && !supportsDirectSettings ? (
+									<button
+										type="button"
+										className="btn btn-ghost btn-xs rounded-lg"
+										onClick={() => {
+											setInvocationSettingsTarget({
+												destinationKey: workflowDestinationKey(destination.destination),
+												title: destination.displayName || 'Workflow destination',
+											});
+										}}
+									>
+										Configure destination settings
+									</button>
+								) : null}
 								{destination.capabilities.supportsInvocationConfiguration &&
 								hasInvocationConfiguration(sharedInvocationConfiguration) ? (
 									<div className="flex flex-wrap items-center gap-2">
@@ -617,6 +643,47 @@ export function WorkflowDestinationOverridesModal({
 							},
 						});
 						setDirectSettingsTarget(undefined);
+					}}
+				/>
+			) : null}
+			{invocationSettingsTarget && activeInvocationDestination ? (
+				<WorkflowDestinationInvocationModal
+					key={invocationSettingsTarget.destinationKey}
+					isOpen
+					destination={activeInvocationDestination}
+					contributions={activeInvocationDestination.contributions}
+					value={
+						workflowDestinationOverrideFor(draft.destinationOverrides, activeInvocationDestination.destination)
+							?.configuration
+					}
+					agents={agents}
+					models={models}
+					onClose={() => {
+						setInvocationSettingsTarget(undefined);
+					}}
+					onSave={configuration => {
+						const destination = activeInvocationDestination.destination;
+						const current = workflowDestinationOverrideFor(draft.destinationOverrides, destination);
+						if (!configuration) {
+							if (!current?.target && !current?.direct) {
+								draft.removeDestinationOverride(destination);
+								return;
+							}
+							draft.setDestinationOverride({
+								destination,
+								state: WorkflowDestinationOverrideState.Set,
+								...(current.target ? { target: current.target } : {}),
+								...(current.direct ? { direct: current.direct } : {}),
+							});
+							return;
+						}
+						draft.setDestinationOverride({
+							destination,
+							state: WorkflowDestinationOverrideState.Set,
+							...(current?.target ? { target: current.target } : {}),
+							...(current?.direct ? { direct: current.direct } : {}),
+							configuration,
+						});
 					}}
 				/>
 			) : null}

@@ -138,6 +138,8 @@ export interface EditorAreaHandle {
 	setWorkspaceSelectionFromMessage: (selection?: WorkspaceConversationSelection, syncSkills?: boolean) => void;
 	restoreSessionConfiguration: (configuration: SessionConfiguration) => Promise<void>;
 	isDraftUnchanged: (identity: string) => boolean;
+	captureDraft: () => EditorExternalMessage;
+	restoreDraft: (draft: EditorExternalMessage) => void;
 	acknowledgeSubmission: (identity: string) => boolean;
 }
 
@@ -1237,8 +1239,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				onDraftTextChange(incoming.text ?? '');
 				loadAttachmentsFromMessage(incoming.attachments);
 				setAttachmentHandles(structuredClone(incoming.attachmentHandles ?? []));
-				setWorkflowAttachmentRoutes({});
 				setWorkflowResultSource(incoming.workflowResultSource);
+				setWorkflowAttachmentRoutes(structuredClone(incoming.workflowAttachmentRoutes ?? {}));
 
 				const replaceContext = incoming.isEditing === true;
 				if (replaceContext || incoming.toolChoices !== undefined) {
@@ -1329,6 +1331,44 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			workspace,
 		]
 	);
+
+	const captureDraft = useCallback((): EditorExternalMessage => {
+		const attachedChoices = getAttachedTools(editor);
+		const finalChoices = dedupeToolChoices([
+			...attachedChoices,
+			...conversationToolsToChoices(conversationToolsState),
+			...buildWebSearchChoicesForSubmit(webSearchTemplates),
+		]);
+
+		return {
+			text: editor.api.string([]),
+			attachments: structuredClone(attachments),
+			attachmentHandles: structuredClone(attachmentHandles),
+			toolChoices: structuredClone(finalChoices),
+			mcpContext: mcp.mcpContext ? structuredClone(mcp.mcpContext) : undefined,
+			mcpAppContextUpdates: structuredClone(mcpAppContextUpdates),
+			toolOutputs: structuredClone(toolOutputs),
+			enabledSkillRefs: structuredClone(getCurrentInstalledEnabledSkillRefs()),
+			activeSkillRefs: structuredClone(getCurrentInstalledActiveSkillRefs()),
+			workspaceSelection: workspace.getSelectionSnapshot(),
+			workflowResultSource: workflowResultSource ? structuredClone(workflowResultSource) : undefined,
+			workflowAttachmentRoutes: structuredClone(workflowAttachmentRoutes),
+		};
+	}, [
+		attachmentHandles,
+		attachments,
+		conversationToolsState,
+		editor,
+		getCurrentInstalledActiveSkillRefs,
+		getCurrentInstalledEnabledSkillRefs,
+		mcp.mcpContext,
+		mcpAppContextUpdates,
+		toolOutputs,
+		webSearchTemplates,
+		workflowAttachmentRoutes,
+		workflowResultSource,
+		workspace,
+	]);
 
 	const setDraftText = useCallback(
 		(text: string) => {
@@ -1625,6 +1665,10 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			},
 			restoreSessionConfiguration,
 			isDraftUnchanged: identity => getDraftIdentityRef.current() === identity,
+			captureDraft,
+			restoreDraft: draft => {
+				loadExternalMessage(draft);
+			},
 			acknowledgeSubmission: identity => {
 				if (getDraftIdentityRef.current() !== identity) {
 					return false;
@@ -1637,6 +1681,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		[
 			applyConversationToolsFromChoices,
 			applyAttachmentsDrop,
+			captureDraft,
 			applyInstalledSkillSelectionState,
 			applySkillSelectionState,
 			applyWebSearchFromChoices,

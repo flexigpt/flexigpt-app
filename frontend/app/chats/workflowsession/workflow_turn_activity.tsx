@@ -1,5 +1,7 @@
 import type { SessionSnapshot, Turn } from '@/spec/session/base';
+import type { WorkflowActionDescriptor } from '@/spec/session/workflow';
 import { RoleEnum, Status } from '@/spec/inference';
+import { WorkflowActionKind, WorkflowActionOwner } from '@/spec/session/workflow';
 
 import { ChatMessage } from '@/chats/messages/message';
 import { projectSessionTurnTranscript } from '@/chats/workflowsession/base_projection';
@@ -7,10 +9,32 @@ import { projectSessionTurnTranscript } from '@/chats/workflowsession/base_proje
 interface WorkflowTurnActivityProps {
 	snapshot: SessionSnapshot;
 	turn: Turn;
+	actions?: readonly WorkflowActionDescriptor[];
+	onTogglePause?: () => void;
+	onStop?: () => void;
 }
 
-export function WorkflowTurnActivity({ snapshot, turn }: WorkflowTurnActivityProps) {
+export function WorkflowTurnActivity({
+	snapshot,
+	turn,
+	actions = [],
+	onTogglePause,
+	onStop,
+}: WorkflowTurnActivityProps) {
 	const messages = projectSessionTurnTranscript(snapshot, turn);
+	const pauseAction = actions.find(
+		action =>
+			action.owner === WorkflowActionOwner.Turn &&
+			action.turnID === turn.id &&
+			action.kind === (turn.controls.paused ? WorkflowActionKind.ResumeTurn : WorkflowActionKind.PauseTurn)
+	);
+	const stopAction = actions.find(
+		action =>
+			action.owner === WorkflowActionOwner.Turn &&
+			action.turnID === turn.id &&
+			action.kind === WorkflowActionKind.CancelTurn
+	);
+	const hasControls = Boolean(pauseAction || stopAction);
 
 	return (
 		<section className="mt-3 min-w-0" aria-label="Participant response">
@@ -18,6 +42,33 @@ export function WorkflowTurnActivity({ snapshot, turn }: WorkflowTurnActivityPro
 				<p className="text-base-content/60 mb-2 text-xs">
 					Private participant transcript. Viewing it does not publish it to conversation history.
 				</p>
+			) : null}
+			{hasControls ? (
+				<div className="border-base-content/10 mb-2 flex flex-wrap items-center gap-2 rounded-xl border p-2 text-xs">
+					<span className="text-base-content/70">Participant response controls</span>
+					{pauseAction && onTogglePause ? (
+						<button
+							type="button"
+							className="btn btn-ghost btn-xs rounded-lg"
+							disabled={!pauseAction.available}
+							title={pauseAction.disabledReason}
+							onClick={onTogglePause}
+						>
+							{turn.controls.paused ? 'Resume response' : 'Pause response'}
+						</button>
+					) : null}
+					{stopAction && onStop ? (
+						<button
+							type="button"
+							className="btn btn-ghost btn-xs text-error rounded-lg"
+							disabled={!stopAction.available}
+							title={stopAction.disabledReason}
+							onClick={onStop}
+						>
+							Stop response
+						</button>
+					) : null}
+				</div>
 			) : null}
 
 			{messages.length === 0 ? (

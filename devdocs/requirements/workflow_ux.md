@@ -2386,13 +2386,33 @@ or desktop-verified changes.
       The UI now reports the retained unavailable selection truthfully.
 - [x] F15: A hidden composer's additional-input modal could remain open.
       Dialog visibility now follows its owning active composer.
-- [ ] F16: Complete per-destination invocation editing for instructions,
-      Tools, Skills, MCP, Workspace, exclusions, replacement, and clear.
-- [ ] F17: Retain exact continuation, review, publication, and trigger
-      commands across interrupted responses and navigation.
-- [ ] F18: Complete historical execution reuse and pre-edit draft restoration.
-- [ ] F19: Finish action-descriptor integration for floating Turn controls,
-      review resolution sets, and isolated participant controls.
-- [ ] F20: Complete field-oriented review views and trigger capture review.
+- [ ] F16: Complete remaining per-destination invocation editing for detailed
+      MCP resource, prompt, and Tool policy configuration and for all
+      collection-source-specific exclusion cases.
+- [x] F17: Retain exact continuation staging, continuation, review,
+      result-publication, trigger, and deletion commands across interrupted
+      responses and navigation. Retained commands are replayed with their
+      original identities and values.
+- [x] F18: Restore a pre-edit Composer draft after edit cancellation and
+      create a new preparation draft from accepted historical Execution input,
+      configuration, destination overrides, limits, and Workflow selection.
+- [x] F19: Use backend action descriptors for floating Execution and Turn
+      controls, review resolution availability, and isolated participant Turn
+      controls.
+- [x] F20: Add field-oriented review presentation and trigger activation
+      review with captured Workflow, binding, configuration, and limit facts.
 - [ ] F21: Verify binding changes, direct-only admission, limits, manual
       Tools, publication links, and active-work hydration in the desktop UI.
+- [x] F22: Add destination-scoped editing for Model and Agent contributions,
+      instruction text, Tools, Skills, MCP server selection, Workspace
+      selection, explicit clear intent, collection policy, and
+      Artifact-backed inherited-contribution exclusion.
+- [x] F23: Preserve local Composer text, structured Workflow input, selected
+      Workflow, destination overrides, limits, and preference scope separately
+      from accepted Session snapshots.
+- [ ] F24: Extend local Composer draft persistence to unsubmitted picker
+      attachments, Tool argument drafts, MCP resource and prompt drafts,
+      Workspace selection drafts, and App-context drafts.
+- [ ] F25: Add destination controls for detailed MCP Tool, Resource,
+      Resource-template, Prompt, Workspace-content, and non-Artifact source
+      exclusions without exposing backend-internal identifiers.

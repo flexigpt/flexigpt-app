@@ -19,9 +19,18 @@ import {
 } from '@/chats/search/conversation_search_utils';
 import {
 	requireAcceptedWorkflowSessionCommand,
-	workflowSessionBaseCommandMeta,
+	WorkflowSessionCommandError,
+	workflowSessionCommandMeta,
 } from '@/chats/workflowsession/workflowsession_commands';
 import { workflowSessionTitle } from '@/chats/workflowsession/workflowsession_presentation';
+import {
+	executeRetainedWorkflowSessionCommand,
+	findRetainedWorkflowSessionCommand,
+	removeRetainedWorkflowSessionCommand,
+	removeRetainedWorkflowSessionCommandsForSession,
+	retainWorkflowSessionCommand,
+	WorkflowSessionRetainedCommandKind,
+} from '@/chats/workflowsession/workflowsession_retained_commands';
 
 interface SearchState {
 	query: string;
@@ -68,7 +77,6 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 	const recentSessionsRef = useRef<SearchSessionListItem[]>([]);
 	const searchRequestSeqRef = useRef(0);
 	const searchStateRef = useRef(searchState);
-	const deleteCommandMetaBySessionIDRef = useRef(new Map<string, ReturnType<typeof workflowSessionBaseCommandMeta>>());
 
 	const removeSessionFromSearch = useCallback((sessionID: string) => {
 		const nextRecentSessions = recentSessionsRef.current.filter(session => session.id !== sessionID);
@@ -111,7 +119,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 			const unsubscribe = workflowSessionManagementAPI.observeSession(sessionID, observation => {
 				if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Deleted) {
 					removeSessionFromSearch(sessionID);
-					deleteCommandMetaBySessionIDRef.current.delete(sessionID);
+					removeRetainedWorkflowSessionCommandsForSession(sessionID);
 					deleteObserverBySessionIDRef.current.delete(sessionID);
 					setDeleteTarget(current => (current?.id === sessionID ? null : current));
 					setDeleteClosingMessage(undefined);
@@ -422,9 +430,6 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 		setDeleteTarget(session);
 		setDeleteError(undefined);
 		setDeleteClosingMessage(undefined);
-		if (!deleteCommandMetaBySessionIDRef.current.has(session.id)) {
-			deleteCommandMetaBySessionIDRef.current.set(session.id, workflowSessionBaseCommandMeta());
-		}
 	}, []);
 
 	const cancelDeleteConversation = useCallback(() => {
@@ -442,23 +447,36 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 		setDeleteLoading(true);
 		let deleted = false;
 		try {
-			const meta = deleteCommandMetaBySessionIDRef.current.get(deleteTarget.id) ?? workflowSessionBaseCommandMeta();
-			deleteCommandMetaBySessionIDRef.current.set(deleteTarget.id, meta);
-
-			requireAcceptedWorkflowSessionCommand(
-				await workflowSessionManagementAPI.deleteSession({
-					meta,
+			const retained =
+				findRetainedWorkflowSessionCommand({
+					kind: WorkflowSessionRetainedCommandKind.DeleteSession,
 					sessionID: deleteTarget.id,
-				}),
-				'Delete conversation'
-			);
+				}) ??
+				retainWorkflowSessionCommand({
+					kind: WorkflowSessionRetainedCommandKind.DeleteSession,
+					sessionID: deleteTarget.id,
+					command: {
+						meta: workflowSessionCommandMeta(),
+						sessionID: deleteTarget.id,
+					},
+				});
+			const receipt = await executeRetainedWorkflowSessionCommand(workflowSessionManagementAPI, retained);
+
+			try {
+				requireAcceptedWorkflowSessionCommand(receipt, 'Delete conversation');
+			} catch (error) {
+				if (error instanceof WorkflowSessionCommandError && !error.receipt.accepted) {
+					removeRetainedWorkflowSessionCommand(retained.commandID);
+				}
+				throw error;
+			}
 
 			const read = await workflowSessionManagementAPI.getSessionReadResult(deleteTarget.id);
 
 			if (read.state === UnifiedSessionReadState.Deleted) {
 				removeSessionFromSearch(deleteTarget.id);
 				deleted = true;
-				deleteCommandMetaBySessionIDRef.current.delete(deleteTarget.id);
+				removeRetainedWorkflowSessionCommandsForSession(deleteTarget.id);
 			} else if (read.state === UnifiedSessionReadState.Closing) {
 				setDeleteClosingMessage(
 					read.snapshot?.closing?.failure?.message ??

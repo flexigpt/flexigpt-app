@@ -17,6 +17,7 @@ import type {
 	WorkflowSessionAdmissionProgress,
 	WorkflowSessionAdmissionResult,
 } from '@/chats/workflowsession/workflowsession_admission';
+import type { WorkflowSessionRetainedCommand } from '@/chats/workflowsession/workflowsession_retained_commands';
 import { continuationInputForTurn } from '@/chats/workflowsession/base_attachment_input';
 import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
 import { getSessionTurnComposerState } from '@/chats/workflowsession/base_composer_state';
@@ -26,12 +27,20 @@ import { WorkflowSessionAdmissionCoordinator } from '@/chats/workflowsession/wor
 import {
 	requireAcceptedWorkflowSessionCommand,
 	workflowSessionBaseCommandMeta,
+	WorkflowSessionCommandError,
 } from '@/chats/workflowsession/workflowsession_commands';
 import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_intent';
 import {
 	workflowSessionHasActiveForegroundExecution,
 	workflowSessionIsClosing,
 } from '@/chats/workflowsession/workflowsession_lifecycle';
+import {
+	executeRetainedWorkflowSessionCommand,
+	findRetainedWorkflowSessionCommand,
+	removeRetainedWorkflowSessionCommand,
+	retainWorkflowSessionCommand,
+	WorkflowSessionRetainedCommandKind,
+} from '@/chats/workflowsession/workflowsession_retained_commands';
 
 interface UseSendMessageArgs {
 	tabsRef: RefObject<ChatTabState[]>;
@@ -61,6 +70,21 @@ export function useSendMessage({
 }: UseSendMessageArgs) {
 	const coordinatorRef = useRef(new WorkflowSessionAdmissionCoordinator(workflowSessionManagementAPI));
 	const buildingRef = useRef(new Set<string>());
+
+	const executeRetainedCommand = useCallback(async (entry: WorkflowSessionRetainedCommand, label: string) => {
+		const receipt = await executeRetainedWorkflowSessionCommand(workflowSessionManagementAPI, entry);
+
+		try {
+			const accepted = requireAcceptedWorkflowSessionCommand(receipt, label);
+			removeRetainedWorkflowSessionCommand(entry.commandID);
+			return accepted;
+		} catch (error) {
+			if (error instanceof WorkflowSessionCommandError && !error.receipt.accepted) {
+				removeRetainedWorkflowSessionCommand(entry.commandID);
+			}
+			throw error;
+		}
+	}, []);
 
 	const admissionProgress = useCallback(
 		(tabID: string, progress: WorkflowSessionAdmissionProgress) => {
@@ -266,6 +290,23 @@ export function useSendMessage({
 			if (!state.canStageContinuationInput) {
 				throw new Error('Resolve the current response dependency before staging input.');
 			}
+			const subjectKey = `turn:${turn.id}`;
+			if (
+				findRetainedWorkflowSessionCommand({
+					kind: WorkflowSessionRetainedCommandKind.ContinuationInput,
+					sessionID: tab.sessionID,
+					subjectKey,
+				}) ||
+				findRetainedWorkflowSessionCommand({
+					kind: WorkflowSessionRetainedCommandKind.ContinueTurn,
+					sessionID: tab.sessionID,
+					subjectKey,
+				})
+			) {
+				throw new Error(
+					'The original continuation command needs confirmation. Retry that command before staging new input.'
+				);
+			}
 
 			const submission = await buildWorkflowSessionSubmissionIntent(payload, options);
 			const unconsumed =
@@ -279,34 +320,41 @@ export function useSendMessage({
 				defaults: submission.configuration,
 			});
 
-			const staged = requireAcceptedWorkflowSessionCommand(
-				await workflowSessionManagementAPI.updateContinuationInput({
+			const stageEntry = retainWorkflowSessionCommand({
+				kind: WorkflowSessionRetainedCommandKind.ContinuationInput,
+				sessionID: tab.sessionID,
+				subjectKey,
+				command: {
 					meta: workflowSessionBaseCommandMeta(snapshot.base.sessionRevision, turn.revision),
 					sessionID: tab.sessionID,
 					turnID: turn.id,
 					expectedInputRevision: turn.continuation.revision,
 					input: continuation,
-				}),
-				'Stage continuation input'
-			);
+				},
+			});
+			const staged = await executeRetainedCommand(stageEntry, 'Stage continuation input');
 
 			await refreshAcceptedSnapshot(tabID, tab.sessionID);
 			if (!state.canComposeContinuationInput) {
 				return submission.configuration;
 			}
 
+			const continueEntry = retainWorkflowSessionCommand({
+				kind: WorkflowSessionRetainedCommandKind.ContinueTurn,
+				sessionID: tab.sessionID,
+				subjectKey,
+				command: {
+					meta: workflowSessionBaseCommandMeta(
+						staged.baseRevision ?? snapshot.base.sessionRevision,
+						staged.turnRevision ?? turn.revision
+					),
+					sessionID: tab.sessionID,
+					turnID: turn.id,
+				},
+			});
+
 			try {
-				requireAcceptedWorkflowSessionCommand(
-					await workflowSessionManagementAPI.continueTurn({
-						meta: workflowSessionBaseCommandMeta(
-							staged.baseRevision ?? snapshot.base.sessionRevision,
-							staged.turnRevision ?? turn.revision
-						),
-						sessionID: tab.sessionID,
-						turnID: turn.id,
-					}),
-					'Continue response'
-				);
+				await executeRetainedCommand(continueEntry, 'Continue response');
 				await refreshAcceptedSnapshot(tabID, tab.sessionID);
 				scrollTabToBottomSoon(tabID);
 			} catch (error) {
@@ -319,7 +367,90 @@ export function useSendMessage({
 			}
 			return submission.configuration;
 		},
-		[refreshAcceptedSnapshot, scrollTabToBottomSoon, tabsRef, updateTab]
+		[executeRetainedCommand, refreshAcceptedSnapshot, scrollTabToBottomSoon, tabsRef, updateTab]
+	);
+
+	const retryPendingContinuationForTab = useCallback(
+		async (tabID: string): Promise<void> => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
+			const turn = tab?.sessionSnapshot ? selectedSessionTurn(tab.sessionSnapshot, tab.activeTurnID) : undefined;
+
+			if (!tab?.sessionID || !turn) {
+				throw new Error('The retained continuation target is unavailable.');
+			}
+
+			const subjectKey = `turn:${turn.id}`;
+			const stage = findRetainedWorkflowSessionCommand({
+				kind: WorkflowSessionRetainedCommandKind.ContinuationInput,
+				sessionID: tab.sessionID,
+				subjectKey,
+			});
+			const continuation = findRetainedWorkflowSessionCommand({
+				kind: WorkflowSessionRetainedCommandKind.ContinueTurn,
+				sessionID: tab.sessionID,
+				subjectKey,
+			});
+
+			if (!stage && !continuation) {
+				throw new Error('There is no retained continuation command to retry.');
+			}
+
+			if (stage) {
+				await executeRetainedCommand(stage, 'Stage continuation input');
+			}
+			if (continuation) {
+				await executeRetainedCommand(continuation, 'Continue response');
+			}
+
+			await refreshAcceptedSnapshot(tabID, tab.sessionID);
+			scrollTabToBottomSoon(tabID);
+		},
+		[executeRetainedCommand, refreshAcceptedSnapshot, scrollTabToBottomSoon, tabsRef]
+	);
+
+	const continueAcceptedContinuationForTab = useCallback(
+		async (tabID: string): Promise<void> => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
+			const selected = tab?.sessionSnapshot ? selectedSessionTurn(tab.sessionSnapshot, tab.activeTurnID) : undefined;
+
+			if (!tab?.sessionID || !selected) {
+				throw new Error('The accepted continuation target is unavailable.');
+			}
+
+			const snapshot = await workflowSessionManagementAPI.getTurnSnapshot(selected.id);
+			if (snapshot.base.sessionID !== tab.sessionID) {
+				throw new Error('The continuation does not belong to this conversation.');
+			}
+
+			const turn = snapshot.base.turn;
+			const state = getSessionTurnComposerState(turn, false, snapshot.actions);
+			if (!state.canContinueWithoutDraft) {
+				throw new Error('The accepted continuation is no longer ready to continue.');
+			}
+
+			const subjectKey = `turn:${turn.id}`;
+			const retained =
+				findRetainedWorkflowSessionCommand({
+					kind: WorkflowSessionRetainedCommandKind.ContinueTurn,
+					sessionID: tab.sessionID,
+					subjectKey,
+				}) ??
+				retainWorkflowSessionCommand({
+					kind: WorkflowSessionRetainedCommandKind.ContinueTurn,
+					sessionID: tab.sessionID,
+					subjectKey,
+					command: {
+						meta: workflowSessionBaseCommandMeta(snapshot.base.sessionRevision, turn.revision),
+						sessionID: tab.sessionID,
+						turnID: turn.id,
+					},
+				});
+
+			await executeRetainedCommand(retained, 'Continue response');
+			await refreshAcceptedSnapshot(tabID, tab.sessionID);
+			scrollTabToBottomSoon(tabID);
+		},
+		[executeRetainedCommand, refreshAcceptedSnapshot, scrollTabToBottomSoon, tabsRef]
 	);
 
 	const beginEditMessageForTab = useCallback(
@@ -357,6 +488,9 @@ export function useSendMessage({
 				workspaceSelection: message.workspaceSelection,
 				workflowData: presentation?.invocation?.input,
 				workflowDestinationOverrides: presentation?.invocation?.destinationOverrides,
+				workflowLimits: presentation?.invocation
+					? { turn: presentation.invocation.turnLimits, execution: presentation.invocation.executionLimits }
+					: undefined,
 			};
 			inputRefs.current.get(tabID)?.loadExternalMessage(external);
 			updateTab(tabID, current => ({ ...current, editingMessageId: messageID }));
@@ -376,6 +510,8 @@ export function useSendMessage({
 		sendMessageForTab,
 		retryPendingSubmissionForTab,
 		stageContinuationForTab,
+		retryPendingContinuationForTab,
+		continueAcceptedContinuationForTab,
 		beginEditMessageForTab,
 		cancelEditingForTab,
 	};

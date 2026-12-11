@@ -1,9 +1,14 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle, FiClock, FiMessageSquare } from 'react-icons/fi';
 
 import type { SessionOpaqueJSON } from '@/spec/session/base_core';
-import { SessionWaitResolution, SessionWaitStatus } from '@/spec/session/base_tool';
-import { WorkflowActionKind, WorkflowWaitResolution, WorkflowWaitStatus } from '@/spec/session/workflow';
+import { SessionWaitKind, SessionWaitResolution, SessionWaitStatus } from '@/spec/session/base_tool';
+import {
+	WorkflowActionKind,
+	WorkflowWaitKind,
+	WorkflowWaitResolution,
+	WorkflowWaitStatus,
+} from '@/spec/session/workflow';
 
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
@@ -17,12 +22,20 @@ import type {
 	WorkflowSessionReviewItem,
 } from '@/chats/workflowsession/workflow_review_types';
 import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';
+import { WorkflowValue } from '@/chats/workflowsession/workflow_value';
+import {
+	findRetainedWorkflowSessionCommand,
+	readWorkflowSessionReviewDraft,
+	WorkflowSessionRetainedCommandKind,
+	writeWorkflowSessionReviewDraft,
+} from '@/chats/workflowsession/workflowsession_retained_commands';
 
 interface WorkflowSessionReviewModalProps {
 	isOpen: boolean;
 	items: WorkflowSessionReviewItem[];
 	onClose: () => void;
 	onResolve: (action: WorkflowSessionReviewAction) => Promise<void>;
+	onRetryRetained?: (item: WorkflowSessionReviewItem) => Promise<void>;
 }
 
 function displayText(value: unknown): string | undefined {
@@ -73,7 +86,62 @@ function deadlineLabel(value: string | undefined): string | undefined {
 	return Number.isNaN(date.getTime()) ? undefined : date.toLocaleString();
 }
 
-export function WorkflowSessionReviewModal({ isOpen, items, onClose, onResolve }: WorkflowSessionReviewModalProps) {
+function requestKindLabel(value: SessionWaitKind | WorkflowWaitKind): string {
+	switch (value) {
+		case SessionWaitKind.Approval:
+		case WorkflowWaitKind.Approval:
+			return 'Permission approval';
+		case SessionWaitKind.Authentication:
+			return 'Authentication';
+		case SessionWaitKind.Configuration:
+			return 'Configuration repair';
+		case SessionWaitKind.Recovery:
+		case WorkflowWaitKind.Recovery:
+			return 'Recovery';
+		case SessionWaitKind.ManualToolExecution:
+		case WorkflowWaitKind.Manual:
+			return 'Manual action';
+		case SessionWaitKind.ContinuationReview:
+			return 'Continuation review';
+		case SessionWaitKind.UserInput:
+		case WorkflowWaitKind.Human:
+			return 'Business response';
+		case WorkflowWaitKind.Timer:
+		case WorkflowWaitKind.Event:
+		case WorkflowWaitKind.Channel:
+		case WorkflowWaitKind.Child:
+			return 'Informational dependency';
+		default:
+			return 'Response request';
+	}
+}
+
+function sessionResolutionFromDescriptor(value: WorkflowWaitResolution): SessionWaitResolution | undefined {
+	switch (value) {
+		case WorkflowWaitResolution.ApproveOnce:
+			return SessionWaitResolution.ApproveOnce;
+		case WorkflowWaitResolution.ApproveAlways:
+			return SessionWaitResolution.ApproveAlways;
+		case WorkflowWaitResolution.DenyOnce:
+			return SessionWaitResolution.DenyOnce;
+		case WorkflowWaitResolution.DenyAlways:
+			return SessionWaitResolution.DenyAlways;
+		case WorkflowWaitResolution.Continue:
+			return SessionWaitResolution.Continue;
+		case WorkflowWaitResolution.Cancel:
+			return SessionWaitResolution.Cancel;
+		default:
+			return undefined;
+	}
+}
+
+export function WorkflowSessionReviewModal({
+	isOpen,
+	items,
+	onClose,
+	onResolve,
+	onRetryRetained,
+}: WorkflowSessionReviewModalProps) {
 	const [selectedKey, setSelectedKey] = useState<string>();
 	const [drafts, setDrafts] = useState<Record<string, string>>({});
 	const [errors, setErrors] = useState<Record<string, string>>({});
@@ -81,6 +149,35 @@ export function WorkflowSessionReviewModal({ isOpen, items, onClose, onResolve }
 	const [resolvingKey, setResolvingKey] = useState<string>();
 	const inFlightRef = useRef(new Set<string>());
 	const inputRef = useRef<HTMLTextAreaElement | null>(null);
+
+	useEffect(() => {
+		if (!isOpen) {
+			return;
+		}
+
+		// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-derived-state
+		setDrafts(current => {
+			let changed = false;
+			const next = { ...current };
+
+			for (const item of items) {
+				if (next[item.key] !== undefined) {
+					continue;
+				}
+				const stored = readWorkflowSessionReviewDraft({
+					sessionID: item.sessionID,
+					owner: item.owner,
+					waitID: item.waitID,
+				});
+				if (stored !== undefined) {
+					next[item.key] = stored;
+					changed = true;
+				}
+			}
+			return changed ? next : current;
+		});
+	}, [isOpen, items]);
+
 	const selected = useMemo(() => items.find(item => item.key === selectedKey) ?? items[0], [items, selectedKey]);
 
 	if (!isOpen || !selected) {
@@ -95,6 +192,25 @@ export function WorkflowSessionReviewModal({ isOpen, items, onClose, onResolve }
 	const resolving = authoritativeResolving || acceptedKeys.has(selected.key) || resolvingKey === selected.key;
 	const deadline = deadlineLabel(isTurn ? selected.baseWait.expiresAt : selected.workflowWait.request.deadline);
 	const summary = displayText(selected.summary);
+	const hasRetainedCommand =
+		findRetainedWorkflowSessionCommand({
+			kind:
+				selected.owner === WorkflowSessionReviewOwner.Turn
+					? WorkflowSessionRetainedCommandKind.ResolveTurnWait
+					: WorkflowSessionRetainedCommandKind.ResolveWorkflowWait,
+			sessionID: selected.sessionID,
+			subjectKey:
+				selected.owner === WorkflowSessionReviewOwner.Turn
+					? `turn:${selected.turnID}:wait:${selected.waitID}`
+					: `execution:${selected.executionID}:wait:${selected.waitID}`,
+		}) !== undefined;
+
+	const retryRetained = () => {
+		if (!onRetryRetained || resolving) {
+			return false;
+		}
+		return true;
+	};
 
 	const submit = (action: WorkflowSessionReviewAction) => {
 		const descriptor = selected.actions?.find(
@@ -147,9 +263,18 @@ export function WorkflowSessionReviewModal({ isOpen, items, onClose, onResolve }
 	};
 
 	const actionDescriptor = selected.actions?.find(action => action.kind === WorkflowActionKind.ResolveWait);
+	const turnResolutions =
+		selected.owner === WorkflowSessionReviewOwner.Turn
+			? (actionDescriptor?.allowedResolutions ?? []).flatMap(resolution => {
+					const mapped = sessionResolutionFromDescriptor(resolution);
+					return mapped ? [mapped] : [];
+				})
+			: [];
+	const workflowResolutions =
+		selected.owner === WorkflowSessionReviewOwner.Workflow ? (actionDescriptor?.allowedResolutions ?? []) : [];
 	const actionButtons =
 		selected.owner === WorkflowSessionReviewOwner.Turn
-			? (selected.baseWait.allowedResolutions ?? []).map(resolution => {
+			? turnResolutions.map(resolution => {
 					const item = selected;
 					return (
 						<button
@@ -169,7 +294,7 @@ export function WorkflowSessionReviewModal({ isOpen, items, onClose, onResolve }
 						</button>
 					);
 				})
-			: selected.workflowWait.request.allowedResolutions.map(resolution => {
+			: workflowResolutions.map(resolution => {
 					const item = selected;
 					return (
 						<button
@@ -233,7 +358,26 @@ export function WorkflowSessionReviewModal({ isOpen, items, onClose, onResolve }
 					</nav>
 
 					<div className="min-h-0 space-y-4 overflow-y-auto p-4">
-						<h2 className="text-sm font-semibold">{selected.title}</h2>
+						<div>
+							<h2 className="text-sm font-semibold">{selected.title}</h2>
+							<p className="text-base-content/60 mt-1 text-xs">{requestKindLabel(selected.requestKind)}</p>
+						</div>
+
+						<dl className="grid gap-x-4 gap-y-2 text-xs sm:grid-cols-2">
+							<dt className="text-base-content/60">Workflow</dt>
+							<dd>{selected.workflowDisplayName || 'Current Workflow'}</dd>
+							<dt className="text-base-content/60">Participant or step</dt>
+							<dd>{selected.participantDisplayName || 'Current response'}</dd>
+							<dt className="text-base-content/60">Authority</dt>
+							<dd>Local application action</dd>
+							{selected.assigneeUsers?.length || selected.assigneeRoles?.length ? (
+								<>
+									<dt className="text-base-content/60">Assignment</dt>
+									<dd>{[...(selected.assigneeUsers ?? []), ...(selected.assigneeRoles ?? [])].join(', ')}</dd>
+								</>
+							) : null}
+						</dl>
+
 						{deadline ? <p className="text-xs">Deadline: {deadline}</p> : null}
 
 						{summary !== undefined ? (
@@ -245,6 +389,7 @@ export function WorkflowSessionReviewModal({ isOpen, items, onClose, onResolve }
 						{selected.inputSchema !== undefined ? (
 							<label className="block">
 								<span className="mb-2 block text-sm font-medium">Response input as JSON</span>
+								<WorkflowValue value={redactInternalPresentationFields(selected.inputSchema)} label="Response schema" />
 								<textarea
 									ref={inputRef}
 									className="textarea min-h-32 w-full rounded-xl font-mono text-xs"
@@ -253,6 +398,12 @@ export function WorkflowSessionReviewModal({ isOpen, items, onClose, onResolve }
 										const value = event.currentTarget.value;
 										setDrafts(current => ({ ...current, [selected.key]: value }));
 										setErrors(current => ({ ...current, [selected.key]: '' }));
+										writeWorkflowSessionReviewDraft({
+											sessionID: selected.sessionID,
+											owner: selected.owner,
+											waitID: selected.waitID,
+											value,
+										});
 									}}
 									spellCheck={false}
 									disabled={resolving}
@@ -295,6 +446,11 @@ export function WorkflowSessionReviewModal({ isOpen, items, onClose, onResolve }
 				</div>
 
 				<ModalActions>
+					{hasRetainedCommand && retryRetained && (
+						<button type="button" className="btn btn-neutral rounded-xl" disabled={resolving} onClick={retryRetained}>
+							Retry submitted response
+						</button>
+					)}
 					<button type="button" className="btn bg-base-300 rounded-xl" onClick={onClose}>
 						Close
 					</button>

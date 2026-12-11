@@ -1,9 +1,10 @@
 import type { SessionID, SessionOpaqueJSON, TurnID, WaitID } from '@/spec/session/base_core';
-import type { SessionWaitResolution, TurnWait } from '@/spec/session/base_tool';
+import type { SessionWaitKind, SessionWaitResolution, TurnWait } from '@/spec/session/base_tool';
 import type {
 	WorkflowActionDescriptor,
 	WorkflowExecutionID,
 	WorkflowWait,
+	WorkflowWaitKind,
 	WorkflowWaitResolution,
 } from '@/spec/session/workflow';
 
@@ -21,6 +22,11 @@ export interface WorkflowSessionReviewItemBase {
 	inputSchema?: SessionOpaqueJSON;
 	createdAt: string;
 	waitID: WaitID;
+	requestKind: SessionWaitKind | WorkflowWaitKind;
+	workflowDisplayName?: string;
+	participantDisplayName?: string;
+	assigneeUsers?: string[];
+	assigneeRoles?: string[];
 	actions?: WorkflowActionDescriptor[];
 }
 

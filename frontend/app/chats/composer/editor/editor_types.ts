@@ -59,7 +59,10 @@ export interface EditorExternalMessage {
 	workspaceSelection?: WorkspaceConversationSelection;
 	workflowResultSource?: WorkflowResultSourceReference;
 	workflowData?: SessionOpaqueJSON;
+	workflowSelection?: WorkflowSelectionRequest;
+	workflowLimits?: WorkflowSubmissionLimits;
 	workflowDestinationOverrides?: WorkflowDestinationOverride[];
+	workflowAttachmentRoutes?: Record<string, string>;
 }
 
 export interface EditorSubmitPayload {

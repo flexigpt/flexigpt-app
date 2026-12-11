@@ -17,6 +17,7 @@ import { workflowSelectionKey } from '@/chats/workflowsession/workflow_input';
 
 function TabInputPaneInner(props: {
 	tabId: string;
+	tabID: string;
 	sessionID?: SessionID;
 	active: boolean;
 	visible: boolean;
@@ -64,6 +65,7 @@ function TabInputPaneInner(props: {
 	const {
 		tabId,
 		active,
+		tabID,
 		sessionID,
 		visible,
 		isBusy,
@@ -127,6 +129,7 @@ function TabInputPaneInner(props: {
 		<div className={active && visible ? 'block' : 'hidden'}>
 			<ComposerBox
 				ref={composerRef}
+				tabID={tabID}
 				onSend={onSend}
 				isActive={active}
 				isVisible={visible}
@@ -167,7 +170,7 @@ export const TabInputPane = memo(TabInputPaneInner, (previous, next) => {
 	if (previous.tabId !== next.tabId || previous.active !== next.active || previous.visible !== next.visible) {
 		return false;
 	}
-	if (previous.sessionID !== next.sessionID) {
+	if (previous.tabID !== next.tabID || previous.sessionID !== next.sessionID) {
 		return false;
 	}
 
