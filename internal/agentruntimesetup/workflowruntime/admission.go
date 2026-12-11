@@ -186,6 +186,7 @@ type TriggerPreparationRequest struct {
 	Workflow           basesession.ArtifactSelection
 	Bindings           map[string]basesession.ArtifactSelection
 	InvocationDefaults *basesession.InvocationDefaults
+	TurnLimits         *basesession.TurnLimits
 }
 
 // PrepareWorkflow resolves the static plan, acquires current pins, validates
@@ -228,6 +229,7 @@ func (a *Admission) PrepareWorkflow(
 		nil,
 		callOverrides,
 		request.AttachmentInputs,
+		true,
 	)
 	if err != nil {
 		return workflowsessionRuntime.ProgramSnapshot{}, err
@@ -244,12 +246,54 @@ func (a *Admission) PrepareWorkflowTriggers(
 	ctx context.Context,
 	request TriggerPreparationRequest,
 ) (workflowsessionRuntime.ProgramSnapshot, error) {
-	return a.prepareWorkflowTriggers(
+	selection := request.Workflow
+	bindings := request.Bindings
+	defaults := request.InvocationDefaults
+
+	if selection.RootID == "" || selection.ArtifactID == "" {
+		return workflowsessionRuntime.ProgramSnapshot{}, errors.New(
+			"invalid workflow trigger registration request",
+		)
+	}
+	if err := basesession.ValidateTurnLimits(request.TurnLimits); err != nil {
+		return workflowsessionRuntime.ProgramSnapshot{}, err
+	}
+
+	ref := artifactModel.ArtifactRef{
+		RootID:     rootModel.RootID(selection.RootID),
+		ArtifactID: artifactModel.ArtifactID(selection.ArtifactID),
+	}
+	result, err := a.admitRoot(
 		ctx,
-		request.Workflow,
-		request.Bindings,
-		request.InvocationDefaults,
+		ref,
+		selection,
+		nil,
+		false,
+		defaults,
+		bindings,
+		nil,
+		nil, nil, nil, true,
 	)
+	if err != nil {
+		return workflowsessionRuntime.ProgramSnapshot{}, err
+	}
+
+	program, err := jsonutil.DecodeCanonicalValue[workflowsessionRuntime.WorkflowProgram](result.Program.Payload)
+	if err != nil {
+		return workflowsessionRuntime.ProgramSnapshot{}, err
+	}
+	if len(program.Triggers) == 0 {
+		return workflowsessionRuntime.ProgramSnapshot{}, errors.New(
+			"workflow declares no triggers",
+		)
+	}
+	if err := workflowsessionRuntime.ApplyProgramTurnLimits(
+		&result.Program,
+		request.TurnLimits,
+	); err != nil {
+		return workflowsessionRuntime.ProgramSnapshot{}, err
+	}
+	return result.Program, nil
 }
 
 // PrepareWorkflowTemplate validates a selected Workflow without binding one
@@ -275,6 +319,7 @@ func (a *Admission) PrepareWorkflowTemplate(
 		nil,
 		nil, nil,
 		nil,
+		false,
 	)
 
 	return result.Program, err
@@ -310,52 +355,6 @@ func (a *Admission) VerifyArtifactPin(
 	pin basesession.ArtifactPin,
 ) error {
 	return contributionruntime.VerifyArtifactPin(ctx, a.artifacts, pin)
-}
-
-// prepareWorkflowTriggers compiles an input-unbound Workflow program for
-// Session-owned trigger registration. Trigger occurrence input is bound only
-// when a durable occurrence is accepted.
-func (a *Admission) prepareWorkflowTriggers(
-	ctx context.Context,
-	selection basesession.ArtifactSelection,
-	bindings map[string]basesession.ArtifactSelection,
-	defaults *basesession.InvocationDefaults,
-) (workflowsessionRuntime.ProgramSnapshot, error) {
-	if selection.RootID == "" || selection.ArtifactID == "" {
-		return workflowsessionRuntime.ProgramSnapshot{}, errors.New(
-			"invalid workflow trigger registration request",
-		)
-	}
-
-	ref := artifactModel.ArtifactRef{
-		RootID:     rootModel.RootID(selection.RootID),
-		ArtifactID: artifactModel.ArtifactID(selection.ArtifactID),
-	}
-	result, err := a.admitRoot(
-		ctx,
-		ref,
-		selection,
-		nil,
-		false,
-		defaults,
-		bindings,
-		nil,
-		nil, nil, nil,
-	)
-	if err != nil {
-		return workflowsessionRuntime.ProgramSnapshot{}, err
-	}
-
-	program, err := jsonutil.DecodeCanonicalValue[workflowsessionRuntime.WorkflowProgram](result.Program.Payload)
-	if err != nil {
-		return workflowsessionRuntime.ProgramSnapshot{}, err
-	}
-	if len(program.Triggers) == 0 {
-		return workflowsessionRuntime.ProgramSnapshot{}, errors.New(
-			"workflow declares no triggers",
-		)
-	}
-	return result.Program, nil
 }
 
 type workflowAdmissionArtifact struct {
@@ -485,6 +484,7 @@ func (a *Admission) admitRoot(
 	inheritedOwnerModel *basesession.ArtifactPin,
 	destinationOverrides map[string]workflowsessionRuntime.WorkflowDestinationOverride,
 	attachmentInputs []workflowsessionRuntime.WorkflowAttachmentInput,
+	prepareInvocationTemplates bool,
 ) (workflowsessionRuntime.WorkflowAdmissionResult, error) {
 	plan, err := a.workflows.ResolvePlan(ctx, ref)
 	if err != nil {
@@ -512,9 +512,10 @@ func (a *Admission) admitRoot(
 		defaults,
 		bindings,
 		interaction,
-		nil,
+		inheritedOwnerModel,
 		destinationOverrides,
 		attachmentInputs,
+		prepareInvocationTemplates,
 	)
 }
 
@@ -531,6 +532,7 @@ func (a *Admission) admitPlanned(
 	inheritedOwnerModel *basesession.ArtifactPin,
 	destinationOverrides map[string]workflowsessionRuntime.WorkflowDestinationOverride,
 	attachmentInputs []workflowsessionRuntime.WorkflowAttachmentInput,
+	prepareInvocationTemplates bool,
 ) (workflowsessionRuntime.WorkflowAdmissionResult, error) {
 	if selection.RootID != string(plan.artifact.RootID) ||
 		selection.ArtifactID != string(plan.artifact.ArtifactID) {
@@ -599,6 +601,7 @@ func (a *Admission) admitPlanned(
 		defaults,
 		&ownerModel,
 		bindings,
+		prepareInvocationTemplates,
 	)
 	if err != nil {
 		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
@@ -617,7 +620,7 @@ func (a *Admission) admitPlanned(
 		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
 	}
 
-	if inputBound {
+	if inputBound || prepareInvocationTemplates {
 		if err := prepareWorkflowLLMInvocations(
 			ctx,
 			a.invocations,
@@ -672,6 +675,7 @@ func (a *Admission) bindCallableTargets(
 	defaults *basesession.InvocationDefaults,
 	ownerModel **basesession.ArtifactPin,
 	bindings map[string]basesession.ArtifactSelection,
+	prepareInvocationTemplates bool,
 ) (
 	map[string]WorkflowInvocationTargetCapabilities,
 	error,
@@ -710,6 +714,7 @@ func (a *Admission) bindCallableTargets(
 			ownerModel,
 			bindings,
 			bindingPlans,
+			prepareInvocationTemplates,
 		)
 		if err != nil {
 			return nil, err
@@ -761,6 +766,7 @@ func (a *Admission) bindTarget(
 	ownerModel **basesession.ArtifactPin,
 	bindings map[string]basesession.ArtifactSelection,
 	bindingPlans map[string]workflowAPI.BindingPlan,
+	prepareInvocationTemplates bool,
 ) (workflowsessionRuntime.WorkflowTarget, error) {
 	target := targetPlan.Target
 
@@ -774,6 +780,7 @@ func (a *Admission) bindTarget(
 			ownerModel,
 			bindings,
 			bindingPlans,
+			prepareInvocationTemplates,
 		)
 	}
 
@@ -913,6 +920,7 @@ func (a *Admission) bindTarget(
 			inheritedOwner,
 			nil,
 			nil,
+			prepareInvocationTemplates,
 		)
 		if err != nil {
 			return workflowsessionRuntime.WorkflowTarget{}, err

@@ -508,12 +508,6 @@ func (i *WorkflowInterpreter) invokeWorkflowLLMTarget(
 		)
 	}
 
-	automatic := true
-	if call.DirectSettings != nil {
-		if call.DirectSettings.Automatic != nil {
-			automatic = *call.DirectSettings.Automatic
-		}
-	}
 	if call.RetrySourceTurnID != "" {
 		// A retry boundary has already persisted the authoritative Base Turn
 		// identity. BaseTurnWork uses the shared BaseSession retry-admission
@@ -525,7 +519,7 @@ func (i *WorkflowInterpreter) invokeWorkflowLLMTarget(
 			WorkItemIntent{
 				ProgramPath: path,
 				Type:        WorkItemTypeBaseTurn,
-				Automatic:   automatic,
+				Automatic:   true,
 				Effect:      effect,
 				Budget:      cloneBudget(budget),
 				Ports:       clonePortPlans(ports),

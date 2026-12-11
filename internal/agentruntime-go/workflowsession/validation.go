@@ -98,6 +98,11 @@ func (o WorkflowExecutionOrigin) Validate() error {
 		}
 	}
 
+	if o.Invocation != nil {
+		if err := o.Invocation.Validate(); err != nil {
+			return err
+		}
+	}
 	if o.Display != nil {
 		if err := o.Display.Validate(); err != nil {
 			return err

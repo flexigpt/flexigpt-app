@@ -1560,6 +1560,14 @@ func (i *WorkflowInterpreter) call(
 			"workflow target is unavailable",
 		)
 	}
+	if call.DirectSettings != nil &&
+		!workflowTargetSupportsDirectSettings(target.Kind) {
+		return workflowFailure(
+			state,
+			"workflow_destination_settings_invalid",
+			"direct operation settings require a direct Tool target",
+		)
+	}
 
 	input, err := i.evaluate(call.Input, program, state)
 	if err != nil {
@@ -1568,6 +1576,10 @@ func (i *WorkflowInterpreter) call(
 			"workflow_input_invalid",
 			err.Error(),
 		)
+	}
+	if call.DirectSettings != nil &&
+		len(call.DirectSettings.Arguments) != 0 {
+		input = call.DirectSettings.Arguments.Clone()
 	}
 	contextValue, err := i.evaluate(call.Context, program, state)
 	if err != nil {
@@ -1711,6 +1723,11 @@ func (i *WorkflowInterpreter) call(
 			Tool:      *target.Tool,
 			Arguments: input.Clone(),
 		}
+		automatic := true
+		if call.DirectSettings != nil &&
+			call.DirectSettings.Automatic != nil {
+			automatic = *call.DirectSettings.Automatic
+		}
 		return i.workflowStepWork(
 			program,
 			state,
@@ -1718,7 +1735,7 @@ func (i *WorkflowInterpreter) call(
 			WorkItemIntent{
 				ProgramPath: path,
 				Type:        WorkItemTypeTool,
-				Automatic:   true,
+				Automatic:   automatic,
 				Effect:      effect,
 				Budget:      cloneBudget(callBudget),
 				Ports:       clonePortPlans(ports),
@@ -1848,6 +1865,17 @@ func (i *WorkflowInterpreter) call(
 			"workflow_target_invalid",
 			"Workflow target kind is invalid",
 		)
+	}
+}
+
+func workflowTargetSupportsDirectSettings(
+	kind WorkflowTargetKind,
+) bool {
+	switch kind {
+	case WorkflowTargetTool, WorkflowTargetMCPTool:
+		return true
+	default:
+		return false
 	}
 }
 

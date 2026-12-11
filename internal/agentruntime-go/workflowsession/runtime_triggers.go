@@ -1128,8 +1128,20 @@ func (r *Runtime) startTriggerExecutionLocked(
 	if err != nil {
 		return err
 	}
+
+	budgetSource := workflow.Limits
+	if registration.Invocation != nil &&
+		registration.Invocation.ExecutionLimits != nil {
+		budgetSource, err = narrowExecutionBudget(
+			budgetSource,
+			*registration.Invocation.ExecutionLimits,
+		)
+		if err != nil {
+			return err
+		}
+	}
 	now := r.now()
-	budget, deadline, err := initialExecutionBudget(workflow.Limits, now)
+	budget, deadline, err := initialExecutionBudget(budgetSource, now)
 	if err != nil {
 		return err
 	}

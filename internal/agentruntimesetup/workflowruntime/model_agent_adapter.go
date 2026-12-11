@@ -154,19 +154,15 @@ func (a *ModelAgentInvocationAdapter) AdmitWorkflowModelTarget(
 	return nil
 }
 
-// AdmitWorkflowAgentTarget resolves the Agent through the existing Agent API,
-// then resolves the first currently usable Agent Model capability through the
-// existing Model API. The Workflow adapter does not inspect Agent source or
-// build a second Agent request contract.
+// AdmitWorkflowAgentTarget verifies only the Agent source identity. An Agent
+// requirement does not itself invoke a Model. Effective Model selection is
+// resolved when a Model- or Agent-bearing call is prepared.
 func (a *ModelAgentInvocationAdapter) AdmitWorkflowAgentTarget(
 	ctx context.Context,
 	pin basesession.ArtifactPin,
 ) error {
-	model, err := a.ResolveWorkflowAgentOwnerModel(ctx, pin)
-	if err != nil {
-		return err
-	}
-	return a.AdmitWorkflowModelTarget(ctx, model)
+	_, err := a.workflowAgentCapabilities(ctx, pin)
+	return err
 }
 
 // ResolveWorkflowAgentOwnerModel resolves and pins the Model selected by an
@@ -176,24 +172,16 @@ func (a *ModelAgentInvocationAdapter) ResolveWorkflowAgentOwnerModel(
 	ctx context.Context,
 	pin basesession.ArtifactPin,
 ) (basesession.ArtifactPin, error) {
-	if a == nil || a.agents == nil || a.artifacts == nil {
+	if a == nil || a.artifacts == nil {
 		return basesession.ArtifactPin{}, errors.New(
 			"workflow agent owner model resolver is unavailable",
 		)
 	}
-	ref := contributionruntime.ArtifactRefForPin(pin)
-	resolved, err := a.agents.ResolveAgent(ctx, ref)
+	occurrences, err := a.workflowAgentCapabilities(ctx, pin)
 	if err != nil {
 		return basesession.ArtifactPin{}, err
 	}
-	if resolved.Agent.Ref != ref ||
-		resolved.Agent.Revision != pin.Revision ||
-		string(resolved.Agent.DefinitionDigest) != pin.Digest {
-		return basesession.ArtifactPin{}, errors.New(
-			"workflow agent changed during owner model resolution",
-		)
-	}
-	for _, occurrence := range resolved.Capabilities.Occurrences {
+	for _, occurrence := range occurrences {
 		if occurrence.Type != declaration.TypeModel {
 			continue
 		}
@@ -281,6 +269,30 @@ func (a *ModelAgentInvocationAdapter) PrepareWorkflowAgentCallInvocation(
 		)
 	}
 	return value, nil
+}
+
+func (a *ModelAgentInvocationAdapter) workflowAgentCapabilities(
+	ctx context.Context,
+	pin basesession.ArtifactPin,
+) ([]agentAPI.AgentCapabilityOccurrence, error) {
+	if a == nil || a.agents == nil {
+		return nil, errors.New(
+			"workflow agent owner model resolver is unavailable",
+		)
+	}
+	ref := contributionruntime.ArtifactRefForPin(pin)
+	resolved, err := a.agents.ResolveAgent(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	if resolved.Agent.Ref != ref ||
+		resolved.Agent.Revision != pin.Revision ||
+		string(resolved.Agent.DefinitionDigest) != pin.Digest {
+		return nil, errors.New(
+			"workflow agent changed during owner model resolution",
+		)
+	}
+	return resolved.Capabilities.Occurrences, nil
 }
 
 func (a *ModelAgentInvocationAdapter) setDefaultMCPPreparer(

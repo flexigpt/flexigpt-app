@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
+	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/workflowruntime"
 	"github.com/flexigpt/flexigpt-app/internal/artifactbuiltin/toolcatalog"
 	"github.com/flexigpt/flexigpt-app/internal/artifactbuiltin/workflowcatalog"
 	installFlow "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/flow/install"
@@ -771,6 +772,23 @@ func (a *App) initManagers() {
 		)
 	}
 
+	defaultWorkflow := basesession.ArtifactSelection{
+		RootID:     string(topology.BuiltinRootID()),
+		ArtifactID: workflowcatalog.BaseWorkflowArtifactID,
+	}
+	installedWorkflowCatalog, err := workflowruntime.NewArtifactWorkflowCatalog(
+		artifactComposition.Roots,
+		artifactComposition.Catalog,
+		artifactComposition.Artifacts,
+		defaultWorkflow,
+	)
+	if err != nil {
+		panic(
+			"failed to initialize managers: WorkflowSession catalog initialization failed\n" +
+				err.Error(),
+		)
+	}
+
 	if err := InitComposedWorkflowSessionRuntime(
 		a.ctx,
 		a.workflowSessionAPI,
@@ -779,13 +797,11 @@ func (a *App) initManagers() {
 			Events: newWorkflowSessionRuntimeEventPublisher(
 				a.workflowSessionAPI,
 			),
-			Workflow:    workflowAdmission,
-			BaseTurns:   a.sessionRuntimeAPI.baseSessionRuntime(),
-			DirectTools: a.sessionRuntimeAPI.directToolService(),
-			DefaultWorkflow: basesession.ArtifactSelection{
-				RootID:     string(topology.BuiltinRootID()),
-				ArtifactID: workflowcatalog.BaseWorkflowArtifactID,
-			},
+			Workflow:        workflowAdmission,
+			BaseTurns:       a.sessionRuntimeAPI.baseSessionRuntime(),
+			DirectTools:     a.sessionRuntimeAPI.directToolService(),
+			DefaultWorkflow: defaultWorkflow,
+			Catalog:         installedWorkflowCatalog,
 		},
 	); err != nil {
 		closeErr := sessionStore.Close()

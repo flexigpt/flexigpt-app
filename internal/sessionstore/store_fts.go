@@ -24,6 +24,10 @@ func workflowStateFTSValues(
 ) map[string]string {
 	var action strings.Builder
 	for _, a := range state.Activities {
+		if a.Visibility != workflowsessionRuntime.ActivityVisibilityUser &&
+			a.Visibility != workflowsessionRuntime.ActivityVisibilityBoth {
+			continue
+		}
 		switch a.Kind {
 		case workflowsessionRuntime.ActivityKindAction:
 			if a.Action != nil {
@@ -67,6 +71,9 @@ func baseSessionFTSValues(session basesession.Session, mtime string) map[string]
 		}
 	}
 	for _, turn := range session.Turns {
+		if turn.Scope.Isolated {
+			continue
+		}
 		for _, call := range turn.ToolCalls {
 			action.WriteString(call.Name)
 			action.WriteString("\n")

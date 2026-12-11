@@ -84,6 +84,7 @@ type WorkflowBindingDescriptor struct {
 
 type WorkflowEntryInput struct {
 	Available              bool                    `json:"available"`
+	UnavailableReason      string                  `json:"unavailableReason,omitempty"`
 	Schema                 jsonutil.CanonicalValue `json:"schema,omitempty"`
 	DefaultValue           jsonutil.CanonicalValue `json:"defaultValue,omitempty"`
 	Required               bool                    `json:"required"`
@@ -304,15 +305,40 @@ func (s *SessionService) GetWorkflowEntryDescription(
 		return WorkflowEntryDescription{}, err
 	}
 
-	defaults := basesession.InvocationDefaults{}
+	option, err := s.workflowCatalogOptionFor(ctx, selection.Workflow)
+	if err != nil {
+		return WorkflowEntryDescription{}, err
+	}
+	if option.Availability == WorkflowOptionAvailabilityUnavailable {
+		return unavailableWorkflowEntryDescription(option), nil
+	}
+
+	effectiveConfiguration := basesession.SessionConfiguration{}
+	if request.SessionID != "" {
+		baseSession, readErr := s.base.GetSession(ctx, request.SessionID)
+		if readErr != nil {
+			return WorkflowEntryDescription{}, readErr
+		}
+		effectiveConfiguration = baseSession.Defaults
+	}
+	bindings := s.effectiveWorkflowBindings(
+		selection.Bindings,
+		effectiveConfiguration,
+		nil,
+	)
+	defaults := basesession.InvocationDefaultsFromConfiguration(
+		effectiveConfiguration,
+	)
 	programSnapshot, err := s.admission.PrepareWorkflowTemplate(
 		ctx,
 		selection.Workflow,
-		selection.Bindings,
+		bindings,
 		&defaults,
 	)
 	if err != nil {
-		return WorkflowEntryDescription{}, err
+		option.Availability = WorkflowOptionAvailabilityUnavailable
+		option.AvailabilityReason = err.Error()
+		return unavailableWorkflowEntryDescription(option), nil
 	}
 
 	program, err := jsonutil.DecodeCanonicalValue[workflowsessionRuntime.WorkflowProgram](programSnapshot.Payload)
@@ -320,23 +346,16 @@ func (s *SessionService) GetWorkflowEntryDescription(
 		return WorkflowEntryDescription{}, err
 	}
 
-	bindings, err := s.admission.DescribeWorkflowBindings(
+	binds, err := s.admission.DescribeWorkflowBindings(
 		ctx,
 		selection.Workflow,
-		selection.Bindings,
+		bindings,
 	)
 	if err != nil {
 		return WorkflowEntryDescription{}, err
 	}
 
-	option, err := s.workflowCatalogOptionFor(ctx, selection.Workflow)
-	if err != nil {
-		return WorkflowEntryDescription{}, err
-	}
-	option.Availability = WorkflowOptionAvailabilityAvailable
-	option.AvailabilityReason = ""
-
-	return workflowEntryDescriptionFromProgram(option, program, bindings), nil
+	return workflowEntryDescriptionFromProgram(option, program, binds), nil
 }
 
 func (s *SessionService) ListWorkflowBindingOptions(
@@ -432,9 +451,7 @@ func (s *SessionService) PrepareWorkflowSubmission(
 			effectiveConfiguration = prepared
 		}
 	} else if request.Configuration != nil {
-		effectiveConfiguration = jsonutil.CloneJSONInValue(
-			*request.Configuration,
-		)
+		effectiveConfiguration = *request.Configuration
 	}
 
 	input := request.Input.Data
@@ -510,6 +527,29 @@ func (s *SessionService) PrepareWorkflowSubmission(
 	if decodeErr != nil {
 		return WorkflowPreparationSummary{}, decodeErr
 	}
+
+	bindingDescriptors, descriptorErr := s.admission.DescribeWorkflowBindings(
+		ctx,
+		selection.Workflow,
+		bindings,
+	)
+	if descriptorErr != nil {
+		return WorkflowPreparationSummary{}, descriptorErr
+	}
+	option, optionErr := s.workflowCatalogOptionFor(
+		ctx,
+		selection.Workflow,
+	)
+	if optionErr != nil {
+		return WorkflowPreparationSummary{}, optionErr
+	}
+	option.Availability = WorkflowOptionAvailabilityAvailable
+	option.AvailabilityReason = ""
+	summary.Entry = workflowEntryDescriptionFromProgram(
+		option,
+		program,
+		bindingDescriptors,
+	)
 
 	names := make([]string, 0, len(program.Targets))
 	for name := range program.Targets {
@@ -660,7 +700,7 @@ func workflowEntryDescriptionFromProgram(
 	}
 
 	input := workflowEntryInput(program.InputSchema)
-	if input.Available {
+	if input.Available || input.UnavailableReason != "" {
 		output.Input = &input
 	}
 
@@ -698,6 +738,18 @@ func workflowEntryDescriptionFromProgram(
 	return output
 }
 
+func unavailableWorkflowEntryDescription(
+	option WorkflowCatalogOption,
+) WorkflowEntryDescription {
+	return WorkflowEntryDescription{
+		Workflow:               option,
+		Participants:           []WorkflowEntryParticipant{},
+		Bindings:               []WorkflowBindingDescriptor{},
+		AttachmentDestinations: []WorkflowEntryAttachmentDestination{},
+		Triggers:               []WorkflowEntryTrigger{},
+	}
+}
+
 func workflowArtifactRef(
 	selection basesession.ArtifactSelection,
 ) artifactModel.ArtifactRef {
@@ -717,8 +769,11 @@ func workflowEntryInput(
 	if len(schema) == 0 {
 		return output
 	}
-	if bytes.Equal(bytes.TrimSpace(schema), []byte("true")) ||
-		bytes.Equal(bytes.TrimSpace(schema), []byte("false")) {
+	if value, boolean := workflowEntryBooleanSchema(schema); boolean {
+		if !value {
+			output.SupportsJSON = false
+			output.UnavailableReason = "This Workflow does not accept business input."
+		}
 		// Boolean schemas do not describe an editable business-object shape.
 		// In particular, Base Workflow uses `inputSchema: true` while its
 		// meaningful user input is the shared conversation message.
@@ -748,6 +803,45 @@ func workflowEntryInput(
 	output.Required = len(required) != 0
 	output.Available = output.Required || len(properties) != 0
 	return output
+}
+
+func workflowEntryBooleanSchema(
+	schema jsonutil.CanonicalValue,
+) (v, b bool) {
+	raw := bytes.TrimSpace(schema)
+	switch {
+	case bytes.Equal(raw, []byte("true")):
+		return true, true
+	case bytes.Equal(raw, []byte("false")):
+		return false, true
+	}
+
+	var root map[string]json.RawMessage
+	if err := jsonutil.DecodeCanonicalInto(raw, &root); err != nil ||
+		len(root) != 2 {
+		return false, false
+	}
+	if _, found := root["$schema"]; !found {
+		return false, false
+	}
+	allOf, found := root["allOf"]
+	if !found {
+		return false, false
+	}
+	var values []json.RawMessage
+	if err := jsonutil.DecodeCanonicalInto(allOf, &values); err != nil ||
+		len(values) != 1 {
+		return false, false
+	}
+
+	switch string(bytes.TrimSpace(values[0])) {
+	case "true":
+		return true, true
+	case "false":
+		return false, true
+	default:
+		return false, false
+	}
 }
 
 func workflowParticipantKindForTarget(
@@ -824,17 +918,21 @@ func workflowPreparationDestinations(
 				}
 				target := program.Targets[targetName]
 				kind := workflowParticipantKindForTarget(target.Kind)
+				displayName := workflowParticipantDisplayName(
+					targetName,
+					kind,
+				)
+				if strings.HasPrefix(targetName, "destination-target-") {
+					displayName = workflowParticipantDisplayName("", kind)
+				}
 				destination := WorkflowPreparationDestination{
 					Destination: workflowsessionRuntime.WorkflowDestinationRef{
 						Kind:     workflowsessionRuntime.WorkflowDestinationKindCall,
 						CallPath: node.Step.Call.DeclarationPath,
 					},
-					DisplayName: workflowParticipantDisplayName(
-						"",
-						kind,
-					),
+					DisplayName:       displayName,
 					TargetKind:        kind,
-					TargetDisplayName: workflowParticipantDisplayName("", kind),
+					TargetDisplayName: displayName,
 				}
 				switch target.Kind {
 				case workflowsessionRuntime.WorkflowTargetModel,

@@ -772,18 +772,11 @@ func (r *Runtime) dispatchSessionClose(
 	}
 	ready := session != nil && closing != nil
 	if ready {
-		for _, submission := range session.Submissions {
-			if !submission.State.Terminal() {
-				ready = false
-				break
-			}
-		}
-		for _, execution := range session.Executions {
-			if !execution.State.Terminal() {
-				ready = false
-				break
-			}
-		}
+		progress := sessionCloseProgress(session)
+		ready = progress.PendingSubmissions == 0 &&
+			progress.ActiveExecutions == 0 &&
+			progress.PendingPublications == 0 &&
+			progress.ActiveTurns == 0
 	}
 	service := r.baseTurns
 	closed := r.closed

@@ -59,6 +59,7 @@ func (a *Admission) bindInvocationBinding(
 	ownerModel **basesession.ArtifactPin,
 	bindings map[string]basesession.ArtifactSelection,
 	plans map[string]workflowAPI.BindingPlan,
+	prepareInvocationTemplates bool,
 ) (workflowsessionRuntime.WorkflowTarget, error) {
 	source := targetPlan.Target
 	binding, found := document.Bindings[source.Binding]
@@ -231,6 +232,7 @@ func (a *Admission) bindInvocationBinding(
 			closure,
 			defaults,
 			ownerModel,
+			prepareInvocationTemplates,
 		)
 		if nestedErr != nil {
 			return workflowsessionRuntime.WorkflowTarget{}, nestedErr
@@ -403,6 +405,7 @@ func (a *Admission) bindInvocationWorkflow(
 	closure *workflowAdmissionClosure,
 	defaults *basesession.InvocationDefaults,
 	ownerModel **basesession.ArtifactPin,
+	prepareInvocationTemplates bool,
 ) (workflowsessionRuntime.WorkflowAdmissionResult, error) {
 	var inheritedOwnerModel *basesession.ArtifactPin
 	if ownerModel != nil {
@@ -437,6 +440,7 @@ func (a *Admission) bindInvocationWorkflow(
 			inheritedOwnerModel,
 			nil,
 			nil,
+			prepareInvocationTemplates,
 		)
 	}
 
@@ -468,5 +472,6 @@ func (a *Admission) bindInvocationWorkflow(
 		inheritedOwnerModel,
 		nil,
 		nil,
+		prepareInvocationTemplates,
 	)
 }

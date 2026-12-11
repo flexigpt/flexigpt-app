@@ -849,6 +849,11 @@ Application and executable verification remain separate completion states.
 - [x] Preserve captured contribution ordering and owner provenance through invocation lowering.
 - [x] Add a source-preparation diagnostic contract where setup can emit diagnostics before invocation lowering.
 - [x] Refresh captured contribution facts correctly when continuation configuration changes.
+- [x] Keep Agent requirement admission independent of an Agent-owned Model;
+      require an effective Model only at an admitted Model, Agent, or
+      provider-managed Tool interaction boundary.
+- [ ] Project complete Base contribution inclusion, exclusion, attachment
+      eligibility, and correction selectors into `WorkflowPreparationSummary`.
 - [x] Add idempotent semantic conversation publication with source references and an exact conversation boundary.
 - [x] Add prepared conversation replacement and authoritative Tool-result carry-forward.
 - [x] Increment conversation epoch on history replacement to invalidate stale publication.
@@ -867,9 +872,16 @@ Application and executable verification remain separate completion states.
 - [x] Add the built-in Base Workflow Artifact.
 - [x] Add Workflow built-in package compilation, catalog installer integration, and protected topology installation.
 - [x] Add application default Workflow selection for new unified Session creation.
+- [x] Supply an installed-Workflow catalog implementation to
+      `WorkflowSessionParams.Catalog`. Workflow discovery enumerates installed
+      Workflow Artifacts across application Roots rather than only the
+      configured default Workflow.
 - [x] Generate and commit the canonical `workflowcatalog/catalog_generated.json` payload from the source compiler.
 - [x] Implement selected Workflow changes for future admissions.
 - [x] Implement Model and Agent binding changes for future admissions.
+- [x] Restrict implicit Session Agent configuration to the configured default
+      Workflow Agent binding. Other Workflow Agent destinations require an
+      explicit named binding selection.
 - [x] Expose mapped Base command and request-response helpers through the application service.
 - [x] Expose graph controls with explicit entity and wait ownership through the application service.
 - [x] Expose mapped Base controls and graph controls from the WorkflowSession Wails wrapper while retaining the BaseSession wrapper during transport transition.
@@ -889,6 +901,10 @@ Application and executable verification remain separate completion states.
 - [x] Extend destination target replacement to dynamic target-set call
       destinations while preserving source target-set constraints through durable
       source-member to prepared-target mappings.
+- [x] Apply direct Tool arguments and automatic-execution settings only to
+      direct Tool destinations. Reject invocation configuration on direct
+      destinations, direct settings on Model or Agent destinations, and
+      binding destinations with non-target settings.
 - [x] Add persistent destination-specific Session preferences and preserve
       them separately from one-execution destination overrides.
 - [x] Add declared Workflow attachment destinations with cardinality,
@@ -904,8 +920,16 @@ Application and executable verification remain separate completion states.
 - [x] Add trigger registration creation, replacement, removal, listing, detail, and captured invocation projection contracts.
 - [x] Persist semantic command commitment and derived-index repair state in
       BaseSession and WorkflowSession command receipts.
+- [x] Refresh unified Base and Workflow command receipts from owner command
+      ledgers before they are returned. `committed` and
+      `derivedIndexPending` now describe the authoritative checkpoint state.
 - [x] Add explicit root Workflow result-media declarations and project only
       declared direct Tool media as final-result media.
+- [x] Prepare Model and Agent trigger invocations during trigger registration,
+      carry captured Turn limits into trigger programs, and apply captured
+      execution-budget narrowing when a trigger creates an Execution.
+- [x] Exclude audit-only Workflow activity and isolated Base Turn Tool activity
+      from semantic Session search indexing.
 - [x] Preserve historical Workflow Execution provenance as a first-class replacement relation.
 - [x] Coordinate closing barriers, triggers, cancellation, bounded cleanup, canonical deletion, and recovery.
 - [x] Add durable graph publication obligations and recoverable publication delivery.
@@ -916,6 +940,10 @@ Application and executable verification remain separate completion states.
 - [x] Record observed usage above graph limits before requesting cancellation.
 - [x] Preserve resource leases held by admitted active Base Turns during recovery.
 - [x] Retain Base Turn cancellation and settlement obligations when graph cleanup expires.
+- [x] Keep closing Sessions in settlement until submissions, Executions,
+      publications, and Base Turns are terminal.
+- [x] Expose `inputSchema: false` as an unavailable Workflow entry input while
+      preserving message-only behavior for `inputSchema: true`.
 - [x] Add periodic authoritative Base reconciliation for missed notifications.
 - [x] Release graph mutexes on closed, missing-owner, and stale-admission response paths.
 - [x] Allocate a fresh Base Turn reference for each retry and use BaseSession source-Turn reconstruction after the initial admission.

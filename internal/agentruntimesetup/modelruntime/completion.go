@@ -1,7 +1,7 @@
 package modelruntime
 
-import "fmt"
 import (
+	"fmt"
 	"strings"
 
 	inferenceSpec "github.com/flexigpt/inference-go/spec"

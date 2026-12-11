@@ -399,7 +399,12 @@ func (s *SessionService) CreateSession(
 			selection.Bindings,
 			&defaults,
 		); err != nil {
-			return nil, err
+			return preparationRejectedReceipt(
+				command.Meta,
+				command.SessionID,
+				SessionCommandRejectionOwnerWorkflow,
+				err,
+			), nil
 		}
 	}
 
@@ -407,6 +412,7 @@ func (s *SessionService) CreateSession(
 		ctx,
 		baseCommand,
 	)
+	baseReceipt, err = s.baseCommandResult(ctx, baseReceipt, err)
 	if err != nil {
 		return nil, err
 	}
@@ -550,7 +556,12 @@ func (s *SessionService) SelectWorkflow(
 		selection.Bindings,
 		&defaults,
 	); err != nil {
-		return nil, err
+		return preparationRejectedReceipt(
+			meta,
+			sessionID,
+			SessionCommandRejectionOwnerWorkflow,
+			err,
+		), nil
 	}
 
 	receipt, err := s.workflow.SelectWorkflow(ctx, workflowCommand)
@@ -564,14 +575,16 @@ func (s *SessionService) SetTriggerRegistrationState(
 	ctx context.Context,
 	command workflowsessionRuntime.SetTriggerRegistrationStateCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
-	return s.workflow.SetTriggerRegistrationState(ctx, command)
+	receipt, err := s.workflow.SetTriggerRegistrationState(ctx, command)
+	return s.workflowCommandResult(ctx, command.SessionID, receipt, err)
 }
 
 func (s *SessionService) AcceptTriggerEvent(
 	ctx context.Context,
 	command workflowsessionRuntime.AcceptTriggerEventCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
-	return s.workflow.AcceptTriggerEvent(ctx, command)
+	receipt, err := s.workflow.AcceptTriggerEvent(ctx, command)
+	return s.workflowCommandResult(ctx, command.SessionID, receipt, err)
 }
 
 func (s *SessionService) Submit(
@@ -610,7 +623,7 @@ func (s *SessionService) Submit(
 	}
 
 	if command.Workflow != nil {
-		if _, err := s.SelectWorkflow(
+		selectionReceipt, selectionErr := s.SelectWorkflow(
 			ctx,
 			SessionCommandMeta{
 				ID:                        derivedCommandID(command.Meta.ID, "select-workflow"),
@@ -620,8 +633,23 @@ func (s *SessionService) Submit(
 			},
 			command.SessionID,
 			*command.Workflow,
-		); err != nil {
-			return nil, err
+		)
+		if selectionErr != nil {
+			return preparationRejectedReceipt(
+				command.Meta,
+				command.SessionID,
+				SessionCommandRejectionOwnerWorkflow,
+				selectionErr,
+			), nil
+		}
+		if selectionReceipt == nil {
+			return nil, errors.New(
+				"workflow selection returned no command receipt",
+			)
+		}
+		if !selectionReceipt.Accepted {
+			selectionReceipt.CommandID = command.Meta.ID
+			return selectionReceipt, nil
 		}
 		command.Meta.ExpectedWorkflowRevision = nil
 		command.Meta.ExpectedBindingGeneration = nil
@@ -678,7 +706,12 @@ func (s *SessionService) Submit(
 			command.SessionID,
 			*command.ResultSource,
 		); err != nil {
-			return nil, err
+			return preparationRejectedReceipt(
+				command.Meta,
+				command.SessionID,
+				SessionCommandRejectionOwnerExecution,
+				err,
+			), nil
 		}
 		value := *messageInput
 		value.Source = &basesession.MessageSourceReference{
@@ -714,14 +747,24 @@ func (s *SessionService) Submit(
 			},
 		)
 		if prepareErr != nil {
-			return nil, prepareErr
+			return preparationRejectedReceipt(
+				command.Meta,
+				command.SessionID,
+				SessionCommandRejectionOwnerBase,
+				prepareErr,
+			), nil
 		}
 		history, historyErr := basesession.HistoryForPreparedConversationInput(
 			baseSession,
 			prepared,
 		)
 		if historyErr != nil {
-			return nil, historyErr
+			return preparationRejectedReceipt(
+				command.Meta,
+				command.SessionID,
+				SessionCommandRejectionOwnerConversation,
+				historyErr,
+			), nil
 		}
 		preparedInput = &prepared
 		effectiveConfiguration = prepared.Defaults
@@ -737,7 +780,12 @@ func (s *SessionService) Submit(
 			*command.Configuration,
 		)
 		if prepareErr != nil {
-			return nil, prepareErr
+			return preparationRejectedReceipt(
+				command.Meta,
+				command.SessionID,
+				SessionCommandRejectionOwnerBase,
+				prepareErr,
+			), nil
 		}
 		effectiveConfiguration = preparedConfiguration
 	}
@@ -747,7 +795,12 @@ func (s *SessionService) Submit(
 		selection.Workflow,
 	)
 	if preferenceErr != nil {
-		return nil, preferenceErr
+		return preparationRejectedReceipt(
+			command.Meta,
+			command.SessionID,
+			SessionCommandRejectionOwnerWorkflow,
+			preferenceErr,
+		), nil
 	}
 	effectiveOverrides := mergeSubmissionDestinationOverrides(
 		preferences.Overrides,
@@ -764,7 +817,12 @@ func (s *SessionService) Submit(
 		effectiveOverrides,
 	)
 	if err != nil {
-		return nil, err
+		return preparationRejectedReceipt(
+			command.Meta,
+			command.SessionID,
+			SessionCommandRejectionOwnerBinding,
+			err,
+		), nil
 	}
 
 	var turnLimits *basesession.TurnLimits
@@ -785,7 +843,12 @@ func (s *SessionService) Submit(
 		command.Input.Attachments,
 	)
 	if err != nil {
-		return nil, err
+		return preparationRejectedReceipt(
+			command.Meta,
+			command.SessionID,
+			SessionCommandRejectionOwnerWorkflow,
+			err,
+		), nil
 	}
 	defaults := basesession.InvocationDefaultsFromConfiguration(
 		effectiveConfiguration,
@@ -804,7 +867,12 @@ func (s *SessionService) Submit(
 		},
 	)
 	if err != nil {
-		return nil, err
+		return preparationRejectedReceipt(
+			command.Meta,
+			command.SessionID,
+			SessionCommandRejectionOwnerWorkflow,
+			err,
+		), nil
 	}
 	if program.Artifact == nil {
 		return nil, errors.New("prepared Workflow has no artifact pin")
@@ -816,7 +884,12 @@ func (s *SessionService) Submit(
 		command.ReplaceMessageID,
 	)
 	if err != nil {
-		return nil, err
+		return preparationRejectedReceipt(
+			command.Meta,
+			command.SessionID,
+			SessionCommandRejectionOwnerWorkflow,
+			err,
+		), nil
 	}
 	origin := &workflowsessionRuntime.WorkflowExecutionOrigin{
 		Workflow:            *program.Artifact,
@@ -902,6 +975,7 @@ func (s *SessionService) DeleteSession(
 				SessionID: command.SessionID,
 			},
 		)
+		receipt, deleteErr = s.baseCommandResult(ctx, receipt, deleteErr)
 		return receiptFromBase(receipt), deleteErr
 	}
 	if err != nil {
@@ -978,6 +1052,29 @@ func (s *SessionService) RegisterWorkflowTriggers(
 	if err != nil {
 		return nil, err
 	}
+
+	if command.Meta.ExpectedBaseRevision != nil &&
+		*command.Meta.ExpectedBaseRevision != baseSession.Revision {
+		return nil, fmt.Errorf(
+			"base session revision mismatch: expected %d, current %d",
+			*command.Meta.ExpectedBaseRevision,
+			baseSession.Revision,
+		)
+	}
+	if command.Meta.ExpectedBindingGeneration != nil {
+		current, currentErr := s.workflow.GetWorkflowSelection(ctx, command.SessionID)
+		if currentErr != nil {
+			return nil, currentErr
+		}
+		if current.Generation != *command.Meta.ExpectedBindingGeneration {
+			return nil, fmt.Errorf(
+				"workflow binding generation mismatch: expected %d, current %d",
+				*command.Meta.ExpectedBindingGeneration,
+				current.Generation,
+			)
+		}
+	}
+
 	effectiveConfiguration := baseSession.Defaults
 	if command.Configuration != nil {
 		effectiveConfiguration, err = s.base.PrepareInvocationConfiguration(
@@ -1010,10 +1107,16 @@ func (s *SessionService) RegisterWorkflowTriggers(
 			Workflow:           selection.Workflow,
 			Bindings:           bindings,
 			InvocationDefaults: &defaults,
+			TurnLimits:         turnLimits,
 		},
 	)
 	if err != nil {
-		return nil, err
+		return preparationRejectedReceipt(
+			command.Meta,
+			command.SessionID,
+			SessionCommandRejectionOwnerWorkflow,
+			err,
+		), nil
 	}
 
 	receipt, err := s.workflow.RegisterWorkflowTriggers(
@@ -1154,7 +1257,8 @@ func (s *SessionService) PublishConversation(
 	ctx context.Context,
 	command workflowsessionRuntime.PublishConversationCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
-	return s.workflow.PublishConversation(ctx, command)
+	receipt, err := s.workflow.PublishConversation(ctx, command)
+	return s.workflowCommandResult(ctx, command.SessionID, receipt, err)
 }
 
 func (s *SessionService) PublishExecutionResult(
@@ -1304,112 +1408,128 @@ func (s *SessionService) RenameSession(
 	ctx context.Context,
 	command basesession.RenameSessionCommand,
 ) (*basesession.CommandReceipt, error) {
-	return s.base.RenameSession(ctx, command)
+	receipt, err := s.base.RenameSession(ctx, command)
+	return s.baseCommandResult(ctx, receipt, err)
 }
 
 func (s *SessionService) UpdateSessionConfiguration(
 	ctx context.Context,
 	command basesession.UpdateSessionConfigurationCommand,
 ) (*basesession.CommandReceipt, error) {
-	return s.base.UpdateSessionConfiguration(ctx, command)
+	receipt, err := s.base.UpdateSessionConfiguration(ctx, command)
+	return s.baseCommandResult(ctx, receipt, err)
 }
 
 func (s *SessionService) UpdateContinuationInput(
 	ctx context.Context,
 	command basesession.UpdateContinuationInputCommand,
 ) (*basesession.CommandReceipt, error) {
-	return s.base.UpdateContinuationInput(ctx, command)
+	receipt, err := s.base.UpdateContinuationInput(ctx, command)
+	return s.baseCommandResult(ctx, receipt, err)
 }
 
 func (s *SessionService) ContinueTurn(
 	ctx context.Context,
 	command basesession.ContinueTurnCommand,
 ) (*basesession.CommandReceipt, error) {
-	return s.base.ContinueTurn(ctx, command)
+	receipt, err := s.base.ContinueTurn(ctx, command)
+	return s.baseCommandResult(ctx, receipt, err)
 }
 
 func (s *SessionService) ExecuteCalls(
 	ctx context.Context,
 	command basesession.ExecuteCallsCommand,
 ) (*basesession.CommandReceipt, error) {
-	return s.base.ExecuteCalls(ctx, command)
+	receipt, err := s.base.ExecuteCalls(ctx, command)
+	return s.baseCommandResult(ctx, receipt, err)
 }
 
 func (s *SessionService) RetryCall(
 	ctx context.Context,
 	command basesession.RetryCallCommand,
 ) (*basesession.CommandReceipt, error) {
-	return s.base.RetryCall(ctx, command)
+	receipt, err := s.base.RetryCall(ctx, command)
+	return s.baseCommandResult(ctx, receipt, err)
 }
 
 func (s *SessionService) SkipCall(
 	ctx context.Context,
 	command basesession.SkipCallCommand,
 ) (*basesession.CommandReceipt, error) {
-	return s.base.SkipCall(ctx, command)
+	receipt, err := s.base.SkipCall(ctx, command)
+	return s.baseCommandResult(ctx, receipt, err)
 }
 
 func (s *SessionService) CompleteCallAsError(
 	ctx context.Context,
 	command basesession.CompleteCallAsErrorCommand,
 ) (*basesession.CommandReceipt, error) {
-	return s.base.CompleteCallAsError(ctx, command)
+	receipt, err := s.base.CompleteCallAsError(ctx, command)
+	return s.baseCommandResult(ctx, receipt, err)
 }
 
 func (s *SessionService) ResolveTurnWait(
 	ctx context.Context,
 	command basesession.ResolveWaitCommand,
 ) (*basesession.CommandReceipt, error) {
-	return s.base.ResolveWait(ctx, command)
+	receipt, err := s.base.ResolveWait(ctx, command)
+	return s.baseCommandResult(ctx, receipt, err)
 }
 
 func (s *SessionService) SetAutomationHold(
 	ctx context.Context,
 	command basesession.SetAutomationHoldCommand,
 ) (*basesession.CommandReceipt, error) {
-	return s.base.SetAutomationHold(ctx, command)
+	receipt, err := s.base.SetAutomationHold(ctx, command)
+	return s.baseCommandResult(ctx, receipt, err)
 }
 
 func (s *SessionService) PauseTurn(
 	ctx context.Context,
 	command basesession.PauseTurnCommand,
 ) (*basesession.CommandReceipt, error) {
-	return s.base.PauseTurn(ctx, command)
+	receipt, err := s.base.PauseTurn(ctx, command)
+	return s.baseCommandResult(ctx, receipt, err)
 }
 
 func (s *SessionService) ResumeTurn(
 	ctx context.Context,
 	command basesession.ResumeTurnCommand,
 ) (*basesession.CommandReceipt, error) {
-	return s.base.ResumeTurn(ctx, command)
+	receipt, err := s.base.ResumeTurn(ctx, command)
+	return s.baseCommandResult(ctx, receipt, err)
 }
 
 func (s *SessionService) CancelTurn(
 	ctx context.Context,
 	command basesession.CancelTurnCommand,
 ) (*basesession.CommandReceipt, error) {
-	return s.base.CancelTurn(ctx, command)
+	receipt, err := s.base.CancelTurn(ctx, command)
+	return s.baseCommandResult(ctx, receipt, err)
 }
 
 func (s *SessionService) OpenAppView(
 	ctx context.Context,
 	command basesession.OpenAppViewCommand,
 ) (*basesession.CommandReceipt, error) {
-	return s.base.OpenAppView(ctx, command)
+	receipt, err := s.base.OpenAppView(ctx, command)
+	return s.baseCommandResult(ctx, receipt, err)
 }
 
 func (s *SessionService) ExecuteAppTool(
 	ctx context.Context,
 	command basesession.ExecuteAppToolCommand,
 ) (*basesession.CommandReceipt, error) {
-	return s.base.ExecuteAppTool(ctx, command)
+	receipt, err := s.base.ExecuteAppTool(ctx, command)
+	return s.baseCommandResult(ctx, receipt, err)
 }
 
 func (s *SessionService) StageAppContext(
 	ctx context.Context,
 	command basesession.StageAppContextCommand,
 ) (*basesession.CommandReceipt, error) {
-	return s.base.StageAppContext(ctx, command)
+	receipt, err := s.base.StageAppContext(ctx, command)
+	return s.baseCommandResult(ctx, receipt, err)
 }
 
 func (s *SessionService) ReadAppResource(
@@ -1451,49 +1571,56 @@ func (s *SessionService) PauseExecution(
 	ctx context.Context,
 	command workflowsessionRuntime.PauseExecutionCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
-	return s.workflow.PauseExecution(ctx, command)
+	receipt, err := s.workflow.PauseExecution(ctx, command)
+	return s.workflowCommandResult(ctx, command.SessionID, receipt, err)
 }
 
 func (s *SessionService) ResumeExecution(
 	ctx context.Context,
 	command workflowsessionRuntime.ResumeExecutionCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
-	return s.workflow.ResumeExecution(ctx, command)
+	receipt, err := s.workflow.ResumeExecution(ctx, command)
+	return s.workflowCommandResult(ctx, command.SessionID, receipt, err)
 }
 
 func (s *SessionService) CancelExecution(
 	ctx context.Context,
 	command workflowsessionRuntime.CancelExecutionCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
-	return s.workflow.CancelExecution(ctx, command)
+	receipt, err := s.workflow.CancelExecution(ctx, command)
+	return s.workflowCommandResult(ctx, command.SessionID, receipt, err)
 }
 
 func (s *SessionService) ResolveWorkflowWait(
 	ctx context.Context,
 	command workflowsessionRuntime.ResolveWaitCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
-	return s.workflow.ResolveWait(ctx, command)
+	receipt, err := s.workflow.ResolveWait(ctx, command)
+	return s.workflowCommandResult(ctx, command.SessionID, receipt, err)
 }
 
 func (s *SessionService) RetryWorkItem(
 	ctx context.Context,
 	command workflowsessionRuntime.RetryWorkItemCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
-	return s.workflow.RetryWorkItem(ctx, command)
+	receipt, err := s.workflow.RetryWorkItem(ctx, command)
+	return s.workflowCommandResult(ctx, command.SessionID, receipt, err)
 }
 
 func (s *SessionService) SignalExecution(
 	ctx context.Context,
 	command workflowsessionRuntime.SignalExecutionCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
-	return s.workflow.SignalExecution(ctx, command)
+	receipt, err := s.workflow.SignalExecution(ctx, command)
+	return s.workflowCommandResult(ctx, command.SessionID, receipt, err)
 }
 
 func (s *SessionService) ExecuteWorkItems(
 	ctx context.Context,
 	command workflowsessionRuntime.ExecuteWorkItemsCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
-	return s.workflow.ExecuteWorkItems(ctx, command)
+	receipt, err := s.workflow.ExecuteWorkItems(ctx, command)
+	return s.workflowCommandResult(ctx, command.SessionID, receipt, err)
 }
 
 func (s *SessionService) validateResultSource(
@@ -1669,6 +1796,32 @@ func submissionDestinationOverrideKey(
 		value.Destination.BindingKey
 }
 
+func preparationRejectedReceipt(
+	meta SessionCommandMeta,
+	sessionID basesession.SessionID,
+	owner SessionCommandRejectionOwner,
+	cause error,
+) *SessionCommandReceipt {
+	message := "WorkflowSession preparation was rejected."
+	if cause != nil {
+		message = cause.Error()
+	}
+	output := &SessionCommandReceipt{
+		CommandID: meta.ID,
+		SessionID: sessionID,
+		Rejection: sessionCommandRejection(owner, message),
+	}
+	var failure *basesession.OperationPreparationFailureError
+	if errors.As(cause, &failure) && failure != nil {
+		output.PreparationFailure = &SessionPreparationFailure{
+			Code:       failure.Code,
+			Message:    failure.Error(),
+			Resolution: failure.Summary,
+		}
+	}
+	return output
+}
+
 func (s *SessionService) receipt(
 	ctx context.Context,
 	sessionID basesession.SessionID,
@@ -1750,6 +1903,12 @@ func (s *SessionService) receipt(
 		if workflow.Message != "" {
 			output.Message = workflow.Message
 		}
+		if !workflow.Accepted {
+			output.Rejection = sessionCommandRejection(
+				SessionCommandRejectionOwnerWorkflow,
+				workflow.Message,
+			)
+		}
 	}
 	if session, err := s.base.GetSession(ctx, sessionID); err == nil {
 		output.BaseRevision = session.Revision
@@ -1781,6 +1940,84 @@ func sessionCommandRejection(
 		Owner:   owner,
 		Message: message,
 	}
+}
+
+type sessionCommandCommitStatus interface {
+	CheckpointCommitted() bool
+}
+
+type sessionCommandDerivedIndexStatus interface {
+	DerivedIndexPending() bool
+}
+
+func sessionCommandWasCommitted(err error) bool {
+	if err == nil {
+		return true
+	}
+	var status sessionCommandCommitStatus
+	return errors.As(err, &status) && status.CheckpointCommitted()
+}
+
+func sessionCommandDerivedIndexPending(err error) bool {
+	var status sessionCommandDerivedIndexStatus
+	return errors.As(err, &status) && status.DerivedIndexPending()
+}
+
+func (s *SessionService) baseCommandResult(
+	ctx context.Context,
+	receipt *basesession.CommandReceipt,
+	commandErr error,
+) (*basesession.CommandReceipt, error) {
+	if receipt == nil || !receipt.Accepted {
+		return receipt, commandErr
+	}
+	if !sessionCommandWasCommitted(commandErr) {
+		return receipt, commandErr
+	}
+
+	current, readErr := s.base.GetCommandReceipt(ctx, receipt.CommandID)
+	if readErr == nil && current != nil {
+		current.Duplicate = receipt.Duplicate
+		return current, nil
+	}
+	if commandErr != nil {
+		receipt.Committed = true
+		receipt.DerivedIndexPending = sessionCommandDerivedIndexPending(
+			commandErr,
+		)
+	}
+	return receipt, nil
+}
+
+func (s *SessionService) workflowCommandResult(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	receipt *workflowsessionRuntime.CommandReceipt,
+	commandErr error,
+) (*workflowsessionRuntime.CommandReceipt, error) {
+	if receipt == nil || !receipt.Accepted {
+		return receipt, commandErr
+	}
+	if !sessionCommandWasCommitted(commandErr) {
+		return receipt, commandErr
+	}
+
+	current, readErr := s.workflow.GetCommandReceipt(
+		ctx,
+		sessionID,
+		receipt.CommandID,
+	)
+	if readErr == nil && current != nil {
+		current.Duplicate = receipt.Duplicate
+		return current, nil
+	}
+	if commandErr != nil {
+		receipt.Committed = true
+		receipt.DerivedIndexPending = sessionCommandDerivedIndexPending(
+			commandErr,
+		)
+	}
+	return receipt, nil
 }
 
 func receiptFromBase(

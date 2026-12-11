@@ -68,6 +68,14 @@ func applyWorkflowBindingDestinationOverrides(
 		if value.Destination.Kind != workflowsessionRuntime.WorkflowDestinationKindBinding {
 			continue
 		}
+		if value.State == workflowsessionRuntime.WorkflowDestinationOverrideSet &&
+			(value.Target == nil ||
+				value.Configuration != nil ||
+				value.Direct != nil) {
+			return nil, errors.New(
+				"workflow binding destinations accept only a target selection",
+			)
+		}
 
 		current := ensureOutput()
 		switch value.State {
@@ -129,61 +137,155 @@ func (a *Admission) applyDestinationOverrides(
 		if override.State == workflowsessionRuntime.WorkflowDestinationOverrideClear {
 			continue
 		}
-		if override.Direct != nil {
-			value := *override.Direct
-			call.DirectSettings = &value
+		if override.Target != nil {
+			sourceTarget,
+				target,
+				transport,
+				err := a.bindDestinationOverrideTarget(
+				ctx,
+				document,
+				plan,
+				*program,
+				*call,
+				targetPlans,
+				bindingPlans,
+				*override.Target,
+				closure,
+				defaults,
+				ownerModel,
+			)
+			if err != nil {
+				return fmt.Errorf(
+					"workflow destination %q target override: %w",
+					path,
+					err,
+				)
+			}
+
+			overrideName := workflowDestinationTargetName(path)
+			if _, exists := program.Targets[overrideName]; exists {
+				return errors.New(
+					"workflow destination target identity conflicts",
+				)
+			}
+			program.Targets[overrideName] = target
+			transports[overrideName] = transport
+			call.Target = workflowsessionRuntime.WorkflowValue{
+				Kind:    workflowsessionRuntime.WorkflowValueLiteral,
+				Literal: jsonutil.MustCanonicalValue(overrideName),
+			}
+
+			if call.AllowedTargetSet != "" {
+				if err := replaceDestinationTargetSet(
+					program,
+					call,
+					sourceTarget,
+					overrideName,
+					path,
+				); err != nil {
+					return err
+				}
+			}
 		}
-		if override.Target == nil {
-			continue
-		}
-		sourceTarget,
-			target,
-			transport,
-			err := a.bindDestinationOverrideTarget(
-			ctx,
-			document,
-			plan,
+		if err := validateWorkflowCallOverrideScope(
 			*program,
 			*call,
-			targetPlans,
-			bindingPlans,
-			*override.Target,
-			closure,
-			defaults,
-			ownerModel,
-		)
-		if err != nil {
+			override,
+		); err != nil {
 			return fmt.Errorf(
-				"workflow destination %q target override: %w",
+				"workflow destination %q settings: %w",
 				path,
 				err,
 			)
 		}
-
-		overrideName := workflowDestinationTargetName(path)
-		if _, exists := program.Targets[overrideName]; exists {
-			return errors.New("workflow destination target identity conflicts")
-		}
-		program.Targets[overrideName] = target
-		transports[overrideName] = transport
-		call.Target = workflowsessionRuntime.WorkflowValue{
-			Kind:    workflowsessionRuntime.WorkflowValueLiteral,
-			Literal: jsonutil.MustCanonicalValue(overrideName),
-		}
-
-		if call.AllowedTargetSet != "" {
-			if err := replaceDestinationTargetSet(
-				program,
-				call,
-				sourceTarget,
-				overrideName,
-				path,
-			); err != nil {
-				return err
-			}
+		if override.Direct != nil {
+			value := *override.Direct
+			call.DirectSettings = &value
 		}
 	}
 	return nil
+}
+
+func validateWorkflowCallOverrideScope(
+	program workflowsessionRuntime.WorkflowProgram,
+	call workflowsessionRuntime.WorkflowCall,
+	override workflowsessionRuntime.WorkflowDestinationOverride,
+) error {
+	if override.Configuration == nil && override.Direct == nil {
+		return nil
+	}
+
+	names, err := workflowCallOverrideTargetNames(call)
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		target, found := program.Targets[name]
+		if !found {
+			return errors.New("workflow destination target is unavailable")
+		}
+		if override.Direct != nil &&
+			!workflowTargetSupportsDirectSettings(target.Kind) {
+			return errors.New(
+				"direct operation settings require a direct Tool destination",
+			)
+		}
+		if override.Configuration != nil &&
+			!workflowTargetSupportsInvocationConfiguration(target.Kind) {
+			return errors.New(
+				"invocation configuration requires a Model, Agent, or provider-managed Tool destination",
+			)
+		}
+	}
+	return nil
+}
+
+func workflowCallOverrideTargetNames(
+	call workflowsessionRuntime.WorkflowCall,
+) ([]string, error) {
+	if call.Target.Kind == workflowsessionRuntime.WorkflowValueLiteral {
+		name, err := jsonutil.DecodeCanonicalValue[string](call.Target.Literal)
+		if err != nil || name == "" {
+			return nil, errors.New(
+				"workflow destination has no selected target",
+			)
+		}
+		return []string{name}, nil
+	}
+	if len(call.AllowedTargets) != 0 {
+		return append([]string(nil), call.AllowedTargets...), nil
+	}
+	if call.AllowedTargetSet != "" {
+		return nil, errors.New(
+			"destination settings for a resolver-backed target set require an explicit target selection",
+		)
+	}
+	return nil, errors.New("workflow destination target is dynamic")
+}
+
+func workflowTargetSupportsDirectSettings(
+	kind workflowsessionRuntime.WorkflowTargetKind,
+) bool {
+	switch kind {
+	case workflowsessionRuntime.WorkflowTargetTool,
+		workflowsessionRuntime.WorkflowTargetMCPTool:
+		return true
+	default:
+		return false
+	}
+}
+
+func workflowTargetSupportsInvocationConfiguration(
+	kind workflowsessionRuntime.WorkflowTargetKind,
+) bool {
+	switch kind {
+	case workflowsessionRuntime.WorkflowTargetModel,
+		workflowsessionRuntime.WorkflowTargetAgent,
+		workflowsessionRuntime.WorkflowTargetProviderTool:
+		return true
+	default:
+		return false
+	}
 }
 
 func (a *Admission) bindDestinationOverrideTarget(
@@ -333,6 +435,7 @@ func (a *Admission) bindDestinationCandidate(
 			bindingName: selection,
 		},
 		bindingPlans,
+		true,
 	)
 	if err != nil {
 		return workflowsessionRuntime.WorkflowTarget{},
@@ -572,6 +675,7 @@ func (a *Admission) bindDestinationTarget(
 			closure,
 			defaults,
 			ownerModel,
+			true,
 		)
 		if nestedErr != nil {
 			return workflowsessionRuntime.WorkflowTarget{},

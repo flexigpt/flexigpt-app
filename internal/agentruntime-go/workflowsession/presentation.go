@@ -214,6 +214,12 @@ func (v WorkflowDestinationOverride) Validate() error {
 				return err
 			}
 		}
+		if v.Destination.Kind == WorkflowDestinationKindBinding &&
+			(v.Target == nil ||
+				v.Configuration != nil ||
+				v.Direct != nil) {
+			return ErrInvalidWorkflowDestination
+		}
 		if v.Direct != nil {
 			if err := v.Direct.Validate(); err != nil {
 				return err
@@ -509,13 +515,14 @@ func workflowExecutionActionDescriptors(
 		))
 
 		retryable := false
-		switch item.Type {
-		case WorkItemTypeTool:
-			retryable = workflowToolRetryEligibility(item).Validate() == nil &&
-				!terminal
-		case WorkItemTypeBaseTurn:
-			retryable = item.State.Terminal() && !terminal
-		default:
+		if !terminal && !execution.Controls.CancellationRequested {
+			switch item.Type {
+			case WorkItemTypeTool:
+				retryable = workflowToolRetryEligibility(item).Validate() == nil
+			case WorkItemTypeBaseTurn:
+				retryable = workflowBaseTurnRetryEligible(item)
+			default:
+			}
 		}
 		actions = append(actions, workflowAction(
 			WorkflowActionRetryWorkItem,
@@ -614,6 +621,18 @@ func workflowWorkItemExecutionReason(
 	}
 }
 
+func workflowBaseTurnRetryEligible(item WorkItem) bool {
+	if item.Type != WorkItemTypeBaseTurn ||
+		!item.State.Terminal() ||
+		item.Input.BaseTurn == nil {
+		return false
+	}
+
+	work := item.Input.BaseTurn
+	return work.Admission != nil ||
+		(work.Reference != nil && work.Reference.Admitted)
+}
+
 func workflowWorkItemRetryReason(
 	execution Execution,
 	item WorkItem,
@@ -621,17 +640,25 @@ func workflowWorkItemRetryReason(
 	if execution.State.Terminal() {
 		return workflowExecTerminalStr
 	}
+	if execution.Controls.CancellationRequested {
+		return "The Workflow execution is cancelling."
+	}
 	switch item.Type {
 	case WorkItemTypeTool:
 		if err := workflowToolRetryEligibility(item).Validate(); err != nil {
 			return err.Error()
 		}
 		return ""
+
 	case WorkItemTypeBaseTurn:
 		if !item.State.Terminal() {
 			return "The response is still active."
 		}
+		if !workflowBaseTurnRetryEligible(item) {
+			return "The response has no retry admission source."
+		}
 		return ""
+
 	default:
 		return "This Workflow step has no manual retry operation."
 	}

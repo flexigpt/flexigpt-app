@@ -24,6 +24,14 @@ func (r *Runtime) RetryWorkItem(
 					Message:     "terminal execution work cannot be retried",
 				}, nil
 			}
+			if execution.Controls.CancellationRequested {
+				return &CommandReceipt{
+					CommandID:   command.Meta.ID,
+					SessionID:   session.ID,
+					ExecutionID: execution.ID,
+					Message:     "cancelling execution work cannot be retried",
+				}, nil
+			}
 
 			item := mutableWorkItem(execution, command.WorkItemID)
 			if item == nil {
