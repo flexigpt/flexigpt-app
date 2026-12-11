@@ -209,6 +209,16 @@ function executionStateSummary(execution: WorkflowExecution): string | undefined
 	}
 }
 
+function executionTriggerSummary(snapshot: UnifiedSessionSnapshot, execution: WorkflowExecution): string | undefined {
+	if (!execution.trigger) {
+		return undefined;
+	}
+
+	const registration = snapshot.workflow.triggers.find(trigger => trigger.id === execution.trigger?.registrationID);
+
+	return registration?.displayName.trim() || 'Workflow trigger';
+}
+
 function executionStartActivities(
 	snapshot: UnifiedSessionSnapshot,
 	messages: UIConversationMessage[]
@@ -234,14 +244,25 @@ function executionStartActivities(
 			return [];
 		}
 
-		const summary = executionProgressSummary(execution) ?? executionStateSummary(execution);
+		const summary = [
+			executionTriggerSummary(snapshot, execution)
+				? `Started by ${executionTriggerSummary(snapshot, execution)}`
+				: undefined,
+			executionProgressSummary(execution) ?? executionStateSummary(execution),
+		]
+			.filter((value): value is string => Boolean(value))
+			.join(' · ');
 
 		return [
 			{
 				id: `execution-start:${execution.id}`,
 				occurredAt: execution.createdAt,
 				origin: WorkflowTimelineActivityOrigin.Execution,
-				title: execution.parentExecutionID ? 'Child execution started' : 'Execution started',
+				title: execution.parentExecutionID
+					? 'Child execution started'
+					: execution.trigger
+						? 'Triggered execution started'
+						: 'Execution started',
 				state: execution.state,
 				...(summary ? { summary } : {}),
 				workflowDisplayName,

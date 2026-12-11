@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStoreState } from '@ariakit/react';
 import { useTabStore } from '@ariakit/react/tab';
 
-import type { SessionListItem } from '@/spec/session/base';
+import type { SessionListItem, SessionSnapshot } from '@/spec/session/base';
 import type { UIConversation } from '@/spec/session/ui_conversation';
 import type { UnifiedSessionSnapshot } from '@/spec/session/workflow';
 import { RoleEnum } from '@/spec/inference';
@@ -371,7 +371,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	);
 
 	const maybeAutomaticallyRenameSession = useCallback(
-		(tabId: string, snapshot: NonNullable<ChatTabState['sessionSnapshot']>, conversation: UIConversation) => {
+		(tabId: string, snapshot: NonNullable<SessionSnapshot>, conversation: UIConversation) => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
 
 			if (!tab || tab.sessionID !== snapshot.session.id || tab.manualTitleLocked) {
@@ -379,7 +379,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			}
 
 			const userMessages = conversation.messages.filter(message => message.role === RoleEnum.User);
-			if (userMessages.length === 0 || userMessages.length > 2) {
+			if (userMessages.length > 2) {
 				return;
 			}
 

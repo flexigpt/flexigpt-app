@@ -36,6 +36,7 @@ interface WorkflowExecutionDetailsModalProps {
 	activities: WorkflowActivity[];
 	base: SessionSnapshot;
 	presentation?: WorkflowExecutionPresentation;
+	triggerDisplayName?: string;
 	isForeground: boolean;
 	onClose: () => void;
 	onInspectExecution: (executionID: WorkflowExecutionID) => void;
@@ -195,6 +196,7 @@ export function WorkflowExecutionDetailsModal({
 	activities,
 	base,
 	presentation,
+	triggerDisplayName,
 	isForeground,
 	onClose,
 	onInspectExecution,
@@ -248,7 +250,7 @@ export function WorkflowExecutionDetailsModal({
 						) : null}
 						{execution.outcome?.message ? <p>{execution.outcome.message}</p> : null}
 						{execution.outcome?.error ? <p className="text-error">{execution.outcome.error.message}</p> : null}
-						{execution.trigger ? <p>Origin: explicitly registered trigger</p> : null}
+						{execution.trigger ? <p>Origin: {triggerDisplayName || 'Workflow trigger'}</p> : null}
 						{execution.parentExecutionID ? <p>This is a child execution.</p> : null}
 						{execution.controls.paused ? (
 							<output className="text-warning block">

@@ -2216,7 +2216,7 @@ Tasks:
 - [x] Add explicit trigger activation from Workflow details in the timeline experience.
 - [x] Display schedule/event, time-zone, overlap, and missed-occurrence information.
 - [x] Show captured selections and configuration.
-- [ ] Identify trigger origin on created Executions.
+- [x] Identify trigger origin on created Executions.
 - [x] Keep deactivation separate from Execution cancellation.
 - [ ] Restore registrations and pending occurrences during hydration.
 - [ ] Verify that direct submission, selection changes, and reopening leave trigger activation explicit.

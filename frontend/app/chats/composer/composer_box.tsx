@@ -29,6 +29,7 @@ import { ContextBar } from '@/chats/composer/editor/editor_context_bar';
 import { useComposerContextState } from '@/chats/composer/editor/use_editor_context_state';
 import { RestoreRequestGuard } from '@/chats/composer/restore_request_guard';
 import { useAgentSystemPrompt } from '@/chats/composer/skills/use_agent_system_prompt';
+import { sessionInvocationModelOverrideFromComposer } from '@/chats/workflowsession/base_intent';
 import { WorkflowAdditionalInputModal } from '@/chats/workflowsession/workflow_additional_input_modal';
 import { WorkflowDestinationOverridesModal } from '@/chats/workflowsession/workflow_destination_overrides_modal';
 import { WorkflowParticipantTargetsModal } from '@/chats/workflowsession/workflow_participant_targets_modal';
@@ -501,6 +502,11 @@ export const ComposerBox = memo(
 					(participant.kind === WorkflowParticipantKind.Model ||
 						(participant.kind === WorkflowParticipantKind.Agent && participant.key !== workflowDraft.agentBinding?.key))
 			).length ?? 0;
+		const destinationInvocationConfiguration = sessionInvocationModelOverrideFromComposer(
+			composerContext.modelOptions,
+			systemPrompt.includeModelDefault
+		);
+
 		return (
 			<div className="bg-base-200 flex w-full min-w-0 flex-col overflow-hidden">
 				<div className="shrink-0">
@@ -629,6 +635,7 @@ export const ComposerBox = memo(
 					draft={workflowDraft}
 					agents={agent.agentOptions}
 					models={composerContext.allOptions}
+					sharedInvocationConfiguration={destinationInvocationConfiguration}
 					onClose={() => {
 						setDestinationOverridesOpen(false);
 					}}

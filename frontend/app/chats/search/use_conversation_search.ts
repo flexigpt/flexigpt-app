@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { SessionListItem } from '@/spec/session/base';
+import { UIWorkflowSessionSnapshotObservationKind } from '@/spec/session/ui_workflow';
 import { UnifiedSessionReadState } from '@/spec/session/workflow';
 
 import { cleanSearchQuery } from '@/lib/title_utils';
@@ -60,6 +61,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 	const [deleteError, setDeleteError] = useState<string | undefined>();
 	const [deleteClosingMessage, setDeleteClosingMessage] = useState<string | undefined>();
 
+	const deleteObserverBySessionIDRef = useRef(new Map<string, () => void>());
 	const debounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const recentsNextTokenRef = useRef<string | undefined>(undefined);
 	const recentsHasMoreRef = useRef(false);
@@ -100,6 +102,47 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 	useEffect(() => {
 		searchStateRef.current = searchState;
 	}, [searchState]);
+	const observePendingDeletion = useCallback(
+		(sessionID: string) => {
+			if (deleteObserverBySessionIDRef.current.has(sessionID)) {
+				return;
+			}
+
+			const unsubscribe = workflowSessionManagementAPI.observeSession(sessionID, observation => {
+				if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Deleted) {
+					removeSessionFromSearch(sessionID);
+					deleteCommandMetaBySessionIDRef.current.delete(sessionID);
+					deleteObserverBySessionIDRef.current.delete(sessionID);
+					setDeleteTarget(current => (current?.id === sessionID ? null : current));
+					setDeleteClosingMessage(undefined);
+					unsubscribe?.();
+					return;
+				}
+
+				if (
+					observation.kind === UIWorkflowSessionSnapshotObservationKind.Snapshot &&
+					observation.snapshot?.closing?.failure
+				) {
+					setDeleteError(observation.snapshot.closing.failure.message);
+					setDeleteClosingMessage(undefined);
+				}
+			});
+
+			deleteObserverBySessionIDRef.current.set(sessionID, unsubscribe);
+		},
+		[removeSessionFromSearch]
+	);
+
+	useEffect(() => {
+		const observers = deleteObserverBySessionIDRef.current;
+
+		return () => {
+			for (const unsubscribe of observers.values()) {
+				unsubscribe();
+			}
+			observers.clear();
+		};
+	}, []);
 
 	const loadRecentConversations = useCallback(async (token?: string, append = false) => {
 		try {
@@ -422,6 +465,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 						read.message ??
 						'Deletion is in progress. Accepted work is being cancelled and settled.'
 				);
+				observePendingDeletion(deleteTarget.id);
 			} else {
 				setDeleteClosingMessage(
 					read.message ?? 'Deletion was accepted. The conversation will disappear after coordinated cleanup completes.'
@@ -441,7 +485,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 				void loadRecentConversations();
 			}
 		}
-	}, [deleteTarget, loadRecentConversations, removeSessionFromSearch, searchState.query]);
+	}, [deleteTarget, loadRecentConversations, observePendingDeletion, removeSessionFromSearch, searchState.query]);
 
 	const retryCurrentMode = useCallback(() => {
 		if (!searchState.query.trim() || (searchState.query.length < 3 && !searchState.searchedMessages)) {

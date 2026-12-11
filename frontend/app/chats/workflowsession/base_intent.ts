@@ -5,6 +5,7 @@ import type {
 	InstructionOverride,
 	ModelDefaultsOverride,
 	SessionConfiguration,
+	SessionInvocationDefaultsOverride,
 	ToolOverride,
 	UserInput,
 } from '@/spec/session/base';
@@ -446,6 +447,29 @@ function modelOverridesFromComposer(
 				}
 			: {}),
 		...(clear.size > 0 ? { clear: [...clear] } : {}),
+	};
+}
+
+/**
+ * Builds the Model-related part of a destination-scoped invocation override.
+ *
+ * The Workflow backend remains responsible for compatibility, target
+ * precedence, and contribution preparation. This only preserves explicit
+ * Composer intent for one named destination.
+ */
+export function sessionInvocationModelOverrideFromComposer(
+	model: UIModelOption,
+	includeModelDefault: boolean | undefined
+): SessionInvocationDefaultsOverride {
+	const modelOverrides = modelOverridesFromComposer(model, includeModelDefault);
+
+	return {
+		...(model.model
+			? {
+					model: artifactSelection(model.model, model.modelArtifactRevision, model.modelDefinitionDigest),
+				}
+			: {}),
+		...(Object.keys(modelOverrides).length > 0 ? { modelOverrides } : {}),
 	};
 }
 

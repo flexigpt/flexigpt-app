@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FiCheck, FiTrash2 } from 'react-icons/fi';
+import { FiCheck, FiCode, FiTrash2 } from 'react-icons/fi';
 
+import type { SessionInvocationDefaultsOverride } from '@/spec/session/base';
 import type { SessionArtifactSelection, SessionID } from '@/spec/session/base_core';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import type { WorkflowPreparationSummary } from '@/spec/session/workflow_base';
+import type { ToolJSONSchema } from '@/spec/tool';
 import {
 	WorkflowDestinationOverrideState,
 	WorkflowOptionAvailability,
@@ -23,6 +25,7 @@ import {
 	workflowDestinationKey,
 	workflowDestinationOverrideFor,
 } from '@/chats/workflowsession/workflow_destination_overrides';
+import { WorkflowDirectOperationSettingsModal } from '@/chats/workflowsession/workflow_direct_operation_settings_modal';
 import {
 	requireAcceptedWorkflowSessionCommand,
 	workflowSessionCommandMeta,
@@ -35,6 +38,7 @@ interface DestinationTargetOption {
 	source: string;
 	selection: SessionArtifactSelection;
 	available: boolean;
+	inputSchema?: ToolJSONSchema;
 }
 
 interface WorkflowDestinationOverridesModalProps {
@@ -43,6 +47,7 @@ interface WorkflowDestinationOverridesModalProps {
 	draft: WorkflowSessionDraft;
 	agents: AgentCatalogOption[];
 	models: UIModelOption[];
+	sharedInvocationConfiguration?: SessionInvocationDefaultsOverride;
 	onClose: () => void;
 }
 
@@ -138,18 +143,30 @@ function destinationScopeText(summary: WorkflowPreparationSummary): string {
 	return 'Changes here apply only to the next execution unless you explicitly save them as conversation defaults.';
 }
 
+interface DirectSettingsTarget {
+	destinationKey: string;
+	title: string;
+	schema?: ToolJSONSchema;
+}
+
+function hasInvocationConfiguration(value: SessionInvocationDefaultsOverride | undefined): boolean {
+	return value !== undefined && Object.keys(value).length > 0;
+}
+
 export function WorkflowDestinationOverridesModal({
 	isOpen,
 	sessionID,
 	draft,
 	agents,
 	models,
+	sharedInvocationConfiguration,
 	onClose,
 }: WorkflowDestinationOverridesModalProps) {
 	const [summary, setSummary] = useState<WorkflowPreparationSummary>();
 	const [toolOptions, setToolOptions] = useState<DestinationTargetOption[]>([]);
 	const [workflowOptions, setWorkflowOptions] = useState<DestinationTargetOption[]>([]);
 	const [mcpServerOptions, setMCPServerOptions] = useState<DestinationTargetOption[]>([]);
+	const [directSettingsTarget, setDirectSettingsTarget] = useState<DirectSettingsTarget>();
 	const [hasSavedPreferences, setHasSavedPreferences] = useState(false);
 	const [loading, setLoading] = useState(false);
 	const selectionKeyValue = JSON.stringify(draft.selection);
@@ -187,26 +204,6 @@ export function WorkflowDestinationOverridesModal({
 				setSummary(preparationResult.value);
 			}
 
-			if (toolsResult.status === 'fulfilled') {
-				setToolOptions(
-					toolsResult.value.flatMap(tool =>
-						tool.target.artifact
-							? [
-									targetOption(
-										{
-											...tool.target.artifact,
-											expectedRevision: tool.toolDefinition.artifact.revision,
-											expectedDigest: tool.toolDefinition.definitionDigest,
-										},
-										tool.toolDefinition.displayName || 'Tool',
-										'Tool'
-									),
-								]
-							: []
-					)
-				);
-			}
-
 			if (workflowsResult.status === 'fulfilled') {
 				setWorkflowOptions(
 					workflowsResult.value.map(workflow =>
@@ -235,6 +232,29 @@ export function WorkflowDestinationOverridesModal({
 								server.enabled
 							)
 						)
+					)
+				);
+			}
+
+			if (toolsResult.status === 'fulfilled') {
+				setToolOptions(
+					toolsResult.value.flatMap(tool =>
+						tool.target.artifact
+							? [
+									{
+										...targetOption(
+											{
+												...tool.target.artifact,
+												expectedRevision: tool.toolDefinition.artifact.revision,
+												expectedDigest: tool.toolDefinition.definitionDigest,
+											},
+											tool.toolDefinition.displayName || 'Tool',
+											'Tool'
+										),
+										inputSchema: tool.toolDefinition.inputSchema,
+									},
+								]
+							: []
 					)
 				);
 			}
@@ -284,6 +304,18 @@ export function WorkflowDestinationOverridesModal({
 		setHasSavedPreferences(true);
 		await workflowSessionManagementAPI.refreshSession(sessionID);
 	};
+	const activeDirectOverride = directSettingsTarget
+		? summary?.destinations.find(
+				destination => workflowDestinationKey(destination.destination) === directSettingsTarget.destinationKey
+			)?.destination
+		: undefined;
+	const directArguments =
+		activeDirectOverride === undefined
+			? undefined
+			: workflowDestinationOverrideFor(draft.destinationOverrides, activeDirectOverride)?.state ===
+				  WorkflowDestinationOverrideState.Set
+				? workflowDestinationOverrideFor(draft.destinationOverrides, activeDirectOverride)?.direct?.arguments
+				: undefined;
 
 	if (!isOpen) {
 		return null;
@@ -313,6 +345,7 @@ export function WorkflowDestinationOverridesModal({
 						const override = workflowDestinationOverrideFor(draft.destinationOverrides, destination.destination);
 						const selectedTarget =
 							override?.state === WorkflowDestinationOverrideState.Set ? override.target : undefined;
+						const explicitOverride = override?.state === WorkflowDestinationOverrideState.Set ? override : undefined;
 						const candidates = preparationDestinationOptions({
 							targetKind: destination.targetKind,
 							agents,
@@ -374,6 +407,8 @@ export function WorkflowDestinationOverridesModal({
 													destination: destination.destination,
 													state: WorkflowDestinationOverrideState.Set,
 													target: candidate.selection,
+													...(explicitOverride?.configuration ? { configuration: explicitOverride.configuration } : {}),
+													...(explicitOverride?.direct ? { direct: explicitOverride.direct } : {}),
 												});
 											}}
 										>
@@ -394,23 +429,86 @@ export function WorkflowDestinationOverridesModal({
 								) : null}
 
 								{supportsDirectSettings ? (
-									<label className="flex items-center gap-2 text-xs">
-										<input
-											type="checkbox"
-											className="checkbox checkbox-sm"
-											checked={automatic === true}
-											onChange={event => {
+									<div className="flex flex-wrap items-center gap-3">
+										<label className="flex items-center gap-2 text-xs">
+											<input
+												type="checkbox"
+												className="checkbox checkbox-sm"
+												checked={automatic === true}
+												onChange={event => {
+													draft.setDestinationOverride({
+														destination: destination.destination,
+														state: WorkflowDestinationOverrideState.Set,
+														...(explicitOverride?.target ? { target: explicitOverride.target } : {}),
+														...(explicitOverride?.configuration
+															? { configuration: explicitOverride.configuration }
+															: {}),
+														direct: {
+															...explicitOverride?.direct,
+															automatic: event.currentTarget.checked,
+														},
+													});
+												}}
+											/>
+											<span>Automatically execute this direct Workflow operation</span>
+										</label>
+										<button
+											type="button"
+											className="btn btn-ghost btn-xs rounded-lg"
+											onClick={() => {
+												const selectedOption = candidates.find(candidate => candidate.key === selectedKey);
+												setDirectSettingsTarget({
+													destinationKey: workflowDestinationKey(destination.destination),
+													title: destination.displayName || 'Direct Workflow Tool',
+													schema: selectedOption?.inputSchema,
+												});
+											}}
+										>
+											<FiCode size={12} />
+											Tool arguments
+										</button>
+									</div>
+								) : null}
+
+								{destination.capabilities.supportsInvocationConfiguration &&
+								hasInvocationConfiguration(sharedInvocationConfiguration) ? (
+									<div className="flex flex-wrap items-center gap-2">
+										<button
+											type="button"
+											className="btn btn-ghost btn-xs rounded-lg"
+											onClick={() => {
 												draft.setDestinationOverride({
 													destination: destination.destination,
 													state: WorkflowDestinationOverrideState.Set,
-													direct: {
-														automatic: event.currentTarget.checked,
-													},
+													...(explicitOverride?.target ? { target: explicitOverride.target } : {}),
+													...(explicitOverride?.direct ? { direct: explicitOverride.direct } : {}),
+													configuration: sharedInvocationConfiguration,
 												});
 											}}
-										/>
-										<span>Automatically execute this direct Workflow operation</span>
-									</label>
+										>
+											Apply shared Model settings
+										</button>
+										{explicitOverride?.configuration ? (
+											<button
+												type="button"
+												className="btn btn-ghost btn-xs rounded-lg"
+												onClick={() => {
+													if (!explicitOverride.target && !explicitOverride.direct) {
+														draft.removeDestinationOverride(destination.destination);
+														return;
+													}
+													draft.setDestinationOverride({
+														destination: destination.destination,
+														state: WorkflowDestinationOverrideState.Set,
+														...(explicitOverride.target ? { target: explicitOverride.target } : {}),
+														...(explicitOverride.direct ? { direct: explicitOverride.direct } : {}),
+													});
+												}}
+											>
+												Restore destination inheritance
+											</button>
+										) : null}
+									</div>
 								) : null}
 
 								<div className="flex flex-wrap items-center gap-2">
@@ -483,6 +581,33 @@ export function WorkflowDestinationOverridesModal({
 				</ModalActions>
 			</div>
 			<ModalBackdrop enabled />
+			{directSettingsTarget && activeDirectOverride ? (
+				<WorkflowDirectOperationSettingsModal
+					isOpen
+					title={directSettingsTarget.title}
+					schema={directSettingsTarget.schema}
+					value={directArguments}
+					onClose={() => {
+						setDirectSettingsTarget(undefined);
+					}}
+					onSave={argumentsValue => {
+						const current = workflowDestinationOverrideFor(draft.destinationOverrides, activeDirectOverride);
+						const currentSet = current?.state === WorkflowDestinationOverrideState.Set ? current : undefined;
+
+						draft.setDestinationOverride({
+							destination: activeDirectOverride,
+							state: WorkflowDestinationOverrideState.Set,
+							...(currentSet?.target ? { target: currentSet.target } : {}),
+							...(currentSet?.configuration ? { configuration: currentSet.configuration } : {}),
+							direct: {
+								...currentSet?.direct,
+								...(argumentsValue === undefined ? {} : { arguments: argumentsValue }),
+							},
+						});
+						setDirectSettingsTarget(undefined);
+					}}
+				/>
+			) : null}
 		</ModalDialog>
 	);
 }

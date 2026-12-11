@@ -1093,6 +1093,12 @@ function ConversationAreaInner(
 		inspectedExecution && activeWorkflowSnapshot
 			? activeWorkflowSnapshot.presentation.executions.find(item => item.executionID === inspectedExecution.id)
 			: undefined;
+	const inspectedExecutionTriggerDisplayName =
+		inspectedExecution?.trigger && activeWorkflowSnapshot
+			? activeWorkflowSnapshot.workflow.triggers.find(
+					trigger => trigger.id === inspectedExecution.trigger?.registrationID
+				)?.displayName
+			: undefined;
 	const [dismissedManualComposerRequirementKeyByTab, setDismissedManualComposerRequirementKeyByTab] = useState<
 		Record<string, string>
 	>({});
@@ -2073,6 +2079,32 @@ function ConversationAreaInner(
 		);
 	}, []);
 
+	const retrySessionDeletion = useCallback(async () => {
+		const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
+		if (!tab?.sessionID) {
+			throw new Error('The owning conversation is unavailable.');
+		}
+
+		const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+		const closing = snapshot.closing;
+		if (!closing?.retryable) {
+			throw new Error('Deletion cannot be retried yet.');
+		}
+
+		requireAcceptedWorkflowSessionCommand(
+			await workflowSessionManagementAPI.deleteSession({
+				meta: workflowSessionCommandMeta({
+					id: closing.retryCommandID ?? closing.commandID,
+					expectedBaseRevision: snapshot.base.session.revision,
+					expectedWorkflowRevision: snapshot.workflow.workflowRevision,
+				}),
+				sessionID: tab.sessionID,
+			}),
+			'Retry deletion'
+		);
+		await workflowSessionManagementAPI.refreshSession(tab.sessionID);
+	}, [activeTabId]);
+
 	const executeWorkflowWorkItem = useCallback(
 		async (item: WorkflowManualWorkItem) => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
@@ -2505,7 +2537,7 @@ function ConversationAreaInner(
 					<div className="mx-auto w-11/12 pb-4">
 						<div ref={setScrollContentRef}>
 							{activeAdmissionClosed ? (
-								<output className="alert alert-warning mb-2 rounded-2xl text-sm">
+								<div className="alert alert-warning mb-2 flex flex-wrap items-center gap-3 rounded-2xl text-sm">
 									<span className="min-w-0 wrap-break-word">
 										{workflowSessionClosingMessage(activeWorkflowSnapshot) ??
 											(activeTab?.sessionLifecycle === UIWorkflowSessionViewLifecycle.Initializing
@@ -2513,7 +2545,18 @@ function ConversationAreaInner(
 												: undefined) ??
 											'This conversation is unavailable for new messages.'}
 									</span>
-								</output>
+									{activeWorkflowSnapshot?.closing?.retryable ? (
+										<button
+											type="button"
+											className="btn btn-warning btn-xs rounded-lg"
+											onClick={() => {
+												runSessionAction(retrySessionDeletion);
+											}}
+										>
+											Retry deletion
+										</button>
+									) : null}
+								</div>
 							) : null}
 							{activeTab?.runtimeNotice ? (
 								<output className="alert alert-info mb-2 rounded-2xl text-sm">
@@ -2878,6 +2921,7 @@ function ConversationAreaInner(
 					activities={activeWorkflowSnapshot?.workflow.activities ?? []}
 					base={activeTab.sessionSnapshot}
 					presentation={inspectedExecutionPresentation}
+					triggerDisplayName={inspectedExecutionTriggerDisplayName}
 					isForeground={inspectedExecution.id === activeWorkflowSnapshot?.foregroundExecutionID}
 					onClose={() => {
 						setExecutionDetails(null);
