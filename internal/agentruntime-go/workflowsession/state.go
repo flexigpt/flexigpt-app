@@ -14,22 +14,23 @@ import (
 // normal conversation, attachment source references, or normal turn state.
 // Its revision, event sequence, and command ledger are Workflow-scoped.
 type State struct {
-	WorkflowInitialized    bool                         `json:"workflowInitialized"`
-	WorkflowRevision       basesession.Revision         `json:"revision"`
-	WorkflowSelection      *WorkflowSelection           `json:"workflowSelection,omitempty"`
-	WorkflowInitialization *SessionInitialization       `json:"workflowInitialization,omitempty"`
-	Closing                *SessionClosing              `json:"closing,omitempty"`
-	ForegroundExecutionID  ExecutionID                  `json:"foregroundExecutionID,omitempty"`
-	ForegroundSubmissionID basesession.CommandID        `json:"foregroundSubmissionID,omitempty"`
-	Submissions            []SessionSubmission          `json:"submissions,omitempty"`
-	Publications           []ConversationPublication    `json:"publications,omitempty"`
-	WorkflowUpdatedAt      time.Time                    `json:"updatedAt,omitzero"`
-	Activities             []Activity                   `json:"activities,omitempty"`
-	Executions             []Execution                  `json:"executions,omitempty"`
-	ConversationOwnership  []ConversationOwnershipState `json:"conversationOwnership,omitempty"`
-	Triggers               []TriggerRegistration        `json:"triggers,omitempty"`
-	WorkflowEventSequence  uint64                       `json:"eventSequence"`
-	WorkflowCommands       []CommandRecord              `json:"commands,omitempty"`
+	WorkflowInitialized    bool                               `json:"workflowInitialized"`
+	WorkflowRevision       basesession.Revision               `json:"revision"`
+	WorkflowSelection      *WorkflowSelection                 `json:"workflowSelection,omitempty"`
+	WorkflowInitialization *SessionInitialization             `json:"workflowInitialization,omitempty"`
+	Closing                *SessionClosing                    `json:"closing,omitempty"`
+	ForegroundExecutionID  ExecutionID                        `json:"foregroundExecutionID,omitempty"`
+	ForegroundSubmissionID basesession.CommandID              `json:"foregroundSubmissionID,omitempty"`
+	DestinationPreferences []WorkflowDestinationPreferenceSet `json:"destinationPreferences,omitempty"`
+	Submissions            []SessionSubmission                `json:"submissions,omitempty"`
+	Publications           []ConversationPublication          `json:"publications,omitempty"`
+	WorkflowUpdatedAt      time.Time                          `json:"updatedAt,omitzero"`
+	Activities             []Activity                         `json:"activities,omitempty"`
+	Executions             []Execution                        `json:"executions,omitempty"`
+	ConversationOwnership  []ConversationOwnershipState       `json:"conversationOwnership,omitempty"`
+	Triggers               []TriggerRegistration              `json:"triggers,omitempty"`
+	WorkflowEventSequence  uint64                             `json:"eventSequence"`
+	WorkflowCommands       []CommandRecord                    `json:"commands,omitempty"`
 }
 
 func CloneState(value State) State {
@@ -48,6 +49,7 @@ func StateFromSession(value Session) State {
 		Closing:                value.Closing,
 		ForegroundExecutionID:  value.ForegroundExecutionID,
 		ForegroundSubmissionID: value.ForegroundSubmissionID,
+		DestinationPreferences: jsonutil.CloneJSONInValue(value.DestinationPreferences),
 		Submissions:            cloneSessionSubmissions(value.Submissions),
 		Publications:           value.Publications,
 		WorkflowUpdatedAt:      value.WorkflowUpdatedAt,
@@ -79,6 +81,7 @@ func SessionFromBase(
 		Closing:                workflow.Closing,
 		ForegroundExecutionID:  workflow.ForegroundExecutionID,
 		ForegroundSubmissionID: workflow.ForegroundSubmissionID,
+		DestinationPreferences: jsonutil.CloneJSONInValue(workflow.DestinationPreferences),
 		Submissions:            cloneSessionSubmissions(workflow.Submissions),
 		Publications:           workflow.Publications,
 		WorkflowUpdatedAt:      workflow.WorkflowUpdatedAt,

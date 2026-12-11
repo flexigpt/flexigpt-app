@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
@@ -46,9 +47,16 @@ type DeleteSessionCommand struct {
 	Reason    string                `json:"reason,omitempty"`
 }
 
+type WorkflowAttachmentSubmissionInput struct {
+	Destination          string                                  `json:"destination"`
+	Attachments          []attachmentRuntime.AttachmentHandle    `json:"attachments,omitempty"`
+	AttachmentReferences []attachmentRuntime.AttachmentReference `json:"attachmentReferences,omitempty"`
+}
+
 type SubmitInput struct {
-	Message *basesession.UserInput  `json:"message,omitempty"`
-	Data    jsonutil.CanonicalValue `json:"data,omitempty"`
+	Message     *basesession.UserInput              `json:"message,omitempty"`
+	Data        jsonutil.CanonicalValue             `json:"data,omitempty"`
+	Attachments []WorkflowAttachmentSubmissionInput `json:"attachments,omitempty"`
 }
 
 // SubmitLimits has separate Base Turn and graph scopes. The graph scope can
@@ -133,11 +141,27 @@ type RemoveTriggerRegistrationCommand struct {
 	TriggerID workflowsessionRuntime.TriggerID `json:"triggerID"`
 }
 
+type SetWorkflowDestinationPreferencesCommand struct {
+	Meta      SessionCommandMeta                                   `json:"meta"`
+	SessionID basesession.SessionID                                `json:"sessionID"`
+	Workflow  *WorkflowSelectionRequest                            `json:"workflowSelection,omitempty"`
+	Overrides []workflowsessionRuntime.WorkflowDestinationOverride `json:"overrides"`
+}
+
 type UnifiedSessionPresentation struct {
 	AuthorityBoundary workflowsessionRuntime.WorkflowActionAuthority         `json:"authorityBoundary"`
 	Timeline          []UnifiedTimelineItem                                  `json:"timeline"`
 	Executions        []workflowsessionRuntime.WorkflowExecutionPresentation `json:"executions"`
 	Actions           []workflowsessionRuntime.WorkflowActionDescriptor      `json:"actions"`
+	WaitRelations     []UnifiedWaitRelation                                  `json:"waitRelations"`
+}
+
+type UnifiedWaitRelation struct {
+	BaseTurnID     basesession.TurnID                 `json:"baseTurnID"`
+	BaseWaitID     basesession.WaitID                 `json:"baseWaitID"`
+	ExecutionID    workflowsessionRuntime.ExecutionID `json:"executionID"`
+	WorkItemID     workflowsessionRuntime.WorkItemID  `json:"workItemID"`
+	WorkflowWaitID basesession.WaitID                 `json:"workflowWaitID,omitempty"`
 }
 
 type UnifiedTimelineItem struct {
@@ -185,6 +209,7 @@ type SessionCommandReceipt struct {
 	CommandID                basesession.CommandID               `json:"commandID"`
 	Accepted                 bool                                `json:"accepted"`
 	Committed                bool                                `json:"committed"`
+	DerivedIndexPending      bool                                `json:"derivedIndexPending,omitempty"`
 	Duplicate                bool                                `json:"duplicate,omitempty"`
 	Pending                  bool                                `json:"pending,omitempty"`
 	SessionID                basesession.SessionID               `json:"sessionID,omitempty"`
@@ -716,6 +741,18 @@ func (s *SessionService) Submit(
 		}
 		effectiveConfiguration = preparedConfiguration
 	}
+	preferences, _, preferenceErr := s.workflow.GetWorkflowDestinationPreferences(
+		ctx,
+		command.SessionID,
+		selection.Workflow,
+	)
+	if preferenceErr != nil {
+		return nil, preferenceErr
+	}
+	effectiveOverrides := mergeSubmissionDestinationOverrides(
+		preferences.Overrides,
+		command.DestinationOverrides,
+	)
 
 	bindings := s.effectiveWorkflowBindings(
 		selection.Bindings,
@@ -724,7 +761,7 @@ func (s *SessionService) Submit(
 	)
 	bindings, err = applyWorkflowBindingDestinationOverrides(
 		bindings,
-		command.DestinationOverrides,
+		effectiveOverrides,
 	)
 	if err != nil {
 		return nil, err
@@ -741,6 +778,15 @@ func (s *SessionService) Submit(
 	if len(input) == 0 {
 		input = jsonutil.MustCanonicalValue(map[string]any{})
 	}
+	attachmentInputs, err := s.prepareWorkflowAttachmentInputs(
+		ctx,
+		command.SessionID,
+		command.Meta.ID,
+		command.Input.Attachments,
+	)
+	if err != nil {
+		return nil, err
+	}
 	defaults := basesession.InvocationDefaultsFromConfiguration(
 		effectiveConfiguration,
 	)
@@ -753,7 +799,8 @@ func (s *SessionService) Submit(
 			Interaction:          interaction,
 			InvocationDefaults:   &defaults,
 			TurnLimits:           turnLimits,
-			DestinationOverrides: command.DestinationOverrides,
+			DestinationOverrides: effectiveOverrides,
+			AttachmentInputs:     attachmentInputs,
 		},
 	)
 	if err != nil {
@@ -787,15 +834,21 @@ func (s *SessionService) Submit(
 		selection.Workflow,
 	)
 	if optionErr == nil {
-		origin.Display = &workflowsessionRuntime.WorkflowExecutionDisplay{
-			WorkflowName:        option.DisplayName,
-			WorkflowDescription: option.Description,
+		p, err := workflowsessionRuntime.WorkflowProgramFromSnapshot(program)
+		if err != nil {
+			origin.Display = &workflowsessionRuntime.WorkflowExecutionDisplay{
+				WorkflowName:        option.DisplayName,
+				WorkflowDescription: option.Description,
+			}
+		} else {
+			origin.Display = workflowExecutionDisplayFromProgram(option, p)
 		}
+
 	}
 	origin.Invocation = &workflowsessionRuntime.WorkflowInvocation{
 		Input:                input,
 		Configuration:        effectiveConfiguration,
-		DestinationOverrides: command.DestinationOverrides,
+		DestinationOverrides: effectiveOverrides,
 		TurnLimits:           turnLimits,
 		ExecutionLimits:      executionLimits,
 	}
@@ -1010,6 +1063,61 @@ func (s *SessionService) RemoveTriggerRegistration(
 		return nil, err
 	}
 	return s.receipt(ctx, command.SessionID, nil, receipt), nil
+}
+
+func (s *SessionService) SetWorkflowDestinationPreferences(
+	ctx context.Context,
+	command SetWorkflowDestinationPreferencesCommand,
+) (*SessionCommandReceipt, error) {
+	if err := command.Meta.Validate(); err != nil {
+		return nil, err
+	}
+	for _, override := range command.Overrides {
+		if err := override.Validate(); err != nil {
+			return nil, err
+		}
+	}
+	selection, err := s.workflowSelectionForRequest(
+		ctx,
+		command.SessionID,
+		command.Workflow,
+	)
+	if err != nil {
+		return nil, err
+	}
+	receipt, err := s.workflow.SetWorkflowDestinationPreferences(
+		ctx,
+		workflowsessionRuntime.SetWorkflowDestinationPreferencesCommand{
+			Meta:      command.Meta.workflowMeta(command.Meta.ID),
+			SessionID: command.SessionID,
+			Workflow:  selection.Workflow,
+			Overrides: command.Overrides,
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	return s.receipt(ctx, command.SessionID, nil, receipt), nil
+}
+
+func (s *SessionService) GetWorkflowDestinationPreferences(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	selection *WorkflowSelectionRequest,
+) (workflowsessionRuntime.WorkflowDestinationPreferenceSet, bool, error) {
+	effective, err := s.workflowSelectionForRequest(
+		ctx,
+		sessionID,
+		selection,
+	)
+	if err != nil {
+		return workflowsessionRuntime.WorkflowDestinationPreferenceSet{}, false, err
+	}
+	return s.workflow.GetWorkflowDestinationPreferences(
+		ctx,
+		sessionID,
+		effective.Workflow,
+	)
 }
 
 func (s *SessionService) ListTriggerRegistrations(
@@ -1522,6 +1630,45 @@ func (s *SessionService) requestedSelection(
 	}, nil
 }
 
+func mergeSubmissionDestinationOverrides(
+	preferences []workflowsessionRuntime.WorkflowDestinationOverride,
+	request []workflowsessionRuntime.WorkflowDestinationOverride,
+) []workflowsessionRuntime.WorkflowDestinationOverride {
+	if len(preferences) == 0 {
+		return request
+	}
+	if len(request) == 0 {
+		return preferences
+	}
+
+	output := append(
+		[]workflowsessionRuntime.WorkflowDestinationOverride(nil),
+		preferences...,
+	)
+	index := make(map[string]int, len(output))
+	for position, override := range output {
+		index[submissionDestinationOverrideKey(override)] = position
+	}
+	for _, override := range request {
+		key := submissionDestinationOverrideKey(override)
+		if position, found := index[key]; found {
+			output[position] = override
+			continue
+		}
+		index[key] = len(output)
+		output = append(output, override)
+	}
+	return output
+}
+
+func submissionDestinationOverrideKey(
+	value workflowsessionRuntime.WorkflowDestinationOverride,
+) string {
+	return string(value.Destination.Kind) + "\x00" +
+		value.Destination.CallPath + "\x00" +
+		value.Destination.BindingKey
+}
+
 func (s *SessionService) receipt(
 	ctx context.Context,
 	sessionID basesession.SessionID,
@@ -1530,9 +1677,24 @@ func (s *SessionService) receipt(
 ) *SessionCommandReceipt {
 	output := &SessionCommandReceipt{SessionID: sessionID}
 	if base != nil {
+		if current, err := s.base.GetCommandReceipt(ctx, base.CommandID); err == nil {
+			base = current
+		}
+	}
+	if workflow != nil {
+		if current, err := s.workflow.GetCommandReceipt(
+			ctx,
+			sessionID,
+			workflow.CommandID,
+		); err == nil {
+			workflow = current
+		}
+	}
+	if base != nil {
 		output.CommandID = base.CommandID
 		output.Accepted = base.Accepted
-		output.Committed = base.Accepted
+		output.Committed = base.Committed
+		output.DerivedIndexPending = base.DerivedIndexPending
 		output.Duplicate = base.Duplicate
 		output.BaseRevision = base.SessionRevision
 		output.TurnID = base.TurnID
@@ -1560,7 +1722,13 @@ func (s *SessionService) receipt(
 	if workflow != nil {
 		output.CommandID = workflow.CommandID
 		output.Accepted = workflow.Accepted
-		output.Committed = workflow.Accepted
+		if base == nil {
+			output.Committed = workflow.Committed
+		} else {
+			output.Committed = base.Committed && workflow.Committed
+		}
+		output.DerivedIndexPending =
+			output.DerivedIndexPending || workflow.DerivedIndexPending
 		output.Duplicate = workflow.Duplicate
 		output.Pending = workflow.Pending
 		output.WorkflowRevision = workflow.SessionRevision
@@ -1624,7 +1792,8 @@ func receiptFromBase(
 	output := &SessionCommandReceipt{
 		CommandID:                receipt.CommandID,
 		Accepted:                 receipt.Accepted,
-		Committed:                receipt.Accepted,
+		Committed:                receipt.Committed,
+		DerivedIndexPending:      receipt.DerivedIndexPending,
 		Duplicate:                receipt.Duplicate,
 		SessionID:                receipt.SessionID,
 		Pending:                  false,

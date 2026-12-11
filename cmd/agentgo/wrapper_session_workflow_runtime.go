@@ -548,6 +548,39 @@ func (w *WorkflowSessionWrapper) RemoveTriggerRegistration(
 	)
 }
 
+func (w *WorkflowSessionWrapper) SetWorkflowDestinationPreferences(
+	command workflowruntime.SetWorkflowDestinationPreferencesCommand,
+) (*workflowruntime.SessionCommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(
+			service *workflowruntime.SessionService,
+		) (*workflowruntime.SessionCommandReceipt, error) {
+			return service.SetWorkflowDestinationPreferences(
+				context.Background(),
+				command,
+			)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) GetWorkflowDestinationPreferences(
+	sessionID basesession.SessionID,
+	selection *workflowruntime.WorkflowSelectionRequest,
+) (workflowsessionRuntime.WorkflowDestinationPreferenceSet, bool, error) {
+	service, err := w.unifiedSessionService()
+	if err != nil {
+		return workflowsessionRuntime.WorkflowDestinationPreferenceSet{},
+			false,
+			err
+	}
+	return service.GetWorkflowDestinationPreferences(
+		context.Background(),
+		sessionID,
+		selection,
+	)
+}
+
 func (w *WorkflowSessionWrapper) ListTriggerRegistrations(
 	sessionID basesession.SessionID,
 ) ([]workflowsessionRuntime.TriggerRegistrationPresentation, error) {
@@ -788,7 +821,8 @@ func workflowSessionReceiptFromBase(
 	output := &workflowruntime.SessionCommandReceipt{
 		CommandID:                receipt.CommandID,
 		Accepted:                 receipt.Accepted,
-		Committed:                receipt.Accepted,
+		Committed:                receipt.Committed,
+		DerivedIndexPending:      receipt.DerivedIndexPending,
 		Duplicate:                receipt.Duplicate,
 		SessionID:                receipt.SessionID,
 		BaseRevision:             receipt.SessionRevision,
@@ -826,22 +860,23 @@ func workflowSessionReceiptFromRuntime(
 	}
 
 	output := &workflowruntime.SessionCommandReceipt{
-		CommandID:         receipt.CommandID,
-		Accepted:          receipt.Accepted,
-		Committed:         receipt.Accepted,
-		Duplicate:         receipt.Duplicate,
-		Pending:           receipt.Pending,
-		SessionID:         receipt.SessionID,
-		WorkflowRevision:  receipt.SessionRevision,
-		ExecutionID:       receipt.ExecutionID,
-		ExecutionRevision: receipt.ExecutionRevision,
-		ActivityIDs:       receipt.ActivityIDs,
-		WorkItemIDs:       receipt.WorkItemIDs,
-		WaitIDs:           receipt.WaitIDs,
-		AppInstanceIDs:    receipt.AppInstanceIDs,
-		MessageIDs:        receipt.MessageIDs,
-		TriggerIDs:        receipt.TriggerIDs,
-		Message:           receipt.Message,
+		CommandID:           receipt.CommandID,
+		Accepted:            receipt.Accepted,
+		Committed:           receipt.Committed,
+		DerivedIndexPending: receipt.DerivedIndexPending,
+		Duplicate:           receipt.Duplicate,
+		Pending:             receipt.Pending,
+		SessionID:           receipt.SessionID,
+		WorkflowRevision:    receipt.SessionRevision,
+		ExecutionID:         receipt.ExecutionID,
+		ExecutionRevision:   receipt.ExecutionRevision,
+		ActivityIDs:         receipt.ActivityIDs,
+		WorkItemIDs:         receipt.WorkItemIDs,
+		WaitIDs:             receipt.WaitIDs,
+		AppInstanceIDs:      receipt.AppInstanceIDs,
+		MessageIDs:          receipt.MessageIDs,
+		TriggerIDs:          receipt.TriggerIDs,
+		Message:             receipt.Message,
 	}
 	if !receipt.Accepted {
 		output.Rejection = &workflowruntime.SessionCommandRejection{

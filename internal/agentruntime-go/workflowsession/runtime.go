@@ -923,6 +923,66 @@ func (r *Runtime) FindCommandReceipt(
 	return nil, false, ErrSessionNotFound
 }
 
+func (r *Runtime) GetCommandReceipt(
+	_ context.Context,
+	sessionID basesession.SessionID,
+	commandID basesession.CommandID,
+) (*CommandReceipt, error) {
+	if r == nil {
+		return nil, ErrRuntimeClosed
+	}
+
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if r.closed {
+		return nil, ErrRuntimeClosed
+	}
+	session := r.sessions[sessionID]
+	if session == nil {
+		return nil, ErrSessionNotFound
+	}
+	for _, record := range session.WorkflowCommands {
+		if record.ID != commandID {
+			continue
+		}
+		receipt := jsonutil.CloneJSONInValue(record.Receipt)
+		return &receipt, nil
+	}
+	return nil, errors.New("workflow command receipt is unavailable")
+}
+
+func workflowPendingCommandIDs(
+	records []CommandRecord,
+) []basesession.CommandID {
+	output := make([]basesession.CommandID, 0)
+	for _, record := range records {
+		if !record.Receipt.Committed {
+			output = append(output, record.ID)
+		}
+	}
+	return output
+}
+
+func markWorkflowCommandReceipts(
+	session *Session,
+	commandIDs []basesession.CommandID,
+	derivedIndexPending bool,
+) {
+	if session == nil || len(commandIDs) == 0 {
+		return
+	}
+	for index := range session.WorkflowCommands {
+		for _, id := range commandIDs {
+			if session.WorkflowCommands[index].ID != id {
+				continue
+			}
+			session.WorkflowCommands[index].Receipt.Committed = true
+			session.WorkflowCommands[index].Receipt.DerivedIndexPending = derivedIndexPending
+			break
+		}
+	}
+}
+
 func (r *Runtime) Workflow(ctx context.Context, id basesession.SessionID) (WorkflowProjection, error) {
 	session, err := r.GetSession(ctx, id)
 	if err != nil {
@@ -3116,6 +3176,12 @@ func (r *Runtime) persistLocked(ctx context.Context, reason CheckpointReason, se
 	// not mutate the workflow event sequence, otherwise a retry publishes a
 	// gap in the workflow event stream.
 	snapshot := jsonutil.CloneJSONInValue(*session)
+	commandIDs := workflowPendingCommandIDs(snapshot.WorkflowCommands)
+	markWorkflowCommandReceipts(
+		&snapshot,
+		commandIDs,
+		false,
+	)
 	snapshot.WorkflowEventSequence++
 
 	if err := snapshot.Validate(); err != nil {
@@ -3137,7 +3203,12 @@ func (r *Runtime) persistLocked(ctx context.Context, reason CheckpointReason, se
 	}
 	checkpointErr := r.deps.Checkpoints.HandleCheckpoint(
 		context.WithoutCancel(ctx),
-		CheckpointView{Reason: reason, Session: snapshot, CreatedAt: r.now()},
+		CheckpointView{
+			Reason:     reason,
+			Session:    snapshot,
+			CommandIDs: commandIDs,
+			CreatedAt:  r.now(),
+		},
 	)
 	if checkpointErr != nil {
 		var committed CheckpointCommitStatus
@@ -3146,12 +3217,18 @@ func (r *Runtime) persistLocked(ctx context.Context, reason CheckpointReason, se
 			!committed.CheckpointCommitted() {
 			return checkpointErr
 		}
+		markWorkflowCommandReceipts(
+			session,
+			commandIDs,
+			workflowDerivedIndexPending(checkpointErr),
+		)
 		if errors.As(checkpointErr, &committed) &&
 			committed != nil &&
 			committed.CheckpointCommitted() {
 			session.WorkflowEventSequence = snapshot.WorkflowEventSequence
 		}
 	} else {
+		markWorkflowCommandReceipts(session, commandIDs, false)
 		session.WorkflowEventSequence = snapshot.WorkflowEventSequence
 	}
 
@@ -3279,19 +3356,28 @@ func commandFingerprintPayload(value any) any {
 			return command.SubmissionIdentity
 		}
 	case RegisterWorkflowTriggersCommand:
-		if command.CommandIdentity != nil {
-			// WorkflowCommandService supplies the historic typed pointer.
-			// WorkflowSession service supplies its complete request value.
-			// Both forms must fingerprint the same caller-owned identity
-			// that was used for duplicate lookup before preparation.
-			if identity, typed := command.CommandIdentity.(*WorkflowTriggerRegistrationCommandIdentity); typed &&
-				identity != nil {
-				return *identity
-			}
-			return command.CommandIdentity
+		// WorkflowCommandService supplies the historic typed pointer.
+		// WorkflowSession service supplies its complete request value.
+		// Both forms preserve the caller-owned identity used by the
+		// duplicate lookup before preparation.
+		if identity, typed := command.CommandIdentity.(*WorkflowTriggerRegistrationCommandIdentity); typed &&
+			identity != nil {
+			return *identity
 		}
+		return command.CommandIdentity
 	}
 	return value
+}
+
+type workflowDerivedIndexRepairStatus interface {
+	DerivedIndexPending() bool
+}
+
+func workflowDerivedIndexPending(err error) bool {
+	var status workflowDerivedIndexRepairStatus
+	return errors.As(err, &status) &&
+		status != nil &&
+		status.DerivedIndexPending()
 }
 
 func expectedSessionRevision(session *Session, meta CommandMeta) string {

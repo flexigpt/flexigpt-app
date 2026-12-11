@@ -39,6 +39,7 @@ func rootExpressionScope() expressionScope {
 			"context":     true,
 			"messages":    true,
 			"ports":       true,
+			"attachments": true,
 		},
 		subscriptions: map[string]Subscription{},
 		path:          RootDeclarationPath,

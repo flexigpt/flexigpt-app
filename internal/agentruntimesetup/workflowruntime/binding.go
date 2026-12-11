@@ -436,6 +436,7 @@ func (a *Admission) bindInvocationWorkflow(
 			nil,
 			inheritedOwnerModel,
 			nil,
+			nil,
 		)
 	}
 
@@ -465,6 +466,7 @@ func (a *Admission) bindInvocationWorkflow(
 		nil,
 		nil,
 		inheritedOwnerModel,
+		nil,
 		nil,
 	)
 }

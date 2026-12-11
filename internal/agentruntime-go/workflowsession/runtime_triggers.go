@@ -174,7 +174,7 @@ func (r *TriggerRegistration) Validate() error {
 }
 
 func validateTriggerRegistrationProgram(r TriggerRegistration) error {
-	program, err := workflowProgramFromSnapshot(r.Program)
+	program, err := WorkflowProgramFromSnapshot(r.Program)
 	if err != nil {
 		return err
 	}
@@ -679,7 +679,7 @@ func scheduledTriggerOccurrenceID(
 func workflowTriggerFromRegistration(
 	registration TriggerRegistration,
 ) (WorkflowTrigger, error) {
-	program, err := workflowProgramFromSnapshot(registration.Program)
+	program, err := WorkflowProgramFromSnapshot(registration.Program)
 	if err != nil {
 		return WorkflowTrigger{}, err
 	}
@@ -804,7 +804,7 @@ func (r *Runtime) acceptTriggerEvent(
 				if triggerOccurrenceBySource(*registration, event.Source, event.ID) {
 					continue
 				}
-				program, err := workflowProgramFromSnapshot(registration.Program)
+				program, err := WorkflowProgramFromSnapshot(registration.Program)
 				if err != nil {
 					return nil, err
 				}
@@ -1124,7 +1124,7 @@ func (r *Runtime) startTriggerExecutionLocked(
 	if err != nil {
 		return err
 	}
-	workflow, err := workflowProgramFromSnapshot(program)
+	workflow, err := WorkflowProgramFromSnapshot(program)
 	if err != nil {
 		return err
 	}

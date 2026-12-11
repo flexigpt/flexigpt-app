@@ -106,8 +106,9 @@ type WorkflowWorkItemPresentation struct {
 }
 
 type WorkflowResultMedia struct {
-	WorkItemID WorkItemID                          `json:"workItemID"`
-	Contents   []inferenceSpec.ToolOutputItemUnion `json:"contents"`
+	WorkItemID   WorkItemID                          `json:"workItemID"`
+	SourceStepID string                              `json:"sourceStepID"`
+	Contents     []inferenceSpec.ToolOutputItemUnion `json:"contents"`
 }
 
 type WorkflowExecutionResultPresentation struct {
@@ -359,10 +360,13 @@ func BuildExecutionPresentation(
 
 	if execution.State.Terminal() {
 		result := WorkflowExecutionResultPresentation{}
+		var root *ProgramFrame
 		for _, frame := range execution.ProgramFrames {
 			if frame.ParentFrameID != "" || !frame.Status.Terminal() {
 				continue
 			}
+			value := frame
+			root = &value
 			result.SourceFrameID = frame.ID
 			if len(frame.Output) != 0 && frame.Output.Valid() {
 				result.Present = true
@@ -370,17 +374,27 @@ func BuildExecutionPresentation(
 			}
 			break
 		}
-		for _, item := range execution.WorkItems {
-			if item.Output == nil || item.Output.Tool == nil ||
-				len(item.Output.Tool.Contents) == 0 {
-				continue
+		if root != nil {
+			if program, err := WorkflowProgramFromSnapshot(root.Program); err == nil {
+				for _, source := range program.ResultMedia {
+					for _, item := range execution.WorkItems {
+						if item.FrameID != root.ID ||
+							item.ProgramPath != "step/"+source.StepID ||
+							item.Output == nil ||
+							item.Output.Tool == nil ||
+							len(item.Output.Tool.Contents) == 0 {
+							continue
+						}
+						result.Media = append(result.Media, WorkflowResultMedia{
+							WorkItemID:   item.ID,
+							SourceStepID: source.StepID,
+							Contents: jsonutil.CloneJSONInValue(
+								item.Output.Tool.Contents,
+							),
+						})
+					}
+				}
 			}
-			result.Media = append(result.Media, WorkflowResultMedia{
-				WorkItemID: item.ID,
-				Contents: jsonutil.CloneJSONInValue(
-					item.Output.Tool.Contents,
-				),
-			})
 		}
 		output.Result = &result
 	}
@@ -669,7 +683,7 @@ func BuildTriggerRegistrationPresentation(
 		output.Invocation = &invocation
 	}
 
-	program, err := workflowProgramFromSnapshot(value.Program)
+	program, err := WorkflowProgramFromSnapshot(value.Program)
 	if err != nil {
 		return output
 	}

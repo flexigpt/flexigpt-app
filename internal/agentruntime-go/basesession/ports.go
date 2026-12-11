@@ -92,6 +92,13 @@ type SubmissionPreparer interface {
 	) (PreparedSubmission, error)
 }
 
+type WorkflowAttachmentPreparationRequest struct {
+	SessionID            SessionID                               `json:"sessionID"`
+	OwnerID              string                                  `json:"ownerID"`
+	Attachments          []attachmentRuntime.AttachmentHandle    `json:"attachments,omitempty"`
+	AttachmentReferences []attachmentRuntime.AttachmentReference `json:"attachmentReferences,omitempty"`
+}
+
 type UserMessageSkillTemplatePreparationRequest struct {
 	SessionID SessionID         `json:"sessionID"`
 	Skill     ArtifactSelection `json:"skill"`
@@ -390,10 +397,11 @@ type EventPublisher interface {
 }
 
 type CheckpointView struct {
-	Reason    RuntimeEventKind `json:"reason"`
-	Session   Session          `json:"session"`
-	Turn      *Turn            `json:"turn,omitempty"`
-	CreatedAt time.Time        `json:"createdAt"`
+	Reason     RuntimeEventKind `json:"reason"`
+	Session    Session          `json:"session"`
+	Turn       *Turn            `json:"turn,omitempty"`
+	CommandIDs []CommandID      `json:"commandIDs,omitempty"`
+	CreatedAt  time.Time        `json:"createdAt"`
 }
 
 type CheckpointSink interface {

@@ -573,7 +573,7 @@ func rewriteRetryBaseTurnInvocation(
 		)
 	}
 
-	program, err := workflowProgramFromSnapshot(snapshot)
+	program, err := WorkflowProgramFromSnapshot(snapshot)
 	if err != nil {
 		return ProgramSnapshot{}, false, err
 	}
@@ -792,7 +792,7 @@ func retryProgramChildSnapshot(
 		return snapshot, nil
 	}
 
-	program, err := workflowProgramFromSnapshot(snapshot)
+	program, err := WorkflowProgramFromSnapshot(snapshot)
 	if err != nil {
 		return ProgramSnapshot{}, err
 	}
@@ -811,7 +811,7 @@ func retryCaptureChildCall(
 	frame ProgramFrame,
 	snapshot ProgramSnapshot,
 ) (ProgramSnapshot, error) {
-	program, err := workflowProgramFromSnapshot(snapshot)
+	program, err := WorkflowProgramFromSnapshot(snapshot)
 	if err != nil {
 		return ProgramSnapshot{}, err
 	}

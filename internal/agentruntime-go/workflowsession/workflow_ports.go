@@ -203,7 +203,7 @@ func workflowProgramWithPortInputs(
 		)
 	}
 
-	program, err := workflowProgramFromSnapshot(snapshot)
+	program, err := WorkflowProgramFromSnapshot(snapshot)
 	if err != nil {
 		return ProgramSnapshot{}, err
 	}

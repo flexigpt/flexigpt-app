@@ -384,7 +384,7 @@ func workflowSagaHasOutstandingNormalWork(
 			frame.Program.InterpreterID != WorkflowInterpreterID {
 			continue
 		}
-		program, err := workflowProgramFromSnapshot(frame.Program)
+		program, err := WorkflowProgramFromSnapshot(frame.Program)
 		if err == nil && program.Scope.Saga != nil &&
 			program.Scope.Saga.ID == sagaID {
 			return true
@@ -966,7 +966,7 @@ func workflowProgramRunsCleanup(
 ) bool {
 	switch program.InterpreterID {
 	case WorkflowInterpreterID:
-		value, err := workflowProgramFromSnapshot(program)
+		value, err := WorkflowProgramFromSnapshot(program)
 		return err == nil && value.Scope.Cleanup
 
 	case BuiltinRetryBoundaryInterpreterID:

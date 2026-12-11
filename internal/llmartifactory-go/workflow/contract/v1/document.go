@@ -96,6 +96,18 @@ func boundedJSON(raw []byte) ([]byte, error) {
 	return jsonutil.Canonicalize(raw)
 }
 
+type AttachmentDestination struct {
+	DisplayName string   `json:"displayName,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Cardinality string   `json:"cardinality"`
+	Modes       []string `json:"modes"`
+	Interaction string   `json:"interaction,omitempty"`
+}
+
+type ResultMediaSource struct {
+	Step string `json:"step"`
+}
+
 // WorkflowDocument is the canonical Definition representation.
 //
 // "apiVersion" is mandatory in standalone source documents. It is dispatch
@@ -108,17 +120,19 @@ type WorkflowDocument struct {
 	InputSchema  Schema `json:"inputSchema"`
 	OutputSchema Schema `json:"outputSchema"`
 
-	Schemas      map[string]Schema          `json:"schemas,omitempty"`
-	Targets      map[string]Target          `json:"targets,omitempty"`
-	Bindings     map[string]CallableBinding `json:"bindings,omitempty"`
-	TargetSets   map[string]TargetSet       `json:"targetSets,omitempty"`
-	Events       map[string]EventContract   `json:"events,omitempty"`
-	Channels     map[string]Channel         `json:"channels,omitempty"`
-	Ports        map[string]PortBinding     `json:"ports,omitempty"`
-	Triggers     map[string]Trigger         `json:"triggers,omitempty"`
-	Requirements map[string]Target          `json:"requirements,omitempty"`
-	Resources    map[string]Resource        `json:"resources,omitempty"`
-	Limits       *Limits                    `json:"limits,omitempty"`
+	Schemas      map[string]Schema                `json:"schemas,omitempty"`
+	Targets      map[string]Target                `json:"targets,omitempty"`
+	Bindings     map[string]CallableBinding       `json:"bindings,omitempty"`
+	TargetSets   map[string]TargetSet             `json:"targetSets,omitempty"`
+	Events       map[string]EventContract         `json:"events,omitempty"`
+	Channels     map[string]Channel               `json:"channels,omitempty"`
+	Attachments  map[string]AttachmentDestination `json:"attachments,omitempty"`
+	ResultMedia  []ResultMediaSource              `json:"resultMedia,omitempty"`
+	Ports        map[string]PortBinding           `json:"ports,omitempty"`
+	Triggers     map[string]Trigger               `json:"triggers,omitempty"`
+	Requirements map[string]Target                `json:"requirements,omitempty"`
+	Resources    map[string]Resource              `json:"resources,omitempty"`
+	Limits       *Limits                          `json:"limits,omitempty"`
 }
 
 func (v WorkflowDocument) CanonicalSchema(

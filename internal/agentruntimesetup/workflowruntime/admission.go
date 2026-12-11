@@ -177,6 +177,7 @@ type PreparationRequest struct {
 	InvocationDefaults   *basesession.InvocationDefaults
 	TurnLimits           *basesession.TurnLimits
 	DestinationOverrides []workflowsessionRuntime.WorkflowDestinationOverride
+	AttachmentInputs     []workflowsessionRuntime.WorkflowAttachmentInput
 }
 
 // TriggerPreparationRequest is the setup-owned request for one input-unbound
@@ -226,6 +227,7 @@ func (a *Admission) PrepareWorkflow(
 		request.Interaction,
 		nil,
 		callOverrides,
+		request.AttachmentInputs,
 	)
 	if err != nil {
 		return workflowsessionRuntime.ProgramSnapshot{}, err
@@ -272,6 +274,7 @@ func (a *Admission) PrepareWorkflowTemplate(
 		bindings,
 		nil,
 		nil, nil,
+		nil,
 	)
 
 	return result.Program, err
@@ -337,7 +340,7 @@ func (a *Admission) prepareWorkflowTriggers(
 		defaults,
 		bindings,
 		nil,
-		nil, nil,
+		nil, nil, nil,
 	)
 	if err != nil {
 		return workflowsessionRuntime.ProgramSnapshot{}, err
@@ -481,6 +484,7 @@ func (a *Admission) admitRoot(
 	interaction *workflowsessionRuntime.WorkflowInteraction,
 	inheritedOwnerModel *basesession.ArtifactPin,
 	destinationOverrides map[string]workflowsessionRuntime.WorkflowDestinationOverride,
+	attachmentInputs []workflowsessionRuntime.WorkflowAttachmentInput,
 ) (workflowsessionRuntime.WorkflowAdmissionResult, error) {
 	plan, err := a.workflows.ResolvePlan(ctx, ref)
 	if err != nil {
@@ -510,6 +514,7 @@ func (a *Admission) admitRoot(
 		interaction,
 		nil,
 		destinationOverrides,
+		attachmentInputs,
 	)
 }
 
@@ -525,6 +530,7 @@ func (a *Admission) admitPlanned(
 	interaction *workflowsessionRuntime.WorkflowInteraction,
 	inheritedOwnerModel *basesession.ArtifactPin,
 	destinationOverrides map[string]workflowsessionRuntime.WorkflowDestinationOverride,
+	attachmentInputs []workflowsessionRuntime.WorkflowAttachmentInput,
 ) (workflowsessionRuntime.WorkflowAdmissionResult, error) {
 	if selection.RootID != string(plan.artifact.RootID) ||
 		selection.ArtifactID != string(plan.artifact.ArtifactID) {
@@ -564,6 +570,9 @@ func (a *Admission) admitPlanned(
 		)
 	}
 	if err != nil {
+		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
+	}
+	if err := bindWorkflowAttachmentInputs(&program, attachmentInputs); err != nil {
 		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
 	}
 
@@ -902,6 +911,7 @@ func (a *Admission) bindTarget(
 			nil,
 			nil,
 			inheritedOwner,
+			nil,
 			nil,
 		)
 		if err != nil {

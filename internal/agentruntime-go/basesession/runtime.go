@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -101,6 +102,7 @@ type Runtime struct {
 
 	commandRecords        map[CommandID]CommandRecord
 	commandReservations   map[CommandID]string
+	pendingCommandCommits map[SessionID]map[CommandID]struct{}
 	sessionSequences      map[SessionID]uint64
 	waitReferences        map[WaitID]waitReference
 	waitExpirers          map[WaitID]context.CancelFunc
@@ -158,6 +160,7 @@ func NewRuntime(
 		drivers:               make(map[string]ExecutionDriver),
 		commandRecords:        make(map[CommandID]CommandRecord),
 		commandReservations:   make(map[CommandID]string),
+		pendingCommandCommits: make(map[SessionID]map[CommandID]struct{}),
 		sessionSequences:      make(map[SessionID]uint64),
 		waitReferences:        make(map[WaitID]waitReference),
 		waitExpirers:          make(map[WaitID]context.CancelFunc),
@@ -217,6 +220,69 @@ func (r *Runtime) PrepareInvocationConfiguration(
 	r.mu.RUnlock()
 
 	return r.prepareConfiguration(ctx, sessionID, defaults)
+}
+
+// PrepareWorkflowAttachmentHandles captures request-owned attachment sources
+// for one Workflow data destination. Durable Workflow state receives only the
+// returned immutable handles.
+func (r *Runtime) PrepareWorkflowAttachmentHandles(
+	ctx context.Context,
+	request WorkflowAttachmentPreparationRequest,
+) ([]attachmentRuntime.AttachmentHandle, error) {
+	if r == nil {
+		return nil, ErrRuntimeClosed
+	}
+	if err := ValidateID("workflow attachment owner id", request.OwnerID); err != nil {
+		return nil, err
+	}
+
+	r.mu.RLock()
+	if r.closed {
+		r.mu.RUnlock()
+		return nil, ErrRuntimeClosed
+	}
+	if r.sessions[request.SessionID] == nil {
+		r.mu.RUnlock()
+		return nil, ErrSessionNotFound
+	}
+	createdAt := r.now()
+	r.mu.RUnlock()
+
+	output := request.Attachments
+	for index := range output {
+		if err := output[index].Validate(); err != nil {
+			return nil, err
+		}
+	}
+	if len(request.AttachmentReferences) == 0 {
+		return output, nil
+	}
+
+	references, err := r.prepareAttachments(
+		ctx,
+		attachmentRuntime.AttachmentStorageOwner{
+			Namespace: "workflow-data",
+			ParentID:  string(request.SessionID),
+			ItemID:    request.OwnerID,
+			CreatedAt: createdAt,
+		},
+		request.AttachmentReferences,
+	)
+	if err != nil {
+		return nil, err
+	}
+	for index := range references {
+		if references[index].Handle == nil {
+			return nil, errors.New(
+				"prepared workflow attachment has no immutable handle",
+			)
+		}
+		if err := references[index].Handle.Validate(); err != nil {
+			return nil, err
+		}
+		output = append(output, *references[index].Handle)
+	}
+	return output, nil
 }
 
 func (r *Runtime) PrepareUserMessageSkillTemplate(
@@ -424,6 +490,27 @@ func (r *Runtime) FindCommandReceipt(
 	return &receipt, true, nil
 }
 
+func (r *Runtime) GetCommandReceipt(
+	_ context.Context,
+	id CommandID,
+) (*CommandReceipt, error) {
+	if r == nil {
+		return nil, ErrRuntimeClosed
+	}
+
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if r.closed {
+		return nil, ErrRuntimeClosed
+	}
+	record, found := r.commandRecords[id]
+	if !found {
+		return nil, errors.New("base command receipt is unavailable")
+	}
+	receipt := jsonutil.CloneJSONInValue(record.Receipt)
+	return &receipt, nil
+}
+
 // SharedToolExecutor returns the BaseSession-composed Tool executor. Workflow
 // direct Tool nodes use this same domain adapter and retain only graph-owned
 // scheduling state.
@@ -605,8 +692,14 @@ func (r *Runtime) checkpointLocked(
 		Session:   CloneSession(*sessionValue),
 		CreatedAt: r.now(),
 	}
+	view.CommandIDs = r.pendingCommandCommitIDsLocked(sessionValue.ID)
 	view.Session.Commands = r.commandRecordsForSessionLocked(
 		sessionValue.ID,
+	)
+	markBaseCommandReceiptCommitState(
+		&view.Session,
+		view.CommandIDs,
+		false,
 	)
 	if turn != nil {
 		cloned := CloneTurn(*turn)
@@ -642,6 +735,95 @@ func (r *Runtime) commandRecordsForSessionLocked(
 		return output[left].ID < output[right].ID
 	})
 	return output
+}
+
+func (r *Runtime) pendingCommandCommitIDsLocked(
+	sessionID SessionID,
+) []CommandID {
+	values := r.pendingCommandCommits[sessionID]
+	if len(values) == 0 {
+		return nil
+	}
+	output := make([]CommandID, 0, len(values))
+	for id := range values {
+		output = append(output, id)
+	}
+	slices.Sort(output)
+	return output
+}
+
+func (r *Runtime) markCommandCommitPendingLocked(
+	sessionID SessionID,
+	commandID CommandID,
+) {
+	if sessionID == "" || commandID == "" || r.sessions[sessionID] == nil {
+		return
+	}
+	if r.pendingCommandCommits == nil {
+		r.pendingCommandCommits = make(map[SessionID]map[CommandID]struct{})
+	}
+	if r.pendingCommandCommits[sessionID] == nil {
+		r.pendingCommandCommits[sessionID] = make(map[CommandID]struct{})
+	}
+	r.pendingCommandCommits[sessionID][commandID] = struct{}{}
+}
+
+func markBaseCommandReceiptCommitState(
+	session *Session,
+	commandIDs []CommandID,
+	derivedIndexPending bool,
+) {
+	if session == nil || len(commandIDs) == 0 {
+		return
+	}
+	wanted := make(map[CommandID]struct{}, len(commandIDs))
+	for _, id := range commandIDs {
+		wanted[id] = struct{}{}
+	}
+	for index := range session.Commands {
+		if _, found := wanted[session.Commands[index].ID]; !found {
+			continue
+		}
+		session.Commands[index].Receipt.Committed = true
+		session.Commands[index].Receipt.DerivedIndexPending = derivedIndexPending
+	}
+}
+
+func (r *Runtime) markCommandCommitComplete(
+	sessionID SessionID,
+	commandIDs []CommandID,
+	derivedIndexPending bool,
+) {
+	if len(commandIDs) == 0 {
+		return
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, id := range commandIDs {
+		record, found := r.commandRecords[id]
+		if !found {
+			continue
+		}
+		record.Receipt.Committed = true
+		record.Receipt.DerivedIndexPending = derivedIndexPending
+		r.commandRecords[id] = record
+	}
+	if session := r.sessions[sessionID]; session != nil {
+		markBaseCommandReceiptCommitState(
+			session,
+			commandIDs,
+			derivedIndexPending,
+		)
+	}
+	if pending := r.pendingCommandCommits[sessionID]; pending != nil {
+		for _, id := range commandIDs {
+			delete(pending, id)
+		}
+		if len(pending) == 0 {
+			delete(r.pendingCommandCommits, sessionID)
+		}
+	}
 }
 
 func (r *Runtime) shouldCheckpointStreamLocked(operationID ModelOperationID) bool {
@@ -695,6 +877,13 @@ func (r *Runtime) flushEffects(ctx context.Context, effects runtimeEffects) erro
 
 	r.commitMu.Lock()
 	defer r.commitMu.Unlock()
+	r.mu.Lock()
+	for sessionID := range r.pendingCommandCommits {
+		if session := r.sessions[sessionID]; session != nil {
+			r.checkpointLocked(&effects, RuntimeEventSessionConfigurationChanged, session, nil)
+		}
+	}
+	r.mu.Unlock()
 	if len(effects.checkpoints) != 0 ||
 		len(effects.deletedSessions) != 0 ||
 		len(effects.events) != 0 ||
@@ -790,6 +979,11 @@ func (r *Runtime) commitCheckpoint(
 
 	err := r.deps.Checkpoints.HandleCheckpoint(context.WithoutCancel(ctx), checkpoint)
 	if checkpointCommitted(err) {
+		r.markCommandCommitComplete(
+			checkpoint.Session.ID,
+			checkpoint.CommandIDs,
+			derivedIndexRepairPending(err),
+		)
 		return nil
 	}
 	r.reportDiagnostic(ctx, RuntimeDiagnostic{
@@ -812,6 +1006,11 @@ func (r *Runtime) commitSessionDeletion(
 			tombstone,
 		)
 		if checkpointCommitted(err) {
+			r.markCommandCommitComplete(
+				tombstone.SessionID,
+				commandIDsForBaseTombstone(tombstone),
+				derivedIndexRepairPending(err),
+			)
 			return nil
 		}
 		return err
@@ -825,9 +1024,36 @@ func (r *Runtime) commitSessionDeletion(
 		tombstone.SessionID,
 	)
 	if checkpointCommitted(err) {
+		r.markCommandCommitComplete(
+			tombstone.SessionID,
+			commandIDsForBaseTombstone(tombstone),
+			derivedIndexRepairPending(err),
+		)
 		return nil
 	}
 	return err
+}
+
+func commandIDsForBaseTombstone(
+	tombstone SessionTombstone,
+) []CommandID {
+	output := make([]CommandID, 0, len(tombstone.Commands))
+	for _, command := range tombstone.Commands {
+		if command.Receipt.Committed {
+			continue
+		}
+		output = append(output, command.ID)
+	}
+	return output
+}
+
+type derivedIndexRepairStatus interface {
+	DerivedIndexPending() bool
+}
+
+func derivedIndexRepairPending(err error) bool {
+	var status derivedIndexRepairStatus
+	return errors.As(err, &status) && status.DerivedIndexPending()
 }
 
 func (r *Runtime) reportDiagnostic(ctx context.Context, diagnostic RuntimeDiagnostic) {

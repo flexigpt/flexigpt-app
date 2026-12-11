@@ -195,8 +195,23 @@ func (i *WorkflowInterpreter) evaluateResolverMembers(
 				continue
 			}
 		}
-		seen[member] = struct{}{}
-		output = append(output, member)
+
+		selected := member
+		if override, found := targetSet.OverrideMembers[member]; found {
+			selected = override
+		}
+		if _, found := program.Targets[selected]; !found {
+			return nil, fmt.Errorf(
+				"workflow target set %q selected unknown target %q",
+				name,
+				selected,
+			)
+		}
+		if _, duplicate := seen[selected]; duplicate {
+			continue
+		}
+		seen[selected] = struct{}{}
+		output = append(output, selected)
 	}
 	if len(output) == 0 {
 		return nil, fmt.Errorf(

@@ -109,6 +109,14 @@ func (v *validator) declarations() error {
 			seen[member] = true
 		}
 	}
+	if err := v.resultMediaSources(); err != nil {
+		return err
+	}
+	for _, name := range sortedKeys(d.Attachments) {
+		if err := v.attachmentDestination(name, d.Attachments[name]); err != nil {
+			return err
+		}
+	}
 	for _, name := range sortedKeys(d.Ports) {
 		if err := v.port(d.Ports[name], nil, ""); err != nil {
 			return fmt.Errorf("published port %q: %w", name, err)
@@ -208,6 +216,100 @@ func (v *validator) callableBinding(
 			"callable binding %q default: %w",
 			name,
 			err,
+		)
+	}
+	return nil
+}
+
+func (v *validator) resultMediaSources() error {
+	if len(v.document.ResultMedia) == 0 {
+		return nil
+	}
+	steps := make(map[string]struct{}, len(v.document.Steps))
+	for _, step := range v.document.Steps {
+		steps[step.ID] = struct{}{}
+	}
+	seen := make(map[string]struct{}, len(v.document.ResultMedia))
+	for _, source := range v.document.ResultMedia {
+		if err := validateName("Workflow result media step", source.Step); err != nil {
+			return err
+		}
+		if _, found := steps[source.Step]; !found {
+			return invalid(
+				"result media source refers to unknown root step %q",
+				source.Step,
+			)
+		}
+		if _, duplicate := seen[source.Step]; duplicate {
+			return invalid(
+				"result media source repeats root step %q",
+				source.Step,
+			)
+		}
+		seen[source.Step] = struct{}{}
+	}
+	return nil
+}
+
+func (v *validator) attachmentDestination(
+	name string,
+	value AttachmentDestination,
+) error {
+	if err := validateName("Workflow attachment destination", name); err != nil {
+		return err
+	}
+	if err := storeSpec.ValidateOptionalText(
+		"Workflow attachment destination display name",
+		value.DisplayName,
+		storeSpec.MaxDisplayNameBytes,
+	); err != nil {
+		return err
+	}
+	if err := storeSpec.ValidateOptionalText(
+		"Workflow attachment destination description",
+		value.Description,
+		storeSpec.MaxDescriptionBytes,
+	); err != nil {
+		return err
+	}
+	switch value.Cardinality {
+	case "one", "many":
+	default:
+		return invalid(
+			"attachment destination %q has invalid cardinality",
+			name,
+		)
+	}
+	if len(value.Modes) == 0 {
+		return invalid(
+			"attachment destination %q has no accepted modes",
+			name,
+		)
+	}
+	seen := make(map[string]struct{}, len(value.Modes))
+	for _, mode := range value.Modes {
+		switch mode {
+		case "text", "image", "file":
+		default:
+			return invalid(
+				"attachment destination %q has unsupported mode %q",
+				name,
+				mode,
+			)
+		}
+		if _, duplicate := seen[mode]; duplicate {
+			return invalid(
+				"attachment destination %q repeats mode %q",
+				name,
+				mode,
+			)
+		}
+		seen[mode] = struct{}{}
+	}
+	if value.Interaction != "" && value.Interaction != "workflowData" {
+		return invalid(
+			"attachment destination %q has unsupported interaction",
+			name,
 		)
 	}
 	return nil

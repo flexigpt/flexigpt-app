@@ -21,7 +21,7 @@ func ApplyProgramTurnLimits(
 		return nil
 	}
 
-	program, err := workflowProgramFromSnapshot(*snapshot)
+	program, err := WorkflowProgramFromSnapshot(*snapshot)
 	if err != nil {
 		return err
 	}

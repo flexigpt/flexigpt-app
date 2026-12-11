@@ -11,7 +11,15 @@ import (
 // evaluated once at the first call boundary, and the resulting member set is
 // persisted in WorkflowState.TargetSets before target dispatch begins.
 type WorkflowTargetSet struct {
-	Members  []string                   `json:"members,omitempty"`
+	Members []string `json:"members,omitempty"`
+
+	// OverrideMembers maps a persisted resolver-visible source member to one
+	// destination-specific prepared target. It is populated only when an
+	// explicit consumer selection replaces a dynamic target-set destination.
+	// Constraints continue to evaluate against the source member before the
+	// mapping selects the prepared target.
+	OverrideMembers map[string]string `json:"overrideMembers,omitempty"`
+
 	Resolved *WorkflowResolvedTargetSet `json:"resolved,omitempty"`
 	Contract *WorkflowCallableInterface `json:"contract,omitempty"`
 }
@@ -46,6 +54,19 @@ func (s WorkflowTargetSet) Validate() error {
 			return errors.New("workflow target set member is duplicated")
 		}
 		seen[member] = struct{}{}
+	}
+	if len(s.OverrideMembers) != 0 && s.Resolved == nil {
+		return errors.New(
+			"workflow static target set cannot contain override members",
+		)
+	}
+	for source, target := range s.OverrideMembers {
+		if err := validateID("workflow target set override source", source); err != nil {
+			return err
+		}
+		if err := validateID("workflow target set override target", target); err != nil {
+			return err
+		}
 	}
 	if s.Contract != nil {
 		if err := s.Contract.Validate(); err != nil {

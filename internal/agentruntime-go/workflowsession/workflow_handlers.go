@@ -411,7 +411,7 @@ func (i *WorkflowInterpreter) workflowTerminalChildProgram(
 		return ProgramSnapshot{}, err
 	}
 
-	child, err := workflowProgramFromSnapshot(snapshot)
+	child, err := WorkflowProgramFromSnapshot(snapshot)
 	if err != nil {
 		return ProgramSnapshot{}, err
 	}

@@ -261,9 +261,39 @@ func (p *BasePersistence) HandleCheckpoint(
 		workflow,
 	)); err != nil {
 		store.scheduleDerivedRepairLocked()
+		markBaseReceiptDerivedIndexPending(
+			&incoming,
+			view.CommandIDs,
+		)
+		if persistErr := store.writeBaseDocument(incoming, workflow); persistErr != nil {
+			return errors.Join(
+				&DerivedIndexError{Cause: err},
+				persistErr,
+			)
+		}
 		return &DerivedIndexError{Cause: err}
 	}
 	return nil
+}
+
+func markBaseReceiptDerivedIndexPending(
+	session *basesession.Session,
+	commandIDs []basesession.CommandID,
+) {
+	if session == nil || len(commandIDs) == 0 {
+		return
+	}
+	wanted := make(map[basesession.CommandID]struct{}, len(commandIDs))
+	for _, id := range commandIDs {
+		wanted[id] = struct{}{}
+	}
+	for index := range session.Commands {
+		if _, found := wanted[session.Commands[index].ID]; !found {
+			continue
+		}
+		session.Commands[index].Receipt.Committed = true
+		session.Commands[index].Receipt.DerivedIndexPending = true
+	}
 }
 
 func (p *BasePersistence) HandleSessionDeleted(

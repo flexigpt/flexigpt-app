@@ -463,6 +463,25 @@
 					"propertyNames": { "$ref": "#/$defs/name" },
 					"additionalProperties": { "$ref": "#/$defs/channel" }
 				},
+				"attachments": {
+					"type": "object",
+					"maxProperties": 4096,
+					"propertyNames": { "$ref": "#/$defs/name" },
+					"additionalProperties": { "$ref": "#/$defs/attachmentDestination" }
+				},
+				"resultMedia": {
+					"type": "array",
+					"maxItems": 4096,
+					"uniqueItems": true,
+					"items": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": ["step"],
+						"properties": {
+							"step": { "$ref": "#/$defs/name" }
+						}
+					}
+				},
 				"ports": {
 					"type": "object",
 					"maxProperties": 4096,
@@ -1094,6 +1113,23 @@
 				"maxBytes": { "$ref": "#/$defs/positive" },
 				"readers": { "$ref": "#/$defs/strings" },
 				"writers": { "$ref": "#/$defs/strings" }
+			}
+		},
+		"attachmentDestination": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["cardinality", "modes"],
+			"properties": {
+				"displayName": { "type": "string", "minLength": 1, "maxLength": 1024 },
+				"description": { "type": "string", "maxLength": 16384 },
+				"cardinality": { "enum": ["one", "many"] },
+				"modes": {
+					"type": "array",
+					"minItems": 1,
+					"uniqueItems": true,
+					"items": { "enum": ["text", "image", "file"] }
+				},
+				"interaction": { "enum": ["workflowData"] }
 			}
 		},
 		"trigger": {

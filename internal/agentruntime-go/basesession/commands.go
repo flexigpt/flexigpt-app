@@ -2114,6 +2114,7 @@ func (r *Runtime) finishCommandLocked(
 		RecordedAt:  r.now(),
 	}
 	r.commandRecords[meta.ID] = record
+	r.markCommandCommitPendingLocked(receipt.SessionID, meta.ID)
 
 	sessionValue := r.sessions[receipt.SessionID]
 	if sessionValue == nil {

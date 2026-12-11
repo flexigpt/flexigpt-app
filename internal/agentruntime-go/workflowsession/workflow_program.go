@@ -93,24 +93,30 @@ type WorkflowCallableInterface struct {
 	Limits        *ExecutionBudget             `json:"limits,omitempty"`
 }
 
+type WorkflowResultMediaSource struct {
+	StepID string `json:"stepID"`
+}
+
 type WorkflowProgram struct {
 	Version uint32 `json:"version"`
 
-	InputSchema  jsonutil.CanonicalValue `json:"inputSchema"`
-	OutputSchema jsonutil.CanonicalValue `json:"outputSchema"`
-	Input        jsonutil.CanonicalValue `json:"input"`
-	InputBound   bool                    `json:"inputBound"`
+	InputSchema  jsonutil.CanonicalValue     `json:"inputSchema"`
+	OutputSchema jsonutil.CanonicalValue     `json:"outputSchema"`
+	Input        jsonutil.CanonicalValue     `json:"input"`
+	InputBound   bool                        `json:"inputBound"`
+	ResultMedia  []WorkflowResultMediaSource `json:"resultMedia,omitempty"`
 
-	Root         WorkflowBlock                `json:"root"`
-	Targets      map[string]WorkflowTarget    `json:"targets"`
-	Requirements []WorkflowRequirementFact    `json:"requirements,omitempty"`
-	TargetSets   map[string]WorkflowTargetSet `json:"targetSets,omitempty"`
-	Events       []WorkflowEventContract      `json:"events,omitempty"`
-	Resources    []WorkflowResourceDefinition `json:"resources,omitempty"`
-	Channels     []WorkflowChannel            `json:"channels,omitempty"`
-	Ports        []WorkflowPort               `json:"ports,omitempty"`
-	Triggers     []WorkflowTrigger            `json:"triggers,omitempty"`
-	Limits       ExecutionBudget              `json:"limits"`
+	Root         WorkflowBlock                   `json:"root"`
+	Targets      map[string]WorkflowTarget       `json:"targets"`
+	Requirements []WorkflowRequirementFact       `json:"requirements,omitempty"`
+	TargetSets   map[string]WorkflowTargetSet    `json:"targetSets,omitempty"`
+	Events       []WorkflowEventContract         `json:"events,omitempty"`
+	Resources    []WorkflowResourceDefinition    `json:"resources,omitempty"`
+	Channels     []WorkflowChannel               `json:"channels,omitempty"`
+	Attachments  []WorkflowAttachmentDestination `json:"attachments,omitempty"`
+	Ports        []WorkflowPort                  `json:"ports,omitempty"`
+	Triggers     []WorkflowTrigger               `json:"triggers,omitempty"`
+	Limits       ExecutionBudget                 `json:"limits"`
 
 	// Scope is empty for a root Workflow Program. Child block ProgramFrames
 	// receive an immutable parent snapshot through this typed envelope.
@@ -630,6 +636,7 @@ func NewWorkflowInterpreter() (*WorkflowInterpreter, error) {
 		cel.Variable("outcome", cel.DynType),
 		cel.Variable("completed", cel.DynType),
 		cel.Variable("ports", cel.DynType),
+		cel.Variable("attachments", cel.DynType),
 		cel.Variable("operation", cel.DynType),
 	)
 	if err != nil {
@@ -692,7 +699,7 @@ func (i *WorkflowInterpreter) InitialState(
 	snapshot ProgramSnapshot,
 	logicalTime time.Time,
 ) (ProgramState, error) {
-	program, err := workflowProgramFromSnapshot(snapshot)
+	program, err := WorkflowProgramFromSnapshot(snapshot)
 	if err != nil {
 		return ProgramState{}, err
 	}
@@ -2694,6 +2701,11 @@ func (p WorkflowProgram) Validate() error {
 			return err
 		}
 	}
+	for _, destination := range p.Attachments {
+		if err := destination.Validate(); err != nil {
+			return err
+		}
+	}
 	for _, port := range p.Ports {
 		if err := port.Validate(); err != nil {
 			return err
@@ -2702,6 +2714,21 @@ func (p WorkflowProgram) Validate() error {
 	for _, trigger := range p.Triggers {
 		if err := trigger.Validate(); err != nil {
 			return err
+		}
+	}
+	if err := validateWorkflowAttachmentInputs(p.Attachments, p.Scope.Attachments); err != nil {
+		return err
+	}
+	steps := make(map[string]struct{}, len(p.Root.Steps))
+	for _, step := range p.Root.Steps {
+		steps[step.ID] = struct{}{}
+	}
+	for _, source := range p.ResultMedia {
+		if err := validateID("workflow result media step", source.StepID); err != nil {
+			return err
+		}
+		if _, found := steps[source.StepID]; !found {
+			return errors.New("workflow result media source is unavailable")
 		}
 	}
 	return p.Limits.Validate()
@@ -3176,7 +3203,7 @@ func (t WorkflowTarget) Validate() error {
 		if t.NestedProgram == nil || t.Tool != nil {
 			return errors.New("workflow nested target is invalid")
 		}
-		if _, err := workflowProgramFromSnapshot(*t.NestedProgram); err != nil {
+		if _, err := WorkflowProgramFromSnapshot(*t.NestedProgram); err != nil {
 			return err
 		}
 
@@ -3212,7 +3239,7 @@ func (t WorkflowTarget) Validate() error {
 	return t.Effect.Validate()
 }
 
-func workflowProgramFromSnapshot(
+func WorkflowProgramFromSnapshot(
 	snapshot ProgramSnapshot,
 ) (WorkflowProgram, error) {
 	if snapshot.InterpreterID != WorkflowInterpreterID ||
@@ -3485,6 +3512,12 @@ func workflowActivation(
 	if err != nil {
 		return nil, err
 	}
+	attachments, err := workflowActivationValue(
+		jsonutil.MustCanonicalValue(program.Scope.Attachments),
+	)
+	if err != nil {
+		return nil, err
+	}
 	contextValue, err := workflowActivationContext(
 		program.Scope.Context,
 		state.LogicalTime,
@@ -3501,6 +3534,7 @@ func workflowActivation(
 		interaction,
 		contextValue,
 		messages,
+		attachments,
 	)
 }
 
@@ -3513,6 +3547,7 @@ func workflowActivationWithScope(
 	interaction any,
 	contextValue any,
 	messagesValue any,
+	attachmentsValue any,
 ) (map[string]any, error) {
 	var (
 		index        any
@@ -3579,6 +3614,7 @@ func workflowActivationWithScope(
 		"interaction":               interaction,
 		"context":                   contextValue,
 		workflowCELMessagesVariable: messagesValue,
+		"attachments":               attachmentsValue,
 		"item":                      item,
 		"index":                     index,
 		"result":                    result,
@@ -3669,7 +3705,7 @@ func workflowSnapshotWithInput(
 	snapshot ProgramSnapshot,
 	input jsonutil.CanonicalValue,
 ) (ProgramSnapshot, error) {
-	program, err := workflowProgramFromSnapshot(snapshot)
+	program, err := WorkflowProgramFromSnapshot(snapshot)
 	if err != nil {
 		return ProgramSnapshot{}, err
 	}
@@ -3698,7 +3734,7 @@ func workflowSnapshotWithContext(
 		)
 	}
 
-	program, err := workflowProgramFromSnapshot(snapshot)
+	program, err := WorkflowProgramFromSnapshot(snapshot)
 	if err != nil {
 		return ProgramSnapshot{}, err
 	}

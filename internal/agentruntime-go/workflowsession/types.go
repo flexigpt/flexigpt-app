@@ -31,22 +31,23 @@ type Session struct {
 	// WorkflowRevision, WorkflowUpdatedAt, WorkflowEventSequence, and
 	// WorkflowCommands are extension-scoped facts. They do not replace or
 	// duplicate BaseSession revision, events, or normal command records.
-	WorkflowInitialized    bool                         `json:"workflowInitialized"`
-	WorkflowRevision       basesession.Revision         `json:"workflowRevision"`
-	WorkflowUpdatedAt      time.Time                    `json:"workflowUpdatedAt"`
-	WorkflowSelection      *WorkflowSelection           `json:"workflowSelection,omitempty"`
-	WorkflowInitialization *SessionInitialization       `json:"workflowInitialization,omitempty"`
-	Closing                *SessionClosing              `json:"closing,omitempty"`
-	ForegroundExecutionID  ExecutionID                  `json:"foregroundExecutionID,omitempty"`
-	ForegroundSubmissionID basesession.CommandID        `json:"foregroundSubmissionID,omitempty"`
-	Submissions            []SessionSubmission          `json:"submissions,omitempty"`
-	Publications           []ConversationPublication    `json:"publications,omitempty"`
-	Timeline               []Activity                   `json:"timeline"`
-	Executions             []Execution                  `json:"executions"`
-	ConversationOwnership  []ConversationOwnershipState `json:"conversationOwnership,omitempty"`
-	Triggers               []TriggerRegistration        `json:"triggers,omitempty"`
-	WorkflowEventSequence  uint64                       `json:"workflowEventSequence"`
-	WorkflowCommands       []CommandRecord              `json:"workflowCommands,omitempty"`
+	WorkflowInitialized    bool                               `json:"workflowInitialized"`
+	WorkflowRevision       basesession.Revision               `json:"workflowRevision"`
+	WorkflowUpdatedAt      time.Time                          `json:"workflowUpdatedAt"`
+	WorkflowSelection      *WorkflowSelection                 `json:"workflowSelection,omitempty"`
+	WorkflowInitialization *SessionInitialization             `json:"workflowInitialization,omitempty"`
+	Closing                *SessionClosing                    `json:"closing,omitempty"`
+	ForegroundExecutionID  ExecutionID                        `json:"foregroundExecutionID,omitempty"`
+	ForegroundSubmissionID basesession.CommandID              `json:"foregroundSubmissionID,omitempty"`
+	DestinationPreferences []WorkflowDestinationPreferenceSet `json:"destinationPreferences,omitempty"`
+	Submissions            []SessionSubmission                `json:"submissions,omitempty"`
+	Publications           []ConversationPublication          `json:"publications,omitempty"`
+	Timeline               []Activity                         `json:"timeline"`
+	Executions             []Execution                        `json:"executions"`
+	ConversationOwnership  []ConversationOwnershipState       `json:"conversationOwnership,omitempty"`
+	Triggers               []TriggerRegistration              `json:"triggers,omitempty"`
+	WorkflowEventSequence  uint64                             `json:"workflowEventSequence"`
+	WorkflowCommands       []CommandRecord                    `json:"workflowCommands,omitempty"`
 }
 
 // WorkflowSelection identifies the process selected for future Session
@@ -97,6 +98,12 @@ type WorkflowDestinationOverride struct {
 	Target        *basesession.ArtifactSelection          `json:"target,omitempty"`
 	Configuration *basesession.InvocationDefaultsOverride `json:"configuration,omitempty"`
 	Direct        *WorkflowDirectOperationSettings        `json:"direct,omitempty"`
+}
+
+type WorkflowDestinationPreferenceSet struct {
+	Workflow  basesession.ArtifactSelection `json:"workflow"`
+	Overrides []WorkflowDestinationOverride `json:"overrides,omitempty"`
+	UpdatedAt time.Time                     `json:"updatedAt"`
 }
 
 // WorkflowInvocation captures accepted public invocation facts. Base Turn
@@ -1489,9 +1496,10 @@ type WorkflowAdmissionResult struct {
 }
 
 type CheckpointView struct {
-	Reason    CheckpointReason `json:"reason"`
-	Session   Session          `json:"session"`
-	CreatedAt time.Time        `json:"createdAt"`
+	Reason     CheckpointReason        `json:"reason"`
+	Session    Session                 `json:"session"`
+	CommandIDs []basesession.CommandID `json:"commandIDs,omitempty"`
+	CreatedAt  time.Time               `json:"createdAt"`
 }
 
 type CheckpointSink interface {
@@ -1551,21 +1559,23 @@ type CommandRecord struct {
 }
 
 type CommandReceipt struct {
-	CommandID         basesession.CommandID       `json:"commandID"`
-	Accepted          bool                        `json:"accepted"`
-	Pending           bool                        `json:"pending,omitempty"`
-	Duplicate         bool                        `json:"duplicate,omitempty"`
-	SessionID         basesession.SessionID       `json:"sessionID,omitempty"`
-	ExecutionID       ExecutionID                 `json:"executionID,omitempty"`
-	SessionRevision   basesession.Revision        `json:"workflowRevision,omitempty"`
-	ExecutionRevision basesession.Revision        `json:"executionRevision,omitempty"`
-	ActivityIDs       []ActivityID                `json:"activityIDs,omitempty"`
-	WorkItemIDs       []WorkItemID                `json:"workItemIDs,omitempty"`
-	MessageIDs        []basesession.MessageID     `json:"messageIDs,omitempty"`
-	WaitIDs           []basesession.WaitID        `json:"waitIDs,omitempty"`
-	AppInstanceIDs    []basesession.AppInstanceID `json:"appInstanceIDs,omitempty"`
-	TriggerIDs        []TriggerID                 `json:"triggerIDs,omitempty"`
-	Message           string                      `json:"message,omitempty"`
+	CommandID           basesession.CommandID       `json:"commandID"`
+	Accepted            bool                        `json:"accepted"`
+	Pending             bool                        `json:"pending,omitempty"`
+	Duplicate           bool                        `json:"duplicate,omitempty"`
+	Committed           bool                        `json:"committed"`
+	DerivedIndexPending bool                        `json:"derivedIndexPending,omitempty"`
+	SessionID           basesession.SessionID       `json:"sessionID,omitempty"`
+	ExecutionID         ExecutionID                 `json:"executionID,omitempty"`
+	SessionRevision     basesession.Revision        `json:"workflowRevision,omitempty"`
+	ExecutionRevision   basesession.Revision        `json:"executionRevision,omitempty"`
+	ActivityIDs         []ActivityID                `json:"activityIDs,omitempty"`
+	WorkItemIDs         []WorkItemID                `json:"workItemIDs,omitempty"`
+	MessageIDs          []basesession.MessageID     `json:"messageIDs,omitempty"`
+	WaitIDs             []basesession.WaitID        `json:"waitIDs,omitempty"`
+	AppInstanceIDs      []basesession.AppInstanceID `json:"appInstanceIDs,omitempty"`
+	TriggerIDs          []TriggerID                 `json:"triggerIDs,omitempty"`
+	Message             string                      `json:"message,omitempty"`
 }
 
 type ExecutionBindingCloser interface {
@@ -1647,6 +1657,13 @@ type SelectWorkflowCommand struct {
 	SessionID basesession.SessionID                    `json:"sessionID"`
 	Workflow  basesession.ArtifactSelection            `json:"workflow"`
 	Bindings  map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
+}
+
+type SetWorkflowDestinationPreferencesCommand struct {
+	Meta      CommandMeta                   `json:"meta"`
+	SessionID basesession.SessionID         `json:"sessionID"`
+	Workflow  basesession.ArtifactSelection `json:"workflow"`
+	Overrides []WorkflowDestinationOverride `json:"overrides"`
 }
 
 type BeginSessionInitializationCommand struct {

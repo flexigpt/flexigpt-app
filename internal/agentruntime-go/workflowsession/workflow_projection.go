@@ -6,15 +6,16 @@ import (
 )
 
 type WorkflowProjection struct {
-	SchemaVersion   string                              `json:"schemaVersion"`
-	SessionID       basesession.SessionID               `json:"sessionID"`
-	SessionRevision basesession.Revision                `json:"workflowRevision"`
-	Activities      []Activity                          `json:"activities"`
-	Executions      []Execution                         `json:"executions"`
-	Presentations   []WorkflowExecutionPresentation     `json:"presentations"`
-	Publications    []ConversationPublicationProjection `json:"publications"`
-	Triggers        []TriggerRegistrationPresentation   `json:"triggers"`
-	StepOutcomes    []WorkflowStepOutcomeProjection     `json:"stepOutcomes"`
+	SchemaVersion          string                              `json:"schemaVersion"`
+	SessionID              basesession.SessionID               `json:"sessionID"`
+	SessionRevision        basesession.Revision                `json:"workflowRevision"`
+	Activities             []Activity                          `json:"activities"`
+	Executions             []Execution                         `json:"executions"`
+	Presentations          []WorkflowExecutionPresentation     `json:"presentations"`
+	Publications           []ConversationPublicationProjection `json:"publications"`
+	DestinationPreferences []WorkflowDestinationPreferenceSet  `json:"destinationPreferences"`
+	Triggers               []TriggerRegistrationPresentation   `json:"triggers"`
+	StepOutcomes           []WorkflowStepOutcomeProjection     `json:"stepOutcomes"`
 }
 
 type ConversationPublicationProjection struct {
@@ -39,15 +40,16 @@ func BuildWorkflowProjection(
 	session Session,
 ) WorkflowProjection {
 	output := WorkflowProjection{
-		SchemaVersion:   SchemaVersion,
-		SessionID:       session.ID,
-		SessionRevision: session.WorkflowRevision,
-		Activities:      []Activity{},
-		Executions:      []Execution{},
-		Presentations:   []WorkflowExecutionPresentation{},
-		Publications:    []ConversationPublicationProjection{},
-		Triggers:        []TriggerRegistrationPresentation{},
-		StepOutcomes:    []WorkflowStepOutcomeProjection{},
+		SchemaVersion:          SchemaVersion,
+		SessionID:              session.ID,
+		SessionRevision:        session.WorkflowRevision,
+		Activities:             []Activity{},
+		Executions:             []Execution{},
+		Presentations:          []WorkflowExecutionPresentation{},
+		Publications:           []ConversationPublicationProjection{},
+		DestinationPreferences: jsonutil.CloneJSONInValue(session.DestinationPreferences),
+		Triggers:               []TriggerRegistrationPresentation{},
+		StepOutcomes:           []WorkflowStepOutcomeProjection{},
 	}
 	for _, activity := range session.Timeline {
 		switch activity.Kind {

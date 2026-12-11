@@ -20,6 +20,7 @@ func (e *DerivedIndexError) Error() string {
 
 func (e *DerivedIndexError) Unwrap() error           { return e.Cause }
 func (*DerivedIndexError) CheckpointCommitted() bool { return true }
+func (*DerivedIndexError) DerivedIndexPending() bool { return true }
 
 type ListSessionsRequest struct {
 	PageSize  int    `json:"pageSize,omitempty"`

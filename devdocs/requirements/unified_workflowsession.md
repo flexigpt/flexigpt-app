@@ -828,14 +828,14 @@ Application and executable verification remain separate completion states.
 - [x] Define durable selected Workflow, binding generation, foreground Execution ownership, and Execution-origin state.
 - [x] Define durable initialization and closing barriers.
 - [x] Persist a Base-neutral initialization intent in the Base create command,
-  reconstruct the Workflow initialization obligation from that intent during
-  recovery, and expose initialization separately from ready Session state.
+      reconstruct the Workflow initialization obligation from that intent during
+      recovery, and expose initialization separately from ready Session state.
 - [x] Add typed available, initializing, closing, deleted, and unavailable
-  unified Session read outcomes.
+      unified Session read outcomes.
 - [x] Add durable close phase, progress, failure, retryability, retry-command,
-  and update facts.
+      and update facts.
 - [x] Add result-oriented publication that derives semantic output in
-  WorkflowSession and preserves result-derived user-message provenance.
+      WorkflowSession and preserves result-derived user-message provenance.
 - [x] Add request preparation that captures attachments without model dispatch.
 - [x] Add prepared conversation-input admission with stable message identity.
 - [x] Reuse admitted foreground input when an external owner admits its Base Turn.
@@ -883,19 +883,29 @@ Application and executable verification remain separate completion states.
 - [x] Add Base Turn graph provenance to the unified Turn snapshot without copying Base Turn state.
 - [x] Route edit-and-resend through unified submission, prepared conversation replacement, and Workflow Execution origin capture.
 - [x] Add sparse destination-scoped set and clear semantics for callable
-  binding selections and statically selected call destinations, including
-  Model or Agent invocation configuration, direct Tool arguments, and direct
-  Tool automatic-execution settings.
-- [ ] Extend destination target replacement to dynamic target-set call
-  destinations and add persistent destination-specific Session preferences.
+      binding selections and statically selected call destinations, including
+      Model or Agent invocation configuration, direct Tool arguments, and direct
+      Tool automatic-execution settings.
+- [x] Extend destination target replacement to dynamic target-set call
+      destinations while preserving source target-set constraints through durable
+      source-member to prepared-target mappings.
+- [x] Add persistent destination-specific Session preferences and preserve
+      them separately from one-execution destination overrides.
+- [x] Add declared Workflow attachment destinations with cardinality,
+      accepted-mode, immutable-handle, and `workflowData` interaction contracts.
 - [x] Capture accepted invocation configuration, destination overrides,
-  caller limits, Workflow display facts, and replacement facts on each
-  Execution origin.
+      caller limits, Workflow display facts, and replacement facts on each
+      Execution origin.
 - [x] Add safe Execution presentation, result presence, direct-result media,
-  typed progress, WorkItem-to-Turn links, publication state, and stable
-  timestamp-plus-identity occurrence ordering facts.
+      typed progress, WorkItem-to-Turn links, publication state, and stable
+      timestamp-plus-identity occurrence ordering facts.
 - [x] Add backend-owned action descriptors and explicit local-only authority facts.
+- [x] Add typed Base-wait to Workflow Execution and WorkItem ownership relations.
 - [x] Add trigger registration creation, replacement, removal, listing, detail, and captured invocation projection contracts.
+- [x] Persist semantic command commitment and derived-index repair state in
+      BaseSession and WorkflowSession command receipts.
+- [x] Add explicit root Workflow result-media declarations and project only
+      declared direct Tool media as final-result media.
 - [x] Preserve historical Workflow Execution provenance as a first-class replacement relation.
 - [x] Coordinate closing barriers, triggers, cancellation, bounded cleanup, canonical deletion, and recovery.
 - [x] Add durable graph publication obligations and recoverable publication delivery.
@@ -911,9 +921,9 @@ Application and executable verification remain separate completion states.
 - [x] Allocate a fresh Base Turn reference for each retry and use BaseSession source-Turn reconstruction after the initial admission.
 - [x] Clear original Base admission facts after source-Turn transfer and preserve conversation handoff ownership without aliasing its prior owner.
 - [x] Rename browser-visible raw graph command and receipt revision fields to
-  `expectedWorkflowRevision` and `workflowRevision`.
+      `expectedWorkflowRevision` and `workflowRevision`.
 - [x] Return the unified Session receipt envelope for browser-visible
-  Execution-result publication.
+      Execution-result publication.
 - [ ] Replace split Wails Session surfaces with the unified service after retirement of the retained BaseSession Wails wrapper is approved.
 - [ ] Remove superseded public Session entry points and redundant orchestration behavior after the transport consolidation.
 - [ ] Remove the v2 Session APIs after the complete v3 functional set is available.

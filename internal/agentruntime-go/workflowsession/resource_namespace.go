@@ -22,7 +22,7 @@ func namespaceWorkflowProgramResources(
 	snapshot ProgramSnapshot,
 	namespace string,
 ) (ProgramSnapshot, error) {
-	program, err := workflowProgramFromSnapshot(snapshot)
+	program, err := WorkflowProgramFromSnapshot(snapshot)
 	if err != nil {
 		return ProgramSnapshot{}, err
 	}

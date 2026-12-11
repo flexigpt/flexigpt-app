@@ -21,11 +21,14 @@ func buildUnifiedSessionPresentation(
 		Timeline:          []UnifiedTimelineItem{},
 		Executions:        workflow.Presentations,
 		Actions:           []workflowsessionRuntime.WorkflowActionDescriptor{},
+		WaitRelations:     []UnifiedWaitRelation{},
 	}
 
 	for _, presentation := range workflow.Presentations {
 		output.Actions = append(output.Actions, presentation.Actions...)
 	}
+	output.WaitRelations = workflowBaseWaitRelations(session)
+
 	for _, turn := range session.Turns {
 		output.Actions = append(
 			output.Actions,
@@ -57,6 +60,36 @@ func buildUnifiedSessionPresentation(
 		}
 		return output.Timeline[left].TieBreaker < output.Timeline[right].TieBreaker
 	})
+	return output
+}
+
+func workflowBaseWaitRelations(
+	session workflowsessionRuntime.Session,
+) []UnifiedWaitRelation {
+	output := make([]UnifiedWaitRelation, 0)
+	for _, execution := range session.Executions {
+		for _, item := range execution.WorkItems {
+			if item.Input.BaseTurn == nil ||
+				item.Input.BaseTurn.Reference == nil {
+				continue
+			}
+			turnID := item.Input.BaseTurn.Reference.TurnID
+			for _, turn := range session.Turns {
+				if turn.ID != turnID {
+					continue
+				}
+				for _, wait := range turn.Waits {
+					output = append(output, UnifiedWaitRelation{
+						BaseTurnID:  turnID,
+						BaseWaitID:  wait.ID,
+						ExecutionID: execution.ID,
+						WorkItemID:  item.ID,
+					})
+				}
+				break
+			}
+		}
+	}
 	return output
 }
 

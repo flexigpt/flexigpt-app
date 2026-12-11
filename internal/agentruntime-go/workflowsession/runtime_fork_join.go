@@ -320,7 +320,7 @@ func (r *Runtime) materializeForkFramesLocked(
 			intent.Program = namespaced
 		}
 		if intent.Program.InterpreterID == WorkflowInterpreterID {
-			childProgram, err := workflowProgramFromSnapshot(intent.Program)
+			childProgram, err := WorkflowProgramFromSnapshot(intent.Program)
 			if err != nil {
 				return err
 			}

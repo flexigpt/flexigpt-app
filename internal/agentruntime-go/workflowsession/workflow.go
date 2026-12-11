@@ -81,5 +81,5 @@ func validatePreparedWorkflowProgram(
 			"prepared workflow payload is not canonical json",
 		)
 	}
-	return workflowProgramFromSnapshot(program)
+	return WorkflowProgramFromSnapshot(program)
 }

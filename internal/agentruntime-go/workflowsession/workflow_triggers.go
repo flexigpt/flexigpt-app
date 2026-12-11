@@ -248,7 +248,7 @@ func PrepareWorkflowTrigger(
 	event *TriggerEventEnvelope,
 	logicalTime time.Time,
 ) (WorkflowTriggerEvaluation, error) {
-	program, err := workflowProgramFromSnapshot(snapshot)
+	program, err := WorkflowProgramFromSnapshot(snapshot)
 	if err != nil {
 		return WorkflowTriggerEvaluation{}, err
 	}

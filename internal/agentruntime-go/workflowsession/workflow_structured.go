@@ -117,6 +117,7 @@ type WorkflowScopeContext struct {
 	Operation               *jsonutil.CanonicalValue    `json:"operation,omitempty"`
 	Completed               *jsonutil.CanonicalValue    `json:"completed,omitempty"`
 	Ports                   []PortInput                 `json:"ports,omitempty"`
+	Attachments             []WorkflowAttachmentInput   `json:"attachments,omitempty"`
 	ChannelAliases          map[string]string           `json:"channelAliases,omitempty"`
 	Saga                    *WorkflowSagaScope          `json:"saga,omitempty"`
 	Cleanup                 bool                        `json:"cleanup,omitempty"`
@@ -168,6 +169,11 @@ func (s WorkflowScopeContext) Validate() error {
 	}
 	if err := validateUniquePortInputs(s.Ports); err != nil {
 		return err
+	}
+	for _, input := range s.Attachments {
+		if err := input.Validate(); err != nil {
+			return err
+		}
 	}
 	if err := validateWorkflowChannelAliases(s.ChannelAliases); err != nil {
 		return err
@@ -1377,7 +1383,7 @@ func (i *WorkflowInterpreter) launchRepeatChild(
 	if err != nil {
 		return workflowFailure(state, "workflow_repeat_prepare_failed", err.Error())
 	}
-	childProgram, err := workflowProgramFromSnapshot(snapshot)
+	childProgram, err := WorkflowProgramFromSnapshot(snapshot)
 	if err != nil {
 		return workflowFailure(state, "workflow_repeat_prepare_failed", err.Error())
 	}
@@ -2642,6 +2648,7 @@ func workflowInheritedChildScope(
 		Operation:               cloneWorkflowCanonicalPointer(parent.Operation),
 		Completed:               cloneWorkflowCanonicalPointer(parent.Completed),
 		Ports:                   clonePortInputs(parent.Ports),
+		Attachments:             cloneWorkflowAttachmentInputs(parent.Attachments),
 		ChannelAliases:          cloneWorkflowChannelAliases(parent.ChannelAliases),
 		Saga:                    cloneWorkflowSagaScope(parent.Saga),
 		Cleanup:                 parent.Cleanup,
@@ -2689,6 +2696,9 @@ func workflowInheritedChildScope(
 	if len(override.Ports) != 0 {
 		output.Ports = clonePortInputs(override.Ports)
 	}
+	if len(override.Attachments) != 0 {
+		output.Attachments = cloneWorkflowAttachmentInputs(override.Attachments)
+	}
 	if override.Saga != nil {
 		output.Saga = cloneWorkflowSagaScope(override.Saga)
 	}
@@ -2715,6 +2725,7 @@ func cloneWorkflowScopeContext(value WorkflowScopeContext) WorkflowScopeContext 
 	output.Operation = cloneWorkflowCanonicalPointer(value.Operation)
 	output.Completed = cloneWorkflowCanonicalPointer(value.Completed)
 	output.Ports = clonePortInputs(value.Ports)
+	output.Attachments = cloneWorkflowAttachmentInputs(value.Attachments)
 	output.ChannelAliases = cloneWorkflowChannelAliases(value.ChannelAliases)
 	output.Saga = cloneWorkflowSagaScope(value.Saga)
 	return output

@@ -106,6 +106,29 @@ func (o WorkflowExecutionOrigin) Validate() error {
 	return nil
 }
 
+func (v WorkflowDestinationPreferenceSet) Validate() error {
+	if err := basesession.ValidateArtifactSelection(v.Workflow); err != nil {
+		return err
+	}
+	if v.UpdatedAt.IsZero() {
+		return errors.New("workflow destination preference update time is required")
+	}
+	seen := make(map[string]struct{}, len(v.Overrides))
+	for _, override := range v.Overrides {
+		if err := override.Validate(); err != nil {
+			return err
+		}
+		key := string(override.Destination.Kind) + "\x00" +
+			override.Destination.CallPath + "\x00" +
+			override.Destination.BindingKey
+		if _, duplicate := seen[key]; duplicate {
+			return errors.New("workflow destination preference is duplicated")
+		}
+		seen[key] = struct{}{}
+	}
+	return nil
+}
+
 func (s Session) Validate() error {
 	if err := s.Session.Validate(); err != nil {
 		return err
@@ -140,6 +163,18 @@ func (s Session) Validate() error {
 		if err := s.Closing.Validate(); err != nil {
 			return err
 		}
+	}
+
+	preferences := make(map[string]struct{}, len(s.DestinationPreferences))
+	for _, preference := range s.DestinationPreferences {
+		if err := preference.Validate(); err != nil {
+			return err
+		}
+		key := preference.Workflow.CanonicalKey()
+		if _, duplicate := preferences[key]; duplicate {
+			return errors.New("workflow destination preference set is duplicated")
+		}
+		preferences[key] = struct{}{}
 	}
 
 	activityIDs := make(map[ActivityID]struct{}, len(s.Timeline))

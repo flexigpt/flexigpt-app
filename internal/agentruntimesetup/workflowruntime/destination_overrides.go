@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"sort"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
@@ -89,6 +90,10 @@ func applyWorkflowBindingDestinationOverrides(
 	return output, nil
 }
 
+// applyDestinationOverrides resolves one explicit target replacement before
+// graph admission. A static call becomes a literal selected target. A dynamic
+// target set retains its resolver boundary, but the resolver receives one
+// persisted source member and maps it to the prepared replacement target.
 func (a *Admission) applyDestinationOverrides(
 	ctx context.Context,
 	plan workflowAdmissionPlan,
@@ -111,6 +116,7 @@ func (a *Admission) applyDestinationOverrides(
 	for _, target := range plan.facts.Inventory.CallableTargets {
 		targetPlans[target.Name] = target
 	}
+	bindingPlans := workflowBindingPlanIndex(plan.facts.Inventory.Bindings)
 
 	for path, override := range overrides {
 		call := workflowCallAtDeclarationPath(&program.Root, path)
@@ -130,34 +136,17 @@ func (a *Admission) applyDestinationOverrides(
 		if override.Target == nil {
 			continue
 		}
-
-		targetName, err := workflowLiteralCallTarget(*call)
-		if err != nil {
-			return fmt.Errorf(
-				"workflow destination %q target override: %w",
-				path,
-				err,
-			)
-		}
-		targetPlan, found := targetPlans[targetName]
-		if !found {
-			return fmt.Errorf(
-				"workflow destination %q target is unavailable",
-				path,
-			)
-		}
-		if targetPlan.Target.Binding != "" {
-			return fmt.Errorf(
-				"workflow destination %q uses binding %q; select that binding instead",
-				path,
-				targetPlan.Target.Binding,
-			)
-		}
-
-		target, transport, err := a.bindDestinationTarget(
+		sourceTarget,
+			target,
+			transport,
+			err := a.bindDestinationOverrideTarget(
 			ctx,
 			document,
-			targetPlan,
+			plan,
+			*program,
+			*call,
+			targetPlans,
+			bindingPlans,
 			*override.Target,
 			closure,
 			defaults,
@@ -181,7 +170,211 @@ func (a *Admission) applyDestinationOverrides(
 			Kind:    workflowsessionRuntime.WorkflowValueLiteral,
 			Literal: jsonutil.MustCanonicalValue(overrideName),
 		}
+
+		if call.AllowedTargetSet != "" {
+			if err := replaceDestinationTargetSet(
+				program,
+				call,
+				sourceTarget,
+				overrideName,
+				path,
+			); err != nil {
+				return err
+			}
+		}
 	}
+	return nil
+}
+
+func (a *Admission) bindDestinationOverrideTarget(
+	ctx context.Context,
+	document workflowv1.WorkflowDocument,
+	plan workflowAdmissionPlan,
+	program workflowsessionRuntime.WorkflowProgram,
+	call workflowsessionRuntime.WorkflowCall,
+	targetPlans map[string]workflowAPI.TargetPlan,
+	bindingPlans map[string]workflowAPI.BindingPlan,
+	selection basesession.ArtifactSelection,
+	closure *workflowAdmissionClosure,
+	defaults *basesession.InvocationDefaults,
+	ownerModel **basesession.ArtifactPin,
+) (
+	string,
+	workflowsessionRuntime.WorkflowTarget,
+	WorkflowInvocationTargetCapabilities,
+	error,
+) {
+	if targetName, err := workflowLiteralCallTarget(call); err == nil {
+		targetPlan, found := targetPlans[targetName]
+		if !found {
+			return "", workflowsessionRuntime.WorkflowTarget{},
+				WorkflowInvocationTargetCapabilities{},
+				errors.New("workflow destination target is unavailable")
+		}
+		target, transport, bindErr := a.bindDestinationCandidate(
+			ctx,
+			document,
+			targetPlan,
+			selection,
+			closure,
+			defaults,
+			ownerModel,
+			bindingPlans,
+		)
+		return targetName, target, transport, bindErr
+	}
+
+	if call.AllowedTargetSet == "" {
+		return "", workflowsessionRuntime.WorkflowTarget{},
+			WorkflowInvocationTargetCapabilities{},
+			errors.New(
+				"dynamic target replacement requires an allowed target set",
+			)
+	}
+	set, found := program.TargetSets[call.AllowedTargetSet]
+	if !found {
+		return "", workflowsessionRuntime.WorkflowTarget{},
+			WorkflowInvocationTargetCapabilities{},
+			errors.New("workflow target set is unavailable")
+	}
+
+	candidates := make([]string, 0)
+	if set.Resolved == nil {
+		candidates = append(candidates, set.Members...)
+	} else {
+		for name := range targetPlans {
+			candidates = append(candidates, name)
+		}
+	}
+	sort.Strings(candidates)
+
+	var (
+		selectedName string
+		selected     workflowsessionRuntime.WorkflowTarget
+		transport    WorkflowInvocationTargetCapabilities
+	)
+	for _, name := range candidates {
+		targetPlan, found := targetPlans[name]
+		if !found {
+			continue
+		}
+		target, candidateTransport, bindErr := a.bindDestinationCandidate(
+			ctx,
+			document,
+			targetPlan,
+			selection,
+			closure,
+			defaults,
+			ownerModel,
+			bindingPlans,
+		)
+		if bindErr != nil {
+			continue
+		}
+		if selectedName != "" &&
+			target.Kind != selected.Kind {
+			return "", workflowsessionRuntime.WorkflowTarget{},
+				WorkflowInvocationTargetCapabilities{},
+				errors.New(
+					"selected target matches incompatible target-set families",
+				)
+		}
+		if selectedName == "" {
+			selectedName = name
+			selected = target
+			transport = candidateTransport
+		}
+	}
+	if selectedName == "" {
+		return "", workflowsessionRuntime.WorkflowTarget{},
+			WorkflowInvocationTargetCapabilities{},
+			errors.New(
+				"selected target is not compatible with this target set",
+			)
+	}
+	return selectedName, selected, transport, nil
+}
+
+func (a *Admission) bindDestinationCandidate(
+	ctx context.Context,
+	document workflowv1.WorkflowDocument,
+	targetPlan workflowAPI.TargetPlan,
+	selection basesession.ArtifactSelection,
+	closure *workflowAdmissionClosure,
+	defaults *basesession.InvocationDefaults,
+	ownerModel **basesession.ArtifactPin,
+	bindingPlans map[string]workflowAPI.BindingPlan,
+) (
+	workflowsessionRuntime.WorkflowTarget,
+	WorkflowInvocationTargetCapabilities,
+	error,
+) {
+	if targetPlan.Target.Binding == "" {
+		return a.bindDestinationTarget(
+			ctx,
+			document,
+			targetPlan,
+			selection,
+			closure,
+			defaults,
+			ownerModel,
+		)
+	}
+
+	bindingName := targetPlan.Target.Binding
+	bound, err := a.bindInvocationBinding(
+		ctx,
+		document,
+		targetPlan,
+		closure,
+		defaults,
+		ownerModel,
+		map[string]basesession.ArtifactSelection{
+			bindingName: selection,
+		},
+		bindingPlans,
+	)
+	if err != nil {
+		return workflowsessionRuntime.WorkflowTarget{},
+			WorkflowInvocationTargetCapabilities{},
+			err
+	}
+	return a.prepareBoundTarget(ctx, targetPlan, bound)
+}
+
+func replaceDestinationTargetSet(
+	program *workflowsessionRuntime.WorkflowProgram,
+	call *workflowsessionRuntime.WorkflowCall,
+	sourceTarget string,
+	overrideTarget string,
+	path string,
+) error {
+	if program == nil || call == nil {
+		return errors.New("workflow destination target set owner is unavailable")
+	}
+	original, found := program.TargetSets[call.AllowedTargetSet]
+	if !found {
+		return errors.New("workflow target set is unavailable")
+	}
+
+	replacement := jsonutil.CloneJSONInValue(original)
+	if replacement.Resolved == nil {
+		replacement.Members = []string{overrideTarget}
+	} else {
+		replacement.Members = nil
+		replacement.Resolved.Value = workflowsessionRuntime.WorkflowValue{
+			Kind:    workflowsessionRuntime.WorkflowValueLiteral,
+			Literal: jsonutil.MustCanonicalValue([]string{sourceTarget}),
+		}
+		replacement.OverrideMembers = map[string]string{
+			sourceTarget: overrideTarget,
+		}
+	}
+
+	name := workflowDestinationTargetSetName(path)
+	program.TargetSets[name] = replacement
+	call.AllowedTargetSet = name
+	call.AllowedTargets = []string{overrideTarget}
 	return nil
 }
 
@@ -203,6 +396,11 @@ func workflowLiteralCallTarget(
 func workflowDestinationTargetName(path string) string {
 	sum := sha256.Sum256([]byte(path))
 	return "destination-target-" + hex.EncodeToString(sum[:8])
+}
+
+func workflowDestinationTargetSetName(path string) string {
+	sum := sha256.Sum256([]byte("set\x00" + path))
+	return "destination-target-set-" + hex.EncodeToString(sum[:8])
 }
 
 func (a *Admission) bindDestinationTarget(

@@ -263,9 +263,39 @@ func (s *Store) HandleCheckpoint(_ context.Context, view workflowsessionRuntime.
 		&incoming,
 	)); err != nil {
 		s.scheduleDerivedRepairLocked()
+		markWorkflowReceiptDerivedIndexPending(
+			&view.Session,
+			view.CommandIDs,
+		)
+		if persistErr := s.writeDocument(view.Session); persistErr != nil {
+			return errors.Join(
+				&DerivedIndexError{Cause: err},
+				persistErr,
+			)
+		}
 		return &DerivedIndexError{Cause: err}
 	}
 	return nil
+}
+
+func markWorkflowReceiptDerivedIndexPending(
+	session *workflowsessionRuntime.Session,
+	commandIDs []basesession.CommandID,
+) {
+	if session == nil || len(commandIDs) == 0 {
+		return
+	}
+	wanted := make(map[basesession.CommandID]struct{}, len(commandIDs))
+	for _, id := range commandIDs {
+		wanted[id] = struct{}{}
+	}
+	for index := range session.WorkflowCommands {
+		if _, found := wanted[session.WorkflowCommands[index].ID]; !found {
+			continue
+		}
+		session.WorkflowCommands[index].Receipt.Committed = true
+		session.WorkflowCommands[index].Receipt.DerivedIndexPending = true
+	}
 }
 
 func (s *Store) Restore(ctx context.Context, restorer workflowsessionRuntime.RuntimeRestorer) error {

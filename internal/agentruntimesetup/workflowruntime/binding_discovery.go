@@ -63,10 +63,12 @@ func (a *Admission) ListWorkflowBindingOptions(
 	selection basesession.ArtifactSelection,
 	selected map[string]basesession.ArtifactSelection,
 	bindingKey string,
+	candidates []basesession.ArtifactSelection,
 ) ([]WorkflowBindingOption, error) {
 	if bindingKey == "" {
 		return nil, errors.New("workflow binding key is required")
 	}
+
 	descriptors, err := a.DescribeWorkflowBindings(
 		ctx,
 		selection,
@@ -77,10 +79,57 @@ func (a *Admission) ListWorkflowBindingOptions(
 	}
 	for _, descriptor := range descriptors {
 		if descriptor.Key == bindingKey {
-			return descriptor.Options, nil
+			return a.appendWorkflowBindingCandidates(
+				ctx,
+				selection,
+				bindingKey,
+				descriptor.Options,
+				candidates,
+			)
 		}
 	}
 	return nil, errors.New("workflow binding is unavailable")
+}
+
+func (a *Admission) appendWorkflowBindingCandidates(
+	ctx context.Context,
+	workflow basesession.ArtifactSelection,
+	bindingKey string,
+	options []WorkflowBindingOption,
+	candidates []basesession.ArtifactSelection,
+) ([]WorkflowBindingOption, error) {
+	if len(candidates) == 0 {
+		return options, nil
+	}
+
+	plan, err := a.workflows.ResolvePlan(ctx, workflowArtifactRef(workflow))
+	if err != nil {
+		return nil, err
+	}
+	binding, found := plan.Document.Bindings[bindingKey]
+	if !found {
+		return nil, errors.New("workflow binding is unavailable")
+	}
+
+	seen := make(map[string]struct{}, len(options)+len(candidates))
+	for _, option := range options {
+		seen[option.Selection.CanonicalKey()] = struct{}{}
+	}
+	for _, candidate := range candidates {
+		if err := basesession.ValidateArtifactSelection(candidate); err != nil {
+			return nil, err
+		}
+		if _, duplicate := seen[candidate.CanonicalKey()]; duplicate {
+			continue
+		}
+		seen[candidate.CanonicalKey()] = struct{}{}
+		options = append(options, a.workflowSelectedBindingOption(
+			ctx,
+			binding,
+			candidate,
+		))
+	}
+	return options, nil
 }
 
 func (a *Admission) workflowBindingDescriptor(

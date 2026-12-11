@@ -62,7 +62,7 @@ func workflowProgramFrameBudget(
 	if snapshot.InterpreterID != WorkflowInterpreterID {
 		return nil, nil
 	}
-	program, err := workflowProgramFromSnapshot(snapshot)
+	program, err := WorkflowProgramFromSnapshot(snapshot)
 	if err != nil {
 		return nil, err
 	}
@@ -214,7 +214,7 @@ func (r *Runtime) createIndependentChildExecutionLocked(
 
 	resources := []WorkflowResourceDefinition(nil)
 	if intent.Program.InterpreterID == WorkflowInterpreterID {
-		program, err := workflowProgramFromSnapshot(intent.Program)
+		program, err := WorkflowProgramFromSnapshot(intent.Program)
 		if err != nil {
 			return nil, err
 		}

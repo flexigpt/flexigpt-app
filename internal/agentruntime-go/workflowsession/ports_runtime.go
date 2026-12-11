@@ -87,7 +87,7 @@ func (r *Runtime) preparePublishedWorkflowPortBoundaryLocked(
 		return err
 	}
 
-	program, err := workflowProgramFromSnapshot(childFrame.Program)
+	program, err := WorkflowProgramFromSnapshot(childFrame.Program)
 	if err != nil {
 		return err
 	}
@@ -507,7 +507,7 @@ func namespaceWorkflowProgramChannels(
 	snapshot ProgramSnapshot,
 	namespace string,
 ) (ProgramSnapshot, map[string]string, error) {
-	program, err := workflowProgramFromSnapshot(snapshot)
+	program, err := WorkflowProgramFromSnapshot(snapshot)
 	if err != nil {
 		return ProgramSnapshot{}, nil, err
 	}

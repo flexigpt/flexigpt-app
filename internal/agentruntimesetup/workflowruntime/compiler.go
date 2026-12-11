@@ -80,6 +80,7 @@ func compileWorkflowProgramWithInput(
 	if err != nil {
 		return workflowsessionRuntime.WorkflowProgram{}, err
 	}
+	attachments := compileWorkflowAttachmentDestinations(document)
 	ports, err := compileWorkflowPorts(document)
 	if err != nil {
 		return workflowsessionRuntime.WorkflowProgram{}, err
@@ -122,12 +123,14 @@ func compileWorkflowProgramWithInput(
 		OutputSchema: outputSchema,
 		Input:        input,
 		InputBound:   inputBound,
+		ResultMedia:  compileWorkflowResultMedia(document),
 		Root:         root,
 		Targets:      make(map[string]workflowsessionRuntime.WorkflowTarget),
 		TargetSets:   targetSets,
 		Events:       events,
 		Resources:    resources,
 		Channels:     channels,
+		Attachments:  attachments,
 		Ports:        ports,
 		Triggers:     triggers,
 	}

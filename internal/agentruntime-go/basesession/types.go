@@ -702,6 +702,8 @@ type CommandReceipt struct {
 	CommandID                CommandID                           `json:"commandID"`
 	Accepted                 bool                                `json:"accepted"`
 	Duplicate                bool                                `json:"duplicate,omitempty"`
+	Committed                bool                                `json:"committed"`
+	DerivedIndexPending      bool                                `json:"derivedIndexPending,omitempty"`
 	SessionID                SessionID                           `json:"sessionID,omitempty"`
 	TurnID                   TurnID                              `json:"turnID,omitempty"`
 	SessionRevision          Revision                            `json:"sessionRevision,omitempty"`

@@ -7,6 +7,7 @@ import (
 	"maps"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 func cloneWorkflowSelectionValue(value WorkflowSelection) WorkflowSelection {
@@ -166,6 +167,152 @@ func (r *Runtime) validateWorkflowStartOriginLocked(
 		)
 	}
 	return nil
+}
+
+func (r *Runtime) GetWorkflowDestinationPreferences(
+	_ context.Context,
+	sessionID basesession.SessionID,
+	workflow basesession.ArtifactSelection,
+) (WorkflowDestinationPreferenceSet, bool, error) {
+	if r == nil {
+		return WorkflowDestinationPreferenceSet{}, false, ErrRuntimeClosed
+	}
+	if err := basesession.ValidateArtifactSelection(workflow); err != nil {
+		return WorkflowDestinationPreferenceSet{}, false, err
+	}
+
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if r.closed {
+		return WorkflowDestinationPreferenceSet{}, false, ErrRuntimeClosed
+	}
+	session := r.sessions[sessionID]
+	if session == nil {
+		return WorkflowDestinationPreferenceSet{}, false, ErrSessionNotFound
+	}
+	for _, preference := range session.DestinationPreferences {
+		if preference.Workflow.RootID != workflow.RootID ||
+			preference.Workflow.ArtifactID != workflow.ArtifactID {
+			continue
+		}
+		return jsonutil.CloneJSONInValue(preference), true, nil
+	}
+	return WorkflowDestinationPreferenceSet{}, false, nil
+}
+
+func (r *Runtime) SetWorkflowDestinationPreferences(
+	ctx context.Context,
+	command SetWorkflowDestinationPreferencesCommand,
+) (*CommandReceipt, error) {
+	if err := basesession.ValidateArtifactSelection(command.Workflow); err != nil {
+		return nil, err
+	}
+	for _, override := range command.Overrides {
+		if err := override.Validate(); err != nil {
+			return nil, err
+		}
+	}
+
+	return r.changeSession(
+		ctx,
+		command.Meta,
+		command.SessionID,
+		command,
+		func(session *Session) (*CommandReceipt, error) {
+			index := -1
+			for current := range session.DestinationPreferences {
+				if session.DestinationPreferences[current].Workflow.RootID ==
+					command.Workflow.RootID &&
+					session.DestinationPreferences[current].Workflow.ArtifactID ==
+						command.Workflow.ArtifactID {
+					index = current
+					break
+				}
+			}
+
+			current := WorkflowDestinationPreferenceSet{
+				Workflow: command.Workflow,
+			}
+			if index >= 0 {
+				current = session.DestinationPreferences[index]
+			}
+			current.Overrides = mergeWorkflowDestinationPreferences(
+				current.Overrides,
+				command.Overrides,
+			)
+			current.UpdatedAt = r.now()
+
+			if len(current.Overrides) == 0 {
+				if index >= 0 {
+					session.DestinationPreferences = append(
+						session.DestinationPreferences[:index],
+						session.DestinationPreferences[index+1:]...,
+					)
+				}
+			} else if index >= 0 {
+				session.DestinationPreferences[index] = current
+			} else {
+				session.DestinationPreferences = append(
+					session.DestinationPreferences,
+					current,
+				)
+			}
+
+			r.touchSessionLocked(session)
+			return &CommandReceipt{
+				CommandID:       command.Meta.ID,
+				Accepted:        true,
+				SessionID:       session.ID,
+				SessionRevision: workflowSessionRevision(session),
+			}, nil
+		},
+	)
+}
+
+func mergeWorkflowDestinationPreferences(
+	current []WorkflowDestinationOverride,
+	changes []WorkflowDestinationOverride,
+) []WorkflowDestinationOverride {
+	if len(changes) == 0 {
+		return current
+	}
+
+	index := make(map[string]int, len(current))
+	for position, override := range current {
+		index[workflowDestinationPreferenceKey(override)] = position
+	}
+	output := current
+	for _, change := range changes {
+		key := workflowDestinationPreferenceKey(change)
+		position, found := index[key]
+		switch change.State {
+		case WorkflowDestinationOverrideClear:
+			if !found {
+				continue
+			}
+			output = append(output[:position], output[position+1:]...)
+			clear(index)
+			for next, override := range output {
+				index[workflowDestinationPreferenceKey(override)] = next
+			}
+		case WorkflowDestinationOverrideSet:
+			if found {
+				output[position] = change
+				continue
+			}
+			index[key] = len(output)
+			output = append(output, change)
+		}
+	}
+	return output
+}
+
+func workflowDestinationPreferenceKey(
+	value WorkflowDestinationOverride,
+) string {
+	return string(value.Destination.Kind) + "\x00" +
+		value.Destination.CallPath + "\x00" +
+		value.Destination.BindingKey
 }
 
 func (r *Runtime) SelectWorkflow(

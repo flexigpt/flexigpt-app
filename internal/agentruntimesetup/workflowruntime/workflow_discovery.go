@@ -99,11 +99,14 @@ const (
 )
 
 type WorkflowEntryAttachmentDestination struct {
-	Key         string                            `json:"key"`
-	DisplayName string                            `json:"displayName"`
-	Description string                            `json:"description,omitempty"`
-	Kind        WorkflowAttachmentDestinationKind `json:"kind"`
-	Default     bool                              `json:"default,omitempty"`
+	Key         string                                               `json:"key"`
+	DisplayName string                                               `json:"displayName"`
+	Description string                                               `json:"description,omitempty"`
+	Kind        WorkflowAttachmentDestinationKind                    `json:"kind"`
+	Default     bool                                                 `json:"default,omitempty"`
+	Cardinality workflowsessionRuntime.WorkflowAttachmentCardinality `json:"cardinality"`
+	Modes       []string                                             `json:"modes,omitempty"`
+	Interaction workflowsessionRuntime.WorkflowAttachmentInteraction `json:"interaction,omitempty"`
 }
 
 type WorkflowEntryTrigger struct {
@@ -170,9 +173,10 @@ type WorkflowPreparationSummary struct {
 }
 
 type WorkflowBindingOptionRequest struct {
-	SessionID  basesession.SessionID     `json:"sessionID,omitempty"`
-	Selection  *WorkflowSelectionRequest `json:"selection,omitempty"`
-	BindingKey string                    `json:"bindingKey"`
+	SessionID  basesession.SessionID           `json:"sessionID,omitempty"`
+	Selection  *WorkflowSelectionRequest       `json:"selection,omitempty"`
+	BindingKey string                          `json:"bindingKey"`
+	Candidates []basesession.ArtifactSelection `json:"candidates,omitempty"`
 }
 
 type WorkflowEntryDescriptionRequest struct {
@@ -352,6 +356,7 @@ func (s *SessionService) ListWorkflowBindingOptions(
 		selection.Workflow,
 		selection.Bindings,
 		request.BindingKey,
+		request.Candidates,
 	)
 }
 
@@ -437,12 +442,31 @@ func (s *SessionService) PrepareWorkflowSubmission(
 		input = jsonutil.MustCanonicalValue(map[string]any{})
 	}
 
+	attachmentInputs, attachmentErr := workflowAttachmentPreviewInputs(
+		request.Input.Attachments,
+	)
+	if attachmentErr != nil {
+		return WorkflowPreparationSummary{}, attachmentErr
+	}
+
 	var turnLimits *basesession.TurnLimits
 	if request.Limits != nil {
 		turnLimits = request.Limits.Turn
 	}
 	defaults := basesession.InvocationDefaultsFromConfiguration(
 		effectiveConfiguration,
+	)
+	preferences, _, preferenceErr := s.workflow.GetWorkflowDestinationPreferences(
+		ctx,
+		request.SessionID,
+		selection.Workflow,
+	)
+	if preferenceErr != nil {
+		return WorkflowPreparationSummary{}, preferenceErr
+	}
+	effectiveOverrides := mergeSubmissionDestinationOverrides(
+		preferences.Overrides,
+		request.DestinationOverrides,
 	)
 	bindings := s.effectiveWorkflowBindings(
 		selection.Bindings,
@@ -451,7 +475,7 @@ func (s *SessionService) PrepareWorkflowSubmission(
 	)
 	bindings, err = applyWorkflowBindingDestinationOverrides(
 		bindings,
-		request.DestinationOverrides,
+		effectiveOverrides,
 	)
 	if err != nil {
 		return WorkflowPreparationSummary{}, err
@@ -465,7 +489,8 @@ func (s *SessionService) PrepareWorkflowSubmission(
 			Bindings:             bindings,
 			InvocationDefaults:   &defaults,
 			TurnLimits:           turnLimits,
-			DestinationOverrides: request.DestinationOverrides,
+			DestinationOverrides: effectiveOverrides,
+			AttachmentInputs:     attachmentInputs,
 		},
 	)
 	if prepareErr != nil {
@@ -611,9 +636,27 @@ func workflowEntryDescriptionFromProgram(
 			Description: "Attach to the conversation message.",
 			Kind:        WorkflowAttachmentDestinationSharedMessage,
 			Default:     true,
+			Cardinality: workflowsessionRuntime.WorkflowAttachmentCardinalityMany,
+			Modes:       []string{"text", "image", "file"},
+			Interaction: "conversation",
 		}},
 		Participants: []WorkflowEntryParticipant{},
 		Triggers:     []WorkflowEntryTrigger{},
+	}
+
+	for _, destination := range program.Attachments {
+		output.AttachmentDestinations = append(
+			output.AttachmentDestinations,
+			WorkflowEntryAttachmentDestination{
+				Key:         destination.Key,
+				DisplayName: destination.DisplayName,
+				Description: destination.Description,
+				Kind:        WorkflowAttachmentDestinationWorkflowData,
+				Cardinality: destination.Cardinality,
+				Modes:       append([]string(nil), destination.Modes...),
+				Interaction: destination.Interaction,
+			},
+		)
 	}
 
 	input := workflowEntryInput(program.InputSchema)
