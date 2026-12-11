@@ -72,7 +72,8 @@ func validatePreparedTargetTransport(
 				)
 			}
 
-			if workflowTargetRequiresTypedLLMInvocation(target) &&
+			if program.InputBound &&
+				workflowTargetRequiresTypedLLMInvocation(target) &&
 				lowered.LLMTemplate == nil {
 				return fmt.Errorf(
 					"%w: call %q target %q requires the explicit typed model or agent invocation form",

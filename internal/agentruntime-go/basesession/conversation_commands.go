@@ -619,6 +619,7 @@ func conversationMessageForUserInput(
 		Attachments:          input.Attachments,
 		AttachmentReferences: input.AttachmentReferences,
 		ToolResults:          results,
+		Source:               input.Source,
 		AppContext:           input.AppContext,
 		Metadata:             input.Metadata,
 	}
@@ -643,6 +644,11 @@ func ValidateConversationMessage(message ConversationMessage) error {
 	}
 	for _, handle := range message.Attachments {
 		if err := handle.Validate(); err != nil {
+			return err
+		}
+	}
+	if message.Source != nil {
+		if err := message.Source.Validate(); err != nil {
 			return err
 		}
 	}

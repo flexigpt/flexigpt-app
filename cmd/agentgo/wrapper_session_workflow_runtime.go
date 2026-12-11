@@ -145,14 +145,17 @@ func (w *WorkflowSessionWrapper) DeleteSession(
 	return service.DeleteSession(context.Background(), command)
 }
 
-func (w *WorkflowSessionWrapper) PublishConversation(
-	command workflowsessionRuntime.PublishConversationCommand,
-) (*workflowsessionRuntime.CommandReceipt, error) {
+func (w *WorkflowSessionWrapper) PublishExecutionResult(
+	command workflowruntime.PublishExecutionResultCommand,
+) (*workflowruntime.SessionCommandReceipt, error) {
 	service, err := w.unifiedSessionService()
 	if err != nil {
 		return nil, err
 	}
-	return service.PublishConversation(context.Background(), command)
+	return service.PublishExecutionResult(
+		context.Background(),
+		command,
+	)
 }
 
 func (w *WorkflowSessionWrapper) GetSessionSnapshot(
@@ -163,6 +166,22 @@ func (w *WorkflowSessionWrapper) GetSessionSnapshot(
 		return workflowruntime.UnifiedSessionSnapshot{}, err
 	}
 	return service.GetSessionSnapshot(context.Background(), sessionID)
+}
+
+func (w *WorkflowSessionWrapper) GetSessionReadResult(
+	sessionID basesession.SessionID,
+) (workflowruntime.UnifiedSessionReadResult, error) {
+	return withUnifiedSessionService(
+		w,
+		func(
+			service *workflowruntime.SessionService,
+		) (workflowruntime.UnifiedSessionReadResult, error) {
+			return service.GetSessionReadResult(
+				context.Background(),
+				sessionID,
+			)
+		},
+	)
 }
 
 func (w *WorkflowSessionWrapper) GetTurnSnapshot(

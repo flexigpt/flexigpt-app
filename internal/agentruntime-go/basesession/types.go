@@ -26,6 +26,14 @@ type (
 	Revision         uint64
 )
 
+type SessionAvailability string
+
+const (
+	SessionAvailabilityAvailable   SessionAvailability = "available"
+	SessionAvailabilityDeleted     SessionAvailability = "deleted"
+	SessionAvailabilityUnavailable SessionAvailability = "unavailable"
+)
+
 type TurnOwnerCategory string
 
 const (
@@ -302,6 +310,23 @@ type ToolSelection struct {
 	AutoExecute   *bool                   `json:"autoExecute,omitempty"`
 }
 
+// MessageSourceReference is a BaseSession-neutral provenance link for a
+// user-authored message. WorkflowSession uses it for result-derived drafts
+// without making BaseSession depend on Workflow types.
+type MessageSourceReference struct {
+	Namespace string `json:"namespace"`
+	Kind      string `json:"kind"`
+	Reference string `json:"reference"`
+}
+
+// SessionInitializationIntent is an opaque application coordination marker.
+// BaseSession persists and restores it but does not interpret its payload.
+type SessionInitializationIntent struct {
+	CommandID CommandID               `json:"commandID"`
+	Kind      string                  `json:"kind"`
+	Payload   jsonutil.CanonicalValue `json:"payload"`
+}
+
 type SkillSelectionState struct {
 	Enabled []ArtifactPin `json:"enabled,omitempty"`
 	Active  []ArtifactPin `json:"active,omitempty"`
@@ -316,6 +341,7 @@ type UserInput struct {
 	Attachments          []attachmentRuntime.AttachmentHandle    `json:"attachments,omitempty"`
 	AttachmentReferences []attachmentRuntime.AttachmentReference `json:"attachmentReferences,omitempty"`
 	AppContext           []AppContextUpdate                      `json:"appContext,omitempty"`
+	Source               *MessageSourceReference                 `json:"source,omitempty"`
 	Metadata             jsonutil.CanonicalValue                 `json:"metadata,omitempty"`
 }
 
@@ -361,6 +387,7 @@ type ConversationMessage struct {
 	AppContext           []AppContextUpdate                      `json:"appContext,omitempty"`
 	InjectedContext      []string                                `json:"injectedContext,omitempty"`
 	ModelOperationID     ModelOperationID                        `json:"modelOperationID,omitempty"`
+	Source               *MessageSourceReference                 `json:"source,omitempty"`
 	Error                *OperationError                         `json:"error,omitempty"`
 	Metadata             jsonutil.CanonicalValue                 `json:"metadata,omitempty"`
 	RuntimeMetadata      jsonutil.CanonicalValue                 `json:"runtimeMetadata,omitempty"`
@@ -592,16 +619,17 @@ type Turn struct {
 
 // Session is the canonical durable normal-session aggregate.
 type Session struct {
-	ID            SessionID            `json:"id"`
-	Revision      Revision             `json:"revision"`
-	Title         string               `json:"title,omitempty"`
-	CreatedAt     time.Time            `json:"createdAt"`
-	UpdatedAt     time.Time            `json:"updatedAt"`
-	Defaults      SessionConfiguration `json:"defaults"`
-	Conversation  Conversation         `json:"conversation"`
-	Turns         []Turn               `json:"turns"`
-	EventSequence uint64               `json:"eventSequence"`
-	Commands      []CommandRecord      `json:"commands,omitempty"`
+	ID             SessionID                    `json:"id"`
+	Revision       Revision                     `json:"revision"`
+	Title          string                       `json:"title,omitempty"`
+	CreatedAt      time.Time                    `json:"createdAt"`
+	UpdatedAt      time.Time                    `json:"updatedAt"`
+	Defaults       SessionConfiguration         `json:"defaults"`
+	Conversation   Conversation                 `json:"conversation"`
+	Turns          []Turn                       `json:"turns"`
+	EventSequence  uint64                       `json:"eventSequence"`
+	Commands       []CommandRecord              `json:"commands,omitempty"`
+	Initialization *SessionInitializationIntent `json:"initialization,omitempty"`
 }
 
 type SessionSnapshot struct {
@@ -688,10 +716,11 @@ type CommandReceipt struct {
 }
 
 type CreateSessionCommand struct {
-	Meta      CommandMeta          `json:"meta"`
-	SessionID SessionID            `json:"sessionID,omitempty"`
-	Title     string               `json:"title,omitempty"`
-	Defaults  SessionConfiguration `json:"defaults,omitzero"`
+	Meta           CommandMeta                  `json:"meta"`
+	SessionID      SessionID                    `json:"sessionID,omitempty"`
+	Title          string                       `json:"title,omitempty"`
+	Defaults       SessionConfiguration         `json:"defaults,omitzero"`
+	Initialization *SessionInitializationIntent `json:"initialization,omitempty"`
 }
 
 type UpdateSessionConfigurationCommand struct {

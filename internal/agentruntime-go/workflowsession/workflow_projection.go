@@ -6,12 +6,23 @@ import (
 )
 
 type WorkflowProjection struct {
-	SchemaVersion   string                          `json:"schemaVersion"`
-	SessionID       basesession.SessionID           `json:"sessionID"`
-	SessionRevision basesession.Revision            `json:"sessionRevision"`
-	Activities      []Activity                      `json:"activities"`
-	Executions      []Execution                     `json:"executions"`
-	StepOutcomes    []WorkflowStepOutcomeProjection `json:"stepOutcomes"`
+	SchemaVersion   string                              `json:"schemaVersion"`
+	SessionID       basesession.SessionID               `json:"sessionID"`
+	SessionRevision basesession.Revision                `json:"workflowRevision"`
+	Activities      []Activity                          `json:"activities"`
+	Executions      []Execution                         `json:"executions"`
+	Publications    []ConversationPublicationProjection `json:"publications"`
+	StepOutcomes    []WorkflowStepOutcomeProjection     `json:"stepOutcomes"`
+}
+
+type ConversationPublicationProjection struct {
+	CommandID   basesession.CommandID            `json:"commandID"`
+	ExecutionID ExecutionID                      `json:"executionID,omitempty"`
+	Boundary    basesession.ConversationBoundary `json:"boundary"`
+	State       ConversationPublicationState     `json:"state"`
+	MessageIDs  []basesession.MessageID          `json:"messageIDs,omitempty"`
+	Error       *SanitizedError                  `json:"error,omitempty"`
+	UpdatedAt   int64                            `json:"updatedAtUnixMilli"`
 }
 
 type WorkflowStepOutcomeProjection struct {
@@ -31,6 +42,7 @@ func BuildWorkflowProjection(
 		SessionRevision: session.WorkflowRevision,
 		Activities:      []Activity{},
 		Executions:      []Execution{},
+		Publications:    []ConversationPublicationProjection{},
 		StepOutcomes:    []WorkflowStepOutcomeProjection{},
 	}
 	for _, activity := range session.Timeline {
@@ -39,6 +51,20 @@ func BuildWorkflowProjection(
 			output.Activities = append(output.Activities, activity)
 		default:
 		}
+	}
+	for _, publication := range session.Publications {
+		output.Publications = append(
+			output.Publications,
+			ConversationPublicationProjection{
+				CommandID:   publication.CommandID,
+				ExecutionID: publication.ExecutionID,
+				Boundary:    publication.Boundary,
+				State:       publication.State,
+				MessageIDs:  append([]basesession.MessageID(nil), publication.MessageIDs...),
+				Error:       cloneWorkflowSanitizedError(publication.Error),
+				UpdatedAt:   publication.UpdatedAt.UnixMilli(),
+			},
+		)
 	}
 	for _, execution := range session.Executions {
 		workflowExecution := false

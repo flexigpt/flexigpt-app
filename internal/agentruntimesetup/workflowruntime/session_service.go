@@ -71,6 +71,11 @@ func (v *SubmitLimits) Validate() error {
 	return v.Execution.Validate()
 }
 
+type WorkflowResultSourceReference struct {
+	ExecutionID               workflowsessionRuntime.ExecutionID `json:"executionID"`
+	ExpectedExecutionRevision *basesession.Revision              `json:"expectedExecutionRevision,omitempty"`
+}
+
 type SubmitCommand struct {
 	Meta                      SessionCommandMeta                       `json:"meta"`
 	SessionID                 basesession.SessionID                    `json:"sessionID"`
@@ -82,6 +87,7 @@ type SubmitCommand struct {
 	Limits                    *SubmitLimits                            `json:"limits,omitempty"`
 	ReplaceMessageID          basesession.MessageID                    `json:"replaceMessageID,omitempty"`
 	CarryForwardToolResultIDs []basesession.ToolResultID               `json:"carryForwardToolResultIDs,omitempty"`
+	ResultSource              *WorkflowResultSourceReference           `json:"resultSource,omitempty"`
 }
 
 // SessionSubmitCommandIdentity is the caller-owned durable identity for a
@@ -98,6 +104,14 @@ type SessionSubmitCommandIdentity struct {
 	Limits                    *SubmitLimits                            `json:"limits,omitempty"`
 	ReplaceMessageID          basesession.MessageID                    `json:"replaceMessageID,omitempty"`
 	CarryForwardToolResultIDs []basesession.ToolResultID               `json:"carryForwardToolResultIDs,omitempty"`
+	ResultSource              *WorkflowResultSourceReference           `json:"resultSource,omitempty"`
+}
+
+type PublishExecutionResultCommand struct {
+	Meta        SessionCommandMeta                 `json:"meta"`
+	SessionID   basesession.SessionID              `json:"sessionID"`
+	ExecutionID workflowsessionRuntime.ExecutionID `json:"executionID"`
+	Boundary    basesession.ConversationBoundary   `json:"boundary"`
 }
 
 type SessionCommandRejectionOwner string
@@ -161,14 +175,31 @@ type SessionCommandReceipt struct {
 }
 
 type UnifiedSessionSnapshot struct {
-	Base                  basesession.SessionSnapshot               `json:"base"`
-	Workflow              workflowsessionRuntime.WorkflowProjection `json:"workflow"`
-	Selection             *workflowsessionRuntime.WorkflowSelection `json:"selection,omitempty"`
-	Closing               *workflowsessionRuntime.SessionClosing    `json:"closing,omitempty"`
-	Ready                 bool                                      `json:"ready"`
-	ForegroundExecutionID workflowsessionRuntime.ExecutionID        `json:"foregroundExecutionID,omitempty"`
-	BaseEventSequence     uint64                                    `json:"baseEventSequence"`
-	WorkflowEventSequence uint64                                    `json:"workflowEventSequence"`
+	Base                  basesession.SessionSnapshot                   `json:"base"`
+	Workflow              workflowsessionRuntime.WorkflowProjection     `json:"workflow"`
+	Selection             *workflowsessionRuntime.WorkflowSelection     `json:"selection,omitempty"`
+	Closing               *workflowsessionRuntime.SessionClosing        `json:"closing,omitempty"`
+	Initialization        *workflowsessionRuntime.SessionInitialization `json:"initialization,omitempty"`
+	Ready                 bool                                          `json:"ready"`
+	ForegroundExecutionID workflowsessionRuntime.ExecutionID            `json:"foregroundExecutionID,omitempty"`
+	BaseEventSequence     uint64                                        `json:"baseEventSequence"`
+	WorkflowEventSequence uint64                                        `json:"workflowEventSequence"`
+}
+
+type UnifiedSessionReadState string
+
+const (
+	UnifiedSessionReadStateAvailable    UnifiedSessionReadState = "available"
+	UnifiedSessionReadStateInitializing UnifiedSessionReadState = "initializing"
+	UnifiedSessionReadStateClosing      UnifiedSessionReadState = "closing"
+	UnifiedSessionReadStateDeleted      UnifiedSessionReadState = "deleted"
+	UnifiedSessionReadStateUnavailable  UnifiedSessionReadState = "unavailable"
+)
+
+type UnifiedSessionReadResult struct {
+	State    UnifiedSessionReadState `json:"state"`
+	Snapshot *UnifiedSessionSnapshot `json:"snapshot,omitempty"`
+	Message  string                  `json:"message,omitempty"`
 }
 
 // WorkflowTurnProvenance identifies every graph WorkItem and graph Attempt
@@ -264,14 +295,55 @@ func (s *SessionService) CreateSession(
 	if err != nil {
 		return nil, err
 	}
+	initializationCommandID := derivedCommandID(
+		command.Meta.ID,
+		"create-workflow-initialization",
+	)
+	completionCommandID := derivedCommandID(
+		command.Meta.ID,
+		"create-workflow-ready",
+	)
+	initialization := workflowsessionRuntime.WorkflowInitializationPayload{
+		Workflow:            selection.Workflow,
+		Bindings:            selection.Bindings,
+		CompletionCommandID: completionCommandID,
+	}
+	baseCommand := basesession.CreateSessionCommand{
+		Meta:      command.Meta.baseMeta(derivedCommandID(command.Meta.ID, "create-base")),
+		SessionID: command.SessionID,
+		Title:     command.Title,
+		Defaults:  command.Defaults,
+		Initialization: &basesession.SessionInitializationIntent{
+			CommandID: initializationCommandID,
+			Kind:      workflowsessionRuntime.WorkflowInitializationIntentKind,
+			Payload:   jsonutil.MustCanonicalValue(initialization),
+		},
+	}
+	_, baseDuplicate, duplicateErr := s.base.FindCommandReceipt(
+		ctx,
+		baseCommand.Meta,
+		baseCommand,
+	)
+	if duplicateErr != nil {
+		return nil, duplicateErr
+	}
+	if !baseDuplicate {
+		defaults := basesession.InvocationDefaultsFromConfiguration(
+			command.Defaults,
+		)
+		if _, err := s.admission.PrepareWorkflowTemplate(
+			ctx,
+			selection.Workflow,
+			selection.Bindings,
+			&defaults,
+		); err != nil {
+			return nil, err
+		}
+	}
+
 	baseReceipt, err := s.base.CreateSession(
 		ctx,
-		basesession.CreateSessionCommand{
-			Meta:      command.Meta.baseMeta(derivedCommandID(command.Meta.ID, "create-base")),
-			SessionID: command.SessionID,
-			Title:     command.Title,
-			Defaults:  command.Defaults,
-		},
+		baseCommand,
 	)
 	if err != nil {
 		return nil, err
@@ -287,52 +359,59 @@ func (s *SessionService) CreateSession(
 	if err := s.workflow.SynchronizeBaseSession(ctx, baseSession); err != nil {
 		return nil, err
 	}
-	selectionCommand := workflowsessionRuntime.SelectWorkflowCommand{
-		Meta: workflowsessionRuntime.CommandMeta{
-			ID: derivedCommandID(command.Meta.ID, "create-workflow-selection"),
-		},
-		SessionID: baseReceipt.SessionID,
-		Workflow:  selection.Workflow,
-		Bindings:  selection.Bindings,
-	}
-	if existing, found, err := s.workflow.FindCommandReceipt(
+	initializationReceipt, err := s.workflow.BeginSessionInitialization(
 		ctx,
-		baseReceipt.SessionID,
-		selectionCommand.Meta,
-		selectionCommand,
-	); err != nil || found {
-		if err != nil {
-			return nil, err
-		}
-		output := s.receipt(ctx, baseReceipt.SessionID, baseReceipt, existing)
+		workflowsessionRuntime.BeginSessionInitializationCommand{
+			Meta: workflowsessionRuntime.CommandMeta{
+				ID: initializationCommandID,
+			},
+			SessionID:           baseReceipt.SessionID,
+			Workflow:            selection.Workflow,
+			Bindings:            selection.Bindings,
+			CompletionCommandID: completionCommandID,
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	if initializationReceipt == nil || !initializationReceipt.Accepted {
+		output := s.receipt(
+			ctx,
+			baseReceipt.SessionID,
+			baseReceipt,
+			initializationReceipt,
+		)
 		output.CommandID = command.Meta.ID
 		return output, nil
 	}
-	workflowSession, err := s.workflow.GetSession(ctx, baseReceipt.SessionID)
-	if err != nil {
-		return nil, err
-	}
-	if workflowSession.WorkflowInitialized {
-		return nil, errors.New(
-			"session initialization is already owned by another command",
+
+	workflowReceipt, completionErr := s.workflow.CompleteSessionInitialization(
+		ctx,
+		workflowsessionRuntime.CompleteSessionInitializationCommand{
+			Meta: workflowsessionRuntime.CommandMeta{
+				ID: completionCommandID,
+			},
+			SessionID:               baseReceipt.SessionID,
+			InitializationCommandID: initializationCommandID,
+		},
+	)
+	if completionErr != nil {
+		output := s.receipt(
+			ctx,
+			baseReceipt.SessionID,
+			baseReceipt,
+			initializationReceipt,
 		)
+		output.CommandID = command.Meta.ID
+		output.Pending = true
+		return output, nil
+	}
+	if workflowReceipt == nil || !workflowReceipt.Accepted {
+		output := s.receipt(ctx, baseReceipt.SessionID, baseReceipt, workflowReceipt)
+		output.CommandID = command.Meta.ID
+		return output, nil
 	}
 
-	defaults := basesession.InvocationDefaultsFromConfiguration(
-		baseSession.Defaults,
-	)
-	if _, err := s.admission.PrepareWorkflowTemplate(
-		ctx,
-		selection.Workflow,
-		selection.Bindings,
-		&defaults,
-	); err != nil {
-		return nil, err
-	}
-	workflowReceipt, err := s.workflow.SelectWorkflow(ctx, selectionCommand)
-	if err != nil {
-		return nil, err
-	}
 	output := s.receipt(
 		ctx,
 		baseReceipt.SessionID,
@@ -357,18 +436,19 @@ func (s *SessionService) SelectWorkflow(
 	}
 
 	workflowCommand := workflowsessionRuntime.SelectWorkflowCommand{
-		Meta:      meta.workflowMeta(meta.ID),
+		Meta: workflowsessionRuntime.CommandMeta{
+			ID: meta.ID,
+		},
 		SessionID: sessionID,
 		Workflow:  selection.Workflow,
 		Bindings:  selection.Bindings,
 	}
-	existing, found, err := s.workflow.FindCommandReceipt(
+	if existing, found, err := s.workflow.FindCommandReceipt(
 		ctx,
 		sessionID,
 		workflowCommand.Meta,
 		workflowCommand,
-	)
-	if err != nil || found {
+	); err != nil || found {
 		if err != nil {
 			return nil, err
 		}
@@ -519,12 +599,35 @@ func (s *SessionService) Submit(
 		return nil, err
 	}
 
+	messageInput := command.Input.Message
+	if command.ResultSource != nil {
+		if messageInput == nil {
+			return nil, errors.New(
+				"result-derived source requires shared message input",
+			)
+		}
+		if err := s.validateResultSource(
+			ctx,
+			command.SessionID,
+			*command.ResultSource,
+		); err != nil {
+			return nil, err
+		}
+		value := *messageInput
+		value.Source = &basesession.MessageSourceReference{
+			Namespace: "workflowSession",
+			Kind:      "executionResult",
+			Reference: string(command.ResultSource.ExecutionID),
+		}
+		messageInput = &value
+	}
+
 	var (
 		preparedInput *basesession.PreparedConversationInput
 		interaction   *workflowsessionRuntime.WorkflowInteraction
 	)
 	effectiveConfiguration := baseSession.Defaults
-	if command.Input.Message != nil {
+	if messageInput != nil {
 		boundary := basesession.ConversationBoundaryForSession(baseSession)
 		owner := basesession.TurnOwner{
 			Category: basesession.TurnOwnerCategoryExternal,
@@ -536,7 +639,7 @@ func (s *SessionService) Submit(
 				SessionID:                 command.SessionID,
 				Owner:                     owner,
 				MessageID:                 basesession.MessageID("workflow-message:" + string(command.Meta.ID)),
-				Input:                     *command.Input.Message,
+				Input:                     *messageInput,
 				Defaults:                  command.Configuration,
 				Boundary:                  &boundary,
 				ReplaceMessageID:          command.ReplaceMessageID,
@@ -721,6 +824,35 @@ func (s *SessionService) PublishConversation(
 	return s.workflow.PublishConversation(ctx, command)
 }
 
+func (s *SessionService) PublishExecutionResult(
+	ctx context.Context,
+	command PublishExecutionResultCommand,
+) (*SessionCommandReceipt, error) {
+	if err := command.Meta.Validate(); err != nil {
+		return nil, err
+	}
+	if err := basesession.ValidateID(
+		"execution result publication execution id",
+		string(command.ExecutionID),
+	); err != nil {
+		return nil, err
+	}
+
+	receipt, err := s.workflow.PublishExecutionResult(
+		ctx,
+		workflowsessionRuntime.PublishExecutionResultCommand{
+			Meta:        command.Meta.workflowMeta(command.Meta.ID),
+			SessionID:   command.SessionID,
+			ExecutionID: command.ExecutionID,
+			Boundary:    command.Boundary,
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	return s.receipt(ctx, command.SessionID, nil, receipt), nil
+}
+
 func (s *SessionService) GetSessionSnapshot(
 	ctx context.Context,
 	sessionID basesession.SessionID,
@@ -741,16 +873,58 @@ func (s *SessionService) GetSessionSnapshot(
 		return UnifiedSessionSnapshot{}, err
 	}
 	return UnifiedSessionSnapshot{
-		Base:      baseSnapshot,
-		Workflow:  workflowsessionRuntime.BuildWorkflowProjection(composed),
-		Selection: composed.WorkflowSelection,
-		Closing:   composed.Closing,
+		Base:           baseSnapshot,
+		Workflow:       workflowsessionRuntime.BuildWorkflowProjection(composed),
+		Selection:      composed.WorkflowSelection,
+		Closing:        composed.Closing,
+		Initialization: composed.WorkflowInitialization,
 		Ready: composed.WorkflowInitialized && composed.WorkflowSelection != nil &&
+			composed.WorkflowInitialization == nil &&
 			composed.Closing == nil,
 		ForegroundExecutionID: composed.ForegroundExecutionID,
 		BaseEventSequence:     baseSnapshot.Sequence,
 		WorkflowEventSequence: composed.WorkflowEventSequence,
 	}, nil
+}
+
+func (s *SessionService) GetSessionReadResult(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+) (UnifiedSessionReadResult, error) {
+	availability, err := s.base.GetSessionAvailability(ctx, sessionID)
+	if err != nil {
+		return UnifiedSessionReadResult{
+			State:   UnifiedSessionReadStateUnavailable,
+			Message: err.Error(),
+		}, nil
+	}
+	switch availability {
+	case basesession.SessionAvailabilityDeleted:
+		return UnifiedSessionReadResult{
+			State: UnifiedSessionReadStateDeleted,
+		}, nil
+	case basesession.SessionAvailabilityUnavailable:
+		return UnifiedSessionReadResult{
+			State:   UnifiedSessionReadStateUnavailable,
+			Message: "session is unavailable",
+		}, nil
+	default:
+	}
+
+	snapshot, err := s.GetSessionSnapshot(ctx, sessionID)
+	if err != nil {
+		return UnifiedSessionReadResult{
+			State:   UnifiedSessionReadStateUnavailable,
+			Message: err.Error(),
+		}, nil
+	}
+	state := UnifiedSessionReadStateAvailable
+	if snapshot.Closing != nil {
+		state = UnifiedSessionReadStateClosing
+	} else if snapshot.Initialization != nil {
+		state = UnifiedSessionReadStateInitializing
+	}
+	return UnifiedSessionReadResult{State: state, Snapshot: &snapshot}, nil
 }
 
 func (s *SessionService) GetTurnSnapshot(
@@ -772,42 +946,6 @@ func (s *SessionService) GetTurnSnapshot(
 	}
 	output.Workflow = workflowTurnProvenance(workflowSession, turnID)
 	return output, nil
-}
-
-func workflowTurnProvenance(
-	session workflowsessionRuntime.Session,
-	turnID basesession.TurnID,
-) []WorkflowTurnProvenance {
-	output := make([]WorkflowTurnProvenance, 0)
-	for _, execution := range session.Executions {
-		for _, item := range execution.WorkItems {
-			if item.Input.BaseTurn == nil {
-				continue
-			}
-
-			current := item.Input.BaseTurn.Reference != nil &&
-				item.Input.BaseTurn.Reference.TurnID == turnID
-			attemptIDs := make([]workflowsessionRuntime.AttemptID, 0)
-			for _, attempt := range execution.Attempts {
-				if attempt.WorkItemID == item.ID &&
-					attempt.BaseTurnID == turnID {
-					attemptIDs = append(attemptIDs, attempt.ID)
-				}
-			}
-			if !current && len(attemptIDs) == 0 {
-				continue
-			}
-
-			output = append(output, WorkflowTurnProvenance{
-				ExecutionID:      execution.ID,
-				WorkItemID:       item.ID,
-				FrameID:          item.FrameID,
-				AttemptIDs:       attemptIDs,
-				CurrentReference: current,
-			})
-		}
-	}
-	return output
 }
 
 func (s *SessionService) GetConversation(
@@ -1015,6 +1153,73 @@ func (s *SessionService) ExecuteWorkItems(
 	command workflowsessionRuntime.ExecuteWorkItemsCommand,
 ) (*workflowsessionRuntime.CommandReceipt, error) {
 	return s.workflow.ExecuteWorkItems(ctx, command)
+}
+
+func (s *SessionService) validateResultSource(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	source WorkflowResultSourceReference,
+) error {
+	if err := basesession.ValidateID(
+		"workflow result source execution id",
+		string(source.ExecutionID),
+	); err != nil {
+		return err
+	}
+	session, err := s.workflow.GetSession(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	for _, execution := range session.Executions {
+		if execution.ID != source.ExecutionID {
+			continue
+		}
+		if source.ExpectedExecutionRevision != nil &&
+			execution.Revision != *source.ExpectedExecutionRevision {
+			return errors.New("result source execution revision mismatch")
+		}
+		if !execution.State.Terminal() {
+			return errors.New("result source execution is not terminal")
+		}
+		return nil
+	}
+	return errors.New("result source execution is unavailable")
+}
+
+func workflowTurnProvenance(
+	session workflowsessionRuntime.Session,
+	turnID basesession.TurnID,
+) []WorkflowTurnProvenance {
+	output := make([]WorkflowTurnProvenance, 0)
+	for _, execution := range session.Executions {
+		for _, item := range execution.WorkItems {
+			if item.Input.BaseTurn == nil {
+				continue
+			}
+
+			current := item.Input.BaseTurn.Reference != nil &&
+				item.Input.BaseTurn.Reference.TurnID == turnID
+			attemptIDs := make([]workflowsessionRuntime.AttemptID, 0)
+			for _, attempt := range execution.Attempts {
+				if attempt.WorkItemID == item.ID &&
+					attempt.BaseTurnID == turnID {
+					attemptIDs = append(attemptIDs, attempt.ID)
+				}
+			}
+			if !current && len(attemptIDs) == 0 {
+				continue
+			}
+
+			output = append(output, WorkflowTurnProvenance{
+				ExecutionID:      execution.ID,
+				WorkItemID:       item.ID,
+				FrameID:          item.FrameID,
+				AttemptIDs:       attemptIDs,
+				CurrentReference: current,
+			})
+		}
+	}
+	return output
 }
 
 func (m SessionCommandMeta) baseMeta(

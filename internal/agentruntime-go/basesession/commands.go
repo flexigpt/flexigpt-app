@@ -23,6 +23,11 @@ func (r *Runtime) CreateSession(
 	ctx context.Context,
 	command CreateSessionCommand,
 ) (*CommandReceipt, error) {
+	if command.Initialization != nil {
+		if err := command.Initialization.Validate(); err != nil {
+			return nil, err
+		}
+	}
 	r.mu.Lock()
 	if r.closed {
 		r.mu.Unlock()
@@ -101,12 +106,13 @@ func (r *Runtime) CreateSession(
 
 	now := r.now()
 	sessionValue := &Session{
-		ID:        sessionID,
-		Revision:  1,
-		Title:     strings.TrimSpace(command.Title),
-		CreatedAt: now,
-		UpdatedAt: now,
-		Defaults:  preparedDefaults,
+		ID:             sessionID,
+		Revision:       1,
+		Title:          strings.TrimSpace(command.Title),
+		CreatedAt:      now,
+		UpdatedAt:      now,
+		Defaults:       preparedDefaults,
+		Initialization: command.Initialization,
 	}
 	r.sessions[sessionID] = sessionValue
 

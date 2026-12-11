@@ -1216,6 +1216,133 @@ func mutableConversationPublication(
 	return nil
 }
 
+// PublishExecutionResult derives semantic publication content from one
+// terminal Workflow Execution. Browser callers supply only the eligible
+// Execution reference and the expected conversation boundary.
+func (r *Runtime) PublishExecutionResult(
+	ctx context.Context,
+	command PublishExecutionResultCommand,
+) (*CommandReceipt, error) {
+	receipt, err := r.changeSession(
+		ctx,
+		command.Meta,
+		command.SessionID,
+		command,
+		func(session *Session) (*CommandReceipt, error) {
+			if message := workflowSessionAdmissionMessage(session); message != "" {
+				return &CommandReceipt{
+					CommandID: command.Meta.ID,
+					SessionID: session.ID,
+					Message:   message,
+				}, nil
+			}
+
+			execution := mutableSessionExecution(
+				session,
+				command.ExecutionID,
+			)
+			if execution == nil {
+				return &CommandReceipt{
+					CommandID: command.Meta.ID,
+					SessionID: session.ID,
+					Message:   "execution result is unavailable",
+				}, nil
+			}
+			if command.Meta.ExpectedExecutionRevision != nil &&
+				execution.Revision != *command.Meta.ExpectedExecutionRevision {
+				return &CommandReceipt{
+					CommandID:   command.Meta.ID,
+					SessionID:   session.ID,
+					ExecutionID: execution.ID,
+					Message:     "execution revision mismatch",
+				}, nil
+			}
+			if !execution.State.Terminal() {
+				return &CommandReceipt{
+					CommandID:   command.Meta.ID,
+					SessionID:   session.ID,
+					ExecutionID: execution.ID,
+					Message:     "execution result is not terminal",
+				}, nil
+			}
+
+			value, valueErr := executionResultPublicationValue(*execution)
+			if valueErr != nil {
+				return &CommandReceipt{
+					CommandID:   command.Meta.ID,
+					SessionID:   session.ID,
+					ExecutionID: execution.ID,
+					Message:     valueErr.Error(),
+				}, nil
+			}
+			text := string(value)
+			if decoded, decodeErr := jsonutil.DecodeCanonicalValue[string](value); decodeErr == nil &&
+				strings.TrimSpace(decoded) != "" {
+				text = decoded
+			}
+
+			now := r.now()
+			session.Publications = append(
+				session.Publications,
+				ConversationPublication{
+					CommandID: command.Meta.ID,
+					BaseCommandID: basesession.CommandID(
+						"workflow-result-publication:" +
+							string(command.Meta.ID),
+					),
+					ExecutionID: command.ExecutionID,
+					Boundary:    command.Boundary,
+					Source: basesession.MessageProvenance{
+						Owner: basesession.TurnOwner{
+							Category: basesession.TurnOwnerCategoryExternal,
+							ID:       "workflow-execution:" + string(command.ExecutionID),
+						},
+					},
+					Messages: []basesession.ConversationMessage{{
+						Role:   basesession.MessageRoleAssistant,
+						Status: string(basesession.MessageStatusCompleted),
+						Text:   text,
+					}},
+					State:     ConversationPublicationStatePending,
+					CreatedAt: now,
+					UpdatedAt: now,
+				},
+			)
+			r.touchSessionLocked(session)
+			return &CommandReceipt{
+				CommandID:       command.Meta.ID,
+				Accepted:        true,
+				Pending:         true,
+				SessionID:       session.ID,
+				ExecutionID:     command.ExecutionID,
+				SessionRevision: workflowSessionRevision(session),
+			}, nil
+		},
+	)
+	if err != nil || receipt == nil || !receipt.Accepted {
+		return receipt, err
+	}
+	r.scheduleConversationPublication(ctx, command.SessionID, command.Meta.ID)
+	return receipt, nil
+}
+
+func executionResultPublicationValue(
+	execution Execution,
+) (jsonutil.CanonicalValue, error) {
+	for _, frame := range execution.ProgramFrames {
+		if frame.ParentFrameID != "" || !frame.Status.Terminal() {
+			continue
+		}
+		if len(frame.Output) == 0 || !frame.Output.Valid() {
+			return nil, errors.New(
+				"execution has no publishable declared result",
+			)
+		}
+		return frame.Output.Clone(), nil
+	}
+	return nil, errors.New("execution has no terminal root result")
+}
+
 // PublishConversation persists an idempotent Workflow-to-Base publication
 // obligation. The Base command is delivered only after this Workflow state is
 // durable and is retried with the same Base command identity after recovery.

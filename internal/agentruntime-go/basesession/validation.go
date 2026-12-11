@@ -32,6 +32,32 @@ func ValidateID(subject, value string) error {
 	return nil
 }
 
+func (v MessageSourceReference) Validate() error {
+	if err := ValidateID("message source namespace", v.Namespace); err != nil {
+		return err
+	}
+	if err := ValidateID("message source kind", v.Kind); err != nil {
+		return err
+	}
+	return ValidateID("message source reference", v.Reference)
+}
+
+func (v SessionInitializationIntent) Validate() error {
+	if err := ValidateID(
+		"session initialization command id",
+		string(v.CommandID),
+	); err != nil {
+		return err
+	}
+	if err := ValidateID("session initialization kind", v.Kind); err != nil {
+		return err
+	}
+	if len(v.Payload) == 0 || !v.Payload.Valid() {
+		return errors.New("session initialization payload is invalid")
+	}
+	return nil
+}
+
 func ValidateArtifactSelection(value ArtifactSelection) error {
 	if err := ValidateID("artifact root id", value.RootID); err != nil {
 		return err
@@ -182,6 +208,11 @@ func (s SkillSelectionState) Validate() error {
 func (s Session) Validate() error {
 	if err := ValidateID("session id", string(s.ID)); err != nil {
 		return err
+	}
+	if s.Initialization != nil {
+		if err := s.Initialization.Validate(); err != nil {
+			return err
+		}
 	}
 
 	seenTurns := make(map[TurnID]struct{}, len(s.Turns))

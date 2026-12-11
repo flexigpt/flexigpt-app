@@ -17,6 +17,7 @@ type State struct {
 	WorkflowInitialized    bool                         `json:"workflowInitialized"`
 	WorkflowRevision       basesession.Revision         `json:"revision"`
 	WorkflowSelection      *WorkflowSelection           `json:"workflowSelection,omitempty"`
+	WorkflowInitialization *SessionInitialization       `json:"workflowInitialization,omitempty"`
 	Closing                *SessionClosing              `json:"closing,omitempty"`
 	ForegroundExecutionID  ExecutionID                  `json:"foregroundExecutionID,omitempty"`
 	ForegroundSubmissionID basesession.CommandID        `json:"foregroundSubmissionID,omitempty"`
@@ -43,6 +44,7 @@ func StateFromSession(value Session) State {
 		WorkflowInitialized:    value.WorkflowInitialized,
 		WorkflowRevision:       value.WorkflowRevision,
 		WorkflowSelection:      cloneWorkflowSelection(value.WorkflowSelection),
+		WorkflowInitialization: cloneSessionInitialization(value.WorkflowInitialization),
 		Closing:                value.Closing,
 		ForegroundExecutionID:  value.ForegroundExecutionID,
 		ForegroundSubmissionID: value.ForegroundSubmissionID,
@@ -73,6 +75,7 @@ func SessionFromBase(
 		WorkflowInitialized:    workflow.WorkflowInitialized,
 		WorkflowRevision:       workflow.WorkflowRevision,
 		WorkflowSelection:      cloneWorkflowSelection(workflow.WorkflowSelection),
+		WorkflowInitialization: cloneSessionInitialization(workflow.WorkflowInitialization),
 		Closing:                workflow.Closing,
 		ForegroundExecutionID:  workflow.ForegroundExecutionID,
 		ForegroundSubmissionID: workflow.ForegroundSubmissionID,

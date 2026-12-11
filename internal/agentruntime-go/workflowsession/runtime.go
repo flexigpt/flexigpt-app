@@ -132,6 +132,7 @@ func (r *Runtime) Restore(ctx context.Context) error {
 		return err
 	}
 	r.reconcileReferencedBaseTurns(ctx, "")
+	r.resumePendingSessionInitializations(ctx)
 	r.resumePendingSubmissions(ctx)
 	r.resumePendingPublications(ctx)
 	r.resumePendingSessionClosures(ctx)
@@ -3538,6 +3539,19 @@ func (r *Runtime) recoverLocked(
 	}
 	changed := false
 	now := r.now()
+	if !session.WorkflowInitialized &&
+		session.WorkflowInitialization == nil {
+		initialization, found, initializationErr := sessionInitializationFromBase(
+			session.Session,
+		)
+		if initializationErr != nil {
+			return false, initializationErr
+		}
+		if found {
+			session.WorkflowInitialization = initialization
+			changed = true
+		}
+	}
 	for executionIndex := range session.Executions {
 		execution := &session.Executions[executionIndex]
 		needsReview := false

@@ -115,6 +115,16 @@ func (s Session) Validate() error {
 	if s.WorkflowInitialized && s.WorkflowSelection == nil {
 		return errors.New("initialized session has no selected Workflow")
 	}
+	if s.WorkflowInitialized && s.WorkflowInitialization != nil {
+		return errors.New(
+			"initialized session retains a workflow initialization obligation",
+		)
+	}
+	if s.WorkflowInitialization != nil {
+		if err := s.WorkflowInitialization.Validate(); err != nil {
+			return err
+		}
+	}
 	if s.WorkflowSelection != nil {
 		if err := s.WorkflowSelection.Validate(); err != nil {
 			return err

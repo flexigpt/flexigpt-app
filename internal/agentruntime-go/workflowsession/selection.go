@@ -48,11 +48,14 @@ func workflowSessionAdmissionMessage(session *Session) string {
 	if session == nil {
 		return "workflow session is unavailable"
 	}
-	if !session.WorkflowInitialized || session.WorkflowSelection == nil {
-		return "workflow session initialization is incomplete"
-	}
 	if session.Closing != nil {
 		return workflowClosing
+	}
+	if session.WorkflowInitialization != nil {
+		return "workflow session initialization is in progress"
+	}
+	if !session.WorkflowInitialized || session.WorkflowSelection == nil {
+		return "workflow session initialization is incomplete"
 	}
 	return ""
 }
@@ -187,6 +190,13 @@ func (r *Runtime) SelectWorkflow(
 					CommandID: command.Meta.ID,
 					SessionID: session.ID,
 					Message:   workflowClosing,
+				}, nil
+			}
+			if session.WorkflowInitialization != nil {
+				return &CommandReceipt{
+					CommandID: command.Meta.ID,
+					SessionID: session.ID,
+					Message:   "workflow selection is unavailable while session initialization is in progress",
 				}, nil
 			}
 			if message := expectedBindingGenerationMessage(

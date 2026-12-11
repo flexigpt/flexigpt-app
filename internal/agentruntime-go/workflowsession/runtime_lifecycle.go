@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
+	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
 const (
@@ -479,6 +480,20 @@ func (r *Runtime) commitTerminalMutationLocked(
 	return true
 }
 
+func (v SessionCloseProgress) Validate() error {
+	for _, value := range []int{
+		v.PendingSubmissions,
+		v.ActiveExecutions,
+		v.PendingPublications,
+		v.ActiveTurns,
+	} {
+		if value < 0 {
+			return errors.New("workflow session close progress is invalid")
+		}
+	}
+	return nil
+}
+
 func (v SessionClosing) Validate() error {
 	if err := validateID(
 		"workflow session close command id",
@@ -486,16 +501,72 @@ func (v SessionClosing) Validate() error {
 	); err != nil {
 		return err
 	}
+	switch v.Phase {
+	case SessionClosingPhaseCancelling,
+		SessionClosingPhaseSettling,
+		SessionClosingPhaseDeleting,
+		SessionClosingPhaseFailed:
+	default:
+		return errors.New("workflow session close phase is invalid")
+	}
 	if err := basesession.ValidateID(
 		"workflow session base delete command id",
 		string(v.BaseDeleteCommandID),
 	); err != nil {
 		return err
 	}
-	if v.RequestedAt.IsZero() {
-		return errors.New("workflow session close has no request time")
+	if v.RequestedAt.IsZero() || v.UpdatedAt.IsZero() {
+		return errors.New("workflow session close has no request or update time")
+	}
+	if err := v.Progress.Validate(); err != nil {
+		return err
+	}
+	if v.Failure != nil {
+		if err := validateReconciliationError(v.Failure); err != nil {
+			return err
+		}
+	}
+	if v.Retryable && v.Failure == nil {
+		return errors.New("retryable workflow session close has no failure")
+	}
+	if v.RetryCommandID != "" {
+		if err := basesession.ValidateID(
+			"workflow session close retry command id",
+			string(v.RetryCommandID),
+		); err != nil {
+			return err
+		}
 	}
 	return nil
+}
+
+func sessionCloseProgress(session *Session) SessionCloseProgress {
+	if session == nil {
+		return SessionCloseProgress{}
+	}
+
+	progress := SessionCloseProgress{}
+	for _, submission := range session.Submissions {
+		if !submission.State.Terminal() {
+			progress.PendingSubmissions++
+		}
+	}
+	for _, execution := range session.Executions {
+		if !execution.State.Terminal() {
+			progress.ActiveExecutions++
+		}
+	}
+	for _, publication := range session.Publications {
+		if publication.State == ConversationPublicationStatePending {
+			progress.PendingPublications++
+		}
+	}
+	for _, turn := range session.Turns {
+		if !turn.State.Terminal() {
+			progress.ActiveTurns++
+		}
+	}
+	return progress
 }
 
 // BeginSessionClose persists the close barrier before it disables triggers,
@@ -594,6 +665,10 @@ func (r *Runtime) BeginSessionClose(
 				CommandID:           command.Meta.ID,
 				BaseDeleteCommandID: command.BaseDeleteCommandID,
 				RequestedAt:         now,
+				UpdatedAt:           now,
+				Phase:               SessionClosingPhaseCancelling,
+				Progress:            sessionCloseProgress(session),
+				RetryCommandID:      command.BaseDeleteCommandID,
 				Reason:              command.Reason,
 			}
 			r.touchSessionLocked(session)
@@ -643,6 +718,47 @@ func (r *Runtime) scheduleSessionClose(
 	}, nil)
 }
 
+func (r *Runtime) updateSessionClosing(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	phase SessionClosingPhase,
+	failure *SanitizedError,
+) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if r.closed {
+		return false
+	}
+	session := r.sessions[sessionID]
+	if session == nil || session.Closing == nil {
+		return false
+	}
+
+	previous := jsonutil.CloneJSONInValue(*session)
+	closing := session.Closing
+	closing.Phase = phase
+	closing.Progress = sessionCloseProgress(session)
+	closing.UpdatedAt = r.now()
+	closing.Failure = cloneWorkflowSanitizedError(failure)
+	closing.Retryable = failure != nil
+	if closing.RetryCommandID == "" {
+		closing.RetryCommandID = closing.BaseDeleteCommandID
+	}
+	r.touchSessionLocked(session)
+
+	if err := r.persistLocked(
+		ctx,
+		checkpointReasonSessionChanged,
+		session,
+	); err != nil {
+		*session = previous
+		return false
+	}
+	r.publishLocked(ctx, session, "", RuntimeEventSessionChanged)
+	return true
+}
+
 func (r *Runtime) dispatchSessionClose(
 	ctx context.Context,
 	sessionID basesession.SessionID,
@@ -677,6 +793,21 @@ func (r *Runtime) dispatchSessionClose(
 		return
 	}
 	if !ready || service == nil {
+		_ = r.updateSessionClosing(
+			ctx,
+			sessionID,
+			SessionClosingPhaseSettling,
+			nil,
+		)
+		r.scheduleSessionClose(ctx, sessionID)
+		return
+	}
+	if !r.updateSessionClosing(
+		ctx,
+		sessionID,
+		SessionClosingPhaseDeleting,
+		nil,
+	) {
 		r.scheduleSessionClose(ctx, sessionID)
 		return
 	}
@@ -689,6 +820,23 @@ func (r *Runtime) dispatchSessionClose(
 		},
 	)
 	if err != nil || receipt == nil || !receipt.Accepted {
+		cause := err
+		if cause == nil {
+			cause = errors.New("BaseSession deletion was rejected")
+			if receipt != nil && receipt.Message != "" {
+				cause = errors.New(receipt.Message)
+			}
+		}
+		_ = r.updateSessionClosing(
+			ctx,
+			sessionID,
+			SessionClosingPhaseFailed,
+			ClassifyDomainError(
+				cause,
+				"session_delete_failed",
+				ErrorCategoryExecution,
+			),
+		)
 		r.scheduleSessionClose(ctx, sessionID)
 		return
 	}

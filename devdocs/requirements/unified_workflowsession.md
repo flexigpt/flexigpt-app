@@ -827,6 +827,15 @@ Application and executable verification remain separate completion states.
 - [x] Define Base foreground participation, conversation-input admission, exact history boundaries, and semantic publication contracts.
 - [x] Define durable selected Workflow, binding generation, foreground Execution ownership, and Execution-origin state.
 - [x] Define durable initialization and closing barriers.
+- [x] Persist a Base-neutral initialization intent in the Base create command,
+  reconstruct the Workflow initialization obligation from that intent during
+  recovery, and expose initialization separately from ready Session state.
+- [x] Add typed available, initializing, closing, deleted, and unavailable
+  unified Session read outcomes.
+- [x] Add durable close phase, progress, failure, retryability, retry-command,
+  and update facts.
+- [x] Add result-oriented publication that derives semantic output in
+  WorkflowSession and preserves result-derived user-message provenance.
 - [x] Add request preparation that captures attachments without model dispatch.
 - [x] Add prepared conversation-input admission with stable message identity.
 - [x] Reuse admitted foreground input when an external owner admits its Base Turn.
@@ -887,6 +896,10 @@ Application and executable verification remain separate completion states.
 - [x] Release graph mutexes on closed, missing-owner, and stale-admission response paths.
 - [x] Allocate a fresh Base Turn reference for each retry and use BaseSession source-Turn reconstruction after the initial admission.
 - [x] Clear original Base admission facts after source-Turn transfer and preserve conversation handoff ownership without aliasing its prior owner.
+- [x] Rename browser-visible raw graph command and receipt revision fields to
+  `expectedWorkflowRevision` and `workflowRevision`.
+- [x] Return the unified Session receipt envelope for browser-visible
+  Execution-result publication.
 - [ ] Replace split Wails Session surfaces with the unified service after retirement of the retained BaseSession Wails wrapper is approved.
 - [ ] Remove superseded public Session entry points and redundant orchestration behavior after the transport consolidation.
 - [ ] Remove the v2 Session APIs after the complete v3 functional set is available.

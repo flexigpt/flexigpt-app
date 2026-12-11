@@ -580,14 +580,16 @@ func (a *Admission) admitPlanned(
 		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
 	}
 
-	if err := prepareWorkflowLLMInvocations(
-		ctx,
-		a.invocations,
-		defaults,
-		plan.facts.Inventory,
-		&program,
-	); err != nil {
-		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
+	if inputBound {
+		if err := prepareWorkflowLLMInvocations(
+			ctx,
+			a.invocations,
+			defaults,
+			plan.facts.Inventory,
+			&program,
+		); err != nil {
+			return workflowsessionRuntime.WorkflowAdmissionResult{}, err
+		}
 	}
 	if err := validatePreparedTargetTransport(
 		plan.facts.Inventory,

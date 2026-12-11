@@ -53,6 +53,19 @@ func (r *Runtime) SynchronizeBaseSession(
 		state = StateFromSession(*current)
 	}
 
+	if !state.WorkflowInitialized &&
+		state.WorkflowInitialization == nil {
+		initialization, found, initializationErr := sessionInitializationFromBase(
+			base,
+		)
+		if initializationErr != nil {
+			r.mu.Unlock()
+			return initializationErr
+		}
+		if found {
+			state.WorkflowInitialization = initialization
+		}
+	}
 	next, err := SessionFromBase(base, state)
 	if err != nil {
 		r.mu.Unlock()

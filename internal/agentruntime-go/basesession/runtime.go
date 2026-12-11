@@ -366,6 +366,64 @@ func (r *Runtime) GetSession(_ context.Context, id SessionID) (Session, error) {
 	return CloneSession(*sessionValue), nil
 }
 
+// GetSessionAvailability distinguishes a durable Base tombstone from a
+// currently unavailable Session without exposing Store implementation types.
+func (r *Runtime) GetSessionAvailability(
+	_ context.Context,
+	id SessionID,
+) (SessionAvailability, error) {
+	if r == nil {
+		return SessionAvailabilityUnavailable, ErrRuntimeClosed
+	}
+
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	if r.closed {
+		return SessionAvailabilityUnavailable, ErrRuntimeClosed
+	}
+	if r.sessions[id] != nil {
+		return SessionAvailabilityAvailable, nil
+	}
+	if _, retired := r.retiredSessionIDs[id]; retired {
+		return SessionAvailabilityDeleted, nil
+	}
+	return SessionAvailabilityUnavailable, nil
+}
+
+// FindCommandReceipt reads a durable command record before an application
+// service resolves current source state. The caller still invokes the command
+// when it needs duplicate checkpoint visibility to be re-established.
+func (r *Runtime) FindCommandReceipt(
+	_ context.Context,
+	meta CommandMeta,
+	payload any,
+) (*CommandReceipt, bool, error) {
+	if meta.ID == "" {
+		return nil, false, errors.New("command ID is required")
+	}
+	fingerprint, err := CommandFingerprint(payload)
+	if err != nil {
+		return nil, false, err
+	}
+
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if r.closed {
+		return nil, false, ErrRuntimeClosed
+	}
+	record, found := r.commandRecords[meta.ID]
+	if !found {
+		return nil, false, nil
+	}
+	if record.Fingerprint != fingerprint {
+		return nil, false, ErrCommandIDConflict
+	}
+	receipt := jsonutil.CloneJSONInValue(record.Receipt)
+	receipt.Duplicate = true
+	return &receipt, true, nil
+}
+
 // SharedToolExecutor returns the BaseSession-composed Tool executor. Workflow
 // direct Tool nodes use this same domain adapter and retain only graph-owned
 // scheduling state.

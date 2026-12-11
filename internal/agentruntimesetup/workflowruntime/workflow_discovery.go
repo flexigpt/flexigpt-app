@@ -1,6 +1,7 @@
 package workflowruntime
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -554,6 +555,13 @@ func workflowEntryInput(
 		SupportsJSON: true,
 	}
 	if len(schema) == 0 {
+		return output
+	}
+	if bytes.Equal(bytes.TrimSpace(schema), []byte("true")) ||
+		bytes.Equal(bytes.TrimSpace(schema), []byte("false")) {
+		// Boolean schemas do not describe an editable business-object shape.
+		// In particular, Base Workflow uses `inputSchema: true` while its
+		// meaningful user input is the shared conversation message.
 		return output
 	}
 

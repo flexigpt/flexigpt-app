@@ -35,6 +35,7 @@ type Session struct {
 	WorkflowRevision       basesession.Revision         `json:"workflowRevision"`
 	WorkflowUpdatedAt      time.Time                    `json:"workflowUpdatedAt"`
 	WorkflowSelection      *WorkflowSelection           `json:"workflowSelection,omitempty"`
+	WorkflowInitialization *SessionInitialization       `json:"workflowInitialization,omitempty"`
 	Closing                *SessionClosing              `json:"closing,omitempty"`
 	ForegroundExecutionID  ExecutionID                  `json:"foregroundExecutionID,omitempty"`
 	ForegroundSubmissionID basesession.CommandID        `json:"foregroundSubmissionID,omitempty"`
@@ -58,6 +59,43 @@ type WorkflowSelection struct {
 	UpdatedAt  time.Time                                `json:"updatedAt"`
 }
 
+const WorkflowInitializationIntentKind = "workflowSession/v1"
+
+// WorkflowInitializationPayload is encoded into the BaseSession-neutral
+// initialization marker committed with Base creation. WorkflowSession reads it
+// only when its extension has not yet become durable.
+type WorkflowInitializationPayload struct {
+	Workflow            basesession.ArtifactSelection            `json:"workflow"`
+	Bindings            map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
+	CompletionCommandID basesession.CommandID                    `json:"completionCommandID"`
+}
+
+// SessionInitialization is the Workflow-owned recovery obligation. It is
+// removed only after the selected Workflow becomes durable.
+type SessionInitialization struct {
+	CommandID           basesession.CommandID `json:"commandID"`
+	CompletionCommandID basesession.CommandID `json:"completionCommandID"`
+	Selection           WorkflowSelection     `json:"selection"`
+	RequestedAt         time.Time             `json:"requestedAt"`
+	UpdatedAt           time.Time             `json:"updatedAt"`
+}
+
+type SessionClosingPhase string
+
+const (
+	SessionClosingPhaseCancelling SessionClosingPhase = "cancelling"
+	SessionClosingPhaseSettling   SessionClosingPhase = "settling"
+	SessionClosingPhaseDeleting   SessionClosingPhase = "deleting"
+	SessionClosingPhaseFailed     SessionClosingPhase = "failed"
+)
+
+type SessionCloseProgress struct {
+	PendingSubmissions  int `json:"pendingSubmissions"`
+	ActiveExecutions    int `json:"activeExecutions"`
+	PendingPublications int `json:"pendingPublications"`
+	ActiveTurns         int `json:"activeTurns"`
+}
+
 // WorkflowExecutionOrigin captures the selected Workflow generation used when
 // an Execution was admitted. Bindings are captured values, not live selectors.
 type WorkflowExecutionOrigin struct {
@@ -76,6 +114,12 @@ type WorkflowExecutionOrigin struct {
 type SessionClosing struct {
 	CommandID           basesession.CommandID `json:"commandID"`
 	BaseDeleteCommandID basesession.CommandID `json:"baseDeleteCommandID"`
+	UpdatedAt           time.Time             `json:"updatedAt"`
+	Phase               SessionClosingPhase   `json:"phase"`
+	Progress            SessionCloseProgress  `json:"progress"`
+	Failure             *SanitizedError       `json:"failure,omitempty"`
+	Retryable           bool                  `json:"retryable"`
+	RetryCommandID      basesession.CommandID `json:"retryCommandID,omitempty"`
 	RequestedAt         time.Time             `json:"requestedAt"`
 	Reason              string                `json:"reason,omitempty"`
 }
@@ -1432,7 +1476,7 @@ type EventPublisher interface {
 
 type CommandMeta struct {
 	ID                        basesession.CommandID `json:"id"`
-	ExpectedSessionRevision   *basesession.Revision `json:"expectedSessionRevision,omitempty"`
+	ExpectedSessionRevision   *basesession.Revision `json:"expectedWorkflowRevision,omitempty"`
 	ExpectedExecutionRevision *basesession.Revision `json:"expectedExecutionRevision,omitempty"`
 	ExpectedBindingGeneration *basesession.Revision `json:"expectedBindingGeneration,omitempty"`
 }
@@ -1451,7 +1495,7 @@ type CommandReceipt struct {
 	Duplicate         bool                        `json:"duplicate,omitempty"`
 	SessionID         basesession.SessionID       `json:"sessionID,omitempty"`
 	ExecutionID       ExecutionID                 `json:"executionID,omitempty"`
-	SessionRevision   basesession.Revision        `json:"sessionRevision,omitempty"`
+	SessionRevision   basesession.Revision        `json:"workflowRevision,omitempty"`
 	ExecutionRevision basesession.Revision        `json:"executionRevision,omitempty"`
 	ActivityIDs       []ActivityID                `json:"activityIDs,omitempty"`
 	WorkItemIDs       []WorkItemID                `json:"workItemIDs,omitempty"`
@@ -1530,6 +1574,20 @@ type SelectWorkflowCommand struct {
 	Bindings  map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
 }
 
+type BeginSessionInitializationCommand struct {
+	Meta                CommandMeta                              `json:"meta"`
+	SessionID           basesession.SessionID                    `json:"sessionID"`
+	Workflow            basesession.ArtifactSelection            `json:"workflow"`
+	Bindings            map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
+	CompletionCommandID basesession.CommandID                    `json:"completionCommandID"`
+}
+
+type CompleteSessionInitializationCommand struct {
+	Meta                    CommandMeta           `json:"meta"`
+	SessionID               basesession.SessionID `json:"sessionID"`
+	InitializationCommandID basesession.CommandID `json:"initializationCommandID"`
+}
+
 type BeginSessionCloseCommand struct {
 	Meta                CommandMeta           `json:"meta"`
 	SessionID           basesession.SessionID `json:"sessionID"`
@@ -1544,6 +1602,13 @@ type PublishConversationCommand struct {
 	Boundary    basesession.ConversationBoundary  `json:"boundary"`
 	Source      basesession.MessageProvenance     `json:"source"`
 	Messages    []basesession.ConversationMessage `json:"messages"`
+}
+
+type PublishExecutionResultCommand struct {
+	Meta        CommandMeta                      `json:"meta"`
+	SessionID   basesession.SessionID            `json:"sessionID"`
+	ExecutionID ExecutionID                      `json:"executionID"`
+	Boundary    basesession.ConversationBoundary `json:"boundary"`
 }
 
 type RetryWorkItemCommand struct {
