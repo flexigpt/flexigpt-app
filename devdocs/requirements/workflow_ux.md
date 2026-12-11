@@ -1294,14 +1294,14 @@ The list does not prove final transport consolidation:
 
 | Ref | Required contract                                     | Backend review evidence                                                                                                                                                                                                                                                                                                                              | Completion needed                                                                                                                                                                                                         |
 | --- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| C1  | Workflow discovery and entry description              | `WorkflowSessionWrapper.ListWorkflowOptions`, `GetWorkflowEntryDescription`, and `PrepareWorkflowSubmission` exist. The default app composition supplies no catalog, so `NewStaticWorkflowCatalog` exposes only Base Workflow. Entry data is target-oriented and lacks binding descriptors and options.                                              | Retain the existing query foundation, then add installed Workflow discovery, binding-specific options, effective default facts, entry requirements, primary-text mapping, context destinations, and trigger descriptions. |
-| C2  | Complete scoped overrides                             | `SubmitCommand` and `WorkflowPreparationRequest` contain one `SessionConfiguration` and a binding map. They contain no stable destination selector, destination-scoped override, or explicit per-destination clear state.                                                                                                                            | Add typed destination selectors, sparse scoped set and clear overrides, and typed direct-operation settings. Workflow-selected values are fallbacks for every applicable user-facing input.                               |
-| C3  | Effective preparation summary                         | `PrepareWorkflowSubmission` exists, but its summary contains only readiness, Model count, generic participant labels, and unscoped diagnostics. It does not include exact interaction input, target provenance, exclusions, or correction subjects.                                                                                                  | Expose a safe per-destination preparation projection that uses existing setup facts without exposing raw Program payloads.                                                                                                |
+| C1  | Workflow discovery and entry description              | `WorkflowSessionWrapper.ListWorkflowOptions`, `GetWorkflowEntryDescription`, `ListWorkflowBindingOptions`, and `PrepareWorkflowSubmission` exist. Entry descriptions now contain typed binding descriptors with default and effective typed selections, replacement policy, callable family, MCP Tool name, availability, and safe display labels. The default application composition still supplies only `NewStaticWorkflowCatalog(params.DefaultWorkflow)`. | Installed Workflow enumeration and complete compatible Artifact-option enumeration still require an application catalog provider. The public binding contract no longer requires frontend inspection of a lowered target. |
+| C2  | Complete scoped overrides                             | `SubmitCommand` and `WorkflowPreparationRequest` now contain `destinationOverrides`. A stable call or binding destination supports sparse `set` and `clear`. Model and Agent destinations use `InvocationDefaultsOverride`; direct Tool destinations support typed arguments and automatic-execution settings. Fixed statically selected Model, Agent, direct Tool, MCP Tool, and nested Workflow destinations can receive a compatible explicit replacement. | Persistent destination-specific Session preference storage remains separate work. Current destination overrides are accepted invocation facts and apply to one submitted Execution. |
+| C3  | Effective preparation summary                         | `WorkflowPreparationSummary` now contains typed destinations, target kind, effective Model facts, and structured diagnostic subjects. `PrepareWorkflowSubmission` applies the same selected binding and destination-override preparation path used by `Submit`.                                                                                      | Exact shared-message attachment capture is intentionally deferred to durable Submit admission. Attachment data destinations require the separate B3 declaration contract. |
 | C4  | Owner-aware observation                               | Backend support is present. `UnifiedSessionEvent.Owner` distinguishes Base and Workflow notifications, and `UnifiedSessionSnapshot` carries `BaseEventSequence` and `WorkflowEventSequence` independently.                                                                                                                                           | Regenerate and verify frontend bindings. Keep independent cursors and never restore `Math.max` cursor merging.                                                                                                            |
 | C5  | Receipt and revision semantics                        | `SessionCommandReceipt` has typed Base, Workflow, Turn, Execution, and wait references. Wrapper conversion is partial: several service paths do not populate typed workflow rejection data, and `Committed` is assigned from `Accepted`.                                                                                                             | Make commitment and rejection semantics complete for every public durable command. Keep independent owner revisions and use the corrected graph terminology in C10.                                                       |
-| C6  | Typed Execution presentation                          | Runtime state is rich and typed, and `WorkflowProjection` exposes raw `Execution`, `Activity`, and step outcome values. It does not expose a safe presentation projection with captured display facts, typed result association, public invocation facts, or global occurrence order.                                                                | Add a stable presentation projection instead of requiring frontend code to inspect Program frames, payloads, or declaration paths.                                                                                        |
-| C7  | Response authority and action eligibility             | Base and Workflow waits expose lifecycle state, schemas, and allowed resolutions. Workflow human waits compare a caller-provided actor with persisted assignees, but no trusted principal is supplied and no read model contains action eligibility or disabled reasons.                                                                             | Add backend-owned action descriptors, evaluated authorization facts, and typed Base-to-Workflow wait relationships.                                                                                                       |
-| C8  | Trigger review and capture                            | The graph runtime has durable registrations, schedules, overlap rules, missed-occurrence handling, queues, and occurrence records. Registration creation is not exposed from `SessionService` or `WorkflowSessionWrapper`; the live projection omits trigger state.                                                                                  | Add typed create, update, remove, and read contracts with captured invocation facts and schedule presentation fields.                                                                                                     |
+| C6  | Typed Execution presentation                          | `WorkflowProjection.presentations` now exposes captured Workflow display facts, accepted invocation configuration and limits, destination overrides, typed WorkItem-to-Turn links, progress, result presence, direct Tool media, publication state, replacement facts, and graph actions. `UnifiedSessionSnapshot.presentation` adds a composed chronological occurrence projection. | Frontend rendering migration remains separate. Historical Artifact display enrichment remains limited to captured display facts available at admission. |
+| C7  | Response authority and action eligibility             | `UnifiedSessionSnapshot.presentation.actions`, `WorkflowProjection.presentations[].actions`, and `UnifiedTurnSnapshot` provide typed action descriptors, owner references, expected revisions, input schemas, allowed resolutions, enabled state, disabled reason, and consequence. Authority is explicitly `localOnly`; no trusted authenticated principal is currently supplied to Runtime. | A trusted principal integration remains optional future hardening. The current local-only boundary is explicit and must not be presented as remote authorization. |
+| C8  | Trigger review and capture                            | `WorkflowSessionWrapper.RegisterWorkflowTriggers`, `RemoveTriggerRegistration`, `ListTriggerRegistrations`, and `GetTriggerRegistration` expose create, replacement, removal, list, and detail operations. Trigger projections retain schedule or event facts, active state, occurrences, next and last schedule facts, replacement lineage, and captured Workflow, bindings, configuration, and limits. | Frontend trigger authoring and binding regeneration remain separate. |
 | C9  | Closing, deletion, and persistence observation        | `WorkflowSessionWrapper.GetSessionReadResult` now returns `available`, `initializing`, `closing`, `deleted`, or `unavailable`. `SessionClosing` persists phase, progress, failure, retryability, retry command identity, and update time. Base tombstones restore the deleted outcome after process restart.                                         | Derived-index repair status is still not represented separately in every durable-command receipt.                                                                                                                         |
 | C10 | Direct result media and optional publication controls | Direct Tool output can contain rich `Contents`; graph publication obligations are durable. The public surface has no explicit final-result association, result media contract, safe result publication command, or result-derived message source relation.                                                                                           | Add typed final-result and media facts, safe result-oriented publication, and result-derived draft provenance.                                                                                                            |
 | C11 | Effective Model default and readiness resolution      | Base preparation rejects missing Models, and direct-only WorkItems correctly avoid Model admission. No reviewed composition path injects an application default Model into `SessionConfiguration` or `InvocationDefaults`.                                                                                                                           | Define and expose setup-owned effective Model resolution for Model-bearing work. Keep direct-only submissions runnable without a synthetic Model.                                                                         |
@@ -1398,6 +1398,19 @@ The browser sends explicit user choices and renders backend-provided presentatio
 
 **Required backend work:** Add a binding-description and binding-option query in `workflowruntime`, backed by the admitted Workflow plan rather than global catalogs. Expose it through `WorkflowSessionWrapper`. The DTO must identify the binding slot separately from a target name, include the default and effective selection, preserve MCP Tool name plus MCP Server selection, and return availability and compatibility reasons without exposing internal Artifact identifiers as display fallbacks.
 
+**Current state:** `WorkflowSessionWrapper.GetWorkflowEntryDescription` now
+returns binding descriptors. `WorkflowSessionWrapper.ListWorkflowBindingOptions`
+returns the admitted default and current explicit selection for one binding.
+The descriptor contains the stable binding key, target family, replacement
+policy, MCP Tool name where applicable, default, effective selection,
+availability, reason, and presentation labels. The current application
+catalog still has no installed compatible-target enumerator, so the returned
+option set is authoritative for current and default selections but is not a
+complete Artifact chooser.
+
+Status: partially complete. Binding contracts and safe discovery are complete.
+Installed compatible-option enumeration remains pending.
+
 #### B2. Stable destination selectors and scoped invocation overrides
 
 **Frontend behavior:** The composer edits shared settings, participant settings, named call settings, and direct-operation settings without applying a change to an unrelated participant. A supported source-fixed target can be replaced for one destination.
@@ -1416,6 +1429,20 @@ The browser sends explicit user choices and renders backend-provided presentatio
 
 **Required backend work:** Add a typed `WorkflowDestinationRef` and sparse `WorkflowDestinationOverride` collection to preparation and submission requests. Each applicable destination must support inherit, user-set, and explicit-clear behavior. Clear restores the Workflow, Agent, Session, or application fallback that applies at that destination. Add corresponding direct-operation settings for non-Base WorkItems, and retain the resolved values for the accepted Execution.
 
+**Current state:** `SubmitCommand` and `WorkflowPreparationRequest` accept
+typed call and binding destinations. A `set` supplies a compatible target,
+Base invocation override, or direct Tool settings. A `clear` removes only
+that destination choice. Runtime preparation applies call-specific Model and
+Agent configuration before captured contribution preparation. Direct Tool
+settings apply only to the selected direct Tool WorkItem. Accepted values are
+retained in `WorkflowExecutionOrigin.Invocation`. Target replacement is
+currently available for statically selected call targets. Dynamic target-set
+calls retain their existing resolver-owned selection behavior.
+
+Status: partially complete. One-execution scoped overrides are complete for
+binding and statically selected call destinations. Dynamic target-set
+replacement and persistent destination preferences remain pending.
+
 #### B3. Attachment destination admission
 
 **Frontend behavior:** The attachment picker keeps shared message input as the default and can route an attachment to a declared Workflow data destination when that destination is supported.
@@ -1432,6 +1459,21 @@ The browser sends explicit user choices and renders backend-provided presentatio
 - `WorkflowEntryAttachmentDestination` has no cardinality, accepted-kind, or capture-policy fields.
 
 **Required backend work:** Add typed Workflow attachment-input records keyed by declared destination. Capture source references through the existing Base attachment path before Workflow program admission, then retain only immutable handles in the admitted Workflow input. Add destination descriptors with cardinality, accepted attachment kinds, and interaction policy. Do not accept local paths, URLs, or attachment source references inside `input.data`.
+
+**Current state:** Shared-message attachment capture remains complete. Workflow
+data attachment destinations remain unavailable because the Workflow v1 source
+grammar has no declared attachment-destination construct. No inferred JSON
+field-name routing is used. The affected supplied implementation files are
+`internal/llmartifactory-go/workflow/contract/v1/types.go`,
+`workflow-v1.schema.json`, `validation.go`,
+`internal/agentruntimesetup/workflowruntime/compiler.go`,
+`internal/agentruntime-go/workflowsession/workflow_program.go`, and
+`internal/agentruntimesetup/workflowruntime/session_service.go`.
+
+Status: pending. A source-contract decision is required for the public
+attachment-destination declaration shape, destination cardinality, accepted
+attachment modes, and expression-visible attachment binding. The HLD defines
+the behavior but does not define this Artifact source grammar.
 
 #### B4. Effective preparation and attributed diagnostics
 
@@ -1450,6 +1492,16 @@ The browser sends explicit user choices and renders backend-provided presentatio
 - Base preparation has richer `OperationResolutionSummary`, `ResolutionItem`, contribution order, and diagnostic keys, but the current Workflow preparation summary does not expose these facts as a typed UI contract.
 
 **Required backend work:** Add a presentation-safe preparation projection for each selected binding and destination. It must include effective target and Model display facts, selection source, inclusion and exclusion facts, context and attachment eligibility, capability facts, and structured diagnostic subjects. Reuse Base `OperationResolutionSummary` where possible, but map its generic keys to typed public selectors before transport.
+
+**Current state:** `WorkflowPreparationSummary.destinations` exposes typed
+call destinations, target family, effective Model presence, and source-safe
+labels. Diagnostics now include typed configuration or Workflow subjects.
+The same binding and destination override path is used by preparation and
+Submit. Full Base contribution inclusion and exclusion projection remains
+operation-preparation evidence and is not reconstructed from a preview.
+
+Status: partially complete. Destination attribution is complete. Full
+operation-resolution projection and attachment eligibility remain pending.
 
 #### B5. Execution invocation, timeline, result, and progress projection
 
@@ -1471,6 +1523,20 @@ The browser sends explicit user choices and renders backend-provided presentatio
 
 **Required backend work:** Add an explicit `ExecutionPresentation` and typed timeline projection to the composed read model. It must contain immutable invocation facts, captured display names, typed WorkItem-to-Turn links, conversation scope, result and media association, publication state, progress facts, replacement relation, and a durable occurrence-order key. Preserve raw Execution and semantic export for inspection, but do not require normal frontend rendering to decode Program payloads or infer root-frame meaning.
 
+**Current state:** `WorkflowProjection.presentations` provides a safe
+`WorkflowExecutionPresentation` for each Workflow Execution. It contains
+accepted invocation facts, captured display facts, scope, replacement links,
+typed WorkItem and Base Turn relations, progress, terminal result presence,
+direct Tool media, publication state, outcome, and action descriptors.
+`UnifiedSessionSnapshot.presentation.timeline` combines Base messages and
+Workflow activity with durable timestamp-plus-identity order keys. Raw
+Execution remains available for inspection and semantic export.
+
+Status: partially complete. Invocation, progress, result, media, publication,
+and relationship projections are complete. Destination-specific captured
+participant display names still require Artifact display facts at admission.
+Frontend migration to the projection remains separate work.
+
 #### B6. Backend-owned action eligibility and review authority
 
 **Frontend behavior:** The UI shows only supported actions for a Turn, ToolCall, WorkItem, Execution, and wait. Disabled actions show the backend reason. Review actions distinguish approval, business response, authentication, configuration, recovery, and informational dependency without trusting browser-supplied authority.
@@ -1489,6 +1555,21 @@ The browser sends explicit user choices and renders backend-provided presentatio
 
 **Required backend work:** Add action descriptors to Base Turn, ToolCall, WorkItem, Execution, and wait projections. Each descriptor must contain action kind, availability, disabled reason, input schema, consequence, owner references, and any required expected revisions. Bind evaluated authority to a trusted server-side principal or document the local-only trust boundary explicitly. Add a typed relation for linked Base and Workflow waits.
 
+**Current state:** Composed Session and Execution projections now expose
+backend-owned action descriptors for Base Turn, ToolCall, WorkItem,
+Execution, and wait operations. Each descriptor contains owner references,
+expected revisions, enabled state, disabled reason, consequence, input
+schema, and allowed resolutions. The authority field explicitly reports
+`localOnly`. The Runtime has no authenticated principal, so assignment
+matching remains a local-process boundary and is not represented as remote
+authorization.
+
+Status: partially complete. Base Turn, ToolCall, WorkItem, Execution, and
+wait action descriptors are available through composed Session and Turn
+projections. A typed one-to-one relation for a Workflow wait and a Base wait
+does not yet exist because current Base Turn nodes do not create a matching
+Workflow wait record.
+
 #### B7. Trigger registration authoring and review
 
 **Frontend behavior:** A user can create, edit, activate, deactivate, inspect, and remove a declared trigger. The UI shows schedule or event detail, time zone, overlap and missed-occurrence policy, and the captured Workflow selection, bindings, configuration, and limits.
@@ -1506,6 +1587,17 @@ The browser sends explicit user choices and renders backend-provided presentatio
 - `BuildWorkflowProjection` does not include trigger registrations.
 
 **Required backend work:** Add WorkflowSession-level trigger create, update, remove, list, and detail commands. Add a typed registration projection with trigger kind, event or schedule data, time zone, overlap policy, missed-occurrence policy, active state, next and last occurrence, captured Workflow selection, bindings, configuration, and limits. Define update behavior as a new captured registration revision or a deliberate replacement. Do not make the browser decode `ProgramSnapshot.Payload`.
+
+**Current state:** `RegisterWorkflowTriggers` creates captured registration
+revisions. Supplying `replaceTriggerIDs` retires the listed registrations and
+creates a new registration identity. `RemoveTriggerRegistration` retires
+future delivery while retaining historical Execution provenance.
+`ListTriggerRegistrations` and `GetTriggerRegistration` expose typed event
+or schedule details, state, occurrence timing, replacement lineage, and
+captured invocation facts. Trigger projection does not expose
+`ProgramSnapshot.Payload`.
+
+Status: complete.
 
 #### B8. Session availability and coordinated close projection
 
@@ -1567,6 +1659,18 @@ without exposing publication message construction as a browser API.
 
 Status: complete for semantic result publication and result-derived drafts.
 Typed declared result-media projection remains part of C6 and C10.
+
+**Current state:** `WorkflowExecutionPresentation.result` contains an
+explicit `present` flag, declared root result value, source frame identity,
+and typed direct Tool media contents. `WorkflowExecutionPresentation`
+contains publication state and `SubmitInput.resultSource` retains the
+Base-neutral result-derived source relationship. Direct Tool media is exposed
+with its owning WorkItem identity. Workflow source does not yet declare a
+separate final-result media contract.
+
+Status: partially complete. Semantic result publication and direct Tool media
+projection are complete. Declared final-result media association remains part
+of the Workflow source-contract extension.
 
 #### B10. Unambiguous graph concurrency and receipt terminology
 
@@ -2125,6 +2229,26 @@ This continuation additionally:
 These changes have not been compiled or executed in this delivery environment. Verification checkboxes remain open.
 
 Complete scoped preparation, historical result association, response authority, trigger review, and optional context destinations still require the relevant public contract facts. The frontend must not recover those facts by decoding opaque program payloads.
+
+### Backend remaining-input register
+
+- B1 installed compatible binding options needs an application catalog
+  enumerator. The supplied code exposes `WorkflowCatalog` but not an Artifact
+  family-compatible option-list contract. The smallest missing input is the
+  exact catalog interface or source path that lists installed Agent, Model,
+  Tool, MCP Server, and Workflow Artifacts by callable compatibility.
+- B3 needs one source-contract decision. The backend can implement it in the
+  supplied Workflow contract, compiler, runtime, and Session service files
+  after the attachment-destination declaration grammar is selected.
+- B5 captured participant display enrichment is implementation work in
+  existing supplied Workflow admission and presentation files. No additional
+  external file is required.
+- B11 needs one canonical application-default Model selection source. The
+  supplied `modelpreferences` persistence stores only a provider selection,
+  and the inspected `SessionServiceConfig` has no default-Model resolver.
+- C5 derived-index commitment observation is implementation work in the
+  supplied Base Runtime, Workflow Runtime, Session Store, and receipt-mapping
+  files. No product decision or external source file is required.
 
 ### Retained admission and preparation continuation
 

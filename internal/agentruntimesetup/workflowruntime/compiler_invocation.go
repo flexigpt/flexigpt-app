@@ -412,6 +412,7 @@ func prepareWorkflowLLMInvocations(
 	invocationDefaults *basesession.InvocationDefaults,
 	inventory workflowAPI.Inventory,
 	program *workflowsessionRuntime.WorkflowProgram,
+	destinationOverrides map[string]workflowsessionRuntime.WorkflowDestinationOverride,
 ) error {
 	if program == nil {
 		return errors.New("workflow program is unavailable")
@@ -422,14 +423,22 @@ func prepareWorkflowLLMInvocations(
 	}
 
 	for _, callSite := range inventory.Calls {
+		call := workflowCallAtDeclarationPath(&program.Root, callSite.Path)
+		if call == nil {
+			return fmt.Errorf(
+				"workflow call %q has no lowered runtime call",
+				callSite.Path,
+			)
+		}
+		targetNames := workflowCallTargetNames(*call, callSite.TargetUses)
 		requiresTypedInvocation := false
-		for _, use := range callSite.TargetUses {
-			target, found := program.Targets[use.Name]
+		for _, targetName := range targetNames {
+			target, found := program.Targets[targetName]
 			if !found {
 				return fmt.Errorf(
 					"workflow call %q target %q is unavailable",
 					callSite.Path,
-					use.Name,
+					targetName,
 				)
 			}
 			switch target.Kind {
@@ -452,12 +461,23 @@ func prepareWorkflowLLMInvocations(
 				"workflow model and agent invocation preparation is unavailable",
 			)
 		}
-		call := workflowCallAtDeclarationPath(&program.Root, callSite.Path)
-		if call == nil {
-			return fmt.Errorf(
-				"workflow call %q has no lowered runtime call",
-				callSite.Path,
+
+		callDefaults := baseDefaults
+		if override, found := destinationOverrides[callSite.Path]; found &&
+			override.State == workflowsessionRuntime.WorkflowDestinationOverrideSet &&
+			override.Configuration != nil {
+			resolvedDefaults, defaultsErr := captureWorkflowInvocationDefaults(
+				baseDefaults,
+				override.Configuration,
 			)
+			if defaultsErr != nil {
+				return fmt.Errorf(
+					"workflow call %q destination configuration: %w",
+					callSite.Path,
+					defaultsErr,
+				)
+			}
+			callDefaults = resolvedDefaults
 		}
 		invocation, err := compileWorkflowLLMInvocationTemplate(callSite.Call)
 		if err != nil {
@@ -468,7 +488,7 @@ func prepareWorkflowLLMInvocations(
 			)
 		}
 		capturedDefaults, err := captureWorkflowInvocationDefaults(
-			baseDefaults,
+			callDefaults,
 			invocation.DefaultsOverride,
 		)
 		if err != nil {
@@ -483,8 +503,8 @@ func prepareWorkflowLLMInvocations(
 		invocation.PreparedTargets = make(
 			map[string]basesession.PreparedContributionPlan,
 		)
-		for _, use := range callSite.TargetUses {
-			target, found := program.Targets[use.Name]
+		for _, targetName := range targetNames {
+			target, found := program.Targets[targetName]
 			if !found {
 				continue
 			}
@@ -523,10 +543,10 @@ func prepareWorkflowLLMInvocations(
 			if err != nil {
 				return fmt.Errorf(
 					"workflow call %q target %q contribution preparation: %w",
-					callSite.Path, use.Name, err,
+					callSite.Path, targetName, err,
 				)
 			}
-			invocation.PreparedTargets[use.Name] = prepared
+			invocation.PreparedTargets[targetName] = prepared
 		}
 		if len(invocation.PreparedTargets) == 0 {
 			invocation.PreparedTargets = nil
@@ -534,4 +554,22 @@ func prepareWorkflowLLMInvocations(
 		call.LLMTemplate = invocation
 	}
 	return nil
+}
+
+func workflowCallTargetNames(
+	call workflowsessionRuntime.WorkflowCall,
+	fallback []workflowAPI.TargetUse,
+) []string {
+	if call.Target.Kind == workflowsessionRuntime.WorkflowValueLiteral {
+		if value, err := jsonutil.DecodeCanonicalValue[string](
+			call.Target.Literal,
+		); err == nil && value != "" {
+			return []string{value}
+		}
+	}
+	output := make([]string, 0, len(fallback))
+	for _, target := range fallback {
+		output = append(output, target.Name)
+	}
+	return output
 }

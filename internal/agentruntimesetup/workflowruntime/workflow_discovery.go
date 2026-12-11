@@ -11,6 +11,8 @@ import (
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
+	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -50,6 +52,36 @@ type WorkflowEntryParticipant struct {
 	Replaceable bool                    `json:"replaceable"`
 }
 
+type WorkflowBindingTargetFamily string
+
+const (
+	WorkflowBindingTargetFamilyAgent    WorkflowBindingTargetFamily = "agent"
+	WorkflowBindingTargetFamilyModel    WorkflowBindingTargetFamily = "model"
+	WorkflowBindingTargetFamilyTool     WorkflowBindingTargetFamily = "tool"
+	WorkflowBindingTargetFamilyWorkflow WorkflowBindingTargetFamily = "workflow"
+	WorkflowBindingTargetFamilyMCPTool  WorkflowBindingTargetFamily = "mcpTool"
+)
+
+type WorkflowBindingOption struct {
+	Selection          basesession.ArtifactSelection `json:"selection"`
+	DisplayName        string                        `json:"displayName"`
+	Availability       WorkflowOptionAvailability    `json:"availability"`
+	AvailabilityReason string                        `json:"availabilityReason,omitempty"`
+	Source             string                        `json:"source"`
+}
+
+type WorkflowBindingDescriptor struct {
+	Key              string                      `json:"key"`
+	DisplayName      string                      `json:"displayName"`
+	Description      string                      `json:"description,omitempty"`
+	TargetFamily     WorkflowBindingTargetFamily `json:"targetFamily"`
+	AllowReplacement bool                        `json:"allowReplacement"`
+	MCPToolName      string                      `json:"mcpToolName,omitempty"`
+	Default          *WorkflowBindingOption      `json:"default,omitempty"`
+	Effective        *WorkflowBindingOption      `json:"effective,omitempty"`
+	Options          []WorkflowBindingOption     `json:"options"`
+}
+
 type WorkflowEntryInput struct {
 	Available              bool                    `json:"available"`
 	Schema                 jsonutil.CanonicalValue `json:"schema,omitempty"`
@@ -84,6 +116,7 @@ type WorkflowEntryDescription struct {
 	Workflow               WorkflowCatalogOption                `json:"workflow"`
 	Input                  *WorkflowEntryInput                  `json:"input,omitempty"`
 	Participants           []WorkflowEntryParticipant           `json:"participants"`
+	Bindings               []WorkflowBindingDescriptor          `json:"bindings"`
 	AttachmentDestinations []WorkflowEntryAttachmentDestination `json:"attachmentDestinations"`
 	Triggers               []WorkflowEntryTrigger               `json:"triggers"`
 }
@@ -100,6 +133,14 @@ type WorkflowPreparationDiagnostic struct {
 	Code     string                      `json:"code"`
 	Message  string                      `json:"message"`
 	Severity WorkflowPreparationSeverity `json:"severity"`
+	Subject  *WorkflowPreparationSubject `json:"subject,omitempty"`
+}
+
+type WorkflowPreparationSubject struct {
+	BindingKey         string                                         `json:"bindingKey,omitempty"`
+	Destination        *workflowsessionRuntime.WorkflowDestinationRef `json:"destination,omitempty"`
+	InputPath          string                                         `json:"inputPath,omitempty"`
+	ConfigurationField string                                         `json:"configurationField,omitempty"`
 }
 
 type WorkflowPreparationParticipant struct {
@@ -110,12 +151,28 @@ type WorkflowPreparationParticipant struct {
 	ModelSource      string                  `json:"modelSource,omitempty"`
 }
 
+type WorkflowPreparationDestination struct {
+	Destination       workflowsessionRuntime.WorkflowDestinationRef `json:"destination"`
+	DisplayName       string                                        `json:"displayName"`
+	TargetKind        WorkflowParticipantKind                       `json:"targetKind"`
+	TargetDisplayName string                                        `json:"targetDisplayName"`
+	ModelDisplayName  string                                        `json:"modelDisplayName,omitempty"`
+	ModelSource       string                                        `json:"modelSource,omitempty"`
+}
+
 type WorkflowPreparationSummary struct {
 	Entry               WorkflowEntryDescription         `json:"entry"`
 	Ready               bool                             `json:"ready"`
 	EffectiveModelCount int                              `json:"effectiveModelCount"`
 	Participants        []WorkflowPreparationParticipant `json:"participants"`
+	Destinations        []WorkflowPreparationDestination `json:"destinations"`
 	Diagnostics         []WorkflowPreparationDiagnostic  `json:"diagnostics,omitempty"`
+}
+
+type WorkflowBindingOptionRequest struct {
+	SessionID  basesession.SessionID     `json:"sessionID,omitempty"`
+	Selection  *WorkflowSelectionRequest `json:"selection,omitempty"`
+	BindingKey string                    `json:"bindingKey"`
 }
 
 type WorkflowEntryDescriptionRequest struct {
@@ -124,12 +181,13 @@ type WorkflowEntryDescriptionRequest struct {
 }
 
 type WorkflowPreparationRequest struct {
-	SessionID     basesession.SessionID                    `json:"sessionID,omitempty"`
-	Input         SubmitInput                              `json:"input"`
-	Configuration *basesession.SessionConfiguration        `json:"configuration,omitempty"`
-	Workflow      *WorkflowSelectionRequest                `json:"workflowSelection,omitempty"`
-	Bindings      map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
-	Limits        *SubmitLimits                            `json:"limits,omitempty"`
+	SessionID            basesession.SessionID                                `json:"sessionID,omitempty"`
+	Input                SubmitInput                                          `json:"input"`
+	Configuration        *basesession.SessionConfiguration                    `json:"configuration,omitempty"`
+	Workflow             *WorkflowSelectionRequest                            `json:"workflowSelection,omitempty"`
+	Bindings             map[string]basesession.ArtifactSelection             `json:"bindings,omitempty"`
+	Limits               *SubmitLimits                                        `json:"limits,omitempty"`
+	DestinationOverrides []workflowsessionRuntime.WorkflowDestinationOverride `json:"destinationOverrides,omitempty"`
 }
 
 // WorkflowCatalog is setup-owned. It is intentionally narrow so application
@@ -258,6 +316,15 @@ func (s *SessionService) GetWorkflowEntryDescription(
 		return WorkflowEntryDescription{}, err
 	}
 
+	bindings, err := s.admission.DescribeWorkflowBindings(
+		ctx,
+		selection.Workflow,
+		selection.Bindings,
+	)
+	if err != nil {
+		return WorkflowEntryDescription{}, err
+	}
+
 	option, err := s.workflowCatalogOptionFor(ctx, selection.Workflow)
 	if err != nil {
 		return WorkflowEntryDescription{}, err
@@ -265,7 +332,27 @@ func (s *SessionService) GetWorkflowEntryDescription(
 	option.Availability = WorkflowOptionAvailabilityAvailable
 	option.AvailabilityReason = ""
 
-	return workflowEntryDescriptionFromProgram(option, program), nil
+	return workflowEntryDescriptionFromProgram(option, program, bindings), nil
+}
+
+func (s *SessionService) ListWorkflowBindingOptions(
+	ctx context.Context,
+	request WorkflowBindingOptionRequest,
+) ([]WorkflowBindingOption, error) {
+	selection, err := s.workflowSelectionForRequest(
+		ctx,
+		request.SessionID,
+		request.Selection,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return s.admission.ListWorkflowBindingOptions(
+		ctx,
+		selection.Workflow,
+		selection.Bindings,
+		request.BindingKey,
+	)
 }
 
 func (s *SessionService) PrepareWorkflowSubmission(
@@ -279,6 +366,11 @@ func (s *SessionService) PrepareWorkflowSubmission(
 	}
 	if err := request.Limits.Validate(); err != nil {
 		return WorkflowPreparationSummary{}, err
+	}
+	for _, override := range request.DestinationOverrides {
+		if err := override.Validate(); err != nil {
+			return WorkflowPreparationSummary{}, err
+		}
 	}
 
 	selection, err := s.workflowSelectionForRequest(
@@ -304,6 +396,7 @@ func (s *SessionService) PrepareWorkflowSubmission(
 	summary := WorkflowPreparationSummary{
 		Entry:        entry,
 		Participants: []WorkflowPreparationParticipant{},
+		Destinations: []WorkflowPreparationDestination{},
 	}
 
 	effectiveConfiguration := basesession.SessionConfiguration{}
@@ -326,6 +419,7 @@ func (s *SessionService) PrepareWorkflowSubmission(
 						Code:     "configuration_invalid",
 						Message:  prepareErr.Error(),
 						Severity: WorkflowPreparationSeverityError,
+						Subject:  &WorkflowPreparationSubject{ConfigurationField: "configuration"},
 					},
 				)
 				return summary, nil
@@ -355,15 +449,23 @@ func (s *SessionService) PrepareWorkflowSubmission(
 		effectiveConfiguration,
 		request.Bindings,
 	)
+	bindings, err = applyWorkflowBindingDestinationOverrides(
+		bindings,
+		request.DestinationOverrides,
+	)
+	if err != nil {
+		return WorkflowPreparationSummary{}, err
+	}
 
 	programSnapshot, prepareErr := s.admission.PrepareWorkflow(
 		ctx,
 		PreparationRequest{
-			Workflow:           selection.Workflow,
-			Input:              input,
-			Bindings:           bindings,
-			InvocationDefaults: &defaults,
-			TurnLimits:         turnLimits,
+			Workflow:             selection.Workflow,
+			Input:                input,
+			Bindings:             bindings,
+			InvocationDefaults:   &defaults,
+			TurnLimits:           turnLimits,
+			DestinationOverrides: request.DestinationOverrides,
 		},
 	)
 	if prepareErr != nil {
@@ -373,6 +475,7 @@ func (s *SessionService) PrepareWorkflowSubmission(
 				Code:     "workflow_preparation_failed",
 				Message:  prepareErr.Error(),
 				Severity: WorkflowPreparationSeverityError,
+				Subject:  &WorkflowPreparationSubject{ConfigurationField: "workflow"},
 			},
 		)
 		return summary, nil
@@ -409,6 +512,9 @@ func (s *SessionService) PrepareWorkflowSubmission(
 		summary.Participants = append(summary.Participants, participant)
 	}
 
+	summary.Destinations = workflowPreparationDestinations(
+		program,
+	)
 	summary.Ready = true
 	return summary, nil
 }
@@ -494,9 +600,11 @@ func (s *SessionService) effectiveWorkflowBindings(
 func workflowEntryDescriptionFromProgram(
 	option WorkflowCatalogOption,
 	program workflowsessionRuntime.WorkflowProgram,
+	bindings []WorkflowBindingDescriptor,
 ) WorkflowEntryDescription {
 	output := WorkflowEntryDescription{
 		Workflow: option,
+		Bindings: bindings,
 		AttachmentDestinations: []WorkflowEntryAttachmentDestination{{
 			Key:         string(WorkflowAttachmentDestinationSharedMessage),
 			DisplayName: "Shared message",
@@ -545,6 +653,15 @@ func workflowEntryDescriptionFromProgram(
 		)
 	}
 	return output
+}
+
+func workflowArtifactRef(
+	selection basesession.ArtifactSelection,
+) artifactModel.ArtifactRef {
+	return artifactModel.ArtifactRef{
+		RootID:     rootModel.RootID(selection.RootID),
+		ArtifactID: artifactModel.ArtifactID(selection.ArtifactID),
+	}
 }
 
 func workflowEntryInput(
@@ -642,4 +759,52 @@ func workflowParticipantDisplayName(
 		return "Workflow step"
 	}
 	return strings.Join(words, " ")
+}
+
+func workflowPreparationDestinations(
+	program workflowsessionRuntime.WorkflowProgram,
+) []WorkflowPreparationDestination {
+	output := []WorkflowPreparationDestination{}
+	_ = workflowsessionRuntime.WalkWorkflowBlock(
+		&program.Root,
+		workflowsessionRuntime.WorkflowTreeVisitor{
+			OnStep: func(node workflowsessionRuntime.WorkflowStepNode) error {
+				if node.Step.Call == nil ||
+					node.Step.Call.DeclarationPath == "" {
+					return nil
+				}
+				targetName := ""
+				if node.Step.Call.Target.Kind == workflowsessionRuntime.WorkflowValueLiteral {
+					targetName, _ = jsonutil.DecodeCanonicalValue[string](
+						node.Step.Call.Target.Literal,
+					)
+				}
+				target := program.Targets[targetName]
+				kind := workflowParticipantKindForTarget(target.Kind)
+				destination := WorkflowPreparationDestination{
+					Destination: workflowsessionRuntime.WorkflowDestinationRef{
+						Kind:     workflowsessionRuntime.WorkflowDestinationKindCall,
+						CallPath: node.Step.Call.DeclarationPath,
+					},
+					DisplayName: workflowParticipantDisplayName(
+						"",
+						kind,
+					),
+					TargetKind:        kind,
+					TargetDisplayName: workflowParticipantDisplayName("", kind),
+				}
+				switch target.Kind {
+				case workflowsessionRuntime.WorkflowTargetModel,
+					workflowsessionRuntime.WorkflowTargetAgent,
+					workflowsessionRuntime.WorkflowTargetProviderTool:
+					destination.ModelDisplayName = "Effective Model"
+					destination.ModelSource = "Workflow preparation"
+				default:
+				}
+				output = append(output, destination)
+				return nil
+			},
+		},
+	)
+	return output
 }

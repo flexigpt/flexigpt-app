@@ -45,29 +45,30 @@ func validatePreparedTargetTransport(
 		if mode == "" {
 			mode = workflowsessionRuntime.WorkflowCallModeInvoke
 		}
-		for _, use := range call.TargetUses {
-			target, found := program.Targets[use.Name]
+		targetNames := workflowCallTargetNames(*lowered, call.TargetUses)
+		for _, targetName := range targetNames {
+			target, found := program.Targets[targetName]
 			if !found {
 				return fmt.Errorf(
 					"%w: call %q target %q has no prepared target descriptor",
 					ErrBindingUnavailable,
 					call.Path,
-					use.Name,
+					targetName,
 				)
 			}
-			transport, found := transports[use.Name]
+			transport, found := transports[targetName]
 			if !found {
 				return fmt.Errorf(
 					"%w: target %q has no setup-owned transport capability",
 					ErrBindingUnavailable,
-					use.Name,
+					targetName,
 				)
 			}
 			if !transport.SupportsMode(mode) {
 				return fmt.Errorf(
 					"%w: target %q does not support call mode %q",
 					ErrBindingUnavailable,
-					use.Name,
+					targetName,
 					mode,
 				)
 			}
@@ -79,7 +80,7 @@ func validatePreparedTargetTransport(
 					"%w: call %q target %q requires the explicit typed model or agent invocation form",
 					ErrBindingUnavailable,
 					call.Path,
-					use.Name,
+					targetName,
 				)
 			}
 			for _, contextUse := range contextUses[call.Path] {
@@ -92,20 +93,27 @@ func validatePreparedTargetTransport(
 				return fmt.Errorf(
 					"%w: target %q does not support workflow context form %q",
 					ErrBindingUnavailable,
-					use.Name,
+					targetName,
 					contextUse.Name,
 				)
 			}
 
 			for _, port := range portUses[call.Path] {
-				if port.TargetName != "" && port.TargetName != use.Name {
+				// A destination override replaces a statically selected
+				// target with a prepared synthetic target name. A single
+				// selected target still uses the original call-port facts.
+				// Dynamic target sets retain target-specific filtering.
+				if port.TargetName != "" &&
+					len(targetNames) > 1 &&
+					port.TargetName != targetName {
 					continue
 				}
+
 				if !port.ContractKnown {
 					return fmt.Errorf(
 						"%w: target %q port %q has no prepared callable transport fact",
 						ErrBindingUnavailable,
-						use.Name,
+						targetName,
 						port.Name,
 					)
 				}
@@ -115,7 +123,7 @@ func validatePreparedTargetTransport(
 						return fmt.Errorf(
 							"%w: target %q does not support workflow input ports",
 							ErrBindingUnavailable,
-							use.Name,
+							targetName,
 						)
 					}
 				case string(workflowsessionRuntime.WorkflowPortDirectionOutput):
@@ -124,21 +132,21 @@ func validatePreparedTargetTransport(
 							return fmt.Errorf(
 								"%w: target %q does not support streamed output ports",
 								ErrBindingUnavailable,
-								use.Name,
+								targetName,
 							)
 						}
 					} else if !transport.OutputPorts {
 						return fmt.Errorf(
 							"%w: target %q does not support final output ports",
 							ErrBindingUnavailable,
-							use.Name,
+							targetName,
 						)
 					}
 				default:
 					return fmt.Errorf(
 						"%w: target %q port %q has an invalid direction",
 						ErrBindingUnavailable,
-						use.Name,
+						targetName,
 						port.Name,
 					)
 				}

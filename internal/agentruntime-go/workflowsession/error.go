@@ -1,5 +1,9 @@
 package workflowsession
 
+import "errors"
+
+var ErrInvalidWorkflowDestination = errors.New("workflow destination is invalid")
+
 const (
 	workflowChildCancelled            = "workflow_child_cancelled"
 	completionCancelled               = "completion_cancelled"

@@ -882,6 +882,20 @@ Application and executable verification remain separate completion states.
 - [x] Compose unified event envelopes and composed snapshots through the application service; expose paginated listing, search, projection, and semantic export through the dedicated Store wrapper.
 - [x] Add Base Turn graph provenance to the unified Turn snapshot without copying Base Turn state.
 - [x] Route edit-and-resend through unified submission, prepared conversation replacement, and Workflow Execution origin capture.
+- [x] Add sparse destination-scoped set and clear semantics for callable
+  binding selections and statically selected call destinations, including
+  Model or Agent invocation configuration, direct Tool arguments, and direct
+  Tool automatic-execution settings.
+- [ ] Extend destination target replacement to dynamic target-set call
+  destinations and add persistent destination-specific Session preferences.
+- [x] Capture accepted invocation configuration, destination overrides,
+  caller limits, Workflow display facts, and replacement facts on each
+  Execution origin.
+- [x] Add safe Execution presentation, result presence, direct-result media,
+  typed progress, WorkItem-to-Turn links, publication state, and stable
+  timestamp-plus-identity occurrence ordering facts.
+- [x] Add backend-owned action descriptors and explicit local-only authority facts.
+- [x] Add trigger registration creation, replacement, removal, listing, detail, and captured invocation projection contracts.
 - [x] Preserve historical Workflow Execution provenance as a first-class replacement relation.
 - [x] Coordinate closing barriers, triggers, cancellation, bounded cleanup, canonical deletion, and recovery.
 - [x] Add durable graph publication obligations and recoverable publication delivery.

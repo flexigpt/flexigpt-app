@@ -11,7 +11,9 @@ type WorkflowProjection struct {
 	SessionRevision basesession.Revision                `json:"workflowRevision"`
 	Activities      []Activity                          `json:"activities"`
 	Executions      []Execution                         `json:"executions"`
+	Presentations   []WorkflowExecutionPresentation     `json:"presentations"`
 	Publications    []ConversationPublicationProjection `json:"publications"`
+	Triggers        []TriggerRegistrationPresentation   `json:"triggers"`
 	StepOutcomes    []WorkflowStepOutcomeProjection     `json:"stepOutcomes"`
 }
 
@@ -42,7 +44,9 @@ func BuildWorkflowProjection(
 		SessionRevision: session.WorkflowRevision,
 		Activities:      []Activity{},
 		Executions:      []Execution{},
+		Presentations:   []WorkflowExecutionPresentation{},
 		Publications:    []ConversationPublicationProjection{},
+		Triggers:        []TriggerRegistrationPresentation{},
 		StepOutcomes:    []WorkflowStepOutcomeProjection{},
 	}
 	for _, activity := range session.Timeline {
@@ -90,7 +94,25 @@ func BuildWorkflowProjection(
 		}
 		if workflowExecution {
 			output.Executions = append(output.Executions, execution)
+			presentation := BuildExecutionPresentation(
+				execution,
+				output.Publications,
+			)
+			for index := range presentation.Actions {
+				presentation.Actions[index].ExpectedWorkflowRevision = session.WorkflowRevision
+			}
+			output.Presentations = append(
+				output.Presentations,
+				presentation,
+			)
 		}
 	}
+	for _, trigger := range session.Triggers {
+		output.Triggers = append(
+			output.Triggers,
+			BuildTriggerRegistrationPresentation(trigger),
+		)
+	}
+	sortTriggerPresentations(output.Triggers)
 	return output
 }

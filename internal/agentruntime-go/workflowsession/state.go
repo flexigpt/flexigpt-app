@@ -54,7 +54,7 @@ func StateFromSession(value Session) State {
 		Activities:             value.Timeline,
 		Executions:             value.Executions,
 		ConversationOwnership:  value.ConversationOwnership,
-		Triggers:               value.Triggers,
+		Triggers:               jsonutil.CloneJSONInValue(value.Triggers),
 		WorkflowEventSequence:  value.WorkflowEventSequence,
 		WorkflowCommands:       value.WorkflowCommands,
 	}
@@ -85,7 +85,7 @@ func SessionFromBase(
 		Timeline:               workflow.Activities,
 		Executions:             workflow.Executions,
 		ConversationOwnership:  workflow.ConversationOwnership,
-		Triggers:               workflow.Triggers,
+		Triggers:               jsonutil.CloneJSONInValue(workflow.Triggers),
 		WorkflowEventSequence:  workflow.WorkflowEventSequence,
 		WorkflowCommands:       workflow.WorkflowCommands,
 	}, nil

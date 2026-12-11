@@ -77,34 +77,36 @@ type WorkflowResultSourceReference struct {
 }
 
 type SubmitCommand struct {
-	Meta                      SessionCommandMeta                       `json:"meta"`
-	SessionID                 basesession.SessionID                    `json:"sessionID"`
-	ExecutionID               workflowsessionRuntime.ExecutionID       `json:"executionID,omitempty"`
-	Input                     SubmitInput                              `json:"input"`
-	Configuration             *basesession.SessionConfiguration        `json:"configuration,omitempty"`
-	Workflow                  *WorkflowSelectionRequest                `json:"workflowSelection,omitempty"`
-	Bindings                  map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
-	Limits                    *SubmitLimits                            `json:"limits,omitempty"`
-	ReplaceMessageID          basesession.MessageID                    `json:"replaceMessageID,omitempty"`
-	CarryForwardToolResultIDs []basesession.ToolResultID               `json:"carryForwardToolResultIDs,omitempty"`
-	ResultSource              *WorkflowResultSourceReference           `json:"resultSource,omitempty"`
+	Meta                      SessionCommandMeta                                   `json:"meta"`
+	SessionID                 basesession.SessionID                                `json:"sessionID"`
+	ExecutionID               workflowsessionRuntime.ExecutionID                   `json:"executionID,omitempty"`
+	Input                     SubmitInput                                          `json:"input"`
+	Configuration             *basesession.SessionConfiguration                    `json:"configuration,omitempty"`
+	Workflow                  *WorkflowSelectionRequest                            `json:"workflowSelection,omitempty"`
+	Bindings                  map[string]basesession.ArtifactSelection             `json:"bindings,omitempty"`
+	Limits                    *SubmitLimits                                        `json:"limits,omitempty"`
+	DestinationOverrides      []workflowsessionRuntime.WorkflowDestinationOverride `json:"destinationOverrides,omitempty"`
+	ReplaceMessageID          basesession.MessageID                                `json:"replaceMessageID,omitempty"`
+	CarryForwardToolResultIDs []basesession.ToolResultID                           `json:"carryForwardToolResultIDs,omitempty"`
+	ResultSource              *WorkflowResultSourceReference                       `json:"resultSource,omitempty"`
 }
 
 // SessionSubmitCommandIdentity is the caller-owned durable identity for a
 // unified submission. It deliberately excludes generated message, Base
 // subcommand, and Execution identities.
 type SessionSubmitCommandIdentity struct {
-	Meta                      SessionCommandMeta                       `json:"meta"`
-	SessionID                 basesession.SessionID                    `json:"sessionID"`
-	ExecutionID               workflowsessionRuntime.ExecutionID       `json:"executionID,omitempty"`
-	Input                     SubmitInput                              `json:"input"`
-	Configuration             *basesession.SessionConfiguration        `json:"configuration,omitempty"`
-	Workflow                  *WorkflowSelectionRequest                `json:"workflowSelection,omitempty"`
-	Bindings                  map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
-	Limits                    *SubmitLimits                            `json:"limits,omitempty"`
-	ReplaceMessageID          basesession.MessageID                    `json:"replaceMessageID,omitempty"`
-	CarryForwardToolResultIDs []basesession.ToolResultID               `json:"carryForwardToolResultIDs,omitempty"`
-	ResultSource              *WorkflowResultSourceReference           `json:"resultSource,omitempty"`
+	Meta                      SessionCommandMeta                                   `json:"meta"`
+	SessionID                 basesession.SessionID                                `json:"sessionID"`
+	ExecutionID               workflowsessionRuntime.ExecutionID                   `json:"executionID,omitempty"`
+	Input                     SubmitInput                                          `json:"input"`
+	Configuration             *basesession.SessionConfiguration                    `json:"configuration,omitempty"`
+	Workflow                  *WorkflowSelectionRequest                            `json:"workflowSelection,omitempty"`
+	Bindings                  map[string]basesession.ArtifactSelection             `json:"bindings,omitempty"`
+	Limits                    *SubmitLimits                                        `json:"limits,omitempty"`
+	DestinationOverrides      []workflowsessionRuntime.WorkflowDestinationOverride `json:"destinationOverrides,omitempty"`
+	ReplaceMessageID          basesession.MessageID                                `json:"replaceMessageID,omitempty"`
+	CarryForwardToolResultIDs []basesession.ToolResultID                           `json:"carryForwardToolResultIDs,omitempty"`
+	ResultSource              *WorkflowResultSourceReference                       `json:"resultSource,omitempty"`
 }
 
 type PublishExecutionResultCommand struct {
@@ -112,6 +114,38 @@ type PublishExecutionResultCommand struct {
 	SessionID   basesession.SessionID              `json:"sessionID"`
 	ExecutionID workflowsessionRuntime.ExecutionID `json:"executionID"`
 	Boundary    basesession.ConversationBoundary   `json:"boundary"`
+}
+
+type TriggerRegistrationCommand struct {
+	Meta              SessionCommandMeta                       `json:"meta"`
+	SessionID         basesession.SessionID                    `json:"sessionID"`
+	Workflow          *WorkflowSelectionRequest                `json:"workflowSelection,omitempty"`
+	Configuration     *basesession.SessionConfiguration        `json:"configuration,omitempty"`
+	Bindings          map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
+	Limits            *SubmitLimits                            `json:"limits,omitempty"`
+	TriggerNames      []string                                 `json:"triggerNames,omitempty"`
+	ReplaceTriggerIDs []workflowsessionRuntime.TriggerID       `json:"replaceTriggerIDs,omitempty"`
+}
+
+type RemoveTriggerRegistrationCommand struct {
+	Meta      SessionCommandMeta               `json:"meta"`
+	SessionID basesession.SessionID            `json:"sessionID"`
+	TriggerID workflowsessionRuntime.TriggerID `json:"triggerID"`
+}
+
+type UnifiedSessionPresentation struct {
+	AuthorityBoundary workflowsessionRuntime.WorkflowActionAuthority         `json:"authorityBoundary"`
+	Timeline          []UnifiedTimelineItem                                  `json:"timeline"`
+	Executions        []workflowsessionRuntime.WorkflowExecutionPresentation `json:"executions"`
+	Actions           []workflowsessionRuntime.WorkflowActionDescriptor      `json:"actions"`
+}
+
+type UnifiedTimelineItem struct {
+	Kind       string                           `json:"kind"`
+	OccurredAt int64                            `json:"occurredAtUnixMilli"`
+	TieBreaker string                           `json:"tieBreaker"`
+	Message    *basesession.ConversationMessage `json:"message,omitempty"`
+	Activity   *workflowsessionRuntime.Activity `json:"activity,omitempty"`
 }
 
 type SessionCommandRejectionOwner string
@@ -168,6 +202,7 @@ type SessionCommandReceipt struct {
 	WaitIDs                  []basesession.WaitID                `json:"waitIDs,omitempty"`
 	ActivityIDs              []workflowsessionRuntime.ActivityID `json:"activityIDs,omitempty"`
 	WorkItemIDs              []workflowsessionRuntime.WorkItemID `json:"workItemIDs,omitempty"`
+	TriggerIDs               []workflowsessionRuntime.TriggerID  `json:"triggerIDs,omitempty"`
 	AppInstanceIDs           []basesession.AppInstanceID         `json:"appInstanceIDs,omitempty"`
 	Rejection                *SessionCommandRejection            `json:"rejection,omitempty"`
 	PreparationFailure       *SessionPreparationFailure          `json:"preparationFailure,omitempty"`
@@ -184,6 +219,7 @@ type UnifiedSessionSnapshot struct {
 	ForegroundExecutionID workflowsessionRuntime.ExecutionID            `json:"foregroundExecutionID,omitempty"`
 	BaseEventSequence     uint64                                        `json:"baseEventSequence"`
 	WorkflowEventSequence uint64                                        `json:"workflowEventSequence"`
+	Presentation          UnifiedSessionPresentation                    `json:"presentation"`
 }
 
 type UnifiedSessionReadState string
@@ -215,8 +251,9 @@ type WorkflowTurnProvenance struct {
 // UnifiedTurnSnapshot preserves the complete Base Turn read model and adds
 // graph-owned provenance without duplicating Base Turn state.
 type UnifiedTurnSnapshot struct {
-	Base     basesession.TurnSnapshot `json:"base"`
-	Workflow []WorkflowTurnProvenance `json:"workflow,omitempty"`
+	Base     basesession.TurnSnapshot                          `json:"base"`
+	Workflow []WorkflowTurnProvenance                          `json:"workflow,omitempty"`
+	Actions  []workflowsessionRuntime.WorkflowActionDescriptor `json:"actions"`
 }
 
 type UnifiedSessionEventOwner string
@@ -528,6 +565,11 @@ func (s *SessionService) Submit(
 	if err := command.Limits.Validate(); err != nil {
 		return nil, err
 	}
+	for _, override := range command.DestinationOverrides {
+		if err := override.Validate(); err != nil {
+			return nil, err
+		}
+	}
 
 	identity := SessionSubmitCommandIdentity(command)
 	if existing, found, err := s.workflow.FindCommandReceipt(
@@ -680,6 +722,13 @@ func (s *SessionService) Submit(
 		effectiveConfiguration,
 		command.Bindings,
 	)
+	bindings, err = applyWorkflowBindingDestinationOverrides(
+		bindings,
+		command.DestinationOverrides,
+	)
+	if err != nil {
+		return nil, err
+	}
 
 	var turnLimits *basesession.TurnLimits
 	var executionLimits *workflowsessionRuntime.ExecutionBudget
@@ -698,12 +747,13 @@ func (s *SessionService) Submit(
 	program, err := s.admission.PrepareWorkflow(
 		ctx,
 		PreparationRequest{
-			Workflow:           selection.Workflow,
-			Input:              input,
-			Bindings:           bindings,
-			Interaction:        interaction,
-			InvocationDefaults: &defaults,
-			TurnLimits:         turnLimits,
+			Workflow:             selection.Workflow,
+			Input:                input,
+			Bindings:             bindings,
+			Interaction:          interaction,
+			InvocationDefaults:   &defaults,
+			TurnLimits:           turnLimits,
+			DestinationOverrides: command.DestinationOverrides,
 		},
 	)
 	if err != nil {
@@ -731,6 +781,23 @@ func (s *SessionService) Submit(
 	}
 	if preparedInput != nil {
 		origin.InputMessageID = preparedInput.Current.ID
+	}
+	option, optionErr := s.workflowCatalogOptionFor(
+		ctx,
+		selection.Workflow,
+	)
+	if optionErr == nil {
+		origin.Display = &workflowsessionRuntime.WorkflowExecutionDisplay{
+			WorkflowName:        option.DisplayName,
+			WorkflowDescription: option.Description,
+		}
+	}
+	origin.Invocation = &workflowsessionRuntime.WorkflowInvocation{
+		Input:                input,
+		Configuration:        effectiveConfiguration,
+		DestinationOverrides: command.DestinationOverrides,
+		TurnLimits:           turnLimits,
+		ExecutionLimits:      executionLimits,
 	}
 
 	workflowReceipt, err := s.workflow.SubmitSessionWork(
@@ -817,6 +884,164 @@ func (s *SessionService) DeleteSession(
 	return output, nil
 }
 
+func (s *SessionService) RegisterWorkflowTriggers(
+	ctx context.Context,
+	command TriggerRegistrationCommand,
+) (*SessionCommandReceipt, error) {
+	if err := command.Meta.Validate(); err != nil {
+		return nil, err
+	}
+	if err := command.Limits.Validate(); err != nil {
+		return nil, err
+	}
+	for _, name := range command.TriggerNames {
+		if err := basesession.ValidateID("trigger name", name); err != nil {
+			return nil, err
+		}
+	}
+
+	identity := command
+	if existing, found, err := s.workflow.FindCommandReceipt(
+		ctx,
+		command.SessionID,
+		command.Meta.workflowMeta(command.Meta.ID),
+		identity,
+	); err != nil || found {
+		if err != nil {
+			return nil, err
+		}
+		return s.receipt(ctx, command.SessionID, nil, existing), nil
+	}
+
+	selection, err := s.workflowSelectionForRequest(
+		ctx,
+		command.SessionID,
+		command.Workflow,
+	)
+	if err != nil {
+		return nil, err
+	}
+	baseSession, err := s.base.GetSession(ctx, command.SessionID)
+	if err != nil {
+		return nil, err
+	}
+	effectiveConfiguration := baseSession.Defaults
+	if command.Configuration != nil {
+		effectiveConfiguration, err = s.base.PrepareInvocationConfiguration(
+			ctx,
+			command.SessionID,
+			*command.Configuration,
+		)
+		if err != nil {
+			return nil, err
+		}
+	}
+	bindings := s.effectiveWorkflowBindings(
+		selection.Bindings,
+		effectiveConfiguration,
+		command.Bindings,
+	)
+
+	var turnLimits *basesession.TurnLimits
+	var executionLimits *workflowsessionRuntime.ExecutionBudget
+	if command.Limits != nil {
+		turnLimits = command.Limits.Turn
+		executionLimits = command.Limits.Execution
+	}
+	defaults := basesession.InvocationDefaultsFromConfiguration(
+		effectiveConfiguration,
+	)
+	program, err := s.admission.PrepareWorkflowTriggers(
+		ctx,
+		TriggerPreparationRequest{
+			Workflow:           selection.Workflow,
+			Bindings:           bindings,
+			InvocationDefaults: &defaults,
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	receipt, err := s.workflow.RegisterWorkflowTriggers(
+		ctx,
+		workflowsessionRuntime.RegisterWorkflowTriggersCommand{
+			Meta:            command.Meta.workflowMeta(command.Meta.ID),
+			SessionID:       command.SessionID,
+			Program:         program,
+			RegistrationKey: string(command.Meta.ID),
+			TriggerNames:    append([]string(nil), command.TriggerNames...),
+			ReplaceTriggerIDs: append(
+				[]workflowsessionRuntime.TriggerID(nil),
+				command.ReplaceTriggerIDs...,
+			),
+			Invocation: &workflowsessionRuntime.WorkflowTriggerInvocation{
+				Workflow:        selection.Workflow,
+				Bindings:        bindings,
+				Configuration:   effectiveConfiguration,
+				TurnLimits:      turnLimits,
+				ExecutionLimits: executionLimits,
+			},
+			CommandIdentity: identity,
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	return s.receipt(ctx, command.SessionID, nil, receipt), nil
+}
+
+func (s *SessionService) RemoveTriggerRegistration(
+	ctx context.Context,
+	command RemoveTriggerRegistrationCommand,
+) (*SessionCommandReceipt, error) {
+	if err := command.Meta.Validate(); err != nil {
+		return nil, err
+	}
+	receipt, err := s.workflow.RemoveTriggerRegistration(
+		ctx,
+		workflowsessionRuntime.RemoveTriggerRegistrationCommand{
+			Meta:      command.Meta.workflowMeta(command.Meta.ID),
+			SessionID: command.SessionID,
+			TriggerID: command.TriggerID,
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	return s.receipt(ctx, command.SessionID, nil, receipt), nil
+}
+
+func (s *SessionService) ListTriggerRegistrations(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+) ([]workflowsessionRuntime.TriggerRegistrationPresentation, error) {
+	session, err := s.workflow.GetSession(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	projection := workflowsessionRuntime.BuildWorkflowProjection(session)
+	return projection.Triggers, nil
+}
+
+func (s *SessionService) GetTriggerRegistration(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	triggerID workflowsessionRuntime.TriggerID,
+) (workflowsessionRuntime.TriggerRegistrationPresentation, error) {
+	values, err := s.ListTriggerRegistrations(ctx, sessionID)
+	if err != nil {
+		return workflowsessionRuntime.TriggerRegistrationPresentation{}, err
+	}
+	for _, value := range values {
+		if value.ID == triggerID {
+			return value, nil
+		}
+	}
+	return workflowsessionRuntime.TriggerRegistrationPresentation{},
+		errors.New("trigger registration is unavailable")
+}
+
 func (s *SessionService) PublishConversation(
 	ctx context.Context,
 	command workflowsessionRuntime.PublishConversationCommand,
@@ -884,6 +1109,7 @@ func (s *SessionService) GetSessionSnapshot(
 		ForegroundExecutionID: composed.ForegroundExecutionID,
 		BaseEventSequence:     baseSnapshot.Sequence,
 		WorkflowEventSequence: composed.WorkflowEventSequence,
+		Presentation:          buildUnifiedSessionPresentation(composed),
 	}, nil
 }
 
@@ -935,7 +1161,14 @@ func (s *SessionService) GetTurnSnapshot(
 	if err != nil {
 		return UnifiedTurnSnapshot{}, err
 	}
-	output := UnifiedTurnSnapshot{Base: baseSnapshot}
+	output := UnifiedTurnSnapshot{
+		Base: baseSnapshot,
+		Actions: baseTurnActionDescriptors(
+			baseSnapshot.SessionID,
+			baseSnapshot.SessionRevision,
+			baseSnapshot.Turn,
+		),
+	}
 
 	workflowSession, err := s.workflow.GetSession(ctx, baseSnapshot.SessionID)
 	if errors.Is(err, workflowsessionRuntime.ErrSessionNotFound) {
@@ -1336,6 +1569,7 @@ func (s *SessionService) receipt(
 		output.ActivityIDs = workflow.ActivityIDs
 		output.WorkItemIDs = workflow.WorkItemIDs
 		output.WaitIDs = workflow.WaitIDs
+		output.TriggerIDs = workflow.TriggerIDs
 		output.AppInstanceIDs = workflow.AppInstanceIDs
 		if len(output.MessageIDs) == 0 {
 			output.MessageIDs = workflow.MessageIDs
@@ -1403,6 +1637,7 @@ func receiptFromBase(
 		AlreadyActiveToolCallIDs: receipt.AlreadyActiveToolCallIDs,
 		WaitIDs:                  receipt.WaitIDs,
 		Message:                  receipt.Message,
+		TriggerIDs:               nil,
 	}
 	if receipt.PreparationFailure != nil {
 		output.PreparationFailure = &SessionPreparationFailure{

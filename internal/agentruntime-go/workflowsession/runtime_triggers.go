@@ -35,26 +35,30 @@ type TriggerRegistrationState string
 const (
 	TriggerRegistrationStateActive   TriggerRegistrationState = "active"
 	TriggerRegistrationStateDisabled TriggerRegistrationState = "disabled"
+	TriggerRegistrationStateRemoved  TriggerRegistrationState = "removed"
 )
 
 type TriggerOccurrenceState string
 
 type TriggerRegistration struct {
-	ID                   TriggerID                `json:"id"`
-	Workflow             basesession.ArtifactPin  `json:"workflow"`
-	Program              ProgramSnapshot          `json:"program"`
-	TriggerName          string                   `json:"triggerName"`
-	Kind                 WorkflowTriggerKind      `json:"kind"`
-	State                TriggerRegistrationState `json:"state"`
-	NextOccurrence       *time.Time               `json:"nextOccurrence,omitempty"`
-	LastOccurrence       *time.Time               `json:"lastOccurrence,omitempty"`
-	LastLocalOccurrence  string                   `json:"lastLocalOccurrence,omitempty"`
-	NextLocalOccurrence  string                   `json:"nextLocalOccurrence,omitempty"`
-	LocalOccurrenceSlots []string                 `json:"localOccurrenceSlots,omitempty"`
-	Occurrences          []TriggerOccurrence      `json:"occurrences,omitempty"`
-	Queue                []TriggerOccurrenceID    `json:"queue,omitempty"`
-	CreatedAt            time.Time                `json:"createdAt"`
-	UpdatedAt            time.Time                `json:"updatedAt"`
+	ID                   TriggerID                  `json:"id"`
+	Workflow             basesession.ArtifactPin    `json:"workflow"`
+	Program              ProgramSnapshot            `json:"program"`
+	TriggerName          string                     `json:"triggerName"`
+	Kind                 WorkflowTriggerKind        `json:"kind"`
+	State                TriggerRegistrationState   `json:"state"`
+	Revision             uint64                     `json:"revision"`
+	Invocation           *WorkflowTriggerInvocation `json:"invocation,omitempty"`
+	ReplacedBy           TriggerID                  `json:"replacedBy,omitempty"`
+	NextOccurrence       *time.Time                 `json:"nextOccurrence,omitempty"`
+	LastOccurrence       *time.Time                 `json:"lastOccurrence,omitempty"`
+	LastLocalOccurrence  string                     `json:"lastLocalOccurrence,omitempty"`
+	NextLocalOccurrence  string                     `json:"nextLocalOccurrence,omitempty"`
+	LocalOccurrenceSlots []string                   `json:"localOccurrenceSlots,omitempty"`
+	Occurrences          []TriggerOccurrence        `json:"occurrences,omitempty"`
+	Queue                []TriggerOccurrenceID      `json:"queue,omitempty"`
+	CreatedAt            time.Time                  `json:"createdAt"`
+	UpdatedAt            time.Time                  `json:"updatedAt"`
 }
 
 type TriggerOccurrence struct {
@@ -107,12 +111,22 @@ func (r *TriggerRegistration) Validate() error {
 		return errors.New("trigger registration kind is invalid")
 	}
 	switch r.State {
-	case TriggerRegistrationStateActive, TriggerRegistrationStateDisabled:
+	case TriggerRegistrationStateActive, TriggerRegistrationStateDisabled, TriggerRegistrationStateRemoved:
 	default:
 		return errors.New("trigger registration state is invalid")
 	}
 	if r.CreatedAt.IsZero() || r.UpdatedAt.IsZero() {
 		return errors.New("trigger registration timestamps are required")
+	}
+	if r.Invocation != nil {
+		if err := r.Invocation.Validate(); err != nil {
+			return err
+		}
+	}
+	if r.ReplacedBy != "" {
+		if err := validateID("trigger replacement id", string(r.ReplacedBy)); err != nil {
+			return err
+		}
 	}
 	if r.NextOccurrence != nil && r.Kind != WorkflowTriggerKindSchedule {
 		return errors.New("event trigger registration has a schedule occurrence")
@@ -316,58 +330,99 @@ func (r *Runtime) cancelTriggerLocked(
 func workflowTriggerRegistrationID(
 	program ProgramSnapshot,
 	name string,
+	registrationKey string,
 ) (TriggerID, error) {
 	if program.Artifact == nil {
 		return "", errors.New("workflow trigger program has no artifact pin")
 	}
-	value := TriggerID(strings.Join([]string{
+	value := strings.Join([]string{
 		"workflow-trigger",
 		program.Artifact.RootID,
 		program.Artifact.ArtifactID,
 		program.Artifact.Digest,
 		name,
-	}, ":"))
-	if err := validateID("trigger registration ID", string(value)); err != nil {
+	}, ":")
+	if registrationKey != "" {
+		value += ":" + registrationKey
+	}
+	if err := validateID("trigger registration ID", value); err != nil {
 		return "", err
 	}
-	return value, nil
+	return TriggerID(value), nil
 }
 
 func (r *Runtime) registerWorkflowTriggersLocked(
 	session *Session,
-	program ProgramSnapshot,
 	workflow WorkflowProgram,
-) error {
+	command RegisterWorkflowTriggersCommand,
+) ([]TriggerID, error) {
 	if session == nil {
-		return errors.New("trigger registration session is unavailable")
+		return nil, errors.New("trigger registration session is unavailable")
 	}
 	if len(workflow.Triggers) == 0 {
-		return nil
+		return nil, nil
 	}
+	if command.RegistrationKey != "" {
+		if err := validateID(
+			"trigger registration key",
+			command.RegistrationKey,
+		); err != nil {
+			return nil, err
+		}
+	}
+	requested := make(map[string]struct{}, len(command.TriggerNames))
+	for _, name := range command.TriggerNames {
+		if err := validateID("trigger registration name", name); err != nil {
+			return nil, err
+		}
+		requested[name] = struct{}{}
+	}
+	for _, id := range command.ReplaceTriggerIDs {
+		if mutableTriggerRegistration(session, id) == nil {
+			return nil, errors.New("trigger registration replacement is unavailable")
+		}
+	}
+
 	now := r.now()
+	created := make([]TriggerID, 0, len(workflow.Triggers))
 	for _, trigger := range workflow.Triggers {
-		id, idErr := workflowTriggerRegistrationID(program, trigger.Name)
+		if len(requested) != 0 {
+			if _, found := requested[trigger.Name]; !found {
+				continue
+			}
+		}
+		id, idErr := workflowTriggerRegistrationID(
+			command.Program,
+			trigger.Name,
+			command.RegistrationKey,
+		)
 		if idErr != nil {
-			return idErr
+			return nil, idErr
 		}
 		existing := mutableTriggerRegistration(session, id)
 		if existing != nil {
-			if existing.Workflow != *program.Artifact {
-				return errors.New("workflow trigger registration pin changed")
+			if existing.Workflow != *command.Program.Artifact {
+				return nil, errors.New("workflow trigger registration pin changed")
 			}
+			created = append(created, id)
 			continue
 		}
 		registration := TriggerRegistration{
 			ID:          id,
-			Workflow:    *program.Artifact,
-			Program:     cloneTriggerProgram(program),
+			Workflow:    *command.Program.Artifact,
+			Program:     cloneTriggerProgram(command.Program),
 			TriggerName: trigger.Name,
 			Kind:        trigger.Kind(),
 			State:       TriggerRegistrationStateActive,
+			Revision:    1,
 			Occurrences: []TriggerOccurrence{},
 			Queue:       []TriggerOccurrenceID{},
 			CreatedAt:   now,
 			UpdatedAt:   now,
+		}
+		if command.Invocation != nil {
+			value := jsonutil.CloneJSONInValue(*command.Invocation)
+			registration.Invocation = &value
 		}
 		if trigger.Schedule != nil {
 			next, local, nextErr := workflowTriggerNextOccurrence(
@@ -376,17 +431,37 @@ func (r *Runtime) registerWorkflowTriggersLocked(
 				nil,
 			)
 			if nextErr != nil {
-				return nextErr
+				return nil, nextErr
 			}
 			registration.NextOccurrence = &next
 			registration.NextLocalOccurrence = local
 		}
 		if err := registration.Validate(); err != nil {
-			return err
+			return nil, err
 		}
 		session.Triggers = append(session.Triggers, registration)
+		created = append(created, id)
 	}
-	return nil
+	if len(requested) != 0 && len(created) == 0 {
+		return nil, errors.New("requested trigger declaration is unavailable")
+	}
+
+	replacement := TriggerID("")
+	if len(created) != 0 {
+		replacement = created[0]
+	}
+	for _, id := range command.ReplaceTriggerIDs {
+		current := mutableTriggerRegistration(session, id)
+		if current == nil || current.ID == replacement {
+			continue
+		}
+		r.cancelTriggerLocked(session.ID, current.ID)
+		current.State = TriggerRegistrationStateRemoved
+		current.ReplacedBy = replacement
+		current.Revision++
+		current.UpdatedAt = now
+	}
+	return created, nil
 }
 
 func cloneTriggerProgram(value ProgramSnapshot) ProgramSnapshot {

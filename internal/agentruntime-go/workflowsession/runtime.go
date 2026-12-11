@@ -462,6 +462,16 @@ func (r *Runtime) RegisterWorkflowTriggers(
 	if err != nil {
 		return nil, err
 	}
+	if command.Invocation != nil {
+		if err := command.Invocation.Validate(); err != nil {
+			return nil, err
+		}
+	}
+	for _, id := range command.ReplaceTriggerIDs {
+		if err := validateID("replaced trigger registration id", string(id)); err != nil {
+			return nil, err
+		}
+	}
 
 	receipt, err := r.changeSession(
 		ctx,
@@ -484,12 +494,13 @@ func (r *Runtime) RegisterWorkflowTriggers(
 					Message:   "workflow trigger interpreter is unavailable",
 				}, nil
 			}
-			if err := r.registerWorkflowTriggersLocked(
+			triggerIDs, registerErr := r.registerWorkflowTriggersLocked(
 				session,
-				command.Program,
 				workflowProgram,
-			); err != nil {
-				return nil, err
+				command,
+			)
+			if registerErr != nil {
+				return nil, registerErr
 			}
 
 			r.touchSessionLocked(session)
@@ -498,6 +509,7 @@ func (r *Runtime) RegisterWorkflowTriggers(
 				Accepted:        true,
 				SessionID:       session.ID,
 				SessionRevision: workflowSessionRevision(session),
+				TriggerIDs:      triggerIDs,
 			}, nil
 		},
 	)
@@ -3268,7 +3280,15 @@ func commandFingerprintPayload(value any) any {
 		}
 	case RegisterWorkflowTriggersCommand:
 		if command.CommandIdentity != nil {
-			return *command.CommandIdentity
+			// WorkflowCommandService supplies the historic typed pointer.
+			// WorkflowSession service supplies its complete request value.
+			// Both forms must fingerprint the same caller-owned identity
+			// that was used for duplicate lookup before preparation.
+			if identity, typed := command.CommandIdentity.(*WorkflowTriggerRegistrationCommandIdentity); typed &&
+				identity != nil {
+				return *identity
+			}
+			return command.CommandIdentity
 		}
 	}
 	return value

@@ -97,6 +97,12 @@ func (o WorkflowExecutionOrigin) Validate() error {
 			return err
 		}
 	}
+
+	if o.Display != nil {
+		if err := o.Display.Validate(); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -1271,6 +1277,22 @@ func (r BaseTurnReference) Validate() error {
 			return errors.New("base turn control command is duplicated")
 		}
 		seen[control.CommandID] = struct{}{}
+	}
+	return nil
+}
+
+func (v WorkflowTriggerInvocation) Validate() error {
+	if err := basesession.ValidateArtifactSelection(v.Workflow); err != nil {
+		return err
+	}
+	if err := validateWorkflowBindingSelections(v.Bindings); err != nil {
+		return err
+	}
+	if err := basesession.ValidateTurnLimits(v.TurnLimits); err != nil {
+		return err
+	}
+	if v.ExecutionLimits != nil {
+		return v.ExecutionLimits.Validate()
 	}
 	return nil
 }

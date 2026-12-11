@@ -59,6 +59,66 @@ type WorkflowSelection struct {
 	UpdatedAt  time.Time                                `json:"updatedAt"`
 }
 
+// WorkflowDestinationKind identifies a stable user-addressable Workflow
+// destination. A call destination owns one invocation configuration. A
+// binding destination owns a callable binding selection.
+type WorkflowDestinationKind string
+
+const (
+	WorkflowDestinationKindCall    WorkflowDestinationKind = "call"
+	WorkflowDestinationKindBinding WorkflowDestinationKind = "binding"
+)
+
+type WorkflowDestinationRef struct {
+	Kind       WorkflowDestinationKind `json:"kind"`
+	CallPath   string                  `json:"callPath,omitempty"`
+	BindingKey string                  `json:"bindingKey,omitempty"`
+}
+
+type WorkflowDestinationOverrideState string
+
+const (
+	WorkflowDestinationOverrideSet   WorkflowDestinationOverrideState = "set"
+	WorkflowDestinationOverrideClear WorkflowDestinationOverrideState = "clear"
+)
+
+// WorkflowDirectOperationSettings is the currently supported explicit
+// destination-scoped setting set for direct Workflow Tool operations.
+type WorkflowDirectOperationSettings struct {
+	Arguments jsonutil.CanonicalValue `json:"arguments,omitempty"`
+	Automatic *bool                   `json:"automatic,omitempty"`
+}
+
+// WorkflowDestinationOverride preserves one sparse caller choice. Omission
+// means inherit. Clear removes only the destination-specific caller choice.
+type WorkflowDestinationOverride struct {
+	Destination   WorkflowDestinationRef                  `json:"destination"`
+	State         WorkflowDestinationOverrideState        `json:"state"`
+	Target        *basesession.ArtifactSelection          `json:"target,omitempty"`
+	Configuration *basesession.InvocationDefaultsOverride `json:"configuration,omitempty"`
+	Direct        *WorkflowDirectOperationSettings        `json:"direct,omitempty"`
+}
+
+// WorkflowInvocation captures accepted public invocation facts. Base Turn
+// operation preparation remains the immutable detailed execution evidence.
+type WorkflowInvocation struct {
+	Input                jsonutil.CanonicalValue          `json:"input"`
+	Configuration        basesession.SessionConfiguration `json:"configuration"`
+	DestinationOverrides []WorkflowDestinationOverride    `json:"destinationOverrides,omitempty"`
+	TurnLimits           *basesession.TurnLimits          `json:"turnLimits,omitempty"`
+	ExecutionLimits      *ExecutionBudget                 `json:"executionLimits,omitempty"`
+}
+
+// WorkflowTriggerInvocation captures the selection and invocation facts used
+// when a trigger registration was created or replaced.
+type WorkflowTriggerInvocation struct {
+	Workflow        basesession.ArtifactSelection            `json:"workflow"`
+	Bindings        map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
+	Configuration   basesession.SessionConfiguration         `json:"configuration"`
+	TurnLimits      *basesession.TurnLimits                  `json:"turnLimits,omitempty"`
+	ExecutionLimits *ExecutionBudget                         `json:"executionLimits,omitempty"`
+}
+
 const WorkflowInitializationIntentKind = "workflowSession/v1"
 
 // WorkflowInitializationPayload is encoded into the BaseSession-neutral
@@ -106,6 +166,8 @@ type WorkflowExecutionOrigin struct {
 	InputMessageID      basesession.MessageID                    `json:"inputMessageID,omitempty"`
 	ReplacesMessageID   basesession.MessageID                    `json:"replacesMessageID,omitempty"`
 	ReplacesExecutionID ExecutionID                              `json:"replacesExecutionID,omitempty"`
+	Invocation          *WorkflowInvocation                      `json:"invocation,omitempty"`
+	Display             *WorkflowExecutionDisplay                `json:"display,omitempty"`
 }
 
 // SessionClosing is the durable application close barrier. It prevents new
@@ -1502,6 +1564,7 @@ type CommandReceipt struct {
 	MessageIDs        []basesession.MessageID     `json:"messageIDs,omitempty"`
 	WaitIDs           []basesession.WaitID        `json:"waitIDs,omitempty"`
 	AppInstanceIDs    []basesession.AppInstanceID `json:"appInstanceIDs,omitempty"`
+	TriggerIDs        []TriggerID                 `json:"triggerIDs,omitempty"`
 	Message           string                      `json:"message,omitempty"`
 }
 
@@ -1561,10 +1624,22 @@ type WorkflowTriggerRegistrationCommandIdentity struct {
 }
 
 type RegisterWorkflowTriggersCommand struct {
-	Meta            CommandMeta                                 `json:"meta"`
-	SessionID       basesession.SessionID                       `json:"sessionID"`
-	Program         ProgramSnapshot                             `json:"program"`
-	CommandIdentity *WorkflowTriggerRegistrationCommandIdentity `json:"-"`
+	Meta              CommandMeta                `json:"meta"`
+	SessionID         basesession.SessionID      `json:"sessionID"`
+	Program           ProgramSnapshot            `json:"program"`
+	RegistrationKey   string                     `json:"registrationKey,omitempty"`
+	TriggerNames      []string                   `json:"triggerNames,omitempty"`
+	ReplaceTriggerIDs []TriggerID                `json:"replaceTriggerIDs,omitempty"`
+	Invocation        *WorkflowTriggerInvocation `json:"invocation,omitempty"`
+	CommandIdentity   any                        `json:"-"`
+}
+
+// RemoveTriggerRegistrationCommand retires a registration from future
+// delivery while retaining historical Execution provenance.
+type RemoveTriggerRegistrationCommand struct {
+	Meta      CommandMeta           `json:"meta"`
+	SessionID basesession.SessionID `json:"sessionID"`
+	TriggerID TriggerID             `json:"triggerID"`
 }
 
 type SelectWorkflowCommand struct {

@@ -170,12 +170,13 @@ func NewAdmission(
 // PreparationRequest is the setup-owned request for one input-bound Workflow
 // ProgramSnapshot. Session Runtime never receives this selection request.
 type PreparationRequest struct {
-	Workflow           basesession.ArtifactSelection
-	Input              jsonutil.CanonicalValue
-	Bindings           map[string]basesession.ArtifactSelection
-	Interaction        *workflowsessionRuntime.WorkflowInteraction
-	InvocationDefaults *basesession.InvocationDefaults
-	TurnLimits         *basesession.TurnLimits
+	Workflow             basesession.ArtifactSelection
+	Input                jsonutil.CanonicalValue
+	Bindings             map[string]basesession.ArtifactSelection
+	Interaction          *workflowsessionRuntime.WorkflowInteraction
+	InvocationDefaults   *basesession.InvocationDefaults
+	TurnLimits           *basesession.TurnLimits
+	DestinationOverrides []workflowsessionRuntime.WorkflowDestinationOverride
 }
 
 // TriggerPreparationRequest is the setup-owned request for one input-unbound
@@ -203,6 +204,12 @@ func (a *Admission) PrepareWorkflow(
 	if err := basesession.ValidateTurnLimits(request.TurnLimits); err != nil {
 		return workflowsessionRuntime.ProgramSnapshot{}, err
 	}
+	callOverrides, err := workflowCallDestinationOverrides(
+		request.DestinationOverrides,
+	)
+	if err != nil {
+		return workflowsessionRuntime.ProgramSnapshot{}, err
+	}
 
 	ref := artifactModel.ArtifactRef{
 		RootID:     rootModel.RootID(request.Workflow.RootID),
@@ -217,6 +224,8 @@ func (a *Admission) PrepareWorkflow(
 		request.InvocationDefaults,
 		request.Bindings,
 		request.Interaction,
+		nil,
+		callOverrides,
 	)
 	if err != nil {
 		return workflowsessionRuntime.ProgramSnapshot{}, err
@@ -262,6 +271,7 @@ func (a *Admission) PrepareWorkflowTemplate(
 		defaults,
 		bindings,
 		nil,
+		nil, nil,
 	)
 
 	return result.Program, err
@@ -327,6 +337,7 @@ func (a *Admission) prepareWorkflowTriggers(
 		defaults,
 		bindings,
 		nil,
+		nil, nil,
 	)
 	if err != nil {
 		return workflowsessionRuntime.ProgramSnapshot{}, err
@@ -468,6 +479,8 @@ func (a *Admission) admitRoot(
 	defaults *basesession.InvocationDefaults,
 	bindings map[string]basesession.ArtifactSelection,
 	interaction *workflowsessionRuntime.WorkflowInteraction,
+	inheritedOwnerModel *basesession.ArtifactPin,
+	destinationOverrides map[string]workflowsessionRuntime.WorkflowDestinationOverride,
 ) (workflowsessionRuntime.WorkflowAdmissionResult, error) {
 	plan, err := a.workflows.ResolvePlan(ctx, ref)
 	if err != nil {
@@ -496,6 +509,7 @@ func (a *Admission) admitRoot(
 		bindings,
 		interaction,
 		nil,
+		destinationOverrides,
 	)
 }
 
@@ -510,6 +524,7 @@ func (a *Admission) admitPlanned(
 	bindings map[string]basesession.ArtifactSelection,
 	interaction *workflowsessionRuntime.WorkflowInteraction,
 	inheritedOwnerModel *basesession.ArtifactPin,
+	destinationOverrides map[string]workflowsessionRuntime.WorkflowDestinationOverride,
 ) (workflowsessionRuntime.WorkflowAdmissionResult, error) {
 	if selection.RootID != string(plan.artifact.RootID) ||
 		selection.ArtifactID != string(plan.artifact.ArtifactID) {
@@ -579,6 +594,19 @@ func (a *Admission) admitPlanned(
 	if err != nil {
 		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
 	}
+	if err := a.applyDestinationOverrides(
+		ctx,
+		plan,
+		plan.facts.Document,
+		&program,
+		closure,
+		defaults,
+		&ownerModel,
+		destinationOverrides,
+		targetTransports,
+	); err != nil {
+		return workflowsessionRuntime.WorkflowAdmissionResult{}, err
+	}
 
 	if inputBound {
 		if err := prepareWorkflowLLMInvocations(
@@ -587,6 +615,7 @@ func (a *Admission) admitPlanned(
 			defaults,
 			plan.facts.Inventory,
 			&program,
+			destinationOverrides,
 		); err != nil {
 			return workflowsessionRuntime.WorkflowAdmissionResult{}, err
 		}
@@ -873,6 +902,7 @@ func (a *Admission) bindTarget(
 			nil,
 			nil,
 			inheritedOwner,
+			nil,
 		)
 		if err != nil {
 			return workflowsessionRuntime.WorkflowTarget{}, err

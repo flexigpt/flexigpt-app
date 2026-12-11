@@ -163,23 +163,24 @@ type WorkflowStep struct {
 }
 
 type WorkflowCall struct {
-	Target                 WorkflowValue                   `json:"target"`
-	AllowedTargets         []string                        `json:"allowedTargets,omitempty"`
-	AllowedTargetSet       string                          `json:"allowedTargetSet,omitempty"`
-	Input                  WorkflowValue                   `json:"input"`
-	Context                WorkflowValue                   `json:"context"`
-	DeclarationPath        string                          `json:"declarationPath"`
-	Ports                  []WorkflowPortBinding           `json:"ports,omitempty"`
-	Contract               *WorkflowCallableInterface      `json:"contract,omitempty"`
-	SetContract            *WorkflowCallableInterface      `json:"setContract,omitempty"`
-	Mode                   WorkflowCallMode                `json:"mode,omitempty"`
-	Lifetime               WorkflowChildLifetime           `json:"lifetime,omitempty"`
-	Conversation           *WorkflowValue                  `json:"conversation,omitempty"`
-	Ownership              *WorkflowChildOwnership         `json:"ownership,omitempty"`
-	OnCompletion           WorkflowHandoffCompletionPolicy `json:"onCompletion,omitempty"`
-	InternalLifecycleChild bool                            `json:"internalLifecycleChild,omitempty"`
-	LLMTemplate            *WorkflowLLMInvocationTemplate  `json:"llmTemplate,omitempty"`
-	CapturedLLMInvocation  *CapturedWorkflowLLMInvocation  `json:"capturedLLMInvocation,omitempty"`
+	Target                 WorkflowValue                    `json:"target"`
+	AllowedTargets         []string                         `json:"allowedTargets,omitempty"`
+	AllowedTargetSet       string                           `json:"allowedTargetSet,omitempty"`
+	Input                  WorkflowValue                    `json:"input"`
+	Context                WorkflowValue                    `json:"context"`
+	DeclarationPath        string                           `json:"declarationPath"`
+	Ports                  []WorkflowPortBinding            `json:"ports,omitempty"`
+	Contract               *WorkflowCallableInterface       `json:"contract,omitempty"`
+	SetContract            *WorkflowCallableInterface       `json:"setContract,omitempty"`
+	Mode                   WorkflowCallMode                 `json:"mode,omitempty"`
+	Lifetime               WorkflowChildLifetime            `json:"lifetime,omitempty"`
+	Conversation           *WorkflowValue                   `json:"conversation,omitempty"`
+	Ownership              *WorkflowChildOwnership          `json:"ownership,omitempty"`
+	OnCompletion           WorkflowHandoffCompletionPolicy  `json:"onCompletion,omitempty"`
+	InternalLifecycleChild bool                             `json:"internalLifecycleChild,omitempty"`
+	LLMTemplate            *WorkflowLLMInvocationTemplate   `json:"llmTemplate,omitempty"`
+	CapturedLLMInvocation  *CapturedWorkflowLLMInvocation   `json:"capturedLLMInvocation,omitempty"`
+	DirectSettings         *WorkflowDirectOperationSettings `json:"directSettings,omitempty"`
 
 	// RetrySourceTurnID exists only while a retry boundary prepares its next
 	// Model or Agent child. The next BaseTurnWork reconstructs admission from
@@ -2898,6 +2899,11 @@ func (c WorkflowCall) Validate() error {
 	}
 	if c.CapturedLLMInvocation != nil {
 		if err := c.CapturedLLMInvocation.Validate(); err != nil {
+			return err
+		}
+	}
+	if c.DirectSettings != nil {
+		if err := c.DirectSettings.Validate(); err != nil {
 			return err
 		}
 	}

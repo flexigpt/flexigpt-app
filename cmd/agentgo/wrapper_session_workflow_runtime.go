@@ -237,6 +237,22 @@ func (w *WorkflowSessionWrapper) GetWorkflowEntryDescription(
 	)
 }
 
+func (w *WorkflowSessionWrapper) ListWorkflowBindingOptions(
+	request workflowruntime.WorkflowBindingOptionRequest,
+) ([]workflowruntime.WorkflowBindingOption, error) {
+	return withUnifiedSessionService(
+		w,
+		func(
+			service *workflowruntime.SessionService,
+		) ([]workflowruntime.WorkflowBindingOption, error) {
+			return service.ListWorkflowBindingOptions(
+				context.Background(),
+				request,
+			)
+		},
+	)
+}
+
 func (w *WorkflowSessionWrapper) PrepareWorkflowSubmission(
 	request workflowruntime.WorkflowPreparationRequest,
 ) (workflowruntime.WorkflowPreparationSummary, error) {
@@ -500,6 +516,72 @@ func (w *WorkflowSessionWrapper) ResolveDirectToolWait(
 	)
 }
 
+func (w *WorkflowSessionWrapper) RegisterWorkflowTriggers(
+	command workflowruntime.TriggerRegistrationCommand,
+) (*workflowruntime.SessionCommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(
+			service *workflowruntime.SessionService,
+		) (*workflowruntime.SessionCommandReceipt, error) {
+			return service.RegisterWorkflowTriggers(
+				context.Background(),
+				command,
+			)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) RemoveTriggerRegistration(
+	command workflowruntime.RemoveTriggerRegistrationCommand,
+) (*workflowruntime.SessionCommandReceipt, error) {
+	return withUnifiedSessionService(
+		w,
+		func(
+			service *workflowruntime.SessionService,
+		) (*workflowruntime.SessionCommandReceipt, error) {
+			return service.RemoveTriggerRegistration(
+				context.Background(),
+				command,
+			)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) ListTriggerRegistrations(
+	sessionID basesession.SessionID,
+) ([]workflowsessionRuntime.TriggerRegistrationPresentation, error) {
+	return withUnifiedSessionService(
+		w,
+		func(
+			service *workflowruntime.SessionService,
+		) ([]workflowsessionRuntime.TriggerRegistrationPresentation, error) {
+			return service.ListTriggerRegistrations(
+				context.Background(),
+				sessionID,
+			)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) GetTriggerRegistration(
+	sessionID basesession.SessionID,
+	triggerID workflowsessionRuntime.TriggerID,
+) (workflowsessionRuntime.TriggerRegistrationPresentation, error) {
+	return withUnifiedSessionService(
+		w,
+		func(
+			service *workflowruntime.SessionService,
+		) (workflowsessionRuntime.TriggerRegistrationPresentation, error) {
+			return service.GetTriggerRegistration(
+				context.Background(),
+				sessionID,
+				triggerID,
+			)
+		},
+	)
+}
+
 func (w *WorkflowSessionWrapper) SetTriggerRegistrationState(
 	command workflowsessionRuntime.SetTriggerRegistrationStateCommand,
 ) (*workflowruntime.SessionCommandReceipt, error) {
@@ -758,6 +840,7 @@ func workflowSessionReceiptFromRuntime(
 		WaitIDs:           receipt.WaitIDs,
 		AppInstanceIDs:    receipt.AppInstanceIDs,
 		MessageIDs:        receipt.MessageIDs,
+		TriggerIDs:        receipt.TriggerIDs,
 		Message:           receipt.Message,
 	}
 	if !receipt.Accepted {
