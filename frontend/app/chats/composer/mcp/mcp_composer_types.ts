@@ -13,6 +13,7 @@ import type {
 	MCPToolCapability,
 	MCPTransportType,
 } from '@/spec/mcp';
+import type { SessionArtifactSelection } from '@/spec/session/base_core';
 import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/spec/session/ui_mcp';
 import { MCPToolExposure } from '@/spec/session/base_mcp';
 
@@ -36,6 +37,7 @@ export interface MCPComposerServerOption {
 
 export interface MCPComposerServerSelection {
 	server: MCPRuntimeServerID;
+	artifact?: SessionArtifactSelection;
 	snapshotDigest?: string;
 	toolExposure: MCPToolExposure;
 	selectedTools: UIMCPRuntimeToolSelection[];
@@ -43,29 +45,6 @@ export interface MCPComposerServerSelection {
 	selectedResourceTemplates: MCPRuntimeResourceTemplateSelection[];
 	selectedPrompts: MCPRuntimePromptSelection[];
 	includeServerInstructions?: boolean;
-}
-
-/**
- * This mirrors the Session Runtime Agent MCP baseline:
- *
- * - all model-visible server tools are exposed;
- * - no explicit resource or prompt selection is added;
- * - server instructions are included.
- *
- * The Composer uses this only as an inherited projection. It is never sent as
- * a Session `Add` unless the user edits the inherited row.
- */
-export function agentBaselineMCPSelection(option: MCPComposerServerOption): MCPComposerServerSelection {
-	return {
-		server: option.runtimeServerID,
-		snapshotDigest: option.runtime?.snapshotDigest,
-		toolExposure: MCPToolExposure.All,
-		selectedTools: [],
-		selectedResources: [],
-		selectedResourceTemplates: [],
-		selectedPrompts: [],
-		includeServerInstructions: true,
-	};
 }
 
 export interface UseComposerMCPResult {
@@ -212,6 +191,7 @@ export function mcpSelectionToContext(
 
 	const servers = selections.map(selection => ({
 		server: selection.server,
+		...(selection.artifact ? { artifact: selection.artifact } : {}),
 		snapshotDigest: selection.snapshotDigest,
 		toolExposure: selection.toolExposure,
 		selectedTools:
@@ -250,6 +230,7 @@ export function mcpContextToSelectionMap(
 		const key = mcpServerKey(server.server);
 		out[key] = {
 			server: server.server,
+			artifact: server.artifact,
 			snapshotDigest: server.snapshotDigest,
 			toolExposure: server.toolExposure,
 			selectedTools: (server.selectedTools ?? []).map(tool =>

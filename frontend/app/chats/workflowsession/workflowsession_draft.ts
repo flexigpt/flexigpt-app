@@ -78,7 +78,7 @@ export interface WorkflowSessionDraft {
 	inputModalOpen: boolean;
 	inputControl: WorkflowComposerInputControl;
 	selectWorkflow: (selection?: WorkflowSelectionRequest) => void;
-	selectWorkflowByArtifactID: (artifactID: string, agent?: ArtifactRef) => Promise<boolean>;
+	selectWorkflowByArtifact: (workflow?: ArtifactRef, agent?: ArtifactRef) => Promise<boolean>;
 	reloadOptions: () => Promise<void>;
 	setData: (value: unknown) => void;
 	setRawData: (value: string) => void;
@@ -482,23 +482,20 @@ export function useWorkflowSessionDraft(
 		await loadOptions();
 	}, [loadOptions]);
 
-	const selectWorkflowByArtifactID = useCallback(
-		async (artifactID: string, agent?: ArtifactRef): Promise<boolean> => {
+	const selectWorkflowByArtifact = useCallback(
+		async (workflow: ArtifactRef | undefined, agent?: ArtifactRef): Promise<boolean> => {
 			const available = options.length > 0 ? options : await workflowSessionManagementAPI.listWorkflowOptions();
-			const matches = artifactID.trim()
-				? available.filter(option => option.workflow.artifactID === artifactID.trim())
-				: [];
-			if (
-				artifactID.trim() &&
-				(matches.length !== 1 || matches[0].availability !== WorkflowOptionAvailability.Available)
-			) {
-				setCatalogError(
-					matches.length > 1 ? 'The starter Workflow selection is ambiguous.' : 'The requested Workflow is unavailable.'
-				);
+			const match = workflow
+				? available.find(
+						option => option.workflow.rootID === workflow.rootID && option.workflow.artifactID === workflow.artifactID
+					)
+				: undefined;
+			if (workflow && (!match || match.availability !== WorkflowOptionAvailability.Available)) {
+				setCatalogError('The requested Workflow is unavailable.');
 				return false;
 			}
 			setOptions(available);
-			const nextSelection = matches[0] ? { workflow: matches[0].workflow } : undefined;
+			const nextSelection = match ? { workflow: match.workflow } : undefined;
 			if (agent) {
 				const nextEntry = await workflowSessionManagementAPI.getWorkflowEntryDescription({
 					selection: nextSelection,
@@ -722,7 +719,7 @@ export function useWorkflowSessionDraft(
 		inputModalOpen,
 		inputControl,
 		selectWorkflow,
-		selectWorkflowByArtifactID,
+		selectWorkflowByArtifact,
 		reloadOptions,
 		setData,
 		setRawData,

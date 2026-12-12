@@ -9,6 +9,7 @@ import type {
 	MCPRuntimeServerID,
 	MCPToolCapability,
 } from '@/spec/mcp';
+import type { SessionArtifactSelection } from '@/spec/session/base_core';
 import type {
 	UIMCPConversationContext,
 	UIMCPRuntimeServerView,
@@ -184,6 +185,15 @@ function modelSelectableTools(tools: MCPToolCapability[]): MCPToolCapability[] {
 	return tools.filter(tool => {
 		return tool.enabled && isMCPToolVisibleToModel(tool);
 	});
+}
+
+function artifactSelectionForOption(option: MCPComposerServerOption): SessionArtifactSelection {
+	return {
+		rootID: option.server.ref.rootID,
+		artifactID: option.server.ref.artifactID,
+		expectedRevision: option.server.artifact.revision,
+		...(option.server.artifact.resolvedDefinition ? { expectedDigest: option.server.artifact.resolvedDefinition } : {}),
+	};
 }
 
 export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult {
@@ -816,6 +826,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 			return {
 				...fallbackSelection,
 				server: option?.runtimeServerID ?? fallbackSelection.server,
+				artifact: fallbackSelection.artifact ?? (option ? artifactSelectionForOption(option) : undefined),
 				snapshotDigest: fallbackSelection.snapshotDigest ?? option?.runtime?.snapshotDigest,
 				selectedTools,
 				selectedResources: fallbackSelection.selectedResources.map(resource => ({ ...resource })),
@@ -851,6 +862,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 					...previous,
 					[key]: {
 						server: option.runtimeServerID,
+						artifact: artifactSelectionForOption(option),
 						snapshotDigest: option.runtime?.snapshotDigest,
 						toolExposure: MCPToolExposure.All,
 						selectedTools:
@@ -892,6 +904,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 				...previous,
 				[key]: {
 					server,
+					artifact: artifactSelectionForOption(option),
 					snapshotDigest: option.runtime?.snapshotDigest,
 					toolExposure: MCPToolExposure.None,
 					selectedTools: [],

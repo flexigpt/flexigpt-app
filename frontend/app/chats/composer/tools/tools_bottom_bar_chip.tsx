@@ -6,20 +6,12 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
 import type { ProviderSDKType } from '@/spec/provider_sdk';
-import type { UIToolCatalogEntry, UIToolStoreChoice } from '@/spec/session/ui_tool';
+import type { UIToolCatalogEntry } from '@/spec/session/ui_tool';
 import { ToolImplType, ToolStoreChoiceType } from '@/spec/tool';
-
-import { getUUIDv7 } from '@/lib/uuid_utils';
 
 import type { ToolCatalogState } from '@/hooks/use_tool';
 
-import { toolManagementAPI } from '@/apis/baseapi';
-import {
-	toolArtifactKey,
-	toolDisplayName,
-	toolIdentityKey,
-	uiToolStoreChoiceFromSelection,
-} from '@/apis/tool_management';
+import { toolArtifactKey, toolDisplayName, toolIdentityKey } from '@/apis/tool_management';
 
 import {
 	actionTriggerChipButtonClasses,
@@ -42,8 +34,6 @@ import {
 	useSearchableMenuState,
 } from '@/components/searchmenu/searchable_menu_utils';
 
-import type { AgentToolProjection } from '@/chats/composer/agents/agent_projection';
-import type { AgentManagerState } from '@/chats/composer/agents/use_agent_manager';
 import type { AttachedToolEntry } from '@/chats/composer/platedoc/tool_document_ops';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
@@ -59,7 +49,6 @@ import {
 interface ToolsBottomBarChipProps {
 	store: MenuStore;
 	buttonRef: RefObject<HTMLButtonElement | null>;
-	agentManager?: AgentManagerState;
 	shortcut?: string;
 	currentProviderSDKType: ProviderSDKType;
 	attachedToolEntries: AttachedToolEntry[];
@@ -85,8 +74,6 @@ interface ToolPluginGroup {
 	name: string;
 	available: UIToolCatalogEntry[];
 }
-
-const EMPTY_AGENT_TOOL_PROJECTIONS: readonly AgentToolProjection[] = [];
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
@@ -118,43 +105,9 @@ function itemSearchFields(item: UIToolCatalogEntry) {
 	];
 }
 
-function agentToolProjectionKey(projection: AgentToolProjection): string {
-	return toolIdentityKey(projection.target);
-}
-
-function AgentToolFallbackRow({
-	projection,
-	isInputLocked,
-	onRemove,
-}: {
-	projection: AgentToolProjection;
-	isInputLocked: boolean;
-	onRemove: () => void;
-}) {
-	return (
-		<div className="border-base-300 bg-base-100 mb-1 flex min-w-0 items-center gap-2 rounded-xl border p-2">
-			<FiTool size={13} className="shrink-0" />
-			<div className="min-w-0 flex-1">
-				<div className="truncate text-xs font-medium">{projection.occurrence.name || projection.target.name}</div>
-				<div className="text-base-content/60 truncate text-[10px]">Resolving Agent Tool details…</div>
-			</div>
-			<span className="badge badge-secondary badge-xs">Agent</span>
-			<button
-				type="button"
-				className="btn btn-ghost btn-xs text-error rounded-lg"
-				disabled={isInputLocked}
-				onClick={onRemove}
-			>
-				Remove
-			</button>
-		</div>
-	);
-}
-
 export function ToolsBottomBarChip({
 	store,
 	buttonRef,
-	agentManager,
 	shortcut,
 	currentProviderSDKType,
 	attachedToolEntries,
@@ -202,79 +155,6 @@ export function ToolsBottomBarChip({
 		() => new Map(attached.map(entry => [toolIdentityKey(entry.target), entry])),
 		[attached]
 	);
-	const agentToolProjections = agentManager?.agentToolProjections ?? EMPTY_AGENT_TOOL_PROJECTIONS;
-	const [agentToolChoices, setAgentToolChoices] = useState<Map<string, UIToolStoreChoice>>(() => new Map());
-	const agentToolProjectionSignature = agentToolProjections
-		.map(projection => `${agentToolProjectionKey(projection)}:${projection.autoExecute ? '1' : '0'}`)
-		.join('|');
-
-	useEffect(() => {
-		let cancelled = false;
-		const missing = agentToolProjections.filter(
-			projection => !agentToolChoices.has(agentToolProjectionKey(projection))
-		);
-		if (missing.length === 0) {
-			return () => {
-				cancelled = true;
-			};
-		}
-
-		void Promise.all(
-			missing.map(async projection => {
-				const resolved = await toolManagementAPI.resolveToolTarget(projection.target);
-				const choice = uiToolStoreChoiceFromSelection(
-					{
-						choiceID: getUUIDv7(),
-						target: projection.target,
-						autoExecute: projection.autoExecute,
-					},
-					resolved
-				);
-				return [agentToolProjectionKey(projection), choice] as const;
-			})
-		)
-			.then(entries => {
-				if (cancelled) {
-					return;
-				}
-				setAgentToolChoices(previous => {
-					const next = new Map(previous);
-					for (const [key, choice] of entries) {
-						next.set(key, choice);
-					}
-					return next;
-				});
-			})
-			.catch(() => undefined);
-
-		return () => {
-			cancelled = true;
-		};
-	}, [agentToolChoices, agentToolProjectionSignature, agentToolProjections]);
-
-	const agentToolRows = useMemo(
-		() =>
-			agentToolProjections.filter(projection => {
-				const key = agentToolProjectionKey(projection);
-				return (
-					!agentManager?.getCapabilityExclusion(projection.occurrence) &&
-					!attachedByKey.has(key) &&
-					!conversationToolsState.some(entry => entry.enabled && entry.key === key)
-				);
-			}),
-		[agentManager, agentToolProjections, attachedByKey, conversationToolsState]
-	);
-
-	const excludedAgentToolProjections = useMemo(
-		() =>
-			agentToolProjections.filter(projection => {
-				return Boolean(agentManager?.getCapabilityExclusion(projection.occurrence));
-			}),
-		[agentManager, agentToolProjections]
-	);
-	const excludedAgentToolCount = new Set(
-		excludedAgentToolProjections.map(projection => agentToolProjectionKey(projection))
-	).size;
 
 	const {
 		eligible: eligibleWebSearch,
@@ -338,9 +218,8 @@ export function ToolsBottomBarChip({
 				...conversationToolsState
 					.filter(entry => entry.enabled)
 					.map(entry => toolIdentityKey(entry.toolStoreChoice.target)),
-				...agentToolRows.map(projection => agentToolProjectionKey(projection)),
 			]),
-		[agentToolRows, attached, conversationToolsState]
+		[attached, conversationToolsState]
 	);
 	const visibleAvailableToAdd = useMemo(
 		() => visibleAvailable.filter(item => !configuredToolKeys.has(itemKey(item))),
@@ -393,9 +272,8 @@ export function ToolsBottomBarChip({
 	const visibleConversationTools = conversationToolsState.filter(
 		entry => entry.enabled && !attachedByKey.has(entry.key)
 	);
-	const configuredCount =
-		attached.length + visibleConversationTools.length + agentToolRows.length + webSearchTemplates.length;
-	const hasToolSessionChanges = configuredCount > 0 || excludedAgentToolCount > 0;
+	const configuredCount = attached.length + visibleConversationTools.length + webSearchTemplates.length;
+	const hasToolSessionChanges = configuredCount > 0;
 	const resultCount = visibleAvailableToAdd.length + visibleWebSearchToAdd.length;
 	const toolsHeaderMeta = isSearchQueryActive(query)
 		? `${resultCount} match${resultCount === 1 ? '' : 'es'}`
@@ -422,39 +300,6 @@ export function ToolsBottomBarChip({
 		update: (entry: ConversationToolStateEntry) => ConversationToolStateEntry
 	) => {
 		setConversationToolsState(previous => previous.map(entry => (entry.key === key ? update(entry) : entry)));
-	};
-
-	const promoteAgentTool = async (
-		projection: AgentToolProjection,
-		patch: Partial<Pick<UIToolStoreChoice, 'autoExecute' | 'userArgSchemaInstance'>>
-	): Promise<UIToolStoreChoice> => {
-		const key = agentToolProjectionKey(projection);
-		const existingChoice = agentToolChoices.get(key);
-		const choice =
-			existingChoice ??
-			uiToolStoreChoiceFromSelection(
-				{
-					choiceID: getUUIDv7(),
-					target: projection.target,
-					autoExecute: projection.autoExecute,
-				},
-				await toolManagementAPI.resolveToolTarget(projection.target)
-			);
-
-		if (!existingChoice) {
-			setAgentToolChoices(previous => new Map([...previous, [key, choice]]));
-		}
-
-		const nextChoice = {
-			...choice,
-			...patch,
-			autoExecute: choice.implementationKind === ToolImplType.Go ? (patch.autoExecute ?? choice.autoExecute) : false,
-		};
-		setConversationToolsState(previous => [
-			...previous.filter(entry => entry.key !== key),
-			{ key, toolStoreChoice: nextChoice, enabled: true },
-		]);
-		return nextChoice;
 	};
 
 	const refresh = () => {
@@ -594,57 +439,6 @@ export function ToolsBottomBarChip({
 		);
 	};
 
-	const renderAgentTool = (projection: AgentToolProjection) => {
-		const key = agentToolProjectionKey(projection);
-		const choice = agentToolChoices.get(key);
-
-		if (!choice) {
-			return (
-				<AgentToolFallbackRow
-					key={`agent:${key}`}
-					projection={projection}
-					isInputLocked={isInputLocked}
-					onRemove={() => {
-						agentManager?.toggleCapabilityExclusion(projection.occurrence);
-					}}
-				/>
-			);
-		}
-
-		return (
-			<ToolMenuRow
-				key={`agent:${key}`}
-				store={store}
-				disabled={isInputLocked}
-				dataAttachmentChip="bottom-bar-agent-tool"
-				display={choice.displayName || choice.target.name}
-				slug={choice.description?.trim() || 'Inherited from the selected Agent'}
-				sourceBadge="Agent"
-				isSelected
-				supportsAutoExecute={choice.implementationKind === ToolImplType.Go}
-				autoExecute={choice.autoExecute}
-				onAutoExecuteChange={value => {
-					void promoteAgentTool(projection, { autoExecute: value });
-				}}
-				onEditOptions={() => {
-					void promoteAgentTool(projection, {}).then(() => {
-						window.setTimeout(() => {
-							dispatchOpenToolArgs({ kind: 'conversation', key }, toolArgsEventTarget);
-						}, 0);
-					});
-				}}
-				primaryAction={{
-					kind: 'remove',
-					onClick: () => {
-						agentManager?.toggleCapabilityExclusion(projection.occurrence);
-					},
-					title: 'Remove inherited Agent Tool',
-					disabled: isInputLocked,
-				}}
-			/>
-		);
-	};
-
 	const renderWebSearch = (item: UIToolCatalogEntry) => {
 		const selected = activeWebSearch && itemKey(item) === webSearchIdentityKey(activeWebSearch);
 		const hasSchema = item.toolDefinition.userArgSchema !== undefined;
@@ -738,15 +532,6 @@ export function ToolsBottomBarChip({
 			{visibleConversationTools.map(a => {
 				return renderConversation(a);
 			})}
-			{agentToolRows.map(projection => renderAgentTool(projection))}
-
-			{excludedAgentToolCount > 0 ? (
-				<div className="border-warning/30 bg-warning/10 rounded-xl border p-2 text-xs">
-					{excludedAgentToolCount} inherited Agent tool
-					{excludedAgentToolCount === 1 ? ' is' : 's are'} removed for this Session. Use Restore Agent tools to include
-					them again.
-				</div>
-			) : null}
 		</>
 	) : undefined;
 
@@ -902,46 +687,25 @@ export function ToolsBottomBarChip({
 								hasToolSessionChanges ? (
 									<>
 										{configuredCount > 0 ? <span>{configuredCount} added</span> : null}
-										{excludedAgentToolCount > 0 ? (
-											<span>
-												{excludedAgentToolCount} Agent tool
-												{excludedAgentToolCount === 1 ? '' : 's'} removed
-											</span>
-										) : null}
 										{missingCount > 0 ? <span className="text-warning">{missingCount} need attention</span> : null}
 									</>
 								) : undefined
 							}
 							actions={
 								hasToolSessionChanges ? (
-									<>
-										<button
-											type="button"
-											className="btn btn-ghost btn-xs text-error rounded-lg"
-											disabled={isInputLocked}
-											onClick={() => {
-												onRemoveAllAttachedTools(attached);
-												setConversationToolsState([]);
-												setWebSearchTemplates([]);
-												setAutoOverrides({});
-												agentManager?.excludeCapabilityContributions(['tool']);
-											}}
-										>
-											Remove all tools for this session
-										</button>
-										{excludedAgentToolCount > 0 ? (
-											<button
-												type="button"
-												className="btn btn-ghost btn-xs rounded-lg"
-												disabled={isInputLocked}
-												onClick={() => {
-													agentManager?.clearCapabilityExclusions(['tool']);
-												}}
-											>
-												Restore Agent tools
-											</button>
-										) : null}
-									</>
+									<button
+										type="button"
+										className="btn btn-ghost btn-xs text-error rounded-lg"
+										disabled={isInputLocked}
+										onClick={() => {
+											onRemoveAllAttachedTools(attached);
+											setConversationToolsState([]);
+											setWebSearchTemplates([]);
+											setAutoOverrides({});
+										}}
+									>
+										Remove all tools for this session
+									</button>
 								) : undefined
 							}
 						>

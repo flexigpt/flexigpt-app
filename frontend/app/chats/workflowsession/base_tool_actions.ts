@@ -3,13 +3,6 @@ import type { UISessionToolCallActions } from '@/spec/session/ui_tool';
 import type { WorkflowActionDescriptor } from '@/spec/session/workflow';
 import { WorkflowActionKind, WorkflowActionOwner } from '@/spec/session/workflow';
 
-export enum UISessionToolAction {
-	Execute = 'execute',
-	Retry = 'retry',
-	Skip = 'skip',
-	UseError = 'useError',
-}
-
 export function sessionToolCallActions(
 	call: SessionToolCall,
 	descriptors: readonly WorkflowActionDescriptor[]
@@ -39,17 +32,4 @@ export function sessionToolCallActions(
 						'No manual action is currently available for this Tool.',
 				}),
 	};
-}
-
-export function sessionToolActionAllowed(actions: UISessionToolCallActions, action: UISessionToolAction): boolean {
-	switch (action) {
-		case UISessionToolAction.Execute:
-			return actions.canExecute;
-		case UISessionToolAction.Retry:
-			return actions.canRetry;
-		case UISessionToolAction.Skip:
-			return actions.canSkip;
-		case UISessionToolAction.UseError:
-			return actions.canUseError;
-	}
 }

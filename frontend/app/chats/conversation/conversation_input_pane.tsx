@@ -20,7 +20,6 @@ function TabInputPaneInner(props: {
 	sessionID?: SessionID;
 	active: boolean;
 	visible: boolean;
-	isBusy: boolean;
 	isGenerating: boolean;
 	isHydrating: boolean;
 	hasPendingAdmission: boolean;
@@ -68,7 +67,6 @@ function TabInputPaneInner(props: {
 		tabID,
 		sessionID,
 		visible,
-		isBusy,
 		isGenerating,
 		isHydrating,
 		hasPendingAdmission,
@@ -135,7 +133,6 @@ function TabInputPaneInner(props: {
 				onSend={onSend}
 				isActive={active}
 				isVisible={visible}
-				isBusy={isBusy}
 				isGenerating={isGenerating}
 				isHydrating={isHydrating}
 				hasPendingAdmission={hasPendingAdmission}

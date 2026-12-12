@@ -70,14 +70,12 @@ import {
 	useSearchableMenuState,
 } from '@/components/searchmenu/searchable_menu_utils';
 
-import type { AgentManagerState } from '@/chats/composer/agents/use_agent_manager';
 import type {
 	MCPComposerServerOption,
 	MCPComposerServerSelection,
 	UseComposerMCPResult,
 } from '@/chats/composer/mcp/mcp_composer_types';
 import {
-	agentBaselineMCPSelection,
 	mcpPromptKey,
 	mcpResourceKey,
 	mcpResourceTemplateKey,
@@ -1022,7 +1020,6 @@ function getMCPOptionSearchFields(option: MCPComposerServerOption) {
 export function MCPBottomBarChip({
 	store,
 	shortcut,
-	agentManager,
 	state,
 	isInputLocked = false,
 	appContextUpdateCount = 0,
@@ -1030,7 +1027,6 @@ export function MCPBottomBarChip({
 }: {
 	store: MenuStore;
 	shortcut: string;
-	agentManager?: AgentManagerState;
 	state: UseComposerMCPResult;
 	isInputLocked?: boolean;
 	appContextUpdateCount?: number;
@@ -1066,26 +1062,6 @@ export function MCPBottomBarChip({
 		() => new Set(Object.keys(state.selectedByServerKey)),
 		[state.selectedByServerKey]
 	);
-	const agentMCPRows = useMemo(
-		() =>
-			(agentManager?.agentMCPProjections ?? []).flatMap(projection => {
-				if (agentManager?.getCapabilityExclusion(projection.occurrence)) {
-					return [];
-				}
-
-				const option = state.options.find(
-					candidate =>
-						candidate.server.ref.rootID === projection.ref.rootID &&
-						candidate.server.ref.artifactID === projection.ref.artifactID
-				);
-				if (!option || selectedServerKeys.has(mcpServerKey(option.runtimeServerID))) {
-					return [];
-				}
-
-				return [{ projection, option, selection: agentBaselineMCPSelection(option) }];
-			}),
-		[agentManager, selectedServerKeys, state.options]
-	);
 	const configurationPendingServerCount = enabledOperationalOptions.length - visibleOptions.length;
 	const hiddenDisabledServerCount = state.options.filter(
 		option => !option.plugin.enabled || !option.server.enabled
@@ -1116,15 +1092,13 @@ export function MCPBottomBarChip({
 	const availableOptions = displayedVisibleOptions.filter(
 		option => !selectedServerKeys.has(mcpServerKey(option.runtimeServerID))
 	);
-	const unavailableSelectedCount =
-		[...selectedServerKeys].filter(key => !selectedOptions.some(option => mcpServerKey(option.runtimeServerID) === key))
-			.length +
-		(agentManager?.agentMCPProjections.length ?? 0) -
-		agentMCPRows.length;
-	const enabledCount = selectedServerKeys.size + agentMCPRows.length;
-	const selectedInstructionServerCount =
-		Object.values(state.selectedByServerKey).filter(selection => selection.includeServerInstructions).length +
-		agentMCPRows.filter(row => row.selection.includeServerInstructions).length;
+	const unavailableSelectedCount = [...selectedServerKeys].filter(
+		key => !selectedOptions.some(option => mcpServerKey(option.runtimeServerID) === key)
+	).length;
+	const enabledCount = selectedServerKeys.size;
+	const selectedInstructionServerCount = Object.values(state.selectedByServerKey).filter(
+		selection => selection.includeServerInstructions
+	).length;
 	const hasSelectedMCPContext = enabledCount > 0 || hasAppContextUpdates;
 	const firstVisibleOption = availableOptions[0] ?? null;
 	const mcpHeaderMeta = isSearchQueryActive(searchQuery)
@@ -1385,7 +1359,6 @@ export function MCPBottomBarChip({
 									disabled={isInputLocked}
 									onClick={() => {
 										state.clear();
-										agentManager?.clearCapabilityExclusions(['mcp']);
 									}}
 								>
 									Clear Session overrides
@@ -1393,32 +1366,6 @@ export function MCPBottomBarChip({
 							) : undefined
 						}
 					>
-						{agentMCPRows.map(row => (
-							<ServerRow
-								key={`agent:${row.projection.key}`}
-								option={row.option}
-								state={state}
-								isInputLocked={isInputLocked}
-								sourceBadge="Agent"
-								selectedOverride={true}
-								effectiveSelection={row.selection}
-								onSetSelected={selected => {
-									if (!selected) {
-										agentManager?.toggleCapabilityExclusion(row.projection.occurrence);
-									}
-								}}
-								onAuthorize={() => {
-									setManualOAuthModalKey(optionKey(row.option));
-								}}
-								onToggleSelected={() => {
-									agentManager?.toggleCapabilityExclusion(row.projection.occurrence);
-								}}
-								onView={() => {
-									menu.hide();
-									setViewedServer(row.option);
-								}}
-							/>
-						))}
 						{hasAppContextUpdates ? (
 							<div className="border-info/30 bg-info/10 rounded-xl border p-2 text-xs">
 								<div className="flex items-center justify-between gap-2">

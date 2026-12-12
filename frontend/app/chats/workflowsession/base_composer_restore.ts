@@ -304,6 +304,9 @@ export async function hydrateSessionMCPOverrides(
 
 		servers.push({
 			server: runtimeServerID,
+			artifact: {
+				...selection.server,
+			},
 			toolExposure: selection.toolExposure,
 			selectedTools: selectedTools.length > 0 ? selectedTools : undefined,
 			includeServerInstructions: selection.includeServerInstructions,

@@ -15,6 +15,7 @@ import type { UIModelOption } from '@/spec/session/ui_model';
 import type { WorkspaceConversationResourceSelectionRef, WorkspaceRuntimePlan } from '@/spec/workspace';
 import { artifactRefKey } from '@/spec/artifact';
 import { ModelDefaultField } from '@/spec/model';
+import { sessionUserInputFromAttachments } from '@/spec/session/base_attachment';
 import {
 	SessionActivityOverrideMode,
 	sessionCapabilityKey,
@@ -23,11 +24,9 @@ import {
 import { MCPToolExposure } from '@/spec/session/base_mcp';
 import { UIModelSelectionSource } from '@/spec/session/ui_model';
 
-import { mcpManagementAPI } from '@/apis/baseapi';
 import { toolIdentityKey } from '@/apis/tool_management';
 
-import type { AgentCapabilityExclusion, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
-import { sessionUserInputFromComposer } from '@/chats/workflowsession/base_attachment_input';
+import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 
 export interface SessionSubmissionIntent {
 	defaults: SessionConfiguration;
@@ -343,14 +342,16 @@ function mergeSessionConfiguration(
 	generated: SessionConfiguration,
 	payload: EditorSubmitPayload
 ): SessionConfiguration {
-	const releasedRemoveKeys = new Set(payload.agentCapabilityInclusionKeys);
-	const releasedAgentSkillActivityOverrideKeys = new Set(payload.agentSkillActivityInclusionKeys);
+	const releasedRemoveKeys = new Set<string>();
+	const releasedAgentSkillActivityOverrideKeys = new Set<string>();
 	const unresolvedToolKeys = new Set(
 		(payload.unresolvedToolSelections ?? []).map(issue => sessionCapabilityKey(issue.selection.target))
 	);
 	const baselineTools = baseline.tools?.filter(hasArtifactToolOverride);
 	const generatedTools = [...(generated.tools ?? [])];
 	const generatedToolKeys = new Set(generatedTools.map(override => override.key));
+	const baseConfiguration = cloneConfigurationValue(baseline);
+	delete baseConfiguration.agent;
 
 	for (const previous of baselineTools ?? []) {
 		if (previous.value && unresolvedToolKeys.has(previous.key) && !generatedToolKeys.has(previous.key)) {
@@ -359,12 +360,7 @@ function mergeSessionConfiguration(
 	}
 
 	return {
-		...cloneConfigurationValue(baseline),
-		agent: generated.agent
-			? payload.agentSelectionRefreshRequested
-				? cloneConfigurationValue(generated.agent)
-				: preserveArtifactSelectionPins(baseline.agent, generated.agent)
-			: cloneConfigurationValue(baseline.agent),
+		...baseConfiguration,
 		workspace:
 			payload.workspaceSelection && !payload.workspacePlan && baseline.workspace
 				? cloneConfigurationValue(baseline.workspace)
@@ -639,19 +635,15 @@ function buildSessionConfiguration(
 	model: UIModelOption,
 	composerToolOverrides: ToolOverride[],
 	skillOverrides: ReturnType<typeof skillOverridesFromPayload>,
-	agentExclusions: ReturnType<typeof agentCapabilityExclusionOverrides>,
 	composerMCPOverrides: MCPServerOverride[]
 ): SessionConfiguration {
 	const configuration = emptySessionConfiguration();
 	const nonSessionSkillKeys = nonSessionSkillKeysFromPayload(payload);
-	const composerToolKeys = new Set(composerToolOverrides.map(override => override.key));
 	const sessionSkillKeys = new Set(skillOverrides.skills.map(override => override.key));
 	const nonSessionOnlySkillKeys = new Set([...nonSessionSkillKeys].filter(key => !sessionSkillKeys.has(key)));
 	const nonSessionSkillRemovals = nonSessionSkillRemovalOverrides(nonSessionOnlySkillKeys);
 	const instructionOverrides = instructionOverridesFromPayload(payload);
-	const composerMCPKeys = new Set(composerMCPOverrides.map(override => override.key));
 
-	configuration.agent = payload.agentSelection ?? (payload.agentRef ? artifactSelection(payload.agentRef) : undefined);
 	configuration.workspace = workspaceSelectionFromPayload(payload);
 	configuration.model =
 		(payload.modelSelectionSource === UIModelSelectionSource.Session ||
@@ -660,23 +652,11 @@ function buildSessionConfiguration(
 			? artifactSelection(model.model, model.modelArtifactRevision, model.modelDefinitionDigest)
 			: undefined;
 	configuration.modelOverrides = modelOverridesFromComposer(model, payload.includeModelDefault);
-	configuration.instructions = [...instructionOverrides, ...agentExclusions.instructions];
-	configuration.tools = [
-		...composerToolOverrides,
-		...agentExclusions.tools.filter(override => !composerToolKeys.has(override.key)),
-	];
-	configuration.skills = [
-		...skillOverrides.skills,
-		...agentExclusions.skills.filter(
-			override => !sessionSkillKeys.has(override.key) && !nonSessionOnlySkillKeys.has(override.key)
-		),
-		...nonSessionSkillRemovals,
-	];
+	configuration.instructions = instructionOverrides;
+	configuration.tools = composerToolOverrides;
+	configuration.skills = [...skillOverrides.skills, ...nonSessionSkillRemovals];
 	configuration.activeSkills = skillOverrides.active;
-	configuration.mcp = [
-		...composerMCPOverrides,
-		...agentExclusions.mcp.filter(override => !composerMCPKeys.has(override.key)),
-	];
+	configuration.mcp = composerMCPOverrides;
 	configuration.history = {
 		all: model.includePreviousMessages === 'all',
 		...(typeof model.includePreviousMessages === 'number'
@@ -694,15 +674,13 @@ export async function buildSessionSubmissionIntent(
 	model: UIModelOption
 ): Promise<SessionSubmissionIntent> {
 	const skillOverrides = skillOverridesFromPayload(payload);
-	const agentExclusions = agentCapabilityExclusionOverrides(payload.agentCapabilityExclusions);
 	const composerToolOverrides = toolOverridesFromChoices(payload);
-	const composerMCPOverrides = await mcpOverridesFromPayload(payload);
+	const composerMCPOverrides = mcpOverridesFromPayload(payload);
 	const generatedConfiguration = buildSessionConfiguration(
 		payload,
 		model,
 		composerToolOverrides,
 		skillOverrides,
-		agentExclusions,
 		composerMCPOverrides
 	);
 	const configuration = payload.sessionConfigurationBaseline
@@ -711,57 +689,13 @@ export async function buildSessionSubmissionIntent(
 
 	return {
 		defaults: configuration,
-		input: sessionUserInputFromComposer({
+		input: sessionUserInputFromAttachments({
 			text: payload.text,
 			sourceAttachments: payload.attachments,
 			existingAttachmentHandles: payload.existingAttachmentHandles,
 			appContext: appContextFromPayload(payload),
 		}),
 	};
-}
-
-function agentCapabilityExclusionOverrides(exclusions: AgentCapabilityExclusion[] | undefined): {
-	instructions: InstructionOverride[];
-	tools: ToolOverride[];
-	skills: ArtifactOverride[];
-	mcp: MCPServerOverride[];
-} {
-	const instructions: InstructionOverride[] = [];
-	const tools: ToolOverride[] = [];
-	const skills: ArtifactOverride[] = [];
-	const mcp: MCPServerOverride[] = [];
-
-	for (const exclusion of exclusions ?? []) {
-		if (!exclusion.key.trim()) {
-			continue;
-		}
-
-		switch (exclusion.kind) {
-			case 'instruction':
-				instructions.push({
-					key: exclusion.key,
-					mode: SessionCollectionOverrideMode.Remove,
-				});
-				break;
-
-			case 'tool':
-				tools.push({
-					key: exclusion.key,
-					mode: SessionCollectionOverrideMode.Remove,
-				});
-				break;
-
-			case 'skill':
-				skills.push({ key: exclusion.key, mode: SessionCollectionOverrideMode.Remove });
-				break;
-
-			case 'mcp':
-				mcp.push({ key: exclusion.key, mode: SessionCollectionOverrideMode.Remove });
-				break;
-		}
-	}
-
-	return { instructions, tools, skills, mcp };
 }
 
 function skillOverridesFromPayload(payload: EditorSubmitPayload) {
@@ -809,21 +743,13 @@ function skillOverridesFromPayload(payload: EditorSubmitPayload) {
 		});
 	}
 
-	for (const override of payload.agentSkillActivityOverrides ?? []) {
-		if (!override.key || activeByKey.has(override.key)) {
-			continue;
-		}
-
-		activeByKey.set(override.key, structuredClone(override));
-	}
-
 	return {
 		skills,
 		active: [...activeByKey.values()],
 	};
 }
 
-async function mcpOverridesFromPayload(payload: EditorSubmitPayload): Promise<MCPServerOverride[]> {
+function mcpOverridesFromPayload(payload: EditorSubmitPayload): MCPServerOverride[] {
 	const context = payload.mcpContext;
 
 	if (!context?.servers.length) {
@@ -851,15 +777,13 @@ async function mcpOverridesFromPayload(payload: EditorSubmitPayload): Promise<MC
 	const overrides: MCPServerOverride[] = [];
 
 	for (const serverSelection of context.servers) {
-		const server = await mcpManagementAPI.findComposerServerByRuntimeID(serverSelection.server);
-
-		if (!server) {
-			throw new Error(`Selected MCP server "${serverSelection.server}" is no longer available.`);
+		const artifact = serverSelection.artifact;
+		if (!artifact) {
+			continue;
 		}
 
-		const ref: ArtifactRef = server.ref;
 		const selection: MCPServerSelection = {
-			server: artifactSelection(ref, server.artifact.revision, server.artifact.resolvedDefinition),
+			server: artifact,
 			includeServerInstructions: serverSelection.includeServerInstructions,
 			toolExposure: serverSelection.toolExposure,
 			selectedTools: (serverSelection.selectedTools ?? []).map(tool => ({
@@ -885,7 +809,7 @@ async function mcpOverridesFromPayload(payload: EditorSubmitPayload): Promise<MC
 		};
 
 		overrides.push({
-			key: artifactRefKey(ref),
+			key: artifactRefKey(artifact),
 			mode: SessionCollectionOverrideMode.Add,
 			value: selection,
 		});

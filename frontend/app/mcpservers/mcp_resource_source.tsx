@@ -1,4 +1,4 @@
-import type { MCPResourceRef, MCPRuntimeServerID } from '@/spec/mcp';
+import type { MCPReadResourceResponseBody, MCPResourceRef, MCPRuntimeServerID } from '@/spec/mcp';
 
 import { mcpManagementAPI } from '@/apis/baseapi';
 
@@ -6,22 +6,12 @@ import { ManagementArtifactSource } from '@/components/managementui/management_a
 
 export type MCPResourceSourceFormat = 'json' | 'yaml';
 
-function asRecord(value: unknown): Record<string, unknown> | undefined {
-	return value !== null && typeof value === 'object' && !Array.isArray(value)
-		? (value as Record<string, unknown>)
-		: undefined;
-}
-
-function decodeBase64UTF8(value: string): string | undefined {
-	if (typeof atob !== 'function') {
+function decodeMCPBlob(value: number[] | undefined): string | undefined {
+	if (!value) {
 		return undefined;
 	}
-
 	try {
-		const binary = atob(value);
-		const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
-
-		return new TextDecoder().decode(bytes);
+		return new TextDecoder().decode(Uint8Array.from(value));
 	} catch {
 		return undefined;
 	}
@@ -64,30 +54,24 @@ function getMCPResourceSourceFormat(mimeType: string | undefined): MCPResourceSo
 	return undefined;
 }
 
-/**
- * MCP resource reads normally return `contents` with one text resource.
- * This accepts the known text and blob shapes without exposing the complete
- * runtime response as an internal JSON document.
- */
-function extractMCPResourceText(response: unknown): string {
-	const root = asRecord(response);
-	const blocks = Array.isArray(root?.contents) ? root.contents : [response];
+function extractMCPResourceText(response: MCPReadResourceResponseBody): string {
 	const textParts: string[] = [];
 
-	for (const block of blocks) {
-		const value = asRecord(block);
-
-		if (typeof value?.text === 'string') {
-			textParts.push(value.text);
+	for (const content of response.contents ?? []) {
+		if (typeof content.text === 'string') {
+			textParts.push(content.text);
 			continue;
 		}
 
-		if (typeof value?.blob === 'string') {
-			const decoded = decodeBase64UTF8(value.blob);
+		const resource = content.resource;
+		if (typeof resource?.text === 'string') {
+			textParts.push(resource.text);
+			continue;
+		}
 
-			if (decoded !== undefined) {
-				textParts.push(decoded);
-			}
+		const decoded = decodeMCPBlob(resource?.blob);
+		if (decoded !== undefined) {
+			textParts.push(decoded);
 		}
 	}
 

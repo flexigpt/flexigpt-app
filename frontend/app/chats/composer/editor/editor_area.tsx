@@ -56,7 +56,6 @@ import { toolIdentityKey } from '@/apis/tool_management';
 
 import { HoverTip } from '@/components/hover_tip';
 
-import type { AgentManagerState } from '@/chats/composer/agents/use_agent_manager';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { AttachedToolEntry } from '@/chats/composer/platedoc/tool_document_ops';
 import type { AgentSystemPromptController } from '@/chats/composer/skills/use_agent_system_prompt';
@@ -149,7 +148,6 @@ interface EditorAreaProps {
 	isGenerating: boolean;
 	isActive: boolean;
 	isVisible: boolean;
-	agentManager?: AgentManagerState;
 	isInputLocked: boolean;
 	submissionBlockedReason?: string;
 	onDraftTextChange: (text: string) => void;
@@ -202,7 +200,6 @@ function focusMenuSearchOrFirstItem(menuElement: HTMLElement | null | undefined)
 export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function EditorArea(
 	{
 		isGenerating,
-		agentManager,
 		isInputLocked: inputLocked,
 		submissionBlockedReason,
 		onDraftTextChange,
@@ -2084,7 +2081,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					<EditorBottomBar
 						onAttachFiles={handleAttachFiles}
 						onAttachDirectory={handleAttachDirectory}
-						agentManager={agentManager}
 						onAttachURL={handleAttachURL}
 						onOpenAttachmentUrlModal={() => {
 							suppressNextAttachmentMenuFocusRestoreRef.current = true;

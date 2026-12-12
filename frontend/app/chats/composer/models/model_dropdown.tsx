@@ -4,7 +4,6 @@ import { FiCheck } from 'react-icons/fi';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { ArtifactRef } from '@/spec/artifact';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import { UIModelSelectionSource } from '@/spec/session/ui_model';
 
@@ -87,8 +86,6 @@ interface ModelDropdownProps {
 	setSelectedModel: Dispatch<SetStateAction<UIModelOption>>;
 	allOptions: UIModelOption[];
 	modelSelectionSource: UIModelSelectionSource;
-	agentModelRef?: ArtifactRef;
-	onUseAgentModel?: () => void;
 	onUseApplicationModel: () => void;
 }
 
@@ -97,27 +94,12 @@ export function ModelDropdown({
 	setSelectedModel,
 	allOptions,
 	modelSelectionSource,
-	agentModelRef,
-	onUseAgentModel,
 	onUseApplicationModel,
 }: ModelDropdownProps) {
 	const currentKey = modelKey(selectedModel);
 	const menu = useMenuStore({ placement: 'top-start', focusLoop: true });
 	const providerGroups = useMemo(() => groupModelOptionsByProvider(allOptions), [allOptions]);
-	const agentOwnsModel = modelSelectionSource === UIModelSelectionSource.Agent;
-	const isAgentOwnedModel = (model: UIModelOption) =>
-		agentOwnsModel &&
-		agentModelRef?.rootID === model.model?.rootID &&
-		agentModelRef?.artifactID === model.model?.artifactID;
-	const agentPreviewMatchesSelected = isAgentOwnedModel(selectedModel);
-	const agentModelMissingFromCatalog =
-		agentOwnsModel &&
-		!!agentModelRef &&
-		!allOptions.some(
-			option => option.model?.rootID === agentModelRef.rootID && option.model?.artifactID === agentModelRef.artifactID
-		);
-	const triggerLabel =
-		agentOwnsModel && !agentPreviewMatchesSelected && agentModelRef ? 'Agent model' : selectedModel.modelDisplayName;
+	const triggerLabel = selectedModel.modelDisplayName;
 
 	const open = useStoreState(menu, 'open');
 	const menuContentElement = useStoreState(menu, 'contentElement');
@@ -178,20 +160,11 @@ export function ModelDropdown({
 	return (
 		<div className="flex w-full justify-center">
 			<div className="relative w-full">
-				<HoverTip
-					content={agentOwnsModel ? 'Choose a session Model override' : 'Choose a model'}
-					placement="top"
-					wrapperElement="div"
-					wrapperClassName="w-full"
-				>
+				<HoverTip content="Choose a model" placement="top" wrapperElement="div" wrapperClassName="w-full">
 					<MenuButton
 						store={menu}
 						className={`${actionTriggerChipButtonClasses} w-full flex-1 justify-center ${
-							open
-								? 'border-base-300 bg-base-300/60'
-								: agentOwnsModel
-									? 'border-secondary/50 bg-secondary/10 hover:bg-secondary/15'
-									: ''
+							open ? 'border-base-300 bg-base-300/60' : ''
 						}`}
 					>
 						<ActionTriggerChipContent
@@ -252,9 +225,6 @@ export function ModelDropdown({
 										}}
 									>
 										<span className="min-w-0 truncate">{model.modelDisplayName}</span>
-										{isCurrent(model) && isAgentOwnedModel(model) ? (
-											<span className="badge badge-secondary badge-xs ml-auto">Agent</span>
-										) : null}
 										{isCurrent(model) ? <FiCheck className="ml-2 shrink-0" /> : null}
 									</MenuItem>
 								))}
@@ -265,59 +235,28 @@ export function ModelDropdown({
 					<ComposerDropdownSelectedPanel
 						label="Current model"
 						ariaLabel="Current model"
-						// Do NOT show anything for standalone session things. It is understood that normally model is for session.
-						// Only agent overrides need proper mention and help.
-						help={
-							agentOwnsModel
-								? 'This model is inherited from the selected Agent.'
-								: agentModelRef
-									? 'Choosing a model above creates a Session model override.'
-									: ''
-						}
 						summary={
 							<span>
-								{agentOwnsModel
-									? 'Agent source'
-									: modelSelectionSource === UIModelSelectionSource.Application
-										? 'Application default'
-										: 'Explicit shared override'}
+								{modelSelectionSource === UIModelSelectionSource.Application
+									? 'Application default'
+									: 'Explicit shared override'}
 							</span>
 						}
 						actions={
-							<>
-								{!agentOwnsModel && agentModelRef && onUseAgentModel ? (
-									<button
-										type="button"
-										className="btn btn-ghost btn-xs rounded-lg"
-										onClick={() => {
-											onUseAgentModel();
-											menu.hide();
-										}}
-									>
-										Use Agent model
-									</button>
-								) : null}
-								{modelSelectionSource !== UIModelSelectionSource.Application ? (
-									<button
-										type="button"
-										className="btn btn-ghost btn-xs rounded-lg"
-										onClick={() => {
-											onUseApplicationModel();
-											menu.hide();
-										}}
-									>
-										Use application default
-									</button>
-								) : null}
-							</>
+							modelSelectionSource !== UIModelSelectionSource.Application ? (
+								<button
+									type="button"
+									className="btn btn-ghost btn-xs rounded-lg"
+									onClick={() => {
+										onUseApplicationModel();
+										menu.hide();
+									}}
+								>
+									Use application default
+								</button>
+							) : null
 						}
 					>
-						{agentModelMissingFromCatalog ? (
-							<div className="alert alert-warning rounded-xl p-2 text-xs">
-								The Agent-selected Model is not in the runnable catalog. Its selection is retained. Choose an explicit
-								Model override or restore the application default.
-							</div>
-						) : null}
 						<div className="bg-base-200 flex min-w-0 items-center gap-2 rounded-xl px-2 py-1">
 							<span className="min-w-0 flex-1 truncate text-xs font-medium">{selectedModel.modelDisplayName}</span>
 						</div>

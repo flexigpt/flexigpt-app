@@ -5,7 +5,7 @@ const SYSTEM_PROMPT_SEPARATOR = '\n---\n';
 
 export interface SystemInstructionSource {
 	identityKey: string;
-	sourceKind: 'restored-conversation' | 'session' | 'skill' | 'agent';
+	sourceKind: 'restored-conversation' | 'session' | 'skill';
 	pluginID: string;
 	sourceSlug: string;
 	displayName: string;
@@ -16,8 +16,6 @@ export interface SystemInstructionSource {
 	isBuiltIn: boolean;
 	skillRef?: ArtifactRef;
 	sessionOverride?: InstructionOverride;
-	agentOccurrencePath?: string;
-	agentArtifact?: ArtifactRef;
 }
 
 function normalizePromptPart(value: string): string {

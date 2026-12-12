@@ -7,19 +7,12 @@ import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/spec/artifac
 import { AgentContributionDetailsModal } from '@/agents/agent_contribution_details_modal';
 import { getAgentRelationshipBadgeClass } from '@/agents/agent_management_utils';
 
-export interface AgentCapabilityControls {
-	isExcluded: (occurrence: AgentCapabilityOccurrence) => boolean;
-	onToggle: (occurrence: AgentCapabilityOccurrence) => void;
-}
-
 function ContributionRow({
 	occurrence,
-	capabilityControls,
 	onSetup,
 	onView,
 }: {
 	occurrence: AgentCapabilityOccurrence;
-	capabilityControls?: AgentCapabilityControls;
 	onSetup: (occurrence: AgentCapabilityOccurrence) => void;
 	onView: (occurrence: AgentCapabilityOccurrence) => void;
 }) {
@@ -36,14 +29,6 @@ function ContributionRow({
 			occurrence.type === 'mcp' ||
 			occurrence.type === 'model' ||
 			occurrence.type === 'agent');
-	const canToggle =
-		Boolean(capabilityControls) &&
-		occurrence.status === CapabilityResolutionStatus.Available &&
-		(occurrence.type === 'tool' ||
-			occurrence.type === 'skill' ||
-			occurrence.type === 'text' ||
-			occurrence.type === 'mcp');
-	const isExcluded = canToggle && Boolean(capabilityControls?.isExcluded(occurrence));
 	const detailSummary =
 		occurrence.type === 'model' && occurrence.includeSystemPrompt !== undefined
 			? `System prompt: ${occurrence.includeSystemPrompt ? 'included' : 'not included'}`
@@ -67,7 +52,6 @@ function ContributionRow({
 						</span>
 
 						{occurrence.required ? <span className="badge badge-outline badge-sm">Required</span> : null}
-						{isExcluded ? <span className="badge badge-warning badge-sm">Excluded</span> : null}
 					</div>
 
 					{detailSummary ? <p className="text-base-content/60 mt-1 text-xs">{detailSummary}</p> : null}
@@ -77,7 +61,7 @@ function ContributionRow({
 					) : null}
 				</div>
 
-				{canView || occurrence.type === 'mcp' || canToggle ? (
+				{canView || occurrence.type === 'mcp' ? (
 					<div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
 						{canView ? (
 							<button
@@ -106,18 +90,6 @@ function ContributionRow({
 									: 'View setup status'}
 							</button>
 						) : null}
-
-						{canToggle ? (
-							<button
-								type="button"
-								className="btn btn-ghost btn-sm rounded-xl"
-								onClick={() => {
-									capabilityControls?.onToggle(occurrence);
-								}}
-							>
-								{isExcluded ? 'Include for next Run' : 'Exclude for next Run'}
-							</button>
-						) : null}
 					</div>
 				) : null}
 			</div>
@@ -135,11 +107,9 @@ const GROUPS = [
 
 export function AgentDeclarations({
 	occurrences,
-	capabilityControls,
 	onSetup,
 }: {
 	occurrences: AgentCapabilityOccurrence[];
-	capabilityControls?: AgentCapabilityControls;
 	onSetup: (occurrence: AgentCapabilityOccurrence) => void;
 }) {
 	const [viewedOccurrence, setViewedOccurrence] = useState<AgentCapabilityOccurrence | null>(null);
@@ -170,7 +140,6 @@ export function AgentDeclarations({
 							<ContributionRow
 								key={occurrence.path}
 								occurrence={occurrence}
-								capabilityControls={capabilityControls}
 								onSetup={onSetup}
 								onView={setViewedOccurrence}
 							/>

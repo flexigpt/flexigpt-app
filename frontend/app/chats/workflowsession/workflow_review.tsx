@@ -231,16 +231,6 @@ export function WorkflowSessionReviewModal({
 	};
 
 	const submit = (action: WorkflowSessionReviewAction) => {
-		const descriptor = selected.actions?.find(
-			actionDescriptor => actionDescriptor.kind === WorkflowActionKind.ResolveWait
-		);
-		if (descriptor && !descriptor.available) {
-			setErrors(current => ({
-				...current,
-				[action.item.key]: descriptor.disabledReason || 'This request is no longer available.',
-			}));
-			return;
-		}
 		if (resolving || inFlightRef.current.has(action.item.key)) {
 			return;
 		}

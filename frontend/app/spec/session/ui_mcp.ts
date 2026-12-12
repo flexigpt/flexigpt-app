@@ -16,6 +16,7 @@ import type {
 import type {
 	AppInstanceID,
 	AppViewID,
+	SessionArtifactSelection,
 	SessionID,
 	SessionOpaqueJSON,
 	SessionRevision,
@@ -91,8 +92,10 @@ export interface UIMCPAppRenderTarget {
  * Runtime MCP selection is process-local. Session command admission converts
  * it to durable `MCPServerOverride` records.
  */
-interface UIMCPRuntimeServerSelection {
+export interface UIMCPRuntimeServerSelection {
 	server: MCPRuntimeServerID;
+	/** Durable Artifact identity captured when the user selected this server. */
+	artifact?: SessionArtifactSelection;
 	snapshotDigest?: string;
 	toolExposure: MCPToolExposure;
 	selectedTools?: UIMCPRuntimeToolSelection[];

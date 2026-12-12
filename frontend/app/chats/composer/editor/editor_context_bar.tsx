@@ -13,7 +13,6 @@ import { WorkflowBindingTargetFamily } from '@/spec/session/workflow_base';
 import { actionTriggerChipButtonClasses, ActionTriggerChipContent } from '@/components/action_trigger_chip';
 import { HoverTip } from '@/components/hover_tip';
 
-import type { AgentManagerState } from '@/chats/composer/agents/use_agent_manager';
 import type { ComposerContextController } from '@/chats/composer/editor/use_editor_context_state';
 import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
 import { AdvancedParamsModal } from '@/chats/composer/models/advanced_params_modal';
@@ -27,7 +26,6 @@ import { WorkflowSelector } from '@/chats/workflowsession/workflow_selector';
 
 interface ContextBarProps {
 	context: ComposerContextController;
-	agent: AgentManagerState;
 	workflowDraft: WorkflowSessionDraft;
 	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
 	onOpenWorkflowBindings: () => void;
@@ -130,13 +128,7 @@ function AgentSelectionControl({ workflowDraft, onOpen }: { workflowDraft: Workf
 	);
 }
 
-export function ContextBar({
-	context,
-	agent,
-	workflowDraft,
-	onSelectWorkflow,
-	onOpenWorkflowBindings,
-}: ContextBarProps) {
+export function ContextBar({ context, workflowDraft, onSelectWorkflow, onOpenWorkflowBindings }: ContextBarProps) {
 	const [isAdvancedModalOpen, setIsAdvancedModalOpen] = useState(false);
 	const hybridPreference = getHybridReasoningPreference(context.selectedModel.requestPatch);
 	const hasAgentDestination =
@@ -185,11 +177,7 @@ export function ContextBar({
 				setSelectedModel={context.handleSetSelectedModel}
 				allOptions={context.allOptions}
 				modelSelectionSource={context.modelSelectionSource}
-				agentModelRef={agent.agentModelRef}
 				onUseApplicationModel={context.useApplicationModel}
-				onUseAgentModel={() => {
-					void agent.resetModelToAgent();
-				}}
 			/>
 
 			{context.selectedModel.reasoning?.type === ReasoningType.HybridWithTokens && (

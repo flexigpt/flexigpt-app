@@ -13,7 +13,7 @@ import {
 } from '@/spec/session/workflow_base';
 
 import type { AgentCatalogOption } from '@/apis/agent_management';
-import { mcpManagementAPI, toolManagementAPI, workflowSessionManagementAPI } from '@/apis/baseapi';
+import { agentManagementAPI, mcpManagementAPI, toolManagementAPI, workflowSessionManagementAPI } from '@/apis/baseapi';
 
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
@@ -46,7 +46,6 @@ interface WorkflowDestinationOverridesModalProps {
 	isOpen: boolean;
 	sessionID?: SessionID;
 	draft: WorkflowSessionDraft;
-	agents: AgentCatalogOption[];
 	models: UIModelOption[];
 	sharedInvocationConfiguration?: SessionInvocationDefaultsOverride;
 	onClose: () => void;
@@ -163,12 +162,12 @@ export function WorkflowDestinationOverridesModal({
 	isOpen,
 	sessionID,
 	draft,
-	agents,
 	models,
 	sharedInvocationConfiguration,
 	onClose,
 }: WorkflowDestinationOverridesModalProps) {
 	const [summary, setSummary] = useState<WorkflowPreparationSummary>();
+	const [agentOptions, setAgentOptions] = useState<AgentCatalogOption[]>([]);
 	const [toolOptions, setToolOptions] = useState<DestinationTargetOption[]>([]);
 	const [workflowOptions, setWorkflowOptions] = useState<DestinationTargetOption[]>([]);
 	const [mcpServerOptions, setMCPServerOptions] = useState<DestinationTargetOption[]>([]);
@@ -189,21 +188,23 @@ export function WorkflowDestinationOverridesModal({
 		setLoading(true);
 
 		void (async () => {
-			const [preparationResult, toolsResult, workflowsResult, mcpResult, preferencesResult] = await Promise.allSettled([
-				workflowSessionManagementAPI.prepareWorkflowSubmission({
-					sessionID,
-					input: draft.data === undefined ? {} : { data: draft.data },
-					...(draft.limits ? { limits: draft.limits } : {}),
-					...(draft.selection ? { workflowSelection: draft.selection } : {}),
-					...(draft.destinationOverrides.length > 0 ? { destinationOverrides: draft.destinationOverrides } : {}),
-				}),
-				toolManagementAPI.listComposerSelectableTools(),
-				workflowSessionManagementAPI.listWorkflowOptions(),
-				mcpManagementAPI.listComposerMCPDeclarations(),
-				sessionID
-					? workflowSessionManagementAPI.getWorkflowDestinationPreferences(sessionID, draft.selection)
-					: Promise.resolve(undefined),
-			]);
+			const [preparationResult, agentsResult, toolsResult, workflowsResult, mcpResult, preferencesResult] =
+				await Promise.allSettled([
+					workflowSessionManagementAPI.prepareWorkflowSubmission({
+						sessionID,
+						input: draft.data === undefined ? {} : { data: draft.data },
+						...(draft.limits ? { limits: draft.limits } : {}),
+						...(draft.selection ? { workflowSelection: draft.selection } : {}),
+						...(draft.destinationOverrides.length > 0 ? { destinationOverrides: draft.destinationOverrides } : {}),
+					}),
+					agentManagementAPI.listAgentCatalogOptions(),
+					toolManagementAPI.listComposerSelectableTools(),
+					workflowSessionManagementAPI.listWorkflowOptions(),
+					mcpManagementAPI.listComposerMCPDeclarations(),
+					sessionID
+						? workflowSessionManagementAPI.getWorkflowDestinationPreferences(sessionID, draft.selection)
+						: Promise.resolve(undefined),
+				]);
 
 			if (!active) {
 				return;
@@ -211,6 +212,10 @@ export function WorkflowDestinationOverridesModal({
 
 			if (preparationResult.status === 'fulfilled') {
 				setSummary(preparationResult.value);
+			}
+
+			if (agentsResult.status === 'fulfilled') {
+				setAgentOptions(agentsResult.value);
 			}
 
 			if (workflowsResult.status === 'fulfilled') {
@@ -372,7 +377,7 @@ export function WorkflowDestinationOverridesModal({
 						const explicitlyCleared = override?.state === WorkflowDestinationOverrideState.Clear;
 						const candidates = preparationDestinationOptions({
 							targetKind: destination.targetKind,
-							agents,
+							agents: agentOptions,
 							models,
 							tools: toolOptions,
 							workflows: workflowOptions,
@@ -672,7 +677,7 @@ export function WorkflowDestinationOverridesModal({
 						workflowDestinationOverrideFor(draft.destinationOverrides, activeInvocationDestination.destination)
 							?.configuration
 					}
-					agents={agents}
+					agents={[]}
 					models={models}
 					onClose={() => {
 						setInvocationSettingsTarget(undefined);

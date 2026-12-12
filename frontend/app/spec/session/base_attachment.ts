@@ -25,7 +25,7 @@ function uniqueAttachmentHandles(handles: AttachmentHandle[] | undefined): Attac
 	return output;
 }
 
-function sessionAttachmentReferenceFromComposer(attachment: Attachment): AttachmentReference {
+function sessionAttachmentReferenceFromAttachment(attachment: Attachment): AttachmentReference {
 	const common = {
 		label: attachment.label || undefined,
 		mode: attachment.mode,
@@ -33,10 +33,11 @@ function sessionAttachmentReferenceFromComposer(attachment: Attachment): Attachm
 	};
 
 	switch (attachment.kind) {
-		case AttachmentKind.file: {
+		case AttachmentKind.file:
 			if (!attachment.fileRef) {
 				throw new Error('File attachment has no file reference.');
 			}
+
 			return {
 				...common,
 				kind: AttachmentReferenceKind.File,
@@ -52,12 +53,12 @@ function sessionAttachmentReferenceFromComposer(attachment: Attachment): Attachm
 					originalModifiedAt: attachment.fileRef.origModTime,
 				},
 			};
-		}
 
-		case AttachmentKind.image: {
+		case AttachmentKind.image:
 			if (!attachment.imageRef) {
 				throw new Error('Image attachment has no image reference.');
 			}
+
 			return {
 				...common,
 				kind: AttachmentReferenceKind.Image,
@@ -77,12 +78,12 @@ function sessionAttachmentReferenceFromComposer(attachment: Attachment): Attachm
 					format: attachment.imageRef.format,
 				},
 			};
-		}
 
-		case AttachmentKind.url: {
+		case AttachmentKind.url:
 			if (!attachment.urlRef) {
 				throw new Error('URL attachment has no URL reference.');
 			}
+
 			return {
 				...common,
 				kind: AttachmentReferenceKind.URL,
@@ -92,14 +93,14 @@ function sessionAttachmentReferenceFromComposer(attachment: Attachment): Attachm
 					original: attachment.urlRef.origNormalized,
 				},
 			};
-		}
 
 		case AttachmentKind.docIndex:
 		case AttachmentKind.pr:
-		case AttachmentKind.commit: {
+		case AttachmentKind.commit:
 			if (!attachment.genericRef) {
 				throw new Error('Generic attachment has no generic reference.');
 			}
+
 			return {
 				...common,
 				kind: AttachmentReferenceKind.Generic,
@@ -108,36 +109,27 @@ function sessionAttachmentReferenceFromComposer(attachment: Attachment): Attachm
 					originalHandle: attachment.genericRef.origHandle,
 				},
 			};
-		}
 
 		default:
 			throw new Error(`Unsupported Session attachment kind: ${String(attachment.kind)}`);
 	}
 }
 
-export function sessionAttachmentReferencesFromComposer(
+export function sessionAttachmentReferencesFromAttachments(
 	sourceAttachments: readonly Attachment[]
 ): AttachmentReference[] {
-	return sourceAttachments.map(s => {
-		return sessionAttachmentReferenceFromComposer(s);
+	return sourceAttachments.map(m => {
+		return sessionAttachmentReferenceFromAttachment(m);
 	});
 }
 
-/**
- * Builds BaseSession command input from Composer-local source attachments and
- * immutable handles already owned by a durable message.
- *
- * Picker attachments are command-only source inputs. They are never placed in
- * `attachments`, which is reserved for immutable AttachmentHandle
- * values already captured by the backend.
- */
-export function sessionUserInputFromComposer(args: {
+export function sessionUserInputFromAttachments(args: {
 	text?: string;
 	sourceAttachments: Attachment[];
 	existingAttachmentHandles?: AttachmentHandle[];
 	appContext?: MCPAppContextUpdate[];
 }): UserInput {
-	const attachmentReferences = sessionAttachmentReferencesFromComposer(args.sourceAttachments);
+	const attachmentReferences = sessionAttachmentReferencesFromAttachments(args.sourceAttachments);
 	const attachments = uniqueAttachmentHandles(args.existingAttachmentHandles);
 
 	return {
@@ -148,13 +140,6 @@ export function sessionUserInputFromComposer(args: {
 	};
 }
 
-/**
- * Rebuilds a continuation command payload from durable continuation state and
- * newly selected Composer source attachments.
- *
- * Existing command-only attachment references are intentionally discarded.
- * Accepted continuation state contains only immutable attachment handles.
- */
 export function continuationInputForTurn(args: {
 	continuation: Continuation;
 	text?: string;

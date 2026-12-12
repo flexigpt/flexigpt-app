@@ -121,7 +121,7 @@ if (IS_WAILS_PLATFORM) {
 
 	agentStoreAPI = new WailsAgentStoreAPI();
 	textStoreAPI = new WailsTextStoreAPI();
-	agentManagementAPI = new AgentManagementAPI(agentStoreAPI, toolManagementAPI, textStoreAPI);
+	agentManagementAPI = new AgentManagementAPI(agentStoreAPI);
 
 	workspaceStoreAPI = new WailsWorkspaceStoreAPI();
 	workspaceRuntimeAPI = new WailsWorkspaceRuntimeAPI();

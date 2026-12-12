@@ -15,7 +15,6 @@ import { FiChevronDown, FiChevronUp, FiEdit, FiMinimize2 } from 'react-icons/fi'
 
 import type { Attachment } from '@/spec/attachment';
 import type { SessionConfiguration, Turn } from '@/spec/session/base';
-import type { SessionToolCall } from '@/spec/session/base_tool';
 import type { UIConversationMessage } from '@/spec/session/ui_conversation';
 import type { UIToolCall } from '@/spec/session/ui_tool';
 import type { WorkflowExecution, WorkflowTriggerRegistrationState } from '@/spec/session/workflow';
@@ -23,16 +22,12 @@ import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 import { RoleEnum } from '@/spec/inference';
 import { MCPExecutionMode } from '@/spec/mcp';
 import { SessionAutomationHoldScope, SessionOperationState } from '@/spec/session/base';
-import { SessionWaitResolution } from '@/spec/session/base_tool';
 import { UIToolCallStatus, UIToolOutputKind } from '@/spec/session/ui_tool';
 import { UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
 import {
-	WorkflowActionKind,
-	WorkflowActionOwner,
 	WorkflowCompensationState,
 	WorkflowConversationPublicationState,
 	WorkflowExecutionChildLifetime,
-	WorkflowWaitResolution,
 } from '@/spec/session/workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
@@ -65,11 +60,6 @@ import { ChatMessage } from '@/chats/messages/message';
 import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
 import { getSessionTurnComposerState } from '@/chats/workflowsession/base_composer_state';
 import { projectSessionTurnToolActivity } from '@/chats/workflowsession/base_projection';
-import {
-	sessionToolActionAllowed,
-	sessionToolCallActions,
-	UISessionToolAction,
-} from '@/chats/workflowsession/base_tool_actions';
 import {
 	projectBaseConversationTimeline,
 	projectWorkflowSessionTimeline,
@@ -200,27 +190,6 @@ function sessionActionErrorMessage(error: unknown): string {
 	}
 
 	return workflowSessionActionFailureMessage();
-}
-
-function sessionResolutionFromWorkflowResolution(
-	resolution: WorkflowWaitResolution
-): SessionWaitResolution | undefined {
-	switch (resolution) {
-		case WorkflowWaitResolution.ApproveOnce:
-			return SessionWaitResolution.ApproveOnce;
-		case WorkflowWaitResolution.ApproveAlways:
-			return SessionWaitResolution.ApproveAlways;
-		case WorkflowWaitResolution.DenyOnce:
-			return SessionWaitResolution.DenyOnce;
-		case WorkflowWaitResolution.DenyAlways:
-			return SessionWaitResolution.DenyAlways;
-		case WorkflowWaitResolution.Continue:
-			return SessionWaitResolution.Continue;
-		case WorkflowWaitResolution.Cancel:
-			return SessionWaitResolution.Cancel;
-		default:
-			return undefined;
-	}
 }
 
 function getMountedInputPaneSignature(
@@ -1637,12 +1606,6 @@ function ConversationAreaInner(
 			if (!snapshot || !turn || !tab?.sessionID) {
 				throw new Error('The active Turn snapshot is unavailable.');
 			}
-			if (tab.editingMessageId) {
-				throw new Error('Finish or cancel editing before changing the active Turn.');
-			}
-			if (!getSessionTurnComposerState(turn).isActive) {
-				throw new Error('This Turn is no longer active.');
-			}
 
 			await action(tab.sessionID, snapshot.session.revision, turn.id, turn.revision);
 		},
@@ -1652,13 +1615,12 @@ function ConversationAreaInner(
 	const turnCommandForToolCall = useCallback(
 		async (
 			call: UIToolCall,
-			actionKind: UISessionToolAction,
 			action: (
 				sessionID: string,
 				sessionRevision: number,
 				turnID: string,
 				turnRevision: number,
-				sessionCall: SessionToolCall
+				callID: string
 			) => Promise<void>
 		) => {
 			const owner = call.sessionOwner;
@@ -1672,104 +1634,67 @@ function ConversationAreaInner(
 			}
 
 			const turn = snapshot.base.turn;
-			const descriptor = snapshot.actions.find(
-				act =>
-					act.owner === WorkflowActionOwner.ToolCall &&
-					act.toolCallID === call.id &&
-					act.kind ===
-						(actionKind === UISessionToolAction.Execute
-							? WorkflowActionKind.ExecuteToolCall
-							: actionKind === UISessionToolAction.Retry
-								? WorkflowActionKind.RetryToolCall
-								: actionKind === UISessionToolAction.Skip
-									? WorkflowActionKind.SkipToolCall
-									: WorkflowActionKind.CompleteToolAsError)
-			);
-			if (descriptor && !descriptor.available) {
-				throw new Error(descriptor.disabledReason || 'This Tool action is no longer available.');
-			}
-			const sessionCall = turn.toolCalls?.find(candidate => candidate.id === call.id);
-			if (!sessionCall) {
-				throw new Error('The owning Tool call is unavailable.');
-			}
-			const eligibility = sessionToolCallActions(sessionCall, snapshot.actions);
-			if (!sessionToolActionAllowed(eligibility, actionKind)) {
-				throw new Error(eligibility.reason || 'This Tool action is no longer available.');
-			}
-
-			await action(owner.sessionID, snapshot.base.sessionRevision, turn.id, turn.revision, sessionCall);
+			await action(owner.sessionID, snapshot.base.sessionRevision, turn.id, turn.revision, call.id);
 		},
 		[]
 	);
 
 	const executeSessionToolCall = useCallback(
 		(call: UIToolCall, continueTurn = false) =>
-			turnCommandForToolCall(
-				call,
-				UISessionToolAction.Execute,
-				async (sessionID, sessionRevision, turnID, turnRevision, sessionCall) => {
-					requireAcceptedWorkflowSessionCommand(
-						await workflowSessionManagementAPI.executeCalls({
-							meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
-							sessionID,
-							turnID,
-							callIDs: [sessionCall.id],
-							continue: continueTurn,
-						}),
-						'Execute Tool call'
-					);
-					await workflowSessionManagementAPI.refreshSession(sessionID);
-				}
-			),
+			turnCommandForToolCall(call, async (sessionID, sessionRevision, turnID, turnRevision, callID) => {
+				requireAcceptedWorkflowSessionCommand(
+					await workflowSessionManagementAPI.executeCalls({
+						meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
+						sessionID,
+						turnID,
+						callIDs: [callID],
+						continue: continueTurn,
+					}),
+					'Execute Tool call'
+				);
+				await workflowSessionManagementAPI.refreshSession(sessionID);
+			}),
 		[turnCommandForToolCall]
 	);
 
 	const retrySessionToolCall = useCallback(
 		(call: UIToolCall) =>
-			turnCommandForToolCall(
-				call,
-				UISessionToolAction.Retry,
-				async (sessionID, sessionRevision, turnID, turnRevision, sessionCall) => {
-					requireAcceptedWorkflowSessionCommand(
-						await workflowSessionManagementAPI.retryCall({
-							meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
-							sessionID,
-							turnID,
-							callID: sessionCall.id,
-						}),
-						'Retry Tool call'
-					);
-					await workflowSessionManagementAPI.refreshSession(sessionID);
-				}
-			),
+			turnCommandForToolCall(call, async (sessionID, sessionRevision, turnID, turnRevision, callID) => {
+				requireAcceptedWorkflowSessionCommand(
+					await workflowSessionManagementAPI.retryCall({
+						meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
+						sessionID,
+						turnID,
+						callID,
+					}),
+					'Retry Tool call'
+				);
+				await workflowSessionManagementAPI.refreshSession(sessionID);
+			}),
 		[turnCommandForToolCall]
 	);
 
 	const skipSessionToolCall = useCallback(
 		(call: UIToolCall) =>
-			turnCommandForToolCall(
-				call,
-				call.sessionActions?.canUseError ? UISessionToolAction.UseError : UISessionToolAction.Skip,
-				async (sessionID, sessionRevision, turnID, turnRevision, sessionCall) => {
-					const meta = workflowSessionBaseCommandMeta(sessionRevision, turnRevision);
-					const receipt = call.sessionActions?.canUseError
-						? await workflowSessionManagementAPI.completeCallAsError({
-								meta,
-								sessionID,
-								turnID,
-								callID: sessionCall.id,
-								error: sessionCall.lastFailure?.trim() || 'The Tool call failed without a usable result.',
-							})
-						: await workflowSessionManagementAPI.skipCall({
-								meta,
-								sessionID,
-								turnID,
-								callID: sessionCall.id,
-							});
-					requireAcceptedWorkflowSessionCommand(receipt, 'Resolve Tool call');
-					await workflowSessionManagementAPI.refreshSession(sessionID);
-				}
-			),
+			turnCommandForToolCall(call, async (sessionID, sessionRevision, turnID, turnRevision, callID) => {
+				const meta = workflowSessionBaseCommandMeta(sessionRevision, turnRevision);
+				const receipt = call.sessionActions?.canUseError
+					? await workflowSessionManagementAPI.completeCallAsError({
+							meta,
+							sessionID,
+							turnID,
+							callID,
+							error: call.errorMessage?.trim() || 'The Tool call failed without a usable result.',
+						})
+					: await workflowSessionManagementAPI.skipCall({
+							meta,
+							sessionID,
+							turnID,
+							callID,
+						});
+				requireAcceptedWorkflowSessionCommand(receipt, 'Resolve Tool call');
+				await workflowSessionManagementAPI.refreshSession(sessionID);
+			}),
 		[turnCommandForToolCall]
 	);
 
@@ -1936,39 +1861,14 @@ function ConversationAreaInner(
 		}
 
 		const turn = turnSnapshot.base.turn;
-		const cancelAction = turnSnapshot.actions.find(
-			action =>
-				action.owner === WorkflowActionOwner.Turn &&
-				action.turnID === turn.id &&
-				action.kind === WorkflowActionKind.CancelTurn
+		requireAcceptedWorkflowSessionCommand(
+			await workflowSessionManagementAPI.cancelTurn({
+				meta: workflowSessionBaseCommandMeta(turnSnapshot.base.sessionRevision, turn.revision),
+				sessionID: tab.sessionID,
+				turnID: turn.id,
+			}),
+			'Cancel response'
 		);
-
-		if (!cancelAction?.available) {
-			if (!getSessionTurnComposerState(turn, false, turnSnapshot.actions).isActive) {
-				return;
-			}
-			throw new Error(cancelAction?.disabledReason || 'Stopping this response is no longer available.');
-		}
-
-		const receipt = await workflowSessionManagementAPI.cancelTurn({
-			meta: workflowSessionBaseCommandMeta(
-				cancelAction.expectedBaseRevision ?? turnSnapshot.base.sessionRevision,
-				cancelAction.expectedTurnRevision ?? turn.revision
-			),
-			sessionID: tab.sessionID,
-			turnID: turn.id,
-		});
-
-		if (!receipt.accepted) {
-			const refreshed = await workflowSessionManagementAPI.getTurnSnapshot(turn.id).catch(() => undefined);
-			const refreshedTurn = refreshed?.base.turn;
-
-			if (refreshedTurn && !getSessionTurnComposerState(refreshedTurn, false, refreshed?.actions).isActive) {
-				return;
-			}
-		}
-
-		requireAcceptedWorkflowSessionCommand(receipt, 'Cancel response');
 	}, []);
 
 	const cancelExecutionForTab = useCallback(async (tabId: string, expectedExecutionID?: string) => {
@@ -2040,24 +1940,9 @@ function ConversationAreaInner(
 				throw new Error('The response does not belong to this conversation.');
 			}
 			const turn = snapshot.base.turn;
-			if (!getSessionTurnComposerState(turn, false, snapshot.actions).isActive) {
-				throw new Error('The response has already settled.');
-			}
-			const descriptor = snapshot.actions.find(
-				action =>
-					action.owner === WorkflowActionOwner.Turn &&
-					action.turnID === turn.id &&
-					action.kind === (turn.controls.paused ? WorkflowActionKind.ResumeTurn : WorkflowActionKind.PauseTurn)
-			);
-			if (!descriptor?.available) {
-				throw new Error(descriptor?.disabledReason || 'This response action is no longer available.');
-			}
 
 			const command = {
-				meta: workflowSessionBaseCommandMeta(
-					descriptor.expectedBaseRevision ?? snapshot.base.sessionRevision,
-					descriptor.expectedTurnRevision ?? turn.revision
-				),
+				meta: workflowSessionBaseCommandMeta(snapshot.base.sessionRevision, turn.revision),
 				sessionID: tab.sessionID,
 				turnID: turn.id,
 			};
@@ -2158,30 +2043,13 @@ function ConversationAreaInner(
 				if (snapshot.base.sessionID !== item.sessionID) {
 					throw new Error('The request does not belong to the owning conversation.');
 				}
-				const descriptor = snapshot.actions.find(
-					candidate =>
-						candidate.owner === WorkflowActionOwner.Wait &&
-						candidate.waitID === item.waitID &&
-						candidate.turnID === item.turnID &&
-						candidate.kind === WorkflowActionKind.ResolveWait
-				);
-				const resolutionAvailable =
-					descriptor?.allowedResolutions?.some(
-						resolution => sessionResolutionFromWorkflowResolution(resolution) === action.resolution
-					) ?? false;
-				if (!descriptor?.available || !resolutionAvailable) {
-					throw new Error('This response action is no longer available.');
-				}
 
 				const retained = retainWorkflowSessionCommand({
 					kind: WorkflowSessionRetainedCommandKind.ResolveTurnWait,
 					sessionID: item.sessionID,
 					subjectKey: `turn:${item.turnID}:wait:${item.waitID}`,
 					command: {
-						meta: workflowSessionBaseCommandMeta(
-							descriptor.expectedBaseRevision ?? snapshot.base.sessionRevision,
-							descriptor.expectedTurnRevision ?? snapshot.base.turn.revision
-						),
+						meta: workflowSessionBaseCommandMeta(snapshot.base.sessionRevision, snapshot.base.turn.revision),
 						sessionID: item.sessionID,
 						turnID: item.turnID,
 						waitID: item.waitID,
@@ -2197,17 +2065,8 @@ function ConversationAreaInner(
 			const { item } = action;
 			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(item.sessionID);
 			const execution = snapshot.workflow.executions.find(candidate => candidate.id === item.executionID);
-			const descriptor = snapshot.presentation.executions
-				.find(candidate => candidate.executionID === item.executionID)
-				?.actions.find(
-					candidate =>
-						candidate.owner === WorkflowActionOwner.Wait &&
-						candidate.waitID === item.waitID &&
-						candidate.executionID === item.executionID &&
-						candidate.kind === WorkflowActionKind.ResolveWait
-				);
-			if (!execution || !descriptor?.available || !descriptor.allowedResolutions?.includes(action.resolution)) {
-				throw new Error('This Workflow response action is no longer available.');
+			if (!execution) {
+				throw new Error('The Workflow execution is unavailable.');
 			}
 
 			const retained = retainWorkflowSessionCommand({
@@ -2307,17 +2166,9 @@ function ConversationAreaInner(
 
 			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
 			const execution = snapshot.workflow.executions.find(candidate => candidate.id === item.executionID);
-			const presentation = snapshot.presentation.executions.find(
-				candidate => candidate.executionID === item.executionID
-			);
-			const eligible = manualWorkflowWorkItems(execution, item.scope, presentation).find(
-				candidate => candidate.workItemID === item.workItemID
-			);
 
-			if (!execution || !eligible?.canExecute) {
-				throw new Error(
-					eligible?.executeDisabledReason || 'This Workflow step is no longer ready for manual execution.'
-				);
+			if (!execution) {
+				throw new Error('The Workflow execution is unavailable.');
 			}
 
 			requireAcceptedWorkflowSessionCommand(
@@ -2325,7 +2176,7 @@ function ConversationAreaInner(
 					meta: workflowExecutionCommandMeta(snapshot, execution),
 					sessionID: tab.sessionID,
 					executionID: execution.id,
-					workItemIDs: [eligible.workItemID],
+					workItemIDs: [item.workItemID],
 				}),
 				'Execute Workflow step'
 			);
@@ -2342,18 +2193,9 @@ function ConversationAreaInner(
 
 			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
 			const execution = snapshot.workflow.executions.find(candidate => candidate.id === item.executionID);
-			const presentation = snapshot.presentation.executions.find(
-				candidate => candidate.executionID === item.executionID
-			);
-			const eligible = manualWorkflowWorkItems(execution, item.scope, presentation).find(
-				candidate => candidate.workItemID === item.workItemID
-			);
 
-			if (!execution || !eligible?.canRetry) {
-				throw new Error(
-					eligible?.retryDisabledReason ||
-						'This Workflow step is not eligible for retry. Review recovery requests when present.'
-				);
+			if (!execution) {
+				throw new Error('The Workflow execution is unavailable.');
 			}
 
 			requireAcceptedWorkflowSessionCommand(
@@ -2361,7 +2203,7 @@ function ConversationAreaInner(
 					meta: workflowExecutionCommandMeta(snapshot, execution),
 					sessionID: tab.sessionID,
 					executionID: execution.id,
-					workItemID: eligible.workItemID,
+					workItemID: item.workItemID,
 				}),
 				'Retry Workflow step'
 			);
@@ -3148,7 +2990,6 @@ function ConversationAreaInner(
 										sessionID={tab.sessionID}
 										active={tab.tabId === selectedTabId}
 										visible={tab.tabId === selectedTabId && composerVisible}
-										isBusy={tab.isBusy}
 										isGenerating={turnHasGeneratingModelOperation(tabTurn)}
 										isHydrating={tab.isHydrating || !(tab.isLoaded ?? true)}
 										hasPendingAdmission={Boolean(tab.pendingAdmission)}

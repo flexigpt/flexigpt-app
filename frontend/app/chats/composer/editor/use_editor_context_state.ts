@@ -7,6 +7,7 @@ import type { IncludePreviousMessages } from '@/spec/model';
 import type { SessionConfiguration } from '@/spec/session/base';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import { ReasoningType } from '@/spec/inference';
+import { modelRequestPatchFromSessionOverrides } from '@/spec/session/model_request_patch';
 import { DefaultUIModelOption, UIModelSelectionSource } from '@/spec/session/ui_model';
 
 import { getSupportedReasoningLevels } from '@/lib/model_capability_helpers';
@@ -26,7 +27,6 @@ import {
 	setReasoningLevelPreference,
 	setTemperaturePreference,
 } from '@/chats/composer/models/request_preferences';
-import { modelRequestPatchFromSessionOverrides } from '@/chats/workflowsession/model_request_patch';
 
 function includePreviousMessagesFromSession(configuration: SessionConfiguration): IncludePreviousMessages {
 	if (!configuration.history || configuration.history.all) {
@@ -62,11 +62,6 @@ export interface ComposerContextController {
 	handleSetIsHybridReasoningEnabled: (enabled?: boolean) => void;
 	setIncludePreviousMessages: Dispatch<SetStateAction<IncludePreviousMessages>>;
 	setModelSelectionSource: (source: UIModelSelectionSource) => void;
-	setAgentModelPreview: (
-		model: UIModelOption | undefined,
-		agentModelRef: ArtifactRef | undefined,
-		forceAgent?: boolean
-	) => void;
 	useApplicationModel: () => void;
 	setTemperature(temp?: number): void;
 	setReasoningLevel(level?: ReasoningLevel): void;
@@ -195,33 +190,6 @@ export function useComposerContextState(): ComposerContextController {
 		setModelSelectionSource(UIModelSelectionSource.Application);
 	}, [applySelectedModel, setModelSelectionSource]);
 
-	const setAgentModelPreview = useCallback(
-		(model: UIModelOption | undefined, agentModelRef: ArtifactRef | undefined, forceAgent = false) => {
-			if (modelSelectionSourceRef.current === UIModelSelectionSource.Session && !forceAgent) {
-				return;
-			}
-
-			const patch = selectedModelRef.current.requestPatch;
-			if (agentModelRef) {
-				applySelectedModel({
-					...(model ?? unavailableModel(agentModelRef)),
-					requestPatch: patch,
-				});
-				setModelSelectionSource(UIModelSelectionSource.Agent);
-				return;
-			}
-
-			if (forceAgent || modelSelectionSourceRef.current === UIModelSelectionSource.Agent) {
-				applySelectedModel({
-					...defaultModelRef.current,
-					requestPatch: patch,
-				});
-			}
-			setModelSelectionSource(UIModelSelectionSource.Application);
-		},
-		[applySelectedModel, setModelSelectionSource]
-	);
-
 	const handleSetIsHybridReasoningEnabled = useCallback(
 		(enabled?: boolean) => {
 			applySelectedModel({
@@ -311,7 +279,6 @@ export function useComposerContextState(): ComposerContextController {
 		handleSetIsHybridReasoningEnabled,
 		setIncludePreviousMessages,
 		setModelSelectionSource,
-		setAgentModelPreview,
 		useApplicationModel,
 		setTemperature,
 		setReasoningLevel,

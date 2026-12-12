@@ -1,25 +1,33 @@
 import type { ArtifactRef } from '@/spec/artifact';
 
 export interface ChatWorkflowStarter {
-	workflowID?: string;
+	workflow?: ArtifactRef;
 	draft: string;
 	agent?: ArtifactRef;
 }
 
-const WORKFLOW_STARTER_QUERY_KEYS = ['workflow', 'draft', 'agentRootID', 'agentArtifactID'] as const;
+const WORKFLOW_STARTER_QUERY_KEYS = [
+	'workflowRootID',
+	'workflowArtifactID',
+	'draft',
+	'agentRootID',
+	'agentArtifactID',
+] as const;
 
 function readTrimmedSearchParam(searchParams: URLSearchParams, key: string): string {
 	return searchParams.get(key)?.trim() ?? '';
 }
 
 export function parseChatWorkflowStarterSearchParams(searchParams: URLSearchParams): ChatWorkflowStarter | null {
-	const workflowID = readTrimmedSearchParam(searchParams, 'workflow');
+	const workflowRootID = readTrimmedSearchParam(searchParams, 'workflowRootID');
+	const workflowArtifactID = readTrimmedSearchParam(searchParams, 'workflowArtifactID');
 	const draft = searchParams.get('draft') ?? '';
 
 	const agentRootID = readTrimmedSearchParam(searchParams, 'agentRootID');
 	const agentArtifactID = readTrimmedSearchParam(searchParams, 'agentArtifactID');
 
-	const hasStarterSignal = workflowID || draft.trim() || agentRootID || agentArtifactID;
+	const hasWorkflow = workflowRootID && workflowArtifactID;
+	const hasStarterSignal = hasWorkflow || draft.trim() || agentRootID || agentArtifactID;
 
 	if (!hasStarterSignal) {
 		return null;
@@ -28,8 +36,13 @@ export function parseChatWorkflowStarterSearchParams(searchParams: URLSearchPara
 	const hasCompleteAgentRef = agentRootID && agentArtifactID;
 
 	return {
-		workflowID: workflowID || undefined,
 		draft: draft,
+		workflow: hasWorkflow
+			? {
+					rootID: workflowRootID,
+					artifactID: workflowArtifactID,
+				}
+			: undefined,
 		agent: hasCompleteAgentRef
 			? {
 					rootID: agentRootID,

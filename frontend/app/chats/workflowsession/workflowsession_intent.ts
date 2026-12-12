@@ -1,5 +1,4 @@
 import type { SessionConfiguration } from '@/spec/session/base';
-import type { SessionArtifactSelection } from '@/spec/session/base_core';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import type {
 	WorkflowResultSourceReference,
@@ -15,7 +14,6 @@ export interface WorkflowSessionSubmissionIntent {
 	configuration: SessionConfiguration;
 	input: WorkflowSubmissionInput;
 	workflowSelection?: WorkflowSelectionRequest;
-	bindings?: Record<string, SessionArtifactSelection>;
 	limits?: WorkflowSubmissionLimits;
 	resultSource?: WorkflowResultSourceReference;
 	destinationOverrides?: WorkflowDestinationOverride[];
@@ -42,7 +40,6 @@ export async function buildWorkflowSessionSubmissionIntent(
 			...(payload.workflowAttachments?.length ? { attachments: payload.workflowAttachments } : {}),
 		},
 		...(payload.workflowSelection ? { workflowSelection: payload.workflowSelection } : {}),
-		...(payload.workflowBindings ? { bindings: payload.workflowBindings } : {}),
 		...(payload.workflowLimits ? { limits: payload.workflowLimits } : {}),
 		...(payload.workflowResultSource ? { resultSource: payload.workflowResultSource } : {}),
 		...(payload.workflowDestinationOverrides?.length

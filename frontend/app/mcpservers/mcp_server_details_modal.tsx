@@ -69,52 +69,8 @@ const DISCOVERY_PAGE_SIZE = 100;
 
 type MCPToolSchemaKind = 'input' | 'output';
 
-function asSchemaRecord(value: unknown): Record<string, unknown> | undefined {
-	return value !== null && typeof value === 'object' && !Array.isArray(value)
-		? (value as Record<string, unknown>)
-		: undefined;
-}
-
-function readSchemaPath(source: unknown, path: readonly string[]): unknown {
-	let current = source;
-
-	for (const segment of path) {
-		const record = asSchemaRecord(current);
-
-		if (!record) {
-			return undefined;
-		}
-
-		current = record[segment];
-	}
-
-	return current;
-}
-
-// oxlint-disable-next-line typescript/no-redundant-type-constituents
-function getMCPToolSchema(tool: MCPToolCapability, kind: MCPToolSchemaKind): unknown | undefined {
-	const paths =
-		kind === 'input'
-			? [['inputSchema'], ['input_schema'], ['parameters'], ['schema', 'input'], ['schema', 'inputSchema']]
-			: [['outputSchema'], ['output_schema'], ['resultSchema'], ['schema', 'output'], ['schema', 'outputSchema']];
-
-	for (const path of paths) {
-		const value = readSchemaPath(tool, path);
-
-		if (typeof value === 'string') {
-			try {
-				return JSON.parse(value) as unknown;
-			} catch {
-				continue;
-			}
-		}
-
-		if (typeof value === 'boolean' || (value !== null && typeof value === 'object')) {
-			return value;
-		}
-	}
-
-	return undefined;
+function getMCPToolSchema(tool: MCPToolCapability, kind: MCPToolSchemaKind): Record<string, unknown> | undefined {
+	return kind === 'input' ? tool.inputSchema : tool.outputSchema;
 }
 
 function mcpToolSchemaFileName(toolName: string, kind: MCPToolSchemaKind): string {

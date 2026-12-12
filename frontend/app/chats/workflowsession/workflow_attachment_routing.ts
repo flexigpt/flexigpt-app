@@ -4,10 +4,10 @@ import type {
 	WorkflowAttachmentSubmissionInput,
 	WorkflowEntryAttachmentDestination,
 } from '@/spec/session/workflow_base';
+import { sessionAttachmentReferencesFromAttachments } from '@/spec/session/base_attachment';
 import { WorkflowAttachmentDestinationKind } from '@/spec/session/workflow_base';
 
 import { uiAttachmentKey } from '@/chats/composer/attachments/attachment_editor_utils';
-import { sessionAttachmentReferencesFromComposer } from '@/chats/workflowsession/base_attachment_input';
 
 export type WorkflowAttachmentDestinationByAttachmentKey = Readonly<Record<string, string>>;
 
@@ -62,7 +62,7 @@ function appendWorkflowAttachmentReferences(
 		attachments: existing?.attachments ?? [],
 		attachmentReferences: [
 			...(existing?.attachmentReferences ?? []),
-			...sessionAttachmentReferencesFromComposer(attachments),
+			...sessionAttachmentReferencesFromAttachments(attachments),
 		],
 	});
 }

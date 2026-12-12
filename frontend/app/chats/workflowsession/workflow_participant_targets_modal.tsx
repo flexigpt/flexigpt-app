@@ -12,8 +12,7 @@ import { WorkflowBindingTargetFamily, WorkflowOptionAvailability } from '@/spec/
 
 import { omitManyKeys } from '@/lib/obj_utils';
 
-import type { AgentCatalogOption } from '@/apis/agent_management';
-import { mcpManagementAPI, toolManagementAPI, workflowSessionManagementAPI } from '@/apis/baseapi';
+import { agentManagementAPI, mcpManagementAPI, toolManagementAPI, workflowSessionManagementAPI } from '@/apis/baseapi';
 
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
@@ -27,7 +26,6 @@ interface WorkflowParticipantTargetsModalProps {
 	isOpen: boolean;
 	sessionID?: SessionID;
 	draft: WorkflowSessionDraft;
-	agents: AgentCatalogOption[];
 	models: UIModelOption[];
 	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
 	onClose: () => void;
@@ -65,7 +63,6 @@ export function WorkflowParticipantTargetsModal({
 	isOpen,
 	sessionID,
 	draft,
-	agents,
 	models,
 	onSelectWorkflow,
 	onClose,
@@ -78,15 +75,10 @@ export function WorkflowParticipantTargetsModal({
 	const bindings = draft.entry?.bindings ?? [];
 	const selection = draft.selection;
 	const selectionKey = workflowSelectionKey(selection);
-	const candidates = useMemo(
+	const modelCandidates = useMemo(
 		() =>
-			uniqueSelections([
-				...agents.map(agent => ({
-					...agent.ref,
-					expectedRevision: agent.agent.revision,
-					...(agent.agent.definitionDigest ? { expectedDigest: agent.agent.definitionDigest } : {}),
-				})),
-				...models.flatMap(model =>
+			uniqueSelections(
+				models.flatMap(model =>
 					model.model
 						? [
 								{
@@ -98,11 +90,11 @@ export function WorkflowParticipantTargetsModal({
 								},
 							]
 						: []
-				),
-			]),
-		[agents, models]
+				)
+			),
+		[models]
 	);
-	const candidatesKey = JSON.stringify(candidates);
+	const candidatesKey = JSON.stringify(modelCandidates);
 	const bindingKey = JSON.stringify(bindings.map(binding => [binding.key, binding.allowReplacement]));
 	const requestKey = JSON.stringify([sessionID, selectionKey, candidatesKey, bindingKey]);
 
@@ -114,14 +106,22 @@ export function WorkflowParticipantTargetsModal({
 		let active = true;
 
 		void (async () => {
-			const [tools, workflows, mcp] = await Promise.allSettled([
+			const [agents, tools, workflows, mcp] = await Promise.allSettled([
+				agentManagementAPI.listAgentCatalogOptions(),
 				toolManagementAPI.listComposerSelectableTools(),
 				workflowSessionManagementAPI.listWorkflowOptions(),
 				mcpManagementAPI.listComposerMCPDeclarations(),
 			]);
 
 			const allCandidates = uniqueSelections([
-				...candidates,
+				...modelCandidates,
+				...(agents.status === 'fulfilled'
+					? agents.value.map(agent => ({
+							...agent.ref,
+							expectedRevision: agent.agent.revision,
+							...(agent.agent.definitionDigest ? { expectedDigest: agent.agent.definitionDigest } : {}),
+						}))
+					: []),
 				...(tools.status === 'fulfilled'
 					? tools.value.flatMap(tool =>
 							tool.target.artifact
@@ -178,9 +178,8 @@ export function WorkflowParticipantTargetsModal({
 		return () => {
 			active = false;
 		};
-		// Request-owned values are represented by the semantic keys.
 		// oxlint-disable-next-line react/exhaustive-deps
-	}, [isOpen, requestKey]);
+	}, [isOpen, modelCandidates, requestKey]);
 
 	if (!isOpen || !selection) {
 		return null;

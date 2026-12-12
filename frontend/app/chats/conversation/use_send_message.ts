@@ -4,6 +4,7 @@ import { useCallback, useRef } from 'react';
 import type { SessionConfiguration } from '@/spec/session/base';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import { RoleEnum } from '@/spec/inference';
+import { continuationInputForTurn } from '@/spec/session/base_attachment';
 import { UIWorkflowSessionPreferenceScope, UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
 
 import { generateTitle } from '@/lib/title_utils';
@@ -18,9 +19,7 @@ import type {
 	WorkflowSessionAdmissionResult,
 } from '@/chats/workflowsession/workflowsession_admission';
 import type { WorkflowSessionRetainedCommand } from '@/chats/workflowsession/workflowsession_retained_commands';
-import { continuationInputForTurn } from '@/chats/workflowsession/base_attachment_input';
 import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
-import { getSessionTurnComposerState } from '@/chats/workflowsession/base_composer_state';
 import { sessionConfigurationForMessage, sessionTurnIsActive } from '@/chats/workflowsession/base_projection';
 import { WorkflowSessionAdmissionCoordinator } from '@/chats/workflowsession/workflowsession_admission';
 import {
@@ -257,9 +256,6 @@ export function useSendMessage({
 			if (buildingRef.current.has(tabID) || coordinatorRef.current.hasPending(tabID)) {
 				throw new Error('The original submission is still pending. Use Retry submission to check it.');
 			}
-			if (tab.isBusy || tab.isHydrating) {
-				throw new Error('The current foreground work must settle before another submission.');
-			}
 
 			buildingRef.current.add(tabID);
 			try {
@@ -330,9 +326,6 @@ export function useSendMessage({
 			if (!tab.sessionID || !tab.sessionSnapshot) {
 				throw new Error('An existing response is required for continuation input.');
 			}
-			if (payload.toolOutputs.length > 0) {
-				throw new Error('Tool results belong to the existing response and cannot be restaged as composer input.');
-			}
 
 			const selected = selectedSessionTurn(tab.sessionSnapshot, tab.activeTurnID);
 			if (!selected) {
@@ -344,10 +337,6 @@ export function useSendMessage({
 				throw new Error('The target response does not belong to this conversation.');
 			}
 			const turn = snapshot.base.turn;
-			const state = getSessionTurnComposerState(turn);
-			if (!state.canStageContinuationInput) {
-				throw new Error('Resolve the current response dependency before staging input.');
-			}
 			const replayed = await replayRetainedContinuationForTab(tabID, payload.draftIdentity);
 			if (replayed) {
 				return replayed;
@@ -379,50 +368,11 @@ export function useSendMessage({
 					input: continuation,
 				},
 			});
-			const staged = await executeRetainedCommand(stageEntry, 'Stage continuation input');
-
+			await executeRetainedCommand(stageEntry, 'Stage continuation input');
 			await refreshAcceptedSnapshot(tabID, tab.sessionID);
-			if (!state.canComposeContinuationInput) {
-				return submission.configuration;
-			}
-
-			const continueEntry = retainWorkflowSessionCommand({
-				kind: WorkflowSessionRetainedCommandKind.ContinueTurn,
-				sessionID: tab.sessionID,
-				subjectKey,
-				draftIdentity: payload.draftIdentity,
-				command: {
-					meta: workflowSessionBaseCommandMeta(
-						staged.baseRevision ?? snapshot.base.sessionRevision,
-						staged.turnRevision ?? turn.revision
-					),
-					sessionID: tab.sessionID,
-					turnID: turn.id,
-				},
-			});
-
-			try {
-				await executeRetainedCommand(continueEntry, 'Continue response');
-				await refreshAcceptedSnapshot(tabID, tab.sessionID);
-				scrollTabToBottomSoon(tabID);
-			} catch (error) {
-				updateTab(tabID, current => ({
-					...current,
-					runtimeNotice:
-						'Input was accepted and remains staged. The response could not be continued. Continue the existing response rather than adding the same input again.',
-					runtimeError: error instanceof Error ? error.message : 'Continuation failed.',
-				}));
-			}
 			return submission.configuration;
 		},
-		[
-			executeRetainedCommand,
-			refreshAcceptedSnapshot,
-			replayRetainedContinuationForTab,
-			scrollTabToBottomSoon,
-			tabsRef,
-			updateTab,
-		]
+		[executeRetainedCommand, refreshAcceptedSnapshot, replayRetainedContinuationForTab, tabsRef]
 	);
 
 	const retryPendingContinuationForTab = useCallback(
@@ -457,11 +407,6 @@ export function useSendMessage({
 			}
 
 			const turn = snapshot.base.turn;
-			const state = getSessionTurnComposerState(turn, false, snapshot.actions);
-			if (!state.canContinueWithoutDraft) {
-				throw new Error('The accepted continuation is no longer ready to continue.');
-			}
-
 			const subjectKey = `turn:${turn.id}`;
 			const retained =
 				findRetainedWorkflowSessionCommand({
@@ -490,7 +435,7 @@ export function useSendMessage({
 	const beginEditMessageForTab = useCallback(
 		(tabID: string, messageID: string): boolean => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
-			if (!tab || tab.isBusy || tab.isHydrating || tab.pendingAdmission) {
+			if (!tab || tab.isHydrating || tab.pendingAdmission) {
 				return false;
 			}
 			const message = tab.conversation.messages.find(candidate => candidate.id === messageID);

@@ -274,7 +274,6 @@ export class WorkflowSessionAdmissionCoordinator {
 				input: intent.input,
 				configuration: intent.configuration,
 				...(intent.workflowSelection ? { workflowSelection: intent.workflowSelection } : {}),
-				...(intent.bindings ? { bindings: intent.bindings } : {}),
 				...(intent.limits ? { limits: intent.limits } : {}),
 				...(intent.destinationOverrides?.length ? { destinationOverrides: intent.destinationOverrides } : {}),
 				...(intent.resultSource ? { resultSource: intent.resultSource } : {}),

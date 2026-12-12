@@ -52,8 +52,6 @@ import {
 	useSearchableMenuState,
 } from '@/components/searchmenu/searchable_menu_utils';
 
-import type { AgentSkillProjection } from '@/chats/composer/agents/agent_projection';
-import type { AgentManagerState } from '@/chats/composer/agents/use_agent_manager';
 import type { SystemInstructionSource } from '@/chats/composer/skills/prompt_utils';
 import type { AgentSystemPromptController } from '@/chats/composer/skills/use_agent_system_prompt';
 import type { InstructionSourceDetails } from '@/skills/instruction_source_details_modal';
@@ -75,9 +73,6 @@ function stopSkillRowAction(event: SyntheticEvent) {
 
 function instructionSourceLabel(source: SystemInstructionSource): string {
 	switch (source.sourceKind) {
-		case 'agent':
-			return 'Agent';
-
 		case 'session':
 			return 'Session';
 
@@ -111,7 +106,6 @@ function removeSkillRef(refs: ArtifactRef[], ref: ArtifactRef): ArtifactRef[] {
 interface SkillsBottomBarChipProps {
 	store: MenuStore;
 	shortcut: string;
-	agentManager?: AgentManagerState;
 	allSkills: ComposerSkillCatalogItem[];
 	loading: boolean;
 	loadError?: string | null;
@@ -130,8 +124,6 @@ interface PendingManagedSkillAction {
 	mode: 'create' | 'fork';
 	seed?: ManagedSkillEditorSeed;
 }
-
-const EMPTY_AGENT_SKILL_PROJECTIONS: readonly AgentSkillProjection[] = [];
 
 function skillRef(item: ComposerSkillCatalogItem): ArtifactRef {
 	return {
@@ -256,7 +248,6 @@ function ComposerSkillDestinationModal({
 export function SkillsBottomBarChip({
 	store,
 	shortcut,
-	agentManager,
 	allSkills,
 	loading,
 	loadError,
@@ -363,23 +354,13 @@ export function SkillsBottomBarChip({
 			new Set(selectedInstructionSources.flatMap(source => (source.skillRef ? [skillRefKey(source.skillRef)] : []))),
 		[selectedInstructionSources]
 	);
-	const agentSkillProjections = agentManager?.agentSkillProjections ?? EMPTY_AGENT_SKILL_PROJECTIONS;
-	const effectiveAgentSkills = useMemo(
-		() =>
-			agentSkillProjections.filter(
-				projection => !enabledKeys.has(projection.key) && !agentManager?.getCapabilityExclusion(projection.occurrence)
-			),
-		[agentManager, agentSkillProjections, enabledKeys]
-	);
+
 	const availableSkills = useMemo(
 		() =>
 			visibleSkills.filter(
-				skill =>
-					!enabledKeys.has(skillKey(skill)) &&
-					!selectedInstructionSkillKeys.has(skillKey(skill)) &&
-					!effectiveAgentSkills.some(projection => projection.key === skillKey(skill))
+				skill => !enabledKeys.has(skillKey(skill)) && !selectedInstructionSkillKeys.has(skillKey(skill))
 			),
-		[effectiveAgentSkills, enabledKeys, selectedInstructionSkillKeys, visibleSkills]
+		[enabledKeys, selectedInstructionSkillKeys, visibleSkills]
 	);
 	const instructionSkillByKey = useMemo(
 		() => new Map(instructionSkills.map(skill => [skillKey(skill), skill] as const)),
@@ -426,14 +407,13 @@ export function SkillsBottomBarChip({
 	};
 
 	const enabledCount = enabledKeys.size;
-	const activeCount =
-		activeKeys.size + effectiveAgentSkills.filter(projection => agentManager?.isAgentSkillActive(projection)).length;
+	const activeCount = activeKeys.size;
 
 	const selectedSystemSourceCount =
 		(systemPrompt.includeModelDefault && systemPrompt.modelDefaultPrompt.trim() ? 1 : 0) +
 		selectedInstructionSources.length;
 	const availableInstructionSourceCount = (hasAvailableModelDefault ? 1 : 0) + availableInstructionSources.length;
-	const configuredCount = enabledCount + effectiveAgentSkills.length + selectedSystemSourceCount;
+	const configuredCount = enabledCount + selectedSystemSourceCount;
 	const skillHeaderMeta = isSearchQueryActive(searchQuery)
 		? `${availableSkills.length} match${availableSkills.length === 1 ? '' : 'es'}`
 		: `${selectableInstructionSkillCount} available · ${configuredCount} added`;
@@ -579,68 +559,7 @@ export function SkillsBottomBarChip({
 	};
 
 	const removeInstructionSource = (identityKey: string) => {
-		const source = systemPrompt.instructionSources.find(s => s.identityKey === identityKey);
-		if (source?.sourceKind === 'agent' && source.agentOccurrencePath && agentManager) {
-			agentManager.toggleCapabilityExclusionByPath(source.agentOccurrencePath);
-			return;
-		}
 		systemPrompt.toggleInstructionSource(identityKey);
-	};
-
-	const renderAgentSkill = (projection: AgentSkillProjection) => {
-		const skill = instructionSkillByKey.get(projection.key);
-		const active = agentManager?.isAgentSkillActive(projection) ?? projection.active;
-		const label = skill ? skillLabel(skill) : projection.displayName;
-		const sourceLabel = skill ? getSkillSourceLabel(skill) : undefined;
-
-		return (
-			<div
-				key={`agent:${projection.key}`}
-				className="bg-base-200 mt-1 flex min-w-0 flex-wrap items-center gap-2 rounded-lg p-2"
-			>
-				<FiZap size={13} className="shrink-0" />
-				<div className="min-w-0 flex-1">
-					<div className="truncate text-xs font-medium">{label}</div>
-					{sourceLabel ? <div className="text-base-content/60 truncate text-[10px]">{sourceLabel}</div> : null}
-				</div>
-				<span className="badge badge-secondary badge-xs">Agent</span>
-				{active ? <span className="badge badge-success badge-xs">Active</span> : null}
-				{!skill ? <span className="badge badge-warning badge-xs">Unavailable</span> : null}
-				<button
-					type="button"
-					className="btn btn-ghost btn-xs btn-square shrink-0 rounded-lg"
-					title="View Skill details"
-					aria-label={`View details for ${label}`}
-					onClick={() => {
-						openSkillDetails(projection.ref, label, sourceLabel ?? 'Agent');
-					}}
-				>
-					<FiEye size={13} />
-				</button>
-				<button
-					type="button"
-					className="btn btn-ghost btn-xs rounded-lg"
-					disabled={isInputLocked || (!active && skill !== undefined && !canActivate(skill))}
-					onClick={() => {
-						agentManager?.setAgentSkillActive(projection, !active);
-					}}
-				>
-					{active ? 'Deactivate' : 'Activate'}
-				</button>
-				<button
-					type="button"
-					className="btn btn-ghost btn-xs btn-square text-error shrink-0 rounded-lg"
-					disabled={isInputLocked}
-					title="Remove inherited Agent Skill"
-					aria-label={`Remove ${label}`}
-					onClick={() => {
-						agentManager?.toggleCapabilityExclusion(projection.occurrence);
-					}}
-				>
-					<FiX size={13} />
-				</button>
-			</div>
-		);
 	};
 
 	const chipTone =
@@ -696,7 +615,6 @@ export function SkillsBottomBarChip({
 							className="bg-base-100 mt-1 flex min-w-0 items-center gap-2 rounded-lg px-2 py-1"
 						>
 							<span className="min-w-0 flex-1 truncate text-xs">{source.displayName}</span>
-							{source.sourceKind === 'agent' ? <span className="badge badge-secondary badge-xs">Agent</span> : null}
 							{source.sourceKind === 'session' ? <span className="badge badge-primary badge-xs">Session</span> : null}
 							<button
 								type="button"
@@ -724,11 +642,9 @@ export function SkillsBottomBarChip({
 				</div>
 			) : null}
 
-			{enabledCount > 0 || effectiveAgentSkills.length > 0 ? (
+			{enabledCount > 0 ? (
 				<div className="border-base-300 bg-base-100 rounded-xl border p-2">
 					<div className="mb-2 text-xs font-semibold">Enabled Skills</div>
-
-					{effectiveAgentSkills.map(projection => renderAgentSkill(projection))}
 
 					{selectedSessionSkills.map(({ ref, skill }) => {
 						const key = skillRefKey(ref);
@@ -941,19 +857,12 @@ export function SkillsBottomBarChip({
 									className="hover:bg-base-200 flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-left"
 									disabled={isInputLocked}
 									onClick={() => {
-										if (source.sourceKind === 'agent' && source.agentOccurrencePath && agentManager) {
-											agentManager.toggleCapabilityExclusionByPath(source.agentOccurrencePath);
-										} else {
-											systemPrompt.toggleInstructionSource(source.identityKey);
-										}
+										systemPrompt.toggleInstructionSource(source.identityKey);
 									}}
 								>
 									<span className="min-w-0 text-xs">
 										<span className="flex min-w-0 items-center gap-1">
 											<span className="truncate">{source.displayName}</span>
-											{source.sourceKind === 'agent' ? (
-												<span className="badge badge-secondary badge-xs">Agent</span>
-											) : null}
 										</span>
 										{source.sourceTags?.length ? (
 											<span className="text-base-content/60 block text-[10px]">{source.sourceTags.join(', ')}</span>
@@ -1195,8 +1104,6 @@ export function SkillsBottomBarChip({
 										onClick={() => {
 											onDisableAll();
 											systemPrompt.clearSessionInstructionSources();
-											agentManager?.clearCapabilityExclusions(['instruction', 'skill']);
-											agentManager?.clearAgentSkillActivityOverrides();
 										}}
 									>
 										Clear Session overrides

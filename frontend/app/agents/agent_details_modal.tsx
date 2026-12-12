@@ -21,23 +21,19 @@ import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
 import { ModalSection } from '@/components/modal/modal_section';
 
-import type { AgentCapabilityControls } from '@/agents/agent_declarations';
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';
 import { AgentDeclarations } from '@/agents/agent_declarations';
 import { AgentMCPSetupModal } from '@/agents/agent_mcp_setup_modal';
-import { AgentRecipePreview } from '@/agents/agent_recipe_preview';
 
 interface AgentDetailsModalProps {
 	isOpen: boolean;
 	agent: AgentView | null;
 	onClose: () => void;
-	capabilityControls?: AgentCapabilityControls;
 }
 
 interface AgentDetailsModalContentProps {
 	agent: AgentView;
 	onClose: () => void;
-	capabilityControls?: AgentCapabilityControls;
 }
 
 function AgentSourceDisclosure({ agentRef }: { agentRef: AgentView['ref'] }) {
@@ -50,7 +46,7 @@ function AgentSourceDisclosure({ agentRef }: { agentRef: AgentView['ref'] }) {
 	);
 }
 
-function AgentDetailsModalContent({ agent, onClose, capabilityControls }: AgentDetailsModalContentProps) {
+function AgentDetailsModalContent({ agent, onClose }: AgentDetailsModalContentProps) {
 	const [resolution, setResolution] = useState<AgentResolution | null>(null);
 	const [resolutionError, setResolutionError] = useState('');
 	const [setupDescriptor, setSetupDescriptor] = useState<AgentMCPSetupDescriptor | null>(null);
@@ -116,7 +112,6 @@ function AgentDetailsModalContent({ agent, onClose, capabilityControls }: AgentD
 
 							{resolution ? (
 								<div className="space-y-4">
-									<AgentRecipePreview resolution={resolution} />
 									<p className="text-base-content/70 text-xs">
 										{resolution.capabilities.complete
 											? 'All required declarations currently resolve.'
@@ -125,7 +120,6 @@ function AgentDetailsModalContent({ agent, onClose, capabilityControls }: AgentD
 
 									<AgentDeclarations
 										occurrences={resolution.capabilities.occurrences}
-										capabilityControls={capabilityControls}
 										onSetup={occurrence => {
 											setSetupDescriptor({
 												occurrencePath: occurrence.path,
@@ -162,7 +156,7 @@ function AgentDetailsModalContent({ agent, onClose, capabilityControls }: AgentD
 	);
 }
 
-export function AgentDetailsModal({ isOpen, agent, onClose, capabilityControls }: AgentDetailsModalProps) {
+export function AgentDetailsModal({ isOpen, agent, onClose }: AgentDetailsModalProps) {
 	if (!isOpen || !agent) {
 		return null;
 	}
@@ -173,7 +167,6 @@ export function AgentDetailsModal({ isOpen, agent, onClose, capabilityControls }
 				key={`${agent.ref.rootID}:${agent.ref.artifactID}:${agent.revision}`}
 				agent={agent}
 				onClose={onClose}
-				capabilityControls={capabilityControls}
 			/>
 		</ManagementModalDialog>
 	);

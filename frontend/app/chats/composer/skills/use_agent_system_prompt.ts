@@ -26,15 +26,6 @@ interface RenderedInstructionSkillSource {
 	sourceTags?: string[];
 }
 
-export interface AgentInstructionSourceDeclaration {
-	occurrencePath: string;
-	kind: 'skill' | 'text';
-	artifact: ArtifactRef;
-	displayName: string;
-}
-
-const AGENT_INSTRUCTION_SOURCE_PREFIX = 'agent-instruction:';
-
 export interface AgentSystemPromptController {
 	modelDefaultPrompt: string;
 	instructionSources: SystemInstructionSource[];
@@ -51,9 +42,6 @@ export interface AgentSystemPromptController {
 	removeInstructionSource(identityKey: string): void;
 	addAndSelectInstructionSkillSource(source: RenderedInstructionSkillSource): void;
 
-	replaceAgentInstructionSources(sources: AgentInstructionSourceDeclaration[]): void;
-	clearAgentInstructionSources(): void;
-	setAgentInstructionSourceSelected(occurrencePath: string, selected: boolean): void;
 	clearSessionInstructionSources(): void;
 	clearInstructionSources(): void;
 	clearAllSystemPromptState(): void;
@@ -105,30 +93,6 @@ function instructionSkillSource(source: RenderedInstructionSkillSource): SystemI
 		isBuiltIn: false,
 		skillRef: source.skillRef,
 	};
-}
-
-function agentInstructionSource(source: AgentInstructionSourceDeclaration): SystemInstructionSource {
-	return {
-		identityKey: `${AGENT_INSTRUCTION_SOURCE_PREFIX}${source.occurrencePath}`,
-		sourceKind: 'agent',
-		pluginID: 'agent',
-		pluginDisplayName: 'Agent',
-		pluginSlug: 'agent',
-		displayName: source.displayName,
-		sourceSlug: source.artifact.artifactID,
-		// Agent instruction content remains backend-owned. The empty text is
-		// deliberate: this source is provenance and exclusion UI, never a
-		// frontend-authored Session instruction payload.
-		text: '',
-		isBuiltIn: false,
-		...(source.kind === 'skill' ? { skillRef: source.artifact } : {}),
-		agentOccurrencePath: source.occurrencePath,
-		agentArtifact: source.artifact,
-	};
-}
-
-function agentInstructionSourceKey(occurrencePath: string): string {
-	return `${AGENT_INSTRUCTION_SOURCE_PREFIX}${occurrencePath}`;
 }
 
 function sessionInstructionSources(configuration: SessionConfiguration): SystemInstructionSource[] {
@@ -252,11 +216,7 @@ export function useAgentSystemPrompt(args: {
 
 	const nonSessionInstructionSourcesByKey = useMemo(
 		() =>
-			new Map(
-				sources
-					.filter(source => source.sourceKind !== 'session' && source.sourceKind !== 'agent')
-					.map(source => [source.identityKey, source])
-			),
+			new Map(sources.filter(source => source.sourceKind !== 'session').map(source => [source.identityKey, source])),
 		[sources]
 	);
 
@@ -334,50 +294,10 @@ export function useAgentSystemPrompt(args: {
 		[upsertAndSelectInstructionSource]
 	);
 
-	const replaceAgentInstructionSources = useCallback(
-		(nextSources: AgentInstructionSourceDeclaration[]) => {
-			const byKey = new Map<string, SystemInstructionSource>();
-
-			for (const source of nextSources) {
-				const normalized = agentInstructionSource(source);
-				byKey.set(normalized.identityKey, normalized);
-			}
-
-			const normalizedSources = [...byKey.values()];
-			const normalizedKeys = normalizedSources.map(source => source.identityKey);
-
-			setDynamicSources(previous => [
-				...normalizedSources,
-				...previous.filter(source => source.sourceKind !== 'agent'),
-			]);
-
-			setSelectedKeys([
-				...normalizedKeys,
-				...selectedKeysRef.current.filter(key => !key.startsWith(AGENT_INSTRUCTION_SOURCE_PREFIX)),
-			]);
-		},
-		[setSelectedKeys]
-	);
-
-	const clearAgentInstructionSources = useCallback(() => {
-		setDynamicSources(previous => previous.filter(source => source.sourceKind !== 'agent'));
-		setSelectedKeys(selectedKeysRef.current.filter(key => !key.startsWith(AGENT_INSTRUCTION_SOURCE_PREFIX)));
-	}, [setSelectedKeys]);
-
-	const setAgentInstructionSourceSelected = useCallback(
-		(occurrencePath: string, selected: boolean) => {
-			const key = agentInstructionSourceKey(occurrencePath);
-			setSelectedKeys(
-				selected ? [...selectedKeysRef.current, key] : selectedKeysRef.current.filter(candidate => candidate !== key)
-			);
-		},
-		[setSelectedKeys]
-	);
-
 	const clearSessionInstructionSources = useCallback(() => {
 		const retained = selectedKeysRef.current.filter(key => {
 			const source = sourceByKey.get(key);
-			return source?.sourceKind === 'agent' || source?.sourceKind === 'restored-conversation';
+			return source?.sourceKind === 'restored-conversation';
 		});
 		setSelectedKeys(retained);
 	}, [setSelectedKeys, sourceByKey]);
@@ -442,9 +362,6 @@ export function useAgentSystemPrompt(args: {
 		upsertAndSelectInstructionSource,
 		removeInstructionSource,
 		addAndSelectInstructionSkillSource,
-		replaceAgentInstructionSources,
-		clearAgentInstructionSources,
-		setAgentInstructionSourceSelected,
 		clearSessionInstructionSources,
 		clearInstructionSources,
 		clearAllSystemPromptState,
