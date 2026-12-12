@@ -131,6 +131,7 @@ import type {
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
 	WorkflowAcceptTriggerEventCommand,
+	WorkflowApplySessionPreferencesAndSubmitCommand,
 	WorkflowCancelExecutionCommand,
 	WorkflowExecuteWorkItemsCommand,
 	WorkflowExecution,
@@ -161,7 +162,9 @@ import type {
 	WorkflowBindingOption,
 	WorkflowBindingOptionRequest,
 	WorkflowCatalogOption,
+	WorkflowDestinationOptionRequest,
 	WorkflowDestinationPreferenceSet,
+	WorkflowDestinationTargetChoice,
 	WorkflowEntryDescription,
 	WorkflowEntryDescriptionRequest,
 	WorkflowPreparationSummary,
@@ -339,6 +342,11 @@ export interface IWorkflowSessionTransportAPI {
 	searchWorkflowSessions(request: SearchWorkflowSessionsRequest): Promise<WorkflowSessionPage>;
 	listWorkflowExecutions: (request: ListWorkflowExecutionsRequest) => Promise<WorkflowExecutionListItem[]>;
 	exportSemanticSession: (sessionID: SessionID) => Promise<SemanticSessionExport>;
+	applySessionPreferencesAndSubmit(
+		command: WorkflowApplySessionPreferencesAndSubmitCommand
+	): Promise<WorkflowSessionCommandReceipt>;
+
+	listWorkflowDestinationOptions(request: WorkflowDestinationOptionRequest): Promise<WorkflowDestinationTargetChoice[]>;
 }
 
 export interface IModelStoreAPI {

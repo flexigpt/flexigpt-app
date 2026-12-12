@@ -46,6 +46,7 @@ import type {
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
 	WorkflowAcceptTriggerEventCommand,
+	WorkflowApplySessionPreferencesAndSubmitCommand,
 	WorkflowCancelExecutionCommand,
 	WorkflowCommandMeta,
 	WorkflowExecuteWorkItemsCommand,
@@ -65,6 +66,7 @@ import type {
 	WorkflowSessionCreateCommand,
 	WorkflowSessionDeleteCommand,
 	WorkflowSessionEvent,
+	WorkflowSessionSubmissionRequest,
 	WorkflowSetTriggerRegistrationStateCommand,
 	WorkflowSetWorkflowDestinationPreferencesCommand,
 	WorkflowSignalExecutionCommand,
@@ -77,9 +79,11 @@ import type {
 	WorkflowBindingOption,
 	WorkflowBindingOptionRequest,
 	WorkflowCatalogOption,
+	WorkflowDestinationOptionRequest,
 	WorkflowDestinationOverride,
 	WorkflowDestinationPreferenceSet,
 	WorkflowDestinationRef,
+	WorkflowDestinationTargetChoice,
 	WorkflowEntryDescription,
 	WorkflowEntryDescriptionRequest,
 	WorkflowPreparationSummary,
@@ -97,6 +101,7 @@ import {
 	workflowSessionCatalogOptionsFromWails,
 	workflowSessionConversationProjectionFromWails,
 	workflowSessionDestinationPreferencesFromWails,
+	workflowSessionDestinationTargetChoicesFromWails,
 	workflowSessionDirectToolResponseFromWails,
 	workflowSessionEntryDescriptionFromWails,
 	workflowSessionEventFromWails,
@@ -123,6 +128,7 @@ import {
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/sessionstorewrapper';
 import {
 	AcceptTriggerEvent,
+	ApplySessionPreferencesAndSubmit,
 	CancelExecution,
 	CancelTurn,
 	CompleteCallAsError,
@@ -143,6 +149,7 @@ import {
 	GetWorkflowEntryDescription,
 	ListTriggerRegistrations,
 	ListWorkflowBindingOptions,
+	ListWorkflowDestinationOptions,
 	ListWorkflowOptions,
 	OpenAppView,
 	PauseExecution,
@@ -196,6 +203,8 @@ type WailsRegisterWorkflowTriggersCommand = Parameters<typeof RegisterWorkflowTr
 type WailsWorkflowBindingOptionRequest = Parameters<typeof ListWorkflowBindingOptions>[0];
 type WailsWorkflowSelectionRequest = Parameters<typeof SelectWorkflow>[2];
 type WailsSetWorkflowDestinationPreferencesCommand = Parameters<typeof SetWorkflowDestinationPreferences>[0];
+type WailsWorkflowDestinationOptionRequest = Parameters<typeof ListWorkflowDestinationOptions>[0];
+type WailsApplySessionPreferencesAndSubmitCommand = Parameters<typeof ApplySessionPreferencesAndSubmit>[0];
 
 function dispatchRuntimeEvent(raw: unknown): void {
 	let event: WorkflowSessionEvent;
@@ -320,6 +329,23 @@ function workflowBindingOptionRequestToWails(request: WorkflowBindingOptionReque
 	return output;
 }
 
+function workflowDestinationOptionRequestToWails(
+	request: WorkflowDestinationOptionRequest
+): WailsWorkflowDestinationOptionRequest {
+	const { destination, selection, candidates, ...rest } = request;
+
+	return toWails<WailsWorkflowDestinationOptionRequest>({
+		...rest,
+		destination: workflowDestinationRefToWails(destination, 'WorkflowDestinationOptionRequest.destination'),
+		...(selection === undefined
+			? {}
+			: {
+					selection: workflowSelectionToWails(selection),
+				}),
+		...(candidates === undefined ? {} : { candidates }),
+	});
+}
+
 function createSessionCommandToWails(command: WorkflowSessionCreateCommand) {
 	return toWails<Parameters<typeof CreateSession>[0]>(command);
 }
@@ -392,6 +418,63 @@ function submitCommandToWails(command: WorkflowSubmissionCommand) {
 				}),
 		...(workflowSelection === undefined ? {} : { workflowSelection: workflowSelectionToWails(workflowSelection) }),
 	};
+}
+
+function workflowSessionSubmissionRequestToWails(
+	request: WorkflowSessionSubmissionRequest,
+	operation: string
+): Record<string, unknown> {
+	const { destinationOverrides, input, workflowSelection, ...rest } = request;
+	const { message, ...inputRest } = input;
+
+	return {
+		...rest,
+		input: {
+			...inputRest,
+			...(message === undefined
+				? {}
+				: {
+						message: withWailsAppContext(message, `${operation}.input.message`),
+					}),
+		},
+		...(destinationOverrides === undefined
+			? {}
+			: {
+					destinationOverrides: workflowDestinationOverridesToWails(
+						destinationOverrides,
+						`${operation}.destinationOverrides`
+					),
+				}),
+		...(workflowSelection === undefined
+			? {}
+			: {
+					workflowSelection: workflowSelectionToWails(workflowSelection),
+				}),
+	};
+}
+
+function applySessionPreferencesAndSubmitCommandToWails(
+	command: WorkflowApplySessionPreferencesAndSubmitCommand
+): WailsApplySessionPreferencesAndSubmitCommand {
+	const { meta, sessionDefaults, destinationPreferences, submission, ...rest } = command;
+
+	return toWails<WailsApplySessionPreferencesAndSubmitCommand>({
+		...rest,
+		meta: sessionMetaToWails(meta),
+		...(sessionDefaults === undefined ? {} : { sessionDefaults }),
+		...(destinationPreferences === undefined
+			? {}
+			: {
+					destinationPreferences: workflowDestinationOverridesToWails(
+						destinationPreferences,
+						'ApplySessionPreferencesAndSubmitCommand.destinationPreferences'
+					),
+				}),
+		submission: workflowSessionSubmissionRequestToWails(
+			submission,
+			'ApplySessionPreferencesAndSubmitCommand.submission'
+		),
+	});
 }
 
 function workflowPreparationRequestToWails(request: WorkflowPreparationRequest) {
@@ -646,6 +729,15 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 		);
 	}
 
+	async listWorkflowDestinationOptions(
+		request: WorkflowDestinationOptionRequest
+	): Promise<WorkflowDestinationTargetChoice[]> {
+		return workflowSessionDestinationTargetChoicesFromWails(
+			(await ListWorkflowDestinationOptions(workflowDestinationOptionRequestToWails(request))) ?? [],
+			'ListWorkflowDestinationOptions'
+		);
+	}
+
 	async listWorkflowOptions(): Promise<WorkflowCatalogOption[]> {
 		return workflowSessionCatalogOptionsFromWails(await ListWorkflowOptions(), 'ListWorkflowOptions');
 	}
@@ -677,6 +769,15 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 		return workflowSessionRuntimeCommandReceiptFromWails(
 			await Submit(submitCommandToWails(command) as Parameters<typeof Submit>[0]),
 			'Submit'
+		);
+	}
+
+	async applySessionPreferencesAndSubmit(
+		command: WorkflowApplySessionPreferencesAndSubmitCommand
+	): Promise<WorkflowSessionCommandReceipt> {
+		return workflowSessionRuntimeCommandReceiptFromWails(
+			await ApplySessionPreferencesAndSubmit(applySessionPreferencesAndSubmitCommandToWails(command)),
+			'ApplySessionPreferencesAndSubmit'
 		);
 	}
 

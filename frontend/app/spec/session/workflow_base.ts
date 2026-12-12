@@ -60,12 +60,24 @@ export enum WorkflowDestinationOverrideState {
 	Clear = 'clear',
 }
 
+export enum WorkflowDestinationValueSource {
+	Workflow = 'workflow',
+	Preference = 'preference',
+}
+
 export enum WorkflowPreparationAttachmentState {
 	Available = 'available',
 	Accepted = 'accepted',
 	RequiresCapture = 'requiresCapture',
 	Deferred = 'deferred',
 	Invalid = 'invalid',
+}
+
+export enum WorkflowAdditionalInputFieldState {
+	Valid = 'valid',
+	Missing = 'missing',
+	Invalid = 'invalid',
+	Omitted = 'omitted',
 }
 
 export enum WorkflowPreparationContributionState {
@@ -91,6 +103,38 @@ export interface WorkflowDestinationOverride {
 	target?: SessionArtifactSelection;
 	configuration?: SessionInvocationDefaultsOverride;
 	direct?: WorkflowDirectOperationSettings;
+}
+
+export interface WorkflowDestinationTargetChoice {
+	selection: SessionArtifactSelection;
+	displayName: string;
+	targetKind: WorkflowParticipantKind;
+	availability: WorkflowOptionAvailability;
+	availabilityReason?: string;
+	source: string;
+}
+
+export interface WorkflowEntryDestinationValue {
+	source: WorkflowDestinationValueSource;
+	target?: WorkflowDestinationTargetChoice;
+	configuration?: SessionInvocationDefaultsOverride;
+	direct?: WorkflowDirectOperationSettings;
+}
+
+export interface WorkflowEntryDestinationCapabilities {
+	setTarget: boolean;
+	setConfiguration: boolean;
+	setDirectSettings: boolean;
+	clear: boolean;
+}
+
+export interface WorkflowEntryDestination {
+	destination: WorkflowDestinationRef;
+	displayName: string;
+	targetKinds: WorkflowParticipantKind[];
+	effective: WorkflowEntryDestinationValue;
+	targetChoices: WorkflowDestinationTargetChoice[];
+	capabilities: WorkflowEntryDestinationCapabilities;
 }
 
 export interface WorkflowDestinationPreferenceSet {
@@ -132,6 +176,13 @@ export interface WorkflowBindingOptionRequest {
 	candidates?: SessionArtifactSelection[];
 }
 
+export interface WorkflowDestinationOptionRequest {
+	sessionID?: SessionID;
+	selection?: WorkflowSelectionRequest;
+	destination: WorkflowDestinationRef;
+	candidates?: SessionArtifactSelection[];
+}
+
 export interface WorkflowCatalogOption {
 	workflow: SessionArtifactSelection;
 	displayName: string;
@@ -160,6 +211,28 @@ export interface WorkflowEntryInput {
 	supportsJSON: boolean;
 }
 
+export interface WorkflowAdditionalInputField {
+	/**
+	 * RFC 6901 JSON Pointer. The empty string identifies the root input value.
+	 */
+	path: string;
+	required: boolean;
+	state: WorkflowAdditionalInputFieldState;
+	value?: SessionOpaqueJSON;
+	defaultValue?: SessionOpaqueJSON;
+	message?: string;
+}
+
+export interface WorkflowAdditionalInputPreparation {
+	available: boolean;
+	required: boolean;
+	valid: boolean;
+	fields: WorkflowAdditionalInputField[];
+	missingFieldPaths?: string[];
+	invalidFieldPaths?: string[];
+	firstErrorPath?: string;
+}
+
 /** @public */
 export interface WorkflowEntryAttachmentDestination {
 	key: string;
@@ -183,6 +256,7 @@ export interface WorkflowEntryDescription {
 	workflow: WorkflowCatalogOption;
 	input?: WorkflowEntryInput;
 	participants: WorkflowEntryParticipant[];
+	destinations: WorkflowEntryDestination[];
 	bindings: WorkflowBindingDescriptor[];
 	attachmentDestinations: WorkflowEntryAttachmentDestination[];
 	triggers: WorkflowEntryTrigger[];
@@ -269,6 +343,7 @@ export interface WorkflowPreparationSummary {
 	entry: WorkflowEntryDescription;
 	ready: boolean;
 	effectiveModelCount: number;
+	additionalInput?: WorkflowAdditionalInputPreparation;
 	participants: WorkflowPreparationParticipant[];
 	destinations: WorkflowPreparationDestination[];
 	attachments: WorkflowPreparationAttachmentEligibility[];

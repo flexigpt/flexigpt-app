@@ -19,6 +19,10 @@ export function AcceptTriggerEvent(command: workflowsession$0.AcceptTriggerEvent
     return $Call.ByName("main.WorkflowSessionWrapper.AcceptTriggerEvent", command);
 }
 
+export function ApplySessionPreferencesAndSubmit(command: workflowruntime$0.ApplySessionPreferencesAndSubmitCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
+    return $Call.ByName("main.WorkflowSessionWrapper.ApplySessionPreferencesAndSubmit", command);
+}
+
 export function CancelExecution(command: workflowsession$0.CancelExecutionCommand): $CancellablePromise<workflowruntime$0.SessionCommandReceipt | null> {
     return $Call.ByName("main.WorkflowSessionWrapper.CancelExecution", command);
 }
@@ -97,6 +101,10 @@ export function ListTriggerRegistrations(sessionID: basesession$0.SessionID): $C
 
 export function ListWorkflowBindingOptions(request: workflowruntime$0.WorkflowBindingOptionRequest): $CancellablePromise<workflowruntime$0.WorkflowBindingOption[] | null> {
     return $Call.ByName("main.WorkflowSessionWrapper.ListWorkflowBindingOptions", request);
+}
+
+export function ListWorkflowDestinationOptions(request: workflowruntime$0.WorkflowDestinationOptionRequest): $CancellablePromise<workflowruntime$0.WorkflowDestinationTargetChoice[] | null> {
+    return $Call.ByName("main.WorkflowSessionWrapper.ListWorkflowDestinationOptions", request);
 }
 
 export function ListWorkflowOptions(): $CancellablePromise<workflowruntime$0.WorkflowCatalogOption[] | null> {

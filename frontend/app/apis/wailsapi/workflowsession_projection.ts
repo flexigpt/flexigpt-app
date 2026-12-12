@@ -17,6 +17,7 @@ import type {
 	WorkflowBindingOption,
 	WorkflowCatalogOption,
 	WorkflowDestinationPreferenceSet,
+	WorkflowDestinationTargetChoice,
 	WorkflowEntryDescription,
 	WorkflowPreparationSummary,
 } from '@/spec/session/workflow_base';
@@ -37,6 +38,7 @@ import {
 	projectUnifiedTurnSnapshotEnums,
 	projectWorkflowBindingOptionsEnums,
 	projectWorkflowCatalogOptionsEnums,
+	projectWorkflowDestinationOptionsEnums,
 	projectWorkflowDestinationPreferenceSetEnums,
 	projectWorkflowDirectToolResponseEnums,
 	projectWorkflowEntryDescriptionEnums,
@@ -204,6 +206,14 @@ export function workflowSessionTriggerRegistrationPresentationFromWails(
 export function workflowSessionBindingOptionsFromWails(value: unknown, operation: string): WorkflowBindingOption[] {
 	projectWorkflowBindingOptionsEnums(value, operation);
 	return fromWails<WorkflowBindingOption[]>(value);
+}
+
+export function workflowSessionDestinationTargetChoicesFromWails(
+	value: unknown,
+	operation: string
+): WorkflowDestinationTargetChoice[] {
+	projectWorkflowDestinationOptionsEnums(value, operation);
+	return fromWails<WorkflowDestinationTargetChoice[]>(value);
 }
 
 export function workflowSessionDestinationPreferencesFromWails(

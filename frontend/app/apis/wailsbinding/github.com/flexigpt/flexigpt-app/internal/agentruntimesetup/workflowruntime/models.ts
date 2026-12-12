@@ -14,6 +14,21 @@ import * as workflowsession$0 from "../../agentruntime-go/workflowsession/models
 // @ts-ignore: Unused imports
 import * as jsonutil$0 from "../../jsonutil/models.js";
 
+/**
+ * ApplySessionPreferencesAndSubmitCommand is the public durable command for
+ * one user action that saves Session defaults, changes destination
+ * preferences, and starts new work. Internal Base commands use deterministic
+ * derived identities. The public Meta.ID remains the sole retry identity.
+ */
+export interface ApplySessionPreferencesAndSubmitCommand {
+    "meta": SessionCommandMeta;
+    "sessionID": basesession$0.SessionID;
+    "title"?: string;
+    "sessionDefaults"?: basesession$0.SessionConfiguration | null;
+    "destinationPreferences"?: workflowsession$0.WorkflowDestinationOverride[] | null;
+    "submission": SessionSubmissionRequest;
+}
+
 export interface CreateSessionCommand {
     "meta": SessionCommandMeta;
     "sessionID"?: basesession$0.SessionID;
@@ -116,6 +131,24 @@ export interface SessionPreparationFailure {
     "code": string;
     "message": string;
     "resolution": basesession$0.OperationResolutionSummary;
+}
+
+/**
+ * SessionSubmissionRequest is the submission portion of one atomic
+ * preference-and-submit command. SessionDefaults is intentionally owned by
+ * the enclosing command, so the admitted Execution captures the same
+ * effective configuration that becomes the Session default.
+ */
+export interface SessionSubmissionRequest {
+    "executionID"?: workflowsession$0.ExecutionID;
+    "input": SubmitInput;
+    "workflowSelection"?: WorkflowSelectionRequest | null;
+    "bindings"?: { [_ in string]?: basesession$0.ArtifactSelection } | null;
+    "limits"?: SubmitLimits | null;
+    "destinationOverrides"?: workflowsession$0.WorkflowDestinationOverride[] | null;
+    "replaceMessageID"?: basesession$0.MessageID;
+    "carryForwardToolResultIDs"?: basesession$0.ToolResultID[] | null;
+    "resultSource"?: WorkflowResultSourceReference | null;
 }
 
 export interface SetWorkflowDestinationPreferencesCommand {
@@ -232,6 +265,42 @@ export interface UnifiedWaitRelation {
     "workflowWaitID"?: basesession$0.WaitID;
 }
 
+export interface WorkflowAdditionalInputField {
+    /**
+     * Path is an RFC 6901 JSON Pointer. The empty string identifies the root
+     * input value. It is used only when existing schema evaluation cannot
+     * safely attribute an error to a narrower field.
+     */
+    "path": string;
+    "required": boolean;
+    "state": WorkflowAdditionalInputFieldState;
+    "value"?: jsonutil$0.CanonicalValue;
+    "defaultValue"?: jsonutil$0.CanonicalValue;
+    "message"?: string;
+}
+
+export enum WorkflowAdditionalInputFieldState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowAdditionalInputFieldStateValid = "valid",
+    WorkflowAdditionalInputFieldStateMissing = "missing",
+    WorkflowAdditionalInputFieldStateInvalid = "invalid",
+    WorkflowAdditionalInputFieldStateOmitted = "omitted",
+};
+
+export interface WorkflowAdditionalInputPreparation {
+    "available": boolean;
+    "required": boolean;
+    "valid": boolean;
+    "fields": WorkflowAdditionalInputField[] | null;
+    "missingFieldPaths"?: string[] | null;
+    "invalidFieldPaths"?: string[] | null;
+    "firstErrorPath"?: string;
+}
+
 export enum WorkflowAttachmentDestinationKind {
     /**
      * The Go zero value for the underlying type of the enum.
@@ -297,6 +366,42 @@ export interface WorkflowCatalogOption {
     "isDefault"?: boolean;
 }
 
+export interface WorkflowDestinationOptionRequest {
+    "sessionID"?: basesession$0.SessionID;
+    "selection"?: WorkflowSelectionRequest | null;
+    "destination": workflowsession$0.WorkflowDestinationRef;
+    "candidates"?: basesession$0.ArtifactSelection[] | null;
+}
+
+/**
+ * WorkflowDestinationTargetChoice is a compatible Artifact-backed target
+ * selection for one call destination. Frontends must use Selection for a
+ * later set request and must not render its Artifact identifiers as labels.
+ */
+export interface WorkflowDestinationTargetChoice {
+    "selection": basesession$0.ArtifactSelection;
+    "displayName": string;
+    "targetKind": WorkflowParticipantKind;
+    "availability": WorkflowOptionAvailability;
+    "availabilityReason"?: string;
+    "source": string;
+}
+
+/**
+ * WorkflowDestinationValueSource identifies the layer that currently supplies
+ * a destination value. A missing destination preference means that Workflow
+ * source remains the effective fallback.
+ */
+export enum WorkflowDestinationValueSource {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowDestinationValueSourceWorkflow = "workflow",
+    WorkflowDestinationValueSourcePreference = "preference",
+};
+
 export interface WorkflowEntryAttachmentDestination {
     "key": string;
     "displayName": string;
@@ -312,6 +417,7 @@ export interface WorkflowEntryDescription {
     "workflow": WorkflowCatalogOption;
     "input"?: WorkflowEntryInput | null;
     "participants": WorkflowEntryParticipant[] | null;
+    "destinations": WorkflowEntryDestination[] | null;
     "bindings": WorkflowBindingDescriptor[] | null;
     "attachmentDestinations": WorkflowEntryAttachmentDestination[] | null;
     "triggers": WorkflowEntryTrigger[] | null;
@@ -320,6 +426,41 @@ export interface WorkflowEntryDescription {
 export interface WorkflowEntryDescriptionRequest {
     "sessionID"?: basesession$0.SessionID;
     "selection"?: WorkflowSelectionRequest | null;
+}
+
+export interface WorkflowEntryDestination {
+    "destination": workflowsession$0.WorkflowDestinationRef;
+    "displayName": string;
+    "targetKinds": WorkflowParticipantKind[] | null;
+    "effective": WorkflowEntryDestinationValue;
+    "targetChoices": WorkflowDestinationTargetChoice[] | null;
+    "capabilities": WorkflowEntryDestinationCapabilities;
+}
+
+/**
+ * WorkflowEntryDestinationCapabilities identifies supported set and clear
+ * operations for exactly one destination. Clear removes only the
+ * destination-scoped consumer preference. It never means an omitted request
+ * field.
+ */
+export interface WorkflowEntryDestinationCapabilities {
+    "setTarget": boolean;
+    "setConfiguration": boolean;
+    "setDirectSettings": boolean;
+    "clear": boolean;
+}
+
+/**
+ * WorkflowEntryDestinationValue exposes the current effective destination
+ * value. Configuration and Direct are destination-scoped sparse overrides.
+ * Their absence means that the destination inherits the shared invocation
+ * configuration or Workflow source value.
+ */
+export interface WorkflowEntryDestinationValue {
+    "source": WorkflowDestinationValueSource;
+    "target"?: WorkflowDestinationTargetChoice | null;
+    "configuration"?: basesession$0.InvocationDefaultsOverride | null;
+    "direct"?: workflowsession$0.WorkflowDirectOperationSettings | null;
 }
 
 export interface WorkflowEntryInput {
@@ -488,6 +629,7 @@ export interface WorkflowPreparationSummary {
     "entry": WorkflowEntryDescription;
     "ready": boolean;
     "effectiveModelCount": number;
+    "additionalInput"?: WorkflowAdditionalInputPreparation | null;
     "participants": WorkflowPreparationParticipant[] | null;
     "destinations": WorkflowPreparationDestination[] | null;
     "attachments": WorkflowPreparationAttachmentEligibility[] | null;

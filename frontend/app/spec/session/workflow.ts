@@ -1472,6 +1472,10 @@ interface WorkflowSubmission {
 	executionLimits?: WorkflowExecutionBudget;
 	preparedInput?: PreparedConversationInput;
 	admittedInputBoundary?: ConversationBoundary;
+	sessionDefaults?: SessionConfiguration;
+	sessionDefaultsCommandID?: CommandID;
+	sessionDefaultsExpectedBaseRevision?: SessionRevision;
+	destinationPreferenceChanges?: WorkflowDestinationOverride[];
 	state: WorkflowSubmissionState;
 	error?: WorkflowSanitizedError;
 	createdAt: string;
@@ -1828,6 +1832,38 @@ export interface WorkflowSubmissionCommand {
 	resultSource?: WorkflowResultSourceReference;
 	replaceMessageID?: MessageID;
 	carryForwardToolResultIDs?: ToolResultID[];
+}
+
+/**
+ * Submission payload used by the atomic Session preference and submission
+ * command. Session defaults are deliberately owned by the enclosing command.
+ */
+export interface WorkflowSessionSubmissionRequest {
+	executionID?: WorkflowExecutionID;
+	input: WorkflowSubmissionInput;
+	workflowSelection?: WorkflowSelectionRequest;
+	bindings?: Record<string, SessionArtifactSelection>;
+	limits?: WorkflowSubmissionLimits;
+	destinationOverrides?: WorkflowDestinationOverride[];
+	replaceMessageID?: MessageID;
+	carryForwardToolResultIDs?: ToolResultID[];
+	resultSource?: WorkflowResultSourceReference;
+}
+
+/**
+ * One durable WorkflowSession command that can create a Session when needed,
+ * apply Session defaults, apply destination preferences, and admit new work.
+ *
+ * `meta.id` is the only caller retry identity. Internal Base and Workflow
+ * commands are derived by the backend.
+ */
+export interface WorkflowApplySessionPreferencesAndSubmitCommand {
+	meta: WorkflowSessionCommandMeta;
+	sessionID: SessionID;
+	title?: string;
+	sessionDefaults?: SessionConfiguration;
+	destinationPreferences?: WorkflowDestinationOverride[];
+	submission: WorkflowSessionSubmissionRequest;
 }
 
 export interface WorkflowPreparationRequest {

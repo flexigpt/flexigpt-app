@@ -43,6 +43,7 @@ import type {
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
 	WorkflowAcceptTriggerEventCommand,
+	WorkflowApplySessionPreferencesAndSubmitCommand,
 	WorkflowCancelExecutionCommand,
 	WorkflowExecuteWorkItemsCommand,
 	WorkflowExecution,
@@ -71,7 +72,9 @@ import type {
 	WorkflowBindingOption,
 	WorkflowBindingOptionRequest,
 	WorkflowCatalogOption,
+	WorkflowDestinationOptionRequest,
 	WorkflowDestinationPreferenceSet,
+	WorkflowDestinationTargetChoice,
 	WorkflowEntryDescription,
 	WorkflowEntryDescriptionRequest,
 	WorkflowPreparationSummary,
@@ -461,6 +464,12 @@ export class WorkflowSessionManagementAPI {
 		return this.api.listWorkflowBindingOptions(request);
 	}
 
+	listWorkflowDestinationOptions(
+		request: WorkflowDestinationOptionRequest
+	): Promise<WorkflowDestinationTargetChoice[]> {
+		return this.api.listWorkflowDestinationOptions(request);
+	}
+
 	getWorkflowEntryDescription(request: WorkflowEntryDescriptionRequest = {}): Promise<WorkflowEntryDescription> {
 		return this.api.getWorkflowEntryDescription(request);
 	}
@@ -493,6 +502,12 @@ export class WorkflowSessionManagementAPI {
 
 	submit(command: WorkflowSubmissionCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.submit(command);
+	}
+
+	applySessionPreferencesAndSubmit(
+		command: WorkflowApplySessionPreferencesAndSubmitCommand
+	): Promise<WorkflowSessionCommandReceipt> {
+		return this.api.applySessionPreferencesAndSubmit(command);
 	}
 
 	selectWorkflow(

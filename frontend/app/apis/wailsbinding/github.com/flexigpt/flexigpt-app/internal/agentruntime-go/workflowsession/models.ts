@@ -1238,6 +1238,10 @@ export interface SessionSubmission {
     "executionLimits"?: ExecutionBudget | null;
     "preparedInput"?: basesession$0.PreparedConversationInput | null;
     "admittedInputBoundary"?: basesession$0.ConversationBoundary | null;
+    "sessionDefaults"?: basesession$0.SessionConfiguration | null;
+    "sessionDefaultsCommandID"?: basesession$0.CommandID;
+    "sessionDefaultsExpectedBaseRevision"?: basesession$0.Revision | null;
+    "destinationPreferenceChanges"?: WorkflowDestinationOverride[] | null;
     "state": SessionSubmissionState;
     "error"?: SanitizedError | null;
     "createdAt": string;
