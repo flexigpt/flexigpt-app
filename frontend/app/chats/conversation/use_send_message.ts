@@ -22,7 +22,6 @@ import { continuationInputForTurn } from '@/chats/workflowsession/base_attachmen
 import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
 import { getSessionTurnComposerState } from '@/chats/workflowsession/base_composer_state';
 import { sessionConfigurationForMessage, sessionTurnIsActive } from '@/chats/workflowsession/base_projection';
-import { WorkflowSessionPreparationError } from '@/chats/workflowsession/workflow_preparation_error';
 import { WorkflowSessionAdmissionCoordinator } from '@/chats/workflowsession/workflowsession_admission';
 import {
 	requireAcceptedWorkflowSessionCommand,
@@ -200,7 +199,7 @@ export function useSendMessage({
 				activeExecutionID: receipt.executionID,
 				pendingExecutionID: receipt.executionID,
 				pendingAdmission: undefined,
-				preparationSummary: undefined,
+				preparationFailure: undefined,
 				runtimeError: undefined,
 				runtimeNotice: receipt.pending ? 'Submission accepted. Workflow preparation is continuing.' : undefined,
 				isBusy: true,
@@ -227,10 +226,13 @@ export function useSendMessage({
 
 	const admissionFailure = useCallback(
 		(tabID: string, error: unknown) => {
+			const preparationFailure =
+				error instanceof WorkflowSessionCommandError ? error.receipt.preparationFailure : undefined;
+
 			updateTab(tabID, current => ({
 				...current,
 				isBusy: tabHasActiveWork(current),
-				...(error instanceof WorkflowSessionPreparationError ? { preparationSummary: error.summary } : {}),
+				...(preparationFailure ? { preparationFailure } : {}),
 				runtimeError: error instanceof Error ? error.message : 'Submission failed.',
 			}));
 		},

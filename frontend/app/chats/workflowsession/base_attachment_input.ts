@@ -7,7 +7,7 @@ function attachmentHandleKey(handle: AttachmentHandle): string {
 	return `${handle.snapshotID}:${handle.attachmentID}`;
 }
 
-function cloneAttachmentHandles(handles: AttachmentHandle[] | undefined): AttachmentHandle[] {
+function uniqueAttachmentHandles(handles: AttachmentHandle[] | undefined): AttachmentHandle[] {
 	const seen = new Set<string>();
 	const output: AttachmentHandle[] = [];
 
@@ -19,7 +19,7 @@ function cloneAttachmentHandles(handles: AttachmentHandle[] | undefined): Attach
 		}
 
 		seen.add(key);
-		output.push(structuredClone(handle));
+		output.push(handle);
 	}
 
 	return output;
@@ -138,13 +138,13 @@ export function sessionUserInputFromComposer(args: {
 	appContext?: MCPAppContextUpdate[];
 }): UserInput {
 	const attachmentReferences = sessionAttachmentReferencesFromComposer(args.sourceAttachments);
-	const attachments = cloneAttachmentHandles(args.existingAttachmentHandles);
+	const attachments = uniqueAttachmentHandles(args.existingAttachmentHandles);
 
 	return {
 		...(args.text === undefined ? {} : { text: args.text }),
 		...(attachments.length > 0 ? { attachments } : {}),
 		...(attachmentReferences.length > 0 ? { attachmentReferences } : {}),
-		...(args.appContext?.length ? { appContext: structuredClone(args.appContext) } : {}),
+		...(args.appContext?.length ? { appContext: args.appContext } : {}),
 	};
 }
 
@@ -172,7 +172,7 @@ export function continuationInputForTurn(args: {
 		...durableContinuation
 	} = args.continuation;
 
-	const attachments = cloneAttachmentHandles([
+	const attachments = uniqueAttachmentHandles([
 		...(args.durableAttachments ?? []),
 		...(args.sourceInput.attachments ?? []),
 	]);
@@ -184,10 +184,10 @@ export function continuationInputForTurn(args: {
 		...(attachments.length > 0 ? { attachments } : {}),
 		...(args.sourceInput.attachmentReferences?.length
 			? {
-					attachmentReferences: structuredClone(args.sourceInput.attachmentReferences),
+					attachmentReferences: args.sourceInput.attachmentReferences,
 				}
 			: {}),
-		...(appContext.length > 0 ? { appContext: structuredClone(appContext) } : {}),
-		defaults: structuredClone(args.defaults),
+		...(appContext.length > 0 ? { appContext } : {}),
+		defaults: args.defaults,
 	};
 }

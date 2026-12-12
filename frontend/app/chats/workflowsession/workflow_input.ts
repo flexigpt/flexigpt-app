@@ -124,18 +124,12 @@ export function deriveWorkflowAdditionalInputState(
 		};
 	}
 	if (value === undefined) {
-		return description.required
-			? {
-					state: UIWorkflowAdditionalInputState.Incomplete,
-					error: 'Additional input is required.',
-				}
-			: { state: UIWorkflowAdditionalInputState.Optional };
+		return { state: UIWorkflowAdditionalInputState.Optional };
 	}
 
 	return {
-		// A primary-text mapping creates a data value from the Composer text.
-		// That value is consumer-edited even when no separate modal field was
-		// changed.
+		// A primary-text mapping creates a data value from Composer text.
+		// WorkflowSession validates required and schema constraints at admission.
 		state:
 			origin === UIWorkflowInputOrigin.Default
 				? UIWorkflowAdditionalInputState.Defaulted

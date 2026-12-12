@@ -15,6 +15,7 @@ import type { UIToolCall, UIToolOutput } from '@/spec/session/ui_tool';
 import type { WorkflowActionDescriptor } from '@/spec/session/workflow';
 import { ContentItemKind, RoleEnum, Status } from '@/spec/inference';
 import { SessionMessageRole, SessionOperationState, SessionTurnState } from '@/spec/session/base';
+import { decodeSessionOpaqueJSON } from '@/spec/session/base_core';
 import { SessionToolCallState, SessionToolResultKind } from '@/spec/session/base_tool';
 import { UIToolCallStatus, UIToolOutputKind } from '@/spec/session/ui_tool';
 import { ToolStoreChoiceType } from '@/spec/tool';
@@ -42,36 +43,6 @@ interface SessionTurnIndex {
 	appsByTurnID: Map<string, Map<string, MCPAppInstance>>;
 	operationsByCurrentMessageID: Map<string, IndexedOperation>;
 	persistedToolResultIDs: Set<string>;
-}
-
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters
-export function decodeSessionOpaqueJSON<T>(value: unknown): T | undefined {
-	if (value === null || value === undefined) {
-		return undefined;
-	}
-
-	if (typeof value === 'string') {
-		try {
-			return JSON.parse(value) as T;
-		} catch {
-			return undefined;
-		}
-	}
-
-	if (Array.isArray(value) && value.every(item => typeof item === 'number')) {
-		try {
-			const text = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(value));
-			return JSON.parse(text) as T;
-		} catch {
-			return undefined;
-		}
-	}
-
-	if (typeof value === 'object') {
-		return value as T;
-	}
-
-	return undefined;
 }
 
 function debugDetailsForOperation(operation: ModelOperation | undefined): unknown {

@@ -2,12 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 import type { AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { SessionConfiguration } from '@/spec/session/base';
-import type { UIConversation } from '@/spec/session/ui_conversation';
 
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { EditorExternalMessage } from '@/chats/composer/editor/editor_types';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
-import { deriveRestorableConversationContextFromMessages } from '@/chats/conversation/hydration_helper';
 
 interface PendingDrop {
 	tabId: string;
@@ -31,7 +29,6 @@ interface UseInputRegistryArgs {
 export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 	const inputRefs = useRef(new Map<string, ComposerBoxHandle | null>());
 	const pendingDropsRef = useRef<PendingDrop[]>([]);
-	const pendingConversationContextsRef = useRef(new Map<string, UIConversation>());
 	const pendingSessionConfigurationsRef = useRef(new Map<string, PendingSessionConfiguration>());
 	const pendingWorkflowStartersRef = useRef(new Map<string, ChatWorkflowStarter>());
 	const pendingExternalMessagesRef = useRef(new Map<string, PendingExternalMessage>());
@@ -39,7 +36,6 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 	const inputRefCallbacksRef = useRef(new Map<string, (inst: ComposerBoxHandle | null) => void>());
 	const pendingInputFlushTimerRef = useRef<number | null>(null);
 	const flushPendingDropsRef = useRef<() => void>(() => {});
-	const flushPendingConversationContextsRef = useRef<() => void>(() => {});
 	const flushPendingWorkflowStartersRef = useRef<() => void>(() => {});
 	const flushPendingSessionConfigurationsRef = useRef<() => void>(() => {});
 	const flushPendingExternalMessagesRef = useRef<() => void>(() => {});
@@ -52,7 +48,6 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 		pendingInputFlushTimerRef.current = window.setTimeout(() => {
 			pendingInputFlushTimerRef.current = null;
 			flushPendingDropsRef.current();
-			flushPendingConversationContextsRef.current();
 			flushPendingWorkflowStartersRef.current();
 			flushPendingSessionConfigurationsRef.current();
 			flushPendingExternalMessagesRef.current();
@@ -92,24 +87,6 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 
 		pendingDropsRef.current = remaining;
 	}, [tabExists, tryApplyDropToTab]);
-
-	const applyConversationContextToInput = useCallback((input: ComposerBoxHandle, conversation: UIConversation) => {
-		input.resetEditor();
-		input.restoreConversationContext(deriveRestorableConversationContextFromMessages(conversation.messages));
-	}, []);
-
-	const tryApplyConversationContextToTab = useCallback(
-		(tabId: string, conversation: UIConversation): boolean => {
-			const input = inputRefs.current.get(tabId);
-			if (!input) {
-				return false;
-			}
-
-			applyConversationContextToInput(input, conversation);
-			return true;
-		},
-		[applyConversationContextToInput]
-	);
 
 	const tryApplySessionConfigurationToTab = useCallback(
 		async (tabId: string, configuration: SessionConfiguration): Promise<boolean> => {
@@ -156,19 +133,6 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 		},
 		[schedulePendingInputFlush, tryApplySessionConfigurationToTab]
 	);
-
-	const flushPendingConversationContexts = useCallback(() => {
-		for (const [tabId, conversation] of pendingConversationContextsRef.current.entries()) {
-			if (!tabExists(tabId)) {
-				pendingConversationContextsRef.current.delete(tabId);
-				continue;
-			}
-
-			if (tryApplyConversationContextToTab(tabId, conversation)) {
-				pendingConversationContextsRef.current.delete(tabId);
-			}
-		}
-	}, [tabExists, tryApplyConversationContextToTab]);
 
 	const tryApplyWorkflowStarterToTab = useCallback(
 		async (tabId: string, starter: ChatWorkflowStarter): Promise<boolean> => {
@@ -231,10 +195,6 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 	}, [flushPendingDrops]);
 
 	useLayoutEffect(() => {
-		flushPendingConversationContextsRef.current = flushPendingConversationContexts;
-	}, [flushPendingConversationContexts]);
-
-	useLayoutEffect(() => {
 		flushPendingWorkflowStartersRef.current = flushPendingWorkflowStarters;
 	}, [flushPendingWorkflowStarters]);
 
@@ -293,19 +253,6 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 		[schedulePendingInputFlush]
 	);
 
-	const syncComposerFromConversation = useCallback(
-		(tabId: string, conversation: UIConversation) => {
-			if (tryApplyConversationContextToTab(tabId, conversation)) {
-				pendingConversationContextsRef.current.delete(tabId);
-				return;
-			}
-
-			pendingConversationContextsRef.current.set(tabId, conversation);
-			schedulePendingInputFlush();
-		},
-		[schedulePendingInputFlush, tryApplyConversationContextToTab]
-	);
-
 	const tryApplyExternalMessageToTab = useCallback((tabId: string, message: EditorExternalMessage): boolean => {
 		const input = inputRefs.current.get(tabId);
 		if (!input) {
@@ -357,7 +304,6 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 
 	const resetComposerForNewConversation = useCallback(async (tabId: string) => {
 		const input = inputRefs.current.get(tabId);
-		pendingConversationContextsRef.current.delete(tabId);
 		if (!input) {
 			return;
 		}
@@ -376,7 +322,6 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 		inputRefs.current.delete(tabId);
 		pendingWorkflowStartersRef.current.delete(tabId);
 		workflowStarterLoadsRef.current.delete(tabId);
-		pendingConversationContextsRef.current.delete(tabId);
 		pendingSessionConfigurationsRef.current.delete(tabId);
 		pendingExternalMessagesRef.current.delete(tabId);
 		inputRefCallbacksRef.current.delete(tabId);
@@ -388,7 +333,6 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 		tryApplyDropToTab,
 		queuePendingDrop,
 		flushPendingDrops,
-		syncComposerFromConversation,
 		loadExternalMessageForTab,
 		resetComposerForNewConversation,
 		restoreSessionConfiguration,

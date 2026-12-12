@@ -13,17 +13,12 @@ import { getUUIDv7 } from '@/lib/uuid_utils';
 import type { WorkflowSessionManagementAPI } from '@/apis/workflowsession_management';
 
 import type { WorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_intent';
-import { WorkflowSessionPreparationError } from '@/chats/workflowsession/workflow_preparation_error';
 import {
 	requireAcceptedWorkflowSessionCommand,
 	workflowSessionBaseCommandMeta,
 	WorkflowSessionCommandError,
 	workflowSessionCommandMeta,
 } from '@/chats/workflowsession/workflowsession_commands';
-import {
-	workflowSessionCanAcceptSubmission,
-	workflowSessionHasActiveForegroundExecution,
-} from '@/chats/workflowsession/workflowsession_lifecycle';
 
 export interface WorkflowSessionAdmissionRequest {
 	sessionID?: SessionID;
@@ -55,7 +50,6 @@ interface WorkflowSessionAdmissionAttempt {
 	sessionID: SessionID;
 	commandID: string;
 	sessionConfirmed: boolean;
-	prepared: boolean;
 	preferencesSaved: boolean;
 	responseUnknown: boolean;
 	createCommand?: WorkflowSessionCreateCommand;
@@ -87,27 +81,25 @@ export class WorkflowSessionAdmissionCoordinator {
 			);
 		}
 
-		const retained = structuredClone(request);
-		const sessionID = retained.sessionID ?? getUUIDv7();
+		const sessionID = request.sessionID ?? getUUIDv7();
 		const attempt: WorkflowSessionAdmissionAttempt = {
-			request: retained,
+			request,
 			sessionID,
 			commandID: getUUIDv7(),
-			sessionConfirmed: retained.sessionID !== undefined,
-			prepared: false,
+			sessionConfirmed: request.sessionID !== undefined,
 			preferencesSaved: false,
 			responseUnknown: false,
 		};
 
-		if (!retained.sessionID) {
+		if (!request.sessionID) {
 			attempt.createCommand = {
 				meta: workflowSessionCommandMeta(),
 				sessionID,
-				title: retained.title,
-				...(retained.preferenceScope === UIWorkflowSessionPreferenceScope.Session
-					? { defaults: retained.intent.configuration }
+				title: request.title,
+				...(request.preferenceScope === UIWorkflowSessionPreferenceScope.Session
+					? { defaults: request.intent.configuration }
 					: {}),
-				...(retained.intent.workflowSelection ? { workflow: retained.intent.workflowSelection } : {}),
+				...(request.intent.workflowSelection ? { workflow: request.intent.workflowSelection } : {}),
 			};
 		}
 
@@ -162,26 +154,6 @@ export class WorkflowSessionAdmissionCoordinator {
 		}
 	}
 
-	private async prepare(attempt: WorkflowSessionAdmissionAttempt): Promise<void> {
-		if (attempt.prepared) {
-			return;
-		}
-		const intent = attempt.request.intent;
-		const summary = await this.api.prepareWorkflowSubmission({
-			...(attempt.sessionConfirmed ? { sessionID: attempt.sessionID } : {}),
-			input: intent.input,
-			configuration: intent.configuration,
-			...(intent.workflowSelection ? { workflowSelection: intent.workflowSelection } : {}),
-			...(intent.bindings ? { bindings: intent.bindings } : {}),
-			...(intent.limits ? { limits: intent.limits } : {}),
-			...(intent.destinationOverrides?.length ? { destinationOverrides: intent.destinationOverrides } : {}),
-		});
-		if (!summary.ready) {
-			throw new WorkflowSessionPreparationError(summary);
-		}
-		attempt.prepared = true;
-	}
-
 	private run(
 		tabID: string,
 		attempt: WorkflowSessionAdmissionAttempt,
@@ -204,11 +176,10 @@ export class WorkflowSessionAdmissionCoordinator {
 			.catch((error: unknown) => {
 				const knownRejection =
 					error instanceof WorkflowSessionCommandError && !error.receipt.accepted && !error.receipt.pending;
-				const preparationRejected = error instanceof WorkflowSessionPreparationError;
 				const nothingAdmitted =
 					!attempt.responseUnknown && !attempt.sessionConfirmed && !attempt.createReceipt && !attempt.saveReceipt;
 
-				if (knownRejection || preparationRejected || nothingAdmitted) {
+				if (knownRejection || nothingAdmitted) {
 					this.attempts.delete(tabID);
 					onProgress({
 						sessionID: attempt.sessionID,
@@ -249,12 +220,11 @@ export class WorkflowSessionAdmissionCoordinator {
 		const intent = request.intent;
 
 		/*
-		 * Duplicate lookup is reached before new snapshot reads or preparation
-		 * whenever the submission command has already been constructed.
+		 * The backend duplicate lookup runs before its admission preparation.
+		 * Once constructed, retries reuse this exact durable command value.
 		 */
 		if (!attempt.submitCommand) {
 			this.progress(attempt, onProgress, UIWorkflowSessionAdmissionPhase.Preparing);
-			await this.prepare(attempt);
 
 			if (attempt.createCommand && !attempt.createReceipt) {
 				const command = attempt.createCommand;
@@ -271,12 +241,6 @@ export class WorkflowSessionAdmissionCoordinator {
 			}
 
 			const snapshot = await this.api.getSessionSnapshot(attempt.sessionID);
-			if (!workflowSessionCanAcceptSubmission(snapshot)) {
-				throw new Error('The conversation is still initializing or is closing.');
-			}
-			if (workflowSessionHasActiveForegroundExecution(snapshot)) {
-				throw new Error('The conversation already has active foreground work.');
-			}
 
 			if (
 				request.sessionID &&

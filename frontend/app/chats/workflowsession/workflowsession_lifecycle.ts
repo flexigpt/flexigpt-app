@@ -119,10 +119,6 @@ export function workflowSessionHasActiveForegroundExecution(snapshot: UnifiedSes
 	);
 }
 
-export function workflowSessionCanAcceptSubmission(snapshot: UnifiedSessionSnapshot | undefined): boolean {
-	return snapshot !== undefined && snapshot.ready && !workflowSessionIsClosing(snapshot);
-}
-
 export function workflowSessionClosingMessage(snapshot: UnifiedSessionSnapshot | undefined): string | undefined {
 	const closing = snapshot?.closing;
 	if (!closing) {

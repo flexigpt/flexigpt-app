@@ -16,7 +16,7 @@ import { FiChevronDown, FiChevronUp, FiEdit, FiMinimize2 } from 'react-icons/fi'
 import type { Attachment } from '@/spec/attachment';
 import type { SessionConfiguration, Turn } from '@/spec/session/base';
 import type { SessionToolCall } from '@/spec/session/base_tool';
-import type { UIConversation, UIConversationMessage } from '@/spec/session/ui_conversation';
+import type { UIConversationMessage } from '@/spec/session/ui_conversation';
 import type { UIToolCall } from '@/spec/session/ui_tool';
 import type { WorkflowExecution, WorkflowTriggerRegistrationState } from '@/spec/session/workflow';
 import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
@@ -878,7 +878,6 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 
 export interface ConversationAreaHandle {
 	disposeTabRuntime: (tabId: string) => void;
-	syncComposerFromConversation: (tabId: string, conv: UIConversation) => void;
 	resetComposerForNewConversation: (tabId: string) => Promise<void>;
 	hideComposer: (tabId: string) => void;
 	restoreComposerFromSessionConfiguration: (tabId: string, configuration: SessionConfiguration) => Promise<void>;
@@ -1328,7 +1327,6 @@ function ConversationAreaInner(
 		tryApplyDropToTab,
 		queuePendingDrop,
 		flushPendingDrops,
-		syncComposerFromConversation,
 		loadExternalMessageForTab,
 		resetComposerForNewConversation,
 		restoreSessionConfiguration,
@@ -2555,7 +2553,6 @@ function ConversationAreaInner(
 		ref,
 		() => ({
 			disposeTabRuntime,
-			syncComposerFromConversation,
 			resetComposerForNewConversation,
 			hideComposer: tabId => {
 				setComposerVisibleForTab(tabId, false);
@@ -2593,7 +2590,6 @@ function ConversationAreaInner(
 			resetScrollToTop,
 			setComposerVisibleForTab,
 			setScrollTopForTab,
-			syncComposerFromConversation,
 		]
 	);
 
@@ -2878,8 +2874,8 @@ function ConversationAreaInner(
 									<span>{activeTab.runtimeNotice}</span>
 								</output>
 							) : null}
-							{activeTab?.preparationSummary ? (
-								<WorkflowPreparationNotice summary={activeTab.preparationSummary} />
+							{activeTab?.preparationFailure ? (
+								<WorkflowPreparationNotice failure={activeTab.preparationFailure} />
 							) : null}
 							{activeTab?.runtimeError ? (
 								<div className="alert alert-error mb-2 rounded-2xl text-sm" role="alert">

@@ -2,15 +2,30 @@ import type { SessionSnapshot } from '@/spec/session/base';
 import type { SessionID, TurnID } from '@/spec/session/base_core';
 import type { UIConversation } from '@/spec/session/ui_conversation';
 import type { UIWorkflowSessionPendingAdmission } from '@/spec/session/ui_workflow';
-import type { UnifiedSessionSnapshot, WorkflowExecutionID } from '@/spec/session/workflow';
-import type { WorkflowPreparationSummary } from '@/spec/session/workflow_base';
+import type {
+	UnifiedSessionSnapshot,
+	WorkflowExecutionID,
+	WorkflowSessionPreparationFailure,
+} from '@/spec/session/workflow';
 import { UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
 
-import { ensureMakeID } from '@/lib/uuid_utils';
+import { generateTitle } from '@/lib/title_utils';
+import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
-import { initConversation } from '@/chats/conversation/hydration_helper';
+import { workflowSessionLabels } from '@/chats/workflowsession/workflowsession_presentation';
 
 export const MAX_TABS = 16;
+
+export function initConversation(title = workflowSessionLabels.new): UIConversation {
+	return {
+		schemaVersion: 'v1',
+		id: getUUIDv7(),
+		title: generateTitle(title).title,
+		createdAt: new Date().toISOString(),
+		updatedAt: new Date().toISOString(),
+		messages: [],
+	};
+}
 
 interface PendingTabTitle {
 	title: string;
@@ -31,7 +46,7 @@ export interface ChatTabState {
 	runtimeError?: string;
 	runtimeNotice?: string;
 	pendingAdmission?: UIWorkflowSessionPendingAdmission;
-	preparationSummary?: WorkflowPreparationSummary;
+	preparationFailure?: WorkflowSessionPreparationFailure;
 	sessionLifecycle: UIWorkflowSessionViewLifecycle;
 
 	isLoaded: boolean;

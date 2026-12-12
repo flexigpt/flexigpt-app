@@ -141,11 +141,7 @@ export function WorkflowAdditionalInputModal({
 
 	const done = () => {
 		const result = onValidate();
-		if (
-			result.state === UIWorkflowAdditionalInputState.Invalid ||
-			result.state === UIWorkflowAdditionalInputState.Unavailable ||
-			result.state === UIWorkflowAdditionalInputState.Loading
-		) {
+		if (result.state === UIWorkflowAdditionalInputState.Invalid) {
 			setValidationError(result.error ?? stateSummary(result.state));
 			const field = result.invalidProperty ? fieldRefs.current.get(result.invalidProperty) : undefined;
 			(field ?? jsonInputRef.current ?? errorRef.current)?.focus();

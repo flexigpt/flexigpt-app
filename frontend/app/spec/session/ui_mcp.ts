@@ -74,9 +74,9 @@ export interface UIMCPToolAppRenderInfo {
 	requireApprovalForContextUpdates?: boolean;
 }
 
-/*
-+ * Frontend route identity for a Session-owned MCP App.
-+ */
+/**
+ * Frontend route identity for a Session-owned MCP App.
+ */
 export interface UIMCPAppRenderTarget {
 	sessionID: SessionID;
 	turnID: TurnID;

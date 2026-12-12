@@ -1,4 +1,5 @@
 import type { MCPContent, MCPResourceContents } from '@/spec/mcp';
+import { RoleEnum } from '@/spec/inference';
 import { isMCPContentType, MCPContentType } from '@/spec/mcp';
 
 import { isJSONObject } from '@/lib/jsonschema_utils';
@@ -278,16 +279,16 @@ export class MCPAppRPCRouter {
 	private async handleUIMessage(req: JSONRPCRequest): Promise<JSONRPCResponse> {
 		const params = isJSONObject(req.params) ? req.params : {};
 
-		const role = params.role === 'user' ? 'user' : '';
+		const role = params.role === RoleEnum.User ? RoleEnum.User : undefined;
 		const content = isJSONObject(params.content) ? params.content : undefined;
 
 		const text = content?.type === 'text' && typeof content.text === 'string' ? content.text.trim() : '';
 
-		if (role !== 'user' || !text) {
+		if (role !== RoleEnum.User || !text) {
 			return errorResp(req.id, JSONRPC_ERR_INVALID_PARAMS, 'ui/message requires role=user and text content');
 		}
 
-		const message: MCPAppUIMessage = { role: 'user', text };
+		const message: MCPAppUIMessage = { role: RoleEnum.User, text };
 		const approved = this.deps.requestUIMessageApproval ? await this.deps.requestUIMessageApproval(message) : false;
 
 		if (!approved) {

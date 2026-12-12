@@ -23,7 +23,6 @@ import {
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import { computeToolUserArgsStatus } from '@/chats/composer/tools/lib/tool_userargs_utils';
 import { MessageContentCard } from '@/chats/messages/message_content_card';
 
 interface ToolUserArgsModalProps {
@@ -148,13 +147,11 @@ function ToolUserArgsModalContent({
 			return;
 		}
 
-		let raw = formData.rawJson.trim();
+		const raw = formData.rawJson.trim();
 		if (!raw) {
-			if (requiredKeys.length > 0) {
-				setError('This tool requires options. Provide a JSON object with the required keys.');
-				return;
-			}
-			raw = '{}';
+			onSave('');
+			requestClose();
+			return;
 		}
 
 		let parsed: unknown;
@@ -162,21 +159,6 @@ function ToolUserArgsModalContent({
 			parsed = JSON.parse(raw);
 		} catch (err) {
 			setError((err as Error).message || 'Invalid JSON. Please fix it and try again.');
-			return;
-		}
-
-		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-			setError('Expected a JSON object (e.g. `{ "key": "value" }`).');
-			return;
-		}
-
-		const status = computeToolUserArgsStatus(schema, JSON.stringify(parsed));
-		if (status.hasSchema && !status.isSatisfied) {
-			setError(
-				schema === false
-					? 'This tool declares a false user-configuration schema. No configuration is valid.'
-					: `Missing required keys: ${status.missingRequired.join(', ')}. Populate them before saving.`
-			);
 			return;
 		}
 

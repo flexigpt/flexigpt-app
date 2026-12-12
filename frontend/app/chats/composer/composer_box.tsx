@@ -13,7 +13,6 @@ import type { ArtifactRef } from '@/spec/artifact';
 import type { AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { Continuation, SessionConfiguration } from '@/spec/session/base';
 import type { SessionID } from '@/spec/session/base_core';
-import type { UIRestorableConversationContext } from '@/spec/session/ui_conversation';
 import type { UIMCPAppModelContextUpdate } from '@/spec/session/ui_mcp';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import type { UIToolCall, UIToolOutput, UIToolStoreChoice } from '@/spec/session/ui_tool';
@@ -113,7 +112,6 @@ export interface ComposerBoxHandle {
 			forceResetSession?: boolean;
 		}
 	): void;
-	restoreConversationContext(context: UIRestorableConversationContext): void;
 	restoreSessionConfiguration(configuration: SessionConfiguration): Promise<void>;
 	acknowledgeRetainedSubmission(configuration: SessionConfiguration, draftIdentity: string): boolean;
 }
@@ -496,10 +494,6 @@ export const ComposerBox = memo(
 					throw new Error('This conversation is closing or unavailable for new messages.');
 				}
 
-				if (!allowContinuationInput && workflowDraft.inputControl.blocksSubmission) {
-					throw new Error(workflowDraft.inputControl.accessibleLabel);
-				}
-
 				const nonSessionSkillRefs = normalizeSkillRefs([...(payload.nonSessionSkillRefs ?? [])]);
 				const workflowData = allowContinuationInput ? undefined : workflowDraft.dataForSubmission(payload.text);
 				const selectedWorkflowAgentBinding = workflowDraft.agentBinding;
@@ -613,32 +607,6 @@ export const ComposerBox = memo(
 				applyAttachmentsDrop: payload => editorAreaRef.current?.applyAttachmentsDrop(payload),
 				setSkillStateFromMessage: (enabled, active, options) =>
 					editorAreaRef.current?.setSkillStateFromMessage(enabled, active, options),
-				restoreConversationContext: context => {
-					agent.clearAgentTracking();
-					restoreGuardRef.current.invalidate();
-					preEditConfigurationRef.current = undefined;
-					preEditWorkflowDraftRef.current = undefined;
-					preEditEditorDraftRef.current = undefined;
-
-					const model = composerContext.restoreConversationContext(context);
-					systemPrompt.restoreConversationContext(model?.systemPrompt ?? '', context.modelParam);
-
-					const editor = editorAreaRef.current;
-					editor?.setConversationToolsFromChoices(context.toolChoices);
-					editor?.setWebSearchFromChoices(context.webSearchChoices);
-					editor?.setToolSelectionIssues(context.toolSelectionIssues ?? []);
-					editor?.setMCPContextFromMessage(context.mcpContext);
-					editor?.setMCPAppContextUpdatesFromMessage(context.mcpAppContextUpdates);
-					editor?.setSkillStateFromMessage(context.enabledSkillRefs, context.activeSkillRefs, {
-						syncSession: SkillSessionSyncMode.None,
-						forceResetSession: true,
-					});
-					editor?.setWorkspaceSelectionFromMessage(context.workspaceSelection, false);
-
-					// Preserve restored conversation state while retaining the
-					// Base/default Agent as the visible tracked selection.
-					void agent.trackDefaultAgentWithoutApplying();
-				},
 				restoreSessionConfiguration: async configuration => {
 					const editor = editorAreaRef.current;
 					const retainedEditorDraft = editor?.captureDraft();
@@ -677,7 +645,6 @@ export const ComposerBox = memo(
 				resetForNewConversation,
 				resetComposerState,
 				restoreComposerConfiguration,
-				systemPrompt,
 				workflowDraft,
 			]
 		);

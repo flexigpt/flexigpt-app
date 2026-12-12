@@ -15,7 +15,11 @@ import type { UIModelOption } from '@/spec/session/ui_model';
 import type { WorkspaceConversationResourceSelectionRef, WorkspaceRuntimePlan } from '@/spec/workspace';
 import { artifactRefKey } from '@/spec/artifact';
 import { ModelDefaultField } from '@/spec/model';
-import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session/base_core';
+import {
+	SessionActivityOverrideMode,
+	sessionCapabilityKey,
+	SessionCollectionOverrideMode,
+} from '@/spec/session/base_core';
 import { MCPToolExposure } from '@/spec/session/base_mcp';
 import { UIModelSelectionSource } from '@/spec/session/ui_model';
 
@@ -24,7 +28,6 @@ import { toolIdentityKey } from '@/apis/tool_management';
 
 import type { AgentCapabilityExclusion, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import { sessionUserInputFromComposer } from '@/chats/workflowsession/base_attachment_input';
-import { sessionCapabilityKey } from '@/chats/workflowsession/base_capability_key';
 
 export interface SessionSubmissionIntent {
 	defaults: SessionConfiguration;

@@ -5,7 +5,6 @@ import type { ArtifactRef } from '@/spec/artifact';
 import type { ReasoningLevel } from '@/spec/inference';
 import type { IncludePreviousMessages } from '@/spec/model';
 import type { SessionConfiguration } from '@/spec/session/base';
-import type { UIRestorableConversationContext } from '@/spec/session/ui_conversation';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import { ReasoningType } from '@/spec/inference';
 import { DefaultUIModelOption, UIModelSelectionSource } from '@/spec/session/ui_model';
@@ -20,7 +19,6 @@ import {
 	buildModelOptionsWithPreviousMessages,
 	findRestorableModelOption,
 	isHybridReasoningModel,
-	resolveRestoredSelectedModel,
 } from '@/chats/composer/models/model_option_helpers';
 import {
 	setHybridReasoningPreference,
@@ -74,7 +72,6 @@ export interface ComposerContextController {
 	setReasoningLevel(level?: ReasoningLevel): void;
 	setHybridTokens(tokens?: number): void;
 	applyAdvancedModel(updatedModel: UIModelOption): void;
-	restoreConversationContext(context: UIRestorableConversationContext): UIModelOption | null;
 	restoreSessionConfiguration(configuration: SessionConfiguration): UIModelOption | null;
 	resetForNewConversation(): UIModelOption;
 	reasoningLevelOptions: ReasoningLevel[];
@@ -96,7 +93,6 @@ export function useComposerContextState(): ComposerContextController {
 	const selectedModelRef = useRef(selectedModel);
 	const allOptionsRef = useRef(allOptions);
 	const defaultModelRef = useRef(DefaultUIModelOption);
-	const pendingRestoreRef = useRef<UIRestorableConversationContext | null>(null);
 	const pendingConfigurationRef = useRef<SessionConfiguration | null>(null);
 	const modelSelectionSourceRef = useRef(UIModelSelectionSource.Application);
 
@@ -110,22 +106,6 @@ export function useComposerContextState(): ComposerContextController {
 		setSelectedModel(next);
 		setIsHybridReasoningEnabled(isHybridReasoningModel(next));
 	}, []);
-
-	const applyRestoredContext = useCallback(
-		(context: UIRestorableConversationContext, options: UIModelOption[]) => {
-			const fallback = defaultModelRef.current;
-			const restored =
-				context.modelRef && !findRestorableModelOption(options, context.modelRef)
-					? unavailableModel(context.modelRef)
-					: resolveRestoredSelectedModel(options, fallback, context.modelRef, context.modelParam);
-
-			applySelectedModel(restored);
-			setIncludePreviousMessages(restored.includePreviousMessages);
-			setModelSelectionSource(context.modelRef ? UIModelSelectionSource.Session : UIModelSelectionSource.Application);
-			return restored;
-		},
-		[applySelectedModel, setModelSelectionSource]
-	);
 
 	const applyRestoredSessionConfiguration = useCallback(
 		(configuration: SessionConfiguration, options: UIModelOption[]) => {
@@ -174,12 +154,6 @@ export function useComposerContextState(): ComposerContextController {
 					applyRestoredSessionConfiguration(configuration, catalog.options);
 					return;
 				}
-				const context = pendingRestoreRef.current;
-				if (context) {
-					pendingRestoreRef.current = null;
-					applyRestoredContext(context, catalog.options);
-					return;
-				}
 
 				applySelectedModel(catalog.defaultOption);
 				setIncludePreviousMessages(catalog.defaultOption.includePreviousMessages);
@@ -198,7 +172,7 @@ export function useComposerContextState(): ComposerContextController {
 		return () => {
 			stopped = true;
 		};
-	}, [applyRestoredContext, applyRestoredSessionConfiguration, applySelectedModel]);
+	}, [applyRestoredSessionConfiguration, applySelectedModel]);
 
 	const handleSetSelectedModel = useCallback(
 		(update: SetStateAction<UIModelOption>) => {
@@ -295,22 +269,8 @@ export function useComposerContextState(): ComposerContextController {
 		[applySelectedModel]
 	);
 
-	const restoreConversationContext = useCallback(
-		(context: UIRestorableConversationContext) => {
-			pendingConfigurationRef.current = null;
-			if (!modelOptionsLoaded) {
-				pendingRestoreRef.current = context;
-				return null;
-			}
-			pendingRestoreRef.current = null;
-			return applyRestoredContext(context, allOptionsRef.current);
-		},
-		[applyRestoredContext, modelOptionsLoaded]
-	);
-
 	const restoreSessionConfiguration = useCallback(
 		(configuration: SessionConfiguration) => {
-			pendingRestoreRef.current = null;
 			if (!modelOptionsLoaded) {
 				pendingConfigurationRef.current = structuredClone(configuration);
 				return null;
@@ -322,7 +282,6 @@ export function useComposerContextState(): ComposerContextController {
 	);
 
 	const resetForNewConversation = useCallback(() => {
-		pendingRestoreRef.current = null;
 		pendingConfigurationRef.current = null;
 		const next = { ...defaultModelRef.current, requestPatch: undefined };
 		applySelectedModel(next);
@@ -358,7 +317,6 @@ export function useComposerContextState(): ComposerContextController {
 		setReasoningLevel,
 		setHybridTokens,
 		applyAdvancedModel: applySelectedModel,
-		restoreConversationContext,
 		restoreSessionConfiguration,
 		resetForNewConversation,
 		reasoningLevelOptions: getSupportedReasoningLevels(selectedModel.capabilities),

@@ -4,6 +4,7 @@ import { FiAlertTriangle } from 'react-icons/fi';
 import type { MCPContent } from '@/spec/mcp';
 import type { SessionToolResult } from '@/spec/session/base_tool';
 import { MCP_APP_HTML_MIME_TYPE, MCPContentType } from '@/spec/mcp';
+import { decodeSessionOpaqueJSON } from '@/spec/session/base_core';
 import { SessionToolCallSource, SessionToolResultKind } from '@/spec/session/base_tool';
 import { UIWorkflowSessionTurnObservationKind } from '@/spec/session/ui_workflow';
 
@@ -25,7 +26,6 @@ import { buildMCPAppHostContext } from '@/chats/mcpapps/mcp_app_host_context';
 import { MCPAppPostMessageBridge } from '@/chats/mcpapps/mcp_app_postmessage_bridge';
 import { MCPAppRPCRouter } from '@/chats/mcpapps/mcp_app_rpc_router';
 import { MCPAppSandbox } from '@/chats/mcpapps/mcp_app_sandbox';
-import { decodeSessionOpaqueJSON } from '@/chats/workflowsession/base_projection';
 import {
 	requireAcceptedWorkflowSessionCommand,
 	workflowSessionBaseCommandMeta,

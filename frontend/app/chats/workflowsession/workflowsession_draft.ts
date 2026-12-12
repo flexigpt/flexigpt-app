@@ -667,14 +667,7 @@ export function useWorkflowSessionDraft(
 		(text: string): unknown => {
 			const result = validateValue(text);
 
-			if (result.state === UIWorkflowAdditionalInputState.Loading) {
-				return undefined;
-			}
-			if (
-				result.state === UIWorkflowAdditionalInputState.Unavailable ||
-				result.state === UIWorkflowAdditionalInputState.Incomplete ||
-				result.state === UIWorkflowAdditionalInputState.Invalid
-			) {
+			if (result.state === UIWorkflowAdditionalInputState.Invalid) {
 				throw new Error(result.error ?? inputLabel(result));
 			}
 			const draft = inputDraftRef.current.key === draftKey ? inputDraftRef.current : emptyInputDraft(draftKey);
@@ -687,14 +680,10 @@ export function useWorkflowSessionDraft(
 		const entryInput = entry?.input;
 		const hasUnavailableEntryInput = entryInput?.available === false;
 		const hasAdditionalBusinessInput = workflowHasAdditionalInput(entry?.input);
-		const blocksSubmission =
-			validation.state === UIWorkflowAdditionalInputState.Unavailable ||
-			validation.state === UIWorkflowAdditionalInputState.Loading ||
-			validation.state === UIWorkflowAdditionalInputState.Invalid;
+		const blocksSubmission = validation.state === UIWorkflowAdditionalInputState.Invalid;
 
-		// `required` is an entry-description fact used for presentation. The
-		// backend prepares the complete input, attachments, bindings, and
-		// invocation before it decides whether admission is valid.
+		// Backend preparation owns required-field, target, attachment, and
+		// semantic schema admission.
 		return {
 			visible: entryLoading || Boolean(entryError) || hasUnavailableEntryInput || hasAdditionalBusinessInput,
 			state: validation.state,

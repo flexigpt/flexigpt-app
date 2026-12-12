@@ -2294,6 +2294,30 @@ The supplied public contracts provide scoped preparation, historical results,
 action authority, triggers, and attachment destinations. Remaining frontend
 work must consume these contracts without decoding opaque program payloads.
 
+### Frontend ownership correction status
+
+- [x] F25: Remove client-side Workflow submission preparation as an admission
+      gate. Durable `Submit` now reaches backend duplicate lookup and
+      preparation with its original command identity. Browser presentation
+      reads receipt-level `preparationFailure` when admission is rejected.
+- [x] F26: Remove message-derived Composer configuration hydration. Session
+      configuration restoration now uses the authoritative unified Session
+      snapshot and does not infer current intent from historical messages.
+- [x] F27: Remove submission-time MCP readiness, MCP argument, Tool-schema,
+      Workspace-readiness, and local-file-existence admission gates. The
+      composer sends explicit user intent and preserves the draft when
+      backend admission rejects it.
+- [x] F28: Move reusable Base Session transport and Artifact-key helpers from
+      `chats/workflowsession` into `spec/session/base_core`. MCP App and
+      Agent presentation now reuse the domain contract rather than a chat
+      application helper.
+- [x] F29: Remove defensive cloning of request-owned attachment, App-context,
+      continuation, and admission request values at the frontend command
+      boundary.
+- [ ] F30: Compile the affected frontend modules and exercise rejected,
+      duplicate, accepted-pending, direct-only, and MCP-context submission
+      flows in the desktop application.
+
 ### Backend remaining-input register
 
 No remaining backend contract gap is identified in B1 through B12 and C1 through C10.

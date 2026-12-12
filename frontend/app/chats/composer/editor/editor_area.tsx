@@ -91,7 +91,7 @@ import {
 import { dedupeToolChoices, uiToolChoiceToToolStoreChoice } from '@/chats/composer/tools/lib/tool_choice_utils';
 import { ToolDetailsModal } from '@/chats/composer/tools/tool_details_modal';
 import { ToolArgsModalHost } from '@/chats/composer/tools/tool_user_args_host';
-import { buildWebSearchChoicesForSubmit, getWebSearchConfiguration } from '@/chats/composer/tools/websearch_utils';
+import { buildWebSearchChoicesForSubmit } from '@/chats/composer/tools/websearch_utils';
 import { useComposerWorkspace } from '@/chats/composer/workspaces/use_composer_workspace';
 import {
 	effectiveActiveSkillSelections,
@@ -370,7 +370,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	});
 
 	const workspaceSelectionPending = workspace.selectionLoading;
-	const workspaceExecutionBlocked = workspaceSelectionPending || workspace.blockingError !== null;
 	const workspaceControlsLocked = isInputLocked || isSubmitting || workspaceSelectionPending;
 
 	const {
@@ -378,7 +377,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		setConversationToolsState,
 		webSearchTemplates,
 		setWebSearchTemplates,
-		toolArgsBlocked,
 		recomputeAttachedToolArgsBlocked: handleAttachedToolsChanged,
 		clearAttachedToolValidation,
 		applyConversationToolsFromChoices,
@@ -387,12 +385,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		getAttachedToolEntries: getAttachedToolEntriesSnapshot,
 	});
 
-	const webSearchConfiguration = getWebSearchConfiguration(
-		webSearchTemplates,
-		toolCatalog.data,
-		toolCatalog.ready,
-		currentProviderSDKType
-	);
 	const incompatibleSDKSelection = [
 		...attachedToolEntries,
 		...conversationToolsToChoices(conversationToolsState),
@@ -400,14 +392,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	].some(
 		choice => choice.implementationKind === ToolImplType.SDK && choice.sdkType !== currentProviderSDKType.toString()
 	);
-	const hasBlockingMCPArgs = mcp.argumentsBlocked;
-	const hasBlockingToolArgs =
-		toolArgsBlocked ||
-		webSearchConfiguration.blocked ||
-		hasBlockingMCPArgs ||
-		incompatibleSDKSelection ||
-		toolSelectionIssues.length > 0 ||
-		externalMessageRestoreFailed;
 
 	const handleOpenConversationToolDetails = useCallback((entry: ConversationToolStateEntry) => {
 		setToolDetailsState({ kind: 'choice', choice: entry.toolStoreChoice });
@@ -919,9 +903,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			isSubmitting ||
 			submissionBlockedReason ||
 			workflowInput?.blocksSubmission ||
-			workspaceExecutionBlocked ||
-			hasBlockingToolArgs ||
-			hasMissingAttachments
+			externalMessageRestoreFailed
 		) {
 			return false;
 		}
@@ -948,11 +930,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	}, [
 		attachments.length,
 		attachmentHandles.length,
-		hasBlockingToolArgs,
 		hasContinuationToSend,
 		hasText,
 		isInputLocked,
-		hasMissingAttachments,
 		isSubmitting,
 		mcp.selectedServerCount,
 		mcpAppContextUpdates.length,
@@ -962,11 +942,11 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		workflowInput?.hasSubmissionData,
 		submissionBlockedReason,
 		workflowResultSource,
-		workspaceExecutionBlocked,
+		externalMessageRestoreFailed,
 	]);
 
 	const { formRef, onKeyDown } = useEnterSubmit({
-		isBusy: isGenerating || isSubmitting || workspaceExecutionBlocked,
+		isBusy: isGenerating || isSubmitting,
 		canSubmit: () => isSendButtonEnabled && !isSubmittingRef.current,
 		insertSoftBreak: () => {
 			editor.tf.insertSoftBreak();
@@ -1051,10 +1031,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	}, [clearComposerTransientState, onDraftTextChange, resetEditorDocument]);
 
 	const doSubmit = useCallback(async () => {
-		if (hasMissingAttachments) {
-			setSubmitError('Some local attachments are no longer available. Ignore them or remove them before sending.');
-			return;
-		}
 		if (submissionBlockedReason) {
 			setSubmitError(submissionBlockedReason);
 			return;
@@ -1065,22 +1041,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		}
 
 		if (isSubmittingRef.current || isInputLocked || !isSendButtonEnabled) {
-			return;
-		}
-
-		if (hasBlockingToolArgs) {
-			setSubmitError(
-				hasBlockingMCPArgs
-					? 'Some MCP prompts or resource templates require arguments. Fill the required arguments before sending.'
-					: 'Some tools or web-search options require configuration. Fill the required options before sending.'
-			);
-			return;
-		}
-
-		if (workspaceExecutionBlocked) {
-			setSubmitError(
-				workspace.blockingError ?? 'Workspace selection is still resolving. Wait for it to finish before sending.'
-			);
 			return;
 		}
 
@@ -1123,13 +1083,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			const webSearchChoices = buildWebSearchChoicesForSubmit(webSearchTemplates);
 			const finalToolChoices = dedupeToolChoices([...explicitChoices, ...conversationChoices, ...webSearchChoices]);
 
-			let preparedMCPContext: UIMCPConversationContext | undefined;
-			try {
-				preparedMCPContext = await mcp.prepareForSubmit();
-			} catch (error) {
-				setSubmitError(error instanceof Error ? error.message : 'Fill required MCP arguments before sending.');
-				return;
-			}
+			const preparedMCPContext = mcp.mcpContext;
 
 			const nonSessionSkillRefs = normalizeSkillRefs([
 				...systemPrompt.selectedInstructionSkillRefs,
@@ -1221,9 +1175,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		getCurrentInstalledActiveSkillRefs,
 		getCurrentInstalledEnabledSkillRefs,
 		getCurrentInstalledEnabledSkillSelections,
-		hasMissingAttachments,
-		hasBlockingMCPArgs,
-		hasBlockingToolArgs,
 		hasContinuationToSend,
 		isInputLocked,
 		isSendButtonEnabled,
@@ -1241,7 +1192,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		webSearchTemplates,
 		workspace,
 		workflowInput,
-		workspaceExecutionBlocked,
 	]);
 
 	const submitPrimaryAction = useCallback(() => {
@@ -1694,19 +1644,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				setMCPAppContextUpdates(updates ?? []);
 			},
 			appendMCPAppContextUpdate: update => {
-				void (async () => {
-					try {
-						const selected = await mcp.ensureServerSelected(update.server);
-						if (!selected) {
-							setSubmitError('The MCP App context could not be added because its server is unavailable or disabled.');
-							return;
-						}
-
-						setMCPAppContextUpdates(previous => [...previous, update]);
-					} catch {
-						setSubmitError('The MCP server catalog could not be loaded.');
-					}
-				})();
+				setMCPAppContextUpdates(previous => [...previous, update]);
 			},
 			clearMCPContext: () => {
 				mcp.clear();
@@ -1781,7 +1719,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				: (workflowInput?.submitLabel ?? 'Send message');
 
 	const erroredToolOutputsReadyToSubmit =
-		toolOutputs.some(output => output.isError && !output.isSkipped) && !hasBlockingToolArgs && !isInputLocked;
+		toolOutputs.some(output => output.isError && !output.isSkipped) && !isInputLocked;
 
 	return (
 		<div className="mx-0 flex max-h-128 w-full min-w-0 flex-col overflow-hidden">
@@ -1871,7 +1809,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 				{incompatibleSDKSelection ? (
 					<div className="alert alert-warning mx-4 mt-3 mb-1 text-sm">
-						A selected provider Tool is incompatible with the current model provider.
+						The selected provider Tool compatibility will be checked when the execution is admitted.
 					</div>
 				) : null}
 

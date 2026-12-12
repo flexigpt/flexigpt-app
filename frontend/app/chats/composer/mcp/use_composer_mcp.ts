@@ -1141,65 +1141,9 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 		setSelectedByServerKey(next);
 	}, []);
 
-	const prepareForSubmit = useCallback(async (): Promise<UIMCPConversationContext | undefined> => {
-		const currentSelections = selectedByServerKeyRef.current;
-		if (Object.keys(currentSelections).length === 0) {
-			return undefined;
-		}
-		await loadDeclarationCatalog();
-		if (!mountedRef.current || !catalogLoadedRef.current) {
-			throw new Error('MCP server declarations are unavailable.');
-		}
-		await refreshStatuses(Object.values(currentSelections).map(selection => selection.server));
-		const nextSelections: Record<string, MCPComposerServerSelection> = {};
-
-		for (const selection of Object.values(currentSelections)) {
-			const key = mcpServerKey(selection.server);
-			const option = optionsRef.current.find(item => optionKey(item) === key);
-			if (
-				!option ||
-				!option.plugin.enabled ||
-				!option.server.enabled ||
-				option.runtime?.status !== MCPServerStatus.Ready
-			) {
-				throw new Error(`Connect MCP server ${option?.server.displayName ?? selection.server} before sending.`);
-			}
-
-			let selectedTools = selection.selectedTools;
-
-			if (selection.toolExposure === MCPToolExposure.All) {
-				const discovery = await loadDiscoveryForServer(selection.server).catch(() => undefined);
-
-				if (!discovery) {
-					throw new Error(`Could not load tools from MCP server ${option?.server.displayName ?? selection.server}.`);
-				}
-
-				selectedTools = modelSelectableTools(discovery.tools).map(t => {
-					return toolToSelection(t);
-				});
-			}
-
-			nextSelections[key] = {
-				...selection,
-				snapshotDigest: option?.runtime?.snapshotDigest ?? selection.snapshotDigest,
-				selectedTools: selection.toolExposure === MCPToolExposure.None ? [] : selectedTools,
-			};
-		}
-
-		selectedByServerKeyRef.current = nextSelections;
-		commitSelectedByServerKey(() => nextSelections);
-
-		const missing = countMissingRequiredMCPArguments([
-			...Object.values(nextSelections).flatMap(selection => selection.selectedResourceTemplates),
-			...Object.values(nextSelections).flatMap(selection => selection.selectedPrompts),
-		]);
-
-		if (missing > 0) {
-			throw new Error(`Fill ${missing} required MCP argument${missing === 1 ? '' : 's'} before sending.`);
-		}
-
-		return mcpSelectionToContext(nextSelections);
-	}, [commitSelectedByServerKey, loadDeclarationCatalog, loadDiscoveryForServer, refreshStatuses]);
+	const prepareForSubmit = useCallback((): Promise<UIMCPConversationContext | undefined> => {
+		return Promise.resolve(mcpSelectionToContext(selectedByServerKeyRef.current));
+	}, []);
 
 	const mcpContext = useMemo(() => mcpSelectionToContext(selectedByServerKey), [selectedByServerKey]);
 

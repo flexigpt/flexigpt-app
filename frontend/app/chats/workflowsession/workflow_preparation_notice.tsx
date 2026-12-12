@@ -1,91 +1,52 @@
-import type { WorkflowPreparationSummary } from '@/spec/session/workflow_base';
-import { WorkflowPreparationSeverity } from '@/spec/session/workflow_base';
-
-import { workflowDestinationKey } from '@/chats/workflowsession/workflow_destination_overrides';
+import type { ResolutionItem } from '@/spec/session/base';
+import type { WorkflowSessionPreparationFailure } from '@/spec/session/workflow';
+import { SessionDiagnosticSeverity } from '@/spec/session/base';
 
 interface WorkflowPreparationNoticeProps {
-	summary: WorkflowPreparationSummary;
+	failure: WorkflowSessionPreparationFailure;
 }
 
-function diagnosticSubjectLabel(
-	summary: WorkflowPreparationSummary,
-	diagnostic: NonNullable<WorkflowPreparationSummary['diagnostics']>[number]
-): string | undefined {
-	const subject = diagnostic.subject;
-	if (!subject) {
+function resolvedItemLabel(label: string, item: ResolutionItem | undefined): string | undefined {
+	const displayName = item?.used?.displayName?.trim();
+
+	if (!displayName) {
 		return undefined;
 	}
 
-	if (subject.bindingKey) {
-		return (
-			summary.entry.bindings.find(binding => binding.key === subject.bindingKey)?.displayName || 'Workflow binding'
-		);
-	}
-
-	if (subject.destination) {
-		return (
-			summary.destinations.find(destination => {
-				return (
-					subject.destination &&
-					workflowDestinationKey(destination.destination) === workflowDestinationKey(subject.destination)
-				);
-			})?.displayName || 'Workflow destination'
-		);
-	}
-
-	if (subject.inputPath) {
-		return 'Additional input';
-	}
-
-	if (subject.configurationField) {
-		return 'Configuration';
-	}
-
-	return undefined;
+	return `${label}: ${displayName}`;
 }
 
-export function WorkflowPreparationNotice({ summary }: WorkflowPreparationNoticeProps) {
+export function WorkflowPreparationNotice({ failure }: WorkflowPreparationNoticeProps) {
+	const resolution = failure.resolution;
+	const capturedSelections = [
+		resolvedItemLabel('Model', resolution.model),
+		resolvedItemLabel('Agent', resolution.agent),
+		resolvedItemLabel('Workspace', resolution.workspace),
+	].filter((value): value is string => value !== undefined);
+
 	return (
 		<section
 			className="border-warning/30 bg-warning/10 mb-2 space-y-2 rounded-2xl border p-3 text-sm"
 			aria-label="Workflow preparation"
 		>
 			<h2 className="font-medium">Workflow preparation needs attention</h2>
-			{summary.participants.map(participant => (
-				<div key={participant.key} className="text-xs">
-					<span className="font-medium">{participant.displayName || 'Participant'}</span>
-					{participant.modelDisplayName ? <span>: {participant.modelDisplayName}</span> : null}
-				</div>
-			))}
-			{summary.destinations.length > 0 ? (
-				<div className="space-y-1 text-xs">
-					<div className="font-medium">Prepared destinations</div>
-					{summary.destinations.map(destination => (
-						<div
-							key={workflowDestinationKey(destination.destination)}
-							className="bg-base-100/60 flex flex-wrap items-center gap-x-2 rounded-lg px-2 py-1"
-						>
-							<span>{destination.displayName || 'Workflow destination'}</span>
-							<span className="text-base-content/70">{destination.targetDisplayName || 'Inherited target'}</span>
-							{destination.modelDisplayName ? (
-								<span className="text-base-content/70">Model: {destination.modelDisplayName}</span>
-							) : null}
-						</div>
+			<p className="text-xs">{failure.message}</p>
+			{capturedSelections.length > 0 ? (
+				<div className="text-base-content/70 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+					{capturedSelections.map(selection => (
+						<span key={selection}>{selection}</span>
 					))}
 				</div>
 			) : null}
-			{summary.diagnostics?.map((diagnostic, index) => (
+			{resolution.diagnostics?.map((diagnostic, index) => (
 				<div
 					key={`${diagnostic.code}:${index}`}
 					className={
-						diagnostic.severity === WorkflowPreparationSeverity.Error
+						diagnostic.severity === SessionDiagnosticSeverity.Error
 							? 'text-error text-xs'
 							: 'text-base-content/70 text-xs'
 					}
 				>
-					{diagnosticSubjectLabel(summary, diagnostic) ? (
-						<span className="font-medium">{diagnosticSubjectLabel(summary, diagnostic)}: </span>
-					) : null}
 					<span>{diagnostic.message}</span>
 				</div>
 			))}

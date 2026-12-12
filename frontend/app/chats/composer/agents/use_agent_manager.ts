@@ -6,7 +6,11 @@ import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
 import type { ActiveSkillOverride, SessionConfiguration } from '@/spec/session/base';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import { artifactRefKey, CapabilityResolutionStatus } from '@/spec/artifact';
-import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session/base_core';
+import {
+	SessionActivityOverrideMode,
+	sessionCapabilityKey,
+	SessionCollectionOverrideMode,
+} from '@/spec/session/base_core';
 import { UIModelSelectionSource } from '@/spec/session/ui_model';
 
 import { getErrorMessage } from '@/lib/error_utils';
@@ -30,7 +34,6 @@ import {
 	projectAgentToolCapabilities,
 	sameAgentDefinition,
 } from '@/chats/composer/agents/agent_projection';
-import { sessionCapabilityKey } from '@/chats/workflowsession/base_capability_key';
 
 interface AgentComposerContext {
 	selectedModel: UIModelOption;
