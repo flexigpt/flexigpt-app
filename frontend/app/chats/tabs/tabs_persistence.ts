@@ -29,8 +29,6 @@ interface PersistedWorkflowSessionPageState {
 	v: 1;
 	selectedTabId: string;
 	tabs: PersistedWorkflowSessionTabState[];
-	scrollTopByTab?: Record<string, number>;
-	lastActivatedAtByTab?: Record<string, number>;
 }
 
 export interface InitialChatsModel {
@@ -141,7 +139,7 @@ export function buildInitialChatsModel(): InitialChatsModel {
 		restoredFromStorage: true,
 		selectedTabId,
 		tabs: nonEmptyTabs,
-		scrollTopByTab: persisted.scrollTopByTab ?? {},
-		lastActivatedAtByTab: persisted.lastActivatedAtByTab ?? {},
+		scrollTopByTab: {},
+		lastActivatedAtByTab: {},
 	};
 }

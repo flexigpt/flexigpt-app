@@ -8,7 +8,6 @@ import type {
 	WorkflowBindingDescriptor,
 	WorkflowCatalogOption,
 	WorkflowDestinationOverride,
-	WorkflowDestinationRef,
 	WorkflowEntryDescription,
 	WorkflowSelectionRequest,
 } from '@/spec/session/workflow_base';
@@ -17,7 +16,6 @@ import { WorkflowBindingTargetFamily, WorkflowOptionAvailability } from '@/spec/
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
-import { removeWorkflowDestinationOverride } from '@/chats/workflowsession/workflow_destination';
 import {
 	deriveWorkflowAdditionalInputState,
 	workflowDataForSubmission,
@@ -81,7 +79,6 @@ export interface WorkflowSessionDraft {
 	setRawData: (value: string) => void;
 	restoreData: (value: unknown) => void;
 	resetData: () => void;
-	removeDestinationOverride: (destination: WorkflowDestinationRef) => void;
 	captureSnapshot: () => WorkflowSessionDraftSnapshot;
 	restoreSnapshot: (snapshot: WorkflowSessionDraftSnapshot) => void;
 	clearSubmissionDraft: () => void;
@@ -291,9 +288,12 @@ export function useWorkflowSessionDraft(
 	}, []);
 
 	useEffect(() => {
-		// oxlint-disable-next-line react/set-state-in-effect
-		void loadOptions();
+		const timer = window.setTimeout(() => {
+			void loadOptions();
+		}, 0);
+
 		return () => {
+			window.clearTimeout(timer);
 			catalogRequestRef.current += 1;
 		};
 	}, [loadOptions]);
@@ -332,65 +332,73 @@ export function useWorkflowSessionDraft(
 		return () => {
 			entryRequestRef.current += 1;
 		};
-		// The key contains the complete selection, pins, bindings, Session, and reset generation.
-		// oxlint-disable-next-line react/exhaustive-deps
-	}, [descriptionKey, commitInput]);
+	}, [commitInput, descriptionKey, draftKey, requestedSelection, sessionID]);
 
 	useEffect(() => {
-		if (entryLoading || entryError || !entry || entry.workflow.availability !== WorkflowOptionAvailability.Available) {
-			// oxlint-disable-next-line react/set-state-in-effect
+		let active = true;
+		const timer = window.setTimeout(() => {
+			if (!active) {
+				return;
+			}
+
+			if (
+				entryLoading ||
+				entryError ||
+				!entry ||
+				entry.workflow.availability !== WorkflowOptionAvailability.Available
+			) {
+				setModelRequirement({
+					key: modelRequirementKey,
+					loading: false,
+				});
+				return;
+			}
+
 			setModelRequirement({
 				key: modelRequirementKey,
-				loading: false,
+				loading: true,
 			});
-			return;
-		}
 
-		let active = true;
-
-		setModelRequirement({
-			key: modelRequirementKey,
-			loading: true,
-		});
-
-		/*
-		 * The backend owns target classification. This preview consumes only
-		 * the backend-projected model-required capability. Submit still performs
-		 * the authoritative preparation with its complete invocation configuration.
-		 */
-		void workflowSessionManagementAPI
-			.prepareWorkflowSubmission(
-				(() => {
-					const data = workflowDataForSubmission(entry.input, currentDraft.value);
-					return {
-						...(sessionID ? { sessionID } : {}),
-						input: data === undefined ? {} : { data },
-						...(requestedSelection ? { workflowSelection: requestedSelection } : {}),
-						...(limits ? { limits } : {}),
-						...(destinationOverrides.length > 0 ? { destinationOverrides } : {}),
-					};
-				})()
-			)
-			.then(summary => {
-				if (active) {
-					setModelRequirement({
-						key: modelRequirementKey,
-						loading: false,
-						requiresModel: summary.destinations.some(destination => destination.capabilities.modelRequired),
-					});
-				}
-			})
-			.catch(() => {
-				if (active) {
-					setModelRequirement({
-						key: modelRequirementKey,
-						loading: false,
-					});
-				}
-			});
+			/*
+			 * The backend owns target classification. This preview consumes only
+			 * the backend-projected model-required capability. Submit still performs
+			 * the authoritative preparation with its complete invocation configuration.
+			 */
+			void workflowSessionManagementAPI
+				.prepareWorkflowSubmission(
+					(() => {
+						const data = workflowDataForSubmission(entry.input, currentDraft.value);
+						return {
+							...(sessionID ? { sessionID } : {}),
+							input: data === undefined ? {} : { data },
+							...(requestedSelection ? { workflowSelection: requestedSelection } : {}),
+							...(limits ? { limits } : {}),
+							...(destinationOverrides.length > 0 ? { destinationOverrides } : {}),
+						};
+					})()
+				)
+				.then(summary => {
+					if (active) {
+						setModelRequirement({
+							key: modelRequirementKey,
+							loading: false,
+							requiresModel: summary.destinations.some(destination => destination.capabilities.modelRequired),
+						});
+					}
+				})
+				.catch(() => {
+					if (active) {
+						setModelRequirement({
+							key: modelRequirementKey,
+							loading: false,
+						});
+					}
+				});
+		}, 120);
 
 		return () => {
 			active = false;
+			window.clearTimeout(timer);
 		};
 	}, [
 		currentDraft.value,
@@ -519,10 +527,6 @@ export function useWorkflowSessionDraft(
 		[commitInput, draftKey]
 	);
 
-	const removeDestinationOverride = useCallback((destination: WorkflowDestinationRef) => {
-		setDestinationOverrides(previous => removeWorkflowDestinationOverride(previous, destination));
-	}, []);
-
 	const captureSnapshot = useCallback((): WorkflowSessionDraftSnapshot => {
 		const draft = inputDraftRef.current.key === draftKey ? inputDraftRef.current : emptyInputDraft(draftKey);
 
@@ -649,6 +653,7 @@ export function useWorkflowSessionDraft(
 				setInputModalOpen(true);
 			},
 		};
+		// validation changes every render.
 		// oxlint-disable-next-line react-hooks/exhaustive-deps
 	}, [entry, entryError, submissionData, validation, entryLoading]);
 
@@ -682,7 +687,6 @@ export function useWorkflowSessionDraft(
 		setRawData,
 		restoreData,
 		resetData,
-		removeDestinationOverride,
 		captureSnapshot,
 		restoreSnapshot,
 		clearSubmissionDraft,

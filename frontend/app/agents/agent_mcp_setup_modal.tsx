@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { FiAlertCircle, FiKey, FiServer } from 'react-icons/fi';
 
 import type { AgentMCPSetupDescriptor } from '@/spec/agent';
@@ -113,41 +113,8 @@ function AgentMCPSetupForm({
 		}));
 	};
 
-	const missingRequiredInputs = useMemo(() => {
-		return setup.inputs.flatMap(input => {
-			const row = rows[input.name] ?? emptyRow();
-			const label = input.declaration.label || input.name;
-			const configured =
-				input.declaration.kind === MCPInputKind.Text || input.declaration.kind === MCPInputKind.Path
-					? Boolean(input.boundValue?.trim() || input.declaration.default?.trim())
-					: input.secretConfigured;
-
-			if (input.declaration.kind === MCPInputKind.OAuthClientCredentials) {
-				const hasClientID = Boolean(row.clientID.trim());
-				const hasClientSecret = Boolean(row.clientSecret.trim());
-
-				if (hasClientID || hasClientSecret) {
-					return hasClientID && (!input.declaration.clientSecretRequired || hasClientSecret) ? [] : [label];
-				}
-
-				return input.declaration.required && !configured ? [label] : [];
-			}
-
-			if (!input.declaration.required || configured) {
-				return [];
-			}
-
-			return row.value.trim() ? [] : [label];
-		});
-	}, [rows, setup.inputs]);
-
 	const submit = async () => {
 		if (isSaving) {
-			return;
-		}
-
-		if (missingRequiredInputs.length > 0) {
-			setSaveError(`Configure required MCP inputs: ${missingRequiredInputs.join(', ')}.`);
 			return;
 		}
 

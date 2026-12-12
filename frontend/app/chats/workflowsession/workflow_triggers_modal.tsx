@@ -165,17 +165,17 @@ function capturedConfigurationFacts(registration: WorkflowTriggerRegistrationPre
 		return ['Workflow defaults'];
 	}
 
-	// oxlint-disable-next-line unicorn/prefer-spread
 	return [
-		configuration.model ? 'Model selection' : undefined,
-		configuration.workspace ? 'Workspace selection' : undefined,
-		(configuration.instructions?.length ?? 0) > 0 ? 'Instruction overrides' : undefined,
-		(configuration.tools?.length ?? 0) > 0 ? 'Tool overrides' : undefined,
-		(configuration.skills?.length ?? 0) > 0 ? 'Skill overrides' : undefined,
-		(configuration.mcp?.length ?? 0) > 0 ? 'MCP overrides' : undefined,
-	]
-		.filter((value): value is string => value !== undefined)
-		.concat(['Workflow defaults']);
+		...[
+			configuration.model ? 'Model selection' : undefined,
+			configuration.workspace ? 'Workspace selection' : undefined,
+			(configuration.instructions?.length ?? 0) > 0 ? 'Instruction overrides' : undefined,
+			(configuration.tools?.length ?? 0) > 0 ? 'Tool overrides' : undefined,
+			(configuration.skills?.length ?? 0) > 0 ? 'Skill overrides' : undefined,
+			(configuration.mcp?.length ?? 0) > 0 ? 'MCP overrides' : undefined,
+		].filter((value): value is string => value !== undefined),
+		'Workflow defaults',
+	];
 }
 
 function CapturedInvocationReview({

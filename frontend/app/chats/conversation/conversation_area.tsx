@@ -463,6 +463,11 @@ interface CachedMessageCandidatePathSources {
 	sources: CandidatePathSource[];
 }
 
+interface DiffCandidatePathBuild {
+	messages: UIConversationMessage[];
+	paths: Map<string, string[]>;
+}
+
 const MESSAGE_CANDIDATE_PATH_SOURCE_CACHE = new WeakMap<UIConversationMessage, CachedMessageCandidatePathSources>();
 
 function getMessageCandidatePathSources(message: UIConversationMessage): CandidatePathSource[] {
@@ -690,6 +695,8 @@ function buildTimelineRenderItems(
 	deferRichWork: boolean,
 	richReadyCount: number
 ): TimelineRenderItem[] {
+	let messageRenderIndex = 0;
+
 	return items.map((item, index) => {
 		if (item.kind === 'activity') {
 			return {
@@ -700,7 +707,8 @@ function buildTimelineRenderItems(
 			};
 		}
 
-		const messageRenderIndex = items.slice(0, index).filter(candidate => candidate.kind === 'message').length;
+		const currentMessageRenderIndex = messageRenderIndex;
+		messageRenderIndex += 1;
 
 		return {
 			item,
@@ -708,7 +716,7 @@ function buildTimelineRenderItems(
 			turnContextMessage: messages[item.messageIndex + 1],
 			diffCandidatePaths: diffCandidatePathsByMessageID.get(item.message.id),
 			diffCandidatePathsReady: diffCandidatePathsState?.has(item.message.id) ?? false,
-			deferRichRendering: deferRichWork || messageRenderIndex >= richReadyCount,
+			deferRichRendering: deferRichWork || currentMessageRenderIndex >= richReadyCount,
 		};
 	});
 }
@@ -743,7 +751,7 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 		});
 	}, [richReadyCount, richRenderTargetCount]);
 
-	const [diffCandidatePathsState, setDiffCandidatePathsState] = useState<Map<string, string[]> | null>(null);
+	const [diffCandidatePathsState, setDiffCandidatePathsState] = useState<DiffCandidatePathBuild>();
 	const messagesRef = useRef(messages);
 	const canBuildDiffCandidatePaths = !deferRichWork;
 	const canBuildDiffCandidatePathsRef = useRef(canBuildDiffCandidatePaths);
@@ -770,13 +778,14 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 			// Do not capture a streamed snapshot in the scheduled callback.
 			// The next idle slot must process the newest available messages.
 			const latestMessages = messagesRef.current;
-			const nextPaths = conversationMayContainApplicableDiff(latestMessages)
-				? buildDiffCandidatePathsByMessageID(latestMessages)
-				: null;
+			const nextPaths = buildDiffCandidatePathsByMessageID(latestMessages);
 
 			startTransition(() => {
 				if (diffCandidatePathBuildMountedRef.current && canBuildDiffCandidatePathsRef.current) {
-					setDiffCandidatePathsState(nextPaths);
+					setDiffCandidatePathsState({
+						messages: latestMessages,
+						paths: nextPaths,
+					});
 				}
 			});
 		});
@@ -796,16 +805,12 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 		if (!canBuildDiffCandidatePaths) {
 			diffCandidatePathBuildCancelRef.current?.();
 			diffCandidatePathBuildCancelRef.current = null;
-			// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
-			setDiffCandidatePathsState(null);
 			return;
 		}
 
 		if (!conversationMayContainApplicableDiff(messages)) {
 			diffCandidatePathBuildCancelRef.current?.();
 			diffCandidatePathBuildCancelRef.current = null;
-			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
-			setDiffCandidatePathsState(null);
 			return;
 		}
 
@@ -815,13 +820,15 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 		scheduleDiffCandidatePathBuild();
 	}, [canBuildDiffCandidatePaths, messages, scheduleDiffCandidatePathBuild]);
 
-	const diffCandidatePathsByMessageID = diffCandidatePathsState ?? EMPTY_DIFF_CANDIDATE_PATHS;
+	const currentDiffCandidatePathBuild =
+		!deferRichWork && diffCandidatePathsState?.messages === messages ? diffCandidatePathsState : undefined;
+	const diffCandidatePathsByMessageID = currentDiffCandidatePathBuild?.paths ?? EMPTY_DIFF_CANDIDATE_PATHS;
 
 	return buildTimelineRenderItems(
 		items,
 		messages,
 		diffCandidatePathsByMessageID,
-		diffCandidatePathsState,
+		currentDiffCandidatePathBuild?.paths ?? null,
 		deferRichWork,
 		richReadyCount
 	).map(timelineRenderItem => (

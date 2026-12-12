@@ -25,7 +25,6 @@ import { useComposerContextState } from '@/chats/composer/editor/use_editor_cont
 import { RestoreRequestGuard } from '@/chats/composer/restore_request_guard';
 import { useSystemPrompt } from '@/chats/composer/skills/use_system_prompt';
 import { WorkflowAdditionalInputModal } from '@/chats/workflowsession/workflow_additional_input_modal';
-import { WorkflowDestinationSummaryModal } from '@/chats/workflowsession/workflow_destination_summary_modal';
 import { workflowInputJSON, workflowSelectionKey } from '@/chats/workflowsession/workflow_input';
 import { WorkflowLimitsModal } from '@/chats/workflowsession/workflow_limits_modal';
 import { WorkflowParticipantTargetsModal } from '@/chats/workflowsession/workflow_participant_targets_modal';
@@ -171,7 +170,6 @@ export const ComposerBox = memo(
 		const composerContext = useComposerContextState();
 		const [preferenceScope, setPreferenceScope] = useState(UIWorkflowSessionPreferenceScope.Execution);
 		const [participantTargetsOpen, setParticipantTargetsOpen] = useState(false);
-		const [destinationOverridesOpen, setDestinationOverridesOpen] = useState(false);
 		const [limitsOpen, setLimitsOpen] = useState(false);
 		const systemPrompt = useSystemPrompt({
 			// Workflow-owned business input is local composer state. It is not
@@ -276,7 +274,6 @@ export const ComposerBox = memo(
 			preEditEditorDraftRef.current = undefined;
 			setPreferenceScope(UIWorkflowSessionPreferenceScope.Execution);
 			setParticipantTargetsOpen(false);
-			setDestinationOverridesOpen(false);
 			setLimitsOpen(false);
 
 			const editor = editorAreaRef.current;
@@ -466,18 +463,6 @@ export const ComposerBox = memo(
 									Workflow bindings ({participantTargetCount})
 								</button>
 							) : null}
-							{!allowContinuationInput && workflowDraft.selection ? (
-								<button
-									type="button"
-									className="btn btn-ghost btn-xs rounded-lg"
-									disabled={isHydrating || isAdmissionClosed || hasPendingAdmission}
-									onClick={() => {
-										setDestinationOverridesOpen(true);
-									}}
-								>
-									Execution destinations
-								</button>
-							) : null}
 							{!allowContinuationInput ? (
 								<button
 									type="button"
@@ -564,15 +549,6 @@ export const ComposerBox = memo(
 					onReset={workflowDraft.resetData}
 					onRetry={workflowDraft.reloadOptions}
 					onClose={workflowDraft.closeInputModal}
-				/>
-
-				<WorkflowDestinationSummaryModal
-					isOpen={destinationOverridesOpen && isActive && isVisible}
-					sessionID={sessionID}
-					draft={workflowDraft}
-					onClose={() => {
-						setDestinationOverridesOpen(false);
-					}}
 				/>
 
 				<WorkflowParticipantTargetsModal

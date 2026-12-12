@@ -74,46 +74,6 @@ function MCPServerSetupModalContent({
 		}));
 	};
 
-	const validate = (): string | undefined => {
-		for (const input of inputs) {
-			const row = rows[input.name] ?? emptyRow();
-			const label = input.declaration.label || input.name;
-			const existingConfigured =
-				!reset &&
-				(input.declaration.kind === MCPInputKind.Text || input.declaration.kind === MCPInputKind.Path
-					? Boolean(input.boundValue?.trim() || input.declaration.default?.trim())
-					: input.secretConfigured);
-
-			if (input.declaration.kind === MCPInputKind.OAuthClientCredentials) {
-				const hasClientID = Boolean(row.clientID.trim());
-				const hasClientSecret = Boolean(row.clientSecret.trim());
-
-				if (hasClientID || hasClientSecret) {
-					if (!hasClientID) {
-						return `"${label}" requires a Client ID.`;
-					}
-					if (input.declaration.clientSecretRequired && !hasClientSecret) {
-						return `"${label}" requires a Client Secret when replacing its credentials.`;
-					}
-				} else if (input.declaration.required && !existingConfigured) {
-					return `"${label}" requires a Client ID.`;
-				}
-
-				continue;
-			}
-
-			if (!input.declaration.required || existingConfigured) {
-				continue;
-			}
-
-			if (!row.value.trim()) {
-				return `"${label}" is required.`;
-			}
-		}
-
-		return undefined;
-	};
-
 	const buildSubmission = (): Record<string, MCPSetupSubmissionValue> =>
 		Object.fromEntries(
 			inputs.map(input => {
@@ -147,13 +107,6 @@ function MCPServerSetupModalContent({
 		}
 
 		setSubmitError('');
-
-		const validationError = validate();
-
-		if (validationError) {
-			setSubmitError(validationError);
-			return;
-		}
 
 		setIsSubmitting(true);
 

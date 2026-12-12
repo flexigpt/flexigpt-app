@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { ArtifactRef, CapabilityOccurrence } from '@/spec/artifact';
 import type { ArtifactOverride, WorkspaceSelectionIntent } from '@/spec/session/base';
@@ -307,44 +307,27 @@ function isCandidateAvailable(candidate: ComposerWorkspaceCandidate): boolean {
 	return candidate.directory.enabled && artifact.enabled && artifact.state === ArtifactState.Available;
 }
 
-interface ComposerWorkspaceCatalog {
-	directories: WorkspaceDirectoryView[];
-	defaultWorkspace: ArtifactRef | null;
-}
-
 export function useComposerWorkspace({
 	applyWorkspaceSkillSelectionState,
 	getCurrentActiveSkillRefs,
 }: UseComposerWorkspaceArgs): ComposerWorkspaceController {
 	const loadDirectories = useCallback(async (signal: AbortSignal) => {
-		const [directories, defaultWorkspace] = await Promise.all([
-			workspaceManagementAPI.listComposerWorkspaceDirectories(),
-			workspaceManagementAPI.getDefaultWorkspace().catch(() => null),
-		]);
+		const directories = await workspaceManagementAPI.listComposerWorkspaceDirectories();
 		throwIfAborted(signal);
 
-		return {
-			directories,
-			defaultWorkspace,
-		} satisfies ComposerWorkspaceCatalog;
+		return directories;
 	}, []);
 
 	const {
-		data: workspaceCatalog,
+		data: directories,
 		error: directoriesError,
 		isLoading: initialDirectoriesLoading,
 		isRefreshing: directoriesRefreshing,
-		hasResolved,
 		reloadOrThrow,
 		setData: setDirectories,
 	} = useAsyncResource(loadDirectories, {
-		initialData: {
-			directories: [],
-			defaultWorkspace: null,
-		} satisfies ComposerWorkspaceCatalog,
+		initialData: [] as WorkspaceDirectoryView[],
 	});
-	const directories = workspaceCatalog.directories;
-	const defaultWorkspace = workspaceCatalog.defaultWorkspace;
 
 	const [selection, setSelection] = useState<WorkspaceConversationSelection>();
 	const [workspace, setWorkspace] = useState<ComposerWorkspaceCandidate>();
@@ -354,7 +337,6 @@ export function useComposerWorkspace({
 
 	const requestVersion = useRef(0);
 	const selectionRef = useRef<WorkspaceConversationSelection | undefined>(undefined);
-	const initialDefaultHandledRef = useRef(false);
 
 	const workspaces = useMemo(() => candidatesFor(directories), [directories]);
 
@@ -455,7 +437,6 @@ export function useComposerWorkspace({
 
 	const attachWorkspace = useCallback(
 		async (candidate: ComposerWorkspaceCandidate) => {
-			initialDefaultHandledRef.current = true;
 			if (!isCandidateAvailable(candidate)) {
 				throw new Error('This Workspace is not currently enabled and available.');
 			}
@@ -467,7 +448,6 @@ export function useComposerWorkspace({
 	const detachWorkspace = useCallback(
 		async (syncSkills = true) => {
 			requestVersion.current += 1;
-			initialDefaultHandledRef.current = true;
 			replaceSelection(undefined);
 			setWorkspace(undefined);
 			setPlan(undefined);
@@ -487,14 +467,13 @@ export function useComposerWorkspace({
 				await detachWorkspace(syncSkills);
 				return;
 			}
-			initialDefaultHandledRef.current = true;
 
 			let nextDirectories = directories;
 			let candidate = candidateForRef(candidatesFor(nextDirectories), nextSelection.workspace);
 
 			if (!candidate) {
 				nextDirectories = await workspaceManagementAPI.listComposerWorkspaceDirectories();
-				setDirectories(previous => ({ ...previous, directories: nextDirectories }));
+				setDirectories(nextDirectories);
 				candidate = candidateForRef(candidatesFor(nextDirectories), nextSelection.workspace);
 			}
 
@@ -526,7 +505,6 @@ export function useComposerWorkspace({
 				await detachWorkspace(syncSkills);
 				return;
 			}
-			initialDefaultHandledRef.current = true;
 
 			let nextDirectories = directories;
 			let candidate = candidateForRef(candidatesFor(nextDirectories), {
@@ -536,7 +514,7 @@ export function useComposerWorkspace({
 
 			if (!candidate) {
 				nextDirectories = await workspaceManagementAPI.listComposerWorkspaceDirectories(true);
-				setDirectories(previous => ({ ...previous, directories: nextDirectories }));
+				setDirectories(nextDirectories);
 				candidate = candidateForRef(candidatesFor(nextDirectories), {
 					rootID: intent.workspace.rootID,
 					artifactID: intent.workspace.artifactID,
@@ -751,12 +729,9 @@ export function useComposerWorkspace({
 		}
 
 		const refreshed = await workspaceManagementAPI.refreshWorkspaceDirectory(current.directory.ref);
-		setDirectories(previous => ({
-			...previous,
-			directories: previous.directories.map(directory =>
-				directory.ref.rootID === refreshed.ref.rootID ? refreshed : directory
-			),
-		}));
+		setDirectories(previous =>
+			previous.map(directory => (directory.ref.rootID === refreshed.ref.rootID ? refreshed : directory))
+		);
 
 		const candidate = candidateForRef(
 			candidatesFor([...directories.filter(directory => directory.ref.rootID !== refreshed.ref.rootID), refreshed]),
@@ -776,10 +751,7 @@ export function useComposerWorkspace({
 	const createWorkspaceDirectory = useCallback(
 		async (path: string) => {
 			const directory = await workspaceManagementAPI.registerWorkspaceDirectory(path);
-			setDirectories(previous => {
-				const withoutCurrent = previous.directories.filter(value => value.ref.rootID !== directory.ref.rootID);
-				return { ...previous, directories: [...withoutCurrent, directory] };
-			});
+			setDirectories(previous => [...previous.filter(value => value.ref.rootID !== directory.ref.rootID), directory]);
 
 			const candidate = candidatesFor([directory])[0];
 			if (!candidate) {
@@ -792,27 +764,6 @@ export function useComposerWorkspace({
 		},
 		[attachWorkspace, setDirectories]
 	);
-
-	useEffect(() => {
-		if (!hasResolved || initialDefaultHandledRef.current || selectionRef.current || selectionLoading) {
-			return;
-		}
-
-		initialDefaultHandledRef.current = true;
-
-		if (!defaultWorkspace) {
-			return;
-		}
-
-		const candidate = candidateForRef(workspaces, defaultWorkspace);
-
-		if (!candidate || !isCandidateAvailable(candidate)) {
-			return;
-		}
-
-		// oxlint-disable-next-line react/set-state-in-effect
-		void resolveCandidate(candidate).catch(() => undefined);
-	}, [defaultWorkspace, hasResolved, resolveCandidate, selectionLoading, workspaces]);
 
 	const selectedContextIDs = useMemo(
 		() => new Set((selection?.contextRefs ?? []).map(ref => artifactRefKey(ref.artifact))),

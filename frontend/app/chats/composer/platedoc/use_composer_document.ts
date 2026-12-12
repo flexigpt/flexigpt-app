@@ -435,7 +435,8 @@ export function useComposerDocument({ isBusy, isActive }: UseComposerDocumentArg
 	}, [cancelScheduledAutoChunk]);
 
 	// The editor is mutable. docVersion invalidates the cached tool entries.
-	// oxlint-disable-next-line react/exhaustive-deps
+	// docVersion is unnecessary is the complaint here.
+	// oxlint-disable-next-line react-hooks/exhaustive-deps
 	const attachedToolEntries = useMemo(() => getAttachedToolEntries(editor), [editor, docVersion]);
 
 	const getAttachedToolEntriesSnapshot = useCallback((uniqueByIdentity?: boolean) => {

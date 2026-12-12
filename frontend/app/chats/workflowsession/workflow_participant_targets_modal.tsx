@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { SessionID } from '@/spec/session/base_core';
 import type {
@@ -62,9 +62,14 @@ export function WorkflowParticipantTargetsModal({
 		options: new Map(),
 	});
 	const bindings = draft.entry?.bindings ?? [];
+	// bindings changes every render is the complaint.
+	// oxlint-disable-next-line react-hooks/exhaustive-deps
+	const replaceableBindings = useMemo(() => bindings.filter(binding => binding.allowReplacement), [bindings]);
 	const selection = draft.selection;
 	const selectionKey = workflowSelectionKey(selection);
-	const bindingKey = JSON.stringify(bindings.map(binding => [binding.key, binding.allowReplacement]));
+	const bindingKey = JSON.stringify(
+		bindings.map(binding => [binding.key, binding.targetFamily, binding.allowReplacement])
+	);
 	const requestKey = JSON.stringify([sessionID, selectionKey, bindingKey]);
 
 	useEffect(() => {
@@ -75,16 +80,14 @@ export function WorkflowParticipantTargetsModal({
 		let active = true;
 
 		void Promise.allSettled(
-			bindings
-				.filter(binding => binding.allowReplacement)
-				.map(async binding => ({
-					key: binding.key,
-					options: await workflowSessionManagementAPI.listWorkflowBindingOptions({
-						sessionID,
-						selection,
-						bindingKey: binding.key,
-					}),
-				}))
+			replaceableBindings.map(async binding => ({
+				key: binding.key,
+				options: await workflowSessionManagementAPI.listWorkflowBindingOptions({
+					sessionID,
+					selection,
+					bindingKey: binding.key,
+				}),
+			}))
 		).then(results => {
 			if (!active) {
 				return;
@@ -103,8 +106,7 @@ export function WorkflowParticipantTargetsModal({
 		return () => {
 			active = false;
 		};
-		// oxlint-disable-next-line react/exhaustive-deps
-	}, [isOpen, requestKey]);
+	}, [isOpen, replaceableBindings, requestKey, selection, sessionID]);
 
 	if (!isOpen || !selection) {
 		return null;

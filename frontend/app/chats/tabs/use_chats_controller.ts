@@ -827,11 +827,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		};
 		scrollTopSnapshotRef.current = scrollObj;
 
-		const lruObj: Record<string, number> = {};
-		for (const [key, value] of lastActivatedAtRef.current.entries()) {
-			lruObj[key] = value;
-		}
-
 		writePersistedChatsPageState({
 			v: 1,
 			selectedTabId: selectedTabIdRef.current,
@@ -841,8 +836,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				title: tab.conversation.title,
 				manualTitleLocked: tab.manualTitleLocked,
 			})),
-			scrollTopByTab: scrollObj,
-			lastActivatedAtByTab: lruObj,
 		});
 	}, [conversationAreaRef]);
 

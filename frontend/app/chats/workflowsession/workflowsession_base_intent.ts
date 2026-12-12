@@ -356,25 +356,25 @@ export async function buildBaseSessionSubmissionIntent(
 ): Promise<BaseSessionSubmissionIntent> {
 	const skillOverrides = skillOverridesFromPayload(payload);
 	const modelOverrides = modelOverridesFromComposer(model, payload.includeModelDefault);
+	const workspace = workspaceSelectionFromPayload(payload);
+	const instructions = instructionOverridesFromPayload(payload);
+	const tools = toolOverridesFromChoices(payload);
+	const skills = [...skillOverrides.skills, ...nonSessionSkillRemovalOverrides(payload, skillOverrides.skills)];
+	const mcp = mcpOverridesFromPayload(payload);
+
 	const configuration: SessionConfiguration = {
-		...(workspaceSelectionFromPayload(payload) ? { workspace: workspaceSelectionFromPayload(payload) } : {}),
+		...(workspace ? { workspace } : {}),
 		...(payload.modelSelectionSource === UIModelSelectionSource.Session && model.model
 			? {
 					model: artifactSelection(model.model, model.modelArtifactRevision, model.modelDefinitionDigest),
 				}
 			: {}),
 		...(Object.keys(modelOverrides).length > 0 ? { modelOverrides } : {}),
-		...(instructionOverridesFromPayload(payload).length > 0
-			? { instructions: instructionOverridesFromPayload(payload) }
-			: {}),
-		...(toolOverridesFromChoices(payload).length > 0 ? { tools: toolOverridesFromChoices(payload) } : {}),
-		...(skillOverrides.skills.length > 0 || payload.nonSessionSkillRefs?.length
-			? {
-					skills: [...skillOverrides.skills, ...nonSessionSkillRemovalOverrides(payload, skillOverrides.skills)],
-				}
-			: {}),
+		...(instructions.length > 0 ? { instructions } : {}),
+		...(tools.length > 0 ? { tools } : {}),
+		...(skills.length > 0 ? { skills } : {}),
 		...(skillOverrides.active.length > 0 ? { activeSkills: skillOverrides.active } : {}),
-		...(mcpOverridesFromPayload(payload).length > 0 ? { mcp: mcpOverridesFromPayload(payload) } : {}),
+		...(mcp.length > 0 ? { mcp } : {}),
 		...(payload.historySelection ? { history: structuredClone(payload.historySelection) } : {}),
 	};
 

@@ -102,6 +102,17 @@ interface WorkflowSessionObserverState {
 	refreshQueued: boolean;
 	refreshRequested: boolean;
 	refreshRunning: boolean;
+	refreshAnimationFrame?: number;
+	lastSnapshot?: UnifiedSessionSnapshot;
+}
+
+function sessionSnapshotIsOlder(candidate: UnifiedSessionSnapshot, current: UnifiedSessionSnapshot): boolean {
+	return (
+		candidate.base.session.revision < current.base.session.revision ||
+		candidate.workflow.workflowRevision < current.workflow.workflowRevision ||
+		candidate.baseEventSequence < current.baseEventSequence ||
+		candidate.workflowEventSequence < current.workflowEventSequence
+	);
 }
 
 function unreadableSessionMessage(result: UnifiedSessionReadResult): string {
@@ -185,6 +196,7 @@ export class WorkflowSessionManagementAPI {
 			state?.listeners.delete(listener);
 
 			if (state && state.listeners.size === 0 && this.sessionObservers.get(sessionID) === state) {
+				this.cancelScheduledSnapshot(state);
 				this.sessionObservers.delete(sessionID);
 				this.stopRuntimeEventSubscriptionWhenUnused();
 			}
@@ -203,9 +215,24 @@ export class WorkflowSessionManagementAPI {
 		let pendingEvent: WorkflowSessionEvent | undefined;
 		let lastSnapshot: UnifiedTurnSnapshot | undefined;
 		let unsubscribe: (() => void) | undefined;
+		let animationFrame: number | undefined;
+		// flush is never reasssigned is the complaint.
+		// oxlint-disable-next-line prefer-const
+		let flush: () => Promise<void>;
+
+		const cancelQueuedFlush = () => {
+			if (animationFrame !== undefined && typeof window !== 'undefined') {
+				window.cancelAnimationFrame(animationFrame);
+			}
+
+			animationFrame = undefined;
+			queued = false;
+		};
+
 		const stopSubscription = () => {
 			const release = unsubscribe;
 			unsubscribe = undefined;
+			cancelQueuedFlush();
 			release?.();
 		};
 
@@ -220,56 +247,76 @@ export class WorkflowSessionManagementAPI {
 			}
 		};
 
-		const flush = async (): Promise<void> => {
+		const queueFlush = () => {
+			if (stopped || queued || running) {
+				return;
+			}
+
+			queued = true;
+			const run = () => {
+				animationFrame = undefined;
+				if (!queued) {
+					return;
+				}
+
+				void flush();
+			};
+
+			if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+				animationFrame = window.requestAnimationFrame(run);
+			} else {
+				queueMicrotask(run);
+			}
+		};
+
+		flush = async (): Promise<void> => {
 			queued = false;
 			if (stopped || running) {
 				return;
 			}
 
 			running = true;
+			requested = false;
+			const event = pendingEvent;
+			pendingEvent = undefined;
+
 			try {
-				// oxlint-disable-next-line no-unmodified-loop-condition
-				while (!stopped && requested) {
-					requested = false;
-					const event = pendingEvent;
-					pendingEvent = undefined;
-
-					try {
-						const snapshot = await this.api.getTurnSnapshot(turnID);
-						if (stopped) {
-							return;
-						}
-						if (snapshot.base.sessionID !== sessionID || snapshot.base.turn.id !== turnID) {
-							throw new Error('The response snapshot does not belong to the requested conversation.');
-						}
-						if (
-							lastSnapshot &&
-							(snapshot.base.sessionRevision < lastSnapshot.base.sessionRevision ||
-								snapshot.base.turn.revision < lastSnapshot.base.turn.revision)
-						) {
-							continue;
-						}
-
-						lastSnapshot = snapshot;
-						emit({
-							kind: UIWorkflowSessionTurnObservationKind.Snapshot,
-							sessionID,
-							turnID,
-							snapshot,
-							event,
-						});
-					} catch (error) {
-						emit({
-							kind: UIWorkflowSessionTurnObservationKind.Error,
-							sessionID,
-							turnID,
-							event,
-							error,
-						});
-					}
+				const snapshot = await this.api.getTurnSnapshot(turnID);
+				if (stopped) {
+					return;
 				}
+				if (snapshot.base.sessionID !== sessionID || snapshot.base.turn.id !== turnID) {
+					throw new Error('The response snapshot does not belong to the requested conversation.');
+				}
+				if (
+					lastSnapshot &&
+					(snapshot.base.sessionRevision < lastSnapshot.base.sessionRevision ||
+						snapshot.base.turn.revision < lastSnapshot.base.turn.revision)
+				) {
+					return;
+				}
+
+				lastSnapshot = snapshot;
+				emit({
+					kind: UIWorkflowSessionTurnObservationKind.Snapshot,
+					sessionID,
+					turnID,
+					snapshot,
+					event,
+				});
+			} catch (error) {
+				emit({
+					kind: UIWorkflowSessionTurnObservationKind.Error,
+					sessionID,
+					turnID,
+					event,
+					error,
+				});
 			} finally {
 				running = false;
+				if (!stopped && requested) {
+					queueFlush();
+				}
 			}
 		};
 
@@ -281,13 +328,7 @@ export class WorkflowSessionManagementAPI {
 			if (event) {
 				pendingEvent = event;
 			}
-			if (queued || running) {
-				return;
-			}
-			queued = true;
-			queueMicrotask(() => {
-				void flush();
-			});
+			queueFlush();
 		};
 
 		unsubscribe = this.subscribeRuntimeEvents(event => {
@@ -372,6 +413,10 @@ export class WorkflowSessionManagementAPI {
 	}
 
 	dispose(): void {
+		for (const state of this.sessionObservers.values()) {
+			this.cancelScheduledSnapshot(state);
+		}
+
 		const unsubscribe = this.runtimeEventUnsubscribe;
 		this.runtimeEventUnsubscribe = undefined;
 		this.sessionObservers.clear();
@@ -388,14 +433,14 @@ export class WorkflowSessionManagementAPI {
 		}
 
 		const state = this.sessionObservers.get(sessionID);
-		if (state) {
+		if (state && this.acceptSnapshot(state, snapshot)) {
 			this.emit(state, {
 				kind: UIWorkflowSessionSnapshotObservationKind.Snapshot,
 				snapshot,
 			});
 		}
 
-		return snapshot;
+		return state?.lastSnapshot ?? snapshot;
 	}
 
 	createSession(command: WorkflowSessionCreateCommand): Promise<WorkflowSessionCommandReceipt> {
@@ -677,6 +722,7 @@ export class WorkflowSessionManagementAPI {
 				kind: UIWorkflowSessionSnapshotObservationKind.Deleted,
 				event,
 			});
+			this.cancelScheduledSnapshot(state);
 			this.sessionObservers.delete(event.sessionID);
 			this.stopRuntimeEventSubscriptionWhenUnused();
 			return;
@@ -700,9 +746,60 @@ export class WorkflowSessionManagementAPI {
 		}
 
 		state.refreshQueued = true;
-		queueMicrotask(() => {
+		const run = () => {
+			state.refreshAnimationFrame = undefined;
+			if (!state.refreshQueued) {
+				return;
+			}
+
 			void this.flushSnapshot(state);
-		});
+		};
+
+		if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+			state.refreshAnimationFrame = window.requestAnimationFrame(run);
+		} else {
+			queueMicrotask(run);
+		}
+	}
+
+	private cancelScheduledSnapshot(state: WorkflowSessionObserverState): void {
+		if (state.refreshAnimationFrame !== undefined && typeof window !== 'undefined') {
+			window.cancelAnimationFrame(state.refreshAnimationFrame);
+		}
+
+		state.refreshAnimationFrame = undefined;
+		state.refreshQueued = false;
+	}
+
+	private acceptSnapshot(state: WorkflowSessionObserverState, snapshot: UnifiedSessionSnapshot): boolean {
+		if (state.lastSnapshot && sessionSnapshotIsOlder(snapshot, state.lastSnapshot)) {
+			return false;
+		}
+
+		state.lastSnapshot = snapshot;
+		return true;
+	}
+
+	private queueSnapshotFlush(state: WorkflowSessionObserverState): void {
+		if (state.refreshQueued || state.refreshRunning || this.sessionObservers.get(state.sessionID) !== state) {
+			return;
+		}
+
+		state.refreshQueued = true;
+		const run = () => {
+			state.refreshAnimationFrame = undefined;
+			if (!state.refreshQueued) {
+				return;
+			}
+
+			void this.flushSnapshot(state);
+		};
+
+		if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+			state.refreshAnimationFrame = window.requestAnimationFrame(run);
+		} else {
+			queueMicrotask(run);
+		}
 	}
 
 	private async flushSnapshot(state: WorkflowSessionObserverState): Promise<void> {
@@ -746,6 +843,10 @@ export class WorkflowSessionManagementAPI {
 						continue;
 					}
 
+					if (!this.acceptSnapshot(state, snapshot)) {
+						continue;
+					}
+
 					this.emit(state, {
 						kind: UIWorkflowSessionSnapshotObservationKind.Snapshot,
 						snapshot,
@@ -767,7 +868,7 @@ export class WorkflowSessionManagementAPI {
 			state.refreshRunning = false;
 
 			if (state.refreshRequested && this.sessionObservers.get(state.sessionID) === state) {
-				this.requestSnapshot(state);
+				this.queueSnapshotFlush(state);
 			}
 		}
 	}

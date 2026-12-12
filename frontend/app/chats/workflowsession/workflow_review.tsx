@@ -426,13 +426,7 @@ export function WorkflowSessionReviewModal({
 
 				<ModalActions>
 					{hasRetainedCommand && onRetryRetained ? (
-						<button
-							type="button"
-							className="btn btn-neutral rounded-xl"
-							// oxlint-disable-next-line react/refs
-							disabled={resolving || inFlightRef.current.has(selected.key)}
-							onClick={retryRetained}
-						>
+						<button type="button" className="btn btn-neutral rounded-xl" disabled={resolving} onClick={retryRetained}>
 							Retry submitted response
 						</button>
 					) : null}

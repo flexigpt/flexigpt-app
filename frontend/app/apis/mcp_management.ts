@@ -1140,7 +1140,7 @@ export class MCPManagementAPI {
 			const submitted = values[inputName];
 			const existing = nextData.inputs[inputName];
 
-			if (submitted?.value?.trim()) {
+			if (submitted?.value !== undefined && submitted.value !== '') {
 				nextData.inputs[inputName] = {
 					value: submitted.value,
 				};
@@ -1167,15 +1167,12 @@ export class MCPManagementAPI {
 				const hasCredentials = hasClientID || hasClientSecret;
 
 				if (hasCredentials) {
-					if (!hasClientID) {
-						throw new Error(`OAuth input "${inputName}" requires a client ID.`);
-					}
-					if (declaration.clientSecretRequired && !hasClientSecret) {
-						throw new Error(`OAuth input "${inputName}" requires a client secret when replacing its credentials.`);
-					}
-
 					const secret = JSON.stringify({
-						clientID: submitted.clientID?.trim(),
+						...(hasClientID
+							? {
+									clientID: submitted.clientID?.trim(),
+								}
+							: {}),
 						...(submitted.clientSecret
 							? {
 									clientSecret: submitted.clientSecret,
@@ -1195,7 +1192,7 @@ export class MCPManagementAPI {
 				continue;
 			}
 
-			if (submitted?.value) {
+			if (submitted?.value !== undefined && submitted.value !== '') {
 				await this.aggregate.setMCPServerSecret(serverRef, inputName, submitted.value);
 			} else if (reset && secretByInput.get(inputName)?.configured) {
 				await this.aggregate.clearMCPServerSecret(serverRef, inputName);

@@ -82,46 +82,6 @@ function WorkspaceMCPSetupForm({
 		}));
 	};
 
-	const validate = (): string | undefined => {
-		for (const input of setup.inputs) {
-			const row = rows[input.name] ?? emptyRow();
-			const label = input.declaration.label || input.name;
-			const configured =
-				!reset &&
-				(input.declaration.kind === MCPInputKind.Text || input.declaration.kind === MCPInputKind.Path
-					? Boolean(input.boundValue?.trim() || input.declaration.default?.trim())
-					: input.secretConfigured);
-
-			if (input.declaration.kind === MCPInputKind.OAuthClientCredentials) {
-				const hasClientID = Boolean(row.clientID.trim());
-				const hasClientSecret = Boolean(row.clientSecret.trim());
-
-				if (hasClientID || hasClientSecret) {
-					if (!hasClientID) {
-						return `"${label}" requires a Client ID.`;
-					}
-					if (input.declaration.clientSecretRequired && !hasClientSecret) {
-						return `"${label}" requires a Client Secret when replacing its credentials.`;
-					}
-				} else if (input.declaration.required && !configured) {
-					return `"${label}" requires a Client ID.`;
-				}
-
-				continue;
-			}
-
-			if (!input.declaration.required || configured) {
-				continue;
-			}
-
-			if (!row.value.trim()) {
-				return `"${label}" is required.`;
-			}
-		}
-
-		return undefined;
-	};
-
 	const buildSubmission = (): Record<string, MCPSetupSubmissionValue> =>
 		Object.fromEntries(
 			setup.inputs.map(input => {
@@ -150,12 +110,6 @@ function WorkspaceMCPSetupForm({
 		event.preventDefault();
 
 		if (isSubmitting) {
-			return;
-		}
-
-		const validationError = validate();
-		if (validationError) {
-			setSubmitError(validationError);
 			return;
 		}
 
