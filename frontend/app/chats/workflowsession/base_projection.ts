@@ -268,18 +268,17 @@ function uiToolOutputsFromSessionResult(
 			case ContentItemKind.Image: {
 				const image = content.imageItem;
 
-				if (image?.imageData !== undefined) {
+				if (image?.imageData !== undefined || image?.imageURL) {
 					outputs.push({
 						kind: UIToolOutputKind.Image,
 						imageItem: {
 							detail: image.detail ?? 'auto',
 							imageName: image.imageName ?? 'image',
 							imageMIME: image.imageMIME ?? 'application/octet-stream',
-							imageData: image.imageData,
+							...(image.imageData === undefined ? {} : { imageData: image.imageData }),
+							...(image.imageURL ? { imageURL: image.imageURL } : {}),
 						},
 					});
-				} else if (image?.imageURL) {
-					appendText(`Image URL: ${image.imageURL}`);
 				}
 				break;
 			}
@@ -287,17 +286,16 @@ function uiToolOutputsFromSessionResult(
 			case ContentItemKind.File: {
 				const file = content.fileItem;
 
-				if (file?.fileData !== undefined) {
+				if (file?.fileData !== undefined || file?.fileURL) {
 					outputs.push({
 						kind: UIToolOutputKind.File,
 						fileItem: {
 							fileName: file.fileName ?? 'file',
 							fileMIME: file.fileMIME ?? 'application/octet-stream',
-							fileData: file.fileData,
+							...(file.fileData === undefined ? {} : { fileData: file.fileData }),
+							...(file.fileURL ? { fileURL: file.fileURL } : {}),
 						},
 					});
-				} else if (file?.fileURL) {
-					appendText(`File URL: ${file.fileURL}`);
 				}
 				break;
 			}

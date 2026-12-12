@@ -112,6 +112,23 @@ interface WorkflowSessionObserverState {
 	refreshRunning: boolean;
 }
 
+function unreadableSessionMessage(result: UnifiedSessionReadResult): string {
+	if (result.message?.trim()) {
+		return result.message;
+	}
+
+	switch (result.state) {
+		case UnifiedSessionReadState.Initializing:
+			return 'This conversation is still being initialized.';
+		case UnifiedSessionReadState.Closing:
+			return 'This conversation is closing.';
+		case UnifiedSessionReadState.Deleted:
+			return 'This conversation was deleted.';
+		default:
+			return 'This conversation is unavailable.';
+	}
+}
+
 /**
  * Application-facing WorkflowSession facade.
  *
@@ -360,7 +377,13 @@ export class WorkflowSessionManagementAPI {
 		unsubscribe?.();
 	}
 	async refreshSession(sessionID: SessionID): Promise<UnifiedSessionSnapshot> {
-		const snapshot = await this.getSessionSnapshot(sessionID);
+		const result = await this.getSessionReadResult(sessionID);
+		const snapshot = result.snapshot;
+
+		if (!snapshot) {
+			throw new Error(unreadableSessionMessage(result));
+		}
+
 		const state = this.sessionObservers.get(sessionID);
 		if (state) {
 			const merged = mergeWorkflowSessionSnapshots(state.lastSnapshot, snapshot);
@@ -599,13 +622,13 @@ export class WorkflowSessionManagementAPI {
 	}
 
 	async getSessionSnapshot(sessionID: SessionID): Promise<UnifiedSessionSnapshot> {
-		const incoming = await this.api.getSessionSnapshot(sessionID);
-		if (incoming.base.session.id !== sessionID || incoming.workflow.sessionID !== sessionID) {
-			throw new Error('The snapshot does not belong to the requested conversation.');
+		const result = await this.getSessionReadResult(sessionID);
+		const snapshot = result.snapshot;
+
+		if (!snapshot) {
+			throw new Error(unreadableSessionMessage(result));
 		}
 
-		const snapshot = mergeWorkflowSessionSnapshots(this.snapshots.get(sessionID), incoming);
-		this.snapshots.set(sessionID, snapshot);
 		return snapshot;
 	}
 
@@ -677,7 +700,9 @@ export class WorkflowSessionManagementAPI {
 		switch (event.owner) {
 			case WorkflowSessionEventOwner.Base: {
 				const sequence = event.base?.sequence;
-				if (sequence === undefined || sequence <= state.lastBaseEventSequence) {
+				const observed = Math.max(state.lastBaseEventSequence, state.lastBaseSnapshotSequence);
+
+				if (sequence === undefined || sequence <= observed) {
 					return false;
 				}
 				state.lastBaseEventSequence = sequence;
@@ -686,7 +711,9 @@ export class WorkflowSessionManagementAPI {
 
 			case WorkflowSessionEventOwner.Workflow: {
 				const sequence = event.workflow?.sequence;
-				if (sequence === undefined || sequence <= state.lastWorkflowEventSequence) {
+				const observed = Math.max(state.lastWorkflowEventSequence, state.lastWorkflowSnapshotSequence);
+
+				if (sequence === undefined || sequence <= observed) {
 					return false;
 				}
 				state.lastWorkflowEventSequence = sequence;

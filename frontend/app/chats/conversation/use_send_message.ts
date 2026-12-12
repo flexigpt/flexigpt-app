@@ -126,6 +126,62 @@ export function useSendMessage({
 		[updateTab]
 	);
 
+	const replayRetainedContinuationForTab = useCallback(
+		async (tabID: string, expectedDraftIdentity?: string): Promise<SessionConfiguration | undefined> => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
+			const turn = tab?.sessionSnapshot ? selectedSessionTurn(tab.sessionSnapshot, tab.activeTurnID) : undefined;
+
+			if (!tab?.sessionID || !turn) {
+				throw new Error('The retained continuation target is unavailable.');
+			}
+
+			const subjectKey = `turn:${turn.id}`;
+			const stageRecord = findRetainedWorkflowSessionCommand({
+				kind: WorkflowSessionRetainedCommandKind.ContinuationInput,
+				sessionID: tab.sessionID,
+				subjectKey,
+			});
+			const continueRecord = findRetainedWorkflowSessionCommand({
+				kind: WorkflowSessionRetainedCommandKind.ContinueTurn,
+				sessionID: tab.sessionID,
+				subjectKey,
+			});
+			const stage =
+				stageRecord?.kind === WorkflowSessionRetainedCommandKind.ContinuationInput ? stageRecord : undefined;
+			const continuation =
+				continueRecord?.kind === WorkflowSessionRetainedCommandKind.ContinueTurn ? continueRecord : undefined;
+
+			if (!stage && !continuation) {
+				return undefined;
+			}
+
+			const retainedDraftIdentity = stage?.draftIdentity ?? continuation?.draftIdentity;
+			if (
+				expectedDraftIdentity !== undefined &&
+				retainedDraftIdentity !== undefined &&
+				retainedDraftIdentity !== expectedDraftIdentity
+			) {
+				throw new Error(
+					'An earlier continuation command needs confirmation. The newer local draft was preserved and was not sent.'
+				);
+			}
+
+			if (stage) {
+				await executeRetainedCommand(stage, 'Stage continuation input');
+			}
+			if (continuation) {
+				await executeRetainedCommand(continuation, 'Continue response');
+			}
+
+			await refreshAcceptedSnapshot(tabID, tab.sessionID);
+			scrollTabToBottomSoon(tabID);
+			const refreshed = await workflowSessionManagementAPI.getTurnSnapshot(turn.id).catch(() => undefined);
+
+			return stage?.command.input.defaults ?? refreshed?.base.turn.continuation.defaults ?? turn.continuation.defaults;
+		},
+		[executeRetainedCommand, refreshAcceptedSnapshot, scrollTabToBottomSoon, tabsRef]
+	);
+
 	const acceptAdmission = useCallback(
 		async (
 			tabID: string,
@@ -290,25 +346,13 @@ export function useSendMessage({
 			if (!state.canStageContinuationInput) {
 				throw new Error('Resolve the current response dependency before staging input.');
 			}
-			const subjectKey = `turn:${turn.id}`;
-			if (
-				findRetainedWorkflowSessionCommand({
-					kind: WorkflowSessionRetainedCommandKind.ContinuationInput,
-					sessionID: tab.sessionID,
-					subjectKey,
-				}) ||
-				findRetainedWorkflowSessionCommand({
-					kind: WorkflowSessionRetainedCommandKind.ContinueTurn,
-					sessionID: tab.sessionID,
-					subjectKey,
-				})
-			) {
-				throw new Error(
-					'The original continuation command needs confirmation. Retry that command before staging new input.'
-				);
+			const replayed = await replayRetainedContinuationForTab(tabID, payload.draftIdentity);
+			if (replayed) {
+				return replayed;
 			}
 
 			const submission = await buildWorkflowSessionSubmissionIntent(payload, options);
+			const subjectKey = `turn:${turn.id}`;
 			const unconsumed =
 				turn.continuation.revision > (turn.continuation.consumedRevision ?? 0) ? turn.continuation : undefined;
 			const continuation = continuationInputForTurn({
@@ -324,6 +368,7 @@ export function useSendMessage({
 				kind: WorkflowSessionRetainedCommandKind.ContinuationInput,
 				sessionID: tab.sessionID,
 				subjectKey,
+				draftIdentity: payload.draftIdentity,
 				command: {
 					meta: workflowSessionBaseCommandMeta(snapshot.base.sessionRevision, turn.revision),
 					sessionID: tab.sessionID,
@@ -343,6 +388,7 @@ export function useSendMessage({
 				kind: WorkflowSessionRetainedCommandKind.ContinueTurn,
 				sessionID: tab.sessionID,
 				subjectKey,
+				draftIdentity: payload.draftIdentity,
 				command: {
 					meta: workflowSessionBaseCommandMeta(
 						staged.baseRevision ?? snapshot.base.sessionRevision,
@@ -367,7 +413,14 @@ export function useSendMessage({
 			}
 			return submission.configuration;
 		},
-		[executeRetainedCommand, refreshAcceptedSnapshot, scrollTabToBottomSoon, tabsRef, updateTab]
+		[
+			executeRetainedCommand,
+			refreshAcceptedSnapshot,
+			replayRetainedContinuationForTab,
+			scrollTabToBottomSoon,
+			tabsRef,
+			updateTab,
+		]
 	);
 
 	const retryPendingContinuationForTab = useCallback(
@@ -379,33 +432,12 @@ export function useSendMessage({
 				throw new Error('The retained continuation target is unavailable.');
 			}
 
-			const subjectKey = `turn:${turn.id}`;
-			const stage = findRetainedWorkflowSessionCommand({
-				kind: WorkflowSessionRetainedCommandKind.ContinuationInput,
-				sessionID: tab.sessionID,
-				subjectKey,
-			});
-			const continuation = findRetainedWorkflowSessionCommand({
-				kind: WorkflowSessionRetainedCommandKind.ContinueTurn,
-				sessionID: tab.sessionID,
-				subjectKey,
-			});
-
-			if (!stage && !continuation) {
+			const replayed = await replayRetainedContinuationForTab(tabID);
+			if (!replayed) {
 				throw new Error('There is no retained continuation command to retry.');
 			}
-
-			if (stage) {
-				await executeRetainedCommand(stage, 'Stage continuation input');
-			}
-			if (continuation) {
-				await executeRetainedCommand(continuation, 'Continue response');
-			}
-
-			await refreshAcceptedSnapshot(tabID, tab.sessionID);
-			scrollTabToBottomSoon(tabID);
 		},
-		[executeRetainedCommand, refreshAcceptedSnapshot, scrollTabToBottomSoon, tabsRef]
+		[replayRetainedContinuationForTab, tabsRef]
 	);
 
 	const continueAcceptedContinuationForTab = useCallback(

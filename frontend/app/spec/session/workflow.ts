@@ -1591,25 +1591,6 @@ export interface WorkflowTriggerInvocation {
 	executionLimits?: WorkflowExecutionBudget;
 }
 
-export interface WorkflowState {
-	workflowInitialized: boolean;
-	revision: SessionRevision;
-	workflowSelection?: WorkflowSelection;
-	workflowInitialization?: WorkflowSessionInitialization;
-	closing?: WorkflowClosing;
-	foregroundExecutionID?: WorkflowExecutionID;
-	foregroundSubmissionID?: CommandID;
-	submissions?: WorkflowSubmission[];
-	publications?: WorkflowConversationPublication[];
-	updatedAt?: string;
-	activities?: WorkflowActivity[];
-	executions?: WorkflowExecution[];
-	conversationOwnership?: WorkflowConversationOwnershipState[];
-	triggers?: WorkflowTriggerRegistration[];
-	eventSequence: number;
-	commands?: WorkflowCommandRecord[];
-}
-
 interface WorkflowRuntimeEvent {
 	sessionID: SessionID;
 	executionID?: WorkflowExecutionID;

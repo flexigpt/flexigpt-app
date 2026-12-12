@@ -127,6 +127,16 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 					return;
 				}
 
+				if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Closing) {
+					setDeleteClosingMessage(observation.message ?? 'Deletion is in progress.');
+					return;
+				}
+
+				if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Unavailable) {
+					setDeleteClosingMessage(observation.message ?? 'Deletion was accepted and is awaiting observation.');
+					return;
+				}
+
 				if (
 					observation.kind === UIWorkflowSessionSnapshotObservationKind.Snapshot &&
 					observation.snapshot?.closing?.failure
@@ -445,7 +455,10 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 		}
 
 		setDeleteLoading(true);
+		setDeleteError(undefined);
+		setDeleteClosingMessage(undefined);
 		let deleted = false;
+		let accepted = false;
 		try {
 			const retained =
 				findRetainedWorkflowSessionCommand({
@@ -470,6 +483,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 				}
 				throw error;
 			}
+			accepted = true;
 
 			const read = await workflowSessionManagementAPI.getSessionReadResult(deleteTarget.id);
 
@@ -488,9 +502,18 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 				setDeleteClosingMessage(
 					read.message ?? 'Deletion was accepted. The conversation will disappear after coordinated cleanup completes.'
 				);
+				observePendingDeletion(deleteTarget.id);
 			}
 		} catch (error) {
 			console.error(error);
+			if (accepted) {
+				setDeleteError(undefined);
+				setDeleteClosingMessage(
+					'Deletion was accepted. The latest deletion state could not be read yet. Observation will retry when available.'
+				);
+				observePendingDeletion(deleteTarget.id);
+				return;
+			}
 			setDeleteError(
 				error instanceof Error ? error.message : 'The conversation could not be deleted. Retry the same request.'
 			);

@@ -49,6 +49,7 @@ export interface WorkflowSessionDraftSnapshot {
 	selection?: WorkflowSelectionRequest;
 	data?: unknown;
 	rawData: string;
+	selectionChanged: boolean;
 	origin: UIWorkflowInputOrigin;
 	parseError?: string;
 	destinationOverrides: WorkflowDestinationOverride[];
@@ -251,7 +252,11 @@ export function useWorkflowSessionDraft(
 	const agentSelection = workflowAgentSelectionPresentation(entry, entryLoading, entryError);
 	const currentDraft = inputDraft.key === draftKey ? inputDraft : emptyInputDraft(draftKey);
 	const requiresModel =
-		entryLoading ||
+		entry?.bindings.some(
+			binding =>
+				binding.targetFamily === WorkflowBindingTargetFamily.Agent ||
+				binding.targetFamily === WorkflowBindingTargetFamily.Model
+		) === true ||
 		entry?.participants.some(
 			participant =>
 				participant.kind === WorkflowParticipantKind.Agent || participant.kind === WorkflowParticipantKind.Model
@@ -489,6 +494,7 @@ export function useWorkflowSessionDraft(
 
 		return {
 			...(selection ? { selection: structuredClone(selection) } : {}),
+			selectionChanged: localSelectionApplies && localSelection !== undefined,
 			...(draft.value === undefined ? {} : { data: structuredClone(draft.value) }),
 			rawData: draft.raw,
 			origin: draft.origin,
@@ -496,7 +502,7 @@ export function useWorkflowSessionDraft(
 			destinationOverrides: structuredClone(destinationOverrides),
 			...(limits ? { limits: structuredClone(limits) } : {}),
 		};
-	}, [destinationOverrides, draftKey, limits, selection]);
+	}, [destinationOverrides, draftKey, limits, localSelection, localSelectionApplies, selection]);
 
 	const restoreSnapshot = useCallback(
 		(snapshot: WorkflowSessionDraftSnapshot) => {
@@ -589,8 +595,11 @@ export function useWorkflowSessionDraft(
 	const dataForSubmission = useCallback(
 		(text: string): unknown => {
 			const result = validateValue(text);
+
+			if (result.state === UIWorkflowAdditionalInputState.Loading) {
+				return undefined;
+			}
 			if (
-				result.state === UIWorkflowAdditionalInputState.Loading ||
 				result.state === UIWorkflowAdditionalInputState.Unavailable ||
 				result.state === UIWorkflowAdditionalInputState.Incomplete ||
 				result.state === UIWorkflowAdditionalInputState.Invalid
@@ -604,25 +613,28 @@ export function useWorkflowSessionDraft(
 	);
 
 	const inputControl = useMemo<WorkflowComposerInputControl>(() => {
+		const hasAdditionalBusinessInput = workflowHasAdditionalInput(entry?.input);
 		const blocksSubmission =
-			validation.state === UIWorkflowAdditionalInputState.Loading ||
 			validation.state === UIWorkflowAdditionalInputState.Unavailable ||
 			validation.state === UIWorkflowAdditionalInputState.Incomplete ||
 			validation.state === UIWorkflowAdditionalInputState.Invalid;
 
 		return {
-			visible: entryLoading || Boolean(entryError) || workflowHasAdditionalInput(entry?.input),
+			visible: Boolean(entryError) || hasAdditionalBusinessInput,
 			state: validation.state,
 			accessibleLabel: inputLabel(validation),
 			blocksSubmission,
-			hasSubmissionData: submissionData !== undefined,
-			allowsEmptySubmission: !blocksSubmission && entry?.input?.available === true && !entry.input.required,
-			submitLabel: workflowHasAdditionalInput(entry?.input) ? 'Start execution' : 'Send message',
+			hasSubmissionData: hasAdditionalBusinessInput && submissionData !== undefined,
+			allowsEmptySubmission:
+				!blocksSubmission &&
+				entry?.input?.schema !== true &&
+				(!entry?.input?.available || (hasAdditionalBusinessInput && !entry?.input?.required)),
+			submitLabel: hasAdditionalBusinessInput || entry?.input?.available === false ? 'Start execution' : 'Send message',
 			open: () => {
 				setInputModalOpen(true);
 			},
 		};
-	}, [entry, entryError, entryLoading, submissionData, validation]);
+	}, [entry, entryError, submissionData, validation]);
 
 	return {
 		options,

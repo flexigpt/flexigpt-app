@@ -1,4 +1,4 @@
-import type { MCPRuntimeServerID } from '@/spec/mcp';
+import type { MCPApprovalRule, MCPExecutionMode, MCPRuntimeServerID } from '@/spec/mcp';
 import type {
 	AppInstanceID,
 	AppViewID,
@@ -21,25 +21,25 @@ export enum MCPToolExposure {
 	Selected = 'selected',
 }
 
-interface SessionMCPToolSelection {
+export interface SessionMCPToolSelection {
 	toolName: string;
 	expectedDigest?: string;
-	approvalRule?: string;
-	executionMode?: string;
+	approvalRule?: MCPApprovalRule;
+	executionMode?: MCPExecutionMode;
 }
 
-interface SessionMCPResourceSelection {
+export interface SessionMCPResourceSelection {
 	uri: string;
 	expectedDigest?: string;
 }
 
-interface SessionMCPResourceTemplateSelection {
+export interface SessionMCPResourceTemplateSelection {
 	uriTemplate: string;
 	expectedDigest?: string;
 	arguments?: Record<string, string>;
 }
 
-interface SessionMCPPromptSelection {
+export interface SessionMCPPromptSelection {
 	promptName: string;
 	expectedDigest?: string;
 	arguments?: Record<string, string>;

@@ -3,16 +3,27 @@ import type { UIWorkflowSessionPreferenceScope } from '@/spec/session/ui_workflo
 import type { WorkflowSubmissionLimits } from '@/spec/session/workflow';
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 
+import type { EditorExternalMessage } from '@/chats/composer/editor/editor_types';
+
 export interface WorkflowSessionComposerViewDraft {
 	tabID: string;
 	sessionID?: SessionID;
 	text: string;
 	selection?: WorkflowSelectionRequest;
+	selectionChanged?: boolean;
 	data?: SessionOpaqueJSON;
 	rawData: string;
 	destinationOverrides: WorkflowDestinationOverride[];
 	limits?: WorkflowSubmissionLimits;
 	preferenceScope: UIWorkflowSessionPreferenceScope;
+	/**
+	 * Local Composer state that has not been admitted by WorkflowSession.
+	 *
+	 * This deliberately remains independent from accepted Session snapshots.
+	 * It contains only frontend draft state and is restored through the normal
+	 * Composer input path.
+	 */
+	editorDraft?: EditorExternalMessage;
 	updatedAt: string;
 }
 

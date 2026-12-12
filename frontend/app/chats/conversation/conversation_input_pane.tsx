@@ -1,6 +1,6 @@
 import { memo, useCallback, useMemo } from 'react';
 
-import type { SessionConfiguration } from '@/spec/session/base';
+import type { Continuation, SessionConfiguration } from '@/spec/session/base';
 import type { SessionID } from '@/spec/session/base_core';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import type { UIToolCall, UIToolOutput } from '@/spec/session/ui_tool';
@@ -27,9 +27,11 @@ function TabInputPaneInner(props: {
 	hasPendingAdmission: boolean;
 	allowContinuationInput: boolean;
 	continuationCanContinue: boolean;
+	acceptedContinuation?: Continuation;
 	isAdmissionClosed: boolean;
 	editingMessageId: string | null;
 	runtimeStateUpdatedAt?: string;
+	onContinueAcceptedContinuation: () => void;
 	setInputRef: (tabId: string) => (inst: ComposerBoxHandle | null) => void;
 	shortcutConfig: ShortcutConfig;
 	sendMessage: (
@@ -74,8 +76,10 @@ function TabInputPaneInner(props: {
 		hasPendingAdmission,
 		allowContinuationInput,
 		continuationCanContinue,
+		acceptedContinuation,
 		isAdmissionClosed,
 		editingMessageId,
+		onContinueAcceptedContinuation,
 		setInputRef,
 		shortcutConfig,
 		sendMessage,
@@ -139,9 +143,11 @@ function TabInputPaneInner(props: {
 				hasPendingAdmission={hasPendingAdmission}
 				allowContinuationInput={allowContinuationInput}
 				continuationCanContinue={continuationCanContinue}
+				acceptedContinuation={acceptedContinuation}
 				isAdmissionClosed={isAdmissionClosed}
 				shortcutConfig={shortcutConfig}
 				editingMessageId={editingMessageId}
+				onContinueAcceptedContinuation={onContinueAcceptedContinuation}
 				onCancelEditing={onCancelEditing}
 				showPendingToolControls={showPendingToolControls}
 				canContinueWithoutDraft={canContinueWithoutDraft}

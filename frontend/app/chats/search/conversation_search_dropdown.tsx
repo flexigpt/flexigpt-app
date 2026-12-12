@@ -7,7 +7,7 @@ import { GroupedDropdown } from '@/components/date_grouped_dropdown';
 import type { SearchResult } from '@/chats/search/conversation_search_utils';
 import { ConversationSearchFlatRow, ConversationSearchRowMeta } from '@/chats/search/conversation_search_row';
 import { sessionSearchDate } from '@/chats/search/conversation_search_utils';
-import { workflowSessionTitle } from '@/chats/workflowsession/workflowsession_presentation';
+import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/workflowsession_presentation';
 
 interface ConversationSearchDropdownProps {
 	results: SearchResult[];
@@ -73,7 +73,7 @@ export function ConversationSearchDropdown({
 
 	const SEARCHED_ALL = 'Searched conversation content and visible activity';
 	const PRESS_ENTER_TO_SEARCH = 'Press Enter to search all content';
-	const NO_CONVERSATIONS = 'No conversations yet';
+	const NO_CONVERSATIONS = workflowSessionLabels.empty;
 
 	const getTopBarContent = () => {
 		let left = 'Conversation matches';
@@ -121,7 +121,7 @@ export function ConversationSearchDropdown({
 
 			{results.length === 0 && !loading ? (
 				<div className="app-text-neutral py-8 text-center text-sm">
-					{query ? 'Try refining your search' : 'Start a conversation to see it here'}
+					{query ? 'Try refining your search' : workflowSessionLabels.empty}
 				</div>
 			) : (
 				<div ref={scrollRef} className="max-h-[60dvh] overflow-y-auto antialiased" onScroll={handleScroll}>

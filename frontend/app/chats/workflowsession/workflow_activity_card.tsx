@@ -1,5 +1,14 @@
 import type { ReactNode } from 'react';
-import { FiAlertTriangle, FiCheckCircle, FiClock, FiCpu, FiGitBranch, FiRefreshCw, FiTool } from 'react-icons/fi';
+import {
+	FiAlertTriangle,
+	FiCheckCircle,
+	FiClock,
+	FiCpu,
+	FiGitBranch,
+	FiMessageSquare,
+	FiRefreshCw,
+	FiTool,
+} from 'react-icons/fi';
 
 import type { WorkflowTimelineActivity } from '@/chats/workflowsession/timeline';
 import { MessageMediaContent } from '@/chats/messages/message_media_content';
@@ -43,6 +52,12 @@ function originPresentation(origin: WorkflowTimelineActivityOrigin) {
 			return {
 				label: 'Request',
 				icon: <FiClock size={15} />,
+			};
+
+		case WorkflowTimelineActivityOrigin.HumanResponse:
+			return {
+				label: 'Human response',
+				icon: <FiMessageSquare size={15} />,
 			};
 
 		case WorkflowTimelineActivityOrigin.Result:

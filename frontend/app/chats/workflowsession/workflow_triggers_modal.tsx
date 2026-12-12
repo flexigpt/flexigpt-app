@@ -57,6 +57,78 @@ function triggerTimingSummary(registration: WorkflowTriggerRegistrationPresentat
 	];
 }
 
+function activationBindingLabels(
+	entry: WorkflowEntryDescription | undefined,
+	snapshot: UnifiedSessionSnapshot
+): string[] {
+	const explicit = snapshot.selection?.bindings ?? {};
+	const labels = Object.keys(explicit).map(key => {
+		const binding = entry?.bindings.find(candidate => candidate.key === key);
+		return binding?.displayName || 'Workflow binding';
+	});
+
+	return labels.length > 0 ? labels : ['Declared binding defaults'];
+}
+
+function activationConfigurationFacts(snapshot: UnifiedSessionSnapshot): string[] {
+	const configuration = snapshot.base.session.defaults;
+	const facts = [
+		configuration.model ? 'Model selection' : undefined,
+		configuration.agent ? 'Agent selection' : undefined,
+		configuration.workspace ? 'Workspace selection' : undefined,
+		(configuration.instructions?.length ?? 0) > 0 ? 'Instruction overrides' : undefined,
+		(configuration.tools?.length ?? 0) > 0 ? 'Tool overrides' : undefined,
+		(configuration.skills?.length ?? 0) > 0 ? 'Skill overrides' : undefined,
+		(configuration.mcp?.length ?? 0) > 0 ? 'MCP overrides' : undefined,
+	];
+
+	return facts.filter((value): value is string => value !== undefined);
+}
+
+function TriggerActivationReview({
+	entry,
+	snapshot,
+	_trigger,
+	onConfirm,
+	onCancel,
+}: {
+	entry?: WorkflowEntryDescription;
+	snapshot: UnifiedSessionSnapshot;
+	_trigger: WorkflowEntryTrigger;
+	onConfirm: () => void;
+	onCancel: () => void;
+}) {
+	const workflowName = entry?.workflow.displayName || 'Current Workflow';
+	const configurationFacts = activationConfigurationFacts(snapshot);
+
+	return (
+		<section className="border-info/30 bg-info/10 rounded-xl border p-3">
+			<h2 className="text-sm font-medium">Review trigger activation</h2>
+			<p className="mt-1 text-xs">
+				This registration captures the values below. Later composer and Workflow-selection changes do not modify it.
+			</p>
+			<dl className="mt-3 grid gap-x-4 gap-y-2 text-xs sm:grid-cols-2">
+				<dt className="text-base-content/60">Workflow</dt>
+				<dd>{workflowName}</dd>
+				<dt className="text-base-content/60">Binding selections</dt>
+				<dd>{activationBindingLabels(entry, snapshot).join(', ')}</dd>
+				<dt className="text-base-content/60">Configuration</dt>
+				<dd>{configurationFacts.length > 0 ? configurationFacts.join(', ') : 'Conversation defaults'}</dd>
+				<dt className="text-base-content/60">Limits</dt>
+				<dd>No explicit trigger limit override is being supplied.</dd>
+			</dl>
+			<div className="mt-3 flex flex-wrap gap-2">
+				<button type="button" className="btn btn-primary btn-sm rounded-xl" onClick={onConfirm}>
+					Capture and activate
+				</button>
+				<button type="button" className="btn btn-ghost btn-sm rounded-xl" onClick={onCancel}>
+					Cancel
+				</button>
+			</div>
+		</section>
+	);
+}
+
 function capturedInvocationSummary(registration: WorkflowTriggerRegistrationPresentation): string {
 	const invocation = registration.invocation;
 	if (!invocation) {
@@ -205,34 +277,18 @@ export function WorkflowTriggersModal({
 
 				<div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
 					{activationTarget ? (
-						<section className="border-info/30 bg-info/10 rounded-xl border p-3">
-							<h2 className="text-sm font-medium">Review trigger activation</h2>
-							<p className="mt-1 text-xs">
-								{activationTarget.displayName || 'This trigger'} will capture the currently selected Workflow, binding
-								selections, and conversation defaults. Future composer changes do not modify the registration.
-							</p>
-							<div className="mt-3 flex flex-wrap gap-2">
-								<button
-									type="button"
-									className="btn btn-primary btn-sm rounded-xl"
-									onClick={() => {
-										onRegister(activationTarget.name);
-										setActivationTarget(undefined);
-									}}
-								>
-									Capture and activate
-								</button>
-								<button
-									type="button"
-									className="btn btn-ghost btn-sm rounded-xl"
-									onClick={() => {
-										setActivationTarget(undefined);
-									}}
-								>
-									Cancel
-								</button>
-							</div>
-						</section>
+						<TriggerActivationReview
+							entry={entry}
+							snapshot={snapshot}
+							_trigger={activationTarget}
+							onConfirm={() => {
+								onRegister(activationTarget.name);
+								setActivationTarget(undefined);
+							}}
+							onCancel={() => {
+								setActivationTarget(undefined);
+							}}
+						/>
 					) : null}
 
 					<section className="space-y-2">

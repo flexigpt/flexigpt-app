@@ -16,6 +16,7 @@ import {
 	WorkflowActivityVisibility,
 	WorkflowExecutionOutcomeKind,
 	WorkflowExecutionState,
+	WorkflowWaitKind,
 	WorkflowWorkItemState,
 	WorkflowWorkItemType,
 } from '@/spec/session/workflow';
@@ -33,6 +34,7 @@ export enum WorkflowTimelineActivityOrigin {
 	WorkflowDecision = 'workflowDecision',
 	WorkflowTransformation = 'workflowTransformation',
 	Request = 'request',
+	HumanResponse = 'humanResponse',
 	Result = 'result',
 	Recovery = 'recovery',
 }
@@ -256,6 +258,16 @@ function workItemForActivity(
 		?.workItems.find(workItem => workItem.id === activity.workItemID);
 }
 
+function workflowWaitForActivity(snapshot: UnifiedSessionSnapshot, activity: WorkflowActivity) {
+	if (!activity.executionID || !activity.wait?.waitID) {
+		return undefined;
+	}
+
+	return snapshot.workflow.executions
+		.find(execution => execution.id === activity.executionID)
+		?.waits.find(wait => wait.id === activity.wait?.waitID);
+}
+
 function workItemTitle(type: WorkflowWorkItemType): string {
 	switch (type) {
 		case WorkflowWorkItemType.BaseTurn:
@@ -444,7 +456,10 @@ function activityTitle(
 
 	switch (activity.kind) {
 		case WorkflowActivityKind.Wait:
-			return 'Request';
+			return workflowWaitForActivity(snapshot, activity)?.request.kind === WorkflowWaitKind.Human
+				? 'Human response'
+				: 'Request';
+
 		case WorkflowActivityKind.Workflow:
 			return activity.workflow?.summary?.trim() || 'Workflow activity';
 		default:
@@ -453,6 +468,7 @@ function activityTitle(
 }
 
 function activityOrigin(
+	snapshot: UnifiedSessionSnapshot,
 	activity: WorkflowActivity,
 	workItem: WorkflowWorkItem | undefined
 ): WorkflowTimelineActivityOrigin {
@@ -461,12 +477,15 @@ function activityOrigin(
 	}
 
 	switch (activity.kind) {
+		case WorkflowActivityKind.Wait:
+			return workflowWaitForActivity(snapshot, activity)?.request.kind === WorkflowWaitKind.Human
+				? WorkflowTimelineActivityOrigin.HumanResponse
+				: WorkflowTimelineActivityOrigin.Request;
+
 		case WorkflowActivityKind.Action:
 			return activity.action?.actionKind === WorkflowActivityActionKind.Tool
 				? WorkflowTimelineActivityOrigin.WorkflowTool
 				: WorkflowTimelineActivityOrigin.Workflow;
-		case WorkflowActivityKind.Wait:
-			return WorkflowTimelineActivityOrigin.Request;
 		case WorkflowActivityKind.Workflow:
 			return WorkflowTimelineActivityOrigin.Workflow;
 		default:
@@ -539,7 +558,7 @@ function timelineActivityFromRuntime(
 	return {
 		id: activity.id,
 		occurredAt: activity.createdAt,
-		origin: activityOrigin(activity, workItem),
+		origin: activityOrigin(snapshot, activity, workItem),
 		title: activityTitle(snapshot, activity, workItem),
 		state: activityState(activity),
 		workflowDisplayName,

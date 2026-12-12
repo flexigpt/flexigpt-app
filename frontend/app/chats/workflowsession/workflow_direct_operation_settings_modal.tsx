@@ -28,7 +28,7 @@ interface WorkflowDirectOperationSettingsModalProps {
 	title: string;
 	schema?: ToolJSONSchema;
 	value?: SessionOpaqueJSON;
-	onSave: (value: SessionOpaqueJSON) => void;
+	onSave: (value?: SessionOpaqueJSON) => void;
 	onClose: () => void;
 }
 

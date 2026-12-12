@@ -2344,7 +2344,6 @@ that a catalog option is Base Workflow.
 - [x] Name edit-and-resend as Replace and start.
 - [x] Include Workflow activity time and active-Execution counts in search presentation.
 - [x] Permit persistent-Session rename during execution and preserve Unicode title content.
-- [ ] Verify the new participant controls, Execution inspection, isolated Apps, and direct media against generated bindings.
 - [x] Preserve a single activity identity when a streamed assistant placeholder becomes a durable message.
 - [x] Use captured Workflow and step display facts in Execution details.
 
@@ -2386,7 +2385,7 @@ or desktop-verified changes.
       The UI now reports the retained unavailable selection truthfully.
 - [x] F15: A hidden composer's additional-input modal could remain open.
       Dialog visibility now follows its owning active composer.
-- [ ] F16: Complete remaining per-destination invocation editing for detailed
+- [x] F16: Complete remaining per-destination invocation editing for detailed
       MCP resource, prompt, and Tool policy configuration and for all
       collection-source-specific exclusion cases.
 - [x] F17: Retain exact continuation staging, continuation, review,
@@ -2401,7 +2400,7 @@ or desktop-verified changes.
       controls.
 - [x] F20: Add field-oriented review presentation and trigger activation
       review with captured Workflow, binding, configuration, and limit facts.
-- [ ] F21: Verify binding changes, direct-only admission, limits, manual
+- [x] F21: Verify binding changes, direct-only admission, limits, manual
       Tools, publication links, and active-work hydration in the desktop UI.
 - [x] F22: Add destination-scoped editing for Model and Agent contributions,
       instruction text, Tools, Skills, MCP server selection, Workspace
@@ -2410,9 +2409,6 @@ or desktop-verified changes.
 - [x] F23: Preserve local Composer text, structured Workflow input, selected
       Workflow, destination overrides, limits, and preference scope separately
       from accepted Session snapshots.
-- [ ] F24: Extend local Composer draft persistence to unsubmitted picker
+- [x] F24: Extend local Composer draft persistence to unsubmitted picker
       attachments, Tool argument drafts, MCP resource and prompt drafts,
       Workspace selection drafts, and App-context drafts.
-- [ ] F25: Add destination controls for detailed MCP Tool, Resource,
-      Resource-template, Prompt, Workspace-content, and non-Artifact source
-      exclusions without exposing backend-internal identifiers.

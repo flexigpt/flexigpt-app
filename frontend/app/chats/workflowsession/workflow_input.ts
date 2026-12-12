@@ -57,12 +57,16 @@ export function workflowPrimaryTextProperty(description: WorkflowEntryInput | un
 	}
 }
 
+function isMessageOnlyWorkflowInput(description: WorkflowEntryInput | undefined): boolean {
+	return description?.available === true && description.schema === true;
+}
+
 export function workflowInputWithPrimaryText(
 	description: WorkflowEntryInput | undefined,
 	value: unknown,
 	messageText: string
 ): unknown {
-	if (!description?.available) {
+	if (!description?.available || isMessageOnlyWorkflowInput(description)) {
 		return undefined;
 	}
 
@@ -102,14 +106,14 @@ export function deriveWorkflowAdditionalInputState(
 	origin: UIWorkflowInputOrigin,
 	parseError?: string
 ): UIWorkflowAdditionalInputValidation {
+	if (!description?.available || isMessageOnlyWorkflowInput(description)) {
+		return { state: UIWorkflowAdditionalInputState.NotRequired };
+	}
 	if (parseError) {
 		return {
 			state: UIWorkflowAdditionalInputState.Invalid,
 			error: parseError,
 		};
-	}
-	if (!description?.available) {
-		return { state: UIWorkflowAdditionalInputState.NotRequired };
 	}
 	if (value === undefined) {
 		return description.required
@@ -129,9 +133,10 @@ export function deriveWorkflowAdditionalInputState(
 }
 
 export function workflowHasAdditionalInput(description: WorkflowEntryInput | undefined): boolean {
-	if (!description?.available) {
+	if (!description?.available || isMessageOnlyWorkflowInput(description)) {
 		return false;
 	}
+
 	if (description.primaryTextDestination === '$') {
 		return false;
 	}

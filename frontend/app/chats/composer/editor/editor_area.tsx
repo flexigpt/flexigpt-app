@@ -14,6 +14,7 @@ import {
 	FiCheck,
 	FiEdit2,
 	FiFastForward,
+	FiGitBranch,
 	FiPlay,
 	FiSend,
 	FiSliders,
@@ -28,7 +29,7 @@ import { Plate, PlateContent } from 'platejs/react';
 import type { ArtifactRef } from '@/spec/artifact';
 import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { ProviderSDKType } from '@/spec/provider_sdk';
-import type { SessionConfiguration } from '@/spec/session/base';
+import type { Continuation, SessionConfiguration } from '@/spec/session/base';
 import type { UIMCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session/ui_mcp';
 import type {
 	UIToolCall,
@@ -151,9 +152,12 @@ interface EditorAreaProps {
 	isInputLocked: boolean;
 	submissionBlockedReason?: string;
 	onDraftTextChange: (text: string) => void;
+	onDraftStateChange?: () => void;
 	preparationKey: string;
 	submissionMode?: 'message' | 'continuation';
 	continuationCanContinue?: boolean;
+	acceptedContinuation?: Continuation;
+	onContinueAcceptedContinuation?: () => void;
 	currentProviderSDKType: ProviderSDKType;
 	shortcutConfig: ShortcutConfig;
 	onSubmit: (payload: EditorSubmitPayload) => Promise<void>;
@@ -201,11 +205,14 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		isInputLocked: inputLocked,
 		submissionBlockedReason,
 		onDraftTextChange,
+		onDraftStateChange,
 		preparationKey,
 		isActive,
 		isVisible,
 		submissionMode = 'message',
 		continuationCanContinue = false,
+		acceptedContinuation,
+		onContinueAcceptedContinuation,
 		currentProviderSDKType,
 		shortcutConfig,
 		onSubmit,
@@ -428,6 +435,17 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		[attachments]
 	);
 	const hasMissingAttachments = missingAttachments.length > 0;
+	const hasNewContinuationInput =
+		hasText ||
+		attachments.length > 0 ||
+		attachmentHandles.length > 0 ||
+		mcp.selectedServerCount > 0 ||
+		mcpAppContextUpdates.length > 0;
+	const continueAcceptedWithoutNewInput =
+		submissionMode === 'continuation' &&
+		hasContinuationToSend &&
+		acceptedContinuation !== undefined &&
+		!hasNewContinuationInput;
 
 	const hasEditorChips =
 		attachments.length > 0 ||
@@ -435,9 +453,28 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		removedStandaloneAttachments.length > 0 ||
 		directoryGroups.length > 0 ||
 		toolOutputs.length > 0 ||
+		workflowResultSource !== undefined ||
 		sessionToolCalls.length > 0 ||
 		sessionToolOutputs.length > 0 ||
 		workflowManualItems.length > 0;
+
+	useEffect(() => {
+		onDraftStateChange?.();
+	}, [
+		attachmentHandles,
+		attachments,
+		conversationToolsState,
+		mcp.mcpContext,
+		mcpAppContextUpdates,
+		onDraftStateChange,
+		renderOnlySkillRefs,
+		toolOutputs,
+		toolSelectionIssues,
+		webSearchTemplates,
+		workflowAttachmentRoutes,
+		workflowResultSource,
+		workspace.selection,
+	]);
 
 	useEffect(() => {
 		return () => {
@@ -896,9 +933,17 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		const hasOutputs = toolOutputs.length > 0;
 		const hasMCPContent = mcp.selectedServerCount > 0 || mcpAppContextUpdates.length > 0;
 		const hasWorkflowData = workflowInput?.hasSubmissionData ?? false;
+		const hasResultSource = workflowResultSource !== undefined;
 		const allowsEmptyWorkflowSubmission = workflowInput?.allowsEmptySubmission ?? false;
 
-		return hasAttachments || hasOutputs || hasMCPContent || hasWorkflowData || allowsEmptyWorkflowSubmission;
+		return (
+			hasAttachments ||
+			hasOutputs ||
+			hasMCPContent ||
+			hasWorkflowData ||
+			hasResultSource ||
+			allowsEmptyWorkflowSubmission
+		);
 	}, [
 		attachments.length,
 		attachmentHandles.length,
@@ -915,6 +960,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		workflowInput?.blocksSubmission,
 		workflowInput?.hasSubmissionData,
 		submissionBlockedReason,
+		workflowResultSource,
 		workspaceExecutionBlocked,
 	]);
 
@@ -1053,6 +1099,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			const hasToolOutputsToSend = finalToolOutputs.length > 0;
 			const hasMCPContentToSend = mcp.selectedServerCount > 0 || mcpAppContextUpdates.length > 0;
 			const hasWorkflowData = workflowInput?.hasSubmissionData ?? false;
+			const hasResultSource = workflowResultSource !== undefined;
 			const allowsEmptyWorkflowSubmission = workflowInput?.allowsEmptySubmission ?? false;
 
 			if (
@@ -1062,6 +1109,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				!hasMCPContentToSend &&
 				!hasContinuationToSend &&
 				!hasWorkflowData &&
+				!hasResultSource &&
 				!allowsEmptyWorkflowSubmission
 			) {
 				setSubmitError('Nothing to send. Add text, attachments, tool outputs, or MCP context first.');
@@ -1195,9 +1243,18 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		workspaceExecutionBlocked,
 	]);
 
+	const submitPrimaryAction = useCallback(() => {
+		if (continueAcceptedWithoutNewInput && onContinueAcceptedContinuation) {
+			onContinueAcceptedContinuation();
+			return;
+		}
+
+		void doSubmit();
+	}, [continueAcceptedWithoutNewInput, doSubmit, onContinueAcceptedContinuation]);
+
 	const handleSubmit: SubmitEventHandler<HTMLFormElement> = event => {
 		event.preventDefault();
-		void doSubmit();
+		submitPrimaryAction();
 	};
 
 	const loadExternalMessage = useCallback(
@@ -1345,6 +1402,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			attachments: structuredClone(attachments),
 			attachmentHandles: structuredClone(attachmentHandles),
 			toolChoices: structuredClone(finalChoices),
+			toolSelectionIssues: structuredClone(toolSelectionIssues),
 			mcpContext: mcp.mcpContext ? structuredClone(mcp.mcpContext) : undefined,
 			mcpAppContextUpdates: structuredClone(mcpAppContextUpdates),
 			toolOutputs: structuredClone(toolOutputs),
@@ -1364,6 +1422,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		mcp.mcpContext,
 		mcpAppContextUpdates,
 		toolOutputs,
+		toolSelectionIssues,
 		webSearchTemplates,
 		workflowAttachmentRoutes,
 		workflowResultSource,
@@ -1711,9 +1770,11 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 	const sendActionText =
 		submissionMode === 'continuation'
-			? continuationCanContinue
-				? 'Send and continue'
-				: 'Stage input for pending Tools'
+			? continueAcceptedWithoutNewInput
+				? 'Continue response'
+				: continuationCanContinue
+					? 'Send and continue'
+					: 'Stage input for pending Tools'
 			: editingMessageId
 				? 'Replace and start'
 				: (workflowInput?.submitLabel ?? 'Send message');
@@ -1761,6 +1822,23 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					<output className="alert alert-info mx-4 mt-3 mb-1 flex items-start gap-2 text-sm">
 						<FiTool size={16} className="mt-0.5 shrink-0" />
 						<span>Input will be staged until pending Tool calls are resolved.</span>
+					</output>
+				) : null}
+
+				{submissionMode === 'continuation' && acceptedContinuation && hasContinuationToSend ? (
+					<output className="alert alert-info mx-4 mt-3 mb-1 flex items-start gap-2 text-sm">
+						<FiCheck size={16} className="mt-0.5 shrink-0" />
+						<span className="min-w-0">
+							Accepted continuation input is staged for this response.
+							{acceptedContinuation.text?.trim()
+								? ' Its text remains staged and is not copied back into this editor.'
+								: ''}
+							{(acceptedContinuation.attachments?.length ?? 0) > 0
+								? ` ${acceptedContinuation.attachments?.length} captured attachment${
+										acceptedContinuation.attachments?.length === 1 ? '' : 's'
+									} remain staged.`
+								: ''}
+						</span>
 					</output>
 				) : null}
 
@@ -1871,6 +1949,27 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 												);
 											}}
 										/>
+										{workflowResultSource ? (
+											<div
+												className="bg-base-200 flex shrink-0 items-center gap-2 rounded-2xl px-2 py-1 text-xs"
+												data-editor-workflow-result-source
+												title="This draft retains its relationship to an execution result."
+											>
+												<FiGitBranch size={13} aria-hidden="true" />
+												<span>Execution result source</span>
+												<button
+													type="button"
+													className="btn btn-ghost btn-xs text-error rounded-lg px-1"
+													disabled={isInputLocked || isSubmitting}
+													onClick={() => {
+														setWorkflowResultSource(undefined);
+													}}
+													aria-label="Remove execution result source"
+												>
+													<FiX size={13} />
+												</button>
+											</div>
+										) : null}
 										{/* Aggregated chip for standalone attachments */}
 										<StandaloneAttachmentsChip
 											attachments={standaloneAttachments}
@@ -2033,7 +2132,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 										if (!isSendButtonEnabled) {
 											return;
 										}
-										void doSubmit();
+										submitPrimaryAction();
 									}}
 									aria-label={sendActionText}
 								>

@@ -8,6 +8,7 @@ import type { UIModelOption } from '@/spec/session/ui_model';
 import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 import { ReasoningType } from '@/spec/inference';
 import { ModelDefaultField } from '@/spec/model';
+import { WorkflowBindingTargetFamily } from '@/spec/session/workflow_base';
 
 import { actionTriggerChipButtonClasses, ActionTriggerChipContent } from '@/components/action_trigger_chip';
 import { HoverTip } from '@/components/hover_tip';
@@ -68,6 +69,18 @@ function ModelSetupAction({
 	);
 }
 
+function ModelNotRequiredNotice() {
+	return (
+		<output
+			className="border-base-content/20 bg-base-100 text-base-content/70 flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs"
+			aria-label="A Model is not required by the selected Workflow"
+		>
+			<FiSettings size={14} aria-hidden="true" />
+			<span>Model not required</span>
+		</output>
+	);
+}
+
 function getHybridReasoningPreference(patch: ModelRequestPatch | undefined): boolean | undefined {
 	if (patch?.clear?.includes(ModelDefaultField.Reasoning)) {
 		return false;
@@ -110,25 +123,44 @@ export function ContextBar({
 }: ContextBarProps) {
 	const [isAdvancedModalOpen, setIsAdvancedModalOpen] = useState(false);
 	const hybridPreference = getHybridReasoningPreference(context.selectedModel.requestPatch);
+	const hasAgentDestination =
+		workflowDraft.entry?.bindings.some(binding => binding.targetFamily === WorkflowBindingTargetFamily.Agent) === true;
+	const showAgentSelection = workflowDraft.loading || hasAgentDestination;
 
 	if (context.allOptions.length === 0) {
 		return (
-			<div className="bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 sm:grid-cols-3 xl:mx-4">
+			<div
+				className={`bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 xl:mx-4 ${
+					showAgentSelection ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+				}`}
+			>
 				<WorkflowSelector draft={workflowDraft} disabled={false} onSelectWorkflow={onSelectWorkflow} />
-				<AgentSelectionControl workflowDraft={workflowDraft} onOpen={onOpenWorkflowBindings} />
-				<ModelSetupAction
-					unavailableReason={context.modelCatalogUnavailableReason}
-					hasCatalogError={context.modelCatalogError !== null}
-				/>
+				{showAgentSelection ? (
+					<AgentSelectionControl workflowDraft={workflowDraft} onOpen={onOpenWorkflowBindings} />
+				) : null}
+				{workflowDraft.requiresModel ? (
+					<ModelSetupAction
+						unavailableReason={context.modelCatalogUnavailableReason}
+						hasCatalogError={context.modelCatalogError !== null}
+					/>
+				) : (
+					<ModelNotRequiredNotice />
+				)}
 			</div>
 		);
 	}
 
 	return (
-		<div className="bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 sm:grid-cols-2 xl:mx-4 xl:grid-cols-7">
+		<div
+			className={`bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 sm:grid-cols-2 xl:mx-4 ${
+				showAgentSelection ? 'xl:grid-cols-7' : 'xl:grid-cols-6'
+			}`}
+		>
 			<WorkflowSelector draft={workflowDraft} onSelectWorkflow={onSelectWorkflow} />
 
-			<AgentSelectionControl workflowDraft={workflowDraft} onOpen={onOpenWorkflowBindings} />
+			{showAgentSelection ? (
+				<AgentSelectionControl workflowDraft={workflowDraft} onOpen={onOpenWorkflowBindings} />
+			) : null}
 
 			<ModelDropdown
 				selectedModel={context.selectedModel}

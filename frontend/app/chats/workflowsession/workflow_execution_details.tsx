@@ -1,4 +1,4 @@
-import type { SessionSnapshot } from '@/spec/session/base';
+import type { OperationResolutionSummary, SessionSnapshot } from '@/spec/session/base';
 import type {
 	WorkflowActivity,
 	WorkflowExecution,
@@ -8,6 +8,7 @@ import type {
 	WorkflowWorkItem,
 	WorkflowWorkItemOutput,
 } from '@/spec/session/workflow';
+import { SessionConfigurationOwner } from '@/spec/session/base';
 import { WorkflowActionKind, WorkflowConversationPublicationState } from '@/spec/session/workflow';
 
 import { ModalActions } from '@/components/modal/modal_actions';
@@ -139,6 +140,115 @@ function stepTitle(item: WorkflowWorkItem, activities: WorkflowActivity[], execu
 				activity => activity.executionID === executionID && activity.workItemID === item.id && activity.action?.title
 			)
 			?.action?.title.trim() || workItemLabel(item)
+	);
+}
+
+function configurationOwnerLabel(owner: SessionConfigurationOwner | undefined): string {
+	switch (owner) {
+		case SessionConfigurationOwner.Platform:
+			return 'Application';
+		case SessionConfigurationOwner.Model:
+			return 'Model';
+		case SessionConfigurationOwner.Agent:
+			return 'Agent';
+		case SessionConfigurationOwner.Workspace:
+			return 'Workspace';
+		case SessionConfigurationOwner.Session:
+			return 'Conversation';
+		case SessionConfigurationOwner.Invocation:
+			return 'Execution';
+		case SessionConfigurationOwner.Run:
+			return 'Response';
+		case SessionConfigurationOwner.User:
+			return 'User';
+		default:
+			return 'Captured source';
+	}
+}
+
+function CapturedOperationConfiguration({
+	label,
+	resolution,
+}: {
+	label: string;
+	resolution: OperationResolutionSummary;
+}) {
+	const contributionCount =
+		(resolution.instructions?.length ?? 0) +
+		(resolution.tools?.length ?? 0) +
+		(resolution.skills?.length ?? 0) +
+		(resolution.mcp?.length ?? 0);
+
+	return (
+		<div className="bg-base-100 space-y-2 rounded-xl p-3 text-xs">
+			<div className="font-medium">{label}</div>
+			<dl className="grid grid-cols-2 gap-x-3 gap-y-1">
+				<dt className="text-base-content/60">Model</dt>
+				<dd>
+					{resolution.model?.used?.displayName || 'No captured Model display name'}
+					{resolution.model?.owner ? ` · ${configurationOwnerLabel(resolution.model.owner)}` : ''}
+				</dd>
+				<dt className="text-base-content/60">Agent</dt>
+				<dd>
+					{resolution.agent?.used?.displayName || 'No captured Agent display name'}
+					{resolution.agent?.owner ? ` · ${configurationOwnerLabel(resolution.agent.owner)}` : ''}
+				</dd>
+				<dt className="text-base-content/60">Workspace</dt>
+				<dd>
+					{resolution.workspace?.used?.displayName || 'No captured Workspace display name'}
+					{resolution.workspace?.owner ? ` · ${configurationOwnerLabel(resolution.workspace.owner)}` : ''}
+				</dd>
+				<dt className="text-base-content/60">Captured contributions</dt>
+				<dd>{contributionCount}</dd>
+			</dl>
+		</div>
+	);
+}
+
+function CapturedParticipantConfigurations({
+	base,
+	execution,
+	presentation,
+}: {
+	base: SessionSnapshot;
+	execution: WorkflowExecution;
+	presentation?: WorkflowExecutionPresentation;
+}) {
+	const seenOperations = new Set<string>();
+	const entries = execution.workItems.flatMap(item => {
+		const turnID =
+			presentation?.workItems.find(candidate => candidate.id === item.id)?.baseTurnID ??
+			workflowWorkItemTurnID(execution, item);
+		const turn = base.turns.find(candidate => candidate.id === turnID);
+		const stepLabel =
+			presentation?.workItems.find(candidate => candidate.id === item.id)?.displayName || workItemLabel(item);
+
+		return (turn?.modelOperations ?? []).flatMap(operation => {
+			if (seenOperations.has(operation.id)) {
+				return [];
+			}
+			seenOperations.add(operation.id);
+			return [{ label: stepLabel, resolution: operation.preparation.resolution }];
+		});
+	});
+
+	if (entries.length === 0) {
+		return null;
+	}
+
+	return (
+		<details className="border-base-content/10 rounded-xl border p-3">
+			<summary className="cursor-pointer text-sm font-medium">Captured participant configuration</summary>
+			<p className="text-base-content/60 mt-2 text-xs">
+				These facts were captured when each response operation was prepared. Current composer settings do not alter
+				them.
+			</p>
+			<div className="mt-3 space-y-2">
+				{entries.map(entry => (
+					<CapturedOperationConfiguration key={`${entry.label}:${entry.resolution.version}`} {...entry} />
+				))}
+			</div>
+		</details>
 	);
 }
 
@@ -370,6 +480,8 @@ export function WorkflowExecutionDetailsModal({
 							</div>
 						</details>
 					) : null}
+
+					<CapturedParticipantConfigurations base={base} execution={execution} presentation={presentation} />
 
 					{execution.waits.length > 0 ? (
 						<section className="border-base-content/10 space-y-2 rounded-xl border p-3">

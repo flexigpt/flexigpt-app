@@ -86,14 +86,16 @@ export enum UIToolOutputKind {
 interface UIToolOutputFile {
 	fileName: string;
 	fileMIME: string;
-	fileData: string;
+	fileData?: string;
+	fileURL?: string;
 }
 
 interface UIToolOutputImage {
 	detail: string;
 	imageName: string;
 	imageMIME: string;
-	imageData: string;
+	imageData?: string;
+	imageURL?: string;
 }
 
 interface UIToolOutputText {

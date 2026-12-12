@@ -392,14 +392,15 @@ function mapToolOutputItemsToToolOutputs(contents?: ToolOutputItemUnion[]): UITo
 
 			case ContentItemKind.Image: {
 				const img = item.imageItem;
-				if (img) {
+				if (img?.imageData !== undefined || img?.imageURL) {
 					outputs.push({
 						kind: UIToolOutputKind.Image,
 						imageItem: {
 							detail: (img.detail ?? ImageDetail.Auto) as string,
 							imageName: img.imageName ?? '',
 							imageMIME: img.imageMIME ?? '',
-							imageData: img.imageData ?? '',
+							...(img.imageData === undefined ? {} : { imageData: img.imageData }),
+							...(img.imageURL ? { imageURL: img.imageURL } : {}),
 						},
 					});
 				}
@@ -408,13 +409,14 @@ function mapToolOutputItemsToToolOutputs(contents?: ToolOutputItemUnion[]): UITo
 
 			case ContentItemKind.File: {
 				const file = item.fileItem;
-				if (file) {
+				if (file?.fileData !== undefined || file?.fileURL) {
 					outputs.push({
 						kind: UIToolOutputKind.File,
 						fileItem: {
 							fileName: file.fileName ?? '',
 							fileMIME: file.fileMIME ?? '',
-							fileData: file.fileData ?? '',
+							...(file.fileData === undefined ? {} : { fileData: file.fileData }),
+							...(file.fileURL ? { fileURL: file.fileURL } : {}),
 						},
 					});
 				}

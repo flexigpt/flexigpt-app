@@ -4,20 +4,18 @@ import { FiCode, FiSliders } from 'react-icons/fi';
 import type {
 	SessionCollectionPolicies,
 	SessionCollectionPolicy,
-	SessionInstruction,
 	SessionInvocationDefaultsOverride,
 	SessionToolSelection,
 } from '@/spec/session/base';
-import type { SessionArtifactSelection } from '@/spec/session/base_core';
+import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/spec/session/base_core';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import type { WorkflowPreparationContribution, WorkflowPreparationDestination } from '@/spec/session/workflow_base';
 import { SessionInvocationDefaultField } from '@/spec/session/base';
 import { SessionCollectionOverrideMode } from '@/spec/session/base_core';
-import { MCPToolExposure } from '@/spec/session/base_mcp';
 import { ToolImplType } from '@/spec/tool';
 
 import type { AgentCatalogOption } from '@/apis/agent_management';
-import { mcpManagementAPI, skillManagementAPI, toolManagementAPI, workspaceManagementAPI } from '@/apis/baseapi';
+import { skillManagementAPI, toolManagementAPI } from '@/apis/baseapi';
 
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
@@ -27,6 +25,10 @@ import { ModalHeader } from '@/components/modal/modal_header';
 import { AdvancedParamsModal } from '@/chats/composer/models/advanced_params_modal';
 import { ToolUserArgsModal } from '@/chats/composer/tools/tool_user_args_modal';
 import { sessionInvocationModelOverrideFromComposer } from '@/chats/workflowsession/base_intent';
+import {
+	WorkflowDestinationContextControls,
+	WorkflowDestinationInstructionsControls,
+} from '@/chats/workflowsession/workflow_destination_invocation_details';
 import { workflowDestinationKey } from '@/chats/workflowsession/workflow_destination_overrides';
 
 type CollectionPolicyKey =
@@ -45,16 +47,6 @@ interface DestinationSkillOption {
 	displayName: string;
 }
 
-interface DestinationMCPOption {
-	selection: SessionArtifactSelection;
-	displayName: string;
-}
-
-interface DestinationWorkspaceOption {
-	selection: SessionArtifactSelection;
-	displayName: string;
-}
-
 interface WorkflowDestinationInvocationModalProps {
 	isOpen: boolean;
 	destination: WorkflowPreparationDestination;
@@ -68,6 +60,17 @@ interface WorkflowDestinationInvocationModalProps {
 
 function artifactSelectionKey(selection: SessionArtifactSelection | undefined): string {
 	return selection ? `${selection.rootID}:${selection.artifactID}` : '';
+}
+
+function toolArgumentsText(value: SessionOpaqueJSON): string | undefined {
+	if (value === undefined) {
+		return undefined;
+	}
+	if (typeof value === 'string') {
+		return value;
+	}
+
+	return JSON.stringify(value) ?? undefined;
 }
 
 function removeClear(
@@ -274,8 +277,6 @@ export function WorkflowDestinationInvocationModal({
 	);
 	const [toolOptions, setToolOptions] = useState<DestinationToolOption[]>([]);
 	const [skillOptions, setSkillOptions] = useState<DestinationSkillOption[]>([]);
-	const [mcpOptions, setMCPOptions] = useState<DestinationMCPOption[]>([]);
-	const [workspaceOptions, setWorkspaceOptions] = useState<DestinationWorkspaceOption[]>([]);
 	const [selectedToolForArguments, setSelectedToolForArguments] = useState<DestinationToolOption>();
 	const [advancedModelOpen, setAdvancedModelOpen] = useState(false);
 
@@ -292,9 +293,7 @@ export function WorkflowDestinationInvocationModal({
 		void Promise.allSettled([
 			toolManagementAPI.listComposerSelectableTools(),
 			skillManagementAPI.listComposerSkillCatalog(),
-			mcpManagementAPI.listComposerMCPDeclarations(),
-			workspaceManagementAPI.listComposerWorkspaceDirectories(),
-		]).then(([tools, skills, mcp, workspaces]) => {
+		]).then(([tools, skills]) => {
 			if (!active) {
 				return;
 			}
@@ -336,41 +335,6 @@ export function WorkflowDestinationInvocationModal({
 					}))
 				);
 			}
-
-			if (mcp.status === 'fulfilled') {
-				setMCPOptions(
-					mcp.value.flatMap(declaration =>
-						declaration.servers.map(server => ({
-							selection: {
-								rootID: server.ref.rootID,
-								artifactID: server.ref.artifactID,
-								expectedRevision: server.artifact.revision,
-								...(server.artifact.resolvedDefinition ? { expectedDigest: server.artifact.resolvedDefinition } : {}),
-							},
-							displayName: server.displayName || 'MCP server',
-						}))
-					)
-				);
-			}
-
-			if (workspaces.status === 'fulfilled') {
-				setWorkspaceOptions(
-					workspaces.value.flatMap(directory =>
-						directory.workspaces.map(workspace => ({
-							selection: {
-								rootID: workspace.workspace.artifact.rootID,
-								artifactID: workspace.workspace.artifact.id,
-								expectedRevision: workspace.workspace.artifact.revision,
-								...(workspace.workspace.artifact.resolvedDefinition
-									? { expectedDigest: workspace.workspace.artifact.resolvedDefinition }
-									: {}),
-							},
-							displayName:
-								workspace.workspace.artifact.displayName || workspace.workspace.artifact.logicalName || 'Workspace',
-						}))
-					)
-				);
-			}
 		});
 
 		return () => {
@@ -388,8 +352,6 @@ export function WorkflowDestinationInvocationModal({
 			}),
 		[configuration.model?.artifactID, configuration.model?.rootID, models]
 	);
-
-	const selectedInstructionText = configuration.systemInstructions?.[0]?.content ?? '';
 
 	if (!isOpen) {
 		return null;
@@ -455,30 +417,6 @@ export function WorkflowDestinationInvocationModal({
 						...removeClear(current, field),
 						skills: next,
 					};
-		});
-	};
-
-	const toggleMCP = (option: DestinationMCPOption, selected: boolean) => {
-		setConfiguration(current => {
-			const key = artifactSelectionKey(option.selection);
-			const existing = current.mcp ?? [];
-			const mcp = selected
-				? existing.some(candidate => artifactSelectionKey(candidate.server) === key)
-					? existing
-					: [
-							...existing,
-							{
-								server: option.selection,
-								toolExposure: MCPToolExposure.All,
-								includeServerInstructions: true,
-							},
-						]
-				: existing.filter(candidate => artifactSelectionKey(candidate.server) !== key);
-
-			return {
-				...removeClear(current, SessionInvocationDefaultField.MCP),
-				mcp,
-			};
 		});
 	};
 
@@ -643,55 +581,7 @@ export function WorkflowDestinationInvocationModal({
 							</label>
 						</section>
 
-						<section className="border-base-content/10 bg-base-100 space-y-3 rounded-xl border p-3">
-							<div>
-								<h2 className="text-sm font-medium">Instructions</h2>
-								<p className="text-base-content/70 mt-1 text-xs">
-									This explicit destination instruction supplements inherited instruction sources.
-								</p>
-							</div>
-
-							<textarea
-								data-disable-chat-shortcuts="true"
-								className="textarea min-h-28 w-full rounded-xl"
-								value={selectedInstructionText}
-								onChange={event => {
-									const content = event.currentTarget.value;
-
-									if (!content.trim()) {
-										setConfiguration(current => {
-											const { systemInstructions: _instructions, ...rest } = removeClear(
-												current,
-												SessionInvocationDefaultField.SystemInstructions
-											);
-											return rest;
-										});
-										return;
-									}
-
-									const instruction: SessionInstruction = {
-										id: 'destination-inline-instruction',
-										label: 'Destination instructions',
-										content,
-									};
-
-									setExplicit(SessionInvocationDefaultField.SystemInstructions, {
-										systemInstructions: [instruction],
-									});
-								}}
-								placeholder="Optional instructions for this destination"
-							/>
-
-							<button
-								type="button"
-								className="btn btn-ghost btn-xs rounded-lg"
-								onClick={() => {
-									setConfiguration(current => clearField(current, SessionInvocationDefaultField.SystemInstructions));
-								}}
-							>
-								Clear inherited instructions
-							</button>
-						</section>
+						<WorkflowDestinationInstructionsControls configuration={configuration} onChange={setConfiguration} />
 
 						<section className="border-base-content/10 bg-base-100 space-y-3 rounded-xl border p-3">
 							<h2 className="text-sm font-medium">Tools</h2>
@@ -804,73 +694,7 @@ export function WorkflowDestinationInvocationModal({
 							</div>
 						</section>
 
-						<section className="border-base-content/10 bg-base-100 space-y-3 rounded-xl border p-3">
-							<h2 className="text-sm font-medium">MCP and Workspace</h2>
-
-							<div>
-								<div className="mb-2 text-xs font-medium">MCP servers</div>
-								<div className="max-h-44 space-y-1 overflow-y-auto">
-									{mcpOptions.map(option => {
-										const selected = (configuration.mcp ?? []).some(
-											server => artifactSelectionKey(server.server) === artifactSelectionKey(option.selection)
-										);
-
-										return (
-											<label
-												key={artifactSelectionKey(option.selection)}
-												className="flex items-center gap-2 rounded-lg px-2 py-1 text-xs"
-											>
-												<input
-													type="checkbox"
-													className="checkbox checkbox-xs"
-													checked={selected}
-													onChange={event => {
-														toggleMCP(option, event.currentTarget.checked);
-													}}
-												/>
-												<span className="truncate">{option.displayName}</span>
-											</label>
-										);
-									})}
-								</div>
-							</div>
-
-							<label className="block">
-								<span className="text-xs font-medium">Workspace</span>
-								<select
-									data-disable-chat-shortcuts="true"
-									className="select mt-1 w-full rounded-xl"
-									value={artifactSelectionKey(configuration.workspace)}
-									onChange={event => {
-										const workspace = workspaceOptions.find(
-											option => artifactSelectionKey(option.selection) === event.currentTarget.value
-										);
-
-										if (!workspace) {
-											setConfiguration(current => {
-												const { workspace: _workspace, ...rest } = removeClear(
-													current,
-													SessionInvocationDefaultField.Workspace
-												);
-												return rest;
-											});
-											return;
-										}
-
-										setExplicit(SessionInvocationDefaultField.Workspace, {
-											workspace: workspace.selection,
-										});
-									}}
-								>
-									<option value="">Use inherited Workspace</option>
-									{workspaceOptions.map(option => (
-										<option key={artifactSelectionKey(option.selection)} value={artifactSelectionKey(option.selection)}>
-											{option.displayName}
-										</option>
-									))}
-								</select>
-							</label>
-						</section>
+						<WorkflowDestinationContextControls configuration={configuration} onChange={setConfiguration} />
 
 						<section className="border-base-content/10 bg-base-100 space-y-3 rounded-xl border p-3">
 							<div>
@@ -1002,11 +826,11 @@ export function WorkflowDestinationInvocationModal({
 					isOpen
 					toolLabel={selectedToolForArguments.displayName}
 					schema={selectedToolForArguments.userArgSchema}
-					existingInstance={
+					existingInstance={toolArgumentsText(
 						(configuration.toolSelections ?? []).find(
 							tool => artifactSelectionKey(tool.artifact) === artifactSelectionKey(selectedToolForArguments.selection)
-						)?.userArguments as string | undefined
-					}
+						)?.userArguments
+					)}
 					onClose={() => {
 						setSelectedToolForArguments(undefined);
 					}}

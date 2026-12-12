@@ -31,6 +31,7 @@ interface WorkflowSessionRetainedCommandBase {
 	sessionID: SessionID;
 	commandID: CommandID;
 	subjectKey?: string;
+	draftIdentity?: string;
 	savedAt: string;
 }
 

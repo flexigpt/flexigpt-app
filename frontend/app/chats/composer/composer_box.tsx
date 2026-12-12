@@ -11,7 +11,7 @@ import {
 
 import type { ArtifactRef } from '@/spec/artifact';
 import type { AttachmentsDroppedPayload } from '@/spec/attachment';
-import type { SessionConfiguration } from '@/spec/session/base';
+import type { Continuation, SessionConfiguration } from '@/spec/session/base';
 import type { SessionID } from '@/spec/session/base_core';
 import type { UIRestorableConversationContext } from '@/spec/session/ui_conversation';
 import type { UIMCPAppModelContextUpdate } from '@/spec/session/ui_mcp';
@@ -42,7 +42,7 @@ import { useAgentSystemPrompt } from '@/chats/composer/skills/use_agent_system_p
 import { sessionInvocationModelOverrideFromComposer } from '@/chats/workflowsession/base_intent';
 import { WorkflowAdditionalInputModal } from '@/chats/workflowsession/workflow_additional_input_modal';
 import { WorkflowDestinationOverridesModal } from '@/chats/workflowsession/workflow_destination_overrides_modal';
-import { workflowInputJSON } from '@/chats/workflowsession/workflow_input';
+import { workflowInputJSON, workflowSelectionKey } from '@/chats/workflowsession/workflow_input';
 import { WorkflowLimitsModal } from '@/chats/workflowsession/workflow_limits_modal';
 import { WorkflowParticipantTargetsModal } from '@/chats/workflowsession/workflow_participant_targets_modal';
 import { useWorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
@@ -50,6 +50,42 @@ import {
 	readWorkflowSessionComposerViewDraft,
 	writeWorkflowSessionComposerViewDraft,
 } from '@/chats/workflowsession/workflowsession_view_state';
+
+function editorDraftForViewRestore(draft: WorkflowSessionComposerViewDraft): EditorExternalMessage {
+	return {
+		...(draft.editorDraft ? structuredClone(draft.editorDraft) : {}),
+		text: draft.text,
+	};
+}
+
+function hasUnsubmittedComposerDraft(
+	editorDraft: EditorExternalMessage | undefined,
+	workflowDraft: WorkflowSessionDraftSnapshot
+): boolean {
+	return Boolean(
+		editorDraft?.text.trim() ||
+		(editorDraft?.attachments?.length ?? 0) > 0 ||
+		(editorDraft?.attachmentHandles?.length ?? 0) > 0 ||
+		(editorDraft?.toolChoices?.length ?? 0) > 0 ||
+		(editorDraft?.toolSelectionIssues?.length ?? 0) > 0 ||
+		(editorDraft?.mcpContext?.servers?.length ?? 0) > 0 ||
+		(editorDraft?.mcpContext?.resources?.length ?? 0) > 0 ||
+		(editorDraft?.mcpContext?.resourceTemplates?.length ?? 0) > 0 ||
+		(editorDraft?.mcpContext?.prompts?.length ?? 0) > 0 ||
+		(editorDraft?.mcpAppContextUpdates?.length ?? 0) > 0 ||
+		(editorDraft?.toolOutputs?.length ?? 0) > 0 ||
+		(editorDraft?.enabledSkillRefs?.length ?? 0) > 0 ||
+		(editorDraft?.activeSkillRefs?.length ?? 0) > 0 ||
+		editorDraft?.workspaceSelection ||
+		editorDraft?.workflowResultSource ||
+		Object.keys(editorDraft?.workflowAttachmentRoutes ?? {}).length > 0 ||
+		workflowDraft.selectionChanged ||
+		workflowDraft.data !== undefined ||
+		workflowDraft.rawData.trim() ||
+		workflowDraft.destinationOverrides.length > 0 ||
+		workflowDraft.limits
+	);
+}
 
 export interface ComposerBoxHandle {
 	getUIModelOption(): UIModelOption;
@@ -91,9 +127,11 @@ interface ComposerBoxProps {
 	isGenerating: boolean;
 	allowContinuationInput?: boolean;
 	continuationCanContinue?: boolean;
+	acceptedContinuation?: Continuation;
 	isAdmissionClosed?: boolean;
 	isHydrating: boolean;
 	hasPendingAdmission?: boolean;
+	onContinueAcceptedContinuation?: () => void;
 	shortcutConfig: ShortcutConfig;
 	editingMessageId: string | null;
 	onCancelEditing: () => void;
@@ -128,9 +166,11 @@ export const ComposerBox = memo(
 			isGenerating,
 			allowContinuationInput = false,
 			continuationCanContinue = false,
+			acceptedContinuation,
 			isAdmissionClosed = false,
 			isHydrating,
 			hasPendingAdmission = false,
+			onContinueAcceptedContinuation,
 			shortcutConfig,
 			editingMessageId,
 			onCancelEditing,
@@ -164,6 +204,7 @@ export const ComposerBox = memo(
 		const restoreGuardRef = useRef(new RestoreRequestGuard());
 		const composerContext = useComposerContextState();
 		const [draftText, setDraftText] = useState('');
+		const [editorDraftRevision, setEditorDraftRevision] = useState(0);
 		const [preferenceScope, setPreferenceScope] = useState(UIWorkflowSessionPreferenceScope.Execution);
 		const [participantTargetsOpen, setParticipantTargetsOpen] = useState(false);
 		const [destinationOverridesOpen, setDestinationOverridesOpen] = useState(false);
@@ -229,13 +270,17 @@ export const ComposerBox = memo(
 			restoreWorkflowDraftSnapshot({
 				selection: saved.selection,
 				data: saved.data,
+				selectionChanged:
+					saved.selectionChanged ??
+					(saved.selection !== undefined &&
+						workflowSelectionKey(saved.selection) !== workflowSelectionKey(workflowSelection)),
 				rawData: saved.rawData,
 				origin: saved.data === undefined ? UIWorkflowInputOrigin.Omitted : UIWorkflowInputOrigin.Edited,
 				destinationOverrides: saved.destinationOverrides,
 				limits: saved.limits,
 			});
-			editorAreaRef.current?.setDraftText(saved.text);
-		}, [isHydrating, restoreWorkflowDraftSnapshot, viewDraftKey, viewDraftRestore]);
+			editorAreaRef.current?.restoreDraft(editorDraftForViewRestore(saved));
+		}, [isHydrating, restoreWorkflowDraftSnapshot, viewDraftKey, viewDraftRestore, workflowSelection]);
 
 		useEffect(() => {
 			if (viewDraftReadyKey !== viewDraftKey || isHydrating || editingMessageId) {
@@ -243,11 +288,21 @@ export const ComposerBox = memo(
 			}
 
 			const frame = window.requestAnimationFrame(() => {
+				const editorDraft = editorAreaRef.current?.captureDraft();
+				if (!editorDraft) {
+					return;
+				}
+
 				const snapshot = workflowDraft.captureSnapshot();
 				writeWorkflowSessionComposerViewDraft({
 					tabID,
 					sessionID,
 					text: draftText,
+					editorDraft: {
+						...editorDraft,
+						text: draftText,
+					},
+					selectionChanged: snapshot.selectionChanged,
 					selection: snapshot.selection,
 					data: snapshot.data,
 					rawData: snapshot.rawData,
@@ -264,6 +319,7 @@ export const ComposerBox = memo(
 		}, [
 			draftText,
 			editingMessageId,
+			editorDraftRevision,
 			isHydrating,
 			preferenceScope,
 			sessionID,
@@ -354,6 +410,9 @@ export const ComposerBox = memo(
 					workflowDraft.restoreSnapshot({
 						selection: message.workflowSelection,
 						data: message.workflowData,
+						selectionChanged:
+							message.workflowSelection !== undefined &&
+							workflowSelectionKey(message.workflowSelection) !== workflowSelectionKey(workflowSelection),
 						rawData: workflowInputJSON(message.workflowData),
 						origin: message.workflowData === undefined ? UIWorkflowInputOrigin.Omitted : UIWorkflowInputOrigin.Edited,
 						destinationOverrides: message.workflowDestinationOverrides ?? [],
@@ -361,7 +420,7 @@ export const ComposerBox = memo(
 					});
 				}
 			},
-			[restoreComposerConfiguration, workflowDraft]
+			[restoreComposerConfiguration, workflowDraft, workflowSelection]
 		);
 
 		const cancelEditingAndRestoreComposer = useCallback(() => {
@@ -495,7 +554,6 @@ export const ComposerBox = memo(
 				preEditConfigurationRef.current = undefined;
 				if (!allowContinuationInput) {
 					workflowDraft.clearSubmissionDraft();
-					setViewDraftReadyKey('');
 				}
 				if (editorAreaRef.current?.isDraftUnchanged(payload.draftIdentity)) {
 					agent.acknowledgeAgentSelectionPinRefresh();
@@ -571,7 +629,12 @@ export const ComposerBox = memo(
 					void agent.trackDefaultAgentWithoutApplying();
 				},
 				restoreSessionConfiguration: async configuration => {
-					editorAreaRef.current?.resetEditor();
+					const editor = editorAreaRef.current;
+					const retainedEditorDraft = editor?.captureDraft();
+					const retainedWorkflowDraft = workflowDraft.captureSnapshot();
+					const restoreLocalDraft = hasUnsubmittedComposerDraft(retainedEditorDraft, retainedWorkflowDraft);
+
+					editor?.resetEditor();
 					sessionConfigurationBaselineRef.current = structuredClone(configuration);
 					preEditConfigurationRef.current = undefined;
 
@@ -579,7 +642,12 @@ export const ComposerBox = memo(
 					if (!restored) {
 						return;
 					}
-					await editorAreaRef.current?.restoreSessionConfiguration(configuration);
+					await editor?.restoreSessionConfiguration(configuration);
+
+					if (restoreLocalDraft && retainedEditorDraft) {
+						workflowDraft.restoreSnapshot(retainedWorkflowDraft);
+						editor?.restoreDraft(retainedEditorDraft);
+					}
 				},
 				acknowledgeRetainedSubmission: (configuration, draftIdentity) => {
 					sessionConfigurationBaselineRef.current = structuredClone(configuration);
@@ -717,6 +785,9 @@ export const ComposerBox = memo(
 								: undefined
 					}
 					onDraftTextChange={setDraftText}
+					onDraftStateChange={() => {
+						setEditorDraftRevision(previous => previous + 1);
+					}}
 					currentProviderSDKType={composerContext.modelOptions.providerSDKType}
 					shortcutConfig={shortcutConfig}
 					onSubmit={handleSubmit}
@@ -726,6 +797,8 @@ export const ComposerBox = memo(
 					showPendingToolControls={showPendingToolControls}
 					canContinueWithoutDraft={canContinueWithoutDraft}
 					onExecutePendingTurnTools={onExecutePendingTurnTools}
+					acceptedContinuation={acceptedContinuation}
+					onContinueAcceptedContinuation={onContinueAcceptedContinuation}
 					sessionToolCalls={sessionToolCalls}
 					sessionToolOutputs={sessionToolOutputs}
 					onRunSessionToolCall={onRunSessionToolCall}

@@ -369,6 +369,7 @@ export function WorkflowDestinationOverridesModal({
 						const selectedTarget =
 							override?.state === WorkflowDestinationOverrideState.Set ? override.target : undefined;
 						const explicitOverride = override?.state === WorkflowDestinationOverrideState.Set ? override : undefined;
+						const explicitlyCleared = override?.state === WorkflowDestinationOverrideState.Clear;
 						const candidates = preparationDestinationOptions({
 							targetKind: destination.targetKind,
 							agents,
@@ -488,7 +489,7 @@ export function WorkflowDestinationOverridesModal({
 											}}
 										>
 											<FiCode size={12} />
-											Tool arguments
+											Operation arguments
 										</button>
 									</div>
 								) : null}
@@ -549,7 +550,22 @@ export function WorkflowDestinationOverridesModal({
 								) : null}
 
 								<div className="flex flex-wrap items-center gap-2">
-									{override ? (
+									{explicitlyCleared ? (
+										<>
+											<span className="text-warning text-xs">
+												An explicit clear will reveal the next backend-owned fallback for this destination.
+											</span>
+											<button
+												type="button"
+												className="btn btn-ghost btn-xs rounded-lg"
+												onClick={() => {
+													draft.removeDestinationOverride(destination.destination);
+												}}
+											>
+												Remove explicit clear
+											</button>
+										</>
+									) : override ? (
 										<button
 											type="button"
 											className="btn btn-ghost btn-xs rounded-lg"
@@ -557,7 +573,7 @@ export function WorkflowDestinationOverridesModal({
 												draft.clearDestinationOverride(destination.destination);
 											}}
 										>
-											Use inherited value
+											Clear this destination
 										</button>
 									) : (
 										<span className="text-base-content/60 text-xs">

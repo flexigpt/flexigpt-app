@@ -6,9 +6,10 @@ import { useTabStore } from '@ariakit/react/tab';
 
 import type { SessionListItem, SessionSnapshot } from '@/spec/session/base';
 import type { UIConversation } from '@/spec/session/ui_conversation';
-import type { UnifiedSessionSnapshot } from '@/spec/session/workflow';
+import type { UnifiedSessionReadResult, UnifiedSessionSnapshot } from '@/spec/session/workflow';
 import { RoleEnum } from '@/spec/inference';
 import { UIWorkflowSessionSnapshotObservationKind, UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
+import { UnifiedSessionReadState } from '@/spec/session/workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { defaultShortcutConfig, useChatShortcuts } from '@/lib/keyboard_shortcuts';
@@ -92,6 +93,36 @@ function lifecycleFromSnapshot(snapshot: UnifiedSessionSnapshot): ChatTabState['
 	}
 
 	return snapshot.ready ? UIWorkflowSessionViewLifecycle.Ready : UIWorkflowSessionViewLifecycle.Initializing;
+}
+
+function lifecycleFromReadState(state: UnifiedSessionReadState): ChatTabState['sessionLifecycle'] {
+	switch (state) {
+		case UnifiedSessionReadState.Initializing:
+			return UIWorkflowSessionViewLifecycle.Initializing;
+		case UnifiedSessionReadState.Closing:
+			return UIWorkflowSessionViewLifecycle.Closing;
+		case UnifiedSessionReadState.Deleted:
+			return UIWorkflowSessionViewLifecycle.Deleted;
+		default:
+			return UIWorkflowSessionViewLifecycle.Unavailable;
+	}
+}
+
+function sessionReadMessage(read: UnifiedSessionReadResult): string {
+	if (read.message?.trim()) {
+		return read.message;
+	}
+
+	switch (read.state) {
+		case UnifiedSessionReadState.Initializing:
+			return 'This conversation is still being initialized.';
+		case UnifiedSessionReadState.Closing:
+			return 'This conversation is closing.';
+		case UnifiedSessionReadState.Deleted:
+			return 'This conversation was deleted.';
+		default:
+			return 'This conversation is unavailable.';
+	}
 }
 
 function buildNormalizedInitialModel(): InitialChatsModel {
@@ -490,6 +521,40 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		[maybeAutomaticallyRenameSession, updateTab]
 	);
 
+	const applyUnavailableSessionRead = useCallback(
+		(tabId: string, sessionID: string, read: UnifiedSessionReadResult) => {
+			const lifecycle = lifecycleFromReadState(read.state);
+			const message = sessionReadMessage(read);
+			const closingOrInitializing =
+				read.state === UnifiedSessionReadState.Closing || read.state === UnifiedSessionReadState.Initializing;
+
+			updateTab(tabId, previous => {
+				if (previous.sessionID !== sessionID) {
+					return previous;
+				}
+
+				return {
+					...previous,
+					sessionLifecycle: lifecycle,
+					isLoaded: true,
+					isHydrating: false,
+					isBusy: closingOrInitializing,
+					composerConfigurationRestored: false,
+					runtimeError: closingOrInitializing ? undefined : message,
+					runtimeNotice: closingOrInitializing ? message : undefined,
+					...(read.state === UnifiedSessionReadState.Deleted || read.state === UnifiedSessionReadState.Unavailable
+						? {
+								pendingAdmission: undefined,
+								pendingExecutionID: undefined,
+								pendingTurnID: undefined,
+							}
+						: {}),
+				};
+			});
+		},
+		[updateTab]
+	);
+
 	const ensureSessionObserver = useCallback(
 		(tabId: string, sessionID: string) => {
 			const existing = sessionObserverByTabRef.current.get(tabId);
@@ -580,7 +645,18 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				try {
 					const currentTab = tabsRef.current.find(candidate => candidate.tabId === tabId);
 					const cachedSnapshot = currentTab?.sessionID === sessionID ? currentTab.workflowSessionSnapshot : undefined;
-					const snapshot = cachedSnapshot ?? (await workflowSessionManagementAPI.getSessionSnapshot(sessionID));
+					let snapshot = cachedSnapshot;
+
+					if (!snapshot) {
+						const read = await workflowSessionManagementAPI.getSessionReadResult(sessionID);
+						if (!read.snapshot) {
+							if (isTabLoadCurrent(tabId, loadVersion)) {
+								applyUnavailableSessionRead(tabId, sessionID, read);
+							}
+							return;
+						}
+						snapshot = read.snapshot;
+					}
 
 					if (!isTabLoadCurrent(tabId, loadVersion)) {
 						return;
@@ -633,7 +709,15 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			hydratePromiseByTabRef.current.set(tabId, load);
 			return load;
 		},
-		[applySessionSnapshot, beginTabLoad, conversationAreaRef, ensureSessionObserver, isTabLoadCurrent, updateTab]
+		[
+			applySessionSnapshot,
+			applyUnavailableSessionRead,
+			beginTabLoad,
+			conversationAreaRef,
+			ensureSessionObserver,
+			isTabLoadCurrent,
+			updateTab,
+		]
 	);
 
 	useEffect(() => {
@@ -677,13 +761,17 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				}
 
 				void workflowSessionManagementAPI
-					.getSessionSnapshot(tab.sessionID)
-					.then(snapshot => {
-						applySessionSnapshot(tab.tabId, snapshot);
+					.getSessionReadResult(tab.sessionID)
+					.then(read => {
+						if (read.snapshot) {
+							applySessionSnapshot(tab.tabId, read.snapshot);
+							return;
+						}
+
+						applyUnavailableSessionRead(tab.tabId, tab.sessionID ?? '', read);
 					})
 					.catch(() => {
-						// The active observer exposes authoritative refresh errors.
-						// A lifecycle refresh must not replace the last readable UI.
+						// Observation failures retain the last readable state.
 					});
 			}
 		};
@@ -695,7 +783,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			window.removeEventListener('focus', refreshAttachedSessions);
 			document.removeEventListener('visibilitychange', refreshAttachedSessions);
 		};
-	}, [applySessionSnapshot]);
+	}, [applySessionSnapshot, applyUnavailableSessionRead]);
 
 	useEffect(() => {
 		const active = tabs.find(tab => tab.tabId === selectedTabId);
@@ -1007,39 +1095,47 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 
 			updateTab(tabId, tab => ({
 				...tab,
+				sessionID: item.id,
+				conversation: {
+					...tab.conversation,
+					id: item.id,
+					title: workflowSessionTitle(item.title),
+				},
+				sessionSnapshot: undefined,
+				workflowSessionSnapshot: undefined,
+				activeTurnID: undefined,
+				activeExecutionID: undefined,
+				pendingTurnID: undefined,
+				pendingExecutionID: undefined,
+				sessionLifecycle: UIWorkflowSessionViewLifecycle.Initializing,
+				isPersisted: true,
+				manualTitleLocked: false,
+				pendingTitle: undefined,
 				isHydrating: true,
 				isBusy: false,
 				editingMessageId: null,
+				isLoaded: false,
+				composerConfigurationRestored: false,
+				runtimeError: undefined,
+				runtimeNotice: undefined,
 			}));
+			ensureSessionObserver(tabId, item.id);
 
 			try {
-				const selectedChat = await workflowSessionManagementAPI.getSessionSnapshot(item.id);
-				const baseSnapshot = selectedChat.base;
+				const read = await workflowSessionManagementAPI.getSessionReadResult(item.id);
 				if (!isTabLoadCurrent(tabId, loadVersion)) {
 					return;
 				}
 
-				const hydrated = projectSessionSnapshotToConversation(baseSnapshot);
-				conversationAreaRef.current?.resetScrollToTop(tabId);
+				if (!read.snapshot) {
+					applyUnavailableSessionRead(tabId, item.id, read);
+					return;
+				}
 
-				updateTab(tabId, tab => ({
-					...tab,
-					sessionID: baseSnapshot.session.id,
-					sessionSnapshot: baseSnapshot,
-					workflowSessionSnapshot: selectedChat,
-					activeTurnID: selectedSessionTurn(baseSnapshot)?.id,
-					activeExecutionID: selectedChat.foregroundExecutionID,
-					composerConfigurationRestored: false,
-					sessionLifecycle: lifecycleFromSnapshot(selectedChat),
-					conversation: hydrated,
-					isPersisted: true,
-					manualTitleLocked: false,
-					pendingTitle: undefined,
-					editingMessageId: null,
-					isBusy: workflowSnapshotHasActiveWork(selectedChat),
-					isLoaded: true,
-					isHydrating: true,
-				}));
+				const selectedChat = read.snapshot;
+				const baseSnapshot = selectedChat.base;
+				conversationAreaRef.current?.resetScrollToTop(tabId);
+				applySessionSnapshot(tabId, selectedChat);
 
 				await yieldUntilAfterNextPaint();
 				if (!isTabLoadCurrent(tabId, loadVersion)) {
@@ -1072,11 +1168,19 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					isHydrating: false,
 					isBusy: false,
 					composerConfigurationRestored: false,
-					editingMessageId: null,
+					runtimeError: error instanceof Error ? error.message : 'Failed to load the conversation.',
 				}));
 			}
 		},
-		[beginTabLoad, conversationAreaRef, isTabLoadCurrent, updateTab]
+		[
+			applySessionSnapshot,
+			applyUnavailableSessionRead,
+			beginTabLoad,
+			conversationAreaRef,
+			ensureSessionObserver,
+			isTabLoadCurrent,
+			updateTab,
+		]
 	);
 
 	const handleSelectSession = useCallback(
@@ -1117,7 +1221,11 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			}
 
 			try {
-				const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(sessionID);
+				const read = await workflowSessionManagementAPI.getSessionReadResult(sessionID);
+				if (!read.snapshot) {
+					return null;
+				}
+				const snapshot = read.snapshot;
 				const baseSnapshot = snapshot.base;
 				const targetId = getOrCreateScratchTabForStarter();
 

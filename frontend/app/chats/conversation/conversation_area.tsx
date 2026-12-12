@@ -1503,6 +1503,7 @@ function ConversationAreaInner(
 		sendMessageForTab,
 		retryPendingSubmissionForTab,
 		stageContinuationForTab,
+		continueAcceptedContinuationForTab,
 		beginEditMessageForTab,
 		cancelEditingForTab,
 	} = useSendMessage({
@@ -1920,38 +1921,50 @@ function ConversationAreaInner(
 	const cancelTurnForTab = useCallback(async (tabId: string, expectedTurnID?: string) => {
 		const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
 		const snapshot = tab?.sessionSnapshot;
-		const turn = snapshot
+		const selected = snapshot
 			? expectedTurnID === undefined
 				? selectedSessionTurn(snapshot, tab?.activeTurnID)
 				: snapshot.turns.find(candidate => candidate.id === expectedTurnID)
 			: undefined;
 
-		if (
-			!tab?.sessionID ||
-			!snapshot ||
-			!turn ||
-			!getSessionTurnComposerState(turn).isActive ||
-			(expectedTurnID !== undefined && turn.id !== expectedTurnID)
-		) {
+		if (!tab?.sessionID || !snapshot || !selected || (expectedTurnID !== undefined && selected.id !== expectedTurnID)) {
 			return;
 		}
 
-		// Cancellation is intentionally best-effort. Streaming changes Session
-		// and Turn revisions continuously, so a revision captured by the UI is
-		// expected to be stale by the time the user presses Stop. A rejected
-		// cancellation is accepted only after an authoritative read confirms
-		// that completion won the race.
+		const turnSnapshot = await workflowSessionManagementAPI.getTurnSnapshot(selected.id);
+		if (turnSnapshot.base.sessionID !== tab.sessionID || turnSnapshot.base.turn.id !== selected.id) {
+			return;
+		}
+
+		const turn = turnSnapshot.base.turn;
+		const cancelAction = turnSnapshot.actions.find(
+			action =>
+				action.owner === WorkflowActionOwner.Turn &&
+				action.turnID === turn.id &&
+				action.kind === WorkflowActionKind.CancelTurn
+		);
+
+		if (!cancelAction?.available) {
+			if (!getSessionTurnComposerState(turn, false, turnSnapshot.actions).isActive) {
+				return;
+			}
+			throw new Error(cancelAction?.disabledReason || 'Stopping this response is no longer available.');
+		}
+
 		const receipt = await workflowSessionManagementAPI.cancelTurn({
-			meta: workflowSessionBaseCommandMeta(),
+			meta: workflowSessionBaseCommandMeta(
+				cancelAction.expectedBaseRevision ?? turnSnapshot.base.sessionRevision,
+				cancelAction.expectedTurnRevision ?? turn.revision
+			),
 			sessionID: tab.sessionID,
 			turnID: turn.id,
 		});
 
 		if (!receipt.accepted) {
-			const refreshed = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID).catch(() => undefined);
-			const refreshedTurn = refreshed?.base.turns.find(candidate => candidate.id === turn.id);
+			const refreshed = await workflowSessionManagementAPI.getTurnSnapshot(turn.id).catch(() => undefined);
+			const refreshedTurn = refreshed?.base.turn;
 
-			if (refreshedTurn && !getSessionTurnComposerState(refreshedTurn).isActive) {
+			if (refreshedTurn && !getSessionTurnComposerState(refreshedTurn, false, refreshed?.actions).isActive) {
 				return;
 			}
 		}
@@ -2014,47 +2027,51 @@ function ConversationAreaInner(
 		[activeTabId]
 	);
 
-	const toggleResponsePause = useCallback(async () => {
-		const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
-		if (!tab?.sessionID || !activeTurn) {
-			throw new Error('The current response is unavailable.');
-		}
+	const toggleResponsePause = useCallback(
+		async (targetTurnID?: string) => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
+			const requestedTurnID = targetTurnID ?? activeTurn?.id;
+			if (!tab?.sessionID || !requestedTurnID) {
+				throw new Error('The current response is unavailable.');
+			}
 
-		const snapshot = await workflowSessionManagementAPI.getTurnSnapshot(activeTurn.id);
-		const turnID = snapshot.base.turn.id;
-		if (snapshot.base.sessionID !== tab.sessionID || turnID !== activeTurn.id) {
-			throw new Error('The response does not belong to this conversation.');
-		}
-		const turn = snapshot.base.turn;
-		if (!getSessionTurnComposerState(turn).isActive) {
-			throw new Error('The response has already settled.');
-		}
-		const descriptor = snapshot.actions.find(
-			action =>
-				action.owner === WorkflowActionOwner.Turn &&
-				action.turnID === turn.id &&
-				action.kind === (turn.controls.paused ? WorkflowActionKind.ResumeTurn : WorkflowActionKind.PauseTurn)
-		);
-		if (!descriptor?.available) {
-			throw new Error(descriptor?.disabledReason || 'This response action is no longer available.');
-		}
+			const snapshot = await workflowSessionManagementAPI.getTurnSnapshot(requestedTurnID);
+			const turnID = snapshot.base.turn.id;
+			if (snapshot.base.sessionID !== tab.sessionID || turnID !== requestedTurnID) {
+				throw new Error('The response does not belong to this conversation.');
+			}
+			const turn = snapshot.base.turn;
+			if (!getSessionTurnComposerState(turn, false, snapshot.actions).isActive) {
+				throw new Error('The response has already settled.');
+			}
+			const descriptor = snapshot.actions.find(
+				action =>
+					action.owner === WorkflowActionOwner.Turn &&
+					action.turnID === turn.id &&
+					action.kind === (turn.controls.paused ? WorkflowActionKind.ResumeTurn : WorkflowActionKind.PauseTurn)
+			);
+			if (!descriptor?.available) {
+				throw new Error(descriptor?.disabledReason || 'This response action is no longer available.');
+			}
 
-		const command = {
-			meta: workflowSessionBaseCommandMeta(
-				descriptor.expectedBaseRevision ?? snapshot.base.sessionRevision,
-				descriptor.expectedTurnRevision ?? turn.revision
-			),
-			sessionID: tab.sessionID,
-			turnID: turn.id,
-		};
-		requireAcceptedWorkflowSessionCommand(
-			turn.controls.paused
-				? await workflowSessionManagementAPI.resumeTurn(command)
-				: await workflowSessionManagementAPI.pauseTurn(command),
-			turn.controls.paused ? 'Resume response' : 'Pause response'
-		);
-		await workflowSessionManagementAPI.refreshSession(tab.sessionID);
-	}, [activeTabId, activeTurn]);
+			const command = {
+				meta: workflowSessionBaseCommandMeta(
+					descriptor.expectedBaseRevision ?? snapshot.base.sessionRevision,
+					descriptor.expectedTurnRevision ?? turn.revision
+				),
+				sessionID: tab.sessionID,
+				turnID: turn.id,
+			};
+			requireAcceptedWorkflowSessionCommand(
+				turn.controls.paused
+					? await workflowSessionManagementAPI.resumeTurn(command)
+					: await workflowSessionManagementAPI.pauseTurn(command),
+				turn.controls.paused ? 'Resume response' : 'Pause response'
+			);
+			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
+		},
+		[activeTabId, activeTurn?.id]
+	);
 
 	const requestStopTurnForTab = useCallback(
 		(tabId: string, expectedTurnID?: string) => {
@@ -2709,7 +2726,7 @@ function ConversationAreaInner(
 									turn={turn}
 									actions={activeActions}
 									onTogglePause={() => {
-										runSessionAction(toggleResponsePause);
+										runSessionAction(() => toggleResponsePause(turn.id));
 									}}
 									onStop={() => {
 										requestStopTurnForTab(activeTabId, turn.id);
@@ -3105,6 +3122,8 @@ function ConversationAreaInner(
 								);
 								const allowContinuationInput = !suppressRuntimeActivity && composerState.canStageContinuationInput;
 								const continuationCanContinue = !suppressRuntimeActivity && composerState.canComposeContinuationInput;
+								const acceptedContinuation =
+									!suppressRuntimeActivity && composerState.hasStagedContinuation ? tabTurn?.continuation : undefined;
 								const admissionClosed =
 									tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Closing ||
 									tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Deleted ||
@@ -3129,10 +3148,17 @@ function ConversationAreaInner(
 										allowContinuationInput={allowContinuationInput}
 										isAdmissionClosed={admissionClosed}
 										continuationCanContinue={continuationCanContinue}
+										acceptedContinuation={acceptedContinuation}
 										editingMessageId={tab.editingMessageId}
 										runtimeStateUpdatedAt={tabTurn?.updatedAt}
 										setInputRef={setInputRef}
 										shortcutConfig={shortcutConfig}
+										onContinueAcceptedContinuation={() => {
+											if (tab.tabId !== activeTabId) {
+												return;
+											}
+											runSessionAction(() => continueAcceptedContinuationForTab(tab.tabId));
+										}}
 										sendMessage={sendMessageForTab}
 										sendContinuation={stageContinuationForTab}
 										cancelEditing={cancelEditingForTab}

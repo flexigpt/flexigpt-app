@@ -241,7 +241,13 @@ export function WorkflowSessionReviewModal({
 			}
 		}
 
-		const request: WorkflowSessionReviewAction = { ...action, input };
+		const request: WorkflowSessionReviewAction =
+			input === undefined
+				? action
+				: {
+						...action,
+						input,
+					};
 		inFlightRef.current.add(action.item.key);
 		setResolvingKey(action.item.key);
 		setErrors(current => ({ ...current, [action.item.key]: '' }));
