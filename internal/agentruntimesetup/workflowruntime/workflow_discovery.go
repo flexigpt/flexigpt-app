@@ -86,6 +86,59 @@ type WorkflowBindingDescriptor struct {
 	Options          []WorkflowBindingOption     `json:"options"`
 }
 
+// WorkflowDestinationValueSource identifies the layer that currently supplies
+// a destination value. A missing destination preference means that Workflow
+// source remains the effective fallback.
+type WorkflowDestinationValueSource string
+
+const (
+	WorkflowDestinationValueSourceWorkflow   WorkflowDestinationValueSource = "workflow"
+	WorkflowDestinationValueSourcePreference WorkflowDestinationValueSource = "preference"
+)
+
+// WorkflowDestinationTargetChoice is a compatible Artifact-backed target
+// selection for one call destination. Frontends must use Selection for a
+// later set request and must not render its Artifact identifiers as labels.
+type WorkflowDestinationTargetChoice struct {
+	Selection          basesession.ArtifactSelection `json:"selection"`
+	DisplayName        string                        `json:"displayName"`
+	TargetKind         WorkflowParticipantKind       `json:"targetKind"`
+	Availability       WorkflowOptionAvailability    `json:"availability"`
+	AvailabilityReason string                        `json:"availabilityReason,omitempty"`
+	Source             string                        `json:"source"`
+}
+
+// WorkflowEntryDestinationValue exposes the current effective destination
+// value. Configuration and Direct are destination-scoped sparse overrides.
+// Their absence means that the destination inherits the shared invocation
+// configuration or Workflow source value.
+type WorkflowEntryDestinationValue struct {
+	Source        WorkflowDestinationValueSource                          `json:"source"`
+	Target        *WorkflowDestinationTargetChoice                        `json:"target,omitempty"`
+	Configuration *basesession.InvocationDefaultsOverride                 `json:"configuration,omitempty"`
+	Direct        *workflowsessionRuntime.WorkflowDirectOperationSettings `json:"direct,omitempty"`
+}
+
+// WorkflowEntryDestinationCapabilities identifies supported set and clear
+// operations for exactly one destination. Clear removes only the
+// destination-scoped consumer preference. It never means an omitted request
+// field.
+type WorkflowEntryDestinationCapabilities struct {
+	SetTarget         bool `json:"setTarget"`
+	SetConfiguration  bool `json:"setConfiguration"`
+	SetDirectSettings bool `json:"setDirectSettings"`
+	Clear             bool `json:"clear"`
+}
+
+type WorkflowEntryDestination struct {
+	Destination   workflowsessionRuntime.WorkflowDestinationRef `json:"destination"`
+	DisplayName   string                                        `json:"displayName"`
+	TargetKinds   []WorkflowParticipantKind                     `json:"targetKinds"`
+	Effective     WorkflowEntryDestinationValue                 `json:"effective"`
+	TargetChoices []WorkflowDestinationTargetChoice             `json:"targetChoices"`
+	Capabilities  WorkflowEntryDestinationCapabilities          `json:"capabilities"`
+}
+
 type WorkflowEntryInput struct {
 	Available              bool                    `json:"available"`
 	UnavailableReason      string                  `json:"unavailableReason,omitempty"`
@@ -124,6 +177,7 @@ type WorkflowEntryDescription struct {
 	Workflow               WorkflowCatalogOption                `json:"workflow"`
 	Input                  *WorkflowEntryInput                  `json:"input,omitempty"`
 	Participants           []WorkflowEntryParticipant           `json:"participants"`
+	Destinations           []WorkflowEntryDestination           `json:"destinations"`
 	Bindings               []WorkflowBindingDescriptor          `json:"bindings"`
 	AttachmentDestinations []WorkflowEntryAttachmentDestination `json:"attachmentDestinations"`
 	Triggers               []WorkflowEntryTrigger               `json:"triggers"`
@@ -229,6 +283,7 @@ type WorkflowPreparationSummary struct {
 	Entry               WorkflowEntryDescription                   `json:"entry"`
 	Ready               bool                                       `json:"ready"`
 	EffectiveModelCount int                                        `json:"effectiveModelCount"`
+	AdditionalInput     *WorkflowAdditionalInputPreparation        `json:"additionalInput,omitempty"`
 	Participants        []WorkflowPreparationParticipant           `json:"participants"`
 	Destinations        []WorkflowPreparationDestination           `json:"destinations"`
 	Attachments         []WorkflowPreparationAttachmentEligibility `json:"attachments"`
@@ -240,6 +295,13 @@ type WorkflowBindingOptionRequest struct {
 	Selection  *WorkflowSelectionRequest       `json:"selection,omitempty"`
 	BindingKey string                          `json:"bindingKey"`
 	Candidates []basesession.ArtifactSelection `json:"candidates,omitempty"`
+}
+
+type WorkflowDestinationOptionRequest struct {
+	SessionID   basesession.SessionID                         `json:"sessionID,omitempty"`
+	Selection   *WorkflowSelectionRequest                     `json:"selection,omitempty"`
+	Destination workflowsessionRuntime.WorkflowDestinationRef `json:"destination"`
+	Candidates  []basesession.ArtifactSelection               `json:"candidates,omitempty"`
 }
 
 type WorkflowEntryDescriptionRequest struct {
@@ -383,11 +445,30 @@ func (s *SessionService) GetWorkflowEntryDescription(
 		}
 		effectiveConfiguration = baseSession.Defaults
 	}
+	preferenceOverrides := []workflowsessionRuntime.WorkflowDestinationOverride{}
+	if request.SessionID != "" {
+		preferences, _, preferenceErr := s.workflow.GetWorkflowDestinationPreferences(
+			ctx,
+			request.SessionID,
+			selection.Workflow,
+		)
+		if preferenceErr != nil {
+			return WorkflowEntryDescription{}, preferenceErr
+		}
+		preferenceOverrides = preferences.Overrides
+	}
 	bindings := s.effectiveWorkflowBindings(
 		selection.Bindings,
 		effectiveConfiguration,
 		nil,
 	)
+	bindings, err = applyWorkflowBindingDestinationOverrides(
+		bindings,
+		preferenceOverrides,
+	)
+	if err != nil {
+		return WorkflowEntryDescription{}, err
+	}
 	defaults := basesession.InvocationDefaultsFromConfiguration(
 		effectiveConfiguration,
 	)
@@ -416,8 +497,14 @@ func (s *SessionService) GetWorkflowEntryDescription(
 	if err != nil {
 		return WorkflowEntryDescription{}, err
 	}
-
-	return workflowEntryDescriptionFromProgram(option, program, binds), nil
+	destinations, err := workflowEntryDestinationsFromProgram(
+		program,
+		preferenceOverrides,
+	)
+	if err != nil {
+		return WorkflowEntryDescription{}, err
+	}
+	return workflowEntryDescriptionFromProgram(option, program, binds, destinations), nil
 }
 
 func (s *SessionService) ListWorkflowBindingOptions(
@@ -438,6 +525,32 @@ func (s *SessionService) ListWorkflowBindingOptions(
 		selection.Bindings,
 		request.BindingKey,
 		request.Candidates,
+	)
+}
+
+func (s *SessionService) ListWorkflowDestinationOptions(
+	ctx context.Context,
+	request WorkflowDestinationOptionRequest,
+) ([]WorkflowDestinationTargetChoice, error) {
+	if err := request.Destination.Validate(); err != nil {
+		return nil, err
+	}
+	if request.Destination.Kind != workflowsessionRuntime.WorkflowDestinationKindCall {
+		return nil, errors.New(
+			"workflow destination option lookup requires a call destination",
+		)
+	}
+
+	selection, err := s.workflowSelectionForRequest(
+		ctx,
+		request.SessionID,
+		request.Selection,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return s.admission.ListWorkflowDestinationOptions(
+		ctx, selection.Workflow, request.Destination.CallPath, request.Candidates,
 	)
 }
 
@@ -520,6 +633,17 @@ func (s *SessionService) PrepareWorkflowSubmission(
 	input := request.Input.Data
 	if len(input) == 0 {
 		input = jsonutil.MustCanonicalValue(map[string]any{})
+	}
+	additionalInput, inputDiagnostics := workflowAdditionalInputPreparation(
+		entry.Input,
+		input,
+	)
+	if additionalInput != nil {
+		summary.AdditionalInput = additionalInput
+		summary.Diagnostics = append(summary.Diagnostics, inputDiagnostics...)
+		if !additionalInput.Valid {
+			return summary, nil
+		}
 	}
 
 	attachments, attachmentDiagnostics := workflowPreparationAttachmentEligibility(
@@ -630,10 +754,18 @@ func (s *SessionService) PrepareWorkflowSubmission(
 	}
 	option.Availability = WorkflowOptionAvailabilityAvailable
 	option.AvailabilityReason = ""
+	entryDestinations, destinationErr := workflowEntryDestinationsFromProgram(
+		program,
+		effectiveOverrides,
+	)
+	if destinationErr != nil {
+		return WorkflowPreparationSummary{}, destinationErr
+	}
 	summary.Entry = workflowEntryDescriptionFromProgram(
 		option,
 		program,
 		bindingDescriptors,
+		entryDestinations,
 	)
 
 	names := make([]string, 0, len(program.Targets))
@@ -756,10 +888,12 @@ func workflowEntryDescriptionFromProgram(
 	option WorkflowCatalogOption,
 	program workflowsessionRuntime.WorkflowProgram,
 	bindings []WorkflowBindingDescriptor,
+	destinations []WorkflowEntryDestination,
 ) WorkflowEntryDescription {
 	output := WorkflowEntryDescription{
-		Workflow: option,
-		Bindings: bindings,
+		Workflow:     option,
+		Bindings:     bindings,
+		Destinations: destinations,
 		AttachmentDestinations: []WorkflowEntryAttachmentDestination{{
 			Key:         string(WorkflowAttachmentDestinationSharedMessage),
 			DisplayName: "Shared message",
@@ -834,6 +968,7 @@ func unavailableWorkflowEntryDescription(
 	return WorkflowEntryDescription{
 		Workflow:               option,
 		Participants:           []WorkflowEntryParticipant{},
+		Destinations:           []WorkflowEntryDestination{},
 		Bindings:               []WorkflowBindingDescriptor{},
 		AttachmentDestinations: []WorkflowEntryAttachmentDestination{},
 		Triggers:               []WorkflowEntryTrigger{},

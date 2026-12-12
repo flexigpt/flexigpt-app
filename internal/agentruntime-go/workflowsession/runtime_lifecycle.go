@@ -616,6 +616,10 @@ func (r *Runtime) BeginSessionClose(
 				submission.Program = ProgramSnapshot{}
 				submission.PreparedInput = nil
 				submission.ExecutionLimits = nil
+				submission.SessionDefaults = nil
+				submission.SessionDefaultsCommandID = ""
+				submission.SessionDefaultsExpectedBaseRevision = nil
+				submission.DestinationPreferenceChanges = nil
 				submission.Error = failure
 				submission.UpdatedAt = now
 				updateSubmissionReceiptLocked(

@@ -21,19 +21,23 @@ const (
 )
 
 type SessionSubmission struct {
-	CommandID             basesession.CommandID                  `json:"commandID"`
-	ExecutionID           ExecutionID                            `json:"executionID"`
-	InputCommandID        basesession.CommandID                  `json:"inputCommandID,omitempty"`
-	StartCommandID        basesession.CommandID                  `json:"startCommandID"`
-	Origin                WorkflowExecutionOrigin                `json:"origin"`
-	Program               ProgramSnapshot                        `json:"program"`
-	ExecutionLimits       *ExecutionBudget                       `json:"executionLimits,omitempty"`
-	PreparedInput         *basesession.PreparedConversationInput `json:"preparedInput,omitempty"`
-	AdmittedInputBoundary *basesession.ConversationBoundary      `json:"admittedInputBoundary,omitempty"`
-	State                 SessionSubmissionState                 `json:"state"`
-	Error                 *SanitizedError                        `json:"error,omitempty"`
-	CreatedAt             time.Time                              `json:"createdAt"`
-	UpdatedAt             time.Time                              `json:"updatedAt"`
+	CommandID                           basesession.CommandID                  `json:"commandID"`
+	ExecutionID                         ExecutionID                            `json:"executionID"`
+	InputCommandID                      basesession.CommandID                  `json:"inputCommandID,omitempty"`
+	StartCommandID                      basesession.CommandID                  `json:"startCommandID"`
+	Origin                              WorkflowExecutionOrigin                `json:"origin"`
+	Program                             ProgramSnapshot                        `json:"program"`
+	ExecutionLimits                     *ExecutionBudget                       `json:"executionLimits,omitempty"`
+	PreparedInput                       *basesession.PreparedConversationInput `json:"preparedInput,omitempty"`
+	AdmittedInputBoundary               *basesession.ConversationBoundary      `json:"admittedInputBoundary,omitempty"`
+	SessionDefaults                     *basesession.SessionConfiguration      `json:"sessionDefaults,omitempty"`
+	SessionDefaultsCommandID            basesession.CommandID                  `json:"sessionDefaultsCommandID,omitempty"`
+	SessionDefaultsExpectedBaseRevision *basesession.Revision                  `json:"sessionDefaultsExpectedBaseRevision,omitempty"`
+	DestinationPreferenceChanges        []WorkflowDestinationOverride          `json:"destinationPreferenceChanges,omitempty"`
+	State                               SessionSubmissionState                 `json:"state"`
+	Error                               *SanitizedError                        `json:"error,omitempty"`
+	CreatedAt                           time.Time                              `json:"createdAt"`
+	UpdatedAt                           time.Time                              `json:"updatedAt"`
 }
 
 func (s SessionSubmissionState) Terminal() bool {
@@ -80,6 +84,34 @@ func (s SessionSubmission) Validate(sessionID basesession.SessionID) error {
 	}
 	if s.ExecutionLimits != nil {
 		if err := s.ExecutionLimits.Validate(); err != nil {
+			return err
+		}
+	}
+	if s.SessionDefaults != nil {
+		if s.Origin.Foreground {
+			return errors.New(
+				"foreground workflow submission has duplicate Session default intent",
+			)
+		}
+		if err := basesession.ValidateID(
+			"workflow submission Session defaults command id",
+			string(s.SessionDefaultsCommandID),
+		); err != nil {
+			return err
+		}
+		if s.SessionDefaultsExpectedBaseRevision == nil {
+			return errors.New(
+				"workflow submission Session defaults has no expected Base revision",
+			)
+		}
+	} else if s.SessionDefaultsCommandID != "" ||
+		s.SessionDefaultsExpectedBaseRevision != nil {
+		return errors.New(
+			"workflow submission has Session-default command facts without defaults",
+		)
+	}
+	for _, preference := range s.DestinationPreferenceChanges {
+		if err := preference.Validate(); err != nil {
 			return err
 		}
 	}
@@ -136,7 +168,11 @@ func (s SessionSubmission) Validate(sessionID basesession.SessionID) error {
 			s.ExecutionLimits != nil ||
 			s.Program.InterpreterID != "" ||
 			s.Program.InterpreterVersion != 0 ||
-			len(s.Program.Payload) != 0 {
+			len(s.Program.Payload) != 0 ||
+			s.SessionDefaults != nil ||
+			s.SessionDefaultsCommandID != "" ||
+			s.SessionDefaultsExpectedBaseRevision != nil ||
+			len(s.DestinationPreferenceChanges) != 0 {
 			return errors.New(
 				"started workflow submission retains active admission payload",
 			)
@@ -147,7 +183,11 @@ func (s SessionSubmission) Validate(sessionID basesession.SessionID) error {
 			s.ExecutionLimits != nil ||
 			s.Program.InterpreterID != "" ||
 			s.Program.InterpreterVersion != 0 ||
-			len(s.Program.Payload) != 0 {
+			len(s.Program.Payload) != 0 ||
+			s.SessionDefaults != nil ||
+			s.SessionDefaultsCommandID != "" ||
+			s.SessionDefaultsExpectedBaseRevision != nil ||
+			len(s.DestinationPreferenceChanges) != 0 {
 			return errors.New(
 				"failed workflow submission has invalid terminal facts",
 			)
@@ -290,6 +330,34 @@ func (r *Runtime) SubmitSessionWork(
 			"non-foreground workflow submission cannot admit conversation input",
 		)
 	}
+	if command.SessionDefaults != nil {
+		if command.Origin.Foreground {
+			return nil, errors.New(
+				"foreground workflow submission cannot carry a second Session defaults command",
+			)
+		}
+		if err := basesession.ValidateID(
+			"workflow submission Session defaults command id",
+			string(command.SessionDefaultsCommandID),
+		); err != nil {
+			return nil, err
+		}
+		if command.SessionDefaultsExpectedBaseRevision == nil {
+			return nil, errors.New(
+				"workflow submission Session defaults requires an expected Base revision",
+			)
+		}
+	} else if command.SessionDefaultsCommandID != "" ||
+		command.SessionDefaultsExpectedBaseRevision != nil {
+		return nil, errors.New(
+			"workflow submission has Session-default command facts without defaults",
+		)
+	}
+	for _, preference := range command.DestinationPreferenceChanges {
+		if err := preference.Validate(); err != nil {
+			return nil, err
+		}
+	}
 
 	receipt, err := r.changeSession(
 		ctx,
@@ -362,9 +430,19 @@ func (r *Runtime) SubmitSessionWork(
 				ExecutionLimits:       command.ExecutionLimits,
 				PreparedInput:         command.PreparedInput,
 				AdmittedInputBoundary: admittedInputBoundary,
-				State:                 SessionSubmissionStateStarting,
-				CreatedAt:             now,
-				UpdatedAt:             now,
+				SessionDefaults: jsonutil.CloneJSONInValue(
+					command.SessionDefaults,
+				),
+				SessionDefaultsCommandID: command.SessionDefaultsCommandID,
+				SessionDefaultsExpectedBaseRevision: jsonutil.CloneJSONInValue(
+					command.SessionDefaultsExpectedBaseRevision,
+				),
+				DestinationPreferenceChanges: jsonutil.CloneJSONInValue(
+					command.DestinationPreferenceChanges,
+				),
+				State:     SessionSubmissionStateStarting,
+				CreatedAt: now,
+				UpdatedAt: now,
 			}
 			if command.Origin.Foreground {
 				submission.State = SessionSubmissionStatePendingInput
@@ -470,6 +548,47 @@ func (r *Runtime) dispatchSubmission(
 	if service == nil {
 		r.scheduleSubmission(ctx, sessionID, commandID)
 		return
+	}
+
+	if submission.SessionDefaults != nil {
+		receipt, defaultsErr := service.UpdateSessionConfiguration(
+			ctx,
+			basesession.UpdateSessionConfigurationCommand{
+				Meta: basesession.CommandMeta{
+					ID:                      submission.SessionDefaultsCommandID,
+					ExpectedSessionRevision: submission.SessionDefaultsExpectedBaseRevision,
+				},
+				SessionID: sessionID,
+				Defaults:  *submission.SessionDefaults,
+			},
+		)
+		if defaultsErr != nil {
+			r.scheduleSubmission(ctx, sessionID, commandID)
+			return
+		}
+		if receipt == nil || !receipt.Accepted {
+			message := "Base Session defaults update was rejected"
+			if receipt != nil && receipt.Message != "" {
+				message = receipt.Message
+			}
+			r.failSubmission(
+				ctx,
+				sessionID,
+				commandID,
+				"submission_defaults_rejected",
+				errors.New(message),
+			)
+			return
+		}
+		base, readErr := service.GetSession(ctx, sessionID)
+		if readErr != nil {
+			r.scheduleSubmission(ctx, sessionID, commandID)
+			return
+		}
+		if syncErr := r.SynchronizeBaseSession(ctx, base); syncErr != nil {
+			r.scheduleSubmission(ctx, sessionID, commandID)
+			return
+		}
 	}
 
 	if submission.Origin.Foreground {
@@ -676,6 +795,9 @@ func (r *Runtime) markSubmissionStarting(
 
 	previous := jsonutil.CloneJSONInValue(*session)
 	submission.State = SessionSubmissionStateStarting
+	submission.SessionDefaults = nil
+	submission.SessionDefaultsCommandID = ""
+	submission.SessionDefaultsExpectedBaseRevision = nil
 	submission.PreparedInput = nil
 	submission.UpdatedAt = r.now()
 	r.touchSessionLocked(session)
@@ -716,6 +838,15 @@ func (r *Runtime) completeSubmission(
 	previous := jsonutil.CloneJSONInValue(*session)
 	submission.State = SessionSubmissionStateStarted
 	submission.ExecutionID = executionID
+	if len(submission.DestinationPreferenceChanges) != 0 {
+		applyWorkflowDestinationPreferenceChangesLocked(
+			session,
+			submission.Origin.Workflow.Selection(),
+			submission.DestinationPreferenceChanges,
+			r.now(),
+		)
+	}
+	submission.DestinationPreferenceChanges = nil
 	submission.Program = ProgramSnapshot{}
 	submission.PreparedInput = nil
 	submission.ExecutionLimits = nil
@@ -779,6 +910,10 @@ func (r *Runtime) failSubmission(
 	submission.Program = ProgramSnapshot{}
 	submission.PreparedInput = nil
 	submission.ExecutionLimits = nil
+	submission.SessionDefaults = nil
+	submission.SessionDefaultsCommandID = ""
+	submission.SessionDefaultsExpectedBaseRevision = nil
+	submission.DestinationPreferenceChanges = nil
 	submission.Error = failure
 	submission.UpdatedAt = r.now()
 	if session.ForegroundSubmissionID == commandID {
@@ -837,9 +972,21 @@ func (r *Runtime) normalizeSessionSubmissionsLocked(
 		if submission.State == SessionSubmissionStateStarting &&
 			mutableSessionExecution(session, submission.ExecutionID) != nil {
 			submission.State = SessionSubmissionStateStarted
+			if len(submission.DestinationPreferenceChanges) != 0 {
+				applyWorkflowDestinationPreferenceChangesLocked(
+					session,
+					submission.Origin.Workflow.Selection(),
+					submission.DestinationPreferenceChanges,
+					r.now(),
+				)
+			}
+			submission.DestinationPreferenceChanges = nil
 			submission.Program = ProgramSnapshot{}
 			submission.PreparedInput = nil
 			submission.ExecutionLimits = nil
+			submission.SessionDefaults = nil
+			submission.SessionDefaultsCommandID = ""
+			submission.SessionDefaultsExpectedBaseRevision = nil
 			submission.Error = nil
 			submission.UpdatedAt = r.now()
 			updateSubmissionReceiptLocked(

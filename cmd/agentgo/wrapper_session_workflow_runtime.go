@@ -125,6 +125,19 @@ func (w *WorkflowSessionWrapper) Submit(
 	return service.Submit(context.Background(), command)
 }
 
+func (w *WorkflowSessionWrapper) ApplySessionPreferencesAndSubmit(
+	command workflowruntime.ApplySessionPreferencesAndSubmitCommand,
+) (*workflowruntime.SessionCommandReceipt, error) {
+	service, err := w.unifiedSessionService()
+	if err != nil {
+		return nil, err
+	}
+	return service.ApplySessionPreferencesAndSubmit(
+		context.Background(),
+		command,
+	)
+}
+
 func (w *WorkflowSessionWrapper) EditAndResend(
 	command workflowruntime.SubmitCommand,
 ) (*workflowruntime.SessionCommandReceipt, error) {
@@ -246,6 +259,22 @@ func (w *WorkflowSessionWrapper) ListWorkflowBindingOptions(
 			service *workflowruntime.SessionService,
 		) ([]workflowruntime.WorkflowBindingOption, error) {
 			return service.ListWorkflowBindingOptions(
+				context.Background(),
+				request,
+			)
+		},
+	)
+}
+
+func (w *WorkflowSessionWrapper) ListWorkflowDestinationOptions(
+	request workflowruntime.WorkflowDestinationOptionRequest,
+) ([]workflowruntime.WorkflowDestinationTargetChoice, error) {
+	return withUnifiedSessionService(
+		w,
+		func(
+			service *workflowruntime.SessionService,
+		) ([]workflowruntime.WorkflowDestinationTargetChoice, error) {
+			return service.ListWorkflowDestinationOptions(
 				context.Background(),
 				request,
 			)

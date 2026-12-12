@@ -99,6 +99,56 @@ type SubmitCommand struct {
 	ResultSource              *WorkflowResultSourceReference                       `json:"resultSource,omitempty"`
 }
 
+// SessionSubmissionRequest is the submission portion of one atomic
+// preference-and-submit command. SessionDefaults is intentionally owned by
+// the enclosing command, so the admitted Execution captures the same
+// effective configuration that becomes the Session default.
+type SessionSubmissionRequest struct {
+	ExecutionID               workflowsessionRuntime.ExecutionID                   `json:"executionID,omitempty"`
+	Input                     SubmitInput                                          `json:"input"`
+	Workflow                  *WorkflowSelectionRequest                            `json:"workflowSelection,omitempty"`
+	Bindings                  map[string]basesession.ArtifactSelection             `json:"bindings,omitempty"`
+	Limits                    *SubmitLimits                                        `json:"limits,omitempty"`
+	DestinationOverrides      []workflowsessionRuntime.WorkflowDestinationOverride `json:"destinationOverrides,omitempty"`
+	ReplaceMessageID          basesession.MessageID                                `json:"replaceMessageID,omitempty"`
+	CarryForwardToolResultIDs []basesession.ToolResultID                           `json:"carryForwardToolResultIDs,omitempty"`
+	ResultSource              *WorkflowResultSourceReference                       `json:"resultSource,omitempty"`
+}
+
+func (v SessionSubmissionRequest) submitCommand(
+	meta SessionCommandMeta,
+	sessionID basesession.SessionID,
+	defaults *basesession.SessionConfiguration,
+) SubmitCommand {
+	return SubmitCommand{
+		Meta:                      meta,
+		SessionID:                 sessionID,
+		ExecutionID:               v.ExecutionID,
+		Input:                     v.Input,
+		Configuration:             defaults,
+		Workflow:                  v.Workflow,
+		Bindings:                  v.Bindings,
+		Limits:                    v.Limits,
+		DestinationOverrides:      v.DestinationOverrides,
+		ReplaceMessageID:          v.ReplaceMessageID,
+		CarryForwardToolResultIDs: v.CarryForwardToolResultIDs,
+		ResultSource:              v.ResultSource,
+	}
+}
+
+// ApplySessionPreferencesAndSubmitCommand is the public durable command for
+// one user action that saves Session defaults, changes destination
+// preferences, and starts new work. Internal Base commands use deterministic
+// derived identities. The public Meta.ID remains the sole retry identity.
+type ApplySessionPreferencesAndSubmitCommand struct {
+	Meta                   SessionCommandMeta                                   `json:"meta"`
+	SessionID              basesession.SessionID                                `json:"sessionID"`
+	Title                  string                                               `json:"title,omitempty"`
+	SessionDefaults        *basesession.SessionConfiguration                    `json:"sessionDefaults,omitempty"`
+	DestinationPreferences []workflowsessionRuntime.WorkflowDestinationOverride `json:"destinationPreferences,omitempty"`
+	Submission             SessionSubmissionRequest                             `json:"submission"`
+}
+
 // SessionSubmitCommandIdentity is the caller-owned durable identity for a
 // unified submission. It deliberately excludes generated message, Base
 // subcommand, and Execution identities.
@@ -587,362 +637,89 @@ func (s *SessionService) AcceptTriggerEvent(
 	return s.workflowCommandResult(ctx, command.SessionID, receipt, err)
 }
 
-func (s *SessionService) Submit(
+func (s *SessionService) ApplySessionPreferencesAndSubmit(
 	ctx context.Context,
-	command SubmitCommand,
+	command ApplySessionPreferencesAndSubmitCommand,
 ) (*SessionCommandReceipt, error) {
 	if err := command.Meta.Validate(); err != nil {
 		return nil, err
 	}
-	if command.SessionID == "" {
-		return nil, errors.New("submission session id is required")
-	}
-	if len(command.Input.Data) != 0 && !command.Input.Data.Valid() {
-		return nil, errors.New("submission data is not canonical json")
-	}
-	if err := command.Limits.Validate(); err != nil {
-		return nil, err
-	}
-	for _, override := range command.DestinationOverrides {
-		if err := override.Validate(); err != nil {
-			return nil, err
-		}
-	}
-
-	identity := SessionSubmitCommandIdentity(command)
-	if existing, found, err := s.workflow.FindCommandReceipt(
-		ctx,
-		command.SessionID,
-		command.Meta.workflowMeta(command.Meta.ID),
-		identity,
-	); err != nil || found {
-		if err != nil {
-			return nil, err
-		}
-		return s.receipt(ctx, command.SessionID, nil, existing), nil
-	}
-
-	if command.Workflow != nil {
-		selectionReceipt, selectionErr := s.SelectWorkflow(
-			ctx,
-			SessionCommandMeta{
-				ID:                        derivedCommandID(command.Meta.ID, "select-workflow"),
-				ExpectedBaseRevision:      command.Meta.ExpectedBaseRevision,
-				ExpectedWorkflowRevision:  command.Meta.ExpectedWorkflowRevision,
-				ExpectedBindingGeneration: command.Meta.ExpectedBindingGeneration,
-			},
-			command.SessionID,
-			*command.Workflow,
-		)
-		if selectionErr != nil {
-			return preparationRejectedReceipt(
-				command.Meta,
-				command.SessionID,
-				SessionCommandRejectionOwnerWorkflow,
-				selectionErr,
-			), nil
-		}
-		if selectionReceipt == nil {
-			return nil, errors.New(
-				"workflow selection returned no command receipt",
-			)
-		}
-		if !selectionReceipt.Accepted {
-			selectionReceipt.CommandID = command.Meta.ID
-			return selectionReceipt, nil
-		}
-		command.Meta.ExpectedWorkflowRevision = nil
-		command.Meta.ExpectedBindingGeneration = nil
-	}
-
-	baseSession, err := s.base.GetSession(ctx, command.SessionID)
-	if err != nil {
-		return nil, err
-	}
-	if command.Meta.ExpectedBaseRevision != nil &&
-		*command.Meta.ExpectedBaseRevision != baseSession.Revision {
-		return nil, fmt.Errorf(
-			"base session revision mismatch: expected %d, current %d",
-			*command.Meta.ExpectedBaseRevision,
-			baseSession.Revision,
-		)
-	}
-
-	selection, err := s.workflow.GetWorkflowSelection(ctx, command.SessionID)
-	if err != nil {
-		return nil, err
-	}
-	if command.Meta.ExpectedBindingGeneration != nil &&
-		*command.Meta.ExpectedBindingGeneration != selection.Generation {
-		return nil, fmt.Errorf(
-			"workflow binding generation mismatch: expected %d, current %d",
-			*command.Meta.ExpectedBindingGeneration,
-			selection.Generation,
-		)
-	}
-
-	executionID := command.ExecutionID
-	if executionID == "" {
-		executionID = workflowsessionRuntime.ExecutionID(
-			"workflow-submission:" + string(command.Meta.ID),
-		)
-	}
 	if err := basesession.ValidateID(
-		"workflow submission execution id",
-		string(executionID),
+		"workflow session id",
+		string(command.SessionID),
 	); err != nil {
 		return nil, err
 	}
-
-	messageInput := command.Input.Message
-	if command.ResultSource != nil {
-		if messageInput == nil {
-			return nil, errors.New(
-				"result-derived source requires shared message input",
-			)
+	for _, preference := range command.DestinationPreferences {
+		if err := preference.Validate(); err != nil {
+			return nil, err
 		}
-		if err := s.validateResultSource(
-			ctx,
-			command.SessionID,
-			*command.ResultSource,
-		); err != nil {
-			return preparationRejectedReceipt(
-				command.Meta,
-				command.SessionID,
-				SessionCommandRejectionOwnerExecution,
-				err,
-			), nil
-		}
-		value := *messageInput
-		value.Source = &basesession.MessageSourceReference{
-			Namespace: "workflowSession",
-			Kind:      "executionResult",
-			Reference: string(command.ResultSource.ExecutionID),
-		}
-		messageInput = &value
 	}
 
-	var (
-		preparedInput *basesession.PreparedConversationInput
-		interaction   *workflowsessionRuntime.WorkflowInteraction
-	)
-	effectiveConfiguration := baseSession.Defaults
-	if messageInput != nil {
-		boundary := basesession.ConversationBoundaryForSession(baseSession)
-		owner := basesession.TurnOwner{
-			Category: basesession.TurnOwnerCategoryExternal,
-			ID:       "workflow-execution:" + string(executionID),
+	created := false
+	if _, err := s.base.GetSession(ctx, command.SessionID); err != nil {
+		if !errors.Is(err, basesession.ErrSessionNotFound) {
+			return nil, err
 		}
-		prepared, prepareErr := s.base.PrepareConversationInput(
+
+		defaults := basesession.SessionConfiguration{}
+		if command.SessionDefaults != nil {
+			defaults = jsonutil.CloneJSONInValue(*command.SessionDefaults)
+		}
+		receipt, createErr := s.CreateSession(
 			ctx,
-			basesession.PrepareConversationInputRequest{
-				SessionID:                 command.SessionID,
-				Owner:                     owner,
-				MessageID:                 basesession.MessageID("workflow-message:" + string(command.Meta.ID)),
-				Input:                     *messageInput,
-				Defaults:                  command.Configuration,
-				Boundary:                  &boundary,
-				ReplaceMessageID:          command.ReplaceMessageID,
-				CarryForwardToolResultIDs: command.CarryForwardToolResultIDs,
+			CreateSessionCommand{
+				Meta: SessionCommandMeta{
+					ID: derivedCommandID(
+						command.Meta.ID,
+						"apply-preferences-create",
+					),
+				},
+				SessionID: command.SessionID,
+				Title:     command.Title,
+				Defaults:  defaults,
+				Workflow:  command.Submission.Workflow,
 			},
 		)
-		if prepareErr != nil {
-			return preparationRejectedReceipt(
-				command.Meta,
-				command.SessionID,
-				SessionCommandRejectionOwnerBase,
-				prepareErr,
-			), nil
+		if createErr != nil {
+			return nil, createErr
 		}
-		history, historyErr := basesession.HistoryForPreparedConversationInput(
-			baseSession,
-			prepared,
-		)
-		if historyErr != nil {
-			return preparationRejectedReceipt(
-				command.Meta,
-				command.SessionID,
-				SessionCommandRejectionOwnerConversation,
-				historyErr,
-			), nil
-		}
-		preparedInput = &prepared
-		effectiveConfiguration = prepared.Defaults
-		interaction = &workflowsessionRuntime.WorkflowInteraction{
-			Message:      &prepared.Current,
-			Conversation: &prepared.ResultBoundary,
-			History:      history,
-		}
-	} else if command.Configuration != nil {
-		preparedConfiguration, prepareErr := s.base.PrepareInvocationConfiguration(
-			ctx,
-			command.SessionID,
-			*command.Configuration,
-		)
-		if prepareErr != nil {
-			return preparationRejectedReceipt(
-				command.Meta,
-				command.SessionID,
-				SessionCommandRejectionOwnerBase,
-				prepareErr,
-			), nil
-		}
-		effectiveConfiguration = preparedConfiguration
-	}
-	preferences, _, preferenceErr := s.workflow.GetWorkflowDestinationPreferences(
-		ctx,
-		command.SessionID,
-		selection.Workflow,
-	)
-	if preferenceErr != nil {
-		return preparationRejectedReceipt(
-			command.Meta,
-			command.SessionID,
-			SessionCommandRejectionOwnerWorkflow,
-			preferenceErr,
-		), nil
-	}
-	effectiveOverrides := mergeSubmissionDestinationOverrides(
-		preferences.Overrides,
-		command.DestinationOverrides,
-	)
-
-	bindings := s.effectiveWorkflowBindings(
-		selection.Bindings,
-		effectiveConfiguration,
-		command.Bindings,
-	)
-	bindings, err = applyWorkflowBindingDestinationOverrides(
-		bindings,
-		effectiveOverrides,
-	)
-	if err != nil {
-		return preparationRejectedReceipt(
-			command.Meta,
-			command.SessionID,
-			SessionCommandRejectionOwnerBinding,
-			err,
-		), nil
-	}
-
-	var turnLimits *basesession.TurnLimits
-	var executionLimits *workflowsessionRuntime.ExecutionBudget
-	if command.Limits != nil {
-		turnLimits = command.Limits.Turn
-		executionLimits = command.Limits.Execution
-	}
-
-	input := command.Input.Data
-	if len(input) == 0 {
-		input = jsonutil.MustCanonicalValue(map[string]any{})
-	}
-	attachmentInputs, err := s.prepareWorkflowAttachmentInputs(
-		ctx,
-		command.SessionID,
-		command.Meta.ID,
-		command.Input.Attachments,
-	)
-	if err != nil {
-		return preparationRejectedReceipt(
-			command.Meta,
-			command.SessionID,
-			SessionCommandRejectionOwnerWorkflow,
-			err,
-		), nil
-	}
-	defaults := basesession.InvocationDefaultsFromConfiguration(
-		effectiveConfiguration,
-	)
-	program, err := s.admission.PrepareWorkflow(
-		ctx,
-		PreparationRequest{
-			Workflow:             selection.Workflow,
-			Input:                input,
-			Bindings:             bindings,
-			Interaction:          interaction,
-			InvocationDefaults:   &defaults,
-			TurnLimits:           turnLimits,
-			DestinationOverrides: effectiveOverrides,
-			AttachmentInputs:     attachmentInputs,
-		},
-	)
-	if err != nil {
-		return preparationRejectedReceipt(
-			command.Meta,
-			command.SessionID,
-			SessionCommandRejectionOwnerWorkflow,
-			err,
-		), nil
-	}
-	if program.Artifact == nil {
-		return nil, errors.New("prepared Workflow has no artifact pin")
-	}
-
-	replacesExecutionID, err := s.executionForReplacement(
-		ctx,
-		command.SessionID,
-		command.ReplaceMessageID,
-	)
-	if err != nil {
-		return preparationRejectedReceipt(
-			command.Meta,
-			command.SessionID,
-			SessionCommandRejectionOwnerWorkflow,
-			err,
-		), nil
-	}
-	origin := &workflowsessionRuntime.WorkflowExecutionOrigin{
-		Workflow:            *program.Artifact,
-		BindingGeneration:   selection.Generation,
-		Bindings:            bindings,
-		Foreground:          preparedInput != nil,
-		ReplacesMessageID:   command.ReplaceMessageID,
-		ReplacesExecutionID: replacesExecutionID,
-	}
-	if preparedInput != nil {
-		origin.InputMessageID = preparedInput.Current.ID
-	}
-	option, optionErr := s.workflowCatalogOptionFor(
-		ctx,
-		selection.Workflow,
-	)
-	if optionErr == nil {
-		p, err := workflowsessionRuntime.WorkflowProgramFromSnapshot(program)
-		if err != nil {
-			origin.Display = &workflowsessionRuntime.WorkflowExecutionDisplay{
-				WorkflowName:        option.DisplayName,
-				WorkflowDescription: option.Description,
+		if receipt == nil || !receipt.Accepted {
+			if receipt != nil {
+				receipt.CommandID = command.Meta.ID
 			}
-		} else {
-			origin.Display = workflowExecutionDisplayFromProgram(option, p)
+			return receipt, nil
 		}
-
-	}
-	origin.Invocation = &workflowsessionRuntime.WorkflowInvocation{
-		Input:                input,
-		Configuration:        effectiveConfiguration,
-		DestinationOverrides: effectiveOverrides,
-		TurnLimits:           turnLimits,
-		ExecutionLimits:      executionLimits,
+		if receipt.Pending {
+			receipt.CommandID = command.Meta.ID
+			return receipt, nil
+		}
+		created = true
 	}
 
-	workflowReceipt, err := s.workflow.SubmitSessionWork(
+	submission := command.Submission.submitCommand(
+		command.Meta,
+		command.SessionID,
+		command.SessionDefaults,
+	)
+	return s.submit(
 		ctx,
-		workflowsessionRuntime.SubmitSessionWorkCommand{
-			Meta:               command.Meta.workflowMeta(command.Meta.ID),
-			SessionID:          command.SessionID,
-			ExecutionID:        executionID,
-			Program:            program,
-			Origin:             *origin,
-			PreparedInput:      preparedInput,
-			ExecutionLimits:    executionLimits,
-			SubmissionIdentity: identity,
+		submission,
+		sessionSubmitOptions{
+			identity:                     command,
+			destinationPreferenceChanges: command.DestinationPreferences,
+			persistDirectSessionDefaults: command.SessionDefaults != nil && !created,
 		},
 	)
-	if err != nil {
-		return nil, err
-	}
-	return s.receipt(ctx, command.SessionID, nil, workflowReceipt), nil
+}
+
+func (s *SessionService) Submit(
+	ctx context.Context,
+	command SubmitCommand,
+) (*SessionCommandReceipt, error) {
+	return s.submit(ctx, command, sessionSubmitOptions{
+		identity: SessionSubmitCommandIdentity(command),
+	})
 }
 
 func (s *SessionService) EditAndResend(
@@ -1621,6 +1398,416 @@ func (s *SessionService) ExecuteWorkItems(
 ) (*workflowsessionRuntime.CommandReceipt, error) {
 	receipt, err := s.workflow.ExecuteWorkItems(ctx, command)
 	return s.workflowCommandResult(ctx, command.SessionID, receipt, err)
+}
+
+type sessionSubmitOptions struct {
+	identity                     any
+	destinationPreferenceChanges []workflowsessionRuntime.WorkflowDestinationOverride
+	persistDirectSessionDefaults bool
+}
+
+func (s *SessionService) submit(
+	ctx context.Context,
+	command SubmitCommand,
+	options sessionSubmitOptions,
+) (*SessionCommandReceipt, error) {
+	if err := command.Meta.Validate(); err != nil {
+		return nil, err
+	}
+	if command.SessionID == "" {
+		return nil, errors.New("submission session id is required")
+	}
+	if len(command.Input.Data) != 0 && !command.Input.Data.Valid() {
+		return nil, errors.New("submission data is not canonical json")
+	}
+	if err := command.Limits.Validate(); err != nil {
+		return nil, err
+	}
+	for _, override := range command.DestinationOverrides {
+		if err := override.Validate(); err != nil {
+			return nil, err
+		}
+	}
+	for _, preference := range options.destinationPreferenceChanges {
+		if err := preference.Validate(); err != nil {
+			return nil, err
+		}
+	}
+	identity := options.identity
+	if identity == nil {
+		identity = SessionSubmitCommandIdentity(command)
+	}
+	if existing, found, err := s.workflow.FindCommandReceipt(
+		ctx,
+		command.SessionID,
+		command.Meta.workflowMeta(command.Meta.ID),
+		identity,
+	); err != nil || found {
+		if err != nil {
+			return nil, err
+		}
+		return s.receipt(ctx, command.SessionID, nil, existing), nil
+	}
+
+	if command.Workflow != nil {
+		selectionReceipt, selectionErr := s.SelectWorkflow(
+			ctx,
+			SessionCommandMeta{
+				ID:                        derivedCommandID(command.Meta.ID, "select-workflow"),
+				ExpectedBaseRevision:      command.Meta.ExpectedBaseRevision,
+				ExpectedWorkflowRevision:  command.Meta.ExpectedWorkflowRevision,
+				ExpectedBindingGeneration: command.Meta.ExpectedBindingGeneration,
+			},
+			command.SessionID,
+			*command.Workflow,
+		)
+		if selectionErr != nil {
+			return preparationRejectedReceipt(
+				command.Meta,
+				command.SessionID,
+				SessionCommandRejectionOwnerWorkflow,
+				selectionErr,
+			), nil
+		}
+		if selectionReceipt == nil {
+			return nil, errors.New(
+				"workflow selection returned no command receipt",
+			)
+		}
+		if !selectionReceipt.Accepted {
+			selectionReceipt.CommandID = command.Meta.ID
+			return selectionReceipt, nil
+		}
+		command.Meta.ExpectedWorkflowRevision = nil
+		command.Meta.ExpectedBindingGeneration = nil
+	}
+
+	baseSession, err := s.base.GetSession(ctx, command.SessionID)
+	if err != nil {
+		return nil, err
+	}
+	if command.Meta.ExpectedBaseRevision != nil &&
+		*command.Meta.ExpectedBaseRevision != baseSession.Revision {
+		return nil, fmt.Errorf(
+			"base session revision mismatch: expected %d, current %d",
+			*command.Meta.ExpectedBaseRevision,
+			baseSession.Revision,
+		)
+	}
+
+	selection, err := s.workflow.GetWorkflowSelection(ctx, command.SessionID)
+	if err != nil {
+		return nil, err
+	}
+	if command.Meta.ExpectedBindingGeneration != nil &&
+		*command.Meta.ExpectedBindingGeneration != selection.Generation {
+		return nil, fmt.Errorf(
+			"workflow binding generation mismatch: expected %d, current %d",
+			*command.Meta.ExpectedBindingGeneration,
+			selection.Generation,
+		)
+	}
+
+	executionID := command.ExecutionID
+	if executionID == "" {
+		executionID = workflowsessionRuntime.ExecutionID(
+			"workflow-submission:" + string(command.Meta.ID),
+		)
+	}
+	if err := basesession.ValidateID(
+		"workflow submission execution id",
+		string(executionID),
+	); err != nil {
+		return nil, err
+	}
+	baseRevisionBeforePreparation := baseSession.Revision
+
+	messageInput := command.Input.Message
+	if command.ResultSource != nil {
+		if messageInput == nil {
+			return nil, errors.New(
+				"result-derived source requires shared message input",
+			)
+		}
+		if err := s.validateResultSource(
+			ctx,
+			command.SessionID,
+			*command.ResultSource,
+		); err != nil {
+			return preparationRejectedReceipt(
+				command.Meta,
+				command.SessionID,
+				SessionCommandRejectionOwnerExecution,
+				err,
+			), nil
+		}
+		value := *messageInput
+		value.Source = &basesession.MessageSourceReference{
+			Namespace: "workflowSession",
+			Kind:      "executionResult",
+			Reference: string(command.ResultSource.ExecutionID),
+		}
+		messageInput = &value
+	}
+
+	var (
+		preparedInput *basesession.PreparedConversationInput
+		interaction   *workflowsessionRuntime.WorkflowInteraction
+	)
+	effectiveConfiguration := baseSession.Defaults
+	if messageInput != nil {
+		boundary := basesession.ConversationBoundaryForSession(baseSession)
+		owner := basesession.TurnOwner{
+			Category: basesession.TurnOwnerCategoryExternal,
+			ID:       "workflow-execution:" + string(executionID),
+		}
+		prepared, prepareErr := s.base.PrepareConversationInput(
+			ctx,
+			basesession.PrepareConversationInputRequest{
+				SessionID:                 command.SessionID,
+				Owner:                     owner,
+				MessageID:                 basesession.MessageID("workflow-message:" + string(command.Meta.ID)),
+				Input:                     *messageInput,
+				Defaults:                  command.Configuration,
+				Boundary:                  &boundary,
+				ReplaceMessageID:          command.ReplaceMessageID,
+				CarryForwardToolResultIDs: command.CarryForwardToolResultIDs,
+			},
+		)
+		if prepareErr != nil {
+			return preparationRejectedReceipt(
+				command.Meta,
+				command.SessionID,
+				SessionCommandRejectionOwnerBase,
+				prepareErr,
+			), nil
+		}
+		history, historyErr := basesession.HistoryForPreparedConversationInput(
+			baseSession,
+			prepared,
+		)
+		if historyErr != nil {
+			return preparationRejectedReceipt(
+				command.Meta,
+				command.SessionID,
+				SessionCommandRejectionOwnerConversation,
+				historyErr,
+			), nil
+		}
+		preparedInput = &prepared
+		effectiveConfiguration = prepared.Defaults
+		interaction = &workflowsessionRuntime.WorkflowInteraction{
+			Message:      &prepared.Current,
+			Conversation: &prepared.ResultBoundary,
+			History:      history,
+		}
+	} else if command.Configuration != nil {
+		var preparedDefaults basesession.SessionConfiguration
+		preparedConfiguration, prepareErr := s.base.PrepareInvocationConfiguration(
+			ctx,
+			command.SessionID,
+			*command.Configuration,
+		)
+		if prepareErr != nil {
+			return preparationRejectedReceipt(
+				command.Meta,
+				command.SessionID,
+				SessionCommandRejectionOwnerBase,
+				prepareErr,
+			), nil
+		}
+		effectiveConfiguration = preparedConfiguration
+		preparedDefaults = preparedConfiguration
+		if options.persistDirectSessionDefaults {
+			value := jsonutil.CloneJSONInValue(preparedDefaults)
+			command.Configuration = &value
+		}
+	}
+
+	var preparedDirectSessionDefaults *basesession.SessionConfiguration
+	if options.persistDirectSessionDefaults && preparedInput == nil && command.Configuration != nil {
+		value := jsonutil.CloneJSONInValue(*command.Configuration)
+		preparedDirectSessionDefaults = &value
+	}
+	preferences, _, preferenceErr := s.workflow.GetWorkflowDestinationPreferences(
+		ctx,
+		command.SessionID,
+		selection.Workflow,
+	)
+	if preferenceErr != nil {
+		return preparationRejectedReceipt(
+			command.Meta,
+			command.SessionID,
+			SessionCommandRejectionOwnerWorkflow,
+			preferenceErr,
+		), nil
+	}
+	preferenceOverrides := preferences.Overrides
+	if len(options.destinationPreferenceChanges) != 0 {
+		preferenceOverrides = workflowsessionRuntime.ApplyWorkflowDestinationPreferenceChanges(
+			preferenceOverrides,
+			options.destinationPreferenceChanges,
+		)
+	}
+	effectiveOverrides := mergeSubmissionDestinationOverrides(
+		preferenceOverrides,
+		command.DestinationOverrides,
+	)
+
+	bindings := s.effectiveWorkflowBindings(
+		selection.Bindings,
+		effectiveConfiguration,
+		command.Bindings,
+	)
+	bindings, err = applyWorkflowBindingDestinationOverrides(
+		bindings,
+		effectiveOverrides,
+	)
+	if err != nil {
+		return preparationRejectedReceipt(
+			command.Meta,
+			command.SessionID,
+			SessionCommandRejectionOwnerBinding,
+			err,
+		), nil
+	}
+
+	var turnLimits *basesession.TurnLimits
+	var executionLimits *workflowsessionRuntime.ExecutionBudget
+	if command.Limits != nil {
+		turnLimits = command.Limits.Turn
+		executionLimits = command.Limits.Execution
+	}
+
+	input := command.Input.Data
+	if len(input) == 0 {
+		input = jsonutil.MustCanonicalValue(map[string]any{})
+	}
+	attachmentInputs, err := s.prepareWorkflowAttachmentInputs(
+		ctx,
+		command.SessionID,
+		command.Meta.ID,
+		command.Input.Attachments,
+	)
+	if err != nil {
+		return preparationRejectedReceipt(
+			command.Meta,
+			command.SessionID,
+			SessionCommandRejectionOwnerWorkflow,
+			err,
+		), nil
+	}
+	defaults := basesession.InvocationDefaultsFromConfiguration(
+		effectiveConfiguration,
+	)
+	program, err := s.admission.PrepareWorkflow(
+		ctx,
+		PreparationRequest{
+			Workflow:             selection.Workflow,
+			Input:                input,
+			Bindings:             bindings,
+			Interaction:          interaction,
+			InvocationDefaults:   &defaults,
+			TurnLimits:           turnLimits,
+			DestinationOverrides: effectiveOverrides,
+			AttachmentInputs:     attachmentInputs,
+		},
+	)
+	if err != nil {
+		return preparationRejectedReceipt(
+			command.Meta,
+			command.SessionID,
+			SessionCommandRejectionOwnerWorkflow,
+			err,
+		), nil
+	}
+	if program.Artifact == nil {
+		return nil, errors.New("prepared Workflow has no artifact pin")
+	}
+
+	replacesExecutionID, err := s.executionForReplacement(
+		ctx,
+		command.SessionID,
+		command.ReplaceMessageID,
+	)
+	if err != nil {
+		return preparationRejectedReceipt(
+			command.Meta,
+			command.SessionID,
+			SessionCommandRejectionOwnerWorkflow,
+			err,
+		), nil
+	}
+	origin := &workflowsessionRuntime.WorkflowExecutionOrigin{
+		Workflow:            *program.Artifact,
+		BindingGeneration:   selection.Generation,
+		Bindings:            bindings,
+		Foreground:          preparedInput != nil,
+		ReplacesMessageID:   command.ReplaceMessageID,
+		ReplacesExecutionID: replacesExecutionID,
+	}
+	if preparedInput != nil {
+		origin.InputMessageID = preparedInput.Current.ID
+	}
+	option, optionErr := s.workflowCatalogOptionFor(
+		ctx,
+		selection.Workflow,
+	)
+	if optionErr == nil {
+		p, err := workflowsessionRuntime.WorkflowProgramFromSnapshot(program)
+		if err != nil {
+			origin.Display = &workflowsessionRuntime.WorkflowExecutionDisplay{
+				WorkflowName:        option.DisplayName,
+				WorkflowDescription: option.Description,
+			}
+		} else {
+			origin.Display = workflowExecutionDisplayFromProgram(option, p)
+		}
+
+	}
+	origin.Invocation = &workflowsessionRuntime.WorkflowInvocation{
+		Input:                input,
+		Configuration:        effectiveConfiguration,
+		DestinationOverrides: effectiveOverrides,
+		TurnLimits:           turnLimits,
+		ExecutionLimits:      executionLimits,
+	}
+
+	var (
+		sessionDefaultsCommandID            basesession.CommandID
+		sessionDefaultsExpectedBaseRevision *basesession.Revision
+	)
+	if preparedDirectSessionDefaults != nil {
+		sessionDefaultsCommandID = derivedCommandID(
+			command.Meta.ID,
+			"submit-session-defaults",
+		)
+		expected := baseRevisionBeforePreparation
+		sessionDefaultsExpectedBaseRevision = &expected
+	}
+	workflowReceipt, err := s.workflow.SubmitSessionWork(
+		ctx,
+		workflowsessionRuntime.SubmitSessionWorkCommand{
+			Meta:                                command.Meta.workflowMeta(command.Meta.ID),
+			SessionID:                           command.SessionID,
+			ExecutionID:                         executionID,
+			Program:                             program,
+			Origin:                              *origin,
+			PreparedInput:                       preparedInput,
+			ExecutionLimits:                     executionLimits,
+			SubmissionIdentity:                  identity,
+			SessionDefaults:                     preparedDirectSessionDefaults,
+			SessionDefaultsCommandID:            sessionDefaultsCommandID,
+			SessionDefaultsExpectedBaseRevision: sessionDefaultsExpectedBaseRevision,
+			DestinationPreferenceChanges: jsonutil.CloneJSONInValue(
+				options.destinationPreferenceChanges,
+			),
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	return s.receipt(ctx, command.SessionID, nil, workflowReceipt), nil
 }
 
 func (s *SessionService) validateResultSource(

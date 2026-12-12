@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"time"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
@@ -200,88 +201,23 @@ func (r *Runtime) GetWorkflowDestinationPreferences(
 	return WorkflowDestinationPreferenceSet{}, false, nil
 }
 
-func (r *Runtime) SetWorkflowDestinationPreferences(
-	ctx context.Context,
-	command SetWorkflowDestinationPreferencesCommand,
-) (*CommandReceipt, error) {
-	if err := basesession.ValidateArtifactSelection(command.Workflow); err != nil {
-		return nil, err
-	}
-	for _, override := range command.Overrides {
-		if err := override.Validate(); err != nil {
-			return nil, err
-		}
-	}
-
-	return r.changeSession(
-		ctx,
-		command.Meta,
-		command.SessionID,
-		command,
-		func(session *Session) (*CommandReceipt, error) {
-			index := -1
-			for current := range session.DestinationPreferences {
-				if session.DestinationPreferences[current].Workflow.RootID ==
-					command.Workflow.RootID &&
-					session.DestinationPreferences[current].Workflow.ArtifactID ==
-						command.Workflow.ArtifactID {
-					index = current
-					break
-				}
-			}
-
-			current := WorkflowDestinationPreferenceSet{
-				Workflow: command.Workflow,
-			}
-			if index >= 0 {
-				current = session.DestinationPreferences[index]
-			}
-			current.Overrides = mergeWorkflowDestinationPreferences(
-				current.Overrides,
-				command.Overrides,
-			)
-			current.UpdatedAt = r.now()
-
-			if len(current.Overrides) == 0 {
-				if index >= 0 {
-					session.DestinationPreferences = append(
-						session.DestinationPreferences[:index],
-						session.DestinationPreferences[index+1:]...,
-					)
-				}
-			} else if index >= 0 {
-				session.DestinationPreferences[index] = current
-			} else {
-				session.DestinationPreferences = append(
-					session.DestinationPreferences,
-					current,
-				)
-			}
-
-			r.touchSessionLocked(session)
-			return &CommandReceipt{
-				CommandID:       command.Meta.ID,
-				Accepted:        true,
-				SessionID:       session.ID,
-				SessionRevision: workflowSessionRevision(session),
-			}, nil
-		},
-	)
-}
-
-func mergeWorkflowDestinationPreferences(
+// ApplyWorkflowDestinationPreferenceChanges applies sparse set and clear
+// changes without mutating the caller's current slice. Clear removes only the
+// named destination preference. It does not mean that an omitted field clears
+// a value.
+func ApplyWorkflowDestinationPreferenceChanges(
 	current []WorkflowDestinationOverride,
 	changes []WorkflowDestinationOverride,
 ) []WorkflowDestinationOverride {
 	if len(changes) == 0 {
-		return current
+		return jsonutil.CloneJSONInValue(current)
 	}
 
-	index := make(map[string]int, len(current))
-	for position, override := range current {
+	output := jsonutil.CloneJSONInValue(current)
+	index := make(map[string]int, len(output))
+	for position, override := range output {
 		index[workflowDestinationPreferenceKey(override)] = position
 	}
-	output := current
 	for _, change := range changes {
 		key := workflowDestinationPreferenceKey(change)
 		position, found := index[key]
@@ -305,6 +241,98 @@ func mergeWorkflowDestinationPreferences(
 		}
 	}
 	return output
+}
+
+func applyWorkflowDestinationPreferenceChangesLocked(
+	session *Session,
+	workflow basesession.ArtifactSelection,
+	changes []WorkflowDestinationOverride,
+	now time.Time,
+) {
+	if session == nil || len(changes) == 0 {
+		return
+	}
+	index := -1
+	for current := range session.DestinationPreferences {
+		if session.DestinationPreferences[current].Workflow.RootID == workflow.RootID &&
+			session.DestinationPreferences[current].Workflow.ArtifactID == workflow.ArtifactID {
+			index = current
+			break
+		}
+	}
+
+	value := WorkflowDestinationPreferenceSet{Workflow: workflow}
+	if index >= 0 {
+		value = session.DestinationPreferences[index]
+	}
+	value.Overrides = ApplyWorkflowDestinationPreferenceChanges(
+		value.Overrides,
+		changes,
+	)
+	value.UpdatedAt = now
+
+	if len(value.Overrides) == 0 {
+		if index >= 0 {
+			session.DestinationPreferences = append(
+				session.DestinationPreferences[:index],
+				session.DestinationPreferences[index+1:]...,
+			)
+		}
+		return
+	}
+	if index >= 0 {
+		session.DestinationPreferences[index] = value
+		return
+	}
+	session.DestinationPreferences = append(
+		session.DestinationPreferences,
+		value,
+	)
+}
+
+func (r *Runtime) SetWorkflowDestinationPreferences(
+	ctx context.Context,
+	command SetWorkflowDestinationPreferencesCommand,
+) (*CommandReceipt, error) {
+	if err := basesession.ValidateArtifactSelection(command.Workflow); err != nil {
+		return nil, err
+	}
+	for _, override := range command.Overrides {
+		if err := override.Validate(); err != nil {
+			return nil, err
+		}
+	}
+
+	return r.changeSession(
+		ctx,
+		command.Meta,
+		command.SessionID,
+		command,
+		func(session *Session) (*CommandReceipt, error) {
+			for current := range session.DestinationPreferences {
+				if session.DestinationPreferences[current].Workflow.RootID ==
+					command.Workflow.RootID &&
+					session.DestinationPreferences[current].Workflow.ArtifactID ==
+						command.Workflow.ArtifactID {
+					break
+				}
+			}
+
+			applyWorkflowDestinationPreferenceChangesLocked(
+				session,
+				command.Workflow,
+				command.Overrides,
+				r.now(),
+			)
+			r.touchSessionLocked(session)
+			return &CommandReceipt{
+				CommandID:       command.Meta.ID,
+				Accepted:        true,
+				SessionID:       session.ID,
+				SessionRevision: workflowSessionRevision(session),
+			}, nil
+		},
+	)
 }
 
 func workflowDestinationPreferenceKey(

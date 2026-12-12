@@ -45,6 +45,10 @@ type BaseTurnService interface {
 		ctx context.Context,
 		command basesession.AdmitConversationInputCommand,
 	) (*basesession.CommandReceipt, error)
+	UpdateSessionConfiguration(
+		ctx context.Context,
+		command basesession.UpdateSessionConfigurationCommand,
+	) (*basesession.CommandReceipt, error)
 	PublishConversation(
 		ctx context.Context,
 		command basesession.PublishConversationCommand,

@@ -1589,14 +1589,18 @@ type ProgramFrameBindingCloser interface {
 }
 
 type SubmitSessionWorkCommand struct {
-	Meta               CommandMeta                            `json:"meta"`
-	SessionID          basesession.SessionID                  `json:"sessionID"`
-	ExecutionID        ExecutionID                            `json:"executionID"`
-	Program            ProgramSnapshot                        `json:"program"`
-	Origin             WorkflowExecutionOrigin                `json:"origin"`
-	ExecutionLimits    *ExecutionBudget                       `json:"executionLimits,omitempty"`
-	PreparedInput      *basesession.PreparedConversationInput `json:"preparedInput,omitempty"`
-	SubmissionIdentity any                                    `json:"-"`
+	Meta                                CommandMeta                            `json:"meta"`
+	SessionID                           basesession.SessionID                  `json:"sessionID"`
+	ExecutionID                         ExecutionID                            `json:"executionID"`
+	Program                             ProgramSnapshot                        `json:"program"`
+	Origin                              WorkflowExecutionOrigin                `json:"origin"`
+	ExecutionLimits                     *ExecutionBudget                       `json:"executionLimits,omitempty"`
+	PreparedInput                       *basesession.PreparedConversationInput `json:"preparedInput,omitempty"`
+	SessionDefaults                     *basesession.SessionConfiguration      `json:"sessionDefaults,omitempty"`
+	SessionDefaultsCommandID            basesession.CommandID                  `json:"sessionDefaultsCommandID,omitempty"`
+	SessionDefaultsExpectedBaseRevision *basesession.Revision                  `json:"sessionDefaultsExpectedBaseRevision,omitempty"`
+	DestinationPreferenceChanges        []WorkflowDestinationOverride          `json:"destinationPreferenceChanges,omitempty"`
+	SubmissionIdentity                  any                                    `json:"-"`
 }
 
 // WorkflowStartCommandIdentity is the caller-owned command identity for a

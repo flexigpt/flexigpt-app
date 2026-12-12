@@ -171,6 +171,20 @@ This rule applies to:
 
 The current backend supports replacement only for declared bindings. It still needs typed destination-scoped set and clear semantics so that all applicable Workflow inputs follow this rule.
 
+Backend completion:
+
+- `WorkflowEntryDescription.destinations` now reports each declared call
+  destination, its effective fallback or saved preference, known compatible
+  targets, and its destination-scoped `setTarget`, `setConfiguration`,
+  `setDirectSettings`, and `clear` capabilities.
+- The frontend gets additional candidate choices through
+  `ListWorkflowDestinationOptions`. It sends the candidate Artifact
+  selections that its catalog presents. The backend filters the result to the
+  target families supported by the named call destination.
+- The frontend saves a destination preference with
+  `SetWorkflowDestinationPreferences`. It uses override state `clear` to
+  restore the next fallback. Omission still means no change.
+
 ### 2.8 Stable ownership
 
 Controls and responses shall retain the identity of their owning:
@@ -267,7 +281,11 @@ The checked-in Base Workflow source already defines the required ordinary-chat A
 No Base Workflow YAML change is required. The Workflow entry transport now
 exposes declared binding defaults, effective binding selections, compatible
 binding choices, and availability facts. Destination-scoped set and clear
-semantics for non-binding call targets remain pending.
+semantics for non-binding call targets are now exposed through
+`WorkflowEntryDescription.destinations`. Frontend code uses the named call
+path as `destination.callPath`, obtains candidates through
+`ListWorkflowDestinationOptions`, and persists a set or clear through
+`SetWorkflowDestinationPreferences`.
 
 ### 3.2 Compulsory Model behavior
 
@@ -1283,15 +1301,24 @@ These helpers do not create an Execution unless the user submits durable Session
 
 ### Required transport completion
 
-- `WorkflowEntryDescription` must expose each user-configurable call
-  destination, its current effective value, compatible target choices, and
-  destination-scoped set and clear capability. Bindings alone cannot implement
-  the complete consumer override rule.
-- Additional-input preparation must expose authoritative field-level state,
-  including a stable field path for missing and invalid values. Generic
-  preparation diagnostics cannot support the required indicator state or
-  first-error focus behavior safely.
-- One durable WorkflowSession command must atomically apply requested Session
-  defaults, destination preferences, and a new submission under one public
-  command identity. The current separate create, configuration, and submit
-  commands require frontend sequencing for this user action.
+- `WorkflowEntryDescription` exposes `destinations` for every declared call.
+  Each item contains the current effective value, known compatible target
+  choices, and destination-scoped set and clear capabilities. The frontend
+  can query additional catalog candidates through
+  `ListWorkflowDestinationOptions`, then uses
+  `SetWorkflowDestinationPreferences` with a `set` or `clear` override.
+- `PrepareWorkflowSubmission` exposes `additionalInput`. Its field entries
+  use RFC 6901 JSON Pointer paths. `missingFieldPaths`, `invalidFieldPaths`,
+  and `firstErrorPath` are derived from the same admitted Workflow input
+  schema that submission uses. The frontend uses `firstErrorPath` for modal
+  focus and field state for the additional-input indicator. The empty pointer
+  identifies a root-level schema error that cannot safely be attributed to a
+  narrower field.
+- `ApplySessionPreferencesAndSubmit` is the one durable WorkflowSession
+  command for saving Session defaults, destination preferences, and a new
+  submission. It uses one public `meta.id`; Base configuration and workflow
+  preference subcommands use deterministic internal identities. The accepted
+  receipt can be `pending` while Base input admission or direct-only default
+  persistence completes. The frontend retries only this public command ID and
+  does not sequence create, configuration, destination-preference, and submit
+  commands itself.
