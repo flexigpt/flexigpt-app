@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import type { AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { SessionConfiguration } from '@/spec/session/base';
@@ -7,19 +7,16 @@ import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { EditorExternalMessage } from '@/chats/composer/editor/editor_types';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 
-interface PendingDrop {
-	tabId: string;
-	payload: AttachmentsDroppedPayload;
+interface PendingConfiguration {
+	value: SessionConfiguration;
+	resolve: () => void;
+	reject: (error: unknown) => void;
 }
 
-interface PendingSessionConfiguration {
-	tabId: string;
-	configuration: SessionConfiguration;
-}
-
-interface PendingExternalMessage {
-	tabId: string;
-	message: EditorExternalMessage;
+interface PendingStarter {
+	value: ChatWorkflowStarter;
+	resolve: (applied: boolean) => void;
+	reject: (error: unknown) => void;
 }
 
 interface UseInputRegistryArgs {
@@ -28,31 +25,150 @@ interface UseInputRegistryArgs {
 
 export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 	const inputRefs = useRef(new Map<string, ComposerBoxHandle | null>());
-	const pendingDropsRef = useRef<PendingDrop[]>([]);
-	const pendingSessionConfigurationsRef = useRef(new Map<string, PendingSessionConfiguration>());
-	const pendingWorkflowStartersRef = useRef(new Map<string, ChatWorkflowStarter>());
-	const pendingExternalMessagesRef = useRef(new Map<string, PendingExternalMessage>());
-	const workflowStarterLoadsRef = useRef(new Map<string, ChatWorkflowStarter>());
-	const inputRefCallbacksRef = useRef(new Map<string, (inst: ComposerBoxHandle | null) => void>());
-	const pendingInputFlushTimerRef = useRef<number | null>(null);
-	const flushPendingDropsRef = useRef<() => void>(() => {});
-	const flushPendingWorkflowStartersRef = useRef<() => void>(() => {});
-	const flushPendingSessionConfigurationsRef = useRef<() => void>(() => {});
-	const flushPendingExternalMessagesRef = useRef<() => void>(() => {});
+	const configurations = useRef(new Map<string, PendingConfiguration>());
+	const starters = useRef(new Map<string, PendingStarter>());
+	const externalMessages = useRef(new Map<string, EditorExternalMessage>());
+	const drops = useRef(new Map<string, AttachmentsDroppedPayload[]>());
+	const running = useRef(new Map<string, symbol>());
+	const timer = useRef<number | undefined>(undefined);
+	const mounted = useRef(true);
 
-	const schedulePendingInputFlush = useCallback(() => {
-		if (pendingInputFlushTimerRef.current !== null) {
+	const flushTab = useCallback(
+		async (tabId: string) => {
+			if (running.current.has(tabId)) {
+				return;
+			}
+
+			const input = inputRefs.current.get(tabId);
+			if (!input || !tabExists(tabId)) {
+				return;
+			}
+
+			const token = Symbol(tabId);
+			running.current.set(tabId, token);
+			const isCurrent = () =>
+				mounted.current &&
+				tabExists(tabId) &&
+				inputRefs.current.get(tabId) === input &&
+				running.current.get(tabId) === token;
+
+			try {
+				while (isCurrent()) {
+					const configuration = configurations.current.get(tabId);
+					if (configuration) {
+						configurations.current.delete(tabId);
+						try {
+							await input.restoreSessionConfiguration(configuration.value);
+							configuration.resolve();
+						} catch (error) {
+							configuration.reject(error);
+						}
+						continue;
+					}
+
+					const starter = starters.current.get(tabId);
+					if (starter) {
+						starters.current.delete(tabId);
+						try {
+							starter.resolve(await input.loadWorkflowStarter(starter.value));
+						} catch (error) {
+							starter.reject(error);
+						}
+						continue;
+					}
+
+					const message = externalMessages.current.get(tabId);
+					if (message) {
+						externalMessages.current.delete(tabId);
+						input.loadExternalMessage(message);
+						continue;
+					}
+
+					const pendingDrops = drops.current.get(tabId);
+					if (pendingDrops?.length) {
+						drops.current.delete(tabId);
+						for (const payload of pendingDrops) {
+							input.applyAttachmentsDrop(payload);
+						}
+						continue;
+					}
+
+					break;
+				}
+			} finally {
+				if (running.current.get(tabId) === token) {
+					running.current.delete(tabId);
+				}
+			}
+		},
+		[tabExists]
+	);
+
+	const flushPendingDrops = useCallback(() => {
+		const tabIds = new Set([
+			...configurations.current.keys(),
+			...starters.current.keys(),
+			...externalMessages.current.keys(),
+			...drops.current.keys(),
+		]);
+
+		for (const tabId of tabIds) {
+			void flushTab(tabId);
+		}
+	}, [flushTab]);
+
+	const scheduleFlush = useCallback(() => {
+		if (timer.current !== undefined) {
 			return;
 		}
 
-		pendingInputFlushTimerRef.current = window.setTimeout(() => {
-			pendingInputFlushTimerRef.current = null;
-			flushPendingDropsRef.current();
-			flushPendingWorkflowStartersRef.current();
-			flushPendingSessionConfigurationsRef.current();
-			flushPendingExternalMessagesRef.current();
+		timer.current = window.setTimeout(() => {
+			timer.current = undefined;
+			flushPendingDrops();
 		}, 0);
+	}, [flushPendingDrops]);
+
+	useEffect(() => {
+		mounted.current = true;
+		const pendingConfigurations = configurations.current;
+		const pendingStarters = starters.current;
+
+		return () => {
+			mounted.current = false;
+			if (timer.current !== undefined) {
+				window.clearTimeout(timer.current);
+				timer.current = undefined;
+			}
+			for (const request of pendingConfigurations.values()) {
+				request.resolve();
+			}
+			for (const request of pendingStarters.values()) {
+				request.resolve(false);
+			}
+			pendingConfigurations.clear();
+			pendingStarters.clear();
+		};
 	}, []);
+
+	const setInputRef = useCallback(
+		(tabId: string, input: ComposerBoxHandle | null) => {
+			if (input) {
+				inputRefs.current.set(tabId, input);
+				scheduleFlush();
+			} else {
+				inputRefs.current.delete(tabId);
+			}
+		},
+		[scheduleFlush]
+	);
+
+	const queuePendingDrop = useCallback(
+		(tabId: string, payload: AttachmentsDroppedPayload) => {
+			drops.current.set(tabId, [...(drops.current.get(tabId) ?? []), payload]);
+			scheduleFlush();
+		},
+		[scheduleFlush]
+	);
 
 	const tryApplyDropToTab = useCallback((tabId: string, payload: AttachmentsDroppedPayload): boolean => {
 		const input = inputRefs.current.get(tabId);
@@ -64,225 +180,32 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 		return true;
 	}, []);
 
-	const queuePendingDrop = useCallback((tabId: string, payload: AttachmentsDroppedPayload) => {
-		pendingDropsRef.current.push({ tabId, payload });
-	}, []);
-
-	const flushPendingDrops = useCallback(() => {
-		const pending = pendingDropsRef.current;
-		if (!pending || pending.length === 0) {
-			return;
-		}
-
-		const remaining: PendingDrop[] = [];
-
-		for (const item of pending) {
-			if (!tabExists(item.tabId)) {
-				continue;
-			}
-			if (!tryApplyDropToTab(item.tabId, item.payload)) {
-				remaining.push(item);
-			}
-		}
-
-		pendingDropsRef.current = remaining;
-	}, [tabExists, tryApplyDropToTab]);
-
-	const tryApplySessionConfigurationToTab = useCallback(
-		async (tabId: string, configuration: SessionConfiguration): Promise<boolean> => {
-			const input = inputRefs.current.get(tabId);
-			if (!input) {
-				return false;
-			}
-
-			await input.restoreSessionConfiguration(configuration);
-			return true;
-		},
-		[]
-	);
-
-	const flushPendingSessionConfigurations = useCallback(() => {
-		for (const [tabId, pending] of pendingSessionConfigurationsRef.current.entries()) {
-			if (!tabExists(tabId)) {
-				pendingSessionConfigurationsRef.current.delete(tabId);
-				continue;
-			}
-
-			void tryApplySessionConfigurationToTab(tabId, pending.configuration)
-				.then(applied => {
-					if (applied && pendingSessionConfigurationsRef.current.get(tabId) === pending) {
-						pendingSessionConfigurationsRef.current.delete(tabId);
-						flushPendingExternalMessagesRef.current();
-					}
-				})
-				.catch((error: unknown) => {
-					console.error('Failed to restore Session Composer configuration:', error);
-				});
-		}
-	}, [tabExists, tryApplySessionConfigurationToTab]);
-
 	const restoreSessionConfiguration = useCallback(
-		async (tabId: string, configuration: SessionConfiguration) => {
-			if (await tryApplySessionConfigurationToTab(tabId, configuration)) {
-				pendingSessionConfigurationsRef.current.delete(tabId);
-				return;
-			}
+		(tabId: string, configuration: SessionConfiguration): Promise<void> => {
+			configurations.current.get(tabId)?.resolve();
 
-			pendingSessionConfigurationsRef.current.set(tabId, { tabId, configuration });
-			schedulePendingInputFlush();
+			return new Promise<void>((resolve, reject) => {
+				configurations.current.set(tabId, { value: configuration, resolve, reject });
+				scheduleFlush();
+			});
 		},
-		[schedulePendingInputFlush, tryApplySessionConfigurationToTab]
+		[scheduleFlush]
 	);
-
-	const tryApplyWorkflowStarterToTab = useCallback(
-		async (tabId: string, starter: ChatWorkflowStarter): Promise<boolean> => {
-			const input = inputRefs.current.get(tabId);
-			if (!input) {
-				return false;
-			}
-
-			await input.loadWorkflowStarter(starter);
-			return true;
-		},
-		[]
-	);
-
-	const flushPendingWorkflowStarters = useCallback(() => {
-		const pending = pendingWorkflowStartersRef.current;
-		if (pending.size === 0) {
-			return;
-		}
-
-		for (const [tabId, starter] of pending.entries()) {
-			if (!tabExists(tabId)) {
-				pending.delete(tabId);
-				continue;
-			}
-
-			// Loading a workflow starter is asynchronous. A composer mount or
-			// another pending-input flush must not start the same load again.
-			if (workflowStarterLoadsRef.current.has(tabId)) {
-				continue;
-			}
-
-			workflowStarterLoadsRef.current.set(tabId, starter);
-			void tryApplyWorkflowStarterToTab(tabId, starter)
-				.then(applied => {
-					if (applied && pendingWorkflowStartersRef.current.get(tabId) === starter) {
-						pendingWorkflowStartersRef.current.delete(tabId);
-					}
-				})
-				.catch((error: unknown) => {
-					console.error('Failed to apply pending workflow starter:', error);
-				})
-				.finally(() => {
-					if (workflowStarterLoadsRef.current.get(tabId) === starter) {
-						workflowStarterLoadsRef.current.delete(tabId);
-					}
-
-					// A newer starter may have replaced this one while the
-					// asynchronous load was running.
-					const queuedStarter = pendingWorkflowStartersRef.current.get(tabId);
-					if (queuedStarter && queuedStarter !== starter) {
-						flushPendingWorkflowStartersRef.current();
-					}
-				});
-		}
-	}, [tabExists, tryApplyWorkflowStarterToTab]);
-
-	useLayoutEffect(() => {
-		flushPendingDropsRef.current = flushPendingDrops;
-	}, [flushPendingDrops]);
-
-	useLayoutEffect(() => {
-		flushPendingWorkflowStartersRef.current = flushPendingWorkflowStarters;
-	}, [flushPendingWorkflowStarters]);
-
-	useLayoutEffect(() => {
-		flushPendingSessionConfigurationsRef.current = flushPendingSessionConfigurations;
-	}, [flushPendingSessionConfigurations]);
-
-	useEffect(() => {
-		return () => {
-			if (pendingInputFlushTimerRef.current !== null) {
-				window.clearTimeout(pendingInputFlushTimerRef.current);
-				pendingInputFlushTimerRef.current = null;
-			}
-		};
-	}, []);
 
 	const applyWorkflowStarterToComposer = useCallback(
-		async (tabId: string, starter: ChatWorkflowStarter): Promise<boolean> => {
+		(tabId: string, starter: ChatWorkflowStarter): Promise<boolean> => {
 			if (!tabExists(tabId)) {
-				return false;
-			}
-			if (await tryApplyWorkflowStarterToTab(tabId, starter)) {
-				return true;
+				return Promise.resolve(false);
 			}
 
-			pendingWorkflowStartersRef.current.set(tabId, starter);
-			// The composer may have mounted after the failed direct attempt but
-			// before the starter was inserted into the pending map.
-			schedulePendingInputFlush();
-			return true;
+			starters.current.get(tabId)?.resolve(false);
+			return new Promise<boolean>((resolve, reject) => {
+				starters.current.set(tabId, { value: starter, resolve, reject });
+				scheduleFlush();
+			});
 		},
-		[schedulePendingInputFlush, tabExists, tryApplyWorkflowStarterToTab]
+		[scheduleFlush, tabExists]
 	);
-
-	const setInputRef = useCallback(
-		(tabId: string) => {
-			let callback = inputRefCallbacksRef.current.get(tabId);
-			if (callback) {
-				return callback;
-			}
-
-			callback = (inst: ComposerBoxHandle | null) => {
-				const previous = inputRefs.current.get(tabId) ?? null;
-				if (previous === inst) {
-					return;
-				}
-				inputRefs.current.set(tabId, inst);
-
-				if (inst) {
-					schedulePendingInputFlush();
-				}
-			};
-			inputRefCallbacksRef.current.set(tabId, callback);
-			return callback;
-		},
-		[schedulePendingInputFlush]
-	);
-
-	const tryApplyExternalMessageToTab = useCallback((tabId: string, message: EditorExternalMessage): boolean => {
-		const input = inputRefs.current.get(tabId);
-		if (!input) {
-			return false;
-		}
-
-		input.loadExternalMessage(message);
-		return true;
-	}, []);
-
-	const flushPendingExternalMessages = useCallback(() => {
-		for (const [tabId, pending] of pendingExternalMessagesRef.current.entries()) {
-			if (!tabExists(tabId)) {
-				pendingExternalMessagesRef.current.delete(tabId);
-				continue;
-			}
-
-			if (pendingSessionConfigurationsRef.current.has(tabId)) {
-				continue;
-			}
-
-			if (tryApplyExternalMessageToTab(tabId, pending.message)) {
-				pendingExternalMessagesRef.current.delete(tabId);
-			}
-		}
-	}, [tabExists, tryApplyExternalMessageToTab]);
-
-	useLayoutEffect(() => {
-		flushPendingExternalMessagesRef.current = flushPendingExternalMessages;
-	}, [flushPendingExternalMessages]);
 
 	const loadExternalMessageForTab = useCallback(
 		(tabId: string, message: EditorExternalMessage): boolean => {
@@ -290,41 +213,32 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 				return false;
 			}
 
-			if (!pendingSessionConfigurationsRef.current.has(tabId) && tryApplyExternalMessageToTab(tabId, message)) {
-				pendingExternalMessagesRef.current.delete(tabId);
-				return true;
-			}
-
-			pendingExternalMessagesRef.current.set(tabId, { tabId, message });
-			schedulePendingInputFlush();
+			externalMessages.current.set(tabId, message);
+			scheduleFlush();
 			return true;
 		},
-		[schedulePendingInputFlush, tabExists, tryApplyExternalMessageToTab]
+		[scheduleFlush, tabExists]
 	);
 
 	const resetComposerForNewConversation = useCallback(async (tabId: string) => {
-		const input = inputRefs.current.get(tabId);
-		if (!input) {
-			return;
-		}
-		await input.resetForNewConversation();
+		configurations.current.get(tabId)?.resolve();
+		starters.current.get(tabId)?.resolve(false);
+		configurations.current.delete(tabId);
+		starters.current.delete(tabId);
+		externalMessages.current.delete(tabId);
+		drops.current.delete(tabId);
+		await inputRefs.current.get(tabId)?.resetForNewConversation();
 	}, []);
 
-	const focusInput = useCallback((tabId: string) => inputRefs.current.get(tabId)?.focus(), []);
-	const openTemplateMenu = useCallback((tabId: string) => inputRefs.current.get(tabId)?.openTemplateMenu(), []);
-	const openToolMenu = useCallback((tabId: string) => inputRefs.current.get(tabId)?.openToolMenu(), []);
-	const openAttachmentMenu = useCallback((tabId: string) => inputRefs.current.get(tabId)?.openAttachmentMenu(), []);
-	const openSystemPromptMenu = useCallback((tabId: string) => inputRefs.current.get(tabId)?.openSystemPromptMenu(), []);
-	const openSkillsMenu = useCallback((tabId: string) => inputRefs.current.get(tabId)?.openSkillsMenu(), []);
-	const openMCPMenu = useCallback((tabId: string) => inputRefs.current.get(tabId)?.openMCPMenu(), []);
-	const openWorkspaceMenu = useCallback((tabId: string) => inputRefs.current.get(tabId)?.openWorkspaceMenu(), []);
 	const disposeInputRuntime = useCallback((tabId: string) => {
+		configurations.current.get(tabId)?.resolve();
+		starters.current.get(tabId)?.resolve(false);
+		configurations.current.delete(tabId);
+		starters.current.delete(tabId);
+		externalMessages.current.delete(tabId);
+		drops.current.delete(tabId);
+		running.current.delete(tabId);
 		inputRefs.current.delete(tabId);
-		pendingWorkflowStartersRef.current.delete(tabId);
-		workflowStarterLoadsRef.current.delete(tabId);
-		pendingSessionConfigurationsRef.current.delete(tabId);
-		pendingExternalMessagesRef.current.delete(tabId);
-		inputRefCallbacksRef.current.delete(tabId);
 	}, []);
 
 	return {
@@ -336,14 +250,6 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 		loadExternalMessageForTab,
 		resetComposerForNewConversation,
 		restoreSessionConfiguration,
-		focusInput,
-		openTemplateMenu,
-		openToolMenu,
-		openAttachmentMenu,
-		openSystemPromptMenu,
-		openSkillsMenu,
-		openMCPMenu,
-		openWorkspaceMenu,
 		disposeInputRuntime,
 		applyWorkflowStarterToComposer,
 	};

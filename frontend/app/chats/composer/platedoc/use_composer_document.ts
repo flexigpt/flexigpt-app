@@ -83,8 +83,7 @@ export function useComposerDocument({ isBusy, isActive }: UseComposerDocumentArg
 		isActiveRef.current = isActive;
 	}, [isActive]);
 
-	// doc version tick to re-run selection computations on any editor change
-	const [, setDocumentRevision] = useState(0);
+	const [attachedToolEntries, setAttachedToolEntries] = useState<AttachedToolEntry[]>([]);
 	// Cache "has text" so we don't re-scan the editor tree multiple times per render.
 	const [hasText, setHasText] = useState(false);
 	const hasTextRef = useRef(false);
@@ -95,14 +94,11 @@ export function useComposerDocument({ isBusy, isActive }: UseComposerDocumentArg
 	const scrollSelectionFrameRef = useRef<number | null>(null);
 	const pendingScrollRangeRef = useRef<Range | null>(null);
 
-	const syncDocumentDerivedState = useCallback((bumpDocVersion = true) => {
+	const syncDocumentDerivedState = useCallback(() => {
 		const nextHasText = hasNonEmptyUserText(editorRef.current);
 		hasTextRef.current = nextHasText;
 		setHasText(prev => (prev === nextHasText ? prev : nextHasText));
-
-		if (bumpDocVersion) {
-			setDocumentRevision(version => version + 1);
-		}
+		setAttachedToolEntries(getAttachedToolEntries(editorRef.current));
 	}, []);
 
 	// Debounce docVersion bumps so editor analysis runs in small batches.
@@ -112,7 +108,7 @@ export function useComposerDocument({ isBusy, isActive }: UseComposerDocumentArg
 		}
 		docAnalysisTimerRef.current = window.setTimeout(() => {
 			docAnalysisTimerRef.current = null;
-			syncDocumentDerivedState(true);
+			syncDocumentDerivedState();
 		}, 5);
 	}, [syncDocumentDerivedState]);
 
@@ -433,10 +429,6 @@ export function useComposerDocument({ isBusy, isActive }: UseComposerDocumentArg
 		return cancelScheduledAutoChunk;
 	}, [cancelScheduledAutoChunk]);
 
-	// Tool selections are small inline editor nodes. Reading them during render
-	// keeps the projection coherent with the mutable Plate editor.
-	const attachedToolEntries = getAttachedToolEntries(editor);
-
 	const getAttachedToolEntriesSnapshot = useCallback((uniqueByIdentity?: boolean) => {
 		return getAttachedToolEntries(editorRef.current, uniqueByIdentity);
 	}, []);
@@ -459,7 +451,7 @@ export function useComposerDocument({ isBusy, isActive }: UseComposerDocumentArg
 				currentEditor.tf.setValue(nextValue);
 			});
 
-			syncDocumentDerivedState(true);
+			syncDocumentDerivedState();
 
 			if (focus === 'end') {
 				focusEditorAtEnd();
@@ -495,7 +487,7 @@ export function useComposerDocument({ isBusy, isActive }: UseComposerDocumentArg
 					currentEditor.tf.setValue(buildSingleParagraphValueChunked(text, LARGE_TEXT_CHUNK_SIZE));
 				});
 
-				syncDocumentDerivedState(true);
+				syncDocumentDerivedState();
 				selectEditorEnd();
 				scrollEditorSelectionIntoView();
 				cancelScheduledAutoChunk();
@@ -503,7 +495,7 @@ export function useComposerDocument({ isBusy, isActive }: UseComposerDocumentArg
 			}
 
 			insertPlainTextAsSingleBlock(currentEditor, text);
-			syncDocumentDerivedState(true);
+			syncDocumentDerivedState();
 			scheduleAutoChunk();
 			scrollEditorSelectionIntoView();
 		},

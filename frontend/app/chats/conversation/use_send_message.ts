@@ -370,9 +370,42 @@ export function useSendMessage({
 			});
 			await executeCommandRetry(stageEntry, 'Stage continuation input');
 			await refreshAcceptedSnapshot(tabID, tab.sessionID);
+
+			if (payload.continueAfterStaging) {
+				try {
+					const staged = await workflowSessionManagementAPI.getTurnSnapshot(turn.id);
+					const continueEntry = cacheWorkflowSessionCommandRetry({
+						kind: WorkflowSessionCommandRetryKind.ContinueTurn,
+						sessionID: tab.sessionID,
+						subjectKey,
+						command: {
+							meta: workflowSessionBaseCommandMeta(undefined, staged.base.turn.revision),
+							sessionID: tab.sessionID,
+							turnID: turn.id,
+						},
+					});
+					await executeCommandRetry(continueEntry, 'Continue response');
+					await refreshAcceptedSnapshot(tabID, tab.sessionID);
+					scrollTabToBottomSoon(tabID);
+				} catch (error) {
+					updateTab(tabID, current => ({
+						...current,
+						runtimeError: error instanceof Error ? error.message : 'The accepted input could not be continued.',
+						runtimeNotice: 'Input was accepted and remains staged. Retry continuation, not input submission.',
+					}));
+				}
+			}
+
 			return submission.configuration;
 		},
-		[executeCommandRetry, refreshAcceptedSnapshot, replayRetainedContinuationForTab, tabsRef]
+		[
+			executeCommandRetry,
+			refreshAcceptedSnapshot,
+			replayRetainedContinuationForTab,
+			scrollTabToBottomSoon,
+			tabsRef,
+			updateTab,
+		]
 	);
 
 	const retryPendingContinuationForTab = useCallback(

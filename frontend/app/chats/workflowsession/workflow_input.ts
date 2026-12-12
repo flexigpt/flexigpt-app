@@ -40,22 +40,34 @@ export function workflowPrimaryTextProperty(description: WorkflowEntryInput | un
 	return path && !path.includes('.') ? path : undefined;
 }
 
-function isMessageOnlyWorkflowInput(description: WorkflowEntryInput | undefined): boolean {
-	return description?.available === true && description.schema === true;
-}
-
-export function workflowDataForSubmission(description: WorkflowEntryInput | undefined, value: unknown): unknown {
-	if (!description?.available || isMessageOnlyWorkflowInput(description)) {
-		return undefined;
+/**
+ * Serializes an explicitly declared composer destination.
+ * Schema defaults, validity, and admission remain backend-owned.
+ */
+export function workflowDataForSubmission(
+	description: WorkflowEntryInput | undefined,
+	value: unknown,
+	text?: string
+): unknown {
+	if (text === undefined || !description?.primaryTextDestination) {
+		return value;
 	}
 
-	return value;
+	if (description.primaryTextDestination === '$') {
+		return text;
+	}
+
+	const property = workflowPrimaryTextProperty(description);
+	if (!property) {
+		return value;
+	}
+
+	return {
+		...(isWorkflowInputRecord(value) ? value : {}),
+		[property]: text,
+	};
 }
 
-/**
- * This state is presentation-only. Backend preparation owns required-field,
- * schema, target, attachment, and semantic input admission.
- */
 export function deriveWorkflowAdditionalInputState(
 	description: WorkflowEntryInput | undefined,
 	origin: UIWorkflowInputOrigin
@@ -67,7 +79,7 @@ export function deriveWorkflowAdditionalInputState(
 		};
 	}
 
-	if (!description?.available || isMessageOnlyWorkflowInput(description)) {
+	if (!description) {
 		return { state: UIWorkflowAdditionalInputState.NotRequired };
 	}
 
@@ -82,18 +94,11 @@ export function deriveWorkflowAdditionalInputState(
 }
 
 export function workflowHasAdditionalInput(description: WorkflowEntryInput | undefined): boolean {
-	if (!description?.available || isMessageOnlyWorkflowInput(description)) {
-		return false;
-	}
-
-	if (description.primaryTextDestination === '$') {
+	if (!description || !description.available || description.primaryTextDestination === '$') {
 		return false;
 	}
 
 	const primaryProperty = workflowPrimaryTextProperty(description);
 	const properties = getPropertiesFromJSONSchema(description.schema);
-	if (primaryProperty && properties) {
-		return Object.keys(properties).some(key => key !== primaryProperty);
-	}
-	return true;
+	return primaryProperty && properties ? Object.keys(properties).some(key => key !== primaryProperty) : true;
 }

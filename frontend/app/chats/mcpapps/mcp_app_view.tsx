@@ -612,18 +612,6 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 		]
 	);
 
-	useEffect(() => {
-		// oxlint-disable-next-line react-you-might-not-need-an-effect/no-external-store-subscription
-		const router = createRouter();
-		routerRef.current = router;
-
-		return () => {
-			if (routerRef.current === router) {
-				routerRef.current = null;
-			}
-		};
-	}, [createRouter]);
-
 	const sandboxConfiguration = useMemo(() => {
 		if (!loadedResource) {
 			return null;

@@ -21,9 +21,9 @@ import { ModalSection } from '@/components/modal/modal_section';
 
 import type { ComposerWorkspaceController } from '@/chats/composer/workspaces/use_composer_workspace';
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
+import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';
 import { WorkspaceContents, workspacePathParts } from '@/workspaces/workspace_contents';
 import { WorkspaceContributionDetailsModal } from '@/workspaces/workspace_contribution_details_modal';
-import { WorkspaceMCPSetupModal } from '@/workspaces/workspace_mcp_setup_modal';
 import { workspaceDisplayName } from '@/workspaces/workspace_presentation';
 import { WorkspaceSource } from '@/workspaces/workspace_source';
 
@@ -451,7 +451,7 @@ function WorkspaceDirectorySelectionModalContent({
 				}}
 			/>
 
-			<WorkspaceMCPSetupModal
+			<MCPInstallationSetupModal
 				isOpen={setupTarget !== null}
 				artifact={setupTarget?.artifact ?? null}
 				displayName={setupTarget?.displayName ?? 'MCP Server'}

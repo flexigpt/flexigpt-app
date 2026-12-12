@@ -1064,6 +1064,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			const payload: EditorSubmitPayload = {
 				text: textToSend,
 				draftIdentity: submittedDraftIdentity,
+				continueAfterStaging: submissionMode === 'continuation' && continuationCanContinue,
 				existingAttachmentHandles: routedAttachments.sharedAttachmentHandles,
 				additionalSessionInstructionText: systemPrompt.additionalSessionInstructionText.trim() || undefined,
 				selectedSessionInstructionOverrides:
@@ -1140,6 +1141,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		getCurrentInstalledEnabledSkillSelections,
 		hasContinuationToSend,
 		isInputLocked,
+		continuationCanContinue,
+		submissionMode,
 		isSendButtonEnabled,
 		mcp,
 		onSubmit,

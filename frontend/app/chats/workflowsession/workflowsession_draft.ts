@@ -95,7 +95,7 @@ export interface WorkflowSessionDraft {
 	prepareAdditionalInput: () => Promise<WorkflowAdditionalInputPreparation | undefined>;
 	closeInputModal: () => void;
 	reset: () => void;
-	dataForSubmission: () => unknown;
+	dataForSubmission: (text?: string) => unknown;
 }
 
 interface WorkflowSelectionDraft {
@@ -246,7 +246,8 @@ function additionalInputValidation(
 
 export function useWorkflowSessionDraft(
 	persistedSelection: WorkflowSelectionRequest | undefined,
-	sessionID?: SessionID
+	sessionID?: SessionID,
+	composerText = ''
 ): WorkflowSessionDraft {
 	const [options, setOptions] = useState<WorkflowCatalogOption[]>([]);
 	const [catalogError, setCatalogError] = useState<string>();
@@ -298,23 +299,27 @@ export function useWorkflowSessionDraft(
 		sessionID ?? '',
 		requestedKey,
 		workflowInputJSON(currentDraft.value),
+		composerText,
 		JSON.stringify(destinationOverrides),
 		JSON.stringify(limits),
 		entryRefresh,
 	]);
 
 	useLayoutEffect(() => {
-		const data = workflowDataForSubmission(entry?.input, currentDraft.value);
+		const data = workflowDataForSubmission(entry?.input, currentDraft.value, composerText);
 		const selectionForRequest = requestedSelectionRef.current;
 
 		workflowPreparationRequestRef.current = {
 			...(sessionID ? { sessionID } : {}),
-			input: data === undefined ? {} : { data },
+			input: {
+				...(data === undefined ? {} : { data }),
+				...(composerText.length > 0 ? { message: { text: composerText } } : {}),
+			},
 			...(selectionForRequest ? { workflowSelection: selectionForRequest } : {}),
 			...(limits ? { limits } : {}),
 			...(destinationOverrides.length > 0 ? { destinationOverrides } : {}),
 		};
-	}, [currentDraft.value, destinationOverrides, entry?.input, limits, requestedKey, sessionID]);
+	}, [composerText, currentDraft.value, destinationOverrides, entry?.input, limits, requestedKey, sessionID]);
 
 	const commitInput = useCallback((next: WorkflowInputDraft) => {
 		inputDraftRef.current = next;
@@ -681,18 +686,22 @@ export function useWorkflowSessionDraft(
 		pendingSnapshotRestoreRef.current = undefined;
 	}, [commitInput, persistedKey]);
 
-	const dataForSubmission = useCallback((): unknown => {
-		const draft = inputDraftRef.current.key === draftKey ? inputDraftRef.current : emptyInputDraft(draftKey);
-		return workflowDataForSubmission(entry?.input, draft.value);
-	}, [draftKey, entry?.input]);
+	const dataForSubmission = useCallback(
+		(text?: string): unknown => {
+			const draft = inputDraftRef.current.key === draftKey ? inputDraftRef.current : emptyInputDraft(draftKey);
+			return workflowDataForSubmission(entry?.input, draft.value, text);
+		},
+		[draftKey, entry?.input]
+	);
 
 	const inputControl = useMemo<WorkflowComposerInputControl>(() => {
 		const hasUnavailableEntryInput = entryInput?.available === false;
 		const hasAdditionalBusinessInput = workflowHasAdditionalInput(entryInput);
 		const blocksSubmission =
-			validation.state === UIWorkflowAdditionalInputState.Invalid ||
-			validation.state === UIWorkflowAdditionalInputState.Unavailable ||
-			validation.state === UIWorkflowAdditionalInputState.Loading;
+			resolvedValidation.state === UIWorkflowAdditionalInputState.Incomplete ||
+			resolvedValidation.state === UIWorkflowAdditionalInputState.Invalid ||
+			resolvedValidation.state === UIWorkflowAdditionalInputState.Unavailable ||
+			resolvedValidation.state === UIWorkflowAdditionalInputState.Loading;
 
 		return {
 			visible: entryLoading || Boolean(entryError) || hasUnavailableEntryInput || hasAdditionalBusinessInput,
@@ -700,23 +709,13 @@ export function useWorkflowSessionDraft(
 			accessibleLabel: inputLabel(resolvedValidation.state),
 			blocksSubmission,
 			hasSubmissionData: hasAdditionalBusinessInput && submissionData !== undefined,
-			allowsEmptySubmission:
-				!blocksSubmission && (entryInput === undefined || (entryInput.available && entryInput.schema !== true)),
+			allowsEmptySubmission: !blocksSubmission && entryInput !== undefined && entryInput.available,
 			submitLabel: hasAdditionalBusinessInput || entry?.input?.available === false ? 'Start execution' : 'Send message',
 			open: () => {
 				setInputModalOpen(true);
 			},
 		};
-	}, [
-		entry?.input?.available,
-		entryError,
-		entryInput,
-		entryLoading,
-		submissionData,
-
-		validation.state,
-		resolvedValidation,
-	]);
+	}, [entry?.input?.available, entryError, entryInput, entryLoading, submissionData, resolvedValidation]);
 
 	const prepareAdditionalInput = useCallback(async () => {
 		const request = workflowPreparationRequestRef.current;

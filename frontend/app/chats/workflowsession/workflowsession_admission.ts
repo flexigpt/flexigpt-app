@@ -1,4 +1,4 @@
-import type { SessionConfiguration, UpdateSessionConfigurationCommand } from '@/spec/session/base';
+import type { SessionConfiguration } from '@/spec/session/base';
 import type { MessageID, SessionID, ToolResultID } from '@/spec/session/base_core';
 import type { UIWorkflowSessionPendingAdmission } from '@/spec/session/ui_workflow';
 import type {
@@ -16,7 +16,6 @@ import type { WorkflowSessionManagementAPI } from '@/apis/workflowsession_manage
 import type { WorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_intent';
 import {
 	requireAcceptedWorkflowSessionCommand,
-	workflowSessionBaseCommandMeta,
 	WorkflowSessionCommandError,
 	workflowSessionCommandMeta,
 } from '@/chats/workflowsession/workflowsession_commands';
@@ -52,14 +51,11 @@ interface WorkflowSessionAdmissionAttempt {
 	commandID: string;
 	phase: UIWorkflowSessionAdmissionPhase;
 	sessionConfirmed: boolean;
-	preferencesSaved: boolean;
 	responseUnknown: boolean;
 	createCommand?: WorkflowSessionCreateCommand;
 	createReceipt?: WorkflowSessionCommandReceipt;
-	saveCommand?: UpdateSessionConfigurationCommand;
-	saveReceipt?: WorkflowSessionCommandReceipt;
 	submitCommand?: WorkflowSubmissionCommand;
-	applySessionPreferencesAndSubmitCommand?: WorkflowApplySessionPreferencesAndSubmitCommand;
+	preferenceCommand?: WorkflowApplySessionPreferencesAndSubmitCommand;
 }
 
 export class WorkflowSessionAdmissionCoordinator {
@@ -92,7 +88,7 @@ export class WorkflowSessionAdmissionCoordinator {
 				commandID: attempt.commandID,
 				phase: attempt.phase,
 				responseUnknown: attempt.responseUnknown,
-				preferencesSaved: attempt.preferencesSaved,
+				preferencesSaved: false,
 				message:
 					attempt.phase === UIWorkflowSessionAdmissionPhase.RetryRequired
 						? 'Retry checks the original command identity and request value.'
@@ -106,7 +102,7 @@ export class WorkflowSessionAdmissionCoordinator {
 		request: WorkflowSessionAdmissionRequest,
 		onProgress: WorkflowSessionAdmissionProgressListener
 	): Promise<WorkflowSessionAdmissionResult> {
-		if (this.attempts.has(tabID)) {
+		if (this.attempts.has(tabID) || this.running.has(tabID)) {
 			return Promise.reject(
 				new Error('A previous submission needs confirmation. Retry that submission before starting another one.')
 			);
@@ -119,11 +115,10 @@ export class WorkflowSessionAdmissionCoordinator {
 			commandID: getUUIDv7(),
 			phase: UIWorkflowSessionAdmissionPhase.Preparing,
 			sessionConfirmed: request.sessionID !== undefined,
-			preferencesSaved: false,
 			responseUnknown: false,
 		};
 
-		if (!request.sessionID && request.preferenceScope !== UIWorkflowSessionPreferenceScope.Session) {
+		if (!request.sessionID && request.preferenceScope === UIWorkflowSessionPreferenceScope.Execution) {
 			attempt.createCommand = {
 				meta: workflowSessionCommandMeta(),
 				sessionID,
@@ -141,6 +136,7 @@ export class WorkflowSessionAdmissionCoordinator {
 		if (!attempt) {
 			return Promise.reject(new Error('There is no retained submission to retry.'));
 		}
+
 		return this.run(tabID, attempt, onProgress);
 	}
 
@@ -150,6 +146,7 @@ export class WorkflowSessionAdmissionCoordinator {
 		phase: UIWorkflowSessionAdmissionPhase,
 		message?: string
 	): void {
+		attempt.phase = phase;
 		onProgress({
 			sessionID: attempt.sessionID,
 			sessionConfirmed: attempt.sessionConfirmed,
@@ -157,11 +154,10 @@ export class WorkflowSessionAdmissionCoordinator {
 				commandID: attempt.commandID,
 				phase,
 				responseUnknown: attempt.responseUnknown,
-				preferencesSaved: attempt.preferencesSaved,
+				preferencesSaved: false,
 				message,
 			},
 		});
-		attempt.phase = phase;
 	}
 
 	private async command(
@@ -172,14 +168,13 @@ export class WorkflowSessionAdmissionCoordinator {
 		label: string
 	): Promise<WorkflowSessionCommandReceipt> {
 		this.progress(attempt, onProgress, phase);
+
 		try {
 			const receipt = await operation();
 			attempt.responseUnknown = false;
 			return requireAcceptedWorkflowSessionCommand(receipt, label);
 		} catch (error) {
-			if (!(error instanceof WorkflowSessionCommandError)) {
-				attempt.responseUnknown = true;
-			}
+			attempt.responseUnknown = !(error instanceof WorkflowSessionCommandError);
 			throw error;
 		}
 	}
@@ -196,21 +191,26 @@ export class WorkflowSessionAdmissionCoordinator {
 
 		const promise = this.execute(attempt, onProgress)
 			.then(result => {
-				this.removeAttempt(tabID);
-				onProgress({
-					sessionID: attempt.sessionID,
-					sessionConfirmed: true,
-				});
+				if (this.attempts.get(tabID) === attempt) {
+					this.attempts.delete(tabID);
+					onProgress({
+						sessionID: attempt.sessionID,
+						sessionConfirmed: true,
+					});
+				}
 				return result;
 			})
 			.catch((error: unknown) => {
+				if (this.attempts.get(tabID) !== attempt) {
+					throw error;
+				}
+
 				const knownRejection =
 					error instanceof WorkflowSessionCommandError && !error.receipt.accepted && !error.receipt.pending;
-				const nothingAdmitted =
-					!attempt.responseUnknown && !attempt.sessionConfirmed && !attempt.createReceipt && !attempt.saveReceipt;
+				const commandWasConstructed = attempt.submitCommand !== undefined || attempt.preferenceCommand !== undefined;
 
-				if (knownRejection || nothingAdmitted) {
-					this.removeAttempt(tabID);
+				if (knownRejection || (!attempt.responseUnknown && !commandWasConstructed && !attempt.createReceipt)) {
+					this.attempts.delete(tabID);
 					onProgress({
 						sessionID: attempt.sessionID,
 						sessionConfirmed: attempt.sessionConfirmed,
@@ -222,14 +222,10 @@ export class WorkflowSessionAdmissionCoordinator {
 						UIWorkflowSessionAdmissionPhase.RetryRequired,
 						attempt.responseUnknown
 							? 'The command response was interrupted. Retry checks the original command.'
-							: 'The accepted setup steps are retained. Retry continues the original submission.'
+							: 'Retry continues the retained submission without rebuilding its input.'
 					);
 				}
 
-				const message = error instanceof Error ? error.message : 'Submission could not be completed.';
-				if (attempt.preferencesSaved) {
-					throw new Error(`Settings saved. The submission still needs attention. ${message}`);
-				}
 				throw error;
 			})
 			.finally(() => {
@@ -242,95 +238,44 @@ export class WorkflowSessionAdmissionCoordinator {
 		return promise;
 	}
 
-	private async executeSessionPreferenceSubmission(
-		attempt: WorkflowSessionAdmissionAttempt,
-		onProgress: WorkflowSessionAdmissionProgressListener
-	): Promise<WorkflowSessionAdmissionResult> {
-		const request = attempt.request;
-		const intent = request.intent;
-
-		if (!attempt.applySessionPreferencesAndSubmitCommand) {
-			const snapshot = request.sessionID ? await this.api.getSessionSnapshot(attempt.sessionID) : undefined;
-
-			attempt.applySessionPreferencesAndSubmitCommand = {
-				meta: workflowSessionCommandMeta({
-					id: attempt.commandID,
-					...(snapshot
-						? {
-								expectedBaseRevision: snapshot.base.session.revision,
-								expectedWorkflowRevision: snapshot.workflow.workflowRevision,
-								expectedBindingGeneration: snapshot.selection?.generation,
-							}
-						: {}),
-				}),
-				sessionID: attempt.sessionID,
-				...(request.sessionID ? {} : { title: request.title }),
-				sessionDefaults: intent.configuration,
-				...(intent.destinationOverrides?.length
-					? {
-							destinationPreferences: intent.destinationOverrides,
-						}
-					: {}),
-				submission: {
-					input: intent.input,
-					...(intent.workflowSelection ? { workflowSelection: intent.workflowSelection } : {}),
-					...(intent.limits ? { limits: intent.limits } : {}),
-					...(intent.destinationOverrides?.length
-						? {
-								destinationOverrides: intent.destinationOverrides,
-							}
-						: {}),
-					...(intent.resultSource ? { resultSource: intent.resultSource } : {}),
-					...(request.replaceMessageID ? { replaceMessageID: request.replaceMessageID } : {}),
-					...(request.carryForwardToolResultIDs?.length
-						? {
-								carryForwardToolResultIDs: request.carryForwardToolResultIDs,
-							}
-						: {}),
-				},
-			};
-		}
-
-		const receipt = await this.command(
-			attempt,
-			onProgress,
-			UIWorkflowSessionAdmissionPhase.Submitting,
-			() =>
-				this.api.applySessionPreferencesAndSubmit(
-					attempt.applySessionPreferencesAndSubmitCommand as WorkflowApplySessionPreferencesAndSubmitCommand
-				),
-			'Save conversation settings and submit Workflow work'
-		);
-
-		attempt.sessionConfirmed = true;
-		attempt.preferencesSaved = true;
-
-		return {
-			sessionID: attempt.sessionID,
-			receipt,
-			configuration: intent.configuration,
-			draftIdentity: request.draftIdentity,
-		};
-	}
-
 	private async execute(
 		attempt: WorkflowSessionAdmissionAttempt,
 		onProgress: WorkflowSessionAdmissionProgressListener
 	): Promise<WorkflowSessionAdmissionResult> {
-		const request = attempt.request;
-		const intent = request.intent;
+		const { request } = attempt;
+		const { intent } = request;
+		let receipt: WorkflowSessionCommandReceipt;
 
 		if (request.preferenceScope === UIWorkflowSessionPreferenceScope.Session) {
-			return this.executeSessionPreferenceSubmission(attempt, onProgress);
-		}
+			if (!attempt.preferenceCommand) {
+				attempt.preferenceCommand = {
+					meta: workflowSessionCommandMeta({ id: attempt.commandID }),
+					sessionID: attempt.sessionID,
+					...(request.sessionID ? {} : { title: request.title }),
+					sessionDefaults: intent.configuration,
+					submission: {
+						input: intent.input,
+						...(intent.workflowSelection ? { workflowSelection: intent.workflowSelection } : {}),
+						...(intent.limits ? { limits: intent.limits } : {}),
+						...(intent.destinationOverrides?.length ? { destinationOverrides: intent.destinationOverrides } : {}),
+						...(intent.resultSource ? { resultSource: intent.resultSource } : {}),
+						...(request.replaceMessageID ? { replaceMessageID: request.replaceMessageID } : {}),
+						...(request.carryForwardToolResultIDs?.length
+							? { carryForwardToolResultIDs: request.carryForwardToolResultIDs }
+							: {}),
+					},
+				};
+			}
 
-		/*
-		 * The backend duplicate lookup runs before its admission preparation.
-		 * Once constructed, retries reuse this exact durable command value.
-		 */
-		if (!attempt.submitCommand) {
-			this.progress(attempt, onProgress, UIWorkflowSessionAdmissionPhase.Preparing);
-
+			const command = attempt.preferenceCommand;
+			receipt = await this.command(
+				attempt,
+				onProgress,
+				UIWorkflowSessionAdmissionPhase.Submitting,
+				() => this.api.applySessionPreferencesAndSubmit(command),
+				'Save conversation defaults and submit'
+			);
+		} else {
 			if (attempt.createCommand && !attempt.createReceipt) {
 				const command = attempt.createCommand;
 				attempt.createReceipt = await this.command(
@@ -341,44 +286,14 @@ export class WorkflowSessionAdmissionCoordinator {
 					'Create conversation'
 				);
 				attempt.sessionConfirmed = true;
-				attempt.preferencesSaved = false;
-				this.progress(attempt, onProgress, UIWorkflowSessionAdmissionPhase.Preparing);
 			}
 
-			const snapshot = await this.api.getSessionSnapshot(attempt.sessionID);
-
-			if (request.sessionID && !attempt.saveReceipt) {
-				attempt.saveCommand ??= {
-					meta: workflowSessionBaseCommandMeta(snapshot.base.session.revision),
-					sessionID: attempt.sessionID,
-					defaults: intent.configuration,
-				};
-				const command = attempt.saveCommand;
-				attempt.saveReceipt = await this.command(
-					attempt,
-					onProgress,
-					UIWorkflowSessionAdmissionPhase.SavingPreferences,
-					() => this.api.updateSessionConfiguration(command),
-					'Save conversation settings'
-				);
-				attempt.preferencesSaved = true;
-			}
-
-			// CreateSession owns initial Workflow selection. A following Submit
-			// captures execution facts but must not re-select the same Workflow.
-			const workflowSelection = attempt.createCommand ? undefined : intent.workflowSelection;
-
-			attempt.submitCommand = {
-				meta: workflowSessionCommandMeta({
-					id: attempt.commandID,
-					expectedBaseRevision: attempt.saveReceipt?.baseRevision ?? snapshot.base.session.revision,
-					expectedWorkflowRevision: attempt.saveReceipt?.workflowRevision ?? snapshot.workflow.workflowRevision,
-					expectedBindingGeneration: snapshot.selection?.generation,
-				}),
+			attempt.submitCommand ??= {
+				meta: workflowSessionCommandMeta({ id: attempt.commandID }),
 				sessionID: attempt.sessionID,
 				input: intent.input,
 				configuration: intent.configuration,
-				...(workflowSelection ? { workflowSelection } : {}),
+				...(attempt.createCommand || !intent.workflowSelection ? {} : { workflowSelection: intent.workflowSelection }),
 				...(intent.limits ? { limits: intent.limits } : {}),
 				...(intent.destinationOverrides?.length ? { destinationOverrides: intent.destinationOverrides } : {}),
 				...(intent.resultSource ? { resultSource: intent.resultSource } : {}),
@@ -387,26 +302,23 @@ export class WorkflowSessionAdmissionCoordinator {
 					? { carryForwardToolResultIDs: request.carryForwardToolResultIDs }
 					: {}),
 			};
+
+			const command = attempt.submitCommand;
+			receipt = await this.command(
+				attempt,
+				onProgress,
+				UIWorkflowSessionAdmissionPhase.Submitting,
+				() => (command.replaceMessageID ? this.api.editAndResend(command) : this.api.submit(command)),
+				command.replaceMessageID ? 'Replace and start' : 'Submit Workflow work'
+			);
 		}
 
-		const command = attempt.submitCommand;
-		const receipt = await this.command(
-			attempt,
-			onProgress,
-			UIWorkflowSessionAdmissionPhase.Submitting,
-			() => (command.replaceMessageID ? this.api.editAndResend(command) : this.api.submit(command)),
-			command.replaceMessageID ? 'Replace and start' : 'Submit Workflow work'
-		);
-
+		attempt.sessionConfirmed = true;
 		return {
 			sessionID: attempt.sessionID,
 			receipt,
 			configuration: intent.configuration,
 			draftIdentity: request.draftIdentity,
 		};
-	}
-
-	private removeAttempt(tabID: string): void {
-		this.attempts.delete(tabID);
 	}
 }

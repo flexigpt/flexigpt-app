@@ -47,10 +47,10 @@ import { ManagementPluginCard } from '@/components/managementui/management_plugi
 import { MetadataPill } from '@/components/managementui/metadata_pill';
 import { StatusBadge } from '@/components/managementui/status_badge';
 
+import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';
 import { MCPPluginDetailsModal } from '@/mcpservers/mcp_plugin_details_modal';
 import { AddEditMCPServerModal } from '@/mcpservers/mcp_server_add_edit_modal';
 import { MCPServerDetailsModal } from '@/mcpservers/mcp_server_details_modal';
-import { MCPServerSetupModal } from '@/mcpservers/mcp_server_setup_modal';
 
 interface MCPServerReadErrors {
 	runtime?: string;
@@ -557,13 +557,18 @@ export function MCPPluginCard({
 				authHealth={serverDetails ? authHealthByArtifactID[serverDetails.ref.artifactID] : undefined}
 			/>
 
-			<MCPServerSetupModal
+			<MCPInstallationSetupModal
 				isOpen={setupTarget !== null}
-				server={setupTarget?.server ?? null}
+				artifact={setupTarget?.server.ref ?? null}
+				displayName={setupTarget?.server.displayName || 'MCP server'}
 				onClose={() => {
 					setSetupTarget(null);
 				}}
-				onSubmit={async (server, values, reset) => {
+				onSubmit={async (values, reset) => {
+					const server = setupTarget?.server;
+					if (!server) {
+						return;
+					}
 					const connectAfterSave = setupTarget?.connectAfterSave ?? false;
 					await onSaveSetup(server, values, reset);
 

@@ -568,7 +568,7 @@ function setupInputsFor(document: MCPServerDocument, installation: MCPServerInst
 		.toSorted((left, right) => left.name.localeCompare(right.name));
 }
 
-export function serverSetupInputs(server: MCPServerView): MCPSetupInputView[] {
+function serverSetupInputs(server: MCPServerView): MCPSetupInputView[] {
 	if (!server.document) {
 		return [];
 	}

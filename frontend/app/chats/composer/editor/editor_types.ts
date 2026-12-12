@@ -54,6 +54,7 @@ export interface EditorExternalMessage {
 export interface EditorSubmitPayload {
 	text: string;
 	draftIdentity: string;
+	continueAfterStaging?: boolean;
 	preferenceScope?: UIWorkflowSessionPreferenceScope;
 	workflowDisplayName?: string;
 	/**

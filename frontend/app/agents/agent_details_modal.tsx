@@ -23,7 +23,7 @@ import { ModalSection } from '@/components/modal/modal_section';
 
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';
 import { AgentDeclarations } from '@/agents/agent_declarations';
-import { AgentMCPSetupModal } from '@/agents/agent_mcp_setup_modal';
+import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';
 
 interface AgentDetailsModalProps {
 	isOpen: boolean;
@@ -145,9 +145,10 @@ function AgentDetailsModalContent({ agent, onClose }: AgentDetailsModalContentPr
 				</ModalActions>
 			</ManagementModalPanel>
 
-			<AgentMCPSetupModal
+			<MCPInstallationSetupModal
 				isOpen={setupDescriptor !== null}
-				descriptor={setupDescriptor}
+				artifact={setupDescriptor?.artifact ?? null}
+				displayName={setupDescriptor?.name || 'MCP server'}
 				onClose={() => {
 					setSetupDescriptor(null);
 				}}

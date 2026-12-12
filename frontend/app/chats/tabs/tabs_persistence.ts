@@ -21,8 +21,6 @@ function removeRetiredWorkflowSessionViewState(): void {
 interface PersistedWorkflowSessionTabState {
 	tabId: string;
 	sessionID?: string;
-	title: string;
-	manualTitleLocked: boolean;
 }
 
 interface PersistedWorkflowSessionPageState {
@@ -111,7 +109,6 @@ export function buildInitialChatsModel(): InitialChatsModel {
 		if (tab.sessionID) {
 			conversation.id = tab.sessionID;
 		}
-		conversation.title = tab.title || conversation.title;
 		conversation.messages = [];
 
 		return {
@@ -124,7 +121,7 @@ export function buildInitialChatsModel(): InitialChatsModel {
 			isHydrating: false,
 			composerConfigurationRestored: !tab.sessionID,
 			isPersisted: Boolean(tab.sessionID),
-			manualTitleLocked: tab.manualTitleLocked,
+			manualTitleLocked: false,
 			editingMessageId: null,
 		};
 	});

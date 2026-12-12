@@ -129,21 +129,19 @@ type WorkflowSessionCommandRetryAPI = Pick<
 const retriesByCommandID = new Map<CommandID, WorkflowSessionCommandRetry>();
 
 export function cacheWorkflowSessionCommandRetry(input: WorkflowSessionCommandRetryInput): WorkflowSessionCommandRetry {
+	for (const current of retriesByCommandID.values()) {
+		if (
+			current.commandID === input.command.meta.id ||
+			(current.kind === input.kind && current.sessionID === input.sessionID && current.subjectKey === input.subjectKey)
+		) {
+			return current;
+		}
+	}
+
 	const entry: WorkflowSessionCommandRetry = {
 		...input,
 		commandID: input.command.meta.id,
-	} as WorkflowSessionCommandRetry;
-
-	for (const [commandID, current] of retriesByCommandID) {
-		if (
-			current.commandID !== entry.commandID &&
-			current.kind === entry.kind &&
-			current.sessionID === entry.sessionID &&
-			current.subjectKey === entry.subjectKey
-		) {
-			retriesByCommandID.delete(commandID);
-		}
-	}
+	};
 
 	retriesByCommandID.set(entry.commandID, entry);
 	return entry;

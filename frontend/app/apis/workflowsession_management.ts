@@ -831,63 +831,52 @@ export class WorkflowSessionManagementAPI {
 		}
 
 		state.refreshRunning = true;
+		state.refreshRequested = false;
+		const event = state.pendingEvent;
+		state.pendingEvent = undefined;
 
 		try {
-			while (state.refreshRequested && this.sessionObservers.get(state.sessionID) === state) {
-				state.refreshRequested = false;
-				const event = state.pendingEvent;
-				state.pendingEvent = undefined;
+			const read = await this.getSessionReadResult(state.sessionID);
+			if (this.sessionObservers.get(state.sessionID) !== state) {
+				return;
+			}
 
-				try {
-					const read = await this.getSessionReadResult(state.sessionID);
-					if (!read.snapshot) {
-						const kind =
-							read.state === UnifiedSessionReadState.Deleted
-								? UIWorkflowSessionSnapshotObservationKind.Deleted
-								: read.state === UnifiedSessionReadState.Initializing
-									? UIWorkflowSessionSnapshotObservationKind.Initializing
-									: read.state === UnifiedSessionReadState.Closing
-										? UIWorkflowSessionSnapshotObservationKind.Closing
-										: UIWorkflowSessionSnapshotObservationKind.Unavailable;
+			if (!read.snapshot) {
+				const kind =
+					read.state === UnifiedSessionReadState.Deleted
+						? UIWorkflowSessionSnapshotObservationKind.Deleted
+						: read.state === UnifiedSessionReadState.Initializing
+							? UIWorkflowSessionSnapshotObservationKind.Initializing
+							: read.state === UnifiedSessionReadState.Closing
+								? UIWorkflowSessionSnapshotObservationKind.Closing
+								: UIWorkflowSessionSnapshotObservationKind.Unavailable;
 
-						this.emit(state, {
-							kind,
-							event,
-							readState: read.state,
-							message: read.message,
-						});
-						continue;
-					}
+				this.emit(state, {
+					kind,
+					event,
+					readState: read.state,
+					message: read.message,
+				});
+				return;
+			}
 
-					const snapshot = read.snapshot;
-					if (this.sessionObservers.get(state.sessionID) !== state) {
-						continue;
-					}
-
-					if (!this.acceptSnapshot(state, snapshot)) {
-						continue;
-					}
-
-					this.emit(state, {
-						kind: UIWorkflowSessionSnapshotObservationKind.Snapshot,
-						snapshot,
-						event,
-					});
-				} catch (error) {
-					if (this.sessionObservers.get(state.sessionID) !== state) {
-						return;
-					}
-
-					this.emit(state, {
-						kind: UIWorkflowSessionSnapshotObservationKind.Error,
-						event,
-						error,
-					});
-				}
+			if (this.acceptSnapshot(state, read.snapshot)) {
+				this.emit(state, {
+					kind: UIWorkflowSessionSnapshotObservationKind.Snapshot,
+					snapshot: read.snapshot,
+					event,
+				});
+			}
+		} catch (error) {
+			if (this.sessionObservers.get(state.sessionID) === state) {
+				this.emit(state, {
+					kind: UIWorkflowSessionSnapshotObservationKind.Error,
+					event,
+					error,
+				});
 			}
 		} finally {
 			state.refreshRunning = false;
-
 			if (state.refreshRequested && this.sessionObservers.get(state.sessionID) === state) {
 				this.queueSnapshotFlush(state);
 			}

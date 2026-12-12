@@ -178,6 +178,7 @@ export const ComposerBox = memo(
 		const [participantTargetsOpen, setParticipantTargetsOpen] = useState(false);
 		const [limitsOpen, setLimitsOpen] = useState(false);
 		const [destinationPreferencesOpen, setDestinationPreferencesOpen] = useState(false);
+		const [composerText, setComposerText] = useState('');
 		const systemPrompt = useSystemPrompt({
 			// Workflow-owned business input is local composer state. It is not
 			// persisted until Submit durably admits an Execution.
@@ -185,7 +186,7 @@ export const ComposerBox = memo(
 			modelOptionsLoaded: composerContext.modelOptionsLoaded,
 		});
 
-		const workflowDraft = useWorkflowSessionDraft(workflowSelection, sessionID);
+		const workflowDraft = useWorkflowSessionDraft(workflowSelection, sessionID, composerText);
 
 		const restoreComposerConfiguration = useCallback(
 			async (configuration: SessionConfiguration) => {
@@ -311,7 +312,7 @@ export const ComposerBox = memo(
 				}
 
 				const nonSessionSkillRefs = normalizeSkillRefs([...(payload.nonSessionSkillRefs ?? [])]);
-				const workflowData = allowContinuationInput ? undefined : workflowDraft.dataForSubmission();
+				const workflowData = allowContinuationInput ? undefined : workflowDraft.dataForSubmission(payload.text);
 				const destinationOverrides = workflowDraft.destinationOverrides;
 
 				const acceptedConfiguration = await onSend(
@@ -528,7 +529,7 @@ export const ComposerBox = memo(
 					submissionBlockedReason={
 						hasPendingAdmission ? 'A submission needs confirmation. Retry the original submission.' : undefined
 					}
-					onDraftTextChange={() => {}}
+					onDraftTextChange={setComposerText}
 					currentProviderSDKType={composerContext.modelOptions.providerSDKType}
 					shortcutConfig={shortcutConfig}
 					onSubmit={handleSubmit}

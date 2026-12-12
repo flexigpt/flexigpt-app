@@ -23,27 +23,19 @@ interface SkillPluginDetailsModalProps {
 	onClose: () => void;
 }
 
-export function SkillPluginDetailsModal({ isOpen, plugin, onClose }: SkillPluginDetailsModalProps) {
+function SkillPluginDetailsModalContent({ plugin, onClose }: { plugin: PluginListItem; onClose: () => void }) {
+	const rootID = plugin.ref.rootID;
+	const artifactID = plugin.ref.artifactID;
 	const [error, setError] = useState('');
 	const [resolvedSkills, setResolvedSkills] = useState<StoreSkillListItem[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [skillToView, setSkillToView] = useState<StoreSkillListItem | null>(null);
 
 	useEffect(() => {
-		if (!isOpen || !plugin) {
-			return;
-		}
-
 		let cancelled = false;
-		// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
-		setLoading(true);
-		// oxlint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
-		setError('');
-		// oxlint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
-		setResolvedSkills([]);
 
 		void skillManagementAPI
-			.getSkillPluginSkills(plugin.ref)
+			.getSkillPluginSkills({ rootID, artifactID })
 			.then(next => {
 				if (!cancelled) {
 					setResolvedSkills(next.skills);
@@ -64,11 +56,7 @@ export function SkillPluginDetailsModal({ isOpen, plugin, onClose }: SkillPlugin
 		return () => {
 			cancelled = true;
 		};
-	}, [isOpen, plugin]);
-
-	if (!isOpen || !plugin) {
-		return null;
-	}
+	}, [artifactID, rootID]);
 
 	return (
 		<ManagementDetailsModal
@@ -155,5 +143,19 @@ export function SkillPluginDetailsModal({ isOpen, plugin, onClose }: SkillPlugin
 				showPreview
 			/>
 		</ManagementDetailsModal>
+	);
+}
+
+export function SkillPluginDetailsModal({ isOpen, plugin, onClose }: SkillPluginDetailsModalProps) {
+	if (!isOpen || !plugin) {
+		return null;
+	}
+
+	return (
+		<SkillPluginDetailsModalContent
+			key={`${plugin.ref.rootID}:${plugin.ref.artifactID}:${plugin.revision}`}
+			plugin={plugin}
+			onClose={onClose}
+		/>
 	);
 }

@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo } from 'react';
+import { memo, useCallback } from 'react';
 
 import type { Continuation, SessionConfiguration } from '@/spec/session/base';
 import type { SessionID } from '@/spec/session/base_core';
@@ -29,7 +29,7 @@ function TabInputPaneInner(props: {
 	isAdmissionClosed: boolean;
 	editingMessageId: string | null;
 	onContinueAcceptedContinuation: () => void;
-	setInputRef: (tabId: string) => (inst: ComposerBoxHandle | null) => void;
+	setInputRef: (tabId: string, inst: ComposerBoxHandle | null) => void;
 	shortcutConfig: ShortcutConfig;
 	sendMessage: (
 		tabId: string,
@@ -106,7 +106,12 @@ function TabInputPaneInner(props: {
 		onPersistWorkflowDestinationPreferences,
 	} = props;
 
-	const composerRef = useMemo(() => setInputRef(tabId), [setInputRef, tabId]);
+	const composerRef = useCallback(
+		(instance: ComposerBoxHandle | null) => {
+			setInputRef(tabId, instance);
+		},
+		[setInputRef, tabId]
+	);
 
 	const onSend = useCallback(
 		async (payload: EditorSubmitPayload, options: UIModelOption) => {

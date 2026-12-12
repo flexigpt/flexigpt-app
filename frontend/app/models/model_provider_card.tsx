@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { FiChevronDown, FiChevronUp, FiEdit2, FiEye, FiKey, FiPlus, FiTrash2 } from 'react-icons/fi';
 
 import { ArtifactState } from '@/spec/artifact';
-import { ModelLookupScope } from '@/spec/model';
 import { getProviderSDKOption } from '@/spec/provider_sdk';
 
 import { getErrorMessage } from '@/lib/error_utils';
@@ -10,6 +9,7 @@ import { getErrorMessage } from '@/lib/error_utils';
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
 import type { ModelManagementItem, ModelProviderManagementItem } from '@/apis/model_management';
+import { isProviderDefaultModel, modelRefEqual } from '@/apis/model_management';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { EnabledControl } from '@/components/managementui/enabled_control';
@@ -39,26 +39,6 @@ interface ModelProviderCardProps {
 	onSetDefaultModel: (provider: ModelProviderManagementItem, model: ModelManagementItem) => Promise<void>;
 }
 
-function providerDefaultModel(
-	provider: ModelProviderManagementItem,
-	models: ModelManagementItem[]
-): ModelManagementItem | undefined {
-	const reference = provider.view.defaultModel;
-	if (!reference) {
-		return undefined;
-	}
-
-	return models.find(model => {
-		if (model.view.document.name !== reference.name) {
-			return false;
-		}
-		if (reference.scope === ModelLookupScope.Builtin) {
-			return model.list.builtIn;
-		}
-		return !model.list.builtIn && model.list.ref.rootID === provider.list.ref.rootID;
-	});
-}
-
 export function ModelProviderCard({
 	provider,
 	models,
@@ -81,7 +61,7 @@ export function ModelProviderCard({
 	const [deniedMessage, setDeniedMessage] = useState('');
 	const mutable = !provider.list.builtIn;
 	const available = provider.list.state === ArtifactState.Available;
-	const defaultModel = providerDefaultModel(provider, models);
+	const defaultModel = models.find(model => isProviderDefaultModel(provider, model));
 	const defaultModelDisplayName = defaultModel?.list.displayName;
 	const canDelete = mutable && models.length === 0 && !isGlobalDefault;
 	const toggleKey = 'provider-toggle';
@@ -243,7 +223,7 @@ export function ModelProviderCard({
 										key={`${model.list.ref.rootID}:${model.list.ref.artifactID}`}
 										model={model}
 										provider={provider}
-										isProviderDefault={defaultModel?.list.ref.artifactID === model.list.ref.artifactID}
+										isProviderDefault={modelRefEqual(defaultModel?.list.ref, model.list.ref)}
 										onView={onViewModel}
 										onEdit={onEditModel}
 										onToggle={onToggleModel}

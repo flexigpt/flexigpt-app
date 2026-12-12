@@ -165,7 +165,10 @@ export function WorkflowAdditionalInputModal({
 		setIsChecking(true);
 		try {
 			const next = await onDone();
-			if (!next || next.valid) {
+			if (!next) {
+				return;
+			}
+			if (next.valid) {
 				onClose();
 				return;
 			}

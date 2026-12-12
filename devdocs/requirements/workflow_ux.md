@@ -1322,3 +1322,110 @@ These helpers do not create an Execution unless the user submits durable Session
   persistence completes. The frontend retries only this public command ID and
   does not sequence create, configuration, destination-preference, and submit
   commands itself.
+
+### Source review status
+
+The frontend implementation is not yet complete against this specification.
+An exposed command or projection is not evidence that its complete UX is
+implemented.
+
+The reviewed source supports the unified command boundary, durable-result
+inspection, scoped runtime controls, request review, accepted continuation,
+semantic export, and coordinated deletion.
+
+The frontend preserves execution-only configuration separately from an
+explicit request to save Session defaults. Observing a Session does not issue
+automatic rename commands. Browser persistence contains tab identity and
+Session identity only.
+
+Timeline presentation consumes the authoritative unified timeline. It adds
+result and isolated-response cards from authoritative execution presentation
+facts. It does not reconstruct graph scheduling or action eligibility.
+
+MCP installation input is presented by one MCP-domain form shared by Agent
+details, Workspace details, and MCP management.
+
+### Remaining frontend requirements
+
+- Complete preparation integration. The additional-input preview currently
+  carries business data, primary composer text, destination overrides, and
+  limits. It does not yet carry the complete attachment, MCP, Workspace,
+  instruction, Skill, and shared Model configuration used by submission.
+  Readiness must use one complete preparation request built from the same
+  explicit intent as admission. The frontend must not add a second validator.
+- Effective Model presentation. The Model control must display backend
+  preparation facts for Workflow and Agent inheritance, source attribution,
+  and multiple participant Models. A current application-catalog selection
+  must not be presented as the effective Model for every destination.
+- Destination configuration. Named destinations need the complete supported
+  configuration and direct-argument editors, explicit set and clear actions,
+  and compatible catalog candidates supplied to the existing destination
+  option query. The current modal implements target choice and direct
+  automation, not the complete configuration surface.
+- Sparse intent preservation. Composer restoration must retain explicit
+  collection removals, replacements, inheritance, scalar clears, and original
+  pins independently of enriched picker choices. Rebuilding a collection
+  from visible enabled items is not a lossless representation of saved
+  configuration.
+- Additional-input editing. Root and single-property primary text destinations
+  are connected to the composer. Nested primary destinations need a documented
+  path grammar and the shared JSON Schema path utilities. Structured fields
+  without a JSON alternative need an editable field surface rather than an
+  instruction to use an unavailable JSON editor.
+- Launch rearming. After acceptance, non-Base process launch must be disarmed
+  until New execution is selected. Message must explicitly select the
+  backend-described ordinary-message Workflow. Classification must not depend
+  on Artifact names, guessed graph topology, or frontend source inspection.
+- Trigger review. Activation and capture replacement must show the selected
+  trigger's schedule or event, time zone, overlap behavior, missed-occurrence
+  behavior, and captured selections before admission.
+- Historical reuse. New execution from recorded settings needs a visible
+  comparison of changed definitions, unavailable destinations, unsupported
+  context routes, and overrides that need remapping.
+- Semantic validation ownership. Model, MCP, Skill, and Workspace management
+  still contain frontend semantic validators and multi-command domain
+  mutations. Their owning backend services remain authoritative. UI syntax
+  editing, field presentation, browser sandboxing, and explicit consent remain
+  frontend responsibilities.
+- Observation performance. Session reads are frame-coalesced. Multiple MCP
+  Apps observing the same Turn still need a shared Turn observation read.
+  Search invalidation must exclude token-only output notifications, and tab
+  persistence must not be scheduled by unchanged tab identity on every
+  streaming snapshot.
+- React lifecycle audit. Remaining ref-backed render access and lint
+  suppressions in tab element registration, shared async-resource hooks,
+  management loading, and nested menu controls require review with the
+  repository lint configuration. Removing a suppression without changing
+  the relevant lifecycle is not completion evidence.
+
+### Backend contract requirements
+
+#### Invocation configuration in atomic admission
+
+The exposed `WorkflowSessionSubmissionRequest` has no invocation-scoped
+configuration member. Its enclosing
+`WorkflowApplySessionPreferencesAndSubmitCommand` exposes `sessionDefaults`.
+These fields cannot represent a new Session with execution-only shared
+overrides without also saving those overrides as Session defaults.
+
+The atomic admission contract must accept invocation-scoped configuration
+separately from optional Session-default changes. It must preserve omission,
+explicit clear, and consumer override semantics. Duplicate lookup must retain
+the original public command identity and request value.
+
+Until that contract is exposed, new execution-only Session admission requires
+the existing CreateSession followed by Submit path. Existing Session
+execution-only submission uses Submit without updating Session defaults.
+Explicit Session-default submission uses the atomic command.
+
+#### Entry presentation facts
+
+The entry description needs an explicit backend-owned presentation fact that
+distinguishes ordinary repeated messaging from deliberate process launch.
+The frontend uses this fact for post-acceptance launch rearming and the
+Message action, not for scheduling or validation.
+
+Trigger entry descriptions also need the timing and delivery facts required
+for review before registration. The current `WorkflowEntryTrigger` contains
+only name, display name, and description; registered-trigger timing is
+available only after registration.

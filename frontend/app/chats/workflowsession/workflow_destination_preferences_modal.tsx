@@ -252,9 +252,8 @@ export function WorkflowDestinationPreferencesModal({
 						const choices = choicesByDestination.get(key) ?? [];
 						const selectedValue = selectionValue(override, destination);
 						const directAutomatic =
-							override?.state === WorkflowDestinationOverrideState.Set
-								? override.direct?.automatic
-								: destination.effective.direct?.automatic;
+							(override?.state === WorkflowDestinationOverrideState.Set ? override.direct?.automatic : undefined) ??
+							destination.effective.direct?.automatic;
 						const canChooseTarget =
 							destination.capabilities.setTarget && (choices.length > 0 || destination.capabilities.clear);
 
@@ -307,6 +306,7 @@ export function WorkflowDestinationPreferencesModal({
 												}
 
 												replaceOverride({
+													...(override?.state === WorkflowDestinationOverrideState.Set ? override : {}),
 													destination: destination.destination,
 													state: WorkflowDestinationOverrideState.Set,
 													target: choice.selection,

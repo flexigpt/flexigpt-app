@@ -24,7 +24,7 @@ import type {
 import type { UIModelOption } from '@/spec/session/ui_model';
 import { ArtifactState, CapabilityTargetForm } from '@/spec/artifact';
 import { DefaultModelParams } from '@/spec/inference';
-import { ModelLookupScope } from '@/spec/model';
+import { ModelAuthenticationMode, ModelLookupScope } from '@/spec/model';
 import { getProviderSDKType } from '@/spec/provider_sdk';
 
 import { mapWithConcurrency } from '@/lib/async_utils';
@@ -79,7 +79,7 @@ export function isModelCatalogUnavailableError(error: unknown): error is ModelCa
 }
 
 function providerRequiresAPIKey(document: ModelProviderDocument): boolean {
-	return (document.authentication?.mode ?? ('apiKeyHeader' as string)) !== 'none';
+	return (document.authentication?.mode ?? ModelAuthenticationMode.APIKeyHeader) !== ModelAuthenticationMode.None;
 }
 
 export function isModelProviderRunnable(provider: ModelProviderManagementItem): boolean {

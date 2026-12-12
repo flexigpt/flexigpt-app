@@ -4,17 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStoreState } from '@ariakit/react';
 import { useTabStore } from '@ariakit/react/tab';
 
-import type { SessionListItem, SessionSnapshot } from '@/spec/session/base';
-import type { UIConversation } from '@/spec/session/ui_conversation';
+import type { SessionListItem } from '@/spec/session/base';
 import type { UnifiedSessionReadResult, UnifiedSessionSnapshot } from '@/spec/session/workflow';
-import { RoleEnum } from '@/spec/inference';
 import { UIWorkflowSessionSnapshotObservationKind, UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
 import { UnifiedSessionReadState } from '@/spec/session/workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { defaultShortcutConfig, useChatShortcuts } from '@/lib/keyboard_shortcuts';
 import { omitManyKeys } from '@/lib/obj_utils';
-import { generateTitle } from '@/lib/title_utils';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
@@ -83,7 +80,9 @@ async function yieldUntilAfterNextPaint(): Promise<void> {
 
 function workflowSnapshotHasActiveWork(snapshot: UnifiedSessionSnapshot): boolean {
 	return (
-		sessionTurnIsActive(selectedSessionTurn(snapshot.base)) || workflowSessionHasActiveForegroundExecution(snapshot)
+		snapshot.base.turns.some(turn => sessionTurnIsActive(turn)) ||
+		snapshot.presentation.executions.some(execution => workflowExecutionIsActive(execution)) ||
+		workflowSessionHasActiveForegroundExecution(snapshot)
 	);
 }
 
@@ -299,7 +298,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	);
 	const hydratePromiseByTabRef = useRef(new Map<string, Promise<void>>());
 	const tabLoadVersionRef = useRef(new Map<string, number>());
-	const autoTitleAttemptBySessionIDRef = useRef(new Map<string, string>());
 
 	const beginTabLoad = useCallback((tabId: string): number => {
 		const nextVersion = (tabLoadVersionRef.current.get(tabId) ?? 0) + 1;
@@ -401,69 +399,11 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		[normalizeAndCommitTabs]
 	);
 
-	const maybeAutomaticallyRenameSession = useCallback(
-		(tabId: string, snapshot: SessionSnapshot, conversation: UIConversation, workflowDisplayName?: string) => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
-
-			if (!tab || tab.sessionID !== snapshot.session.id || tab.manualTitleLocked) {
-				return;
-			}
-
-			const userMessages = conversation.messages.filter(message => message.role === RoleEnum.User);
-			if (userMessages.length > 2 || (userMessages.length === 0 && !workflowDisplayName)) {
-				return;
-			}
-
-			const first = generateTitle(
-				userMessages[0]?.uiContent || workflowDisplayName || snapshot.session.title || workflowSessionLabels.new
-			);
-			const proposed =
-				userMessages.length <= 1
-					? first.title
-					: (() => {
-							const second = generateTitle(userMessages[1].uiContent);
-							return second.score > first.score ? second.title : first.title;
-						})();
-			const nextTitle = sanitizeConversationTitle(proposed);
-			const currentTitle = workflowSessionTitle(snapshot.session.title);
-
-			if (!nextTitle || nextTitle === currentTitle) {
-				return;
-			}
-
-			const attemptKey = `${snapshot.session.revision}:${nextTitle}`;
-			if (autoTitleAttemptBySessionIDRef.current.get(snapshot.session.id) === attemptKey) {
-				return;
-			}
-
-			autoTitleAttemptBySessionIDRef.current.set(snapshot.session.id, attemptKey);
-
-			void workflowSessionManagementAPI
-				.renameSession({
-					meta: workflowSessionBaseCommandMeta(snapshot.session.revision),
-					sessionID: snapshot.session.id,
-					title: nextTitle,
-				})
-				.then(receipt => {
-					requireAcceptedWorkflowSessionCommand(receipt, 'Rename conversation');
-				})
-				.catch((error: unknown) => {
-					console.error('Failed to refine Session title:', error);
-				});
-		},
-		[]
-	);
-
 	const applySessionSnapshot = useCallback(
 		(tabId: string, snapshot: UnifiedSessionSnapshot) => {
 			const baseSnapshot = snapshot.base;
 			const activeTurn = selectedSessionTurn(baseSnapshot);
 			const projectedConversation = projectSessionSnapshotToConversation(baseSnapshot);
-			const foregroundExecution = snapshot.foregroundExecutionID
-				? snapshot.workflow.executions.find(execution => execution.id === snapshot.foregroundExecutionID)
-				: undefined;
-			const foregroundExecutionIsActive = workflowExecutionIsActive(foregroundExecution);
-
 			updateTab(tabId, previous => {
 				if (previous.sessionID !== baseSnapshot.session.id) {
 					return previous;
@@ -502,23 +442,15 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					isBusy:
 						Boolean(previous.pendingAdmission) ||
 						(previous.pendingExecutionID !== undefined && !acknowledgedExecutionNowVisible) ||
-						sessionTurnIsActive(activeTurn) ||
-						foregroundExecutionIsActive,
+						workflowSnapshotHasActiveWork(snapshot),
 					pendingTurnID: acknowledgedTurnNowVisible ? undefined : previous.pendingTurnID,
 					pendingExecutionID: acknowledgedExecutionNowVisible ? undefined : previous.pendingExecutionID,
 					pendingTitle: pendingTitleAcknowledged ? undefined : pendingTitle,
 					runtimeError: undefined,
 				};
 			});
-
-			maybeAutomaticallyRenameSession(
-				tabId,
-				baseSnapshot,
-				projectedConversation,
-				snapshot.presentation.executions[0]?.workflow?.workflowName
-			);
 		},
-		[maybeAutomaticallyRenameSession, updateTab]
+		[updateTab]
 	);
 
 	const applyUnavailableSessionRead = useCallback(
@@ -833,8 +765,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			tabs: tabsSnapshot.map(tab => ({
 				tabId: tab.tabId,
 				sessionID: tab.sessionID,
-				title: tab.conversation.title,
-				manualTitleLocked: tab.manualTitleLocked,
 			})),
 		});
 	}, [conversationAreaRef]);
