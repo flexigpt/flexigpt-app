@@ -5,6 +5,7 @@ import type { SessionID } from '@/spec/session/base_core';
 import type { UIWorkflowAdditionalInputValidation } from '@/spec/session/ui_workflow';
 import type { WorkflowPreparationRequest, WorkflowSubmissionLimits } from '@/spec/session/workflow';
 import type {
+	WorkflowAdditionalInputPreparation,
 	WorkflowBindingDescriptor,
 	WorkflowCatalogOption,
 	WorkflowDestinationOverride,
@@ -12,7 +13,11 @@ import type {
 	WorkflowSelectionRequest,
 } from '@/spec/session/workflow_base';
 import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/spec/session/ui_workflow';
-import { WorkflowBindingTargetFamily, WorkflowOptionAvailability } from '@/spec/session/workflow_base';
+import {
+	WorkflowAdditionalInputFieldState,
+	WorkflowBindingTargetFamily,
+	WorkflowOptionAvailability,
+} from '@/spec/session/workflow_base';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
@@ -64,6 +69,8 @@ export interface WorkflowSessionDraft {
 	limits?: WorkflowSubmissionLimits;
 	setLimits: (limits?: WorkflowSubmissionLimits) => void;
 	destinationOverrides: WorkflowDestinationOverride[];
+	setDestinationOverrides: (overrides: WorkflowDestinationOverride[]) => void;
+	additionalInput?: WorkflowAdditionalInputPreparation;
 	agentSelectionHelp: string;
 	error?: string;
 	data?: unknown;
@@ -85,6 +92,7 @@ export interface WorkflowSessionDraft {
 	restoreDestinationOverrides: (overrides: WorkflowDestinationOverride[]) => void;
 	clearDestinationOverrides: () => void;
 	openInputModal: () => void;
+	prepareAdditionalInput: () => Promise<WorkflowAdditionalInputPreparation | undefined>;
 	closeInputModal: () => void;
 	reset: () => void;
 	dataForSubmission: () => unknown;
@@ -119,6 +127,7 @@ interface WorkflowModelRequirement {
 	key: string;
 	loading: boolean;
 	requiresModel?: boolean;
+	additionalInput?: WorkflowAdditionalInputPreparation;
 }
 
 function optionMatches(option: WorkflowCatalogOption, selection: WorkflowSelectionRequest | undefined): boolean {
@@ -206,6 +215,35 @@ function emptyInputDraft(key: string): WorkflowInputDraft {
 	};
 }
 
+function additionalInputValidation(
+	base: UIWorkflowAdditionalInputValidation,
+	preparation: WorkflowAdditionalInputPreparation | undefined
+): UIWorkflowAdditionalInputValidation {
+	if (
+		!preparation ||
+		base.state === UIWorkflowAdditionalInputState.Unavailable ||
+		base.state === UIWorkflowAdditionalInputState.Loading ||
+		base.state === UIWorkflowAdditionalInputState.NotRequired ||
+		preparation.valid
+	) {
+		return base;
+	}
+
+	const firstErrorPath =
+		preparation.firstErrorPath ?? preparation.missingFieldPaths?.[0] ?? preparation.invalidFieldPaths?.[0];
+	const firstField =
+		firstErrorPath === undefined ? undefined : preparation.fields.find(field => field.path === firstErrorPath);
+	const missing =
+		firstField?.state === WorkflowAdditionalInputFieldState.Missing ||
+		(firstErrorPath !== undefined && preparation.missingFieldPaths?.includes(firstErrorPath) === true);
+
+	return {
+		state: missing ? UIWorkflowAdditionalInputState.Incomplete : UIWorkflowAdditionalInputState.Invalid,
+		error: firstField?.message ?? 'Additional input needs correction.',
+		...(firstErrorPath === undefined ? {} : { invalidProperty: firstErrorPath }),
+	};
+}
+
 export function useWorkflowSessionDraft(
 	persistedSelection: WorkflowSelectionRequest | undefined,
 	sessionID?: SessionID
@@ -221,7 +259,7 @@ export function useWorkflowSessionDraft(
 		loading: false,
 	});
 	const [inputModalOpen, setInputModalOpen] = useState(false);
-	const [destinationOverrides, setDestinationOverrides] = useState<WorkflowDestinationOverride[]>([]);
+	const [destinationOverrides, setDestinationOverridesState] = useState<WorkflowDestinationOverride[]>([]);
 	const [limits, setLimits] = useState<WorkflowSubmissionLimits>();
 	const [entryRefresh, setEntryRefresh] = useState(0);
 	const [resetGeneration, setResetGeneration] = useState(0);
@@ -392,6 +430,7 @@ export function useWorkflowSessionDraft(
 							key: modelRequirementKey,
 							loading: false,
 							requiresModel: summary.destinations.some(destination => destination.capabilities.modelRequired),
+							additionalInput: summary.additionalInput,
 						});
 					}
 				})
@@ -441,7 +480,9 @@ export function useWorkflowSessionDraft(
 	const requiresModel =
 		workflowIsAvailable && modelRequirement.key === modelRequirementKey ? modelRequirement.requiresModel : undefined;
 	const validation: UIWorkflowAdditionalInputValidation = entryLoading
-		? { state: UIWorkflowAdditionalInputState.Loading }
+		? {
+				state: UIWorkflowAdditionalInputState.Loading,
+			}
 		: entryError || entry?.workflow.availability !== WorkflowOptionAvailability.Available
 			? {
 					state: UIWorkflowAdditionalInputState.Unavailable,
@@ -449,6 +490,8 @@ export function useWorkflowSessionDraft(
 				}
 			: deriveWorkflowAdditionalInputState(entryInput, currentDraft.origin);
 	const submissionData = workflowDataForSubmission(entryInput, currentDraft.value);
+	const additionalInput = modelRequirement.key === modelRequirementKey ? modelRequirement.additionalInput : undefined;
+	const resolvedValidation = additionalInputValidation(validation, additionalInput);
 
 	const selectWorkflow = useCallback(
 		(next?: WorkflowSelectionRequest, opt?: { committed?: boolean }) => {
@@ -565,19 +608,26 @@ export function useWorkflowSessionDraft(
 							committed: !snapshot.selectionChanged,
 						}
 			);
-			setDestinationOverrides(structuredClone(snapshot.destinationOverrides));
+			setDestinationOverridesState(structuredClone(snapshot.destinationOverrides));
 			setLimits(snapshot.limits === undefined ? undefined : structuredClone(snapshot.limits));
 			setInputModalOpen(false);
 		},
 		[persistedKey]
 	);
 
-	const restoreDestinationOverrides = useCallback((overrides: WorkflowDestinationOverride[]) => {
-		setDestinationOverrides(overrides);
+	const setDestinationOverrides = useCallback((overrides: WorkflowDestinationOverride[]) => {
+		setDestinationOverridesState(structuredClone(overrides));
 	}, []);
 
+	const restoreDestinationOverrides = useCallback(
+		(overrides: WorkflowDestinationOverride[]) => {
+			setDestinationOverrides(overrides);
+		},
+		[setDestinationOverrides]
+	);
+
 	const clearDestinationOverrides = useCallback(() => {
-		setDestinationOverrides([]);
+		setDestinationOverridesState([]);
 	}, []);
 
 	const setRawData = useCallback(
@@ -616,7 +666,7 @@ export function useWorkflowSessionDraft(
 
 	const clearSubmissionDraft = useCallback(() => {
 		resetData();
-		setDestinationOverrides([]);
+		setDestinationOverridesState([]);
 		setLimits(undefined);
 		setInputModalOpen(false);
 	}, [resetData]);
@@ -625,7 +675,7 @@ export function useWorkflowSessionDraft(
 		setLocalSelection({ baseKey: persistedKey, committed: false });
 		setInputModalOpen(false);
 		commitInput(emptyInputDraft(''));
-		setDestinationOverrides([]);
+		setDestinationOverridesState([]);
 		setLimits(undefined);
 		setResetGeneration(value => value + 1);
 		pendingSnapshotRestoreRef.current = undefined;
@@ -646,8 +696,8 @@ export function useWorkflowSessionDraft(
 
 		return {
 			visible: entryLoading || Boolean(entryError) || hasUnavailableEntryInput || hasAdditionalBusinessInput,
-			state: validation.state,
-			accessibleLabel: inputLabel(validation.state),
+			state: resolvedValidation.state,
+			accessibleLabel: inputLabel(resolvedValidation.state),
 			blocksSubmission,
 			hasSubmissionData: hasAdditionalBusinessInput && submissionData !== undefined,
 			allowsEmptySubmission:
@@ -657,7 +707,34 @@ export function useWorkflowSessionDraft(
 				setInputModalOpen(true);
 			},
 		};
-	}, [entry?.input?.available, entryError, entryInput, entryLoading, submissionData, validation.state]);
+	}, [
+		entry?.input?.available,
+		entryError,
+		entryInput,
+		entryLoading,
+		submissionData,
+
+		validation.state,
+		resolvedValidation,
+	]);
+
+	const prepareAdditionalInput = useCallback(async () => {
+		const request = workflowPreparationRequestRef.current;
+		if (!request) {
+			return undefined;
+		}
+
+		const summary = await workflowSessionManagementAPI.prepareWorkflowSubmission(request);
+
+		setModelRequirement({
+			key: modelRequirementKey,
+			loading: false,
+			requiresModel: summary.destinations.some(destination => destination.capabilities.modelRequired),
+			additionalInput: summary.additionalInput,
+		});
+
+		return summary.additionalInput;
+	}, [modelRequirementKey]);
 
 	return {
 		options,
@@ -673,12 +750,14 @@ export function useWorkflowSessionDraft(
 		limits,
 		setLimits,
 		destinationOverrides,
+		setDestinationOverrides,
+		additionalInput,
 		agentSelectionHelp: agentSelection.help,
 		error: entryError ?? catalogError,
 		data: currentDraft.value,
 		rawData: currentDraft.raw,
-		inputState: validation.state,
-		inputError: validation.error,
+		inputState: resolvedValidation.state,
+		inputError: resolvedValidation.error,
 		inputModalOpen,
 		inputControl,
 		selectWorkflow,
@@ -696,6 +775,7 @@ export function useWorkflowSessionDraft(
 		openInputModal: () => {
 			setInputModalOpen(true);
 		},
+		prepareAdditionalInput,
 		closeInputModal: () => {
 			setInputModalOpen(false);
 		},

@@ -6,7 +6,7 @@ import type { Continuation, SessionConfiguration } from '@/spec/session/base';
 import type { SessionID } from '@/spec/session/base_core';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import type { UIToolCall, UIToolOutput, UIToolStoreChoice } from '@/spec/session/ui_tool';
-import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
+import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 import { UIWorkflowInputOrigin, UIWorkflowSessionPreferenceScope } from '@/spec/session/ui_workflow';
 import { SkillSessionSyncMode } from '@/spec/skill';
 
@@ -25,6 +25,7 @@ import { useComposerContextState } from '@/chats/composer/editor/use_editor_cont
 import { RestoreRequestGuard } from '@/chats/composer/restore_request_guard';
 import { useSystemPrompt } from '@/chats/composer/skills/use_system_prompt';
 import { WorkflowAdditionalInputModal } from '@/chats/workflowsession/workflow_additional_input_modal';
+import { WorkflowDestinationPreferencesModal } from '@/chats/workflowsession/workflow_destination_preferences_modal';
 import { workflowInputJSON, workflowSelectionKey } from '@/chats/workflowsession/workflow_input';
 import { WorkflowLimitsModal } from '@/chats/workflowsession/workflow_limits_modal';
 import { WorkflowParticipantTargetsModal } from '@/chats/workflowsession/workflow_participant_targets_modal';
@@ -121,6 +122,10 @@ interface ComposerBoxProps {
 	workflowSelection?: WorkflowSelectionRequest;
 	sessionID?: SessionID;
 	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
+	onPersistWorkflowDestinationPreferences?: (
+		selection: WorkflowSelectionRequest,
+		overrides: WorkflowDestinationOverride[]
+	) => Promise<boolean>;
 }
 
 export const ComposerBox = memo(
@@ -158,6 +163,7 @@ export const ComposerBox = memo(
 			workflowSelection,
 			sessionID,
 			onSelectWorkflow,
+			onPersistWorkflowDestinationPreferences,
 		},
 		ref
 	) {
@@ -171,6 +177,7 @@ export const ComposerBox = memo(
 		const [preferenceScope, setPreferenceScope] = useState(UIWorkflowSessionPreferenceScope.Execution);
 		const [participantTargetsOpen, setParticipantTargetsOpen] = useState(false);
 		const [limitsOpen, setLimitsOpen] = useState(false);
+		const [destinationPreferencesOpen, setDestinationPreferencesOpen] = useState(false);
 		const systemPrompt = useSystemPrompt({
 			// Workflow-owned business input is local composer state. It is not
 			// persisted until Submit durably admits an Execution.
@@ -275,6 +282,7 @@ export const ComposerBox = memo(
 			setPreferenceScope(UIWorkflowSessionPreferenceScope.Execution);
 			setParticipantTargetsOpen(false);
 			setLimitsOpen(false);
+			setDestinationPreferencesOpen(false);
 
 			const editor = editorAreaRef.current;
 			editor?.resetEditor();
@@ -432,6 +440,7 @@ export const ComposerBox = memo(
 		});
 		const participantTargetCount =
 			workflowDraft.entry?.bindings.filter(binding => binding.allowReplacement).length ?? 0;
+		const destinationPreferenceCount = workflowDraft.entry?.destinations.length ?? 0;
 
 		return (
 			<div className="bg-base-200 flex w-full min-w-0 flex-col overflow-hidden">
@@ -461,6 +470,18 @@ export const ComposerBox = memo(
 									}}
 								>
 									Workflow bindings ({participantTargetCount})
+								</button>
+							) : null}
+							{!allowContinuationInput && destinationPreferenceCount > 0 ? (
+								<button
+									type="button"
+									className="btn btn-ghost btn-xs rounded-lg"
+									disabled={isHydrating || isAdmissionClosed || hasPendingAdmission}
+									onClick={() => {
+										setDestinationPreferencesOpen(true);
+									}}
+								>
+									Execution destinations ({destinationPreferenceCount})
 								</button>
 							) : null}
 							{!allowContinuationInput ? (
@@ -544,6 +565,8 @@ export const ComposerBox = memo(
 					rawValue={workflowDraft.rawData}
 					state={workflowDraft.inputState}
 					error={workflowDraft.inputError}
+					preparation={workflowDraft.additionalInput}
+					onDone={workflowDraft.prepareAdditionalInput}
 					onChange={workflowDraft.setData}
 					onRawChange={workflowDraft.setRawData}
 					onReset={workflowDraft.resetData}
@@ -558,6 +581,16 @@ export const ComposerBox = memo(
 					onSelectWorkflow={onSelectWorkflow}
 					onClose={() => {
 						setParticipantTargetsOpen(false);
+					}}
+				/>
+
+				<WorkflowDestinationPreferencesModal
+					isOpen={destinationPreferencesOpen && isActive && isVisible}
+					sessionID={sessionID}
+					draft={workflowDraft}
+					onPersist={onPersistWorkflowDestinationPreferences}
+					onClose={() => {
+						setDestinationPreferencesOpen(false);
 					}}
 				/>
 

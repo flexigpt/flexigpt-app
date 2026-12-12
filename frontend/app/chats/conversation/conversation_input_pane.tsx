@@ -5,7 +5,7 @@ import type { SessionID } from '@/spec/session/base_core';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import type { UIToolCall, UIToolOutput } from '@/spec/session/ui_tool';
 import type { WorkflowSelection } from '@/spec/session/workflow';
-import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
+import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
@@ -60,6 +60,10 @@ function TabInputPaneInner(props: {
 	onRetryWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
 	workflowSelection?: WorkflowSelection;
 	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
+	onPersistWorkflowDestinationPreferences?: (
+		selection: WorkflowSelectionRequest,
+		overrides: WorkflowDestinationOverride[]
+	) => Promise<boolean>;
 }) {
 	const {
 		tabId,
@@ -99,6 +103,7 @@ function TabInputPaneInner(props: {
 		onRetryWorkflowWorkItem,
 		workflowSelection,
 		onSelectWorkflow,
+		onPersistWorkflowDestinationPreferences,
 	} = props;
 
 	const composerRef = useMemo(() => setInputRef(tabId), [setInputRef, tabId]);
@@ -162,6 +167,7 @@ function TabInputPaneInner(props: {
 				workflowSelection={workflowSelection}
 				onSelectWorkflow={onSelectWorkflow}
 				sessionID={sessionID}
+				onPersistWorkflowDestinationPreferences={onPersistWorkflowDestinationPreferences}
 			/>
 		</div>
 	);

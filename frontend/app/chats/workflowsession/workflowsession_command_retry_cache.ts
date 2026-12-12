@@ -7,6 +7,7 @@ import type {
 	WorkflowSessionCommandReceipt,
 	WorkflowSessionDeleteCommand,
 	WorkflowSetTriggerRegistrationStateCommand,
+	WorkflowSetWorkflowDestinationPreferencesCommand,
 	WorkflowTriggerRegistrationCommand,
 } from '@/spec/session/workflow';
 
@@ -26,6 +27,7 @@ export enum WorkflowSessionCommandRetryKind {
 	RegisterTrigger = 'registerTrigger',
 	SetTriggerState = 'setTriggerState',
 	RemoveTrigger = 'removeTrigger',
+	SetWorkflowDestinationPreferences = 'setWorkflowDestinationPreferences',
 	DeleteSession = 'deleteSession',
 }
 
@@ -71,6 +73,10 @@ export type WorkflowSessionCommandRetry =
 			command: WorkflowRemoveTriggerRegistrationCommand;
 	  })
 	| (WorkflowSessionCommandRetryBase & {
+			kind: WorkflowSessionCommandRetryKind.SetWorkflowDestinationPreferences;
+			command: WorkflowSetWorkflowDestinationPreferencesCommand;
+	  })
+	| (WorkflowSessionCommandRetryBase & {
 			kind: WorkflowSessionCommandRetryKind.DeleteSession;
 			command: WorkflowSessionDeleteCommand;
 	  });
@@ -90,6 +96,10 @@ export type WorkflowSessionCommandRetryInput =
 	| Omit<Extract<WorkflowSessionCommandRetry, { kind: WorkflowSessionCommandRetryKind.RegisterTrigger }>, 'commandID'>
 	| Omit<Extract<WorkflowSessionCommandRetry, { kind: WorkflowSessionCommandRetryKind.SetTriggerState }>, 'commandID'>
 	| Omit<Extract<WorkflowSessionCommandRetry, { kind: WorkflowSessionCommandRetryKind.RemoveTrigger }>, 'commandID'>
+	| Omit<
+			Extract<WorkflowSessionCommandRetry, { kind: WorkflowSessionCommandRetryKind.SetWorkflowDestinationPreferences }>,
+			'commandID'
+	  >
 	| Omit<Extract<WorkflowSessionCommandRetry, { kind: WorkflowSessionCommandRetryKind.DeleteSession }>, 'commandID'>;
 
 interface WorkflowSessionCommandRetryMatch {
@@ -108,6 +118,7 @@ type WorkflowSessionCommandRetryAPI = Pick<
 	| 'registerWorkflowTriggers'
 	| 'setTriggerRegistrationState'
 	| 'removeTriggerRegistration'
+	| 'setWorkflowDestinationPreferences'
 	| 'deleteSession'
 >;
 
@@ -191,6 +202,9 @@ export async function executeWorkflowSessionCommandRetry(
 
 		case WorkflowSessionCommandRetryKind.RemoveTrigger:
 			return api.removeTriggerRegistration(entry.command);
+
+		case WorkflowSessionCommandRetryKind.SetWorkflowDestinationPreferences:
+			return api.setWorkflowDestinationPreferences(entry.command);
 
 		case WorkflowSessionCommandRetryKind.DeleteSession:
 			return api.deleteSession(entry.command);

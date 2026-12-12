@@ -19,7 +19,7 @@ import type { SessionConfiguration, Turn } from '@/spec/session/base';
 import type { UIConversationMessage } from '@/spec/session/ui_conversation';
 import type { UIToolCall } from '@/spec/session/ui_tool';
 import type { WorkflowExecution, WorkflowTriggerRegistrationState } from '@/spec/session/workflow';
-import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
+import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 import { RoleEnum } from '@/spec/inference';
 import { MCPExecutionMode } from '@/spec/mcp';
 import { SessionAutomationHoldScope, SessionOperationState } from '@/spec/session/base';
@@ -1716,6 +1716,56 @@ function ConversationAreaInner(
 		[activeTabId, setSessionActionErrorState]
 	);
 
+	const persistWorkflowDestinationPreferencesForTab = useCallback(
+		async (
+			tabId: string,
+			selection: WorkflowSelectionRequest,
+			overrides: WorkflowDestinationOverride[]
+		): Promise<boolean> => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
+			if (!tab?.sessionID) {
+				return false;
+			}
+
+			try {
+				const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+				const subjectKey = `destinations:${workflowSelectionKey(selection)}`;
+				const retained =
+					findWorkflowSessionCommandRetry({
+						kind: WorkflowSessionCommandRetryKind.SetWorkflowDestinationPreferences,
+						sessionID: tab.sessionID,
+						subjectKey,
+					}) ??
+					cacheWorkflowSessionCommandRetry({
+						kind: WorkflowSessionCommandRetryKind.SetWorkflowDestinationPreferences,
+						sessionID: tab.sessionID,
+						subjectKey,
+						command: {
+							meta: workflowSessionCommandMeta({
+								expectedBaseRevision: snapshot.base.session.revision,
+								expectedWorkflowRevision: snapshot.workflow.workflowRevision,
+								expectedBindingGeneration: snapshot.selection?.generation,
+							}),
+							sessionID: tab.sessionID,
+							workflowSelection: selection,
+							overrides,
+						},
+					});
+
+				await executeCommandRetry(retained, 'Save execution destinations');
+				await workflowSessionManagementAPI.refreshSession(tab.sessionID);
+				return true;
+			} catch (error) {
+				setSessionActionErrorState({
+					tabId,
+					message: sessionActionErrorMessage(error),
+				});
+				return false;
+			}
+		},
+		[executeCommandRetry, tabsRef]
+	);
+
 	const selectWorkflowForTab = useCallback(
 		async (tabId: string, selection: WorkflowSelectionRequest): Promise<boolean> => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
@@ -2983,6 +3033,9 @@ function ConversationAreaInner(
 										}}
 										workflowSelection={tab.workflowSessionSnapshot?.selection}
 										onSelectWorkflow={selection => selectWorkflowForTab(tab.tabId, selection)}
+										onPersistWorkflowDestinationPreferences={(selection, overrides) =>
+											persistWorkflowDestinationPreferencesForTab(tab.tabId, selection, overrides)
+										}
 									/>
 								);
 							})()
