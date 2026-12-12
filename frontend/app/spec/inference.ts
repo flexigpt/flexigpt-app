@@ -1,3 +1,5 @@
+import type { JSONSchema } from '@/lib/jsonschema_utils';
+
 export enum RoleEnum {
 	System = 'system',
 	Developer = 'developer',
@@ -106,7 +108,7 @@ export function isOutputFormatKind(value: unknown): value is OutputFormatKind {
 export interface JSONSchemaParam {
 	name: string;
 	description?: string;
-	schema?: Record<string, unknown>;
+	schema?: JSONSchema;
 	strict?: boolean;
 }
 

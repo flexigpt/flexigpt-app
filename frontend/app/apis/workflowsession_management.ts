@@ -209,6 +209,12 @@ export class WorkflowSessionManagementAPI {
 		let requested = false;
 		let pendingEvent: WorkflowSessionEvent | undefined;
 		let lastSnapshot: UnifiedTurnSnapshot | undefined;
+		let unsubscribe: (() => void) | undefined;
+		const stopSubscription = () => {
+			const release = unsubscribe;
+			unsubscribe = undefined;
+			release?.();
+		};
 
 		const emit = (observation: UIWorkflowSessionTurnObservation) => {
 			if (stopped) {
@@ -291,7 +297,7 @@ export class WorkflowSessionManagementAPI {
 			});
 		};
 
-		const unsubscribe = this.subscribeRuntimeEvents(event => {
+		unsubscribe = this.subscribeRuntimeEvents(event => {
 			if (event.sessionID !== sessionID) {
 				return;
 			}
@@ -306,6 +312,7 @@ export class WorkflowSessionManagementAPI {
 					event,
 				});
 				stopped = true;
+				stopSubscription();
 				return;
 			}
 			if (event.owner === WorkflowSessionEventOwner.Base && event.base?.turnID && event.base.turnID !== turnID) {
@@ -318,7 +325,7 @@ export class WorkflowSessionManagementAPI {
 		return () => {
 			stopped = true;
 			requested = false;
-			unsubscribe();
+			stopSubscription();
 		};
 	}
 
@@ -329,7 +336,9 @@ export class WorkflowSessionManagementAPI {
 	): () => void {
 		return this.observeSession(sessionID, observation => {
 			if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Snapshot) {
-				const execution = observation.snapshot?.workflow.executions.find(candidate => candidate.id === executionID);
+				const execution = observation.snapshot?.presentation.executions.find(
+					candidate => candidate.executionID === executionID
+				);
 
 				if (!execution) {
 					listener({

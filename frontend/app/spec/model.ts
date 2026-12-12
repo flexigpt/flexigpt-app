@@ -10,6 +10,8 @@ import type {
 	ReasoningType,
 } from '@/spec/inference';
 
+import type { JSONSchema } from '@/lib/jsonschema_utils';
+
 export const PREVIOUS_CONVO_SYSTEM_PROMPT_IDENTITY_KEY = '__conversation__:previous-system-prompt';
 export const PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID = '__conversation__';
 export const DEFAULT_REASONING_TOKENS = 1024;
@@ -90,8 +92,6 @@ export interface DefaultModelSelection {
 
 type ModelReasoningLevel = ReasoningLevel | '';
 
-type ModelJSONSchema = Record<string, unknown> | boolean;
-
 type ModelAdapterParameters = Record<string, unknown>;
 
 interface ModelArtifactNameReference {
@@ -128,7 +128,7 @@ export interface ModelReasoningDefaults {
 export interface ModelOutputJSONSchema {
 	name?: string;
 	description?: string;
-	schema?: ModelJSONSchema;
+	schema?: JSONSchema;
 	strict?: boolean;
 }
 

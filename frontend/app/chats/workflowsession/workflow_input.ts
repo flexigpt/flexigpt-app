@@ -106,9 +106,17 @@ export function deriveWorkflowAdditionalInputState(
 	origin: UIWorkflowInputOrigin,
 	parseError?: string
 ): UIWorkflowAdditionalInputValidation {
+	if (description?.available === false) {
+		return {
+			state: UIWorkflowAdditionalInputState.Unavailable,
+			error: description.unavailableReason ?? 'This Workflow entry input is unavailable.',
+		};
+	}
+
 	if (!description?.available || isMessageOnlyWorkflowInput(description)) {
 		return { state: UIWorkflowAdditionalInputState.NotRequired };
 	}
+
 	if (parseError) {
 		return {
 			state: UIWorkflowAdditionalInputState.Invalid,
@@ -125,10 +133,13 @@ export function deriveWorkflowAdditionalInputState(
 	}
 
 	return {
+		// A primary-text mapping creates a data value from the Composer text.
+		// That value is consumer-edited even when no separate modal field was
+		// changed.
 		state:
-			origin === UIWorkflowInputOrigin.Edited
-				? UIWorkflowAdditionalInputState.Edited
-				: UIWorkflowAdditionalInputState.Defaulted,
+			origin === UIWorkflowInputOrigin.Default
+				? UIWorkflowAdditionalInputState.Defaulted
+				: UIWorkflowAdditionalInputState.Edited,
 	};
 }
 

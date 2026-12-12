@@ -13,7 +13,6 @@ import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
 import { ComposerBox } from '@/chats/composer/composer_box';
-import { workflowSelectionKey } from '@/chats/workflowsession/workflow_input';
 
 function TabInputPaneInner(props: {
 	tabId: string;
@@ -30,7 +29,6 @@ function TabInputPaneInner(props: {
 	acceptedContinuation?: Continuation;
 	isAdmissionClosed: boolean;
 	editingMessageId: string | null;
-	runtimeStateUpdatedAt?: string;
 	onContinueAcceptedContinuation: () => void;
 	setInputRef: (tabId: string) => (inst: ComposerBoxHandle | null) => void;
 	shortcutConfig: ShortcutConfig;
@@ -172,42 +170,4 @@ function TabInputPaneInner(props: {
 	);
 }
 
-export const TabInputPane = memo(TabInputPaneInner, (previous, next) => {
-	if (previous.tabId !== next.tabId || previous.active !== next.active || previous.visible !== next.visible) {
-		return false;
-	}
-	if (previous.tabID !== next.tabID || previous.sessionID !== next.sessionID) {
-		return false;
-	}
-
-	// Hidden composers intentionally retain their draft state, but must not
-	// receive every background Session streaming update. They get the latest
-	// props as soon as they become active again.
-	if (!next.active) {
-		return true;
-	}
-
-	return (
-		previous.isBusy === next.isBusy &&
-		previous.isGenerating === next.isGenerating &&
-		previous.isHydrating === next.isHydrating &&
-		previous.hasPendingAdmission === next.hasPendingAdmission &&
-		previous.allowContinuationInput === next.allowContinuationInput &&
-		previous.continuationCanContinue === next.continuationCanContinue &&
-		previous.isAdmissionClosed === next.isAdmissionClosed &&
-		previous.editingMessageId === next.editingMessageId &&
-		previous.runtimeStateUpdatedAt === next.runtimeStateUpdatedAt &&
-		previous.shortcutConfig === next.shortcutConfig &&
-		previous.onSubmissionAccepted === next.onSubmissionAccepted &&
-		previous.showPendingToolControls === next.showPendingToolControls &&
-		previous.canContinueWithoutDraft === next.canContinueWithoutDraft &&
-		previous.sessionToolCalls === next.sessionToolCalls &&
-		previous.sessionToolOutputs === next.sessionToolOutputs &&
-		previous.stagedAppContextUpdateCount === next.stagedAppContextUpdateCount &&
-		previous.reviewItemCount === next.reviewItemCount &&
-		previous.workflowManualItems === next.workflowManualItems &&
-		previous.workflowSelection?.generation === next.workflowSelection?.generation &&
-		previous.onSelectWorkflow === next.onSelectWorkflow &&
-		workflowSelectionKey(previous.workflowSelection) === workflowSelectionKey(next.workflowSelection)
-	);
-});
+export const TabInputPane = memo(TabInputPaneInner);

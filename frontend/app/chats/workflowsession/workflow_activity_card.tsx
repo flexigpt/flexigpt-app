@@ -151,9 +151,10 @@ export function WorkflowActivityCard({
 								</button>
 							) : null}
 						</div>
-					) : (
-						<MessageMediaContent items={activity.media ?? []} />
-					)}
+					) : null}
+
+					<MessageMediaContent items={activity.media ?? []} />
+
 					{hasContent &&
 					!children &&
 					!(activity.origin === WorkflowTimelineActivityOrigin.Result && resultPublished) ? (

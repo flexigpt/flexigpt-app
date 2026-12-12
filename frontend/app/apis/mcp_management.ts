@@ -44,7 +44,7 @@ import type {
 } from '@/spec/plugin';
 import type { UIMCPRuntimeServerView } from '@/spec/session/ui_mcp';
 import type { ResolvedToolView } from '@/spec/tool';
-import { ArtifactState } from '@/spec/artifact';
+import { artifactRefKey, ArtifactState } from '@/spec/artifact';
 import {
 	getMCPServerAuthHealthStateBadgeClass,
 	getMCPServerAuthHealthStateLabel,
@@ -115,10 +115,6 @@ interface ServerDocumentBuild {
 
 function cloneJSON<T>(value: T): T {
 	return JSON.parse(JSON.stringify(value)) as T;
-}
-
-function artifactRefKey(value: ArtifactRef): string {
-	return `${value.rootID}:${value.artifactID}`;
 }
 
 function normalizeInputName(value: string): string {

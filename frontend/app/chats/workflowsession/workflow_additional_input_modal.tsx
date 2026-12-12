@@ -142,7 +142,6 @@ export function WorkflowAdditionalInputModal({
 	const done = () => {
 		const result = onValidate();
 		if (
-			result.state === UIWorkflowAdditionalInputState.Incomplete ||
 			result.state === UIWorkflowAdditionalInputState.Invalid ||
 			result.state === UIWorkflowAdditionalInputState.Unavailable ||
 			result.state === UIWorkflowAdditionalInputState.Loading
@@ -152,6 +151,7 @@ export function WorkflowAdditionalInputModal({
 			(field ?? jsonInputRef.current ?? errorRef.current)?.focus();
 			return;
 		}
+
 		setValidationError(undefined);
 		onClose();
 	};

@@ -3,8 +3,8 @@ import type {
 	UnifiedSessionReadState,
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
-	WorkflowExecution,
 	WorkflowExecutionID,
+	WorkflowExecutionPresentation,
 	WorkflowSessionEvent,
 } from '@/spec/session/workflow';
 
@@ -113,7 +113,7 @@ export enum UIWorkflowExecutionObservationKind {
 
 export interface UIWorkflowExecutionObservation {
 	kind: UIWorkflowExecutionObservationKind;
-	snapshot?: WorkflowExecution;
+	snapshot?: WorkflowExecutionPresentation;
 	sessionID?: SessionID;
 	executionID?: WorkflowExecutionID;
 	event?: WorkflowSessionEvent;

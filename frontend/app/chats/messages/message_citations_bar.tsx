@@ -45,7 +45,7 @@ export function MessageCitationsBar({ citations }: MessageCitationsBarProps) {
 					tooltipParts.push(`“${snippet}”`);
 				}
 
-				if (u.startIndex !== null || u.endIndex !== null) {
+				if (u.startIndex !== undefined || u.endIndex !== undefined) {
 					tooltipParts.push(`Range: ${u.startIndex ?? '?'}–${u.endIndex ?? '?'}`);
 				}
 

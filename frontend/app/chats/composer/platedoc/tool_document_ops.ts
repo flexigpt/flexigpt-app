@@ -60,7 +60,7 @@ export function getAttachedToolEntries(editor: PlateEditor, uniqueByIdentity = t
 		if (!ElementApi.isElementType(element, KEY_TOOL_SELECTION)) {
 			continue;
 		}
-		const node = element as unknown as ToolSelectionElementNode;
+		const node = element as ToolSelectionElementNode;
 		const key = toolIdentityKey(node.target);
 		if (uniqueByIdentity && seen.has(key)) {
 			continue;
@@ -87,7 +87,7 @@ export function setAttachedToolUserArgSchemaInstanceBySelectionID(
 		if (!ElementApi.isElementType(element, KEY_TOOL_SELECTION)) {
 			continue;
 		}
-		const node = element as unknown as ToolSelectionElementNode;
+		const node = element as ToolSelectionElementNode;
 		if (node.selectionID === selectionID) {
 			editor.tf.setNodes<ToolSelectionElementNode>({ userArgSchemaInstance: newInstance }, { at: path });
 			return true;
@@ -101,7 +101,7 @@ export function removeToolByKey(editor: PlateEditor, identityKey: string): void 
 	for (const [element, path] of NodeApi.elements(editor)) {
 		if (
 			ElementApi.isElementType(element, KEY_TOOL_SELECTION) &&
-			toolIdentityKey((element as unknown as ToolSelectionElementNode).target) === identityKey
+			toolIdentityKey((element as ToolSelectionElementNode).target) === identityKey
 		) {
 			paths.push(path);
 		}
@@ -121,7 +121,7 @@ export function setToolAutoExecuteByKey(editor: PlateEditor, identityKey: string
 		if (!ElementApi.isElementType(element, KEY_TOOL_SELECTION)) {
 			continue;
 		}
-		const node = element as unknown as ToolSelectionElementNode;
+		const node = element as ToolSelectionElementNode;
 		if (toolIdentityKey(node.target) === identityKey) {
 			updates.push({
 				path,

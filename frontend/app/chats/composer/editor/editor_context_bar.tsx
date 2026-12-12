@@ -81,6 +81,22 @@ function ModelNotRequiredNotice() {
 	);
 }
 
+function ModelRequirementNotice({ loading }: { loading: boolean }) {
+	return (
+		<output
+			className="border-base-content/20 bg-base-100 text-base-content/70 flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs"
+			aria-label={loading ? 'Checking Workflow Model requirements' : 'Workflow Model requirement is not yet available'}
+		>
+			<FiSettings size={14} aria-hidden="true" />
+			<span>
+				{loading
+					? 'Checking Workflow Model requirements'
+					: 'Model requirement will be confirmed when the Workflow is prepared'}
+			</span>
+		</output>
+	);
+}
+
 function getHybridReasoningPreference(patch: ModelRequestPatch | undefined): boolean | undefined {
 	if (patch?.clear?.includes(ModelDefaultField.Reasoning)) {
 		return false;
@@ -138,7 +154,9 @@ export function ContextBar({
 				{showAgentSelection ? (
 					<AgentSelectionControl workflowDraft={workflowDraft} onOpen={onOpenWorkflowBindings} />
 				) : null}
-				{workflowDraft.requiresModel ? (
+				{workflowDraft.modelRequirementLoading || workflowDraft.requiresModel === undefined ? (
+					<ModelRequirementNotice loading={workflowDraft.modelRequirementLoading} />
+				) : workflowDraft.requiresModel ? (
 					<ModelSetupAction
 						unavailableReason={context.modelCatalogUnavailableReason}
 						hasCatalogError={context.modelCatalogError !== null}

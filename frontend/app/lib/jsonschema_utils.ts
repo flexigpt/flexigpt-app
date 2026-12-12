@@ -16,7 +16,7 @@ export type JSONRawString = string;
 
 export const MAX_JSON_SCHEMA_INPUT_CHARS = 50_000;
 
-type JSONObjectParseResult = { ok: true; value: Record<string, unknown> } | { ok: false; error: string };
+type JSONObjectParseResult = { ok: true; value: JSONObject } | { ok: false; error: string };
 
 export function formatJSON(value: unknown): string {
 	if (value === undefined || value === null) {
@@ -51,7 +51,7 @@ export function tryParseJSONObject(
 	}
 
 	try {
-		const value = JSON.parse(raw);
+		const value: unknown = JSON.parse(raw);
 		if (!isJSONObject(value)) {
 			return { ok: false, error: `${fieldLabel} must be a JSON object.` };
 		}
@@ -73,7 +73,7 @@ export function parseOptionalJSONObject<T extends object>(raw: string, fieldLabe
 		throw new Error(parsed.error);
 	}
 
-	return parsed.value as unknown as T;
+	return parsed.value as T;
 }
 
 function isStringArray(value: unknown): value is string[] {

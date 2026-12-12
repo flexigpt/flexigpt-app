@@ -102,6 +102,7 @@ import {
 import { CapturedAttachmentChips } from '@/chats/workflowsession/captured_attachment_chips';
 import { workflowAttachmentInputsFromComposer } from '@/chats/workflowsession/workflow_attachment_routing';
 import { WorkflowWorkItemChips } from '@/chats/workflowsession/workflow_work_item_chips';
+import { workflowSessionSubmissionFailureMessage } from '@/chats/workflowsession/workflowsession_presentation';
 
 interface SkillStateApplyOptions {
 	syncSession?: SkillSessionSyncMode;
@@ -1184,7 +1185,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			try {
 				await onSubmit(payload);
 			} catch (error: unknown) {
-				setSubmitError(error instanceof Error ? error.message : 'The Session Runtime rejected this submission.');
+				setSubmitError(error instanceof Error ? error.message : workflowSessionSubmissionFailureMessage());
 				return;
 			}
 
@@ -2077,27 +2078,27 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 							{showPendingToolControls ? (
 								<>
-									<HoverTip content="Execute pending Session tools" placement="left">
+									<HoverTip content="Execute pending response Tools" placement="left">
 										<button
 											type="button"
 											className="btn btn-circle btn-neutral btn-sm shrink-0"
 											onClick={() => {
 												onExecutePendingTurnTools(false);
 											}}
-											aria-label="Execute pending Session tools"
+											aria-label="Execute pending response Tools"
 										>
 											<FiPlay size={18} />
 										</button>
 									</HoverTip>
 
-									<HoverTip content="Execute pending Session tools and continue the Turn" placement="left">
+									<HoverTip content="Execute pending response Tools and continue" placement="left">
 										<button
 											type="button"
 											className="btn btn-circle btn-primary btn-sm shrink-0"
 											onClick={() => {
 												onExecutePendingTurnTools(true);
 											}}
-											aria-label="Execute pending Session tools and continue"
+											aria-label="Execute pending response Tools and continue"
 										>
 											<FiFastForward size={18} />
 										</button>

@@ -246,15 +246,24 @@ export const ComposerBox = memo(
 			key: string;
 			draft?: WorkflowSessionComposerViewDraft;
 		}>({ key: '' });
+		const viewDraftRestoreKey = viewDraftRestore.key;
 
-		if (!isHydrating && viewDraftRestore.key !== viewDraftKey) {
+		useEffect(() => {
+			if (isHydrating || viewDraftRestoreKey === viewDraftKey) {
+				return;
+			}
+
 			const saved = readWorkflowSessionComposerViewDraft(tabID, sessionID);
+			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
 			setViewDraftRestore({ key: viewDraftKey, draft: saved });
+			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
 			setViewDraftReadyKey(viewDraftKey);
+
 			if (saved) {
+				// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
 				setPreferenceScope(saved.preferenceScope);
 			}
-		}
+		}, [isHydrating, sessionID, tabID, viewDraftKey, viewDraftRestoreKey]);
 
 		useLayoutEffect(() => {
 			if (isHydrating || viewDraftRestore.key !== viewDraftKey || restoredViewDraftKeyRef.current === viewDraftKey) {
@@ -550,12 +559,14 @@ export const ComposerBox = memo(
 					throw new Error('The message was not accepted. Your draft has been kept.');
 				}
 
+				const submittedDraftIsCurrent = editorAreaRef.current?.isDraftUnchanged(payload.draftIdentity) ?? false;
+
 				sessionConfigurationBaselineRef.current = structuredClone(acceptedConfiguration);
 				preEditConfigurationRef.current = undefined;
-				if (!allowContinuationInput) {
+				if (!allowContinuationInput && submittedDraftIsCurrent) {
 					workflowDraft.clearSubmissionDraft();
 				}
-				if (editorAreaRef.current?.isDraftUnchanged(payload.draftIdentity)) {
+				if (submittedDraftIsCurrent) {
 					agent.acknowledgeAgentSelectionPinRefresh();
 				}
 			},

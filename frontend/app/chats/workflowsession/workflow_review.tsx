@@ -206,10 +206,28 @@ export function WorkflowSessionReviewModal({
 		}) !== undefined;
 
 	const retryRetained = () => {
-		if (!onRetryRetained || resolving) {
-			return false;
+		if (!onRetryRetained || resolving || inFlightRef.current.has(selected.key)) {
+			return;
 		}
-		return true;
+
+		inFlightRef.current.add(selected.key);
+		setResolvingKey(selected.key);
+		setErrors(current => ({ ...current, [selected.key]: '' }));
+
+		void onRetryRetained(selected)
+			.then(() => {
+				setAcceptedKeys(current => new Set([...current, selected.key]));
+			})
+			.catch((error: unknown) => {
+				setErrors(current => ({
+					...current,
+					[selected.key]: error instanceof Error ? error.message : 'The submitted response could not be retried.',
+				}));
+			})
+			.finally(() => {
+				inFlightRef.current.delete(selected.key);
+				setResolvingKey(current => (current === selected.key ? undefined : current));
+			});
 	};
 
 	const submit = (action: WorkflowSessionReviewAction) => {
@@ -392,7 +410,7 @@ export function WorkflowSessionReviewModal({
 							</pre>
 						) : null}
 
-						{selected.inputSchema !== undefined ? (
+						{selected.inputSchema !== undefined && selected.inputSchema !== false ? (
 							<label className="block">
 								<span className="mb-2 block text-sm font-medium">Response input as JSON</span>
 								<WorkflowValue value={redactInternalPresentationFields(selected.inputSchema)} label="Response schema" />
@@ -452,11 +470,17 @@ export function WorkflowSessionReviewModal({
 				</div>
 
 				<ModalActions>
-					{hasRetainedCommand && retryRetained && (
-						<button type="button" className="btn btn-neutral rounded-xl" disabled={resolving} onClick={retryRetained}>
+					{hasRetainedCommand && onRetryRetained ? (
+						<button
+							type="button"
+							className="btn btn-neutral rounded-xl"
+							// oxlint-disable-next-line react/refs
+							disabled={resolving || inFlightRef.current.has(selected.key)}
+							onClick={retryRetained}
+						>
 							Retry submitted response
 						</button>
-					)}
+					) : null}
 					<button type="button" className="btn bg-base-300 rounded-xl" onClick={onClose}>
 						Close
 					</button>

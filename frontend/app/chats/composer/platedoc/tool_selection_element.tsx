@@ -6,9 +6,8 @@ import type { ToolSelectionElementNode } from '@/chats/composer/platedoc/nodes';
  * Hidden inline element; acts as a data carrier for one selected tool.
  * Chips are rendered in the bottom attachments bar, not inline in content.
  */
-export function ToolSelectionElement(props: PlateElementProps<any>) {
-	const { element, attributes, children } = props as any;
-	const el = element as ToolSelectionElementNode;
+export function ToolSelectionElement(props: PlateElementProps<ToolSelectionElementNode>) {
+	const { element: el, attributes, children } = props;
 
 	const display = el.overrides?.displayName ?? el.displayName ?? el.target.name;
 	const label = `${el.pluginName ? `${el.pluginName}/` : ''}${el.target.name}${

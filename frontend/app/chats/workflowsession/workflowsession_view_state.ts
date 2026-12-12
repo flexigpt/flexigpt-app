@@ -87,6 +87,20 @@ function writeState(next: WorkflowSessionViewState): void {
 	}
 }
 
+export function removeWorkflowSessionComposerViewDraftsForSession(sessionID: SessionID): void {
+	const state = readState();
+	const composerDrafts = state.composerDrafts.filter(draft => draft.sessionID !== sessionID);
+
+	if (composerDrafts.length === state.composerDrafts.length) {
+		return;
+	}
+
+	writeState({
+		...state,
+		composerDrafts,
+	});
+}
+
 function matchesDraft(
 	draft: WorkflowSessionComposerViewDraft,
 	tabID: string,

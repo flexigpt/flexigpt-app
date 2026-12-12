@@ -44,6 +44,7 @@ import {
 	workflowSessionIsClosing,
 } from '@/chats/workflowsession/workflowsession_lifecycle';
 import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/workflowsession_presentation';
+import { removeWorkflowSessionComposerViewDraftsForSession } from '@/chats/workflowsession/workflowsession_view_state';
 
 interface UseChatsControllerArgs {
 	conversationAreaRef: RefObject<ConversationAreaHandle | null>;
@@ -528,6 +529,10 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			const closingOrInitializing =
 				read.state === UnifiedSessionReadState.Closing || read.state === UnifiedSessionReadState.Initializing;
 
+			if (read.state === UnifiedSessionReadState.Deleted) {
+				removeWorkflowSessionComposerViewDraftsForSession(sessionID);
+			}
+
 			updateTab(tabId, previous => {
 				if (previous.sessionID !== sessionID) {
 					return previous;
@@ -576,6 +581,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 							observation.error instanceof Error ? observation.error.message : 'Session snapshot refresh failed.',
 					}));
 				} else if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Deleted) {
+					removeWorkflowSessionComposerViewDraftsForSession(sessionID);
 					updateTab(tabId, tab => ({
 						...tab,
 						sessionLifecycle: UIWorkflowSessionViewLifecycle.Deleted,

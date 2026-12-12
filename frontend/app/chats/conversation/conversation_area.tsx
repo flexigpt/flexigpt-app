@@ -102,6 +102,7 @@ import {
 } from '@/chats/workflowsession/workflowsession_lifecycle';
 import {
 	formatWorkflowCanonicalValue,
+	workflowSessionActionFailureMessage,
 	workflowSessionLabels,
 } from '@/chats/workflowsession/workflowsession_presentation';
 import {
@@ -198,7 +199,7 @@ function sessionActionErrorMessage(error: unknown): string {
 		return error.message;
 	}
 
-	return 'The Session Runtime could not accept this action.';
+	return workflowSessionActionFailureMessage();
 }
 
 function sessionResolutionFromWorkflowResolution(
@@ -2267,23 +2268,33 @@ function ConversationAreaInner(
 			throw new Error('Deletion cannot be retried yet.');
 		}
 
-		const retained =
-			findRetainedWorkflowSessionCommand({
-				kind: WorkflowSessionRetainedCommandKind.DeleteSession,
-				sessionID: tab.sessionID,
-			}) ??
-			retainWorkflowSessionCommand({
+		const retryCommandID = closing.retryCommandID ?? closing.commandID;
+		const existing = findRetainedWorkflowSessionCommand({
+			kind: WorkflowSessionRetainedCommandKind.DeleteSession,
+			sessionID: tab.sessionID,
+		});
+		const retained = (() => {
+			if (existing?.commandID === retryCommandID) {
+				return existing;
+			}
+
+			if (existing) {
+				removeRetainedWorkflowSessionCommand(existing.commandID);
+			}
+
+			return retainWorkflowSessionCommand({
 				kind: WorkflowSessionRetainedCommandKind.DeleteSession,
 				sessionID: tab.sessionID,
 				command: {
 					meta: workflowSessionCommandMeta({
-						id: closing.retryCommandID ?? closing.commandID,
+						id: retryCommandID,
 						expectedBaseRevision: snapshot.base.session.revision,
 						expectedWorkflowRevision: snapshot.workflow.workflowRevision,
 					}),
 					sessionID: tab.sessionID,
 				},
 			});
+		})();
 
 		await executeRetainedCommand(retained, 'Retry deletion');
 		await workflowSessionManagementAPI.refreshSession(tab.sessionID);
@@ -2301,7 +2312,7 @@ function ConversationAreaInner(
 			const presentation = snapshot.presentation.executions.find(
 				candidate => candidate.executionID === item.executionID
 			);
-			const eligible = manualWorkflowWorkItems(execution, WorkflowManualWorkItemScope.Foreground, presentation).find(
+			const eligible = manualWorkflowWorkItems(execution, item.scope, presentation).find(
 				candidate => candidate.workItemID === item.workItemID
 			);
 
@@ -2336,7 +2347,7 @@ function ConversationAreaInner(
 			const presentation = snapshot.presentation.executions.find(
 				candidate => candidate.executionID === item.executionID
 			);
-			const eligible = manualWorkflowWorkItems(execution, WorkflowManualWorkItemScope.Foreground, presentation).find(
+			const eligible = manualWorkflowWorkItems(execution, item.scope, presentation).find(
 				candidate => candidate.workItemID === item.workItemID
 			);
 
@@ -3150,7 +3161,6 @@ function ConversationAreaInner(
 										continuationCanContinue={continuationCanContinue}
 										acceptedContinuation={acceptedContinuation}
 										editingMessageId={tab.editingMessageId}
-										runtimeStateUpdatedAt={tabTurn?.updatedAt}
 										setInputRef={setInputRef}
 										shortcutConfig={shortcutConfig}
 										onContinueAcceptedContinuation={() => {

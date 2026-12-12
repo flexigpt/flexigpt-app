@@ -17,6 +17,7 @@ import {
 	WorkflowExecutionOutcomeKind,
 	WorkflowExecutionState,
 	WorkflowWaitKind,
+	WorkflowWaitStatus,
 	WorkflowWorkItemState,
 	WorkflowWorkItemType,
 } from '@/spec/session/workflow';
@@ -384,20 +385,6 @@ function workItemStateSummary(item: WorkflowWorkItem): string | undefined {
 	}
 }
 
-function workItemContent(item: WorkflowWorkItem): unknown {
-	const output = item.output;
-	if (output && Object.hasOwn(output, 'value')) {
-		return output.value;
-	}
-	if (output?.tool?.structured !== undefined) {
-		return output.tool.structured;
-	}
-	if (output?.tool?.text !== undefined) {
-		return output.tool.text;
-	}
-	return output?.baseTurn?.text;
-}
-
 function syntheticWorkItemActivities(
 	snapshot: UnifiedSessionSnapshot,
 	runtimeWorkItemKeys: ReadonlySet<string>
@@ -425,7 +412,6 @@ function syntheticWorkItemActivities(
 						: presentation?.displayName?.trim() || workItemTitle(item.type),
 				state: item.state,
 				summary: workItemStateSummary(item),
-				content: workItemContent(item),
 				...(item.error?.message ? { error: { message: item.error.message } } : {}),
 				workflowDisplayName,
 				...(item.type === WorkflowWorkItemType.BaseTurn && presentation?.displayName
@@ -435,7 +421,6 @@ function syntheticWorkItemActivities(
 				workItemType: item.type,
 				workItemID: item.id,
 				turnID: presentation?.baseTurnID ?? workflowWorkItemTurnID(execution, item),
-				media: mediaItemsFromToolOutputItems(item.output?.tool?.contents),
 			});
 		}
 	}
@@ -456,9 +441,11 @@ function activityTitle(
 
 	switch (activity.kind) {
 		case WorkflowActivityKind.Wait:
-			return workflowWaitForActivity(snapshot, activity)?.request.kind === WorkflowWaitKind.Human
-				? 'Human response'
-				: 'Request';
+			if (workflowWaitForActivity(snapshot, activity)?.request.kind !== WorkflowWaitKind.Human) {
+				return 'Request';
+			}
+
+			return activity.wait?.status === WorkflowWaitStatus.Resolved ? 'Human response' : 'Human response request';
 
 		case WorkflowActivityKind.Workflow:
 			return activity.workflow?.summary?.trim() || 'Workflow activity';
@@ -478,7 +465,11 @@ function activityOrigin(
 
 	switch (activity.kind) {
 		case WorkflowActivityKind.Wait:
-			return workflowWaitForActivity(snapshot, activity)?.request.kind === WorkflowWaitKind.Human
+			if (workflowWaitForActivity(snapshot, activity)?.request.kind !== WorkflowWaitKind.Human) {
+				return WorkflowTimelineActivityOrigin.Request;
+			}
+
+			return activity.wait?.status === WorkflowWaitStatus.Resolved
 				? WorkflowTimelineActivityOrigin.HumanResponse
 				: WorkflowTimelineActivityOrigin.Request;
 

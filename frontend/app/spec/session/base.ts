@@ -1,6 +1,15 @@
 import type { ArtifactRef } from '@/spec/artifact';
 import type { AttachmentHandle, AttachmentReference } from '@/spec/attachment';
-import type { InferenceUsage } from '@/spec/inference';
+import type {
+	CacheControlKind,
+	CacheControlTTL,
+	InferenceUsage,
+	OutputFormatKind,
+	OutputVerbosity,
+	ReasoningLevel,
+	ReasoningSummaryStyle,
+	ReasoningType,
+} from '@/spec/inference';
 import type { ModelDefaultField } from '@/spec/model';
 import type {
 	CommandID,
@@ -34,6 +43,8 @@ import type {
 	ToolCallProposal,
 	TurnWait,
 } from '@/spec/session/base_tool';
+
+import type { JSONSchema } from '@/lib/jsonschema_utils';
 
 /**
  * Durable BaseSession aggregate contracts.
@@ -202,34 +213,34 @@ export interface ActiveSkillOverride {
 }
 
 interface ModelReasoningOverride {
-	type?: string;
-	level?: string;
+	type?: ReasoningType;
+	level?: ReasoningLevel | '';
 	tokens?: number;
-	summaryStyle?: string;
+	summaryStyle?: ReasoningSummaryStyle;
 	context?: string;
 	mode?: string;
 }
 
 interface ModelCacheControlOverride {
-	kind?: string;
-	ttl?: string;
+	kind?: CacheControlKind;
+	ttl?: CacheControlTTL;
 	key?: string;
 }
 
 export interface ModelOutputJSONSchemaOverride {
 	name?: string;
 	description?: string;
-	schema?: SessionOpaqueJSON;
+	schema?: JSONSchema;
 	strict?: boolean;
 }
 
 interface ModelOutputFormatOverride {
-	kind?: string;
+	kind?: OutputFormatKind;
 	jsonSchema?: ModelOutputJSONSchemaOverride;
 }
 
 interface ModelOutputOverride {
-	verbosity?: string;
+	verbosity?: OutputVerbosity;
 	format?: ModelOutputFormatOverride;
 }
 
