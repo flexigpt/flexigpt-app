@@ -723,11 +723,11 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	useEffect(() => {
 		for (const tab of tabs) {
 			if (tab.sessionID) {
+				// Issue reported for this disable: Avoid storing derived state. Instead, compute `mountedInputTabIds` during render
 				// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
 				ensureSessionObserver(tab.tabId, tab.sessionID);
 			}
 		}
-
 		for (const [tabId, observer] of sessionObserverByTabRef.current.entries()) {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
 			if (tab?.sessionID === observer.sessionID) {
@@ -1336,6 +1336,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	return {
 		tabStore,
 		tabs,
+		tabsRef,
 		selectedTabId,
 		mountedInputTabIds,
 		initialScrollTopByTab: initialModel.scrollTopByTab,

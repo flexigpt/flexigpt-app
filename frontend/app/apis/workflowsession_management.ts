@@ -1,4 +1,3 @@
-// oxlint-disable typescript/parameter-properties
 import type {
 	CancelTurnCommand,
 	CompleteCallAsErrorCommand,
@@ -144,7 +143,11 @@ export class WorkflowSessionManagementAPI {
 	private readonly runtimeEventListeners = new Set<(event: WorkflowSessionEvent) => void>();
 	private runtimeEventUnsubscribe: (() => void) | undefined;
 
-	constructor(private readonly api: IWorkflowSessionTransportAPI) {}
+	constructor(api: IWorkflowSessionTransportAPI) {
+		this.api = api;
+	}
+
+	private readonly api: IWorkflowSessionTransportAPI;
 
 	subscribeRuntimeEvents(listener: (event: WorkflowSessionEvent) => void): () => void {
 		this.runtimeEventListeners.add(listener);
@@ -216,9 +219,6 @@ export class WorkflowSessionManagementAPI {
 		let lastSnapshot: UnifiedTurnSnapshot | undefined;
 		let unsubscribe: (() => void) | undefined;
 		let animationFrame: number | undefined;
-		// flush is never reasssigned is the complaint.
-		// oxlint-disable-next-line prefer-const
-		let flush: () => Promise<void>;
 
 		const cancelQueuedFlush = () => {
 			if (animationFrame !== undefined && typeof window !== 'undefined') {
@@ -247,29 +247,7 @@ export class WorkflowSessionManagementAPI {
 			}
 		};
 
-		const queueFlush = () => {
-			if (stopped || queued || running) {
-				return;
-			}
-
-			queued = true;
-			const run = () => {
-				animationFrame = undefined;
-				if (!queued) {
-					return;
-				}
-
-				void flush();
-			};
-
-			if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-				animationFrame = window.requestAnimationFrame(run);
-			} else {
-				queueMicrotask(run);
-			}
-		};
-
-		flush = async (): Promise<void> => {
+		const flush = async (): Promise<void> => {
 			queued = false;
 			if (stopped || running) {
 				return;
@@ -281,7 +259,7 @@ export class WorkflowSessionManagementAPI {
 			pendingEvent = undefined;
 
 			try {
-				const snapshot = await this.api.getTurnSnapshot(turnID);
+				const snapshot = await this.getTurnSnapshot(turnID);
 				if (stopped) {
 					return;
 				}
@@ -320,6 +298,28 @@ export class WorkflowSessionManagementAPI {
 			}
 		};
 
+		const queueFlush = () => {
+			if (stopped || queued || running) {
+				return;
+			}
+
+			queued = true;
+			const run = () => {
+				animationFrame = undefined;
+				if (!queued) {
+					return;
+				}
+
+				void flush();
+			};
+
+			if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+				animationFrame = window.requestAnimationFrame(run);
+			} else {
+				queueMicrotask(run);
+			}
+		};
+
 		const request = (event?: WorkflowSessionEvent) => {
 			if (stopped) {
 				return;
@@ -332,7 +332,12 @@ export class WorkflowSessionManagementAPI {
 		};
 
 		unsubscribe = this.subscribeRuntimeEvents(event => {
-			if (event.sessionID !== sessionID) {
+			if (event.sessionID !== sessionID || event.owner !== WorkflowSessionEventOwner.Base) {
+				return;
+			}
+
+			const baseEvent = event.base;
+			if (!baseEvent) {
 				return;
 			}
 			if (
@@ -349,9 +354,10 @@ export class WorkflowSessionManagementAPI {
 				stopSubscription();
 				return;
 			}
-			if (event.owner === WorkflowSessionEventOwner.Base && event.base?.turnID && event.base.turnID !== turnID) {
+			if (baseEvent.turnID !== turnID) {
 				return;
 			}
+
 			request(event);
 		});
 

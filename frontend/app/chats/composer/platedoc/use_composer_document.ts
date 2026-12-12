@@ -84,8 +84,7 @@ export function useComposerDocument({ isBusy, isActive }: UseComposerDocumentArg
 	}, [isActive]);
 
 	// doc version tick to re-run selection computations on any editor change
-	const [docVersion, setDocVersion] = useState(0);
-
+	const [, setDocumentRevision] = useState(0);
 	// Cache "has text" so we don't re-scan the editor tree multiple times per render.
 	const [hasText, setHasText] = useState(false);
 	const hasTextRef = useRef(false);
@@ -102,7 +101,7 @@ export function useComposerDocument({ isBusy, isActive }: UseComposerDocumentArg
 		setHasText(prev => (prev === nextHasText ? prev : nextHasText));
 
 		if (bumpDocVersion) {
-			setDocVersion(v => v + 1);
+			setDocumentRevision(version => version + 1);
 		}
 	}, []);
 
@@ -434,10 +433,9 @@ export function useComposerDocument({ isBusy, isActive }: UseComposerDocumentArg
 		return cancelScheduledAutoChunk;
 	}, [cancelScheduledAutoChunk]);
 
-	// The editor is mutable. docVersion invalidates the cached tool entries.
-	// docVersion is unnecessary is the complaint here.
-	// oxlint-disable-next-line react-hooks/exhaustive-deps
-	const attachedToolEntries = useMemo(() => getAttachedToolEntries(editor), [editor, docVersion]);
+	// Tool selections are small inline editor nodes. Reading them during render
+	// keeps the projection coherent with the mutable Plate editor.
+	const attachedToolEntries = getAttachedToolEntries(editor);
 
 	const getAttachedToolEntriesSnapshot = useCallback((uniqueByIdentity?: boolean) => {
 		return getAttachedToolEntries(editorRef.current, uniqueByIdentity);

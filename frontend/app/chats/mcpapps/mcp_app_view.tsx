@@ -312,6 +312,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 	const isMCPAppViewActive = useCallback(() => mountedRef.current, []);
 
 	const bridgeRef = useRef<MCPAppPostMessageBridge | null>(null);
+	const routerRef = useRef<MCPAppRPCRouter | null>(null);
 	const bridgeVersionRef = useRef(0);
 	const sizeAnimationFrameRef = useRef<number | null>(null);
 	const lastToolInputNotificationRef = useRef<{
@@ -492,9 +493,8 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 		};
 	}, []);
 
-	const router = useMemo(
+	const createRouter = useCallback(
 		() =>
-			// oxlint-disable-next-line react/refs
 			new MCPAppRPCRouter({
 				instance: routerInstance,
 				isActive: isMCPAppViewActive,
@@ -612,10 +612,17 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 		]
 	);
 
-	const routerRef = useRef(router);
 	useEffect(() => {
+		// oxlint-disable-next-line react-you-might-not-need-an-effect/no-external-store-subscription
+		const router = createRouter();
 		routerRef.current = router;
-	}, [router]);
+
+		return () => {
+			if (routerRef.current === router) {
+				routerRef.current = null;
+			}
+		};
+	}, [createRouter]);
 
 	const sandboxConfiguration = useMemo(() => {
 		if (!loadedResource) {
@@ -630,6 +637,8 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 	const handleIframeReady = useCallback(
 		(iframe: HTMLIFrameElement) => {
 			const bridgeVersion = bridgeVersionRef.current + 1;
+			const router = routerRef.current ?? createRouter();
+			routerRef.current = router;
 			bridgeVersionRef.current = bridgeVersion;
 
 			const previousBridge = bridgeRef.current;
@@ -665,7 +674,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 							}),
 						};
 					}
-					return routerRef.current.handle(req);
+					return (routerRef.current ?? router).handle(req);
 				},
 				onNotification: note => {
 					if (bridgeVersionRef.current !== bridgeVersion) {
@@ -682,7 +691,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 			});
 			bridgeRef.current = bridge;
 		},
-		[applySizeChanged, instance.resourceUri, routerInstance.allowToolCalls]
+		[applySizeChanged, createRouter, instance.resourceUri, routerInstance.allowToolCalls]
 	);
 
 	useEffect(() => {

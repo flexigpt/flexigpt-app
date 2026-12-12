@@ -118,15 +118,14 @@ export function WorkflowAdditionalInputModal({
 
 	const updateField = (field: PropertyDefinition, next: unknown) => {
 		let record: Record<string, unknown> = isJSONObject(value) ? { ...value } : {};
+
 		if (next === undefined) {
 			record = omitManyKeys(record, [field.key]);
 		} else {
-			Object.defineProperty(record, field.key, {
-				value: next,
-				enumerable: true,
-				configurable: true,
-				writable: true,
-			});
+			record = {
+				...record,
+				[field.key]: next,
+			};
 		}
 		onChange(record);
 	};

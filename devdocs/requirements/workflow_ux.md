@@ -1262,3 +1262,36 @@ MCP Apps retain:
 User direct Tool utilities retain their supported session-free request-response lifecycle.
 
 These helpers do not create an Execution unless the user submits durable Session work.
+
+## 6. Implementation status
+
+### Frontend status
+
+- The chat surface uses the unified `WorkflowSession` transport for durable
+  Session work.
+- Browser persistence retains tab view identity only. Accepted Session,
+  Execution, Turn, wait, continuation, and result facts are reloaded from the
+  backend.
+- The composer exposes Workflow selection, declared callable bindings,
+  additional input, shared configuration, limits, attachments, Tools, Skills,
+  MCP, Workspace selection, reviews, Turn controls, Workflow controls,
+  trigger management, timeline activity, execution inspection, result reuse,
+  publication, edit-and-resend, search, export, and coordinated deletion.
+- Runtime notifications are coalesced. Turn observers refresh only for their
+  owning Base Turn. Inactive-tab updates do not force active-tab timeline
+  rendering.
+
+### Required transport completion
+
+- `WorkflowEntryDescription` must expose each user-configurable call
+  destination, its current effective value, compatible target choices, and
+  destination-scoped set and clear capability. Bindings alone cannot implement
+  the complete consumer override rule.
+- Additional-input preparation must expose authoritative field-level state,
+  including a stable field path for missing and invalid values. Generic
+  preparation diagnostics cannot support the required indicator state or
+  first-error focus behavior safely.
+- One durable WorkflowSession command must atomically apply requested Session
+  defaults, destination preferences, and a new submission under one public
+  command identity. The current separate create, configuration, and submit
+  commands require frontend sequencing for this user action.

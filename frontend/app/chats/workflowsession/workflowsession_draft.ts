@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { ArtifactRef } from '@/spec/artifact';
 import type { SessionID } from '@/spec/session/base_core';
 import type { UIWorkflowAdditionalInputValidation } from '@/spec/session/ui_workflow';
-import type { WorkflowSubmissionLimits } from '@/spec/session/workflow';
+import type { WorkflowPreparationRequest, WorkflowSubmissionLimits } from '@/spec/session/workflow';
 import type {
 	WorkflowBindingDescriptor,
 	WorkflowCatalogOption,
@@ -129,11 +129,11 @@ function optionMatches(option: WorkflowCatalogOption, selection: WorkflowSelecti
 	);
 }
 
-function inputLabel(validation: UIWorkflowAdditionalInputValidation): string {
-	switch (validation.state) {
+function inputLabel(s: UIWorkflowAdditionalInputState): string {
+	switch (s) {
 		case UIWorkflowAdditionalInputState.Incomplete:
 		case UIWorkflowAdditionalInputState.Invalid:
-			return `Additional input: ${validation.error ?? 'correction is required.'}`;
+			return `Additional input: correction is required.`;
 		case UIWorkflowAdditionalInputState.Defaulted:
 			return 'Additional input: using defaults.';
 		case UIWorkflowAdditionalInputState.Edited:
@@ -232,6 +232,8 @@ export function useWorkflowSessionDraft(
 	const pendingSnapshotRestoreRef = useRef<{ key: string; snapshot: WorkflowSessionDraftSnapshot } | undefined>(
 		undefined
 	);
+	const requestedSelectionRef = useRef<WorkflowSelectionRequest | undefined>(undefined);
+	const workflowPreparationRequestRef = useRef<WorkflowPreparationRequest | undefined>(undefined);
 
 	const persistedKey = workflowSelectionKey(persistedSelection);
 	const localSelectionApplies = localSelection?.baseKey === persistedKey;
@@ -239,6 +241,11 @@ export function useWorkflowSessionDraft(
 	const requestedKey = workflowSelectionKey(requestedSelection);
 	const submissionSelection =
 		localSelectionApplies && !localSelection?.committed ? localSelection?.selection : undefined;
+
+	useLayoutEffect(() => {
+		requestedSelectionRef.current = requestedSelection;
+	}, [requestedSelection]);
+
 	const inputSelectionKey = workflowSelectionKey(
 		requestedSelection ? { workflow: requestedSelection.workflow } : undefined
 	);
@@ -257,9 +264,19 @@ export function useWorkflowSessionDraft(
 		JSON.stringify(limits),
 		entryRefresh,
 	]);
-	const modelRequirementLoading =
-		entryLoading || modelRequirement.key !== modelRequirementKey || modelRequirement.loading;
-	const requiresModel = modelRequirement.key === modelRequirementKey ? modelRequirement.requiresModel : undefined;
+
+	useLayoutEffect(() => {
+		const data = workflowDataForSubmission(entry?.input, currentDraft.value);
+		const selectionForRequest = requestedSelectionRef.current;
+
+		workflowPreparationRequestRef.current = {
+			...(sessionID ? { sessionID } : {}),
+			input: data === undefined ? {} : { data },
+			...(selectionForRequest ? { workflowSelection: selectionForRequest } : {}),
+			...(limits ? { limits } : {}),
+			...(destinationOverrides.length > 0 ? { destinationOverrides } : {}),
+		};
+	}, [currentDraft.value, destinationOverrides, entry?.input, limits, requestedKey, sessionID]);
 
 	const commitInput = useCallback((next: WorkflowInputDraft) => {
 		inputDraftRef.current = next;
@@ -300,10 +317,12 @@ export function useWorkflowSessionDraft(
 
 	useEffect(() => {
 		const request = ++entryRequestRef.current;
+		const selectionForRequest = requestedSelectionRef.current;
+
 		void workflowSessionManagementAPI
 			.getWorkflowEntryDescription({
 				sessionID,
-				selection: requestedSelection,
+				selection: selectionForRequest,
 			})
 			.then(next => {
 				if (entryRequestRef.current !== request) {
@@ -332,7 +351,7 @@ export function useWorkflowSessionDraft(
 		return () => {
 			entryRequestRef.current += 1;
 		};
-	}, [commitInput, descriptionKey, draftKey, requestedSelection, sessionID]);
+	}, [commitInput, descriptionKey, draftKey, sessionID]);
 
 	useEffect(() => {
 		let active = true;
@@ -347,10 +366,11 @@ export function useWorkflowSessionDraft(
 				!entry ||
 				entry.workflow.availability !== WorkflowOptionAvailability.Available
 			) {
-				setModelRequirement({
-					key: modelRequirementKey,
-					loading: false,
-				});
+				return;
+			}
+
+			const request = workflowPreparationRequestRef.current;
+			if (!request) {
 				return;
 			}
 
@@ -365,18 +385,7 @@ export function useWorkflowSessionDraft(
 			 * the authoritative preparation with its complete invocation configuration.
 			 */
 			void workflowSessionManagementAPI
-				.prepareWorkflowSubmission(
-					(() => {
-						const data = workflowDataForSubmission(entry.input, currentDraft.value);
-						return {
-							...(sessionID ? { sessionID } : {}),
-							input: data === undefined ? {} : { data },
-							...(requestedSelection ? { workflowSelection: requestedSelection } : {}),
-							...(limits ? { limits } : {}),
-							...(destinationOverrides.length > 0 ? { destinationOverrides } : {}),
-						};
-					})()
-				)
+				.prepareWorkflowSubmission(request)
 				.then(summary => {
 					if (active) {
 						setModelRequirement({
@@ -400,17 +409,7 @@ export function useWorkflowSessionDraft(
 			active = false;
 			window.clearTimeout(timer);
 		};
-	}, [
-		currentDraft.value,
-		destinationOverrides,
-		entry,
-		entryError,
-		entryLoading,
-		limits,
-		modelRequirementKey,
-		requestedSelection,
-		sessionID,
-	]);
+	}, [entry, entryError, entryLoading, modelRequirementKey]);
 
 	useLayoutEffect(() => {
 		const pending = pendingSnapshotRestoreRef.current;
@@ -435,6 +434,12 @@ export function useWorkflowSessionDraft(
 		[entry, requestedSelection]
 	);
 
+	const entryInput = entry?.input;
+	const workflowIsAvailable = entry?.workflow.availability === WorkflowOptionAvailability.Available;
+	const modelRequirementLoading =
+		entryLoading || (workflowIsAvailable && (modelRequirement.key !== modelRequirementKey || modelRequirement.loading));
+	const requiresModel =
+		workflowIsAvailable && modelRequirement.key === modelRequirementKey ? modelRequirement.requiresModel : undefined;
 	const validation: UIWorkflowAdditionalInputValidation = entryLoading
 		? { state: UIWorkflowAdditionalInputState.Loading }
 		: entryError || entry?.workflow.availability !== WorkflowOptionAvailability.Available
@@ -442,8 +447,8 @@ export function useWorkflowSessionDraft(
 					state: UIWorkflowAdditionalInputState.Unavailable,
 					error: entryError ?? entry?.workflow.availabilityReason ?? 'The Workflow is unavailable.',
 				}
-			: deriveWorkflowAdditionalInputState(entry?.input, currentDraft.origin);
-	const submissionData = workflowDataForSubmission(entry?.input, currentDraft.value);
+			: deriveWorkflowAdditionalInputState(entryInput, currentDraft.origin);
+	const submissionData = workflowDataForSubmission(entryInput, currentDraft.value);
 
 	const selectWorkflow = useCallback(
 		(next?: WorkflowSelectionRequest, opt?: { committed?: boolean }) => {
@@ -632,9 +637,8 @@ export function useWorkflowSessionDraft(
 	}, [draftKey, entry?.input]);
 
 	const inputControl = useMemo<WorkflowComposerInputControl>(() => {
-		const entryInput = entry?.input;
 		const hasUnavailableEntryInput = entryInput?.available === false;
-		const hasAdditionalBusinessInput = workflowHasAdditionalInput(entry?.input);
+		const hasAdditionalBusinessInput = workflowHasAdditionalInput(entryInput);
 		const blocksSubmission =
 			validation.state === UIWorkflowAdditionalInputState.Invalid ||
 			validation.state === UIWorkflowAdditionalInputState.Unavailable ||
@@ -643,7 +647,7 @@ export function useWorkflowSessionDraft(
 		return {
 			visible: entryLoading || Boolean(entryError) || hasUnavailableEntryInput || hasAdditionalBusinessInput,
 			state: validation.state,
-			accessibleLabel: inputLabel(validation),
+			accessibleLabel: inputLabel(validation.state),
 			blocksSubmission,
 			hasSubmissionData: hasAdditionalBusinessInput && submissionData !== undefined,
 			allowsEmptySubmission:
@@ -653,9 +657,7 @@ export function useWorkflowSessionDraft(
 				setInputModalOpen(true);
 			},
 		};
-		// validation changes every render.
-		// oxlint-disable-next-line react-hooks/exhaustive-deps
-	}, [entry, entryError, submissionData, validation, entryLoading]);
+	}, [entry?.input?.available, entryError, entryInput, entryLoading, submissionData, validation.state]);
 
 	return {
 		options,
@@ -668,7 +670,6 @@ export function useWorkflowSessionDraft(
 		agentBinding: agentSelection.binding,
 		agentSelectionLabel: agentSelection.label,
 		requiresModel,
-		modelRequirementLoading,
 		limits,
 		setLimits,
 		destinationOverrides,
@@ -698,6 +699,7 @@ export function useWorkflowSessionDraft(
 		closeInputModal: () => {
 			setInputModalOpen(false);
 		},
+		modelRequirementLoading,
 		reset,
 		dataForSubmission,
 	};

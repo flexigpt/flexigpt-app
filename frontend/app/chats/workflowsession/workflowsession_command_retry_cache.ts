@@ -12,6 +12,11 @@ import type {
 
 import type { WorkflowSessionManagementAPI } from '@/apis/workflowsession_management';
 
+import {
+	requireAcceptedWorkflowSessionCommand,
+	WorkflowSessionCommandError,
+} from '@/chats/workflowsession/workflowsession_commands';
+
 export enum WorkflowSessionCommandRetryKind {
 	ContinuationInput = 'continuationInput',
 	ContinueTurn = 'continueTurn',
@@ -93,6 +98,19 @@ interface WorkflowSessionCommandRetryMatch {
 	subjectKey?: string;
 }
 
+type WorkflowSessionCommandRetryAPI = Pick<
+	WorkflowSessionManagementAPI,
+	| 'updateContinuationInput'
+	| 'continueTurn'
+	| 'resolveTurnWait'
+	| 'resolveWorkflowWait'
+	| 'publishExecutionResult'
+	| 'registerWorkflowTriggers'
+	| 'setTriggerRegistrationState'
+	| 'removeTriggerRegistration'
+	| 'deleteSession'
+>;
+
 /*
  * Retry values exist only while this renderer process is alive. Backend command
  * durability and recovery remain authoritative after navigation or restart.
@@ -146,18 +164,7 @@ export function removeWorkflowSessionCommandRetriesForSession(sessionID: Session
 }
 
 export async function executeWorkflowSessionCommandRetry(
-	api: Pick<
-		WorkflowSessionManagementAPI,
-		| 'updateContinuationInput'
-		| 'continueTurn'
-		| 'resolveTurnWait'
-		| 'resolveWorkflowWait'
-		| 'publishExecutionResult'
-		| 'registerWorkflowTriggers'
-		| 'setTriggerRegistrationState'
-		| 'removeTriggerRegistration'
-		| 'deleteSession'
-	>,
+	api: WorkflowSessionCommandRetryAPI,
 	entry: WorkflowSessionCommandRetry
 ): Promise<WorkflowSessionCommandReceipt> {
 	switch (entry.kind) {
@@ -187,5 +194,25 @@ export async function executeWorkflowSessionCommandRetry(
 
 		case WorkflowSessionCommandRetryKind.DeleteSession:
 			return api.deleteSession(entry.command);
+	}
+}
+
+export async function executeAcceptedWorkflowSessionCommandRetry(
+	api: WorkflowSessionCommandRetryAPI,
+	entry: WorkflowSessionCommandRetry,
+	operation: string
+): Promise<WorkflowSessionCommandReceipt> {
+	const receipt = await executeWorkflowSessionCommandRetry(api, entry);
+
+	try {
+		const accepted = requireAcceptedWorkflowSessionCommand(receipt, operation);
+		removeWorkflowSessionCommandRetry(entry.commandID);
+		return accepted;
+	} catch (error) {
+		if (error instanceof WorkflowSessionCommandError && !error.receipt.accepted) {
+			removeWorkflowSessionCommandRetry(entry.commandID);
+		}
+
+		throw error;
 	}
 }

@@ -42,6 +42,7 @@ export default function ChatsPage() {
 	const {
 		tabStore,
 		tabs,
+		tabsRef,
 		selectedTabId,
 		mountedInputTabIds,
 		initialScrollTopByTab,
@@ -142,6 +143,7 @@ export default function ChatsPage() {
 				<ConversationArea
 					ref={conversationAreaRef}
 					tabs={tabs}
+					tabsRef={tabsRef}
 					selectedTabId={selectedTabId}
 					mountedInputTabIds={mountedInputTabIds}
 					shortcutConfig={shortcutConfig}

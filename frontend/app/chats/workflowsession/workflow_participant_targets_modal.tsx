@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import type { SessionID } from '@/spec/session/base_core';
 import type {
@@ -34,6 +34,8 @@ interface BindingOptionsState {
 	options: Map<string, WorkflowBindingOption[]>;
 }
 
+const EMPTY_WORKFLOW_BINDINGS: WorkflowBindingDescriptor[] = [];
+
 function familyLabel(family: WorkflowBindingTargetFamily): string {
 	switch (family) {
 		case WorkflowBindingTargetFamily.Agent:
@@ -61,19 +63,23 @@ export function WorkflowParticipantTargetsModal({
 		key: '',
 		options: new Map(),
 	});
-	const bindings = draft.entry?.bindings ?? [];
-	// bindings changes every render is the complaint.
-	// oxlint-disable-next-line react-hooks/exhaustive-deps
+	const bindings = useMemo(() => draft.entry?.bindings ?? EMPTY_WORKFLOW_BINDINGS, [draft.entry?.bindings]);
 	const replaceableBindings = useMemo(() => bindings.filter(binding => binding.allowReplacement), [bindings]);
 	const selection = draft.selection;
 	const selectionKey = workflowSelectionKey(selection);
+	const selectionRef = useRef<WorkflowSelectionRequest | undefined>(selection);
 	const bindingKey = JSON.stringify(
 		bindings.map(binding => [binding.key, binding.targetFamily, binding.allowReplacement])
 	);
 	const requestKey = JSON.stringify([sessionID, selectionKey, bindingKey]);
 
+	useLayoutEffect(() => {
+		selectionRef.current = selection;
+	}, [selection]);
+
 	useEffect(() => {
-		if (!isOpen || !selection) {
+		const requestSelection = selectionRef.current;
+		if (!isOpen || !requestSelection) {
 			return;
 		}
 
@@ -84,7 +90,7 @@ export function WorkflowParticipantTargetsModal({
 				key: binding.key,
 				options: await workflowSessionManagementAPI.listWorkflowBindingOptions({
 					sessionID,
-					selection,
+					selection: requestSelection,
 					bindingKey: binding.key,
 				}),
 			}))
@@ -106,7 +112,7 @@ export function WorkflowParticipantTargetsModal({
 		return () => {
 			active = false;
 		};
-	}, [isOpen, replaceableBindings, requestKey, selection, sessionID]);
+	}, [isOpen, replaceableBindings, requestKey, sessionID]);
 
 	if (!isOpen || !selection) {
 		return null;

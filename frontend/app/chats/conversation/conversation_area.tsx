@@ -4,6 +4,7 @@ import {
 	memo,
 	startTransition,
 	useCallback,
+	useDeferredValue,
 	useEffect,
 	useImperativeHandle,
 	useLayoutEffect,
@@ -221,7 +222,7 @@ function getMountedInputPaneSignature(
 }
 
 function areConversationAreaPropsEqual(prev: ConversationAreaProps, next: ConversationAreaProps): boolean {
-	if (prev.tabs !== next.tabs || prev.mountedInputTabIds !== next.mountedInputTabIds) {
+	if (prev.tabsRef !== next.tabsRef || prev.mountedInputTabIds !== next.mountedInputTabIds) {
 		return false;
 	}
 	if (prev.selectedTabId !== next.selectedTabId) {
@@ -751,77 +752,20 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 		});
 	}, [richReadyCount, richRenderTargetCount]);
 
-	const [diffCandidatePathsState, setDiffCandidatePathsState] = useState<DiffCandidatePathBuild>();
-	const messagesRef = useRef(messages);
 	const canBuildDiffCandidatePaths = !deferRichWork;
-	const canBuildDiffCandidatePathsRef = useRef(canBuildDiffCandidatePaths);
-	const diffCandidatePathBuildCancelRef = useRef<(() => void) | null>(null);
-	const diffCandidatePathBuildMountedRef = useRef(true);
-
-	useLayoutEffect(() => {
-		messagesRef.current = messages;
-		canBuildDiffCandidatePathsRef.current = canBuildDiffCandidatePaths;
-	}, [canBuildDiffCandidatePaths, messages]);
-
-	const scheduleDiffCandidatePathBuild = useCallback(() => {
-		if (diffCandidatePathBuildCancelRef.current) {
-			return;
+	const deferredDiffMessages = useDeferredValue(canBuildDiffCandidatePaths ? messages : EMPTY_MESSAGES);
+	const deferredDiffCandidatePathBuild = useMemo<DiffCandidatePathBuild | undefined>(() => {
+		if (!canBuildDiffCandidatePaths || !conversationMayContainApplicableDiff(deferredDiffMessages)) {
+			return undefined;
 		}
 
-		diffCandidatePathBuildCancelRef.current = scheduleDeferredUIWork(() => {
-			diffCandidatePathBuildCancelRef.current = null;
-
-			if (!diffCandidatePathBuildMountedRef.current || !canBuildDiffCandidatePathsRef.current) {
-				return;
-			}
-
-			// Do not capture a streamed snapshot in the scheduled callback.
-			// The next idle slot must process the newest available messages.
-			const latestMessages = messagesRef.current;
-			const nextPaths = buildDiffCandidatePathsByMessageID(latestMessages);
-
-			startTransition(() => {
-				if (diffCandidatePathBuildMountedRef.current && canBuildDiffCandidatePathsRef.current) {
-					setDiffCandidatePathsState({
-						messages: latestMessages,
-						paths: nextPaths,
-					});
-				}
-			});
-		});
-	}, []);
-
-	useEffect(() => {
-		diffCandidatePathBuildMountedRef.current = true;
-
-		return () => {
-			diffCandidatePathBuildMountedRef.current = false;
-			diffCandidatePathBuildCancelRef.current?.();
-			diffCandidatePathBuildCancelRef.current = null;
+		return {
+			messages: deferredDiffMessages,
+			paths: buildDiffCandidatePathsByMessageID(deferredDiffMessages),
 		};
-	}, []);
-
-	useEffect(() => {
-		if (!canBuildDiffCandidatePaths) {
-			diffCandidatePathBuildCancelRef.current?.();
-			diffCandidatePathBuildCancelRef.current = null;
-			return;
-		}
-
-		if (!conversationMayContainApplicableDiff(messages)) {
-			diffCandidatePathBuildCancelRef.current?.();
-			diffCandidatePathBuildCancelRef.current = null;
-			return;
-		}
-
-		// A stream can replace messages many times before an idle callback
-		// executes. Keep one scheduled build alive and let it read messagesRef.
-		// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
-		scheduleDiffCandidatePathBuild();
-	}, [canBuildDiffCandidatePaths, messages, scheduleDiffCandidatePathBuild]);
-
+	}, [canBuildDiffCandidatePaths, deferredDiffMessages]);
 	const currentDiffCandidatePathBuild =
-		!deferRichWork && diffCandidatePathsState?.messages === messages ? diffCandidatePathsState : undefined;
+		deferredDiffCandidatePathBuild?.messages === messages ? deferredDiffCandidatePathBuild : undefined;
 	const diffCandidatePathsByMessageID = currentDiffCandidatePathBuild?.paths ?? EMPTY_DIFF_CANDIDATE_PATHS;
 
 	return buildTimelineRenderItems(
@@ -879,6 +823,7 @@ interface ConversationAreaProps {
 	tabs: ChatTabState[];
 	selectedTabId: string;
 	mountedInputTabIds: ReadonlySet<string>;
+	tabsRef: { current: ChatTabState[] };
 	shortcutConfig: ShortcutConfig;
 	initialScrollTopByTab?: Record<string, number>;
 	updateTab: (tabId: string, updater: (tab: ChatTabState) => ChatTabState) => void;
@@ -992,6 +937,7 @@ function ConversationAreaInner(
 	{
 		tabs,
 		selectedTabId,
+		tabsRef,
 		mountedInputTabIds,
 		shortcutConfig,
 		initialScrollTopByTab,
@@ -1000,10 +946,7 @@ function ConversationAreaInner(
 	}: ConversationAreaProps,
 	ref: Ref<ConversationAreaHandle>
 ) {
-	const tabsRef = useRef(tabs);
 	const selectedTabIdRef = useRef(selectedTabId);
-	const tabIDSetRef = useRef(new Set(tabs.map(tab => tab.tabId)));
-
 	const activeTab = useMemo(() => tabs.find(tab => tab.tabId === selectedTabId) ?? tabs[0], [tabs, selectedTabId]);
 	const activeTabId = activeTab?.tabId ?? '';
 	const activeTabIsHydrating = (activeTab?.isHydrating ?? false) || !(activeTab?.isLoaded ?? true);
@@ -1201,11 +1144,6 @@ function ConversationAreaInner(
 			shouldAutoRevealComposer);
 
 	useLayoutEffect(() => {
-		tabsRef.current = tabs;
-		tabIDSetRef.current = new Set(tabs.map(tab => tab.tabId));
-	}, [tabs]);
-
-	useLayoutEffect(() => {
 		selectedTabIdRef.current = selectedTabId;
 	}, [selectedTabId]);
 
@@ -1259,9 +1197,9 @@ function ConversationAreaInner(
 		[activeManualComposerRequirementKey, activeTabId]
 	);
 
-	const hideComposerAfterSubmission = useCallback(
+	const keepComposerVisibleAfterSubmission = useCallback(
 		(tabId: string) => {
-			setComposerVisibleForTab(tabId, false);
+			setComposerVisibleForTab(tabId, true);
 		},
 		[setComposerVisibleForTab]
 	);
@@ -1295,7 +1233,7 @@ function ConversationAreaInner(
 				? `Running ${activeToolActivityCount} tool${activeToolActivityCount === 1 ? '' : 's'}`
 				: undefined;
 
-	const tabExists = useCallback((tabId: string) => tabIDSetRef.current.has(tabId), []);
+	const tabExists = useCallback((tabId: string) => tabsRef.current.some(tab => tab.tabId === tabId), [tabsRef]);
 
 	const {
 		inputRefs,
@@ -1411,7 +1349,14 @@ function ConversationAreaInner(
 		return () => {
 			window.removeEventListener(MCP_APP_UI_MESSAGE_EVENT, handleUIMessage);
 		};
-	}, [focusComposerForTab, loadExternalMessageForTab, openSessionForMCPAppMessage, selectedTabIdRef, tabExists]);
+	}, [
+		focusComposerForTab,
+		loadExternalMessageForTab,
+		openSessionForMCPAppMessage,
+		selectedTabIdRef,
+		tabExists,
+		tabsRef,
+	]);
 
 	const {
 		setScrollContainerRef,
@@ -1447,6 +1392,7 @@ function ConversationAreaInner(
 		continueAcceptedContinuationForTab,
 		beginEditMessageForTab,
 		cancelEditingForTab,
+		discardPendingSubmissionForTab,
 	} = useSendMessage({
 		tabsRef,
 		updateTab,
@@ -1495,7 +1441,7 @@ function ConversationAreaInner(
 
 			focusComposerForTab(tab.tabId);
 		},
-		[activeTabId, focusComposerForTab, loadExternalMessageForTab]
+		[activeTabId, focusComposerForTab, loadExternalMessageForTab, tabsRef]
 	);
 
 	const executeCommandRetry = useCallback(async (entry: WorkflowSessionCommandRetry, label: string) => {
@@ -1565,7 +1511,7 @@ function ConversationAreaInner(
 			await executeCommandRetry(retryCommand, 'Publish execution result');
 			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
 		},
-		[activeTabId, executeCommandRetry]
+		[activeTabId, executeCommandRetry, tabsRef]
 	);
 
 	const turnCommand = useCallback(
@@ -1582,7 +1528,7 @@ function ConversationAreaInner(
 
 			await action(tab.sessionID, snapshot.session.revision, turn.id, turn.revision);
 		},
-		[activeTabId]
+		[activeTabId, tabsRef]
 	);
 
 	const turnCommandForToolCall = useCallback(
@@ -1812,63 +1758,74 @@ function ConversationAreaInner(
 				return false;
 			}
 		},
-		[setSessionActionErrorState]
+		[setSessionActionErrorState, tabsRef]
 	);
 
-	const cancelTurnForTab = useCallback(async (tabId: string, expectedTurnID?: string) => {
-		const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
-		const snapshot = tab?.sessionSnapshot;
-		const selected = snapshot
-			? expectedTurnID === undefined
-				? selectedSessionTurn(snapshot, tab?.activeTurnID)
-				: snapshot.turns.find(candidate => candidate.id === expectedTurnID)
-			: undefined;
+	const cancelTurnForTab = useCallback(
+		async (tabId: string, expectedTurnID?: string) => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
+			const snapshot = tab?.sessionSnapshot;
+			const selected = snapshot
+				? expectedTurnID === undefined
+					? selectedSessionTurn(snapshot, tab?.activeTurnID)
+					: snapshot.turns.find(candidate => candidate.id === expectedTurnID)
+				: undefined;
 
-		if (!tab?.sessionID || !snapshot || !selected || (expectedTurnID !== undefined && selected.id !== expectedTurnID)) {
-			return;
-		}
+			if (
+				!tab?.sessionID ||
+				!snapshot ||
+				!selected ||
+				(expectedTurnID !== undefined && selected.id !== expectedTurnID)
+			) {
+				return;
+			}
 
-		const turnSnapshot = await workflowSessionManagementAPI.getTurnSnapshot(selected.id);
-		if (turnSnapshot.base.sessionID !== tab.sessionID || turnSnapshot.base.turn.id !== selected.id) {
-			return;
-		}
+			const turnSnapshot = await workflowSessionManagementAPI.getTurnSnapshot(selected.id);
+			if (turnSnapshot.base.sessionID !== tab.sessionID || turnSnapshot.base.turn.id !== selected.id) {
+				return;
+			}
 
-		const turn = turnSnapshot.base.turn;
-		requireAcceptedWorkflowSessionCommand(
-			await workflowSessionManagementAPI.cancelTurn({
-				meta: workflowSessionBaseCommandMeta(turnSnapshot.base.sessionRevision, turn.revision),
-				sessionID: tab.sessionID,
-				turnID: turn.id,
-			}),
-			'Cancel response'
-		);
-	}, []);
+			const turn = turnSnapshot.base.turn;
+			requireAcceptedWorkflowSessionCommand(
+				await workflowSessionManagementAPI.cancelTurn({
+					meta: workflowSessionBaseCommandMeta(turnSnapshot.base.sessionRevision, turn.revision),
+					sessionID: tab.sessionID,
+					turnID: turn.id,
+				}),
+				'Cancel response'
+			);
+		},
+		[tabsRef]
+	);
 
-	const cancelExecutionForTab = useCallback(async (tabId: string, expectedExecutionID?: string) => {
-		const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
-		const snapshot = tab?.workflowSessionSnapshot;
-		const executionID = expectedExecutionID ?? snapshot?.foregroundExecutionID;
-		const execution = snapshot?.workflow.executions.find(candidate => candidate.id === executionID);
+	const cancelExecutionForTab = useCallback(
+		async (tabId: string, expectedExecutionID?: string) => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
+			const snapshot = tab?.workflowSessionSnapshot;
+			const executionID = expectedExecutionID ?? snapshot?.foregroundExecutionID;
+			const execution = snapshot?.workflow.executions.find(candidate => candidate.id === executionID);
 
-		if (
-			!tab?.sessionID ||
-			!snapshot ||
-			!execution ||
-			!workflowExecutionIsActive(execution) ||
-			(expectedExecutionID !== undefined && execution.id !== expectedExecutionID)
-		) {
-			return;
-		}
+			if (
+				!tab?.sessionID ||
+				!snapshot ||
+				!execution ||
+				!workflowExecutionIsActive(execution) ||
+				(expectedExecutionID !== undefined && execution.id !== expectedExecutionID)
+			) {
+				return;
+			}
 
-		requireAcceptedWorkflowSessionCommand(
-			await workflowSessionManagementAPI.cancelExecution({
-				meta: workflowExecutionCommandMeta(snapshot, execution),
-				sessionID: tab.sessionID,
-				executionID: execution.id,
-			}),
-			'Cancel execution'
-		);
-	}, []);
+			requireAcceptedWorkflowSessionCommand(
+				await workflowSessionManagementAPI.cancelExecution({
+					meta: workflowExecutionCommandMeta(snapshot, execution),
+					sessionID: tab.sessionID,
+					executionID: execution.id,
+				}),
+				'Cancel execution'
+			);
+		},
+		[tabsRef]
+	);
 
 	const toggleExecutionPause = useCallback(
 		async (executionID?: string) => {
@@ -1896,7 +1853,7 @@ function ConversationAreaInner(
 				execution.controls.paused ? 'Resume workflow scheduling' : 'Pause workflow scheduling'
 			);
 		},
-		[activeTabId]
+		[activeTabId, tabsRef]
 	);
 
 	const toggleResponsePause = useCallback(
@@ -1927,7 +1884,7 @@ function ConversationAreaInner(
 			);
 			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
 		},
-		[activeTabId, activeTurn?.id]
+		[activeTabId, activeTurn?.id, tabsRef]
 	);
 
 	const requestStopTurnForTab = useCallback(
@@ -1947,7 +1904,7 @@ function ConversationAreaInner(
 				turnID: target.id,
 			});
 		},
-		[setTurnCancellationConfirmation]
+		[setTurnCancellationConfirmation, tabsRef]
 	);
 
 	const requestStopResponseForTab = useCallback(
@@ -1968,7 +1925,7 @@ function ConversationAreaInner(
 
 			requestStopTurnForTab(tabId);
 		},
-		[requestStopTurnForTab, setExecutionCancellationConfirmation]
+		[requestStopTurnForTab, setExecutionCancellationConfirmation, tabsRef]
 	);
 
 	const confirmCancelTurn = useCallback(() => {
@@ -2128,7 +2085,7 @@ function ConversationAreaInner(
 
 		await executeCommandRetry(retained, 'Retry deletion');
 		await workflowSessionManagementAPI.refreshSession(tab.sessionID);
-	}, [activeTabId, executeCommandRetry]);
+	}, [activeTabId, executeCommandRetry, tabsRef]);
 
 	const executeWorkflowWorkItem = useCallback(
 		async (item: WorkflowManualWorkItem) => {
@@ -2154,7 +2111,7 @@ function ConversationAreaInner(
 				'Execute Workflow step'
 			);
 		},
-		[activeTabId]
+		[activeTabId, tabsRef]
 	);
 
 	const retryWorkflowWorkItem = useCallback(
@@ -2181,7 +2138,7 @@ function ConversationAreaInner(
 				'Retry Workflow step'
 			);
 		},
-		[activeTabId]
+		[activeTabId, tabsRef]
 	);
 
 	const registerWorkflowTrigger = useCallback(
@@ -2228,7 +2185,7 @@ function ConversationAreaInner(
 			await executeCommandRetry(retained, 'Register workflow trigger');
 			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
 		},
-		[activeTabId, executeCommandRetry]
+		[activeTabId, executeCommandRetry, tabsRef]
 	);
 
 	const setWorkflowTriggerState = useCallback(
@@ -2261,7 +2218,7 @@ function ConversationAreaInner(
 			await executeCommandRetry(retained, 'Update workflow trigger');
 			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
 		},
-		[activeTabId, executeCommandRetry]
+		[activeTabId, executeCommandRetry, tabsRef]
 	);
 
 	const removeWorkflowTrigger = useCallback(
@@ -2296,15 +2253,16 @@ function ConversationAreaInner(
 			await executeCommandRetry(retained, 'Remove workflow trigger');
 			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
 		},
-		[activeTabId, executeCommandRetry]
+		[activeTabId, executeCommandRetry, tabsRef]
 	);
 
 	const disposeTabRuntime = useCallback(
 		(tabId: string) => {
+			discardPendingSubmissionForTab(tabId);
 			disposeInputRuntime(tabId);
 			disposeScrollRuntime(tabId);
 		},
-		[disposeInputRuntime, disposeScrollRuntime]
+		[discardPendingSubmissionForTab, disposeInputRuntime, disposeScrollRuntime]
 	);
 
 	const openTemplateMenuForTab = useCallback(
@@ -2465,7 +2423,7 @@ function ConversationAreaInner(
 
 			focusComposerForTab(tab.tabId);
 		},
-		[activeTabId, focusComposerForTab, loadExternalMessageForTab]
+		[activeTabId, focusComposerForTab, loadExternalMessageForTab, tabsRef]
 	);
 
 	const itemContent = useCallback(
@@ -2982,7 +2940,7 @@ function ConversationAreaInner(
 										sendMessage={sendMessageForTab}
 										sendContinuation={stageContinuationForTab}
 										cancelEditing={cancelEditingForTab}
-										onSubmissionAccepted={hideComposerAfterSubmission}
+										onSubmissionAccepted={keepComposerVisibleAfterSubmission}
 										showPendingToolControls={showRuntimeControls && canRunPendingToolCalls}
 										canContinueWithoutDraft={continuationCanContinue && composerState.canContinueWithoutDraft}
 										onExecutePendingTurnTools={continueTurn => {

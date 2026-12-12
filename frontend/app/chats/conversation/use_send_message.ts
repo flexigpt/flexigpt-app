@@ -25,13 +25,11 @@ import { WorkflowSessionAdmissionCoordinator } from '@/chats/workflowsession/wor
 import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_base_intent';
 import {
 	cacheWorkflowSessionCommandRetry,
-	executeWorkflowSessionCommandRetry,
+	executeAcceptedWorkflowSessionCommandRetry,
 	findWorkflowSessionCommandRetry,
-	removeWorkflowSessionCommandRetry,
 	WorkflowSessionCommandRetryKind,
 } from '@/chats/workflowsession/workflowsession_command_retry_cache';
 import {
-	requireAcceptedWorkflowSessionCommand,
 	workflowSessionBaseCommandMeta,
 	WorkflowSessionCommandError,
 } from '@/chats/workflowsession/workflowsession_commands';
@@ -71,20 +69,11 @@ export function useSendMessage({
 	const buildingRef = useRef(new Set<string>());
 	const restoredAdmissionTabsRef = useRef(new Set<string>());
 
-	const executeCommandRetry = useCallback(async (entry: WorkflowSessionCommandRetry, label: string) => {
-		const receipt = await executeWorkflowSessionCommandRetry(workflowSessionManagementAPI, entry);
-
-		try {
-			const accepted = requireAcceptedWorkflowSessionCommand(receipt, label);
-			removeWorkflowSessionCommandRetry(entry.commandID);
-			return accepted;
-		} catch (error) {
-			if (error instanceof WorkflowSessionCommandError && !error.receipt.accepted) {
-				removeWorkflowSessionCommandRetry(entry.commandID);
-			}
-			throw error;
-		}
-	}, []);
+	const executeCommandRetry = useCallback(
+		(entry: WorkflowSessionCommandRetry, label: string) =>
+			executeAcceptedWorkflowSessionCommandRetry(workflowSessionManagementAPI, entry, label),
+		[]
+	);
 
 	const admissionProgress = useCallback(
 		(tabID: string, progress: WorkflowSessionAdmissionProgress) => {
@@ -324,6 +313,10 @@ export function useSendMessage({
 		[acceptAdmission, admissionFailure, admissionProgress]
 	);
 
+	const discardPendingSubmissionForTab = useCallback((tabID: string) => {
+		coordinatorRef.current.discard(tabID);
+	}, []);
+
 	const stageContinuationForTab = useCallback(
 		async (tabID: string, payload: EditorSubmitPayload, options: UIModelOption): Promise<SessionSubmissionResult> => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
@@ -499,5 +492,6 @@ export function useSendMessage({
 		continueAcceptedContinuationForTab,
 		beginEditMessageForTab,
 		cancelEditingForTab,
+		discardPendingSubmissionForTab,
 	};
 }

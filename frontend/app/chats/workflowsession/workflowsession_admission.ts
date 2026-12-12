@@ -60,17 +60,21 @@ interface WorkflowSessionAdmissionAttempt {
 	submitCommand?: WorkflowSubmissionCommand;
 }
 
-const attemptsByTabID = new Map<string, WorkflowSessionAdmissionAttempt>();
-
 export class WorkflowSessionAdmissionCoordinator {
-	private readonly attempts = attemptsByTabID;
+	private readonly attempts = new Map<string, WorkflowSessionAdmissionAttempt>();
 	private readonly running = new Map<string, Promise<WorkflowSessionAdmissionResult>>();
+	private readonly api: WorkflowSessionManagementAPI;
 
-	// oxlint-disable-next-line typescript/parameter-properties
-	constructor(private readonly api: WorkflowSessionManagementAPI) {}
+	constructor(api: WorkflowSessionManagementAPI) {
+		this.api = api;
+	}
 
 	hasPending(tabID: string): boolean {
 		return this.attempts.has(tabID);
+	}
+
+	discard(tabID: string): void {
+		this.attempts.delete(tabID);
 	}
 
 	pendingProgress(tabID: string): WorkflowSessionAdmissionProgress | undefined {
