@@ -639,6 +639,107 @@ function terminalActivityForExecution(snapshot: UnifiedSessionSnapshot): Workflo
 	return activities;
 }
 
+function projectAuthoritativeWorkflowSessionTimeline(
+	snapshot: UnifiedSessionSnapshot,
+	messages: UIConversationMessage[]
+): WorkflowTimelineItem[] {
+	const messagesByID = new Map(messages.map(message => [message.id, message] as const));
+	const includedMessageIDs = new Set<string>();
+	const includedActivityIDs = new Set<string>();
+	const items: Array<WorkflowTimelineItem & { occurrence: number }> = [];
+	let occurrence = 0;
+
+	const append = (
+		item: WorkflowTimelineItem,
+		source?: {
+			occurredAtUnixMilli: number;
+			tieBreaker: string;
+		}
+	) => {
+		items.push({
+			...item,
+			...(source
+				? {
+						occurredAtUnixMilli: source.occurredAtUnixMilli,
+						tieBreaker: source.tieBreaker,
+					}
+				: {}),
+			occurrence: occurrence++,
+		});
+	};
+
+	for (const timelineItem of snapshot.presentation.timeline) {
+		if (timelineItem.message) {
+			const message = messagesByID.get(timelineItem.message.id);
+
+			if (!message || includedMessageIDs.has(message.id)) {
+				continue;
+			}
+
+			includedMessageIDs.add(message.id);
+			append(
+				{
+					kind: 'message',
+					id: messageTimelineID(message),
+					occurredAt: message.createdAt,
+					message,
+					messageIndex: messages.findIndex(candidate => candidate.id === message.id),
+				},
+				timelineItem
+			);
+			continue;
+		}
+
+		if (!timelineItem.activity || includedActivityIDs.has(timelineItem.activity.id)) {
+			continue;
+		}
+
+		const activity = timelineActivityFromRuntime(snapshot, timelineItem.activity);
+		if (!activity) {
+			continue;
+		}
+
+		includedActivityIDs.add(timelineItem.activity.id);
+		append(
+			{
+				kind: 'activity',
+				id: `activity:${activity.id}`,
+				occurredAt: activity.occurredAt,
+				activity,
+			},
+			timelineItem
+		);
+	}
+
+	for (const [messageIndex, message] of messages.entries()) {
+		if (includedMessageIDs.has(message.id)) {
+			continue;
+		}
+
+		append({
+			kind: 'message',
+			id: messageTimelineID(message),
+			occurredAt: message.createdAt,
+			message,
+			messageIndex,
+		});
+	}
+
+	return items
+		.toSorted((left, right) => {
+			const leftTime = left.occurredAtUnixMilli ?? timestamp(left.occurredAt);
+			const rightTime = right.occurredAtUnixMilli ?? timestamp(right.occurredAt);
+
+			if (leftTime !== rightTime) {
+				return leftTime - rightTime;
+			}
+
+			const tieBreak = (left.tieBreaker ?? left.id).localeCompare(right.tieBreaker ?? right.id);
+			return tieBreak === 0 ? left.occurrence - right.occurrence : tieBreak;
+		})
+		.map(({ occurrence: _occurrence, ...item }) => item);
+}
+
 export function projectBaseConversationTimeline(messages: UIConversationMessage[]): WorkflowTimelineItem[] {
 	return messages.map((message, messageIndex) => ({
 		kind: 'message',
@@ -654,6 +755,11 @@ export function projectWorkflowSessionTimeline(
 	preprojectedMessages?: UIConversationMessage[]
 ): WorkflowTimelineItem[] {
 	const messages = preprojectedMessages ?? projectSessionSnapshotToConversation(snapshot.base).messages;
+	const authoritativeTimeline = snapshot.presentation.timeline;
+
+	if (authoritativeTimeline) {
+		return projectAuthoritativeWorkflowSessionTimeline(snapshot, messages);
+	}
 
 	const items: Array<WorkflowTimelineItem & { occurrence: number }> = [];
 	const occurrences = workflowTimelineOccurrences(snapshot);

@@ -20,7 +20,7 @@ import type { ComposerSkillCatalogItem } from '@/apis/skill_management';
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
 import type { UseComposerMCPResult } from '@/chats/composer/mcp/mcp_composer_types';
 import type { AttachedToolEntry } from '@/chats/composer/platedoc/tool_document_ops';
-import type { AgentSystemPromptController } from '@/chats/composer/skills/use_agent_system_prompt';
+import type { SystemPromptController } from '@/chats/composer/skills/use_system_prompt';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import type { ComposerWorkspaceController } from '@/chats/composer/workspaces/use_composer_workspace';
@@ -96,7 +96,7 @@ interface EditorBottomBarProps {
 	onEnableAllSkills: () => void;
 	onDisableAllSkills: () => void;
 	onRefreshSkills: () => Promise<void>;
-	systemPrompt: AgentSystemPromptController;
+	systemPrompt: SystemPromptController;
 	workspaceActiveSkillRefs: ArtifactRef[];
 	isInputLocked?: boolean;
 	mcpState: UseComposerMCPResult;

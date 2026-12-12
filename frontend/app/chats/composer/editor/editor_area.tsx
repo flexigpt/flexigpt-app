@@ -58,7 +58,7 @@ import { HoverTip } from '@/components/hover_tip';
 
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { AttachedToolEntry } from '@/chats/composer/platedoc/tool_document_ops';
-import type { AgentSystemPromptController } from '@/chats/composer/skills/use_agent_system_prompt';
+import type { SystemPromptController } from '@/chats/composer/skills/use_system_prompt';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
@@ -162,7 +162,7 @@ interface EditorAreaProps {
 	onSubmit: (payload: EditorSubmitPayload) => Promise<void>;
 	editingMessageId: string | null;
 	cancelEditing: () => void;
-	systemPrompt: AgentSystemPromptController;
+	systemPrompt: SystemPromptController;
 	showPendingToolControls: boolean;
 	canContinueWithoutDraft: boolean;
 	onExecutePendingTurnTools: (continueTurn: boolean) => void;

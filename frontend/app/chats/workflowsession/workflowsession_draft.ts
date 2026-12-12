@@ -10,6 +10,7 @@ import type {
 	WorkflowDestinationOverride,
 	WorkflowDestinationRef,
 	WorkflowEntryDescription,
+	WorkflowPreparationSummary,
 	WorkflowSelectionRequest,
 } from '@/spec/session/workflow_base';
 import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/spec/session/ui_workflow';
@@ -95,7 +96,6 @@ export interface WorkflowSessionDraft {
 	openInputModal: () => void;
 	closeInputModal: () => void;
 	reset: () => void;
-	validateInput: () => UIWorkflowAdditionalInputValidation;
 	dataForSubmission: (messageText: string) => unknown;
 }
 
@@ -128,6 +128,7 @@ interface WorkflowModelRequirement {
 	key: string;
 	loading: boolean;
 	requiresModel?: boolean;
+	preparation?: WorkflowPreparationSummary;
 }
 
 function optionMatches(option: WorkflowCatalogOption, selection: WorkflowSelectionRequest | undefined): boolean {
@@ -269,6 +270,7 @@ export function useWorkflowSessionDraft(
 	const modelRequirementLoading =
 		entryLoading || modelRequirement.key !== modelRequirementKey || modelRequirement.loading;
 	const requiresModel = modelRequirement.key === modelRequirementKey ? modelRequirement.requiresModel : undefined;
+	const preparation = modelRequirement.key === modelRequirementKey ? modelRequirement.preparation : undefined;
 
 	const commitInput = useCallback((next: WorkflowInputDraft) => {
 		inputDraftRef.current = next;
@@ -378,6 +380,7 @@ export function useWorkflowSessionDraft(
 						key: modelRequirementKey,
 						loading: false,
 						requiresModel: summary.destinations.some(destination => destination.capabilities.modelRequired),
+						preparation: summary,
 					});
 				}
 			})
@@ -439,10 +442,11 @@ export function useWorkflowSessionDraft(
 					error: entryError ?? entry?.workflow.availabilityReason ?? 'The Workflow is unavailable.',
 				};
 			}
+
 			const draft = inputDraftRef.current.key === draftKey ? inputDraftRef.current : emptyInputDraft(draftKey);
 			try {
-				const mapped = workflowInputWithPrimaryText(entry.input, draft.value, text);
-				return deriveWorkflowAdditionalInputState(entry.input, mapped, draft.origin, draft.parseError);
+				workflowInputWithPrimaryText(entry.input, draft.value, text);
+				return deriveWorkflowAdditionalInputState(entry.input, draft.origin, draft.parseError, preparation);
 			} catch (error) {
 				return {
 					state: UIWorkflowAdditionalInputState.Invalid,
@@ -450,7 +454,7 @@ export function useWorkflowSessionDraft(
 				};
 			}
 		},
-		[draftKey, entry, entryError, entryLoading]
+		[draftKey, entry, entryError, entryLoading, preparation]
 	);
 
 	// oxlint-disable-next-line react/refs
@@ -662,25 +666,25 @@ export function useWorkflowSessionDraft(
 
 	const dataForSubmission = useCallback(
 		(text: string): unknown => {
-			const result = validateValue(text);
-
-			if (result.state === UIWorkflowAdditionalInputState.Invalid) {
-				throw new Error(result.error ?? inputLabel(result));
-			}
 			const draft = inputDraftRef.current.key === draftKey ? inputDraftRef.current : emptyInputDraft(draftKey);
+			if (draft.parseError) {
+				throw new Error(draft.parseError);
+			}
+
 			return workflowInputWithPrimaryText(entry?.input, draft.value, text);
 		},
-		[draftKey, entry?.input, validateValue]
+		[draftKey, entry?.input]
 	);
 
 	const inputControl = useMemo<WorkflowComposerInputControl>(() => {
 		const entryInput = entry?.input;
 		const hasUnavailableEntryInput = entryInput?.available === false;
 		const hasAdditionalBusinessInput = workflowHasAdditionalInput(entry?.input);
-		const blocksSubmission = validation.state === UIWorkflowAdditionalInputState.Invalid;
+		const blocksSubmission =
+			validation.state === UIWorkflowAdditionalInputState.Invalid ||
+			validation.state === UIWorkflowAdditionalInputState.Unavailable ||
+			validation.state === UIWorkflowAdditionalInputState.Loading;
 
-		// Backend preparation owns required-field, target, attachment, and
-		// semantic schema admission.
 		return {
 			visible: entryLoading || Boolean(entryError) || hasUnavailableEntryInput || hasAdditionalBusinessInput,
 			state: validation.state,
@@ -740,7 +744,6 @@ export function useWorkflowSessionDraft(
 			setInputModalOpen(false);
 		},
 		reset,
-		validateInput: () => validateValue(messageText),
 		dataForSubmission,
 	};
 }

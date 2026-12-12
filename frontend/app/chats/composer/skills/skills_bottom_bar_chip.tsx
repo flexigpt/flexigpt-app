@@ -53,7 +53,7 @@ import {
 } from '@/components/searchmenu/searchable_menu_utils';
 
 import type { SystemInstructionSource } from '@/chats/composer/skills/prompt_utils';
-import type { AgentSystemPromptController } from '@/chats/composer/skills/use_agent_system_prompt';
+import type { SystemPromptController } from '@/chats/composer/skills/use_system_prompt';
 import type { InstructionSourceDetails } from '@/skills/instruction_source_details_modal';
 import type { ManagedSkillEditorSeed } from '@/skills/skill_add_edit_modal';
 import type { SkillDetailsSubject } from '@/skills/skill_details_modal';
@@ -116,7 +116,7 @@ interface SkillsBottomBarChipProps {
 	onEnableAll: () => void;
 	onDisableAll: () => void;
 	onRefreshSkills: () => Promise<void>;
-	systemPrompt: AgentSystemPromptController;
+	systemPrompt: SystemPromptController;
 	isInputLocked?: boolean;
 }
 

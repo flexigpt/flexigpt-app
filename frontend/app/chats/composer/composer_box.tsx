@@ -34,7 +34,7 @@ import { EditorArea } from '@/chats/composer/editor/editor_area';
 import { ContextBar } from '@/chats/composer/editor/editor_context_bar';
 import { useComposerContextState } from '@/chats/composer/editor/use_editor_context_state';
 import { RestoreRequestGuard } from '@/chats/composer/restore_request_guard';
-import { useAgentSystemPrompt } from '@/chats/composer/skills/use_agent_system_prompt';
+import { useSystemPrompt } from '@/chats/composer/skills/use_system_prompt';
 import { sessionInvocationModelOverrideFromComposer } from '@/chats/workflowsession/base_intent';
 import { WorkflowAdditionalInputModal } from '@/chats/workflowsession/workflow_additional_input_modal';
 import { WorkflowDestinationOverridesModal } from '@/chats/workflowsession/workflow_destination_overrides_modal';
@@ -202,7 +202,7 @@ export const ComposerBox = memo(
 		const [participantTargetsOpen, setParticipantTargetsOpen] = useState(false);
 		const [destinationOverridesOpen, setDestinationOverridesOpen] = useState(false);
 		const [limitsOpen, setLimitsOpen] = useState(false);
-		const systemPrompt = useAgentSystemPrompt({
+		const systemPrompt = useSystemPrompt({
 			// Workflow-owned business input is local composer state. It is not
 			// persisted until Submit durably admits an Execution.
 			modelDefaultPrompt: composerContext.selectedModel.systemPrompt,
@@ -697,7 +697,6 @@ export const ComposerBox = memo(
 					error={workflowDraft.inputError}
 					onChange={workflowDraft.setData}
 					onRawChange={workflowDraft.setRawData}
-					onValidate={workflowDraft.validateInput}
 					onReset={workflowDraft.resetData}
 					onRetry={workflowDraft.reloadOptions}
 					onClose={workflowDraft.closeInputModal}

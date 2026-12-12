@@ -351,6 +351,9 @@ function mergeSessionConfiguration(
 	const generatedTools = [...(generated.tools ?? [])];
 	const generatedToolKeys = new Set(generatedTools.map(override => override.key));
 	const baseConfiguration = cloneConfigurationValue(baseline);
+
+	// Workflow bindings and destination targets own Agent selection. A legacy
+	// Session-level Agent value must not be carried into unified admission.
 	delete baseConfiguration.agent;
 
 	for (const previous of baselineTools ?? []) {
@@ -646,9 +649,7 @@ function buildSessionConfiguration(
 
 	configuration.workspace = workspaceSelectionFromPayload(payload);
 	configuration.model =
-		(payload.modelSelectionSource === UIModelSelectionSource.Session ||
-			payload.modelSelectionSource === UIModelSelectionSource.Application) &&
-		model.model
+		payload.modelSelectionSource === UIModelSelectionSource.Session && model.model
 			? artifactSelection(model.model, model.modelArtifactRevision, model.modelDefinitionDigest)
 			: undefined;
 	configuration.modelOverrides = modelOverridesFromComposer(model, payload.includeModelDefault);

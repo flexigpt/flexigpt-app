@@ -14,7 +14,6 @@ import { SessionInvocationDefaultField } from '@/spec/session/base';
 import { SessionCollectionOverrideMode } from '@/spec/session/base_core';
 import { ToolImplType } from '@/spec/tool';
 
-import type { AgentCatalogOption } from '@/apis/agent_management';
 import { skillManagementAPI, toolManagementAPI } from '@/apis/baseapi';
 
 import { ModalActions } from '@/components/modal/modal_actions';
@@ -52,7 +51,6 @@ interface WorkflowDestinationInvocationModalProps {
 	destination: WorkflowPreparationDestination;
 	contributions: WorkflowPreparationContribution[];
 	value?: SessionInvocationDefaultsOverride;
-	agents: AgentCatalogOption[];
 	models: UIModelOption[];
 	onClose: () => void;
 	onSave: (value?: SessionInvocationDefaultsOverride) => void;
@@ -250,7 +248,6 @@ const COLLECTION_POLICIES: Array<{ key: CollectionPolicyKey; label: string }> = 
 const CLEARABLE_FIELDS: Array<{ field: SessionInvocationDefaultField; label: string }> = [
 	{ field: SessionInvocationDefaultField.Model, label: 'Model selection' },
 	{ field: SessionInvocationDefaultField.ModelOverrides, label: 'Model parameters' },
-	{ field: SessionInvocationDefaultField.Agent, label: 'Agent contribution' },
 	{ field: SessionInvocationDefaultField.Workspace, label: 'Workspace selection' },
 	{ field: SessionInvocationDefaultField.WorkspaceOverrides, label: 'Workspace contribution overrides' },
 	{ field: SessionInvocationDefaultField.SystemInstructions, label: 'System instructions' },
@@ -267,7 +264,6 @@ export function WorkflowDestinationInvocationModal({
 	destination,
 	contributions,
 	value,
-	agents,
 	models,
 	onClose,
 	onSave,
@@ -540,45 +536,6 @@ export function WorkflowDestinationInvocationModal({
 									Clear inherited Model
 								</button>
 							</div>
-
-							<label className="block">
-								<span className="text-xs font-medium">Agent contribution</span>
-								<select
-									data-disable-chat-shortcuts="true"
-									className="select mt-1 w-full rounded-xl"
-									value={artifactSelectionKey(configuration.agent)}
-									onChange={event => {
-										const agent = agents.find(
-											candidate => artifactSelectionKey(candidate.ref) === event.currentTarget.value
-										);
-
-										if (!agent) {
-											setConfiguration(current => {
-												const { agent: _agent, ...rest } = removeClear(current, SessionInvocationDefaultField.Agent);
-												return rest;
-											});
-											return;
-										}
-
-										setExplicit(SessionInvocationDefaultField.Agent, {
-											agent: {
-												rootID: agent.ref.rootID,
-												artifactID: agent.ref.artifactID,
-												expectedRevision: agent.agent.revision,
-												...(agent.agent.definitionDigest ? { expectedDigest: agent.agent.definitionDigest } : {}),
-											},
-										});
-									}}
-								>
-									<option value="">Use inherited Agent contribution</option>
-									{agents.map(agent => (
-										<option key={agent.key} value={artifactSelectionKey(agent.ref)} disabled={!agent.isSelectable}>
-											{agent.displayName || 'Agent'}
-											{agent.isSelectable ? '' : ' (unavailable)'}
-										</option>
-									))}
-								</select>
-							</label>
 						</section>
 
 						<WorkflowDestinationInstructionsControls configuration={configuration} onChange={setConfiguration} />

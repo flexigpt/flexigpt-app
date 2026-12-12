@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import type { SessionConfiguration } from '@/spec/session/base';
 import type { UIModelOption } from '@/spec/session/ui_model';
@@ -68,6 +68,7 @@ export function useSendMessage({
 }: UseSendMessageArgs) {
 	const coordinatorRef = useRef(new WorkflowSessionAdmissionCoordinator(workflowSessionManagementAPI));
 	const buildingRef = useRef(new Set<string>());
+	const restoredAdmissionTabsRef = useRef(new Set<string>());
 
 	const executeRetainedCommand = useCallback(async (entry: WorkflowSessionRetainedCommand, label: string) => {
 		const receipt = await executeRetainedWorkflowSessionCommand(workflowSessionManagementAPI, entry);
@@ -106,6 +107,22 @@ export function useSendMessage({
 		},
 		[updateTab]
 	);
+
+	useEffect(() => {
+		for (const tab of tabsRef.current) {
+			if (restoredAdmissionTabsRef.current.has(tab.tabId)) {
+				continue;
+			}
+
+			const progress = coordinatorRef.current.pendingProgress(tab.tabId);
+			if (!progress) {
+				continue;
+			}
+
+			restoredAdmissionTabsRef.current.add(tab.tabId);
+			admissionProgress(tab.tabId, progress);
+		}
+	}, [admissionProgress, tabsRef]);
 
 	const refreshAcceptedSnapshot = useCallback(
 		async (tabID: string, sessionID: string) => {

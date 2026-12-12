@@ -1,7 +1,12 @@
 import type { SessionArtifactSelection } from '@/spec/session/base_core';
 import type { UIWorkflowAdditionalInputValidation } from '@/spec/session/ui_workflow';
-import type { WorkflowEntryInput, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
+import type {
+	WorkflowEntryInput,
+	WorkflowPreparationSummary,
+	WorkflowSelectionRequest,
+} from '@/spec/session/workflow_base';
 import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/spec/session/ui_workflow';
+import { WorkflowPreparationSeverity } from '@/spec/session/workflow_base';
 
 import { getPropertiesFromJSONSchema, isJSONObject } from '@/lib/jsonschema_utils';
 
@@ -96,15 +101,22 @@ export function workflowInputWithPrimaryText(
 	return result;
 }
 
+function inputPreparationError(preparation: WorkflowPreparationSummary | undefined): string | undefined {
+	return preparation?.diagnostics?.find(
+		diagnostic =>
+			diagnostic.severity === WorkflowPreparationSeverity.Error && diagnostic.subject?.inputPath !== undefined
+	)?.message;
+}
+
 /**
- * This state is only for Composer presentation. Backend preparation remains
- * authoritative for semantic JSON Schema admission.
+ * This state is presentation-only. Backend preparation owns required-field,
+ * schema, target, attachment, and semantic input admission.
  */
 export function deriveWorkflowAdditionalInputState(
 	description: WorkflowEntryInput | undefined,
-	value: unknown,
 	origin: UIWorkflowInputOrigin,
-	parseError?: string
+	parseError?: string,
+	preparation?: WorkflowPreparationSummary
 ): UIWorkflowAdditionalInputValidation {
 	if (description?.available === false) {
 		return {
@@ -123,17 +135,22 @@ export function deriveWorkflowAdditionalInputState(
 			error: parseError,
 		};
 	}
-	if (value === undefined) {
-		return { state: UIWorkflowAdditionalInputState.Optional };
+
+	const preparationError = inputPreparationError(preparation);
+	if (preparationError) {
+		return {
+			state: UIWorkflowAdditionalInputState.Invalid,
+			error: preparationError,
+		};
 	}
 
 	return {
-		// A primary-text mapping creates a data value from Composer text.
-		// WorkflowSession validates required and schema constraints at admission.
 		state:
 			origin === UIWorkflowInputOrigin.Default
 				? UIWorkflowAdditionalInputState.Defaulted
-				: UIWorkflowAdditionalInputState.Edited,
+				: origin === UIWorkflowInputOrigin.Edited
+					? UIWorkflowAdditionalInputState.Edited
+					: UIWorkflowAdditionalInputState.Optional,
 	};
 }
 

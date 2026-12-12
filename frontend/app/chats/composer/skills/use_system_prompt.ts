@@ -26,7 +26,7 @@ interface RenderedInstructionSkillSource {
 	sourceTags?: string[];
 }
 
-export interface AgentSystemPromptController {
+export interface SystemPromptController {
 	modelDefaultPrompt: string;
 	instructionSources: SystemInstructionSource[];
 	includeModelDefault: boolean;
@@ -156,10 +156,10 @@ function restoredPromptState(modelDefaultPrompt: string, modelParam?: ModelParam
 	};
 }
 
-export function useAgentSystemPrompt(args: {
+export function useSystemPrompt(args: {
 	modelDefaultPrompt: string;
 	modelOptionsLoaded: boolean;
-}): AgentSystemPromptController {
+}): SystemPromptController {
 	const { modelDefaultPrompt, modelOptionsLoaded } = args;
 
 	const [includePreference, setIncludePreference] = useState<IncludeModelDefaultPreference>('auto');

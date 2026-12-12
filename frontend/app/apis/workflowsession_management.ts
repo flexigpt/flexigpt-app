@@ -88,8 +88,6 @@ import { UnifiedSessionReadState, WorkflowSessionEventOwner } from '@/spec/sessi
 
 import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
 
-import { mergeWorkflowSessionSnapshots } from '@/chats/workflowsession/snapshot_state';
-
 type WorkflowSessionSnapshotObserver = (observation: UIWorkflowSessionSnapshotObservation) => void;
 
 type WorkflowExecutionObserver = (observation: UIWorkflowExecutionObservation) => void;
@@ -99,12 +97,6 @@ type WorkflowTurnObserver = (observation: UIWorkflowSessionTurnObservation) => v
 interface WorkflowSessionObserverState {
 	sessionID: SessionID;
 	listeners: Set<WorkflowSessionSnapshotObserver>;
-
-	lastBaseEventSequence: number;
-	lastWorkflowEventSequence: number;
-	lastBaseSnapshotSequence: number;
-	lastWorkflowSnapshotSequence: number;
-	lastSnapshot?: UnifiedSessionSnapshot;
 
 	pendingEvent?: WorkflowSessionEvent;
 	refreshQueued: boolean;
@@ -138,21 +130,26 @@ function unreadableSessionMessage(result: UnifiedSessionReadResult): string {
  */
 export class WorkflowSessionManagementAPI {
 	private readonly sessionObservers = new Map<SessionID, WorkflowSessionObserverState>();
+	private readonly runtimeEventListeners = new Set<(event: WorkflowSessionEvent) => void>();
 	private runtimeEventUnsubscribe: (() => void) | undefined;
-	private readonly snapshots = new Map<SessionID, UnifiedSessionSnapshot>();
 
 	constructor(private readonly api: IWorkflowSessionTransportAPI) {}
 
 	subscribeRuntimeEvents(listener: (event: WorkflowSessionEvent) => void): () => void {
-		return this.api.subscribeRuntimeEvents(event => {
-			if (
-				event.owner === WorkflowSessionEventOwner.Base &&
-				event.base?.kind === SessionRuntimeEventKind.SessionDeleted
-			) {
-				this.snapshots.delete(event.sessionID);
+		this.runtimeEventListeners.add(listener);
+		this.ensureRuntimeEventSubscription();
+
+		let stopped = false;
+
+		return () => {
+			if (stopped) {
+				return;
 			}
-			listener(event);
-		});
+
+			stopped = true;
+			this.runtimeEventListeners.delete(listener);
+			this.stopRuntimeEventSubscriptionWhenUnused();
+		};
 	}
 
 	observeSession(sessionID: SessionID, listener: WorkflowSessionSnapshotObserver): () => void {
@@ -166,10 +163,6 @@ export class WorkflowSessionManagementAPI {
 			state = {
 				sessionID,
 				listeners: new Set<WorkflowSessionSnapshotObserver>(),
-				lastBaseEventSequence: -1,
-				lastWorkflowEventSequence: -1,
-				lastBaseSnapshotSequence: -1,
-				lastWorkflowSnapshotSequence: -1,
 				refreshQueued: false,
 				refreshRequested: false,
 				refreshRunning: false,
@@ -382,9 +375,10 @@ export class WorkflowSessionManagementAPI {
 		const unsubscribe = this.runtimeEventUnsubscribe;
 		this.runtimeEventUnsubscribe = undefined;
 		this.sessionObservers.clear();
-		this.snapshots.clear();
+		this.runtimeEventListeners.clear();
 		unsubscribe?.();
 	}
+
 	async refreshSession(sessionID: SessionID): Promise<UnifiedSessionSnapshot> {
 		const result = await this.getSessionReadResult(sessionID);
 		const snapshot = result.snapshot;
@@ -395,18 +389,15 @@ export class WorkflowSessionManagementAPI {
 
 		const state = this.sessionObservers.get(sessionID);
 		if (state) {
-			const merged = mergeWorkflowSessionSnapshots(state.lastSnapshot, snapshot);
-			state.lastSnapshot = merged;
-			state.lastBaseSnapshotSequence = merged.baseEventSequence;
-			state.lastWorkflowSnapshotSequence = merged.workflowEventSequence;
 			this.emit(state, {
 				kind: UIWorkflowSessionSnapshotObservationKind.Snapshot,
-				snapshot: merged,
+				snapshot,
 			});
-			return merged;
 		}
+
 		return snapshot;
 	}
+
 	createSession(command: WorkflowSessionCreateCommand): Promise<WorkflowSessionCommandReceipt> {
 		return this.api.createSession(command);
 	}
@@ -423,23 +414,8 @@ export class WorkflowSessionManagementAPI {
 		return this.api.getWorkflowEntryDescription(request);
 	}
 
-	async getSessionReadResult(sessionID: SessionID): Promise<UnifiedSessionReadResult> {
-		const result = await this.api.getSessionReadResult(sessionID);
-
-		if (!result.snapshot) {
-			return result;
-		}
-		if (result.snapshot.base.session.id !== sessionID || result.snapshot.workflow.sessionID !== sessionID) {
-			throw new Error('The snapshot does not belong to the requested conversation.');
-		}
-
-		const snapshot = mergeWorkflowSessionSnapshots(this.snapshots.get(sessionID), result.snapshot);
-		this.snapshots.set(sessionID, snapshot);
-
-		return {
-			...result,
-			snapshot,
-		};
+	getSessionReadResult(sessionID: SessionID): Promise<UnifiedSessionReadResult> {
+		return this.api.getSessionReadResult(sessionID);
 	}
 
 	getTriggerRegistration(
@@ -662,17 +638,25 @@ export class WorkflowSessionManagementAPI {
 	}
 
 	private ensureRuntimeEventSubscription(): void {
-		if (this.runtimeEventUnsubscribe || this.sessionObservers.size === 0) {
+		if (this.runtimeEventUnsubscribe || (this.sessionObservers.size === 0 && this.runtimeEventListeners.size === 0)) {
 			return;
 		}
 
-		this.runtimeEventUnsubscribe = this.subscribeRuntimeEvents(event => {
+		this.runtimeEventUnsubscribe = this.api.subscribeRuntimeEvents(event => {
 			this.handleRuntimeEvent(event);
+
+			for (const listener of this.runtimeEventListeners) {
+				try {
+					listener(event);
+				} catch (error) {
+					console.error('WorkflowSession runtime event listener failed:', error);
+				}
+			}
 		});
 	}
 
 	private stopRuntimeEventSubscriptionWhenUnused(): void {
-		if (this.sessionObservers.size > 0) {
+		if (this.sessionObservers.size > 0 || this.runtimeEventListeners.size > 0) {
 			return;
 		}
 
@@ -698,43 +682,7 @@ export class WorkflowSessionManagementAPI {
 			return;
 		}
 
-		if (!this.eventAdvancesOwner(state, event)) {
-			return;
-		}
-
 		this.requestSnapshot(state, event);
-	}
-
-	private eventAdvancesOwner(state: WorkflowSessionObserverState, event: WorkflowSessionEvent): boolean {
-		switch (event.owner) {
-			case WorkflowSessionEventOwner.Base: {
-				const sequence = event.base?.sequence;
-				const observed = Math.max(state.lastBaseEventSequence, state.lastBaseSnapshotSequence);
-
-				if (sequence === undefined || sequence <= observed) {
-					return false;
-				}
-				state.lastBaseEventSequence = sequence;
-				return true;
-			}
-
-			case WorkflowSessionEventOwner.Workflow: {
-				const sequence = event.workflow?.sequence;
-				const observed = Math.max(state.lastWorkflowEventSequence, state.lastWorkflowSnapshotSequence);
-
-				if (sequence === undefined || sequence <= observed) {
-					return false;
-				}
-				state.lastWorkflowEventSequence = sequence;
-				return true;
-			}
-
-			default: {
-				const unreachableOwner = event.owner;
-				// oxlint-disable-next-line typescript/restrict-template-expressions
-				throw new Error(`Unsupported WorkflowSession event owner: ${unreachableOwner}`);
-			}
-		}
 	}
 
 	private requestSnapshot(state: WorkflowSessionObserverState, event?: WorkflowSessionEvent): void {
@@ -794,23 +742,13 @@ export class WorkflowSessionManagementAPI {
 					}
 
 					const snapshot = read.snapshot;
-					const merged = this.mergeOwnerMonotonicSnapshot(state, snapshot);
-
-					if (this.sessionObservers.get(state.sessionID) !== state || !merged) {
+					if (this.sessionObservers.get(state.sessionID) !== state) {
 						continue;
-					}
-
-					state.lastSnapshot = merged;
-					if (merged.baseEventSequence > state.lastBaseSnapshotSequence) {
-						state.lastBaseSnapshotSequence = merged.baseEventSequence;
-					}
-					if (merged.workflowEventSequence > state.lastWorkflowSnapshotSequence) {
-						state.lastWorkflowSnapshotSequence = merged.workflowEventSequence;
 					}
 
 					this.emit(state, {
 						kind: UIWorkflowSessionSnapshotObservationKind.Snapshot,
-						snapshot: merged,
+						snapshot,
 						event,
 					});
 				} catch (error) {
@@ -832,13 +770,6 @@ export class WorkflowSessionManagementAPI {
 				this.requestSnapshot(state);
 			}
 		}
-	}
-
-	private mergeOwnerMonotonicSnapshot(
-		state: WorkflowSessionObserverState,
-		snapshot: UnifiedSessionSnapshot
-	): UnifiedSessionSnapshot {
-		return mergeWorkflowSessionSnapshots(state.lastSnapshot, snapshot);
 	}
 
 	private emit(state: WorkflowSessionObserverState, observation: UIWorkflowSessionSnapshotObservation): void {

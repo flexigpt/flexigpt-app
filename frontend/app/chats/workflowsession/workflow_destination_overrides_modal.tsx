@@ -677,7 +677,6 @@ export function WorkflowDestinationOverridesModal({
 						workflowDestinationOverrideFor(draft.destinationOverrides, activeInvocationDestination.destination)
 							?.configuration
 					}
-					agents={[]}
 					models={models}
 					onClose={() => {
 						setInvocationSettingsTarget(undefined);
