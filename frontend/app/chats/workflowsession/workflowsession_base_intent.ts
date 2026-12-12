@@ -41,18 +41,6 @@ function artifactSelection(ref: ArtifactRef, revision?: number, digest?: string)
 	};
 }
 
-function parseOptionalJSON(raw: string | undefined, field: string): unknown {
-	if (!raw?.trim()) {
-		return undefined;
-	}
-
-	try {
-		return JSON.parse(raw);
-	} catch {
-		throw new Error(`${field} must contain valid JSON.`);
-	}
-}
-
 function modelOverridesFromComposer(
 	model: UIModelOption,
 	includeModelDefault: boolean | undefined
@@ -97,6 +85,7 @@ function toolOverridesFromChoices(payload: EditorSubmitPayload): ToolOverride[] 
 		}
 
 		seen.add(key);
+		const userArguments = choice.userArgSchemaInstance?.trim();
 		overrides.push({
 			key: sessionCapabilityKey(choice.target),
 			mode: SessionCollectionOverrideMode.Add,
@@ -104,7 +93,7 @@ function toolOverridesFromChoices(payload: EditorSubmitPayload): ToolOverride[] 
 				key,
 				artifact: artifactSelection(choice.target.artifact, choice.artifactRevision, choice.definitionDigest),
 				autoExecute: choice.autoExecute,
-				userArguments: parseOptionalJSON(choice.userArgSchemaInstance, `Tool "${choice.target.name}" options`),
+				...(userArguments ? { userArguments } : {}),
 			},
 		});
 	}

@@ -17,12 +17,12 @@ import { WorkflowBindingTargetFamily, WorkflowOptionAvailability } from '@/spec/
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
-import { removeWorkflowDestinationOverride } from '@/chats/workflowsession/workflow_destination_overrides';
+import { removeWorkflowDestinationOverride } from '@/chats/workflowsession/workflow_destination';
 import {
 	deriveWorkflowAdditionalInputState,
+	workflowDataForSubmission,
 	workflowHasAdditionalInput,
 	workflowInputJSON,
-	workflowInputWithPrimaryText,
 	workflowSelectionKey,
 } from '@/chats/workflowsession/workflow_input';
 
@@ -53,6 +53,7 @@ export interface WorkflowSessionDraft {
 	entry?: WorkflowEntryDescription;
 	selection?: WorkflowSelectionRequest;
 	selectedOption?: WorkflowCatalogOption;
+	selectionIsPersisted: boolean;
 	/**
 	 * A local selection change that must be carried by the next admission.
 	 */
@@ -73,7 +74,7 @@ export interface WorkflowSessionDraft {
 	inputError?: string;
 	inputModalOpen: boolean;
 	inputControl: WorkflowComposerInputControl;
-	selectWorkflow: (selection?: WorkflowSelectionRequest) => void;
+	selectWorkflow: (selection?: WorkflowSelectionRequest, options?: { committed?: boolean }) => void;
 	selectWorkflowByArtifact: (workflow?: ArtifactRef, agent?: ArtifactRef) => Promise<boolean>;
 	reloadOptions: () => Promise<void>;
 	setData: (value: unknown) => void;
@@ -89,12 +90,13 @@ export interface WorkflowSessionDraft {
 	openInputModal: () => void;
 	closeInputModal: () => void;
 	reset: () => void;
-	dataForSubmission: (messageText: string) => unknown;
+	dataForSubmission: () => unknown;
 }
 
 interface WorkflowSelectionDraft {
 	baseKey: string;
 	selection?: WorkflowSelectionRequest;
+	committed: boolean;
 }
 
 interface WorkflowDescriptionState {
@@ -114,7 +116,6 @@ interface WorkflowInputDraft {
 	value?: unknown;
 	raw: string;
 	origin: UIWorkflowInputOrigin;
-	parseError?: string;
 }
 
 interface WorkflowModelRequirement {
@@ -210,7 +211,6 @@ function emptyInputDraft(key: string): WorkflowInputDraft {
 
 export function useWorkflowSessionDraft(
 	persistedSelection: WorkflowSelectionRequest | undefined,
-	messageText: string,
 	sessionID?: SessionID
 ): WorkflowSessionDraft {
 	const [options, setOptions] = useState<WorkflowCatalogOption[]>([]);
@@ -240,7 +240,8 @@ export function useWorkflowSessionDraft(
 	const localSelectionApplies = localSelection?.baseKey === persistedKey;
 	const requestedSelection = localSelectionApplies ? localSelection?.selection : persistedSelection;
 	const requestedKey = workflowSelectionKey(requestedSelection);
-	const submissionSelection = localSelectionApplies ? localSelection?.selection : undefined;
+	const submissionSelection =
+		localSelectionApplies && !localSelection?.committed ? localSelection?.selection : undefined;
 	const inputSelectionKey = workflowSelectionKey(
 		requestedSelection ? { workflow: requestedSelection.workflow } : undefined
 	);
@@ -358,13 +359,18 @@ export function useWorkflowSessionDraft(
 		 * the authoritative preparation with its complete invocation configuration.
 		 */
 		void workflowSessionManagementAPI
-			.prepareWorkflowSubmission({
-				...(sessionID ? { sessionID } : {}),
-				input: currentDraft.value === undefined ? {} : { data: currentDraft.value },
-				...(requestedSelection ? { workflowSelection: requestedSelection } : {}),
-				...(limits ? { limits } : {}),
-				...(destinationOverrides.length > 0 ? { destinationOverrides } : {}),
-			})
+			.prepareWorkflowSubmission(
+				(() => {
+					const data = workflowDataForSubmission(entry.input, currentDraft.value);
+					return {
+						...(sessionID ? { sessionID } : {}),
+						input: data === undefined ? {} : { data },
+						...(requestedSelection ? { workflowSelection: requestedSelection } : {}),
+						...(limits ? { limits } : {}),
+						...(destinationOverrides.length > 0 ? { destinationOverrides } : {}),
+					};
+				})()
+			)
 			.then(summary => {
 				if (active) {
 					setModelRequirement({
@@ -421,49 +427,25 @@ export function useWorkflowSessionDraft(
 		[entry, requestedSelection]
 	);
 
-	const validateValue = useCallback(
-		(text: string): UIWorkflowAdditionalInputValidation => {
-			if (entryLoading) {
-				return { state: UIWorkflowAdditionalInputState.Loading };
-			}
-			if (entryError || entry?.workflow.availability !== WorkflowOptionAvailability.Available) {
-				return {
+	const validation: UIWorkflowAdditionalInputValidation = entryLoading
+		? { state: UIWorkflowAdditionalInputState.Loading }
+		: entryError || entry?.workflow.availability !== WorkflowOptionAvailability.Available
+			? {
 					state: UIWorkflowAdditionalInputState.Unavailable,
 					error: entryError ?? entry?.workflow.availabilityReason ?? 'The Workflow is unavailable.',
-				};
-			}
-
-			const draft = inputDraftRef.current.key === draftKey ? inputDraftRef.current : emptyInputDraft(draftKey);
-			try {
-				workflowInputWithPrimaryText(entry.input, draft.value, text);
-				return deriveWorkflowAdditionalInputState(entry.input, draft.origin, draft.parseError);
-			} catch (error) {
-				return {
-					state: UIWorkflowAdditionalInputState.Invalid,
-					error: error instanceof Error ? error.message : 'The primary-text mapping is invalid.',
-				};
-			}
-		},
-		[draftKey, entry, entryError, entryLoading]
-	);
-
-	// oxlint-disable-next-line react/refs
-	const validation = validateValue(messageText);
-	let submissionData: unknown;
-	try {
-		submissionData = workflowInputWithPrimaryText(entry?.input, currentDraft.value, messageText);
-	} catch {
-		submissionData = undefined;
-	}
+				}
+			: deriveWorkflowAdditionalInputState(entry?.input, currentDraft.origin);
+	const submissionData = workflowDataForSubmission(entry?.input, currentDraft.value);
 
 	const selectWorkflow = useCallback(
-		(next?: WorkflowSelectionRequest) => {
+		(next?: WorkflowSelectionRequest, opt?: { committed?: boolean }) => {
 			if (workflowSelectionKey(next) === persistedKey) {
 				setLocalSelection(undefined);
 			} else {
 				setLocalSelection({
 					baseKey: persistedKey,
 					selection: next ? structuredClone(next) : undefined,
+					committed: opt?.committed === true,
 				});
 			}
 			setInputModalOpen(false);
@@ -550,7 +532,6 @@ export function useWorkflowSessionDraft(
 			...(draft.value === undefined ? {} : { data: structuredClone(draft.value) }),
 			rawData: draft.raw,
 			origin: draft.origin,
-			...(draft.parseError ? { parseError: draft.parseError } : {}),
 			destinationOverrides: structuredClone(destinationOverrides),
 			...(limits ? { limits: structuredClone(limits) } : {}),
 		};
@@ -572,6 +553,7 @@ export function useWorkflowSessionDraft(
 					: {
 							baseKey: persistedKey,
 							selection: nextSelection,
+							committed: !snapshot.selectionChanged,
 						}
 			);
 			setDestinationOverrides(structuredClone(snapshot.destinationOverrides));
@@ -595,24 +577,20 @@ export function useWorkflowSessionDraft(
 				commitInput({ ...emptyInputDraft(draftKey), raw });
 				return;
 			}
+
+			let value: unknown;
 			try {
-				const value: unknown = JSON.parse(raw);
-				commitInput({
-					key: draftKey,
-					value,
-					raw,
-					origin: UIWorkflowInputOrigin.Edited,
-				});
+				value = JSON.parse(raw);
 			} catch {
-				const previous = inputDraftRef.current;
-				commitInput({
-					key: draftKey,
-					value: previous.key === draftKey ? previous.value : undefined,
-					raw,
-					origin: UIWorkflowInputOrigin.Edited,
-					parseError: 'Additional input must contain valid JSON.',
-				});
+				value = raw;
 			}
+
+			commitInput({
+				key: draftKey,
+				value,
+				raw,
+				origin: UIWorkflowInputOrigin.Edited,
+			});
 		},
 		[commitInput, draftKey]
 	);
@@ -635,7 +613,7 @@ export function useWorkflowSessionDraft(
 	}, [resetData]);
 
 	const reset = useCallback(() => {
-		setLocalSelection({ baseKey: persistedKey });
+		setLocalSelection({ baseKey: persistedKey, committed: false });
 		setInputModalOpen(false);
 		commitInput(emptyInputDraft(''));
 		setDestinationOverrides([]);
@@ -644,17 +622,10 @@ export function useWorkflowSessionDraft(
 		pendingSnapshotRestoreRef.current = undefined;
 	}, [commitInput, persistedKey]);
 
-	const dataForSubmission = useCallback(
-		(text: string): unknown => {
-			const draft = inputDraftRef.current.key === draftKey ? inputDraftRef.current : emptyInputDraft(draftKey);
-			if (draft.parseError) {
-				throw new Error(draft.parseError);
-			}
-
-			return workflowInputWithPrimaryText(entry?.input, draft.value, text);
-		},
-		[draftKey, entry?.input]
-	);
+	const dataForSubmission = useCallback((): unknown => {
+		const draft = inputDraftRef.current.key === draftKey ? inputDraftRef.current : emptyInputDraft(draftKey);
+		return workflowDataForSubmission(entry?.input, draft.value);
+	}, [draftKey, entry?.input]);
 
 	const inputControl = useMemo<WorkflowComposerInputControl>(() => {
 		const entryInput = entry?.input;
@@ -678,12 +649,14 @@ export function useWorkflowSessionDraft(
 				setInputModalOpen(true);
 			},
 		};
+		// oxlint-disable-next-line react-hooks/exhaustive-deps
 	}, [entry, entryError, submissionData, validation, entryLoading]);
 
 	return {
 		options,
 		entry,
 		selection,
+		selectionIsPersisted: sessionID !== undefined,
 		selectedOption,
 		submissionSelection,
 		loading: optionsLoading || entryLoading,

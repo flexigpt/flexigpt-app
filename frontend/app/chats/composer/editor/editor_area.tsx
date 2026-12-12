@@ -133,7 +133,6 @@ export interface EditorAreaHandle {
 		activeRefs: ArtifactRef[],
 		options?: SkillStateApplyOptions
 	) => void;
-	setInstalledSkillStateFromAgent: (enabledRefs: ArtifactRef[], activeRefs: ArtifactRef[]) => void;
 	setWorkspaceSelectionFromMessage: (selection?: WorkspaceConversationSelection, syncSkills?: boolean) => void;
 	restoreSessionConfiguration: (configuration: SessionConfiguration) => Promise<void>;
 	isDraftUnchanged: (identity: string) => boolean;
@@ -149,7 +148,6 @@ interface EditorAreaProps {
 	isInputLocked: boolean;
 	submissionBlockedReason?: string;
 	onDraftTextChange: (text: string) => void;
-	onDraftStateChange?: () => void;
 	preparationKey: string;
 	submissionMode?: 'message' | 'continuation';
 	continuationCanContinue?: boolean;
@@ -201,7 +199,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		isInputLocked: inputLocked,
 		submissionBlockedReason,
 		onDraftTextChange,
-		onDraftStateChange,
 		preparationKey,
 		isActive,
 		isVisible,
@@ -432,23 +429,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		sessionToolCalls.length > 0 ||
 		sessionToolOutputs.length > 0 ||
 		workflowManualItems.length > 0;
-
-	useEffect(() => {
-		onDraftStateChange?.();
-	}, [
-		attachmentHandles,
-		attachments,
-		conversationToolsState,
-		mcp.mcpContext,
-		onDraftStateChange,
-		renderOnlySkillRefs,
-		toolOutputs,
-		toolSelectionIssues,
-		webSearchTemplates,
-		workflowAttachmentRoutes,
-		workflowResultSource,
-		workspace.selection,
-	]);
 
 	useEffect(() => {
 		return () => {
@@ -1625,11 +1605,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			setSkillStateFromMessage: (enabledRefs, activeRefs, options) => {
 				void applySkillSelectionState(enabledRefs, activeRefs, options);
 			},
-			setInstalledSkillStateFromAgent: (enabledRefs, activeRefs) => {
-				void applyInstalledSkillSelectionState(enabledRefs, activeRefs, {
-					syncSession: SkillSessionSyncMode.EnsureIfEnabled,
-				});
-			},
 			setWorkspaceSelectionFromMessage: (selection, syncSkills = true) => {
 				void workspace.restoreSelection(selection, syncSkills);
 			},
@@ -1652,7 +1627,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			applyConversationToolsFromChoices,
 			applyAttachmentsDrop,
 			captureDraft,
-			applyInstalledSkillSelectionState,
 			applySkillSelectionState,
 			applyWebSearchFromChoices,
 			clearPreEditSnapshot,

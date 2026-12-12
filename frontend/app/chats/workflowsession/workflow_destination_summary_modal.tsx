@@ -13,10 +13,7 @@ import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
-import {
-	workflowDestinationKey,
-	workflowDestinationOverrideFor,
-} from '@/chats/workflowsession/workflow_destination_overrides';
+import { workflowDestinationKey, workflowDestinationOverrideFor } from '@/chats/workflowsession/workflow_destination';
 import { humanizeWorkflowState } from '@/chats/workflowsession/workflowsession_presentation';
 
 interface WorkflowDestinationSummaryModalProps {

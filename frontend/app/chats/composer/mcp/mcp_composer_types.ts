@@ -64,7 +64,6 @@ export interface UseComposerMCPResult {
 	refreshRuntimeStates: () => Promise<void>;
 	refreshServer: (server: MCPRuntimeServerID) => Promise<void>;
 	ensureDiscoveryLoaded: (server: MCPRuntimeServerID) => Promise<void>;
-	prepareForSubmit: () => Promise<UIMCPConversationContext | undefined>;
 
 	connectServer: (server: MCPRuntimeServerID) => Promise<void>;
 	disconnectServer: (server: MCPRuntimeServerID) => Promise<void>;

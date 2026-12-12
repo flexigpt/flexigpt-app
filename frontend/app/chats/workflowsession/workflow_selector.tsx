@@ -96,7 +96,9 @@ export function WorkflowSelector({ draft, disabled = false, onSelectWorkflow }: 
 					return;
 				}
 
-				draft.selectWorkflow(selection);
+				draft.selectWorkflow(selection, {
+					committed: draft.selectionIsPersisted && onSelectWorkflow !== undefined,
+				});
 				menu.hide();
 			} finally {
 				setSelecting(false);

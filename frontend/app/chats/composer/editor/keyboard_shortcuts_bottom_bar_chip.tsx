@@ -17,6 +17,8 @@ import {
 } from '@/components/action_trigger_chip';
 import { HoverTip } from '@/components/hover_tip';
 
+import { workflowSessionLabels } from '@/chats/workflowsession/workflowsession_presentation';
+
 interface KeyboardShortcutsMenuProps {
 	shortcutConfig: ShortcutConfig;
 }
@@ -58,7 +60,9 @@ export function KeyboardShortcutsMenu({ shortcutConfig }: KeyboardShortcutsMenuP
 
 					{chatShortcuts.length > 0 && (
 						<>
-							<div className="app-text-neutral/70 px-3 pt-2 pb-1 text-xs tracking-wide uppercase">Chat shortcuts</div>
+							<div className="app-text-neutral/70 px-3 pt-2 pb-1 text-xs tracking-wide uppercase">
+								{workflowSessionLabels.shortcuts}
+							</div>
 							{chatShortcuts.map(item => (
 								<MenuItem key={item.action} hideOnClick={false} className={actionTriggerMenuItemClasses}>
 									<span className="flex-1 text-left">{item.label}</span>

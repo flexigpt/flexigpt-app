@@ -264,7 +264,10 @@ The checked-in Base Workflow source already defines the required ordinary-chat A
 - The `primaryAgent` target uses that binding.
 - The response call receives the admitted Session conversation through `interaction.conversation`.
 
-No Base Workflow YAML change is required. The missing backend work is to expose this binding, its inherited default, its user override state, and its clear behavior through the Workflow entry and preparation contracts.
+No Base Workflow YAML change is required. The Workflow entry transport now
+exposes declared binding defaults, effective binding selections, compatible
+binding choices, and availability facts. Destination-scoped set and clear
+semantics for non-binding call targets remain pending.
 
 ### 3.2 Compulsory Model behavior
 
@@ -1112,11 +1115,13 @@ Hydration preserves separate state for:
 - Accepted Session facts.
 - Accepted Execution input and configuration.
 - Accepted Turn continuation.
-- Local unsubmitted composer input.
-- Local review drafts.
+- Local unsubmitted composer input while its tab view remains mounted.
+- Local review drafts while the review surface remains mounted.
 - Selected inspection target.
 
 Asynchronous restoration shall preserve newer user edits.
+Browser persistence stores tab state only. Accepted Session, Execution, Turn,
+wait, and continuation facts are restored from the backend.
 
 Reopening observes work. Backend recovery resumes accepted work under stable command identities.
 
@@ -1134,7 +1139,8 @@ This is evidence for backend reattachment and stable command recovery. It does n
 
 Closing a tab closes its view.
 
-It does not cancel the Session’s Executions or disable triggers.
+It does not cancel the Session’s Executions or disable triggers. Unsubmitted
+composer and review drafts are process-local and are discarded when their view closes.
 
 Tab-limit eviction follows the same rule.
 
@@ -1208,7 +1214,10 @@ The coordinated deletion lifecycle is implemented internally:
 - `baseWorkflowSessionBridge.HandleBaseSessionTombstone` persists the Base tombstone before it removes the process-local Workflow view.
 - `sessionstore.BasePersistence` stores a durable deletion tombstone and Base command records for retry idempotency.
 
-The public closing projection remains insufficient. `SessionClosing` contains only command identities, request time, and reason. It has no phase, progress, failure, retryability, or last-update fields. B8 defines the required read contract.
+The public `WorkflowClosing` projection includes command identities, request
+time, phase, progress, failure, retryability, retry command identity, and last
+update time. The frontend uses this projection for closing notices and retry
+eligibility.
 
 ### 5.23 Activate and manage declared triggers
 

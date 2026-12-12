@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle, FiClock, FiMessageSquare } from 'react-icons/fi';
 
 import type { SessionOpaqueJSON } from '@/spec/session/base_core';
@@ -27,10 +27,6 @@ import {
 	findWorkflowSessionCommandRetry,
 	WorkflowSessionCommandRetryKind,
 } from '@/chats/workflowsession/workflowsession_command_retry_cache';
-import {
-	readWorkflowSessionReviewDraft,
-	writeWorkflowSessionReviewDraft,
-} from '@/chats/workflowsession/workflowsession_review_drafts';
 
 interface WorkflowSessionReviewModalProps {
 	isOpen: boolean;
@@ -137,6 +133,18 @@ function sessionResolutionFromDescriptor(value: WorkflowWaitResolution): Session
 	}
 }
 
+function responseInputValue(raw: string): SessionOpaqueJSON {
+	if (!raw.trim()) {
+		return undefined;
+	}
+
+	try {
+		return JSON.parse(raw);
+	} catch {
+		return raw;
+	}
+}
+
 export function WorkflowSessionReviewModal({
 	isOpen,
 	items,
@@ -150,35 +158,6 @@ export function WorkflowSessionReviewModal({
 	const [acceptedKeys, setAcceptedKeys] = useState<ReadonlySet<string>>(() => new Set());
 	const [resolvingKey, setResolvingKey] = useState<string>();
 	const inFlightRef = useRef(new Set<string>());
-	const inputRef = useRef<HTMLTextAreaElement | null>(null);
-
-	useEffect(() => {
-		if (!isOpen) {
-			return;
-		}
-
-		// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-derived-state
-		setDrafts(current => {
-			let changed = false;
-			const next = { ...current };
-
-			for (const item of items) {
-				if (next[item.key] !== undefined) {
-					continue;
-				}
-				const stored = readWorkflowSessionReviewDraft({
-					sessionID: item.sessionID,
-					owner: item.owner,
-					waitID: item.waitID,
-				});
-				if (stored !== undefined) {
-					next[item.key] = stored;
-					changed = true;
-				}
-			}
-			return changed ? next : current;
-		});
-	}, [isOpen, items]);
 
 	const selected = useMemo(() => items.find(item => item.key === selectedKey) ?? items[0], [items, selectedKey]);
 
@@ -237,19 +216,7 @@ export function WorkflowSessionReviewModal({
 			return;
 		}
 
-		let input: SessionOpaqueJSON;
-		if (rawInput.trim()) {
-			try {
-				input = JSON.parse(rawInput);
-			} catch {
-				setErrors(current => ({
-					...current,
-					[action.item.key]: 'Response input must contain valid JSON.',
-				}));
-				inputRef.current?.focus();
-				return;
-			}
-		}
+		const input = responseInputValue(rawInput);
 
 		const request: WorkflowSessionReviewAction =
 			input === undefined
@@ -404,26 +371,22 @@ export function WorkflowSessionReviewModal({
 
 						{selected.inputSchema !== undefined && selected.inputSchema !== false ? (
 							<label className="block">
-								<span className="mb-2 block text-sm font-medium">Response input as JSON</span>
+								<span className="mb-2 block text-sm font-medium">Response input</span>
 								<WorkflowValue value={redactInternalPresentationFields(selected.inputSchema)} label="Response schema" />
 								<textarea
-									ref={inputRef}
 									className="textarea min-h-32 w-full rounded-xl font-mono text-xs"
 									value={rawInput}
 									onChange={event => {
 										const value = event.currentTarget.value;
 										setDrafts(current => ({ ...current, [selected.key]: value }));
 										setErrors(current => ({ ...current, [selected.key]: '' }));
-										writeWorkflowSessionReviewDraft({
-											sessionID: selected.sessionID,
-											owner: selected.owner,
-											waitID: selected.waitID,
-											value,
-										});
 									}}
 									spellCheck={false}
 									disabled={resolving}
 								/>
+								<span className="text-base-content/60 mt-1 block text-xs">
+									The owning response or Workflow validates this value when it is submitted.
+								</span>
 							</label>
 						) : null}
 

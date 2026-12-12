@@ -4,9 +4,18 @@ import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import { createEmptyTab, initConversation, MAX_TABS } from '@/chats/tabs/tabs_model';
 
 const CHAT_TABS_PERSIST_KEY = 'app.workflowsession.tabs.v1';
+const RETIRED_WORKFLOW_SESSION_VIEW_STATE_KEY = 'app.workflowsession.view-state.v1';
 
 function canUseStorage(): boolean {
 	return typeof window !== 'undefined' && typeof localStorage !== 'undefined';
+}
+
+function removeRetiredWorkflowSessionViewState(): void {
+	try {
+		localStorage.removeItem(RETIRED_WORKFLOW_SESSION_VIEW_STATE_KEY);
+	} catch {
+		// Tab persistence remains available when this cleanup cannot run.
+	}
 }
 
 interface PersistedWorkflowSessionTabState {
@@ -36,6 +45,8 @@ function readPersistedChatsPageState(): PersistedWorkflowSessionPageState | null
 	if (!canUseStorage()) {
 		return null;
 	}
+
+	removeRetiredWorkflowSessionViewState();
 
 	try {
 		const raw = localStorage.getItem(CHAT_TABS_PERSIST_KEY);

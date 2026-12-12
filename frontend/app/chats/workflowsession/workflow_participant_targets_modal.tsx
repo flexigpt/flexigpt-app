@@ -129,7 +129,9 @@ export function WorkflowParticipantTargetsModal({
 		try {
 			const accepted = onSelectWorkflow ? await onSelectWorkflow(next) : true;
 			if (accepted) {
-				draft.selectWorkflow(next);
+				draft.selectWorkflow(next, {
+					committed: sessionID !== undefined && onSelectWorkflow !== undefined,
+				});
 			}
 		} finally {
 			setChangingKey(undefined);

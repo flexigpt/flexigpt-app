@@ -16,6 +16,7 @@ export const workflowSessionLabels = {
 	actions: 'Conversation actions',
 	searchPlaceholder: 'Search conversations...',
 	export: 'Export complete conversation',
+	shortcuts: 'Conversation shortcuts',
 	delete: 'Delete conversation',
 	rename: 'Rename conversation',
 	empty: 'Start a conversation to see it here',

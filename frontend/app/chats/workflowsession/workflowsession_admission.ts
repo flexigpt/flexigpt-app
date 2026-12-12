@@ -290,6 +290,10 @@ export class WorkflowSessionAdmissionCoordinator {
 				attempt.preferencesSaved = true;
 			}
 
+			// CreateSession owns initial Workflow selection. A following Submit
+			// captures execution facts but must not re-select the same Workflow.
+			const workflowSelection = attempt.createCommand ? undefined : intent.workflowSelection;
+
 			attempt.submitCommand = {
 				meta: workflowSessionCommandMeta({
 					id: attempt.commandID,
@@ -300,7 +304,7 @@ export class WorkflowSessionAdmissionCoordinator {
 				sessionID: attempt.sessionID,
 				input: intent.input,
 				configuration: intent.configuration,
-				...(intent.workflowSelection ? { workflowSelection: intent.workflowSelection } : {}),
+				...(workflowSelection ? { workflowSelection } : {}),
 				...(intent.limits ? { limits: intent.limits } : {}),
 				...(intent.destinationOverrides?.length ? { destinationOverrides: intent.destinationOverrides } : {}),
 				...(intent.resultSource ? { resultSource: intent.resultSource } : {}),

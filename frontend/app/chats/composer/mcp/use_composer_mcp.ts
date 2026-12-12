@@ -1154,10 +1154,6 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 		setSelectedByServerKey(next);
 	}, []);
 
-	const prepareForSubmit = useCallback((): Promise<UIMCPConversationContext | undefined> => {
-		return Promise.resolve(mcpSelectionToContext(selectedByServerKeyRef.current));
-	}, []);
-
 	const mcpContext = useMemo(() => mcpSelectionToContext(selectedByServerKey), [selectedByServerKey]);
 
 	const selectedServerCount = Object.keys(selectedByServerKey).length;
@@ -1201,7 +1197,6 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 		refreshRuntimeStates,
 		refreshServer,
 		ensureDiscoveryLoaded,
-		prepareForSubmit,
 		connectServer,
 		disconnectServer,
 		cancelOAuth,

@@ -1,13 +1,4 @@
-import {
-	forwardRef,
-	memo,
-	useCallback,
-	useEffect,
-	useImperativeHandle,
-	useLayoutEffect,
-	useRef,
-	useState,
-} from 'react';
+import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } from 'react';
 
 import type { ArtifactRef } from '@/spec/artifact';
 import type { AttachmentsDroppedPayload } from '@/spec/attachment';
@@ -28,7 +19,6 @@ import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/compose
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import type { WorkflowSessionDraftSnapshot } from '@/chats/workflowsession/workflowsession_draft';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
-import type { WorkflowSessionComposerViewDraft } from '@/chats/workflowsession/workflowsession_view_state';
 import { EditorArea } from '@/chats/composer/editor/editor_area';
 import { ContextBar } from '@/chats/composer/editor/editor_context_bar';
 import { useComposerContextState } from '@/chats/composer/editor/use_editor_context_state';
@@ -40,17 +30,6 @@ import { workflowInputJSON, workflowSelectionKey } from '@/chats/workflowsession
 import { WorkflowLimitsModal } from '@/chats/workflowsession/workflow_limits_modal';
 import { WorkflowParticipantTargetsModal } from '@/chats/workflowsession/workflow_participant_targets_modal';
 import { useWorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
-import {
-	readWorkflowSessionComposerViewDraft,
-	writeWorkflowSessionComposerViewDraft,
-} from '@/chats/workflowsession/workflowsession_view_state';
-
-function editorDraftForViewRestore(draft: WorkflowSessionComposerViewDraft): EditorExternalMessage {
-	return {
-		...(draft.editorDraft ? structuredClone(draft.editorDraft) : {}),
-		text: draft.text,
-	};
-}
 
 function hasUnsubmittedComposerDraft(
 	editorDraft: EditorExternalMessage | undefined,
@@ -150,7 +129,6 @@ export const ComposerBox = memo(
 		{
 			onSend,
 			isActive,
-			tabID,
 			isVisible,
 			isGenerating,
 			allowContinuationInput = false,
@@ -189,11 +167,8 @@ export const ComposerBox = memo(
 		const preEditConfigurationRef = useRef<SessionConfiguration | undefined>(undefined);
 		const preEditWorkflowDraftRef = useRef<WorkflowSessionDraftSnapshot | undefined>(undefined);
 		const preEditEditorDraftRef = useRef<EditorExternalMessage | undefined>(undefined);
-		const restoredViewDraftKeyRef = useRef<string | undefined>(undefined);
 		const restoreGuardRef = useRef(new RestoreRequestGuard());
 		const composerContext = useComposerContextState();
-		const [draftText, setDraftText] = useState('');
-		const [editorDraftRevision, setEditorDraftRevision] = useState(0);
 		const [preferenceScope, setPreferenceScope] = useState(UIWorkflowSessionPreferenceScope.Execution);
 		const [participantTargetsOpen, setParticipantTargetsOpen] = useState(false);
 		const [destinationOverridesOpen, setDestinationOverridesOpen] = useState(false);
@@ -205,105 +180,7 @@ export const ComposerBox = memo(
 			modelOptionsLoaded: composerContext.modelOptionsLoaded,
 		});
 
-		const workflowDraft = useWorkflowSessionDraft(workflowSelection, draftText, sessionID);
-		const restoreWorkflowDraftSnapshot = workflowDraft.restoreSnapshot;
-		const viewDraftKey = `${tabID}:${sessionID ?? ''}`;
-		const [viewDraftReadyKey, setViewDraftReadyKey] = useState('');
-		const [viewDraftRestore, setViewDraftRestore] = useState<{
-			key: string;
-			draft?: WorkflowSessionComposerViewDraft;
-		}>({ key: '' });
-		const viewDraftRestoreKey = viewDraftRestore.key;
-
-		useEffect(() => {
-			if (isHydrating || viewDraftRestoreKey === viewDraftKey) {
-				return;
-			}
-
-			const saved = readWorkflowSessionComposerViewDraft(tabID, sessionID);
-			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
-			setViewDraftRestore({ key: viewDraftKey, draft: saved });
-			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
-			setViewDraftReadyKey(viewDraftKey);
-
-			if (saved) {
-				// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
-				setPreferenceScope(saved.preferenceScope);
-			}
-		}, [isHydrating, sessionID, tabID, viewDraftKey, viewDraftRestoreKey]);
-
-		useLayoutEffect(() => {
-			if (isHydrating || viewDraftRestore.key !== viewDraftKey || restoredViewDraftKeyRef.current === viewDraftKey) {
-				return;
-			}
-
-			restoredViewDraftKeyRef.current = viewDraftKey;
-			const saved = viewDraftRestore.draft;
-			if (!saved) {
-				return;
-			}
-
-			restoreWorkflowDraftSnapshot({
-				selection: saved.selection,
-				data: saved.data,
-				selectionChanged:
-					saved.selectionChanged ??
-					(saved.selection !== undefined &&
-						workflowSelectionKey(saved.selection) !== workflowSelectionKey(workflowSelection)),
-				rawData: saved.rawData,
-				origin: saved.data === undefined ? UIWorkflowInputOrigin.Omitted : UIWorkflowInputOrigin.Edited,
-				destinationOverrides: saved.destinationOverrides,
-				limits: saved.limits,
-			});
-			editorAreaRef.current?.restoreDraft(editorDraftForViewRestore(saved));
-		}, [isHydrating, restoreWorkflowDraftSnapshot, viewDraftKey, viewDraftRestore, workflowSelection]);
-
-		useEffect(() => {
-			if (viewDraftReadyKey !== viewDraftKey || isHydrating || editingMessageId) {
-				return;
-			}
-
-			const frame = window.requestAnimationFrame(() => {
-				const editorDraft = editorAreaRef.current?.captureDraft();
-				if (!editorDraft) {
-					return;
-				}
-
-				const snapshot = workflowDraft.captureSnapshot();
-				writeWorkflowSessionComposerViewDraft({
-					tabID,
-					sessionID,
-					text: draftText,
-					editorDraft: {
-						...editorDraft,
-						text: draftText,
-					},
-					selectionChanged: snapshot.selectionChanged,
-					selection: snapshot.selection,
-					data: snapshot.data,
-					rawData: snapshot.rawData,
-					destinationOverrides: snapshot.destinationOverrides,
-					limits: snapshot.limits,
-					preferenceScope,
-					updatedAt: '',
-				});
-			});
-
-			return () => {
-				window.cancelAnimationFrame(frame);
-			};
-		}, [
-			draftText,
-			editingMessageId,
-			editorDraftRevision,
-			isHydrating,
-			preferenceScope,
-			sessionID,
-			tabID,
-			viewDraftKey,
-			viewDraftReadyKey,
-			workflowDraft,
-		]);
+		const workflowDraft = useWorkflowSessionDraft(workflowSelection, sessionID);
 
 		const restoreComposerConfiguration = useCallback(
 			async (configuration: SessionConfiguration) => {
@@ -429,7 +306,7 @@ export const ComposerBox = memo(
 				}
 
 				const nonSessionSkillRefs = normalizeSkillRefs([...(payload.nonSessionSkillRefs ?? [])]);
-				const workflowData = allowContinuationInput ? undefined : workflowDraft.dataForSubmission(payload.text);
+				const workflowData = allowContinuationInput ? undefined : workflowDraft.dataForSubmission();
 				const destinationOverrides = workflowDraft.destinationOverrides;
 
 				const acceptedConfiguration = await onSend(
@@ -645,10 +522,7 @@ export const ComposerBox = memo(
 					submissionBlockedReason={
 						hasPendingAdmission ? 'A submission needs confirmation. Retry the original submission.' : undefined
 					}
-					onDraftTextChange={setDraftText}
-					onDraftStateChange={() => {
-						setEditorDraftRevision(previous => previous + 1);
-					}}
+					onDraftTextChange={() => {}}
 					currentProviderSDKType={composerContext.modelOptions.providerSDKType}
 					shortcutConfig={shortcutConfig}
 					onSubmit={handleSubmit}

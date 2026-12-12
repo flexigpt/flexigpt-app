@@ -154,15 +154,7 @@ function ToolUserArgsModalContent({
 			return;
 		}
 
-		let parsed: unknown;
-		try {
-			parsed = JSON.parse(raw);
-		} catch (err) {
-			setError((err as Error).message || 'Invalid JSON. Please fix it and try again.');
-			return;
-		}
-
-		onSave(JSON.stringify(parsed, null, 2));
+		onSave(raw);
 		requestClose();
 	};
 
@@ -257,7 +249,7 @@ function ToolUserArgsModalContent({
 							value={formData.rawJson}
 							onChange={e => {
 								setFormData({ rawJson: e.target.value });
-								if (error) {
+								if (error && !loadError) {
 									setError(null);
 								}
 							}}
