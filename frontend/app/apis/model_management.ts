@@ -53,7 +53,7 @@ export interface ModelManagementSnapshot {
 
 export interface ModelCatalog {
 	options: UIModelOption[];
-	defaultOption: UIModelOption;
+	defaultOption?: UIModelOption;
 }
 
 export type ModelCatalogUnavailableReason = 'no-runnable-provider' | 'no-runnable-model';
@@ -571,8 +571,7 @@ export class ModelManagementAPI {
 				});
 			});
 
-		const fallback = options[0];
-		if (!fallback) {
+		if (options.length === 0) {
 			const hasRunnableProvider = snapshot.providers.some(isModelProviderRunnable);
 			throw new ModelCatalogUnavailableError(hasRunnableProvider ? 'no-runnable-model' : 'no-runnable-provider');
 		}
@@ -597,10 +596,15 @@ export class ModelManagementAPI {
 						modelRefEqual(option.provider, configuredDefaultModel.provider)
 				)
 			: undefined;
+		const defaultOption = configuredDefaultOption ?? selectedOption;
 
 		return {
 			options,
-			defaultOption: configuredDefaultOption ?? selectedOption ?? fallback,
+			...(defaultOption
+				? {
+						defaultOption,
+					}
+				: {}),
 		};
 	}
 }

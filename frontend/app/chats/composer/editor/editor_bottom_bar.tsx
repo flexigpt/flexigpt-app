@@ -100,8 +100,6 @@ interface EditorBottomBarProps {
 	workspaceActiveSkillRefs: ArtifactRef[];
 	isInputLocked?: boolean;
 	mcpState: UseComposerMCPResult;
-	mcpAppContextUpdateCount?: number;
-	onClearMCPAppContextUpdates?: () => void;
 }
 
 export const EditorBottomBar = memo(function EditorBottomBar({
@@ -162,8 +160,6 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 	workspaceActiveSkillRefs,
 	isInputLocked = false,
 	mcpState,
-	mcpAppContextUpdateCount = 0,
-	onClearMCPAppContextUpdates,
 }: EditorBottomBarProps) {
 	const shortcutLabels = useMemo(
 		() => ({
@@ -246,8 +242,6 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 						shortcut={shortcutLabels.mcp}
 						state={mcpState}
 						isInputLocked={isInputLocked}
-						appContextUpdateCount={mcpAppContextUpdateCount}
-						onClearAppContextUpdates={onClearMCPAppContextUpdates}
 					/>
 
 					<ToolsBottomBarChip

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ArtifactRef } from '@/spec/artifact';
 import type { ReasoningLevel } from '@/spec/inference';
 import type { IncludePreviousMessages } from '@/spec/model';
-import type { SessionConfiguration } from '@/spec/session/base';
+import type { SessionConfiguration, SessionHistorySelection } from '@/spec/session/base';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import { ReasoningType } from '@/spec/inference';
 import { modelRequestPatchFromSessionOverrides } from '@/spec/session/model_request_patch';
@@ -58,9 +58,10 @@ export interface ComposerContextController {
 	modelSelectionSource: UIModelSelectionSource;
 	isHybridReasoningEnabled: boolean;
 	includePreviousMessages: IncludePreviousMessages;
+	historySelection?: SessionHistorySelection;
 	handleSetSelectedModel: Dispatch<SetStateAction<UIModelOption>>;
 	handleSetIsHybridReasoningEnabled: (enabled?: boolean) => void;
-	setIncludePreviousMessages: Dispatch<SetStateAction<IncludePreviousMessages>>;
+	setIncludePreviousMessages: (value: IncludePreviousMessages) => void;
 	setModelSelectionSource: (source: UIModelSelectionSource) => void;
 	useApplicationModel: () => void;
 	setTemperature(temp?: number): void;
@@ -80,14 +81,15 @@ export function useComposerContextState(): ComposerContextController {
 		useState<ModelCatalogUnavailableReason | null>(null);
 	const [modelCatalogError, setModelCatalogError] = useState<string | null>(null);
 	const [isHybridReasoningEnabled, setIsHybridReasoningEnabled] = useState(false);
-	const [includePreviousMessages, setIncludePreviousMessages] = useState<IncludePreviousMessages>(
+	const [includePreviousMessages, setIncludePreviousMessagesState] = useState<IncludePreviousMessages>(
 		DefaultUIModelOption.includePreviousMessages
 	);
+	const [historySelectionExplicit, setHistorySelectionExplicit] = useState(false);
 	const [modelSelectionSource, setModelSelectionSourceState] = useState(UIModelSelectionSource.Application);
 
 	const selectedModelRef = useRef(selectedModel);
 	const allOptionsRef = useRef(allOptions);
-	const defaultModelRef = useRef(DefaultUIModelOption);
+	const defaultModelRef = useRef<UIModelOption | null>(null);
 	const pendingConfigurationRef = useRef<SessionConfiguration | null>(null);
 	const modelSelectionSourceRef = useRef(UIModelSelectionSource.Application);
 
@@ -112,14 +114,17 @@ export function useComposerContextState(): ComposerContextController {
 						configuration.model.expectedRevision,
 						configuration.model.expectedDigest
 					))
-				: defaultModelRef.current;
+				: (defaultModelRef.current ?? DefaultUIModelOption);
 			const restored: UIModelOption = {
 				...base,
 				requestPatch: modelRequestPatchFromSessionOverrides(configuration.modelOverrides),
 			};
 
 			applySelectedModel(restored);
-			setIncludePreviousMessages(includePreviousMessagesFromSession(configuration));
+			setIncludePreviousMessagesState(includePreviousMessagesFromSession(configuration));
+			setHistorySelectionExplicit(
+				configuration.history?.all !== undefined || configuration.history?.includePreviousUserTurns !== undefined
+			);
 			setModelSelectionSource(
 				configuration.model ? UIModelSelectionSource.Session : UIModelSelectionSource.Application
 			);
@@ -137,7 +142,7 @@ export function useComposerContextState(): ComposerContextController {
 					return;
 				}
 				allOptionsRef.current = catalog.options;
-				defaultModelRef.current = catalog.defaultOption;
+				defaultModelRef.current = catalog.defaultOption ?? null;
 				setAllOptions(catalog.options);
 				setModelOptionsLoaded(true);
 				setModelCatalogUnavailableReason(null);
@@ -150,8 +155,14 @@ export function useComposerContextState(): ComposerContextController {
 					return;
 				}
 
-				applySelectedModel(catalog.defaultOption);
-				setIncludePreviousMessages(catalog.defaultOption.includePreviousMessages);
+				if (catalog.defaultOption) {
+					applySelectedModel(catalog.defaultOption);
+					setIncludePreviousMessagesState(catalog.defaultOption.includePreviousMessages);
+				} else {
+					applySelectedModel(DefaultUIModelOption);
+					setIncludePreviousMessagesState(DefaultUIModelOption.includePreviousMessages);
+				}
+				setHistorySelectionExplicit(false);
 			})
 			.catch((error: unknown) => {
 				if (stopped) {
@@ -183,12 +194,18 @@ export function useComposerContextState(): ComposerContextController {
 	);
 
 	const useApplicationModel = useCallback(() => {
+		const defaultModel = defaultModelRef.current ?? DefaultUIModelOption;
 		applySelectedModel({
-			...defaultModelRef.current,
+			...defaultModel,
 			requestPatch: selectedModelRef.current.requestPatch,
 		});
 		setModelSelectionSource(UIModelSelectionSource.Application);
 	}, [applySelectedModel, setModelSelectionSource]);
+
+	const setIncludePreviousMessages = useCallback((value: IncludePreviousMessages) => {
+		setIncludePreviousMessagesState(value);
+		setHistorySelectionExplicit(true);
+	}, []);
 
 	const handleSetIsHybridReasoningEnabled = useCallback(
 		(enabled?: boolean) => {
@@ -251,12 +268,23 @@ export function useComposerContextState(): ComposerContextController {
 
 	const resetForNewConversation = useCallback(() => {
 		pendingConfigurationRef.current = null;
-		const next = { ...defaultModelRef.current, requestPatch: undefined };
+		const next = { ...(defaultModelRef.current ?? DefaultUIModelOption), requestPatch: undefined };
 		applySelectedModel(next);
-		setIncludePreviousMessages(next.includePreviousMessages);
+		setIncludePreviousMessagesState(next.includePreviousMessages);
+		setHistorySelectionExplicit(false);
 		setModelSelectionSource(UIModelSelectionSource.Application);
 		return next;
 	}, [applySelectedModel, setModelSelectionSource]);
+
+	const historySelection = useMemo<SessionHistorySelection | undefined>(
+		() =>
+			historySelectionExplicit
+				? includePreviousMessages === 'all'
+					? { all: true }
+					: { includePreviousUserTurns: includePreviousMessages }
+				: undefined,
+		[historySelectionExplicit, includePreviousMessages]
+	);
 
 	const modelOptions = useMemo(
 		() => buildModelOptionsWithPreviousMessages(selectedModel, includePreviousMessages),
@@ -275,6 +303,7 @@ export function useComposerContextState(): ComposerContextController {
 		modelSelectionSource,
 		isHybridReasoningEnabled,
 		includePreviousMessages,
+		historySelection,
 		handleSetSelectedModel,
 		handleSetIsHybridReasoningEnabled,
 		setIncludePreviousMessages,

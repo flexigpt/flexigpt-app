@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import type { SessionArtifactSelection, SessionID } from '@/spec/session/base_core';
-import type { UIModelOption } from '@/spec/session/ui_model';
+import type { SessionID } from '@/spec/session/base_core';
 import type {
 	WorkflowBindingDescriptor,
 	WorkflowBindingOption,
@@ -12,7 +11,7 @@ import { WorkflowBindingTargetFamily, WorkflowOptionAvailability } from '@/spec/
 
 import { omitManyKeys } from '@/lib/obj_utils';
 
-import { agentManagementAPI, mcpManagementAPI, toolManagementAPI, workflowSessionManagementAPI } from '@/apis/baseapi';
+import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
@@ -26,7 +25,6 @@ interface WorkflowParticipantTargetsModalProps {
 	isOpen: boolean;
 	sessionID?: SessionID;
 	draft: WorkflowSessionDraft;
-	models: UIModelOption[];
 	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
 	onClose: () => void;
 }
@@ -51,19 +49,10 @@ function familyLabel(family: WorkflowBindingTargetFamily): string {
 	}
 }
 
-function uniqueSelections(values: SessionArtifactSelection[]): SessionArtifactSelection[] {
-	const byKey = new Map<string, SessionArtifactSelection>();
-	for (const value of values) {
-		byKey.set(artifactRefKey(value), value);
-	}
-	return [...byKey.values()];
-}
-
 export function WorkflowParticipantTargetsModal({
 	isOpen,
 	sessionID,
 	draft,
-	models,
 	onSelectWorkflow,
 	onClose,
 }: WorkflowParticipantTargetsModalProps) {
@@ -75,28 +64,8 @@ export function WorkflowParticipantTargetsModal({
 	const bindings = draft.entry?.bindings ?? [];
 	const selection = draft.selection;
 	const selectionKey = workflowSelectionKey(selection);
-	const modelCandidates = useMemo(
-		() =>
-			uniqueSelections(
-				models.flatMap(model =>
-					model.model
-						? [
-								{
-									...model.model,
-									...(model.modelArtifactRevision === undefined
-										? {}
-										: { expectedRevision: model.modelArtifactRevision }),
-									...(model.modelDefinitionDigest ? { expectedDigest: model.modelDefinitionDigest } : {}),
-								},
-							]
-						: []
-				)
-			),
-		[models]
-	);
-	const candidatesKey = JSON.stringify(modelCandidates);
 	const bindingKey = JSON.stringify(bindings.map(binding => [binding.key, binding.allowReplacement]));
-	const requestKey = JSON.stringify([sessionID, selectionKey, candidatesKey, bindingKey]);
+	const requestKey = JSON.stringify([sessionID, selectionKey, bindingKey]);
 
 	useEffect(() => {
 		if (!isOpen || !selection) {
@@ -105,62 +74,18 @@ export function WorkflowParticipantTargetsModal({
 
 		let active = true;
 
-		void (async () => {
-			const [agents, tools, workflows, mcp] = await Promise.allSettled([
-				agentManagementAPI.listAgentCatalogOptions(),
-				toolManagementAPI.listComposerSelectableTools(),
-				workflowSessionManagementAPI.listWorkflowOptions(),
-				mcpManagementAPI.listComposerMCPDeclarations(),
-			]);
-
-			const allCandidates = uniqueSelections([
-				...modelCandidates,
-				...(agents.status === 'fulfilled'
-					? agents.value.map(agent => ({
-							...agent.ref,
-							expectedRevision: agent.agent.revision,
-							...(agent.agent.definitionDigest ? { expectedDigest: agent.agent.definitionDigest } : {}),
-						}))
-					: []),
-				...(tools.status === 'fulfilled'
-					? tools.value.flatMap(tool =>
-							tool.target.artifact
-								? [
-										{
-											...tool.target.artifact,
-											expectedRevision: tool.toolDefinition.artifact.revision,
-											expectedDigest: tool.toolDefinition.definitionDigest,
-										},
-									]
-								: []
-						)
-					: []),
-				...(workflows.status === 'fulfilled' ? workflows.value.map(workflow => workflow.workflow) : []),
-				...(mcp.status === 'fulfilled'
-					? mcp.value.flatMap(declaration =>
-							declaration.servers.map(server => ({
-								...server.ref,
-								expectedRevision: server.artifact.revision,
-								...(server.artifact.resolvedDefinition ? { expectedDigest: server.artifact.resolvedDefinition } : {}),
-							}))
-						)
-					: []),
-			]);
-
-			const results = await Promise.allSettled(
-				bindings
-					.filter(binding => binding.allowReplacement)
-					.map(async binding => ({
-						key: binding.key,
-						options: await workflowSessionManagementAPI.listWorkflowBindingOptions({
-							sessionID,
-							selection,
-							bindingKey: binding.key,
-							candidates: allCandidates,
-						}),
-					}))
-			);
-
+		void Promise.allSettled(
+			bindings
+				.filter(binding => binding.allowReplacement)
+				.map(async binding => ({
+					key: binding.key,
+					options: await workflowSessionManagementAPI.listWorkflowBindingOptions({
+						sessionID,
+						selection,
+						bindingKey: binding.key,
+					}),
+				}))
+		).then(results => {
 			if (!active) {
 				return;
 			}
@@ -173,13 +98,13 @@ export function WorkflowParticipantTargetsModal({
 					)
 				),
 			});
-		})();
+		});
 
 		return () => {
 			active = false;
 		};
 		// oxlint-disable-next-line react/exhaustive-deps
-	}, [isOpen, modelCandidates, requestKey]);
+	}, [isOpen, requestKey]);
 
 	if (!isOpen || !selection) {
 		return null;
@@ -197,7 +122,7 @@ export function WorkflowParticipantTargetsModal({
 			: omitManyKeys(selection.bindings ?? {}, [binding.key]);
 		const next: WorkflowSelectionRequest = {
 			workflow: selection.workflow,
-			bindings: nextBindings,
+			...(Object.keys(nextBindings).length > 0 ? { bindings: nextBindings } : {}),
 		};
 
 		setChangingKey(binding.key);

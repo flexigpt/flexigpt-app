@@ -8,7 +8,7 @@ import type {
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
-import { buildSessionSubmissionIntent } from '@/chats/workflowsession/base_intent';
+import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_base_intent';
 
 export interface WorkflowSessionSubmissionIntent {
 	configuration: SessionConfiguration;
@@ -23,7 +23,7 @@ export async function buildWorkflowSessionSubmissionIntent(
 	payload: EditorSubmitPayload,
 	model: UIModelOption
 ): Promise<WorkflowSessionSubmissionIntent> {
-	const base = await buildSessionSubmissionIntent(payload, model);
+	const base = await buildBaseSessionSubmissionIntent(payload, model);
 	const message = base.input;
 	const hasSharedMessage =
 		Boolean(message.text?.trim()) ||
@@ -33,7 +33,7 @@ export async function buildWorkflowSessionSubmissionIntent(
 		payload.workflowResultSource !== undefined;
 
 	return {
-		configuration: base.defaults,
+		configuration: base.configuration,
 		input: {
 			...(hasSharedMessage ? { message } : {}),
 			...(payload.workflowData === undefined ? {} : { data: payload.workflowData }),

@@ -24,11 +24,13 @@ import type {
 import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';
 import { WorkflowValue } from '@/chats/workflowsession/workflow_value';
 import {
-	findRetainedWorkflowSessionCommand,
+	findWorkflowSessionCommandRetry,
+	WorkflowSessionCommandRetryKind,
+} from '@/chats/workflowsession/workflowsession_command_retry_cache';
+import {
 	readWorkflowSessionReviewDraft,
-	WorkflowSessionRetainedCommandKind,
 	writeWorkflowSessionReviewDraft,
-} from '@/chats/workflowsession/workflowsession_retained_commands';
+} from '@/chats/workflowsession/workflowsession_review_drafts';
 
 interface WorkflowSessionReviewModalProps {
 	isOpen: boolean;
@@ -193,11 +195,11 @@ export function WorkflowSessionReviewModal({
 	const deadline = deadlineLabel(isTurn ? selected.baseWait.expiresAt : selected.workflowWait.request.deadline);
 	const summary = displayText(selected.summary);
 	const hasRetainedCommand =
-		findRetainedWorkflowSessionCommand({
+		findWorkflowSessionCommandRetry({
 			kind:
 				selected.owner === WorkflowSessionReviewOwner.Turn
-					? WorkflowSessionRetainedCommandKind.ResolveTurnWait
-					: WorkflowSessionRetainedCommandKind.ResolveWorkflowWait,
+					? WorkflowSessionCommandRetryKind.ResolveTurnWait
+					: WorkflowSessionCommandRetryKind.ResolveWorkflowWait,
 			sessionID: selected.sessionID,
 			subjectKey:
 				selected.owner === WorkflowSessionReviewOwner.Turn

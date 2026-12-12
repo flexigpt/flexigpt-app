@@ -1,4 +1,3 @@
-import type { Dispatch, SetStateAction } from 'react';
 import { useState } from 'react';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
@@ -22,7 +21,7 @@ import { HoverTip } from '@/components/hover_tip';
 
 interface PreviousMessagesDropdownProps {
 	value: IncludePreviousMessages;
-	setValue: Dispatch<SetStateAction<IncludePreviousMessages>>;
+	setValue: (value: IncludePreviousMessages) => void;
 }
 
 const OPTIONS: IncludePreviousMessages[] = [1, 2, 3, 0, 'all'];

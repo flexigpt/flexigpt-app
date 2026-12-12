@@ -237,13 +237,15 @@ export function ModelDropdown({
 						ariaLabel="Current model"
 						summary={
 							<span>
-								{modelSelectionSource === UIModelSelectionSource.Application
-									? 'Application default'
-									: 'Explicit shared override'}
+								{!selectedModel.model
+									? 'No explicit Model selection'
+									: modelSelectionSource === UIModelSelectionSource.Application
+										? 'Application default'
+										: 'Explicit shared override'}
 							</span>
 						}
 						actions={
-							modelSelectionSource !== UIModelSelectionSource.Application ? (
+							selectedModel.model && modelSelectionSource !== UIModelSelectionSource.Application ? (
 								<button
 									type="button"
 									className="btn btn-ghost btn-xs rounded-lg"

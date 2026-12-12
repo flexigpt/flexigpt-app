@@ -1,9 +1,9 @@
 import type { ArtifactRef } from '@/spec/artifact';
 import type { Attachment, AttachmentHandle } from '@/spec/attachment';
-import type { InstructionOverride, SessionConfiguration } from '@/spec/session/base';
+import type { InstructionOverride, SessionConfiguration, SessionHistorySelection } from '@/spec/session/base';
 import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/spec/session/base_core';
 import type { UIAttachment } from '@/spec/session/ui_conversation';
-import type { UIMCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session/ui_mcp';
+import type { UIMCPConversationContext } from '@/spec/session/ui_mcp';
 import type { UIModelSelectionSource } from '@/spec/session/ui_model';
 import type {
 	UISelectedToolStoreChoice,
@@ -39,7 +39,6 @@ export interface EditorExternalMessage {
 	toolChoices?: UIToolStoreChoice[];
 	toolSelectionIssues?: UIToolSelectionIssue[];
 	mcpContext?: UIMCPConversationContext;
-	mcpAppContextUpdates?: UIMCPAppModelContextUpdate[];
 	toolOutputs?: UIToolOutput[];
 	enabledSkillRefs?: ArtifactRef[];
 	activeSkillRefs?: ArtifactRef[];
@@ -66,7 +65,7 @@ export interface EditorSubmitPayload {
 	selectedSessionInstructionOverrides?: InstructionOverride[];
 	includeModelDefault?: boolean;
 	modelSelectionSource?: UIModelSelectionSource;
-	sessionConfigurationBaseline?: SessionConfiguration;
+	historySelection?: SessionHistorySelection;
 	attachedTools: UISelectedToolStoreChoice[];
 	attachments: UIAttachment[];
 	/**
@@ -77,7 +76,6 @@ export interface EditorSubmitPayload {
 	toolOutputs: UIToolOutput[];
 	finalToolChoices: UIToolStoreChoice[];
 	mcpContext?: UIMCPConversationContext;
-	mcpAppContextUpdates?: UIMCPAppModelContextUpdate[];
 	enabledSkillRefs?: ArtifactRef[];
 	enabledSkillSelections?: SessionArtifactSelection[];
 	activeSkillRefs?: ArtifactRef[];

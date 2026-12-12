@@ -4,13 +4,18 @@ import { isMCPContentType, MCPContentType } from '@/spec/mcp';
 
 import { isJSONObject } from '@/lib/jsonschema_utils';
 
-import type { MCPAppModelContextUpdatePayload, MCPAppUIMessage } from '@/chats/mcpapps/mcp_app_events';
+import type { MCPAppUIMessage } from '@/chats/mcpapps/mcp_app_events';
 import type { JSONRPCRequest, JSONRPCResponse, MCPAppInstance } from '@/chats/mcpapps/mcp_app_types';
 import {
 	JSONRPC_ERR_BLOCKED_BY_POLICY,
 	JSONRPC_ERR_INVALID_PARAMS,
 	JSONRPC_ERR_METHOD_NOT_FOUND,
 } from '@/chats/mcpapps/mcp_app_types';
+
+export interface MCPAppModelContextUpdatePayload {
+	content?: MCPContent[];
+	structuredContent?: Record<string, unknown>;
+}
 
 function errorResp(id: JSONRPCRequest['id'], code: number, message: string): JSONRPCResponse {
 	return { jsonrpc: '2.0', id, error: { code, message } };
@@ -141,7 +146,6 @@ export interface MCPAppRouterDeps {
 	requestUIMessageApproval?: (message: MCPAppUIMessage) => Promise<boolean>;
 	onUIMessage?: (message: MCPAppUIMessage) => void;
 	requestModelContextUpdateApproval?: (update: MCPAppModelContextUpdatePayload) => Promise<boolean>;
-	onModelContextUpdate?: (update: MCPAppModelContextUpdatePayload) => void;
 }
 
 /**

@@ -17,8 +17,8 @@ import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 
 import type { MCPAppUIResourceMeta } from '@/chats/composer/mcp/mcp_apps_csp';
-import type { MCPAppModelContextUpdatePayload, MCPAppUIMessage } from '@/chats/mcpapps/mcp_app_events';
-import type { MCPAppToolCallResult } from '@/chats/mcpapps/mcp_app_rpc_router';
+import type { MCPAppUIMessage } from '@/chats/mcpapps/mcp_app_events';
+import type { MCPAppModelContextUpdatePayload, MCPAppToolCallResult } from '@/chats/mcpapps/mcp_app_rpc_router';
 import type { JSONRPCResponse, MCPAppInstance } from '@/chats/mcpapps/mcp_app_types';
 import { buildMCPAppAllowAttribute, buildMCPAppCSP, getMCPAppUIResourceMeta } from '@/chats/composer/mcp/mcp_apps_csp';
 import { dispatchMCPAppUIMessage } from '@/chats/mcpapps/mcp_app_events';

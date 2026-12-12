@@ -60,64 +60,14 @@ interface WorkflowSessionAdmissionAttempt {
 	submitCommand?: WorkflowSubmissionCommand;
 }
 
-interface PersistedWorkflowSessionAdmissions {
-	version: 1;
-	attempts: Array<{
-		tabID: string;
-		attempt: WorkflowSessionAdmissionAttempt;
-	}>;
-}
-
-const WORKFLOW_SESSION_ADMISSIONS_STORAGE_KEY = 'app.workflowsession.admissions.v1';
-
-function readPersistedAdmissions(): PersistedWorkflowSessionAdmissions {
-	if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
-		return {
-			version: 1,
-			attempts: [],
-		};
-	}
-
-	try {
-		const raw = localStorage.getItem(WORKFLOW_SESSION_ADMISSIONS_STORAGE_KEY);
-		if (!raw) {
-			return {
-				version: 1,
-				attempts: [],
-			};
-		}
-
-		const parsed = JSON.parse(raw) as PersistedWorkflowSessionAdmissions;
-		if (parsed?.version === 1 && Array.isArray(parsed.attempts)) {
-			return parsed;
-		}
-	} catch {
-		// A malformed local recovery record must not affect backend admission.
-	}
-
-	return {
-		version: 1,
-		attempts: [],
-	};
-}
+const attemptsByTabID = new Map<string, WorkflowSessionAdmissionAttempt>();
 
 export class WorkflowSessionAdmissionCoordinator {
-	private readonly attempts = new Map<string, WorkflowSessionAdmissionAttempt>();
+	private readonly attempts = attemptsByTabID;
 	private readonly running = new Map<string, Promise<WorkflowSessionAdmissionResult>>();
 
 	// oxlint-disable-next-line typescript/parameter-properties
-	constructor(private readonly api: WorkflowSessionManagementAPI) {
-		for (const entry of readPersistedAdmissions().attempts) {
-			if (!entry.tabID || !entry.attempt?.sessionID || !entry.attempt.commandID) {
-				continue;
-			}
-
-			this.attempts.set(entry.tabID, {
-				...entry.attempt,
-				phase: entry.attempt.phase ?? UIWorkflowSessionAdmissionPhase.RetryRequired,
-			});
-		}
-	}
+	constructor(private readonly api: WorkflowSessionManagementAPI) {}
 
 	hasPending(tabID: string): boolean {
 		return this.attempts.has(tabID);
@@ -180,7 +130,6 @@ export class WorkflowSessionAdmissionCoordinator {
 		}
 
 		this.attempts.set(tabID, attempt);
-		this.persistAttempts();
 		return this.run(tabID, attempt, onProgress);
 	}
 
@@ -210,7 +159,6 @@ export class WorkflowSessionAdmissionCoordinator {
 			},
 		});
 		attempt.phase = phase;
-		this.persistAttempts();
 	}
 
 	private async command(
@@ -228,7 +176,6 @@ export class WorkflowSessionAdmissionCoordinator {
 		} catch (error) {
 			if (!(error instanceof WorkflowSessionCommandError)) {
 				attempt.responseUnknown = true;
-				this.persistAttempts();
 			}
 			throw error;
 		}
@@ -315,10 +262,8 @@ export class WorkflowSessionAdmissionCoordinator {
 					() => this.api.createSession(command),
 					'Create conversation'
 				);
-				this.persistAttempts();
 				attempt.sessionConfirmed = true;
 				attempt.preferencesSaved = request.preferenceScope === UIWorkflowSessionPreferenceScope.Session;
-				this.persistAttempts();
 				this.progress(attempt, onProgress, UIWorkflowSessionAdmissionPhase.Preparing);
 			}
 
@@ -343,7 +288,6 @@ export class WorkflowSessionAdmissionCoordinator {
 					'Save conversation settings'
 				);
 				attempt.preferencesSaved = true;
-				this.persistAttempts();
 			}
 
 			attempt.submitCommand = {
@@ -365,7 +309,6 @@ export class WorkflowSessionAdmissionCoordinator {
 					? { carryForwardToolResultIDs: request.carryForwardToolResultIDs }
 					: {}),
 			};
-			this.persistAttempts();
 		}
 
 		const command = attempt.submitCommand;
@@ -387,27 +330,5 @@ export class WorkflowSessionAdmissionCoordinator {
 
 	private removeAttempt(tabID: string): void {
 		this.attempts.delete(tabID);
-		this.persistAttempts();
-	}
-
-	private persistAttempts(): void {
-		if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
-			return;
-		}
-
-		try {
-			localStorage.setItem(
-				WORKFLOW_SESSION_ADMISSIONS_STORAGE_KEY,
-				JSON.stringify({
-					version: 1,
-					attempts: [...this.attempts.entries()].map(([tabID, attempt]) => ({
-						tabID,
-						attempt,
-					})),
-				} satisfies PersistedWorkflowSessionAdmissions)
-			);
-		} catch {
-			// Backend recovery remains authoritative if local view recovery is unavailable.
-		}
 	}
 }

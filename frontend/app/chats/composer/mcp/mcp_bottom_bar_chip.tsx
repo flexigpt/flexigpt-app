@@ -1022,15 +1022,11 @@ export function MCPBottomBarChip({
 	shortcut,
 	state,
 	isInputLocked = false,
-	appContextUpdateCount = 0,
-	onClearAppContextUpdates,
 }: {
 	store: MenuStore;
 	shortcut: string;
 	state: UseComposerMCPResult;
 	isInputLocked?: boolean;
-	appContextUpdateCount?: number;
-	onClearAppContextUpdates?: () => void;
 }) {
 	const internalMenu = useMenuStore({ placement: 'top-start', focusLoop: true });
 	const menu = store ?? internalMenu;
@@ -1048,7 +1044,6 @@ export function MCPBottomBarChip({
 		}
 	}, [open, refreshRuntimeStates]);
 
-	const hasAppContextUpdates = appContextUpdateCount > 0;
 	const hasBlockingArgs = state.argumentsBlocked;
 	const enabledOperationalOptions = useMemo(() => state.options.filter(isEnabledMCPOption), [state.options]);
 	const visibleOptions = useMemo(
@@ -1099,7 +1094,7 @@ export function MCPBottomBarChip({
 	const selectedInstructionServerCount = Object.values(state.selectedByServerKey).filter(
 		selection => selection.includeServerInstructions
 	).length;
-	const hasSelectedMCPContext = enabledCount > 0 || hasAppContextUpdates;
+	const hasSelectedMCPContext = enabledCount > 0;
 	const firstVisibleOption = availableOptions[0] ?? null;
 	const mcpHeaderMeta = isSearchQueryActive(searchQuery)
 		? `${availableOptions.length} match${availableOptions.length === 1 ? '' : 'es'}`
@@ -1109,7 +1104,6 @@ export function MCPBottomBarChip({
 		selectedInstructionServerCount > 0
 			? `${selectedInstructionServerCount} instruction set${selectedInstructionServerCount === 1 ? '' : 's'}`
 			: null,
-		hasAppContextUpdates ? `${appContextUpdateCount} app update${appContextUpdateCount === 1 ? '' : 's'}` : null,
 	]
 		.filter((value): value is string => value !== null)
 		.join(' · ');
@@ -1158,7 +1152,7 @@ export function MCPBottomBarChip({
 
 	const chipToneClasses = hasBlockingArgs
 		? 'border-warning/70 bg-warning/10 hover:bg-warning/15 animate-pulse'
-		: enabledCount > 0 || hasAppContextUpdates
+		: enabledCount > 0
 			? 'border-secondary/50 bg-secondary/10 hover:bg-secondary/15'
 			: open
 				? 'border-base-300 bg-base-300/60'
@@ -1205,7 +1199,7 @@ export function MCPBottomBarChip({
 							suffix={
 								hasBlockingArgs ? (
 									<span className="badge badge-warning badge-xs">Check</span>
-								) : enabledCount > 0 || hasAppContextUpdates ? (
+								) : enabledCount > 0 ? (
 									<FiCheck size={14} aria-hidden="true" />
 								) : undefined
 							}
@@ -1366,27 +1360,6 @@ export function MCPBottomBarChip({
 							) : undefined
 						}
 					>
-						{hasAppContextUpdates ? (
-							<div className="border-info/30 bg-info/10 rounded-xl border p-2 text-xs">
-								<div className="flex items-center justify-between gap-2">
-									<div>
-										App context queued for next send: {appContextUpdateCount} update
-										{appContextUpdateCount === 1 ? '' : 's'}.
-									</div>
-									<button
-										type="button"
-										className="btn btn-ghost btn-xs text-error rounded-lg"
-										onClick={() => {
-											onClearAppContextUpdates?.();
-										}}
-										disabled={isInputLocked}
-									>
-										Remove
-									</button>
-								</div>
-							</div>
-						) : null}
-
 						{selectedOptions.map(option => (
 							<ServerRow
 								key={optionKey(option)}

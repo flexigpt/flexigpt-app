@@ -1,0 +1,400 @@
+import type { ArtifactRef } from '@/spec/artifact';
+import type {
+	ActiveSkillOverride,
+	ArtifactOverride,
+	InstructionOverride,
+	ModelDefaultsOverride,
+	SessionConfiguration,
+	ToolOverride,
+	UserInput,
+} from '@/spec/session/base';
+import type { SessionArtifactSelection } from '@/spec/session/base_core';
+import type { MCPServerOverride, MCPServerSelection } from '@/spec/session/base_mcp';
+import type { UIModelOption } from '@/spec/session/ui_model';
+import type { WorkspaceConversationResourceSelectionRef, WorkspaceRuntimePlan } from '@/spec/workspace';
+import { artifactRefKey } from '@/spec/artifact';
+import { ModelDefaultField } from '@/spec/model';
+import { sessionUserInputFromAttachments } from '@/spec/session/base_attachment';
+import {
+	SessionActivityOverrideMode,
+	sessionCapabilityKey,
+	SessionCollectionOverrideMode,
+} from '@/spec/session/base_core';
+import { MCPToolExposure } from '@/spec/session/base_mcp';
+import { UIModelSelectionSource } from '@/spec/session/ui_model';
+
+import { toolIdentityKey } from '@/apis/tool_management';
+
+import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
+
+export interface BaseSessionSubmissionIntent {
+	configuration: SessionConfiguration;
+	input: UserInput;
+}
+
+function artifactSelection(ref: ArtifactRef, revision?: number, digest?: string): SessionArtifactSelection {
+	return {
+		rootID: ref.rootID,
+		artifactID: ref.artifactID,
+		...(revision === undefined ? {} : { expectedRevision: revision }),
+		...(digest?.trim() ? { expectedDigest: digest } : {}),
+	};
+}
+
+function parseOptionalJSON(raw: string | undefined, field: string): unknown {
+	if (!raw?.trim()) {
+		return undefined;
+	}
+
+	try {
+		return JSON.parse(raw);
+	} catch {
+		throw new Error(`${field} must contain valid JSON.`);
+	}
+}
+
+function modelOverridesFromComposer(
+	model: UIModelOption,
+	includeModelDefault: boolean | undefined
+): ModelDefaultsOverride {
+	const defaults = model.requestPatch?.defaults;
+	const clear = new Set(model.requestPatch?.clear);
+
+	if (includeModelDefault === false) {
+		clear.add(ModelDefaultField.SystemPrompt);
+	} else if (includeModelDefault === true) {
+		clear.delete(ModelDefaultField.SystemPrompt);
+	}
+
+	return {
+		...(defaults?.stream === undefined ? {} : { stream: defaults.stream }),
+		...(defaults?.maxPromptTokens === undefined ? {} : { maxPromptTokens: defaults.maxPromptTokens }),
+		...(defaults?.maxOutputTokens === undefined ? {} : { maxOutputTokens: defaults.maxOutputTokens }),
+		...(defaults?.temperature === undefined ? {} : { temperature: defaults.temperature }),
+		...(defaults?.systemPrompt === undefined ? {} : { systemPrompt: defaults.systemPrompt }),
+		...(defaults?.timeoutMS === undefined ? {} : { timeoutMS: defaults.timeoutMS }),
+		...(defaults?.reasoning ? { reasoning: structuredClone(defaults.reasoning) } : {}),
+		...(defaults?.cacheControl ? { cacheControl: structuredClone(defaults.cacheControl) } : {}),
+		...(defaults?.output ? { output: structuredClone(defaults.output) } : {}),
+		...(defaults?.stopSequences ? { stopSequences: [...defaults.stopSequences] } : {}),
+		...(defaults?.adapterParameters ? { adapterParameters: structuredClone(defaults.adapterParameters) } : {}),
+		...(clear.size > 0 ? { clear: [...clear] } : {}),
+	};
+}
+
+function toolOverridesFromChoices(payload: EditorSubmitPayload): ToolOverride[] {
+	const seen = new Set<string>();
+	const overrides: ToolOverride[] = [];
+
+	for (const choice of payload.finalToolChoices) {
+		if (!choice.target.artifact) {
+			continue;
+		}
+
+		const key = toolIdentityKey(choice.target);
+		if (seen.has(key)) {
+			continue;
+		}
+
+		seen.add(key);
+		overrides.push({
+			key: sessionCapabilityKey(choice.target),
+			mode: SessionCollectionOverrideMode.Add,
+			value: {
+				key,
+				artifact: artifactSelection(choice.target.artifact, choice.artifactRevision, choice.definitionDigest),
+				autoExecute: choice.autoExecute,
+				userArguments: parseOptionalJSON(choice.userArgSchemaInstance, `Tool "${choice.target.name}" options`),
+			},
+		});
+	}
+
+	return overrides;
+}
+
+function artifactOverridesForWorkspace(
+	baselineRefs: ArtifactRef[],
+	selectedRefs: WorkspaceConversationResourceSelectionRef[] | undefined
+): ArtifactOverride[] {
+	const selectedByKey = new Map((selectedRefs ?? []).map(value => [artifactRefKey(value.artifact), value.artifact]));
+	const baselineByKey = new Map(baselineRefs.map(ref => [artifactRefKey(ref), ref]));
+	const overrides: ArtifactOverride[] = [];
+
+	for (const [key] of baselineByKey) {
+		if (!selectedByKey.has(key)) {
+			overrides.push({
+				key,
+				mode: SessionCollectionOverrideMode.Remove,
+			});
+		}
+	}
+
+	for (const [key, ref] of selectedByKey) {
+		if (baselineByKey.has(key)) {
+			continue;
+		}
+
+		overrides.push({
+			key,
+			mode: SessionCollectionOverrideMode.Add,
+			value: artifactSelection(ref),
+		});
+	}
+
+	return overrides;
+}
+
+function mcpOverridesForWorkspace(
+	baselineRefs: ArtifactRef[],
+	selectedRefs: WorkspaceConversationResourceSelectionRef[] | undefined
+): MCPServerOverride[] {
+	const baselineByKey = new Map(baselineRefs.map(ref => [artifactRefKey(ref), ref] as const));
+	const selectedByKey = new Map(
+		(selectedRefs ?? []).map(selection => [artifactRefKey(selection.artifact), selection] as const)
+	);
+	const overrides: MCPServerOverride[] = [];
+
+	for (const [key] of baselineByKey) {
+		if (!selectedByKey.has(key)) {
+			overrides.push({
+				key,
+				mode: SessionCollectionOverrideMode.Remove,
+			});
+		}
+	}
+
+	for (const [key, selection] of selectedByKey) {
+		if (baselineByKey.has(key)) {
+			continue;
+		}
+
+		overrides.push({
+			key,
+			mode: SessionCollectionOverrideMode.Add,
+			value: {
+				server: artifactSelection(selection.artifact, selection.artifactRevision, selection.definitionDigest),
+				toolExposure: MCPToolExposure.None,
+			},
+		});
+	}
+
+	return overrides;
+}
+
+function workspaceSelectionFromPayload(payload: EditorSubmitPayload): SessionConfiguration['workspace'] {
+	const selection = payload.workspaceSelection;
+	if (!selection) {
+		return undefined;
+	}
+
+	const plan: WorkspaceRuntimePlan | undefined = payload.workspacePlan;
+	const baselineContexts = plan?.prompt.contributions.map(value => value.artifact) ?? [];
+	const baselineSkills = plan?.skills.skills.map(value => value.artifact) ?? [];
+	const baselineMCPServers = plan?.mcpServers.servers.map(value => value.artifact) ?? [];
+
+	return {
+		workspace: artifactSelection(selection.workspace, selection.workspaceRevision),
+		context: artifactOverridesForWorkspace(baselineContexts, selection.contextRefs),
+		skills: artifactOverridesForWorkspace(baselineSkills, selection.skillRefs),
+		mcp: mcpOverridesForWorkspace(baselineMCPServers, selection.mcpRefs),
+	};
+}
+
+function instructionOverridesFromPayload(payload: EditorSubmitPayload): InstructionOverride[] {
+	const overrides = (payload.selectedSessionInstructionOverrides ?? []).map(override => structuredClone(override));
+	const text = payload.additionalSessionInstructionText?.trim();
+
+	if (!text) {
+		return overrides;
+	}
+
+	const key = 'inline:composer-system-instructions';
+	const inlineOverride: InstructionOverride = {
+		key,
+		mode: SessionCollectionOverrideMode.Add,
+		value: {
+			key,
+			label: 'Composer system instructions',
+			text,
+		},
+	};
+	const existingIndex = overrides.findIndex(override => override.key === key);
+
+	if (existingIndex >= 0) {
+		overrides[existingIndex] = inlineOverride;
+	} else {
+		overrides.push(inlineOverride);
+	}
+
+	return overrides;
+}
+
+function skillOverridesFromPayload(payload: EditorSubmitPayload): {
+	skills: ArtifactOverride[];
+	active: ActiveSkillOverride[];
+} {
+	const seenEnabled = new Set<string>();
+	const skills: ArtifactOverride[] = [];
+
+	for (const selection of payload.enabledSkillSelections ?? payload.enabledSkillRefs ?? []) {
+		const ref = artifactSelection(selection);
+		const key = artifactRefKey(ref);
+
+		if (seenEnabled.has(key)) {
+			continue;
+		}
+
+		seenEnabled.add(key);
+		skills.push({
+			key,
+			mode: SessionCollectionOverrideMode.Add,
+			value: ref,
+		});
+	}
+
+	const activeByKey = new Map<string, ActiveSkillOverride>();
+
+	for (const selection of payload.activeSkillSelections ?? payload.activeSkillRefs ?? []) {
+		const ref = artifactSelection(selection);
+		const key = artifactRefKey(ref);
+
+		if (!activeByKey.has(key)) {
+			activeByKey.set(key, {
+				key,
+				mode: SessionActivityOverrideMode.Activate,
+				value: ref,
+			});
+		}
+	}
+
+	return {
+		skills,
+		active: [...activeByKey.values()],
+	};
+}
+
+function nonSessionSkillRemovalOverrides(
+	payload: EditorSubmitPayload,
+	skillOverrides: ArtifactOverride[]
+): ArtifactOverride[] {
+	const sessionSkillKeys = new Set(skillOverrides.map(override => override.key));
+	const removals = new Set<string>();
+
+	for (const ref of payload.nonSessionSkillRefs ?? []) {
+		const key = artifactRefKey(ref);
+		if (!sessionSkillKeys.has(key)) {
+			removals.add(key);
+		}
+	}
+
+	return [...removals].map(key => ({
+		key,
+		mode: SessionCollectionOverrideMode.Remove,
+	}));
+}
+
+function mcpOverridesFromPayload(payload: EditorSubmitPayload): MCPServerOverride[] {
+	const context = payload.mcpContext;
+	if (!context?.servers.length) {
+		return [];
+	}
+
+	const resourcesByServer = new Map<string, typeof context.resources>();
+	for (const resource of context.resources ?? []) {
+		resourcesByServer.set(resource.server, [...(resourcesByServer.get(resource.server) ?? []), resource]);
+	}
+
+	const templatesByServer = new Map<string, typeof context.resourceTemplates>();
+	for (const template of context.resourceTemplates ?? []) {
+		templatesByServer.set(template.server, [...(templatesByServer.get(template.server) ?? []), template]);
+	}
+
+	const promptsByServer = new Map<string, typeof context.prompts>();
+	for (const prompt of context.prompts ?? []) {
+		promptsByServer.set(prompt.server, [...(promptsByServer.get(prompt.server) ?? []), prompt]);
+	}
+
+	return context.servers.flatMap(serverSelection => {
+		const artifact = serverSelection.artifact;
+		if (!artifact) {
+			return [];
+		}
+
+		const selection: MCPServerSelection = {
+			server: structuredClone(artifact),
+			includeServerInstructions: serverSelection.includeServerInstructions,
+			toolExposure: serverSelection.toolExposure,
+			selectedTools: (serverSelection.selectedTools ?? []).map(tool => ({
+				toolName: tool.toolName,
+				expectedDigest: tool.digest,
+				approvalRule: tool.approvalRule,
+				executionMode: tool.executionMode,
+			})),
+			resources: (resourcesByServer.get(serverSelection.server) ?? []).map(resource => ({
+				uri: resource.uri,
+				expectedDigest: resource.digest,
+			})),
+			resourceTemplates: (templatesByServer.get(serverSelection.server) ?? []).map(template => ({
+				uriTemplate: template.uriTemplate,
+				expectedDigest: template.digest,
+				arguments: template.argumentValues,
+			})),
+			prompts: (promptsByServer.get(serverSelection.server) ?? []).map(prompt => ({
+				promptName: prompt.promptName,
+				expectedDigest: prompt.digest,
+				arguments: prompt.argumentValues,
+			})),
+		};
+
+		return [
+			{
+				key: artifactRefKey(artifact),
+				mode: SessionCollectionOverrideMode.Add,
+				value: selection,
+			},
+		];
+	});
+}
+
+/*
+ * This function serializes explicit composer intent. It does not merge prior
+ * Session configuration, compute inheritance, resolve artifacts, or decide
+ * eligibility. BaseSession and WorkflowSession own those operations.
+ */
+export async function buildBaseSessionSubmissionIntent(
+	payload: EditorSubmitPayload,
+	model: UIModelOption
+): Promise<BaseSessionSubmissionIntent> {
+	const skillOverrides = skillOverridesFromPayload(payload);
+	const modelOverrides = modelOverridesFromComposer(model, payload.includeModelDefault);
+	const configuration: SessionConfiguration = {
+		...(workspaceSelectionFromPayload(payload) ? { workspace: workspaceSelectionFromPayload(payload) } : {}),
+		...(payload.modelSelectionSource === UIModelSelectionSource.Session && model.model
+			? {
+					model: artifactSelection(model.model, model.modelArtifactRevision, model.modelDefinitionDigest),
+				}
+			: {}),
+		...(Object.keys(modelOverrides).length > 0 ? { modelOverrides } : {}),
+		...(instructionOverridesFromPayload(payload).length > 0
+			? { instructions: instructionOverridesFromPayload(payload) }
+			: {}),
+		...(toolOverridesFromChoices(payload).length > 0 ? { tools: toolOverridesFromChoices(payload) } : {}),
+		...(skillOverrides.skills.length > 0 || payload.nonSessionSkillRefs?.length
+			? {
+					skills: [...skillOverrides.skills, ...nonSessionSkillRemovalOverrides(payload, skillOverrides.skills)],
+				}
+			: {}),
+		...(skillOverrides.active.length > 0 ? { activeSkills: skillOverrides.active } : {}),
+		...(mcpOverridesFromPayload(payload).length > 0 ? { mcp: mcpOverridesFromPayload(payload) } : {}),
+		...(payload.historySelection ? { history: structuredClone(payload.historySelection) } : {}),
+	};
+
+	return {
+		configuration,
+		input: sessionUserInputFromAttachments({
+			text: payload.text,
+			sourceAttachments: payload.attachments,
+			existingAttachmentHandles: payload.existingAttachmentHandles,
+		}),
+	};
+}

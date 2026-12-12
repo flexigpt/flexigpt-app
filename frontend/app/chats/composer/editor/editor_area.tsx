@@ -30,7 +30,7 @@ import type { ArtifactRef } from '@/spec/artifact';
 import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { ProviderSDKType } from '@/spec/provider_sdk';
 import type { Continuation, SessionConfiguration } from '@/spec/session/base';
-import type { UIMCPAppModelContextUpdate, UIMCPConversationContext } from '@/spec/session/ui_mcp';
+import type { UIMCPConversationContext } from '@/spec/session/ui_mcp';
 import type {
 	UIToolCall,
 	UIToolCatalogEntry,
@@ -125,8 +125,6 @@ export interface EditorAreaHandle {
 	setConversationToolsFromChoices: (tools: UIToolStoreChoice[]) => void;
 	setToolSelectionIssues: (issues: UIToolSelectionIssue[]) => void;
 	setMCPContextFromMessage: (context?: UIMCPConversationContext) => void;
-	setMCPAppContextUpdatesFromMessage: (updates?: UIMCPAppModelContextUpdate[]) => void;
-	appendMCPAppContextUpdate: (update: UIMCPAppModelContextUpdate) => void;
 	clearMCPContext: () => void;
 	setWebSearchFromChoices: (tools: UIToolStoreChoice[]) => void;
 	applyAttachmentsDrop: (payload: AttachmentsDroppedPayload) => void;
@@ -319,7 +317,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const isSubmittingRef = useRef(false);
 	const submitVisualFrameRef = useRef<number | null>(null);
 
-	const [mcpAppContextUpdates, setMCPAppContextUpdates] = useState<UIMCPAppModelContextUpdate[]>([]);
 	const [toolOutputs, setToolOutputs] = useState<UIToolOutput[]>([]);
 	const [attachmentHandles, setAttachmentHandles] = useState<AttachmentHandle[]>([]);
 	const [workflowAttachmentRoutes, setWorkflowAttachmentRoutes] = useState<Record<string, string>>({});
@@ -418,11 +415,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	);
 	const hasMissingAttachments = missingAttachments.length > 0;
 	const hasNewContinuationInput =
-		hasText ||
-		attachments.length > 0 ||
-		attachmentHandles.length > 0 ||
-		mcp.selectedServerCount > 0 ||
-		mcpAppContextUpdates.length > 0;
+		hasText || attachments.length > 0 || attachmentHandles.length > 0 || mcp.selectedServerCount > 0;
 	const continueAcceptedWithoutNewInput =
 		submissionMode === 'continuation' &&
 		hasContinuationToSend &&
@@ -447,7 +440,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		attachments,
 		conversationToolsState,
 		mcp.mcpContext,
-		mcpAppContextUpdates,
 		onDraftStateChange,
 		renderOnlySkillRefs,
 		toolOutputs,
@@ -861,7 +853,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				tools: conversationToolsState,
 				webSearch: webSearchTemplates,
 				mcp: mcp.mcpContext,
-				appContext: mcpAppContextUpdates,
 				toolOutputs,
 				enabledSkills: getCurrentInstalledEnabledSkillRefs(),
 				activeSkills: getCurrentActiveSkillRefs(),
@@ -881,7 +872,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			conversationToolsState,
 			webSearchTemplates,
 			mcp.mcpContext,
-			mcpAppContextUpdates,
 			toolOutputs,
 			getCurrentInstalledEnabledSkillRefs,
 			getCurrentActiveSkillRefs,
@@ -911,7 +901,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 		const hasAttachments = attachments.length > 0 || attachmentHandles.length > 0;
 		const hasOutputs = toolOutputs.length > 0;
-		const hasMCPContent = mcp.selectedServerCount > 0 || mcpAppContextUpdates.length > 0;
+		const hasMCPContent = mcp.selectedServerCount > 0;
 		const hasWorkflowData = workflowInput?.hasSubmissionData ?? false;
 		const hasResultSource = workflowResultSource !== undefined;
 		const allowsEmptyWorkflowSubmission = workflowInput?.allowsEmptySubmission ?? false;
@@ -932,7 +922,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		isInputLocked,
 		isSubmitting,
 		mcp.selectedServerCount,
-		mcpAppContextUpdates.length,
 		toolOutputs.length,
 		workflowInput?.allowsEmptySubmission,
 		workflowInput?.blocksSubmission,
@@ -1017,7 +1006,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		clearAttachedToolValidation();
 		setWorkflowAttachmentRoutes({});
 		setWorkflowResultSource(undefined);
-		setMCPAppContextUpdates([]);
 		setRenderOnlySkillRefs([]);
 	}, [clearAttachedToolValidation, clearAttachments, closeAllMenus, setSubmitting]);
 
@@ -1055,7 +1043,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			const hasNonEmptyText = textToSend.trim().length > 0;
 			const hasAttachmentsToSend = attachments.length > 0 || attachmentHandles.length > 0;
 			const hasToolOutputsToSend = finalToolOutputs.length > 0;
-			const hasMCPContentToSend = mcp.selectedServerCount > 0 || mcpAppContextUpdates.length > 0;
+			const hasMCPContentToSend = mcp.selectedServerCount > 0;
 			const hasWorkflowData = workflowInput?.hasSubmissionData ?? false;
 			const hasResultSource = workflowResultSource !== undefined;
 			const allowsEmptyWorkflowSubmission = workflowInput?.allowsEmptySubmission ?? false;
@@ -1111,8 +1099,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				toolOutputs: finalToolOutputs,
 				finalToolChoices,
 				mcpContext: preparedMCPContext,
-				mcpAppContextUpdates:
-					mcpAppContextUpdates.length > 0 ? mcpAppContextUpdates.map(update => ({ ...update })) : undefined,
 				enabledSkillRefs: getCurrentInstalledEnabledSkillRefs(),
 				activeSkillRefs: getCurrentInstalledActiveSkillRefs(),
 				enabledSkillSelections: getCurrentInstalledEnabledSkillSelections(),
@@ -1176,7 +1162,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		isInputLocked,
 		isSendButtonEnabled,
 		mcp,
-		mcpAppContextUpdates,
 		onSubmit,
 		renderOnlySkillRefs,
 		resetEditor,
@@ -1257,7 +1242,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				if (replaceContext || incoming.mcpContext !== undefined) {
 					mcp.restoreContext(incoming.mcpContext);
 				}
-				setMCPAppContextUpdates(incoming.mcpAppContextUpdates ?? []);
 
 				if (replaceContext || incoming.enabledSkillRefs !== undefined || incoming.activeSkillRefs !== undefined) {
 					void applySkillSelectionState(incoming.enabledSkillRefs ?? [], incoming.activeSkillRefs ?? [], {
@@ -1352,7 +1336,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			toolChoices: structuredClone(finalChoices),
 			toolSelectionIssues: structuredClone(toolSelectionIssues),
 			mcpContext: mcp.mcpContext ? structuredClone(mcp.mcpContext) : undefined,
-			mcpAppContextUpdates: structuredClone(mcpAppContextUpdates),
 			toolOutputs: structuredClone(toolOutputs),
 			enabledSkillRefs: structuredClone(getCurrentInstalledEnabledSkillRefs()),
 			activeSkillRefs: structuredClone(getCurrentInstalledActiveSkillRefs()),
@@ -1368,7 +1351,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		getCurrentInstalledActiveSkillRefs,
 		getCurrentInstalledEnabledSkillRefs,
 		mcp.mcpContext,
-		mcpAppContextUpdates,
 		toolOutputs,
 		toolSelectionIssues,
 		webSearchTemplates,
@@ -1461,7 +1443,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			setToolOutputs([]);
 			clearAttachedToolValidation();
 			clearAttachments();
-			setMCPAppContextUpdates([]);
 			applyConversationToolsFromChoices([]);
 			applyWebSearchFromChoices([]);
 			setToolSelectionIssues([]);
@@ -1636,12 +1617,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			setWebSearchFromChoices: applyWebSearchFromChoices,
 			setMCPContextFromMessage: context => {
 				mcp.restoreContext(context);
-			},
-			setMCPAppContextUpdatesFromMessage: updates => {
-				setMCPAppContextUpdates(updates ?? []);
-			},
-			appendMCPAppContextUpdate: update => {
-				setMCPAppContextUpdates(previous => [...previous, update]);
 			},
 			clearMCPContext: () => {
 				mcp.clear();
@@ -2145,10 +2120,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 						isInputLocked={workspaceControlsLocked || !isActive}
 						mcpState={mcp}
 						skillsLoadError={skillsLoadError}
-						mcpAppContextUpdateCount={mcpAppContextUpdates.length}
-						onClearMCPAppContextUpdates={() => {
-							setMCPAppContextUpdates([]);
-						}}
 					/>
 				</Plate>
 			</form>

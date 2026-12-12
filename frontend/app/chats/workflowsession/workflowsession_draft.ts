@@ -10,7 +10,6 @@ import type {
 	WorkflowDestinationOverride,
 	WorkflowDestinationRef,
 	WorkflowEntryDescription,
-	WorkflowPreparationSummary,
 	WorkflowSelectionRequest,
 } from '@/spec/session/workflow_base';
 import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/spec/session/ui_workflow';
@@ -18,11 +17,7 @@ import { WorkflowBindingTargetFamily, WorkflowOptionAvailability } from '@/spec/
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
-import {
-	clearWorkflowDestinationOverride,
-	removeWorkflowDestinationOverride,
-	replaceWorkflowDestinationOverride,
-} from '@/chats/workflowsession/workflow_destination_overrides';
+import { removeWorkflowDestinationOverride } from '@/chats/workflowsession/workflow_destination_overrides';
 import {
 	deriveWorkflowAdditionalInputState,
 	workflowHasAdditionalInput,
@@ -85,8 +80,6 @@ export interface WorkflowSessionDraft {
 	setRawData: (value: string) => void;
 	restoreData: (value: unknown) => void;
 	resetData: () => void;
-	setDestinationOverride: (override: WorkflowDestinationOverride) => void;
-	clearDestinationOverride: (destination: WorkflowDestinationRef) => void;
 	removeDestinationOverride: (destination: WorkflowDestinationRef) => void;
 	captureSnapshot: () => WorkflowSessionDraftSnapshot;
 	restoreSnapshot: (snapshot: WorkflowSessionDraftSnapshot) => void;
@@ -128,7 +121,6 @@ interface WorkflowModelRequirement {
 	key: string;
 	loading: boolean;
 	requiresModel?: boolean;
-	preparation?: WorkflowPreparationSummary;
 }
 
 function optionMatches(option: WorkflowCatalogOption, selection: WorkflowSelectionRequest | undefined): boolean {
@@ -270,7 +262,6 @@ export function useWorkflowSessionDraft(
 	const modelRequirementLoading =
 		entryLoading || modelRequirement.key !== modelRequirementKey || modelRequirement.loading;
 	const requiresModel = modelRequirement.key === modelRequirementKey ? modelRequirement.requiresModel : undefined;
-	const preparation = modelRequirement.key === modelRequirementKey ? modelRequirement.preparation : undefined;
 
 	const commitInput = useCallback((next: WorkflowInputDraft) => {
 		inputDraftRef.current = next;
@@ -380,7 +371,6 @@ export function useWorkflowSessionDraft(
 						key: modelRequirementKey,
 						loading: false,
 						requiresModel: summary.destinations.some(destination => destination.capabilities.modelRequired),
-						preparation: summary,
 					});
 				}
 			})
@@ -446,7 +436,7 @@ export function useWorkflowSessionDraft(
 			const draft = inputDraftRef.current.key === draftKey ? inputDraftRef.current : emptyInputDraft(draftKey);
 			try {
 				workflowInputWithPrimaryText(entry.input, draft.value, text);
-				return deriveWorkflowAdditionalInputState(entry.input, draft.origin, draft.parseError, preparation);
+				return deriveWorkflowAdditionalInputState(entry.input, draft.origin, draft.parseError);
 			} catch (error) {
 				return {
 					state: UIWorkflowAdditionalInputState.Invalid,
@@ -454,7 +444,7 @@ export function useWorkflowSessionDraft(
 				};
 			}
 		},
-		[draftKey, entry, entryError, entryLoading, preparation]
+		[draftKey, entry, entryError, entryLoading]
 	);
 
 	// oxlint-disable-next-line react/refs
@@ -546,16 +536,6 @@ export function useWorkflowSessionDraft(
 		},
 		[commitInput, draftKey]
 	);
-
-	const setDestinationOverride = useCallback((override: WorkflowDestinationOverride) => {
-		setDestinationOverrides(previous => replaceWorkflowDestinationOverride(previous, override));
-	}, []);
-
-	const clearDestinationOverride = useCallback((destination: WorkflowDestinationRef) => {
-		setDestinationOverrides(previous =>
-			replaceWorkflowDestinationOverride(previous, clearWorkflowDestinationOverride(destination))
-		);
-	}, []);
 
 	const removeDestinationOverride = useCallback((destination: WorkflowDestinationRef) => {
 		setDestinationOverrides(previous => removeWorkflowDestinationOverride(previous, destination));
@@ -729,8 +709,6 @@ export function useWorkflowSessionDraft(
 		setRawData,
 		restoreData,
 		resetData,
-		setDestinationOverride,
-		clearDestinationOverride,
 		removeDestinationOverride,
 		captureSnapshot,
 		restoreSnapshot,

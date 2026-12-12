@@ -74,7 +74,6 @@ function activationConfigurationFacts(snapshot: UnifiedSessionSnapshot): string[
 	const configuration = snapshot.base.session.defaults;
 	const facts = [
 		configuration.model ? 'Model selection' : undefined,
-		configuration.agent ? 'Agent selection' : undefined,
 		configuration.workspace ? 'Workspace selection' : undefined,
 		(configuration.instructions?.length ?? 0) > 0 ? 'Instruction overrides' : undefined,
 		(configuration.tools?.length ?? 0) > 0 ? 'Tool overrides' : undefined,
@@ -139,7 +138,7 @@ function capturedInvocationSummary(registration: WorkflowTriggerRegistrationPres
 	if (Object.keys(invocation.bindings ?? {}).length > 0) {
 		facts.push('binding selections');
 	}
-	if (invocation.configuration.model || invocation.configuration.agent || invocation.configuration.workspace) {
+	if (invocation.configuration.model || invocation.configuration.workspace) {
 		facts.push('configuration');
 	}
 	if (invocation.turnLimits || invocation.executionLimits) {
@@ -169,7 +168,6 @@ function capturedConfigurationFacts(registration: WorkflowTriggerRegistrationPre
 	// oxlint-disable-next-line unicorn/prefer-spread
 	return [
 		configuration.model ? 'Model selection' : undefined,
-		configuration.agent ? 'Agent selection' : undefined,
 		configuration.workspace ? 'Workspace selection' : undefined,
 		(configuration.instructions?.length ?? 0) > 0 ? 'Instruction overrides' : undefined,
 		(configuration.tools?.length ?? 0) > 0 ? 'Tool overrides' : undefined,

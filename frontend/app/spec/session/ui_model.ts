@@ -6,7 +6,6 @@ import { ProviderSDKType } from '@/spec/provider_sdk';
 export enum UIModelSelectionSource {
 	Application = 'application',
 	Session = 'session',
-	Agent = 'agent',
 }
 
 export interface UIModelOption extends ModelParam {

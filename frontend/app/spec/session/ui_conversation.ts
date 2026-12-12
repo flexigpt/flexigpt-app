@@ -19,11 +19,7 @@ import type {
 } from '@/spec/inference';
 import type { OperationResolutionSummary } from '@/spec/session/base';
 import type { MCPAppContextUpdate } from '@/spec/session/base_mcp';
-import type {
-	UIMCPAppModelContextUpdate,
-	UIMCPConversationContext,
-	UIMCPProviderToolMapping,
-} from '@/spec/session/ui_mcp';
+import type { UIMCPConversationContext, UIMCPProviderToolMapping } from '@/spec/session/ui_mcp';
 import type {
 	UIToolCall,
 	UIToolOutput,
@@ -65,7 +61,6 @@ export interface UIConversationMessage {
 	toolSelections?: UIToolSelection[];
 	mcpContext?: UIMCPConversationContext;
 	mcpToolMappings?: UIMCPProviderToolMapping[];
-	mcpAppContextUpdates?: UIMCPAppModelContextUpdate[];
 	attachments?: Attachment[];
 	attachmentHandles?: AttachmentHandle[];
 	operationResolution?: OperationResolutionSummary;
@@ -106,7 +101,6 @@ export interface UIRestorableConversationContext {
 	toolChoices: UIToolStoreChoice[];
 	toolSelectionIssues?: UIToolSelectionIssue[];
 	mcpContext?: UIMCPConversationContext;
-	mcpAppContextUpdates?: UIMCPAppModelContextUpdate[];
 	webSearchChoices: UIToolStoreChoice[];
 	enabledSkillRefs: ArtifactRef[];
 	activeSkillRefs: ArtifactRef[];

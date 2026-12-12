@@ -13,7 +13,6 @@ import type { ArtifactRef } from '@/spec/artifact';
 import type { AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { Continuation, SessionConfiguration } from '@/spec/session/base';
 import type { SessionID } from '@/spec/session/base_core';
-import type { UIMCPAppModelContextUpdate } from '@/spec/session/ui_mcp';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import type { UIToolCall, UIToolOutput, UIToolStoreChoice } from '@/spec/session/ui_tool';
 import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
@@ -35,9 +34,8 @@ import { ContextBar } from '@/chats/composer/editor/editor_context_bar';
 import { useComposerContextState } from '@/chats/composer/editor/use_editor_context_state';
 import { RestoreRequestGuard } from '@/chats/composer/restore_request_guard';
 import { useSystemPrompt } from '@/chats/composer/skills/use_system_prompt';
-import { sessionInvocationModelOverrideFromComposer } from '@/chats/workflowsession/base_intent';
 import { WorkflowAdditionalInputModal } from '@/chats/workflowsession/workflow_additional_input_modal';
-import { WorkflowDestinationOverridesModal } from '@/chats/workflowsession/workflow_destination_overrides_modal';
+import { WorkflowDestinationSummaryModal } from '@/chats/workflowsession/workflow_destination_summary_modal';
 import { workflowInputJSON, workflowSelectionKey } from '@/chats/workflowsession/workflow_input';
 import { WorkflowLimitsModal } from '@/chats/workflowsession/workflow_limits_modal';
 import { WorkflowParticipantTargetsModal } from '@/chats/workflowsession/workflow_participant_targets_modal';
@@ -68,7 +66,6 @@ function hasUnsubmittedComposerDraft(
 		(editorDraft?.mcpContext?.resources?.length ?? 0) > 0 ||
 		(editorDraft?.mcpContext?.resourceTemplates?.length ?? 0) > 0 ||
 		(editorDraft?.mcpContext?.prompts?.length ?? 0) > 0 ||
-		(editorDraft?.mcpAppContextUpdates?.length ?? 0) > 0 ||
 		(editorDraft?.toolOutputs?.length ?? 0) > 0 ||
 		(editorDraft?.enabledSkillRefs?.length ?? 0) > 0 ||
 		(editorDraft?.activeSkillRefs?.length ?? 0) > 0 ||
@@ -99,7 +96,6 @@ export interface ComposerBoxHandle {
 	loadExternalMessage(message: EditorExternalMessage): void;
 	setConversationToolsFromChoices(tools: UIToolStoreChoice[]): void;
 	setWebSearchFromChoices(tools: UIToolStoreChoice[]): void;
-	appendMCPAppContextUpdate(update: UIMCPAppModelContextUpdate): void;
 	applyAttachmentsDrop(payload: AttachmentsDroppedPayload): void;
 	setSkillStateFromMessage(
 		enabledRefs: ArtifactRef[],
@@ -189,7 +185,7 @@ export const ComposerBox = memo(
 		ref
 	) {
 		const editorAreaRef = useRef<EditorAreaHandle>(null);
-		const sessionConfigurationBaselineRef = useRef<SessionConfiguration | undefined>(undefined);
+		const composerConfigurationRef = useRef<SessionConfiguration | undefined>(undefined);
 		const preEditConfigurationRef = useRef<SessionConfiguration | undefined>(undefined);
 		const preEditWorkflowDraftRef = useRef<WorkflowSessionDraftSnapshot | undefined>(undefined);
 		const preEditEditorDraftRef = useRef<EditorExternalMessage | undefined>(undefined);
@@ -329,18 +325,18 @@ export const ComposerBox = memo(
 					if (!preEditEditorDraftRef.current) {
 						preEditEditorDraftRef.current = editorAreaRef.current?.captureDraft();
 					}
-					if (!preEditConfigurationRef.current && sessionConfigurationBaselineRef.current) {
-						preEditConfigurationRef.current = structuredClone(sessionConfigurationBaselineRef.current);
+					if (!preEditConfigurationRef.current && composerConfigurationRef.current) {
+						preEditConfigurationRef.current = structuredClone(composerConfigurationRef.current);
 					}
 
-					sessionConfigurationBaselineRef.current = structuredClone(message.sessionConfiguration);
+					composerConfigurationRef.current = structuredClone(message.sessionConfiguration);
 					void restoreComposerConfiguration(message.sessionConfiguration).catch((error: unknown) => {
 						console.error('Failed to restore Composer state for edit:', error);
 					});
 				}
 
 				if (!message.isEditing && message.sessionConfiguration) {
-					sessionConfigurationBaselineRef.current = structuredClone(message.sessionConfiguration);
+					composerConfigurationRef.current = structuredClone(message.sessionConfiguration);
 					void restoreComposerConfiguration(message.sessionConfiguration).catch((error: unknown) => {
 						console.error('Failed to restore Composer state for execution reuse:', error);
 					});
@@ -385,7 +381,7 @@ export const ComposerBox = memo(
 			}
 
 			if (previous) {
-				sessionConfigurationBaselineRef.current = structuredClone(previous);
+				composerConfigurationRef.current = structuredClone(previous);
 				void restoreComposerConfiguration(previous).catch((error: unknown) => {
 					console.error('Failed to restore Composer state after edit cancellation:', error);
 				});
@@ -397,7 +393,7 @@ export const ComposerBox = memo(
 		const resetComposerState = useCallback(() => {
 			restoreGuardRef.current.invalidate();
 			preEditConfigurationRef.current = undefined;
-			sessionConfigurationBaselineRef.current = undefined;
+			composerConfigurationRef.current = undefined;
 			workflowDraft.reset();
 			preEditWorkflowDraftRef.current = undefined;
 			preEditEditorDraftRef.current = undefined;
@@ -439,9 +435,6 @@ export const ComposerBox = memo(
 				const acceptedConfiguration = await onSend(
 					{
 						...payload,
-						sessionConfigurationBaseline: sessionConfigurationBaselineRef.current
-							? structuredClone(sessionConfigurationBaselineRef.current)
-							: undefined,
 						...(nonSessionSkillRefs.length > 0 ? { nonSessionSkillRefs } : {}),
 						...(workflowDraft.submissionSelection ? { workflowSelection: workflowDraft.submissionSelection } : {}),
 						...(workflowData === undefined
@@ -450,6 +443,7 @@ export const ComposerBox = memo(
 									workflowData,
 								}),
 						modelSelectionSource: composerContext.modelSelectionSource,
+						historySelection: composerContext.historySelection,
 						preferenceScope,
 						workflowLimits: allowContinuationInput ? undefined : workflowDraft.limits,
 						workflowDisplayName: workflowDraft.selectedOption?.displayName,
@@ -466,7 +460,7 @@ export const ComposerBox = memo(
 
 				const submittedDraftIsCurrent = editorAreaRef.current?.isDraftUnchanged(payload.draftIdentity) ?? false;
 
-				sessionConfigurationBaselineRef.current = structuredClone(acceptedConfiguration);
+				composerConfigurationRef.current = structuredClone(acceptedConfiguration);
 				preEditConfigurationRef.current = undefined;
 				if (!allowContinuationInput && submittedDraftIsCurrent) {
 					workflowDraft.clearSubmissionDraft();
@@ -476,6 +470,7 @@ export const ComposerBox = memo(
 				allowContinuationInput,
 				composerContext.modelOptions,
 				composerContext.modelSelectionSource,
+				composerContext.historySelection,
 				isAdmissionClosed,
 				onSend,
 				workflowDraft,
@@ -510,7 +505,6 @@ export const ComposerBox = memo(
 				loadExternalMessage,
 				setConversationToolsFromChoices: tools => editorAreaRef.current?.setConversationToolsFromChoices(tools),
 				setWebSearchFromChoices: tools => editorAreaRef.current?.setWebSearchFromChoices(tools),
-				appendMCPAppContextUpdate: update => editorAreaRef.current?.appendMCPAppContextUpdate(update),
 				applyAttachmentsDrop: payload => editorAreaRef.current?.applyAttachmentsDrop(payload),
 				setSkillStateFromMessage: (enabled, active, options) =>
 					editorAreaRef.current?.setSkillStateFromMessage(enabled, active, options),
@@ -521,7 +515,7 @@ export const ComposerBox = memo(
 					const restoreLocalDraft = hasUnsubmittedComposerDraft(retainedEditorDraft, retainedWorkflowDraft);
 
 					editor?.resetEditor();
-					sessionConfigurationBaselineRef.current = structuredClone(configuration);
+					composerConfigurationRef.current = structuredClone(configuration);
 					preEditConfigurationRef.current = undefined;
 
 					const restored = await restoreComposerConfiguration(configuration);
@@ -536,7 +530,7 @@ export const ComposerBox = memo(
 					}
 				},
 				acknowledgeRetainedSubmission: (configuration, draftIdentity) => {
-					sessionConfigurationBaselineRef.current = structuredClone(configuration);
+					composerConfigurationRef.current = structuredClone(configuration);
 					preEditConfigurationRef.current = undefined;
 					const cleared = editorAreaRef.current?.acknowledgeSubmission(draftIdentity) ?? false;
 					return cleared;
@@ -564,10 +558,6 @@ export const ComposerBox = memo(
 		});
 		const participantTargetCount =
 			workflowDraft.entry?.bindings.filter(binding => binding.allowReplacement).length ?? 0;
-		const destinationInvocationConfiguration = sessionInvocationModelOverrideFromComposer(
-			composerContext.modelOptions,
-			systemPrompt.includeModelDefault
-		);
 
 		return (
 			<div className="bg-base-200 flex w-full min-w-0 flex-col overflow-hidden">
@@ -702,12 +692,10 @@ export const ComposerBox = memo(
 					onClose={workflowDraft.closeInputModal}
 				/>
 
-				<WorkflowDestinationOverridesModal
+				<WorkflowDestinationSummaryModal
 					isOpen={destinationOverridesOpen && isActive && isVisible}
 					sessionID={sessionID}
 					draft={workflowDraft}
-					models={composerContext.allOptions}
-					sharedInvocationConfiguration={destinationInvocationConfiguration}
 					onClose={() => {
 						setDestinationOverridesOpen(false);
 					}}
@@ -717,7 +705,6 @@ export const ComposerBox = memo(
 					isOpen={participantTargetsOpen && isActive && isVisible}
 					sessionID={sessionID}
 					draft={workflowDraft}
-					models={composerContext.allOptions}
 					onSelectWorkflow={onSelectWorkflow}
 					onClose={() => {
 						setParticipantTargetsOpen(false);

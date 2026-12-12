@@ -18,10 +18,18 @@ import type {
 	WorkflowSessionAdmissionProgress,
 	WorkflowSessionAdmissionResult,
 } from '@/chats/workflowsession/workflowsession_admission';
-import type { WorkflowSessionRetainedCommand } from '@/chats/workflowsession/workflowsession_retained_commands';
+import type { WorkflowSessionCommandRetry } from '@/chats/workflowsession/workflowsession_command_retry_cache';
 import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
 import { sessionConfigurationForMessage, sessionTurnIsActive } from '@/chats/workflowsession/base_projection';
 import { WorkflowSessionAdmissionCoordinator } from '@/chats/workflowsession/workflowsession_admission';
+import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_base_intent';
+import {
+	cacheWorkflowSessionCommandRetry,
+	executeWorkflowSessionCommandRetry,
+	findWorkflowSessionCommandRetry,
+	removeWorkflowSessionCommandRetry,
+	WorkflowSessionCommandRetryKind,
+} from '@/chats/workflowsession/workflowsession_command_retry_cache';
 import {
 	requireAcceptedWorkflowSessionCommand,
 	workflowSessionBaseCommandMeta,
@@ -32,13 +40,6 @@ import {
 	workflowSessionHasActiveForegroundExecution,
 	workflowSessionIsClosing,
 } from '@/chats/workflowsession/workflowsession_lifecycle';
-import {
-	executeRetainedWorkflowSessionCommand,
-	findRetainedWorkflowSessionCommand,
-	removeRetainedWorkflowSessionCommand,
-	retainWorkflowSessionCommand,
-	WorkflowSessionRetainedCommandKind,
-} from '@/chats/workflowsession/workflowsession_retained_commands';
 
 interface UseSendMessageArgs {
 	tabsRef: RefObject<ChatTabState[]>;
@@ -70,16 +71,16 @@ export function useSendMessage({
 	const buildingRef = useRef(new Set<string>());
 	const restoredAdmissionTabsRef = useRef(new Set<string>());
 
-	const executeRetainedCommand = useCallback(async (entry: WorkflowSessionRetainedCommand, label: string) => {
-		const receipt = await executeRetainedWorkflowSessionCommand(workflowSessionManagementAPI, entry);
+	const executeCommandRetry = useCallback(async (entry: WorkflowSessionCommandRetry, label: string) => {
+		const receipt = await executeWorkflowSessionCommandRetry(workflowSessionManagementAPI, entry);
 
 		try {
 			const accepted = requireAcceptedWorkflowSessionCommand(receipt, label);
-			removeRetainedWorkflowSessionCommand(entry.commandID);
+			removeWorkflowSessionCommandRetry(entry.commandID);
 			return accepted;
 		} catch (error) {
 			if (error instanceof WorkflowSessionCommandError && !error.receipt.accepted) {
-				removeRetainedWorkflowSessionCommand(entry.commandID);
+				removeWorkflowSessionCommandRetry(entry.commandID);
 			}
 			throw error;
 		}
@@ -151,20 +152,19 @@ export function useSendMessage({
 			}
 
 			const subjectKey = `turn:${turn.id}`;
-			const stageRecord = findRetainedWorkflowSessionCommand({
-				kind: WorkflowSessionRetainedCommandKind.ContinuationInput,
+			const stageRecord = findWorkflowSessionCommandRetry({
+				kind: WorkflowSessionCommandRetryKind.ContinuationInput,
 				sessionID: tab.sessionID,
 				subjectKey,
 			});
-			const continueRecord = findRetainedWorkflowSessionCommand({
-				kind: WorkflowSessionRetainedCommandKind.ContinueTurn,
+			const continueRecord = findWorkflowSessionCommandRetry({
+				kind: WorkflowSessionCommandRetryKind.ContinueTurn,
 				sessionID: tab.sessionID,
 				subjectKey,
 			});
-			const stage =
-				stageRecord?.kind === WorkflowSessionRetainedCommandKind.ContinuationInput ? stageRecord : undefined;
+			const stage = stageRecord?.kind === WorkflowSessionCommandRetryKind.ContinuationInput ? stageRecord : undefined;
 			const continuation =
-				continueRecord?.kind === WorkflowSessionRetainedCommandKind.ContinueTurn ? continueRecord : undefined;
+				continueRecord?.kind === WorkflowSessionCommandRetryKind.ContinueTurn ? continueRecord : undefined;
 
 			if (!stage && !continuation) {
 				return undefined;
@@ -182,10 +182,10 @@ export function useSendMessage({
 			}
 
 			if (stage) {
-				await executeRetainedCommand(stage, 'Stage continuation input');
+				await executeCommandRetry(stage, 'Stage continuation input');
 			}
 			if (continuation) {
-				await executeRetainedCommand(continuation, 'Continue response');
+				await executeCommandRetry(continuation, 'Continue response');
 			}
 
 			await refreshAcceptedSnapshot(tabID, tab.sessionID);
@@ -194,7 +194,7 @@ export function useSendMessage({
 
 			return stage?.command.input.defaults ?? refreshed?.base.turn.continuation.defaults ?? turn.continuation.defaults;
 		},
-		[executeRetainedCommand, refreshAcceptedSnapshot, scrollTabToBottomSoon, tabsRef]
+		[executeCommandRetry, refreshAcceptedSnapshot, scrollTabToBottomSoon, tabsRef]
 	);
 
 	const acceptAdmission = useCallback(
@@ -276,17 +276,7 @@ export function useSendMessage({
 
 			buildingRef.current.add(tabID);
 			try {
-				const originalConfiguration =
-					tab.editingMessageId && tab.sessionSnapshot
-						? sessionConfigurationForMessage(tab.sessionSnapshot, tab.editingMessageId)
-						: undefined;
-				const intent = await buildWorkflowSessionSubmissionIntent(
-					{
-						...payload,
-						sessionConfigurationBaseline: originalConfiguration ?? payload.sessionConfigurationBaseline,
-					},
-					options
-				);
+				const intent = await buildWorkflowSessionSubmissionIntent(payload, options);
 				const title = tab.manualTitleLocked
 					? tab.conversation.title
 					: generateTitle(payload.text.trim() || payload.workflowDisplayName || tab.conversation.title).title;
@@ -359,21 +349,21 @@ export function useSendMessage({
 				return replayed;
 			}
 
-			const submission = await buildWorkflowSessionSubmissionIntent(payload, options);
+			const submission = await buildBaseSessionSubmissionIntent(payload, options);
 			const subjectKey = `turn:${turn.id}`;
 			const unconsumed =
 				turn.continuation.revision > (turn.continuation.consumedRevision ?? 0) ? turn.continuation : undefined;
 			const continuation = continuationInputForTurn({
 				continuation: turn.continuation,
-				text: submission.input.message?.text?.trim() ? submission.input.message.text : unconsumed?.text,
+				text: submission.input.text?.trim() ? submission.input.text : unconsumed?.text,
 				durableAttachments: unconsumed?.attachments,
 				durableAppContext: unconsumed?.appContext,
-				sourceInput: submission.input.message ?? {},
+				sourceInput: submission.input,
 				defaults: submission.configuration,
 			});
 
-			const stageEntry = retainWorkflowSessionCommand({
-				kind: WorkflowSessionRetainedCommandKind.ContinuationInput,
+			const stageEntry = cacheWorkflowSessionCommandRetry({
+				kind: WorkflowSessionCommandRetryKind.ContinuationInput,
 				sessionID: tab.sessionID,
 				subjectKey,
 				draftIdentity: payload.draftIdentity,
@@ -385,11 +375,11 @@ export function useSendMessage({
 					input: continuation,
 				},
 			});
-			await executeRetainedCommand(stageEntry, 'Stage continuation input');
+			await executeCommandRetry(stageEntry, 'Stage continuation input');
 			await refreshAcceptedSnapshot(tabID, tab.sessionID);
 			return submission.configuration;
 		},
-		[executeRetainedCommand, refreshAcceptedSnapshot, replayRetainedContinuationForTab, tabsRef]
+		[executeCommandRetry, refreshAcceptedSnapshot, replayRetainedContinuationForTab, tabsRef]
 	);
 
 	const retryPendingContinuationForTab = useCallback(
@@ -425,14 +415,14 @@ export function useSendMessage({
 
 			const turn = snapshot.base.turn;
 			const subjectKey = `turn:${turn.id}`;
-			const retained =
-				findRetainedWorkflowSessionCommand({
-					kind: WorkflowSessionRetainedCommandKind.ContinueTurn,
+			const retry =
+				findWorkflowSessionCommandRetry({
+					kind: WorkflowSessionCommandRetryKind.ContinueTurn,
 					sessionID: tab.sessionID,
 					subjectKey,
 				}) ??
-				retainWorkflowSessionCommand({
-					kind: WorkflowSessionRetainedCommandKind.ContinueTurn,
+				cacheWorkflowSessionCommandRetry({
+					kind: WorkflowSessionCommandRetryKind.ContinueTurn,
 					sessionID: tab.sessionID,
 					subjectKey,
 					command: {
@@ -442,11 +432,11 @@ export function useSendMessage({
 					},
 				});
 
-			await executeRetainedCommand(retained, 'Continue response');
+			await executeCommandRetry(retry, 'Continue response');
 			await refreshAcceptedSnapshot(tabID, tab.sessionID);
 			scrollTabToBottomSoon(tabID);
 		},
-		[executeRetainedCommand, refreshAcceptedSnapshot, scrollTabToBottomSoon, tabsRef]
+		[executeCommandRetry, refreshAcceptedSnapshot, scrollTabToBottomSoon, tabsRef]
 	);
 
 	const beginEditMessageForTab = useCallback(
@@ -477,7 +467,6 @@ export function useSendMessage({
 				toolChoices: message.uiToolChoices,
 				toolSelectionIssues: message.uiToolSelectionIssues,
 				mcpContext: message.mcpContext,
-				mcpAppContextUpdates: message.mcpAppContextUpdates,
 				toolOutputs: message.uiToolOutputs,
 				enabledSkillRefs: message.enabledSkillRefs,
 				activeSkillRefs: message.activeSkillRefs,

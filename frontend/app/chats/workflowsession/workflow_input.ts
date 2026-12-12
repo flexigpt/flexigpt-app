@@ -1,12 +1,7 @@
 import type { SessionArtifactSelection } from '@/spec/session/base_core';
 import type { UIWorkflowAdditionalInputValidation } from '@/spec/session/ui_workflow';
-import type {
-	WorkflowEntryInput,
-	WorkflowPreparationSummary,
-	WorkflowSelectionRequest,
-} from '@/spec/session/workflow_base';
+import type { WorkflowEntryInput, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/spec/session/ui_workflow';
-import { WorkflowPreparationSeverity } from '@/spec/session/workflow_base';
 
 import { getPropertiesFromJSONSchema, isJSONObject } from '@/lib/jsonschema_utils';
 
@@ -101,13 +96,6 @@ export function workflowInputWithPrimaryText(
 	return result;
 }
 
-function inputPreparationError(preparation: WorkflowPreparationSummary | undefined): string | undefined {
-	return preparation?.diagnostics?.find(
-		diagnostic =>
-			diagnostic.severity === WorkflowPreparationSeverity.Error && diagnostic.subject?.inputPath !== undefined
-	)?.message;
-}
-
 /**
  * This state is presentation-only. Backend preparation owns required-field,
  * schema, target, attachment, and semantic input admission.
@@ -115,8 +103,7 @@ function inputPreparationError(preparation: WorkflowPreparationSummary | undefin
 export function deriveWorkflowAdditionalInputState(
 	description: WorkflowEntryInput | undefined,
 	origin: UIWorkflowInputOrigin,
-	parseError?: string,
-	preparation?: WorkflowPreparationSummary
+	parseError?: string
 ): UIWorkflowAdditionalInputValidation {
 	if (description?.available === false) {
 		return {
@@ -133,14 +120,6 @@ export function deriveWorkflowAdditionalInputState(
 		return {
 			state: UIWorkflowAdditionalInputState.Invalid,
 			error: parseError,
-		};
-	}
-
-	const preparationError = inputPreparationError(preparation);
-	if (preparationError) {
-		return {
-			state: UIWorkflowAdditionalInputState.Invalid,
-			error: preparationError,
 		};
 	}
 

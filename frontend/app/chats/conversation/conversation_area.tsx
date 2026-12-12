@@ -40,7 +40,7 @@ import { HoverTip } from '@/components/hover_tip';
 
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
-import type { MCPAppModelContextUpdateEventDetail, MCPAppUIMessageEventDetail } from '@/chats/mcpapps/mcp_app_events';
+import type { MCPAppUIMessageEventDetail } from '@/chats/mcpapps/mcp_app_events';
 import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import type { WorkflowTimelineItem } from '@/chats/workflowsession/timeline';
@@ -48,14 +48,14 @@ import type {
 	WorkflowSessionReviewAction,
 	WorkflowSessionReviewItem,
 } from '@/chats/workflowsession/workflow_review_types';
+import type { WorkflowSessionCommandRetry } from '@/chats/workflowsession/workflowsession_command_retry_cache';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
-import type { WorkflowSessionRetainedCommand } from '@/chats/workflowsession/workflowsession_retained_commands';
 import { TabInputPane } from '@/chats/conversation/conversation_input_pane';
 import { useAttachmentsDropTarget } from '@/chats/conversation/use_attachments_drop_target';
 import { useInputRegistry } from '@/chats/conversation/use_input_registry';
 import { useScrollRestore } from '@/chats/conversation/use_scroll_restore';
 import { useSendMessage } from '@/chats/conversation/use_send_message';
-import { MCP_APP_MODEL_CONTEXT_UPDATE_EVENT, MCP_APP_UI_MESSAGE_EVENT } from '@/chats/mcpapps/mcp_app_events';
+import { MCP_APP_UI_MESSAGE_EVENT } from '@/chats/mcpapps/mcp_app_events';
 import { ChatMessage } from '@/chats/messages/message';
 import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
 import { getSessionTurnComposerState } from '@/chats/workflowsession/base_composer_state';
@@ -76,6 +76,13 @@ import { WorkflowRuntimeControls } from '@/chats/workflowsession/workflow_runtim
 import { WorkflowTriggersModal } from '@/chats/workflowsession/workflow_triggers_modal';
 import { WorkflowTurnActivity } from '@/chats/workflowsession/workflow_turn_activity';
 import {
+	cacheWorkflowSessionCommandRetry,
+	executeWorkflowSessionCommandRetry,
+	findWorkflowSessionCommandRetry,
+	removeWorkflowSessionCommandRetry,
+	WorkflowSessionCommandRetryKind,
+} from '@/chats/workflowsession/workflowsession_command_retry_cache';
+import {
 	requireAcceptedWorkflowSessionCommand,
 	workflowCommandMeta,
 	workflowExecutionCommandMeta,
@@ -95,13 +102,6 @@ import {
 	workflowSessionActionFailureMessage,
 	workflowSessionLabels,
 } from '@/chats/workflowsession/workflowsession_presentation';
-import {
-	executeRetainedWorkflowSessionCommand,
-	findRetainedWorkflowSessionCommand,
-	removeRetainedWorkflowSessionCommand,
-	retainWorkflowSessionCommand,
-	WorkflowSessionRetainedCommandKind,
-} from '@/chats/workflowsession/workflowsession_retained_commands';
 
 const EMPTY_MESSAGES: UIConversationMessage[] = [];
 const EMPTY_DIFF_CANDIDATE_PATHS = new Map<string, string[]>();
@@ -1399,46 +1399,12 @@ function ConversationAreaInner(
 				});
 		};
 
-		const handleModelContextUpdate = (event: Event) => {
-			const detail = (event as CustomEvent<MCPAppModelContextUpdateEventDetail>).detail;
-			const sessionID = detail?.instance?.session?.sessionID;
-
-			if (!detail?.update || !sessionID) {
-				return;
-			}
-
-			void resolveMCPAppTargetTab(sessionID)
-				.then(tabId => {
-					if (!tabId || !tabExists(tabId)) {
-						return;
-					}
-
-					inputRefs.current.get(tabId)?.appendMCPAppContextUpdate(detail.update);
-
-					if (selectedTabIdRef.current === tabId) {
-						focusComposerForTab(tabId);
-					}
-				})
-				.catch((error: unknown) => {
-					console.error('Failed to route MCP App context update:', error);
-				});
-		};
-
 		window.addEventListener(MCP_APP_UI_MESSAGE_EVENT, handleUIMessage);
-		window.addEventListener(MCP_APP_MODEL_CONTEXT_UPDATE_EVENT, handleModelContextUpdate);
 
 		return () => {
 			window.removeEventListener(MCP_APP_UI_MESSAGE_EVENT, handleUIMessage);
-			window.removeEventListener(MCP_APP_MODEL_CONTEXT_UPDATE_EVENT, handleModelContextUpdate);
 		};
-	}, [
-		focusComposerForTab,
-		inputRefs,
-		loadExternalMessageForTab,
-		openSessionForMCPAppMessage,
-		selectedTabIdRef,
-		tabExists,
-	]);
+	}, [focusComposerForTab, loadExternalMessageForTab, openSessionForMCPAppMessage, selectedTabIdRef, tabExists]);
 
 	const {
 		setScrollContainerRef,
@@ -1525,16 +1491,16 @@ function ConversationAreaInner(
 		[activeTabId, focusComposerForTab, loadExternalMessageForTab]
 	);
 
-	const executeRetainedCommand = useCallback(async (entry: WorkflowSessionRetainedCommand, label: string) => {
-		const receipt = await executeRetainedWorkflowSessionCommand(workflowSessionManagementAPI, entry);
+	const executeCommandRetry = useCallback(async (entry: WorkflowSessionCommandRetry, label: string) => {
+		const receipt = await executeWorkflowSessionCommandRetry(workflowSessionManagementAPI, entry);
 
 		try {
 			const accepted = requireAcceptedWorkflowSessionCommand(receipt, label);
-			removeRetainedWorkflowSessionCommand(entry.commandID);
+			removeWorkflowSessionCommandRetry(entry.commandID);
 			return accepted;
 		} catch (error) {
 			if (error instanceof WorkflowSessionCommandError && !error.receipt.accepted) {
-				removeRetainedWorkflowSessionCommand(entry.commandID);
+				removeWorkflowSessionCommandRetry(entry.commandID);
 			}
 			throw error;
 		}
@@ -1548,13 +1514,13 @@ function ConversationAreaInner(
 			}
 
 			const subjectKey = `execution:${executionID}`;
-			const retained = findRetainedWorkflowSessionCommand({
-				kind: WorkflowSessionRetainedCommandKind.PublishExecutionResult,
+			const retry = findWorkflowSessionCommandRetry({
+				kind: WorkflowSessionCommandRetryKind.PublishExecutionResult,
 				sessionID: tab.sessionID,
 				subjectKey,
 			});
-			if (retained) {
-				await executeRetainedCommand(retained, 'Publish execution result');
+			if (retry) {
+				await executeCommandRetry(retry, 'Publish execution result');
 				await workflowSessionManagementAPI.refreshSession(tab.sessionID);
 				return;
 			}
@@ -1583,16 +1549,16 @@ function ConversationAreaInner(
 					...(currentMessage ? { messageID: currentMessage.id } : {}),
 				},
 			};
-			const retainedCommand = retainWorkflowSessionCommand({
-				kind: WorkflowSessionRetainedCommandKind.PublishExecutionResult,
+			const retryCommand = cacheWorkflowSessionCommandRetry({
+				kind: WorkflowSessionCommandRetryKind.PublishExecutionResult,
 				sessionID: tab.sessionID,
 				subjectKey,
 				command,
 			});
-			await executeRetainedCommand(retainedCommand, 'Publish execution result');
+			await executeCommandRetry(retryCommand, 'Publish execution result');
 			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
 		},
-		[activeTabId, executeRetainedCommand]
+		[activeTabId, executeCommandRetry]
 	);
 
 	const turnCommand = useCallback(
@@ -2044,8 +2010,8 @@ function ConversationAreaInner(
 					throw new Error('The request does not belong to the owning conversation.');
 				}
 
-				const retained = retainWorkflowSessionCommand({
-					kind: WorkflowSessionRetainedCommandKind.ResolveTurnWait,
+				const retained = cacheWorkflowSessionCommandRetry({
+					kind: WorkflowSessionCommandRetryKind.ResolveTurnWait,
 					sessionID: item.sessionID,
 					subjectKey: `turn:${item.turnID}:wait:${item.waitID}`,
 					command: {
@@ -2058,7 +2024,7 @@ function ConversationAreaInner(
 					},
 				});
 
-				await executeRetainedCommand(retained, 'Resolve response request');
+				await executeCommandRetry(retained, 'Resolve response request');
 				return;
 			}
 
@@ -2069,8 +2035,8 @@ function ConversationAreaInner(
 				throw new Error('The Workflow execution is unavailable.');
 			}
 
-			const retained = retainWorkflowSessionCommand({
-				kind: WorkflowSessionRetainedCommandKind.ResolveWorkflowWait,
+			const retained = cacheWorkflowSessionCommandRetry({
+				kind: WorkflowSessionCommandRetryKind.ResolveWorkflowWait,
 				sessionID: item.sessionID,
 				subjectKey: `execution:${item.executionID}:wait:${item.waitID}`,
 				command: {
@@ -2083,22 +2049,22 @@ function ConversationAreaInner(
 				},
 			});
 
-			await executeRetainedCommand(retained, 'Resolve Workflow request');
+			await executeCommandRetry(retained, 'Resolve Workflow request');
 		},
-		[executeRetainedCommand]
+		[executeCommandRetry]
 	);
 
 	const retryReviewItem = useCallback(
 		async (item: WorkflowSessionReviewItem) => {
 			const retained =
 				item.owner === WorkflowSessionReviewOwner.Turn
-					? findRetainedWorkflowSessionCommand({
-							kind: WorkflowSessionRetainedCommandKind.ResolveTurnWait,
+					? findWorkflowSessionCommandRetry({
+							kind: WorkflowSessionCommandRetryKind.ResolveTurnWait,
 							sessionID: item.sessionID,
 							subjectKey: `turn:${item.turnID}:wait:${item.waitID}`,
 						})
-					: findRetainedWorkflowSessionCommand({
-							kind: WorkflowSessionRetainedCommandKind.ResolveWorkflowWait,
+					: findWorkflowSessionCommandRetry({
+							kind: WorkflowSessionCommandRetryKind.ResolveWorkflowWait,
 							sessionID: item.sessionID,
 							subjectKey: `execution:${item.executionID}:wait:${item.waitID}`,
 						});
@@ -2107,10 +2073,10 @@ function ConversationAreaInner(
 				throw new Error('There is no retained response command to retry.');
 			}
 
-			await executeRetainedCommand(retained, 'Resolve response request');
+			await executeCommandRetry(retained, 'Resolve response request');
 			await workflowSessionManagementAPI.refreshSession(item.sessionID);
 		},
-		[executeRetainedCommand]
+		[executeCommandRetry]
 	);
 
 	const retrySessionDeletion = useCallback(async () => {
@@ -2126,8 +2092,8 @@ function ConversationAreaInner(
 		}
 
 		const retryCommandID = closing.retryCommandID ?? closing.commandID;
-		const existing = findRetainedWorkflowSessionCommand({
-			kind: WorkflowSessionRetainedCommandKind.DeleteSession,
+		const existing = findWorkflowSessionCommandRetry({
+			kind: WorkflowSessionCommandRetryKind.DeleteSession,
 			sessionID: tab.sessionID,
 		});
 		const retained = (() => {
@@ -2136,11 +2102,11 @@ function ConversationAreaInner(
 			}
 
 			if (existing) {
-				removeRetainedWorkflowSessionCommand(existing.commandID);
+				removeWorkflowSessionCommandRetry(existing.commandID);
 			}
 
-			return retainWorkflowSessionCommand({
-				kind: WorkflowSessionRetainedCommandKind.DeleteSession,
+			return cacheWorkflowSessionCommandRetry({
+				kind: WorkflowSessionCommandRetryKind.DeleteSession,
 				sessionID: tab.sessionID,
 				command: {
 					meta: workflowSessionCommandMeta({
@@ -2153,9 +2119,9 @@ function ConversationAreaInner(
 			});
 		})();
 
-		await executeRetainedCommand(retained, 'Retry deletion');
+		await executeCommandRetry(retained, 'Retry deletion');
 		await workflowSessionManagementAPI.refreshSession(tab.sessionID);
-	}, [activeTabId, executeRetainedCommand]);
+	}, [activeTabId, executeCommandRetry]);
 
 	const executeWorkflowWorkItem = useCallback(
 		async (item: WorkflowManualWorkItem) => {
@@ -2228,13 +2194,13 @@ function ConversationAreaInner(
 
 			const subjectKey = `register:${triggerName}:${replaceTriggerIDs?.join(',') ?? ''}`;
 			const retained =
-				findRetainedWorkflowSessionCommand({
-					kind: WorkflowSessionRetainedCommandKind.RegisterTrigger,
+				findWorkflowSessionCommandRetry({
+					kind: WorkflowSessionCommandRetryKind.RegisterTrigger,
 					sessionID: tab.sessionID,
 					subjectKey,
 				}) ??
-				retainWorkflowSessionCommand({
-					kind: WorkflowSessionRetainedCommandKind.RegisterTrigger,
+				cacheWorkflowSessionCommandRetry({
+					kind: WorkflowSessionCommandRetryKind.RegisterTrigger,
 					sessionID: tab.sessionID,
 					subjectKey,
 					command: {
@@ -2252,10 +2218,10 @@ function ConversationAreaInner(
 					},
 				});
 
-			await executeRetainedCommand(retained, 'Register workflow trigger');
+			await executeCommandRetry(retained, 'Register workflow trigger');
 			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
 		},
-		[activeTabId, executeRetainedCommand]
+		[activeTabId, executeCommandRetry]
 	);
 
 	const setWorkflowTriggerState = useCallback(
@@ -2268,13 +2234,13 @@ function ConversationAreaInner(
 			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
 			const subjectKey = `state:${triggerID}:${state}`;
 			const retained =
-				findRetainedWorkflowSessionCommand({
-					kind: WorkflowSessionRetainedCommandKind.SetTriggerState,
+				findWorkflowSessionCommandRetry({
+					kind: WorkflowSessionCommandRetryKind.SetTriggerState,
 					sessionID: tab.sessionID,
 					subjectKey,
 				}) ??
-				retainWorkflowSessionCommand({
-					kind: WorkflowSessionRetainedCommandKind.SetTriggerState,
+				cacheWorkflowSessionCommandRetry({
+					kind: WorkflowSessionCommandRetryKind.SetTriggerState,
 					sessionID: tab.sessionID,
 					subjectKey,
 					command: {
@@ -2285,10 +2251,10 @@ function ConversationAreaInner(
 					},
 				});
 
-			await executeRetainedCommand(retained, 'Update workflow trigger');
+			await executeCommandRetry(retained, 'Update workflow trigger');
 			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
 		},
-		[activeTabId, executeRetainedCommand]
+		[activeTabId, executeCommandRetry]
 	);
 
 	const removeWorkflowTrigger = useCallback(
@@ -2301,13 +2267,13 @@ function ConversationAreaInner(
 			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
 			const subjectKey = `remove:${triggerID}`;
 			const retained =
-				findRetainedWorkflowSessionCommand({
-					kind: WorkflowSessionRetainedCommandKind.RemoveTrigger,
+				findWorkflowSessionCommandRetry({
+					kind: WorkflowSessionCommandRetryKind.RemoveTrigger,
 					sessionID: tab.sessionID,
 					subjectKey,
 				}) ??
-				retainWorkflowSessionCommand({
-					kind: WorkflowSessionRetainedCommandKind.RemoveTrigger,
+				cacheWorkflowSessionCommandRetry({
+					kind: WorkflowSessionCommandRetryKind.RemoveTrigger,
 					sessionID: tab.sessionID,
 					subjectKey,
 					command: {
@@ -2320,10 +2286,10 @@ function ConversationAreaInner(
 					},
 				});
 
-			await executeRetainedCommand(retained, 'Remove workflow trigger');
+			await executeCommandRetry(retained, 'Remove workflow trigger');
 			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
 		},
-		[activeTabId, executeRetainedCommand]
+		[activeTabId, executeCommandRetry]
 	);
 
 	const disposeTabRuntime = useCallback(

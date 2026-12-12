@@ -18,19 +18,19 @@ import {
 	workflowSessionToSearchItem,
 } from '@/chats/search/conversation_search_utils';
 import {
+	cacheWorkflowSessionCommandRetry,
+	executeWorkflowSessionCommandRetry,
+	findWorkflowSessionCommandRetry,
+	removeWorkflowSessionCommandRetriesForSession,
+	removeWorkflowSessionCommandRetry,
+	WorkflowSessionCommandRetryKind,
+} from '@/chats/workflowsession/workflowsession_command_retry_cache';
+import {
 	requireAcceptedWorkflowSessionCommand,
 	WorkflowSessionCommandError,
 	workflowSessionCommandMeta,
 } from '@/chats/workflowsession/workflowsession_commands';
 import { workflowSessionTitle } from '@/chats/workflowsession/workflowsession_presentation';
-import {
-	executeRetainedWorkflowSessionCommand,
-	findRetainedWorkflowSessionCommand,
-	removeRetainedWorkflowSessionCommand,
-	removeRetainedWorkflowSessionCommandsForSession,
-	retainWorkflowSessionCommand,
-	WorkflowSessionRetainedCommandKind,
-} from '@/chats/workflowsession/workflowsession_retained_commands';
 
 interface SearchState {
 	query: string;
@@ -119,7 +119,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 			const unsubscribe = workflowSessionManagementAPI.observeSession(sessionID, observation => {
 				if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Deleted) {
 					removeSessionFromSearch(sessionID);
-					removeRetainedWorkflowSessionCommandsForSession(sessionID);
+					removeWorkflowSessionCommandRetriesForSession(sessionID);
 					deleteObserverBySessionIDRef.current.delete(sessionID);
 					setDeleteTarget(current => (current?.id === sessionID ? null : current));
 					setDeleteClosingMessage(undefined);
@@ -460,26 +460,26 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 		let deleted = false;
 		let accepted = false;
 		try {
-			const retained =
-				findRetainedWorkflowSessionCommand({
-					kind: WorkflowSessionRetainedCommandKind.DeleteSession,
+			const retry =
+				findWorkflowSessionCommandRetry({
+					kind: WorkflowSessionCommandRetryKind.DeleteSession,
 					sessionID: deleteTarget.id,
 				}) ??
-				retainWorkflowSessionCommand({
-					kind: WorkflowSessionRetainedCommandKind.DeleteSession,
+				cacheWorkflowSessionCommandRetry({
+					kind: WorkflowSessionCommandRetryKind.DeleteSession,
 					sessionID: deleteTarget.id,
 					command: {
 						meta: workflowSessionCommandMeta(),
 						sessionID: deleteTarget.id,
 					},
 				});
-			const receipt = await executeRetainedWorkflowSessionCommand(workflowSessionManagementAPI, retained);
+			const receipt = await executeWorkflowSessionCommandRetry(workflowSessionManagementAPI, retry);
 
 			try {
 				requireAcceptedWorkflowSessionCommand(receipt, 'Delete conversation');
 			} catch (error) {
 				if (error instanceof WorkflowSessionCommandError && !error.receipt.accepted) {
-					removeRetainedWorkflowSessionCommand(retained.commandID);
+					removeWorkflowSessionCommandRetry(retry.commandID);
 				}
 				throw error;
 			}
@@ -490,7 +490,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 			if (read.state === UnifiedSessionReadState.Deleted) {
 				removeSessionFromSearch(deleteTarget.id);
 				deleted = true;
-				removeRetainedWorkflowSessionCommandsForSession(deleteTarget.id);
+				removeWorkflowSessionCommandRetriesForSession(deleteTarget.id);
 			} else if (read.state === UnifiedSessionReadState.Closing) {
 				setDeleteClosingMessage(
 					read.snapshot?.closing?.failure?.message ??
