@@ -12,9 +12,10 @@ import { DefaultUIModelOption, UIModelSelectionSource } from '@/spec/session/ui_
 
 import { getSupportedReasoningLevels } from '@/lib/model_capability_helpers';
 
-import type { ModelCatalogUnavailableReason } from '@/apis/model_management';
+import type { ModelCatalogUnavailableReason } from '@/apis/model_catalog_error';
 import { modelManagementAPI } from '@/apis/baseapi';
-import { isModelCatalogUnavailableError, modelRefEqual } from '@/apis/model_management';
+import { isModelCatalogUnavailableError } from '@/apis/model_catalog_error';
+import { modelRefEqual } from '@/apis/model_management';
 
 import {
 	buildModelOptionsWithPreviousMessages,

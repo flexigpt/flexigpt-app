@@ -6,8 +6,9 @@ import { useTabStore } from '@ariakit/react/tab';
 
 import type { SessionListItem } from '@/spec/session/base';
 import type { UnifiedSessionReadResult, UnifiedSessionSnapshot } from '@/spec/session/workflow';
+import { SessionRuntimeEventKind } from '@/spec/session/base';
 import { UIWorkflowSessionSnapshotObservationKind, UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
-import { UnifiedSessionReadState } from '@/spec/session/workflow';
+import { UnifiedSessionReadState, WorkflowSessionEventOwner } from '@/spec/session/workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { defaultShortcutConfig, useChatShortcuts } from '@/lib/keyboard_shortcuts';
@@ -64,6 +65,27 @@ function scheduleIdleWork(work: () => void, timeout = 1500): () => void {
 	return () => {
 		window.clearTimeout(timer);
 	};
+}
+
+function tabPersistenceIdentity(tabs: readonly ChatTabState[]): string {
+	return JSON.stringify(
+		tabs.map(tab => ({
+			tabID: tab.tabId,
+			sessionID: tab.sessionID,
+		}))
+	);
+}
+
+function runtimeEventChangesSearchIndex(
+	event: Parameters<typeof workflowSessionManagementAPI.subscribeRuntimeEvents>[0] extends (event: infer T) => void
+		? T
+		: never
+): boolean {
+	if (event.owner !== WorkflowSessionEventOwner.Base) {
+		return true;
+	}
+
+	return event.base?.kind !== SessionRuntimeEventKind.ModelOutputAppended;
 }
 
 async function yieldUntilAfterNextPaint(): Promise<void> {
@@ -203,6 +225,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	const tabsRef = useRef(initialModel.tabs);
 	const [searchRefreshKey, setSearchRefreshKey] = useState(0);
 	const searchRefreshTimerRef = useRef<number | null>(null);
+	const tabPersistenceIdentityRef = useRef(tabPersistenceIdentity(initialModel.tabs));
 
 	const scheduleSearchRefresh = useCallback(() => {
 		if (searchRefreshTimerRef.current !== null) {
@@ -216,7 +239,11 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	}, []);
 
 	useEffect(() => {
-		const unsubscribe = workflowSessionManagementAPI.subscribeRuntimeEvents(() => {
+		const unsubscribe = workflowSessionManagementAPI.subscribeRuntimeEvents(event => {
+			if (!runtimeEventChangesSearchIndex(event)) {
+				return;
+			}
+
 			scheduleSearchRefresh();
 		});
 
@@ -332,7 +359,12 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	const commitTabs = useCallback((nextTabs: ChatTabState[]) => {
 		tabsRef.current = nextTabs;
 		setTabs(nextTabs);
-		schedulePersistRef.current();
+
+		const nextIdentity = tabPersistenceIdentity(nextTabs);
+		if (nextIdentity !== tabPersistenceIdentityRef.current) {
+			tabPersistenceIdentityRef.current = nextIdentity;
+			schedulePersistRef.current();
+		}
 	}, []);
 
 	const normalizeAndCommitTabs = useCallback(
@@ -753,12 +785,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	const persistNow = useCallback(() => {
 		const tabsSnapshot = tabsRef.current.slice(0, MAX_TABS);
 
-		const scrollObj: Record<string, number> = {
-			...scrollTopSnapshotRef.current,
-			...conversationAreaRef.current?.getScrollTopByTabSnapshot(),
-		};
-		scrollTopSnapshotRef.current = scrollObj;
-
 		writePersistedChatsPageState({
 			v: 1,
 			selectedTabId: selectedTabIdRef.current,
@@ -767,7 +793,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				sessionID: tab.sessionID,
 			})),
 		});
-	}, [conversationAreaRef]);
+	}, []);
 
 	useEffect(() => {
 		persistNowRef.current = persistNow;

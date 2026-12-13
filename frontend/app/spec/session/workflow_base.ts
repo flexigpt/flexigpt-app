@@ -9,6 +9,29 @@ export interface WorkflowSelectionRequest {
 	bindings?: Record<string, SessionArtifactSelection>;
 }
 
+function workflowArtifactSelectionIdentity(selection: SessionArtifactSelection): unknown[] {
+	return [selection.rootID, selection.artifactID, selection.expectedRevision, selection.expectedDigest];
+}
+
+/**
+ * Stable frontend identity for an explicit Workflow selection request.
+ *
+ * This identity is presentation-local. It is never sent to the backend and
+ * does not replace backend Artifact pins or command identities.
+ */
+export function workflowSelectionKey(selection: WorkflowSelectionRequest | undefined): string {
+	if (!selection) {
+		return 'default';
+	}
+
+	return JSON.stringify([
+		workflowArtifactSelectionIdentity(selection.workflow),
+		Object.entries(selection.bindings ?? {})
+			.toSorted(([left], [right]) => left.localeCompare(right))
+			.map(([key, value]) => [key, workflowArtifactSelectionIdentity(value)]),
+	]);
+}
+
 export enum WorkflowOptionAvailability {
 	Available = 'available',
 	Unavailable = 'unavailable',
@@ -90,6 +113,14 @@ export interface WorkflowDestinationRef {
 	kind: WorkflowDestinationKind;
 	callPath?: string;
 	bindingKey?: string;
+}
+
+export function workflowDestinationKey(destination: WorkflowDestinationRef): string {
+	if (destination.kind === WorkflowDestinationKind.Binding) {
+		return `binding:${destination.bindingKey ?? ''}`;
+	}
+
+	return `call:${destination.callPath ?? ''}`;
 }
 
 export interface WorkflowDirectOperationSettings {

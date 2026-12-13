@@ -22,6 +22,11 @@ export enum UIWorkflowSessionPreferenceScope {
 	Session = 'session',
 }
 
+export enum UIWorkflowSessionLaunchState {
+	Armed = 'armed',
+	Disarmed = 'disarmed',
+}
+
 export enum UIWorkflowSessionAdmissionPhase {
 	Preparing = 'preparing',
 	Creating = 'creating',

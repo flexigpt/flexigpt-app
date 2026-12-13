@@ -30,6 +30,7 @@ import {
 	WorkflowConversationPublicationState,
 	WorkflowExecutionChildLifetime,
 } from '@/spec/session/workflow';
+import { workflowSelectionKey } from '@/spec/session/workflow_base';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
@@ -68,7 +69,6 @@ import {
 } from '@/chats/workflowsession/timeline';
 import { WorkflowActivityCard } from '@/chats/workflowsession/workflow_activity_card';
 import { WorkflowExecutionDetailsModal } from '@/chats/workflowsession/workflow_execution_details';
-import { workflowSelectionKey } from '@/chats/workflowsession/workflow_input';
 import { WorkflowPreparationNotice } from '@/chats/workflowsession/workflow_preparation_notice';
 import { WorkflowSessionReviewModal } from '@/chats/workflowsession/workflow_review';
 import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';
@@ -3136,9 +3136,6 @@ function ConversationAreaInner(
 					}}
 					onRegister={triggerName => {
 						runSessionAction(() => registerWorkflowTrigger(triggerName));
-					}}
-					onReplace={(triggerName, triggerID) => {
-						runSessionAction(() => registerWorkflowTrigger(triggerName, [triggerID]));
 					}}
 					onSetState={(triggerID, state) => {
 						runSessionAction(() => setWorkflowTriggerState(triggerID, state));

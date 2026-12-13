@@ -102,8 +102,17 @@ export default function ModelsPage() {
 	}, []);
 
 	useEffect(() => {
-		// oxlint-disable-next-line react/set-state-in-effect
-		void reload().catch(() => undefined);
+		let active = true;
+
+		void Promise.resolve()
+			.then(() => {
+				return active ? reload() : undefined;
+			})
+			.catch(() => undefined);
+
+		return () => {
+			active = false;
+		};
 	}, [reload]);
 
 	const modelsByProvider = useMemo(() => {

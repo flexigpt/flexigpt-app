@@ -87,6 +87,7 @@ interface ModelDropdownProps {
 	allOptions: UIModelOption[];
 	modelSelectionSource: UIModelSelectionSource;
 	onUseApplicationModel: () => void;
+	triggerLabelPrefix?: string;
 }
 
 export function ModelDropdown({
@@ -95,6 +96,7 @@ export function ModelDropdown({
 	allOptions,
 	modelSelectionSource,
 	onUseApplicationModel,
+	triggerLabelPrefix = 'Model',
 }: ModelDropdownProps) {
 	const currentKey = modelKey(selectedModel);
 	const menu = useMenuStore({ placement: 'top-start', focusLoop: true });
@@ -168,7 +170,7 @@ export function ModelDropdown({
 						}`}
 					>
 						<ActionTriggerChipContent
-							label={triggerLabel}
+							label={`${triggerLabelPrefix}: ${triggerLabel}`}
 							open={open}
 							suffix={selectedModel.model ? <FiCheck size={14} className="shrink-0" /> : undefined}
 							labelClassName="min-w-0 truncate text-center text-xs font-normal"

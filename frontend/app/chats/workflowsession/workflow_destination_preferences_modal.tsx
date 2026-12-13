@@ -10,10 +10,12 @@ import type {
 	WorkflowSelectionRequest,
 } from '@/spec/session/workflow_base';
 import {
+	workflowDestinationKey,
 	WorkflowDestinationOverrideState,
 	WorkflowDestinationValueSource,
 	WorkflowOptionAvailability,
 	WorkflowParticipantKind,
+	workflowSelectionKey,
 } from '@/spec/session/workflow_base';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
@@ -24,8 +26,6 @@ import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
-import { workflowDestinationKey } from '@/chats/workflowsession/workflow_destination';
-import { workflowSelectionKey } from '@/chats/workflowsession/workflow_input';
 
 const EMPTY_DESTINATIONS: WorkflowEntryDestination[] = [];
 const INHERIT_VALUE = '__inherit__';

@@ -17,6 +17,7 @@ import {
 	WorkflowConversationPublicationState,
 	WorkflowEffectKind,
 	WorkflowEffectState,
+	WorkflowEntryPresentationMode,
 	WorkflowErrorCategory,
 	WorkflowExecutionChildLifetime,
 	WorkflowExecutionOutcomeKind,
@@ -440,6 +441,11 @@ const workflowCatalogOptionEnumSchema = objectField({
 	availability: enumField(WorkflowOptionAvailability),
 });
 
+const workflowEntryPresentationEnumSchema = objectField({
+	mode: enumField(WorkflowEntryPresentationMode),
+	messageWorkflow: workflowCatalogOptionEnumSchema,
+});
+
 const workflowBindingOptionEnumSchema = objectField({
 	availability: enumField(WorkflowOptionAvailability),
 });
@@ -483,8 +489,26 @@ const workflowAdditionalInputPreparationEnumSchema = objectField({
 	fields: arrayField(workflowAdditionalInputFieldEnumSchema),
 });
 
+const workflowEntryTriggerEventEnumSchema = objectField({
+	behavior: enumField(WorkflowTriggerBehavior),
+});
+
+const workflowEntryTriggerScheduleEnumSchema = objectField({
+	overlap: enumField(WorkflowTriggerOverlap),
+	missed: objectField({
+		mode: optionalEnumField(WorkflowTriggerMissedMode),
+	}),
+});
+
+const workflowEntryTriggerEnumSchema = objectField({
+	kind: enumField(WorkflowTriggerKind),
+	event: workflowEntryTriggerEventEnumSchema,
+	schedule: workflowEntryTriggerScheduleEnumSchema,
+});
+
 const workflowEntryDescriptionEnumSchema = objectField({
 	workflow: workflowCatalogOptionEnumSchema,
+	presentation: workflowEntryPresentationEnumSchema,
 	destinations: arrayField(workflowEntryDestinationEnumSchema),
 	bindings: arrayField(workflowBindingDescriptorEnumSchema),
 	participants: arrayField(
@@ -493,6 +517,7 @@ const workflowEntryDescriptionEnumSchema = objectField({
 		})
 	),
 	attachmentDestinations: arrayField(workflowEntryAttachmentDestinationEnumSchema),
+	triggers: arrayField(workflowEntryTriggerEnumSchema),
 });
 
 const workflowPreparationContributionEnumSchema = objectField({

@@ -27,7 +27,6 @@ interface WorkflowTriggersModalProps {
 	snapshot: UnifiedSessionSnapshot;
 	onClose: () => void;
 	onRegister: (triggerName: string) => void;
-	onReplace: (triggerName: string, triggerID: WorkflowTriggerID) => void;
 	onSetState: (triggerID: WorkflowTriggerID, state: WorkflowTriggerRegistrationState) => void;
 	onRemove: (triggerID: WorkflowTriggerID) => void;
 }
@@ -58,14 +57,41 @@ function triggerTimingSummary(registration: WorkflowTriggerRegistrationPresentat
 	];
 }
 
+function declaredTriggerTimingSummary(trigger: WorkflowEntryTrigger): string[] {
+	if (trigger.kind === WorkflowTriggerKind.Event) {
+		return trigger.event
+			? [`Event: ${trigger.event.event}`, `Behavior: ${humanizeWorkflowState(trigger.event.behavior)}`]
+			: ['Event trigger'];
+	}
+
+	const schedule = trigger.schedule;
+	if (!schedule) {
+		return ['Schedule details are unavailable.'];
+	}
+
+	return [
+		...(schedule.calendar ? [`Calendar: ${schedule.calendar}`] : []),
+		...(schedule.interval ? [`Interval: ${schedule.interval}`] : []),
+		...(schedule.timeZone ? [`Time zone: ${schedule.timeZone}`] : []),
+		`Overlap: ${humanizeWorkflowState(schedule.overlap)}`,
+		`Missed occurrences: ${humanizeWorkflowState(schedule.missed.mode)}`,
+	];
+}
+
 function activationBindingLabels(
 	entry: WorkflowEntryDescription | undefined,
 	snapshot: UnifiedSessionSnapshot
 ): string[] {
 	const explicit = snapshot.selection?.bindings ?? {};
-	const labels = Object.keys(explicit).map(key => {
-		const binding = entry?.bindings.find(candidate => candidate.key === key);
-		return binding?.displayName || 'Workflow binding';
+	const labels = (entry?.bindings ?? []).map(binding => {
+		const selection = explicit[binding.key];
+		const selected = selection
+			? binding.options.find(
+					option => option.selection.rootID === selection.rootID && option.selection.artifactID === selection.artifactID
+				)
+			: (binding.effective ?? binding.default);
+
+		return `${binding.displayName || 'Workflow binding'}: ${selected?.displayName || 'Declared fallback'}`;
 	});
 
 	return labels.length > 0 ? labels : ['Declared binding defaults'];
@@ -88,22 +114,27 @@ function activationConfigurationFacts(snapshot: UnifiedSessionSnapshot): string[
 function TriggerActivationReview({
 	entry,
 	snapshot,
-	_trigger,
+	trigger,
+	replaceTriggerID,
 	onConfirm,
 	onCancel,
 }: {
 	entry?: WorkflowEntryDescription;
 	snapshot: UnifiedSessionSnapshot;
-	_trigger: WorkflowEntryTrigger;
+	trigger: WorkflowEntryTrigger;
+	replaceTriggerID?: WorkflowTriggerID;
 	onConfirm: () => void;
 	onCancel: () => void;
 }) {
 	const workflowName = entry?.workflow.displayName || 'Current Workflow';
 	const configurationFacts = activationConfigurationFacts(snapshot);
+	const timing = declaredTriggerTimingSummary(trigger);
 
 	return (
 		<section className="border-info/30 bg-info/10 rounded-xl border p-3">
-			<h2 className="text-sm font-medium">Review trigger activation</h2>
+			<h2 className="text-sm font-medium">
+				{replaceTriggerID ? 'Review trigger capture replacement' : 'Review trigger activation'}
+			</h2>
 			<p className="mt-1 text-xs">
 				This registration captures the values below. Later composer and Workflow-selection changes do not modify it.
 			</p>
@@ -117,9 +148,15 @@ function TriggerActivationReview({
 				<dt className="text-base-content/60">Limits</dt>
 				<dd>No explicit trigger limit override is being supplied.</dd>
 			</dl>
+			<div className="mt-3 space-y-1 text-xs">
+				<div className="font-medium">Declared timing</div>
+				{timing.map(value => (
+					<div key={value}>{value}</div>
+				))}
+			</div>
 			<div className="mt-3 flex flex-wrap gap-2">
 				<button type="button" className="btn btn-primary btn-sm rounded-xl" onClick={onConfirm}>
-					Capture and activate
+					{replaceTriggerID ? 'Replace capture' : 'Capture and activate'}
 				</button>
 				<button type="button" className="btn btn-ghost btn-sm rounded-xl" onClick={onCancel}>
 					Cancel
@@ -219,13 +256,13 @@ export function WorkflowTriggersModal({
 	snapshot,
 	onClose,
 	onRegister,
-	onReplace,
 	onSetState,
 	onRemove,
 }: WorkflowTriggersModalProps) {
 	const [entry, setEntry] = useState<WorkflowEntryDescription>();
-	const selectionGeneration = snapshot.selection?.generation;
-	const [activationTarget, setActivationTarget] = useState<WorkflowEntryTrigger>();
+	const [activationTarget, setActivationTarget] = useState<
+		{ trigger: WorkflowEntryTrigger; replaceTriggerID?: WorkflowTriggerID } | undefined
+	>();
 	const registrations = snapshot.workflow.triggers;
 
 	useEffect(() => {
@@ -238,7 +275,6 @@ export function WorkflowTriggersModal({
 		void workflowSessionManagementAPI
 			.getWorkflowEntryDescription({
 				sessionID,
-				...(snapshot.selection ? { selection: snapshot.selection } : {}),
 			})
 			.then(description => {
 				if (active) {
@@ -254,7 +290,7 @@ export function WorkflowTriggersModal({
 		return () => {
 			active = false;
 		};
-	}, [isOpen, selectionGeneration, sessionID, snapshot.selection]);
+	}, [isOpen, sessionID]);
 
 	const registrationsByName = useMemo(
 		() => new Map(registrations.map(registration => [registration.triggerName, registration] as const)),
@@ -279,9 +315,10 @@ export function WorkflowTriggersModal({
 						<TriggerActivationReview
 							entry={entry}
 							snapshot={snapshot}
-							_trigger={activationTarget}
+							trigger={activationTarget.trigger}
+							replaceTriggerID={activationTarget.replaceTriggerID}
 							onConfirm={() => {
-								onRegister(activationTarget.name);
+								onRegister(activationTarget.trigger.name);
 								setActivationTarget(undefined);
 							}}
 							onCancel={() => {
@@ -317,7 +354,7 @@ export function WorkflowTriggersModal({
 													type="button"
 													className="btn btn-primary btn-sm rounded-xl"
 													onClick={() => {
-														setActivationTarget(trigger);
+														setActivationTarget({ trigger });
 													}}
 												>
 													<FiPlay size={13} />
@@ -345,6 +382,7 @@ export function WorkflowTriggersModal({
 							registrations.map(registration => {
 								const active = registration.state === WorkflowTriggerRegistrationState.Active;
 								const disabled = registration.state === WorkflowTriggerRegistrationState.Disabled;
+								const declaredTrigger = entry?.triggers.find(trigger => trigger.name === registration.triggerName);
 
 								return (
 									<section key={registration.id} className="border-base-content/10 bg-base-100 rounded-xl border p-3">
@@ -375,8 +413,19 @@ export function WorkflowTriggersModal({
 												<button
 													type="button"
 													className="btn btn-ghost btn-xs rounded-lg"
+													disabled={!declaredTrigger}
+													title={
+														declaredTrigger
+															? 'Review and replace captured trigger values.'
+															: 'The current Workflow declaration is still loading.'
+													}
 													onClick={() => {
-														onReplace(registration.triggerName, registration.id);
+														if (declaredTrigger) {
+															setActivationTarget({
+																trigger: declaredTrigger,
+																replaceTriggerID: registration.id,
+															});
+														}
 													}}
 												>
 													<FiRefreshCw size={12} />

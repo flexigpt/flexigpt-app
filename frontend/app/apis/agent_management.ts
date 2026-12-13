@@ -1,4 +1,3 @@
-// oxlint-disable typescript/parameter-properties
 import type {
 	AgentCapabilityPlan,
 	AgentExportResult,
@@ -133,7 +132,11 @@ export class AgentManagementAPI {
 		return (await this.agents.listAgentsForManagement()) ?? [];
 	});
 
-	constructor(private readonly agents: IAgentStoreAPI) {}
+	private readonly agents: IAgentStoreAPI;
+
+	constructor(agents: IAgentStoreAPI) {
+		this.agents = agents;
+	}
 
 	private async mutate<T>(operation: () => Promise<T>): Promise<T> {
 		const result = await operation();

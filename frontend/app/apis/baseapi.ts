@@ -1,25 +1,13 @@
-// oxlint-disable import/no-mutable-exports
 import { IS_WAILS_PLATFORM } from '@/lib/features';
 import { setFrontendErrorLogger } from '@/lib/frontend_error_reporter';
 
 import type {
-	IAgentStoreAPI,
 	IAttachmentsDropAPI,
 	IBackendAPI,
 	ILogger,
-	IMCPAggregateAPI,
-	IMCPRuntimeAPI,
-	IMCPStoreAPI,
-	IModelAggregateAPI,
-	IModelStoreAPI,
 	ISettingStoreAPI,
-	ISkillAggregateAPI,
-	ISkillStoreAPI,
 	ITextStoreAPI,
-	IToolStoreAPI,
 	IWorkflowSessionTransportAPI,
-	IWorkspaceRuntimeAPI,
-	IWorkspaceStoreAPI,
 } from '@/apis/interface';
 import { AgentManagementAPI } from '@/apis/agent_management';
 import { MCPManagementAPI } from '@/apis/mcp_management';
@@ -45,62 +33,46 @@ import { WailsWorkspaceStoreAPI } from '@/apis/wailsapi/workspace_store';
 import { WorkflowSessionManagementAPI } from '@/apis/workflowsession_management';
 import { WorkspaceManagementAPI } from '@/apis/workspace_management';
 
-export let log: ILogger;
+interface FrontendAPIs {
+	log: ILogger;
+	attachmentsDropAPI: IAttachmentsDropAPI;
+	backendAPI: IBackendAPI;
+	settingstoreAPI: ISettingStoreAPI;
+	modelManagementAPI: ModelManagementAPI;
+	toolManagementAPI: ToolManagementAPI;
+	skillManagementAPI: SkillManagementAPI;
+	mcpManagementAPI: MCPManagementAPI;
+	workspaceManagementAPI: WorkspaceManagementAPI;
+	agentManagementAPI: AgentManagementAPI;
+	workflowSessionManagementAPI: WorkflowSessionManagementAPI;
+	textStoreAPI: ITextStoreAPI;
+}
 
-export let attachmentsDropAPI: IAttachmentsDropAPI;
-export let backendAPI: IBackendAPI;
-export let settingstoreAPI: ISettingStoreAPI;
+function createFrontendAPIs(): FrontendAPIs {
+	if (!IS_WAILS_PLATFORM) {
+		throw new Error('Unsupported platform');
+	}
 
-let modelStoreAPI: IModelStoreAPI;
-let modelAggregateAPI: IModelAggregateAPI;
-export let modelManagementAPI: ModelManagementAPI;
-
-let toolStoreAPI: IToolStoreAPI;
-export let toolManagementAPI: ToolManagementAPI;
-
-let skillStoreAPI: ISkillStoreAPI;
-let skillAggregateAPI: ISkillAggregateAPI;
-export let skillManagementAPI: SkillManagementAPI;
-
-let mcpStoreAPI: IMCPStoreAPI;
-let mcpAggregateAPI: IMCPAggregateAPI;
-let mcpRuntimeAPI: IMCPRuntimeAPI;
-export let mcpManagementAPI: MCPManagementAPI;
-
-let workspaceStoreAPI: IWorkspaceStoreAPI;
-let workspaceRuntimeAPI: IWorkspaceRuntimeAPI;
-export let workspaceManagementAPI: WorkspaceManagementAPI;
-
-let agentStoreAPI: IAgentStoreAPI;
-export let agentManagementAPI: AgentManagementAPI;
-
-export let workflowSessionManagementAPI: WorkflowSessionManagementAPI;
-let workflowSessionTransport: IWorkflowSessionTransportAPI;
-
-/** @public */
-export let textStoreAPI: ITextStoreAPI;
-
-if (IS_WAILS_PLATFORM) {
-	log = new WailsLogger();
+	const log = new WailsLogger();
 	setFrontendErrorLogger(log);
 
-	attachmentsDropAPI = new WailsAttachmentsDropAPI();
-	backendAPI = new WailsBackendAPI();
-	settingstoreAPI = new WailsSettingStoreAPI();
+	const attachmentsDropAPI = new WailsAttachmentsDropAPI();
+	const backendAPI = new WailsBackendAPI();
+	const settingstoreAPI = new WailsSettingStoreAPI();
 
-	workflowSessionTransport = new WailsWorkflowSessionAPI();
-	workflowSessionManagementAPI = new WorkflowSessionManagementAPI(workflowSessionTransport);
+	const workflowSessionTransport: IWorkflowSessionTransportAPI = new WailsWorkflowSessionAPI();
+	const workflowSessionManagementAPI = new WorkflowSessionManagementAPI(workflowSessionTransport);
 
-	modelStoreAPI = new WailsModelStoreAPI();
-	modelAggregateAPI = new WailsModelAggregateAPI();
-	modelManagementAPI = new ModelManagementAPI(modelStoreAPI, modelAggregateAPI);
+	const modelStoreAPI = new WailsModelStoreAPI();
+	const modelAggregateAPI = new WailsModelAggregateAPI();
+	const modelManagementAPI = new ModelManagementAPI(modelStoreAPI, modelAggregateAPI);
 
-	toolStoreAPI = new WailsToolStoreAPI();
-	toolManagementAPI = new ToolManagementAPI(toolStoreAPI);
+	const toolStoreAPI = new WailsToolStoreAPI();
+	const toolManagementAPI = new ToolManagementAPI(toolStoreAPI);
 
-	skillStoreAPI = new WailsSkillStoreAPI();
-	skillAggregateAPI = new WailsSkillAggregateAPI();
-	skillManagementAPI = new SkillManagementAPI(
+	const skillStoreAPI = new WailsSkillStoreAPI();
+	const skillAggregateAPI = new WailsSkillAggregateAPI();
+	const skillManagementAPI = new SkillManagementAPI(
 		skillStoreAPI,
 		skillAggregateAPI,
 		toolManagementAPI,
@@ -108,10 +80,10 @@ if (IS_WAILS_PLATFORM) {
 		workflowSessionManagementAPI
 	);
 
-	mcpStoreAPI = new WailsMCPStoreAPI();
-	mcpRuntimeAPI = new WailsMCPRuntimeAPI();
-	mcpAggregateAPI = new WailsMCPAggregateAPI();
-	mcpManagementAPI = new MCPManagementAPI(
+	const mcpStoreAPI = new WailsMCPStoreAPI();
+	const mcpRuntimeAPI = new WailsMCPRuntimeAPI();
+	const mcpAggregateAPI = new WailsMCPAggregateAPI();
+	const mcpManagementAPI = new MCPManagementAPI(
 		mcpStoreAPI,
 		mcpAggregateAPI,
 		mcpRuntimeAPI,
@@ -119,18 +91,46 @@ if (IS_WAILS_PLATFORM) {
 		modelManagementAPI
 	);
 
-	agentStoreAPI = new WailsAgentStoreAPI();
-	textStoreAPI = new WailsTextStoreAPI();
-	agentManagementAPI = new AgentManagementAPI(agentStoreAPI);
+	const agentStoreAPI = new WailsAgentStoreAPI();
+	const textStoreAPI = new WailsTextStoreAPI();
+	const agentManagementAPI = new AgentManagementAPI(agentStoreAPI);
 
-	workspaceStoreAPI = new WailsWorkspaceStoreAPI();
-	workspaceRuntimeAPI = new WailsWorkspaceRuntimeAPI();
-	workspaceManagementAPI = new WorkspaceManagementAPI(
+	const workspaceStoreAPI = new WailsWorkspaceStoreAPI();
+	const workspaceRuntimeAPI = new WailsWorkspaceRuntimeAPI();
+	const workspaceManagementAPI = new WorkspaceManagementAPI(
 		workspaceStoreAPI,
 		workspaceRuntimeAPI,
 		toolManagementAPI,
 		modelManagementAPI
 	);
-} else {
-	throw new Error('Unsupported platform');
+
+	return {
+		log,
+		attachmentsDropAPI,
+		backendAPI,
+		settingstoreAPI,
+		modelManagementAPI,
+		toolManagementAPI,
+		skillManagementAPI,
+		mcpManagementAPI,
+		workspaceManagementAPI,
+		agentManagementAPI,
+		workflowSessionManagementAPI,
+		textStoreAPI,
+	};
 }
+
+const frontendAPIs = createFrontendAPIs();
+
+export const log = frontendAPIs.log;
+export const attachmentsDropAPI = frontendAPIs.attachmentsDropAPI;
+export const backendAPI = frontendAPIs.backendAPI;
+export const settingstoreAPI = frontendAPIs.settingstoreAPI;
+export const modelManagementAPI = frontendAPIs.modelManagementAPI;
+export const toolManagementAPI = frontendAPIs.toolManagementAPI;
+export const skillManagementAPI = frontendAPIs.skillManagementAPI;
+export const mcpManagementAPI = frontendAPIs.mcpManagementAPI;
+export const workspaceManagementAPI = frontendAPIs.workspaceManagementAPI;
+export const agentManagementAPI = frontendAPIs.agentManagementAPI;
+export const workflowSessionManagementAPI = frontendAPIs.workflowSessionManagementAPI;
+export const textStoreAPI = frontendAPIs.textStoreAPI;

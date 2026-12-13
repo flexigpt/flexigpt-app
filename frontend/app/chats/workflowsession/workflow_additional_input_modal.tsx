@@ -40,6 +40,7 @@ interface WorkflowAdditionalInputModalProps {
 interface PropertyDefinition {
 	key: string;
 	path: string;
+	root?: boolean;
 	type?: string;
 	title: string;
 	description?: string;
@@ -58,8 +59,28 @@ enum BooleanFieldChoice {
 
 function propertyDefinitions(description?: WorkflowEntryInput): PropertyDefinition[] {
 	const properties = getPropertiesFromJSONSchema(description?.schema);
+
 	if (!properties) {
-		return [];
+		const schema = getJSONObject(description?.schema);
+		const type = schema?.['type'];
+		const title = schema?.['title'];
+		const fieldDescription = schema?.['description'];
+
+		if (!schema) {
+			return [];
+		}
+
+		return [
+			{
+				key: '',
+				path: '',
+				root: true,
+				type: typeof type === 'string' ? type : undefined,
+				title: typeof title === 'string' && title.trim() ? title : 'Input',
+				description: typeof fieldDescription === 'string' ? fieldDescription : undefined,
+				required: description?.required === true,
+			},
+		];
 	}
 
 	const primaryProperty = workflowPrimaryTextProperty(description);
@@ -123,7 +144,8 @@ export function WorkflowAdditionalInputModal({
 	const jsonID = useId();
 	const properties = useMemo(() => propertyDefinitions(description), [description]);
 	const [isChecking, setIsChecking] = useState(false);
-	const fieldRefs = useRef(new Map<string, HTMLInputElement | HTMLSelectElement | null>());
+	const [structuredDrafts, setStructuredDrafts] = useState<Record<string, string>>({});
+	const fieldRefs = useRef(new Map<string, HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null>());
 	const jsonInputRef = useRef<HTMLTextAreaElement | null>(null);
 
 	if (!isOpen) {
@@ -131,6 +153,11 @@ export function WorkflowAdditionalInputModal({
 	}
 
 	const updateField = (field: PropertyDefinition, next: unknown) => {
+		if (field.root) {
+			onChange(next);
+			return;
+		}
+
 		let record: Record<string, unknown> = isJSONObject(value) ? { ...value } : {};
 
 		if (next === undefined) {
@@ -149,13 +176,14 @@ export function WorkflowAdditionalInputModal({
 	const rootField = preparation?.fields.find(field => field.path === '');
 	const displayError = rootField?.message ?? error;
 
-	const registerField = (path: string) => (element: HTMLInputElement | HTMLSelectElement | null) => {
-		if (element) {
-			fieldRefs.current.set(path, element);
-		} else {
-			fieldRefs.current.delete(path);
-		}
-	};
+	const registerField =
+		(path: string) => (element: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null) => {
+			if (element) {
+				fieldRefs.current.set(path, element);
+			} else {
+				fieldRefs.current.delete(path);
+			}
+		};
 
 	const handleDone = async () => {
 		if (isChecking) {
@@ -218,7 +246,7 @@ export function WorkflowAdditionalInputModal({
 							<section className="space-y-3" aria-label="Business input fields">
 								{properties.map(field => {
 									const record = isWorkflowInputRecord(value) ? value : {};
-									const fieldValue = record[field.key];
+									const fieldValue = field.root ? value : record[field.key];
 									const preparedField = preparation?.fields.find(candidate => candidate.path === field.path);
 									const fieldError =
 										preparedField?.state === WorkflowAdditionalInputFieldState.Missing ||
@@ -301,10 +329,43 @@ export function WorkflowAdditionalInputModal({
 										);
 									}
 
+									const structuredValue =
+										structuredDrafts[field.path] ??
+										(fieldValue === undefined ? '' : JSON.stringify(fieldValue, null, 2));
+
 									return (
-										<p key={field.key} className="text-base-content/70 text-xs">
-											{field.title}: use JSON input to edit this structured value.
-										</p>
+										<label key={field.path} className="block">
+											{common}
+											<textarea
+												ref={registerField(field.path)}
+												className={`textarea mt-2 min-h-28 w-full rounded-xl font-mono text-xs ${
+													fieldError ? 'textarea-error' : ''
+												}`}
+												value={structuredValue}
+												onChange={event => {
+													const raw = event.currentTarget.value;
+													setStructuredDrafts(previous => ({
+														...previous,
+														[field.path]: raw,
+													}));
+
+													if (!raw.trim()) {
+														updateField(field, undefined);
+														return;
+													}
+
+													try {
+														updateField(field, JSON.parse(raw));
+													} catch {
+														// The backend reports the authoritative input error.
+														updateField(field, raw);
+													}
+												}}
+												placeholder="Enter the structured value."
+												spellCheck={false}
+												aria-invalid={fieldError ? true : undefined}
+											/>
+										</label>
 									);
 								})}
 							</section>
@@ -334,6 +395,7 @@ export function WorkflowAdditionalInputModal({
 												type="button"
 												className="btn btn-ghost btn-xs rounded-lg"
 												onClick={() => {
+													setStructuredDrafts({});
 													onReset();
 												}}
 											>
@@ -358,7 +420,14 @@ export function WorkflowAdditionalInputModal({
 									/>
 								</section>
 							) : (
-								<button type="button" className="btn btn-ghost btn-sm rounded-xl" onClick={onReset}>
+								<button
+									type="button"
+									className="btn btn-ghost btn-sm rounded-xl"
+									onClick={() => {
+										setStructuredDrafts({});
+										onReset();
+									}}
+								>
 									<FiRotateCcw size={13} />
 									Reset to defaults
 								</button>

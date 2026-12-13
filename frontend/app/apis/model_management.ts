@@ -1,4 +1,3 @@
-// oxlint-disable max-classes-per-file
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
 import type { CacheControl, ModelParam, OutputParam, ReasoningParam } from '@/spec/inference';
 import type {
@@ -32,6 +31,7 @@ import { mergeModelCapabilities } from '@/lib/model_capability_helpers';
 import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 
 import type { IModelAggregateAPI, IModelStoreAPI } from '@/apis/interface';
+import { ModelCatalogUnavailableError } from '@/apis/model_catalog_error';
 
 export interface ModelProviderManagementItem {
 	list: ModelProviderListItem;
@@ -56,26 +56,8 @@ export interface ModelCatalog {
 	defaultOption?: UIModelOption;
 }
 
-export type ModelCatalogUnavailableReason = 'no-runnable-provider' | 'no-runnable-model';
-
-export class ModelCatalogUnavailableError extends Error {
-	// oxlint-disable-next-line typescript/parameter-properties
-	constructor(readonly reason: ModelCatalogUnavailableReason) {
-		super(
-			reason === 'no-runnable-provider'
-				? 'No enabled provider with an API key is available.'
-				: 'No enabled model is available for the configured providers.'
-		);
-		this.name = 'ModelCatalogUnavailableError';
-	}
-}
-
 export function modelRefEqual(left: ArtifactRef | undefined, right: ArtifactRef | undefined): boolean {
 	return left?.rootID === right?.rootID && left?.artifactID === right?.artifactID;
-}
-
-export function isModelCatalogUnavailableError(error: unknown): error is ModelCatalogUnavailableError {
-	return error instanceof ModelCatalogUnavailableError;
 }
 
 function providerRequiresAPIKey(document: ModelProviderDocument): boolean {
@@ -306,13 +288,13 @@ function modelOptionFromItem(item: ModelManagementItem): UIModelOption {
 
 export class ModelManagementAPI {
 	private readonly catalog = createSharedAsyncCatalog<ModelCatalog>(() => this.loadCatalog());
+	private readonly store: IModelStoreAPI;
+	private readonly aggregate: IModelAggregateAPI;
 
-	constructor(
-		// oxlint-disable-next-line typescript/parameter-properties
-		private readonly store: IModelStoreAPI,
-		// oxlint-disable-next-line typescript/parameter-properties
-		private readonly aggregate: IModelAggregateAPI
-	) {}
+	constructor(store: IModelStoreAPI, aggregate: IModelAggregateAPI) {
+		this.store = store;
+		this.aggregate = aggregate;
+	}
 
 	invalidateCatalog(): void {
 		this.catalog.invalidate();

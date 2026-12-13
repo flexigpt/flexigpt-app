@@ -4,8 +4,6 @@ import type { UIWorkflowSessionPendingAdmission } from '@/spec/session/ui_workfl
 import type {
 	WorkflowApplySessionPreferencesAndSubmitCommand,
 	WorkflowSessionCommandReceipt,
-	WorkflowSessionCreateCommand,
-	WorkflowSubmissionCommand,
 } from '@/spec/session/workflow';
 import { UIWorkflowSessionAdmissionPhase, UIWorkflowSessionPreferenceScope } from '@/spec/session/ui_workflow';
 
@@ -52,9 +50,6 @@ interface WorkflowSessionAdmissionAttempt {
 	phase: UIWorkflowSessionAdmissionPhase;
 	sessionConfirmed: boolean;
 	responseUnknown: boolean;
-	createCommand?: WorkflowSessionCreateCommand;
-	createReceipt?: WorkflowSessionCommandReceipt;
-	submitCommand?: WorkflowSubmissionCommand;
 	preferenceCommand?: WorkflowApplySessionPreferencesAndSubmitCommand;
 }
 
@@ -117,15 +112,6 @@ export class WorkflowSessionAdmissionCoordinator {
 			sessionConfirmed: request.sessionID !== undefined,
 			responseUnknown: false,
 		};
-
-		if (!request.sessionID && request.preferenceScope === UIWorkflowSessionPreferenceScope.Execution) {
-			attempt.createCommand = {
-				meta: workflowSessionCommandMeta(),
-				sessionID,
-				title: request.title,
-				...(request.intent.workflowSelection ? { workflow: request.intent.workflowSelection } : {}),
-			};
-		}
 
 		this.attempts.set(tabID, attempt);
 		return this.run(tabID, attempt, onProgress);
@@ -207,9 +193,9 @@ export class WorkflowSessionAdmissionCoordinator {
 
 				const knownRejection =
 					error instanceof WorkflowSessionCommandError && !error.receipt.accepted && !error.receipt.pending;
-				const commandWasConstructed = attempt.submitCommand !== undefined || attempt.preferenceCommand !== undefined;
+				const commandWasConstructed = attempt.preferenceCommand !== undefined;
 
-				if (knownRejection || (!attempt.responseUnknown && !commandWasConstructed && !attempt.createReceipt)) {
+				if (knownRejection || (!attempt.responseUnknown && !commandWasConstructed)) {
 					this.attempts.delete(tabID);
 					onProgress({
 						sessionID: attempt.sessionID,
@@ -244,74 +230,45 @@ export class WorkflowSessionAdmissionCoordinator {
 	): Promise<WorkflowSessionAdmissionResult> {
 		const { request } = attempt;
 		const { intent } = request;
-		let receipt: WorkflowSessionCommandReceipt;
 
-		if (request.preferenceScope === UIWorkflowSessionPreferenceScope.Session) {
-			if (!attempt.preferenceCommand) {
-				attempt.preferenceCommand = {
-					meta: workflowSessionCommandMeta({ id: attempt.commandID }),
-					sessionID: attempt.sessionID,
-					...(request.sessionID ? {} : { title: request.title }),
-					sessionDefaults: intent.configuration,
-					submission: {
-						input: intent.input,
-						...(intent.workflowSelection ? { workflowSelection: intent.workflowSelection } : {}),
-						...(intent.limits ? { limits: intent.limits } : {}),
-						...(intent.destinationOverrides?.length ? { destinationOverrides: intent.destinationOverrides } : {}),
-						...(intent.resultSource ? { resultSource: intent.resultSource } : {}),
-						...(request.replaceMessageID ? { replaceMessageID: request.replaceMessageID } : {}),
-						...(request.carryForwardToolResultIDs?.length
-							? { carryForwardToolResultIDs: request.carryForwardToolResultIDs }
-							: {}),
-					},
-				};
-			}
+		if (!attempt.preferenceCommand) {
+			const saveSessionDefaults = request.preferenceScope === UIWorkflowSessionPreferenceScope.Session;
 
-			const command = attempt.preferenceCommand;
-			receipt = await this.command(
-				attempt,
-				onProgress,
-				UIWorkflowSessionAdmissionPhase.Submitting,
-				() => this.api.applySessionPreferencesAndSubmit(command),
-				'Save conversation defaults and submit'
-			);
-		} else {
-			if (attempt.createCommand && !attempt.createReceipt) {
-				const command = attempt.createCommand;
-				attempt.createReceipt = await this.command(
-					attempt,
-					onProgress,
-					UIWorkflowSessionAdmissionPhase.Creating,
-					() => this.api.createSession(command),
-					'Create conversation'
-				);
-				attempt.sessionConfirmed = true;
-			}
-
-			attempt.submitCommand ??= {
+			attempt.preferenceCommand = {
 				meta: workflowSessionCommandMeta({ id: attempt.commandID }),
 				sessionID: attempt.sessionID,
-				input: intent.input,
-				configuration: intent.configuration,
-				...(attempt.createCommand || !intent.workflowSelection ? {} : { workflowSelection: intent.workflowSelection }),
-				...(intent.limits ? { limits: intent.limits } : {}),
-				...(intent.destinationOverrides?.length ? { destinationOverrides: intent.destinationOverrides } : {}),
-				...(intent.resultSource ? { resultSource: intent.resultSource } : {}),
-				...(request.replaceMessageID ? { replaceMessageID: request.replaceMessageID } : {}),
-				...(request.carryForwardToolResultIDs?.length
-					? { carryForwardToolResultIDs: request.carryForwardToolResultIDs }
+				...(request.sessionID ? {} : { title: request.title }),
+				...(saveSessionDefaults ? { sessionDefaults: intent.configuration } : {}),
+				...(saveSessionDefaults && intent.destinationOverrides?.length
+					? { destinationPreferences: intent.destinationOverrides }
 					: {}),
+				submission: {
+					input: intent.input,
+					configuration: intent.configuration,
+					...(intent.workflowSelection ? { workflowSelection: intent.workflowSelection } : {}),
+					...(intent.limits ? { limits: intent.limits } : {}),
+					...(intent.destinationOverrides?.length ? { destinationOverrides: intent.destinationOverrides } : {}),
+					...(intent.resultSource ? { resultSource: intent.resultSource } : {}),
+					...(request.replaceMessageID ? { replaceMessageID: request.replaceMessageID } : {}),
+					...(request.carryForwardToolResultIDs?.length
+						? { carryForwardToolResultIDs: request.carryForwardToolResultIDs }
+						: {}),
+				},
 			};
-
-			const command = attempt.submitCommand;
-			receipt = await this.command(
-				attempt,
-				onProgress,
-				UIWorkflowSessionAdmissionPhase.Submitting,
-				() => (command.replaceMessageID ? this.api.editAndResend(command) : this.api.submit(command)),
-				command.replaceMessageID ? 'Replace and start' : 'Submit Workflow work'
-			);
 		}
+
+		const command = attempt.preferenceCommand;
+		const receipt = await this.command(
+			attempt,
+			onProgress,
+			UIWorkflowSessionAdmissionPhase.Submitting,
+			() => this.api.applySessionPreferencesAndSubmit(command),
+			request.preferenceScope === UIWorkflowSessionPreferenceScope.Session
+				? 'Save conversation defaults and submit'
+				: request.replaceMessageID
+					? 'Replace and start'
+					: 'Submit Workflow work'
+		);
 
 		attempt.sessionConfirmed = true;
 		return {

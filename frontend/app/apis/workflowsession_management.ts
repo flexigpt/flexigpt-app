@@ -144,6 +144,7 @@ function unreadableSessionMessage(result: UnifiedSessionReadResult): string {
 export class WorkflowSessionManagementAPI {
 	private readonly sessionObservers = new Map<SessionID, WorkflowSessionObserverState>();
 	private readonly runtimeEventListeners = new Set<(event: WorkflowSessionEvent) => void>();
+	private readonly observedTurnReads = new Map<string, Promise<UnifiedTurnSnapshot>>();
 	private runtimeEventUnsubscribe: (() => void) | undefined;
 
 	constructor(api: IWorkflowSessionTransportAPI) {
@@ -262,12 +263,9 @@ export class WorkflowSessionManagementAPI {
 			pendingEvent = undefined;
 
 			try {
-				const snapshot = await this.getTurnSnapshot(turnID);
+				const snapshot = await this.getObservedTurnSnapshot(sessionID, turnID);
 				if (stopped) {
 					return;
-				}
-				if (snapshot.base.sessionID !== sessionID || snapshot.base.turn.id !== turnID) {
-					throw new Error('The response snapshot does not belong to the requested conversation.');
 				}
 				if (
 					lastSnapshot &&
@@ -430,6 +428,7 @@ export class WorkflowSessionManagementAPI {
 		this.runtimeEventUnsubscribe = undefined;
 		this.sessionObservers.clear();
 		this.runtimeEventListeners.clear();
+		this.observedTurnReads.clear();
 		unsubscribe?.();
 	}
 
@@ -685,6 +684,32 @@ export class WorkflowSessionManagementAPI {
 
 	async getTurnSnapshot(turnID: TurnID): Promise<UnifiedTurnSnapshot> {
 		return this.api.getTurnSnapshot(turnID);
+	}
+
+	private getObservedTurnSnapshot(sessionID: SessionID, turnID: TurnID): Promise<UnifiedTurnSnapshot> {
+		const key = `${sessionID}\u0000${turnID}`;
+		const existing = this.observedTurnReads.get(key);
+
+		if (existing) {
+			return existing;
+		}
+
+		const read = this.getTurnSnapshot(turnID)
+			.then(snapshot => {
+				if (snapshot.base.sessionID !== sessionID || snapshot.base.turn.id !== turnID) {
+					throw new Error('The response snapshot does not belong to the requested conversation.');
+				}
+
+				return snapshot;
+			})
+			.finally(() => {
+				if (this.observedTurnReads.get(key) === read) {
+					this.observedTurnReads.delete(key);
+				}
+			});
+
+		this.observedTurnReads.set(key, read);
+		return read;
 	}
 
 	readExecution(sessionID: SessionID, executionID: WorkflowExecutionID): Promise<WorkflowExecution> {

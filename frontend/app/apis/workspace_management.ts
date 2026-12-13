@@ -1,4 +1,3 @@
-// oxlint-disable typescript/parameter-properties
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
 import type { ResolvedToolView } from '@/spec/tool';
 import type {
@@ -32,12 +31,22 @@ const COMPOSER_WORKSPACE_READ_CONCURRENCY = 4;
 const MAX_COMPOSER_WORKSPACE_PAGE_HOPS = 10_000;
 
 export class WorkspaceManagementAPI implements IWorkspaceManagementAPI {
+	public readonly store: IWorkspaceStoreAPI;
+	public readonly runtime: IWorkspaceRuntimeAPI;
+	private readonly tools: IToolTargetResolver;
+	private readonly models: ModelManagementAPI;
+
 	constructor(
-		public readonly store: IWorkspaceStoreAPI,
-		public readonly runtime: IWorkspaceRuntimeAPI,
-		private readonly tools: IToolTargetResolver,
-		private readonly models: ModelManagementAPI
-	) {}
+		store: IWorkspaceStoreAPI,
+		runtime: IWorkspaceRuntimeAPI,
+		tools: IToolTargetResolver,
+		models: ModelManagementAPI
+	) {
+		this.store = store;
+		this.runtime = runtime;
+		this.tools = tools;
+		this.models = models;
+	}
 
 	private readonly composerWorkspaceDirectoriesCatalog = createSharedAsyncCatalog<WorkspaceDirectoryView[]>(() =>
 		this.listComposerWorkspaceDirectoriesUncached()

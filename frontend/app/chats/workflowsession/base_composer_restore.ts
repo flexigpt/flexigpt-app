@@ -6,18 +6,20 @@ import type {
 	MCPRuntimePromptSelection,
 	MCPRuntimeResourceTemplateSelection,
 } from '@/spec/mcp';
-import type { ActiveSkillOverride, ArtifactOverride, ToolOverride } from '@/spec/session/base';
 import type { SessionArtifactSelection } from '@/spec/session/base_core';
-import type { MCPServerOverride, MCPServerSelection } from '@/spec/session/base_mcp';
 import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/spec/session/ui_mcp';
 import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/session/ui_tool';
 import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/spec/artifact';
-import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session/base_core';
 
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
 import { mcpManagementAPI, toolManagementAPI } from '@/apis/baseapi';
 import { uiToolStoreChoiceFromSelection } from '@/apis/tool_management';
+
+import {
+	sessionMCPSelectionsFromOverrides,
+	sessionToolOverridesFromOverrides,
+} from '@/chats/workflowsession/base_configuration';
 
 function artifactRef(selection: SessionArtifactSelection): ArtifactRef {
 	return {
@@ -52,125 +54,13 @@ function rawJSONText(value: unknown): string | undefined {
 	return encoded === undefined ? undefined : encoded;
 }
 
-export function effectiveArtifactSelections(overrides: ArtifactOverride[] | undefined): SessionArtifactSelection[] {
-	const byKey = new Map<string, SessionArtifactSelection>();
-	const order: string[] = [];
-	let replacementStarted = false;
-
-	const put = (key: string, selection: SessionArtifactSelection) => {
-		if (!byKey.has(key)) {
-			order.push(key);
-		}
-		byKey.set(key, selection);
-	};
-
-	for (const override of overrides ?? []) {
-		switch (override.mode) {
-			case SessionCollectionOverrideMode.Inherit:
-				break;
-
-			case SessionCollectionOverrideMode.Remove:
-				byKey.delete(override.key);
-				break;
-
-			case SessionCollectionOverrideMode.Replace:
-				if (!replacementStarted) {
-					byKey.clear();
-					order.length = 0;
-					replacementStarted = true;
-				}
-				if (override.value) {
-					put(override.key, override.value);
-				}
-				break;
-
-			case SessionCollectionOverrideMode.Add:
-				if (override.value) {
-					put(override.key, override.value);
-				}
-				break;
-		}
-	}
-
-	return order.flatMap(key => {
-		const selection = byKey.get(key);
-		return selection ? [selection] : [];
-	});
-}
-
-export function effectiveActiveSkillSelections(
-	overrides: ActiveSkillOverride[] | undefined
-): SessionArtifactSelection[] {
-	const byKey = new Map<string, SessionArtifactSelection>();
-
-	for (const override of overrides ?? []) {
-		switch (override.mode) {
-			case SessionActivityOverrideMode.Inherit:
-				break;
-
-			case SessionActivityOverrideMode.Deactivate:
-				byKey.delete(override.key);
-				break;
-
-			case SessionActivityOverrideMode.Activate:
-				if (override.value) {
-					byKey.set(override.key, override.value);
-				}
-				break;
-		}
-	}
-
-	return [...byKey.values()];
-}
-
-function effectiveToolOverrides(overrides: ToolOverride[] | undefined): ToolOverride[] {
-	const byKey = new Map<string, ToolOverride>();
-	const order: string[] = [];
-	let replacementStarted = false;
-
-	for (const override of overrides ?? []) {
-		switch (override.mode) {
-			case SessionCollectionOverrideMode.Inherit:
-				continue;
-
-			case SessionCollectionOverrideMode.Remove:
-				byKey.delete(override.key);
-				continue;
-
-			case SessionCollectionOverrideMode.Replace:
-				if (!replacementStarted) {
-					byKey.clear();
-					order.length = 0;
-					replacementStarted = true;
-				}
-				break;
-
-			case SessionCollectionOverrideMode.Add:
-				break;
-		}
-
-		if (!override.value) {
-			continue;
-		}
-		if (!byKey.has(override.key)) {
-			order.push(override.key);
-		}
-		byKey.set(override.key, override);
-	}
-
-	return order.flatMap(key => {
-		const value = byKey.get(key);
-		return value ? [value] : [];
-	});
-}
-
 export async function hydrateSessionToolOverrides(
-	overrides: ToolOverride[] | undefined
+	overrides: Parameters<typeof sessionToolOverridesFromOverrides>[0]
 ): Promise<{ choices: UIToolStoreChoice[]; issues: UIToolSelectionIssue[] }> {
 	const choices: UIToolStoreChoice[] = [];
 	const issues: UIToolSelectionIssue[] = [];
 
-	for (const override of effectiveToolOverrides(overrides)) {
+	for (const override of sessionToolOverridesFromOverrides(overrides)) {
 		const value = override.value;
 		if (!value) {
 			continue;
@@ -231,51 +121,10 @@ export async function hydrateSessionToolOverrides(
 	return { choices, issues };
 }
 
-function effectiveMCPSelections(overrides: MCPServerOverride[] | undefined): MCPServerSelection[] {
-	const byKey = new Map<string, MCPServerSelection>();
-	const order: string[] = [];
-	let replacementStarted = false;
-
-	for (const override of overrides ?? []) {
-		switch (override.mode) {
-			case SessionCollectionOverrideMode.Inherit:
-				continue;
-
-			case SessionCollectionOverrideMode.Remove:
-				byKey.delete(override.key);
-				continue;
-
-			case SessionCollectionOverrideMode.Replace:
-				if (!replacementStarted) {
-					byKey.clear();
-					order.length = 0;
-					replacementStarted = true;
-				}
-				break;
-
-			case SessionCollectionOverrideMode.Add:
-				break;
-		}
-
-		if (!override.value) {
-			continue;
-		}
-		if (!byKey.has(override.key)) {
-			order.push(override.key);
-		}
-		byKey.set(override.key, override.value);
-	}
-
-	return order.flatMap(key => {
-		const selection = byKey.get(key);
-		return selection ? [selection] : [];
-	});
-}
-
 export async function hydrateSessionMCPOverrides(
-	overrides: MCPServerOverride[] | undefined
+	overrides: Parameters<typeof sessionMCPSelectionsFromOverrides>[0]
 ): Promise<UIMCPConversationContext | undefined> {
-	const selections = effectiveMCPSelections(overrides);
+	const selections = sessionMCPSelectionsFromOverrides(overrides);
 	if (selections.length === 0) {
 		return undefined;
 	}

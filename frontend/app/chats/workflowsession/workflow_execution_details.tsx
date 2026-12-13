@@ -10,6 +10,7 @@ import type {
 } from '@/spec/session/workflow';
 import { SessionConfigurationOwner } from '@/spec/session/base';
 import { WorkflowActionKind, WorkflowConversationPublicationState } from '@/spec/session/workflow';
+import { workflowDestinationKey } from '@/spec/session/workflow_base';
 
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
@@ -18,7 +19,6 @@ import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
 import { mediaItemsFromToolOutputItems, MessageMediaContent } from '@/chats/messages/message_media_content';
-import { workflowDestinationKey } from '@/chats/workflowsession/workflow_destination';
 import { WorkflowTurnActivity } from '@/chats/workflowsession/workflow_turn_activity';
 import { WorkflowValue } from '@/chats/workflowsession/workflow_value';
 import { WorkflowWorkItemChips } from '@/chats/workflowsession/workflow_work_item_chips';

@@ -1,29 +1,11 @@
-import type { SessionArtifactSelection } from '@/spec/session/base_core';
 import type { UIWorkflowAdditionalInputValidation } from '@/spec/session/ui_workflow';
-import type { WorkflowEntryInput, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
+import type { WorkflowEntryInput } from '@/spec/session/workflow_base';
 import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/spec/session/ui_workflow';
 
 import { getPropertiesFromJSONSchema } from '@/lib/jsonschema_utils';
 
 export function isWorkflowInputRecord(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function artifactSelectionValue(selection: SessionArtifactSelection): unknown[] {
-	return [selection.rootID, selection.artifactID, selection.expectedRevision, selection.expectedDigest];
-}
-
-export function workflowSelectionKey(selection: WorkflowSelectionRequest | undefined): string {
-	if (!selection) {
-		return 'default';
-	}
-
-	return JSON.stringify([
-		artifactSelectionValue(selection.workflow),
-		Object.entries(selection.bindings ?? {})
-			.toSorted(([left], [right]) => left.localeCompare(right))
-			.map(([key, value]) => [key, artifactSelectionValue(value)]),
-	]);
 }
 
 export function workflowInputJSON(value: unknown): string {

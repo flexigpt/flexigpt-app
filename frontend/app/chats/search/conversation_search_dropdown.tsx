@@ -24,6 +24,10 @@ interface ConversationSearchDropdownProps {
 	openSessionIdSet: Set<string>;
 }
 
+function conversationSearchGroupLabel(result: SearchResult): string {
+	return workflowSessionTitle(result.searchSession.title);
+}
+
 export function ConversationSearchDropdown({
 	results,
 	loading,
@@ -133,8 +137,7 @@ export function ConversationSearchDropdown({
 								return sessionSearchDate(result.searchSession);
 							}}
 							getKey={result => result.searchSession.id}
-							// oxlint-disable-next-line react/no-unstable-nested-components
-							getLabel={result => <span className="truncate">{workflowSessionTitle(result.searchSession.title)}</span>}
+							getLabel={conversationSearchGroupLabel}
 							onPick={result => {
 								onPick(result.searchSession);
 							}}

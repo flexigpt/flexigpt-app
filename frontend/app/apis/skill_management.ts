@@ -1,4 +1,3 @@
-// oxlint-disable typescript/parameter-properties
 import type {
 	ArtifactRef,
 	ArtifactRootID,
@@ -211,16 +210,28 @@ const errorText = (error: unknown, fallback: string) =>
 	error instanceof Error && error.message.trim() ? error.message : fallback;
 
 export class SkillManagementAPI {
+	private readonly store: ISkillStoreAPI;
+	private readonly aggregate: ISkillAggregateAPI;
+	private readonly tools: IToolTargetResolver;
+	private readonly models: ModelManagementAPI;
+	private readonly sessions: Pick<
+		IWorkflowSessionHelperAPI,
+		'previewInstructionSkill' | 'prepareUserMessageSkillTemplate'
+	>;
+
 	constructor(
-		private readonly store: ISkillStoreAPI,
-		private readonly aggregate: ISkillAggregateAPI,
-		private readonly tools: IToolTargetResolver,
-		private readonly models: ModelManagementAPI,
-		private readonly sessions: Pick<
-			IWorkflowSessionHelperAPI,
-			'previewInstructionSkill' | 'prepareUserMessageSkillTemplate'
-		>
-	) {}
+		store: ISkillStoreAPI,
+		aggregate: ISkillAggregateAPI,
+		tools: IToolTargetResolver,
+		models: ModelManagementAPI,
+		sessions: Pick<IWorkflowSessionHelperAPI, 'previewInstructionSkill' | 'prepareUserMessageSkillTemplate'>
+	) {
+		this.store = store;
+		this.aggregate = aggregate;
+		this.tools = tools;
+		this.models = models;
+		this.sessions = sessions;
+	}
 
 	private readonly presentationLoads = new Map<string, Promise<SkillManagementPresentation>>();
 

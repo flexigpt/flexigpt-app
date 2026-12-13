@@ -1,4 +1,3 @@
-// oxlint-disable typescript/parameter-properties
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
 import type {
 	MCPAuthenticationDeclaration,
@@ -690,13 +689,25 @@ const buildByArtifact = (declarations: MCPComposerDeclarations[]): Map<string, M
 };
 
 export class MCPManagementAPI {
+	private readonly store: IMCPStoreAPI;
+	private readonly aggregate: IMCPAggregateAPI;
+	private readonly runtime: IMCPRuntimeAPI;
+	private readonly tools: IToolTargetResolver;
+	private readonly models: ModelManagementAPI;
+
 	constructor(
-		private readonly store: IMCPStoreAPI,
-		private readonly aggregate: IMCPAggregateAPI,
-		private readonly runtime: IMCPRuntimeAPI,
-		private readonly tools: IToolTargetResolver,
-		private readonly models: ModelManagementAPI
-	) {}
+		store: IMCPStoreAPI,
+		aggregate: IMCPAggregateAPI,
+		runtime: IMCPRuntimeAPI,
+		tools: IToolTargetResolver,
+		models: ModelManagementAPI
+	) {
+		this.store = store;
+		this.aggregate = aggregate;
+		this.runtime = runtime;
+		this.tools = tools;
+		this.models = models;
+	}
 
 	private readonly runtimeReads = new Map<MCPRuntimeServerID, RuntimeRead>();
 	private queuedRuntimeReads: RuntimeRead[] = [];
@@ -818,19 +829,18 @@ export class MCPManagementAPI {
 			if (existing && existing.expiresAt > Date.now()) {
 				return existing.promise;
 			}
-			let resolve!: RuntimeRead['resolve'];
-			let reject!: RuntimeRead['reject'];
-			// oxlint-disable-next-line promise/param-names
-			const promise = new Promise<UIMCPRuntimeServerView>((accept, decline) => {
-				resolve = accept;
-				reject = decline;
+			let resolvePromise!: RuntimeRead['resolve'];
+			let rejectPromise!: RuntimeRead['reject'];
+			const promise = new Promise<UIMCPRuntimeServerView>((resolve, reject) => {
+				resolvePromise = resolve;
+				rejectPromise = reject;
 			});
 			const read: RuntimeRead = {
 				server,
 				expiresAt: Number.POSITIVE_INFINITY,
 				promise,
-				resolve,
-				reject,
+				resolve: resolvePromise,
+				reject: rejectPromise,
 			};
 			this.runtimeReads.set(server, read);
 			this.queuedRuntimeReads.push(read);

@@ -128,6 +128,42 @@ function AgentSelectionControl({ workflowDraft, onOpen }: { workflowDraft: Workf
 	);
 }
 
+function WorkflowEffectiveModelNotice({ workflowDraft }: { workflowDraft: WorkflowSessionDraft }) {
+	const facts = [
+		...(workflowDraft.preparation?.participants ?? []).flatMap(participant =>
+			participant.modelDisplayName
+				? [{ displayName: participant.modelDisplayName, source: participant.modelSource }]
+				: []
+		),
+		...(workflowDraft.preparation?.destinations ?? []).flatMap(destination =>
+			destination.modelDisplayName
+				? [{ displayName: destination.modelDisplayName, source: destination.modelSource }]
+				: []
+		),
+	];
+	const unique = [...new Map(facts.map(fact => [`${fact.displayName}:${fact.source ?? ''}`, fact])).values()];
+
+	if (unique.length === 0) {
+		return null;
+	}
+
+	const label = unique.length === 1 ? unique[0].displayName : 'Multiple Models';
+	const source = unique.length === 1 ? unique[0].source : undefined;
+
+	return (
+		<output
+			className="border-base-content/20 bg-base-100 text-base-content/70 flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs"
+			aria-label={`Effective Model: ${label}${source ? `, ${source}` : ''}`}
+		>
+			<FiSettings size={14} aria-hidden="true" />
+			<span>
+				Effective: {label}
+				{source ? ` · ${source}` : ''}
+			</span>
+		</output>
+	);
+}
+
 export function ContextBar({ context, workflowDraft, onSelectWorkflow, onOpenWorkflowBindings }: ContextBarProps) {
 	const [isAdvancedModalOpen, setIsAdvancedModalOpen] = useState(false);
 	const hybridPreference = getHybridReasoningPreference(context.selectedModel.requestPatch);
@@ -160,6 +196,11 @@ export function ContextBar({ context, workflowDraft, onSelectWorkflow, onOpenWor
 		);
 	}
 
+	const hasPreparedWorkflowModel =
+		(workflowDraft.preparation?.participants.some(participant => participant.modelDisplayName !== undefined) ??
+			false) ||
+		(workflowDraft.preparation?.destinations.some(destination => destination.modelDisplayName !== undefined) ?? false);
+
 	return (
 		<div
 			className={`bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 sm:grid-cols-2 xl:mx-4 ${
@@ -178,7 +219,10 @@ export function ContextBar({ context, workflowDraft, onSelectWorkflow, onOpenWor
 				allOptions={context.allOptions}
 				modelSelectionSource={context.modelSelectionSource}
 				onUseApplicationModel={context.useApplicationModel}
+				triggerLabelPrefix={hasPreparedWorkflowModel ? 'Model override' : 'Model'}
 			/>
+
+			<WorkflowEffectiveModelNotice workflowDraft={workflowDraft} />
 
 			{context.selectedModel.reasoning?.type === ReasoningType.HybridWithTokens && (
 				<HybridReasoningCheckbox

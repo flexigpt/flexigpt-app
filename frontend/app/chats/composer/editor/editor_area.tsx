@@ -92,12 +92,11 @@ import { ToolDetailsModal } from '@/chats/composer/tools/tool_details_modal';
 import { ToolArgsModalHost } from '@/chats/composer/tools/tool_user_args_host';
 import { buildWebSearchChoicesForSubmit } from '@/chats/composer/tools/websearch_utils';
 import { useComposerWorkspace } from '@/chats/composer/workspaces/use_composer_workspace';
+import { hydrateSessionMCPOverrides, hydrateSessionToolOverrides } from '@/chats/workflowsession/base_composer_restore';
 import {
-	effectiveActiveSkillSelections,
-	effectiveArtifactSelections,
-	hydrateSessionMCPOverrides,
-	hydrateSessionToolOverrides,
-} from '@/chats/workflowsession/base_composer_restore';
+	sessionActiveSkillSelectionsFromOverrides,
+	sessionArtifactSelectionsFromOverrides,
+} from '@/chats/workflowsession/base_configuration';
 import { CapturedAttachmentChips } from '@/chats/workflowsession/captured_attachment_chips';
 import { workflowAttachmentInputsFromComposer } from '@/chats/workflowsession/workflow_attachment_routing';
 import { WorkflowWorkItemChips } from '@/chats/workflowsession/workflow_work_item_chips';
@@ -137,6 +136,7 @@ export interface EditorAreaHandle {
 	restoreSessionConfiguration: (configuration: SessionConfiguration) => Promise<void>;
 	isDraftUnchanged: (identity: string) => boolean;
 	captureDraft: () => EditorExternalMessage;
+	captureSubmissionPayload: (draftIdentity?: string) => EditorSubmitPayload;
 	restoreDraft: (draft: EditorExternalMessage) => void;
 	acknowledgeSubmission: (identity: string) => boolean;
 }
@@ -148,6 +148,7 @@ interface EditorAreaProps {
 	isInputLocked: boolean;
 	submissionBlockedReason?: string;
 	onDraftTextChange: (text: string) => void;
+	onPreparationIntentChange?: () => void;
 	preparationKey: string;
 	submissionMode?: 'message' | 'continuation';
 	continuationCanContinue?: boolean;
@@ -199,6 +200,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		isInputLocked: inputLocked,
 		submissionBlockedReason,
 		onDraftTextChange,
+		onPreparationIntentChange,
 		preparationKey,
 		isActive,
 		isVisible,
@@ -266,6 +268,33 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const workspaceMenu = useMenuStore({ placement: 'top-start', focusLoop: true });
 	const mcpMenuOpen = useStoreState(mcpMenu, 'open');
 	const mcp = useComposerMCP(mcpMenuOpen);
+	const preparationIntentChangeRef = useRef(onPreparationIntentChange);
+	const preparationIntentTimerRef = useRef<number | null>(null);
+
+	useLayoutEffect(() => {
+		preparationIntentChangeRef.current = onPreparationIntentChange;
+	}, [onPreparationIntentChange]);
+
+	const schedulePreparationIntentChange = useCallback(() => {
+		if (preparationIntentTimerRef.current !== null) {
+			return;
+		}
+
+		preparationIntentTimerRef.current = window.setTimeout(() => {
+			preparationIntentTimerRef.current = null;
+			preparationIntentChangeRef.current?.();
+		}, 120);
+	}, []);
+
+	useEffect(() => {
+		return () => {
+			if (preparationIntentTimerRef.current !== null) {
+				window.clearTimeout(preparationIntentTimerRef.current);
+				preparationIntentTimerRef.current = null;
+			}
+		};
+	}, []);
+
 	const templateButtonRef = useRef<HTMLButtonElement | null>(null);
 	const toolButtonRef = useRef<HTMLButtonElement | null>(null);
 	const attachmentButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -861,6 +890,31 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		]
 	);
 	const getDraftIdentityRef = useRef(getDraftIdentity);
+
+	useEffect(() => {
+		// Preparation is a backend-owned read. This only coalesces local intent
+		// changes before the complete request is sent to that backend read.
+		schedulePreparationIntentChange();
+	}, [
+		activeSkillRefs,
+		attachedToolEntries,
+		attachmentHandles,
+		attachments,
+		conversationToolsState,
+		mcp.mcpContext,
+		renderOnlySkillRefs,
+		schedulePreparationIntentChange,
+		systemPrompt.additionalSessionInstructionText,
+		systemPrompt.includeModelDefault,
+		systemPrompt.selectedInstructionSourceKeys,
+		toolOutputs,
+		workflowAttachmentRoutes,
+		workflowResultSource,
+		webSearchTemplates,
+		workspace.plan,
+		workspace.selection,
+	]);
+
 	useLayoutEffect(() => {
 		getDraftIdentityRef.current = getDraftIdentity;
 	}, [getDraftIdentity]);
@@ -995,6 +1049,83 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		onDraftTextChange('');
 	}, [clearComposerTransientState, onDraftTextChange, resetEditorDocument]);
 
+	const captureSubmissionPayload = useCallback(
+		(draftIdentity = ''): EditorSubmitPayload => {
+			const text = editor.api.string([]);
+			const attachedTools = getAttachedTools(editor);
+			const explicitChoices = attachedTools.map(choice => uiToolChoiceToToolStoreChoice(choice));
+			const conversationChoices = conversationToolsToChoices(conversationToolsState);
+			const webSearchChoices = buildWebSearchChoicesForSubmit(webSearchTemplates);
+			const finalToolChoices = dedupeToolChoices([...explicitChoices, ...conversationChoices, ...webSearchChoices]);
+			const nonSessionSkillRefs = normalizeSkillRefs([
+				...systemPrompt.selectedInstructionSkillRefs,
+				...renderOnlySkillRefs,
+			]);
+			const routedAttachments = workflowAttachmentInputsFromComposer({
+				sourceAttachments: attachments,
+				attachmentHandles,
+				destinations: workflowAttachmentDestinations,
+				destinationByAttachmentKey: workflowAttachmentRoutes,
+			});
+
+			return {
+				text,
+				draftIdentity,
+				continueAfterStaging: submissionMode === 'continuation' && continuationCanContinue,
+				existingAttachmentHandles: routedAttachments.sharedAttachmentHandles,
+				additionalSessionInstructionText: systemPrompt.additionalSessionInstructionText.trim() || undefined,
+				selectedSessionInstructionOverrides:
+					systemPrompt.selectedSessionInstructionOverrides.length > 0
+						? structuredClone(systemPrompt.selectedSessionInstructionOverrides)
+						: undefined,
+				includeModelDefault: systemPrompt.includeModelDefault,
+				attachedTools,
+				attachments: routedAttachments.sharedSourceAttachments,
+				...(routedAttachments.workflowAttachments.length > 0
+					? { workflowAttachments: routedAttachments.workflowAttachments }
+					: {}),
+				toolOutputs,
+				finalToolChoices,
+				mcpContext: mcp.mcpContext,
+				enabledSkillRefs: getCurrentInstalledEnabledSkillRefs(),
+				activeSkillRefs: getCurrentInstalledActiveSkillRefs(),
+				enabledSkillSelections: getCurrentInstalledEnabledSkillSelections(),
+				activeSkillSelections: getCurrentActiveSkillSelections(),
+				workspaceSelection: workspace.getSelectionSnapshot(),
+				workspacePlan: workspace.plan,
+				...(nonSessionSkillRefs.length > 0 ? { nonSessionSkillRefs } : {}),
+				...(toolSelectionIssues.length > 0 ? { unresolvedToolSelections: structuredClone(toolSelectionIssues) } : {}),
+				...(editingMessageId && toolOutputs.length > 0
+					? { carryForwardToolResultIDs: [...new Set(toolOutputs.map(output => output.id).filter(Boolean))] }
+					: {}),
+				...(workflowResultSource ? { workflowResultSource } : {}),
+			};
+		},
+		[
+			attachmentHandles,
+			attachments,
+			continuationCanContinue,
+			conversationToolsState,
+			editingMessageId,
+			editor,
+			getCurrentActiveSkillSelections,
+			getCurrentInstalledActiveSkillRefs,
+			getCurrentInstalledEnabledSkillRefs,
+			getCurrentInstalledEnabledSkillSelections,
+			mcp.mcpContext,
+			renderOnlySkillRefs,
+			submissionMode,
+			systemPrompt,
+			toolOutputs,
+			toolSelectionIssues,
+			webSearchTemplates,
+			workflowAttachmentDestinations,
+			workflowAttachmentRoutes,
+			workflowResultSource,
+			workspace,
+		]
+	);
+
 	const doSubmit = useCallback(async () => {
 		if (submissionBlockedReason) {
 			setSubmitError(submissionBlockedReason);
@@ -1042,63 +1173,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				return;
 			}
 
-			const attachedTools = getAttachedTools(editor);
-			const explicitChoices = attachedTools.map(choice => uiToolChoiceToToolStoreChoice(choice));
-			const conversationChoices = conversationToolsToChoices(conversationToolsState);
-			const webSearchChoices = buildWebSearchChoicesForSubmit(webSearchTemplates);
-			const finalToolChoices = dedupeToolChoices([...explicitChoices, ...conversationChoices, ...webSearchChoices]);
-
-			const preparedMCPContext = mcp.mcpContext;
-
-			const nonSessionSkillRefs = normalizeSkillRefs([
-				...systemPrompt.selectedInstructionSkillRefs,
-				...renderOnlySkillRefs,
-			]);
-			const routedAttachments = workflowAttachmentInputsFromComposer({
-				sourceAttachments: attachments,
-				attachmentHandles,
-				destinations: workflowAttachmentDestinations,
-				destinationByAttachmentKey: workflowAttachmentRoutes,
-			});
-
-			const payload: EditorSubmitPayload = {
-				text: textToSend,
-				draftIdentity: submittedDraftIdentity,
-				continueAfterStaging: submissionMode === 'continuation' && continuationCanContinue,
-				existingAttachmentHandles: routedAttachments.sharedAttachmentHandles,
-				additionalSessionInstructionText: systemPrompt.additionalSessionInstructionText.trim() || undefined,
-				selectedSessionInstructionOverrides:
-					systemPrompt.selectedSessionInstructionOverrides.length > 0
-						? structuredClone(systemPrompt.selectedSessionInstructionOverrides)
-						: undefined,
-				includeModelDefault: systemPrompt.includeModelDefault,
-				attachedTools,
-				attachments: routedAttachments.sharedSourceAttachments,
-				...(routedAttachments.workflowAttachments.length > 0
-					? { workflowAttachments: routedAttachments.workflowAttachments }
-					: {}),
-				toolOutputs: finalToolOutputs,
-				finalToolChoices,
-				mcpContext: preparedMCPContext,
-				enabledSkillRefs: getCurrentInstalledEnabledSkillRefs(),
-				activeSkillRefs: getCurrentInstalledActiveSkillRefs(),
-				enabledSkillSelections: getCurrentInstalledEnabledSkillSelections(),
-				activeSkillSelections: getCurrentActiveSkillSelections(),
-				workspaceSelection: workspace.getSelectionSnapshot(),
-				workspacePlan: workspace.plan,
-				...(nonSessionSkillRefs.length > 0 ? { nonSessionSkillRefs } : {}),
-				...(toolSelectionIssues.length > 0
-					? {
-							unresolvedToolSelections: structuredClone(toolSelectionIssues),
-						}
-					: {}),
-				...(editingMessageId && finalToolOutputs.length > 0
-					? {
-							carryForwardToolResultIDs: [...new Set(finalToolOutputs.map(output => output.id).filter(Boolean))],
-						}
-					: {}),
-				...(workflowResultSource ? { workflowResultSource } : {}),
-			};
+			const payload = captureSubmissionPayload(submittedDraftIdentity);
 
 			try {
 				await onSubmit(payload);
@@ -1108,7 +1183,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			}
 
 			setSubmitError(null);
-			submittedToolChoices = finalToolChoices;
+			submittedToolChoices = payload.finalToolChoices;
 			didSend = true;
 		} finally {
 			setSubmitting(false);
@@ -1128,34 +1203,20 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		attachments,
 		attachmentHandles,
 		clearPreEditSnapshot,
-		workflowAttachmentDestinations,
-		workflowAttachmentRoutes,
+		captureSubmissionPayload,
 		workflowResultSource,
 		closeAllMenus,
-		conversationToolsState,
-		editingMessageId,
 		editor,
-		getCurrentActiveSkillSelections,
-		getCurrentInstalledActiveSkillRefs,
-		getCurrentInstalledEnabledSkillRefs,
-		getCurrentInstalledEnabledSkillSelections,
 		hasContinuationToSend,
 		isInputLocked,
-		continuationCanContinue,
-		submissionMode,
 		isSendButtonEnabled,
 		mcp,
 		onSubmit,
-		renderOnlySkillRefs,
 		resetEditor,
 		setConversationToolsState,
 		setSubmitting,
-		systemPrompt,
 		toolOutputs,
 		submissionBlockedReason,
-		toolSelectionIssues,
-		webSearchTemplates,
-		workspace,
 		workflowInput,
 	]);
 
@@ -1376,6 +1437,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 		onDraftTextChange(editor.api.string([]));
 		handleAttachedToolsChanged();
+		schedulePreparationIntentChange();
 
 		if (submitError) {
 			setSubmitError(null);
@@ -1409,6 +1471,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		restorePreEditContext,
 		submitError,
 		toolOutputs.length,
+		schedulePreparationIntentChange,
 	]);
 
 	const restoreSessionConfiguration = useCallback(
@@ -1514,8 +1577,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			}
 
 			try {
-				const enabledSelections = effectiveArtifactSelections(configuration.skills);
-				const activeSelections = effectiveActiveSkillSelections(configuration.activeSkills);
+				const enabledSelections = sessionArtifactSelectionsFromOverrides(configuration.skills);
+				const activeSelections = sessionActiveSkillSelectionsFromOverrides(configuration.activeSkills);
 
 				await applyInstalledSkillSelectionState(
 					enabledSelections.map(selection => ({
@@ -1614,6 +1677,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			restoreSessionConfiguration,
 			isDraftUnchanged: identity => getDraftIdentityRef.current() === identity,
 			captureDraft,
+			captureSubmissionPayload,
 			restoreDraft: draft => {
 				loadExternalMessage(draft);
 			},
@@ -1630,6 +1694,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			applyConversationToolsFromChoices,
 			applyAttachmentsDrop,
 			captureDraft,
+			captureSubmissionPayload,
 			applySkillSelectionState,
 			applyWebSearchFromChoices,
 			clearPreEditSnapshot,

@@ -7,7 +7,11 @@ import type {
 	WorkflowSelectionRequest,
 } from '@/spec/session/workflow_base';
 import { artifactRefKey } from '@/spec/artifact';
-import { WorkflowBindingTargetFamily, WorkflowOptionAvailability } from '@/spec/session/workflow_base';
+import {
+	WorkflowBindingTargetFamily,
+	WorkflowOptionAvailability,
+	workflowSelectionKey,
+} from '@/spec/session/workflow_base';
 
 import { omitManyKeys } from '@/lib/obj_utils';
 
@@ -19,7 +23,6 @@ import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
-import { workflowSelectionKey } from '@/chats/workflowsession/workflow_input';
 
 interface WorkflowParticipantTargetsModalProps {
 	isOpen: boolean;

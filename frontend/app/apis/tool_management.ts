@@ -1,4 +1,3 @@
-// oxlint-disable typescript/parameter-properties
 import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
 import type { PluginListItem, PluginView } from '@/spec/plugin';
 import type { UIToolCatalogEntry, UIToolSelection, UIToolStoreChoice } from '@/spec/session/ui_tool';
@@ -146,11 +145,15 @@ export function uiToolChoiceFromCatalogEntry(
  * owns accepted tool execution and routes prepared Go, MCP, and Skill bindings.
  */
 export class ToolManagementAPI {
-	constructor(private readonly store: IToolStoreAPI) {}
+	private readonly store: IToolStoreAPI;
 
 	private readonly composerSelectableToolsCatalog = createSharedAsyncCatalog<UIToolCatalogEntry[]>(() =>
 		this.listSelectableToolsUncached()
 	);
+
+	constructor(store: IToolStoreAPI) {
+		this.store = store;
+	}
 
 	listToolPlugins(): Promise<PluginListItem[]> {
 		return this.store.listToolPlugins();
