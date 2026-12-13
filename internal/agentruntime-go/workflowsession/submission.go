@@ -21,23 +21,26 @@ const (
 )
 
 type SessionSubmission struct {
-	CommandID                           basesession.CommandID                  `json:"commandID"`
-	ExecutionID                         ExecutionID                            `json:"executionID"`
-	InputCommandID                      basesession.CommandID                  `json:"inputCommandID,omitempty"`
-	StartCommandID                      basesession.CommandID                  `json:"startCommandID"`
-	Origin                              WorkflowExecutionOrigin                `json:"origin"`
-	Program                             ProgramSnapshot                        `json:"program"`
-	ExecutionLimits                     *ExecutionBudget                       `json:"executionLimits,omitempty"`
-	PreparedInput                       *basesession.PreparedConversationInput `json:"preparedInput,omitempty"`
-	AdmittedInputBoundary               *basesession.ConversationBoundary      `json:"admittedInputBoundary,omitempty"`
-	SessionDefaults                     *basesession.SessionConfiguration      `json:"sessionDefaults,omitempty"`
-	SessionDefaultsCommandID            basesession.CommandID                  `json:"sessionDefaultsCommandID,omitempty"`
-	SessionDefaultsExpectedBaseRevision *basesession.Revision                  `json:"sessionDefaultsExpectedBaseRevision,omitempty"`
-	DestinationPreferenceChanges        []WorkflowDestinationOverride          `json:"destinationPreferenceChanges,omitempty"`
-	State                               SessionSubmissionState                 `json:"state"`
-	Error                               *SanitizedError                        `json:"error,omitempty"`
-	CreatedAt                           time.Time                              `json:"createdAt"`
-	UpdatedAt                           time.Time                              `json:"updatedAt"`
+	CommandID             basesession.CommandID                  `json:"commandID"`
+	ExecutionID           ExecutionID                            `json:"executionID"`
+	InputCommandID        basesession.CommandID                  `json:"inputCommandID,omitempty"`
+	StartCommandID        basesession.CommandID                  `json:"startCommandID"`
+	Origin                WorkflowExecutionOrigin                `json:"origin"`
+	Program               ProgramSnapshot                        `json:"program"`
+	ExecutionLimits       *ExecutionBudget                       `json:"executionLimits,omitempty"`
+	PreparedInput         *basesession.PreparedConversationInput `json:"preparedInput,omitempty"`
+	AdmittedInputBoundary *basesession.ConversationBoundary      `json:"admittedInputBoundary,omitempty"`
+	// SessionDefaults is a separate BaseSession update obligation. It can be
+	// present for foreground and direct-only submissions without changing the
+	// invocation-scoped configuration captured by the submitted Execution.
+	SessionDefaults                     *basesession.SessionConfiguration `json:"sessionDefaults,omitempty"`
+	SessionDefaultsCommandID            basesession.CommandID             `json:"sessionDefaultsCommandID,omitempty"`
+	SessionDefaultsExpectedBaseRevision *basesession.Revision             `json:"sessionDefaultsExpectedBaseRevision,omitempty"`
+	DestinationPreferenceChanges        []WorkflowDestinationOverride     `json:"destinationPreferenceChanges,omitempty"`
+	State                               SessionSubmissionState            `json:"state"`
+	Error                               *SanitizedError                   `json:"error,omitempty"`
+	CreatedAt                           time.Time                         `json:"createdAt"`
+	UpdatedAt                           time.Time                         `json:"updatedAt"`
 }
 
 func (s SessionSubmissionState) Terminal() bool {
@@ -88,11 +91,6 @@ func (s SessionSubmission) Validate(sessionID basesession.SessionID) error {
 		}
 	}
 	if s.SessionDefaults != nil {
-		if s.Origin.Foreground {
-			return errors.New(
-				"foreground workflow submission has duplicate Session default intent",
-			)
-		}
 		if err := basesession.ValidateID(
 			"workflow submission Session defaults command id",
 			string(s.SessionDefaultsCommandID),
@@ -331,11 +329,6 @@ func (r *Runtime) SubmitSessionWork(
 		)
 	}
 	if command.SessionDefaults != nil {
-		if command.Origin.Foreground {
-			return nil, errors.New(
-				"foreground workflow submission cannot carry a second Session defaults command",
-			)
-		}
 		if err := basesession.ValidateID(
 			"workflow submission Session defaults command id",
 			string(command.SessionDefaultsCommandID),
@@ -551,6 +544,9 @@ func (r *Runtime) dispatchSubmission(
 	}
 
 	if submission.SessionDefaults != nil {
+		// The Base default update is an independent durable obligation. It is
+		// delivered before foreground input admission, while the prepared input
+		// retains only invocation-scoped defaults and its conversation boundary.
 		receipt, defaultsErr := service.UpdateSessionConfiguration(
 			ctx,
 			basesession.UpdateSessionConfigurationCommand{

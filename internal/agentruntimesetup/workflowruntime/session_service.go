@@ -14,9 +14,13 @@ import (
 const defaultWorkflowAgentBinding = "primaryAgent"
 
 type SessionServiceConfig struct {
-	DefaultWorkflow     basesession.ArtifactSelection
-	DefaultAgentBinding string
-	Catalog             WorkflowCatalog
+	DefaultWorkflow basesession.ArtifactSelection
+	// OrdinaryMessageWorkflow is the backend-owned selection used by the
+	// frontend Message action. It is separate from DefaultWorkflow because an
+	// application default can be a deliberate process Workflow.
+	OrdinaryMessageWorkflow basesession.ArtifactSelection
+	DefaultAgentBinding     string
+	Catalog                 WorkflowCatalog
 }
 
 type SessionCommandMeta struct {
@@ -104,8 +108,13 @@ type SubmitCommand struct {
 // the enclosing command, so the admitted Execution captures the same
 // effective configuration that becomes the Session default.
 type SessionSubmissionRequest struct {
-	ExecutionID               workflowsessionRuntime.ExecutionID                   `json:"executionID,omitempty"`
-	Input                     SubmitInput                                          `json:"input"`
+	ExecutionID workflowsessionRuntime.ExecutionID `json:"executionID,omitempty"`
+	Input       SubmitInput                        `json:"input"`
+	// Configuration is captured only by this Execution. Omission means use
+	// effective Session defaults. Existing clear and collection override
+	// fields express explicit clears; omission and JSON null do not clear a
+	// persisted Session preference.
+	Configuration             *basesession.SessionConfiguration                    `json:"configuration,omitempty"`
 	Workflow                  *WorkflowSelectionRequest                            `json:"workflowSelection,omitempty"`
 	Bindings                  map[string]basesession.ArtifactSelection             `json:"bindings,omitempty"`
 	Limits                    *SubmitLimits                                        `json:"limits,omitempty"`
@@ -118,14 +127,13 @@ type SessionSubmissionRequest struct {
 func (v SessionSubmissionRequest) submitCommand(
 	meta SessionCommandMeta,
 	sessionID basesession.SessionID,
-	defaults *basesession.SessionConfiguration,
 ) SubmitCommand {
 	return SubmitCommand{
 		Meta:                      meta,
 		SessionID:                 sessionID,
 		ExecutionID:               v.ExecutionID,
 		Input:                     v.Input,
-		Configuration:             defaults,
+		Configuration:             v.Configuration,
 		Workflow:                  v.Workflow,
 		Bindings:                  v.Bindings,
 		Limits:                    v.Limits,
@@ -382,6 +390,18 @@ func NewSessionService(
 	}
 	if config.DefaultAgentBinding == "" {
 		config.DefaultAgentBinding = defaultWorkflowAgentBinding
+	}
+	if config.OrdinaryMessageWorkflow.RootID == "" &&
+		config.OrdinaryMessageWorkflow.ArtifactID == "" {
+		config.OrdinaryMessageWorkflow = config.DefaultWorkflow
+	}
+	if config.OrdinaryMessageWorkflow.RootID != "" ||
+		config.OrdinaryMessageWorkflow.ArtifactID != "" {
+		if err := basesession.ValidateArtifactSelection(
+			config.OrdinaryMessageWorkflow,
+		); err != nil {
+			return nil, err
+		}
 	}
 
 	return &SessionService{
@@ -700,7 +720,6 @@ func (s *SessionService) ApplySessionPreferencesAndSubmit(
 	submission := command.Submission.submitCommand(
 		command.Meta,
 		command.SessionID,
-		command.SessionDefaults,
 	)
 	return s.submit(
 		ctx,
@@ -708,7 +727,8 @@ func (s *SessionService) ApplySessionPreferencesAndSubmit(
 		sessionSubmitOptions{
 			identity:                     command,
 			destinationPreferenceChanges: command.DestinationPreferences,
-			persistDirectSessionDefaults: command.SessionDefaults != nil && !created,
+			sessionDefaults:              command.SessionDefaults,
+			persistSessionDefaults:       command.SessionDefaults != nil && !created,
 		},
 	)
 }
@@ -1403,7 +1423,10 @@ func (s *SessionService) ExecuteWorkItems(
 type sessionSubmitOptions struct {
 	identity                     any
 	destinationPreferenceChanges []workflowsessionRuntime.WorkflowDestinationOverride
-	persistDirectSessionDefaults bool
+	// "sessionDefaults" is persisted through a deterministic Base command. It
+	// is deliberately separate from SubmitCommand.Configuration.
+	sessionDefaults        *basesession.SessionConfiguration
+	persistSessionDefaults bool
 }
 
 func (s *SessionService) submit(
@@ -1522,6 +1545,31 @@ func (s *SessionService) submit(
 	}
 	baseRevisionBeforePreparation := baseSession.Revision
 
+	invocationConfiguration := command.Configuration
+	if invocationConfiguration == nil && options.sessionDefaults != nil {
+		// Saving defaults without an execution override means this Execution
+		// captures the defaults requested by this same public command.
+		invocationConfiguration = options.sessionDefaults
+	}
+
+	var preparedSessionDefaults *basesession.SessionConfiguration
+	if options.persistSessionDefaults && options.sessionDefaults != nil {
+		preparedDefaults, prepareErr := s.base.PrepareInvocationConfiguration(
+			ctx,
+			command.SessionID,
+			*options.sessionDefaults,
+		)
+		if prepareErr != nil {
+			return preparationRejectedReceipt(
+				command.Meta,
+				command.SessionID,
+				SessionCommandRejectionOwnerBase,
+				prepareErr,
+			), nil
+		}
+		preparedSessionDefaults = &preparedDefaults
+	}
+
 	messageInput := command.Input.Message
 	if command.ResultSource != nil {
 		if messageInput == nil {
@@ -1568,7 +1616,7 @@ func (s *SessionService) submit(
 				Owner:                     owner,
 				MessageID:                 basesession.MessageID("workflow-message:" + string(command.Meta.ID)),
 				Input:                     *messageInput,
-				Defaults:                  command.Configuration,
+				InvocationConfiguration:   invocationConfiguration,
 				Boundary:                  &boundary,
 				ReplaceMessageID:          command.ReplaceMessageID,
 				CarryForwardToolResultIDs: command.CarryForwardToolResultIDs,
@@ -1601,12 +1649,11 @@ func (s *SessionService) submit(
 			Conversation: &prepared.ResultBoundary,
 			History:      history,
 		}
-	} else if command.Configuration != nil {
-		var preparedDefaults basesession.SessionConfiguration
+	} else if invocationConfiguration != nil {
 		preparedConfiguration, prepareErr := s.base.PrepareInvocationConfiguration(
 			ctx,
 			command.SessionID,
-			*command.Configuration,
+			*invocationConfiguration,
 		)
 		if prepareErr != nil {
 			return preparationRejectedReceipt(
@@ -1617,17 +1664,7 @@ func (s *SessionService) submit(
 			), nil
 		}
 		effectiveConfiguration = preparedConfiguration
-		preparedDefaults = preparedConfiguration
-		if options.persistDirectSessionDefaults {
-			value := jsonutil.CloneJSONInValue(preparedDefaults)
-			command.Configuration = &value
-		}
-	}
 
-	var preparedDirectSessionDefaults *basesession.SessionConfiguration
-	if options.persistDirectSessionDefaults && preparedInput == nil && command.Configuration != nil {
-		value := jsonutil.CloneJSONInValue(*command.Configuration)
-		preparedDirectSessionDefaults = &value
 	}
 	preferences, _, preferenceErr := s.workflow.GetWorkflowDestinationPreferences(
 		ctx,
@@ -1777,7 +1814,7 @@ func (s *SessionService) submit(
 		sessionDefaultsCommandID            basesession.CommandID
 		sessionDefaultsExpectedBaseRevision *basesession.Revision
 	)
-	if preparedDirectSessionDefaults != nil {
+	if preparedSessionDefaults != nil {
 		sessionDefaultsCommandID = derivedCommandID(
 			command.Meta.ID,
 			"submit-session-defaults",
@@ -1796,7 +1833,7 @@ func (s *SessionService) submit(
 			PreparedInput:                       preparedInput,
 			ExecutionLimits:                     executionLimits,
 			SubmissionIdentity:                  identity,
-			SessionDefaults:                     preparedDirectSessionDefaults,
+			SessionDefaults:                     preparedSessionDefaults,
 			SessionDefaultsCommandID:            sessionDefaultsCommandID,
 			SessionDefaultsExpectedBaseRevision: sessionDefaultsExpectedBaseRevision,
 			DestinationPreferenceChanges: jsonutil.CloneJSONInValue(

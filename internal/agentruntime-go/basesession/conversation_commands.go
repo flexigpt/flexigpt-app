@@ -26,11 +26,16 @@ type MessageProvenance struct {
 }
 
 type PrepareConversationInputRequest struct {
-	SessionID                 SessionID             `json:"sessionID"`
-	Owner                     TurnOwner             `json:"owner"`
-	MessageID                 MessageID             `json:"messageID"`
-	Input                     UserInput             `json:"input"`
-	Defaults                  *SessionConfiguration `json:"defaults,omitempty"`
+	SessionID SessionID `json:"sessionID"`
+	Owner     TurnOwner `json:"owner"`
+	MessageID MessageID `json:"messageID"`
+	Input     UserInput `json:"input"`
+	// Defaults persists a complete BaseSession default configuration when the
+	// prepared input is admitted.
+	Defaults *SessionConfiguration `json:"defaults,omitempty"`
+	// InvocationConfiguration applies only to this prepared interaction. It
+	// must not change durable Session defaults.
+	InvocationConfiguration   *SessionConfiguration `json:"invocationConfiguration,omitempty"`
 	Boundary                  *ConversationBoundary `json:"boundary,omitempty"`
 	ReplaceMessageID          MessageID             `json:"replaceMessageID,omitempty"`
 	CarryForwardToolResultIDs []ToolResultID        `json:"carryForwardToolResultIDs,omitempty"`
@@ -185,6 +190,19 @@ func (r *Runtime) PrepareConversationInput(
 	); err != nil {
 		return PreparedConversationInput{}, err
 	}
+	if request.Defaults != nil &&
+		request.InvocationConfiguration != nil {
+		return PreparedConversationInput{}, errors.New(
+			"conversation input cannot persist Session defaults and use a separate invocation configuration",
+		)
+	}
+	if err := validateTurnAdmission(
+		owner,
+		InteractionScope{},
+		TurnExecutionPolicy{},
+	); err != nil {
+		return PreparedConversationInput{}, err
+	}
 
 	r.mu.RLock()
 	if r.closed {
@@ -211,8 +229,11 @@ func (r *Runtime) PrepareConversationInput(
 
 	boundary := ConversationBoundaryForSession(*session)
 	defaults := jsonutil.CloneJSONInValue(session.Defaults)
+	persistConfiguration := request.Defaults != nil
 	if request.Defaults != nil {
 		defaults = *request.Defaults
+	} else if request.InvocationConfiguration != nil {
+		defaults = *request.InvocationConfiguration
 	}
 	var results []ToolResult
 	if request.ReplaceMessageID != "" {
@@ -260,7 +281,7 @@ func (r *Runtime) PrepareConversationInput(
 		defaults,
 		input,
 		"",
-		request.Defaults != nil,
+		persistConfiguration,
 	)
 	if err != nil {
 		return PreparedConversationInput{}, err

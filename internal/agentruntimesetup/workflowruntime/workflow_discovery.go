@@ -167,14 +167,48 @@ type WorkflowEntryAttachmentDestination struct {
 	Interaction workflowsessionRuntime.WorkflowAttachmentInteraction `json:"interaction,omitempty"`
 }
 
+// WorkflowEntryPresentationMode is a presentation-only entry fact. It does
+// not change Workflow scheduling or admission behavior.
+type WorkflowEntryPresentationMode string
+
+const (
+	WorkflowEntryPresentationModeOrdinaryMessage WorkflowEntryPresentationMode = "ordinaryMessage"
+	WorkflowEntryPresentationModeProcessLaunch   WorkflowEntryPresentationMode = "processLaunch"
+)
+
+// WorkflowEntryPresentation lets the frontend distinguish normal repeated
+// messaging from a deliberate process launch without inspecting Artifact
+// names, Workflow topology, or frontend source metadata.
+type WorkflowEntryPresentation struct {
+	Mode            WorkflowEntryPresentationMode `json:"mode"`
+	MessageWorkflow WorkflowCatalogOption         `json:"messageWorkflow"`
+}
+
+type WorkflowEntryTriggerEvent struct {
+	Event    string                                         `json:"event"`
+	Behavior workflowsessionRuntime.WorkflowTriggerBehavior `json:"behavior"`
+}
+
+type WorkflowEntryTriggerSchedule struct {
+	Calendar string                                        `json:"calendar,omitempty"`
+	Interval workflowsessionRuntime.WorkflowDuration       `json:"interval,omitempty"`
+	TimeZone string                                        `json:"timeZone,omitempty"`
+	Overlap  workflowsessionRuntime.WorkflowTriggerOverlap `json:"overlap"`
+	Missed   workflowsessionRuntime.WorkflowTriggerMissed  `json:"missed"`
+}
+
 type WorkflowEntryTrigger struct {
-	Name        string `json:"name"`
-	DisplayName string `json:"displayName"`
-	Description string `json:"description,omitempty"`
+	Name        string                                     `json:"name"`
+	DisplayName string                                     `json:"displayName"`
+	Description string                                     `json:"description,omitempty"`
+	Kind        workflowsessionRuntime.WorkflowTriggerKind `json:"kind"`
+	Event       *WorkflowEntryTriggerEvent                 `json:"event,omitempty"`
+	Schedule    *WorkflowEntryTriggerSchedule              `json:"schedule,omitempty"`
 }
 
 type WorkflowEntryDescription struct {
 	Workflow               WorkflowCatalogOption                `json:"workflow"`
+	Presentation           WorkflowEntryPresentation            `json:"presentation"`
 	Input                  *WorkflowEntryInput                  `json:"input,omitempty"`
 	Participants           []WorkflowEntryParticipant           `json:"participants"`
 	Destinations           []WorkflowEntryDestination           `json:"destinations"`
@@ -433,8 +467,17 @@ func (s *SessionService) GetWorkflowEntryDescription(
 	if err != nil {
 		return WorkflowEntryDescription{}, err
 	}
+	presentation, err := s.workflowEntryPresentation(
+		ctx,
+		selection.Workflow,
+	)
+	if err != nil {
+		return WorkflowEntryDescription{}, err
+	}
 	if option.Availability == WorkflowOptionAvailabilityUnavailable {
-		return unavailableWorkflowEntryDescription(option), nil
+		description := unavailableWorkflowEntryDescription(option)
+		description.Presentation = presentation
+		return description, nil
 	}
 
 	effectiveConfiguration := basesession.SessionConfiguration{}
@@ -504,7 +547,9 @@ func (s *SessionService) GetWorkflowEntryDescription(
 	if err != nil {
 		return WorkflowEntryDescription{}, err
 	}
-	return workflowEntryDescriptionFromProgram(option, program, binds, destinations), nil
+	description := workflowEntryDescriptionFromProgram(option, program, binds, destinations)
+	description.Presentation = presentation
+	return description, nil
 }
 
 func (s *SessionService) ListWorkflowBindingOptions(
@@ -767,6 +812,11 @@ func (s *SessionService) PrepareWorkflowSubmission(
 		bindingDescriptors,
 		entryDestinations,
 	)
+	summary.Entry.Presentation = entry.Presentation
+
+	if summary.Entry.Presentation.Mode == "" {
+		summary.Entry.Presentation = entry.Presentation
+	}
 
 	names := make([]string, 0, len(program.Targets))
 	for name := range program.Targets {
@@ -852,6 +902,48 @@ func (s *SessionService) workflowCatalogOptionFor(
 		Workflow:     selection,
 		DisplayName:  displayName,
 		Availability: WorkflowOptionAvailabilityAvailable,
+	}, nil
+}
+
+func (s *SessionService) workflowEntryPresentation(
+	ctx context.Context,
+	selected basesession.ArtifactSelection,
+) (WorkflowEntryPresentation, error) {
+	ordinary := s.config.OrdinaryMessageWorkflow
+	if ordinary.RootID == "" && ordinary.ArtifactID == "" {
+		ordinary = s.config.DefaultWorkflow
+	}
+	if err := basesession.ValidateArtifactSelection(ordinary); err != nil {
+		return WorkflowEntryPresentation{}, err
+	}
+
+	messageWorkflow := WorkflowCatalogOption{
+		Workflow:           ordinary,
+		DisplayName:        "Message workflow",
+		Availability:       WorkflowOptionAvailabilityUnavailable,
+		AvailabilityReason: "The configured ordinary-message Workflow is unavailable.",
+	}
+	options, err := s.ListWorkflowOptions(ctx)
+	if err != nil {
+		return WorkflowEntryPresentation{}, err
+	}
+	for _, option := range options {
+		if option.Workflow.RootID != ordinary.RootID ||
+			option.Workflow.ArtifactID != ordinary.ArtifactID {
+			continue
+		}
+		messageWorkflow = option
+		break
+	}
+
+	mode := WorkflowEntryPresentationModeProcessLaunch
+	if selected.RootID == ordinary.RootID &&
+		selected.ArtifactID == ordinary.ArtifactID {
+		mode = WorkflowEntryPresentationModeOrdinaryMessage
+	}
+	return WorkflowEntryPresentation{
+		Mode:            mode,
+		MessageWorkflow: messageWorkflow,
 	}, nil
 }
 
@@ -948,16 +1040,7 @@ func workflowEntryDescriptionFromProgram(
 	}
 
 	for _, trigger := range program.Triggers {
-		output.Triggers = append(
-			output.Triggers,
-			WorkflowEntryTrigger{
-				Name: trigger.Name,
-				DisplayName: workflowParticipantDisplayName(
-					trigger.Name,
-					WorkflowParticipantKindStep,
-				),
-			},
-		)
+		output.Triggers = append(output.Triggers, workflowEntryTriggerFromProgram(trigger))
 	}
 	return output
 }
@@ -973,6 +1056,47 @@ func unavailableWorkflowEntryDescription(
 		AttachmentDestinations: []WorkflowEntryAttachmentDestination{},
 		Triggers:               []WorkflowEntryTrigger{},
 	}
+}
+
+func workflowEntryTriggerFromProgram(
+	trigger workflowsessionRuntime.WorkflowTrigger,
+) WorkflowEntryTrigger {
+	output := WorkflowEntryTrigger{
+		Name: trigger.Name,
+		DisplayName: workflowParticipantDisplayName(
+			trigger.Name,
+			WorkflowParticipantKindStep,
+		),
+		Kind: trigger.Kind(),
+	}
+	if trigger.Event != nil {
+		behavior := trigger.Event.Behavior
+		if behavior == "" {
+			behavior = workflowsessionRuntime.WorkflowTriggerBehaviorStart
+		}
+		output.Event = &WorkflowEntryTriggerEvent{
+			Event:    trigger.Event.Event,
+			Behavior: behavior,
+		}
+	}
+	if trigger.Schedule != nil {
+		overlap := trigger.Schedule.Overlap
+		if overlap == "" {
+			overlap = workflowsessionRuntime.WorkflowTriggerOverlapAllow
+		}
+		missed := trigger.Schedule.Missed
+		if missed.Mode == "" {
+			missed.Mode = workflowsessionRuntime.WorkflowTriggerMissedSkip
+		}
+		output.Schedule = &WorkflowEntryTriggerSchedule{
+			Calendar: trigger.Schedule.Calendar,
+			Interval: trigger.Schedule.Interval,
+			TimeZone: trigger.Schedule.TimeZone,
+			Overlap:  overlap,
+			Missed:   missed,
+		}
+	}
+	return output
 }
 
 func workflowArtifactRef(

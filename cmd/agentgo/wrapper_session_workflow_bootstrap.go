@@ -40,7 +40,11 @@ type WorkflowSessionParams struct {
 	BaseTurns       *basesession.Runtime
 	DirectTools     basesession.DirectToolService
 	DefaultWorkflow basesession.ArtifactSelection
-	Catalog         workflowruntime.WorkflowCatalog
+	// OrdinaryMessageWorkflow must identify the built-in Base Workflow when
+	// an application chooses another Workflow as its default launch process.
+	// Empty retains the DefaultWorkflow fallback for existing composition.
+	OrdinaryMessageWorkflow basesession.ArtifactSelection
+	Catalog                 workflowruntime.WorkflowCatalog
 }
 
 func newWorkflowSessionAdmission(
@@ -162,8 +166,9 @@ func InitComposedWorkflowSessionRuntime(
 		runtimeValue,
 		params.Workflow,
 		workflowruntime.SessionServiceConfig{
-			DefaultWorkflow: params.DefaultWorkflow,
-			Catalog:         catalog,
+			DefaultWorkflow:         params.DefaultWorkflow,
+			OrdinaryMessageWorkflow: params.OrdinaryMessageWorkflow,
+			Catalog:                 catalog,
 		},
 	)
 	if err != nil {

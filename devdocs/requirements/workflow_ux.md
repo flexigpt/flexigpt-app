@@ -1316,12 +1316,19 @@ These helpers do not create an Execution unless the user submits durable Session
   narrower field.
 - `ApplySessionPreferencesAndSubmit` is the one durable WorkflowSession
   command for saving Session defaults, destination preferences, and a new
-  submission. It uses one public `meta.id`; Base configuration and workflow
-  preference subcommands use deterministic internal identities. The accepted
-  receipt can be `pending` while Base input admission or direct-only default
-  persistence completes. The frontend retries only this public command ID and
-  does not sequence create, configuration, destination-preference, and submit
-  commands itself.
+  submission. `submission.configuration` is invocation-scoped, while
+  `sessionDefaults` is a separate optional persistent Session-default update.
+  It uses one public `meta.id`; Base configuration and workflow preference
+  subcommands use deterministic internal identities. The accepted receipt can
+  be `pending` while Base input admission or default persistence completes.
+  The frontend retries only this public command ID and does not sequence
+  create, configuration, destination-preference, and submit commands itself.
+- `WorkflowEntryDescription.presentation` reports whether the selected entry
+  is ordinary repeated messaging or a deliberate process launch. It also
+  provides the backend-owned Workflow selection for the Message action.
+- `WorkflowEntryDescription.triggers` reports static event delivery or
+  schedule timing facts before trigger registration. Registered trigger
+  projections add current occurrence facts after registration.
 
 ### Source review status
 
@@ -1402,30 +1409,72 @@ details, Workspace details, and MCP management.
 
 #### Invocation configuration in atomic admission
 
-The exposed `WorkflowSessionSubmissionRequest` has no invocation-scoped
-configuration member. Its enclosing
-`WorkflowApplySessionPreferencesAndSubmitCommand` exposes `sessionDefaults`.
-These fields cannot represent a new Session with execution-only shared
-overrides without also saving those overrides as Session defaults.
+The atomic contract now has two independent inputs:
 
-The atomic admission contract must accept invocation-scoped configuration
-separately from optional Session-default changes. It must preserve omission,
-explicit clear, and consumer override semantics. Duplicate lookup must retain
-the original public command identity and request value.
+- `ApplySessionPreferencesAndSubmit.sessionDefaults` is an optional durable
+  Session-default update.
+- `ApplySessionPreferencesAndSubmit.submission.configuration` is an optional
+  execution-only configuration for the submitted Execution.
 
-Until that contract is exposed, new execution-only Session admission requires
-the existing CreateSession followed by Submit path. Existing Session
-execution-only submission uses Submit without updating Session defaults.
-Explicit Session-default submission uses the atomic command.
+When `submission.configuration` is omitted, the submitted Execution uses the
+current Session defaults. If the same command supplies `sessionDefaults`, the
+Execution uses those new defaults. When `submission.configuration` is
+supplied, it takes precedence for that Execution and is never stored as a
+Session default.
+
+For foreground work, WorkflowSession persists `sessionDefaults` with its
+deterministic internal Base command identity before it admits the user
+message. The message retains its exact conversation boundary, and its
+invocation configuration remains execution-scoped. This preserves the
+existing behavior where settings can save even if a later message admission
+fails.
+
+Frontend consumption:
+
+- Put temporary shared composer settings in `submission.configuration`.
+- Put settings selected by an explicit “Use as conversation defaults” action
+  in `sessionDefaults`.
+- Both fields can be present in one request.
+- Omit `submission.configuration` to inherit. Use the established Base
+  configuration `clear` fields and collection override modes for an explicit
+  clear. Omission and JSON `null` do not mean clear.
+- Retry the same public `meta.id` with the same complete request after an
+  interrupted response. The frontend must not retry internal Base command
+  identities or issue its own configuration-update sequence.
 
 #### Entry presentation facts
 
-The entry description needs an explicit backend-owned presentation fact that
-distinguishes ordinary repeated messaging from deliberate process launch.
-The frontend uses this fact for post-acceptance launch rearming and the
-Message action, not for scheduling or validation.
+`WorkflowEntryDescription.presentation` is backend-owned presentation data:
 
-Trigger entry descriptions also need the timing and delivery facts required
-for review before registration. The current `WorkflowEntryTrigger` contains
-only name, display name, and description; registered-trigger timing is
-available only after registration.
+- `presentation.mode` is `ordinaryMessage` or `processLaunch`.
+- `presentation.messageWorkflow` is the catalog option that the Message action
+  must select. It includes availability and the canonical Workflow selection.
+
+The application setup supplies `OrdinaryMessageWorkflow` as the built-in Base
+Workflow. Existing composition falls back to `DefaultWorkflow`, but setup must
+supply `OrdinaryMessageWorkflow` when the configured default is a deliberate
+process Workflow.
+
+Frontend consumption:
+
+- When `presentation.mode` is `ordinaryMessage`, keep the composer ready for
+  the next message after durable acceptance.
+- When it is `processLaunch`, disarm the prior launch after acceptance and
+  require the user to select New execution before another process launch.
+- The Message action uses
+  `presentation.messageWorkflow.workflow` with `SelectWorkflow`. It must not
+  classify Workflows from Artifact names, guessed topology, or frontend source
+  inspection.
+- Disable Message when `presentation.messageWorkflow.availability` is
+  `unavailable`, and show its `availabilityReason`.
+
+Each `WorkflowEntryDescription.triggers` item now contains:
+
+- `kind`.
+- For event triggers, `event.event` and the effective `event.behavior`.
+- For schedule triggers, `schedule.calendar`, `schedule.interval`,
+  `schedule.timeZone`, effective `schedule.overlap`, and `schedule.missed`.
+
+These are declaration facts for pre-registration review. They intentionally do
+not include `nextOccurrence` or `lastOccurrence`. After registration, consume
+`TriggerRegistrationPresentation.schedule` for those runtime occurrence facts.
