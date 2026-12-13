@@ -40,6 +40,10 @@ type WorkflowSessionParams struct {
 	BaseTurns       *basesession.Runtime
 	DirectTools     basesession.DirectToolService
 	DefaultWorkflow basesession.ArtifactSelection
+	// DefaultModelResolver supplies the configured application-default Model
+	// only when an admitted Model-bearing Workflow has no explicit, Workflow,
+	// or selected-Agent Model.
+	DefaultModelResolver workflowruntime.ApplicationDefaultModelResolver
 	// OrdinaryMessageWorkflow must identify the built-in Base Workflow when
 	// an application chooses another Workflow as its default launch process.
 	// Empty retains the DefaultWorkflow fallback for existing composition.
@@ -115,10 +119,14 @@ func InitComposedWorkflowSessionRuntime(
 	if wrapper == nil ||
 		store == nil ||
 		params.Workflow == nil ||
-		params.BaseTurns == nil {
+		params.BaseTurns == nil ||
+		params.DefaultModelResolver == nil {
 		return errWorkflowSessionDependencies
 	}
 
+	params.Workflow.SetApplicationDefaultModelResolver(
+		params.DefaultModelResolver,
+	)
 	baseBinder, err := workflowsessionRuntime.NewBaseToolBinder(
 		params.DirectTools,
 	)

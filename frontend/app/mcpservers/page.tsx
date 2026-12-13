@@ -112,6 +112,8 @@ export default function MCPServersPage() {
 		return () => {
 			mountedRef.current = false;
 			loadIDRef.current += 1;
+			// Issue reported: The ref's value `.current` is accessed directly in the effect cleanup function.
+			// help: The ref value will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by react, copy it to a variable inside the effect and use that variable in the cleanup function.
 			// oxlint-disable-next-line react-hooks/exhaustive-deps
 			pluginLoadsRef.current.clear();
 		};
@@ -673,6 +675,7 @@ export default function MCPServersPage() {
 			return;
 		}
 
+		// Issue reported: Avoid storing derived state. Instead, compute `alertMessage` during render.
 		// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
 		openAuthorizationURL(selectedOAuth.server.ref, url, true);
 	}, [oauthTarget, openAuthorizationURL, selectedOAuth]);

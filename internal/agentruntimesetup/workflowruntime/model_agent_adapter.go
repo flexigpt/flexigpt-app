@@ -3,6 +3,7 @@ package workflowruntime
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
@@ -206,7 +207,9 @@ func (a *ModelAgentInvocationAdapter) ResolveWorkflowAgentOwnerModel(
 		}
 		return model, nil
 	}
-	return basesession.ArtifactPin{}, errors.New(
+	return basesession.ArtifactPin{}, fmt.Errorf(
+		"%w: %s",
+		ErrAgentModelUnavailable,
 		"workflow agent target has no selected model capability",
 	)
 }
@@ -241,6 +244,34 @@ func (a *ModelAgentInvocationAdapter) PrepareWorkflowAgentCallInvocation(
 	agent basesession.ArtifactPin,
 	defaults basesession.InvocationDefaults,
 ) (basesession.PreparedContributionPlan, error) {
+	return a.prepareWorkflowAgentCallInvocation(
+		ctx,
+		agent,
+		defaults,
+		nil,
+	)
+}
+
+func (a *ModelAgentInvocationAdapter) PrepareWorkflowAgentCallInvocationWithFallback(
+	ctx context.Context,
+	agent basesession.ArtifactPin,
+	defaults basesession.InvocationDefaults,
+	fallback basesession.ArtifactSelection,
+) (basesession.PreparedContributionPlan, error) {
+	return a.prepareWorkflowAgentCallInvocation(
+		ctx,
+		agent,
+		defaults,
+		&fallback,
+	)
+}
+
+func (a *ModelAgentInvocationAdapter) prepareWorkflowAgentCallInvocation(
+	ctx context.Context,
+	agent basesession.ArtifactPin,
+	defaults basesession.InvocationDefaults,
+	fallback *basesession.ArtifactSelection,
+) (basesession.PreparedContributionPlan, error) {
 	if a == nil || a.contributions == nil {
 		return basesession.PreparedContributionPlan{}, errors.New(
 			"workflow contribution runtime is unavailable",
@@ -252,6 +283,7 @@ func (a *ModelAgentInvocationAdapter) PrepareWorkflowAgentCallInvocation(
 		contributionruntime.Request{
 			Agent:         &selection,
 			SpecificOwner: basesession.ConfigurationOwnerInvocation,
+			FallbackModel: fallback,
 			Defaults:      &defaults,
 		},
 	)

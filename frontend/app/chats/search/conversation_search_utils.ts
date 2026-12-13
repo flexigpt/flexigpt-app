@@ -26,21 +26,20 @@ export function sessionSearchDate(session: SessionListItem): Date {
 	return new Date(Number.isFinite(created) ? created : 0);
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters
-export function uniqBy<T, K>(items: T[], getKey: (item: T) => K): T[] {
-	const seen = new Set<K>();
+export function uniqBy<T>(items: T[], getKey: (item: T) => PropertyKey): T[] {
+	const seen = new Set<PropertyKey>();
 	return items.filter(item => {
 		const key = getKey(item);
 		if (seen.has(key)) {
 			return false;
 		}
+
 		seen.add(key);
 		return true;
 	});
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters
-export function mergeUniqBy<T, K>(left: T[], right: T[], getKey: (item: T) => K): T[] {
+export function mergeUniqBy<T>(left: T[], right: T[], getKey: (item: T) => PropertyKey): T[] {
 	return uniqBy([...left, ...right], getKey);
 }
 

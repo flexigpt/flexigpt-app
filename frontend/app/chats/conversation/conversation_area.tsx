@@ -3134,8 +3134,8 @@ function ConversationAreaInner(
 					onClose={() => {
 						setTriggersOpen(false);
 					}}
-					onRegister={triggerName => {
-						runSessionAction(() => registerWorkflowTrigger(triggerName));
+					onRegister={(triggerName, replaceTriggerIDs) => {
+						runSessionAction(() => registerWorkflowTrigger(triggerName, replaceTriggerIDs));
 					}}
 					onSetState={(triggerID, state) => {
 						runSessionAction(() => setWorkflowTriggerState(triggerID, state));

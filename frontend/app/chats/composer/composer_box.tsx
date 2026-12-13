@@ -2,7 +2,7 @@ import { forwardRef, memo, useCallback, useImperativeHandle, useLayoutEffect, us
 
 import type { ArtifactRef } from '@/spec/artifact';
 import type { AttachmentsDroppedPayload } from '@/spec/attachment';
-import type { Continuation, SessionConfiguration } from '@/spec/session/base';
+import type { Continuation, SessionConfiguration, SessionInvocationDefaultsOverride } from '@/spec/session/base';
 import type { SessionID } from '@/spec/session/base_core';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import type { UIToolCall, UIToolOutput, UIToolStoreChoice } from '@/spec/session/ui_tool';
@@ -30,6 +30,7 @@ import { ContextBar } from '@/chats/composer/editor/editor_context_bar';
 import { useComposerContextState } from '@/chats/composer/editor/use_editor_context_state';
 import { RestoreRequestGuard } from '@/chats/composer/restore_request_guard';
 import { useSystemPrompt } from '@/chats/composer/skills/use_system_prompt';
+import { workflowDestinationConfigurationFromSessionConfiguration } from '@/chats/workflowsession/base_configuration';
 import { WorkflowAdditionalInputModal } from '@/chats/workflowsession/workflow_additional_input_modal';
 import { WorkflowDestinationPreferencesModal } from '@/chats/workflowsession/workflow_destination_preferences_modal';
 import { workflowInputJSON } from '@/chats/workflowsession/workflow_input';
@@ -213,6 +214,18 @@ export const ComposerBox = memo(
 			composerText,
 			composerPreparationConfigurationKey
 		);
+		const modelReadinessBlockedReason =
+			!allowContinuationInput &&
+			composerContext.modelOptionsLoaded &&
+			!composerContext.hasRunnableModel &&
+			workflowDraft.modelRequirementLoading
+				? 'Checking whether this Workflow needs a runnable Model.'
+				: !allowContinuationInput &&
+					  composerContext.modelOptionsLoaded &&
+					  !composerContext.hasRunnableModel &&
+					  workflowDraft.requiresModel === true
+					? 'This Workflow needs a runnable Model. Configure or select a Model before starting this execution.'
+					: undefined;
 
 		const enrichWorkflowSubmissionPayload = useCallback(
 			(payload: EditorSubmitPayload, forPreparation = false): EditorSubmitPayload => {
@@ -243,6 +256,21 @@ export const ComposerBox = memo(
 				workflowDraft,
 			]
 		);
+
+		const captureWorkflowDestinationConfiguration = useCallback(async (): Promise<
+			SessionInvocationDefaultsOverride | undefined
+		> => {
+			const payload = editorAreaRef.current?.captureSubmissionPayload('workflow-destination-configuration');
+			if (!payload) {
+				return undefined;
+			}
+
+			const intent = await buildWorkflowSessionSubmissionIntent(
+				enrichWorkflowSubmissionPayload(payload),
+				composerContext.modelOptions
+			);
+			return workflowDestinationConfigurationFromSessionConfiguration(intent.configuration);
+		}, [composerContext.modelOptions, enrichWorkflowSubmissionPayload]);
 
 		useLayoutEffect(() => {
 			const request = async (): Promise<WorkflowPreparationRequest | undefined> => {
@@ -648,7 +676,9 @@ export const ComposerBox = memo(
 							? 'A submission needs confirmation. Retry the original submission.'
 							: workflowDraft.launchState === UIWorkflowSessionLaunchState.Disarmed
 								? 'Select New execution or Message before starting another process execution.'
-								: undefined
+								: modelReadinessBlockedReason
+									? modelReadinessBlockedReason
+									: undefined
 					}
 					onDraftTextChange={setComposerText}
 					onPreparationIntentChange={requestPreparation}
@@ -713,6 +743,7 @@ export const ComposerBox = memo(
 					sessionID={sessionID}
 					draft={workflowDraft}
 					onPersist={onPersistWorkflowDestinationPreferences}
+					onCaptureConfiguration={captureWorkflowDestinationConfiguration}
 					onClose={() => {
 						setDestinationPreferencesOpen(false);
 					}}

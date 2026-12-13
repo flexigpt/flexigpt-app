@@ -27,7 +27,10 @@ const (
 	InterpreterVersion = workflowsessionRuntime.WorkflowInterpreterVersion
 )
 
-var ErrBindingUnavailable = errors.New("workflow target binding is unavailable")
+var (
+	ErrBindingUnavailable    = errors.New("workflow target binding is unavailable")
+	ErrAgentModelUnavailable = errors.New("workflow agent has no effective Model")
+)
 
 // WorkflowToolPreparer captures the immutable Base Tool binding for a direct
 // Workflow Tool target. It also identifies provider-managed SDK Tools, which
@@ -128,12 +131,32 @@ type WorkflowCallInvocationTargetAdapter interface {
 	) (basesession.PreparedContributionPlan, error)
 }
 
+// WorkflowAgentFallbackCallInvocationTargetAdapter extends the normal Agent
+// preparation boundary. It applies the application Model fallback only when
+// the explicit invocation and selected Agent contribute no effective Model.
+type WorkflowAgentFallbackCallInvocationTargetAdapter interface {
+	PrepareWorkflowAgentCallInvocationWithFallback(
+		ctx context.Context,
+		agent basesession.ArtifactPin,
+		defaults basesession.InvocationDefaults,
+		fallback basesession.ArtifactSelection,
+	) (basesession.PreparedContributionPlan, error)
+}
+
+// ApplicationDefaultModelResolver supplies the configured application default
+// Model selection. It does not expose credentials, Providers, or runtime
+// configuration.
+type ApplicationDefaultModelResolver interface {
+	ResolveApplicationDefaultModel() (*basesession.ArtifactSelection, error)
+}
+
 type Admission struct {
-	workflows   *workflowAPI.Service
-	artifacts   artifact.API
-	tools       WorkflowToolPreparer
-	mcpTools    WorkflowMCPToolPreparer
-	invocations WorkflowInvocationTargetAdapter
+	workflows            *workflowAPI.Service
+	artifacts            artifact.API
+	tools                WorkflowToolPreparer
+	mcpTools             WorkflowMCPToolPreparer
+	invocations          WorkflowInvocationTargetAdapter
+	defaultModelResolver ApplicationDefaultModelResolver
 }
 
 func NewAdmission(
@@ -165,6 +188,17 @@ func NewAdmission(
 		mcpTools:    mcpTools,
 		invocations: invocations,
 	}, nil
+}
+
+// SetApplicationDefaultModelResolver is startup-only composition. The
+// resolver remains outside Workflow Runtime and is consulted only while
+// admission prepares a Model-bearing invocation.
+func (a *Admission) SetApplicationDefaultModelResolver(
+	resolver ApplicationDefaultModelResolver,
+) {
+	if a != nil {
+		a.defaultModelResolver = resolver
+	}
 }
 
 // PreparationRequest is the setup-owned request for one input-bound Workflow
@@ -469,6 +503,37 @@ func (c *workflowAdmissionClosure) workflow(
 	return value, found
 }
 
+func (a *Admission) applicationDefaultModel(
+	ctx context.Context,
+) (*basesession.ArtifactSelection, error) {
+	if a == nil || a.defaultModelResolver == nil {
+		return nil, nil
+	}
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+	}
+
+	selection, err := a.defaultModelResolver.ResolveApplicationDefaultModel()
+	if err != nil {
+		return nil, err
+	}
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+	}
+	if selection == nil {
+		return nil, nil
+	}
+	if err := basesession.ValidateArtifactSelection(*selection); err != nil {
+		return nil, err
+	}
+	value := *selection
+	return &value, nil
+}
+
 // admitRoot resolves one root Workflow plan, then compiles it from its
 // planning-owned closure. Nested Workflows use typed closure facts and never
 // call ResolvePlan recursively.
@@ -621,9 +686,8 @@ func (a *Admission) admitPlanned(
 	}
 
 	if inputBound || prepareInvocationTemplates {
-		if err := prepareWorkflowLLMInvocations(
+		if err := a.prepareWorkflowLLMInvocations(
 			ctx,
-			a.invocations,
 			defaults,
 			plan.facts.Inventory,
 			&program,

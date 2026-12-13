@@ -694,6 +694,46 @@ Examples:
 
 Omission, empty string, zero, `false`, empty collections, and `null` retain their contract meanings.
 
+#### `PrimaryTextDestination` frontend contract
+
+`WorkflowEntryDescription.input.primaryTextDestination` is the only contract
+that maps composer text into Workflow business input. The frontend must not
+infer this mapping from names such as `message`, `prompt`, `request`, or
+`text`.
+
+- A non-null value is an RFC 6901 JSON Pointer into `Submit.input.data`.
+- A non-empty value such as `/request` identifies a declared string property.
+- An empty string identifies a root string Workflow input.
+- A missing or `null` value means that composer text has no Workflow business-input destination.
+- The frontend must test for `null` or `undefined`, not truthiness. The empty
+  string is a valid root-input destination.
+- The frontend writes the composer text at that pointer before it sends
+  `Submit`. It can hide that same field from the additional-input modal.
+- `input.message` remains a separate explicit shared-conversation value. The
+  backend does not copy primary business text into `input.message`, or the
+  reverse. The selected Workflow determines whether the UI sends one or both.
+- The frontend preserves an intentionally empty composer value. It must not
+  omit a declared destination because its text is an empty string.
+
+Workflow authors declare an object-field destination in the input schema:
+
+    {
+      "type": "object",
+      "x-flexigpt-primaryTextDestination": "/request",
+      "properties": {
+        "request": { "type": "string" },
+        "environment": { "type": "string" }
+      },
+      "required": ["request"]
+    }
+
+A root schema with `type: "string"` exposes the root destination automatically
+as `""`. For object inputs, the declared pointer must resolve through named
+schema `properties` to a string-compatible schema. Array indexes, missing
+properties, malformed pointer escapes, and non-string targets make the input
+description unavailable. The UI then presents the normal input-description
+repair state and does not guess a fallback field.
+
 A business field named “model” remains a business field.
 
 ### 5.5 Attach files, folders, links, and other context
@@ -1280,3 +1320,81 @@ MCP Apps retain:
 User direct Tool utilities retain their supported session-free request-response lifecycle.
 
 These helpers do not create an Execution unless the user submits durable Session work.
+
+## 6. Delivery status and remaining backend dependency
+
+### 6.1 Current frontend status
+
+The frontend uses `WorkflowSession` as the sole durable Session boundary.
+Browser storage contains only tab identity and selected-tab persistence. It
+does not contain accepted Session, Execution, Turn, wait, continuation, or
+composer-draft facts.
+
+The composer now:
+
+- Uses backend entry descriptions for Workflow selection, additional input,
+  attachment destinations, bindings, destinations, and Model-bearing work.
+- Does not show additional business input for an entry whose schema is
+  `true`, including Base Workflow ordinary messaging.
+- Disables only known Model-bearing submissions when the existing Model
+  catalog reports no runnable Model. Direct-only Workflows remain available.
+- Captures current explicit shared execution configuration into an applicable
+  named destination through the typed destination-preference contract.
+- Preserves omitted limits as omitted request fields.
+
+Trigger replacement now forwards the registration identity to the existing
+`replaceTriggerIDs` command field. A replacement updates the captured trigger
+identity instead of creating an unrelated registration.
+
+Session observation compares Base and Workflow versions as independent owner
+vectors. A newer Base stream update is not rejected because an unrelated
+Workflow owner version did not advance.
+
+### 6.2 B11: application-default Model fallback
+
+Status: backend implementation is complete when startup supplies the required
+default-Model resolver.
+
+For Model-bearing Workflow admission, the backend must resolve the effective
+Model in this order:
+
+- Explicit applicable consumer selection.
+- Workflow or selected Agent selection.
+- Configured application default Model.
+
+The backend now applies this order during authoritative Workflow preparation:
+
+- Explicit invocation and Conversation configuration remain highest priority.
+- A selected Agent contributes its Model when no explicit consumer Model is set.
+- The private `modelAggregateDefaultModelResolver` adapts the existing
+  `ModelAggregateWrapper.GetDefaultModel` result only when both prior sources
+  omit a Model.
+- Fixed Model and provider-managed Tool owners remain authoritative.
+- Direct-only Workflows do not resolve a Model fallback and remain available
+  when no runnable Model exists.
+
+`WorkflowSessionWrapper.ResolveApplicationDefaultModel` is the public
+WorkflowSession read boundary for this selection. It delegates through
+`SessionService` and Workflow admission. It does not duplicate Model
+preference resolution and does not persist a user override.
+
+Application composition passes
+`newModelAggregateDefaultModelResolver(modelAggregateWrapper)` as
+`WorkflowSessionParams.DefaultModelResolver`. The composed WorkflowSession
+bootstrap requires that dependency. The frontend normally uses
+`PrepareWorkflowSubmission`, not this direct read, for composer readiness.
+
+The frontend consumes `PrepareWorkflowSubmission.destinations[].model`:
+
+- `required` means that the destination can invoke a Model, Agent, or
+  provider-managed Tool.
+- `ready` means authoritative preparation resolved an effective Model.
+- `selection`, `displayName`, and `source` describe the prepared value. The
+  frontend displays these facts but does not save the fallback as a user
+  override.
+- `reason` explains why a required Model destination is not ready.
+
+`effectiveModelCount` counts ready Model-bearing destinations. The composer
+uses destination `model.required` and `model.ready` with preparation
+diagnostics. It does not disable direct-only Workflows merely because the
+Model catalog is empty.

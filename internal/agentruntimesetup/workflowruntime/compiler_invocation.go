@@ -406,9 +406,8 @@ func workflowCallAtDeclarationPath(
 	return found
 }
 
-func prepareWorkflowLLMInvocations(
+func (a *Admission) prepareWorkflowLLMInvocations(
 	ctx context.Context,
-	invocations WorkflowInvocationTargetAdapter,
 	invocationDefaults *basesession.InvocationDefaults,
 	inventory workflowAPI.Inventory,
 	program *workflowsessionRuntime.WorkflowProgram,
@@ -455,8 +454,8 @@ func prepareWorkflowLLMInvocations(
 
 		// Direct-only Workflow programs do not require a Model or Agent
 		// adapter. Require it only at an actual typed Base Turn boundary.
-		callPreparer, hasCallPreparer := invocations.(WorkflowCallInvocationTargetAdapter)
-		if invocations == nil || !hasCallPreparer {
+		callPreparer, hasCallPreparer := a.invocations.(WorkflowCallInvocationTargetAdapter)
+		if a.invocations == nil || !hasCallPreparer {
 			return errors.New(
 				"workflow model and agent invocation preparation is unavailable",
 			)
@@ -524,9 +523,41 @@ func prepareWorkflowLLMInvocations(
 			case workflowsessionRuntime.WorkflowTargetAgent:
 				if target.Artifact != nil {
 					prepared, err = callPreparer.PrepareWorkflowAgentCallInvocation(
-						ctx, *target.Artifact, capturedDefaults,
+						ctx,
+						*target.Artifact,
+						capturedDefaults,
 					)
 					handled = true
+					if err == nil && prepared.Model == nil {
+						fallback, fallbackErr := a.applicationDefaultModel(ctx)
+						if fallbackErr != nil {
+							return fmt.Errorf(
+								"model_selection_missing: workflow call %q application default Model: %w",
+								callSite.Path,
+								fallbackErr,
+							)
+						}
+						if fallback == nil {
+							return fmt.Errorf(
+								"model_selection_missing: workflow call %q Agent target has no effective Model selection",
+								callSite.Path,
+							)
+						}
+						fallbackPreparer, supportsFallback := callPreparer.(WorkflowAgentFallbackCallInvocationTargetAdapter)
+						if !supportsFallback {
+							return fmt.Errorf(
+								"workflow call %q cannot apply the application default Model",
+								callSite.Path,
+							)
+						}
+						prepared, err = fallbackPreparer.
+							PrepareWorkflowAgentCallInvocationWithFallback(
+								ctx,
+								*target.Artifact,
+								capturedDefaults,
+								*fallback,
+							)
+					}
 				}
 			case workflowsessionRuntime.WorkflowTargetProviderTool:
 				if target.ProviderTool != nil {
@@ -544,6 +575,14 @@ func prepareWorkflowLLMInvocations(
 				return fmt.Errorf(
 					"workflow call %q target %q contribution preparation: %w",
 					callSite.Path, targetName, err,
+				)
+			}
+			if target.Kind == workflowsessionRuntime.WorkflowTargetAgent &&
+				prepared.Model == nil {
+				return fmt.Errorf(
+					"model_selection_missing: workflow call %q Agent target %q has no effective Model selection",
+					callSite.Path,
+					targetName,
 				)
 			}
 			invocation.PreparedTargets[targetName] = prepared

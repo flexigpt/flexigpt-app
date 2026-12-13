@@ -28,7 +28,8 @@ import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
 
 import { MessageContentCard } from '@/chats/messages/message_content_card';
-import { mediaItemsFromToolOutputItems, MessageMediaContent } from '@/chats/messages/message_media_content';
+import { MessageMediaContent } from '@/chats/messages/message_media_content';
+import { mediaItemsFromToolOutputItems } from '@/chats/messages/message_media_utils';
 
 function buildToolOutputItemLabel(item: UIToolOutputUnion, index: number): string {
 	switch (item.kind) {

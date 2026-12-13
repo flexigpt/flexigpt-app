@@ -105,7 +105,7 @@ import type {
 	UserMessageSkillTemplatePreparationRequest,
 	UserMessageSkillTemplateResult,
 } from '@/spec/session/base';
-import type { SessionID, TurnID } from '@/spec/session/base_core';
+import type { SessionArtifactSelection, SessionID, TurnID } from '@/spec/session/base_core';
 import type {
 	MCPAppExecuteToolCommand,
 	MCPAppOpenViewCommand,
@@ -347,6 +347,12 @@ export interface IWorkflowSessionTransportAPI {
 	): Promise<WorkflowSessionCommandReceipt>;
 
 	listWorkflowDestinationOptions(request: WorkflowDestinationOptionRequest): Promise<WorkflowDestinationTargetChoice[]>;
+	/**
+	 * resolveApplicationDefaultModel implements the WorkflowSession setup
+	 * boundary. It exposes only the current effective Artifact selection and
+	 * never exposes Provider credentials or runtime Model configuration.
+	 */
+	resolveApplicationDefaultModel(): Promise<SessionArtifactSelection>;
 }
 
 export interface IModelStoreAPI {

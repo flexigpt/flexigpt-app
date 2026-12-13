@@ -8,6 +8,7 @@ import type {
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
+import { compactWorkflowSubmissionLimits } from '@/chats/workflowsession/workflow_limits';
 import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_base_intent';
 
 export interface WorkflowSessionSubmissionIntent {
@@ -31,6 +32,7 @@ export async function buildWorkflowSessionSubmissionIntent(
 		(message.attachmentReferences?.length ?? 0) > 0 ||
 		(message.appContext?.length ?? 0) > 0 ||
 		payload.workflowResultSource !== undefined;
+	const limits = compactWorkflowSubmissionLimits(payload.workflowLimits);
 
 	return {
 		configuration: base.configuration,
@@ -40,7 +42,7 @@ export async function buildWorkflowSessionSubmissionIntent(
 			...(payload.workflowAttachments?.length ? { attachments: payload.workflowAttachments } : {}),
 		},
 		...(payload.workflowSelection ? { workflowSelection: payload.workflowSelection } : {}),
-		...(payload.workflowLimits ? { limits: payload.workflowLimits } : {}),
+		...(limits ? { limits } : {}),
 		...(payload.workflowResultSource ? { resultSource: payload.workflowResultSource } : {}),
 		...(payload.workflowDestinationOverrides?.length
 			? { destinationOverrides: payload.workflowDestinationOverrides }

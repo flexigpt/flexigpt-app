@@ -1,4 +1,4 @@
-import type { Value } from 'platejs';
+import type { TText, Value } from 'platejs';
 import type { PlateEditor } from 'platejs/react';
 import { NodeApi } from 'platejs';
 
@@ -7,9 +7,7 @@ export const LARGE_TEXT_AUTOCHUNK_THRESHOLD_CHARS = 10000; // start chunking onc
 export const LARGE_TEXT_AUTODECHUNK_THRESHOLD_CHARS = 5000; // merge back once it shrinks below this
 export const LARGE_TEXT_CHUNK_SIZE = 1600; // each leaf ~1.2k chars; adjust 800–2000 based on taste
 
-// oxlint-disable-next-line typescript/consistent-type-definitions
-type ChunkedTextNode = {
-	text: string;
+type ChunkedTextNode = TText & {
 	__chunk: number;
 };
 const NON_WHITESPACE_RE = /\S/;

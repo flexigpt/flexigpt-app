@@ -687,7 +687,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	useEffect(() => {
 		for (const tab of tabs) {
 			if (tab.sessionID) {
-				// Issue reported for this disable: Avoid storing derived state. Instead, compute `mountedInputTabIds` during render
+				// Issue reported: Avoid storing derived state. Instead, compute `mountedInputTabIds` during render.
 				// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
 				ensureSessionObserver(tab.tabId, tab.sessionID);
 			}

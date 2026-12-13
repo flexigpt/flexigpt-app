@@ -81,9 +81,13 @@ func WithMCPContributionPreparer(preparer MCPContributionPreparer) Option {
 }
 
 type Request struct {
-	Model              *basesession.ArtifactSelection
-	Agent              *basesession.ArtifactSelection
-	Workspace          *basesession.ArtifactSelection
+	Model     *basesession.ArtifactSelection
+	Agent     *basesession.ArtifactSelection
+	Workspace *basesession.ArtifactSelection
+	// FallbackModel is the application default Model. It is considered only
+	// after explicit invocation and Session selections and after the selected
+	// Agent has contributed its own Model.
+	FallbackModel      *basesession.ArtifactSelection
 	WorkspaceOverrides basesession.WorkspaceSelectionOverrides
 	Defaults           *basesession.InvocationDefaults
 	DefaultsOverride   *basesession.InvocationDefaultsOverride
@@ -336,6 +340,25 @@ func (p *Preparer) Prepare(
 			return basesession.PreparedContributionPlan{}, err
 		}
 		inheritedWorkspace = workspace
+	}
+	if output.Model == nil && request.FallbackModel != nil {
+		modelPin, modelErr := p.pinSelection(
+			ctx,
+			*request.FallbackModel,
+		)
+		if modelErr != nil {
+			return basesession.PreparedContributionPlan{}, modelErr
+		}
+		output.Model = &modelPin
+		appendContributionOrder(
+			&output,
+			basesession.PreparedContributionKindModel,
+			basesession.PreparedContributionKey(
+				basesession.PreparedContributionKindModel,
+				modelPin,
+			),
+			basesession.ConfigurationOwnerPlatform,
+		)
 	}
 
 	var workspace *basesession.ArtifactSelection

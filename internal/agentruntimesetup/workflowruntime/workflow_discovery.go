@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"slices"
 	"sort"
 	"strings"
 
@@ -140,13 +141,16 @@ type WorkflowEntryDestination struct {
 }
 
 type WorkflowEntryInput struct {
-	Available              bool                    `json:"available"`
-	UnavailableReason      string                  `json:"unavailableReason,omitempty"`
-	Schema                 jsonutil.CanonicalValue `json:"schema,omitempty"`
-	DefaultValue           jsonutil.CanonicalValue `json:"defaultValue,omitempty"`
-	Required               bool                    `json:"required"`
-	PrimaryTextDestination string                  `json:"primaryTextDestination,omitempty"`
-	SupportsJSON           bool                    `json:"supportsJSON"`
+	Available         bool                    `json:"available"`
+	UnavailableReason string                  `json:"unavailableReason,omitempty"`
+	Schema            jsonutil.CanonicalValue `json:"schema,omitempty"`
+	DefaultValue      jsonutil.CanonicalValue `json:"defaultValue,omitempty"`
+	Required          bool                    `json:"required"`
+	// PrimaryTextDestination is a declared RFC 6901 pointer into input.data.
+	// A non-nil empty value identifies a root string input. Nil means that
+	// composer text has no declared Workflow business-input destination.
+	PrimaryTextDestination *string `json:"primaryTextDestination,omitempty"`
+	SupportsJSON           bool    `json:"supportsJSON"`
 }
 
 type WorkflowAttachmentDestinationKind string
@@ -278,6 +282,18 @@ type WorkflowPreparationCapabilities struct {
 	ContextForms                    []string `json:"contextForms,omitempty"`
 }
 
+// WorkflowPreparationModel is the authoritative readiness fact for one
+// Model-bearing call destination. Frontends use it for display and gating;
+// they must not synthesize an application-default Model selection.
+type WorkflowPreparationModel struct {
+	Required    bool                           `json:"required"`
+	Ready       bool                           `json:"ready"`
+	Selection   *basesession.ArtifactSelection `json:"selection,omitempty"`
+	DisplayName string                         `json:"displayName,omitempty"`
+	Source      string                         `json:"source,omitempty"`
+	Reason      string                         `json:"reason,omitempty"`
+}
+
 type WorkflowPreparationAttachmentState string
 
 const (
@@ -310,6 +326,7 @@ type WorkflowPreparationDestination struct {
 	ConfigurationSource string                                        `json:"configurationSource,omitempty"`
 	Contributions       []WorkflowPreparationContribution             `json:"contributions"`
 	ContextEligibility  []WorkflowPreparationContextEligibility       `json:"contextEligibility"`
+	Model               *WorkflowPreparationModel                     `json:"model,omitempty"`
 	Capabilities        WorkflowPreparationCapabilities               `json:"capabilities"`
 }
 
@@ -637,10 +654,11 @@ func (s *SessionService) PrepareWorkflowSubmission(
 		return WorkflowPreparationSummary{}, err
 	}
 
+	initialDestinations := workflowPreparationDestinationsFromEntry(entry, "")
 	summary := WorkflowPreparationSummary{
 		Entry:        entry,
 		Participants: []WorkflowPreparationParticipant{},
-		Destinations: []WorkflowPreparationDestination{},
+		Destinations: initialDestinations,
 		Attachments:  []WorkflowPreparationAttachmentEligibility{},
 	}
 
@@ -727,16 +745,20 @@ func (s *SessionService) PrepareWorkflowSubmission(
 	defaults := basesession.InvocationDefaultsFromConfiguration(
 		effectiveConfiguration,
 	)
-	preferences, _, preferenceErr := s.workflow.GetWorkflowDestinationPreferences(
-		ctx,
-		request.SessionID,
-		selection.Workflow,
-	)
-	if preferenceErr != nil {
-		return WorkflowPreparationSummary{}, preferenceErr
+	preferenceOverrides := []workflowsessionRuntime.WorkflowDestinationOverride{}
+	if request.SessionID != "" {
+		preferences, _, preferenceErr := s.workflow.GetWorkflowDestinationPreferences(
+			ctx,
+			request.SessionID,
+			selection.Workflow,
+		)
+		if preferenceErr != nil {
+			return WorkflowPreparationSummary{}, preferenceErr
+		}
+		preferenceOverrides = preferences.Overrides
 	}
 	effectiveOverrides := mergeSubmissionDestinationOverrides(
-		preferences.Overrides,
+		preferenceOverrides,
 		request.DestinationOverrides,
 	)
 	bindings := s.effectiveWorkflowBindings(
@@ -765,6 +787,10 @@ func (s *SessionService) PrepareWorkflowSubmission(
 		},
 	)
 	if prepareErr != nil {
+		summary.Destinations = workflowPreparationDestinationsFromEntry(
+			entry,
+			prepareErr.Error(),
+		)
 		summary.Diagnostics = append(
 			summary.Diagnostics,
 			WorkflowPreparationDiagnostic{
@@ -836,7 +862,6 @@ func (s *SessionService) PrepareWorkflowSubmission(
 		case workflowsessionRuntime.WorkflowTargetModel,
 			workflowsessionRuntime.WorkflowTargetAgent,
 			workflowsessionRuntime.WorkflowTargetProviderTool:
-			summary.EffectiveModelCount++
 			participant.ModelDisplayName = effectiveModelDisplayName
 			participant.ModelSource = workflowPreparationSource
 		default:
@@ -852,6 +877,7 @@ func (s *SessionService) PrepareWorkflowSubmission(
 		summary.Diagnostics,
 		destinationDiagnostics...,
 	)
+	summary.EffectiveModelCount = workflowPreparationReadyModelCount(destinations)
 	summary.Ready = !workflowPreparationHasErrors(summary.Diagnostics)
 	return summary, nil
 }
@@ -1134,24 +1160,295 @@ func workflowEntryInput(
 		root == nil {
 		output.Available = true
 		output.Required = true
+		output.UnavailableReason = "Workflow input schema does not expose an editable input shape."
+		output.Required = true
 		return output
 	}
 
-	var properties map[string]json.RawMessage
-	_ = jsonutil.DecodeCanonicalInto(root["properties"], &properties)
-
-	var required []string
-	_ = jsonutil.DecodeCanonicalInto(root["required"], &required)
-
+	primaryTextDestination, destinationErr := workflowPrimaryTextDestination(
+		root,
+	)
+	if destinationErr != nil {
+		output.UnavailableReason = destinationErr.Error()
+		return output
+	}
 	if defaultValue, found := root["default"]; found {
 		if value, err := jsonutil.CanonicalValueFrom(defaultValue); err == nil {
 			output.DefaultValue = value
 		}
 	}
 
+	properties := workflowSchemaProperties(root)
+	required := workflowSchemaRequired(root)
 	output.Required = len(required) != 0
-	output.Available = output.Required || len(properties) != 0
+	if primaryTextDestination != nil &&
+		*primaryTextDestination == "" &&
+		workflowSchemaAllowsString(root) {
+		if _, hasDefault := root["default"]; !hasDefault {
+			output.Required = true
+		}
+	}
+	output.Available = output.Required ||
+		len(properties) != 0 ||
+		primaryTextDestination != nil
+	output.PrimaryTextDestination = primaryTextDestination
 	return output
+}
+
+const workflowPrimaryTextDestinationKeyword = "x-flexigpt-primaryTextDestination"
+
+func workflowPrimaryTextDestination(
+	schema map[string]json.RawMessage,
+) (*string, error) {
+	raw, declared, err := workflowSchemaExtension(
+		schema,
+		workflowPrimaryTextDestinationKeyword,
+	)
+	if err != nil {
+		return nil, err
+	}
+	if !declared {
+		if workflowSchemaAllowsString(schema) {
+			root := ""
+			return &root, nil
+		}
+		return nil, nil
+	}
+
+	var pointer string
+	if err := jsonutil.DecodeCanonicalInto(raw, &pointer); err != nil ||
+		strings.TrimSpace(pointer) != pointer {
+		return nil, errors.New(
+			"workflow primary text destination must be a normalized JSON Pointer",
+		)
+	}
+	segments, err := workflowJSONPointerSegments(pointer)
+	if err != nil {
+		return nil, err
+	}
+	target, found := workflowSchemaAtPointer(schema, segments)
+	if !found {
+		return nil, errors.New(
+			"workflow primary text destination is not a declared input property",
+		)
+	}
+	if !workflowSchemaAllowsString(target) {
+		return nil, errors.New(
+			"workflow primary text destination must accept a string",
+		)
+	}
+	return &pointer, nil
+}
+
+func workflowSchemaExtension(
+	schema map[string]json.RawMessage,
+	key string,
+) (raw json.RawMessage, declared bool, err error) {
+	var (
+		value json.RawMessage
+		found bool
+	)
+	var visit func(map[string]json.RawMessage) error
+	visit = func(current map[string]json.RawMessage) error {
+		if raw, present := current[key]; present {
+			if found {
+				return errors.New(
+					"workflow primary text destination is declared more than once",
+				)
+			}
+			value = raw
+			found = true
+		}
+		for _, nested := range workflowSchemaAllOf(current) {
+			var child map[string]json.RawMessage
+			if jsonutil.DecodeCanonicalInto(nested, &child) != nil ||
+				child == nil {
+				continue
+			}
+			if err := visit(child); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := visit(schema); err != nil {
+		return nil, false, err
+	}
+	return value, found, nil
+}
+
+func workflowSchemaAllOf(
+	schema map[string]json.RawMessage,
+) []json.RawMessage {
+	raw, found := schema["allOf"]
+	if !found {
+		return nil
+	}
+	var values []json.RawMessage
+	if jsonutil.DecodeCanonicalInto(raw, &values) != nil {
+		return nil
+	}
+	return values
+}
+
+func workflowSchemaProperties(
+	schema map[string]json.RawMessage,
+) map[string]json.RawMessage {
+	output := make(map[string]json.RawMessage)
+	if raw, found := schema["properties"]; found {
+		var values map[string]json.RawMessage
+		if jsonutil.DecodeCanonicalInto(raw, &values) == nil {
+			maps.Copy(output, values)
+		}
+	}
+	for _, nested := range workflowSchemaAllOf(schema) {
+		var child map[string]json.RawMessage
+		if jsonutil.DecodeCanonicalInto(nested, &child) != nil ||
+			child == nil {
+			continue
+		}
+		for name, value := range workflowSchemaProperties(child) {
+			if _, exists := output[name]; !exists {
+				output[name] = value
+			}
+		}
+	}
+	return output
+}
+
+func workflowSchemaRequired(
+	schema map[string]json.RawMessage,
+) []string {
+	seen := make(map[string]struct{})
+	var add func(map[string]json.RawMessage)
+	add = func(current map[string]json.RawMessage) {
+		if raw, found := current["required"]; found {
+			var values []string
+			if jsonutil.DecodeCanonicalInto(raw, &values) == nil {
+				for _, value := range values {
+					seen[value] = struct{}{}
+				}
+			}
+		}
+		for _, nested := range workflowSchemaAllOf(current) {
+			var child map[string]json.RawMessage
+			if jsonutil.DecodeCanonicalInto(nested, &child) == nil &&
+				child != nil {
+				add(child)
+			}
+		}
+	}
+	add(schema)
+
+	output := make([]string, 0, len(seen))
+	for value := range seen {
+		output = append(output, value)
+	}
+	sort.Strings(output)
+	return output
+}
+
+func workflowSchemaAtPointer(
+	schema map[string]json.RawMessage,
+	segments []string,
+) (map[string]json.RawMessage, bool) {
+	current := schema
+	for _, segment := range segments {
+		raw, found := workflowSchemaProperties(current)[segment]
+		if !found {
+			return nil, false
+		}
+		var next map[string]json.RawMessage
+		if jsonutil.DecodeCanonicalInto(raw, &next) != nil || next == nil {
+			return nil, false
+		}
+		current = next
+	}
+	return current, true
+}
+
+func workflowSchemaAllowsString(
+	schema map[string]json.RawMessage,
+) bool {
+	allowed, constrained := workflowSchemaStringCompatibility(schema)
+	return constrained && allowed
+}
+
+func workflowSchemaStringCompatibility(
+	schema map[string]json.RawMessage,
+) (allowed, constrained bool) {
+	if raw, found := schema["type"]; found {
+		var value string
+		if jsonutil.DecodeCanonicalInto(raw, &value) == nil {
+			return value == "string", true
+		}
+		var values []string
+		if jsonutil.DecodeCanonicalInto(raw, &values) == nil {
+			if slices.Contains(values, "string") {
+				return true, true
+			}
+		}
+		return false, true
+	}
+
+	constrained = false
+	for _, nested := range workflowSchemaAllOf(schema) {
+		var child map[string]json.RawMessage
+		if jsonutil.DecodeCanonicalInto(nested, &child) != nil ||
+			child == nil {
+			continue
+		}
+		allowed, childConstrained := workflowSchemaStringCompatibility(child)
+		if !childConstrained {
+			continue
+		}
+		constrained = true
+		if !allowed {
+			return false, true
+		}
+	}
+	return constrained, constrained
+}
+
+func workflowJSONPointerSegments(pointer string) ([]string, error) {
+	if pointer == "" {
+		return nil, nil
+	}
+	if !strings.HasPrefix(pointer, "/") {
+		return nil, errors.New(
+			"workflow primary text destination must be an RFC 6901 JSON Pointer",
+		)
+	}
+
+	raw := strings.Split(pointer[1:], "/")
+	output := make([]string, 0, len(raw))
+	for _, value := range raw {
+		var decoded strings.Builder
+		for index := 0; index < len(value); index++ {
+			if value[index] != '~' {
+				decoded.WriteByte(value[index])
+				continue
+			}
+			if index+1 >= len(value) {
+				return nil, errors.New(
+					"workflow primary text destination has an invalid JSON Pointer escape",
+				)
+			}
+			switch value[index+1] {
+			case '0':
+				decoded.WriteByte('~')
+			case '1':
+				decoded.WriteByte('/')
+			default:
+				return nil, errors.New(
+					"workflow primary text destination has an invalid JSON Pointer escape",
+				)
+			}
+			index++
+		}
+		output = append(output, decoded.String())
+	}
+	return output, nil
 }
 
 func workflowEntryBooleanSchema(
@@ -1299,12 +1596,16 @@ func workflowPreparationDestinations(
 					*node.Step.Call,
 					targetName,
 				)
+				if destination.Capabilities.ModelRequired {
+					model := workflowPreparationModel(plan, prepared)
+					destination.Model = &model
+					destination.ModelDisplayName = model.DisplayName
+					destination.ModelSource = model.Source
+				}
 				if prepared {
 					destination.Contributions = workflowPreparationContributions(plan)
-					if owner, found := workflowPreparationModelOwner(plan); found {
-						destination.ModelDisplayName = effectiveModelDisplayName
-						destination.ModelSource = workflowPreparationOwnerLabel(owner)
-						destination.ConfigurationSource = workflowPreparationOwnerLabel(owner)
+					if destination.Model != nil && destination.Model.Ready {
+						destination.ConfigurationSource = destination.Model.Source
 					}
 					destinationRef := destination.Destination
 					diagnostics = append(
@@ -1328,6 +1629,88 @@ func workflowPreparationDestinations(
 		},
 	)
 	return output, diagnostics
+}
+
+func workflowPreparationDestinationsFromEntry(
+	entry WorkflowEntryDescription,
+	reason string,
+) []WorkflowPreparationDestination {
+	output := make(
+		[]WorkflowPreparationDestination,
+		0,
+		len(entry.Destinations),
+	)
+	for _, value := range entry.Destinations {
+		kind := WorkflowParticipantKindStep
+		if len(value.TargetKinds) == 1 {
+			kind = value.TargetKinds[0]
+		}
+		destination := WorkflowPreparationDestination{
+			Destination:        value.Destination,
+			DisplayName:        value.DisplayName,
+			TargetKind:         kind,
+			TargetDisplayName:  value.DisplayName,
+			Contributions:      []WorkflowPreparationContribution{},
+			ContextEligibility: []WorkflowPreparationContextEligibility{},
+			Capabilities: WorkflowPreparationCapabilities{
+				SupportsInvocationConfiguration: value.Capabilities.SetConfiguration,
+				SupportsDirectOperationSettings: value.Capabilities.SetDirectSettings,
+			},
+		}
+		if value.Capabilities.SetConfiguration {
+			message := reason
+			if message == "" {
+				message = "Model preparation has not run."
+			}
+			destination.Capabilities.ModelRequired = true
+			destination.Capabilities.SupportsTurnLimits = true
+			destination.Model = &WorkflowPreparationModel{
+				Required:    true,
+				DisplayName: effectiveModelDisplayName,
+				Reason:      message,
+			}
+			destination.ModelDisplayName = effectiveModelDisplayName
+		}
+		output = append(output, destination)
+	}
+	return output
+}
+
+func workflowPreparationModel(
+	plan basesession.PreparedContributionPlan,
+	prepared bool,
+) WorkflowPreparationModel {
+	output := WorkflowPreparationModel{
+		Required:    true,
+		DisplayName: effectiveModelDisplayName,
+	}
+	if !prepared {
+		output.Reason = "Model preparation has not run."
+		return output
+	}
+	if plan.Model == nil {
+		output.Reason = "No effective Model selection is available."
+		return output
+	}
+
+	selection := plan.Model.Selection()
+	owner, _ := workflowPreparationModelOwner(plan)
+	output.Ready = true
+	output.Selection = &selection
+	output.Source = workflowPreparationOwnerLabel(owner)
+	return output
+}
+
+func workflowPreparationReadyModelCount(
+	destinations []WorkflowPreparationDestination,
+) int {
+	count := 0
+	for _, destination := range destinations {
+		if destination.Model != nil && destination.Model.Ready {
+			count++
+		}
+	}
+	return count
 }
 
 func workflowPreparationContributionPlan(
@@ -1442,7 +1825,7 @@ func workflowPreparationOwnerLabel(
 ) string {
 	switch owner {
 	case basesession.ConfigurationOwnerPlatform:
-		return "Platform configuration"
+		return "Application default Model"
 	case basesession.ConfigurationOwnerModel:
 		return "Model configuration"
 	case basesession.ConfigurationOwnerAgent:

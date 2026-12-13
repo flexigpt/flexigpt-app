@@ -9,6 +9,7 @@ import (
 
 	inferenceSpec "github.com/flexigpt/inference-go/spec"
 
+	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	artifactModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/artifact/model"
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
 	storeSpec "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/spec"
@@ -58,6 +59,43 @@ type ModelAggregateWrapper struct {
 		context.Context,
 		rootModel.RootID,
 	) (rootModel.RootID, error)
+}
+
+// modelAggregateDefaultModelResolver is private application composition.
+// It adapts the existing Model aggregate read API to Workflow admission
+// without adding another default-Model resolution algorithm or Wails method.
+type modelAggregateDefaultModelResolver struct {
+	aggregate *ModelAggregateWrapper
+}
+
+func newModelAggregateDefaultModelResolver(
+	aggregate *ModelAggregateWrapper,
+) *modelAggregateDefaultModelResolver {
+	return &modelAggregateDefaultModelResolver{
+		aggregate: aggregate,
+	}
+}
+
+func (r *modelAggregateDefaultModelResolver) ResolveApplicationDefaultModel() (
+	*basesession.ArtifactSelection,
+	error,
+) {
+	if r == nil || r.aggregate == nil {
+		return nil, storeSpec.ErrClosed
+	}
+
+	defaultModel, err := r.aggregate.GetDefaultModel()
+	if err != nil {
+		return nil, err
+	}
+	selection := basesession.ArtifactSelection{
+		RootID:     string(defaultModel.Model.RootID),
+		ArtifactID: string(defaultModel.Model.ArtifactID),
+	}
+	if err := basesession.ValidateArtifactSelection(selection); err != nil {
+		return nil, err
+	}
+	return &selection, nil
 }
 
 func (w *ModelAggregateWrapper) GetDefaultProvider() (

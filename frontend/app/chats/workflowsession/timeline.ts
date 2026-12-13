@@ -18,8 +18,8 @@ import {
 	WorkflowWorkItemType,
 } from '@/spec/session/workflow';
 
-import type { MessageMediaItem } from '@/chats/messages/message_media_content';
-import { mediaItemsFromToolOutputItems } from '@/chats/messages/message_media_content';
+import type { MessageMediaItem } from '@/chats/messages/message_media_utils';
+import { mediaItemsFromToolOutputItems } from '@/chats/messages/message_media_utils';
 import { projectSessionSnapshotToConversation } from '@/chats/workflowsession/base_projection';
 
 export enum WorkflowTimelineActivityOrigin {

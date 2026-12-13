@@ -19,7 +19,7 @@ import type {
 	UserMessageSkillTemplatePreparationRequest,
 	UserMessageSkillTemplateResult,
 } from '@/spec/session/base';
-import type { SessionCommandMeta, SessionID, TurnID } from '@/spec/session/base_core';
+import type { SessionArtifactSelection, SessionCommandMeta, SessionID, TurnID } from '@/spec/session/base_core';
 import type {
 	MCPAppContextUpdate,
 	MCPAppExecuteToolCommand,
@@ -162,6 +162,7 @@ import {
 	RegisterWorkflowTriggers,
 	RemoveTriggerRegistration,
 	RenameSession,
+	ResolveApplicationDefaultModel,
 	ResolveDirectToolWait,
 	ResolveTurnWait,
 	ResolveWorkflowWait,
@@ -1128,5 +1129,9 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 			await ExportSemanticSession(sessionID as Parameters<typeof ExportSemanticSession>[0]),
 			'ExportSemanticSession'
 		);
+	}
+
+	async resolveApplicationDefaultModel(): Promise<SessionArtifactSelection> {
+		return fromWails<SessionArtifactSelection>(await ResolveApplicationDefaultModel());
 	}
 }

@@ -1,4 +1,16 @@
-import type { ActiveSkillOverride, ArtifactOverride, ToolOverride } from '@/spec/session/base';
+import type {
+	ActiveSkillOverride,
+	ArtifactOverride,
+	InstructionOverride,
+	SessionCollectionPolicies,
+	SessionCollectionPolicy,
+	SessionConfiguration,
+	SessionInstruction,
+	SessionInvocationDefaultsOverride,
+	SessionToolSelection,
+	ToolOverride,
+	WorkspaceSelectionOverrides,
+} from '@/spec/session/base';
 import type { SessionArtifactSelection } from '@/spec/session/base_core';
 import type { MCPServerOverride, MCPServerSelection } from '@/spec/session/base_mcp';
 import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session/base_core';
@@ -163,4 +175,166 @@ export function sessionMCPSelectionsFromOverrides(
 		const selection = byKey.get(key);
 		return selection ? [selection] : [];
 	});
+}
+
+interface CollectionOverride {
+	key: string;
+	mode: SessionCollectionOverrideMode;
+}
+
+function collectionPolicyFromOverrides(
+	overrides: readonly CollectionOverride[] | undefined
+): SessionCollectionPolicy | undefined {
+	let mode: SessionCollectionOverrideMode | undefined;
+	const removed: string[] = [];
+
+	for (const override of overrides ?? []) {
+		if (override.mode === SessionCollectionOverrideMode.Replace) {
+			mode = SessionCollectionOverrideMode.Replace;
+		}
+		if (override.mode === SessionCollectionOverrideMode.Remove) {
+			removed.push(override.key);
+		}
+	}
+
+	return mode === undefined && removed.length === 0
+		? undefined
+		: {
+				...(mode === undefined ? {} : { mode }),
+				...(removed.length === 0 ? {} : { removed }),
+			};
+}
+
+function activeSkillPolicyFromOverrides(
+	overrides: readonly ActiveSkillOverride[] | undefined
+): SessionCollectionPolicy | undefined {
+	const removed = (overrides ?? [])
+		.filter(override => override.mode === SessionActivityOverrideMode.Deactivate)
+		.map(override => override.key);
+
+	return removed.length === 0 ? undefined : { removed };
+}
+
+function instructionInvocationDefaults(overrides: readonly InstructionOverride[] | undefined): {
+	systemInstructions: SessionInstruction[];
+	instructionArtifacts: SessionArtifactSelection[];
+} {
+	const systemInstructions: SessionInstruction[] = [];
+	const instructionArtifacts: SessionArtifactSelection[] = [];
+
+	for (const override of overrides ?? []) {
+		if (
+			override.mode !== SessionCollectionOverrideMode.Add &&
+			override.mode !== SessionCollectionOverrideMode.Replace
+		) {
+			continue;
+		}
+
+		const value = override.value;
+		if (!value) {
+			continue;
+		}
+
+		if (value.text !== undefined) {
+			systemInstructions.push({
+				id: value.key ?? override.key,
+				...(value.label === undefined ? {} : { label: value.label }),
+				content: value.text,
+			});
+		}
+
+		if (value.artifact) {
+			instructionArtifacts.push(structuredClone(value.artifact));
+		}
+	}
+
+	return {
+		systemInstructions,
+		instructionArtifacts,
+	};
+}
+
+function toolInvocationDefaults(overrides: readonly ToolOverride[] | undefined): SessionToolSelection[] {
+	return sessionToolOverridesFromOverrides(overrides).flatMap(override => {
+		const value = override.value;
+		if (!value) {
+			return [];
+		}
+
+		return [
+			{
+				artifact: structuredClone(value.artifact),
+				...(value.userArguments === undefined ? {} : { userArguments: structuredClone(value.userArguments) }),
+				...(value.autoExecute === undefined ? {} : { autoExecute: value.autoExecute }),
+			},
+		];
+	});
+}
+
+function workspaceInvocationOverrides(configuration: SessionConfiguration): WorkspaceSelectionOverrides | undefined {
+	const workspace = configuration.workspace;
+	if (!workspace) {
+		return undefined;
+	}
+
+	const overrides: WorkspaceSelectionOverrides = {
+		...(workspace.context?.length ? { context: structuredClone(workspace.context) } : {}),
+		...(workspace.skills?.length ? { skills: structuredClone(workspace.skills) } : {}),
+		...(workspace.mcp?.length ? { mcp: structuredClone(workspace.mcp) } : {}),
+	};
+
+	return Object.keys(overrides).length > 0 ? overrides : undefined;
+}
+
+/**
+ * Converts explicit composer intent into the destination-scoped invocation
+ * contract. It does not resolve Artifacts, merge defaults, or determine
+ * applicability. WorkflowSession owns those decisions at admission.
+ */
+export function workflowDestinationConfigurationFromSessionConfiguration(
+	configuration: SessionConfiguration
+): SessionInvocationDefaultsOverride | undefined {
+	const instructions = instructionInvocationDefaults(configuration.instructions);
+	const tools = toolInvocationDefaults(configuration.tools);
+	const skills = sessionArtifactSelectionsFromOverrides(configuration.skills);
+	const activeSkills = sessionActiveSkillSelectionsFromOverrides(configuration.activeSkills);
+	const mcp = sessionMCPSelectionsFromOverrides(configuration.mcp);
+	const collectionPolicies: SessionCollectionPolicies = {
+		...(collectionPolicyFromOverrides(configuration.tools)
+			? { toolSelections: collectionPolicyFromOverrides(configuration.tools) }
+			: {}),
+		...(collectionPolicyFromOverrides(configuration.skills)
+			? { skills: collectionPolicyFromOverrides(configuration.skills) }
+			: {}),
+		...(activeSkillPolicyFromOverrides(configuration.activeSkills)
+			? { activeSkills: activeSkillPolicyFromOverrides(configuration.activeSkills) }
+			: {}),
+		...(collectionPolicyFromOverrides(configuration.mcp)
+			? { mcp: collectionPolicyFromOverrides(configuration.mcp) }
+			: {}),
+	};
+	const workspaceOverrides = workspaceInvocationOverrides(configuration);
+
+	const result: SessionInvocationDefaultsOverride = {
+		...(configuration.model === undefined ? {} : { model: structuredClone(configuration.model) }),
+		...(configuration.modelOverrides === undefined
+			? {}
+			: { modelOverrides: structuredClone(configuration.modelOverrides) }),
+		...(configuration.agent === undefined ? {} : { agent: structuredClone(configuration.agent) }),
+		...(configuration.workspace === undefined ? {} : { workspace: structuredClone(configuration.workspace.workspace) }),
+		...(workspaceOverrides === undefined ? {} : { workspaceOverrides }),
+		...(instructions.systemInstructions.length > 0 ? { systemInstructions: instructions.systemInstructions } : {}),
+		...(instructions.instructionArtifacts.length > 0
+			? { instructionArtifacts: instructions.instructionArtifacts }
+			: {}),
+		...(configuration.metadata === undefined ? {} : { metadata: structuredClone(configuration.metadata) }),
+		...(configuration.history === undefined ? {} : { history: structuredClone(configuration.history) }),
+		...(tools.length > 0 ? { toolSelections: tools } : {}),
+		...(skills.length > 0 ? { skills } : {}),
+		...(activeSkills.length > 0 ? { activeSkills } : {}),
+		...(mcp.length > 0 ? { mcp: structuredClone(mcp) } : {}),
+		...(Object.keys(collectionPolicies).length > 0 ? { collectionPolicies } : {}),
+	};
+
+	return Object.keys(result).length > 0 ? result : undefined;
 }

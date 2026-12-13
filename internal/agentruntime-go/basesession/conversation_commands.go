@@ -196,13 +196,6 @@ func (r *Runtime) PrepareConversationInput(
 			"conversation input cannot persist Session defaults and use a separate invocation configuration",
 		)
 	}
-	if err := validateTurnAdmission(
-		owner,
-		InteractionScope{},
-		TurnExecutionPolicy{},
-	); err != nil {
-		return PreparedConversationInput{}, err
-	}
 
 	r.mu.RLock()
 	if r.closed {

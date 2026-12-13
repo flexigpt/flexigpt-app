@@ -155,6 +155,16 @@ export function RenameSession(command: basesession$0.RenameSessionCommand): $Can
     return $Call.ByName("main.WorkflowSessionWrapper.RenameSession", command);
 }
 
+/**
+ * ResolveApplicationDefaultModel is the public WorkflowSession read boundary
+ * for the configured application default. Normal composer readiness continues
+ * to use PrepareWorkflowSubmission, which reports destination-specific Model
+ * preparation facts.
+ */
+export function ResolveApplicationDefaultModel(): $CancellablePromise<basesession$0.ArtifactSelection | null> {
+    return $Call.ByName("main.WorkflowSessionWrapper.ResolveApplicationDefaultModel");
+}
+
 export function ResolveDirectToolWait(command: basesession$0.ResolveDirectToolWaitCommand): $CancellablePromise<basesession$0.DirectToolResponse> {
     return $Call.ByName("main.WorkflowSessionWrapper.ResolveDirectToolWait", command);
 }

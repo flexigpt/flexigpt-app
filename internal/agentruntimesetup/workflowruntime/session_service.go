@@ -412,6 +412,18 @@ func NewSessionService(
 	}, nil
 }
 
+// ResolveApplicationDefaultModel exposes the one application-default Model
+// selection through the WorkflowSession application service. It does not
+// persist a user override or prepare a Model operation.
+func (s *SessionService) ResolveApplicationDefaultModel(
+	ctx context.Context,
+) (*basesession.ArtifactSelection, error) {
+	if s == nil || s.admission == nil {
+		return nil, errors.New("workflow session service is unavailable")
+	}
+	return s.admission.applicationDefaultModel(ctx)
+}
+
 func (m SessionCommandMeta) Validate() error {
 	return basesession.ValidateID("session command id", string(m.ID))
 }

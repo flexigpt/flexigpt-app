@@ -26,7 +26,7 @@ interface WorkflowTriggersModalProps {
 	sessionID: SessionID;
 	snapshot: UnifiedSessionSnapshot;
 	onClose: () => void;
-	onRegister: (triggerName: string) => void;
+	onRegister: (triggerName: string, replaceTriggerIDs?: WorkflowTriggerID[]) => void;
 	onSetState: (triggerID: WorkflowTriggerID, state: WorkflowTriggerRegistrationState) => void;
 	onRemove: (triggerID: WorkflowTriggerID) => void;
 }
@@ -203,7 +203,7 @@ function capturedConfigurationFacts(registration: WorkflowTriggerRegistrationPre
 		return ['Workflow defaults'];
 	}
 
-	return [
+	const captured = [
 		...[
 			configuration.model ? 'Model selection' : undefined,
 			configuration.workspace ? 'Workspace selection' : undefined,
@@ -214,6 +214,7 @@ function capturedConfigurationFacts(registration: WorkflowTriggerRegistrationPre
 		].filter((value): value is string => value !== undefined),
 		'Workflow defaults',
 	];
+	return captured.length > 0 ? captured : ['Workflow defaults'];
 }
 
 function CapturedInvocationReview({
@@ -318,7 +319,10 @@ export function WorkflowTriggersModal({
 							trigger={activationTarget.trigger}
 							replaceTriggerID={activationTarget.replaceTriggerID}
 							onConfirm={() => {
-								onRegister(activationTarget.trigger.name);
+								onRegister(
+									activationTarget.trigger.name,
+									activationTarget.replaceTriggerID ? [activationTarget.replaceTriggerID] : undefined
+								);
 								setActivationTarget(undefined);
 							}}
 							onCancel={() => {

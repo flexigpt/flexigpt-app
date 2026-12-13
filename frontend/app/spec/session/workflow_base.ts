@@ -238,6 +238,11 @@ export interface WorkflowEntryInput {
 	schema?: JSONSchema;
 	defaultValue?: JSONValue;
 	required: boolean;
+	/**
+	 * PrimaryTextDestination is a declared RFC 6901 pointer into input.data.
+	 * A non-nil empty value identifies a root string input. Nil means that
+	 * composer text has no declared Workflow business-input destination.
+	 */
 	primaryTextDestination?: string;
 	supportsJSON: boolean;
 }
@@ -320,6 +325,20 @@ export interface WorkflowPreparationContribution {
 	reason?: string;
 }
 
+/**
+ * WorkflowPreparationModel is the authoritative readiness fact for one
+ * Model-bearing call destination. Frontends use it for display and gating;
+ * they must not synthesize an application-default Model selection.
+ */
+export interface WorkflowPreparationModel {
+	required: boolean;
+	ready: boolean;
+	selection?: SessionArtifactSelection;
+	displayName?: string;
+	source?: string;
+	reason?: string;
+}
+
 export interface WorkflowPreparationDestination {
 	destination: WorkflowDestinationRef;
 	displayName: string;
@@ -330,6 +349,7 @@ export interface WorkflowPreparationDestination {
 	configurationSource?: string;
 	contributions: WorkflowPreparationContribution[];
 	contextEligibility: WorkflowPreparationContextEligibility[];
+	model?: WorkflowPreparationModel;
 	capabilities: WorkflowPreparationCapabilities;
 }
 

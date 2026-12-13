@@ -199,11 +199,13 @@ func (v PreparedContributionOrder) Validate() error {
 	}
 	switch v.Owner {
 	case "",
+		ConfigurationOwnerPlatform,
 		ConfigurationOwnerModel,
 		ConfigurationOwnerAgent,
 		ConfigurationOwnerWorkspace,
 		ConfigurationOwnerSession,
 		ConfigurationOwnerInvocation,
+		ConfigurationOwnerRun,
 		ConfigurationOwnerUser:
 		return nil
 	default:

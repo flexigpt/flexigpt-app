@@ -2,6 +2,7 @@ package workflowruntime
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
@@ -17,38 +18,54 @@ func (a *Admission) workflowOwnerModel(
 	ctx context.Context,
 	defaults *basesession.InvocationDefaults,
 ) (*basesession.ArtifactPin, error) {
-	if defaults == nil {
-		return nil, nil
-	}
-
-	if defaults.Model != nil {
-		pin, err := contributionruntime.PinArtifactSelection(
-			ctx,
-			a.artifacts,
-			*defaults.Model,
-		)
-		if err != nil {
-			return nil, err
+	if defaults != nil {
+		if defaults.Model != nil {
+			pin, err := contributionruntime.PinArtifactSelection(
+				ctx,
+				a.artifacts,
+				*defaults.Model,
+			)
+			if err != nil {
+				return nil, err
+			}
+			return &pin, nil
 		}
-		return &pin, nil
+
+		if defaults.Agent != nil {
+			if a.invocations == nil {
+				return nil, ErrBindingUnavailable
+			}
+			agent, err := contributionruntime.PinArtifactSelection(
+				ctx,
+				a.artifacts,
+				*defaults.Agent,
+			)
+			if err != nil {
+				return nil, err
+			}
+			model, err := a.invocations.ResolveWorkflowAgentOwnerModel(ctx, agent)
+			if err == nil {
+				return &model, nil
+			}
+			if !errors.Is(err, ErrAgentModelUnavailable) {
+				return nil, err
+			}
+		}
 	}
 
-	if defaults.Agent == nil || a.invocations == nil {
-		return nil, nil
+	s, err := a.applicationDefaultModel(ctx)
+	if err != nil {
+		return nil, err
 	}
-	agent, err := contributionruntime.PinArtifactSelection(
+	m, err := contributionruntime.PinArtifactSelection(
 		ctx,
 		a.artifacts,
-		*defaults.Agent,
+		*s,
 	)
 	if err != nil {
 		return nil, err
 	}
-	model, err := a.invocations.ResolveWorkflowAgentOwnerModel(ctx, agent)
-	if err != nil {
-		return nil, err
-	}
-	return &model, nil
+	return &m, nil
 }
 
 // prepareRequirement preserves root requirements as named prerequisites.

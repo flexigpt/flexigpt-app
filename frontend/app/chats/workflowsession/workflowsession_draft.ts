@@ -37,6 +37,7 @@ import {
 	workflowHasAdditionalInput,
 	workflowInputJSON,
 } from '@/chats/workflowsession/workflow_input';
+import { compactWorkflowSubmissionLimits } from '@/chats/workflowsession/workflow_limits';
 
 export interface WorkflowComposerInputControl {
 	visible: boolean;
@@ -279,7 +280,7 @@ export function useWorkflowSessionDraft(
 	const [launchState, setLaunchState] = useState(UIWorkflowSessionLaunchState.Armed);
 	const [inputModalOpen, setInputModalOpen] = useState(false);
 	const [destinationOverrides, setDestinationOverridesState] = useState<WorkflowDestinationOverride[]>([]);
-	const [limits, setLimits] = useState<WorkflowSubmissionLimits>();
+	const [limits, setLimitsState] = useState<WorkflowSubmissionLimits>();
 	const [entryRefresh, setEntryRefresh] = useState(0);
 	const [resetGeneration, setResetGeneration] = useState(0);
 	const [snapshotRestoreVersion, setSnapshotRestoreVersion] = useState(0);
@@ -327,6 +328,10 @@ export function useWorkflowSessionDraft(
 	const commitInput = useCallback((next: WorkflowInputDraft) => {
 		inputDraftRef.current = next;
 		setInputDraft(next);
+	}, []);
+
+	const setLimits = useCallback((next: WorkflowSubmissionLimits | undefined) => {
+		setLimitsState(compactWorkflowSubmissionLimits(next));
 	}, []);
 
 	const loadOptions = useCallback(async (): Promise<void> => {
@@ -619,7 +624,7 @@ export function useWorkflowSessionDraft(
 						}
 			);
 			setDestinationOverridesState(structuredClone(snapshot.destinationOverrides));
-			setLimits(snapshot.limits === undefined ? undefined : structuredClone(snapshot.limits));
+			setLimitsState(compactWorkflowSubmissionLimits(snapshot.limits));
 			setInputModalOpen(false);
 			setLaunchState(UIWorkflowSessionLaunchState.Armed);
 		},
@@ -678,7 +683,7 @@ export function useWorkflowSessionDraft(
 	const clearSubmissionDraft = useCallback(() => {
 		resetData();
 		setDestinationOverridesState([]);
-		setLimits(undefined);
+		setLimitsState(undefined);
 		setInputModalOpen(false);
 		setLaunchState(
 			entry?.presentation.mode === WorkflowEntryPresentationMode.WorkflowEntryPresentationModeProcessLaunch
@@ -692,7 +697,7 @@ export function useWorkflowSessionDraft(
 		setInputModalOpen(false);
 		commitInput(emptyInputDraft(''));
 		setDestinationOverridesState([]);
-		setLimits(undefined);
+		setLimitsState(undefined);
 		setResetGeneration(value => value + 1);
 		pendingSnapshotRestoreRef.current = undefined;
 		setLaunchState(UIWorkflowSessionLaunchState.Armed);

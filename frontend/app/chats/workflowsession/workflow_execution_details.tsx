@@ -18,7 +18,8 @@ import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
-import { mediaItemsFromToolOutputItems, MessageMediaContent } from '@/chats/messages/message_media_content';
+import { MessageMediaContent } from '@/chats/messages/message_media_content';
+import { mediaItemsFromToolOutputItems } from '@/chats/messages/message_media_utils';
 import { WorkflowTurnActivity } from '@/chats/workflowsession/workflow_turn_activity';
 import { WorkflowValue } from '@/chats/workflowsession/workflow_value';
 import { WorkflowWorkItemChips } from '@/chats/workflowsession/workflow_work_item_chips';

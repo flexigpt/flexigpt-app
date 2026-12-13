@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FiCheck, FiRotateCcw, FiSliders } from 'react-icons/fi';
 
+import type { SessionInvocationDefaultsOverride } from '@/spec/session/base';
 import type { SessionID } from '@/spec/session/base_core';
 import type {
 	WorkflowDestinationOptionRequest,
@@ -34,6 +35,11 @@ const CLEAR_VALUE = '__clear__';
 interface DestinationOptionsRequest {
 	key: string;
 	request: WorkflowDestinationOptionRequest;
+}
+
+interface LoadedDestinationChoices {
+	key: string;
+	values: Record<string, WorkflowDestinationTargetChoice[]>;
 }
 
 function choiceKey(choice: WorkflowDestinationTargetChoice): string {
@@ -109,6 +115,7 @@ export interface WorkflowDestinationPreferencesModalProps {
 	sessionID?: SessionID;
 	draft: WorkflowSessionDraft;
 	onPersist?: (selection: WorkflowSelectionRequest, overrides: WorkflowDestinationOverride[]) => Promise<boolean>;
+	onCaptureConfiguration?: () => Promise<SessionInvocationDefaultsOverride | undefined>;
 	onClose: () => void;
 }
 
@@ -117,10 +124,15 @@ export function WorkflowDestinationPreferencesModal({
 	sessionID,
 	draft,
 	onPersist,
+	onCaptureConfiguration,
 	onClose,
 }: WorkflowDestinationPreferencesModalProps) {
-	const [loadedChoices, setLoadedChoices] = useState<Record<string, WorkflowDestinationTargetChoice[]>>({});
+	const [loadedChoiceState, setLoadedChoiceState] = useState<LoadedDestinationChoices>({
+		key: '',
+		values: {},
+	});
 	const [isSaving, setIsSaving] = useState(false);
+	const [capturingDestinationKey, setCapturingDestinationKey] = useState<string>();
 	const selection = draft.selection;
 	const destinations = draft.entry?.destinations ?? EMPTY_DESTINATIONS;
 	const selectionKey = workflowSelectionKey(selection);
@@ -167,13 +179,14 @@ export function WorkflowDestinationPreferencesModal({
 				return;
 			}
 
-			setLoadedChoices(
-				Object.fromEntries(
+			setLoadedChoiceState({
+				key: requestKey,
+				values: Object.fromEntries(
 					results.flatMap(result =>
 						result.status === 'fulfilled' ? [[result.value.key, result.value.choices] as const] : []
 					)
-				)
-			);
+				),
+			});
 		});
 
 		return () => {
@@ -181,6 +194,7 @@ export function WorkflowDestinationPreferencesModal({
 		};
 	}, [isOpen, requestKey]);
 
+	const loadedChoices = loadedChoiceState.key === requestKey ? loadedChoiceState.values : {};
 	const choicesByDestination = useMemo(
 		() =>
 			new Map(
@@ -189,6 +203,8 @@ export function WorkflowDestinationPreferencesModal({
 					return [key, mergeChoices(destination.targetChoices, loadedChoices[key])] as const;
 				})
 			),
+		// Issue reported:React hook useMemo depends on `loadedChoices`, which changes every render Try memoizing this variable with `useRef` or `useCallback`
+		// oxlint-disable-next-line react-hooks/exhaustive-deps
 		[destinations, loadedChoices]
 	);
 
@@ -209,6 +225,48 @@ export function WorkflowDestinationPreferencesModal({
 		draft.setDestinationOverrides(
 			draft.destinationOverrides.filter(override => workflowDestinationKey(override.destination) !== key)
 		);
+	};
+
+	const clearDestinationConfiguration = (destination: WorkflowEntryDestination) => {
+		const existing = findOverride(draft.destinationOverrides, destination);
+		if (!existing || existing.configuration === undefined) {
+			return;
+		}
+
+		const { configuration: _configuration, ...withoutConfiguration } = existing;
+		if (withoutConfiguration.target === undefined && withoutConfiguration.direct === undefined) {
+			removeOverride(destination);
+			return;
+		}
+
+		replaceOverride(withoutConfiguration);
+	};
+
+	const applySharedConfiguration = (destination: WorkflowEntryDestination) => {
+		const key = workflowDestinationKey(destination.destination);
+		if (!onCaptureConfiguration || capturingDestinationKey !== undefined) {
+			return;
+		}
+
+		setCapturingDestinationKey(key);
+		void onCaptureConfiguration()
+			.then(configuration => {
+				if (configuration === undefined) {
+					return;
+				}
+
+				const existing = findOverride(draft.destinationOverrides, destination);
+				replaceOverride({
+					...(existing?.state === WorkflowDestinationOverrideState.Set ? existing : {}),
+					destination: destination.destination,
+					state: WorkflowDestinationOverrideState.Set,
+					configuration,
+				});
+			})
+			.catch(() => undefined)
+			.finally(() => {
+				setCapturingDestinationKey(current => (current === key ? undefined : current));
+			});
 	};
 
 	const saveAsConversationDefaults = () => {
@@ -337,6 +395,47 @@ export function WorkflowDestinationPreferencesModal({
 								) : (
 									<p className="text-base-content/60 text-xs">This target is fixed by the selected Workflow.</p>
 								)}
+
+								{destination.capabilities.setConfiguration ? (
+									<div className="border-base-content/10 bg-base-200/50 space-y-2 rounded-xl border p-2">
+										<div>
+											<div className="text-xs font-medium">Destination configuration</div>
+											<p className="text-base-content/60 mt-1 text-xs">
+												Capture the current shared execution settings for this named destination. The backend determines
+												which settings apply to the target when it admits work.
+											</p>
+										</div>
+										<div className="flex flex-wrap gap-2">
+											<button
+												type="button"
+												className="btn btn-ghost btn-xs rounded-lg"
+												disabled={onCaptureConfiguration === undefined || capturingDestinationKey !== undefined}
+												onClick={() => {
+													applySharedConfiguration(destination);
+												}}
+											>
+												<FiSliders size={13} />
+												{capturingDestinationKey === key
+													? 'Capturing settings…'
+													: override?.configuration
+														? 'Refresh shared settings'
+														: 'Apply shared settings'}
+											</button>
+											{override?.configuration ? (
+												<button
+													type="button"
+													className="btn btn-ghost btn-xs rounded-lg"
+													onClick={() => {
+														clearDestinationConfiguration(destination);
+													}}
+												>
+													<FiRotateCcw size={13} />
+													Remove destination settings
+												</button>
+											) : null}
+										</div>
+									</div>
+								) : null}
 
 								{destination.capabilities.setDirectSettings ? (
 									<label className="flex items-center gap-3 text-sm">

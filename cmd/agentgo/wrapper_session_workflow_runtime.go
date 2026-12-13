@@ -68,6 +68,22 @@ func InitWorkflowSessionWrapper(
 	return nil
 }
 
+// ResolveApplicationDefaultModel is the public WorkflowSession read boundary
+// for the configured application default. Normal composer readiness continues
+// to use PrepareWorkflowSubmission, which reports destination-specific Model
+// preparation facts.
+func (w *WorkflowSessionWrapper) ResolveApplicationDefaultModel() (
+	*basesession.ArtifactSelection,
+	error,
+) {
+	return withUnifiedSessionService(
+		w,
+		func(service *workflowruntime.SessionService) (*basesession.ArtifactSelection, error) {
+			return service.ResolveApplicationDefaultModel(context.Background())
+		},
+	)
+}
+
 type workflowSessionRuntimeEventPublisher struct {
 	wrapper *WorkflowSessionWrapper
 }

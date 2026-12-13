@@ -802,6 +802,9 @@ func (a *App) initManagers() {
 			DirectTools:     a.sessionRuntimeAPI.directToolService(),
 			DefaultWorkflow: defaultWorkflow,
 			Catalog:         installedWorkflowCatalog,
+			DefaultModelResolver: newModelAggregateDefaultModelResolver(
+				a.modelAggregateAPI,
+			),
 		},
 	); err != nil {
 		closeErr := sessionStore.Close()

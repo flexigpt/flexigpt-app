@@ -108,12 +108,43 @@ interface WorkflowSessionObserverState {
 	lastSnapshot?: UnifiedSessionSnapshot;
 }
 
+function versionVectorIsStrictlyOlder(candidate: number[], current: number[]): boolean {
+	let hasOlderValue = false;
+
+	for (let index = 0; index < candidate.length; index += 1) {
+		if (candidate[index] > current[index]) {
+			return false;
+		}
+
+		if (candidate[index] < current[index]) {
+			hasOlderValue = true;
+		}
+	}
+
+	return hasOlderValue;
+}
+
 function sessionSnapshotIsOlder(candidate: UnifiedSessionSnapshot, current: UnifiedSessionSnapshot): boolean {
-	return (
-		candidate.base.session.revision < current.base.session.revision ||
-		candidate.workflow.workflowRevision < current.workflow.workflowRevision ||
-		candidate.baseEventSequence < current.baseEventSequence ||
-		candidate.workflowEventSequence < current.workflowEventSequence
+	return versionVectorIsStrictlyOlder(
+		[
+			candidate.base.session.revision,
+			candidate.workflow.workflowRevision,
+			candidate.baseEventSequence,
+			candidate.workflowEventSequence,
+		],
+		[
+			current.base.session.revision,
+			current.workflow.workflowRevision,
+			current.baseEventSequence,
+			current.workflowEventSequence,
+		]
+	);
+}
+
+function turnSnapshotIsOlder(candidate: UnifiedTurnSnapshot, current: UnifiedTurnSnapshot): boolean {
+	return versionVectorIsStrictlyOlder(
+		[candidate.base.sessionRevision, candidate.base.turn.revision],
+		[current.base.sessionRevision, current.base.turn.revision]
 	);
 }
 
@@ -267,11 +298,7 @@ export class WorkflowSessionManagementAPI {
 				if (stopped) {
 					return;
 				}
-				if (
-					lastSnapshot &&
-					(snapshot.base.sessionRevision < lastSnapshot.base.sessionRevision ||
-						snapshot.base.turn.revision < lastSnapshot.base.turn.revision)
-				) {
+				if (lastSnapshot && turnSnapshotIsOlder(snapshot, lastSnapshot)) {
 					return;
 				}
 
@@ -787,25 +814,7 @@ export class WorkflowSessionManagementAPI {
 		}
 		state.refreshRequested = true;
 
-		if (state.refreshQueued || state.refreshRunning) {
-			return;
-		}
-
-		state.refreshQueued = true;
-		const run = () => {
-			state.refreshAnimationFrame = undefined;
-			if (!state.refreshQueued) {
-				return;
-			}
-
-			void this.flushSnapshot(state);
-		};
-
-		if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-			state.refreshAnimationFrame = window.requestAnimationFrame(run);
-		} else {
-			queueMicrotask(run);
-		}
+		this.scheduleSnapshotFlush(state);
 	}
 
 	private cancelScheduledSnapshot(state: WorkflowSessionObserverState): void {
@@ -826,7 +835,7 @@ export class WorkflowSessionManagementAPI {
 		return true;
 	}
 
-	private queueSnapshotFlush(state: WorkflowSessionObserverState): void {
+	private scheduleSnapshotFlush(state: WorkflowSessionObserverState): void {
 		if (state.refreshQueued || state.refreshRunning || this.sessionObservers.get(state.sessionID) !== state) {
 			return;
 		}
@@ -903,7 +912,7 @@ export class WorkflowSessionManagementAPI {
 		} finally {
 			state.refreshRunning = false;
 			if (state.refreshRequested && this.sessionObservers.get(state.sessionID) === state) {
-				this.queueSnapshotFlush(state);
+				this.scheduleSnapshotFlush(state);
 			}
 		}
 	}

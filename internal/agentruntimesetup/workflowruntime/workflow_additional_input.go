@@ -82,7 +82,6 @@ func workflowAdditionalInputPreparation(
 			values,
 			valuesPresent,
 			"",
-			false,
 			&output.Fields,
 		)
 	}
@@ -143,17 +142,14 @@ func workflowAdditionalInputFields(
 	values map[string]json.RawMessage,
 	valuesPresent bool,
 	path string,
-	parentRequired bool,
 	output *[]WorkflowAdditionalInputField,
 ) {
-	var properties map[string]json.RawMessage
-	if jsonutil.DecodeCanonicalInto(schema["properties"], &properties) != nil ||
-		len(properties) == 0 {
+	properties := workflowSchemaProperties(schema)
+	if len(properties) == 0 {
 		return
 	}
 
-	var requiredNames []string
-	_ = jsonutil.DecodeCanonicalInto(schema["required"], &requiredNames)
+	requiredNames := workflowSchemaRequired(schema)
 	required := make(map[string]struct{}, len(requiredNames))
 	for _, name := range requiredNames {
 		required[name] = struct{}{}
@@ -184,7 +180,7 @@ func workflowAdditionalInputFields(
 
 		switch {
 		case !valuesPresent || !present:
-			if isRequired || parentRequired {
+			if isRequired {
 				field.State = WorkflowAdditionalInputFieldStateMissing
 				field.Message = "A required value is missing."
 			}
@@ -226,7 +222,6 @@ func workflowAdditionalInputFields(
 			childValues,
 			true,
 			fieldPath,
-			isRequired,
 			output,
 		)
 	}

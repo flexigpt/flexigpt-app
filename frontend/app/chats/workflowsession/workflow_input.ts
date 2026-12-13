@@ -76,11 +76,17 @@ export function deriveWorkflowAdditionalInputState(
 }
 
 export function workflowHasAdditionalInput(description: WorkflowEntryInput | undefined): boolean {
-	if (!description || !description.available || description.primaryTextDestination === '$') {
+	if (
+		!description ||
+		!description.available ||
+		description.schema === true ||
+		description.primaryTextDestination === '$'
+	) {
 		return false;
 	}
 
 	const primaryProperty = workflowPrimaryTextProperty(description);
 	const properties = getPropertiesFromJSONSchema(description.schema);
+
 	return primaryProperty && properties ? Object.keys(properties).some(key => key !== primaryProperty) : true;
 }

@@ -174,28 +174,32 @@ function CheckboxRow({
 	onChange: (next: boolean) => void;
 }) {
 	return (
-		// The native label preserves checkbox activation while preventing its enclosing menu item from activating.
-		// oxlint-disable-next-line jsx-a11y/click-events-have-key-events jsx-a11y/no-noninteractive-element-interactions
-		<label
+		<button
+			type="button"
+			// Issue reported: suggestion was use input over role checkbox. but input cannot have children elements.
+			// oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+			role="checkbox"
+			aria-checked={checked}
+			disabled={disabled}
 			className={`hover:bg-base-200 flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-xs ${
 				disabled ? 'opacity-60' : ''
 			}`}
 			title={title}
-			onClick={e => {
-				e.stopPropagation();
+			onClick={event => {
+				event.stopPropagation();
+				onChange(!checked);
 			}}
 		>
-			<input
-				type="checkbox"
-				className="checkbox checkbox-xs rounded-sm"
-				checked={checked}
-				disabled={disabled}
-				onChange={e => {
-					onChange(e.currentTarget.checked);
-				}}
-			/>
+			<span
+				aria-hidden="true"
+				className={`flex size-4 shrink-0 items-center justify-center rounded-sm border ${
+					checked ? 'border-primary bg-primary text-primary-content' : 'border-base-content/30'
+				}`}
+			>
+				{checked ? <FiCheck size={12} /> : null}
+			</span>
 			<div className="min-w-0 flex-1">{label}</div>
-		</label>
+		</button>
 	);
 }
 
