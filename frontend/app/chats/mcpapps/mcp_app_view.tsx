@@ -263,11 +263,15 @@ function buildToolInputNotificationParams(
 }
 
 function sessionToolResultToAppToolCallResult(result: SessionToolResult): MCPAppToolCallResult {
-	const appPayload = decodeWorkflowSessionOpaqueJSON<{
-		content?: MCPContent[];
-		structuredContent?: unknown;
-		isError?: boolean;
-	}>(result.app);
+	const decodedAppPayload = decodeWorkflowSessionOpaqueJSON(result.app);
+	const appPayload =
+		decodedAppPayload && typeof decodedAppPayload === 'object' && !Array.isArray(decodedAppPayload)
+			? (decodedAppPayload as {
+					content?: MCPContent[];
+					structuredContent?: unknown;
+					isError?: boolean;
+				})
+			: undefined;
 	const structuredContent = appPayload?.structuredContent ?? decodeWorkflowSessionOpaqueJSON(result.structured);
 	const fallbackText = result.text || result.error || 'Tool completed without textual output.';
 
@@ -363,7 +367,11 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 				if (cancelled) {
 					return;
 				}
-				const response = decodeWorkflowSessionOpaqueJSON<{ contents?: MCPContent[] }>(raw.content);
+				const decodedResponse = decodeWorkflowSessionOpaqueJSON(raw.content);
+				const response =
+					decodedResponse && typeof decodedResponse === 'object' && !Array.isArray(decodedResponse)
+						? (decodedResponse as { contents?: MCPContent[] })
+						: undefined;
 				const extracted = extractAppHTML(response?.contents);
 				if (!extracted) {
 					setLoadError('UI resource did not return MCP App HTML.');

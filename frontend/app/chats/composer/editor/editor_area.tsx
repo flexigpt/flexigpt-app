@@ -1977,6 +1977,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 										}`}
 										onClick={workflowInput.open}
 										aria-label={workflowInput.accessibleLabel}
+										disabled={isInputLocked || isSubmitting}
 									>
 										{workflowInput.state === UIWorkflowAdditionalInputState.Loading ? (
 											<span className="loading loading-spinner loading-xs" aria-hidden="true" />

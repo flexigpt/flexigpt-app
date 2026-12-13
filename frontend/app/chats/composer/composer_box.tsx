@@ -13,6 +13,7 @@ import {
 	UIWorkflowSessionLaunchState,
 	UIWorkflowSessionPreferenceScope,
 } from '@/spec/session/ui_workflow';
+import { WorkflowEntryPresentationMode } from '@/spec/session/workflow';
 import { WorkflowOptionAvailability, workflowSelectionKey } from '@/spec/session/workflow_base';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
@@ -174,7 +175,7 @@ export const ComposerBox = memo(
 		const preEditEditorDraftRef = useRef<EditorExternalMessage | undefined>(undefined);
 		const restoreGuardRef = useRef(new RestoreRequestGuard());
 		const composerContext = useComposerContextState();
-		const [preferenceScope, setPreferenceScope] = useState(UIWorkflowSessionPreferenceScope.Execution);
+		const [preferenceScopeOverride, setPreferenceScopeOverride] = useState<UIWorkflowSessionPreferenceScope>();
 		const [participantTargetsOpen, setParticipantTargetsOpen] = useState(false);
 		const [limitsOpen, setLimitsOpen] = useState(false);
 		const [destinationPreferencesOpen, setDestinationPreferencesOpen] = useState(false);
@@ -207,10 +208,26 @@ export const ComposerBox = memo(
 			composerPreparationConfigurationKey,
 			isActive && isVisible && !allowContinuationInput
 		);
+		const isOrdinaryMessageWorkflow =
+			workflowDraft.entry?.presentation.mode ===
+			WorkflowEntryPresentationMode.WorkflowEntryPresentationModeOrdinaryMessage;
+		const preferenceScope =
+			preferenceScopeOverride ??
+			(isOrdinaryMessageWorkflow
+				? UIWorkflowSessionPreferenceScope.Session
+				: UIWorkflowSessionPreferenceScope.Execution);
 		const modelReadinessBlockedReason =
 			!allowContinuationInput && workflowDraft.requiresModel === true && workflowDraft.modelReady === false
 				? workflowDraft.modelReadinessReason ||
 					'This Workflow needs a runnable Model. Configure or select a Model before starting this execution.'
+				: undefined;
+		const workflowPreparationBlockedReason =
+			!allowContinuationInput && !workflowDraft.inputControl.blocksSubmission
+				? (workflowDraft.preparationError ??
+					(workflowDraft.preparationReady === false
+						? workflowDraft.preparationBlockedReason ||
+							'The selected Workflow is not ready to start. Review its requirements and try again.'
+						: undefined))
 				: undefined;
 
 		const enrichWorkflowSubmissionPayload = useCallback(
@@ -384,10 +401,10 @@ export const ComposerBox = memo(
 			workflowDraft.reset();
 			preEditWorkflowDraftRef.current = undefined;
 			preEditEditorDraftRef.current = undefined;
-			setPreferenceScope(UIWorkflowSessionPreferenceScope.Execution);
 			setParticipantTargetsOpen(false);
 			setLimitsOpen(false);
 			setDestinationPreferencesOpen(false);
+			setPreferenceScopeOverride(undefined);
 
 			const editor = editorAreaRef.current;
 			editor?.resetEditor();
@@ -397,6 +414,7 @@ export const ComposerBox = memo(
 			editor?.clearMCPContext();
 			editor?.clearWorkspace();
 			editor?.setSkillStateFromMessage([], []);
+			setPreferenceScopeOverride(undefined);
 
 			const model = composerContext.resetForNewConversation();
 			systemPrompt.resetForNewConversation(model.systemPrompt);
@@ -632,7 +650,7 @@ export const ComposerBox = memo(
 								checked={preferenceScope === UIWorkflowSessionPreferenceScope.Session}
 								disabled={isHydrating || isAdmissionClosed || hasPendingAdmission}
 								onChange={event => {
-									setPreferenceScope(
+									setPreferenceScopeOverride(
 										event.currentTarget.checked
 											? UIWorkflowSessionPreferenceScope.Session
 											: UIWorkflowSessionPreferenceScope.Execution
@@ -660,7 +678,9 @@ export const ComposerBox = memo(
 								? 'Select New execution or Message before starting another process execution.'
 								: modelReadinessBlockedReason
 									? modelReadinessBlockedReason
-									: undefined
+									: workflowPreparationBlockedReason
+										? workflowPreparationBlockedReason
+										: undefined
 					}
 					onDraftTextChange={setComposerText}
 					onPreparationIntentChange={requestPreparation}

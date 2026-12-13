@@ -47,7 +47,7 @@ interface SessionTurnIndex {
 
 function debugDetailsForOperation(operation: ModelOperation | undefined): unknown {
 	if (operation?.debugDetails !== undefined && operation.debugDetails !== null) {
-		return redactInternalPresentationFields(decodeWorkflowSessionOpaqueJSON<unknown>(operation.debugDetails));
+		return redactInternalPresentationFields(decodeWorkflowSessionOpaqueJSON(operation.debugDetails));
 	}
 
 	return undefined;
@@ -308,17 +308,21 @@ function toolOutputFromResult(
 ): UIToolOutput {
 	const app = result.appInstanceID ? appsByID?.get(result.appInstanceID) : undefined;
 	const displayName = call?.displayName?.trim() || 'Tool';
-	const appPayload = decodeWorkflowSessionOpaqueJSON<{
-		resourceUri?: string;
-		resourceURI?: string;
-		mimeType?: string;
-		content?: MCPContent[];
-		structuredContent?: unknown;
-		isError?: boolean;
-		allowAppInitiatedToolCalls?: boolean;
-		requireApprovalForOpenLink?: boolean;
-		requireApprovalForContextUpdates?: boolean;
-	}>(result.app);
+	const decodedAppPayload = decodeWorkflowSessionOpaqueJSON(result.app);
+	const appPayload =
+		decodedAppPayload && typeof decodedAppPayload === 'object' && !Array.isArray(decodedAppPayload)
+			? (decodedAppPayload as {
+					resourceUri?: string;
+					resourceURI?: string;
+					mimeType?: string;
+					content?: MCPContent[];
+					structuredContent?: unknown;
+					isError?: boolean;
+					allowAppInitiatedToolCalls?: boolean;
+					requireApprovalForOpenLink?: boolean;
+					requireApprovalForContextUpdates?: boolean;
+				})
+			: undefined;
 
 	const text = result.text || result.error || 'Tool completed without textual output.';
 	const toolOutputs = uiToolOutputsFromSessionResult(result.contents);
@@ -480,9 +484,10 @@ function protocolOutputs(message: ConversationMessage): OutputUnion[] {
 	const output: OutputUnion[] = [];
 
 	for (const raw of message.protocolOutputs ?? []) {
-		const value = decodeWorkflowSessionOpaqueJSON<OutputUnion>(raw);
-		if (value) {
-			output.push(value);
+		const value = decodeWorkflowSessionOpaqueJSON(raw);
+
+		if (value && typeof value === 'object' && !Array.isArray(value)) {
+			output.push(value as OutputUnion);
 		}
 	}
 

@@ -46,7 +46,6 @@ interface PluginData {
 
 interface OAuthTarget {
 	server: ArtifactRef;
-	openAutomatically: boolean;
 }
 
 const STATUS_READ_CONCURRENCY = 4;
@@ -101,6 +100,25 @@ export default function MCPServersPage() {
 	const pluginsRef = useRef<PluginData[]>([]);
 	const openedAuthorizationURLsRef = useRef(new Set<string>());
 	const pluginLoadsRef = useRef(new Map<string, Promise<void>>());
+
+	const openAuthorizationURL = useCallback((server: ArtifactRef, url: string, once: boolean) => {
+		const key = `${artifactRefKey(server)}:${url}`;
+
+		if (once && openedAuthorizationURLsRef.current.has(key)) {
+			return;
+		}
+
+		openedAuthorizationURLsRef.current.add(key);
+
+		try {
+			backendAPI.openURL(url);
+		} catch {
+			openedAuthorizationURLsRef.current.delete(key);
+			if (mountedRef.current) {
+				setAlertMessage('The OAuth authorization page could not be opened.');
+			}
+		}
+	}, []);
 
 	useEffect(() => {
 		pluginsRef.current = plugins;
@@ -492,10 +510,7 @@ export default function MCPServersPage() {
 	const handleConnectServer = useCallback(
 		async (server: MCPServerView) => {
 			if (getAuthMode(server) === MCPHTTPAuthMode.OAuth) {
-				setOAuthTarget({
-					server: server.ref,
-					openAutomatically: true,
-				});
+				setOAuthTarget({ server: server.ref });
 			}
 
 			const runtimeServerID = requireMCPRuntimeServerID(server);
@@ -506,6 +521,18 @@ export default function MCPServersPage() {
 
 				applyRuntimeSnapshot(server, snapshot);
 
+				if (getAuthMode(server) === MCPHTTPAuthMode.OAuth) {
+					void mcpManagementAPI
+						.getMCPServer(server.ref, server.plugin)
+						.then(refreshed => {
+							const authorizationURL = getMatchingAuthHealth(server, refreshed.authHealth)?.authorizationURL?.trim();
+							if (authorizationURL) {
+								openAuthorizationURL(server.ref, authorizationURL, true);
+							}
+						})
+						.catch(() => undefined);
+				}
+
 				if (snapshot.status === MCPServerStatus.Error) {
 					throw new Error(snapshot.lastError || 'The MCP server connection failed.');
 				}
@@ -514,7 +541,7 @@ export default function MCPServersPage() {
 				throw error;
 			}
 		},
-		[applyRuntimeSnapshot, markServerConnecting, refreshSingleServer]
+		[applyRuntimeSnapshot, markServerConnecting, openAuthorizationURL, refreshSingleServer]
 	);
 
 	const connectionPollKey = useMemo(
@@ -624,25 +651,6 @@ export default function MCPServersPage() {
 		);
 	}, []);
 
-	const openAuthorizationURL = useCallback((server: ArtifactRef, url: string, once: boolean) => {
-		const key = `${artifactRefKey(server)}:${url}`;
-
-		if (once && openedAuthorizationURLsRef.current.has(key)) {
-			return;
-		}
-
-		openedAuthorizationURLsRef.current.add(key);
-
-		try {
-			backendAPI.openURL(url);
-		} catch {
-			openedAuthorizationURLsRef.current.delete(key);
-			if (mountedRef.current) {
-				setAlertMessage('The OAuth authorization page could not be opened.');
-			}
-		}
-	}, []);
-
 	const selectedOAuth = useMemo(() => {
 		if (!oauthTarget) {
 			return undefined;
@@ -662,21 +670,6 @@ export default function MCPServersPage() {
 
 		return undefined;
 	}, [plugins, oauthTarget]);
-
-	useEffect(() => {
-		if (!oauthTarget?.openAutomatically || !selectedOAuth) {
-			return;
-		}
-
-		const url = selectedOAuth.authHealth?.authorizationURL?.trim();
-		if (!url) {
-			return;
-		}
-
-		// Issue reported: Avoid storing derived state. Instead, compute `alertMessage` during render.
-		// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
-		openAuthorizationURL(selectedOAuth.server.ref, url, true);
-	}, [oauthTarget, openAuthorizationURL, selectedOAuth]);
 
 	useEffect(() => {
 		if (!oauthTarget || !selectedOAuth || selectedOAuth.runtime?.status !== MCPServerStatus.Ready) {
@@ -797,10 +790,7 @@ export default function MCPServersPage() {
 								await refreshSingleServer(server);
 							}}
 							onRequestOAuthAuthorization={server => {
-								setOAuthTarget({
-									server: server.ref,
-									openAutomatically: false,
-								});
+								setOAuthTarget({ server: server.ref });
 							}}
 							onDeletePluginRequested={plugin => {
 								setPluginToDelete(plugin);

@@ -2,15 +2,14 @@
  * Decodes backend-owned opaque JSON for frontend presentation. Command
  * admission, validation, and persistence remain backend-owned.
  */
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters
-export function decodeWorkflowSessionOpaqueJSON<T>(value: unknown): T | undefined {
+export function decodeWorkflowSessionOpaqueJSON(value: unknown): unknown {
 	if (value === null || value === undefined) {
 		return undefined;
 	}
 
 	if (typeof value === 'string') {
 		try {
-			return JSON.parse(value) as T;
+			return JSON.parse(value);
 		} catch {
 			return undefined;
 		}
@@ -18,11 +17,11 @@ export function decodeWorkflowSessionOpaqueJSON<T>(value: unknown): T | undefine
 
 	if (Array.isArray(value) && value.every(item => typeof item === 'number')) {
 		try {
-			return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(value))) as T;
+			return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(value)));
 		} catch {
 			return undefined;
 		}
 	}
 
-	return typeof value === 'object' ? (value as T) : undefined;
+	return typeof value === 'object' ? value : undefined;
 }

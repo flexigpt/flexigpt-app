@@ -53,7 +53,6 @@ export interface ModelManagementSnapshot {
 
 export interface ModelCatalog {
 	options: UIModelOption[];
-	defaultOption?: UIModelOption;
 }
 
 export function modelRefEqual(left: ArtifactRef | undefined, right: ArtifactRef | undefined): boolean {
@@ -528,10 +527,7 @@ export class ModelManagementAPI {
 	}
 
 	private async loadCatalog(): Promise<ModelCatalog> {
-		const [snapshot, configuredDefaultModel] = await Promise.all([
-			this.loadSnapshot(),
-			this.getDefaultModel().catch(() => undefined),
-		]);
+		const snapshot = await this.loadSnapshot();
 		const options = snapshot.models
 			.filter(isModelRunnable)
 			.map(m => {
@@ -558,35 +554,8 @@ export class ModelManagementAPI {
 			throw new ModelCatalogUnavailableError(hasRunnableProvider ? 'no-runnable-model' : 'no-runnable-provider');
 		}
 
-		const selectedProvider = snapshot.defaultProvider
-			? snapshot.providers.find(
-					provider =>
-						provider.list.ref.rootID === snapshot.defaultProvider?.rootID &&
-						provider.list.ref.artifactID === snapshot.defaultProvider?.artifactID
-				)
-			: undefined;
-		const selectedModel = selectedProvider
-			? snapshot.models.find(model => isProviderDefaultModel(selectedProvider, model))
-			: undefined;
-		const selectedOption = selectedModel
-			? options.find(option => modelRefEqual(option.model, selectedModel.list.ref))
-			: undefined;
-		const configuredDefaultOption = configuredDefaultModel
-			? options.find(
-					option =>
-						modelRefEqual(option.model, configuredDefaultModel.model) &&
-						modelRefEqual(option.provider, configuredDefaultModel.provider)
-				)
-			: undefined;
-		const defaultOption = configuredDefaultOption ?? selectedOption;
-
 		return {
 			options,
-			...(defaultOption
-				? {
-						defaultOption,
-					}
-				: {}),
 		};
 	}
 }

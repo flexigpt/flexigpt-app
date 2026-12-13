@@ -26,6 +26,7 @@ import {
 	WorkflowAdditionalInputFieldState,
 	WorkflowBindingTargetFamily,
 	WorkflowOptionAvailability,
+	WorkflowPreparationSeverity,
 	workflowSelectionKey,
 } from '@/spec/session/workflow_base';
 
@@ -80,6 +81,9 @@ export interface WorkflowSessionDraft {
 	modelRequirementLoading: boolean;
 	limits?: WorkflowSubmissionLimits;
 	preparation?: WorkflowPreparationSummary;
+	preparationReady?: boolean;
+	preparationBlockedReason?: string;
+	preparationError?: string;
 	setLimits: (limits?: WorkflowSubmissionLimits) => void;
 	destinationOverrides: WorkflowDestinationOverride[];
 	setDestinationOverrides: (overrides: WorkflowDestinationOverride[]) => void;
@@ -147,6 +151,9 @@ interface WorkflowModelRequirement {
 	modelReadinessReason?: string;
 	additionalInput?: WorkflowAdditionalInputPreparation;
 	summary?: WorkflowPreparationSummary;
+	ready?: boolean;
+	blockedReason?: string;
+	preparationError?: string;
 }
 
 function optionMatches(option: WorkflowCatalogOption, selection: WorkflowSelectionRequest | undefined): boolean {
@@ -277,6 +284,17 @@ function modelReadinessFromPreparation(summary: WorkflowPreparationSummary): {
 		requiresModel: requiredModels.length > 0,
 		modelReady: unavailable === undefined,
 		...(unavailable?.reason ? { modelReadinessReason: unavailable.reason } : {}),
+	};
+}
+
+function workflowPreparationReadiness(
+	summary: WorkflowPreparationSummary
+): Pick<WorkflowModelRequirement, 'ready' | 'blockedReason'> {
+	const blocker = summary.diagnostics?.find(diagnostic => diagnostic.severity === WorkflowPreparationSeverity.Error);
+
+	return {
+		ready: summary.ready,
+		...(blocker?.message ? { blockedReason: blocker.message } : {}),
 	};
 }
 
@@ -456,10 +474,12 @@ export function useWorkflowSessionDraft(
 				.then(summary => {
 					if (active && summary) {
 						const modelReadiness = modelReadinessFromPreparation(summary);
+						const readiness = workflowPreparationReadiness(summary);
 						setModelRequirement({
 							key: modelRequirementKey,
 							loading: false,
 							...modelReadiness,
+							...readiness,
 							additionalInput: summary.additionalInput,
 							summary,
 						});
@@ -473,11 +493,15 @@ export function useWorkflowSessionDraft(
 						});
 					}
 				})
-				.catch(() => {
+				.catch((error: unknown) => {
 					if (active) {
 						setModelRequirement({
 							key: modelRequirementKey,
 							loading: false,
+							preparationError:
+								error instanceof Error && error.message.trim()
+									? error.message
+									: 'The selected Workflow could not be prepared.',
 						});
 					}
 				});
@@ -514,16 +538,15 @@ export function useWorkflowSessionDraft(
 
 	const entryInput = entry?.input;
 	const workflowIsAvailable = entry?.workflow.availability === WorkflowOptionAvailability.Available;
+	const currentPreparation = modelRequirement.key === modelRequirementKey ? modelRequirement : undefined;
 	const modelRequirementLoading =
-		entryLoading || (workflowIsAvailable && (modelRequirement.key !== modelRequirementKey || modelRequirement.loading));
-	const requiresModel =
-		workflowIsAvailable && modelRequirement.key === modelRequirementKey ? modelRequirement.requiresModel : undefined;
-	const modelReady =
-		workflowIsAvailable && modelRequirement.key === modelRequirementKey ? modelRequirement.modelReady : undefined;
-	const modelReadinessReason =
-		workflowIsAvailable && modelRequirement.key === modelRequirementKey
-			? modelRequirement.modelReadinessReason
-			: undefined;
+		entryLoading || (workflowIsAvailable && (currentPreparation === undefined || currentPreparation.loading));
+	const requiresModel = workflowIsAvailable ? currentPreparation?.requiresModel : undefined;
+	const modelReady = workflowIsAvailable ? currentPreparation?.modelReady : undefined;
+	const modelReadinessReason = workflowIsAvailable ? currentPreparation?.modelReadinessReason : undefined;
+	const preparationReady = workflowIsAvailable ? currentPreparation?.ready : undefined;
+	const preparationBlockedReason = workflowIsAvailable ? currentPreparation?.blockedReason : undefined;
+	const preparationError = workflowIsAvailable ? currentPreparation?.preparationError : undefined;
 	const validation: UIWorkflowAdditionalInputValidation = entryLoading
 		? {
 				state: UIWorkflowAdditionalInputState.Loading,
@@ -535,8 +558,22 @@ export function useWorkflowSessionDraft(
 				}
 			: deriveWorkflowAdditionalInputState(entryInput, currentDraft.origin);
 	const submissionData = workflowDataForSubmission(entryInput, currentDraft.value);
-	const additionalInput = modelRequirement.key === modelRequirementKey ? modelRequirement.additionalInput : undefined;
+	const hasAdditionalBusinessInput = workflowHasAdditionalInput(entryInput);
+	const additionalInput = currentPreparation?.additionalInput;
 	const resolvedValidation = additionalInputValidation(validation, additionalInput);
+	const inputValidation =
+		resolvedValidation.state === UIWorkflowAdditionalInputState.Unavailable
+			? resolvedValidation
+			: hasAdditionalBusinessInput && modelRequirementLoading
+				? {
+						state: UIWorkflowAdditionalInputState.Loading,
+					}
+				: hasAdditionalBusinessInput && preparationError
+					? {
+							state: UIWorkflowAdditionalInputState.Unavailable,
+							error: preparationError,
+						}
+					: resolvedValidation;
 
 	const selectWorkflow = useCallback(
 		(next?: WorkflowSelectionRequest, opt?: { committed?: boolean }) => {
@@ -744,20 +781,22 @@ export function useWorkflowSessionDraft(
 
 	const inputControl = useMemo<WorkflowComposerInputControl>(() => {
 		const hasUnavailableEntryInput = entryInput?.available === false;
-		const hasAdditionalBusinessInput = workflowHasAdditionalInput(entryInput);
 		const blocksSubmission =
-			resolvedValidation.state === UIWorkflowAdditionalInputState.Incomplete ||
-			resolvedValidation.state === UIWorkflowAdditionalInputState.Invalid ||
-			resolvedValidation.state === UIWorkflowAdditionalInputState.Unavailable ||
-			resolvedValidation.state === UIWorkflowAdditionalInputState.Loading;
+			inputValidation.state === UIWorkflowAdditionalInputState.Incomplete ||
+			inputValidation.state === UIWorkflowAdditionalInputState.Invalid ||
+			inputValidation.state === UIWorkflowAdditionalInputState.Unavailable ||
+			inputValidation.state === UIWorkflowAdditionalInputState.Loading;
 
 		return {
 			visible: Boolean(entryError) || hasUnavailableEntryInput || hasAdditionalBusinessInput,
-			state: resolvedValidation.state,
-			accessibleLabel: inputLabel(resolvedValidation.state),
+			state: inputValidation.state,
+			accessibleLabel: inputLabel(inputValidation.state),
 			blocksSubmission,
 			hasSubmissionData: hasAdditionalBusinessInput && submissionData !== undefined,
-			allowsEmptySubmission: !blocksSubmission && entryInput !== undefined && entryInput.available,
+			allowsEmptySubmission:
+				!blocksSubmission &&
+				entry?.presentation.mode === WorkflowEntryPresentationMode.WorkflowEntryPresentationModeProcessLaunch &&
+				entryInput?.available !== false,
 			submitLabel:
 				entry?.presentation.mode === WorkflowEntryPresentationMode.WorkflowEntryPresentationModeProcessLaunch ||
 				hasAdditionalBusinessInput ||
@@ -768,7 +807,15 @@ export function useWorkflowSessionDraft(
 				setInputModalOpen(true);
 			},
 		};
-	}, [entry?.input?.available, entry?.presentation.mode, entryError, entryInput, submissionData, resolvedValidation]);
+	}, [
+		entry?.presentation.mode,
+		entry?.input?.available,
+		entryError,
+		entryInput?.available,
+		hasAdditionalBusinessInput,
+		inputValidation.state,
+		submissionData,
+	]);
 
 	const prepareAdditionalInput = useCallback(async () => {
 		const request = await prepareRequest();
@@ -782,6 +829,7 @@ export function useWorkflowSessionDraft(
 			key: modelRequirementKey,
 			loading: false,
 			...modelReadinessFromPreparation(summary),
+			...workflowPreparationReadiness(summary),
 			additionalInput: summary.additionalInput,
 			summary,
 		});
@@ -803,6 +851,9 @@ export function useWorkflowSessionDraft(
 		modelReady,
 		modelReadinessReason,
 		preparation: modelRequirement.key === modelRequirementKey ? modelRequirement.summary : undefined,
+		preparationReady,
+		preparationBlockedReason,
+		preparationError,
 		limits,
 		setLimits,
 		destinationOverrides,
@@ -812,8 +863,8 @@ export function useWorkflowSessionDraft(
 		error: entryError ?? catalogError,
 		data: currentDraft.value,
 		rawData: currentDraft.raw,
-		inputState: resolvedValidation.state,
-		inputError: resolvedValidation.error,
+		inputState: inputValidation.state,
+		inputError: inputValidation.error,
 		inputModalOpen,
 		inputControl,
 		launchState,

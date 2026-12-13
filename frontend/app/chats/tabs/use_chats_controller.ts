@@ -684,23 +684,42 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		]
 	);
 
+	const sessionObserverBindingsKey = useMemo(
+		() => tabs.flatMap(tab => (tab.sessionID ? [`${tab.tabId}\u0000${tab.sessionID}`] : [])).join('\u0001'),
+		[tabs]
+	);
+
 	useEffect(() => {
-		for (const tab of tabs) {
-			if (tab.sessionID) {
-				// Issue reported: Avoid storing derived state. Instead, compute `mountedInputTabIds` during render.
-				// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
-				ensureSessionObserver(tab.tabId, tab.sessionID);
+		let active = true;
+
+		queueMicrotask(() => {
+			if (!active || !controllerAliveRef.current) {
+				return;
 			}
-		}
-		for (const [tabId, observer] of sessionObserverByTabRef.current.entries()) {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
-			if (tab?.sessionID === observer.sessionID) {
-				continue;
+
+			const observedTabs = tabsRef.current.flatMap(tab =>
+				tab.sessionID ? [{ tabID: tab.tabId, sessionID: tab.sessionID }] : []
+			);
+			const sessionIDByTabID = new Map(observedTabs.map(tab => [tab.tabID, tab.sessionID] as const));
+
+			for (const tab of observedTabs) {
+				ensureSessionObserver(tab.tabID, tab.sessionID);
 			}
-			observer.unsubscribe();
-			sessionObserverByTabRef.current.delete(tabId);
-		}
-	}, [ensureSessionObserver, tabs]);
+
+			for (const [tabID, observer] of sessionObserverByTabRef.current.entries()) {
+				if (sessionIDByTabID.get(tabID) === observer.sessionID) {
+					continue;
+				}
+
+				observer.unsubscribe();
+				sessionObserverByTabRef.current.delete(tabID);
+			}
+		});
+
+		return () => {
+			active = false;
+		};
+	}, [ensureSessionObserver, sessionObserverBindingsKey]);
 
 	useEffect(() => {
 		const sessionObservers = sessionObserverByTabRef.current;
