@@ -764,10 +764,49 @@ export function projectSessionTurnTranscript(snapshot: SessionSnapshot, turn: Tu
 	return messages;
 }
 
-export function projectSessionSnapshotToConversation(snapshot: SessionSnapshot): UIConversation {
-	const index = indexTurns(snapshot);
+function mutableConversationMessageIDs(snapshot: SessionSnapshot): Set<string> {
+	const mutableIDs = new Set<string>();
+	const activeOperationIDs = new Set<string>();
+
+	for (const turn of snapshot.turns) {
+		if (turn.scope.isolated || !sessionTurnIsActive(turn)) {
+			continue;
+		}
+
+		for (const message of turn.transcript) {
+			mutableIDs.add(message.id);
+		}
+
+		for (const operation of turn.modelOperations ?? []) {
+			activeOperationIDs.add(operation.id);
+			mutableIDs.add(operation.current.id);
+		}
+	}
+
+	for (const message of snapshot.session.conversation.messages ?? []) {
+		if (message.modelOperationID && activeOperationIDs.has(message.modelOperationID)) {
+			mutableIDs.add(message.id);
+		}
+	}
+
+	return mutableIDs;
+}
+
+export function projectSessionSnapshotToConversation(
+	snapshot: SessionSnapshot,
+	previousConversation?: UIConversation
+): UIConversation {
+	const ind = indexTurns(snapshot);
+	const previousMessagesByID = new Map(previousConversation?.messages.map(message => [message.id, message] as const));
+	const mutableMessageIDs = mutableConversationMessageIDs(snapshot);
 	const messages =
-		snapshot.session.conversation.messages?.map(message => projectConversationMessage(message, snapshot, index)) ?? [];
+		snapshot.session.conversation.messages?.map(message => {
+			const previous = previousMessagesByID.get(message.id);
+
+			return previous && !mutableMessageIDs.has(message.id)
+				? previous
+				: projectConversationMessage(message, snapshot, ind);
+		}) ?? [];
 
 	for (const turn of snapshot.turns) {
 		if (turn.scope.isolated || !turn.activeModelOperationID) {
@@ -793,11 +832,12 @@ export function projectSessionSnapshotToConversation(snapshot: SessionSnapshot):
 		}
 		const terminalOutcome = projectTerminalTurnOutcome(turn, snapshot.session.conversation.messages ?? []);
 		if (terminalOutcome) {
-			messages.push(terminalOutcome);
+			const previous = previousMessagesByID.get(terminalOutcome.id);
+			messages.push(previous ?? terminalOutcome);
 		}
 	}
 
-	return {
+	const next: UIConversation = {
 		schemaVersion: 'session-v1',
 		id: snapshot.session.id,
 		title: workflowSessionTitle(snapshot.session.title),
@@ -805,6 +845,20 @@ export function projectSessionSnapshotToConversation(snapshot: SessionSnapshot):
 		updatedAt: snapshot.session.updatedAt,
 		messages,
 	};
+
+	if (
+		previousConversation?.schemaVersion === next.schemaVersion &&
+		previousConversation.id === next.id &&
+		previousConversation.title === next.title &&
+		previousConversation.createdAt === next.createdAt &&
+		previousConversation.updatedAt === next.updatedAt &&
+		previousConversation.messages.length === next.messages.length &&
+		previousConversation.messages.every((message, index) => message === next.messages[index])
+	) {
+		return previousConversation;
+	}
+
+	return next;
 }
 
 export function sessionTurnIsActive(turn: Turn | undefined): boolean {

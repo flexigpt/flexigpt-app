@@ -435,12 +435,12 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		(tabId: string, snapshot: UnifiedSessionSnapshot) => {
 			const baseSnapshot = snapshot.base;
 			const activeTurn = selectedSessionTurn(baseSnapshot);
-			const projectedConversation = projectSessionSnapshotToConversation(baseSnapshot);
 			updateTab(tabId, previous => {
 				if (previous.sessionID !== baseSnapshot.session.id) {
 					return previous;
 				}
 
+				const projectedConversation = projectSessionSnapshotToConversation(baseSnapshot, previous.conversation);
 				const pendingTitle = previous.pendingTitle;
 				const pendingTitleAcknowledged = pendingTitle?.title === projectedConversation.title;
 				const conversation =

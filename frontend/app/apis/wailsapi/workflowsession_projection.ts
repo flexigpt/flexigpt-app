@@ -33,9 +33,9 @@ import {
 } from '@/apis/wailsapi/session_projection';
 import { enumFromWails, fromWails, jsonSchemaFromWails } from '@/apis/wailsapi/transport';
 import {
-	projectUnifiedSessionReadResultEnums,
-	projectUnifiedSessionSnapshotEnums,
-	projectUnifiedTurnSnapshotEnums,
+	projectUnifiedSessionReadResultEnvelopeEnums,
+	projectUnifiedSessionSnapshotEnvelopeEnums,
+	projectUnifiedTurnSnapshotEnvelopeEnums,
 	projectWorkflowBindingOptionsEnums,
 	projectWorkflowCatalogOptionsEnums,
 	projectWorkflowDestinationOptionsEnums,
@@ -44,7 +44,7 @@ import {
 	projectWorkflowEntryDescriptionEnums,
 	projectWorkflowExecutionEnums,
 	projectWorkflowExecutionListEnums,
-	projectWorkflowPreparationSummaryEnums,
+	projectWorkflowPreparationSummaryEnvelopeEnums,
 	projectWorkflowProjectionEnums,
 	projectWorkflowSessionEnums,
 	projectWorkflowSessionReceiptEnums,
@@ -186,13 +186,13 @@ export function workflowSessionUnifiedSessionSnapshotFromWails(
 		projectUnifiedSessionPresentationBytes(snapshot.presentation, `${operation}.presentation`);
 	}
 
-	projectUnifiedSessionSnapshotEnums(value, operation);
+	projectUnifiedSessionSnapshotEnvelopeEnums(value, operation);
 	return fromWails<UnifiedSessionSnapshot>(value);
 }
 
 export function workflowSessionUnifiedTurnSnapshotFromWails(value: unknown, operation: string): UnifiedTurnSnapshot {
 	sessionTurnSnapshotFromWails(record(value).base, `${operation}.base`);
-	projectUnifiedTurnSnapshotEnums(value, operation);
+	projectUnifiedTurnSnapshotEnvelopeEnums(value, operation);
 	return fromWails<UnifiedTurnSnapshot>(value);
 }
 
@@ -203,7 +203,7 @@ export function workflowSessionReadResultFromWails(value: unknown, operation: st
 		workflowSessionUnifiedSessionSnapshotFromWails(result.snapshot, `${operation}.snapshot`);
 	}
 
-	projectUnifiedSessionReadResultEnums(value, operation);
+	projectUnifiedSessionReadResultEnvelopeEnums(value, operation);
 	return fromWails<UnifiedSessionReadResult>(value);
 }
 
@@ -317,6 +317,6 @@ export function workflowSessionPreparationSummaryFromWails(
 		workflowSessionEntryDescriptionFromWails(summary.entry, `${operation}.entry`);
 	}
 
-	projectWorkflowPreparationSummaryEnums(value, operation);
+	projectWorkflowPreparationSummaryEnvelopeEnums(value, operation);
 	return fromWails<WorkflowPreparationSummary>(value);
 }

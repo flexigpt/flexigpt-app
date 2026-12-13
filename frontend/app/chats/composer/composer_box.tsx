@@ -684,7 +684,6 @@ export const ComposerBox = memo(
 					}
 					onDraftTextChange={setComposerText}
 					onPreparationIntentChange={requestPreparation}
-					currentProviderSDKType={composerContext.modelOptions.providerSDKType}
 					shortcutConfig={shortcutConfig}
 					onSubmit={handleSubmit}
 					editingMessageId={editingMessageId}

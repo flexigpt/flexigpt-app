@@ -315,7 +315,11 @@ The reviewed backend enforces Model availability at a Model interaction boundary
 - `workflowruntime.prepareWorkflowLLMInvocations` requires Model or Agent preparation only for Model, Agent, and provider-managed Tool targets.
 - Direct Tool WorkItems use `workflowsession.BaseToolBinder` and `basesession.DirectToolService` without creating a Base Turn or Model request.
 
-The frontend must therefore not disable every Workflow when the Model catalog is empty. It must use preparation facts to determine whether the selected invocation contains Model-bearing work. The application-default Model fallback itself is not demonstrated by the reviewed composition and is tracked in B11.
+The frontend must therefore not disable every Workflow when the Model catalog is empty. It uses preparation facts to determine whether the selected invocation contains Model-bearing work.
+
+`ResolveApplicationDefaultModel` exposes the backend-resolved application default for Composer presentation. The frontend does not synthesize a fallback selection. When the application default is selected, submission omits an explicit Model selection and WorkflowSession remains the final resolution authority at admission.
+
+Provider-managed Tool choices are not filtered by the currently displayed Composer Model. The frontend records explicit user intent and the backend preparation result determines destination compatibility.
 
 ### 3.3 Readiness uses existing states
 
@@ -1191,7 +1195,14 @@ The backend recovery ordering is substantially implemented:
 - `basesession.Runtime.Restore` restores the Base aggregate and its command ledger before the Workflow runtime is composed.
 - `workflowsession.Runtime.Restore` reconciles referenced Base Turns, resumes pending submissions and publications, resumes pending Session closes, restores due-time work, and performs a post-restore readiness wave.
 
-This is evidence for backend reattachment and stable command recovery. It does not provide the frontend-safe historical Execution, result, trigger, and closing projections required by B5, B7, and B8.
+This is evidence for backend reattachment and stable command recovery.
+
+The unified frontend projection now consumes:
+
+- Historical Execution and result presentation through `UnifiedSessionSnapshot.presentation.executions`.
+- Trigger presentation through `WorkflowProjection.triggers`.
+- Closing progress and retry eligibility through `UnifiedSessionSnapshot.closing`.
+- Authoritative snapshot refresh after notifications, navigation, visibility restoration, and command acceptance.
 
 ### 5.19 Close or evict a tab
 

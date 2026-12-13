@@ -96,6 +96,8 @@ type WorkflowExecutionObserver = (observation: UIWorkflowExecutionObservation) =
 
 type WorkflowTurnObserver = (observation: UIWorkflowSessionTurnObservation) => void;
 
+const STREAMING_SNAPSHOT_MIN_INTERVAL_MS = 50;
+
 interface WorkflowSessionObserverState {
 	sessionID: SessionID;
 	listeners: Set<WorkflowSessionSnapshotObserver>;
@@ -105,6 +107,8 @@ interface WorkflowSessionObserverState {
 	refreshRequested: boolean;
 	refreshRunning: boolean;
 	refreshAnimationFrame?: number;
+	refreshTimer?: number;
+	refreshDeferredForStreaming: boolean;
 	lastSnapshot?: UnifiedSessionSnapshot;
 }
 
@@ -151,6 +155,12 @@ function unreadableSessionMessage(result: UnifiedSessionReadResult): string {
 		default:
 			return 'This conversation is unavailable.';
 	}
+}
+
+function isStreamingSnapshotEvent(event: WorkflowSessionEvent | undefined): boolean {
+	return (
+		event?.owner === WorkflowSessionEventOwner.Base && event.base?.kind === SessionRuntimeEventKind.ModelOutputAppended
+	);
 }
 
 /**
@@ -203,6 +213,7 @@ export class WorkflowSessionManagementAPI {
 				refreshQueued: false,
 				refreshRequested: false,
 				refreshRunning: false,
+				refreshDeferredForStreaming: false,
 			};
 			this.sessionObservers.set(sessionID, state);
 		}
@@ -372,10 +383,16 @@ export class WorkflowSessionManagementAPI {
 				return;
 			}
 
-			if (event.owner !== WorkflowSessionEventOwner.Base || event.base?.turnID !== turnID) {
+			const baseEvent = event.base;
+			if (event.owner !== WorkflowSessionEventOwner.Base || baseEvent?.turnID !== turnID) {
 				return;
 			}
 
+			// MCP App views need Turn state transitions and Tool results. They
+			// do not render model text chunks, so avoid a full Turn read per token.
+			if (baseEvent.kind === SessionRuntimeEventKind.ModelOutputAppended) {
+				return;
+			}
 			request(event);
 		});
 
@@ -808,7 +825,7 @@ export class WorkflowSessionManagementAPI {
 		}
 		state.refreshRequested = true;
 
-		this.scheduleSnapshotFlush(state);
+		this.scheduleSnapshotFlush(state, isStreamingSnapshotEvent(event));
 	}
 
 	private cancelScheduledSnapshot(state: WorkflowSessionObserverState): void {
@@ -817,32 +834,56 @@ export class WorkflowSessionManagementAPI {
 		}
 
 		state.refreshAnimationFrame = undefined;
+		if (state.refreshTimer !== undefined && typeof window !== 'undefined') {
+			window.clearTimeout(state.refreshTimer);
+		}
+
+		state.refreshTimer = undefined;
 		state.refreshQueued = false;
+		state.refreshDeferredForStreaming = false;
 	}
 
 	private acceptSnapshot(state: WorkflowSessionObserverState, snapshot: UnifiedSessionSnapshot): boolean {
 		if (state.lastSnapshot && sessionSnapshotRegresses(snapshot, state.lastSnapshot)) {
 			return false;
 		}
-
 		state.lastSnapshot = snapshot;
 		return true;
 	}
 
-	private scheduleSnapshotFlush(state: WorkflowSessionObserverState): void {
+	private scheduleSnapshotFlush(
+		state: WorkflowSessionObserverState,
+		deferForStreaming = isStreamingSnapshotEvent(state.pendingEvent)
+	): void {
 		if (state.refreshQueued || state.refreshRunning || this.sessionObservers.get(state.sessionID) !== state) {
+			if (state.refreshQueued && !state.refreshRunning && !deferForStreaming && state.refreshDeferredForStreaming) {
+				this.cancelScheduledSnapshot(state);
+			} else {
+				return;
+			}
+		}
+
+		if (state.refreshRunning || this.sessionObservers.get(state.sessionID) !== state) {
 			return;
 		}
 
 		state.refreshQueued = true;
+		state.refreshDeferredForStreaming = deferForStreaming;
 		const run = () => {
 			state.refreshAnimationFrame = undefined;
+			state.refreshTimer = undefined;
 			if (!state.refreshQueued) {
 				return;
 			}
 
+			state.refreshDeferredForStreaming = false;
 			void this.flushSnapshot(state);
 		};
+
+		if (deferForStreaming && typeof window !== 'undefined') {
+			state.refreshTimer = window.setTimeout(run, STREAMING_SNAPSHOT_MIN_INTERVAL_MS);
+			return;
+		}
 
 		if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
 			state.refreshAnimationFrame = window.requestAnimationFrame(run);
@@ -853,6 +894,7 @@ export class WorkflowSessionManagementAPI {
 
 	private async flushSnapshot(state: WorkflowSessionObserverState): Promise<void> {
 		state.refreshQueued = false;
+		state.refreshDeferredForStreaming = false;
 
 		if (state.refreshRunning || this.sessionObservers.get(state.sessionID) !== state) {
 			return;
@@ -906,7 +948,7 @@ export class WorkflowSessionManagementAPI {
 		} finally {
 			state.refreshRunning = false;
 			if (state.refreshRequested && this.sessionObservers.get(state.sessionID) === state) {
-				this.scheduleSnapshotFlush(state);
+				this.scheduleSnapshotFlush(state, isStreamingSnapshotEvent(state.pendingEvent));
 			}
 		}
 	}

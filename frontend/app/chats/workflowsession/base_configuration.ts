@@ -317,6 +317,7 @@ export function workflowDestinationConfigurationFromSessionConfiguration(
 
 	const result: SessionInvocationDefaultsOverride = {
 		...(configuration.model === undefined ? {} : { model: structuredClone(configuration.model) }),
+		...(configuration.agent === undefined ? {} : { agent: structuredClone(configuration.agent) }),
 		...(configuration.modelOverrides === undefined
 			? {}
 			: { modelOverrides: structuredClone(configuration.modelOverrides) }),

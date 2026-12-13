@@ -314,6 +314,18 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 	const approvalResolverRef = useRef<((ok: boolean) => void) | null>(null);
 	const mountedRef = useRef(true);
 	const isMCPAppViewActive = useCallback(() => mountedRef.current, []);
+	const refreshOwningTurnRevisions = useCallback(async () => {
+		const snapshot = await workflowSessionManagementAPI.getTurnSnapshot(instance.session.turnID);
+
+		if (snapshot.base.sessionID !== instance.session.sessionID || snapshot.base.turn.id !== instance.session.turnID) {
+			throw new Error('The MCP App response does not belong to its owning conversation.');
+		}
+
+		revisionsRef.current = {
+			baseRevision: snapshot.base.sessionRevision,
+			turnRevision: snapshot.base.turn.revision,
+		};
+	}, [instance.session.sessionID, instance.session.turnID]);
 
 	const bridgeRef = useRef<MCPAppPostMessageBridge | null>(null);
 	const routerRef = useRef<MCPAppRPCRouter | null>(null);
@@ -340,6 +352,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 
 		void (async () => {
 			try {
+				await refreshOwningTurnRevisions();
 				const opened = requireAcceptedWorkflowSessionCommand(
 					await workflowSessionManagementAPI.openAppView({
 						meta: workflowSessionBaseCommandMeta(revisionsRef.current.baseRevision, revisionsRef.current.turnRevision),
@@ -395,6 +408,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 		instance.session.turnID,
 		instance.session.sessionID,
 		viewID,
+		refreshOwningTurnRevisions,
 	]);
 
 	useEffect(() => {
@@ -508,6 +522,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 				isActive: isMCPAppViewActive,
 				allowAppToolCalls: routerInstance.allowToolCalls ?? true,
 				executeAppTool: async (toolName, args) => {
+					await refreshOwningTurnRevisions();
 					const receipt = requireAcceptedWorkflowSessionCommand(
 						await workflowSessionManagementAPI.executeAppTool({
 							meta: workflowSessionBaseCommandMeta(
@@ -545,6 +560,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 					return decodeWorkflowSessionOpaqueJSON(response.content);
 				},
 				stageModelContext: async update => {
+					await refreshOwningTurnRevisions();
 					const receipt = requireAcceptedWorkflowSessionCommand(
 						await workflowSessionManagementAPI.stageAppContext({
 							meta: workflowSessionBaseCommandMeta(
@@ -615,6 +631,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 			isMCPAppViewActive,
 			requestOpenLinkApproval,
 			routerInstance,
+			refreshOwningTurnRevisions,
 			viewID,
 			waitForAppToolResult,
 		]

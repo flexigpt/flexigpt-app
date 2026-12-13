@@ -5,7 +5,6 @@ import { FiAlertTriangle, FiCheck, FiEdit2, FiGlobe, FiRefreshCw, FiTool, FiX } 
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
-import type { ProviderSDKType } from '@/spec/provider_sdk';
 import type { UIToolCatalogEntry } from '@/spec/session/ui_tool';
 import { ToolImplType, ToolStoreChoiceType } from '@/spec/tool';
 
@@ -50,7 +49,6 @@ interface ToolsBottomBarChipProps {
 	store: MenuStore;
 	buttonRef: RefObject<HTMLButtonElement | null>;
 	shortcut?: string;
-	currentProviderSDKType: ProviderSDKType;
 	attachedToolEntries: AttachedToolEntry[];
 	conversationToolsState: ConversationToolStateEntry[];
 	setConversationToolsState: Dispatch<SetStateAction<ConversationToolStateEntry[]>>;
@@ -109,7 +107,6 @@ export function ToolsBottomBarChip({
 	store,
 	buttonRef,
 	shortcut,
-	currentProviderSDKType,
 	attachedToolEntries,
 	conversationToolsState,
 	setConversationToolsState,
@@ -163,8 +160,8 @@ export function ToolsBottomBarChip({
 		status: webSearchStatus,
 		blocked: webSearchBlocked,
 	} = useMemo(
-		() => getWebSearchConfiguration(webSearchTemplates, toolData, catalogReady, currentProviderSDKType),
-		[webSearchTemplates, toolData, catalogReady, currentProviderSDKType]
+		() => getWebSearchConfiguration(webSearchTemplates, toolData, catalogReady),
+		[webSearchTemplates, toolData, catalogReady]
 	);
 
 	const available = useMemo(
@@ -174,12 +171,11 @@ export function ToolsBottomBarChip({
 						const implementation = item.toolDefinition.implementation;
 						return (
 							implementation.kind === ToolImplType.Go ||
-							(implementation.sdkToolType !== ToolStoreChoiceType.WebSearch &&
-								implementation.sdkType === currentProviderSDKType.toString())
+							(implementation.kind === ToolImplType.SDK && implementation.sdkToolType !== ToolStoreChoiceType.WebSearch)
 						);
 					})
 				: [],
-		[toolData, currentProviderSDKType, catalogReady]
+		[toolData, catalogReady]
 	);
 
 	const visibleAvailable = useMemo(

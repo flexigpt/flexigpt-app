@@ -300,6 +300,21 @@ const modelOperationEnumSchema = objectField({
 	preparation: operationPreparationEnumSchema,
 });
 
+const modelOperationEnvelopeEnumSchema = objectField({
+	state: enumField(SessionOperationState),
+	defaults: sessionConfigurationEnumSchema,
+	capturedInvocation: objectField({
+		toolChoices: arrayField(preparedToolChoiceEnumSchema),
+		contributionOrder: arrayField(preparedContributionOrderEnumSchema),
+		sourceDiagnostics: arrayField(
+			objectField({
+				severity: enumField(SessionDiagnosticSeverity),
+			})
+		),
+	}),
+	preparation: operationPreparationEnumSchema,
+});
+
 const automationHoldEnumSchema = objectField({
 	scope: optionalEnumField(SessionAutomationHoldScope),
 });
@@ -323,6 +338,22 @@ const turnEnumSchema = objectField({
 	}),
 });
 
+const turnEnvelopeEnumSchema = objectField({
+	owner: turnOwnerEnumSchema,
+	policy: turnPolicyEnumSchema,
+	state: enumField(SessionTurnState),
+	defaults: sessionConfigurationEnumSchema,
+	controls: objectField({
+		automaticTools: automationHoldEnumSchema,
+		automaticContinuation: automationHoldEnumSchema,
+	}),
+	toolCalls: arrayField(sessionToolCallEnumSchema),
+	waits: arrayField(turnWaitEnumSchema),
+	outcome: objectField({
+		kind: enumField(SessionTurnOutcomeKind),
+	}),
+});
+
 export const sessionEnumSchema: WailsEnumSchema = objectField({
 	defaults: sessionConfigurationEnumSchema,
 	conversation: objectField({
@@ -331,17 +362,8 @@ export const sessionEnumSchema: WailsEnumSchema = objectField({
 	turns: arrayField(turnEnumSchema),
 });
 
-export const sessionSnapshotEnumSchema: WailsEnumSchema = objectField({
-	session: sessionEnumSchema,
-	turns: arrayField(turnEnumSchema),
-});
-
-export const turnSnapshotEnumSchema: WailsEnumSchema = objectField({
-	turn: turnEnumSchema,
-});
-
-const conversationProjectionEnumSchema: WailsEnumSchema = objectField({
-	messages: arrayField(conversationMessageEnumSchema),
+const sessionEnvelopeEnumSchema = objectField({
+	defaults: sessionConfigurationEnumSchema,
 });
 
 export const preparedConversationInputEnumSchema: WailsEnumSchema = objectField({
@@ -364,22 +386,14 @@ export function projectContinuationEnums(value: unknown, operation: string): voi
 	projectWailsEnumSchema(value, continuationEnumSchema, operation);
 }
 
-export function projectModelOperationEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(value, modelOperationEnumSchema, operation);
+export function projectModelOperationEnvelopeEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, modelOperationEnvelopeEnumSchema, operation);
 }
 
-export function projectSessionEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(value, sessionEnumSchema, operation);
+export function projectSessionEnvelopeEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, sessionEnvelopeEnumSchema, operation);
 }
 
-export function projectSessionSnapshotEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(value, sessionSnapshotEnumSchema, operation);
-}
-
-export function projectTurnSnapshotEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(value, turnSnapshotEnumSchema, operation);
-}
-
-export function projectConversationProjectionEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(value, conversationProjectionEnumSchema, operation);
+export function projectTurnEnvelopeEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, turnEnvelopeEnumSchema, operation);
 }

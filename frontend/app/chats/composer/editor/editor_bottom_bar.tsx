@@ -5,7 +5,6 @@ import type { MenuStore } from '@ariakit/react';
 
 import type { ArtifactRef } from '@/spec/artifact';
 import type { AttachmentHandle, PathAttachmentsResult } from '@/spec/attachment';
-import type { ProviderSDKType } from '@/spec/provider_sdk';
 import type { UIAttachment } from '@/spec/session/ui_conversation';
 import type { UIToolCatalogEntry } from '@/spec/session/ui_tool';
 import type { WorkflowEntryAttachmentDestination } from '@/spec/session/workflow_base';
@@ -65,7 +64,6 @@ interface EditorBottomBarProps {
 	toolArgsEventTarget?: EventTarget | null;
 
 	shortcutConfig: ShortcutConfig;
-	currentProviderSDKType: ProviderSDKType;
 
 	attachedToolEntries: AttachedToolEntry[];
 	conversationToolsState: ConversationToolStateEntry[];
@@ -130,7 +128,6 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 	attachmentButtonRef,
 	toolArgsEventTarget,
 	shortcutConfig,
-	currentProviderSDKType,
 	attachedToolEntries,
 	conversationToolsState,
 	setConversationToolsState,
@@ -248,7 +245,6 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 						store={toolMenuState}
 						buttonRef={toolButtonRef}
 						shortcut={shortcutLabels.tools}
-						currentProviderSDKType={currentProviderSDKType}
 						attachedToolEntries={attachedToolEntries}
 						conversationToolsState={conversationToolsState}
 						setConversationToolsState={setConversationToolsState}

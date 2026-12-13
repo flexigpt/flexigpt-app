@@ -28,7 +28,6 @@ import { Plate, PlateContent } from 'platejs/react';
 
 import type { ArtifactRef } from '@/spec/artifact';
 import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/spec/attachment';
-import type { ProviderSDKType } from '@/spec/provider_sdk';
 import type { Continuation, SessionConfiguration } from '@/spec/session/base';
 import type { UIMCPConversationContext } from '@/spec/session/ui_mcp';
 import type {
@@ -43,7 +42,6 @@ import type { WorkflowEntryAttachmentDestination } from '@/spec/session/workflow
 import type { ToolArgsTarget } from '@/spec/tool';
 import type { WorkspaceConversationSelection } from '@/spec/workspace';
 import { UIWorkflowAdditionalInputState } from '@/spec/session/ui_workflow';
-import { ToolImplType } from '@/spec/tool';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
@@ -144,7 +142,6 @@ interface EditorAreaProps {
 	continuationCanContinue?: boolean;
 	acceptedContinuation?: Continuation;
 	onContinueAcceptedContinuation?: () => void;
-	currentProviderSDKType: ProviderSDKType;
 	shortcutConfig: ShortcutConfig;
 	onSubmit: (payload: EditorSubmitPayload) => Promise<void>;
 	editingMessageId: string | null;
@@ -198,7 +195,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		continuationCanContinue = false,
 		acceptedContinuation,
 		onContinueAcceptedContinuation,
-		currentProviderSDKType,
 		shortcutConfig,
 		onSubmit,
 		editingMessageId,
@@ -394,14 +390,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	} = useComposerToolConfig({
 		getAttachedToolEntries: getAttachedToolEntriesSnapshot,
 	});
-
-	const incompatibleSDKSelection = [
-		...attachedToolEntries,
-		...conversationToolsToChoices(conversationToolsState),
-		...webSearchTemplates,
-	].some(
-		choice => choice.implementationKind === ToolImplType.SDK && choice.sdkType !== currentProviderSDKType.toString()
-	);
 
 	const handleOpenConversationToolDetails = useCallback((entry: ConversationToolStateEntry) => {
 		setToolDetailsState({ kind: 'choice', choice: entry.toolStoreChoice });
@@ -1801,12 +1789,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					</div>
 				) : null}
 
-				{incompatibleSDKSelection ? (
-					<div className="alert alert-warning mx-4 mt-3 mb-1 text-sm">
-						The selected provider Tool compatibility will be checked when the execution is admitted.
-					</div>
-				) : null}
-
 				{!submitError && erroredToolOutputsReadyToSubmit ? (
 					<output className="alert alert-warning mx-4 mt-3 mb-1 flex items-start gap-2 text-sm">
 						<FiTool size={16} className="mt-0.5" />
@@ -2120,7 +2102,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 						attachmentButtonRef={attachmentButtonRef}
 						toolArgsEventTarget={toolArgsEventTarget}
 						shortcutConfig={shortcutConfig}
-						currentProviderSDKType={currentProviderSDKType}
 						attachedToolEntries={attachedToolEntries}
 						conversationToolsState={conversationToolsState}
 						setConversationToolsState={setConversationToolsState}

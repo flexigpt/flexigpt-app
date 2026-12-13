@@ -118,6 +118,7 @@ function projectActivity(
 	const action = activity.action;
 	const workflow = activity.workflow;
 	const resolvedHumanWait = humanWait && wait?.status === WorkflowWaitStatus.Resolved;
+	const workflowName = presentation?.workflow?.workflowName || 'Workflow';
 	const origin = wait
 		? resolvedHumanWait
 			? WorkflowTimelineActivityOrigin.HumanResponse
@@ -129,7 +130,11 @@ function projectActivity(
 				? 'Human response'
 				: 'Human response request'
 			: 'Workflow request'
-		: action?.title.trim() || step?.displayName.trim() || workflow?.summary?.trim() || 'Workflow activity';
+		: action?.title.trim() ||
+			step?.displayName.trim() ||
+			(activity.kind === WorkflowActivityKind.Workflow && workflow?.phase === WorkflowActivityPhase.Started
+				? `${workflowName} started`
+				: workflow?.summary?.trim() || 'Workflow activity');
 	const error = action?.error ?? wait?.error ?? workflow?.error;
 
 	return {
@@ -141,12 +146,40 @@ function projectActivity(
 		summary: wait?.summary ?? action?.summary ?? workflow?.summary,
 		content: action?.output ?? workflow?.output,
 		...(error ? { error: { message: error.message } } : {}),
-		workflowDisplayName: presentation?.workflow?.workflowName || 'Workflow',
+		workflowDisplayName: workflowName,
 		participantDisplayName: step?.displayName,
 		executionID: activity.executionID,
 		workItemType: step?.type,
 		workItemID: step?.id,
 		turnID: step?.baseTurnID,
+	};
+}
+
+function isOrdinaryForegroundBaseExecution(presentation: WorkflowExecutionPresentation): boolean {
+	return (
+		presentation.foreground &&
+		presentation.workItems.length === 1 &&
+		presentation.workItems[0]?.type === WorkflowWorkItemType.BaseTurn
+	);
+}
+
+function executionStartActivity(
+	presentation: WorkflowExecutionPresentation,
+	triggered: boolean
+): WorkflowTimelineActivity | undefined {
+	if (isOrdinaryForegroundBaseExecution(presentation)) {
+		return undefined;
+	}
+
+	return {
+		id: `execution-start:${presentation.executionID}`,
+		occurredAt: presentation.createdAt,
+		origin: WorkflowTimelineActivityOrigin.Execution,
+		title: `${presentation.workflow?.workflowName || 'Workflow'} started`,
+		state: presentation.state,
+		summary: triggered ? 'Started by a Workflow trigger.' : 'Execution accepted.',
+		workflowDisplayName: presentation.workflow?.workflowName || 'Workflow',
+		executionID: presentation.executionID,
 	};
 }
 
@@ -226,6 +259,7 @@ export function projectWorkflowSessionTimeline(
 	);
 	const includedMessages = new Set<string>();
 	const includedActivities = new Set<string>();
+	const visibleExecutionStarts = new Set<string>();
 	const items: WorkflowTimelineItem[] = [];
 
 	for (const source of snapshot.presentation.timeline) {
@@ -265,14 +299,22 @@ export function projectWorkflowSessionTimeline(
 		if (isolatedTurn?.scope.isolated && activity.kind !== WorkflowActivityKind.Wait) {
 			continue;
 		}
-		if (
+		const isExecutionStart =
 			activity.kind === WorkflowActivityKind.Workflow &&
 			activity.workflow?.phase === WorkflowActivityPhase.Started &&
-			!activity.workflow.summary?.trim() &&
-			activity.workflow.output === undefined &&
-			!activity.workflow.error
+			activity.executionID !== undefined;
+		if (
+			isExecutionStart &&
+			!activity.workflow?.summary?.trim() &&
+			activity.workflow?.output === undefined &&
+			!activity.workflow?.error &&
+			presentation !== undefined &&
+			isOrdinaryForegroundBaseExecution(presentation)
 		) {
 			continue;
+		}
+		if (isExecutionStart && activity.executionID) {
+			visibleExecutionStarts.add(activity.executionID);
 		}
 
 		const wait = activity.executionID
@@ -287,6 +329,27 @@ export function projectWorkflowSessionTimeline(
 			occurredAtUnixMilli: source.occurredAtUnixMilli,
 			tieBreaker: source.tieBreaker,
 			activity: projected,
+		});
+	}
+
+	for (const presentation of presentations.values()) {
+		if (visibleExecutionStarts.has(presentation.executionID)) {
+			continue;
+		}
+
+		const execution = executions.get(presentation.executionID);
+		const activity = executionStartActivity(presentation, execution?.trigger !== undefined);
+		if (!activity) {
+			continue;
+		}
+
+		items.push({
+			kind: 'activity',
+			id: `activity:${activity.id}`,
+			occurredAt: activity.occurredAt,
+			occurredAtUnixMilli: timestamp(activity.occurredAt),
+			tieBreaker: activity.id,
+			activity,
 		});
 	}
 

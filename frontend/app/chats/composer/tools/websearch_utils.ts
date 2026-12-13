@@ -1,4 +1,3 @@
-import type { ProviderSDKType } from '@/spec/provider_sdk';
 import type { UISelectedToolStoreChoice, UIToolCatalogEntry, UIToolStoreChoice } from '@/spec/session/ui_tool';
 import { ToolImplType, ToolStoreChoiceType } from '@/spec/tool';
 
@@ -35,14 +34,10 @@ export function webSearchTemplateFromToolListItem(item: UIToolCatalogEntry): Web
 	return webSearchTemplateFromChoice(uiToolChoiceFromCatalogEntry(item, false));
 }
 
-function getEligibleWebSearchTools(tools: UIToolCatalogEntry[], sdkType: ProviderSDKType): UIToolCatalogEntry[] {
+function getEligibleWebSearchTools(tools: UIToolCatalogEntry[]): UIToolCatalogEntry[] {
 	return tools.filter(item => {
 		const implementation = item.toolDefinition.implementation;
-		return (
-			implementation.kind === ToolImplType.SDK &&
-			implementation.sdkToolType === ToolStoreChoiceType.WebSearch &&
-			implementation.sdkType === sdkType.toString()
-		);
+		return implementation.kind === ToolImplType.SDK && implementation.sdkToolType === ToolStoreChoiceType.WebSearch;
 	});
 }
 
@@ -60,10 +55,9 @@ export function webSearchIdentityKey(value: Pick<UISelectedToolStoreChoice, 'tar
 export function getWebSearchConfiguration(
 	templates: WebSearchChoiceTemplate[],
 	tools: UIToolCatalogEntry[],
-	catalogReady: boolean,
-	sdkType: ProviderSDKType
+	catalogReady: boolean
 ) {
-	const eligible = catalogReady ? getEligibleWebSearchTools(tools, sdkType) : [];
+	const eligible = catalogReady ? getEligibleWebSearchTools(tools) : [];
 	const active = templates[0];
 	const item = active
 		? eligible.find(candidate => webSearchIdentityKey(candidate) === webSearchIdentityKey(active))

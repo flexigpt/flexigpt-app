@@ -80,10 +80,8 @@ import {
 	sessionConfigurationEnumSchema,
 	sessionEnumSchema,
 	sessionInvocationDefaultsOverrideEnumSchema,
-	sessionSnapshotEnumSchema,
 	toolExecutionResultEnumSchema,
 	toolOutputItemsEnumSchema,
-	turnSnapshotEnumSchema,
 } from '@/apis/wailsapi/session_enum_projection';
 
 const sanitizedErrorFields: Record<string, WailsEnumSchema> = {
@@ -446,6 +444,10 @@ const workflowEntryPresentationEnumSchema = objectField({
 	messageWorkflow: workflowCatalogOptionEnumSchema,
 });
 
+const workflowEntryParticipantEnumSchema = objectField({
+	kind: enumField(WorkflowParticipantKind),
+});
+
 const workflowBindingOptionEnumSchema = objectField({
 	availability: enumField(WorkflowOptionAvailability),
 });
@@ -511,11 +513,7 @@ const workflowEntryDescriptionEnumSchema = objectField({
 	presentation: workflowEntryPresentationEnumSchema,
 	destinations: arrayField(workflowEntryDestinationEnumSchema),
 	bindings: arrayField(workflowBindingDescriptorEnumSchema),
-	participants: arrayField(
-		objectField({
-			kind: enumField(WorkflowParticipantKind),
-		})
-	),
+	participants: arrayField(workflowEntryParticipantEnumSchema),
 	attachmentDestinations: arrayField(workflowEntryAttachmentDestinationEnumSchema),
 	triggers: arrayField(workflowEntryTriggerEnumSchema),
 });
@@ -523,6 +521,10 @@ const workflowEntryDescriptionEnumSchema = objectField({
 const workflowPreparationContributionEnumSchema = objectField({
 	owner: enumField(SessionConfigurationOwner),
 	state: enumField(WorkflowPreparationContributionState),
+});
+
+const workflowPreparationParticipantEnumSchema = objectField({
+	kind: enumField(WorkflowParticipantKind),
 });
 
 const workflowPreparationModelEnumSchema = objectField({});
@@ -544,13 +546,8 @@ const workflowPreparationSubjectEnumSchema = objectField({
 	destination: workflowDestinationRefEnumSchema,
 });
 
-const workflowPreparationSummaryEnumSchema = objectField({
-	entry: workflowEntryDescriptionEnumSchema,
-	participants: arrayField(
-		objectField({
-			kind: enumField(WorkflowParticipantKind),
-		})
-	),
+const workflowPreparationSummaryEnvelopeEnumSchema = objectField({
+	participants: arrayField(workflowPreparationParticipantEnumSchema),
 	additionalInput: workflowAdditionalInputPreparationEnumSchema,
 	destinations: arrayField(workflowPreparationDestinationEnumSchema),
 	attachments: arrayField(workflowPreparationAttachmentEligibilityEnumSchema),
@@ -579,21 +576,17 @@ const unifiedSessionPresentationEnumSchema = objectField({
 	actions: arrayField(workflowActionDescriptorEnumSchema),
 });
 
-const unifiedSessionSnapshotEnumSchema = objectField({
-	base: sessionSnapshotEnumSchema,
-	workflow: workflowProjectionEnumSchema,
+const unifiedSessionSnapshotEnvelopeEnumSchema = objectField({
 	closing: workflowClosingEnumSchema,
 	presentation: unifiedSessionPresentationEnumSchema,
 });
 
-const unifiedTurnSnapshotEnumSchema = objectField({
-	base: turnSnapshotEnumSchema,
+const unifiedTurnSnapshotEnvelopeEnumSchema = objectField({
 	actions: arrayField(workflowActionDescriptorEnumSchema),
 });
 
-const unifiedSessionReadResultEnumSchema = objectField({
+const unifiedSessionReadResultEnvelopeEnumSchema = objectField({
 	state: enumField(UnifiedSessionReadState),
-	snapshot: unifiedSessionSnapshotEnumSchema,
 });
 
 export function projectWorkflowExecutionEnums(value: unknown, operation: string): void {
@@ -624,8 +617,8 @@ export function projectWorkflowEntryDescriptionEnums(value: unknown, operation: 
 	projectWailsEnumSchema(value, workflowEntryDescriptionEnumSchema, operation);
 }
 
-export function projectWorkflowPreparationSummaryEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(value, workflowPreparationSummaryEnumSchema, operation);
+export function projectWorkflowPreparationSummaryEnvelopeEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, workflowPreparationSummaryEnvelopeEnumSchema, operation);
 }
 
 export function projectWorkflowExecutionListEnums(value: unknown, operation: string): void {
@@ -652,14 +645,14 @@ export function projectWorkflowDestinationOptionsEnums(value: unknown, operation
 	projectWailsEnumSchema(value, arrayField(workflowDestinationTargetChoiceEnumSchema), operation);
 }
 
-export function projectUnifiedSessionSnapshotEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(value, unifiedSessionSnapshotEnumSchema, operation);
+export function projectUnifiedSessionSnapshotEnvelopeEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, unifiedSessionSnapshotEnvelopeEnumSchema, operation);
 }
 
-export function projectUnifiedTurnSnapshotEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(value, unifiedTurnSnapshotEnumSchema, operation);
+export function projectUnifiedTurnSnapshotEnvelopeEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, unifiedTurnSnapshotEnvelopeEnumSchema, operation);
 }
 
-export function projectUnifiedSessionReadResultEnums(value: unknown, operation: string): void {
-	projectWailsEnumSchema(value, unifiedSessionReadResultEnumSchema, operation);
+export function projectUnifiedSessionReadResultEnvelopeEnums(value: unknown, operation: string): void {
+	projectWailsEnumSchema(value, unifiedSessionReadResultEnvelopeEnumSchema, operation);
 }
