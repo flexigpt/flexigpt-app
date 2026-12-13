@@ -4,9 +4,9 @@ import type {
 	WorkflowAttachmentSubmissionInput,
 	WorkflowEntryAttachmentDestination,
 } from '@/spec/session/workflow_base';
-import { sessionAttachmentReferencesFromAttachments } from '@/spec/session/base_attachment';
 import { WorkflowAttachmentDestinationKind } from '@/spec/session/workflow_base';
 
+import { sessionAttachmentReferencesFromAttachments } from '@/attachments/session_attachment_input';
 import { uiAttachmentKey } from '@/chats/composer/attachments/attachment_editor_utils';
 
 export type WorkflowAttachmentDestinationByAttachmentKey = Readonly<Record<string, string>>;

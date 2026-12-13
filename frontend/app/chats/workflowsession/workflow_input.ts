@@ -12,14 +12,65 @@ export function workflowInputJSON(value: unknown): string {
 	return value === undefined ? '' : (JSON.stringify(value, null, 2) ?? '');
 }
 
-export function workflowPrimaryTextProperty(description: WorkflowEntryInput | undefined): string | undefined {
+function declaredPrimaryTextDestination(description: WorkflowEntryInput | undefined): string | undefined {
 	const destination = description?.primaryTextDestination;
-	if (!destination || destination === '$') {
+
+	return destination === null || destination === undefined ? undefined : destination;
+}
+
+function jsonPointerSegments(pointer: string): string[] | undefined {
+	if (pointer === '') {
+		return [];
+	}
+
+	if (!pointer.startsWith('/')) {
 		return undefined;
 	}
 
-	const path = destination.startsWith('$.') ? destination.slice(2) : destination;
-	return path && !path.includes('.') ? path : undefined;
+	return pointer
+		.slice(1)
+		.split('/')
+		.map(segment => segment.replaceAll('~1', '/').replaceAll('~0', '~'));
+}
+
+export function workflowHasPrimaryTextDestination(description: WorkflowEntryInput | undefined): boolean {
+	return declaredPrimaryTextDestination(description) !== undefined;
+}
+
+export function workflowPrimaryTextProperty(description: WorkflowEntryInput | undefined): string | undefined {
+	const destination = declaredPrimaryTextDestination(description);
+	const segments = destination === undefined ? undefined : jsonPointerSegments(destination);
+
+	if (!segments || segments.length !== 1) {
+		return undefined;
+	}
+
+	return segments[0];
+}
+
+function withPrimaryTextAtPointer(value: unknown, segments: string[], text: string): unknown {
+	if (segments.length === 0) {
+		return text;
+	}
+
+	const root: Record<string, unknown> = isWorkflowInputRecord(value) ? { ...value } : {};
+	let cursor = root;
+
+	for (const segment of segments.slice(0, -1)) {
+		const existing = cursor[segment];
+		const next = isWorkflowInputRecord(existing) ? { ...existing } : {};
+
+		cursor[segment] = next;
+		cursor = next;
+	}
+
+	const finalSegment = segments.at(-1);
+	if (finalSegment === undefined) {
+		return text;
+	}
+
+	cursor[finalSegment] = text;
+	return root;
 }
 
 /**
@@ -31,23 +82,18 @@ export function workflowDataForSubmission(
 	value: unknown,
 	text?: string
 ): unknown {
-	if (text === undefined || !description?.primaryTextDestination) {
+	const destination = declaredPrimaryTextDestination(description);
+
+	if (text === undefined || destination === undefined) {
 		return value;
 	}
 
-	if (description.primaryTextDestination === '$') {
-		return text;
-	}
-
-	const property = workflowPrimaryTextProperty(description);
-	if (!property) {
+	const segments = jsonPointerSegments(destination);
+	if (!segments) {
 		return value;
 	}
 
-	return {
-		...(isWorkflowInputRecord(value) ? value : {}),
-		[property]: text,
-	};
+	return withPrimaryTextAtPointer(value, segments, text);
 }
 
 export function deriveWorkflowAdditionalInputState(
@@ -76,17 +122,21 @@ export function deriveWorkflowAdditionalInputState(
 }
 
 export function workflowHasAdditionalInput(description: WorkflowEntryInput | undefined): boolean {
-	if (
-		!description ||
-		!description.available ||
-		description.schema === true ||
-		description.primaryTextDestination === '$'
-	) {
+	if (!description || !description.available || description.schema === true) {
+		return false;
+	}
+
+	const destination = declaredPrimaryTextDestination(description);
+	if (destination === '') {
 		return false;
 	}
 
 	const primaryProperty = workflowPrimaryTextProperty(description);
 	const properties = getPropertiesFromJSONSchema(description.schema);
 
-	return primaryProperty && properties ? Object.keys(properties).some(key => key !== primaryProperty) : true;
+	if (!properties) {
+		return true;
+	}
+
+	return primaryProperty === undefined || Object.keys(properties).some(key => key !== primaryProperty);
 }

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { SessionID } from '@/spec/session/base_core';
 import type {
@@ -70,19 +70,13 @@ export function WorkflowParticipantTargetsModal({
 	const replaceableBindings = useMemo(() => bindings.filter(binding => binding.allowReplacement), [bindings]);
 	const selection = draft.selection;
 	const selectionKey = workflowSelectionKey(selection);
-	const selectionRef = useRef<WorkflowSelectionRequest | undefined>(selection);
 	const bindingKey = JSON.stringify(
 		bindings.map(binding => [binding.key, binding.targetFamily, binding.allowReplacement])
 	);
 	const requestKey = JSON.stringify([sessionID, selectionKey, bindingKey]);
 
-	useLayoutEffect(() => {
-		selectionRef.current = selection;
-	}, [selection]);
-
 	useEffect(() => {
-		const requestSelection = selectionRef.current;
-		if (!isOpen || !requestSelection) {
+		if (!isOpen || !selection) {
 			return;
 		}
 
@@ -93,7 +87,7 @@ export function WorkflowParticipantTargetsModal({
 				key: binding.key,
 				options: await workflowSessionManagementAPI.listWorkflowBindingOptions({
 					sessionID,
-					selection: requestSelection,
+					selection,
 					bindingKey: binding.key,
 				}),
 			}))
@@ -115,7 +109,7 @@ export function WorkflowParticipantTargetsModal({
 		return () => {
 			active = false;
 		};
-	}, [isOpen, replaceableBindings, requestKey, sessionID]);
+	}, [isOpen, replaceableBindings, requestKey, selection, sessionID]);
 
 	if (!isOpen || !selection) {
 		return null;

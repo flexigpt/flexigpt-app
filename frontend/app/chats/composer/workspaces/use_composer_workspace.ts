@@ -14,7 +14,6 @@ import type {
 } from '@/spec/workspace';
 import { artifactRefKey, ArtifactState } from '@/spec/artifact';
 import { SessionCollectionOverrideMode } from '@/spec/session/base_core';
-import { SkillSessionSyncMode } from '@/spec/skill';
 import { WorkspaceInsertTarget } from '@/spec/workspace';
 
 import { throwIfAborted } from '@/lib/async_utils';
@@ -25,18 +24,8 @@ import { workspaceManagementAPI } from '@/apis/baseapi';
 
 import { workspaceDisplayName } from '@/workspaces/workspace_presentation';
 
-interface SkillSelectionApplyOptions {
-	syncSession?: SkillSessionSyncMode;
-	forceResetSession?: boolean;
-}
-
 export interface UseComposerWorkspaceArgs {
-	applyWorkspaceSkillSelectionState: (
-		workspace: ArtifactRef | undefined,
-		workspaceEnabled: ArtifactRef[],
-		workspaceActive: ArtifactRef[],
-		options?: SkillSelectionApplyOptions
-	) => Promise<void>;
+	applyWorkspaceSkillSelectionState: (workspaceEnabled: ArtifactRef[], workspaceActive: ArtifactRef[]) => Promise<void>;
 	getCurrentActiveSkillRefs: () => ArtifactRef[];
 }
 
@@ -73,9 +62,9 @@ export interface ComposerWorkspaceController {
 
 	refreshWorkspaces: () => Promise<void>;
 	attachWorkspace: (workspace: ComposerWorkspaceCandidate) => Promise<void>;
-	restoreSelection: (selection?: WorkspaceConversationSelection, syncSkills?: boolean) => Promise<void>;
-	restoreSessionIntent: (intent?: WorkspaceSelectionIntent, syncSkills?: boolean) => Promise<void>;
-	detachWorkspace: (syncSkills?: boolean) => Promise<void>;
+	restoreSelection: (selection?: WorkspaceConversationSelection) => Promise<void>;
+	restoreSessionIntent: (intent?: WorkspaceSelectionIntent) => Promise<void>;
+	detachWorkspace: () => Promise<void>;
 	updateSelectionFromCurrentContents: () => Promise<void>;
 	toggleContext: (context: WorkspacePromptContribution, selected: boolean) => void;
 	toggleSkill: (skill: WorkspaceSkill, selected: boolean) => Promise<void>;
@@ -347,11 +336,7 @@ export function useComposerWorkspace({
 	}, []);
 
 	const syncWorkspaceSkills = useCallback(
-		async (
-			nextSelection: WorkspaceConversationSelection | undefined,
-			nextPlan: WorkspaceRuntimePlan | undefined,
-			syncSession: SkillSessionSyncMode
-		) => {
+		async (nextSelection: WorkspaceConversationSelection | undefined, nextPlan: WorkspaceRuntimePlan | undefined) => {
 			const selected = new Set((nextSelection?.skillRefs ?? []).map(ref => artifactRefKey(ref.artifact)));
 			const enabled = (nextPlan?.skills.skills ?? [])
 				.filter(
@@ -362,7 +347,7 @@ export function useComposerWorkspace({
 			const enabledKeys = new Set(enabled.map(value => artifactRefKey(value)));
 			const active = getCurrentActiveSkillRefs().filter(value => enabledKeys.has(artifactRefKey(value)));
 
-			await applyWorkspaceSkillSelectionState(nextSelection?.workspace, enabled, active, { syncSession });
+			await applyWorkspaceSkillSelectionState(enabled, active);
 		},
 		[applyWorkspaceSkillSelectionState, getCurrentActiveSkillRefs]
 	);
@@ -371,7 +356,6 @@ export function useComposerWorkspace({
 		async (
 			candidate: ComposerWorkspaceCandidate,
 			existingSelection?: WorkspaceConversationSelection,
-			syncSession = SkillSessionSyncMode.EnsureIfEnabled,
 			intent?: WorkspaceSelectionIntent
 		) => {
 			const version = requestVersion.current + 1;
@@ -404,7 +388,7 @@ export function useComposerWorkspace({
 				replaceSelection(nextSelection);
 				setWorkspace(candidate);
 				setPlan(nextPlan);
-				await syncWorkspaceSkills(nextSelection, nextPlan, syncSession);
+				await syncWorkspaceSkills(nextSelection, nextPlan);
 
 				if (requestVersion.current === version) {
 					setSelectionError(null);
@@ -445,26 +429,20 @@ export function useComposerWorkspace({
 		[resolveCandidate]
 	);
 
-	const detachWorkspace = useCallback(
-		async (syncSkills = true) => {
-			requestVersion.current += 1;
-			replaceSelection(undefined);
-			setWorkspace(undefined);
-			setPlan(undefined);
-			setSelectionError(null);
-			setSelectionLoading(false);
-
-			if (syncSkills) {
-				await syncWorkspaceSkills(undefined, undefined, SkillSessionSyncMode.IfSessionExists);
-			}
-		},
-		[replaceSelection, syncWorkspaceSkills]
-	);
+	const detachWorkspace = useCallback(async () => {
+		requestVersion.current += 1;
+		replaceSelection(undefined);
+		setWorkspace(undefined);
+		setPlan(undefined);
+		setSelectionError(null);
+		setSelectionLoading(false);
+		await syncWorkspaceSkills(undefined, undefined);
+	}, [replaceSelection, syncWorkspaceSkills]);
 
 	const restoreSelection = useCallback(
-		async (nextSelection?: WorkspaceConversationSelection, syncSkills = true) => {
+		async (nextSelection?: WorkspaceConversationSelection) => {
 			if (!nextSelection) {
-				await detachWorkspace(syncSkills);
+				await detachWorkspace();
 				return;
 			}
 
@@ -482,27 +460,19 @@ export function useComposerWorkspace({
 				setWorkspace(undefined);
 				setPlan(undefined);
 				setSelectionError('The Workspace selected by this conversation is no longer effective in its directory.');
-				await syncWorkspaceSkills(
-					undefined,
-					undefined,
-					syncSkills ? SkillSessionSyncMode.IfSessionExists : SkillSessionSyncMode.None
-				);
+				await syncWorkspaceSkills(undefined, undefined);
 				return;
 			}
 
-			await resolveCandidate(
-				candidate,
-				nextSelection,
-				syncSkills ? SkillSessionSyncMode.EnsureIfEnabled : SkillSessionSyncMode.None
-			);
+			await resolveCandidate(candidate, nextSelection);
 		},
 		[detachWorkspace, directories, replaceSelection, resolveCandidate, setDirectories, syncWorkspaceSkills]
 	);
 
 	const restoreSessionIntent = useCallback(
-		async (intent?: WorkspaceSelectionIntent, syncSkills = true) => {
+		async (intent?: WorkspaceSelectionIntent) => {
 			if (!intent) {
-				await detachWorkspace(syncSkills);
+				await detachWorkspace();
 				return;
 			}
 
@@ -532,11 +502,11 @@ export function useComposerWorkspace({
 				setWorkspace(undefined);
 				setPlan(undefined);
 				setSelectionError('The Session-selected Workspace is no longer effective in its directory.');
-				await syncWorkspaceSkills(undefined, undefined, SkillSessionSyncMode.None);
+				await syncWorkspaceSkills(undefined, undefined);
 				return;
 			}
 
-			await resolveCandidate(candidate, undefined, SkillSessionSyncMode.None, intent);
+			await resolveCandidate(candidate, undefined, intent);
 		},
 		[detachWorkspace, directories, replaceSelection, resolveCandidate, setDirectories, syncWorkspaceSkills]
 	);
@@ -548,7 +518,7 @@ export function useComposerWorkspace({
 
 		const next = selectionFromPlan(workspace, plan);
 		replaceSelection(next);
-		await syncWorkspaceSkills(next, plan, SkillSessionSyncMode.IfSessionExists);
+		await syncWorkspaceSkills(next, plan);
 	}, [plan, replaceSelection, syncWorkspaceSkills, workspace]);
 
 	const toggleContext = useCallback(
@@ -596,7 +566,7 @@ export function useComposerWorkspace({
 				skillRefs: [...refs.values()],
 			};
 			replaceSelection(next);
-			await syncWorkspaceSkills(next, plan, SkillSessionSyncMode.IfSessionExists);
+			await syncWorkspaceSkills(next, plan);
 		},
 		[plan, replaceSelection, syncWorkspaceSkills]
 	);
@@ -665,9 +635,7 @@ export function useComposerWorkspace({
 				activeByKey.delete(artifactRefKey(skill.artifact));
 			}
 
-			await applyWorkspaceSkillSelectionState(current.workspace, enabled, [...activeByKey.values()], {
-				syncSession: SkillSessionSyncMode.IfSessionExists,
-			});
+			await applyWorkspaceSkillSelectionState(enabled, [...activeByKey.values()]);
 		},
 		[applyWorkspaceSkillSelectionState, getCurrentActiveSkillRefs, plan]
 	);
@@ -701,7 +669,7 @@ export function useComposerWorkspace({
 				skillRefs: (current.skillRefs ?? []).filter(ref => artifactRefKey(ref.artifact) !== artifactRefKey(artifact)),
 			};
 			replaceSelection(next);
-			await syncWorkspaceSkills(next, plan, SkillSessionSyncMode.IfSessionExists);
+			await syncWorkspaceSkills(next, plan);
 		},
 		[plan, replaceSelection, syncWorkspaceSkills]
 	);
@@ -745,7 +713,7 @@ export function useComposerWorkspace({
 			return;
 		}
 
-		await resolveCandidate(candidate, currentSelection, SkillSessionSyncMode.IfSessionExists);
+		await resolveCandidate(candidate, currentSelection);
 	}, [directories, resolveCandidate, setDirectories, workspace]);
 
 	const createWorkspaceDirectory = useCallback(

@@ -50,6 +50,7 @@ interface DirectoryChipProps {
 	onChangeAttachmentContentBlockMode: (att: UIAttachment, mode: AttachmentContentBlockMode) => void;
 	onRemoveDirectoryGroup: (groupId: string) => void;
 	onRemoveOverflowDir?: (groupId: string, dirPath: string) => void;
+	disabled?: boolean;
 }
 
 function escapeRegExp(value: string): string {
@@ -155,6 +156,7 @@ export function DirectoryChip({
 	onChangeAttachmentContentBlockMode,
 	onRemoveDirectoryGroup,
 	onRemoveOverflowDir,
+	disabled = false,
 }: DirectoryChipProps) {
 	const directoryMenu = useMenuStore({ placement: 'top-start', focusLoop: true });
 	const menuOpen = useStoreState(directoryMenu, 'open');
@@ -278,6 +280,7 @@ export function DirectoryChip({
 					onClick={() => {
 						onRemoveDirectoryGroup(group.id);
 					}}
+					disabled={disabled}
 					title="Remove folder and all attached files"
 					aria-label={`Remove folder ${group.label} and all attached files`}
 				>
@@ -350,7 +353,7 @@ export function DirectoryChip({
 							<button
 								type="button"
 								className="btn btn-xs rounded-lg"
-								disabled={restorableMatches.length === 0}
+								disabled={disabled || restorableMatches.length === 0}
 								onClick={() => {
 									restoreToDirectory(restorableMatches);
 								}}
@@ -399,10 +402,10 @@ export function DirectoryChip({
 											<button
 												type="button"
 												className="btn btn-ghost btn-xs shrink-0 rounded-lg"
-												disabled={!canRestore}
 												onClick={() => {
 													restoreToDirectory([attachment]);
 												}}
+												disabled={disabled}
 												title={canRestore ? 'Attach this file again' : 'The file limit is full'}
 												aria-label={`Attach ${relativePath} again`}
 											>
@@ -467,6 +470,7 @@ export function DirectoryChip({
 												onClick={() => {
 													onRemoveOverflowDir(group.id, overflow.dirPath);
 												}}
+												disabled={disabled}
 												title="Hide this skipped subfolder notice"
 												aria-label="Hide skipped subfolder notice"
 											>
@@ -531,6 +535,7 @@ export function DirectoryChip({
 								}}
 								onChangeAttachmentContentBlockMode={onChangeAttachmentContentBlockMode}
 								fullWidth
+								disabled={disabled}
 							/>
 						</MenuItem>
 					))}

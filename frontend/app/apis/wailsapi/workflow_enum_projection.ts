@@ -525,10 +525,13 @@ const workflowPreparationContributionEnumSchema = objectField({
 	state: enumField(WorkflowPreparationContributionState),
 });
 
+const workflowPreparationModelEnumSchema = objectField({});
+
 const workflowPreparationDestinationEnumSchema = objectField({
 	destination: workflowDestinationRefEnumSchema,
 	targetKind: enumField(WorkflowParticipantKind),
 	contributions: arrayField(workflowPreparationContributionEnumSchema),
+	model: workflowPreparationModelEnumSchema,
 });
 
 const workflowPreparationAttachmentEligibilityEnumSchema = objectField({

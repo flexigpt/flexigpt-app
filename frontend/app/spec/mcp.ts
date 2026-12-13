@@ -1,4 +1,3 @@
-// oxlint-disable typescript/no-empty-interface typescript/no-empty-object-type
 import type { ArtifactRef, ArtifactState, StoreArtifact, StoreArtifactAddress } from '@/spec/artifact';
 import type { PluginListItem, PluginView } from '@/spec/plugin';
 
@@ -869,17 +868,13 @@ export interface MCPRuntimePromptSelection extends MCPPromptRef {
 	argumentValues?: Record<string, string>;
 }
 
-/** @public */
-export interface MCPPromptPage extends MCPDiscoveryPage<MCPPromptRef> {}
+export type MCPPromptPage = MCPDiscoveryPage<MCPPromptRef>;
 
-/** @public */
-export interface MCPResourcePage extends MCPDiscoveryPage<MCPResourceRef> {}
+export type MCPResourcePage = MCPDiscoveryPage<MCPResourceRef>;
 
-/** @public */
-export interface MCPResourceTemplatePage extends MCPDiscoveryPage<MCPResourceTemplateRef> {}
+export type MCPResourceTemplatePage = MCPDiscoveryPage<MCPResourceTemplateRef>;
 
-/** @public */
-export interface MCPToolCapabilityPage extends MCPDiscoveryPage<MCPToolCapability> {}
+export type MCPToolCapabilityPage = MCPDiscoveryPage<MCPToolCapability>;
 
 const STATUS_BADGE_LAYOUT = 'h-auto max-w-full whitespace-normal break-words px-2 py-1 text-center leading-tight';
 

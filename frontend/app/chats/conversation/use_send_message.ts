@@ -2,9 +2,10 @@ import type { RefObject } from 'react';
 import { useCallback, useEffect, useRef } from 'react';
 
 import type { SessionConfiguration } from '@/spec/session/base';
+import type { UIConversationMessage } from '@/spec/session/ui_conversation';
 import type { UIModelOption } from '@/spec/session/ui_model';
+import type { UIToolOutput } from '@/spec/session/ui_tool';
 import { RoleEnum } from '@/spec/inference';
-import { continuationInputForTurn } from '@/spec/session/base_attachment';
 import { UIWorkflowSessionPreferenceScope, UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
 
 import { generateTitle } from '@/lib/title_utils';
@@ -19,6 +20,7 @@ import type {
 	WorkflowSessionAdmissionResult,
 } from '@/chats/workflowsession/workflowsession_admission';
 import type { WorkflowSessionCommandRetry } from '@/chats/workflowsession/workflowsession_command_retry_cache';
+import { continuationInputForTurn } from '@/attachments/session_attachment_input';
 import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
 import { sessionConfigurationForMessage, sessionTurnIsActive } from '@/chats/workflowsession/base_projection';
 import { WorkflowSessionAdmissionCoordinator } from '@/chats/workflowsession/workflowsession_admission';
@@ -56,6 +58,42 @@ function tabHasActiveWork(tab: ChatTabState): boolean {
 		sessionTurnIsActive(tab.sessionSnapshot ? selectedSessionTurn(tab.sessionSnapshot, tab.activeTurnID) : undefined) ||
 		workflowSessionHasActiveForegroundExecution(tab.workflowSessionSnapshot)
 	);
+}
+
+function carryForwardToolOutputsForEdit(messages: UIConversationMessage[], messageID: string): UIToolOutput[] {
+	const sourceIndex = messages.findIndex(message => message.id === messageID);
+
+	if (sourceIndex < 0) {
+		return [];
+	}
+
+	const outputsByID = new Map<string, UIToolOutput>();
+	let observedAssistantResponse = false;
+
+	const appendOutputs = (message: UIConversationMessage) => {
+		for (const output of message.uiToolOutputs ?? []) {
+			if (!outputsByID.has(output.id)) {
+				outputsByID.set(output.id, output);
+			}
+		}
+	};
+
+	for (let index = sourceIndex + 1; index < messages.length; index += 1) {
+		const message = messages[index];
+
+		if (message.role === RoleEnum.Assistant) {
+			observedAssistantResponse = true;
+			appendOutputs(message);
+			continue;
+		}
+
+		if (message.role === RoleEnum.User && observedAssistantResponse) {
+			appendOutputs(message);
+			break;
+		}
+	}
+
+	return [...outputsByID.values()];
 }
 
 export function useSendMessage({
@@ -481,6 +519,7 @@ export function useSendMessage({
 			const presentation = execution
 				? tab.workflowSessionSnapshot?.presentation.executions.find(candidate => candidate.executionID === execution.id)
 				: undefined;
+			const carryForwardToolOutputs = carryForwardToolOutputsForEdit(tab.conversation.messages, messageID);
 			const external: EditorExternalMessage = {
 				text: message.uiContent,
 				isEditing: true,
@@ -493,7 +532,7 @@ export function useSendMessage({
 				toolChoices: message.uiToolChoices,
 				toolSelectionIssues: message.uiToolSelectionIssues,
 				mcpContext: message.mcpContext,
-				toolOutputs: message.uiToolOutputs,
+				toolOutputs: carryForwardToolOutputs,
 				enabledSkillRefs: message.enabledSkillRefs,
 				activeSkillRefs: message.activeSkillRefs,
 				workspaceSelection: message.workspaceSelection,

@@ -5,15 +5,15 @@ import type { ArtifactRef } from '@/spec/artifact';
 import type { ReasoningLevel } from '@/spec/inference';
 import type { IncludePreviousMessages } from '@/spec/model';
 import type { SessionConfiguration, SessionHistorySelection } from '@/spec/session/base';
+import type { SessionArtifactSelection } from '@/spec/session/base_core';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import { ReasoningType } from '@/spec/inference';
-import { modelRequestPatchFromSessionOverrides } from '@/spec/session/model_request_patch';
 import { DefaultUIModelOption, UIModelSelectionSource } from '@/spec/session/ui_model';
 
 import { getSupportedReasoningLevels } from '@/lib/model_capability_helpers';
 
 import type { ModelCatalogUnavailableReason } from '@/apis/model_catalog_error';
-import { modelManagementAPI } from '@/apis/baseapi';
+import { modelManagementAPI, workflowSessionManagementAPI } from '@/apis/baseapi';
 import { isModelCatalogUnavailableError } from '@/apis/model_catalog_error';
 import { modelRefEqual } from '@/apis/model_management';
 
@@ -28,6 +28,7 @@ import {
 	setReasoningLevelPreference,
 	setTemperaturePreference,
 } from '@/chats/composer/models/request_preferences';
+import { modelRequestPatchFromSessionOverrides } from '@/models/model_request_patch';
 
 function includePreviousMessagesFromSession(configuration: SessionConfiguration): IncludePreviousMessages {
 	if (!configuration.history || configuration.history.all) {
@@ -46,6 +47,13 @@ function unavailableModel(ref: ArtifactRef, revision?: number, digest?: string):
 		modelDisplayName: 'Unavailable Model',
 		providerDisplayName: 'Unavailable Provider',
 	};
+}
+
+function applicationDefaultModelOption(options: UIModelOption[], selection: SessionArtifactSelection): UIModelOption {
+	return (
+		options.find(option => modelRefEqual(option.model, selection)) ??
+		unavailableModel(selection, selection.expectedRevision, selection.expectedDigest)
+	);
 }
 
 export interface ComposerContextController {
@@ -136,45 +144,55 @@ export function useComposerContextState(): ComposerContextController {
 
 	useEffect(() => {
 		let stopped = false;
-		void modelManagementAPI
-			.getCatalog()
-			.then(catalog => {
-				if (stopped) {
-					return;
-				}
-				allOptionsRef.current = catalog.options;
-				defaultModelRef.current = catalog.defaultOption ?? null;
-				setAllOptions(catalog.options);
-				setModelOptionsLoaded(true);
-				setModelCatalogUnavailableReason(null);
-				setModelCatalogError(null);
+		void (async () => {
+			const [catalogResult, applicationDefaultResult] = await Promise.allSettled([
+				modelManagementAPI.getCatalog(),
+				workflowSessionManagementAPI.resolveApplicationDefaultModel(),
+			]);
 
-				const configuration = pendingConfigurationRef.current;
-				if (configuration) {
-					pendingConfigurationRef.current = null;
-					applyRestoredSessionConfiguration(configuration, catalog.options);
-					return;
-				}
+			if (stopped) {
+				return;
+			}
 
-				if (catalog.defaultOption) {
-					applySelectedModel(catalog.defaultOption);
-					setIncludePreviousMessagesState(catalog.defaultOption.includePreviousMessages);
-				} else {
-					applySelectedModel(DefaultUIModelOption);
-					setIncludePreviousMessagesState(DefaultUIModelOption.includePreviousMessages);
-				}
-				setHistorySelectionExplicit(false);
-			})
-			.catch((error: unknown) => {
-				if (stopped) {
-					return;
-				}
+			if (catalogResult.status !== 'fulfilled') {
 				allOptionsRef.current = [];
+				defaultModelRef.current = null;
 				setAllOptions([]);
 				setModelOptionsLoaded(true);
-				setModelCatalogUnavailableReason(isModelCatalogUnavailableError(error) ? error.reason : null);
-				setModelCatalogError(isModelCatalogUnavailableError(error) ? null : 'Model configuration could not be loaded.');
-			});
+				setModelCatalogUnavailableReason(
+					isModelCatalogUnavailableError(catalogResult.reason) ? catalogResult.reason.reason : null
+				);
+				setModelCatalogError(
+					isModelCatalogUnavailableError(catalogResult.reason) ? null : 'Model configuration could not be loaded.'
+				);
+				return;
+			}
+
+			const catalog = catalogResult.value;
+			const applicationDefault =
+				applicationDefaultResult.status === 'fulfilled'
+					? applicationDefaultModelOption(catalog.options, applicationDefaultResult.value)
+					: undefined;
+
+			allOptionsRef.current = catalog.options;
+			defaultModelRef.current = applicationDefault ?? null;
+			setAllOptions(catalog.options);
+			setModelOptionsLoaded(true);
+			setModelCatalogUnavailableReason(null);
+			setModelCatalogError(null);
+
+			const configuration = pendingConfigurationRef.current;
+			if (configuration) {
+				pendingConfigurationRef.current = null;
+				applyRestoredSessionConfiguration(configuration, catalog.options);
+				return;
+			}
+
+			const initialModel = applicationDefault ?? DefaultUIModelOption;
+			applySelectedModel(initialModel);
+			setIncludePreviousMessagesState(initialModel.includePreviousMessages);
+			setHistorySelectionExplicit(false);
+		})();
 
 		return () => {
 			stopped = true;

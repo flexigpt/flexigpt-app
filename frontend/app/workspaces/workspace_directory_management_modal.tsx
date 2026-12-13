@@ -30,7 +30,8 @@ import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
-import { WorkspaceContents, workspacePathParts } from '@/workspaces/workspace_contents';
+import { WorkspaceContents } from '@/workspaces/workspace_contents';
+import { workspacePathParts } from '@/workspaces/workspace_contents_utils';
 import { WorkspaceContributionDetailsModal } from '@/workspaces/workspace_contribution_details_modal';
 import { workspaceDisplayName, workspaceRef } from '@/workspaces/workspace_presentation';
 import { WorkspaceSource } from '@/workspaces/workspace_source';

@@ -18,7 +18,7 @@ import type {
 	UserMessageSkillTemplatePreparationRequest,
 	UserMessageSkillTemplateResult,
 } from '@/spec/session/base';
-import type { SessionID, TurnID } from '@/spec/session/base_core';
+import type { SessionArtifactSelection, SessionID, TurnID } from '@/spec/session/base_core';
 import type {
 	MCPAppExecuteToolCommand,
 	MCPAppOpenViewCommand,
@@ -108,24 +108,12 @@ interface WorkflowSessionObserverState {
 	lastSnapshot?: UnifiedSessionSnapshot;
 }
 
-function versionVectorIsStrictlyOlder(candidate: number[], current: number[]): boolean {
-	let hasOlderValue = false;
-
-	for (let index = 0; index < candidate.length; index += 1) {
-		if (candidate[index] > current[index]) {
-			return false;
-		}
-
-		if (candidate[index] < current[index]) {
-			hasOlderValue = true;
-		}
-	}
-
-	return hasOlderValue;
+function versionVectorRegresses(candidate: number[], current: number[]): boolean {
+	return candidate.some((value, index) => value < current[index]);
 }
 
-function sessionSnapshotIsOlder(candidate: UnifiedSessionSnapshot, current: UnifiedSessionSnapshot): boolean {
-	return versionVectorIsStrictlyOlder(
+function sessionSnapshotRegresses(candidate: UnifiedSessionSnapshot, current: UnifiedSessionSnapshot): boolean {
+	return versionVectorRegresses(
 		[
 			candidate.base.session.revision,
 			candidate.workflow.workflowRevision,
@@ -141,8 +129,8 @@ function sessionSnapshotIsOlder(candidate: UnifiedSessionSnapshot, current: Unif
 	);
 }
 
-function turnSnapshotIsOlder(candidate: UnifiedTurnSnapshot, current: UnifiedTurnSnapshot): boolean {
-	return versionVectorIsStrictlyOlder(
+function turnSnapshotRegresses(candidate: UnifiedTurnSnapshot, current: UnifiedTurnSnapshot): boolean {
+	return versionVectorRegresses(
 		[candidate.base.sessionRevision, candidate.base.turn.revision],
 		[current.base.sessionRevision, current.base.turn.revision]
 	);
@@ -298,7 +286,7 @@ export class WorkflowSessionManagementAPI {
 				if (stopped) {
 					return;
 				}
-				if (lastSnapshot && turnSnapshotIsOlder(snapshot, lastSnapshot)) {
+				if (lastSnapshot && turnSnapshotRegresses(snapshot, lastSnapshot)) {
 					return;
 				}
 
@@ -360,14 +348,10 @@ export class WorkflowSessionManagementAPI {
 		};
 
 		unsubscribe = this.subscribeRuntimeEvents(event => {
-			if (event.sessionID !== sessionID || event.owner !== WorkflowSessionEventOwner.Base) {
+			if (event.sessionID !== sessionID) {
 				return;
 			}
 
-			const baseEvent = event.base;
-			if (!baseEvent) {
-				return;
-			}
 			if (
 				event.owner === WorkflowSessionEventOwner.Base &&
 				event.base?.kind === SessionRuntimeEventKind.SessionDeleted
@@ -382,7 +366,13 @@ export class WorkflowSessionManagementAPI {
 				stopSubscription();
 				return;
 			}
-			if (baseEvent.turnID !== turnID) {
+
+			if (event.owner === WorkflowSessionEventOwner.Workflow) {
+				request(event);
+				return;
+			}
+
+			if (event.owner !== WorkflowSessionEventOwner.Base || event.base?.turnID !== turnID) {
 				return;
 			}
 
@@ -516,6 +506,10 @@ export class WorkflowSessionManagementAPI {
 		selection?: WorkflowSelectionRequest
 	): Promise<[WorkflowDestinationPreferenceSet, boolean]> {
 		return this.api.getWorkflowDestinationPreferences(sessionID, selection);
+	}
+
+	resolveApplicationDefaultModel(): Promise<SessionArtifactSelection> {
+		return this.api.resolveApplicationDefaultModel();
 	}
 
 	listTriggerRegistrations(sessionID: SessionID): Promise<WorkflowTriggerRegistrationPresentation[]> {
@@ -827,7 +821,7 @@ export class WorkflowSessionManagementAPI {
 	}
 
 	private acceptSnapshot(state: WorkflowSessionObserverState, snapshot: UnifiedSessionSnapshot): boolean {
-		if (state.lastSnapshot && sessionSnapshotIsOlder(snapshot, state.lastSnapshot)) {
+		if (state.lastSnapshot && sessionSnapshotRegresses(snapshot, state.lastSnapshot)) {
 			return false;
 		}
 

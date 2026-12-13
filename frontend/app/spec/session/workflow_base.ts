@@ -243,7 +243,7 @@ export interface WorkflowEntryInput {
 	 * A non-nil empty value identifies a root string input. Nil means that
 	 * composer text has no declared Workflow business-input destination.
 	 */
-	primaryTextDestination?: string;
+	primaryTextDestination?: string | null;
 	supportsJSON: boolean;
 }
 

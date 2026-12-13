@@ -29,7 +29,7 @@ import type {
 } from '@/chats/composer/workspaces/use_composer_workspace';
 import { WorkspaceDirectorySelectionModal } from '@/chats/composer/workspaces/workspace_selection_modal';
 import { workflowSessionLabels } from '@/chats/workflowsession/workflowsession_presentation';
-import { getWorkspaceContentCounts } from '@/workspaces/workspace_contents';
+import { getWorkspaceContentCounts } from '@/workspaces/workspace_contents_utils';
 import { WorkspaceDirectoryRegistrationModal } from '@/workspaces/workspace_directory_registration_modal';
 import { workspaceDisplayName as formatWorkspaceDisplayName } from '@/workspaces/workspace_presentation';
 

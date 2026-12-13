@@ -43,7 +43,6 @@ import type { WorkflowEntryAttachmentDestination } from '@/spec/session/workflow
 import type { ToolArgsTarget } from '@/spec/tool';
 import type { WorkspaceConversationSelection } from '@/spec/workspace';
 import { UIWorkflowAdditionalInputState } from '@/spec/session/ui_workflow';
-import { SkillSessionSyncMode } from '@/spec/skill';
 import { ToolImplType } from '@/spec/tool';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
@@ -102,11 +101,6 @@ import { workflowAttachmentInputsFromComposer } from '@/chats/workflowsession/wo
 import { WorkflowWorkItemChips } from '@/chats/workflowsession/workflow_work_item_chips';
 import { workflowSessionSubmissionFailureMessage } from '@/chats/workflowsession/workflowsession_presentation';
 
-interface SkillStateApplyOptions {
-	syncSession?: SkillSessionSyncMode;
-	forceResetSession?: boolean;
-}
-
 export interface EditorAreaHandle {
 	focus: () => void;
 	openTemplateMenu: () => void;
@@ -127,12 +121,8 @@ export interface EditorAreaHandle {
 	clearMCPContext: () => void;
 	setWebSearchFromChoices: (tools: UIToolStoreChoice[]) => void;
 	applyAttachmentsDrop: (payload: AttachmentsDroppedPayload) => void;
-	setSkillStateFromMessage: (
-		enabledRefs: ArtifactRef[],
-		activeRefs: ArtifactRef[],
-		options?: SkillStateApplyOptions
-	) => void;
-	setWorkspaceSelectionFromMessage: (selection?: WorkspaceConversationSelection, syncSkills?: boolean) => void;
+	setSkillStateFromMessage: (enabledRefs: ArtifactRef[], activeRefs: ArtifactRef[]) => void;
+	setWorkspaceSelectionFromMessage: (selection?: WorkspaceConversationSelection) => void;
 	restoreSessionConfiguration: (configuration: SessionConfiguration) => Promise<void>;
 	isDraftUnchanged: (identity: string) => boolean;
 	captureDraft: () => EditorExternalMessage;
@@ -836,7 +826,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			);
 		}
 		if (previousWorkspace !== null) {
-			void workspace.restoreSelection(previousWorkspace, false);
+			void workspace.restoreSelection(previousWorkspace);
 		}
 
 		clearPreEditSnapshot();
@@ -1288,13 +1278,10 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				}
 
 				if (replaceContext || incoming.enabledSkillRefs !== undefined || incoming.activeSkillRefs !== undefined) {
-					void applySkillSelectionState(incoming.enabledSkillRefs ?? [], incoming.activeSkillRefs ?? [], {
-						syncSession: SkillSessionSyncMode.None,
-						forceResetSession: true,
-					});
+					void applySkillSelectionState(incoming.enabledSkillRefs ?? [], incoming.activeSkillRefs ?? []);
 				}
 				if (replaceContext || incoming.workspaceSelection !== undefined) {
-					void workspace.restoreSelection(incoming.workspaceSelection, false);
+					void workspace.restoreSelection(incoming.workspaceSelection);
 				}
 				setToolOutputs(incoming.toolOutputs ?? []);
 
@@ -1497,7 +1484,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			const restoreErrors: string[] = [];
 
 			try {
-				await workspace.detachWorkspace(false);
+				await workspace.detachWorkspace();
 			} catch (error) {
 				restoreErrors.push(
 					`Workspace reset failed: ${
@@ -1510,10 +1497,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			}
 
 			try {
-				await applyInstalledSkillSelectionState([], [], {
-					syncSession: SkillSessionSyncMode.None,
-					forceResetSession: true,
-				});
+				await applyInstalledSkillSelectionState([], []);
 			} catch (error) {
 				restoreErrors.push(
 					`Skill reset failed: ${
@@ -1564,7 +1548,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			}
 
 			try {
-				await workspace.restoreSessionIntent(configuration.workspace, false);
+				await workspace.restoreSessionIntent(configuration.workspace);
 			} catch (error) {
 				restoreErrors.push(
 					`Workspace could not be restored: ${
@@ -1588,11 +1572,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					activeSelections.map(selection => ({
 						rootID: selection.rootID,
 						artifactID: selection.artifactID,
-					})),
-					{
-						syncSession: SkillSessionSyncMode.None,
-						forceResetSession: true,
-					}
+					}))
 				);
 			} catch (error) {
 				restoreErrors.push(
@@ -1649,7 +1629,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				openWorkspacePicker();
 			},
 			clearWorkspace: () => {
-				void workspace.detachWorkspace(false);
+				void workspace.detachWorkspace();
 			},
 			loadExternalMessage,
 			setDraftText,
@@ -1668,11 +1648,11 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				mcp.clear();
 			},
 			applyAttachmentsDrop,
-			setSkillStateFromMessage: (enabledRefs, activeRefs, options) => {
-				void applySkillSelectionState(enabledRefs, activeRefs, options);
+			setSkillStateFromMessage: (enabledRefs, activeRefs) => {
+				void applySkillSelectionState(enabledRefs, activeRefs);
 			},
-			setWorkspaceSelectionFromMessage: (selection, syncSkills = true) => {
-				void workspace.restoreSelection(selection, syncSkills);
+			setWorkspaceSelectionFromMessage: selection => {
+				void workspace.restoreSelection(selection);
 			},
 			restoreSessionConfiguration,
 			isDraftUnchanged: identity => getDraftIdentityRef.current() === identity,
@@ -1844,6 +1824,11 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 										<span>
 											Replacing this message starts a new execution and replaces later conversation content. Recorded
 											external operations remain historical facts.
+											{toolOutputs.length > 0
+												? ` ${toolOutputs.length} related Tool result${
+														toolOutputs.length === 1 ? '' : 's'
+													} are selected for carry-forward. Remove any result that should not be carried forward.`
+												: ''}
 										</span>
 									</div>
 									<button
@@ -1931,6 +1916,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 											onRestoreAttachments={handleRestoreStandaloneAttachments}
 											onClearAttachments={handleClearStandaloneAttachments}
 											onChangeAttachmentContentBlockMode={handleChangeAttachmentContentBlockMode}
+											disabled={isInputLocked || isSubmitting}
 										/>
 
 										{/* Folder groups */}
@@ -1944,6 +1930,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 												onRemoveDirectoryAttachments={handleRemoveDirectoryAttachments}
 												onRestoreDirectoryAttachments={handleRestoreDirectoryAttachments}
 												onRemoveOverflowDir={handleRemoveOverflowDir}
+												disabled={isInputLocked || isSubmitting}
 											/>
 										))}
 

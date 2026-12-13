@@ -118,8 +118,8 @@ function sessionAttachmentReferenceFromAttachment(attachment: Attachment): Attac
 export function sessionAttachmentReferencesFromAttachments(
 	sourceAttachments: readonly Attachment[]
 ): AttachmentReference[] {
-	return sourceAttachments.map(m => {
-		return sessionAttachmentReferenceFromAttachment(m);
+	return sourceAttachments.map(s => {
+		return sessionAttachmentReferenceFromAttachment(s);
 	});
 }
 

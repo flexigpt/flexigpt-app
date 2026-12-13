@@ -14,7 +14,6 @@ import type { UIModelOption } from '@/spec/session/ui_model';
 import type { WorkspaceConversationResourceSelectionRef, WorkspaceRuntimePlan } from '@/spec/workspace';
 import { artifactRefKey } from '@/spec/artifact';
 import { ModelDefaultField } from '@/spec/model';
-import { sessionUserInputFromAttachments } from '@/spec/session/base_attachment';
 import {
 	SessionActivityOverrideMode,
 	sessionCapabilityKey,
@@ -26,6 +25,7 @@ import { UIModelSelectionSource } from '@/spec/session/ui_model';
 import { toolIdentityKey } from '@/apis/tool_management';
 
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
+import { sessionUserInputFromAttachments } from '@/attachments/session_attachment_input';
 
 export interface BaseSessionSubmissionIntent {
 	configuration: SessionConfiguration;

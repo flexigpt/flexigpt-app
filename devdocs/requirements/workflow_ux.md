@@ -1321,80 +1321,41 @@ User direct Tool utilities retain their supported session-free request-response 
 
 These helpers do not create an Execution unless the user submits durable Session work.
 
-## 6. Delivery status and remaining backend dependency
+## 6. Implementation status
 
-### 6.1 Current frontend status
+### 6.1 Frontend WorkflowSession status
 
-The frontend uses `WorkflowSession` as the sole durable Session boundary.
-Browser storage contains only tab identity and selected-tab persistence. It
-does not contain accepted Session, Execution, Turn, wait, continuation, or
-composer-draft facts.
+The frontend uses the unified `WorkflowSession` command and read surface for
+durable Session work.
 
-The composer now:
+- Composer Workflow selection, binding selection, destination preferences,
+  preparation, additional input, limits, and primary text mapping use the
+  WorkflowSession contracts.
+- Model readiness is displayed from `WorkflowPreparationSummary`. Application
+  default Model display resolves through the WorkflowSession setup boundary.
+- Session tabs persist only tab identity and Session identity. Accepted
+  Session, Execution, Turn, wait, continuation, and review state hydrate from
+  backend projections.
+- Timeline activity, Base response content, isolated participant transcript
+  inspection, direct Workflow work, Tool controls, review, triggers, export,
+  deletion, and MCP App ownership use unified snapshots and commands.
+- Frontend Skill and Workspace state is composer draft state. It does not
+  implement Session runtime synchronization or scheduling.
 
-- Uses backend entry descriptions for Workflow selection, additional input,
-  attachment destinations, bindings, destinations, and Model-bearing work.
-- Does not show additional business input for an entry whose schema is
-  `true`, including Base Workflow ordinary messaging.
-- Disables only known Model-bearing submissions when the existing Model
-  catalog reports no runnable Model. Direct-only Workflows remain available.
-- Captures current explicit shared execution configuration into an applicable
-  named destination through the typed destination-preference contract.
-- Preserves omitted limits as omitted request fields.
+### 6.2 Remaining backend projection
 
-Trigger replacement now forwards the registration identity to the existing
-`replaceTriggerIDs` command field. A replacement updates the captured trigger
-identity instead of creating an unrelated registration.
+`WorkflowExecutionPresentation.workflow` needs a captured
+`presentationMode: WorkflowEntryPresentationMode`.
 
-Session observation compares Base and Workflow versions as independent owner
-vectors. A newer Base stream update is not rejected because an unrelated
-Workflow owner version did not advance.
+The value must be captured when the Execution is admitted, remain immutable
+for historical Executions, and be included in:
 
-### 6.2 B11: application-default Model fallback
+- `UnifiedSessionSnapshot.presentation.executions`.
+- `WorkflowProjection.presentations`.
+- `ReadWorkflowExecution`.
+- Semantic Session export where execution presentation facts are exported.
 
-Status: backend implementation is complete when startup supplies the required
-default-Model resolver.
-
-For Model-bearing Workflow admission, the backend must resolve the effective
-Model in this order:
-
-- Explicit applicable consumer selection.
-- Workflow or selected Agent selection.
-- Configured application default Model.
-
-The backend now applies this order during authoritative Workflow preparation:
-
-- Explicit invocation and Conversation configuration remain highest priority.
-- A selected Agent contributes its Model when no explicit consumer Model is set.
-- The private `modelAggregateDefaultModelResolver` adapts the existing
-  `ModelAggregateWrapper.GetDefaultModel` result only when both prior sources
-  omit a Model.
-- Fixed Model and provider-managed Tool owners remain authoritative.
-- Direct-only Workflows do not resolve a Model fallback and remain available
-  when no runnable Model exists.
-
-`WorkflowSessionWrapper.ResolveApplicationDefaultModel` is the public
-WorkflowSession read boundary for this selection. It delegates through
-`SessionService` and Workflow admission. It does not duplicate Model
-preference resolution and does not persist a user override.
-
-Application composition passes
-`newModelAggregateDefaultModelResolver(modelAggregateWrapper)` as
-`WorkflowSessionParams.DefaultModelResolver`. The composed WorkflowSession
-bootstrap requires that dependency. The frontend normally uses
-`PrepareWorkflowSubmission`, not this direct read, for composer readiness.
-
-The frontend consumes `PrepareWorkflowSubmission.destinations[].model`:
-
-- `required` means that the destination can invoke a Model, Agent, or
-  provider-managed Tool.
-- `ready` means authoritative preparation resolved an effective Model.
-- `selection`, `displayName`, and `source` describe the prepared value. The
-  frontend displays these facts but does not save the fallback as a user
-  override.
-- `reason` explains why a required Model destination is not ready.
-
-`effectiveModelCount` counts ready Model-bearing destinations. The composer
-uses destination `model.required` and `model.ready` with preparation
-diagnostics. It does not disable direct-only Workflows merely because the
-Model catalog is empty.
+The frontend needs this fact to show an accepted process-launch record while
+preserving the familiar ordinary Base Workflow message-and-response surface.
+It must not infer this distinction from Workflow Artifact names, identifiers,
+or graph topology.

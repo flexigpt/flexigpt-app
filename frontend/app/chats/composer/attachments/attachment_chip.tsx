@@ -27,6 +27,7 @@ interface AttachmentChipProps {
 	 * In the top-level chips bar this should be left as false.
 	 */
 	fullWidth?: boolean;
+	disabled?: boolean;
 }
 
 /**
@@ -37,6 +38,7 @@ export function AttachmentChip({
 	onRemoveAttachment,
 	onChangeAttachmentContentBlockMode,
 	fullWidth = false,
+	disabled = false,
 }: AttachmentChipProps) {
 	const att = attachment;
 	const displayLabel = getAttachmentDisplayLabel(att);
@@ -90,6 +92,7 @@ export function AttachmentChip({
 					<AttachmentContentBlockModeMenu
 						attachment={att}
 						onChangeAttachmentContentBlockMode={onChangeAttachmentContentBlockMode}
+						disabled={disabled}
 					/>
 				) : (att.availableContentBlockModes ?? []).length === 1 ? (
 					<span
@@ -107,6 +110,7 @@ export function AttachmentChip({
 					onClick={() => {
 						onRemoveAttachment(att);
 					}}
+					disabled={disabled}
 					title="Remove attachment"
 					aria-label="Remove attachment"
 				>

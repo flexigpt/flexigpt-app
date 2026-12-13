@@ -15,7 +15,6 @@ import type { UIToolCall, UIToolOutput } from '@/spec/session/ui_tool';
 import type { WorkflowActionDescriptor } from '@/spec/session/workflow';
 import { ContentItemKind, RoleEnum, Status } from '@/spec/inference';
 import { SessionMessageRole, SessionOperationState, SessionTurnState } from '@/spec/session/base';
-import { decodeSessionOpaqueJSON } from '@/spec/session/base_core';
 import { SessionToolCallState, SessionToolResultKind } from '@/spec/session/base_tool';
 import { UIToolCallStatus, UIToolOutputKind } from '@/spec/session/ui_tool';
 import { ToolStoreChoiceType } from '@/spec/tool';
@@ -24,6 +23,7 @@ import { redactInternalPresentationFields } from '@/lib/user_facing_presentation
 
 import { deriveUIFieldsFromOutputUnion } from '@/chats/conversation/completion_helper';
 import { sessionToolCallActions } from '@/chats/workflowsession/base_tool_actions';
+import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';
 import { workflowSessionTitle } from '@/chats/workflowsession/workflowsession_presentation';
 
 interface IndexedToolCall {
@@ -47,7 +47,7 @@ interface SessionTurnIndex {
 
 function debugDetailsForOperation(operation: ModelOperation | undefined): unknown {
 	if (operation?.debugDetails !== undefined && operation.debugDetails !== null) {
-		return redactInternalPresentationFields(decodeSessionOpaqueJSON<unknown>(operation.debugDetails));
+		return redactInternalPresentationFields(decodeWorkflowSessionOpaqueJSON<unknown>(operation.debugDetails));
 	}
 
 	return undefined;
@@ -308,7 +308,7 @@ function toolOutputFromResult(
 ): UIToolOutput {
 	const app = result.appInstanceID ? appsByID?.get(result.appInstanceID) : undefined;
 	const displayName = call?.displayName?.trim() || 'Tool';
-	const appPayload = decodeSessionOpaqueJSON<{
+	const appPayload = decodeWorkflowSessionOpaqueJSON<{
 		resourceUri?: string;
 		resourceURI?: string;
 		mimeType?: string;
@@ -480,7 +480,7 @@ function protocolOutputs(message: ConversationMessage): OutputUnion[] {
 	const output: OutputUnion[] = [];
 
 	for (const raw of message.protocolOutputs ?? []) {
-		const value = decodeSessionOpaqueJSON<OutputUnion>(raw);
+		const value = decodeWorkflowSessionOpaqueJSON<OutputUnion>(raw);
 		if (value) {
 			output.push(value);
 		}
@@ -582,7 +582,7 @@ function projectConversationMessage(
 		appContextUpdates: message.appContext,
 		usage: completionUsage,
 		inputs: (message.protocolInputs ?? [])
-			.map(raw => decodeSessionOpaqueJSON(raw))
+			.map(raw => decodeWorkflowSessionOpaqueJSON(raw))
 			.filter(value => value !== undefined) as InputUnion[],
 		outputs,
 		error: message.error ?? (message.role === SessionMessageRole.Assistant ? operation?.error : undefined),

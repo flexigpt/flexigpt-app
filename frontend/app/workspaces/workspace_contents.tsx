@@ -1,4 +1,3 @@
-// oxlint-disable react/only-export-components
 import type { ReactNode } from 'react';
 import { FiBookOpen, FiEye, FiFileText, FiServer, FiZap } from 'react-icons/fi';
 
@@ -15,12 +14,14 @@ import { WorkspaceInsertTarget } from '@/spec/workspace';
 import { ManagementEmptyState } from '@/components/managementui/management_empty_state';
 import { StatusBadge } from '@/components/managementui/status_badge';
 
-export interface WorkspaceContentSelectionState {
-	selectedContextIDs: ReadonlySet<string>;
-	selectedSkillIDs: ReadonlySet<string>;
-	selectedMCPIDs: ReadonlySet<string>;
-	activeSkillIDs?: ReadonlySet<string>;
-}
+import type { WorkspaceContentSelectionState } from '@/workspaces/workspace_contents_utils';
+import {
+	contributionSourceLocators,
+	hasVisibleContext,
+	includedContextCount,
+	normalizeWorkspacePath,
+	workspacePathParts,
+} from '@/workspaces/workspace_contents_utils';
 
 interface WorkspaceContentsProps {
 	plan: WorkspaceRuntimePlan;
@@ -36,148 +37,6 @@ interface WorkspaceContentsProps {
 	onViewContext?: (context: WorkspacePromptContribution) => void;
 	onViewSkill?: (skill: WorkspaceSkill) => void;
 	onViewMCP?: (server: WorkspaceMCPServer) => void;
-}
-
-export interface WorkspaceContentCounts {
-	instructionFiles: number;
-	referenceFiles: number;
-	skills: number;
-	mcpServers: number;
-}
-
-export interface WorkspacePathParts {
-	name: string;
-	directory: string;
-	path: string;
-}
-
-function normalizeWorkspacePath(locator: string | undefined): string {
-	if (!locator) {
-		return '';
-	}
-
-	const normalized = locator.replaceAll('\\', '/').replace(/^\.\/+/, '');
-
-	return normalized === '.' ? '' : normalized;
-}
-
-function isWorkspaceManifestPath(locator: string): boolean {
-	// oxlint-disable-next-line unicorn/prefer-array-find
-	const filename = locator.replaceAll('\\', '/').split('/').filter(Boolean).at(-1)?.toLowerCase() ?? '';
-
-	return (
-		filename === 'workspace.yaml' ||
-		filename === 'workspace.yml' ||
-		filename === 'workspace.json' ||
-		filename.endsWith('.workspace.yaml') ||
-		filename.endsWith('.workspace.yml') ||
-		filename.endsWith('.workspace.json')
-	);
-}
-
-export function workspacePathParts(locator: string | undefined): WorkspacePathParts {
-	const normalized = normalizeWorkspacePath(locator);
-
-	if (!normalized) {
-		return {
-			name: '',
-			directory: '',
-			path: '',
-		};
-	}
-
-	const segments = normalized.split('/').filter(Boolean);
-	const name = segments.pop() ?? normalized;
-
-	return {
-		name,
-		directory: segments.join('/'),
-		path: normalized,
-	};
-}
-
-function contributionSourceLocators(context: WorkspacePromptContribution): string[] {
-	const unique = new Set<string>();
-
-	for (const value of context.sourceLocators ?? []) {
-		const normalized = normalizeWorkspacePath(value);
-
-		if (normalized) {
-			unique.add(normalized);
-		}
-	}
-
-	if (unique.size === 0) {
-		const fallback = normalizeWorkspacePath(context.locator);
-
-		if (fallback && !isWorkspaceManifestPath(fallback)) {
-			unique.add(fallback);
-		}
-	}
-
-	return [...unique];
-}
-
-function includedContextCount(context: WorkspacePromptContribution): number {
-	const locators = contributionSourceLocators(context);
-
-	if (locators.length > 0) {
-		return locators.length;
-	}
-
-	return context.includedBytes > 0 ? 1 : 0;
-}
-
-function hasVisibleContext(context: WorkspacePromptContribution): boolean {
-	return contributionSourceLocators(context).length > 0 || context.includedBytes > 0;
-}
-
-export function getWorkspaceContentCounts(
-	plan: WorkspaceRuntimePlan | undefined,
-	selection?: Partial<WorkspaceContentSelectionState>
-): WorkspaceContentCounts {
-	if (!plan) {
-		return {
-			instructionFiles: 0,
-			referenceFiles: 0,
-			skills: 0,
-			mcpServers: 0,
-		};
-	}
-
-	let instructionFiles = 0;
-	let referenceFiles = 0;
-
-	for (const context of plan.prompt.contributions) {
-		if (!hasVisibleContext(context)) {
-			continue;
-		}
-
-		if (selection?.selectedContextIDs && !selection.selectedContextIDs.has(artifactRefKey(context.artifact))) {
-			continue;
-		}
-
-		if (context.insert === WorkspaceInsertTarget.Instructions) {
-			instructionFiles += includedContextCount(context);
-		} else {
-			referenceFiles += includedContextCount(context);
-		}
-	}
-
-	const skills = plan.skills.skills.filter(skill => {
-		return !selection?.selectedSkillIDs || selection.selectedSkillIDs.has(artifactRefKey(skill.artifact));
-	}).length;
-
-	const mcpServers = plan.mcpServers.servers.filter(server => {
-		return !selection?.selectedMCPIDs || selection.selectedMCPIDs.has(artifactRefKey(server.artifact));
-	}).length;
-
-	return {
-		instructionFiles,
-		referenceFiles,
-		skills,
-		mcpServers,
-	};
 }
 
 function WorkspacePathList({ locators }: { locators: string[] }) {

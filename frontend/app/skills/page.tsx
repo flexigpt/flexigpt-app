@@ -37,7 +37,8 @@ import { ModalHeader } from '@/components/modal/modal_header';
 import { PageFrame } from '@/components/page_frame';
 
 import type { SkillManagementFilter } from '@/skills/skill_management_utils';
-import { SkillDetailsModal, skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_modal';
+import { SkillDetailsModal } from '@/skills/skill_details_modal';
+import { skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_subject';
 import { SkillManagementInsertFilter, skillMatchesManagementFilter } from '@/skills/skill_management_utils';
 import { SkillPluginCard } from '@/skills/skill_plugin_card';
 
@@ -371,8 +372,9 @@ export default function SkillsPage() {
 		}
 
 		if (sourceRefreshError) {
-			// oxlint-disable-next-line typescript/only-throw-error
-			throw sourceRefreshError;
+			throw sourceRefreshError instanceof Error
+				? sourceRefreshError
+				: new Error(getErrorMessage(sourceRefreshError, 'Skill sources could not be refreshed.'));
 		}
 	}, [refresh]);
 

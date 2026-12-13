@@ -10,12 +10,6 @@ import type {
 } from '@/spec/artifact';
 import type { PluginView } from '@/spec/plugin';
 
-export enum SkillSessionSyncMode {
-	None = 'none',
-	IfSessionExists = 'if-session-exists',
-	EnsureIfEnabled = 'ensure-if-enabled',
-}
-
 export enum SkillInsert {
 	Instructions = 'instructions',
 	UserMessage = 'user-message',

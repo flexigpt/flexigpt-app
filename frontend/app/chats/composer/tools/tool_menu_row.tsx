@@ -175,20 +175,7 @@ export function ToolMenuRow({
 				{/* auto-exec column */}
 				<div className="col-span-2 shrink-0 justify-self-center whitespace-nowrap">
 					{supportsAutoExecute ? (
-						// The native label must stop events so its checkbox does not activate the enclosing menu item.
-						// oxlint-disable-next-line jsx-a11y/click-events-have-key-events jsx-a11y/no-noninteractive-element-interactions
-						<label
-							className="flex items-center gap-1 text-xs"
-							title={autoExecuteTitle}
-							onPointerDown={e => {
-								// don’t activate MenuItem
-								e.stopPropagation?.();
-							}}
-							onClick={e => {
-								// don’t activate MenuItem
-								e.stopPropagation?.();
-							}}
-						>
+						<div className="flex items-center gap-1 text-xs" title={autoExecuteTitle}>
 							<span className="text-base-content/60">Auto</span>
 							<input
 								type="checkbox"
@@ -196,13 +183,19 @@ export function ToolMenuRow({
 								tabIndex={-1}
 								disabled={disabled}
 								checked={!!autoExecute}
+								onPointerDown={event => {
+									event.stopPropagation();
+								}}
+								onClick={event => {
+									event.stopPropagation();
+								}}
 								onChange={e => {
 									const next = e.currentTarget.checked;
 									onAutoExecuteChange?.(next);
 								}}
 								aria-label={`Auto-execute ${slug}`}
 							/>
-						</label>
+						</div>
 					) : (
 						<span className="text-base-content/40 text-xs" title="Auto-exec not applicable">
 							N/A

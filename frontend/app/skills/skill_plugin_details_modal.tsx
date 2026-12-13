@@ -15,7 +15,8 @@ import { ManagementPluginSource } from '@/components/managementui/management_plu
 import { StatusBadge } from '@/components/managementui/status_badge';
 import { ModalSection } from '@/components/modal/modal_section';
 
-import { SkillDetailsModal, skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_modal';
+import { SkillDetailsModal } from '@/skills/skill_details_modal';
+import { skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_subject';
 
 interface SkillPluginDetailsModalProps {
 	isOpen: boolean;

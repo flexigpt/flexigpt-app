@@ -19,7 +19,11 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import { isWorkflowInputRecord, workflowPrimaryTextProperty } from '@/chats/workflowsession/workflow_input';
+import {
+	isWorkflowInputRecord,
+	workflowHasPrimaryTextDestination,
+	workflowPrimaryTextProperty,
+} from '@/chats/workflowsession/workflow_input';
 
 interface WorkflowAdditionalInputModalProps {
 	isOpen: boolean;
@@ -58,6 +62,10 @@ enum BooleanFieldChoice {
 }
 
 function propertyDefinitions(description?: WorkflowEntryInput): PropertyDefinition[] {
+	if (description?.primaryTextDestination === '') {
+		return [];
+	}
+
 	const properties = getPropertiesFromJSONSchema(description?.schema);
 
 	if (!properties) {
@@ -237,7 +245,7 @@ export function WorkflowAdditionalInputModal({
 						</div>
 					) : (
 						<>
-							{description?.primaryTextDestination ? (
+							{workflowHasPrimaryTextDestination(description) ? (
 								<p className="text-base-content/70 text-xs">
 									The main composer supplies the declared primary text input.
 								</p>

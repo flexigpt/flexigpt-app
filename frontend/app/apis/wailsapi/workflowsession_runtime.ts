@@ -203,6 +203,8 @@ type WailsRemoveTriggerRegistrationCommand = Parameters<typeof RemoveTriggerRegi
 type WailsRegisterWorkflowTriggersCommand = Parameters<typeof RegisterWorkflowTriggers>[0];
 type WailsWorkflowBindingOptionRequest = Parameters<typeof ListWorkflowBindingOptions>[0];
 type WailsWorkflowSelectionRequest = Parameters<typeof SelectWorkflow>[2];
+type WailsWorkflowEntryDescriptionRequest = Parameters<typeof GetWorkflowEntryDescription>[0];
+type WailsWorkflowSessionCreateCommand = Parameters<typeof CreateSession>[0];
 type WailsSetWorkflowDestinationPreferencesCommand = Parameters<typeof SetWorkflowDestinationPreferences>[0];
 type WailsWorkflowDestinationOptionRequest = Parameters<typeof ListWorkflowDestinationOptions>[0];
 type WailsApplySessionPreferencesAndSubmitCommand = Parameters<typeof ApplySessionPreferencesAndSubmit>[0];
@@ -347,8 +349,25 @@ function workflowDestinationOptionRequestToWails(
 	});
 }
 
-function createSessionCommandToWails(command: WorkflowSessionCreateCommand) {
-	return toWails<Parameters<typeof CreateSession>[0]>(command);
+function workflowEntryDescriptionRequestToWails(
+	request: WorkflowEntryDescriptionRequest
+): WailsWorkflowEntryDescriptionRequest {
+	const { selection, ...rest } = request;
+
+	return toWails<WailsWorkflowEntryDescriptionRequest>({
+		...rest,
+		...(selection === undefined ? {} : { selection: workflowSelectionToWails(selection) }),
+	});
+}
+
+function createSessionCommandToWails(command: WorkflowSessionCreateCommand): WailsWorkflowSessionCreateCommand {
+	const { workflow, ...rest } = command;
+
+	return toWails<WailsWorkflowSessionCreateCommand>({
+		...rest,
+		meta: sessionMetaToWails(command.meta),
+		...(workflow === undefined ? {} : { workflow: workflowSelectionToWails(workflow) }),
+	});
 }
 
 function appContextUpdateToWails(update: MCPAppContextUpdate, operation: string): Record<string, unknown> {
@@ -745,7 +764,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 
 	async getWorkflowEntryDescription(request: WorkflowEntryDescriptionRequest): Promise<WorkflowEntryDescription> {
 		return workflowSessionEntryDescriptionFromWails(
-			await GetWorkflowEntryDescription(request as Parameters<typeof GetWorkflowEntryDescription>[0]),
+			await GetWorkflowEntryDescription(workflowEntryDescriptionRequestToWails(request)),
 			'GetWorkflowEntryDescription'
 		);
 	}

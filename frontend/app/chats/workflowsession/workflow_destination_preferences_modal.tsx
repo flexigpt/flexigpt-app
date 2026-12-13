@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FiCheck, FiRotateCcw, FiSliders } from 'react-icons/fi';
 
 import type { SessionInvocationDefaultsOverride } from '@/spec/session/base';
@@ -31,6 +31,7 @@ import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsessi
 const EMPTY_DESTINATIONS: WorkflowEntryDestination[] = [];
 const INHERIT_VALUE = '__inherit__';
 const CLEAR_VALUE = '__clear__';
+const EMPTY_LOADED_DESTINATION_CHOICES: Record<string, WorkflowDestinationTargetChoice[]> = {};
 
 interface DestinationOptionsRequest {
 	key: string;
@@ -40,6 +41,30 @@ interface DestinationOptionsRequest {
 interface LoadedDestinationChoices {
 	key: string;
 	values: Record<string, WorkflowDestinationTargetChoice[]>;
+}
+
+function directArgumentsText(value: unknown): string {
+	if (value === undefined) {
+		return '';
+	}
+
+	if (typeof value === 'string') {
+		return value;
+	}
+
+	return JSON.stringify(value, null, 2) ?? '';
+}
+
+function directArgumentsFromText(value: string): unknown {
+	if (value === '') {
+		return undefined;
+	}
+
+	try {
+		return JSON.parse(value);
+	} catch {
+		return value;
+	}
 }
 
 function choiceKey(choice: WorkflowDestinationTargetChoice): string {
@@ -144,10 +169,9 @@ export function WorkflowDestinationPreferencesModal({
 			destination.capabilities.setTarget,
 		]),
 	]);
-	const optionRequestsRef = useRef<DestinationOptionsRequest[]>([]);
 
-	useLayoutEffect(() => {
-		optionRequestsRef.current =
+	const optionRequests = useMemo<DestinationOptionsRequest[]>(
+		() =>
 			selection === undefined
 				? []
 				: destinations
@@ -159,18 +183,19 @@ export function WorkflowDestinationPreferencesModal({
 								selection,
 								destination: destination.destination,
 							},
-						}));
-	}, [destinations, selection, sessionID]);
+						})),
+		[destinations, selection, sessionID]
+	);
 
 	useEffect(() => {
-		if (!isOpen || optionRequestsRef.current.length === 0) {
+		if (!isOpen || optionRequests.length === 0) {
 			return;
 		}
 
 		let active = true;
 
 		void Promise.allSettled(
-			optionRequestsRef.current.map(async request => ({
+			optionRequests.map(async request => ({
 				key: request.key,
 				choices: await workflowSessionManagementAPI.listWorkflowDestinationOptions(request.request),
 			}))
@@ -192,9 +217,10 @@ export function WorkflowDestinationPreferencesModal({
 		return () => {
 			active = false;
 		};
-	}, [isOpen, requestKey]);
+	}, [isOpen, optionRequests, requestKey]);
 
-	const loadedChoices = loadedChoiceState.key === requestKey ? loadedChoiceState.values : {};
+	const loadedChoices =
+		loadedChoiceState.key === requestKey ? loadedChoiceState.values : EMPTY_LOADED_DESTINATION_CHOICES;
 	const choicesByDestination = useMemo(
 		() =>
 			new Map(
@@ -203,8 +229,6 @@ export function WorkflowDestinationPreferencesModal({
 					return [key, mergeChoices(destination.targetChoices, loadedChoices[key])] as const;
 				})
 			),
-		// Issue reported:React hook useMemo depends on `loadedChoices`, which changes every render Try memoizing this variable with `useRef` or `useCallback`
-		// oxlint-disable-next-line react-hooks/exhaustive-deps
 		[destinations, loadedChoices]
 	);
 
@@ -240,6 +264,37 @@ export function WorkflowDestinationPreferencesModal({
 		}
 
 		replaceOverride(withoutConfiguration);
+	};
+
+	const setDirectArguments = (destination: WorkflowEntryDestination, rawValue: string) => {
+		const existing =
+			findOverride(draft.destinationOverrides, destination)?.state === WorkflowDestinationOverrideState.Set
+				? (findOverride(draft.destinationOverrides, destination) as WorkflowDestinationOverride)
+				: {
+						destination: destination.destination,
+						state: WorkflowDestinationOverrideState.Set,
+					};
+		const direct = { ...existing.direct };
+		const argumentsValue = directArgumentsFromText(rawValue);
+
+		if (argumentsValue === undefined) {
+			delete direct.arguments;
+		} else {
+			direct.arguments = argumentsValue;
+		}
+
+		const { direct: _discardedDirect, ...withoutDirect } = existing;
+		if (Object.keys(direct).length === 0) {
+			if (withoutDirect.target === undefined && withoutDirect.configuration === undefined) {
+				removeOverride(destination);
+				return;
+			}
+
+			replaceOverride(withoutDirect);
+			return;
+		}
+
+		replaceOverride({ ...existing, direct });
 	};
 
 	const applySharedConfiguration = (destination: WorkflowEntryDestination) => {
@@ -438,31 +493,54 @@ export function WorkflowDestinationPreferencesModal({
 								) : null}
 
 								{destination.capabilities.setDirectSettings ? (
-									<label className="flex items-center gap-3 text-sm">
-										<input
-											type="checkbox"
-											className="checkbox checkbox-sm"
-											checked={directAutomatic === true}
-											onChange={event => {
-												const existing =
-													override?.state === WorkflowDestinationOverrideState.Set
-														? override
-														: {
-																destination: destination.destination,
-																state: WorkflowDestinationOverrideState.Set,
-															};
+									<div className="space-y-3">
+										<label className="flex items-center gap-3 text-sm">
+											<input
+												type="checkbox"
+												className="checkbox checkbox-sm"
+												checked={directAutomatic === true}
+												onChange={event => {
+													const existing =
+														override?.state === WorkflowDestinationOverrideState.Set
+															? override
+															: {
+																	destination: destination.destination,
+																	state: WorkflowDestinationOverrideState.Set,
+																};
 
-												replaceOverride({
-													...existing,
-													direct: {
-														...existing.direct,
-														automatic: event.currentTarget.checked,
-													},
-												});
-											}}
-										/>
-										Run this direct operation automatically when the Workflow permits it
-									</label>
+													replaceOverride({
+														...existing,
+														direct: {
+															...existing.direct,
+															automatic: event.currentTarget.checked,
+														},
+													});
+												}}
+											/>
+											Run this direct operation automatically when the Workflow permits it
+										</label>
+										<label className="block">
+											<span className="text-xs font-medium">Direct operation arguments</span>
+											<textarea
+												key={`direct-arguments:${selectionKey}:${key}`}
+												data-disable-chat-shortcuts="true"
+												className="textarea mt-2 min-h-24 w-full rounded-xl font-mono text-xs"
+												defaultValue={directArgumentsText(
+													override?.state === WorkflowDestinationOverrideState.Set
+														? override.direct?.arguments
+														: destination.effective.direct?.arguments
+												)}
+												onChange={event => {
+													setDirectArguments(destination, event.currentTarget.value);
+												}}
+												placeholder="Optional JSON value or text"
+												spellCheck={false}
+											/>
+											<span className="text-base-content/60 mt-1 block text-xs">
+												The backend validates arguments when it admits the direct operation.
+											</span>
+										</label>
+									</div>
 								) : null}
 
 								{override ? (

@@ -34,6 +34,7 @@ interface StandaloneAttachmentsChipProps {
 	onRestoreAttachments: (attachments: UIAttachment[]) => void;
 	onClearAttachments: () => void;
 	onChangeAttachmentContentBlockMode: (att: UIAttachment, mode: AttachmentContentBlockMode) => void;
+	disabled?: boolean;
 }
 
 /**
@@ -49,6 +50,7 @@ export function StandaloneAttachmentsChip({
 	onRestoreAttachments,
 	onClearAttachments,
 	onChangeAttachmentContentBlockMode,
+	disabled = false,
 }: StandaloneAttachmentsChipProps) {
 	const attachedCount = attachments.length;
 	const removedCount = removedAttachments.length;
@@ -118,6 +120,7 @@ export function StandaloneAttachmentsChip({
 						menu.hide();
 						onClearAttachments();
 					}}
+					disabled={disabled}
 					title="Clear all attachment choices"
 					aria-label="Clear all attachment choices"
 				>
@@ -149,7 +152,7 @@ export function StandaloneAttachmentsChip({
 								<button
 									type="button"
 									className="btn btn-xs rounded-lg"
-									disabled={filteredRemovedAttachments.length === 0}
+									disabled={disabled || filteredRemovedAttachments.length === 0}
 									onClick={() => {
 										onRestoreAttachments(filteredRemovedAttachments);
 									}}
@@ -198,6 +201,7 @@ export function StandaloneAttachmentsChip({
 												onClick={() => {
 													onRestoreAttachments([attachment]);
 												}}
+												disabled={disabled}
 												title="Attach this item again"
 												aria-label={`Attach ${label} again`}
 											>
@@ -247,6 +251,7 @@ export function StandaloneAttachmentsChip({
 								onRemoveAttachment={onRemoveAttachment}
 								onChangeAttachmentContentBlockMode={onChangeAttachmentContentBlockMode}
 								fullWidth
+								disabled={disabled}
 							/>
 						</MenuItem>
 					))}

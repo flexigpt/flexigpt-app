@@ -4,7 +4,6 @@ import { FiAlertTriangle } from 'react-icons/fi';
 import type { MCPContent } from '@/spec/mcp';
 import type { SessionToolResult } from '@/spec/session/base_tool';
 import { MCP_APP_HTML_MIME_TYPE, MCPContentType } from '@/spec/mcp';
-import { decodeSessionOpaqueJSON } from '@/spec/session/base_core';
 import { SessionToolCallSource, SessionToolResultKind } from '@/spec/session/base_tool';
 import { UIWorkflowSessionTurnObservationKind } from '@/spec/session/ui_workflow';
 
@@ -26,6 +25,7 @@ import { buildMCPAppHostContext } from '@/chats/mcpapps/mcp_app_host_context';
 import { MCPAppPostMessageBridge } from '@/chats/mcpapps/mcp_app_postmessage_bridge';
 import { MCPAppRPCRouter } from '@/chats/mcpapps/mcp_app_rpc_router';
 import { MCPAppSandbox } from '@/chats/mcpapps/mcp_app_sandbox';
+import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';
 import {
 	requireAcceptedWorkflowSessionCommand,
 	workflowSessionBaseCommandMeta,
@@ -263,12 +263,12 @@ function buildToolInputNotificationParams(
 }
 
 function sessionToolResultToAppToolCallResult(result: SessionToolResult): MCPAppToolCallResult {
-	const appPayload = decodeSessionOpaqueJSON<{
+	const appPayload = decodeWorkflowSessionOpaqueJSON<{
 		content?: MCPContent[];
 		structuredContent?: unknown;
 		isError?: boolean;
 	}>(result.app);
-	const structuredContent = appPayload?.structuredContent ?? decodeSessionOpaqueJSON(result.structured);
+	const structuredContent = appPayload?.structuredContent ?? decodeWorkflowSessionOpaqueJSON(result.structured);
 	const fallbackText = result.text || result.error || 'Tool completed without textual output.';
 
 	return {
@@ -363,7 +363,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 				if (cancelled) {
 					return;
 				}
-				const response = decodeSessionOpaqueJSON<{ contents?: MCPContent[] }>(raw.content);
+				const response = decodeWorkflowSessionOpaqueJSON<{ contents?: MCPContent[] }>(raw.content);
 				const extracted = extractAppHTML(response?.contents);
 				if (!extracted) {
 					setLoadError('UI resource did not return MCP App HTML.');
@@ -534,7 +534,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 						viewID,
 						resourceURI,
 					});
-					return decodeSessionOpaqueJSON(response.content);
+					return decodeWorkflowSessionOpaqueJSON(response.content);
 				},
 				stageModelContext: async update => {
 					const receipt = requireAcceptedWorkflowSessionCommand(

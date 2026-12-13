@@ -14,7 +14,6 @@ import {
 	UIWorkflowSessionPreferenceScope,
 } from '@/spec/session/ui_workflow';
 import { WorkflowOptionAvailability, workflowSelectionKey } from '@/spec/session/workflow_base';
-import { SkillSessionSyncMode } from '@/spec/skill';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
@@ -84,14 +83,7 @@ export interface ComposerBoxHandle {
 	setConversationToolsFromChoices(tools: UIToolStoreChoice[]): void;
 	setWebSearchFromChoices(tools: UIToolStoreChoice[]): void;
 	applyAttachmentsDrop(payload: AttachmentsDroppedPayload): void;
-	setSkillStateFromMessage(
-		enabledRefs: ArtifactRef[],
-		activeRefs: ArtifactRef[],
-		options?: {
-			syncSession?: SkillSessionSyncMode;
-			forceResetSession?: boolean;
-		}
-	): void;
+	setSkillStateFromMessage(enabledRefs: ArtifactRef[], activeRefs: ArtifactRef[]): void;
 	restoreSessionConfiguration(configuration: SessionConfiguration): Promise<void>;
 	acknowledgeRetainedSubmission(configuration: SessionConfiguration, draftIdentity: string): boolean;
 }
@@ -212,20 +204,14 @@ export const ComposerBox = memo(
 			requestWorkflowPreparation,
 			sessionID,
 			composerText,
-			composerPreparationConfigurationKey
+			composerPreparationConfigurationKey,
+			isActive && isVisible && !allowContinuationInput
 		);
 		const modelReadinessBlockedReason =
-			!allowContinuationInput &&
-			composerContext.modelOptionsLoaded &&
-			!composerContext.hasRunnableModel &&
-			workflowDraft.modelRequirementLoading
-				? 'Checking whether this Workflow needs a runnable Model.'
-				: !allowContinuationInput &&
-					  composerContext.modelOptionsLoaded &&
-					  !composerContext.hasRunnableModel &&
-					  workflowDraft.requiresModel === true
-					? 'This Workflow needs a runnable Model. Configure or select a Model before starting this execution.'
-					: undefined;
+			!allowContinuationInput && workflowDraft.requiresModel === true && workflowDraft.modelReady === false
+				? workflowDraft.modelReadinessReason ||
+					'This Workflow needs a runnable Model. Configure or select a Model before starting this execution.'
+				: undefined;
 
 		const enrichWorkflowSubmissionPayload = useCallback(
 			(payload: EditorSubmitPayload, forPreparation = false): EditorSubmitPayload => {
@@ -410,10 +396,7 @@ export const ComposerBox = memo(
 			editor?.setToolSelectionIssues([]);
 			editor?.clearMCPContext();
 			editor?.clearWorkspace();
-			editor?.setSkillStateFromMessage([], [], {
-				syncSession: SkillSessionSyncMode.None,
-				forceResetSession: true,
-			});
+			editor?.setSkillStateFromMessage([], []);
 
 			const model = composerContext.resetForNewConversation();
 			systemPrompt.resetForNewConversation(model.systemPrompt);
@@ -486,8 +469,7 @@ export const ComposerBox = memo(
 				setConversationToolsFromChoices: tools => editorAreaRef.current?.setConversationToolsFromChoices(tools),
 				setWebSearchFromChoices: tools => editorAreaRef.current?.setWebSearchFromChoices(tools),
 				applyAttachmentsDrop: payload => editorAreaRef.current?.applyAttachmentsDrop(payload),
-				setSkillStateFromMessage: (enabled, active, options) =>
-					editorAreaRef.current?.setSkillStateFromMessage(enabled, active, options),
+				setSkillStateFromMessage: (enabled, active) => editorAreaRef.current?.setSkillStateFromMessage(enabled, active),
 				restoreSessionConfiguration: async configuration => {
 					const editor = editorAreaRef.current;
 					const retainedEditorDraft = editor?.captureDraft();

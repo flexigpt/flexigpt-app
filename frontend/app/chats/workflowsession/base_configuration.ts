@@ -320,7 +320,6 @@ export function workflowDestinationConfigurationFromSessionConfiguration(
 		...(configuration.modelOverrides === undefined
 			? {}
 			: { modelOverrides: structuredClone(configuration.modelOverrides) }),
-		...(configuration.agent === undefined ? {} : { agent: structuredClone(configuration.agent) }),
 		...(configuration.workspace === undefined ? {} : { workspace: structuredClone(configuration.workspace.workspace) }),
 		...(workspaceOverrides === undefined ? {} : { workspaceOverrides }),
 		...(instructions.systemInstructions.length > 0 ? { systemInstructions: instructions.systemInstructions } : {}),

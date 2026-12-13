@@ -9,7 +9,8 @@ import { ManagementDetailsModal } from '@/components/managementui/management_det
 import { ManagementJSONSource } from '@/components/managementui/management_json_source';
 
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';
-import { SkillDetailsModal, skillDetailsSubjectFromReference } from '@/skills/skill_details_modal';
+import { SkillDetailsModal } from '@/skills/skill_details_modal';
+import { skillDetailsSubjectFromReference } from '@/skills/skill_details_subject';
 import { ToolDetailsModal } from '@/tools/tool_details_modal';
 
 interface AgentContributionDetailsModalProps {

@@ -30,7 +30,7 @@ import {
 	WorkflowConversationPublicationState,
 	WorkflowExecutionChildLifetime,
 } from '@/spec/session/workflow';
-import { workflowSelectionKey } from '@/spec/session/workflow_base';
+import { WorkflowOptionAvailability, workflowSelectionKey } from '@/spec/session/workflow_base';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
@@ -1419,7 +1419,10 @@ function ConversationAreaInner(
 				throw new Error('The owning conversation is unavailable.');
 			}
 
-			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+			const [snapshot, entry] = await Promise.all([
+				workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID),
+				workflowSessionManagementAPI.getWorkflowEntryDescription({ sessionID: tab.sessionID }),
+			]);
 			const presentation = snapshot.presentation.executions.find(candidate => candidate.executionID === executionID);
 			const result = presentation?.result;
 
@@ -1427,12 +1430,19 @@ function ConversationAreaInner(
 				throw new Error('The selected execution has no reusable result.');
 			}
 
+			const messageWorkflow =
+				entry.presentation.messageWorkflow.availability === WorkflowOptionAvailability.Available
+					? {
+							workflow: entry.presentation.messageWorkflow.workflow,
+						}
+					: undefined;
 			const loaded = loadExternalMessageForTab(tab.tabId, {
 				text: formatWorkflowCanonicalValue(result.value),
 				workflowResultSource: {
 					executionID,
 					expectedExecutionRevision: presentation.revision,
 				},
+				...(messageWorkflow ? { workflowSelection: messageWorkflow } : {}),
 			});
 
 			if (!loaded) {

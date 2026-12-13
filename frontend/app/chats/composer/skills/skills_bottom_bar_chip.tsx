@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction, SyntheticEvent } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import {
 	FiAlertCircle,
@@ -56,20 +56,13 @@ import type { SystemInstructionSource } from '@/chats/composer/skills/prompt_uti
 import type { SystemPromptController } from '@/chats/composer/skills/use_system_prompt';
 import type { InstructionSourceDetails } from '@/skills/instruction_source_details_modal';
 import type { ManagedSkillEditorSeed } from '@/skills/skill_add_edit_modal';
-import type { SkillDetailsSubject } from '@/skills/skill_details_modal';
+import type { SkillDetailsSubject } from '@/skills/skill_details_subject';
 import { InstructionSourceDetailsModal } from '@/skills/instruction_source_details_modal';
 import { ManagedSkillEditorModal } from '@/skills/skill_add_edit_modal';
-import {
-	SkillDetailsModal,
-	skillDetailsSubjectFromComposerSkill,
-	skillDetailsSubjectFromReference,
-} from '@/skills/skill_details_modal';
+import { SkillDetailsModal } from '@/skills/skill_details_modal';
+import { skillDetailsSubjectFromComposerSkill, skillDetailsSubjectFromReference } from '@/skills/skill_details_subject';
 import { makeUniqueSkillName } from '@/skills/skill_management_utils';
 import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from '@/skills/skill_presentation';
-
-function stopSkillRowAction(event: SyntheticEvent) {
-	event.stopPropagation();
-}
 
 function instructionSourceLabel(source: SystemInstructionSource): string {
 	switch (source.sourceKind) {
@@ -928,7 +921,13 @@ export function SkillsBottomBarChip({
 											className={`data-active-item:bg-base-200 flex flex-col items-start rounded-xl border p-2 ${
 												enabled ? 'border-secondary/50 bg-secondary/10' : 'border-base-300'
 											}`}
-											onClick={() => {
+											onClick={event => {
+												if (
+													event.target instanceof Element &&
+													event.target.closest('[data-skill-row-actions="true"]')
+												) {
+													return;
+												}
 												if (!selectable(skill) && !enabled) {
 													return;
 												}
@@ -965,11 +964,9 @@ export function SkillsBottomBarChip({
 													</span>
 												) : null}
 											</div>
-											{/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events,jsx-a11y/no-static-element-interactions */}
 											<div
+												data-skill-row-actions="true"
 												className="mt-2 ml-6 flex w-[calc(100%-1.5rem)] flex-wrap justify-end gap-1"
-												onClick={stopSkillRowAction}
-												onPointerDown={stopSkillRowAction}
 											>
 												<button
 													type="button"

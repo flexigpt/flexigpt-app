@@ -75,6 +75,8 @@ export interface WorkflowSessionDraft {
 	agentBinding?: WorkflowBindingDescriptor;
 	agentSelectionLabel: string;
 	requiresModel?: boolean;
+	modelReady?: boolean;
+	modelReadinessReason?: string;
 	modelRequirementLoading: boolean;
 	limits?: WorkflowSubmissionLimits;
 	preparation?: WorkflowPreparationSummary;
@@ -141,6 +143,8 @@ interface WorkflowModelRequirement {
 	key: string;
 	loading: boolean;
 	requiresModel?: boolean;
+	modelReady?: boolean;
+	modelReadinessReason?: string;
 	additionalInput?: WorkflowAdditionalInputPreparation;
 	summary?: WorkflowPreparationSummary;
 }
@@ -259,12 +263,30 @@ function additionalInputValidation(
 	};
 }
 
+function modelReadinessFromPreparation(summary: WorkflowPreparationSummary): {
+	requiresModel: boolean;
+	modelReady: boolean;
+	modelReadinessReason?: string;
+} {
+	const requiredModels = summary.destinations.flatMap(destination =>
+		destination.model?.required ? [destination.model] : []
+	);
+	const unavailable = requiredModels.find(model => !model.ready);
+
+	return {
+		requiresModel: requiredModels.length > 0,
+		modelReady: unavailable === undefined,
+		...(unavailable?.reason ? { modelReadinessReason: unavailable.reason } : {}),
+	};
+}
+
 export function useWorkflowSessionDraft(
 	persistedSelection: WorkflowSelectionRequest | undefined,
 	prepareRequest: () => Promise<WorkflowPreparationRequest | undefined>,
 	sessionID?: SessionID,
 	composerText = '',
-	preparationDependencyKey = ''
+	preparationDependencyKey = '',
+	preparationEnabled = true
 ): WorkflowSessionDraft {
 	const [options, setOptions] = useState<WorkflowCatalogOption[]>([]);
 	const [catalogError, setCatalogError] = useState<string>();
@@ -410,7 +432,9 @@ export function useWorkflowSessionDraft(
 			if (!active) {
 				return;
 			}
-
+			if (!preparationEnabled) {
+				return;
+			}
 			if (
 				entryLoading ||
 				entryError ||
@@ -431,10 +455,11 @@ export function useWorkflowSessionDraft(
 				})
 				.then(summary => {
 					if (active && summary) {
+						const modelReadiness = modelReadinessFromPreparation(summary);
 						setModelRequirement({
 							key: modelRequirementKey,
 							loading: false,
-							requiresModel: summary.destinations.some(destination => destination.capabilities.modelRequired),
+							...modelReadiness,
 							additionalInput: summary.additionalInput,
 							summary,
 						});
@@ -462,7 +487,7 @@ export function useWorkflowSessionDraft(
 			active = false;
 			window.clearTimeout(timer);
 		};
-	}, [entry, entryError, entryLoading, modelRequirementKey, prepareRequest]);
+	}, [entry, entryError, entryLoading, modelRequirementKey, preparationEnabled, prepareRequest]);
 
 	useLayoutEffect(() => {
 		const pending = pendingSnapshotRestoreRef.current;
@@ -493,6 +518,12 @@ export function useWorkflowSessionDraft(
 		entryLoading || (workflowIsAvailable && (modelRequirement.key !== modelRequirementKey || modelRequirement.loading));
 	const requiresModel =
 		workflowIsAvailable && modelRequirement.key === modelRequirementKey ? modelRequirement.requiresModel : undefined;
+	const modelReady =
+		workflowIsAvailable && modelRequirement.key === modelRequirementKey ? modelRequirement.modelReady : undefined;
+	const modelReadinessReason =
+		workflowIsAvailable && modelRequirement.key === modelRequirementKey
+			? modelRequirement.modelReadinessReason
+			: undefined;
 	const validation: UIWorkflowAdditionalInputValidation = entryLoading
 		? {
 				state: UIWorkflowAdditionalInputState.Loading,
@@ -693,7 +724,7 @@ export function useWorkflowSessionDraft(
 	}, [entry?.presentation.mode, resetData]);
 
 	const reset = useCallback(() => {
-		setLocalSelection({ baseKey: persistedKey, committed: false });
+		setLocalSelection(undefined);
 		setInputModalOpen(false);
 		commitInput(emptyInputDraft(''));
 		setDestinationOverridesState([]);
@@ -701,7 +732,7 @@ export function useWorkflowSessionDraft(
 		setResetGeneration(value => value + 1);
 		pendingSnapshotRestoreRef.current = undefined;
 		setLaunchState(UIWorkflowSessionLaunchState.Armed);
-	}, [commitInput, persistedKey]);
+	}, [commitInput]);
 
 	const dataForSubmission = useCallback(
 		(text?: string): unknown => {
@@ -721,7 +752,7 @@ export function useWorkflowSessionDraft(
 			resolvedValidation.state === UIWorkflowAdditionalInputState.Loading;
 
 		return {
-			visible: entryLoading || Boolean(entryError) || hasUnavailableEntryInput || hasAdditionalBusinessInput,
+			visible: Boolean(entryError) || hasUnavailableEntryInput || hasAdditionalBusinessInput,
 			state: resolvedValidation.state,
 			accessibleLabel: inputLabel(resolvedValidation.state),
 			blocksSubmission,
@@ -737,15 +768,7 @@ export function useWorkflowSessionDraft(
 				setInputModalOpen(true);
 			},
 		};
-	}, [
-		entry?.input?.available,
-		entry?.presentation.mode,
-		entryError,
-		entryInput,
-		entryLoading,
-		submissionData,
-		resolvedValidation,
-	]);
+	}, [entry?.input?.available, entry?.presentation.mode, entryError, entryInput, submissionData, resolvedValidation]);
 
 	const prepareAdditionalInput = useCallback(async () => {
 		const request = await prepareRequest();
@@ -758,7 +781,7 @@ export function useWorkflowSessionDraft(
 		setModelRequirement({
 			key: modelRequirementKey,
 			loading: false,
-			requiresModel: summary.destinations.some(destination => destination.capabilities.modelRequired),
+			...modelReadinessFromPreparation(summary),
 			additionalInput: summary.additionalInput,
 			summary,
 		});
@@ -777,6 +800,8 @@ export function useWorkflowSessionDraft(
 		agentBinding: agentSelection.binding,
 		agentSelectionLabel: agentSelection.label,
 		requiresModel,
+		modelReady,
+		modelReadinessReason,
 		preparation: modelRequirement.key === modelRequirementKey ? modelRequirement.summary : undefined,
 		limits,
 		setLimits,

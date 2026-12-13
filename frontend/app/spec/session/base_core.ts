@@ -31,35 +31,6 @@ export function sessionCapabilityKey(target: Pick<CapabilityTarget, 'artifact'>)
 	return target.artifact ? sessionArtifactKey(target.artifact) : '';
 }
 
-/**
- * Decodes the Base Session opaque transport values used by generated Wails
- * projections. The backend remains the authority for the represented value.
- */
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters
-export function decodeSessionOpaqueJSON<T>(value: SessionOpaqueJSON): T | undefined {
-	if (value === null || value === undefined) {
-		return undefined;
-	}
-
-	if (typeof value === 'string') {
-		try {
-			return JSON.parse(value) as T;
-		} catch {
-			return undefined;
-		}
-	}
-
-	if (Array.isArray(value) && value.every(item => typeof item === 'number')) {
-		try {
-			return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(value))) as T;
-		} catch {
-			return undefined;
-		}
-	}
-
-	return typeof value === 'object' ? (value as T) : undefined;
-}
-
 export interface SessionArtifactReference {
 	rootID: ArtifactRootID;
 	artifactID: ArtifactID;

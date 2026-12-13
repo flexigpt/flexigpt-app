@@ -268,9 +268,10 @@ export function useSystemPrompt(args: {
 	const upsertAndSelectInstructionSource = useCallback(
 		(source: SystemInstructionSource) => {
 			setDynamicSources(previous => {
-				const byKey = new Map(previous.map(item => [item.identityKey, item] as const));
-				// oxlint-disable-next-line unicorn/no-immediate-mutation
-				byKey.set(source.identityKey, source);
+				const byKey = new Map([
+					...previous.map(item => [item.identityKey, item] as const),
+					[source.identityKey, source] as const,
+				]);
 				return [...byKey.values()];
 			});
 

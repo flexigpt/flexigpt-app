@@ -28,11 +28,13 @@ const modeMenuItemClasses =
 interface AttachmentContentBlockModeMenuProps {
 	attachment: UIAttachment;
 	onChangeAttachmentContentBlockMode: (att: UIAttachment, mode: AttachmentContentBlockMode) => void;
+	disabled?: boolean;
 }
 
 export function AttachmentContentBlockModeMenu({
 	attachment,
 	onChangeAttachmentContentBlockMode,
+	disabled = false,
 }: AttachmentContentBlockModeMenuProps) {
 	const menu = useMenuStore({ placement: 'top-start', focusLoop: true });
 	const open = useStoreState(menu, 'open');
@@ -46,6 +48,7 @@ export function AttachmentContentBlockModeMenu({
 			<MenuButton
 				store={menu}
 				className={getAttachmentContentBlockModePillClasses(attachment.mode, true)}
+				disabled={disabled}
 				aria-label="Change attachment mode"
 				title={tooltip}
 				data-attachment-mode-button
@@ -65,6 +68,7 @@ export function AttachmentContentBlockModeMenu({
 						<MenuItem
 							key={mode}
 							className={modeMenuItemClasses}
+							disabled={disabled}
 							onClick={() => {
 								onChangeAttachmentContentBlockMode(attachment, mode);
 								menu.hide();

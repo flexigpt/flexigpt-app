@@ -31,7 +31,7 @@ import {
 	sessionSnapshotFromWails,
 	sessionTurnSnapshotFromWails,
 } from '@/apis/wailsapi/session_projection';
-import { enumFromWails, fromWails } from '@/apis/wailsapi/transport';
+import { enumFromWails, fromWails, jsonSchemaFromWails } from '@/apis/wailsapi/transport';
 import {
 	projectUnifiedSessionReadResultEnums,
 	projectUnifiedSessionSnapshotEnums,
@@ -61,6 +61,18 @@ function each(value: unknown, project: (value: unknown, index: number) => void):
 		value.forEach((item, index) => {
 			project(item, index);
 		});
+	}
+}
+
+function isWailsRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function projectWorkflowEntryInputSchema(value: unknown, operation: string): void {
+	const input = record(value).input;
+
+	if (isWailsRecord(input) && input.schema !== undefined && input.schema !== null) {
+		input.schema = jsonSchemaFromWails(input.schema, `${operation}.input.schema`);
 	}
 }
 
@@ -259,12 +271,13 @@ export function workflowSessionSemanticSessionExportFromWails(
 	return fromWails<SemanticSessionExport>(value);
 }
 
-export function workflowSessionCatalogOptionsFromWails(value: unknown, _operation: string): WorkflowCatalogOption[] {
-	projectWorkflowCatalogOptionsEnums(value, 'ListWorkflowOptions');
+export function workflowSessionCatalogOptionsFromWails(value: unknown, operation: string): WorkflowCatalogOption[] {
+	projectWorkflowCatalogOptionsEnums(value, operation);
 	return fromWails<WorkflowCatalogOption[]>(value);
 }
 
 export function workflowSessionEntryDescriptionFromWails(value: unknown, operation: string): WorkflowEntryDescription {
+	projectWorkflowEntryInputSchema(value, operation);
 	projectWorkflowEntryDescriptionEnums(value, operation);
 	return fromWails<WorkflowEntryDescription>(value);
 }
@@ -289,8 +302,8 @@ export function workflowSessionEventFromWails(value: unknown, operation: string)
 	return fromWails<WorkflowSessionEvent>(value);
 }
 
-export function workflowSessionDirectToolResponseFromWails(value: unknown, _operation: string): DirectToolResponse {
-	projectWorkflowDirectToolResponseEnums(value, 'ExecuteDirectTool');
+export function workflowSessionDirectToolResponseFromWails(value: unknown, operation: string): DirectToolResponse {
+	projectWorkflowDirectToolResponseEnums(value, operation);
 	return fromWails<DirectToolResponse>(value);
 }
 
@@ -298,6 +311,12 @@ export function workflowSessionPreparationSummaryFromWails(
 	value: unknown,
 	operation: string
 ): WorkflowPreparationSummary {
+	const summary = record(value);
+
+	if (summary.entry !== null && summary.entry !== undefined) {
+		workflowSessionEntryDescriptionFromWails(summary.entry, `${operation}.entry`);
+	}
+
 	projectWorkflowPreparationSummaryEnums(value, operation);
 	return fromWails<WorkflowPreparationSummary>(value);
 }
