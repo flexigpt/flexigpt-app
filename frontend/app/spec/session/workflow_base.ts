@@ -246,28 +246,6 @@ export interface WorkflowEntryAttachmentDestination {
 }
 
 /** @public */
-export interface WorkflowEntryTrigger {
-	name: string;
-	displayName: string;
-	description?: string;
-}
-
-export interface WorkflowEntryDescription {
-	workflow: WorkflowCatalogOption;
-	input?: WorkflowEntryInput;
-	participants: WorkflowEntryParticipant[];
-	destinations: WorkflowEntryDestination[];
-	bindings: WorkflowBindingDescriptor[];
-	attachmentDestinations: WorkflowEntryAttachmentDestination[];
-	triggers: WorkflowEntryTrigger[];
-}
-
-export interface WorkflowEntryDescriptionRequest {
-	sessionID?: SessionID;
-	selection?: WorkflowSelectionRequest;
-}
-
-/** @public */
 export interface WorkflowPreparationParticipant {
 	key: string;
 	displayName: string;
@@ -337,15 +315,4 @@ export interface WorkflowPreparationDiagnostic {
 	message: string;
 	severity: WorkflowPreparationSeverity;
 	subject?: WorkflowPreparationSubject;
-}
-
-export interface WorkflowPreparationSummary {
-	entry: WorkflowEntryDescription;
-	ready: boolean;
-	effectiveModelCount: number;
-	additionalInput?: WorkflowAdditionalInputPreparation;
-	participants: WorkflowPreparationParticipant[];
-	destinations: WorkflowPreparationDestination[];
-	attachments: WorkflowPreparationAttachmentEligibility[];
-	diagnostics?: WorkflowPreparationDiagnostic[];
 }

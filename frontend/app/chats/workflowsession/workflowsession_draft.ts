@@ -3,13 +3,16 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { ArtifactRef } from '@/spec/artifact';
 import type { SessionID } from '@/spec/session/base_core';
 import type { UIWorkflowAdditionalInputValidation } from '@/spec/session/ui_workflow';
-import type { WorkflowPreparationRequest, WorkflowSubmissionLimits } from '@/spec/session/workflow';
+import type {
+	WorkflowEntryDescription,
+	WorkflowPreparationRequest,
+	WorkflowSubmissionLimits,
+} from '@/spec/session/workflow';
 import type {
 	WorkflowAdditionalInputPreparation,
 	WorkflowBindingDescriptor,
 	WorkflowCatalogOption,
 	WorkflowDestinationOverride,
-	WorkflowEntryDescription,
 	WorkflowSelectionRequest,
 } from '@/spec/session/workflow_base';
 import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/spec/session/ui_workflow';

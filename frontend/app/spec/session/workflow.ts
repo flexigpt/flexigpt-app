@@ -35,10 +35,21 @@ import type {
 } from '@/spec/session/base_core';
 import type { DirectToolInvocation, ToolExecutionResult } from '@/spec/session/base_tool';
 import type {
+	WorkflowAdditionalInputPreparation,
 	WorkflowAttachmentSubmissionInput,
+	WorkflowBindingDescriptor,
+	WorkflowCatalogOption,
 	WorkflowDestinationOverride,
 	WorkflowDestinationPreferenceSet,
 	WorkflowDestinationRef,
+	WorkflowEntryAttachmentDestination,
+	WorkflowEntryDestination,
+	WorkflowEntryInput,
+	WorkflowEntryParticipant,
+	WorkflowPreparationAttachmentEligibility,
+	WorkflowPreparationDestination,
+	WorkflowPreparationDiagnostic,
+	WorkflowPreparationParticipant,
 	WorkflowSelectionRequest,
 } from '@/spec/session/workflow_base';
 
@@ -1841,6 +1852,14 @@ export interface WorkflowSubmissionCommand {
 export interface WorkflowSessionSubmissionRequest {
 	executionID?: WorkflowExecutionID;
 	input: WorkflowSubmissionInput;
+
+	/**
+	 * Configuration is captured only by this Execution. Omission means use
+	 * effective Session defaults. Existing clear and collection override
+	 * fields express explicit clears; omission and JSON null do not clear a
+	 * persisted Session preference.
+	 */
+	configuration?: SessionConfiguration;
 	workflowSelection?: WorkflowSelectionRequest;
 	bindings?: Record<string, SessionArtifactSelection>;
 	limits?: WorkflowSubmissionLimits;
@@ -1977,4 +1996,72 @@ export interface WorkflowPublishExecutionResultCommand {
 	sessionID: SessionID;
 	executionID: WorkflowExecutionID;
 	boundary: ConversationBoundary;
+}
+
+/** @public */
+export interface WorkflowEntryTriggerEvent {
+	event: string;
+	behavior: WorkflowTriggerBehavior;
+}
+
+/** @public */
+export interface WorkflowEntryTriggerSchedule {
+	calendar?: string;
+	interval?: WorkflowDuration;
+	timeZone?: string;
+	overlap: WorkflowTriggerOverlap;
+	missed: WorkflowTriggerMissed;
+}
+
+export interface WorkflowEntryTrigger {
+	name: string;
+	displayName: string;
+	description?: string;
+	kind: WorkflowTriggerKind;
+	event?: WorkflowEntryTriggerEvent;
+	schedule?: WorkflowEntryTriggerSchedule;
+}
+
+/** @public */
+export enum WorkflowEntryPresentationMode {
+	WorkflowEntryPresentationModeOrdinaryMessage = 'ordinaryMessage',
+	WorkflowEntryPresentationModeProcessLaunch = 'processLaunch',
+}
+
+/**
+ * WorkflowEntryPresentation lets the frontend distinguish normal repeated
+ * messaging from a deliberate process launch without inspecting Artifact
+ * names, Workflow topology, or frontend source metadata.
+ */
+/** @public */
+export interface WorkflowEntryPresentation {
+	mode: WorkflowEntryPresentationMode;
+	messageWorkflow: WorkflowCatalogOption;
+}
+
+export interface WorkflowEntryDescriptionRequest {
+	sessionID?: SessionID;
+	selection?: WorkflowSelectionRequest;
+}
+
+export interface WorkflowEntryDescription {
+	workflow: WorkflowCatalogOption;
+	presentation: WorkflowEntryPresentation;
+	input?: WorkflowEntryInput;
+	participants: WorkflowEntryParticipant[];
+	destinations: WorkflowEntryDestination[];
+	bindings: WorkflowBindingDescriptor[];
+	attachmentDestinations: WorkflowEntryAttachmentDestination[];
+	triggers: WorkflowEntryTrigger[];
+}
+
+export interface WorkflowPreparationSummary {
+	entry: WorkflowEntryDescription;
+	ready: boolean;
+	effectiveModelCount: number;
+	additionalInput?: WorkflowAdditionalInputPreparation;
+	participants: WorkflowPreparationParticipant[];
+	destinations: WorkflowPreparationDestination[];
+	attachments: WorkflowPreparationAttachmentEligibility[];
+	diagnostics?: WorkflowPreparationDiagnostic[];
 }

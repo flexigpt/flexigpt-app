@@ -5,7 +5,9 @@ import type {
 	UnifiedSessionReadResult,
 	UnifiedSessionSnapshot,
 	UnifiedTurnSnapshot,
+	WorkflowEntryDescription,
 	WorkflowExecution,
+	WorkflowPreparationSummary,
 	WorkflowProjection,
 	WorkflowSession,
 	WorkflowSessionCommandReceipt,
@@ -18,8 +20,6 @@ import type {
 	WorkflowCatalogOption,
 	WorkflowDestinationPreferenceSet,
 	WorkflowDestinationTargetChoice,
-	WorkflowEntryDescription,
-	WorkflowPreparationSummary,
 } from '@/spec/session/workflow_base';
 import { SessionRuntimeEventKind } from '@/spec/session/base';
 import { WorkflowRuntimeEventKind, WorkflowSessionEventOwner } from '@/spec/session/workflow';

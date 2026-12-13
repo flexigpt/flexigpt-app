@@ -4,10 +4,11 @@ import { FiClock, FiGitBranch, FiPlay, FiRefreshCw, FiTrash2 } from 'react-icons
 import type { SessionID } from '@/spec/session/base_core';
 import type {
 	UnifiedSessionSnapshot,
+	WorkflowEntryDescription,
+	WorkflowEntryTrigger,
 	WorkflowTriggerID,
 	WorkflowTriggerRegistrationPresentation,
 } from '@/spec/session/workflow';
-import type { WorkflowEntryDescription, WorkflowEntryTrigger } from '@/spec/session/workflow_base';
 import { WorkflowTriggerKind, WorkflowTriggerRegistrationState } from '@/spec/session/workflow';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';

@@ -142,6 +142,14 @@ export interface SessionPreparationFailure {
 export interface SessionSubmissionRequest {
     "executionID"?: workflowsession$0.ExecutionID;
     "input": SubmitInput;
+
+    /**
+     * Configuration is captured only by this Execution. Omission means use
+     * effective Session defaults. Existing clear and collection override
+     * fields express explicit clears; omission and JSON null do not clear a
+     * persisted Session preference.
+     */
+    "configuration"?: basesession$0.SessionConfiguration | null;
     "workflowSelection"?: WorkflowSelectionRequest | null;
     "bindings"?: { [_ in string]?: basesession$0.ArtifactSelection } | null;
     "limits"?: SubmitLimits | null;
@@ -415,6 +423,7 @@ export interface WorkflowEntryAttachmentDestination {
 
 export interface WorkflowEntryDescription {
     "workflow": WorkflowCatalogOption;
+    "presentation": WorkflowEntryPresentation;
     "input"?: WorkflowEntryInput | null;
     "participants": WorkflowEntryParticipant[] | null;
     "destinations": WorkflowEntryDestination[] | null;
@@ -481,10 +490,50 @@ export interface WorkflowEntryParticipant {
     "replaceable": boolean;
 }
 
+/**
+ * WorkflowEntryPresentation lets the frontend distinguish normal repeated
+ * messaging from a deliberate process launch without inspecting Artifact
+ * names, Workflow topology, or frontend source metadata.
+ */
+export interface WorkflowEntryPresentation {
+    "mode": WorkflowEntryPresentationMode;
+    "messageWorkflow": WorkflowCatalogOption;
+}
+
+/**
+ * WorkflowEntryPresentationMode is a presentation-only entry fact. It does
+ * not change Workflow scheduling or admission behavior.
+ */
+export enum WorkflowEntryPresentationMode {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WorkflowEntryPresentationModeOrdinaryMessage = "ordinaryMessage",
+    WorkflowEntryPresentationModeProcessLaunch = "processLaunch",
+};
+
 export interface WorkflowEntryTrigger {
     "name": string;
     "displayName": string;
     "description"?: string;
+    "kind": workflowsession$0.WorkflowTriggerKind;
+    "event"?: WorkflowEntryTriggerEvent | null;
+    "schedule"?: WorkflowEntryTriggerSchedule | null;
+}
+
+export interface WorkflowEntryTriggerEvent {
+    "event": string;
+    "behavior": workflowsession$0.WorkflowTriggerBehavior;
+}
+
+export interface WorkflowEntryTriggerSchedule {
+    "calendar"?: string;
+    "interval"?: workflowsession$0.WorkflowDuration;
+    "timeZone"?: string;
+    "overlap": workflowsession$0.WorkflowTriggerOverlap;
+    "missed": workflowsession$0.WorkflowTriggerMissed;
 }
 
 export enum WorkflowOptionAvailability {

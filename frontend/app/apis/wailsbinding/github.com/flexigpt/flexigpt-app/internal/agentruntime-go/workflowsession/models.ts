@@ -1238,6 +1238,12 @@ export interface SessionSubmission {
     "executionLimits"?: ExecutionBudget | null;
     "preparedInput"?: basesession$0.PreparedConversationInput | null;
     "admittedInputBoundary"?: basesession$0.ConversationBoundary | null;
+
+    /**
+     * SessionDefaults is a separate BaseSession update obligation. It can be
+     * present for foreground and direct-only submissions without changing the
+     * invocation-scoped configuration captured by the submitted Execution.
+     */
     "sessionDefaults"?: basesession$0.SessionConfiguration | null;
     "sessionDefaultsCommandID"?: basesession$0.CommandID;
     "sessionDefaultsExpectedBaseRevision"?: basesession$0.Revision | null;
