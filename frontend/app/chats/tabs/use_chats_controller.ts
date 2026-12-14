@@ -49,8 +49,6 @@ import {
 } from '@/chats/workflowsession/workflowsession_lifecycle';
 import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/workflowsession_presentation';
 
-const BUSY_SESSION_RECONCILIATION_INTERVAL_MS = 1_500;
-
 interface UseChatsControllerArgs {
 	conversationAreaRef: RefObject<ConversationAreaHandle | null>;
 	searchRef: RefObject<ConversationSearchHandle | null>;
@@ -752,18 +750,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		[tabs]
 	);
 
-	const busySessionReconciliationKey = useMemo(
-		() =>
-			tabs
-				.flatMap(tab =>
-					tab.sessionID && tab.isPersisted && (tab.isBusy || tab.pendingAdmission)
-						? [`${tab.tabId}\u0000${tab.sessionID}`]
-						: []
-				)
-				.join('\u0001'),
-		[tabs]
-	);
-
 	useEffect(() => {
 		let active = true;
 
@@ -795,53 +781,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			active = false;
 		};
 	}, [ensureSessionObserver, sessionObserverBindingsKey]);
-
-	useEffect(() => {
-		if (!busySessionReconciliationKey) {
-			return;
-		}
-
-		let cancelled = false;
-
-		const reconcileBusySessions = async () => {
-			if (document.visibilityState === 'hidden') {
-				return;
-			}
-
-			const candidates = tabsRef.current.flatMap(tab =>
-				tab.sessionID && tab.isPersisted && (tab.isBusy || tab.pendingAdmission)
-					? [{ tabID: tab.tabId, sessionID: tab.sessionID }]
-					: []
-			);
-
-			await Promise.allSettled(
-				candidates.map(async candidate => {
-					const read = await workflowSessionManagementAPI.getSessionReadResult(candidate.sessionID);
-
-					if (cancelled || !controllerAliveRef.current) {
-						return;
-					}
-
-					if (read.snapshot) {
-						applySessionSnapshot(candidate.tabID, read.snapshot);
-						return;
-					}
-
-					applyUnavailableSessionRead(candidate.tabID, candidate.sessionID, read);
-				})
-			);
-		};
-
-		void reconcileBusySessions();
-		const timer = window.setInterval(() => {
-			void reconcileBusySessions();
-		}, BUSY_SESSION_RECONCILIATION_INTERVAL_MS);
-
-		return () => {
-			cancelled = true;
-			window.clearInterval(timer);
-		};
-	}, [applySessionSnapshot, applyUnavailableSessionRead, busySessionReconciliationKey, tabsRef]);
 
 	useEffect(() => {
 		const sessionObservers = sessionObserverByTabRef.current;
@@ -1460,6 +1399,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		initialScrollTopByTab: initialModel.scrollTopByTab,
 		shortcutConfig,
 		updateTab,
+		applyAuthoritativeSessionSnapshot: applySessionSnapshot,
 		selectTab,
 		openNewTab,
 		closeTab,

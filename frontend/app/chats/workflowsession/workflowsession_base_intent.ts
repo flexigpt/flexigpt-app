@@ -37,6 +37,12 @@ import {
 
 export interface BaseSessionSubmissionIntent {
 	configuration: SessionConfiguration;
+	/**
+	 * Values saved when the user elects to remember settings for the
+	 * conversation. An application-default model is sent for this invocation
+	 * but is not converted into a conversation-owned model choice.
+	 */
+	sessionDefaultsConfiguration: SessionConfiguration;
 	input: UserInput;
 }
 
@@ -471,21 +477,32 @@ export async function buildBaseSessionSubmissionIntent(
 		activeSkills: skillOverrides.active,
 		mcp,
 	});
+	const selectedModelArtifact = model.model
+		? artifactSelection(model.model, model.modelArtifactRevision, model.modelDefinitionDigest)
+		: undefined;
 
 	const configuration: SessionConfiguration = {
 		...(workspace ? { workspace } : {}),
-		...(payload.modelSelectionSource === UIModelSelectionSource.Session && model.model
-			? {
-					model: artifactSelection(model.model, model.modelArtifactRevision, model.modelDefinitionDigest),
-				}
-			: {}),
+		...(selectedModelArtifact ? { model: selectedModelArtifact } : {}),
+		instructions,
+		tools,
+		skills,
+		activeSkills: skillOverrides.active,
+		mcp,
 		...(Object.keys(modelOverrides).length > 0 ? { modelOverrides } : {}),
 		...preservedCollections,
 		...(payload.historySelection ? { history: structuredClone(payload.historySelection) } : {}),
 	};
-
+	const sessionDefaultsConfiguration =
+		payload.modelSelectionSource === UIModelSelectionSource.Application
+			? (() => {
+					const { model: _applicationModel, ...withoutApplicationModel } = configuration;
+					return withoutApplicationModel;
+				})()
+			: configuration;
 	return {
 		configuration,
+		sessionDefaultsConfiguration,
 		input: sessionUserInputFromAttachments({
 			text: payload.text,
 			sourceAttachments: payload.attachments,

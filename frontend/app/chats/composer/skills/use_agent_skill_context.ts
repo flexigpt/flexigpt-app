@@ -111,6 +111,9 @@ export function useAgentSkillContext(draft: Pick<WorkflowSessionDraft, 'entry' |
 				.join('\u0001'),
 		[agents]
 	);
+	const agentsRef = useRef(agents);
+	// oxlint-disable-next-line react/refs
+	agentsRef.current = agents;
 	const cacheRef = useRef(new Map<string, ComposerAgentSkillContext[]>());
 	const [state, setState] = useState<AgentSkillState>({
 		key: '',
@@ -123,11 +126,15 @@ export function useAgentSkillContext(draft: Pick<WorkflowSessionDraft, 'entry' |
 
 		if (!key) {
 			// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
-			setState({
-				key: '',
-				skills: [],
-				loading: false,
-			});
+			setState(current =>
+				current.key === '' && current.skills.length === 0 && !current.loading && current.error === undefined
+					? current
+					: {
+							key: '',
+							skills: [],
+							loading: false,
+						}
+			);
 			return () => {
 				active = false;
 			};
@@ -135,16 +142,21 @@ export function useAgentSkillContext(draft: Pick<WorkflowSessionDraft, 'entry' |
 
 		const cached = cacheRef.current.get(key);
 		if (cached) {
-			setState({
-				key,
-				skills: cached,
-				loading: false,
-			});
+			setState(current =>
+				current.key === key && current.skills === cached && !current.loading && current.error === undefined
+					? current
+					: {
+							key,
+							skills: cached,
+							loading: false,
+						}
+			);
 			return () => {
 				active = false;
 			};
 		}
 
+		const selectedAgents = agentsRef.current;
 		setState(current => ({
 			key,
 			skills: current.key === key ? current.skills : [],
@@ -152,7 +164,7 @@ export function useAgentSkillContext(draft: Pick<WorkflowSessionDraft, 'entry' |
 		}));
 
 		void Promise.allSettled(
-			agents.map(async agent => ({
+			selectedAgents.map(async agent => ({
 				agent,
 				resolution: await agentManagementAPI.resolveAgent(agent.ref),
 			}))
@@ -222,7 +234,7 @@ export function useAgentSkillContext(draft: Pick<WorkflowSessionDraft, 'entry' |
 		return () => {
 			active = false;
 		};
-	}, [agents, key]);
+	}, [key]);
 
 	if (state.key !== key) {
 		return {

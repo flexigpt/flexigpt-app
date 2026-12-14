@@ -48,19 +48,15 @@ interface SessionTurnIndex {
 interface ConversationProjectionEvidence {
 	sessionID: string;
 	turnRevision?: number;
-	messageSignature: string;
-	operationSignature: string;
+	text?: string;
+	status?: string;
+	modelOperationID?: string;
+	errorCode?: string;
+	errorMessage?: string;
+	attachmentsHydrated?: boolean;
 }
 
 const CONVERSATION_PROJECTION_EVIDENCE = new WeakMap<UIConversationMessage, ConversationProjectionEvidence>();
-
-function projectionSignature(value: unknown): string {
-	try {
-		return JSON.stringify(value) ?? '';
-	} catch {
-		return Object.prototype.toString.call(value);
-	}
-}
 
 function safeSnapshotTurns(snapshot: SessionSnapshot | null | undefined): Turn[] {
 	const turns = snapshot?.turns;
@@ -70,44 +66,6 @@ function safeSnapshotTurns(snapshot: SessionSnapshot | null | undefined): Turn[]
 function safeConversationMessages(snapshot: SessionSnapshot | null | undefined): ConversationMessage[] {
 	const messages = snapshot?.session?.conversation?.messages;
 	return Array.isArray(messages) ? messages : [];
-}
-
-function conversationMessageProjectionSignature(message: ConversationMessage): string {
-	return projectionSignature({
-		role: message.role,
-		status: message.status,
-		text: message.text,
-		modelOperationID: message.modelOperationID,
-		error: message.error,
-		attachments: message.attachments,
-		attachmentsHydrated: message.attachmentsHydrated,
-		protocolInputs: message.protocolInputs,
-		protocolOutputs: message.protocolOutputs,
-		toolResults: message.toolResults,
-		appContext: message.appContext,
-	});
-}
-
-function operationProjectionSignature(operation: ModelOperation | undefined): string {
-	if (!operation) {
-		return '';
-	}
-
-	return projectionSignature({
-		id: operation.id,
-		state: operation.state,
-		startedAt: operation.startedAt,
-		finishedAt: operation.finishedAt,
-		current: operation.current,
-		defaults: operation.defaults,
-		preparation: operation.preparation,
-		streamedText: operation.streamedText,
-		streamedThinking: operation.streamedThinking,
-		error: operation.error,
-		usage: operation.usage,
-		debugDetails: operation.debugDetails,
-		debugDetailsError: operation.debugDetailsError,
-	});
 }
 
 function debugDetailsForOperation(operation: ModelOperation | undefined): unknown {
@@ -920,28 +878,32 @@ export function projectSessionSnapshotToConversation(
 	const conversationMessages = safeConversationMessages(snapshot);
 	const messages = conversationMessages.map(message => {
 		const previous = previousMessagesByID.get(message.id);
-		const indexedOperation = message.modelOperationID
-			? (() => {
-					const turn = ind.turnsByOperationID.get(message.modelOperationID);
-					const operation = turn?.modelOperations?.find(candidate => candidate.id === message.modelOperationID);
-					return operation && turn ? { operation, turn } : undefined;
-				})()
-			: ind.operationsByCurrentMessageID.get(message.id);
-		const turn = indexedOperation?.turn;
+		const turn = message.modelOperationID
+			? ind.turnsByOperationID.get(message.modelOperationID)
+			: ind.operationsByCurrentMessageID.get(message.id)?.turn;
 		const evidence: ConversationProjectionEvidence = {
 			sessionID: snapshot.session.id,
 			turnRevision: turn?.revision,
-			messageSignature: conversationMessageProjectionSignature(message),
-			operationSignature: operationProjectionSignature(indexedOperation?.operation),
+			text: message.text,
+			status: message.status,
+			modelOperationID: message.modelOperationID,
+			errorCode: message.error?.code,
+			errorMessage: message.error?.message,
+			attachmentsHydrated: message.attachmentsHydrated,
 		};
 		const recorded = previous ? CONVERSATION_PROJECTION_EVIDENCE.get(previous) : undefined;
 		if (
 			previous &&
+			message.role !== SessionMessageRole.Assistant &&
 			!mutableMessageIDs.has(message.id) &&
 			recorded?.sessionID === evidence.sessionID &&
 			recorded.turnRevision === evidence.turnRevision &&
-			recorded.messageSignature === evidence.messageSignature &&
-			recorded.operationSignature === evidence.operationSignature
+			recorded.text === evidence.text &&
+			recorded.status === evidence.status &&
+			recorded.modelOperationID === evidence.modelOperationID &&
+			recorded.errorCode === evidence.errorCode &&
+			recorded.errorMessage === evidence.errorMessage &&
+			recorded.attachmentsHydrated === evidence.attachmentsHydrated
 		) {
 			return previous;
 		}

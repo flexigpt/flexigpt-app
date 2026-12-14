@@ -13,6 +13,7 @@ import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/workfl
 
 export interface WorkflowSessionSubmissionIntent {
 	configuration: SessionConfiguration;
+	sessionDefaultsConfiguration: SessionConfiguration;
 	input: WorkflowSubmissionInput;
 	workflowSelection?: WorkflowSelectionRequest;
 	limits?: WorkflowSubmissionLimits;
@@ -36,6 +37,7 @@ export async function buildWorkflowSessionSubmissionIntent(
 
 	return {
 		configuration: base.configuration,
+		sessionDefaultsConfiguration: base.sessionDefaultsConfiguration,
 		input: {
 			...(hasSharedMessage ? { message } : {}),
 			...(payload.workflowData === undefined ? {} : { data: payload.workflowData }),

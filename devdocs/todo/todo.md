@@ -24,9 +24,8 @@
 
 new:
 
-- [ ] agent is not like other dropdown with bottom curent section, proepr descriptionsetc. looks liek a very different minimal thing. shoudl be like others.
-- [ ] base agent has 3 skills attached. thye are not selected as of now in the composer i.e not shown.
-- [ ] model selection doesnt have the same box decoration when something is selected i.e it is plain.
+- [ ] cpu is 100% even when nothing is happening. i.e i opened chats page. now cpu is 100%
+
 - [ ] when i select or change reasoning or model or something, the chips go away for a second and then display again. we wnat these things to be stable.
 - [ ] when i send hi nothing is happening, i.e i do see that the user thing happened, then there was waiting for response loader and then it stopped. no assistant bubble. also the activity indicator stays yellow i.e busy. if it were done it shoudl nto be busy?
 

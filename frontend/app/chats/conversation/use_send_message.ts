@@ -6,6 +6,7 @@ import type { TurnID } from '@/spec/session/base_core';
 import type { UIConversationMessage } from '@/spec/session/ui_conversation';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import type { UIToolOutput } from '@/spec/session/ui_tool';
+import type { UnifiedSessionSnapshot } from '@/spec/session/workflow';
 import { RoleEnum } from '@/spec/inference';
 import { UIWorkflowSessionPreferenceScope, UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
 
@@ -49,6 +50,7 @@ interface UseSendMessageArgs {
 	scrollTabToBottomSoon: (tabId: string) => void;
 	tabExists: (tabId: string) => boolean;
 	inputRefs: RefObject<Map<string, ComposerBoxHandle | null>>;
+	onAuthoritativeSnapshot: (tabId: string, snapshot: UnifiedSessionSnapshot) => void;
 }
 
 type SessionSubmissionResult = SessionConfiguration | undefined;
@@ -116,6 +118,7 @@ export function useSendMessage({
 	scrollTabToBottomSoon,
 	tabExists,
 	inputRefs,
+	onAuthoritativeSnapshot,
 }: UseSendMessageArgs) {
 	const coordinatorRef = useRef(new WorkflowSessionAdmissionCoordinator(workflowSessionManagementAPI));
 	const buildingRef = useRef(new Set<string>());
@@ -228,9 +231,37 @@ export function useSendMessage({
 
 	const refreshAcceptedSnapshot = useCallback(
 		async (tabID: string, sessionID: string) => {
+			const applyLatestSnapshot = async (): Promise<boolean> => {
+				const read = await workflowSessionManagementAPI.getSessionReadResult(sessionID);
+
+				if (!read.snapshot) {
+					return false;
+				}
+
+				onAuthoritativeSnapshot(tabID, read.snapshot);
+				return true;
+			};
+
 			try {
 				await workflowSessionManagementAPI.refreshSession(sessionID);
+				if (await applyLatestSnapshot()) {
+					return;
+				}
+
+				updateTab(tabID, current => ({
+					...current,
+					runtimeError: undefined,
+					runtimeNotice: 'Your message was received. The response is still starting.',
+				}));
 			} catch (error) {
+				try {
+					if (await applyLatestSnapshot()) {
+						return;
+					}
+				} catch {
+					// Keep the original refresh failure message below.
+				}
+
 				updateTab(tabID, current => ({
 					...current,
 					runtimeError: undefined,
@@ -239,7 +270,7 @@ export function useSendMessage({
 				console.warn('Accepted submission snapshot refresh failed:', error);
 			}
 		},
-		[updateTab]
+		[onAuthoritativeSnapshot, updateTab]
 	);
 
 	const replayRetainedContinuationForTab = useCallback(

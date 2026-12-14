@@ -250,7 +250,10 @@ function areConversationAreaPropsEqual(prev: ConversationAreaProps, next: Conver
 	if (prev.initialScrollTopByTab !== next.initialScrollTopByTab) {
 		return false;
 	}
-	if (prev.updateTab !== next.updateTab) {
+	if (
+		prev.updateTab !== next.updateTab ||
+		prev.onAuthoritativeSessionSnapshot !== next.onAuthoritativeSessionSnapshot
+	) {
 		return false;
 	}
 
@@ -920,6 +923,7 @@ interface ConversationAreaProps {
 	shortcutConfig: ShortcutConfig;
 	initialScrollTopByTab?: Record<string, number>;
 	updateTab: (tabId: string, updater: (tab: ChatTabState) => ChatTabState) => void;
+	onAuthoritativeSessionSnapshot: (tabId: string, snapshot: UnifiedSessionSnapshot) => void;
 	openSessionForMCPAppMessage: (sessionID: string) => Promise<string | null>;
 }
 
@@ -1045,6 +1049,7 @@ function ConversationAreaInner(
 		shortcutConfig,
 		initialScrollTopByTab,
 		updateTab,
+		onAuthoritativeSessionSnapshot,
 		openSessionForMCPAppMessage,
 	}: ConversationAreaProps,
 	ref: Ref<ConversationAreaHandle>
@@ -1624,6 +1629,7 @@ function ConversationAreaInner(
 		scrollTabToBottomSoon,
 		tabExists,
 		inputRefs,
+		onAuthoritativeSnapshot: onAuthoritativeSessionSnapshot,
 	});
 
 	const beginEditMessageAndShowComposer = useCallback(

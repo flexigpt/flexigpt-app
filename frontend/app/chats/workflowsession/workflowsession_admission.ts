@@ -238,7 +238,7 @@ export class WorkflowSessionAdmissionCoordinator {
 				meta: workflowSessionCommandMeta({ id: attempt.commandID }),
 				sessionID: attempt.sessionID,
 				...(request.sessionID ? {} : { title: request.title }),
-				...(saveSessionDefaults ? { sessionDefaults: intent.configuration } : {}),
+				...(saveSessionDefaults ? { sessionDefaults: intent.sessionDefaultsConfiguration } : {}),
 				...(saveSessionDefaults && intent.destinationOverrides?.length
 					? {
 							destinationPreferences: intent.destinationOverrides,
