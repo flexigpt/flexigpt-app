@@ -68,18 +68,18 @@ export interface ComposerContextController {
 	isHybridReasoningEnabled: boolean;
 	includePreviousMessages: IncludePreviousMessages;
 	historySelection?: SessionHistorySelection;
+	reasoningLevelOptions: ReasoningLevel[];
 	handleSetSelectedModel: Dispatch<SetStateAction<UIModelOption>>;
 	handleSetIsHybridReasoningEnabled: (enabled?: boolean) => void;
 	setIncludePreviousMessages: (value: IncludePreviousMessages) => void;
 	setModelSelectionSource: (source: UIModelSelectionSource) => void;
 	useApplicationModel: () => void;
-	setTemperature(temp?: number): void;
-	setReasoningLevel(level?: ReasoningLevel): void;
-	setHybridTokens(tokens?: number): void;
-	applyAdvancedModel(updatedModel: UIModelOption): void;
-	restoreSessionConfiguration(configuration: SessionConfiguration): UIModelOption | null;
-	resetForNewConversation(): UIModelOption;
-	reasoningLevelOptions: ReasoningLevel[];
+	setTemperature: (temp?: number) => void;
+	setReasoningLevel: (level?: ReasoningLevel) => void;
+	setHybridTokens: (tokens?: number) => void;
+	applyAdvancedModel: (updatedModel: UIModelOption) => void;
+	restoreSessionConfiguration: (configuration: SessionConfiguration) => UIModelOption | null;
+	resetForNewConversation: () => UIModelOption;
 }
 
 export function useComposerContextState(): ComposerContextController {

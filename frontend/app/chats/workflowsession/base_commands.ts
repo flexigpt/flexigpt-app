@@ -37,15 +37,24 @@ function compareSessionTurnsNewestFirst(left: Turn, right: Turn): number {
 	return right.id.localeCompare(left.id);
 }
 
-export function selectedSessionTurn(snapshot: SessionSnapshot, preferredTurnID?: string): Turn | undefined {
+export function selectedSessionTurn(
+	snapshot: SessionSnapshot | null | undefined,
+	preferredTurnID?: string
+): Turn | undefined {
+	const turns = snapshot?.turns;
+
+	if (!Array.isArray(turns)) {
+		return undefined;
+	}
+
 	if (preferredTurnID) {
-		const preferred = snapshot.turns.find(turn => turn.id === preferredTurnID);
+		const preferred = turns.find(turn => turn.id === preferredTurnID);
 		if (preferred) {
 			return preferred;
 		}
 	}
 
-	const foregroundTurns = snapshot.turns.filter(turn => !turn.scope.isolated);
+	const foregroundTurns = turns.filter(turn => !turn.scope.isolated);
 
 	return (
 		foregroundTurns.find(turn => !isTerminalSessionTurn(turn)) ??

@@ -271,6 +271,15 @@ func (a *Admission) prepareBoundTarget(
 		return workflowsessionRuntime.WorkflowTarget{},
 			WorkflowInvocationTargetCapabilities{}, err
 	}
+
+	target.DisplayName = a.workflowTargetDisplayName(
+		ctx,
+		target,
+		workflowParticipantDisplayName(
+			targetPlan.Name,
+			workflowParticipantKindForTarget(target.Kind),
+		),
+	)
 	return target, transport, nil
 }
 

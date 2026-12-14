@@ -304,7 +304,8 @@ const (
 )
 
 type WorkflowTarget struct {
-	Kind WorkflowTargetKind `json:"kind"`
+	Kind        WorkflowTargetKind `json:"kind"`
+	DisplayName string             `json:"displayName,omitempty"`
 
 	Artifact        *basesession.ArtifactPin        `json:"artifact,omitempty"`
 	Tool            *basesession.PreparedDirectTool `json:"tool,omitempty"`

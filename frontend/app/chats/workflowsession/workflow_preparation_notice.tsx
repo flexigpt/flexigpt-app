@@ -27,9 +27,9 @@ export function WorkflowPreparationNotice({ failure }: WorkflowPreparationNotice
 	return (
 		<section
 			className="border-warning/30 bg-warning/10 mb-2 space-y-2 rounded-2xl border p-3 text-sm"
-			aria-label="Workflow preparation"
+			aria-label="Request needs attention"
 		>
-			<h2 className="font-medium">Workflow preparation needs attention</h2>
+			<h2 className="font-medium">This request needs attention</h2>
 			<p className="text-xs">{failure.message}</p>
 			{capturedSelections.length > 0 ? (
 				<div className="text-base-content/70 flex flex-wrap gap-x-3 gap-y-1 text-xs">

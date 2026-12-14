@@ -562,7 +562,8 @@ func (s *SessionService) GetWorkflowEntryDescription(
 	if err != nil {
 		return WorkflowEntryDescription{}, err
 	}
-	destinations, err := workflowEntryDestinationsFromProgram(
+	destinations, err := s.admission.workflowEntryDestinationsFromProgram(
+		ctx,
 		program,
 		preferenceOverrides,
 	)
@@ -830,7 +831,8 @@ func (s *SessionService) PrepareWorkflowSubmission(
 	}
 	option.Availability = WorkflowOptionAvailabilityAvailable
 	option.AvailabilityReason = ""
-	entryDestinations, destinationErr := workflowEntryDestinationsFromProgram(
+	entryDestinations, destinationErr := s.admission.workflowEntryDestinationsFromProgram(
+		ctx,
 		program,
 		effectiveOverrides,
 	)
@@ -1100,9 +1102,12 @@ func workflowEntryDescriptionFromProgram(
 		output.Participants = append(
 			output.Participants,
 			WorkflowEntryParticipant{
-				Key:         name,
-				DisplayName: workflowParticipantDisplayName(name, kind),
-				Kind:        kind,
+				Key: name,
+				DisplayName: workflowUserFacingName(
+					target.DisplayName,
+					workflowParticipantDisplayName(name, kind),
+				),
+				Kind: kind,
 			},
 		)
 	}
@@ -1610,13 +1615,10 @@ func workflowPreparationDestinations(
 				}
 				target := program.Targets[targetName]
 				kind := workflowParticipantKindForTarget(target.Kind)
-				displayName := workflowParticipantDisplayName(
-					targetName,
-					kind,
+				displayName := workflowUserFacingName(
+					target.DisplayName,
+					workflowParticipantDisplayName(targetName, kind),
 				)
-				if strings.HasPrefix(targetName, "destination-target-") {
-					displayName = workflowParticipantDisplayName("", kind)
-				}
 				destination := WorkflowPreparationDestination{
 					Destination: workflowsessionRuntime.WorkflowDestinationRef{
 						Kind:     workflowsessionRuntime.WorkflowDestinationKindCall,

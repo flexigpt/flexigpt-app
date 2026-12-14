@@ -1,5 +1,3 @@
-import type { WorkflowSelection } from '@/spec/session/workflow';
-
 /**
  * Central user-facing Session terminology.
  *
@@ -42,13 +40,6 @@ export function workflowSessionActionFailureMessage(): string {
 
 export function workflowSessionSubmissionFailureMessage(): string {
 	return `The ${workflowSessionLabels.singular.toLocaleLowerCase()} could not accept this submission.`;
-}
-
-export function workflowSessionDisplayName(selection?: WorkflowSelection): string {
-	// Do not expose an Artifact identifier when historical catalog enrichment
-	// is unavailable. Omitted selection has the documented Base Workflow
-	// meaning; an explicit unavailable selection remains a generic Workflow.
-	return selection ? 'Workflow' : 'Base Workflow';
 }
 
 export function humanizeWorkflowState(value: string | undefined): string {

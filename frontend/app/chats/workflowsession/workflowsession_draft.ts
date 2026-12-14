@@ -269,6 +269,57 @@ function additionalInputValidation(
 	};
 }
 
+function additionalInputWithoutPrimaryText(
+	preparation: WorkflowAdditionalInputPreparation | undefined,
+	primaryTextDestination: string | null | undefined
+): WorkflowAdditionalInputPreparation | undefined {
+	if (!preparation || primaryTextDestination === undefined || primaryTextDestination === null) {
+		return preparation;
+	}
+
+	const keepsField = (path: string): boolean => {
+		if (path === primaryTextDestination) {
+			return false;
+		}
+
+		// A root string schema reports its only validation issue at the root.
+		// The editor already validates ordinary message presence, so this is
+		// not an additional-input modal concern.
+		return !(primaryTextDestination === '' && path === '');
+	};
+
+	const fields = preparation.fields.filter(field => keepsField(field.path));
+	const missingFieldPaths = (preparation.missingFieldPaths ?? []).filter(f => {
+		return keepsField(f);
+	});
+	const invalidFieldPaths = (preparation.invalidFieldPaths ?? []).filter(f => {
+		return keepsField(f);
+	});
+	const hasIgnoredPrimaryError = preparation.fields.some(
+		field =>
+			!keepsField(field.path) &&
+			(field.state === WorkflowAdditionalInputFieldState.Missing ||
+				field.state === WorkflowAdditionalInputFieldState.Invalid)
+	);
+	const firstErrorPath =
+		fields.find(
+			field =>
+				field.state === WorkflowAdditionalInputFieldState.Missing ||
+				field.state === WorkflowAdditionalInputFieldState.Invalid
+		)?.path ?? undefined;
+
+	return {
+		available: preparation.available,
+		required: preparation.required,
+		valid:
+			missingFieldPaths.length === 0 && invalidFieldPaths.length === 0 && (preparation.valid || hasIgnoredPrimaryError),
+		fields,
+		...(missingFieldPaths.length > 0 ? { missingFieldPaths } : {}),
+		...(invalidFieldPaths.length > 0 ? { invalidFieldPaths } : {}),
+		...(firstErrorPath === undefined ? {} : { firstErrorPath }),
+	};
+}
+
 function modelReadinessFromPreparation(summary: WorkflowPreparationSummary): {
 	requiresModel: boolean;
 	modelReady: boolean;
@@ -301,7 +352,6 @@ export function useWorkflowSessionDraft(
 	persistedSelection: WorkflowSelectionRequest | undefined,
 	prepareRequest: () => Promise<WorkflowPreparationRequest | undefined>,
 	sessionID?: SessionID,
-	composerText = '',
 	preparationDependencyKey = '',
 	preparationEnabled = true
 ): WorkflowSessionDraft {
@@ -352,13 +402,15 @@ export function useWorkflowSessionDraft(
 		sessionID ?? '',
 		requestedKey,
 		workflowInputJSON(currentDraft.value),
-		composerText,
 		JSON.stringify(destinationOverrides),
 		JSON.stringify(limits),
 		entryRefresh,
 		preparationDependencyKey,
 		preparationRevision,
 	]);
+	// Message text changes are intentionally excluded. They do not change
+	// target or model readiness. The editor still supplies current text when
+	// a user explicitly checks additional input or submits.
 
 	const commitInput = useCallback((next: WorkflowInputDraft) => {
 		inputDraftRef.current = next;
@@ -537,7 +589,10 @@ export function useWorkflowSessionDraft(
 			: deriveWorkflowAdditionalInputState(entryInput, currentDraft.origin);
 	const submissionData = workflowDataForSubmission(entryInput, currentDraft.value);
 	const hasAdditionalBusinessInput = workflowHasAdditionalInput(entryInput);
-	const additionalInput = currentPreparation?.additionalInput;
+	const additionalInput = additionalInputWithoutPrimaryText(
+		currentPreparation?.additionalInput,
+		entryInput?.primaryTextDestination
+	);
 	const resolvedValidation = additionalInputValidation(validation, additionalInput);
 	const inputValidation =
 		resolvedValidation.state === UIWorkflowAdditionalInputState.Unavailable

@@ -207,7 +207,7 @@ func (a *Admission) workflowDefaultBindingOption(
 	}
 	option := WorkflowBindingOption{
 		Selection:    selection,
-		DisplayName:  workflowBindingOptionLabel(binding, "Default"),
+		DisplayName:  a.workflowSelectionDisplayName(ctx, selection, workflowBindingDisplayName(binding)),
 		Availability: WorkflowOptionAvailabilityAvailable,
 		Source:       "default",
 	}
@@ -225,7 +225,7 @@ func (a *Admission) workflowSelectedBindingOption(
 ) WorkflowBindingOption {
 	output := WorkflowBindingOption{
 		Selection:    selection,
-		DisplayName:  workflowBindingOptionLabel(binding, "Selected"),
+		DisplayName:  a.workflowSelectionDisplayName(ctx, selection, workflowBindingDisplayName(binding)),
 		Availability: WorkflowOptionAvailabilityAvailable,
 		Source:       "explicit",
 	}
@@ -267,11 +267,4 @@ func workflowBindingDisplayName(
 		}
 		return "Tool"
 	}
-}
-
-func workflowBindingOptionLabel(
-	binding workflowv1.CallableBinding,
-	prefix string,
-) string {
-	return prefix + " " + workflowBindingDisplayName(binding)
 }

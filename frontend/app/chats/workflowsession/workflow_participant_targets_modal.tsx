@@ -18,6 +18,7 @@ import { omitManyKeys } from '@/lib/obj_utils';
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 import { loadWorkflowTargetCandidates } from '@/apis/workflow_target_candidates';
 
+import { Dropdown } from '@/components/dropdown';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
@@ -39,6 +40,7 @@ interface BindingOptionsState {
 }
 
 const EMPTY_WORKFLOW_BINDINGS: WorkflowBindingDescriptor[] = [];
+const USE_WORKFLOW_CHOICE = '__use_workflow_choice__';
 
 function familyLabel(family: WorkflowBindingTargetFamily): string {
 	switch (family) {
@@ -53,6 +55,35 @@ function familyLabel(family: WorkflowBindingTargetFamily): string {
 		case WorkflowBindingTargetFamily.Workflow:
 			return 'Workflow';
 	}
+}
+
+function bindingChoiceItems(
+	binding: WorkflowBindingDescriptor,
+	options: WorkflowBindingOption[],
+	explicit: WorkflowBindingOption['selection'] | undefined
+): Record<string, { isEnabled: boolean; displayName: string }> {
+	const inheritedLabel = binding.default?.displayName
+		? `Use workflow choice: ${binding.default.displayName}`
+		: 'Use workflow choice';
+	const items: Record<string, { isEnabled: boolean; displayName: string }> = {
+		[USE_WORKFLOW_CHOICE]: {
+			isEnabled: true,
+			displayName: inheritedLabel,
+		},
+	};
+
+	for (const option of options) {
+		items[artifactRefKey(option.selection)] = {
+			isEnabled: option.availability === WorkflowOptionAvailability.Available,
+			displayName: option.displayName,
+		};
+	}
+
+	if (explicit && !items[artifactRefKey(explicit)]) {
+		items[artifactRefKey(explicit)] = { isEnabled: false, displayName: 'Saved choice unavailable' };
+	}
+
+	return items;
 }
 
 export function WorkflowParticipantTargetsModal({
@@ -166,25 +197,23 @@ export function WorkflowParticipantTargetsModal({
 		<ModalDialog isOpen onClose={onClose}>
 			<div className="modal-box bg-base-200 flex max-h-[85vh] max-w-3xl flex-col overflow-hidden rounded-2xl p-0">
 				<ModalHeader
-					title="Workflow bindings"
-					description="Selections affect future admissions. Accepted work keeps its captured targets."
+					title="Participants"
+					description="Choose who takes part the next time you run this workflow."
 					onClose={onClose}
 				/>
 
 				<div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
 					<p className="text-base-content/70 text-xs">
-						Each control addresses one declared binding. Reset removes the explicit selection and restores its declared
-						fallback. Call-specific target changes remain available under Execution destinations.
+						Use the workflow choice unless you need a different participant for the next run.
 					</p>
 
 					{unavailableBindingKeys.length > 0 ? (
 						<section className="border-warning/30 bg-warning/10 space-y-2 rounded-xl border p-3">
 							<div className="flex flex-wrap items-start justify-between gap-2">
 								<div>
-									<h2 className="text-sm font-medium">Unavailable binding selections</h2>
+									<h2 className="text-sm font-medium">Choices that need attention</h2>
 									<p className="text-base-content/70 mt-1 text-xs">
-										These saved choices no longer belong to the selected Workflow. Reset them before starting another
-										execution.
+										These saved choices are no longer available. Reset them before starting another run.
 									</p>
 								</div>
 								<span className="badge badge-warning badge-sm">{unavailableBindingKeys.length}</span>
@@ -197,9 +226,9 @@ export function WorkflowParticipantTargetsModal({
 										className="bg-base-100 flex min-w-0 items-center justify-between gap-3 rounded-lg p-2"
 									>
 										<div className="min-w-0">
-											<div className="text-xs font-medium">Unavailable binding choice {index + 1}</div>
+											<div className="text-xs font-medium">Unavailable choice {index + 1}</div>
 											<div className="text-base-content/60 mt-1 text-xs">
-												The saved target no longer applies to the selected Workflow.
+												This saved participant is no longer available.
 											</div>
 										</div>
 										<button
@@ -225,6 +254,7 @@ export function WorkflowParticipantTargetsModal({
 						const selectedKey = explicit ? artifactRefKey(explicit) : '';
 						const selected = options.find(option => artifactRefKey(option.selection) === selectedKey);
 						const effective = binding.effective;
+						const choiceItems = bindingChoiceItems(binding, options, explicit);
 						const optionQueryUnavailable = binding.allowReplacement && !loading && queriedOptions === undefined;
 
 						return (
@@ -240,55 +270,45 @@ export function WorkflowParticipantTargetsModal({
 								</div>
 
 								<p className="text-base-content/70 text-xs">
-									Effective selection: {effective?.displayName || familyLabel(binding.targetFamily)}
+									Currently using: {effective?.displayName || 'Workflow choice'}
 								</p>
 								{binding.mcpToolName ? (
-									<p className="text-base-content/70 text-xs">Declared MCP Tool: {binding.mcpToolName}</p>
+									<p className="text-base-content/70 text-xs">MCP tool: {binding.mcpToolName}</p>
 								) : null}
 
 								{binding.allowReplacement ? (
-									<label className="block">
-										<span className="text-xs font-medium">Selection for future admissions</span>
-										<select
-											data-disable-chat-shortcuts="true"
-											className="select mt-2 w-full rounded-xl"
-											value={selectedKey}
-											disabled={loading || changingKey !== undefined || optionQueryUnavailable}
-											onChange={event => {
-												const option = options.find(
-													candidate => artifactRefKey(candidate.selection) === event.currentTarget.value
-												);
-												void selectTarget(binding.key, option);
-											}}
-										>
-											<option value="">
-												{binding.default?.displayName
-													? `Inherited: ${binding.default.displayName}`
-													: 'Use declared fallback'}
-											</option>
-											{explicit && !selected ? (
-												<option value={selectedKey}>Unavailable explicit selection</option>
-											) : null}
-											{options.map(option => (
-												<option
-													key={artifactRefKey(option.selection)}
-													value={artifactRefKey(option.selection)}
-													disabled={option.availability !== WorkflowOptionAvailability.Available}
-												>
-													{option.displayName || familyLabel(binding.targetFamily)}
-													{option.availability === WorkflowOptionAvailability.Available ? '' : ' (unavailable)'}
-												</option>
-											))}
-										</select>
-									</label>
+									<div className="block">
+										<span className="text-xs font-medium">Use for the next run</span>
+										<div className="mt-2">
+											<Dropdown<string>
+												dropdownItems={choiceItems}
+												orderedKeys={[USE_WORKFLOW_CHOICE, ...options.map(option => artifactRefKey(option.selection))]}
+												selectedKey={selectedKey || USE_WORKFLOW_CHOICE}
+												filterDisabled={false}
+												inlineMenu
+												maxMenuHeight={240}
+												title={`Choose ${binding.displayName || familyLabel(binding.targetFamily)}`}
+												getDisplayName={key => choiceItems[key]?.displayName ?? 'Choose a participant'}
+												disabled={loading || changingKey !== undefined || optionQueryUnavailable}
+												onChange={value => {
+													if (value === USE_WORKFLOW_CHOICE) {
+														void selectTarget(binding.key);
+														return;
+													}
+													void selectTarget(
+														binding.key,
+														options.find(candidate => artifactRefKey(candidate.selection) === value)
+													);
+												}}
+											/>
+										</div>
+									</div>
 								) : (
-									<p className="text-base-content/60 text-xs">
-										This declared binding is fixed. Call-specific overrides are separate.
-									</p>
+									<p className="text-base-content/60 text-xs">This participant is fixed by the workflow.</p>
 								)}
 
 								<p className="text-base-content/60 text-xs">
-									{explicit ? 'Explicit binding selection' : 'Inherited binding selection'}
+									{explicit ? 'Custom choice for the next run' : 'Using the workflow choice'}
 								</p>
 								{selected?.availabilityReason || effective?.availabilityReason ? (
 									<p className="text-warning text-xs">
@@ -300,7 +320,7 @@ export function WorkflowParticipantTargetsModal({
 								) : null}
 								{optionQueryUnavailable ? (
 									<p className="text-warning text-xs">
-										Compatible choices are unavailable. Reopening this view refreshes them.
+										Choices could not be refreshed. Close and reopen this panel to try again.
 									</p>
 								) : null}
 							</section>
@@ -308,7 +328,7 @@ export function WorkflowParticipantTargetsModal({
 					})}
 
 					{bindings.length === 0 ? (
-						<p className="text-base-content/60 text-sm">This Workflow declares no callable bindings.</p>
+						<p className="text-base-content/60 text-sm">This workflow has no participants to change.</p>
 					) : null}
 				</div>
 

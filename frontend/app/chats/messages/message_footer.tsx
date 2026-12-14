@@ -8,6 +8,7 @@ import { HoverTip } from '@/components/hover_tip';
 import { stripCustomMDFences } from '@/components/markdown/custom_md_utils';
 import { MessageDiffActions } from '@/components/markdown/message_diff_actions';
 
+import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import { getDebugDetailsMarkdown } from '@/chats/conversation/completion_helper';
 import { MessageDetailsModal } from '@/chats/messages/message_details_modal';
 import { MessageStreamingStatus } from '@/chats/messages/message_streaming_status';
@@ -27,6 +28,7 @@ interface MessageFooterAreaProps {
 	bodyPresent: boolean;
 	streamText?: string;
 	streamThinking?: string;
+	streamingContext?: MessageStreamingContext;
 	disableMarkdown: boolean;
 	onDisableMarkdownChange: (checked: boolean) => void;
 	usage?: InferenceUsage;
@@ -151,6 +153,7 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 	bodyPresent,
 	streamText,
 	streamThinking,
+	streamingContext,
 	disableMarkdown,
 	onDisableMarkdownChange,
 	usage,
@@ -218,7 +221,11 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 			<div className={`flex min-w-0 items-center gap-3 ${bodyPresent ? 'justify-between' : 'justify-start'}`}>
 				<div className="flex min-w-0 items-center gap-3">
 					{isBusy ? (
-						<MessageStreamingStatus streamText={streamText} streamThinking={streamThinking} />
+						<MessageStreamingStatus
+							streamText={streamText}
+							streamThinking={streamThinking}
+							context={streamingContext}
+						/>
 					) : hasUsage && usage ? (
 						<HoverTip content={usageTooltip} placement="top" wrapperElement="div">
 							<div className="flex items-center bg-transparent p-0 text-xs">

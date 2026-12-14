@@ -1,8 +1,6 @@
 package workflowruntime
 
 import (
-	"strings"
-
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
@@ -43,10 +41,10 @@ func workflowExecutionDisplayFromProgram(
 				}
 
 				kind := workflowParticipantKindForTarget(target.Kind)
-				displayName := workflowParticipantDisplayName(targetName, kind)
-				if strings.HasPrefix(targetName, "destination-target-") {
-					displayName = workflowParticipantDisplayName("", kind)
-				}
+				displayName := workflowUserFacingName(
+					target.DisplayName,
+					workflowParticipantDisplayName(targetName, kind),
+				)
 				output.Destinations = append(
 					output.Destinations,
 					workflowsessionRuntime.WorkflowDestinationDisplay{

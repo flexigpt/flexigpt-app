@@ -209,11 +209,31 @@ type WailsSetWorkflowDestinationPreferencesCommand = Parameters<typeof SetWorkfl
 type WailsWorkflowDestinationOptionRequest = Parameters<typeof ListWorkflowDestinationOptions>[0];
 type WailsApplySessionPreferencesAndSubmitCommand = Parameters<typeof ApplySessionPreferencesAndSubmit>[0];
 
+function runtimeEventPayload(raw: unknown): unknown {
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+		return raw;
+	}
+
+	const envelope = raw as Record<string, unknown>;
+
+	// Wails delivers an event envelope to Events.On. The workflow event is
+	// stored in `data`; parsing the envelope itself makes `owner` undefined.
+	if (
+		envelope.name === WORKFLOW_SESSION_RUNTIME_EVENT_NAME &&
+		Object.hasOwn(envelope, 'data') &&
+		envelope.data !== undefined
+	) {
+		return envelope.data;
+	}
+
+	return raw;
+}
+
 function dispatchRuntimeEvent(raw: unknown): void {
 	let event: WorkflowSessionEvent;
 
 	try {
-		event = workflowSessionEventFromWails(raw, WORKFLOW_SESSION_RUNTIME_EVENT_NAME);
+		event = workflowSessionEventFromWails(runtimeEventPayload(raw), WORKFLOW_SESSION_RUNTIME_EVENT_NAME);
 	} catch (error) {
 		console.error('Invalid WorkflowSession runtime event payload:', error, raw);
 		return;
@@ -233,8 +253,8 @@ function attachRuntimeEventBridge(): void {
 		return;
 	}
 
-	runtimeEventBridgeUnsubscribe = Events.On(WORKFLOW_SESSION_RUNTIME_EVENT_NAME, payload => {
-		dispatchRuntimeEvent(payload);
+	runtimeEventBridgeUnsubscribe = Events.On(WORKFLOW_SESSION_RUNTIME_EVENT_NAME, event => {
+		dispatchRuntimeEvent(event);
 	});
 	runtimeEventBridgeAttached = true;
 }

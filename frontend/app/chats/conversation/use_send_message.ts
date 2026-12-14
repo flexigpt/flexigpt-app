@@ -194,8 +194,7 @@ export function useSendMessage({
 				updateTab(tabID, current => ({
 					...current,
 					runtimeError: undefined,
-					runtimeNotice:
-						'The submission was accepted. The latest state could not be refreshed. Reopening or refreshing the view will check it again.',
+					runtimeNotice: 'Your message was sent. The view will update when it reconnects.',
 				}));
 				console.warn('Accepted submission snapshot refresh failed:', error);
 			}
@@ -292,7 +291,7 @@ export function useSendMessage({
 				pendingAdmission: undefined,
 				preparationFailure: undefined,
 				runtimeError: undefined,
-				runtimeNotice: receipt.pending ? 'Submission accepted. Workflow preparation is continuing.' : undefined,
+				runtimeNotice: undefined,
 				isBusy: true,
 			}));
 

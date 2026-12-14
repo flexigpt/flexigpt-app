@@ -14,7 +14,17 @@ import (
 	workflowv1 "github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/workflow/contract/v1"
 )
 
-func workflowEntryDestinationsFromProgram(
+func (a *Admission) workflowEntryDestinationsFromProgram(
+	ctx context.Context,
+	program workflowsessionRuntime.WorkflowProgram,
+	overrides []workflowsessionRuntime.WorkflowDestinationOverride,
+) ([]WorkflowEntryDestination, error) {
+	return workflowEntryDestinationsFromProgramForAdmission(ctx, a, program, overrides)
+}
+
+func workflowEntryDestinationsFromProgramForAdmission(
+	ctx context.Context,
+	admission *Admission,
 	program workflowsessionRuntime.WorkflowProgram,
 	overrides []workflowsessionRuntime.WorkflowDestinationOverride,
 ) ([]WorkflowEntryDestination, error) {
@@ -100,6 +110,13 @@ func workflowEntryDestinationsFromProgram(
 							*override.Target,
 							kinds,
 						)
+						if admission != nil {
+							value.DisplayName = admission.workflowSelectionDisplayName(
+								ctx,
+								*override.Target,
+								value.DisplayName,
+							)
+						}
 						effective.Target = &value
 						choices = appendWorkflowEntryTargetChoice(
 							choices,
@@ -218,7 +235,7 @@ func workflowEntryTargetChoice(
 	kind := workflowParticipantKindForTarget(target.Kind)
 	return WorkflowDestinationTargetChoice{
 		Selection:    *selection,
-		DisplayName:  workflowParticipantDisplayName(targetName, kind),
+		DisplayName:  workflowUserFacingName(target.DisplayName, workflowParticipantDisplayName(targetName, kind)),
 		TargetKind:   kind,
 		Availability: WorkflowOptionAvailabilityAvailable,
 		Source:       source,
@@ -352,8 +369,12 @@ func (a *Admission) ListWorkflowDestinationOptions(
 
 			kind := workflowParticipantKindForSourceBinding(binding)
 			output = append(output, WorkflowDestinationTargetChoice{
-				Selection:    pin.Selection(),
-				DisplayName:  workflowParticipantDisplayName("", kind),
+				Selection: pin.Selection(),
+				DisplayName: a.workflowSelectionDisplayName(
+					ctx,
+					pin.Selection(),
+					workflowParticipantDisplayName("", kind),
+				),
 				TargetKind:   kind,
 				Availability: WorkflowOptionAvailabilityAvailable,
 				Source:       "candidate",

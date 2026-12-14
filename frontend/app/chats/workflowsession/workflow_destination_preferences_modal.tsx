@@ -22,6 +22,7 @@ import {
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 import { loadWorkflowTargetCandidates } from '@/apis/workflow_target_candidates';
 
+import { Dropdown } from '@/components/dropdown';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
@@ -68,8 +69,12 @@ function directArgumentsFromText(value: string): unknown {
 	}
 }
 
+function targetKey(selection: WorkflowDestinationTargetChoice['selection']): string {
+	return `${selection.rootID}:${selection.artifactID}`;
+}
+
 function choiceKey(choice: WorkflowDestinationTargetChoice): string {
-	return `${choice.selection.rootID}:${choice.selection.artifactID}`;
+	return targetKey(choice.selection);
 }
 
 function participantKindLabel(kind: WorkflowParticipantKind): string {
@@ -88,7 +93,7 @@ function participantKindLabel(kind: WorkflowParticipantKind): string {
 }
 
 function valueSourceLabel(source: WorkflowDestinationValueSource): string {
-	return source === WorkflowDestinationValueSource.Preference ? 'Conversation default' : 'Workflow fallback';
+	return source === WorkflowDestinationValueSource.Preference ? 'Saved conversation choice' : 'Workflow choice';
 }
 
 function mergeChoices(
@@ -120,20 +125,51 @@ function findOverride(
 	return overrides.find(override => workflowDestinationKey(override.destination) === key);
 }
 
-function selectionValue(
-	override: WorkflowDestinationOverride | undefined,
-	destination: WorkflowEntryDestination
-): string {
+function selectionValue(override: WorkflowDestinationOverride | undefined): string {
 	if (override?.state === WorkflowDestinationOverrideState.Clear) {
 		return CLEAR_VALUE;
 	}
 	if (override?.target) {
-		return `${override.target.rootID}:${override.target.artifactID}`;
-	}
-	if (destination.effective.target) {
-		return INHERIT_VALUE;
+		return targetKey(override.target);
 	}
 	return INHERIT_VALUE;
+}
+
+function destinationTargetItems(
+	destination: WorkflowEntryDestination,
+	choices: WorkflowDestinationTargetChoice[],
+	override: WorkflowDestinationOverride | undefined
+): Record<string, { isEnabled: boolean; displayName: string }> {
+	const inheritedName = destination.effective.target?.displayName;
+	const items: Record<string, { isEnabled: boolean; displayName: string }> = {
+		[INHERIT_VALUE]: {
+			isEnabled: true,
+			displayName: inheritedName ? `Use current choice: ${inheritedName}` : 'Use workflow choice',
+		},
+	};
+
+	if (destination.capabilities.clear) {
+		items[CLEAR_VALUE] = {
+			isEnabled: true,
+			displayName: 'Clear saved conversation choice',
+		};
+	}
+
+	for (const choice of choices) {
+		items[choiceKey(choice)] = {
+			isEnabled: choice.availability === WorkflowOptionAvailability.Available,
+			displayName: choice.displayName,
+		};
+	}
+
+	if (override?.target && !items[targetKey(override.target)]) {
+		items[targetKey(override.target)] = {
+			isEnabled: false,
+			displayName: 'Saved choice unavailable',
+		};
+	}
+
+	return items;
 }
 
 export interface WorkflowDestinationPreferencesModalProps {
@@ -373,25 +409,23 @@ export function WorkflowDestinationPreferencesModal({
 		<ModalDialog isOpen onClose={onClose}>
 			<div className="modal-box bg-base-200 flex max-h-[85vh] max-w-3xl flex-col overflow-hidden rounded-2xl p-0">
 				<ModalHeader
-					title="Execution destinations"
-					description="Changes apply to the next execution. Existing executions retain their captured destinations."
+					title="Step choices"
+					description="Choose who handles each step the next time you run this workflow."
 					onClose={onClose}
 				/>
 
 				<div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
 					<p className="text-base-content/70 text-xs">
-						Use Reset to remove a local change. Use Clear to explicitly remove a saved destination preference and reveal
-						the Workflow fallback.
+						Use Reset to return to the current workflow choice. Clear removes a saved conversation choice.
 					</p>
 
 					{unavailableOverrides.length > 0 ? (
 						<section className="border-warning/30 bg-warning/10 space-y-2 rounded-xl border p-3">
 							<div className="flex flex-wrap items-start justify-between gap-2">
 								<div>
-									<h2 className="text-sm font-medium">Unavailable destination choices</h2>
+									<h2 className="text-sm font-medium">Choices that need attention</h2>
 									<p className="text-base-content/70 mt-1 text-xs">
-										These saved choices no longer belong to the selected Workflow. Reset each choice before starting
-										another execution.
+										Some saved choices are no longer available. Reset them before starting another run.
 									</p>
 								</div>
 								<span className="badge badge-warning badge-sm">{unavailableOverrides.length}</span>
@@ -407,9 +441,9 @@ export function WorkflowDestinationPreferencesModal({
 											className="bg-base-100 flex min-w-0 items-center justify-between gap-3 rounded-lg p-2"
 										>
 											<div className="min-w-0">
-												<div className="text-xs font-medium">Unavailable Workflow destination {index + 1}</div>
+												<div className="text-xs font-medium">Unavailable choice {index + 1}</div>
 												<div className="text-base-content/60 mt-1 text-xs">
-													The saved target or destination setting cannot apply to this Workflow.
+													This saved choice cannot be used by the selected workflow.
 												</div>
 											</div>
 											<button
@@ -438,10 +472,11 @@ export function WorkflowDestinationPreferencesModal({
 						const key = workflowDestinationKey(destination.destination);
 						const override = findOverride(draft.destinationOverrides, destination);
 						const choices = choicesByDestination.get(key) ?? [];
-						const selectedValue = selectionValue(override, destination);
+						const selectedValue = selectionValue(override);
 						const directAutomatic =
 							(override?.state === WorkflowDestinationOverrideState.Set ? override.direct?.automatic : undefined) ??
 							destination.effective.direct?.automatic;
+						const targetItems = destinationTargetItems(destination, choices, override);
 						const canChooseTarget =
 							destination.capabilities.setTarget && (choices.length > 0 || destination.capabilities.clear);
 
@@ -451,7 +486,7 @@ export function WorkflowDestinationPreferencesModal({
 									<div className="min-w-0">
 										<h2 className="text-sm font-medium">{destination.displayName}</h2>
 										<p className="text-base-content/60 mt-1 text-xs">
-											Current value: {destination.effective.target?.displayName || 'No callable target'}
+											Currently using: {destination.effective.target?.displayName || 'No available choice'}
 											{' · '}
 											{valueSourceLabel(destination.effective.source)}
 										</p>
@@ -466,73 +501,63 @@ export function WorkflowDestinationPreferencesModal({
 								</div>
 
 								{destination.capabilities.setTarget ? (
-									<label className="block">
-										<span className="text-xs font-medium">Target for the next execution</span>
-										<select
-											data-disable-chat-shortcuts="true"
-											className="select mt-2 w-full rounded-xl"
-											value={selectedValue}
-											disabled={!canChooseTarget}
-											onChange={event => {
-												const value = event.currentTarget.value;
+									<div className="block">
+										<span className="text-xs font-medium">Use for the next run</span>
+										<div className="mt-2">
+											<Dropdown<string>
+												dropdownItems={targetItems}
+												orderedKeys={[
+													INHERIT_VALUE,
+													...(destination.capabilities.clear ? [CLEAR_VALUE] : []),
+													...choices.map(c => {
+														return choiceKey(c);
+													}),
+												]}
+												selectedKey={selectedValue}
+												disabled={!canChooseTarget}
+												filterDisabled={false}
+												inlineMenu
+												maxMenuHeight={240}
+												title={`Choose ${destination.displayName}`}
+												getDisplayName={k => targetItems[k]?.displayName ?? 'Choose an option'}
+												onChange={value => {
+													if (value === INHERIT_VALUE) {
+														removeOverride(destination);
+														return;
+													}
+													if (value === CLEAR_VALUE) {
+														replaceOverride({
+															destination: destination.destination,
+															state: WorkflowDestinationOverrideState.Clear,
+														});
+														return;
+													}
 
-												if (value === INHERIT_VALUE) {
-													removeOverride(destination);
-													return;
-												}
-												if (value === CLEAR_VALUE) {
+													const choice = choices.find(candidate => choiceKey(candidate) === value);
+													if (!choice) {
+														return;
+													}
+
 													replaceOverride({
+														...(override?.state === WorkflowDestinationOverrideState.Set ? override : {}),
 														destination: destination.destination,
-														state: WorkflowDestinationOverrideState.Clear,
+														state: WorkflowDestinationOverrideState.Set,
+														target: choice.selection,
 													});
-													return;
-												}
-
-												const choice = choices.find(candidate => choiceKey(candidate) === value);
-												if (!choice) {
-													return;
-												}
-
-												replaceOverride({
-													...(override?.state === WorkflowDestinationOverrideState.Set ? override : {}),
-													destination: destination.destination,
-													state: WorkflowDestinationOverrideState.Set,
-													target: choice.selection,
-												});
-											}}
-										>
-											<option value={INHERIT_VALUE}>
-												Use {valueSourceLabel(destination.effective.source).toLocaleLowerCase()}
-											</option>
-											{destination.capabilities.clear ? (
-												<option value={CLEAR_VALUE}>Clear saved preference</option>
-											) : null}
-											{override?.target && !choices.some(choice => choiceKey(choice) === selectedValue) ? (
-												<option value={selectedValue}>Unavailable selected target</option>
-											) : null}
-											{choices.map(choice => (
-												<option
-													key={choiceKey(choice)}
-													value={choiceKey(choice)}
-													disabled={choice.availability !== WorkflowOptionAvailability.Available}
-												>
-													{choice.displayName}
-													{choice.availability === WorkflowOptionAvailability.Available ? '' : ' (unavailable)'}
-												</option>
-											))}
-										</select>
-									</label>
+												}}
+											/>
+										</div>
+									</div>
 								) : (
-									<p className="text-base-content/60 text-xs">This target is fixed by the selected Workflow.</p>
+									<p className="text-base-content/60 text-xs">This step is fixed by the workflow.</p>
 								)}
 
 								{destination.capabilities.setConfiguration ? (
 									<div className="border-base-content/10 bg-base-200/50 space-y-2 rounded-xl border p-2">
 										<div>
-											<div className="text-xs font-medium">Destination configuration</div>
+											<div className="text-xs font-medium">Custom response settings</div>
 											<p className="text-base-content/60 mt-1 text-xs">
-												Capture the current shared execution settings for this named destination. The backend determines
-												which settings apply to the target when it admits work.
+												Use the current response settings for this step only.
 											</p>
 										</div>
 										<div className="flex flex-wrap gap-2">
@@ -547,7 +572,7 @@ export function WorkflowDestinationPreferencesModal({
 												}}
 											>
 												<FiSliders size={13} />
-												Edit named settings
+												Customize settings
 											</button>
 											<button
 												type="button"
@@ -559,10 +584,10 @@ export function WorkflowDestinationPreferencesModal({
 											>
 												<FiSliders size={13} />
 												{capturingDestinationKey === key
-													? 'Capturing settings…'
+													? 'Saving settings…'
 													: override?.configuration
-														? 'Refresh shared settings'
-														: 'Apply shared settings'}
+														? 'Refresh settings'
+														: 'Use current settings'}
 											</button>
 											{override?.configuration ? (
 												<button
@@ -573,7 +598,7 @@ export function WorkflowDestinationPreferencesModal({
 													}}
 												>
 													<FiRotateCcw size={13} />
-													Remove destination settings
+													Remove custom settings
 												</button>
 											) : null}
 										</div>
@@ -605,10 +630,10 @@ export function WorkflowDestinationPreferencesModal({
 													});
 												}}
 											/>
-											Run this direct operation automatically when the Workflow permits it
+											Run this step automatically when the workflow allows it
 										</label>
 										<label className="block">
-											<span className="text-xs font-medium">Direct operation arguments</span>
+											<span className="text-xs font-medium">Step options</span>
 											<textarea
 												key={`direct-arguments:${selectionKey}:${key}`}
 												data-disable-chat-shortcuts="true"
@@ -625,7 +650,7 @@ export function WorkflowDestinationPreferencesModal({
 												spellCheck={false}
 											/>
 											<span className="text-base-content/60 mt-1 block text-xs">
-												The backend validates arguments when it admits the direct operation.
+												Use this only when this step needs custom input.
 											</span>
 										</label>
 									</div>
@@ -641,7 +666,7 @@ export function WorkflowDestinationPreferencesModal({
 											}}
 										>
 											<FiRotateCcw size={13} />
-											Reset local change
+											Reset this choice
 										</button>
 									</div>
 								) : null}
@@ -650,9 +675,7 @@ export function WorkflowDestinationPreferencesModal({
 					})}
 
 					{destinations.length === 0 ? (
-						<p className="text-base-content/60 text-sm">
-							This Workflow has no named call destinations that can be changed from the composer.
-						</p>
+						<p className="text-base-content/60 text-sm">This workflow has no step choices to change.</p>
 					) : null}
 				</div>
 
@@ -673,7 +696,7 @@ export function WorkflowDestinationPreferencesModal({
 							onClick={saveAsConversationDefaults}
 						>
 							<FiCheck size={14} />
-							{isSaving ? 'Saving…' : 'Use as conversation defaults'}
+							{isSaving ? 'Saving…' : 'Remember for this conversation'}
 						</button>
 					) : null}
 					<button type="button" className="btn btn-primary rounded-xl" onClick={onClose}>

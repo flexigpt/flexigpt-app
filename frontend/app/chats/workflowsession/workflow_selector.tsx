@@ -27,7 +27,6 @@ import {
 } from '@/components/searchmenu/searchable_menu_utils';
 
 import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
-import { workflowSessionDisplayName } from '@/chats/workflowsession/workflowsession_presentation';
 
 interface WorkflowSelectorProps {
 	draft: WorkflowSessionDraft;
@@ -66,7 +65,7 @@ export function WorkflowSelector({ draft, disabled = false, onSelectWorkflow }: 
 	const selected = draft.selectedOption;
 	const label =
 		selected?.displayName ??
-		(draft.loading ? 'Loading Workflow' : draft.selection ? 'Unavailable Workflow' : workflowSessionDisplayName());
+		(draft.loading ? 'Loading workflows' : draft.selection ? 'Selected workflow is unavailable' : 'Choose a workflow');
 	const firstAvailable = visibleOptions.find(option => option.availability === WorkflowOptionAvailability.Available);
 
 	const entryInputSummary =
@@ -164,9 +163,9 @@ export function WorkflowSelector({ draft, disabled = false, onSelectWorkflow }: 
 					/>
 
 					<div className={actionTriggerMenuHeaderRowClasses}>
-						<span className="min-w-0 flex-1 truncate text-xs font-semibold">Workflow</span>
+						<span className="min-w-0 flex-1 truncate text-xs font-semibold">Workflows</span>
 						<div className="flex shrink-0 items-center gap-2">
-							<span className={actionTriggerMenuMetaClasses}>Required</span>
+							<span className={actionTriggerMenuMetaClasses}>Choose one</span>
 							<button
 								type="button"
 								className="btn btn-ghost btn-xs rounded-lg"
@@ -229,7 +228,7 @@ export function WorkflowSelector({ draft, disabled = false, onSelectWorkflow }: 
 										</div>
 									) : null}
 								</div>
-								{option.isDefault ? <span className="badge badge-ghost badge-xs">Default</span> : null}
+								{option.isDefault ? <span className="badge badge-ghost badge-xs">Current default</span> : null}
 								{selectedOption ? <FiCheck size={14} className="text-secondary mt-0.5 shrink-0" /> : null}
 							</MenuItem>
 						);
@@ -237,10 +236,10 @@ export function WorkflowSelector({ draft, disabled = false, onSelectWorkflow }: 
 				</ActionTriggerMenuBody>
 
 				<ComposerDropdownSelectedPanel
-					label="Selected Workflow"
-					ariaLabel="Selected Workflow"
+					label="Current workflow"
+					ariaLabel="Current workflow"
 					isEmpty={!selected}
-					help="A Workflow controls future submission admission. The current conversation and historical executions remain unchanged."
+					help="This workflow is used for the next run. Earlier results do not change."
 				>
 					{draft.entry ? (
 						<section className="border-base-content/10 bg-base-100 space-y-1 rounded-xl border p-2 text-xs">

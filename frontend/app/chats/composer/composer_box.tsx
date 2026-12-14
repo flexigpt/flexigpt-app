@@ -44,6 +44,7 @@ import {
 	workflowDestinationConfigurationFromSessionConfiguration,
 } from '@/chats/workflowsession/base_configuration';
 import { WorkflowAdditionalInputModal } from '@/chats/workflowsession/workflow_additional_input_modal';
+import { WorkflowAdvancedSettingsModal } from '@/chats/workflowsession/workflow_advanced_settings_modal';
 import { WorkflowDestinationPreferencesModal } from '@/chats/workflowsession/workflow_destination_preferences_modal';
 import { workflowInputJSON } from '@/chats/workflowsession/workflow_input';
 import { WorkflowLimitsModal } from '@/chats/workflowsession/workflow_limits_modal';
@@ -160,7 +161,6 @@ export const ComposerBox = memo(
 			allowContinuationInput = false,
 			continuationCanContinue = false,
 			acceptedContinuation,
-			continuationTargetLabel,
 			isAdmissionClosed = false,
 			isHydrating,
 			hasPendingAdmission = false,
@@ -201,8 +201,8 @@ export const ComposerBox = memo(
 		const [preferenceScopeOverride, setPreferenceScopeOverride] = useState<UIWorkflowSessionPreferenceScope>();
 		const [participantTargetsOpen, setParticipantTargetsOpen] = useState(false);
 		const [limitsOpen, setLimitsOpen] = useState(false);
+		const [advancedSettingsOpen, setAdvancedSettingsOpen] = useState(false);
 		const [destinationPreferencesOpen, setDestinationPreferencesOpen] = useState(false);
-		const [composerText, setComposerText] = useState('');
 		const [destinationConfigurationScope, setDestinationConfigurationScope] = useState<DestinationConfigurationScope>();
 		const systemPrompt = useSystemPrompt({
 			// Workflow-owned business input is local composer state. It is not
@@ -228,7 +228,6 @@ export const ComposerBox = memo(
 			workflowSelection,
 			requestWorkflowPreparation,
 			sessionID,
-			composerText,
 			composerPreparationConfigurationKey,
 			isActive && isVisible && !allowContinuationInput
 		);
@@ -517,6 +516,7 @@ export const ComposerBox = memo(
 			setParticipantTargetsOpen(false);
 			setLimitsOpen(false);
 			setDestinationPreferencesOpen(false);
+			setAdvancedSettingsOpen(false);
 			setDestinationConfigurationScope(undefined);
 			setPreferenceScopeOverride(undefined);
 
@@ -670,19 +670,6 @@ export const ComposerBox = memo(
 			}
 		}, [canSelectMessageWorkflow, messageWorkflow, onSelectWorkflow, sessionID, workflowDraft]);
 
-		const participantTargetCount = Math.max(
-			workflowDraft.entry?.bindings.filter(binding => binding.allowReplacement).length ?? 0,
-			Object.keys(workflowDraft.selection?.bindings ?? {}).length
-		);
-		const destinationPreferenceCount = Math.max(
-			workflowDraft.entry?.destinations.length ?? 0,
-			workflowDraft.destinationOverrides.length
-		);
-		const conversationDefaultsLabel =
-			workflowDraft.destinationOverrides.length > 0
-				? 'Use shared settings and destinations as conversation defaults'
-				: 'Use shared settings as conversation defaults';
-
 		return (
 			<div className="bg-base-200 flex w-full min-w-0 flex-col overflow-hidden">
 				<div className="shrink-0">
@@ -690,16 +677,20 @@ export const ComposerBox = memo(
 						context={composerContext}
 						workflowDraft={workflowDraft}
 						onSelectWorkflow={destinationConfigurationScope ? undefined : onSelectWorkflow}
-						workflowSelectionDisabled={destinationConfigurationScope !== undefined}
+						workflowSelectionDisabled={destinationConfigurationScope !== undefined || allowContinuationInput}
 						onOpenWorkflowBindings={() => {
 							setParticipantTargetsOpen(true);
+						}}
+						onOpenAdvancedSettings={() => {
+							if (!allowContinuationInput) {
+								setAdvancedSettingsOpen(true);
+							}
 						}}
 					/>
 					{destinationConfigurationScope ? (
 						<div className="border-info/30 bg-info/10 mx-4 mt-2 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-xs">
 							<span className="min-w-0 grow">
-								Editing named settings for {destinationConfigurationScope.destination.displayName}. These controls
-								affect this destination only.
+								Custom settings for {destinationConfigurationScope.destination.displayName} are open.
 							</span>
 							<button
 								type="button"
@@ -708,7 +699,7 @@ export const ComposerBox = memo(
 									void applyDestinationConfigurationScope();
 								}}
 							>
-								Apply named settings
+								Save settings
 							</button>
 							<button
 								type="button"
@@ -717,21 +708,21 @@ export const ComposerBox = memo(
 									void restoreDestinationConfigurationScope(destinationConfigurationScope);
 								}}
 							>
-								Cancel
+								Discard
 							</button>
 						</div>
 					) : null}
 					{!allowContinuationInput && workflowDraft.launchState === UIWorkflowSessionLaunchState.Disarmed ? (
 						<div className="border-warning/30 bg-warning/10 mx-4 mt-2 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-xs">
 							<span className="min-w-0 grow">
-								This process launch was accepted. Select a new execution before starting it again.
+								This workflow has already started. Choose a new run before starting it again.
 							</span>
 							<button
 								type="button"
 								className="btn btn-warning btn-xs rounded-lg"
 								onClick={workflowDraft.armNewExecution}
 							>
-								New execution
+								New run
 							</button>
 							<button
 								type="button"
@@ -746,69 +737,6 @@ export const ComposerBox = memo(
 							</button>
 						</div>
 					) : null}
-					<div className="text-base-content/70 flex flex-wrap items-center justify-between gap-2 px-4 py-1 text-xs">
-						<div className="flex flex-wrap items-center gap-2">
-							<span>
-								{allowContinuationInput
-									? continuationTargetLabel
-										? `Settings for ${continuationTargetLabel}`
-										: 'Settings for the next response operation'
-									: 'Shared settings for the next execution'}
-							</span>
-							{!destinationConfigurationScope && !allowContinuationInput && participantTargetCount > 0 ? (
-								<button
-									type="button"
-									className="btn btn-ghost btn-xs rounded-lg"
-									disabled={isHydrating || isAdmissionClosed || hasPendingAdmission}
-									onClick={() => {
-										setParticipantTargetsOpen(true);
-									}}
-								>
-									Workflow bindings ({participantTargetCount})
-								</button>
-							) : null}
-							{!destinationConfigurationScope && !allowContinuationInput && destinationPreferenceCount > 0 ? (
-								<button
-									type="button"
-									className="btn btn-ghost btn-xs rounded-lg"
-									disabled={isHydrating || isAdmissionClosed || hasPendingAdmission}
-									onClick={() => {
-										setDestinationPreferencesOpen(true);
-									}}
-								>
-									Execution destinations ({destinationPreferenceCount})
-								</button>
-							) : null}
-							{!destinationConfigurationScope && !allowContinuationInput ? (
-								<button
-									type="button"
-									className="btn btn-ghost btn-xs rounded-lg"
-									disabled={isHydrating || isAdmissionClosed || hasPendingAdmission}
-									onClick={() => {
-										setLimitsOpen(true);
-									}}
-								>
-									Execution limits{workflowDraft.limits ? ' · Edited' : ''}
-								</button>
-							) : null}
-						</div>
-						<label className="flex items-center gap-2">
-							<input
-								type="checkbox"
-								className="checkbox checkbox-xs"
-								checked={preferenceScope === UIWorkflowSessionPreferenceScope.Session}
-								disabled={isHydrating || isAdmissionClosed || hasPendingAdmission}
-								onChange={event => {
-									setPreferenceScopeOverride(
-										event.currentTarget.checked
-											? UIWorkflowSessionPreferenceScope.Session
-											: UIWorkflowSessionPreferenceScope.Execution
-									);
-								}}
-							/>
-							<span>{conversationDefaultsLabel}</span>
-						</label>
-					</div>
 				</div>
 
 				<EditorArea
@@ -822,18 +750,18 @@ export const ComposerBox = memo(
 					preparationKey={preparationKey}
 					submissionBlockedReason={
 						destinationConfigurationScope
-							? `Apply or cancel settings for ${destinationConfigurationScope.destination.displayName}.`
+							? `Save or discard custom settings for ${destinationConfigurationScope.destination.displayName}.`
 							: hasPendingAdmission
 								? 'A submission needs confirmation. Retry the original submission.'
 								: workflowDraft.launchState === UIWorkflowSessionLaunchState.Disarmed
-									? 'Select New execution or Message before starting another process execution.'
+									? 'Choose New run or Message before starting another workflow.'
 									: modelReadinessBlockedReason
 										? modelReadinessBlockedReason
 										: workflowPreparationBlockedReason
 											? workflowPreparationBlockedReason
 											: undefined
 					}
-					onDraftTextChange={setComposerText}
+					onDraftTextChange={(_: string) => {}}
 					onPreparationIntentChange={requestPreparation}
 					shortcutConfig={shortcutConfig}
 					onSubmit={handleSubmit}
@@ -863,6 +791,34 @@ export const ComposerBox = memo(
 					workflowManualItems={workflowManualItems}
 					onExecuteWorkflowWorkItem={onExecuteWorkflowWorkItem}
 					onRetryWorkflowWorkItem={onRetryWorkflowWorkItem}
+				/>
+
+				<WorkflowAdvancedSettingsModal
+					isOpen={advancedSettingsOpen && isActive && isVisible}
+					onClose={() => {
+						setAdvancedSettingsOpen(false);
+					}}
+					context={composerContext}
+					workflowDraft={workflowDraft}
+					rememberForConversation={preferenceScope === UIWorkflowSessionPreferenceScope.Session}
+					onRememberForConversationChange={remember => {
+						setPreferenceScopeOverride(
+							remember ? UIWorkflowSessionPreferenceScope.Session : UIWorkflowSessionPreferenceScope.Execution
+						);
+					}}
+					onOpenParticipants={() => {
+						setAdvancedSettingsOpen(false);
+						setParticipantTargetsOpen(true);
+					}}
+					onOpenStepSettings={() => {
+						setAdvancedSettingsOpen(false);
+						setDestinationPreferencesOpen(true);
+					}}
+					onOpenLimits={() => {
+						setAdvancedSettingsOpen(false);
+						setLimitsOpen(true);
+					}}
+					disabled={isHydrating || isAdmissionClosed || hasPendingAdmission || allowContinuationInput}
 				/>
 
 				<WorkflowAdditionalInputModal

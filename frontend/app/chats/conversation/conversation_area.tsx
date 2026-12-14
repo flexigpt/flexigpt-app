@@ -15,10 +15,11 @@ import {
 import { FiChevronDown, FiChevronUp, FiEdit, FiMinimize2 } from 'react-icons/fi';
 
 import type { Attachment } from '@/spec/attachment';
-import type { SessionConfiguration, Turn } from '@/spec/session/base';
+import type { ModelOperation, SessionConfiguration, Turn } from '@/spec/session/base';
 import type { UIConversationMessage } from '@/spec/session/ui_conversation';
 import type { UIToolCall } from '@/spec/session/ui_tool';
 import type {
+	UnifiedSessionSnapshot,
 	WorkflowEntryDescription,
 	WorkflowExecution,
 	WorkflowSessionCommandReceipt,
@@ -27,6 +28,7 @@ import type {
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 import { RoleEnum } from '@/spec/inference';
 import { MCPExecutionMode } from '@/spec/mcp';
+import { ModelDefaultField } from '@/spec/model';
 import { SessionAutomationHoldScope, SessionOperationState } from '@/spec/session/base';
 import { UIToolCallStatus, UIToolOutputKind } from '@/spec/session/ui_tool';
 import { UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
@@ -50,6 +52,7 @@ import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import type { MCPAppUIMessageEventDetail } from '@/chats/mcpapps/mcp_app_events';
 import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
+import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import type { WorkflowTimelineItem } from '@/chats/workflowsession/timeline';
 import type {
@@ -658,6 +661,69 @@ function assistantResponseTimingByMessageID(
 	}
 
 	return byMessageID;
+}
+
+function modelOperationForMessage(
+	snapshot: ChatTabState['sessionSnapshot'],
+	operationID: string | undefined
+): ModelOperation | undefined {
+	if (!operationID) {
+		return undefined;
+	}
+
+	for (const turn of snapshot?.turns ?? []) {
+		const operation = turn.modelOperations?.find(candidate => candidate.id === operationID);
+		if (operation) {
+			return operation;
+		}
+	}
+
+	return undefined;
+}
+
+function workflowNameForOperation(
+	snapshot: UnifiedSessionSnapshot | undefined,
+	operationID: string | undefined
+): string | undefined {
+	if (!snapshot || !operationID) {
+		return undefined;
+	}
+
+	const owningExecution = snapshot.workflow.executions.find(execution =>
+		execution.workItems.some(item => {
+			const turnID = item.input.baseTurn?.reference?.turnID;
+			const turn = snapshot.base.turns.find(candidate => candidate.id === turnID);
+			return turn?.modelOperations?.some(operation => operation.id === operationID) ?? false;
+		})
+	);
+	const executionID = owningExecution?.id ?? snapshot.foregroundExecutionID;
+
+	return snapshot.presentation.executions.find(item => item.executionID === executionID)?.workflow?.workflowName;
+}
+
+function streamingModelSetting(operation: ModelOperation | undefined): string | undefined {
+	const overrides = operation?.defaults.modelOverrides;
+	if (!overrides) {
+		return undefined;
+	}
+
+	if (overrides.clear?.includes(ModelDefaultField.Reasoning)) {
+		return 'Reasoning: off';
+	}
+	if (overrides.reasoning?.tokens !== undefined) {
+		return `Reasoning: ${overrides.reasoning.tokens.toLocaleString()} tokens`;
+	}
+	if (overrides.reasoning?.level) {
+		return `Reasoning: ${overrides.reasoning.level}`;
+	}
+	if (overrides.reasoning?.type) {
+		return 'Reasoning: on';
+	}
+	if (overrides.temperature !== undefined) {
+		return `Temperature: ${overrides.temperature.toFixed(2)}`;
+	}
+
+	return undefined;
 }
 
 interface ConversationMessageRowProps extends Omit<ComponentProps<typeof ChatMessage>, 'onEdit'> {
@@ -2805,6 +2871,17 @@ function ConversationAreaInner(
 			const isAssistant = message.role === RoleEnum.Assistant;
 			const rowIsBusy = isAssistant && activeStreamingIDs.has(message.id);
 			const responseTiming = isAssistant ? responseTimingByMessageID.get(message.id) : undefined;
+			const operation = modelOperationForMessage(activeTab?.sessionSnapshot, message.modelOperationID);
+			const streamingContext: MessageStreamingContext | undefined =
+				rowIsBusy && !composerVisible
+					? {
+							workflowName: workflowNameForOperation(activeWorkflowSnapshot, message.modelOperationID),
+							modelName:
+								message.operationResolution?.model?.used?.displayName ??
+								operation?.preparation.resolution.model?.used?.displayName,
+							setting: streamingModelSetting(operation),
+						}
+					: undefined;
 
 			return (
 				<ConversationMessageRow
@@ -2818,6 +2895,7 @@ function ConversationAreaInner(
 					diffCandidatePaths={diffCandidatePaths}
 					diffCandidatePathsReady={diffCandidatePathsReady}
 					responseTiming={responseTiming}
+					streamingContext={streamingContext}
 				/>
 			);
 		},
@@ -2841,6 +2919,7 @@ function ConversationAreaInner(
 			toggleExecutionPause,
 			setExecutionCancellationConfirmation,
 			setReviewOpen,
+			composerVisible,
 		]
 	);
 
@@ -2944,14 +3023,6 @@ function ConversationAreaInner(
 									<span className="min-w-0 wrap-break-word">{sessionActionError}</span>
 								</div>
 							) : null}
-							{pendingTurnAcknowledgement || pendingExecutionAcknowledgement ? (
-								<output className="border-info/30 bg-info/10 mb-2 flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm">
-									<span className="loading loading-dots loading-sm" aria-hidden="true" />
-									<span className="min-w-0 wrap-break-word">
-										Execution accepted. Preparing the authoritative workflow state…
-									</span>
-								</output>
-							) : null}
 							{activeTabIsHydrating && messageCount === 0 ? (
 								<div className="flex min-h-128 items-center justify-center py-8">
 									<span className="loading loading-dots loading-md" aria-label="Loading conversation" />
@@ -2965,6 +3036,12 @@ function ConversationAreaInner(
 									deferRichWork={activeTabIsHydrating}
 								/>
 							)}
+							{(pendingTurnAcknowledgement || pendingExecutionAcknowledgement) && !activeTabIsHydrating ? (
+								<output className="border-base-content/15 bg-base-200/70 mx-1 my-2 flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm">
+									<span className="loading loading-dots loading-sm" aria-hidden="true" />
+									<span className="min-w-0 wrap-break-word">Starting your request…</span>
+								</output>
+							) : null}
 						</div>
 						{composerVisible && composerPanelHeight > 0 ? (
 							<div aria-hidden="true" style={{ height: composerPanelHeight + FLOATING_COMPOSER_SCROLL_CLEARANCE }} />

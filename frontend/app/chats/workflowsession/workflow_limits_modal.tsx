@@ -42,17 +42,15 @@ export function WorkflowLimitsModal({ isOpen, value, onChange, onClose }: Workfl
 		<ModalDialog isOpen onClose={onClose}>
 			<div className="modal-box bg-base-200 flex max-h-[85vh] max-w-3xl flex-col overflow-hidden rounded-2xl p-0">
 				<ModalHeader
-					title="Execution limits"
-					description="Optional limits for the next execution. Blank fields retain the applicable backend defaults."
+					title="Safety limits"
+					description="Optional limits for the next run. Leave fields blank to use the normal limits."
 					onClose={onClose}
 				/>
 
 				<div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
 					<section className="space-y-3" aria-label="Response limits">
-						<h2 className="text-sm font-medium">Each response</h2>
-						<p className="text-base-content/70 text-xs">
-							These limits apply separately to every Base Turn admitted by this submission.
-						</p>
+						<h2 className="text-sm font-medium">Per response</h2>
+						<p className="text-base-content/70 text-xs">These limits apply separately to each response in this run.</p>
 						<div className="grid gap-3 sm:grid-cols-2">
 							{TURN_FIELDS.map(({ field, label }) => (
 								<label key={field} className="block">
@@ -80,10 +78,8 @@ export function WorkflowLimitsModal({ isOpen, value, onChange, onClose }: Workfl
 					</section>
 
 					<section className="space-y-3" aria-label="Whole execution limits">
-						<h2 className="text-sm font-medium">Whole execution</h2>
-						<p className="text-base-content/70 text-xs">
-							Execution limits narrow the Workflow budget. The backend applies the declared process constraints.
-						</p>
+						<h2 className="text-sm font-medium">Entire run</h2>
+						<p className="text-base-content/70 text-xs">Use these only when this run needs stricter limits.</p>
 						<div className="grid gap-3 sm:grid-cols-2">
 							{EXECUTION_FIELDS.map(({ field, label }) => (
 								<label key={field} className="block">
@@ -186,7 +182,7 @@ export function WorkflowLimitsModal({ isOpen, value, onChange, onClose }: Workfl
 								/>
 							</label>
 						</div>
-						<p className="text-base-content/60 text-xs">Monetary accounting requires the backend’s configured meter.</p>
+						<p className="text-base-content/60 text-xs">Cost limits work only when cost tracking is available.</p>
 					</section>
 				</div>
 

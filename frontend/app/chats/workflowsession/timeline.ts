@@ -182,7 +182,7 @@ function executionStartActivity(
 		origin: WorkflowTimelineActivityOrigin.Execution,
 		title: `${presentation.workflow?.workflowName || 'Workflow'} started`,
 		state: presentation.state,
-		summary: triggered ? 'Started by a Workflow trigger.' : 'Execution accepted.',
+		summary: triggered ? 'Started automatically.' : 'Started.',
 		workflowDisplayName: presentation.workflow?.workflowName || 'Workflow',
 		executionID: presentation.executionID,
 	};

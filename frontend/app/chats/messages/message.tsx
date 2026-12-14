@@ -10,6 +10,7 @@ import { MessageDiffScope } from '@/components/markdown/message_diff_scope';
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
 import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
 import type { MessageStreamSource } from '@/chats/messages/message_stream_snapshot';
+import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import { ToolDetailsModal } from '@/chats/composer/tools/tool_details_modal';
 import { buildAppInstanceFromToolOutput } from '@/chats/mcpapps/mcp_app_types';
 import { MCPAppView } from '@/chats/mcpapps/mcp_app_view';
@@ -36,6 +37,7 @@ interface ChatMessageProps {
 	onEdit?: () => void;
 	streamSource?: MessageStreamSource;
 	responseTiming?: AssistantResponseTiming;
+	streamingContext?: MessageStreamingContext;
 	/**
 	 * The following message in this turn, when available. For a user message,
 	 * its assistant response can supply recorded selections. For an assistant
@@ -69,6 +71,13 @@ function propsAreEqual(prev: ChatMessageProps, next: ChatMessageProps) {
 		return false;
 	}
 	if (prev.streamSource !== next.streamSource) {
+		return false;
+	}
+	if (
+		prev.streamingContext?.workflowName !== next.streamingContext?.workflowName ||
+		prev.streamingContext?.modelName !== next.streamingContext?.modelName ||
+		prev.streamingContext?.setting !== next.streamingContext?.setting
+	) {
 		return false;
 	}
 	if (prev.turnContextMessage !== next.turnContextMessage) {
@@ -183,6 +192,7 @@ export const ChatMessage = memo(function ChatMessage({
 	onEdit,
 	streamSource,
 	responseTiming,
+	streamingContext,
 	turnContextMessage,
 }: ChatMessageProps) {
 	const isUser = message.role === RoleEnum.User;
@@ -491,6 +501,7 @@ export const ChatMessage = memo(function ChatMessage({
 								bodyPresent={showBodyWithMedia}
 								streamText={streamSnapshot.text || baseContent}
 								streamThinking={streamSnapshot.thinking || (hasAnyReasoning ? ' ' : '')}
+								streamingContext={streamingContext}
 								disableMarkdown={!renderMarkdown}
 								onDisableMarkdownChange={handleDisableMarkdownChange}
 								usage={message.usage}

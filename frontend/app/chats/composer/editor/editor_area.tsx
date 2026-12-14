@@ -409,6 +409,18 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		return new Set(attachedToolEntries.map(entry => toolIdentityKey(entry.target)));
 	}, [attachedToolEntries]);
 
+	const attachedToolPreparationKey = useMemo(
+		() =>
+			JSON.stringify(
+				attachedToolEntries.map(entry => ({
+					target: entry.target,
+					autoExecute: entry.autoExecute,
+					userArgSchemaInstance: entry.userArgSchemaInstance,
+				}))
+			),
+		[attachedToolEntries]
+	);
+
 	const standaloneAttachments = useMemo(() => {
 		const ownedAttachmentKeys = new Set<string>();
 		for (const group of directoryGroups) {
@@ -899,7 +911,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		schedulePreparationIntentChange();
 	}, [
 		activeSkillRefs,
-		attachedToolEntries,
+		attachedToolPreparationKey,
 		attachmentHandles,
 		attachments,
 		conversationToolsState,
@@ -1447,7 +1459,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 		onDraftTextChange(editor.api.string([]));
 		handleAttachedToolsChanged();
-		schedulePreparationIntentChange();
+
+		// Typing changes only the message body. It must not repeatedly ask the
+		// backend to recompute workflow target or model readiness.
 
 		if (submitError) {
 			setSubmitError(null);
@@ -1481,7 +1495,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		restorePreEditContext,
 		submitError,
 		toolOutputs.length,
-		schedulePreparationIntentChange,
 	]);
 
 	const restoreSessionConfiguration = useCallback(

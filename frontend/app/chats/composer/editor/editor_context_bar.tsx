@@ -1,13 +1,8 @@
-import { useState } from 'react';
 import { FiLayers, FiSettings, FiSliders } from 'react-icons/fi';
 
 import { Link } from 'react-router';
 
-import type { ModelRequestPatch } from '@/spec/model';
-import type { UIModelOption } from '@/spec/session/ui_model';
 import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
-import { ReasoningType } from '@/spec/inference';
-import { ModelDefaultField } from '@/spec/model';
 import { WorkflowBindingTargetFamily } from '@/spec/session/workflow_base';
 
 import { actionTriggerChipButtonClasses, ActionTriggerChipContent } from '@/components/action_trigger_chip';
@@ -15,13 +10,7 @@ import { HoverTip } from '@/components/hover_tip';
 
 import type { ComposerContextController } from '@/chats/composer/editor/use_editor_context_state';
 import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
-import { AdvancedParamsModal } from '@/chats/composer/models/advanced_params_modal';
 import { ModelDropdown } from '@/chats/composer/models/model_dropdown';
-import { PreviousMessagesDropdown } from '@/chats/composer/models/previous_messages_dropdown';
-import { HybridReasoningCheckbox } from '@/chats/composer/models/reasoning_hybrid_checkbox';
-import { SingleReasoningDropdown } from '@/chats/composer/models/reasoning_levels_dropdown';
-import { ReasoningTokensDropdown } from '@/chats/composer/models/reasoning_tokens_dropdown';
-import { TemperatureDropdown } from '@/chats/composer/models/temperature_dropdown';
 import { WorkflowSelector } from '@/chats/workflowsession/workflow_selector';
 
 interface ContextBarProps {
@@ -29,6 +18,7 @@ interface ContextBarProps {
 	workflowDraft: WorkflowSessionDraft;
 	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
 	onOpenWorkflowBindings: () => void;
+	onOpenAdvancedSettings: () => void;
 	workflowSelectionDisabled?: boolean;
 }
 
@@ -79,7 +69,7 @@ function ModelNotRequiredNotice() {
 			aria-label="A Model is not required by the selected Workflow"
 		>
 			<FiSettings size={14} aria-hidden="true" />
-			<span>Model not required</span>
+			<span>This workflow does not need a model</span>
 		</output>
 	);
 }
@@ -88,28 +78,12 @@ function ModelRequirementNotice({ loading }: { loading: boolean }) {
 	return (
 		<output
 			className="border-base-content/20 bg-base-100 text-base-content/70 flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs"
-			aria-label={loading ? 'Checking Workflow Model requirements' : 'Workflow Model requirement is not yet available'}
+			aria-label={loading ? 'Checking what this workflow needs' : 'Workflow requirements are not yet available'}
 		>
 			<FiSettings size={14} aria-hidden="true" />
-			<span>
-				{loading
-					? 'Checking Workflow Model requirements'
-					: 'Model requirement will be confirmed when the Workflow is prepared'}
-			</span>
+			<span>{loading ? 'Checking what this workflow needs' : 'Model needs will be confirmed shortly'}</span>
 		</output>
 	);
-}
-
-function getHybridReasoningPreference(patch: ModelRequestPatch | undefined): boolean | undefined {
-	if (patch?.clear?.includes(ModelDefaultField.Reasoning)) {
-		return false;
-	}
-
-	if (patch?.defaults?.reasoning?.type === ReasoningType.HybridWithTokens) {
-		return true;
-	}
-
-	return undefined;
 }
 
 function AgentSelectionControl({
@@ -161,42 +135,20 @@ function WorkflowEffectiveModelNotice({ workflowDraft }: { workflowDraft: Workfl
 				aria-label="An effective Model was prepared for this Workflow"
 			>
 				<FiSettings size={14} aria-hidden="true" />
-				<span>Effective Model prepared</span>
+				<span>Model ready</span>
 			</output>
 		);
 	}
 
 	const label = unique.length === 1 ? unique[0].displayName : 'Multiple Models';
-	const source = unique.length === 1 ? unique[0].source : undefined;
 
 	return (
 		<output
 			className="border-base-content/20 bg-base-100 text-base-content/70 flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs"
-			aria-label={`Effective Model: ${label}${source ? `, ${source}` : ''}`}
+			aria-label={`Model: ${label}`}
 		>
 			<FiSettings size={14} aria-hidden="true" />
-			<span>
-				Effective: {label}
-				{source ? ` · ${source}` : ''}
-			</span>
-		</output>
-	);
-}
-
-function WorkflowModelReadinessNotice({ workflowDraft }: { workflowDraft: WorkflowSessionDraft }) {
-	if (workflowDraft.requiresModel !== true || workflowDraft.modelReady !== false) {
-		return null;
-	}
-
-	return (
-		<output
-			className="border-warning/30 bg-warning/10 text-warning-content flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs"
-			aria-label="The selected Workflow needs a Model selection"
-		>
-			<FiSettings size={14} aria-hidden="true" />
-			<span>
-				{workflowDraft.modelReadinessReason || 'Select or configure a runnable Model before starting this execution.'}
-			</span>
+			<span>Using: {label}</span>
 		</output>
 	);
 }
@@ -206,64 +158,19 @@ export function ContextBar({
 	workflowDraft,
 	onSelectWorkflow,
 	onOpenWorkflowBindings,
+	onOpenAdvancedSettings,
 	workflowSelectionDisabled = false,
 }: ContextBarProps) {
-	const [isAdvancedModalOpen, setIsAdvancedModalOpen] = useState(false);
-	const hybridPreference = getHybridReasoningPreference(context.selectedModel.requestPatch);
 	const hasAgentDestination =
 		workflowDraft.entry?.bindings.some(binding => binding.targetFamily === WorkflowBindingTargetFamily.Agent) === true;
 	const showAgentSelection = workflowDraft.loading || hasAgentDestination;
-	const modelNeedsAttention = workflowDraft.requiresModel === true && workflowDraft.modelReady === false;
 	const modelRequirementUnknown = workflowDraft.modelRequirementLoading || workflowDraft.requiresModel === undefined;
 	const modelIsNotRequired = !modelRequirementUnknown && workflowDraft.requiresModel === false;
-
-	if (context.allOptions.length === 0) {
-		return (
-			<div
-				className={`bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 xl:mx-4 ${
-					showAgentSelection ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
-				}`}
-			>
-				<WorkflowSelector
-					draft={workflowDraft}
-					disabled={workflowSelectionDisabled}
-					onSelectWorkflow={onSelectWorkflow}
-				/>
-				{showAgentSelection ? (
-					<AgentSelectionControl
-						workflowDraft={workflowDraft}
-						onOpen={onOpenWorkflowBindings}
-						disabled={workflowSelectionDisabled}
-					/>
-				) : null}
-				{modelRequirementUnknown ? (
-					<ModelRequirementNotice loading={workflowDraft.modelRequirementLoading} />
-				) : modelIsNotRequired ? (
-					<ModelNotRequiredNotice />
-				) : modelNeedsAttention ? (
-					<ModelSetupAction
-						unavailableReason={context.modelCatalogUnavailableReason}
-						hasCatalogError={context.modelCatalogError !== null}
-						preparationReason={workflowDraft.modelReadinessReason}
-					/>
-				) : workflowDraft.requiresModel ? (
-					<WorkflowEffectiveModelNotice workflowDraft={workflowDraft} />
-				) : (
-					<ModelNotRequiredNotice />
-				)}
-			</div>
-		);
-	}
-
-	const hasPreparedWorkflowModel =
-		(workflowDraft.preparation?.participants.some(participant => participant.modelDisplayName !== undefined) ??
-			false) ||
-		(workflowDraft.preparation?.destinations.some(destination => destination.modelDisplayName !== undefined) ?? false);
 
 	return (
 		<div
 			className={`bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 sm:grid-cols-2 xl:mx-4 ${
-				showAgentSelection ? 'xl:grid-cols-7' : 'xl:grid-cols-6'
+				showAgentSelection ? 'xl:grid-cols-5' : 'xl:grid-cols-4'
 			}`}
 		>
 			<WorkflowSelector
@@ -271,6 +178,25 @@ export function ContextBar({
 				disabled={workflowSelectionDisabled}
 				onSelectWorkflow={onSelectWorkflow}
 			/>
+			<div className="flex items-center justify-center">
+				<HoverTip content="Advanced workflow settings" placement="top">
+					<button
+						type="button"
+						className={`${actionTriggerChipButtonClasses} justify-center`}
+						onClick={onOpenAdvancedSettings}
+						disabled={workflowSelectionDisabled}
+						aria-label="Open advanced workflow settings"
+					>
+						<ActionTriggerChipContent
+							icon={<FiSliders size={14} />}
+							label="Advanced"
+							showChevron={false}
+							className="justify-center"
+							labelClassName="text-xs font-normal"
+						/>
+					</button>
+				</HoverTip>
+			</div>
 
 			{showAgentSelection ? (
 				<AgentSelectionControl
@@ -280,111 +206,30 @@ export function ContextBar({
 				/>
 			) : null}
 
-			{modelRequirementUnknown ? (
-				<ModelRequirementNotice loading={workflowDraft.modelRequirementLoading} />
-			) : modelIsNotRequired ? (
+			{modelIsNotRequired ? (
 				<ModelNotRequiredNotice />
+			) : context.allOptions.length > 0 ? (
+				<ModelDropdown
+					selectedModel={context.selectedModel}
+					setSelectedModel={context.handleSetSelectedModel}
+					allOptions={context.allOptions}
+					modelSelectionSource={context.modelSelectionSource}
+					onUseApplicationModel={context.useApplicationModel}
+					triggerLabelPrefix="Model"
+				/>
+			) : modelRequirementUnknown ? (
+				<ModelRequirementNotice loading={workflowDraft.modelRequirementLoading} />
 			) : (
-				<>
-					<ModelDropdown
-						selectedModel={context.selectedModel}
-						setSelectedModel={context.handleSetSelectedModel}
-						allOptions={context.allOptions}
-						modelSelectionSource={context.modelSelectionSource}
-						onUseApplicationModel={context.useApplicationModel}
-						triggerLabelPrefix={hasPreparedWorkflowModel ? 'Model override' : 'Model'}
-					/>
-
-					<WorkflowEffectiveModelNotice workflowDraft={workflowDraft} />
-					<WorkflowModelReadinessNotice workflowDraft={workflowDraft} />
-
-					{context.selectedModel.reasoning?.type === ReasoningType.HybridWithTokens && (
-						<HybridReasoningCheckbox
-							isReasoningEnabled={context.isHybridReasoningEnabled}
-							preference={hybridPreference}
-							setIsReasoningEnabled={context.handleSetIsHybridReasoningEnabled}
-						/>
-					)}
-
-					{context.selectedModel.reasoning?.type === ReasoningType.HybridWithTokens ? (
-						context.isHybridReasoningEnabled ? (
-							<ReasoningTokensDropdown
-								tokens={context.selectedModel.requestPatch?.defaults?.reasoning?.tokens}
-								setTokens={tokens => {
-									context.setHybridTokens(tokens);
-								}}
-							/>
-						) : (
-							<TemperatureDropdown
-								temperature={context.selectedModel.requestPatch?.defaults?.temperature}
-								setTemperature={temperature => {
-									context.setTemperature(temperature);
-								}}
-							/>
-						)
-					) : context.selectedModel.reasoning?.type === ReasoningType.SingleWithLevels ? (
-						<SingleReasoningDropdown
-							reasoningLevel={context.selectedModel.requestPatch?.defaults?.reasoning?.level || undefined}
-							setReasoningLevel={reasoningLevel => {
-								context.setReasoningLevel(reasoningLevel);
-							}}
-							levelOptions={context.reasoningLevelOptions}
-						/>
-					) : (
-						<TemperatureDropdown
-							temperature={context.selectedModel.requestPatch?.defaults?.temperature}
-							setTemperature={temperature => {
-								context.setTemperature(temperature);
-							}}
-						/>
-					)}
-
-					<PreviousMessagesDropdown
-						value={context.includePreviousMessages}
-						setValue={context.setIncludePreviousMessages}
-					/>
-
-					<div className="flex items-center justify-center">
-						<HoverTip
-							content="Advanced parameters: streaming, token limits, output format, verbosity, stop sequences, provider JSON"
-							placement="left"
-						>
-							<button
-								type="button"
-								aria-label="Advanced Model parameters"
-								className={`${actionTriggerChipButtonClasses} justify-center p-0`}
-								onClick={() => {
-									setIsAdvancedModalOpen(true);
-								}}
-							>
-								<ActionTriggerChipContent
-									icon={<FiSliders size={14} />}
-									label=""
-									showChevron={false}
-									className="justify-center"
-									labelClassName="truncate text-xs font-normal"
-								/>
-							</button>
-						</HoverTip>
-					</div>
-				</>
+				<ModelSetupAction
+					unavailableReason={context.modelCatalogUnavailableReason}
+					hasCatalogError={context.modelCatalogError !== null}
+					preparationReason={workflowDraft.modelReadinessReason}
+				/>
 			)}
 
-			<AdvancedParamsModal
-				isOpen={isAdvancedModalOpen}
-				onClose={() => {
-					setIsAdvancedModalOpen(false);
-				}}
-				currentModel={context.selectedModel}
-				effectiveReasoningEnabled={
-					context.selectedModel.reasoning?.type === ReasoningType.HybridWithTokens
-						? context.isHybridReasoningEnabled
-						: Boolean(context.selectedModel.reasoning)
-				}
-				onSave={(updatedModel: UIModelOption) => {
-					context.applyAdvancedModel(updatedModel);
-				}}
-			/>
+			{workflowDraft.requiresModel === true && workflowDraft.modelReady === true ? (
+				<WorkflowEffectiveModelNotice workflowDraft={workflowDraft} />
+			) : null}
 		</div>
 	);
 }
