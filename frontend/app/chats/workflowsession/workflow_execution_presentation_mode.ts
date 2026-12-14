@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 
 import type { WorkflowEntryPresentationMode, WorkflowExecution, WorkflowExecutionID } from '@/spec/session/workflow';
 import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
@@ -15,6 +15,37 @@ interface PresentationModeRequest {
 
 const resolvedPresentationModes = new Map<string, WorkflowEntryPresentationMode>();
 const pendingPresentationModes = new Map<string, Promise<WorkflowEntryPresentationMode>>();
+const presentationModeCacheListeners = new Set<() => void>();
+let presentationModeCacheRevision = 0;
+
+function notifyPresentationModeCacheListeners(): void {
+	presentationModeCacheRevision += 1;
+
+	for (const listener of presentationModeCacheListeners) {
+		listener();
+	}
+}
+
+function rememberPresentationMode(selectionKey: string, mode: WorkflowEntryPresentationMode): void {
+	if (resolvedPresentationModes.get(selectionKey) === mode) {
+		return;
+	}
+
+	resolvedPresentationModes.set(selectionKey, mode);
+	notifyPresentationModeCacheListeners();
+}
+
+function subscribePresentationModeCache(listener: () => void): () => void {
+	presentationModeCacheListeners.add(listener);
+
+	return () => {
+		presentationModeCacheListeners.delete(listener);
+	};
+}
+
+function getPresentationModeCacheRevision(): number {
+	return presentationModeCacheRevision;
+}
 
 function selectionForExecution(execution: WorkflowExecution): WorkflowSelectionRequest | undefined {
 	const origin = execution.origin;
@@ -72,7 +103,7 @@ function loadPresentationMode(request: PresentationModeRequest): Promise<Workflo
 			selection: request.selection,
 		})
 		.then(entry => {
-			resolvedPresentationModes.set(request.selectionKey, entry.presentation.mode);
+			rememberPresentationMode(request.selectionKey, entry.presentation.mode);
 			return entry.presentation.mode;
 		})
 		.finally(() => {
@@ -94,6 +125,11 @@ export function useWorkflowExecutionPresentationModes(
 	executions: readonly WorkflowExecution[]
 ): ReadonlyMap<WorkflowExecutionID, WorkflowEntryPresentationMode> {
 	const requests = requestsForExecutions(executions);
+	const presentationModeRevision = useSyncExternalStore(
+		subscribePresentationModeCache,
+		getPresentationModeCacheRevision,
+		getPresentationModeCacheRevision
+	);
 	const requestSignature = requests
 		.map(request => `${request.executionID}\u0000${request.selectionKey}`)
 		.toSorted()
@@ -131,5 +167,7 @@ export function useWorkflowExecutionPresentationModes(
 		}
 
 		return modes;
-	}, []);
+		// Both these are not needed according to linter, but we want them.
+		// oxlint-disable-next-line react-hooks/exhaustive-deps
+	}, [presentationModeRevision, requestSignature]);
 }

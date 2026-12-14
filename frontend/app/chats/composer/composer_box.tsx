@@ -668,9 +668,18 @@ export const ComposerBox = memo(
 			}
 		}, [canSelectMessageWorkflow, messageWorkflow, onSelectWorkflow, sessionID, workflowDraft]);
 
-		const participantTargetCount =
-			workflowDraft.entry?.bindings.filter(binding => binding.allowReplacement).length ?? 0;
-		const destinationPreferenceCount = workflowDraft.entry?.destinations.length ?? 0;
+		const participantTargetCount = Math.max(
+			workflowDraft.entry?.bindings.filter(binding => binding.allowReplacement).length ?? 0,
+			Object.keys(workflowDraft.selection?.bindings ?? {}).length
+		);
+		const destinationPreferenceCount = Math.max(
+			workflowDraft.entry?.destinations.length ?? 0,
+			workflowDraft.destinationOverrides.length
+		);
+		const conversationDefaultsLabel =
+			workflowDraft.destinationOverrides.length > 0
+				? 'Use shared settings and destinations as conversation defaults'
+				: 'Use shared settings as conversation defaults';
 
 		return (
 			<div className="bg-base-200 flex w-full min-w-0 flex-col overflow-hidden">
@@ -795,7 +804,7 @@ export const ComposerBox = memo(
 									);
 								}}
 							/>
-							<span>Use shared settings as conversation defaults</span>
+							<span>{conversationDefaultsLabel}</span>
 						</label>
 					</div>
 				</div>

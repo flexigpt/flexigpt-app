@@ -24,7 +24,6 @@ import {
 	isAttachmentMissing,
 	MAX_DIRECTORY_FILES_TO_SCAN,
 	MAX_FILES_PER_DIRECTORY,
-	uiAttachmentKey,
 } from '@/chats/composer/attachments/attachment_editor_utils';
 
 function mergeUniqueStrings(existing: string[], incoming: string[]): string[] {
@@ -316,7 +315,7 @@ export function useComposerAttachments({
 
 			if (restoredStandaloneKeys.size > 0) {
 				setRemovedStandaloneAttachments(prev =>
-					prev.filter(attachment => !restoredStandaloneKeys.has(uiAttachmentKey(attachment)))
+					prev.filter(attachment => !restoredStandaloneKeys.has(attachmentIdentityKey(attachment)))
 				);
 			}
 
@@ -406,7 +405,7 @@ export function useComposerAttachments({
 
 			if (activeCandidateKeys.size > 0) {
 				setRemovedStandaloneAttachments(prev =>
-					prev.filter(attachment => !activeCandidateKeys.has(uiAttachmentKey(attachment)))
+					prev.filter(attachment => !activeCandidateKeys.has(attachmentIdentityKey(attachment)))
 				);
 			}
 
@@ -646,7 +645,7 @@ export function useComposerAttachments({
 				return;
 			}
 
-			const restoredKeys = new Set(restored.map(attachment => uiAttachmentKey(attachment)));
+			const restoredKeys = new Set(restored.map(attachment => attachmentIdentityKey(attachment)));
 			setAttachments(prev => mergeUniqueAttachments(prev, restored));
 			setRemovedStandaloneAttachments(prev =>
 				prev.filter(attachment => !restoredKeys.has(attachmentIdentityKey(attachment)))
@@ -691,7 +690,7 @@ export function useComposerAttachments({
 				}
 
 				if (keysToDeleteGlobally.size > 0) {
-					setAttachments(prev => prev.filter(att => !keysToDeleteGlobally.has(uiAttachmentKey(att))));
+					setAttachments(prev => prev.filter(att => !keysToDeleteGlobally.has(attachmentIdentityKey(att))));
 				}
 
 				return prevGroups.map(item => {
@@ -745,7 +744,7 @@ export function useComposerAttachments({
 				}
 
 				const restored = (group.removedAttachments ?? [])
-					.filter(att => requestedKeys.has(uiAttachmentKey(att)))
+					.filter(att => requestedKeys.has(attachmentIdentityKey(att)))
 					.slice(0, availableSlots);
 				if (restored.length === 0) {
 					return prevGroups;
@@ -770,7 +769,9 @@ export function useComposerAttachments({
 					...group,
 					attachmentKeys: mergeUniqueStrings(group.attachmentKeys, restoredKeys),
 					ownedAttachmentKeys: mergeUniqueStrings(group.ownedAttachmentKeys, newlyOwnedKeys),
-					removedAttachments: (group.removedAttachments ?? []).filter(att => !restoredKeySet.has(uiAttachmentKey(att))),
+					removedAttachments: (group.removedAttachments ?? []).filter(
+						att => !restoredKeySet.has(attachmentIdentityKey(att))
+					),
 				};
 				return next;
 			});

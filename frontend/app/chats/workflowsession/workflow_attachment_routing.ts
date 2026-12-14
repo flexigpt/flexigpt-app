@@ -6,7 +6,7 @@ import type {
 } from '@/spec/session/workflow_base';
 import { WorkflowAttachmentDestinationKind } from '@/spec/session/workflow_base';
 
-import { attachmentIdentityKey } from '@/attachments/attachment_presentation';
+import { attachmentHandleKey, attachmentIdentityKey } from '@/attachments/attachment_presentation';
 import { sessionAttachmentReferencesFromAttachments } from '@/attachments/session_attachment_input';
 
 export type WorkflowAttachmentDestinationByAttachmentKey = Readonly<Record<string, string>>;
@@ -22,7 +22,7 @@ export function workflowAttachmentSourceKey(attachment: UIAttachment): string {
 }
 
 export function workflowAttachmentHandleKey(handle: AttachmentHandle): string {
-	return `handle:${handle.snapshotID}:${handle.attachmentID}`;
+	return `handle:${attachmentHandleKey(handle)}`;
 }
 
 export function defaultWorkflowAttachmentDestination(

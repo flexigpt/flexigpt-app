@@ -24,7 +24,7 @@ import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_se
 import { HoverTip } from '@/components/hover_tip';
 
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
-import { uiAttachmentKey } from '@/chats/composer/attachments/attachment_editor_utils';
+import { attachmentIdentityKey } from '@/attachments/attachment_presentation';
 import { UrlAttachmentModal } from '@/chats/composer/attachments/attachment_url_modal';
 import {
 	defaultWorkflowAttachmentDestination,
@@ -78,7 +78,7 @@ function WorkflowAttachmentDestinationControls({
 		destination => destination.kind === WorkflowAttachmentDestinationKind.WorkflowData
 	);
 
-	if (!supportsWorkflowData || !onChange) {
+	if (!onChange) {
 		return null;
 	}
 
@@ -94,6 +94,16 @@ function WorkflowAttachmentDestinationControls({
 		})),
 	];
 
+	const unavailableRouteCount = routedItems.filter(item => {
+		const selected = destinationByAttachmentKey[item.key];
+
+		return selected !== undefined && !destinations.some(destination => destination.key === selected);
+	}).length;
+
+	if (!supportsWorkflowData && unavailableRouteCount === 0) {
+		return null;
+	}
+
 	if (routedItems.length === 0) {
 		return null;
 	}
@@ -102,10 +112,17 @@ function WorkflowAttachmentDestinationControls({
 		<section className="border-base-content/10 bg-base-100 mt-2 space-y-2 rounded-xl border p-2">
 			<div>
 				<div className="text-xs font-medium">Attachment destinations</div>
-				<p className="text-base-content/60 mt-1 text-[11px]">
-					Shared message input is the normal destination. Workflow data destinations are captured with the next
-					execution.
-				</p>
+				{unavailableRouteCount > 0 ? (
+					<p className="text-warning mt-1 text-[11px]">
+						{unavailableRouteCount} attachment destination{unavailableRouteCount === 1 ? '' : 's'} no longer belongs to
+						the selected Workflow. Choose a listed destination before submission.
+					</p>
+				) : (
+					<p className="text-base-content/60 mt-1 text-[11px]">
+						Shared message input is the normal destination. Workflow data destinations are captured with the next
+						execution.
+					</p>
+				)}
 			</div>
 
 			{routedItems.map(item => {
@@ -162,18 +179,18 @@ function AttachmentBottomBarChipInner({
 
 	const attachmentCount = attachments.length;
 	const directoryCount = directoryGroups.length;
-	const activeAttachmentKeys = new Set(attachments.map(attachment => uiAttachmentKey(attachment)));
+	const activeAttachmentKeys = new Set(attachments.map(attachment => attachmentIdentityKey(attachment)));
 	const notAddedAttachmentKeys = new Set<string>();
 
 	for (const attachment of removedStandaloneAttachments) {
-		const key = uiAttachmentKey(attachment);
+		const key = attachmentIdentityKey(attachment);
 		if (!activeAttachmentKeys.has(key)) {
 			notAddedAttachmentKeys.add(key);
 		}
 	}
 	for (const group of directoryGroups) {
 		for (const attachment of group.removedAttachments ?? []) {
-			const key = uiAttachmentKey(attachment);
+			const key = attachmentIdentityKey(attachment);
 			if (!activeAttachmentKeys.has(key)) {
 				notAddedAttachmentKeys.add(key);
 			}

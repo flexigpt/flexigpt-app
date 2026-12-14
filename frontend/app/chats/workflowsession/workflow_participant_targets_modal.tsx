@@ -70,6 +70,10 @@ export function WorkflowParticipantTargetsModal({
 	const bindings = useMemo(() => draft.entry?.bindings ?? EMPTY_WORKFLOW_BINDINGS, [draft.entry?.bindings]);
 	const replaceableBindings = useMemo(() => bindings.filter(binding => binding.allowReplacement), [bindings]);
 	const selection = draft.selection;
+	const unavailableBindingKeys = useMemo(
+		() => Object.keys(selection?.bindings ?? {}).filter(key => !bindings.some(binding => binding.key === key)),
+		[bindings, selection?.bindings]
+	);
 	const selectionKey = workflowSelectionKey(selection);
 	const bindingKey = JSON.stringify(
 		bindings.map(binding => [binding.key, binding.targetFamily, binding.allowReplacement])
@@ -128,20 +132,20 @@ export function WorkflowParticipantTargetsModal({
 
 	const loading = loadedOptions.key !== requestKey;
 
-	const selectTarget = async (binding: WorkflowBindingDescriptor, option?: WorkflowBindingOption) => {
+	const selectTarget = async (binKey: string, option?: WorkflowBindingOption) => {
 		if (changingKey !== undefined) {
 			return;
 		}
 
 		const nextBindings = option
-			? { ...selection.bindings, [binding.key]: option.selection }
-			: omitManyKeys(selection.bindings ?? {}, [binding.key]);
+			? { ...selection.bindings, [binKey]: option.selection }
+			: omitManyKeys(selection.bindings ?? {}, [binKey]);
 		const next: WorkflowSelectionRequest = {
 			workflow: selection.workflow,
 			...(Object.keys(nextBindings).length > 0 ? { bindings: nextBindings } : {}),
 		};
 
-		setChangingKey(binding.key);
+		setChangingKey(binKey);
 		try {
 			const accepted = onSelectWorkflow ? await onSelectWorkflow(next) : true;
 			if (accepted) {
@@ -152,6 +156,10 @@ export function WorkflowParticipantTargetsModal({
 		} finally {
 			setChangingKey(undefined);
 		}
+	};
+
+	const resetUnavailableBinding = (binKey: string) => {
+		void selectTarget(binKey);
 	};
 
 	return (
@@ -168,6 +176,47 @@ export function WorkflowParticipantTargetsModal({
 						Each control addresses one declared binding. Reset removes the explicit selection and restores its declared
 						fallback. Call-specific target changes remain available under Execution destinations.
 					</p>
+
+					{unavailableBindingKeys.length > 0 ? (
+						<section className="border-warning/30 bg-warning/10 space-y-2 rounded-xl border p-3">
+							<div className="flex flex-wrap items-start justify-between gap-2">
+								<div>
+									<h2 className="text-sm font-medium">Unavailable binding selections</h2>
+									<p className="text-base-content/70 mt-1 text-xs">
+										These saved choices no longer belong to the selected Workflow. Reset them before starting another
+										execution.
+									</p>
+								</div>
+								<span className="badge badge-warning badge-sm">{unavailableBindingKeys.length}</span>
+							</div>
+
+							<div className="space-y-2">
+								{unavailableBindingKeys.map((binKey, index) => (
+									<div
+										key={binKey}
+										className="bg-base-100 flex min-w-0 items-center justify-between gap-3 rounded-lg p-2"
+									>
+										<div className="min-w-0">
+											<div className="text-xs font-medium">Unavailable binding choice {index + 1}</div>
+											<div className="text-base-content/60 mt-1 text-xs">
+												The saved target no longer applies to the selected Workflow.
+											</div>
+										</div>
+										<button
+											type="button"
+											className="btn btn-ghost btn-xs shrink-0 rounded-lg"
+											disabled={changingKey !== undefined}
+											onClick={() => {
+												resetUnavailableBinding(binKey);
+											}}
+										>
+											Reset selection
+										</button>
+									</div>
+								))}
+							</div>
+						</section>
+					) : null}
 
 					{bindings.map(binding => {
 						const queriedOptions = loading ? undefined : loadedOptions.options.get(binding.key);
@@ -209,7 +258,7 @@ export function WorkflowParticipantTargetsModal({
 												const option = options.find(
 													candidate => artifactRefKey(candidate.selection) === event.currentTarget.value
 												);
-												void selectTarget(binding, option);
+												void selectTarget(binding.key, option);
 											}}
 										>
 											<option value="">

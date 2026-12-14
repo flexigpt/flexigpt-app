@@ -1054,6 +1054,12 @@ function ConversationAreaInner(
 			: undefined;
 	const historicalReuse =
 		reuseExecution && reuseExecutionState ? { execution: reuseExecution, entry: reuseExecutionState.entry } : undefined;
+	const historicalReuseSourceMessageID = historicalReuse?.execution.origin?.inputMessageID;
+	const historicalReuseSourceMessage = historicalReuseSourceMessageID
+		? activeWorkflowSnapshot?.base.session.conversation.messages.find(
+				message => message.id === historicalReuseSourceMessageID
+			)
+		: undefined;
 	const [participantContinuationTarget, setParticipantContinuationTarget] =
 		useState<ParticipantContinuationTarget | null>(null);
 	const inspectedExecution =
@@ -3332,6 +3338,7 @@ function ConversationAreaInner(
 					isOpen
 					execution={historicalReuse.execution}
 					entry={historicalReuse.entry}
+					sourceMessage={historicalReuseSourceMessage}
 					onClose={() => {
 						setReuseExecutionState(null);
 					}}

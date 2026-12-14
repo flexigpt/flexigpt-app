@@ -3,9 +3,7 @@ import type { Continuation, SessionConfiguration, UserInput } from '@/spec/sessi
 import type { MCPAppContextUpdate } from '@/spec/session/base_mcp';
 import { AttachmentKind, AttachmentReferenceKind } from '@/spec/attachment';
 
-function attachmentHandleKey(handle: AttachmentHandle): string {
-	return `${handle.snapshotID}:${handle.attachmentID}`;
-}
+import { attachmentHandleKey } from '@/attachments/attachment_presentation';
 
 function uniqueAttachmentHandles(handles: AttachmentHandle[] | undefined): AttachmentHandle[] {
 	const seen = new Set<string>();

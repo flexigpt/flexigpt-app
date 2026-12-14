@@ -55,21 +55,6 @@ export function isAttachmentMissing(att: Pick<Attachment, 'kind' | 'fileRef' | '
 	return att.kind === AttachmentKind.image && att.imageRef?.exists === false;
 }
 
-// Identity key used for de-duplication in the composer.
-export function uiAttachmentKey(att: UIAttachment): string {
-	let label = attachmentDisplayLabel(att);
-	if (att.kind === AttachmentKind.file && att.fileRef) {
-		label = att.fileRef.origPath || att.fileRef.path || att.fileRef.name || label;
-	}
-	if (att.kind === AttachmentKind.image && att.imageRef) {
-		label = att.imageRef.origPath || att.imageRef.path || att.imageRef.name || label;
-	}
-	if (att.kind === AttachmentKind.url && att.urlRef) {
-		label = att.urlRef.origNormalized || att.urlRef.normalized || att.urlRef.url || label;
-	}
-	return `${att.kind}:${label}`;
-}
-
 function buildErrorAttachmentForLocalPath(att: Attachment, reason: AttachmentErrorReason): UIAttachment {
 	return {
 		kind: att.kind,

@@ -1,4 +1,4 @@
-import type { Attachment } from '@/spec/attachment';
+import type { Attachment, AttachmentHandle } from '@/spec/attachment';
 import { AttachmentKind } from '@/spec/attachment';
 
 function pathBasename(path: string | undefined): string {
@@ -54,6 +54,10 @@ export function attachmentIdentityKey(attachment: Attachment): string {
 	}
 
 	return `${attachment.kind}:${identity}`;
+}
+
+export function attachmentHandleKey(handle: Pick<AttachmentHandle, 'attachmentID' | 'snapshotID'>): string {
+	return `${handle.snapshotID}:${handle.attachmentID}`;
 }
 
 export function attachmentSourcePath(attachment: Attachment): string {

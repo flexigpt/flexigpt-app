@@ -3,6 +3,8 @@ import { FiPaperclip, FiX } from 'react-icons/fi';
 import type { AttachmentHandle } from '@/spec/attachment';
 import { ATTACHMENT_MODE_LABELS } from '@/spec/attachment';
 
+import { attachmentHandleKey } from '@/attachments/attachment_presentation';
+
 interface CapturedAttachmentChipsProps {
 	handles: AttachmentHandle[];
 	disabled: boolean;
@@ -19,7 +21,7 @@ export function CapturedAttachmentChips({ handles, disabled, onRemove }: Capture
 
 		return (
 			<div
-				key={`${handle.attachmentID}:${handle.snapshotID}`}
+				key={attachmentHandleKey(handle)}
 				className="bg-base-200 flex shrink-0 items-center gap-2 rounded-2xl px-2 py-1 text-xs"
 			>
 				<FiPaperclip size={13} aria-hidden="true" />

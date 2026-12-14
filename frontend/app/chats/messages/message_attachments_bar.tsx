@@ -27,6 +27,7 @@ import { ToolStoreChoiceType } from '@/spec/tool';
 import { getPrettyToolName } from '@/apis/tool_management';
 
 import type { MessageBarChipTone } from '@/chats/messages/message_bar_chip_utils';
+import { attachmentHandleKey } from '@/attachments/attachment_presentation';
 import {
 	getAttachmentContentBlockModeLabel,
 	getAttachmentContentBlockModeTooltip,
@@ -451,7 +452,7 @@ function AttachmentsGroupChip({ attachmentHandles }: AttachmentsGroupChipProps) 
 			title={['Captured attachments', `${count} immutable item${count === 1 ? '' : 's'}`].join('\n')}
 			ariaLabel="Show attachments for this message"
 			dataMessageChip="attachments-group"
-			itemKey={(attachmentHandle, index) => `${attachmentHandle.snapshotID}:${attachmentHandle.attachmentID}:${index}`}
+			itemKey={(attachmentHandle, index) => `${attachmentHandleKey(attachmentHandle)}:${index}`}
 			renderItem={(attachmentHandle, options) => (
 				<MessageAttachmentHandleChip attachmentHandle={attachmentHandle} fullWidth={options.fullWidth} />
 			)}

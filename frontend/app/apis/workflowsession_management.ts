@@ -380,7 +380,14 @@ export class WorkflowSessionManagementAPI {
 			}
 
 			if (event.owner === WorkflowSessionEventOwner.Workflow) {
-				request(event);
+				const executionID = event.workflow?.executionID;
+
+				// MCP App views inspect one Base Turn. Workflow events for
+				// other concurrent Executions cannot change that Turn and must
+				// not cause redundant Turn reads.
+				if (executionID && lastSnapshot?.workflow?.some(provenance => provenance.executionID === executionID)) {
+					request(event);
+				}
 				return;
 			}
 

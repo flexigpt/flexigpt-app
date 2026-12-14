@@ -239,6 +239,11 @@ export class WorkflowSessionAdmissionCoordinator {
 				sessionID: attempt.sessionID,
 				...(request.sessionID ? {} : { title: request.title }),
 				...(saveSessionDefaults ? { sessionDefaults: intent.configuration } : {}),
+				...(saveSessionDefaults && intent.destinationOverrides?.length
+					? {
+							destinationPreferences: intent.destinationOverrides,
+						}
+					: {}),
 				submission: {
 					input: intent.input,
 					configuration: intent.configuration,

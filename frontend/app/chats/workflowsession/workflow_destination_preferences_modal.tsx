@@ -172,7 +172,17 @@ export function WorkflowDestinationPreferencesModal({
 			destination.capabilities.setTarget,
 		]),
 	]);
-
+	const unavailableOverrides = useMemo(
+		() =>
+			draft.destinationOverrides.filter(
+				override =>
+					!destinations.some(
+						destination =>
+							workflowDestinationKey(destination.destination) === workflowDestinationKey(override.destination)
+					)
+			),
+		[destinations, draft.destinationOverrides]
+	);
 	const optionRequests = useMemo<DestinationOptionsRequest[]>(
 		() =>
 			selection === undefined
@@ -373,6 +383,56 @@ export function WorkflowDestinationPreferencesModal({
 						Use Reset to remove a local change. Use Clear to explicitly remove a saved destination preference and reveal
 						the Workflow fallback.
 					</p>
+
+					{unavailableOverrides.length > 0 ? (
+						<section className="border-warning/30 bg-warning/10 space-y-2 rounded-xl border p-3">
+							<div className="flex flex-wrap items-start justify-between gap-2">
+								<div>
+									<h2 className="text-sm font-medium">Unavailable destination choices</h2>
+									<p className="text-base-content/70 mt-1 text-xs">
+										These saved choices no longer belong to the selected Workflow. Reset each choice before starting
+										another execution.
+									</p>
+								</div>
+								<span className="badge badge-warning badge-sm">{unavailableOverrides.length}</span>
+							</div>
+
+							<div className="space-y-2">
+								{unavailableOverrides.map((override, index) => {
+									const key = workflowDestinationKey(override.destination);
+
+									return (
+										<div
+											key={`${key}:${index}`}
+											className="bg-base-100 flex min-w-0 items-center justify-between gap-3 rounded-lg p-2"
+										>
+											<div className="min-w-0">
+												<div className="text-xs font-medium">Unavailable Workflow destination {index + 1}</div>
+												<div className="text-base-content/60 mt-1 text-xs">
+													The saved target or destination setting cannot apply to this Workflow.
+												</div>
+											</div>
+											<button
+												type="button"
+												className="btn btn-ghost btn-xs shrink-0 rounded-lg"
+												disabled={isSaving}
+												onClick={() => {
+													draft.setDestinationOverrides(
+														draft.destinationOverrides.filter(
+															candidate => workflowDestinationKey(candidate.destination) !== key
+														)
+													);
+												}}
+											>
+												<FiRotateCcw size={13} />
+												Reset choice
+											</button>
+										</div>
+									);
+								})}
+							</div>
+						</section>
+					) : null}
 
 					{destinations.map(destination => {
 						const key = workflowDestinationKey(destination.destination);
