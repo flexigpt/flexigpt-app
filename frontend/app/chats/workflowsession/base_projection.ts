@@ -45,6 +45,18 @@ interface SessionTurnIndex {
 	persistedToolResultIDs: Set<string>;
 }
 
+interface ConversationProjectionEvidence {
+	sessionID: string;
+	turnRevision?: number;
+	text?: string;
+	status?: string;
+	errorCode?: string;
+	errorMessage?: string;
+	attachmentsHydrated?: boolean;
+}
+
+const CONVERSATION_PROJECTION_EVIDENCE = new WeakMap<UIConversationMessage, ConversationProjectionEvidence>();
+
 function debugDetailsForOperation(operation: ModelOperation | undefined): unknown {
 	if (operation?.debugDetails !== undefined && operation.debugDetails !== null) {
 		return redactInternalPresentationFields(decodeWorkflowSessionOpaqueJSON(operation.debugDetails));
@@ -582,7 +594,7 @@ function projectConversationMessage(
 		status: projectedStatus,
 		modelOperationID: message.modelOperationID ?? operation?.id,
 		modelRef,
-		attachmentHandles: message.attachments?.map(handle => structuredClone(handle)),
+		attachmentHandles: message.attachments,
 		operationResolution: operation?.preparation.resolution,
 		appContextUpdates: message.appContext,
 		usage: completionUsage,
@@ -802,10 +814,36 @@ export function projectSessionSnapshotToConversation(
 	const messages =
 		snapshot.session.conversation.messages?.map(message => {
 			const previous = previousMessagesByID.get(message.id);
+			const turn = message.modelOperationID
+				? ind.turnsByOperationID.get(message.modelOperationID)
+				: ind.operationsByCurrentMessageID.get(message.id)?.turn;
+			const evidence: ConversationProjectionEvidence = {
+				sessionID: snapshot.session.id,
+				turnRevision: turn?.revision,
+				text: message.text,
+				status: message.status,
+				errorCode: message.error?.code,
+				errorMessage: message.error?.message,
+				attachmentsHydrated: message.attachmentsHydrated,
+			};
+			const recorded = previous ? CONVERSATION_PROJECTION_EVIDENCE.get(previous) : undefined;
+			if (
+				previous &&
+				!mutableMessageIDs.has(message.id) &&
+				recorded?.sessionID === evidence.sessionID &&
+				recorded.turnRevision === evidence.turnRevision &&
+				recorded.text === evidence.text &&
+				recorded.status === evidence.status &&
+				recorded.errorCode === evidence.errorCode &&
+				recorded.errorMessage === evidence.errorMessage &&
+				recorded.attachmentsHydrated === evidence.attachmentsHydrated
+			) {
+				return previous;
+			}
 
-			return previous && !mutableMessageIDs.has(message.id)
-				? previous
-				: projectConversationMessage(message, snapshot, ind);
+			const projected = projectConversationMessage(message, snapshot, ind);
+			CONVERSATION_PROJECTION_EVIDENCE.set(projected, evidence);
+			return projected;
 		}) ?? [];
 
 	for (const turn of snapshot.turns) {
@@ -833,7 +871,13 @@ export function projectSessionSnapshotToConversation(
 		const terminalOutcome = projectTerminalTurnOutcome(turn, snapshot.session.conversation.messages ?? []);
 		if (terminalOutcome) {
 			const previous = previousMessagesByID.get(terminalOutcome.id);
-			messages.push(previous ?? terminalOutcome);
+			messages.push(
+				previous?.status === terminalOutcome.status &&
+					previous.uiContent === terminalOutcome.uiContent &&
+					previous.error?.message === terminalOutcome.error?.message
+					? previous
+					: terminalOutcome
+			);
 		}
 	}
 

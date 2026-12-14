@@ -27,6 +27,7 @@ import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
+import { loadWorkflowTargetCandidates } from '@/chats/workflowsession/workflow_target_candidates';
 
 const EMPTY_DESTINATIONS: WorkflowEntryDestination[] = [];
 const INHERIT_VALUE = '__inherit__';
@@ -194,25 +195,37 @@ export function WorkflowDestinationPreferencesModal({
 
 		let active = true;
 
-		void Promise.allSettled(
-			optionRequests.map(async request => ({
-				key: request.key,
-				choices: await workflowSessionManagementAPI.listWorkflowDestinationOptions(request.request),
-			}))
-		).then(results => {
-			if (!active) {
-				return;
-			}
+		void loadWorkflowTargetCandidates()
+			.then(candidates =>
+				Promise.allSettled(
+					optionRequests.map(async request => ({
+						key: request.key,
+						choices: await workflowSessionManagementAPI.listWorkflowDestinationOptions({
+							...request.request,
+							candidates,
+						}),
+					}))
+				)
+			)
+			.then(results => {
+				if (!active) {
+					return;
+				}
 
-			setLoadedChoiceState({
-				key: requestKey,
-				values: Object.fromEntries(
-					results.flatMap(result =>
-						result.status === 'fulfilled' ? [[result.value.key, result.value.choices] as const] : []
-					)
-				),
+				setLoadedChoiceState({
+					key: requestKey,
+					values: Object.fromEntries(
+						results.flatMap(result =>
+							result.status === 'fulfilled' ? [[result.value.key, result.value.choices] as const] : []
+						)
+					),
+				});
+			})
+			.catch(() => {
+				if (active) {
+					setLoadedChoiceState({ key: requestKey, values: {} });
+				}
 			});
-		});
 
 		return () => {
 			active = false;

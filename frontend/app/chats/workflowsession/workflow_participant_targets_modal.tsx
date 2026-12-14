@@ -23,6 +23,7 @@ import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
+import { loadWorkflowTargetCandidates } from '@/chats/workflowsession/workflow_target_candidates';
 
 interface WorkflowParticipantTargetsModalProps {
 	isOpen: boolean;
@@ -82,29 +83,39 @@ export function WorkflowParticipantTargetsModal({
 
 		let active = true;
 
-		void Promise.allSettled(
-			replaceableBindings.map(async binding => ({
-				key: binding.key,
-				options: await workflowSessionManagementAPI.listWorkflowBindingOptions({
-					sessionID,
-					selection,
-					bindingKey: binding.key,
-				}),
-			}))
-		).then(results => {
-			if (!active) {
-				return;
-			}
+		void loadWorkflowTargetCandidates()
+			.then(candidates =>
+				Promise.allSettled(
+					replaceableBindings.map(async binding => ({
+						key: binding.key,
+						options: await workflowSessionManagementAPI.listWorkflowBindingOptions({
+							sessionID,
+							selection,
+							bindingKey: binding.key,
+							candidates,
+						}),
+					}))
+				)
+			)
+			.then(results => {
+				if (!active) {
+					return;
+				}
 
-			setLoadedOptions({
-				key: requestKey,
-				options: new Map(
-					results.flatMap(result =>
-						result.status === 'fulfilled' ? [[result.value.key, result.value.options] as const] : []
-					)
-				),
+				setLoadedOptions({
+					key: requestKey,
+					options: new Map(
+						results.flatMap(result =>
+							result.status === 'fulfilled' ? [[result.value.key, result.value.options] as const] : []
+						)
+					),
+				});
+			})
+			.catch(() => {
+				if (active) {
+					setLoadedOptions({ key: requestKey, options: new Map() });
+				}
 			});
-		});
 
 		return () => {
 			active = false;

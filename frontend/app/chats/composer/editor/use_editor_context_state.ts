@@ -22,13 +22,13 @@ import {
 	findRestorableModelOption,
 	isHybridReasoningModel,
 } from '@/chats/composer/models/model_option_helpers';
+import { modelRequestPatchFromSessionOverrides } from '@/models/model_request_patch';
 import {
 	setHybridReasoningPreference,
 	setHybridTokensPreference,
 	setReasoningLevelPreference,
 	setTemperaturePreference,
-} from '@/chats/composer/models/request_preferences';
-import { modelRequestPatchFromSessionOverrides } from '@/models/model_request_patch';
+} from '@/models/model_request_preferences';
 
 function includePreviousMessagesFromSession(configuration: SessionConfiguration): IncludePreviousMessages {
 	if (!configuration.history || configuration.history.all) {
@@ -89,7 +89,6 @@ export function useComposerContextState(): ComposerContextController {
 	const [modelCatalogUnavailableReason, setModelCatalogUnavailableReason] =
 		useState<ModelCatalogUnavailableReason | null>(null);
 	const [modelCatalogError, setModelCatalogError] = useState<string | null>(null);
-	const [isHybridReasoningEnabled, setIsHybridReasoningEnabled] = useState(false);
 	const [includePreviousMessages, setIncludePreviousMessagesState] = useState<IncludePreviousMessages>(
 		DefaultUIModelOption.includePreviousMessages
 	);
@@ -100,17 +99,18 @@ export function useComposerContextState(): ComposerContextController {
 	const allOptionsRef = useRef(allOptions);
 	const defaultModelRef = useRef<UIModelOption | null>(null);
 	const pendingConfigurationRef = useRef<SessionConfiguration | null>(null);
-	const modelSelectionSourceRef = useRef(UIModelSelectionSource.Application);
+	const modelIntentChangedRef = useRef(false);
 
 	const setModelSelectionSource = useCallback((source: UIModelSelectionSource) => {
-		modelSelectionSourceRef.current = source;
 		setModelSelectionSourceState(source);
 	}, []);
 
-	const applySelectedModel = useCallback((next: UIModelOption) => {
+	const applySelectedModel = useCallback((next: UIModelOption, recordsIntent = true) => {
+		if (recordsIntent) {
+			modelIntentChangedRef.current = true;
+		}
 		selectedModelRef.current = next;
 		setSelectedModel(next);
-		setIsHybridReasoningEnabled(isHybridReasoningModel(next));
 	}, []);
 
 	const applyRestoredSessionConfiguration = useCallback(
@@ -165,6 +165,11 @@ export function useComposerContextState(): ComposerContextController {
 				setModelCatalogError(
 					isModelCatalogUnavailableError(catalogResult.reason) ? null : 'Model configuration could not be loaded.'
 				);
+				const configuration = pendingConfigurationRef.current;
+				if (configuration) {
+					pendingConfigurationRef.current = null;
+					applyRestoredSessionConfiguration(configuration, []);
+				}
 				return;
 			}
 
@@ -188,8 +193,11 @@ export function useComposerContextState(): ComposerContextController {
 				return;
 			}
 
+			if (modelIntentChangedRef.current) {
+				return;
+			}
 			const initialModel = applicationDefault ?? DefaultUIModelOption;
-			applySelectedModel(initialModel);
+			applySelectedModel(initialModel, false);
 			setIncludePreviousMessagesState(initialModel.includePreviousMessages);
 			setHistorySelectionExplicit(false);
 		})();
@@ -275,6 +283,7 @@ export function useComposerContextState(): ComposerContextController {
 
 	const restoreSessionConfiguration = useCallback(
 		(configuration: SessionConfiguration) => {
+			modelIntentChangedRef.current = true;
 			if (!modelOptionsLoaded) {
 				pendingConfigurationRef.current = structuredClone(configuration);
 				return null;
@@ -288,7 +297,8 @@ export function useComposerContextState(): ComposerContextController {
 	const resetForNewConversation = useCallback(() => {
 		pendingConfigurationRef.current = null;
 		const next = { ...(defaultModelRef.current ?? DefaultUIModelOption), requestPatch: undefined };
-		applySelectedModel(next);
+		modelIntentChangedRef.current = false;
+		applySelectedModel(next, false);
 		setIncludePreviousMessagesState(next.includePreviousMessages);
 		setHistorySelectionExplicit(false);
 		setModelSelectionSource(UIModelSelectionSource.Application);
@@ -320,7 +330,7 @@ export function useComposerContextState(): ComposerContextController {
 		modelCatalogUnavailableReason,
 		modelCatalogError,
 		modelSelectionSource,
-		isHybridReasoningEnabled,
+		isHybridReasoningEnabled: isHybridReasoningModel(selectedModel),
 		includePreviousMessages,
 		historySelection,
 		handleSetSelectedModel,

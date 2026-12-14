@@ -23,19 +23,16 @@ function clonePatch(patch?: ModelRequestPatch): ModelRequestPatch {
 	return patch ? structuredClone(patch) : {};
 }
 
-function compactDefaults(defaults: ModelRequestDefaults) {
-	if (defaults.reasoning && Object.keys(defaults.reasoning).length === 0) {
-		delete defaults.reasoning;
-	}
-	if (defaults.output && Object.keys(defaults.output).length === 0) {
-		delete defaults.output;
-	}
-}
-
 function finishPatch(patch: ModelRequestPatch): ModelRequestPatch | undefined {
-	if (patch.defaults) {
-		compactDefaults(patch.defaults);
-		if (Object.keys(patch.defaults).length === 0) {
+	const defaults = patch.defaults;
+	if (defaults) {
+		if (defaults.reasoning && Object.keys(defaults.reasoning).length === 0) {
+			delete defaults.reasoning;
+		}
+		if (defaults.output && Object.keys(defaults.output).length === 0) {
+			delete defaults.output;
+		}
+		if (Object.keys(defaults).length === 0) {
 			delete patch.defaults;
 		}
 	}
@@ -53,9 +50,7 @@ export function editRequestDefaults(
 ): ModelRequestPatch | undefined {
 	const next = clonePatch(patch);
 	const defaults = structuredClone(next.defaults ?? {});
-
 	edit(defaults);
-
 	next.defaults = defaults;
 	return finishPatch(next);
 }
@@ -74,13 +69,10 @@ export function inheritRequestDefault(
 	field: ModelDefaultField
 ): ModelRequestPatch | undefined {
 	const next = clonePatch(patch);
-	const key = CLEAR_FIELD_DEFAULT_KEY[field];
-
 	if (next.defaults) {
-		next.defaults = omitManyKeys(next.defaults, [key]);
+		next.defaults = omitManyKeys(next.defaults, [CLEAR_FIELD_DEFAULT_KEY[field]]);
 	}
 	next.clear = next.clear?.filter(value => value !== field);
-
 	return finishPatch(next);
 }
 
@@ -89,15 +81,12 @@ export function clearRequestDefault(
 	field: ModelDefaultField
 ): ModelRequestPatch | undefined {
 	const next = clonePatch(patch);
-	const key = CLEAR_FIELD_DEFAULT_KEY[field];
-
 	if (next.defaults) {
-		next.defaults = omitManyKeys(next.defaults, [key]);
+		next.defaults = omitManyKeys(next.defaults, [CLEAR_FIELD_DEFAULT_KEY[field]]);
 	}
 	if (!next.clear?.includes(field)) {
 		next.clear = [...(next.clear ?? []), field];
 	}
-
 	return finishPatch(next);
 }
 
@@ -108,11 +97,12 @@ export function setTemperaturePreference(
 	if (temperature === undefined) {
 		return inheritRequestDefault(patch, ModelDefaultField.Temperature);
 	}
-
-	const next = editRequestDefaults(patch, defaults => {
-		defaults.temperature = temperature;
-	});
-	return removeRequestClear(next, ModelDefaultField.Temperature);
+	return removeRequestClear(
+		editRequestDefaults(patch, defaults => {
+			defaults.temperature = temperature;
+		}),
+		ModelDefaultField.Temperature
+	);
 }
 
 export function setReasoningLevelPreference(
@@ -121,7 +111,6 @@ export function setReasoningLevelPreference(
 ): ModelRequestPatch | undefined {
 	const next = editRequestDefaults(patch, defaults => {
 		const reasoning = { ...defaults.reasoning };
-
 		if (level === undefined) {
 			delete reasoning.type;
 			delete reasoning.level;
@@ -129,14 +118,12 @@ export function setReasoningLevelPreference(
 			reasoning.type = ReasoningType.SingleWithLevels;
 			reasoning.level = level;
 		}
-
 		if (Object.keys(reasoning).length === 0) {
 			delete defaults.reasoning;
 		} else {
 			defaults.reasoning = reasoning;
 		}
 	});
-
 	return removeRequestClear(next, ModelDefaultField.Reasoning);
 }
 
@@ -147,19 +134,15 @@ export function setHybridReasoningPreference(
 	if (enabled === undefined) {
 		return inheritRequestDefault(patch, ModelDefaultField.Reasoning);
 	}
-
 	if (!enabled) {
 		return clearRequestDefault(patch, ModelDefaultField.Reasoning);
 	}
-
-	const next = editRequestDefaults(patch, defaults => {
-		defaults.reasoning = {
-			...defaults.reasoning,
-			type: ReasoningType.HybridWithTokens,
-		};
-	});
-
-	return removeRequestClear(next, ModelDefaultField.Reasoning);
+	return removeRequestClear(
+		editRequestDefaults(patch, defaults => {
+			defaults.reasoning = { ...defaults.reasoning, type: ReasoningType.HybridWithTokens };
+		}),
+		ModelDefaultField.Reasoning
+	);
 }
 
 export function setHybridTokensPreference(
@@ -168,19 +151,16 @@ export function setHybridTokensPreference(
 ): ModelRequestPatch | undefined {
 	const next = editRequestDefaults(patch, defaults => {
 		const reasoning = { ...defaults.reasoning };
-
 		if (tokens === undefined) {
 			delete reasoning.tokens;
 		} else {
 			reasoning.tokens = tokens;
 		}
-
 		if (Object.keys(reasoning).length === 0) {
 			delete defaults.reasoning;
 		} else {
 			defaults.reasoning = reasoning;
 		}
 	});
-
 	return removeRequestClear(next, ModelDefaultField.Reasoning);
 }

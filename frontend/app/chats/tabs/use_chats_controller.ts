@@ -649,7 +649,9 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 							isLoaded: true,
 							isHydrating: false,
 							composerConfigurationRestored: true,
-							isBusy: workflowSnapshotHasActiveWork(snapshot),
+							isBusy:
+								Boolean(previous.pendingAdmission) ||
+								workflowSnapshotHasActiveWork(previous.workflowSessionSnapshot ?? snapshot),
 						};
 					});
 				} catch (tabError) {
@@ -1114,12 +1116,16 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					tabId,
 					baseSnapshot.session.defaults
 				);
+				if (!isTabLoadCurrent(tabId, loadVersion)) {
+					return;
+				}
 
 				updateTab(tabId, tab => ({
 					...tab,
 					isPersisted: true,
 					editingMessageId: null,
-					isBusy: workflowSnapshotHasActiveWork(selectedChat),
+					isBusy:
+						Boolean(tab.pendingAdmission) || workflowSnapshotHasActiveWork(tab.workflowSessionSnapshot ?? selectedChat),
 					isLoaded: true,
 					isHydrating: false,
 					composerConfigurationRestored: true,

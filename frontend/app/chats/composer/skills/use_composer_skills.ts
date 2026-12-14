@@ -338,6 +338,28 @@ export function useComposerSkills(): UseComposerSkillsResult {
 		[catalogByRefKey]
 	);
 
+	const getCurrentInstalledEnabledSkillSelections = useCallback(
+		() =>
+			getCurrentInstalledEnabledSkillRefs().map(s => {
+				return selectionForRef(s);
+			}),
+		[getCurrentInstalledEnabledSkillRefs, selectionForRef]
+	);
+	const getCurrentActiveSkillSelections = useCallback(
+		() =>
+			getCurrentActiveSkillRefs().map(s => {
+				return selectionForRef(s);
+			}),
+		[getCurrentActiveSkillRefs, selectionForRef]
+	);
+	const getCurrentInstalledActiveSkillSelections = useCallback(
+		() =>
+			getCurrentInstalledActiveSkillRefs().map(s => {
+				return selectionForRef(s);
+			}),
+		[getCurrentInstalledActiveSkillRefs, selectionForRef]
+	);
+
 	return {
 		allSkills,
 		templateSkills,
@@ -359,17 +381,8 @@ export function useComposerSkills(): UseComposerSkillsResult {
 		getCurrentActiveSkillRefs,
 		getCurrentInstalledEnabledSkillRefs,
 		getCurrentInstalledActiveSkillRefs,
-		getCurrentInstalledEnabledSkillSelections: () =>
-			getCurrentInstalledEnabledSkillRefs().map(r => {
-				return selectionForRef(r);
-			}),
-		getCurrentActiveSkillSelections: () =>
-			getCurrentActiveSkillRefs().map(r => {
-				return selectionForRef(r);
-			}),
-		getCurrentInstalledActiveSkillSelections: () =>
-			getCurrentInstalledActiveSkillRefs().map(r => {
-				return selectionForRef(r);
-			}),
+		getCurrentInstalledEnabledSkillSelections,
+		getCurrentActiveSkillSelections,
+		getCurrentInstalledActiveSkillSelections,
 	};
 }

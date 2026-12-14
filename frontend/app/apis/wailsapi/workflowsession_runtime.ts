@@ -131,7 +131,7 @@ import {
 	ApplySessionPreferencesAndSubmit,
 	CancelExecution,
 	CancelTurn,
-	CompleteCallAsError,
+	CompleteCallAsError as completeToolCallWithError,
 	ContinueTurn,
 	CreateSession,
 	DeleteSession,
@@ -964,8 +964,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 
 	async completeCallAsError(command: CompleteCallAsErrorCommand): Promise<WorkflowSessionCommandReceipt> {
 		return workflowSessionRuntimeCommandReceiptFromWails(
-			// oxlint-disable-next-line unicorn/throw-new-error
-			await CompleteCallAsError(command as Parameters<typeof CompleteCallAsError>[0]),
+			await completeToolCallWithError(command as Parameters<typeof completeToolCallWithError>[0]),
 			'CompleteCallAsError'
 		);
 	}

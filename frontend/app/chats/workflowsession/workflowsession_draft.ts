@@ -141,6 +141,7 @@ interface WorkflowInputDraft {
 	value?: unknown;
 	raw: string;
 	origin: UIWorkflowInputOrigin;
+	parseError?: string;
 }
 
 interface WorkflowModelRequirement {
@@ -323,13 +324,9 @@ export function useWorkflowSessionDraft(
 	const [limits, setLimitsState] = useState<WorkflowSubmissionLimits>();
 	const [entryRefresh, setEntryRefresh] = useState(0);
 	const [resetGeneration, setResetGeneration] = useState(0);
-	const [snapshotRestoreVersion, setSnapshotRestoreVersion] = useState(0);
 	const inputDraftRef = useRef(inputDraft);
 	const entryRequestRef = useRef(0);
 	const catalogRequestRef = useRef(0);
-	const pendingSnapshotRestoreRef = useRef<{ key: string; snapshot: WorkflowSessionDraftSnapshot } | undefined>(
-		undefined
-	);
 	const requestedSelectionRef = useRef<WorkflowSelectionRequest | undefined>(undefined);
 
 	const persistedKey = workflowSelectionKey(persistedSelection);
@@ -456,6 +453,7 @@ export function useWorkflowSessionDraft(
 			if (
 				entryLoading ||
 				entryError ||
+				currentDraft.parseError ||
 				!entry ||
 				entry.workflow.availability !== WorkflowOptionAvailability.Available
 			) {
@@ -511,24 +509,15 @@ export function useWorkflowSessionDraft(
 			active = false;
 			window.clearTimeout(timer);
 		};
-	}, [entry, entryError, entryLoading, modelRequirementKey, preparationEnabled, prepareRequest]);
-
-	useLayoutEffect(() => {
-		const pending = pendingSnapshotRestoreRef.current;
-
-		if (!pending || pending.key !== requestedKey) {
-			return;
-		}
-
-		commitInput({
-			key: draftKey,
-			value: pending.snapshot.data === undefined ? undefined : structuredClone(pending.snapshot.data),
-			raw: pending.snapshot.rawData,
-			origin: pending.snapshot.origin,
-			...(pending.snapshot.parseError ? { parseError: pending.snapshot.parseError } : {}),
-		});
-		pendingSnapshotRestoreRef.current = undefined;
-	}, [commitInput, draftKey, requestedKey, snapshotRestoreVersion]);
+	}, [
+		currentDraft.parseError,
+		entry,
+		entryError,
+		entryLoading,
+		modelRequirementKey,
+		preparationEnabled,
+		prepareRequest,
+	]);
 
 	const selectedOption = entry?.workflow ?? options.find(option => optionMatches(option, requestedSelection));
 	const selection = useMemo(
@@ -561,8 +550,12 @@ export function useWorkflowSessionDraft(
 	const hasAdditionalBusinessInput = workflowHasAdditionalInput(entryInput);
 	const additionalInput = currentPreparation?.additionalInput;
 	const resolvedValidation = additionalInputValidation(validation, additionalInput);
-	const inputValidation =
-		resolvedValidation.state === UIWorkflowAdditionalInputState.Unavailable
+	const inputValidation = currentDraft.parseError
+		? {
+				state: UIWorkflowAdditionalInputState.Invalid,
+				error: currentDraft.parseError,
+			}
+		: resolvedValidation.state === UIWorkflowAdditionalInputState.Unavailable
 			? resolvedValidation
 			: hasAdditionalBusinessInput && modelRequirementLoading
 				? {
@@ -667,6 +660,7 @@ export function useWorkflowSessionDraft(
 			...(draft.value === undefined ? {} : { data: structuredClone(draft.value) }),
 			rawData: draft.raw,
 			origin: draft.origin,
+			...(draft.parseError ? { parseError: draft.parseError } : {}),
 			destinationOverrides: structuredClone(destinationOverrides),
 			...(limits ? { limits: structuredClone(limits) } : {}),
 		};
@@ -676,12 +670,17 @@ export function useWorkflowSessionDraft(
 		(snapshot: WorkflowSessionDraftSnapshot) => {
 			const nextSelection = snapshot.selection ? structuredClone(snapshot.selection) : undefined;
 			const nextKey = workflowSelectionKey(nextSelection);
+			const nextInputSelectionKey = workflowSelectionKey(
+				nextSelection ? { workflow: nextSelection.workflow } : undefined
+			);
 
-			pendingSnapshotRestoreRef.current = {
-				key: nextKey,
-				snapshot: structuredClone(snapshot),
-			};
-			setSnapshotRestoreVersion(version => version + 1);
+			commitInput({
+				key: JSON.stringify([sessionID ?? '', nextInputSelectionKey, resetGeneration]),
+				value: snapshot.data === undefined ? undefined : structuredClone(snapshot.data),
+				raw: snapshot.rawData,
+				origin: snapshot.origin,
+				...(snapshot.parseError ? { parseError: snapshot.parseError } : {}),
+			});
 			setLocalSelection(
 				nextKey === persistedKey
 					? undefined
@@ -696,7 +695,7 @@ export function useWorkflowSessionDraft(
 			setInputModalOpen(false);
 			setLaunchState(UIWorkflowSessionLaunchState.Armed);
 		},
-		[persistedKey]
+		[commitInput, persistedKey, resetGeneration, sessionID]
 	);
 
 	const setDestinationOverrides = useCallback((overrides: WorkflowDestinationOverride[]) => {
@@ -725,7 +724,13 @@ export function useWorkflowSessionDraft(
 			try {
 				value = JSON.parse(raw);
 			} catch {
-				value = raw;
+				commitInput({
+					key: draftKey,
+					raw,
+					origin: UIWorkflowInputOrigin.Edited,
+					parseError: 'JSON input is incomplete or has invalid syntax.',
+				});
+				return;
 			}
 
 			commitInput({
@@ -767,7 +772,6 @@ export function useWorkflowSessionDraft(
 		setDestinationOverridesState([]);
 		setLimitsState(undefined);
 		setResetGeneration(value => value + 1);
-		pendingSnapshotRestoreRef.current = undefined;
 		setLaunchState(UIWorkflowSessionLaunchState.Armed);
 	}, [commitInput]);
 
@@ -818,6 +822,9 @@ export function useWorkflowSessionDraft(
 	]);
 
 	const prepareAdditionalInput = useCallback(async () => {
+		if (currentDraft.parseError) {
+			return undefined;
+		}
 		const request = await prepareRequest();
 		if (!request) {
 			return undefined;
@@ -835,7 +842,7 @@ export function useWorkflowSessionDraft(
 		});
 
 		return summary.additionalInput;
-	}, [modelRequirementKey, prepareRequest]);
+	}, [currentDraft.parseError, modelRequirementKey, prepareRequest]);
 
 	return {
 		options,

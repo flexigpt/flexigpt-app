@@ -144,6 +144,7 @@ interface EditorAreaProps {
 	onContinueAcceptedContinuation?: () => void;
 	shortcutConfig: ShortcutConfig;
 	onSubmit: (payload: EditorSubmitPayload) => Promise<void>;
+	onSubmissionAccepted?: () => void;
 	editingMessageId: string | null;
 	cancelEditing: () => void;
 	systemPrompt: SystemPromptController;
@@ -197,6 +198,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		onContinueAcceptedContinuation,
 		shortcutConfig,
 		onSubmit,
+		onSubmissionAccepted,
 		editingMessageId,
 		cancelEditing,
 		systemPrompt,
@@ -846,7 +848,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				workspace: workspace.getSelectionSnapshot(),
 				instructions: systemPrompt.selectedSessionInstructionOverrides,
 				additionalInstructions: systemPrompt.additionalSessionInstructionText,
-				includeModelDefault: systemPrompt.includeModelDefault,
+				includeModelDefault: systemPrompt.includeModelDefaultPreference,
 				renderOnlySkillRefs,
 			}),
 		[
@@ -1056,7 +1058,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					systemPrompt.selectedSessionInstructionOverrides.length > 0
 						? structuredClone(systemPrompt.selectedSessionInstructionOverrides)
 						: undefined,
-				includeModelDefault: systemPrompt.includeModelDefault,
+				includeModelDefault: systemPrompt.includeModelDefaultPreference,
 				attachedTools,
 				attachments: routedAttachments.sharedSourceAttachments,
 				...(routedAttachments.workflowAttachments.length > 0
@@ -1175,6 +1177,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 						mergeConversationToolsWithNewChoices(previous, submittedToolChoices as UIToolStoreChoice[])
 					);
 				}
+				onSubmissionAccepted?.();
 			}
 		}
 	}, [
@@ -1190,6 +1193,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		isSendButtonEnabled,
 		mcp,
 		onSubmit,
+		onSubmissionAccepted,
 		resetEditor,
 		setConversationToolsState,
 		setSubmitting,

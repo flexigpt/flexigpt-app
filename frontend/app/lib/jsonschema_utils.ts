@@ -61,8 +61,7 @@ export function tryParseJSONObject(
 	}
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters
-export function parseOptionalJSONObject<T extends object>(raw: string, fieldLabel: string): T | undefined {
+export function parseOptionalJSONObject(raw: string, fieldLabel: string): JSONObject | undefined {
 	const trimmed = raw.trim();
 	if (!trimmed) {
 		return undefined;
@@ -73,7 +72,50 @@ export function parseOptionalJSONObject<T extends object>(raw: string, fieldLabe
 		throw new Error(parsed.error);
 	}
 
-	return parsed.value as T;
+	return parsed.value;
+}
+
+function jsonPointerSegments(pointer: string): string[] {
+	return pointer === ''
+		? []
+		: pointer
+				.slice(1)
+				.split('/')
+				.map(segment => segment.replaceAll('~1', '/').replaceAll('~0', '~'));
+}
+
+export function jsonPointerValue(value: unknown, pointer: string): unknown {
+	let current = value;
+
+	for (const segment of jsonPointerSegments(pointer)) {
+		if (!isJSONObject(current) || !Object.hasOwn(current, segment)) {
+			return undefined;
+		}
+		current = current[segment];
+	}
+
+	return current;
+}
+
+/**
+ * Updates a declared object-property pointer without mutating its source.
+ * An undefined value removes the addressed property.
+ */
+export function withJSONPointerValue(value: unknown, pointer: string, nextValue: unknown): unknown {
+	const segments = jsonPointerSegments(pointer);
+	const update = (current: unknown, index: number): unknown => {
+		if (index === segments.length) {
+			return nextValue;
+		}
+
+		const source: Record<string, unknown> = isJSONObject(current) ? current : {};
+		const key = segments[index];
+		const child = update(Object.hasOwn(source, key) ? source[key] : undefined, index + 1);
+		const entries = Object.entries(source).filter(([name]) => name !== key);
+		return Object.fromEntries(child === undefined ? entries : [...entries, [key, child]]);
+	};
+
+	return update(value, 0);
 }
 
 function isStringArray(value: unknown): value is string[] {
@@ -464,8 +506,7 @@ export function buildExampleFromDraft7Schema(
 					}
 
 					while (out.length < count) {
-						// oxlint-disable-next-line unicorn/prefer-at
-						out.push(tupleExamples.length > 0 ? tupleExamples[tupleExamples.length - 1] : null);
+						out.push(tupleExamples.at(-1) ?? null);
 					}
 
 					return out;
@@ -633,8 +674,7 @@ export function normalizeStructuredJSONStringDeep(value: unknown): unknown {
 	return value;
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters
-export function normalizeStructuredDisplayObject<T extends object>(value: T): Record<string, unknown> {
+export function normalizeStructuredDisplayObject(value: object): Record<string, unknown> {
 	const normalized = normalizeStructuredJSONStringDeep(value);
 	return isRecord(normalized) ? normalized : (value as Record<string, unknown>);
 }

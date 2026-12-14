@@ -223,11 +223,13 @@ export const ComposerBox = memo(
 				: undefined;
 		const workflowPreparationBlockedReason =
 			!allowContinuationInput && !workflowDraft.inputControl.blocksSubmission
-				? (workflowDraft.preparationError ??
-					(workflowDraft.preparationReady === false
-						? workflowDraft.preparationBlockedReason ||
-							'The selected Workflow is not ready to start. Review its requirements and try again.'
-						: undefined))
+				? workflowDraft.modelRequirementLoading
+					? 'Checking the current Workflow preparation.'
+					: (workflowDraft.preparationError ??
+						(workflowDraft.preparationReady === false
+							? workflowDraft.preparationBlockedReason ||
+								'The selected Workflow is not ready to start. Review its requirements and try again.'
+							: undefined))
 				: undefined;
 
 		const enrichWorkflowSubmissionPayload = useCallback(
@@ -414,7 +416,6 @@ export const ComposerBox = memo(
 			editor?.clearMCPContext();
 			editor?.clearWorkspace();
 			editor?.setSkillStateFromMessage([], []);
-			setPreferenceScopeOverride(undefined);
 
 			const model = composerContext.resetForNewConversation();
 			systemPrompt.resetForNewConversation(model.systemPrompt);
@@ -441,23 +442,17 @@ export const ComposerBox = memo(
 					throw new Error('The message was not accepted. Your draft has been kept.');
 				}
 
-				const submittedDraftIsCurrent = editorAreaRef.current?.isDraftUnchanged(payload.draftIdentity) ?? false;
-
 				composerConfigurationRef.current = structuredClone(acceptedConfiguration);
 				preEditConfigurationRef.current = undefined;
-				if (!allowContinuationInput && submittedDraftIsCurrent) {
-					workflowDraft.clearSubmissionDraft();
-				}
 			},
-			[
-				allowContinuationInput,
-				composerContext.modelOptions,
-				enrichWorkflowSubmissionPayload,
-				isAdmissionClosed,
-				onSend,
-				workflowDraft,
-			]
+			[composerContext.modelOptions, enrichWorkflowSubmissionPayload, isAdmissionClosed, onSend]
 		);
+
+		const handleSubmissionAccepted = useCallback(() => {
+			if (!allowContinuationInput) {
+				workflowDraft.clearSubmissionDraft();
+			}
+		}, [allowContinuationInput, workflowDraft]);
 
 		useImperativeHandle(
 			ref,
@@ -513,10 +508,14 @@ export const ComposerBox = memo(
 					composerConfigurationRef.current = structuredClone(configuration);
 					preEditConfigurationRef.current = undefined;
 					const cleared = editorAreaRef.current?.acknowledgeSubmission(draftIdentity) ?? false;
+					if (cleared && !allowContinuationInput) {
+						workflowDraft.clearSubmissionDraft();
+					}
 					return cleared;
 				},
 			}),
 			[
+				allowContinuationInput,
 				composerContext,
 				loadExternalMessage,
 				resetForNewConversation,
@@ -686,6 +685,7 @@ export const ComposerBox = memo(
 					onPreparationIntentChange={requestPreparation}
 					shortcutConfig={shortcutConfig}
 					onSubmit={handleSubmit}
+					onSubmissionAccepted={handleSubmissionAccepted}
 					editingMessageId={editingMessageId}
 					cancelEditing={cancelEditingAndRestoreComposer}
 					systemPrompt={systemPrompt}

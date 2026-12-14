@@ -11,6 +11,8 @@ import {
 	getPropertiesFromJSONSchema,
 	getRequiredFromJSONSchema,
 	isJSONObject,
+	jsonPointerValue,
+	withJSONPointerValue,
 } from '@/lib/jsonschema_utils';
 import { omitManyKeys } from '@/lib/obj_utils';
 
@@ -19,11 +21,7 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import {
-	isWorkflowInputRecord,
-	workflowHasPrimaryTextDestination,
-	workflowPrimaryTextProperty,
-} from '@/chats/workflowsession/workflow_input';
+import { workflowHasPrimaryTextDestination } from '@/chats/workflowsession/workflow_input';
 
 interface WorkflowAdditionalInputModalProps {
 	isOpen: boolean;
@@ -62,55 +60,53 @@ enum BooleanFieldChoice {
 }
 
 function propertyDefinitions(description?: WorkflowEntryInput): PropertyDefinition[] {
-	if (description?.primaryTextDestination === '') {
-		return [];
-	}
-
-	const properties = getPropertiesFromJSONSchema(description?.schema);
-
-	if (!properties) {
-		const schema = getJSONObject(description?.schema);
-		const type = schema?.['type'];
-		const title = schema?.['title'];
-		const fieldDescription = schema?.['description'];
-
-		if (!schema) {
+	const primary = description?.primaryTextDestination;
+	const fields = (
+		schemaValue: unknown,
+		path: string,
+		key: string,
+		required: boolean,
+		parentTitle?: string
+	): PropertyDefinition[] => {
+		if (primary !== undefined && primary !== null && path === primary) {
 			return [];
 		}
 
+		const schema = getJSONObject(schemaValue);
+		const properties = getPropertiesFromJSONSchema(schemaValue);
+		const requiredKeys = new Set(getRequiredFromJSONSchema(schemaValue));
+		const declaredTitle = schema?.['title'];
+		const ownTitle = typeof declaredTitle === 'string' && declaredTitle.trim() ? declaredTitle : key || 'Input';
+		const title = parentTitle ? `${parentTitle} · ${ownTitle}` : ownTitle;
+
+		if (properties && Object.keys(properties).length > 0) {
+			return Object.entries(properties).flatMap(([propertyKey, property]) =>
+				fields(
+					property,
+					`${path}${propertyPath(propertyKey)}`,
+					propertyKey,
+					requiredKeys.has(propertyKey),
+					path === '' ? undefined : title
+				)
+			);
+		}
+
+		const type = schema?.['type'];
+		const fieldDescription = schema?.['description'];
 		return [
 			{
-				key: '',
-				path: '',
-				root: true,
+				key,
+				path,
+				root: path === '',
 				type: typeof type === 'string' ? type : undefined,
-				title: typeof title === 'string' && title.trim() ? title : 'Input',
+				title,
 				description: typeof fieldDescription === 'string' ? fieldDescription : undefined,
-				required: description?.required === true,
+				required,
 			},
 		];
-	}
+	};
 
-	const primaryProperty = workflowPrimaryTextProperty(description);
-	const required = new Set(getRequiredFromJSONSchema(description?.schema));
-
-	return Object.entries(properties)
-		.filter(([key]) => key !== primaryProperty)
-		.map(([key, value]) => {
-			const property = getJSONObject(value);
-			const propertyType = property?.['type'];
-			const title = property?.['title'];
-			const fieldDescription = property?.['description'];
-
-			return {
-				key,
-				path: propertyPath(key),
-				type: typeof propertyType === 'string' ? propertyType : undefined,
-				title: typeof title === 'string' && title.trim() ? title : key,
-				description: typeof fieldDescription === 'string' ? fieldDescription : undefined,
-				required: required.has(key),
-			};
-		});
+	return fields(description?.schema, '', '', description?.required === true);
 }
 
 function stateSummary(state: UIWorkflowAdditionalInputState): string {
@@ -161,28 +157,13 @@ export function WorkflowAdditionalInputModal({
 	}
 
 	const updateField = (field: PropertyDefinition, next: unknown) => {
-		if (field.root) {
-			onChange(next);
-			return;
-		}
-
-		let record: Record<string, unknown> = isJSONObject(value) ? { ...value } : {};
-
-		if (next === undefined) {
-			record = omitManyKeys(record, [field.key]);
-		} else {
-			record = {
-				...record,
-				[field.key]: next,
-			};
-		}
-		onChange(record);
+		onChange(withJSONPointerValue(value, field.path, next));
 	};
 
 	const unavailable =
 		state === UIWorkflowAdditionalInputState.Unavailable || state === UIWorkflowAdditionalInputState.Loading;
 	const rootField = preparation?.fields.find(field => field.path === '');
-	const displayError = rootField?.message ?? error;
+	const displayError = error ?? rootField?.message;
 
 	const registerField =
 		(path: string) => (element: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null) => {
@@ -210,7 +191,7 @@ export function WorkflowAdditionalInputModal({
 			}
 
 			const path = next.firstErrorPath ?? next.missingFieldPaths?.[0] ?? next.invalidFieldPaths?.[0];
-			const field = path ? fieldRefs.current.get(path) : undefined;
+			const field = path === undefined ? undefined : fieldRefs.current.get(path);
 
 			if (field) {
 				field.focus();
@@ -253,8 +234,7 @@ export function WorkflowAdditionalInputModal({
 
 							<section className="space-y-3" aria-label="Business input fields">
 								{properties.map(field => {
-									const record = isWorkflowInputRecord(value) ? value : {};
-									const fieldValue = field.root ? value : record[field.key];
+									const fieldValue = jsonPointerValue(value, field.path);
 									const preparedField = preparation?.fields.find(candidate => candidate.path === field.path);
 									const fieldError =
 										preparedField?.state === WorkflowAdditionalInputFieldState.Missing ||
@@ -263,9 +243,21 @@ export function WorkflowAdditionalInputModal({
 											: undefined;
 									const common = (
 										<>
-											<span className="text-sm font-medium">
-												{field.title}
-												{field.required ? ' required' : ''}
+											<span className="flex items-center justify-between gap-2 text-sm font-medium">
+												<span>
+													{field.title}
+													{field.required ? ' required' : ''}
+												</span>
+												<button
+													type="button"
+													className="btn btn-ghost btn-xs rounded-lg"
+													onClick={() => {
+														setStructuredDrafts(previous => omitManyKeys(previous, [field.path]));
+														updateField(field, undefined);
+													}}
+												>
+													Not supplied
+												</button>
 											</span>
 											{fieldError ? (
 												<span className="text-error mt-1 block text-xs" role="alert">
@@ -280,7 +272,7 @@ export function WorkflowAdditionalInputModal({
 
 									if (field.type === UIWorkflowJSONType.Boolean) {
 										return (
-											<label key={field.key} className="block">
+											<label key={field.path} className="block">
 												{common}
 												<select
 													ref={registerField(field.path)}
@@ -294,10 +286,10 @@ export function WorkflowAdditionalInputModal({
 													}
 													onChange={event => {
 														switch (event.currentTarget.value) {
-															case 'true':
+															case BooleanFieldChoice.True.toString():
 																updateField(field, true);
 																break;
-															case 'false':
+															case BooleanFieldChoice.False.toString():
 																updateField(field, false);
 																break;
 															default:
@@ -317,7 +309,7 @@ export function WorkflowAdditionalInputModal({
 									const numeric = field.type === UIWorkflowJSONType.Number || field.type === UIWorkflowJSONType.Integer;
 									if (numeric || field.type === UIWorkflowJSONType.String) {
 										return (
-											<label key={field.key} className="block">
+											<label key={field.path} className="block">
 												{common}
 												<input
 													type={numeric ? 'number' : 'text'}
@@ -392,6 +384,7 @@ export function WorkflowAdditionalInputModal({
 													className="btn btn-ghost btn-xs rounded-lg"
 													onClick={() => {
 														if (isJSONObject(description.schema)) {
+															setStructuredDrafts({});
 															onChange(buildExampleFromDraft7Schema(description.schema));
 														}
 													}}
@@ -420,6 +413,7 @@ export function WorkflowAdditionalInputModal({
 										}`}
 										value={rawValue}
 										onChange={event => {
+											setStructuredDrafts({});
 											onRawChange(event.currentTarget.value);
 										}}
 										placeholder="Blank omits the value. JSON null is an explicit value."

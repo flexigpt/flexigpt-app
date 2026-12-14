@@ -30,6 +30,7 @@ export interface SystemPromptController {
 	modelDefaultPrompt: string;
 	instructionSources: SystemInstructionSource[];
 	includeModelDefault: boolean;
+	includeModelDefaultPreference?: boolean;
 	selectedInstructionSourceKeys: string[];
 	selectedInstructionSkillRefs: ArtifactRef[];
 	resolvedSystemPrompt: string;
@@ -353,6 +354,7 @@ export function useSystemPrompt(args: {
 		modelDefaultPrompt,
 		instructionSources: sources,
 		includeModelDefault,
+		includeModelDefaultPreference: includePreference === 'auto' ? undefined : includePreference,
 		selectedInstructionSourceKeys,
 		selectedInstructionSkillRefs,
 		resolvedSystemPrompt,

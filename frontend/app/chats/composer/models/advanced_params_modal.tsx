@@ -47,7 +47,7 @@ import {
 	editRequestDefaults,
 	inheritRequestDefault,
 	removeRequestClear,
-} from '@/chats/composer/models/request_preferences';
+} from '@/models/model_request_preferences';
 
 interface AdvancedParamsModalProps {
 	isOpen: boolean;

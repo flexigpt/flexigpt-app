@@ -1,5 +1,3 @@
-import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
-
 import { CopyButton } from '@/components/copy_button';
 
 import { formatWorkflowCanonicalValue } from '@/chats/workflowsession/workflowsession_presentation';
@@ -32,15 +30,14 @@ function valueTypeLabel(value: unknown): string {
 }
 
 export function WorkflowValue({ value, label = 'Value' }: WorkflowValueProps) {
-	const presentationValue = redactInternalPresentationFields(value);
-	const text = formatWorkflowCanonicalValue(presentationValue);
+	const text = formatWorkflowCanonicalValue(value);
 
 	return (
 		<section className="border-base-content/10 bg-base-100 rounded-xl border p-2">
 			<div className="flex items-center justify-between gap-2">
 				<div className="flex items-center gap-2 text-xs">
 					<span className="font-medium">{label}</span>
-					<span className="text-base-content/60">{valueTypeLabel(presentationValue)}</span>
+					<span className="text-base-content/60">{valueTypeLabel(value)}</span>
 				</div>
 				{value !== undefined ? (
 					<CopyButton

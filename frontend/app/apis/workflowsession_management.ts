@@ -174,6 +174,7 @@ export class WorkflowSessionManagementAPI {
 	private readonly sessionObservers = new Map<SessionID, WorkflowSessionObserverState>();
 	private readonly runtimeEventListeners = new Set<(event: WorkflowSessionEvent) => void>();
 	private readonly observedTurnReads = new Map<string, Promise<UnifiedTurnSnapshot>>();
+	private readonly sessionReads = new Map<SessionID, Promise<UnifiedSessionReadResult>>();
 	private runtimeEventUnsubscribe: (() => void) | undefined;
 
 	constructor(api: IWorkflowSessionTransportAPI) {
@@ -463,6 +464,7 @@ export class WorkflowSessionManagementAPI {
 		this.sessionObservers.clear();
 		this.runtimeEventListeners.clear();
 		this.observedTurnReads.clear();
+		this.sessionReads.clear();
 		unsubscribe?.();
 	}
 
@@ -508,7 +510,39 @@ export class WorkflowSessionManagementAPI {
 	}
 
 	getSessionReadResult(sessionID: SessionID): Promise<UnifiedSessionReadResult> {
-		return this.api.getSessionReadResult(sessionID);
+		const existing = this.sessionReads.get(sessionID);
+		if (existing) {
+			return existing;
+		}
+
+		const read = this.api
+			.getSessionReadResult(sessionID)
+			.then(result => {
+				const state = this.sessionObservers.get(sessionID);
+				const current = state?.lastSnapshot;
+				if (result.snapshot && current && sessionSnapshotRegresses(result.snapshot, current)) {
+					return {
+						...result,
+						state: current.closing
+							? UnifiedSessionReadState.Closing
+							: current.ready
+								? UnifiedSessionReadState.Available
+								: UnifiedSessionReadState.Initializing,
+						snapshot: current,
+					};
+				}
+				if (state && result.snapshot) {
+					this.acceptSnapshot(state, result.snapshot);
+				}
+				return result;
+			})
+			.finally(() => {
+				if (this.sessionReads.get(sessionID) === read) {
+					this.sessionReads.delete(sessionID);
+				}
+			});
+		this.sessionReads.set(sessionID, read);
+		return read;
 	}
 
 	getTriggerRegistration(

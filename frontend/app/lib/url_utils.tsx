@@ -1,3 +1,5 @@
+import { omitManyKeys } from '@/lib/obj_utils';
+
 export const MessageEnterValidURL = 'Please enter a valid URL, for example: https://example.com';
 
 const isValidIPv4 = (hostname: string): boolean => {
@@ -190,16 +192,11 @@ export function createUrlFieldChangeHandler<FormState>(
 
 		setErrors(prev => {
 			const { error } = validateUrlForInput(value, e.target, options);
-			const next: FieldErrorState<FormState> = { ...prev };
-
 			if (error) {
-				next[fieldName] = error;
-			} else {
-				// oxlint-disable-next-line @typescript-eslint/no-dynamic-delete
-				delete next[fieldName];
+				return { ...prev, [fieldName]: error };
 			}
 
-			return next;
+			return omitManyKeys(prev, [fieldName]) as FieldErrorState<FormState>;
 		});
 	};
 }

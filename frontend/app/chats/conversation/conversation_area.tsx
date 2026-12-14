@@ -33,6 +33,7 @@ import {
 import { WorkflowOptionAvailability, workflowSelectionKey } from '@/spec/session/workflow_base';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
+import { jsonPointerValue } from '@/lib/jsonschema_utils';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
@@ -193,34 +194,6 @@ function sessionActionErrorMessage(error: unknown): string {
 	return workflowSessionActionFailureMessage();
 }
 
-function getMountedInputPaneSignature(
-	tabs: ChatTabState[],
-	selectedTabId: string,
-	mountedInputTabIds: ReadonlySet<string>
-): string {
-	const parts: string[] = [];
-
-	for (const tab of tabs) {
-		const shouldMount = tab.tabId === selectedTabId || tab.isBusy || mountedInputTabIds.has(tab.tabId);
-		if (!shouldMount) {
-			continue;
-		}
-
-		parts.push(
-			[
-				tab.tabId,
-				tab.tabId === selectedTabId ? '1' : '0',
-				tab.isBusy ? '1' : '0',
-				tab.isHydrating ? '1' : '0',
-				(tab.isLoaded ?? true) ? '1' : '0',
-				tab.editingMessageId ?? '',
-			].join('|')
-		);
-	}
-
-	return parts.join('||');
-}
-
 function areConversationAreaPropsEqual(prev: ConversationAreaProps, next: ConversationAreaProps): boolean {
 	if (prev.tabsRef !== next.tabsRef || prev.mountedInputTabIds !== next.mountedInputTabIds) {
 		return false;
@@ -246,10 +219,7 @@ function areConversationAreaPropsEqual(prev: ConversationAreaProps, next: Conver
 		return false;
 	}
 
-	return (
-		getMountedInputPaneSignature(prev.tabs, prev.selectedTabId, prev.mountedInputTabIds) ===
-		getMountedInputPaneSignature(next.tabs, next.selectedTabId, next.mountedInputTabIds)
-	);
+	return prev.tabs.length === next.tabs.length && prev.tabs.every((tab, index) => tab === next.tabs[index]);
 }
 
 function stripTrailingCandidateSlashes(path: string): string {
@@ -2463,9 +2433,18 @@ function ConversationAreaInner(
 				},
 				...(execution.origin.bindings ? { bindings: execution.origin.bindings } : {}),
 			};
+			const entry = await workflowSessionManagementAPI.getWorkflowEntryDescription({
+				sessionID: tab.sessionID,
+				selection: workflowSelection,
+			});
+			const primaryDestination = entry.input?.primaryTextDestination;
+			const primaryText =
+				primaryDestination === undefined || primaryDestination === null
+					? undefined
+					: jsonPointerValue(presentation.invocation.input, primaryDestination);
 
 			const loaded = loadExternalMessageForTab(tab.tabId, {
-				text: sourceMessage?.text ?? '',
+				text: sourceMessage?.text ?? (typeof primaryText === 'string' ? primaryText : ''),
 				sessionConfiguration: presentation.invocation.configuration,
 				attachmentHandles: sourceMessage?.attachments,
 				workflowSelection,
@@ -3125,6 +3104,7 @@ function ConversationAreaInner(
 			) : null}
 
 			<WorkflowSessionReviewModal
+				key={`review:${activeTabId}`}
 				isOpen={reviewOpen}
 				items={reviewItems}
 				onClose={() => {
@@ -3138,6 +3118,7 @@ function ConversationAreaInner(
 
 			{activeWorkflowSnapshot && activeTab?.sessionID ? (
 				<WorkflowTriggersModal
+					key={`triggers:${activeTab.sessionID}`}
 					isOpen={triggersOpen}
 					sessionID={activeTab.sessionID}
 					snapshot={activeWorkflowSnapshot}

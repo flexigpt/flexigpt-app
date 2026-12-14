@@ -319,6 +319,10 @@ export class AgentManagementAPI {
 		return this.agents.listAgents(request);
 	}
 
+	listAgentsForManagement(): Promise<AgentView[]> {
+		return this.agents.listAgentsForManagement();
+	}
+
 	getAgent(agent: ArtifactRef): Promise<AgentView> {
 		return this.agents.getAgent(agent);
 	}

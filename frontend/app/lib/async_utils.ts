@@ -45,17 +45,15 @@ export function raceWithAbortSignal<T>(operation: Promise<T>, signal?: AbortSign
 
 		signal.addEventListener('abort', handleAbort, { once: true });
 
-		// oxlint-disable-next-line promise/prefer-catch
-		operation.then(
-			value => {
+		void operation
+			.then(value => {
 				signal.removeEventListener('abort', handleAbort);
 				resolve(value);
-			},
-			(error: unknown) => {
+			})
+			.catch((error: unknown) => {
 				signal.removeEventListener('abort', handleAbort);
 				reject(error);
-			}
-		);
+			});
 	});
 }
 
@@ -106,19 +104,17 @@ export function withTimeout<T>(
 
 		signal?.addEventListener('abort', handleAbort, { once: true });
 
-		// oxlint-disable-next-line promise/prefer-catch
-		operation.then(
-			value => {
+		void operation
+			.then(value => {
 				settle(() => {
 					resolve(value);
 				});
-			},
-			(error: unknown) => {
+			})
+			.catch((error: unknown) => {
 				settle(() => {
 					reject(error);
 				});
-			}
-		);
+			});
 	});
 }
 

@@ -226,7 +226,8 @@ function skillOverridesFromPayload(payload: EditorSubmitPayload): {
 	const skills: ArtifactOverride[] = [];
 
 	for (const selection of payload.enabledSkillSelections ?? payload.enabledSkillRefs ?? []) {
-		const ref = artifactSelection(selection);
+		const selected: SessionArtifactSelection = selection;
+		const ref = artifactSelection(selected, selected.expectedRevision, selected.expectedDigest);
 		const key = artifactRefKey(ref);
 
 		if (seenEnabled.has(key)) {
@@ -244,7 +245,8 @@ function skillOverridesFromPayload(payload: EditorSubmitPayload): {
 	const activeByKey = new Map<string, ActiveSkillOverride>();
 
 	for (const selection of payload.activeSkillSelections ?? payload.activeSkillRefs ?? []) {
-		const ref = artifactSelection(selection);
+		const selected: SessionArtifactSelection = selection;
+		const ref = artifactSelection(selected, selected.expectedRevision, selected.expectedDigest);
 		const key = artifactRefKey(ref);
 
 		if (!activeByKey.has(key)) {
