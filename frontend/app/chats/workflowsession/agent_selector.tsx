@@ -30,7 +30,6 @@ import {
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuItemClasses,
 } from '@/components/action_trigger_chip';
-import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { HoverTip } from '@/components/hover_tip';
 
 import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
@@ -91,22 +90,6 @@ function selectionForBinding(
 		workflow: selection.workflow,
 		...(Object.keys(bindings).length > 0 ? { bindings } : {}),
 	};
-}
-
-function selectedAgentLabel(
-	binding: WorkflowBindingDescriptor,
-	selection: WorkflowSelectionRequest,
-	options: WorkflowBindingOption[]
-): string {
-	const explicit = selection.bindings?.[binding.key];
-
-	if (explicit) {
-		return (
-			options.find(option => optionKey(option) === artifactRefKey(explicit))?.displayName ?? 'Saved choice unavailable'
-		);
-	}
-
-	return binding.effective?.displayName || binding.default?.displayName || 'Workflow choice';
 }
 
 export function AgentSelector({ draft, sessionID, disabled = false, onSelectWorkflow }: AgentSelectorProps) {
@@ -219,6 +202,10 @@ export function AgentSelector({ draft, sessionID, disabled = false, onSelectWork
 		}
 	};
 
+	if (!draft.loading && agentBindings.length === 0) {
+		return null;
+	}
+
 	const triggerLabel = draft.loading
 		? 'Agent: Loading'
 		: agentBindings.length === 0
@@ -283,24 +270,21 @@ export function AgentSelector({ draft, sessionID, disabled = false, onSelectWork
 						</div>
 					) : (
 						agentBindings.map(binding => {
-							const options = mergeOptions(binding.options, loadedByBinding[binding.key]);
+							const options = mergeOptions(binding.options, loadedByBinding[binding.key]).filter(
+								option => option.availability === WorkflowOptionAvailability.Available
+							);
 							const explicit = selection?.bindings?.[binding.key];
-							const currentLabel = selection ? selectedAgentLabel(binding, selection, options) : 'Workflow choice';
 
 							return (
-								<section key={binding.key} className="border-base-content/10 bg-base-100 rounded-xl border p-2">
-									<div className="mb-2 flex min-w-0 items-start justify-between gap-2">
-										<div className="min-w-0">
-											<div className="truncate text-xs font-medium">{binding.displayName || 'Agent'}</div>
-											{binding.description ? (
-												<div className="text-base-content/60 mt-1 text-[11px]">{binding.description}</div>
-											) : null}
+								<div key={binding.key} className="space-y-1">
+									{agentBindings.length > 1 ? (
+										<div className="text-base-content/60 px-2 pt-1 text-[11px] font-semibold">
+											{binding.displayName || 'Agent'}
 										</div>
-										<span className="badge badge-ghost badge-xs">Current: {currentLabel}</span>
-									</div>
+									) : null}
 
 									{binding.allowReplacement ? (
-										<div className="space-y-1">
+										<>
 											<MenuItem
 												store={menu}
 												hideOnClick={false}
@@ -311,14 +295,13 @@ export function AgentSelector({ draft, sessionID, disabled = false, onSelectWork
 												}}
 											>
 												<span className="min-w-0 flex-1 truncate">
-													Use workflow choice
+													Use default agent
 													{binding.default?.displayName ? `: ${binding.default.displayName}` : ''}
 												</span>
 												{!explicit ? <FiCheck size={14} className="shrink-0" /> : null}
 											</MenuItem>
 
 											{options.map(option => {
-												const available = option.availability === WorkflowOptionAvailability.Available;
 												const selected = explicit && optionKey(option) === artifactRefKey(explicit);
 
 												return (
@@ -326,63 +309,34 @@ export function AgentSelector({ draft, sessionID, disabled = false, onSelectWork
 														key={optionKey(option)}
 														store={menu}
 														hideOnClick={false}
-														disabled={!available || !selection || changingBindingKey !== undefined}
+														disabled={!selection || changingBindingKey !== undefined}
 														className={actionTriggerMenuItemClasses}
-														title={option.availabilityReason}
 														onClick={() => {
-															if (available) {
-																void chooseAgent(binding, option.selection);
-															}
+															void chooseAgent(binding, option.selection);
 														}}
 													>
 														<span className="min-w-0 flex-1 truncate">{option.displayName}</span>
 														{selected ? <FiCheck size={14} className="shrink-0" /> : null}
-														{!available ? <span className="badge badge-warning badge-xs">Unavailable</span> : null}
 													</MenuItem>
 												);
 											})}
 
-											{loading && options.length === 0 ? (
+											{!loading && options.length === 0 ? (
 												<output className="text-base-content/60 block px-2 py-1 text-xs">
-													Loading compatible agents…
+													No other agents are available.
 												</output>
 											) : null}
-										</div>
+										</>
 									) : (
-										<p className="text-base-content/60 text-xs">This agent is fixed by the workflow.</p>
+										<output className="text-base-content/60 block px-2 py-1 text-xs">
+											{binding.effective?.displayName || binding.default?.displayName || 'Default agent'}
+										</output>
 									)}
-								</section>
+								</div>
 							);
 						})
 					)}
 				</ActionTriggerMenuBody>
-
-				<ComposerDropdownSelectedPanel
-					label="Current agent"
-					ariaLabel="Current agent"
-					isEmpty={agentBindings.length === 0}
-					emptyLabel="The selected workflow does not declare an agent."
-					help="Agent choices apply to the next run. Earlier results do not change."
-				>
-					{agentBindings.map(binding => {
-						const options = mergeOptions(binding.options, loadedByBinding[binding.key]);
-
-						return (
-							<div
-								key={binding.key}
-								className="bg-base-200 flex min-w-0 items-center gap-2 rounded-xl px-2 py-1 text-xs"
-							>
-								<span className="min-w-0 flex-1 truncate">
-									{binding.displayName || 'Agent'}:{' '}
-									{selection ? selectedAgentLabel(binding, selection, options) : 'Workflow choice'}
-								</span>
-								<span className="badge badge-ghost badge-xs">
-									{selection?.bindings?.[binding.key] ? 'Conversation choice' : 'Workflow choice'}
-								</span>
-							</div>
-						);
-					})}
-				</ComposerDropdownSelectedPanel>
 			</ActionTriggerMenu>
 		</div>
 	);

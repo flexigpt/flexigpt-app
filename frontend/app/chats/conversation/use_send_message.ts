@@ -53,12 +53,13 @@ interface UseSendMessageArgs {
 
 type SessionSubmissionResult = SessionConfiguration | undefined;
 
-function pendingChatSubmission(payload: EditorSubmitPayload): PendingChatSubmission {
+function pendingChatSubmission(payload: EditorSubmitPayload, authoritativeMessageCount: number): PendingChatSubmission {
 	return {
 		id: `pending-submission:${getUUIDv7()}`,
 		text: payload.text,
 		createdAt: new Date().toISOString(),
 		stage: 'sending',
+		authoritativeMessageCount,
 	};
 }
 
@@ -203,12 +204,12 @@ export function useSendMessage({
 
 	const presentSubmittedMessage = useCallback(
 		(tabID: string, payload: EditorSubmitPayload) => {
-			const submission = pendingChatSubmission(payload);
-
 			updateTab(tabID, current => {
 				if (current.pendingSubmission) {
 					return current;
 				}
+
+				const submission = pendingChatSubmission(payload, current.conversation.messages.length);
 
 				return {
 					...current,

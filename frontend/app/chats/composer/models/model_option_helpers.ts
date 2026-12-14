@@ -6,6 +6,33 @@ import { ModelDefaultField } from '@/spec/model';
 
 import { modelRefEqual } from '@/apis/model_management';
 
+function explicitTemperatureCapability(value: unknown): boolean | undefined {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) {
+		return undefined;
+	}
+
+	const capabilities = value as Record<string, unknown>;
+
+	for (const key of ['supportsTemperature', 'temperature']) {
+		if (typeof capabilities[key] === 'boolean') {
+			return capabilities[key];
+		}
+	}
+
+	for (const key of ['supportedParameters', 'parameters', 'supportedDefaults']) {
+		const values = capabilities[key];
+		if (Array.isArray(values) && values.every(v => typeof v === 'string')) {
+			return values.some(v => v.toLocaleLowerCase() === 'temperature');
+		}
+	}
+
+	return undefined;
+}
+
+export function modelSupportsTemperatureControl(model: UIModelOption): boolean {
+	return explicitTemperatureCapability(model.capabilities) ?? true;
+}
+
 export function isHybridReasoningModel(model: UIModelOption): boolean {
 	if (model.requestPatch?.clear?.includes(ModelDefaultField.Reasoning)) {
 		return false;

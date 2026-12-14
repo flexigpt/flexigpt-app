@@ -4,13 +4,20 @@ import { Link } from 'react-router';
 
 import type { SessionID } from '@/spec/session/base_core';
 import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
+import { ReasoningLevel, ReasoningType } from '@/spec/inference';
+import { ModelDefaultField } from '@/spec/model';
+import { WorkflowBindingTargetFamily } from '@/spec/session/workflow_base';
 
 import { actionTriggerChipButtonClasses, ActionTriggerChipContent } from '@/components/action_trigger_chip';
 import { HoverTip } from '@/components/hover_tip';
 
 import type { ComposerContextController } from '@/chats/composer/editor/use_editor_context_state';
 import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
+import { HybridReasoningDropdown } from '@/chats/composer/models/hybrid_reasoning_dropdown';
 import { ModelDropdown } from '@/chats/composer/models/model_dropdown';
+import { modelSupportsTemperatureControl } from '@/chats/composer/models/model_option_helpers';
+import { SingleReasoningDropdown } from '@/chats/composer/models/reasoning_levels_dropdown';
+import { TemperatureDropdown } from '@/chats/composer/models/temperature_dropdown';
 import { AgentSelector } from '@/chats/workflowsession/agent_selector';
 import { WorkflowSelector } from '@/chats/workflowsession/workflow_selector';
 
@@ -88,6 +95,22 @@ function ModelRequirementNotice({ loading }: { loading: boolean }) {
 	);
 }
 
+function AdvancedSettingsButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
+	return (
+		<HoverTip content="Advanced settings" placement="top">
+			<button
+				type="button"
+				className="btn btn-ghost btn-xs btn-circle shrink-0"
+				onClick={onClick}
+				disabled={disabled}
+				aria-label="Advanced settings"
+			>
+				<FiSliders size={14} aria-hidden="true" />
+			</button>
+		</HoverTip>
+	);
+}
+
 export function ContextBar({
 	context,
 	workflowDraft,
@@ -99,10 +122,19 @@ export function ContextBar({
 }: ContextBarProps) {
 	const modelRequirementUnknown = workflowDraft.modelRequirementLoading || workflowDraft.requiresModel === undefined;
 	const modelIsNotRequired = !modelRequirementUnknown && workflowDraft.requiresModel === false;
-
+	const selectedReasoningType =
+		context.selectedModel.reasoning?.type ?? context.selectedModel.requestPatch?.defaults?.reasoning?.type;
+	const hasAgentBinding =
+		workflowDraft.entry?.bindings.some(binding => binding.targetFamily === WorkflowBindingTargetFamily.Agent) ?? false;
+	const canShowModelPreferences = !modelRequirementUnknown && !modelIsNotRequired && context.allOptions.length > 0;
+	const hybridPreference = context.selectedModel.requestPatch?.clear?.includes(ModelDefaultField.Reasoning)
+		? false
+		: context.selectedModel.requestPatch?.defaults?.reasoning?.type === ReasoningType.HybridWithTokens
+			? true
+			: undefined;
 	return (
-		<div className="bg-base-200 mx-1 flex min-w-0 items-center gap-1 overflow-x-auto p-1 xl:mx-4">
-			<div className="flex min-w-64 flex-1 items-center gap-1">
+		<div className="bg-base-200 mx-1 grid min-w-0 grid-cols-1 gap-1 overflow-x-auto p-1 lg:grid-cols-2 xl:mx-4 xl:grid-cols-3">
+			<div className="flex min-w-0 items-center gap-1">
 				<div className="min-w-0 flex-1">
 					<WorkflowSelector
 						draft={workflowDraft}
@@ -110,61 +142,44 @@ export function ContextBar({
 						onSelectWorkflow={onSelectWorkflow}
 					/>
 				</div>
-				<HoverTip content="Advanced workflow settings" placement="top">
-					<button
-						type="button"
-						className={`${actionTriggerChipButtonClasses} shrink-0 justify-center`}
-						onClick={onOpenWorkflowSettings}
+				<AdvancedSettingsButton disabled={workflowSelectionDisabled} onClick={onOpenWorkflowSettings} />
+			</div>
+			{hasAgentBinding ? (
+				<div className="min-w-0">
+					<AgentSelector
+						draft={workflowDraft}
+						sessionID={sessionID}
 						disabled={workflowSelectionDisabled}
-						aria-label="Open advanced workflow settings"
-					>
-						<ActionTriggerChipContent
-							icon={<FiSliders size={14} />}
-							label="Advanced"
-							showChevron={false}
-							className="justify-center"
-							labelClassName="text-xs font-normal"
-						/>
-					</button>
-				</HoverTip>
-			</div>
-
-			<div className="min-w-56 flex-1">
-				<AgentSelector
-					draft={workflowDraft}
-					sessionID={sessionID}
-					disabled={workflowSelectionDisabled}
-					onSelectWorkflow={onSelectWorkflow}
-				/>
-			</div>
-
-			<div className="flex min-w-64 flex-1 items-center gap-1">
-				<div className="min-w-0 flex-1">
-					{modelIsNotRequired ? (
-						<ModelNotRequiredNotice />
-					) : context.allOptions.length > 0 ? (
-						<ModelDropdown
-							selectedModel={context.selectedModel}
-							setSelectedModel={context.handleSetSelectedModel}
-							allOptions={context.allOptions}
-							modelSelectionSource={context.modelSelectionSource}
-							onUseApplicationModel={context.useApplicationModel}
-							triggerLabelPrefix="Model"
-						/>
-					) : modelRequirementUnknown ? (
-						<ModelRequirementNotice loading={workflowDraft.modelRequirementLoading} />
-					) : (
-						<ModelSetupAction
-							unavailableReason={context.modelCatalogUnavailableReason}
-							hasCatalogError={context.modelCatalogError !== null}
-							preparationReason={workflowDraft.modelReadinessReason}
-						/>
-					)}
+						onSelectWorkflow={onSelectWorkflow}
+					/>
 				</div>
-				<HoverTip content="Advanced model settings" placement="top">
-					<button
-						type="button"
-						className={`${actionTriggerChipButtonClasses} shrink-0 justify-center`}
+			) : null}
+
+			<div className="min-w-0">
+				<div className="flex min-w-0 items-center gap-1">
+					<div className="min-w-0 flex-1">
+						{modelIsNotRequired ? (
+							<ModelNotRequiredNotice />
+						) : context.allOptions.length > 0 ? (
+							<ModelDropdown
+								selectedModel={context.selectedModel}
+								setSelectedModel={context.handleSetSelectedModel}
+								allOptions={context.allOptions}
+								modelSelectionSource={context.modelSelectionSource}
+								onUseApplicationModel={context.useApplicationModel}
+								triggerLabelPrefix="Model"
+							/>
+						) : modelRequirementUnknown ? (
+							<ModelRequirementNotice loading={workflowDraft.modelRequirementLoading} />
+						) : (
+							<ModelSetupAction
+								unavailableReason={context.modelCatalogUnavailableReason}
+								hasCatalogError={context.modelCatalogError !== null}
+								preparationReason={workflowDraft.modelReadinessReason}
+							/>
+						)}
+					</div>
+					<AdvancedSettingsButton
 						onClick={onOpenModelSettings}
 						disabled={
 							workflowSelectionDisabled ||
@@ -172,17 +187,36 @@ export function ContextBar({
 							modelRequirementUnknown ||
 							context.allOptions.length === 0
 						}
-						aria-label="Open advanced model settings"
-					>
-						<ActionTriggerChipContent
-							icon={<FiSliders size={14} />}
-							label="Advanced"
-							showChevron={false}
-							className="justify-center"
-							labelClassName="text-xs font-normal"
-						/>
-					</button>
-				</HoverTip>
+					/>
+				</div>
+				{canShowModelPreferences ? (
+					<div className="mt-1 min-w-0">
+						{selectedReasoningType === ReasoningType.HybridWithTokens ? (
+							<HybridReasoningDropdown
+								isReasoningEnabled={context.isHybridReasoningEnabled}
+								preference={hybridPreference}
+								tokens={context.selectedModel.requestPatch?.defaults?.reasoning?.tokens}
+								setIsReasoningEnabled={context.handleSetIsHybridReasoningEnabled}
+								setTokens={context.setHybridTokens}
+							/>
+						) : selectedReasoningType === ReasoningType.SingleWithLevels ? (
+							<SingleReasoningDropdown
+								reasoningLevel={
+									context.selectedModel.requestPatch?.defaults?.reasoning?.level !== ''
+										? context.selectedModel.requestPatch?.defaults?.reasoning?.level
+										: ReasoningLevel.Medium
+								}
+								levelOptions={context.reasoningLevelOptions}
+								setReasoningLevel={context.setReasoningLevel}
+							/>
+						) : modelSupportsTemperatureControl(context.selectedModel) ? (
+							<TemperatureDropdown
+								temperature={context.selectedModel.requestPatch?.defaults?.temperature}
+								setTemperature={context.setTemperature}
+							/>
+						) : null}
+					</div>
+				) : null}
 			</div>
 		</div>
 	);

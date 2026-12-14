@@ -1,23 +1,8 @@
-import { useState } from 'react';
-
-import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { IncludePreviousMessages } from '@/spec/model';
 
-import {
-	actionTriggerChipButtonClasses,
-	ActionTriggerChipContent,
-	ActionTriggerMenu,
-	ActionTriggerMenuBody,
-	actionTriggerMenuFieldCardClasses,
-	actionTriggerMenuFieldInputClasses,
-	ActionTriggerMenuHeader,
-	actionTriggerMenuHeaderRowClasses,
-	actionTriggerMenuItemClasses,
-	actionTriggerMenuMetaClasses,
-} from '@/components/action_trigger_chip';
-import { ComposerCurrentSettingPanel } from '@/components/composer_dropdown_selected_panel';
-import { HoverTip } from '@/components/hover_tip';
+import { Dropdown } from '@/components/dropdown';
 
 interface PreviousMessagesDropdownProps {
 	value: IncludePreviousMessages;
@@ -51,17 +36,36 @@ function displayOptionLabel(value: IncludePreviousMessages): string {
 }
 
 export function PreviousMessagesDropdown({ value, setValue }: PreviousMessagesDropdownProps) {
-	const menu = useMenuStore({ placement: 'top-end', focusLoop: true });
-
-	const open = useStoreState(menu, 'open');
-	const availableOptions = OPTIONS.filter(option => option !== value);
 	const [customError, setCustomError] = useState<string | null>(null);
-	const isOverride = value !== 0;
-	const triggerTone = open
-		? 'border-base-300 bg-base-300/60'
-		: isOverride
-			? 'border-secondary/50 bg-secondary/10 hover:bg-secondary/15'
-			: '';
+	const [customValue, setCustomValue] = useState(value === 'all' ? '' : String(value));
+	const selectedKey = valueToKey(value);
+	const orderedKeys = useMemo(() => {
+		const keys = OPTIONS.map(k => {
+			return valueToKey(k);
+		});
+		return keys.includes(selectedKey) ? keys : [...keys, selectedKey];
+	}, [selectedKey]);
+	const dropdownItems = useMemo(
+		() =>
+			Object.fromEntries(
+				orderedKeys.map(key => {
+					const option = key === 'all' ? 'all' : Number(key);
+					return [
+						key,
+						{
+							isEnabled: true,
+							displayName: displayOptionLabel(option),
+						},
+					];
+				})
+			),
+		[orderedKeys]
+	);
+
+	useEffect(() => {
+		// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-derived-state
+		setCustomValue(value === 'all' ? '' : String(value));
+	}, [value]);
 
 	const commitCustomValue = (rawValue: string) => {
 		const trimmed = rawValue.trim();
@@ -87,116 +91,54 @@ export function PreviousMessagesDropdown({ value, setValue }: PreviousMessagesDr
 	};
 
 	return (
-		<div className="flex w-full justify-center">
-			<div className="relative w-full">
-				<HoverTip
-					placement="top"
-					wrapperElement="div"
-					wrapperClassName="w-full"
-					content="Choose prior user-turn history."
-				>
-					<MenuButton
-						store={menu}
-						className={`${actionTriggerChipButtonClasses} w-full flex-1 justify-center ${triggerTone}`}
-					>
-						<ActionTriggerChipContent
-							label={`History: ${displayButtonValue(value)}`}
-							open={open}
-							labelClassName="min-w-0 truncate text-center text-xs font-normal"
-							className="w-full justify-center"
-						/>
-					</MenuButton>
-				</HoverTip>
+		<div className="grid grid-cols-12 items-start gap-2">
+			<label htmlFor="previous-message-history" className="label col-span-4">
+				<span className="text-sm">History</span>
+			</label>
+			<div className="col-span-8 space-y-2">
+				<Dropdown<string>
+					dropdownItems={dropdownItems}
+					orderedKeys={orderedKeys}
+					selectedKey={selectedKey}
+					onChange={key => {
+						setCustomError(null);
+						setValue(key === 'all' ? 'all' : Number(key));
+					}}
+					filterDisabled={false}
+					inlineMenu
+					title="Choose conversation history"
+					getDisplayName={key => dropdownItems[key]?.displayName ?? displayButtonValue(value)}
+				/>
 
-				<ActionTriggerMenu store={menu}>
-					<ActionTriggerMenuHeader>
-						<div className={actionTriggerMenuHeaderRowClasses}>
-							<div className="min-w-0 flex-1 truncate text-xs font-semibold">Previous user turns</div>
-							<span className={actionTriggerMenuMetaClasses}>{availableOptions.length} presets</span>
-						</div>
-					</ActionTriggerMenuHeader>
-
-					<ActionTriggerMenuBody className="min-h-0 flex-1 space-y-2 overflow-y-auto">
-						<div className="space-y-1">
-							{availableOptions.map(option => {
-								const key = valueToKey(option);
-								return (
-									<MenuItem
-										key={key}
-										className={`${actionTriggerMenuItemClasses} justify-between`}
-										onClick={() => {
-											setCustomError(null);
-											setValue(option);
-										}}
-									>
-										<span>{displayOptionLabel(option)}</span>
-									</MenuItem>
-								);
-							})}
-						</div>
-
-						<div className={actionTriggerMenuFieldCardClasses}>
-							<label htmlFor="include-previous-messages" className="block text-xs font-semibold">
-								Custom number of turns
-							</label>
-							<div className="text-base-content/60 p-1 text-[11px]">
-								Enter 0 or a whole number of previous pure user turns.
-							</div>
-							<input
-								id="include-previous-messages"
-								key={valueToKey(value)}
-								data-disable-chat-shortcuts="true"
-								type="text"
-								name="include-previous-messages"
-								inputMode="numeric"
-								autoComplete="off"
-								className={`${actionTriggerMenuFieldInputClasses} ${customError ? 'input-error' : ''}`}
-								placeholder="For example: 4"
-								defaultValue={value === 'all' ? '' : String(value)}
-								spellCheck={false}
-								aria-invalid={customError ? 'true' : undefined}
-								aria-describedby={customError ? 'previous-messages-error' : undefined}
-								onChange={() => {
-									setCustomError(null);
-								}}
-								onClick={event => {
-									event.stopPropagation();
-								}}
-								onBlur={event => {
-									commitCustomValue(event.currentTarget.value);
-								}}
-								onKeyDown={event => {
-									if (event.key !== 'Escape') {
-										event.stopPropagation();
-									}
-									if (event.key === 'Enter') {
-										event.preventDefault();
-										if (commitCustomValue(event.currentTarget.value)) {
-											menu.hide();
-										}
-									}
-								}}
-							/>
-							{customError ? (
-								<div id="previous-messages-error" role="alert" className="text-error p-1 text-[11px]">
-									{customError}
-								</div>
-							) : null}
-						</div>
-					</ActionTriggerMenuBody>
-
-					<ComposerCurrentSettingPanel
-						label="Current history"
-						value={displayOptionLabel(value)}
-						help="This controls how many earlier pure user turns are sent with the current message. Turns containing tool output are not pure user turns."
-						isDefault={value === 0}
-						onUseDefault={() => {
+				<div>
+					<label htmlFor="previous-message-history" className="text-base-content/70 block text-xs">
+						Custom number of previous user turns
+					</label>
+					<input
+						id="previous-message-history"
+						data-disable-chat-shortcuts="true"
+						type="text"
+						inputMode="numeric"
+						autoComplete="off"
+						className={`input mt-1 w-full rounded-xl ${customError ? 'input-error' : ''}`}
+						value={customValue}
+						placeholder="For example: 4"
+						spellCheck={false}
+						aria-invalid={customError ? 'true' : undefined}
+						onChange={event => {
+							setCustomValue(event.currentTarget.value);
 							setCustomError(null);
-							setValue(0);
 						}}
-						useDefaultLabel="Use current turn only"
+						onBlur={event => {
+							commitCustomValue(event.currentTarget.value);
+						}}
 					/>
-				</ActionTriggerMenu>
+					{customError ? (
+						<div role="alert" className="text-error mt-1 text-xs">
+							{customError}
+						</div>
+					) : null}
+				</div>
 			</div>
 		</div>
 	);

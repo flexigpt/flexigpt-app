@@ -5,12 +5,7 @@ import { FiAlertCircle, FiHelpCircle } from 'react-icons/fi';
 import type { CacheControlKind, OutputVerbosity } from '@/spec/inference';
 import type { ModelOutputFormat } from '@/spec/model';
 import type { UIModelOption } from '@/spec/session/ui_model';
-import {
-	OutputFormatKind,
-	OutputVerbosity as OutputVerbosityValue,
-	ReasoningSummaryStyle,
-	ReasoningType,
-} from '@/spec/inference';
+import { OutputFormatKind, OutputVerbosity as OutputVerbosityValue } from '@/spec/inference';
 import { getOutputVerbosityDisplayName } from '@/spec/inference_labels';
 import { ModelDefaultField } from '@/spec/model';
 
@@ -32,7 +27,6 @@ import {
 	getSupportedOutputFormats,
 	getTopLevelCacheControlCapabilities,
 	supportsOutputVerbosity,
-	supportsReasoningSummaryStyle,
 } from '@/lib/model_capability_helpers';
 import { parseOptionalPositiveInteger } from '@/lib/number_utils';
 
@@ -48,11 +42,8 @@ import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { ComposerContextController } from '@/chats/composer/editor/use_editor_context_state';
+import { modelSupportsTemperatureControl } from '@/chats/composer/models/model_option_helpers';
 import { PreviousMessagesDropdown } from '@/chats/composer/models/previous_messages_dropdown';
-import { HybridReasoningCheckbox } from '@/chats/composer/models/reasoning_hybrid_checkbox';
-import { SingleReasoningDropdown } from '@/chats/composer/models/reasoning_levels_dropdown';
-import { ReasoningTokensDropdown } from '@/chats/composer/models/reasoning_tokens_dropdown';
-import { TemperatureDropdown } from '@/chats/composer/models/temperature_dropdown';
 import {
 	clearRequestDefault,
 	editRequestDefaults,
@@ -64,13 +55,11 @@ interface AdvancedParamsModalProps {
 	isOpen: boolean;
 	onClose: () => void;
 	currentModel: UIModelOption;
-	effectiveReasoningEnabled?: boolean;
 	composerContext?: ComposerContextController;
 	onSave: (updatedModel: UIModelOption) => void;
 }
 
 type OutputFormatChoice = 'default' | 'text' | 'jsonSchema';
-type SummaryStyleChoice = '' | ReasoningSummaryStyle;
 type StreamChoice = 'default' | 'enabled' | 'disabled';
 type OutputVerbosityChoice = '' | OutputVerbosity;
 type CacheControlMode = 'default' | 'enabled' | 'disabled';
@@ -127,10 +116,6 @@ function getInitialOutputFormatChoice(kind: OutputFormatKind | undefined): Outpu
 	return 'default';
 }
 
-function getInitialReasoningSummaryStyle(summaryStyle: ReasoningSummaryStyle | undefined): SummaryStyleChoice {
-	return summaryStyle ?? '';
-}
-
 function parseRequestStopSequences(raw: string): string[] | undefined {
 	const values = raw.split(/\r?\n/g).filter(value => value.length > 0);
 	return values.length > 0 ? values : undefined;
@@ -156,13 +141,81 @@ function strictChoiceToValue(value: StrictChoice): boolean | undefined {
 	return undefined;
 }
 
-function hybridReasoningPreference(context: ComposerContextController): boolean | undefined {
-	const patch = context.selectedModel.requestPatch;
-	if (patch?.clear?.includes(ModelDefaultField.Reasoning)) {
-		return false;
-	}
+function TemperaturePreferenceField({
+	temperature,
+	setTemperature,
+}: {
+	temperature?: number;
+	setTemperature: (value?: number) => void;
+}) {
+	const [customError, setCustomError] = useState<string>();
+	const presetKeys = ['default', '0', '0.1', '0.5', '1'];
+	const selectedKey = temperature === undefined ? 'default' : String(temperature);
+	const orderedKeys = presetKeys.includes(selectedKey) ? presetKeys : [...presetKeys, selectedKey];
+	const dropdownItems = Object.fromEntries(
+		orderedKeys.map(key => [
+			key,
+			{
+				isEnabled: true,
+				displayName: key === 'default' ? 'Default' : Number(key).toFixed(2),
+			},
+		])
+	);
 
-	return patch?.defaults?.reasoning?.type === ReasoningType.HybridWithTokens ? true : undefined;
+	const commitCustomValue = (raw: string) => {
+		const value = raw.trim();
+		if (!value) {
+			setTemperature(undefined);
+			setCustomError(undefined);
+			return;
+		}
+
+		const parsed = Number(value);
+		if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1) {
+			setCustomError('Enter a number from 0.00 to 1.00.');
+			return;
+		}
+
+		setTemperature(parsed);
+		setCustomError(undefined);
+	};
+
+	return (
+		<div className="grid grid-cols-12 items-start gap-2">
+			<label htmlFor="advanced-temperature" className="label col-span-4">
+				<span className="text-sm">Temperature</span>
+			</label>
+			<div className="col-span-8 space-y-2">
+				<Dropdown<string>
+					dropdownItems={dropdownItems}
+					orderedKeys={orderedKeys}
+					selectedKey={selectedKey}
+					onChange={key => {
+						setCustomError(undefined);
+						setTemperature(key === 'default' ? undefined : Number(key));
+					}}
+					filterDisabled={false}
+					inlineMenu
+					title="Choose temperature"
+					getDisplayName={key => dropdownItems[key]?.displayName ?? 'Default'}
+				/>
+				<input
+					id="advanced-temperature"
+					type="number"
+					min="0"
+					max="1"
+					step="0.01"
+					className={`input w-full rounded-xl ${customError ? 'input-error' : ''}`}
+					defaultValue={temperature}
+					placeholder="Custom value from 0.00 to 1.00"
+					onBlur={event => {
+						commitCustomValue(event.currentTarget.value);
+					}}
+				/>
+				{customError ? <p className="text-error text-xs">{customError}</p> : null}
+			</div>
+		</div>
+	);
 }
 
 function HelpHint({ content }: { content: string }) {
@@ -184,21 +237,15 @@ const validateNumberField = (field: 'maxPromptLength' | 'maxOutputLength' | 'tim
 	return undefined;
 };
 
-function AdvancedParamsModalInner({
-	currentModel,
-	effectiveReasoningEnabled,
-	composerContext,
-	onSave,
-}: AdvancedParamsModalInnerProps) {
+function AdvancedParamsModalInner({ currentModel, composerContext, onSave }: AdvancedParamsModalInnerProps) {
 	const { requestClose } = useModalDialogController();
 	const maxPromptLengthInputRef = useRef<HTMLInputElement | null>(null);
 
 	const requestDefaults = currentModel.requestPatch?.defaults;
 	const requestClear = currentModel.requestPatch?.clear ?? [];
-	const selectedReasoningType =
-		composerContext?.selectedModel.requestPatch?.defaults?.reasoning?.type ??
-		composerContext?.selectedModel.reasoning?.type;
-	const hybridReasoning = selectedReasoningType === ReasoningType.HybridWithTokens;
+	const modelReasoningType = currentModel.reasoning?.type ?? currentModel.requestPatch?.defaults?.reasoning?.type;
+	const showTemperaturePreference =
+		composerContext !== undefined && modelReasoningType !== undefined && modelSupportsTemperatureControl(currentModel);
 
 	const outputVerbositySupported = supportsOutputVerbosity(currentModel.capabilities);
 	const supportedOutputFormats = useMemo(
@@ -236,37 +283,8 @@ function AdvancedParamsModalInner({
 	const supportsManualCacheControl = supportedCacheKinds.length > 0;
 	const supportsCacheKey = topLevelCacheCapabilities?.supportsKey === true;
 	const supportsAutomaticProviderCaching = effectiveCacheCapabilities?.supportsAutomaticCaching === true;
-
-	const summaryStyleSupported = supportsReasoningSummaryStyle(currentModel.capabilities);
-	const reasoningEnabled =
-		!requestClear.includes(ModelDefaultField.Reasoning) &&
-		(effectiveReasoningEnabled ?? Boolean(currentModel.reasoning));
-
 	const stopPolicy = useMemo(() => getStopSequencesPolicy(currentModel.capabilities), [currentModel.capabilities]);
-	const stopSequencesDisabledBecauseReasoning = stopPolicy.disallowedWithReasoning && reasoningEnabled;
-
-	const reasoningSummaryStyleItems: Record<SummaryStyleChoice, { isEnabled: boolean; displayName: string }> = useMemo(
-		() => ({
-			'': { isEnabled: true, displayName: 'Default' },
-			[ReasoningSummaryStyle.Auto]: {
-				isEnabled: reasoningEnabled && summaryStyleSupported,
-				displayName: 'Auto',
-			},
-			[ReasoningSummaryStyle.Concise]: {
-				isEnabled: reasoningEnabled && summaryStyleSupported,
-				displayName: 'Concise',
-			},
-			[ReasoningSummaryStyle.Detailed]: {
-				isEnabled: reasoningEnabled && summaryStyleSupported,
-				displayName: 'Detailed',
-			},
-			[ReasoningSummaryStyle.Omitted]: {
-				isEnabled: reasoningEnabled && summaryStyleSupported,
-				displayName: 'Concise (legacy default)',
-			},
-		}),
-		[reasoningEnabled, summaryStyleSupported]
-	);
+	const stopSequencesDisabledBecauseReasoning = stopPolicy.disallowedWithReasoning;
 
 	const cacheControlKindItems = useMemo(
 		() => buildCacheControlKindDropdownItems(supportedCacheKinds),
@@ -319,9 +337,6 @@ function AdvancedParamsModalInner({
 	);
 	const [cacheControlKey, setCacheControlKey] = useState(() => requestDefaults?.cacheControl?.key ?? '');
 
-	const [reasoningSummaryStyle, setReasoningSummaryStyle] = useState<SummaryStyleChoice>(() =>
-		getInitialReasoningSummaryStyle(requestDefaults?.reasoning?.summaryStyle)
-	);
 	const [outputFormatChoice, setOutputFormatChoice] = useState<OutputFormatChoice>(() =>
 		getInitialOutputFormatChoice(requestDefaults?.output?.format?.kind)
 	);
@@ -546,18 +561,6 @@ function AdvancedParamsModalInner({
 				defaults.timeoutMS = timeoutSeconds * 1000;
 			}
 
-			const reasoning = { ...defaults.reasoning };
-			if (!reasoningSummaryStyle) {
-				delete reasoning.summaryStyle;
-			} else {
-				reasoning.summaryStyle = reasoningSummaryStyle;
-			}
-			if (Object.keys(reasoning).length === 0) {
-				delete defaults.reasoning;
-			} else {
-				defaults.reasoning = reasoning;
-			}
-
 			const output = { ...defaults.output };
 
 			if (outputVerbosity) {
@@ -611,10 +614,6 @@ function AdvancedParamsModalInner({
 			}
 		});
 
-		if (reasoningSummaryStyle) {
-			requestPatch = removeRequestClear(requestPatch, ModelDefaultField.Reasoning);
-		}
-
 		if (outputFormatChoice !== 'default' || outputVerbosity) {
 			requestPatch = removeRequestClear(requestPatch, ModelDefaultField.Output);
 		}
@@ -654,7 +653,7 @@ function AdvancedParamsModalInner({
 	return (
 		<ManagementModalPanel>
 			<ModalHeader
-				title="Advanced Model Parameters"
+				title="Model settings"
 				onClose={() => {
 					requestClose();
 				}}
@@ -662,52 +661,17 @@ function AdvancedParamsModalInner({
 
 			<form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
 				<ManagementModalBody>
+					{showTemperaturePreference && composerContext ? (
+						<TemperaturePreferenceField
+							temperature={composerContext.selectedModel.requestPatch?.defaults?.temperature}
+							setTemperature={composerContext.setTemperature}
+						/>
+					) : null}
 					{composerContext ? (
-						<section className="border-base-content/10 bg-base-100 space-y-3 rounded-xl border p-3">
-							<div>
-								<h2 className="text-sm font-medium">Response behavior</h2>
-								<p className="text-base-content/60 mt-1 text-xs">
-									These choices apply to the selected model. The model itself is selected in the composer.
-								</p>
-							</div>
-
-							{hybridReasoning ? (
-								<>
-									<HybridReasoningCheckbox
-										isReasoningEnabled={composerContext.isHybridReasoningEnabled}
-										preference={hybridReasoningPreference(composerContext)}
-										setIsReasoningEnabled={composerContext.handleSetIsHybridReasoningEnabled}
-									/>
-									{composerContext.isHybridReasoningEnabled ? (
-										<ReasoningTokensDropdown
-											tokens={composerContext.selectedModel.requestPatch?.defaults?.reasoning?.tokens}
-											setTokens={composerContext.setHybridTokens}
-										/>
-									) : (
-										<TemperatureDropdown
-											temperature={composerContext.selectedModel.requestPatch?.defaults?.temperature}
-											setTemperature={composerContext.setTemperature}
-										/>
-									)}
-								</>
-							) : selectedReasoningType === ReasoningType.SingleWithLevels ? (
-								<SingleReasoningDropdown
-									reasoningLevel={composerContext.selectedModel.requestPatch?.defaults?.reasoning?.level || undefined}
-									setReasoningLevel={composerContext.setReasoningLevel}
-									levelOptions={composerContext.reasoningLevelOptions}
-								/>
-							) : (
-								<TemperatureDropdown
-									temperature={composerContext.selectedModel.requestPatch?.defaults?.temperature}
-									setTemperature={composerContext.setTemperature}
-								/>
-							)}
-
-							<PreviousMessagesDropdown
-								value={composerContext.includePreviousMessages}
-								setValue={composerContext.setIncludePreviousMessages}
-							/>
-						</section>
+						<PreviousMessagesDropdown
+							value={composerContext.includePreviousMessages}
+							setValue={composerContext.setIncludePreviousMessages}
+						/>
 					) : null}
 
 					<div className="grid grid-cols-12 items-center gap-2">
@@ -806,29 +770,6 @@ function AdvancedParamsModalInner({
 									</span>
 								</div>
 							)}
-						</div>
-					</div>
-
-					<div className="grid grid-cols-12 items-center gap-2">
-						<div className="label col-span-4">
-							<span className="text-sm">Reasoning Summary</span>
-							<HelpHint
-								content={
-									reasoningEnabled
-										? 'Default leaves reasoning summary style to source configuration and the SDK.'
-										: 'Reasoning is not currently active for this model selection.'
-								}
-							/>
-						</div>
-						<div className="col-span-8">
-							<Dropdown<SummaryStyleChoice>
-								dropdownItems={reasoningSummaryStyleItems}
-								selectedKey={reasoningSummaryStyle}
-								onChange={setReasoningSummaryStyle}
-								filterDisabled={false}
-								title="Select reasoning summary style"
-								getDisplayName={key => reasoningSummaryStyleItems[key].displayName}
-							/>
 						</div>
 					</div>
 
@@ -1153,7 +1094,6 @@ export function AdvancedParamsModal({
 	isOpen,
 	onClose,
 	currentModel,
-	effectiveReasoningEnabled,
 	composerContext,
 	onSave,
 }: AdvancedParamsModalProps) {
@@ -1170,7 +1110,6 @@ export function AdvancedParamsModal({
 			<AdvancedParamsModalInner
 				key={modelIdentity}
 				currentModel={currentModel}
-				effectiveReasoningEnabled={effectiveReasoningEnabled}
 				composerContext={composerContext}
 				onSave={onSave}
 			/>

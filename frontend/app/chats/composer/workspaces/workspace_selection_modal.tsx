@@ -21,10 +21,8 @@ import { ModalSection } from '@/components/modal/modal_section';
 
 import type { ComposerWorkspaceController } from '@/chats/composer/workspaces/use_composer_workspace';
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
-import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';
 import { WorkspaceContents } from '@/workspaces/workspace_contents';
 import { workspacePathParts } from '@/workspaces/workspace_contents_utils';
-import { WorkspaceContributionDetailsModal } from '@/workspaces/workspace_contribution_details_modal';
 import { workspaceDisplayName } from '@/workspaces/workspace_presentation';
 import { WorkspaceSource } from '@/workspaces/workspace_source';
 
@@ -34,11 +32,16 @@ interface WorkspaceSelectionModalProps {
 	state: ComposerWorkspaceController;
 	activeSkillRefs: ArtifactRef[];
 	isInputLocked?: boolean;
+	onOpenContributionDetails?: (subject: WorkspaceContributionSourceSubject) => void;
+	onOpenMCPSetup?: (target: WorkspaceMCPSetupRequest) => void;
 }
 
-interface WorkspaceMCPSetupTarget {
+export interface WorkspaceMCPSetupRequest {
 	artifact: ArtifactRef;
 	displayName: string;
+}
+
+interface WorkspaceMCPSetupTarget extends WorkspaceMCPSetupRequest {
 	status: string;
 	runtimeLoaded: boolean;
 }
@@ -118,11 +121,11 @@ function WorkspaceDirectorySelectionModalContent({
 	state,
 	activeSkillRefs,
 	isInputLocked = false,
+	onOpenContributionDetails,
+	onOpenMCPSetup,
 }: Omit<WorkspaceSelectionModalProps, 'isOpen' | 'onClose'>) {
 	const { requestClose } = useModalDialogController();
-	const [setupTarget, setSetupTarget] = useState<WorkspaceMCPSetupTarget | null>(null);
 	const [actionError, setActionError] = useState('');
-	const [viewedContribution, setViewedContribution] = useState<WorkspaceContributionSourceSubject | null>(null);
 
 	const activeSkillIDs = useMemo(() => new Set(activeSkillRefs.map(value => artifactRefKey(value))), [activeSkillRefs]);
 	const workspaceName =
@@ -169,304 +172,276 @@ function WorkspaceDirectorySelectionModalContent({
 	};
 
 	return (
-		<>
-			<div className="modal-box bg-base-200 flex max-h-[88vh] w-[calc(100%-1rem)] max-w-5xl flex-col overflow-hidden rounded-2xl p-0">
-				<ModalHeader
-					title="Workspace contents"
-					description={`Choose what ${workspaceName} adds to this conversation. Repository-relative paths are shown below.`}
-					onClose={requestClose}
-				/>
+		<div className="modal-box bg-base-200 flex max-h-[88vh] w-[calc(100%-1rem)] max-w-5xl flex-col overflow-hidden rounded-2xl p-0">
+			<ModalHeader
+				title="Workspace contents"
+				description={`Choose what ${workspaceName} adds to this conversation. Repository-relative paths are shown below.`}
+				onClose={requestClose}
+			/>
 
-				<div className="app-scrollbar-thin min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
-					{actionError ? (
-						<div className="alert alert-error rounded-2xl text-sm">
-							<FiAlertCircle size={14} />
-							<span>{actionError}</span>
-						</div>
-					) : null}
+			<div className="app-scrollbar-thin min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
+				{actionError ? (
+					<div className="alert alert-error rounded-2xl text-sm">
+						<FiAlertCircle size={14} />
+						<span>{actionError}</span>
+					</div>
+				) : null}
 
-					{state.selectionError ? (
-						<div className="alert alert-warning rounded-2xl text-sm">
-							<FiAlertCircle size={14} />
-							<span>{state.selectionError}</span>
-						</div>
-					) : null}
+				{state.selectionError ? (
+					<div className="alert alert-warning rounded-2xl text-sm">
+						<FiAlertCircle size={14} />
+						<span>{state.selectionError}</span>
+					</div>
+				) : null}
 
-					{state.changedCount > 0 ? (
-						<div className="alert alert-info rounded-2xl text-sm">
-							<FiAlertCircle size={14} />
-							<span>
-								{state.changedCount} saved item{state.changedCount === 1 ? ' has' : 's have'} changed since this
-								conversation selected them. Use Current Contents to accept the latest versions.
-							</span>
-						</div>
-					) : null}
+				{state.changedCount > 0 ? (
+					<div className="alert alert-info rounded-2xl text-sm">
+						<FiAlertCircle size={14} />
+						<span>
+							{state.changedCount} saved item{state.changedCount === 1 ? ' has' : 's have'} changed since this
+							conversation selected them. Use Current Contents to accept the latest versions.
+						</span>
+					</div>
+				) : null}
 
-					{state.workspace ? (
-						<WorkspaceSource
-							directory={state.workspace.directory.ref}
-							workspace={{
-								rootID: state.workspace.workspace.workspace.artifact.rootID,
-								artifactID: state.workspace.workspace.workspace.artifact.id,
-							}}
-						/>
-					) : null}
-
-					{state.plan ? (
-						<WorkspaceContents
-							plan={state.plan}
-							selection={{
-								selectedContextIDs: state.selectedContextIDs,
-								selectedSkillIDs: state.selectedSkillIDs,
-								selectedMCPIDs: state.selectedMCPIDs,
-								activeSkillIDs,
-							}}
-							disabled={isInputLocked}
-							onToggleContext={(context, selected) => {
-								state.toggleContext(context, selected);
-							}}
-							onToggleSkill={(skill, selected) => {
-								runAsyncAction(() => state.toggleSkill(skill, selected), 'The Skill selection could not be changed.');
-							}}
-							onSetSkillActive={(skill, active) => {
-								runAsyncAction(
-									() => state.setSkillActive(skill, active),
-									'The active Skill state could not be changed.'
-								);
-							}}
-							onToggleMCP={(server, selected) => {
-								state.toggleMCP(server, selected);
-							}}
-							onViewContext={(context: WorkspacePromptContribution) => {
-								setViewedContribution({
-									kind: 'text',
-									artifact: context.artifact,
-									title:
-										context.insert === WorkspaceInsertTarget.Instructions
-											? 'Repository instructions'
-											: 'Repository reference files',
-								});
-							}}
-							onViewSkill={(skill: WorkspaceSkill) => {
-								setViewedContribution({
-									kind: 'skill',
-									artifact: skill.artifact,
-									title: skill.displayName || skill.name,
-								});
-							}}
-							onViewMCP={server => {
-								setViewedContribution({
-									kind: 'mcp',
-									artifact: server.artifact,
-									title: server.displayName || server.name,
-								});
-							}}
-							renderMCPAction={server => {
-								const target = mcpTargetsByArtifact.get(artifactRefKey(server.artifact));
-								if (!target) {
-									return null;
-								}
-
-								return (
-									<button
-										type="button"
-										className="btn btn-sm btn-ghost rounded-xl"
-										disabled={isInputLocked || target.status !== 'available'}
-										onClick={() => {
-											setSetupTarget(target);
-										}}
-									>
-										<FiSettings size={14} />
-										Configure
-									</button>
-								);
-							}}
-						/>
-					) : (
-						<div className="text-base-content/60 rounded-2xl border border-dashed p-4 text-sm">
-							Workspace contents are not currently available.
-						</div>
-					)}
-
-					{unloadedMCPTargets.length > 0 ? (
-						<ModalSection
-							title="MCP servers needing setup"
-							description="These integrations are referenced by the Workspace but are not currently loaded."
-						>
-							<div className="space-y-2">
-								{unloadedMCPTargets.map(target => (
-									<div
-										key={artifactRefKey(target.artifact)}
-										className="border-base-content/10 bg-base-100 flex flex-col gap-3 rounded-2xl border p-3 sm:flex-row sm:items-center"
-									>
-										<div className="min-w-0 grow">
-											<div className="truncate text-sm font-medium">{target.displayName}</div>
-											<div className="text-base-content/60 mt-1 text-xs">
-												Configure this MCP server to make it available to the Workspace.
-											</div>
-										</div>
-
-										<div className="flex items-center gap-2">
-											<span
-												className={`badge badge-xs ${target.status === 'available' ? 'badge-warning' : 'badge-error'}`}
-											>
-												{target.status}
-											</span>
-											<button
-												type="button"
-												className="btn btn-sm btn-ghost rounded-xl"
-												disabled={isInputLocked || target.status !== 'available'}
-												onClick={() => {
-													setSetupTarget(target);
-												}}
-											>
-												<FiSettings size={14} />
-												Configure
-											</button>
-										</div>
-									</div>
-								))}
-							</div>
-						</ModalSection>
-					) : null}
-
-					{missingSelections.length > 0 ? (
-						<ModalSection
-							title="Saved items no longer available"
-							description="Remove unavailable saved items or refresh the Workspace before sending."
-						>
-							<div className="space-y-2">
-								{missingSelections.map(item => {
-									const path = workspacePathParts(item.ref.locator);
-
-									return (
-										<div
-											key={item.key}
-											className="border-warning/40 bg-warning/10 flex items-center gap-3 rounded-2xl border p-3"
-										>
-											<div className="min-w-0 grow">
-												<div className="flex flex-wrap items-center gap-2">
-													<div className="truncate text-sm font-medium">{missingSelectionLabel(item.ref)}</div>
-													<span className="badge badge-warning badge-xs">{item.type}</span>
-												</div>
-												{path.path ? (
-													<div className="text-base-content/60 mt-1 truncate font-mono text-xs">{path.path}</div>
-												) : null}
-											</div>
-
-											<button
-												type="button"
-												className="btn btn-ghost btn-sm text-error rounded-xl"
-												disabled={isInputLocked}
-												onClick={() => {
-													setActionError('');
-													void (async () => {
-														try {
-															await item.remove();
-														} catch (error) {
-															setActionError(
-																error instanceof Error ? error.message : 'The unavailable item could not be removed.'
-															);
-														}
-													})();
-												}}
-											>
-												<FiX size={14} />
-												Remove
-											</button>
-										</div>
-									);
-								})}
-							</div>
-						</ModalSection>
-					) : null}
-
-					{state.capabilityIssues.length > 0 ? (
-						<ModalSection
-							title="Items that need attention"
-							description="Other available Workspace content remains usable."
-						>
-							<div className="space-y-2">
-								{state.capabilityIssues.map((issue, index) => (
-									<div
-										key={`${issue.path}:${issue.type}:${issue.name || ''}:${index}`}
-										className="border-warning/40 bg-warning/10 rounded-2xl border p-3 text-sm"
-									>
-										<div className="flex flex-wrap items-center gap-2">
-											<span className="badge badge-warning badge-xs">{capabilityTypeLabel(issue.type)}</span>
-											<div className="font-medium">{issue.name || `Required ${capabilityTypeLabel(issue.type)}`}</div>
-										</div>
-										<div className="text-base-content/70 mt-1 text-xs">
-											{issue.message || `This item is currently ${issue.status}.`}
-										</div>
-									</div>
-								))}
-							</div>
-						</ModalSection>
-					) : null}
-				</div>
-
-				<ModalActions>
-					<button
-						type="button"
-						className="btn btn-ghost rounded-xl"
-						disabled={isInputLocked || state.selectionLoading}
-						onClick={() => {
-							runAsyncAction(() => state.refreshSelectedWorkspace(), 'The Workspace could not be refreshed.');
+				{state.workspace ? (
+					<WorkspaceSource
+						directory={state.workspace.directory.ref}
+						workspace={{
+							rootID: state.workspace.workspace.workspace.artifact.rootID,
+							artifactID: state.workspace.workspace.workspace.artifact.id,
 						}}
-					>
-						<FiRefreshCw size={14} />
-						Refresh Workspace
-					</button>
-					<button
-						type="button"
-						className="btn btn-ghost rounded-xl"
-						disabled={isInputLocked || state.selectionLoading || !state.plan}
-						onClick={() => {
-							runAsyncAction(
-								() => state.updateSelectionFromCurrentContents(),
-								'The current Workspace contents could not be selected.'
+					/>
+				) : null}
+
+				{state.plan ? (
+					<WorkspaceContents
+						plan={state.plan}
+						selection={{
+							selectedContextIDs: state.selectedContextIDs,
+							selectedSkillIDs: state.selectedSkillIDs,
+							selectedMCPIDs: state.selectedMCPIDs,
+							activeSkillIDs,
+						}}
+						disabled={isInputLocked}
+						onToggleContext={(context, selected) => {
+							state.toggleContext(context, selected);
+						}}
+						onToggleSkill={(skill, selected) => {
+							runAsyncAction(() => state.toggleSkill(skill, selected), 'The Skill selection could not be changed.');
+						}}
+						onSetSkillActive={(skill, active) => {
+							runAsyncAction(() => state.setSkillActive(skill, active), 'The active Skill state could not be changed.');
+						}}
+						onToggleMCP={(server, selected) => {
+							state.toggleMCP(server, selected);
+						}}
+						onViewContext={(context: WorkspacePromptContribution) => {
+							onOpenContributionDetails?.({
+								kind: 'text',
+								artifact: context.artifact,
+								title:
+									context.insert === WorkspaceInsertTarget.Instructions
+										? 'Repository instructions'
+										: 'Repository reference files',
+							});
+						}}
+						onViewSkill={(skill: WorkspaceSkill) => {
+							onOpenContributionDetails?.({
+								kind: 'skill',
+								artifact: skill.artifact,
+								title: skill.displayName || skill.name,
+							});
+						}}
+						onViewMCP={server => {
+							onOpenContributionDetails?.({
+								kind: 'mcp',
+								artifact: server.artifact,
+								title: server.displayName || server.name,
+							});
+						}}
+						renderMCPAction={server => {
+							const target = mcpTargetsByArtifact.get(artifactRefKey(server.artifact));
+							if (!target) {
+								return null;
+							}
+
+							return (
+								<button
+									type="button"
+									className="btn btn-sm btn-ghost rounded-xl"
+									disabled={isInputLocked || target.status !== 'available'}
+									onClick={() => {
+										onOpenMCPSetup?.(target);
+									}}
+								>
+									<FiSettings size={14} />
+									Configure
+								</button>
 							);
 						}}
+					/>
+				) : (
+					<div className="text-base-content/60 rounded-2xl border border-dashed p-4 text-sm">
+						Workspace contents are not currently available.
+					</div>
+				)}
+
+				{unloadedMCPTargets.length > 0 ? (
+					<ModalSection
+						title="MCP servers needing setup"
+						description="These integrations are referenced by the Workspace but are not currently loaded."
 					>
-						<FiCheck size={14} />
-						Use Current Contents
-					</button>
-					<button
-						type="button"
-						className="btn btn-primary rounded-xl"
-						onClick={() => {
-							requestClose();
-						}}
+						<div className="space-y-2">
+							{unloadedMCPTargets.map(target => (
+								<div
+									key={artifactRefKey(target.artifact)}
+									className="border-base-content/10 bg-base-100 flex flex-col gap-3 rounded-2xl border p-3 sm:flex-row sm:items-center"
+								>
+									<div className="min-w-0 grow">
+										<div className="truncate text-sm font-medium">{target.displayName}</div>
+										<div className="text-base-content/60 mt-1 text-xs">
+											Configure this MCP server to make it available to the Workspace.
+										</div>
+									</div>
+
+									<div className="flex items-center gap-2">
+										<span
+											className={`badge badge-xs ${target.status === 'available' ? 'badge-warning' : 'badge-error'}`}
+										>
+											{target.status}
+										</span>
+										<button
+											type="button"
+											className="btn btn-sm btn-ghost rounded-xl"
+											disabled={isInputLocked || target.status !== 'available'}
+											onClick={() => {
+												onOpenMCPSetup?.(target);
+											}}
+										>
+											<FiSettings size={14} />
+											Configure
+										</button>
+									</div>
+								</div>
+							))}
+						</div>
+					</ModalSection>
+				) : null}
+
+				{missingSelections.length > 0 ? (
+					<ModalSection
+						title="Saved items no longer available"
+						description="Remove unavailable saved items or refresh the Workspace before sending."
 					>
-						Done
-					</button>
-				</ModalActions>
+						<div className="space-y-2">
+							{missingSelections.map(item => {
+								const path = workspacePathParts(item.ref.locator);
+
+								return (
+									<div
+										key={item.key}
+										className="border-warning/40 bg-warning/10 flex items-center gap-3 rounded-2xl border p-3"
+									>
+										<div className="min-w-0 grow">
+											<div className="flex flex-wrap items-center gap-2">
+												<div className="truncate text-sm font-medium">{missingSelectionLabel(item.ref)}</div>
+												<span className="badge badge-warning badge-xs">{item.type}</span>
+											</div>
+											{path.path ? (
+												<div className="text-base-content/60 mt-1 truncate font-mono text-xs">{path.path}</div>
+											) : null}
+										</div>
+
+										<button
+											type="button"
+											className="btn btn-ghost btn-sm text-error rounded-xl"
+											disabled={isInputLocked}
+											onClick={() => {
+												setActionError('');
+												void (async () => {
+													try {
+														await item.remove();
+													} catch (error) {
+														setActionError(
+															error instanceof Error ? error.message : 'The unavailable item could not be removed.'
+														);
+													}
+												})();
+											}}
+										>
+											<FiX size={14} />
+											Remove
+										</button>
+									</div>
+								);
+							})}
+						</div>
+					</ModalSection>
+				) : null}
+
+				{state.capabilityIssues.length > 0 ? (
+					<ModalSection
+						title="Items that need attention"
+						description="Other available Workspace content remains usable."
+					>
+						<div className="space-y-2">
+							{state.capabilityIssues.map((issue, index) => (
+								<div
+									key={`${issue.path}:${issue.type}:${issue.name || ''}:${index}`}
+									className="border-warning/40 bg-warning/10 rounded-2xl border p-3 text-sm"
+								>
+									<div className="flex flex-wrap items-center gap-2">
+										<span className="badge badge-warning badge-xs">{capabilityTypeLabel(issue.type)}</span>
+										<div className="font-medium">{issue.name || `Required ${capabilityTypeLabel(issue.type)}`}</div>
+									</div>
+									<div className="text-base-content/70 mt-1 text-xs">
+										{issue.message || `This item is currently ${issue.status}.`}
+									</div>
+								</div>
+							))}
+						</div>
+					</ModalSection>
+				) : null}
 			</div>
 
-			<WorkspaceContributionDetailsModal
-				isOpen={viewedContribution !== null}
-				subject={viewedContribution}
-				onClose={() => {
-					setViewedContribution(null);
-				}}
-			/>
-
-			<MCPInstallationSetupModal
-				isOpen={setupTarget !== null}
-				artifact={setupTarget?.artifact ?? null}
-				displayName={setupTarget?.displayName ?? 'MCP Server'}
-				onClose={() => {
-					setSetupTarget(null);
-				}}
-				onSaved={() => {
-					runAsyncAction(
-						() => state.refreshSelectedWorkspace(),
-						'The Workspace could not be refreshed after MCP setup.'
-					);
-				}}
-			/>
-		</>
+			<ModalActions>
+				<button
+					type="button"
+					className="btn btn-ghost rounded-xl"
+					disabled={isInputLocked || state.selectionLoading}
+					onClick={() => {
+						runAsyncAction(() => state.refreshSelectedWorkspace(), 'The Workspace could not be refreshed.');
+					}}
+				>
+					<FiRefreshCw size={14} />
+					Refresh Workspace
+				</button>
+				<button
+					type="button"
+					className="btn btn-ghost rounded-xl"
+					disabled={isInputLocked || state.selectionLoading || !state.plan}
+					onClick={() => {
+						runAsyncAction(
+							() => state.updateSelectionFromCurrentContents(),
+							'The current Workspace contents could not be selected.'
+						);
+					}}
+				>
+					<FiCheck size={14} />
+					Use Current Contents
+				</button>
+				<button
+					type="button"
+					className="btn btn-primary rounded-xl"
+					onClick={() => {
+						requestClose();
+					}}
+				>
+					Done
+				</button>
+			</ModalActions>
+		</div>
 	);
 }
 

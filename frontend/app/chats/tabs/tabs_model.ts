@@ -1,12 +1,13 @@
 import type { SessionSnapshot } from '@/spec/session/base';
 import type { SessionID, TurnID } from '@/spec/session/base_core';
-import type { UIConversation } from '@/spec/session/ui_conversation';
+import type { UIConversation, UIConversationMessage } from '@/spec/session/ui_conversation';
 import type { UIWorkflowSessionPendingAdmission } from '@/spec/session/ui_workflow';
 import type {
 	UnifiedSessionSnapshot,
 	WorkflowExecutionID,
 	WorkflowSessionPreparationFailure,
 } from '@/spec/session/workflow';
+import { RoleEnum } from '@/spec/inference';
 import { UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
 
 import { generateTitle } from '@/lib/title_utils';
@@ -39,6 +40,35 @@ export interface PendingChatSubmission {
 	text: string;
 	createdAt: string;
 	stage: PendingChatSubmissionStage;
+	/**
+	 * Number of backend-authored messages that existed before the local
+	 * presentation row was added. This is presentation-only correlation.
+	 */
+	authoritativeMessageCount: number;
+}
+
+function normalizedPendingSubmissionText(value: string | undefined): string {
+	return value?.trim() ?? '';
+}
+
+/**
+ * A local submission row is replaced only by a backend-authored user message.
+ * The UI does not infer acceptance from a timer or from local execution state.
+ */
+export function pendingChatSubmissionIsAcknowledged(
+	submission: PendingChatSubmission | undefined,
+	messages: readonly UIConversationMessage[]
+): boolean {
+	if (!submission) {
+		return false;
+	}
+
+	const expectedText = normalizedPendingSubmissionText(submission.text);
+	const laterMessages = messages.slice(Math.max(0, submission.authoritativeMessageCount));
+
+	return laterMessages.some(
+		message => message.role === RoleEnum.User && normalizedPendingSubmissionText(message.uiContent) === expectedText
+	);
 }
 
 export interface ChatTabState {

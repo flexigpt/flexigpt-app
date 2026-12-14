@@ -68,6 +68,7 @@ import { useScrollRestore } from '@/chats/conversation/use_scroll_restore';
 import { useSendMessage } from '@/chats/conversation/use_send_message';
 import { MCP_APP_UI_MESSAGE_EVENT } from '@/chats/mcpapps/mcp_app_events';
 import { ChatMessage } from '@/chats/messages/message';
+import { pendingChatSubmissionIsAcknowledged } from '@/chats/tabs/tabs_model';
 import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
 import { getSessionTurnComposerState } from '@/chats/workflowsession/base_composer_state';
 import { projectSessionTurnToolActivity, sessionTurnIsActive } from '@/chats/workflowsession/base_projection';
@@ -138,7 +139,23 @@ function pendingSubmissionMessage(submission: PendingChatSubmission): UIConversa
 }
 
 function pendingSubmissionStatusLabel(submission: PendingChatSubmission): string {
-	return submission.stage === 'preparing' ? 'Preparing response' : 'Sending';
+	return submission.stage === 'preparing' ? 'Waiting for response' : 'Sending message';
+}
+
+interface WorkflowTriggerAvailability {
+	key: string;
+	hasDeclaredTriggers: boolean;
+}
+
+function workflowTriggerAvailabilityKey(
+	snapshot: UnifiedSessionSnapshot | undefined,
+	sessionID: string | undefined
+): string {
+	if (!snapshot?.selection || !sessionID) {
+		return '';
+	}
+
+	return JSON.stringify([sessionID, snapshot.selection.workflow]);
 }
 
 const DIFF_MARKDOWN_SIGNAL_PATTERN =
@@ -1063,17 +1080,73 @@ function ConversationAreaInner(
 	const [sessionActionErrorState, setSessionActionErrorState] = useState<SessionActionErrorState | null>(null);
 	const [reviewOpen, setReviewOpen] = useState(false);
 	const [triggersOpen, setTriggersOpen] = useState(false);
+	const activeWorkflowTriggerKey = workflowTriggerAvailabilityKey(activeWorkflowSnapshot, activeTab?.sessionID);
+	const [workflowTriggerAvailability, setWorkflowTriggerAvailability] = useState<WorkflowTriggerAvailability>({
+		key: '',
+		hasDeclaredTriggers: false,
+	});
+	const canManageWorkflowTriggers =
+		workflowTriggerAvailability.key === activeWorkflowTriggerKey && workflowTriggerAvailability.hasDeclaredTriggers;
 	const sessionActionError = sessionActionErrorState?.tabId === activeTabId ? sessionActionErrorState.message : null;
 	const messages = useMemo(() => {
 		const committedMessages = activeTab?.conversation?.messages ?? EMPTY_MESSAGES;
 		const pendingSubmission = activeTab?.pendingSubmission;
 
-		if (!pendingSubmission) {
+		if (!pendingSubmission || pendingChatSubmissionIsAcknowledged(pendingSubmission, committedMessages)) {
 			return committedMessages;
 		}
 
 		return [...committedMessages, pendingSubmissionMessage(pendingSubmission)];
 	}, [activeTab?.conversation?.messages, activeTab?.pendingSubmission]);
+	useEffect(() => {
+		const sessionID = activeTab?.sessionID;
+
+		if (!activeWorkflowTriggerKey || !sessionID) {
+			// oxlint-disable-next-line react/set-state-in-effect
+			setWorkflowTriggerAvailability(current =>
+				current.key === activeWorkflowTriggerKey && !current.hasDeclaredTriggers
+					? current
+					: {
+							key: activeWorkflowTriggerKey,
+							hasDeclaredTriggers: false,
+						}
+			);
+			return;
+		}
+
+		let current = true;
+
+		void workflowSessionManagementAPI
+			.getWorkflowEntryDescription({ sessionID })
+			.then(entry => {
+				if (current) {
+					setWorkflowTriggerAvailability({
+						key: activeWorkflowTriggerKey,
+						hasDeclaredTriggers: entry.triggers.length > 0,
+					});
+				}
+			})
+			.catch(() => {
+				if (current) {
+					setWorkflowTriggerAvailability({
+						key: activeWorkflowTriggerKey,
+						hasDeclaredTriggers: false,
+					});
+				}
+			});
+
+		return () => {
+			current = false;
+		};
+	}, [activeTab?.sessionID, activeWorkflowTriggerKey]);
+
+	useEffect(() => {
+		if (!canManageWorkflowTriggers) {
+			// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-chain-state-updates
+			setTriggersOpen(false);
+		}
+	}, [canManageWorkflowTriggers]);
+
 	const timelineItems = useMemo(
 		() =>
 			activeWorkflowSnapshot
@@ -2718,9 +2791,12 @@ function ConversationAreaInner(
 				sessionID: tab.sessionID,
 			});
 
+			setExecutionDetails(current =>
+				current?.tabId === activeTabId && current.executionID === executionID ? null : current
+			);
 			setReuseExecutionState({ executionID, entry });
 		},
-		[activeTabId, tabsRef, setReuseExecutionState]
+		[activeTabId, tabsRef, setReuseExecutionState, setExecutionDetails]
 	);
 
 	const reuseExecutionSettings = useCallback(
@@ -3154,7 +3230,7 @@ function ConversationAreaInner(
 								Review requests ({reviewItems.length})
 							</button>
 						) : null}
-						{activeWorkflowSnapshot && activeTab?.sessionID ? (
+						{canManageWorkflowTriggers && activeWorkflowSnapshot && activeTab?.sessionID ? (
 							<button
 								type="button"
 								className="btn btn-neutral btn-sm rounded-xl"
@@ -3436,12 +3512,14 @@ function ConversationAreaInner(
 						runSessionAction(() => toggleExecutionPause(inspectedExecution.id));
 					}}
 					onCancel={() => {
+						setExecutionDetails(null);
 						setExecutionCancellationConfirmation({
 							tabId: activeTabId,
 							executionID: inspectedExecution.id,
 						});
 					}}
 					onOpenReview={() => {
+						setExecutionDetails(null);
 						setReviewOpen(true);
 					}}
 					onExecute={item => {
@@ -3490,7 +3568,7 @@ function ConversationAreaInner(
 				}}
 			/>
 
-			{activeWorkflowSnapshot && activeTab?.sessionID ? (
+			{canManageWorkflowTriggers && activeWorkflowSnapshot && activeTab?.sessionID ? (
 				<WorkflowTriggersModal
 					key={`triggers:${activeTab.sessionID}`}
 					isOpen={triggersOpen}

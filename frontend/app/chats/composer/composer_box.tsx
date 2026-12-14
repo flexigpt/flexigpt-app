@@ -1,4 +1,13 @@
-import { forwardRef, memo, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import {
+	forwardRef,
+	memo,
+	useCallback,
+	useEffect,
+	useImperativeHandle,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from 'react';
 
 import type { ArtifactRef } from '@/spec/artifact';
 import type { AttachmentsDroppedPayload } from '@/spec/attachment';
@@ -12,7 +21,6 @@ import type {
 	WorkflowEntryDestination,
 	WorkflowSelectionRequest,
 } from '@/spec/session/workflow_base';
-import { ReasoningType } from '@/spec/inference';
 import {
 	UIWorkflowInputOrigin,
 	UIWorkflowSessionLaunchState,
@@ -47,10 +55,7 @@ import {
 } from '@/chats/workflowsession/base_configuration';
 import { WorkflowAdditionalInputModal } from '@/chats/workflowsession/workflow_additional_input_modal';
 import { WorkflowAdvancedSettingsModal } from '@/chats/workflowsession/workflow_advanced_settings_modal';
-import { WorkflowDestinationPreferencesModal } from '@/chats/workflowsession/workflow_destination_preferences_modal';
 import { workflowInputJSON } from '@/chats/workflowsession/workflow_input';
-import { WorkflowLimitsModal } from '@/chats/workflowsession/workflow_limits_modal';
-import { WorkflowParticipantTargetsModal } from '@/chats/workflowsession/workflow_participant_targets_modal';
 import { useWorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
 import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_intent';
 
@@ -205,11 +210,8 @@ export const ComposerBox = memo(
 		const restoreGuardRef = useRef(new RestoreRequestGuard());
 		const composerContext = useComposerContextState();
 		const [preferenceScopeOverride, setPreferenceScopeOverride] = useState<UIWorkflowSessionPreferenceScope>();
-		const [participantTargetsOpen, setParticipantTargetsOpen] = useState(false);
-		const [limitsOpen, setLimitsOpen] = useState(false);
 		const [workflowSettingsOpen, setWorkflowSettingsOpen] = useState(false);
 		const [modelSettingsOpen, setModelSettingsOpen] = useState(false);
-		const [destinationPreferencesOpen, setDestinationPreferencesOpen] = useState(false);
 		const [destinationConfigurationScope, setDestinationConfigurationScope] = useState<DestinationConfigurationScope>();
 		const systemPrompt = useSystemPrompt({
 			// Workflow-owned business input is local composer state. It is not
@@ -262,11 +264,22 @@ export const ComposerBox = memo(
 							: undefined))
 				: undefined;
 
+		useEffect(() => {
+			if (workflowDraft.inputModalOpen) {
+				// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
+				setWorkflowSettingsOpen(false);
+				// oxlint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
+				setModelSettingsOpen(false);
+			}
+		}, [workflowDraft.inputModalOpen]);
+
 		const enrichWorkflowSubmissionPayload = useCallback(
 			(payload: EditorSubmitPayload, forPreparation = false): EditorSubmitPayload => {
 				const nonSessionSkillRefs = normalizeSkillRefs([...(payload.nonSessionSkillRefs ?? [])]);
 				const workflowData = allowContinuationInput ? undefined : workflowDraft.dataForSubmission(payload.text);
-				const selectedWorkflow = forPreparation ? workflowDraft.selection : workflowDraft.submissionSelection;
+				const selectedWorkflow = forPreparation
+					? workflowDraft.selection
+					: (workflowDraft.submissionSelection ?? (sessionID === undefined ? workflowDraft.selection : undefined));
 
 				return {
 					...payload,
@@ -288,6 +301,7 @@ export const ComposerBox = memo(
 				composerContext.historySelection,
 				composerContext.modelSelectionSource,
 				preferenceScope,
+				sessionID,
 				workflowDraft,
 			]
 		);
@@ -520,9 +534,6 @@ export const ComposerBox = memo(
 			workflowDraft.reset();
 			preEditWorkflowDraftRef.current = undefined;
 			preEditEditorDraftRef.current = undefined;
-			setParticipantTargetsOpen(false);
-			setLimitsOpen(false);
-			setDestinationPreferencesOpen(false);
 			setWorkflowSettingsOpen(false);
 			setModelSettingsOpen(false);
 			setDestinationConfigurationScope(undefined);
@@ -644,17 +655,6 @@ export const ComposerBox = memo(
 				workflowDraft,
 			]
 		);
-		const preparationKey = JSON.stringify({
-			model: composerContext.modelOptions.model,
-			requestPatch: composerContext.modelOptions.requestPatch,
-			modelSource: composerContext.modelSelectionSource,
-			history: composerContext.includePreviousMessages,
-			workflow: workflowDraft.selection,
-			workflowInput: workflowDraft.rawData,
-			destinationOverrides: workflowDraft.destinationOverrides,
-			limits: workflowDraft.limits,
-			preferenceScope,
-		});
 		const requestPreparation = useCallback(() => {
 			workflowDraft.requestPreparation();
 		}, [workflowDraft]);
@@ -678,10 +678,6 @@ export const ComposerBox = memo(
 			}
 		}, [canSelectMessageWorkflow, messageWorkflow, onSelectWorkflow, sessionID, workflowDraft]);
 
-		const selectedReasoningType =
-			composerContext.selectedModel.requestPatch?.defaults?.reasoning?.type ??
-			composerContext.selectedModel.reasoning?.type;
-
 		return (
 			<div className="bg-base-200 flex w-full min-w-0 flex-col overflow-hidden">
 				<div className="shrink-0">
@@ -693,11 +689,15 @@ export const ComposerBox = memo(
 						sessionID={sessionID}
 						onOpenWorkflowSettings={() => {
 							if (!allowContinuationInput) {
+								workflowDraft.closeInputModal();
+								setModelSettingsOpen(false);
 								setWorkflowSettingsOpen(true);
 							}
 						}}
 						onOpenModelSettings={() => {
 							if (!allowContinuationInput) {
+								workflowDraft.closeInputModal();
+								setWorkflowSettingsOpen(false);
 								setModelSettingsOpen(true);
 							}
 						}}
@@ -762,7 +762,6 @@ export const ComposerBox = memo(
 					submissionMode={allowContinuationInput ? 'continuation' : 'message'}
 					continuationCanContinue={continuationCanContinue}
 					isInputLocked={isHydrating || isAdmissionClosed}
-					preparationKey={preparationKey}
 					submissionBlockedReason={
 						destinationConfigurationScope
 							? `Save or discard custom settings for ${destinationConfigurationScope.destination.displayName}.`
@@ -816,24 +815,17 @@ export const ComposerBox = memo(
 						setWorkflowSettingsOpen(false);
 					}}
 					workflowDraft={workflowDraft}
+					sessionID={sessionID}
 					rememberForConversation={preferenceScope === UIWorkflowSessionPreferenceScope.Session}
 					onRememberForConversationChange={remember => {
 						setPreferenceScopeOverride(
 							remember ? UIWorkflowSessionPreferenceScope.Session : UIWorkflowSessionPreferenceScope.Execution
 						);
 					}}
-					onOpenParticipants={() => {
-						setWorkflowSettingsOpen(false);
-						setParticipantTargetsOpen(true);
-					}}
-					onOpenStepSettings={() => {
-						setWorkflowSettingsOpen(false);
-						setDestinationPreferencesOpen(true);
-					}}
-					onOpenLimits={() => {
-						setWorkflowSettingsOpen(false);
-						setLimitsOpen(true);
-					}}
+					onSelectWorkflow={onSelectWorkflow}
+					onPersistDestinationPreferences={onPersistWorkflowDestinationPreferences}
+					onCaptureDestinationConfiguration={captureWorkflowDestinationConfiguration}
+					onEditDestinationConfiguration={editDestinationConfiguration}
 					disabled={isHydrating || isAdmissionClosed || hasPendingAdmission || allowContinuationInput}
 				/>
 
@@ -843,11 +835,6 @@ export const ComposerBox = memo(
 						setModelSettingsOpen(false);
 					}}
 					currentModel={composerContext.selectedModel}
-					effectiveReasoningEnabled={
-						selectedReasoningType === ReasoningType.HybridWithTokens
-							? composerContext.isHybridReasoningEnabled
-							: Boolean(selectedReasoningType)
-					}
 					composerContext={composerContext}
 					onSave={composerContext.applyAdvancedModel}
 				/>
@@ -867,38 +854,6 @@ export const ComposerBox = memo(
 					onReset={workflowDraft.resetData}
 					onRetry={workflowDraft.reloadOptions}
 					onClose={workflowDraft.closeInputModal}
-				/>
-
-				<WorkflowParticipantTargetsModal
-					isOpen={participantTargetsOpen && isActive && isVisible}
-					sessionID={sessionID}
-					draft={workflowDraft}
-					onSelectWorkflow={onSelectWorkflow}
-					excludeAgentBindings
-					onClose={() => {
-						setParticipantTargetsOpen(false);
-					}}
-				/>
-
-				<WorkflowDestinationPreferencesModal
-					isOpen={destinationPreferencesOpen && isActive && isVisible}
-					sessionID={sessionID}
-					draft={workflowDraft}
-					onPersist={onPersistWorkflowDestinationPreferences}
-					onCaptureConfiguration={captureWorkflowDestinationConfiguration}
-					onEditConfiguration={editDestinationConfiguration}
-					onClose={() => {
-						setDestinationPreferencesOpen(false);
-					}}
-				/>
-
-				<WorkflowLimitsModal
-					isOpen={limitsOpen && isActive && isVisible}
-					value={workflowDraft.limits}
-					onChange={workflowDraft.setLimits}
-					onClose={() => {
-						setLimitsOpen(false);
-					}}
 				/>
 			</div>
 		);

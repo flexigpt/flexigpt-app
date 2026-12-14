@@ -26,6 +26,7 @@ import {
 	isScratchTab,
 	MAX_TABS,
 	normalizeTabsForInvariants,
+	pendingChatSubmissionIsAcknowledged,
 	sanitizeConversationTitle,
 	toTimestampMap,
 } from '@/chats/tabs/tabs_model';
@@ -496,6 +497,13 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				const acknowledgedExecutionNowVisible =
 					previous.pendingExecutionID !== undefined &&
 					sessionSnapshot.workflow.executions.some(execution => execution.id === previous.pendingExecutionID);
+				const pendingSubmissionAcknowledged = pendingChatSubmissionIsAcknowledged(
+					previous.pendingSubmission,
+					projectedConversation.messages
+				);
+				const acceptedSubmissionHasNoVisibleUserMessage =
+					Boolean(previous.pendingSubmission && !previous.pendingSubmission.text.trim()) &&
+					(acknowledgedTurnNowVisible || acknowledgedExecutionNowVisible);
 
 				return {
 					...previous,
@@ -516,7 +524,9 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					pendingTurnID: acknowledgedTurnNowVisible ? undefined : previous.pendingTurnID,
 					pendingExecutionID: acknowledgedExecutionNowVisible ? undefined : previous.pendingExecutionID,
 					pendingSubmission:
-						acknowledgedTurnNowVisible || acknowledgedExecutionNowVisible ? undefined : previous.pendingSubmission,
+						pendingSubmissionAcknowledged || acceptedSubmissionHasNoVisibleUserMessage
+							? undefined
+							: previous.pendingSubmission,
 					pendingTitle: pendingTitleAcknowledged ? undefined : pendingTitle,
 					runtimeError: undefined,
 				};
@@ -549,6 +559,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					...(read.state === UnifiedSessionReadState.Deleted || read.state === UnifiedSessionReadState.Unavailable
 						? {
 								pendingAdmission: undefined,
+								pendingSubmission: undefined,
 								pendingExecutionID: undefined,
 								pendingTurnID: undefined,
 							}
@@ -585,6 +596,8 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 						sessionLifecycle: UIWorkflowSessionViewLifecycle.Deleted,
 						isBusy: false,
 						isHydrating: false,
+						pendingAdmission: undefined,
+						pendingSubmission: undefined,
 						runtimeError: 'This conversation was deleted.',
 					}));
 				} else if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Unavailable) {
@@ -593,6 +606,8 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 						sessionLifecycle: UIWorkflowSessionViewLifecycle.Unavailable,
 						isBusy: false,
 						isHydrating: false,
+						pendingAdmission: undefined,
+						pendingSubmission: undefined,
 						runtimeError: 'This conversation is unavailable.',
 					}));
 				} else if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Initializing) {

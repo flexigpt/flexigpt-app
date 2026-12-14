@@ -68,20 +68,6 @@ export function WorkflowSelector({ draft, disabled = false, onSelectWorkflow }: 
 		(draft.loading ? 'Loading workflows' : draft.selection ? 'Selected workflow is unavailable' : 'Choose a workflow');
 	const firstAvailable = visibleOptions.find(option => option.availability === WorkflowOptionAvailability.Available);
 
-	const entryInputSummary =
-		draft.entry?.input?.available === true
-			? draft.entry.input.required
-				? 'Additional business input is required.'
-				: 'Additional business input is optional.'
-			: 'No additional business input.';
-	const participantNames =
-		draft.entry?.participants
-			.map(participant => participant.displayName.trim() || 'Participant')
-			.filter((value, index, values) => values.indexOf(value) === index) ?? [];
-	const attachmentDestination = draft.entry?.attachmentDestinations.find(
-		destination => destination.default
-	)?.displayName;
-
 	const chooseWorkflow = (selection: WorkflowSelectionRequest) => {
 		if (disabled || selecting) {
 			return;
@@ -241,19 +227,6 @@ export function WorkflowSelector({ draft, disabled = false, onSelectWorkflow }: 
 					isEmpty={!selected}
 					help="This workflow is used for the next run. Earlier results do not change."
 				>
-					{draft.entry ? (
-						<section className="border-base-content/10 bg-base-100 space-y-1 rounded-xl border p-2 text-xs">
-							<div className="font-medium">Entry requirements</div>
-							<div className="text-base-content/70">{entryInputSummary}</div>
-							{participantNames.length > 0 ? (
-								<div className="text-base-content/70 wrap-break-word">Participants: {participantNames.join(', ')}</div>
-							) : null}
-							{attachmentDestination ? (
-								<div className="text-base-content/70">Default attachment destination: {attachmentDestination}</div>
-							) : null}
-						</section>
-					) : null}
-
 					<div className="bg-base-200 flex min-w-0 items-center gap-2 rounded-xl px-2 py-1">
 						<FiGitBranch size={13} className="shrink-0" />
 						<span className="min-w-0 flex-1 truncate text-xs font-medium">{label}</span>

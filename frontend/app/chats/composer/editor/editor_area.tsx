@@ -138,7 +138,6 @@ interface EditorAreaProps {
 	submissionBlockedReason?: string;
 	onDraftTextChange: (text: string) => void;
 	onPreparationIntentChange?: () => void;
-	preparationKey: string;
 	submissionMode?: 'message' | 'continuation';
 	continuationCanContinue?: boolean;
 	acceptedContinuation?: Continuation;
@@ -193,7 +192,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		submissionBlockedReason,
 		onDraftTextChange,
 		onPreparationIntentChange,
-		preparationKey,
 		isActive,
 		isVisible,
 		submissionMode = 'message',
@@ -868,10 +866,10 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		setWebSearchTemplates,
 		workspace,
 	]);
+
 	const getDraftIdentity = useCallback(
 		() =>
 			JSON.stringify({
-				preparationKey,
 				document: editor.children,
 				attachments,
 				attachmentHandles,
@@ -889,8 +887,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				includeModelDefault: systemPrompt.includeModelDefaultPreference,
 				renderOnlySkillRefs,
 			}),
+		// Preparation updates are backend-readiness updates. They must not
+		// make an unchanged authored draft look newer than an accepted send.
 		[
-			preparationKey,
 			editor,
 			attachments,
 			attachmentHandles,

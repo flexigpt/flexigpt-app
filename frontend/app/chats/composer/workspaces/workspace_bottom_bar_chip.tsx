@@ -27,9 +27,13 @@ import type {
 	ComposerWorkspaceCandidate,
 	ComposerWorkspaceController,
 } from '@/chats/composer/workspaces/use_composer_workspace';
+import type { WorkspaceMCPSetupRequest } from '@/chats/composer/workspaces/workspace_selection_modal';
+import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
 import { WorkspaceDirectorySelectionModal } from '@/chats/composer/workspaces/workspace_selection_modal';
 import { workflowSessionLabels } from '@/chats/workflowsession/workflowsession_presentation';
+import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';
 import { getWorkspaceContentCounts } from '@/workspaces/workspace_contents_utils';
+import { WorkspaceContributionDetailsModal } from '@/workspaces/workspace_contribution_details_modal';
 import { WorkspaceDirectoryRegistrationModal } from '@/workspaces/workspace_directory_registration_modal';
 import { workspaceDisplayName as formatWorkspaceDisplayName } from '@/workspaces/workspace_presentation';
 
@@ -127,6 +131,8 @@ function WorkspaceBottomBarChipContent({
 	const [isDirectoryRegistrationOpen, setIsDirectoryRegistrationOpen] = useState(false);
 	const [isSelectionOpen, setIsSelectionOpen] = useState(false);
 	const [actionError, setActionError] = useState<string | null>(null);
+	const [viewedContribution, setViewedContribution] = useState<WorkspaceContributionSourceSubject | null>(null);
+	const [mcpSetupTarget, setMCPSetupTarget] = useState<WorkspaceMCPSetupRequest | null>(null);
 
 	const visibleWorkspaces = useMemo(
 		() => state.workspaces.filter(candidate => candidateMatchesSearch(candidate, search)),
@@ -418,6 +424,38 @@ function WorkspaceBottomBarChipContent({
 				state={state}
 				activeSkillRefs={activeSkillRefs}
 				isInputLocked={isInputLocked}
+				onOpenContributionDetails={subject => {
+					setIsSelectionOpen(false);
+					setViewedContribution(subject);
+				}}
+				onOpenMCPSetup={target => {
+					setIsSelectionOpen(false);
+					setMCPSetupTarget(target);
+				}}
+			/>
+
+			<WorkspaceContributionDetailsModal
+				isOpen={viewedContribution !== null}
+				subject={viewedContribution}
+				onClose={() => {
+					setViewedContribution(null);
+				}}
+			/>
+
+			<MCPInstallationSetupModal
+				isOpen={mcpSetupTarget !== null}
+				artifact={mcpSetupTarget?.artifact ?? null}
+				displayName={mcpSetupTarget?.displayName ?? 'MCP server'}
+				onClose={() => {
+					setMCPSetupTarget(null);
+				}}
+				onSaved={() => {
+					void state.refreshSelectedWorkspace().catch((error: unknown) => {
+						setActionError(
+							error instanceof Error ? error.message : 'The Workspace could not be refreshed after setup.'
+						);
+					});
+				}}
 			/>
 		</div>
 	);
