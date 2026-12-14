@@ -181,7 +181,7 @@ func (s *Store) writeBaseDocument(
 	id := value.ID
 	copyValue := cloneBaseSession(value)
 	document := sessionDocument{
-		SchemaVersion: workflowsessionRuntime.SchemaVersion,
+		SchemaVersion: basesession.SchemaVersion,
 		Kind:          sessionDocumentKindSession,
 		SessionID:     id,
 		Base:          &copyValue,
@@ -346,7 +346,7 @@ func (p *BasePersistence) HandleBaseSessionTombstone(
 	}
 
 	document := sessionDocument{
-		SchemaVersion: workflowsessionRuntime.SchemaVersion,
+		SchemaVersion: basesession.SchemaVersion,
 		Kind:          sessionDocumentKindDeleted,
 		SessionID:     tombstone.SessionID,
 		DeletedAt:     &deletedAt,

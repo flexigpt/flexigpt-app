@@ -40,7 +40,7 @@ func BuildWorkflowProjection(
 	session Session,
 ) WorkflowProjection {
 	output := WorkflowProjection{
-		SchemaVersion:          SchemaVersion,
+		SchemaVersion:          basesession.SchemaVersion,
 		SessionID:              session.ID,
 		SessionRevision:        session.WorkflowRevision,
 		Activities:             []Activity{},

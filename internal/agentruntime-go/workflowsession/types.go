@@ -9,8 +9,6 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
-const SchemaVersion = "session-runtime/workflowsession"
-
 type (
 	ExecutionID         string
 	ActivityID          string

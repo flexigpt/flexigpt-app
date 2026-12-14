@@ -72,7 +72,7 @@ func (s *Store) writeDocument(session workflowsessionRuntime.Session) error {
 		workflowsessionRuntime.StateFromSession(session),
 	)
 	doc := sessionDocument{
-		SchemaVersion: workflowsessionRuntime.SchemaVersion,
+		SchemaVersion: basesession.SchemaVersion,
 		Kind:          sessionDocumentKindSession,
 		SessionID:     session.ID,
 		Base:          &base,
@@ -160,7 +160,7 @@ func sessionListItemForDocument(
 
 func (s *Store) writeIndexItem(item SessionListItem) error {
 	record := sessionIndexRecord{
-		SchemaVersion: workflowsessionRuntime.SchemaVersion,
+		SchemaVersion: basesession.SchemaVersion,
 		Item:          item,
 	}
 	filename, err := stableSessionFilename(item.ID, indexExtension)
@@ -221,7 +221,7 @@ func (s *Store) readIndexFile(filename string) (sessionIndexRecord, error) {
 	); err != nil {
 		return sessionIndexRecord{}, err
 	}
-	if record.SchemaVersion != workflowsessionRuntime.SchemaVersion {
+	if record.SchemaVersion != basesession.SchemaVersion {
 		return sessionIndexRecord{}, fmt.Errorf("%w: unsupported index schema", ErrInvalidDocument)
 	}
 	if err := validateStoreSessionID(record.Item.ID); err != nil {
@@ -417,7 +417,7 @@ func validateStoreSessionIDText(id string) error {
 }
 
 func validateStoreDocument(doc sessionDocument) error {
-	if doc.SchemaVersion != workflowsessionRuntime.SchemaVersion {
+	if doc.SchemaVersion != basesession.SchemaVersion {
 		return fmt.Errorf("%w: unsupported schema version %q", ErrInvalidDocument, doc.SchemaVersion)
 	}
 	if err := validateStoreSessionID(doc.SessionID); err != nil {
