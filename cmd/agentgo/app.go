@@ -115,7 +115,7 @@ func newApp() *App {
 		app.dataBasePath,
 		storageName(topology.ApplicationStorageSettingsDirectory),
 	)
-	app.sessionsDirPath = filepath.Join(app.dataBasePath, "sessions_v4")
+	app.sessionsDirPath = filepath.Join(app.dataBasePath, "workflowsessions_v1")
 	app.artifactStoreDirPath = filepath.Join(
 		app.dataBasePath,
 		storageName(

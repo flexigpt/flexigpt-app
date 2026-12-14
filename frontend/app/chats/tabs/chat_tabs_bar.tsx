@@ -313,7 +313,7 @@ function ChatTabsBarContent({
 				<HoverTip
 					content={
 						tabs.length >= maxTabs
-							? `New conversation (reuses the scratch tab at the ${maxTabs}-tab limit)`
+							? `${workflowSessionLabels.new} (reuses the scratch tab at the ${maxTabs}-tab limit)`
 							: workflowSessionLabels.new
 					}
 					placement="left"

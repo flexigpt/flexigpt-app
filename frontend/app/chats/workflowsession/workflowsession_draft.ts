@@ -57,7 +57,6 @@ export interface WorkflowSessionDraftSnapshot {
 	rawData: string;
 	selectionChanged: boolean;
 	origin: UIWorkflowInputOrigin;
-	parseError?: string;
 	destinationOverrides: WorkflowDestinationOverride[];
 	limits?: WorkflowSubmissionLimits;
 }
@@ -141,7 +140,6 @@ interface WorkflowInputDraft {
 	value?: unknown;
 	raw: string;
 	origin: UIWorkflowInputOrigin;
-	parseError?: string;
 }
 
 interface WorkflowModelRequirement {
@@ -453,7 +451,6 @@ export function useWorkflowSessionDraft(
 			if (
 				entryLoading ||
 				entryError ||
-				currentDraft.parseError ||
 				!entry ||
 				entry.workflow.availability !== WorkflowOptionAvailability.Available
 			) {
@@ -509,15 +506,7 @@ export function useWorkflowSessionDraft(
 			active = false;
 			window.clearTimeout(timer);
 		};
-	}, [
-		currentDraft.parseError,
-		entry,
-		entryError,
-		entryLoading,
-		modelRequirementKey,
-		preparationEnabled,
-		prepareRequest,
-	]);
+	}, [entry, entryError, entryLoading, modelRequirementKey, preparationEnabled, prepareRequest]);
 
 	const selectedOption = entry?.workflow ?? options.find(option => optionMatches(option, requestedSelection));
 	const selection = useMemo(
@@ -550,12 +539,8 @@ export function useWorkflowSessionDraft(
 	const hasAdditionalBusinessInput = workflowHasAdditionalInput(entryInput);
 	const additionalInput = currentPreparation?.additionalInput;
 	const resolvedValidation = additionalInputValidation(validation, additionalInput);
-	const inputValidation = currentDraft.parseError
-		? {
-				state: UIWorkflowAdditionalInputState.Invalid,
-				error: currentDraft.parseError,
-			}
-		: resolvedValidation.state === UIWorkflowAdditionalInputState.Unavailable
+	const inputValidation =
+		resolvedValidation.state === UIWorkflowAdditionalInputState.Unavailable
 			? resolvedValidation
 			: hasAdditionalBusinessInput && modelRequirementLoading
 				? {
@@ -660,7 +645,6 @@ export function useWorkflowSessionDraft(
 			...(draft.value === undefined ? {} : { data: structuredClone(draft.value) }),
 			rawData: draft.raw,
 			origin: draft.origin,
-			...(draft.parseError ? { parseError: draft.parseError } : {}),
 			destinationOverrides: structuredClone(destinationOverrides),
 			...(limits ? { limits: structuredClone(limits) } : {}),
 		};
@@ -679,7 +663,6 @@ export function useWorkflowSessionDraft(
 				value: snapshot.data === undefined ? undefined : structuredClone(snapshot.data),
 				raw: snapshot.rawData,
 				origin: snapshot.origin,
-				...(snapshot.parseError ? { parseError: snapshot.parseError } : {}),
 			});
 			setLocalSelection(
 				nextKey === persistedKey
@@ -720,17 +703,15 @@ export function useWorkflowSessionDraft(
 				return;
 			}
 
-			let value: unknown;
+			// Local parsing improves the value sent to preparation, but it
+			// never establishes input validity. Backend preparation and
+			// admission remain the validation authority.
+			let value: unknown = raw;
 			try {
 				value = JSON.parse(raw);
 			} catch {
-				commitInput({
-					key: draftKey,
-					raw,
-					origin: UIWorkflowInputOrigin.Edited,
-					parseError: 'JSON input is incomplete or has invalid syntax.',
-				});
-				return;
+				// Preserve the authored value. The backend reports whether the
+				// declared Workflow input accepts it.
 			}
 
 			commitInput({
@@ -822,9 +803,6 @@ export function useWorkflowSessionDraft(
 	]);
 
 	const prepareAdditionalInput = useCallback(async () => {
-		if (currentDraft.parseError) {
-			return undefined;
-		}
 		const request = await prepareRequest();
 		if (!request) {
 			return undefined;
@@ -842,7 +820,7 @@ export function useWorkflowSessionDraft(
 		});
 
 		return summary.additionalInput;
-	}, [currentDraft.parseError, modelRequirementKey, prepareRequest]);
+	}, [modelRequirementKey, prepareRequest]);
 
 	return {
 		options,

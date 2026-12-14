@@ -228,7 +228,26 @@ function areConversationAreaPropsEqual(prev: ConversationAreaProps, next: Conver
 		return false;
 	}
 
-	return prev.tabs.length === next.tabs.length && prev.tabs.every((tab, index) => tab === next.tabs[index]);
+	// Background streams update their own tab snapshots continuously. The
+	// conversation area renders only the selected tab and mounted composers,
+	// so unrelated tabs must not rerender the active timeline.
+	const renderedTabIDs = new Set([
+		prev.selectedTabId,
+		next.selectedTabId,
+		...prev.mountedInputTabIds,
+		...next.mountedInputTabIds,
+	]);
+
+	for (const tabID of renderedTabIDs) {
+		const previousTab = prev.tabs.find(tab => tab.tabId === tabID);
+		const nextTab = next.tabs.find(tab => tab.tabId === tabID);
+
+		if (previousTab !== nextTab) {
+			return false;
+		}
+	}
+
+	return true;
 }
 
 function stripTrailingCandidateSlashes(path: string): string {
@@ -1681,39 +1700,43 @@ function ConversationAreaInner(
 	const skipSessionToolCall = useCallback(
 		(call: UIToolCall) =>
 			turnCommandForToolCall(call, async (sessionID, sessionRevision, turnID, turnRevision, callID) => {
-				const meta = workflowSessionBaseCommandMeta(sessionRevision, turnRevision);
-				let retained: WorkflowSessionCommandRetry;
-				if (call.sessionActions?.canUseError) {
-					const command = {
-						meta,
-						sessionID,
-						turnID,
-						callID,
-						error: call.errorMessage?.trim() || 'The Tool call failed without a usable result.',
-					};
-					retained = retainWorkflowSessionOperation(
-						WorkflowSessionCommandRetryKind.ResolveToolCall,
-						sessionID,
-						`turn:${turnID}:tool:${callID}:error`,
-						command.meta.id,
-						() => workflowSessionManagementAPI.completeCallAsError(command)
-					);
-				} else {
-					const command = {
-						meta,
-						sessionID,
-						turnID,
-						callID,
-					};
-					retained = retainWorkflowSessionOperation(
-						WorkflowSessionCommandRetryKind.ResolveToolCall,
-						sessionID,
-						`turn:${turnID}:tool:${callID}:skip`,
-						command.meta.id,
-						() => workflowSessionManagementAPI.skipCall(command)
-					);
-				}
+				const command = {
+					meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
+					sessionID,
+					turnID,
+					callID,
+				};
+				const retained = retainWorkflowSessionOperation(
+					WorkflowSessionCommandRetryKind.ResolveToolCall,
+					sessionID,
+					`turn:${turnID}:tool:${callID}:skip`,
+					command.meta.id,
+					() => workflowSessionManagementAPI.skipCall(command)
+				);
 				await executeCommandRetry(retained, 'Resolve Tool call');
+				await workflowSessionManagementAPI.refreshSession(sessionID);
+			}),
+		[executeCommandRetry, retainWorkflowSessionOperation, turnCommandForToolCall]
+	);
+
+	const completeSessionToolCallAsError = useCallback(
+		(call: UIToolCall) =>
+			turnCommandForToolCall(call, async (sessionID, sessionRevision, turnID, turnRevision, callID) => {
+				const command = {
+					meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
+					sessionID,
+					turnID,
+					callID,
+					error: call.errorMessage?.trim() || 'The Tool call failed without a usable result.',
+				};
+				const retained = retainWorkflowSessionOperation(
+					WorkflowSessionCommandRetryKind.ResolveToolCall,
+					sessionID,
+					`turn:${turnID}:tool:${callID}:error`,
+					command.meta.id,
+					() => workflowSessionManagementAPI.completeCallAsError(command)
+				);
+				await executeCommandRetry(retained, 'Use Tool failure as error');
 				await workflowSessionManagementAPI.refreshSession(sessionID);
 			}),
 		[executeCommandRetry, retainWorkflowSessionOperation, turnCommandForToolCall]
@@ -3234,6 +3257,12 @@ function ConversationAreaInner(
 												return;
 											}
 											runSessionAction(() => skipSessionToolCall(call));
+										}}
+										onCompleteSessionToolCallAsError={call => {
+											if (tab.tabId !== activeTabId) {
+												return;
+											}
+											runSessionAction(() => completeSessionToolCallAsError(call));
 										}}
 										stagedAppContextUpdateCount={tab.tabId === activeTabId ? stagedAppContextUpdateCount : 0}
 										onDiscardStagedAppContext={() => {

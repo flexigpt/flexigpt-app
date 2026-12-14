@@ -157,6 +157,7 @@ interface EditorAreaProps {
 	onRunSessionToolCall: (call: UIToolCall) => void;
 	onRetrySessionToolCall: (call: UIToolCall) => void;
 	onSkipSessionToolCall: (call: UIToolCall) => void;
+	onCompleteSessionToolCallAsError: (call: UIToolCall) => void;
 	stagedAppContextUpdateCount: number;
 	onDiscardStagedAppContext: () => void;
 	workflowInput?: WorkflowComposerInputControl;
@@ -211,6 +212,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		onRunSessionToolCall,
 		onRetrySessionToolCall,
 		onSkipSessionToolCall,
+		onCompleteSessionToolCallAsError,
 		stagedAppContextUpdateCount,
 		onDiscardStagedAppContext,
 		workflowInput,
@@ -429,10 +431,28 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		hasContinuationToSend &&
 		acceptedContinuation !== undefined &&
 		!hasNewContinuationInput;
+	const acceptedContinuationSummary = acceptedContinuation
+		? [
+				acceptedContinuation.text !== undefined ? 'Text' : undefined,
+				(acceptedContinuation.attachments?.length ?? 0) > 0
+					? `${acceptedContinuation.attachments?.length} attachment${
+							acceptedContinuation.attachments?.length === 1 ? '' : 's'
+						}`
+					: undefined,
+				(acceptedContinuation.appContext?.length ?? 0) > 0
+					? `${acceptedContinuation.appContext?.length} App context update${
+							acceptedContinuation.appContext?.length === 1 ? '' : 's'
+						}`
+					: undefined,
+				Object.keys(acceptedContinuation.defaults ?? {}).length > 0 ? 'Configuration' : undefined,
+			].filter((value): value is string => value !== undefined)
+		: [];
+	const acceptedContinuationLabel = acceptedContinuationSummary.join(' · ') || 'Accepted input';
 
 	const hasEditorChips =
 		attachments.length > 0 ||
 		attachmentHandles.length > 0 ||
+		acceptedContinuation !== undefined ||
 		removedStandaloneAttachments.length > 0 ||
 		directoryGroups.length > 0 ||
 		toolOutputs.length > 0 ||
@@ -1884,6 +1904,18 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 												);
 											}}
 										/>
+										{acceptedContinuation ? (
+											<output
+												className="bg-info/10 text-info-content flex shrink-0 items-center gap-2 rounded-2xl px-2 py-1 text-xs"
+												data-editor-accepted-continuation
+												aria-label={`Accepted staged continuation input: ${acceptedContinuationLabel}`}
+												title={`Accepted staged continuation input: ${acceptedContinuationLabel}`}
+											>
+												<FiCheck size={13} aria-hidden="true" />
+												<span>Staged input</span>
+												<span className="text-base-content/60">{acceptedContinuationLabel}</span>
+											</output>
+										) : null}
 										{workflowResultSource ? (
 											<div
 												className="bg-base-200 flex shrink-0 items-center gap-2 rounded-2xl px-2 py-1 text-xs"
@@ -1938,6 +1970,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 											onRunCall={onRunSessionToolCall}
 											onRetryCall={onRetrySessionToolCall}
 											onSkipCall={onSkipSessionToolCall}
+											onUseError={onCompleteSessionToolCallAsError}
 											onInspectCall={call => {
 												setToolDetailsState({ kind: 'call', call });
 											}}

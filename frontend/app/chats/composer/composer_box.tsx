@@ -133,6 +133,7 @@ interface ComposerBoxProps {
 	onRunSessionToolCall: (call: UIToolCall) => void;
 	onRetrySessionToolCall: (call: UIToolCall) => void;
 	onSkipSessionToolCall: (call: UIToolCall) => void;
+	onCompleteSessionToolCallAsError: (call: UIToolCall) => void;
 	stagedAppContextUpdateCount: number;
 	onDiscardStagedAppContext: () => void;
 	reviewItemCount: number;
@@ -175,6 +176,7 @@ export const ComposerBox = memo(
 			onRunSessionToolCall,
 			onRetrySessionToolCall,
 			onSkipSessionToolCall,
+			onCompleteSessionToolCallAsError,
 			stagedAppContextUpdateCount,
 			onDiscardStagedAppContext,
 			reviewItemCount,
@@ -849,6 +851,7 @@ export const ComposerBox = memo(
 					onRunSessionToolCall={onRunSessionToolCall}
 					onRetrySessionToolCall={onRetrySessionToolCall}
 					onSkipSessionToolCall={onSkipSessionToolCall}
+					onCompleteSessionToolCallAsError={onCompleteSessionToolCallAsError}
 					stagedAppContextUpdateCount={stagedAppContextUpdateCount}
 					onDiscardStagedAppContext={onDiscardStagedAppContext}
 					workflowInput={allowContinuationInput ? undefined : workflowDraft.inputControl}

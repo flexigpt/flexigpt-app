@@ -247,6 +247,7 @@ const MarkdownDocument = memo(function MarkdownDocument({
 		}
 		return [
 			...base,
+			// oxlint-disable-next-line react/refs
 			createMessageDiffInventoryPlugin(sources => {
 				inventoryRef.current = sources;
 			}),

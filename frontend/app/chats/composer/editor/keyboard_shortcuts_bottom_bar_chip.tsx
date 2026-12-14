@@ -27,7 +27,18 @@ export function KeyboardShortcutsMenu({ shortcutConfig }: KeyboardShortcutsMenuP
 	const shortcutsMenu = useMenuStore({ placement: 'top-end', focusLoop: true });
 	const shortcutsOpen = useStoreState(shortcutsMenu, 'open');
 
-	const shortcutItems = useMemo(() => buildShortcutDisplay(shortcutConfig), [shortcutConfig]);
+	const shortcutItems = useMemo(
+		() =>
+			buildShortcutDisplay(shortcutConfig, {
+				newChat: workflowSessionLabels.new,
+				closeChat: workflowSessionLabels.close,
+				nextChat: workflowSessionLabels.next,
+				previousChat: workflowSessionLabels.previous,
+				focusSearch: workflowSessionLabels.search,
+				focusInput: workflowSessionLabels.focusComposer,
+			}),
+		[shortcutConfig]
+	);
 	const chatShortcuts = shortcutItems.filter(item => item.group === 'Chat');
 	const composerShortcuts = shortcutItems.filter(item => item.group === 'Composer');
 

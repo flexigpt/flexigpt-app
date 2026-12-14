@@ -20,7 +20,7 @@ func CloneRaw[T ~[]byte](value T) T {
 	return append(T(nil), value...)
 }
 
-// CloneRawSlice copies a V2 transport slice of raw JSON values.
+// CloneRawSlice copies a transport slice of raw JSON values.
 func CloneRawSlice(values []json.RawMessage) []json.RawMessage {
 	if len(values) == 0 {
 		return nil

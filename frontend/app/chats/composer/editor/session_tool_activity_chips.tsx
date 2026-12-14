@@ -13,6 +13,7 @@ interface SessionToolActivityChipsProps {
 	onRunCall: (call: UIToolCall) => void;
 	onRetryCall: (call: UIToolCall) => void;
 	onSkipCall: (call: UIToolCall) => void;
+	onUseError: (call: UIToolCall) => void;
 	onInspectCall: (call: UIToolCall) => void;
 	onInspectOutput: (output: UIToolOutput) => void;
 	onRemoveDraftOutput: (output: UIToolOutput) => void;
@@ -31,12 +32,14 @@ function RuntimeToolCallChip({
 	onRun,
 	onRetry,
 	onSkip,
+	onUseError,
 	onInspect,
 }: {
 	call: UIToolCall;
 	onRun: () => void;
 	onRetry: () => void;
 	onSkip: () => void;
+	onUseError: () => void;
 	onInspect: () => void;
 }) {
 	const label = toolCallLabel(call);
@@ -94,16 +97,28 @@ function RuntimeToolCallChip({
 					Retry
 				</button>
 			) : null}
-			{actions?.canSkip || actions?.canUseError ? (
+			{actions?.canSkip ? (
 				<button
 					type="button"
 					className="btn btn-ghost btn-xs text-error gap-1 rounded-lg px-1 shadow-none"
 					onClick={onSkip}
-					title={actions.canUseError ? 'Submit failure as an error result' : 'Skip Tool call'}
-					aria-label={`${actions.canUseError ? 'Submit failure' : 'Skip Tool call'}: ${label}`}
+					title="Skip Tool call"
+					aria-label={`Skip Tool call: ${label}`}
 				>
 					<FiX size={13} />
-					{actions.canUseError ? 'Use error' : 'Skip'}
+					Skip
+				</button>
+			) : null}
+			{actions?.canUseError ? (
+				<button
+					type="button"
+					className="btn btn-ghost btn-xs text-error gap-1 rounded-lg px-1 shadow-none"
+					onClick={onUseError}
+					title="Submit the Tool failure as an error result"
+					aria-label={`Use Tool failure as error: ${label}`}
+				>
+					<FiX size={13} />
+					Use error
 				</button>
 			) : null}
 		</div>
@@ -177,6 +192,7 @@ export function SessionToolActivityChips({
 	onRunCall,
 	onRetryCall,
 	onSkipCall,
+	onUseError,
 	onInspectCall,
 	onInspectOutput,
 	onRemoveDraftOutput,
@@ -211,6 +227,9 @@ export function SessionToolActivityChips({
 					}}
 					onSkip={() => {
 						onSkipCall(call);
+					}}
+					onUseError={() => {
+						onUseError(call);
 					}}
 					onInspect={() => {
 						onInspectCall(call);

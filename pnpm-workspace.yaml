@@ -3,8 +3,8 @@ packages:
 
 ignoreWorkspaceRootCheck: true
 
-updateConfig:
-  ignoreDependencies:
+update:
+  ignoreDeps:
     - "@types/node"
 
 allowBuilds:

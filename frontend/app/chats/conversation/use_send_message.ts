@@ -117,6 +117,16 @@ export function useSendMessage({
 	const admissionProgress = useCallback(
 		(tabID: string, progress: WorkflowSessionAdmissionProgress) => {
 			updateTab(tabID, current => {
+				const reserveSessionForPendingAdmission =
+					progress.pending !== undefined &&
+					!progress.sessionConfirmed &&
+					!current.sessionID &&
+					progress.sessionID !== undefined;
+				const resetRejectedProvisionalSession =
+					progress.pending === undefined &&
+					!progress.sessionConfirmed &&
+					!current.isPersisted &&
+					current.sessionID === progress.sessionID;
 				const next: ChatTabState = {
 					...current,
 					pendingAdmission: progress.pending,
@@ -126,7 +136,30 @@ export function useSendMessage({
 								isPersisted: true,
 								composerConfigurationRestored: true,
 							}
-						: {}),
+						: resetRejectedProvisionalSession
+							? {
+									sessionID: undefined,
+									sessionSnapshot: undefined,
+									workflowSessionSnapshot: undefined,
+									activeTurnID: undefined,
+									pendingTurnID: undefined,
+									activeExecutionID: undefined,
+									pendingExecutionID: undefined,
+									sessionLifecycle: UIWorkflowSessionViewLifecycle.Draft,
+									isLoaded: true,
+									isHydrating: false,
+									isPersisted: false,
+									composerConfigurationRestored: true,
+								}
+							: reserveSessionForPendingAdmission
+								? {
+										// This is tab identity only. The request body,
+										// receipt, and durable Session facts remain
+										// backend-owned.
+										sessionID: progress.sessionID,
+										isPersisted: false,
+									}
+								: {}),
 				};
 				return {
 					...next,

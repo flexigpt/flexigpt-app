@@ -1351,3 +1351,35 @@ making a topology-based guess.
 Request-review response schemas already identify editable fields. On a
 rejected response, the frontend focuses the first editable field. Backend
 admission remains the validation authority.
+
+## 6. Current frontend status
+
+The current frontend implements the WorkflowSession conversation surface with:
+
+- One WorkflowSession transport and application-facing frontend facade for
+  durable Session, Execution, Turn, Tool, wait, App, trigger, search, export,
+  and deletion operations.
+- A Workflow selector, declared binding controls, destination-scoped target
+  and configuration controls, shared execution settings, and explicit
+  conversation-default saving.
+- Additional-input preparation, primary-text mapping, attachment routing,
+  execution limits, accepted-pending presentation, and backend-derived Model
+  readiness.
+- One chronological timeline for conversation messages, Workflow activity,
+  participant responses, waits, manual work, retries, results, recovery, and
+  cleanup.
+- Distinct backend-declared Tool actions for execute, retry, skip, and
+  complete-as-error.
+- Explicit Turn, Execution, automation, review, trigger, publication, result
+  reuse, edit-and-resend, and deletion controls.
+
+Structured-input parsing is a presentation aid only. It does not establish
+submission validity. Backend preparation and admission remain authoritative for
+Workflow input, target applicability, configuration, attachment capture, and
+limits.
+
+Browser persistence stores tab navigation identity only. During an initial
+submission with an interrupted response, a tab can retain its reserved Session
+identity. It stores no command payload, receipt, Session, Execution, Turn,
+wait, continuation, or result facts. Known rejection restores the tab to its
+draft state; reopening reads canonical backend state.

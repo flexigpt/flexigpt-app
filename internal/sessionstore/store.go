@@ -33,8 +33,8 @@ const (
 	defaultPageSize          = 24
 	maxPageSize              = 256
 	maximumDocumentBytes     = 64 << 20
-	sessionFTSDatabaseFile   = "sessions-v4.fts.sqlite"
-	sessionFTSTable          = "sessions_v4"
+	sessionFTSDatabaseFile   = "workflowsessions_v1.fts.sqlite"
+	sessionFTSTable          = "workflowsessions_v1"
 	sessionFTSFieldTitle     = "title"
 	sessionFTSFieldUser      = "user"
 	sessionFTSFieldAssistant = "assistant"
@@ -78,7 +78,6 @@ func New(baseDir string) (*Store, error) {
 		ftsDirectory,
 		attachmentDirectory,
 	} {
-		// No legacy Session V2 directory is read, migrated, or deleted.
 		if err := os.MkdirAll(filepath.Join(s.baseDir, dir), 0o700); err != nil {
 			return nil, err
 		}

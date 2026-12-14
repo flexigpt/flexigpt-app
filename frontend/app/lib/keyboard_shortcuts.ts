@@ -430,6 +430,8 @@ export function useChatShortcuts({ config, isBusy, handlers }: UseShortcutsOptio
 	}, []);
 }
 
+type ShortcutDisplayLabelOverrides = Partial<Record<string, string>>;
+
 /**
  * Build a flat list of display items for all shortcuts.
  *
@@ -438,7 +440,10 @@ export function useChatShortcuts({ config, isBusy, handlers }: UseShortcutsOptio
  *
  * This is what UI components should consume for a "Keyboard shortcuts" dialog.
  */
-export function buildShortcutDisplay(config: ShortcutConfig): ShortcutDisplayItem[] {
+export function buildShortcutDisplay(
+	config: ShortcutConfig,
+	labels: ShortcutDisplayLabelOverrides = {}
+): ShortcutDisplayItem[] {
 	const items: ShortcutDisplayItem[] = [];
 
 	(Object.entries(ACTION_META) as [ShortcutAction, ShortcutMeta][]).forEach(([action, meta]) => {
@@ -454,7 +459,7 @@ export function buildShortcutDisplay(config: ShortcutConfig): ShortcutDisplayIte
 
 			items.push({
 				action,
-				label: meta.label,
+				label: labels[action] ?? meta.label,
 				group: meta.group,
 				order: meta.order,
 				keys,

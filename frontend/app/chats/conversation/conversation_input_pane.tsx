@@ -54,6 +54,7 @@ function TabInputPaneInner(props: {
 	onRunSessionToolCall: (call: UIToolCall) => void;
 	onRetrySessionToolCall: (call: UIToolCall) => void;
 	onSkipSessionToolCall: (call: UIToolCall) => void;
+	onCompleteSessionToolCallAsError: (call: UIToolCall) => void;
 	stagedAppContextUpdateCount: number;
 	onDiscardStagedAppContext: () => void;
 	reviewItemCount: number;
@@ -99,6 +100,7 @@ function TabInputPaneInner(props: {
 		onRunSessionToolCall,
 		onRetrySessionToolCall,
 		onSkipSessionToolCall,
+		onCompleteSessionToolCallAsError,
 		stagedAppContextUpdateCount,
 		onDiscardStagedAppContext,
 		reviewItemCount,
@@ -168,6 +170,7 @@ function TabInputPaneInner(props: {
 				onRunSessionToolCall={onRunSessionToolCall}
 				onRetrySessionToolCall={onRetrySessionToolCall}
 				onSkipSessionToolCall={onSkipSessionToolCall}
+				onCompleteSessionToolCallAsError={onCompleteSessionToolCallAsError}
 				stagedAppContextUpdateCount={stagedAppContextUpdateCount}
 				onDiscardStagedAppContext={onDiscardStagedAppContext}
 				reviewItemCount={reviewItemCount}

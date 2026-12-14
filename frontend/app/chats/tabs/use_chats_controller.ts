@@ -588,7 +588,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	const ensureTabLoaded = useCallback(
 		(tabId: string): Promise<void> => {
 			const tab = tabsRef.current.find(current => current.tabId === tabId);
-			if (!tab?.sessionID) {
+			if (!tab?.sessionID || !tab.isPersisted) {
 				return Promise.resolve();
 			}
 			if (tab.isLoaded && tab.sessionSnapshot && tab.composerConfigurationRestored) {
@@ -690,7 +690,10 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	);
 
 	const sessionObserverBindingsKey = useMemo(
-		() => tabs.flatMap(tab => (tab.sessionID ? [`${tab.tabId}\u0000${tab.sessionID}`] : [])).join('\u0001'),
+		() =>
+			tabs
+				.flatMap(tab => (tab.sessionID && tab.isPersisted ? [`${tab.tabId}\u0000${tab.sessionID}`] : []))
+				.join('\u0001'),
 		[tabs]
 	);
 
@@ -703,7 +706,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			}
 
 			const observedTabs = tabsRef.current.flatMap(tab =>
-				tab.sessionID ? [{ tabID: tab.tabId, sessionID: tab.sessionID }] : []
+				tab.sessionID && tab.isPersisted ? [{ tabID: tab.tabId, sessionID: tab.sessionID }] : []
 			);
 			const sessionIDByTabID = new Map(observedTabs.map(tab => [tab.tabID, tab.sessionID] as const));
 
@@ -744,7 +747,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			}
 
 			for (const tab of tabsRef.current) {
-				if (!tab.sessionID || tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Deleted) {
+				if (!tab.sessionID || !tab.isPersisted || tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Deleted) {
 					continue;
 				}
 
@@ -765,10 +768,12 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		};
 
 		window.addEventListener('focus', refreshAttachedSessions);
+		window.addEventListener('pageshow', refreshAttachedSessions);
 		document.addEventListener('visibilitychange', refreshAttachedSessions);
 
 		return () => {
 			window.removeEventListener('focus', refreshAttachedSessions);
+			window.removeEventListener('pageshow', refreshAttachedSessions);
 			document.removeEventListener('visibilitychange', refreshAttachedSessions);
 		};
 	}, [applySessionSnapshot, applyUnavailableSessionRead]);
