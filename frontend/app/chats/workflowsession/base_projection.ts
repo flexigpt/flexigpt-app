@@ -57,6 +57,16 @@ interface ConversationProjectionEvidence {
 
 const CONVERSATION_PROJECTION_EVIDENCE = new WeakMap<UIConversationMessage, ConversationProjectionEvidence>();
 
+function safeSnapshotTurns(snapshot: SessionSnapshot | null | undefined): Turn[] {
+	const turns = snapshot?.turns;
+	return Array.isArray(turns) ? turns : [];
+}
+
+function safeConversationMessages(snapshot: SessionSnapshot | null | undefined): ConversationMessage[] {
+	const messages = snapshot?.session?.conversation?.messages;
+	return Array.isArray(messages) ? messages : [];
+}
+
 function debugDetailsForOperation(operation: ModelOperation | undefined): unknown {
 	if (operation?.debugDetails !== undefined && operation.debugDetails !== null) {
 		return redactInternalPresentationFields(decodeWorkflowSessionOpaqueJSON(operation.debugDetails));
@@ -75,7 +85,7 @@ function debugDetailsErrorForOperation(operation: ModelOperation | undefined): s
 	return trimmed || undefined;
 }
 
-function indexTurns(snapshot: SessionSnapshot): SessionTurnIndex {
+function indexTurns(snapshot: SessionSnapshot | null | undefined): SessionTurnIndex {
 	const turnsByOperationID = new Map<string, Turn>();
 	const callsByOperationID = new Map<string, SessionToolCall[]>();
 	const callsByID = new Map<string, IndexedToolCall>();
@@ -83,13 +93,13 @@ function indexTurns(snapshot: SessionSnapshot): SessionTurnIndex {
 	const operationsByCurrentMessageID = new Map<string, IndexedOperation>();
 	const persistedToolResultIDs = new Set<string>();
 
-	for (const message of snapshot.session.conversation.messages ?? []) {
+	for (const message of safeConversationMessages(snapshot)) {
 		for (const result of message.toolResults ?? []) {
 			persistedToolResultIDs.add(result.id);
 		}
 	}
 
-	for (const turn of snapshot.turns) {
+	for (const turn of safeSnapshotTurns(snapshot)) {
 		appsByTurnID.set(turn.id, new Map((turn.apps ?? []).map(app => [app.id, app] as const)));
 
 		for (const operation of turn.modelOperations ?? []) {
@@ -434,9 +444,7 @@ export function projectSessionTurnToolActivity(
 
 	const appsByID = new Map((turn.apps ?? []).map(app => [app.id, app] as const));
 	const persistedResultIDs = new Set(
-		(snapshot.session.conversation.messages ?? []).flatMap(message =>
-			(message.toolResults ?? []).map(result => result.id)
-		)
+		safeConversationMessages(snapshot).flatMap(message => (message.toolResults ?? []).map(result => result.id))
 	);
 	// Model operations are appended by the Session Runtime. Once the next
 	// operation exists, calls and results from the preceding operation belong to
@@ -477,9 +485,9 @@ export function sessionConfigurationForMessage(
 	snapshot: SessionSnapshot,
 	messageID: string
 ): SessionConfiguration | undefined {
-	const message = snapshot.session.conversation.messages?.find(candidate => candidate.id === messageID);
+	const message = safeConversationMessages(snapshot).find(candidate => candidate.id === messageID);
 
-	for (const turn of snapshot.turns) {
+	for (const turn of safeSnapshotTurns(snapshot)) {
 		const operation = turn.modelOperations?.find(candidate =>
 			message?.modelOperationID ? candidate.id === message.modelOperationID : candidate.current.id === messageID
 		);
@@ -780,7 +788,7 @@ function mutableConversationMessageIDs(snapshot: SessionSnapshot): Set<string> {
 	const mutableIDs = new Set<string>();
 	const activeOperationIDs = new Set<string>();
 
-	for (const turn of snapshot.turns) {
+	for (const turn of safeSnapshotTurns(snapshot)) {
 		if (turn.scope.isolated || !sessionTurnIsActive(turn)) {
 			continue;
 		}
@@ -795,7 +803,7 @@ function mutableConversationMessageIDs(snapshot: SessionSnapshot): Set<string> {
 		}
 	}
 
-	for (const message of snapshot.session.conversation.messages ?? []) {
+	for (const message of safeConversationMessages(snapshot)) {
 		if (message.modelOperationID && activeOperationIDs.has(message.modelOperationID)) {
 			mutableIDs.add(message.id);
 		}
@@ -805,53 +813,67 @@ function mutableConversationMessageIDs(snapshot: SessionSnapshot): Set<string> {
 }
 
 export function projectSessionSnapshotToConversation(
-	snapshot: SessionSnapshot,
+	snapshot: SessionSnapshot | null | undefined,
 	previousConversation?: UIConversation
 ): UIConversation {
+	if (!snapshot?.session?.conversation) {
+		return (
+			previousConversation ?? {
+				schemaVersion: 'session-v1',
+				id: '',
+				title: workflowSessionTitle(),
+				createdAt: '',
+				updatedAt: '',
+				messages: [],
+			}
+		);
+	}
+
 	const ind = indexTurns(snapshot);
 	const previousMessagesByID = new Map(previousConversation?.messages.map(message => [message.id, message] as const));
 	const mutableMessageIDs = mutableConversationMessageIDs(snapshot);
-	const messages =
-		snapshot.session.conversation.messages?.map(message => {
-			const previous = previousMessagesByID.get(message.id);
-			const turn = message.modelOperationID
-				? ind.turnsByOperationID.get(message.modelOperationID)
-				: ind.operationsByCurrentMessageID.get(message.id)?.turn;
-			const evidence: ConversationProjectionEvidence = {
-				sessionID: snapshot.session.id,
-				turnRevision: turn?.revision,
-				text: message.text,
-				status: message.status,
-				errorCode: message.error?.code,
-				errorMessage: message.error?.message,
-				attachmentsHydrated: message.attachmentsHydrated,
-			};
-			const recorded = previous ? CONVERSATION_PROJECTION_EVIDENCE.get(previous) : undefined;
-			if (
-				previous &&
-				!mutableMessageIDs.has(message.id) &&
-				recorded?.sessionID === evidence.sessionID &&
-				recorded.turnRevision === evidence.turnRevision &&
-				recorded.text === evidence.text &&
-				recorded.status === evidence.status &&
-				recorded.errorCode === evidence.errorCode &&
-				recorded.errorMessage === evidence.errorMessage &&
-				recorded.attachmentsHydrated === evidence.attachmentsHydrated
-			) {
-				return previous;
-			}
+	const turns = safeSnapshotTurns(snapshot);
+	const conversationMessages = safeConversationMessages(snapshot);
+	const messages = conversationMessages.map(message => {
+		const previous = previousMessagesByID.get(message.id);
+		const turn = message.modelOperationID
+			? ind.turnsByOperationID.get(message.modelOperationID)
+			: ind.operationsByCurrentMessageID.get(message.id)?.turn;
+		const evidence: ConversationProjectionEvidence = {
+			sessionID: snapshot.session.id,
+			turnRevision: turn?.revision,
+			text: message.text,
+			status: message.status,
+			errorCode: message.error?.code,
+			errorMessage: message.error?.message,
+			attachmentsHydrated: message.attachmentsHydrated,
+		};
+		const recorded = previous ? CONVERSATION_PROJECTION_EVIDENCE.get(previous) : undefined;
+		if (
+			previous &&
+			!mutableMessageIDs.has(message.id) &&
+			recorded?.sessionID === evidence.sessionID &&
+			recorded.turnRevision === evidence.turnRevision &&
+			recorded.text === evidence.text &&
+			recorded.status === evidence.status &&
+			recorded.errorCode === evidence.errorCode &&
+			recorded.errorMessage === evidence.errorMessage &&
+			recorded.attachmentsHydrated === evidence.attachmentsHydrated
+		) {
+			return previous;
+		}
 
-			const projected = projectConversationMessage(message, snapshot, ind);
-			CONVERSATION_PROJECTION_EVIDENCE.set(projected, evidence);
-			return projected;
-		}) ?? [];
+		const projected = projectConversationMessage(message, snapshot, ind);
+		CONVERSATION_PROJECTION_EVIDENCE.set(projected, evidence);
+		return projected;
+	});
 
-	for (const turn of snapshot.turns) {
+	for (const turn of turns) {
 		if (turn.scope.isolated || !turn.activeModelOperationID) {
 			continue;
 		}
 
-		const hasPersistedAssistantForActiveOperation = snapshot.session.conversation.messages?.some(
+		const hasPersistedAssistantForActiveOperation = conversationMessages.some(
 			message =>
 				message.role === SessionMessageRole.Assistant && message.modelOperationID === turn.activeModelOperationID
 		);
@@ -864,11 +886,11 @@ export function projectSessionSnapshotToConversation(
 		}
 	}
 
-	for (const turn of snapshot.turns) {
+	for (const turn of turns) {
 		if (turn.scope.isolated) {
 			continue;
 		}
-		const terminalOutcome = projectTerminalTurnOutcome(turn, snapshot.session.conversation.messages ?? []);
+		const terminalOutcome = projectTerminalTurnOutcome(turn, conversationMessages);
 		if (terminalOutcome) {
 			const previous = previousMessagesByID.get(terminalOutcome.id);
 			messages.push(

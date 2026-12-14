@@ -1,7 +1,8 @@
 export interface MessageStreamingContext {
+	statusLabel?: string;
 	workflowName?: string;
 	modelName?: string;
-	setting?: string;
+	settings?: string[];
 }
 
 interface MessageStreamingStatusProps {
@@ -11,11 +12,13 @@ interface MessageStreamingStatusProps {
 }
 
 export function MessageStreamingStatus({ streamText = '', streamThinking = '', context }: MessageStreamingStatusProps) {
-	const label = streamText.length > 0 ? 'Streaming' : streamThinking.length > 0 ? 'Thinking' : 'Waiting for response';
+	const label =
+		context?.statusLabel ??
+		(streamText.length > 0 ? 'Streaming' : streamThinking.length > 0 ? 'Thinking' : 'Waiting for response');
 	const details = [
 		context?.workflowName ? `Workflow: ${context.workflowName}` : undefined,
 		context?.modelName ? `Model: ${context.modelName}` : undefined,
-		context?.setting,
+		...(context?.settings ?? []),
 	].filter((value): value is string => Boolean(value));
 
 	return (

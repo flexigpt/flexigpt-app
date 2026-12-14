@@ -5,7 +5,12 @@ import { FiAlertCircle, FiHelpCircle } from 'react-icons/fi';
 import type { CacheControlKind, OutputVerbosity } from '@/spec/inference';
 import type { ModelOutputFormat } from '@/spec/model';
 import type { UIModelOption } from '@/spec/session/ui_model';
-import { OutputFormatKind, OutputVerbosity as OutputVerbosityValue, ReasoningSummaryStyle } from '@/spec/inference';
+import {
+	OutputFormatKind,
+	OutputVerbosity as OutputVerbosityValue,
+	ReasoningSummaryStyle,
+	ReasoningType,
+} from '@/spec/inference';
 import { getOutputVerbosityDisplayName } from '@/spec/inference_labels';
 import { ModelDefaultField } from '@/spec/model';
 
@@ -42,6 +47,12 @@ import {
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
 
+import type { ComposerContextController } from '@/chats/composer/editor/use_editor_context_state';
+import { PreviousMessagesDropdown } from '@/chats/composer/models/previous_messages_dropdown';
+import { HybridReasoningCheckbox } from '@/chats/composer/models/reasoning_hybrid_checkbox';
+import { SingleReasoningDropdown } from '@/chats/composer/models/reasoning_levels_dropdown';
+import { ReasoningTokensDropdown } from '@/chats/composer/models/reasoning_tokens_dropdown';
+import { TemperatureDropdown } from '@/chats/composer/models/temperature_dropdown';
 import {
 	clearRequestDefault,
 	editRequestDefaults,
@@ -54,6 +65,7 @@ interface AdvancedParamsModalProps {
 	onClose: () => void;
 	currentModel: UIModelOption;
 	effectiveReasoningEnabled?: boolean;
+	composerContext?: ComposerContextController;
 	onSave: (updatedModel: UIModelOption) => void;
 }
 
@@ -144,6 +156,15 @@ function strictChoiceToValue(value: StrictChoice): boolean | undefined {
 	return undefined;
 }
 
+function hybridReasoningPreference(context: ComposerContextController): boolean | undefined {
+	const patch = context.selectedModel.requestPatch;
+	if (patch?.clear?.includes(ModelDefaultField.Reasoning)) {
+		return false;
+	}
+
+	return patch?.defaults?.reasoning?.type === ReasoningType.HybridWithTokens ? true : undefined;
+}
+
 function HelpHint({ content }: { content: string }) {
 	return (
 		<span className="tooltip tooltip-right ml-1 inline-flex cursor-help" data-tip={content}>
@@ -163,12 +184,21 @@ const validateNumberField = (field: 'maxPromptLength' | 'maxOutputLength' | 'tim
 	return undefined;
 };
 
-function AdvancedParamsModalInner({ currentModel, effectiveReasoningEnabled, onSave }: AdvancedParamsModalInnerProps) {
+function AdvancedParamsModalInner({
+	currentModel,
+	effectiveReasoningEnabled,
+	composerContext,
+	onSave,
+}: AdvancedParamsModalInnerProps) {
 	const { requestClose } = useModalDialogController();
 	const maxPromptLengthInputRef = useRef<HTMLInputElement | null>(null);
 
 	const requestDefaults = currentModel.requestPatch?.defaults;
 	const requestClear = currentModel.requestPatch?.clear ?? [];
+	const selectedReasoningType =
+		composerContext?.selectedModel.requestPatch?.defaults?.reasoning?.type ??
+		composerContext?.selectedModel.reasoning?.type;
+	const hybridReasoning = selectedReasoningType === ReasoningType.HybridWithTokens;
 
 	const outputVerbositySupported = supportsOutputVerbosity(currentModel.capabilities);
 	const supportedOutputFormats = useMemo(
@@ -632,6 +662,54 @@ function AdvancedParamsModalInner({ currentModel, effectiveReasoningEnabled, onS
 
 			<form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
 				<ManagementModalBody>
+					{composerContext ? (
+						<section className="border-base-content/10 bg-base-100 space-y-3 rounded-xl border p-3">
+							<div>
+								<h2 className="text-sm font-medium">Response behavior</h2>
+								<p className="text-base-content/60 mt-1 text-xs">
+									These choices apply to the selected model. The model itself is selected in the composer.
+								</p>
+							</div>
+
+							{hybridReasoning ? (
+								<>
+									<HybridReasoningCheckbox
+										isReasoningEnabled={composerContext.isHybridReasoningEnabled}
+										preference={hybridReasoningPreference(composerContext)}
+										setIsReasoningEnabled={composerContext.handleSetIsHybridReasoningEnabled}
+									/>
+									{composerContext.isHybridReasoningEnabled ? (
+										<ReasoningTokensDropdown
+											tokens={composerContext.selectedModel.requestPatch?.defaults?.reasoning?.tokens}
+											setTokens={composerContext.setHybridTokens}
+										/>
+									) : (
+										<TemperatureDropdown
+											temperature={composerContext.selectedModel.requestPatch?.defaults?.temperature}
+											setTemperature={composerContext.setTemperature}
+										/>
+									)}
+								</>
+							) : selectedReasoningType === ReasoningType.SingleWithLevels ? (
+								<SingleReasoningDropdown
+									reasoningLevel={composerContext.selectedModel.requestPatch?.defaults?.reasoning?.level || undefined}
+									setReasoningLevel={composerContext.setReasoningLevel}
+									levelOptions={composerContext.reasoningLevelOptions}
+								/>
+							) : (
+								<TemperatureDropdown
+									temperature={composerContext.selectedModel.requestPatch?.defaults?.temperature}
+									setTemperature={composerContext.setTemperature}
+								/>
+							)}
+
+							<PreviousMessagesDropdown
+								value={composerContext.includePreviousMessages}
+								setValue={composerContext.setIncludePreviousMessages}
+							/>
+						</section>
+					) : null}
+
 					<div className="grid grid-cols-12 items-center gap-2">
 						<div className="label col-span-4">
 							<span className="text-sm">Streaming</span>
@@ -1076,6 +1154,7 @@ export function AdvancedParamsModal({
 	onClose,
 	currentModel,
 	effectiveReasoningEnabled,
+	composerContext,
 	onSave,
 }: AdvancedParamsModalProps) {
 	if (!isOpen || typeof document === 'undefined') {
@@ -1092,6 +1171,7 @@ export function AdvancedParamsModal({
 				key={modelIdentity}
 				currentModel={currentModel}
 				effectiveReasoningEnabled={effectiveReasoningEnabled}
+				composerContext={composerContext}
 				onSave={onSave}
 			/>
 		</ManagementModalDialog>

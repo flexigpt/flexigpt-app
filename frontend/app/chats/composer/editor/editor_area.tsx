@@ -146,6 +146,8 @@ interface EditorAreaProps {
 	shortcutConfig: ShortcutConfig;
 	onSubmit: (payload: EditorSubmitPayload) => Promise<void>;
 	onSubmissionAccepted?: () => void;
+	onSubmissionStarted?: () => void;
+	onSubmissionFailed?: () => void;
 	editingMessageId: string | null;
 	cancelEditing: () => void;
 	systemPrompt: SystemPromptController;
@@ -201,6 +203,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		shortcutConfig,
 		onSubmit,
 		onSubmissionAccepted,
+		onSubmissionStarted,
+		onSubmissionFailed,
 		editingMessageId,
 		cancelEditing,
 		systemPrompt,
@@ -1194,11 +1198,17 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			}
 
 			const payload = captureSubmissionPayload(submittedDraftIdentity);
+			if (submissionMode === 'message') {
+				onSubmissionStarted?.();
+			}
 
 			try {
 				await onSubmit(payload);
 			} catch (error: unknown) {
 				setSubmitError(error instanceof Error ? error.message : workflowSessionSubmissionFailureMessage());
+				if (submissionMode === 'message') {
+					onSubmissionFailed?.();
+				}
 				return;
 			}
 
@@ -1234,12 +1244,15 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		mcp,
 		onSubmit,
 		onSubmissionAccepted,
+		onSubmissionFailed,
+		onSubmissionStarted,
 		resetEditor,
 		setConversationToolsState,
 		setSubmitting,
 		toolOutputs,
 		submissionBlockedReason,
 		workflowInput,
+		submissionMode,
 	]);
 
 	const submitPrimaryAction = useCallback(() => {

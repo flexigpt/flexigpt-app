@@ -155,6 +155,11 @@ interface WorkflowModelRequirement {
 	preparationError?: string;
 }
 
+interface WorkflowPreparationRequestCache {
+	key: string;
+	promise: Promise<WorkflowPreparationSummary | undefined>;
+}
+
 function optionMatches(option: WorkflowCatalogOption, selection: WorkflowSelectionRequest | undefined): boolean {
 	return (
 		selection !== undefined &&
@@ -376,6 +381,7 @@ export function useWorkflowSessionDraft(
 	const entryRequestRef = useRef(0);
 	const catalogRequestRef = useRef(0);
 	const requestedSelectionRef = useRef<WorkflowSelectionRequest | undefined>(undefined);
+	const preparationRequestCacheRef = useRef<WorkflowPreparationRequestCache | undefined>(undefined);
 
 	const persistedKey = workflowSelectionKey(persistedSelection);
 	const localSelectionApplies = localSelection?.baseKey === persistedKey;
@@ -514,10 +520,25 @@ export function useWorkflowSessionDraft(
 				loading: true,
 			});
 
-			void prepareRequest()
-				.then(request => {
-					return request ? workflowSessionManagementAPI.prepareWorkflowSubmission(request) : undefined;
-				})
+			const cached = preparationRequestCacheRef.current;
+			const preparation =
+				cached?.key === modelRequirementKey
+					? cached.promise
+					: (() => {
+							const promise = Promise.resolve()
+								.then(() => prepareRequest())
+								.then(request =>
+									request ? workflowSessionManagementAPI.prepareWorkflowSubmission(request) : undefined
+								);
+
+							preparationRequestCacheRef.current = {
+								key: modelRequirementKey,
+								promise,
+							};
+							return promise;
+						})();
+
+			void preparation
 				.then(summary => {
 					if (active && summary) {
 						const modelReadiness = modelReadinessFromPreparation(summary);

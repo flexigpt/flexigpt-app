@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStoreState } from '@ariakit/react';
 import { useTabStore } from '@ariakit/react/tab';
 
-import type { SessionListItem } from '@/spec/session/base';
+import type { SessionListItem, SessionSnapshot } from '@/spec/session/base';
 import type { UnifiedSessionReadResult, UnifiedSessionSnapshot } from '@/spec/session/workflow';
 import { SessionRuntimeEventKind } from '@/spec/session/base';
 import { UIWorkflowSessionSnapshotObservationKind, UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
@@ -105,10 +105,38 @@ async function yieldUntilAfterNextPaint(): Promise<void> {
 
 function workflowSnapshotHasActiveWork(snapshot: UnifiedSessionSnapshot): boolean {
 	return (
-		snapshot.base.turns.some(turn => sessionTurnIsActive(turn)) ||
+		(snapshot.base?.turns ?? []).some(turn => sessionTurnIsActive(turn)) ||
 		snapshot.presentation.executions.some(execution => workflowExecutionIsActive(execution)) ||
 		workflowSessionHasActiveForegroundExecution(snapshot)
 	);
+}
+
+function normalizeBaseSessionSnapshot(snapshot: SessionSnapshot | null | undefined): SessionSnapshot | undefined {
+	const session = snapshot?.session;
+	const conversation = session?.conversation;
+
+	if (!session || !conversation) {
+		return undefined;
+	}
+
+	const turns = Array.isArray(snapshot.turns) ? snapshot.turns : [];
+	const messages = Array.isArray(conversation.messages) ? conversation.messages : [];
+
+	if (turns === snapshot.turns && messages === conversation.messages) {
+		return snapshot;
+	}
+
+	return {
+		...snapshot,
+		turns,
+		session: {
+			...session,
+			conversation: {
+				...conversation,
+				messages,
+			},
+		},
+	};
 }
 
 function lifecycleFromSnapshot(snapshot: UnifiedSessionSnapshot): ChatTabState['sessionLifecycle'] {
@@ -436,7 +464,14 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 
 	const applySessionSnapshot = useCallback(
 		(tabId: string, snapshot: UnifiedSessionSnapshot) => {
-			const baseSnapshot = snapshot.base;
+			const baseSnapshot = normalizeBaseSessionSnapshot(snapshot?.base);
+			if (!baseSnapshot) {
+				// Observers can briefly emit an incomplete value during
+				// reconnect. Preserve the last complete presentation.
+				return;
+			}
+
+			const sessionSnapshot = baseSnapshot === snapshot.base ? snapshot : { ...snapshot, base: baseSnapshot };
 			const activeTurn = selectedSessionTurn(baseSnapshot);
 			updateTab(tabId, previous => {
 				if (previous.sessionID !== baseSnapshot.session.id) {
@@ -460,15 +495,15 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					previous.pendingTurnID !== undefined && baseSnapshot.turns.some(turn => turn.id === previous.pendingTurnID);
 				const acknowledgedExecutionNowVisible =
 					previous.pendingExecutionID !== undefined &&
-					snapshot.workflow.executions.some(execution => execution.id === previous.pendingExecutionID);
+					sessionSnapshot.workflow.executions.some(execution => execution.id === previous.pendingExecutionID);
 
 				return {
 					...previous,
 					sessionSnapshot: baseSnapshot,
-					workflowSessionSnapshot: snapshot,
+					workflowSessionSnapshot: sessionSnapshot,
 					activeTurnID: activeTurn?.id,
-					activeExecutionID: snapshot.foregroundExecutionID,
-					sessionLifecycle: lifecycleFromSnapshot(snapshot),
+					activeExecutionID: sessionSnapshot.foregroundExecutionID,
+					sessionLifecycle: lifecycleFromSnapshot(sessionSnapshot),
 					conversation,
 					isLoaded: true,
 					isHydrating: composerConfigurationRestored ? previous.isHydrating : true,
@@ -477,9 +512,11 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					isBusy:
 						Boolean(previous.pendingAdmission) ||
 						(previous.pendingExecutionID !== undefined && !acknowledgedExecutionNowVisible) ||
-						workflowSnapshotHasActiveWork(snapshot),
+						workflowSnapshotHasActiveWork(sessionSnapshot),
 					pendingTurnID: acknowledgedTurnNowVisible ? undefined : previous.pendingTurnID,
 					pendingExecutionID: acknowledgedExecutionNowVisible ? undefined : previous.pendingExecutionID,
+					pendingSubmission:
+						acknowledgedTurnNowVisible || acknowledgedExecutionNowVisible ? undefined : previous.pendingSubmission,
 					pendingTitle: pendingTitleAcknowledged ? undefined : pendingTitle,
 					runtimeError: undefined,
 				};
@@ -1098,6 +1135,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				activeTurnID: undefined,
 				activeExecutionID: undefined,
 				pendingTurnID: undefined,
+				pendingSubmission: undefined,
 				pendingExecutionID: undefined,
 				sessionLifecycle: UIWorkflowSessionViewLifecycle.Initializing,
 				isPersisted: true,

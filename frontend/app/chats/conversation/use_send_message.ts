@@ -10,12 +10,13 @@ import { RoleEnum } from '@/spec/inference';
 import { UIWorkflowSessionPreferenceScope, UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
 
 import { generateTitle } from '@/lib/title_utils';
+import { getUUIDv7 } from '@/lib/uuid_utils';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
-import type { ChatTabState } from '@/chats/tabs/tabs_model';
+import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
 import type {
 	WorkflowSessionAdmissionProgress,
 	WorkflowSessionAdmissionResult,
@@ -51,6 +52,15 @@ interface UseSendMessageArgs {
 }
 
 type SessionSubmissionResult = SessionConfiguration | undefined;
+
+function pendingChatSubmission(payload: EditorSubmitPayload): PendingChatSubmission {
+	return {
+		id: `pending-submission:${getUUIDv7()}`,
+		text: payload.text,
+		createdAt: new Date().toISOString(),
+		stage: 'sending',
+	};
+}
 
 function tabHasActiveWork(tab: ChatTabState): boolean {
 	return (
@@ -117,6 +127,10 @@ export function useSendMessage({
 	const admissionProgress = useCallback(
 		(tabID: string, progress: WorkflowSessionAdmissionProgress) => {
 			updateTab(tabID, current => {
+				const pendingSubmission =
+					progress.pending && current.pendingSubmission
+						? { ...current.pendingSubmission, stage: 'sending' as const }
+						: current.pendingSubmission;
 				const reserveSessionForPendingAdmission =
 					progress.pending !== undefined &&
 					!progress.sessionConfirmed &&
@@ -130,6 +144,7 @@ export function useSendMessage({
 				const next: ChatTabState = {
 					...current,
 					pendingAdmission: progress.pending,
+					pendingSubmission: resetRejectedProvisionalSession ? undefined : pendingSubmission,
 					...(progress.sessionConfirmed && progress.sessionID
 						? {
 								sessionID: progress.sessionID,
@@ -185,6 +200,28 @@ export function useSendMessage({
 			admissionProgress(tab.tabId, progress);
 		}
 	}, [admissionProgress, tabsRef]);
+
+	const presentSubmittedMessage = useCallback(
+		(tabID: string, payload: EditorSubmitPayload) => {
+			const submission = pendingChatSubmission(payload);
+
+			updateTab(tabID, current => {
+				if (current.pendingSubmission) {
+					return current;
+				}
+
+				return {
+					...current,
+					pendingSubmission: submission,
+					runtimeError: undefined,
+					runtimeNotice: undefined,
+					isBusy: true,
+				};
+			});
+			scrollTabToBottomSoon(tabID);
+		},
+		[scrollTabToBottomSoon, updateTab]
+	);
 
 	const refreshAcceptedSnapshot = useCallback(
 		async (tabID: string, sessionID: string) => {
@@ -291,6 +328,7 @@ export function useSendMessage({
 				pendingAdmission: undefined,
 				preparationFailure: undefined,
 				runtimeError: undefined,
+				pendingSubmission: current.pendingSubmission ? { ...current.pendingSubmission, stage: 'preparing' } : undefined,
 				runtimeNotice: undefined,
 				isBusy: true,
 			}));
@@ -307,7 +345,9 @@ export function useSendMessage({
 				}
 			}
 
-			await refreshAcceptedSnapshot(tabID, result.sessionID);
+			// Command acceptance is enough to clear the local draft. Snapshot
+			// refresh is presentation work and must not delay the composer.
+			void refreshAcceptedSnapshot(tabID, result.sessionID);
 			scrollTabToBottomSoon(tabID);
 			return result.configuration;
 		},
@@ -319,12 +359,21 @@ export function useSendMessage({
 			const preparationFailure =
 				error instanceof WorkflowSessionCommandError ? error.receipt.preparationFailure : undefined;
 
-			updateTab(tabID, current => ({
-				...current,
-				isBusy: tabHasActiveWork(current),
-				...(preparationFailure ? { preparationFailure } : {}),
-				runtimeError: error instanceof Error ? error.message : 'Submission failed.',
-			}));
+			updateTab(tabID, current => {
+				const retainSubmission = current.pendingAdmission !== undefined;
+
+				return {
+					...current,
+					isBusy: tabHasActiveWork(current),
+					pendingSubmission: retainSubmission
+						? current.pendingSubmission
+							? { ...current.pendingSubmission, stage: 'sending' }
+							: undefined
+						: undefined,
+					...(preparationFailure ? { preparationFailure } : {}),
+					runtimeError: error instanceof Error ? error.message : 'Submission failed.',
+				};
+			});
 		},
 		[updateTab]
 	);
@@ -350,6 +399,7 @@ export function useSendMessage({
 
 			buildingRef.current.add(tabID);
 			try {
+				presentSubmittedMessage(tabID, payload);
 				const intent = await buildWorkflowSessionSubmissionIntent(payload, options);
 				const title = tab.manualTitleLocked
 					? tab.conversation.title
@@ -380,7 +430,7 @@ export function useSendMessage({
 				buildingRef.current.delete(tabID);
 			}
 		},
-		[acceptAdmission, admissionFailure, admissionProgress, tabExists, tabsRef]
+		[acceptAdmission, admissionFailure, admissionProgress, presentSubmittedMessage, tabExists, tabsRef]
 	);
 
 	const retryPendingSubmissionForTab = useCallback(

@@ -32,6 +32,15 @@ interface PendingTabTitle {
 	previousTitle: string;
 }
 
+type PendingChatSubmissionStage = 'sending' | 'preparing';
+
+export interface PendingChatSubmission {
+	id: string;
+	text: string;
+	createdAt: string;
+	stage: PendingChatSubmissionStage;
+}
+
 export interface ChatTabState {
 	tabId: string;
 	conversation: UIConversation;
@@ -46,6 +55,7 @@ export interface ChatTabState {
 	runtimeError?: string;
 	runtimeNotice?: string;
 	pendingAdmission?: UIWorkflowSessionPendingAdmission;
+	pendingSubmission?: PendingChatSubmission;
 	preparationFailure?: WorkflowSessionPreparationFailure;
 	sessionLifecycle: UIWorkflowSessionViewLifecycle;
 

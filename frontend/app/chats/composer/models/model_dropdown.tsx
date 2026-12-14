@@ -238,12 +238,16 @@ export function ModelDropdown({
 						label="Current model"
 						ariaLabel="Current model"
 						summary={
-							<span>
+							<span
+								className={`badge badge-xs ${
+									modelSelectionSource === UIModelSelectionSource.Application ? 'badge-ghost' : 'badge-secondary'
+								}`}
+							>
 								{!selectedModel.model
 									? 'No explicit Model selection'
 									: modelSelectionSource === UIModelSelectionSource.Application
 										? 'Application default'
-										: 'Explicit shared override'}
+										: 'Conversation choice'}
 							</span>
 						}
 						actions={

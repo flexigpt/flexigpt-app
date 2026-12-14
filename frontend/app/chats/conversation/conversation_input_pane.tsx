@@ -45,7 +45,8 @@ function TabInputPaneInner(props: {
 		targetTurnID?: TurnID
 	) => Promise<SessionConfiguration | undefined>;
 	cancelEditing: (tabId: string) => void;
-	onSubmissionAccepted: (tabId: string) => void;
+	onSubmissionStarted: (tabId: string) => void;
+	onSubmissionFailed: (tabId: string) => void;
 	showPendingToolControls: boolean;
 	canContinueWithoutDraft: boolean;
 	onExecutePendingTurnTools: (continueTurn: boolean) => void;
@@ -91,7 +92,8 @@ function TabInputPaneInner(props: {
 		sendMessage,
 		sendContinuation,
 		cancelEditing,
-		onSubmissionAccepted,
+		onSubmissionStarted,
+		onSubmissionFailed,
 		showPendingToolControls,
 		canContinueWithoutDraft,
 		onExecutePendingTurnTools,
@@ -122,21 +124,11 @@ function TabInputPaneInner(props: {
 
 	const onSend = useCallback(
 		async (payload: EditorSubmitPayload, options: UIModelOption) => {
-			const configuration = allowContinuationInput
+			return allowContinuationInput
 				? await sendContinuation(tabId, payload, options, continuationTargetTurnID)
 				: await sendMessage(tabId, payload, options);
-
-			// Continuation input can be accepted for staging even when the
-			// subsequent ContinueTurn command fails. Keep the Composer visible
-			// for continuation flows so its retry and recovery controls remain
-			// available in that case.
-			if (configuration && !allowContinuationInput) {
-				onSubmissionAccepted(tabId);
-			}
-
-			return configuration;
 		},
-		[allowContinuationInput, continuationTargetTurnID, onSubmissionAccepted, sendContinuation, sendMessage, tabId]
+		[allowContinuationInput, continuationTargetTurnID, sendContinuation, sendMessage, tabId]
 	);
 	const onCancelEditing = useCallback(() => {
 		cancelEditing(tabId);
@@ -159,6 +151,12 @@ function TabInputPaneInner(props: {
 				continuationTargetLabel={continuationTargetLabel}
 				isAdmissionClosed={isAdmissionClosed}
 				shortcutConfig={shortcutConfig}
+				onSubmissionStarted={() => {
+					onSubmissionStarted(tabId);
+				}}
+				onSubmissionFailed={() => {
+					onSubmissionFailed(tabId);
+				}}
 				editingMessageId={editingMessageId}
 				onContinueAcceptedContinuation={onContinueAcceptedContinuation}
 				onCancelEditing={onCancelEditing}

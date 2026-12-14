@@ -74,9 +74,10 @@ function propsAreEqual(prev: ChatMessageProps, next: ChatMessageProps) {
 		return false;
 	}
 	if (
+		prev.streamingContext?.statusLabel !== next.streamingContext?.statusLabel ||
 		prev.streamingContext?.workflowName !== next.streamingContext?.workflowName ||
 		prev.streamingContext?.modelName !== next.streamingContext?.modelName ||
-		prev.streamingContext?.setting !== next.streamingContext?.setting
+		!stringArraysEqual(prev.streamingContext?.settings, next.streamingContext?.settings)
 	) {
 		return false;
 	}

@@ -12,6 +12,7 @@ import type {
 	WorkflowEntryDestination,
 	WorkflowSelectionRequest,
 } from '@/spec/session/workflow_base';
+import { ReasoningType } from '@/spec/inference';
 import {
 	UIWorkflowInputOrigin,
 	UIWorkflowSessionLaunchState,
@@ -37,6 +38,7 @@ import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowses
 import { EditorArea } from '@/chats/composer/editor/editor_area';
 import { ContextBar } from '@/chats/composer/editor/editor_context_bar';
 import { useComposerContextState } from '@/chats/composer/editor/use_editor_context_state';
+import { AdvancedParamsModal } from '@/chats/composer/models/advanced_params_modal';
 import { RestoreRequestGuard } from '@/chats/composer/restore_request_guard';
 import { useSystemPrompt } from '@/chats/composer/skills/use_system_prompt';
 import {
@@ -122,6 +124,8 @@ interface ComposerBoxProps {
 	isAdmissionClosed?: boolean;
 	isHydrating: boolean;
 	hasPendingAdmission?: boolean;
+	onSubmissionStarted?: () => void;
+	onSubmissionFailed?: () => void;
 	onContinueAcceptedContinuation?: () => void;
 	shortcutConfig: ShortcutConfig;
 	editingMessageId: string | null;
@@ -164,6 +168,8 @@ export const ComposerBox = memo(
 			isAdmissionClosed = false,
 			isHydrating,
 			hasPendingAdmission = false,
+			onSubmissionStarted,
+			onSubmissionFailed,
 			onContinueAcceptedContinuation,
 			shortcutConfig,
 			editingMessageId,
@@ -201,7 +207,8 @@ export const ComposerBox = memo(
 		const [preferenceScopeOverride, setPreferenceScopeOverride] = useState<UIWorkflowSessionPreferenceScope>();
 		const [participantTargetsOpen, setParticipantTargetsOpen] = useState(false);
 		const [limitsOpen, setLimitsOpen] = useState(false);
-		const [advancedSettingsOpen, setAdvancedSettingsOpen] = useState(false);
+		const [workflowSettingsOpen, setWorkflowSettingsOpen] = useState(false);
+		const [modelSettingsOpen, setModelSettingsOpen] = useState(false);
 		const [destinationPreferencesOpen, setDestinationPreferencesOpen] = useState(false);
 		const [destinationConfigurationScope, setDestinationConfigurationScope] = useState<DestinationConfigurationScope>();
 		const systemPrompt = useSystemPrompt({
@@ -516,7 +523,8 @@ export const ComposerBox = memo(
 			setParticipantTargetsOpen(false);
 			setLimitsOpen(false);
 			setDestinationPreferencesOpen(false);
-			setAdvancedSettingsOpen(false);
+			setWorkflowSettingsOpen(false);
+			setModelSettingsOpen(false);
 			setDestinationConfigurationScope(undefined);
 			setPreferenceScopeOverride(undefined);
 
@@ -670,6 +678,10 @@ export const ComposerBox = memo(
 			}
 		}, [canSelectMessageWorkflow, messageWorkflow, onSelectWorkflow, sessionID, workflowDraft]);
 
+		const selectedReasoningType =
+			composerContext.selectedModel.requestPatch?.defaults?.reasoning?.type ??
+			composerContext.selectedModel.reasoning?.type;
+
 		return (
 			<div className="bg-base-200 flex w-full min-w-0 flex-col overflow-hidden">
 				<div className="shrink-0">
@@ -678,12 +690,15 @@ export const ComposerBox = memo(
 						workflowDraft={workflowDraft}
 						onSelectWorkflow={destinationConfigurationScope ? undefined : onSelectWorkflow}
 						workflowSelectionDisabled={destinationConfigurationScope !== undefined || allowContinuationInput}
-						onOpenWorkflowBindings={() => {
-							setParticipantTargetsOpen(true);
-						}}
-						onOpenAdvancedSettings={() => {
+						sessionID={sessionID}
+						onOpenWorkflowSettings={() => {
 							if (!allowContinuationInput) {
-								setAdvancedSettingsOpen(true);
+								setWorkflowSettingsOpen(true);
+							}
+						}}
+						onOpenModelSettings={() => {
+							if (!allowContinuationInput) {
+								setModelSettingsOpen(true);
 							}
 						}}
 					/>
@@ -766,6 +781,8 @@ export const ComposerBox = memo(
 					shortcutConfig={shortcutConfig}
 					onSubmit={handleSubmit}
 					onSubmissionAccepted={handleSubmissionAccepted}
+					onSubmissionStarted={onSubmissionStarted}
+					onSubmissionFailed={onSubmissionFailed}
 					editingMessageId={editingMessageId}
 					cancelEditing={cancelEditingAndRestoreComposer}
 					systemPrompt={systemPrompt}
@@ -794,11 +811,10 @@ export const ComposerBox = memo(
 				/>
 
 				<WorkflowAdvancedSettingsModal
-					isOpen={advancedSettingsOpen && isActive && isVisible}
+					isOpen={workflowSettingsOpen && isActive && isVisible}
 					onClose={() => {
-						setAdvancedSettingsOpen(false);
+						setWorkflowSettingsOpen(false);
 					}}
-					context={composerContext}
 					workflowDraft={workflowDraft}
 					rememberForConversation={preferenceScope === UIWorkflowSessionPreferenceScope.Session}
 					onRememberForConversationChange={remember => {
@@ -807,18 +823,33 @@ export const ComposerBox = memo(
 						);
 					}}
 					onOpenParticipants={() => {
-						setAdvancedSettingsOpen(false);
+						setWorkflowSettingsOpen(false);
 						setParticipantTargetsOpen(true);
 					}}
 					onOpenStepSettings={() => {
-						setAdvancedSettingsOpen(false);
+						setWorkflowSettingsOpen(false);
 						setDestinationPreferencesOpen(true);
 					}}
 					onOpenLimits={() => {
-						setAdvancedSettingsOpen(false);
+						setWorkflowSettingsOpen(false);
 						setLimitsOpen(true);
 					}}
 					disabled={isHydrating || isAdmissionClosed || hasPendingAdmission || allowContinuationInput}
+				/>
+
+				<AdvancedParamsModal
+					isOpen={modelSettingsOpen && isActive && isVisible}
+					onClose={() => {
+						setModelSettingsOpen(false);
+					}}
+					currentModel={composerContext.selectedModel}
+					effectiveReasoningEnabled={
+						selectedReasoningType === ReasoningType.HybridWithTokens
+							? composerContext.isHybridReasoningEnabled
+							: Boolean(selectedReasoningType)
+					}
+					composerContext={composerContext}
+					onSave={composerContext.applyAdvancedModel}
 				/>
 
 				<WorkflowAdditionalInputModal
@@ -843,6 +874,7 @@ export const ComposerBox = memo(
 					sessionID={sessionID}
 					draft={workflowDraft}
 					onSelectWorkflow={onSelectWorkflow}
+					excludeAgentBindings
 					onClose={() => {
 						setParticipantTargetsOpen(false);
 					}}

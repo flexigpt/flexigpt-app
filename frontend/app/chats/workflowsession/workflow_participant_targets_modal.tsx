@@ -31,6 +31,7 @@ interface WorkflowParticipantTargetsModalProps {
 	sessionID?: SessionID;
 	draft: WorkflowSessionDraft;
 	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
+	excludeAgentBindings?: boolean;
 	onClose: () => void;
 }
 
@@ -91,6 +92,7 @@ export function WorkflowParticipantTargetsModal({
 	sessionID,
 	draft,
 	onSelectWorkflow,
+	excludeAgentBindings = false,
 	onClose,
 }: WorkflowParticipantTargetsModalProps) {
 	const [changingKey, setChangingKey] = useState<string>();
@@ -98,12 +100,19 @@ export function WorkflowParticipantTargetsModal({
 		key: '',
 		options: new Map(),
 	});
-	const bindings = useMemo(() => draft.entry?.bindings ?? EMPTY_WORKFLOW_BINDINGS, [draft.entry?.bindings]);
+	const declaredBindings = useMemo(() => draft.entry?.bindings ?? EMPTY_WORKFLOW_BINDINGS, [draft.entry?.bindings]);
+	const bindings = useMemo(
+		() =>
+			excludeAgentBindings
+				? declaredBindings.filter(binding => binding.targetFamily !== WorkflowBindingTargetFamily.Agent)
+				: declaredBindings,
+		[declaredBindings, excludeAgentBindings]
+	);
 	const replaceableBindings = useMemo(() => bindings.filter(binding => binding.allowReplacement), [bindings]);
 	const selection = draft.selection;
 	const unavailableBindingKeys = useMemo(
-		() => Object.keys(selection?.bindings ?? {}).filter(key => !bindings.some(binding => binding.key === key)),
-		[bindings, selection?.bindings]
+		() => Object.keys(selection?.bindings ?? {}).filter(key => !declaredBindings.some(binding => binding.key === key)),
+		[declaredBindings, selection?.bindings]
 	);
 	const selectionKey = workflowSelectionKey(selection);
 	const bindingKey = JSON.stringify(
@@ -197,8 +206,12 @@ export function WorkflowParticipantTargetsModal({
 		<ModalDialog isOpen onClose={onClose}>
 			<div className="modal-box bg-base-200 flex max-h-[85vh] max-w-3xl flex-col overflow-hidden rounded-2xl p-0">
 				<ModalHeader
-					title="Participants"
-					description="Choose who takes part the next time you run this workflow."
+					title={excludeAgentBindings ? 'Other participants' : 'Participants'}
+					description={
+						excludeAgentBindings
+							? 'Choose non-agent participants for the next run. Agent choices are available from the Agent menu.'
+							: 'Choose who takes part the next time you run this workflow.'
+					}
 					onClose={onClose}
 				/>
 

@@ -26,7 +26,7 @@ import type {
 	WorkflowTriggerRegistrationState,
 } from '@/spec/session/workflow';
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
-import { RoleEnum } from '@/spec/inference';
+import { RoleEnum, Status } from '@/spec/inference';
 import { MCPExecutionMode } from '@/spec/mcp';
 import { ModelDefaultField } from '@/spec/model';
 import { SessionAutomationHoldScope, SessionOperationState } from '@/spec/session/base';
@@ -53,7 +53,7 @@ import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import type { MCPAppUIMessageEventDetail } from '@/chats/mcpapps/mcp_app_events';
 import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
-import type { ChatTabState } from '@/chats/tabs/tabs_model';
+import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
 import type { WorkflowTimelineItem } from '@/chats/workflowsession/timeline';
 import type {
 	WorkflowSessionReviewAction,
@@ -126,6 +126,20 @@ const RICH_RENDER_DEFER_TEXT_LENGTH = 4_000;
 const RICH_RENDER_BATCH_SIZE = 1;
 const RICH_RENDER_IDLE_TIMEOUT_MS = 250;
 const FLOATING_COMPOSER_SCROLL_CLEARANCE = 24;
+
+function pendingSubmissionMessage(submission: PendingChatSubmission): UIConversationMessage {
+	return {
+		id: submission.id,
+		createdAt: submission.createdAt,
+		role: RoleEnum.User,
+		status: Status.InProgress,
+		uiContent: submission.text,
+	};
+}
+
+function pendingSubmissionStatusLabel(submission: PendingChatSubmission): string {
+	return submission.stage === 'preparing' ? 'Preparing response' : 'Sending';
+}
 
 const DIFF_MARKDOWN_SIGNAL_PATTERN =
 	/```(?:diff|patch|udiff)\b|^diff --git\s|^Index:\s+|^@@|^\*\*\*\s+(?:Begin Patch|(?:Add|Update|Delete)\s+File:)\s*$|^---\s+.+\n\+\+\+\s+/im;
@@ -601,7 +615,7 @@ function activeStreamingMessageIDs(snapshot: ChatTabState['sessionSnapshot']): S
 		return ids;
 	}
 
-	for (const turn of snapshot.turns) {
+	for (const turn of snapshot.turns ?? []) {
 		for (const operation of turn.modelOperations ?? []) {
 			if (
 				operation.state !== SessionOperationState.Queued &&
@@ -612,7 +626,7 @@ function activeStreamingMessageIDs(snapshot: ChatTabState['sessionSnapshot']): S
 			}
 
 			ids.add(`session-stream:${turn.id}:${operation.id}`);
-			for (const message of snapshot.session.conversation.messages) {
+			for (const message of snapshot.session.conversation.messages ?? []) {
 				if (message.modelOperationID === operation.id) {
 					ids.add(message.id);
 				}
@@ -701,29 +715,27 @@ function workflowNameForOperation(
 	return snapshot.presentation.executions.find(item => item.executionID === executionID)?.workflow?.workflowName;
 }
 
-function streamingModelSetting(operation: ModelOperation | undefined): string | undefined {
+function streamingModelSettings(operation: ModelOperation | undefined): string[] {
 	const overrides = operation?.defaults.modelOverrides;
 	if (!overrides) {
-		return undefined;
+		return [];
 	}
 
+	const settings: string[] = [];
 	if (overrides.clear?.includes(ModelDefaultField.Reasoning)) {
-		return 'Reasoning: off';
-	}
-	if (overrides.reasoning?.tokens !== undefined) {
-		return `Reasoning: ${overrides.reasoning.tokens.toLocaleString()} tokens`;
-	}
-	if (overrides.reasoning?.level) {
-		return `Reasoning: ${overrides.reasoning.level}`;
-	}
-	if (overrides.reasoning?.type) {
-		return 'Reasoning: on';
+		settings.push('Reasoning: off');
+	} else if (overrides.reasoning?.tokens !== undefined) {
+		settings.push(`Reasoning: ${overrides.reasoning.tokens.toLocaleString()} tokens`);
+	} else if (overrides.reasoning?.level) {
+		settings.push(`Reasoning: ${overrides.reasoning.level}`);
+	} else if (overrides.reasoning?.type) {
+		settings.push('Reasoning: on');
 	}
 	if (overrides.temperature !== undefined) {
-		return `Temperature: ${overrides.temperature.toFixed(2)}`;
+		settings.push(`Temperature: ${overrides.temperature.toFixed(2)}`);
 	}
 
-	return undefined;
+	return settings;
 }
 
 interface ConversationMessageRowProps extends Omit<ComponentProps<typeof ChatMessage>, 'onEdit'> {
@@ -1047,18 +1059,21 @@ function ConversationAreaInner(
 		() => activeStreamingMessageIDs(activeTab?.sessionSnapshot),
 		[activeTab?.sessionSnapshot]
 	);
-	const pendingTurnAcknowledgement =
-		activeTab?.pendingTurnID !== undefined &&
-		!activeTab.sessionSnapshot?.turns.some(turn => turn.id === activeTab.pendingTurnID);
-	const pendingExecutionAcknowledgement =
-		activeTab?.pendingExecutionID !== undefined &&
-		!activeWorkflowSnapshot?.workflow.executions.some(execution => execution.id === activeTab.pendingExecutionID);
 	const activeTabIsGenerating = activeStreamingIDs.size > 0;
 	const [sessionActionErrorState, setSessionActionErrorState] = useState<SessionActionErrorState | null>(null);
 	const [reviewOpen, setReviewOpen] = useState(false);
 	const [triggersOpen, setTriggersOpen] = useState(false);
 	const sessionActionError = sessionActionErrorState?.tabId === activeTabId ? sessionActionErrorState.message : null;
-	const messages = activeTab?.conversation?.messages ?? EMPTY_MESSAGES;
+	const messages = useMemo(() => {
+		const committedMessages = activeTab?.conversation?.messages ?? EMPTY_MESSAGES;
+		const pendingSubmission = activeTab?.pendingSubmission;
+
+		if (!pendingSubmission) {
+			return committedMessages;
+		}
+
+		return [...committedMessages, pendingSubmissionMessage(pendingSubmission)];
+	}, [activeTab?.conversation?.messages, activeTab?.pendingSubmission]);
 	const timelineItems = useMemo(
 		() =>
 			activeWorkflowSnapshot
@@ -1288,7 +1303,13 @@ function ConversationAreaInner(
 		[activeManualComposerRequirementKey, activeTabId]
 	);
 
-	const keepComposerVisibleAfterSubmission = useCallback(
+	const hideComposerAfterSubmission = useCallback(
+		(tabId: string) => {
+			setComposerVisibleForTab(tabId, false);
+		},
+		[setComposerVisibleForTab]
+	);
+	const showComposerAfterSubmissionFailure = useCallback(
 		(tabId: string) => {
 			setComposerVisibleForTab(tabId, true);
 		},
@@ -2869,19 +2890,26 @@ function ConversationAreaInner(
 
 			const { message } = item;
 			const isAssistant = message.role === RoleEnum.Assistant;
-			const rowIsBusy = isAssistant && activeStreamingIDs.has(message.id);
+			const pendingSubmission = activeTab?.pendingSubmission;
+			const isPendingSubmissionMessage = message.id === pendingSubmission?.id;
+			const rowIsBusy = isPendingSubmissionMessage || (isAssistant && activeStreamingIDs.has(message.id));
 			const responseTiming = isAssistant ? responseTimingByMessageID.get(message.id) : undefined;
 			const operation = modelOperationForMessage(activeTab?.sessionSnapshot, message.modelOperationID);
+			const modelSettings = streamingModelSettings(operation);
 			const streamingContext: MessageStreamingContext | undefined =
-				rowIsBusy && !composerVisible
+				isPendingSubmissionMessage && pendingSubmission
 					? {
-							workflowName: workflowNameForOperation(activeWorkflowSnapshot, message.modelOperationID),
-							modelName:
-								message.operationResolution?.model?.used?.displayName ??
-								operation?.preparation.resolution.model?.used?.displayName,
-							setting: streamingModelSetting(operation),
+							statusLabel: pendingSubmissionStatusLabel(pendingSubmission),
 						}
-					: undefined;
+					: rowIsBusy && !composerVisible
+						? {
+								workflowName: workflowNameForOperation(activeWorkflowSnapshot, message.modelOperationID),
+								modelName:
+									message.operationResolution?.model?.used?.displayName ??
+									operation?.preparation.resolution.model?.used?.displayName,
+								...(modelSettings.length > 0 ? { settings: modelSettings } : {}),
+							}
+						: undefined;
 
 			return (
 				<ConversationMessageRow
@@ -3036,12 +3064,6 @@ function ConversationAreaInner(
 									deferRichWork={activeTabIsHydrating}
 								/>
 							)}
-							{(pendingTurnAcknowledgement || pendingExecutionAcknowledgement) && !activeTabIsHydrating ? (
-								<output className="border-base-content/15 bg-base-200/70 mx-1 my-2 flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm">
-									<span className="loading loading-dots loading-sm" aria-hidden="true" />
-									<span className="min-w-0 wrap-break-word">Starting your request…</span>
-								</output>
-							) : null}
 						</div>
 						{composerVisible && composerPanelHeight > 0 ? (
 							<div aria-hidden="true" style={{ height: composerPanelHeight + FLOATING_COMPOSER_SCROLL_CLEARANCE }} />
@@ -3309,7 +3331,8 @@ function ConversationAreaInner(
 										sendMessage={sendMessageForTab}
 										sendContinuation={stageContinuationForTab}
 										cancelEditing={cancelEditingForTab}
-										onSubmissionAccepted={keepComposerVisibleAfterSubmission}
+										onSubmissionStarted={hideComposerAfterSubmission}
+										onSubmissionFailed={showComposerAfterSubmissionFailure}
 										showPendingToolControls={showRuntimeControls && canRunPendingToolCalls}
 										canContinueWithoutDraft={continuationCanContinue && composerState.canContinueWithoutDraft}
 										onExecutePendingTurnTools={continueTurn => {

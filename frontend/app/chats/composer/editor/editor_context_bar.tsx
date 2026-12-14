@@ -1,9 +1,9 @@
-import { FiLayers, FiSettings, FiSliders } from 'react-icons/fi';
+import { FiSettings, FiSliders } from 'react-icons/fi';
 
 import { Link } from 'react-router';
 
+import type { SessionID } from '@/spec/session/base_core';
 import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
-import { WorkflowBindingTargetFamily } from '@/spec/session/workflow_base';
 
 import { actionTriggerChipButtonClasses, ActionTriggerChipContent } from '@/components/action_trigger_chip';
 import { HoverTip } from '@/components/hover_tip';
@@ -11,14 +11,16 @@ import { HoverTip } from '@/components/hover_tip';
 import type { ComposerContextController } from '@/chats/composer/editor/use_editor_context_state';
 import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
 import { ModelDropdown } from '@/chats/composer/models/model_dropdown';
+import { AgentSelector } from '@/chats/workflowsession/agent_selector';
 import { WorkflowSelector } from '@/chats/workflowsession/workflow_selector';
 
 interface ContextBarProps {
 	context: ComposerContextController;
 	workflowDraft: WorkflowSessionDraft;
+	sessionID?: SessionID;
 	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
-	onOpenWorkflowBindings: () => void;
-	onOpenAdvancedSettings: () => void;
+	onOpenWorkflowSettings: () => void;
+	onOpenModelSettings: () => void;
 	workflowSelectionDisabled?: boolean;
 }
 
@@ -86,104 +88,33 @@ function ModelRequirementNotice({ loading }: { loading: boolean }) {
 	);
 }
 
-function AgentSelectionControl({
-	workflowDraft,
-	onOpen,
-	disabled = false,
-}: {
-	workflowDraft: WorkflowSessionDraft;
-	onOpen: () => void;
-	disabled?: boolean;
-}) {
-	return (
-		<HoverTip content={workflowDraft.agentSelectionHelp} placement="top" wrapperElement="div" wrapperClassName="w-full">
-			<button
-				type="button"
-				className={`${actionTriggerChipButtonClasses} w-full justify-center`}
-				onClick={onOpen}
-				disabled={disabled || workflowDraft.loading}
-				aria-label={`Workflow bindings: ${workflowDraft.agentSelectionLabel}`}
-			>
-				<ActionTriggerChipContent
-					icon={<FiLayers size={14} />}
-					label={workflowDraft.agentSelectionLabel}
-					showChevron
-					className="w-full justify-center"
-					labelClassName="min-w-0 truncate text-center text-xs font-normal"
-				/>
-			</button>
-		</HoverTip>
-	);
-}
-
-function WorkflowEffectiveModelNotice({ workflowDraft }: { workflowDraft: WorkflowSessionDraft }) {
-	const facts = (workflowDraft.preparation?.destinations ?? []).flatMap(destination =>
-		destination.model?.required && destination.model.ready && destination.model.displayName
-			? [{ displayName: destination.model.displayName, source: destination.model.source }]
-			: []
-	);
-	const unique = [...new Map(facts.map(fact => [`${fact.displayName}:${fact.source ?? ''}`, fact])).values()];
-
-	if (unique.length === 0) {
-		if (workflowDraft.requiresModel !== true || workflowDraft.modelReady !== true) {
-			return null;
-		}
-
-		return (
-			<output
-				className="border-base-content/20 bg-base-100 text-base-content/70 flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs"
-				aria-label="An effective Model was prepared for this Workflow"
-			>
-				<FiSettings size={14} aria-hidden="true" />
-				<span>Model ready</span>
-			</output>
-		);
-	}
-
-	const label = unique.length === 1 ? unique[0].displayName : 'Multiple Models';
-
-	return (
-		<output
-			className="border-base-content/20 bg-base-100 text-base-content/70 flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs"
-			aria-label={`Model: ${label}`}
-		>
-			<FiSettings size={14} aria-hidden="true" />
-			<span>Using: {label}</span>
-		</output>
-	);
-}
-
 export function ContextBar({
 	context,
 	workflowDraft,
+	sessionID,
 	onSelectWorkflow,
-	onOpenWorkflowBindings,
-	onOpenAdvancedSettings,
+	onOpenWorkflowSettings,
+	onOpenModelSettings,
 	workflowSelectionDisabled = false,
 }: ContextBarProps) {
-	const hasAgentDestination =
-		workflowDraft.entry?.bindings.some(binding => binding.targetFamily === WorkflowBindingTargetFamily.Agent) === true;
-	const showAgentSelection = workflowDraft.loading || hasAgentDestination;
 	const modelRequirementUnknown = workflowDraft.modelRequirementLoading || workflowDraft.requiresModel === undefined;
 	const modelIsNotRequired = !modelRequirementUnknown && workflowDraft.requiresModel === false;
 
 	return (
-		<div
-			className={`bg-base-200 mx-1 grid grid-cols-1 gap-1 p-1 sm:grid-cols-2 xl:mx-4 ${
-				showAgentSelection ? 'xl:grid-cols-5' : 'xl:grid-cols-4'
-			}`}
-		>
-			<WorkflowSelector
-				draft={workflowDraft}
-				disabled={workflowSelectionDisabled}
-				onSelectWorkflow={onSelectWorkflow}
-			/>
-			<div className="flex items-center justify-center">
+		<div className="bg-base-200 mx-1 flex min-w-0 items-center gap-1 overflow-x-auto p-1 xl:mx-4">
+			<div className="flex min-w-64 flex-1 items-center gap-1">
+				<div className="min-w-0 flex-1">
+					<WorkflowSelector
+						draft={workflowDraft}
+						disabled={workflowSelectionDisabled}
+						onSelectWorkflow={onSelectWorkflow}
+					/>
+				</div>
 				<HoverTip content="Advanced workflow settings" placement="top">
 					<button
 						type="button"
-						className={`${actionTriggerChipButtonClasses} justify-center`}
-						onClick={onOpenAdvancedSettings}
+						className={`${actionTriggerChipButtonClasses} shrink-0 justify-center`}
+						onClick={onOpenWorkflowSettings}
 						disabled={workflowSelectionDisabled}
 						aria-label="Open advanced workflow settings"
 					>
@@ -198,38 +129,61 @@ export function ContextBar({
 				</HoverTip>
 			</div>
 
-			{showAgentSelection ? (
-				<AgentSelectionControl
-					workflowDraft={workflowDraft}
-					onOpen={onOpenWorkflowBindings}
+			<div className="min-w-56 flex-1">
+				<AgentSelector
+					draft={workflowDraft}
+					sessionID={sessionID}
 					disabled={workflowSelectionDisabled}
+					onSelectWorkflow={onSelectWorkflow}
 				/>
-			) : null}
+			</div>
 
-			{modelIsNotRequired ? (
-				<ModelNotRequiredNotice />
-			) : context.allOptions.length > 0 ? (
-				<ModelDropdown
-					selectedModel={context.selectedModel}
-					setSelectedModel={context.handleSetSelectedModel}
-					allOptions={context.allOptions}
-					modelSelectionSource={context.modelSelectionSource}
-					onUseApplicationModel={context.useApplicationModel}
-					triggerLabelPrefix="Model"
-				/>
-			) : modelRequirementUnknown ? (
-				<ModelRequirementNotice loading={workflowDraft.modelRequirementLoading} />
-			) : (
-				<ModelSetupAction
-					unavailableReason={context.modelCatalogUnavailableReason}
-					hasCatalogError={context.modelCatalogError !== null}
-					preparationReason={workflowDraft.modelReadinessReason}
-				/>
-			)}
-
-			{workflowDraft.requiresModel === true && workflowDraft.modelReady === true ? (
-				<WorkflowEffectiveModelNotice workflowDraft={workflowDraft} />
-			) : null}
+			<div className="flex min-w-64 flex-1 items-center gap-1">
+				<div className="min-w-0 flex-1">
+					{modelIsNotRequired ? (
+						<ModelNotRequiredNotice />
+					) : context.allOptions.length > 0 ? (
+						<ModelDropdown
+							selectedModel={context.selectedModel}
+							setSelectedModel={context.handleSetSelectedModel}
+							allOptions={context.allOptions}
+							modelSelectionSource={context.modelSelectionSource}
+							onUseApplicationModel={context.useApplicationModel}
+							triggerLabelPrefix="Model"
+						/>
+					) : modelRequirementUnknown ? (
+						<ModelRequirementNotice loading={workflowDraft.modelRequirementLoading} />
+					) : (
+						<ModelSetupAction
+							unavailableReason={context.modelCatalogUnavailableReason}
+							hasCatalogError={context.modelCatalogError !== null}
+							preparationReason={workflowDraft.modelReadinessReason}
+						/>
+					)}
+				</div>
+				<HoverTip content="Advanced model settings" placement="top">
+					<button
+						type="button"
+						className={`${actionTriggerChipButtonClasses} shrink-0 justify-center`}
+						onClick={onOpenModelSettings}
+						disabled={
+							workflowSelectionDisabled ||
+							modelIsNotRequired ||
+							modelRequirementUnknown ||
+							context.allOptions.length === 0
+						}
+						aria-label="Open advanced model settings"
+					>
+						<ActionTriggerChipContent
+							icon={<FiSliders size={14} />}
+							label="Advanced"
+							showChevron={false}
+							className="justify-center"
+							labelClassName="text-xs font-normal"
+						/>
+					</button>
+				</HoverTip>
+			</div>
 		</div>
 	);
 }
