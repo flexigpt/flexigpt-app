@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
 import type { WorkflowEntryPresentationMode, WorkflowExecution, WorkflowExecutionID } from '@/spec/session/workflow';
 import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
@@ -10,89 +10,74 @@ interface PresentationModeRequest {
 	executionID: WorkflowExecutionID;
 	sessionID: string;
 	selection: WorkflowSelectionRequest;
-	selectionKey: string;
+	cacheKey: string;
 }
 
 const resolvedPresentationModes = new Map<string, WorkflowEntryPresentationMode>();
 const pendingPresentationModes = new Map<string, Promise<WorkflowEntryPresentationMode>>();
-const presentationModeCacheListeners = new Set<() => void>();
-let presentationModeCacheRevision = 0;
+const listeners = new Set<() => void>();
+let revision = 0;
 
-function notifyPresentationModeCacheListeners(): void {
-	presentationModeCacheRevision += 1;
+function subscribe(listener: () => void): () => void {
+	listeners.add(listener);
+	return () => {
+		listeners.delete(listener);
+	};
+}
 
-	for (const listener of presentationModeCacheListeners) {
+function getRevision(): number {
+	return revision;
+}
+
+function remember(key: string, mode: WorkflowEntryPresentationMode): void {
+	if (resolvedPresentationModes.get(key) === mode) {
+		return;
+	}
+
+	resolvedPresentationModes.set(key, mode);
+	revision += 1;
+	for (const listener of listeners) {
 		listener();
 	}
 }
 
-function rememberPresentationMode(selectionKey: string, mode: WorkflowEntryPresentationMode): void {
-	if (resolvedPresentationModes.get(selectionKey) === mode) {
-		return;
-	}
-
-	resolvedPresentationModes.set(selectionKey, mode);
-	notifyPresentationModeCacheListeners();
-}
-
-function subscribePresentationModeCache(listener: () => void): () => void {
-	presentationModeCacheListeners.add(listener);
-
-	return () => {
-		presentationModeCacheListeners.delete(listener);
-	};
-}
-
-function getPresentationModeCacheRevision(): number {
-	return presentationModeCacheRevision;
-}
-
-function selectionForExecution(execution: WorkflowExecution): WorkflowSelectionRequest | undefined {
-	const origin = execution.origin;
-
-	if (!origin) {
-		return undefined;
-	}
-
-	return {
-		workflow: {
-			rootID: origin.workflow.rootID,
-			artifactID: origin.workflow.artifactID,
-			expectedRevision: origin.workflow.revision,
-			expectedDigest: origin.workflow.digest,
-		},
-		...(origin.bindings ? { bindings: structuredClone(origin.bindings) } : {}),
-	};
-}
-
 function requestsForExecutions(executions: readonly WorkflowExecution[]): PresentationModeRequest[] {
-	return executions.flatMap(execution => {
-		const selection = selectionForExecution(execution);
+	return executions
+		.flatMap(execution => {
+			const origin = execution.origin;
+			if (!origin) {
+				return [];
+			}
 
-		if (!selection) {
-			return [];
-		}
+			const selection: WorkflowSelectionRequest = {
+				workflow: {
+					rootID: origin.workflow.rootID,
+					artifactID: origin.workflow.artifactID,
+					expectedRevision: origin.workflow.revision,
+					expectedDigest: origin.workflow.digest,
+				},
+				...(origin.bindings ? { bindings: origin.bindings } : {}),
+			};
 
-		return [
-			{
-				executionID: execution.id,
-				sessionID: execution.sessionID,
-				selection,
-				selectionKey: workflowSelectionKey(selection),
-			},
-		];
-	});
+			return [
+				{
+					executionID: execution.id,
+					sessionID: execution.sessionID,
+					selection,
+					cacheKey: JSON.stringify([execution.sessionID, workflowSelectionKey(selection)]),
+				},
+			];
+		})
+		.toSorted((left, right) => left.executionID.localeCompare(right.executionID));
 }
 
 function loadPresentationMode(request: PresentationModeRequest): Promise<WorkflowEntryPresentationMode> {
-	const resolved = resolvedPresentationModes.get(request.selectionKey);
-
-	if (resolved) {
+	const resolved = resolvedPresentationModes.get(request.cacheKey);
+	if (resolved !== undefined) {
 		return Promise.resolve(resolved);
 	}
 
-	const pending = pendingPresentationModes.get(request.selectionKey);
-
+	const pending = pendingPresentationModes.get(request.cacheKey);
 	if (pending) {
 		return pending;
 	}
@@ -103,71 +88,48 @@ function loadPresentationMode(request: PresentationModeRequest): Promise<Workflo
 			selection: request.selection,
 		})
 		.then(entry => {
-			rememberPresentationMode(request.selectionKey, entry.presentation.mode);
+			remember(request.cacheKey, entry.presentation.mode);
 			return entry.presentation.mode;
 		})
 		.finally(() => {
-			if (pendingPresentationModes.get(request.selectionKey) === read) {
-				pendingPresentationModes.delete(request.selectionKey);
+			if (pendingPresentationModes.get(request.cacheKey) === read) {
+				pendingPresentationModes.delete(request.cacheKey);
 			}
 		});
 
-	pendingPresentationModes.set(request.selectionKey, read);
+	pendingPresentationModes.set(request.cacheKey, read);
 	return read;
 }
 
-/**
- * Resolves the captured entry presentation mode through the existing pinned
- * Workflow entry-description path. Streaming updates do not create reads
- * because the effect key contains only admitted Workflow identities.
- */
 export function useWorkflowExecutionPresentationModes(
 	executions: readonly WorkflowExecution[]
 ): ReadonlyMap<WorkflowExecutionID, WorkflowEntryPresentationMode> {
-	const requests = requestsForExecutions(executions);
-	const presentationModeRevision = useSyncExternalStore(
-		subscribePresentationModeCache,
-		getPresentationModeCacheRevision,
-		getPresentationModeCacheRevision
-	);
-	const requestSignature = requests
-		.map(request => `${request.executionID}\u0000${request.selectionKey}`)
-		.toSorted()
-		.join('\u0001');
-	const requestsRef = useRef(requests);
-
-	// oxlint-disable-next-line react/refs
-	requestsRef.current = requests;
+	const requestJSON = JSON.stringify(requestsForExecutions(executions));
+	const requests = useMemo(() => JSON.parse(requestJSON) as PresentationModeRequest[], [requestJSON]);
+	const cacheRevision = useSyncExternalStore(subscribe, getRevision, getRevision);
 
 	useEffect(() => {
-		const missing = requestsRef.current.filter(request => !resolvedPresentationModes.has(request.selectionKey));
-
-		if (missing.length === 0) {
-			return;
+		const missing = requests.filter(request => !resolvedPresentationModes.has(request.cacheKey));
+		if (missing.length > 0) {
+			void Promise.allSettled(
+				missing.map(m => {
+					return loadPresentationMode(m);
+				})
+			);
 		}
-
-		void Promise.allSettled(
-			missing.map(m => {
-				return loadPresentationMode(m);
-			})
-		);
-		return () => {};
-	}, [requestSignature]);
+	}, [requests]);
 
 	return useMemo(() => {
+		// The external-store revision invalidates this projection when a read settles.
+		// oxlint-disable-next-line typescript/no-meaningless-void-operator
+		void cacheRevision;
 		const modes = new Map<WorkflowExecutionID, WorkflowEntryPresentationMode>();
-
-		// oxlint-disable-next-line react/refs
-		for (const request of requestsRef.current) {
-			const mode = resolvedPresentationModes.get(request.selectionKey);
-
-			if (mode) {
+		for (const request of requests) {
+			const mode = resolvedPresentationModes.get(request.cacheKey);
+			if (mode !== undefined) {
 				modes.set(request.executionID, mode);
 			}
 		}
-
 		return modes;
-		// Both these are not needed according to linter, but we want them.
-		// oxlint-disable-next-line react-hooks/exhaustive-deps
-	}, [presentationModeRevision, requestSignature]);
+	}, [cacheRevision, requests]);
 }

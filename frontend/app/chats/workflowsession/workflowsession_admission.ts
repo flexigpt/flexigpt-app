@@ -14,6 +14,7 @@ import type { WorkflowSessionManagementAPI } from '@/apis/workflowsession_manage
 import type { WorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_intent';
 import {
 	requireAcceptedWorkflowSessionCommand,
+	settleWorkflowSessionCommand,
 	WorkflowSessionCommandError,
 	workflowSessionCommandMeta,
 } from '@/chats/workflowsession/workflowsession_commands';
@@ -103,13 +104,14 @@ export class WorkflowSessionAdmissionCoordinator {
 			);
 		}
 
-		const sessionID = request.sessionID ?? getUUIDv7();
+		const retainedRequest = structuredClone(request);
+		const sessionID = retainedRequest.sessionID ?? getUUIDv7();
 		const attempt: WorkflowSessionAdmissionAttempt = {
-			request,
+			request: retainedRequest,
 			sessionID,
 			commandID: getUUIDv7(),
 			phase: UIWorkflowSessionAdmissionPhase.Preparing,
-			sessionConfirmed: request.sessionID !== undefined,
+			sessionConfirmed: retainedRequest.sessionID !== undefined,
 			responseUnknown: false,
 		};
 
@@ -156,7 +158,7 @@ export class WorkflowSessionAdmissionCoordinator {
 		this.progress(attempt, onProgress, phase);
 
 		try {
-			const receipt = await operation();
+			const receipt = await settleWorkflowSessionCommand(operation);
 			attempt.responseUnknown = false;
 			return requireAcceptedWorkflowSessionCommand(receipt, label);
 		} catch (error) {

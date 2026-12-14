@@ -77,6 +77,36 @@ export class WorkflowSessionCommandError extends Error {
 	}
 }
 
+interface WorkflowSessionCommandSettlementOptions {
+	pendingTimeoutMS?: number;
+	pollIntervalMS?: number;
+}
+
+/**
+ * Repeats the exact retained command while its receipt is pending.
+ * A transport failure is not retried here because its outcome is unknown.
+ * This does not cancel an API call or establish durable acceptance.
+ */
+export async function settleWorkflowSessionCommand(
+	operation: () => Promise<WorkflowSessionCommandReceipt>,
+	{ pendingTimeoutMS = 15_000, pollIntervalMS = 250 }: WorkflowSessionCommandSettlementOptions = {}
+): Promise<WorkflowSessionCommandReceipt> {
+	const deadline = Date.now() + Math.max(0, pendingTimeoutMS);
+
+	for (;;) {
+		const receipt = await operation();
+		const remaining = deadline - Date.now();
+
+		if (!receipt.pending || remaining <= 0) {
+			return receipt;
+		}
+
+		await new Promise<void>(resolve => {
+			globalThis.setTimeout(resolve, Math.min(remaining, Math.max(1, pollIntervalMS)));
+		});
+	}
+}
+
 export function requireAcceptedWorkflowSessionCommand<T extends WorkflowSessionCommandReceipt>(
 	receipt: T,
 	operation: string

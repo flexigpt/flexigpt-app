@@ -557,11 +557,15 @@ function projectConversationMessage(
 
 	const isAssistantMessage = message.role === SessionMessageRole.Assistant;
 	const projectedStatus = messageStatus(message, isAssistantMessage ? operation : undefined);
-	const uiReasoningContents = terminalReasoningContents(
-		operation,
-		derived.uiReasoningContents,
-		projectedStatus === Status.Cancelled || projectedStatus === Status.Failed || projectedStatus === Status.Incomplete
-	);
+	const uiReasoningContents = isAssistantMessage
+		? terminalReasoningContents(
+				operation,
+				derived.uiReasoningContents,
+				projectedStatus === Status.Cancelled ||
+					projectedStatus === Status.Failed ||
+					projectedStatus === Status.Incomplete
+			)
+		: undefined;
 
 	// Usage/debug data belongs to the provider completion, represented by the
 	// assistant output. The current user message also points at the operation
@@ -624,7 +628,7 @@ function projectConversationMessage(
 		uiContent:
 			isAssistantMessage && operation && modelOperationIsLive(operation) && operation.streamedText
 				? operation.streamedText
-				: message.text || derived.uiContent || '',
+				: message.text || (isAssistantMessage ? operation?.streamedText : undefined) || derived.uiContent || '',
 		uiReasoningContents,
 		uiToolCalls: isAssistantMessage
 			? operationCalls.length > 0
@@ -883,6 +887,7 @@ export function projectSessionSnapshotToConversation(
 	const mutableMessageIDs = mutableConversationMessageIDs(snapshot);
 	const turns = safeSnapshotTurns(snapshot);
 	const conversationMessages = safeConversationMessages(snapshot);
+	const visibleMessageIDs = new Set(conversationMessages.map(message => message.id));
 	const messages = conversationMessages.map(message => {
 		const previous = previousMessagesByID.get(message.id);
 		const turn = message.modelOperationID
@@ -926,6 +931,10 @@ export function projectSessionSnapshotToConversation(
 		}
 
 		for (const operation of turn.modelOperations ?? []) {
+			if (!visibleMessageIDs.has(operation.current.id)) {
+				continue;
+			}
+
 			const hasPersistedAssistant = conversationMessages.some(
 				message => message.role === SessionMessageRole.Assistant && message.modelOperationID === operation.id
 			);

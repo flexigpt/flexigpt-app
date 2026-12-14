@@ -234,17 +234,11 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 		};
 	}, []);
 
-	useEffect(() => {
-		selectedByServerKeyRef.current = selectedByServerKey;
-	}, [selectedByServerKey]);
-
 	const commitSelectedByServerKey = useCallback(
 		(updater: (previous: Record<string, MCPComposerServerSelection>) => Record<string, MCPComposerServerSelection>) => {
-			setSelectedByServerKey(previous => {
-				const next = updater(previous);
-				selectedByServerKeyRef.current = next;
-				return next;
-			});
+			const next = updater(selectedByServerKeyRef.current);
+			selectedByServerKeyRef.current = next;
+			setSelectedByServerKey(next);
 		},
 		[]
 	);

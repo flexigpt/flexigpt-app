@@ -102,8 +102,9 @@ export function WorkflowTurnActivity({
 							responseTiming={
 								operation
 									? {
-											startedAt: operation.startedAt,
-											finishedAt: operation.finishedAt,
+											startedAt: operation.current.createdAt || operation.startedAt,
+											finishedAt:
+												operation.finishedAt || (message.status === Status.InProgress ? undefined : turn.updatedAt),
 										}
 									: undefined
 							}

@@ -1,13 +1,4 @@
-import {
-	forwardRef,
-	memo,
-	useCallback,
-	useEffect,
-	useImperativeHandle,
-	useLayoutEffect,
-	useRef,
-	useState,
-} from 'react';
+import { forwardRef, memo, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 
 import type { ArtifactRef } from '@/spec/artifact';
 import type { AttachmentsDroppedPayload } from '@/spec/attachment';
@@ -15,7 +6,7 @@ import type { Continuation, SessionConfiguration, SessionInvocationDefaultsOverr
 import type { SessionID } from '@/spec/session/base_core';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import type { UIToolCall, UIToolOutput, UIToolStoreChoice } from '@/spec/session/ui_tool';
-import type { WorkflowPreparationRequest } from '@/spec/session/workflow';
+import type { WorkflowPreparationRequest, WorkflowSessionPreparationFailure } from '@/spec/session/workflow';
 import type {
 	WorkflowDestinationOverride,
 	WorkflowEntryDestination,
@@ -130,6 +121,11 @@ interface ComposerBoxProps {
 	isAdmissionClosed?: boolean;
 	isHydrating: boolean;
 	hasPendingAdmission?: boolean;
+	conversationError?: string;
+	conversationNotice?: string;
+	preparationFailure?: WorkflowSessionPreparationFailure;
+	onDismissConversationError?: () => void;
+	onRetryPendingSubmission?: () => Promise<void>;
 	onSubmissionStarted?: () => void;
 	onSubmissionFailed?: () => void;
 	onContinueAcceptedContinuation?: () => void;
@@ -174,6 +170,11 @@ export const ComposerBox = memo(
 			isAdmissionClosed = false,
 			isHydrating,
 			hasPendingAdmission = false,
+			conversationError,
+			conversationNotice,
+			preparationFailure,
+			onDismissConversationError,
+			onRetryPendingSubmission,
 			onSubmissionStarted,
 			onSubmissionFailed,
 			onContinueAcceptedContinuation,
@@ -266,14 +267,11 @@ export const ComposerBox = memo(
 							: undefined))
 				: undefined;
 
-		useEffect(() => {
-			if (workflowDraft.inputModalOpen) {
-				// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
-				setWorkflowSettingsOpen(false);
-				// oxlint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
-				setModelSettingsOpen(false);
-			}
-		}, [workflowDraft.inputModalOpen]);
+		const openWorkflowInput = useCallback(() => {
+			setWorkflowSettingsOpen(false);
+			setModelSettingsOpen(false);
+			workflowDraft.openInputModal();
+		}, [workflowDraft]);
 
 		const enrichWorkflowSubmissionPayload = useCallback(
 			(payload: EditorSubmitPayload, forPreparation = false): EditorSubmitPayload => {
@@ -339,7 +337,7 @@ export const ComposerBox = memo(
 				composerContext.restoreSessionConfiguration(configuration);
 				systemPrompt.restoreSessionConfiguration(configuration);
 
-				return restoreGuardRef.current.isCurrent(restoreGeneration);
+				return restoreGeneration;
 			},
 			[composerContext, systemPrompt]
 		);
@@ -399,12 +397,12 @@ export const ComposerBox = memo(
 			}
 
 			const configuration = await captureWorkflowDestinationConfiguration();
-			const key = JSON.stringify(scope.destination.destination);
+			const key = workflowDestinationKey(scope.destination.destination);
 			const existing = workflowDraft.destinationOverrides.find(
-				override => JSON.stringify(override.destination) === key
+				override => workflowDestinationKey(override.destination) === key
 			);
 			const nextOverrides = [
-				...workflowDraft.destinationOverrides.filter(override => JSON.stringify(override.destination) !== key),
+				...workflowDraft.destinationOverrides.filter(override => workflowDestinationKey(override.destination) !== key),
 				{
 					...existing,
 					destination: scope.destination.destination,
@@ -626,11 +624,14 @@ export const ComposerBox = memo(
 					composerConfigurationRef.current = structuredClone(configuration);
 					preEditConfigurationRef.current = undefined;
 
-					const restored = await restoreComposerConfiguration(configuration);
-					if (!restored) {
+					const generation = await restoreComposerConfiguration(configuration);
+					if (!restoreGuardRef.current.isCurrent(generation)) {
 						return;
 					}
 					await editor?.restoreSessionConfiguration(configuration);
+					if (!restoreGuardRef.current.isCurrent(generation)) {
+						return;
+					}
 
 					if (restoreLocalDraft && retainedEditorDraft) {
 						workflowDraft.restoreSnapshot(retainedWorkflowDraft);
@@ -763,6 +764,26 @@ export const ComposerBox = memo(
 					isVisible={isVisible}
 					submissionMode={allowContinuationInput ? 'continuation' : 'message'}
 					continuationCanContinue={continuationCanContinue}
+					externalError={conversationError}
+					externalNotice={conversationNotice}
+					preparationFailure={preparationFailure}
+					onDismissExternalError={onDismissConversationError}
+					hasPendingAdmission={hasPendingAdmission}
+					onRetryPendingSubmission={onRetryPendingSubmission}
+					submissionContextKey={JSON.stringify({
+						model: composerContext.modelOptions.model,
+						modelRevision: composerContext.modelOptions.modelArtifactRevision,
+						modelDigest: composerContext.modelOptions.modelDefinitionDigest,
+						requestPatch: composerContext.modelOptions.requestPatch,
+						modelSource: composerContext.modelSelectionSource,
+						history: composerContext.historySelection,
+						workflow: workflowDraft.selection,
+						rawData: workflowDraft.rawData,
+						data: workflowDraft.data,
+						destinations: workflowDraft.destinationOverrides,
+						limits: workflowDraft.limits,
+						preferenceScope,
+					})}
 					isInputLocked={isHydrating || isAdmissionClosed}
 					submissionBlockedReason={
 						destinationConfigurationScope
@@ -807,7 +828,9 @@ export const ComposerBox = memo(
 					onCompleteSessionToolCallAsError={onCompleteSessionToolCallAsError}
 					stagedAppContextUpdateCount={stagedAppContextUpdateCount}
 					onDiscardStagedAppContext={onDiscardStagedAppContext}
-					workflowInput={allowContinuationInput ? undefined : workflowDraft.inputControl}
+					workflowInput={
+						allowContinuationInput ? undefined : { ...workflowDraft.inputControl, open: openWorkflowInput }
+					}
 					workflowAttachmentDestinations={
 						allowContinuationInput ? undefined : workflowDraft.entry?.attachmentDestinations
 					}
@@ -822,7 +845,7 @@ export const ComposerBox = memo(
 				/>
 
 				<WorkflowAdvancedSettingsModal
-					isOpen={workflowSettingsOpen && isActive && isVisible}
+					isOpen={workflowSettingsOpen && !workflowDraft.inputModalOpen && isActive && isVisible}
 					onClose={() => {
 						setWorkflowSettingsOpen(false);
 					}}
@@ -842,7 +865,7 @@ export const ComposerBox = memo(
 				/>
 
 				<AdvancedParamsModal
-					isOpen={modelSettingsOpen && isActive && isVisible}
+					isOpen={modelSettingsOpen && !workflowDraft.inputModalOpen && isActive && isVisible}
 					onClose={() => {
 						setModelSettingsOpen(false);
 					}}

@@ -22,6 +22,7 @@ import type { ConversationSearchHandle } from '@/chats/search/conversation_searc
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import type { InitialChatsModel } from '@/chats/tabs/tabs_persistence';
 import {
+	acknowledgedPendingChatSubmissionMessage,
 	createEmptyTab,
 	isScratchTab,
 	MAX_TABS,
@@ -480,6 +481,15 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					return previous;
 				}
 
+				const previousSnapshot = previous.workflowSessionSnapshot;
+				if (
+					previousSnapshot &&
+					(baseSnapshot.session.revision < previousSnapshot.base.session.revision ||
+						sessionSnapshot.workflow.workflowRevision < previousSnapshot.workflow.workflowRevision)
+				) {
+					return previous;
+				}
+
 				const projectedConversation = projectSessionSnapshotToConversation(baseSnapshot, previous.conversation);
 				const pendingTitle = previous.pendingTitle;
 				const pendingTitleAcknowledged = pendingTitle?.title === projectedConversation.title;
@@ -499,6 +509,10 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					previous.pendingExecutionID !== undefined &&
 					sessionSnapshot.workflow.executions.some(execution => execution.id === previous.pendingExecutionID);
 				const pendingSubmissionAcknowledged = pendingChatSubmissionIsAcknowledged(
+					previous.pendingSubmission,
+					projectedConversation.messages
+				);
+				const acknowledgedMessage = acknowledgedPendingChatSubmissionMessage(
 					previous.pendingSubmission,
 					projectedConversation.messages
 				);
@@ -524,6 +538,13 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 						workflowSnapshotHasActiveWork(sessionSnapshot),
 					pendingTurnID: acknowledgedTurnNowVisible ? undefined : previous.pendingTurnID,
 					pendingExecutionID: acknowledgedExecutionNowVisible ? undefined : previous.pendingExecutionID,
+					responseStartedAtByMessageID:
+						acknowledgedMessage && previous.pendingSubmission
+							? {
+									...previous.responseStartedAtByMessageID,
+									[acknowledgedMessage.id]: previous.pendingSubmission.createdAt,
+								}
+							: previous.responseStartedAtByMessageID,
 					pendingSubmission:
 						pendingSubmissionAcknowledged || acceptedSubmissionHasNoVisibleUserMessage
 							? undefined
@@ -583,6 +604,11 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			}
 
 			const unsubscribe = workflowSessionManagementAPI.observeSession(sessionID, observation => {
+				const current = tabsRef.current.find(tab => tab.tabId === tabId);
+				if (!controllerAliveRef.current || current?.sessionID !== sessionID) {
+					return;
+				}
+
 				if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Snapshot && observation.snapshot) {
 					applySessionSnapshot(tabId, observation.snapshot);
 				} else if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Error) {
@@ -872,7 +898,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			selectedTabId: selectedTabIdRef.current,
 			tabs: tabsSnapshot.map(tab => ({
 				tabId: tab.tabId,
-				sessionID: tab.sessionID,
+				sessionID: tab.isPersisted ? tab.sessionID : undefined,
 			})),
 		});
 	}, []);
@@ -1152,6 +1178,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				activeExecutionID: undefined,
 				pendingTurnID: undefined,
 				pendingSubmission: undefined,
+				responseStartedAtByMessageID: undefined,
 				pendingExecutionID: undefined,
 				sessionLifecycle: UIWorkflowSessionViewLifecycle.Initializing,
 				isPersisted: true,

@@ -15,6 +15,7 @@ import type { WorkflowSessionManagementAPI } from '@/apis/workflowsession_manage
 
 import {
 	requireAcceptedWorkflowSessionCommand,
+	settleWorkflowSessionCommand,
 	WorkflowSessionCommandError,
 } from '@/chats/workflowsession/workflowsession_commands';
 
@@ -168,6 +169,7 @@ type WorkflowSessionCommandRetryAPI = Pick<
  * durability and recovery remain authoritative after navigation or restart.
  */
 const retriesByCommandID = new Map<CommandID, WorkflowSessionCommandRetry>();
+const runningByCommandID = new Map<CommandID, Promise<WorkflowSessionCommandReceipt>>();
 
 export function cacheWorkflowSessionCommandRetry(input: WorkflowSessionCommandRetryInput): WorkflowSessionCommandRetry {
 	for (const current of retriesByCommandID.values()) {
@@ -179,10 +181,10 @@ export function cacheWorkflowSessionCommandRetry(input: WorkflowSessionCommandRe
 		}
 	}
 
-	const entry: WorkflowSessionCommandRetry = {
+	const entry: WorkflowSessionCommandRetry = structuredClone({
 		...input,
 		commandID: input.command.meta.id,
-	};
+	});
 
 	retriesByCommandID.set(entry.commandID, entry);
 	return entry;
@@ -249,7 +251,7 @@ export function removeWorkflowSessionCommandRetriesForSession(sessionID: Session
 	}
 }
 
-export async function executeWorkflowSessionCommandRetry(
+async function dispatchWorkflowSessionCommandRetry(
 	api: WorkflowSessionCommandRetryAPI,
 	entry: WorkflowSessionCommandRetry
 ): Promise<WorkflowSessionCommandReceipt> {
@@ -288,6 +290,26 @@ export async function executeWorkflowSessionCommandRetry(
 		case WorkflowSessionCommandRetryKind.DeleteSession:
 			return api.deleteSession(entry.command);
 	}
+}
+
+export function executeWorkflowSessionCommandRetry(
+	api: WorkflowSessionCommandRetryAPI,
+	entry: WorkflowSessionCommandRetry
+): Promise<WorkflowSessionCommandReceipt> {
+	const existing = runningByCommandID.get(entry.commandID);
+	if (existing) {
+		return existing;
+	}
+
+	const pending = settleWorkflowSessionCommand(() => dispatchWorkflowSessionCommandRetry(api, entry));
+	const running = pending.finally(() => {
+		if (runningByCommandID.get(entry.commandID) === running) {
+			runningByCommandID.delete(entry.commandID);
+		}
+	});
+
+	runningByCommandID.set(entry.commandID, running);
+	return running;
 }
 
 export async function executeAcceptedWorkflowSessionCommandRetry(

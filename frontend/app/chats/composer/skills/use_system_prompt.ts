@@ -255,16 +255,15 @@ export function useSystemPrompt(args: {
 		setIncludePreference(next);
 	}, []);
 
-	const toggleInstructionSource = useCallback((identityKey: string) => {
-		setRawSelectedKeys(previous => {
-			const next = previous.includes(identityKey)
-				? previous.filter(key => key !== identityKey)
-				: [...previous, identityKey];
-
-			selectedKeysRef.current = next;
-			return next;
-		});
-	}, []);
+	const toggleInstructionSource = useCallback(
+		(identityKey: string) => {
+			const previous = selectedKeysRef.current;
+			setSelectedKeys(
+				previous.includes(identityKey) ? previous.filter(key => key !== identityKey) : [...previous, identityKey]
+			);
+		},
+		[setSelectedKeys]
+	);
 
 	const upsertAndSelectInstructionSource = useCallback(
 		(source: SystemInstructionSource) => {

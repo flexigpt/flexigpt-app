@@ -81,7 +81,6 @@ import { WorkflowActivityCard } from '@/chats/workflowsession/workflow_activity_
 import { WorkflowExecutionDetailsModal } from '@/chats/workflowsession/workflow_execution_details';
 import { useWorkflowExecutionPresentationModes } from '@/chats/workflowsession/workflow_execution_presentation_mode';
 import { WorkflowHistoricalSettingsComparisonModal } from '@/chats/workflowsession/workflow_historical_settings_comparison';
-import { WorkflowPreparationNotice } from '@/chats/workflowsession/workflow_preparation_notice';
 import { WorkflowSessionReviewModal } from '@/chats/workflowsession/workflow_review';
 import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';
 import { collectWorkflowSessionReviewItems } from '@/chats/workflowsession/workflow_review_utils';
@@ -667,20 +666,23 @@ type TimelineItemRenderer = (
 ) => ReactNode;
 
 function assistantResponseTimingByMessageID(
-	snapshot: ChatTabState['sessionSnapshot']
+	snapshot: ChatTabState['sessionSnapshot'],
+	responseStartedAtByMessageID: ChatTabState['responseStartedAtByMessageID']
 ): Map<string, AssistantResponseTiming> {
 	const byOperationID = new Map<string, AssistantResponseTiming>();
 	const byMessageID = new Map<string, AssistantResponseTiming>();
 
 	for (const turn of snapshot?.turns ?? []) {
 		for (const operation of turn.modelOperations ?? []) {
-			if (!operation.startedAt && !operation.finishedAt) {
-				continue;
-			}
+			const live =
+				operation.state === SessionOperationState.Queued ||
+				operation.state === SessionOperationState.Preparing ||
+				operation.state === SessionOperationState.Running;
 
 			const timing: AssistantResponseTiming = {
-				startedAt: operation.startedAt,
-				finishedAt: operation.finishedAt,
+				startedAt:
+					responseStartedAtByMessageID?.[operation.current.id] ?? operation.current.createdAt ?? operation.startedAt,
+				finishedAt: operation.finishedAt || (live ? undefined : turn.updatedAt),
 			};
 			byOperationID.set(operation.id, timing);
 			byMessageID.set(`session-stream:${turn.id}:${operation.id}`, timing);
@@ -1084,14 +1086,17 @@ function ConversationAreaInner(
 	const activeTabIsGenerating = activeStreamingIDs.size > 0;
 	const [sessionActionErrorState, setSessionActionErrorState] = useState<SessionActionErrorState | null>(null);
 	const [reviewOpen, setReviewOpen] = useState(false);
-	const [triggersOpen, setTriggersOpen] = useState(false);
+	const [openTriggersKey, setOpenTriggersKey] = useState<string>();
 	const activeWorkflowTriggerKey = workflowTriggerAvailabilityKey(activeWorkflowSnapshot, activeTab?.sessionID);
 	const [workflowTriggerAvailability, setWorkflowTriggerAvailability] = useState<WorkflowTriggerAvailability>({
 		key: '',
 		hasDeclaredTriggers: false,
 	});
 	const canManageWorkflowTriggers =
-		workflowTriggerAvailability.key === activeWorkflowTriggerKey && workflowTriggerAvailability.hasDeclaredTriggers;
+		Boolean(activeWorkflowTriggerKey) &&
+		workflowTriggerAvailability.key === activeWorkflowTriggerKey &&
+		workflowTriggerAvailability.hasDeclaredTriggers;
+	const triggersOpen = canManageWorkflowTriggers && openTriggersKey === activeWorkflowTriggerKey;
 	const sessionActionError = sessionActionErrorState?.tabId === activeTabId ? sessionActionErrorState.message : null;
 	const messages = useMemo(() => {
 		const committedMessages = activeTab?.conversation?.messages ?? EMPTY_MESSAGES;
@@ -1107,15 +1112,6 @@ function ConversationAreaInner(
 		const sessionID = activeTab?.sessionID;
 
 		if (!activeWorkflowTriggerKey || !sessionID) {
-			// oxlint-disable-next-line react/set-state-in-effect
-			setWorkflowTriggerAvailability(current =>
-				current.key === activeWorkflowTriggerKey && !current.hasDeclaredTriggers
-					? current
-					: {
-							key: activeWorkflowTriggerKey,
-							hasDeclaredTriggers: false,
-						}
-			);
 			return;
 		}
 
@@ -1145,13 +1141,6 @@ function ConversationAreaInner(
 		};
 	}, [activeTab?.sessionID, activeWorkflowTriggerKey]);
 
-	useEffect(() => {
-		if (!canManageWorkflowTriggers) {
-			// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-chain-state-updates
-			setTriggersOpen(false);
-		}
-	}, [canManageWorkflowTriggers]);
-
 	const timelineItems = useMemo(
 		() =>
 			activeWorkflowSnapshot
@@ -1162,8 +1151,8 @@ function ConversationAreaInner(
 	const messageCount = timelineItems.length;
 
 	const responseTimingByMessageID = useMemo(
-		() => assistantResponseTimingByMessageID(activeTab?.sessionSnapshot),
-		[activeTab?.sessionSnapshot]
+		() => assistantResponseTimingByMessageID(activeTab?.sessionSnapshot, activeTab?.responseStartedAtByMessageID),
+		[activeTab?.sessionSnapshot, activeTab?.responseStartedAtByMessageID]
 	);
 	const activeActions = useMemo(
 		() => [
@@ -1240,6 +1229,17 @@ function ConversationAreaInner(
 		: undefined;
 	const [participantContinuationTarget, setParticipantContinuationTarget] =
 		useState<ParticipantContinuationTarget | null>(null);
+	const validParticipantContinuationTarget =
+		participantContinuationTarget &&
+		tabs.some(
+			tab =>
+				tab.tabId === participantContinuationTarget.tabId &&
+				tab.sessionSnapshot?.turns.some(
+					turn => turn.id === participantContinuationTarget.turnID && sessionTurnIsActive(turn)
+				)
+		)
+			? participantContinuationTarget
+			: null;
 	const inspectedExecution =
 		executionDetails?.tabId === activeTabId
 			? activeWorkflowSnapshot?.workflow.executions.find(execution => execution.id === executionDetails.executionID)
@@ -1322,10 +1322,14 @@ function ConversationAreaInner(
 
 	const composerVisible =
 		activeTab !== undefined &&
-		!activeAdmissionClosed &&
 		(composerVisibilityOverride === true ||
 			(composerVisibilityOverride === undefined && defaultComposerVisible) ||
-			shouldAutoRevealComposer);
+			shouldAutoRevealComposer ||
+			activeAdmissionClosed ||
+			Boolean(activeTab.runtimeError) ||
+			Boolean(activeTab.preparationFailure) ||
+			Boolean(activeTab.pendingAdmission) ||
+			Boolean(sessionActionError));
 
 	useLayoutEffect(() => {
 		selectedTabIdRef.current = selectedTabId;
@@ -1504,21 +1508,6 @@ function ConversationAreaInner(
 		[activeTabId, revealComposerAndInvoke, tabsRef]
 	);
 
-	useEffect(() => {
-		if (!participantContinuationTarget) {
-			return;
-		}
-
-		// Avoid passing live state to parents in an effect. Instead, lift `participantContinuationTarget` to the parent and pass it down to `ConversationAreaInner` as a prop.
-		// oxlint-disable-next-line react-you-might-not-need-an-effect/no-pass-live-state-to-parent
-		const tab = tabs.find(candidate => candidate.tabId === participantContinuationTarget.tabId);
-		const turn = tab?.sessionSnapshot?.turns.find(candidate => candidate.id === participantContinuationTarget.turnID);
-		if (!turn || !sessionTurnIsActive(turn)) {
-			// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-chain-state-updates
-			setParticipantContinuationTarget(null);
-		}
-	}, [participantContinuationTarget, tabs]);
-
 	const tryApplyDropAndRevealComposer = useCallback(
 		(tabId: string, payload: Parameters<typeof tryApplyDropToTab>[1]) => {
 			const applied = tryApplyDropToTab(tabId, payload);
@@ -1630,6 +1619,7 @@ function ConversationAreaInner(
 		tabExists,
 		inputRefs,
 		onAuthoritativeSnapshot: onAuthoritativeSessionSnapshot,
+		loadExternalMessageForTab,
 	});
 
 	const beginEditMessageAndShowComposer = useCallback(
@@ -2974,8 +2964,23 @@ function ConversationAreaInner(
 			const isAssistant = message.role === RoleEnum.Assistant;
 			const pendingSubmission = activeTab?.pendingSubmission;
 			const isPendingSubmissionMessage = message.id === pendingSubmission?.id;
-			const rowIsBusy = isPendingSubmissionMessage || (isAssistant && activeStreamingIDs.has(message.id));
-			const responseTiming = isAssistant ? responseTimingByMessageID.get(message.id) : undefined;
+			const submittedAt = activeTab?.responseStartedAtByMessageID?.[message.id];
+			const waitingForOperation =
+				message.role === RoleEnum.User &&
+				submittedAt !== undefined &&
+				activeTab?.isBusy &&
+				!activeTab.sessionSnapshot?.turns.some(turn =>
+					turn.modelOperations?.some(candidate => candidate.current.id === message.id)
+				);
+			const rowIsBusy =
+				isPendingSubmissionMessage || waitingForOperation || (isAssistant && activeStreamingIDs.has(message.id));
+			const responseTiming = isAssistant
+				? responseTimingByMessageID.get(message.id)
+				: isPendingSubmissionMessage && pendingSubmission
+					? { startedAt: pendingSubmission.createdAt }
+					: waitingForOperation
+						? { startedAt: submittedAt }
+						: undefined;
 			const operation = modelOperationForMessage(activeTab?.sessionSnapshot, message.modelOperationID);
 			const modelSettings = streamingModelSettings(operation);
 			const streamingContext: MessageStreamingContext | undefined =
@@ -2983,15 +2988,17 @@ function ConversationAreaInner(
 					? {
 							statusLabel: pendingSubmissionStatusLabel(pendingSubmission),
 						}
-					: rowIsBusy && !composerVisible
-						? {
-								workflowName: workflowNameForOperation(activeWorkflowSnapshot, message.modelOperationID),
-								modelName:
-									message.operationResolution?.model?.used?.displayName ??
-									operation?.preparation.resolution.model?.used?.displayName,
-								...(modelSettings.length > 0 ? { settings: modelSettings } : {}),
-							}
-						: undefined;
+					: waitingForOperation
+						? { statusLabel: 'Waiting for response' }
+						: rowIsBusy && !composerVisible
+							? {
+									workflowName: workflowNameForOperation(activeWorkflowSnapshot, message.modelOperationID),
+									modelName:
+										message.operationResolution?.model?.used?.displayName ??
+										operation?.preparation.resolution.model?.used?.displayName,
+									...(modelSettings.length > 0 ? { settings: modelSettings } : {}),
+								}
+							: undefined;
 
 			return (
 				<ConversationMessageRow
@@ -3093,46 +3100,6 @@ function ConversationAreaInner(
 				>
 					<div className="mx-auto w-11/12 pb-4">
 						<div ref={setScrollContentRef}>
-							{activeAdmissionClosed ? (
-								<div className="alert alert-warning mb-2 flex flex-wrap items-center gap-3 rounded-2xl text-sm">
-									<span className="min-w-0 wrap-break-word">
-										{workflowSessionClosingMessage(activeWorkflowSnapshot) ??
-											(activeTab?.sessionLifecycle === UIWorkflowSessionViewLifecycle.Initializing
-												? 'This conversation is still being initialized.'
-												: undefined) ??
-											'This conversation is unavailable for new messages.'}
-									</span>
-									{activeWorkflowSnapshot?.closing?.retryable ? (
-										<button
-											type="button"
-											className="btn btn-warning btn-xs rounded-lg"
-											onClick={() => {
-												runSessionAction(retrySessionDeletion);
-											}}
-										>
-											Retry deletion
-										</button>
-									) : null}
-								</div>
-							) : null}
-							{activeTab?.runtimeNotice ? (
-								<output className="alert alert-info mb-2 rounded-2xl text-sm">
-									<span>{activeTab.runtimeNotice}</span>
-								</output>
-							) : null}
-							{activeTab?.preparationFailure ? (
-								<WorkflowPreparationNotice failure={activeTab.preparationFailure} />
-							) : null}
-							{activeTab?.runtimeError ? (
-								<div className="alert alert-error mb-2 rounded-2xl text-sm" role="alert">
-									<span className="min-w-0 wrap-break-word">{activeTab.runtimeError}</span>
-								</div>
-							) : null}
-							{sessionActionError ? (
-								<div className="alert alert-error mb-2 rounded-2xl text-sm" role="alert">
-									<span className="min-w-0 wrap-break-word">{sessionActionError}</span>
-								</div>
-							) : null}
 							{activeTabIsHydrating && messageCount === 0 ? (
 								<div className="flex min-h-128 items-center justify-center py-8">
 									<span className="loading loading-dots loading-md" aria-label="Loading conversation" />
@@ -3212,18 +3179,6 @@ function ConversationAreaInner(
 						className="pointer-events-auto flex flex-col items-center gap-2"
 						aria-label={workflowSessionLabels.actions}
 					>
-						{activeTab?.pendingAdmission ? (
-							<button
-								type="button"
-								className="btn btn-warning btn-sm rounded-xl"
-								onClick={() => {
-									runSessionAction(() => retryPendingSubmissionForTab(activeTabId));
-								}}
-								title={activeTab.pendingAdmission.message ?? 'Retry the original command without rebuilding its input.'}
-							>
-								Retry submission
-							</button>
-						) : null}
 						{reviewItems.length > 0 ? (
 							<button
 								type="button"
@@ -3241,7 +3196,7 @@ function ConversationAreaInner(
 								type="button"
 								className="btn btn-neutral btn-sm rounded-xl"
 								onClick={() => {
-									setTriggersOpen(true);
+									setOpenTriggersKey(activeWorkflowTriggerKey);
 								}}
 							>
 								Workflow triggers
@@ -3341,11 +3296,32 @@ function ConversationAreaInner(
 								: 'overflow-hidden',
 						].join(' ')}
 					>
+						{activeAdmissionClosed ? (
+							<div className="alert alert-warning mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-xl text-sm">
+								<span className="min-w-0 flex-1 wrap-break-word">
+									{workflowSessionClosingMessage(activeWorkflowSnapshot) ??
+										(activeTab?.sessionLifecycle === UIWorkflowSessionViewLifecycle.Initializing
+											? 'This conversation is still being initialized.'
+											: 'This conversation is unavailable for new messages.')}
+								</span>
+								{activeWorkflowSnapshot?.closing?.retryable ? (
+									<button
+										type="button"
+										className="btn btn-warning btn-xs rounded-lg"
+										onClick={() => {
+											runSessionAction(retrySessionDeletion);
+										}}
+									>
+										Retry deletion
+									</button>
+								) : null}
+							</div>
+						) : null}
 						{mountedInputTabs.map(tab =>
 							(() => {
 								const continuationTargetTurnID =
-									tab.tabId === activeTabId && participantContinuationTarget?.tabId === tab.tabId
-										? participantContinuationTarget.turnID
+									tab.tabId === activeTabId && validParticipantContinuationTarget?.tabId === tab.tabId
+										? validParticipantContinuationTarget.turnID
 										: undefined;
 								const tabTurn = tab.sessionSnapshot
 									? continuationTargetTurnID
@@ -3361,7 +3337,7 @@ function ConversationAreaInner(
 									Boolean(tab.editingMessageId) || tab.isHydrating || !(tab.isLoaded ?? true);
 								const activity = suppressRuntimeActivity
 									? undefined
-									: tab.tabId === activeTabId
+									: tab.tabId === activeTabId && continuationTargetTurnID === undefined
 										? activeSessionToolActivity
 										: tab.sessionSnapshot
 											? projectSessionTurnToolActivity(tab.sessionSnapshot, tabTurn, tabActions)
@@ -3389,12 +3365,26 @@ function ConversationAreaInner(
 										key={tab.tabId}
 										tabId={tab.tabId}
 										tabID={tab.tabId}
-										sessionID={tab.sessionID}
+										sessionID={tab.isPersisted ? tab.sessionID : undefined}
 										active={tab.tabId === selectedTabId}
 										visible={tab.tabId === selectedTabId && composerVisible}
 										isGenerating={turnHasGeneratingModelOperation(tabTurn)}
 										isHydrating={tab.isHydrating || !(tab.isLoaded ?? true)}
 										hasPendingAdmission={Boolean(tab.pendingAdmission)}
+										conversationError={
+											sessionActionErrorState?.tabId === tab.tabId ? sessionActionErrorState.message : tab.runtimeError
+										}
+										conversationNotice={admissionClosed ? undefined : tab.runtimeNotice}
+										preparationFailure={tab.preparationFailure}
+										onDismissConversationError={() => {
+											setSessionActionErrorState(current => (current?.tabId === tab.tabId ? null : current));
+											updateTab(tab.tabId, current => ({
+												...current,
+												runtimeError: undefined,
+												preparationFailure: undefined,
+											}));
+										}}
+										onRetryPendingSubmission={() => retryPendingSubmissionForTab(tab.tabId)}
 										allowContinuationInput={allowContinuationInput}
 										isAdmissionClosed={admissionClosed}
 										continuationTargetTurnID={continuationTargetTurnID}
@@ -3581,7 +3571,7 @@ function ConversationAreaInner(
 					sessionID={activeTab.sessionID}
 					snapshot={activeWorkflowSnapshot}
 					onClose={() => {
-						setTriggersOpen(false);
+						setOpenTriggersKey(undefined);
 					}}
 					onRegister={(triggerName, replaceTriggerIDs) => {
 						runSessionAction(() => registerWorkflowTrigger(triggerName, replaceTriggerIDs));

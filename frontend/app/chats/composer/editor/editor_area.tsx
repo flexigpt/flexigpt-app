@@ -37,7 +37,7 @@ import type {
 	UIToolSelectionIssue,
 	UIToolStoreChoice,
 } from '@/spec/session/ui_tool';
-import type { WorkflowResultSourceReference } from '@/spec/session/workflow';
+import type { WorkflowResultSourceReference, WorkflowSessionPreparationFailure } from '@/spec/session/workflow';
 import type { WorkflowEntryAttachmentDestination } from '@/spec/session/workflow_base';
 import type { ToolArgsTarget } from '@/spec/tool';
 import type { WorkspaceConversationSelection } from '@/spec/workspace';
@@ -98,6 +98,7 @@ import {
 	sessionArtifactSelectionsFromOverrides,
 } from '@/chats/workflowsession/base_configuration';
 import { workflowAttachmentInputsFromComposer } from '@/chats/workflowsession/workflow_attachment_routing';
+import { WorkflowPreparationNotice } from '@/chats/workflowsession/workflow_preparation_notice';
 import { WorkflowWorkItemChips } from '@/chats/workflowsession/workflow_work_item_chips';
 import { workflowSessionSubmissionFailureMessage } from '@/chats/workflowsession/workflowsession_presentation';
 
@@ -136,6 +137,13 @@ interface EditorAreaProps {
 	isActive: boolean;
 	isVisible: boolean;
 	isInputLocked: boolean;
+	externalError?: string;
+	externalNotice?: string;
+	preparationFailure?: WorkflowSessionPreparationFailure;
+	onDismissExternalError?: () => void;
+	hasPendingAdmission?: boolean;
+	onRetryPendingSubmission?: () => Promise<void>;
+	submissionContextKey?: string;
 	submissionBlockedReason?: string;
 	onDraftTextChange: (text: string) => void;
 	onPreparationIntentChange?: () => void;
@@ -193,6 +201,13 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	{
 		isGenerating,
 		isInputLocked: inputLocked,
+		externalError,
+		externalNotice,
+		preparationFailure,
+		onDismissExternalError,
+		hasPendingAdmission = false,
+		onRetryPendingSubmission,
+		submissionContextKey,
 		submissionBlockedReason,
 		onDraftTextChange,
 		onPreparationIntentChange,
@@ -398,6 +413,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		setConversationToolsState,
 		webSearchTemplates,
 		setWebSearchTemplates,
+		toolArgsBlocked,
 		recomputeAttachedToolArgsBlocked: handleAttachedToolsChanged,
 		clearAttachedToolValidation,
 		applyConversationToolsFromChoices,
@@ -877,6 +893,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const getDraftIdentity = useCallback(
 		() =>
 			JSON.stringify({
+				submissionContextKey,
 				document: editor.children,
 				attachments,
 				attachmentHandles,
@@ -897,6 +914,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		// Preparation updates are backend-readiness updates. They must not
 		// make an unchanged authored draft look newer than an accepted send.
 		[
+			submissionContextKey,
 			editor,
 			attachments,
 			attachmentHandles,
@@ -948,7 +966,11 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			isSubmitting ||
 			submissionBlockedReason ||
 			workflowInput?.blocksSubmission ||
-			externalMessageRestoreFailed
+			externalMessageRestoreFailed ||
+			workspace.blockingError ||
+			toolArgsBlocked ||
+			toolSelectionIssues.length > 0 ||
+			mcp.argumentsBlocked
 		) {
 			return false;
 		}
@@ -987,6 +1009,10 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		submissionBlockedReason,
 		workflowResultSource,
 		externalMessageRestoreFailed,
+		workspace.blockingError,
+		toolArgsBlocked,
+		toolSelectionIssues.length,
+		mcp.argumentsBlocked,
 	]);
 
 	const { formRef, onKeyDown } = useEnterSubmit({
@@ -1174,11 +1200,14 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		setSubmitError(null);
 		setSubmitting(true);
 
+		const submittedAt = new Date().toISOString();
 		let didSend = false;
+		let submissionStarted = false;
 		let submittedToolChoices: UIToolStoreChoice[] | null = null;
-		const submittedDraftIdentity = getDraftIdentityRef.current();
+		let submittedDraftIdentity: string | undefined;
 
 		try {
+			submittedDraftIdentity = getDraftIdentityRef.current();
 			const textToSend = editor.api.string([]);
 			const finalToolOutputs = toolOutputs;
 			const hasNonEmptyText = textToSend.trim().length > 0;
@@ -1203,28 +1232,30 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				return;
 			}
 
-			const payload = captureSubmissionPayload(submittedDraftIdentity);
+			const payload = {
+				...captureSubmissionPayload(submittedDraftIdentity),
+				submittedAt,
+			};
+			onDismissExternalError?.();
 			if (submissionMode === 'message') {
+				submissionStarted = true;
 				onSubmissionStarted?.();
 			}
 
-			try {
-				await onSubmit(payload);
-			} catch (error: unknown) {
-				setSubmitError(error instanceof Error ? error.message : workflowSessionSubmissionFailureMessage());
-				if (submissionMode === 'message') {
-					onSubmissionFailed?.();
-				}
-				return;
-			}
+			await onSubmit(payload);
 
 			setSubmitError(null);
 			submittedToolChoices = payload.finalToolChoices;
 			didSend = true;
+		} catch (error: unknown) {
+			setSubmitError(error instanceof Error ? error.message : workflowSessionSubmissionFailureMessage());
+			if (submissionStarted) {
+				onSubmissionFailed?.();
+			}
 		} finally {
 			setSubmitting(false);
 
-			if (didSend && getDraftIdentityRef.current() === submittedDraftIdentity) {
+			if (didSend && submittedDraftIdentity !== undefined && getDraftIdentityRef.current() === submittedDraftIdentity) {
 				resetEditor();
 				clearPreEditSnapshot();
 
@@ -1252,6 +1283,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		onSubmissionAccepted,
 		onSubmissionFailed,
 		onSubmissionStarted,
+		onDismissExternalError,
 		resetEditor,
 		setConversationToolsState,
 		setSubmitting,
@@ -1260,6 +1292,24 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		workflowInput,
 		submissionMode,
 	]);
+
+	const retryPendingSubmission = useCallback(async () => {
+		if (!onRetryPendingSubmission || isSubmittingRef.current || isInputLocked) {
+			return;
+		}
+
+		setSubmitting(true);
+		setSubmitError(null);
+		onDismissExternalError?.();
+		try {
+			await onRetryPendingSubmission();
+		} catch (error: unknown) {
+			setSubmitError(error instanceof Error ? error.message : workflowSessionSubmissionFailureMessage());
+			onSubmissionFailed?.();
+		} finally {
+			setSubmitting(false);
+		}
+	}, [isInputLocked, onDismissExternalError, onRetryPendingSubmission, onSubmissionFailed, setSubmitting]);
 
 	const submitPrimaryAction = useCallback(() => {
 		if (continueAcceptedWithoutNewInput && onContinueAcceptedContinuation) {
@@ -1444,6 +1494,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 		return {
 			text: editor.api.string([]),
+			...(preservedConfigurationRef.current
+				? { sessionConfiguration: structuredClone(preservedConfigurationRef.current) }
+				: {}),
 			attachments: structuredClone(attachments),
 			attachmentHandles: structuredClone(attachmentHandles),
 			toolChoices: structuredClone(finalChoices),
@@ -1554,7 +1607,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 			// Invalidate an older edit hydration before restoring a Session.
 			externalMessageRestoreVersionRef.current += 1;
-			setExternalMessageRestorePending(false);
+			setExternalMessageRestorePending(true);
 			setExternalMessageRestoreFailed(false);
 			setSubmitError(null);
 			setToolOutputs([]);
@@ -1670,8 +1723,12 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				return;
 			}
 
+			setExternalMessageRestorePending(false);
 			if (restoreErrors.length > 0) {
-				setSubmitError(`Some saved Composer settings could not be restored:\n${restoreErrors.join('\n')}`);
+				const message = `Some saved Composer settings could not be restored:\n${restoreErrors.join('\n')}`;
+				setExternalMessageRestoreFailed(true);
+				setSubmitError(message);
+				throw new Error(message);
 			}
 		},
 		[
@@ -1798,14 +1855,43 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 	const erroredToolOutputsReadyToSubmit =
 		toolOutputs.some(output => output.isError && !output.isSkipped) && !isInputLocked;
+	const displayedError = submitError ?? externalError ?? preparationFailure?.message;
 
 	return (
 		<div className="mx-0 flex max-h-128 w-full min-w-0 flex-col overflow-hidden">
 			<form ref={formRef} noValidate onSubmit={handleSubmit} className="max-h-full">
-				{submitError ? (
+				{displayedError && preparationFailure?.message === displayedError ? (
+					<div className="mx-4 mt-3">
+						<WorkflowPreparationNotice failure={preparationFailure} />
+					</div>
+				) : displayedError ? (
 					<div className="alert alert-error mx-4 mt-3 mb-1 flex items-start gap-2 text-sm" role="alert">
 						<FiAlertTriangle size={16} className="mt-0.5" />
-						<span>{submitError}</span>
+						<span className="min-w-0 wrap-break-word whitespace-pre-wrap">{displayedError}</span>
+					</div>
+				) : null}
+
+				{externalNotice ? (
+					<output className="alert alert-info mx-4 mt-3 mb-1 text-sm">
+						<span>{externalNotice}</span>
+					</output>
+				) : null}
+
+				{hasPendingAdmission && onRetryPendingSubmission ? (
+					<div className="mx-4 mt-3 mb-1 flex items-center gap-3 text-xs">
+						<span className="min-w-0 flex-1">
+							The original submission needs confirmation. Retry keeps its command identity and input.
+						</span>
+						<button
+							type="button"
+							className="btn btn-warning btn-xs shrink-0 rounded-lg"
+							disabled={isSubmitting || isInputLocked}
+							onClick={() => {
+								void retryPendingSubmission();
+							}}
+						>
+							{isSubmitting ? 'Checking submission…' : 'Retry submission'}
+						</button>
 					</div>
 				) : null}
 

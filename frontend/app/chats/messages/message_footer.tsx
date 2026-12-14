@@ -59,18 +59,7 @@ function timestampMilliseconds(value: string | undefined): number | undefined {
 
 function formatElapsedDuration(milliseconds: number): string {
 	const totalSeconds = Math.max(0, Math.floor(milliseconds / 1_000));
-
-	if (totalSeconds === 0) {
-		return '<1s';
-	}
-
-	if (totalSeconds < 60) {
-		return `${totalSeconds}s`;
-	}
-
-	const minutes = Math.floor(totalSeconds / 60);
-	const seconds = totalSeconds % 60;
-	return `${minutes}m ${seconds.toString().padStart(2, '0')}s`;
+	return `${totalSeconds}s`;
 }
 
 const getInitialElapsedSeconds = () => 0;
@@ -238,7 +227,7 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 						</HoverTip>
 					) : null}
 
-					{!isUser ? <AssistantResponseTimingLabel timing={responseTiming} isBusy={isBusy} /> : null}
+					{!isUser || isBusy ? <AssistantResponseTimingLabel timing={responseTiming} isBusy={isBusy} /> : null}
 				</div>
 
 				{!isUser && !isBusy && <MessageDiffActions />}

@@ -34,7 +34,7 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 	const mounted = useRef(true);
 
 	const flushTab = useCallback(
-		async (tabId: string) => {
+		async function flushTabWork(tabId: string) {
 			if (running.current.has(tabId)) {
 				return;
 			}
@@ -46,19 +46,22 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 
 			const token = Symbol(tabId);
 			running.current.set(tabId, token);
-			const isCurrent = () =>
-				mounted.current &&
-				tabExists(tabId) &&
-				inputRefs.current.get(tabId) === input &&
-				running.current.get(tabId) === token;
+			const isCurrent = () => mounted.current && tabExists(tabId) && running.current.get(tabId) === token;
 
 			try {
 				while (isCurrent()) {
+					const currentInput = inputRefs.current.get(tabId);
+					if (!currentInput) {
+						break;
+					}
 					const configuration = configurations.current.get(tabId);
 					if (configuration) {
 						configurations.current.delete(tabId);
 						try {
-							await input.restoreSessionConfiguration(configuration.value);
+							await currentInput.restoreSessionConfiguration(configuration.value);
+							if (!isCurrent()) {
+								throw new Error('The composer restore was cancelled because its tab was disposed.');
+							}
 							configuration.resolve();
 						} catch (error) {
 							configuration.reject(error);
@@ -70,7 +73,8 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 					if (starter) {
 						starters.current.delete(tabId);
 						try {
-							starter.resolve(await input.loadWorkflowStarter(starter.value));
+							const applied = await currentInput.loadWorkflowStarter(starter.value);
+							starter.resolve(isCurrent() && applied);
 						} catch (error) {
 							starter.reject(error);
 						}
@@ -80,7 +84,7 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 					const message = externalMessages.current.get(tabId);
 					if (message) {
 						externalMessages.current.delete(tabId);
-						input.loadExternalMessage(message);
+						currentInput.loadExternalMessage(message);
 						continue;
 					}
 
@@ -88,7 +92,7 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 					if (pendingDrops?.length) {
 						drops.current.delete(tabId);
 						for (const payload of pendingDrops) {
-							input.applyAttachmentsDrop(payload);
+							currentInput.applyAttachmentsDrop(payload);
 						}
 						continue;
 					}
@@ -98,6 +102,16 @@ export function useInputRegistry({ tabExists }: UseInputRegistryArgs) {
 			} finally {
 				if (running.current.get(tabId) === token) {
 					running.current.delete(tabId);
+				}
+				const hasQueuedWork =
+					configurations.current.has(tabId) ||
+					starters.current.has(tabId) ||
+					externalMessages.current.has(tabId) ||
+					drops.current.has(tabId);
+				if (mounted.current && tabExists(tabId) && inputRefs.current.has(tabId) && hasQueuedWork) {
+					queueMicrotask(() => {
+						void flushTabWork(tabId);
+					});
 				}
 			}
 		},

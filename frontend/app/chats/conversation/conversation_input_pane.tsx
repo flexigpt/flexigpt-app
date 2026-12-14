@@ -4,7 +4,7 @@ import type { Continuation, SessionConfiguration } from '@/spec/session/base';
 import type { SessionID, TurnID } from '@/spec/session/base_core';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import type { UIToolCall, UIToolOutput } from '@/spec/session/ui_tool';
-import type { WorkflowSelection } from '@/spec/session/workflow';
+import type { WorkflowSelection, WorkflowSessionPreparationFailure } from '@/spec/session/workflow';
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
@@ -23,6 +23,11 @@ function TabInputPaneInner(props: {
 	isGenerating: boolean;
 	isHydrating: boolean;
 	hasPendingAdmission: boolean;
+	conversationError?: string;
+	conversationNotice?: string;
+	preparationFailure?: WorkflowSessionPreparationFailure;
+	onDismissConversationError?: () => void;
+	onRetryPendingSubmission?: () => Promise<void>;
 	allowContinuationInput: boolean;
 	continuationCanContinue: boolean;
 	continuationTargetTurnID?: TurnID;
@@ -79,6 +84,11 @@ function TabInputPaneInner(props: {
 		isGenerating,
 		isHydrating,
 		hasPendingAdmission,
+		conversationError,
+		conversationNotice,
+		preparationFailure,
+		onDismissConversationError,
+		onRetryPendingSubmission,
 		allowContinuationInput,
 		continuationCanContinue,
 		continuationTargetTurnID,
@@ -145,6 +155,11 @@ function TabInputPaneInner(props: {
 				isGenerating={isGenerating}
 				isHydrating={isHydrating}
 				hasPendingAdmission={hasPendingAdmission}
+				conversationError={conversationError}
+				conversationNotice={conversationNotice}
+				preparationFailure={preparationFailure}
+				onDismissConversationError={onDismissConversationError}
+				onRetryPendingSubmission={onRetryPendingSubmission}
 				allowContinuationInput={allowContinuationInput}
 				continuationCanContinue={continuationCanContinue}
 				acceptedContinuation={acceptedContinuation}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import type { IncludePreviousMessages } from '@/spec/model';
 
@@ -36,6 +36,10 @@ function displayOptionLabel(value: IncludePreviousMessages): string {
 }
 
 export function PreviousMessagesDropdown({ value, setValue }: PreviousMessagesDropdownProps) {
+	return <PreviousMessagesDropdownContent key={valueToKey(value)} value={value} setValue={setValue} />;
+}
+
+function PreviousMessagesDropdownContent({ value, setValue }: PreviousMessagesDropdownProps) {
 	const [customError, setCustomError] = useState<string | null>(null);
 	const [customValue, setCustomValue] = useState(value === 'all' ? '' : String(value));
 	const selectedKey = valueToKey(value);
@@ -61,11 +65,6 @@ export function PreviousMessagesDropdown({ value, setValue }: PreviousMessagesDr
 			),
 		[orderedKeys]
 	);
-
-	useEffect(() => {
-		// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-derived-state
-		setCustomValue(value === 'all' ? '' : String(value));
-	}, [value]);
 
 	const commitCustomValue = (rawValue: string) => {
 		const trimmed = rawValue.trim();

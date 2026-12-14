@@ -400,8 +400,10 @@ export function useWorkflowSessionDraft(
 	const inputSelectionKey = workflowSelectionKey(
 		requestedSelection ? { workflow: requestedSelection.workflow } : undefined
 	);
-	const draftKey = JSON.stringify([sessionID ?? '', inputSelectionKey, resetGeneration]);
-	const descriptionKey = JSON.stringify([draftKey, requestedKey, entryRefresh]);
+	// The mounted composer owns its draft. Admission assigning a SessionID
+	// must not replace authored workflow input with entry defaults.
+	const draftKey = JSON.stringify([inputSelectionKey, resetGeneration]);
+	const descriptionKey = JSON.stringify([sessionID ?? '', draftKey, requestedKey, entryRefresh]);
 	const entry = description.key === descriptionKey ? description.entry : undefined;
 	const entryError = description.key === descriptionKey ? description.error : undefined;
 	const entryLoading = description.key !== descriptionKey;
@@ -759,7 +761,7 @@ export function useWorkflowSessionDraft(
 			);
 
 			commitInput({
-				key: JSON.stringify([sessionID ?? '', nextInputSelectionKey, resetGeneration]),
+				key: JSON.stringify([nextInputSelectionKey, resetGeneration]),
 				value: snapshot.data === undefined ? undefined : structuredClone(snapshot.data),
 				raw: snapshot.rawData,
 				origin: snapshot.origin,
@@ -778,7 +780,7 @@ export function useWorkflowSessionDraft(
 			setInputModalOpen(false);
 			setLaunchState(UIWorkflowSessionLaunchState.Armed);
 		},
-		[commitInput, persistedKey, resetGeneration, sessionID]
+		[commitInput, persistedKey, resetGeneration]
 	);
 
 	const setDestinationOverrides = useCallback((overrides: WorkflowDestinationOverride[]) => {
@@ -922,8 +924,8 @@ export function useWorkflowSessionDraft(
 		setModelRequirement(nextRequirement);
 		setLastResolvedModelRequirement(nextRequirement);
 
-		return summary.additionalInput;
-	}, [modelRequirementKey, modelRequirementScopeKey, prepareRequest]);
+		return additionalInputWithoutPrimaryText(summary.additionalInput, entryInput?.primaryTextDestination);
+	}, [entryInput?.primaryTextDestination, modelRequirementKey, modelRequirementScopeKey, prepareRequest]);
 
 	return {
 		options,

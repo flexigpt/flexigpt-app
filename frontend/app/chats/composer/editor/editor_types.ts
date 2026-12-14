@@ -54,6 +54,8 @@ export interface EditorExternalMessage {
 export interface EditorSubmitPayload {
 	text: string;
 	draftIdentity: string;
+	/** Local Submit time. Presentation only, not a backend admission fact. */
+	submittedAt?: string;
 	continueAfterStaging?: boolean;
 	preservedConfiguration?: SessionConfiguration;
 	preferenceScope?: UIWorkflowSessionPreferenceScope;

@@ -56,25 +56,39 @@ function normalizedPendingSubmissionText(value: string | undefined): string {
  * A local submission row is replaced only by a backend-authored user message.
  * The UI does not infer acceptance from a timer or from local execution state.
  */
-export function pendingChatSubmissionIsAcknowledged(
+export function acknowledgedPendingChatSubmissionMessage(
 	submission: PendingChatSubmission | undefined,
 	messages: readonly UIConversationMessage[]
-): boolean {
+): UIConversationMessage | undefined {
 	if (!submission) {
-		return false;
+		return undefined;
 	}
 
 	if (submission.messageIDs?.length) {
 		const messageIDs = new Set(submission.messageIDs);
-		return messages.some(message => message.role === RoleEnum.User && messageIDs.has(message.id));
+		return messages.find(message => message.role === RoleEnum.User && messageIDs.has(message.id));
+	}
+
+	if (submission.stage !== 'preparing') {
+		return undefined;
 	}
 
 	const expectedText = normalizedPendingSubmissionText(submission.text);
+	if (!expectedText) {
+		return undefined;
+	}
 	const laterMessages = messages.slice(Math.max(0, submission.authoritativeMessageCount));
 
-	return laterMessages.some(
+	return laterMessages.find(
 		message => message.role === RoleEnum.User && normalizedPendingSubmissionText(message.uiContent) === expectedText
 	);
+}
+
+export function pendingChatSubmissionIsAcknowledged(
+	submission: PendingChatSubmission | undefined,
+	messages: readonly UIConversationMessage[]
+): boolean {
+	return acknowledgedPendingChatSubmissionMessage(submission, messages) !== undefined;
 }
 
 export interface ChatTabState {
@@ -92,6 +106,8 @@ export interface ChatTabState {
 	runtimeNotice?: string;
 	pendingAdmission?: UIWorkflowSessionPendingAdmission;
 	pendingSubmission?: PendingChatSubmission;
+	/** Local timing anchors keyed by authoritative input-message ID. */
+	responseStartedAtByMessageID?: Readonly<Record<string, string>>;
 	preparationFailure?: WorkflowSessionPreparationFailure;
 	sessionLifecycle: UIWorkflowSessionViewLifecycle;
 

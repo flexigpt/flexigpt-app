@@ -51,6 +51,7 @@ interface UseSendMessageArgs {
 	tabExists: (tabId: string) => boolean;
 	inputRefs: RefObject<Map<string, ComposerBoxHandle | null>>;
 	onAuthoritativeSnapshot: (tabId: string, snapshot: UnifiedSessionSnapshot) => void;
+	loadExternalMessageForTab: (tabId: string, message: EditorExternalMessage) => boolean;
 }
 
 type SessionSubmissionResult = SessionConfiguration | undefined;
@@ -59,7 +60,7 @@ function pendingChatSubmission(payload: EditorSubmitPayload, authoritativeMessag
 	return {
 		id: `pending-submission:${getUUIDv7()}`,
 		text: payload.text,
-		createdAt: new Date().toISOString(),
+		createdAt: payload.submittedAt ?? new Date().toISOString(),
 		stage: 'sending',
 		authoritativeMessageCount,
 	};
@@ -119,6 +120,7 @@ export function useSendMessage({
 	tabExists,
 	inputRefs,
 	onAuthoritativeSnapshot,
+	loadExternalMessageForTab,
 }: UseSendMessageArgs) {
 	const coordinatorRef = useRef(new WorkflowSessionAdmissionCoordinator(workflowSessionManagementAPI));
 	const buildingRef = useRef(new Set<string>());
@@ -226,6 +228,7 @@ export function useSendMessage({
 					...current,
 					pendingSubmission: submission,
 					runtimeError: undefined,
+					preparationFailure: undefined,
 					runtimeNotice: undefined,
 					isBusy: true,
 				};
@@ -383,29 +386,38 @@ export function useSendMessage({
 			retainedRetry: boolean
 		): Promise<SessionConfiguration> => {
 			const receipt = result.receipt;
-			updateTab(tabID, current => ({
-				...current,
-				sessionID: result.sessionID,
-				isPersisted: true,
-				composerConfigurationRestored: true,
-				editingMessageId: null,
-				activeTurnID: receipt.turnID ?? current.activeTurnID,
-				pendingTurnID: receipt.turnID,
-				activeExecutionID: receipt.executionID,
-				pendingExecutionID: receipt.executionID,
-				pendingAdmission: undefined,
-				preparationFailure: undefined,
-				runtimeError: undefined,
-				pendingSubmission: current.pendingSubmission
-					? {
-							...current.pendingSubmission,
-							stage: 'preparing',
-							...(receipt.messageIDs?.length ? { messageIDs: [...receipt.messageIDs] } : {}),
-						}
-					: undefined,
-				runtimeNotice: undefined,
-				isBusy: true,
-			}));
+			updateTab(tabID, current => {
+				const submittedAt = current.pendingSubmission?.createdAt;
+				return {
+					...current,
+					sessionID: result.sessionID,
+					isPersisted: true,
+					composerConfigurationRestored: true,
+					editingMessageId: null,
+					activeTurnID: receipt.turnID ?? current.activeTurnID,
+					pendingTurnID: receipt.turnID,
+					activeExecutionID: receipt.executionID,
+					pendingExecutionID: receipt.executionID,
+					pendingAdmission: undefined,
+					preparationFailure: undefined,
+					responseStartedAtByMessageID: submittedAt
+						? {
+								...current.responseStartedAtByMessageID,
+								...Object.fromEntries((receipt.messageIDs ?? []).map(messageID => [messageID, submittedAt])),
+							}
+						: current.responseStartedAtByMessageID,
+					runtimeError: undefined,
+					pendingSubmission: current.pendingSubmission
+						? {
+								...current.pendingSubmission,
+								stage: 'preparing',
+								...(receipt.messageIDs?.length ? { messageIDs: [...receipt.messageIDs] } : {}),
+							}
+						: undefined,
+					runtimeNotice: undefined,
+					isBusy: true,
+				};
+			});
 
 			if (retainedRetry) {
 				const cleared =
@@ -457,6 +469,9 @@ export function useSendMessage({
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
 			if (!tab || !tabExists(tabID)) {
 				return undefined;
+			}
+			if (tab.isHydrating || !tab.isLoaded || !tab.composerConfigurationRestored) {
+				throw new Error('Conversation settings are still loading. Your draft has been kept.');
 			}
 			if (
 				tab.sessionLifecycle === UIWorkflowSessionViewLifecycle.Closing ||
@@ -727,11 +742,14 @@ export function useSendMessage({
 					? { turn: presentation.invocation.turnLimits, execution: presentation.invocation.executionLimits }
 					: undefined,
 			};
-			inputRefs.current.get(tabID)?.loadExternalMessage(external);
+			if (!loadExternalMessageForTab(tabID, external)) {
+				return false;
+			}
+
 			updateTab(tabID, current => ({ ...current, editingMessageId: messageID }));
 			return true;
 		},
-		[inputRefs, tabsRef, updateTab]
+		[loadExternalMessageForTab, tabsRef, updateTab]
 	);
 
 	const cancelEditingForTab = useCallback(

@@ -45,6 +45,7 @@ interface AgentSelectorProps {
 interface LoadedAgentOptions {
 	key: string;
 	values: Record<string, WorkflowBindingOption[]>;
+	error?: string;
 }
 
 const EMPTY_AGENT_OPTIONS: Record<string, WorkflowBindingOption[]> = {};
@@ -109,8 +110,7 @@ export function AgentSelector({ draft, sessionID, disabled = false, onSelectWork
 		key: '',
 		values: {},
 	});
-	const [loading, setLoading] = useState(false);
-	const [loadError, setLoadError] = useState<string>();
+	const [refreshRevision, setRefreshRevision] = useState(0);
 	const [changingBindingKey, setChangingBindingKey] = useState<string>();
 
 	const selection = draft.selection;
@@ -123,7 +123,10 @@ export function AgentSelector({ draft, sessionID, disabled = false, onSelectWork
 		sessionID ?? '',
 		workflowSelectionKey(selection),
 		replaceableBindings.map(binding => binding.key),
+		refreshRevision,
 	]);
+	const loading = open && selection !== undefined && replaceableBindings.length > 0 && loadedOptions.key !== requestKey;
+	const loadError = loadedOptions.key === requestKey ? loadedOptions.error : undefined;
 
 	useEffect(() => {
 		if (!open || !selection || replaceableBindings.length === 0) {
@@ -131,10 +134,6 @@ export function AgentSelector({ draft, sessionID, disabled = false, onSelectWork
 		}
 
 		let active = true;
-		// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
-		setLoading(true);
-		// oxlint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
-		setLoadError(undefined);
 
 		void loadWorkflowTargetCandidates()
 			.then(candidates =>
@@ -162,20 +161,21 @@ export function AgentSelector({ draft, sessionID, disabled = false, onSelectWork
 					}
 				}
 
-				setLoadedOptions({ key: requestKey, values });
-				if (results.some(result => result.status === 'rejected')) {
-					setLoadError('Some agent choices could not be refreshed.');
-				}
+				setLoadedOptions({
+					key: requestKey,
+					values,
+					...(results.some(result => result.status === 'rejected')
+						? { error: 'Some agent choices could not be refreshed.' }
+						: {}),
+				});
 			})
 			.catch(() => {
 				if (active) {
-					setLoadedOptions({ key: requestKey, values: {} });
-					setLoadError('Agent choices could not be refreshed.');
-				}
-			})
-			.finally(() => {
-				if (active) {
-					setLoading(false);
+					setLoadedOptions({
+						key: requestKey,
+						values: {},
+						error: 'Agent choices could not be refreshed.',
+					});
 				}
 			});
 
@@ -273,7 +273,7 @@ export function AgentSelector({ draft, sessionID, disabled = false, onSelectWork
 							className="btn btn-ghost btn-xs rounded-lg"
 							disabled={!selection || loading || changingBindingKey !== undefined}
 							onClick={() => {
-								setLoadedOptions({ key: '', values: {} });
+								setRefreshRevision(current => current + 1);
 							}}
 							title="Refresh agent choices"
 						>
