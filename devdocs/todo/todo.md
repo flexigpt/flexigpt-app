@@ -19,6 +19,7 @@
 - [ ] already applied hunk shoudl not block hunk application or file application
 - [ ] after applied we need to show x already applied out of n rather than 0 out of n again
 - [ ] if same path multi diffs are there see that they are serialized top down in application too, unrelated ones can go parallelly anycase.
+- [ ] docs should go as a link into the settings gear. ideally we want docs to be on website I think now, rather than in app at some point. better ux and more frequent updates may be possible there.
 
 ## M-n
 

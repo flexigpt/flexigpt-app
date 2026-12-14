@@ -83,7 +83,7 @@ export function Sidebar({ children }: SidebarProps) {
 				<nav
 					id={drawerId}
 					aria-label="Main navigation"
-					className={`bg-base-300 text-base-content ${HAMBURGER_WIDTH} shrink-0 flex-col justify-between gap-4 overflow-y-auto px-1 py-2 ${
+					className={`bg-base-300 text-base-content ${HAMBURGER_WIDTH} shrink-0 flex-col justify-between gap-4 overflow-y-auto px-1 pt-12 pb-2 ${
 						drawerOpen ? 'flex' : 'hidden'
 					}`}
 				>
