@@ -24,30 +24,15 @@
 
 new:
 
-- [ ] submit blocks when we send looks like i.e the composer doesnt close and activity window does not appear immediatly. UI should submit to backend immediatly and then backend can take as much time as needed for the request? may be UI is doing soem unncessary stuff or waiting on backend to return response or something?
-- [ ] there is something like "using effective model". it shoudl nto be there. in the model dropdown only itshoudlbe a badge that it is default or whatever, thats it. it is already there inside the dropdown as application default or session etc today. only that is enough, no extra row element is needed.
-- [ ] a flat row will work, no need for multi row header above the composer. there are not a lot of things. things that were there before right now we have even removed verbosity and agent is repalced with workflow.
-- [ ] advanced workflwo and advanced model settings. both should be separate and in proper palces. only workflow thigns in workflow and model things in model. both advanced buttons can be jsut near the dropdown base of mdoel and workflow and it shoudl open the mdoal directly. whatever info is there in the drodown, shoudl not be there in the modal.
-- [ ] now i think we need a agents dropdown too jsut beside workflow and before model as in most usecases we will have a active agent. we can have all agent specific things there. only so that nothing is outside. layout etc shoudl be simiarl to others and agent settings shoudl be visible properly in dropdown only.
-- [ ] there is a starting your request display at top for some reason. it should nto be at top or something and no special box or anything. it shoudl be in message footer, we should be showing user message imemdiatly and then its footer we can have "sending/preparing" etc and then when assistant starts streamign we cna have streaming etc like now.
-- error log. no successful roundtrip yet.:
-- [Error] WorkflowSession snapshot observer failed:
-  TypeError: null is not an object (evaluating 'snapshot.turns')
-  indexTurns — base_projection.ts:92
-  projectSessionSnapshotToConversation — base_projection.ts:811
-  (anonymous function) — use_chats_controller.ts:446
-  (anonymous function) — use_chats_controller.ts:426
-  (anonymous function) — use_chats_controller.ts:441
-  (anonymous function) — use_chats_controller.ts:538
-  emit — workflowsession_management.ts:1000
-  refreshSession — workflowsession_management.ts:488
-  emit (workflowsession_management.ts:684)
-  refreshSession (workflowsession_management.ts:305)
-
-below were fixed, but verify these are addressed too:
-
-- [ ] need model name nad reasoning/temp somewhere when composer is hidden, better at message botton near streaming. after streaming it is ok to not show.
-- [ ] as i type the workflow composer checks model requirements again and again. there is still some high cpu.
+- [ ] no modal within modal. have fat workflow settings and flat model settings. no modal should launch other modal anywehre. ensure that.
+- [ ] reasoning needs to be in the dropdowns only below i.e reasoning or temperature. hybrid and normal reasoning cna be single dropdown only as needed. tep generally is not there is reasoning is there, if reasoning is there and temp is also there in some model then we can put temp in the modal and then haverasoning down. if reasoning none is htere then temp can be there.
+- [ ] history was kept as dropdown in modal. it cna be but it shoudl be using by app specific dropdown there and not the aria dropdown as with modal it wont work. also it shoudl be simiarl to other options i.e label insdie grid and then options not liek now where there is some arbitrary section at top.
+- make sure spacing etc is new dropdowns of agent and workflow is consistent with oithers nad behaviour is same i.e you are not overriding any in management header things taht others have not overridden
+- advanced thing needs to be a small button within the visual dropdown of each thing and just a icon with a hovertip of "advanced" settings. no names etc to occupy unnecessary space.
+- agents show model/skills/tools list for some reason?? they shoudl be agent only. also no other decorations. see how skills dropdown or mcp dropdown works with mangement dropdowns, visually all these new dropdowns need to be similar. make it that way only. show only agents. why is there a rounded box in agents?? there are some "unavaialble" things there for some reason??
+- if no workflow triggers exist in workflow, things associated with it shoudl nto be shown liek the side bar workflow triggers button or things inside the mdoal etc.
+- lets say i send hi to a chat workflow without changing anythinhg, i see a hi bubble first with preparing response. it never quits. then in a second or so i see second hi bubble of user. then nothing happens. so i guess request is lost? note hat we shoudl imemdiatly show the user bubble directly and pending response in footer, but no second bubble should come?? no logs in backend or frontend and preparing resposne laoder is on always. ensure that UI does UI things only and backend is the exec authority. UI shoudl be responsibile for presentation and aggregation of request and send and get response and display only.no business logic ownership.
+- also after the above, if i click compose buttom, then hi again is there in the text box?? if it is new text why should old text be there? nothing is happening is a bigger concern (most probably request lost), but this is also problematic?
 
 ## M-n
 
