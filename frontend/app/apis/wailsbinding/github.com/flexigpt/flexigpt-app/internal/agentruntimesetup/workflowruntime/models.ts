@@ -418,6 +418,11 @@ export interface WorkflowEntryAttachmentDestination {
     "default"?: boolean;
     "cardinality": workflowsession$0.WorkflowAttachmentCardinality;
     "modes"?: string[] | null;
+
+    /**
+     * Interaction applies only to workflow-data destinations. The implicit
+     * shared-message destination is identified by Kind and omits this field.
+     */
     "interaction"?: workflowsession$0.WorkflowAttachmentInteraction;
 }
 
