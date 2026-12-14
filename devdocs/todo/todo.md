@@ -24,9 +24,6 @@
 
 new:
 
-- [ ] cpu is 100% even when nothing is happening. i.e i opened chats page. now cpu is 100%
-
-- [ ] when i select or change reasoning or model or something, the chips go away for a second and then display again. we wnat these things to be stable.
 - [ ] when i send hi nothing is happening, i.e i do see that the user thing happened, then there was waiting for response loader and then it stopped. no assistant bubble. also the activity indicator stays yellow i.e busy. if it were done it shoudl nto be busy?
 
 ## M-n
