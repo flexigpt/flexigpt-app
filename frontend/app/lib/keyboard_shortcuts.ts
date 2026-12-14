@@ -471,7 +471,5 @@ export function buildShortcutDisplay(config: ShortcutConfig): ShortcutDisplayIte
 		}
 	});
 
-	// Stable order
-	items.toSorted((a, b) => a.order - b.order);
-	return items;
+	return items.toSorted((left, right) => left.order - right.order);
 }

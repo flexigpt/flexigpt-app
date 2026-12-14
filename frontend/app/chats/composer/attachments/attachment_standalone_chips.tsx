@@ -20,12 +20,12 @@ import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_se
 import { SearchableMenuInput } from '@/components/searchmenu/searchable_menu';
 import { useSearchableMenuState } from '@/components/searchmenu/searchable_menu_utils';
 
-import { AttachmentChip } from '@/chats/composer/attachments/attachment_chip';
 import {
-	getAttachmentDisplayLabel,
-	getUIAttachmentPath,
-	uiAttachmentKey,
-} from '@/chats/composer/attachments/attachment_editor_utils';
+	attachmentDisplayLabel,
+	attachmentIdentityKey,
+	attachmentSourcePath,
+} from '@/attachments/attachment_presentation';
+import { AttachmentChip } from '@/chats/composer/attachments/attachment_chip';
 
 interface StandaloneAttachmentsChipProps {
 	attachments: UIAttachment[];
@@ -69,7 +69,7 @@ export function StandaloneAttachmentsChip({
 		}
 
 		const matchesQuery = (attachment: UIAttachment) =>
-			[getAttachmentDisplayLabel(attachment), getUIAttachmentPath(attachment)]
+			[attachmentDisplayLabel(attachment), attachmentSourcePath(attachment)]
 				.join('\n')
 				.toLocaleLowerCase()
 				.includes(normalized);
@@ -183,13 +183,13 @@ export function StandaloneAttachmentsChip({
 
 							<div className="mt-1 space-y-1">
 								{filteredRemovedAttachments.map(attachment => {
-									const label = getAttachmentDisplayLabel(attachment);
-									const path = getUIAttachmentPath(attachment);
+									const label = attachmentDisplayLabel(attachment);
+									const path = attachmentSourcePath(attachment);
 									const title = path && path !== label ? `${label}\n${path}` : path || label;
 
 									return (
 										<div
-											key={uiAttachmentKey(attachment)}
+											key={attachmentIdentityKey(attachment)}
 											className="bg-base-200/60 flex items-center gap-2 rounded-xl px-2 py-1"
 											title={title}
 										>
@@ -241,7 +241,7 @@ export function StandaloneAttachmentsChip({
 				>
 					{filteredAttachments.map(att => (
 						<MenuItem
-							key={uiAttachmentKey(att)}
+							key={attachmentIdentityKey(att)}
 							store={menu}
 							hideOnClick={false}
 							className="data-active-item:bg-base-200 rounded-xl"

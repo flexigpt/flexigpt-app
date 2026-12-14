@@ -6,8 +6,8 @@ import type {
 } from '@/spec/session/workflow_base';
 import { WorkflowAttachmentDestinationKind } from '@/spec/session/workflow_base';
 
+import { attachmentIdentityKey } from '@/attachments/attachment_presentation';
 import { sessionAttachmentReferencesFromAttachments } from '@/attachments/session_attachment_input';
-import { uiAttachmentKey } from '@/chats/composer/attachments/attachment_editor_utils';
 
 export type WorkflowAttachmentDestinationByAttachmentKey = Readonly<Record<string, string>>;
 
@@ -18,7 +18,7 @@ export interface WorkflowAttachmentRoutingResult {
 }
 
 export function workflowAttachmentSourceKey(attachment: UIAttachment): string {
-	return `source:${uiAttachmentKey(attachment)}`;
+	return `source:${attachmentIdentityKey(attachment)}`;
 }
 
 export function workflowAttachmentHandleKey(handle: AttachmentHandle): string {

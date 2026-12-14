@@ -61,8 +61,10 @@ import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import type { WorkflowComposerInputControl } from '@/chats/workflowsession/workflowsession_draft';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
+import { attachmentIdentityKey } from '@/attachments/attachment_presentation';
+import { CapturedAttachmentChips } from '@/attachments/captured_attachment_chips';
 import { DirectoryChip } from '@/chats/composer/attachments/attachment_directory_chip';
-import { isAttachmentMissing, uiAttachmentKey } from '@/chats/composer/attachments/attachment_editor_utils';
+import { isAttachmentMissing } from '@/chats/composer/attachments/attachment_editor_utils';
 import { StandaloneAttachmentsChip } from '@/chats/composer/attachments/attachment_standalone_chips';
 import { useComposerAttachments } from '@/chats/composer/attachments/use_composer_attachments';
 import { EditorBottomBar } from '@/chats/composer/editor/editor_bottom_bar';
@@ -94,7 +96,6 @@ import {
 	sessionActiveSkillSelectionsFromOverrides,
 	sessionArtifactSelectionsFromOverrides,
 } from '@/chats/workflowsession/base_configuration';
-import { CapturedAttachmentChips } from '@/chats/workflowsession/captured_attachment_chips';
 import { workflowAttachmentInputsFromComposer } from '@/chats/workflowsession/workflow_attachment_routing';
 import { WorkflowWorkItemChips } from '@/chats/workflowsession/workflow_work_item_chips';
 import { workflowSessionSubmissionFailureMessage } from '@/chats/workflowsession/workflowsession_presentation';
@@ -336,6 +337,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const [workflowAttachmentRoutes, setWorkflowAttachmentRoutes] = useState<Record<string, string>>({});
 	const [workflowResultSource, setWorkflowResultSource] = useState<WorkflowResultSourceReference>();
 	const [renderOnlySkillRefs, setRenderOnlySkillRefs] = useState<ArtifactRef[]>([]);
+	const preservedConfigurationRef = useRef<SessionConfiguration | undefined>(undefined);
 
 	const isLoadingExternalMessageRef = useRef(false);
 	const externalMessageLoadReleaseTimerRef = useRef<number | null>(null);
@@ -413,7 +415,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			}
 		}
 
-		return attachments.filter(attachment => !ownedAttachmentKeys.has(uiAttachmentKey(attachment)));
+		return attachments.filter(attachment => !ownedAttachmentKeys.has(attachmentIdentityKey(attachment)));
 	}, [attachments, directoryGroups]);
 	const missingAttachments = useMemo(
 		() => attachments.filter(attachment => isAttachmentMissing(attachment)),
@@ -1021,6 +1023,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		setWorkflowAttachmentRoutes({});
 		setWorkflowResultSource(undefined);
 		setRenderOnlySkillRefs([]);
+		preservedConfigurationRef.current = undefined;
 	}, [clearAttachedToolValidation, clearAttachments, closeAllMenus, setSubmitting]);
 
 	const resetEditor = useCallback(() => {
@@ -1052,6 +1055,11 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				text,
 				draftIdentity,
 				continueAfterStaging: submissionMode === 'continuation' && continuationCanContinue,
+				...(preservedConfigurationRef.current
+					? {
+							preservedConfiguration: structuredClone(preservedConfigurationRef.current),
+						}
+					: {}),
 				existingAttachmentHandles: routedAttachments.sharedAttachmentHandles,
 				additionalSessionInstructionText: systemPrompt.additionalSessionInstructionText.trim() || undefined,
 				selectedSessionInstructionOverrides:
@@ -1250,6 +1258,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				}
 
 				clearComposerTransientState();
+				preservedConfigurationRef.current = incoming.sessionConfiguration
+					? structuredClone(incoming.sessionConfiguration)
+					: undefined;
 
 				replaceEditorDocument(buildEditorValueFromPlainText(incoming.text ?? ''), 'end');
 				onDraftTextChange(incoming.text ?? '');

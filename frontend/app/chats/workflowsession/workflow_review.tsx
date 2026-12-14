@@ -21,6 +21,7 @@ import type {
 	WorkflowSessionReviewAction,
 	WorkflowSessionReviewItem,
 } from '@/chats/workflowsession/workflow_review_types';
+import { WorkflowReviewResponseFields } from '@/chats/workflowsession/workflow_review_response_fields';
 import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';
 import { WorkflowValue } from '@/chats/workflowsession/workflow_value';
 import {
@@ -145,6 +146,28 @@ function responseInputValue(raw: string): SessionOpaqueJSON {
 	}
 }
 
+function groupedReviewItems(
+	items: WorkflowSessionReviewItem[]
+): Array<{ label: string; items: WorkflowSessionReviewItem[] }> {
+	const groups = new Map<string, { label: string; items: WorkflowSessionReviewItem[] }>();
+
+	for (const item of items) {
+		const key =
+			item.owner === WorkflowSessionReviewOwner.Turn ? `turn:${item.turnID}` : `execution:${item.executionID}`;
+		const label =
+			item.owner === WorkflowSessionReviewOwner.Turn
+				? 'Current response'
+				: item.workflowDisplayName
+					? `Execution · ${item.workflowDisplayName}`
+					: 'Workflow execution';
+		const group = groups.get(key) ?? { label, items: [] };
+		group.items.push(item);
+		groups.set(key, group);
+	}
+
+	return [...groups.values()];
+}
+
 export function WorkflowSessionReviewModal({
 	isOpen,
 	items,
@@ -155,9 +178,11 @@ export function WorkflowSessionReviewModal({
 	const [selectedKey, setSelectedKey] = useState<string>();
 	const [drafts, setDrafts] = useState<Record<string, string>>({});
 	const [errors, setErrors] = useState<Record<string, string>>({});
+	const [focusRequests, setFocusRequests] = useState<Record<string, number>>({});
 	const [acceptedKeys, setAcceptedKeys] = useState<ReadonlySet<string>>(() => new Set());
 	const [resolvingKey, setResolvingKey] = useState<string>();
 	const inFlightRef = useRef(new Set<string>());
+	const groups = useMemo(() => groupedReviewItems(items), [items]);
 
 	const selected = useMemo(() => items.find(item => item.key === selectedKey) ?? items[0], [items, selectedKey]);
 
@@ -193,7 +218,6 @@ export function WorkflowSessionReviewModal({
 
 		inFlightRef.current.add(selected.key);
 		setResolvingKey(selected.key);
-		setErrors(current => ({ ...current, [selected.key]: '' }));
 
 		void onRetryRetained(selected)
 			.then(() => {
@@ -237,6 +261,10 @@ export function WorkflowSessionReviewModal({
 				setErrors(current => ({
 					...current,
 					[action.item.key]: error instanceof Error ? error.message : 'The request could not be resolved.',
+				}));
+				setFocusRequests(current => ({
+					...current,
+					[action.item.key]: (current[action.item.key] ?? 0) + 1,
 				}));
 			})
 			.finally(() => {
@@ -317,26 +345,29 @@ export function WorkflowSessionReviewModal({
 						className="border-base-300 max-h-48 overflow-y-auto border-b p-2 md:max-h-none md:border-r md:border-b-0"
 						aria-label="Pending requests"
 					>
-						{items.map(item => (
-							<button
-								key={item.key}
-								type="button"
-								aria-pressed={item.key === selected.key}
-								className={`flex w-full items-start gap-2 rounded-xl p-2 text-left text-xs ${
-									item.key === selected.key ? 'bg-base-300' : 'hover:bg-base-100'
-								}`}
-								onClick={() => {
-									setSelectedKey(item.key);
-								}}
-							>
-								<FiClock className="mt-0.5 shrink-0" size={13} />
-								<span className="min-w-0">
-									<span className="block truncate font-medium">{item.title}</span>
-									<span className="text-base-content/60 block">
-										{item.owner === WorkflowSessionReviewOwner.Turn ? 'Current response' : 'Workflow execution'}
-									</span>
-								</span>
-							</button>
+						{groups.map(group => (
+							<section key={group.label} className="mb-3 last:mb-0">
+								<h3 className="text-base-content/60 px-2 pb-1 text-[11px] font-semibold">{group.label}</h3>
+								{group.items.map(item => (
+									<button
+										key={item.key}
+										type="button"
+										aria-pressed={item.key === selected.key}
+										className={`flex w-full items-start gap-2 rounded-xl p-2 text-left text-xs ${
+											item.key === selected.key ? 'bg-base-300' : 'hover:bg-base-100'
+										}`}
+										onClick={() => {
+											setSelectedKey(item.key);
+										}}
+									>
+										<FiClock className="mt-0.5 shrink-0" size={13} />
+										<span className="min-w-0">
+											<span className="block truncate font-medium">{item.title}</span>
+											<span className="text-base-content/60 block">{item.participantDisplayName || group.label}</span>
+										</span>
+									</button>
+								))}
+							</section>
 						))}
 					</nav>
 
@@ -370,7 +401,16 @@ export function WorkflowSessionReviewModal({
 						) : null}
 
 						{selected.inputSchema !== undefined && selected.inputSchema !== false ? (
-							<label className="block">
+							<section className="space-y-3">
+								<WorkflowReviewResponseFields
+									schema={selected.inputSchema}
+									rawValue={rawInput}
+									focusRequest={focusRequests[selected.key] ?? 0}
+									onRawValueChange={value => {
+										setDrafts(current => ({ ...current, [selected.key]: value }));
+										setErrors(current => ({ ...current, [selected.key]: '' }));
+									}}
+								/>
 								<span className="mb-2 block text-sm font-medium">Response input</span>
 								<WorkflowValue value={redactInternalPresentationFields(selected.inputSchema)} label="Response schema" />
 								<textarea
@@ -387,7 +427,7 @@ export function WorkflowSessionReviewModal({
 								<span className="text-base-content/60 mt-1 block text-xs">
 									The owning response or Workflow validates this value when it is submitted.
 								</span>
-							</label>
+							</section>
 						) : null}
 
 						{actionDescriptor?.consequence ? (

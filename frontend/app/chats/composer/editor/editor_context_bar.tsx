@@ -29,6 +29,7 @@ interface ContextBarProps {
 	workflowDraft: WorkflowSessionDraft;
 	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
 	onOpenWorkflowBindings: () => void;
+	workflowSelectionDisabled?: boolean;
 }
 
 function ModelSetupAction({
@@ -111,13 +112,22 @@ function getHybridReasoningPreference(patch: ModelRequestPatch | undefined): boo
 	return undefined;
 }
 
-function AgentSelectionControl({ workflowDraft, onOpen }: { workflowDraft: WorkflowSessionDraft; onOpen: () => void }) {
+function AgentSelectionControl({
+	workflowDraft,
+	onOpen,
+	disabled = false,
+}: {
+	workflowDraft: WorkflowSessionDraft;
+	onOpen: () => void;
+	disabled?: boolean;
+}) {
 	return (
 		<HoverTip content={workflowDraft.agentSelectionHelp} placement="top" wrapperElement="div" wrapperClassName="w-full">
 			<button
 				type="button"
 				className={`${actionTriggerChipButtonClasses} w-full justify-center`}
 				onClick={onOpen}
+				disabled={disabled || workflowDraft.loading}
 				aria-label={`Workflow bindings: ${workflowDraft.agentSelectionLabel}`}
 			>
 				<ActionTriggerChipContent
@@ -191,7 +201,13 @@ function WorkflowModelReadinessNotice({ workflowDraft }: { workflowDraft: Workfl
 	);
 }
 
-export function ContextBar({ context, workflowDraft, onSelectWorkflow, onOpenWorkflowBindings }: ContextBarProps) {
+export function ContextBar({
+	context,
+	workflowDraft,
+	onSelectWorkflow,
+	onOpenWorkflowBindings,
+	workflowSelectionDisabled = false,
+}: ContextBarProps) {
 	const [isAdvancedModalOpen, setIsAdvancedModalOpen] = useState(false);
 	const hybridPreference = getHybridReasoningPreference(context.selectedModel.requestPatch);
 	const hasAgentDestination =
@@ -208,9 +224,17 @@ export function ContextBar({ context, workflowDraft, onSelectWorkflow, onOpenWor
 					showAgentSelection ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
 				}`}
 			>
-				<WorkflowSelector draft={workflowDraft} disabled={false} onSelectWorkflow={onSelectWorkflow} />
+				<WorkflowSelector
+					draft={workflowDraft}
+					disabled={workflowSelectionDisabled}
+					onSelectWorkflow={onSelectWorkflow}
+				/>
 				{showAgentSelection ? (
-					<AgentSelectionControl workflowDraft={workflowDraft} onOpen={onOpenWorkflowBindings} />
+					<AgentSelectionControl
+						workflowDraft={workflowDraft}
+						onOpen={onOpenWorkflowBindings}
+						disabled={workflowSelectionDisabled}
+					/>
 				) : null}
 				{modelRequirementUnknown ? (
 					<ModelRequirementNotice loading={workflowDraft.modelRequirementLoading} />
@@ -242,10 +266,18 @@ export function ContextBar({ context, workflowDraft, onSelectWorkflow, onOpenWor
 				showAgentSelection ? 'xl:grid-cols-7' : 'xl:grid-cols-6'
 			}`}
 		>
-			<WorkflowSelector draft={workflowDraft} onSelectWorkflow={onSelectWorkflow} />
+			<WorkflowSelector
+				draft={workflowDraft}
+				disabled={workflowSelectionDisabled}
+				onSelectWorkflow={onSelectWorkflow}
+			/>
 
 			{showAgentSelection ? (
-				<AgentSelectionControl workflowDraft={workflowDraft} onOpen={onOpenWorkflowBindings} />
+				<AgentSelectionControl
+					workflowDraft={workflowDraft}
+					onOpen={onOpenWorkflowBindings}
+					disabled={workflowSelectionDisabled}
+				/>
 			) : null}
 
 			{modelRequirementUnknown ? (

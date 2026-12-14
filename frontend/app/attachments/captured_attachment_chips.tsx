@@ -9,9 +9,14 @@ interface CapturedAttachmentChipsProps {
 	onRemove: (handle: AttachmentHandle) => void;
 }
 
+/**
+ * Presentation for durable Attachment-domain handles retained by a Session
+ * message or continuation. This component contains no Workflow behavior.
+ */
 export function CapturedAttachmentChips({ handles, disabled, onRemove }: CapturedAttachmentChipsProps) {
 	return handles.map(handle => {
 		const label = handle.label?.trim() || 'Captured attachment';
+
 		return (
 			<div
 				key={`${handle.attachmentID}:${handle.snapshotID}`}

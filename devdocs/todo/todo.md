@@ -18,6 +18,7 @@
 - [ ] previous hunks next hunks need some coloring
 - [ ] already applied hunk shoudl not block hunk application or file application
 - [ ] after applied we need to show x already applied out of n rather than 0 out of n again
+- [ ] if same path multi diffs are there see that they are serialized top down in application too, unrelated ones can go parallelly anycase.
 
 ## M-n
 

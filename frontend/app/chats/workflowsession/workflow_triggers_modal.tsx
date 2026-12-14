@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FiClock, FiGitBranch, FiPlay, FiRefreshCw, FiTrash2 } from 'react-icons/fi';
 
-import type { SessionID } from '@/spec/session/base_core';
+import type { SessionArtifactSelection, SessionID } from '@/spec/session/base_core';
 import type {
 	UnifiedSessionSnapshot,
 	WorkflowEntryDescription,
@@ -76,6 +76,36 @@ function declaredTriggerTimingSummary(trigger: WorkflowEntryTrigger): string[] {
 		`Overlap: ${humanizeWorkflowState(schedule.overlap)}`,
 		`Missed occurrences: ${humanizeWorkflowState(schedule.missed.mode)}`,
 	];
+}
+
+function sameCapturedWorkflow(
+	left: SessionArtifactSelection | undefined,
+	right: SessionArtifactSelection | undefined
+): boolean {
+	if (!left || !right || left.rootID !== right.rootID || left.artifactID !== right.artifactID) {
+		return false;
+	}
+
+	if (
+		left.expectedRevision !== undefined &&
+		right.expectedRevision !== undefined &&
+		left.expectedRevision !== right.expectedRevision
+	) {
+		return false;
+	}
+
+	return !(left.expectedDigest && right.expectedDigest && left.expectedDigest !== right.expectedDigest);
+}
+
+function registrationMatchesDeclaration(
+	registration: WorkflowTriggerRegistrationPresentation,
+	trigger: WorkflowEntryTrigger,
+	entry: WorkflowEntryDescription | undefined
+): boolean {
+	return (
+		registration.triggerName === trigger.name &&
+		sameCapturedWorkflow(registration.invocation?.workflow, entry?.workflow.workflow)
+	);
 }
 
 function activationBindingLabels(
@@ -293,11 +323,6 @@ export function WorkflowTriggersModal({
 		};
 	}, [isOpen, sessionID]);
 
-	const registrationsByName = useMemo(
-		() => new Map(registrations.map(registration => [registration.triggerName, registration] as const)),
-		[registrations]
-	);
-
 	if (!isOpen) {
 		return null;
 	}
@@ -339,7 +364,9 @@ export function WorkflowTriggersModal({
 
 						{entry?.triggers.length ? (
 							entry.triggers.map(trigger => {
-								const registration = registrationsByName.get(trigger.name);
+								const registration = registrations.find(candidate =>
+									registrationMatchesDeclaration(candidate, trigger, entry)
+								);
 								const active = registration?.state === WorkflowTriggerRegistrationState.Active;
 
 								return (
@@ -386,7 +413,9 @@ export function WorkflowTriggersModal({
 							registrations.map(registration => {
 								const active = registration.state === WorkflowTriggerRegistrationState.Active;
 								const disabled = registration.state === WorkflowTriggerRegistrationState.Disabled;
-								const declaredTrigger = entry?.triggers.find(trigger => trigger.name === registration.triggerName);
+								const declaredTrigger = entry?.triggers.find(trigger =>
+									registrationMatchesDeclaration(registration, trigger, entry)
+								);
 
 								return (
 									<section key={registration.id} className="border-base-content/10 bg-base-100 rounded-xl border p-3">

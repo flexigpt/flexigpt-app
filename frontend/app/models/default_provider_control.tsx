@@ -30,9 +30,6 @@ export function DefaultProviderControl({
 	onChange,
 }: DefaultProviderControlProps) {
 	const selectedProvider = providers.find(provider => artifactRefsEqual(provider.list.ref, defaultProvider));
-	const eligibleProviders = providers.filter(p => {
-		return isModelProviderRunnable(p);
-	});
 	const defaultUnavailable = Boolean(defaultProvider) && !selectedProvider;
 	const defaultNotRunnable = selectedProvider !== undefined && !isModelProviderRunnable(selectedProvider);
 
@@ -58,7 +55,7 @@ export function DefaultProviderControl({
 	for (const provider of providers) {
 		const key = providerKey(provider);
 		dropdownItems[key] = {
-			isEnabled: isModelProviderRunnable(provider),
+			isEnabled: true,
 			displayName: provider.list.displayName || 'Provider',
 		};
 		orderedKeys.push(key);
@@ -84,7 +81,7 @@ export function DefaultProviderControl({
 						selectedKey={selectedKey}
 						onChange={key => {
 							const provider = providers.find(candidate => providerKey(candidate) === key);
-							if (!provider || !isModelProviderRunnable(provider)) {
+							if (!provider) {
 								return;
 							}
 
@@ -93,12 +90,12 @@ export function DefaultProviderControl({
 						filterDisabled={false}
 						title="Select default provider"
 						getDisplayName={key => dropdownItems[key]?.displayName ?? 'Default provider'}
-						disabled={pending || eligibleProviders.length === 0}
+						disabled={pending || providers.length === 0}
 					/>
 				</div>
 			</div>
 
-			{eligibleProviders.length === 0 ? (
+			{providers.length === 0 ? (
 				<div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
 					<span className="text-error">No enabled provider with a configured API key is available. {setupLabel}</span>
 				</div>

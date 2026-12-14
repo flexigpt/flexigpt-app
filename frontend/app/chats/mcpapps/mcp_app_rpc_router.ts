@@ -138,9 +138,13 @@ export interface MCPAppRouterDeps {
 	/** Returns false after the owning App view has been torn down. */
 	isActive?: () => boolean;
 	allowAppToolCalls?: boolean;
-	executeAppTool: (toolName: string, args?: Record<string, unknown>) => Promise<MCPAppToolCallResult>;
+	executeAppTool: (
+		requestID: JSONRPCRequest['id'],
+		toolName: string,
+		args?: Record<string, unknown>
+	) => Promise<MCPAppToolCallResult>;
 	readAppResource: (uri: string) => Promise<unknown>;
-	stageModelContext: (update: MCPAppModelContextUpdatePayload) => Promise<void>;
+	stageModelContext: (requestID: JSONRPCRequest['id'], update: MCPAppModelContextUpdatePayload) => Promise<void>;
 	/** Returns true if the user approves opening this URL. */
 	requestOpenLinkApproval: (url: string) => Promise<boolean>;
 	requestUIMessageApproval?: (message: MCPAppUIMessage) => Promise<boolean>;
@@ -238,7 +242,7 @@ export class MCPAppRPCRouter {
 			if (args === null) {
 				return errorResp(req.id, JSONRPC_ERR_INVALID_PARAMS, 'tools/call arguments must be an object');
 			}
-			const result = await this.deps.executeAppTool(name, args);
+			const result = await this.deps.executeAppTool(req.id, name, args);
 			return { jsonrpc: '2.0', id: req.id, result };
 		} catch (err) {
 			return errorResp(
@@ -356,7 +360,7 @@ export class MCPAppRPCRouter {
 			return errorResp(req.id, JSONRPC_ERR_BLOCKED_BY_POLICY, 'MCP App view is no longer active');
 		}
 
-		await this.deps.stageModelContext(update);
+		await this.deps.stageModelContext(req.id, update);
 		return { jsonrpc: '2.0', id: req.id, result: {} };
 	}
 

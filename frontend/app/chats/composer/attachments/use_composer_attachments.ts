@@ -17,6 +17,7 @@ import { resolveStateUpdate } from '@/lib/hook_utils';
 import { backendAPI } from '@/apis/baseapi';
 
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
+import { attachmentIdentityKey } from '@/attachments/attachment_presentation';
 import {
 	buildUIAttachmentForLocalPath,
 	buildUIAttachmentForURL,
@@ -54,14 +55,14 @@ function mergeUniqueAttachments(existing: UIAttachment[], incoming: UIAttachment
 
 	const seen = new Set(
 		existing.map(a => {
-			return uiAttachmentKey(a);
+			return attachmentIdentityKey(a);
 		})
 	);
 	const next = [...existing];
 	let changed = false;
 
 	for (const attachment of incoming) {
-		const key = uiAttachmentKey(attachment);
+		const key = attachmentIdentityKey(attachment);
 		if (seen.has(key)) {
 			continue;
 		}
@@ -140,7 +141,7 @@ function moveAttachmentsToDirectoryRemoved(
 		}
 
 		changed = true;
-		const removedKeys = new Set(removedForGroup.map(attachment => uiAttachmentKey(attachment)));
+		const removedKeys = new Set(removedForGroup.map(attachment => attachmentIdentityKey(attachment)));
 
 		return {
 			...group,
@@ -261,7 +262,7 @@ export function useComposerAttachments({
 						continue;
 					}
 
-					const key = uiAttachmentKey(ui);
+					const key = attachmentIdentityKey(ui);
 					if (seen.has(key)) {
 						continue;
 					}
@@ -285,7 +286,11 @@ export function useComposerAttachments({
 			const keysToReleaseFromDirectoryOwnership = new Set<string>();
 			const restoredStandaloneKeys = new Set<string>();
 			setAttachments(prev => {
-				const existing = new Set(prev.map(k => uiAttachmentKey(k)));
+				const existing = new Set(
+					prev.map(m => {
+						return attachmentIdentityKey(m);
+					})
+				);
 				const next: UIAttachment[] = [...prev];
 
 				for (const r of results) {
@@ -294,7 +299,7 @@ export function useComposerAttachments({
 						continue;
 					}
 
-					const key = uiAttachmentKey(att);
+					const key = attachmentIdentityKey(att);
 					restoredStandaloneKeys.add(key);
 					if (existing.has(key)) {
 						// If the user explicitly attaches a file that already exists only because
@@ -343,7 +348,7 @@ export function useComposerAttachments({
 			const existingGroup = directoryGroupsRef.current.find(group => group.dirPath === dirPath);
 			const knownKeys = new Set(existingGroup?.attachmentKeys);
 			for (const attachment of existingGroup?.removedAttachments ?? []) {
-				knownKeys.add(uiAttachmentKey(attachment));
+				knownKeys.add(attachmentIdentityKey(attachment));
 			}
 
 			const candidates: UIAttachment[] = [];
@@ -354,7 +359,7 @@ export function useComposerAttachments({
 					continue;
 				}
 
-				const key = uiAttachmentKey(attachment);
+				const key = attachmentIdentityKey(attachment);
 				if (candidateKeys.has(key) || knownKeys.has(key)) {
 					continue;
 				}
@@ -366,20 +371,24 @@ export function useComposerAttachments({
 			const availableSlots = Math.max(0, MAX_FILES_PER_DIRECTORY - currentAttachedCount);
 			const activeCandidates = candidates.slice(0, availableSlots);
 			const removedCandidates = candidates.slice(availableSlots);
-			const activeCandidateKeys = new Set(activeCandidates.map(attachment => uiAttachmentKey(attachment)));
+			const activeCandidateKeys = new Set(
+				activeCandidates.map(a => {
+					return attachmentIdentityKey(a);
+				})
+			);
 			const attachmentKeysForGroup: string[] = [];
 			const ownedAttachmentKeysForGroup: string[] = [];
 
 			setAttachments(prev => {
 				const existing = new Map<string, UIAttachment>();
 				for (const att of prev) {
-					existing.set(uiAttachmentKey(att), att);
+					existing.set(attachmentIdentityKey(att), att);
 				}
 
 				const added: UIAttachment[] = [];
 
 				for (const att of activeCandidates) {
-					const key = uiAttachmentKey(att);
+					const key = attachmentIdentityKey(att);
 					attachmentKeysForGroup.push(key);
 
 					if (!existing.has(key)) {
@@ -493,16 +502,20 @@ export function useComposerAttachments({
 				return;
 			}
 			const att = buildUIAttachmentForURL(bAtt);
-			const key = uiAttachmentKey(att);
+			const key = attachmentIdentityKey(att);
 
 			setAttachments(prev => {
-				const existing = new Set(prev.map(k => uiAttachmentKey(k)));
+				const existing = new Set(
+					prev.map(a => {
+						return attachmentIdentityKey(a);
+					})
+				);
 				if (existing.has(key)) {
 					return prev;
 				}
 				return [...prev, att];
 			});
-			setRemovedStandaloneAttachments(prev => prev.filter(attachment => uiAttachmentKey(attachment) !== key));
+			setRemovedStandaloneAttachments(prev => prev.filter(attachment => attachmentIdentityKey(attachment) !== key));
 
 			if (!isBusy) {
 				focusEditorAtEnd();
@@ -544,8 +557,8 @@ export function useComposerAttachments({
 
 	const changeAttachmentMode = useCallback(
 		(att: UIAttachment, newMode: AttachmentContentBlockMode) => {
-			const targetKey = uiAttachmentKey(att);
-			setAttachments(prev => prev.map(a => (uiAttachmentKey(a) === targetKey ? { ...a, mode: newMode } : a)));
+			const targetKey = attachmentIdentityKey(att);
+			setAttachments(prev => prev.map(a => (attachmentIdentityKey(a) === targetKey ? { ...a, mode: newMode } : a)));
 			focusEditorAtEnd();
 		},
 		[focusEditorAtEnd, setAttachments]
@@ -553,12 +566,12 @@ export function useComposerAttachments({
 
 	const removeAttachment = useCallback(
 		(att: UIAttachment) => {
-			const targetKey = uiAttachmentKey(att);
+			const targetKey = attachmentIdentityKey(att);
 			const isStandaloneAttachment = !directoryGroupsRef.current.some(group =>
 				group.ownedAttachmentKeys.includes(targetKey)
 			);
 
-			setAttachments(prev => prev.filter(a => uiAttachmentKey(a) !== targetKey));
+			setAttachments(prev => prev.filter(a => attachmentIdentityKey(a) !== targetKey));
 			if (isStandaloneAttachment) {
 				setRemovedStandaloneAttachments(prev => mergeUniqueAttachments(prev, [att]));
 			}
@@ -574,7 +587,7 @@ export function useComposerAttachments({
 		const missingByKey = new Map(
 			attachmentsRef.current
 				.filter(attachment => isAttachmentMissing(attachment))
-				.map(attachment => [uiAttachmentKey(attachment), attachment] as const)
+				.map(attachment => [attachmentIdentityKey(attachment), attachment] as const)
 		);
 		if (missingByKey.size === 0) {
 			return;
@@ -585,7 +598,7 @@ export function useComposerAttachments({
 			directoryAttachmentKeys.has(key) ? [] : [attachment]
 		);
 
-		setAttachments(previous => previous.filter(attachment => !missingByKey.has(uiAttachmentKey(attachment))));
+		setAttachments(previous => previous.filter(attachment => !missingByKey.has(attachmentIdentityKey(attachment))));
 
 		if (missingStandaloneAttachments.length > 0) {
 			setRemovedStandaloneAttachments(previous => mergeUniqueAttachments(previous, missingStandaloneAttachments));
@@ -604,15 +617,15 @@ export function useComposerAttachments({
 		}
 
 		const activeStandaloneAttachments = attachmentsRef.current.filter(
-			attachment => !directoryOwnedKeys.has(uiAttachmentKey(attachment))
+			attachment => !directoryOwnedKeys.has(attachmentIdentityKey(attachment))
 		);
 		if (activeStandaloneAttachments.length > 0) {
 			const attachmentsByKey = new Map<string, UIAttachment>();
 			for (const attachment of activeStandaloneAttachments) {
-				attachmentsByKey.set(uiAttachmentKey(attachment), attachment);
+				attachmentsByKey.set(attachmentIdentityKey(attachment), attachment);
 			}
 
-			setAttachments(prev => prev.filter(attachment => !attachmentsByKey.has(uiAttachmentKey(attachment))));
+			setAttachments(prev => prev.filter(attachment => !attachmentsByKey.has(attachmentIdentityKey(attachment))));
 			setDirectoryGroups(prevGroups => moveAttachmentsToDirectoryRemoved(prevGroups, attachmentsByKey));
 		}
 
@@ -621,13 +634,13 @@ export function useComposerAttachments({
 
 	const restoreStandaloneAttachments = useCallback(
 		(attachmentsToRestore: UIAttachment[]) => {
-			const requestedKeys = new Set(attachmentsToRestore.map(attachment => uiAttachmentKey(attachment)));
+			const requestedKeys = new Set(attachmentsToRestore.map(attachment => attachmentIdentityKey(attachment)));
 			if (requestedKeys.size === 0) {
 				return;
 			}
 
 			const restored = removedStandaloneAttachmentsRef.current.filter(attachment =>
-				requestedKeys.has(uiAttachmentKey(attachment))
+				requestedKeys.has(attachmentIdentityKey(attachment))
 			);
 			if (restored.length === 0) {
 				return;
@@ -636,7 +649,7 @@ export function useComposerAttachments({
 			const restoredKeys = new Set(restored.map(attachment => uiAttachmentKey(attachment)));
 			setAttachments(prev => mergeUniqueAttachments(prev, restored));
 			setRemovedStandaloneAttachments(prev =>
-				prev.filter(attachment => !restoredKeys.has(uiAttachmentKey(attachment)))
+				prev.filter(attachment => !restoredKeys.has(attachmentIdentityKey(attachment)))
 			);
 		},
 		[setAttachments, setRemovedStandaloneAttachments]
@@ -644,7 +657,7 @@ export function useComposerAttachments({
 
 	const removeDirectoryAttachments = useCallback(
 		(groupId: string, attachmentsToRemove: UIAttachment[]) => {
-			const requestedByKey = new Map(attachmentsToRemove.map(att => [uiAttachmentKey(att), att]));
+			const requestedByKey = new Map(attachmentsToRemove.map(att => [attachmentIdentityKey(att), att]));
 			if (requestedByKey.size === 0) {
 				return;
 			}
@@ -712,7 +725,7 @@ export function useComposerAttachments({
 		(groupId: string, attachmentsToRestore: UIAttachment[]) => {
 			const requestedKeys = new Set(
 				attachmentsToRestore.map(a => {
-					return uiAttachmentKey(a);
+					return attachmentIdentityKey(a);
 				})
 			);
 			if (requestedKeys.size === 0) {
@@ -738,17 +751,15 @@ export function useComposerAttachments({
 					return prevGroups;
 				}
 
-				const restoredKeys = restored.map(a => {
-					return uiAttachmentKey(a);
-				});
+				const restoredKeys = restored.map(a => attachmentIdentityKey(a));
 				const restoredKeySet = new Set(restoredKeys);
-				const globallyExisting = new Set(attachmentsRef.current.map(uiAttachmentKey));
+				const globallyExisting = new Set(attachmentsRef.current.map(attachmentIdentityKey));
 
 				setRemovedStandaloneAttachments(prev =>
-					prev.filter(attachment => !restoredKeySet.has(uiAttachmentKey(attachment)))
+					prev.filter(attachment => !restoredKeySet.has(attachmentIdentityKey(attachment)))
 				);
 				const newlyOwnedKeys = restoredKeys.filter(key => !globallyExisting.has(key));
-				const attachmentsToAdd = restored.filter(att => !globallyExisting.has(uiAttachmentKey(att)));
+				const attachmentsToAdd = restored.filter(att => !globallyExisting.has(attachmentIdentityKey(att)));
 
 				if (attachmentsToAdd.length > 0) {
 					setAttachments(prev => [...prev, ...attachmentsToAdd]);
@@ -793,7 +804,9 @@ export function useComposerAttachments({
 				}
 
 				if (keysToDelete.size > 0) {
-					setAttachments(prevAttachments => prevAttachments.filter(att => !keysToDelete.has(uiAttachmentKey(att))));
+					setAttachments(prevAttachments =>
+						prevAttachments.filter(att => !keysToDelete.has(attachmentIdentityKey(att)))
+					);
 				}
 
 				return remainingGroups.map(group => {

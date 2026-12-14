@@ -1,7 +1,7 @@
 import { memo, useCallback } from 'react';
 
 import type { Continuation, SessionConfiguration } from '@/spec/session/base';
-import type { SessionID } from '@/spec/session/base_core';
+import type { SessionID, TurnID } from '@/spec/session/base_core';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import type { UIToolCall, UIToolOutput } from '@/spec/session/ui_tool';
 import type { WorkflowSelection } from '@/spec/session/workflow';
@@ -25,6 +25,8 @@ function TabInputPaneInner(props: {
 	hasPendingAdmission: boolean;
 	allowContinuationInput: boolean;
 	continuationCanContinue: boolean;
+	continuationTargetTurnID?: TurnID;
+	continuationTargetLabel?: string;
 	acceptedContinuation?: Continuation;
 	isAdmissionClosed: boolean;
 	editingMessageId: string | null;
@@ -39,7 +41,8 @@ function TabInputPaneInner(props: {
 	sendContinuation: (
 		tabId: string,
 		payload: EditorSubmitPayload,
-		options: UIModelOption
+		options: UIModelOption,
+		targetTurnID?: TurnID
 	) => Promise<SessionConfiguration | undefined>;
 	cancelEditing: (tabId: string) => void;
 	onSubmissionAccepted: (tabId: string) => void;
@@ -76,6 +79,8 @@ function TabInputPaneInner(props: {
 		hasPendingAdmission,
 		allowContinuationInput,
 		continuationCanContinue,
+		continuationTargetTurnID,
+		continuationTargetLabel,
 		acceptedContinuation,
 		isAdmissionClosed,
 		editingMessageId,
@@ -116,7 +121,7 @@ function TabInputPaneInner(props: {
 	const onSend = useCallback(
 		async (payload: EditorSubmitPayload, options: UIModelOption) => {
 			const configuration = allowContinuationInput
-				? await sendContinuation(tabId, payload, options)
+				? await sendContinuation(tabId, payload, options, continuationTargetTurnID)
 				: await sendMessage(tabId, payload, options);
 
 			// Continuation input can be accepted for staging even when the
@@ -129,7 +134,7 @@ function TabInputPaneInner(props: {
 
 			return configuration;
 		},
-		[allowContinuationInput, onSubmissionAccepted, sendContinuation, sendMessage, tabId]
+		[allowContinuationInput, continuationTargetTurnID, onSubmissionAccepted, sendContinuation, sendMessage, tabId]
 	);
 	const onCancelEditing = useCallback(() => {
 		cancelEditing(tabId);
@@ -149,6 +154,7 @@ function TabInputPaneInner(props: {
 				allowContinuationInput={allowContinuationInput}
 				continuationCanContinue={continuationCanContinue}
 				acceptedContinuation={acceptedContinuation}
+				continuationTargetLabel={continuationTargetLabel}
 				isAdmissionClosed={isAdmissionClosed}
 				shortcutConfig={shortcutConfig}
 				editingMessageId={editingMessageId}

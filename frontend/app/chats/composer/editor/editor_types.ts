@@ -55,6 +55,7 @@ export interface EditorSubmitPayload {
 	text: string;
 	draftIdentity: string;
 	continueAfterStaging?: boolean;
+	preservedConfiguration?: SessionConfiguration;
 	preferenceScope?: UIWorkflowSessionPreferenceScope;
 	workflowDisplayName?: string;
 	/**

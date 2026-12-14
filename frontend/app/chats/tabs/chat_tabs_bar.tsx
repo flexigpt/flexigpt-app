@@ -33,7 +33,7 @@ interface ChatTabsBarProps {
 }
 
 interface ChatTabsBarContentProps extends ChatTabsBarProps {
-	setTabEl: (id: string) => (el: HTMLElement | null) => void;
+	onTabElementCommit: (id: string, element: HTMLElement | null) => void;
 	tabsViewportRef: RefObject<HTMLDivElement | null>;
 }
 
@@ -60,6 +60,159 @@ function ensureTabVisible(tabEl: HTMLElement, viewportEl: HTMLElement) {
 	viewportEl.scrollTo({ left: Math.max(0, Math.min(maxScrollLeft, nextScrollLeft)), behavior: 'auto' });
 }
 
+const ChatTabItem = memo(function ChatTabItem({
+	store,
+	tab,
+	isActive,
+	isEditing,
+	draftTitle,
+	canRename,
+	onTabElementCommit,
+	onSelectTab,
+	onCloseTab,
+	onBeginRename,
+	onDraftTitleChange,
+	onFinishRename,
+	onCancelRename,
+}: {
+	store: TabStore;
+	tab: ChatTabBarItem;
+	isActive: boolean;
+	isEditing: boolean;
+	draftTitle: string;
+	canRename: boolean;
+	onTabElementCommit: (id: string, element: HTMLElement | null) => void;
+	onSelectTab: (tabID: string) => void;
+	onCloseTab: (tabID: string) => void;
+	onBeginRename: (tabID: string, title: string) => void;
+	onDraftTitleChange: (title: string) => void;
+	onFinishRename: () => void;
+	onCancelRename: () => void;
+}) {
+	const renameInputRef = useRef<HTMLInputElement | null>(null);
+	const tabRef = useCallback(
+		(element: HTMLElement | null) => {
+			onTabElementCommit(tab.tabId, element);
+		},
+		[onTabElementCommit, tab.tabId]
+	);
+
+	useEffect(() => {
+		if (!isEditing) {
+			return;
+		}
+
+		const frame = window.requestAnimationFrame(() => {
+			renameInputRef.current?.focus({ preventScroll: true });
+		});
+		return () => {
+			window.cancelAnimationFrame(frame);
+		};
+	}, [isEditing]);
+
+	return (
+		<Tab
+			ref={tabRef}
+			store={store}
+			id={tab.tabId}
+			render={<div />}
+			className={[
+				'focus-visible:outline-primary relative flex w-44 shrink-0 items-center p-0 transition-colors duration-30 select-none focus-visible:z-30 focus-visible:outline focus-visible:outline-offset-2',
+				isActive
+					? 'border-base-content/20 text-base-content bg-base-200 z-20 h-9 rounded-t-xl border-x border-t'
+					: 'border-base-content/10 bg-base-content/5 text-base-content/70 hover:border-base-content/20 hover:bg-base-content/10 hover:text-base-content/90 h-8 rounded-t-lg border-x border-t',
+				tab.isBusy ? 'cursor-progress' : 'cursor-pointer',
+			].join(' ')}
+			onClick={() => {
+				if (!isEditing) {
+					onSelectTab(tab.tabId);
+				}
+			}}
+		>
+			<div className="min-w-0 flex-1 px-2 text-sm">
+				{isEditing ? (
+					<input
+						ref={renameInputRef}
+						data-disable-chat-shortcuts="true"
+						value={draftTitle}
+						onChange={event => {
+							onDraftTitleChange(event.target.value);
+						}}
+						onBlur={onFinishRename}
+						onKeyDown={event => {
+							event.stopPropagation();
+							if (event.key === 'Enter') {
+								event.preventDefault();
+								onFinishRename();
+							}
+							if (event.key === 'Escape') {
+								event.preventDefault();
+								onCancelRename();
+							}
+						}}
+						onMouseDown={event => {
+							event.stopPropagation();
+						}}
+						className="input input-sm bg-base-100 w-full p-0"
+					/>
+				) : (
+					<div className="flex min-w-0" title={tab.title}>
+						<span className="truncate">{tab.title}</span>
+					</div>
+				)}
+			</div>
+
+			<div className="flex items-center gap-1 pr-1">
+				{(tab.isBusy || canRename) && (
+					<div className="flex w-6 shrink-0 items-center justify-center">
+						{tab.isBusy ? (
+							<HoverTip content="Execution activity in progress" placement="bottom">
+								<span className="inline-flex">
+									<BusyDot />
+								</span>
+							</HoverTip>
+						) : null}
+						{canRename ? (
+							<HoverTip content={workflowSessionLabels.rename} placement="bottom">
+								<button
+									type="button"
+									className="btn btn-ghost btn-xs btn-circle p-0 opacity-70 hover:opacity-100"
+									aria-label={workflowSessionLabels.rename}
+									onMouseDown={event => {
+										event.stopPropagation();
+									}}
+									onClick={event => {
+										event.stopPropagation();
+										onBeginRename(tab.tabId, tab.title);
+									}}
+								>
+									<FiEdit2 size={14} />
+								</button>
+							</HoverTip>
+						) : null}
+					</div>
+				)}
+				<HoverTip content="Close tab" placement="bottom">
+					<button
+						type="button"
+						className="btn btn-ghost btn-xs btn-circle shrink-0 p-0 opacity-80 hover:opacity-100"
+						aria-label="Close tab"
+						onMouseDown={event => {
+							event.stopPropagation();
+						}}
+						onClick={event => {
+							event.stopPropagation();
+							onCloseTab(tab.tabId);
+						}}
+					>
+						<FiX size={14} />
+					</button>
+				</HoverTip>
+			</div>
+		</Tab>
+	);
+});
+
 function ChatTabsBarContent({
 	store,
 	selectedTabId,
@@ -70,26 +223,12 @@ function ChatTabsBarContent({
 	onCloseTab,
 	onRenameTab,
 	getConversationForExport,
-	setTabEl,
+	onTabElementCommit,
 	tabsViewportRef,
 }: ChatTabsBarContentProps) {
 	const [editingTabId, setEditingTabId] = useState<string | null>(null);
 	const [draftTitle, setDraftTitle] = useState('');
-	const renameInputRef = useRef<HTMLInputElement | null>(null);
 	const finishingRenameTabIdRef = useRef<string | null>(null);
-
-	useEffect(() => {
-		if (!editingTabId) {
-			return;
-		}
-
-		const frame = window.requestAnimationFrame(() => {
-			renameInputRef.current?.focus({ preventScroll: true });
-		});
-		return () => {
-			window.cancelAnimationFrame(frame);
-		};
-	}, [editingTabId]);
 
 	const finishRename = useCallback(() => {
 		const tabId = editingTabId;
@@ -125,109 +264,26 @@ function ChatTabsBarContent({
 		const isEditing = isActive && editingTabId === tab.tabId;
 
 		elements.push(
-			<Tab
+			<ChatTabItem
 				key={tab.tabId}
-				ref={setTabEl(tab.tabId)}
 				store={store}
-				id={tab.tabId}
-				render={<div />}
-				className={[
-					'focus-visible:outline-primary relative flex w-44 shrink-0 items-center p-0 transition-colors duration-30 select-none focus-visible:z-30 focus-visible:outline focus-visible:outline-offset-2',
-					isActive
-						? 'border-base-content/20 text-base-content bg-base-200 z-20 h-9 rounded-t-xl border-x border-t'
-						: 'border-base-content/10 bg-base-content/5 text-base-content/70 hover:border-base-content/20 hover:bg-base-content/10 hover:text-base-content/90 h-8 rounded-t-lg border-x border-t',
-					tab.isBusy ? 'cursor-progress' : 'cursor-pointer',
-				].join(' ')}
-				onClick={() => {
-					if (!isEditing) {
-						onSelectTab(tab.tabId);
-					}
+				tab={tab}
+				isActive={isActive}
+				isEditing={isEditing}
+				draftTitle={draftTitle}
+				canRename={canRename}
+				onTabElementCommit={onTabElementCommit}
+				onSelectTab={onSelectTab}
+				onCloseTab={onCloseTab}
+				onDraftTitleChange={setDraftTitle}
+				onFinishRename={finishRename}
+				onCancelRename={cancelRename}
+				onBeginRename={(tabID, title) => {
+					finishingRenameTabIdRef.current = null;
+					setEditingTabId(tabID);
+					setDraftTitle(title);
 				}}
-			>
-				<div className="min-w-0 flex-1 px-2 text-sm">
-					{isEditing ? (
-						<input
-							ref={renameInputRef}
-							data-disable-chat-shortcuts="true"
-							value={draftTitle}
-							onChange={e => {
-								setDraftTitle(e.target.value);
-							}}
-							onBlur={finishRename}
-							onKeyDown={e => {
-								e.stopPropagation();
-								if (e.key === 'Enter') {
-									e.preventDefault();
-									finishRename();
-								}
-								if (e.key === 'Escape') {
-									e.preventDefault();
-									cancelRename();
-								}
-							}}
-							onMouseDown={e => {
-								e.stopPropagation();
-							}}
-							className="input input-sm bg-base-100 w-full p-0"
-						/>
-					) : (
-						<div className="flex min-w-0" title={tab.title}>
-							<span className="truncate">{tab.title}</span>
-						</div>
-					)}
-				</div>
-
-				<div className="flex items-center gap-1 pr-1">
-					{(tab.isBusy || canRename) && (
-						<div className="flex w-6 shrink-0 items-center justify-center">
-							{tab.isBusy ? (
-								<HoverTip content="Execution activity in progress" placement="bottom">
-									<span className="inline-flex">
-										<BusyDot />
-									</span>
-								</HoverTip>
-							) : null}
-							{canRename ? (
-								<HoverTip content={workflowSessionLabels.rename} placement="bottom">
-									<button
-										type="button"
-										className="btn btn-ghost btn-xs btn-circle p-0 opacity-70 hover:opacity-100"
-										aria-label={workflowSessionLabels.rename}
-										onMouseDown={e => {
-											e.stopPropagation();
-										}}
-										onClick={e => {
-											e.stopPropagation();
-											finishingRenameTabIdRef.current = null;
-											setEditingTabId(tab.tabId);
-											setDraftTitle(tab.title);
-										}}
-									>
-										<FiEdit2 size={14} />
-									</button>
-								</HoverTip>
-							) : null}
-						</div>
-					)}
-
-					<HoverTip content="Close tab" placement="bottom">
-						<button
-							type="button"
-							className="btn btn-ghost btn-xs btn-circle shrink-0 p-0 opacity-80 hover:opacity-100"
-							aria-label="Close tab"
-							onMouseDown={e => {
-								e.stopPropagation();
-							}}
-							onClick={e => {
-								e.stopPropagation();
-								onCloseTab(tab.tabId);
-							}}
-						>
-							<FiX size={14} />
-						</button>
-					</HoverTip>
-				</div>
-			</Tab>
+			/>
 		);
 	}
 
@@ -292,25 +348,15 @@ export const ChatTabsBar = memo(function ChatTabsBar(props: ChatTabsBarProps) {
 	const { selectedTabId } = props;
 
 	const tabElById = useRef(new Map<string, HTMLElement | null>());
-	const tabRefCallbackById = useRef(new Map<string, (el: HTMLElement | null) => void>());
 	const tabsViewportRef = useRef<HTMLDivElement | null>(null);
 
-	const setTabEl = useCallback((id: string) => {
-		let callback = tabRefCallbackById.current.get(id);
-		if (callback) {
-			return callback;
+	const onTabElementCommit = useCallback((id: string, element: HTMLElement | null) => {
+		if (element) {
+			tabElById.current.set(id, element);
+			return;
 		}
 
-		callback = (el: HTMLElement | null) => {
-			if (!el) {
-				tabElById.current.delete(id);
-				tabRefCallbackById.current.delete(id);
-			} else {
-				tabElById.current.set(id, el);
-			}
-		};
-		tabRefCallbackById.current.set(id, callback);
-		return callback;
+		tabElById.current.delete(id);
 	}, []);
 
 	useEffect(() => {
@@ -328,5 +374,5 @@ export const ChatTabsBar = memo(function ChatTabsBar(props: ChatTabsBarProps) {
 		};
 	}, [selectedTabId]);
 
-	return <ChatTabsBarContent {...props} setTabEl={setTabEl} tabsViewportRef={tabsViewportRef} />;
+	return <ChatTabsBarContent {...props} onTabElementCommit={onTabElementCommit} tabsViewportRef={tabsViewportRef} />;
 });

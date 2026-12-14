@@ -7,14 +7,23 @@ import type { SessionID } from '@/spec/session/base_core';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import type { UIToolCall, UIToolOutput, UIToolStoreChoice } from '@/spec/session/ui_tool';
 import type { WorkflowPreparationRequest } from '@/spec/session/workflow';
-import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
+import type {
+	WorkflowDestinationOverride,
+	WorkflowEntryDestination,
+	WorkflowSelectionRequest,
+} from '@/spec/session/workflow_base';
 import {
 	UIWorkflowInputOrigin,
 	UIWorkflowSessionLaunchState,
 	UIWorkflowSessionPreferenceScope,
 } from '@/spec/session/ui_workflow';
 import { WorkflowEntryPresentationMode } from '@/spec/session/workflow';
-import { WorkflowOptionAvailability, workflowSelectionKey } from '@/spec/session/workflow_base';
+import {
+	workflowDestinationKey,
+	WorkflowDestinationOverrideState,
+	WorkflowOptionAvailability,
+	workflowSelectionKey,
+} from '@/spec/session/workflow_base';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
@@ -30,7 +39,10 @@ import { ContextBar } from '@/chats/composer/editor/editor_context_bar';
 import { useComposerContextState } from '@/chats/composer/editor/use_editor_context_state';
 import { RestoreRequestGuard } from '@/chats/composer/restore_request_guard';
 import { useSystemPrompt } from '@/chats/composer/skills/use_system_prompt';
-import { workflowDestinationConfigurationFromSessionConfiguration } from '@/chats/workflowsession/base_configuration';
+import {
+	sessionConfigurationFromInvocationDefaults,
+	workflowDestinationConfigurationFromSessionConfiguration,
+} from '@/chats/workflowsession/base_configuration';
 import { WorkflowAdditionalInputModal } from '@/chats/workflowsession/workflow_additional_input_modal';
 import { WorkflowDestinationPreferencesModal } from '@/chats/workflowsession/workflow_destination_preferences_modal';
 import { workflowInputJSON } from '@/chats/workflowsession/workflow_input';
@@ -67,6 +79,13 @@ function hasUnsubmittedComposerDraft(
 	);
 }
 
+interface DestinationConfigurationScope {
+	destination: WorkflowEntryDestination;
+	configuration: SessionConfiguration;
+	editorDraft: EditorExternalMessage;
+	workflowDraft: WorkflowSessionDraftSnapshot;
+}
+
 export interface ComposerBoxHandle {
 	getUIModelOption(): UIModelOption;
 	focus(): void;
@@ -98,6 +117,7 @@ interface ComposerBoxProps {
 	allowContinuationInput?: boolean;
 	continuationCanContinue?: boolean;
 	acceptedContinuation?: Continuation;
+	continuationTargetLabel?: string;
 	isAdmissionClosed?: boolean;
 	isHydrating: boolean;
 	hasPendingAdmission?: boolean;
@@ -139,6 +159,7 @@ export const ComposerBox = memo(
 			allowContinuationInput = false,
 			continuationCanContinue = false,
 			acceptedContinuation,
+			continuationTargetLabel,
 			isAdmissionClosed = false,
 			isHydrating,
 			hasPendingAdmission = false,
@@ -180,6 +201,7 @@ export const ComposerBox = memo(
 		const [limitsOpen, setLimitsOpen] = useState(false);
 		const [destinationPreferencesOpen, setDestinationPreferencesOpen] = useState(false);
 		const [composerText, setComposerText] = useState('');
+		const [destinationConfigurationScope, setDestinationConfigurationScope] = useState<DestinationConfigurationScope>();
 		const systemPrompt = useSystemPrompt({
 			// Workflow-owned business input is local composer state. It is not
 			// persisted until Submit durably admits an Execution.
@@ -262,9 +284,7 @@ export const ComposerBox = memo(
 			]
 		);
 
-		const captureWorkflowDestinationConfiguration = useCallback(async (): Promise<
-			SessionInvocationDefaultsOverride | undefined
-		> => {
+		const captureComposerConfiguration = useCallback(async (): Promise<SessionConfiguration | undefined> => {
 			const payload = editorAreaRef.current?.captureSubmissionPayload('workflow-destination-configuration');
 			if (!payload) {
 				return undefined;
@@ -274,8 +294,108 @@ export const ComposerBox = memo(
 				enrichWorkflowSubmissionPayload(payload),
 				composerContext.modelOptions
 			);
-			return workflowDestinationConfigurationFromSessionConfiguration(intent.configuration);
+
+			return intent.configuration;
 		}, [composerContext.modelOptions, enrichWorkflowSubmissionPayload]);
+
+		const captureWorkflowDestinationConfiguration = useCallback(async (): Promise<
+			SessionInvocationDefaultsOverride | undefined
+		> => {
+			const configuration = await captureComposerConfiguration();
+			if (!configuration) {
+				return undefined;
+			}
+
+			return workflowDestinationConfigurationFromSessionConfiguration(configuration);
+		}, [captureComposerConfiguration]);
+
+		const restoreComposerConfiguration = useCallback(
+			async (configuration: SessionConfiguration) => {
+				const restoreGeneration = restoreGuardRef.current.begin();
+				composerContext.restoreSessionConfiguration(configuration);
+				systemPrompt.restoreSessionConfiguration(configuration);
+
+				return restoreGuardRef.current.isCurrent(restoreGeneration);
+			},
+			[composerContext, systemPrompt]
+		);
+
+		const restoreDestinationConfigurationScope = useCallback(
+			async (
+				scope: DestinationConfigurationScope,
+				destinationOverrides: WorkflowDestinationOverride[] = scope.workflowDraft.destinationOverrides
+			) => {
+				await restoreComposerConfiguration(scope.configuration);
+				await editorAreaRef.current?.restoreSessionConfiguration(scope.configuration);
+				editorAreaRef.current?.restoreDraft(scope.editorDraft);
+				workflowDraft.restoreSnapshot({
+					...scope.workflowDraft,
+					destinationOverrides,
+				});
+				setDestinationConfigurationScope(undefined);
+			},
+			[restoreComposerConfiguration, workflowDraft]
+		);
+
+		const editDestinationConfiguration = useCallback(
+			async (destination: WorkflowEntryDestination) => {
+				const configuration = await captureComposerConfiguration();
+				const editorDraft = editorAreaRef.current?.captureDraft();
+				if (!configuration || !editorDraft) {
+					return;
+				}
+
+				const existing = workflowDraft.destinationOverrides.find(
+					override => workflowDestinationKey(override.destination) === workflowDestinationKey(destination.destination)
+				);
+				const scopedConfiguration = existing?.configuration
+					? {
+							...configuration,
+							...sessionConfigurationFromInvocationDefaults(existing.configuration),
+						}
+					: configuration;
+				const scope: DestinationConfigurationScope = {
+					destination,
+					configuration,
+					editorDraft,
+					workflowDraft: workflowDraft.captureSnapshot(),
+				};
+
+				await restoreComposerConfiguration(scopedConfiguration);
+				await editorAreaRef.current?.restoreSessionConfiguration(scopedConfiguration);
+				setDestinationConfigurationScope(scope);
+			},
+			[captureComposerConfiguration, restoreComposerConfiguration, workflowDraft]
+		);
+
+		const applyDestinationConfigurationScope = useCallback(async () => {
+			const scope = destinationConfigurationScope;
+			if (!scope) {
+				return;
+			}
+
+			const configuration = await captureWorkflowDestinationConfiguration();
+			const key = JSON.stringify(scope.destination.destination);
+			const existing = workflowDraft.destinationOverrides.find(
+				override => JSON.stringify(override.destination) === key
+			);
+			const nextOverrides = [
+				...workflowDraft.destinationOverrides.filter(override => JSON.stringify(override.destination) !== key),
+				{
+					...existing,
+					destination: scope.destination.destination,
+					state: WorkflowDestinationOverrideState.Set,
+					...(configuration ? { configuration } : {}),
+				},
+			];
+
+			await restoreDestinationConfigurationScope(scope, nextOverrides);
+		}, [
+			captureWorkflowDestinationConfiguration,
+			destinationConfigurationScope,
+			restoreDestinationConfigurationScope,
+			workflowDraft,
+		]);
 
 		useLayoutEffect(() => {
 			const request = async (): Promise<WorkflowPreparationRequest | undefined> => {
@@ -310,17 +430,6 @@ export const ComposerBox = memo(
 				}
 			};
 		}, [allowContinuationInput, composerContext.modelOptions, enrichWorkflowSubmissionPayload, sessionID]);
-
-		const restoreComposerConfiguration = useCallback(
-			async (configuration: SessionConfiguration) => {
-				const restoreGeneration = restoreGuardRef.current.begin();
-				composerContext.restoreSessionConfiguration(configuration);
-				systemPrompt.restoreSessionConfiguration(configuration);
-
-				return restoreGuardRef.current.isCurrent(restoreGeneration);
-			},
-			[composerContext, systemPrompt]
-		);
 
 		const loadExternalMessage = useCallback(
 			(message: EditorExternalMessage) => {
@@ -406,6 +515,7 @@ export const ComposerBox = memo(
 			setParticipantTargetsOpen(false);
 			setLimitsOpen(false);
 			setDestinationPreferencesOpen(false);
+			setDestinationConfigurationScope(undefined);
 			setPreferenceScopeOverride(undefined);
 
 			const editor = editorAreaRef.current;
@@ -568,11 +678,38 @@ export const ComposerBox = memo(
 					<ContextBar
 						context={composerContext}
 						workflowDraft={workflowDraft}
-						onSelectWorkflow={onSelectWorkflow}
+						onSelectWorkflow={destinationConfigurationScope ? undefined : onSelectWorkflow}
+						workflowSelectionDisabled={destinationConfigurationScope !== undefined}
 						onOpenWorkflowBindings={() => {
 							setParticipantTargetsOpen(true);
 						}}
 					/>
+					{destinationConfigurationScope ? (
+						<div className="border-info/30 bg-info/10 mx-4 mt-2 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-xs">
+							<span className="min-w-0 grow">
+								Editing named settings for {destinationConfigurationScope.destination.displayName}. These controls
+								affect this destination only.
+							</span>
+							<button
+								type="button"
+								className="btn btn-info btn-xs rounded-lg"
+								onClick={() => {
+									void applyDestinationConfigurationScope();
+								}}
+							>
+								Apply named settings
+							</button>
+							<button
+								type="button"
+								className="btn btn-ghost btn-xs rounded-lg"
+								onClick={() => {
+									void restoreDestinationConfigurationScope(destinationConfigurationScope);
+								}}
+							>
+								Cancel
+							</button>
+						</div>
+					) : null}
 					{!allowContinuationInput && workflowDraft.launchState === UIWorkflowSessionLaunchState.Disarmed ? (
 						<div className="border-warning/30 bg-warning/10 mx-4 mt-2 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-xs">
 							<span className="min-w-0 grow">
@@ -602,10 +739,12 @@ export const ComposerBox = memo(
 						<div className="flex flex-wrap items-center gap-2">
 							<span>
 								{allowContinuationInput
-									? 'Settings for the next response operation'
+									? continuationTargetLabel
+										? `Settings for ${continuationTargetLabel}`
+										: 'Settings for the next response operation'
 									: 'Shared settings for the next execution'}
 							</span>
-							{!allowContinuationInput && participantTargetCount > 0 ? (
+							{!destinationConfigurationScope && !allowContinuationInput && participantTargetCount > 0 ? (
 								<button
 									type="button"
 									className="btn btn-ghost btn-xs rounded-lg"
@@ -617,7 +756,7 @@ export const ComposerBox = memo(
 									Workflow bindings ({participantTargetCount})
 								</button>
 							) : null}
-							{!allowContinuationInput && destinationPreferenceCount > 0 ? (
+							{!destinationConfigurationScope && !allowContinuationInput && destinationPreferenceCount > 0 ? (
 								<button
 									type="button"
 									className="btn btn-ghost btn-xs rounded-lg"
@@ -629,7 +768,7 @@ export const ComposerBox = memo(
 									Execution destinations ({destinationPreferenceCount})
 								</button>
 							) : null}
-							{!allowContinuationInput ? (
+							{!destinationConfigurationScope && !allowContinuationInput ? (
 								<button
 									type="button"
 									className="btn btn-ghost btn-xs rounded-lg"
@@ -671,15 +810,17 @@ export const ComposerBox = memo(
 					isInputLocked={isHydrating || isAdmissionClosed}
 					preparationKey={preparationKey}
 					submissionBlockedReason={
-						hasPendingAdmission
-							? 'A submission needs confirmation. Retry the original submission.'
-							: workflowDraft.launchState === UIWorkflowSessionLaunchState.Disarmed
-								? 'Select New execution or Message before starting another process execution.'
-								: modelReadinessBlockedReason
-									? modelReadinessBlockedReason
-									: workflowPreparationBlockedReason
-										? workflowPreparationBlockedReason
-										: undefined
+						destinationConfigurationScope
+							? `Apply or cancel settings for ${destinationConfigurationScope.destination.displayName}.`
+							: hasPendingAdmission
+								? 'A submission needs confirmation. Retry the original submission.'
+								: workflowDraft.launchState === UIWorkflowSessionLaunchState.Disarmed
+									? 'Select New execution or Message before starting another process execution.'
+									: modelReadinessBlockedReason
+										? modelReadinessBlockedReason
+										: workflowPreparationBlockedReason
+											? workflowPreparationBlockedReason
+											: undefined
 					}
 					onDraftTextChange={setComposerText}
 					onPreparationIntentChange={requestPreparation}
@@ -745,6 +886,7 @@ export const ComposerBox = memo(
 					draft={workflowDraft}
 					onPersist={onPersistWorkflowDestinationPreferences}
 					onCaptureConfiguration={captureWorkflowDestinationConfiguration}
+					onEditConfiguration={editDestinationConfiguration}
 					onClose={() => {
 						setDestinationPreferencesOpen(false);
 					}}

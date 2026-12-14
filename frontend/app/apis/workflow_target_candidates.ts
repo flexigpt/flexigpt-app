@@ -13,8 +13,10 @@ import {
 let activeCandidateRead: Promise<SessionArtifactSelection[]> | undefined;
 
 /**
- * Supplies catalog identities to the backend option APIs.
- * The backend determines target family, compatibility, and availability.
+ * Supplies catalog identities to WorkflowSession option endpoints.
+ *
+ * The frontend presents catalog entries only. WorkflowSession remains the
+ * authority for target family, compatibility, authorization, and availability.
  */
 export function loadWorkflowTargetCandidates(): Promise<SessionArtifactSelection[]> {
 	if (activeCandidateRead) {

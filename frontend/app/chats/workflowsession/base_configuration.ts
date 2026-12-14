@@ -13,7 +13,11 @@ import type {
 } from '@/spec/session/base';
 import type { SessionArtifactSelection } from '@/spec/session/base_core';
 import type { MCPServerOverride, MCPServerSelection } from '@/spec/session/base_mcp';
-import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session/base_core';
+import {
+	SessionActivityOverrideMode,
+	sessionArtifactKey,
+	SessionCollectionOverrideMode,
+} from '@/spec/session/base_core';
 
 /**
  * These helpers project explicitly stored Session intent for frontend restore
@@ -337,4 +341,91 @@ export function workflowDestinationConfigurationFromSessionConfiguration(
 	};
 
 	return Object.keys(result).length > 0 ? result : undefined;
+}
+
+/**
+ * Converts destination-scoped invocation values into a Composer restore
+ * configuration. This is a presentation conversion only. WorkflowSession
+ * remains responsible for resolving applicability and validating admission.
+ */
+export function sessionConfigurationFromInvocationDefaults(
+	defaults: SessionInvocationDefaultsOverride | undefined
+): SessionConfiguration {
+	if (!defaults) {
+		return {};
+	}
+
+	const instructions: InstructionOverride[] = [
+		...(defaults.systemInstructions ?? []).map(instruction => ({
+			key: instruction.id,
+			mode: SessionCollectionOverrideMode.Add,
+			value: {
+				key: instruction.id,
+				label: instruction.label,
+				text: instruction.content,
+			},
+		})),
+		...(defaults.instructionArtifacts ?? []).map(artifact => ({
+			key: sessionArtifactKey(artifact),
+			mode: SessionCollectionOverrideMode.Add,
+			value: {
+				key: sessionArtifactKey(artifact),
+				artifact: structuredClone(artifact),
+			},
+		})),
+	];
+
+	const tools: ToolOverride[] = (defaults.toolSelections ?? []).map(selection => ({
+		key: sessionArtifactKey(selection.artifact),
+		mode: SessionCollectionOverrideMode.Add,
+		value: {
+			key: sessionArtifactKey(selection.artifact),
+			artifact: structuredClone(selection.artifact),
+			userArguments: selection.userArguments,
+			autoExecute: selection.autoExecute,
+		},
+	}));
+
+	const skills: ArtifactOverride[] = (defaults.skills ?? []).map(selection => ({
+		key: sessionArtifactKey(selection),
+		mode: SessionCollectionOverrideMode.Add,
+		value: structuredClone(selection),
+	}));
+
+	const activeSkills: ActiveSkillOverride[] = (defaults.activeSkills ?? []).map(selection => ({
+		key: sessionArtifactKey(selection),
+		mode: SessionActivityOverrideMode.Activate,
+		value: structuredClone(selection),
+	}));
+
+	const mcp: MCPServerOverride[] = (defaults.mcp ?? []).map(selection => ({
+		key: sessionArtifactKey(selection.server),
+		mode: SessionCollectionOverrideMode.Add,
+		value: structuredClone(selection),
+	}));
+
+	const workspace: SessionConfiguration['workspace'] = defaults.workspace
+		? {
+				workspace: structuredClone(defaults.workspace),
+				...(defaults.workspaceOverrides?.context
+					? { context: structuredClone(defaults.workspaceOverrides.context) }
+					: {}),
+				...(defaults.workspaceOverrides?.skills ? { skills: structuredClone(defaults.workspaceOverrides.skills) } : {}),
+				...(defaults.workspaceOverrides?.mcp ? { mcp: structuredClone(defaults.workspaceOverrides.mcp) } : {}),
+			}
+		: undefined;
+
+	return {
+		...(defaults.agent ? { agent: structuredClone(defaults.agent) } : {}),
+		...(defaults.model ? { model: structuredClone(defaults.model) } : {}),
+		...(defaults.modelOverrides ? { modelOverrides: structuredClone(defaults.modelOverrides) } : {}),
+		...(workspace ? { workspace } : {}),
+		...(instructions.length > 0 ? { instructions } : {}),
+		...(tools.length > 0 ? { tools } : {}),
+		...(skills.length > 0 ? { skills } : {}),
+		...(activeSkills.length > 0 ? { activeSkills } : {}),
+		...(mcp.length > 0 ? { mcp } : {}),
+		...(defaults.history ? { history: structuredClone(defaults.history) } : {}),
+		...(defaults.metadata === undefined ? {} : { metadata: structuredClone(defaults.metadata) }),
+	};
 }

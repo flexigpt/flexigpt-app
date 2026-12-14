@@ -106,20 +106,6 @@ export function isProviderDefaultModel(provider: ModelProviderManagementItem, mo
 	return !model.list.builtIn && model.list.ref.rootID === provider.list.ref.rootID;
 }
 
-function isModelProviderDefaultCandidate(provider: ModelProviderManagementItem, model: ModelManagementItem): boolean {
-	if (
-		provider.list.state !== ArtifactState.Available ||
-		!provider.list.enabled ||
-		model.list.state !== ArtifactState.Available ||
-		!model.list.enabled
-	) {
-		return false;
-	}
-
-	// A built-in Provider can only store a built-in-scoped default Model.
-	return !provider.list.builtIn || model.list.builtIn;
-}
-
 export function isModelRunnable(model: ModelManagementItem): boolean {
 	return (
 		model.list.state === ArtifactState.Available &&
@@ -456,10 +442,6 @@ export class ModelManagementAPI {
 	}
 
 	async setProviderDefaultModel(provider: ModelProviderManagementItem, model: ModelManagementItem): Promise<void> {
-		if (!isModelProviderDefaultCandidate(provider, model)) {
-			throw new Error('Enable compatible Provider and Model records before selecting a default model.');
-		}
-
 		const settings = provider.view.settings;
 		await this.aggregate.saveProviderSettings({
 			provider: provider.list.ref,

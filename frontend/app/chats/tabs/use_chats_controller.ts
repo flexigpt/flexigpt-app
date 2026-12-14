@@ -33,9 +33,12 @@ import { buildInitialChatsModel, writePersistedChatsPageState } from '@/chats/ta
 import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
 import { projectSessionSnapshotToConversation, sessionTurnIsActive } from '@/chats/workflowsession/base_projection';
 import {
-	requireAcceptedWorkflowSessionCommand,
-	workflowSessionBaseCommandMeta,
-} from '@/chats/workflowsession/workflowsession_commands';
+	cacheRetainedWorkflowSessionOperation,
+	executeAcceptedWorkflowSessionCommandRetry,
+	findWorkflowSessionCommandRetry,
+	WorkflowSessionCommandRetryKind,
+} from '@/chats/workflowsession/workflowsession_command_retry_cache';
+import { workflowSessionBaseCommandMeta } from '@/chats/workflowsession/workflowsession_commands';
 import {
 	workflowExecutionIsActive,
 	workflowSessionHasActiveForegroundExecution,
@@ -1025,14 +1028,28 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				runtimeError: undefined,
 			}));
 
-			void workflowSessionManagementAPI
-				.renameSession({
-					meta: workflowSessionBaseCommandMeta(),
+			const command = {
+				meta: workflowSessionBaseCommandMeta(),
+				sessionID,
+				title: sanitized,
+			};
+			const subjectKey = `rename:${sanitized}`;
+			const retained =
+				findWorkflowSessionCommandRetry({
+					kind: WorkflowSessionCommandRetryKind.RenameSession,
 					sessionID,
-					title: sanitized,
-				})
-				.then(receipt => {
-					requireAcceptedWorkflowSessionCommand(receipt, 'Rename conversation');
+					subjectKey,
+				}) ??
+				cacheRetainedWorkflowSessionOperation({
+					kind: WorkflowSessionCommandRetryKind.RenameSession,
+					sessionID,
+					subjectKey,
+					commandID: command.meta.id,
+					operation: () => workflowSessionManagementAPI.renameSession(command),
+				});
+
+			void executeAcceptedWorkflowSessionCommandRetry(workflowSessionManagementAPI, retained, 'Rename conversation')
+				.then(() => {
 					scheduleSearchRefresh();
 				})
 				.catch((error: unknown) => {

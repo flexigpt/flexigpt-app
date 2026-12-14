@@ -29,17 +29,57 @@ export enum WorkflowSessionCommandRetryKind {
 	RemoveTrigger = 'removeTrigger',
 	SetWorkflowDestinationPreferences = 'setWorkflowDestinationPreferences',
 	DeleteSession = 'deleteSession',
+	SelectWorkflow = 'selectWorkflow',
+	RenameSession = 'renameSession',
+	ExecuteToolCall = 'executeToolCall',
+	RetryToolCall = 'retryToolCall',
+	ResolveToolCall = 'resolveToolCall',
+	ExecuteToolCalls = 'executeToolCalls',
+	UpdateContinuationInput = 'updateContinuationInput',
+	SetAutomationHold = 'setAutomationHold',
+	PauseTurn = 'pauseTurn',
+	ResumeTurn = 'resumeTurn',
+	CancelTurn = 'cancelTurn',
+	PauseExecution = 'pauseExecution',
+	ResumeExecution = 'resumeExecution',
+	CancelExecution = 'cancelExecution',
+	ExecuteWorkItems = 'executeWorkItems',
+	RetryWorkItem = 'retryWorkItem',
+	OpenAppView = 'openAppView',
+	ExecuteAppTool = 'executeAppTool',
+	StageAppContext = 'stageAppContext',
 }
 
-interface WorkflowSessionCommandRetryBase {
-	kind: WorkflowSessionCommandRetryKind;
+interface WorkflowSessionCommandRetryBase<
+	TKind extends WorkflowSessionCommandRetryKind = WorkflowSessionCommandRetryKind,
+> {
+	kind: TKind;
 	sessionID: SessionID;
 	commandID: CommandID;
 	subjectKey?: string;
 	draftIdentity?: string;
 }
 
+type RetainedWorkflowSessionOperationKind = Exclude<
+	WorkflowSessionCommandRetryKind,
+	| WorkflowSessionCommandRetryKind.ContinuationInput
+	| WorkflowSessionCommandRetryKind.ContinueTurn
+	| WorkflowSessionCommandRetryKind.ResolveTurnWait
+	| WorkflowSessionCommandRetryKind.ResolveWorkflowWait
+	| WorkflowSessionCommandRetryKind.PublishExecutionResult
+	| WorkflowSessionCommandRetryKind.RegisterTrigger
+	| WorkflowSessionCommandRetryKind.SetTriggerState
+	| WorkflowSessionCommandRetryKind.RemoveTrigger
+	| WorkflowSessionCommandRetryKind.SetWorkflowDestinationPreferences
+	| WorkflowSessionCommandRetryKind.DeleteSession
+>;
+
+interface RetainedWorkflowSessionOperationRetry extends WorkflowSessionCommandRetryBase<RetainedWorkflowSessionOperationKind> {
+	operation: () => Promise<WorkflowSessionCommandReceipt>;
+}
+
 export type WorkflowSessionCommandRetry =
+	| RetainedWorkflowSessionOperationRetry
 	| (WorkflowSessionCommandRetryBase & {
 			kind: WorkflowSessionCommandRetryKind.ContinuationInput;
 			command: UpdateContinuationInputCommand;
@@ -147,6 +187,42 @@ export function cacheWorkflowSessionCommandRetry(input: WorkflowSessionCommandRe
 	return entry;
 }
 
+/**
+ * Retains an exact process-local command closure for controls whose command
+ * type is not otherwise represented by the legacy typed retry union.
+ *
+ * The request value and command ID are captured before dispatch. The backend
+ * command ledger remains authoritative after process restart.
+ */
+export function cacheRetainedWorkflowSessionOperation(input: {
+	kind: RetainedWorkflowSessionOperationKind;
+	sessionID: SessionID;
+	commandID: CommandID;
+	subjectKey?: string;
+	draftIdentity?: string;
+	operation: () => Promise<WorkflowSessionCommandReceipt>;
+}): WorkflowSessionCommandRetry {
+	for (const current of retriesByCommandID.values()) {
+		if (
+			current.commandID === input.commandID ||
+			(current.kind === input.kind && current.sessionID === input.sessionID && current.subjectKey === input.subjectKey)
+		) {
+			return current;
+		}
+	}
+
+	const entry: RetainedWorkflowSessionOperationRetry = {
+		kind: input.kind,
+		sessionID: input.sessionID,
+		commandID: input.commandID,
+		subjectKey: input.subjectKey,
+		draftIdentity: input.draftIdentity,
+		operation: input.operation,
+	};
+	retriesByCommandID.set(entry.commandID, entry);
+	return entry;
+}
+
 export function findWorkflowSessionCommandRetry(
 	match: WorkflowSessionCommandRetryMatch
 ): WorkflowSessionCommandRetry | undefined {
@@ -176,6 +252,10 @@ export async function executeWorkflowSessionCommandRetry(
 	api: WorkflowSessionCommandRetryAPI,
 	entry: WorkflowSessionCommandRetry
 ): Promise<WorkflowSessionCommandReceipt> {
+	if ('operation' in entry) {
+		return entry.operation();
+	}
+
 	switch (entry.kind) {
 		case WorkflowSessionCommandRetryKind.ContinuationInput:
 			return api.updateContinuationInput(entry.command);

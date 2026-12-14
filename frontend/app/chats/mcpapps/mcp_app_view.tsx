@@ -27,9 +27,12 @@ import { MCPAppRPCRouter } from '@/chats/mcpapps/mcp_app_rpc_router';
 import { MCPAppSandbox } from '@/chats/mcpapps/mcp_app_sandbox';
 import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';
 import {
-	requireAcceptedWorkflowSessionCommand,
-	workflowSessionBaseCommandMeta,
-} from '@/chats/workflowsession/workflowsession_commands';
+	cacheRetainedWorkflowSessionOperation,
+	executeAcceptedWorkflowSessionCommandRetry,
+	findWorkflowSessionCommandRetry,
+	WorkflowSessionCommandRetryKind,
+} from '@/chats/workflowsession/workflowsession_command_retry_cache';
+import { workflowSessionBaseCommandMeta } from '@/chats/workflowsession/workflowsession_commands';
 
 const APP_MIME = MCP_APP_HTML_MIME_TYPE;
 const NORMALIZED_APP_MIME = APP_MIME.toLowerCase().replaceAll(/\s/g, '');
@@ -353,14 +356,30 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 		void (async () => {
 			try {
 				await refreshOwningTurnRevisions();
-				const opened = requireAcceptedWorkflowSessionCommand(
-					await workflowSessionManagementAPI.openAppView({
-						meta: workflowSessionBaseCommandMeta(revisionsRef.current.baseRevision, revisionsRef.current.turnRevision),
+				const command = {
+					meta: workflowSessionBaseCommandMeta(revisionsRef.current.baseRevision, revisionsRef.current.turnRevision),
+					sessionID: instance.session.sessionID,
+					turnID: instance.session.turnID,
+					appInstanceID: instance.session.appInstanceID,
+					viewID,
+				};
+				const subjectKey = `app:${instance.session.appInstanceID}:view:${viewID}:open`;
+				const retained =
+					findWorkflowSessionCommandRetry({
+						kind: WorkflowSessionCommandRetryKind.OpenAppView,
 						sessionID: instance.session.sessionID,
-						turnID: instance.session.turnID,
-						appInstanceID: instance.session.appInstanceID,
-						viewID,
-					}),
+						subjectKey,
+					}) ??
+					cacheRetainedWorkflowSessionOperation({
+						kind: WorkflowSessionCommandRetryKind.OpenAppView,
+						sessionID: instance.session.sessionID,
+						subjectKey,
+						commandID: command.meta.id,
+						operation: () => workflowSessionManagementAPI.openAppView(command),
+					});
+				const opened = await executeAcceptedWorkflowSessionCommandRetry(
+					workflowSessionManagementAPI,
+					retained,
 					'Open MCP App view'
 				);
 
@@ -521,21 +540,34 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 				instance: routerInstance,
 				isActive: isMCPAppViewActive,
 				allowAppToolCalls: routerInstance.allowToolCalls ?? true,
-				executeAppTool: async (toolName, args) => {
+				executeAppTool: async (requestID, toolName, args) => {
 					await refreshOwningTurnRevisions();
-					const receipt = requireAcceptedWorkflowSessionCommand(
-						await workflowSessionManagementAPI.executeAppTool({
-							meta: workflowSessionBaseCommandMeta(
-								revisionsRef.current.baseRevision,
-								revisionsRef.current.turnRevision
-							),
+					const command = {
+						meta: workflowSessionBaseCommandMeta(revisionsRef.current.baseRevision, revisionsRef.current.turnRevision),
+						sessionID: instance.session.sessionID,
+						turnID: instance.session.turnID,
+						appInstanceID: instance.session.appInstanceID,
+						viewID,
+						toolName,
+						arguments: args,
+					};
+					const subjectKey = `app:${instance.session.appInstanceID}:view:${viewID}:tool:${String(requestID)}`;
+					const retained =
+						findWorkflowSessionCommandRetry({
+							kind: WorkflowSessionCommandRetryKind.ExecuteAppTool,
 							sessionID: instance.session.sessionID,
-							turnID: instance.session.turnID,
-							appInstanceID: instance.session.appInstanceID,
-							viewID,
-							toolName,
-							arguments: args,
-						}),
+							subjectKey,
+						}) ??
+						cacheRetainedWorkflowSessionOperation({
+							kind: WorkflowSessionCommandRetryKind.ExecuteAppTool,
+							sessionID: instance.session.sessionID,
+							subjectKey,
+							commandID: command.meta.id,
+							operation: () => workflowSessionManagementAPI.executeAppTool(command),
+						});
+					const receipt = await executeAcceptedWorkflowSessionCommandRetry(
+						workflowSessionManagementAPI,
+						retained,
 						'Execute MCP App Tool'
 					);
 					revisionsRef.current = {
@@ -559,36 +591,49 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 					});
 					return decodeWorkflowSessionOpaqueJSON(response.content);
 				},
-				stageModelContext: async update => {
+				stageModelContext: async (requestID, update) => {
 					await refreshOwningTurnRevisions();
-					const receipt = requireAcceptedWorkflowSessionCommand(
-						await workflowSessionManagementAPI.stageAppContext({
-							meta: workflowSessionBaseCommandMeta(
-								revisionsRef.current.baseRevision,
-								revisionsRef.current.turnRevision
-							),
-							sessionID: instance.session.sessionID,
-							turnID: instance.session.turnID,
+					const command = {
+						meta: workflowSessionBaseCommandMeta(revisionsRef.current.baseRevision, revisionsRef.current.turnRevision),
+						sessionID: instance.session.sessionID,
+						turnID: instance.session.turnID,
+						appInstanceID: instance.session.appInstanceID,
+						viewID,
+						update: {
 							appInstanceID: instance.session.appInstanceID,
 							viewID,
-							update: {
-								appInstanceID: instance.session.appInstanceID,
-								viewID,
-								serverID: instance.session.serverID,
-								resourceURI: instance.session.resourceURI,
-								content: update.content?.map(content => ({
-									type: content.type,
-									text: content.text ?? content.resource?.text,
-									uri: content.uri ?? content.resource?.uri,
-									name: content.name,
-									description: content.description,
-									mimeType: content.mimeType ?? content.resource?.mimeType,
-									data: content.data ?? content.resource?.blob,
-								})),
-								structuredContent: update.structuredContent,
-								updatedAt: new Date().toISOString(),
-							},
-						}),
+							serverID: instance.session.serverID,
+							resourceURI: instance.session.resourceURI,
+							content: update.content?.map(content => ({
+								type: content.type,
+								text: content.text ?? content.resource?.text,
+								uri: content.uri ?? content.resource?.uri,
+								name: content.name,
+								description: content.description,
+								mimeType: content.mimeType ?? content.resource?.mimeType,
+								data: content.data ?? content.resource?.blob,
+							})),
+							structuredContent: update.structuredContent,
+							updatedAt: new Date().toISOString(),
+						},
+					};
+					const subjectKey = `app:${instance.session.appInstanceID}:view:${viewID}:context:${String(requestID)}`;
+					const retained =
+						findWorkflowSessionCommandRetry({
+							kind: WorkflowSessionCommandRetryKind.StageAppContext,
+							sessionID: instance.session.sessionID,
+							subjectKey,
+						}) ??
+						cacheRetainedWorkflowSessionOperation({
+							kind: WorkflowSessionCommandRetryKind.StageAppContext,
+							sessionID: instance.session.sessionID,
+							subjectKey,
+							commandID: command.meta.id,
+							operation: () => workflowSessionManagementAPI.stageAppContext(command),
+						});
+					const receipt = await executeAcceptedWorkflowSessionCommandRetry(
+						workflowSessionManagementAPI,
+						retained,
 						'Stage MCP App context'
 					);
 					revisionsRef.current = {

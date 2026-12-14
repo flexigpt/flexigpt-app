@@ -10,6 +10,9 @@ import {
 	FiTool,
 } from 'react-icons/fi';
 
+import type { WorkflowExecutionPresentation } from '@/spec/session/workflow';
+import { WorkflowActionKind, WorkflowExecutionState } from '@/spec/session/workflow';
+
 import type { WorkflowTimelineActivity } from '@/chats/workflowsession/timeline';
 import { MessageMediaContent } from '@/chats/messages/message_media_content';
 import { WorkflowTimelineActivityOrigin } from '@/chats/workflowsession/timeline';
@@ -87,6 +90,11 @@ interface WorkflowActivityCardProps {
 	onPublishResult?: () => void;
 	onViewPublishedContent?: () => void;
 	resultPublished?: boolean;
+	execution?: WorkflowExecutionPresentation;
+	onInspectExecution?: () => void;
+	onToggleExecutionPause?: () => void;
+	onCancelExecution?: () => void;
+	onOpenReview?: () => void;
 }
 
 export function WorkflowActivityCard({
@@ -96,6 +104,11 @@ export function WorkflowActivityCard({
 	onPublishResult,
 	onViewPublishedContent,
 	resultPublished = false,
+	execution,
+	onInspectExecution,
+	onToggleExecutionPause,
+	onCancelExecution,
+	onOpenReview,
 }: WorkflowActivityCardProps) {
 	const origin = originPresentation(activity.origin);
 	const hasContent = activity.content !== undefined;
@@ -106,6 +119,15 @@ export function WorkflowActivityCard({
 	const attribution = [activity.participantDisplayName, activity.workflowDisplayName]
 		.filter((value): value is string => Boolean(value?.trim()))
 		.join(' · ');
+	const executionPauseAction = execution?.actions.find(
+		action =>
+			action.kind ===
+			(execution.state === WorkflowExecutionState.Paused
+				? WorkflowActionKind.ResumeExecution
+				: WorkflowActionKind.PauseExecution)
+	);
+	const executionCancelAction = execution?.actions.find(action => action.kind === WorkflowActionKind.CancelExecution);
+	const showExecutionSummary = activity.origin === WorkflowTimelineActivityOrigin.Execution && execution !== undefined;
 
 	return (
 		<article
@@ -129,6 +151,56 @@ export function WorkflowActivityCard({
 					<div className="mt-1 font-medium wrap-break-word">{activity.title}</div>
 					{activity.summary ? (
 						<div className="text-base-content/70 mt-1 text-xs wrap-break-word">{activity.summary}</div>
+					) : null}
+
+					{showExecutionSummary ? (
+						<section className="border-base-content/10 bg-base-100/60 mt-3 rounded-xl border p-2 text-xs">
+							<div className="flex flex-wrap gap-x-3 gap-y-1">
+								<span>{execution.progress.completedWorkItems} completed</span>
+								<span>{execution.progress.runningWorkItems} running</span>
+								<span>{execution.progress.waitingWorkItems} waiting</span>
+								{execution.progress.failedWorkItems > 0 ? (
+									<span>{execution.progress.failedWorkItems} failed</span>
+								) : null}
+								{execution.progress.pendingWaits > 0 ? (
+									<span>{execution.progress.pendingWaits} requests need review</span>
+								) : null}
+							</div>
+							<div className="mt-2 flex flex-wrap gap-2">
+								{onToggleExecutionPause && executionPauseAction ? (
+									<button
+										type="button"
+										className="btn btn-ghost btn-xs rounded-lg"
+										disabled={!executionPauseAction.available}
+										title={executionPauseAction.disabledReason}
+										onClick={onToggleExecutionPause}
+									>
+										{execution.state === WorkflowExecutionState.Paused ? 'Resume workflow' : 'Pause workflow'}
+									</button>
+								) : null}
+								{onCancelExecution && executionCancelAction ? (
+									<button
+										type="button"
+										className="btn btn-ghost btn-xs text-error rounded-lg"
+										disabled={!executionCancelAction.available}
+										title={executionCancelAction.disabledReason}
+										onClick={onCancelExecution}
+									>
+										Cancel execution
+									</button>
+								) : null}
+								{onOpenReview && execution.progress.pendingWaits > 0 ? (
+									<button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={onOpenReview}>
+										Review requests
+									</button>
+								) : null}
+								{onInspectExecution ? (
+									<button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={onInspectExecution}>
+										Execution details
+									</button>
+								) : null}
+							</div>
+						</section>
 					) : null}
 
 					{activity.error ? (

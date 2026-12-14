@@ -4,6 +4,7 @@ import { RoleEnum, Status } from '@/spec/inference';
 import { WorkflowActionKind, WorkflowActionOwner } from '@/spec/session/workflow';
 
 import { ChatMessage } from '@/chats/messages/message';
+import { getSessionTurnComposerState } from '@/chats/workflowsession/base_composer_state';
 import { projectSessionTurnTranscript } from '@/chats/workflowsession/base_projection';
 
 interface WorkflowTurnActivityProps {
@@ -12,6 +13,7 @@ interface WorkflowTurnActivityProps {
 	actions?: readonly WorkflowActionDescriptor[];
 	onTogglePause?: () => void;
 	onStop?: () => void;
+	onContinue?: () => void;
 }
 
 export function WorkflowTurnActivity({
@@ -20,6 +22,7 @@ export function WorkflowTurnActivity({
 	actions = [],
 	onTogglePause,
 	onStop,
+	onContinue,
 }: WorkflowTurnActivityProps) {
 	const messages = projectSessionTurnTranscript(snapshot, turn);
 	const pauseAction = actions.find(
@@ -35,6 +38,7 @@ export function WorkflowTurnActivity({
 			action.kind === WorkflowActionKind.CancelTurn
 	);
 	const hasControls = Boolean(pauseAction || stopAction);
+	const composerState = getSessionTurnComposerState(turn, false, actions);
 
 	return (
 		<section className="mt-3 min-w-0" aria-label="Participant response">
@@ -68,6 +72,12 @@ export function WorkflowTurnActivity({
 							Stop response
 						</button>
 					) : null}
+					{onContinue && composerState.canStageContinuationInput ? (
+						<button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={onContinue}>
+							Continue participant response
+						</button>
+					) : null}
+					{turn.scope.isolated ? <span className="text-base-content/60">Scope: this participant response</span> : null}
 				</div>
 			) : null}
 

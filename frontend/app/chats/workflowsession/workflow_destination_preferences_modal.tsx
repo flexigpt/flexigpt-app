@@ -20,6 +20,7 @@ import {
 } from '@/spec/session/workflow_base';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
+import { loadWorkflowTargetCandidates } from '@/apis/workflow_target_candidates';
 
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
@@ -27,7 +28,6 @@ import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
-import { loadWorkflowTargetCandidates } from '@/chats/workflowsession/workflow_target_candidates';
 
 const EMPTY_DESTINATIONS: WorkflowEntryDestination[] = [];
 const INHERIT_VALUE = '__inherit__';
@@ -142,6 +142,7 @@ export interface WorkflowDestinationPreferencesModalProps {
 	draft: WorkflowSessionDraft;
 	onPersist?: (selection: WorkflowSelectionRequest, overrides: WorkflowDestinationOverride[]) => Promise<boolean>;
 	onCaptureConfiguration?: () => Promise<SessionInvocationDefaultsOverride | undefined>;
+	onEditConfiguration?: (destination: WorkflowEntryDestination) => Promise<void>;
 	onClose: () => void;
 }
 
@@ -151,6 +152,7 @@ export function WorkflowDestinationPreferencesModal({
 	draft,
 	onPersist,
 	onCaptureConfiguration,
+	onEditConfiguration,
 	onClose,
 }: WorkflowDestinationPreferencesModalProps) {
 	const [loadedChoiceState, setLoadedChoiceState] = useState<LoadedDestinationChoices>({
@@ -474,6 +476,19 @@ export function WorkflowDestinationPreferencesModal({
 											</p>
 										</div>
 										<div className="flex flex-wrap gap-2">
+											<button
+												type="button"
+												className="btn btn-ghost btn-xs rounded-lg"
+												disabled={onEditConfiguration === undefined || capturingDestinationKey !== undefined}
+												onClick={() => {
+													void onEditConfiguration?.(destination).then(() => {
+														onClose();
+													});
+												}}
+											>
+												<FiSliders size={13} />
+												Edit named settings
+											</button>
 											<button
 												type="button"
 												className="btn btn-ghost btn-xs rounded-lg"

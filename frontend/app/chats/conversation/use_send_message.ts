@@ -2,6 +2,7 @@ import type { RefObject } from 'react';
 import { useCallback, useEffect, useRef } from 'react';
 
 import type { SessionConfiguration } from '@/spec/session/base';
+import type { TurnID } from '@/spec/session/base_core';
 import type { UIConversationMessage } from '@/spec/session/ui_conversation';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import type { UIToolOutput } from '@/spec/session/ui_tool';
@@ -170,9 +171,17 @@ export function useSendMessage({
 	);
 
 	const replayRetainedContinuationForTab = useCallback(
-		async (tabID: string, expectedDraftIdentity?: string): Promise<SessionConfiguration | undefined> => {
+		async (
+			tabID: string,
+			expectedDraftIdentity?: string,
+			targetTurnID?: TurnID
+		): Promise<SessionConfiguration | undefined> => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
-			const turn = tab?.sessionSnapshot ? selectedSessionTurn(tab.sessionSnapshot, tab.activeTurnID) : undefined;
+			const turn = tab?.sessionSnapshot
+				? targetTurnID
+					? tab.sessionSnapshot.turns.find(candidate => candidate.id === targetTurnID)
+					: selectedSessionTurn(tab.sessionSnapshot, tab.activeTurnID)
+				: undefined;
 
 			if (!tab?.sessionID || !turn) {
 				throw new Error('The retained continuation target is unavailable.');
@@ -189,9 +198,14 @@ export function useSendMessage({
 				sessionID: tab.sessionID,
 				subjectKey,
 			});
-			const stage = stageRecord?.kind === WorkflowSessionCommandRetryKind.ContinuationInput ? stageRecord : undefined;
+			const stage =
+				stageRecord?.kind === WorkflowSessionCommandRetryKind.ContinuationInput && 'command' in stageRecord
+					? stageRecord
+					: undefined;
 			const continuation =
-				continueRecord?.kind === WorkflowSessionCommandRetryKind.ContinueTurn ? continueRecord : undefined;
+				continueRecord?.kind === WorkflowSessionCommandRetryKind.ContinueTurn && 'command' in continueRecord
+					? continueRecord
+					: undefined;
 
 			if (!stage && !continuation) {
 				return undefined;
@@ -219,7 +233,8 @@ export function useSendMessage({
 			scrollTabToBottomSoon(tabID);
 			const refreshed = await workflowSessionManagementAPI.getTurnSnapshot(turn.id).catch(() => undefined);
 
-			return stage?.command.input.defaults ?? refreshed?.base.turn.continuation.defaults ?? turn.continuation.defaults;
+			const stagedDefaults = stage?.command.input.defaults;
+			return stagedDefaults ?? refreshed?.base.turn.continuation.defaults ?? turn.continuation.defaults;
 		},
 		[executeCommandRetry, refreshAcceptedSnapshot, scrollTabToBottomSoon, tabsRef]
 	);
@@ -356,7 +371,12 @@ export function useSendMessage({
 	}, []);
 
 	const stageContinuationForTab = useCallback(
-		async (tabID: string, payload: EditorSubmitPayload, options: UIModelOption): Promise<SessionSubmissionResult> => {
+		async (
+			tabID: string,
+			payload: EditorSubmitPayload,
+			options: UIModelOption,
+			targetTurnID?: TurnID
+		): Promise<SessionSubmissionResult> => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
 			if (!tab) {
 				return undefined;
@@ -365,7 +385,10 @@ export function useSendMessage({
 				throw new Error('An existing response is required for continuation input.');
 			}
 
-			const selected = selectedSessionTurn(tab.sessionSnapshot, tab.activeTurnID);
+			const selected = targetTurnID
+				? tab.sessionSnapshot.turns.find(candidate => candidate.id === targetTurnID)
+				: selectedSessionTurn(tab.sessionSnapshot, tab.activeTurnID);
+
 			if (!selected) {
 				throw new Error('The target response is unavailable.');
 			}
@@ -375,7 +398,7 @@ export function useSendMessage({
 				throw new Error('The target response does not belong to this conversation.');
 			}
 			const turn = snapshot.base.turn;
-			const replayed = await replayRetainedContinuationForTab(tabID, payload.draftIdentity);
+			const replayed = await replayRetainedContinuationForTab(tabID, payload.draftIdentity, targetTurnID);
 			if (replayed) {
 				return replayed;
 			}
@@ -464,9 +487,13 @@ export function useSendMessage({
 	);
 
 	const continueAcceptedContinuationForTab = useCallback(
-		async (tabID: string): Promise<void> => {
+		async (tabID: string, targetTurnID?: TurnID): Promise<void> => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
-			const selected = tab?.sessionSnapshot ? selectedSessionTurn(tab.sessionSnapshot, tab.activeTurnID) : undefined;
+			const selected = tab?.sessionSnapshot
+				? targetTurnID
+					? tab.sessionSnapshot.turns.find(candidate => candidate.id === targetTurnID)
+					: selectedSessionTurn(tab.sessionSnapshot, tab.activeTurnID)
+				: undefined;
 
 			if (!tab?.sessionID || !selected) {
 				throw new Error('The accepted continuation target is unavailable.');

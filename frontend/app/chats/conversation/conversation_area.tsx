@@ -18,7 +18,12 @@ import type { Attachment } from '@/spec/attachment';
 import type { SessionConfiguration, Turn } from '@/spec/session/base';
 import type { UIConversationMessage } from '@/spec/session/ui_conversation';
 import type { UIToolCall } from '@/spec/session/ui_tool';
-import type { WorkflowExecution, WorkflowTriggerRegistrationState } from '@/spec/session/workflow';
+import type {
+	WorkflowEntryDescription,
+	WorkflowExecution,
+	WorkflowSessionCommandReceipt,
+	WorkflowTriggerRegistrationState,
+} from '@/spec/session/workflow';
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 import { RoleEnum } from '@/spec/inference';
 import { MCPExecutionMode } from '@/spec/mcp';
@@ -62,7 +67,7 @@ import { MCP_APP_UI_MESSAGE_EVENT } from '@/chats/mcpapps/mcp_app_events';
 import { ChatMessage } from '@/chats/messages/message';
 import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
 import { getSessionTurnComposerState } from '@/chats/workflowsession/base_composer_state';
-import { projectSessionTurnToolActivity } from '@/chats/workflowsession/base_projection';
+import { projectSessionTurnToolActivity, sessionTurnIsActive } from '@/chats/workflowsession/base_projection';
 import {
 	projectBaseConversationTimeline,
 	projectWorkflowSessionTimeline,
@@ -70,6 +75,8 @@ import {
 } from '@/chats/workflowsession/timeline';
 import { WorkflowActivityCard } from '@/chats/workflowsession/workflow_activity_card';
 import { WorkflowExecutionDetailsModal } from '@/chats/workflowsession/workflow_execution_details';
+import { useWorkflowExecutionPresentationModes } from '@/chats/workflowsession/workflow_execution_presentation_mode';
+import { WorkflowHistoricalSettingsComparisonModal } from '@/chats/workflowsession/workflow_historical_settings_comparison';
 import { WorkflowPreparationNotice } from '@/chats/workflowsession/workflow_preparation_notice';
 import { WorkflowSessionReviewModal } from '@/chats/workflowsession/workflow_review';
 import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';
@@ -78,6 +85,7 @@ import { WorkflowRuntimeControls } from '@/chats/workflowsession/workflow_runtim
 import { WorkflowTriggersModal } from '@/chats/workflowsession/workflow_triggers_modal';
 import { WorkflowTurnActivity } from '@/chats/workflowsession/workflow_turn_activity';
 import {
+	cacheRetainedWorkflowSessionOperation,
 	cacheWorkflowSessionCommandRetry,
 	executeWorkflowSessionCommandRetry,
 	findWorkflowSessionCommandRetry,
@@ -108,6 +116,7 @@ import {
 const EMPTY_MESSAGES: UIConversationMessage[] = [];
 const EMPTY_DIFF_CANDIDATE_PATHS = new Map<string, string[]>();
 const EMPTY_TOOL_CALLS: UIToolCall[] = [];
+const EMPTY_WORKFLOW_EXECUTIONS: WorkflowExecution[] = [];
 const MAX_DIFF_CANDIDATE_PATHS = 1024;
 const RICH_RENDER_DEFER_MESSAGE_COUNT = 4;
 const RICH_RENDER_DEFER_TEXT_LENGTH = 4_000;
@@ -815,6 +824,16 @@ interface ExecutionCancellationConfirmation {
 	executionID: string;
 }
 
+interface ParticipantContinuationTarget {
+	tabId: string;
+	turnID: string;
+}
+
+interface HistoricalReuseState {
+	executionID: string;
+	entry: WorkflowEntryDescription;
+}
+
 function isCurrentTurnCancellationConfirmation(
 	confirmation: TurnCancellationConfirmation | null,
 	tabs: ChatTabState[]
@@ -925,6 +944,9 @@ function ConversationAreaInner(
 		? selectedSessionTurn(activeTab.sessionSnapshot, activeTab.activeTurnID)
 		: undefined;
 	const activeWorkflowSnapshot = activeTab?.workflowSessionSnapshot;
+	const executionPresentationModes = useWorkflowExecutionPresentationModes(
+		activeWorkflowSnapshot?.workflow.executions ?? EMPTY_WORKFLOW_EXECUTIONS
+	);
 	const activeForegroundExecution = activeWorkflowSnapshot?.foregroundExecutionID
 		? activeWorkflowSnapshot.workflow.executions.find(
 				execution => execution.id === activeWorkflowSnapshot.foregroundExecutionID
@@ -950,15 +972,14 @@ function ConversationAreaInner(
 	const [sessionActionErrorState, setSessionActionErrorState] = useState<SessionActionErrorState | null>(null);
 	const [reviewOpen, setReviewOpen] = useState(false);
 	const [triggersOpen, setTriggersOpen] = useState(false);
-	const sessionActionsInFlightRef = useRef(new Set<string>());
 	const sessionActionError = sessionActionErrorState?.tabId === activeTabId ? sessionActionErrorState.message : null;
 	const messages = activeTab?.conversation?.messages ?? EMPTY_MESSAGES;
 	const timelineItems = useMemo(
 		() =>
 			activeWorkflowSnapshot
-				? projectWorkflowSessionTimeline(activeWorkflowSnapshot, messages)
+				? projectWorkflowSessionTimeline(activeWorkflowSnapshot, messages, executionPresentationModes)
 				: projectBaseConversationTimeline(messages),
-		[activeWorkflowSnapshot, messages]
+		[activeWorkflowSnapshot, executionPresentationModes, messages]
 	);
 	const messageCount = timelineItems.length;
 
@@ -1026,6 +1047,15 @@ function ConversationAreaInner(
 	const [executionCancellationConfirmation, setExecutionCancellationConfirmation] =
 		useState<ExecutionCancellationConfirmation | null>(null);
 	const [executionDetails, setExecutionDetails] = useState<ExecutionCancellationConfirmation | null>(null);
+	const [reuseExecutionState, setReuseExecutionState] = useState<HistoricalReuseState | null>(null);
+	const reuseExecution =
+		reuseExecutionState && activeWorkflowSnapshot
+			? activeWorkflowSnapshot.workflow.executions.find(execution => execution.id === reuseExecutionState.executionID)
+			: undefined;
+	const historicalReuse =
+		reuseExecution && reuseExecutionState ? { execution: reuseExecution, entry: reuseExecutionState.entry } : undefined;
+	const [participantContinuationTarget, setParticipantContinuationTarget] =
+		useState<ParticipantContinuationTarget | null>(null);
 	const inspectedExecution =
 		executionDetails?.tabId === activeTabId
 			? activeWorkflowSnapshot?.workflow.executions.find(execution => execution.id === executionDetails.executionID)
@@ -1259,6 +1289,46 @@ function ConversationAreaInner(
 		[revealComposerAndInvoke]
 	);
 
+	const openParticipantContinuation = useCallback(
+		(turnID: string) => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
+			if (!tab?.sessionID || !tab.sessionSnapshot?.turns.some(turn => turn.id === turnID)) {
+				return;
+			}
+
+			setParticipantContinuationTarget({
+				tabId: activeTabId,
+				turnID,
+			});
+			revealComposerAndInvoke(activeTabId, input => {
+				void workflowSessionManagementAPI.getTurnSnapshot(turnID).then(snapshot => {
+					if (snapshot.base.sessionID !== tab.sessionID || snapshot.base.turn.id !== turnID) {
+						return;
+					}
+
+					const configuration = snapshot.base.turn.continuation.defaults ?? snapshot.base.turn.defaults;
+					void input.restoreSessionConfiguration(configuration);
+				});
+			});
+		},
+		[activeTabId, revealComposerAndInvoke, tabsRef]
+	);
+
+	useEffect(() => {
+		if (!participantContinuationTarget) {
+			return;
+		}
+
+		// Avoid passing live state to parents in an effect. Instead, lift `participantContinuationTarget` to the parent and pass it down to `ConversationAreaInner` as a prop.
+		// oxlint-disable-next-line react-you-might-not-need-an-effect/no-pass-live-state-to-parent
+		const tab = tabs.find(candidate => candidate.tabId === participantContinuationTarget.tabId);
+		const turn = tab?.sessionSnapshot?.turns.find(candidate => candidate.id === participantContinuationTarget.turnID);
+		if (!turn || !sessionTurnIsActive(turn)) {
+			// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-chain-state-updates
+			setParticipantContinuationTarget(null);
+		}
+	}, [participantContinuationTarget, tabs]);
+
 	const tryApplyDropAndRevealComposer = useCallback(
 		(tabId: string, payload: Parameters<typeof tryApplyDropToTab>[1]) => {
 			const applied = tryApplyDropToTab(tabId, payload);
@@ -1424,6 +1494,25 @@ function ConversationAreaInner(
 		[activeTabId, focusComposerForTab, loadExternalMessageForTab, tabsRef]
 	);
 
+	const retainWorkflowSessionOperation = useCallback(
+		(
+			kind: Parameters<typeof cacheRetainedWorkflowSessionOperation>[0]['kind'],
+			sessionID: string,
+			subjectKey: string,
+			commandID: string,
+			operation: () => Promise<WorkflowSessionCommandReceipt>
+		) =>
+			findWorkflowSessionCommandRetry({ kind, sessionID, subjectKey }) ??
+			cacheRetainedWorkflowSessionOperation({
+				kind,
+				sessionID,
+				subjectKey,
+				commandID,
+				operation,
+			}),
+		[]
+	);
+
 	const executeCommandRetry = useCallback(async (entry: WorkflowSessionCommandRetry, label: string) => {
 		const receipt = await executeWorkflowSessionCommandRetry(workflowSessionManagementAPI, entry);
 
@@ -1541,60 +1630,87 @@ function ConversationAreaInner(
 	const executeSessionToolCall = useCallback(
 		(call: UIToolCall, continueTurn = false) =>
 			turnCommandForToolCall(call, async (sessionID, sessionRevision, turnID, turnRevision, callID) => {
-				requireAcceptedWorkflowSessionCommand(
-					await workflowSessionManagementAPI.executeCalls({
-						meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
-						sessionID,
-						turnID,
-						callIDs: [callID],
-						continue: continueTurn,
-					}),
-					'Execute Tool call'
+				const command = {
+					meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
+					sessionID,
+					turnID,
+					callIDs: [callID],
+					continue: continueTurn,
+				};
+				const retained = retainWorkflowSessionOperation(
+					WorkflowSessionCommandRetryKind.ExecuteToolCall,
+					sessionID,
+					`turn:${turnID}:tool:${callID}:execute:${continueTurn}`,
+					command.meta.id,
+					() => workflowSessionManagementAPI.executeCalls(command)
 				);
+				await executeCommandRetry(retained, 'Execute Tool call');
 				await workflowSessionManagementAPI.refreshSession(sessionID);
 			}),
-		[turnCommandForToolCall]
+		[executeCommandRetry, retainWorkflowSessionOperation, turnCommandForToolCall]
 	);
 
 	const retrySessionToolCall = useCallback(
 		(call: UIToolCall) =>
 			turnCommandForToolCall(call, async (sessionID, sessionRevision, turnID, turnRevision, callID) => {
-				requireAcceptedWorkflowSessionCommand(
-					await workflowSessionManagementAPI.retryCall({
-						meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
-						sessionID,
-						turnID,
-						callID,
-					}),
-					'Retry Tool call'
+				const command = {
+					meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
+					sessionID,
+					turnID,
+					callID,
+				};
+				const retained = retainWorkflowSessionOperation(
+					WorkflowSessionCommandRetryKind.RetryToolCall,
+					sessionID,
+					`turn:${turnID}:tool:${callID}:retry`,
+					command.meta.id,
+					() => workflowSessionManagementAPI.retryCall(command)
 				);
+				await executeCommandRetry(retained, 'Retry Tool call');
 				await workflowSessionManagementAPI.refreshSession(sessionID);
 			}),
-		[turnCommandForToolCall]
+		[executeCommandRetry, retainWorkflowSessionOperation, turnCommandForToolCall]
 	);
 
 	const skipSessionToolCall = useCallback(
 		(call: UIToolCall) =>
 			turnCommandForToolCall(call, async (sessionID, sessionRevision, turnID, turnRevision, callID) => {
 				const meta = workflowSessionBaseCommandMeta(sessionRevision, turnRevision);
-				const receipt = call.sessionActions?.canUseError
-					? await workflowSessionManagementAPI.completeCallAsError({
-							meta,
-							sessionID,
-							turnID,
-							callID,
-							error: call.errorMessage?.trim() || 'The Tool call failed without a usable result.',
-						})
-					: await workflowSessionManagementAPI.skipCall({
-							meta,
-							sessionID,
-							turnID,
-							callID,
-						});
-				requireAcceptedWorkflowSessionCommand(receipt, 'Resolve Tool call');
+				let retained: WorkflowSessionCommandRetry;
+				if (call.sessionActions?.canUseError) {
+					const command = {
+						meta,
+						sessionID,
+						turnID,
+						callID,
+						error: call.errorMessage?.trim() || 'The Tool call failed without a usable result.',
+					};
+					retained = retainWorkflowSessionOperation(
+						WorkflowSessionCommandRetryKind.ResolveToolCall,
+						sessionID,
+						`turn:${turnID}:tool:${callID}:error`,
+						command.meta.id,
+						() => workflowSessionManagementAPI.completeCallAsError(command)
+					);
+				} else {
+					const command = {
+						meta,
+						sessionID,
+						turnID,
+						callID,
+					};
+					retained = retainWorkflowSessionOperation(
+						WorkflowSessionCommandRetryKind.ResolveToolCall,
+						sessionID,
+						`turn:${turnID}:tool:${callID}:skip`,
+						command.meta.id,
+						() => workflowSessionManagementAPI.skipCall(command)
+					);
+				}
+				await executeCommandRetry(retained, 'Resolve Tool call');
 				await workflowSessionManagementAPI.refreshSession(sessionID);
 			}),
-		[turnCommandForToolCall]
+		[executeCommandRetry, retainWorkflowSessionOperation, turnCommandForToolCall]
 	);
 
 	const stagedAppContextUpdateCount =
@@ -1609,18 +1725,23 @@ function ConversationAreaInner(
 					throw new Error('There are no pending Tool calls ready to run.');
 				}
 
-				requireAcceptedWorkflowSessionCommand(
-					await workflowSessionManagementAPI.executeCalls({
-						meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
-						sessionID,
-						turnID,
-						callIDs: pendingExecutableToolCallIDs,
-						continue: continueTurn,
-					}),
-					continueTurn ? 'Execute Tools and continue' : 'Execute pending Tools'
+				const command = {
+					meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
+					sessionID,
+					turnID,
+					callIDs: pendingExecutableToolCallIDs,
+					continue: continueTurn,
+				};
+				const retained = retainWorkflowSessionOperation(
+					WorkflowSessionCommandRetryKind.ExecuteToolCalls,
+					sessionID,
+					`turn:${turnID}:calls:${pendingExecutableToolCallIDs.toSorted().join(',')}:continue:${continueTurn}`,
+					command.meta.id,
+					() => workflowSessionManagementAPI.executeCalls(command)
 				);
+				await executeCommandRetry(retained, continueTurn ? 'Execute Tools and continue' : 'Execute pending Tools');
 			}),
-		[pendingExecutableToolCallIDs, turnCommand]
+		[executeCommandRetry, pendingExecutableToolCallIDs, retainWorkflowSessionOperation, turnCommand]
 	);
 
 	const clearStagedAppContext = useCallback(() => {
@@ -1630,56 +1751,60 @@ function ConversationAreaInner(
 		}
 
 		return turnCommand(async (sessionID, sessionRevision, turnID, turnRevision) => {
-			requireAcceptedWorkflowSessionCommand(
-				await workflowSessionManagementAPI.updateContinuationInput({
-					meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
-					sessionID,
-					turnID,
-					expectedInputRevision: continuation.revision,
-					input: {
-						...continuation,
-						appContext: [],
-					},
-				}),
-				'Discard staged App context'
+			const command = {
+				meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
+				sessionID,
+				turnID,
+				expectedInputRevision: continuation.revision,
+				input: {
+					...continuation,
+					appContext: [],
+				},
+			};
+			const retained = retainWorkflowSessionOperation(
+				WorkflowSessionCommandRetryKind.UpdateContinuationInput,
+				sessionID,
+				`turn:${turnID}:continuation:discard-app-context`,
+				command.meta.id,
+				() => workflowSessionManagementAPI.updateContinuationInput(command)
 			);
+			await executeCommandRetry(retained, 'Discard staged App context');
 		});
-	}, [activeTurn?.continuation, turnCommand]);
+	}, [activeTurn?.continuation, executeCommandRetry, retainWorkflowSessionOperation, turnCommand]);
 
 	const toggleAutomationHold = useCallback(
 		() =>
 			turnCommand(async (sessionID, sessionRevision, turnID, turnRevision) => {
 				const enabled = !automationHoldEnabled;
 
-				requireAcceptedWorkflowSessionCommand(
-					await workflowSessionManagementAPI.setAutomationHold({
-						meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
-						sessionID,
-						turnID,
-						tools: true,
-						continuation: true,
-						enabled,
-						...(enabled
-							? {
-									scope: SessionAutomationHoldScope.OneBatch,
-								}
-							: {}),
-					}),
-					enabled ? 'Hold automatic Tools' : 'Resume automatic Tools'
+				const command = {
+					meta: workflowSessionBaseCommandMeta(sessionRevision, turnRevision),
+					sessionID,
+					turnID,
+					tools: true,
+					continuation: true,
+					enabled,
+					...(enabled
+						? {
+								scope: SessionAutomationHoldScope.OneBatch,
+							}
+						: {}),
+				};
+				const retained = retainWorkflowSessionOperation(
+					WorkflowSessionCommandRetryKind.SetAutomationHold,
+					sessionID,
+					`turn:${turnID}:automation`,
+					command.meta.id,
+					() => workflowSessionManagementAPI.setAutomationHold(command)
 				);
+				await executeCommandRetry(retained, enabled ? 'Hold automatic Tools' : 'Resume automatic Tools');
 			}),
-		[automationHoldEnabled, turnCommand]
+		[automationHoldEnabled, executeCommandRetry, retainWorkflowSessionOperation, turnCommand]
 	);
 
 	const runSessionAction = useCallback(
 		(action: () => Promise<void>) => {
 			const tabId = activeTabId;
-			// A double click, or two inline controls clicked before the next
-			// snapshot, must not issue competing revision-sensitive commands.
-			if (sessionActionsInFlightRef.current.has(tabId)) {
-				return;
-			}
-			sessionActionsInFlightRef.current.add(tabId);
 			setSessionActionErrorState(null);
 			void Promise.resolve()
 				.then(action)
@@ -1688,9 +1813,6 @@ function ConversationAreaInner(
 						tabId,
 						message: sessionActionErrorMessage(error),
 					});
-				})
-				.finally(() => {
-					sessionActionsInFlightRef.current.delete(tabId);
 				});
 		},
 		[activeTabId, setSessionActionErrorState]
@@ -1754,6 +1876,18 @@ function ConversationAreaInner(
 			}
 
 			try {
+				const subjectKey = `workflow:${workflowSelectionKey(selection)}`;
+				const existing = findWorkflowSessionCommandRetry({
+					kind: WorkflowSessionCommandRetryKind.SelectWorkflow,
+					sessionID: tab.sessionID,
+					subjectKey,
+				});
+				if (existing) {
+					await executeCommandRetry(existing, 'Select Workflow');
+					await workflowSessionManagementAPI.refreshSession(tab.sessionID).catch(() => undefined);
+					return true;
+				}
+
 				const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
 				const currentSelection: WorkflowSelectionRequest | undefined = snapshot.selection
 					? {
@@ -1766,17 +1900,22 @@ function ConversationAreaInner(
 					return true;
 				}
 
-				requireAcceptedWorkflowSessionCommand(
-					await workflowSessionManagementAPI.selectWorkflow(
-						workflowSessionCommandMeta({
-							expectedWorkflowRevision: snapshot.workflow.workflowRevision,
-							expectedBindingGeneration: snapshot.selection?.generation,
-						}),
-						tab.sessionID,
-						selection
-					),
-					'Select Workflow'
+				const command = {
+					meta: workflowSessionCommandMeta({
+						expectedWorkflowRevision: snapshot.workflow.workflowRevision,
+						expectedBindingGeneration: snapshot.selection?.generation,
+					}),
+					sessionID: tab.sessionID,
+					selection,
+				};
+				const retained = retainWorkflowSessionOperation(
+					WorkflowSessionCommandRetryKind.SelectWorkflow,
+					tab.sessionID,
+					subjectKey,
+					command.meta.id,
+					() => workflowSessionManagementAPI.selectWorkflow(command.meta, command.sessionID, command.selection)
 				);
+				await executeCommandRetry(retained, 'Select Workflow');
 
 				await workflowSessionManagementAPI.refreshSession(tab.sessionID).catch(() => undefined);
 				return true;
@@ -1788,7 +1927,7 @@ function ConversationAreaInner(
 				return false;
 			}
 		},
-		[setSessionActionErrorState, tabsRef]
+		[executeCommandRetry, retainWorkflowSessionOperation, setSessionActionErrorState, tabsRef]
 	);
 
 	const cancelTurnForTab = useCallback(
@@ -1816,16 +1955,21 @@ function ConversationAreaInner(
 			}
 
 			const turn = turnSnapshot.base.turn;
-			requireAcceptedWorkflowSessionCommand(
-				await workflowSessionManagementAPI.cancelTurn({
-					meta: workflowSessionBaseCommandMeta(turnSnapshot.base.sessionRevision, turn.revision),
-					sessionID: tab.sessionID,
-					turnID: turn.id,
-				}),
-				'Cancel response'
+			const command = {
+				meta: workflowSessionBaseCommandMeta(turnSnapshot.base.sessionRevision, turn.revision),
+				sessionID: tab.sessionID,
+				turnID: turn.id,
+			};
+			const retained = retainWorkflowSessionOperation(
+				WorkflowSessionCommandRetryKind.CancelTurn,
+				tab.sessionID,
+				`turn:${turn.id}:cancel`,
+				command.meta.id,
+				() => workflowSessionManagementAPI.cancelTurn(command)
 			);
+			await executeCommandRetry(retained, 'Cancel response');
 		},
-		[tabsRef]
+		[executeCommandRetry, retainWorkflowSessionOperation, tabsRef]
 	);
 
 	const cancelExecutionForTab = useCallback(
@@ -1845,16 +1989,21 @@ function ConversationAreaInner(
 				return;
 			}
 
-			requireAcceptedWorkflowSessionCommand(
-				await workflowSessionManagementAPI.cancelExecution({
-					meta: workflowExecutionCommandMeta(snapshot, execution),
-					sessionID: tab.sessionID,
-					executionID: execution.id,
-				}),
-				'Cancel execution'
+			const command = {
+				meta: workflowExecutionCommandMeta(snapshot, execution),
+				sessionID: tab.sessionID,
+				executionID: execution.id,
+			};
+			const retained = retainWorkflowSessionOperation(
+				WorkflowSessionCommandRetryKind.CancelExecution,
+				tab.sessionID,
+				`execution:${execution.id}:cancel`,
+				command.meta.id,
+				() => workflowSessionManagementAPI.cancelExecution(command)
 			);
+			await executeCommandRetry(retained, 'Cancel execution');
 		},
-		[tabsRef]
+		[executeCommandRetry, retainWorkflowSessionOperation, tabsRef]
 	);
 
 	const toggleExecutionPause = useCallback(
@@ -1876,14 +2025,25 @@ function ConversationAreaInner(
 				executionID: execution.id,
 			};
 
-			requireAcceptedWorkflowSessionCommand(
-				execution.controls.paused
-					? await workflowSessionManagementAPI.resumeExecution(command)
-					: await workflowSessionManagementAPI.pauseExecution(command),
+			const kind = execution.controls.paused
+				? WorkflowSessionCommandRetryKind.ResumeExecution
+				: WorkflowSessionCommandRetryKind.PauseExecution;
+			const retained = retainWorkflowSessionOperation(
+				kind,
+				tab.sessionID,
+				`execution:${execution.id}:pause`,
+				command.meta.id,
+				() =>
+					execution.controls.paused
+						? workflowSessionManagementAPI.resumeExecution(command)
+						: workflowSessionManagementAPI.pauseExecution(command)
+			);
+			await executeCommandRetry(
+				retained,
 				execution.controls.paused ? 'Resume workflow scheduling' : 'Pause workflow scheduling'
 			);
 		},
-		[activeTabId, tabsRef]
+		[activeTabId, executeCommandRetry, retainWorkflowSessionOperation, tabsRef]
 	);
 
 	const toggleResponsePause = useCallback(
@@ -1906,15 +2066,23 @@ function ConversationAreaInner(
 				sessionID: tab.sessionID,
 				turnID: turn.id,
 			};
-			requireAcceptedWorkflowSessionCommand(
-				turn.controls.paused
-					? await workflowSessionManagementAPI.resumeTurn(command)
-					: await workflowSessionManagementAPI.pauseTurn(command),
-				turn.controls.paused ? 'Resume response' : 'Pause response'
+			const kind = turn.controls.paused
+				? WorkflowSessionCommandRetryKind.ResumeTurn
+				: WorkflowSessionCommandRetryKind.PauseTurn;
+			const retained = retainWorkflowSessionOperation(
+				kind,
+				tab.sessionID,
+				`turn:${turn.id}:pause`,
+				command.meta.id,
+				() =>
+					turn.controls.paused
+						? workflowSessionManagementAPI.resumeTurn(command)
+						: workflowSessionManagementAPI.pauseTurn(command)
 			);
+			await executeCommandRetry(retained, turn.controls.paused ? 'Resume response' : 'Pause response');
 			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
 		},
-		[activeTabId, activeTurn?.id, tabsRef]
+		[activeTabId, activeTurn?.id, executeCommandRetry, retainWorkflowSessionOperation, tabsRef]
 	);
 
 	const requestStopTurnForTab = useCallback(
@@ -2131,17 +2299,22 @@ function ConversationAreaInner(
 				throw new Error('The Workflow execution is unavailable.');
 			}
 
-			requireAcceptedWorkflowSessionCommand(
-				await workflowSessionManagementAPI.executeWorkItems({
-					meta: workflowExecutionCommandMeta(snapshot, execution),
-					sessionID: tab.sessionID,
-					executionID: execution.id,
-					workItemIDs: [item.workItemID],
-				}),
-				'Execute Workflow step'
+			const command = {
+				meta: workflowExecutionCommandMeta(snapshot, execution),
+				sessionID: tab.sessionID,
+				executionID: execution.id,
+				workItemIDs: [item.workItemID],
+			};
+			const retained = retainWorkflowSessionOperation(
+				WorkflowSessionCommandRetryKind.ExecuteWorkItems,
+				tab.sessionID,
+				`execution:${execution.id}:work-item:${item.workItemID}:execute`,
+				command.meta.id,
+				() => workflowSessionManagementAPI.executeWorkItems(command)
 			);
+			await executeCommandRetry(retained, 'Execute Workflow step');
 		},
-		[activeTabId, tabsRef]
+		[activeTabId, executeCommandRetry, retainWorkflowSessionOperation, tabsRef]
 	);
 
 	const retryWorkflowWorkItem = useCallback(
@@ -2158,17 +2331,22 @@ function ConversationAreaInner(
 				throw new Error('The Workflow execution is unavailable.');
 			}
 
-			requireAcceptedWorkflowSessionCommand(
-				await workflowSessionManagementAPI.retryWorkItem({
-					meta: workflowExecutionCommandMeta(snapshot, execution),
-					sessionID: tab.sessionID,
-					executionID: execution.id,
-					workItemID: item.workItemID,
-				}),
-				'Retry Workflow step'
+			const command = {
+				meta: workflowExecutionCommandMeta(snapshot, execution),
+				sessionID: tab.sessionID,
+				executionID: execution.id,
+				workItemID: item.workItemID,
+			};
+			const retained = retainWorkflowSessionOperation(
+				WorkflowSessionCommandRetryKind.RetryWorkItem,
+				tab.sessionID,
+				`execution:${execution.id}:work-item:${item.workItemID}:retry`,
+				command.meta.id,
+				() => workflowSessionManagementAPI.retryWorkItem(command)
 			);
+			await executeCommandRetry(retained, 'Retry Workflow step');
 		},
-		[activeTabId, tabsRef]
+		[activeTabId, executeCommandRetry, retainWorkflowSessionOperation, tabsRef]
 	);
 
 	const registerWorkflowTrigger = useCallback(
@@ -2407,6 +2585,28 @@ function ConversationAreaInner(
 		}
 	}, []);
 
+	const prepareHistoricalExecutionReuse = useCallback(
+		async (executionID: string) => {
+			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
+			if (!tab?.sessionID) {
+				throw new Error('The owning conversation is unavailable.');
+			}
+
+			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+			const execution = snapshot.workflow.executions.find(candidate => candidate.id === executionID);
+			if (!execution?.origin) {
+				throw new Error('The accepted execution settings are unavailable.');
+			}
+
+			const entry = await workflowSessionManagementAPI.getWorkflowEntryDescription({
+				sessionID: tab.sessionID,
+			});
+
+			setReuseExecutionState({ executionID, entry });
+		},
+		[activeTabId, tabsRef, setReuseExecutionState]
+	);
+
 	const reuseExecutionSettings = useCallback(
 		async (executionID: string) => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === activeTabId);
@@ -2460,9 +2660,10 @@ function ConversationAreaInner(
 				throw new Error('The execution settings could not be restored into the composer.');
 			}
 
+			setReuseExecutionState(null);
 			focusComposerForTab(tab.tabId);
 		},
-		[activeTabId, focusComposerForTab, loadExternalMessageForTab, tabsRef]
+		[activeTabId, focusComposerForTab, loadExternalMessageForTab, tabsRef, setReuseExecutionState]
 	);
 
 	const itemContent = useCallback(
@@ -2491,69 +2692,83 @@ function ConversationAreaInner(
 				executionPresentation?.publications?.flatMap(publication =>
 					publication.state === WorkflowConversationPublicationState.Delivered ? (publication.messageIDs ?? []) : []
 				) ?? [];
-			const executionAccess = executionID ? (
-				<div className="mx-2 mt-2 flex justify-end">
-					<button
-						type="button"
-						className="btn btn-ghost btn-xs rounded-lg"
-						onClick={() => {
-							setExecutionDetails({ tabId: activeTabId, executionID });
-						}}
-					>
-						Execution details
-					</button>
-				</div>
-			) : null;
 			if (item.kind === 'activity') {
 				const turn = activeTab?.sessionSnapshot?.turns.find(
 					candidate => candidate.id === item.activity.turnID && candidate.scope.isolated
 				);
 				return (
-					<>
-						{executionAccess}
-						<WorkflowActivityCard
-							activity={item.activity}
-							resultPublished={resultPublished}
-							onViewPublishedContent={
-								publishedMessageIDs.length > 0
-									? () => {
-											revealPublishedMessage(publishedMessageIDs);
-										}
-									: undefined
-							}
-							onUseResultInMessage={
-								item.activity.origin === WorkflowTimelineActivityOrigin.Result &&
-								executionPresentation?.result?.present &&
-								executionPresentation.result.value !== undefined &&
-								executionID
-									? () => {
-											runSessionAction(() => openExecutionResultInMessage(executionID));
-										}
-									: undefined
-							}
-							onPublishResult={
-								item.activity.origin === WorkflowTimelineActivityOrigin.Result && executionID
-									? () => {
-											runSessionAction(() => publishExecutionResult(executionID));
-										}
-									: undefined
-							}
-						>
-							{turn && activeTab?.sessionSnapshot ? (
-								<WorkflowTurnActivity
-									snapshot={activeTab.sessionSnapshot}
-									turn={turn}
-									actions={activeActions}
-									onTogglePause={() => {
-										runSessionAction(() => toggleResponsePause(turn.id));
-									}}
-									onStop={() => {
-										requestStopTurnForTab(activeTabId, turn.id);
-									}}
-								/>
-							) : null}
-						</WorkflowActivityCard>
-					</>
+					<WorkflowActivityCard
+						activity={item.activity}
+						resultPublished={resultPublished}
+						onViewPublishedContent={
+							publishedMessageIDs.length > 0
+								? () => {
+										revealPublishedMessage(publishedMessageIDs);
+									}
+								: undefined
+						}
+						onUseResultInMessage={
+							item.activity.origin === WorkflowTimelineActivityOrigin.Result &&
+							executionPresentation?.result?.present &&
+							executionPresentation.result.value !== undefined &&
+							executionID
+								? () => {
+										runSessionAction(() => openExecutionResultInMessage(executionID));
+									}
+								: undefined
+						}
+						onPublishResult={
+							item.activity.origin === WorkflowTimelineActivityOrigin.Result && executionID
+								? () => {
+										runSessionAction(() => publishExecutionResult(executionID));
+									}
+								: undefined
+						}
+						execution={
+							item.activity.origin === WorkflowTimelineActivityOrigin.Execution ? executionPresentation : undefined
+						}
+						onInspectExecution={
+							executionID
+								? () => {
+										setExecutionDetails({ tabId: activeTabId, executionID });
+									}
+								: undefined
+						}
+						onToggleExecutionPause={
+							executionID
+								? () => {
+										runSessionAction(() => toggleExecutionPause(executionID));
+									}
+								: undefined
+						}
+						onCancelExecution={
+							executionID
+								? () => {
+										setExecutionCancellationConfirmation({ tabId: activeTabId, executionID });
+									}
+								: undefined
+						}
+						onOpenReview={() => {
+							setReviewOpen(true);
+						}}
+					>
+						{turn && activeTab?.sessionSnapshot ? (
+							<WorkflowTurnActivity
+								snapshot={activeTab.sessionSnapshot}
+								turn={turn}
+								actions={activeActions}
+								onTogglePause={() => {
+									runSessionAction(() => toggleResponsePause(turn.id));
+								}}
+								onStop={() => {
+									requestStopTurnForTab(activeTabId, turn.id);
+								}}
+								onContinue={() => {
+									openParticipantContinuation(turn.id);
+								}}
+							/>
+						) : null}
+					</WorkflowActivityCard>
 				);
 			}
 
@@ -2563,21 +2778,18 @@ function ConversationAreaInner(
 			const responseTiming = isAssistant ? responseTimingByMessageID.get(message.id) : undefined;
 
 			return (
-				<>
-					{executionAccess}
-					<ConversationMessageRow
-						message={message}
-						isBusy={rowIsBusy}
-						isEditing={activeEditingMessageId === message.id}
-						turnContextMessage={turnContextMessage}
-						deferRichRendering={deferRichRendering}
-						tabId={activeTabId}
-						onEditMessage={beginEditMessageAndShowComposer}
-						diffCandidatePaths={diffCandidatePaths}
-						diffCandidatePathsReady={diffCandidatePathsReady}
-						responseTiming={responseTiming}
-					/>
-				</>
+				<ConversationMessageRow
+					message={message}
+					isBusy={rowIsBusy}
+					isEditing={activeEditingMessageId === message.id}
+					turnContextMessage={turnContextMessage}
+					deferRichRendering={deferRichRendering}
+					tabId={activeTabId}
+					onEditMessage={beginEditMessageAndShowComposer}
+					diffCandidatePaths={diffCandidatePaths}
+					diffCandidatePathsReady={diffCandidatePathsReady}
+					responseTiming={responseTiming}
+				/>
 			);
 		},
 		[
@@ -2596,6 +2808,10 @@ function ConversationAreaInner(
 			toggleResponsePause,
 			setExecutionDetails,
 			runSessionAction,
+			openParticipantContinuation,
+			toggleExecutionPause,
+			setExecutionCancellationConfirmation,
+			setReviewOpen,
 		]
 	);
 
@@ -2917,8 +3133,14 @@ function ConversationAreaInner(
 					>
 						{mountedInputTabs.map(tab =>
 							(() => {
+								const continuationTargetTurnID =
+									tab.tabId === activeTabId && participantContinuationTarget?.tabId === tab.tabId
+										? participantContinuationTarget.turnID
+										: undefined;
 								const tabTurn = tab.sessionSnapshot
-									? selectedSessionTurn(tab.sessionSnapshot, tab.activeTurnID)
+									? continuationTargetTurnID
+										? tab.sessionSnapshot.turns.find(turn => turn.id === continuationTargetTurnID)
+										: selectedSessionTurn(tab.sessionSnapshot, tab.activeTurnID)
 									: undefined;
 								const tabActions = [
 									...(tab.workflowSessionSnapshot?.presentation.actions ?? []),
@@ -2965,6 +3187,8 @@ function ConversationAreaInner(
 										hasPendingAdmission={Boolean(tab.pendingAdmission)}
 										allowContinuationInput={allowContinuationInput}
 										isAdmissionClosed={admissionClosed}
+										continuationTargetTurnID={continuationTargetTurnID}
+										continuationTargetLabel={continuationTargetTurnID ? 'participant response' : undefined}
 										continuationCanContinue={continuationCanContinue}
 										acceptedContinuation={acceptedContinuation}
 										editingMessageId={tab.editingMessageId}
@@ -2974,7 +3198,7 @@ function ConversationAreaInner(
 											if (tab.tabId !== activeTabId) {
 												return;
 											}
-											runSessionAction(() => continueAcceptedContinuationForTab(tab.tabId));
+											runSessionAction(() => continueAcceptedContinuationForTab(tab.tabId, continuationTargetTurnID));
 										}}
 										sendMessage={sendMessageForTab}
 										sendContinuation={stageContinuationForTab}
@@ -3095,10 +3319,24 @@ function ConversationAreaInner(
 						runSessionAction(() => openExecutionResultInMessage(inspectedExecution.id));
 					}}
 					onReuseExecution={() => {
-						runSessionAction(() => reuseExecutionSettings(inspectedExecution.id));
+						runSessionAction(() => prepareHistoricalExecutionReuse(inspectedExecution.id));
 					}}
 					onPublishResult={() => {
 						runSessionAction(() => publishExecutionResult(inspectedExecution.id));
+					}}
+				/>
+			) : null}
+
+			{historicalReuse ? (
+				<WorkflowHistoricalSettingsComparisonModal
+					isOpen
+					execution={historicalReuse.execution}
+					entry={historicalReuse.entry}
+					onClose={() => {
+						setReuseExecutionState(null);
+					}}
+					onPrepareDraft={() => {
+						runSessionAction(() => reuseExecutionSettings(historicalReuse.execution.id));
 					}}
 				/>
 			) : null}

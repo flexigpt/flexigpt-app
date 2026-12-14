@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiPlus, FiRefreshCw } from 'react-icons/fi';
 
 import type { ArtifactRef } from '@/spec/artifact';
-import { ArtifactState } from '@/spec/artifact';
 
 import { getErrorMessage } from '@/lib/error_utils';
 
@@ -461,13 +460,6 @@ export default function ModelsPage() {
 									setDeleteTarget({ kind: 'model', model });
 								}}
 								onSetDefaultModel={async (p, model) => {
-									if (!p.list.enabled || p.list.state !== ArtifactState.Available) {
-										throw new Error('Enable an available provider before choosing its default model.');
-									}
-									if (!model.list.enabled || model.list.state !== ArtifactState.Available) {
-										throw new Error('Enable an available model before choosing it as the default.');
-									}
-
 									await run(() => modelManagementAPI.setProviderDefaultModel(p, model));
 								}}
 							/>

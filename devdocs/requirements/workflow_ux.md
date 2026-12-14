@@ -1332,80 +1332,22 @@ User direct Tool utilities retain their supported session-free request-response 
 
 These helpers do not create an Execution unless the user submits durable Session work.
 
-## 6. Frontend completion status
+## Additional notes
 
-### 6.1 Source-reviewed implementation
+Captured presentation mode is already available through the existing
+Workflow Artifact read path:
 
-The frontend exposes Workflow selection, binding selection, destination
-preferences, business input, attachment routing, preparation, atomic
-preference-and-submission admission, a chronological timeline, request review,
-Turn and Execution controls, results, publication, historical settings reuse,
-triggers, search, export, and coordinated deletion.
+- `WorkflowExecution.origin.workflow` supplies the admitted Workflow pin.
+- `WorkflowExecution.origin.bindings` supplies admitted binding selections.
+- `GetWorkflowEntryDescription` accepts that pinned selection.
+- `WorkflowEntryDescription.presentation.mode` supplies the mode.
 
-Target option requests include catalog candidates. The backend filters their
-families, compatibility, and availability.
+The frontend resolves and caches this entry description by admitted Workflow
+identity. Timeline rendering uses the resolved mode and does not infer normal
+message behavior from WorkItem count or topology. Until the entry description
+is available, the timeline shows the explicit Execution activity rather than
+making a topology-based guess.
 
-Composer primary business text follows only the declared
-`primaryTextDestination`, including the root pointer and nested object
-properties. Additional-input presentation excludes that declared field.
-JSON editor syntax is local draft state. JSON Schema validity and admission
-remain backend-owned.
-
-Accepted editor content is acknowledged before launch preparation is reset.
-Shared Session-default saving does not implicitly persist destination
-preferences. Model instructions retain separate effective display and
-explicit preference state.
-
-Browser persistence retains tab navigation only. Diagnostic payloads and
-crash counters are not written to browser storage.
-
-### 6.2 Remaining frontend interactions
-
-The following requirements remain incomplete and must not be treated as
-backend implementation requests:
-
-- Named destination configuration needs a complete editing scope that reuses
-  the normal Model, parameter, instruction, Tool, Skill, MCP, and Workspace
-  controls. Capturing shared configuration is available, but it is not a
-  replacement for independent named-scope editing.
-- Collection editing must retain explicit exclusion, replacement, and
-  inheritance intent through restore, edit, and submit. Flattening stored
-  overrides to selected items must not discard those operations.
-- Active isolated participant Turns need a complete targeted continuation
-  route, including staged input, attachments, configuration, and retry.
-- Every durable control must retain its exact request and command identity
-  while its response is unknown. Existing retention covers submission and
-  selected controls, but not every Turn and WorkItem control.
-- Request review needs schema-oriented response fields, explicit grouping
-  by Execution, and complete first-error focus behavior.
-- Historical settings reuse needs a visible comparison of changed Workflow
-  definitions, destinations, and selections before a new admission.
-- Trigger replacement must distinguish the captured Workflow identity from
-  another selected Workflow that declares a trigger with the same name.
-- Execution cards need the complete compact progress and control surface.
-  Floating controls and Execution details already expose part of it.
-
-### 6.3 Read-model requirement
-
-Historical Execution presentation needs its captured
-`WorkflowEntryPresentationMode`. The frontend must distinguish ordinary
-messaging from process launch without inferring that distinction from
-WorkItem count or topology. Current Execution display contracts expose names
-and destinations but not the captured presentation mode.
-
-These are implementation gaps, not requests for backend clarification.
-
-| Pending item                                 | Inspected evidence                                                                                           | Remaining work                                                                                                               |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| Independent participant configuration        | Destination modal only offers “Apply shared settings”.                                                       | Reuse normal configuration controls under a named destination scope.                                                         |
-| Lossless collection intent                   | Restore helpers reduce override records to selected values; submission reconstructs mostly Add records.      | Preserve Remove, Replace, Inherit, and Deactivate records independently of effective display selections.                     |
-| Isolated Turn continuation                   | Main composer targets the selected foreground Turn; isolated transcript controls only expose pause and stop. | Add an explicit participant continuation target and restore accepted staged input.                                           |
-| Retained identities for all durable controls | Several Tool, Turn, selection, and WorkItem actions construct fresh command metadata directly.               | Extend exact-request retention to those actions without replaying automation.                                                |
-| Complete request-review interaction          | Review currently has a JSON/text textarea and a flat item list.                                              | Add schema-oriented fields, Execution grouping, and backend-error focus routing.                                             |
-| Historical settings comparison               | Reuse loads captured settings but does not present a change/remapping review.                                | Compare current entry facts with captured destinations and selections.                                                       |
-| Trigger identity matching                    | Registration lookup uses `triggerName` without captured Workflow identity.                                   | Match the captured Workflow and declaration before replacement.                                                              |
-| Full compact activity controls and progress  | Most detail is in the modal or floating controls.                                                            | Complete the owning Execution-card interaction surface.                                                                      |
-| Render-time ref lookup in the tab bar        | `ChatTabsBarContent` calls `setTabEl(tab.tabId)` during render; that function reads and writes ref maps.     | Replace the render-time callback cache with a per-tab component and a stable commit-time ref callback.                       |
-| Broad native-domain reuse                    | Tool selection, MCP discovery, and attachment presentation still have reusable code under chats.             | Move only domain-owned portions and update all callers. Keep WorkflowSession application code under `chats/workflowsession`. |
-| Remaining frontend policy duplication        | Model and native-domain editors contain client-side policy checks.                                           | Separate input parsing and browser security from backend-owned domain validation.                                            |
-| Captured historical presentation mode        | Execution display has no presentation-mode field.                                                            | Add the read-model fact described in HLD section 6.3, then remove the topology heuristic in `timeline.ts`.                   |
+Request-review response schemas already identify editable fields. On a
+rejected response, the frontend focuses the first editable field. Backend
+admission remains the validation authority.

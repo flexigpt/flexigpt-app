@@ -4,11 +4,8 @@ import type { AttachmentContentBlockMode } from '@/spec/attachment';
 import type { UIAttachment } from '@/spec/session/ui_conversation';
 import { AttachmentKind } from '@/spec/attachment';
 
-import {
-	getAttachmentDisplayLabel,
-	getAttachmentErrorMessage,
-	getUIAttachmentPath,
-} from '@/chats/composer/attachments/attachment_editor_utils';
+import { attachmentDisplayLabel, attachmentSourcePath } from '@/attachments/attachment_presentation';
+import { getAttachmentErrorMessage } from '@/chats/composer/attachments/attachment_editor_utils';
 import { AttachmentContentBlockModeMenu } from '@/chats/composer/attachments/attachment_mode_menu';
 import {
 	getAttachmentContentBlockModeLabel,
@@ -41,11 +38,11 @@ export function AttachmentChip({
 	disabled = false,
 }: AttachmentChipProps) {
 	const att = attachment;
-	const displayLabel = getAttachmentDisplayLabel(att);
+	const displayLabel = attachmentDisplayLabel(att);
 	const isLabelTruncated = displayLabel.length > 40;
 	const label = isLabelTruncated ? displayLabel.slice(0, 37) + '...' : displayLabel;
 
-	const path = getUIAttachmentPath(att);
+	const path = attachmentSourcePath(att);
 
 	const icon =
 		att.kind === AttachmentKind.image ? (

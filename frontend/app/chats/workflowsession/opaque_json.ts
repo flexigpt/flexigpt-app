@@ -11,7 +11,7 @@ export function decodeWorkflowSessionOpaqueJSON(value: unknown): unknown {
 		try {
 			return JSON.parse(value);
 		} catch {
-			return undefined;
+			return value;
 		}
 	}
 
@@ -19,9 +19,9 @@ export function decodeWorkflowSessionOpaqueJSON(value: unknown): unknown {
 		try {
 			return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(value)));
 		} catch {
-			return undefined;
+			return value;
 		}
 	}
 
-	return typeof value === 'object' ? value : undefined;
+	return value;
 }

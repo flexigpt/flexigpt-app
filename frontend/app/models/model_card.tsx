@@ -45,8 +45,7 @@ export function ModelCard({
 	const toggleKey = 'toggle';
 	const defaultKey = 'set-default';
 	const canChangeEnabled = available && providerEnabled && !(isProviderDefault && model.list.enabled);
-	const canSetDefault =
-		providerEnabled && available && model.list.enabled && (!provider.list.builtIn || model.list.builtIn);
+	const canSetDefault = !isPending(defaultKey);
 
 	const runModelAction = (key: string, action: () => Promise<void>, fallback: string) => {
 		void runAction(key, action).catch((error: unknown) => {
@@ -131,8 +130,8 @@ export function ModelCard({
 					<button
 						type="button"
 						className="btn btn-sm btn-ghost rounded-xl"
-						disabled={isPending(defaultKey) || !canSetDefault}
-						title={!canSetDefault ? 'Enable the provider and model before selecting a default.' : undefined}
+						disabled={!canSetDefault}
+						title="The backend checks current provider and model eligibility."
 						onClick={() => {
 							runModelAction(defaultKey, () => onSetDefault(model), 'Failed selecting the default model.');
 						}}

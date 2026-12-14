@@ -28,13 +28,13 @@ import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_se
 import { useSearchableMenuState } from '@/components/searchmenu/searchable_menu_utils';
 
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
-import { AttachmentChip } from '@/chats/composer/attachments/attachment_chip';
 import {
-	getAttachmentDisplayLabel,
-	getUIAttachmentPath,
-	MAX_FILES_PER_DIRECTORY,
-	uiAttachmentKey,
-} from '@/chats/composer/attachments/attachment_editor_utils';
+	attachmentDisplayLabel,
+	attachmentIdentityKey,
+	attachmentSourcePath,
+} from '@/attachments/attachment_presentation';
+import { AttachmentChip } from '@/chats/composer/attachments/attachment_chip';
+import { MAX_FILES_PER_DIRECTORY } from '@/chats/composer/attachments/attachment_editor_utils';
 import { getAttachmentContentBlockModePillClasses } from '@/chats/composer/attachments/attachment_mode_menu_utils';
 
 interface DirectoryFilter {
@@ -130,14 +130,14 @@ function buildDirectoryFilter(rawQuery: string): DirectoryFilter {
 }
 
 function getRelativeAttachmentPath(group: DirectoryAttachmentGroup, attachment: UIAttachment): string {
-	const fullPath = getUIAttachmentPath(attachment).replaceAll('\\', '/');
+	const fullPath = attachmentSourcePath(attachment).replaceAll('\\', '/');
 	const directoryPath = group.dirPath.replaceAll('\\', '/').replace(/\/+$/, '');
 
 	if (fullPath.toLocaleLowerCase().startsWith(`${directoryPath.toLocaleLowerCase()}/`)) {
 		return fullPath.slice(directoryPath.length + 1);
 	}
 
-	return fullPath || getAttachmentDisplayLabel(attachment);
+	return fullPath || attachmentDisplayLabel(attachment);
 }
 
 /**
@@ -181,7 +181,7 @@ export function DirectoryChip({
 
 	const attachmentByKey = new Map<string, UIAttachment>();
 	for (const attachment of attachments) {
-		attachmentByKey.set(uiAttachmentKey(attachment), attachment);
+		attachmentByKey.set(attachmentIdentityKey(attachment), attachment);
 	}
 
 	const attachedFiles = group.attachmentKeys.flatMap(key => {
@@ -387,7 +387,7 @@ export function DirectoryChip({
 
 							<div className="mt-1 space-y-1">
 								{matchingRemoved.map(attachment => {
-									const key = uiAttachmentKey(attachment);
+									const key = attachmentIdentityKey(attachment);
 									const relativePath = getRelativeAttachmentPath(group, attachment);
 									const canRestore = attachedCount < MAX_FILES_PER_DIRECTORY;
 
@@ -395,7 +395,7 @@ export function DirectoryChip({
 										<div
 											key={key}
 											className="bg-base-200/60 flex items-center gap-2 rounded-xl px-2 py-1"
-											title={getUIAttachmentPath(attachment)}
+											title={attachmentSourcePath(attachment)}
 										>
 											<FiFileText className="shrink-0" size={14} />
 											<span className="min-w-0 flex-1 truncate text-xs">{relativePath}</span>
@@ -523,7 +523,7 @@ export function DirectoryChip({
 				>
 					{matchingAttached.map(attachment => (
 						<MenuItem
-							key={uiAttachmentKey(attachment)}
+							key={attachmentIdentityKey(attachment)}
 							store={directoryMenu}
 							hideOnClick={false}
 							className="data-active-item:bg-base-200 mb-1 rounded-xl last:mb-0"

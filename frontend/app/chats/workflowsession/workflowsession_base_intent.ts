@@ -22,10 +22,18 @@ import {
 import { MCPToolExposure } from '@/spec/session/base_mcp';
 import { UIModelSelectionSource } from '@/spec/session/ui_model';
 
+import { areComparableValuesEqual } from '@/lib/obj_utils';
+
 import { toolIdentityKey } from '@/apis/tool_management';
 
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import { sessionUserInputFromAttachments } from '@/attachments/session_attachment_input';
+import {
+	sessionActiveSkillSelectionsFromOverrides,
+	sessionArtifactSelectionsFromOverrides,
+	sessionMCPSelectionsFromOverrides,
+	sessionToolOverridesFromOverrides,
+} from '@/chats/workflowsession/base_configuration';
 
 export interface BaseSessionSubmissionIntent {
 	configuration: SessionConfiguration;
@@ -347,6 +355,98 @@ function mcpOverridesFromPayload(payload: EditorSubmitPayload): MCPServerOverrid
 	});
 }
 
+function preserveUntouchedCollectionIntent<T>(
+	previous: T[] | undefined,
+	current: T[],
+	sameEffectiveValue: (left: T[], right: T[]) => boolean
+): T[] {
+	if (!previous || previous.length === 0) {
+		return current;
+	}
+
+	return sameEffectiveValue(previous, current) ? structuredClone(previous) : current;
+}
+
+function sameArtifactOverrides(left: ArtifactOverride[], right: ArtifactOverride[]): boolean {
+	return areComparableValuesEqual(
+		sessionArtifactSelectionsFromOverrides(left).map(selection => ({
+			rootID: selection.rootID,
+			artifactID: selection.artifactID,
+			expectedRevision: selection.expectedRevision,
+			expectedDigest: selection.expectedDigest,
+		})),
+		sessionArtifactSelectionsFromOverrides(right).map(selection => ({
+			rootID: selection.rootID,
+			artifactID: selection.artifactID,
+			expectedRevision: selection.expectedRevision,
+			expectedDigest: selection.expectedDigest,
+		}))
+	);
+}
+
+function sameActiveSkillOverrides(left: ActiveSkillOverride[], right: ActiveSkillOverride[]): boolean {
+	return areComparableValuesEqual(
+		sessionActiveSkillSelectionsFromOverrides(left),
+		sessionActiveSkillSelectionsFromOverrides(right)
+	);
+}
+
+function sameToolOverrides(left: ToolOverride[], right: ToolOverride[]): boolean {
+	return areComparableValuesEqual(
+		sessionToolOverridesFromOverrides(left).map(override => override.value),
+		sessionToolOverridesFromOverrides(right).map(override => override.value)
+	);
+}
+
+function sameMCPOverrides(left: MCPServerOverride[], right: MCPServerOverride[]): boolean {
+	return areComparableValuesEqual(sessionMCPSelectionsFromOverrides(left), sessionMCPSelectionsFromOverrides(right));
+}
+
+function preservedCollectionConfiguration(args: {
+	previous?: SessionConfiguration;
+	instructions: InstructionOverride[];
+	tools: ToolOverride[];
+	skills: ArtifactOverride[];
+	activeSkills: ActiveSkillOverride[];
+	mcp: MCPServerOverride[];
+}): Pick<SessionConfiguration, 'instructions' | 'tools' | 'skills' | 'activeSkills' | 'mcp'> {
+	const previous = args.previous;
+
+	return {
+		...(args.instructions.length > 0 || previous?.instructions?.length
+			? {
+					instructions: preserveUntouchedCollectionIntent(previous?.instructions, args.instructions, (left, right) =>
+						areComparableValuesEqual(left, right)
+					),
+				}
+			: {}),
+		...(args.tools.length > 0 || previous?.tools?.length
+			? {
+					tools: preserveUntouchedCollectionIntent(previous?.tools, args.tools, sameToolOverrides),
+				}
+			: {}),
+		...(args.skills.length > 0 || previous?.skills?.length
+			? {
+					skills: preserveUntouchedCollectionIntent(previous?.skills, args.skills, sameArtifactOverrides),
+				}
+			: {}),
+		...(args.activeSkills.length > 0 || previous?.activeSkills?.length
+			? {
+					activeSkills: preserveUntouchedCollectionIntent(
+						previous?.activeSkills,
+						args.activeSkills,
+						sameActiveSkillOverrides
+					),
+				}
+			: {}),
+		...(args.mcp.length > 0 || previous?.mcp?.length
+			? {
+					mcp: preserveUntouchedCollectionIntent(previous?.mcp, args.mcp, sameMCPOverrides),
+				}
+			: {}),
+	};
+}
+
 /*
  * This function serializes explicit composer intent. It does not merge prior
  * Session configuration, compute inheritance, resolve artifacts, or decide
@@ -363,6 +463,14 @@ export async function buildBaseSessionSubmissionIntent(
 	const tools = toolOverridesFromChoices(payload);
 	const skills = [...skillOverrides.skills, ...nonSessionSkillRemovalOverrides(payload, skillOverrides.skills)];
 	const mcp = mcpOverridesFromPayload(payload);
+	const preservedCollections = preservedCollectionConfiguration({
+		previous: payload.preservedConfiguration,
+		instructions,
+		tools,
+		skills,
+		activeSkills: skillOverrides.active,
+		mcp,
+	});
 
 	const configuration: SessionConfiguration = {
 		...(workspace ? { workspace } : {}),
@@ -372,11 +480,7 @@ export async function buildBaseSessionSubmissionIntent(
 				}
 			: {}),
 		...(Object.keys(modelOverrides).length > 0 ? { modelOverrides } : {}),
-		...(instructions.length > 0 ? { instructions } : {}),
-		...(tools.length > 0 ? { tools } : {}),
-		...(skills.length > 0 ? { skills } : {}),
-		...(skillOverrides.active.length > 0 ? { activeSkills: skillOverrides.active } : {}),
-		...(mcp.length > 0 ? { mcp } : {}),
+		...preservedCollections,
 		...(payload.historySelection ? { history: structuredClone(payload.historySelection) } : {}),
 	};
 
