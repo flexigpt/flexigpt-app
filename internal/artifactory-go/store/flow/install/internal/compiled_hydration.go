@@ -236,6 +236,14 @@ func (c *Service) HydrateCompiledPackages(
 			); err != nil {
 				return err
 			}
+			if err := c.synchronizeCompiledPackageArtifactDisplayNames(
+				ctx,
+				key.rootID,
+				key.sourceID,
+				packageValue,
+			); err != nil {
+				return err
+			}
 		}
 	}
 	for _, lifecycle := range lifecyclePlans {
@@ -288,6 +296,84 @@ func (c *Service) verifyCompiledPackage(
 				return fmt.Errorf(
 					"%w: compiled package Artifact does not match generated catalog",
 					storeSpec.ErrDigestMismatch,
+				)
+			}
+		}
+	}
+	return nil
+}
+
+// synchronizeCompiledPackageArtifactDisplayNames updates only the
+// installer-owned local presentation field of Artifacts in a package that was
+// already selected for compiled hydration and verified after refresh.
+//
+// Generic refresh intentionally preserves Artifact.DisplayName because it is
+// local state for ordinary Artifacts. Compiled protected built-ins are
+// different: ordinary callers cannot change their display names, and the
+// compiled Definition is their presentation authority.
+func (c *Service) synchronizeCompiledPackageArtifactDisplayNames(
+	ctx context.Context,
+	rootID rootModel.RootID,
+	sourceID sourceModel.SourceID,
+	value installModel.CompiledPackage,
+) error {
+	for _, document := range value.Documents {
+		locator, err := value.Address.FileLocator(document.Locator)
+		if err != nil {
+			return err
+		}
+
+		for _, expected := range document.Artifacts {
+			record, err := c.Artifacts.FindByOrigin(
+				ctx,
+				rootID,
+				artifactModel.SourceBinding{
+					SourceID:           sourceID,
+					Locator:            locator,
+					SubresourceLocator: expected.Subresource,
+				},
+				expected.Definition.Kind,
+			)
+			if err != nil {
+				return err
+			}
+			if record.State != artifactModel.StateAvailable ||
+				record.LogicalName != expected.Definition.LogicalName ||
+				record.LogicalVersion != expected.Definition.LogicalVersion ||
+				record.ResolvedDefinition == nil ||
+				*record.ResolvedDefinition != expected.Definition.Digest {
+				return fmt.Errorf(
+					"%w: compiled package Artifact does not match generated catalog",
+					storeSpec.ErrDigestMismatch,
+				)
+			}
+
+			displayName := expected.Definition.DisplayName
+			if displayName == "" {
+				displayName = string(expected.Definition.LogicalName)
+			}
+			if record.DisplayName == displayName {
+				continue
+			}
+
+			updated, err := c.Artifacts.SetDisplayName(
+				ctx,
+				record.Ref(),
+				record.Revision,
+				displayName,
+			)
+			if err != nil {
+				return fmt.Errorf(
+					"update compiled Artifact %q display name: %w",
+					record.ID,
+					err,
+				)
+			}
+			if updated.Ref() != record.Ref() ||
+				updated.DisplayName != displayName {
+				return fmt.Errorf(
+					"%w: compiled Artifact display update returned another Artifact",
+					storeSpec.ErrInvalid,
 				)
 			}
 		}

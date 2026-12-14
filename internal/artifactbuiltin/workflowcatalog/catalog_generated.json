@@ -41,7 +41,7 @@
                       "kind": "agent"
                     }
                   },
-                  "description": "Built-in foreground Session workflow for ordinary chat.",
+                  "description": "Built-in foreground Session workflow for ordinary chat conversations.",
                   "displayName": "Chat Workflow",
                   "inputSchema": true,
                   "labels": {
@@ -84,8 +84,8 @@
                   },
                   "type": "workflow"
                 },
-                "description": "Built-in foreground Session workflow for ordinary chat.",
-                "digest": "sha256:d7996b7404cfd27e7ecb5e1f97b8dea4fa1f18ad9b1b5cd1ea5fe4642586602a",
+                "description": "Built-in foreground Session workflow for ordinary chat conversations.",
+                "digest": "sha256:ea0cc4aa231e8e67d50aba764548c073105a916abcb3b08648b16efdfb81ddab",
                 "displayName": "Chat Workflow",
                 "kind": "workflow",
                 "labels": {
@@ -97,7 +97,7 @@
               }
             }
           ],
-          "digest": "sha256:c62b75bf2beeb28e191902ee40ff38c3e42126ab2ba3f05843533a7eeb980fb9",
+          "digest": "sha256:9bf63ab456d017ea5205b044b55d0eec7fab7c806628c9053a51477ef0b53fe6",
           "locator": "base/workflow.yaml"
         },
         {
@@ -134,10 +134,10 @@
       "embeddedRoot": "core-workflows",
       "files": [
         {
-          "content": "YXBpVmVyc2lvbjogdjEKdHlwZTogd29ya2Zsb3cKbmFtZTogYmFzZQpkaXNwbGF5TmFtZTogQ2hhdCBXb3JrZmxvdwpkZXNjcmlwdGlvbjogQnVpbHQtaW4gZm9yZWdyb3VuZCBTZXNzaW9uIHdvcmtmbG93IGZvciBvcmRpbmFyeSBjaGF0LgpsYWJlbHM6CiAgY2F0ZWdvcnk6IGNvcmUKCmlucHV0U2NoZW1hOiB0cnVlCm91dHB1dFNjaGVtYTogdHJ1ZQoKYmluZGluZ3M6CiAgcHJpbWFyeUFnZW50OgogICAga2luZDogYWdlbnQKICAgIGFsbG93T3ZlcnJpZGU6IHRydWUKICAgIGRlZmF1bHQ6CiAgICAgIGtpbmQ6IGFnZW50CiAgICAgIHJlZjogYmFzZQogICAgICBzY29wZTogYnVpbHRpbgogICAgaW50ZXJmYWNlOgogICAgICBpbnB1dFNjaGVtYTogdHJ1ZQogICAgICBvdXRwdXRTY2hlbWE6IHRydWUKICAgICAgbW9kZXM6CiAgICAgICAgLSBpbnZva2UKICAgICAgY29udGV4dDoKICAgICAgICBjb252ZXJzYXRpb246IHRydWUKCnRhcmdldHM6CiAgcHJpbWFyeUFnZW50OgogICAga2luZDogYWdlbnQKICAgIGJpbmRpbmc6IHByaW1hcnlBZ2VudAogICAgaW50ZXJmYWNlOgogICAgICBpbnB1dFNjaGVtYTogdHJ1ZQogICAgICBvdXRwdXRTY2hlbWE6IHRydWUKICAgICAgbW9kZXM6CiAgICAgICAgLSBpbnZva2UKICAgICAgY29udGV4dDoKICAgICAgICBjb252ZXJzYXRpb246IHRydWUKCnN0ZXBzOgogIC0gaWQ6IHJlc3BvbmQKICAgIGNhbGw6CiAgICAgIHRhcmdldDogcHJpbWFyeUFnZW50CiAgICAgIGlucHV0OiBudWxsCiAgICAgIGNvbnRleHQ6CiAgICAgICAgY29udmVyc2F0aW9uOgogICAgICAgICAgJGV4cHI6IGludGVyYWN0aW9uLmNvbnZlcnNhdGlvbgoKb3V0cHV0OgogICRleHByOiBzdGVwcy5yZXNwb25kLm91dHB1dAo=",
-          "digest": "sha256:c62b75bf2beeb28e191902ee40ff38c3e42126ab2ba3f05843533a7eeb980fb9",
+          "content": "YXBpVmVyc2lvbjogdjEKdHlwZTogd29ya2Zsb3cKbmFtZTogYmFzZQpkaXNwbGF5TmFtZTogQ2hhdCBXb3JrZmxvdwpkZXNjcmlwdGlvbjogQnVpbHQtaW4gZm9yZWdyb3VuZCBTZXNzaW9uIHdvcmtmbG93IGZvciBvcmRpbmFyeSBjaGF0IGNvbnZlcnNhdGlvbnMuCmxhYmVsczoKICBjYXRlZ29yeTogY29yZQoKaW5wdXRTY2hlbWE6IHRydWUKb3V0cHV0U2NoZW1hOiB0cnVlCgpiaW5kaW5nczoKICBwcmltYXJ5QWdlbnQ6CiAgICBraW5kOiBhZ2VudAogICAgYWxsb3dPdmVycmlkZTogdHJ1ZQogICAgZGVmYXVsdDoKICAgICAga2luZDogYWdlbnQKICAgICAgcmVmOiBiYXNlCiAgICAgIHNjb3BlOiBidWlsdGluCiAgICBpbnRlcmZhY2U6CiAgICAgIGlucHV0U2NoZW1hOiB0cnVlCiAgICAgIG91dHB1dFNjaGVtYTogdHJ1ZQogICAgICBtb2RlczoKICAgICAgICAtIGludm9rZQogICAgICBjb250ZXh0OgogICAgICAgIGNvbnZlcnNhdGlvbjogdHJ1ZQoKdGFyZ2V0czoKICBwcmltYXJ5QWdlbnQ6CiAgICBraW5kOiBhZ2VudAogICAgYmluZGluZzogcHJpbWFyeUFnZW50CiAgICBpbnRlcmZhY2U6CiAgICAgIGlucHV0U2NoZW1hOiB0cnVlCiAgICAgIG91dHB1dFNjaGVtYTogdHJ1ZQogICAgICBtb2RlczoKICAgICAgICAtIGludm9rZQogICAgICBjb250ZXh0OgogICAgICAgIGNvbnZlcnNhdGlvbjogdHJ1ZQoKc3RlcHM6CiAgLSBpZDogcmVzcG9uZAogICAgY2FsbDoKICAgICAgdGFyZ2V0OiBwcmltYXJ5QWdlbnQKICAgICAgaW5wdXQ6IG51bGwKICAgICAgY29udGV4dDoKICAgICAgICBjb252ZXJzYXRpb246CiAgICAgICAgICAkZXhwcjogaW50ZXJhY3Rpb24uY29udmVyc2F0aW9uCgpvdXRwdXQ6CiAgJGV4cHI6IHN0ZXBzLnJlc3BvbmQub3V0cHV0Cg==",
+          "digest": "sha256:9bf63ab456d017ea5205b044b55d0eec7fab7c806628c9053a51477ef0b53fe6",
           "locator": "base/workflow.yaml",
-          "size": 872
+          "size": 886
         },
         {
           "content": "dHlwZTogcGx1Z2luCm5hbWU6IGNvcmUtd29ya2Zsb3dzCmRpc3BsYXlOYW1lOiBDb3JlIFdvcmtmbG93cwpkZXNjcmlwdGlvbjogQXBwbGljYXRpb24tcHJvdmlkZWQgV29ya2Zsb3cgQXJ0aWZhY3RzLgoKbWVtYmVyczoKICAtIHR5cGU6IHdvcmtmbG93CiAgICBuYW1lOiBiYXNlCiAgICBsb2NhdG9yOiBiYXNlL3dvcmtmbG93LnlhbWw=",
@@ -146,7 +146,7 @@
           "size": 191
         }
       ],
-      "fingerprint": "sha256:d961ab58c448b864c8e1c17a6e6d54d91458abd7e53b0df1ef09638e0708c267"
+      "fingerprint": "sha256:aeae70c46a539920ca9441d5e857c46f76e09f087e34fc0762d8e290266d6821"
     }
   ]
 }
