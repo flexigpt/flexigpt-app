@@ -258,6 +258,12 @@ func (v *validator) attachmentDestination(
 	if err := validateName("Workflow attachment destination", name); err != nil {
 		return err
 	}
+	if name == "sharedMessage" {
+		return invalid(
+			"attachment destination %q is reserved for the shared user message",
+			name,
+		)
+	}
 	if err := storeSpec.ValidateOptionalText(
 		"Workflow attachment destination display name",
 		value.DisplayName,

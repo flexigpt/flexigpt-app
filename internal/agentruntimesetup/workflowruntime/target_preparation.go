@@ -53,14 +53,17 @@ func (a *Admission) workflowOwnerModel(
 		}
 	}
 
-	s, err := a.applicationDefaultModel(ctx)
+	selection, err := a.applicationDefaultModel(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if selection == nil {
+		return nil, nil
 	}
 	m, err := contributionruntime.PinArtifactSelection(
 		ctx,
 		a.artifacts,
-		*s,
+		*selection,
 	)
 	if err != nil {
 		return nil, err

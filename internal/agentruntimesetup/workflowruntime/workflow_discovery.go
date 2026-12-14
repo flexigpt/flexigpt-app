@@ -19,8 +19,10 @@ import (
 
 const (
 	workflowDisplayName       = "Workflow"
+	chatWorkflowDisplayName   = "Chat Workflow"
 	effectiveModelDisplayName = "Effective Model"
 	workflowPreparationSource = "Workflow preparation"
+	inputPathAttachments      = "attachments"
 )
 
 type WorkflowOptionAvailability string
@@ -168,6 +170,9 @@ type WorkflowEntryAttachmentDestination struct {
 	Default     bool                                                 `json:"default,omitempty"`
 	Cardinality workflowsessionRuntime.WorkflowAttachmentCardinality `json:"cardinality"`
 	Modes       []string                                             `json:"modes,omitempty"`
+
+	// Interaction applies only to workflow-data destinations. The implicit
+	// shared-message destination is identified by Kind and omits this field.
 	Interaction workflowsessionRuntime.WorkflowAttachmentInteraction `json:"interaction,omitempty"`
 }
 
@@ -393,8 +398,8 @@ func NewStaticWorkflowCatalog(
 	return &StaticWorkflowCatalog{
 		options: []WorkflowCatalogOption{{
 			Workflow:     defaultWorkflow,
-			DisplayName:  "Base Workflow",
-			Description:  "A standard conversation response.",
+			DisplayName:  chatWorkflowDisplayName,
+			Description:  "A standard chat response.",
 			Availability: WorkflowOptionAvailabilityAvailable,
 			IsDefault:    true,
 		}},
@@ -732,7 +737,7 @@ func (s *SessionService) PrepareWorkflowSubmission(
 				Code:     "workflow_attachment_preview_invalid",
 				Message:  attachmentErr.Error(),
 				Severity: WorkflowPreparationSeverityError,
-				Subject:  &WorkflowPreparationSubject{InputPath: "attachments"},
+				Subject:  &WorkflowPreparationSubject{InputPath: inputPathAttachments},
 			},
 		)
 		return summary, nil
@@ -888,10 +893,10 @@ func (s *SessionService) workflowSelectionForRequest(
 	explicit *WorkflowSelectionRequest,
 ) (WorkflowSelectionRequest, error) {
 	if explicit != nil {
-		return s.requestedSelection(explicit)
+		return s.requestedSelection(ctx, explicit)
 	}
 	if sessionID == "" {
-		return s.requestedSelection(nil)
+		return s.requestedSelection(ctx, nil)
 	}
 
 	current, err := s.workflow.GetWorkflowSelection(ctx, sessionID)
@@ -902,6 +907,31 @@ func (s *SessionService) workflowSelectionForRequest(
 		Workflow: current.Workflow,
 		Bindings: current.Bindings,
 	}, nil
+}
+
+// currentDefaultWorkflowSelection refreshes only the application-owned
+// default selection. Explicit caller selections retain their supplied pins.
+// Catalog lookup is advisory here. Workflow admission remains the final
+// availability and pin-validation boundary.
+func (s *SessionService) currentDefaultWorkflowSelection(
+	ctx context.Context,
+	configured basesession.ArtifactSelection,
+) basesession.ArtifactSelection {
+	options, err := s.ListWorkflowOptions(ctx)
+	if err != nil {
+		return configured
+	}
+	for _, option := range options {
+		if option.Workflow.RootID != configured.RootID ||
+			option.Workflow.ArtifactID != configured.ArtifactID {
+			continue
+		}
+		if option.Availability != WorkflowOptionAvailabilityAvailable {
+			return configured
+		}
+		return option.Workflow
+	}
+	return configured
 }
 
 func (s *SessionService) workflowCatalogOptionFor(
@@ -922,7 +952,7 @@ func (s *SessionService) workflowCatalogOptionFor(
 	displayName := workflowDisplayName
 	if selection.RootID == s.config.DefaultWorkflow.RootID &&
 		selection.ArtifactID == s.config.DefaultWorkflow.ArtifactID {
-		displayName = "Base Workflow"
+		displayName = chatWorkflowDisplayName
 	}
 	return WorkflowCatalogOption{
 		Workflow:     selection,
@@ -945,7 +975,7 @@ func (s *SessionService) workflowEntryPresentation(
 
 	messageWorkflow := WorkflowCatalogOption{
 		Workflow:           ordinary,
-		DisplayName:        "Message workflow",
+		DisplayName:        chatWorkflowDisplayName,
 		Availability:       WorkflowOptionAvailabilityUnavailable,
 		AvailabilityReason: "The configured ordinary-message Workflow is unavailable.",
 	}
@@ -1002,6 +1032,18 @@ func (s *SessionService) effectiveWorkflowBindings(
 	return bindings
 }
 
+func workflowSharedMessageAttachmentDestination() WorkflowEntryAttachmentDestination {
+	return WorkflowEntryAttachmentDestination{
+		Key:         string(WorkflowAttachmentDestinationSharedMessage),
+		DisplayName: "Shared message",
+		Description: "Attach to the user message.",
+		Kind:        WorkflowAttachmentDestinationSharedMessage,
+		Default:     true,
+		Cardinality: workflowsessionRuntime.WorkflowAttachmentCardinalityMany,
+		Modes:       []string{"text", "image", "file"},
+	}
+}
+
 func workflowEntryDescriptionFromProgram(
 	option WorkflowCatalogOption,
 	program workflowsessionRuntime.WorkflowProgram,
@@ -1009,21 +1051,12 @@ func workflowEntryDescriptionFromProgram(
 	destinations []WorkflowEntryDestination,
 ) WorkflowEntryDescription {
 	output := WorkflowEntryDescription{
-		Workflow:     option,
-		Bindings:     bindings,
-		Destinations: destinations,
-		AttachmentDestinations: []WorkflowEntryAttachmentDestination{{
-			Key:         string(WorkflowAttachmentDestinationSharedMessage),
-			DisplayName: "Shared message",
-			Description: "Attach to the conversation message.",
-			Kind:        WorkflowAttachmentDestinationSharedMessage,
-			Default:     true,
-			Cardinality: workflowsessionRuntime.WorkflowAttachmentCardinalityMany,
-			Modes:       []string{"text", "image", "file"},
-			Interaction: "conversation",
-		}},
-		Participants: []WorkflowEntryParticipant{},
-		Triggers:     []WorkflowEntryTrigger{},
+		Workflow:               option,
+		Bindings:               bindings,
+		Destinations:           destinations,
+		AttachmentDestinations: []WorkflowEntryAttachmentDestination{workflowSharedMessageAttachmentDestination()},
+		Participants:           []WorkflowEntryParticipant{},
+		Triggers:               []WorkflowEntryTrigger{},
 	}
 
 	for _, destination := range program.Attachments {
@@ -1079,7 +1112,7 @@ func unavailableWorkflowEntryDescription(
 		Participants:           []WorkflowEntryParticipant{},
 		Destinations:           []WorkflowEntryDestination{},
 		Bindings:               []WorkflowBindingDescriptor{},
-		AttachmentDestinations: []WorkflowEntryAttachmentDestination{},
+		AttachmentDestinations: []WorkflowEntryAttachmentDestination{workflowSharedMessageAttachmentDestination()},
 		Triggers:               []WorkflowEntryTrigger{},
 	}
 }
@@ -2197,12 +2230,25 @@ func workflowPreparationAttachmentEligibility(
 		}
 	}
 
-	if input.Message != nil {
+	messageInput, workflowInputs, splitErr := splitWorkflowAttachmentSubmissionInputs(
+		input.Message,
+		input.Attachments,
+	)
+	if splitErr != nil {
+		return output, []WorkflowPreparationDiagnostic{{
+			Code:     "workflow_attachment_destination_invalid",
+			Message:  splitErr.Error(),
+			Severity: WorkflowPreparationSeverityError,
+			Subject:  &WorkflowPreparationSubject{InputPath: inputPathAttachments},
+		}}
+	}
+
+	if messageInput != nil {
 		if sharedIndex, found := index[string(WorkflowAttachmentDestinationSharedMessage)]; found {
 			value := &output[sharedIndex]
-			value.AttachmentCount = len(input.Message.Attachments)
+			value.AttachmentCount = len(messageInput.Attachments)
 			value.SourceReferenceCount = len(
-				input.Message.AttachmentReferences,
+				messageInput.AttachmentReferences,
 			)
 			if value.AttachmentCount != 0 ||
 				value.SourceReferenceCount != 0 {
@@ -2215,9 +2261,9 @@ func workflowPreparationAttachmentEligibility(
 	previewInputs := make(
 		[]workflowsessionRuntime.WorkflowAttachmentInput,
 		0,
-		len(input.Attachments),
+		len(workflowInputs),
 	)
-	for _, value := range input.Attachments {
+	for _, value := range workflowInputs {
 		previewInputs = append(
 			previewInputs,
 			workflowsessionRuntime.WorkflowAttachmentInput{
@@ -2242,7 +2288,7 @@ func workflowPreparationAttachmentEligibility(
 			Code:     "workflow_attachment_destination_invalid",
 			Message:  assessmentErr.Error(),
 			Severity: WorkflowPreparationSeverityError,
-			Subject:  &WorkflowPreparationSubject{InputPath: "attachments"},
+			Subject:  &WorkflowPreparationSubject{InputPath: inputPathAttachments},
 		}}
 	}
 
@@ -2302,7 +2348,7 @@ func workflowPreparationAttachmentEligibility(
 			Message:  value.Reason,
 			Severity: WorkflowPreparationSeverityError,
 			Subject: &WorkflowPreparationSubject{
-				InputPath: "attachments/" + value.Destination,
+				InputPath: inputPathAttachments + "/" + value.Destination,
 			},
 		})
 	}

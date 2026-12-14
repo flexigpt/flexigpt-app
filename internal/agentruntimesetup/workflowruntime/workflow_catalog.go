@@ -132,6 +132,38 @@ func (c *ArtifactWorkflowCatalog) ListWorkflowOptions(
 		options = append(options, option)
 	}
 	if !defaultFound {
+		// Catalog indexing can lag built-in hydration. The configured default
+		// is an application dependency, so check its Artifact directly before
+		// presenting it as unavailable.
+		defaultRef := artifactModel.ArtifactRef{
+			RootID: rootModel.RootID(
+				c.defaultWorkflow.RootID,
+			),
+			ArtifactID: artifactModel.ArtifactID(
+				c.defaultWorkflow.ArtifactID,
+			),
+		}
+		defaultValues, defaultErr := c.artifacts.GetMany(
+			ctx,
+			[]artifactModel.ArtifactRef{defaultRef},
+		)
+		if defaultErr == nil && len(defaultValues) == 1 {
+			value := defaultValues[0]
+			if value.Ref() == defaultRef &&
+				value.Kind == artifactModel.ArtifactKind(
+					declaration.TypeWorkflow,
+				) {
+				option := workflowCatalogOptionFromArtifact(
+					value,
+					c.defaultWorkflow,
+				)
+				option.IsDefault = true
+				options = append(options, option)
+				defaultFound = true
+			}
+		}
+	}
+	if !defaultFound {
 		options = append(options, WorkflowCatalogOption{
 			Workflow:           c.defaultWorkflow,
 			DisplayName:        "Default Workflow",

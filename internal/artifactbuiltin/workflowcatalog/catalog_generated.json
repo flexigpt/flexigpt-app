@@ -41,8 +41,8 @@
                       "kind": "agent"
                     }
                   },
-                  "description": "Built-in foreground Session workflow for ordinary Agent chat.",
-                  "displayName": "Base Workflow",
+                  "description": "Built-in foreground Session workflow for ordinary chat.",
+                  "displayName": "Chat Workflow",
                   "inputSchema": true,
                   "labels": {
                     "category": "core"
@@ -84,9 +84,9 @@
                   },
                   "type": "workflow"
                 },
-                "description": "Built-in foreground Session workflow for ordinary Agent chat.",
-                "digest": "sha256:2ee9d1c966d2a013ef1b3309eb2f6cb00017e4ab5a474e537570bf37c0d2b703",
-                "displayName": "Base Workflow",
+                "description": "Built-in foreground Session workflow for ordinary chat.",
+                "digest": "sha256:d7996b7404cfd27e7ecb5e1f97b8dea4fa1f18ad9b1b5cd1ea5fe4642586602a",
+                "displayName": "Chat Workflow",
                 "kind": "workflow",
                 "labels": {
                   "category": "core"
@@ -97,7 +97,7 @@
               }
             }
           ],
-          "digest": "sha256:4cc8fdc3276f4ed3608cb3f43f45b3d4db830ed08e9c69a6cd91bb609ed1f699",
+          "digest": "sha256:c62b75bf2beeb28e191902ee40ff38c3e42126ab2ba3f05843533a7eeb980fb9",
           "locator": "base/workflow.yaml"
         },
         {
@@ -134,10 +134,10 @@
       "embeddedRoot": "core-workflows",
       "files": [
         {
-          "content": "YXBpVmVyc2lvbjogdjEKdHlwZTogd29ya2Zsb3cKbmFtZTogYmFzZQpkaXNwbGF5TmFtZTogQmFzZSBXb3JrZmxvdwpkZXNjcmlwdGlvbjogQnVpbHQtaW4gZm9yZWdyb3VuZCBTZXNzaW9uIHdvcmtmbG93IGZvciBvcmRpbmFyeSBBZ2VudCBjaGF0LgpsYWJlbHM6CiAgY2F0ZWdvcnk6IGNvcmUKCmlucHV0U2NoZW1hOiB0cnVlCm91dHB1dFNjaGVtYTogdHJ1ZQoKYmluZGluZ3M6CiAgcHJpbWFyeUFnZW50OgogICAga2luZDogYWdlbnQKICAgIGFsbG93T3ZlcnJpZGU6IHRydWUKICAgIGRlZmF1bHQ6CiAgICAgIGtpbmQ6IGFnZW50CiAgICAgIHJlZjogYmFzZQogICAgICBzY29wZTogYnVpbHRpbgogICAgaW50ZXJmYWNlOgogICAgICBpbnB1dFNjaGVtYTogdHJ1ZQogICAgICBvdXRwdXRTY2hlbWE6IHRydWUKICAgICAgbW9kZXM6CiAgICAgICAgLSBpbnZva2UKICAgICAgY29udGV4dDoKICAgICAgICBjb252ZXJzYXRpb246IHRydWUKCnRhcmdldHM6CiAgcHJpbWFyeUFnZW50OgogICAga2luZDogYWdlbnQKICAgIGJpbmRpbmc6IHByaW1hcnlBZ2VudAogICAgaW50ZXJmYWNlOgogICAgICBpbnB1dFNjaGVtYTogdHJ1ZQogICAgICBvdXRwdXRTY2hlbWE6IHRydWUKICAgICAgbW9kZXM6CiAgICAgICAgLSBpbnZva2UKICAgICAgY29udGV4dDoKICAgICAgICBjb252ZXJzYXRpb246IHRydWUKCnN0ZXBzOgogIC0gaWQ6IHJlc3BvbmQKICAgIGNhbGw6CiAgICAgIHRhcmdldDogcHJpbWFyeUFnZW50CiAgICAgIGlucHV0OiBudWxsCiAgICAgIGNvbnRleHQ6CiAgICAgICAgY29udmVyc2F0aW9uOgogICAgICAgICAgJGV4cHI6IGludGVyYWN0aW9uLmNvbnZlcnNhdGlvbgoKb3V0cHV0OgogICRleHByOiBzdGVwcy5yZXNwb25kLm91dHB1dAo=",
-          "digest": "sha256:4cc8fdc3276f4ed3608cb3f43f45b3d4db830ed08e9c69a6cd91bb609ed1f699",
+          "content": "YXBpVmVyc2lvbjogdjEKdHlwZTogd29ya2Zsb3cKbmFtZTogYmFzZQpkaXNwbGF5TmFtZTogQ2hhdCBXb3JrZmxvdwpkZXNjcmlwdGlvbjogQnVpbHQtaW4gZm9yZWdyb3VuZCBTZXNzaW9uIHdvcmtmbG93IGZvciBvcmRpbmFyeSBjaGF0LgpsYWJlbHM6CiAgY2F0ZWdvcnk6IGNvcmUKCmlucHV0U2NoZW1hOiB0cnVlCm91dHB1dFNjaGVtYTogdHJ1ZQoKYmluZGluZ3M6CiAgcHJpbWFyeUFnZW50OgogICAga2luZDogYWdlbnQKICAgIGFsbG93T3ZlcnJpZGU6IHRydWUKICAgIGRlZmF1bHQ6CiAgICAgIGtpbmQ6IGFnZW50CiAgICAgIHJlZjogYmFzZQogICAgICBzY29wZTogYnVpbHRpbgogICAgaW50ZXJmYWNlOgogICAgICBpbnB1dFNjaGVtYTogdHJ1ZQogICAgICBvdXRwdXRTY2hlbWE6IHRydWUKICAgICAgbW9kZXM6CiAgICAgICAgLSBpbnZva2UKICAgICAgY29udGV4dDoKICAgICAgICBjb252ZXJzYXRpb246IHRydWUKCnRhcmdldHM6CiAgcHJpbWFyeUFnZW50OgogICAga2luZDogYWdlbnQKICAgIGJpbmRpbmc6IHByaW1hcnlBZ2VudAogICAgaW50ZXJmYWNlOgogICAgICBpbnB1dFNjaGVtYTogdHJ1ZQogICAgICBvdXRwdXRTY2hlbWE6IHRydWUKICAgICAgbW9kZXM6CiAgICAgICAgLSBpbnZva2UKICAgICAgY29udGV4dDoKICAgICAgICBjb252ZXJzYXRpb246IHRydWUKCnN0ZXBzOgogIC0gaWQ6IHJlc3BvbmQKICAgIGNhbGw6CiAgICAgIHRhcmdldDogcHJpbWFyeUFnZW50CiAgICAgIGlucHV0OiBudWxsCiAgICAgIGNvbnRleHQ6CiAgICAgICAgY29udmVyc2F0aW9uOgogICAgICAgICAgJGV4cHI6IGludGVyYWN0aW9uLmNvbnZlcnNhdGlvbgoKb3V0cHV0OgogICRleHByOiBzdGVwcy5yZXNwb25kLm91dHB1dAo=",
+          "digest": "sha256:c62b75bf2beeb28e191902ee40ff38c3e42126ab2ba3f05843533a7eeb980fb9",
           "locator": "base/workflow.yaml",
-          "size": 878
+          "size": 872
         },
         {
           "content": "dHlwZTogcGx1Z2luCm5hbWU6IGNvcmUtd29ya2Zsb3dzCmRpc3BsYXlOYW1lOiBDb3JlIFdvcmtmbG93cwpkZXNjcmlwdGlvbjogQXBwbGljYXRpb24tcHJvdmlkZWQgV29ya2Zsb3cgQXJ0aWZhY3RzLgoKbWVtYmVyczoKICAtIHR5cGU6IHdvcmtmbG93CiAgICBuYW1lOiBiYXNlCiAgICBsb2NhdG9yOiBiYXNlL3dvcmtmbG93LnlhbWw=",
@@ -146,7 +146,7 @@
           "size": 191
         }
       ],
-      "fingerprint": "sha256:c550f104ef312ecd5f2e8138647234d8b01bca6e78393bf9c86d4c4f382ca2b0"
+      "fingerprint": "sha256:d961ab58c448b864c8e1c17a6e6d54d91458abd7e53b0df1ef09638e0708c267"
     }
   ]
 }

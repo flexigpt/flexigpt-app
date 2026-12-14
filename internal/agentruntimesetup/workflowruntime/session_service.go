@@ -55,6 +55,9 @@ type WorkflowAttachmentSubmissionInput struct {
 	Destination          string                                  `json:"destination"`
 	Attachments          []attachmentRuntime.AttachmentHandle    `json:"attachments,omitempty"`
 	AttachmentReferences []attachmentRuntime.AttachmentReference `json:"attachmentReferences,omitempty"`
+
+	// Destination "sharedMessage" is the implicit user-message destination.
+	// Other destination values are explicit Workflow data destinations.
 }
 
 type SubmitInput struct {
@@ -435,7 +438,7 @@ func (s *SessionService) CreateSession(
 	if err := command.Meta.Validate(); err != nil {
 		return nil, err
 	}
-	selection, err := s.requestedSelection(command.Workflow)
+	selection, err := s.requestedSelection(ctx, command.Workflow)
 	if err != nil {
 		return nil, err
 	}
@@ -1582,7 +1585,19 @@ func (s *SessionService) submit(
 		preparedSessionDefaults = &preparedDefaults
 	}
 
-	messageInput := command.Input.Message
+	messageInput, workflowAttachmentSubmissions, attachmentInputErr := splitWorkflowAttachmentSubmissionInputs(
+		command.Input.Message,
+		command.Input.Attachments,
+	)
+	if attachmentInputErr != nil {
+		return preparationRejectedReceipt(
+			command.Meta,
+			command.SessionID,
+			SessionCommandRejectionOwnerWorkflow,
+			attachmentInputErr,
+		), nil
+	}
+
 	if command.ResultSource != nil {
 		if messageInput == nil {
 			return nil, errors.New(
@@ -1736,7 +1751,7 @@ func (s *SessionService) submit(
 		ctx,
 		command.SessionID,
 		command.Meta.ID,
-		command.Input.Attachments,
+		workflowAttachmentSubmissions,
 	)
 	if err != nil {
 		return preparationRejectedReceipt(
@@ -1970,8 +1985,10 @@ func (s *SessionService) executionForReplacement(
 }
 
 func (s *SessionService) requestedSelection(
+	ctx context.Context,
 	value *WorkflowSelectionRequest,
 ) (WorkflowSelectionRequest, error) {
+	usingConfiguredDefault := value == nil
 	if value == nil {
 		if s.config.DefaultWorkflow.RootID == "" ||
 			s.config.DefaultWorkflow.ArtifactID == "" {
@@ -1985,6 +2002,12 @@ func (s *SessionService) requestedSelection(
 	}
 	if err := value.Validate(); err != nil {
 		return WorkflowSelectionRequest{}, err
+	}
+	if usingConfiguredDefault {
+		value.Workflow = s.currentDefaultWorkflowSelection(
+			ctx,
+			value.Workflow,
+		)
 	}
 
 	return WorkflowSelectionRequest{
