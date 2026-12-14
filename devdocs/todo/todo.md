@@ -22,22 +22,32 @@
 
 - [ ] docs should go as a link into the settings gear. ideally we want docs to be on website I think now, rather than in app at some point. better ux and more frequent updates may be possible there.
 
-bugs:
-
-- [ ] need model name nad reasoning/temp somewhere when composer is hidden, better at message botton near streaming. after streaming it is ok to not show.
-- [ ] as i type the workflow composer checks model requirements again and again.
-- [ ] there is some use shared settings for default and multi row options and shared settings row that shows some execution limits and what not and bindings and something. most of these are never going to be overridden, we had a advanced param modal for workflow, we shoudl have some advanced control small button near selected workflow and then if someoen needs one can change all these settings etc in modal
-- [ ] in the agent and workflow etc in the selections, non-app dropdown is used. its the OS select div, need to use actual app dropdown. also there is a soemthing like "default agent/workflow" "selected agent/workflow", some unavialaible things, etc to select from. we need proper names etc
-- [ ] i think showing default as actually whate-ever is the actual default and nto somm arbitrary row of default, is missing. may need better ux there.
-- [ ] In execution destinations, simiarlly there are agent rows which are all same i.e has name "Agent" and not actaully agent name.
-- [ ] there is something like: "Editing named settings for PrimaryAgent. These controls affect this destination only." what?? how does user know any of this??
-- [ ] "execution limits, seem to be more prominent than needed? seems like lot of internal things are bubbling to user.
-- [ ] it says "workflow accepted, workflow preperation is continuing" ?? "Execution accepted. Preparing the authoritative workflow state…" ?? why show this? what do we achieve? and it is at top withotu any activity window? as soon as user sends a message, its activity bubble needs to occur? if a workflow is selectable means it was prepared and sent? what are we preparing again? why ui needs to do anything? it needs to send the workflow to backend for processing? Also, CPU is 100% here, seems some busy loop.
-- [ ] "invalid workflow session event" logs are there one sampel error logs is below.
-
 new:
 
 - [ ] submit blocks when we send looks like i.e the composer doesnt close and activity window does not appear immediatly. UI should submit to backend immediatly and then backend can take as much time as needed for the request? may be UI is doing soem unncessary stuff or waiting on backend to return response or something?
+- [ ] there is something like "using effective model". it shoudl nto be there. in the model dropdown only itshoudlbe a badge that it is default or whatever, thats it. it is already there inside the dropdown as application default or session etc today. only that is enough, no extra row element is needed.
+- [ ] a flat row will work, no need for multi row header above the composer. there are not a lot of things. things that were there before right now we have even removed verbosity and agent is repalced with workflow.
+- [ ] advanced workflwo and advanced model settings. both should be separate and in proper palces. only workflow thigns in workflow and model things in model. both advanced buttons can be jsut near the dropdown base of mdoel and workflow and it shoudl open the mdoal directly. whatever info is there in the drodown, shoudl not be there in the modal.
+- [ ] now i think we need a agents dropdown too jsut beside workflow and before model as in most usecases we will have a active agent. we can have all agent specific things there. only so that nothing is outside. layout etc shoudl be simiarl to others and agent settings shoudl be visible properly in dropdown only.
+- [ ] there is a starting your request display at top for some reason. it should nto be at top or something and no special box or anything. it shoudl be in message footer, we should be showing user message imemdiatly and then its footer we can have "sending/preparing" etc and then when assistant starts streamign we cna have streaming etc like now.
+- error log. no successful roundtrip yet.:
+- [Error] WorkflowSession snapshot observer failed:
+  TypeError: null is not an object (evaluating 'snapshot.turns')
+  indexTurns — base_projection.ts:92
+  projectSessionSnapshotToConversation — base_projection.ts:811
+  (anonymous function) — use_chats_controller.ts:446
+  (anonymous function) — use_chats_controller.ts:426
+  (anonymous function) — use_chats_controller.ts:441
+  (anonymous function) — use_chats_controller.ts:538
+  emit — workflowsession_management.ts:1000
+  refreshSession — workflowsession_management.ts:488
+  emit (workflowsession_management.ts:684)
+  refreshSession (workflowsession_management.ts:305)
+
+below were fixed, but verify these are addressed too:
+
+- [ ] need model name nad reasoning/temp somewhere when composer is hidden, better at message botton near streaming. after streaming it is ok to not show.
+- [ ] as i type the workflow composer checks model requirements again and again. there is still some high cpu.
 
 ## M-n
 
