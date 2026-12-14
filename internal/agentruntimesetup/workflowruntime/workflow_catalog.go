@@ -24,6 +24,21 @@ type ArtifactWorkflowCatalog struct {
 	catalog         catalog.API
 	artifacts       artifact.API
 	defaultWorkflow basesession.ArtifactSelection
+	defaultResolver WorkflowDefaultResolver
+}
+
+type ArtifactWorkflowCatalogOption func(*ArtifactWorkflowCatalog)
+
+// WithDefaultWorkflowResolver makes catalog default marking use the current
+// user-preference and logical-name fallback resolution path.
+func WithDefaultWorkflowResolver(
+	value WorkflowDefaultResolver,
+) ArtifactWorkflowCatalogOption {
+	return func(catalog *ArtifactWorkflowCatalog) {
+		if catalog != nil {
+			catalog.defaultResolver = value
+		}
+	}
 }
 
 func NewArtifactWorkflowCatalog(
@@ -31,6 +46,7 @@ func NewArtifactWorkflowCatalog(
 	cat catalog.API,
 	artifacts artifact.API,
 	defaultWorkflow basesession.ArtifactSelection,
+	options ...ArtifactWorkflowCatalogOption,
 ) (*ArtifactWorkflowCatalog, error) {
 	if roots == nil || cat == nil || artifacts == nil {
 		return nil, errors.New(
@@ -41,12 +57,18 @@ func NewArtifactWorkflowCatalog(
 		return nil, err
 	}
 
-	return &ArtifactWorkflowCatalog{
+	output := &ArtifactWorkflowCatalog{
 		roots:           roots,
 		catalog:         cat,
 		artifacts:       artifacts,
 		defaultWorkflow: defaultWorkflow,
-	}, nil
+	}
+	for _, option := range options {
+		if option != nil {
+			option(output)
+		}
+	}
+	return output, nil
 }
 
 func (c *ArtifactWorkflowCatalog) ListWorkflowOptions(
@@ -54,6 +76,11 @@ func (c *ArtifactWorkflowCatalog) ListWorkflowOptions(
 ) ([]WorkflowCatalogOption, error) {
 	if c == nil || c.roots == nil || c.catalog == nil || c.artifacts == nil {
 		return nil, errors.New("workflow artifact catalog is unavailable")
+	}
+
+	defaultWorkflow, hasDefault, err := c.effectiveDefaultWorkflow(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	rootValues, err := c.roots.List(ctx)
@@ -124,23 +151,26 @@ func (c *ArtifactWorkflowCatalog) ListWorkflowOptions(
 
 		option := workflowCatalogOptionFromArtifact(
 			value,
-			c.defaultWorkflow,
+			defaultWorkflow,
 		)
 		if option.IsDefault {
 			defaultFound = true
 		}
 		options = append(options, option)
 	}
-	if !defaultFound {
+
+	// Catalog indexing can lag built-in hydration. A current resolved default
+	// can still be read directly by its selected Artifact reference.
+	if hasDefault && !defaultFound {
 		// Catalog indexing can lag built-in hydration. The configured default
 		// is an application dependency, so check its Artifact directly before
 		// presenting it as unavailable.
 		defaultRef := artifactModel.ArtifactRef{
 			RootID: rootModel.RootID(
-				c.defaultWorkflow.RootID,
+				defaultWorkflow.RootID,
 			),
 			ArtifactID: artifactModel.ArtifactID(
-				c.defaultWorkflow.ArtifactID,
+				defaultWorkflow.ArtifactID,
 			),
 		}
 		defaultValues, defaultErr := c.artifacts.GetMany(
@@ -155,22 +185,12 @@ func (c *ArtifactWorkflowCatalog) ListWorkflowOptions(
 				) {
 				option := workflowCatalogOptionFromArtifact(
 					value,
-					c.defaultWorkflow,
+					defaultWorkflow,
 				)
 				option.IsDefault = true
 				options = append(options, option)
-				defaultFound = true
 			}
 		}
-	}
-	if !defaultFound {
-		options = append(options, WorkflowCatalogOption{
-			Workflow:           c.defaultWorkflow,
-			DisplayName:        "Default Workflow",
-			Availability:       WorkflowOptionAvailabilityUnavailable,
-			AvailabilityReason: "Configured default Workflow is unavailable.",
-			IsDefault:          true,
-		})
 	}
 
 	sort.Slice(options, func(left, right int) bool {
@@ -186,6 +206,29 @@ func (c *ArtifactWorkflowCatalog) ListWorkflowOptions(
 			options[right].Workflow.CanonicalKey()
 	})
 	return options, nil
+}
+
+func (c *ArtifactWorkflowCatalog) effectiveDefaultWorkflow(
+	ctx context.Context,
+) (basesession.ArtifactSelection, bool, error) {
+	if c == nil || c.defaultResolver == nil {
+		return c.defaultWorkflow, true, nil
+	}
+
+	value, err := c.defaultResolver.ResolveDefaultWorkflow(ctx)
+	if err != nil {
+		if errors.Is(err, ErrDefaultWorkflowUnavailable) {
+			return basesession.ArtifactSelection{}, false, nil
+		}
+		return basesession.ArtifactSelection{}, false, err
+	}
+	if value == nil {
+		return basesession.ArtifactSelection{}, false, nil
+	}
+	if err := basesession.ValidateArtifactSelection(*value); err != nil {
+		return basesession.ArtifactSelection{}, false, err
+	}
+	return *value, true, nil
 }
 
 func workflowCatalogOptionFromArtifact(

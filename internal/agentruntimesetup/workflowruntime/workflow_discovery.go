@@ -967,7 +967,16 @@ func (s *SessionService) workflowEntryPresentation(
 ) (WorkflowEntryPresentation, error) {
 	ordinary := s.config.OrdinaryMessageWorkflow
 	if ordinary.RootID == "" && ordinary.ArtifactID == "" {
-		ordinary = s.config.DefaultWorkflow
+		if s.config.DefaultWorkflow.RootID != "" ||
+			s.config.DefaultWorkflow.ArtifactID != "" {
+			ordinary = s.config.DefaultWorkflow
+		} else {
+			resolved, err := s.resolveDefaultWorkflow(ctx)
+			if err != nil {
+				return WorkflowEntryPresentation{}, err
+			}
+			ordinary = resolved
+		}
 	}
 	if err := basesession.ValidateArtifactSelection(ordinary); err != nil {
 		return WorkflowEntryPresentation{}, err

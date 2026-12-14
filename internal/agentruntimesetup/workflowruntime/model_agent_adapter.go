@@ -295,11 +295,10 @@ func (a *ModelAgentInvocationAdapter) prepareWorkflowAgentCallInvocation(
 			"workflow agent contribution facts differ from the selected agent",
 		)
 	}
-	if value.Model == nil {
-		return basesession.PreparedContributionPlan{}, errors.New(
-			"workflow agent target has no prepared model contribution",
-		)
-	}
+
+	// An Agent can intentionally contain no Model member. Workflow admission
+	// detects this result and retries preparation with the application Model
+	// fallback. Do not reject before that fallback boundary can run.
 	return value, nil
 }
 

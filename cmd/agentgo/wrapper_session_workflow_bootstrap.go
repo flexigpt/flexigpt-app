@@ -48,6 +48,7 @@ type WorkflowSessionParams struct {
 	// an application chooses another Workflow as its default launch process.
 	// Empty retains the DefaultWorkflow fallback for existing composition.
 	OrdinaryMessageWorkflow basesession.ArtifactSelection
+	DefaultWorkflowResolver workflowruntime.WorkflowDefaultResolver
 	Catalog                 workflowruntime.WorkflowCatalog
 }
 
@@ -176,6 +177,7 @@ func InitComposedWorkflowSessionRuntime(
 		workflowruntime.SessionServiceConfig{
 			DefaultWorkflow:         params.DefaultWorkflow,
 			OrdinaryMessageWorkflow: params.OrdinaryMessageWorkflow,
+			DefaultWorkflowResolver: params.DefaultWorkflowResolver,
 			Catalog:                 catalog,
 		},
 	)

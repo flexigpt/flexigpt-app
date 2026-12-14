@@ -8,15 +8,15 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntimesetup/workflowruntime"
 	"github.com/flexigpt/flexigpt-app/internal/artifactbuiltin/toolcatalog"
-	"github.com/flexigpt/flexigpt-app/internal/artifactbuiltin/workflowcatalog"
 	installFlow "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/flow/install"
 	rootModel "github.com/flexigpt/flexigpt-app/internal/artifactory-go/store/root/model"
 	"github.com/flexigpt/flexigpt-app/internal/artifactsetup"
 	"github.com/flexigpt/flexigpt-app/internal/artifactsetup/agentpreferences"
+	"github.com/flexigpt/flexigpt-app/internal/artifactsetup/llmsupport"
 	"github.com/flexigpt/flexigpt-app/internal/artifactsetup/topology"
+	"github.com/flexigpt/flexigpt-app/internal/artifactsetup/workflowpreferences"
 	"github.com/flexigpt/flexigpt-app/internal/artifactsetup/workspace"
 	"github.com/flexigpt/flexigpt-app/internal/artifactsetup/workspacepreferences"
 	"github.com/flexigpt/flexigpt-app/internal/sessionstore"
@@ -323,6 +323,15 @@ func (a *App) initManagers() {
 	if err != nil {
 		panic(
 			"failed to initialize managers: Workspace preference store initialization failed\n" +
+				err.Error(),
+		)
+	}
+	workflowPreferences, err := workflowpreferences.New(
+		artifactComposition.StoreOverlays,
+	)
+	if err != nil {
+		panic(
+			"failed to initialize managers: Workflow preference store initialization failed\n" +
 				err.Error(),
 		)
 	}
@@ -772,15 +781,43 @@ func (a *App) initManagers() {
 		)
 	}
 
-	defaultWorkflow := basesession.ArtifactSelection{
-		RootID:     string(topology.BuiltinRootID()),
-		ArtifactID: workflowcatalog.BaseWorkflowArtifactID,
+	defaultWorkflowResolver, err := workflowruntime.NewDefaultWorkflowSelector(
+		artifactComposition.Catalog,
+		artifactComposition.Artifacts,
+		workflowPreferences,
+		topology.BuiltinRootID(),
+		llmsupport.DefaultWorkflowName,
+	)
+	if err != nil {
+		panic(
+			"failed to initialize managers: default Workflow selector initialization failed\n" +
+				err.Error(),
+		)
+	}
+	defaultWorkflow, err := defaultWorkflowResolver.ResolveDefaultWorkflow(
+		context.Background(),
+	)
+	if err != nil {
+		panic(
+			"failed to initialize managers: resolve default Workflow failed\n" +
+				err.Error(),
+		)
+	}
+	ordinaryMessageWorkflow, err := defaultWorkflowResolver.ResolveFallbackWorkflow(
+		context.Background(),
+	)
+	if err != nil {
+		panic(
+			"failed to initialize managers: resolve ordinary-message Workflow failed\n" +
+				err.Error(),
+		)
 	}
 	installedWorkflowCatalog, err := workflowruntime.NewArtifactWorkflowCatalog(
 		artifactComposition.Roots,
 		artifactComposition.Catalog,
 		artifactComposition.Artifacts,
-		defaultWorkflow,
+		*defaultWorkflow,
+		workflowruntime.WithDefaultWorkflowResolver(defaultWorkflowResolver),
 	)
 	if err != nil {
 		panic(
@@ -797,11 +834,13 @@ func (a *App) initManagers() {
 			Events: newWorkflowSessionRuntimeEventPublisher(
 				a.workflowSessionAPI,
 			),
-			Workflow:        workflowAdmission,
-			BaseTurns:       a.sessionRuntimeAPI.baseSessionRuntime(),
-			DirectTools:     a.sessionRuntimeAPI.directToolService(),
-			DefaultWorkflow: defaultWorkflow,
-			Catalog:         installedWorkflowCatalog,
+			Workflow:                workflowAdmission,
+			BaseTurns:               a.sessionRuntimeAPI.baseSessionRuntime(),
+			DirectTools:             a.sessionRuntimeAPI.directToolService(),
+			DefaultWorkflow:         *defaultWorkflow,
+			OrdinaryMessageWorkflow: *ordinaryMessageWorkflow,
+			DefaultWorkflowResolver: defaultWorkflowResolver,
+			Catalog:                 installedWorkflowCatalog,
 			DefaultModelResolver: newModelAggregateDefaultModelResolver(
 				a.modelAggregateAPI,
 			),

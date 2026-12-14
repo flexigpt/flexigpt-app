@@ -12,6 +12,7 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/artifactsetup/agentpreferences"
 	"github.com/flexigpt/flexigpt-app/internal/artifactsetup/registration"
 	"github.com/flexigpt/flexigpt-app/internal/artifactsetup/topology"
+	"github.com/flexigpt/flexigpt-app/internal/artifactsetup/workflowpreferences"
 	"github.com/flexigpt/flexigpt-app/internal/artifactsetup/workspace"
 	"github.com/flexigpt/flexigpt-app/internal/artifactsetup/workspacepreferences"
 	"github.com/flexigpt/flexigpt-app/internal/llmartifactory-go"
@@ -106,6 +107,7 @@ func OpenArtifactStore(
 		storeNamespaces,
 		workspacepreferences.StoreNamespaces()...,
 	)
+	storeNamespaces = append(storeNamespaces, workflowpreferences.StoreNamespaces()...)
 
 	store, err := local.Open(ctx, local.Config{
 		BaseDirectory:     baseDirectory,

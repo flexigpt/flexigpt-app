@@ -21,6 +21,18 @@
 - [ ] if same path multi diffs are there see that they are serialized top down in application too, unrelated ones can go parallelly anycase.
 - [ ] docs should go as a link into the settings gear. ideally we want docs to be on website I think now, rather than in app at some point. better ux and more frequent updates may be possible there.
 
+bugs:
+
+- [ ] as i type the workflow composer checks model requirements agian and again.
+- [ ] there is some use shared settings for default and multi row options and shared settings row that shows some execution limits and what not and bindings and something.
+- [ ] in the agent and workflow etc non app dropdown is used. its the os select. also there is a soemthing liek "default agent/workflow" "selected agent/workflow", some unavialaible things, etc to select from.
+- [ ] i think showing default as actually whateever is the actual default and nto soem arbitrary row of default, is missing. may need better ux there.
+- [ ] In execution destinations, simiarlly there are agent rows which are all same i.e has name Agent.
+- [ ] there is something like: "Editing named settings for PrimaryAgent. These controls affect this destination only." what??
+- [ ] "execution limits, seem to be more prominent than needed? seems liek lot of internal things are bubbling to user.
+- [ ] it says "workflow accepted, workflow preperation is continuing" ?? "Execution accepted. Preparing the authoritative workflow state…" ??
+- [ ] "invalid workflow session event"
+
 ## M-n
 
 - [ ] agent to agent and workflow support backend + ui.

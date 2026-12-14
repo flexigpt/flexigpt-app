@@ -42,6 +42,10 @@ const (
 	// DefaultAgentName identifies the protected built-in fallback Agent used
 	// when the application has no usable explicit Agent preference.
 	DefaultAgentName storeSpec.LogicalName = "base"
+
+	// DefaultWorkflowName identifies the protected built-in fallback Workflow
+	// used when the application has no usable explicit Workflow preference.
+	DefaultWorkflowName storeSpec.LogicalName = "base"
 )
 
 func document(

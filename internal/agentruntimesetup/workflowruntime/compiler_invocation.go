@@ -522,42 +522,13 @@ func (a *Admission) prepareWorkflowLLMInvocations(
 				}
 			case workflowsessionRuntime.WorkflowTargetAgent:
 				if target.Artifact != nil {
-					prepared, err = callPreparer.PrepareWorkflowAgentCallInvocation(
+					prepared, err = a.prepareWorkflowAgentCallInvocation(
 						ctx,
+						callPreparer,
 						*target.Artifact,
 						capturedDefaults,
 					)
 					handled = true
-					if err == nil && prepared.Model == nil {
-						fallback, fallbackErr := a.applicationDefaultModel(ctx)
-						if fallbackErr != nil {
-							return fmt.Errorf(
-								"model_selection_missing: workflow call %q application default Model: %w",
-								callSite.Path,
-								fallbackErr,
-							)
-						}
-						if fallback == nil {
-							return fmt.Errorf(
-								"model_selection_missing: workflow call %q Agent target has no effective Model selection",
-								callSite.Path,
-							)
-						}
-						fallbackPreparer, supportsFallback := callPreparer.(WorkflowAgentFallbackCallInvocationTargetAdapter)
-						if !supportsFallback {
-							return fmt.Errorf(
-								"workflow call %q cannot apply the application default Model",
-								callSite.Path,
-							)
-						}
-						prepared, err = fallbackPreparer.
-							PrepareWorkflowAgentCallInvocationWithFallback(
-								ctx,
-								*target.Artifact,
-								capturedDefaults,
-								*fallback,
-							)
-					}
 				}
 			case workflowsessionRuntime.WorkflowTargetProviderTool:
 				if target.ProviderTool != nil {
@@ -593,6 +564,64 @@ func (a *Admission) prepareWorkflowLLMInvocations(
 		call.LLMTemplate = invocation
 	}
 	return nil
+}
+
+// prepareWorkflowAgentCallInvocation uses the selected Agent first. It asks
+// for the application default Model only when neither call defaults nor the
+// Agent supplied one. This preserves explicit Model precedence.
+func (a *Admission) prepareWorkflowAgentCallInvocation(
+	ctx context.Context,
+	preparer WorkflowCallInvocationTargetAdapter,
+	agent basesession.ArtifactPin,
+	defaults basesession.InvocationDefaults,
+) (basesession.PreparedContributionPlan, error) {
+	prepared, err := preparer.PrepareWorkflowAgentCallInvocation(
+		ctx,
+		agent,
+		defaults,
+	)
+	if err != nil {
+		return basesession.PreparedContributionPlan{}, err
+	}
+	if prepared.Model != nil {
+		return prepared, nil
+	}
+
+	fallback, err := a.applicationDefaultModel(ctx)
+	if err != nil {
+		return basesession.PreparedContributionPlan{}, fmt.Errorf(
+			"model_selection_missing: application default Model: %w",
+			err,
+		)
+	}
+	if fallback == nil {
+		return basesession.PreparedContributionPlan{}, errors.New(
+			"model_selection_missing: Agent target has no effective Model selection",
+		)
+	}
+
+	fallbackPreparer, found := preparer.(WorkflowAgentFallbackCallInvocationTargetAdapter)
+	if !found {
+		return basesession.PreparedContributionPlan{}, errors.New(
+			"workflow Agent invocation adapter cannot apply the application default Model",
+		)
+	}
+	prepared, err = fallbackPreparer.
+		PrepareWorkflowAgentCallInvocationWithFallback(
+			ctx,
+			agent,
+			defaults,
+			*fallback,
+		)
+	if err != nil {
+		return basesession.PreparedContributionPlan{}, err
+	}
+	if prepared.Model == nil {
+		return basesession.PreparedContributionPlan{}, errors.New(
+			"workflow Agent fallback did not prepare a Model contribution",
+		)
+	}
+	return prepared, nil
 }
 
 func workflowCallTargetNames(

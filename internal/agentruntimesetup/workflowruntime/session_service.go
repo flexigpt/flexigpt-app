@@ -15,6 +15,9 @@ const defaultWorkflowAgentBinding = "primaryAgent"
 
 type SessionServiceConfig struct {
 	DefaultWorkflow basesession.ArtifactSelection
+	// DefaultWorkflowResolver resolves a current explicit preference or the
+	// built-in logical-name fallback for newly created Sessions.
+	DefaultWorkflowResolver WorkflowDefaultResolver
 	// OrdinaryMessageWorkflow is the backend-owned selection used by the
 	// frontend Message action. It is separate from DefaultWorkflow because an
 	// application default can be a deliberate process Workflow.
@@ -1988,32 +1991,54 @@ func (s *SessionService) requestedSelection(
 	ctx context.Context,
 	value *WorkflowSelectionRequest,
 ) (WorkflowSelectionRequest, error) {
-	usingConfiguredDefault := value == nil
 	if value == nil {
-		if s.config.DefaultWorkflow.RootID == "" ||
-			s.config.DefaultWorkflow.ArtifactID == "" {
-			return WorkflowSelectionRequest{}, errors.New(
-				"workflow selection is required because no default Workflow is configured",
-			)
+		selection, err := s.resolveDefaultWorkflow(ctx)
+		if err != nil {
+			return WorkflowSelectionRequest{}, err
 		}
 		value = &WorkflowSelectionRequest{
-			Workflow: s.config.DefaultWorkflow,
+			Workflow: selection,
 		}
 	}
 	if err := value.Validate(); err != nil {
 		return WorkflowSelectionRequest{}, err
-	}
-	if usingConfiguredDefault {
-		value.Workflow = s.currentDefaultWorkflowSelection(
-			ctx,
-			value.Workflow,
-		)
 	}
 
 	return WorkflowSelectionRequest{
 		Workflow: value.Workflow,
 		Bindings: value.Bindings,
 	}, nil
+}
+
+func (s *SessionService) resolveDefaultWorkflow(
+	ctx context.Context,
+) (basesession.ArtifactSelection, error) {
+	if s.config.DefaultWorkflowResolver != nil {
+		selection, err := s.config.DefaultWorkflowResolver.
+			ResolveDefaultWorkflow(ctx)
+		if err != nil {
+			return basesession.ArtifactSelection{}, err
+		}
+		if selection == nil {
+			return basesession.ArtifactSelection{}, errors.New(
+				"workflow selection is required because no default Workflow is available",
+			)
+		}
+		if err := basesession.ValidateArtifactSelection(*selection); err != nil {
+			return basesession.ArtifactSelection{}, err
+		}
+		return *selection, nil
+	}
+	if s.config.DefaultWorkflow.RootID == "" ||
+		s.config.DefaultWorkflow.ArtifactID == "" {
+		return basesession.ArtifactSelection{}, errors.New(
+			"workflow selection is required because no default Workflow is configured",
+		)
+	}
+	return s.currentDefaultWorkflowSelection(
+		ctx,
+		s.config.DefaultWorkflow,
+	), nil
 }
 
 func mergeSubmissionDestinationOverrides(
