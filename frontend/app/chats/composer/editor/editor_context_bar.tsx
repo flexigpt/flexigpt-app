@@ -55,9 +55,9 @@ function ModelSetupAction({
 					: 'Configure a provider and model before sending a request.');
 
 	return (
-		<div className="flex w-full justify-center">
-			<HoverTip content={description} placement="top" wrapperElement="div" wrapperClassName="w-full">
-				<Link to={destination} className={`${actionTriggerChipButtonClasses} w-full justify-center`}>
+		<div className="flex justify-center">
+			<HoverTip content={description} placement="top" wrapperElement="div">
+				<Link to={destination} className={`${actionTriggerChipButtonClasses} justify-center`}>
 					<ActionTriggerChipContent
 						icon={<FiSettings size={14} />}
 						label={label}
@@ -74,7 +74,7 @@ function ModelSetupAction({
 function ModelNotRequiredNotice() {
 	return (
 		<output
-			className="border-base-content/20 bg-base-100 text-base-content/70 flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs"
+			className="border-base-content/20 bg-base-100 text-base-content/70 flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs"
 			aria-label="A Model is not required by the selected Workflow"
 		>
 			<FiSettings size={14} aria-hidden="true" />
@@ -86,7 +86,7 @@ function ModelNotRequiredNotice() {
 function ModelRequirementNotice({ loading }: { loading: boolean }) {
 	return (
 		<output
-			className="border-base-content/20 bg-base-100 text-base-content/70 flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs"
+			className="border-base-content/20 bg-base-100 text-base-content/70 flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs"
 			aria-label={loading ? 'Checking what this workflow needs' : 'Workflow requirements are not yet available'}
 		>
 			<FiSettings size={14} aria-hidden="true" />
@@ -100,7 +100,7 @@ function AdvancedSettingsButton({ disabled, onClick }: { disabled: boolean; onCl
 		<HoverTip content="Advanced settings" placement="top">
 			<button
 				type="button"
-				className="btn btn-ghost btn-xs btn-circle shrink-0"
+				className="btn btn-ghost btn-xs btn-circle text-base-content/70 shrink-0"
 				onClick={onClick}
 				disabled={disabled}
 				aria-label="Advanced settings"
@@ -120,7 +120,7 @@ export function ContextBar({
 	onOpenModelSettings,
 	workflowSelectionDisabled = false,
 }: ContextBarProps) {
-	const modelRequirementUnknown = workflowDraft.modelRequirementLoading || workflowDraft.requiresModel === undefined;
+	const modelRequirementUnknown = workflowDraft.requiresModel === undefined;
 	const modelIsNotRequired = !modelRequirementUnknown && workflowDraft.requiresModel === false;
 	const selectedReasoningType =
 		context.selectedModel.reasoning?.type ?? context.selectedModel.requestPatch?.defaults?.reasoning?.type;
@@ -133,16 +133,16 @@ export function ContextBar({
 			? true
 			: undefined;
 	return (
-		<div className="bg-base-200 mx-1 grid min-w-0 grid-cols-1 gap-1 overflow-x-auto p-1 lg:grid-cols-2 xl:mx-4 xl:grid-cols-3">
+		<div className="bg-base-200 mx-1 flex min-w-0 items-center justify-center gap-1 overflow-x-auto p-1 xl:mx-2">
 			<div className="flex min-w-0 items-center gap-1">
-				<div className="min-w-0 flex-1">
+				<AdvancedSettingsButton disabled={workflowSelectionDisabled} onClick={onOpenWorkflowSettings} />
+				<div className="min-w-0">
 					<WorkflowSelector
 						draft={workflowDraft}
 						disabled={workflowSelectionDisabled}
 						onSelectWorkflow={onSelectWorkflow}
 					/>
 				</div>
-				<AdvancedSettingsButton disabled={workflowSelectionDisabled} onClick={onOpenWorkflowSettings} />
 			</div>
 			{hasAgentBinding ? (
 				<div className="min-w-0">
@@ -155,42 +155,31 @@ export function ContextBar({
 				</div>
 			) : null}
 
-			<div className="min-w-0">
-				<div className="flex min-w-0 items-center gap-1">
-					<div className="min-w-0 flex-1">
-						{modelIsNotRequired ? (
-							<ModelNotRequiredNotice />
-						) : context.allOptions.length > 0 ? (
-							<ModelDropdown
-								selectedModel={context.selectedModel}
-								setSelectedModel={context.handleSetSelectedModel}
-								allOptions={context.allOptions}
-								modelSelectionSource={context.modelSelectionSource}
-								onUseApplicationModel={context.useApplicationModel}
-								triggerLabelPrefix="Model"
-							/>
-						) : modelRequirementUnknown ? (
-							<ModelRequirementNotice loading={workflowDraft.modelRequirementLoading} />
-						) : (
-							<ModelSetupAction
-								unavailableReason={context.modelCatalogUnavailableReason}
-								hasCatalogError={context.modelCatalogError !== null}
-								preparationReason={workflowDraft.modelReadinessReason}
-							/>
-						)}
-					</div>
-					<AdvancedSettingsButton
-						onClick={onOpenModelSettings}
-						disabled={
-							workflowSelectionDisabled ||
-							modelIsNotRequired ||
-							modelRequirementUnknown ||
-							context.allOptions.length === 0
-						}
-					/>
+			<div className="flex min-w-0 grow items-center justify-end gap-1">
+				<div className="flex min-w-0">
+					{modelIsNotRequired ? (
+						<ModelNotRequiredNotice />
+					) : context.allOptions.length > 0 ? (
+						<ModelDropdown
+							selectedModel={context.selectedModel}
+							setSelectedModel={context.handleSetSelectedModel}
+							allOptions={context.allOptions}
+							modelSelectionSource={context.modelSelectionSource}
+							onUseApplicationModel={context.useApplicationModel}
+							triggerLabelPrefix="Model"
+						/>
+					) : modelRequirementUnknown ? (
+						<ModelRequirementNotice loading={workflowDraft.modelRequirementLoading} />
+					) : (
+						<ModelSetupAction
+							unavailableReason={context.modelCatalogUnavailableReason}
+							hasCatalogError={context.modelCatalogError !== null}
+							preparationReason={workflowDraft.modelReadinessReason}
+						/>
+					)}
 				</div>
 				{canShowModelPreferences ? (
-					<div className="mt-1 min-w-0">
+					<div className="min-w-0">
 						{selectedReasoningType === ReasoningType.HybridWithTokens ? (
 							<HybridReasoningDropdown
 								isReasoningEnabled={context.isHybridReasoningEnabled}
@@ -217,6 +206,15 @@ export function ContextBar({
 						) : null}
 					</div>
 				) : null}
+				<AdvancedSettingsButton
+					onClick={onOpenModelSettings}
+					disabled={
+						workflowSelectionDisabled ||
+						modelIsNotRequired ||
+						modelRequirementUnknown ||
+						context.allOptions.length === 0
+					}
+				/>
 			</div>
 		</div>
 	);

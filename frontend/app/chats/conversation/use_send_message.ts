@@ -24,7 +24,7 @@ import type {
 import type { WorkflowSessionCommandRetry } from '@/chats/workflowsession/workflowsession_command_retry_cache';
 import { continuationInputForTurn } from '@/attachments/session_attachment_input';
 import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
-import { sessionConfigurationForMessage, sessionTurnIsActive } from '@/chats/workflowsession/base_projection';
+import { sessionConfigurationForMessage, sessionTurnHasLiveRuntimeWork } from '@/chats/workflowsession/base_projection';
 import { WorkflowSessionAdmissionCoordinator } from '@/chats/workflowsession/workflowsession_admission';
 import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_base_intent';
 import {
@@ -39,7 +39,7 @@ import {
 } from '@/chats/workflowsession/workflowsession_commands';
 import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_intent';
 import {
-	workflowSessionHasActiveForegroundExecution,
+	workflowSessionHasLiveForegroundWork,
 	workflowSessionIsClosing,
 } from '@/chats/workflowsession/workflowsession_lifecycle';
 
@@ -67,8 +67,10 @@ function tabHasActiveWork(tab: ChatTabState): boolean {
 	return (
 		Boolean(tab.pendingAdmission) ||
 		Boolean(tab.pendingExecutionID) ||
-		sessionTurnIsActive(tab.sessionSnapshot ? selectedSessionTurn(tab.sessionSnapshot, tab.activeTurnID) : undefined) ||
-		workflowSessionHasActiveForegroundExecution(tab.workflowSessionSnapshot)
+		sessionTurnHasLiveRuntimeWork(
+			tab.sessionSnapshot ? selectedSessionTurn(tab.sessionSnapshot, tab.activeTurnID) : undefined
+		) ||
+		workflowSessionHasLiveForegroundWork(tab.workflowSessionSnapshot)
 	);
 }
 

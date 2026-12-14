@@ -144,6 +144,7 @@ interface WorkflowInputDraft {
 
 interface WorkflowModelRequirement {
 	key: string;
+	scopeKey: string;
 	loading: boolean;
 	requiresModel?: boolean;
 	modelReady?: boolean;
@@ -368,8 +369,10 @@ export function useWorkflowSessionDraft(
 	const [inputDraft, setInputDraft] = useState<WorkflowInputDraft>(() => emptyInputDraft(''));
 	const [modelRequirement, setModelRequirement] = useState<WorkflowModelRequirement>({
 		key: '',
+		scopeKey: '',
 		loading: false,
 	});
+	const [lastResolvedModelRequirement, setLastResolvedModelRequirement] = useState<WorkflowModelRequirement>();
 	const [preparationRevision, setPreparationRevision] = useState(0);
 	const [launchState, setLaunchState] = useState(UIWorkflowSessionLaunchState.Armed);
 	const [inputModalOpen, setInputModalOpen] = useState(false);
@@ -404,13 +407,12 @@ export function useWorkflowSessionDraft(
 	const entryLoading = description.key !== descriptionKey;
 	const agentSelection = workflowAgentSelectionPresentation(entry, entryLoading, entryError);
 	const currentDraft = inputDraft.key === draftKey ? inputDraft : emptyInputDraft(draftKey);
+	const modelRequirementScopeKey = JSON.stringify([sessionID ?? '', requestedKey, entryRefresh]);
 	const modelRequirementKey = JSON.stringify([
-		sessionID ?? '',
-		requestedKey,
+		modelRequirementScopeKey,
 		workflowInputJSON(currentDraft.value),
 		JSON.stringify(destinationOverrides),
 		JSON.stringify(limits),
-		entryRefresh,
 		preparationDependencyKey,
 		preparationRevision,
 	]);
@@ -517,6 +519,7 @@ export function useWorkflowSessionDraft(
 
 			setModelRequirement({
 				key: modelRequirementKey,
+				scopeKey: modelRequirementScopeKey,
 				loading: true,
 			});
 
@@ -543,28 +546,35 @@ export function useWorkflowSessionDraft(
 					if (active && summary) {
 						const modelReadiness = modelReadinessFromPreparation(summary);
 						const readiness = workflowPreparationReadiness(summary);
-						setModelRequirement({
+						const nextRequirement: WorkflowModelRequirement = {
 							key: modelRequirementKey,
+							scopeKey: modelRequirementScopeKey,
 							loading: false,
 							...modelReadiness,
 							...readiness,
 							additionalInput: summary.additionalInput,
 							summary,
-						});
+						};
+						setModelRequirement(nextRequirement);
+						setLastResolvedModelRequirement(nextRequirement);
 						return;
 					}
 
 					if (active) {
-						setModelRequirement({
+						const nextRequirement: WorkflowModelRequirement = {
 							key: modelRequirementKey,
+							scopeKey: modelRequirementScopeKey,
 							loading: false,
-						});
+						};
+						setModelRequirement(nextRequirement);
+						setLastResolvedModelRequirement(nextRequirement);
 					}
 				})
 				.catch((error: unknown) => {
 					if (active) {
 						setModelRequirement({
 							key: modelRequirementKey,
+							scopeKey: modelRequirementScopeKey,
 							loading: false,
 							preparationError:
 								error instanceof Error && error.message.trim()
@@ -579,7 +589,15 @@ export function useWorkflowSessionDraft(
 			active = false;
 			window.clearTimeout(timer);
 		};
-	}, [entry, entryError, entryLoading, modelRequirementKey, preparationEnabled, prepareRequest]);
+	}, [
+		entry,
+		entryError,
+		entryLoading,
+		modelRequirementKey,
+		preparationEnabled,
+		prepareRequest,
+		modelRequirementScopeKey,
+	]);
 
 	const selectedOption = entry?.workflow ?? options.find(option => optionMatches(option, requestedSelection));
 	const selection = useMemo(
@@ -590,13 +608,19 @@ export function useWorkflowSessionDraft(
 	const entryInput = entry?.input;
 	const workflowIsAvailable = entry?.workflow.availability === WorkflowOptionAvailability.Available;
 	const currentPreparation = modelRequirement.key === modelRequirementKey ? modelRequirement : undefined;
+	const retainedPreparation =
+		lastResolvedModelRequirement?.scopeKey === modelRequirementScopeKey ? lastResolvedModelRequirement : undefined;
+	const presentationPreparation =
+		currentPreparation && !currentPreparation.loading && !currentPreparation.preparationError
+			? currentPreparation
+			: retainedPreparation;
 	const modelRequirementLoading =
 		entryLoading || (workflowIsAvailable && (currentPreparation === undefined || currentPreparation.loading));
-	const requiresModel = workflowIsAvailable ? currentPreparation?.requiresModel : undefined;
-	const modelReady = workflowIsAvailable ? currentPreparation?.modelReady : undefined;
-	const modelReadinessReason = workflowIsAvailable ? currentPreparation?.modelReadinessReason : undefined;
-	const preparationReady = workflowIsAvailable ? currentPreparation?.ready : undefined;
-	const preparationBlockedReason = workflowIsAvailable ? currentPreparation?.blockedReason : undefined;
+	const requiresModel = workflowIsAvailable ? presentationPreparation?.requiresModel : undefined;
+	const modelReady = workflowIsAvailable ? presentationPreparation?.modelReady : undefined;
+	const modelReadinessReason = workflowIsAvailable ? presentationPreparation?.modelReadinessReason : undefined;
+	const preparationReady = workflowIsAvailable ? presentationPreparation?.ready : undefined;
+	const preparationBlockedReason = workflowIsAvailable ? presentationPreparation?.blockedReason : undefined;
 	const preparationError = workflowIsAvailable ? currentPreparation?.preparationError : undefined;
 	const validation: UIWorkflowAdditionalInputValidation = entryLoading
 		? {
@@ -611,7 +635,7 @@ export function useWorkflowSessionDraft(
 	const submissionData = workflowDataForSubmission(entryInput, currentDraft.value);
 	const hasAdditionalBusinessInput = workflowHasAdditionalInput(entryInput);
 	const additionalInput = additionalInputWithoutPrimaryText(
-		currentPreparation?.additionalInput,
+		presentationPreparation?.additionalInput,
 		entryInput?.primaryTextDestination
 	);
 	const resolvedValidation = additionalInputValidation(validation, additionalInput);
@@ -886,17 +910,20 @@ export function useWorkflowSessionDraft(
 
 		const summary = await workflowSessionManagementAPI.prepareWorkflowSubmission(request);
 
-		setModelRequirement({
+		const nextRequirement: WorkflowModelRequirement = {
 			key: modelRequirementKey,
+			scopeKey: modelRequirementScopeKey,
 			loading: false,
 			...modelReadinessFromPreparation(summary),
 			...workflowPreparationReadiness(summary),
 			additionalInput: summary.additionalInput,
 			summary,
-		});
+		};
+		setModelRequirement(nextRequirement);
+		setLastResolvedModelRequirement(nextRequirement);
 
 		return summary.additionalInput;
-	}, [modelRequirementKey, prepareRequest]);
+	}, [modelRequirementKey, modelRequirementScopeKey, prepareRequest]);
 
 	return {
 		options,
@@ -911,7 +938,7 @@ export function useWorkflowSessionDraft(
 		requiresModel,
 		modelReady,
 		modelReadinessReason,
-		preparation: modelRequirement.key === modelRequirementKey ? modelRequirement.summary : undefined,
+		preparation: presentationPreparation?.summary,
 		preparationReady,
 		preparationBlockedReason,
 		preparationError,

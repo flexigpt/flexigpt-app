@@ -29,6 +29,7 @@ export interface DropdownProps<K extends string> {
 	orderedKeys?: readonly K[];
 	placeholderLabel?: string;
 	disabled?: boolean;
+	triggerRef?: (element: HTMLElement | null) => void;
 	/**
 	 * Render the menu in normal document flow instead of as an absolute DaisyUI dropdown.
 	 * Useful inside scrollable modals so opening the menu expands the modal naturally.
@@ -55,6 +56,7 @@ export function Dropdown<K extends string>(props: DropdownProps<K>) {
 		orderedKeys,
 		placeholderLabel = 'Select an option',
 		disabled = false,
+		triggerRef,
 		inlineMenu = false,
 		maxSummaryHeight,
 		defaultOpen = false,
@@ -66,6 +68,14 @@ export function Dropdown<K extends string>(props: DropdownProps<K>) {
 	const detailsRef = useRef<HTMLDetailsElement>(null);
 	const summaryRef = useRef<HTMLElement>(null);
 	const menuRef = useRef<HTMLUListElement>(null);
+
+	const setSummaryRef = useCallback(
+		(element: HTMLElement | null) => {
+			summaryRef.current = element;
+			triggerRef?.(element);
+		},
+		[triggerRef]
+	);
 
 	const closeMenu = useCallback(() => {
 		setIsOpen(false);
@@ -162,6 +172,7 @@ export function Dropdown<K extends string>(props: DropdownProps<K>) {
 		return key;
 	};
 
+	const hasSelectedKey = dropdownItems[selectedKey] !== undefined;
 	const sourceKeys = (orderedKeys ?? (Object.keys(dropdownItems) as K[])).filter(
 		key => dropdownItems[key] !== undefined
 	);
@@ -245,7 +256,7 @@ export function Dropdown<K extends string>(props: DropdownProps<K>) {
 			}}
 		>
 			<summary
-				ref={summaryRef}
+				ref={setSummaryRef}
 				className={`btn border-neutral/20 bg-base-200 flex w-full items-center justify-between rounded-2xl px-4 py-2 text-left shadow-none ${
 					disabled ? 'cursor-default opacity-70' : 'cursor-pointer'
 				}`}
@@ -253,7 +264,7 @@ export function Dropdown<K extends string>(props: DropdownProps<K>) {
 				aria-expanded={isOpen}
 				aria-disabled={disabled}
 				tabIndex={disabled ? -1 : 0}
-				aria-label={`${title}: ${selectedKey ? getItemDisplayName(selectedKey) : placeholderLabel}`}
+				aria-label={`${title}: ${hasSelectedKey ? getItemDisplayName(selectedKey) : placeholderLabel}`}
 				onClick={event => {
 					if (disabled) {
 						event.preventDefault();
@@ -263,7 +274,9 @@ export function Dropdown<K extends string>(props: DropdownProps<K>) {
 					maxHeight: typeof maxSummaryHeight === 'number' ? `${maxSummaryHeight}px` : maxSummaryHeight,
 				}}
 			>
-				<span className="truncate font-normal">{selectedKey ? getItemDisplayName(selectedKey) : placeholderLabel}</span>
+				<span className="truncate font-normal">
+					{hasSelectedKey ? getItemDisplayName(selectedKey) : placeholderLabel}
+				</span>
 				{isOpen ? <FiChevronUp size={16} /> : <FiChevronDown size={16} />}
 			</summary>
 

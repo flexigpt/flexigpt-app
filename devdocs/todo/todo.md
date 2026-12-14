@@ -24,15 +24,11 @@
 
 new:
 
-- [ ] no modal within modal. have fat workflow settings and flat model settings. no modal should launch other modal anywehre. ensure that.
-- [ ] reasoning needs to be in the dropdowns only below i.e reasoning or temperature. hybrid and normal reasoning cna be single dropdown only as needed. tep generally is not there is reasoning is there, if reasoning is there and temp is also there in some model then we can put temp in the modal and then haverasoning down. if reasoning none is htere then temp can be there.
-- [ ] history was kept as dropdown in modal. it cna be but it shoudl be using by app specific dropdown there and not the aria dropdown as with modal it wont work. also it shoudl be simiarl to other options i.e label insdie grid and then options not liek now where there is some arbitrary section at top.
-- make sure spacing etc is new dropdowns of agent and workflow is consistent with oithers nad behaviour is same i.e you are not overriding any in management header things taht others have not overridden
-- advanced thing needs to be a small button within the visual dropdown of each thing and just a icon with a hovertip of "advanced" settings. no names etc to occupy unnecessary space.
-- agents show model/skills/tools list for some reason?? they shoudl be agent only. also no other decorations. see how skills dropdown or mcp dropdown works with mangement dropdowns, visually all these new dropdowns need to be similar. make it that way only. show only agents. why is there a rounded box in agents?? there are some "unavaialble" things there for some reason??
-- if no workflow triggers exist in workflow, things associated with it shoudl nto be shown liek the side bar workflow triggers button or things inside the mdoal etc.
-- lets say i send hi to a chat workflow without changing anythinhg, i see a hi bubble first with preparing response. it never quits. then in a second or so i see second hi bubble of user. then nothing happens. so i guess request is lost? note hat we shoudl imemdiatly show the user bubble directly and pending response in footer, but no second bubble should come?? no logs in backend or frontend and preparing resposne laoder is on always. ensure that UI does UI things only and backend is the exec authority. UI shoudl be responsibile for presentation and aggregation of request and send and get response and display only.no business logic ownership.
-- also after the above, if i click compose buttom, then hi again is there in the text box?? if it is new text why should old text be there? nothing is happening is a bigger concern (most probably request lost), but this is also problematic?
+- [ ] agent is not like other dropdown with bottom curent section, proepr descriptionsetc. looks liek a very different minimal thing. shoudl be like others.
+- [ ] base agent has 3 skills attached. thye are not selected as of now in the composer i.e not shown.
+- [ ] model selection doesnt have the same box decoration when something is selected i.e it is plain.
+- [ ] when i select or change reasoning or model or something, the chips go away for a second and then display again. we wnat these things to be stable.
+- [ ] when i send hi nothing is happening, i.e i do see that the user thing happened, then there was waiting for response loader and then it stopped. no assistant bubble. also the activity indicator stays yellow i.e busy. if it were done it shoudl nto be busy?
 
 ## M-n
 

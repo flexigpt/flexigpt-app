@@ -16,6 +16,7 @@ import {
 } from '@/lib/jsonschema_utils';
 import { omitManyKeys } from '@/lib/obj_utils';
 
+import { Dropdown } from '@/components/dropdown';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
@@ -58,6 +59,12 @@ enum BooleanFieldChoice {
 	True = 'true',
 	False = 'false',
 }
+
+const BOOLEAN_FIELD_ITEMS: Record<BooleanFieldChoice, { isEnabled: boolean; displayName: string }> = {
+	[BooleanFieldChoice.Omitted]: { isEnabled: true, displayName: 'Not supplied' },
+	[BooleanFieldChoice.True]: { isEnabled: true, displayName: 'True' },
+	[BooleanFieldChoice.False]: { isEnabled: true, displayName: 'False' },
+};
 
 function propertyDefinitions(description?: WorkflowEntryInput): PropertyDefinition[] {
 	const primary = description?.primaryTextDestination;
@@ -149,7 +156,7 @@ export function WorkflowAdditionalInputModal({
 	const properties = useMemo(() => propertyDefinitions(description), [description]);
 	const [isChecking, setIsChecking] = useState(false);
 	const [structuredDrafts, setStructuredDrafts] = useState<Record<string, string>>({});
-	const fieldRefs = useRef(new Map<string, HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null>());
+	const fieldRefs = useRef(new Map<string, HTMLElement | null>());
 	const jsonInputRef = useRef<HTMLTextAreaElement | null>(null);
 
 	if (!isOpen) {
@@ -165,14 +172,13 @@ export function WorkflowAdditionalInputModal({
 	const rootField = preparation?.fields.find(field => field.path === '');
 	const displayError = error ?? rootField?.message;
 
-	const registerField =
-		(path: string) => (element: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null) => {
-			if (element) {
-				fieldRefs.current.set(path, element);
-			} else {
-				fieldRefs.current.delete(path);
-			}
-		};
+	const registerField = (path: string) => (element: HTMLElement | null) => {
+		if (element) {
+			fieldRefs.current.set(path, element);
+		} else {
+			fieldRefs.current.delete(path);
+		}
+	};
 
 	const handleDone = async () => {
 		if (isChecking) {
@@ -274,34 +280,32 @@ export function WorkflowAdditionalInputModal({
 										return (
 											<label key={field.path} className="block">
 												{common}
-												<select
-													ref={registerField(field.path)}
-													className={`select mt-2 w-full rounded-xl ${fieldError ? 'select-error' : ''}`}
-													value={
-														fieldValue === true
-															? BooleanFieldChoice.True
-															: fieldValue === false
-																? BooleanFieldChoice.False
-																: BooleanFieldChoice.Omitted
-													}
-													onChange={event => {
-														switch (event.currentTarget.value) {
-															case BooleanFieldChoice.True.toString():
-																updateField(field, true);
-																break;
-															case BooleanFieldChoice.False.toString():
-																updateField(field, false);
-																break;
-															default:
-																updateField(field, undefined);
+												<div className="mt-2">
+													<Dropdown<BooleanFieldChoice>
+														dropdownItems={BOOLEAN_FIELD_ITEMS}
+														orderedKeys={[
+															BooleanFieldChoice.Omitted,
+															BooleanFieldChoice.True,
+															BooleanFieldChoice.False,
+														]}
+														selectedKey={
+															fieldValue === true
+																? BooleanFieldChoice.True
+																: fieldValue === false
+																	? BooleanFieldChoice.False
+																	: BooleanFieldChoice.Omitted
 														}
-													}}
-													aria-invalid={fieldError ? true : undefined}
-												>
-													<option value={BooleanFieldChoice.Omitted}>Not supplied</option>
-													<option value={BooleanFieldChoice.True}>True</option>
-													<option value={BooleanFieldChoice.False}>False</option>
-												</select>
+														onChange={choice => {
+															updateField(
+																field,
+																choice === BooleanFieldChoice.Omitted ? undefined : choice === BooleanFieldChoice.True
+															);
+														}}
+														triggerRef={registerField(field.path)}
+														title={`Choose ${field.title}`}
+														filterDisabled={false}
+													/>
+												</div>
 											</label>
 										);
 									}

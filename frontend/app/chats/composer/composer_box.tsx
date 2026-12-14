@@ -48,6 +48,7 @@ import { ContextBar } from '@/chats/composer/editor/editor_context_bar';
 import { useComposerContextState } from '@/chats/composer/editor/use_editor_context_state';
 import { AdvancedParamsModal } from '@/chats/composer/models/advanced_params_modal';
 import { RestoreRequestGuard } from '@/chats/composer/restore_request_guard';
+import { useAgentSkillContext } from '@/chats/composer/skills/use_agent_skill_context';
 import { useSystemPrompt } from '@/chats/composer/skills/use_system_prompt';
 import {
 	sessionConfigurationFromInvocationDefaults,
@@ -240,6 +241,7 @@ export const ComposerBox = memo(
 			composerPreparationConfigurationKey,
 			isActive && isVisible && !allowContinuationInput
 		);
+		const agentSkillContext = useAgentSkillContext(workflowDraft);
 		const isOrdinaryMessageWorkflow =
 			workflowDraft.entry?.presentation.mode ===
 			WorkflowEntryPresentationMode.WorkflowEntryPresentationModeOrdinaryMessage;
@@ -802,6 +804,9 @@ export const ComposerBox = memo(
 					workflowAttachmentDestinations={
 						allowContinuationInput ? undefined : workflowDraft.entry?.attachmentDestinations
 					}
+					agentSkills={agentSkillContext.skills}
+					agentSkillsLoading={agentSkillContext.loading}
+					agentSkillsError={agentSkillContext.error}
 					reviewItemCount={reviewItemCount}
 					onOpenReview={onOpenReview}
 					workflowManualItems={workflowManualItems}

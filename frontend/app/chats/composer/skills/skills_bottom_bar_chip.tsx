@@ -53,6 +53,7 @@ import {
 } from '@/components/searchmenu/searchable_menu_utils';
 
 import type { SystemInstructionSource } from '@/chats/composer/skills/prompt_utils';
+import type { ComposerAgentSkillContext } from '@/chats/composer/skills/use_agent_skill_context';
 import type { SystemPromptController } from '@/chats/composer/skills/use_system_prompt';
 import type { InstructionSourceDetails } from '@/skills/instruction_source_details_modal';
 import type { ManagedSkillEditorSeed } from '@/skills/skill_add_edit_modal';
@@ -67,7 +68,7 @@ import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from
 function instructionSourceLabel(source: SystemInstructionSource): string {
 	switch (source.sourceKind) {
 		case 'session':
-			return 'Session';
+			return 'Conversation';
 
 		case 'restored-conversation':
 			return 'Previous conversation';
@@ -110,6 +111,9 @@ interface SkillsBottomBarChipProps {
 	onDisableAll: () => void;
 	onRefreshSkills: () => Promise<void>;
 	systemPrompt: SystemPromptController;
+	agentSkills: ComposerAgentSkillContext[];
+	agentSkillsLoading: boolean;
+	agentSkillsError?: string;
 	isInputLocked?: boolean;
 }
 
@@ -252,6 +256,9 @@ export function SkillsBottomBarChip({
 	onDisableAll,
 	onRefreshSkills,
 	systemPrompt,
+	agentSkills,
+	agentSkillsLoading,
+	agentSkillsError,
 	isInputLocked = false,
 }: SkillsBottomBarChipProps) {
 	const open = useStoreState(store, 'open');
@@ -406,7 +413,7 @@ export function SkillsBottomBarChip({
 		(systemPrompt.includeModelDefault && systemPrompt.modelDefaultPrompt.trim() ? 1 : 0) +
 		selectedInstructionSources.length;
 	const availableInstructionSourceCount = (hasAvailableModelDefault ? 1 : 0) + availableInstructionSources.length;
-	const configuredCount = enabledCount + selectedSystemSourceCount;
+	const configuredCount = enabledCount + selectedSystemSourceCount + agentSkills.length;
 	const skillHeaderMeta = isSearchQueryActive(searchQuery)
 		? `${availableSkills.length} match${availableSkills.length === 1 ? '' : 'es'}`
 		: `${selectableInstructionSkillCount} available · ${configuredCount} added`;
@@ -566,6 +573,50 @@ export function SkillsBottomBarChip({
 
 	const selectedSkillsPanel = (
 		<>
+			{agentSkillsLoading ? (
+				<output className="text-base-content/60 block p-1 text-xs" aria-live="polite">
+					Checking skills included by the selected agent…
+				</output>
+			) : null}
+
+			{agentSkillsError ? (
+				<div className="alert alert-warning rounded-xl text-xs">
+					<FiAlertCircle size={14} />
+					<span>{agentSkillsError}</span>
+				</div>
+			) : null}
+
+			{agentSkills.length > 0 ? (
+				<div className="border-secondary/30 bg-secondary/10 rounded-xl border p-2">
+					<div className="mb-2 text-xs font-semibold">Included by selected agent</div>
+					{agentSkills.map(agentSkill => (
+						<div key={agentSkill.key} className="bg-base-100 mt-1 flex min-w-0 items-center gap-2 rounded-lg px-2 py-1">
+							<FiZap size={13} className="shrink-0" />
+							<div className="min-w-0 flex-1">
+								<div className="truncate text-xs font-medium">{agentSkill.skillDisplayName}</div>
+								<div className="text-base-content/60 truncate text-[10px]">{agentSkill.agentDisplayName}</div>
+							</div>
+							{agentSkill.available ? null : (
+								<span className="badge badge-warning badge-xs" title={agentSkill.unavailableReason}>
+									Unavailable
+								</span>
+							)}
+							<button
+								type="button"
+								className="btn btn-ghost btn-xs btn-square shrink-0 rounded-lg"
+								title={`View details for ${agentSkill.skillDisplayName}`}
+								aria-label={`View details for ${agentSkill.skillDisplayName}`}
+								onClick={() => {
+									openSkillDetails(agentSkill.skill, agentSkill.skillDisplayName, agentSkill.agentDisplayName);
+								}}
+							>
+								<FiEye size={13} />
+							</button>
+						</div>
+					))}
+				</div>
+			) : null}
+
 			{selectedSystemSourceCount > 0 ? (
 				<div className="border-secondary/30 bg-secondary/10 rounded-xl border p-2">
 					<div className="mb-2 text-xs font-semibold">System instruction sources</div>
@@ -608,7 +659,9 @@ export function SkillsBottomBarChip({
 							className="bg-base-100 mt-1 flex min-w-0 items-center gap-2 rounded-lg px-2 py-1"
 						>
 							<span className="min-w-0 flex-1 truncate text-xs">{source.displayName}</span>
-							{source.sourceKind === 'session' ? <span className="badge badge-primary badge-xs">Session</span> : null}
+							{source.sourceKind === 'session' ? (
+								<span className="badge badge-primary badge-xs">Conversation</span>
+							) : null}
 							<button
 								type="button"
 								className="btn btn-ghost btn-xs btn-square shrink-0 rounded-lg"
@@ -1073,7 +1126,7 @@ export function SkillsBottomBarChip({
 						ariaLabel="Added Skills and instructions"
 						isEmpty={configuredCount === 0}
 						emptyLabel="Choose a system instruction source or enable a Skill above to add it."
-						help="Enabled Skills and selected system instruction sources are used for the next Run. Active is preload state, not an extra attachment."
+						help="Enabled Skills and selected instructions are used for the next response. Active controls preload behavior and is not an extra attachment."
 						summary={
 							configuredCount > 0 ? (
 								<span>
@@ -1091,7 +1144,7 @@ export function SkillsBottomBarChip({
 											disabled={isInputLocked}
 											onClick={onDisableAll}
 										>
-											Clear Session Skills
+											Clear selected Skills
 										</button>
 									) : null}
 									<button
@@ -1103,7 +1156,7 @@ export function SkillsBottomBarChip({
 											systemPrompt.clearSessionInstructionSources();
 										}}
 									>
-										Clear Session overrides
+										Clear selected Skills and instructions
 									</button>
 								</>
 							) : undefined

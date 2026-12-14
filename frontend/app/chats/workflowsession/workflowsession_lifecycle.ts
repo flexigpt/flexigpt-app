@@ -111,12 +111,17 @@ export function manualWorkflowWorkItems(
 	}
 }
 
-export function workflowSessionHasActiveForegroundExecution(snapshot: UnifiedSessionSnapshot | undefined): boolean {
+/**
+ * A foreground run can remain open while it waits for a person or an external
+ * dependency. That state needs attention, but it is not active processing.
+ */
+export function workflowSessionHasLiveForegroundWork(snapshot: UnifiedSessionSnapshot | undefined): boolean {
 	const executionID = snapshot?.foregroundExecutionID;
-	return Boolean(
-		executionID &&
-		workflowExecutionIsActive(snapshot?.workflow.executions.find(execution => execution.id === executionID))
-	);
+	const presentation = executionID
+		? snapshot?.presentation.executions.find(execution => execution.executionID === executionID)
+		: undefined;
+
+	return (presentation?.progress.runningWorkItems ?? 0) > 0;
 }
 
 export function workflowSessionClosingMessage(snapshot: UnifiedSessionSnapshot | undefined): string | undefined {

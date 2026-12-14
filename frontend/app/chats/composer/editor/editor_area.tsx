@@ -55,6 +55,7 @@ import { HoverTip } from '@/components/hover_tip';
 
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { AttachedToolEntry } from '@/chats/composer/platedoc/tool_document_ops';
+import type { ComposerAgentSkillContext } from '@/chats/composer/skills/use_agent_skill_context';
 import type { SystemPromptController } from '@/chats/composer/skills/use_system_prompt';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
@@ -163,6 +164,9 @@ interface EditorAreaProps {
 	onDiscardStagedAppContext: () => void;
 	workflowInput?: WorkflowComposerInputControl;
 	workflowAttachmentDestinations?: WorkflowEntryAttachmentDestination[];
+	agentSkills: ComposerAgentSkillContext[];
+	agentSkillsLoading: boolean;
+	agentSkillsError?: string;
 	reviewItemCount: number;
 	onOpenReview: () => void;
 	workflowManualItems: WorkflowManualWorkItem[];
@@ -219,6 +223,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		onDiscardStagedAppContext,
 		workflowInput,
 		workflowAttachmentDestinations,
+		agentSkills,
+		agentSkillsLoading,
+		agentSkillsError,
 		reviewItemCount,
 		onOpenReview,
 		workflowManualItems,
@@ -2200,6 +2207,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 						onDisableAllSkills={disableAllSkills}
 						onRefreshSkills={refreshSkills}
 						systemPrompt={systemPrompt}
+						agentSkills={agentSkills}
+						agentSkillsLoading={agentSkillsLoading}
+						agentSkillsError={agentSkillsError}
 						workspaceActiveSkillRefs={activeSkillRefs}
 						isInputLocked={workspaceControlsLocked || !isActive}
 						mcpState={mcp}

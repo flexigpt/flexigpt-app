@@ -153,6 +153,11 @@ export function ModelDropdown({
 	const modelHeaderMeta = isSearchQueryActive(searchQuery)
 		? `${displayedModelCount} match${displayedModelCount === 1 ? '' : 'es'}`
 		: `${allOptions.length} available`;
+	const triggerTone = open
+		? 'border-base-300 bg-base-300/60'
+		: selectedModel.model
+			? 'border-secondary/50 bg-secondary/10 hover:bg-secondary/15'
+			: '';
 
 	const selectModel = (model: UIModelOption) => {
 		setSelectedModel(model);
@@ -160,15 +165,10 @@ export function ModelDropdown({
 	};
 
 	return (
-		<div className="flex w-full justify-center">
-			<div className="relative w-full">
-				<HoverTip content="Choose a model" placement="top" wrapperElement="div" wrapperClassName="w-full">
-					<MenuButton
-						store={menu}
-						className={`${actionTriggerChipButtonClasses} w-full flex-1 justify-center ${
-							open ? 'border-base-300 bg-base-300/60' : ''
-						}`}
-					>
+		<div className="flex justify-center">
+			<div className="relative">
+				<HoverTip content="Choose a model" placement="top" wrapperElement="div">
+					<MenuButton store={menu} className={`${actionTriggerChipButtonClasses} flex-1 justify-center ${triggerTone}`}>
 						<ActionTriggerChipContent
 							label={`${triggerLabelPrefix}: ${triggerLabel}`}
 							open={open}

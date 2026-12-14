@@ -19,6 +19,7 @@ import type { ComposerSkillCatalogItem } from '@/apis/skill_management';
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
 import type { UseComposerMCPResult } from '@/chats/composer/mcp/mcp_composer_types';
 import type { AttachedToolEntry } from '@/chats/composer/platedoc/tool_document_ops';
+import type { ComposerAgentSkillContext } from '@/chats/composer/skills/use_agent_skill_context';
 import type { SystemPromptController } from '@/chats/composer/skills/use_system_prompt';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
@@ -95,6 +96,9 @@ interface EditorBottomBarProps {
 	onDisableAllSkills: () => void;
 	onRefreshSkills: () => Promise<void>;
 	systemPrompt: SystemPromptController;
+	agentSkills: ComposerAgentSkillContext[];
+	agentSkillsLoading: boolean;
+	agentSkillsError?: string;
 	workspaceActiveSkillRefs: ArtifactRef[];
 	isInputLocked?: boolean;
 	mcpState: UseComposerMCPResult;
@@ -154,6 +158,9 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 	onDisableAllSkills,
 	onRefreshSkills,
 	systemPrompt,
+	agentSkills,
+	agentSkillsLoading,
+	agentSkillsError,
 	workspaceActiveSkillRefs,
 	isInputLocked = false,
 	mcpState,
@@ -217,6 +224,9 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 						onDisableAll={onDisableAllSkills}
 						onRefreshSkills={onRefreshSkills}
 						systemPrompt={systemPrompt}
+						agentSkills={agentSkills}
+						agentSkillsLoading={agentSkillsLoading}
+						agentSkillsError={agentSkillsError}
 						isInputLocked={isInputLocked}
 					/>
 

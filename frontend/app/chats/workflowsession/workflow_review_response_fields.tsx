@@ -9,6 +9,8 @@ import {
 	withJSONPointerValue,
 } from '@/lib/jsonschema_utils';
 
+import { Dropdown } from '@/components/dropdown';
+
 import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';
 import { workflowInputJSON } from '@/chats/workflowsession/workflow_input';
 
@@ -26,6 +28,14 @@ interface WorkflowReviewResponseFieldsProps {
 	focusRequest: number;
 	onRawValueChange: (value: string) => void;
 }
+
+type BooleanResponseChoice = '' | 'true' | 'false';
+
+const BOOLEAN_RESPONSE_ITEMS: Record<BooleanResponseChoice, { isEnabled: boolean; displayName: string }> = {
+	'': { isEnabled: true, displayName: 'Not supplied' },
+	true: { isEnabled: true, displayName: 'True' },
+	false: { isEnabled: true, displayName: 'False' },
+};
 
 function pointerSegment(value: string): string {
 	return value.replaceAll('~', '~0').replaceAll('/', '~1');
@@ -88,7 +98,7 @@ export function WorkflowReviewResponseFields({
 	focusRequest,
 	onRawValueChange,
 }: WorkflowReviewResponseFieldsProps) {
-	const refs = useRef(new Map<string, HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null>());
+	const refs = useRef(new Map<string, HTMLElement | null>());
 	const decodedSchema = decodeWorkflowSessionOpaqueJSON(schema);
 	const fields = useMemo(() => fieldsFromSchema(decodedSchema), [decodedSchema]);
 
@@ -109,7 +119,7 @@ export function WorkflowReviewResponseFields({
 		onRawValueChange(workflowInputJSON(next));
 	};
 
-	const register = (path: string) => (element: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null) => {
+	const register = (path: string) => (element: HTMLElement | null) => {
 		refs.current.set(path, element);
 	};
 
@@ -132,19 +142,19 @@ export function WorkflowReviewResponseFields({
 								{field.label}
 								{field.required ? ' required' : ''}
 							</span>
-							<select
-								ref={register(field.path)}
-								className="select mt-1 w-full rounded-xl"
-								value={value === true ? 'true' : value === false ? 'false' : ''}
-								onChange={event => {
-									const next = event.currentTarget.value;
-									setValue(field, next === '' ? undefined : next === 'true');
-								}}
-							>
-								<option value="">Not supplied</option>
-								<option value="true">True</option>
-								<option value="false">False</option>
-							</select>
+							<div className="mt-1">
+								<Dropdown<BooleanResponseChoice>
+									dropdownItems={BOOLEAN_RESPONSE_ITEMS}
+									orderedKeys={['', 'true', 'false']}
+									selectedKey={(value === true ? 'true' : value === false ? 'false' : '') as BooleanResponseChoice}
+									onChange={choice => {
+										setValue(field, choice === '' ? undefined : choice === 'true');
+									}}
+									triggerRef={register(field.path)}
+									title={`Choose ${field.label}`}
+									filterDisabled={false}
+								/>
+							</div>
 							{field.description ? (
 								<span className="text-base-content/60 mt-1 block text-xs">{field.description}</span>
 							) : null}

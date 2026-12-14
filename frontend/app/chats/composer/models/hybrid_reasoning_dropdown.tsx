@@ -90,12 +90,12 @@ export function HybridReasoningDropdown({
 	};
 
 	return (
-		<div className="flex w-full justify-center">
-			<div className="relative w-full">
-				<HoverTip content="Choose reasoning effort." placement="top" wrapperElement="div" wrapperClassName="w-full">
+		<div className="flex justify-center">
+			<div className="relative">
+				<HoverTip content="Choose reasoning effort." placement="top" wrapperElement="div">
 					<MenuButton
 						store={menu}
-						className={`${actionTriggerChipButtonClasses} w-full flex-1 justify-center ${
+						className={`${actionTriggerChipButtonClasses} flex-1 justify-center ${
 							open
 								? 'border-base-300 bg-base-300/60'
 								: preference !== undefined
@@ -107,7 +107,7 @@ export function HybridReasoningDropdown({
 							label={`Reasoning: ${label}`}
 							open={open}
 							suffix={isReasoningEnabled && preference === true ? <FiCheck size={14} aria-hidden="true" /> : undefined}
-							className="w-full justify-center"
+							className="justify-center"
 							labelClassName="min-w-0 truncate text-center text-xs font-normal"
 						/>
 					</MenuButton>

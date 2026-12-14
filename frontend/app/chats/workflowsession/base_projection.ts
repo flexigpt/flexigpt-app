@@ -48,14 +48,19 @@ interface SessionTurnIndex {
 interface ConversationProjectionEvidence {
 	sessionID: string;
 	turnRevision?: number;
-	text?: string;
-	status?: string;
-	errorCode?: string;
-	errorMessage?: string;
-	attachmentsHydrated?: boolean;
+	messageSignature: string;
+	operationSignature: string;
 }
 
 const CONVERSATION_PROJECTION_EVIDENCE = new WeakMap<UIConversationMessage, ConversationProjectionEvidence>();
+
+function projectionSignature(value: unknown): string {
+	try {
+		return JSON.stringify(value) ?? '';
+	} catch {
+		return Object.prototype.toString.call(value);
+	}
+}
 
 function safeSnapshotTurns(snapshot: SessionSnapshot | null | undefined): Turn[] {
 	const turns = snapshot?.turns;
@@ -65,6 +70,44 @@ function safeSnapshotTurns(snapshot: SessionSnapshot | null | undefined): Turn[]
 function safeConversationMessages(snapshot: SessionSnapshot | null | undefined): ConversationMessage[] {
 	const messages = snapshot?.session?.conversation?.messages;
 	return Array.isArray(messages) ? messages : [];
+}
+
+function conversationMessageProjectionSignature(message: ConversationMessage): string {
+	return projectionSignature({
+		role: message.role,
+		status: message.status,
+		text: message.text,
+		modelOperationID: message.modelOperationID,
+		error: message.error,
+		attachments: message.attachments,
+		attachmentsHydrated: message.attachmentsHydrated,
+		protocolInputs: message.protocolInputs,
+		protocolOutputs: message.protocolOutputs,
+		toolResults: message.toolResults,
+		appContext: message.appContext,
+	});
+}
+
+function operationProjectionSignature(operation: ModelOperation | undefined): string {
+	if (!operation) {
+		return '';
+	}
+
+	return projectionSignature({
+		id: operation.id,
+		state: operation.state,
+		startedAt: operation.startedAt,
+		finishedAt: operation.finishedAt,
+		current: operation.current,
+		defaults: operation.defaults,
+		preparation: operation.preparation,
+		streamedText: operation.streamedText,
+		streamedThinking: operation.streamedThinking,
+		error: operation.error,
+		usage: operation.usage,
+		debugDetails: operation.debugDetails,
+		debugDetailsError: operation.debugDetailsError,
+	});
 }
 
 function debugDetailsForOperation(operation: ModelOperation | undefined): unknown {
@@ -635,22 +678,58 @@ function projectConversationMessage(
 	};
 }
 
-function projectActiveOperation(turn: Turn): UIConversationMessage | undefined {
-	const operation = turn.modelOperations?.find(candidate => candidate.id === turn.activeModelOperationID);
+function modelOperationIsLive(operation: ModelOperation): boolean {
+	return (
+		operation.state === SessionOperationState.Queued ||
+		operation.state === SessionOperationState.Preparing ||
+		operation.state === SessionOperationState.Running
+	);
+}
 
-	if (!operation) {
+function operationStatus(operation: ModelOperation): Status {
+	switch (operation.state) {
+		case SessionOperationState.Completed:
+			return Status.Completed;
+		case SessionOperationState.Failed:
+			return Status.Failed;
+		case SessionOperationState.Cancelled:
+			return Status.Cancelled;
+		case SessionOperationState.Interrupted:
+			return Status.Incomplete;
+		default:
+			return Status.InProgress;
+	}
+}
+
+function projectOperationFallback(turn: Turn, operation: ModelOperation): UIConversationMessage | undefined {
+	const status = operationStatus(operation);
+	const hasPublishedPresentation =
+		Boolean(operation.streamedText?.trim()) ||
+		Boolean(operation.streamedThinking?.trim()) ||
+		operation.error !== undefined;
+	const terminalWithoutContent = operation.state === SessionOperationState.Completed && !hasPublishedPresentation;
+
+	if (terminalWithoutContent) {
 		return undefined;
 	}
 
-	if (
-		operation.state === SessionOperationState.Completed ||
-		operation.state === SessionOperationState.Failed ||
-		operation.state === SessionOperationState.Cancelled
-	) {
-		return undefined;
-	}
-
-	const status = operation.state === SessionOperationState.Interrupted ? Status.Incomplete : Status.InProgress;
+	const terminalOutcome =
+		(turn.state === SessionTurnState.Failed || turn.state === SessionTurnState.Cancelled) &&
+		turn.modelOperations?.at(-1)?.id === operation.id
+			? turn.outcome
+			: undefined;
+	const error =
+		operation.error ??
+		(status === Status.Failed || status === Status.Cancelled
+			? {
+					code: terminalOutcome?.code || (status === Status.Cancelled ? 'cancelled' : 'response_failed'),
+					message:
+						terminalOutcome?.message ||
+						(status === Status.Cancelled
+							? 'The response was cancelled before a final message was recorded.'
+							: 'The response failed before a final message was recorded.'),
+				}
+			: undefined);
 
 	const toolCalls = turn.toolCalls
 		?.filter(call => call.originOperationID === operation.id)
@@ -664,9 +743,9 @@ function projectActiveOperation(turn: Turn): UIConversationMessage | undefined {
 		role: RoleEnum.Assistant,
 		status,
 		modelOperationID: operation.id,
-		error: operation.error,
 		operationResolution: operation.preparation.resolution,
 		uiContent: operation.streamedText || '',
+		...(error ? { error } : {}),
 		uiReasoningContents: operation.streamedThinking
 			? [
 					{
@@ -691,7 +770,11 @@ function latestConversationUserMessageID(messages: ConversationMessage[]): strin
 	return undefined;
 }
 
-function projectTerminalTurnOutcome(turn: Turn, messages: ConversationMessage[]): UIConversationMessage | undefined {
+function projectTerminalTurnOutcome(
+	turn: Turn,
+	messages: ConversationMessage[],
+	projectedMessages: readonly UIConversationMessage[] = []
+): UIConversationMessage | undefined {
 	if (turn.state !== SessionTurnState.Failed && turn.state !== SessionTurnState.Cancelled) {
 		return undefined;
 	}
@@ -706,7 +789,7 @@ function projectTerminalTurnOutcome(turn: Turn, messages: ConversationMessage[])
 		return undefined;
 	}
 
-	const alreadyRepresented = messages.some(message => {
+	const alreadyRepresented = [...messages, ...projectedMessages].some(message => {
 		if (message.role !== SessionMessageRole.Assistant || message.modelOperationID !== latestOperation.id) {
 			return false;
 		}
@@ -764,19 +847,20 @@ export function projectSessionTurnTranscript(snapshot: SessionSnapshot, turn: Tu
 	};
 	const index = indexTurns(scopedSnapshot);
 	const messages = turn.transcript.map(message => projectConversationMessage(message, scopedSnapshot, index));
-	const activeOperationID = turn.activeModelOperationID;
-	const activeOutputRecorded = turn.transcript.some(
-		message => message.role === SessionMessageRole.Assistant && message.modelOperationID === activeOperationID
-	);
+	for (const operation of turn.modelOperations ?? []) {
+		const outputRecorded = turn.transcript.some(
+			message => message.role === SessionMessageRole.Assistant && message.modelOperationID === operation.id
+		);
 
-	if (activeOperationID && !activeOutputRecorded) {
-		const active = projectActiveOperation(turn);
-		if (active) {
-			messages.push(active);
+		if (!outputRecorded) {
+			const fallback = projectOperationFallback(turn, operation);
+			if (fallback) {
+				messages.push(fallback);
+			}
 		}
 	}
 
-	const terminal = projectTerminalTurnOutcome(turn, turn.transcript);
+	const terminal = projectTerminalTurnOutcome(turn, turn.transcript, messages);
 	if (terminal) {
 		messages.push(terminal);
 	}
@@ -836,17 +920,19 @@ export function projectSessionSnapshotToConversation(
 	const conversationMessages = safeConversationMessages(snapshot);
 	const messages = conversationMessages.map(message => {
 		const previous = previousMessagesByID.get(message.id);
-		const turn = message.modelOperationID
-			? ind.turnsByOperationID.get(message.modelOperationID)
-			: ind.operationsByCurrentMessageID.get(message.id)?.turn;
+		const indexedOperation = message.modelOperationID
+			? (() => {
+					const turn = ind.turnsByOperationID.get(message.modelOperationID);
+					const operation = turn?.modelOperations?.find(candidate => candidate.id === message.modelOperationID);
+					return operation && turn ? { operation, turn } : undefined;
+				})()
+			: ind.operationsByCurrentMessageID.get(message.id);
+		const turn = indexedOperation?.turn;
 		const evidence: ConversationProjectionEvidence = {
 			sessionID: snapshot.session.id,
 			turnRevision: turn?.revision,
-			text: message.text,
-			status: message.status,
-			errorCode: message.error?.code,
-			errorMessage: message.error?.message,
-			attachmentsHydrated: message.attachmentsHydrated,
+			messageSignature: conversationMessageProjectionSignature(message),
+			operationSignature: operationProjectionSignature(indexedOperation?.operation),
 		};
 		const recorded = previous ? CONVERSATION_PROJECTION_EVIDENCE.get(previous) : undefined;
 		if (
@@ -854,11 +940,8 @@ export function projectSessionSnapshotToConversation(
 			!mutableMessageIDs.has(message.id) &&
 			recorded?.sessionID === evidence.sessionID &&
 			recorded.turnRevision === evidence.turnRevision &&
-			recorded.text === evidence.text &&
-			recorded.status === evidence.status &&
-			recorded.errorCode === evidence.errorCode &&
-			recorded.errorMessage === evidence.errorMessage &&
-			recorded.attachmentsHydrated === evidence.attachmentsHydrated
+			recorded.messageSignature === evidence.messageSignature &&
+			recorded.operationSignature === evidence.operationSignature
 		) {
 			return previous;
 		}
@@ -869,19 +952,20 @@ export function projectSessionSnapshotToConversation(
 	});
 
 	for (const turn of turns) {
-		if (turn.scope.isolated || !turn.activeModelOperationID) {
+		if (turn.scope.isolated) {
 			continue;
 		}
 
-		const hasPersistedAssistantForActiveOperation = conversationMessages.some(
-			message =>
-				message.role === SessionMessageRole.Assistant && message.modelOperationID === turn.activeModelOperationID
-		);
+		for (const operation of turn.modelOperations ?? []) {
+			const hasPersistedAssistant = conversationMessages.some(
+				message => message.role === SessionMessageRole.Assistant && message.modelOperationID === operation.id
+			);
 
-		if (!hasPersistedAssistantForActiveOperation) {
-			const transient = projectActiveOperation(turn);
-			if (transient) {
-				messages.push(transient);
+			if (!hasPersistedAssistant) {
+				const fallback = projectOperationFallback(turn, operation);
+				if (fallback) {
+					messages.push(fallback);
+				}
 			}
 		}
 	}
@@ -890,7 +974,7 @@ export function projectSessionSnapshotToConversation(
 		if (turn.scope.isolated) {
 			continue;
 		}
-		const terminalOutcome = projectTerminalTurnOutcome(turn, conversationMessages);
+		const terminalOutcome = projectTerminalTurnOutcome(turn, conversationMessages, messages);
 		if (terminalOutcome) {
 			const previous = previousMessagesByID.get(terminalOutcome.id);
 			messages.push(
@@ -933,5 +1017,18 @@ export function sessionTurnIsActive(turn: Turn | undefined): boolean {
 		turn.state !== SessionTurnState.Completed &&
 		turn.state !== SessionTurnState.Failed &&
 		turn.state !== SessionTurnState.Cancelled
+	);
+}
+
+export function sessionTurnHasLiveRuntimeWork(turn: Turn | undefined): boolean {
+	return Boolean(
+		turn?.modelOperations?.some(modelOperationIsLive) ||
+		turn?.toolCalls?.some(
+			call =>
+				call.state === SessionToolCallState.Running ||
+				call.state === SessionToolCallState.Evaluating ||
+				call.state === SessionToolCallState.EvaluationQueued ||
+				call.state === SessionToolCallState.ExecutionQueued
+		)
 	);
 }

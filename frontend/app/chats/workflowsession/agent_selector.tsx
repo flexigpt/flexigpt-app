@@ -30,6 +30,7 @@ import {
 	actionTriggerMenuHeaderRowClasses,
 	actionTriggerMenuItemClasses,
 } from '@/components/action_trigger_chip';
+import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { HoverTip } from '@/components/hover_tip';
 
 import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
@@ -50,6 +51,15 @@ const EMPTY_AGENT_OPTIONS: Record<string, WorkflowBindingOption[]> = {};
 
 function optionKey(option: WorkflowBindingOption): string {
 	return artifactRefKey(option.selection);
+}
+
+function optionDescription(option: unknown): string | undefined {
+	if (!option || typeof option !== 'object' || Array.isArray(option)) {
+		return undefined;
+	}
+
+	const description = (option as { description?: unknown }).description;
+	return typeof description === 'string' && description.trim() ? description.trim() : undefined;
 }
 
 function mergeOptions(
@@ -175,6 +185,24 @@ export function AgentSelector({ draft, sessionID, disabled = false, onSelectWork
 	}, [open, replaceableBindings, requestKey, selection, sessionID]);
 
 	const loadedByBinding = loadedOptions.key === requestKey ? loadedOptions.values : EMPTY_AGENT_OPTIONS;
+	const selectedAgentSummaries = useMemo(
+		() =>
+			agentBindings.map(binding => {
+				const explicit = selection?.bindings?.[binding.key];
+				const options = mergeOptions(binding.options, loadedByBinding[binding.key]);
+				const selected = explicit
+					? options.find(option => optionKey(option) === artifactRefKey(explicit))
+					: (binding.effective ?? binding.default);
+
+				return {
+					key: binding.key,
+					label: selected?.displayName || binding.displayName || 'Agent',
+					description: optionDescription(selected) ?? binding.description,
+					custom: Boolean(explicit),
+				};
+			}),
+		[agentBindings, loadedByBinding, selection?.bindings]
+	);
 
 	const chooseAgent = async (
 		binding: WorkflowBindingDescriptor,
@@ -206,20 +234,17 @@ export function AgentSelector({ draft, sessionID, disabled = false, onSelectWork
 		return null;
 	}
 
+	const selectedLabel =
+		selectedAgentSummaries.length === 1 ? selectedAgentSummaries[0].label : `${selectedAgentSummaries.length} agents`;
 	const triggerLabel = draft.loading
 		? 'Agent: Loading'
 		: agentBindings.length === 0
 			? 'Agent: None'
-			: `Agent: ${draft.agentSelectionLabel}`;
+			: `Agent: ${selectedLabel}`;
 
 	return (
-		<div className="relative w-full">
-			<HoverTip
-				content="Choose the agent used by the next run."
-				placement="top"
-				wrapperElement="div"
-				wrapperClassName="w-full"
-			>
+		<div className="relative">
+			<HoverTip content="Choose the agent used by the next run." placement="top" wrapperElement="div">
 				<MenuButton
 					store={menu}
 					disabled={disabled || changingBindingKey !== undefined}
@@ -256,6 +281,7 @@ export function AgentSelector({ draft, sessionID, disabled = false, onSelectWork
 						</button>
 					</div>
 
+					<p className="text-base-content/60 text-xs">Choose the agent used by the next response.</p>
 					{loadError ? <div className="alert alert-warning rounded-xl text-xs">{loadError}</div> : null}
 				</ActionTriggerMenuHeader>
 
@@ -298,6 +324,11 @@ export function AgentSelector({ draft, sessionID, disabled = false, onSelectWork
 													Use default agent
 													{binding.default?.displayName ? `: ${binding.default.displayName}` : ''}
 												</span>
+												{optionDescription(binding.default) ? (
+													<span className="text-base-content/60 block text-[10px]">
+														{optionDescription(binding.default)}
+													</span>
+												) : null}
 												{!explicit ? <FiCheck size={14} className="shrink-0" /> : null}
 											</MenuItem>
 
@@ -315,7 +346,14 @@ export function AgentSelector({ draft, sessionID, disabled = false, onSelectWork
 															void chooseAgent(binding, option.selection);
 														}}
 													>
-														<span className="min-w-0 flex-1 truncate">{option.displayName}</span>
+														<div className="min-w-0 flex-1">
+															<div className="truncate">{option.displayName}</div>
+															{optionDescription(option) ? (
+																<div className="text-base-content/60 mt-1 line-clamp-2 text-[10px]">
+																	{optionDescription(option)}
+																</div>
+															) : null}
+														</div>
 														{selected ? <FiCheck size={14} className="shrink-0" /> : null}
 													</MenuItem>
 												);
@@ -337,6 +375,34 @@ export function AgentSelector({ draft, sessionID, disabled = false, onSelectWork
 						})
 					)}
 				</ActionTriggerMenuBody>
+
+				<ComposerDropdownSelectedPanel
+					label="Current agent"
+					ariaLabel="Current agent"
+					isEmpty={selectedAgentSummaries.length === 0}
+					emptyLabel="This message does not use an agent."
+					help="The selected agent applies to the next response. Earlier responses do not change."
+					summary={
+						selectedAgentSummaries.length > 0 ? (
+							<span>
+								{selectedAgentSummaries.length} selected
+								{selectedAgentSummaries.some(agent => agent.custom) ? ' · custom choice' : ''}
+							</span>
+						) : undefined
+					}
+				>
+					{selectedAgentSummaries.map(agent => (
+						<div key={agent.key} className="bg-base-200 flex min-w-0 items-start gap-2 rounded-xl px-2 py-1">
+							<FiLayers size={13} className="mt-0.5 shrink-0" />
+							<div className="min-w-0 flex-1">
+								<div className="truncate text-xs font-medium">{agent.label}</div>
+								{agent.description ? (
+									<div className="text-base-content/60 mt-1 line-clamp-2 text-[10px]">{agent.description}</div>
+								) : null}
+							</div>
+						</div>
+					))}
+				</ComposerDropdownSelectedPanel>
 			</ActionTriggerMenu>
 		</div>
 	);

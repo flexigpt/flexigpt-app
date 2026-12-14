@@ -92,12 +92,11 @@ export function WorkflowSelector({ draft, disabled = false, onSelectWorkflow }: 
 	};
 
 	return (
-		<div className="relative w-full">
+		<div className="relative">
 			<HoverTip
 				content="Workflow selection applies to the next execution. Existing executions keep their accepted Workflow."
 				placement="top"
 				wrapperElement="div"
-				wrapperClassName="w-full"
 			>
 				<MenuButton
 					store={menu}
