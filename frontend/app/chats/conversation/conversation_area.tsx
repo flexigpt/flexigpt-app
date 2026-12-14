@@ -1712,7 +1712,7 @@ function ConversationAreaInner(
 			removeWorkflowSessionCommandRetry(entry.commandID);
 			return accepted;
 		} catch (error) {
-			if (error instanceof WorkflowSessionCommandError && !error.receipt.accepted) {
+			if (error instanceof WorkflowSessionCommandError && !error.receipt.accepted && !error.receipt.pending) {
 				removeWorkflowSessionCommandRetry(entry.commandID);
 			}
 			throw error;

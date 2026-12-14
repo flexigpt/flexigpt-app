@@ -40,6 +40,7 @@ export interface PendingChatSubmission {
 	text: string;
 	createdAt: string;
 	stage: PendingChatSubmissionStage;
+	messageIDs?: string[];
 	/**
 	 * Number of backend-authored messages that existed before the local
 	 * presentation row was added. This is presentation-only correlation.
@@ -61,6 +62,11 @@ export function pendingChatSubmissionIsAcknowledged(
 ): boolean {
 	if (!submission) {
 		return false;
+	}
+
+	if (submission.messageIDs?.length) {
+		const messageIDs = new Set(submission.messageIDs);
+		return messages.some(message => message.role === RoleEnum.User && messageIDs.has(message.id));
 	}
 
 	const expectedText = normalizedPendingSubmissionText(submission.text);
@@ -115,7 +121,15 @@ export const sanitizeConversationTitle = (raw: string): string =>
 		.slice(0, 64);
 
 export function isScratchTab(tab: ChatTabState): boolean {
-	return !tab.sessionID && !tab.isPersisted && tab.conversation.messages.length === 0;
+	return (
+		!tab.sessionID &&
+		!tab.isPersisted &&
+		!tab.isBusy &&
+		!tab.isHydrating &&
+		!tab.pendingAdmission &&
+		!tab.pendingSubmission &&
+		tab.conversation.messages.length === 0
+	);
 }
 
 export function createEmptyTab(tabId: string = ensureMakeID()): ChatTabState {

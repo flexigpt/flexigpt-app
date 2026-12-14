@@ -214,7 +214,13 @@ export function useSendMessage({
 					return current;
 				}
 
-				const submission = pendingChatSubmission(payload, current.conversation.messages.length);
+				const replacementIndex = current.editingMessageId
+					? current.conversation.messages.findIndex(message => message.id === current.editingMessageId)
+					: -1;
+				const submission = pendingChatSubmission(
+					payload,
+					replacementIndex >= 0 ? replacementIndex : current.conversation.messages.length
+				);
 
 				return {
 					...current,
@@ -325,11 +331,39 @@ export function useSendMessage({
 				);
 			}
 
-			if (stage) {
-				await executeCommandRetry(stage, 'Stage continuation input');
-			}
-			if (continuation) {
-				await executeCommandRetry(continuation, 'Continue response');
+			let stageAccepted = false;
+			try {
+				if (stage) {
+					await executeCommandRetry(stage, 'Stage continuation input');
+					stageAccepted = true;
+				}
+				if (continuation) {
+					await executeCommandRetry(continuation, 'Continue response');
+				} else if (stage?.continueAfterStaging) {
+					const staged = await workflowSessionManagementAPI.getTurnSnapshot(turn.id);
+					if (staged.base.sessionID !== tab.sessionID || staged.base.turn.id !== turn.id) {
+						throw new Error('The staged continuation belongs to another response.');
+					}
+					const next = cacheWorkflowSessionCommandRetry({
+						kind: WorkflowSessionCommandRetryKind.ContinueTurn,
+						sessionID: tab.sessionID,
+						subjectKey,
+						draftIdentity: stage.draftIdentity,
+						command: {
+							meta: workflowSessionBaseCommandMeta(undefined, staged.base.turn.revision),
+							sessionID: tab.sessionID,
+							turnID: turn.id,
+						},
+					});
+					await executeCommandRetry(next, 'Continue response');
+				}
+			} catch (error) {
+				if (stageAccepted && stage) {
+					// Preserve the complete original action if its dependent
+					// read or continue command could not be confirmed.
+					cacheWorkflowSessionCommandRetry(stage);
+				}
+				throw error;
 			}
 
 			await refreshAcceptedSnapshot(tabID, tab.sessionID);
@@ -362,7 +396,13 @@ export function useSendMessage({
 				pendingAdmission: undefined,
 				preparationFailure: undefined,
 				runtimeError: undefined,
-				pendingSubmission: current.pendingSubmission ? { ...current.pendingSubmission, stage: 'preparing' } : undefined,
+				pendingSubmission: current.pendingSubmission
+					? {
+							...current.pendingSubmission,
+							stage: 'preparing',
+							...(receipt.messageIDs?.length ? { messageIDs: [...receipt.messageIDs] } : {}),
+						}
+					: undefined,
 				runtimeNotice: undefined,
 				isBusy: true,
 			}));
@@ -537,6 +577,7 @@ export function useSendMessage({
 				sessionID: tab.sessionID,
 				subjectKey,
 				draftIdentity: payload.draftIdentity,
+				continueAfterStaging: payload.continueAfterStaging,
 				command: {
 					meta: workflowSessionBaseCommandMeta(snapshot.base.sessionRevision, turn.revision),
 					sessionID: tab.sessionID,
@@ -555,6 +596,7 @@ export function useSendMessage({
 						kind: WorkflowSessionCommandRetryKind.ContinueTurn,
 						sessionID: tab.sessionID,
 						subjectKey,
+						draftIdentity: payload.draftIdentity,
 						command: {
 							meta: workflowSessionBaseCommandMeta(undefined, staged.base.turn.revision),
 							sessionID: tab.sessionID,

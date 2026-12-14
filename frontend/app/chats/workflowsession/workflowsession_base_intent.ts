@@ -16,6 +16,7 @@ import { artifactRefKey } from '@/spec/artifact';
 import { ModelDefaultField } from '@/spec/model';
 import {
 	SessionActivityOverrideMode,
+	sessionArtifactKey,
 	sessionCapabilityKey,
 	SessionCollectionOverrideMode,
 } from '@/spec/session/base_core';
@@ -99,7 +100,8 @@ function toolOverridesFromChoices(payload: EditorSubmitPayload): ToolOverride[] 
 		}
 
 		seen.add(key);
-		const userArguments = choice.userArgSchemaInstance?.trim();
+		const rawUserArguments = choice.userArgSchemaInstance?.trim();
+		const userArguments = rawUserArguments ? JSON.parse(rawUserArguments) : undefined;
 		overrides.push({
 			key: sessionCapabilityKey(choice.target),
 			mode: SessionCollectionOverrideMode.Add,
@@ -107,7 +109,7 @@ function toolOverridesFromChoices(payload: EditorSubmitPayload): ToolOverride[] 
 				key,
 				artifact: artifactSelection(choice.target.artifact, choice.artifactRevision, choice.definitionDigest),
 				autoExecute: choice.autoExecute,
-				...(userArguments ? { userArguments } : {}),
+				...(userArguments === undefined ? {} : { userArguments }),
 			},
 		});
 	}
@@ -123,10 +125,10 @@ function artifactOverridesForWorkspace(
 	const baselineByKey = new Map(baselineRefs.map(ref => [artifactRefKey(ref), ref]));
 	const overrides: ArtifactOverride[] = [];
 
-	for (const [key] of baselineByKey) {
+	for (const [key, ref] of baselineByKey) {
 		if (!selectedByKey.has(key)) {
 			overrides.push({
-				key,
+				key: sessionArtifactKey(ref),
 				mode: SessionCollectionOverrideMode.Remove,
 			});
 		}
@@ -138,7 +140,7 @@ function artifactOverridesForWorkspace(
 		}
 
 		overrides.push({
-			key,
+			key: sessionArtifactKey(ref),
 			mode: SessionCollectionOverrideMode.Add,
 			value: artifactSelection(ref),
 		});
@@ -157,10 +159,10 @@ function mcpOverridesForWorkspace(
 	);
 	const overrides: MCPServerOverride[] = [];
 
-	for (const [key] of baselineByKey) {
+	for (const [key, ref] of baselineByKey) {
 		if (!selectedByKey.has(key)) {
 			overrides.push({
-				key,
+				key: sessionArtifactKey(ref),
 				mode: SessionCollectionOverrideMode.Remove,
 			});
 		}
@@ -172,7 +174,7 @@ function mcpOverridesForWorkspace(
 		}
 
 		overrides.push({
-			key,
+			key: sessionArtifactKey(selection.artifact),
 			mode: SessionCollectionOverrideMode.Add,
 			value: {
 				server: artifactSelection(selection.artifact, selection.artifactRevision, selection.definitionDigest),
@@ -242,7 +244,7 @@ function skillOverridesFromPayload(payload: EditorSubmitPayload): {
 	for (const selection of payload.enabledSkillSelections ?? payload.enabledSkillRefs ?? []) {
 		const selected: SessionArtifactSelection = selection;
 		const ref = artifactSelection(selected, selected.expectedRevision, selected.expectedDigest);
-		const key = artifactRefKey(ref);
+		const key = sessionArtifactKey(ref);
 
 		if (seenEnabled.has(key)) {
 			continue;
@@ -261,7 +263,7 @@ function skillOverridesFromPayload(payload: EditorSubmitPayload): {
 	for (const selection of payload.activeSkillSelections ?? payload.activeSkillRefs ?? []) {
 		const selected: SessionArtifactSelection = selection;
 		const ref = artifactSelection(selected, selected.expectedRevision, selected.expectedDigest);
-		const key = artifactRefKey(ref);
+		const key = sessionArtifactKey(ref);
 
 		if (!activeByKey.has(key)) {
 			activeByKey.set(key, {
@@ -286,7 +288,7 @@ function nonSessionSkillRemovalOverrides(
 	const removals = new Set<string>();
 
 	for (const ref of payload.nonSessionSkillRefs ?? []) {
-		const key = artifactRefKey(ref);
+		const key = sessionArtifactKey(ref);
 		if (!sessionSkillKeys.has(key)) {
 			removals.add(key);
 		}
@@ -353,7 +355,7 @@ function mcpOverridesFromPayload(payload: EditorSubmitPayload): MCPServerOverrid
 
 		return [
 			{
-				key: artifactRefKey(artifact),
+				key: sessionArtifactKey(artifact),
 				mode: SessionCollectionOverrideMode.Add,
 				value: selection,
 			},
@@ -482,6 +484,10 @@ export async function buildBaseSessionSubmissionIntent(
 		: undefined;
 
 	const configuration: SessionConfiguration = {
+		...(payload.preservedConfiguration?.agent ? { agent: structuredClone(payload.preservedConfiguration.agent) } : {}),
+		...(payload.preservedConfiguration?.metadata === undefined
+			? {}
+			: { metadata: structuredClone(payload.preservedConfiguration.metadata) }),
 		...(workspace ? { workspace } : {}),
 		...(selectedModelArtifact ? { model: selectedModelArtifact } : {}),
 		instructions,

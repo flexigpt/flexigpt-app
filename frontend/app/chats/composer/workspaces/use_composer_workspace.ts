@@ -446,11 +446,15 @@ export function useComposerWorkspace({
 				return;
 			}
 
+			const version = ++requestVersion.current;
 			let nextDirectories = directories;
 			let candidate = candidateForRef(candidatesFor(nextDirectories), nextSelection.workspace);
 
 			if (!candidate) {
 				nextDirectories = await workspaceManagementAPI.listComposerWorkspaceDirectories();
+				if (requestVersion.current !== version) {
+					return;
+				}
 				setDirectories(nextDirectories);
 				candidate = candidateForRef(candidatesFor(nextDirectories), nextSelection.workspace);
 			}
@@ -476,6 +480,7 @@ export function useComposerWorkspace({
 				return;
 			}
 
+			const version = ++requestVersion.current;
 			let nextDirectories = directories;
 			let candidate = candidateForRef(candidatesFor(nextDirectories), {
 				rootID: intent.workspace.rootID,
@@ -484,6 +489,9 @@ export function useComposerWorkspace({
 
 			if (!candidate) {
 				nextDirectories = await workspaceManagementAPI.listComposerWorkspaceDirectories(true);
+				if (requestVersion.current !== version) {
+					return;
+				}
 				setDirectories(nextDirectories);
 				candidate = candidateForRef(candidatesFor(nextDirectories), {
 					rootID: intent.workspace.rootID,

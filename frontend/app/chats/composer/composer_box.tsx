@@ -777,7 +777,14 @@ export const ComposerBox = memo(
 											? workflowPreparationBlockedReason
 											: undefined
 					}
-					onDraftTextChange={(_: string) => {}}
+					onDraftTextChange={() => {
+						if (
+							workflowDraft.entry?.input?.primaryTextDestination !== null &&
+							workflowDraft.entry?.input?.primaryTextDestination !== undefined
+						) {
+							workflowDraft.requestPreparation();
+						}
+					}}
 					onPreparationIntentChange={requestPreparation}
 					shortcutConfig={shortcutConfig}
 					onSubmit={handleSubmit}

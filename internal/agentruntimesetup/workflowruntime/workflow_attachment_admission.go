@@ -184,5 +184,8 @@ func bindWorkflowAttachmentInputs(
 		return nil
 	}
 	program.Scope.Attachments = inputs
-	return program.Validate()
+	// Targets, invocation templates, and interaction are bound after this
+	// construction step. "admitPlanned" validates the complete program once
+	// all of those fields are present.
+	return nil
 }

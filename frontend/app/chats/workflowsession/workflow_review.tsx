@@ -276,10 +276,12 @@ export function WorkflowSessionReviewModal({
 	const actionDescriptor = selected.actions?.find(action => action.kind === WorkflowActionKind.ResolveWait);
 	const turnResolutions =
 		selected.owner === WorkflowSessionReviewOwner.Turn
-			? (actionDescriptor?.allowedResolutions ?? []).flatMap(resolution => {
-					const mapped = sessionResolutionFromDescriptor(resolution);
-					return mapped ? [mapped] : [];
-				})
+			? actionDescriptor?.allowedResolutions?.length
+				? actionDescriptor.allowedResolutions.flatMap(resolution => {
+						const mapped = sessionResolutionFromDescriptor(resolution);
+						return mapped ? [mapped] : [];
+					})
+				: (selected.baseWait.allowedResolutions ?? [])
 			: [];
 	const workflowResolutions =
 		selected.owner === WorkflowSessionReviewOwner.Workflow ? (actionDescriptor?.allowedResolutions ?? []) : [];

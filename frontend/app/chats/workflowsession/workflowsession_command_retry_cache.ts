@@ -58,6 +58,7 @@ interface WorkflowSessionCommandRetryBase<
 	commandID: CommandID;
 	subjectKey?: string;
 	draftIdentity?: string;
+	continueAfterStaging?: boolean;
 }
 
 type RetainedWorkflowSessionOperationKind = Exclude<
@@ -301,7 +302,7 @@ export async function executeAcceptedWorkflowSessionCommandRetry(
 		removeWorkflowSessionCommandRetry(entry.commandID);
 		return accepted;
 	} catch (error) {
-		if (error instanceof WorkflowSessionCommandError && !error.receipt.accepted) {
+		if (error instanceof WorkflowSessionCommandError && !error.receipt.accepted && !error.receipt.pending) {
 			removeWorkflowSessionCommandRetry(entry.commandID);
 		}
 

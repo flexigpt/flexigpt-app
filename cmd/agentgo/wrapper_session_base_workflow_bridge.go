@@ -13,13 +13,25 @@ type baseWorkflowCheckpointStatus interface {
 	CheckpointCommitted() bool
 }
 
-// baseWorkflowSessionBridge serializes BaseSession checkpoint visibility and
-// Workflow runtime synchronization. It does not own normal Session behavior.
+type baseWorkflowSynchronizer interface {
+	SynchronizeBaseSession(ctx context.Context, s basesession.Session) error
+	ForgetBaseSession(ctx context.Context, id basesession.SessionID) error
+}
+
+// baseWorkflowSessionBridge persists Base checkpoints synchronously and
+// forwards committed visibility changes without re-entering Workflow Runtime
+// from a Base checkpoint callback.
 type baseWorkflowSessionBridge struct {
 	mu sync.RWMutex
 
 	checkpoints basesession.CheckpointSink
-	workflow    *workflowsessionRuntime.Runtime
+	workflow    baseWorkflowSynchronizer
+	pending     map[basesession.SessionID]baseWorkflowSyncRequest
+	latest      map[basesession.SessionID]uint64
+	deleted     map[basesession.SessionID]bool
+	wake        chan struct{}
+	cancel      context.CancelFunc
+	done        <-chan struct{}
 }
 
 func newBaseWorkflowSessionBridge(
@@ -37,10 +49,7 @@ func (b *baseWorkflowSessionBridge) BindWorkflowRuntime(
 		return errors.New("base workflow session bridge dependencies are incomplete")
 	}
 
-	b.mu.Lock()
-	b.workflow = runtime
-	b.mu.Unlock()
-	return nil
+	return b.bindSynchronizer(runtime)
 }
 
 func (b *baseWorkflowSessionBridge) UnbindWorkflowRuntime(
@@ -51,10 +60,24 @@ func (b *baseWorkflowSessionBridge) UnbindWorkflowRuntime(
 	}
 
 	b.mu.Lock()
+	var cancel context.CancelFunc
+	var done <-chan struct{}
 	if runtime == nil || b.workflow == runtime {
 		b.workflow = nil
+		cancel = b.cancel
+		done = b.done
+		b.cancel = nil
+		b.done = nil
+		b.pending = nil
 	}
 	b.mu.Unlock()
+
+	if cancel != nil {
+		cancel()
+	}
+	if done != nil {
+		<-done
+	}
 }
 
 func (b *baseWorkflowSessionBridge) EnsureBaseSession(
@@ -102,17 +125,7 @@ func (b *baseWorkflowSessionBridge) HandleCheckpoint(
 		return checkpointErr
 	}
 
-	b.mu.RLock()
-	workflow := b.workflow
-	b.mu.RUnlock()
-	if workflow == nil {
-		return checkpointErr
-	}
-
-	syncErr := workflow.SynchronizeBaseSession(ctx, view.Session)
-	if syncErr != nil {
-		return errors.Join(checkpointErr, syncErr)
-	}
+	b.queueBaseSession(view.Session)
 	return checkpointErr
 }
 
@@ -137,17 +150,7 @@ func (b *baseWorkflowSessionBridge) HandleSessionDeleted(
 		return deletionErr
 	}
 
-	b.mu.RLock()
-	workflow := b.workflow
-	b.mu.RUnlock()
-	if workflow == nil {
-		return deletionErr
-	}
-
-	syncErr := workflow.ForgetBaseSession(ctx, id)
-	if syncErr != nil {
-		return errors.Join(deletionErr, syncErr)
-	}
+	b.queueBaseDeletion(id)
 	return deletionErr
 }
 
@@ -178,17 +181,7 @@ func (b *baseWorkflowSessionBridge) HandleBaseSessionTombstone(
 		return deletionErr
 	}
 
-	b.mu.RLock()
-	workflow := b.workflow
-	b.mu.RUnlock()
-	if workflow == nil {
-		return deletionErr
-	}
-
-	syncErr := workflow.ForgetBaseSession(ctx, tombstone.SessionID)
-	if syncErr != nil {
-		return errors.Join(deletionErr, syncErr)
-	}
+	b.queueBaseDeletion(tombstone.SessionID)
 	return deletionErr
 }
 

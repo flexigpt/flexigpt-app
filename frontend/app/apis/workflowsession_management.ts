@@ -341,11 +341,9 @@ export class WorkflowSessionManagementAPI {
 				void flush();
 			};
 
-			if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-				animationFrame = window.requestAnimationFrame(run);
-			} else {
-				queueMicrotask(run);
-			}
+			// Turn observation is runtime work. It must also run when the
+			// webview is not producing animation frames.
+			queueMicrotask(run);
 		};
 
 		const request = (event?: WorkflowSessionEvent) => {
@@ -926,11 +924,9 @@ export class WorkflowSessionManagementAPI {
 			return;
 		}
 
-		if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-			state.refreshAnimationFrame = window.requestAnimationFrame(run);
-		} else {
-			queueMicrotask(run);
-		}
+		// Nonstream transitions include admission and terminal state. They
+		// must not depend on a visible webview or a paint opportunity.
+		queueMicrotask(run);
 	}
 
 	private async flushSnapshot(state: WorkflowSessionObserverState): Promise<void> {

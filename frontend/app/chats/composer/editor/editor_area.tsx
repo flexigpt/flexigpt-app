@@ -1331,10 +1331,14 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					mcp.restoreContext(incoming.mcpContext);
 				}
 
-				if (replaceContext || incoming.enabledSkillRefs !== undefined || incoming.activeSkillRefs !== undefined) {
+				if (
+					(!incoming.sessionConfiguration && replaceContext) ||
+					incoming.enabledSkillRefs !== undefined ||
+					incoming.activeSkillRefs !== undefined
+				) {
 					void applySkillSelectionState(incoming.enabledSkillRefs ?? [], incoming.activeSkillRefs ?? []);
 				}
-				if (replaceContext || incoming.workspaceSelection !== undefined) {
+				if ((!incoming.sessionConfiguration && replaceContext) || incoming.workspaceSelection !== undefined) {
 					void workspace.restoreSelection(incoming.workspaceSelection);
 				}
 				setToolOutputs(incoming.toolOutputs ?? []);
@@ -1352,6 +1356,29 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 									issues: incoming.toolSelectionIssues ?? [],
 								}),
 						hydrateSessionMCPOverrides(configuration.mcp),
+						(async () => {
+							if (incoming.workspaceSelection !== undefined) {
+								await workspace.restoreSelection(incoming.workspaceSelection);
+							} else {
+								await workspace.restoreSessionIntent(configuration.workspace);
+							}
+							if (externalMessageRestoreVersionRef.current !== restoreVersion) {
+								return;
+							}
+
+							await applyInstalledSkillSelectionState(
+								incoming.enabledSkillRefs ??
+									sessionArtifactSelectionsFromOverrides(configuration.skills).map(selection => ({
+										rootID: selection.rootID,
+										artifactID: selection.artifactID,
+									})),
+								incoming.activeSkillRefs ??
+									sessionActiveSkillSelectionsFromOverrides(configuration.activeSkills).map(selection => ({
+										rootID: selection.rootID,
+										artifactID: selection.artifactID,
+									}))
+							);
+						})(),
 					])
 						.then(([tools, context]) => {
 							if (externalMessageRestoreVersionRef.current !== restoreVersion) {
@@ -1390,6 +1417,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		},
 		[
 			applyConversationToolsFromChoices,
+			applyInstalledSkillSelectionState,
 			applySkillSelectionState,
 			applyWebSearchFromChoices,
 			clearComposerTransientState,
@@ -1522,6 +1550,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			sessionConfigurationRestoreVersionRef.current = restoreVersion;
 
 			const isCurrentRestore = () => sessionConfigurationRestoreVersionRef.current === restoreVersion;
+			preservedConfigurationRef.current = structuredClone(configuration);
 
 			// Invalidate an older edit hydration before restoring a Session.
 			externalMessageRestoreVersionRef.current += 1;

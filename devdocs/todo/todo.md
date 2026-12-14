@@ -25,6 +25,7 @@
 new:
 
 - [ ] when i send hi nothing is happening, i.e i do see that the user thing happened, then there was waiting for response loader and then it stopped. no assistant bubble. also the activity indicator stays yellow i.e busy. if it were done it shoudl nto be busy?
+- [ ] timer is not there now near waiting response
 
 ## M-n
 

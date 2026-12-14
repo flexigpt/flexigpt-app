@@ -66,7 +66,11 @@ export class WorkflowSessionCommandError extends Error {
 			receipt.preparationFailure?.message.trim() ||
 				receipt.rejection?.message.trim() ||
 				receipt.message?.trim() ||
-				(receipt.accepted ? `${operation} was not durably committed.` : `${operation} was rejected.`)
+				(receipt.pending
+					? `${operation} is still pending. Retry the original command.`
+					: receipt.accepted
+						? `${operation} was not durably committed.`
+						: `${operation} was rejected.`)
 		);
 		this.name = 'WorkflowSessionCommandError';
 		this.receipt = receipt;
@@ -77,7 +81,7 @@ export function requireAcceptedWorkflowSessionCommand<T extends WorkflowSessionC
 	receipt: T,
 	operation: string
 ): T {
-	if (receipt.accepted && receipt.committed) {
+	if (receipt.accepted && receipt.committed && !receipt.pending) {
 		return receipt;
 	}
 

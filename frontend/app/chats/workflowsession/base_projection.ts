@@ -165,6 +165,9 @@ function messageStatus(message: ConversationMessage, operation?: ModelOperation)
 	) {
 		return Status.Failed;
 	}
+	if (operation && modelOperationIsLive(operation)) {
+		return Status.InProgress;
+	}
 	if (message.status === Status.Completed || operation?.state === SessionOperationState.Completed) {
 		return Status.Completed;
 	}
@@ -177,7 +180,8 @@ function terminalReasoningContents(
 	terminal: boolean
 ): ReasoningContent[] | undefined {
 	const streamedThinking = operation?.streamedThinking ?? '';
-	if (!terminal || !streamedThinking.trim() || !operation) {
+	const includeStreamed = terminal || (operation !== undefined && modelOperationIsLive(operation));
+	if (!includeStreamed || !streamedThinking.trim() || !operation) {
 		return derived;
 	}
 
@@ -617,7 +621,10 @@ function projectConversationMessage(
 		// Session Text is the canonicalized final stream. Prefer it over a
 		// partial or error-shaped provider payload so cancellation never
 		// replaces already displayed assistant content.
-		uiContent: message.text || derived.uiContent || '',
+		uiContent:
+			isAssistantMessage && operation && modelOperationIsLive(operation) && operation.streamedText
+				? operation.streamedText
+				: message.text || derived.uiContent || '',
 		uiReasoningContents,
 		uiToolCalls: isAssistantMessage
 			? operationCalls.length > 0

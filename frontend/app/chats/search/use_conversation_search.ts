@@ -478,7 +478,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 			try {
 				requireAcceptedWorkflowSessionCommand(receipt, 'Delete conversation');
 			} catch (error) {
-				if (error instanceof WorkflowSessionCommandError && !error.receipt.accepted) {
+				if (error instanceof WorkflowSessionCommandError && !error.receipt.accepted && !error.receipt.pending) {
 					removeWorkflowSessionCommandRetry(retry.commandID);
 				}
 				throw error;
