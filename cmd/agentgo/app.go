@@ -74,6 +74,13 @@ type App struct {
 	artifactInitializationError error
 }
 
+func (a *App) GetArtifactInitializationError() string {
+	if a == nil || a.artifactInitializationError == nil {
+		return ""
+	}
+	return a.artifactInitializationError.Error()
+}
+
 // ServiceStartup only attaches the Wails transport. Managers have already
 // been initialized, including protected topology and mutable-root baselines.
 func (a *App) ServiceStartup(
@@ -201,46 +208,6 @@ func newApp() *App {
 		"artifactStoreDirPath", app.artifactStoreDirPath,
 	)
 	return app
-}
-
-func (a *App) Ping() string {
-	return "pong"
-}
-
-func (a *App) GetAppVersion() string {
-	return Version
-}
-
-func (a *App) GetArtifactInitializationError() string {
-	if a == nil || a.artifactInitializationError == nil {
-		return ""
-	}
-	return a.artifactInitializationError.Error()
-}
-
-// stopAfterArtifactInitializationFailure leaves the application in a
-// fail-closed state. Protected topology installation and mutable-root
-// baseline provisioning must complete before ordinary Artifact writers can be
-// exposed through Wails wrappers.
-//
-// GetArtifactInitializationError remains available to the frontend after the
-// dependent wrappers and Store have been closed.
-func (a *App) stopAfterArtifactInitializationFailure(cause error) {
-	if a == nil || cause == nil {
-		return
-	}
-	a.artifactInitializationError = errors.Join(
-		a.artifactInitializationError,
-		cause,
-	)
-	a.shutdown(context.Background())
-}
-
-func ensureAppPrivateDirectory(location string) error {
-	return os.MkdirAll(
-		location,
-		os.FileMode(appPrivateDirectoryMode),
-	)
 }
 
 func (a *App) initManagers() {
@@ -873,6 +840,31 @@ func (a *App) shutdown(_ context.Context) {
 		return
 	}
 	a.shutdownOnce.Do(a.closeManagers)
+}
+
+// stopAfterArtifactInitializationFailure leaves the application in a
+// fail-closed state. Protected topology installation and mutable-root
+// baseline provisioning must complete before ordinary Artifact writers can be
+// exposed through Wails wrappers.
+//
+// GetArtifactInitializationError remains available to the frontend after the
+// dependent wrappers and Store have been closed.
+func (a *App) stopAfterArtifactInitializationFailure(cause error) {
+	if a == nil || cause == nil {
+		return
+	}
+	a.artifactInitializationError = errors.Join(
+		a.artifactInitializationError,
+		cause,
+	)
+	a.shutdown(context.Background())
+}
+
+func ensureAppPrivateDirectory(location string) error {
+	return os.MkdirAll(
+		location,
+		os.FileMode(appPrivateDirectoryMode),
+	)
 }
 
 func (a *App) closeManagers() {
