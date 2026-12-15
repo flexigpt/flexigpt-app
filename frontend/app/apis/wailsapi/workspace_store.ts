@@ -1,4 +1,3 @@
-import type { IWorkspaceStoreAPI } from '@/apis/interface';
 import {
 	artifactDiagnosticsFromWails,
 	artifactFromWails,
@@ -22,6 +21,7 @@ import {
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/workspacestorewrapper';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { IWorkspaceStoreAPI } from '@/appsdk/interface';
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDefaultPolicyView,

@@ -2,10 +2,10 @@ import { mapWithConcurrency } from '@/lib/async_utils';
 import { mergeModelCapabilities } from '@/lib/model_capability_helpers';
 import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 
-import type { IModelAggregateAPI, IModelStoreAPI } from '@/apis/interface';
 import { ModelCatalogUnavailableError } from '@/apis/model_catalog_error';
 
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
+import type { IModelAggregateAPI, IModelStoreAPI } from '@/appsdk/interface';
 import type { CacheControl, ModelParam, OutputParam, ReasoningParam } from '@/appsdk/models/inference';
 import type {
 	DefaultModelSelection,

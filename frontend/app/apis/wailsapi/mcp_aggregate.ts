@@ -1,4 +1,3 @@
-import type { IMCPAggregateAPI } from '@/apis/interface';
 import { artifactFromWails, pluginResultFromWails } from '@/apis/wailsapi/list_item_projection';
 import {
 	managedMCPCreateRequestToWails,
@@ -23,6 +22,7 @@ import {
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/mcpaggregatewrapper';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { IMCPAggregateAPI } from '@/appsdk/interface';
 import type {
 	ManagedMCPCreateRequest,
 	ManagedMCPCreateResult,

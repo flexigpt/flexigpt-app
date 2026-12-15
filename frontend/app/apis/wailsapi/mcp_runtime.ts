@@ -1,4 +1,3 @@
-import type { IMCPRuntimeAPI } from '@/apis/interface';
 import { enumFromWails, fromWails, goBytesFromWails } from '@/apis/wailsapi/transport';
 import {
 	CancelMCPServerAuthorization,
@@ -14,6 +13,7 @@ import {
 	RefreshMCPServer,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/mcpruntimewrapper';
 
+import type { IMCPRuntimeAPI } from '@/appsdk/interface';
 import type {
 	MCPCompleteArgumentRequestBody,
 	MCPCompletionResult,

@@ -1,4 +1,3 @@
-import type { IModelAggregateAPI } from '@/apis/interface';
 import { artifactFromWails } from '@/apis/wailsapi/list_item_projection';
 import {
 	defaultModelSelectionFromWails,
@@ -26,6 +25,7 @@ import {
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/modelaggregatewrapper';
 
 import type { ArtifactRef, StoreArtifact } from '@/appsdk/artifacts/artifact';
+import type { IModelAggregateAPI } from '@/appsdk/interface';
 import type {
 	DefaultModelSelection,
 	ManagedProviderCreateRequest,

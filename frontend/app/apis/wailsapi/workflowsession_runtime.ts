@@ -2,7 +2,6 @@ import { Events } from '@wailsio/runtime';
 
 import { chatTraceError } from '@/lib/chat_trace';
 
-import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
 import { enumToWails, fromWails, goBytesToWails, toWails } from '@/apis/wailsapi/transport';
 import {
 	workflowSessionBindingOptionsFromWails,
@@ -90,6 +89,7 @@ import {
 	UpdateSessionConfiguration,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/workflowsessionwrapper';
 
+import type { IWorkflowSessionTransportAPI } from '@/appsdk/interface';
 import type {
 	CancelTurnCommand,
 	CompleteCallAsErrorCommand,

@@ -1,4 +1,3 @@
-import type { IToolStoreAPI } from '@/apis/interface';
 import type { CapabilityTarget as WailsCapabilityTarget } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/core/composition/models';
 import {
 	artifactFromWails,
@@ -21,6 +20,7 @@ import {
 
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
 import type { PluginListItem, PluginView } from '@/appsdk/artifacts/plugin';
+import type { IToolStoreAPI } from '@/appsdk/interface';
 import type { ResolvedToolView, ToolImplementationView, ToolListItem, ToolView } from '@/appsdk/tools/tool';
 import { CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
 import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/tools/tool';

@@ -3,10 +3,9 @@ import { getErrorMessage } from '@/lib/error_utils';
 import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
-import type { IToolStoreAPI } from '@/apis/interface';
-
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
 import type { PluginListItem, PluginView } from '@/appsdk/artifacts/plugin';
+import type { IToolStoreAPI } from '@/appsdk/interface';
 import type { ResolvedToolView, ToolListItem, ToolView } from '@/appsdk/tools/tool';
 import type { UIToolCatalogEntry, UIToolSelection, UIToolStoreChoice } from '@/appsdk/uispec/ui_tool';
 import { ArtifactState, CapabilityTargetForm } from '@/appsdk/artifacts/artifact';

@@ -2,7 +2,7 @@
 import { Application, Browser, Window } from '@wailsio/runtime';
 import { sprintf } from 'sprintf-js';
 
-import type { IBackendAPI, ILogger } from '@/apis/interface';
+import type { IBackendAPI } from '@/apis/backend_interface';
 import {
 	attachmentFromWails,
 	directoryAttachmentsResultFromWails,
@@ -37,6 +37,7 @@ import type {
 	FileFilter,
 	PathAttachmentsResult,
 } from '@/appsdk/contexts/attachment';
+import type { ILogger } from '@/appsdk/interface';
 
 function stringifyLogArg(arg: unknown): string {
 	if (typeof arg === 'string') {

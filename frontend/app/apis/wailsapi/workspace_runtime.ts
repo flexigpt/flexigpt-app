@@ -1,4 +1,3 @@
-import type { IWorkspaceRuntimeAPI } from '@/apis/interface';
 import {
 	artifactDiagnosticsFromWails,
 	artifactFromWails,
@@ -13,6 +12,7 @@ import {
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/workspaceruntimewrapper';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { IWorkspaceRuntimeAPI } from '@/appsdk/interface';
 import type {
 	WorkspaceMCPServerLoadPlan,
 	WorkspacePromptPlan,

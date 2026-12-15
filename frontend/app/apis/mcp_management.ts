@@ -8,7 +8,6 @@ import {
 } from '@/lib/shareable_source';
 import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 
-import type { IMCPAggregateAPI, IMCPRuntimeAPI, IMCPStoreAPI, IToolTargetResolver } from '@/apis/interface';
 import type { ModelManagementAPI, ModelManagementItem } from '@/apis/model_management';
 
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
@@ -21,6 +20,7 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/plugin';
+import type { IMCPAggregateAPI, IMCPRuntimeAPI, IMCPStoreAPI, IToolTargetResolver } from '@/appsdk/interface';
 import type {
 	MCPAuthenticationDeclaration,
 	MCPAuthHealth,

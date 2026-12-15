@@ -1,4 +1,3 @@
-import type { IAgentStoreAPI } from '@/apis/interface';
 import {
 	arrayField,
 	enumField,
@@ -69,6 +68,7 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/plugin';
+import type { IAgentStoreAPI } from '@/appsdk/interface';
 import { AgentImportIssueSeverity, AgentImportRelationshipStatus, AgentSkillUseMode } from '@/appsdk/agents/agent';
 import {
 	CapabilityResolutionStatus,

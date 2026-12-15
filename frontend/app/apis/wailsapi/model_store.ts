@@ -1,4 +1,3 @@
-import type { IModelStoreAPI } from '@/apis/interface';
 import { artifactFromWails } from '@/apis/wailsapi/list_item_projection';
 import {
 	managedArtifactResultFromWails,
@@ -27,6 +26,7 @@ import {
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/modelstorewrapper';
 
 import type { ArtifactRef, ArtifactRootID, StoreArtifact } from '@/appsdk/artifacts/artifact';
+import type { IModelStoreAPI } from '@/appsdk/interface';
 import type {
 	ManagedModelCreateRequest,
 	ManagedModelReplaceRequest,

@@ -1,4 +1,3 @@
-import type { IMCPStoreAPI } from '@/apis/interface';
 import {
 	artifactPluginMembershipFromWails,
 	mcpPolicyListItemFromWails,
@@ -41,6 +40,7 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/plugin';
+import type { IMCPStoreAPI } from '@/appsdk/interface';
 import type {
 	MCPPluginPage,
 	MCPPolicyListItem,

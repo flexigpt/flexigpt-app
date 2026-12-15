@@ -1,12 +1,6 @@
 import { mapWithConcurrency, throwIfAborted } from '@/lib/async_utils';
 import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 
-import type {
-	ISkillAggregateAPI,
-	ISkillStoreAPI,
-	IToolTargetResolver,
-	IWorkflowSessionHelperAPI,
-} from '@/apis/interface';
 import type { ModelManagementAPI, ModelManagementItem } from '@/apis/model_management';
 
 import type {
@@ -29,6 +23,12 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/plugin';
+import type {
+	ISkillAggregateAPI,
+	ISkillStoreAPI,
+	IToolTargetResolver,
+	IWorkflowSessionHelperAPI,
+} from '@/appsdk/interface';
 import type {
 	InstructionSkillPreviewRequest,
 	InstructionSkillPreviewResult,

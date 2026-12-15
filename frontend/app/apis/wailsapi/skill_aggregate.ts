@@ -1,4 +1,3 @@
-import type { ISkillAggregateAPI } from '@/apis/interface';
 import { enumFromWails, fromWails } from '@/apis/wailsapi/transport';
 import {
 	DescribeArtifactSkill,
@@ -9,6 +8,7 @@ import {
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/skillaggregatewrapper';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { ISkillAggregateAPI } from '@/appsdk/interface';
 import type { ArtifactSkillFilter, ArtifactSkillSummary, ResolvedArtifactSkill } from '@/appsdk/skills/skill';
 import { SkillInsert } from '@/appsdk/skills/skill';
 

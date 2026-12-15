@@ -2,8 +2,6 @@ import { throwIfAborted } from '@/lib/async_utils';
 import { getErrorMessage } from '@/lib/error_utils';
 import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 
-import type { IAgentStoreAPI } from '@/apis/interface';
-
 import type {
 	AgentCapabilityPlan,
 	AgentExportResult,
@@ -28,6 +26,7 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/plugin';
+import type { IAgentStoreAPI } from '@/appsdk/interface';
 import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
 
 export interface AgentPluginData {

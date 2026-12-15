@@ -1,4 +1,3 @@
-import type { ISkillStoreAPI } from '@/apis/interface';
 import {
 	artifactFromWails,
 	artifactPluginMembershipFromWails,
@@ -58,6 +57,7 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/plugin';
+import type { ISkillStoreAPI } from '@/appsdk/interface';
 import type {
 	ArtifactSkillDetails,
 	ManagedSkillCreateRequest,

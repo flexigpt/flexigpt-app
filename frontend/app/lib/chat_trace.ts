@@ -1,4 +1,4 @@
-import type { ILogger } from '@/apis/interface';
+import type { ILogger } from '@/appsdk/interface';
 
 /*
  * Toggle these two local constants manually when chat tracing is needed.

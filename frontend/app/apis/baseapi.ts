@@ -2,14 +2,7 @@ import { setChatTraceBackendLogger } from '@/lib/chat_trace';
 import { IS_WAILS_PLATFORM } from '@/lib/features';
 import { setFrontendErrorLogger } from '@/lib/frontend_error_reporter';
 
-import type {
-	IAttachmentsDropAPI,
-	IBackendAPI,
-	ILogger,
-	ISettingStoreAPI,
-	ITextStoreAPI,
-	IWorkflowSessionTransportAPI,
-} from '@/apis/interface';
+import type { IAttachmentsDropAPI, IBackendAPI } from '@/apis/backend_interface';
 import { AgentManagementAPI } from '@/apis/agent_management';
 import { MCPManagementAPI } from '@/apis/mcp_management';
 import { ModelManagementAPI } from '@/apis/model_management';
@@ -33,6 +26,10 @@ import { WailsWorkspaceRuntimeAPI } from '@/apis/wailsapi/workspace_runtime';
 import { WailsWorkspaceStoreAPI } from '@/apis/wailsapi/workspace_store';
 import { WorkflowSessionManagementAPI } from '@/apis/workflowsession_management';
 import { WorkspaceManagementAPI } from '@/apis/workspace_management';
+
+import type { ISettingStoreAPI } from '@/components/settings/setting_store_interface';
+
+import type { ILogger, ITextStoreAPI, IWorkflowSessionTransportAPI } from '@/appsdk/interface';
 
 interface FrontendAPIs {
 	log: ILogger;

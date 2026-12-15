@@ -1,7 +1,6 @@
 import { chatTrace, chatTraceError } from '@/lib/chat_trace';
 
-import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
-
+import type { IWorkflowSessionTransportAPI } from '@/appsdk/interface';
 import type {
 	CancelTurnCommand,
 	CompleteCallAsErrorCommand,
