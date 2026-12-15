@@ -135,6 +135,7 @@ export default function ChatsPage() {
 						onSelectTab={selectTab}
 						onNewTab={openNewTab}
 						onCloseTab={closeTab}
+						onRenameTab={renameTabTitle}
 					/>
 				</div>
 
@@ -149,7 +150,6 @@ export default function ChatsPage() {
 					updateTab={updateTab}
 					openSessionForMCPAppMessage={openSessionForMCPAppMessage}
 					getConversationForExport={getConversationForExport}
-					onRenameConversation={renameTabTitle}
 				/>
 			</div>
 		</PageFrame>

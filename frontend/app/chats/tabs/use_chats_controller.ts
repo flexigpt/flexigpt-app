@@ -1409,6 +1409,11 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				title: tab.conversation.title,
 				isBusy: tab.isBusy || tab.isHydrating,
 				isEmpty: tab.conversation.messages.length === 0,
+				renameEnabled:
+					Boolean(tab.sessionID) &&
+					!tab.isHydrating &&
+					tab.sessionLifecycle !== UIWorkflowSessionViewLifecycle.Deleted &&
+					tab.sessionLifecycle !== UIWorkflowSessionViewLifecycle.Unavailable,
 			})),
 		[tabs]
 	);

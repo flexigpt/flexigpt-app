@@ -6,7 +6,7 @@ import type { ILogger } from '@/appsdk/logs/log_app_interface';
  * Frontend trace writes to the browser console.
  * Backend trace writes through the Wails logger configured by baseapi.ts.
  */
-const CHAT_TRACE_FRONTEND_ENABLED = true;
+const CHAT_TRACE_FRONTEND_ENABLED = false;
 const CHAT_TRACE_BACKEND_LOG_ENABLED = false;
 
 export type ChatTraceFields = Record<string, unknown>;

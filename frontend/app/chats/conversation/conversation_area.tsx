@@ -91,6 +91,7 @@ import { collectWorkflowSessionReviewItems } from '@/chats/conversation/workflow
 import {
 	ConversationActionButton,
 	conversationActionButtonClasses,
+	conversationUtilityActionButtonClasses,
 	WorkflowRuntimeControls,
 } from '@/chats/conversation/workflow_runtime_controls';
 import { WorkflowTriggersModal } from '@/chats/conversation/workflow_triggers_modal';
@@ -267,10 +268,7 @@ function areConversationAreaPropsEqual(prev: ConversationAreaProps, next: Conver
 		return false;
 	}
 
-	if (
-		prev.getConversationForExport !== next.getConversationForExport ||
-		prev.onRenameConversation !== next.onRenameConversation
-	) {
+	if (prev.getConversationForExport !== next.getConversationForExport) {
 		return false;
 	}
 
@@ -948,7 +946,6 @@ interface ConversationAreaProps {
 	updateTab: (tabId: string, updater: (tab: ChatTabState) => ChatTabState) => void;
 	openSessionForMCPAppMessage: (sessionID: string) => Promise<string | null>;
 	getConversationForExport: () => Promise<string>;
-	onRenameConversation: (tabId: string, title: string) => void;
 }
 
 interface SessionActionErrorState {
@@ -1075,7 +1072,6 @@ function ConversationAreaInner(
 		updateTab,
 		openSessionForMCPAppMessage,
 		getConversationForExport,
-		onRenameConversation,
 	}: ConversationAreaProps,
 	ref: Ref<ConversationAreaHandle>
 ) {
@@ -1247,7 +1243,7 @@ function ConversationAreaInner(
 		) ??
 			false);
 	const showWorkflowControlGroup = canManageWorkflowTriggers || hasManualWorkflowControls;
-	const canRenameConversation = Boolean(activeTab?.sessionID) && !activeTabIsHydrating && !activeAdmissionClosed;
+
 	const automationHoldEnabled =
 		activeTurn?.controls.automaticTools.enabled === true || activeTurn?.controls.automaticContinuation.enabled === true;
 	const activeConversationContentIsHydrating = activeTabIsHydrating && messageCount === 0;
@@ -3044,7 +3040,7 @@ function ConversationAreaInner(
 				<div
 					ref={setScrollContainerRef}
 					onScroll={handleScroll}
-					className="size-full overscroll-contain pt-14 pb-1"
+					className="size-full overscroll-contain pt-4 pb-1"
 					style={{ scrollbarGutter: 'stable both-edges', overflowAnchor: 'none', overflowY: 'auto' }}
 				>
 					<div className="mx-auto w-17/20 pr-12 pb-4">
@@ -3070,35 +3066,32 @@ function ConversationAreaInner(
 					</div>
 				</div>
 
-				<fieldset className="absolute top-1 right-3 z-30 flex items-center gap-1" aria-label="Chat actions">
-					<HoverTip content={`${workflowSessionLabels.export} as JSON`} placement="left">
-						<DownloadButton
-							language="json"
-							valueFetcher={getConversationForExport}
-							size={20}
-							fileprefix="conversation"
-							className={conversationActionButtonClasses}
-							aria-label={workflowSessionLabels.export}
-							title={workflowSessionLabels.export}
-							disabled={!activeTab?.sessionID || activeTabIsHydrating}
+				<div className="pointer-events-none absolute top-3 right-3 z-30">
+					<fieldset
+						className="pointer-events-auto flex flex-col items-center gap-1 rounded-2xl p-1 backdrop-blur-sm"
+						aria-label="Chat actions"
+					>
+						<HoverTip content={`${workflowSessionLabels.export} as JSON`} placement="left">
+							<DownloadButton
+								language="json"
+								valueFetcher={getConversationForExport}
+								size={18}
+								fileprefix="conversation"
+								className={conversationUtilityActionButtonClasses}
+								aria-label={workflowSessionLabels.export}
+								title={workflowSessionLabels.export}
+								disabled={!activeTab?.sessionID || activeTabIsHydrating}
+							/>
+						</HoverTip>
+						<ConversationDetailsMenu
+							key={`details:${activeTabId}:${activeTab?.sessionID ?? ''}`}
+							executions={activeWorkflowSnapshot?.presentation.executions ?? []}
+							onInspectExecution={executionID => {
+								setExecutionDetails({ tabId: activeTabId, executionID });
+							}}
 						/>
-					</HoverTip>
-					<ConversationDetailsMenu
-						key={`details:${activeTabId}:${activeTab?.sessionID ?? ''}`}
-						executions={activeWorkflowSnapshot?.presentation.executions ?? []}
-						conversationTitle={activeTab?.conversation.title ?? ''}
-						onInspectExecution={executionID => {
-							setExecutionDetails({ tabId: activeTabId, executionID });
-						}}
-						onRenameConversation={
-							canRenameConversation
-								? title => {
-										onRenameConversation(activeTabId, title);
-									}
-								: undefined
-						}
-					/>
-				</fieldset>
+					</fieldset>
+				</div>
 
 				<div className="pointer-events-none absolute top-14 right-3 bottom-3 z-30 flex flex-col justify-end">
 					<div className="app-scrollbar-thin bg-base-200/95 pointer-events-auto flex max-h-full flex-col items-center gap-2 overflow-y-auto overscroll-contain rounded-2xl p-1">

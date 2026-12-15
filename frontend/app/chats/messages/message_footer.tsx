@@ -241,9 +241,10 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 				</div>
 
 				{!isUser && !isBusy && <MessageDiffActions />}
-				<div className={`flex items-center justify-end space-x-6 p-1 ${!isBusy && !hasUsage ? 'w-full' : ''}`}>
+
+				<div className="flex items-center justify-end space-x-6 p-1">
 					{hasContent && !isBusy && (
-						<label className="ml-1 flex h-full items-center space-x-2 truncate p-1" title="Disable Markdown">
+						<div className="mb-0.5 ml-1 items-center space-x-2 truncate" title="Disable Markdown">
 							<input
 								type="checkbox"
 								checked={disableMarkdown}
@@ -254,14 +255,13 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 								spellCheck="false"
 							/>
 							<span className="text-base-content text-xs text-nowrap">Disable Markdown</span>
-						</label>
+						</div>
 					)}
-
 					{hasDetails && !isBusy && (
 						<HoverTip content="Show message details" placement="top">
 							<button
 								type="button"
-								className="btn btn-sm flex items-center border-none bg-transparent! p-0 shadow-none"
+								className="btn btn-sm items-center border-none bg-transparent! p-0 shadow-none"
 								onClick={toggleDetailsModal}
 								aria-label="Show message details"
 							>
@@ -273,7 +273,7 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 						<HoverTip content="Edit and resend from this message" placement="top">
 							<button
 								type="button"
-								className="btn btn-sm flex items-center border-none bg-transparent! p-0 shadow-none"
+								className="btn btn-sm items-center border-none bg-transparent! p-0 shadow-none"
 								onClick={onEdit}
 								aria-label="Edit and resend from this message"
 							>
@@ -286,7 +286,7 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 						<HoverTip content="Copy message text" placement="top">
 							<CopyButton
 								value={copyContent}
-								className="btn btn-sm flex items-center border-none bg-transparent! p-0 shadow-none"
+								className="btn btn-sm items-center border-none bg-transparent! p-0 shadow-none"
 								size={16}
 							/>
 						</HoverTip>

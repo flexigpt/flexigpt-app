@@ -5,7 +5,7 @@ import (
 )
 
 // BackendEnabled - toggle this local constant manually when backend chat tracing is needed.
-const BackendEnabled = true
+const BackendEnabled = false
 
 func Log(event string, args ...any) {
 	if !BackendEnabled {
