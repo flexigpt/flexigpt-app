@@ -185,6 +185,7 @@ export interface BaseTurnOperationUsage {
     "operationID": basesession$0.ModelOperationID;
     "tokens": number;
     "settled": boolean;
+    "usageUnavailable"?: boolean;
 }
 
 /**

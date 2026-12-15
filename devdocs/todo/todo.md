@@ -35,6 +35,8 @@ new:
   - [ ] also there is a backgroudn execution chip inside composer for some reason. not sure what background is ongoing now given that i say assitant bubble??
 - [ ] workflow activity card. it shoudl be attached to bubble footer kind of. like for normal things liek user message and started and ended etc, as of now it is very large and prominent and it shoudl not be there. the activity card can be there only for things that already dont have a ui representation like some retry or something. send user message does in form a user bubble and assitants response has in form of assitatn bubble. amy be in message detaisl modal we can incorporate some activity tracker in a native way that will show workflow actions. we can say that anythng that is related to user send activity and asistant activity should be with thsoe message details only and not as a extra bubble. ntoe that in emsasge details the info shoudl be presented in a native way to detaisl and flat way, no modal within modals and proper presentations. not copying current things inside directly.
 
+- [ ] the chat workflow started activity card is there, why? we dont need useless cards. started etc can be inside the workflow activity ratehr than a separate activity card? lis all activity cards and jsutify why it shoudl be here and not inside message footers.
+
 ## M-n
 
 - [ ] agent to agent and workflow support backend + ui.

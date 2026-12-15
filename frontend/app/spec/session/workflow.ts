@@ -702,6 +702,7 @@ interface WorkflowBaseTurnOperationUsage {
 	operationID: ModelOperationID;
 	tokens: number;
 	settled: boolean;
+	usageUnavailable?: boolean;
 }
 
 interface WorkflowBaseTurnReference {
