@@ -25,8 +25,8 @@ import {
 	useSearchableMenuState,
 } from '@/components/searchmenu/searchable_menu_utils';
 
-import type { UIModelOption } from '@/uispec/ui_model';
-import { UIModelSelectionSource } from '@/uispec/ui_model';
+import type { UIModelOption } from '@/appsdk/uispec/ui_model';
+import { UIModelSelectionSource } from '@/appsdk/uispec/ui_model';
 
 interface ProviderModelGroup {
 	providerName: string;

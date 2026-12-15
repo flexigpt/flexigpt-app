@@ -2,7 +2,7 @@ import { getUUIDv7 } from '@/lib/uuid_utils';
 
 import { toolIdentityKey, uiToolChoiceFromCatalogEntry } from '@/apis/tool_management';
 
-import type { UISelectedToolStoreChoice, UIToolCatalogEntry, UIToolStoreChoice } from '@/uispec/ui_tool';
+import type { UISelectedToolStoreChoice, UIToolCatalogEntry, UIToolStoreChoice } from '@/appsdk/uispec/ui_tool';
 import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/tools/tool';
 import { computeToolUserArgsStatus } from '@/chats/composer/tools/lib/tool_userargs_utils';
 

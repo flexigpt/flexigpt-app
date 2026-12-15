@@ -15,18 +15,19 @@ import type {
 	WorkflowEntryDestination,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
+import type { UIModelOption } from '@/appsdk/uispec/ui_model';
+import type { UIToolCall, UIToolOutput, UIToolStoreChoice } from '@/appsdk/uispec/ui_tool';
 import type { EditorAreaHandle } from '@/chats/composer/editor/editor_area';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { WorkflowSessionDraftSnapshot } from '@/chats/composer/workflows/use_workflow_draft';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
-import type { UIModelOption } from '@/uispec/ui_model';
-import type { UIToolCall, UIToolOutput, UIToolStoreChoice } from '@/uispec/ui_tool';
 import {
 	workflowDestinationKey,
 	WorkflowDestinationOverrideState,
 	workflowSelectionKey,
 } from '@/appsdk/sessions/workflow_base';
+import { UIWorkflowInputOrigin, UIWorkflowSessionPreferenceScope } from '@/appsdk/uispec/ui_workflow';
 import { EditorArea } from '@/chats/composer/editor/editor_area';
 import { ContextBar } from '@/chats/composer/editor/editor_context_bar';
 import { useComposerContextState } from '@/chats/composer/editor/use_editor_context_state';
@@ -43,7 +44,6 @@ import {
 	workflowDestinationConfigurationFromSessionConfiguration,
 } from '@/chats/workflowsession/session_configuration';
 import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflow_submission_intent';
-import { UIWorkflowInputOrigin, UIWorkflowSessionPreferenceScope } from '@/uispec/ui_workflow';
 
 function hasUnsubmittedComposerDraft(
 	editorDraft: EditorExternalMessage | undefined,

@@ -55,7 +55,7 @@ import type {
 	MCPToolCapability,
 } from '@/appsdk/mcps/mcp';
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
-import type { UIMCPRuntimeServerView } from '@/uispec/ui_mcp';
+import type { UIMCPRuntimeServerView } from '@/appsdk/uispec/ui_mcp';
 import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';
 import {

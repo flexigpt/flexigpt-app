@@ -83,14 +83,14 @@ import type {
 	UIWorkflowExecutionObservation,
 	UIWorkflowSessionSnapshotObservation,
 	UIWorkflowSessionTurnObservation,
-} from '@/uispec/ui_workflow';
+} from '@/appsdk/uispec/ui_workflow';
 import { SessionRuntimeEventKind } from '@/appsdk/sessions/base';
 import { UnifiedSessionReadState, WorkflowSessionEventOwner } from '@/appsdk/sessions/workflow';
 import {
 	UIWorkflowExecutionObservationKind,
 	UIWorkflowSessionSnapshotObservationKind,
 	UIWorkflowSessionTurnObservationKind,
-} from '@/uispec/ui_workflow';
+} from '@/appsdk/uispec/ui_workflow';
 
 type WorkflowSessionSnapshotObserver = (observation: UIWorkflowSessionSnapshotObservation) => void;
 

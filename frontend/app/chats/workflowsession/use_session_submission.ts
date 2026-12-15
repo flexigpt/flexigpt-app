@@ -10,12 +10,13 @@ import { workflowSessionManagementAPI } from '@/apis/baseapi';
 import type { SessionConfiguration } from '@/appsdk/sessions/base';
 import type { TurnID } from '@/appsdk/sessions/base_core';
 import type { WorkflowSessionCommandReceipt } from '@/appsdk/sessions/workflow';
+import type { UIConversationMessage } from '@/appsdk/uispec/ui_conversation';
+import type { UIModelOption } from '@/appsdk/uispec/ui_model';
+import type { UIToolOutput } from '@/appsdk/uispec/ui_tool';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
-import type { UIConversationMessage } from '@/uispec/ui_conversation';
-import type { UIModelOption } from '@/uispec/ui_model';
-import type { UIToolOutput } from '@/uispec/ui_tool';
 import { RoleEnum } from '@/appsdk/models/inference';
+import { UIWorkflowSessionPreferenceScope, UIWorkflowSessionViewLifecycle } from '@/appsdk/uispec/ui_workflow';
 import { continuationInputForTurn } from '@/attachments/session_attachment_input';
 import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/base_submission_intent';
 import {
@@ -34,7 +35,6 @@ import {
 	workflowSessionIsClosing,
 } from '@/chats/workflowsession/workflow_lifecycle';
 import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflow_submission_intent';
-import { UIWorkflowSessionPreferenceScope, UIWorkflowSessionViewLifecycle } from '@/uispec/ui_workflow';
 
 interface UseSendMessageArgs {
 	tabsRef: RefObject<ChatTabState[]>;

@@ -5,8 +5,8 @@ import type {
 	WorkflowWorkItemID,
 	WorkflowWorkItemType,
 } from '@/appsdk/sessions/workflow';
+import type { UIConversationMessage } from '@/appsdk/uispec/ui_conversation';
 import type { MessageMediaItem } from '@/chats/messages/message_media_utils';
-import type { UIConversationMessage } from '@/uispec/ui_conversation';
 import { RoleEnum, Status } from '@/appsdk/models/inference';
 import {
 	WorkflowActivityVisibility,

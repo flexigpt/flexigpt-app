@@ -18,7 +18,6 @@ import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { chatTrace, chatTraceError } from '@/lib/chat_trace';
 
 import { useEnterSubmit } from '@/hooks/use_enter_submit';
-import { useTools } from '@/hooks/use_tool';
 
 import { normalizeSkillRefs } from '@/apis/skill_management';
 import { toolIdentityKey } from '@/apis/tool_management';
@@ -31,6 +30,14 @@ import type { Continuation, SessionConfiguration } from '@/appsdk/sessions/base'
 import type { WorkflowResultSourceReference, WorkflowSessionPreparationFailure } from '@/appsdk/sessions/workflow';
 import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/workflow_base';
 import type { ToolArgsTarget } from '@/appsdk/tools/tool';
+import type { UIMCPConversationContext } from '@/appsdk/uispec/ui_mcp';
+import type {
+	UIToolCall,
+	UIToolCatalogEntry,
+	UIToolOutput,
+	UIToolSelectionIssue,
+	UIToolStoreChoice,
+} from '@/appsdk/uispec/ui_tool';
 import type { WorkspaceConversationSelection } from '@/appsdk/workspaces/workspace';
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
@@ -41,14 +48,7 @@ import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import type { WorkflowComposerInputControl } from '@/chats/composer/workflows/use_workflow_draft';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
-import type { UIMCPConversationContext } from '@/uispec/ui_mcp';
-import type {
-	UIToolCall,
-	UIToolCatalogEntry,
-	UIToolOutput,
-	UIToolSelectionIssue,
-	UIToolStoreChoice,
-} from '@/uispec/ui_tool';
+import { UIWorkflowAdditionalInputState } from '@/appsdk/uispec/ui_workflow';
 import { attachmentIdentityKey } from '@/attachments/attachment_presentation';
 import { CapturedAttachmentChips } from '@/attachments/captured_attachment_chips';
 import { DirectoryChip } from '@/chats/composer/attachments/attachment_directory_chip';
@@ -82,6 +82,7 @@ import { ToolDetailsModal } from '@/chats/composer/tools/tool_details_modal';
 import { ToolArgsModalHost } from '@/chats/composer/tools/tool_user_args_host';
 import { useComposerToolConfig } from '@/chats/composer/tools/use_composer_tool_config';
 import { dispatchOpenToolArgs, useOpenToolArgs } from '@/chats/composer/tools/use_open_toolargs_event';
+import { useTools } from '@/chats/composer/tools/use_tool';
 import { buildWebSearchChoicesForSubmit } from '@/chats/composer/tools/websearch_utils';
 import { workflowAttachmentInputsFromComposer } from '@/chats/composer/workflows/workflow_attachment_routing';
 import { WorkflowPreparationNotice } from '@/chats/composer/workflows/workflow_preparation_notice';
@@ -91,7 +92,6 @@ import {
 	sessionActiveSkillSelectionsFromOverrides,
 	sessionArtifactSelectionsFromOverrides,
 } from '@/chats/workflowsession/session_configuration';
-import { UIWorkflowAdditionalInputState } from '@/uispec/ui_workflow';
 
 export interface EditorAreaHandle {
 	focus: () => void;

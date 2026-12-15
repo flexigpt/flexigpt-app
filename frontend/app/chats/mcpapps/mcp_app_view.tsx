@@ -17,6 +17,7 @@ import type { JSONRPCResponse, MCPAppInstance } from '@/chats/mcpapps/mcp_app_ty
 import type { MCPAppUIResourceMeta } from '@/chats/mcpapps/mcp_apps_csp';
 import { MCP_APP_HTML_MIME_TYPE, MCPContentType } from '@/appsdk/mcps/mcp';
 import { SessionToolCallSource, SessionToolResultKind } from '@/appsdk/sessions/base_tool';
+import { UIWorkflowSessionTurnObservationKind } from '@/appsdk/uispec/ui_workflow';
 import { dispatchMCPAppUIMessage } from '@/chats/mcpapps/mcp_app_events';
 import { buildMCPAppHostContext } from '@/chats/mcpapps/mcp_app_host_context';
 import { MCPAppPostMessageBridge } from '@/chats/mcpapps/mcp_app_postmessage_bridge';
@@ -31,7 +32,6 @@ import {
 } from '@/chats/workflowsession/command_dispatch';
 import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';
 import { workflowSessionBaseCommandMeta } from '@/chats/workflowsession/workflow_commands';
-import { UIWorkflowSessionTurnObservationKind } from '@/uispec/ui_workflow';
 
 const APP_MIME = MCP_APP_HTML_MIME_TYPE;
 const NORMALIZED_APP_MIME = APP_MIME.toLowerCase().replaceAll(/\s/g, '');

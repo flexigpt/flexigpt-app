@@ -19,6 +19,7 @@ import type { ConversationSearchHandle } from '@/chats/search/conversation_searc
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import type { InitialChatsModel } from '@/chats/tabs/tabs_persistence';
 import { UnifiedSessionReadState } from '@/appsdk/sessions/workflow';
+import { UIWorkflowSessionSnapshotObservationKind, UIWorkflowSessionViewLifecycle } from '@/appsdk/uispec/ui_workflow';
 import {
 	acknowledgedPendingChatSubmissionMessage,
 	createEmptyTab,
@@ -47,7 +48,6 @@ import {
 	workflowSessionHasLiveForegroundWork,
 	workflowSessionIsClosing,
 } from '@/chats/workflowsession/workflow_lifecycle';
-import { UIWorkflowSessionSnapshotObservationKind, UIWorkflowSessionViewLifecycle } from '@/uispec/ui_workflow';
 
 interface UseChatsControllerArgs {
 	conversationAreaRef: RefObject<ConversationAreaHandle | null>;

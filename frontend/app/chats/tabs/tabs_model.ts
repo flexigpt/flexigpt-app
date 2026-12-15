@@ -8,10 +8,10 @@ import type {
 	WorkflowExecutionID,
 	WorkflowSessionPreparationFailure,
 } from '@/appsdk/sessions/workflow';
-import type { UIConversation, UIConversationMessage } from '@/uispec/ui_conversation';
+import type { UIConversation, UIConversationMessage } from '@/appsdk/uispec/ui_conversation';
 import { RoleEnum } from '@/appsdk/models/inference';
+import { UIWorkflowSessionViewLifecycle } from '@/appsdk/uispec/ui_workflow';
 import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
-import { UIWorkflowSessionViewLifecycle } from '@/uispec/ui_workflow';
 
 export const MAX_TABS = 16;
 

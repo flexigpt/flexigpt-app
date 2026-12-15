@@ -20,8 +20,8 @@ import { HoverTip } from '@/components/hover_tip';
 
 import type { AttachmentHandle } from '@/appsdk/contexts/attachment';
 import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/workflow_base';
+import type { UIAttachment } from '@/appsdk/uispec/ui_conversation';
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
-import type { UIAttachment } from '@/uispec/ui_conversation';
 import { WorkflowAttachmentDestinationKind } from '@/appsdk/sessions/workflow_base';
 import { attachmentIdentityKey } from '@/attachments/attachment_presentation';
 import { UrlAttachmentModal } from '@/chats/composer/attachments/attachment_url_modal';

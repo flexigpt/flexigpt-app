@@ -18,7 +18,7 @@ import { SearchableMenuInput } from '@/components/searchmenu/searchable_menu';
 import { useSearchableMenuState } from '@/components/searchmenu/searchable_menu_utils';
 
 import type { AttachmentContentBlockMode } from '@/appsdk/contexts/attachment';
-import type { UIAttachment } from '@/uispec/ui_conversation';
+import type { UIAttachment } from '@/appsdk/uispec/ui_conversation';
 import {
 	attachmentDisplayLabel,
 	attachmentIdentityKey,

@@ -1,9 +1,9 @@
 import { FiPlay, FiRefreshCw, FiTerminal, FiTool, FiX } from 'react-icons/fi';
 
-import type { UIToolCall, UIToolOutput } from '@/uispec/ui_tool';
+import type { UIToolCall, UIToolOutput } from '@/appsdk/uispec/ui_tool';
 import { SessionToolCallSource } from '@/appsdk/sessions/base_tool';
+import { UIToolCallStatus } from '@/appsdk/uispec/ui_tool';
 import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
-import { UIToolCallStatus } from '@/uispec/ui_tool';
 
 interface SessionToolActivityChipsProps {
 	runtimeCalls: UIToolCall[];

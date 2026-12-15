@@ -5,8 +5,6 @@ import { FiAlertTriangle, FiCheck, FiEdit2, FiGlobe, FiRefreshCw, FiTool, FiX } 
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
-import type { ToolCatalogState } from '@/hooks/use_tool';
-
 import { toolArtifactKey, toolDisplayName, toolIdentityKey } from '@/apis/tool_management';
 
 import {
@@ -30,10 +28,11 @@ import {
 	useSearchableMenuState,
 } from '@/components/searchmenu/searchable_menu_utils';
 
+import type { UIToolCatalogEntry } from '@/appsdk/uispec/ui_tool';
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
+import type { ToolCatalogState } from '@/chats/composer/tools/use_tool';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
-import type { UIToolCatalogEntry } from '@/uispec/ui_tool';
 import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/tools/tool';
 import { computeToolUserArgsStatus } from '@/chats/composer/tools/lib/tool_userargs_utils';
 import { ToolMenuRow } from '@/chats/composer/tools/tool_menu_row';

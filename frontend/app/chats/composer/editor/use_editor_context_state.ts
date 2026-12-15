@@ -13,8 +13,9 @@ import type { ReasoningLevel } from '@/appsdk/models/inference';
 import type { IncludePreviousMessages } from '@/appsdk/models/model';
 import type { SessionConfiguration, SessionHistorySelection } from '@/appsdk/sessions/base';
 import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
-import type { UIModelOption } from '@/uispec/ui_model';
+import type { UIModelOption } from '@/appsdk/uispec/ui_model';
 import { ReasoningType } from '@/appsdk/models/inference';
+import { DefaultUIModelOption, UIModelSelectionSource } from '@/appsdk/uispec/ui_model';
 import {
 	buildModelOptionsWithPreviousMessages,
 	findRestorableModelOption,
@@ -27,7 +28,6 @@ import {
 	setReasoningLevelPreference,
 	setTemperaturePreference,
 } from '@/models/model_request_preferences';
-import { DefaultUIModelOption, UIModelSelectionSource } from '@/uispec/ui_model';
 
 function includePreviousMessagesFromSession(configuration: SessionConfiguration): IncludePreviousMessages {
 	if (!configuration.history || configuration.history.all) {

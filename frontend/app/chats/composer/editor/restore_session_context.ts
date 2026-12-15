@@ -12,8 +12,8 @@ import type {
 	MCPRuntimeResourceTemplateSelection,
 } from '@/appsdk/mcps/mcp';
 import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
-import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/uispec/ui_mcp';
-import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/uispec/ui_tool';
+import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/appsdk/uispec/ui_mcp';
+import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/uispec/ui_tool';
 import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/appsdk/artifacts/artifact';
 import {
 	sessionMCPSelectionsFromOverrides,

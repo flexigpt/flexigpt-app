@@ -5,8 +5,8 @@ import type {
 	WorkflowSubmissionLimits,
 } from '@/appsdk/sessions/workflow';
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/appsdk/sessions/workflow_base';
+import type { UIModelOption } from '@/appsdk/uispec/ui_model';
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
-import type { UIModelOption } from '@/uispec/ui_model';
 import { compactWorkflowSubmissionLimits } from '@/chats/composer/workflows/workflow_limits';
 import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/base_submission_intent';
 

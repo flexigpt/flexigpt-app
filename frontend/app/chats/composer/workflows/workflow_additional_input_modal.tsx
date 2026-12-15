@@ -19,8 +19,8 @@ import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { WorkflowEntryInput } from '@/appsdk/sessions/workflow_base';
+import { UIWorkflowAdditionalInputState, UIWorkflowJSONType } from '@/appsdk/uispec/ui_workflow';
 import { workflowHasPrimaryTextDestination } from '@/chats/composer/workflows/workflow_input';
-import { UIWorkflowAdditionalInputState, UIWorkflowJSONType } from '@/uispec/ui_workflow';
 
 interface WorkflowAdditionalInputModalProps {
 	isOpen: boolean;

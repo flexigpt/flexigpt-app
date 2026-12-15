@@ -8,17 +8,17 @@ import type {
 	WorkflowDestinationOverride,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
-import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/appsdk/workspaces/workspace';
-import type { UIAttachment } from '@/uispec/ui_conversation';
-import type { UIMCPConversationContext } from '@/uispec/ui_mcp';
-import type { UIModelSelectionSource } from '@/uispec/ui_model';
+import type { UIAttachment } from '@/appsdk/uispec/ui_conversation';
+import type { UIMCPConversationContext } from '@/appsdk/uispec/ui_mcp';
+import type { UIModelSelectionSource } from '@/appsdk/uispec/ui_model';
 import type {
 	UISelectedToolStoreChoice,
 	UIToolOutput,
 	UIToolSelectionIssue,
 	UIToolStoreChoice,
-} from '@/uispec/ui_tool';
-import type { UIWorkflowSessionPreferenceScope } from '@/uispec/ui_workflow';
+} from '@/appsdk/uispec/ui_tool';
+import type { UIWorkflowSessionPreferenceScope } from '@/appsdk/uispec/ui_workflow';
+import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/appsdk/workspaces/workspace';
 
 export interface EditorExternalMessage {
 	text: string;

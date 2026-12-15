@@ -5,7 +5,7 @@ import type { WebSearchToolCallItemUnion, WebSearchToolOutputItemUnion } from '@
 import type { ModelOperationID, SessionID, TurnID, WaitID } from '@/appsdk/sessions/base_core';
 import type { SessionToolCallSource, SessionToolCallState } from '@/appsdk/sessions/base_tool';
 import type { ToolImplType, ToolStoreChoiceType, ToolView } from '@/appsdk/tools/tool';
-import type { UIMCPAppRenderTarget, UIMCPRuntimeToolSelection, UIMCPToolAppRenderInfo } from '@/uispec/ui_mcp';
+import type { UIMCPAppRenderTarget, UIMCPRuntimeToolSelection, UIMCPToolAppRenderInfo } from '@/appsdk/uispec/ui_mcp';
 
 export enum UIToolCallStatus {
 	Pending = 'pending',

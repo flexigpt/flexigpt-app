@@ -13,8 +13,8 @@ import type {
 	DirectoryOverflowInfo,
 	PathAttachmentsResult,
 } from '@/appsdk/contexts/attachment';
+import type { UIAttachment } from '@/appsdk/uispec/ui_conversation';
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
-import type { UIAttachment } from '@/uispec/ui_conversation';
 import { AttachmentKind } from '@/appsdk/contexts/attachment';
 import { attachmentIdentityKey } from '@/attachments/attachment_presentation';
 import {

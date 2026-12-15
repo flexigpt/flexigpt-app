@@ -13,7 +13,7 @@ import type {
 	URLCitation,
 	WebSearchToolOutputItemUnion,
 } from '@/appsdk/models/inference';
-import type { UIMCPRuntimeToolSelection } from '@/uispec/ui_mcp';
+import type { UIMCPRuntimeToolSelection } from '@/appsdk/uispec/ui_mcp';
 import type {
 	UIToolCall,
 	UIToolOutput,
@@ -21,10 +21,10 @@ import type {
 	UIToolSelection,
 	UIToolSelectionIssue,
 	UIToolStoreChoice,
-} from '@/uispec/ui_tool';
+} from '@/appsdk/uispec/ui_tool';
 import { CitationKind, ContentItemKind, ImageDetail, OutputKind } from '@/appsdk/models/inference';
 import { ToolImplType, ToolStoreChoiceType, toolStoreChoiceTypeFromInference } from '@/appsdk/tools/tool';
-import { UIToolCallStatus, UIToolOutputKind } from '@/uispec/ui_tool';
+import { UIToolCallStatus, UIToolOutputKind } from '@/appsdk/uispec/ui_tool';
 
 export function getDebugDetailsMarkdown(
 	debugObj?: unknown,

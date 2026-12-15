@@ -18,11 +18,15 @@ import type {
 } from '@/appsdk/mcps/mcp';
 import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
 import type {
+	UIMCPConversationContext,
+	UIMCPRuntimeServerView,
+	UIMCPRuntimeToolSelection,
+} from '@/appsdk/uispec/ui_mcp';
+import type {
 	MCPComposerServerOption,
 	MCPComposerServerSelection,
 	UseComposerMCPResult,
 } from '@/chats/composer/mcp/mcp_composer_types';
-import type { UIMCPConversationContext, UIMCPRuntimeServerView, UIMCPRuntimeToolSelection } from '@/uispec/ui_mcp';
 import { MCPServerStatus, MCPServerType, MCPTransportType } from '@/appsdk/mcps/mcp';
 import { MCPToolExposure } from '@/appsdk/sessions/base_mcp';
 import {

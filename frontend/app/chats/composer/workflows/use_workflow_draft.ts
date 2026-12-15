@@ -10,13 +10,14 @@ import type {
 	WorkflowDestinationOverride,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
-import type { UIWorkflowAdditionalInputValidation } from '@/uispec/ui_workflow';
+import type { UIWorkflowAdditionalInputValidation } from '@/appsdk/uispec/ui_workflow';
 import { WorkflowEntryPresentationMode } from '@/appsdk/sessions/workflow';
 import {
 	WorkflowBindingTargetFamily,
 	WorkflowOptionAvailability,
 	workflowSelectionKey,
 } from '@/appsdk/sessions/workflow_base';
+import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/appsdk/uispec/ui_workflow';
 import {
 	deriveWorkflowAdditionalInputState,
 	workflowDataForSubmission,
@@ -24,7 +25,6 @@ import {
 	workflowInputJSON,
 } from '@/chats/composer/workflows/workflow_input';
 import { compactWorkflowSubmissionLimits } from '@/chats/composer/workflows/workflow_limits';
-import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/uispec/ui_workflow';
 
 export interface WorkflowComposerInputControl {
 	visible: boolean;

@@ -8,7 +8,7 @@ import type { IToolStoreAPI } from '@/apis/interface';
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
 import type { PluginListItem, PluginView } from '@/appsdk/artifacts/plugin';
 import type { ResolvedToolView, ToolListItem, ToolView } from '@/appsdk/tools/tool';
-import type { UIToolCatalogEntry, UIToolSelection, UIToolStoreChoice } from '@/uispec/ui_tool';
+import type { UIToolCatalogEntry, UIToolSelection, UIToolStoreChoice } from '@/appsdk/uispec/ui_tool';
 import { ArtifactState, CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
 import {
 	toolListItemFromView as rawToolListItemFromView,

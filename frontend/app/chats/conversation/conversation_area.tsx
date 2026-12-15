@@ -33,6 +33,8 @@ import type {
 	WorkflowTriggerRegistrationState,
 } from '@/appsdk/sessions/workflow';
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/appsdk/sessions/workflow_base';
+import type { UIConversationMessage } from '@/appsdk/uispec/ui_conversation';
+import type { UIToolCall } from '@/appsdk/uispec/ui_tool';
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { WorkflowTimelineItem } from '@/chats/conversation/conversation_timeline';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
@@ -46,8 +48,6 @@ import type { MessageStreamingContext } from '@/chats/messages/message_streaming
 import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
 import type { WorkflowSessionCommandRetry } from '@/chats/workflowsession/command_dispatch';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
-import type { UIConversationMessage } from '@/uispec/ui_conversation';
-import type { UIToolCall } from '@/uispec/ui_tool';
 import { MCPExecutionMode } from '@/appsdk/mcps/mcp';
 import { RoleEnum, Status } from '@/appsdk/models/inference';
 import { ModelDefaultField } from '@/appsdk/models/model';
@@ -58,6 +58,8 @@ import {
 	WorkflowExecutionChildLifetime,
 } from '@/appsdk/sessions/workflow';
 import { WorkflowOptionAvailability, workflowSelectionKey } from '@/appsdk/sessions/workflow_base';
+import { UIToolCallStatus, UIToolOutputKind } from '@/appsdk/uispec/ui_tool';
+import { UIWorkflowSessionViewLifecycle } from '@/appsdk/uispec/ui_workflow';
 import { useInputRegistry } from '@/chats/composer/use_composer_registry';
 import { ConversationDetailsMenu } from '@/chats/conversation/conversation_details_menu';
 import { TabInputPane } from '@/chats/conversation/conversation_input_host';
@@ -114,8 +116,6 @@ import {
 	workflowSessionClosingMessage,
 	workflowSessionIsClosing,
 } from '@/chats/workflowsession/workflow_lifecycle';
-import { UIToolCallStatus, UIToolOutputKind } from '@/uispec/ui_tool';
-import { UIWorkflowSessionViewLifecycle } from '@/uispec/ui_workflow';
 
 const EMPTY_MESSAGES: UIConversationMessage[] = [];
 const EMPTY_DIFF_CANDIDATE_PATHS = new Map<string, string[]>();

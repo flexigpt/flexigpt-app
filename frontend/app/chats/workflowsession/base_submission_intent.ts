@@ -14,9 +14,9 @@ import type {
 } from '@/appsdk/sessions/base';
 import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
 import type { MCPServerOverride, MCPServerSelection } from '@/appsdk/sessions/base_mcp';
+import type { UIModelOption } from '@/appsdk/uispec/ui_model';
 import type { WorkspaceConversationResourceSelectionRef, WorkspaceRuntimePlan } from '@/appsdk/workspaces/workspace';
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
-import type { UIModelOption } from '@/uispec/ui_model';
 import { artifactRefKey } from '@/appsdk/artifacts/artifact';
 import { ModelDefaultField } from '@/appsdk/models/model';
 import {
@@ -26,6 +26,7 @@ import {
 	SessionCollectionOverrideMode,
 } from '@/appsdk/sessions/base_core';
 import { MCPToolExposure } from '@/appsdk/sessions/base_mcp';
+import { UIModelSelectionSource } from '@/appsdk/uispec/ui_model';
 import { sessionUserInputFromAttachments } from '@/attachments/session_attachment_input';
 import {
 	sessionActiveSkillSelectionsFromOverrides,
@@ -33,7 +34,6 @@ import {
 	sessionMCPSelectionsFromOverrides,
 	sessionToolOverridesFromOverrides,
 } from '@/chats/workflowsession/session_configuration';
-import { UIModelSelectionSource } from '@/uispec/ui_model';
 
 export interface BaseSessionSubmissionIntent {
 	configuration: SessionConfiguration;

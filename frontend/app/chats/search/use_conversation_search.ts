@@ -7,6 +7,7 @@ import { workflowSessionManagementAPI } from '@/apis/baseapi';
 import type { SessionListItem } from '@/appsdk/sessions/base';
 import type { SearchResult, SearchSessionListItem } from '@/chats/search/conversation_search_utils';
 import { UnifiedSessionReadState } from '@/appsdk/sessions/workflow';
+import { UIWorkflowSessionSnapshotObservationKind } from '@/appsdk/uispec/ui_workflow';
 import {
 	CACHE_EXPIRY_TIME,
 	mergeUniqBy,
@@ -29,7 +30,6 @@ import {
 	WorkflowSessionCommandError,
 	workflowSessionCommandMeta,
 } from '@/chats/workflowsession/workflow_commands';
-import { UIWorkflowSessionSnapshotObservationKind } from '@/uispec/ui_workflow';
 
 interface SearchState {
 	query: string;

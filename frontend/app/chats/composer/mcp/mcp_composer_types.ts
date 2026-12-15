@@ -14,7 +14,7 @@ import type {
 	MCPTransportType,
 } from '@/appsdk/mcps/mcp';
 import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
-import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/uispec/ui_mcp';
+import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/appsdk/uispec/ui_mcp';
 import { MCPToolExposure } from '@/appsdk/sessions/base_mcp';
 
 export interface MCPComposerServerOption {

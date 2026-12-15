@@ -24,8 +24,8 @@ import {
 import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { useSearchableMenuState } from '@/components/searchmenu/searchable_menu_utils';
 
+import type { UIAttachment } from '@/appsdk/uispec/ui_conversation';
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
-import type { UIAttachment } from '@/uispec/ui_conversation';
 import { AttachmentContentBlockMode } from '@/appsdk/contexts/attachment';
 import {
 	attachmentDisplayLabel,
