@@ -109,7 +109,30 @@ interface MessageBarGroupChipProps<T> {
  * Shared one-or-many behavior for attachment-bar groups. A single item
  * renders directly; multiple items use the same lazy Ariakit menu.
  */
-function MessageBarGroupChip<T>({
+function MessageBarGroupChip<T>(props: MessageBarGroupChipProps<T>) {
+	const { items, onItemDetails, renderItem } = props;
+	const count = items.length;
+
+	if (count === 0) {
+		return null;
+	}
+
+	if (count === 1) {
+		const item = items[0];
+		return renderItem(item, {
+			fullWidth: false,
+			onClick: onItemDetails
+				? () => {
+						onItemDetails(item);
+					}
+				: undefined,
+		});
+	}
+
+	return <MessageBarGroupMenu<T> {...props} />;
+}
+
+function MessageBarGroupMenu<T>({
 	items,
 	icon,
 	label,
@@ -126,22 +149,12 @@ function MessageBarGroupChip<T>({
 	const menu = useMenuStore({ placement: 'bottom-start', focusLoop: true });
 	const open = useStoreState(menu, 'open');
 	const count = items.length;
-
 	const getItemClick = (item: T) =>
 		onItemDetails
 			? () => {
 					onItemDetails(item);
 				}
 			: undefined;
-
-	if (count === 0) {
-		return null;
-	}
-
-	if (count === 1) {
-		const item = items[0];
-		return renderItem(item, { fullWidth: false, onClick: getItemClick(item) });
-	}
 
 	return (
 		<div className="shrink-0">
@@ -633,6 +646,7 @@ interface MessageAttachmentsBarProps {
 	onToolChoiceDetails?: (choice: UIToolStoreChoice) => void;
 	onToolCallDetails?: (call: UIToolCall) => void;
 	onToolOutputDetails?: (output: UIToolOutput) => void;
+	layout?: 'inline' | 'standalone';
 }
 
 /**
@@ -656,6 +670,7 @@ export const MessageAttachmentsBar = memo(function MessageAttachmentsBar({
 	onToolChoiceDetails,
 	onToolCallDetails,
 	onToolOutputDetails,
+	layout = 'standalone',
 }: MessageAttachmentsBarProps) {
 	const choices = isUser ? (toolChoices ?? []) : [];
 	const calls = isUser ? [] : (toolCalls ?? []);
@@ -701,8 +716,12 @@ export const MessageAttachmentsBar = memo(function MessageAttachmentsBar({
 
 	return (
 		<div
-			className="flex min-h-8 max-w-full min-w-0 items-center gap-1 overflow-x-auto text-xs"
-			style={{ scrollbarGutter: 'stable' }}
+			className={
+				layout === 'inline'
+					? 'flex min-h-8 min-w-max shrink-0 items-center gap-1 text-xs'
+					: 'app-scrollbar-thin flex min-h-8 max-w-full min-w-0 items-center gap-1 overflow-x-auto overscroll-contain text-xs'
+			}
+			style={layout === 'standalone' ? { scrollbarGutter: 'stable' } : undefined}
 		>
 			{hasWorkspace ? <MessageWorkspaceResolutionChip resolution={operationResolution} /> : null}
 

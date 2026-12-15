@@ -22,8 +22,6 @@
 
 - [ ] docs should go as a link into the settings gear. ideally we want docs to be on website I think now, rather than in app at some point. better ux and more frequent updates may be possible there.
 
-- [ ] the attachments bar is on top of the other bar. it shoudl nto be it shoudl be part of footer.
-
 ## M-n
 
 - [ ] agent to agent and workflow support backend + ui.

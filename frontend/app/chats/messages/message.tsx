@@ -298,8 +298,6 @@ export const ChatMessage = memo(function ChatMessage({
 	const hasWorkspaceContext = Boolean(operationResolution?.workspace);
 	const hasSkillContext = (operationResolution?.skills?.length ?? 0) > 0;
 	const hasAppContext = (appContextUpdates?.length ?? 0) > 0;
-
-	const hasAttachmentsBar = (message.attachmentHandles?.length ?? 0) > 0 || (toolOutputs?.length ?? 0) > 0;
 	const hasRecordedContext =
 		(toolChoices?.length ?? 0) > 0 ||
 		(toolSelectionIssues?.length ?? 0) > 0 ||
@@ -309,6 +307,7 @@ export const ChatMessage = memo(function ChatMessage({
 		hasMCPContext ||
 		hasWorkspaceContext ||
 		hasSkillContext;
+	const hasFooterContext = hasRecordedContext || (message.attachmentHandles?.length ?? 0) > 0;
 
 	const outputMedia = useMemo(
 		() => [
@@ -389,19 +388,56 @@ export const ChatMessage = memo(function ChatMessage({
 		) : undefined;
 
 	// A busy placeholder is intentionally not enough to render a bubble. Until
-	// the provider sends meaningful content, only the compact footer status is
-	// shown. This eliminates the empty assistant bubble.
+	// the provider sends meaningful content, only the compact footer is shown.
+	// Tool calls also live in that footer, which avoids an empty assistant card.
+	const footerContextChips = useMemo(() => {
+		if (!hasFooterContext) {
+			return undefined;
+		}
+
+		return (
+			<MessageAttachmentsBar
+				layout="inline"
+				isUser={isUser}
+				attachmentHandles={message.attachmentHandles}
+				toolChoices={toolChoices}
+				toolSelectionIssues={toolSelectionIssues}
+				onToolSelectionIssueDetails={handleToolSelectionIssueDetails}
+				operationResolution={operationResolution}
+				appContextUpdates={appContextUpdates}
+				toolCalls={message.uiToolCalls}
+				toolOutputs={toolOutputs}
+				onToolChoiceDetails={handleToolChoiceDetails}
+				onToolCallDetails={handleToolCallDetails}
+				onToolOutputDetails={handleToolOutputDetails}
+			/>
+		);
+	}, [
+		appContextUpdates,
+		handleToolCallDetails,
+		handleToolChoiceDetails,
+		handleToolOutputDetails,
+		handleToolSelectionIssueDetails,
+		hasFooterContext,
+		isUser,
+		message.attachmentHandles,
+		message.uiToolCalls,
+		operationResolution,
+		toolChoices,
+		toolOutputs,
+		toolSelectionIssues,
+	]);
+
 	const showBody =
 		noAnswer ||
 		hasAnyContent ||
 		hasError ||
-		hasToolActivity ||
 		hasMCPAppsView ||
 		hasAnyReasoning ||
 		(isBusy && (hasStreamedText || hasStreamedThinking));
 	const showBodyWithMedia = showBody || outputMedia.length > 0;
 	const hasContentPanel =
-		hasAnyContent || (isBusy && hasStreamedText) || outputMedia.length > 0 || noAnswer || hasError || hasToolActivity;
+		hasAnyContent || (isBusy && hasStreamedText) || outputMedia.length > 0 || noAnswer || hasError;
 	const showThinking = !isUser && (hasAnyReasoning || (isBusy && hasStreamedThinking));
 
 	return (
@@ -454,21 +490,6 @@ export const ChatMessage = memo(function ChatMessage({
 									/>
 									<MessageMediaContent items={outputMedia} />
 									{noAnswer ? <output className="text-base-content/70 text-sm">No answer was returned.</output> : null}
-									{hasToolActivity ? (
-										<details
-											className={`text-base-content/70 text-xs ${hasAnyContent || outputMedia.length > 0 ? 'mt-2' : ''}`}
-										>
-											<summary className="cursor-pointer">{isBusy ? 'Using tools' : 'Tool activity'}</summary>
-											<div className="mt-2">
-												<MessageAttachmentsBar
-													isUser={false}
-													toolCalls={message.uiToolCalls}
-													onToolCallDetails={handleToolCallDetails}
-													onToolOutputDetails={handleToolOutputDetails}
-												/>
-											</div>
-										</details>
-									) : null}
 									{!hasAnyContent && hasError && !terminalState && !isBusy ? (
 										<div className="text-error text-sm opacity-80">
 											{message.error?.message || 'An error occurred while processing this request.'}
@@ -540,46 +561,34 @@ export const ChatMessage = memo(function ChatMessage({
 					)}
 				</div>
 				<div className="col-span-10 min-w-0">
-					<div className="flex min-w-0 flex-col items-stretch gap-1 p-0">
-						{hasAttachmentsBar && (
-							<div className="min-w-0 px-1 py-0">
-								<MessageAttachmentsBar
-									isUser={isUser}
-									attachmentHandles={message.attachmentHandles}
-									toolOutputs={toolOutputs}
-									onToolOutputDetails={handleToolOutputDetails}
-								/>
-							</div>
-						)}
-
-						<div className="flex min-w-0 flex-1 items-center px-1 py-0">
-							<MessageFooterArea
-								messageID={message.id}
-								isUser={isUser}
-								cardCopyContent={message.uiContent}
-								onEdit={
-									message.role === RoleEnum.User && (hasAnyContent || (message.attachmentHandles?.length ?? 0) > 0)
-										? onEdit
-										: undefined
-								}
-								reasoningContents={message.uiReasoningContents}
-								isBusy={isBusy}
-								bodyPresent={showBodyWithMedia}
-								streamText={streamSnapshot.text || baseContent}
-								streamThinking={streamSnapshot.thinking || (hasAnyReasoning ? ' ' : '')}
-								streamingContext={streamingContext}
-								disableMarkdown={!renderMarkdown}
-								onDisableMarkdownChange={handleDisableMarkdownChange}
-								usage={message.usage}
-								debugDetails={message.debugDetails}
-								debugDetailsError={message.debugDetailsError}
-								errorDetails={message.error}
-								responseTiming={responseTiming}
-								workflowActivity={workflowActivity}
-								detailsContent={detailsContent}
-								onInspectWorkflow={onInspectWorkflow}
-							/>
-						</div>
+					<div className="flex min-w-0 items-center px-1 py-0">
+						<MessageFooterArea
+							messageID={message.id}
+							isUser={isUser}
+							cardCopyContent={message.uiContent}
+							contextChips={footerContextChips}
+							onEdit={
+								message.role === RoleEnum.User && (hasAnyContent || (message.attachmentHandles?.length ?? 0) > 0)
+									? onEdit
+									: undefined
+							}
+							reasoningContents={message.uiReasoningContents}
+							isBusy={isBusy}
+							bodyPresent={showBodyWithMedia}
+							streamText={streamSnapshot.text || baseContent}
+							streamThinking={streamSnapshot.thinking || (hasAnyReasoning ? ' ' : '')}
+							streamingContext={streamingContext}
+							disableMarkdown={!renderMarkdown}
+							onDisableMarkdownChange={handleDisableMarkdownChange}
+							usage={message.usage}
+							debugDetails={message.debugDetails}
+							debugDetailsError={message.debugDetailsError}
+							errorDetails={message.error}
+							responseTiming={responseTiming}
+							workflowActivity={workflowActivity}
+							detailsContent={detailsContent}
+							onInspectWorkflow={onInspectWorkflow}
+						/>
 					</div>
 				</div>
 				<div className={`${sideColSpan} flex justify-start`}>

@@ -7,6 +7,7 @@ const SCROLL_LEAVE_TOP_THRESHOLD = 24;
 const SCROLL_LEAVE_BOTTOM_THRESHOLD = 64;
 const SCROLL_AUTO_FOLLOW_THRESHOLD = 96;
 const MESSAGE_SCROLL_POSITION_TOLERANCE = 1;
+const MESSAGE_POSITION_REFRESH_DELAY_MS = 160;
 
 function getDistanceFromBottom(el: HTMLElement): number {
 	return Math.max(0, el.scrollHeight - el.clientHeight - el.scrollTop);
@@ -152,6 +153,7 @@ export function useScrollRestore({
 	const scrollFooterRef = useRef<HTMLDivElement | null>(null);
 	const messageScrollTopsRef = useRef<number[]>([]);
 	const messagePositionsDirtyRef = useRef(true);
+	const messagePositionRefreshTimerRef = useRef<number | null>(null);
 
 	const [initialPositions] = useState(() => {
 		const positions = new Map<string, number>();
@@ -202,6 +204,8 @@ export function useScrollRestore({
 		shouldAutoFollowRef.current = autoFollowByTabRef.current.get(selectedTabId) ?? false;
 		scrollEdgesInitializedRef.current = false;
 		scrollLayoutChangePendingRef.current = false;
+		messagePositionsDirtyRef.current = true;
+		messageScrollTopsRef.current = [];
 
 		if (scrollStateRafRef.current !== null) {
 			window.cancelAnimationFrame(scrollStateRafRef.current);
@@ -277,11 +281,16 @@ export function useScrollRestore({
 			const nextAtBottom = maxScrollTop - scrollTop <= bottomThreshold;
 			scrollEdgesInitializedRef.current = true;
 
-			if (messagePositionsDirtyRef.current) {
-				refreshMessageElementCache();
-			}
-
-			const jumpState = getMessageJumpAvailability(el, messageScrollTopsRef.current);
+			// A content resize can occur for every streamed token. Rebuilding
+			// every message position here forces layout for the full history.
+			// The exact cache refresh is deferred, and direct navigation still
+			// refreshes synchronously before it selects a target.
+			const jumpState = messagePositionsDirtyRef.current
+				? {
+						canJumpToPreviousMessage: messageScrollTopsRef.current.length > 1,
+						canJumpToNextMessage: messageScrollTopsRef.current.length > 1,
+					}
+				: getMessageJumpAvailability(el, messageScrollTopsRef.current);
 
 			setScrollIndicatorStateIfChanged({
 				isAtBottom: nextAtBottom,
@@ -291,7 +300,7 @@ export function useScrollRestore({
 			});
 		},
 
-		[persistScrollPosition, refreshMessageElementCache, selectedTabIdRef, setScrollIndicatorStateIfChanged]
+		[persistScrollPosition, selectedTabIdRef, setScrollIndicatorStateIfChanged]
 	);
 
 	const scheduleScrollStateUpdate = useCallback(() => {
@@ -305,11 +314,31 @@ export function useScrollRestore({
 		});
 	}, [updateScrollStateNow]);
 
+	const scheduleMessagePositionRefresh = useCallback(() => {
+		if (messagePositionRefreshTimerRef.current !== null) {
+			window.clearTimeout(messagePositionRefreshTimerRef.current);
+		}
+
+		messagePositionRefreshTimerRef.current = window.setTimeout(() => {
+			messagePositionRefreshTimerRef.current = null;
+			if (!messagePositionsDirtyRef.current) {
+				return;
+			}
+
+			refreshMessageElementCache();
+			scheduleScrollStateUpdate();
+		}, MESSAGE_POSITION_REFRESH_DELAY_MS);
+	}, [refreshMessageElementCache, scheduleScrollStateUpdate]);
+
 	useEffect(() => {
 		return () => {
 			if (scrollStateRafRef.current !== null) {
 				window.cancelAnimationFrame(scrollStateRafRef.current);
 				scrollStateRafRef.current = null;
+			}
+			if (messagePositionRefreshTimerRef.current !== null) {
+				window.clearTimeout(messagePositionRefreshTimerRef.current);
+				messagePositionRefreshTimerRef.current = null;
 			}
 		};
 	}, []);
@@ -318,15 +347,26 @@ export function useScrollRestore({
 		(el: HTMLDivElement | null) => {
 			scrollContainerRef.current = el;
 			messagePositionsDirtyRef.current = true;
+			messageScrollTopsRef.current = [];
+			if (el) {
+				scheduleMessagePositionRefresh();
+			}
 			scheduleScrollStateUpdate();
 		},
-		[scheduleScrollStateUpdate]
+		[scheduleMessagePositionRefresh, scheduleScrollStateUpdate]
 	);
 
-	const setScrollContentRef = useCallback((el: HTMLDivElement | null) => {
-		scrollContentRef.current = el;
-		messagePositionsDirtyRef.current = true;
-	}, []);
+	const setScrollContentRef = useCallback(
+		(el: HTMLDivElement | null) => {
+			scrollContentRef.current = el;
+			messagePositionsDirtyRef.current = true;
+			messageScrollTopsRef.current = [];
+			if (el) {
+				scheduleMessagePositionRefresh();
+			}
+		},
+		[scheduleMessagePositionRefresh]
+	);
 
 	const setScrollFooterRef = useCallback((el: HTMLDivElement | null) => {
 		scrollFooterRef.current = el;
@@ -400,7 +440,7 @@ export function useScrollRestore({
 	});
 
 	useLayoutEffect(() => {
-		refreshMessageElementCache();
+		messagePositionsDirtyRef.current = true;
 
 		const el = scrollContainerRef.current;
 		const previous = previousRenderRef.current;
@@ -437,12 +477,16 @@ export function useScrollRestore({
 		activeTabIsHydrating,
 		messageCount,
 		persistScrollPosition,
+		scheduleScrollStateUpdate,
 		scrollElementToBottom,
 		selectedTabId,
-		refreshMessageElementCache,
-		scheduleScrollStateUpdate,
 		updateAutoFollowFromPosition,
 	]);
+
+	useEffect(() => {
+		// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
+		scheduleMessagePositionRefresh();
+	}, [messageCount, scheduleMessagePositionRefresh, selectedTabId]);
 
 	useEffect(() => {
 		const contentEl = scrollContentRef.current;
@@ -455,13 +499,14 @@ export function useScrollRestore({
 			messagePositionsDirtyRef.current = true;
 			scrollLayoutChangePendingRef.current = true;
 			scheduleScrollStateUpdate();
+			scheduleMessagePositionRefresh();
 		});
 		observer.observe(contentEl);
 		observer.observe(scrollerEl);
 		return () => {
 			observer.disconnect();
 		};
-	}, [scheduleScrollStateUpdate]);
+	}, [scheduleMessagePositionRefresh, scheduleScrollStateUpdate]);
 
 	const scrollTabToBottomSoon = useCallback(
 		(tabId: string) => {

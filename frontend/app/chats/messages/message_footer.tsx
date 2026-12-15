@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { memo, useCallback, useMemo, useState, useSyncExternalStore } from 'react';
-import { FiArrowDown, FiArrowUp, FiCode, FiEdit2 } from 'react-icons/fi';
+import { FiArrowDown, FiArrowUp, FiChevronRight, FiCode, FiEdit2 } from 'react-icons/fi';
 
 import { CopyButton } from '@/components/copy_button';
 import { HoverTip } from '@/components/hover_tip';
@@ -23,6 +23,7 @@ interface MessageFooterAreaProps {
 	messageID: string;
 	isUser: boolean;
 	cardCopyContent: string;
+	contextChips?: ReactNode;
 	onEdit?: () => void;
 	reasoningContents?: ReasoningContent[];
 	isBusy: boolean;
@@ -140,6 +141,7 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 	messageID,
 	isUser,
 	cardCopyContent,
+	contextChips,
 	onEdit,
 	reasoningContents,
 	isBusy,
@@ -159,6 +161,7 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 	onInspectWorkflow,
 }: MessageFooterAreaProps) {
 	const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+	const hasContextChips = contextChips !== undefined && contextChips !== null;
 
 	const copyContent = useMemo(() => (isBusy ? '' : stripCustomMDFences(cardCopyContent)), [cardCopyContent, isBusy]);
 	const hasDebugDetailsError = typeof debugDetailsError === 'string' && /\S/.test(debugDetailsError);
@@ -217,32 +220,58 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 
 	return (
 		<div className={bodyPresent ? 'min-w-0 grow' : 'min-w-0'}>
-			<div className={`flex min-w-0 items-center gap-3 ${bodyPresent ? 'justify-between' : 'justify-start'}`}>
-				<div className="flex min-w-0 items-center gap-3">
-					{isBusy ? (
-						<MessageStreamingStatus
-							streamText={streamText}
-							streamThinking={streamThinking}
-							context={streamingContext}
-						/>
-					) : hasUsage && usage ? (
-						<HoverTip content={usageTooltip} placement="top" wrapperElement="div">
-							<div className="flex items-center bg-transparent p-0 text-xs">
-								<div className="flex items-center">
-									<FiArrowUp size={14} />
-									<span className="shrink-0">{usage.inputTokensTotal}&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-									<FiArrowDown size={14} /> <span>{usage.outputTokens}</span>
-								</div>
-							</div>
-						</HoverTip>
-					) : null}
+			<div className="flex min-w-0 items-center gap-2">
+				<div className="relative min-w-0 flex-1">
+					<div
+						className={`app-scrollbar-thin flex min-w-0 items-center gap-3 overflow-x-auto overscroll-contain px-1 py-0 ${
+							hasContextChips ? 'pr-5' : ''
+						}`}
+						style={{ scrollbarGutter: 'stable' }}
+						aria-label={hasContextChips ? 'Message context and response status' : 'Response status'}
+						title={hasContextChips ? 'Scroll horizontally to inspect message context.' : undefined}
+					>
+						{hasContextChips ? <div className="flex min-w-max shrink-0 items-center gap-1">{contextChips}</div> : null}
 
-					{!isUser || isBusy ? <AssistantResponseTimingLabel timing={responseTiming} isBusy={isBusy} /> : null}
+						<div className="flex min-w-max shrink-0 items-center gap-3">
+							{isBusy ? (
+								<MessageStreamingStatus
+									streamText={streamText}
+									streamThinking={streamThinking}
+									context={streamingContext}
+								/>
+							) : hasUsage && usage ? (
+								<HoverTip content={usageTooltip} placement="top" wrapperElement="div">
+									<div className="flex items-center bg-transparent p-0 text-xs">
+										<div className="flex items-center">
+											<FiArrowUp size={14} />
+											<span className="shrink-0">{usage.inputTokensTotal}&nbsp;&nbsp;-&nbsp;&nbsp;</span>
+											<FiArrowDown size={14} /> <span>{usage.outputTokens}</span>
+										</div>
+									</div>
+								</HoverTip>
+							) : null}
+
+							{!isUser || isBusy ? <AssistantResponseTimingLabel timing={responseTiming} isBusy={isBusy} /> : null}
+						</div>
+					</div>
+
+					{hasContextChips ? (
+						<span
+							aria-hidden="true"
+							className="from-base-200/95 pointer-events-none absolute inset-y-0 right-0 flex w-5 items-center justify-end bg-linear-to-l to-transparent"
+						>
+							<FiChevronRight className="text-base-content/35" size={13} />
+						</span>
+					) : null}
 				</div>
 
-				{!isUser && !isBusy && <MessageDiffActions />}
+				{!isUser && !isBusy ? (
+					<div className="shrink-0">
+						<MessageDiffActions />
+					</div>
+				) : null}
 
-				<div className="flex items-center justify-end space-x-6 p-1">
+				<div className="flex shrink-0 items-center justify-end space-x-6 p-1">
 					{hasContent && !isBusy && (
 						<div className="mb-0.5 ml-1 items-center space-x-2 truncate" title="Disable Markdown">
 							<input

@@ -645,6 +645,7 @@ function activeStreamingMessageIDs(snapshot: ChatTabState['sessionSnapshot']): S
 	if (!snapshot) {
 		return ids;
 	}
+	const activeOperationIDs = new Set<string>();
 
 	for (const turn of snapshot.turns ?? []) {
 		for (const operation of turn.modelOperations ?? []) {
@@ -656,12 +657,18 @@ function activeStreamingMessageIDs(snapshot: ChatTabState['sessionSnapshot']): S
 				continue;
 			}
 
+			activeOperationIDs.add(operation.id);
 			ids.add(`session-stream:${turn.id}:${operation.id}`);
-			for (const message of snapshot.session.conversation.messages ?? []) {
-				if (message.modelOperationID === operation.id) {
-					ids.add(message.id);
-				}
-			}
+		}
+	}
+
+	if (activeOperationIDs.size === 0) {
+		return ids;
+	}
+
+	for (const message of snapshot.session.conversation.messages ?? []) {
+		if (message.modelOperationID && activeOperationIDs.has(message.modelOperationID)) {
+			ids.add(message.id);
 		}
 	}
 
