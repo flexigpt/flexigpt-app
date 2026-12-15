@@ -68,6 +68,15 @@ function isWailsRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function isRecordArray(value: unknown): value is Record<string, unknown>[] {
+	return (
+		Array.isArray(value) &&
+		value.every(r => {
+			return isWailsRecord(r);
+		})
+	);
+}
+
 function isCompleteUnifiedSnapshot(value: unknown): boolean {
 	if (!isWailsRecord(value) || !isWailsRecord(value.base) || !isWailsRecord(value.workflow)) {
 		return false;
@@ -76,8 +85,11 @@ function isCompleteUnifiedSnapshot(value: unknown): boolean {
 	const session = isWailsRecord(value.base.session) ? value.base.session : undefined;
 	const conversation = session && isWailsRecord(session.conversation) ? session.conversation : undefined;
 
-	return (
-		Array.isArray(conversation?.messages) && Array.isArray(value.base.turns) && Array.isArray(value.workflow.executions)
+	return Boolean(
+		conversation &&
+		isRecordArray(conversation.messages) &&
+		isRecordArray(value.base.turns) &&
+		isRecordArray(value.workflow.executions)
 	);
 }
 

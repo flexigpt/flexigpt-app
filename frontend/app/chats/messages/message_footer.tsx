@@ -9,9 +9,14 @@ import { stripCustomMDFences } from '@/components/markdown/custom_md_utils';
 import { MessageDiffActions } from '@/components/markdown/message_diff_actions';
 
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
+import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
 import { getDebugDetailsMarkdown } from '@/chats/conversation/completion_helper';
 import { MessageDetailsModal } from '@/chats/messages/message_details_modal';
 import { MessageStreamingStatus } from '@/chats/messages/message_streaming_status';
+import {
+	messageWorkflowActivityDescription,
+	messageWorkflowActivityLabel,
+} from '@/chats/messages/message_workflow_activity';
 
 export interface AssistantResponseTiming {
 	startedAt?: string;
@@ -36,6 +41,7 @@ interface MessageFooterAreaProps {
 	debugDetailsError?: string;
 	errorDetails?: unknown;
 	responseTiming?: AssistantResponseTiming;
+	workflowActivity?: MessageWorkflowActivity;
 }
 
 function hasReasoningContent(reasoningContents?: ReasoningContent[]): boolean {
@@ -150,6 +156,7 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 	debugDetailsError,
 	errorDetails,
 	responseTiming,
+	workflowActivity,
 }: MessageFooterAreaProps) {
 	const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
@@ -157,7 +164,7 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 	const hasDebugDetailsError = typeof debugDetailsError === 'string' && /\S/.test(debugDetailsError);
 	const hasDebugDetails = debugDetails !== undefined || hasDebugDetailsError || errorDetails !== undefined;
 	const hasInlineHiddenReasoning = !bodyPresent && hasReasoningContent(reasoningContents);
-	const hasDetails = hasDebugDetails || hasInlineHiddenReasoning;
+	const hasDetails = hasDebugDetails || hasInlineHiddenReasoning || workflowActivity !== undefined;
 	const hasContent = !!cardCopyContent;
 	const hasCopyContent = /\S/.test(copyContent);
 	const hasUsage = Boolean(
@@ -228,6 +235,15 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 					) : null}
 
 					{!isUser || isBusy ? <AssistantResponseTimingLabel timing={responseTiming} isBusy={isBusy} /> : null}
+
+					{workflowActivity ? (
+						<output
+							className="text-base-content/60 shrink-0 truncate text-xs"
+							title={messageWorkflowActivityDescription(workflowActivity)}
+						>
+							{messageWorkflowActivityLabel(workflowActivity)}
+						</output>
+					) : null}
 				</div>
 
 				{!isUser && !isBusy && <MessageDiffActions />}
@@ -297,6 +313,7 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 					isBusy={isBusy}
 					reasoningContents={reasoningContents}
 					showReasoningAtTop={!bodyPresent}
+					workflowActivity={workflowActivity}
 				/>
 			) : null}
 		</div>

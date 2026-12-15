@@ -568,18 +568,41 @@ func (r *Runtime) accountBaseTurnUsageLocked(
 		if !operation.State.Terminal() && operation.Usage == nil {
 			continue
 		}
+		index, found := operations[operation.ID]
+		if found && reference.AccountedOperations[index].Settled {
+			continue
+		}
+
 		tokens, err := basesession.ModelUsageTokenCount(operation.Usage)
 		if err != nil {
-			return changed, err
+			// Usage is observability data unless an accepted execution limit
+			// depends on it. A provider adding a forward-compatible usage
+			// field must not turn a completed assistant response into a failed
+			// Workflow execution.
+			if modelTokenAccountingRequired(execution, item) {
+				return changed, err
+			}
+
+			if operation.State.Terminal() {
+				next := BaseTurnOperationUsage{
+					OperationID:      operation.ID,
+					Settled:          true,
+					UsageUnavailable: true,
+				}
+				if found {
+					reference.AccountedOperations[index] = next
+				} else {
+					operations[operation.ID] = len(reference.AccountedOperations)
+					reference.AccountedOperations = append(reference.AccountedOperations, next)
+				}
+				changed = true
+			}
+			continue
 		}
-		index, found := operations[operation.ID]
+
 		previousTokens := 0
 		if found {
-			previous := reference.AccountedOperations[index]
-			previousTokens = previous.Tokens
-			if previous.Settled {
-				continue
-			}
+			previousTokens = reference.AccountedOperations[index].Tokens
 		}
 		if tokens < previousTokens {
 			return changed, errors.New("base operation usage decreased")
@@ -642,6 +665,43 @@ func (r *Runtime) accountBaseTurnUsageLocked(
 		}
 	}
 	return changed, accountingErr
+}
+
+func modelTokenAccountingRequired(execution *Execution, item *WorkItem) bool {
+	if execution == nil {
+		return true
+	}
+	if execution.Budget.ModelTokens > 0 {
+		return true
+	}
+	if item == nil {
+		return false
+	}
+	if item.Budget != nil && item.Budget.ModelTokens > 0 {
+		return true
+	}
+
+	for _, frame := range budgetFrameChain(execution, item.FrameID) {
+		if frame.Budget != nil && frame.Budget.ModelTokens > 0 {
+			return true
+		}
+	}
+
+	if item.BudgetScopeID == "" {
+		return false
+	}
+
+	scopes, err := budgetScopeChain(execution, item.BudgetScopeID)
+	if err != nil {
+		// A malformed scope must remain fail-closed.
+		return true
+	}
+	for _, scope := range scopes {
+		if scope.Budget.ModelTokens > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func baseTurnConstraintError(cause error) *SanitizedError {

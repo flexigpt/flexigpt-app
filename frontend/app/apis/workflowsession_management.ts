@@ -99,6 +99,7 @@ type WorkflowExecutionObserver = (observation: UIWorkflowExecutionObservation) =
 type WorkflowTurnObserver = (observation: UIWorkflowSessionTurnObservation) => void;
 
 const STREAMING_SNAPSHOT_MIN_INTERVAL_MS = 50;
+const SNAPSHOT_EVENT_COALESCE_MS = 25;
 
 interface WorkflowSessionObserverState {
 	sessionID: SessionID;
@@ -132,6 +133,15 @@ function sessionSnapshotRegresses(candidate: UnifiedSessionSnapshot, current: Un
 			current.baseEventSequence,
 			current.workflowEventSequence,
 		]
+	);
+}
+
+function sessionSnapshotMatches(candidate: UnifiedSessionSnapshot, current: UnifiedSessionSnapshot): boolean {
+	return (
+		candidate.base.session.revision === current.base.session.revision &&
+		candidate.workflow.workflowRevision === current.workflow.workflowRevision &&
+		candidate.baseEventSequence === current.baseEventSequence &&
+		candidate.workflowEventSequence === current.workflowEventSequence
 	);
 }
 
@@ -956,9 +966,15 @@ export class WorkflowSessionManagementAPI {
 	}
 
 	private acceptSnapshot(state: WorkflowSessionObserverState, snapshot: UnifiedSessionSnapshot): boolean {
-		if (state.lastSnapshot && sessionSnapshotRegresses(snapshot, state.lastSnapshot)) {
-			return false;
+		if (state.lastSnapshot) {
+			if (sessionSnapshotRegresses(snapshot, state.lastSnapshot)) {
+				return false;
+			}
+			if (sessionSnapshotMatches(snapshot, state.lastSnapshot)) {
+				return false;
+			}
 		}
+
 		state.lastSnapshot = snapshot;
 		return true;
 	}
@@ -992,13 +1008,14 @@ export class WorkflowSessionManagementAPI {
 			void this.flushSnapshot(state);
 		};
 
-		if (deferForStreaming && typeof window !== 'undefined') {
-			state.refreshTimer = window.setTimeout(run, STREAMING_SNAPSHOT_MIN_INTERVAL_MS);
+		if (typeof window !== 'undefined') {
+			state.refreshTimer = window.setTimeout(
+				run,
+				deferForStreaming ? STREAMING_SNAPSHOT_MIN_INTERVAL_MS : SNAPSHOT_EVENT_COALESCE_MS
+			);
 			return;
 		}
 
-		// Nonstream transitions include admission and terminal state. They
-		// must not depend on a visible webview or a paint opportunity.
 		queueMicrotask(run);
 	}
 

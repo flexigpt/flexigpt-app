@@ -89,12 +89,12 @@ import type {
 	WorkflowDestinationTargetChoice,
 	WorkflowSelectionRequest,
 } from '@/spec/session/workflow_base';
-import { SessionAutomationHoldScope, SessionRuntimeEventKind } from '@/spec/session/base';
+import { SessionAutomationHoldScope } from '@/spec/session/base';
 import { DirectToolOrigin, DirectToolTargetKind, SessionWaitResolution } from '@/spec/session/base_tool';
 import { WorkflowTriggerRegistrationState, WorkflowWaitResolution } from '@/spec/session/workflow';
 import { WorkflowDestinationKind, WorkflowDestinationOverrideState } from '@/spec/session/workflow_base';
 
-import { chatTrace, chatTraceError } from '@/lib/chat_trace';
+import { chatTraceError } from '@/lib/chat_trace';
 
 import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
 import { enumToWails, fromWails, goBytesToWails, toWails } from '@/apis/wailsapi/transport';
@@ -239,15 +239,6 @@ function dispatchRuntimeEvent(raw: unknown): void {
 	} catch (error) {
 		console.error('Invalid WorkflowSession runtime event payload:', error, raw);
 		return;
-	}
-
-	if (event.base?.kind !== SessionRuntimeEventKind.ModelOutputAppended) {
-		chatTrace('transport.runtime-event.received', {
-			sessionID: event.sessionID,
-			owner: event.owner,
-			baseKind: event.base?.kind,
-			workflowKind: event.workflow?.kind,
-		});
 	}
 
 	for (const listener of runtimeEventListeners) {
@@ -826,23 +817,11 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 	async applySessionPreferencesAndSubmit(
 		command: WorkflowApplySessionPreferencesAndSubmitCommand
 	): Promise<WorkflowSessionCommandReceipt> {
-		chatTrace('transport.apply-submit.requested', {
-			commandID: command.meta.id,
-			sessionID: command.sessionID,
-		});
 		try {
-			const receipt = workflowSessionRuntimeCommandReceiptFromWails(
+			return workflowSessionRuntimeCommandReceiptFromWails(
 				await ApplySessionPreferencesAndSubmit(applySessionPreferencesAndSubmitCommandToWails(command)),
 				'ApplySessionPreferencesAndSubmit'
 			);
-			chatTrace('transport.apply-submit.receipt', {
-				commandID: receipt.commandID,
-				sessionID: receipt.sessionID || command.sessionID,
-				accepted: receipt.accepted,
-				committed: receipt.committed,
-				pending: receipt.pending,
-			});
-			return receipt;
 		} catch (error) {
 			chatTraceError('transport.apply-submit.failed', error, {
 				commandID: command.meta.id,

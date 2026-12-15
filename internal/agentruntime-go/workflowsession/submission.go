@@ -459,7 +459,7 @@ func (r *Runtime) SubmitSessionWork(
 		return receipt, err
 	}
 
-	r.scheduleSubmission(ctx, command.SessionID, command.Meta.ID)
+	r.dispatchSubmissionNow(ctx, command.SessionID, command.Meta.ID)
 	return receipt, nil
 }
 
@@ -500,6 +500,26 @@ func (r *Runtime) resumePendingSubmissions(ctx context.Context) {
 			submission.commandID,
 		)
 	}
+}
+
+// dispatchSubmissionNow is used for a newly accepted command. The command
+// record is already durable, so there is no reason to add retry latency
+// before admission starts.
+func (r *Runtime) dispatchSubmissionNow(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	commandID basesession.CommandID,
+) {
+	if r == nil || commandID == "" {
+		return
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
+	r.launchAsync("WorkflowSession submission admission", func() {
+		r.dispatchSubmission(context.WithoutCancel(ctx), sessionID, commandID)
+	}, nil)
 }
 
 func (r *Runtime) scheduleSubmission(

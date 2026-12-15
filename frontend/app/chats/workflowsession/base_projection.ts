@@ -58,14 +58,43 @@ interface ConversationProjectionEvidence {
 
 const CONVERSATION_PROJECTION_EVIDENCE = new WeakMap<UIConversationMessage, ConversationProjectionEvidence>();
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isTurn(value: unknown): value is Turn {
+	return isRecord(value) && typeof value.id === 'string' && value.id.trim().length > 0;
+}
+
+function isConversationMessage(value: unknown): value is ConversationMessage {
+	return isRecord(value) && typeof value.id === 'string' && value.id.trim().length > 0;
+}
+
 function safeSnapshotTurns(snapshot: SessionSnapshot | null | undefined): Turn[] {
 	const turns = snapshot?.turns;
-	return Array.isArray(turns) ? turns : [];
+	return Array.isArray(turns)
+		? turns.filter(t => {
+				return isTurn(t);
+			})
+		: [];
 }
 
 function safeConversationMessages(snapshot: SessionSnapshot | null | undefined): ConversationMessage[] {
 	const messages = snapshot?.session?.conversation?.messages;
-	return Array.isArray(messages) ? messages : [];
+	return Array.isArray(messages)
+		? messages.filter(m => {
+				return isConversationMessage(m);
+			})
+		: [];
+}
+
+function safeTurnTranscript(turn: Turn | undefined): ConversationMessage[] {
+	const transcript = turn?.transcript;
+	return Array.isArray(transcript)
+		? transcript.filter(m => {
+				return isConversationMessage(m);
+			})
+		: [];
 }
 
 function debugDetailsForOperation(operation: ModelOperation | undefined): unknown {
@@ -815,7 +844,7 @@ export function projectSessionTurnTranscript(snapshot: SessionSnapshot, turn: Tu
 		turns: [turn],
 	};
 	const index = indexTurns(scopedSnapshot);
-	const messages = turn.transcript.map(message => projectConversationMessage(message, scopedSnapshot, index));
+	const messages = safeTurnTranscript(turn).map(message => projectConversationMessage(message, scopedSnapshot, index));
 	for (const operation of turn.modelOperations ?? []) {
 		const outputRecorded = turn.transcript.some(
 			message => message.role === SessionMessageRole.Assistant && message.modelOperationID === operation.id
@@ -846,7 +875,7 @@ function mutableConversationMessageIDs(snapshot: SessionSnapshot): Set<string> {
 			continue;
 		}
 
-		for (const message of turn.transcript) {
+		for (const message of safeTurnTranscript(turn)) {
 			mutableIDs.add(message.id);
 		}
 

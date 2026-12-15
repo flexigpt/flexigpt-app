@@ -9,7 +9,9 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
+import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
 import { MessageContentCard } from '@/chats/messages/message_content_card';
+import { messageWorkflowActivityLabel } from '@/chats/messages/message_workflow_activity';
 
 interface MessageDetailsModalProps {
 	isOpen: boolean;
@@ -20,6 +22,7 @@ interface MessageDetailsModalProps {
 	isBusy: boolean;
 	reasoningContents?: ReasoningContent[];
 	showReasoningAtTop?: boolean;
+	workflowActivity?: MessageWorkflowActivity;
 }
 
 function joinReasoningParts(reasoning: ReasoningContent[] | undefined, key: 'summary' | 'thinking'): string {
@@ -36,6 +39,15 @@ function joinReasoningParts(reasoning: ReasoningContent[] | undefined, key: 'sum
 	return parts.join('\n\n').trim();
 }
 
+function displayTime(value: string | undefined): string | undefined {
+	if (!value) {
+		return undefined;
+	}
+
+	const date = new Date(value);
+	return Number.isNaN(date.getTime()) ? undefined : date.toLocaleString();
+}
+
 function MessageDetailsModalContent({
 	messageID,
 	title,
@@ -43,6 +55,7 @@ function MessageDetailsModalContent({
 	isBusy,
 	reasoningContents,
 	showReasoningAtTop = false,
+	workflowActivity,
 }: MessageDetailsModalProps) {
 	const { requestClose } = useModalDialogController();
 
@@ -71,6 +84,45 @@ function MessageDetailsModalContent({
 				/>
 				<div className="bg-base-100 min-h-0 flex-1 overflow-y-auto p-6">
 					<div className="mt-2">
+						{workflowActivity ? (
+							<section className="border-base-300 mb-4 rounded-2xl border p-4">
+								<div className="mb-3 text-sm font-semibold">Workflow activity</div>
+								<dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-xs">
+									<dt className="text-base-content/60">Workflow</dt>
+									<dd>{messageWorkflowActivityLabel(workflowActivity)}</dd>
+
+									<dt className="text-base-content/60">Execution</dt>
+									<dd className="wrap-break-word">{workflowActivity.executionID}</dd>
+
+									{displayTime(workflowActivity.startedAt) ? (
+										<>
+											<dt className="text-base-content/60">Started</dt>
+											<dd>{displayTime(workflowActivity.startedAt)}</dd>
+										</>
+									) : null}
+
+									{displayTime(workflowActivity.completedAt) ? (
+										<>
+											<dt className="text-base-content/60">Completed</dt>
+											<dd>{displayTime(workflowActivity.completedAt)}</dd>
+										</>
+									) : null}
+
+									<dt className="text-base-content/60">Work</dt>
+									<dd>
+										{workflowActivity.completedWorkItems} completed · {workflowActivity.waitingWorkItems} waiting ·{' '}
+										{workflowActivity.failedWorkItems} failed
+									</dd>
+								</dl>
+
+								{workflowActivity.errorMessage || workflowActivity.outcomeMessage ? (
+									<p className="text-warning mt-3 text-xs wrap-break-word">
+										{workflowActivity.errorMessage ?? workflowActivity.outcomeMessage}
+									</p>
+								) : null}
+							</section>
+						) : null}
+
 						{hasReasoningSection && (
 							<div className="border-base-300 mb-4 rounded-2xl border p-4">
 								<div className="mb-3 text-sm font-semibold">Thinking content</div>

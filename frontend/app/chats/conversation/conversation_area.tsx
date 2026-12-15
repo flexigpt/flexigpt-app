@@ -68,6 +68,7 @@ import { useScrollRestore } from '@/chats/conversation/use_scroll_restore';
 import { useSendMessage } from '@/chats/conversation/use_send_message';
 import { MCP_APP_UI_MESSAGE_EVENT } from '@/chats/mcpapps/mcp_app_events';
 import { ChatMessage } from '@/chats/messages/message';
+import { messageWorkflowActivityFromExecution } from '@/chats/messages/message_workflow_activity';
 import { pendingChatSubmissionIsAcknowledged } from '@/chats/tabs/tabs_model';
 import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
 import { getSessionTurnComposerState } from '@/chats/workflowsession/base_composer_state';
@@ -79,7 +80,6 @@ import {
 } from '@/chats/workflowsession/timeline';
 import { WorkflowActivityCard } from '@/chats/workflowsession/workflow_activity_card';
 import { WorkflowExecutionDetailsModal } from '@/chats/workflowsession/workflow_execution_details';
-import { useWorkflowExecutionPresentationModes } from '@/chats/workflowsession/workflow_execution_presentation_mode';
 import { WorkflowHistoricalSettingsComparisonModal } from '@/chats/workflowsession/workflow_historical_settings_comparison';
 import { WorkflowSessionReviewModal } from '@/chats/workflowsession/workflow_review';
 import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';
@@ -119,7 +119,6 @@ import {
 const EMPTY_MESSAGES: UIConversationMessage[] = [];
 const EMPTY_DIFF_CANDIDATE_PATHS = new Map<string, string[]>();
 const EMPTY_TOOL_CALLS: UIToolCall[] = [];
-const EMPTY_WORKFLOW_EXECUTIONS: WorkflowExecution[] = [];
 const MAX_DIFF_CANDIDATE_PATHS = 1024;
 const RICH_RENDER_DEFER_MESSAGE_COUNT = 4;
 const RICH_RENDER_DEFER_TEXT_LENGTH = 4_000;
@@ -1060,9 +1059,6 @@ function ConversationAreaInner(
 		? selectedSessionTurn(activeTab.sessionSnapshot, activeTab.activeTurnID)
 		: undefined;
 	const activeWorkflowSnapshot = activeTab?.workflowSessionSnapshot;
-	const executionPresentationModes = useWorkflowExecutionPresentationModes(
-		activeWorkflowSnapshot?.workflow.executions ?? EMPTY_WORKFLOW_EXECUTIONS
-	);
 	const activeForegroundExecution = activeWorkflowSnapshot?.foregroundExecutionID
 		? activeWorkflowSnapshot.workflow.executions.find(
 				execution => execution.id === activeWorkflowSnapshot.foregroundExecutionID
@@ -1139,9 +1135,9 @@ function ConversationAreaInner(
 	const timelineItems = useMemo(
 		() =>
 			activeWorkflowSnapshot
-				? projectWorkflowSessionTimeline(activeWorkflowSnapshot, messages, executionPresentationModes)
+				? projectWorkflowSessionTimeline(activeWorkflowSnapshot, messages)
 				: projectBaseConversationTimeline(messages),
-		[activeWorkflowSnapshot, executionPresentationModes, messages]
+		[activeWorkflowSnapshot, messages]
 	);
 	const messageCount = timelineItems.length;
 
@@ -2807,6 +2803,10 @@ function ConversationAreaInner(
 				executionPresentation?.publications?.flatMap(publication =>
 					publication.state === WorkflowConversationPublicationState.Delivered ? (publication.messageIDs ?? []) : []
 				) ?? [];
+			const messageWorkflowActivity =
+				item.kind === 'message' && item.message.role === RoleEnum.User && executionPresentation
+					? messageWorkflowActivityFromExecution(executionPresentation)
+					: undefined;
 			if (item.kind === 'activity') {
 				const turn = activeTab?.sessionSnapshot?.turns.find(
 					candidate => candidate.id === item.activity.turnID && candidate.scope.isolated
@@ -2940,6 +2940,7 @@ function ConversationAreaInner(
 					diffCandidatePathsReady={diffCandidatePathsReady}
 					responseTiming={responseTiming}
 					streamingContext={streamingContext}
+					workflowActivity={messageWorkflowActivity}
 				/>
 			);
 		},

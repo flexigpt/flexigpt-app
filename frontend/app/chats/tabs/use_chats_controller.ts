@@ -6,9 +6,8 @@ import { useTabStore } from '@ariakit/react/tab';
 
 import type { SessionListItem, SessionSnapshot } from '@/spec/session/base';
 import type { UnifiedSessionReadResult, UnifiedSessionSnapshot } from '@/spec/session/workflow';
-import { SessionRuntimeEventKind } from '@/spec/session/base';
 import { UIWorkflowSessionSnapshotObservationKind, UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
-import { UnifiedSessionReadState, WorkflowSessionEventOwner } from '@/spec/session/workflow';
+import { UnifiedSessionReadState } from '@/spec/session/workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { chatTrace } from '@/lib/chat_trace';
@@ -82,18 +81,6 @@ function tabPersistenceIdentity(tabs: readonly ChatTabState[]): string {
 			sessionID: tab.sessionID,
 		}))
 	);
-}
-
-function runtimeEventChangesSearchIndex(
-	event: Parameters<typeof workflowSessionManagementAPI.subscribeRuntimeEvents>[0] extends (event: infer T) => void
-		? T
-		: never
-): boolean {
-	if (event.owner !== WorkflowSessionEventOwner.Base) {
-		return true;
-	}
-
-	return event.base?.kind !== SessionRuntimeEventKind.ModelOutputAppended;
 }
 
 async function yieldUntilAfterNextPaint(): Promise<void> {
@@ -274,22 +261,13 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 	}, []);
 
 	useEffect(() => {
-		const unsubscribe = workflowSessionManagementAPI.subscribeRuntimeEvents(event => {
-			if (!runtimeEventChangesSearchIndex(event)) {
-				return;
-			}
-
-			scheduleSearchRefresh();
-		});
-
 		return () => {
-			unsubscribe();
 			if (searchRefreshTimerRef.current !== null) {
 				window.clearTimeout(searchRefreshTimerRef.current);
 				searchRefreshTimerRef.current = null;
 			}
 		};
-	}, [scheduleSearchRefresh]);
+	}, []);
 
 	const [mountedInputTabIds, setMountedInputTabIds] = useState<Set<string>>(
 		() => new Set(initialSelectedTabId ? [initialSelectedTabId] : [])
@@ -577,10 +555,14 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 							: previous.pendingSubmission,
 					pendingTitle: pendingTitleAcknowledged ? undefined : pendingTitle,
 					runtimeError: undefined,
+					// Initializing is a transient read state. A complete
+					// snapshot supersedes its old notice.
+					runtimeNotice: undefined,
 				};
 			});
+			scheduleSearchRefresh();
 		},
-		[updateTab]
+		[scheduleSearchRefresh, updateTab]
 	);
 
 	const applyUnavailableSessionRead = useCallback(

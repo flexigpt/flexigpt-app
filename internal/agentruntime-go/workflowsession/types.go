@@ -948,9 +948,10 @@ type BaseTurnControl struct {
 }
 
 type BaseTurnOperationUsage struct {
-	OperationID basesession.ModelOperationID `json:"operationID"`
-	Tokens      int                          `json:"tokens"`
-	Settled     bool                         `json:"settled"`
+	OperationID      basesession.ModelOperationID `json:"operationID"`
+	Tokens           int                          `json:"tokens"`
+	Settled          bool                         `json:"settled"`
+	UsageUnavailable bool                         `json:"usageUnavailable,omitempty"`
 }
 
 type BaseTurnReference struct {

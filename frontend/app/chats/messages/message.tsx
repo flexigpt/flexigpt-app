@@ -11,6 +11,7 @@ import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal
 import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
 import type { MessageStreamSource } from '@/chats/messages/message_stream_snapshot';
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
+import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
 import { ToolDetailsModal } from '@/chats/composer/tools/tool_details_modal';
 import { buildAppInstanceFromToolOutput } from '@/chats/mcpapps/mcp_app_types';
 import { MCPAppView } from '@/chats/mcpapps/mcp_app_view';
@@ -38,6 +39,7 @@ interface ChatMessageProps {
 	streamSource?: MessageStreamSource;
 	responseTiming?: AssistantResponseTiming;
 	streamingContext?: MessageStreamingContext;
+	workflowActivity?: MessageWorkflowActivity;
 	/**
 	 * The following message in this turn, when available. For a user message,
 	 * its assistant response can supply recorded selections. For an assistant
@@ -55,6 +57,20 @@ function stringArraysEqual(left?: string[], right?: string[]): boolean {
 	}
 
 	return left.every((value, index) => value === right[index]);
+}
+
+function workflowActivitiesEqual(left?: MessageWorkflowActivity, right?: MessageWorkflowActivity): boolean {
+	return (
+		left?.executionID === right?.executionID &&
+		left?.workflowName === right?.workflowName &&
+		left?.state === right?.state &&
+		left?.outcomeKind === right?.outcomeKind &&
+		left?.outcomeMessage === right?.outcomeMessage &&
+		left?.errorMessage === right?.errorMessage &&
+		left?.completedWorkItems === right?.completedWorkItems &&
+		left?.failedWorkItems === right?.failedWorkItems &&
+		left?.waitingWorkItems === right?.waitingWorkItems
+	);
 }
 
 function propsAreEqual(prev: ChatMessageProps, next: ChatMessageProps) {
@@ -82,6 +98,9 @@ function propsAreEqual(prev: ChatMessageProps, next: ChatMessageProps) {
 		return false;
 	}
 	if (prev.turnContextMessage !== next.turnContextMessage) {
+		return false;
+	}
+	if (!workflowActivitiesEqual(prev.workflowActivity, next.workflowActivity)) {
 		return false;
 	}
 	if (
@@ -194,6 +213,7 @@ export const ChatMessage = memo(function ChatMessage({
 	streamSource,
 	responseTiming,
 	streamingContext,
+	workflowActivity,
 	turnContextMessage,
 }: ChatMessageProps) {
 	const isUser = message.role === RoleEnum.User;
@@ -510,6 +530,7 @@ export const ChatMessage = memo(function ChatMessage({
 								debugDetailsError={message.debugDetailsError}
 								errorDetails={message.error}
 								responseTiming={responseTiming}
+								workflowActivity={workflowActivity}
 							/>
 						</div>
 					</div>

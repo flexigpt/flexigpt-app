@@ -3,7 +3,6 @@ import type { UIConversationMessage } from '@/spec/session/ui_conversation';
 import type {
 	UnifiedSessionSnapshot,
 	WorkflowActivity,
-	WorkflowExecutionID,
 	WorkflowExecutionPresentation,
 	WorkflowWorkItemID,
 	WorkflowWorkItemPresentation,
@@ -13,7 +12,6 @@ import {
 	WorkflowActivityKind,
 	WorkflowActivityPhase,
 	WorkflowActivityVisibility,
-	WorkflowEntryPresentationMode,
 	WorkflowExecutionOutcomeKind,
 	WorkflowWaitKind,
 	WorkflowWaitStatus,
@@ -163,22 +161,15 @@ function projectActivity(
 	};
 }
 
-function isOrdinaryForegroundBaseExecution(
-	presentation: WorkflowExecutionPresentation,
-	presentationMode: WorkflowEntryPresentationMode | undefined
-): boolean {
-	return (
-		presentation.foreground &&
-		presentationMode === WorkflowEntryPresentationMode.WorkflowEntryPresentationModeOrdinaryMessage
-	);
+function isConversationBackedForegroundExecution(presentation: WorkflowExecutionPresentation): boolean {
+	return presentation.foreground && presentation.workItems.some(item => item.type === WorkflowWorkItemType.BaseTurn);
 }
 
 function executionStartActivity(
 	presentation: WorkflowExecutionPresentation,
-	triggered: boolean,
-	presentationMode: WorkflowEntryPresentationMode | undefined
+	triggered: boolean
 ): WorkflowTimelineActivity | undefined {
-	if (isOrdinaryForegroundBaseExecution(presentation, presentationMode)) {
+	if (isConversationBackedForegroundExecution(presentation)) {
 		return undefined;
 	}
 
@@ -194,23 +185,14 @@ function executionStartActivity(
 	};
 }
 
-function resultActivity(
-	presentation: WorkflowExecutionPresentation,
-	presentationMode: WorkflowEntryPresentationMode | undefined
-): WorkflowTimelineActivity | undefined {
+function resultActivity(presentation: WorkflowExecutionPresentation): WorkflowTimelineActivity | undefined {
 	const outcome = presentation.outcome;
 	if (!outcome) {
 		return undefined;
 	}
 
 	const result = presentation.result;
-	const ordinaryForegroundCompletion =
-		isOrdinaryForegroundBaseExecution(presentation, presentationMode) &&
-		outcome.kind === WorkflowExecutionOutcomeKind.Completed &&
-		!result?.present &&
-		!outcome.error;
-
-	if (ordinaryForegroundCompletion) {
+	if (isConversationBackedForegroundExecution(presentation) && !result?.present) {
 		return undefined;
 	}
 
@@ -253,8 +235,7 @@ export function projectBaseConversationTimeline(messages: UIConversationMessage[
 
 export function projectWorkflowSessionTimeline(
 	snapshot: UnifiedSessionSnapshot,
-	preprojectedMessages?: UIConversationMessage[],
-	presentationModesByExecutionID: ReadonlyMap<WorkflowExecutionID, WorkflowEntryPresentationMode> = new Map()
+	preprojectedMessages?: UIConversationMessage[]
 ): WorkflowTimelineItem[] {
 	const messages = preprojectedMessages ?? projectSessionSnapshotToConversation(snapshot.base).messages;
 	const messagesByID = new Map(messages.map((message, messageIndex) => [message.id, { message, messageIndex }]));
@@ -307,9 +288,6 @@ export function projectWorkflowSessionTimeline(
 
 		const presentation = activity.executionID ? presentations.get(activity.executionID) : undefined;
 		const step = presentation?.workItems.find(item => item.id === activity.workItemID);
-		const presentationMode = activity.executionID
-			? presentationModesByExecutionID.get(activity.executionID)
-			: undefined;
 		const isolatedTurn = step?.baseTurnID ? turns.get(step.baseTurnID) : undefined;
 
 		if (isolatedTurn?.scope.isolated && activity.kind !== WorkflowActivityKind.Wait) {
@@ -321,11 +299,10 @@ export function projectWorkflowSessionTimeline(
 			activity.executionID !== undefined;
 		if (
 			isExecutionStart &&
-			!activity.workflow?.summary?.trim() &&
 			activity.workflow?.output === undefined &&
 			!activity.workflow?.error &&
 			presentation !== undefined &&
-			isOrdinaryForegroundBaseExecution(presentation, presentationMode)
+			isConversationBackedForegroundExecution(presentation)
 		) {
 			continue;
 		}
@@ -354,11 +331,7 @@ export function projectWorkflowSessionTimeline(
 		}
 
 		const execution = executions.get(presentation.executionID);
-		const activity = executionStartActivity(
-			presentation,
-			execution?.trigger !== undefined,
-			presentationModesByExecutionID.get(presentation.executionID)
-		);
+		const activity = executionStartActivity(presentation, execution?.trigger !== undefined);
 		if (!activity) {
 			continue;
 		}
@@ -417,7 +390,7 @@ export function projectWorkflowSessionTimeline(
 			});
 		}
 
-		const activity = resultActivity(presentation, presentationModesByExecutionID.get(presentation.executionID));
+		const activity = resultActivity(presentation);
 		if (activity) {
 			items.push({
 				kind: 'activity',
