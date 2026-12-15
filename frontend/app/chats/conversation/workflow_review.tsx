@@ -21,14 +21,14 @@ import { ModalHeader } from '@/components/modal/modal_header';
 import type {
 	WorkflowSessionReviewAction,
 	WorkflowSessionReviewItem,
-} from '@/chats/workflowsession/workflow_review_types';
+} from '@/chats/conversation/workflow_review_types';
+import { WorkflowReviewResponseFields } from '@/chats/conversation/workflow_review_response_fields';
+import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
 import {
 	findWorkflowSessionCommandRetry,
 	WorkflowSessionCommandRetryKind,
 } from '@/chats/workflowsession/command_dispatch';
 import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';
-import { WorkflowReviewResponseFields } from '@/chats/workflowsession/workflow_review_response_fields';
-import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';
 import { WorkflowValue } from '@/chats/workflowsession/workflow_value';
 
 interface WorkflowSessionReviewModalProps {

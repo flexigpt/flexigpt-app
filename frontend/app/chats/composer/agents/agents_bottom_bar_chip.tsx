@@ -33,7 +33,7 @@ import {
 import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { HoverTip } from '@/components/hover_tip';
 
-import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
+import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
 
 interface AgentSelectorProps {
 	draft: WorkflowSessionDraft;

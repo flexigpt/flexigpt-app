@@ -26,8 +26,8 @@ import { normalizeSkillRefs } from '@/apis/skill_management';
 
 import type { EditorAreaHandle } from '@/chats/composer/editor/editor_area';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
+import type { WorkflowSessionDraftSnapshot } from '@/chats/composer/workflows/use_workflow_draft';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
-import type { WorkflowSessionDraftSnapshot } from '@/chats/workflowsession/workflowsession_draft';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
 import { EditorArea } from '@/chats/composer/editor/editor_area';
 import { ContextBar } from '@/chats/composer/editor/editor_context_bar';
@@ -36,14 +36,14 @@ import { AdvancedParamsModal } from '@/chats/composer/models/advanced_params_mod
 import { RestoreRequestGuard } from '@/chats/composer/restore_request_guard';
 import { useAgentSkillContext } from '@/chats/composer/skills/use_agent_skill_context';
 import { useSystemPrompt } from '@/chats/composer/skills/use_system_prompt';
+import { useWorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
+import { WorkflowAdditionalInputModal } from '@/chats/composer/workflows/workflow_additional_input_modal';
+import { WorkflowAdvancedSettingsModal } from '@/chats/composer/workflows/workflow_advanced_settings_modal';
+import { workflowInputJSON } from '@/chats/composer/workflows/workflow_input';
 import {
 	sessionConfigurationFromInvocationDefaults,
 	workflowDestinationConfigurationFromSessionConfiguration,
 } from '@/chats/workflowsession/base_configuration';
-import { WorkflowAdditionalInputModal } from '@/chats/workflowsession/workflow_additional_input_modal';
-import { WorkflowAdvancedSettingsModal } from '@/chats/workflowsession/workflow_advanced_settings_modal';
-import { workflowInputJSON } from '@/chats/workflowsession/workflow_input';
-import { useWorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
 import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_intent';
 
 function hasUnsubmittedComposerDraft(

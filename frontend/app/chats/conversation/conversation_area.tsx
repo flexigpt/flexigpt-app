@@ -51,15 +51,15 @@ import { HoverTip } from '@/components/hover_tip';
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { WorkflowTimelineItem } from '@/chats/conversation/conversation_timeline';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
+import type {
+	WorkflowSessionReviewAction,
+	WorkflowSessionReviewItem,
+} from '@/chats/conversation/workflow_review_types';
 import type { MCPAppUIMessageEventDetail } from '@/chats/mcpapps/mcp_app_events';
 import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
 import type { WorkflowSessionCommandRetry } from '@/chats/workflowsession/command_dispatch';
-import type {
-	WorkflowSessionReviewAction,
-	WorkflowSessionReviewItem,
-} from '@/chats/workflowsession/workflow_review_types';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
 import { useInputRegistry } from '@/chats/composer/use_composer_registry';
 import { ConversationDetailsMenu } from '@/chats/conversation/conversation_details_menu';
@@ -74,6 +74,9 @@ import { useAttachmentsDropTarget } from '@/chats/conversation/use_attachments_d
 import { useScrollRestore } from '@/chats/conversation/use_conversation_scroll';
 import { useSendMessage } from '@/chats/conversation/use_send_message';
 import { WorkflowActivityCard } from '@/chats/conversation/workflow_milestone';
+import { WorkflowSessionReviewModal } from '@/chats/conversation/workflow_review';
+import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
+import { collectWorkflowSessionReviewItems } from '@/chats/conversation/workflow_review_utils';
 import { MCP_APP_UI_MESSAGE_EVENT } from '@/chats/mcpapps/mcp_app_events';
 import { ChatMessage } from '@/chats/messages/message';
 import { messageWorkflowActivityFromExecution } from '@/chats/messages/message_workflow_activity';
@@ -91,9 +94,6 @@ import {
 } from '@/chats/workflowsession/command_dispatch';
 import { WorkflowExecutionDetailsModal } from '@/chats/workflowsession/workflow_execution_details';
 import { WorkflowHistoricalSettingsComparisonModal } from '@/chats/workflowsession/workflow_historical_settings_comparison';
-import { WorkflowSessionReviewModal } from '@/chats/workflowsession/workflow_review';
-import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';
-import { collectWorkflowSessionReviewItems } from '@/chats/workflowsession/workflow_review_utils';
 import { WorkflowRuntimeControls } from '@/chats/workflowsession/workflow_runtime_controls';
 import { WorkflowTriggersModal } from '@/chats/workflowsession/workflow_triggers_modal';
 import { WorkflowTurnActivity } from '@/chats/workflowsession/workflow_turn_activity';

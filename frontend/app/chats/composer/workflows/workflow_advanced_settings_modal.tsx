@@ -12,10 +12,10 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
-import { WorkflowDestinationPreferencesModal } from '@/chats/workflowsession/workflow_destination_preferences_modal';
-import { WorkflowLimitsModal } from '@/chats/workflowsession/workflow_limits_modal';
-import { WorkflowParticipantTargetsModal } from '@/chats/workflowsession/workflow_participant_targets_modal';
+import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
+import { WorkflowDestinationPreferencesModal } from '@/chats/composer/workflows/workflow_destination_preferences_modal';
+import { WorkflowLimitsModal } from '@/chats/composer/workflows/workflow_limits_modal';
+import { WorkflowParticipantTargetsModal } from '@/chats/composer/workflows/workflow_participant_targets_modal';
 
 interface WorkflowAdvancedSettingsModalProps {
 	isOpen: boolean;

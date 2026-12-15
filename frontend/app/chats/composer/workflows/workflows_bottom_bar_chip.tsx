@@ -26,7 +26,7 @@ import {
 	useSearchableMenuState,
 } from '@/components/searchmenu/searchable_menu_utils';
 
-import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
+import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
 
 interface WorkflowSelectorProps {
 	draft: WorkflowSessionDraft;

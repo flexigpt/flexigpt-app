@@ -8,7 +8,7 @@ import type {
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
-import { compactWorkflowSubmissionLimits } from '@/chats/workflowsession/workflow_limits';
+import { compactWorkflowSubmissionLimits } from '@/chats/composer/workflows/workflow_limits';
 import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_base_intent';
 
 export interface WorkflowSessionSubmissionIntent {

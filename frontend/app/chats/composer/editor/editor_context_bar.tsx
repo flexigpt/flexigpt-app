@@ -11,14 +11,14 @@ import { actionTriggerChipButtonClasses, ActionTriggerChipContent } from '@/comp
 import { HoverTip } from '@/components/hover_tip';
 
 import type { ComposerContextController } from '@/chats/composer/editor/use_editor_context_state';
-import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
+import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
 import { AgentSelector } from '@/chats/composer/agents/agents_bottom_bar_chip';
 import { HybridReasoningDropdown } from '@/chats/composer/models/hybrid_reasoning_dropdown';
 import { ModelDropdown } from '@/chats/composer/models/model_dropdown';
 import { modelSupportsTemperatureControl } from '@/chats/composer/models/model_option_helpers';
 import { SingleReasoningDropdown } from '@/chats/composer/models/reasoning_levels_dropdown';
 import { TemperatureDropdown } from '@/chats/composer/models/temperature_dropdown';
-import { WorkflowSelector } from '@/chats/workflowsession/workflow_selector';
+import { WorkflowSelector } from '@/chats/composer/workflows/workflows_bottom_bar_chip';
 
 interface ContextBarProps {
 	context: ComposerContextController;

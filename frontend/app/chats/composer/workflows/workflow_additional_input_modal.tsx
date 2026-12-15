@@ -21,7 +21,7 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import { workflowHasPrimaryTextDestination } from '@/chats/workflowsession/workflow_input';
+import { workflowHasPrimaryTextDestination } from '@/chats/composer/workflows/workflow_input';
 
 interface WorkflowAdditionalInputModalProps {
 	isOpen: boolean;

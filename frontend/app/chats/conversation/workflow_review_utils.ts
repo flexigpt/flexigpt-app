@@ -4,8 +4,8 @@ import type { UnifiedSessionSnapshot, WorkflowWait } from '@/spec/session/workfl
 import { SessionWaitKind, SessionWaitStatus } from '@/spec/session/base_tool';
 import { WorkflowActionOwner, WorkflowWaitKind, WorkflowWaitStatus } from '@/spec/session/workflow';
 
-import type { WorkflowSessionReviewItem } from '@/chats/workflowsession/workflow_review_types';
-import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';
+import type { WorkflowSessionReviewItem } from '@/chats/conversation/workflow_review_types';
+import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
 
 function hasExplicitReviewResolution(resolutions: readonly unknown[] | undefined): boolean {
 	return (resolutions?.length ?? 0) > 0;

@@ -30,7 +30,7 @@ import {
 	defaultWorkflowAttachmentDestination,
 	workflowAttachmentHandleKey,
 	workflowAttachmentSourceKey,
-} from '@/chats/workflowsession/workflow_attachment_routing';
+} from '@/chats/composer/workflows/workflow_attachment_routing';
 
 interface AttachmentBottomBarChipProps {
 	store: MenuStore;

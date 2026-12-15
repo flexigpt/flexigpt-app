@@ -24,8 +24,8 @@ import {
 	workflowDataForSubmission,
 	workflowHasAdditionalInput,
 	workflowInputJSON,
-} from '@/chats/workflowsession/workflow_input';
-import { compactWorkflowSubmissionLimits } from '@/chats/workflowsession/workflow_limits';
+} from '@/chats/composer/workflows/workflow_input';
+import { compactWorkflowSubmissionLimits } from '@/chats/composer/workflows/workflow_limits';
 
 export interface WorkflowComposerInputControl {
 	visible: boolean;

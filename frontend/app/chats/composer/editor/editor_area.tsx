@@ -49,7 +49,7 @@ import type { SystemPromptController } from '@/chats/composer/skills/use_system_
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
-import type { WorkflowComposerInputControl } from '@/chats/workflowsession/workflowsession_draft';
+import type { WorkflowComposerInputControl } from '@/chats/composer/workflows/use_workflow_draft';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
 import { attachmentIdentityKey } from '@/attachments/attachment_presentation';
 import { CapturedAttachmentChips } from '@/attachments/captured_attachment_chips';
@@ -85,13 +85,13 @@ import { ToolArgsModalHost } from '@/chats/composer/tools/tool_user_args_host';
 import { useComposerToolConfig } from '@/chats/composer/tools/use_composer_tool_config';
 import { dispatchOpenToolArgs, useOpenToolArgs } from '@/chats/composer/tools/use_open_toolargs_event';
 import { buildWebSearchChoicesForSubmit } from '@/chats/composer/tools/websearch_utils';
+import { workflowAttachmentInputsFromComposer } from '@/chats/composer/workflows/workflow_attachment_routing';
+import { WorkflowPreparationNotice } from '@/chats/composer/workflows/workflow_preparation_notice';
 import { useComposerWorkspace } from '@/chats/composer/workspaces/use_composer_workspace';
 import {
 	sessionActiveSkillSelectionsFromOverrides,
 	sessionArtifactSelectionsFromOverrides,
 } from '@/chats/workflowsession/base_configuration';
-import { workflowAttachmentInputsFromComposer } from '@/chats/workflowsession/workflow_attachment_routing';
-import { WorkflowPreparationNotice } from '@/chats/workflowsession/workflow_preparation_notice';
 import { workflowSessionSubmissionFailureMessage } from '@/chats/workflowsession/workflowsession_presentation';
 
 export interface EditorAreaHandle {

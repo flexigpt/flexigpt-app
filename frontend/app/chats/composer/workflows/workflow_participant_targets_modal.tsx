@@ -24,7 +24,7 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
+import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
 
 interface WorkflowParticipantTargetsModalProps {
 	isOpen: boolean;

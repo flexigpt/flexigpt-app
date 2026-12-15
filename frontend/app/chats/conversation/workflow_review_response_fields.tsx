@@ -10,8 +10,8 @@ import {
 
 import { Dropdown } from '@/components/dropdown';
 
+import { workflowInputJSON } from '@/chats/composer/workflows/workflow_input';
 import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';
-import { workflowInputJSON } from '@/chats/workflowsession/workflow_input';
 
 interface ReviewResponseField {
 	path: string;

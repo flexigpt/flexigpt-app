@@ -6,7 +6,7 @@ import { WorkflowBindingTargetFamily } from '@/spec/session/workflow_base';
 
 import { agentManagementAPI } from '@/apis/baseapi';
 
-import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
+import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
 
 export interface ComposerAgentSkillContext {
 	key: string;
