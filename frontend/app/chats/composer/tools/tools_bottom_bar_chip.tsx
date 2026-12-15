@@ -36,9 +36,9 @@ import {
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
-import { dispatchOpenToolArgs } from '@/chats/composer/toolruntime/use_open_toolargs_event';
 import { computeToolUserArgsStatus } from '@/chats/composer/tools/lib/tool_userargs_utils';
 import { ToolMenuRow } from '@/chats/composer/tools/tool_menu_row';
+import { dispatchOpenToolArgs } from '@/chats/composer/tools/use_open_toolargs_event';
 import {
 	getWebSearchConfiguration,
 	webSearchIdentityKey,

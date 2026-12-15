@@ -3,7 +3,7 @@ import { FiAlertTriangle } from 'react-icons/fi';
 
 import type { WorkflowExecutionPresentation } from '@/spec/session/workflow';
 
-import type { WorkflowTimelineActivity } from '@/chats/workflowsession/timeline';
+import type { WorkflowTimelineActivity } from '@/chats/conversation/conversation_timeline';
 import { MessageMediaContent } from '@/chats/messages/message_media_content';
 import { WorkflowValue } from '@/chats/workflowsession/workflow_value';
 

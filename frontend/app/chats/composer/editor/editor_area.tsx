@@ -68,11 +68,13 @@ import {
 import { useComposerDocument } from '@/chats/composer/document/use_composer_document';
 import { ComposerRuntimeActions } from '@/chats/composer/editor/composer_runtime_actions';
 import { EditorBottomBar } from '@/chats/composer/editor/editor_bottom_bar';
+import {
+	hydrateSessionMCPOverrides,
+	hydrateSessionToolOverrides,
+} from '@/chats/composer/editor/restore_session_context';
 import { SessionToolActivityChips } from '@/chats/composer/editor/session_tool_activity_chips';
 import { useComposerMCP } from '@/chats/composer/mcp/use_composer_mcp';
 import { useComposerSkills } from '@/chats/composer/skills/use_composer_skills';
-import { useComposerToolConfig } from '@/chats/composer/toolruntime/use_composer_tool_config';
-import { dispatchOpenToolArgs, useOpenToolArgs } from '@/chats/composer/toolruntime/use_open_toolargs_event';
 import {
 	conversationToolsToChoices,
 	mergeConversationToolsWithNewChoices,
@@ -80,9 +82,10 @@ import {
 import { dedupeToolChoices, uiToolChoiceToToolStoreChoice } from '@/chats/composer/tools/lib/tool_choice_utils';
 import { ToolDetailsModal } from '@/chats/composer/tools/tool_details_modal';
 import { ToolArgsModalHost } from '@/chats/composer/tools/tool_user_args_host';
+import { useComposerToolConfig } from '@/chats/composer/tools/use_composer_tool_config';
+import { dispatchOpenToolArgs, useOpenToolArgs } from '@/chats/composer/tools/use_open_toolargs_event';
 import { buildWebSearchChoicesForSubmit } from '@/chats/composer/tools/websearch_utils';
 import { useComposerWorkspace } from '@/chats/composer/workspaces/use_composer_workspace';
-import { hydrateSessionMCPOverrides, hydrateSessionToolOverrides } from '@/chats/workflowsession/base_composer_restore';
 import {
 	sessionActiveSkillSelectionsFromOverrides,
 	sessionArtifactSelectionsFromOverrides,

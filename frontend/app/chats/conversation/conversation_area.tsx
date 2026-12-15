@@ -49,24 +49,31 @@ import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal'
 import { HoverTip } from '@/components/hover_tip';
 
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
+import type { WorkflowTimelineItem } from '@/chats/conversation/conversation_timeline';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import type { MCPAppUIMessageEventDetail } from '@/chats/mcpapps/mcp_app_events';
 import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
 import type { WorkflowSessionCommandRetry } from '@/chats/workflowsession/command_dispatch';
-import type { WorkflowTimelineItem } from '@/chats/workflowsession/timeline';
 import type {
 	WorkflowSessionReviewAction,
 	WorkflowSessionReviewItem,
 } from '@/chats/workflowsession/workflow_review_types';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
+import { useInputRegistry } from '@/chats/composer/use_composer_registry';
 import { ConversationDetailsMenu } from '@/chats/conversation/conversation_details_menu';
-import { TabInputPane } from '@/chats/conversation/conversation_input_pane';
+import { TabInputPane } from '@/chats/conversation/conversation_input_host';
+import {
+	projectBaseConversationTimeline,
+	projectWorkflowSessionTimeline,
+	workflowExecutionIDForMessage,
+	WorkflowTimelineActivityOrigin,
+} from '@/chats/conversation/conversation_timeline';
 import { useAttachmentsDropTarget } from '@/chats/conversation/use_attachments_drop_target';
-import { useInputRegistry } from '@/chats/conversation/use_input_registry';
-import { useScrollRestore } from '@/chats/conversation/use_scroll_restore';
+import { useScrollRestore } from '@/chats/conversation/use_conversation_scroll';
 import { useSendMessage } from '@/chats/conversation/use_send_message';
+import { WorkflowActivityCard } from '@/chats/conversation/workflow_milestone';
 import { MCP_APP_UI_MESSAGE_EVENT } from '@/chats/mcpapps/mcp_app_events';
 import { ChatMessage } from '@/chats/messages/message';
 import { messageWorkflowActivityFromExecution } from '@/chats/messages/message_workflow_activity';
@@ -82,13 +89,6 @@ import {
 	removeWorkflowSessionCommandRetry,
 	WorkflowSessionCommandRetryKind,
 } from '@/chats/workflowsession/command_dispatch';
-import {
-	projectBaseConversationTimeline,
-	projectWorkflowSessionTimeline,
-	workflowExecutionIDForMessage,
-	WorkflowTimelineActivityOrigin,
-} from '@/chats/workflowsession/timeline';
-import { WorkflowActivityCard } from '@/chats/workflowsession/workflow_activity_card';
 import { WorkflowExecutionDetailsModal } from '@/chats/workflowsession/workflow_execution_details';
 import { WorkflowHistoricalSettingsComparisonModal } from '@/chats/workflowsession/workflow_historical_settings_comparison';
 import { WorkflowSessionReviewModal } from '@/chats/workflowsession/workflow_review';
