@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { SessionListItem } from '@/spec/session/base';
-import { UIWorkflowSessionSnapshotObservationKind } from '@/spec/session/ui_workflow';
-import { UnifiedSessionReadState } from '@/spec/session/workflow';
-
 import { cleanSearchQuery } from '@/lib/title_utils';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
+import type { SessionListItem } from '@/appsdk/sessions/base';
 import type { SearchResult, SearchSessionListItem } from '@/chats/search/conversation_search_utils';
+import { UnifiedSessionReadState } from '@/appsdk/sessions/workflow';
 import {
 	CACHE_EXPIRY_TIME,
 	mergeUniqBy,
@@ -31,6 +29,7 @@ import {
 	WorkflowSessionCommandError,
 	workflowSessionCommandMeta,
 } from '@/chats/workflowsession/workflow_commands';
+import { UIWorkflowSessionSnapshotObservationKind } from '@/uispec/ui_workflow';
 
 interface SearchState {
 	query: string;

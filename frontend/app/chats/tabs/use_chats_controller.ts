@@ -4,11 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStoreState } from '@ariakit/react';
 import { useTabStore } from '@ariakit/react/tab';
 
-import type { SessionListItem, SessionSnapshot } from '@/spec/session/base';
-import type { UnifiedSessionReadResult, UnifiedSessionSnapshot } from '@/spec/session/workflow';
-import { UIWorkflowSessionSnapshotObservationKind, UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
-import { UnifiedSessionReadState } from '@/spec/session/workflow';
-
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { chatTrace } from '@/lib/chat_trace';
 import { defaultShortcutConfig, useChatShortcuts } from '@/lib/keyboard_shortcuts';
@@ -16,11 +11,14 @@ import { omitManyKeys } from '@/lib/obj_utils';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
+import type { SessionListItem, SessionSnapshot } from '@/appsdk/sessions/base';
+import type { UnifiedSessionReadResult, UnifiedSessionSnapshot } from '@/appsdk/sessions/workflow';
 import type { ConversationAreaHandle } from '@/chats/conversation/conversation_area';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import type { ConversationSearchHandle } from '@/chats/search/conversation_search';
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import type { InitialChatsModel } from '@/chats/tabs/tabs_persistence';
+import { UnifiedSessionReadState } from '@/appsdk/sessions/workflow';
 import {
 	acknowledgedPendingChatSubmissionMessage,
 	createEmptyTab,
@@ -49,6 +47,7 @@ import {
 	workflowSessionHasLiveForegroundWork,
 	workflowSessionIsClosing,
 } from '@/chats/workflowsession/workflow_lifecycle';
+import { UIWorkflowSessionSnapshotObservationKind, UIWorkflowSessionViewLifecycle } from '@/uispec/ui_workflow';
 
 interface UseChatsControllerArgs {
 	conversationAreaRef: RefObject<ConversationAreaHandle | null>;

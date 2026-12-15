@@ -3,18 +3,6 @@ import { FiCheck, FiLayers, FiRefreshCw } from 'react-icons/fi';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { SessionID } from '@/spec/session/base_core';
-import type {
-	WorkflowBindingDescriptor,
-	WorkflowBindingOption,
-	WorkflowSelectionRequest,
-} from '@/spec/session/workflow_base';
-import {
-	WorkflowBindingTargetFamily,
-	WorkflowOptionAvailability,
-	workflowSelectionKey,
-} from '@/spec/session/workflow_base';
-
 import { omitManyKeys } from '@/lib/obj_utils';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
@@ -32,8 +20,19 @@ import {
 import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { HoverTip } from '@/components/hover_tip';
 
+import type { SessionID } from '@/appsdk/sessions/base_core';
+import type {
+	WorkflowBindingDescriptor,
+	WorkflowBindingOption,
+	WorkflowSelectionRequest,
+} from '@/appsdk/sessions/workflow_base';
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
 import { artifactRefKey } from '@/appsdk/artifacts/artifact';
+import {
+	WorkflowBindingTargetFamily,
+	WorkflowOptionAvailability,
+	workflowSelectionKey,
+} from '@/appsdk/sessions/workflow_base';
 
 interface AgentSelectorProps {
 	draft: WorkflowSessionDraft;

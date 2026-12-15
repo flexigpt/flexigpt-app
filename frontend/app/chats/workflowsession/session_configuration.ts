@@ -10,14 +10,14 @@ import type {
 	SessionToolSelection,
 	ToolOverride,
 	WorkspaceSelectionOverrides,
-} from '@/spec/session/base';
-import type { SessionArtifactSelection } from '@/spec/session/base_core';
-import type { MCPServerOverride, MCPServerSelection } from '@/spec/session/base_mcp';
+} from '@/appsdk/sessions/base';
+import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
+import type { MCPServerOverride, MCPServerSelection } from '@/appsdk/sessions/base_mcp';
 import {
 	SessionActivityOverrideMode,
 	sessionArtifactKey,
 	SessionCollectionOverrideMode,
-} from '@/spec/session/base_core';
+} from '@/appsdk/sessions/base_core';
 
 /**
  * These helpers project explicitly stored Session intent for frontend restore

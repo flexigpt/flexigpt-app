@@ -1,14 +1,5 @@
 import { FiTool } from 'react-icons/fi';
 
-import type {
-	UIToolCall,
-	UIToolOutput,
-	UIToolOutputUnion,
-	UIToolSelection,
-	UIToolStoreChoice,
-} from '@/spec/session/ui_tool';
-import { UIToolOutputKind } from '@/spec/session/ui_tool';
-
 import {
 	buildJSONCodeBlock,
 	buildJSONOrTextCodeBlock,
@@ -27,9 +18,11 @@ import {
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
 
+import type { UIToolCall, UIToolOutput, UIToolOutputUnion, UIToolSelection, UIToolStoreChoice } from '@/uispec/ui_tool';
 import { MessageContentCard } from '@/chats/messages/message_content_card';
 import { MessageMediaContent } from '@/chats/messages/message_media_content';
 import { mediaItemsFromToolOutputItems } from '@/chats/messages/message_media_utils';
+import { UIToolOutputKind } from '@/uispec/ui_tool';
 
 function buildToolOutputItemLabel(item: UIToolOutputUnion, index: number): string {
 	switch (item.kind) {

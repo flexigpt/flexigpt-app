@@ -1,9 +1,8 @@
-import type { UIModelOption } from '@/spec/session/ui_model';
-
 import { modelRefEqual } from '@/apis/model_management';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { IncludePreviousMessages } from '@/appsdk/models/model';
+import type { UIModelOption } from '@/uispec/ui_model';
 import { ReasoningType } from '@/appsdk/models/inference';
 import { ModelDefaultField } from '@/appsdk/models/model';
 

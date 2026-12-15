@@ -1,25 +1,24 @@
-import type { InstructionOverride, SessionConfiguration, SessionHistorySelection } from '@/spec/session/base';
-import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/spec/session/base_core';
-import type { UIAttachment } from '@/spec/session/ui_conversation';
-import type { UIMCPConversationContext } from '@/spec/session/ui_mcp';
-import type { UIModelSelectionSource } from '@/spec/session/ui_model';
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { Attachment, AttachmentHandle } from '@/appsdk/contexts/attachment';
+import type { InstructionOverride, SessionConfiguration, SessionHistorySelection } from '@/appsdk/sessions/base';
+import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/appsdk/sessions/base_core';
+import type { WorkflowResultSourceReference, WorkflowSubmissionLimits } from '@/appsdk/sessions/workflow';
+import type {
+	WorkflowAttachmentSubmissionInput,
+	WorkflowDestinationOverride,
+	WorkflowSelectionRequest,
+} from '@/appsdk/sessions/workflow_base';
+import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/appsdk/workspaces/workspace';
+import type { UIAttachment } from '@/uispec/ui_conversation';
+import type { UIMCPConversationContext } from '@/uispec/ui_mcp';
+import type { UIModelSelectionSource } from '@/uispec/ui_model';
 import type {
 	UISelectedToolStoreChoice,
 	UIToolOutput,
 	UIToolSelectionIssue,
 	UIToolStoreChoice,
-} from '@/spec/session/ui_tool';
-import type { UIWorkflowSessionPreferenceScope } from '@/spec/session/ui_workflow';
-import type { WorkflowResultSourceReference, WorkflowSubmissionLimits } from '@/spec/session/workflow';
-import type {
-	WorkflowAttachmentSubmissionInput,
-	WorkflowDestinationOverride,
-	WorkflowSelectionRequest,
-} from '@/spec/session/workflow_base';
-
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { Attachment, AttachmentHandle } from '@/appsdk/contexts/attachment';
-import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/appsdk/workspaces/workspace';
+} from '@/uispec/ui_tool';
+import type { UIWorkflowSessionPreferenceScope } from '@/uispec/ui_workflow';
 
 export interface EditorExternalMessage {
 	text: string;

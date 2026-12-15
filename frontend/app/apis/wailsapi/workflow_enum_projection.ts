@@ -1,4 +1,25 @@
-import { SessionConfigurationOwner, SessionTurnExecutionMode, SessionTurnOwnerCategory } from '@/spec/session/base';
+import type { WailsEnumSchema } from '@/apis/wailsapi/enum_projection';
+import {
+	arrayField,
+	enumField,
+	objectField,
+	optionalEnumField,
+	projectWailsEnumSchema,
+} from '@/apis/wailsapi/enum_projection';
+import {
+	conversationMessageEnumSchema,
+	directToolInvocationEnumSchema,
+	directToolResponseEnumSchema,
+	operationResolutionEnumSchema,
+	preparedConversationInputEnumSchema,
+	sessionConfigurationEnumSchema,
+	sessionEnumSchema,
+	sessionInvocationDefaultsOverrideEnumSchema,
+	toolExecutionResultEnumSchema,
+	toolOutputItemsEnumSchema,
+} from '@/apis/wailsapi/session_enum_projection';
+
+import { SessionConfigurationOwner, SessionTurnExecutionMode, SessionTurnOwnerCategory } from '@/appsdk/sessions/base';
 import {
 	UnifiedSessionReadState,
 	WorkflowActionAuthority,
@@ -46,7 +67,7 @@ import {
 	WorkflowWaitStatus,
 	WorkflowWorkItemState,
 	WorkflowWorkItemType,
-} from '@/spec/session/workflow';
+} from '@/appsdk/sessions/workflow';
 import {
 	WorkflowAdditionalInputFieldState,
 	WorkflowAttachmentCardinality,
@@ -61,28 +82,7 @@ import {
 	WorkflowPreparationAttachmentState,
 	WorkflowPreparationContributionState,
 	WorkflowPreparationSeverity,
-} from '@/spec/session/workflow_base';
-
-import type { WailsEnumSchema } from '@/apis/wailsapi/enum_projection';
-import {
-	arrayField,
-	enumField,
-	objectField,
-	optionalEnumField,
-	projectWailsEnumSchema,
-} from '@/apis/wailsapi/enum_projection';
-import {
-	conversationMessageEnumSchema,
-	directToolInvocationEnumSchema,
-	directToolResponseEnumSchema,
-	operationResolutionEnumSchema,
-	preparedConversationInputEnumSchema,
-	sessionConfigurationEnumSchema,
-	sessionEnumSchema,
-	sessionInvocationDefaultsOverrideEnumSchema,
-	toolExecutionResultEnumSchema,
-	toolOutputItemsEnumSchema,
-} from '@/apis/wailsapi/session_enum_projection';
+} from '@/appsdk/sessions/workflow_base';
 
 const sanitizedErrorFields: Record<string, WailsEnumSchema> = {
 	category: optionalEnumField(WorkflowErrorCategory),

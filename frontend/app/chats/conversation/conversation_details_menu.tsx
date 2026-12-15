@@ -1,7 +1,5 @@
 import { MenuButton, MenuItem, useMenuStore } from '@ariakit/react';
 
-import type { WorkflowExecutionPresentation } from '@/spec/session/workflow';
-
 import {
 	ActionTriggerMenu,
 	ActionTriggerMenuBody,
@@ -9,6 +7,7 @@ import {
 	actionTriggerMenuItemClasses,
 } from '@/components/action_trigger_chip';
 
+import type { WorkflowExecutionPresentation } from '@/appsdk/sessions/workflow';
 import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
 
 interface ConversationDetailsMenuProps {

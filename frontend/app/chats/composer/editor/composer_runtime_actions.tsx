@@ -1,6 +1,5 @@
-import type { UIToolCall } from '@/spec/session/ui_tool';
-
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
+import type { UIToolCall } from '@/uispec/ui_tool';
 import { SessionToolActivityChips } from '@/chats/composer/editor/session_tool_activity_chips';
 import { WorkflowWorkItemChips } from '@/chats/conversation/workflow_work_item_chips';
 

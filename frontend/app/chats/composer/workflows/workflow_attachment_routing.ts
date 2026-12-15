@@ -1,11 +1,10 @@
-import type { UIAttachment } from '@/spec/session/ui_conversation';
+import type { AttachmentHandle } from '@/appsdk/contexts/attachment';
 import type {
 	WorkflowAttachmentSubmissionInput,
 	WorkflowEntryAttachmentDestination,
-} from '@/spec/session/workflow_base';
-import { WorkflowAttachmentDestinationKind } from '@/spec/session/workflow_base';
-
-import type { AttachmentHandle } from '@/appsdk/contexts/attachment';
+} from '@/appsdk/sessions/workflow_base';
+import type { UIAttachment } from '@/uispec/ui_conversation';
+import { WorkflowAttachmentDestinationKind } from '@/appsdk/sessions/workflow_base';
 import { attachmentHandleKey, attachmentIdentityKey } from '@/attachments/attachment_presentation';
 import { sessionAttachmentReferencesFromAttachments } from '@/attachments/session_attachment_input';
 

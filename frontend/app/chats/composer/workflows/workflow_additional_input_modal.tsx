@@ -1,9 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import { FiCheck, FiCode, FiRotateCcw } from 'react-icons/fi';
 
-import type { WorkflowEntryInput } from '@/spec/session/workflow_base';
-import { UIWorkflowAdditionalInputState, UIWorkflowJSONType } from '@/spec/session/ui_workflow';
-
 import {
 	buildExampleFromDraft7Schema,
 	getJSONObject,
@@ -21,7 +18,9 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
+import type { WorkflowEntryInput } from '@/appsdk/sessions/workflow_base';
 import { workflowHasPrimaryTextDestination } from '@/chats/composer/workflows/workflow_input';
+import { UIWorkflowAdditionalInputState, UIWorkflowJSONType } from '@/uispec/ui_workflow';
 
 interface WorkflowAdditionalInputModalProps {
 	isOpen: boolean;

@@ -1,3 +1,18 @@
+import type { JSONSchema } from '@/lib/jsonschema_utils';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { AttachmentHandle, AttachmentReference } from '@/appsdk/contexts/attachment';
+import type {
+	CacheControlKind,
+	CacheControlTTL,
+	InferenceUsage,
+	OutputFormatKind,
+	OutputVerbosity,
+	ReasoningLevel,
+	ReasoningSummaryStyle,
+	ReasoningType,
+} from '@/appsdk/models/inference';
+import type { ModelDefaultField } from '@/appsdk/models/model';
 import type {
 	CommandID,
 	MessageID,
@@ -15,13 +30,13 @@ import type {
 	ToolResultID,
 	TurnID,
 	WaitID,
-} from '@/spec/session/base_core';
+} from '@/appsdk/sessions/base_core';
 import type {
 	MCPAppContextUpdate,
 	MCPAppInstance,
 	MCPServerOverride,
 	MCPServerSelection,
-} from '@/spec/session/base_mcp';
+} from '@/appsdk/sessions/base_mcp';
 import type {
 	PreparedToolChoice,
 	SessionToolCall,
@@ -29,23 +44,7 @@ import type {
 	SessionWaitResolution,
 	ToolCallProposal,
 	TurnWait,
-} from '@/spec/session/base_tool';
-
-import type { JSONSchema } from '@/lib/jsonschema_utils';
-
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { AttachmentHandle, AttachmentReference } from '@/appsdk/contexts/attachment';
-import type {
-	CacheControlKind,
-	CacheControlTTL,
-	InferenceUsage,
-	OutputFormatKind,
-	OutputVerbosity,
-	ReasoningLevel,
-	ReasoningSummaryStyle,
-	ReasoningType,
-} from '@/appsdk/models/inference';
-import type { ModelDefaultField } from '@/appsdk/models/model';
+} from '@/appsdk/sessions/base_tool';
 
 /**
  * Durable BaseSession aggregate contracts.

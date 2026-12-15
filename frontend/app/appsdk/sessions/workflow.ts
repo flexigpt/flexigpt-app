@@ -1,3 +1,4 @@
+import type { ToolOutputItemUnion } from '@/appsdk/models/inference';
 import type {
 	CapturedInvocation,
 	ConversationBoundary,
@@ -15,7 +16,7 @@ import type {
 	TurnOwner,
 	TurnSnapshot,
 	UserInput,
-} from '@/spec/session/base';
+} from '@/appsdk/sessions/base';
 import type {
 	AppInstanceID,
 	CommandID,
@@ -31,8 +32,8 @@ import type {
 	ToolResultID,
 	TurnID,
 	WaitID,
-} from '@/spec/session/base_core';
-import type { DirectToolInvocation, ToolExecutionResult } from '@/spec/session/base_tool';
+} from '@/appsdk/sessions/base_core';
+import type { DirectToolInvocation, ToolExecutionResult } from '@/appsdk/sessions/base_tool';
 import type {
 	WorkflowAdditionalInputPreparation,
 	WorkflowAttachmentSubmissionInput,
@@ -50,9 +51,7 @@ import type {
 	WorkflowPreparationDiagnostic,
 	WorkflowPreparationParticipant,
 	WorkflowSelectionRequest,
-} from '@/spec/session/workflow_base';
-
-import type { ToolOutputItemUnion } from '@/appsdk/models/inference';
+} from '@/appsdk/sessions/workflow_base';
 
 /**
  * Durable Workflow extension and unified BaseSession plus Workflow contracts.
@@ -1746,7 +1745,7 @@ export enum WorkflowSessionCommandRejectionOwner {
 	Turn = 'turn',
 	Execution = 'execution',
 	Binding = 'binding',
-	UIConversation = 'conversation',
+	Conversation = 'conversation',
 }
 
 /** @public */

@@ -1,14 +1,3 @@
-import type { UIMCPRuntimeToolSelection } from '@/spec/session/ui_mcp';
-import type {
-	UIToolCall,
-	UIToolOutput,
-	UIToolOutputUnion,
-	UIToolSelection,
-	UIToolSelectionIssue,
-	UIToolStoreChoice,
-} from '@/spec/session/ui_tool';
-import { UIToolCallStatus, UIToolOutputKind } from '@/spec/session/ui_tool';
-
 import { buildJSONOrTextCodeBlock } from '@/lib/jsonschema_utils';
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
@@ -24,8 +13,18 @@ import type {
 	URLCitation,
 	WebSearchToolOutputItemUnion,
 } from '@/appsdk/models/inference';
+import type { UIMCPRuntimeToolSelection } from '@/uispec/ui_mcp';
+import type {
+	UIToolCall,
+	UIToolOutput,
+	UIToolOutputUnion,
+	UIToolSelection,
+	UIToolSelectionIssue,
+	UIToolStoreChoice,
+} from '@/uispec/ui_tool';
 import { CitationKind, ContentItemKind, ImageDetail, OutputKind } from '@/appsdk/models/inference';
 import { ToolImplType, ToolStoreChoiceType, toolStoreChoiceTypeFromInference } from '@/appsdk/tools/tool';
+import { UIToolCallStatus, UIToolOutputKind } from '@/uispec/ui_tool';
 
 export function getDebugDetailsMarkdown(
 	debugObj?: unknown,

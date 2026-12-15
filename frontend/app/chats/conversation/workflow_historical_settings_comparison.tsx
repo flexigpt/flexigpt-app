@@ -1,12 +1,12 @@
-import type { ConversationMessage } from '@/spec/session/base';
-import type { SessionArtifactPin, SessionArtifactSelection } from '@/spec/session/base_core';
-import type { WorkflowEntryDescription, WorkflowExecution } from '@/spec/session/workflow';
-import { WorkflowAttachmentDestinationKind } from '@/spec/session/workflow_base';
-
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
+
+import type { ConversationMessage } from '@/appsdk/sessions/base';
+import type { SessionArtifactPin, SessionArtifactSelection } from '@/appsdk/sessions/base_core';
+import type { WorkflowEntryDescription, WorkflowExecution } from '@/appsdk/sessions/workflow';
+import { WorkflowAttachmentDestinationKind } from '@/appsdk/sessions/workflow_base';
 
 function workflowChanged(pin: SessionArtifactPin, current: SessionArtifactSelection): boolean {
 	if (pin.rootID !== current.rootID || pin.artifactID !== current.artifactID) {

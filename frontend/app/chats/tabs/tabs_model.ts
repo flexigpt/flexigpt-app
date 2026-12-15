@@ -1,18 +1,17 @@
-import type { SessionSnapshot } from '@/spec/session/base';
-import type { SessionID, TurnID } from '@/spec/session/base_core';
-import type { UIConversation, UIConversationMessage } from '@/spec/session/ui_conversation';
+import { generateTitle } from '@/lib/title_utils';
+import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
+
+import type { SessionSnapshot } from '@/appsdk/sessions/base';
+import type { SessionID, TurnID } from '@/appsdk/sessions/base_core';
 import type {
 	UnifiedSessionSnapshot,
 	WorkflowExecutionID,
 	WorkflowSessionPreparationFailure,
-} from '@/spec/session/workflow';
-import { UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
-
-import { generateTitle } from '@/lib/title_utils';
-import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
-
+} from '@/appsdk/sessions/workflow';
+import type { UIConversation, UIConversationMessage } from '@/uispec/ui_conversation';
 import { RoleEnum } from '@/appsdk/models/inference';
 import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
+import { UIWorkflowSessionViewLifecycle } from '@/uispec/ui_workflow';
 
 export const MAX_TABS = 16;
 

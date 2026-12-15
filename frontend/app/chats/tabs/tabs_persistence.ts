@@ -1,7 +1,6 @@
-import { UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
-
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import { createEmptyTab, initConversation, MAX_TABS } from '@/chats/tabs/tabs_model';
+import { UIWorkflowSessionViewLifecycle } from '@/uispec/ui_workflow';
 
 const CHAT_TABS_PERSIST_KEY = 'app.workflowsession.tabs.v1';
 const RETIRED_WORKFLOW_SESSION_VIEW_STATE_KEY = 'app.workflowsession.view-state.v1';

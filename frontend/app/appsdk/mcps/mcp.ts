@@ -1,7 +1,7 @@
 import type { ArtifactRef, ArtifactState, StoreArtifact, StoreArtifactAddress } from '@/appsdk/artifacts/artifact';
 import type { PluginListItem, PluginView } from '@/appsdk/artifacts/plugin';
 
-export type MCPTimestamp = string;
+type MCPTimestamp = string;
 export type MCPRuntimeServerID = string;
 type MCPRuntimeCatalogID = string;
 
@@ -110,15 +110,6 @@ export interface MCPCompleteArgumentRequestBody {
 	argumentName: string;
 	argumentValue?: string;
 	context?: Record<string, string>;
-}
-
-/**
- * Frontend-only known values for UI validation. This is not the Wails DTO
- * type used by MCPCompleteArgumentRequestBody.refType.
- */
-export enum UIMCPCompletionRefType {
-	Resource = 'resource',
-	Prompt = 'prompt',
 }
 
 export interface MCPPluginPage {

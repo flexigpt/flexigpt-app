@@ -1,5 +1,3 @@
-import type { SessionArtifactSelection } from '@/spec/session/base_core';
-
 import { mapWithConcurrency } from '@/lib/async_utils';
 
 import {
@@ -9,6 +7,8 @@ import {
 	toolManagementAPI,
 	workflowSessionManagementAPI,
 } from '@/apis/baseapi';
+
+import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
 
 let activeCandidateRead: Promise<SessionArtifactSelection[]> | undefined;
 

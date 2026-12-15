@@ -1,10 +1,9 @@
-import type { SessionSnapshot } from '@/spec/session/base';
-import type { TurnWait } from '@/spec/session/base_tool';
-import type { UnifiedSessionSnapshot, WorkflowWait } from '@/spec/session/workflow';
-import { SessionWaitKind, SessionWaitStatus } from '@/spec/session/base_tool';
-import { WorkflowActionOwner, WorkflowWaitKind, WorkflowWaitStatus } from '@/spec/session/workflow';
-
+import type { SessionSnapshot } from '@/appsdk/sessions/base';
+import type { TurnWait } from '@/appsdk/sessions/base_tool';
+import type { UnifiedSessionSnapshot, WorkflowWait } from '@/appsdk/sessions/workflow';
 import type { WorkflowSessionReviewItem } from '@/chats/conversation/workflow_review_types';
+import { SessionWaitKind, SessionWaitStatus } from '@/appsdk/sessions/base_tool';
+import { WorkflowActionOwner, WorkflowWaitKind, WorkflowWaitStatus } from '@/appsdk/sessions/workflow';
 import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
 
 function hasExplicitReviewResolution(resolutions: readonly unknown[] | undefined): boolean {

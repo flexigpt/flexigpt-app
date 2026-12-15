@@ -1,5 +1,5 @@
-import type { TurnLimits } from '@/spec/session/base';
-import type { WorkflowExecutionBudget, WorkflowSubmissionLimits } from '@/spec/session/workflow';
+import type { TurnLimits } from '@/appsdk/sessions/base';
+import type { WorkflowExecutionBudget, WorkflowSubmissionLimits } from '@/appsdk/sessions/workflow';
 
 /**
  * Preserve omission at the application boundary. This function does not

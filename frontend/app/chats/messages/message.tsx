@@ -1,9 +1,6 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { FiAlertTriangle, FiCpu, FiUser } from 'react-icons/fi';
 
-import type { UIConversationMessage } from '@/spec/session/ui_conversation';
-import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/session/ui_tool';
-
 import { MessageDiffScope } from '@/components/markdown/diff/diff_scope';
 
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
@@ -11,6 +8,8 @@ import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
 import type { MessageStreamSource } from '@/chats/messages/message_stream_snapshot';
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
+import type { UIConversationMessage } from '@/uispec/ui_conversation';
+import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/uispec/ui_tool';
 import { RoleEnum, Status } from '@/appsdk/models/inference';
 import { ToolDetailsModal } from '@/chats/composer/tools/tool_details_modal';
 import { buildAppInstanceFromToolOutput } from '@/chats/mcpapps/mcp_app_types';

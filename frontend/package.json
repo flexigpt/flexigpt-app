@@ -161,7 +161,7 @@
 		],
 		"ignore": [
 			"app/apis/wailsbinding/**",
-			"app/spec/session/**"
+			"app/appsdk/sessions/**"
 		],
 		"ignoreBinaries": [],
 		"ignoreDependencies": [

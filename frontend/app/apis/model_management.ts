@@ -1,5 +1,3 @@
-import type { UIModelOption } from '@/spec/session/ui_model';
-
 import { mapWithConcurrency } from '@/lib/async_utils';
 import { mergeModelCapabilities } from '@/lib/model_capability_helpers';
 import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
@@ -29,6 +27,7 @@ import type {
 	SaveModelSettingsRequest,
 	SaveProviderSettingsRequest,
 } from '@/appsdk/models/model';
+import type { UIModelOption } from '@/uispec/ui_model';
 import { ArtifactState, CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
 import { DefaultModelParams } from '@/appsdk/models/inference';
 import { ModelAuthenticationMode, ModelLookupScope } from '@/appsdk/models/model';

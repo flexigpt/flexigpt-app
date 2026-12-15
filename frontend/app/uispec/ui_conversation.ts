@@ -1,14 +1,3 @@
-import type { OperationResolutionSummary } from '@/spec/session/base';
-import type { MCPAppContextUpdate } from '@/spec/session/base_mcp';
-import type { UIMCPConversationContext, UIMCPProviderToolMapping } from '@/spec/session/ui_mcp';
-import type {
-	UIToolCall,
-	UIToolOutput,
-	UIToolSelection,
-	UIToolSelectionIssue,
-	UIToolStoreChoice,
-} from '@/spec/session/ui_tool';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type {
 	Attachment,
@@ -28,7 +17,17 @@ import type {
 	ToolChoice,
 	URLCitation,
 } from '@/appsdk/models/inference';
+import type { OperationResolutionSummary } from '@/appsdk/sessions/base';
+import type { MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
 import type { WorkspaceConversationSelection, WorkspaceConversationUsage } from '@/appsdk/workspaces/workspace';
+import type { UIMCPConversationContext, UIMCPProviderToolMapping } from '@/uispec/ui_mcp';
+import type {
+	UIToolCall,
+	UIToolOutput,
+	UIToolSelection,
+	UIToolSelectionIssue,
+	UIToolStoreChoice,
+} from '@/uispec/ui_tool';
 
 /**
  * UIAttachment is the composer-side shape; it extends the backend
@@ -94,16 +93,4 @@ export interface UIConversation {
 	updatedAt: string;
 	messages: UIConversationMessage[];
 	meta?: Record<string, unknown>;
-}
-
-export interface UIRestorableConversationContext {
-	modelRef?: ArtifactRef;
-	modelParam?: ModelParam;
-	toolChoices: UIToolStoreChoice[];
-	toolSelectionIssues?: UIToolSelectionIssue[];
-	mcpContext?: UIMCPConversationContext;
-	webSearchChoices: UIToolStoreChoice[];
-	enabledSkillRefs: ArtifactRef[];
-	activeSkillRefs: ArtifactRef[];
-	workspaceSelection?: WorkspaceConversationSelection;
 }

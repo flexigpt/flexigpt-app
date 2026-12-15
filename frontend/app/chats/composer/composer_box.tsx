@@ -1,22 +1,5 @@
 import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } from 'react';
 
-import type { Continuation, SessionConfiguration, SessionInvocationDefaultsOverride } from '@/spec/session/base';
-import type { SessionID } from '@/spec/session/base_core';
-import type { UIModelOption } from '@/spec/session/ui_model';
-import type { UIToolCall, UIToolOutput, UIToolStoreChoice } from '@/spec/session/ui_tool';
-import type { WorkflowSessionPreparationFailure } from '@/spec/session/workflow';
-import type {
-	WorkflowDestinationOverride,
-	WorkflowEntryDestination,
-	WorkflowSelectionRequest,
-} from '@/spec/session/workflow_base';
-import { UIWorkflowInputOrigin, UIWorkflowSessionPreferenceScope } from '@/spec/session/ui_workflow';
-import {
-	workflowDestinationKey,
-	WorkflowDestinationOverrideState,
-	workflowSelectionKey,
-} from '@/spec/session/workflow_base';
-
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { chatTrace, chatTraceError } from '@/lib/chat_trace';
 
@@ -24,11 +7,26 @@ import { normalizeSkillRefs } from '@/apis/skill_management';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/attachment';
+import type { Continuation, SessionConfiguration, SessionInvocationDefaultsOverride } from '@/appsdk/sessions/base';
+import type { SessionID } from '@/appsdk/sessions/base_core';
+import type { WorkflowSessionPreparationFailure } from '@/appsdk/sessions/workflow';
+import type {
+	WorkflowDestinationOverride,
+	WorkflowEntryDestination,
+	WorkflowSelectionRequest,
+} from '@/appsdk/sessions/workflow_base';
 import type { EditorAreaHandle } from '@/chats/composer/editor/editor_area';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { WorkflowSessionDraftSnapshot } from '@/chats/composer/workflows/use_workflow_draft';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
+import type { UIModelOption } from '@/uispec/ui_model';
+import type { UIToolCall, UIToolOutput, UIToolStoreChoice } from '@/uispec/ui_tool';
+import {
+	workflowDestinationKey,
+	WorkflowDestinationOverrideState,
+	workflowSelectionKey,
+} from '@/appsdk/sessions/workflow_base';
 import { EditorArea } from '@/chats/composer/editor/editor_area';
 import { ContextBar } from '@/chats/composer/editor/editor_context_bar';
 import { useComposerContextState } from '@/chats/composer/editor/use_editor_context_state';
@@ -45,6 +43,7 @@ import {
 	workflowDestinationConfigurationFromSessionConfiguration,
 } from '@/chats/workflowsession/session_configuration';
 import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflow_submission_intent';
+import { UIWorkflowInputOrigin, UIWorkflowSessionPreferenceScope } from '@/uispec/ui_workflow';
 
 function hasUnsubmittedComposerDraft(
 	editorDraft: EditorExternalMessage | undefined,

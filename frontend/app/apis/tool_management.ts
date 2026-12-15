@@ -1,5 +1,3 @@
-import type { UIToolCatalogEntry, UIToolSelection, UIToolStoreChoice } from '@/spec/session/ui_tool';
-
 import { mapWithConcurrency, throwIfAborted } from '@/lib/async_utils';
 import { getErrorMessage } from '@/lib/error_utils';
 import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
@@ -10,6 +8,7 @@ import type { IToolStoreAPI } from '@/apis/interface';
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
 import type { PluginListItem, PluginView } from '@/appsdk/artifacts/plugin';
 import type { ResolvedToolView, ToolListItem, ToolView } from '@/appsdk/tools/tool';
+import type { UIToolCatalogEntry, UIToolSelection, UIToolStoreChoice } from '@/uispec/ui_tool';
 import { ArtifactState, CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
 import {
 	toolListItemFromView as rawToolListItemFromView,

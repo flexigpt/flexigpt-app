@@ -1,9 +1,8 @@
-import type { SessionConfigurationOwner, SessionInvocationDefaultsOverride } from '@/spec/session/base';
-import type { SessionArtifactSelection, SessionID, SessionOpaqueJSON } from '@/spec/session/base_core';
-
 import type { JSONSchema, JSONValue } from '@/lib/jsonschema_utils';
 
 import type { AttachmentHandle, AttachmentReference } from '@/appsdk/contexts/attachment';
+import type { SessionConfigurationOwner, SessionInvocationDefaultsOverride } from '@/appsdk/sessions/base';
+import type { SessionArtifactSelection, SessionID, SessionOpaqueJSON } from '@/appsdk/sessions/base_core';
 
 export interface WorkflowSelectionRequest {
 	workflow: SessionArtifactSelection;

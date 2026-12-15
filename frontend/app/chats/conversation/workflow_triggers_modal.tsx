@@ -1,16 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FiClock, FiGitBranch, FiPlay, FiRefreshCw, FiTrash2 } from 'react-icons/fi';
 
-import type { SessionArtifactSelection, SessionID } from '@/spec/session/base_core';
-import type {
-	UnifiedSessionSnapshot,
-	WorkflowEntryDescription,
-	WorkflowEntryTrigger,
-	WorkflowTriggerID,
-	WorkflowTriggerRegistrationPresentation,
-} from '@/spec/session/workflow';
-import { WorkflowTriggerKind, WorkflowTriggerRegistrationState } from '@/spec/session/workflow';
-
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
 import { ModalActions } from '@/components/modal/modal_actions';
@@ -18,6 +8,15 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
+import type { SessionArtifactSelection, SessionID } from '@/appsdk/sessions/base_core';
+import type {
+	UnifiedSessionSnapshot,
+	WorkflowEntryDescription,
+	WorkflowEntryTrigger,
+	WorkflowTriggerID,
+	WorkflowTriggerRegistrationPresentation,
+} from '@/appsdk/sessions/workflow';
+import { WorkflowTriggerKind, WorkflowTriggerRegistrationState } from '@/appsdk/sessions/workflow';
 import { WorkflowValue } from '@/chats/conversation/workflow_value';
 import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
 

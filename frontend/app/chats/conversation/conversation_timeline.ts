@@ -1,19 +1,18 @@
-import type { TurnID } from '@/spec/session/base_core';
-import type { UIConversationMessage } from '@/spec/session/ui_conversation';
+import type { TurnID } from '@/appsdk/sessions/base_core';
 import type {
 	UnifiedSessionSnapshot,
 	WorkflowExecutionPresentation,
 	WorkflowWorkItemID,
 	WorkflowWorkItemType,
-} from '@/spec/session/workflow';
+} from '@/appsdk/sessions/workflow';
+import type { MessageMediaItem } from '@/chats/messages/message_media_utils';
+import type { UIConversationMessage } from '@/uispec/ui_conversation';
+import { RoleEnum, Status } from '@/appsdk/models/inference';
 import {
 	WorkflowActivityVisibility,
 	WorkflowExecutionOutcomeKind,
 	WorkflowWorkItemType as WorkItemType,
-} from '@/spec/session/workflow';
-
-import type { MessageMediaItem } from '@/chats/messages/message_media_utils';
-import { RoleEnum, Status } from '@/appsdk/models/inference';
+} from '@/appsdk/sessions/workflow';
 import { projectSessionSnapshotToConversation } from '@/chats/workflowsession/conversation_projection';
 
 export enum WorkflowTimelineActivityOrigin {

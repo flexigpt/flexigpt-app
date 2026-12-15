@@ -1,3 +1,7 @@
+import { chatTrace, chatTraceError } from '@/lib/chat_trace';
+
+import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
+
 import type {
 	CancelTurnCommand,
 	CompleteCallAsErrorCommand,
@@ -17,27 +21,22 @@ import type {
 	UpdateSessionConfigurationCommand,
 	UserMessageSkillTemplatePreparationRequest,
 	UserMessageSkillTemplateResult,
-} from '@/spec/session/base';
-import type { SessionArtifactSelection, SessionID, TurnID } from '@/spec/session/base_core';
+} from '@/appsdk/sessions/base';
+import type { SessionArtifactSelection, SessionID, TurnID } from '@/appsdk/sessions/base_core';
 import type {
 	MCPAppExecuteToolCommand,
 	MCPAppOpenViewCommand,
 	MCPAppReadResourceRequest,
 	MCPAppResourceReadResult,
 	MCPAppStageContextCommand,
-} from '@/spec/session/base_mcp';
-import type { ExecuteDirectToolCommand, ResolveDirectToolWaitCommand } from '@/spec/session/base_tool';
+} from '@/appsdk/sessions/base_mcp';
+import type { ExecuteDirectToolCommand, ResolveDirectToolWaitCommand } from '@/appsdk/sessions/base_tool';
 import type {
 	ListWorkflowSessionsRequest,
 	SearchWorkflowSessionsRequest,
 	SemanticSessionExport,
 	WorkflowSessionPage,
-} from '@/spec/session/store';
-import type {
-	UIWorkflowExecutionObservation,
-	UIWorkflowSessionSnapshotObservation,
-	UIWorkflowSessionTurnObservation,
-} from '@/spec/session/ui_workflow';
+} from '@/appsdk/sessions/store';
 import type {
 	UnifiedSessionReadResult,
 	UnifiedSessionSnapshot,
@@ -70,7 +69,7 @@ import type {
 	WorkflowTriggerID,
 	WorkflowTriggerRegistrationCommand,
 	WorkflowTriggerRegistrationPresentation,
-} from '@/spec/session/workflow';
+} from '@/appsdk/sessions/workflow';
 import type {
 	WorkflowBindingOption,
 	WorkflowBindingOptionRequest,
@@ -79,18 +78,19 @@ import type {
 	WorkflowDestinationPreferenceSet,
 	WorkflowDestinationTargetChoice,
 	WorkflowSelectionRequest,
-} from '@/spec/session/workflow_base';
-import { SessionRuntimeEventKind } from '@/spec/session/base';
+} from '@/appsdk/sessions/workflow_base';
+import type {
+	UIWorkflowExecutionObservation,
+	UIWorkflowSessionSnapshotObservation,
+	UIWorkflowSessionTurnObservation,
+} from '@/uispec/ui_workflow';
+import { SessionRuntimeEventKind } from '@/appsdk/sessions/base';
+import { UnifiedSessionReadState, WorkflowSessionEventOwner } from '@/appsdk/sessions/workflow';
 import {
 	UIWorkflowExecutionObservationKind,
 	UIWorkflowSessionSnapshotObservationKind,
 	UIWorkflowSessionTurnObservationKind,
-} from '@/spec/session/ui_workflow';
-import { UnifiedSessionReadState, WorkflowSessionEventOwner } from '@/spec/session/workflow';
-
-import { chatTrace, chatTraceError } from '@/lib/chat_trace';
-
-import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
+} from '@/uispec/ui_workflow';
 
 type WorkflowSessionSnapshotObserver = (observation: UIWorkflowSessionSnapshotObservation) => void;
 

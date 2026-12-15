@@ -1,5 +1,7 @@
-import type { ContinueTurnCommand, ResolveWaitCommand, UpdateContinuationInputCommand } from '@/spec/session/base';
-import type { CommandID, SessionID } from '@/spec/session/base_core';
+import type { WorkflowSessionManagementAPI } from '@/apis/workflowsession_management';
+
+import type { ContinueTurnCommand, ResolveWaitCommand, UpdateContinuationInputCommand } from '@/appsdk/sessions/base';
+import type { CommandID, SessionID } from '@/appsdk/sessions/base_core';
 import type {
 	WorkflowPublishExecutionResultCommand,
 	WorkflowRemoveTriggerRegistrationCommand,
@@ -9,10 +11,7 @@ import type {
 	WorkflowSetTriggerRegistrationStateCommand,
 	WorkflowSetWorkflowDestinationPreferencesCommand,
 	WorkflowTriggerRegistrationCommand,
-} from '@/spec/session/workflow';
-
-import type { WorkflowSessionManagementAPI } from '@/apis/workflowsession_management';
-
+} from '@/appsdk/sessions/workflow';
 import { requireAcceptedWorkflowSessionCommand } from '@/chats/workflowsession/workflow_commands';
 
 /*

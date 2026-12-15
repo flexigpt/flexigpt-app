@@ -1,4 +1,4 @@
-import type { TurnID } from '@/spec/session/base_core';
+import type { TurnID } from '@/appsdk/sessions/base_core';
 import type {
 	UnifiedSessionSnapshot,
 	WorkflowExecution,
@@ -6,13 +6,13 @@ import type {
 	WorkflowExecutionPresentation,
 	WorkflowWorkItem,
 	WorkflowWorkItemID,
-} from '@/spec/session/workflow';
+} from '@/appsdk/sessions/workflow';
 import {
 	WorkflowActionKind,
 	WorkflowExecutionState,
 	WorkflowSessionClosingPhase,
 	WorkflowWorkItemType,
-} from '@/spec/session/workflow';
+} from '@/appsdk/sessions/workflow';
 
 export enum WorkflowManualWorkItemScope {
 	Foreground = 'foreground',

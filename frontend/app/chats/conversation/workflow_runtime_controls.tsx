@@ -1,6 +1,6 @@
-import type { Turn } from '@/spec/session/base';
-import type { WorkflowActionDescriptor, WorkflowExecution } from '@/spec/session/workflow';
-import { WorkflowActionKind, WorkflowActionOwner } from '@/spec/session/workflow';
+import type { Turn } from '@/appsdk/sessions/base';
+import type { WorkflowActionDescriptor, WorkflowExecution } from '@/appsdk/sessions/workflow';
+import { WorkflowActionKind, WorkflowActionOwner } from '@/appsdk/sessions/workflow';
 
 interface WorkflowRuntimeControlsProps {
 	execution?: WorkflowExecution;

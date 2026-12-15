@@ -1,8 +1,7 @@
 import { FiFileText, FiImage, FiLink, FiX } from 'react-icons/fi';
 
-import type { UIAttachment } from '@/spec/session/ui_conversation';
-
 import type { AttachmentContentBlockMode } from '@/appsdk/contexts/attachment';
+import type { UIAttachment } from '@/uispec/ui_conversation';
 import { AttachmentKind } from '@/appsdk/contexts/attachment';
 import { attachmentDisplayLabel, attachmentSourcePath } from '@/attachments/attachment_presentation';
 import { getAttachmentErrorMessage } from '@/chats/composer/attachments/attachment_editor_utils';

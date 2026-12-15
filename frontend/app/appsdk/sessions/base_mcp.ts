@@ -1,3 +1,4 @@
+import type { MCPApprovalRule, MCPExecutionMode, MCPRuntimeServerID } from '@/appsdk/mcps/mcp';
 import type {
 	AppInstanceID,
 	AppViewID,
@@ -9,9 +10,7 @@ import type {
 	SessionOpaqueJSON,
 	ToolCallID,
 	TurnID,
-} from '@/spec/session/base_core';
-
-import type { MCPApprovalRule, MCPExecutionMode, MCPRuntimeServerID } from '@/appsdk/mcps/mcp';
+} from '@/appsdk/sessions/base_core';
 
 /**
  * Durable Session-owned MCP selection.

@@ -1,10 +1,3 @@
-import type {
-	InstructionSkillPreviewRequest,
-	InstructionSkillPreviewResult,
-	UserMessageSkillTemplatePreparationRequest,
-	UserMessageSkillTemplateResult,
-} from '@/spec/session/base';
-
 import { mapWithConcurrency, throwIfAborted } from '@/lib/async_utils';
 import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 
@@ -36,6 +29,12 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/plugin';
+import type {
+	InstructionSkillPreviewRequest,
+	InstructionSkillPreviewResult,
+	UserMessageSkillTemplatePreparationRequest,
+	UserMessageSkillTemplateResult,
+} from '@/appsdk/sessions/base';
 import type {
 	ArtifactSkillDetails,
 	ArtifactSkillFilter,

@@ -1,9 +1,8 @@
-import type { Turn } from '@/spec/session/base';
-import type { WorkflowActionDescriptor } from '@/spec/session/workflow';
-import { SessionTurnState } from '@/spec/session/base';
-import { SessionToolCallState, SessionWaitKind, SessionWaitStatus } from '@/spec/session/base_tool';
-import { WorkflowActionKind, WorkflowActionOwner } from '@/spec/session/workflow';
-
+import type { Turn } from '@/appsdk/sessions/base';
+import type { WorkflowActionDescriptor } from '@/appsdk/sessions/workflow';
+import { SessionTurnState } from '@/appsdk/sessions/base';
+import { SessionToolCallState, SessionWaitKind, SessionWaitStatus } from '@/appsdk/sessions/base_tool';
+import { WorkflowActionKind, WorkflowActionOwner } from '@/appsdk/sessions/workflow';
 import { sessionToolCallActions } from '@/chats/workflowsession/tool_actions';
 
 export function getSessionTurnComposerState(

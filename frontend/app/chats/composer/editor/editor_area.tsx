@@ -14,19 +14,6 @@ import { FiAlertTriangle, FiCheck, FiEdit2, FiGitBranch, FiSend, FiSliders, FiTo
 import { useMenuStore, useStoreState } from '@ariakit/react';
 import { Plate, PlateContent } from 'platejs/react';
 
-import type { Continuation, SessionConfiguration } from '@/spec/session/base';
-import type { UIMCPConversationContext } from '@/spec/session/ui_mcp';
-import type {
-	UIToolCall,
-	UIToolCatalogEntry,
-	UIToolOutput,
-	UIToolSelectionIssue,
-	UIToolStoreChoice,
-} from '@/spec/session/ui_tool';
-import type { WorkflowResultSourceReference, WorkflowSessionPreparationFailure } from '@/spec/session/workflow';
-import type { WorkflowEntryAttachmentDestination } from '@/spec/session/workflow_base';
-import { UIWorkflowAdditionalInputState } from '@/spec/session/ui_workflow';
-
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { chatTrace, chatTraceError } from '@/lib/chat_trace';
 
@@ -40,6 +27,9 @@ import { HoverTip } from '@/components/hover_tip';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/appsdk/contexts/attachment';
+import type { Continuation, SessionConfiguration } from '@/appsdk/sessions/base';
+import type { WorkflowResultSourceReference, WorkflowSessionPreparationFailure } from '@/appsdk/sessions/workflow';
+import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/workflow_base';
 import type { ToolArgsTarget } from '@/appsdk/tools/tool';
 import type { WorkspaceConversationSelection } from '@/appsdk/workspaces/workspace';
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
@@ -51,6 +41,14 @@ import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import type { WorkflowComposerInputControl } from '@/chats/composer/workflows/use_workflow_draft';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
+import type { UIMCPConversationContext } from '@/uispec/ui_mcp';
+import type {
+	UIToolCall,
+	UIToolCatalogEntry,
+	UIToolOutput,
+	UIToolSelectionIssue,
+	UIToolStoreChoice,
+} from '@/uispec/ui_tool';
 import { attachmentIdentityKey } from '@/attachments/attachment_presentation';
 import { CapturedAttachmentChips } from '@/attachments/captured_attachment_chips';
 import { DirectoryChip } from '@/chats/composer/attachments/attachment_directory_chip';
@@ -93,6 +91,7 @@ import {
 	sessionActiveSkillSelectionsFromOverrides,
 	sessionArtifactSelectionsFromOverrides,
 } from '@/chats/workflowsession/session_configuration';
+import { UIWorkflowAdditionalInputState } from '@/uispec/ui_workflow';
 
 export interface EditorAreaHandle {
 	focus: () => void;

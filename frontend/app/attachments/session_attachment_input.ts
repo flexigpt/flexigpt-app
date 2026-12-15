@@ -1,7 +1,6 @@
-import type { Continuation, SessionConfiguration, UserInput } from '@/spec/session/base';
-import type { MCPAppContextUpdate } from '@/spec/session/base_mcp';
-
 import type { Attachment, AttachmentHandle, AttachmentReference } from '@/appsdk/contexts/attachment';
+import type { Continuation, SessionConfiguration, UserInput } from '@/appsdk/sessions/base';
+import type { MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
 import { AttachmentKind, AttachmentReferenceKind } from '@/appsdk/contexts/attachment';
 import { attachmentHandleKey } from '@/attachments/attachment_presentation';
 

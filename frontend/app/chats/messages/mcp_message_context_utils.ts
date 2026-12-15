@@ -1,8 +1,7 @@
-import type { UIToolOutput } from '@/spec/session/ui_tool';
-
 import { isJSONObject } from '@/lib/jsonschema_utils';
 
 import type { MCPContent } from '@/appsdk/mcps/mcp';
+import type { UIToolOutput } from '@/uispec/ui_tool';
 
 export function getMCPAppToolResultContent(output: UIToolOutput): MCPContent[] | undefined {
 	if (Array.isArray(output.mcpApp?.content)) {

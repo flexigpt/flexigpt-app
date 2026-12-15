@@ -1,5 +1,3 @@
-import type { UIMCPRuntimeServerView } from '@/spec/session/ui_mcp';
-
 import type { PortableSource } from '@/lib/shareable_source';
 import { mapWithConcurrency } from '@/lib/async_utils';
 import { omitManyKeys } from '@/lib/obj_utils';
@@ -57,6 +55,7 @@ import type {
 	MCPToolCapability,
 } from '@/appsdk/mcps/mcp';
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
+import type { UIMCPRuntimeServerView } from '@/uispec/ui_mcp';
 import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';
 import {

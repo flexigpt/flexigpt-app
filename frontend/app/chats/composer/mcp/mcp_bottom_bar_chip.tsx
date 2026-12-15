@@ -17,8 +17,6 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, useMenuStore, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import { MCPToolExposure } from '@/spec/session/base_mcp';
-
 import { mcpManagementAPI } from '@/apis/baseapi';
 import {
 	getAuthMode,
@@ -73,8 +71,8 @@ import {
 	MCPAuthHealthState,
 	MCPHTTPAuthMode,
 	MCPServerStatus,
-	UIMCPCompletionRefType,
 } from '@/appsdk/mcps/mcp';
+import { MCPToolExposure } from '@/appsdk/sessions/base_mcp';
 import {
 	mcpPromptKey,
 	mcpResourceKey,
@@ -86,6 +84,7 @@ import {
 import { optionKey } from '@/chats/composer/mcp/use_composer_mcp';
 import { MCPOAuthAuthorizationModal } from '@/mcpservers/mcp_oauth_authorization_modal';
 import { MCPServerDetailsModal } from '@/mcpservers/mcp_server_details_modal';
+import { UIMCPCompletionRefType } from '@/uispec/ui_mcp';
 
 function stop(e: MouseEvent) {
 	e.preventDefault();

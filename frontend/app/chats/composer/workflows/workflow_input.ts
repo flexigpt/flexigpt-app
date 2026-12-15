@@ -1,8 +1,8 @@
-import type { UIWorkflowAdditionalInputValidation } from '@/spec/session/ui_workflow';
-import type { WorkflowEntryInput } from '@/spec/session/workflow_base';
-import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/spec/session/ui_workflow';
-
 import { getPropertiesFromJSONSchema, withJSONPointerValue } from '@/lib/jsonschema_utils';
+
+import type { WorkflowEntryInput } from '@/appsdk/sessions/workflow_base';
+import type { UIWorkflowAdditionalInputValidation } from '@/uispec/ui_workflow';
+import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/uispec/ui_workflow';
 
 export function workflowInputJSON(value: unknown): string {
 	return value === undefined ? '' : (JSON.stringify(value, null, 2) ?? '');

@@ -1,24 +1,22 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import type { SessionID } from '@/spec/session/base_core';
-import type { UIWorkflowAdditionalInputValidation } from '@/spec/session/ui_workflow';
-import type { WorkflowEntryDescription, WorkflowSubmissionLimits } from '@/spec/session/workflow';
+import { workflowSessionManagementAPI } from '@/apis/baseapi';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { SessionID } from '@/appsdk/sessions/base_core';
+import type { WorkflowEntryDescription, WorkflowSubmissionLimits } from '@/appsdk/sessions/workflow';
 import type {
 	WorkflowCatalogOption,
 	WorkflowDestinationOverride,
 	WorkflowSelectionRequest,
-} from '@/spec/session/workflow_base';
-import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/spec/session/ui_workflow';
-import { WorkflowEntryPresentationMode } from '@/spec/session/workflow';
+} from '@/appsdk/sessions/workflow_base';
+import type { UIWorkflowAdditionalInputValidation } from '@/uispec/ui_workflow';
+import { WorkflowEntryPresentationMode } from '@/appsdk/sessions/workflow';
 import {
 	WorkflowBindingTargetFamily,
 	WorkflowOptionAvailability,
 	workflowSelectionKey,
-} from '@/spec/session/workflow_base';
-
-import { workflowSessionManagementAPI } from '@/apis/baseapi';
-
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+} from '@/appsdk/sessions/workflow_base';
 import {
 	deriveWorkflowAdditionalInputState,
 	workflowDataForSubmission,
@@ -26,6 +24,7 @@ import {
 	workflowInputJSON,
 } from '@/chats/composer/workflows/workflow_input';
 import { compactWorkflowSubmissionLimits } from '@/chats/composer/workflows/workflow_limits';
+import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/uispec/ui_workflow';
 
 export interface WorkflowComposerInputControl {
 	visible: boolean;

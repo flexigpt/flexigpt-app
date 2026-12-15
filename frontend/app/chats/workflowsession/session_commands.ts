@@ -1,5 +1,5 @@
-import type { SessionSnapshot, Turn } from '@/spec/session/base';
-import { SessionTurnState } from '@/spec/session/base';
+import type { SessionSnapshot, Turn } from '@/appsdk/sessions/base';
+import { SessionTurnState } from '@/appsdk/sessions/base';
 
 function isTerminalSessionTurn(turn: Turn | undefined): boolean {
 	if (!turn) {

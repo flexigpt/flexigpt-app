@@ -1,4 +1,9 @@
-import type { OperationResolutionSummary, SessionSnapshot } from '@/spec/session/base';
+import { ModalActions } from '@/components/modal/modal_actions';
+import { ModalBackdrop } from '@/components/modal/modal_backdrop';
+import { ModalDialog } from '@/components/modal/modal_dialog';
+import { ModalHeader } from '@/components/modal/modal_header';
+
+import type { OperationResolutionSummary, SessionSnapshot } from '@/appsdk/sessions/base';
 import type {
 	WorkflowActionDescriptor,
 	WorkflowActivity,
@@ -8,17 +13,11 @@ import type {
 	WorkflowExternalReceipt,
 	WorkflowWorkItem,
 	WorkflowWorkItemOutput,
-} from '@/spec/session/workflow';
-import { SessionConfigurationOwner } from '@/spec/session/base';
-import { WorkflowActionKind, WorkflowConversationPublicationState } from '@/spec/session/workflow';
-import { workflowDestinationKey } from '@/spec/session/workflow_base';
-
-import { ModalActions } from '@/components/modal/modal_actions';
-import { ModalBackdrop } from '@/components/modal/modal_backdrop';
-import { ModalDialog } from '@/components/modal/modal_dialog';
-import { ModalHeader } from '@/components/modal/modal_header';
-
+} from '@/appsdk/sessions/workflow';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
+import { SessionConfigurationOwner } from '@/appsdk/sessions/base';
+import { WorkflowActionKind, WorkflowConversationPublicationState } from '@/appsdk/sessions/workflow';
+import { workflowDestinationKey } from '@/appsdk/sessions/workflow_base';
 import { WorkflowTurnActivity } from '@/chats/conversation/workflow_turn_activity';
 import { WorkflowValue } from '@/chats/conversation/workflow_value';
 import { WorkflowWorkItemChips } from '@/chats/conversation/workflow_work_item_chips';

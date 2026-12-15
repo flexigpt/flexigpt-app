@@ -1,9 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import type { ArtifactOverride, WorkspaceSelectionIntent } from '@/spec/session/base';
-import type { MCPServerOverride } from '@/spec/session/base_mcp';
-import { SessionCollectionOverrideMode } from '@/spec/session/base_core';
-
 import { throwIfAborted } from '@/lib/async_utils';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
@@ -11,6 +7,8 @@ import { useAsyncResource } from '@/hooks/use_async_resource';
 import { workspaceManagementAPI } from '@/apis/baseapi';
 
 import type { ArtifactRef, CapabilityOccurrence } from '@/appsdk/artifacts/artifact';
+import type { ArtifactOverride, WorkspaceSelectionIntent } from '@/appsdk/sessions/base';
+import type { MCPServerOverride } from '@/appsdk/sessions/base_mcp';
 import type {
 	WorkspaceConversationResourceSelectionRef,
 	WorkspaceConversationSelection,
@@ -21,6 +19,7 @@ import type {
 	WorkspaceSkill,
 } from '@/appsdk/workspaces/workspace';
 import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
+import { SessionCollectionOverrideMode } from '@/appsdk/sessions/base_core';
 import { WorkspaceInsertTarget } from '@/appsdk/workspaces/workspace';
 import { workspaceDisplayName } from '@/workspaces/workspace_presentation';
 

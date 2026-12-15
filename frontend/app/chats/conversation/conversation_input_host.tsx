@@ -1,17 +1,16 @@
 import { memo, useCallback } from 'react';
 
-import type { Continuation, SessionConfiguration } from '@/spec/session/base';
-import type { SessionID, TurnID } from '@/spec/session/base_core';
-import type { UIModelOption } from '@/spec/session/ui_model';
-import type { UIToolCall, UIToolOutput } from '@/spec/session/ui_tool';
-import type { WorkflowSelection, WorkflowSessionPreparationFailure } from '@/spec/session/workflow';
-import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
-
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
+import type { Continuation, SessionConfiguration } from '@/appsdk/sessions/base';
+import type { SessionID, TurnID } from '@/appsdk/sessions/base_core';
+import type { WorkflowSelection, WorkflowSessionPreparationFailure } from '@/appsdk/sessions/workflow';
+import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/appsdk/sessions/workflow_base';
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
+import type { UIModelOption } from '@/uispec/ui_model';
+import type { UIToolCall, UIToolOutput } from '@/uispec/ui_tool';
 import { ComposerBox } from '@/chats/composer/composer_box';
 
 function TabInputPaneInner(props: {

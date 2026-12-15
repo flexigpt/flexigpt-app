@@ -1,4 +1,4 @@
-import type { WorkflowExecutionPresentation } from '@/spec/session/workflow';
+import type { WorkflowExecutionPresentation } from '@/appsdk/sessions/workflow';
 
 export interface MessageWorkflowActivity {
 	executionID: string;

@@ -1,3 +1,15 @@
+import type { WailsEnumSchema } from '@/apis/wailsapi/enum_projection';
+import {
+	arrayField,
+	enumField,
+	objectField,
+	optionalEnumField,
+	projectWailsEnumSchema,
+} from '@/apis/wailsapi/enum_projection';
+
+import { AttachmentContentBlockMode, AttachmentKind, AttachmentReferenceKind } from '@/appsdk/contexts/attachment';
+import { CitationKind, ContentItemKind, ImageDetail, ToolType } from '@/appsdk/models/inference';
+import { ModelDefaultField } from '@/appsdk/models/model';
 import {
 	SessionAutomationHoldScope,
 	SessionConfigurationOwner,
@@ -14,9 +26,9 @@ import {
 	SessionTurnOwnerCategory,
 	SessionTurnState,
 	SessionWorkspaceContextOutcome,
-} from '@/spec/session/base';
-import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/spec/session/base_core';
-import { MCPToolExposure } from '@/spec/session/base_mcp';
+} from '@/appsdk/sessions/base';
+import { SessionActivityOverrideMode, SessionCollectionOverrideMode } from '@/appsdk/sessions/base_core';
+import { MCPToolExposure } from '@/appsdk/sessions/base_mcp';
 import {
 	DirectToolOrigin,
 	DirectToolState,
@@ -29,20 +41,7 @@ import {
 	SessionWaitKind,
 	SessionWaitResolution,
 	SessionWaitStatus,
-} from '@/spec/session/base_tool';
-
-import type { WailsEnumSchema } from '@/apis/wailsapi/enum_projection';
-import {
-	arrayField,
-	enumField,
-	objectField,
-	optionalEnumField,
-	projectWailsEnumSchema,
-} from '@/apis/wailsapi/enum_projection';
-
-import { AttachmentContentBlockMode, AttachmentKind, AttachmentReferenceKind } from '@/appsdk/contexts/attachment';
-import { CitationKind, ContentItemKind, ImageDetail, ToolType } from '@/appsdk/models/inference';
-import { ModelDefaultField } from '@/appsdk/models/model';
+} from '@/appsdk/sessions/base_tool';
 
 const attachmentHandleEnumSchema = objectField({
 	mode: enumField(AttachmentContentBlockMode),

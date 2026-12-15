@@ -1,8 +1,7 @@
-import type { UIToolStoreChoice, UIToolUserArgsStatus } from '@/spec/session/ui_tool';
-
 import { toolIdentityKey } from '@/apis/tool_management';
 
 import type { ToolView } from '@/appsdk/tools/tool';
+import type { UIToolStoreChoice, UIToolUserArgsStatus } from '@/uispec/ui_tool';
 import { ToolStoreChoiceType } from '@/appsdk/tools/tool';
 
 export interface ConversationToolStateEntry {

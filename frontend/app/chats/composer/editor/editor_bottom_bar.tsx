@@ -3,10 +3,6 @@ import { memo, useMemo } from 'react';
 
 import type { MenuStore } from '@ariakit/react';
 
-import type { UIAttachment } from '@/spec/session/ui_conversation';
-import type { UIToolCatalogEntry } from '@/spec/session/ui_tool';
-import type { WorkflowEntryAttachmentDestination } from '@/spec/session/workflow_base';
-
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { formatShortcut } from '@/lib/keyboard_shortcuts';
 
@@ -16,6 +12,7 @@ import type { ComposerSkillCatalogItem } from '@/apis/skill_management';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { AttachmentHandle, PathAttachmentsResult } from '@/appsdk/contexts/attachment';
+import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/workflow_base';
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { UseComposerMCPResult } from '@/chats/composer/mcp/mcp_composer_types';
@@ -24,6 +21,8 @@ import type { SystemPromptController } from '@/chats/composer/skills/use_system_
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import type { ComposerWorkspaceController } from '@/chats/composer/workspaces/use_composer_workspace';
+import type { UIAttachment } from '@/uispec/ui_conversation';
+import type { UIToolCatalogEntry } from '@/uispec/ui_tool';
 import { AttachmentBottomBarChip } from '@/chats/composer/attachments/attachment_bottom_bar_chip';
 import { KeyboardShortcutsMenu } from '@/chats/composer/editor/keyboard_shortcuts_bottom_bar_chip';
 import { MCPBottomBarChip } from '@/chats/composer/mcp/mcp_bottom_bar_chip';

@@ -1,3 +1,8 @@
+import { areComparableValuesEqual } from '@/lib/obj_utils';
+
+import { toolIdentityKey } from '@/apis/tool_management';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type {
 	ActiveSkillOverride,
 	ArtifactOverride,
@@ -6,28 +11,21 @@ import type {
 	SessionConfiguration,
 	ToolOverride,
 	UserInput,
-} from '@/spec/session/base';
-import type { SessionArtifactSelection } from '@/spec/session/base_core';
-import type { MCPServerOverride, MCPServerSelection } from '@/spec/session/base_mcp';
-import type { UIModelOption } from '@/spec/session/ui_model';
+} from '@/appsdk/sessions/base';
+import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
+import type { MCPServerOverride, MCPServerSelection } from '@/appsdk/sessions/base_mcp';
+import type { WorkspaceConversationResourceSelectionRef, WorkspaceRuntimePlan } from '@/appsdk/workspaces/workspace';
+import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
+import type { UIModelOption } from '@/uispec/ui_model';
+import { artifactRefKey } from '@/appsdk/artifacts/artifact';
+import { ModelDefaultField } from '@/appsdk/models/model';
 import {
 	SessionActivityOverrideMode,
 	sessionArtifactKey,
 	sessionCapabilityKey,
 	SessionCollectionOverrideMode,
-} from '@/spec/session/base_core';
-import { MCPToolExposure } from '@/spec/session/base_mcp';
-import { UIModelSelectionSource } from '@/spec/session/ui_model';
-
-import { areComparableValuesEqual } from '@/lib/obj_utils';
-
-import { toolIdentityKey } from '@/apis/tool_management';
-
-import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { WorkspaceConversationResourceSelectionRef, WorkspaceRuntimePlan } from '@/appsdk/workspaces/workspace';
-import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
-import { artifactRefKey } from '@/appsdk/artifacts/artifact';
-import { ModelDefaultField } from '@/appsdk/models/model';
+} from '@/appsdk/sessions/base_core';
+import { MCPToolExposure } from '@/appsdk/sessions/base_mcp';
 import { sessionUserInputFromAttachments } from '@/attachments/session_attachment_input';
 import {
 	sessionActiveSkillSelectionsFromOverrides,
@@ -35,6 +33,7 @@ import {
 	sessionMCPSelectionsFromOverrides,
 	sessionToolOverridesFromOverrides,
 } from '@/chats/workflowsession/session_configuration';
+import { UIModelSelectionSource } from '@/uispec/ui_model';
 
 export interface BaseSessionSubmissionIntent {
 	configuration: SessionConfiguration;

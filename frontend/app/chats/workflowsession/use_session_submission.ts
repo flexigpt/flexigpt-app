@@ -1,22 +1,20 @@
 import type { RefObject } from 'react';
 import { useCallback, useRef } from 'react';
 
-import type { SessionConfiguration } from '@/spec/session/base';
-import type { TurnID } from '@/spec/session/base_core';
-import type { UIConversationMessage } from '@/spec/session/ui_conversation';
-import type { UIModelOption } from '@/spec/session/ui_model';
-import type { UIToolOutput } from '@/spec/session/ui_tool';
-import type { WorkflowSessionCommandReceipt } from '@/spec/session/workflow';
-import { UIWorkflowSessionPreferenceScope, UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
-
 import { chatTrace, chatTraceError } from '@/lib/chat_trace';
 import { generateTitle } from '@/lib/title_utils';
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
+import type { SessionConfiguration } from '@/appsdk/sessions/base';
+import type { TurnID } from '@/appsdk/sessions/base_core';
+import type { WorkflowSessionCommandReceipt } from '@/appsdk/sessions/workflow';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
+import type { UIConversationMessage } from '@/uispec/ui_conversation';
+import type { UIModelOption } from '@/uispec/ui_model';
+import type { UIToolOutput } from '@/uispec/ui_tool';
 import { RoleEnum } from '@/appsdk/models/inference';
 import { continuationInputForTurn } from '@/attachments/session_attachment_input';
 import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/base_submission_intent';
@@ -36,6 +34,7 @@ import {
 	workflowSessionIsClosing,
 } from '@/chats/workflowsession/workflow_lifecycle';
 import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflow_submission_intent';
+import { UIWorkflowSessionPreferenceScope, UIWorkflowSessionViewLifecycle } from '@/uispec/ui_workflow';
 
 interface UseSendMessageArgs {
 	tabsRef: RefObject<ChatTabState[]>;

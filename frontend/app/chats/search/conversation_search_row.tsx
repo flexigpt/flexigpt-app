@@ -1,11 +1,10 @@
 import { FiTrash2 } from 'react-icons/fi';
 
-import type { SessionListItem } from '@/spec/session/base';
-
 import { formatDateAsString } from '@/lib/date_utils';
 
 import { HoverTip } from '@/components/hover_tip';
 
+import type { SessionListItem } from '@/appsdk/sessions/base';
 import type { SearchResult } from '@/chats/search/conversation_search_utils';
 import { sessionSearchDate } from '@/chats/search/conversation_search_utils';
 import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/conversation_labels';

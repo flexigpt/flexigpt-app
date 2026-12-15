@@ -1,7 +1,7 @@
-import type { SessionToolCall } from '@/spec/session/base_tool';
-import type { UISessionToolCallActions } from '@/spec/session/ui_tool';
-import type { WorkflowActionDescriptor } from '@/spec/session/workflow';
-import { WorkflowActionKind, WorkflowActionOwner } from '@/spec/session/workflow';
+import type { SessionToolCall } from '@/appsdk/sessions/base_tool';
+import type { WorkflowActionDescriptor } from '@/appsdk/sessions/workflow';
+import type { UISessionToolCallActions } from '@/uispec/ui_tool';
+import { WorkflowActionKind, WorkflowActionOwner } from '@/appsdk/sessions/workflow';
 
 export function sessionToolCallActions(
 	call: SessionToolCall,

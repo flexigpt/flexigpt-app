@@ -1,3 +1,12 @@
+import {
+	projectContinuationEnums,
+	projectConversationMessageEnums,
+	projectModelOperationEnvelopeEnums,
+	projectSessionEnvelopeEnums,
+	projectTurnEnvelopeEnums,
+} from '@/apis/wailsapi/session_enum_projection';
+import { fromWails, goBytesFromWails } from '@/apis/wailsapi/transport';
+
 import type {
 	Continuation,
 	ConversationMessage,
@@ -7,17 +16,8 @@ import type {
 	SessionSnapshot,
 	Turn,
 	TurnSnapshot,
-} from '@/spec/session/base';
-import type { MCPAppContextContent, MCPAppContextUpdate } from '@/spec/session/base_mcp';
-
-import {
-	projectContinuationEnums,
-	projectConversationMessageEnums,
-	projectModelOperationEnvelopeEnums,
-	projectSessionEnvelopeEnums,
-	projectTurnEnvelopeEnums,
-} from '@/apis/wailsapi/session_enum_projection';
-import { fromWails, goBytesFromWails } from '@/apis/wailsapi/transport';
+} from '@/appsdk/sessions/base';
+import type { MCPAppContextContent, MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
 
 function appContextUpdateFromWails(value: unknown, operation: string): MCPAppContextUpdate {
 	const update = value as Record<string, unknown>;

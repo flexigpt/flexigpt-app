@@ -1,17 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import type { SessionID } from '@/spec/session/base_core';
-import type {
-	WorkflowBindingDescriptor,
-	WorkflowBindingOption,
-	WorkflowSelectionRequest,
-} from '@/spec/session/workflow_base';
-import {
-	WorkflowBindingTargetFamily,
-	WorkflowOptionAvailability,
-	workflowSelectionKey,
-} from '@/spec/session/workflow_base';
-
 import { omitManyKeys } from '@/lib/obj_utils';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
@@ -23,8 +11,19 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
+import type { SessionID } from '@/appsdk/sessions/base_core';
+import type {
+	WorkflowBindingDescriptor,
+	WorkflowBindingOption,
+	WorkflowSelectionRequest,
+} from '@/appsdk/sessions/workflow_base';
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
 import { artifactRefKey } from '@/appsdk/artifacts/artifact';
+import {
+	WorkflowBindingTargetFamily,
+	WorkflowOptionAvailability,
+	workflowSelectionKey,
+} from '@/appsdk/sessions/workflow_base';
 
 interface WorkflowParticipantTargetsModalProps {
 	isOpen: boolean;

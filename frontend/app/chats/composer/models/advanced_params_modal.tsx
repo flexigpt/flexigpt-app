@@ -2,8 +2,6 @@ import type { Dispatch, SetStateAction, SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertCircle, FiHelpCircle } from 'react-icons/fi';
 
-import type { UIModelOption } from '@/spec/session/ui_model';
-
 import type { CacheControlTTLSelection } from '@/lib/model_cache_control_helpers';
 import { focusTextInputAtEnd } from '@/lib/focus_input';
 import { MAX_JSON_SCHEMA_INPUT_CHARS, tryParseJSONObject } from '@/lib/jsonschema_utils';
@@ -39,6 +37,7 @@ import { ModalHeader } from '@/components/modal/modal_header';
 import type { CacheControlKind, OutputVerbosity } from '@/appsdk/models/inference';
 import type { IncludePreviousMessages, ModelOutputFormat } from '@/appsdk/models/model';
 import type { ComposerContextController } from '@/chats/composer/editor/use_editor_context_state';
+import type { UIModelOption } from '@/uispec/ui_model';
 import { OutputFormatKind, OutputVerbosity as OutputVerbosityValue } from '@/appsdk/models/inference';
 import { getOutputVerbosityDisplayName } from '@/appsdk/models/inference_labels';
 import { ModelDefaultField } from '@/appsdk/models/model';

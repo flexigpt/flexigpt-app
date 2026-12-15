@@ -1,7 +1,3 @@
-import type { SessionArtifactSelection } from '@/spec/session/base_core';
-import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/spec/session/ui_mcp';
-import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/session/ui_tool';
-
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
 import { mcpManagementAPI, toolManagementAPI } from '@/apis/baseapi';
@@ -15,6 +11,9 @@ import type {
 	MCPRuntimePromptSelection,
 	MCPRuntimeResourceTemplateSelection,
 } from '@/appsdk/mcps/mcp';
+import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
+import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/uispec/ui_mcp';
+import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/uispec/ui_tool';
 import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/appsdk/artifacts/artifact';
 import {
 	sessionMCPSelectionsFromOverrides,

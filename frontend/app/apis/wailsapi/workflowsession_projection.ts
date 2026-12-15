@@ -1,29 +1,3 @@
-import type { ConversationProjection } from '@/spec/session/base';
-import type { DirectToolResponse } from '@/spec/session/base_tool';
-import type { SemanticSessionExport, WorkflowExecutionListItem } from '@/spec/session/store';
-import type {
-	UnifiedSessionReadResult,
-	UnifiedSessionSnapshot,
-	UnifiedTurnSnapshot,
-	WorkflowEntryDescription,
-	WorkflowExecution,
-	WorkflowPreparationSummary,
-	WorkflowProjection,
-	WorkflowSession,
-	WorkflowSessionCommandReceipt,
-	WorkflowSessionEvent,
-	WorkflowState,
-	WorkflowTriggerRegistrationPresentation,
-} from '@/spec/session/workflow';
-import type {
-	WorkflowBindingOption,
-	WorkflowCatalogOption,
-	WorkflowDestinationPreferenceSet,
-	WorkflowDestinationTargetChoice,
-} from '@/spec/session/workflow_base';
-import { SessionRuntimeEventKind } from '@/spec/session/base';
-import { UnifiedSessionReadState, WorkflowRuntimeEventKind, WorkflowSessionEventOwner } from '@/spec/session/workflow';
-
 import {
 	sessionConversationMessageFromWails,
 	sessionConversationProjectionFromWails,
@@ -51,6 +25,36 @@ import {
 	projectWorkflowStateEnums,
 	projectWorkflowTriggerRegistrationPresentationEnums,
 } from '@/apis/wailsapi/workflow_enum_projection';
+
+import type { ConversationProjection } from '@/appsdk/sessions/base';
+import type { DirectToolResponse } from '@/appsdk/sessions/base_tool';
+import type { SemanticSessionExport, WorkflowExecutionListItem } from '@/appsdk/sessions/store';
+import type {
+	UnifiedSessionReadResult,
+	UnifiedSessionSnapshot,
+	UnifiedTurnSnapshot,
+	WorkflowEntryDescription,
+	WorkflowExecution,
+	WorkflowPreparationSummary,
+	WorkflowProjection,
+	WorkflowSession,
+	WorkflowSessionCommandReceipt,
+	WorkflowSessionEvent,
+	WorkflowState,
+	WorkflowTriggerRegistrationPresentation,
+} from '@/appsdk/sessions/workflow';
+import type {
+	WorkflowBindingOption,
+	WorkflowCatalogOption,
+	WorkflowDestinationPreferenceSet,
+	WorkflowDestinationTargetChoice,
+} from '@/appsdk/sessions/workflow_base';
+import { SessionRuntimeEventKind } from '@/appsdk/sessions/base';
+import {
+	UnifiedSessionReadState,
+	WorkflowRuntimeEventKind,
+	WorkflowSessionEventOwner,
+} from '@/appsdk/sessions/workflow';
 
 function record(value: unknown): Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};

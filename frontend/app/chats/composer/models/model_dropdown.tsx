@@ -4,9 +4,6 @@ import { FiCheck } from 'react-icons/fi';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { UIModelOption } from '@/spec/session/ui_model';
-import { UIModelSelectionSource } from '@/spec/session/ui_model';
-
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -27,6 +24,9 @@ import {
 	rankSearchableItems,
 	useSearchableMenuState,
 } from '@/components/searchmenu/searchable_menu_utils';
+
+import type { UIModelOption } from '@/uispec/ui_model';
+import { UIModelSelectionSource } from '@/uispec/ui_model';
 
 interface ProviderModelGroup {
 	providerName: string;

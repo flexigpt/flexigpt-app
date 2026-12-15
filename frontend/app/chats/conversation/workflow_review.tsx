@@ -1,15 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle, FiClock, FiMessageSquare } from 'react-icons/fi';
 
-import type { SessionOpaqueJSON } from '@/spec/session/base_core';
-import { SessionWaitKind, SessionWaitResolution, SessionWaitStatus } from '@/spec/session/base_tool';
-import {
-	WorkflowActionKind,
-	WorkflowWaitKind,
-	WorkflowWaitResolution,
-	WorkflowWaitStatus,
-} from '@/spec/session/workflow';
-
 import { getJSONObject } from '@/lib/jsonschema_utils';
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
@@ -18,10 +9,18 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
+import type { SessionOpaqueJSON } from '@/appsdk/sessions/base_core';
 import type {
 	WorkflowSessionReviewAction,
 	WorkflowSessionReviewItem,
 } from '@/chats/conversation/workflow_review_types';
+import { SessionWaitKind, SessionWaitResolution, SessionWaitStatus } from '@/appsdk/sessions/base_tool';
+import {
+	WorkflowActionKind,
+	WorkflowWaitKind,
+	WorkflowWaitResolution,
+	WorkflowWaitStatus,
+} from '@/appsdk/sessions/workflow';
 import { WorkflowReviewResponseFields } from '@/chats/conversation/workflow_review_response_fields';
 import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
 import { WorkflowValue } from '@/chats/conversation/workflow_value';

@@ -1,6 +1,5 @@
-import type { UIAttachment } from '@/spec/session/ui_conversation';
-
 import type { Attachment, DirectoryOverflowInfo } from '@/appsdk/contexts/attachment';
+import type { UIAttachment } from '@/uispec/ui_conversation';
 import { AttachmentContentBlockMode, AttachmentErrorReason, AttachmentKind } from '@/appsdk/contexts/attachment';
 import { attachmentDisplayLabel } from '@/attachments/attachment_presentation';
 

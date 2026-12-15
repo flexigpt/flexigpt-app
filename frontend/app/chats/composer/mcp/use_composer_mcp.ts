@@ -1,13 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { SessionArtifactSelection } from '@/spec/session/base_core';
-import type {
-	UIMCPConversationContext,
-	UIMCPRuntimeServerView,
-	UIMCPRuntimeToolSelection,
-} from '@/spec/session/ui_mcp';
-import { MCPToolExposure } from '@/spec/session/base_mcp';
-
 import { getErrorMessage } from '@/lib/error_utils';
 import { areComparableValuesEqual, omitManyKeys } from '@/lib/obj_utils';
 
@@ -24,12 +16,15 @@ import type {
 	MCPRuntimeServerID,
 	MCPToolCapability,
 } from '@/appsdk/mcps/mcp';
+import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
 import type {
 	MCPComposerServerOption,
 	MCPComposerServerSelection,
 	UseComposerMCPResult,
 } from '@/chats/composer/mcp/mcp_composer_types';
+import type { UIMCPConversationContext, UIMCPRuntimeServerView, UIMCPRuntimeToolSelection } from '@/uispec/ui_mcp';
 import { MCPServerStatus, MCPServerType, MCPTransportType } from '@/appsdk/mcps/mcp';
+import { MCPToolExposure } from '@/appsdk/sessions/base_mcp';
 import {
 	countMissingRequiredMCPArguments,
 	mcpContextToSelectionMap,

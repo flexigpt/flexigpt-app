@@ -1,10 +1,10 @@
-import type { TurnLimits } from '@/spec/session/base';
-import type { WorkflowExecutionBudget, WorkflowSubmissionLimits } from '@/spec/session/workflow';
-
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
+
+import type { TurnLimits } from '@/appsdk/sessions/base';
+import type { WorkflowExecutionBudget, WorkflowSubmissionLimits } from '@/appsdk/sessions/workflow';
 
 interface WorkflowLimitsModalProps {
 	isOpen: boolean;

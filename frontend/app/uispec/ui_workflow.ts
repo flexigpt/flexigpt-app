@@ -1,4 +1,4 @@
-import type { CommandID, SessionID, TurnID } from '@/spec/session/base_core';
+import type { SessionID, TurnID } from '@/appsdk/sessions/base_core';
 import type {
 	UnifiedSessionReadState,
 	UnifiedSessionSnapshot,
@@ -6,7 +6,7 @@ import type {
 	WorkflowExecutionID,
 	WorkflowExecutionPresentation,
 	WorkflowSessionEvent,
-} from '@/spec/session/workflow';
+} from '@/appsdk/sessions/workflow';
 
 export enum UIWorkflowSessionViewLifecycle {
 	Draft = 'draft',
@@ -20,27 +20,6 @@ export enum UIWorkflowSessionViewLifecycle {
 export enum UIWorkflowSessionPreferenceScope {
 	Execution = 'execution',
 	Session = 'session',
-}
-
-export enum UIWorkflowSessionLaunchState {
-	Armed = 'armed',
-	Disarmed = 'disarmed',
-}
-
-export enum UIWorkflowSessionAdmissionPhase {
-	Preparing = 'preparing',
-	Creating = 'creating',
-	SavingPreferences = 'savingPreferences',
-	Submitting = 'submitting',
-	RetryRequired = 'retryRequired',
-}
-
-export interface UIWorkflowSessionPendingAdmission {
-	commandID: CommandID;
-	phase: UIWorkflowSessionAdmissionPhase;
-	responseUnknown: boolean;
-	preferencesSaved: boolean;
-	message?: string;
 }
 
 export enum UIWorkflowAdditionalInputState {

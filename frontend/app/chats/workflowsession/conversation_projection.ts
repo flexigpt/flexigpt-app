@@ -1,30 +1,29 @@
+import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
+
+import type { MCPContent } from '@/appsdk/mcps/mcp';
+import type { InputUnion, OutputUnion, ReasoningContent, ToolOutputItemUnion } from '@/appsdk/models/inference';
 import type {
 	ConversationMessage,
 	ModelOperation,
 	SessionConfiguration,
 	SessionSnapshot,
 	Turn,
-} from '@/spec/session/base';
-import type { MCPAppInstance } from '@/spec/session/base_mcp';
-import type { SessionToolCall, SessionToolResult } from '@/spec/session/base_tool';
-import type { UIConversation, UIConversationMessage } from '@/spec/session/ui_conversation';
-import type { UIMCPAppRenderTarget } from '@/spec/session/ui_mcp';
-import type { UIToolCall, UIToolOutput } from '@/spec/session/ui_tool';
-import type { WorkflowActionDescriptor } from '@/spec/session/workflow';
-import { SessionMessageRole, SessionOperationState, SessionTurnState } from '@/spec/session/base';
-import { SessionToolCallState, SessionToolResultKind } from '@/spec/session/base_tool';
-import { UIToolCallStatus, UIToolOutputKind } from '@/spec/session/ui_tool';
-
-import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
-
-import type { MCPContent } from '@/appsdk/mcps/mcp';
-import type { InputUnion, OutputUnion, ReasoningContent, ToolOutputItemUnion } from '@/appsdk/models/inference';
+} from '@/appsdk/sessions/base';
+import type { MCPAppInstance } from '@/appsdk/sessions/base_mcp';
+import type { SessionToolCall, SessionToolResult } from '@/appsdk/sessions/base_tool';
+import type { WorkflowActionDescriptor } from '@/appsdk/sessions/workflow';
+import type { UIConversation, UIConversationMessage } from '@/uispec/ui_conversation';
+import type { UIMCPAppRenderTarget } from '@/uispec/ui_mcp';
+import type { UIToolCall, UIToolOutput } from '@/uispec/ui_tool';
 import { ContentItemKind, RoleEnum, Status } from '@/appsdk/models/inference';
+import { SessionMessageRole, SessionOperationState, SessionTurnState } from '@/appsdk/sessions/base';
+import { SessionToolCallState, SessionToolResultKind } from '@/appsdk/sessions/base_tool';
 import { ToolStoreChoiceType } from '@/appsdk/tools/tool';
 import { deriveUIFieldsFromOutputUnion } from '@/chats/workflowsession/completion_output_projection';
 import { workflowSessionTitle } from '@/chats/workflowsession/conversation_labels';
 import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';
 import { sessionToolCallActions } from '@/chats/workflowsession/tool_actions';
+import { UIToolCallStatus, UIToolOutputKind } from '@/uispec/ui_tool';
 
 interface IndexedToolCall {
 	call: SessionToolCall;

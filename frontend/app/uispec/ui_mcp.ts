@@ -1,14 +1,3 @@
-import type {
-	AppInstanceID,
-	AppViewID,
-	SessionArtifactSelection,
-	SessionID,
-	SessionOpaqueJSON,
-	SessionRevision,
-	TurnID,
-} from '@/spec/session/base_core';
-import type { MCPToolExposure } from '@/spec/session/base_mcp';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type {
 	MCPApprovalRule,
@@ -22,8 +11,25 @@ import type {
 	MCPRuntimeResourceTemplateSelection,
 	MCPRuntimeServerID,
 	MCPServerRuntimeSnapshot,
-	MCPTimestamp,
 } from '@/appsdk/mcps/mcp';
+import type {
+	AppInstanceID,
+	SessionArtifactSelection,
+	SessionID,
+	SessionOpaqueJSON,
+	SessionRevision,
+	TurnID,
+} from '@/appsdk/sessions/base_core';
+import type { MCPToolExposure } from '@/appsdk/sessions/base_mcp';
+
+/**
+ * Frontend-only known values for UI validation. This is not the Wails DTO
+ * type used by MCPCompleteArgumentRequestBody.refType.
+ */
+export enum UIMCPCompletionRefType {
+	Resource = 'resource',
+	Prompt = 'prompt',
+}
 
 /**
  * Frontend runtime view. It is not a generated backend DTO.
@@ -34,17 +40,6 @@ export interface UIMCPRuntimeServerView {
 	authorization?: MCPAuthStatus;
 	pendingAuthorization?: MCPOAuthAuthorization;
 	runtime: MCPServerRuntimeSnapshot;
-}
-
-export interface UIMCPAppModelContextUpdate {
-	instanceID?: string;
-	server: MCPRuntimeServerID;
-	resourceUri?: string;
-	viewID?: AppViewID;
-	content?: MCPContent[];
-	structuredContent?: SessionOpaqueJSON;
-	updatedAt?: MCPTimestamp;
-	rawArguments?: SessionOpaqueJSON;
 }
 
 /**
@@ -93,7 +88,7 @@ export interface UIMCPAppRenderTarget {
  * Runtime MCP selection is process-local. Session command admission converts
  * it to durable `MCPServerOverride` records.
  */
-export interface UIMCPRuntimeServerSelection {
+interface UIMCPRuntimeServerSelection {
 	server: MCPRuntimeServerID;
 	/** Durable Artifact identity captured when the user selected this server. */
 	artifact?: SessionArtifactSelection;

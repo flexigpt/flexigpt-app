@@ -1,8 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import type { SessionArtifactSelection } from '@/spec/session/base_core';
-
 import { getErrorMessage } from '@/lib/error_utils';
 import { resolveStateUpdate } from '@/lib/hook_utils';
 
@@ -13,6 +11,7 @@ import { skillManagementAPI } from '@/apis/baseapi';
 import { clampActiveSkillRefsToEnabled, normalizeSkillRefs, skillRefKey } from '@/apis/skill_management';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
 import { SkillInsert } from '@/appsdk/skills/skill';
 

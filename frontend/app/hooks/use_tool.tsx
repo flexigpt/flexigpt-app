@@ -1,10 +1,10 @@
 import { useCallback } from 'react';
 
-import type { UIToolCatalogEntry } from '@/spec/session/ui_tool';
-
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
 import { toolManagementAPI } from '@/apis/baseapi';
+
+import type { UIToolCatalogEntry } from '@/uispec/ui_tool';
 
 export function useTools() {
 	const load = useCallback(async (_signal: AbortSignal): Promise<UIToolCatalogEntry[]> => {

@@ -1,99 +1,5 @@
 import { Events } from '@wailsio/runtime';
 
-import type {
-	CancelTurnCommand,
-	CompleteCallAsErrorCommand,
-	ContinueTurnCommand,
-	ConversationProjection,
-	ExecuteCallsCommand,
-	InstructionSkillPreviewRequest,
-	InstructionSkillPreviewResult,
-	PauseTurnCommand,
-	RenameSessionCommand,
-	ResumeTurnCommand,
-	RetryCallCommand,
-	SetAutomationHoldCommand,
-	SkipCallCommand,
-	UpdateContinuationInputCommand,
-	UpdateSessionConfigurationCommand,
-	UserMessageSkillTemplatePreparationRequest,
-	UserMessageSkillTemplateResult,
-} from '@/spec/session/base';
-import type { SessionArtifactSelection, SessionCommandMeta, SessionID, TurnID } from '@/spec/session/base_core';
-import type {
-	MCPAppContextUpdate,
-	MCPAppExecuteToolCommand,
-	MCPAppOpenViewCommand,
-	MCPAppReadResourceRequest,
-	MCPAppResourceReadResult,
-	MCPAppStageContextCommand,
-} from '@/spec/session/base_mcp';
-import type {
-	DirectToolResponse,
-	ExecuteDirectToolCommand,
-	ResolveDirectToolWaitCommand,
-} from '@/spec/session/base_tool';
-import type {
-	ListWorkflowExecutionsRequest,
-	ListWorkflowSessionsRequest,
-	SearchWorkflowSessionsRequest,
-	SemanticSessionExport,
-	WorkflowExecutionListItem,
-	WorkflowSessionPage,
-} from '@/spec/session/store';
-import type {
-	UnifiedSessionReadResult,
-	UnifiedSessionSnapshot,
-	UnifiedTurnSnapshot,
-	WorkflowAcceptTriggerEventCommand,
-	WorkflowApplySessionPreferencesAndSubmitCommand,
-	WorkflowCancelExecutionCommand,
-	WorkflowCommandMeta,
-	WorkflowEntryDescription,
-	WorkflowEntryDescriptionRequest,
-	WorkflowExecuteWorkItemsCommand,
-	WorkflowExecution,
-	WorkflowExecutionID,
-	WorkflowPauseExecutionCommand,
-	WorkflowPreparationRequest,
-	WorkflowPreparationSummary,
-	WorkflowProjection,
-	WorkflowPublishExecutionResultCommand,
-	WorkflowRemoveTriggerRegistrationCommand,
-	WorkflowResolveWaitCommand,
-	WorkflowResumeExecutionCommand,
-	WorkflowRetryWorkItemCommand,
-	WorkflowSession,
-	WorkflowSessionCommandMeta,
-	WorkflowSessionCommandReceipt,
-	WorkflowSessionCreateCommand,
-	WorkflowSessionDeleteCommand,
-	WorkflowSessionEvent,
-	WorkflowSessionSubmissionRequest,
-	WorkflowSetTriggerRegistrationStateCommand,
-	WorkflowSetWorkflowDestinationPreferencesCommand,
-	WorkflowSignalExecutionCommand,
-	WorkflowSubmissionCommand,
-	WorkflowTriggerID,
-	WorkflowTriggerRegistrationCommand,
-	WorkflowTriggerRegistrationPresentation,
-} from '@/spec/session/workflow';
-import type {
-	WorkflowBindingOption,
-	WorkflowBindingOptionRequest,
-	WorkflowCatalogOption,
-	WorkflowDestinationOptionRequest,
-	WorkflowDestinationOverride,
-	WorkflowDestinationPreferenceSet,
-	WorkflowDestinationRef,
-	WorkflowDestinationTargetChoice,
-	WorkflowSelectionRequest,
-} from '@/spec/session/workflow_base';
-import { SessionAutomationHoldScope } from '@/spec/session/base';
-import { DirectToolOrigin, DirectToolTargetKind, SessionWaitResolution } from '@/spec/session/base_tool';
-import { WorkflowTriggerRegistrationState, WorkflowWaitResolution } from '@/spec/session/workflow';
-import { WorkflowDestinationKind, WorkflowDestinationOverrideState } from '@/spec/session/workflow_base';
-
 import { chatTraceError } from '@/lib/chat_trace';
 
 import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
@@ -183,6 +89,100 @@ import {
 	UpdateContinuationInput,
 	UpdateSessionConfiguration,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/workflowsessionwrapper';
+
+import type {
+	CancelTurnCommand,
+	CompleteCallAsErrorCommand,
+	ContinueTurnCommand,
+	ConversationProjection,
+	ExecuteCallsCommand,
+	InstructionSkillPreviewRequest,
+	InstructionSkillPreviewResult,
+	PauseTurnCommand,
+	RenameSessionCommand,
+	ResumeTurnCommand,
+	RetryCallCommand,
+	SetAutomationHoldCommand,
+	SkipCallCommand,
+	UpdateContinuationInputCommand,
+	UpdateSessionConfigurationCommand,
+	UserMessageSkillTemplatePreparationRequest,
+	UserMessageSkillTemplateResult,
+} from '@/appsdk/sessions/base';
+import type { SessionArtifactSelection, SessionCommandMeta, SessionID, TurnID } from '@/appsdk/sessions/base_core';
+import type {
+	MCPAppContextUpdate,
+	MCPAppExecuteToolCommand,
+	MCPAppOpenViewCommand,
+	MCPAppReadResourceRequest,
+	MCPAppResourceReadResult,
+	MCPAppStageContextCommand,
+} from '@/appsdk/sessions/base_mcp';
+import type {
+	DirectToolResponse,
+	ExecuteDirectToolCommand,
+	ResolveDirectToolWaitCommand,
+} from '@/appsdk/sessions/base_tool';
+import type {
+	ListWorkflowExecutionsRequest,
+	ListWorkflowSessionsRequest,
+	SearchWorkflowSessionsRequest,
+	SemanticSessionExport,
+	WorkflowExecutionListItem,
+	WorkflowSessionPage,
+} from '@/appsdk/sessions/store';
+import type {
+	UnifiedSessionReadResult,
+	UnifiedSessionSnapshot,
+	UnifiedTurnSnapshot,
+	WorkflowAcceptTriggerEventCommand,
+	WorkflowApplySessionPreferencesAndSubmitCommand,
+	WorkflowCancelExecutionCommand,
+	WorkflowCommandMeta,
+	WorkflowEntryDescription,
+	WorkflowEntryDescriptionRequest,
+	WorkflowExecuteWorkItemsCommand,
+	WorkflowExecution,
+	WorkflowExecutionID,
+	WorkflowPauseExecutionCommand,
+	WorkflowPreparationRequest,
+	WorkflowPreparationSummary,
+	WorkflowProjection,
+	WorkflowPublishExecutionResultCommand,
+	WorkflowRemoveTriggerRegistrationCommand,
+	WorkflowResolveWaitCommand,
+	WorkflowResumeExecutionCommand,
+	WorkflowRetryWorkItemCommand,
+	WorkflowSession,
+	WorkflowSessionCommandMeta,
+	WorkflowSessionCommandReceipt,
+	WorkflowSessionCreateCommand,
+	WorkflowSessionDeleteCommand,
+	WorkflowSessionEvent,
+	WorkflowSessionSubmissionRequest,
+	WorkflowSetTriggerRegistrationStateCommand,
+	WorkflowSetWorkflowDestinationPreferencesCommand,
+	WorkflowSignalExecutionCommand,
+	WorkflowSubmissionCommand,
+	WorkflowTriggerID,
+	WorkflowTriggerRegistrationCommand,
+	WorkflowTriggerRegistrationPresentation,
+} from '@/appsdk/sessions/workflow';
+import type {
+	WorkflowBindingOption,
+	WorkflowBindingOptionRequest,
+	WorkflowCatalogOption,
+	WorkflowDestinationOptionRequest,
+	WorkflowDestinationOverride,
+	WorkflowDestinationPreferenceSet,
+	WorkflowDestinationRef,
+	WorkflowDestinationTargetChoice,
+	WorkflowSelectionRequest,
+} from '@/appsdk/sessions/workflow_base';
+import { SessionAutomationHoldScope } from '@/appsdk/sessions/base';
+import { DirectToolOrigin, DirectToolTargetKind, SessionWaitResolution } from '@/appsdk/sessions/base_tool';
+import { WorkflowTriggerRegistrationState, WorkflowWaitResolution } from '@/appsdk/sessions/workflow';
+import { WorkflowDestinationKind, WorkflowDestinationOverrideState } from '@/appsdk/sessions/workflow_base';
 
 const WORKFLOW_SESSION_RUNTIME_EVENT_NAME = 'workflow-session:event';
 

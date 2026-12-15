@@ -1,11 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { SessionConfiguration, SessionHistorySelection } from '@/spec/session/base';
-import type { SessionArtifactSelection } from '@/spec/session/base_core';
-import type { UIModelOption } from '@/spec/session/ui_model';
-import { DefaultUIModelOption, UIModelSelectionSource } from '@/spec/session/ui_model';
-
 import { getSupportedReasoningLevels } from '@/lib/model_capability_helpers';
 
 import type { ModelCatalogUnavailableReason } from '@/apis/model_catalog_error';
@@ -16,6 +11,9 @@ import { modelRefEqual } from '@/apis/model_management';
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { ReasoningLevel } from '@/appsdk/models/inference';
 import type { IncludePreviousMessages } from '@/appsdk/models/model';
+import type { SessionConfiguration, SessionHistorySelection } from '@/appsdk/sessions/base';
+import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
+import type { UIModelOption } from '@/uispec/ui_model';
 import { ReasoningType } from '@/appsdk/models/inference';
 import {
 	buildModelOptionsWithPreviousMessages,
@@ -29,6 +27,7 @@ import {
 	setReasoningLevelPreference,
 	setTemperaturePreference,
 } from '@/models/model_request_preferences';
+import { DefaultUIModelOption, UIModelSelectionSource } from '@/uispec/ui_model';
 
 function includePreviousMessagesFromSession(configuration: SessionConfiguration): IncludePreviousMessages {
 	if (!configuration.history || configuration.history.all) {
