@@ -99,7 +99,6 @@ type WorkflowExecutionObserver = (observation: UIWorkflowExecutionObservation) =
 type WorkflowTurnObserver = (observation: UIWorkflowSessionTurnObservation) => void;
 
 const STREAMING_SNAPSHOT_MIN_INTERVAL_MS = 50;
-const SNAPSHOT_EVENT_COALESCE_MS = 25;
 
 interface WorkflowSessionObserverState {
 	sessionID: SessionID;
@@ -133,15 +132,6 @@ function sessionSnapshotRegresses(candidate: UnifiedSessionSnapshot, current: Un
 			current.baseEventSequence,
 			current.workflowEventSequence,
 		]
-	);
-}
-
-function sessionSnapshotMatches(candidate: UnifiedSessionSnapshot, current: UnifiedSessionSnapshot): boolean {
-	return (
-		candidate.base.session.revision === current.base.session.revision &&
-		candidate.workflow.workflowRevision === current.workflow.workflowRevision &&
-		candidate.baseEventSequence === current.baseEventSequence &&
-		candidate.workflowEventSequence === current.workflowEventSequence
 	);
 }
 
@@ -908,15 +898,6 @@ export class WorkflowSessionManagementAPI {
 	}
 
 	private handleRuntimeEvent(event: WorkflowSessionEvent): void {
-		if (!isStreamingSnapshotEvent(event)) {
-			chatTrace('management.runtime-event.received', {
-				sessionID: event.sessionID,
-				owner: event.owner,
-				baseKind: event.base?.kind,
-				workflowKind: event.workflow?.kind,
-				executionID: event.workflow?.executionID,
-			});
-		}
 		const state = this.sessionObservers.get(event.sessionID);
 
 		if (!state) {
@@ -966,13 +947,8 @@ export class WorkflowSessionManagementAPI {
 	}
 
 	private acceptSnapshot(state: WorkflowSessionObserverState, snapshot: UnifiedSessionSnapshot): boolean {
-		if (state.lastSnapshot) {
-			if (sessionSnapshotRegresses(snapshot, state.lastSnapshot)) {
-				return false;
-			}
-			if (sessionSnapshotMatches(snapshot, state.lastSnapshot)) {
-				return false;
-			}
+		if (state.lastSnapshot && sessionSnapshotRegresses(snapshot, state.lastSnapshot)) {
+			return false;
 		}
 
 		state.lastSnapshot = snapshot;
@@ -1008,11 +984,8 @@ export class WorkflowSessionManagementAPI {
 			void this.flushSnapshot(state);
 		};
 
-		if (typeof window !== 'undefined') {
-			state.refreshTimer = window.setTimeout(
-				run,
-				deferForStreaming ? STREAMING_SNAPSHOT_MIN_INTERVAL_MS : SNAPSHOT_EVENT_COALESCE_MS
-			);
+		if (deferForStreaming && typeof window !== 'undefined') {
+			state.refreshTimer = window.setTimeout(run, STREAMING_SNAPSHOT_MIN_INTERVAL_MS);
 			return;
 		}
 

@@ -73,6 +73,14 @@ func (r *Runtime) RetryWorkItem(
 				if item.Input.BaseTurn == nil {
 					return nil, errors.New("base turn work item has no payload")
 				}
+				if !workflowBaseTurnRetryEligible(*item) {
+					return &CommandReceipt{
+						CommandID:   command.Meta.ID,
+						SessionID:   session.ID,
+						ExecutionID: execution.ID,
+						Message:     "completed response work is retried by editing and resending the message",
+					}, nil
+				}
 			default:
 				return &CommandReceipt{
 					CommandID:   command.Meta.ID,

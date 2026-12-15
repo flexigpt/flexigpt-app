@@ -68,29 +68,118 @@ function isWailsRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isRecordArray(value: unknown): value is Record<string, unknown>[] {
-	return (
-		Array.isArray(value) &&
-		value.every(r => {
-			return isWailsRecord(r);
-		})
-	);
+function compactNullableRecords(value: unknown): Record<string, unknown>[] | undefined {
+	if (value === undefined || value === null) {
+		return [];
+	}
+	if (!Array.isArray(value)) {
+		return undefined;
+	}
+
+	const output: Record<string, unknown>[] = [];
+	for (const item of value) {
+		// Wails can transiently encode an empty typed slice slot as null. A
+		// null slot is not a Workflow or BaseSession fact and must not make an
+		// otherwise complete snapshot appear permanently initializing.
+		if (item === null || item === undefined) {
+			continue;
+		}
+		if (!isWailsRecord(item)) {
+			return undefined;
+		}
+		output.push(item);
+	}
+	return output;
 }
 
-function isCompleteUnifiedSnapshot(value: unknown): boolean {
+function normalizeTurnRecord(value: Record<string, unknown>): boolean {
+	const transcript = compactNullableRecords(value.transcript);
+	const modelOperations = compactNullableRecords(value.modelOperations);
+	const toolCalls = compactNullableRecords(value.toolCalls);
+	const waits = compactNullableRecords(value.waits);
+	const apps = compactNullableRecords(value.apps);
+
+	if (
+		transcript === undefined ||
+		modelOperations === undefined ||
+		toolCalls === undefined ||
+		waits === undefined ||
+		apps === undefined
+	) {
+		return false;
+	}
+
+	for (const operation of modelOperations) {
+		const history = compactNullableRecords(operation.history);
+		if (history === undefined) {
+			return false;
+		}
+		if (operation.current !== undefined && operation.current !== null && !isWailsRecord(operation.current)) {
+			return false;
+		}
+		operation.history = history;
+	}
+
+	value.transcript = transcript;
+	value.modelOperations = modelOperations;
+	value.toolCalls = toolCalls;
+	value.waits = waits;
+	value.apps = apps;
+	return true;
+}
+
+function normalizeSessionRecord(value: Record<string, unknown>): boolean {
+	const conversation = isWailsRecord(value.conversation) ? value.conversation : undefined;
+	if (!conversation) {
+		return false;
+	}
+
+	const messages = compactNullableRecords(conversation.messages);
+	const turns = compactNullableRecords(value.turns);
+	if (messages === undefined || turns === undefined) {
+		return false;
+	}
+	if (
+		!turns.every(t => {
+			return normalizeTurnRecord(t);
+		})
+	) {
+		return false;
+	}
+
+	conversation.messages = messages;
+	value.turns = turns;
+	return true;
+}
+
+function normalizeUnifiedSnapshot(value: unknown): boolean {
 	if (!isWailsRecord(value) || !isWailsRecord(value.base) || !isWailsRecord(value.workflow)) {
 		return false;
 	}
 
-	const session = isWailsRecord(value.base.session) ? value.base.session : undefined;
-	const conversation = session && isWailsRecord(session.conversation) ? session.conversation : undefined;
+	const base = value.base;
+	const session = isWailsRecord(base.session) ? base.session : undefined;
+	const baseTurns = compactNullableRecords(base.turns);
+	const executions = compactNullableRecords(value.workflow.executions);
+	if (!session || baseTurns === undefined || executions === undefined) {
+		return false;
+	}
+	if (
+		!normalizeSessionRecord(session) ||
+		!baseTurns.every(t => {
+			return normalizeTurnRecord(t);
+		})
+	) {
+		return false;
+	}
 
-	return Boolean(
-		conversation &&
-		isRecordArray(conversation.messages) &&
-		isRecordArray(value.base.turns) &&
-		isRecordArray(value.workflow.executions)
-	);
+	// BaseSession keeps both Session.Turns and Snapshot.Turns. Normalize both
+	// copies before typed projection. Do not discard the whole snapshot just
+	// because one nullable transport slot was emitted.
+	base.turns = baseTurns;
+	base.session = session;
+	value.workflow.executions = executions;
+	return true;
 }
 
 function projectWorkflowEntryInputSchema(value: unknown, operation: string): void {
@@ -225,12 +314,14 @@ export function workflowSessionReadResultFromWails(value: unknown, operation: st
 	const result = record(value);
 
 	if (result.snapshot !== null && result.snapshot !== undefined) {
-		if (isCompleteUnifiedSnapshot(result.snapshot)) {
+		if (normalizeUnifiedSnapshot(result.snapshot)) {
 			workflowSessionUnifiedSessionSnapshotFromWails(result.snapshot, `${operation}.snapshot`);
 		} else {
+			// This is reserved for a structurally invalid envelope. Nullable
+			// collection slots are normalized above and do not reach here.
 			result.snapshot = undefined;
 			result.state = UnifiedSessionReadState.Initializing;
-			result.message = 'Conversation is being initialized.';
+			result.message = 'Conversation snapshot is not complete yet.';
 		}
 	}
 

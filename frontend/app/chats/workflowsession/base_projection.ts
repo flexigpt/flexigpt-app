@@ -838,15 +838,16 @@ export function projectSessionTurnTranscript(snapshot: SessionSnapshot, turn: Tu
 			...snapshot.session,
 			conversation: {
 				...snapshot.session.conversation,
-				messages: turn.transcript,
+				messages: safeTurnTranscript(turn),
 			},
 		},
 		turns: [turn],
 	};
 	const index = indexTurns(scopedSnapshot);
-	const messages = safeTurnTranscript(turn).map(message => projectConversationMessage(message, scopedSnapshot, index));
+	const transcript = safeTurnTranscript(turn);
+	const messages = transcript.map(message => projectConversationMessage(message, scopedSnapshot, index));
 	for (const operation of turn.modelOperations ?? []) {
-		const outputRecorded = turn.transcript.some(
+		const outputRecorded = transcript.some(
 			message => message.role === SessionMessageRole.Assistant && message.modelOperationID === operation.id
 		);
 
@@ -858,7 +859,7 @@ export function projectSessionTurnTranscript(snapshot: SessionSnapshot, turn: Tu
 		}
 	}
 
-	const terminal = projectTerminalTurnOutcome(turn, turn.transcript, messages);
+	const terminal = projectTerminalTurnOutcome(turn, transcript, messages);
 	if (terminal) {
 		messages.push(terminal);
 	}

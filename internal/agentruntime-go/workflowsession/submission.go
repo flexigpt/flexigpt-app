@@ -459,7 +459,7 @@ func (r *Runtime) SubmitSessionWork(
 		return receipt, err
 	}
 
-	r.scheduleSubmission(ctx, command.SessionID, command.Meta.ID)
+	r.dispatchNewSubmissionImmediately(ctx, command.SessionID, command.Meta.ID)
 	return receipt, nil
 }
 
@@ -500,6 +500,29 @@ func (r *Runtime) resumePendingSubmissions(ctx context.Context) {
 			submission.commandID,
 		)
 	}
+}
+
+// dispatchNewSubmissionImmediately starts a newly committed submission without
+// artificial retry latency. "scheduleSubmission" remains the delayed path for
+// transient dependency, persistence, and recovery failures.
+//
+// Keep this separate from scheduleSubmission. A future refactor must not
+// accidentally reintroduce submissionRetryDelay into the first user send.
+func (r *Runtime) dispatchNewSubmissionImmediately(
+	ctx context.Context,
+	sessionID basesession.SessionID,
+	commandID basesession.CommandID,
+) {
+	if r == nil || commandID == "" {
+		return
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
+	r.launchAsync("WorkflowSession initial submission admission", func() {
+		r.dispatchSubmission(context.WithoutCancel(ctx), sessionID, commandID)
+	}, nil)
 }
 
 func (r *Runtime) scheduleSubmission(

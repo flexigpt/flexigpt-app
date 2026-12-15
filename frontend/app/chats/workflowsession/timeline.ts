@@ -162,7 +162,11 @@ function projectActivity(
 }
 
 function isConversationBackedForegroundExecution(presentation: WorkflowExecutionPresentation): boolean {
-	return presentation.foreground && presentation.workItems.some(item => item.type === WorkflowWorkItemType.BaseTurn);
+	// Foreground Executions are created from a user conversation message.
+	// Their normal start, response, and no-result completion are represented
+	// by the user and assistant message rows. Do not wait for WorkItems to
+	// appear before suppressing generic lifecycle cards.
+	return presentation.foreground;
 }
 
 function executionStartActivity(

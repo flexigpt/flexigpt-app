@@ -628,6 +628,19 @@ func workflowBaseTurnRetryEligible(item WorkItem) bool {
 		return false
 	}
 
+	// A completed Base Turn is already represented by the assistant message.
+	// Retrying it would create a surprising background action after every
+	// ordinary chat response. Users retry completed chat work by editing and
+	// resending the user message.
+	switch item.State {
+	case WorkItemStateFailed,
+		WorkItemStateCancelled,
+		WorkItemStateUncertain,
+		WorkItemStateBlocked:
+	default:
+		return false
+	}
+
 	work := item.Input.BaseTurn
 	return work.Admission != nil ||
 		(work.Reference != nil && work.Reference.Admitted)

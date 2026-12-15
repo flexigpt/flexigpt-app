@@ -89,9 +89,7 @@ export function manualWorkflowWorkItems(
 				action => action.kind === WorkflowActionKind.RetryWorkItem && action.workItemID === item.id
 			);
 
-			// Presentation always contains action descriptors. A descriptor
-			// with no available action is status metadata, not a manual task.
-			if (execute?.available !== true && retry?.available !== true) {
+			if (!execute && !retry) {
 				return [];
 			}
 
