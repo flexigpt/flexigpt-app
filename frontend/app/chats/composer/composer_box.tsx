@@ -489,6 +489,9 @@ export const ComposerBox = memo(
 					hasWorkflowData: workflowPayload.workflowData !== undefined,
 					hasWorkflowSelection: workflowPayload.workflowSelection !== undefined,
 					preferenceScope: workflowPayload.preferenceScope,
+					historySelection: workflowPayload.historySelection,
+					preservedHistory: payload.preservedConfiguration?.history,
+					includePreviousMessages: composerContext.includePreviousMessages,
 				});
 
 				let acceptedConfiguration: SessionConfiguration | undefined;
@@ -521,7 +524,15 @@ export const ComposerBox = memo(
 					hasAgentSelection: acceptedConfiguration.agent !== undefined,
 				});
 			},
-			[composerContext.modelOptions, enrichWorkflowSubmissionPayload, isAdmissionClosed, onSend, sessionID, tabID]
+			[
+				composerContext.includePreviousMessages,
+				composerContext.modelOptions,
+				enrichWorkflowSubmissionPayload,
+				isAdmissionClosed,
+				onSend,
+				sessionID,
+				tabID,
+			]
 		);
 
 		const handleSubmissionAccepted = useCallback(() => {

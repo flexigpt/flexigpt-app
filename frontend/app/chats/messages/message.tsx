@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, useState } from 'react';
-import { FiAlertTriangle, FiCpu, FiUser } from 'react-icons/fi';
+import { FiAlertTriangle, FiCpu, FiTool, FiUser } from 'react-icons/fi';
 
 import { MessageDiffScope } from '@/components/markdown/diff/diff_scope';
 
@@ -42,8 +42,8 @@ interface ChatMessageProps {
 	onInspectWorkflow?: () => void;
 	/**
 	 * The following message in this turn, when available. For a user message,
-	 * its assistant response can supply recorded selections. For an assistant
-	 * message, the following user message can hold its tool results.
+	 * its assistant response can supply recorded selections. Tool results
+	 * remain on their own input-side presentation row.
 	 */
 	turnContextMessage?: UIConversationMessage;
 }
@@ -220,7 +220,9 @@ export const ChatMessage = memo(function ChatMessage({
 	onInspectWorkflow,
 	turnContextMessage,
 }: ChatMessageProps) {
-	const isUser = message.role === RoleEnum.User;
+	const isToolResult = message.role === RoleEnum.Tool;
+	const isUser = message.role === RoleEnum.User || isToolResult;
+	const InputIcon = isToolResult ? FiTool : FiUser;
 	const streamSnapshot = useMessageStreamSnapshot(streamSource, isBusy);
 	const align = 'items-start text-left';
 	const sideColSpan = 'col-span-1';
@@ -244,7 +246,9 @@ export const ChatMessage = memo(function ChatMessage({
 		setToolDetailsState({ kind: 'output', output });
 	}, []);
 
-	const bubbleExtra = [isBusy ? '' : 'shadow-lg', isEditing ? 'ring-2 ring-primary/70' : ''].filter(Boolean).join(' ');
+	const bubbleExtra = ['border border-base-content/10', isEditing ? 'ring-2 ring-primary/70' : '']
+		.filter(Boolean)
+		.join(' ');
 
 	const baseContent = message.uiContent ?? '';
 	const hasAnyContent = /\S/.test(baseContent);
@@ -252,8 +256,8 @@ export const ChatMessage = memo(function ChatMessage({
 	const hasTerminalFailure =
 		message.status === Status.Failed || message.status === Status.Cancelled || message.status === Status.Incomplete;
 	const hasError = hasTerminalFailure || !!message.error;
-	const hasStreamedText = streamSnapshot.text.length > 0;
-	const hasStreamedThinking = streamSnapshot.thinking.length > 0;
+	const hasStreamedText = /\S/.test(streamSnapshot.text);
+	const hasStreamedThinking = /\S/.test(streamSnapshot.thinking);
 	const terminalState = !isBusy ? terminalStateMessage(message) : null;
 
 	const hasAnyReasoning =
@@ -267,7 +271,8 @@ export const ChatMessage = memo(function ChatMessage({
 
 	// Some recorded send-time selections are stored on the response. Display
 	// them with the user's request, never with the assistant's activity.
-	const selectionSource = isUser && turnContextMessage?.role === RoleEnum.Assistant ? turnContextMessage : undefined;
+	const selectionSource =
+		message.role === RoleEnum.User && turnContextMessage?.role === RoleEnum.Assistant ? turnContextMessage : undefined;
 	const toolChoices = isUser
 		? message.uiToolChoices?.length
 			? message.uiToolChoices
@@ -287,40 +292,14 @@ export const ChatMessage = memo(function ChatMessage({
 			: selectionSource?.appContextUpdates
 		: undefined;
 
-	// Tool results can be persisted on the following user message. Only
-	// results that match this assistant's calls belong under this response.
-	const toolOutputs = useMemo(() => {
-		if (isUser) {
-			return undefined;
-		}
-		const followingOutputs =
-			turnContextMessage?.role === RoleEnum.User || turnContextMessage?.role === RoleEnum.Tool
-				? turnContextMessage.uiToolOutputs
-				: undefined;
-		const callIDs = new Set<string>();
-		for (const call of message.uiToolCalls ?? []) {
-			if (call.id) {
-				callIDs.add(call.id);
-			}
-			if (call.callID) {
-				callIDs.add(call.callID);
-			}
-		}
-		const byID = new Map((message.uiToolOutputs ?? []).map(output => [output.id, output]));
-		for (const output of followingOutputs ?? []) {
-			if (callIDs.has(output.callID)) {
-				byID.set(output.id, output);
-			}
-		}
-		return [...byID.values()];
-	}, [isUser, message.uiToolCalls, message.uiToolOutputs, turnContextMessage]);
+	const toolOutputs = isUser ? message.uiToolOutputs : undefined;
 
 	const hasMCPContext = (operationResolution?.mcp?.length ?? 0) > 0;
 	const hasWorkspaceContext = Boolean(operationResolution?.workspace);
 	const hasSkillContext = (operationResolution?.skills?.length ?? 0) > 0;
 	const hasAppContext = (appContextUpdates?.length ?? 0) > 0;
 
-	const hasAttachmentsBar = (message.attachmentHandles?.length ?? 0) > 0;
+	const hasAttachmentsBar = (message.attachmentHandles?.length ?? 0) > 0 || (toolOutputs?.length ?? 0) > 0;
 	const hasRecordedContext =
 		(toolChoices?.length ?? 0) > 0 ||
 		(toolSelectionIssues?.length ?? 0) > 0 ||
@@ -332,15 +311,12 @@ export const ChatMessage = memo(function ChatMessage({
 		hasSkillContext;
 
 	const outputMedia = useMemo(
-		() =>
-			isUser
-				? []
-				: [
-						...mediaItemsFromOutputUnions(message.outputs),
-						...(toolOutputs ?? []).flatMap(output =>
-							mediaItemsFromToolOutputItems(output.toolOutputs, `message-tool:${output.id}`)
-						),
-					],
+		() => [
+			...(isUser ? [] : mediaItemsFromOutputUnions(message.outputs)),
+			...(toolOutputs ?? []).flatMap(output =>
+				mediaItemsFromToolOutputItems(output.toolOutputs, `message-tool:${output.id}`)
+			),
+		],
 		[isUser, message.outputs, toolOutputs]
 	);
 
@@ -373,12 +349,15 @@ export const ChatMessage = memo(function ChatMessage({
 	}, [deferRichRendering, isBusy, message.uiToolCalls, toolOutputs]);
 
 	const hasMCPAppsView = mcpAppViews.length > 0;
-	const hasToolActivity = !isUser && ((message.uiToolCalls?.length ?? 0) > 0 || (toolOutputs?.length ?? 0) > 0);
+	const hasToolActivity = !isUser && (message.uiToolCalls?.length ?? 0) > 0;
 	const noAnswer =
 		!isUser &&
 		!isBusy &&
 		message.status === Status.Completed &&
 		!hasAnyContent &&
+		!hasAnyReasoning &&
+		!hasStreamedThinking &&
+		(message.uiToolOutputs?.length ?? 0) === 0 &&
 		outputMedia.length === 0 &&
 		!hasMCPAppsView &&
 		!hasToolActivity;
@@ -421,6 +400,10 @@ export const ChatMessage = memo(function ChatMessage({
 		hasAnyReasoning ||
 		(isBusy && (hasStreamedText || hasStreamedThinking));
 	const showBodyWithMedia = showBody || outputMedia.length > 0;
+	const hasContentPanel =
+		hasAnyContent || (isBusy && hasStreamedText) || outputMedia.length > 0 || noAnswer || hasError || hasToolActivity;
+	const showThinking = !isUser && (hasAnyReasoning || (isBusy && hasStreamedThinking));
+
 	return (
 		<MessageDiffScope
 			messageID={message.id}
@@ -436,7 +419,7 @@ export const ChatMessage = memo(function ChatMessage({
 						<div className={`${sideColSpan} flex justify-end`}>
 							{isUser && (
 								<div className="my-0 mr-2 ml-0 flex size-8 items-center justify-center self-end">
-									<FiUser size={24} />
+									<InputIcon size={24} />
 								</div>
 							)}
 						</div>
@@ -445,61 +428,67 @@ export const ChatMessage = memo(function ChatMessage({
 							{!isUser && responseAttribution ? (
 								<div className="text-base-content/60 px-4 pt-2 text-xs wrap-break-word">{responseAttribution}</div>
 							) : null}
-							{!isUser && (hasAnyReasoning || (isBusy && streamSource)) && (
-								<MessageThinkingSection
-									isBusy={isBusy}
-									reasoningContents={message.uiReasoningContents}
-									streamedThinking={streamSnapshot.thinking}
-								/>
+							{showThinking && (
+								<div className="px-4 py-2">
+									<MessageThinkingSection
+										isBusy={isBusy}
+										reasoningContents={message.uiReasoningContents}
+										streamedThinking={streamSnapshot.thinking}
+										openWhenComplete={hasTerminalFailure}
+									/>
+								</div>
 							)}
-							<div className="px-4 py-2">
-								<MessageContentCard
-									messageID={message.id}
-									content={baseContent}
-									isBusy={isBusy}
-									align={align}
-									renderAsMarkdown={renderMarkdown}
-									deferRichRendering={deferRichRendering}
-									diffCandidatePaths={diffCandidatePaths}
-									streamingText={isBusy ? streamSnapshot.text : undefined}
-									diffCandidatePathsReady={diffCandidatePathsReady}
-									enableMessageDiffs={!isUser}
-								/>
-								<MessageMediaContent items={outputMedia} />
-								{noAnswer ? <output className="text-base-content/70 text-sm">No answer was returned.</output> : null}
-								{hasToolActivity ? (
-									<details className="text-base-content/70 mt-2 text-xs">
-										<summary className="cursor-pointer">{isBusy ? 'Using tools' : 'Tool activity'}</summary>
-										<div className="mt-2">
-											<MessageAttachmentsBar
-												isUser={false}
-												toolCalls={message.uiToolCalls}
-												toolOutputs={toolOutputs}
-												onToolCallDetails={handleToolCallDetails}
-												onToolOutputDetails={handleToolOutputDetails}
-											/>
+							{hasContentPanel ? (
+								<div className="px-4 py-2">
+									<MessageContentCard
+										messageID={message.id}
+										content={baseContent}
+										isBusy={isBusy}
+										align={align}
+										renderAsMarkdown={renderMarkdown}
+										deferRichRendering={deferRichRendering}
+										diffCandidatePaths={diffCandidatePaths}
+										streamingText={isBusy ? streamSnapshot.text : undefined}
+										diffCandidatePathsReady={diffCandidatePathsReady}
+										enableMessageDiffs={!isUser}
+									/>
+									<MessageMediaContent items={outputMedia} />
+									{noAnswer ? <output className="text-base-content/70 text-sm">No answer was returned.</output> : null}
+									{hasToolActivity ? (
+										<details
+											className={`text-base-content/70 text-xs ${hasAnyContent || outputMedia.length > 0 ? 'mt-2' : ''}`}
+										>
+											<summary className="cursor-pointer">{isBusy ? 'Using tools' : 'Tool activity'}</summary>
+											<div className="mt-2">
+												<MessageAttachmentsBar
+													isUser={false}
+													toolCalls={message.uiToolCalls}
+													onToolCallDetails={handleToolCallDetails}
+													onToolOutputDetails={handleToolOutputDetails}
+												/>
+											</div>
+										</details>
+									) : null}
+									{!hasAnyContent && hasError && !terminalState && !isBusy ? (
+										<div className="text-error text-sm opacity-80">
+											{message.error?.message || 'An error occurred while processing this request.'}
 										</div>
-									</details>
-								) : null}
-								{!hasAnyContent && hasError && !terminalState && !isBusy ? (
-									<div className="text-error text-sm opacity-80">
-										{message.error?.message || 'An error occurred while processing this request.'}
-									</div>
-								) : null}
-								{!isUser && terminalState ? (
-									<div
-										className={`mt-2 flex items-start gap-2 rounded-xl px-2 py-1 text-xs ${
-											message.status === Status.Incomplete
-												? 'bg-warning/10 text-warning-content'
-												: 'bg-error/10 text-error'
-										}`}
-										role={message.status === Status.Incomplete ? 'status' : 'alert'}
-									>
-										<FiAlertTriangle className="mt-0.5 shrink-0" size={13} aria-hidden="true" />
-										<span className="italic">{terminalState}</span>
-									</div>
-								) : null}
-							</div>
+									) : null}
+									{!isUser && terminalState ? (
+										<div
+											className={`mt-2 flex items-start gap-2 rounded-xl px-2 py-1 text-xs ${
+												message.status === Status.Incomplete
+													? 'bg-warning/10 text-warning-content'
+													: 'bg-error/10 text-error'
+											}`}
+											role={message.status === Status.Incomplete ? 'status' : 'alert'}
+										>
+											<FiAlertTriangle className="mt-0.5 shrink-0" size={13} aria-hidden="true" />
+											<span className="italic">{terminalState}</span>
+										</div>
+									) : null}
+								</div>
+							) : null}
 							{/* MCP Apps row. One sandboxed iframe per app-capable MCP tool output. */}
 							{mcpAppViews.length > 0 && (
 								<div className="border-base-300 border-t px-4 py-3">
@@ -512,7 +501,7 @@ export const ChatMessage = memo(function ChatMessage({
 												<MCPAppView
 													key={instance.instanceID}
 													instance={instance}
-													toolInput={call?.arguments}
+													toolInput={call?.arguments ?? output.arguments}
 													toolResult={{
 														content,
 														structuredContent,
@@ -546,15 +535,20 @@ export const ChatMessage = memo(function ChatMessage({
 					{/* If the card row is hidden, keep the avatar aligned with the footer row */}
 					{!showBodyWithMedia && isUser && (
 						<div className="my-0 mr-2 ml-0 flex size-8 items-center justify-center">
-							<FiUser size={24} />
+							<InputIcon size={24} />
 						</div>
 					)}
 				</div>
 				<div className="col-span-10 min-w-0">
-					<div className="flex min-w-0 items-center gap-2 overflow-x-auto overscroll-contain p-0">
+					<div className="flex min-w-0 flex-col items-stretch gap-1 p-0">
 						{hasAttachmentsBar && (
-							<div className="flex min-w-0 items-center justify-start overflow-x-hidden px-1 py-0">
-								<MessageAttachmentsBar isUser={isUser} attachmentHandles={message.attachmentHandles} />
+							<div className="min-w-0 px-1 py-0">
+								<MessageAttachmentsBar
+									isUser={isUser}
+									attachmentHandles={message.attachmentHandles}
+									toolOutputs={toolOutputs}
+									onToolOutputDetails={handleToolOutputDetails}
+								/>
 							</div>
 						)}
 
@@ -563,7 +557,11 @@ export const ChatMessage = memo(function ChatMessage({
 								messageID={message.id}
 								isUser={isUser}
 								cardCopyContent={message.uiContent}
-								onEdit={onEdit}
+								onEdit={
+									message.role === RoleEnum.User && (hasAnyContent || (message.attachmentHandles?.length ?? 0) > 0)
+										? onEdit
+										: undefined
+								}
 								reasoningContents={message.uiReasoningContents}
 								isBusy={isBusy}
 								bodyPresent={showBodyWithMedia}

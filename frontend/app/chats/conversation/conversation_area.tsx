@@ -12,7 +12,16 @@ import {
 	useRef,
 	useState,
 } from 'react';
-import { FiChevronDown, FiChevronUp, FiEdit, FiMinimize2 } from 'react-icons/fi';
+import {
+	FiChevronDown,
+	FiChevronUp,
+	FiClock,
+	FiEdit,
+	FiGitBranch,
+	FiMessageSquare,
+	FiMinimize2,
+	FiTool,
+} from 'react-icons/fi';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { jsonPointerValue } from '@/lib/jsonschema_utils';
@@ -21,6 +30,7 @@ import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
 import { ButtonScrollToBottom, ButtonScrollToTop } from '@/components/button_scroll_top_bottom';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
+import { DownloadButton } from '@/components/download_button';
 import { HoverTip } from '@/components/hover_tip';
 
 import type { Attachment } from '@/appsdk/contexts/attachment';
@@ -52,6 +62,7 @@ import { MCPExecutionMode } from '@/appsdk/mcps/mcp';
 import { RoleEnum, Status } from '@/appsdk/models/inference';
 import { ModelDefaultField } from '@/appsdk/models/model';
 import { SessionAutomationHoldScope, SessionOperationState } from '@/appsdk/sessions/base';
+import { MCPToolExposure } from '@/appsdk/sessions/base_mcp';
 import {
 	WorkflowCompensationState,
 	WorkflowConversationPublicationState,
@@ -77,7 +88,11 @@ import { WorkflowActivityCard } from '@/chats/conversation/workflow_milestone';
 import { WorkflowSessionReviewModal } from '@/chats/conversation/workflow_review';
 import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
 import { collectWorkflowSessionReviewItems } from '@/chats/conversation/workflow_review_utils';
-import { WorkflowRuntimeControls } from '@/chats/conversation/workflow_runtime_controls';
+import {
+	ConversationActionButton,
+	conversationActionButtonClasses,
+	WorkflowRuntimeControls,
+} from '@/chats/conversation/workflow_runtime_controls';
 import { WorkflowTriggersModal } from '@/chats/conversation/workflow_triggers_modal';
 import { WorkflowTurnActivity } from '@/chats/conversation/workflow_turn_activity';
 import { MCP_APP_UI_MESSAGE_EVENT } from '@/chats/mcpapps/mcp_app_events';
@@ -141,20 +156,15 @@ function pendingSubmissionStatusLabel(submission: PendingChatSubmission): string
 	return submission.stage === 'preparing' ? 'Waiting for response' : 'Sending message';
 }
 
-interface WorkflowTriggerAvailability {
-	key: string;
-	hasDeclaredTriggers: boolean;
-}
-
 function workflowTriggerAvailabilityKey(
 	snapshot: UnifiedSessionSnapshot | undefined,
 	sessionID: string | undefined
 ): string {
-	if (!snapshot?.selection || !sessionID) {
+	if (!snapshot || !sessionID) {
 		return '';
 	}
 
-	return JSON.stringify([sessionID, snapshot.selection.workflow]);
+	return JSON.stringify([sessionID, snapshot.selection?.workflow]);
 }
 
 const DIFF_MARKDOWN_SIGNAL_PATTERN =
@@ -254,6 +264,13 @@ function areConversationAreaPropsEqual(prev: ConversationAreaProps, next: Conver
 	}
 
 	if (prev.openSessionForMCPAppMessage !== next.openSessionForMCPAppMessage) {
+		return false;
+	}
+
+	if (
+		prev.getConversationForExport !== next.getConversationForExport ||
+		prev.onRenameConversation !== next.onRenameConversation
+	) {
 		return false;
 	}
 
@@ -930,6 +947,8 @@ interface ConversationAreaProps {
 	initialScrollTopByTab?: Record<string, number>;
 	updateTab: (tabId: string, updater: (tab: ChatTabState) => ChatTabState) => void;
 	openSessionForMCPAppMessage: (sessionID: string) => Promise<string | null>;
+	getConversationForExport: () => Promise<string>;
+	onRenameConversation: (tabId: string, title: string) => void;
 }
 
 interface SessionActionErrorState {
@@ -1055,6 +1074,8 @@ function ConversationAreaInner(
 		initialScrollTopByTab,
 		updateTab,
 		openSessionForMCPAppMessage,
+		getConversationForExport,
+		onRenameConversation,
 	}: ConversationAreaProps,
 	ref: Ref<ConversationAreaHandle>
 ) {
@@ -1087,14 +1108,11 @@ function ConversationAreaInner(
 	const [reviewOpen, setReviewOpen] = useState(false);
 	const [openTriggersKey, setOpenTriggersKey] = useState<string>();
 	const activeWorkflowTriggerKey = workflowTriggerAvailabilityKey(activeWorkflowSnapshot, activeTab?.sessionID);
-	const [workflowTriggerAvailability, setWorkflowTriggerAvailability] = useState<WorkflowTriggerAvailability>({
-		key: '',
-		hasDeclaredTriggers: false,
-	});
+	const [workflowTriggerAvailability, setWorkflowTriggerAvailability] = useState<Record<string, boolean>>({});
+	const declaredTriggerAvailability = workflowTriggerAvailability[activeWorkflowTriggerKey];
+	const hasRegisteredWorkflowTriggers = (activeWorkflowSnapshot?.workflow.triggers.length ?? 0) > 0;
 	const canManageWorkflowTriggers =
-		Boolean(activeWorkflowTriggerKey) &&
-		workflowTriggerAvailability.key === activeWorkflowTriggerKey &&
-		workflowTriggerAvailability.hasDeclaredTriggers;
+		Boolean(activeWorkflowTriggerKey) && (declaredTriggerAvailability || hasRegisteredWorkflowTriggers);
 	const triggersOpen = canManageWorkflowTriggers && openTriggersKey === activeWorkflowTriggerKey;
 	const sessionActionError = sessionActionErrorState?.tabId === activeTabId ? sessionActionErrorState.message : null;
 	const messages = useMemo(() => {
@@ -1110,7 +1128,7 @@ function ConversationAreaInner(
 	useEffect(() => {
 		const sessionID = activeTab?.sessionID;
 
-		if (!activeWorkflowTriggerKey || !sessionID) {
+		if (!activeWorkflowTriggerKey || !sessionID || declaredTriggerAvailability !== undefined) {
 			return;
 		}
 
@@ -1120,25 +1138,22 @@ function ConversationAreaInner(
 			.getWorkflowEntryDescription({ sessionID })
 			.then(entry => {
 				if (current) {
-					setWorkflowTriggerAvailability({
-						key: activeWorkflowTriggerKey,
-						hasDeclaredTriggers: entry.triggers.length > 0,
-					});
+					setWorkflowTriggerAvailability(previous => ({
+						...previous,
+						[activeWorkflowTriggerKey]: entry.triggers.length > 0,
+					}));
 				}
 			})
-			.catch(() => {
-				if (current) {
-					setWorkflowTriggerAvailability({
-						key: activeWorkflowTriggerKey,
-						hasDeclaredTriggers: false,
-					});
-				}
+			.catch((error: unknown) => {
+				// A failed read is not evidence that the workflow has no triggers.
+				// Registered triggers remain accessible from the snapshot.
+				console.error('Failed to read workflow trigger availability:', error);
 			});
 
 		return () => {
 			current = false;
 		};
-	}, [activeTab?.sessionID, activeWorkflowTriggerKey]);
+	}, [activeTab?.sessionID, activeWorkflowTriggerKey, declaredTriggerAvailability]);
 
 	const timelineItems = useMemo(
 		() =>
@@ -1198,8 +1213,41 @@ function ConversationAreaInner(
 			);
 		});
 	}, [activeWorkflowSnapshot]);
-	const hasAutomaticToolCalls = activeTurn?.toolCalls?.some(call => call.automatic === true) ?? false;
-	const hasAutomaticToolConfiguration = turnHasAutomaticToolDefaults(activeTurn);
+	const hasSessionToolControls =
+		activeTab?.sessionSnapshot?.turns.some(
+			turn =>
+				(turn.toolCalls?.length ?? 0) > 0 ||
+				turn.modelOperations?.some(
+					operation =>
+						operation.defaults.tools?.some(override => override.value !== undefined) ||
+						operation.defaults.mcp?.some(
+							override => override.value !== undefined && override.value.toolExposure !== MCPToolExposure.None
+						)
+				)
+		) ?? false;
+	const hasSessionAutomationControls =
+		activeTab?.sessionSnapshot?.turns.some(
+			turn =>
+				turnHasAutomaticToolDefaults(turn) ||
+				turn.toolCalls?.some(call => call.automatic === true) ||
+				turn.controls.automaticTools.enabled ||
+				turn.controls.automaticContinuation.enabled
+		) ?? false;
+	const hasManualWorkflowControls =
+		activeWorkflowSnapshot?.workflow.executions.some(execution => execution.workItems.some(item => !item.automatic)) ??
+		false;
+	const hasSessionReviewControls =
+		reviewItems.length > 0 ||
+		(activeTab?.sessionSnapshot?.turns.some(turn =>
+			turn.waits?.some(wait => (wait.allowedResolutions?.length ?? 0) > 0)
+		) ??
+			false) ||
+		(activeWorkflowSnapshot?.workflow.executions.some(execution =>
+			execution.waits.some(wait => (wait.request.allowedResolutions?.length ?? 0) > 0)
+		) ??
+			false);
+	const showWorkflowControlGroup = canManageWorkflowTriggers || hasManualWorkflowControls;
+	const canRenameConversation = Boolean(activeTab?.sessionID) && !activeTabIsHydrating && !activeAdmissionClosed;
 	const automationHoldEnabled =
 		activeTurn?.controls.automaticTools.enabled === true || activeTurn?.controls.automaticContinuation.enabled === true;
 	const activeConversationContentIsHydrating = activeTabIsHydrating && messageCount === 0;
@@ -1253,9 +1301,6 @@ function ConversationAreaInner(
 					trigger => trigger.id === inspectedExecution.trigger?.registrationID
 				)?.displayName
 			: undefined;
-	const [dismissedManualComposerRequirementKeyByTab, setDismissedManualComposerRequirementKeyByTab] = useState<
-		Record<string, string>
-	>({});
 	const composerToggleButtonRef = useRef<HTMLButtonElement | null>(null);
 	const turnCancellationConfirmationOpen = isCurrentTurnCancellationConfirmation(turnCancellationConfirmation, tabs);
 	const executionCancellationConfirmationOpen = isCurrentExecutionCancellationConfirmation(
@@ -1298,32 +1343,10 @@ function ConversationAreaInner(
 		});
 	}, [activeEditingMessageId, activeTurnComposerState.isActive, activeSessionToolCalls, activeTabIsHydrating]);
 
-	const activeManualComposerRequirementKey = useMemo(() => {
-		const requirements = manualToolActionCalls.map(call => `tool:${call.id}:${call.status}`);
-		for (const item of workflowManualItems) {
-			requirements.push(`workflow:${item.executionID}:${item.workItemID}:${item.canExecute ? 'execute' : 'retry'}`);
-		}
-
-		if (hasContinuationAction) {
-			requirements.push(`continue:${activeTurn?.continuation.revision ?? ''}`);
-		}
-
-		return requirements.length > 0 ? `${activeTurn?.id ?? ''}:${requirements.join('|')}` : undefined;
-	}, [activeTurn, hasContinuationAction, manualToolActionCalls, workflowManualItems]);
-
-	const dismissedManualComposerRequirementKey = activeTabId
-		? dismissedManualComposerRequirementKeyByTab[activeTabId]
-		: undefined;
-
-	const shouldAutoRevealComposer =
-		activeManualComposerRequirementKey !== undefined &&
-		dismissedManualComposerRequirementKey !== activeManualComposerRequirementKey;
-
 	const composerVisible =
 		activeTab !== undefined &&
 		(composerVisibilityOverride === true ||
 			(composerVisibilityOverride === undefined && defaultComposerVisible) ||
-			shouldAutoRevealComposer ||
 			activeAdmissionClosed ||
 			Boolean(activeTab.runtimeError) ||
 			Boolean(activeTab.preparationFailure) ||
@@ -1350,38 +1373,22 @@ function ConversationAreaInner(
 		};
 	}, [composerPanelElement]);
 
-	const setComposerVisibleForTab = useCallback(
-		(tabId: string, visible: boolean) => {
-			if (!tabId) {
-				return;
+	const setComposerVisibleForTab = useCallback((tabId: string, visible: boolean) => {
+		if (!tabId) {
+			return;
+		}
+
+		setComposerVisibilityByTab(previous => {
+			if (previous[tabId] === visible) {
+				return previous;
 			}
 
-			if (!visible && tabId === activeTabId && activeManualComposerRequirementKey) {
-				setDismissedManualComposerRequirementKeyByTab(previous => {
-					if (previous[tabId] === activeManualComposerRequirementKey) {
-						return previous;
-					}
-
-					return {
-						...previous,
-						[tabId]: activeManualComposerRequirementKey,
-					};
-				});
-			}
-
-			setComposerVisibilityByTab(previous => {
-				if (previous[tabId] === visible) {
-					return previous;
-				}
-
-				return {
-					...previous,
-					[tabId]: visible,
-				};
-			});
-		},
-		[activeManualComposerRequirementKey, activeTabId]
-	);
+			return {
+				...previous,
+				[tabId]: visible,
+			};
+		});
+	}, []);
 
 	const hideComposerAfterSubmission = useCallback(
 		(tabId: string) => {
@@ -1411,11 +1418,10 @@ function ConversationAreaInner(
 		!activeTabIsHydrating &&
 		!activeEditingMessageId &&
 		(hasActiveForegroundExecution || activeTurnComposerState.isActive);
-	const showAutomationRunControl =
-		showStopRunControl && (hasAutomaticToolCalls || hasAutomaticToolConfiguration || automationHoldEnabled);
+	const showAutomationRunControl = hasSessionAutomationControls || automationHoldEnabled;
 	const sideRunStatusIsRunning = !composerVisible && activeToolActivityCount > 0;
 	const sideRunStatus =
-		!composerVisible && activeManualComposerRequirementKey
+		!composerVisible && (manualToolActionCalls.length > 0 || hasContinuationAction)
 			? manualToolActionCalls.length > 0
 				? 'Tools need attention'
 				: hasContinuationAction
@@ -3038,10 +3044,10 @@ function ConversationAreaInner(
 				<div
 					ref={setScrollContainerRef}
 					onScroll={handleScroll}
-					className="size-full overscroll-contain py-1"
+					className="size-full overscroll-contain pt-14 pb-1"
 					style={{ scrollbarGutter: 'stable both-edges', overflowAnchor: 'none', overflowY: 'auto' }}
 				>
-					<div className="mx-auto w-17/20 pb-4">
+					<div className="mx-auto w-17/20 pr-12 pb-4">
 						<div ref={setScrollContentRef}>
 							{activeTabIsHydrating && messageCount === 0 ? (
 								<div className="flex min-h-128 items-center justify-center py-8">
@@ -3064,106 +3070,180 @@ function ConversationAreaInner(
 					</div>
 				</div>
 
-				<div className="pointer-events-none absolute top-8 right-8 z-30 xl:right-24">
-					<nav
-						className="pointer-events-auto flex flex-col items-center gap-1"
-						aria-label={workflowSessionLabels.navigation}
-					>
-						<HoverTip content="Scroll to top" placement="left">
-							<ButtonScrollToTop
-								onScrollToTop={scrollActiveToTop}
-								iconSize={24}
-								show
-								disabled={isAtTop}
-								className="btn btn-sm btn-circle btn-ghost border-none bg-transparent shadow-none disabled:opacity-40"
-							/>
-						</HoverTip>
-						<HoverTip content="Previous message" placement="left">
-							<button
-								type="button"
-								disabled={!canJumpToPreviousMessage}
-								className="btn btn-sm btn-circle btn-ghost border-none bg-transparent shadow-none disabled:opacity-40"
-								onClick={scrollActiveToPreviousMessage}
-								aria-label="Jump to previous message"
-							>
-								<FiChevronUp size={24} />
-							</button>
-						</HoverTip>
-						<HoverTip content="Next message" placement="left">
-							<button
-								type="button"
-								disabled={!canJumpToNextMessage}
-								className="btn btn-sm btn-circle btn-ghost border-none bg-transparent shadow-none disabled:opacity-40"
-								onClick={scrollActiveToNextMessage}
-								aria-label="Jump to next message"
-							>
-								<FiChevronDown size={24} />
-							</button>
-						</HoverTip>
-						<HoverTip content="Scroll to bottom" placement="left">
-							<ButtonScrollToBottom
-								onScrollToBottom={scrollActiveToBottom}
-								iconSize={24}
-								show
-								disabled={isAtBottom}
-								className="btn btn-sm btn-circle btn-ghost border-none bg-transparent shadow-none disabled:opacity-40"
-							/>
-						</HoverTip>
-					</nav>
-				</div>
+				<fieldset className="absolute top-1 right-3 z-30 flex items-center gap-1" aria-label="Chat actions">
+					<HoverTip content={`${workflowSessionLabels.export} as JSON`} placement="left">
+						<DownloadButton
+							language="json"
+							valueFetcher={getConversationForExport}
+							size={20}
+							fileprefix="conversation"
+							className={conversationActionButtonClasses}
+							aria-label={workflowSessionLabels.export}
+							title={workflowSessionLabels.export}
+							disabled={!activeTab?.sessionID || activeTabIsHydrating}
+						/>
+					</HoverTip>
+					<ConversationDetailsMenu
+						key={`details:${activeTabId}:${activeTab?.sessionID ?? ''}`}
+						executions={activeWorkflowSnapshot?.presentation.executions ?? []}
+						conversationTitle={activeTab?.conversation.title ?? ''}
+						onInspectExecution={executionID => {
+							setExecutionDetails({ tabId: activeTabId, executionID });
+						}}
+						onRenameConversation={
+							canRenameConversation
+								? title => {
+										onRenameConversation(activeTabId, title);
+									}
+								: undefined
+						}
+					/>
+				</fieldset>
 
-				<div
-					className="pointer-events-none absolute right-8 bottom-16 z-30 xl:right-24"
-					style={
-						composerVisible ? { bottom: `${composerPanelHeight + FLOATING_COMPOSER_SCROLL_CLEARANCE}px` } : undefined
-					}
-				>
-					<section
-						className="pointer-events-auto flex flex-col items-center gap-2"
-						aria-label={workflowSessionLabels.actions}
-					>
-						{reviewItems.length > 0 ? (
-							<button
-								type="button"
-								className="btn btn-info btn-sm rounded-xl"
-								onClick={() => {
-									setReviewOpen(true);
-								}}
-								aria-label={`Review ${reviewItems.length} pending requests`}
+				<div className="pointer-events-none absolute top-14 right-3 bottom-3 z-30 flex flex-col justify-end">
+					<div className="app-scrollbar-thin bg-base-200/95 pointer-events-auto flex max-h-full flex-col items-center gap-2 overflow-y-auto overscroll-contain rounded-2xl p-1">
+						<nav
+							className="border-base-content/15 flex shrink-0 flex-col items-center gap-1 border-b pb-2"
+							aria-label={workflowSessionLabels.navigation}
+						>
+							<HoverTip content="Scroll to top" placement="left">
+								<ButtonScrollToTop
+									onScrollToTop={scrollActiveToTop}
+									iconSize={24}
+									show
+									disabled={isAtTop}
+									className={conversationActionButtonClasses}
+								/>
+							</HoverTip>
+							<HoverTip content="Previous message" placement="left">
+								<button
+									type="button"
+									disabled={!canJumpToPreviousMessage}
+									className={conversationActionButtonClasses}
+									onClick={scrollActiveToPreviousMessage}
+									aria-label="Jump to previous message"
+								>
+									<FiChevronUp size={24} />
+								</button>
+							</HoverTip>
+							<HoverTip content="Next message" placement="left">
+								<button
+									type="button"
+									disabled={!canJumpToNextMessage}
+									className={conversationActionButtonClasses}
+									onClick={scrollActiveToNextMessage}
+									aria-label="Jump to next message"
+								>
+									<FiChevronDown size={24} />
+								</button>
+							</HoverTip>
+							<HoverTip content="Scroll to bottom" placement="left">
+								<ButtonScrollToBottom
+									onScrollToBottom={scrollActiveToBottom}
+									iconSize={24}
+									show
+									disabled={isAtBottom}
+									className={conversationActionButtonClasses}
+								/>
+							</HoverTip>
+						</nav>
+
+						{showWorkflowControlGroup ? (
+							<section
+								className="border-base-content/15 flex shrink-0 flex-col items-center gap-1 border-b pb-2"
+								aria-label="Workflow controls"
 							>
-								Review requests ({reviewItems.length})
-							</button>
+								{canManageWorkflowTriggers ? (
+									<ConversationActionButton
+										label="Manage workflow triggers"
+										disabled={activeTabIsHydrating || activeAdmissionClosed}
+										onClick={() => {
+											setOpenTriggersKey(activeWorkflowTriggerKey);
+										}}
+									>
+										<FiClock size={20} />
+									</ConversationActionButton>
+								) : null}
+								{hasManualWorkflowControls ? (
+									<ConversationActionButton
+										label="Open manual workflow controls"
+										tooltip={`${workflowManualItems.length} workflow steps need attention`}
+										disabled={
+											activeTabIsHydrating ||
+											activeAdmissionClosed ||
+											Boolean(activeEditingMessageId) ||
+											workflowManualItems.length === 0
+										}
+										onClick={() => {
+											focusComposerForTab(activeTabId);
+										}}
+									>
+										<FiGitBranch size={20} />
+									</ConversationActionButton>
+								) : null}
+								<WorkflowRuntimeControls
+									group="workflow"
+									disabled={activeTabIsHydrating || activeAdmissionClosed || Boolean(activeEditingMessageId)}
+									execution={activeForegroundExecution}
+									turn={activeTurn}
+									actions={activeActions}
+									showAutomation={false}
+									automationHeld={automationHoldEnabled}
+									onToggleWorkflowPause={() => {
+										runSessionAction(toggleExecutionPause);
+									}}
+									onCancelExecution={() => {
+										requestStopResponseForTab(activeTabId);
+									}}
+									onToggleResponsePause={() => {
+										runSessionAction(toggleResponsePause);
+									}}
+									onStopResponse={() => {
+										requestStopTurnForTab(activeTabId);
+									}}
+									onToggleAutomation={() => {
+										runSessionAction(toggleAutomationHold);
+									}}
+								/>
+							</section>
 						) : null}
-						{activeWorkflowSnapshot ? (
-							<ConversationDetailsMenu
-								executions={activeWorkflowSnapshot.presentation.executions}
-								onInspectExecution={executionID => {
-									setExecutionDetails({ tabId: activeTabId, executionID });
-								}}
-								onOpenTriggers={
-									canManageWorkflowTriggers && activeTab?.sessionID
-										? () => {
-												setOpenTriggersKey(activeWorkflowTriggerKey);
-											}
-										: undefined
-								}
-							/>
-						) : null}
-						{workflowManualItems.length > 0 && !composerVisible ? (
-							<button
-								type="button"
-								className="btn btn-neutral btn-sm rounded-xl"
-								onClick={() => {
-									focusComposerForTab(activeTabId);
-								}}
-							>
-								Manual Workflow steps ({workflowManualItems.length})
-							</button>
-						) : null}
-						{showStopRunControl ? (
+
+						<section className="flex shrink-0 flex-col items-center gap-1" aria-label="Execution controls">
+							{hasSessionReviewControls ? (
+								<ConversationActionButton
+									label="Review pending requests"
+									tooltip={`${reviewItems.length} requests need attention`}
+									disabled={reviewItems.length === 0 || activeTabIsHydrating || activeAdmissionClosed}
+									onClick={() => {
+										setReviewOpen(true);
+									}}
+								>
+									<FiMessageSquare size={20} />
+								</ConversationActionButton>
+							) : null}
+							{hasSessionToolControls ? (
+								<ConversationActionButton
+									label="Open tool controls"
+									tooltip={
+										sideRunStatus ? `${sideRunStatus}. Open tool controls.` : 'No tools currently need attention'
+									}
+									disabled={
+										activeTabIsHydrating ||
+										activeAdmissionClosed ||
+										Boolean(activeEditingMessageId) ||
+										(activeSessionToolCalls.length === 0 && !hasContinuationAction)
+									}
+									onClick={() => {
+										focusComposerForTab(activeTabId);
+									}}
+								>
+									<FiTool size={20} />
+								</ConversationActionButton>
+							) : null}
 							<WorkflowRuntimeControls
-								execution={hasActiveForegroundExecution ? activeForegroundExecution : undefined}
-								turn={activeTurnComposerState.isActive ? activeTurn : undefined}
+								disabled={!showStopRunControl || activeAdmissionClosed}
+								execution={activeForegroundExecution}
+								turn={activeTurn}
 								actions={activeActions}
 								showAutomation={showAutomationRunControl}
 								automationHeld={automationHoldEnabled}
@@ -3183,54 +3263,48 @@ function ConversationAreaInner(
 									runSessionAction(toggleAutomationHold);
 								}}
 							/>
-						) : null}
 
-						<HoverTip
-							content={sideRunStatus ?? (composerVisible ? 'Disable composer' : 'Enable composer')}
-							placement="left"
-						>
-							<button
-								ref={composerToggleButtonRef}
-								type="button"
-								disabled={activeAdmissionClosed}
-								className="btn btn-md btn-circle btn-neutral p-2 disabled:cursor-not-allowed disabled:opacity-40"
-								onClick={() => {
-									if (!activeTabId) {
-										return;
-									}
-
-									if (composerVisible) {
-										setComposerVisibleForTab(activeTabId, false);
-										window.requestAnimationFrame(() => {
-											composerToggleButtonRef.current?.focus({ preventScroll: true });
-										});
-										return;
-									}
-
-									focusComposerForTab(activeTabId);
-								}}
-								aria-label={
-									sideRunStatus
-										? `${sideRunStatus}. ${composerVisible ? 'Disable composer' : 'Enable composer'}`
-										: composerVisible
-											? 'Disable composer'
-											: 'Enable composer'
-								}
-								aria-pressed={composerVisible}
+							<HoverTip
+								content={sideRunStatus ?? (composerVisible ? 'Disable composer' : 'Enable composer')}
+								placement="left"
 							>
-								{sideRunStatusIsRunning ? (
-									<span className="loading loading-spinner loading-sm" aria-hidden="true" />
-								) : composerVisible ? (
-									<FiMinimize2 size={24} />
-								) : (
-									<FiEdit size={24} />
-								)}
-							</button>
-						</HoverTip>
-					</section>
+								<button
+									ref={composerToggleButtonRef}
+									type="button"
+									disabled={!activeTabId || activeAdmissionClosed || activeTabIsHydrating}
+									className={conversationActionButtonClasses}
+									onClick={() => {
+										if (!activeTabId) {
+											return;
+										}
+
+										if (composerVisible) {
+											setComposerVisibleForTab(activeTabId, false);
+											window.requestAnimationFrame(() => {
+												composerToggleButtonRef.current?.focus({ preventScroll: true });
+											});
+											return;
+										}
+
+										focusComposerForTab(activeTabId);
+									}}
+									aria-label={
+										sideRunStatus
+											? `${sideRunStatus}. ${composerVisible ? 'Disable composer' : 'Enable composer'}`
+											: composerVisible
+												? 'Disable composer'
+												: 'Enable composer'
+									}
+									aria-pressed={composerVisible}
+								>
+									{composerVisible ? <FiMinimize2 size={24} /> : <FiEdit size={24} />}
+								</button>
+							</HoverTip>
+						</section>
+					</div>
 				</div>
 
-				<div className="pointer-events-none absolute inset-x-0 inset-y-3 z-20 flex items-end justify-center">
+				<div className="pointer-events-none absolute inset-y-3 right-16 left-0 z-20 flex items-end justify-center">
 					<div
 						ref={setComposerPanelElement}
 						role={composerVisible ? 'region' : undefined}
@@ -3518,7 +3592,7 @@ function ConversationAreaInner(
 
 			{canManageWorkflowTriggers && activeWorkflowSnapshot && activeTab?.sessionID ? (
 				<WorkflowTriggersModal
-					key={`triggers:${activeTab.sessionID}`}
+					key={`triggers:${activeWorkflowTriggerKey}`}
 					isOpen={triggersOpen}
 					sessionID={activeTab.sessionID}
 					snapshot={activeWorkflowSnapshot}

@@ -223,7 +223,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		canContinueWithoutDraft,
 		onExecutePendingTurnTools,
 		sessionToolCalls,
-		sessionToolOutputs: _sessionToolOutputs,
+		sessionToolOutputs,
 		onRunSessionToolCall,
 		onRetrySessionToolCall,
 		onSkipSessionToolCall,
@@ -449,6 +449,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		removedStandaloneAttachments.length > 0 ||
 		directoryGroups.length > 0 ||
 		toolOutputs.length > 0 ||
+		sessionToolOutputs.length > 0 ||
 		workflowResultSource !== undefined;
 
 	useEffect(() => {
@@ -2018,7 +2019,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 										<SessionToolActivityChips
 											runtimeCalls={[]}
-											runtimeOutputs={[]}
+											runtimeOutputs={sessionToolOutputs}
 											draftOutputs={toolOutputs}
 											onRunCall={onRunSessionToolCall}
 											onRetryCall={onRetrySessionToolCall}

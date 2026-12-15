@@ -621,7 +621,7 @@ function projectConversationMessage(
 			})
 			.filter(Boolean) ?? [];
 	const pendingOperationToolOutputs =
-		message.role === SessionMessageRole.Assistant
+		message.role === SessionMessageRole.Assistant && operationTurn && !sessionTurnIsActive(operationTurn)
 			? operationCalls.flatMap(call => {
 					const result = selectedToolResult(call);
 					if (!result || index.persistedToolResultIDs.has(result.id)) {
@@ -698,7 +698,12 @@ function operationStatus(operation: ModelOperation): Status {
 	}
 }
 
-function projectOperationFallback(turn: Turn, operation: ModelOperation): UIConversationMessage | undefined {
+function projectOperationFallback(
+	turn: Turn,
+	operation: ModelOperation,
+	snapshot: SessionSnapshot,
+	index: SessionTurnIndex
+): UIConversationMessage | undefined {
 	const status = operationStatus(operation);
 	const terminalOutcome =
 		(turn.state === SessionTurnState.Failed || turn.state === SessionTurnState.Cancelled) &&
@@ -723,6 +728,18 @@ function projectOperationFallback(turn: Turn, operation: ModelOperation): UIConv
 		.map(t => {
 			return uiToolCallFromSession(t, turn);
 		});
+	const terminalToolOutputs = !sessionTurnIsActive(turn)
+		? (turn.toolCalls ?? []).flatMap(call => {
+				if (call.originOperationID !== operation.id) {
+					return [];
+				}
+				const result = selectedToolResult(call);
+				if (!result || index.persistedToolResultIDs.has(result.id)) {
+					return [];
+				}
+				return [toolOutputFromResult(result, call, turn, snapshot, index.appsByTurnID.get(turn.id))];
+			})
+		: [];
 
 	return {
 		id: `session-stream:${turn.id}:${operation.id}`,
@@ -746,6 +763,7 @@ function projectOperationFallback(turn: Turn, operation: ModelOperation): UIConv
 				]
 			: undefined,
 		uiToolCalls: toolCalls?.length ? toolCalls : undefined,
+		uiToolOutputs: terminalToolOutputs.length > 0 ? terminalToolOutputs : undefined,
 	};
 }
 
@@ -823,6 +841,53 @@ function projectTerminalTurnOutcome(
 	};
 }
 
+/**
+ * Presentation only. Durable User/Tool result records remain authoritative.
+ * Assistant-owned provider results and terminal unconsumed results receive
+ * an input-side footer without creating a submitted user message.
+ */
+function toolResultPresentationRows(messages: UIConversationMessage[]): UIConversationMessage[] {
+	const inputResultIDs = new Set(
+		messages.flatMap(message =>
+			message.role === RoleEnum.User || message.role === RoleEnum.Tool
+				? (message.uiToolOutputs ?? []).map(output => output.id)
+				: []
+		)
+	);
+	const seenResultIDs = new Set(inputResultIDs);
+	const rows: UIConversationMessage[] = [];
+
+	for (const message of messages) {
+		rows.push(message);
+		if (message.role !== RoleEnum.Assistant) {
+			continue;
+		}
+
+		const outputs = (message.uiToolOutputs ?? []).filter(output => {
+			if (seenResultIDs.has(output.id)) {
+				return false;
+			}
+			seenResultIDs.add(output.id);
+			return true;
+		});
+		if (outputs.length === 0) {
+			continue;
+		}
+
+		rows.push({
+			id: `session-result-presentation:${message.id}`,
+			createdAt: message.createdAt,
+			role: RoleEnum.Tool,
+			status: Status.Completed,
+			modelOperationID: message.modelOperationID,
+			uiContent: '',
+			uiToolOutputs: outputs,
+		});
+	}
+
+	return rows;
+}
+
 export function projectSessionTurnTranscript(snapshot: SessionSnapshot, turn: Turn): UIConversationMessage[] {
 	const scopedSnapshot: SessionSnapshot = {
 		...snapshot,
@@ -844,7 +909,7 @@ export function projectSessionTurnTranscript(snapshot: SessionSnapshot, turn: Tu
 		);
 
 		if (!outputRecorded) {
-			const fallback = projectOperationFallback(turn, operation);
+			const fallback = projectOperationFallback(turn, operation, scopedSnapshot, index);
 			if (fallback) {
 				messages.push(fallback);
 			}
@@ -856,7 +921,7 @@ export function projectSessionTurnTranscript(snapshot: SessionSnapshot, turn: Tu
 		messages.push(terminal);
 	}
 
-	return messages;
+	return toolResultPresentationRows(messages);
 }
 
 function mutableConversationMessageIDs(snapshot: SessionSnapshot): Set<string> {
@@ -962,7 +1027,7 @@ export function projectSessionSnapshotToConversation(
 			);
 
 			if (!hasPersistedAssistant) {
-				const fallback = projectOperationFallback(turn, operation);
+				const fallback = projectOperationFallback(turn, operation, snapshot, ind);
 				if (fallback) {
 					messages.push(fallback);
 				}
@@ -993,7 +1058,7 @@ export function projectSessionSnapshotToConversation(
 		title: workflowSessionTitle(snapshot.session.title),
 		createdAt: snapshot.session.createdAt,
 		updatedAt: snapshot.session.updatedAt,
-		messages,
+		messages: toolResultPresentationRows(messages),
 	};
 
 	if (

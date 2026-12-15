@@ -30,10 +30,13 @@ import {
 } from '@/models/model_request_preferences';
 
 function includePreviousMessagesFromSession(configuration: SessionConfiguration): IncludePreviousMessages {
-	if (!configuration.history || configuration.history.all) {
-		return DefaultUIModelOption.includePreviousMessages;
+	if (configuration.history?.all === true) {
+		return 'all';
 	}
-	return Math.max(0, configuration.history.includePreviousUserTurns ?? 0);
+	const previousUserTurns = configuration.history?.includePreviousUserTurns;
+	return previousUserTurns === undefined
+		? DefaultUIModelOption.includePreviousMessages
+		: Math.max(0, previousUserTurns);
 }
 
 function unavailableModel(ref: ArtifactRef, revision?: number, digest?: string): UIModelOption {
@@ -99,6 +102,7 @@ export function useComposerContextState(): ComposerContextController {
 	const defaultModelRef = useRef<UIModelOption | null>(null);
 	const pendingConfigurationRef = useRef<SessionConfiguration | null>(null);
 	const modelIntentChangedRef = useRef(false);
+	const historyIntentChangedRef = useRef(false);
 
 	const setModelSelectionSource = useCallback((source: UIModelSelectionSource) => {
 		setModelSelectionSourceState(source);
@@ -129,6 +133,7 @@ export function useComposerContextState(): ComposerContextController {
 			};
 
 			applySelectedModel(restored);
+			historyIntentChangedRef.current = true;
 			setIncludePreviousMessagesState(includePreviousMessagesFromSession(configuration));
 			setHistorySelectionExplicit(
 				configuration.history?.all !== undefined || configuration.history?.includePreviousUserTurns !== undefined
@@ -197,8 +202,10 @@ export function useComposerContextState(): ComposerContextController {
 			}
 			const initialModel = applicationDefault ?? DefaultUIModelOption;
 			applySelectedModel(initialModel, false);
-			setIncludePreviousMessagesState(initialModel.includePreviousMessages);
-			setHistorySelectionExplicit(false);
+			if (!historyIntentChangedRef.current) {
+				setIncludePreviousMessagesState(initialModel.includePreviousMessages);
+				setHistorySelectionExplicit(false);
+			}
 		})();
 
 		return () => {
@@ -229,6 +236,7 @@ export function useComposerContextState(): ComposerContextController {
 	}, [applySelectedModel, setModelSelectionSource]);
 
 	const setIncludePreviousMessages = useCallback((value: IncludePreviousMessages) => {
+		historyIntentChangedRef.current = true;
 		setIncludePreviousMessagesState(value);
 		setHistorySelectionExplicit(true);
 	}, []);
@@ -297,6 +305,7 @@ export function useComposerContextState(): ComposerContextController {
 		pendingConfigurationRef.current = null;
 		const next = { ...(defaultModelRef.current ?? DefaultUIModelOption), requestPatch: undefined };
 		modelIntentChangedRef.current = false;
+		historyIntentChangedRef.current = false;
 		applySelectedModel(next, false);
 		setIncludePreviousMessagesState(next.includePreviousMessages);
 		setHistorySelectionExplicit(false);

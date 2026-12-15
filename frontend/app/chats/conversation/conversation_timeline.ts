@@ -87,16 +87,16 @@ function isVisibleConversationMessage(message: UIConversationMessage): boolean {
 		return true;
 	}
 
-	if (message.role !== RoleEnum.User) {
+	if (message.role !== RoleEnum.User && message.role !== RoleEnum.Tool) {
 		return false;
 	}
 
-	// Result-only continuation records remain available to message context
-	// lookup. They are not empty user-authored conversation bubbles.
+	// Result-only input records have a footer, not an empty text bubble.
 	return Boolean(
 		message.uiContent?.trim() ||
 		(message.attachmentHandles?.length ?? 0) > 0 ||
 		(message.attachments?.length ?? 0) > 0 ||
+		(message.uiToolOutputs?.length ?? 0) > 0 ||
 		message.error ||
 		message.status === Status.InProgress
 	);
@@ -166,6 +166,7 @@ export function projectBaseConversationTimeline(messages: UIConversationMessage[
 						occurredAt: message.createdAt,
 						message,
 						messageIndex,
+						tieBreaker: String(messageIndex).padStart(12, '0'),
 					},
 				]
 			: []

@@ -1,8 +1,47 @@
+import type { ButtonHTMLAttributes } from 'react';
+import { FiPause, FiPlay, FiSquare, FiZap, FiZapOff } from 'react-icons/fi';
+
+import { HoverTip } from '@/components/hover_tip';
+
 import type { Turn } from '@/appsdk/sessions/base';
 import type { WorkflowActionDescriptor, WorkflowExecution } from '@/appsdk/sessions/workflow';
 import { WorkflowActionKind, WorkflowActionOwner } from '@/appsdk/sessions/workflow';
+import { sessionTurnIsActive } from '@/chats/workflowsession/conversation_projection';
+import { workflowExecutionIsActive } from '@/chats/workflowsession/workflow_lifecycle';
+
+export const conversationActionButtonClasses =
+	'btn btn-md btn-circle btn-neutral size-10 min-h-10 shrink-0 p-2 shadow-none disabled:cursor-not-allowed disabled:opacity-40';
+
+interface ConversationActionButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+	label: string;
+	tooltip?: string;
+}
+
+export function ConversationActionButton({
+	label,
+	tooltip = label,
+	className = '',
+	children,
+	...props
+}: ConversationActionButtonProps) {
+	return (
+		<HoverTip content={tooltip} placement="left" wrapperElement="div" wrapperClassName="inline-flex shrink-0">
+			<button
+				{...props}
+				type="button"
+				className={`${conversationActionButtonClasses} ${className}`}
+				aria-label={label}
+				title={tooltip}
+			>
+				{children}
+			</button>
+		</HoverTip>
+	);
+}
 
 interface WorkflowRuntimeControlsProps {
+	group?: 'workflow' | 'execution';
+	disabled?: boolean;
 	execution?: WorkflowExecution;
 	turn?: Turn;
 	actions: readonly WorkflowActionDescriptor[];
@@ -16,6 +55,8 @@ interface WorkflowRuntimeControlsProps {
 }
 
 export function WorkflowRuntimeControls({
+	group = 'execution',
+	disabled = false,
 	execution,
 	turn,
 	actions,
@@ -53,86 +94,64 @@ export function WorkflowRuntimeControls({
 			)
 		: undefined;
 	const responseStop = turn ? actionFor(WorkflowActionOwner.Turn, WorkflowActionKind.CancelTurn, turn.id) : undefined;
-	const stopping = execution ? execution.controls.cancellationRequested : turn?.controls.cancellationRequested === true;
-	const primaryStop = execution ? executionStop : responseStop;
-	const hasMoreControls = Boolean(
-		executionPause || responsePause || (execution && responseStop) || (turn && showAutomation)
-	);
+	const executionActive = workflowExecutionIsActive(execution);
+	const turnActive = sessionTurnIsActive(turn);
+	const stopping = executionActive
+		? execution?.controls.cancellationRequested === true
+		: turn?.controls.cancellationRequested === true;
+	const primaryStop = executionActive ? executionStop : responseStop;
+	const stopLabel = stopping ? 'Stopping current work' : executionActive ? 'Stop workflow execution' : 'Stop response';
+	const workflowPauseLabel = execution?.controls.paused ? 'Resume workflow scheduling' : 'Pause workflow scheduling';
+	const responsePauseLabel = turn?.controls.paused ? 'Resume response' : 'Pause response';
+	const automationLabel = automationHeld
+		? 'Resume automatic tools and continuation'
+		: 'Hold automatic tools and continuation';
 
-	if (!primaryStop && !hasMoreControls && !stopping) {
-		return null;
+	if (group === 'workflow') {
+		return (
+			<ConversationActionButton
+				label={workflowPauseLabel}
+				tooltip={executionPause?.disabledReason ?? `${workflowPauseLabel}. Work already running can continue.`}
+				disabled={disabled || !executionActive || executionPause?.available !== true}
+				onClick={onToggleWorkflowPause}
+				aria-pressed={execution?.controls.paused === true}
+			>
+				{execution?.controls.paused ? <FiPlay size={20} /> : <FiPause size={20} />}
+			</ConversationActionButton>
+		);
 	}
 
 	return (
-		<div className="flex max-w-56 flex-col items-stretch gap-1 text-xs">
-			{primaryStop ? (
-				<button
-					type="button"
-					className="btn btn-neutral btn-sm rounded-xl"
-					disabled={!primaryStop.available || stopping}
-					title={
-						primaryStop.disabledReason || (execution ? 'Stop this workflow and its owned work' : 'Stop this response')
-					}
-					onClick={execution ? onCancelExecution : onStopResponse}
-				>
-					{stopping ? 'Stopping' : 'Stop'}
-				</button>
-			) : stopping ? (
-				<output className="text-base-content/70" aria-live="polite">
-					Stopping
-				</output>
-			) : null}
+		<div className="flex shrink-0 flex-col items-center gap-1">
+			<ConversationActionButton
+				label={stopLabel}
+				tooltip={primaryStop?.disabledReason ?? stopLabel}
+				disabled={disabled || primaryStop?.available !== true || stopping}
+				onClick={executionActive ? onCancelExecution : onStopResponse}
+				aria-busy={stopping}
+			>
+				<FiSquare size={20} />
+			</ConversationActionButton>
 
-			{hasMoreControls ? (
-				<details className="bg-base-200/95 rounded-xl p-2">
-					<summary className="cursor-pointer text-center">More controls</summary>
-					<div className="mt-2 space-y-2">
-						{executionPause ? (
-							<button
-								type="button"
-								className="btn btn-ghost btn-xs w-full rounded-lg"
-								disabled={!executionPause.available}
-								title={executionPause.disabledReason || 'Changes scheduling. Work already running can continue.'}
-								onClick={onToggleWorkflowPause}
-							>
-								{execution?.controls.paused ? 'Resume workflow scheduling' : 'Pause workflow scheduling'}
-							</button>
-						) : null}
-						{responsePause ? (
-							<button
-								type="button"
-								className="btn btn-ghost btn-xs w-full rounded-lg"
-								disabled={!responsePause.available}
-								title={responsePause.disabledReason}
-								onClick={onToggleResponsePause}
-							>
-								{turn?.controls.paused ? 'Resume response' : 'Pause response'}
-							</button>
-						) : null}
-						{execution && responseStop ? (
-							<button
-								type="button"
-								className="btn btn-ghost btn-xs w-full rounded-lg"
-								disabled={!responseStop.available || turn?.controls.cancellationRequested}
-								title={responseStop.disabledReason}
-								onClick={onStopResponse}
-							>
-								Stop current response only
-							</button>
-						) : null}
-						{turn && showAutomation ? (
-							<button
-								type="button"
-								className="btn btn-ghost btn-xs w-full rounded-lg"
-								disabled={stopping}
-								aria-pressed={automationHeld}
-								onClick={onToggleAutomation}
-							>
-								{automationHeld ? 'Resume automatic tools and continuation' : 'Hold automatic tools and continuation'}
-							</button>
-						) : null}
-					</div>
-				</details>
+			<ConversationActionButton
+				label={responsePauseLabel}
+				tooltip={responsePause?.disabledReason ?? responsePauseLabel}
+				disabled={disabled || !turnActive || responsePause?.available !== true}
+				onClick={onToggleResponsePause}
+				aria-pressed={turn?.controls.paused === true}
+			>
+				{turn?.controls.paused ? <FiPlay size={20} /> : <FiPause size={20} />}
+			</ConversationActionButton>
+
+			{showAutomation ? (
+				<ConversationActionButton
+					label={automationLabel}
+					disabled={disabled || !turnActive || stopping || turn?.controls.cancellationRequested === true}
+					aria-pressed={automationHeld}
+					onClick={onToggleAutomation}
+				>
+					{automationHeld ? <FiZapOff size={20} /> : <FiZap size={20} />}
+				</ConversationActionButton>
 			) : null}
 		</div>
 	);

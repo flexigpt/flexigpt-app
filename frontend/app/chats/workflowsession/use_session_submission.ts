@@ -93,11 +93,13 @@ function carryForwardToolOutputsForEdit(messages: UIConversationMessage[], messa
 			continue;
 		}
 
-		if (message.role === RoleEnum.User && observedAssistantResponse) {
+		if ((message.role === RoleEnum.User || message.role === RoleEnum.Tool) && observedAssistantResponse) {
 			for (const output of message.uiToolOutputs ?? []) {
 				outputsByID.set(output.id, output);
 			}
-			break;
+			if (message.role === RoleEnum.User) {
+				break;
+			}
 		}
 	}
 
@@ -269,6 +271,10 @@ export function useSendMessage({
 					hasWorkflowData: intent.input.data !== undefined,
 					hasWorkflowSelection: intent.workflowSelection !== undefined,
 					saveSessionDefaults,
+					history: intent.configuration.history,
+					sessionDefaultHistory: tab.sessionSnapshot?.session.defaults.history,
+					visibleMessageCount: tab.conversation.messages.length,
+					durableMessageCount: tab.sessionSnapshot?.session.conversation.messages.length,
 				});
 
 				const receipt = await workflowSessionManagementAPI.applySessionPreferencesAndSubmit(command);
@@ -348,6 +354,17 @@ export function useSendMessage({
 				defaults: submission.configuration,
 			});
 
+			chatTrace('continuation.input.requested', {
+				tabID,
+				sessionID: tab.sessionID,
+				turnID: turn.id,
+				history: submission.configuration.history,
+				turnDefaultHistory: turn.defaults.history,
+				priorContinuationHistory: turn.continuation.defaults?.history,
+				modelOperationCount: turn.modelOperations?.length ?? 0,
+				durableMessageCount: tab.sessionSnapshot.session.conversation.messages.length,
+			});
+
 			const stageReceipt = await workflowSessionManagementAPI.updateContinuationInput({
 				meta: workflowSessionBaseCommandMeta(turnSnapshot.base.sessionRevision, turn.revision),
 				sessionID: tab.sessionID,
@@ -404,6 +421,15 @@ export function useSendMessage({
 			if (snapshot.base.sessionID !== tab.sessionID || snapshot.base.turn.id !== selected.id) {
 				throw new Error('The continuation does not belong to this conversation.');
 			}
+
+			chatTrace('continuation.accepted.requested', {
+				tabID,
+				sessionID: tab.sessionID,
+				turnID: snapshot.base.turn.id,
+				turnDefaultHistory: snapshot.base.turn.defaults.history,
+				continuationHistory: snapshot.base.turn.continuation.defaults?.history,
+				modelOperationCount: snapshot.base.turn.modelOperations?.length ?? 0,
+			});
 
 			const receipt = await workflowSessionManagementAPI.continueTurn({
 				meta: workflowSessionBaseCommandMeta(snapshot.base.sessionRevision, snapshot.base.turn.revision),

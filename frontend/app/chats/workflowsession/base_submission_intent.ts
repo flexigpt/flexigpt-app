@@ -478,6 +478,7 @@ export async function buildBaseSessionSubmissionIntent(
 		activeSkills: skillOverrides.active,
 		mcp,
 	});
+	const history = payload.historySelection ?? payload.preservedConfiguration?.history;
 	const selectedModelArtifact = model.model
 		? artifactSelection(model.model, model.modelArtifactRevision, model.modelDefinitionDigest)
 		: undefined;
@@ -496,7 +497,7 @@ export async function buildBaseSessionSubmissionIntent(
 		mcp,
 		...(Object.keys(modelOverrides).length > 0 ? { modelOverrides } : {}),
 		...preservedCollections,
-		...(payload.historySelection ? { history: structuredClone(payload.historySelection) } : {}),
+		...(history === undefined ? {} : { history: structuredClone(history) }),
 	};
 	const sessionDefaultsConfiguration =
 		payload.modelSelectionSource === UIModelSelectionSource.Application

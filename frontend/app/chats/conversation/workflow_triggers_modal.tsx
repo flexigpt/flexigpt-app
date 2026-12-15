@@ -322,7 +322,7 @@ export function WorkflowTriggersModal({
 		};
 	}, [isOpen, sessionID]);
 
-	if (!isOpen || (entry !== undefined && entry.triggers.length === 0)) {
+	if (!isOpen) {
 		return null;
 	}
 

@@ -332,7 +332,7 @@ interface MessageToolOutputChipProps {
 }
 
 /**
- * Read-only chip for a tool result shown with the assistant's tool activity.
+ * Read-only chip for a tool result shown with an input message footer.
  * The details action opens the recorded output.
  */
 function MessageToolOutputChip({ output, fullWidth = false, onClick }: MessageToolOutputChipProps) {
@@ -637,8 +637,8 @@ interface MessageAttachmentsBarProps {
 
 /**
  * Read‑only toolbar under a message bubble:
- * - User messages show attachments and recorded send-time selections.
- * - Assistant messages show attachments, tool calls, and tool results.
+ * - Input messages show attachments, recorded selections, and tool results.
+ * - Assistant messages show attachments and tool calls.
  *
  * Uses compact dropdown chips similar to the composer, but without
  * any remove / edit actions.
@@ -659,7 +659,7 @@ export const MessageAttachmentsBar = memo(function MessageAttachmentsBar({
 }: MessageAttachmentsBarProps) {
 	const choices = isUser ? (toolChoices ?? []) : [];
 	const calls = isUser ? [] : (toolCalls ?? []);
-	const outputs = isUser ? [] : (toolOutputs ?? []);
+	const outputs = isUser ? (toolOutputs ?? []) : [];
 	const unavailableSelections = isUser ? (toolSelectionIssues ?? []) : [];
 
 	const normalToolChoices = choices.filter(c => c.toolType !== ToolStoreChoiceType.WebSearch);
