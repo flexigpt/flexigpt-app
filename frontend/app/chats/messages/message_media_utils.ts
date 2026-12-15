@@ -1,5 +1,5 @@
-import type { OutputUnion } from '@/spec/inference';
-import { ContentItemKind, OutputKind } from '@/spec/inference';
+import type { OutputUnion } from '@/appsdk/models/inference';
+import { ContentItemKind, OutputKind } from '@/appsdk/models/inference';
 
 export interface MessageMediaItem {
 	key: string;

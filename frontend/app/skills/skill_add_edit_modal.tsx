@@ -2,17 +2,6 @@ import type { SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { FiAlertCircle, FiFileText } from 'react-icons/fi';
 
-import type { ArtifactRef, StoreArtifact } from '@/spec/artifact';
-import type { PluginListItem } from '@/spec/plugin';
-import type {
-	ManagedSkillReplaceResult,
-	SkillArgument,
-	SkillDocumentInput,
-	StoreManagedSkillDocument,
-	StoreSkillListItem,
-} from '@/spec/skill';
-import { SkillInsert } from '@/spec/skill';
-
 import { skillManagementAPI } from '@/apis/baseapi';
 
 import type { DropdownItem } from '@/components/dropdown';
@@ -29,6 +18,16 @@ import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
 import { ModalSection } from '@/components/modal/modal_section';
 
+import type { ArtifactRef, StoreArtifact } from '@/appsdk/artifacts/artifact';
+import type { PluginListItem } from '@/appsdk/artifacts/plugin';
+import type {
+	ManagedSkillReplaceResult,
+	SkillArgument,
+	SkillDocumentInput,
+	StoreManagedSkillDocument,
+	StoreSkillListItem,
+} from '@/appsdk/skills/skill';
+import { SkillInsert } from '@/appsdk/skills/skill';
 import { canonicalSkillSource } from '@/skills/skill_artifact_source';
 import {
 	encodeSkillDocument,

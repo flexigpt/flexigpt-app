@@ -1,13 +1,12 @@
 import { Events } from '@wailsio/runtime';
 
-import type { AttachmentsDroppedPayload } from '@/spec/attachment';
-
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
 import type { IAttachmentsDropAPI } from '@/apis/interface';
 import { pathAttachmentsResultFromWails } from '@/apis/wailsapi/attachment_projection';
 import { GetPathsAsAttachments } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/app';
 
+import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/attachment';
 import { MAX_DIRECTORY_FILES_TO_SCAN } from '@/chats/composer/attachments/attachment_editor_utils';
 
 type DropTarget = (payload: AttachmentsDroppedPayload) => void;

@@ -1,7 +1,5 @@
 import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } from 'react';
 
-import type { ArtifactRef } from '@/spec/artifact';
-import type { AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { Continuation, SessionConfiguration, SessionInvocationDefaultsOverride } from '@/spec/session/base';
 import type { SessionID } from '@/spec/session/base_core';
 import type { UIModelOption } from '@/spec/session/ui_model';
@@ -24,6 +22,8 @@ import { chatTrace, chatTraceError } from '@/lib/chat_trace';
 
 import { normalizeSkillRefs } from '@/apis/skill_management';
 
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/attachment';
 import type { EditorAreaHandle } from '@/chats/composer/editor/editor_area';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { WorkflowSessionDraftSnapshot } from '@/chats/composer/workflows/use_workflow_draft';

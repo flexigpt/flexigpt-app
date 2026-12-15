@@ -1,91 +1,4 @@
 import type {
-	AgentCapabilityPlan,
-	AgentExportResult,
-	AgentImportCommitRequest,
-	AgentImportCommitResult,
-	AgentImportDestination,
-	AgentImportPreview,
-	AgentImportPreviewRequest,
-	AgentResolution,
-	AgentView,
-	ListAgentsRequest,
-} from '@/spec/agent';
-import type {
-	ArtifactRef,
-	ArtifactRootID,
-	ArtifactSourceID,
-	CapabilityPlan,
-	CapabilityTarget,
-	StoreArtifact,
-	StoreArtifactSourceSummary,
-} from '@/spec/artifact';
-import type {
-	Attachment,
-	AttachmentsDroppedPayload,
-	DirectoryAttachmentsResult,
-	FileFilter,
-	PathAttachmentsResult,
-} from '@/spec/attachment';
-import type {
-	ManagedMCPCreateRequest,
-	ManagedMCPCreateResult,
-	ManagedMCPPolicyUpsertRequest,
-	ManagedMCPPolicyUpsertResult,
-	ManagedMCPReplaceRequest,
-	ManagedMCPReplaceResult,
-	MCPAuthSettings,
-	MCPCompleteArgumentRequestBody,
-	MCPCompletionResult,
-	MCPGetPromptResponseBody,
-	MCPPluginPage,
-	MCPPolicyListItem,
-	MCPPolicyView,
-	MCPPromptPage,
-	MCPReadResourceResponseBody,
-	MCPResourcePage,
-	MCPResourceTemplatePage,
-	MCPRuntimeServerID,
-	MCPServerData,
-	MCPServerDetails,
-	MCPServerListItem,
-	MCPServerPage,
-	MCPServerRuntimeDetails,
-	MCPServerRuntimeSnapshot,
-	MCPServerSecretsView,
-	MCPSettings,
-	MCPToolCapabilityPage,
-} from '@/spec/mcp';
-import type {
-	DefaultModelSelection,
-	ManagedModelCreateRequest,
-	ManagedModelReplaceRequest,
-	ManagedModelResult,
-	ManagedProviderCreateRequest,
-	ManagedProviderReplaceRequest,
-	ManagedProviderResult,
-	ModelListItem,
-	ModelProviderListItem,
-	ModelProviderView,
-	ModelView,
-	ProviderAPIKeyStatus,
-	SaveModelSettingsRequest,
-	SaveProviderSettingsRequest,
-	SetProviderAPIKeyRequest,
-} from '@/spec/model';
-import type {
-	AddPluginArtifactMemberRequest,
-	AddPluginMemberRequest,
-	ArtifactPluginMembershipView,
-	CreatePluginRequest,
-	DeletePluginRequest,
-	PluginCapabilityPlan,
-	PluginDirectMembership,
-	PluginListItem,
-	PluginView,
-	RemovePluginMemberRequest,
-	UpdatePluginRequest,
-} from '@/spec/plugin';
-import type {
 	CancelTurnCommand,
 	CompleteCallAsErrorCommand,
 	ContinueTurnCommand,
@@ -170,7 +83,98 @@ import type {
 	WorkflowDestinationTargetChoice,
 	WorkflowSelectionRequest,
 } from '@/spec/session/workflow_base';
-import type { AppTheme, DebugSettings, SettingsSchema } from '@/spec/setting';
+
+import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/components/markdown/diff/unified_diff';
+import type { AppTheme, DebugSettings, SettingsSchema } from '@/components/settings/setting';
+
+import type {
+	AgentCapabilityPlan,
+	AgentExportResult,
+	AgentImportCommitRequest,
+	AgentImportCommitResult,
+	AgentImportDestination,
+	AgentImportPreview,
+	AgentImportPreviewRequest,
+	AgentResolution,
+	AgentView,
+	ListAgentsRequest,
+} from '@/appsdk/agents/agent';
+import type {
+	ArtifactRef,
+	ArtifactRootID,
+	ArtifactSourceID,
+	CapabilityPlan,
+	CapabilityTarget,
+	StoreArtifact,
+	StoreArtifactSourceSummary,
+} from '@/appsdk/artifacts/artifact';
+import type {
+	AddPluginArtifactMemberRequest,
+	AddPluginMemberRequest,
+	ArtifactPluginMembershipView,
+	CreatePluginRequest,
+	DeletePluginRequest,
+	PluginCapabilityPlan,
+	PluginDirectMembership,
+	PluginListItem,
+	PluginView,
+	RemovePluginMemberRequest,
+	UpdatePluginRequest,
+} from '@/appsdk/artifacts/plugin';
+import type {
+	Attachment,
+	AttachmentsDroppedPayload,
+	DirectoryAttachmentsResult,
+	FileFilter,
+	PathAttachmentsResult,
+} from '@/appsdk/contexts/attachment';
+import type { TextMaterialization } from '@/appsdk/contexts/text';
+import type {
+	ManagedMCPCreateRequest,
+	ManagedMCPCreateResult,
+	ManagedMCPPolicyUpsertRequest,
+	ManagedMCPPolicyUpsertResult,
+	ManagedMCPReplaceRequest,
+	ManagedMCPReplaceResult,
+	MCPAuthSettings,
+	MCPCompleteArgumentRequestBody,
+	MCPCompletionResult,
+	MCPGetPromptResponseBody,
+	MCPPluginPage,
+	MCPPolicyListItem,
+	MCPPolicyView,
+	MCPPromptPage,
+	MCPReadResourceResponseBody,
+	MCPResourcePage,
+	MCPResourceTemplatePage,
+	MCPRuntimeServerID,
+	MCPServerData,
+	MCPServerDetails,
+	MCPServerListItem,
+	MCPServerPage,
+	MCPServerRuntimeDetails,
+	MCPServerRuntimeSnapshot,
+	MCPServerSecretsView,
+	MCPSettings,
+	MCPToolCapabilityPage,
+} from '@/appsdk/mcps/mcp';
+import type {
+	DefaultModelSelection,
+	ManagedModelCreateRequest,
+	ManagedModelReplaceRequest,
+	ManagedModelResult,
+	ManagedProviderCreateRequest,
+	ManagedProviderReplaceRequest,
+	ManagedProviderResult,
+	ModelListItem,
+	ModelProviderListItem,
+	ModelProviderView,
+	ModelView,
+	ProviderAPIKeyStatus,
+	SaveModelSettingsRequest,
+	SaveProviderSettingsRequest,
+	SetProviderAPIKeyRequest,
+} from '@/appsdk/models/model';
 import type {
 	ArtifactSkillDetails,
 	ArtifactSkillFilter,
@@ -185,10 +189,8 @@ import type {
 	SkillPathRegistrationResult,
 	StoreManagedSkillDocument,
 	StoreSkillListItem,
-} from '@/spec/skill';
-import type { TextMaterialization } from '@/spec/text';
-import type { ResolvedToolView, ToolListItem, ToolView } from '@/spec/tool';
-import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/spec/unified_diff';
+} from '@/appsdk/skills/skill';
+import type { ResolvedToolView, ToolListItem, ToolView } from '@/appsdk/tools/tool';
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDefaultPolicyView,
@@ -202,7 +204,7 @@ import type {
 	WorkspaceRuntimeSelection,
 	WorkspaceSkillLoadPlan,
 	WorkspaceSourceExport,
-} from '@/spec/workspace';
+} from '@/appsdk/workspaces/workspace';
 
 export interface ILogger {
 	log(...args: unknown[]): void;

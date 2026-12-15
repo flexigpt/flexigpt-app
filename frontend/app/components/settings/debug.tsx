@@ -1,14 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { FiAlertCircle, FiAlertTriangle } from 'react-icons/fi';
 
-import type { DebugSettings } from '@/spec/setting';
-import { DebugLogLevel, DEFAULT_DEBUG_SETTINGS } from '@/spec/setting';
-
 import { getErrorMessage } from '@/lib/error_utils';
 
 import { settingstoreAPI } from '@/apis/baseapi';
 
+import type { DebugSettings } from '@/components/settings/setting';
 import { Dropdown } from '@/components/dropdown';
+import { DebugLogLevel, DEFAULT_DEBUG_SETTINGS } from '@/components/settings/setting';
 
 const LOG_LEVEL_OPTIONS: Array<{ value: DebugLogLevel; label: string }> = [
 	{ value: DebugLogLevel.Debug, label: 'Debug' },

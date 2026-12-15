@@ -1,31 +1,3 @@
-import type {
-	AgentCapabilityPlan,
-	AgentExportResult,
-	AgentImportCommitRequest,
-	AgentImportCommitResult,
-	AgentImportDestination,
-	AgentImportPreview,
-	AgentImportPreviewRequest,
-	AgentResolution,
-	AgentView,
-	ListAgentsRequest,
-} from '@/spec/agent';
-import type { ArtifactRef, ArtifactRootID } from '@/spec/artifact';
-import type {
-	AddPluginArtifactMemberRequest,
-	AddPluginMemberRequest,
-	CreatePluginRequest,
-	PluginCapabilityPlan,
-	PluginDirectMembership,
-	PluginListItem,
-	PluginView,
-	RemovePluginMemberRequest,
-	UpdatePluginRequest,
-} from '@/spec/plugin';
-import { AgentImportIssueSeverity, AgentImportRelationshipStatus, AgentSkillUseMode } from '@/spec/agent';
-import { CapabilityResolutionStatus, CapabilityTargetForm, CapabilityTargetProvenance } from '@/spec/artifact';
-import { MCPHTTPAuthMode, MCPInputKind, MCPTransportType } from '@/spec/mcp';
-
 import type { IAgentStoreAPI } from '@/apis/interface';
 import {
 	arrayField,
@@ -72,6 +44,38 @@ import {
 	SetDefaultAgent,
 	UpdateAgentPlugin,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/agentstorewrapper';
+
+import type {
+	AgentCapabilityPlan,
+	AgentExportResult,
+	AgentImportCommitRequest,
+	AgentImportCommitResult,
+	AgentImportDestination,
+	AgentImportPreview,
+	AgentImportPreviewRequest,
+	AgentResolution,
+	AgentView,
+	ListAgentsRequest,
+} from '@/appsdk/agents/agent';
+import type { ArtifactRef, ArtifactRootID } from '@/appsdk/artifacts/artifact';
+import type {
+	AddPluginArtifactMemberRequest,
+	AddPluginMemberRequest,
+	CreatePluginRequest,
+	PluginCapabilityPlan,
+	PluginDirectMembership,
+	PluginListItem,
+	PluginView,
+	RemovePluginMemberRequest,
+	UpdatePluginRequest,
+} from '@/appsdk/artifacts/plugin';
+import { AgentImportIssueSeverity, AgentImportRelationshipStatus, AgentSkillUseMode } from '@/appsdk/agents/agent';
+import {
+	CapabilityResolutionStatus,
+	CapabilityTargetForm,
+	CapabilityTargetProvenance,
+} from '@/appsdk/artifacts/artifact';
+import { MCPHTTPAuthMode, MCPInputKind, MCPTransportType } from '@/appsdk/mcps/mcp';
 
 function agentCapabilityPlanFromWails(value: unknown, operation: string): AgentCapabilityPlan {
 	const plan = value as Record<string, unknown>;

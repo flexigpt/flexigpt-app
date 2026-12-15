@@ -1,4 +1,10 @@
-import { CacheControlKind, CacheControlTTL, OutputFormatKind, OutputVerbosity, ReasoningLevel } from '@/spec/inference';
+import {
+	CacheControlKind,
+	CacheControlTTL,
+	OutputFormatKind,
+	OutputVerbosity,
+	ReasoningLevel,
+} from '@/appsdk/models/inference';
 
 const OUTPUT_FORMAT_DISPLAY_NAMES: Record<OutputFormatKind, string> = {
 	[OutputFormatKind.Text]: 'Text',

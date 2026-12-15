@@ -1,4 +1,4 @@
-import { getProviderSDKOptions } from '@/spec/provider_sdk';
+import { getProviderSDKOptions } from '@/appsdk/models/provider_sdk';
 
 export function providerSDKDropdownItems(
 	currentAdapter?: string

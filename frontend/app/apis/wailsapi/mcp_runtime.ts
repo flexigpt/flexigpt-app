@@ -1,27 +1,3 @@
-import type {
-	MCPCompleteArgumentRequestBody,
-	MCPCompletionResult,
-	MCPContent,
-	MCPDiscoveryPage,
-	MCPGetPromptResponseBody,
-	MCPPromptRef,
-	MCPReadResourceResponseBody,
-	MCPResourceRef,
-	MCPResourceTemplateRef,
-	MCPRuntimeServerID,
-	MCPServerRuntimeSnapshot,
-	MCPToolCapability,
-} from '@/spec/mcp';
-import {
-	MCPApprovalRule,
-	MCPAppVisibility,
-	MCPContentType,
-	MCPExecutionMode,
-	MCPServerStatus,
-	MCPTaskSupport,
-	MCPToolRisk,
-} from '@/spec/mcp';
-
 import type { IMCPRuntimeAPI } from '@/apis/interface';
 import { enumFromWails, fromWails, goBytesFromWails } from '@/apis/wailsapi/transport';
 import {
@@ -37,6 +13,30 @@ import {
 	ReadMCPResource,
 	RefreshMCPServer,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/mcpruntimewrapper';
+
+import type {
+	MCPCompleteArgumentRequestBody,
+	MCPCompletionResult,
+	MCPContent,
+	MCPDiscoveryPage,
+	MCPGetPromptResponseBody,
+	MCPPromptRef,
+	MCPReadResourceResponseBody,
+	MCPResourceRef,
+	MCPResourceTemplateRef,
+	MCPRuntimeServerID,
+	MCPServerRuntimeSnapshot,
+	MCPToolCapability,
+} from '@/appsdk/mcps/mcp';
+import {
+	MCPApprovalRule,
+	MCPAppVisibility,
+	MCPContentType,
+	MCPExecutionMode,
+	MCPServerStatus,
+	MCPTaskSupport,
+	MCPToolRisk,
+} from '@/appsdk/mcps/mcp';
 
 function runtimeSnapshotFromWails(value: unknown, operation: string): MCPServerRuntimeSnapshot {
 	const snapshot = value as MCPServerRuntimeSnapshot;

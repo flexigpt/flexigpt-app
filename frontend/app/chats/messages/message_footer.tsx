@@ -2,16 +2,15 @@ import type { ReactNode } from 'react';
 import { memo, useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { FiArrowDown, FiArrowUp, FiCode, FiEdit2 } from 'react-icons/fi';
 
-import type { InferenceUsage, ReasoningContent } from '@/spec/inference';
-
 import { CopyButton } from '@/components/copy_button';
 import { HoverTip } from '@/components/hover_tip';
 import { stripCustomMDFences } from '@/components/markdown/custom_md_utils';
-import { MessageDiffActions } from '@/components/markdown/message_diff_actions';
 
+import type { InferenceUsage, ReasoningContent } from '@/appsdk/models/inference';
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
 import { MessageDetailsModal } from '@/chats/messages/message_details_modal';
+import { MessageDiffActions } from '@/chats/messages/message_diff_actions';
 import { MessageStreamingStatus } from '@/chats/messages/message_streaming_status';
 import { getDebugDetailsMarkdown } from '@/chats/workflowsession/completion_output_projection';
 

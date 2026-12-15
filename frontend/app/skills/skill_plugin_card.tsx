@@ -14,10 +14,6 @@ import {
 	FiX,
 } from 'react-icons/fi';
 
-import type { PluginListItem } from '@/spec/plugin';
-import type { StoreSkillListItem } from '@/spec/skill';
-import { ArtifactState } from '@/spec/artifact';
-
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
 import type { SkillManagementPresentation } from '@/apis/skill_management';
@@ -44,8 +40,11 @@ import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
 
+import type { PluginListItem } from '@/appsdk/artifacts/plugin';
+import type { StoreSkillListItem } from '@/appsdk/skills/skill';
 import type { ManagedSkillEditorMode, ManagedSkillEditorSeed } from '@/skills/skill_add_edit_modal';
 import type { SkillManagementFilter } from '@/skills/skill_management_utils';
+import { ArtifactState } from '@/appsdk/artifacts/artifact';
 import { ManagedSkillEditorModal } from '@/skills/skill_add_edit_modal';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_subject';

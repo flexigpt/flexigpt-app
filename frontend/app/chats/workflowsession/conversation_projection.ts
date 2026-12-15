@@ -1,5 +1,3 @@
-import type { InputUnion, OutputUnion, ReasoningContent, ToolOutputItemUnion } from '@/spec/inference';
-import type { MCPContent } from '@/spec/mcp';
 import type {
 	ConversationMessage,
 	ModelOperation,
@@ -13,14 +11,16 @@ import type { UIConversation, UIConversationMessage } from '@/spec/session/ui_co
 import type { UIMCPAppRenderTarget } from '@/spec/session/ui_mcp';
 import type { UIToolCall, UIToolOutput } from '@/spec/session/ui_tool';
 import type { WorkflowActionDescriptor } from '@/spec/session/workflow';
-import { ContentItemKind, RoleEnum, Status } from '@/spec/inference';
 import { SessionMessageRole, SessionOperationState, SessionTurnState } from '@/spec/session/base';
 import { SessionToolCallState, SessionToolResultKind } from '@/spec/session/base_tool';
 import { UIToolCallStatus, UIToolOutputKind } from '@/spec/session/ui_tool';
-import { ToolStoreChoiceType } from '@/spec/tool';
 
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
+import type { MCPContent } from '@/appsdk/mcps/mcp';
+import type { InputUnion, OutputUnion, ReasoningContent, ToolOutputItemUnion } from '@/appsdk/models/inference';
+import { ContentItemKind, RoleEnum, Status } from '@/appsdk/models/inference';
+import { ToolStoreChoiceType } from '@/appsdk/tools/tool';
 import { deriveUIFieldsFromOutputUnion } from '@/chats/workflowsession/completion_output_projection';
 import { workflowSessionTitle } from '@/chats/workflowsession/conversation_labels';
 import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';

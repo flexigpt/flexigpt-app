@@ -1,10 +1,10 @@
 import type { UISelectedToolStoreChoice, UIToolCatalogEntry, UIToolStoreChoice } from '@/spec/session/ui_tool';
-import { ToolImplType, ToolStoreChoiceType } from '@/spec/tool';
 
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
 import { toolIdentityKey, uiToolChoiceFromCatalogEntry } from '@/apis/tool_management';
 
+import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/tools/tool';
 import { computeToolUserArgsStatus } from '@/chats/composer/tools/lib/tool_userargs_utils';
 
 export type WebSearchChoiceTemplate = Omit<UIToolStoreChoice, 'choiceID'> & {

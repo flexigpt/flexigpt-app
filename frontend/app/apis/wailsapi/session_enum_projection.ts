@@ -1,6 +1,3 @@
-import { AttachmentContentBlockMode, AttachmentKind, AttachmentReferenceKind } from '@/spec/attachment';
-import { CitationKind, ContentItemKind, ImageDetail, ToolType } from '@/spec/inference';
-import { ModelDefaultField } from '@/spec/model';
 import {
 	SessionAutomationHoldScope,
 	SessionConfigurationOwner,
@@ -42,6 +39,10 @@ import {
 	optionalEnumField,
 	projectWailsEnumSchema,
 } from '@/apis/wailsapi/enum_projection';
+
+import { AttachmentContentBlockMode, AttachmentKind, AttachmentReferenceKind } from '@/appsdk/contexts/attachment';
+import { CitationKind, ContentItemKind, ImageDetail, ToolType } from '@/appsdk/models/inference';
+import { ModelDefaultField } from '@/appsdk/models/model';
 
 const attachmentHandleEnumSchema = objectField({
 	mode: enumField(AttachmentContentBlockMode),

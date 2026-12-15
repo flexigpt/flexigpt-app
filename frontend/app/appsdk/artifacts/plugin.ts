@@ -8,7 +8,7 @@ import type {
 	CapabilityResolutionStatus,
 	CapabilityTarget,
 	StoreArtifact,
-} from '@/spec/artifact';
+} from '@/appsdk/artifacts/artifact';
 
 export enum PluginMembershipMode {
 	SingleType = 'single-type',

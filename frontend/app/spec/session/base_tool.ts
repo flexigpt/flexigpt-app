@@ -1,4 +1,3 @@
-import type { ToolOutputItemUnion, ToolType } from '@/spec/inference';
 import type {
 	AppInstanceID,
 	ModelOperationID,
@@ -10,6 +9,8 @@ import type {
 	ToolResultID,
 	WaitID,
 } from '@/spec/session/base_core';
+
+import type { ToolOutputItemUnion, ToolType } from '@/appsdk/models/inference';
 
 /**
  * BaseSession Tool, direct-Tool, and Tool-owned wait contracts.

@@ -1,5 +1,3 @@
-import type { ArtifactRef } from '@/spec/artifact';
-import type { Attachment, AttachmentHandle } from '@/spec/attachment';
 import type { InstructionOverride, SessionConfiguration, SessionHistorySelection } from '@/spec/session/base';
 import type { SessionArtifactSelection, SessionOpaqueJSON } from '@/spec/session/base_core';
 import type { UIAttachment } from '@/spec/session/ui_conversation';
@@ -18,7 +16,10 @@ import type {
 	WorkflowDestinationOverride,
 	WorkflowSelectionRequest,
 } from '@/spec/session/workflow_base';
-import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/spec/workspace';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { Attachment, AttachmentHandle } from '@/appsdk/contexts/attachment';
+import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/appsdk/workspaces/workspace';
 
 export interface EditorExternalMessage {
 	text: string;

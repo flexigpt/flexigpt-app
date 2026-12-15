@@ -2,10 +2,6 @@ import type { SubmitEventHandler } from 'react';
 import { useMemo, useState } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
-import type { ModelAuthentication, ModelConnection, ModelHeaderPatch, ModelProviderDocument } from '@/spec/model';
-import { ModelArtifactType, ModelAuthenticationMode } from '@/spec/model';
-import { getProviderSDKOption } from '@/spec/provider_sdk';
-
 import { getErrorMessage } from '@/lib/error_utils';
 import {
 	httpHeadersEqual,
@@ -34,6 +30,14 @@ import { ModalHeader } from '@/components/modal/modal_header';
 import { ModalSection } from '@/components/modal/modal_section';
 import { ReadOnlyValue } from '@/components/read_only_value';
 
+import type {
+	ModelAuthentication,
+	ModelConnection,
+	ModelHeaderPatch,
+	ModelProviderDocument,
+} from '@/appsdk/models/model';
+import { ModelArtifactType, ModelAuthenticationMode } from '@/appsdk/models/model';
+import { getProviderSDKOption } from '@/appsdk/models/provider_sdk';
 import { makeUniqueLogicalName, providerSDKDropdownItems } from '@/models/model_form_utils';
 import { ModelProviderModalMode, ProviderCredentialAction } from '@/models/model_management_types';
 import { parseProviderAuthentication, parseProviderConnection } from '@/models/model_provider_connection_utils';

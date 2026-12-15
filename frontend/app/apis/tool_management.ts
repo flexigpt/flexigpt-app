@@ -1,9 +1,4 @@
-import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
-import type { PluginListItem, PluginView } from '@/spec/plugin';
 import type { UIToolCatalogEntry, UIToolSelection, UIToolStoreChoice } from '@/spec/session/ui_tool';
-import type { ResolvedToolView, ToolListItem, ToolView } from '@/spec/tool';
-import { ArtifactState, CapabilityTargetForm } from '@/spec/artifact';
-import { toolListItemFromView as rawToolListItemFromView, ToolImplType, ToolStoreChoiceType } from '@/spec/tool';
 
 import { mapWithConcurrency, throwIfAborted } from '@/lib/async_utils';
 import { getErrorMessage } from '@/lib/error_utils';
@@ -11,6 +6,16 @@ import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
 import type { IToolStoreAPI } from '@/apis/interface';
+
+import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
+import type { PluginListItem, PluginView } from '@/appsdk/artifacts/plugin';
+import type { ResolvedToolView, ToolListItem, ToolView } from '@/appsdk/tools/tool';
+import { ArtifactState, CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
+import {
+	toolListItemFromView as rawToolListItemFromView,
+	ToolImplType,
+	ToolStoreChoiceType,
+} from '@/appsdk/tools/tool';
 
 export interface ToolPluginData {
 	plugin: PluginListItem;

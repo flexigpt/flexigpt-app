@@ -15,11 +15,6 @@ import {
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
-import type { ArtifactRef } from '@/spec/artifact';
-import type { PluginListItem } from '@/spec/plugin';
-import { ArtifactState } from '@/spec/artifact';
-import { SkillInsert } from '@/spec/skill';
-
 import { getPrimaryUserFacingLabel } from '@/lib/user_facing_presentation';
 
 import type { ComposerSkillCatalogItem } from '@/apis/skill_management';
@@ -52,12 +47,16 @@ import {
 	useSearchableMenuState,
 } from '@/components/searchmenu/searchable_menu_utils';
 
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { PluginListItem } from '@/appsdk/artifacts/plugin';
 import type { SystemInstructionSource } from '@/chats/composer/skills/prompt_utils';
 import type { ComposerAgentSkillContext } from '@/chats/composer/skills/use_agent_skill_context';
 import type { SystemPromptController } from '@/chats/composer/skills/use_system_prompt';
 import type { InstructionSourceDetails } from '@/skills/instruction_source_details_modal';
 import type { ManagedSkillEditorSeed } from '@/skills/skill_add_edit_modal';
 import type { SkillDetailsSubject } from '@/skills/skill_details_subject';
+import { ArtifactState } from '@/appsdk/artifacts/artifact';
+import { SkillInsert } from '@/appsdk/skills/skill';
 import { InstructionSourceDetailsModal } from '@/skills/instruction_source_details_modal';
 import { ManagedSkillEditorModal } from '@/skills/skill_add_edit_modal';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';

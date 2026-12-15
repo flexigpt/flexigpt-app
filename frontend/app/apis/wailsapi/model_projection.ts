@@ -1,11 +1,22 @@
+import {
+	arrayField,
+	enumField,
+	objectField,
+	optionalEnumField,
+	optionalEnumOrZeroField,
+	projectWailsEnumSchema,
+} from '@/apis/wailsapi/enum_projection';
+import { artifactFromWails } from '@/apis/wailsapi/list_item_projection';
+import { fromWails } from '@/apis/wailsapi/transport';
+
 import type {
 	DefaultModelSelection,
 	ModelListItem,
 	ModelProviderListItem,
 	ModelProviderView,
 	ModelView,
-} from '@/spec/model';
-import { ArtifactState } from '@/spec/artifact';
+} from '@/appsdk/models/model';
+import { ArtifactState } from '@/appsdk/artifacts/artifact';
 import {
 	CacheControlKind,
 	CacheControlTTL,
@@ -14,7 +25,7 @@ import {
 	ReasoningLevel,
 	ReasoningSummaryStyle,
 	ReasoningType,
-} from '@/spec/inference';
+} from '@/appsdk/models/inference';
 import {
 	DefaultModelSource,
 	ModelArtifactType,
@@ -27,18 +38,7 @@ import {
 	ModelToolChoiceParameterStyle,
 	ModelToolPolicyMode,
 	ModelToolType,
-} from '@/spec/model';
-
-import {
-	arrayField,
-	enumField,
-	objectField,
-	optionalEnumField,
-	optionalEnumOrZeroField,
-	projectWailsEnumSchema,
-} from '@/apis/wailsapi/enum_projection';
-import { artifactFromWails } from '@/apis/wailsapi/list_item_projection';
-import { fromWails } from '@/apis/wailsapi/transport';
+} from '@/appsdk/models/model';
 
 const artifactNameReferenceEnumSchema = objectField({
 	scope: optionalEnumField(ModelLookupScope),

@@ -21,15 +21,15 @@ import supersub from 'remark-supersub';
 
 import { backendAPI } from '@/apis/baseapi';
 
-import type { MessageDiffBlockSource } from '@/components/markdown/message_diff_inventory';
+import type { MessageDiffBlockSource } from '@/components/markdown/diff/diff_inventory';
+import { createMessageDiffInventoryPlugin } from '@/components/markdown/diff/diff_inventory';
+import { useMessageDiffScope } from '@/components/markdown/diff/diff_scope';
 import { remarkInlineCodeMath, sanitizeLaTeXOutsideFences } from '@/components/markdown/latex_utils';
 import { MarkdownCodeRenderer, MarkdownPreRenderer } from '@/components/markdown/markdown_code_renderer';
 import { MarkdownCodeRendererContext } from '@/components/markdown/markdown_code_renderer_context';
 import { MdErrorBoundary } from '@/components/markdown/markdown_error_boundary';
 import { MarkdownPresentationContext } from '@/components/markdown/markdown_presentation_context';
 import { MarkdownTable } from '@/components/markdown/markdown_table';
-import { createMessageDiffInventoryPlugin } from '@/components/markdown/message_diff_inventory';
-import { useMessageDiffScope } from '@/components/markdown/message_diff_scope';
 
 const strictSchema = {
 	...defaultSchema,

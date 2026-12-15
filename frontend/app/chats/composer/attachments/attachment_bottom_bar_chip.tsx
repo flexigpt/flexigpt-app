@@ -5,7 +5,6 @@ import { FiFolder, FiLink, FiPaperclip, FiUpload } from 'react-icons/fi';
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
-import type { AttachmentHandle } from '@/spec/attachment';
 import type { UIAttachment } from '@/spec/session/ui_conversation';
 import type { WorkflowEntryAttachmentDestination } from '@/spec/session/workflow_base';
 import { WorkflowAttachmentDestinationKind } from '@/spec/session/workflow_base';
@@ -23,6 +22,7 @@ import {
 import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_selected_panel';
 import { HoverTip } from '@/components/hover_tip';
 
+import type { AttachmentHandle } from '@/appsdk/contexts/attachment';
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
 import { attachmentIdentityKey } from '@/attachments/attachment_presentation';
 import { UrlAttachmentModal } from '@/chats/composer/attachments/attachment_url_modal';

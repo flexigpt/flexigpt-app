@@ -1,6 +1,3 @@
-import type { AppTheme, DebugSettings, SettingsSchema } from '@/spec/setting';
-import { DebugLogLevel, ThemeType } from '@/spec/setting';
-
 import type { ISettingStoreAPI } from '@/apis/interface';
 import type {
 	AppTheme as WailsAppTheme,
@@ -16,6 +13,9 @@ import {
 	SetAppTheme,
 	SetDebugSettings,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/settingstorewrapper';
+
+import type { AppTheme, DebugSettings, SettingsSchema } from '@/components/settings/setting';
+import { DebugLogLevel, ThemeType } from '@/components/settings/setting';
 
 interface WailsSettingsResponse {
 	Body: {

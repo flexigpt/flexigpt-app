@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
 import { FiCode } from 'react-icons/fi';
 
-import type { ReasoningContent } from '@/spec/inference';
-
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import { ModalActions } from '@/components/modal/modal_actions';
@@ -10,6 +8,7 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
+import type { ReasoningContent } from '@/appsdk/models/inference';
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
 import { MessageContentCard } from '@/chats/messages/message_content_card';
 import { messageWorkflowActivityLabel } from '@/chats/messages/message_workflow_activity';

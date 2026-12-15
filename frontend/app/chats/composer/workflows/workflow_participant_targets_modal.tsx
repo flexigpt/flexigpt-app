@@ -6,7 +6,6 @@ import type {
 	WorkflowBindingOption,
 	WorkflowSelectionRequest,
 } from '@/spec/session/workflow_base';
-import { artifactRefKey } from '@/spec/artifact';
 import {
 	WorkflowBindingTargetFamily,
 	WorkflowOptionAvailability,
@@ -25,6 +24,7 @@ import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
+import { artifactRefKey } from '@/appsdk/artifacts/artifact';
 
 interface WorkflowParticipantTargetsModalProps {
 	isOpen: boolean;

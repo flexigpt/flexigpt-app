@@ -1,9 +1,9 @@
-import type { ArtifactRef } from '@/spec/artifact';
-
 import type { AgentCatalogOption } from '@/apis/agent_management';
 
 import type { DefaultArtifactOption } from '@/components/managementui/default_artifact_control';
 import { DefaultArtifactControl } from '@/components/managementui/default_artifact_control';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 
 interface DefaultAgentControlProps {
 	agents: AgentCatalogOption[];

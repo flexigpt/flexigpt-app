@@ -1,10 +1,6 @@
 import { useCallback } from 'react';
 import { FiRefreshCw } from 'react-icons/fi';
 
-import type { PluginListItem } from '@/spec/plugin';
-import type { ToolListItem } from '@/spec/tool';
-import { pluginListItemFromPluginView } from '@/spec/plugin';
-
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
 import type { ToolPluginData } from '@/apis/tool_management';
@@ -17,6 +13,9 @@ import { ManagementPageHeader } from '@/components/managementui/management_page_
 import { ManagementResourceError } from '@/components/managementui/management_resource_error';
 import { PageFrame } from '@/components/page_frame';
 
+import type { PluginListItem } from '@/appsdk/artifacts/plugin';
+import type { ToolListItem } from '@/appsdk/tools/tool';
+import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';
 import { ToolPluginCard } from '@/tools/tool_plugin_card';
 
 // oxlint-disable-next-line no-restricted-exports

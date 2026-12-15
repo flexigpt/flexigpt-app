@@ -1,7 +1,3 @@
-import type { ArtifactRef } from '@/spec/artifact';
-import type { ArtifactSkillFilter, ArtifactSkillSummary, ResolvedArtifactSkill } from '@/spec/skill';
-import { SkillInsert } from '@/spec/skill';
-
 import type { ISkillAggregateAPI } from '@/apis/interface';
 import { enumFromWails, fromWails } from '@/apis/wailsapi/transport';
 import {
@@ -11,6 +7,10 @@ import {
 	ResolveArtifactSkill,
 	ResolveArtifactSkills,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/skillaggregatewrapper';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { ArtifactSkillFilter, ArtifactSkillSummary, ResolvedArtifactSkill } from '@/appsdk/skills/skill';
+import { SkillInsert } from '@/appsdk/skills/skill';
 
 export class WailsSkillAggregateAPI implements ISkillAggregateAPI {
 	async getArtifactSkillsPrompt(filter: ArtifactSkillFilter): Promise<string> {

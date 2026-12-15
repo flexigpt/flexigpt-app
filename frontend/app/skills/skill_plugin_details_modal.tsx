@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FiEye } from 'react-icons/fi';
 
-import type { PluginListItem } from '@/spec/plugin';
-import type { StoreSkillListItem } from '@/spec/skill';
-
 import { skillManagementAPI } from '@/apis/baseapi';
 
 import { Loader } from '@/components/loader';
@@ -15,6 +12,8 @@ import { ManagementPluginSource } from '@/components/managementui/management_plu
 import { StatusBadge } from '@/components/managementui/status_badge';
 import { ModalSection } from '@/components/modal/modal_section';
 
+import type { PluginListItem } from '@/appsdk/artifacts/plugin';
+import type { StoreSkillListItem } from '@/appsdk/skills/skill';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_subject';
 

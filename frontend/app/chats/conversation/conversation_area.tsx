@@ -14,7 +14,6 @@ import {
 } from 'react';
 import { FiChevronDown, FiChevronUp, FiEdit, FiMinimize2 } from 'react-icons/fi';
 
-import type { Attachment } from '@/spec/attachment';
 import type { ModelOperation, SessionConfiguration, Turn } from '@/spec/session/base';
 import type { UIConversationMessage } from '@/spec/session/ui_conversation';
 import type { UIToolCall } from '@/spec/session/ui_tool';
@@ -26,9 +25,6 @@ import type {
 	WorkflowTriggerRegistrationState,
 } from '@/spec/session/workflow';
 import type { WorkflowDestinationOverride, WorkflowSelectionRequest } from '@/spec/session/workflow_base';
-import { RoleEnum, Status } from '@/spec/inference';
-import { MCPExecutionMode } from '@/spec/mcp';
-import { ModelDefaultField } from '@/spec/model';
 import { SessionAutomationHoldScope, SessionOperationState } from '@/spec/session/base';
 import { UIToolCallStatus, UIToolOutputKind } from '@/spec/session/ui_tool';
 import { UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
@@ -48,6 +44,7 @@ import { ButtonScrollToBottom, ButtonScrollToTop } from '@/components/button_scr
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 import { HoverTip } from '@/components/hover_tip';
 
+import type { Attachment } from '@/appsdk/contexts/attachment';
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { WorkflowTimelineItem } from '@/chats/conversation/conversation_timeline';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
@@ -61,6 +58,9 @@ import type { MessageStreamingContext } from '@/chats/messages/message_streaming
 import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
 import type { WorkflowSessionCommandRetry } from '@/chats/workflowsession/command_dispatch';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
+import { MCPExecutionMode } from '@/appsdk/mcps/mcp';
+import { RoleEnum, Status } from '@/appsdk/models/inference';
+import { ModelDefaultField } from '@/appsdk/models/model';
 import { useInputRegistry } from '@/chats/composer/use_composer_registry';
 import { ConversationDetailsMenu } from '@/chats/conversation/conversation_details_menu';
 import { TabInputPane } from '@/chats/conversation/conversation_input_host';

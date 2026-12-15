@@ -17,26 +17,6 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, useMenuStore, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import type {
-	MCPAuthHealth,
-	MCPPromptRef,
-	MCPResourceRef,
-	MCPResourceTemplateRef,
-	MCPRuntimePromptSelection,
-	MCPRuntimeResourceTemplateSelection,
-	MCPRuntimeServerID,
-	MCPServerView,
-	MCPToolCapability,
-} from '@/spec/mcp';
-import {
-	getMCPStatusBadgeClass,
-	getMCPStatusLabel,
-	getMCPTransportLabel,
-	MCPAuthHealthState,
-	MCPHTTPAuthMode,
-	MCPServerStatus,
-	UIMCPCompletionRefType,
-} from '@/spec/mcp';
 import { MCPToolExposure } from '@/spec/session/base_mcp';
 
 import { mcpManagementAPI } from '@/apis/baseapi';
@@ -71,10 +51,30 @@ import {
 } from '@/components/searchmenu/searchable_menu_utils';
 
 import type {
+	MCPAuthHealth,
+	MCPPromptRef,
+	MCPResourceRef,
+	MCPResourceTemplateRef,
+	MCPRuntimePromptSelection,
+	MCPRuntimeResourceTemplateSelection,
+	MCPRuntimeServerID,
+	MCPServerView,
+	MCPToolCapability,
+} from '@/appsdk/mcps/mcp';
+import type {
 	MCPComposerServerOption,
 	MCPComposerServerSelection,
 	UseComposerMCPResult,
 } from '@/chats/composer/mcp/mcp_composer_types';
+import {
+	getMCPStatusBadgeClass,
+	getMCPStatusLabel,
+	getMCPTransportLabel,
+	MCPAuthHealthState,
+	MCPHTTPAuthMode,
+	MCPServerStatus,
+	UIMCPCompletionRefType,
+} from '@/appsdk/mcps/mcp';
 import {
 	mcpPromptKey,
 	mcpResourceKey,

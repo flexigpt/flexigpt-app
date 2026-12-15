@@ -1,4 +1,3 @@
-import type { ToolOutputItemUnion } from '@/spec/inference';
 import type {
 	CapturedInvocation,
 	ConversationBoundary,
@@ -52,6 +51,8 @@ import type {
 	WorkflowPreparationParticipant,
 	WorkflowSelectionRequest,
 } from '@/spec/session/workflow_base';
+
+import type { ToolOutputItemUnion } from '@/appsdk/models/inference';
 
 /**
  * Durable Workflow extension and unified BaseSession plus Workflow contracts.

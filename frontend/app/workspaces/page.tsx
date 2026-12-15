@@ -1,11 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { FiFolderPlus, FiSearch, FiX } from 'react-icons/fi';
 
-import type { ArtifactRef } from '@/spec/artifact';
-import type { WorkspaceDirectoryListItem, WorkspaceDirectoryView } from '@/spec/workspace';
-import { ArtifactState } from '@/spec/artifact';
-import { workspaceDirectoryListItemFromView } from '@/spec/workspace';
-
 import { throwIfAborted } from '@/lib/async_utils';
 import { omitManyKeys } from '@/lib/obj_utils';
 
@@ -24,6 +19,10 @@ import { ManagementResourceError } from '@/components/managementui/management_re
 import { ModalConfirmDialog } from '@/components/modal/modal_confirm_dialog';
 import { PageFrame } from '@/components/page_frame';
 
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { WorkspaceDirectoryListItem, WorkspaceDirectoryView } from '@/appsdk/workspaces/workspace';
+import { ArtifactState } from '@/appsdk/artifacts/artifact';
+import { workspaceDirectoryListItemFromView } from '@/appsdk/workspaces/workspace';
 import { WorkspaceDirectoryCard } from '@/workspaces/workspace_directory_card';
 import { WorkspaceDirectoryManagementModal } from '@/workspaces/workspace_directory_management_modal';
 import { WorkspaceDirectoryRegistrationModal } from '@/workspaces/workspace_directory_registration_modal';

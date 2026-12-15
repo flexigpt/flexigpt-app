@@ -1,11 +1,10 @@
-import type { ArtifactRef } from '@/spec/artifact';
-
 import { mcpManagementAPI, modelManagementAPI, textStoreAPI } from '@/apis/baseapi';
 
 import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
 import { ManagementDetailsModal } from '@/components/managementui/management_details_modal';
 import { ManagementJSONSource } from '@/components/managementui/management_json_source';
 
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromReference } from '@/skills/skill_details_subject';

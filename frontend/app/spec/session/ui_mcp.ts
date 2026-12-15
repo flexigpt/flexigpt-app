@@ -1,4 +1,15 @@
-import type { ArtifactRef } from '@/spec/artifact';
+import type {
+	AppInstanceID,
+	AppViewID,
+	SessionArtifactSelection,
+	SessionID,
+	SessionOpaqueJSON,
+	SessionRevision,
+	TurnID,
+} from '@/spec/session/base_core';
+import type { MCPToolExposure } from '@/spec/session/base_mcp';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type {
 	MCPApprovalRule,
 	MCPAppVisibility,
@@ -12,17 +23,7 @@ import type {
 	MCPRuntimeServerID,
 	MCPServerRuntimeSnapshot,
 	MCPTimestamp,
-} from '@/spec/mcp';
-import type {
-	AppInstanceID,
-	AppViewID,
-	SessionArtifactSelection,
-	SessionID,
-	SessionOpaqueJSON,
-	SessionRevision,
-	TurnID,
-} from '@/spec/session/base_core';
-import type { MCPToolExposure } from '@/spec/session/base_mcp';
+} from '@/appsdk/mcps/mcp';
 
 /**
  * Frontend runtime view. It is not a generated backend DTO.

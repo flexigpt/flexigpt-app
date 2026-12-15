@@ -1,19 +1,3 @@
-import type { CacheControlKind, JSONSchemaParam, OutputVerbosity } from '@/spec/inference';
-import type { ModelCapabilities, ModelDefaults } from '@/spec/model';
-import type { ProviderSDKType } from '@/spec/provider_sdk';
-import {
-	isOutputFormatKind,
-	isOutputVerbosity,
-	isReasoningLevel,
-	isReasoningSummaryStyle,
-	isReasoningType,
-	OutputFormatKind,
-	ReasoningLevel,
-	ReasoningSummaryStyle,
-	ReasoningType,
-} from '@/spec/inference';
-import { DEFAULT_REASONING_TOKENS } from '@/spec/model';
-
 import type { CacheControlTTLSelection } from '@/lib/model_cache_control_helpers';
 import { formatJSON, MAX_JSON_SCHEMA_INPUT_CHARS, tryParseJSONObject } from '@/lib/jsonschema_utils';
 import {
@@ -31,6 +15,22 @@ import {
 	supportsOutputVerbosity,
 } from '@/lib/model_capability_helpers';
 import { parseOptionalPositiveInteger } from '@/lib/number_utils';
+
+import type { CacheControlKind, JSONSchemaParam, OutputVerbosity } from '@/appsdk/models/inference';
+import type { ModelCapabilities, ModelDefaults } from '@/appsdk/models/model';
+import type { ProviderSDKType } from '@/appsdk/models/provider_sdk';
+import {
+	isOutputFormatKind,
+	isOutputVerbosity,
+	isReasoningLevel,
+	isReasoningSummaryStyle,
+	isReasoningType,
+	OutputFormatKind,
+	ReasoningLevel,
+	ReasoningSummaryStyle,
+	ReasoningType,
+} from '@/appsdk/models/inference';
+import { DEFAULT_REASONING_TOKENS } from '@/appsdk/models/model';
 
 export const OUTPUT_FORMAT_NONE = '__none__' as const;
 export const OUTPUT_VERBOSITY_NONE = '__none__' as const;

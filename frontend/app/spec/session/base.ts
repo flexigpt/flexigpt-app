@@ -1,16 +1,3 @@
-import type { ArtifactRef } from '@/spec/artifact';
-import type { AttachmentHandle, AttachmentReference } from '@/spec/attachment';
-import type {
-	CacheControlKind,
-	CacheControlTTL,
-	InferenceUsage,
-	OutputFormatKind,
-	OutputVerbosity,
-	ReasoningLevel,
-	ReasoningSummaryStyle,
-	ReasoningType,
-} from '@/spec/inference';
-import type { ModelDefaultField } from '@/spec/model';
 import type {
 	CommandID,
 	MessageID,
@@ -45,6 +32,20 @@ import type {
 } from '@/spec/session/base_tool';
 
 import type { JSONSchema } from '@/lib/jsonschema_utils';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { AttachmentHandle, AttachmentReference } from '@/appsdk/contexts/attachment';
+import type {
+	CacheControlKind,
+	CacheControlTTL,
+	InferenceUsage,
+	OutputFormatKind,
+	OutputVerbosity,
+	ReasoningLevel,
+	ReasoningSummaryStyle,
+	ReasoningType,
+} from '@/appsdk/models/inference';
+import type { ModelDefaultField } from '@/appsdk/models/model';
 
 /**
  * Durable BaseSession aggregate contracts.

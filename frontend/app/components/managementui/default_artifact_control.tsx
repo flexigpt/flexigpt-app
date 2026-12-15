@@ -1,6 +1,6 @@
-import type { ArtifactRef } from '@/spec/artifact';
-
 import { Dropdown } from '@/components/dropdown';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 
 const AUTOMATIC_KEY = '__automatic_default__';
 const UNAVAILABLE_KEY = '__unavailable_default__';

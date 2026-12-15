@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiPlus, FiRefreshCw } from 'react-icons/fi';
 
-import type { ArtifactRef } from '@/spec/artifact';
-
 import { getErrorMessage } from '@/lib/error_utils';
 
 import { usePendingActions } from '@/hooks/use_pending_actions';
@@ -22,6 +20,7 @@ import { ManagementPageContent } from '@/components/managementui/management_page
 import { ManagementPageHeader } from '@/components/managementui/management_page_header';
 import { PageFrame } from '@/components/page_frame';
 
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { ModelEditorSubmission } from '@/models/model_add_edit_modal';
 import type { ProviderEditorSubmission } from '@/models/model_provider_add_edit_modal';
 import { DefaultProviderControl } from '@/models/default_provider_control';

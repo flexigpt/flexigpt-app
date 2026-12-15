@@ -1,8 +1,8 @@
 import type { SessionSnapshot, Turn } from '@/spec/session/base';
 import type { WorkflowActionDescriptor } from '@/spec/session/workflow';
-import { RoleEnum, Status } from '@/spec/inference';
 import { WorkflowActionKind, WorkflowActionOwner } from '@/spec/session/workflow';
 
+import { RoleEnum, Status } from '@/appsdk/models/inference';
 import { ChatMessage } from '@/chats/messages/message';
 import { projectSessionTurnTranscript } from '@/chats/workflowsession/conversation_projection';
 import { getSessionTurnComposerState } from '@/chats/workflowsession/response_composer_state';

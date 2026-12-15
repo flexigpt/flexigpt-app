@@ -1,16 +1,3 @@
-import type { ArtifactRef } from '@/spec/artifact';
-import type {
-	WorkspaceArtifactView,
-	WorkspaceDefaultPolicyView,
-	WorkspaceDirectoryRef,
-	WorkspaceDirectoryView,
-	WorkspacePage,
-	WorkspacePageRequest,
-	WorkspaceSourceExport,
-} from '@/spec/workspace';
-import { ArtifactState } from '@/spec/artifact';
-import { WorkspaceDirectoryOrigin, WorkspaceSourceFormat } from '@/spec/workspace';
-
 import type { IWorkspaceStoreAPI } from '@/apis/interface';
 import {
 	artifactDiagnosticsFromWails,
@@ -33,6 +20,19 @@ import {
 	SetWorkspaceDirectoryArtifactEnabled,
 	SetWorkspaceDirectoryEnabled,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/workspacestorewrapper';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type {
+	WorkspaceArtifactView,
+	WorkspaceDefaultPolicyView,
+	WorkspaceDirectoryRef,
+	WorkspaceDirectoryView,
+	WorkspacePage,
+	WorkspacePageRequest,
+	WorkspaceSourceExport,
+} from '@/appsdk/workspaces/workspace';
+import { ArtifactState } from '@/appsdk/artifacts/artifact';
+import { WorkspaceDirectoryOrigin, WorkspaceSourceFormat } from '@/appsdk/workspaces/workspace';
 
 function projectWorkspaceDirectory(value: unknown, operation: string): WorkspaceDirectoryView {
 	const directory = value as WorkspaceDirectoryView;

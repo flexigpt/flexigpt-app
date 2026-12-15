@@ -1,4 +1,4 @@
-import type { ArtifactID, ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/spec/artifact';
+import type { ArtifactID, ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/artifacts/artifact';
 
 export type SessionID = string;
 export type TurnID = string;

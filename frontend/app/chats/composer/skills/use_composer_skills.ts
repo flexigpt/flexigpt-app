@@ -1,10 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import type { ArtifactRef } from '@/spec/artifact';
 import type { SessionArtifactSelection } from '@/spec/session/base_core';
-import { ArtifactState } from '@/spec/artifact';
-import { SkillInsert } from '@/spec/skill';
 
 import { getErrorMessage } from '@/lib/error_utils';
 import { resolveStateUpdate } from '@/lib/hook_utils';
@@ -14,6 +11,10 @@ import { useAsyncResource } from '@/hooks/use_async_resource';
 import type { ComposerSkillCatalogItem } from '@/apis/skill_management';
 import { skillManagementAPI } from '@/apis/baseapi';
 import { clampActiveSkillRefsToEnabled, normalizeSkillRefs, skillRefKey } from '@/apis/skill_management';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import { ArtifactState } from '@/appsdk/artifacts/artifact';
+import { SkillInsert } from '@/appsdk/skills/skill';
 
 interface WorkspaceSkillSelectionState {
 	workspaceSkillRefs?: ArtifactRef[];

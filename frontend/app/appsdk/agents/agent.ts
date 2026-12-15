@@ -6,9 +6,9 @@ import type {
 	ArtifactState,
 	CapabilityResolutionStatus,
 	CapabilityTarget,
-} from '@/spec/artifact';
-import type { MCPHTTPAuthMode, MCPInputKind, MCPTransportType } from '@/spec/mcp';
-import type { PluginView } from '@/spec/plugin';
+} from '@/appsdk/artifacts/artifact';
+import type { PluginView } from '@/appsdk/artifacts/plugin';
+import type { MCPHTTPAuthMode, MCPInputKind, MCPTransportType } from '@/appsdk/mcps/mcp';
 
 export enum AgentImportIssueSeverity {
 	Error = 'error',

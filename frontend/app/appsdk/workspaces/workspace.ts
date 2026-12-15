@@ -11,7 +11,7 @@ import type {
 	StoreArtifact,
 	StoreArtifactRoot,
 	StoreArtifactSourceSummary,
-} from '@/spec/artifact';
+} from '@/appsdk/artifacts/artifact';
 
 export enum WorkspaceDirectoryOrigin {
 	Default = 'default',

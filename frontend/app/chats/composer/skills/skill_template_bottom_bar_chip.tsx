@@ -5,11 +5,6 @@ import { FiAlertCircle, FiCheck, FiEye, FiFile, FiFilePlus, FiPaperclip } from '
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
-import type { PathAttachmentsResult } from '@/spec/attachment';
-import type { SkillArgument } from '@/spec/skill';
-import { ArtifactState } from '@/spec/artifact';
-import { SkillInsert } from '@/spec/skill';
-
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import type { ComposerSkillCatalogItem } from '@/apis/skill_management';
@@ -44,7 +39,11 @@ import {
 	useSearchableMenuState,
 } from '@/components/searchmenu/searchable_menu_utils';
 
+import type { PathAttachmentsResult } from '@/appsdk/contexts/attachment';
+import type { SkillArgument } from '@/appsdk/skills/skill';
 import type { LoadedSkillSource } from '@/skills/skill_artifact_source';
+import { ArtifactState } from '@/appsdk/artifacts/artifact';
+import { SkillInsert } from '@/appsdk/skills/skill';
 import { loadSkillArtifactSource } from '@/skills/skill_artifact_source';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromComposerSkill } from '@/skills/skill_details_subject';

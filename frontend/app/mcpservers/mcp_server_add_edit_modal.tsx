@@ -2,20 +2,6 @@ import type { ChangeEvent, SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertCircle, FiPlus, FiTrash2 } from 'react-icons/fi';
 
-import type { MCPPluginView, MCPServerDraft, MCPServerView, MCPStdioSecretDraft } from '@/spec/mcp';
-import {
-	getMCPApprovalRuleLabel,
-	getMCPExecutionModeLabel,
-	getMCPHTTPAuthModeLabel,
-	getMCPTransportLabel,
-	getMCPTrustLevelLabel,
-	MCPApprovalRule,
-	MCPExecutionMode,
-	MCPHTTPAuthMode,
-	MCPTransportType,
-	MCPTrustLevel,
-} from '@/spec/mcp';
-
 import { validateHTTPURLSecurity } from '@/lib/http_input_utils';
 import { validateSlug } from '@/lib/text_utils';
 
@@ -34,6 +20,20 @@ import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
 import { ModalSection } from '@/components/modal/modal_section';
+
+import type { MCPPluginView, MCPServerDraft, MCPServerView, MCPStdioSecretDraft } from '@/appsdk/mcps/mcp';
+import {
+	getMCPApprovalRuleLabel,
+	getMCPExecutionModeLabel,
+	getMCPHTTPAuthModeLabel,
+	getMCPTransportLabel,
+	getMCPTrustLevelLabel,
+	MCPApprovalRule,
+	MCPExecutionMode,
+	MCPHTTPAuthMode,
+	MCPTransportType,
+	MCPTrustLevel,
+} from '@/appsdk/mcps/mcp';
 
 interface AddEditMCPServerModalProps {
 	isOpen: boolean;

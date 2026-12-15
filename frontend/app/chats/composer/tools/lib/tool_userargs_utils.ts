@@ -1,5 +1,6 @@
 import type { UIToolUserArgsStatus } from '@/spec/session/ui_tool';
-import type { ToolJSONSchema } from '@/spec/tool';
+
+import type { ToolJSONSchema } from '@/appsdk/tools/tool';
 
 export function computeToolUserArgsStatus(
 	schema: ToolJSONSchema | undefined,

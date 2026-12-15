@@ -1,4 +1,4 @@
-import type { ArtifactRef } from '@/spec/artifact';
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 
 export interface ChatWorkflowStarter {
 	workflow?: ArtifactRef;

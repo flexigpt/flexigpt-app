@@ -1,13 +1,3 @@
-import type { ArtifactRef } from '@/spec/artifact';
-import type {
-	WorkspaceMCPServerLoadPlan,
-	WorkspacePromptPlan,
-	WorkspaceRuntimePlan,
-	WorkspaceRuntimeSelection,
-	WorkspaceSkillLoadPlan,
-} from '@/spec/workspace';
-import { WorkspaceInsertTarget, WorkspacePromptCompositionStatus } from '@/spec/workspace';
-
 import type { IWorkspaceRuntimeAPI } from '@/apis/interface';
 import {
 	artifactDiagnosticsFromWails,
@@ -21,6 +11,16 @@ import {
 	LoadWorkspaceSkills,
 	ResolveWorkspaceRuntimePlan,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/workspaceruntimewrapper';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type {
+	WorkspaceMCPServerLoadPlan,
+	WorkspacePromptPlan,
+	WorkspaceRuntimePlan,
+	WorkspaceRuntimeSelection,
+	WorkspaceSkillLoadPlan,
+} from '@/appsdk/workspaces/workspace';
+import { WorkspaceInsertTarget, WorkspacePromptCompositionStatus } from '@/appsdk/workspaces/workspace';
 
 function projectWorkspacePromptPlan(value: unknown, operation: string): WorkspacePromptPlan {
 	const plan = value as WorkspacePromptPlan;

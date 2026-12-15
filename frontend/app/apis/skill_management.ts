@@ -1,11 +1,29 @@
 import type {
+	InstructionSkillPreviewRequest,
+	InstructionSkillPreviewResult,
+	UserMessageSkillTemplatePreparationRequest,
+	UserMessageSkillTemplateResult,
+} from '@/spec/session/base';
+
+import { mapWithConcurrency, throwIfAborted } from '@/lib/async_utils';
+import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
+
+import type {
+	ISkillAggregateAPI,
+	ISkillStoreAPI,
+	IToolTargetResolver,
+	IWorkflowSessionHelperAPI,
+} from '@/apis/interface';
+import type { ModelManagementAPI, ModelManagementItem } from '@/apis/model_management';
+
+import type {
 	ArtifactRef,
 	ArtifactRootID,
 	ArtifactSourceID,
 	CapabilityPlan,
 	StoreArtifact,
 	StoreArtifactSourceSummary,
-} from '@/spec/artifact';
+} from '@/appsdk/artifacts/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
 	AddPluginMemberRequest,
@@ -17,13 +35,7 @@ import type {
 	PluginView,
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
-} from '@/spec/plugin';
-import type {
-	InstructionSkillPreviewRequest,
-	InstructionSkillPreviewResult,
-	UserMessageSkillTemplatePreparationRequest,
-	UserMessageSkillTemplateResult,
-} from '@/spec/session/base';
+} from '@/appsdk/artifacts/plugin';
 import type {
 	ArtifactSkillDetails,
 	ArtifactSkillFilter,
@@ -41,21 +53,10 @@ import type {
 	SkillResourceInfo,
 	StoreManagedSkillDocument,
 	StoreSkillListItem,
-} from '@/spec/skill';
-import type { ResolvedToolView } from '@/spec/tool';
-import { artifactRefKey, ArtifactState, CapabilityResolutionStatus } from '@/spec/artifact';
-import { SkillInsert } from '@/spec/skill';
-
-import { mapWithConcurrency, throwIfAborted } from '@/lib/async_utils';
-import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
-
-import type {
-	ISkillAggregateAPI,
-	ISkillStoreAPI,
-	IToolTargetResolver,
-	IWorkflowSessionHelperAPI,
-} from '@/apis/interface';
-import type { ModelManagementAPI, ModelManagementItem } from '@/apis/model_management';
+} from '@/appsdk/skills/skill';
+import type { ResolvedToolView } from '@/appsdk/tools/tool';
+import { artifactRefKey, ArtifactState, CapabilityResolutionStatus } from '@/appsdk/artifacts/artifact';
+import { SkillInsert } from '@/appsdk/skills/skill';
 
 export function skillRefKey(ref: ArtifactRef): string {
 	return artifactRefKey(ref);

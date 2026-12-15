@@ -14,8 +14,6 @@ import { FiAlertTriangle, FiCheck, FiEdit2, FiGitBranch, FiSend, FiSliders, FiTo
 import { useMenuStore, useStoreState } from '@ariakit/react';
 import { Plate, PlateContent } from 'platejs/react';
 
-import type { ArtifactRef } from '@/spec/artifact';
-import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/spec/attachment';
 import type { Continuation, SessionConfiguration } from '@/spec/session/base';
 import type { UIMCPConversationContext } from '@/spec/session/ui_mcp';
 import type {
@@ -27,8 +25,6 @@ import type {
 } from '@/spec/session/ui_tool';
 import type { WorkflowResultSourceReference, WorkflowSessionPreparationFailure } from '@/spec/session/workflow';
 import type { WorkflowEntryAttachmentDestination } from '@/spec/session/workflow_base';
-import type { ToolArgsTarget } from '@/spec/tool';
-import type { WorkspaceConversationSelection } from '@/spec/workspace';
 import { UIWorkflowAdditionalInputState } from '@/spec/session/ui_workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
@@ -42,6 +38,10 @@ import { toolIdentityKey } from '@/apis/tool_management';
 
 import { HoverTip } from '@/components/hover_tip';
 
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { AttachmentHandle, AttachmentsDroppedPayload } from '@/appsdk/contexts/attachment';
+import type { ToolArgsTarget } from '@/appsdk/tools/tool';
+import type { WorkspaceConversationSelection } from '@/appsdk/workspaces/workspace';
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { ComposerAgentSkillContext } from '@/chats/composer/skills/use_agent_skill_context';

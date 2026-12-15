@@ -6,7 +6,6 @@ import type {
 	WorkflowWorkItemID,
 	WorkflowWorkItemType,
 } from '@/spec/session/workflow';
-import { RoleEnum, Status } from '@/spec/inference';
 import {
 	WorkflowActivityVisibility,
 	WorkflowExecutionOutcomeKind,
@@ -14,6 +13,7 @@ import {
 } from '@/spec/session/workflow';
 
 import type { MessageMediaItem } from '@/chats/messages/message_media_utils';
+import { RoleEnum, Status } from '@/appsdk/models/inference';
 import { projectSessionSnapshotToConversation } from '@/chats/workflowsession/conversation_projection';
 
 export enum WorkflowTimelineActivityOrigin {

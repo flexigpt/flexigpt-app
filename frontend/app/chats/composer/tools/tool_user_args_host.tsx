@@ -1,11 +1,10 @@
 import type { Dispatch, SetStateAction } from 'react';
 
-import type { ToolArgsTarget } from '@/spec/tool';
-
 import type { ToolCatalogState } from '@/hooks/use_tool';
 
 import { toolIdentityKey } from '@/apis/tool_management';
 
+import type { ToolArgsTarget } from '@/appsdk/tools/tool';
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';

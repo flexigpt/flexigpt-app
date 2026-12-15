@@ -1,5 +1,5 @@
-import type { ArtifactRef } from '@/spec/artifact';
-import type { ToolListItem } from '@/spec/tool';
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { ToolListItem } from '@/appsdk/tools/tool';
 
 export interface ToolDetailsSubject {
 	ref: ArtifactRef;

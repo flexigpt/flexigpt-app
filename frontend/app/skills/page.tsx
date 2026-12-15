@@ -2,11 +2,6 @@ import type { SubmitEventHandler } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { FiFolder, FiFolderPlus, FiPlus, FiRefreshCw, FiSearch } from 'react-icons/fi';
 
-import type { PluginListItem } from '@/spec/plugin';
-import type { StoreSkillListItem } from '@/spec/skill';
-import { pluginListItemFromPluginView } from '@/spec/plugin';
-import { SkillInsert } from '@/spec/skill';
-
 import { throwIfAborted } from '@/lib/async_utils';
 import { getErrorMessage } from '@/lib/error_utils';
 
@@ -36,7 +31,11 @@ import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
 import { PageFrame } from '@/components/page_frame';
 
+import type { PluginListItem } from '@/appsdk/artifacts/plugin';
+import type { StoreSkillListItem } from '@/appsdk/skills/skill';
 import type { SkillManagementFilter } from '@/skills/skill_management_utils';
+import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';
+import { SkillInsert } from '@/appsdk/skills/skill';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_subject';
 import { SkillManagementInsertFilter, skillMatchesManagementFilter } from '@/skills/skill_management_utils';

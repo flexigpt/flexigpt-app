@@ -1,8 +1,7 @@
 import { FiPaperclip, FiX } from 'react-icons/fi';
 
-import type { AttachmentHandle } from '@/spec/attachment';
-import { ATTACHMENT_MODE_LABELS } from '@/spec/attachment';
-
+import type { AttachmentHandle } from '@/appsdk/contexts/attachment';
+import { ATTACHMENT_MODE_LABELS } from '@/appsdk/contexts/attachment';
 import { attachmentHandleKey } from '@/attachments/attachment_presentation';
 
 interface CapturedAttachmentChipsProps {

@@ -1,20 +1,20 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import type { ArtifactRef } from '@/spec/artifact';
-import type { ModelParam } from '@/spec/inference';
 import type { InstructionOverride, SessionConfiguration } from '@/spec/session/base';
-import {
-	ModelDefaultField,
-	PREVIOUS_CONVO_SYSTEM_PROMPT_IDENTITY_KEY,
-	PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID,
-} from '@/spec/model';
 import { SessionCollectionOverrideMode } from '@/spec/session/base_core';
 
 import { dedupeStringArray } from '@/lib/obj_utils';
 
 import { skillRefKey } from '@/apis/skill_management';
 
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { ModelParam } from '@/appsdk/models/inference';
 import type { SystemInstructionSource } from '@/chats/composer/skills/prompt_utils';
+import {
+	ModelDefaultField,
+	PREVIOUS_CONVO_SYSTEM_PROMPT_IDENTITY_KEY,
+	PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID,
+} from '@/appsdk/models/model';
 import { buildEffectiveSystemPrompt } from '@/chats/composer/skills/prompt_utils';
 import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 

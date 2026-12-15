@@ -1,7 +1,7 @@
-import type { Attachment, DirectoryOverflowInfo } from '@/spec/attachment';
 import type { UIAttachment } from '@/spec/session/ui_conversation';
-import { AttachmentContentBlockMode, AttachmentErrorReason, AttachmentKind } from '@/spec/attachment';
 
+import type { Attachment, DirectoryOverflowInfo } from '@/appsdk/contexts/attachment';
+import { AttachmentContentBlockMode, AttachmentErrorReason, AttachmentKind } from '@/appsdk/contexts/attachment';
 import { attachmentDisplayLabel } from '@/attachments/attachment_presentation';
 
 const MAX_SINGLE_ATTACHMENT_BYTES = 16 * 1024 * 1024; // 16 MiB

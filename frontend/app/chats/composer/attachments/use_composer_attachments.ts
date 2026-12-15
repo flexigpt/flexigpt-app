@@ -1,6 +1,12 @@
 import type { SetStateAction } from 'react';
 import { useCallback, useRef, useState } from 'react';
 
+import type { UIAttachment } from '@/spec/session/ui_conversation';
+
+import { resolveStateUpdate } from '@/lib/hook_utils';
+
+import { backendAPI } from '@/apis/baseapi';
+
 import type {
 	Attachment,
 	AttachmentContentBlockMode,
@@ -8,15 +14,9 @@ import type {
 	DirectoryAttachmentsResult,
 	DirectoryOverflowInfo,
 	PathAttachmentsResult,
-} from '@/spec/attachment';
-import type { UIAttachment } from '@/spec/session/ui_conversation';
-import { AttachmentKind } from '@/spec/attachment';
-
-import { resolveStateUpdate } from '@/lib/hook_utils';
-
-import { backendAPI } from '@/apis/baseapi';
-
+} from '@/appsdk/contexts/attachment';
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
+import { AttachmentKind } from '@/appsdk/contexts/attachment';
 import { attachmentIdentityKey } from '@/attachments/attachment_presentation';
 import {
 	buildUIAttachmentForLocalPath,

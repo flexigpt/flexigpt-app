@@ -2,10 +2,6 @@ import type { SubmitEventHandler } from 'react';
 import { useCallback, useState } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
-import type { ArtifactRef } from '@/spec/artifact';
-import type { MCPServerSetupView, MCPSetupSubmissionValue } from '@/spec/mcp';
-import { MCPInputKind } from '@/spec/mcp';
-
 import { throwIfAborted } from '@/lib/async_utils';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
@@ -23,6 +19,10 @@ import { ManagementResourceError } from '@/components/managementui/management_re
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { MCPServerSetupView, MCPSetupSubmissionValue } from '@/appsdk/mcps/mcp';
+import { MCPInputKind } from '@/appsdk/mcps/mcp';
 
 interface MCPInstallationSetupModalProps {
 	isOpen: boolean;

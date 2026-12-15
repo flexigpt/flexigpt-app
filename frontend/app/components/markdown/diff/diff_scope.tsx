@@ -4,12 +4,12 @@ import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, u
 
 import { getErrorMessage } from '@/lib/error_utils';
 
-import type { DiffApplyController, DiffApplyFileView } from '@/components/markdown/diff_apply_controller';
-import type { InteractiveDiffFile, ParsedInteractiveDiff } from '@/components/markdown/diff_apply_model';
-import type { MessageDiffBlockSource } from '@/components/markdown/message_diff_inventory';
-import { useDiffApplyController } from '@/components/markdown/diff_apply_controller';
-import { DiffApplyModal } from '@/components/markdown/diff_apply_modal';
-import { isDiffApplyOutcomeComplete, parseInteractiveDiff } from '@/components/markdown/diff_apply_model';
+import type { DiffApplyController, DiffApplyFileView } from '@/components/markdown/diff/diff_apply_controller';
+import type { InteractiveDiffFile, ParsedInteractiveDiff } from '@/components/markdown/diff/diff_apply_model';
+import type { MessageDiffBlockSource } from '@/components/markdown/diff/diff_inventory';
+import { useDiffApplyController } from '@/components/markdown/diff/diff_apply_controller';
+import { DiffApplyModal } from '@/components/markdown/diff/diff_apply_modal';
+import { isDiffApplyOutcomeComplete, parseInteractiveDiff } from '@/components/markdown/diff/diff_apply_model';
 
 interface MessageDiffBlock extends MessageDiffBlockSource {
 	parsed: ParsedInteractiveDiff;

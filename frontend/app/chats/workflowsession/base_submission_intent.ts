@@ -1,4 +1,3 @@
-import type { ArtifactRef } from '@/spec/artifact';
 import type {
 	ActiveSkillOverride,
 	ArtifactOverride,
@@ -11,9 +10,6 @@ import type {
 import type { SessionArtifactSelection } from '@/spec/session/base_core';
 import type { MCPServerOverride, MCPServerSelection } from '@/spec/session/base_mcp';
 import type { UIModelOption } from '@/spec/session/ui_model';
-import type { WorkspaceConversationResourceSelectionRef, WorkspaceRuntimePlan } from '@/spec/workspace';
-import { artifactRefKey } from '@/spec/artifact';
-import { ModelDefaultField } from '@/spec/model';
 import {
 	SessionActivityOverrideMode,
 	sessionArtifactKey,
@@ -27,7 +23,11 @@ import { areComparableValuesEqual } from '@/lib/obj_utils';
 
 import { toolIdentityKey } from '@/apis/tool_management';
 
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { WorkspaceConversationResourceSelectionRef, WorkspaceRuntimePlan } from '@/appsdk/workspaces/workspace';
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
+import { artifactRefKey } from '@/appsdk/artifacts/artifact';
+import { ModelDefaultField } from '@/appsdk/models/model';
 import { sessionUserInputFromAttachments } from '@/attachments/session_attachment_input';
 import {
 	sessionActiveSkillSelectionsFromOverrides,

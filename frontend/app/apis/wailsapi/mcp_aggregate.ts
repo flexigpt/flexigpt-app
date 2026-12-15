@@ -1,23 +1,3 @@
-import type { ArtifactRef } from '@/spec/artifact';
-import type {
-	ManagedMCPCreateRequest,
-	ManagedMCPCreateResult,
-	ManagedMCPPolicyUpsertRequest,
-	ManagedMCPPolicyUpsertResult,
-	ManagedMCPReplaceRequest,
-	ManagedMCPReplaceResult,
-	MCPAuthHealth,
-	MCPAuthStatus,
-	MCPOAuthAuthorization,
-	MCPRuntimeServerID,
-	MCPServerData,
-	MCPServerDetails,
-	MCPServerInstallationView,
-	MCPServerRuntimeDetails,
-	MCPServerRuntimeSnapshot,
-} from '@/spec/mcp';
-import { MCPAuthHealthState, MCPAuthState, MCPHTTPAuthMode, MCPServerStatus } from '@/spec/mcp';
-
 import type { IMCPAggregateAPI } from '@/apis/interface';
 import { artifactFromWails, pluginResultFromWails } from '@/apis/wailsapi/list_item_projection';
 import {
@@ -41,6 +21,26 @@ import {
 	SetMCPServerSecret,
 	UpdateMCPServer,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/mcpaggregatewrapper';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type {
+	ManagedMCPCreateRequest,
+	ManagedMCPCreateResult,
+	ManagedMCPPolicyUpsertRequest,
+	ManagedMCPPolicyUpsertResult,
+	ManagedMCPReplaceRequest,
+	ManagedMCPReplaceResult,
+	MCPAuthHealth,
+	MCPAuthStatus,
+	MCPOAuthAuthorization,
+	MCPRuntimeServerID,
+	MCPServerData,
+	MCPServerDetails,
+	MCPServerInstallationView,
+	MCPServerRuntimeDetails,
+	MCPServerRuntimeSnapshot,
+} from '@/appsdk/mcps/mcp';
+import { MCPAuthHealthState, MCPAuthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/mcp';
 
 export class WailsMCPAggregateAPI implements IMCPAggregateAPI {
 	async getMCPServer(server: ArtifactRef): Promise<MCPServerDetails> {

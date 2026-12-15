@@ -1,14 +1,13 @@
-import type { AgentCapabilityOccurrence } from '@/spec/agent';
-import type { ArtifactRef } from '@/spec/artifact';
-import { CapabilityTargetForm } from '@/spec/artifact';
-
 import { mcpManagementAPI, modelManagementAPI, textStoreAPI } from '@/apis/baseapi';
 
 import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
 import { ManagementDetailsModal } from '@/components/managementui/management_details_modal';
 import { ManagementJSONSource } from '@/components/managementui/management_json_source';
 
+import type { AgentCapabilityOccurrence } from '@/appsdk/agents/agent';
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';
+import { CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromReference } from '@/skills/skill_details_subject';
 import { ToolDetailsModal } from '@/tools/tool_details_modal';

@@ -2,10 +2,6 @@
 import { Application, Browser, Window } from '@wailsio/runtime';
 import { sprintf } from 'sprintf-js';
 
-import type { Attachment, DirectoryAttachmentsResult, FileFilter, PathAttachmentsResult } from '@/spec/attachment';
-import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/spec/unified_diff';
-import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/spec/unified_diff';
-
 import type { IBackendAPI, ILogger } from '@/apis/interface';
 import {
 	attachmentFromWails,
@@ -31,6 +27,16 @@ import {
 	Info as FrontendLogInfo,
 	Warn as FrontendLogWarn,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/logservice';
+
+import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/components/markdown/diff/unified_diff';
+import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/components/markdown/diff/unified_diff';
+
+import type {
+	Attachment,
+	DirectoryAttachmentsResult,
+	FileFilter,
+	PathAttachmentsResult,
+} from '@/appsdk/contexts/attachment';
 
 function stringifyLogArg(arg: unknown): string {
 	if (typeof arg === 'string') {

@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle } from 'react-icons/fi';
 
-import type { MCPContent } from '@/spec/mcp';
 import type { SessionToolResult } from '@/spec/session/base_tool';
-import { MCP_APP_HTML_MIME_TYPE, MCPContentType } from '@/spec/mcp';
 import { SessionToolCallSource, SessionToolResultKind } from '@/spec/session/base_tool';
 import { UIWorkflowSessionTurnObservationKind } from '@/spec/session/ui_workflow';
 
@@ -15,10 +13,12 @@ import { backendAPI, workflowSessionManagementAPI } from '@/apis/baseapi';
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 
+import type { MCPContent } from '@/appsdk/mcps/mcp';
 import type { MCPAppUIMessage } from '@/chats/mcpapps/mcp_app_events';
 import type { MCPAppModelContextUpdatePayload, MCPAppToolCallResult } from '@/chats/mcpapps/mcp_app_rpc_router';
 import type { JSONRPCResponse, MCPAppInstance } from '@/chats/mcpapps/mcp_app_types';
 import type { MCPAppUIResourceMeta } from '@/chats/mcpapps/mcp_apps_csp';
+import { MCP_APP_HTML_MIME_TYPE, MCPContentType } from '@/appsdk/mcps/mcp';
 import { dispatchMCPAppUIMessage } from '@/chats/mcpapps/mcp_app_events';
 import { buildMCPAppHostContext } from '@/chats/mcpapps/mcp_app_host_context';
 import { MCPAppPostMessageBridge } from '@/chats/mcpapps/mcp_app_postmessage_bridge';

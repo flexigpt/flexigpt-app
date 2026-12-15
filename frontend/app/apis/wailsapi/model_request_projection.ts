@@ -1,17 +1,17 @@
 import type {
-	ManagedModelCreateRequest,
-	ManagedModelReplaceRequest,
-	ManagedProviderCreateRequest,
-	ManagedProviderReplaceRequest,
-} from '@/spec/model';
-
-import type {
 	ManagedModelCreateRequest as WailsManagedModelCreateRequest,
 	ManagedModelReplaceRequest as WailsManagedModelReplaceRequest,
 	ManagedProviderCreateRequest as WailsManagedProviderCreateRequest,
 	ManagedProviderReplaceRequest as WailsManagedProviderReplaceRequest,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/model/models';
 import { toWails } from '@/apis/wailsapi/transport';
+
+import type {
+	ManagedModelCreateRequest,
+	ManagedModelReplaceRequest,
+	ManagedProviderCreateRequest,
+	ManagedProviderReplaceRequest,
+} from '@/appsdk/models/model';
 
 export function managedProviderCreateRequestToWails(
 	request: ManagedProviderCreateRequest

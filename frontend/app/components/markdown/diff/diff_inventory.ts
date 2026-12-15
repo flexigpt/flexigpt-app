@@ -1,5 +1,5 @@
 import { CustomMDLanguage } from '@/components/markdown/custom_md_utils';
-import { looksLikeInteractiveDiff } from '@/components/markdown/diff_apply_model';
+import { looksLikeInteractiveDiff } from '@/components/markdown/diff/diff_apply_model';
 
 export interface MessageDiffBlockSource {
 	id: string;

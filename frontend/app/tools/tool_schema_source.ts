@@ -1,4 +1,4 @@
-import type { ToolJSONSchema, ToolView } from '@/spec/tool';
+import type { ToolJSONSchema, ToolView } from '@/appsdk/tools/tool';
 
 export type ToolSchemaKind = 'input' | 'output';
 

@@ -7,8 +7,8 @@ import { useHighlight } from '@/hooks/use_highlight';
 import type { MermaidRenderStatus } from '@/components/markdown/mermaid_diagram_card';
 import { CopyButton } from '@/components/copy_button';
 import { DownloadButton } from '@/components/download_button';
-import { DiffApplyControl } from '@/components/markdown/diff_apply_control';
-import { looksLikeInteractiveDiff } from '@/components/markdown/diff_apply_model';
+import { DiffApplyControl } from '@/components/markdown/diff/diff_apply_control';
+import { looksLikeInteractiveDiff } from '@/components/markdown/diff/diff_apply_model';
 import { MermaidDiagram } from '@/components/markdown/mermaid_diagram_card';
 
 interface CodeProps {

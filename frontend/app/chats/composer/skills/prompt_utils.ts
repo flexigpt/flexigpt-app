@@ -1,5 +1,6 @@
-import type { ArtifactRef } from '@/spec/artifact';
 import type { InstructionOverride } from '@/spec/session/base';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 
 const SYSTEM_PROMPT_SEPARATOR = '\n---\n';
 

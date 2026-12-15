@@ -1,25 +1,3 @@
-import type { ArtifactRef, ArtifactRootID } from '@/spec/artifact';
-import type {
-	MCPPluginPage,
-	MCPPolicyListItem,
-	MCPPolicyView,
-	MCPServerListItem,
-	MCPServerPage,
-	MCPServerSecretsView,
-	MCPSettings,
-} from '@/spec/mcp';
-import type {
-	AddPluginArtifactMemberRequest,
-	AddPluginMemberRequest,
-	ArtifactPluginMembershipView,
-	CreatePluginRequest,
-	DeletePluginRequest,
-	PluginListItem,
-	PluginView,
-	RemovePluginMemberRequest,
-	UpdatePluginRequest,
-} from '@/spec/plugin';
-
 import type { IMCPStoreAPI } from '@/apis/interface';
 import {
 	artifactPluginMembershipFromWails,
@@ -50,6 +28,28 @@ import {
 	SetMCPPluginEnabled,
 	UpdateMCPPlugin,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/mcpstorewrapper';
+
+import type { ArtifactRef, ArtifactRootID } from '@/appsdk/artifacts/artifact';
+import type {
+	AddPluginArtifactMemberRequest,
+	AddPluginMemberRequest,
+	ArtifactPluginMembershipView,
+	CreatePluginRequest,
+	DeletePluginRequest,
+	PluginListItem,
+	PluginView,
+	RemovePluginMemberRequest,
+	UpdatePluginRequest,
+} from '@/appsdk/artifacts/plugin';
+import type {
+	MCPPluginPage,
+	MCPPolicyListItem,
+	MCPPolicyView,
+	MCPServerListItem,
+	MCPServerPage,
+	MCPServerSecretsView,
+	MCPSettings,
+} from '@/appsdk/mcps/mcp';
 
 export class WailsMCPStoreAPI implements IMCPStoreAPI {
 	async addMCPPluginMember(request: AddPluginMemberRequest): Promise<PluginView> {

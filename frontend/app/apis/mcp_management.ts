@@ -1,4 +1,28 @@
-import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
+import type { UIMCPRuntimeServerView } from '@/spec/session/ui_mcp';
+
+import type { PortableSource } from '@/lib/shareable_source';
+import { mapWithConcurrency } from '@/lib/async_utils';
+import { omitManyKeys } from '@/lib/obj_utils';
+import {
+	createPortableYAMLSource,
+	pluginShareableSourceDocument,
+	portableSourceFileName,
+} from '@/lib/shareable_source';
+import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
+
+import type { IMCPAggregateAPI, IMCPRuntimeAPI, IMCPStoreAPI, IToolTargetResolver } from '@/apis/interface';
+import type { ModelManagementAPI, ModelManagementItem } from '@/apis/model_management';
+
+import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
+import type {
+	AddPluginArtifactMemberRequest,
+	AddPluginMemberRequest,
+	ArtifactPluginMembershipView,
+	PluginListItem,
+	PluginView,
+	RemovePluginMemberRequest,
+	UpdatePluginRequest,
+} from '@/appsdk/artifacts/plugin';
 import type {
 	MCPAuthenticationDeclaration,
 	MCPAuthHealth,
@@ -31,19 +55,10 @@ import type {
 	MCPSetupSubmissionValue,
 	MCPStdioSecretDraft,
 	MCPToolCapability,
-} from '@/spec/mcp';
-import type {
-	AddPluginArtifactMemberRequest,
-	AddPluginMemberRequest,
-	ArtifactPluginMembershipView,
-	PluginListItem,
-	PluginView,
-	RemovePluginMemberRequest,
-	UpdatePluginRequest,
-} from '@/spec/plugin';
-import type { UIMCPRuntimeServerView } from '@/spec/session/ui_mcp';
-import type { ResolvedToolView } from '@/spec/tool';
-import { artifactRefKey, ArtifactState } from '@/spec/artifact';
+} from '@/appsdk/mcps/mcp';
+import type { ResolvedToolView } from '@/appsdk/tools/tool';
+import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
+import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';
 import {
 	getMCPServerAuthHealthStateBadgeClass,
 	getMCPServerAuthHealthStateLabel,
@@ -60,21 +75,7 @@ import {
 	MCPServerType,
 	MCPTransportType,
 	MCPTrustLevel,
-} from '@/spec/mcp';
-import { pluginListItemFromPluginView } from '@/spec/plugin';
-
-import type { PortableSource } from '@/lib/shareable_source';
-import { mapWithConcurrency } from '@/lib/async_utils';
-import { omitManyKeys } from '@/lib/obj_utils';
-import {
-	createPortableYAMLSource,
-	pluginShareableSourceDocument,
-	portableSourceFileName,
-} from '@/lib/shareable_source';
-import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
-
-import type { IMCPAggregateAPI, IMCPRuntimeAPI, IMCPStoreAPI, IToolTargetResolver } from '@/apis/interface';
-import type { ModelManagementAPI, ModelManagementItem } from '@/apis/model_management';
+} from '@/appsdk/mcps/mcp';
 
 const MANAGEMENT_PAGE_SIZE = 100;
 const MAX_MANAGEMENT_PAGE_HOPS = 10_000;

@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import type { ApplyUnifiedDiffDiagnostic } from '@/spec/unified_diff';
-
 import { getErrorMessage } from '@/lib/error_utils';
 
 import { backendAPI } from '@/apis/baseapi';
@@ -13,7 +11,8 @@ import type {
 	InteractiveDiffFile,
 	InteractiveDiffHunk,
 	ParsedInteractiveDiff,
-} from '@/components/markdown/diff_apply_model';
+} from '@/components/markdown/diff/diff_apply_model';
+import type { ApplyUnifiedDiffDiagnostic } from '@/components/markdown/diff/unified_diff';
 import {
 	buildInteractiveDiffRequest,
 	createDiffApplyOutcome,
@@ -22,7 +21,7 @@ import {
 	isDiffApplyOutcomeComplete,
 	MAX_INTERACTIVE_HUNK_PROBES,
 	normalizeInteractiveTargetPaths,
-} from '@/components/markdown/diff_apply_model';
+} from '@/components/markdown/diff/diff_apply_model';
 
 const EMPTY_PATHS: string[] = [];
 const REVIEW_CONCURRENCY = 3;

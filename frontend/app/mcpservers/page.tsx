@@ -1,19 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiPlus, FiSettings } from 'react-icons/fi';
 
-import type { ArtifactRef } from '@/spec/artifact';
-import type {
-	MCPAuthHealth,
-	MCPPluginView,
-	MCPServerDraft,
-	MCPServerRuntimeSnapshot,
-	MCPServerView,
-	MCPSettings,
-	MCPSetupSubmissionValue,
-} from '@/spec/mcp';
-import { artifactRefKey } from '@/spec/artifact';
-import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/spec/mcp';
-
 import { mapWithConcurrency } from '@/lib/async_utils';
 import { getErrorMessage } from '@/lib/error_utils';
 
@@ -29,6 +16,18 @@ import { ManagementPluginCreateModal } from '@/components/managementui/managemen
 import { ManagementResourceError } from '@/components/managementui/management_resource_error';
 import { PageFrame } from '@/components/page_frame';
 
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type {
+	MCPAuthHealth,
+	MCPPluginView,
+	MCPServerDraft,
+	MCPServerRuntimeSnapshot,
+	MCPServerView,
+	MCPSettings,
+	MCPSetupSubmissionValue,
+} from '@/appsdk/mcps/mcp';
+import { artifactRefKey } from '@/appsdk/artifacts/artifact';
+import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/mcp';
 import { MCPOAuthAuthorizationModal } from '@/mcpservers/mcp_oauth_authorization_modal';
 import { MCPPluginCard } from '@/mcpservers/mcp_plugin_card';
 import { MCPSettingsModal } from '@/mcpservers/mcp_settings_modal';

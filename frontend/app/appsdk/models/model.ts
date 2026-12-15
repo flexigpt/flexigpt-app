@@ -1,4 +1,12 @@
-import type { ArtifactDigest, ArtifactRef, ArtifactState, StoreArtifact, StoreArtifactAddress } from '@/spec/artifact';
+import type { JSONSchema } from '@/lib/jsonschema_utils';
+
+import type {
+	ArtifactDigest,
+	ArtifactRef,
+	ArtifactState,
+	StoreArtifact,
+	StoreArtifactAddress,
+} from '@/appsdk/artifacts/artifact';
 import type {
 	CacheControl,
 	CacheControlKind,
@@ -8,9 +16,7 @@ import type {
 	ReasoningLevel,
 	ReasoningSummaryStyle,
 	ReasoningType,
-} from '@/spec/inference';
-
-import type { JSONSchema } from '@/lib/jsonschema_utils';
+} from '@/appsdk/models/inference';
 
 export const PREVIOUS_CONVO_SYSTEM_PROMPT_IDENTITY_KEY = '__conversation__:previous-system-prompt';
 export const PREVIOUS_CONVO_SYSTEM_PROMPT_PLUGINID = '__conversation__';

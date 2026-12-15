@@ -1,3 +1,9 @@
+import { throwIfAborted } from '@/lib/async_utils';
+import { getErrorMessage } from '@/lib/error_utils';
+import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
+
+import type { IAgentStoreAPI } from '@/apis/interface';
+
 import type {
 	AgentCapabilityPlan,
 	AgentExportResult,
@@ -9,8 +15,8 @@ import type {
 	AgentResolution,
 	AgentView,
 	ListAgentsRequest,
-} from '@/spec/agent';
-import type { ArtifactRef, ArtifactRootID } from '@/spec/artifact';
+} from '@/appsdk/agents/agent';
+import type { ArtifactRef, ArtifactRootID } from '@/appsdk/artifacts/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
 	AddPluginMemberRequest,
@@ -21,14 +27,8 @@ import type {
 	PluginView,
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
-} from '@/spec/plugin';
-import { artifactRefKey, ArtifactState } from '@/spec/artifact';
-
-import { throwIfAborted } from '@/lib/async_utils';
-import { getErrorMessage } from '@/lib/error_utils';
-import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
-
-import type { IAgentStoreAPI } from '@/apis/interface';
+} from '@/appsdk/artifacts/plugin';
+import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
 
 export interface AgentPluginData {
 	plugin: PluginListItem;

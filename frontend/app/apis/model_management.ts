@@ -1,5 +1,14 @@
-import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
-import type { CacheControl, ModelParam, OutputParam, ReasoningParam } from '@/spec/inference';
+import type { UIModelOption } from '@/spec/session/ui_model';
+
+import { mapWithConcurrency } from '@/lib/async_utils';
+import { mergeModelCapabilities } from '@/lib/model_capability_helpers';
+import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
+
+import type { IModelAggregateAPI, IModelStoreAPI } from '@/apis/interface';
+import { ModelCatalogUnavailableError } from '@/apis/model_catalog_error';
+
+import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
+import type { CacheControl, ModelParam, OutputParam, ReasoningParam } from '@/appsdk/models/inference';
 import type {
 	DefaultModelSelection,
 	ManagedModelCreateRequest,
@@ -19,19 +28,11 @@ import type {
 	ProviderAPIKeyStatus,
 	SaveModelSettingsRequest,
 	SaveProviderSettingsRequest,
-} from '@/spec/model';
-import type { UIModelOption } from '@/spec/session/ui_model';
-import { ArtifactState, CapabilityTargetForm } from '@/spec/artifact';
-import { DefaultModelParams } from '@/spec/inference';
-import { ModelAuthenticationMode, ModelLookupScope } from '@/spec/model';
-import { getProviderSDKType } from '@/spec/provider_sdk';
-
-import { mapWithConcurrency } from '@/lib/async_utils';
-import { mergeModelCapabilities } from '@/lib/model_capability_helpers';
-import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
-
-import type { IModelAggregateAPI, IModelStoreAPI } from '@/apis/interface';
-import { ModelCatalogUnavailableError } from '@/apis/model_catalog_error';
+} from '@/appsdk/models/model';
+import { ArtifactState, CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
+import { DefaultModelParams } from '@/appsdk/models/inference';
+import { ModelAuthenticationMode, ModelLookupScope } from '@/appsdk/models/model';
+import { getProviderSDKType } from '@/appsdk/models/provider_sdk';
 
 export interface ModelProviderManagementItem {
 	list: ModelProviderListItem;

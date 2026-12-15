@@ -1,12 +1,3 @@
-import type {
-	OutputUnion,
-	ReasoningContent,
-	ToolCall,
-	ToolOutput,
-	ToolOutputItemUnion,
-	URLCitation,
-	WebSearchToolOutputItemUnion,
-} from '@/spec/inference';
 import type { UIMCPRuntimeToolSelection } from '@/spec/session/ui_mcp';
 import type {
 	UIToolCall,
@@ -16,15 +7,25 @@ import type {
 	UIToolSelectionIssue,
 	UIToolStoreChoice,
 } from '@/spec/session/ui_tool';
-import { CitationKind, ContentItemKind, ImageDetail, OutputKind } from '@/spec/inference';
 import { UIToolCallStatus, UIToolOutputKind } from '@/spec/session/ui_tool';
-import { ToolImplType, ToolStoreChoiceType, toolStoreChoiceTypeFromInference } from '@/spec/tool';
 
 import { buildJSONOrTextCodeBlock } from '@/lib/jsonschema_utils';
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
 import { isSkillsToolName } from '@/apis/skill_management';
 import { getPrettyToolName } from '@/apis/tool_management';
+
+import type {
+	OutputUnion,
+	ReasoningContent,
+	ToolCall,
+	ToolOutput,
+	ToolOutputItemUnion,
+	URLCitation,
+	WebSearchToolOutputItemUnion,
+} from '@/appsdk/models/inference';
+import { CitationKind, ContentItemKind, ImageDetail, OutputKind } from '@/appsdk/models/inference';
+import { ToolImplType, ToolStoreChoiceType, toolStoreChoiceTypeFromInference } from '@/appsdk/tools/tool';
 
 export function getDebugDetailsMarkdown(
 	debugObj?: unknown,

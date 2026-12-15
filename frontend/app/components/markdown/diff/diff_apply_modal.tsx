@@ -5,15 +5,15 @@ import { FiChevronRight, FiGitPullRequest, FiX } from 'react-icons/fi';
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import type { DropdownItem } from '@/components/dropdown';
-import type { DiffApplyController, DiffApplyFileView } from '@/components/markdown/diff_apply_controller';
-import type { DiffApplyOutcome } from '@/components/markdown/diff_apply_model';
+import type { DiffApplyController, DiffApplyFileView } from '@/components/markdown/diff/diff_apply_controller';
+import type { DiffApplyOutcome } from '@/components/markdown/diff/diff_apply_model';
 import { Dropdown } from '@/components/dropdown';
 import {
 	getInteractiveDiffTargetPath,
 	isNewInteractiveDiffFile,
 	MAX_INTERACTIVE_HUNK_PROBES,
-} from '@/components/markdown/diff_apply_model';
-import { renderDiagnosticsPanel, uniqueDiagnostics } from '@/components/markdown/diff_diagnostic';
+} from '@/components/markdown/diff/diff_apply_model';
+import { renderDiagnosticsPanel, uniqueDiagnostics } from '@/components/markdown/diff/diff_diagnostic';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';

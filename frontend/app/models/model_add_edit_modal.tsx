@@ -2,10 +2,6 @@ import type { SubmitEventHandler } from 'react';
 import { useMemo, useState } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
-import type { ModelCapabilities, ModelDocument } from '@/spec/model';
-import { ModelArtifactType, ModelLookupScope } from '@/spec/model';
-import { getProviderSDKType } from '@/spec/provider_sdk';
-
 import { getErrorMessage } from '@/lib/error_utils';
 import { mergeModelCapabilities } from '@/lib/model_capability_helpers';
 
@@ -28,7 +24,10 @@ import { ModalHeader } from '@/components/modal/modal_header';
 import { ModalSection } from '@/components/modal/modal_section';
 import { ReadOnlyValue } from '@/components/read_only_value';
 
+import type { ModelCapabilities, ModelDocument } from '@/appsdk/models/model';
 import type { ModelRuntimeDefaultsErrors, ModelRuntimeDefaultsForm } from '@/models/model_runtime_defaults';
+import { ModelArtifactType, ModelLookupScope } from '@/appsdk/models/model';
+import { getProviderSDKType } from '@/appsdk/models/provider_sdk';
 import { displayModelName, makeUniqueLogicalName } from '@/models/model_form_utils';
 import { ModelModalMode } from '@/models/model_management_types';
 import {

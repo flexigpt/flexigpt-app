@@ -13,7 +13,6 @@ import {
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
 import type { UIAttachment } from '@/spec/session/ui_conversation';
-import { AttachmentContentBlockMode } from '@/spec/attachment';
 
 import {
 	actionTriggerChipButtonClasses,
@@ -28,6 +27,7 @@ import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_se
 import { useSearchableMenuState } from '@/components/searchmenu/searchable_menu_utils';
 
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
+import { AttachmentContentBlockMode } from '@/appsdk/contexts/attachment';
 import {
 	attachmentDisplayLabel,
 	attachmentIdentityKey,

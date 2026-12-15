@@ -7,8 +7,8 @@ import type {
 	StoreArtifactAddress,
 	StoreArtifactSourceSummary,
 	StoreManagedPackageFile,
-} from '@/spec/artifact';
-import type { PluginView } from '@/spec/plugin';
+} from '@/appsdk/artifacts/artifact';
+import type { PluginView } from '@/appsdk/artifacts/plugin';
 
 export enum SkillInsert {
 	Instructions = 'instructions',

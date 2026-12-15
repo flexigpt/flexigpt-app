@@ -1,7 +1,5 @@
 import { FiCheck, FiEdit2, FiEye, FiTrash2 } from 'react-icons/fi';
 
-import { ArtifactState } from '@/spec/artifact';
-
 import { getErrorMessage } from '@/lib/error_utils';
 
 import { usePendingActions } from '@/hooks/use_pending_actions';
@@ -13,6 +11,8 @@ import { EnabledControl } from '@/components/managementui/enabled_control';
 import { ManagementItemCard } from '@/components/managementui/management_item_card';
 import { MetadataPill } from '@/components/managementui/metadata_pill';
 import { StatusBadge } from '@/components/managementui/status_badge';
+
+import { ArtifactState } from '@/appsdk/artifacts/artifact';
 
 interface ModelCardProps {
 	model: ModelManagementItem;

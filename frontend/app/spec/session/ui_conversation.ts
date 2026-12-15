@@ -1,10 +1,21 @@
-import type { ArtifactRef } from '@/spec/artifact';
+import type { OperationResolutionSummary } from '@/spec/session/base';
+import type { MCPAppContextUpdate } from '@/spec/session/base_mcp';
+import type { UIMCPConversationContext, UIMCPProviderToolMapping } from '@/spec/session/ui_mcp';
+import type {
+	UIToolCall,
+	UIToolOutput,
+	UIToolSelection,
+	UIToolSelectionIssue,
+	UIToolStoreChoice,
+} from '@/spec/session/ui_tool';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type {
 	Attachment,
 	AttachmentContentBlockMode,
 	AttachmentErrorReason,
 	AttachmentHandle,
-} from '@/spec/attachment';
+} from '@/appsdk/contexts/attachment';
 import type {
 	InferenceError,
 	InferenceUsage,
@@ -16,18 +27,8 @@ import type {
 	Status,
 	ToolChoice,
 	URLCitation,
-} from '@/spec/inference';
-import type { OperationResolutionSummary } from '@/spec/session/base';
-import type { MCPAppContextUpdate } from '@/spec/session/base_mcp';
-import type { UIMCPConversationContext, UIMCPProviderToolMapping } from '@/spec/session/ui_mcp';
-import type {
-	UIToolCall,
-	UIToolOutput,
-	UIToolSelection,
-	UIToolSelectionIssue,
-	UIToolStoreChoice,
-} from '@/spec/session/ui_tool';
-import type { WorkspaceConversationSelection, WorkspaceConversationUsage } from '@/spec/workspace';
+} from '@/appsdk/models/inference';
+import type { WorkspaceConversationSelection, WorkspaceConversationUsage } from '@/appsdk/workspaces/workspace';
 
 /**
  * UIAttachment is the composer-side shape; it extends the backend

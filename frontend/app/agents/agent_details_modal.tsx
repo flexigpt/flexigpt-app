@@ -1,9 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
-import type { AgentMCPSetupDescriptor, AgentResolution, AgentView } from '@/spec/agent';
-import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/spec/artifact';
-
 import { getErrorMessage } from '@/lib/error_utils';
 
 import { agentArtifactRef, agentDisplayName } from '@/apis/agent_management';
@@ -21,8 +18,10 @@ import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
 import { ModalSection } from '@/components/modal/modal_section';
 
+import type { AgentMCPSetupDescriptor, AgentResolution, AgentView } from '@/appsdk/agents/agent';
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';
 import { AgentDeclarations } from '@/agents/agent_declarations';
+import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
 import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';
 
 interface AgentDetailsModalProps {

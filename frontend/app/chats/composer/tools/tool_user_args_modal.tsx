@@ -2,8 +2,6 @@ import type { SubmitEventHandler } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertCircle, FiRefreshCcw, FiTool } from 'react-icons/fi';
 
-import type { ToolJSONSchema } from '@/spec/tool';
-
 import type { JSONObject } from '@/lib/jsonschema_utils';
 import { focusTextInputAtEnd } from '@/lib/focus_input';
 import {
@@ -23,6 +21,7 @@ import {
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
 
+import type { ToolJSONSchema } from '@/appsdk/tools/tool';
 import { MessageContentCard } from '@/chats/messages/message_content_card';
 
 interface ToolUserArgsModalProps {

@@ -15,18 +15,18 @@ import {
 
 import { Menu, MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { AttachmentHandle } from '@/spec/attachment';
 import type { OperationResolutionSummary } from '@/spec/session/base';
 import type { MCPAppContextUpdate } from '@/spec/session/base_mcp';
 import type { UIToolCall, UIToolOutput, UIToolSelectionIssue, UIToolStoreChoice } from '@/spec/session/ui_tool';
-import { AttachmentContentBlockMode, AttachmentKind } from '@/spec/attachment';
-import { MCPExecutionMode } from '@/spec/mcp';
 import { SessionToolCallSource } from '@/spec/session/base_tool';
-import { ToolStoreChoiceType } from '@/spec/tool';
 
 import { getPrettyToolName } from '@/apis/tool_management';
 
+import type { AttachmentHandle } from '@/appsdk/contexts/attachment';
 import type { MessageBarChipTone } from '@/chats/messages/message_bar_chip_utils';
+import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/contexts/attachment';
+import { MCPExecutionMode } from '@/appsdk/mcps/mcp';
+import { ToolStoreChoiceType } from '@/appsdk/tools/tool';
 import { attachmentHandleKey } from '@/attachments/attachment_presentation';
 import {
 	getAttachmentContentBlockModeLabel,

@@ -4,10 +4,6 @@ import { FiAlertCircle, FiCheck, FiEdit, FiFolderPlus, FiRefreshCw, FiX } from '
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
-import type { ArtifactRef } from '@/spec/artifact';
-import { ArtifactState } from '@/spec/artifact';
-import { WorkspaceDirectoryOrigin } from '@/spec/workspace';
-
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -23,12 +19,15 @@ import { HoverTip } from '@/components/hover_tip';
 import { SearchableMenuInput } from '@/components/searchmenu/searchable_menu';
 import { useSearchableMenuState } from '@/components/searchmenu/searchable_menu_utils';
 
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type {
 	ComposerWorkspaceCandidate,
 	ComposerWorkspaceController,
 } from '@/chats/composer/workspaces/use_composer_workspace';
 import type { WorkspaceMCPSetupRequest } from '@/chats/composer/workspaces/workspace_selection_modal';
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
+import { ArtifactState } from '@/appsdk/artifacts/artifact';
+import { WorkspaceDirectoryOrigin } from '@/appsdk/workspaces/workspace';
 import { WorkspaceDirectorySelectionModal } from '@/chats/composer/workspaces/workspace_selection_modal';
 import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';

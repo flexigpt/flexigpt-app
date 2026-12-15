@@ -1,9 +1,3 @@
-import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
-import type { PluginListItem, PluginView } from '@/spec/plugin';
-import type { ResolvedToolView, ToolImplementationView, ToolListItem, ToolView } from '@/spec/tool';
-import { CapabilityTargetForm } from '@/spec/artifact';
-import { ToolImplType, ToolStoreChoiceType } from '@/spec/tool';
-
 import type { IToolStoreAPI } from '@/apis/interface';
 import type { CapabilityTarget as WailsCapabilityTarget } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/internal/llmartifactory-go/core/composition/models';
 import {
@@ -24,6 +18,12 @@ import {
 	SetToolEnabled,
 	SetToolPluginEnabled,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/toolstorewrapper';
+
+import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
+import type { PluginListItem, PluginView } from '@/appsdk/artifacts/plugin';
+import type { ResolvedToolView, ToolImplementationView, ToolListItem, ToolView } from '@/appsdk/tools/tool';
+import { CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
+import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/tools/tool';
 
 function toolViewFromWails(value: unknown, operation: string): ToolView {
 	const tool = value as ToolView & Record<string, unknown>;

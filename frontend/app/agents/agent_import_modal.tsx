@@ -1,10 +1,6 @@
 import { useMemo, useState } from 'react';
 import { FiAlertCircle, FiCheck, FiFileText, FiUpload } from 'react-icons/fi';
 
-import type { AgentImportCommitResult, AgentImportDestination, AgentImportPreview } from '@/spec/agent';
-import { AgentImportIssueSeverity } from '@/spec/agent';
-import { artifactRefKey } from '@/spec/artifact';
-
 import { getErrorMessage } from '@/lib/error_utils';
 
 import { agentManagementAPI, backendAPI } from '@/apis/baseapi';
@@ -21,7 +17,10 @@ import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
 import { ModalSection } from '@/components/modal/modal_section';
 
+import type { AgentImportCommitResult, AgentImportDestination, AgentImportPreview } from '@/appsdk/agents/agent';
 import { formatDateish, getAgentRelationshipBadgeClass } from '@/agents/agent_management_utils';
+import { AgentImportIssueSeverity } from '@/appsdk/agents/agent';
+import { artifactRefKey } from '@/appsdk/artifacts/artifact';
 
 interface AgentImportModalProps {
 	isOpen: boolean;

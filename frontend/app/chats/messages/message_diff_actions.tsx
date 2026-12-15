@@ -3,19 +3,19 @@ import { FiAlertTriangle, FiChevronUp, FiLoader, FiSquare } from 'react-icons/fi
 
 import { Popover, PopoverDisclosure, usePopoverStore, useStoreState } from '@ariakit/react';
 
-import type { MessageDiffRow } from '@/components/markdown/message_diff_scope';
+import type { MessageDiffRow } from '@/components/markdown/diff/diff_scope';
 import {
 	DiffApplyActions,
 	getDiffActionButtonClassName,
 	getDiffFilePresentation,
-} from '@/components/markdown/diff_apply_actions';
-import { getInteractiveDiffTargetPath, isDiffApplyOutcomeComplete } from '@/components/markdown/diff_apply_model';
+} from '@/components/markdown/diff/diff_apply_actions';
+import { getInteractiveDiffTargetPath, isDiffApplyOutcomeComplete } from '@/components/markdown/diff/diff_apply_model';
 import {
 	getMessageDiffRows,
 	getMessageDiffSummary,
 	useMessageDiffScope,
 	useMessageDiffSnapshot,
-} from '@/components/markdown/message_diff_scope';
+} from '@/components/markdown/diff/diff_scope';
 
 function getRowPath(row: MessageDiffRow): string {
 	if (row.file.id === 'unsplit-section') {

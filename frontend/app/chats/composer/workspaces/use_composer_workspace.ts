@@ -1,8 +1,16 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import type { ArtifactRef, CapabilityOccurrence } from '@/spec/artifact';
 import type { ArtifactOverride, WorkspaceSelectionIntent } from '@/spec/session/base';
 import type { MCPServerOverride } from '@/spec/session/base_mcp';
+import { SessionCollectionOverrideMode } from '@/spec/session/base_core';
+
+import { throwIfAborted } from '@/lib/async_utils';
+
+import { useAsyncResource } from '@/hooks/use_async_resource';
+
+import { workspaceManagementAPI } from '@/apis/baseapi';
+
+import type { ArtifactRef, CapabilityOccurrence } from '@/appsdk/artifacts/artifact';
 import type {
 	WorkspaceConversationResourceSelectionRef,
 	WorkspaceConversationSelection,
@@ -11,17 +19,9 @@ import type {
 	WorkspacePromptContribution,
 	WorkspaceRuntimePlan,
 	WorkspaceSkill,
-} from '@/spec/workspace';
-import { artifactRefKey, ArtifactState } from '@/spec/artifact';
-import { SessionCollectionOverrideMode } from '@/spec/session/base_core';
-import { WorkspaceInsertTarget } from '@/spec/workspace';
-
-import { throwIfAborted } from '@/lib/async_utils';
-
-import { useAsyncResource } from '@/hooks/use_async_resource';
-
-import { workspaceManagementAPI } from '@/apis/baseapi';
-
+} from '@/appsdk/workspaces/workspace';
+import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
+import { WorkspaceInsertTarget } from '@/appsdk/workspaces/workspace';
 import { workspaceDisplayName } from '@/workspaces/workspace_presentation';
 
 export interface UseComposerWorkspaceArgs {

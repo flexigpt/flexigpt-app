@@ -1,9 +1,9 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
-import type { AppTheme } from '@/spec/setting';
-import { ThemeType } from '@/spec/setting';
-
 import { settingstoreAPI } from '@/apis/baseapi';
+
+import type { AppTheme } from '@/components/settings/setting';
+import { ThemeType } from '@/components/settings/setting';
 
 const SYSTEM_THEME: AppTheme = { type: ThemeType.System, name: 'system' };
 

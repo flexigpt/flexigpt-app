@@ -1,7 +1,7 @@
-import type { ArtifactDigest, ArtifactRef } from '@/spec/artifact';
-import type { ModelParam } from '@/spec/inference';
-import type { ModelCapabilities, ModelRequestPatch } from '@/spec/model';
-import { ProviderSDKType } from '@/spec/provider_sdk';
+import type { ArtifactDigest, ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { ModelParam } from '@/appsdk/models/inference';
+import type { ModelCapabilities, ModelRequestPatch } from '@/appsdk/models/model';
+import { ProviderSDKType } from '@/appsdk/models/provider_sdk';
 
 export enum UIModelSelectionSource {
 	Application = 'application',

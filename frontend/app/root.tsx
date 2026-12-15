@@ -12,9 +12,6 @@ import {
 	useNavigate,
 } from 'react-router';
 
-import type { AppTheme } from '@/spec/setting';
-import { CustomThemeDark, CustomThemeLight, ThemeType } from '@/spec/setting';
-
 import { recordFrontendCrash, reportFrontendError } from '@/lib/frontend_error_reporter';
 
 import { ensureWorker } from '@/hooks/use_highlight';
@@ -23,7 +20,9 @@ import { GenericThemeProvider } from '@/hooks/use_theme_provider';
 
 import { attachmentsDropAPI } from '@/apis/baseapi';
 
+import type { AppTheme } from '@/components/settings/setting';
 import { ErrorRecoveryScreen } from '@/components/error_recovery_screen';
+import { CustomThemeDark, CustomThemeLight, ThemeType } from '@/components/settings/setting';
 import { Sidebar } from '@/components/sidebar';
 
 // oxlint-disable-next-line import/no-unassigned-import

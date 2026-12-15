@@ -2,28 +2,6 @@ import type { ReactNode } from 'react';
 import { useCallback } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
-import type {
-	MCPAuthHealth,
-	MCPPluginView,
-	MCPPromptRef,
-	MCPResourceRef,
-	MCPResourceTemplateRef,
-	MCPServerRuntimeSnapshot,
-	MCPServerView,
-	MCPToolCapability,
-} from '@/spec/mcp';
-import {
-	getMCPApprovalRuleLabel,
-	getMCPExecutionModeLabel,
-	getMCPHTTPAuthModeLabel,
-	getMCPStatusBadgeClass,
-	getMCPStatusLabel,
-	getMCPToolRiskLabel,
-	getMCPTrustLevelLabel,
-	MCPServerType,
-	MCPToolRisk,
-} from '@/spec/mcp';
-
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
 import { mcpManagementAPI } from '@/apis/baseapi';
@@ -46,6 +24,27 @@ import { MetadataPill } from '@/components/managementui/metadata_pill';
 import { StatusBadge } from '@/components/managementui/status_badge';
 import { ModalSection } from '@/components/modal/modal_section';
 
+import type {
+	MCPAuthHealth,
+	MCPPluginView,
+	MCPPromptRef,
+	MCPResourceRef,
+	MCPResourceTemplateRef,
+	MCPServerRuntimeSnapshot,
+	MCPServerView,
+	MCPToolCapability,
+} from '@/appsdk/mcps/mcp';
+import {
+	getMCPApprovalRuleLabel,
+	getMCPExecutionModeLabel,
+	getMCPHTTPAuthModeLabel,
+	getMCPStatusBadgeClass,
+	getMCPStatusLabel,
+	getMCPToolRiskLabel,
+	getMCPTrustLevelLabel,
+	MCPServerType,
+	MCPToolRisk,
+} from '@/appsdk/mcps/mcp';
 import { MCPResourceSource } from '@/mcpservers/mcp_resource_source';
 
 interface MCPServerDetailsModalProps {

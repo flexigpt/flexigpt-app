@@ -7,7 +7,6 @@ import type { UIConversationMessage } from '@/spec/session/ui_conversation';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import type { UIToolOutput } from '@/spec/session/ui_tool';
 import type { WorkflowSessionCommandReceipt } from '@/spec/session/workflow';
-import { RoleEnum } from '@/spec/inference';
 import { UIWorkflowSessionPreferenceScope, UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
 
 import { chatTrace, chatTraceError } from '@/lib/chat_trace';
@@ -18,6 +17,7 @@ import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
+import { RoleEnum } from '@/appsdk/models/inference';
 import { continuationInputForTurn } from '@/attachments/session_attachment_input';
 import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/base_submission_intent';
 import {

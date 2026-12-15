@@ -1,8 +1,8 @@
-import type { ArtifactRef, ArtifactState, StoreArtifact } from '@/spec/artifact';
-import type { PluginView } from '@/spec/plugin';
-import { ToolType } from '@/spec/inference';
-
 import type { JSONObject } from '@/lib/jsonschema_utils';
+
+import type { ArtifactRef, ArtifactState, StoreArtifact } from '@/appsdk/artifacts/artifact';
+import type { PluginView } from '@/appsdk/artifacts/plugin';
+import { ToolType } from '@/appsdk/models/inference';
 
 export type ToolArgsTarget =
 	{ kind: 'attached'; selectionID: string } | { kind: 'conversation'; key: string } | { kind: 'webSearch' };

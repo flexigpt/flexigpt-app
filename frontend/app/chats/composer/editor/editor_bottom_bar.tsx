@@ -3,8 +3,6 @@ import { memo, useMemo } from 'react';
 
 import type { MenuStore } from '@ariakit/react';
 
-import type { ArtifactRef } from '@/spec/artifact';
-import type { AttachmentHandle, PathAttachmentsResult } from '@/spec/attachment';
 import type { UIAttachment } from '@/spec/session/ui_conversation';
 import type { UIToolCatalogEntry } from '@/spec/session/ui_tool';
 import type { WorkflowEntryAttachmentDestination } from '@/spec/session/workflow_base';
@@ -16,6 +14,8 @@ import type { ToolCatalogState } from '@/hooks/use_tool';
 
 import type { ComposerSkillCatalogItem } from '@/apis/skill_management';
 
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { AttachmentHandle, PathAttachmentsResult } from '@/appsdk/contexts/attachment';
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { UseComposerMCPResult } from '@/chats/composer/mcp/mcp_composer_types';

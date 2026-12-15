@@ -1,5 +1,5 @@
-import type { ArtifactRef, ArtifactState, StoreArtifact, StoreArtifactAddress } from '@/spec/artifact';
-import type { PluginListItem, PluginView } from '@/spec/plugin';
+import type { ArtifactRef, ArtifactState, StoreArtifact, StoreArtifactAddress } from '@/appsdk/artifacts/artifact';
+import type { PluginListItem, PluginView } from '@/appsdk/artifacts/plugin';
 
 export type MCPTimestamp = string;
 export type MCPRuntimeServerID = string;

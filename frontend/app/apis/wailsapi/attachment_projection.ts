@@ -1,7 +1,12 @@
-import type { Attachment, DirectoryAttachmentsResult, PathAttachmentsResult } from '@/spec/attachment';
-import { AttachmentContentBlockKind, AttachmentContentBlockMode, AttachmentKind, MIMEType } from '@/spec/attachment';
-
 import { enumFromWails } from '@/apis/wailsapi/transport';
+
+import type { Attachment, DirectoryAttachmentsResult, PathAttachmentsResult } from '@/appsdk/contexts/attachment';
+import {
+	AttachmentContentBlockKind,
+	AttachmentContentBlockMode,
+	AttachmentKind,
+	MIMEType,
+} from '@/appsdk/contexts/attachment';
 
 export function attachmentFromWails(value: unknown, operation: string): Attachment {
 	const attachment = value as Record<string, unknown>;

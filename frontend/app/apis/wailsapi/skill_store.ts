@@ -1,37 +1,3 @@
-import type {
-	ArtifactRef,
-	ArtifactRootID,
-	ArtifactSourceID,
-	CapabilityPlan,
-	StoreArtifact,
-	StoreArtifactSourceSummary,
-} from '@/spec/artifact';
-import type {
-	AddPluginArtifactMemberRequest,
-	AddPluginMemberRequest,
-	ArtifactPluginMembershipView,
-	CreatePluginRequest,
-	DeletePluginRequest,
-	PluginCapabilityPlan,
-	PluginListItem,
-	PluginView,
-	RemovePluginMemberRequest,
-	UpdatePluginRequest,
-} from '@/spec/plugin';
-import type {
-	ArtifactSkillDetails,
-	ManagedSkillCreateRequest,
-	ManagedSkillCreateResult,
-	ManagedSkillReplaceRequest,
-	ManagedSkillReplaceResult,
-	SkillDirectoryRegistration,
-	SkillPathRegistration,
-	SkillPathRegistrationResult,
-	StoreManagedSkillDocument,
-	StoreSkillListItem,
-} from '@/spec/skill';
-import { SkillInsert } from '@/spec/skill';
-
 import type { ISkillStoreAPI } from '@/apis/interface';
 import {
 	artifactFromWails,
@@ -71,6 +37,40 @@ import {
 	SetSkillPluginEnabled,
 	UpdateSkillPlugin,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/skillstorewrapper';
+
+import type {
+	ArtifactRef,
+	ArtifactRootID,
+	ArtifactSourceID,
+	CapabilityPlan,
+	StoreArtifact,
+	StoreArtifactSourceSummary,
+} from '@/appsdk/artifacts/artifact';
+import type {
+	AddPluginArtifactMemberRequest,
+	AddPluginMemberRequest,
+	ArtifactPluginMembershipView,
+	CreatePluginRequest,
+	DeletePluginRequest,
+	PluginCapabilityPlan,
+	PluginListItem,
+	PluginView,
+	RemovePluginMemberRequest,
+	UpdatePluginRequest,
+} from '@/appsdk/artifacts/plugin';
+import type {
+	ArtifactSkillDetails,
+	ManagedSkillCreateRequest,
+	ManagedSkillCreateResult,
+	ManagedSkillReplaceRequest,
+	ManagedSkillReplaceResult,
+	SkillDirectoryRegistration,
+	SkillPathRegistration,
+	SkillPathRegistrationResult,
+	StoreManagedSkillDocument,
+	StoreSkillListItem,
+} from '@/appsdk/skills/skill';
+import { SkillInsert } from '@/appsdk/skills/skill';
 
 function managedSkillRequestForWails<T extends ManagedSkillCreateRequest | ManagedSkillReplaceRequest>(request: T) {
 	const { files, skillMD, ...rest } = request;

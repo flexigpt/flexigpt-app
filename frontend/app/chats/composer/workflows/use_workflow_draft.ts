@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import type { ArtifactRef } from '@/spec/artifact';
 import type { SessionID } from '@/spec/session/base_core';
 import type { UIWorkflowAdditionalInputValidation } from '@/spec/session/ui_workflow';
 import type { WorkflowEntryDescription, WorkflowSubmissionLimits } from '@/spec/session/workflow';
@@ -19,6 +18,7 @@ import {
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import {
 	deriveWorkflowAdditionalInputState,
 	workflowDataForSubmission,

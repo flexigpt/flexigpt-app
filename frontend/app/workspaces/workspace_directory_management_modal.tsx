@@ -1,17 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { FiAlertCircle, FiCheckCircle, FiEye, FiRefreshCw, FiTrash2 } from 'react-icons/fi';
 
-import type {
-	WorkspaceArtifactView,
-	WorkspaceDirectoryView,
-	WorkspaceMCPServer,
-	WorkspacePromptContribution,
-	WorkspaceRuntimePlan,
-	WorkspaceSkill,
-} from '@/spec/workspace';
-import { artifactRefKey, ArtifactState } from '@/spec/artifact';
-import { WorkspaceDirectoryOrigin, WorkspaceInsertTarget } from '@/spec/workspace';
-
 import { throwIfAborted } from '@/lib/async_utils';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
@@ -29,7 +18,17 @@ import { StatusBadge } from '@/components/managementui/status_badge';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalHeader } from '@/components/modal/modal_header';
 
+import type {
+	WorkspaceArtifactView,
+	WorkspaceDirectoryView,
+	WorkspaceMCPServer,
+	WorkspacePromptContribution,
+	WorkspaceRuntimePlan,
+	WorkspaceSkill,
+} from '@/appsdk/workspaces/workspace';
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
+import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
+import { WorkspaceDirectoryOrigin, WorkspaceInsertTarget } from '@/appsdk/workspaces/workspace';
 import { WorkspaceContents } from '@/workspaces/workspace_contents';
 import { workspacePathParts } from '@/workspaces/workspace_contents_utils';
 import { WorkspaceContributionDetailsModal } from '@/workspaces/workspace_contribution_details_modal';

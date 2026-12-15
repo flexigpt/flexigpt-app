@@ -1,4 +1,4 @@
-import type { ArtifactDigest, ArtifactLocator, ArtifactRef } from '@/spec/artifact';
+import type { ArtifactDigest, ArtifactLocator, ArtifactRef } from '@/appsdk/artifacts/artifact';
 
 export enum TextInsert {
 	Instructions = 'instructions',

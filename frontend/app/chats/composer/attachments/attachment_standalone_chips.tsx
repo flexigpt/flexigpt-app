@@ -3,7 +3,6 @@ import { FiChevronDown, FiChevronUp, FiPaperclip, FiPlus, FiX } from 'react-icon
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import type { AttachmentContentBlockMode } from '@/spec/attachment';
 import type { UIAttachment } from '@/spec/session/ui_conversation';
 
 import {
@@ -20,6 +19,7 @@ import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_se
 import { SearchableMenuInput } from '@/components/searchmenu/searchable_menu';
 import { useSearchableMenuState } from '@/components/searchmenu/searchable_menu_utils';
 
+import type { AttachmentContentBlockMode } from '@/appsdk/contexts/attachment';
 import {
 	attachmentDisplayLabel,
 	attachmentIdentityKey,

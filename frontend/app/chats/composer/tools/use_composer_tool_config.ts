@@ -2,8 +2,6 @@ import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { UIToolStoreChoice } from '@/spec/session/ui_tool';
-import type { ResolvedToolView } from '@/spec/tool';
-import { ToolStoreChoiceType } from '@/spec/tool';
 
 import { getErrorMessage } from '@/lib/error_utils';
 import { resolveStateUpdate } from '@/lib/hook_utils';
@@ -11,9 +9,11 @@ import { resolveStateUpdate } from '@/lib/hook_utils';
 import { toolManagementAPI } from '@/apis/baseapi';
 import { toolIdentityKey, uiToolStoreChoiceFromSelection } from '@/apis/tool_management';
 
+import type { ResolvedToolView } from '@/appsdk/tools/tool';
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
+import { ToolStoreChoiceType } from '@/appsdk/tools/tool';
 import { toolStoreChoicesToConversationTools } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import { computeToolUserArgsStatus } from '@/chats/composer/tools/lib/tool_userargs_utils';
 import { normalizeWebSearchChoiceTemplates, webSearchTemplateFromChoice } from '@/chats/composer/tools/websearch_utils';

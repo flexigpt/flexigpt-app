@@ -1,3 +1,7 @@
+import type { SessionArtifactSelection } from '@/spec/session/base_core';
+import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/spec/session/ui_mcp';
+import { MCPToolExposure } from '@/spec/session/base_mcp';
+
 import type {
 	MCPArgumentDefinition,
 	MCPAuthHealth,
@@ -12,10 +16,7 @@ import type {
 	MCPServerView,
 	MCPToolCapability,
 	MCPTransportType,
-} from '@/spec/mcp';
-import type { SessionArtifactSelection } from '@/spec/session/base_core';
-import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/spec/session/ui_mcp';
-import { MCPToolExposure } from '@/spec/session/base_mcp';
+} from '@/appsdk/mcps/mcp';
 
 export interface MCPComposerServerOption {
 	plugin: MCPPluginView;

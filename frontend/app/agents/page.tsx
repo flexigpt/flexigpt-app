@@ -1,12 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiChevronDown, FiChevronUp, FiEdit2, FiEye, FiPlus, FiRefreshCw, FiTrash2, FiUpload } from 'react-icons/fi';
 
-import type { AgentImportCommitResult, AgentImportDestination, AgentView } from '@/spec/agent';
-import type { ArtifactRef } from '@/spec/artifact';
-import type { PluginListItem, PluginView } from '@/spec/plugin';
-import { ArtifactState } from '@/spec/artifact';
-import { pluginListItemFromPluginView } from '@/spec/plugin';
-
 import { throwIfAborted } from '@/lib/async_utils';
 import { getErrorMessage } from '@/lib/error_utils';
 
@@ -54,9 +48,14 @@ import { ModalHeader } from '@/components/modal/modal_header';
 import { ModalSection } from '@/components/modal/modal_section';
 import { PageFrame } from '@/components/page_frame';
 
+import type { AgentImportCommitResult, AgentImportDestination, AgentView } from '@/appsdk/agents/agent';
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { PluginListItem, PluginView } from '@/appsdk/artifacts/plugin';
 import { AgentDetailsModal } from '@/agents/agent_details_modal';
 import { AgentImportModal } from '@/agents/agent_import_modal';
 import { DefaultAgentControl } from '@/agents/default_agent_control';
+import { ArtifactState } from '@/appsdk/artifacts/artifact';
+import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';
 
 const AGENT_MANAGEMENT_PAGE_CACHE_TTL_MS = 5 * 60 * 1000;
 

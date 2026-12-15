@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 
-import type { IncludePreviousMessages } from '@/spec/model';
-
 import { Dropdown } from '@/components/dropdown';
+
+import type { IncludePreviousMessages } from '@/appsdk/models/model';
 
 interface PreviousMessagesDropdownProps {
 	value: IncludePreviousMessages;

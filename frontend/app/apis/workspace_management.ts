@@ -1,5 +1,16 @@
-import type { ArtifactRef, CapabilityTarget } from '@/spec/artifact';
-import type { ResolvedToolView } from '@/spec/tool';
+import { mapWithConcurrency } from '@/lib/async_utils';
+import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
+
+import type {
+	IToolTargetResolver,
+	IWorkspaceManagementAPI,
+	IWorkspaceRuntimeAPI,
+	IWorkspaceStoreAPI,
+} from '@/apis/interface';
+import type { ModelManagementAPI, ModelManagementItem } from '@/apis/model_management';
+
+import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
+import type { ResolvedToolView } from '@/appsdk/tools/tool';
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDefaultPolicyView,
@@ -13,18 +24,7 @@ import type {
 	WorkspaceRuntimeSelection,
 	WorkspaceSkillLoadPlan,
 	WorkspaceSourceExport,
-} from '@/spec/workspace';
-
-import { mapWithConcurrency } from '@/lib/async_utils';
-import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
-
-import type {
-	IToolTargetResolver,
-	IWorkspaceManagementAPI,
-	IWorkspaceRuntimeAPI,
-	IWorkspaceStoreAPI,
-} from '@/apis/interface';
-import type { ModelManagementAPI, ModelManagementItem } from '@/apis/model_management';
+} from '@/appsdk/workspaces/workspace';
 
 const COMPOSER_WORKSPACE_PAGE_SIZE = 100;
 const COMPOSER_WORKSPACE_READ_CONCURRENCY = 4;

@@ -1,5 +1,5 @@
-import type { ApplyUnifiedDiffDiagnostic, ApplyUnifiedDiffOut } from '@/spec/unified_diff';
-import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/spec/unified_diff';
+import type { ApplyUnifiedDiffDiagnostic, ApplyUnifiedDiffOut } from '@/components/markdown/diff/unified_diff';
+import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/components/markdown/diff/unified_diff';
 
 const DEV_NULL = '/dev/null';
 

@@ -1,9 +1,9 @@
-import type { ArtifactRef } from '@/spec/artifact';
-
 import type { ModelProviderManagementItem } from '@/apis/model_management';
 import { isModelProviderRunnable } from '@/apis/model_management';
 
 import { Dropdown } from '@/components/dropdown';
+
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 
 const DEFAULT_PROVIDER_NONE_KEY = '__no_default_provider__';
 const DEFAULT_PROVIDER_UNAVAILABLE_KEY = '__default_provider_unavailable__';

@@ -1,21 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type {
-	MCPPromptRef,
-	MCPResourceRef,
-	MCPResourceTemplateRef,
-	MCPRuntimePromptSelection,
-	MCPRuntimeResourceTemplateSelection,
-	MCPRuntimeServerID,
-	MCPToolCapability,
-} from '@/spec/mcp';
 import type { SessionArtifactSelection } from '@/spec/session/base_core';
 import type {
 	UIMCPConversationContext,
 	UIMCPRuntimeServerView,
 	UIMCPRuntimeToolSelection,
 } from '@/spec/session/ui_mcp';
-import { MCPServerStatus, MCPServerType, MCPTransportType } from '@/spec/mcp';
 import { MCPToolExposure } from '@/spec/session/base_mcp';
 
 import { getErrorMessage } from '@/lib/error_utils';
@@ -26,10 +16,20 @@ import { getMCPRuntimeAuthHealth, isMCPToolVisibleToModel, isServerOperational }
 import { collectAllPages } from '@/apis/wailsapi/transport';
 
 import type {
+	MCPPromptRef,
+	MCPResourceRef,
+	MCPResourceTemplateRef,
+	MCPRuntimePromptSelection,
+	MCPRuntimeResourceTemplateSelection,
+	MCPRuntimeServerID,
+	MCPToolCapability,
+} from '@/appsdk/mcps/mcp';
+import type {
 	MCPComposerServerOption,
 	MCPComposerServerSelection,
 	UseComposerMCPResult,
 } from '@/chats/composer/mcp/mcp_composer_types';
+import { MCPServerStatus, MCPServerType, MCPTransportType } from '@/appsdk/mcps/mcp';
 import {
 	countMissingRequiredMCPArguments,
 	mcpContextToSelectionMap,

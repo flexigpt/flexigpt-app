@@ -1,4 +1,3 @@
-import type { AttachmentHandle } from '@/spec/attachment';
 import type { UIAttachment } from '@/spec/session/ui_conversation';
 import type {
 	WorkflowAttachmentSubmissionInput,
@@ -6,6 +5,7 @@ import type {
 } from '@/spec/session/workflow_base';
 import { WorkflowAttachmentDestinationKind } from '@/spec/session/workflow_base';
 
+import type { AttachmentHandle } from '@/appsdk/contexts/attachment';
 import { attachmentHandleKey, attachmentIdentityKey } from '@/attachments/attachment_presentation';
 import { sessionAttachmentReferencesFromAttachments } from '@/attachments/session_attachment_input';
 

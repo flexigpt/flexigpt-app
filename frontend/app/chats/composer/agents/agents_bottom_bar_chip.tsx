@@ -9,7 +9,6 @@ import type {
 	WorkflowBindingOption,
 	WorkflowSelectionRequest,
 } from '@/spec/session/workflow_base';
-import { artifactRefKey } from '@/spec/artifact';
 import {
 	WorkflowBindingTargetFamily,
 	WorkflowOptionAvailability,
@@ -34,6 +33,7 @@ import { ComposerDropdownSelectedPanel } from '@/components/composer_dropdown_se
 import { HoverTip } from '@/components/hover_tip';
 
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
+import { artifactRefKey } from '@/appsdk/artifacts/artifact';
 
 interface AgentSelectorProps {
 	draft: WorkflowSessionDraft;

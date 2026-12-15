@@ -1,6 +1,6 @@
-import type { WorkspacePromptContribution, WorkspaceRuntimePlan } from '@/spec/workspace';
-import { artifactRefKey } from '@/spec/artifact';
-import { WorkspaceInsertTarget } from '@/spec/workspace';
+import type { WorkspacePromptContribution, WorkspaceRuntimePlan } from '@/appsdk/workspaces/workspace';
+import { artifactRefKey } from '@/appsdk/artifacts/artifact';
+import { WorkspaceInsertTarget } from '@/appsdk/workspaces/workspace';
 
 export interface WorkspaceContentSelectionState {
 	selectedContextIDs: ReadonlySet<string>;

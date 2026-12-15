@@ -1,10 +1,9 @@
-import type { ArtifactRef } from '@/spec/artifact';
-import type { ArtifactSkillDetails, SkillDocumentInput } from '@/spec/skill';
-
 import { skillManagementAPI } from '@/apis/baseapi';
 
 import type { ManagementArtifactSourceValue } from '@/components/managementui/management_artifact_source';
 
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { ArtifactSkillDetails, SkillDocumentInput } from '@/appsdk/skills/skill';
 import { encodeSkillDocument } from '@/skills/skill_management_utils';
 
 export interface LoadedSkillSource {

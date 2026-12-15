@@ -1,4 +1,4 @@
-import type { WorkspaceDirectoryView, WorkspaceDirectoryWorkspace } from '@/spec/workspace';
+import type { WorkspaceDirectoryView, WorkspaceDirectoryWorkspace } from '@/appsdk/workspaces/workspace';
 
 function normalized(value: string | undefined): string {
 	return value?.trim() ?? '';
