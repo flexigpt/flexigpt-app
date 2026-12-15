@@ -1,6 +1,6 @@
 import type { PlateElementProps } from 'platejs/react';
 
-import type { ToolSelectionElementNode } from '@/chats/composer/platedoc/nodes';
+import type { ToolSelectionElementNode } from '@/chats/composer/document/nodes';
 
 /**
  * Hidden inline element; acts as a data carrier for one selected tool.

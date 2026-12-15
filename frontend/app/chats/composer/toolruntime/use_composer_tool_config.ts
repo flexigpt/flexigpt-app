@@ -11,7 +11,7 @@ import { resolveStateUpdate } from '@/lib/hook_utils';
 import { toolManagementAPI } from '@/apis/baseapi';
 import { toolIdentityKey, uiToolStoreChoiceFromSelection } from '@/apis/tool_management';
 
-import type { AttachedToolEntry } from '@/chats/composer/platedoc/tool_document_ops';
+import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import { toolStoreChoicesToConversationTools } from '@/chats/composer/tools/lib/conversation_tool_utils';

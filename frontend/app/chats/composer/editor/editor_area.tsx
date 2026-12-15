@@ -42,8 +42,8 @@ import { toolIdentityKey } from '@/apis/tool_management';
 
 import { HoverTip } from '@/components/hover_tip';
 
+import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
-import type { AttachedToolEntry } from '@/chats/composer/platedoc/tool_document_ops';
 import type { ComposerAgentSkillContext } from '@/chats/composer/skills/use_agent_skill_context';
 import type { SystemPromptController } from '@/chats/composer/skills/use_system_prompt';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
@@ -57,19 +57,19 @@ import { DirectoryChip } from '@/chats/composer/attachments/attachment_directory
 import { isAttachmentMissing } from '@/chats/composer/attachments/attachment_editor_utils';
 import { StandaloneAttachmentsChip } from '@/chats/composer/attachments/attachment_standalone_chips';
 import { useComposerAttachments } from '@/chats/composer/attachments/use_composer_attachments';
-import { ComposerRuntimeActions } from '@/chats/composer/editor/composer_runtime_actions';
-import { EditorBottomBar } from '@/chats/composer/editor/editor_bottom_bar';
-import { SessionToolActivityChips } from '@/chats/composer/editor/session_tool_activity_chips';
-import { useComposerMCP } from '@/chats/composer/mcp/use_composer_mcp';
-import { buildEditorValueFromPlainText, insertPlainTextAsSingleBlock } from '@/chats/composer/platedoc/platedoc_utils';
+import { buildEditorValueFromPlainText, insertPlainTextAsSingleBlock } from '@/chats/composer/document/document_utils';
 import {
 	getAttachedTools,
 	insertToolSelectionNode,
 	removeToolByKey,
 	setAttachedToolUserArgSchemaInstanceBySelectionID,
 	setToolAutoExecuteByKey,
-} from '@/chats/composer/platedoc/tool_document_ops';
-import { useComposerDocument } from '@/chats/composer/platedoc/use_composer_document';
+} from '@/chats/composer/document/tool_document_ops';
+import { useComposerDocument } from '@/chats/composer/document/use_composer_document';
+import { ComposerRuntimeActions } from '@/chats/composer/editor/composer_runtime_actions';
+import { EditorBottomBar } from '@/chats/composer/editor/editor_bottom_bar';
+import { SessionToolActivityChips } from '@/chats/composer/editor/session_tool_activity_chips';
+import { useComposerMCP } from '@/chats/composer/mcp/use_composer_mcp';
 import { useComposerSkills } from '@/chats/composer/skills/use_composer_skills';
 import { useComposerToolConfig } from '@/chats/composer/toolruntime/use_composer_tool_config';
 import { dispatchOpenToolArgs, useOpenToolArgs } from '@/chats/composer/toolruntime/use_open_toolargs_event';

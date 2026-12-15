@@ -5,7 +5,7 @@ import type { Value } from 'platejs';
 import type { PlateEditor } from 'platejs/react';
 import { usePlateEditor } from 'platejs/react';
 
-import type { AttachedToolEntry } from '@/chats/composer/platedoc/tool_document_ops';
+import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import {
 	buildSingleParagraphValue,
 	buildSingleParagraphValueChunked,
@@ -19,9 +19,9 @@ import {
 	LARGE_TEXT_AUTOCHUNK_THRESHOLD_CHARS,
 	LARGE_TEXT_AUTODECHUNK_THRESHOLD_CHARS,
 	LARGE_TEXT_CHUNK_SIZE,
-} from '@/chats/composer/platedoc/platedoc_utils';
-import { createComposerEditorPlugins } from '@/chats/composer/platedoc/plugins';
-import { getAttachedToolEntries } from '@/chats/composer/platedoc/tool_document_ops';
+} from '@/chats/composer/document/document_utils';
+import { createComposerEditorPlugins } from '@/chats/composer/document/plugins';
+import { getAttachedToolEntries } from '@/chats/composer/document/tool_document_ops';
 
 type ReplaceEditorDocumentFocusMode = 'none' | 'preserve' | 'end';
 

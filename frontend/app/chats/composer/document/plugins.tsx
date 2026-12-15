@@ -9,8 +9,8 @@ import { LineHeightKit } from '@/components/editor/plugins/line_height_kit';
 import { ListKit } from '@/components/editor/plugins/list_kit';
 import { TabbableKit } from '@/components/editor/plugins/tabbable_kit';
 
-import { KEY_TOOL_SELECTION } from '@/chats/composer/platedoc/nodes';
-import { ToolSelectionElement } from '@/chats/composer/platedoc/tool_selection_element';
+import { KEY_TOOL_SELECTION } from '@/chats/composer/document/nodes';
+import { ToolSelectionElement } from '@/chats/composer/document/tool_selection_element';
 
 export const createComposerEditorPlugins = () => [
 	SingleBlockPlugin,
