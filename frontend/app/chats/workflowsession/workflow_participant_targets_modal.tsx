@@ -30,7 +30,6 @@ interface WorkflowParticipantTargetsModalProps {
 	isOpen: boolean;
 	sessionID?: SessionID;
 	draft: WorkflowSessionDraft;
-	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
 	excludeAgentBindings?: boolean;
 	embedded?: boolean;
 	onClose: () => void;
@@ -92,7 +91,6 @@ export function WorkflowParticipantTargetsModal({
 	isOpen,
 	sessionID,
 	draft,
-	onSelectWorkflow,
 	excludeAgentBindings = false,
 	embedded = false,
 	onClose,
@@ -174,7 +172,7 @@ export function WorkflowParticipantTargetsModal({
 
 	const loading = loadedOptions.key !== requestKey;
 
-	const selectTarget = async (binKey: string, option?: WorkflowBindingOption) => {
+	const selectTarget = (binKey: string, option?: WorkflowBindingOption) => {
 		if (changingKey !== undefined) {
 			return;
 		}
@@ -189,22 +187,18 @@ export function WorkflowParticipantTargetsModal({
 
 		setChangingKey(binKey);
 		try {
-			const accepted = onSelectWorkflow ? await onSelectWorkflow(next) : true;
-			if (accepted) {
-				draft.selectWorkflow(next, {
-					committed: sessionID !== undefined && onSelectWorkflow !== undefined,
-				});
-			}
+			draft.selectWorkflow(next);
 		} finally {
 			setChangingKey(undefined);
 		}
 	};
 
 	const resetUnavailableBinding = (binKey: string) => {
-		void selectTarget(binKey);
+		selectTarget(binKey);
 	};
 
 	const title = excludeAgentBindings ? 'Other participants' : 'Participants';
+
 	const description = excludeAgentBindings
 		? 'Choose participants for the next run. Agent choices are available from the Agent menu.'
 		: 'Choose who takes part the next time you run this workflow.';
@@ -320,10 +314,10 @@ export function WorkflowParticipantTargetsModal({
 											disabled={loading || changingKey !== undefined || optionQueryUnavailable}
 											onChange={value => {
 												if (value === USE_WORKFLOW_CHOICE) {
-													void selectTarget(binding.key);
+													selectTarget(binding.key);
 													return;
 												}
-												void selectTarget(
+												selectTarget(
 													binding.key,
 													options.find(candidate => artifactRefKey(candidate.selection) === value)
 												);

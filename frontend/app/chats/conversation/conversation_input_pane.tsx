@@ -67,7 +67,6 @@ function TabInputPaneInner(props: {
 	onExecuteWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
 	onRetryWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
 	workflowSelection?: WorkflowSelection;
-	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
 	onPersistWorkflowDestinationPreferences?: (
 		selection: WorkflowSelectionRequest,
 		overrides: WorkflowDestinationOverride[]
@@ -117,7 +116,6 @@ function TabInputPaneInner(props: {
 		onExecuteWorkflowWorkItem,
 		onRetryWorkflowWorkItem,
 		workflowSelection,
-		onSelectWorkflow,
 		onPersistWorkflowDestinationPreferences,
 	} = props;
 
@@ -186,7 +184,6 @@ function TabInputPaneInner(props: {
 				onExecuteWorkflowWorkItem={onExecuteWorkflowWorkItem}
 				onRetryWorkflowWorkItem={onRetryWorkflowWorkItem}
 				workflowSelection={workflowSelection}
-				onSelectWorkflow={onSelectWorkflow}
 				sessionID={sessionID}
 				onPersistWorkflowDestinationPreferences={onPersistWorkflowDestinationPreferences}
 			/>

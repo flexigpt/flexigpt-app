@@ -39,7 +39,6 @@ interface AgentSelectorProps {
 	draft: WorkflowSessionDraft;
 	sessionID?: SessionID;
 	disabled?: boolean;
-	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
 }
 
 interface LoadedAgentOptions {
@@ -103,7 +102,7 @@ function selectionForBinding(
 	};
 }
 
-export function AgentSelector({ draft, sessionID, disabled = false, onSelectWorkflow }: AgentSelectorProps) {
+export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelectorProps) {
 	const menu = useMenuStore({ placement: 'top-start', focusLoop: true });
 	const open = useStoreState(menu, 'open');
 	const [loadedOptions, setLoadedOptions] = useState<LoadedAgentOptions>({
@@ -204,10 +203,7 @@ export function AgentSelector({ draft, sessionID, disabled = false, onSelectWork
 		[agentBindings, loadedByBinding, selection?.bindings]
 	);
 
-	const chooseAgent = async (
-		binding: WorkflowBindingDescriptor,
-		target?: WorkflowBindingOption['selection']
-	): Promise<void> => {
+	const chooseAgent = (binding: WorkflowBindingDescriptor, target?: WorkflowBindingOption['selection']): void => {
 		if (!selection || changingBindingKey !== undefined || disabled) {
 			return;
 		}
@@ -216,14 +212,7 @@ export function AgentSelector({ draft, sessionID, disabled = false, onSelectWork
 		setChangingBindingKey(binding.key);
 
 		try {
-			const accepted = onSelectWorkflow ? await onSelectWorkflow(next) : true;
-			if (!accepted) {
-				return;
-			}
-
-			draft.selectWorkflow(next, {
-				committed: draft.selectionIsPersisted && onSelectWorkflow !== undefined,
-			});
+			draft.selectWorkflow(next);
 			menu.hide();
 		} finally {
 			setChangingBindingKey(undefined);
@@ -317,7 +306,7 @@ export function AgentSelector({ draft, sessionID, disabled = false, onSelectWork
 												disabled={!selection || changingBindingKey !== undefined}
 												className={actionTriggerMenuItemClasses}
 												onClick={() => {
-													void chooseAgent(binding);
+													chooseAgent(binding);
 												}}
 											>
 												<span className="min-w-0 flex-1 truncate">
@@ -343,7 +332,7 @@ export function AgentSelector({ draft, sessionID, disabled = false, onSelectWork
 														disabled={!selection || changingBindingKey !== undefined}
 														className={actionTriggerMenuItemClasses}
 														onClick={() => {
-															void chooseAgent(binding, option.selection);
+															chooseAgent(binding, option.selection);
 														}}
 													>
 														<div className="min-w-0 flex-1">

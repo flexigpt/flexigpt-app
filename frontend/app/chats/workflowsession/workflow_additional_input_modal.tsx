@@ -1,9 +1,8 @@
-import { useId, useMemo, useRef, useState } from 'react';
-import { FiAlertTriangle, FiCheck, FiCode, FiRotateCcw } from 'react-icons/fi';
+import { useId, useMemo, useState } from 'react';
+import { FiCheck, FiCode, FiRotateCcw } from 'react-icons/fi';
 
-import type { WorkflowAdditionalInputPreparation, WorkflowEntryInput } from '@/spec/session/workflow_base';
+import type { WorkflowEntryInput } from '@/spec/session/workflow_base';
 import { UIWorkflowAdditionalInputState, UIWorkflowJSONType } from '@/spec/session/ui_workflow';
-import { WorkflowAdditionalInputFieldState } from '@/spec/session/workflow_base';
 
 import {
 	buildExampleFromDraft7Schema,
@@ -31,13 +30,11 @@ interface WorkflowAdditionalInputModalProps {
 	rawValue: string;
 	state: UIWorkflowAdditionalInputState;
 	error?: string;
-	preparation?: WorkflowAdditionalInputPreparation;
 	onChange: (value: unknown) => void;
 	onRawChange: (value: string) => void;
 	onReset: () => void;
 	onRetry: () => Promise<void>;
 	onClose: () => void;
-	onDone: () => Promise<WorkflowAdditionalInputPreparation | undefined>;
 }
 
 interface PropertyDefinition {
@@ -143,21 +140,15 @@ export function WorkflowAdditionalInputModal({
 	value,
 	rawValue,
 	state,
-	error,
-	preparation,
 	onChange,
 	onRawChange,
 	onReset,
 	onRetry,
 	onClose,
-	onDone,
 }: WorkflowAdditionalInputModalProps) {
 	const jsonID = useId();
 	const properties = useMemo(() => propertyDefinitions(description), [description]);
-	const [isChecking, setIsChecking] = useState(false);
 	const [structuredDrafts, setStructuredDrafts] = useState<Record<string, string>>({});
-	const fieldRefs = useRef(new Map<string, HTMLElement | null>());
-	const jsonInputRef = useRef<HTMLTextAreaElement | null>(null);
 
 	if (!isOpen) {
 		return null;
@@ -169,46 +160,6 @@ export function WorkflowAdditionalInputModal({
 
 	const unavailable =
 		state === UIWorkflowAdditionalInputState.Unavailable || state === UIWorkflowAdditionalInputState.Loading;
-	const rootField = preparation?.fields.find(field => field.path === '');
-	const displayError = error ?? rootField?.message;
-
-	const registerField = (path: string) => (element: HTMLElement | null) => {
-		if (element) {
-			fieldRefs.current.set(path, element);
-		} else {
-			fieldRefs.current.delete(path);
-		}
-	};
-
-	const handleDone = async () => {
-		if (isChecking) {
-			return;
-		}
-
-		setIsChecking(true);
-		try {
-			const next = await onDone();
-			if (!next) {
-				return;
-			}
-			if (next.valid) {
-				onClose();
-				return;
-			}
-
-			const path = next.firstErrorPath ?? next.missingFieldPaths?.[0] ?? next.invalidFieldPaths?.[0];
-			const field = path === undefined ? undefined : fieldRefs.current.get(path);
-
-			if (field) {
-				field.focus();
-				return;
-			}
-
-			jsonInputRef.current?.focus();
-		} finally {
-			setIsChecking(false);
-		}
-	};
 
 	return (
 		<ModalDialog isOpen onClose={onClose}>
@@ -241,12 +192,6 @@ export function WorkflowAdditionalInputModal({
 							<section className="space-y-3" aria-label="Business input fields">
 								{properties.map(field => {
 									const fieldValue = jsonPointerValue(value, field.path);
-									const preparedField = preparation?.fields.find(candidate => candidate.path === field.path);
-									const fieldError =
-										preparedField?.state === WorkflowAdditionalInputFieldState.Missing ||
-										preparedField?.state === WorkflowAdditionalInputFieldState.Invalid
-											? (preparedField.message ?? 'This value needs correction.')
-											: undefined;
 									const common = (
 										<>
 											<span className="flex items-center justify-between gap-2 text-sm font-medium">
@@ -265,11 +210,6 @@ export function WorkflowAdditionalInputModal({
 													Not supplied
 												</button>
 											</span>
-											{fieldError ? (
-												<span className="text-error mt-1 block text-xs" role="alert">
-													{fieldError}
-												</span>
-											) : null}
 											{field.description ? (
 												<span className="text-base-content/70 mt-1 block text-xs">{field.description}</span>
 											) : null}
@@ -301,7 +241,6 @@ export function WorkflowAdditionalInputModal({
 																choice === BooleanFieldChoice.Omitted ? undefined : choice === BooleanFieldChoice.True
 															);
 														}}
-														triggerRef={registerField(field.path)}
 														title={`Choose ${field.title}`}
 														filterDisabled={false}
 													/>
@@ -318,8 +257,7 @@ export function WorkflowAdditionalInputModal({
 												<input
 													type={numeric ? 'number' : 'text'}
 													step={field.type === UIWorkflowJSONType.Integer ? 1 : 'any'}
-													ref={registerField(field.path)}
-													className={`input mt-2 w-full rounded-xl ${fieldError ? 'input-error' : ''}`}
+													className="input mt-2 w-full rounded-xl"
 													value={
 														typeof fieldValue === 'string' || typeof fieldValue === 'number' ? String(fieldValue) : ''
 													}
@@ -327,7 +265,6 @@ export function WorkflowAdditionalInputModal({
 														const raw = event.currentTarget.value;
 														updateField(field, numeric ? (raw === '' ? undefined : Number(raw)) : raw);
 													}}
-													aria-invalid={fieldError ? true : undefined}
 												/>
 											</label>
 										);
@@ -341,10 +278,7 @@ export function WorkflowAdditionalInputModal({
 										<label key={field.path} className="block">
 											{common}
 											<textarea
-												ref={registerField(field.path)}
-												className={`textarea mt-2 min-h-28 w-full rounded-xl font-mono text-xs ${
-													fieldError ? 'textarea-error' : ''
-												}`}
+												className="textarea mt-2 min-h-28 w-full rounded-xl font-mono text-xs"
 												value={structuredValue}
 												onChange={event => {
 													const raw = event.currentTarget.value;
@@ -367,7 +301,6 @@ export function WorkflowAdditionalInputModal({
 												}}
 												placeholder="Enter the structured value."
 												spellCheck={false}
-												aria-invalid={fieldError ? true : undefined}
 											/>
 										</label>
 									);
@@ -411,10 +344,7 @@ export function WorkflowAdditionalInputModal({
 									</div>
 									<textarea
 										id={jsonID}
-										ref={jsonInputRef}
-										className={`textarea min-h-48 w-full rounded-xl font-mono text-xs ${
-											displayError ? 'textarea-error' : ''
-										}`}
+										className="textarea min-h-48 w-full rounded-xl font-mono text-xs"
 										value={rawValue}
 										onChange={event => {
 											setStructuredDrafts({});
@@ -422,7 +352,6 @@ export function WorkflowAdditionalInputModal({
 										}}
 										placeholder="Blank omits the value. JSON null is an explicit value."
 										spellCheck={false}
-										aria-invalid={displayError ? true : undefined}
 									/>
 								</section>
 							) : (
@@ -440,15 +369,6 @@ export function WorkflowAdditionalInputModal({
 							)}
 						</>
 					)}
-
-					<div>
-						{displayError ? (
-							<div className="text-error flex items-start gap-2 text-xs" role="alert">
-								<FiAlertTriangle className="shrink-0" size={13} />
-								<span>{displayError}</span>
-							</div>
-						) : null}
-					</div>
 				</div>
 
 				<ModalActions>
@@ -458,13 +378,13 @@ export function WorkflowAdditionalInputModal({
 					<button
 						type="button"
 						className="btn btn-primary rounded-xl"
-						disabled={unavailable || isChecking}
+						disabled={unavailable}
 						onClick={() => {
-							void handleDone();
+							onClose();
 						}}
 					>
 						<FiCheck size={14} />
-						{isChecking ? 'Checking…' : 'Done'}
+						Done
 					</button>
 				</ModalActions>
 			</div>

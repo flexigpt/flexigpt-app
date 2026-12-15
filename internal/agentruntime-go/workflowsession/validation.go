@@ -205,9 +205,9 @@ func (s Session) Validate() error {
 	}
 
 	submissionIDs := make(map[basesession.CommandID]struct{}, len(s.Submissions))
-	activeSubmission := basesession.CommandID("")
+	var activeSubmission *SessionSubmission
 	for index := range s.Submissions {
-		submission := s.Submissions[index]
+		submission := &s.Submissions[index]
 		if err := submission.Validate(s.ID); err != nil {
 			return fmt.Errorf("submission %d: %w", index, err)
 		}
@@ -221,12 +221,12 @@ func (s Session) Validate() error {
 		if submission.State.Terminal() || !submission.Origin.Foreground {
 			continue
 		}
-		if activeSubmission != "" {
+		if activeSubmission != nil {
 			return errors.New(
 				"session has more than one active foreground submission",
 			)
 		}
-		activeSubmission = submission.CommandID
+		activeSubmission = submission
 	}
 
 	publications := make(map[basesession.CommandID]struct{}, len(s.Publications))
@@ -257,18 +257,23 @@ func (s Session) Validate() error {
 			"session foreground execution differs from active execution state",
 		)
 	}
-	if activeSubmission == "" {
+	if activeSubmission == nil {
 		if s.ForegroundSubmissionID != "" {
 			return errors.New(
 				"session foreground submission differs from active submission state",
 			)
 		}
-	} else if s.ForegroundSubmissionID != activeSubmission {
+	} else if s.ForegroundSubmissionID != activeSubmission.CommandID {
 		return errors.New(
 			"session foreground submission differs from active submission state",
 		)
 	}
-	if activeSubmission != "" && activeForeground != "" {
+	if activeSubmission != nil &&
+		activeForeground != "" &&
+		!foregroundSubmissionMayOverlapExecution(
+			*activeSubmission,
+			activeForeground,
+		) {
 		return errors.New(
 			"session has active foreground execution and unstarted foreground submission",
 		)
@@ -349,6 +354,18 @@ func (s Session) Validate() error {
 		commands[command.ID] = struct{}{}
 	}
 	return nil
+}
+
+// A foreground submission becomes Starting after its input is durably
+// admitted. Its matching execution is then created before the submission is
+// marked Started. This is one durable handoff, not competing foreground work.
+func foregroundSubmissionMayOverlapExecution(
+	submission SessionSubmission,
+	executionID ExecutionID,
+) bool {
+	return submission.State == SessionSubmissionStateStarting &&
+		submission.ExecutionID != "" &&
+		submission.ExecutionID == executionID
 }
 
 func validatePin(value basesession.ArtifactPin) error {

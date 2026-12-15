@@ -24,7 +24,6 @@ interface WorkflowAdvancedSettingsModalProps {
 	sessionID?: SessionID;
 	rememberForConversation: boolean;
 	onRememberForConversationChange: (value: boolean) => void;
-	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
 	onPersistDestinationPreferences?: (
 		selection: WorkflowSelectionRequest,
 		overrides: WorkflowDestinationOverride[]
@@ -41,7 +40,6 @@ export function WorkflowAdvancedSettingsModal({
 	sessionID,
 	rememberForConversation,
 	onRememberForConversationChange,
-	onSelectWorkflow,
 	onPersistDestinationPreferences,
 	onCaptureDestinationConfiguration,
 	onEditDestinationConfiguration,
@@ -90,7 +88,6 @@ export function WorkflowAdvancedSettingsModal({
 								embedded
 								sessionID={sessionID}
 								draft={workflowDraft}
-								onSelectWorkflow={onSelectWorkflow}
 								excludeAgentBindings
 								onClose={onClose}
 							/>

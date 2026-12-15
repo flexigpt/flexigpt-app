@@ -3,7 +3,6 @@ import { FiSettings, FiSliders } from 'react-icons/fi';
 import { Link } from 'react-router';
 
 import type { SessionID } from '@/spec/session/base_core';
-import type { WorkflowSelectionRequest } from '@/spec/session/workflow_base';
 import { ReasoningLevel, ReasoningType } from '@/spec/inference';
 import { ModelDefaultField } from '@/spec/model';
 import { WorkflowBindingTargetFamily } from '@/spec/session/workflow_base';
@@ -13,19 +12,18 @@ import { HoverTip } from '@/components/hover_tip';
 
 import type { ComposerContextController } from '@/chats/composer/editor/use_editor_context_state';
 import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsession_draft';
+import { AgentSelector } from '@/chats/composer/agents/agent_selector';
 import { HybridReasoningDropdown } from '@/chats/composer/models/hybrid_reasoning_dropdown';
 import { ModelDropdown } from '@/chats/composer/models/model_dropdown';
 import { modelSupportsTemperatureControl } from '@/chats/composer/models/model_option_helpers';
 import { SingleReasoningDropdown } from '@/chats/composer/models/reasoning_levels_dropdown';
 import { TemperatureDropdown } from '@/chats/composer/models/temperature_dropdown';
-import { AgentSelector } from '@/chats/workflowsession/agent_selector';
 import { WorkflowSelector } from '@/chats/workflowsession/workflow_selector';
 
 interface ContextBarProps {
 	context: ComposerContextController;
 	workflowDraft: WorkflowSessionDraft;
 	sessionID?: SessionID;
-	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
 	onOpenWorkflowSettings: () => void;
 	onOpenModelSettings: () => void;
 	workflowSelectionDisabled?: boolean;
@@ -34,25 +32,21 @@ interface ContextBarProps {
 function ModelSetupAction({
 	unavailableReason,
 	hasCatalogError,
-	preparationReason,
 }: {
 	unavailableReason: ComposerContextController['modelCatalogUnavailableReason'];
 	hasCatalogError: boolean;
-	preparationReason?: string;
 }) {
 	const noProvider = unavailableReason === 'no-runnable-provider';
 	const noModel = unavailableReason === 'no-runnable-model';
 	const destination = '/models/';
 	const label = noProvider ? 'No providers configured' : noModel ? 'No enabled model configured' : 'Models unavailable';
-	const description =
-		preparationReason?.trim() ||
-		(noProvider
-			? 'Configure an enabled provider API key in Models before sending a request.'
-			: noModel
-				? 'Enable or add a model in Models before sending a request.'
-				: hasCatalogError
-					? 'Open Models to review provider and model configuration.'
-					: 'Configure a provider and model before sending a request.');
+	const description = noProvider
+		? 'Configure an enabled provider API key in Models before sending a request.'
+		: noModel
+			? 'Enable or add a model in Models before sending a request.'
+			: hasCatalogError
+				? 'Open Models to review provider and model configuration.'
+				: 'Configure a provider and model before sending a request.';
 
 	return (
 		<div className="flex justify-center">
@@ -68,18 +62,6 @@ function ModelSetupAction({
 				</Link>
 			</HoverTip>
 		</div>
-	);
-}
-
-function ModelNotRequiredNotice() {
-	return (
-		<output
-			className="border-base-content/20 bg-base-100 text-base-content/70 flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs"
-			aria-label="A Model is not required by the selected Workflow"
-		>
-			<FiSettings size={14} aria-hidden="true" />
-			<span>This workflow does not need a model</span>
-		</output>
 	);
 }
 
@@ -103,17 +85,15 @@ export function ContextBar({
 	context,
 	workflowDraft,
 	sessionID,
-	onSelectWorkflow,
 	onOpenWorkflowSettings,
 	onOpenModelSettings,
 	workflowSelectionDisabled = false,
 }: ContextBarProps) {
-	const modelIsNotRequired = workflowDraft.requiresModel === false;
 	const selectedReasoningType =
 		context.selectedModel.reasoning?.type ?? context.selectedModel.requestPatch?.defaults?.reasoning?.type;
 	const hasAgentBinding =
 		workflowDraft.entry?.bindings.some(binding => binding.targetFamily === WorkflowBindingTargetFamily.Agent) ?? false;
-	const canShowModelPreferences = !modelIsNotRequired && context.allOptions.length > 0;
+	const canShowModelPreferences = context.allOptions.length > 0;
 	const hybridPreference = context.selectedModel.requestPatch?.clear?.includes(ModelDefaultField.Reasoning)
 		? false
 		: context.selectedModel.requestPatch?.defaults?.reasoning?.type === ReasoningType.HybridWithTokens
@@ -124,29 +104,18 @@ export function ContextBar({
 			<div className="flex min-w-0 items-center gap-1">
 				<AdvancedSettingsButton disabled={workflowSelectionDisabled} onClick={onOpenWorkflowSettings} />
 				<div className="min-w-0">
-					<WorkflowSelector
-						draft={workflowDraft}
-						disabled={workflowSelectionDisabled}
-						onSelectWorkflow={onSelectWorkflow}
-					/>
+					<WorkflowSelector draft={workflowDraft} disabled={workflowSelectionDisabled} />
 				</div>
 			</div>
 			{hasAgentBinding ? (
 				<div className="min-w-0">
-					<AgentSelector
-						draft={workflowDraft}
-						sessionID={sessionID}
-						disabled={workflowSelectionDisabled}
-						onSelectWorkflow={onSelectWorkflow}
-					/>
+					<AgentSelector draft={workflowDraft} sessionID={sessionID} disabled={workflowSelectionDisabled} />
 				</div>
 			) : null}
 
 			<div className="flex min-w-0 grow items-center justify-end gap-1">
 				<div className="flex min-w-0">
-					{modelIsNotRequired ? (
-						<ModelNotRequiredNotice />
-					) : context.allOptions.length > 0 ? (
+					{context.allOptions.length > 0 ? (
 						<ModelDropdown
 							selectedModel={context.selectedModel}
 							setSelectedModel={context.handleSetSelectedModel}
@@ -159,7 +128,6 @@ export function ContextBar({
 						<ModelSetupAction
 							unavailableReason={context.modelCatalogUnavailableReason}
 							hasCatalogError={context.modelCatalogError !== null}
-							preparationReason={workflowDraft.modelReadinessReason}
 						/>
 					)}
 				</div>
@@ -193,7 +161,7 @@ export function ContextBar({
 				) : null}
 				<AdvancedSettingsButton
 					onClick={onOpenModelSettings}
-					disabled={workflowSelectionDisabled || modelIsNotRequired || context.allOptions.length === 0}
+					disabled={workflowSelectionDisabled || context.allOptions.length === 0}
 				/>
 			</div>
 		</div>

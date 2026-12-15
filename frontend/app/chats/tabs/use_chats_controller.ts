@@ -693,7 +693,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			if (!tab?.sessionID || !tab.isPersisted) {
 				return Promise.resolve();
 			}
-			if (tab.isLoaded && tab.sessionSnapshot && tab.composerConfigurationRestored) {
+			if (tab.isLoaded && tab.composerConfigurationRestored) {
 				return Promise.resolve();
 			}
 
@@ -1446,7 +1446,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		initialScrollTopByTab: initialModel.scrollTopByTab,
 		shortcutConfig,
 		updateTab,
-		applyAuthoritativeSessionSnapshot: applySessionSnapshot,
 		selectTab,
 		openNewTab,
 		closeTab,

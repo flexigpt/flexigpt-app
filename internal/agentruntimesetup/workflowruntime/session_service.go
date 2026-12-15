@@ -740,6 +740,15 @@ func (s *SessionService) ApplySessionPreferencesAndSubmit(
 		command.Meta,
 		command.SessionID,
 	)
+	if created {
+		// CreateSession already persisted and initialized the selected
+		// Workflow from Submission.Workflow. Do not issue a second SelectWorkflow
+		// command during the same user submission.
+		//
+		// The selected value remains in the Session and submit() reads it from
+		// the authoritative Workflow selection.
+		submission.Workflow = nil
+	}
 	return s.submit(
 		ctx,
 		submission,

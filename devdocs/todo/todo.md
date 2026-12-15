@@ -24,12 +24,16 @@
 
 new:
 
-- [ ] timer is not there now near waiting response
-
 - [ ] when i send hi nothing is happening, i.e i do see that the user thing happened, then there was waiting for response loader and then it stopped. no assistant bubble. also the activity indicator stays yellow i.e busy. if it were done it should nto be busy?
 - [ ] these errors are there on submit:
   - [ ] The original submission needs confirmation. Retry keeps its command identity and input.
   - [ ] Save conversation defaults and submit is still pending. Retry the original command.
+
+- [ ] workflow flow:
+  - [ ] there is activity now hi bubble is there, then a chat workflow activity bubble is there and then assitant resposne is there, then there is a execution result bubble. the chat workflow result for some reason is showing "decode JSON: json: unknown field "inputTokensCached"". this is even though, the assitant bubble footer showed total input and output tokens and inference usage has the inputTokensCached field.
+  - [ ] but in composer there is a persistent "Conversation is being initialized." message.
+  - [ ] also there is a backgroudn execution chip inside composer for some reason. not sure what background is ongoing now given that i say assitant bubble??
+- [ ] workflow activity card. it shoudl be attached to bubble footer kind of. like for normal things liek user message and started and ended etc, as of now it is very large and prominent and it shoudl not be there. the activity card can be there only for things that already dont have a ui representation like some retry or something. send user message does in form a user bubble and assitants response has in form of assitatn bubble. amy be in message detaisl modal we can incorporate some activity tracker in a native way that will show workflow actions. we can say that anythng that is related to user send activity and asistant activity should be with thsoe message details only and not as a extra bubble. ntoe that in emsasge details the info shoudl be presented in a native way to detaisl and flat way, no modal within modals and proper presentations. not copying current things inside directly.
 
 ## M-n
 

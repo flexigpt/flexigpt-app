@@ -12,15 +12,10 @@ import type {
 	WorkflowEntryDestination,
 	WorkflowSelectionRequest,
 } from '@/spec/session/workflow_base';
-import {
-	UIWorkflowInputOrigin,
-	UIWorkflowSessionLaunchState,
-	UIWorkflowSessionPreferenceScope,
-} from '@/spec/session/ui_workflow';
+import { UIWorkflowInputOrigin, UIWorkflowSessionPreferenceScope } from '@/spec/session/ui_workflow';
 import {
 	workflowDestinationKey,
 	WorkflowDestinationOverrideState,
-	WorkflowOptionAvailability,
 	workflowSelectionKey,
 } from '@/spec/session/workflow_base';
 
@@ -148,7 +143,6 @@ interface ComposerBoxProps {
 	onRetryWorkflowWorkItem: (item: WorkflowManualWorkItem) => void;
 	workflowSelection?: WorkflowSelectionRequest;
 	sessionID?: SessionID;
-	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
 	onPersistWorkflowDestinationPreferences?: (
 		selection: WorkflowSelectionRequest,
 		overrides: WorkflowDestinationOverride[]
@@ -196,7 +190,6 @@ export const ComposerBox = memo(
 			onRetryWorkflowWorkItem,
 			workflowSelection,
 			sessionID,
-			onSelectWorkflow,
 			onPersistWorkflowDestinationPreferences,
 		},
 		ref
@@ -611,25 +604,6 @@ export const ComposerBox = memo(
 				workflowDraft,
 			]
 		);
-		const messageWorkflow = workflowDraft.entry?.presentation.messageWorkflow;
-		const canSelectMessageWorkflow = messageWorkflow?.availability === WorkflowOptionAvailability.Available;
-
-		const selectMessageWorkflow = useCallback(async () => {
-			if (!messageWorkflow || !canSelectMessageWorkflow) {
-				return;
-			}
-
-			const next: WorkflowSelectionRequest = {
-				workflow: messageWorkflow.workflow,
-			};
-			const accepted = onSelectWorkflow ? await onSelectWorkflow(next) : true;
-
-			if (accepted) {
-				workflowDraft.selectWorkflow(next, {
-					committed: sessionID !== undefined && onSelectWorkflow !== undefined,
-				});
-			}
-		}, [canSelectMessageWorkflow, messageWorkflow, onSelectWorkflow, sessionID, workflowDraft]);
 
 		return (
 			<div className="bg-base-200 flex w-full min-w-0 flex-col overflow-hidden">
@@ -637,7 +611,6 @@ export const ComposerBox = memo(
 					<ContextBar
 						context={composerContext}
 						workflowDraft={workflowDraft}
-						onSelectWorkflow={destinationConfigurationScope ? undefined : onSelectWorkflow}
 						workflowSelectionDisabled={destinationConfigurationScope !== undefined || allowContinuationInput}
 						sessionID={sessionID}
 						onOpenWorkflowSettings={() => {
@@ -680,31 +653,6 @@ export const ComposerBox = memo(
 							</button>
 						</div>
 					) : null}
-					{!allowContinuationInput && workflowDraft.launchState === UIWorkflowSessionLaunchState.Disarmed ? (
-						<div className="border-warning/30 bg-warning/10 mx-4 mt-2 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-xs">
-							<span className="min-w-0 grow">
-								This workflow has already started. Choose a new run before starting it again.
-							</span>
-							<button
-								type="button"
-								className="btn btn-warning btn-xs rounded-lg"
-								onClick={workflowDraft.armNewExecution}
-							>
-								New run
-							</button>
-							<button
-								type="button"
-								className="btn btn-ghost btn-xs rounded-lg"
-								disabled={!canSelectMessageWorkflow}
-								title={messageWorkflow?.availabilityReason}
-								onClick={() => {
-									void selectMessageWorkflow();
-								}}
-							>
-								Message
-							</button>
-						</div>
-					) : null}
 				</div>
 
 				<EditorArea
@@ -736,9 +684,7 @@ export const ComposerBox = memo(
 					submissionBlockedReason={
 						destinationConfigurationScope
 							? `Save or discard custom settings for ${destinationConfigurationScope.destination.displayName}.`
-							: workflowDraft.launchState === UIWorkflowSessionLaunchState.Disarmed
-								? 'Choose New run or Message before starting another workflow.'
-								: undefined
+							: undefined
 					}
 					shortcutConfig={shortcutConfig}
 					onSubmit={handleSubmit}
@@ -790,7 +736,6 @@ export const ComposerBox = memo(
 							remember ? UIWorkflowSessionPreferenceScope.Session : UIWorkflowSessionPreferenceScope.Execution
 						);
 					}}
-					onSelectWorkflow={onSelectWorkflow}
 					onPersistDestinationPreferences={onPersistWorkflowDestinationPreferences}
 					onCaptureDestinationConfiguration={captureWorkflowDestinationConfiguration}
 					onEditDestinationConfiguration={editDestinationConfiguration}
@@ -815,8 +760,6 @@ export const ComposerBox = memo(
 					rawValue={workflowDraft.rawData}
 					state={workflowDraft.inputState}
 					error={workflowDraft.inputError}
-					preparation={workflowDraft.additionalInput}
-					onDone={workflowDraft.prepareAdditionalInput}
 					onChange={workflowDraft.setData}
 					onRawChange={workflowDraft.setRawData}
 					onReset={workflowDraft.resetData}

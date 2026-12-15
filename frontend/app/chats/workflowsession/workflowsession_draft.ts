@@ -3,30 +3,17 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { ArtifactRef } from '@/spec/artifact';
 import type { SessionID } from '@/spec/session/base_core';
 import type { UIWorkflowAdditionalInputValidation } from '@/spec/session/ui_workflow';
+import type { WorkflowEntryDescription, WorkflowSubmissionLimits } from '@/spec/session/workflow';
 import type {
-	WorkflowEntryDescription,
-	WorkflowPreparationRequest,
-	WorkflowPreparationSummary,
-	WorkflowSubmissionLimits,
-} from '@/spec/session/workflow';
-import type {
-	WorkflowAdditionalInputPreparation,
-	WorkflowBindingDescriptor,
 	WorkflowCatalogOption,
 	WorkflowDestinationOverride,
 	WorkflowSelectionRequest,
 } from '@/spec/session/workflow_base';
-import {
-	UIWorkflowAdditionalInputState,
-	UIWorkflowInputOrigin,
-	UIWorkflowSessionLaunchState,
-} from '@/spec/session/ui_workflow';
+import { UIWorkflowAdditionalInputState, UIWorkflowInputOrigin } from '@/spec/session/ui_workflow';
 import { WorkflowEntryPresentationMode } from '@/spec/session/workflow';
 import {
-	WorkflowAdditionalInputFieldState,
 	WorkflowBindingTargetFamily,
 	WorkflowOptionAvailability,
-	WorkflowPreparationSeverity,
 	workflowSelectionKey,
 } from '@/spec/session/workflow_base';
 
@@ -67,27 +54,12 @@ export interface WorkflowSessionDraft {
 	selection?: WorkflowSelectionRequest;
 	selectedOption?: WorkflowCatalogOption;
 	selectionIsPersisted: boolean;
-	/**
-	 * A local selection change that must be carried by the next admission.
-	 */
 	submissionSelection?: WorkflowSelectionRequest;
 	loading: boolean;
-	agentBinding?: WorkflowBindingDescriptor;
-	agentSelectionLabel: string;
-	requiresModel?: boolean;
-	modelReady?: boolean;
-	modelReadinessReason?: string;
-	modelRequirementLoading: boolean;
 	limits?: WorkflowSubmissionLimits;
-	preparation?: WorkflowPreparationSummary;
-	preparationReady?: boolean;
-	preparationBlockedReason?: string;
-	preparationError?: string;
 	setLimits: (limits?: WorkflowSubmissionLimits) => void;
 	destinationOverrides: WorkflowDestinationOverride[];
 	setDestinationOverrides: (overrides: WorkflowDestinationOverride[]) => void;
-	additionalInput?: WorkflowAdditionalInputPreparation;
-	agentSelectionHelp: string;
 	error?: string;
 	data?: unknown;
 	rawData: string;
@@ -95,9 +67,7 @@ export interface WorkflowSessionDraft {
 	inputError?: string;
 	inputModalOpen: boolean;
 	inputControl: WorkflowComposerInputControl;
-	launchState: UIWorkflowSessionLaunchState;
-	armNewExecution: () => void;
-	selectWorkflow: (selection?: WorkflowSelectionRequest, options?: { committed?: boolean }) => void;
+	selectWorkflow: (selection?: WorkflowSelectionRequest) => void;
 	selectWorkflowByArtifact: (workflow?: ArtifactRef, agent?: ArtifactRef) => Promise<boolean>;
 	reloadOptions: () => Promise<void>;
 	setData: (value: unknown) => void;
@@ -110,17 +80,14 @@ export interface WorkflowSessionDraft {
 	restoreDestinationOverrides: (overrides: WorkflowDestinationOverride[]) => void;
 	clearDestinationOverrides: () => void;
 	openInputModal: () => void;
-	prepareAdditionalInput: () => Promise<WorkflowAdditionalInputPreparation | undefined>;
 	closeInputModal: () => void;
 	reset: () => void;
-	requestPreparation: () => void;
 	dataForSubmission: (text?: string) => unknown;
 }
 
 interface WorkflowSelectionDraft {
 	baseKey: string;
 	selection?: WorkflowSelectionRequest;
-	committed: boolean;
 }
 
 interface WorkflowDescriptionState {
@@ -129,36 +96,11 @@ interface WorkflowDescriptionState {
 	error?: string;
 }
 
-interface WorkflowAgentSelectionPresentation {
-	binding?: WorkflowBindingDescriptor;
-	label: string;
-	help: string;
-}
-
 interface WorkflowInputDraft {
 	key: string;
 	value?: unknown;
 	raw: string;
 	origin: UIWorkflowInputOrigin;
-}
-
-interface WorkflowModelRequirement {
-	key: string;
-	scopeKey: string;
-	loading: boolean;
-	requiresModel?: boolean;
-	modelReady?: boolean;
-	modelReadinessReason?: string;
-	additionalInput?: WorkflowAdditionalInputPreparation;
-	summary?: WorkflowPreparationSummary;
-	ready?: boolean;
-	blockedReason?: string;
-	preparationError?: string;
-}
-
-interface WorkflowPreparationRequestCache {
-	key: string;
-	promise: Promise<WorkflowPreparationSummary | undefined>;
 }
 
 function optionMatches(option: WorkflowCatalogOption, selection: WorkflowSelectionRequest | undefined): boolean {
@@ -169,73 +111,11 @@ function optionMatches(option: WorkflowCatalogOption, selection: WorkflowSelecti
 	);
 }
 
-function inputLabel(s: UIWorkflowAdditionalInputState): string {
-	switch (s) {
-		case UIWorkflowAdditionalInputState.Incomplete:
-		case UIWorkflowAdditionalInputState.Invalid:
-			return `Additional input: correction is required.`;
-		case UIWorkflowAdditionalInputState.Defaulted:
-			return 'Additional input: using defaults.';
-		case UIWorkflowAdditionalInputState.Edited:
-			return 'Additional input: edited.';
-		case UIWorkflowAdditionalInputState.Optional:
-			return 'Additional input: optional values are available.';
-		case UIWorkflowAdditionalInputState.Loading:
-			return 'Workflow input requirements are loading.';
-		case UIWorkflowAdditionalInputState.Unavailable:
-			return 'Workflow input requirements are unavailable. Open to retry.';
-		default:
-			return 'Additional input is not required.';
-	}
-}
-
-function workflowAgentSelectionPresentation(
-	entry: WorkflowEntryDescription | undefined,
-	loading: boolean,
-	error: string | undefined
-): WorkflowAgentSelectionPresentation {
-	if (loading) {
-		return {
-			label: 'Agent role loading',
-			help: 'The selected Workflow is loading its Agent-role declaration.',
-		};
-	}
-
-	if (error || !entry) {
-		return {
-			label: 'Agent role unavailable',
-			help: error ?? 'The selected Workflow could not describe its Agent-role declaration.',
-		};
-	}
-
-	const agentParticipants = entry.bindings.filter(
-		binding => binding.targetFamily === WorkflowBindingTargetFamily.Agent
-	);
-	const replaceableParticipants = agentParticipants.filter(binding => binding.allowReplacement);
-
-	if (replaceableParticipants.length === 1) {
-		const binding = replaceableParticipants[0];
-		return {
-			binding,
-			label: binding.effective?.displayName || binding.displayName || 'Agent',
-			help: `Agent selection applies to ${binding.displayName || 'the declared Agent role'} for the next execution.`,
-		};
-	}
-
-	if (replaceableParticipants.length > 1) {
-		return {
-			label: 'Multiple Agent roles',
-			help: 'Open Workflow bindings to inspect and select each declared Agent role.',
-		};
-	}
-
-	return {
-		label: agentParticipants.length > 0 ? 'Agent fixed by Workflow' : 'No Agent role',
-		help:
-			agentParticipants.length > 0
-				? 'This Workflow fixes its Agent target and does not expose an Agent replacement in this composer.'
-				: 'This Workflow has no Agent role for this submission.',
-	};
+function draftInputKey(selection: WorkflowSelectionRequest | undefined, resetGeneration: number): string {
+	return JSON.stringify([
+		workflowSelectionKey(selection ? { workflow: selection.workflow } : undefined),
+		resetGeneration,
+	]);
 }
 
 function emptyInputDraft(key: string): WorkflowInputDraft {
@@ -246,120 +126,24 @@ function emptyInputDraft(key: string): WorkflowInputDraft {
 	};
 }
 
-function additionalInputValidation(
-	base: UIWorkflowAdditionalInputValidation,
-	preparation: WorkflowAdditionalInputPreparation | undefined
-): UIWorkflowAdditionalInputValidation {
-	if (
-		!preparation ||
-		base.state === UIWorkflowAdditionalInputState.Unavailable ||
-		base.state === UIWorkflowAdditionalInputState.Loading ||
-		base.state === UIWorkflowAdditionalInputState.NotRequired ||
-		preparation.valid
-	) {
-		return base;
+function inputLabel(state: UIWorkflowAdditionalInputState): string {
+	switch (state) {
+		case UIWorkflowAdditionalInputState.Defaulted:
+			return 'Additional input uses workflow defaults.';
+		case UIWorkflowAdditionalInputState.Edited:
+			return 'Additional input is edited.';
+		case UIWorkflowAdditionalInputState.Optional:
+			return 'Additional input is optional.';
+		case UIWorkflowAdditionalInputState.Unavailable:
+			return 'Workflow input details are unavailable. Submission remains backend-validated.';
+		default:
+			return 'Additional input is not required.';
 	}
-
-	const firstErrorPath =
-		preparation.firstErrorPath ?? preparation.missingFieldPaths?.[0] ?? preparation.invalidFieldPaths?.[0];
-	const firstField =
-		firstErrorPath === undefined ? undefined : preparation.fields.find(field => field.path === firstErrorPath);
-	const missing =
-		firstField?.state === WorkflowAdditionalInputFieldState.Missing ||
-		(firstErrorPath !== undefined && preparation.missingFieldPaths?.includes(firstErrorPath) === true);
-
-	return {
-		state: missing ? UIWorkflowAdditionalInputState.Incomplete : UIWorkflowAdditionalInputState.Invalid,
-		error: firstField?.message ?? 'Additional input needs correction.',
-		...(firstErrorPath === undefined ? {} : { invalidProperty: firstErrorPath }),
-	};
-}
-
-function additionalInputWithoutPrimaryText(
-	preparation: WorkflowAdditionalInputPreparation | undefined,
-	primaryTextDestination: string | null | undefined
-): WorkflowAdditionalInputPreparation | undefined {
-	if (!preparation || primaryTextDestination === undefined || primaryTextDestination === null) {
-		return preparation;
-	}
-
-	const keepsField = (path: string): boolean => {
-		if (path === primaryTextDestination) {
-			return false;
-		}
-
-		// A root string schema reports its only validation issue at the root.
-		// The editor already validates ordinary message presence, so this is
-		// not an additional-input modal concern.
-		return !(primaryTextDestination === '' && path === '');
-	};
-
-	const fields = preparation.fields.filter(field => keepsField(field.path));
-	const missingFieldPaths = (preparation.missingFieldPaths ?? []).filter(f => {
-		return keepsField(f);
-	});
-	const invalidFieldPaths = (preparation.invalidFieldPaths ?? []).filter(f => {
-		return keepsField(f);
-	});
-	const hasIgnoredPrimaryError = preparation.fields.some(
-		field =>
-			!keepsField(field.path) &&
-			(field.state === WorkflowAdditionalInputFieldState.Missing ||
-				field.state === WorkflowAdditionalInputFieldState.Invalid)
-	);
-	const firstErrorPath =
-		fields.find(
-			field =>
-				field.state === WorkflowAdditionalInputFieldState.Missing ||
-				field.state === WorkflowAdditionalInputFieldState.Invalid
-		)?.path ?? undefined;
-
-	return {
-		available: preparation.available,
-		required: preparation.required,
-		valid:
-			missingFieldPaths.length === 0 && invalidFieldPaths.length === 0 && (preparation.valid || hasIgnoredPrimaryError),
-		fields,
-		...(missingFieldPaths.length > 0 ? { missingFieldPaths } : {}),
-		...(invalidFieldPaths.length > 0 ? { invalidFieldPaths } : {}),
-		...(firstErrorPath === undefined ? {} : { firstErrorPath }),
-	};
-}
-
-function modelReadinessFromPreparation(summary: WorkflowPreparationSummary): {
-	requiresModel: boolean;
-	modelReady: boolean;
-	modelReadinessReason?: string;
-} {
-	const requiredModels = summary.destinations.flatMap(destination =>
-		destination.model?.required ? [destination.model] : []
-	);
-	const unavailable = requiredModels.find(model => !model.ready);
-
-	return {
-		requiresModel: requiredModels.length > 0,
-		modelReady: unavailable === undefined,
-		...(unavailable?.reason ? { modelReadinessReason: unavailable.reason } : {}),
-	};
-}
-
-function workflowPreparationReadiness(
-	summary: WorkflowPreparationSummary
-): Pick<WorkflowModelRequirement, 'ready' | 'blockedReason'> {
-	const blocker = summary.diagnostics?.find(diagnostic => diagnostic.severity === WorkflowPreparationSeverity.Error);
-
-	return {
-		ready: summary.ready,
-		...(blocker?.message ? { blockedReason: blocker.message } : {}),
-	};
 }
 
 export function useWorkflowSessionDraft(
 	persistedSelection: WorkflowSelectionRequest | undefined,
-	sessionID?: SessionID,
-	prepareRequest?: () => Promise<WorkflowPreparationRequest | undefined>,
-	preparationDependencyKey = '',
-	preparationEnabled = false
+	sessionID?: SessionID
 ): WorkflowSessionDraft {
 	const [options, setOptions] = useState<WorkflowCatalogOption[]>([]);
 	const [catalogError, setCatalogError] = useState<string>();
@@ -367,78 +151,48 @@ export function useWorkflowSessionDraft(
 	const [localSelection, setLocalSelection] = useState<WorkflowSelectionDraft>();
 	const [description, setDescription] = useState<WorkflowDescriptionState>({ key: '' });
 	const [inputDraft, setInputDraft] = useState<WorkflowInputDraft>(() => emptyInputDraft(''));
-	const [modelRequirement, setModelRequirement] = useState<WorkflowModelRequirement>({
-		key: '',
-		scopeKey: '',
-		loading: false,
-	});
-	const [lastResolvedModelRequirement, setLastResolvedModelRequirement] = useState<WorkflowModelRequirement>();
-	const [preparationRevision, setPreparationRevision] = useState(0);
-	const [launchState, setLaunchState] = useState(UIWorkflowSessionLaunchState.Armed);
 	const [inputModalOpen, setInputModalOpen] = useState(false);
 	const [destinationOverrides, setDestinationOverridesState] = useState<WorkflowDestinationOverride[]>([]);
 	const [limits, setLimitsState] = useState<WorkflowSubmissionLimits>();
 	const [entryRefresh, setEntryRefresh] = useState(0);
 	const [resetGeneration, setResetGeneration] = useState(0);
+
 	const inputDraftRef = useRef(inputDraft);
 	const entryRequestRef = useRef(0);
 	const catalogRequestRef = useRef(0);
 	const requestedSelectionRef = useRef<WorkflowSelectionRequest | undefined>(undefined);
-	const preparationRequestCacheRef = useRef<WorkflowPreparationRequestCache | undefined>(undefined);
 
 	const persistedKey = workflowSelectionKey(persistedSelection);
 	const localSelectionApplies = localSelection?.baseKey === persistedKey;
 	const requestedSelection = localSelectionApplies ? localSelection?.selection : persistedSelection;
 	const requestedKey = workflowSelectionKey(requestedSelection);
-	const submissionSelection =
-		localSelectionApplies && !localSelection?.committed ? localSelection?.selection : undefined;
+	const inputKey = draftInputKey(requestedSelection, resetGeneration);
+	const descriptionKey = JSON.stringify([sessionID ?? '', requestedKey, entryRefresh]);
+
+	const entry = description.key === descriptionKey ? description.entry : undefined;
+	const entryError = description.key === descriptionKey ? description.error : undefined;
+	const entryLoading = description.key !== descriptionKey;
+	const currentDraft = inputDraft.key === inputKey ? inputDraft : emptyInputDraft(inputKey);
 
 	useLayoutEffect(() => {
 		requestedSelectionRef.current = requestedSelection;
 	}, [requestedSelection]);
-
-	const inputSelectionKey = workflowSelectionKey(
-		requestedSelection ? { workflow: requestedSelection.workflow } : undefined
-	);
-	// The mounted composer owns its draft. Admission assigning a SessionID
-	// must not replace authored workflow input with entry defaults.
-	const draftKey = JSON.stringify([inputSelectionKey, resetGeneration]);
-	const descriptionKey = JSON.stringify([sessionID ?? '', draftKey, requestedKey, entryRefresh]);
-	const entry = description.key === descriptionKey ? description.entry : undefined;
-	const entryError = description.key === descriptionKey ? description.error : undefined;
-	const entryLoading = description.key !== descriptionKey;
-	const agentSelection = workflowAgentSelectionPresentation(entry, entryLoading, entryError);
-	const currentDraft = inputDraft.key === draftKey ? inputDraft : emptyInputDraft(draftKey);
-	const modelRequirementScopeKey = JSON.stringify([sessionID ?? '', requestedKey, entryRefresh]);
-	const modelRequirementKey = JSON.stringify([
-		modelRequirementScopeKey,
-		workflowInputJSON(currentDraft.value),
-		JSON.stringify(destinationOverrides),
-		JSON.stringify(limits),
-		preparationDependencyKey,
-		preparationRevision,
-	]);
-	// Message text changes are intentionally excluded. They do not change
-	// target or model readiness. The editor still supplies current text when
-	// a user explicitly checks additional input or submits.
 
 	const commitInput = useCallback((next: WorkflowInputDraft) => {
 		inputDraftRef.current = next;
 		setInputDraft(next);
 	}, []);
 
-	const setLimits = useCallback((next: WorkflowSubmissionLimits | undefined) => {
-		setLimitsState(compactWorkflowSubmissionLimits(next));
-	}, []);
-
 	const loadOptions = useCallback(async (): Promise<void> => {
 		const request = ++catalogRequestRef.current;
 		setOptionsLoading(true);
+
 		try {
 			const next = await workflowSessionManagementAPI.listWorkflowOptions();
 			if (catalogRequestRef.current !== request) {
 				return;
 			}
+
 			setOptions(next);
 			setCatalogError(undefined);
 		} catch (error) {
@@ -465,33 +219,37 @@ export function useWorkflowSessionDraft(
 
 	useEffect(() => {
 		const request = ++entryRequestRef.current;
-		const selectionForRequest = requestedSelectionRef.current;
+		const selection = requestedSelectionRef.current;
 
 		void workflowSessionManagementAPI
 			.getWorkflowEntryDescription({
-				sessionID,
-				selection: selectionForRequest,
+				...(sessionID ? { sessionID } : {}),
+				...(selection ? { selection } : {}),
 			})
 			.then(next => {
 				if (entryRequestRef.current !== request) {
 					return;
 				}
+
 				setDescription({ key: descriptionKey, entry: next });
-				if (inputDraftRef.current.key !== draftKey) {
-					const value = next.input?.defaultValue;
-					commitInput({
-						key: draftKey,
-						value: value === undefined ? undefined : structuredClone(value),
-						raw: workflowInputJSON(value),
-						origin: value === undefined ? UIWorkflowInputOrigin.Omitted : UIWorkflowInputOrigin.Default,
-					});
+
+				if (inputDraftRef.current.key === inputKey) {
+					return;
 				}
+
+				const value = next.input?.defaultValue;
+				commitInput({
+					key: inputKey,
+					...(value === undefined ? {} : { value: structuredClone(value) }),
+					raw: workflowInputJSON(value),
+					origin: value === undefined ? UIWorkflowInputOrigin.Omitted : UIWorkflowInputOrigin.Default,
+				});
 			})
 			.catch((error: unknown) => {
 				if (entryRequestRef.current === request) {
 					setDescription({
 						key: descriptionKey,
-						error: error instanceof Error ? error.message : 'The selected Workflow is unavailable.',
+						error: error instanceof Error ? error.message : 'The selected workflow is unavailable.',
 					});
 				}
 			});
@@ -499,181 +257,96 @@ export function useWorkflowSessionDraft(
 		return () => {
 			entryRequestRef.current += 1;
 		};
-	}, [commitInput, descriptionKey, draftKey, sessionID]);
+	}, [commitInput, descriptionKey, inputKey, sessionID]);
 
-	useEffect(() => {
-		let active = true;
-		const timer = window.setTimeout(() => {
-			if (!active) {
-				return;
-			}
-			const requestPreparation = prepareRequest;
-			if (!preparationEnabled || !requestPreparation) {
-				return;
-			}
-			if (
-				entryLoading ||
-				entryError ||
-				!entry ||
-				entry.workflow.availability !== WorkflowOptionAvailability.Available
-			) {
-				return;
-			}
-
-			setModelRequirement({
-				key: modelRequirementKey,
-				scopeKey: modelRequirementScopeKey,
-				loading: true,
-			});
-
-			const cached = preparationRequestCacheRef.current;
-			const preparation =
-				cached?.key === modelRequirementKey
-					? cached.promise
-					: (() => {
-							const promise = Promise.resolve()
-								.then(() => requestPreparation())
-								.then(request =>
-									request ? workflowSessionManagementAPI.prepareWorkflowSubmission(request) : undefined
-								);
-
-							preparationRequestCacheRef.current = {
-								key: modelRequirementKey,
-								promise,
-							};
-							return promise;
-						})();
-
-			void preparation
-				.then(summary => {
-					if (active && summary) {
-						const modelReadiness = modelReadinessFromPreparation(summary);
-						const readiness = workflowPreparationReadiness(summary);
-						const nextRequirement: WorkflowModelRequirement = {
-							key: modelRequirementKey,
-							scopeKey: modelRequirementScopeKey,
-							loading: false,
-							...modelReadiness,
-							...readiness,
-							additionalInput: summary.additionalInput,
-							summary,
-						};
-						setModelRequirement(nextRequirement);
-						setLastResolvedModelRequirement(nextRequirement);
-						return;
-					}
-
-					if (active) {
-						const nextRequirement: WorkflowModelRequirement = {
-							key: modelRequirementKey,
-							scopeKey: modelRequirementScopeKey,
-							loading: false,
-						};
-						setModelRequirement(nextRequirement);
-						setLastResolvedModelRequirement(nextRequirement);
-					}
-				})
-				.catch((error: unknown) => {
-					if (active) {
-						setModelRequirement({
-							key: modelRequirementKey,
-							scopeKey: modelRequirementScopeKey,
-							loading: false,
-							preparationError:
-								error instanceof Error && error.message.trim()
-									? error.message
-									: 'The selected Workflow could not be prepared.',
-						});
-					}
-				});
-		}, 120);
-
-		return () => {
-			active = false;
-			window.clearTimeout(timer);
-		};
-	}, [
-		entry,
-		entryError,
-		entryLoading,
-		modelRequirementKey,
-		preparationEnabled,
-		prepareRequest,
-		modelRequirementScopeKey,
-	]);
-
-	const selectedOption = entry?.workflow ?? options.find(option => optionMatches(option, requestedSelection));
 	const selection = useMemo(
-		() => requestedSelection ?? (entry ? { workflow: structuredClone(entry.workflow.workflow) } : undefined),
+		() =>
+			requestedSelection ??
+			(entry
+				? {
+						workflow: structuredClone(entry.workflow.workflow),
+					}
+				: undefined),
 		[entry, requestedSelection]
 	);
 
+	const selectedOption = entry?.workflow ?? options.find(option => optionMatches(option, requestedSelection));
 	const entryInput = entry?.input;
-	const workflowIsAvailable = entry?.workflow.availability === WorkflowOptionAvailability.Available;
-	const currentPreparation = modelRequirement.key === modelRequirementKey ? modelRequirement : undefined;
-	const retainedPreparation =
-		lastResolvedModelRequirement?.scopeKey === modelRequirementScopeKey ? lastResolvedModelRequirement : undefined;
-	const presentationPreparation =
-		currentPreparation && !currentPreparation.loading && !currentPreparation.preparationError
-			? currentPreparation
-			: retainedPreparation;
-	const modelRequirementLoading =
-		preparationEnabled &&
-		(entryLoading || (workflowIsAvailable && (currentPreparation === undefined || currentPreparation.loading)));
-	const requiresModel = preparationEnabled && workflowIsAvailable ? presentationPreparation?.requiresModel : undefined;
-	const modelReady = preparationEnabled && workflowIsAvailable ? presentationPreparation?.modelReady : undefined;
-	const modelReadinessReason =
-		preparationEnabled && workflowIsAvailable ? presentationPreparation?.modelReadinessReason : undefined;
-	const preparationReady = preparationEnabled && workflowIsAvailable ? presentationPreparation?.ready : undefined;
-	const preparationBlockedReason =
-		preparationEnabled && workflowIsAvailable ? presentationPreparation?.blockedReason : undefined;
-	const preparationError = preparationEnabled && workflowIsAvailable ? currentPreparation?.preparationError : undefined;
-	const validation: UIWorkflowAdditionalInputValidation = entryLoading
-		? {
-				state: UIWorkflowAdditionalInputState.Loading,
-			}
-		: entryError || entry?.workflow.availability !== WorkflowOptionAvailability.Available
+	const hasAdditionalInput = workflowHasAdditionalInput(entryInput);
+	const baseValidation: UIWorkflowAdditionalInputValidation =
+		entryError || entry?.workflow.availability === WorkflowOptionAvailability.Unavailable
 			? {
 					state: UIWorkflowAdditionalInputState.Unavailable,
-					error: entryError ?? entry?.workflow.availabilityReason ?? 'The Workflow is unavailable.',
+					error: entryError ?? entry?.workflow.availabilityReason ?? 'The workflow is unavailable.',
 				}
-			: deriveWorkflowAdditionalInputState(entryInput, currentDraft.origin);
-	const submissionData = workflowDataForSubmission(entryInput, currentDraft.value);
-	const hasAdditionalBusinessInput = workflowHasAdditionalInput(entryInput);
-	const additionalInput = additionalInputWithoutPrimaryText(
-		preparationEnabled ? presentationPreparation?.additionalInput : undefined,
-		entryInput?.primaryTextDestination
-	);
-	const resolvedValidation = additionalInputValidation(validation, additionalInput);
-	const inputValidation =
-		resolvedValidation.state === UIWorkflowAdditionalInputState.Unavailable
-			? resolvedValidation
-			: hasAdditionalBusinessInput && preparationEnabled && modelRequirementLoading
+			: entryLoading
 				? {
-						state: UIWorkflowAdditionalInputState.Loading,
+						state: UIWorkflowAdditionalInputState.NotRequired,
 					}
-				: hasAdditionalBusinessInput && preparationEnabled && preparationError
-					? {
-							state: UIWorkflowAdditionalInputState.Unavailable,
-							error: preparationError,
-						}
-					: resolvedValidation;
+				: deriveWorkflowAdditionalInputState(entryInput, currentDraft.origin);
+
+	const setLimits = useCallback((next: WorkflowSubmissionLimits | undefined) => {
+		setLimitsState(compactWorkflowSubmissionLimits(next));
+	}, []);
 
 	const selectWorkflow = useCallback(
-		(next?: WorkflowSelectionRequest, opt?: { committed?: boolean }) => {
+		(next?: WorkflowSelectionRequest) => {
 			if (workflowSelectionKey(next) === persistedKey) {
 				setLocalSelection(undefined);
 			} else {
 				setLocalSelection({
 					baseKey: persistedKey,
-					selection: next ? structuredClone(next) : undefined,
-					committed: opt?.committed === true,
+					...(next ? { selection: structuredClone(next) } : {}),
 				});
 			}
-			setLaunchState(UIWorkflowSessionLaunchState.Armed);
 			setInputModalOpen(false);
 		},
 		[persistedKey]
+	);
+
+	const selectWorkflowByArtifact = useCallback(
+		async (workflow: ArtifactRef | undefined, agent?: ArtifactRef): Promise<boolean> => {
+			const available = options.length > 0 ? options : await workflowSessionManagementAPI.listWorkflowOptions();
+			const option = workflow
+				? available.find(
+						value => value.workflow.rootID === workflow.rootID && value.workflow.artifactID === workflow.artifactID
+					)
+				: undefined;
+
+			if (workflow && (!option || option.availability !== WorkflowOptionAvailability.Available)) {
+				setCatalogError('The requested workflow is unavailable.');
+				return false;
+			}
+
+			setOptions(available);
+			const nextSelection = option ? { workflow: option.workflow } : undefined;
+
+			if (!agent) {
+				selectWorkflow(nextSelection);
+				return true;
+			}
+
+			const nextEntry = await workflowSessionManagementAPI.getWorkflowEntryDescription(
+				nextSelection ? { selection: nextSelection } : {}
+			);
+			const agentBindings = nextEntry.bindings.filter(
+				binding => binding.targetFamily === WorkflowBindingTargetFamily.Agent && binding.allowReplacement
+			);
+
+			if (agentBindings.length !== 1) {
+				setCatalogError('Choose the intended Agent role in workflow settings.');
+				return false;
+			}
+
+			selectWorkflow({
+				workflow: nextEntry.workflow.workflow,
+				bindings: {
+					[agentBindings[0].key]: agent,
+				},
+			});
+			return true;
+		},
+		[options, selectWorkflow]
 	);
 
 	const reloadOptions = useCallback(async () => {
@@ -681,92 +354,82 @@ export function useWorkflowSessionDraft(
 		await loadOptions();
 	}, [loadOptions]);
 
-	const selectWorkflowByArtifact = useCallback(
-		async (workflow: ArtifactRef | undefined, agent?: ArtifactRef): Promise<boolean> => {
-			const available = options.length > 0 ? options : await workflowSessionManagementAPI.listWorkflowOptions();
-			const match = workflow
-				? available.find(
-						option => option.workflow.rootID === workflow.rootID && option.workflow.artifactID === workflow.artifactID
-					)
-				: undefined;
-			if (workflow && (!match || match.availability !== WorkflowOptionAvailability.Available)) {
-				setCatalogError('The requested Workflow is unavailable.');
-				return false;
-			}
-			setOptions(available);
-			const nextSelection = match ? { workflow: match.workflow } : undefined;
-			if (agent) {
-				const nextEntry = await workflowSessionManagementAPI.getWorkflowEntryDescription({
-					selection: nextSelection,
-				});
-				const agentBindings = nextEntry.bindings.filter(
-					binding => binding.targetFamily === WorkflowBindingTargetFamily.Agent && binding.allowReplacement
-				);
-				if (agentBindings.length !== 1) {
-					setCatalogError('Choose the intended Agent role under Workflow bindings.');
-					return false;
-				}
-				selectWorkflow({
-					workflow: nextEntry.workflow.workflow,
-					bindings: { [agentBindings[0].key]: agent },
-				});
-				return true;
-			}
-			selectWorkflow(nextSelection);
-			return true;
-		},
-		[options, selectWorkflow]
-	);
-
 	const setData = useCallback(
 		(value: unknown) => {
 			commitInput({
-				key: draftKey,
-				value,
+				key: inputKey,
+				...(value === undefined ? {} : { value }),
 				raw: workflowInputJSON(value),
 				origin: value === undefined ? UIWorkflowInputOrigin.Omitted : UIWorkflowInputOrigin.Edited,
 			});
 		},
-		[commitInput, draftKey]
+		[commitInput, inputKey]
+	);
+
+	const setRawData = useCallback(
+		(raw: string) => {
+			if (!raw.trim()) {
+				commitInput({ ...emptyInputDraft(inputKey), raw });
+				return;
+			}
+
+			let value: unknown = raw;
+			try {
+				value = JSON.parse(raw);
+			} catch {
+				// Preserve the authored input. Backend admission validates it.
+			}
+
+			commitInput({
+				key: inputKey,
+				value,
+				raw,
+				origin: UIWorkflowInputOrigin.Edited,
+			});
+		},
+		[commitInput, inputKey]
 	);
 
 	const restoreData = useCallback(
 		(value: unknown) => {
-			commitInput({
-				key: draftKey,
-				value,
-				raw: workflowInputJSON(value),
-				origin: value === undefined ? UIWorkflowInputOrigin.Omitted : UIWorkflowInputOrigin.Edited,
-			});
+			setData(value);
 		},
-		[commitInput, draftKey]
+		[setData]
 	);
 
+	const resetData = useCallback(() => {
+		const value = entry?.input?.defaultValue;
+		commitInput({
+			key: inputKey,
+			...(value === undefined ? {} : { value: structuredClone(value) }),
+			raw: workflowInputJSON(value),
+			origin: value === undefined ? UIWorkflowInputOrigin.Omitted : UIWorkflowInputOrigin.Default,
+		});
+	}, [commitInput, entry?.input?.defaultValue, inputKey]);
+
 	const captureSnapshot = useCallback((): WorkflowSessionDraftSnapshot => {
-		const draft = inputDraftRef.current.key === draftKey ? inputDraftRef.current : emptyInputDraft(draftKey);
+		const draft = inputDraftRef.current.key === inputKey ? inputDraftRef.current : emptyInputDraft(inputKey);
 
 		return {
 			...(selection ? { selection: structuredClone(selection) } : {}),
-			selectionChanged: localSelectionApplies && localSelection !== undefined,
+			selectionChanged: localSelectionApplies,
 			...(draft.value === undefined ? {} : { data: structuredClone(draft.value) }),
 			rawData: draft.raw,
 			origin: draft.origin,
 			destinationOverrides: structuredClone(destinationOverrides),
 			...(limits ? { limits: structuredClone(limits) } : {}),
 		};
-	}, [destinationOverrides, draftKey, limits, localSelection, localSelectionApplies, selection]);
+	}, [destinationOverrides, inputKey, limits, localSelectionApplies, selection]);
 
 	const restoreSnapshot = useCallback(
 		(snapshot: WorkflowSessionDraftSnapshot) => {
-			const nextSelection = snapshot.selection ? structuredClone(snapshot.selection) : undefined;
+			const nextSelection = snapshot.selection ? structuredClone(snapshot.selection) : persistedSelection;
 			const nextKey = workflowSelectionKey(nextSelection);
-			const nextInputSelectionKey = workflowSelectionKey(
-				nextSelection ? { workflow: nextSelection.workflow } : undefined
-			);
+			const nextInputKey = draftInputKey(nextSelection, resetGeneration);
 
 			commitInput({
-				key: JSON.stringify([nextInputSelectionKey, resetGeneration]),
-				value: snapshot.data === undefined ? undefined : structuredClone(snapshot.data),
+				key: nextInputKey,
+				...(snapshot.data === undefined ? {} : { value: structuredClone(snapshot.data) }),
 				raw: snapshot.rawData,
 				origin: snapshot.origin,
 			});
@@ -775,16 +438,14 @@ export function useWorkflowSessionDraft(
 					? undefined
 					: {
 							baseKey: persistedKey,
-							selection: nextSelection,
-							committed: !snapshot.selectionChanged,
+							...(nextSelection ? { selection: nextSelection } : {}),
 						}
 			);
 			setDestinationOverridesState(structuredClone(snapshot.destinationOverrides));
 			setLimitsState(compactWorkflowSubmissionLimits(snapshot.limits));
 			setInputModalOpen(false);
-			setLaunchState(UIWorkflowSessionLaunchState.Armed);
 		},
-		[commitInput, persistedKey, resetGeneration]
+		[commitInput, persistedKey, persistedSelection, resetGeneration]
 	);
 
 	const setDestinationOverrides = useCallback((overrides: WorkflowDestinationOverride[]) => {
@@ -802,55 +463,12 @@ export function useWorkflowSessionDraft(
 		setDestinationOverridesState([]);
 	}, []);
 
-	const setRawData = useCallback(
-		(raw: string) => {
-			if (!raw.trim()) {
-				commitInput({ ...emptyInputDraft(draftKey), raw });
-				return;
-			}
-
-			// Local parsing improves the value sent to preparation, but it
-			// never establishes input validity. Backend preparation and
-			// admission remain the validation authority.
-			let value: unknown = raw;
-			try {
-				value = JSON.parse(raw);
-			} catch {
-				// Preserve the authored value. The backend reports whether the
-				// declared Workflow input accepts it.
-			}
-
-			commitInput({
-				key: draftKey,
-				value,
-				raw,
-				origin: UIWorkflowInputOrigin.Edited,
-			});
-		},
-		[commitInput, draftKey]
-	);
-
-	const resetData = useCallback(() => {
-		const value = entry?.input?.defaultValue;
-		commitInput({
-			key: draftKey,
-			value: value === undefined ? undefined : structuredClone(value),
-			raw: workflowInputJSON(value),
-			origin: value === undefined ? UIWorkflowInputOrigin.Omitted : UIWorkflowInputOrigin.Default,
-		});
-	}, [entry?.input?.defaultValue, draftKey, commitInput]);
-
 	const clearSubmissionDraft = useCallback(() => {
 		resetData();
 		setDestinationOverridesState([]);
 		setLimitsState(undefined);
 		setInputModalOpen(false);
-		setLaunchState(
-			entry?.presentation.mode === WorkflowEntryPresentationMode.WorkflowEntryPresentationModeProcessLaunch
-				? UIWorkflowSessionLaunchState.Disarmed
-				: UIWorkflowSessionLaunchState.Armed
-		);
-	}, [entry?.presentation.mode, resetData]);
+	}, [resetData]);
 
 	const reset = useCallback(() => {
 		setLocalSelection(undefined);
@@ -859,132 +477,66 @@ export function useWorkflowSessionDraft(
 		setDestinationOverridesState([]);
 		setLimitsState(undefined);
 		setResetGeneration(value => value + 1);
-		setLaunchState(UIWorkflowSessionLaunchState.Armed);
 	}, [commitInput]);
 
 	const dataForSubmission = useCallback(
 		(text?: string): unknown => {
-			const draft = inputDraftRef.current.key === draftKey ? inputDraftRef.current : emptyInputDraft(draftKey);
+			const draft = inputDraftRef.current.key === inputKey ? inputDraftRef.current : emptyInputDraft(inputKey);
 			return workflowDataForSubmission(entry?.input, draft.value, text);
 		},
-		[entry?.input, draftKey]
+		[entry?.input, inputKey]
 	);
 
-	const inputControl = useMemo<WorkflowComposerInputControl>(() => {
-		const hasUnavailableEntryInput = entryInput?.available === false;
-		const blocksSubmission =
-			inputValidation.state === UIWorkflowAdditionalInputState.Incomplete ||
-			inputValidation.state === UIWorkflowAdditionalInputState.Invalid ||
-			inputValidation.state === UIWorkflowAdditionalInputState.Unavailable ||
-			inputValidation.state === UIWorkflowAdditionalInputState.Loading;
-
-		return {
-			visible: Boolean(entryError) || hasUnavailableEntryInput || hasAdditionalBusinessInput,
-			state: inputValidation.state,
-			accessibleLabel: inputLabel(inputValidation.state),
-			blocksSubmission,
-			hasSubmissionData: hasAdditionalBusinessInput && submissionData !== undefined,
+	const inputControl = useMemo<WorkflowComposerInputControl>(
+		() => ({
+			visible: Boolean(entryError) || entryInput?.available === false || hasAdditionalInput,
+			state: baseValidation.state,
+			accessibleLabel: inputLabel(baseValidation.state),
+			// The composer does not preflight or reject workflow data. Submit
+			// is the single backend admission boundary.
+			blocksSubmission: false,
+			hasSubmissionData: hasAdditionalInput && currentDraft.value !== undefined,
 			allowsEmptySubmission:
-				!blocksSubmission &&
 				entry?.presentation.mode === WorkflowEntryPresentationMode.WorkflowEntryPresentationModeProcessLaunch &&
 				entryInput?.available !== false,
 			submitLabel:
 				entry?.presentation.mode === WorkflowEntryPresentationMode.WorkflowEntryPresentationModeProcessLaunch ||
-				hasAdditionalBusinessInput ||
-				entry?.input?.available === false
+				hasAdditionalInput
 					? 'Start execution'
 					: 'Send message',
 			open: () => {
 				setInputModalOpen(true);
 			},
-		};
-	}, [
-		entry?.presentation.mode,
-		entry?.input?.available,
-		entryError,
-		entryInput?.available,
-		hasAdditionalBusinessInput,
-		inputValidation.state,
-		submissionData,
-	]);
-
-	const prepareAdditionalInput = useCallback(async () => {
-		if (!preparationEnabled || !prepareRequest) {
-			// Submit is the only authoritative validation boundary. The modal
-			// edits declared input but does not perform a second backend
-			// preparation request before a normal chat send.
-			return {
-				available: entryInput?.available !== false,
-				required: entryInput?.required === true,
-				valid: true,
-				fields: [],
-			};
-		}
-
-		const request = await prepareRequest();
-		if (!request) {
-			return undefined;
-		}
-
-		const summary = await workflowSessionManagementAPI.prepareWorkflowSubmission(request);
-
-		const nextRequirement: WorkflowModelRequirement = {
-			key: modelRequirementKey,
-			scopeKey: modelRequirementScopeKey,
-			loading: false,
-			...modelReadinessFromPreparation(summary),
-			...workflowPreparationReadiness(summary),
-			additionalInput: summary.additionalInput,
-			summary,
-		};
-		setModelRequirement(nextRequirement);
-		setLastResolvedModelRequirement(nextRequirement);
-
-		return additionalInputWithoutPrimaryText(summary.additionalInput, entryInput?.primaryTextDestination);
-	}, [
-		entryInput?.primaryTextDestination,
-		modelRequirementKey,
-		modelRequirementScopeKey,
-		prepareRequest,
-		entryInput?.required,
-		entryInput?.available,
-		preparationEnabled,
-	]);
+		}),
+		[
+			baseValidation.state,
+			currentDraft.value,
+			entry?.presentation.mode,
+			entryError,
+			entryInput?.available,
+			hasAdditionalInput,
+		]
+	);
 
 	return {
 		options,
 		entry,
 		selection,
-		selectionIsPersisted: sessionID !== undefined,
 		selectedOption,
-		submissionSelection,
+		selectionIsPersisted: sessionID !== undefined,
+		submissionSelection: localSelectionApplies ? localSelection?.selection : undefined,
 		loading: optionsLoading || entryLoading,
-		agentBinding: agentSelection.binding,
-		agentSelectionLabel: agentSelection.label,
-		requiresModel,
-		modelReady,
-		modelReadinessReason,
-		preparation: presentationPreparation?.summary,
-		preparationReady,
-		preparationBlockedReason,
-		preparationError,
 		limits,
 		setLimits,
 		destinationOverrides,
 		setDestinationOverrides,
-		additionalInput,
-		agentSelectionHelp: agentSelection.help,
 		error: entryError ?? catalogError,
 		data: currentDraft.value,
 		rawData: currentDraft.raw,
-		inputState: inputValidation.state,
-		inputError: inputValidation.error,
+		inputState: baseValidation.state,
+		inputError: baseValidation.error,
 		inputModalOpen,
 		inputControl,
-		launchState,
-		armNewExecution: () => {
-			setLaunchState(UIWorkflowSessionLaunchState.Armed);
-		},
 		selectWorkflow,
 		selectWorkflowByArtifact,
 		reloadOptions,
@@ -1000,17 +552,10 @@ export function useWorkflowSessionDraft(
 		openInputModal: () => {
 			setInputModalOpen(true);
 		},
-		prepareAdditionalInput,
 		closeInputModal: () => {
 			setInputModalOpen(false);
 		},
-		modelRequirementLoading,
 		reset,
-		requestPreparation: () => {
-			if (preparationEnabled) {
-				setPreparationRevision(value => value + 1);
-			}
-		},
 		dataForSubmission,
 	};
 }

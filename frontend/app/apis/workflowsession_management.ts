@@ -165,6 +165,22 @@ function isStreamingSnapshotEvent(event: WorkflowSessionEvent | undefined): bool
 	);
 }
 
+function hasReadableSessionSnapshot(snapshot: UnifiedSessionSnapshot | undefined): boolean {
+	return Boolean(
+		snapshot?.base?.session?.conversation &&
+		Array.isArray(snapshot.base.session.conversation.messages) &&
+		Array.isArray(snapshot.base.turns) &&
+		Array.isArray(snapshot.workflow?.executions)
+	);
+}
+
+function initializingReadResult(result: UnifiedSessionReadResult): UnifiedSessionReadResult {
+	return {
+		state: UnifiedSessionReadState.Initializing,
+		message: result.message || 'Conversation is being initialized.',
+	};
+}
+
 /**
  * Application-facing WorkflowSession facade.
  *
@@ -536,6 +552,10 @@ export class WorkflowSessionManagementAPI {
 		const read = this.api
 			.getSessionReadResult(sessionID)
 			.then(result => {
+				if (result.snapshot && !hasReadableSessionSnapshot(result.snapshot)) {
+					return initializingReadResult(result);
+				}
+
 				const state = this.sessionObservers.get(sessionID);
 				const current = state?.lastSnapshot;
 				if (result.snapshot && current && sessionSnapshotRegresses(result.snapshot, current)) {

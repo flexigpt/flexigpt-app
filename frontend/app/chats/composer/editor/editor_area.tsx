@@ -194,6 +194,17 @@ function focusMenuSearchOrFirstItem(menuElement: HTMLElement | null | undefined)
 		?.focus();
 }
 
+function userVisibleError(...values: Array<string | undefined>): string | undefined {
+	for (const value of values) {
+		const text = value?.trim();
+		if (!text || text === 'null' || text === 'undefined') {
+			continue;
+		}
+		return text;
+	}
+	return undefined;
+}
+
 export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function EditorArea(
 	{
 		isGenerating,
@@ -320,7 +331,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		focusEditorAtEnd,
 	});
 
-	const [submitError, setSubmitError] = useState<string | null>(null);
+	const [submitError, setSubmitError] = useState<string | undefined>(undefined);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const isSubmittingRef = useRef(false);
 	const submitVisualFrameRef = useRef<number | null>(null);
@@ -1011,7 +1022,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		setExternalMessageRestorePending(false);
 		setExternalMessageRestoreFailed(false);
 		closeAllMenus();
-		setSubmitError(null);
+		setSubmitError(undefined);
 		setSubmitting(false);
 		setToolDetailsState(null);
 		setToolArgsTarget(null);
@@ -1127,7 +1138,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		}
 
 		closeAllMenus();
-		setSubmitError(null);
+		setSubmitError(undefined);
 		setSubmitting(true);
 
 		chatTrace('editor.submit.requested', {
@@ -1188,7 +1199,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				editingMessage: editingMessageId !== null,
 				draftIdentityLength: submittedDraftIdentity.length,
 			});
-			setSubmitError(null);
+			setSubmitError(undefined);
 			submittedToolChoices = payload.finalToolChoices;
 			didSend = true;
 		} catch (error: unknown) {
@@ -1457,7 +1468,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const setDraftText = useCallback(
 		(text: string) => {
 			closeAllMenus();
-			setSubmitError(null);
+			setSubmitError(undefined);
 			replaceEditorDocument(buildEditorValueFromPlainText(text), 'end');
 
 			window.requestAnimationFrame(() => {
@@ -1491,7 +1502,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		// backend to recompute workflow target or model readiness.
 
 		if (submitError) {
-			setSubmitError(null);
+			setSubmitError(undefined);
 		}
 
 		if (isLoadingExternalMessageRef.current) {
@@ -1534,7 +1545,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			externalMessageRestoreVersionRef.current += 1;
 			setExternalMessageRestorePending(true);
 			setExternalMessageRestoreFailed(false);
-			setSubmitError(null);
+			setSubmitError(undefined);
 			setToolOutputs([]);
 			clearAttachedToolValidation();
 			clearAttachments();
@@ -1780,7 +1791,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 	const erroredToolOutputsReadyToSubmit =
 		toolOutputs.some(output => output.isError && !output.isSkipped) && !isInputLocked;
-	const displayedError = submitError ?? externalError ?? preparationFailure?.message;
+	const displayedError = userVisibleError(submitError, externalError, preparationFailure?.message);
 
 	return (
 		<div className="mx-0 flex max-h-128 w-full min-w-0 flex-col overflow-hidden">
@@ -1820,7 +1831,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 							disabled={isInputLocked || isSubmitting}
 							onClick={() => {
 								ignoreMissingAttachments();
-								setSubmitError(null);
+								setSubmitError(undefined);
 							}}
 						>
 							Ignore unavailable

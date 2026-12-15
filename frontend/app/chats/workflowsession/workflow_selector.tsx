@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { FiAlertTriangle, FiCheck, FiGitBranch, FiRefreshCw } from 'react-icons/fi';
 
 import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
@@ -31,19 +31,17 @@ import type { WorkflowSessionDraft } from '@/chats/workflowsession/workflowsessi
 interface WorkflowSelectorProps {
 	draft: WorkflowSessionDraft;
 	disabled?: boolean;
-	onSelectWorkflow?: (selection: WorkflowSelectionRequest) => Promise<boolean>;
 }
 
 function optionKey(option: WorkflowCatalogOption): string {
 	return `${option.workflow.rootID}:${option.workflow.artifactID}`;
 }
 
-export function WorkflowSelector({ draft, disabled = false, onSelectWorkflow }: WorkflowSelectorProps) {
+export function WorkflowSelector({ draft, disabled = false }: WorkflowSelectorProps) {
 	const menu = useMenuStore({ placement: 'top-start', focusLoop: true });
 	const open = useStoreState(menu, 'open');
 	const contentElement = useStoreState(menu, 'contentElement');
 	const [query, setQuery] = useSearchableMenuState(open);
-	const [selecting, setSelecting] = useState(false);
 
 	const visibleOptions = useMemo(() => {
 		if (!isSearchQueryActive(query)) {
@@ -69,26 +67,12 @@ export function WorkflowSelector({ draft, disabled = false, onSelectWorkflow }: 
 	const firstAvailable = visibleOptions.find(option => option.availability === WorkflowOptionAvailability.Available);
 
 	const chooseWorkflow = (selection: WorkflowSelectionRequest) => {
-		if (disabled || selecting) {
+		if (disabled) {
 			return;
 		}
 
-		void (async () => {
-			setSelecting(true);
-			try {
-				const accepted = onSelectWorkflow ? await onSelectWorkflow(selection) : true;
-				if (!accepted) {
-					return;
-				}
-
-				draft.selectWorkflow(selection, {
-					committed: draft.selectionIsPersisted && onSelectWorkflow !== undefined,
-				});
-				menu.hide();
-			} finally {
-				setSelecting(false);
-			}
-		})();
+		draft.selectWorkflow(selection);
+		menu.hide();
 	};
 
 	return (
@@ -100,24 +84,17 @@ export function WorkflowSelector({ draft, disabled = false, onSelectWorkflow }: 
 			>
 				<MenuButton
 					store={menu}
-					disabled={disabled || selecting}
+					disabled={disabled}
 					className={`${actionTriggerChipButtonClasses} w-full justify-center ${
 						selected ? 'border-secondary/50 bg-secondary/10 hover:bg-secondary/15' : ''
 					}`}
 					aria-label={`Workflow: ${label}`}
-					aria-busy={selecting || undefined}
 				>
 					<ActionTriggerChipContent
 						icon={<FiGitBranch size={14} />}
 						label={label}
 						open={open}
-						suffix={
-							selecting ? (
-								<span className="loading loading-spinner loading-xs" aria-hidden="true" />
-							) : selected ? (
-								<FiCheck size={14} className="shrink-0" />
-							) : undefined
-						}
+						suffix={selected ? <FiCheck size={14} className="shrink-0" /> : undefined}
 						className="w-full justify-center"
 						labelClassName="min-w-0 truncate text-center text-xs font-normal"
 					/>
@@ -131,7 +108,7 @@ export function WorkflowSelector({ draft, disabled = false, onSelectWorkflow }: 
 						query={query}
 						onQueryChange={setQuery}
 						placeholder="Search Workflows…"
-						disabled={draft.loading || selecting}
+						disabled={draft.loading}
 						onFocusFirstItem={() => {
 							focusFirstSearchableMenuItem(contentElement);
 						}}
@@ -154,7 +131,7 @@ export function WorkflowSelector({ draft, disabled = false, onSelectWorkflow }: 
 							<button
 								type="button"
 								className="btn btn-ghost btn-xs rounded-lg"
-								disabled={draft.loading || selecting}
+								disabled={draft.loading}
 								onClick={() => {
 									void draft.reloadOptions();
 								}}
@@ -189,11 +166,11 @@ export function WorkflowSelector({ draft, disabled = false, onSelectWorkflow }: 
 								key={optionKey(option)}
 								store={menu}
 								hideOnClick={available}
-								disabled={!available || selecting || disabled}
+								disabled={!available || disabled}
 								data-searchable-menu-item="true"
 								className={`${actionTriggerMenuItemClasses} min-h-14 items-start`}
 								onClick={() => {
-									if (!available || selecting || disabled) {
+									if (!available || disabled) {
 										return;
 									}
 									chooseWorkflow({

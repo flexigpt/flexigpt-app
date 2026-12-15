@@ -960,6 +960,7 @@ func (r *Runtime) failSubmission(
 		Workflow: &WorkflowActivity{
 			Phase:   WorkflowActivityPhaseStarted,
 			Summary: "Submission failed before a response could start.",
+			Output:  jsonutil.MustCanonicalValue(nil),
 			Error:   cloneWorkflowSanitizedError(failure),
 		},
 	})

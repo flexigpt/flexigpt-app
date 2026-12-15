@@ -249,10 +249,7 @@ function areConversationAreaPropsEqual(prev: ConversationAreaProps, next: Conver
 	if (prev.initialScrollTopByTab !== next.initialScrollTopByTab) {
 		return false;
 	}
-	if (
-		prev.updateTab !== next.updateTab ||
-		prev.onAuthoritativeSessionSnapshot !== next.onAuthoritativeSessionSnapshot
-	) {
+	if (prev.updateTab !== next.updateTab) {
 		return false;
 	}
 
@@ -925,7 +922,6 @@ interface ConversationAreaProps {
 	shortcutConfig: ShortcutConfig;
 	initialScrollTopByTab?: Record<string, number>;
 	updateTab: (tabId: string, updater: (tab: ChatTabState) => ChatTabState) => void;
-	onAuthoritativeSessionSnapshot: (tabId: string, snapshot: UnifiedSessionSnapshot) => void;
 	openSessionForMCPAppMessage: (sessionID: string) => Promise<string | null>;
 }
 
@@ -1051,7 +1047,6 @@ function ConversationAreaInner(
 		shortcutConfig,
 		initialScrollTopByTab,
 		updateTab,
-		onAuthoritativeSessionSnapshot,
 		openSessionForMCPAppMessage,
 	}: ConversationAreaProps,
 	ref: Ref<ConversationAreaHandle>
@@ -1614,7 +1609,6 @@ function ConversationAreaInner(
 		updateTab,
 		scrollTabToBottomSoon,
 		tabExists,
-		onAuthoritativeSnapshot: onAuthoritativeSessionSnapshot,
 		loadExternalMessageForTab,
 	});
 
@@ -2047,68 +2041,6 @@ function ConversationAreaInner(
 			}
 		},
 		[executeCommandRetry, tabsRef]
-	);
-
-	const selectWorkflowForTab = useCallback(
-		async (tabId: string, selection: WorkflowSelectionRequest): Promise<boolean> => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === tabId);
-			if (!tab?.sessionID) {
-				return true;
-			}
-
-			try {
-				const subjectKey = `workflow:${workflowSelectionKey(selection)}`;
-				const existing = findWorkflowSessionCommandRetry({
-					kind: WorkflowSessionCommandRetryKind.SelectWorkflow,
-					sessionID: tab.sessionID,
-					subjectKey,
-				});
-				if (existing) {
-					await executeCommandRetry(existing, 'Select Workflow');
-					await workflowSessionManagementAPI.refreshSession(tab.sessionID).catch(() => undefined);
-					return true;
-				}
-
-				const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
-				const currentSelection: WorkflowSelectionRequest | undefined = snapshot.selection
-					? {
-							workflow: snapshot.selection.workflow,
-							...(snapshot.selection.bindings ? { bindings: snapshot.selection.bindings } : {}),
-						}
-					: undefined;
-
-				if (workflowSelectionKey(currentSelection) === workflowSelectionKey(selection)) {
-					return true;
-				}
-
-				const command = {
-					meta: workflowSessionCommandMeta({
-						expectedWorkflowRevision: snapshot.workflow.workflowRevision,
-						expectedBindingGeneration: snapshot.selection?.generation,
-					}),
-					sessionID: tab.sessionID,
-					selection,
-				};
-				const retained = retainWorkflowSessionOperation(
-					WorkflowSessionCommandRetryKind.SelectWorkflow,
-					tab.sessionID,
-					subjectKey,
-					command.meta.id,
-					() => workflowSessionManagementAPI.selectWorkflow(command.meta, command.sessionID, command.selection)
-				);
-				await executeCommandRetry(retained, 'Select Workflow');
-
-				await workflowSessionManagementAPI.refreshSession(tab.sessionID).catch(() => undefined);
-				return true;
-			} catch (error) {
-				setSessionActionErrorState({
-					tabId,
-					message: sessionActionErrorMessage(error),
-				});
-				return false;
-			}
-		},
-		[executeCommandRetry, retainWorkflowSessionOperation, setSessionActionErrorState, tabsRef]
 	);
 
 	const cancelTurnForTab = useCallback(
@@ -3093,7 +3025,7 @@ function ConversationAreaInner(
 					className="size-full overscroll-contain py-1"
 					style={{ scrollbarGutter: 'stable both-edges', overflowAnchor: 'none', overflowY: 'auto' }}
 				>
-					<div className="mx-auto w-11/12 pb-4">
+					<div className="mx-auto w-17/20 pb-4">
 						<div ref={setScrollContentRef}>
 							{activeTabIsHydrating && messageCount === 0 ? (
 								<div className="flex min-h-128 items-center justify-center py-8">
@@ -3445,7 +3377,6 @@ function ConversationAreaInner(
 											runSessionAction(() => retryWorkflowWorkItem(item));
 										}}
 										workflowSelection={tab.workflowSessionSnapshot?.selection}
-										onSelectWorkflow={selection => selectWorkflowForTab(tab.tabId, selection)}
 										onPersistWorkflowDestinationPreferences={(selection, overrides) =>
 											persistWorkflowDestinationPreferencesForTab(tab.tabId, selection, overrides)
 										}

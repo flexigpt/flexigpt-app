@@ -402,6 +402,7 @@ func (r *Runtime) StartWorkflow(ctx context.Context, command StartWorkflowComman
 			Workflow: &WorkflowActivity{
 				Phase:   WorkflowActivityPhaseStarted,
 				Summary: "Workflow execution was admitted.",
+				Output:  jsonutil.MustCanonicalValue(nil),
 			},
 		},
 	)

@@ -22,7 +22,7 @@ import type {
 	WorkflowDestinationTargetChoice,
 } from '@/spec/session/workflow_base';
 import { SessionRuntimeEventKind } from '@/spec/session/base';
-import { WorkflowRuntimeEventKind, WorkflowSessionEventOwner } from '@/spec/session/workflow';
+import { UnifiedSessionReadState, WorkflowRuntimeEventKind, WorkflowSessionEventOwner } from '@/spec/session/workflow';
 
 import {
 	sessionConversationMessageFromWails,
@@ -53,7 +53,7 @@ import {
 } from '@/apis/wailsapi/workflow_enum_projection';
 
 function record(value: unknown): Record<string, unknown> {
-	return value as Record<string, unknown>;
+	return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
 function each(value: unknown, project: (value: unknown, index: number) => void): void {
@@ -66,6 +66,19 @@ function each(value: unknown, project: (value: unknown, index: number) => void):
 
 function isWailsRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isCompleteUnifiedSnapshot(value: unknown): boolean {
+	if (!isWailsRecord(value) || !isWailsRecord(value.base) || !isWailsRecord(value.workflow)) {
+		return false;
+	}
+
+	const session = isWailsRecord(value.base.session) ? value.base.session : undefined;
+	const conversation = session && isWailsRecord(session.conversation) ? session.conversation : undefined;
+
+	return (
+		Array.isArray(conversation?.messages) && Array.isArray(value.base.turns) && Array.isArray(value.workflow.executions)
+	);
 }
 
 function projectWorkflowEntryInputSchema(value: unknown, operation: string): void {
@@ -200,7 +213,13 @@ export function workflowSessionReadResultFromWails(value: unknown, operation: st
 	const result = record(value);
 
 	if (result.snapshot !== null && result.snapshot !== undefined) {
-		workflowSessionUnifiedSessionSnapshotFromWails(result.snapshot, `${operation}.snapshot`);
+		if (isCompleteUnifiedSnapshot(result.snapshot)) {
+			workflowSessionUnifiedSessionSnapshotFromWails(result.snapshot, `${operation}.snapshot`);
+		} else {
+			result.snapshot = undefined;
+			result.state = UnifiedSessionReadState.Initializing;
+			result.message = 'Conversation is being initialized.';
+		}
 	}
 
 	projectUnifiedSessionReadResultEnvelopeEnums(value, operation);

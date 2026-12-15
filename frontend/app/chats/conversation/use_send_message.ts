@@ -6,7 +6,7 @@ import type { TurnID } from '@/spec/session/base_core';
 import type { UIConversationMessage } from '@/spec/session/ui_conversation';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import type { UIToolOutput } from '@/spec/session/ui_tool';
-import type { UnifiedSessionSnapshot, WorkflowSessionCommandReceipt } from '@/spec/session/workflow';
+import type { WorkflowSessionCommandReceipt } from '@/spec/session/workflow';
 import { RoleEnum } from '@/spec/inference';
 import { UIWorkflowSessionPreferenceScope, UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
 
@@ -18,18 +18,12 @@ import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
-import type { WorkflowSessionCommandRetry } from '@/chats/workflowsession/workflowsession_command_retry_cache';
 import { continuationInputForTurn } from '@/attachments/session_attachment_input';
 import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
 import { sessionConfigurationForMessage, sessionTurnHasLiveRuntimeWork } from '@/chats/workflowsession/base_projection';
 import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_base_intent';
 import {
-	cacheWorkflowSessionCommandRetry,
-	executeAcceptedWorkflowSessionCommandRetry,
-	findWorkflowSessionCommandRetry,
-	WorkflowSessionCommandRetryKind,
-} from '@/chats/workflowsession/workflowsession_command_retry_cache';
-import {
+	requireAcceptedWorkflowSessionCommand,
 	workflowSessionBaseCommandMeta,
 	WorkflowSessionCommandError,
 	workflowSessionCommandMeta,
@@ -45,11 +39,16 @@ interface UseSendMessageArgs {
 	updateTab: (tabId: string, updater: (tab: ChatTabState) => ChatTabState) => void;
 	scrollTabToBottomSoon: (tabId: string) => void;
 	tabExists: (tabId: string) => boolean;
-	onAuthoritativeSnapshot: (tabId: string, snapshot: UnifiedSessionSnapshot) => void;
 	loadExternalMessageForTab: (tabId: string, message: EditorExternalMessage) => boolean;
 }
 
 type SessionSubmissionResult = SessionConfiguration | undefined;
+
+interface AcceptedSubmission {
+	sessionID: string;
+	receipt: WorkflowSessionCommandReceipt;
+	configuration: SessionConfiguration;
+}
 
 function pendingChatSubmission(payload: EditorSubmitPayload, authoritativeMessageCount: number): PendingChatSubmission {
 	return {
@@ -59,12 +58,6 @@ function pendingChatSubmission(payload: EditorSubmitPayload, authoritativeMessag
 		stage: 'sending',
 		authoritativeMessageCount,
 	};
-}
-
-interface AcceptedSubmission {
-	sessionID: string;
-	receipt: WorkflowSessionCommandReceipt;
-	configuration: SessionConfiguration;
 }
 
 function tabHasActiveWork(tab: ChatTabState): boolean {
@@ -87,25 +80,21 @@ function carryForwardToolOutputsForEdit(messages: UIConversationMessage[], messa
 	const outputsByID = new Map<string, UIToolOutput>();
 	let observedAssistantResponse = false;
 
-	const appendOutputs = (message: UIConversationMessage) => {
-		for (const output of message.uiToolOutputs ?? []) {
-			if (!outputsByID.has(output.id)) {
-				outputsByID.set(output.id, output);
-			}
-		}
-	};
-
 	for (let index = sourceIndex + 1; index < messages.length; index += 1) {
 		const message = messages[index];
 
 		if (message.role === RoleEnum.Assistant) {
 			observedAssistantResponse = true;
-			appendOutputs(message);
+			for (const output of message.uiToolOutputs ?? []) {
+				outputsByID.set(output.id, output);
+			}
 			continue;
 		}
 
 		if (message.role === RoleEnum.User && observedAssistantResponse) {
-			appendOutputs(message);
+			for (const output of message.uiToolOutputs ?? []) {
+				outputsByID.set(output.id, output);
+			}
 			break;
 		}
 	}
@@ -118,16 +107,9 @@ export function useSendMessage({
 	updateTab,
 	scrollTabToBottomSoon,
 	tabExists,
-	onAuthoritativeSnapshot,
 	loadExternalMessageForTab,
 }: UseSendMessageArgs) {
 	const buildingRef = useRef(new Set<string>());
-
-	const executeCommandRetry = useCallback(
-		(entry: WorkflowSessionCommandRetry, label: string) =>
-			executeAcceptedWorkflowSessionCommandRetry(workflowSessionManagementAPI, entry, label),
-		[]
-	);
 
 	const presentSubmittedMessage = useCallback(
 		(tabID: string, payload: EditorSubmitPayload) => {
@@ -139,14 +121,13 @@ export function useSendMessage({
 				const replacementIndex = current.editingMessageId
 					? current.conversation.messages.findIndex(message => message.id === current.editingMessageId)
 					: -1;
-				const submission = pendingChatSubmission(
-					payload,
-					replacementIndex >= 0 ? replacementIndex : current.conversation.messages.length
-				);
 
 				return {
 					...current,
-					pendingSubmission: submission,
+					pendingSubmission: pendingChatSubmission(
+						payload,
+						replacementIndex >= 0 ? replacementIndex : current.conversation.messages.length
+					),
 					runtimeError: undefined,
 					preparationFailure: undefined,
 					runtimeNotice: undefined,
@@ -158,152 +139,13 @@ export function useSendMessage({
 		[scrollTabToBottomSoon, updateTab]
 	);
 
-	const refreshAcceptedSnapshot = useCallback(
-		async (tabID: string, sessionID: string) => {
-			const applyLatestSnapshot = async (): Promise<boolean> => {
-				const read = await workflowSessionManagementAPI.getSessionReadResult(sessionID);
-
-				if (!read.snapshot) {
-					return false;
-				}
-
-				onAuthoritativeSnapshot(tabID, read.snapshot);
-				return true;
-			};
-
-			try {
-				await workflowSessionManagementAPI.refreshSession(sessionID);
-				if (await applyLatestSnapshot()) {
-					return;
-				}
-
-				updateTab(tabID, current => ({
-					...current,
-					runtimeError: undefined,
-					runtimeNotice: 'Your message was received. The response is still starting.',
-				}));
-			} catch (error) {
-				try {
-					if (await applyLatestSnapshot()) {
-						return;
-					}
-				} catch {
-					// Keep the original refresh failure message below.
-				}
-
-				updateTab(tabID, current => ({
-					...current,
-					runtimeError: undefined,
-					runtimeNotice: 'Your message was sent. The view will update when it reconnects.',
-				}));
-				console.warn('Accepted submission snapshot refresh failed:', error);
-			}
-		},
-		[onAuthoritativeSnapshot, updateTab]
-	);
-
-	const replayRetainedContinuationForTab = useCallback(
-		async (
-			tabID: string,
-			expectedDraftIdentity?: string,
-			targetTurnID?: TurnID
-		): Promise<SessionConfiguration | undefined> => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
-			const turn = tab?.sessionSnapshot
-				? targetTurnID
-					? tab.sessionSnapshot.turns.find(candidate => candidate.id === targetTurnID)
-					: selectedSessionTurn(tab.sessionSnapshot, tab.activeTurnID)
-				: undefined;
-
-			if (!tab?.sessionID || !turn) {
-				throw new Error('The retained continuation target is unavailable.');
-			}
-
-			const subjectKey = `turn:${turn.id}`;
-			const stageRecord = findWorkflowSessionCommandRetry({
-				kind: WorkflowSessionCommandRetryKind.ContinuationInput,
-				sessionID: tab.sessionID,
-				subjectKey,
-			});
-			const continueRecord = findWorkflowSessionCommandRetry({
-				kind: WorkflowSessionCommandRetryKind.ContinueTurn,
-				sessionID: tab.sessionID,
-				subjectKey,
-			});
-			const stage =
-				stageRecord?.kind === WorkflowSessionCommandRetryKind.ContinuationInput && 'command' in stageRecord
-					? stageRecord
-					: undefined;
-			const continuation =
-				continueRecord?.kind === WorkflowSessionCommandRetryKind.ContinueTurn && 'command' in continueRecord
-					? continueRecord
-					: undefined;
-
-			if (!stage && !continuation) {
-				return undefined;
-			}
-
-			const retainedDraftIdentity = stage?.draftIdentity ?? continuation?.draftIdentity;
-			if (
-				expectedDraftIdentity !== undefined &&
-				retainedDraftIdentity !== undefined &&
-				retainedDraftIdentity !== expectedDraftIdentity
-			) {
-				throw new Error(
-					'An earlier continuation command needs confirmation. The newer local draft was preserved and was not sent.'
-				);
-			}
-
-			let stageAccepted = false;
-			try {
-				if (stage) {
-					await executeCommandRetry(stage, 'Stage continuation input');
-					stageAccepted = true;
-				}
-				if (continuation) {
-					await executeCommandRetry(continuation, 'Continue response');
-				} else if (stage?.continueAfterStaging) {
-					const staged = await workflowSessionManagementAPI.getTurnSnapshot(turn.id);
-					if (staged.base.sessionID !== tab.sessionID || staged.base.turn.id !== turn.id) {
-						throw new Error('The staged continuation belongs to another response.');
-					}
-					const next = cacheWorkflowSessionCommandRetry({
-						kind: WorkflowSessionCommandRetryKind.ContinueTurn,
-						sessionID: tab.sessionID,
-						subjectKey,
-						draftIdentity: stage.draftIdentity,
-						command: {
-							meta: workflowSessionBaseCommandMeta(undefined, staged.base.turn.revision),
-							sessionID: tab.sessionID,
-							turnID: turn.id,
-						},
-					});
-					await executeCommandRetry(next, 'Continue response');
-				}
-			} catch (error) {
-				if (stageAccepted && stage) {
-					// Preserve the complete original action if its dependent
-					// read or continue command could not be confirmed.
-					cacheWorkflowSessionCommandRetry(stage);
-				}
-				throw error;
-			}
-
-			await refreshAcceptedSnapshot(tabID, tab.sessionID);
-			scrollTabToBottomSoon(tabID);
-			const refreshed = await workflowSessionManagementAPI.getTurnSnapshot(turn.id).catch(() => undefined);
-
-			const stagedDefaults = stage?.command.input.defaults;
-			return stagedDefaults ?? refreshed?.base.turn.continuation.defaults ?? turn.continuation.defaults;
-		},
-		[executeCommandRetry, refreshAcceptedSnapshot, scrollTabToBottomSoon, tabsRef]
-	);
-
 	const acceptSubmission = useCallback(
 		(tabID: string, result: AcceptedSubmission): SessionConfiguration => {
 			const { receipt, sessionID, configuration } = result;
+
 			updateTab(tabID, current => {
 				const submittedAt = current.pendingSubmission?.createdAt;
+
 				return {
 					...current,
 					sessionID,
@@ -322,6 +164,7 @@ export function useSendMessage({
 							}
 						: current.responseStartedAtByMessageID,
 					runtimeError: undefined,
+					runtimeNotice: undefined,
 					pendingSubmission: current.pendingSubmission
 						? {
 								...current.pendingSubmission,
@@ -329,16 +172,16 @@ export function useSendMessage({
 								...(receipt.messageIDs?.length ? { messageIDs: [...receipt.messageIDs] } : {}),
 							}
 						: undefined,
-					runtimeNotice: undefined,
 					isBusy: true,
 				};
 			});
 
-			void refreshAcceptedSnapshot(tabID, sessionID);
+			// The session observer performs the next authoritative read. Do not
+			// issue a second frontend refresh here.
 			scrollTabToBottomSoon(tabID);
 			return configuration;
 		},
-		[refreshAcceptedSnapshot, scrollTabToBottomSoon, updateTab]
+		[scrollTabToBottomSoon, updateTab]
 	);
 
 	const submissionFailure = useCallback(
@@ -346,15 +189,13 @@ export function useSendMessage({
 			const preparationFailure =
 				error instanceof WorkflowSessionCommandError ? error.receipt.preparationFailure : undefined;
 
-			updateTab(tabID, current => {
-				return {
-					...current,
-					isBusy: tabHasActiveWork(current),
-					pendingSubmission: undefined,
-					...(preparationFailure ? { preparationFailure } : {}),
-					runtimeError: error instanceof Error ? error.message : 'Submission failed.',
-				};
-			});
+			updateTab(tabID, current => ({
+				...current,
+				isBusy: tabHasActiveWork(current),
+				pendingSubmission: undefined,
+				...(preparationFailure ? { preparationFailure } : {}),
+				runtimeError: error instanceof Error ? error.message : 'Submission failed.',
+			}));
 		},
 		[updateTab]
 	);
@@ -362,6 +203,7 @@ export function useSendMessage({
 	const sendMessageForTab = useCallback(
 		async (tabID: string, payload: EditorSubmitPayload, options: UIModelOption): Promise<SessionSubmissionResult> => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
+
 			if (!tab || !tabExists(tabID)) {
 				return undefined;
 			}
@@ -382,8 +224,10 @@ export function useSendMessage({
 			}
 
 			buildingRef.current.add(tabID);
+
 			try {
 				presentSubmittedMessage(tabID, payload);
+
 				const intent = await buildWorkflowSessionSubmissionIntent(payload, options);
 				const title = tab.manualTitleLocked
 					? tab.conversation.title
@@ -391,6 +235,7 @@ export function useSendMessage({
 				const sessionID = tab.sessionID ?? getUUIDv7();
 				const preferenceScope = payload.preferenceScope ?? UIWorkflowSessionPreferenceScope.Execution;
 				const saveSessionDefaults = preferenceScope === UIWorkflowSessionPreferenceScope.Session;
+
 				const command = {
 					meta: workflowSessionCommandMeta({ id: getUUIDv7() }),
 					sessionID,
@@ -438,12 +283,10 @@ export function useSendMessage({
 					message: receipt.message,
 				});
 
-				if (!receipt.accepted) {
-					throw new WorkflowSessionCommandError(
-						receipt,
-						saveSessionDefaults ? 'Save conversation defaults and submit' : 'Submit message'
-					);
-				}
+				requireAcceptedWorkflowSessionCommand(
+					receipt,
+					saveSessionDefaults ? 'Save conversation defaults and submit' : 'Submit message'
+				);
 
 				return acceptSubmission(tabID, {
 					sessionID,
@@ -472,10 +315,8 @@ export function useSendMessage({
 			targetTurnID?: TurnID
 		): Promise<SessionSubmissionResult> => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
-			if (!tab) {
-				return undefined;
-			}
-			if (!tab.sessionID || !tab.sessionSnapshot) {
+
+			if (!tab?.sessionID || !tab.sessionSnapshot) {
 				throw new Error('An existing response is required for continuation input.');
 			}
 
@@ -487,18 +328,13 @@ export function useSendMessage({
 				throw new Error('The target response is unavailable.');
 			}
 
-			const snapshot = await workflowSessionManagementAPI.getTurnSnapshot(selected.id);
-			if (snapshot.base.sessionID !== tab.sessionID) {
+			const turnSnapshot = await workflowSessionManagementAPI.getTurnSnapshot(selected.id);
+			if (turnSnapshot.base.sessionID !== tab.sessionID || turnSnapshot.base.turn.id !== selected.id) {
 				throw new Error('The target response does not belong to this conversation.');
 			}
-			const turn = snapshot.base.turn;
-			const replayed = await replayRetainedContinuationForTab(tabID, payload.draftIdentity, targetTurnID);
-			if (replayed) {
-				return replayed;
-			}
 
+			const turn = turnSnapshot.base.turn;
 			const submission = await buildBaseSessionSubmissionIntent(payload, options);
-			const subjectKey = `turn:${turn.id}`;
 			const unconsumed =
 				turn.continuation.revision > (turn.continuation.consumedRevision ?? 0) ? turn.continuation : undefined;
 			const continuation = continuationInputForTurn({
@@ -510,76 +346,43 @@ export function useSendMessage({
 				defaults: submission.configuration,
 			});
 
-			const stageEntry = cacheWorkflowSessionCommandRetry({
-				kind: WorkflowSessionCommandRetryKind.ContinuationInput,
+			const stageReceipt = await workflowSessionManagementAPI.updateContinuationInput({
+				meta: workflowSessionBaseCommandMeta(turnSnapshot.base.sessionRevision, turn.revision),
 				sessionID: tab.sessionID,
-				subjectKey,
-				draftIdentity: payload.draftIdentity,
-				continueAfterStaging: payload.continueAfterStaging,
-				command: {
-					meta: workflowSessionBaseCommandMeta(snapshot.base.sessionRevision, turn.revision),
+				turnID: turn.id,
+				expectedInputRevision: turn.continuation.revision,
+				input: continuation,
+			});
+			requireAcceptedWorkflowSessionCommand(stageReceipt, 'Stage continuation input');
+
+			if (!payload.continueAfterStaging) {
+				return submission.configuration;
+			}
+
+			try {
+				const stagedSnapshot = await workflowSessionManagementAPI.getTurnSnapshot(turn.id);
+				if (stagedSnapshot.base.sessionID !== tab.sessionID || stagedSnapshot.base.turn.id !== turn.id) {
+					throw new Error('The staged continuation belongs to another response.');
+				}
+
+				const continueReceipt = await workflowSessionManagementAPI.continueTurn({
+					meta: workflowSessionBaseCommandMeta(stagedSnapshot.base.sessionRevision, stagedSnapshot.base.turn.revision),
 					sessionID: tab.sessionID,
 					turnID: turn.id,
-					expectedInputRevision: turn.continuation.revision,
-					input: continuation,
-				},
-			});
-			await executeCommandRetry(stageEntry, 'Stage continuation input');
-			await refreshAcceptedSnapshot(tabID, tab.sessionID);
-
-			if (payload.continueAfterStaging) {
-				try {
-					const staged = await workflowSessionManagementAPI.getTurnSnapshot(turn.id);
-					const continueEntry = cacheWorkflowSessionCommandRetry({
-						kind: WorkflowSessionCommandRetryKind.ContinueTurn,
-						sessionID: tab.sessionID,
-						subjectKey,
-						draftIdentity: payload.draftIdentity,
-						command: {
-							meta: workflowSessionBaseCommandMeta(undefined, staged.base.turn.revision),
-							sessionID: tab.sessionID,
-							turnID: turn.id,
-						},
-					});
-					await executeCommandRetry(continueEntry, 'Continue response');
-					await refreshAcceptedSnapshot(tabID, tab.sessionID);
-					scrollTabToBottomSoon(tabID);
-				} catch (error) {
-					updateTab(tabID, current => ({
-						...current,
-						runtimeError: error instanceof Error ? error.message : 'The accepted input could not be continued.',
-						runtimeNotice: 'Input was accepted and remains staged. Retry continuation, not input submission.',
-					}));
-				}
+				});
+				requireAcceptedWorkflowSessionCommand(continueReceipt, 'Continue response');
+				scrollTabToBottomSoon(tabID);
+			} catch (error) {
+				updateTab(tabID, current => ({
+					...current,
+					runtimeError: error instanceof Error ? error.message : 'The staged input could not continue.',
+					runtimeNotice: 'Input is staged. Use Continue response when the backend reports it is available.',
+				}));
 			}
 
 			return submission.configuration;
 		},
-		[
-			executeCommandRetry,
-			refreshAcceptedSnapshot,
-			replayRetainedContinuationForTab,
-			scrollTabToBottomSoon,
-			tabsRef,
-			updateTab,
-		]
-	);
-
-	const retryPendingContinuationForTab = useCallback(
-		async (tabID: string): Promise<void> => {
-			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
-			const turn = tab?.sessionSnapshot ? selectedSessionTurn(tab.sessionSnapshot, tab.activeTurnID) : undefined;
-
-			if (!tab?.sessionID || !turn) {
-				throw new Error('The retained continuation target is unavailable.');
-			}
-
-			const replayed = await replayRetainedContinuationForTab(tabID);
-			if (!replayed) {
-				throw new Error('There is no retained continuation command to retry.');
-			}
-		},
-		[replayRetainedContinuationForTab, tabsRef]
+		[scrollTabToBottomSoon, tabsRef, updateTab]
 	);
 
 	const continueAcceptedContinuationForTab = useCallback(
@@ -596,34 +399,19 @@ export function useSendMessage({
 			}
 
 			const snapshot = await workflowSessionManagementAPI.getTurnSnapshot(selected.id);
-			if (snapshot.base.sessionID !== tab.sessionID) {
+			if (snapshot.base.sessionID !== tab.sessionID || snapshot.base.turn.id !== selected.id) {
 				throw new Error('The continuation does not belong to this conversation.');
 			}
 
-			const turn = snapshot.base.turn;
-			const subjectKey = `turn:${turn.id}`;
-			const retry =
-				findWorkflowSessionCommandRetry({
-					kind: WorkflowSessionCommandRetryKind.ContinueTurn,
-					sessionID: tab.sessionID,
-					subjectKey,
-				}) ??
-				cacheWorkflowSessionCommandRetry({
-					kind: WorkflowSessionCommandRetryKind.ContinueTurn,
-					sessionID: tab.sessionID,
-					subjectKey,
-					command: {
-						meta: workflowSessionBaseCommandMeta(snapshot.base.sessionRevision, turn.revision),
-						sessionID: tab.sessionID,
-						turnID: turn.id,
-					},
-				});
-
-			await executeCommandRetry(retry, 'Continue response');
-			await refreshAcceptedSnapshot(tabID, tab.sessionID);
+			const receipt = await workflowSessionManagementAPI.continueTurn({
+				meta: workflowSessionBaseCommandMeta(snapshot.base.sessionRevision, snapshot.base.turn.revision),
+				sessionID: tab.sessionID,
+				turnID: snapshot.base.turn.id,
+			});
+			requireAcceptedWorkflowSessionCommand(receipt, 'Continue response');
 			scrollTabToBottomSoon(tabID);
 		},
-		[executeCommandRetry, refreshAcceptedSnapshot, scrollTabToBottomSoon, tabsRef]
+		[scrollTabToBottomSoon, tabsRef]
 	);
 
 	const beginEditMessageForTab = useCallback(
@@ -632,17 +420,19 @@ export function useSendMessage({
 			if (!tab || tab.isHydrating) {
 				return false;
 			}
+
 			const message = tab.conversation.messages.find(candidate => candidate.id === messageID);
 			if (!message || message.role !== RoleEnum.User) {
 				return false;
 			}
+
 			const execution = tab.workflowSessionSnapshot?.workflow.executions.find(
 				candidate => candidate.origin?.inputMessageID === messageID
 			);
 			const presentation = execution
 				? tab.workflowSessionSnapshot?.presentation.executions.find(candidate => candidate.executionID === execution.id)
 				: undefined;
-			const carryForwardToolOutputs = carryForwardToolOutputsForEdit(tab.conversation.messages, messageID);
+
 			const external: EditorExternalMessage = {
 				text: message.uiContent,
 				isEditing: true,
@@ -655,16 +445,20 @@ export function useSendMessage({
 				toolChoices: message.uiToolChoices,
 				toolSelectionIssues: message.uiToolSelectionIssues,
 				mcpContext: message.mcpContext,
-				toolOutputs: carryForwardToolOutputs,
+				toolOutputs: carryForwardToolOutputsForEdit(tab.conversation.messages, messageID),
 				enabledSkillRefs: message.enabledSkillRefs,
 				activeSkillRefs: message.activeSkillRefs,
 				workspaceSelection: message.workspaceSelection,
 				workflowData: presentation?.invocation?.input,
 				workflowDestinationOverrides: presentation?.invocation?.destinationOverrides,
 				workflowLimits: presentation?.invocation
-					? { turn: presentation.invocation.turnLimits, execution: presentation.invocation.executionLimits }
+					? {
+							turn: presentation.invocation.turnLimits,
+							execution: presentation.invocation.executionLimits,
+						}
 					: undefined,
 			};
+
 			if (!loadExternalMessageForTab(tabID, external)) {
 				return false;
 			}
@@ -685,7 +479,6 @@ export function useSendMessage({
 	return {
 		sendMessageForTab,
 		stageContinuationForTab,
-		retryPendingContinuationForTab,
 		continueAcceptedContinuationForTab,
 		beginEditMessageForTab,
 		cancelEditingForTab,
