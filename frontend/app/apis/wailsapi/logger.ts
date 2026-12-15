@@ -5,7 +5,7 @@ import {
 	Error as FrontendLogError,
 	Info as FrontendLogInfo,
 	Warn as FrontendLogWarn,
-} from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/logservice';
+} from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/logapi';
 
 import type { ILogger } from '@/appsdk/logs/log_app_interface';
 

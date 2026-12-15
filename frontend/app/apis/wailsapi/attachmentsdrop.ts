@@ -3,7 +3,7 @@ import { Events } from '@wailsio/runtime';
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
 import { pathAttachmentsResultFromWails } from '@/apis/wailsapi/attachment_projection';
-import { GetPathsAsAttachments } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/app';
+import { GetPathsAsAttachments } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/attachmentapi';
 
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/attachment';
 import type { IAttachmentsDropAPI } from '@/appsdk/contexts/context_app_interface';

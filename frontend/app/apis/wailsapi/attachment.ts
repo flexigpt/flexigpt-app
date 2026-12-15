@@ -10,7 +10,7 @@ import {
 	OpenMultipleFilesAsAttachments,
 	OpenURLAsAttachment,
 	SaveFile,
-} from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/app';
+} from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/attachmentapi';
 
 import type {
 	Attachment,
