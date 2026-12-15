@@ -14,7 +14,7 @@ import {
 } from '@/spec/session/workflow';
 
 import type { MessageMediaItem } from '@/chats/messages/message_media_utils';
-import { projectSessionSnapshotToConversation } from '@/chats/workflowsession/base_projection';
+import { projectSessionSnapshotToConversation } from '@/chats/workflowsession/conversation_projection';
 
 export enum WorkflowTimelineActivityOrigin {
 	Model = 'model',

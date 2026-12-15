@@ -32,7 +32,7 @@ import {
 	WorkflowSessionCommandRetryKind,
 } from '@/chats/workflowsession/command_dispatch';
 import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';
-import { workflowSessionBaseCommandMeta } from '@/chats/workflowsession/workflowsession_commands';
+import { workflowSessionBaseCommandMeta } from '@/chats/workflowsession/workflow_commands';
 
 const APP_MIME = MCP_APP_HTML_MIME_TYPE;
 const NORMALIZED_APP_MIME = APP_MIME.toLowerCase().replaceAll(/\s/g, '');

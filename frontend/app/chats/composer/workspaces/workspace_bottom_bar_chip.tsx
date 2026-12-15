@@ -30,7 +30,7 @@ import type {
 import type { WorkspaceMCPSetupRequest } from '@/chats/composer/workspaces/workspace_selection_modal';
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
 import { WorkspaceDirectorySelectionModal } from '@/chats/composer/workspaces/workspace_selection_modal';
-import { workflowSessionLabels } from '@/chats/workflowsession/workflowsession_presentation';
+import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';
 import { getWorkspaceContentCounts } from '@/workspaces/workspace_contents_utils';
 import { WorkspaceContributionDetailsModal } from '@/workspaces/workspace_contribution_details_modal';

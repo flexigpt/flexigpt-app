@@ -60,7 +60,7 @@ import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
 import type { WorkflowSessionCommandRetry } from '@/chats/workflowsession/command_dispatch';
-import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
+import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
 import { useInputRegistry } from '@/chats/composer/use_composer_registry';
 import { ConversationDetailsMenu } from '@/chats/conversation/conversation_details_menu';
 import { TabInputPane } from '@/chats/conversation/conversation_input_host';
@@ -72,18 +72,19 @@ import {
 } from '@/chats/conversation/conversation_timeline';
 import { useAttachmentsDropTarget } from '@/chats/conversation/use_attachments_drop_target';
 import { useScrollRestore } from '@/chats/conversation/use_conversation_scroll';
-import { useSendMessage } from '@/chats/conversation/use_send_message';
+import { WorkflowExecutionDetailsModal } from '@/chats/conversation/workflow_execution_details';
+import { WorkflowHistoricalSettingsComparisonModal } from '@/chats/conversation/workflow_historical_settings_comparison';
 import { WorkflowActivityCard } from '@/chats/conversation/workflow_milestone';
 import { WorkflowSessionReviewModal } from '@/chats/conversation/workflow_review';
 import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
 import { collectWorkflowSessionReviewItems } from '@/chats/conversation/workflow_review_utils';
+import { WorkflowRuntimeControls } from '@/chats/conversation/workflow_runtime_controls';
+import { WorkflowTriggersModal } from '@/chats/conversation/workflow_triggers_modal';
+import { WorkflowTurnActivity } from '@/chats/conversation/workflow_turn_activity';
 import { MCP_APP_UI_MESSAGE_EVENT } from '@/chats/mcpapps/mcp_app_events';
 import { ChatMessage } from '@/chats/messages/message';
 import { messageWorkflowActivityFromExecution } from '@/chats/messages/message_workflow_activity';
 import { pendingChatSubmissionIsAcknowledged } from '@/chats/tabs/tabs_model';
-import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
-import { getSessionTurnComposerState } from '@/chats/workflowsession/base_composer_state';
-import { projectSessionTurnToolActivity, sessionTurnIsActive } from '@/chats/workflowsession/base_projection';
 import {
 	cacheRetainedWorkflowSessionOperation,
 	cacheWorkflowSessionCommandRetry,
@@ -92,11 +93,15 @@ import {
 	removeWorkflowSessionCommandRetry,
 	WorkflowSessionCommandRetryKind,
 } from '@/chats/workflowsession/command_dispatch';
-import { WorkflowExecutionDetailsModal } from '@/chats/workflowsession/workflow_execution_details';
-import { WorkflowHistoricalSettingsComparisonModal } from '@/chats/workflowsession/workflow_historical_settings_comparison';
-import { WorkflowRuntimeControls } from '@/chats/workflowsession/workflow_runtime_controls';
-import { WorkflowTriggersModal } from '@/chats/workflowsession/workflow_triggers_modal';
-import { WorkflowTurnActivity } from '@/chats/workflowsession/workflow_turn_activity';
+import {
+	formatWorkflowCanonicalValue,
+	workflowSessionActionFailureMessage,
+	workflowSessionLabels,
+} from '@/chats/workflowsession/conversation_labels';
+import { projectSessionTurnToolActivity, sessionTurnIsActive } from '@/chats/workflowsession/conversation_projection';
+import { getSessionTurnComposerState } from '@/chats/workflowsession/response_composer_state';
+import { selectedSessionTurn } from '@/chats/workflowsession/session_commands';
+import { useSendMessage } from '@/chats/workflowsession/use_session_submission';
 import {
 	requireAcceptedWorkflowSessionCommand,
 	workflowCommandMeta,
@@ -104,19 +109,14 @@ import {
 	workflowSessionBaseCommandMeta,
 	WorkflowSessionCommandError,
 	workflowSessionCommandMeta,
-} from '@/chats/workflowsession/workflowsession_commands';
+} from '@/chats/workflowsession/workflow_commands';
 import {
 	manualWorkflowWorkItems,
 	workflowExecutionIsActive,
 	WorkflowManualWorkItemScope,
 	workflowSessionClosingMessage,
 	workflowSessionIsClosing,
-} from '@/chats/workflowsession/workflowsession_lifecycle';
-import {
-	formatWorkflowCanonicalValue,
-	workflowSessionActionFailureMessage,
-	workflowSessionLabels,
-} from '@/chats/workflowsession/workflowsession_presentation';
+} from '@/chats/workflowsession/workflow_lifecycle';
 
 const EMPTY_MESSAGES: UIConversationMessage[] = [];
 const EMPTY_DIFF_CANDIDATE_PATHS = new Map<string, string[]>();

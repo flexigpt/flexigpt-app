@@ -19,7 +19,7 @@ import { uiToolStoreChoiceFromSelection } from '@/apis/tool_management';
 import {
 	sessionMCPSelectionsFromOverrides,
 	sessionToolOverridesFromOverrides,
-} from '@/chats/workflowsession/base_configuration';
+} from '@/chats/workflowsession/session_configuration';
 
 function artifactRef(selection: SessionArtifactSelection): ArtifactRef {
 	return {

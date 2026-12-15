@@ -4,7 +4,7 @@ import type { UIToolCall, UIToolOutput } from '@/spec/session/ui_tool';
 import { SessionToolCallSource } from '@/spec/session/base_tool';
 import { UIToolCallStatus } from '@/spec/session/ui_tool';
 
-import { humanizeWorkflowState } from '@/chats/workflowsession/workflowsession_presentation';
+import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
 
 interface SessionToolActivityChipsProps {
 	runtimeCalls: UIToolCall[];

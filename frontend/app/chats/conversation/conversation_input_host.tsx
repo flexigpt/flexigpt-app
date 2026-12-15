@@ -11,7 +11,7 @@ import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 
 import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
-import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
+import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
 import { ComposerBox } from '@/chats/composer/composer_box';
 
 function TabInputPaneInner(props: {

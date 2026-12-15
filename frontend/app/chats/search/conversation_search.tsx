@@ -10,10 +10,7 @@ import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal'
 
 import { ConversationSearchDropdown } from '@/chats/search/conversation_search_dropdown';
 import { useConversationSearch } from '@/chats/search/use_conversation_search';
-import {
-	workflowSessionDeleteMessage,
-	workflowSessionLabels,
-} from '@/chats/workflowsession/workflowsession_presentation';
+import { workflowSessionDeleteMessage, workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 
 export interface ConversationSearchHandle {
 	focusInput: () => void;

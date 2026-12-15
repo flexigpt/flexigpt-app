@@ -18,20 +18,20 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
+import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
+import { WorkflowTurnActivity } from '@/chats/conversation/workflow_turn_activity';
+import { WorkflowValue } from '@/chats/conversation/workflow_value';
+import { WorkflowWorkItemChips } from '@/chats/conversation/workflow_work_item_chips';
 import { MessageMediaContent } from '@/chats/messages/message_media_content';
 import { mediaItemsFromToolOutputItems } from '@/chats/messages/message_media_utils';
-import { WorkflowTurnActivity } from '@/chats/workflowsession/workflow_turn_activity';
-import { WorkflowValue } from '@/chats/workflowsession/workflow_value';
-import { WorkflowWorkItemChips } from '@/chats/workflowsession/workflow_work_item_chips';
+import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
 import {
 	manualWorkflowWorkItems,
 	workflowExecutionIsActive,
 	WorkflowManualWorkItemScope,
 	workflowWorkItemTurnID,
 	workItemLabel,
-} from '@/chats/workflowsession/workflowsession_lifecycle';
-import { humanizeWorkflowState } from '@/chats/workflowsession/workflowsession_presentation';
+} from '@/chats/workflowsession/workflow_lifecycle';
 
 interface WorkflowExecutionDetailsModalProps {
 	isOpen: boolean;

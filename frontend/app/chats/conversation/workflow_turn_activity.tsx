@@ -4,8 +4,8 @@ import { RoleEnum, Status } from '@/spec/inference';
 import { WorkflowActionKind, WorkflowActionOwner } from '@/spec/session/workflow';
 
 import { ChatMessage } from '@/chats/messages/message';
-import { getSessionTurnComposerState } from '@/chats/workflowsession/base_composer_state';
-import { projectSessionTurnTranscript } from '@/chats/workflowsession/base_projection';
+import { projectSessionTurnTranscript } from '@/chats/workflowsession/conversation_projection';
+import { getSessionTurnComposerState } from '@/chats/workflowsession/response_composer_state';
 
 interface WorkflowTurnActivityProps {
 	snapshot: SessionSnapshot;

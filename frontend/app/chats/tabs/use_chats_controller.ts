@@ -32,23 +32,23 @@ import {
 	toTimestampMap,
 } from '@/chats/tabs/tabs_model';
 import { buildInitialChatsModel, writePersistedChatsPageState } from '@/chats/tabs/tabs_persistence';
-import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
-import {
-	projectSessionSnapshotToConversation,
-	sessionTurnHasLiveRuntimeWork,
-} from '@/chats/workflowsession/base_projection';
 import {
 	cacheRetainedWorkflowSessionOperation,
 	executeAcceptedWorkflowSessionCommandRetry,
 	findWorkflowSessionCommandRetry,
 	WorkflowSessionCommandRetryKind,
 } from '@/chats/workflowsession/command_dispatch';
-import { workflowSessionBaseCommandMeta } from '@/chats/workflowsession/workflowsession_commands';
+import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/conversation_labels';
+import {
+	projectSessionSnapshotToConversation,
+	sessionTurnHasLiveRuntimeWork,
+} from '@/chats/workflowsession/conversation_projection';
+import { selectedSessionTurn } from '@/chats/workflowsession/session_commands';
+import { workflowSessionBaseCommandMeta } from '@/chats/workflowsession/workflow_commands';
 import {
 	workflowSessionHasLiveForegroundWork,
 	workflowSessionIsClosing,
-} from '@/chats/workflowsession/workflowsession_lifecycle';
-import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/workflowsession_presentation';
+} from '@/chats/workflowsession/workflow_lifecycle';
 
 interface UseChatsControllerArgs {
 	conversationAreaRef: RefObject<ConversationAreaHandle | null>;

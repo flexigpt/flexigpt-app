@@ -1,7 +1,7 @@
 import { FiPlay, FiRefreshCw, FiTool } from 'react-icons/fi';
 
-import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
-import { WorkflowManualWorkItemScope } from '@/chats/workflowsession/workflowsession_lifecycle';
+import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
+import { WorkflowManualWorkItemScope } from '@/chats/workflowsession/workflow_lifecycle';
 
 interface WorkflowWorkItemChipsProps {
 	items: WorkflowManualWorkItem[];

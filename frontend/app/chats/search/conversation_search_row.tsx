@@ -8,7 +8,7 @@ import { HoverTip } from '@/components/hover_tip';
 
 import type { SearchResult } from '@/chats/search/conversation_search_utils';
 import { sessionSearchDate } from '@/chats/search/conversation_search_utils';
-import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/workflowsession_presentation';
+import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/conversation_labels';
 
 interface ConversationSearchRowMetaProps {
 	result: SearchResult;

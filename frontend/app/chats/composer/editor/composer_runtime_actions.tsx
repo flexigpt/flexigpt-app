@@ -1,8 +1,8 @@
 import type { UIToolCall } from '@/spec/session/ui_tool';
 
-import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
+import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
 import { SessionToolActivityChips } from '@/chats/composer/editor/session_tool_activity_chips';
-import { WorkflowWorkItemChips } from '@/chats/workflowsession/workflow_work_item_chips';
+import { WorkflowWorkItemChips } from '@/chats/conversation/workflow_work_item_chips';
 
 interface ComposerRuntimeActionsProps {
 	calls: UIToolCall[];

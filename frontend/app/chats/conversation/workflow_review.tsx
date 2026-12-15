@@ -24,12 +24,12 @@ import type {
 } from '@/chats/conversation/workflow_review_types';
 import { WorkflowReviewResponseFields } from '@/chats/conversation/workflow_review_response_fields';
 import { WorkflowSessionReviewOwner } from '@/chats/conversation/workflow_review_types';
+import { WorkflowValue } from '@/chats/conversation/workflow_value';
 import {
 	findWorkflowSessionCommandRetry,
 	WorkflowSessionCommandRetryKind,
 } from '@/chats/workflowsession/command_dispatch';
 import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';
-import { WorkflowValue } from '@/chats/workflowsession/workflow_value';
 
 interface WorkflowSessionReviewModalProps {
 	isOpen: boolean;

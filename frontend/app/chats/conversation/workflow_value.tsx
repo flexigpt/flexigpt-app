@@ -1,6 +1,6 @@
 import { CopyButton } from '@/components/copy_button';
 
-import { formatWorkflowCanonicalValue } from '@/chats/workflowsession/workflowsession_presentation';
+import { formatWorkflowCanonicalValue } from '@/chats/workflowsession/conversation_labels';
 
 interface WorkflowValueProps {
 	value: unknown;

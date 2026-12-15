@@ -25,12 +25,12 @@ import {
 	removeWorkflowSessionCommandRetry,
 	WorkflowSessionCommandRetryKind,
 } from '@/chats/workflowsession/command_dispatch';
+import { workflowSessionTitle } from '@/chats/workflowsession/conversation_labels';
 import {
 	requireAcceptedWorkflowSessionCommand,
 	WorkflowSessionCommandError,
 	workflowSessionCommandMeta,
-} from '@/chats/workflowsession/workflowsession_commands';
-import { workflowSessionTitle } from '@/chats/workflowsession/workflowsession_presentation';
+} from '@/chats/workflowsession/workflow_commands';
 
 interface SearchState {
 	query: string;

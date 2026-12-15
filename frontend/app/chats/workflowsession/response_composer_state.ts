@@ -4,7 +4,7 @@ import { SessionTurnState } from '@/spec/session/base';
 import { SessionToolCallState, SessionWaitKind, SessionWaitStatus } from '@/spec/session/base_tool';
 import { WorkflowActionKind, WorkflowActionOwner } from '@/spec/session/workflow';
 
-import { sessionToolCallActions } from '@/chats/workflowsession/base_tool_actions';
+import { sessionToolCallActions } from '@/chats/workflowsession/tool_actions';
 
 export function getSessionTurnComposerState(
 	turn: Turn | undefined,

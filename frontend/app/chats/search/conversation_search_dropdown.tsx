@@ -7,7 +7,7 @@ import { GroupedDropdown } from '@/components/date_grouped_dropdown';
 import type { SearchResult } from '@/chats/search/conversation_search_utils';
 import { ConversationSearchFlatRow, ConversationSearchRowMeta } from '@/chats/search/conversation_search_row';
 import { sessionSearchDate } from '@/chats/search/conversation_search_utils';
-import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/workflowsession_presentation';
+import { workflowSessionLabels, workflowSessionTitle } from '@/chats/workflowsession/conversation_labels';
 
 interface ConversationSearchDropdownProps {
 	results: SearchResult[];

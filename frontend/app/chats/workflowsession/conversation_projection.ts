@@ -21,10 +21,10 @@ import { ToolStoreChoiceType } from '@/spec/tool';
 
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
-import { deriveUIFieldsFromOutputUnion } from '@/chats/conversation/completion_helper';
-import { sessionToolCallActions } from '@/chats/workflowsession/base_tool_actions';
+import { deriveUIFieldsFromOutputUnion } from '@/chats/workflowsession/completion_output_projection';
+import { workflowSessionTitle } from '@/chats/workflowsession/conversation_labels';
 import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';
-import { workflowSessionTitle } from '@/chats/workflowsession/workflowsession_presentation';
+import { sessionToolCallActions } from '@/chats/workflowsession/tool_actions';
 
 interface IndexedToolCall {
 	call: SessionToolCall;

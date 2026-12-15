@@ -11,9 +11,9 @@ import { MessageDiffActions } from '@/components/markdown/message_diff_actions';
 
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_activity';
-import { getDebugDetailsMarkdown } from '@/chats/conversation/completion_helper';
 import { MessageDetailsModal } from '@/chats/messages/message_details_modal';
 import { MessageStreamingStatus } from '@/chats/messages/message_streaming_status';
+import { getDebugDetailsMarkdown } from '@/chats/workflowsession/completion_output_projection';
 
 export interface AssistantResponseTiming {
 	startedAt?: string;

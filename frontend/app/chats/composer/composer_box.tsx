@@ -28,7 +28,7 @@ import type { EditorAreaHandle } from '@/chats/composer/editor/editor_area';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { WorkflowSessionDraftSnapshot } from '@/chats/composer/workflows/use_workflow_draft';
 import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
-import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
+import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
 import { EditorArea } from '@/chats/composer/editor/editor_area';
 import { ContextBar } from '@/chats/composer/editor/editor_context_bar';
 import { useComposerContextState } from '@/chats/composer/editor/use_editor_context_state';
@@ -43,8 +43,8 @@ import { workflowInputJSON } from '@/chats/composer/workflows/workflow_input';
 import {
 	sessionConfigurationFromInvocationDefaults,
 	workflowDestinationConfigurationFromSessionConfiguration,
-} from '@/chats/workflowsession/base_configuration';
-import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_intent';
+} from '@/chats/workflowsession/session_configuration';
+import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflow_submission_intent';
 
 function hasUnsubmittedComposerDraft(
 	editorDraft: EditorExternalMessage | undefined,

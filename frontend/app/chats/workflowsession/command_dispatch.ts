@@ -13,7 +13,7 @@ import type {
 
 import type { WorkflowSessionManagementAPI } from '@/apis/workflowsession_management';
 
-import { requireAcceptedWorkflowSessionCommand } from '@/chats/workflowsession/workflowsession_commands';
+import { requireAcceptedWorkflowSessionCommand } from '@/chats/workflowsession/workflow_commands';
 
 /*
  * This file intentionally keeps its existing exported names so current chat

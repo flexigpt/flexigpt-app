@@ -34,7 +34,7 @@ import {
 	sessionArtifactSelectionsFromOverrides,
 	sessionMCPSelectionsFromOverrides,
 	sessionToolOverridesFromOverrides,
-} from '@/chats/workflowsession/base_configuration';
+} from '@/chats/workflowsession/session_configuration';
 
 export interface BaseSessionSubmissionIntent {
 	configuration: SessionConfiguration;

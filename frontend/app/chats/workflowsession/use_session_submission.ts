@@ -19,20 +19,23 @@ import { workflowSessionManagementAPI } from '@/apis/baseapi';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
 import { continuationInputForTurn } from '@/attachments/session_attachment_input';
-import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
-import { sessionConfigurationForMessage, sessionTurnHasLiveRuntimeWork } from '@/chats/workflowsession/base_projection';
-import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_base_intent';
+import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/base_submission_intent';
+import {
+	sessionConfigurationForMessage,
+	sessionTurnHasLiveRuntimeWork,
+} from '@/chats/workflowsession/conversation_projection';
+import { selectedSessionTurn } from '@/chats/workflowsession/session_commands';
 import {
 	requireAcceptedWorkflowSessionCommand,
 	workflowSessionBaseCommandMeta,
 	WorkflowSessionCommandError,
 	workflowSessionCommandMeta,
-} from '@/chats/workflowsession/workflowsession_commands';
-import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_intent';
+} from '@/chats/workflowsession/workflow_commands';
 import {
 	workflowSessionHasLiveForegroundWork,
 	workflowSessionIsClosing,
-} from '@/chats/workflowsession/workflowsession_lifecycle';
+} from '@/chats/workflowsession/workflow_lifecycle';
+import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflow_submission_intent';
 
 interface UseSendMessageArgs {
 	tabsRef: RefObject<ChatTabState[]>;

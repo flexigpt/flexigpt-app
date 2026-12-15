@@ -12,7 +12,7 @@ import { UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
 import { generateTitle } from '@/lib/title_utils';
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
-import { workflowSessionLabels } from '@/chats/workflowsession/workflowsession_presentation';
+import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 
 export const MAX_TABS = 16;
 

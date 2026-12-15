@@ -17,7 +17,7 @@ import {
 } from '@/components/action_trigger_chip';
 import { HoverTip } from '@/components/hover_tip';
 
-import { workflowSessionLabels } from '@/chats/workflowsession/workflowsession_presentation';
+import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 
 interface KeyboardShortcutsMenuProps {
 	shortcutConfig: ShortcutConfig;

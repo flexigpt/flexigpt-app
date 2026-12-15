@@ -16,7 +16,7 @@ import { skillRefKey } from '@/apis/skill_management';
 
 import type { SystemInstructionSource } from '@/chats/composer/skills/prompt_utils';
 import { buildEffectiveSystemPrompt } from '@/chats/composer/skills/prompt_utils';
-import { workflowSessionLabels } from '@/chats/workflowsession/workflowsession_presentation';
+import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 
 interface RenderedInstructionSkillSource {
 	identityKey?: string;

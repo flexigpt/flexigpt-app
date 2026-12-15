@@ -9,7 +9,7 @@ import {
 	actionTriggerMenuItemClasses,
 } from '@/components/action_trigger_chip';
 
-import { humanizeWorkflowState } from '@/chats/workflowsession/workflowsession_presentation';
+import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
 
 interface ConversationDetailsMenuProps {
 	executions: WorkflowExecutionPresentation[];

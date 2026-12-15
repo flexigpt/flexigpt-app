@@ -18,8 +18,8 @@ import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
 import { ModalHeader } from '@/components/modal/modal_header';
 
-import { WorkflowValue } from '@/chats/workflowsession/workflow_value';
-import { humanizeWorkflowState } from '@/chats/workflowsession/workflowsession_presentation';
+import { WorkflowValue } from '@/chats/conversation/workflow_value';
+import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
 
 interface WorkflowTriggersModalProps {
 	isOpen: boolean;

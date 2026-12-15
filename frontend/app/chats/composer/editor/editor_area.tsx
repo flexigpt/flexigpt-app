@@ -50,7 +50,7 @@ import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conv
 import type { ToolDetailsState } from '@/chats/composer/tools/tool_details_modal';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import type { WorkflowComposerInputControl } from '@/chats/composer/workflows/use_workflow_draft';
-import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
+import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
 import { attachmentIdentityKey } from '@/attachments/attachment_presentation';
 import { CapturedAttachmentChips } from '@/attachments/captured_attachment_chips';
 import { DirectoryChip } from '@/chats/composer/attachments/attachment_directory_chip';
@@ -88,11 +88,11 @@ import { buildWebSearchChoicesForSubmit } from '@/chats/composer/tools/websearch
 import { workflowAttachmentInputsFromComposer } from '@/chats/composer/workflows/workflow_attachment_routing';
 import { WorkflowPreparationNotice } from '@/chats/composer/workflows/workflow_preparation_notice';
 import { useComposerWorkspace } from '@/chats/composer/workspaces/use_composer_workspace';
+import { workflowSessionSubmissionFailureMessage } from '@/chats/workflowsession/conversation_labels';
 import {
 	sessionActiveSkillSelectionsFromOverrides,
 	sessionArtifactSelectionsFromOverrides,
-} from '@/chats/workflowsession/base_configuration';
-import { workflowSessionSubmissionFailureMessage } from '@/chats/workflowsession/workflowsession_presentation';
+} from '@/chats/workflowsession/session_configuration';
 
 export interface EditorAreaHandle {
 	focus: () => void;

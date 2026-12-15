@@ -10,7 +10,7 @@ import { DownloadButton } from '@/components/download_button';
 import { HoverTip } from '@/components/hover_tip';
 
 import { sanitizeConversationTitle } from '@/chats/tabs/tabs_model';
-import { workflowSessionLabels } from '@/chats/workflowsession/workflowsession_presentation';
+import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
 
 interface ChatTabBarItem {
 	tabId: string;
