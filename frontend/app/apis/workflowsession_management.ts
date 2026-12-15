@@ -88,6 +88,8 @@ import {
 } from '@/spec/session/ui_workflow';
 import { UnifiedSessionReadState, WorkflowSessionEventOwner } from '@/spec/session/workflow';
 
+import { chatTrace, chatTraceError } from '@/lib/chat_trace';
+
 import type { IWorkflowSessionTransportAPI } from '@/apis/interface';
 
 type WorkflowSessionSnapshotObserver = (observation: UIWorkflowSessionSnapshotObservation) => void;
@@ -222,6 +224,10 @@ export class WorkflowSessionManagementAPI {
 		state.listeners.add(listener);
 		this.ensureRuntimeEventSubscription();
 		this.requestSnapshot(state);
+		chatTrace('management.observe-session.started', {
+			sessionID,
+			listenerCount: state.listeners.size,
+		});
 
 		let stopped = false;
 
@@ -474,6 +480,7 @@ export class WorkflowSessionManagementAPI {
 	}
 
 	async refreshSession(sessionID: SessionID): Promise<UnifiedSessionSnapshot> {
+		chatTrace('management.refresh.requested', { sessionID });
 		const result = await this.getSessionReadResult(sessionID);
 		const snapshot = result.snapshot;
 
@@ -489,6 +496,12 @@ export class WorkflowSessionManagementAPI {
 			});
 		}
 
+		chatTrace('management.refresh.received', {
+			sessionID,
+			baseRevision: snapshot.base.session.revision,
+			workflowRevision: snapshot.workflow.workflowRevision,
+			messageCount: snapshot.base.session.conversation.messages.length,
+		});
 		return state?.lastSnapshot ?? snapshot;
 	}
 
@@ -583,7 +596,38 @@ export class WorkflowSessionManagementAPI {
 	applySessionPreferencesAndSubmit(
 		command: WorkflowApplySessionPreferencesAndSubmitCommand
 	): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.applySessionPreferencesAndSubmit(command);
+		chatTrace('management.submit.requested', {
+			commandID: command.meta.id,
+			sessionID: command.sessionID,
+			hasSessionDefaults: command.sessionDefaults !== undefined,
+			hasDestinationPreferences: Boolean(command.destinationPreferences?.length),
+			hasSharedMessage: command.submission.input.message !== undefined,
+			hasWorkflowData: command.submission.input.data !== undefined,
+			hasWorkflowSelection: command.submission.workflowSelection !== undefined,
+		});
+
+		return this.api
+			.applySessionPreferencesAndSubmit(command)
+			.then(receipt => {
+				chatTrace('management.submit.receipt', {
+					commandID: command.meta.id,
+					sessionID: receipt.sessionID || command.sessionID,
+					accepted: receipt.accepted,
+					committed: receipt.committed,
+					pending: receipt.pending,
+					turnID: receipt.turnID,
+					executionID: receipt.executionID,
+					message: receipt.message,
+				});
+				return receipt;
+			})
+			.catch((error: unknown) => {
+				chatTraceError('management.submit.failed', error, {
+					commandID: command.meta.id,
+					sessionID: command.sessionID,
+				});
+				throw error;
+			});
 	}
 
 	selectWorkflow(
@@ -834,6 +878,15 @@ export class WorkflowSessionManagementAPI {
 	}
 
 	private handleRuntimeEvent(event: WorkflowSessionEvent): void {
+		if (!isStreamingSnapshotEvent(event)) {
+			chatTrace('management.runtime-event.received', {
+				sessionID: event.sessionID,
+				owner: event.owner,
+				baseKind: event.base?.kind,
+				workflowKind: event.workflow?.kind,
+				executionID: event.workflow?.executionID,
+			});
+		}
 		const state = this.sessionObservers.get(event.sessionID);
 
 		if (!state) {
@@ -968,6 +1021,14 @@ export class WorkflowSessionManagementAPI {
 			}
 
 			if (this.acceptSnapshot(state, read.snapshot)) {
+				if (!isStreamingSnapshotEvent(event)) {
+					chatTrace('management.snapshot.received', {
+						sessionID: state.sessionID,
+						baseRevision: read.snapshot.base.session.revision,
+						workflowRevision: read.snapshot.workflow.workflowRevision,
+						messageCount: read.snapshot.base.session.conversation.messages.length,
+					});
+				}
 				this.emit(state, {
 					kind: UIWorkflowSessionSnapshotObservationKind.Snapshot,
 					snapshot: read.snapshot,
@@ -976,6 +1037,10 @@ export class WorkflowSessionManagementAPI {
 			}
 		} catch (error) {
 			if (this.sessionObservers.get(state.sessionID) === state) {
+				chatTraceError('management.snapshot.failed', error, {
+					sessionID: state.sessionID,
+					eventOwner: event?.owner,
+				});
 				this.emit(state, {
 					kind: UIWorkflowSessionSnapshotObservationKind.Error,
 					event,

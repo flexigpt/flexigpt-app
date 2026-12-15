@@ -1,4 +1,4 @@
-import { forwardRef, memo, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } from 'react';
 
 import type { ArtifactRef } from '@/spec/artifact';
 import type { AttachmentsDroppedPayload } from '@/spec/attachment';
@@ -6,7 +6,7 @@ import type { Continuation, SessionConfiguration, SessionInvocationDefaultsOverr
 import type { SessionID } from '@/spec/session/base_core';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import type { UIToolCall, UIToolOutput, UIToolStoreChoice } from '@/spec/session/ui_tool';
-import type { WorkflowPreparationRequest, WorkflowSessionPreparationFailure } from '@/spec/session/workflow';
+import type { WorkflowSessionPreparationFailure } from '@/spec/session/workflow';
 import type {
 	WorkflowDestinationOverride,
 	WorkflowEntryDestination,
@@ -17,7 +17,6 @@ import {
 	UIWorkflowSessionLaunchState,
 	UIWorkflowSessionPreferenceScope,
 } from '@/spec/session/ui_workflow';
-import { WorkflowEntryPresentationMode } from '@/spec/session/workflow';
 import {
 	workflowDestinationKey,
 	WorkflowDestinationOverrideState,
@@ -26,6 +25,7 @@ import {
 } from '@/spec/session/workflow_base';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
+import { chatTrace, chatTraceError } from '@/lib/chat_trace';
 
 import { normalizeSkillRefs } from '@/apis/skill_management';
 
@@ -120,12 +120,10 @@ interface ComposerBoxProps {
 	continuationTargetLabel?: string;
 	isAdmissionClosed?: boolean;
 	isHydrating: boolean;
-	hasPendingAdmission?: boolean;
 	conversationError?: string;
 	conversationNotice?: string;
 	preparationFailure?: WorkflowSessionPreparationFailure;
 	onDismissConversationError?: () => void;
-	onRetryPendingSubmission?: () => Promise<void>;
 	onSubmissionStarted?: () => void;
 	onSubmissionFailed?: () => void;
 	onContinueAcceptedContinuation?: () => void;
@@ -161,6 +159,7 @@ export const ComposerBox = memo(
 	forwardRef<ComposerBoxHandle, ComposerBoxProps>(function ComposerBox(
 		{
 			onSend,
+			tabID,
 			isActive,
 			isVisible,
 			isGenerating,
@@ -169,12 +168,10 @@ export const ComposerBox = memo(
 			acceptedContinuation,
 			isAdmissionClosed = false,
 			isHydrating,
-			hasPendingAdmission = false,
 			conversationError,
 			conversationNotice,
 			preparationFailure,
 			onDismissConversationError,
-			onRetryPendingSubmission,
 			onSubmissionStarted,
 			onSubmissionFailed,
 			onContinueAcceptedContinuation,
@@ -222,50 +219,10 @@ export const ComposerBox = memo(
 			modelOptionsLoaded: composerContext.modelOptionsLoaded,
 		});
 
-		const preparationRequestRef = useRef<(() => Promise<WorkflowPreparationRequest | undefined>) | undefined>(
-			undefined
-		);
-		const requestWorkflowPreparation = useCallback(
-			() => preparationRequestRef.current?.() ?? Promise.resolve(undefined),
-			[]
-		);
-		const composerPreparationConfigurationKey = JSON.stringify({
-			model: composerContext.modelOptions.model,
-			requestPatch: composerContext.modelOptions.requestPatch,
-			modelSource: composerContext.modelSelectionSource,
-			history: composerContext.historySelection,
-		});
-		const workflowDraft = useWorkflowSessionDraft(
-			workflowSelection,
-			requestWorkflowPreparation,
-			sessionID,
-			composerPreparationConfigurationKey,
-			isActive && isVisible && !allowContinuationInput
-		);
+		const workflowDraft = useWorkflowSessionDraft(workflowSelection, sessionID);
 		const agentSkillContext = useAgentSkillContext(workflowDraft);
-		const isOrdinaryMessageWorkflow =
-			workflowDraft.entry?.presentation.mode ===
-			WorkflowEntryPresentationMode.WorkflowEntryPresentationModeOrdinaryMessage;
-		const preferenceScope =
-			preferenceScopeOverride ??
-			(isOrdinaryMessageWorkflow
-				? UIWorkflowSessionPreferenceScope.Session
-				: UIWorkflowSessionPreferenceScope.Execution);
-		const modelReadinessBlockedReason =
-			!allowContinuationInput && workflowDraft.requiresModel === true && workflowDraft.modelReady === false
-				? workflowDraft.modelReadinessReason ||
-					'This Workflow needs a runnable Model. Configure or select a Model before starting this execution.'
-				: undefined;
-		const workflowPreparationBlockedReason =
-			!allowContinuationInput && !workflowDraft.inputControl.blocksSubmission
-				? workflowDraft.modelRequirementLoading
-					? 'Checking the current Workflow preparation.'
-					: (workflowDraft.preparationError ??
-						(workflowDraft.preparationReady === false
-							? workflowDraft.preparationBlockedReason ||
-								'The selected Workflow is not ready to start. Review its requirements and try again.'
-							: undefined))
-				: undefined;
+
+		const preferenceScope = preferenceScopeOverride ?? UIWorkflowSessionPreferenceScope.Execution;
 
 		const openWorkflowInput = useCallback(() => {
 			setWorkflowSettingsOpen(false);
@@ -419,40 +376,6 @@ export const ComposerBox = memo(
 			workflowDraft,
 		]);
 
-		useLayoutEffect(() => {
-			const request = async (): Promise<WorkflowPreparationRequest | undefined> => {
-				if (allowContinuationInput) {
-					return undefined;
-				}
-
-				const payload = editorAreaRef.current?.captureSubmissionPayload('workflow-preparation');
-				if (!payload) {
-					return undefined;
-				}
-
-				const intent = await buildWorkflowSessionSubmissionIntent(
-					enrichWorkflowSubmissionPayload(payload, true),
-					composerContext.modelOptions
-				);
-
-				return {
-					...(sessionID ? { sessionID } : {}),
-					input: intent.input,
-					configuration: intent.configuration,
-					...(intent.workflowSelection ? { workflowSelection: intent.workflowSelection } : {}),
-					...(intent.limits ? { limits: intent.limits } : {}),
-					...(intent.destinationOverrides ? { destinationOverrides: intent.destinationOverrides } : {}),
-				};
-			};
-
-			preparationRequestRef.current = request;
-			return () => {
-				if (preparationRequestRef.current === request) {
-					preparationRequestRef.current = undefined;
-				}
-			};
-		}, [allowContinuationInput, composerContext.modelOptions, enrichWorkflowSubmissionPayload, sessionID]);
-
 		const loadExternalMessage = useCallback(
 			(message: EditorExternalMessage) => {
 				if (message.isEditing && message.sessionConfiguration) {
@@ -559,15 +482,39 @@ export const ComposerBox = memo(
 		const handleSubmit = useCallback(
 			async (payload: EditorSubmitPayload): Promise<void> => {
 				if (isAdmissionClosed) {
+					chatTrace('composer.submit.rejected-locally', {
+						tabID,
+						reason: 'admission-closed',
+					});
 					throw new Error('This conversation is closing or unavailable for new messages.');
 				}
 
-				const acceptedConfiguration = await onSend(
-					enrichWorkflowSubmissionPayload(payload),
-					composerContext.modelOptions
-				);
+				const workflowPayload = enrichWorkflowSubmissionPayload(payload);
+				chatTrace('composer.submit.to-send', {
+					tabID,
+					sessionID,
+					textLength: payload.text.length,
+					hasWorkflowData: workflowPayload.workflowData !== undefined,
+					hasWorkflowSelection: workflowPayload.workflowSelection !== undefined,
+					preferenceScope: workflowPayload.preferenceScope,
+				});
+
+				let acceptedConfiguration: SessionConfiguration | undefined;
+				try {
+					acceptedConfiguration = await onSend(workflowPayload, composerContext.modelOptions);
+				} catch (error) {
+					chatTraceError('composer.submit.send-failed', error, {
+						tabID,
+						sessionID,
+					});
+					throw error;
+				}
 
 				if (!acceptedConfiguration) {
+					chatTrace('composer.submit.not-accepted', {
+						tabID,
+						sessionID,
+					});
 					// Resolving without acceptance makes EditorArea clear a
 					// draft which was never submitted.
 					throw new Error('The message was not accepted. Your draft has been kept.');
@@ -575,8 +522,14 @@ export const ComposerBox = memo(
 
 				composerConfigurationRef.current = structuredClone(acceptedConfiguration);
 				preEditConfigurationRef.current = undefined;
+				chatTrace('composer.submit.accepted', {
+					tabID,
+					sessionID,
+					hasModelSelection: acceptedConfiguration.model !== undefined,
+					hasAgentSelection: acceptedConfiguration.agent !== undefined,
+				});
 			},
-			[composerContext.modelOptions, enrichWorkflowSubmissionPayload, isAdmissionClosed, onSend]
+			[composerContext.modelOptions, enrichWorkflowSubmissionPayload, isAdmissionClosed, onSend, sessionID, tabID]
 		);
 
 		const handleSubmissionAccepted = useCallback(() => {
@@ -658,9 +611,6 @@ export const ComposerBox = memo(
 				workflowDraft,
 			]
 		);
-		const requestPreparation = useCallback(() => {
-			workflowDraft.requestPreparation();
-		}, [workflowDraft]);
 		const messageWorkflow = workflowDraft.entry?.presentation.messageWorkflow;
 		const canSelectMessageWorkflow = messageWorkflow?.availability === WorkflowOptionAvailability.Available;
 
@@ -768,8 +718,6 @@ export const ComposerBox = memo(
 					externalNotice={conversationNotice}
 					preparationFailure={preparationFailure}
 					onDismissExternalError={onDismissConversationError}
-					hasPendingAdmission={hasPendingAdmission}
-					onRetryPendingSubmission={onRetryPendingSubmission}
 					submissionContextKey={JSON.stringify({
 						model: composerContext.modelOptions.model,
 						modelRevision: composerContext.modelOptions.modelArtifactRevision,
@@ -788,25 +736,10 @@ export const ComposerBox = memo(
 					submissionBlockedReason={
 						destinationConfigurationScope
 							? `Save or discard custom settings for ${destinationConfigurationScope.destination.displayName}.`
-							: hasPendingAdmission
-								? 'A submission needs confirmation. Retry the original submission.'
-								: workflowDraft.launchState === UIWorkflowSessionLaunchState.Disarmed
-									? 'Choose New run or Message before starting another workflow.'
-									: modelReadinessBlockedReason
-										? modelReadinessBlockedReason
-										: workflowPreparationBlockedReason
-											? workflowPreparationBlockedReason
-											: undefined
+							: workflowDraft.launchState === UIWorkflowSessionLaunchState.Disarmed
+								? 'Choose New run or Message before starting another workflow.'
+								: undefined
 					}
-					onDraftTextChange={() => {
-						if (
-							workflowDraft.entry?.input?.primaryTextDestination !== null &&
-							workflowDraft.entry?.input?.primaryTextDestination !== undefined
-						) {
-							workflowDraft.requestPreparation();
-						}
-					}}
-					onPreparationIntentChange={requestPreparation}
 					shortcutConfig={shortcutConfig}
 					onSubmit={handleSubmit}
 					onSubmissionAccepted={handleSubmissionAccepted}
@@ -861,7 +794,7 @@ export const ComposerBox = memo(
 					onPersistDestinationPreferences={onPersistWorkflowDestinationPreferences}
 					onCaptureDestinationConfiguration={captureWorkflowDestinationConfiguration}
 					onEditDestinationConfiguration={editDestinationConfiguration}
-					disabled={isHydrating || isAdmissionClosed || hasPendingAdmission || allowContinuationInput}
+					disabled={isHydrating || isAdmissionClosed || allowContinuationInput}
 				/>
 
 				<AdvancedParamsModal

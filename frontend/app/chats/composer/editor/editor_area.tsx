@@ -44,6 +44,7 @@ import type { WorkspaceConversationSelection } from '@/spec/workspace';
 import { UIWorkflowAdditionalInputState } from '@/spec/session/ui_workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
+import { chatTrace, chatTraceError } from '@/lib/chat_trace';
 
 import { useEnterSubmit } from '@/hooks/use_enter_submit';
 import { useTools } from '@/hooks/use_tool';
@@ -141,12 +142,8 @@ interface EditorAreaProps {
 	externalNotice?: string;
 	preparationFailure?: WorkflowSessionPreparationFailure;
 	onDismissExternalError?: () => void;
-	hasPendingAdmission?: boolean;
-	onRetryPendingSubmission?: () => Promise<void>;
 	submissionContextKey?: string;
 	submissionBlockedReason?: string;
-	onDraftTextChange: (text: string) => void;
-	onPreparationIntentChange?: () => void;
 	submissionMode?: 'message' | 'continuation';
 	continuationCanContinue?: boolean;
 	acceptedContinuation?: Continuation;
@@ -205,12 +202,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		externalNotice,
 		preparationFailure,
 		onDismissExternalError,
-		hasPendingAdmission = false,
-		onRetryPendingSubmission,
 		submissionContextKey,
 		submissionBlockedReason,
-		onDraftTextChange,
-		onPreparationIntentChange,
 		isActive,
 		isVisible,
 		submissionMode = 'message',
@@ -283,32 +276,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const workspaceMenu = useMenuStore({ placement: 'top-start', focusLoop: true });
 	const mcpMenuOpen = useStoreState(mcpMenu, 'open');
 	const mcp = useComposerMCP(mcpMenuOpen);
-	const preparationIntentChangeRef = useRef(onPreparationIntentChange);
-	const preparationIntentTimerRef = useRef<number | null>(null);
-
-	useLayoutEffect(() => {
-		preparationIntentChangeRef.current = onPreparationIntentChange;
-	}, [onPreparationIntentChange]);
-
-	const schedulePreparationIntentChange = useCallback(() => {
-		if (preparationIntentTimerRef.current !== null) {
-			return;
-		}
-
-		preparationIntentTimerRef.current = window.setTimeout(() => {
-			preparationIntentTimerRef.current = null;
-			preparationIntentChangeRef.current?.();
-		}, 120);
-	}, []);
-
-	useEffect(() => {
-		return () => {
-			if (preparationIntentTimerRef.current !== null) {
-				window.clearTimeout(preparationIntentTimerRef.current);
-				preparationIntentTimerRef.current = null;
-			}
-		};
-	}, []);
 
 	const templateButtonRef = useRef<HTMLButtonElement | null>(null);
 	const toolButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -433,18 +400,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const attachedToolIdentityKeys = useMemo(() => {
 		return new Set(attachedToolEntries.map(entry => toolIdentityKey(entry.target)));
 	}, [attachedToolEntries]);
-
-	const attachedToolPreparationKey = useMemo(
-		() =>
-			JSON.stringify(
-				attachedToolEntries.map(entry => ({
-					target: entry.target,
-					autoExecute: entry.autoExecute,
-					userArgSchemaInstance: entry.userArgSchemaInstance,
-				}))
-			),
-		[attachedToolEntries]
-	);
 
 	const standaloneAttachments = useMemo(() => {
 		const ownedAttachmentKeys = new Set<string>();
@@ -933,30 +888,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	);
 	const getDraftIdentityRef = useRef(getDraftIdentity);
 
-	useEffect(() => {
-		// Preparation is a backend-owned read. This only coalesces local intent
-		// changes before the complete request is sent to that backend read.
-		schedulePreparationIntentChange();
-	}, [
-		activeSkillRefs,
-		attachedToolPreparationKey,
-		attachmentHandles,
-		attachments,
-		conversationToolsState,
-		mcp.mcpContext,
-		renderOnlySkillRefs,
-		schedulePreparationIntentChange,
-		systemPrompt.additionalSessionInstructionText,
-		systemPrompt.includeModelDefault,
-		systemPrompt.selectedInstructionSourceKeys,
-		toolOutputs,
-		workflowAttachmentRoutes,
-		workflowResultSource,
-		webSearchTemplates,
-		workspace.plan,
-		workspace.selection,
-	]);
-
 	useLayoutEffect(() => {
 		getDraftIdentityRef.current = getDraftIdentity;
 	}, [getDraftIdentity]);
@@ -1097,8 +1028,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const resetEditor = useCallback(() => {
 		clearComposerTransientState();
 		resetEditorDocument();
-		onDraftTextChange('');
-	}, [clearComposerTransientState, onDraftTextChange, resetEditorDocument]);
+	}, [clearComposerTransientState, resetEditorDocument]);
 
 	const captureSubmissionPayload = useCallback(
 		(draftIdentity = ''): EditorSubmitPayload => {
@@ -1200,6 +1130,15 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		setSubmitError(null);
 		setSubmitting(true);
 
+		chatTrace('editor.submit.requested', {
+			submissionMode,
+			editingMessage: editingMessageId !== null,
+			textLength: editor.api.string([]).length,
+			attachmentCount: attachments.length + attachmentHandles.length,
+			toolOutputCount: toolOutputs.length,
+			mcpServerCount: mcp.selectedServerCount,
+		});
+
 		const submittedAt = new Date().toISOString();
 		let didSend = false;
 		let submissionStarted = false;
@@ -1244,10 +1183,19 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 			await onSubmit(payload);
 
+			chatTrace('editor.submit.accepted', {
+				submissionMode,
+				editingMessage: editingMessageId !== null,
+				draftIdentityLength: submittedDraftIdentity.length,
+			});
 			setSubmitError(null);
 			submittedToolChoices = payload.finalToolChoices;
 			didSend = true;
 		} catch (error: unknown) {
+			chatTraceError('editor.submit.failed', error, {
+				submissionMode,
+				editingMessage: editingMessageId !== null,
+			});
 			setSubmitError(error instanceof Error ? error.message : workflowSessionSubmissionFailureMessage());
 			if (submissionStarted) {
 				onSubmissionFailed?.();
@@ -1291,25 +1239,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		submissionBlockedReason,
 		workflowInput,
 		submissionMode,
+		editingMessageId,
 	]);
-
-	const retryPendingSubmission = useCallback(async () => {
-		if (!onRetryPendingSubmission || isSubmittingRef.current || isInputLocked) {
-			return;
-		}
-
-		setSubmitting(true);
-		setSubmitError(null);
-		onDismissExternalError?.();
-		try {
-			await onRetryPendingSubmission();
-		} catch (error: unknown) {
-			setSubmitError(error instanceof Error ? error.message : workflowSessionSubmissionFailureMessage());
-			onSubmissionFailed?.();
-		} finally {
-			setSubmitting(false);
-		}
-	}, [isInputLocked, onDismissExternalError, onRetryPendingSubmission, onSubmissionFailed, setSubmitting]);
 
 	const submitPrimaryAction = useCallback(() => {
 		if (continueAcceptedWithoutNewInput && onContinueAcceptedContinuation) {
@@ -1364,7 +1295,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					: undefined;
 
 				replaceEditorDocument(buildEditorValueFromPlainText(incoming.text ?? ''), 'end');
-				onDraftTextChange(incoming.text ?? '');
 				loadAttachmentsFromMessage(incoming.attachments);
 				setAttachmentHandles(structuredClone(incoming.attachmentHandles ?? []));
 				setWorkflowResultSource(incoming.workflowResultSource);
@@ -1476,7 +1406,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			getCurrentEnabledSkillRefs,
 			loadAttachmentsFromMessage,
 			mcp,
-			onDraftTextChange,
 			replaceEditorDocument,
 			toolSelectionIssues,
 			webSearchTemplates,
@@ -1530,13 +1459,12 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			closeAllMenus();
 			setSubmitError(null);
 			replaceEditorDocument(buildEditorValueFromPlainText(text), 'end');
-			onDraftTextChange(text);
 
 			window.requestAnimationFrame(() => {
 				focusEditorAtEnd();
 			});
 		},
-		[closeAllMenus, focusEditorAtEnd, onDraftTextChange, replaceEditorDocument]
+		[closeAllMenus, focusEditorAtEnd, replaceEditorDocument]
 	);
 
 	const setDraftTextIfEmpty = useCallback(
@@ -1557,7 +1485,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			return;
 		}
 
-		onDraftTextChange(editor.api.string([]));
 		handleAttachedToolsChanged();
 
 		// Typing changes only the message body. It must not repeatedly ask the
@@ -1588,8 +1515,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		editingMessageId,
 		handleAttachedToolsChanged,
 		hasTextRef,
-		editor,
-		onDraftTextChange,
 		onEditorChange,
 		removedStandaloneAttachments.length,
 		restorePreEditContext,
@@ -1875,24 +1800,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					<output className="alert alert-info mx-4 mt-3 mb-1 text-sm">
 						<span>{externalNotice}</span>
 					</output>
-				) : null}
-
-				{hasPendingAdmission && onRetryPendingSubmission ? (
-					<div className="mx-4 mt-3 mb-1 flex items-center gap-3 text-xs">
-						<span className="min-w-0 flex-1">
-							The original submission needs confirmation. Retry keeps its command identity and input.
-						</span>
-						<button
-							type="button"
-							className="btn btn-warning btn-xs shrink-0 rounded-lg"
-							disabled={isSubmitting || isInputLocked}
-							onClick={() => {
-								void retryPendingSubmission();
-							}}
-						>
-							{isSubmitting ? 'Checking submission…' : 'Retry submission'}
-						</button>
-					</div>
 				) : null}
 
 				{hasMissingAttachments ? (

@@ -356,10 +356,10 @@ function workflowPreparationReadiness(
 
 export function useWorkflowSessionDraft(
 	persistedSelection: WorkflowSelectionRequest | undefined,
-	prepareRequest: () => Promise<WorkflowPreparationRequest | undefined>,
 	sessionID?: SessionID,
+	prepareRequest?: () => Promise<WorkflowPreparationRequest | undefined>,
 	preparationDependencyKey = '',
-	preparationEnabled = true
+	preparationEnabled = false
 ): WorkflowSessionDraft {
 	const [options, setOptions] = useState<WorkflowCatalogOption[]>([]);
 	const [catalogError, setCatalogError] = useState<string>();
@@ -507,7 +507,8 @@ export function useWorkflowSessionDraft(
 			if (!active) {
 				return;
 			}
-			if (!preparationEnabled) {
+			const requestPreparation = prepareRequest;
+			if (!preparationEnabled || !requestPreparation) {
 				return;
 			}
 			if (
@@ -531,7 +532,7 @@ export function useWorkflowSessionDraft(
 					? cached.promise
 					: (() => {
 							const promise = Promise.resolve()
-								.then(() => prepareRequest())
+								.then(() => requestPreparation())
 								.then(request =>
 									request ? workflowSessionManagementAPI.prepareWorkflowSubmission(request) : undefined
 								);
@@ -617,13 +618,16 @@ export function useWorkflowSessionDraft(
 			? currentPreparation
 			: retainedPreparation;
 	const modelRequirementLoading =
-		entryLoading || (workflowIsAvailable && (currentPreparation === undefined || currentPreparation.loading));
-	const requiresModel = workflowIsAvailable ? presentationPreparation?.requiresModel : undefined;
-	const modelReady = workflowIsAvailable ? presentationPreparation?.modelReady : undefined;
-	const modelReadinessReason = workflowIsAvailable ? presentationPreparation?.modelReadinessReason : undefined;
-	const preparationReady = workflowIsAvailable ? presentationPreparation?.ready : undefined;
-	const preparationBlockedReason = workflowIsAvailable ? presentationPreparation?.blockedReason : undefined;
-	const preparationError = workflowIsAvailable ? currentPreparation?.preparationError : undefined;
+		preparationEnabled &&
+		(entryLoading || (workflowIsAvailable && (currentPreparation === undefined || currentPreparation.loading)));
+	const requiresModel = preparationEnabled && workflowIsAvailable ? presentationPreparation?.requiresModel : undefined;
+	const modelReady = preparationEnabled && workflowIsAvailable ? presentationPreparation?.modelReady : undefined;
+	const modelReadinessReason =
+		preparationEnabled && workflowIsAvailable ? presentationPreparation?.modelReadinessReason : undefined;
+	const preparationReady = preparationEnabled && workflowIsAvailable ? presentationPreparation?.ready : undefined;
+	const preparationBlockedReason =
+		preparationEnabled && workflowIsAvailable ? presentationPreparation?.blockedReason : undefined;
+	const preparationError = preparationEnabled && workflowIsAvailable ? currentPreparation?.preparationError : undefined;
 	const validation: UIWorkflowAdditionalInputValidation = entryLoading
 		? {
 				state: UIWorkflowAdditionalInputState.Loading,
@@ -637,18 +641,18 @@ export function useWorkflowSessionDraft(
 	const submissionData = workflowDataForSubmission(entryInput, currentDraft.value);
 	const hasAdditionalBusinessInput = workflowHasAdditionalInput(entryInput);
 	const additionalInput = additionalInputWithoutPrimaryText(
-		presentationPreparation?.additionalInput,
+		preparationEnabled ? presentationPreparation?.additionalInput : undefined,
 		entryInput?.primaryTextDestination
 	);
 	const resolvedValidation = additionalInputValidation(validation, additionalInput);
 	const inputValidation =
 		resolvedValidation.state === UIWorkflowAdditionalInputState.Unavailable
 			? resolvedValidation
-			: hasAdditionalBusinessInput && modelRequirementLoading
+			: hasAdditionalBusinessInput && preparationEnabled && modelRequirementLoading
 				? {
 						state: UIWorkflowAdditionalInputState.Loading,
 					}
-				: hasAdditionalBusinessInput && preparationError
+				: hasAdditionalBusinessInput && preparationEnabled && preparationError
 					? {
 							state: UIWorkflowAdditionalInputState.Unavailable,
 							error: preparationError,
@@ -905,6 +909,18 @@ export function useWorkflowSessionDraft(
 	]);
 
 	const prepareAdditionalInput = useCallback(async () => {
+		if (!preparationEnabled || !prepareRequest) {
+			// Submit is the only authoritative validation boundary. The modal
+			// edits declared input but does not perform a second backend
+			// preparation request before a normal chat send.
+			return {
+				available: entryInput?.available !== false,
+				required: entryInput?.required === true,
+				valid: true,
+				fields: [],
+			};
+		}
+
 		const request = await prepareRequest();
 		if (!request) {
 			return undefined;
@@ -925,7 +941,15 @@ export function useWorkflowSessionDraft(
 		setLastResolvedModelRequirement(nextRequirement);
 
 		return additionalInputWithoutPrimaryText(summary.additionalInput, entryInput?.primaryTextDestination);
-	}, [entryInput?.primaryTextDestination, modelRequirementKey, modelRequirementScopeKey, prepareRequest]);
+	}, [
+		entryInput?.primaryTextDestination,
+		modelRequirementKey,
+		modelRequirementScopeKey,
+		prepareRequest,
+		entryInput?.required,
+		entryInput?.available,
+		preparationEnabled,
+	]);
 
 	return {
 		options,
@@ -983,7 +1007,9 @@ export function useWorkflowSessionDraft(
 		modelRequirementLoading,
 		reset,
 		requestPreparation: () => {
-			setPreparationRevision(value => value + 1);
+			if (preparationEnabled) {
+				setPreparationRevision(value => value + 1);
+			}
 		},
 		dataForSubmission,
 	};

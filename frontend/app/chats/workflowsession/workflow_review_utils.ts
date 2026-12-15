@@ -7,6 +7,13 @@ import { WorkflowActionOwner, WorkflowWaitKind, WorkflowWaitStatus } from '@/spe
 import type { WorkflowSessionReviewItem } from '@/chats/workflowsession/workflow_review_types';
 import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';
 
+function hasExplicitReviewResolution(resolutions: readonly unknown[] | undefined): boolean {
+	return (resolutions?.length ?? 0) > 0;
+}
+
+// Timer, event, channel, and child waits are runtime dependencies. They are
+// not human review work unless the Workflow declares a resolution.
+
 function titleForTurnWait(wait: TurnWait): string {
 	switch (wait.kind) {
 		case SessionWaitKind.Approval:
@@ -96,6 +103,9 @@ export function collectWorkflowSessionReviewItems(
 			if (wait.status !== SessionWaitStatus.Pending && wait.status !== SessionWaitStatus.Resolving) {
 				continue;
 			}
+			if (!hasExplicitReviewResolution(wait.allowedResolutions)) {
+				continue;
+			}
 			const relation = workflow?.presentation.waitRelations.find(
 				candidate => candidate.baseTurnID === turn.id && candidate.baseWaitID === wait.id
 			);
@@ -126,6 +136,9 @@ export function collectWorkflowSessionReviewItems(
 	for (const execution of workflow?.workflow.executions ?? []) {
 		for (const wait of execution.waits ?? []) {
 			if (wait.status !== WorkflowWaitStatus.Pending && wait.status !== WorkflowWaitStatus.Resolving) {
+				continue;
+			}
+			if (!hasExplicitReviewResolution(wait.request.allowedResolutions)) {
 				continue;
 			}
 			if (linkedWorkflowWaitIDs.has(wait.id)) {

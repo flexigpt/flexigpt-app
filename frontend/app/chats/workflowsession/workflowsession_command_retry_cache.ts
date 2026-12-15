@@ -13,11 +13,21 @@ import type {
 
 import type { WorkflowSessionManagementAPI } from '@/apis/workflowsession_management';
 
-import {
-	requireAcceptedWorkflowSessionCommand,
-	settleWorkflowSessionCommand,
-	WorkflowSessionCommandError,
-} from '@/chats/workflowsession/workflowsession_commands';
+import { requireAcceptedWorkflowSessionCommand } from '@/chats/workflowsession/workflowsession_commands';
+
+/*
+ * This file intentionally keeps its existing exported names so current chat
+ * controls do not need a large mechanical import migration.
+ *
+ * It is no longer a retry cache:
+ *
+ * - No command is stored across calls.
+ * - No command is replayed automatically.
+ * - No command is polled.
+ * - No frontend command identity is retained after a call returns.
+ *
+ * Backend command ledgers remain the only idempotency and recovery authority.
+ */
 
 export enum WorkflowSessionCommandRetryKind {
 	ContinuationInput = 'continuationInput',
@@ -164,39 +174,13 @@ type WorkflowSessionCommandRetryAPI = Pick<
 	| 'deleteSession'
 >;
 
-/*
- * Retry values exist only while this renderer process is alive. Backend command
- * durability and recovery remain authoritative after navigation or restart.
- */
-const retriesByCommandID = new Map<CommandID, WorkflowSessionCommandRetry>();
-const runningByCommandID = new Map<CommandID, Promise<WorkflowSessionCommandReceipt>>();
-
 export function cacheWorkflowSessionCommandRetry(input: WorkflowSessionCommandRetryInput): WorkflowSessionCommandRetry {
-	for (const current of retriesByCommandID.values()) {
-		if (
-			current.commandID === input.command.meta.id ||
-			(current.kind === input.kind && current.sessionID === input.sessionID && current.subjectKey === input.subjectKey)
-		) {
-			return current;
-		}
-	}
-
-	const entry: WorkflowSessionCommandRetry = structuredClone({
+	return structuredClone({
 		...input,
 		commandID: input.command.meta.id,
-	});
-
-	retriesByCommandID.set(entry.commandID, entry);
-	return entry;
+	}) as WorkflowSessionCommandRetry;
 }
 
-/**
- * Retains an exact process-local command closure for controls whose command
- * type is not otherwise represented by the legacy typed retry union.
- *
- * The request value and command ID are captured before dispatch. The backend
- * command ledger remains authoritative after process restart.
- */
 export function cacheRetainedWorkflowSessionOperation(input: {
 	kind: RetainedWorkflowSessionOperationKind;
 	sessionID: SessionID;
@@ -205,16 +189,7 @@ export function cacheRetainedWorkflowSessionOperation(input: {
 	draftIdentity?: string;
 	operation: () => Promise<WorkflowSessionCommandReceipt>;
 }): WorkflowSessionCommandRetry {
-	for (const current of retriesByCommandID.values()) {
-		if (
-			current.commandID === input.commandID ||
-			(current.kind === input.kind && current.sessionID === input.sessionID && current.subjectKey === input.subjectKey)
-		) {
-			return current;
-		}
-	}
-
-	const entry: RetainedWorkflowSessionOperationRetry = {
+	return {
 		kind: input.kind,
 		sessionID: input.sessionID,
 		commandID: input.commandID,
@@ -222,34 +197,21 @@ export function cacheRetainedWorkflowSessionOperation(input: {
 		draftIdentity: input.draftIdentity,
 		operation: input.operation,
 	};
-	retriesByCommandID.set(entry.commandID, entry);
-	return entry;
 }
 
+/*
+ * There is intentionally no retained frontend command state. A missing value
+ * means the backend remains authoritative and the UI must observe snapshots.
+ */
 export function findWorkflowSessionCommandRetry(
-	match: WorkflowSessionCommandRetryMatch
+	_match: WorkflowSessionCommandRetryMatch
 ): WorkflowSessionCommandRetry | undefined {
-	return [...retriesByCommandID.values()]
-		.toReversed()
-		.find(
-			entry =>
-				entry.kind === match.kind &&
-				entry.sessionID === match.sessionID &&
-				(match.subjectKey === undefined || entry.subjectKey === match.subjectKey)
-		);
+	return undefined;
 }
 
-export function removeWorkflowSessionCommandRetry(commandID: CommandID): void {
-	retriesByCommandID.delete(commandID);
-}
+export function removeWorkflowSessionCommandRetry(_commandID: CommandID): void {}
 
-export function removeWorkflowSessionCommandRetriesForSession(sessionID: SessionID): void {
-	for (const [commandID, entry] of retriesByCommandID) {
-		if (entry.sessionID === sessionID) {
-			retriesByCommandID.delete(commandID);
-		}
-	}
-}
+export function removeWorkflowSessionCommandRetriesForSession(_sessionID: SessionID): void {}
 
 async function dispatchWorkflowSessionCommandRetry(
 	api: WorkflowSessionCommandRetryAPI,
@@ -296,20 +258,7 @@ export function executeWorkflowSessionCommandRetry(
 	api: WorkflowSessionCommandRetryAPI,
 	entry: WorkflowSessionCommandRetry
 ): Promise<WorkflowSessionCommandReceipt> {
-	const existing = runningByCommandID.get(entry.commandID);
-	if (existing) {
-		return existing;
-	}
-
-	const pending = settleWorkflowSessionCommand(() => dispatchWorkflowSessionCommandRetry(api, entry));
-	const running = pending.finally(() => {
-		if (runningByCommandID.get(entry.commandID) === running) {
-			runningByCommandID.delete(entry.commandID);
-		}
-	});
-
-	runningByCommandID.set(entry.commandID, running);
-	return running;
+	return dispatchWorkflowSessionCommandRetry(api, entry);
 }
 
 export async function executeAcceptedWorkflowSessionCommandRetry(
@@ -319,15 +268,5 @@ export async function executeAcceptedWorkflowSessionCommandRetry(
 ): Promise<WorkflowSessionCommandReceipt> {
 	const receipt = await executeWorkflowSessionCommandRetry(api, entry);
 
-	try {
-		const accepted = requireAcceptedWorkflowSessionCommand(receipt, operation);
-		removeWorkflowSessionCommandRetry(entry.commandID);
-		return accepted;
-	} catch (error) {
-		if (error instanceof WorkflowSessionCommandError && !error.receipt.accepted && !error.receipt.pending) {
-			removeWorkflowSessionCommandRetry(entry.commandID);
-		}
-
-		throw error;
-	}
+	return requireAcceptedWorkflowSessionCommand(receipt, operation);
 }

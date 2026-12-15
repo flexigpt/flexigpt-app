@@ -8,6 +8,7 @@ import (
 	attachmentRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/attachment"
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
 	workflowsessionRuntime "github.com/flexigpt/flexigpt-app/internal/agentruntime-go/workflowsession"
+	"github.com/flexigpt/flexigpt-app/internal/chattrace"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -1458,6 +1459,15 @@ func (s *SessionService) submit(
 	if command.SessionID == "" {
 		return nil, errors.New("submission session id is required")
 	}
+
+	chattrace.Log(
+		"session-service.submit.requested",
+		"sessionID", command.SessionID,
+		"commandID", command.Meta.ID,
+		"hasMessage", command.Input.Message != nil,
+		"hasWorkflowData", len(command.Input.Data) != 0,
+		"hasWorkflowSelection", command.Workflow != nil,
+	)
 	if len(command.Input.Data) != 0 && !command.Input.Data.Valid() {
 		return nil, errors.New("submission data is not canonical json")
 	}
@@ -1781,6 +1791,12 @@ func (s *SessionService) submit(
 		},
 	)
 	if err != nil {
+		chattrace.Error(
+			"session-service.submit.prepare-failed",
+			err,
+			"sessionID", command.SessionID,
+			"commandID", command.Meta.ID,
+		)
 		return preparationRejectedReceipt(
 			command.Meta,
 			command.SessionID,
@@ -1791,6 +1807,12 @@ func (s *SessionService) submit(
 	if program.Artifact == nil {
 		return nil, errors.New("prepared Workflow has no artifact pin")
 	}
+	chattrace.Log(
+		"session-service.submit.prepared",
+		"sessionID", command.SessionID,
+		"commandID", command.Meta.ID,
+		"workflowArtifactID", program.Artifact.ArtifactID,
+	)
 
 	replacesExecutionID, err := s.executionForReplacement(
 		ctx,
@@ -1872,8 +1894,22 @@ func (s *SessionService) submit(
 		},
 	)
 	if err != nil {
+		chattrace.Error(
+			"session-service.submit.runtime-submit-failed",
+			err,
+			"sessionID", command.SessionID,
+			"commandID", command.Meta.ID,
+		)
 		return nil, err
 	}
+	chattrace.Log(
+		"session-service.submit.runtime-receipt",
+		"sessionID", command.SessionID,
+		"commandID", command.Meta.ID,
+		"accepted", workflowReceipt != nil && workflowReceipt.Accepted,
+		"pending", workflowReceipt != nil && workflowReceipt.Pending,
+		"executionID", executionID,
+	)
 	return s.receipt(ctx, command.SessionID, nil, workflowReceipt), nil
 }
 

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/flexigpt/flexigpt-app/internal/agentruntime-go/basesession"
+	"github.com/flexigpt/flexigpt-app/internal/chattrace"
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
@@ -538,6 +539,13 @@ func (r *Runtime) dispatchSubmission(
 	if !found || submission.State.Terminal() {
 		return
 	}
+
+	chattrace.Log(
+		"workflow-runtime.submission.dispatch",
+		"sessionID", sessionID,
+		"commandID", commandID,
+		"state", submission.State,
+	)
 	if service == nil {
 		r.scheduleSubmission(ctx, sessionID, commandID)
 		return
@@ -668,6 +676,12 @@ func (r *Runtime) dispatchSubmission(
 		return
 	}
 
+	chattrace.Log(
+		"workflow-runtime.submission.start-workflow",
+		"sessionID", sessionID,
+		"commandID", commandID,
+		"executionID", submission.ExecutionID,
+	)
 	receipt, startErr := r.StartWorkflow(
 		ctx,
 		StartWorkflowCommand{
@@ -680,6 +694,15 @@ func (r *Runtime) dispatchSubmission(
 			Origin:          &submission.Origin,
 			ExecutionLimits: submission.ExecutionLimits,
 		},
+	)
+	chattrace.Log(
+		"workflow-runtime.submission.start-workflow-receipt",
+		"sessionID", sessionID,
+		"commandID", commandID,
+		"executionID", submission.ExecutionID,
+		"accepted", receipt != nil && receipt.Accepted,
+		"pending", receipt != nil && receipt.Pending,
+		"error", startErr,
 	)
 	if startErr != nil {
 		r.scheduleSubmission(ctx, sessionID, commandID)
@@ -831,6 +854,12 @@ func (r *Runtime) completeSubmission(
 		return
 	}
 
+	chattrace.Log(
+		"workflow-runtime.submission.completed",
+		"sessionID", sessionID,
+		"commandID", commandID,
+		"executionID", executionID,
+	)
 	previous := jsonutil.CloneJSONInValue(*session)
 	submission.State = SessionSubmissionStateStarted
 	submission.ExecutionID = executionID
@@ -896,6 +925,13 @@ func (r *Runtime) failSubmission(
 		return
 	}
 
+	chattrace.Error(
+		"workflow-runtime.submission.failed",
+		cause,
+		"sessionID", sessionID,
+		"commandID", commandID,
+		"code", code,
+	)
 	previous := jsonutil.CloneJSONInValue(*session)
 	failure := ClassifyDomainError(
 		cause,
@@ -912,6 +948,22 @@ func (r *Runtime) failSubmission(
 	submission.DestinationPreferenceChanges = nil
 	submission.Error = failure
 	submission.UpdatedAt = r.now()
+
+	// Put a visible failure activity into the authoritative Workflow timeline so snapshot
+	// observation shows the terminal admission failure.
+	session.Timeline = append(session.Timeline, Activity{
+		ID:          ActivityID(r.newID()),
+		Kind:        ActivityKindWorkflow,
+		Visibility:  ActivityVisibilityBoth,
+		CreatedAt:   submission.UpdatedAt,
+		ExecutionID: submission.ExecutionID,
+		Workflow: &WorkflowActivity{
+			Phase:   WorkflowActivityPhaseStarted,
+			Summary: "Submission failed before a response could start.",
+			Error:   cloneWorkflowSanitizedError(failure),
+		},
+	})
+
 	if session.ForegroundSubmissionID == commandID {
 		session.ForegroundSubmissionID = ""
 	}
@@ -919,6 +971,9 @@ func (r *Runtime) failSubmission(
 		session,
 		commandID,
 		func(receipt *CommandReceipt) {
+			// The command was persisted, but the requested response did not
+			// start. Later readers must see a terminal failure, not success.
+			receipt.Accepted = false
 			receipt.Pending = false
 			receipt.Message = failure.Message
 		},

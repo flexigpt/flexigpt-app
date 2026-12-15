@@ -83,18 +83,6 @@ function ModelNotRequiredNotice() {
 	);
 }
 
-function ModelRequirementNotice({ loading }: { loading: boolean }) {
-	return (
-		<output
-			className="border-base-content/20 bg-base-100 text-base-content/70 flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs"
-			aria-label={loading ? 'Checking what this workflow needs' : 'Workflow requirements are not yet available'}
-		>
-			<FiSettings size={14} aria-hidden="true" />
-			<span>{loading ? 'Checking what this workflow needs' : 'Model needs will be confirmed shortly'}</span>
-		</output>
-	);
-}
-
 function AdvancedSettingsButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
 	return (
 		<HoverTip content="Advanced settings" placement="top">
@@ -120,13 +108,12 @@ export function ContextBar({
 	onOpenModelSettings,
 	workflowSelectionDisabled = false,
 }: ContextBarProps) {
-	const modelRequirementUnknown = workflowDraft.requiresModel === undefined;
-	const modelIsNotRequired = !modelRequirementUnknown && workflowDraft.requiresModel === false;
+	const modelIsNotRequired = workflowDraft.requiresModel === false;
 	const selectedReasoningType =
 		context.selectedModel.reasoning?.type ?? context.selectedModel.requestPatch?.defaults?.reasoning?.type;
 	const hasAgentBinding =
 		workflowDraft.entry?.bindings.some(binding => binding.targetFamily === WorkflowBindingTargetFamily.Agent) ?? false;
-	const canShowModelPreferences = !modelRequirementUnknown && !modelIsNotRequired && context.allOptions.length > 0;
+	const canShowModelPreferences = !modelIsNotRequired && context.allOptions.length > 0;
 	const hybridPreference = context.selectedModel.requestPatch?.clear?.includes(ModelDefaultField.Reasoning)
 		? false
 		: context.selectedModel.requestPatch?.defaults?.reasoning?.type === ReasoningType.HybridWithTokens
@@ -168,8 +155,6 @@ export function ContextBar({
 							onUseApplicationModel={context.useApplicationModel}
 							triggerLabelPrefix="Model"
 						/>
-					) : modelRequirementUnknown ? (
-						<ModelRequirementNotice loading={workflowDraft.modelRequirementLoading} />
 					) : (
 						<ModelSetupAction
 							unavailableReason={context.modelCatalogUnavailableReason}
@@ -208,12 +193,7 @@ export function ContextBar({
 				) : null}
 				<AdvancedSettingsButton
 					onClick={onOpenModelSettings}
-					disabled={
-						workflowSelectionDisabled ||
-						modelIsNotRequired ||
-						modelRequirementUnknown ||
-						context.allOptions.length === 0
-					}
+					disabled={workflowSelectionDisabled || modelIsNotRequired || context.allOptions.length === 0}
 				/>
 			</div>
 		</div>

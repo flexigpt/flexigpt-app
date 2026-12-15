@@ -126,6 +126,10 @@ function projectActivity(
 			? WorkflowTimelineActivityOrigin.HumanResponse
 			: WorkflowTimelineActivityOrigin.Request
 		: stepOrigin(step?.type);
+	const submissionFailedBeforeExecution =
+		activity.kind === WorkflowActivityKind.Workflow &&
+		workflow?.phase === WorkflowActivityPhase.Started &&
+		workflow?.error !== undefined;
 	const title = wait
 		? humanWait
 			? resolvedHumanWait
@@ -134,9 +138,11 @@ function projectActivity(
 			: 'Workflow request'
 		: action?.title.trim() ||
 			step?.displayName.trim() ||
-			(activity.kind === WorkflowActivityKind.Workflow && workflow?.phase === WorkflowActivityPhase.Started
-				? `${workflowName} started`
-				: workflow?.summary?.trim() || 'Workflow activity');
+			(submissionFailedBeforeExecution
+				? 'Workflow submission failed'
+				: activity.kind === WorkflowActivityKind.Workflow && workflow?.phase === WorkflowActivityPhase.Started
+					? `${workflowName} started`
+					: workflow?.summary?.trim() || 'Workflow activity');
 	const error = action?.error ?? wait?.error ?? workflow?.error;
 
 	return {

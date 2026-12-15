@@ -1,7 +1,6 @@
 import type { SessionSnapshot } from '@/spec/session/base';
 import type { SessionID, TurnID } from '@/spec/session/base_core';
 import type { UIConversation, UIConversationMessage } from '@/spec/session/ui_conversation';
-import type { UIWorkflowSessionPendingAdmission } from '@/spec/session/ui_workflow';
 import type {
 	UnifiedSessionSnapshot,
 	WorkflowExecutionID,
@@ -104,7 +103,6 @@ export interface ChatTabState {
 	workflowSessionSnapshot?: UnifiedSessionSnapshot;
 	runtimeError?: string;
 	runtimeNotice?: string;
-	pendingAdmission?: UIWorkflowSessionPendingAdmission;
 	pendingSubmission?: PendingChatSubmission;
 	/** Local timing anchors keyed by authoritative input-message ID. */
 	responseStartedAtByMessageID?: Readonly<Record<string, string>>;
@@ -142,7 +140,6 @@ export function isScratchTab(tab: ChatTabState): boolean {
 		!tab.isPersisted &&
 		!tab.isBusy &&
 		!tab.isHydrating &&
-		!tab.pendingAdmission &&
 		!tab.pendingSubmission &&
 		tab.conversation.messages.length === 0
 	);

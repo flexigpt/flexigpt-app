@@ -22,12 +22,10 @@ function TabInputPaneInner(props: {
 	visible: boolean;
 	isGenerating: boolean;
 	isHydrating: boolean;
-	hasPendingAdmission: boolean;
 	conversationError?: string;
 	conversationNotice?: string;
 	preparationFailure?: WorkflowSessionPreparationFailure;
 	onDismissConversationError?: () => void;
-	onRetryPendingSubmission?: () => Promise<void>;
 	allowContinuationInput: boolean;
 	continuationCanContinue: boolean;
 	continuationTargetTurnID?: TurnID;
@@ -83,12 +81,10 @@ function TabInputPaneInner(props: {
 		visible,
 		isGenerating,
 		isHydrating,
-		hasPendingAdmission,
 		conversationError,
 		conversationNotice,
 		preparationFailure,
 		onDismissConversationError,
-		onRetryPendingSubmission,
 		allowContinuationInput,
 		continuationCanContinue,
 		continuationTargetTurnID,
@@ -154,12 +150,10 @@ function TabInputPaneInner(props: {
 				isVisible={visible}
 				isGenerating={isGenerating}
 				isHydrating={isHydrating}
-				hasPendingAdmission={hasPendingAdmission}
 				conversationError={conversationError}
 				conversationNotice={conversationNotice}
 				preparationFailure={preparationFailure}
 				onDismissConversationError={onDismissConversationError}
-				onRetryPendingSubmission={onRetryPendingSubmission}
 				allowContinuationInput={allowContinuationInput}
 				continuationCanContinue={continuationCanContinue}
 				acceptedContinuation={acceptedContinuation}

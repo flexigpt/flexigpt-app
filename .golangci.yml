@@ -464,6 +464,7 @@ linters:
             - "github.com/flexigpt/flexigpt-app/internal/backgroundutil"
             - "github.com/flexigpt/flexigpt-app/internal/llmtoolsutil"
             - "github.com/flexigpt/flexigpt-app/internal/mcppolicy"
+            - "github.com/flexigpt/flexigpt-app/internal/chattrace"
 
             - "github.com/flexigpt/inference-go$"
             - "github.com/flexigpt/inference-go/"
@@ -496,6 +497,7 @@ linters:
             - "github.com/flexigpt/flexigpt-app/internal/backgroundutil"
             - "github.com/flexigpt/flexigpt-app/internal/llmtoolsutil"
             - "github.com/flexigpt/flexigpt-app/internal/mcppolicy"
+            - "github.com/flexigpt/flexigpt-app/internal/chattrace"
 
             - "github.com/flexigpt/inference-go$"
             - "github.com/flexigpt/inference-go/"

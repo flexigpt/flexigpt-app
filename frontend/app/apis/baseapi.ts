@@ -1,3 +1,4 @@
+import { setChatTraceBackendLogger } from '@/lib/chat_trace';
 import { IS_WAILS_PLATFORM } from '@/lib/features';
 import { setFrontendErrorLogger } from '@/lib/frontend_error_reporter';
 
@@ -123,6 +124,8 @@ function createFrontendAPIs(): FrontendAPIs {
 const frontendAPIs = createFrontendAPIs();
 
 export const log = frontendAPIs.log;
+setChatTraceBackendLogger(frontendAPIs.log);
+
 export const attachmentsDropAPI = frontendAPIs.attachmentsDropAPI;
 export const backendAPI = frontendAPIs.backendAPI;
 export const settingstoreAPI = frontendAPIs.settingstoreAPI;

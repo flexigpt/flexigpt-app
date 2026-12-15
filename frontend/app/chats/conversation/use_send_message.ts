@@ -1,32 +1,27 @@
 import type { RefObject } from 'react';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useRef } from 'react';
 
 import type { SessionConfiguration } from '@/spec/session/base';
 import type { TurnID } from '@/spec/session/base_core';
 import type { UIConversationMessage } from '@/spec/session/ui_conversation';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import type { UIToolOutput } from '@/spec/session/ui_tool';
-import type { UnifiedSessionSnapshot } from '@/spec/session/workflow';
+import type { UnifiedSessionSnapshot, WorkflowSessionCommandReceipt } from '@/spec/session/workflow';
 import { RoleEnum } from '@/spec/inference';
 import { UIWorkflowSessionPreferenceScope, UIWorkflowSessionViewLifecycle } from '@/spec/session/ui_workflow';
 
+import { chatTrace, chatTraceError } from '@/lib/chat_trace';
 import { generateTitle } from '@/lib/title_utils';
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
-import type { ComposerBoxHandle } from '@/chats/composer/composer_box';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
-import type {
-	WorkflowSessionAdmissionProgress,
-	WorkflowSessionAdmissionResult,
-} from '@/chats/workflowsession/workflowsession_admission';
 import type { WorkflowSessionCommandRetry } from '@/chats/workflowsession/workflowsession_command_retry_cache';
 import { continuationInputForTurn } from '@/attachments/session_attachment_input';
 import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
 import { sessionConfigurationForMessage, sessionTurnHasLiveRuntimeWork } from '@/chats/workflowsession/base_projection';
-import { WorkflowSessionAdmissionCoordinator } from '@/chats/workflowsession/workflowsession_admission';
 import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_base_intent';
 import {
 	cacheWorkflowSessionCommandRetry,
@@ -37,6 +32,7 @@ import {
 import {
 	workflowSessionBaseCommandMeta,
 	WorkflowSessionCommandError,
+	workflowSessionCommandMeta,
 } from '@/chats/workflowsession/workflowsession_commands';
 import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflowsession_intent';
 import {
@@ -49,7 +45,6 @@ interface UseSendMessageArgs {
 	updateTab: (tabId: string, updater: (tab: ChatTabState) => ChatTabState) => void;
 	scrollTabToBottomSoon: (tabId: string) => void;
 	tabExists: (tabId: string) => boolean;
-	inputRefs: RefObject<Map<string, ComposerBoxHandle | null>>;
 	onAuthoritativeSnapshot: (tabId: string, snapshot: UnifiedSessionSnapshot) => void;
 	loadExternalMessageForTab: (tabId: string, message: EditorExternalMessage) => boolean;
 }
@@ -66,9 +61,14 @@ function pendingChatSubmission(payload: EditorSubmitPayload, authoritativeMessag
 	};
 }
 
+interface AcceptedSubmission {
+	sessionID: string;
+	receipt: WorkflowSessionCommandReceipt;
+	configuration: SessionConfiguration;
+}
+
 function tabHasActiveWork(tab: ChatTabState): boolean {
 	return (
-		Boolean(tab.pendingAdmission) ||
 		Boolean(tab.pendingExecutionID) ||
 		sessionTurnHasLiveRuntimeWork(
 			tab.sessionSnapshot ? selectedSessionTurn(tab.sessionSnapshot, tab.activeTurnID) : undefined
@@ -118,96 +118,16 @@ export function useSendMessage({
 	updateTab,
 	scrollTabToBottomSoon,
 	tabExists,
-	inputRefs,
 	onAuthoritativeSnapshot,
 	loadExternalMessageForTab,
 }: UseSendMessageArgs) {
-	const coordinatorRef = useRef(new WorkflowSessionAdmissionCoordinator(workflowSessionManagementAPI));
 	const buildingRef = useRef(new Set<string>());
-	const restoredAdmissionTabsRef = useRef(new Set<string>());
 
 	const executeCommandRetry = useCallback(
 		(entry: WorkflowSessionCommandRetry, label: string) =>
 			executeAcceptedWorkflowSessionCommandRetry(workflowSessionManagementAPI, entry, label),
 		[]
 	);
-
-	const admissionProgress = useCallback(
-		(tabID: string, progress: WorkflowSessionAdmissionProgress) => {
-			updateTab(tabID, current => {
-				const pendingSubmission =
-					progress.pending && current.pendingSubmission
-						? { ...current.pendingSubmission, stage: 'sending' as const }
-						: current.pendingSubmission;
-				const reserveSessionForPendingAdmission =
-					progress.pending !== undefined &&
-					!progress.sessionConfirmed &&
-					!current.sessionID &&
-					progress.sessionID !== undefined;
-				const resetRejectedProvisionalSession =
-					progress.pending === undefined &&
-					!progress.sessionConfirmed &&
-					!current.isPersisted &&
-					current.sessionID === progress.sessionID;
-				const next: ChatTabState = {
-					...current,
-					pendingAdmission: progress.pending,
-					pendingSubmission: resetRejectedProvisionalSession ? undefined : pendingSubmission,
-					...(progress.sessionConfirmed && progress.sessionID
-						? {
-								sessionID: progress.sessionID,
-								isPersisted: true,
-								composerConfigurationRestored: true,
-							}
-						: resetRejectedProvisionalSession
-							? {
-									sessionID: undefined,
-									sessionSnapshot: undefined,
-									workflowSessionSnapshot: undefined,
-									activeTurnID: undefined,
-									pendingTurnID: undefined,
-									activeExecutionID: undefined,
-									pendingExecutionID: undefined,
-									sessionLifecycle: UIWorkflowSessionViewLifecycle.Draft,
-									isLoaded: true,
-									isHydrating: false,
-									isPersisted: false,
-									composerConfigurationRestored: true,
-								}
-							: reserveSessionForPendingAdmission
-								? {
-										// This is tab identity only. The request body,
-										// receipt, and durable Session facts remain
-										// backend-owned.
-										sessionID: progress.sessionID,
-										isPersisted: false,
-									}
-								: {}),
-				};
-				return {
-					...next,
-					isBusy: progress.pending ? true : tabHasActiveWork(next),
-				};
-			});
-		},
-		[updateTab]
-	);
-
-	useEffect(() => {
-		for (const tab of tabsRef.current) {
-			if (restoredAdmissionTabsRef.current.has(tab.tabId)) {
-				continue;
-			}
-
-			const progress = coordinatorRef.current.pendingProgress(tab.tabId);
-			if (!progress) {
-				continue;
-			}
-
-			restoredAdmissionTabsRef.current.add(tab.tabId);
-			admissionProgress(tab.tabId, progress);
-		}
-	}, [admissionProgress, tabsRef]);
 
 	const presentSubmittedMessage = useCallback(
 		(tabID: string, payload: EditorSubmitPayload) => {
@@ -379,18 +299,14 @@ export function useSendMessage({
 		[executeCommandRetry, refreshAcceptedSnapshot, scrollTabToBottomSoon, tabsRef]
 	);
 
-	const acceptAdmission = useCallback(
-		async (
-			tabID: string,
-			result: WorkflowSessionAdmissionResult,
-			retainedRetry: boolean
-		): Promise<SessionConfiguration> => {
-			const receipt = result.receipt;
+	const acceptSubmission = useCallback(
+		(tabID: string, result: AcceptedSubmission): SessionConfiguration => {
+			const { receipt, sessionID, configuration } = result;
 			updateTab(tabID, current => {
 				const submittedAt = current.pendingSubmission?.createdAt;
 				return {
 					...current,
-					sessionID: result.sessionID,
+					sessionID,
 					isPersisted: true,
 					composerConfigurationRestored: true,
 					editingMessageId: null,
@@ -398,7 +314,6 @@ export function useSendMessage({
 					pendingTurnID: receipt.turnID,
 					activeExecutionID: receipt.executionID,
 					pendingExecutionID: receipt.executionID,
-					pendingAdmission: undefined,
 					preparationFailure: undefined,
 					responseStartedAtByMessageID: submittedAt
 						? {
@@ -419,43 +334,23 @@ export function useSendMessage({
 				};
 			});
 
-			if (retainedRetry) {
-				const cleared =
-					inputRefs.current.get(tabID)?.acknowledgeRetainedSubmission(result.configuration, result.draftIdentity) ??
-					false;
-				if (!cleared) {
-					updateTab(tabID, current => ({
-						...current,
-						runtimeNotice: 'The original submission was accepted. The newer local draft was preserved.',
-					}));
-				}
-			}
-
-			// Command acceptance is enough to clear the local draft. Snapshot
-			// refresh is presentation work and must not delay the composer.
-			void refreshAcceptedSnapshot(tabID, result.sessionID);
+			void refreshAcceptedSnapshot(tabID, sessionID);
 			scrollTabToBottomSoon(tabID);
-			return result.configuration;
+			return configuration;
 		},
-		[inputRefs, refreshAcceptedSnapshot, scrollTabToBottomSoon, updateTab]
+		[refreshAcceptedSnapshot, scrollTabToBottomSoon, updateTab]
 	);
 
-	const admissionFailure = useCallback(
+	const submissionFailure = useCallback(
 		(tabID: string, error: unknown) => {
 			const preparationFailure =
 				error instanceof WorkflowSessionCommandError ? error.receipt.preparationFailure : undefined;
 
 			updateTab(tabID, current => {
-				const retainSubmission = current.pendingAdmission !== undefined;
-
 				return {
 					...current,
 					isBusy: tabHasActiveWork(current),
-					pendingSubmission: retainSubmission
-						? current.pendingSubmission
-							? { ...current.pendingSubmission, stage: 'sending' }
-							: undefined
-						: undefined,
+					pendingSubmission: undefined,
 					...(preparationFailure ? { preparationFailure } : {}),
 					runtimeError: error instanceof Error ? error.message : 'Submission failed.',
 				};
@@ -482,8 +377,8 @@ export function useSendMessage({
 			) {
 				throw new Error('This conversation is unavailable for new submissions.');
 			}
-			if (buildingRef.current.has(tabID) || coordinatorRef.current.hasPending(tabID)) {
-				throw new Error('The original submission is still pending. Use Retry submission to check it.');
+			if (buildingRef.current.has(tabID)) {
+				throw new Error('A message is already being sent.');
 			}
 
 			buildingRef.current.add(tabID);
@@ -493,53 +388,81 @@ export function useSendMessage({
 				const title = tab.manualTitleLocked
 					? tab.conversation.title
 					: generateTitle(payload.text.trim() || payload.workflowDisplayName || tab.conversation.title).title;
-
-				const result = await coordinatorRef.current.start(
-					tabID,
-					{
-						sessionID: tab.sessionID,
-						title,
-						intent,
-						draftIdentity: payload.draftIdentity,
-						preferenceScope: payload.preferenceScope ?? UIWorkflowSessionPreferenceScope.Execution,
+				const sessionID = tab.sessionID ?? getUUIDv7();
+				const preferenceScope = payload.preferenceScope ?? UIWorkflowSessionPreferenceScope.Execution;
+				const saveSessionDefaults = preferenceScope === UIWorkflowSessionPreferenceScope.Session;
+				const command = {
+					meta: workflowSessionCommandMeta({ id: getUUIDv7() }),
+					sessionID,
+					...(tab.sessionID ? {} : { title }),
+					...(saveSessionDefaults ? { sessionDefaults: intent.sessionDefaultsConfiguration } : {}),
+					...(saveSessionDefaults && intent.destinationOverrides?.length
+						? { destinationPreferences: intent.destinationOverrides }
+						: {}),
+					submission: {
+						input: intent.input,
+						configuration: intent.configuration,
+						...(intent.workflowSelection ? { workflowSelection: intent.workflowSelection } : {}),
+						...(intent.limits ? { limits: intent.limits } : {}),
+						...(intent.destinationOverrides?.length ? { destinationOverrides: intent.destinationOverrides } : {}),
+						...(intent.resultSource ? { resultSource: intent.resultSource } : {}),
 						...(tab.editingMessageId ? { replaceMessageID: tab.editingMessageId } : {}),
 						...(payload.carryForwardToolResultIDs?.length
 							? { carryForwardToolResultIDs: payload.carryForwardToolResultIDs }
 							: {}),
 					},
-					progress => {
-						admissionProgress(tabID, progress);
-					}
-				);
-				return await acceptAdmission(tabID, result, false);
+				};
+
+				chatTrace('send.command.requested', {
+					tabID,
+					sessionID,
+					commandID: command.meta.id,
+					textLength: payload.text.length,
+					hasSharedMessage: intent.input.message !== undefined,
+					hasWorkflowData: intent.input.data !== undefined,
+					hasWorkflowSelection: intent.workflowSelection !== undefined,
+					saveSessionDefaults,
+				});
+
+				const receipt = await workflowSessionManagementAPI.applySessionPreferencesAndSubmit(command);
+
+				chatTrace('send.command.receipt', {
+					tabID,
+					sessionID,
+					commandID: receipt.commandID,
+					accepted: receipt.accepted,
+					committed: receipt.committed,
+					pending: receipt.pending,
+					turnID: receipt.turnID,
+					executionID: receipt.executionID,
+					message: receipt.message,
+				});
+
+				if (!receipt.accepted) {
+					throw new WorkflowSessionCommandError(
+						receipt,
+						saveSessionDefaults ? 'Save conversation defaults and submit' : 'Submit message'
+					);
+				}
+
+				return acceptSubmission(tabID, {
+					sessionID,
+					receipt,
+					configuration: intent.configuration,
+				});
 			} catch (error) {
-				admissionFailure(tabID, error);
+				chatTraceError('send.command.failed', error, {
+					tabID,
+					sessionID: tab.sessionID,
+				});
+				submissionFailure(tabID, error);
 				throw error;
 			} finally {
 				buildingRef.current.delete(tabID);
 			}
 		},
-		[acceptAdmission, admissionFailure, admissionProgress, presentSubmittedMessage, tabExists, tabsRef]
+		[acceptSubmission, presentSubmittedMessage, submissionFailure, tabExists, tabsRef]
 	);
-
-	const retryPendingSubmissionForTab = useCallback(
-		async (tabID: string): Promise<void> => {
-			try {
-				const result = await coordinatorRef.current.retry(tabID, progress => {
-					admissionProgress(tabID, progress);
-				});
-				await acceptAdmission(tabID, result, true);
-			} catch (error) {
-				admissionFailure(tabID, error);
-				throw error;
-			}
-		},
-		[acceptAdmission, admissionFailure, admissionProgress]
-	);
-
-	const discardPendingSubmissionForTab = useCallback((tabID: string) => {
-		coordinatorRef.current.discard(tabID);
-	}, []);
 
 	const stageContinuationForTab = useCallback(
 		async (
@@ -706,7 +629,7 @@ export function useSendMessage({
 	const beginEditMessageForTab = useCallback(
 		(tabID: string, messageID: string): boolean => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
-			if (!tab || tab.isHydrating || tab.pendingAdmission) {
+			if (!tab || tab.isHydrating) {
 				return false;
 			}
 			const message = tab.conversation.messages.find(candidate => candidate.id === messageID);
@@ -761,12 +684,10 @@ export function useSendMessage({
 
 	return {
 		sendMessageForTab,
-		retryPendingSubmissionForTab,
 		stageContinuationForTab,
 		retryPendingContinuationForTab,
 		continueAcceptedContinuationForTab,
 		beginEditMessageForTab,
 		cancelEditingForTab,
-		discardPendingSubmissionForTab,
 	};
 }

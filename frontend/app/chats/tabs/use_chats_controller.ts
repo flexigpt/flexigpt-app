@@ -11,6 +11,7 @@ import { UIWorkflowSessionSnapshotObservationKind, UIWorkflowSessionViewLifecycl
 import { UnifiedSessionReadState, WorkflowSessionEventOwner } from '@/spec/session/workflow';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
+import { chatTrace } from '@/lib/chat_trace';
 import { defaultShortcutConfig, useChatShortcuts } from '@/lib/keyboard_shortcuts';
 import { omitManyKeys } from '@/lib/obj_utils';
 
@@ -493,6 +494,32 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				const projectedConversation = projectSessionSnapshotToConversation(baseSnapshot, previous.conversation);
 				const pendingTitle = previous.pendingTitle;
 				const pendingTitleAcknowledged = pendingTitle?.title === projectedConversation.title;
+				const priorMessagesByID = new Map(
+					previous.conversation.messages.map(message => [message.id, message] as const)
+				);
+				const lifecycleChanges = projectedConversation.messages.flatMap(message => {
+					const prior = priorMessagesByID.get(message.id);
+					if (!prior || prior.status !== message.status) {
+						return [
+							{
+								id: message.id,
+								role: message.role,
+								status: message.status,
+								contentLength: message.uiContent?.length ?? 0,
+							},
+						];
+					}
+					return [];
+				});
+				if (lifecycleChanges.length > 0) {
+					chatTrace('ui.snapshot.message-lifecycle', {
+						tabId,
+						sessionID: baseSnapshot.session.id,
+						baseRevision: baseSnapshot.session.revision,
+						workflowRevision: sessionSnapshot.workflow.workflowRevision,
+						messages: lifecycleChanges,
+					});
+				}
 				const conversation =
 					pendingTitle && !pendingTitleAcknowledged
 						? {
@@ -533,7 +560,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					composerConfigurationRestored,
 					isPersisted: true,
 					isBusy:
-						Boolean(previous.pendingAdmission) ||
 						(previous.pendingExecutionID !== undefined && !acknowledgedExecutionNowVisible) ||
 						workflowSnapshotHasActiveWork(sessionSnapshot),
 					pendingTurnID: acknowledgedTurnNowVisible ? undefined : previous.pendingTurnID,
@@ -580,7 +606,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					runtimeNotice: closingOrInitializing ? message : undefined,
 					...(read.state === UnifiedSessionReadState.Deleted || read.state === UnifiedSessionReadState.Unavailable
 						? {
-								pendingAdmission: undefined,
 								pendingSubmission: undefined,
 								pendingExecutionID: undefined,
 								pendingTurnID: undefined,
@@ -623,7 +648,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 						sessionLifecycle: UIWorkflowSessionViewLifecycle.Deleted,
 						isBusy: false,
 						isHydrating: false,
-						pendingAdmission: undefined,
 						pendingSubmission: undefined,
 						runtimeError: 'This conversation was deleted.',
 					}));
@@ -633,7 +657,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 						sessionLifecycle: UIWorkflowSessionViewLifecycle.Unavailable,
 						isBusy: false,
 						isHydrating: false,
-						pendingAdmission: undefined,
 						pendingSubmission: undefined,
 						runtimeError: 'This conversation is unavailable.',
 					}));
@@ -731,9 +754,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 							isLoaded: true,
 							isHydrating: false,
 							composerConfigurationRestored: true,
-							isBusy:
-								Boolean(previous.pendingAdmission) ||
-								workflowSnapshotHasActiveWork(previous.workflowSessionSnapshot ?? snapshot),
+							isBusy: workflowSnapshotHasActiveWork(previous.workflowSessionSnapshot ?? snapshot),
 						};
 					});
 				} catch (tabError) {
@@ -1227,8 +1248,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					...tab,
 					isPersisted: true,
 					editingMessageId: null,
-					isBusy:
-						Boolean(tab.pendingAdmission) || workflowSnapshotHasActiveWork(tab.workflowSessionSnapshot ?? selectedChat),
+					isBusy: workflowSnapshotHasActiveWork(tab.workflowSessionSnapshot ?? selectedChat),
 					isLoaded: true,
 					isHydrating: false,
 					composerConfigurationRestored: true,

@@ -24,9 +24,10 @@
 
 new:
 
-- [ ] when i send hi nothing is happening, i.e i do see that the user thing happened, then there was waiting for response loader and then it stopped. no assistant bubble. also the activity indicator stays yellow i.e busy. if it were done it shoudl nto be busy?
 - [ ] timer is not there now near waiting response
-- [ ] these errors are there on submit. current errors:
+
+- [ ] when i send hi nothing is happening, i.e i do see that the user thing happened, then there was waiting for response loader and then it stopped. no assistant bubble. also the activity indicator stays yellow i.e busy. if it were done it should nto be busy?
+- [ ] these errors are there on submit:
   - [ ] The original submission needs confirmation. Retry keeps its command identity and input.
   - [ ] Save conversation defaults and submit is still pending. Retry the original command.
 

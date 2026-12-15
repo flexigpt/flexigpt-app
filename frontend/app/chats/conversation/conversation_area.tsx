@@ -1328,7 +1328,6 @@ function ConversationAreaInner(
 			activeAdmissionClosed ||
 			Boolean(activeTab.runtimeError) ||
 			Boolean(activeTab.preparationFailure) ||
-			Boolean(activeTab.pendingAdmission) ||
 			Boolean(sessionActionError));
 
 	useLayoutEffect(() => {
@@ -1606,18 +1605,15 @@ function ConversationAreaInner(
 
 	const {
 		sendMessageForTab,
-		retryPendingSubmissionForTab,
 		stageContinuationForTab,
 		continueAcceptedContinuationForTab,
 		beginEditMessageForTab,
 		cancelEditingForTab,
-		discardPendingSubmissionForTab,
 	} = useSendMessage({
 		tabsRef,
 		updateTab,
 		scrollTabToBottomSoon,
 		tabExists,
-		inputRefs,
 		onAuthoritativeSnapshot: onAuthoritativeSessionSnapshot,
 		loadExternalMessageForTab,
 	});
@@ -2651,11 +2647,10 @@ function ConversationAreaInner(
 
 	const disposeTabRuntime = useCallback(
 		(tabId: string) => {
-			discardPendingSubmissionForTab(tabId);
 			disposeInputRuntime(tabId);
 			disposeScrollRuntime(tabId);
 		},
-		[discardPendingSubmissionForTab, disposeInputRuntime, disposeScrollRuntime]
+		[disposeInputRuntime, disposeScrollRuntime]
 	);
 
 	const openTemplateMenuForTab = useCallback(
@@ -3370,7 +3365,6 @@ function ConversationAreaInner(
 										visible={tab.tabId === selectedTabId && composerVisible}
 										isGenerating={turnHasGeneratingModelOperation(tabTurn)}
 										isHydrating={tab.isHydrating || !(tab.isLoaded ?? true)}
-										hasPendingAdmission={Boolean(tab.pendingAdmission)}
 										conversationError={
 											sessionActionErrorState?.tabId === tab.tabId ? sessionActionErrorState.message : tab.runtimeError
 										}
@@ -3384,7 +3378,6 @@ function ConversationAreaInner(
 												preparationFailure: undefined,
 											}));
 										}}
-										onRetryPendingSubmission={() => retryPendingSubmissionForTab(tab.tabId)}
 										allowContinuationInput={allowContinuationInput}
 										isAdmissionClosed={admissionClosed}
 										continuationTargetTurnID={continuationTargetTurnID}
