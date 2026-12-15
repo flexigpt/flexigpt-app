@@ -4,7 +4,6 @@ import {
 	getJSONObject,
 	getPropertiesFromJSONSchema,
 	getRequiredFromJSONSchema,
-	isJSONObject,
 	jsonPointerValue,
 	withJSONPointerValue,
 } from '@/lib/jsonschema_utils';
@@ -83,12 +82,11 @@ function fieldsFromSchema(schema: unknown, path = '', parentLabel = ''): ReviewR
 	});
 }
 
-function objectDraft(rawValue: string): Record<string, unknown> {
+function responseDraft(rawValue: string): unknown {
 	try {
-		const parsed = JSON.parse(rawValue);
-		return isJSONObject(parsed) ? parsed : {};
+		return JSON.parse(rawValue);
 	} catch {
-		return {};
+		return rawValue.trim() ? rawValue : undefined;
 	}
 }
 
@@ -115,7 +113,7 @@ export function WorkflowReviewResponseFields({
 	}
 
 	const setValue = (field: ReviewResponseField, nextValue: unknown) => {
-		const next = withJSONPointerValue(objectDraft(rawValue), field.path, nextValue);
+		const next = withJSONPointerValue(responseDraft(rawValue), field.path, nextValue);
 		onRawValueChange(workflowInputJSON(next));
 	};
 
@@ -133,7 +131,7 @@ export function WorkflowReviewResponseFields({
 			</div>
 
 			{fields.map(field => {
-				const value = jsonPointerValue(objectDraft(rawValue), field.path);
+				const value = jsonPointerValue(responseDraft(rawValue), field.path);
 
 				if (field.type === 'boolean') {
 					return (

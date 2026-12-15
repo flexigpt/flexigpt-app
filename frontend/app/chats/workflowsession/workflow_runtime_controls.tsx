@@ -1,6 +1,5 @@
 import type { Turn } from '@/spec/session/base';
 import type { WorkflowActionDescriptor, WorkflowExecution } from '@/spec/session/workflow';
-import { SessionOperationState } from '@/spec/session/base';
 import { WorkflowActionKind, WorkflowActionOwner } from '@/spec/session/workflow';
 
 interface WorkflowRuntimeControlsProps {
@@ -28,7 +27,7 @@ export function WorkflowRuntimeControls({
 	onStopResponse,
 	onToggleAutomation,
 }: WorkflowRuntimeControlsProps) {
-	const actionFor = (owner: WorkflowActionOwner, kind: WorkflowActionKind, id?: string) =>
+	const actionFor = (owner: WorkflowActionOwner, kind: WorkflowActionKind, id: string) =>
 		actions.find(
 			action =>
 				action.owner === owner &&
@@ -36,108 +35,104 @@ export function WorkflowRuntimeControls({
 				(owner !== WorkflowActionOwner.Execution || action.executionID === id) &&
 				(owner !== WorkflowActionOwner.Turn || action.turnID === id)
 		);
-	const executionPauseAction = execution
+	const executionPause = execution
 		? actionFor(
 				WorkflowActionOwner.Execution,
 				execution.controls.paused ? WorkflowActionKind.ResumeExecution : WorkflowActionKind.PauseExecution,
 				execution.id
 			)
 		: undefined;
-	const executionCancelAction = execution
+	const executionStop = execution
 		? actionFor(WorkflowActionOwner.Execution, WorkflowActionKind.CancelExecution, execution.id)
 		: undefined;
-	const turnPauseAction = turn
+	const responsePause = turn
 		? actionFor(
 				WorkflowActionOwner.Turn,
 				turn.controls.paused ? WorkflowActionKind.ResumeTurn : WorkflowActionKind.PauseTurn,
 				turn.id
 			)
 		: undefined;
-	const turnCancelAction = turn
-		? actionFor(WorkflowActionOwner.Turn, WorkflowActionKind.CancelTurn, turn.id)
-		: undefined;
-	const responseRunning =
-		turn?.modelOperations?.some(
-			operation =>
-				operation.state === SessionOperationState.Queued ||
-				operation.state === SessionOperationState.Preparing ||
-				operation.state === SessionOperationState.Running
-		) ?? false;
-	const executionCancelling = execution?.controls.cancellationRequested === true;
-	const responseCancelling = turn?.controls.cancellationRequested === true;
+	const responseStop = turn ? actionFor(WorkflowActionOwner.Turn, WorkflowActionKind.CancelTurn, turn.id) : undefined;
+	const stopping = execution ? execution.controls.cancellationRequested : turn?.controls.cancellationRequested === true;
+	const primaryStop = execution ? executionStop : responseStop;
+	const hasMoreControls = Boolean(
+		executionPause || responsePause || (execution && responseStop) || (turn && showAutomation)
+	);
+
+	if (!primaryStop && !hasMoreControls && !stopping) {
+		return null;
+	}
 
 	return (
-		<div className="flex max-w-56 flex-col items-stretch gap-2">
-			{execution ? (
-				<section className="bg-base-200/95 space-y-1 rounded-xl p-2 text-xs" aria-label="Execution controls">
-					<div className="font-medium">Workflow scheduling</div>
-					{execution.controls.paused && responseRunning ? (
-						<output className="text-base-content/70 block">Scheduling paused. The current response continues.</output>
-					) : null}
-					{executionPauseAction ? (
-						<button
-							type="button"
-							className="btn btn-neutral btn-xs w-full rounded-lg"
-							disabled={!executionPauseAction.available}
-							title={executionPauseAction.disabledReason}
-							onClick={onToggleWorkflowPause}
-						>
-							{execution.controls.paused ? 'Resume workflow' : 'Pause workflow'}
-						</button>
-					) : null}
-					{executionCancelAction ? (
-						<button
-							type="button"
-							className="btn btn-neutral btn-xs w-full rounded-lg"
-							disabled={!executionCancelAction.available || executionCancelling}
-							title={executionCancelAction.disabledReason}
-							onClick={onCancelExecution}
-						>
-							{executionCancelling ? 'Execution cancellation requested' : 'Cancel execution'}
-						</button>
-					) : null}
-					<div className="text-base-content/60">Cancellation scope: whole execution</div>
-				</section>
+		<div className="flex max-w-56 flex-col items-stretch gap-1 text-xs">
+			{primaryStop ? (
+				<button
+					type="button"
+					className="btn btn-neutral btn-sm rounded-xl"
+					disabled={!primaryStop.available || stopping}
+					title={
+						primaryStop.disabledReason || (execution ? 'Stop this workflow and its owned work' : 'Stop this response')
+					}
+					onClick={execution ? onCancelExecution : onStopResponse}
+				>
+					{stopping ? 'Stopping' : 'Stop'}
+				</button>
+			) : stopping ? (
+				<output className="text-base-content/70" aria-live="polite">
+					Stopping
+				</output>
 			) : null}
 
-			{turn ? (
-				<section className="bg-base-200/95 space-y-1 rounded-xl p-2 text-xs" aria-label="Response controls">
-					<div className="font-medium">Current response</div>
-					{turnPauseAction ? (
-						<button
-							type="button"
-							className="btn btn-neutral btn-xs w-full rounded-lg"
-							disabled={!turnPauseAction.available}
-							title={turnPauseAction.disabledReason}
-							onClick={onToggleResponsePause}
-						>
-							{turn.controls.paused ? 'Resume response' : 'Pause response'}
-						</button>
-					) : null}
-					{turnCancelAction ? (
-						<button
-							type="button"
-							className="btn btn-neutral btn-xs w-full rounded-lg"
-							disabled={!turnCancelAction.available || responseCancelling}
-							title={turnCancelAction.disabledReason}
-							onClick={onStopResponse}
-						>
-							{responseCancelling ? 'Response cancellation requested' : 'Stop response'}
-						</button>
-					) : null}
-					{showAutomation ? (
-						<button
-							type="button"
-							className="btn btn-neutral btn-xs w-full rounded-lg"
-							disabled={responseCancelling}
-							aria-pressed={automationHeld}
-							onClick={onToggleAutomation}
-						>
-							{automationHeld ? 'Resume response automation' : 'Hold response automation'}
-						</button>
-					) : null}
-					<div className="text-base-content/60">Scope: current response only</div>
-				</section>
+			{hasMoreControls ? (
+				<details className="bg-base-200/95 rounded-xl p-2">
+					<summary className="cursor-pointer text-center">More controls</summary>
+					<div className="mt-2 space-y-2">
+						{executionPause ? (
+							<button
+								type="button"
+								className="btn btn-ghost btn-xs w-full rounded-lg"
+								disabled={!executionPause.available}
+								title={executionPause.disabledReason || 'Changes scheduling. Work already running can continue.'}
+								onClick={onToggleWorkflowPause}
+							>
+								{execution?.controls.paused ? 'Resume workflow scheduling' : 'Pause workflow scheduling'}
+							</button>
+						) : null}
+						{responsePause ? (
+							<button
+								type="button"
+								className="btn btn-ghost btn-xs w-full rounded-lg"
+								disabled={!responsePause.available}
+								title={responsePause.disabledReason}
+								onClick={onToggleResponsePause}
+							>
+								{turn?.controls.paused ? 'Resume response' : 'Pause response'}
+							</button>
+						) : null}
+						{execution && responseStop ? (
+							<button
+								type="button"
+								className="btn btn-ghost btn-xs w-full rounded-lg"
+								disabled={!responseStop.available || turn?.controls.cancellationRequested}
+								title={responseStop.disabledReason}
+								onClick={onStopResponse}
+							>
+								Stop current response only
+							</button>
+						) : null}
+						{turn && showAutomation ? (
+							<button
+								type="button"
+								className="btn btn-ghost btn-xs w-full rounded-lg"
+								disabled={stopping}
+								aria-pressed={automationHeld}
+								onClick={onToggleAutomation}
+							>
+								{automationHeld ? 'Resume automatic tools and continuation' : 'Hold automatic tools and continuation'}
+							</button>
+						) : null}
+					</div>
+				</details>
 			) : null}
 		</div>
 	);

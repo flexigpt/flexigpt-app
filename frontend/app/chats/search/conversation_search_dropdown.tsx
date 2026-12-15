@@ -75,7 +75,7 @@ export function ConversationSearchDropdown({
 		);
 	}
 
-	const SEARCHED_ALL = 'Searched conversation content and visible activity';
+	const SEARCHED_ALL = 'Searched conversations';
 	const PRESS_ENTER_TO_SEARCH = 'Press Enter to search all content';
 	const NO_CONVERSATIONS = workflowSessionLabels.empty;
 

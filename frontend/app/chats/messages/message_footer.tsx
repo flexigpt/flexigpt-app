@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { memo, useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { FiArrowDown, FiArrowUp, FiCode, FiEdit2 } from 'react-icons/fi';
 
@@ -13,10 +14,6 @@ import type { MessageWorkflowActivity } from '@/chats/messages/message_workflow_
 import { getDebugDetailsMarkdown } from '@/chats/conversation/completion_helper';
 import { MessageDetailsModal } from '@/chats/messages/message_details_modal';
 import { MessageStreamingStatus } from '@/chats/messages/message_streaming_status';
-import {
-	messageWorkflowActivityDescription,
-	messageWorkflowActivityLabel,
-} from '@/chats/messages/message_workflow_activity';
 
 export interface AssistantResponseTiming {
 	startedAt?: string;
@@ -42,6 +39,8 @@ interface MessageFooterAreaProps {
 	errorDetails?: unknown;
 	responseTiming?: AssistantResponseTiming;
 	workflowActivity?: MessageWorkflowActivity;
+	detailsContent?: ReactNode;
+	onInspectWorkflow?: () => void;
 }
 
 function hasReasoningContent(reasoningContents?: ReasoningContent[]): boolean {
@@ -157,14 +156,19 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 	errorDetails,
 	responseTiming,
 	workflowActivity,
+	detailsContent,
+	onInspectWorkflow,
 }: MessageFooterAreaProps) {
 	const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
 	const copyContent = useMemo(() => (isBusy ? '' : stripCustomMDFences(cardCopyContent)), [cardCopyContent, isBusy]);
 	const hasDebugDetailsError = typeof debugDetailsError === 'string' && /\S/.test(debugDetailsError);
 	const hasDebugDetails = debugDetails !== undefined || hasDebugDetailsError || errorDetails !== undefined;
-	const hasInlineHiddenReasoning = !bodyPresent && hasReasoningContent(reasoningContents);
-	const hasDetails = hasDebugDetails || hasInlineHiddenReasoning || workflowActivity !== undefined;
+	const hasDetails =
+		hasDebugDetails ||
+		hasReasoningContent(reasoningContents) ||
+		workflowActivity !== undefined ||
+		Boolean(detailsContent);
 	const hasContent = !!cardCopyContent;
 	const hasCopyContent = /\S/.test(copyContent);
 	const hasUsage = Boolean(
@@ -235,15 +239,6 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 					) : null}
 
 					{!isUser || isBusy ? <AssistantResponseTimingLabel timing={responseTiming} isBusy={isBusy} /> : null}
-
-					{workflowActivity ? (
-						<output
-							className="text-base-content/60 shrink-0 truncate text-xs"
-							title={messageWorkflowActivityDescription(workflowActivity)}
-						>
-							{messageWorkflowActivityLabel(workflowActivity)}
-						</output>
-					) : null}
 				</div>
 
 				{!isUser && !isBusy && <MessageDiffActions />}
@@ -312,7 +307,9 @@ export const MessageFooterArea = memo(function MessageFooterArea({
 					content={renderedMessageDetails}
 					isBusy={isBusy}
 					reasoningContents={reasoningContents}
-					showReasoningAtTop={!bodyPresent}
+					showReasoningAtTop
+					detailsContent={detailsContent}
+					onInspectWorkflow={onInspectWorkflow}
 					workflowActivity={workflowActivity}
 				/>
 			) : null}

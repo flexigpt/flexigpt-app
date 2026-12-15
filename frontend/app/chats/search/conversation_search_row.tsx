@@ -24,9 +24,7 @@ export function ConversationSearchRowMeta({ result, openSessionIdSet, onAskDelet
 	return (
 		<span className="inline-flex items-center gap-4">
 			{session.activeExecutionCount > 0 ? (
-				<span className="badge badge-info badge-xs whitespace-nowrap">
-					{session.activeExecutionCount} active execution{session.activeExecutionCount === 1 ? '' : 's'}
-				</span>
+				<span className="badge badge-info badge-xs whitespace-nowrap">Work in progress</span>
 			) : null}
 			<span className="whitespace-nowrap">{formatDateAsString(modifiedAt)}</span>
 

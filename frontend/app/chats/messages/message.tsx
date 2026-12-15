@@ -24,7 +24,7 @@ import { MessageCitationsBar } from '@/chats/messages/message_citations_bar';
 import { MessageContentCard } from '@/chats/messages/message_content_card';
 import { MessageFooterArea } from '@/chats/messages/message_footer';
 import { MessageMediaContent } from '@/chats/messages/message_media_content';
-import { mediaItemsFromOutputUnions } from '@/chats/messages/message_media_utils';
+import { mediaItemsFromOutputUnions, mediaItemsFromToolOutputItems } from '@/chats/messages/message_media_utils';
 import { useMessageStreamSnapshot } from '@/chats/messages/message_stream_snapshot';
 import { MessageThinkingSection } from '@/chats/messages/message_thinking_section';
 
@@ -40,6 +40,7 @@ interface ChatMessageProps {
 	responseTiming?: AssistantResponseTiming;
 	streamingContext?: MessageStreamingContext;
 	workflowActivity?: MessageWorkflowActivity;
+	onInspectWorkflow?: () => void;
 	/**
 	 * The following message in this turn, when available. For a user message,
 	 * its assistant response can supply recorded selections. For an assistant
@@ -75,6 +76,9 @@ function workflowActivitiesEqual(left?: MessageWorkflowActivity, right?: Message
 
 function propsAreEqual(prev: ChatMessageProps, next: ChatMessageProps) {
 	if (prev.onEdit !== next.onEdit) {
+		return false;
+	}
+	if (prev.onInspectWorkflow !== next.onInspectWorkflow) {
 		return false;
 	}
 	if (prev.isBusy !== next.isBusy) {
@@ -214,6 +218,7 @@ export const ChatMessage = memo(function ChatMessage({
 	responseTiming,
 	streamingContext,
 	workflowActivity,
+	onInspectWorkflow,
 	turnContextMessage,
 }: ChatMessageProps) {
 	const isUser = message.role === RoleEnum.User;
@@ -244,24 +249,13 @@ export const ChatMessage = memo(function ChatMessage({
 
 	const baseContent = message.uiContent ?? '';
 	const hasAnyContent = /\S/.test(baseContent);
-	const responseAttribution = [
-		message.operationResolution?.agent?.used?.displayName?.trim(),
-		message.operationResolution?.model?.used?.displayName?.trim(),
-	]
-		.filter((value): value is string => Boolean(value))
-		.filter((value, index, values) => values.indexOf(value) === index)
-		.join(' · ');
+	const responseAttribution = message.operationResolution?.agent?.used?.displayName?.trim();
 	const hasTerminalFailure =
 		message.status === Status.Failed || message.status === Status.Cancelled || message.status === Status.Incomplete;
 	const hasError = hasTerminalFailure || !!message.error;
 	const hasStreamedText = streamSnapshot.text.length > 0;
 	const hasStreamedThinking = streamSnapshot.thinking.length > 0;
 	const terminalState = !isBusy ? terminalStateMessage(message) : null;
-
-	const outputMedia = useMemo(
-		() => (isUser ? [] : mediaItemsFromOutputUnions(message.outputs)),
-		[isUser, message.outputs]
-	);
 
 	const hasAnyReasoning =
 		message.uiReasoningContents?.some(rc => {
@@ -300,13 +294,10 @@ export const ChatMessage = memo(function ChatMessage({
 		if (isUser) {
 			return undefined;
 		}
-		if (message.uiToolOutputs?.length) {
-			return message.uiToolOutputs;
-		}
-		const followingOutputs = turnContextMessage?.role === RoleEnum.User ? turnContextMessage.uiToolOutputs : undefined;
-		if (!followingOutputs?.length) {
-			return message.uiToolOutputs;
-		}
+		const followingOutputs =
+			turnContextMessage?.role === RoleEnum.User || turnContextMessage?.role === RoleEnum.Tool
+				? turnContextMessage.uiToolOutputs
+				: undefined;
 		const callIDs = new Set<string>();
 		for (const call of message.uiToolCalls ?? []) {
 			if (call.id) {
@@ -316,7 +307,13 @@ export const ChatMessage = memo(function ChatMessage({
 				callIDs.add(call.callID);
 			}
 		}
-		return followingOutputs.filter(output => callIDs.has(output.callID));
+		const byID = new Map((message.uiToolOutputs ?? []).map(output => [output.id, output]));
+		for (const output of followingOutputs ?? []) {
+			if (callIDs.has(output.callID)) {
+				byID.set(output.id, output);
+			}
+		}
+		return [...byID.values()];
 	}, [isUser, message.uiToolCalls, message.uiToolOutputs, turnContextMessage]);
 
 	const hasMCPContext = (operationResolution?.mcp?.length ?? 0) > 0;
@@ -324,8 +321,8 @@ export const ChatMessage = memo(function ChatMessage({
 	const hasSkillContext = (operationResolution?.skills?.length ?? 0) > 0;
 	const hasAppContext = (appContextUpdates?.length ?? 0) > 0;
 
-	const hasAttachmentsBar =
-		(message.attachmentHandles?.length ?? 0) > 0 ||
+	const hasAttachmentsBar = (message.attachmentHandles?.length ?? 0) > 0;
+	const hasRecordedContext =
 		(toolChoices?.length ?? 0) > 0 ||
 		(toolSelectionIssues?.length ?? 0) > 0 ||
 		hasAppContext ||
@@ -334,6 +331,19 @@ export const ChatMessage = memo(function ChatMessage({
 		hasMCPContext ||
 		hasWorkspaceContext ||
 		hasSkillContext;
+
+	const outputMedia = useMemo(
+		() =>
+			isUser
+				? []
+				: [
+						...mediaItemsFromOutputUnions(message.outputs),
+						...(toolOutputs ?? []).flatMap(output =>
+							mediaItemsFromToolOutputItems(output.toolOutputs, `message-tool:${output.id}`)
+						),
+					],
+		[isUser, message.outputs, toolOutputs]
+	);
 
 	// Detect MCP Apps in this message's tool outputs.
 	const mcpAppViews = useMemo(() => {
@@ -364,13 +374,50 @@ export const ChatMessage = memo(function ChatMessage({
 	}, [deferRichRendering, isBusy, message.uiToolCalls, toolOutputs]);
 
 	const hasMCPAppsView = mcpAppViews.length > 0;
+	const hasToolActivity = !isUser && ((message.uiToolCalls?.length ?? 0) > 0 || (toolOutputs?.length ?? 0) > 0);
+	const noAnswer =
+		!isUser &&
+		!isBusy &&
+		message.status === Status.Completed &&
+		!hasAnyContent &&
+		outputMedia.length === 0 &&
+		!hasMCPAppsView &&
+		!hasToolActivity;
+	const recordedContext = hasRecordedContext ? (
+		<section className="mb-4 space-y-2" aria-label="Recorded context and tools">
+			<h2 className="text-sm font-medium">Recorded context and tools</h2>
+			<MessageAttachmentsBar
+				isUser={isUser}
+				toolChoices={toolChoices}
+				toolSelectionIssues={toolSelectionIssues}
+				onToolSelectionIssueDetails={handleToolSelectionIssueDetails}
+				operationResolution={operationResolution}
+				appContextUpdates={appContextUpdates}
+				toolCalls={message.uiToolCalls}
+				toolOutputs={toolOutputs}
+				onToolChoiceDetails={handleToolChoiceDetails}
+				onToolCallDetails={handleToolCallDetails}
+				onToolOutputDetails={handleToolOutputDetails}
+			/>
+		</section>
+	) : undefined;
+	const modelName = message.operationResolution?.model?.used?.displayName?.trim();
+	const detailsContent =
+		recordedContext || modelName ? (
+			<>
+				{modelName ? <p className="text-base-content/70 mb-3 text-xs">Model: {modelName}</p> : null}
+				{recordedContext}
+			</>
+		) : undefined;
 
 	// A busy placeholder is intentionally not enough to render a bubble. Until
 	// the provider sends meaningful content, only the compact footer status is
 	// shown. This eliminates the empty assistant bubble.
 	const showBody =
+		noAnswer ||
 		hasAnyContent ||
 		hasError ||
+		hasToolActivity ||
 		hasMCPAppsView ||
 		hasAnyReasoning ||
 		(isBusy && (hasStreamedText || hasStreamedThinking));
@@ -404,7 +451,6 @@ export const ChatMessage = memo(function ChatMessage({
 									isBusy={isBusy}
 									reasoningContents={message.uiReasoningContents}
 									streamedThinking={streamSnapshot.thinking}
-									openWhenComplete={hasError}
 								/>
 							)}
 							<div className="px-4 py-2">
@@ -421,6 +467,21 @@ export const ChatMessage = memo(function ChatMessage({
 									enableMessageDiffs={!isUser}
 								/>
 								<MessageMediaContent items={outputMedia} />
+								{noAnswer ? <output className="text-base-content/70 text-sm">No answer was returned.</output> : null}
+								{hasToolActivity ? (
+									<details className="text-base-content/70 mt-2 text-xs">
+										<summary className="cursor-pointer">{isBusy ? 'Using tools' : 'Tool activity'}</summary>
+										<div className="mt-2">
+											<MessageAttachmentsBar
+												isUser={false}
+												toolCalls={message.uiToolCalls}
+												toolOutputs={toolOutputs}
+												onToolCallDetails={handleToolCallDetails}
+												onToolOutputDetails={handleToolOutputDetails}
+											/>
+										</div>
+									</details>
+								) : null}
 								{!hasAnyContent && hasError && !terminalState && !isBusy ? (
 									<div className="text-error text-sm opacity-80">
 										{message.error?.message || 'An error occurred while processing this request.'}
@@ -494,20 +555,7 @@ export const ChatMessage = memo(function ChatMessage({
 					<div className="flex min-w-0 items-center gap-2 overflow-x-auto overscroll-contain p-0">
 						{hasAttachmentsBar && (
 							<div className="flex min-w-0 items-center justify-start overflow-x-hidden px-1 py-0">
-								<MessageAttachmentsBar
-									isUser={isUser}
-									attachmentHandles={message.attachmentHandles}
-									toolChoices={toolChoices}
-									toolSelectionIssues={toolSelectionIssues}
-									onToolSelectionIssueDetails={handleToolSelectionIssueDetails}
-									operationResolution={operationResolution}
-									appContextUpdates={appContextUpdates}
-									toolCalls={message.uiToolCalls}
-									toolOutputs={toolOutputs}
-									onToolChoiceDetails={handleToolChoiceDetails}
-									onToolCallDetails={handleToolCallDetails}
-									onToolOutputDetails={handleToolOutputDetails}
-								/>
+								<MessageAttachmentsBar isUser={isUser} attachmentHandles={message.attachmentHandles} />
 							</div>
 						)}
 
@@ -531,6 +579,8 @@ export const ChatMessage = memo(function ChatMessage({
 								errorDetails={message.error}
 								responseTiming={responseTiming}
 								workflowActivity={workflowActivity}
+								detailsContent={detailsContent}
+								onInspectWorkflow={onInspectWorkflow}
 							/>
 						</div>
 					</div>

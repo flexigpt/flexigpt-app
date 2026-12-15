@@ -46,11 +46,3 @@ export function messageWorkflowActivityFromExecution(
 export function messageWorkflowActivityLabel(activity: MessageWorkflowActivity): string {
 	return [activity.workflowName || 'Workflow', humanize(activity.outcomeKind ?? activity.state)].join(' · ');
 }
-
-export function messageWorkflowActivityDescription(activity: MessageWorkflowActivity): string {
-	const parts = [messageWorkflowActivityLabel(activity), activity.outcomeMessage, activity.errorMessage]
-		.filter((value): value is string => Boolean(value?.trim()))
-		.join('\n');
-
-	return parts || 'Workflow activity is available.';
-}

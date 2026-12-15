@@ -10,6 +10,7 @@ import {
 	WorkflowWaitStatus,
 } from '@/spec/session/workflow';
 
+import { getJSONObject } from '@/lib/jsonschema_utils';
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
 import { ModalActions } from '@/components/modal/modal_actions';
@@ -21,6 +22,7 @@ import type {
 	WorkflowSessionReviewAction,
 	WorkflowSessionReviewItem,
 } from '@/chats/workflowsession/workflow_review_types';
+import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';
 import { WorkflowReviewResponseFields } from '@/chats/workflowsession/workflow_review_response_fields';
 import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';
 import { WorkflowValue } from '@/chats/workflowsession/workflow_value';
@@ -104,7 +106,7 @@ function requestKindLabel(value: SessionWaitKind | WorkflowWaitKind): string {
 			return 'Continuation review';
 		case SessionWaitKind.UserInput:
 		case WorkflowWaitKind.Human:
-			return 'Business response';
+			return 'Your response';
 		case WorkflowWaitKind.Timer:
 		case WorkflowWaitKind.Event:
 		case WorkflowWaitKind.Channel:
@@ -404,31 +406,43 @@ export function WorkflowSessionReviewModal({
 
 						{selected.inputSchema !== undefined && selected.inputSchema !== false ? (
 							<section className="space-y-3">
-								<WorkflowReviewResponseFields
-									schema={selected.inputSchema}
-									rawValue={rawInput}
-									focusRequest={focusRequests[selected.key] ?? 0}
-									onRawValueChange={value => {
-										setDrafts(current => ({ ...current, [selected.key]: value }));
-										setErrors(current => ({ ...current, [selected.key]: '' }));
-									}}
-								/>
-								<span className="mb-2 block text-sm font-medium">Response input</span>
-								<WorkflowValue value={redactInternalPresentationFields(selected.inputSchema)} label="Response schema" />
-								<textarea
-									className="textarea min-h-32 w-full rounded-xl font-mono text-xs"
-									value={rawInput}
-									onChange={event => {
-										const value = event.currentTarget.value;
-										setDrafts(current => ({ ...current, [selected.key]: value }));
-										setErrors(current => ({ ...current, [selected.key]: '' }));
-									}}
-									spellCheck={false}
-									disabled={resolving}
-								/>
-								<span className="text-base-content/60 mt-1 block text-xs">
-									The owning response or Workflow validates this value when it is submitted.
-								</span>
+								<fieldset disabled={resolving} className="space-y-3 border-0 p-0">
+									<WorkflowReviewResponseFields
+										schema={selected.inputSchema}
+										rawValue={rawInput}
+										focusRequest={focusRequests[selected.key] ?? 0}
+										onRawValueChange={value => {
+											setDrafts(current => ({ ...current, [selected.key]: value }));
+											setErrors(current => ({ ...current, [selected.key]: '' }));
+										}}
+									/>
+									<details
+										open={!getJSONObject(decodeWorkflowSessionOpaqueJSON(selected.inputSchema))}
+										className="border-base-content/10 rounded-xl border p-3"
+									>
+										<summary className="cursor-pointer text-xs font-medium">Advanced input: JSON and schema</summary>
+										<div className="mt-3 space-y-3">
+											<WorkflowValue
+												value={redactInternalPresentationFields(selected.inputSchema)}
+												label="Response schema"
+											/>
+											<textarea
+												className="textarea min-h-32 w-full rounded-xl font-mono text-xs"
+												value={rawInput}
+												onChange={event => {
+													const value = event.currentTarget.value;
+													setDrafts(current => ({ ...current, [selected.key]: value }));
+													setErrors(current => ({ ...current, [selected.key]: '' }));
+												}}
+												spellCheck={false}
+												disabled={resolving}
+											/>
+										</div>
+									</details>
+									<span className="text-base-content/60 mt-1 block text-xs">
+										The response is checked when you submit it.
+									</span>
+								</fieldset>
 							</section>
 						) : null}
 
@@ -444,7 +458,7 @@ export function WorkflowSessionReviewModal({
 
 						{resolving ? (
 							<output className="text-info block text-sm" aria-live="polite">
-								Response accepted or resolving. Waiting for authoritative confirmation.
+								Saving your response.
 							</output>
 						) : actionButtons.length === 0 ? (
 							<p className="text-base-content/70 text-sm">

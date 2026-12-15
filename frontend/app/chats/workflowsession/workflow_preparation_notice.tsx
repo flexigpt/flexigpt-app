@@ -7,49 +7,47 @@ interface WorkflowPreparationNoticeProps {
 }
 
 function resolvedItemLabel(label: string, item: ResolutionItem | undefined): string | undefined {
-	const displayName = item?.used?.displayName?.trim();
-
-	if (!displayName) {
-		return undefined;
-	}
-
-	return `${label}: ${displayName}`;
+	const name = item?.used?.displayName?.trim();
+	return name ? `${label}: ${name}` : undefined;
 }
 
 export function WorkflowPreparationNotice({ failure }: WorkflowPreparationNoticeProps) {
 	const resolution = failure.resolution;
-	const capturedSelections = [
+	const selections = [
 		resolvedItemLabel('Model', resolution.model),
 		resolvedItemLabel('Agent', resolution.agent),
 		resolvedItemLabel('Workspace', resolution.workspace),
 	].filter((value): value is string => value !== undefined);
+	const diagnostics = resolution.diagnostics ?? [];
 
 	return (
 		<section
-			className="border-warning/30 bg-warning/10 mb-2 space-y-2 rounded-2xl border p-3 text-sm"
+			className="border-warning/30 bg-warning/10 mb-2 space-y-2 rounded-xl border p-3 text-sm"
 			aria-label="Request needs attention"
 		>
-			<h2 className="font-medium">This request needs attention</h2>
-			<p className="text-xs">{failure.message}</p>
-			{capturedSelections.length > 0 ? (
-				<div className="text-base-content/70 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-					{capturedSelections.map(selection => (
-						<span key={selection}>{selection}</span>
-					))}
-				</div>
+			<p role="alert">{failure.message}</p>
+			{selections.length > 0 || diagnostics.length > 0 ? (
+				<details className="text-xs">
+					<summary className="cursor-pointer">Details</summary>
+					<div className="mt-2 space-y-2">
+						{selections.map(selection => (
+							<p key={selection} className="text-base-content/70">
+								{selection}
+							</p>
+						))}
+						{diagnostics.map((diagnostic, index) => (
+							<p
+								key={`${diagnostic.code}:${index}`}
+								className={
+									diagnostic.severity === SessionDiagnosticSeverity.Error ? 'text-error' : 'text-base-content/70'
+								}
+							>
+								{diagnostic.message}
+							</p>
+						))}
+					</div>
+				</details>
 			) : null}
-			{resolution.diagnostics?.map((diagnostic, index) => (
-				<div
-					key={`${diagnostic.code}:${index}`}
-					className={
-						diagnostic.severity === SessionDiagnosticSeverity.Error
-							? 'text-error text-xs'
-							: 'text-base-content/70 text-xs'
-					}
-				>
-					<span>{diagnostic.message}</span>
-				</div>
-			))}
 		</section>
 	);
 }

@@ -1,5 +1,6 @@
 import type { OperationResolutionSummary, SessionSnapshot } from '@/spec/session/base';
 import type {
+	WorkflowActionDescriptor,
 	WorkflowActivity,
 	WorkflowExecution,
 	WorkflowExecutionID,
@@ -41,6 +42,10 @@ interface WorkflowExecutionDetailsModalProps {
 	presentation?: WorkflowExecutionPresentation;
 	triggerDisplayName?: string;
 	isForeground: boolean;
+	actions?: readonly WorkflowActionDescriptor[];
+	onToggleResponsePause?: (turnID: string) => void;
+	onStopResponse?: (turnID: string) => void;
+	onContinueResponse?: (turnID: string) => void;
 	onClose: () => void;
 	onInspectExecution: (executionID: WorkflowExecutionID) => void;
 	onTogglePause: () => void;
@@ -311,6 +316,10 @@ export function WorkflowExecutionDetailsModal({
 	presentation,
 	triggerDisplayName,
 	isForeground,
+	actions = [],
+	onToggleResponsePause,
+	onStopResponse,
+	onContinueResponse,
 	onClose,
 	onInspectExecution,
 	onTogglePause,
@@ -557,7 +566,32 @@ export function WorkflowExecutionDetailsModal({
 											</div>
 										) : null}
 										{turn ? (
-											<WorkflowTurnActivity snapshot={base} turn={turn} />
+											<WorkflowTurnActivity
+												snapshot={base}
+												turn={turn}
+												actions={actions}
+												onTogglePause={
+													onToggleResponsePause
+														? () => {
+																onToggleResponsePause(turn.id);
+															}
+														: undefined
+												}
+												onStop={
+													onStopResponse
+														? () => {
+																onStopResponse(turn.id);
+															}
+														: undefined
+												}
+												onContinue={
+													onContinueResponse
+														? () => {
+																onContinueResponse(turn.id);
+															}
+														: undefined
+												}
+											/>
 										) : (
 											<WorkItemOutput output={item.output} />
 										)}
@@ -650,7 +684,7 @@ export function WorkflowExecutionDetailsModal({
 
 					{result?.present ? (
 						<section className="space-y-2">
-							<WorkflowValue value={result.value} label="Business result" />
+							<WorkflowValue value={result.value} label="Output" />
 							<MessageMediaContent items={resultMedia} />
 							<div className="flex flex-wrap gap-2">
 								{result.value !== undefined && onUseResultInMessage ? (
@@ -670,8 +704,6 @@ export function WorkflowExecutionDetailsModal({
 								) : null}
 							</div>
 						</section>
-					) : execution.outcome ? (
-						<p className="text-base-content/60 text-xs">The execution has no declared business output.</p>
 					) : null}
 
 					<ExecutionUsage execution={execution} />

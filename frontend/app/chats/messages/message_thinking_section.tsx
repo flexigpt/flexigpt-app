@@ -40,7 +40,7 @@ export const MessageThinkingSection = memo(function MessageThinkingSection(props
 	const shouldShow = hasSummary || hasThinking;
 
 	const [manualOpen, setManualOpen] = useState<boolean | null>(null);
-	const open = manualOpen ?? (isBusy || openWhenComplete);
+	const open = manualOpen ?? openWhenComplete;
 
 	const summaryNode = (
 		<div className="flex items-center gap-2">
@@ -65,7 +65,7 @@ export const MessageThinkingSection = memo(function MessageThinkingSection(props
 					streaming={isBusy}
 					maxRows={10}
 					autoScroll={isBusy}
-					defaultOpen={isBusy || openWhenComplete}
+					defaultOpen={openWhenComplete}
 				/>
 			) : null}
 
@@ -80,7 +80,7 @@ export const MessageThinkingSection = memo(function MessageThinkingSection(props
 					streaming={isBusy}
 					maxRows={10}
 					autoScroll={isBusy}
-					defaultOpen={isBusy || openWhenComplete}
+					defaultOpen={openWhenComplete}
 				/>
 			) : null}
 		</div>

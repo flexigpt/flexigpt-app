@@ -65,15 +65,23 @@ function ModelSetupAction({
 	);
 }
 
-function AdvancedSettingsButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
+function AdvancedSettingsButton({
+	disabled,
+	onClick,
+	label,
+}: {
+	disabled: boolean;
+	onClick: () => void;
+	label: string;
+}) {
 	return (
-		<HoverTip content="Advanced settings" placement="top">
+		<HoverTip content={label} placement="top">
 			<button
 				type="button"
 				className="btn btn-ghost btn-xs btn-circle text-base-content/70 shrink-0"
 				onClick={onClick}
 				disabled={disabled}
-				aria-label="Advanced settings"
+				aria-label={label}
 			>
 				<FiSliders size={14} aria-hidden="true" />
 			</button>
@@ -102,7 +110,11 @@ export function ContextBar({
 	return (
 		<div className="bg-base-200 mx-1 flex min-w-0 items-center justify-center gap-1 overflow-x-auto p-1 xl:mx-2">
 			<div className="flex min-w-0 items-center gap-1">
-				<AdvancedSettingsButton disabled={workflowSelectionDisabled} onClick={onOpenWorkflowSettings} />
+				<AdvancedSettingsButton
+					label="Workflow settings"
+					disabled={workflowSelectionDisabled}
+					onClick={onOpenWorkflowSettings}
+				/>
 				<div className="min-w-0">
 					<WorkflowSelector draft={workflowDraft} disabled={workflowSelectionDisabled} />
 				</div>
@@ -160,6 +172,7 @@ export function ContextBar({
 					</div>
 				) : null}
 				<AdvancedSettingsButton
+					label="Model settings"
 					onClick={onOpenModelSettings}
 					disabled={workflowSelectionDisabled || context.allOptions.length === 0}
 				/>

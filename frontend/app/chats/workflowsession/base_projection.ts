@@ -701,16 +701,6 @@ function operationStatus(operation: ModelOperation): Status {
 
 function projectOperationFallback(turn: Turn, operation: ModelOperation): UIConversationMessage | undefined {
 	const status = operationStatus(operation);
-	const hasPublishedPresentation =
-		Boolean(operation.streamedText?.trim()) ||
-		Boolean(operation.streamedThinking?.trim()) ||
-		operation.error !== undefined;
-	const terminalWithoutContent = operation.state === SessionOperationState.Completed && !hasPublishedPresentation;
-
-	if (terminalWithoutContent) {
-		return undefined;
-	}
-
 	const terminalOutcome =
 		(turn.state === SessionTurnState.Failed || turn.state === SessionTurnState.Cancelled) &&
 		turn.modelOperations?.at(-1)?.id === operation.id
@@ -742,6 +732,9 @@ function projectOperationFallback(turn: Turn, operation: ModelOperation): UIConv
 		status,
 		modelOperationID: operation.id,
 		operationResolution: operation.preparation.resolution,
+		usage: operation.usage,
+		debugDetails: debugDetailsForOperation(operation),
+		debugDetailsError: debugDetailsErrorForOperation(operation),
 		uiContent: operation.streamedText || '',
 		...(error ? { error } : {}),
 		uiReasoningContents: operation.streamedThinking

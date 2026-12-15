@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertCircle, FiHelpCircle } from 'react-icons/fi';
 
 import type { CacheControlKind, OutputVerbosity } from '@/spec/inference';
-import type { ModelOutputFormat } from '@/spec/model';
+import type { IncludePreviousMessages, ModelOutputFormat } from '@/spec/model';
 import type { UIModelOption } from '@/spec/session/ui_model';
 import { OutputFormatKind, OutputVerbosity as OutputVerbosityValue } from '@/spec/inference';
 import { getOutputVerbosityDisplayName } from '@/spec/inference_labels';
@@ -49,6 +49,7 @@ import {
 	editRequestDefaults,
 	inheritRequestDefault,
 	removeRequestClear,
+	setTemperaturePreference,
 } from '@/models/model_request_preferences';
 
 interface AdvancedParamsModalProps {
@@ -240,6 +241,12 @@ const validateNumberField = (field: 'maxPromptLength' | 'maxOutputLength' | 'tim
 function AdvancedParamsModalInner({ currentModel, composerContext, onSave }: AdvancedParamsModalInnerProps) {
 	const { requestClose } = useModalDialogController();
 	const maxPromptLengthInputRef = useRef<HTMLInputElement | null>(null);
+
+	const [temperature, setTemperature] = useState(currentModel.requestPatch?.defaults?.temperature);
+	const [history, setHistory] = useState<IncludePreviousMessages>(
+		composerContext?.includePreviousMessages ?? currentModel.includePreviousMessages
+	);
+	const [historyChanged, setHistoryChanged] = useState(false);
 
 	const requestDefaults = currentModel.requestPatch?.defaults;
 	const requestClear = currentModel.requestPatch?.clear ?? [];
@@ -641,12 +648,19 @@ function AdvancedParamsModalInner({ currentModel, composerContext, onSave }: Adv
 				break;
 		}
 
+		if (showTemperaturePreference) {
+			requestPatch = setTemperaturePreference(requestPatch, temperature);
+		}
+
 		const updatedModel: UIModelOption = {
 			...currentModel,
 			requestPatch,
 		};
 
 		onSave(updatedModel);
+		if (historyChanged) {
+			composerContext?.setIncludePreviousMessages(history);
+		}
 		requestClose();
 	};
 
@@ -662,15 +676,15 @@ function AdvancedParamsModalInner({ currentModel, composerContext, onSave }: Adv
 			<form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
 				<ManagementModalBody>
 					{showTemperaturePreference && composerContext ? (
-						<TemperaturePreferenceField
-							temperature={composerContext.selectedModel.requestPatch?.defaults?.temperature}
-							setTemperature={composerContext.setTemperature}
-						/>
+						<TemperaturePreferenceField temperature={temperature} setTemperature={setTemperature} />
 					) : null}
 					{composerContext ? (
 						<PreviousMessagesDropdown
-							value={composerContext.includePreviousMessages}
-							setValue={composerContext.setIncludePreviousMessages}
+							value={history}
+							setValue={value => {
+								setHistory(value);
+								setHistoryChanged(true);
+							}}
 						/>
 					) : null}
 

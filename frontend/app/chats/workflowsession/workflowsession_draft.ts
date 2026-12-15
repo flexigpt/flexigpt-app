@@ -500,9 +500,8 @@ export function useWorkflowSessionDraft(
 				entry?.presentation.mode === WorkflowEntryPresentationMode.WorkflowEntryPresentationModeProcessLaunch &&
 				entryInput?.available !== false,
 			submitLabel:
-				entry?.presentation.mode === WorkflowEntryPresentationMode.WorkflowEntryPresentationModeProcessLaunch ||
-				hasAdditionalInput
-					? 'Start execution'
+				entry?.presentation.mode === WorkflowEntryPresentationMode.WorkflowEntryPresentationModeProcessLaunch
+					? 'Start workflow'
 					: 'Send message',
 			open: () => {
 				setInputModalOpen(true);

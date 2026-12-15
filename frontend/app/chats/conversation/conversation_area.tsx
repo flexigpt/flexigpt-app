@@ -61,6 +61,7 @@ import type {
 } from '@/chats/workflowsession/workflow_review_types';
 import type { WorkflowSessionCommandRetry } from '@/chats/workflowsession/workflowsession_command_retry_cache';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
+import { ConversationDetailsMenu } from '@/chats/conversation/conversation_details_menu';
 import { TabInputPane } from '@/chats/conversation/conversation_input_pane';
 import { useAttachmentsDropTarget } from '@/chats/conversation/use_attachments_drop_target';
 import { useInputRegistry } from '@/chats/conversation/use_input_registry';
@@ -76,6 +77,7 @@ import { projectSessionTurnToolActivity, sessionTurnIsActive } from '@/chats/wor
 import {
 	projectBaseConversationTimeline,
 	projectWorkflowSessionTimeline,
+	workflowExecutionIDForMessage,
 	WorkflowTimelineActivityOrigin,
 } from '@/chats/workflowsession/timeline';
 import { WorkflowActivityCard } from '@/chats/workflowsession/workflow_activity_card';
@@ -808,7 +810,14 @@ function buildTimelineRenderItems(
 		return {
 			item,
 			index,
-			turnContextMessage: messages[item.messageIndex + 1],
+			turnContextMessage: (() => {
+				const next = messages[item.messageIndex + 1];
+				return item.message.role !== RoleEnum.User ||
+					!item.message.modelOperationID ||
+					next?.modelOperationID === item.message.modelOperationID
+					? next
+					: undefined;
+			})(),
 			diffCandidatePaths: diffCandidatePathsByMessageID.get(item.message.id),
 			diffCandidatePathsReady: diffCandidatePathsState?.has(item.message.id) ?? false,
 			deferRichRendering: deferRichWork || currentMessageRenderIndex >= richReadyCount,
@@ -872,7 +881,7 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 	).map(timelineRenderItem => (
 		<div
 			key={timelineRenderItem.item.id}
-			data-chat-message-index={timelineRenderItem.index}
+			data-chat-message-index={timelineRenderItem.item.kind === 'message' ? timelineRenderItem.index : undefined}
 			data-workflow-message-id={
 				timelineRenderItem.item.kind === 'message' ? timelineRenderItem.item.message.id : undefined
 			}
@@ -2789,9 +2798,9 @@ function ConversationAreaInner(
 			const executionID =
 				item.kind === 'activity'
 					? item.activity.executionID
-					: activeWorkflowSnapshot?.workflow.executions.find(
-							execution => execution.origin?.inputMessageID === item.message.id
-						)?.id;
+					: activeWorkflowSnapshot
+						? workflowExecutionIDForMessage(activeWorkflowSnapshot, item.message)
+						: undefined;
 			const executionPresentation = executionID
 				? activeWorkflowSnapshot?.presentation.executions.find(presentation => presentation.executionID === executionID)
 				: undefined;
@@ -2804,7 +2813,7 @@ function ConversationAreaInner(
 					publication.state === WorkflowConversationPublicationState.Delivered ? (publication.messageIDs ?? []) : []
 				) ?? [];
 			const messageWorkflowActivity =
-				item.kind === 'message' && item.message.role === RoleEnum.User && executionPresentation
+				item.kind === 'message' && executionPresentation
 					? messageWorkflowActivityFromExecution(executionPresentation)
 					: undefined;
 			if (item.kind === 'activity') {
@@ -2941,6 +2950,13 @@ function ConversationAreaInner(
 					responseTiming={responseTiming}
 					streamingContext={streamingContext}
 					workflowActivity={messageWorkflowActivity}
+					onInspectWorkflow={
+						executionID
+							? () => {
+									setExecutionDetails({ tabId: activeTabId, executionID });
+								}
+							: undefined
+					}
 				/>
 			);
 		},
@@ -3119,16 +3135,20 @@ function ConversationAreaInner(
 								Review requests ({reviewItems.length})
 							</button>
 						) : null}
-						{canManageWorkflowTriggers && activeWorkflowSnapshot && activeTab?.sessionID ? (
-							<button
-								type="button"
-								className="btn btn-neutral btn-sm rounded-xl"
-								onClick={() => {
-									setOpenTriggersKey(activeWorkflowTriggerKey);
+						{activeWorkflowSnapshot ? (
+							<ConversationDetailsMenu
+								executions={activeWorkflowSnapshot.presentation.executions}
+								onInspectExecution={executionID => {
+									setExecutionDetails({ tabId: activeTabId, executionID });
 								}}
-							>
-								Workflow triggers
-							</button>
+								onOpenTriggers={
+									canManageWorkflowTriggers && activeTab?.sessionID
+										? () => {
+												setOpenTriggersKey(activeWorkflowTriggerKey);
+											}
+										: undefined
+								}
+							/>
 						) : null}
 						{workflowManualItems.length > 0 && !composerVisible ? (
 							<button
@@ -3423,6 +3443,14 @@ function ConversationAreaInner(
 					presentation={inspectedExecutionPresentation}
 					triggerDisplayName={inspectedExecutionTriggerDisplayName}
 					isForeground={inspectedExecution.id === activeWorkflowSnapshot?.foregroundExecutionID}
+					actions={activeActions}
+					onToggleResponsePause={turnID => {
+						runSessionAction(() => toggleResponsePause(turnID));
+					}}
+					onStopResponse={turnID => {
+						requestStopTurnForTab(activeTabId, turnID);
+					}}
+					onContinueResponse={openParticipantContinuation}
 					onClose={() => {
 						setExecutionDetails(null);
 					}}

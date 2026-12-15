@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { FiCode } from 'react-icons/fi';
 
 import type { ReasoningContent } from '@/spec/inference';
@@ -23,6 +24,8 @@ interface MessageDetailsModalProps {
 	reasoningContents?: ReasoningContent[];
 	showReasoningAtTop?: boolean;
 	workflowActivity?: MessageWorkflowActivity;
+	detailsContent?: ReactNode;
+	onInspectWorkflow?: () => void;
 }
 
 function joinReasoningParts(reasoning: ReasoningContent[] | undefined, key: 'summary' | 'thinking'): string {
@@ -56,6 +59,8 @@ function MessageDetailsModalContent({
 	reasoningContents,
 	showReasoningAtTop = false,
 	workflowActivity,
+	detailsContent,
+	onInspectWorkflow,
 }: MessageDetailsModalProps) {
 	const { requestClose } = useModalDialogController();
 
@@ -84,6 +89,7 @@ function MessageDetailsModalContent({
 				/>
 				<div className="bg-base-100 min-h-0 flex-1 overflow-y-auto p-6">
 					<div className="mt-2">
+						{detailsContent}
 						{workflowActivity ? (
 							<section className="border-base-300 mb-4 rounded-2xl border p-4">
 								<div className="mb-3 text-sm font-semibold">Workflow activity</div>
@@ -119,6 +125,18 @@ function MessageDetailsModalContent({
 									<p className="text-warning mt-3 text-xs wrap-break-word">
 										{workflowActivity.errorMessage ?? workflowActivity.outcomeMessage}
 									</p>
+								) : null}
+								{onInspectWorkflow ? (
+									<button
+										type="button"
+										className="btn btn-ghost btn-sm mt-3 rounded-xl"
+										onClick={() => {
+											requestClose();
+											onInspectWorkflow();
+										}}
+									>
+										Open run details
+									</button>
 								) : null}
 							</section>
 						) : null}
@@ -162,7 +180,7 @@ function MessageDetailsModalContent({
 								renderAsMarkdown={true}
 								defaultCodeBlockExpanded={false}
 							/>
-						) : !hasReasoningSection && !isBusy ? (
+						) : !hasReasoningSection && !workflowActivity && !detailsContent && !isBusy ? (
 							<div className="text-base-content/70 text-sm">No additional debug details available.</div>
 						) : null}
 					</div>

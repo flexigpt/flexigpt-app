@@ -9,19 +9,7 @@ import {
 	useRef,
 	useState,
 } from 'react';
-import {
-	FiAlertTriangle,
-	FiCheck,
-	FiEdit2,
-	FiFastForward,
-	FiGitBranch,
-	FiPlay,
-	FiSend,
-	FiSliders,
-	FiTool,
-	FiTrash2,
-	FiX,
-} from 'react-icons/fi';
+import { FiAlertTriangle, FiCheck, FiEdit2, FiGitBranch, FiSend, FiSliders, FiTool, FiX } from 'react-icons/fi';
 
 import { useMenuStore, useStoreState } from '@ariakit/react';
 import { Plate, PlateContent } from 'platejs/react';
@@ -69,6 +57,7 @@ import { DirectoryChip } from '@/chats/composer/attachments/attachment_directory
 import { isAttachmentMissing } from '@/chats/composer/attachments/attachment_editor_utils';
 import { StandaloneAttachmentsChip } from '@/chats/composer/attachments/attachment_standalone_chips';
 import { useComposerAttachments } from '@/chats/composer/attachments/use_composer_attachments';
+import { ComposerRuntimeActions } from '@/chats/composer/editor/composer_runtime_actions';
 import { EditorBottomBar } from '@/chats/composer/editor/editor_bottom_bar';
 import { SessionToolActivityChips } from '@/chats/composer/editor/session_tool_activity_chips';
 import { useComposerMCP } from '@/chats/composer/mcp/use_composer_mcp';
@@ -100,7 +89,6 @@ import {
 } from '@/chats/workflowsession/base_configuration';
 import { workflowAttachmentInputsFromComposer } from '@/chats/workflowsession/workflow_attachment_routing';
 import { WorkflowPreparationNotice } from '@/chats/workflowsession/workflow_preparation_notice';
-import { WorkflowWorkItemChips } from '@/chats/workflowsession/workflow_work_item_chips';
 import { workflowSessionSubmissionFailureMessage } from '@/chats/workflowsession/workflowsession_presentation';
 
 export interface EditorAreaHandle {
@@ -233,7 +221,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		canContinueWithoutDraft,
 		onExecutePendingTurnTools,
 		sessionToolCalls,
-		sessionToolOutputs,
+		sessionToolOutputs: _sessionToolOutputs,
 		onRunSessionToolCall,
 		onRetrySessionToolCall,
 		onSkipSessionToolCall,
@@ -459,10 +447,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		removedStandaloneAttachments.length > 0 ||
 		directoryGroups.length > 0 ||
 		toolOutputs.length > 0 ||
-		workflowResultSource !== undefined ||
-		sessionToolCalls.length > 0 ||
-		sessionToolOutputs.length > 0 ||
-		workflowManualItems.length > 0;
+		workflowResultSource !== undefined;
 
 	useEffect(() => {
 		return () => {
@@ -1795,6 +1780,25 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 	return (
 		<div className="mx-0 flex max-h-128 w-full min-w-0 flex-col overflow-hidden">
+			<ComposerRuntimeActions
+				calls={isInputLocked ? [] : sessionToolCalls}
+				workItems={isInputLocked ? [] : workflowManualItems}
+				showPendingToolControls={!isInputLocked && showPendingToolControls}
+				reviewItemCount={reviewItemCount}
+				stagedAppContextUpdateCount={isInputLocked ? 0 : stagedAppContextUpdateCount}
+				onRunCall={onRunSessionToolCall}
+				onRetryCall={onRetrySessionToolCall}
+				onSkipCall={onSkipSessionToolCall}
+				onUseError={onCompleteSessionToolCallAsError}
+				onInspectCall={call => {
+					setToolDetailsState({ kind: 'call', call });
+				}}
+				onExecuteWorkItem={onExecuteWorkflowWorkItem}
+				onRetryWorkItem={onRetryWorkflowWorkItem}
+				onExecutePendingTools={onExecutePendingTurnTools}
+				onOpenReview={onOpenReview}
+				onDiscardStagedAppContext={onDiscardStagedAppContext}
+			/>
 			<form ref={formRef} noValidate onSubmit={handleSubmit} className="max-h-full">
 				{displayedError && preparationFailure?.message === displayedError ? (
 					<div className="mx-4 mt-3">
@@ -1840,26 +1844,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				) : null}
 
 				{submissionMode === 'continuation' && !continuationCanContinue ? (
-					<output className="alert alert-info mx-4 mt-3 mb-1 flex items-start gap-2 text-sm">
-						<FiTool size={16} className="mt-0.5 shrink-0" />
-						<span>Input will be staged until pending Tool calls are resolved.</span>
-					</output>
-				) : null}
-
-				{submissionMode === 'continuation' && acceptedContinuation && hasContinuationToSend ? (
-					<output className="alert alert-info mx-4 mt-3 mb-1 flex items-start gap-2 text-sm">
-						<FiCheck size={16} className="mt-0.5 shrink-0" />
-						<span className="min-w-0">
-							Accepted continuation input is staged for this response.
-							{acceptedContinuation.text?.trim()
-								? ' Its text remains staged and is not copied back into this editor.'
-								: ''}
-							{(acceptedContinuation.attachments?.length ?? 0) > 0
-								? ` ${acceptedContinuation.attachments?.length} captured attachment${
-										acceptedContinuation.attachments?.length === 1 ? '' : 's'
-									} remain staged.`
-								: ''}
-						</span>
+					<output className="text-base-content/60 mx-4 mt-2 block text-xs">
+						Your input will be used after the pending tools are resolved.
 					</output>
 				) : null}
 
@@ -2029,8 +2015,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 										))}
 
 										<SessionToolActivityChips
-											runtimeCalls={sessionToolCalls}
-											runtimeOutputs={sessionToolOutputs}
+											runtimeCalls={[]}
+											runtimeOutputs={[]}
 											draftOutputs={toolOutputs}
 											onRunCall={onRunSessionToolCall}
 											onRetryCall={onRetrySessionToolCall}
@@ -2045,11 +2031,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 											onRemoveDraftOutput={output => {
 												setToolOutputs(previous => previous.filter(candidate => candidate.id !== output.id));
 											}}
-										/>
-										<WorkflowWorkItemChips
-											items={workflowManualItems}
-											onExecute={onExecuteWorkflowWorkItem}
-											onRetry={onRetryWorkflowWorkItem}
 										/>
 									</div>
 								) : null}
@@ -2068,7 +2049,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 												? 'border-error text-error'
 												: workflowInput.state === UIWorkflowAdditionalInputState.Loading
 													? 'border-base-content/30'
-													: 'border-warning text-warning'
+													: 'border-base-content/20 text-base-content/70'
 										}`}
 										onClick={workflowInput.open}
 										aria-label={workflowInput.accessibleLabel}
@@ -2091,70 +2072,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 												aria-hidden="true"
 											/>
 										) : null}
-									</button>
-								</HoverTip>
-							) : null}
-
-							{reviewItemCount > 0 ? (
-								<HoverTip
-									content={`${reviewItemCount} request${reviewItemCount === 1 ? '' : 's'} need review`}
-									placement="left"
-								>
-									<button
-										type="button"
-										className="btn btn-circle btn-info btn-sm shrink-0"
-										onClick={onOpenReview}
-										aria-label={`${reviewItemCount} requests need review`}
-									>
-										<span className="text-xs font-semibold">{reviewItemCount}</span>
-									</button>
-								</HoverTip>
-							) : null}
-
-							{showPendingToolControls ? (
-								<>
-									<HoverTip content="Execute pending response Tools" placement="left">
-										<button
-											type="button"
-											className="btn btn-circle btn-neutral btn-sm shrink-0"
-											onClick={() => {
-												onExecutePendingTurnTools(false);
-											}}
-											aria-label="Execute pending response Tools"
-										>
-											<FiPlay size={18} />
-										</button>
-									</HoverTip>
-
-									<HoverTip content="Execute pending response Tools and continue" placement="left">
-										<button
-											type="button"
-											className="btn btn-circle btn-primary btn-sm shrink-0"
-											onClick={() => {
-												onExecutePendingTurnTools(true);
-											}}
-											aria-label="Execute pending response Tools and continue"
-										>
-											<FiFastForward size={18} />
-										</button>
-									</HoverTip>
-								</>
-							) : null}
-
-							{stagedAppContextUpdateCount > 0 ? (
-								<HoverTip
-									content={`Discard ${stagedAppContextUpdateCount} staged MCP App context update${
-										stagedAppContextUpdateCount === 1 ? '' : 's'
-									}`}
-									placement="left"
-								>
-									<button
-										type="button"
-										className="btn btn-circle btn-info btn-sm shrink-0"
-										onClick={onDiscardStagedAppContext}
-										aria-label="Discard staged MCP App context"
-									>
-										<FiTrash2 size={16} />
 									</button>
 								</HoverTip>
 							) : null}

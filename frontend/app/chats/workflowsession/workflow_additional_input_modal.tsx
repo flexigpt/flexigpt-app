@@ -140,6 +140,7 @@ export function WorkflowAdditionalInputModal({
 	value,
 	rawValue,
 	state,
+	error,
 	onChange,
 	onRawChange,
 	onReset,
@@ -167,6 +168,11 @@ export function WorkflowAdditionalInputModal({
 				<ModalHeader title="Additional input" description={stateSummary(state)} onClose={onClose} />
 
 				<div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+					{error ? (
+						<p className="text-error text-sm" role="alert">
+							{error}
+						</p>
+					) : null}
 					{unavailable ? (
 						<div className="space-y-3 text-sm">
 							<p>{stateSummary(state)}</p>
@@ -189,7 +195,7 @@ export function WorkflowAdditionalInputModal({
 								</p>
 							) : null}
 
-							<section className="space-y-3" aria-label="Business input fields">
+							<section className="space-y-3" aria-label="Additional input fields">
 								{properties.map(field => {
 									const fieldValue = jsonPointerValue(value, field.path);
 									const common = (
@@ -308,52 +314,55 @@ export function WorkflowAdditionalInputModal({
 							</section>
 
 							{description?.supportsJSON ? (
-								<section className="space-y-2">
-									<div className="flex flex-wrap items-center justify-between gap-2">
-										<label htmlFor={jsonID} className="flex items-center gap-2 text-sm font-semibold">
-											<FiCode size={14} />
-											JSON input
-										</label>
-										<div className="flex gap-2">
-											{isJSONObject(description.schema) ? (
+								<details open={properties.length === 0} className="border-base-content/10 rounded-xl border p-3">
+									<summary className="cursor-pointer text-xs font-medium">Edit JSON</summary>
+									<div className="mt-3 space-y-2">
+										<div className="flex flex-wrap items-center justify-between gap-2">
+											<label htmlFor={jsonID} className="flex items-center gap-2 text-sm font-semibold">
+												<FiCode size={14} />
+												JSON input
+											</label>
+											<div className="flex gap-2">
+												{isJSONObject(description.schema) ? (
+													<button
+														type="button"
+														className="btn btn-ghost btn-xs rounded-lg"
+														onClick={() => {
+															if (isJSONObject(description.schema)) {
+																setStructuredDrafts({});
+																onChange(buildExampleFromDraft7Schema(description.schema));
+															}
+														}}
+													>
+														Use example
+													</button>
+												) : null}
 												<button
 													type="button"
 													className="btn btn-ghost btn-xs rounded-lg"
 													onClick={() => {
-														if (isJSONObject(description.schema)) {
-															setStructuredDrafts({});
-															onChange(buildExampleFromDraft7Schema(description.schema));
-														}
+														setStructuredDrafts({});
+														onReset();
 													}}
 												>
-													Use example
+													<FiRotateCcw size={13} />
+													Reset
 												</button>
-											) : null}
-											<button
-												type="button"
-												className="btn btn-ghost btn-xs rounded-lg"
-												onClick={() => {
-													setStructuredDrafts({});
-													onReset();
-												}}
-											>
-												<FiRotateCcw size={13} />
-												Reset
-											</button>
+											</div>
 										</div>
+										<textarea
+											id={jsonID}
+											className="textarea min-h-48 w-full rounded-xl font-mono text-xs"
+											value={rawValue}
+											onChange={event => {
+												setStructuredDrafts({});
+												onRawChange(event.currentTarget.value);
+											}}
+											placeholder="Blank omits the value. JSON null is an explicit value."
+											spellCheck={false}
+										/>
 									</div>
-									<textarea
-										id={jsonID}
-										className="textarea min-h-48 w-full rounded-xl font-mono text-xs"
-										value={rawValue}
-										onChange={event => {
-											setStructuredDrafts({});
-											onRawChange(event.currentTarget.value);
-										}}
-										placeholder="Blank omits the value. JSON null is an explicit value."
-										spellCheck={false}
-									/>
-								</section>
+								</details>
 							) : (
 								<button
 									type="button"

@@ -2,24 +2,18 @@ import type { TurnID } from '@/spec/session/base_core';
 import type { UIConversationMessage } from '@/spec/session/ui_conversation';
 import type {
 	UnifiedSessionSnapshot,
-	WorkflowActivity,
 	WorkflowExecutionPresentation,
 	WorkflowWorkItemID,
-	WorkflowWorkItemPresentation,
+	WorkflowWorkItemType,
 } from '@/spec/session/workflow';
-import { RoleEnum } from '@/spec/inference';
+import { RoleEnum, Status } from '@/spec/inference';
 import {
-	WorkflowActivityKind,
-	WorkflowActivityPhase,
 	WorkflowActivityVisibility,
 	WorkflowExecutionOutcomeKind,
-	WorkflowWaitKind,
-	WorkflowWaitStatus,
-	WorkflowWorkItemType,
+	WorkflowWorkItemType as WorkItemType,
 } from '@/spec/session/workflow';
 
 import type { MessageMediaItem } from '@/chats/messages/message_media_utils';
-import { mediaItemsFromToolOutputItems } from '@/chats/messages/message_media_utils';
 import { projectSessionSnapshotToConversation } from '@/chats/workflowsession/base_projection';
 
 export enum WorkflowTimelineActivityOrigin {
@@ -89,152 +83,94 @@ function messageTimelineID(message: UIConversationMessage): string {
 		: `message:${message.id}`;
 }
 
-function stepOrigin(type: WorkflowWorkItemType | undefined): WorkflowTimelineActivityOrigin {
-	switch (type) {
-		case WorkflowWorkItemType.BaseTurn:
-			return WorkflowTimelineActivityOrigin.Model;
-		case WorkflowWorkItemType.Tool:
-			return WorkflowTimelineActivityOrigin.WorkflowTool;
-		case WorkflowWorkItemType.Condition:
-			return WorkflowTimelineActivityOrigin.WorkflowDecision;
-		case WorkflowWorkItemType.Transform:
-		case WorkflowWorkItemType.StateUpdate:
-			return WorkflowTimelineActivityOrigin.WorkflowTransformation;
-		case WorkflowWorkItemType.Compensation:
-		case WorkflowWorkItemType.Reconciliation:
-			return WorkflowTimelineActivityOrigin.Recovery;
-		default:
-			return WorkflowTimelineActivityOrigin.Workflow;
+function isVisibleConversationMessage(message: UIConversationMessage): boolean {
+	if (message.role === RoleEnum.Assistant) {
+		return true;
 	}
+
+	if (message.role !== RoleEnum.User) {
+		return false;
+	}
+
+	// Result-only continuation records remain available to message context
+	// lookup. They are not empty user-authored conversation bubbles.
+	return Boolean(
+		message.uiContent?.trim() ||
+		(message.attachmentHandles?.length ?? 0) > 0 ||
+		(message.attachments?.length ?? 0) > 0 ||
+		message.error ||
+		message.status === Status.InProgress
+	);
 }
 
-function projectActivity(
-	activity: WorkflowActivity,
-	presentation: WorkflowExecutionPresentation | undefined,
-	step: WorkflowWorkItemPresentation | undefined,
-	humanWait: boolean
-): WorkflowTimelineActivity {
-	const wait = activity.wait;
-	const action = activity.action;
-	const workflow = activity.workflow;
-	const resolvedHumanWait = humanWait && wait?.status === WorkflowWaitStatus.Resolved;
-	const workflowName = presentation?.workflow?.workflowName || 'Workflow';
-	const origin = wait
-		? resolvedHumanWait
-			? WorkflowTimelineActivityOrigin.HumanResponse
-			: WorkflowTimelineActivityOrigin.Request
-		: stepOrigin(step?.type);
-	const submissionFailedBeforeExecution =
-		activity.kind === WorkflowActivityKind.Workflow &&
-		workflow?.phase === WorkflowActivityPhase.Started &&
-		workflow?.error !== undefined;
-	const title = wait
-		? humanWait
-			? resolvedHumanWait
-				? 'Human response'
-				: 'Human response request'
-			: 'Workflow request'
-		: action?.title.trim() ||
-			step?.displayName.trim() ||
-			(submissionFailedBeforeExecution
-				? 'Workflow submission failed'
-				: activity.kind === WorkflowActivityKind.Workflow && workflow?.phase === WorkflowActivityPhase.Started
-					? `${workflowName} started`
-					: workflow?.summary?.trim() || 'Workflow activity');
-	const error = action?.error ?? wait?.error ?? workflow?.error;
+export function workflowExecutionIDForMessage(
+	snapshot: UnifiedSessionSnapshot,
+	message: UIConversationMessage
+): string | undefined {
+	const inputOwner = snapshot.workflow.executions.find(execution => execution.origin?.inputMessageID === message.id);
+	if (inputOwner) {
+		return inputOwner.id;
+	}
 
-	return {
-		id: activity.id,
-		occurredAt: activity.createdAt,
-		origin,
-		title,
-		state: wait?.status ?? action?.outcome ?? workflow?.phase,
-		summary: wait?.summary ?? action?.summary ?? workflow?.summary,
-		content: action?.output ?? workflow?.output,
-		...(error ? { error: { message: error.message } } : {}),
-		workflowDisplayName: workflowName,
-		participantDisplayName: step?.displayName,
-		executionID: activity.executionID,
-		workItemType: step?.type,
-		workItemID: step?.id,
-		turnID: step?.baseTurnID,
-	};
+	if (!message.modelOperationID) {
+		return undefined;
+	}
+
+	const turn = snapshot.base.turns.find(candidate =>
+		candidate.modelOperations?.some(operation => operation.id === message.modelOperationID)
+	);
+	if (!turn) {
+		return undefined;
+	}
+
+	return snapshot.presentation.executions.find(presentation =>
+		presentation.workItems.some(item => item.baseTurnID === turn.id)
+	)?.executionID;
 }
 
-function isConversationBackedForegroundExecution(presentation: WorkflowExecutionPresentation): boolean {
-	// Foreground Executions are created from a user conversation message.
-	// Their normal start, response, and no-result completion are represented
-	// by the user and assistant message rows. Do not wait for WorkItems to
-	// appear before suppressing generic lifecycle cards.
-	return presentation.foreground;
-}
-
-function executionStartActivity(
+function executionMessages(
+	snapshot: UnifiedSessionSnapshot,
 	presentation: WorkflowExecutionPresentation,
-	triggered: boolean
-): WorkflowTimelineActivity | undefined {
-	if (isConversationBackedForegroundExecution(presentation)) {
-		return undefined;
-	}
+	messages: UIConversationMessage[]
+): UIConversationMessage[] {
+	const turnIDs = new Set(presentation.workItems.flatMap(item => (item.baseTurnID ? [item.baseTurnID] : [])));
+	const operationIDs = new Set(
+		snapshot.base.turns
+			.filter(turn => turnIDs.has(turn.id))
+			.flatMap(turn => (turn.modelOperations ?? []).map(operation => operation.id))
+	);
 
-	return {
-		id: `execution-start:${presentation.executionID}`,
-		occurredAt: presentation.createdAt,
-		origin: WorkflowTimelineActivityOrigin.Execution,
-		title: `${presentation.workflow?.workflowName || 'Workflow'} started`,
-		state: presentation.state,
-		summary: triggered ? 'Started automatically.' : 'Started.',
-		workflowDisplayName: presentation.workflow?.workflowName || 'Workflow',
-		executionID: presentation.executionID,
-	};
+	return messages.filter(
+		message =>
+			message.role === RoleEnum.Assistant &&
+			message.modelOperationID !== undefined &&
+			operationIDs.has(message.modelOperationID)
+	);
 }
 
-function resultActivity(presentation: WorkflowExecutionPresentation): WorkflowTimelineActivity | undefined {
-	const outcome = presentation.outcome;
-	if (!outcome) {
-		return undefined;
-	}
-
-	const result = presentation.result;
-	if (isConversationBackedForegroundExecution(presentation) && !result?.present) {
-		return undefined;
-	}
-
-	const name = presentation.workflow?.workflowName || 'Workflow';
-	return {
-		id: `execution-outcome:${presentation.executionID}`,
-		occurredAt: outcome.completedAt,
-		origin: WorkflowTimelineActivityOrigin.Result,
-		title: `${name} result`,
-		state: outcome.kind,
-		summary:
-			outcome.message ||
-			(outcome.kind === WorkflowExecutionOutcomeKind.Completed
-				? result?.present
-					? 'The declared business result is available.'
-					: 'Completed without declared business output.'
-				: outcome.kind === WorkflowExecutionOutcomeKind.Cancelled
-					? 'Execution was cancelled.'
-					: 'Execution failed.'),
-		content: result?.present ? result.value : undefined,
-		...(outcome.error ? { error: { message: outcome.error.message } } : {}),
-		workflowDisplayName: name,
-		executionID: presentation.executionID,
-		media:
-			result?.media?.flatMap(media =>
-				mediaItemsFromToolOutputItems(media.contents, `workflow-result:${presentation.executionID}:${media.workItemID}`)
-			) ?? [],
-	};
+function hasAnswer(message: UIConversationMessage): boolean {
+	return Boolean(
+		message.uiContent?.trim() ||
+		(message.outputs?.length ?? 0) > 0 ||
+		(message.uiToolCalls?.length ?? 0) > 0 ||
+		(message.uiToolOutputs?.length ?? 0) > 0
+	);
 }
 
 export function projectBaseConversationTimeline(messages: UIConversationMessage[]): WorkflowTimelineItem[] {
-	return messages.map((message, messageIndex) => ({
-		kind: 'message',
-		id: messageTimelineID(message),
-		occurredAt: message.createdAt,
-		message,
-		messageIndex,
-	}));
+	return messages.flatMap((message, messageIndex) =>
+		isVisibleConversationMessage(message)
+			? [
+					{
+						kind: 'message' as const,
+						id: messageTimelineID(message),
+						occurredAt: message.createdAt,
+						message,
+						messageIndex,
+					},
+				]
+			: []
+	);
 }
 
 export function projectWorkflowSessionTimeline(
@@ -242,12 +178,11 @@ export function projectWorkflowSessionTimeline(
 	preprojectedMessages?: UIConversationMessage[]
 ): WorkflowTimelineItem[] {
 	const messages = preprojectedMessages ?? projectSessionSnapshotToConversation(snapshot.base).messages;
-	const messagesByID = new Map(messages.map((message, messageIndex) => [message.id, { message, messageIndex }]));
+	const items = projectBaseConversationTimeline(messages);
 	const presentations = new Map(
 		snapshot.presentation.executions.map(presentation => [presentation.executionID, presentation])
 	);
 	const executions = new Map(snapshot.workflow.executions.map(execution => [execution.id, execution]));
-	const turns = new Map(snapshot.base.turns.map(turn => [turn.id, turn]));
 	const operationStarts = new Map(
 		snapshot.base.turns.flatMap(turn =>
 			(turn.modelOperations ?? []).map(
@@ -255,160 +190,139 @@ export function projectWorkflowSessionTimeline(
 			)
 		)
 	);
-	const includedMessages = new Set<string>();
-	const includedActivities = new Set<string>();
-	const visibleExecutionStarts = new Set<string>();
-	const items: WorkflowTimelineItem[] = [];
+
+	for (const item of items) {
+		if (item.kind !== 'message' || item.message.role !== RoleEnum.Assistant) {
+			continue;
+		}
+
+		const startedAt = item.message.modelOperationID ? operationStarts.get(item.message.modelOperationID) : undefined;
+		if (startedAt) {
+			item.occurredAt = startedAt;
+			item.occurredAtUnixMilli = timestamp(startedAt);
+		}
+	}
+
+	// Keep one terminal milestone for an independent named Tool step.
+	// Lifecycle, waits, private turns, decisions, transformations, and raw
+	// outputs are inspection material, not conversation entries.
+	const milestones = new Map<string, WorkflowTimelineActivity>();
 
 	for (const source of snapshot.presentation.timeline) {
-		if (source.message) {
-			const projected = messagesByID.get(source.message.id);
-			if (!projected || includedMessages.has(source.message.id)) {
-				continue;
-			}
-
-			includedMessages.add(source.message.id);
-			const { message, messageIndex } = projected;
-			const startedAt =
-				message.role === RoleEnum.Assistant && message.modelOperationID
-					? operationStarts.get(message.modelOperationID)
-					: undefined;
-			items.push({
-				kind: 'message',
-				id: messageTimelineID(message),
-				occurredAt: startedAt ?? message.createdAt,
-				occurredAtUnixMilli: startedAt ? timestamp(startedAt) : source.occurredAtUnixMilli,
-				tieBreaker: startedAt ? messageTimelineID(message) : source.tieBreaker,
-				message,
-				messageIndex,
-			});
-			continue;
-		}
-
 		const activity = source.activity;
-		if (!activity || activity.visibility === WorkflowActivityVisibility.Audit || includedActivities.has(activity.id)) {
-			continue;
-		}
-
-		const presentation = activity.executionID ? presentations.get(activity.executionID) : undefined;
-		const step = presentation?.workItems.find(item => item.id === activity.workItemID);
-		const isolatedTurn = step?.baseTurnID ? turns.get(step.baseTurnID) : undefined;
-
-		if (isolatedTurn?.scope.isolated && activity.kind !== WorkflowActivityKind.Wait) {
-			continue;
-		}
-		const isExecutionStart =
-			activity.kind === WorkflowActivityKind.Workflow &&
-			activity.workflow?.phase === WorkflowActivityPhase.Started &&
-			activity.executionID !== undefined;
 		if (
-			isExecutionStart &&
-			activity.workflow?.output === undefined &&
-			!activity.workflow?.error &&
-			presentation !== undefined &&
-			isConversationBackedForegroundExecution(presentation)
+			!activity ||
+			activity.visibility === WorkflowActivityVisibility.Audit ||
+			activity.wait ||
+			!activity.executionID ||
+			!activity.action
 		) {
 			continue;
 		}
-		if (isExecutionStart && activity.executionID) {
-			visibleExecutionStarts.add(activity.executionID);
+
+		const presentation = presentations.get(activity.executionID);
+		const execution = executions.get(activity.executionID);
+		const step = presentation?.workItems.find(item => item.id === activity.workItemID);
+		const action = activity.action;
+
+		if (
+			!presentation ||
+			execution?.origin?.inputMessageID ||
+			presentation.foreground ||
+			step?.type !== WorkItemType.Tool ||
+			!action.title?.trim() ||
+			action.outcome === undefined ||
+			(!action.summary?.trim() && !action.error)
+		) {
+			continue;
 		}
 
-		const wait = activity.executionID
-			? executions.get(activity.executionID)?.waits.find(candidate => candidate.id === activity.wait?.waitID)
-			: undefined;
-		const projected = projectActivity(activity, presentation, step, wait?.request.kind === WorkflowWaitKind.Human);
-		includedActivities.add(activity.id);
+		const projected: WorkflowTimelineActivity = {
+			id: `milestone:${activity.executionID}:${step.id}`,
+			occurredAt: activity.createdAt,
+			origin: WorkflowTimelineActivityOrigin.WorkflowTool,
+			title: action.title.trim(),
+			summary: action.summary?.trim(),
+			workflowDisplayName: presentation.workflow?.workflowName,
+			executionID: activity.executionID,
+			workItemID: step.id,
+			workItemType: step.type,
+			...(action.error ? { error: { message: action.error.message } } : {}),
+		};
+		const key = projected.id;
+		const previous = milestones.get(key);
+		if (!previous || timestamp(projected.occurredAt) >= timestamp(previous.occurredAt)) {
+			milestones.set(key, projected);
+		}
+	}
+
+	for (const activity of milestones.values()) {
 		items.push({
 			kind: 'activity',
-			id: `activity:${projected.id}`,
-			occurredAt: projected.occurredAt,
-			occurredAtUnixMilli: source.occurredAtUnixMilli,
-			tieBreaker: source.tieBreaker,
-			activity: projected,
+			id: `activity:${activity.id}`,
+			occurredAt: activity.occurredAt,
+			activity,
 		});
 	}
 
 	for (const presentation of presentations.values()) {
-		if (visibleExecutionStarts.has(presentation.executionID)) {
+		const outcome = presentation.outcome;
+		if (!outcome) {
 			continue;
 		}
 
+		const assistantMessages = executionMessages(snapshot, presentation, messages);
+		const terminalMessagePresent = assistantMessages.some(
+			message =>
+				message.status === Status.Failed || message.status === Status.Cancelled || message.status === Status.Incomplete
+		);
+		const completed = outcome.kind === WorkflowExecutionOutcomeKind.Completed;
+		const cancelled = outcome.kind === WorkflowExecutionOutcomeKind.Cancelled;
 		const execution = executions.get(presentation.executionID);
-		const activity = executionStartActivity(presentation, execution?.trigger !== undefined);
-		if (!activity) {
+		const conversationBacked = Boolean(execution?.origin?.inputMessageID || presentation.foreground);
+		const milestoneFailurePresent = [...milestones.values()].some(
+			activity => activity.executionID === presentation.executionID && activity.error !== undefined
+		);
+
+		if (terminalMessagePresent || milestoneFailurePresent) {
 			continue;
 		}
+		// A successful run does not need a completion card. An existing
+		// assistant row handles its own empty-answer state.
+		if (
+			completed &&
+			(!conversationBacked ||
+				assistantMessages.length > 0 ||
+				presentation.result?.present ||
+				assistantMessages.some(a => {
+					return hasAnswer(a);
+				}))
+		) {
+			continue;
+		}
+
+		const activity: WorkflowTimelineActivity = {
+			id: `execution-notice:${presentation.executionID}`,
+			occurredAt: outcome.completedAt,
+			origin: WorkflowTimelineActivityOrigin.Workflow,
+			title: completed ? 'No answer was returned' : cancelled ? 'Work stopped' : 'The workflow could not finish',
+			workflowDisplayName: presentation.workflow?.workflowName,
+			executionID: presentation.executionID,
+			...(outcome.error ? { error: { message: outcome.error.message } } : {}),
+		};
 
 		items.push({
 			kind: 'activity',
 			id: `activity:${activity.id}`,
 			occurredAt: activity.occurredAt,
-			occurredAtUnixMilli: timestamp(activity.occurredAt),
-			tieBreaker: activity.id,
 			activity,
 		});
 	}
 
-	for (const [messageIndex, message] of messages.entries()) {
-		if (includedMessages.has(message.id)) {
-			continue;
-		}
-
-		const startedAt = message.modelOperationID ? operationStarts.get(message.modelOperationID) : undefined;
-		items.push({
-			kind: 'message',
-			id: messageTimelineID(message),
-			occurredAt: startedAt ?? message.createdAt,
-			message,
-			messageIndex,
-		});
-	}
-
-	for (const presentation of presentations.values()) {
-		for (const step of presentation.workItems) {
-			const turn = step.baseTurnID ? turns.get(step.baseTurnID) : undefined;
-			if (!turn?.scope.isolated) {
-				continue;
-			}
-
-			const activity: WorkflowTimelineActivity = {
-				id: `participant:${presentation.executionID}:${step.id}`,
-				occurredAt: step.createdAt,
-				origin: WorkflowTimelineActivityOrigin.Model,
-				title: step.displayName || 'Participant response',
-				state: step.state,
-				workflowDisplayName: presentation.workflow?.workflowName || 'Workflow',
-				participantDisplayName: step.displayName || 'Participant',
-				executionID: presentation.executionID,
-				workItemID: step.id,
-				workItemType: step.type,
-				turnID: turn.id,
-				...(step.error ? { error: { message: step.error.message } } : {}),
-			};
-			items.push({
-				kind: 'activity',
-				id: `activity:${activity.id}`,
-				occurredAt: activity.occurredAt,
-				activity,
-			});
-		}
-
-		const activity = resultActivity(presentation);
-		if (activity) {
-			items.push({
-				kind: 'activity',
-				id: `activity:${activity.id}`,
-				occurredAt: activity.occurredAt,
-				activity,
-			});
-		}
-	}
-
 	return items.toSorted((left, right) => {
-		const timeDifference =
+		const difference =
 			(left.occurredAtUnixMilli ?? timestamp(left.occurredAt)) -
 			(right.occurredAtUnixMilli ?? timestamp(right.occurredAt));
-		return timeDifference || (left.tieBreaker ?? left.id).localeCompare(right.tieBreaker ?? right.id);
+		return difference || (left.tieBreaker ?? left.id).localeCompare(right.tieBreaker ?? right.id);
 	});
 }

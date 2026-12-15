@@ -166,7 +166,7 @@ const ChatTabItem = memo(function ChatTabItem({
 				{(tab.isBusy || canRename) && (
 					<div className="flex w-6 shrink-0 items-center justify-center">
 						{tab.isBusy ? (
-							<HoverTip content="Execution activity in progress" placement="bottom">
+							<HoverTip content="Work in progress" placement="bottom">
 								<span className="inline-flex">
 									<BusyDot />
 								</span>

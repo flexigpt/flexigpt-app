@@ -376,7 +376,7 @@ export function useSendMessage({
 				updateTab(tabID, current => ({
 					...current,
 					runtimeError: error instanceof Error ? error.message : 'The staged input could not continue.',
-					runtimeNotice: 'Input is staged. Use Continue response when the backend reports it is available.',
+					runtimeNotice: 'Your input is saved. Continue the response when it is ready.',
 				}));
 			}
 

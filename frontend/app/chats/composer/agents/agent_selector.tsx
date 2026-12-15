@@ -72,7 +72,13 @@ function mergeOptions(
 		byKey.set(optionKey(option), option);
 	}
 	for (const option of loaded ?? []) {
-		byKey.set(optionKey(option), option);
+		const previous = byKey.get(optionKey(option));
+		const description = optionDescription(option) ?? optionDescription(previous);
+		byKey.set(optionKey(option), {
+			...previous,
+			...option,
+			...(description ? { description } : {}),
+		});
 	}
 
 	return [...byKey.values()].toSorted((left, right) =>
@@ -196,7 +202,7 @@ export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelec
 				return {
 					key: binding.key,
 					label: selected?.displayName || binding.displayName || 'Agent',
-					description: optionDescription(selected) ?? binding.description,
+					description: optionDescription(selected),
 					custom: Boolean(explicit),
 				};
 			}),
@@ -309,15 +315,15 @@ export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelec
 													chooseAgent(binding);
 												}}
 											>
-												<span className="min-w-0 flex-1 truncate">
-													Use default agent
-													{binding.default?.displayName ? `: ${binding.default.displayName}` : ''}
-												</span>
-												{optionDescription(binding.default) ? (
-													<span className="text-base-content/60 block text-[10px]">
-														{optionDescription(binding.default)}
-													</span>
-												) : null}
+												<div className="min-w-0 flex-1">
+													<div className="truncate">
+														Use default agent
+														{binding.default?.displayName ? `: ${binding.default.displayName}` : ''}
+													</div>
+													<p className="text-base-content/60 mt-1 line-clamp-2 text-xs">
+														{optionDescription(binding.default) || 'No description provided.'}
+													</p>
+												</div>
 												{!explicit ? <FiCheck size={14} className="shrink-0" /> : null}
 											</MenuItem>
 
@@ -337,11 +343,12 @@ export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelec
 													>
 														<div className="min-w-0 flex-1">
 															<div className="truncate">{option.displayName}</div>
-															{optionDescription(option) ? (
-																<div className="text-base-content/60 mt-1 line-clamp-2 text-[10px]">
-																	{optionDescription(option)}
-																</div>
-															) : null}
+															<div
+																className="text-base-content/60 mt-1 line-clamp-2 text-xs"
+																title={optionDescription(option)}
+															>
+																{optionDescription(option) || 'No description provided.'}
+															</div>
 														</div>
 														{selected ? <FiCheck size={14} className="shrink-0" /> : null}
 													</MenuItem>
@@ -355,9 +362,13 @@ export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelec
 											) : null}
 										</>
 									) : (
-										<output className="text-base-content/60 block px-2 py-1 text-xs">
-											{binding.effective?.displayName || binding.default?.displayName || 'Default agent'}
-										</output>
+										<div className="px-2 py-1 text-xs">
+											<div>{binding.effective?.displayName || binding.default?.displayName || 'Default agent'}</div>
+											<p className="text-base-content/60 mt-1">
+												{optionDescription(binding.effective ?? binding.default) || 'No description provided.'}
+											</p>
+											<p className="text-base-content/60 mt-1">Selected by this workflow.</p>
+										</div>
 									)}
 								</div>
 							);
@@ -386,7 +397,7 @@ export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelec
 							<div className="min-w-0 flex-1">
 								<div className="truncate text-xs font-medium">{agent.label}</div>
 								{agent.description ? (
-									<div className="text-base-content/60 mt-1 line-clamp-2 text-[10px]">{agent.description}</div>
+									<div className="text-base-content/60 mt-1 text-xs">{agent.description}</div>
 								) : null}
 							</div>
 						</div>
