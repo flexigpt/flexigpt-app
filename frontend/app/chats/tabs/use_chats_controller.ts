@@ -42,7 +42,7 @@ import {
 	executeAcceptedWorkflowSessionCommandRetry,
 	findWorkflowSessionCommandRetry,
 	WorkflowSessionCommandRetryKind,
-} from '@/chats/workflowsession/workflowsession_command_retry_cache';
+} from '@/chats/workflowsession/command_dispatch';
 import { workflowSessionBaseCommandMeta } from '@/chats/workflowsession/workflowsession_commands';
 import {
 	workflowSessionHasLiveForegroundWork,

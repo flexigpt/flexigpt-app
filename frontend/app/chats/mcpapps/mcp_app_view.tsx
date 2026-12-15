@@ -15,23 +15,23 @@ import { backendAPI, workflowSessionManagementAPI } from '@/apis/baseapi';
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 
-import type { MCPAppUIResourceMeta } from '@/chats/composer/mcp/mcp_apps_csp';
 import type { MCPAppUIMessage } from '@/chats/mcpapps/mcp_app_events';
 import type { MCPAppModelContextUpdatePayload, MCPAppToolCallResult } from '@/chats/mcpapps/mcp_app_rpc_router';
 import type { JSONRPCResponse, MCPAppInstance } from '@/chats/mcpapps/mcp_app_types';
-import { buildMCPAppAllowAttribute, buildMCPAppCSP, getMCPAppUIResourceMeta } from '@/chats/composer/mcp/mcp_apps_csp';
+import type { MCPAppUIResourceMeta } from '@/chats/mcpapps/mcp_apps_csp';
 import { dispatchMCPAppUIMessage } from '@/chats/mcpapps/mcp_app_events';
 import { buildMCPAppHostContext } from '@/chats/mcpapps/mcp_app_host_context';
 import { MCPAppPostMessageBridge } from '@/chats/mcpapps/mcp_app_postmessage_bridge';
 import { MCPAppRPCRouter } from '@/chats/mcpapps/mcp_app_rpc_router';
 import { MCPAppSandbox } from '@/chats/mcpapps/mcp_app_sandbox';
-import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';
+import { buildMCPAppAllowAttribute, buildMCPAppCSP, getMCPAppUIResourceMeta } from '@/chats/mcpapps/mcp_apps_csp';
 import {
 	cacheRetainedWorkflowSessionOperation,
 	executeAcceptedWorkflowSessionCommandRetry,
 	findWorkflowSessionCommandRetry,
 	WorkflowSessionCommandRetryKind,
-} from '@/chats/workflowsession/workflowsession_command_retry_cache';
+} from '@/chats/workflowsession/command_dispatch';
+import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';
 import { workflowSessionBaseCommandMeta } from '@/chats/workflowsession/workflowsession_commands';
 
 const APP_MIME = MCP_APP_HTML_MIME_TYPE;

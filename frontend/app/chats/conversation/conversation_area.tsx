@@ -54,12 +54,12 @@ import type { MCPAppUIMessageEventDetail } from '@/chats/mcpapps/mcp_app_events'
 import type { AssistantResponseTiming } from '@/chats/messages/message_footer';
 import type { MessageStreamingContext } from '@/chats/messages/message_streaming_status';
 import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
+import type { WorkflowSessionCommandRetry } from '@/chats/workflowsession/command_dispatch';
 import type { WorkflowTimelineItem } from '@/chats/workflowsession/timeline';
 import type {
 	WorkflowSessionReviewAction,
 	WorkflowSessionReviewItem,
 } from '@/chats/workflowsession/workflow_review_types';
-import type { WorkflowSessionCommandRetry } from '@/chats/workflowsession/workflowsession_command_retry_cache';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflowsession_lifecycle';
 import { ConversationDetailsMenu } from '@/chats/conversation/conversation_details_menu';
 import { TabInputPane } from '@/chats/conversation/conversation_input_pane';
@@ -75,6 +75,14 @@ import { selectedSessionTurn } from '@/chats/workflowsession/base_commands';
 import { getSessionTurnComposerState } from '@/chats/workflowsession/base_composer_state';
 import { projectSessionTurnToolActivity, sessionTurnIsActive } from '@/chats/workflowsession/base_projection';
 import {
+	cacheRetainedWorkflowSessionOperation,
+	cacheWorkflowSessionCommandRetry,
+	executeWorkflowSessionCommandRetry,
+	findWorkflowSessionCommandRetry,
+	removeWorkflowSessionCommandRetry,
+	WorkflowSessionCommandRetryKind,
+} from '@/chats/workflowsession/command_dispatch';
+import {
 	projectBaseConversationTimeline,
 	projectWorkflowSessionTimeline,
 	workflowExecutionIDForMessage,
@@ -89,14 +97,6 @@ import { collectWorkflowSessionReviewItems } from '@/chats/workflowsession/workf
 import { WorkflowRuntimeControls } from '@/chats/workflowsession/workflow_runtime_controls';
 import { WorkflowTriggersModal } from '@/chats/workflowsession/workflow_triggers_modal';
 import { WorkflowTurnActivity } from '@/chats/workflowsession/workflow_turn_activity';
-import {
-	cacheRetainedWorkflowSessionOperation,
-	cacheWorkflowSessionCommandRetry,
-	executeWorkflowSessionCommandRetry,
-	findWorkflowSessionCommandRetry,
-	removeWorkflowSessionCommandRetry,
-	WorkflowSessionCommandRetryKind,
-} from '@/chats/workflowsession/workflowsession_command_retry_cache';
 import {
 	requireAcceptedWorkflowSessionCommand,
 	workflowCommandMeta,

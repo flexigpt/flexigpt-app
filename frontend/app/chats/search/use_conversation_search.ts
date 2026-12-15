@@ -24,7 +24,7 @@ import {
 	removeWorkflowSessionCommandRetriesForSession,
 	removeWorkflowSessionCommandRetry,
 	WorkflowSessionCommandRetryKind,
-} from '@/chats/workflowsession/workflowsession_command_retry_cache';
+} from '@/chats/workflowsession/command_dispatch';
 import {
 	requireAcceptedWorkflowSessionCommand,
 	WorkflowSessionCommandError,

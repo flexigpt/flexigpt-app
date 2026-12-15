@@ -22,14 +22,14 @@ import type {
 	WorkflowSessionReviewAction,
 	WorkflowSessionReviewItem,
 } from '@/chats/workflowsession/workflow_review_types';
+import {
+	findWorkflowSessionCommandRetry,
+	WorkflowSessionCommandRetryKind,
+} from '@/chats/workflowsession/command_dispatch';
 import { decodeWorkflowSessionOpaqueJSON } from '@/chats/workflowsession/opaque_json';
 import { WorkflowReviewResponseFields } from '@/chats/workflowsession/workflow_review_response_fields';
 import { WorkflowSessionReviewOwner } from '@/chats/workflowsession/workflow_review_types';
 import { WorkflowValue } from '@/chats/workflowsession/workflow_value';
-import {
-	findWorkflowSessionCommandRetry,
-	WorkflowSessionCommandRetryKind,
-} from '@/chats/workflowsession/workflowsession_command_retry_cache';
 
 interface WorkflowSessionReviewModalProps {
 	isOpen: boolean;
