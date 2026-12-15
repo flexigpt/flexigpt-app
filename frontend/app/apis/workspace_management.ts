@@ -4,13 +4,8 @@ import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 import type { ModelManagementAPI, ModelManagementItem } from '@/apis/model_management';
 
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
-import type {
-	IToolTargetResolver,
-	IWorkspaceManagementAPI,
-	IWorkspaceRuntimeAPI,
-	IWorkspaceStoreAPI,
-} from '@/appsdk/interface';
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
+import type { IToolTargetResolver } from '@/appsdk/tools/tool_app_interface';
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDefaultPolicyView,
@@ -25,6 +20,11 @@ import type {
 	WorkspaceSkillLoadPlan,
 	WorkspaceSourceExport,
 } from '@/appsdk/workspaces/workspace';
+import type {
+	IWorkspaceManagementAPI,
+	IWorkspaceRuntimeAPI,
+	IWorkspaceStoreAPI,
+} from '@/appsdk/workspaces/workspace_app_interface';
 
 const COMPOSER_WORKSPACE_PAGE_SIZE = 100;
 const COMPOSER_WORKSPACE_READ_CONCURRENCY = 4;

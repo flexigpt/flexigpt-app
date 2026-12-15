@@ -24,17 +24,12 @@ import type {
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/plugin';
 import type {
-	ISkillAggregateAPI,
-	ISkillStoreAPI,
-	IToolTargetResolver,
-	IWorkflowSessionHelperAPI,
-} from '@/appsdk/interface';
-import type {
 	InstructionSkillPreviewRequest,
 	InstructionSkillPreviewResult,
 	UserMessageSkillTemplatePreparationRequest,
 	UserMessageSkillTemplateResult,
 } from '@/appsdk/sessions/base';
+import type { IWorkflowSessionHelperAPI } from '@/appsdk/sessions/session_app_interface';
 import type {
 	ArtifactSkillDetails,
 	ArtifactSkillFilter,
@@ -53,7 +48,9 @@ import type {
 	StoreManagedSkillDocument,
 	StoreSkillListItem,
 } from '@/appsdk/skills/skill';
+import type { ISkillAggregateAPI, ISkillStoreAPI } from '@/appsdk/skills/skill_app_interface';
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
+import type { IToolTargetResolver } from '@/appsdk/tools/tool_app_interface';
 import { artifactRefKey, ArtifactState, CapabilityResolutionStatus } from '@/appsdk/artifacts/artifact';
 import { SkillInsert } from '@/appsdk/skills/skill';
 

@@ -2,15 +2,17 @@ import { setChatTraceBackendLogger } from '@/lib/chat_trace';
 import { IS_WAILS_PLATFORM } from '@/lib/features';
 import { setFrontendErrorLogger } from '@/lib/frontend_error_reporter';
 
-import type { IAttachmentsDropAPI, IBackendAPI } from '@/apis/backend_interface';
+import type { IBackendAPI } from '@/apis/backend_interface';
 import { AgentManagementAPI } from '@/apis/agent_management';
 import { MCPManagementAPI } from '@/apis/mcp_management';
 import { ModelManagementAPI } from '@/apis/model_management';
 import { SkillManagementAPI } from '@/apis/skill_management';
 import { ToolManagementAPI } from '@/apis/tool_management';
 import { WailsAgentStoreAPI } from '@/apis/wailsapi/agent_store';
+import { WailsAttachmentAPI } from '@/apis/wailsapi/attachment';
 import { WailsAttachmentsDropAPI } from '@/apis/wailsapi/attachmentsdrop';
-import { WailsBackendAPI, WailsLogger } from '@/apis/wailsapi/backend';
+import { WailsBackendAPI } from '@/apis/wailsapi/backend';
+import { WailsLogger } from '@/apis/wailsapi/logger';
 import { WailsMCPAggregateAPI } from '@/apis/wailsapi/mcp_aggregate';
 import { WailsMCPRuntimeAPI } from '@/apis/wailsapi/mcp_runtime';
 import { WailsMCPStoreAPI } from '@/apis/wailsapi/mcp_store';
@@ -29,11 +31,14 @@ import { WorkspaceManagementAPI } from '@/apis/workspace_management';
 
 import type { ISettingStoreAPI } from '@/components/settings/setting_store_interface';
 
-import type { ILogger, ITextStoreAPI, IWorkflowSessionTransportAPI } from '@/appsdk/interface';
+import type { IAttachmentAPI, IAttachmentsDropAPI, ITextStoreAPI } from '@/appsdk/contexts/context_app_interface';
+import type { ILogger } from '@/appsdk/logs/log_app_interface';
+import type { IWorkflowSessionTransportAPI } from '@/appsdk/sessions/session_app_interface';
 
 interface FrontendAPIs {
-	log: ILogger;
+	backendLogAPI: ILogger;
 	attachmentsDropAPI: IAttachmentsDropAPI;
+	attachmentAPI: IAttachmentAPI;
 	backendAPI: IBackendAPI;
 	settingstoreAPI: ISettingStoreAPI;
 	modelManagementAPI: ModelManagementAPI;
@@ -51,12 +56,13 @@ function createFrontendAPIs(): FrontendAPIs {
 		throw new Error('Unsupported platform');
 	}
 
-	const log = new WailsLogger();
-	setFrontendErrorLogger(log);
-
-	const attachmentsDropAPI = new WailsAttachmentsDropAPI();
-	const backendAPI = new WailsBackendAPI();
 	const settingstoreAPI = new WailsSettingStoreAPI();
+
+	const backendAPI = new WailsBackendAPI();
+	const backendLogAPI = new WailsLogger();
+
+	const attachmentAPI = new WailsAttachmentAPI();
+	const attachmentsDropAPI = new WailsAttachmentsDropAPI();
 
 	const workflowSessionTransport: IWorkflowSessionTransportAPI = new WailsWorkflowSessionAPI();
 	const workflowSessionManagementAPI = new WorkflowSessionManagementAPI(workflowSessionTransport);
@@ -103,7 +109,8 @@ function createFrontendAPIs(): FrontendAPIs {
 	);
 
 	return {
-		log,
+		backendLogAPI,
+		attachmentAPI,
 		attachmentsDropAPI,
 		backendAPI,
 		settingstoreAPI,
@@ -120,9 +127,11 @@ function createFrontendAPIs(): FrontendAPIs {
 
 const frontendAPIs = createFrontendAPIs();
 
-export const log = frontendAPIs.log;
-setChatTraceBackendLogger(frontendAPIs.log);
+export const backendLogAPI = frontendAPIs.backendLogAPI;
+setFrontendErrorLogger(backendLogAPI);
+setChatTraceBackendLogger(frontendAPIs.backendLogAPI);
 
+export const attachmentAPI = frontendAPIs.attachmentAPI;
 export const attachmentsDropAPI = frontendAPIs.attachmentsDropAPI;
 export const backendAPI = frontendAPIs.backendAPI;
 export const settingstoreAPI = frontendAPIs.settingstoreAPI;

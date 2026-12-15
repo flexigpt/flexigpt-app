@@ -89,7 +89,6 @@ import {
 	UpdateSessionConfiguration,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/workflowsessionwrapper';
 
-import type { IWorkflowSessionTransportAPI } from '@/appsdk/interface';
 import type {
 	CancelTurnCommand,
 	CompleteCallAsErrorCommand,
@@ -123,6 +122,7 @@ import type {
 	ExecuteDirectToolCommand,
 	ResolveDirectToolWaitCommand,
 } from '@/appsdk/sessions/base_tool';
+import type { IWorkflowSessionTransportAPI } from '@/appsdk/sessions/session_app_interface';
 import type {
 	ListWorkflowExecutionsRequest,
 	ListWorkflowSessionsRequest,

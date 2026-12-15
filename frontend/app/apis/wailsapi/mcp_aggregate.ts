@@ -22,7 +22,6 @@ import {
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/mcpaggregatewrapper';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { IMCPAggregateAPI } from '@/appsdk/interface';
 import type {
 	ManagedMCPCreateRequest,
 	ManagedMCPCreateResult,
@@ -40,6 +39,7 @@ import type {
 	MCPServerRuntimeDetails,
 	MCPServerRuntimeSnapshot,
 } from '@/appsdk/mcps/mcp';
+import type { IMCPAggregateAPI } from '@/appsdk/mcps/mcp_app_interface';
 import { MCPAuthHealthState, MCPAuthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/mcp';
 
 export class WailsMCPAggregateAPI implements IMCPAggregateAPI {

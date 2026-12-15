@@ -1,6 +1,5 @@
 import { chatTrace, chatTraceError } from '@/lib/chat_trace';
 
-import type { IWorkflowSessionTransportAPI } from '@/appsdk/interface';
 import type {
 	CancelTurnCommand,
 	CompleteCallAsErrorCommand,
@@ -30,6 +29,7 @@ import type {
 	MCPAppStageContextCommand,
 } from '@/appsdk/sessions/base_mcp';
 import type { ExecuteDirectToolCommand, ResolveDirectToolWaitCommand } from '@/appsdk/sessions/base_tool';
+import type { IWorkflowSessionTransportAPI } from '@/appsdk/sessions/session_app_interface';
 import type {
 	ListWorkflowSessionsRequest,
 	SearchWorkflowSessionsRequest,

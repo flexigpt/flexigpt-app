@@ -20,7 +20,6 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/plugin';
-import type { IMCPAggregateAPI, IMCPRuntimeAPI, IMCPStoreAPI, IToolTargetResolver } from '@/appsdk/interface';
 import type {
 	MCPAuthenticationDeclaration,
 	MCPAuthHealth,
@@ -54,7 +53,9 @@ import type {
 	MCPStdioSecretDraft,
 	MCPToolCapability,
 } from '@/appsdk/mcps/mcp';
+import type { IMCPAggregateAPI, IMCPRuntimeAPI, IMCPStoreAPI } from '@/appsdk/mcps/mcp_app_interface';
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
+import type { IToolTargetResolver } from '@/appsdk/tools/tool_app_interface';
 import type { UIMCPRuntimeServerView } from '@/appsdk/uispec/ui_mcp';
 import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';

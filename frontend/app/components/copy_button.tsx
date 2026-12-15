@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { FiAlertCircle, FiCheck, FiCopy } from 'react-icons/fi';
 
-import { log } from '@/apis/baseapi';
+import { backendLogAPI } from '@/apis/baseapi';
 
 type CopyValue = string | null | undefined;
 type CopyState = 'idle' | 'copying' | 'copied' | 'failed';
@@ -145,7 +145,7 @@ export function CopyButton({
 		try {
 			onCopied?.();
 		} catch (error) {
-			log.error('Copy success handler failed:', error);
+			backendLogAPI.error('Copy success handler failed:', error);
 		}
 	};
 
@@ -164,7 +164,7 @@ export function CopyButton({
 		try {
 			onCopyError?.(error);
 		} catch (callbackError) {
-			log.error('Copy error handler failed:', callbackError);
+			backendLogAPI.error('Copy error handler failed:', callbackError);
 		}
 	};
 

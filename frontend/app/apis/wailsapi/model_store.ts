@@ -26,7 +26,6 @@ import {
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/modelstorewrapper';
 
 import type { ArtifactRef, ArtifactRootID, StoreArtifact } from '@/appsdk/artifacts/artifact';
-import type { IModelStoreAPI } from '@/appsdk/interface';
 import type {
 	ManagedModelCreateRequest,
 	ManagedModelReplaceRequest,
@@ -38,6 +37,7 @@ import type {
 	ProviderAPIKeyStatus,
 	SaveModelSettingsRequest,
 } from '@/appsdk/models/model';
+import type { IModelStoreAPI } from '@/appsdk/models/model_app_interface';
 
 export class WailsModelStoreAPI implements IModelStoreAPI {
 	async listProviders(rootID?: ArtifactRootID): Promise<ModelProviderListItem[]> {

@@ -57,7 +57,6 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/plugin';
-import type { ISkillStoreAPI } from '@/appsdk/interface';
 import type {
 	ArtifactSkillDetails,
 	ManagedSkillCreateRequest,
@@ -70,6 +69,7 @@ import type {
 	StoreManagedSkillDocument,
 	StoreSkillListItem,
 } from '@/appsdk/skills/skill';
+import type { ISkillStoreAPI } from '@/appsdk/skills/skill_app_interface';
 import { SkillInsert } from '@/appsdk/skills/skill';
 
 function managedSkillRequestForWails<T extends ManagedSkillCreateRequest | ManagedSkillReplaceRequest>(request: T) {

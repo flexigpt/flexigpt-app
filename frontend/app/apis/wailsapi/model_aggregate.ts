@@ -25,7 +25,6 @@ import {
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/modelaggregatewrapper';
 
 import type { ArtifactRef, StoreArtifact } from '@/appsdk/artifacts/artifact';
-import type { IModelAggregateAPI } from '@/appsdk/interface';
 import type {
 	DefaultModelSelection,
 	ManagedProviderCreateRequest,
@@ -36,6 +35,7 @@ import type {
 	SaveProviderSettingsRequest,
 	SetProviderAPIKeyRequest,
 } from '@/appsdk/models/model';
+import type { IModelAggregateAPI } from '@/appsdk/models/model_app_interface';
 
 export class WailsModelAggregateAPI implements IModelAggregateAPI {
 	async getDefaultProvider(): Promise<ArtifactRef | undefined> {

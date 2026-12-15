@@ -20,8 +20,8 @@ import {
 
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
 import type { PluginListItem, PluginView } from '@/appsdk/artifacts/plugin';
-import type { IToolStoreAPI } from '@/appsdk/interface';
 import type { ResolvedToolView, ToolImplementationView, ToolListItem, ToolView } from '@/appsdk/tools/tool';
+import type { IToolStoreAPI } from '@/appsdk/tools/tool_app_interface';
 import { CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
 import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/tools/tool';
 

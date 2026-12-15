@@ -5,7 +5,6 @@ import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 import { ModelCatalogUnavailableError } from '@/apis/model_catalog_error';
 
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
-import type { IModelAggregateAPI, IModelStoreAPI } from '@/appsdk/interface';
 import type { CacheControl, ModelParam, OutputParam, ReasoningParam } from '@/appsdk/models/inference';
 import type {
 	DefaultModelSelection,
@@ -27,6 +26,7 @@ import type {
 	SaveModelSettingsRequest,
 	SaveProviderSettingsRequest,
 } from '@/appsdk/models/model';
+import type { IModelAggregateAPI, IModelStoreAPI } from '@/appsdk/models/model_app_interface';
 import type { UIModelOption } from '@/appsdk/uispec/ui_model';
 import { ArtifactState, CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
 import { DefaultModelParams } from '@/appsdk/models/inference';

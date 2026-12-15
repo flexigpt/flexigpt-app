@@ -13,7 +13,6 @@ import {
 	RefreshMCPServer,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/mcpruntimewrapper';
 
-import type { IMCPRuntimeAPI } from '@/appsdk/interface';
 import type {
 	MCPCompleteArgumentRequestBody,
 	MCPCompletionResult,
@@ -28,6 +27,7 @@ import type {
 	MCPServerRuntimeSnapshot,
 	MCPToolCapability,
 } from '@/appsdk/mcps/mcp';
+import type { IMCPRuntimeAPI } from '@/appsdk/mcps/mcp_app_interface';
 import {
 	MCPApprovalRule,
 	MCPAppVisibility,

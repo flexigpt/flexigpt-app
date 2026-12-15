@@ -21,7 +21,6 @@ import {
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/workspacestorewrapper';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { IWorkspaceStoreAPI } from '@/appsdk/interface';
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDefaultPolicyView,
@@ -31,6 +30,7 @@ import type {
 	WorkspacePageRequest,
 	WorkspaceSourceExport,
 } from '@/appsdk/workspaces/workspace';
+import type { IWorkspaceStoreAPI } from '@/appsdk/workspaces/workspace_app_interface';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
 import { WorkspaceDirectoryOrigin, WorkspaceSourceFormat } from '@/appsdk/workspaces/workspace';
 

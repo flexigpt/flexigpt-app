@@ -6,7 +6,7 @@ import { FiDownload } from 'react-icons/fi';
 import { Base64EncodeUTF8, GenerateRandomString } from '@/lib/encode_decode';
 import { MimeTypeMap, ProgrammingLanguages } from '@/lib/extension_utils';
 
-import { backendAPI } from '@/apis/baseapi';
+import { attachmentAPI } from '@/apis/baseapi';
 
 import type { FileExt, FileFilter } from '@/appsdk/contexts/attachment';
 
@@ -143,7 +143,7 @@ export function DownloadButton({
 					]
 				: [];
 
-			await backendAPI.saveFile(suggestedFileName, contentBase64, additionalFilters);
+			await attachmentAPI.saveFile(suggestedFileName, contentBase64, additionalFilters);
 			if (mountedRef.current) {
 				onDownloaded?.();
 			}

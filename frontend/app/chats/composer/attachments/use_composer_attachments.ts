@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 
 import { resolveStateUpdate } from '@/lib/hook_utils';
 
-import { backendAPI } from '@/apis/baseapi';
+import { attachmentAPI } from '@/apis/baseapi';
 
 import type {
 	Attachment,
@@ -466,7 +466,7 @@ export function useComposerAttachments({
 	const attachFiles = useCallback(async () => {
 		let results: Attachment[];
 		try {
-			results = await backendAPI.openMultipleFilesAsAttachments(true);
+			results = await attachmentAPI.openMultipleFilesAsAttachments(true);
 		} catch {
 			return;
 		}
@@ -478,7 +478,7 @@ export function useComposerAttachments({
 	const attachDirectory = useCallback(async () => {
 		let result: DirectoryAttachmentsResult;
 		try {
-			result = await backendAPI.openDirectoryAsAttachments(MAX_DIRECTORY_FILES_TO_SCAN);
+			result = await attachmentAPI.openDirectoryAsAttachments(MAX_DIRECTORY_FILES_TO_SCAN);
 		} catch {
 			// Backend canceled or errored; nothing to do.
 			return;
@@ -495,7 +495,7 @@ export function useComposerAttachments({
 				return;
 			}
 
-			const bAtt = await backendAPI.openURLAsAttachment(trimmed);
+			const bAtt = await attachmentAPI.openURLAsAttachment(trimmed);
 			if (!bAtt) {
 				return;
 			}
@@ -537,7 +537,7 @@ export function useComposerAttachments({
 			}
 
 			assertPathAttachmentApplicationAllowed(options);
-			const result = await backendAPI.getPathsAsAttachments(cleanPaths, maxFilesPerDir);
+			const result = await attachmentAPI.getPathsAsAttachments(cleanPaths, maxFilesPerDir);
 			assertPathAttachmentApplicationAllowed(options);
 
 			applyFileAttachments(result.fileAttachments ?? []);

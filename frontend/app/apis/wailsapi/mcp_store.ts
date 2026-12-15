@@ -40,7 +40,6 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/plugin';
-import type { IMCPStoreAPI } from '@/appsdk/interface';
 import type {
 	MCPPluginPage,
 	MCPPolicyListItem,
@@ -50,6 +49,7 @@ import type {
 	MCPServerSecretsView,
 	MCPSettings,
 } from '@/appsdk/mcps/mcp';
+import type { IMCPStoreAPI } from '@/appsdk/mcps/mcp_app_interface';
 
 export class WailsMCPStoreAPI implements IMCPStoreAPI {
 	async addMCPPluginMember(request: AddPluginMemberRequest): Promise<PluginView> {

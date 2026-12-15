@@ -56,6 +56,7 @@ import type {
 	AgentView,
 	ListAgentsRequest,
 } from '@/appsdk/agents/agent';
+import type { IAgentStoreAPI } from '@/appsdk/agents/agent_app_interface';
 import type { ArtifactRef, ArtifactRootID } from '@/appsdk/artifacts/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
@@ -68,7 +69,6 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/plugin';
-import type { IAgentStoreAPI } from '@/appsdk/interface';
 import { AgentImportIssueSeverity, AgentImportRelationshipStatus, AgentSkillUseMode } from '@/appsdk/agents/agent';
 import {
 	CapabilityResolutionStatus,
