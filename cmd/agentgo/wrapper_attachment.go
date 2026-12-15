@@ -14,7 +14,15 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/llmtoolsutil"
 )
 
-func (a *App) OpenURLAsAttachment(
+type AttachmentAPI struct {
+	app *App
+}
+
+func NewAttachmentAPI(app *App) *AttachmentAPI {
+	return &AttachmentAPI{app: app}
+}
+
+func (a *AttachmentAPI) OpenURLAsAttachment(
 	rawURL string,
 ) (att *attachmentRuntime.Attachment, err error) {
 	return withRecoveryResp(func() (*attachmentRuntime.Attachment, error) {
@@ -23,7 +31,7 @@ func (a *App) OpenURLAsAttachment(
 }
 
 // SaveFile handles saving any content to a file.
-func (a *App) SaveFile(
+func (a *AttachmentAPI) SaveFile(
 	defaultFilename string,
 	contentBase64 string,
 	additionalFilters []attachmentRuntime.FileFilter,
@@ -36,7 +44,7 @@ func (a *App) SaveFile(
 
 // OpenMultipleFilesAsAttachments opens a native file dialog and returns selected file paths.
 // When allowMultiple is true, users can pick multiple files; otherwise at most one path is returned.
-func (a *App) OpenMultipleFilesAsAttachments(
+func (a *AttachmentAPI) OpenMultipleFilesAsAttachments(
 	allowMultiple bool,
 	additionalFilters []attachmentRuntime.FileFilter,
 ) (attachments []attachmentRuntime.Attachment, err error) {
@@ -47,13 +55,15 @@ func (a *App) OpenMultipleFilesAsAttachments(
 
 // OpenDirectoryAsAttachments opens a single directory pick dialog and then does WalkDirectoryWithFiles for fetching max
 // no of files.
-func (a *App) OpenDirectoryAsAttachments(maxFiles int) (*attachmentRuntime.DirectoryAttachmentsResult, error) {
+func (a *AttachmentAPI) OpenDirectoryAsAttachments(
+	maxFiles int,
+) (*attachmentRuntime.DirectoryAttachmentsResult, error) {
 	return withRecoveryResp(func() (*attachmentRuntime.DirectoryAttachmentsResult, error) {
 		return a.openDirectoryAsAttachments(maxFiles)
 	})
 }
 
-func (a *App) GetPathsAsAttachments(
+func (a *AttachmentAPI) GetPathsAsAttachments(
 	paths []string,
 	maxFilesPerDir int,
 ) (*attachmentRuntime.PathAttachmentsResult, error) {
@@ -62,7 +72,7 @@ func (a *App) GetPathsAsAttachments(
 	})
 }
 
-func (a *App) getPathsAsAttachments(
+func (a *AttachmentAPI) getPathsAsAttachments(
 	paths []string,
 	inMaxFilesPerDir int,
 ) (*attachmentRuntime.PathAttachmentsResult, error) {
@@ -130,11 +140,11 @@ func (a *App) getPathsAsAttachments(
 	return &out, nil
 }
 
-func (a *App) buildDirectoryAttachments(
+func (a *AttachmentAPI) buildDirectoryAttachments(
 	dirPath string,
 	maxFiles int,
 ) (*attachmentRuntime.DirectoryAttachmentsResult, error) {
-	walkRes, err := attachmentRuntime.WalkDirectoryWithFiles(a.ctx, dirPath, maxFiles)
+	walkRes, err := attachmentRuntime.WalkDirectoryWithFiles(a.runtimeContext(), dirPath, maxFiles)
 	if err != nil {
 		return nil, err
 	}
@@ -159,17 +169,17 @@ func (a *App) buildDirectoryAttachments(
 	return out, nil
 }
 
-func (a *App) saveFile(
+func (a *AttachmentAPI) saveFile(
 	defaultFilename string,
 	contentBase64 string,
 	additionalFilters []attachmentRuntime.FileFilter,
 ) error {
-	if a.desktop == nil || a.window == nil {
+	if a == nil || a.app == nil || a.app.desktop == nil || a.app.window == nil {
 		return errors.New("wails application is not initialized")
 	}
 
-	dialog := a.desktop.Dialog.SaveFile().
-		AttachToWindow(a.window).
+	dialog := a.app.desktop.Dialog.SaveFile().
+		AttachToWindow(a.app.window).
 		SetFilename(defaultFilename)
 	for _, filter := range additionalFilters {
 		dialog.AddFilter(filter.DisplayName, filter.Pattern())
@@ -193,7 +203,7 @@ func (a *App) saveFile(
 	return os.WriteFile(savePath, contentBytes, 0o600)
 }
 
-func (a *App) openMultipleFilesAsAttachments(
+func (a *AttachmentAPI) openMultipleFilesAsAttachments(
 	allowMultiple bool,
 	additionalFilters []attachmentRuntime.FileFilter,
 ) (attachments []attachmentRuntime.Attachment, err error) {
@@ -245,7 +255,9 @@ func (a *App) openMultipleFilesAsAttachments(
 	return attachments, nil
 }
 
-func (a *App) openDirectoryAsAttachments(maxFiles int) (*attachmentRuntime.DirectoryAttachmentsResult, error) {
+func (a *AttachmentAPI) openDirectoryAsAttachments(
+	maxFiles int,
+) (*attachmentRuntime.DirectoryAttachmentsResult, error) {
 	paths, err := a.promptOpenPaths(false, true, false, nil)
 	if err != nil {
 		return nil, err
@@ -255,7 +267,7 @@ func (a *App) openDirectoryAsAttachments(maxFiles int) (*attachmentRuntime.Direc
 		return &attachmentRuntime.DirectoryAttachmentsResult{}, nil
 	}
 	dirPath := paths[0]
-	walkRes, err := attachmentRuntime.WalkDirectoryWithFiles(a.ctx, dirPath, maxFiles)
+	walkRes, err := attachmentRuntime.WalkDirectoryWithFiles(a.runtimeContext(), dirPath, maxFiles)
 	if err != nil {
 		return nil, err
 	}
@@ -283,18 +295,18 @@ func (a *App) openDirectoryAsAttachments(maxFiles int) (*attachmentRuntime.Direc
 
 // promptOpenPaths returns paths only; attachment construction stays separate.
 // Do not add default filters: macOS must allow unknown extensions and dotfiles.
-func (a *App) promptOpenPaths(
+func (a *AttachmentAPI) promptOpenPaths(
 	allowMultiple bool,
 	chooseDirectories bool,
 	showHiddenFiles bool,
 	filters []attachmentRuntime.FileFilter,
 ) ([]string, error) {
-	if a.desktop == nil || a.window == nil {
+	if a == nil || a.app == nil || a.app.desktop == nil || a.app.window == nil {
 		return nil, errors.New("wails application is not initialized")
 	}
 
-	dialog := a.desktop.Dialog.OpenFile().
-		AttachToWindow(a.window).
+	dialog := a.app.desktop.Dialog.OpenFile().
+		AttachToWindow(a.app.window).
 		CanChooseFiles(!chooseDirectories).
 		CanChooseDirectories(chooseDirectories).
 		CanCreateDirectories(true).
@@ -323,4 +335,11 @@ func (a *App) promptOpenPaths(
 		return []string{}, nil
 	}
 	return []string{path}, nil
+}
+
+func (a *AttachmentAPI) runtimeContext() context.Context {
+	if a == nil || a.app == nil || a.app.ctx == nil {
+		return context.Background()
+	}
+	return a.app.ctx
 }

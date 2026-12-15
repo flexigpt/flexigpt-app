@@ -49,7 +49,7 @@ func main() {
 
 	slogger := slog.New(slog.NewTextHandler(writer, slogOpts))
 	slog.SetDefault(slogger)
-	logService := NewLogService(slogger)
+	app.logAPI.setLogger(slogger)
 
 	// Also handles initialization panics and an unsuccessful desktop.Run().
 	// Registered after writer.Close so managers close before the logger.
@@ -66,7 +66,9 @@ func main() {
 		Logger:      slogger,
 		Services: []application.Service{
 			application.NewService(app),
-			application.NewService(logService),
+			application.NewService(app.backendAPI),
+			application.NewService(app.attachmentAPI),
+			application.NewService(app.logAPI),
 			application.NewService(app.settingStoreAPI),
 			application.NewService(app.sessionStoreAPI),
 			application.NewService(app.modelStoreAPI),

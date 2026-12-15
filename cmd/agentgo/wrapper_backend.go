@@ -9,15 +9,27 @@ import (
 	"github.com/flexigpt/llmtools-go/texttool"
 )
 
-func (a *App) Ping() string {
+type BackendAPI struct {
+	attachmentAPI *AttachmentAPI
+}
+
+func NewBackendAPI(
+	attachmentAPI *AttachmentAPI,
+) *BackendAPI {
+	return &BackendAPI{
+		attachmentAPI: attachmentAPI,
+	}
+}
+
+func (a *BackendAPI) Ping() string {
 	return "pong"
 }
 
-func (a *App) GetAppVersion() string {
+func (a *BackendAPI) GetAppVersion() string {
 	return Version
 }
 
-func (a *App) ApplyUnifiedDiff(
+func (a *BackendAPI) ApplyUnifiedDiff(
 	req *texttool.ApplyUnifiedDiffArgs,
 ) (*texttool.ApplyUnifiedDiffOut, error) {
 	return withRecoveryResp(func() (*texttool.ApplyUnifiedDiffOut, error) {
@@ -30,7 +42,7 @@ func (a *App) ApplyUnifiedDiff(
 
 // PickDirectory opens a directory picker without walking the selected tree or
 // constructing attachment objects. Workspace setup uses this path-only API.
-func (a *App) PickDirectory() (path string, err error) {
+func (a *BackendAPI) PickDirectory() (path string, err error) {
 	return withRecoveryResp(func() (string, error) {
 		return a.pickDirectory()
 	})
@@ -38,14 +50,17 @@ func (a *App) PickDirectory() (path string, err error) {
 
 // PickFiles opens a file picker without constructing attachment objects.
 // Workspace setup uses it when selecting explicit Context files.
-func (a *App) PickFiles(allowMultiple bool) (paths []string, err error) {
+func (a *BackendAPI) PickFiles(allowMultiple bool) (paths []string, err error) {
 	return withRecoveryResp(func() ([]string, error) {
 		return a.pickFiles(allowMultiple)
 	})
 }
 
-func (a *App) pickDirectory() (string, error) {
-	paths, err := a.promptOpenPaths(false, true, true, nil)
+func (a *BackendAPI) pickDirectory() (string, error) {
+	if a == nil || a.attachmentAPI == nil {
+		return "", errors.New("attachment API is not initialized")
+	}
+	paths, err := a.attachmentAPI.promptOpenPaths(false, true, true, nil)
 	if err != nil {
 		return "", err
 	}
@@ -56,8 +71,11 @@ func (a *App) pickDirectory() (string, error) {
 	return strings.TrimSpace(paths[0]), nil
 }
 
-func (a *App) pickFiles(allowMultiple bool) ([]string, error) {
-	paths, err := a.promptOpenPaths(allowMultiple, false, true, nil)
+func (a *BackendAPI) pickFiles(allowMultiple bool) ([]string, error) {
+	if a == nil || a.attachmentAPI == nil {
+		return nil, errors.New("attachment API is not initialized")
+	}
+	paths, err := a.attachmentAPI.promptOpenPaths(allowMultiple, false, true, nil)
 	if err != nil {
 		return nil, err
 	}

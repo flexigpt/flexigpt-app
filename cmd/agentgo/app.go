@@ -37,6 +37,9 @@ type App struct {
 	window       *application.WebviewWindow
 	shutdownOnce sync.Once
 
+	backendAPI               *BackendAPI
+	attachmentAPI            *AttachmentAPI
+	logAPI                   *LogAPI
 	settingStoreAPI          *SettingStoreWrapper
 	sessionStoreAPI          *SessionStoreWrapper
 	modelStoreAPI            *ModelStoreWrapper
@@ -152,6 +155,9 @@ func newApp() *App {
 
 	// Wails needs some instance of a struct to create bindings from its methods.
 	// Therefore, the pattern followed is to create a hollow struct in new and then init in startup.
+	app.attachmentAPI = NewAttachmentAPI(app)
+	app.backendAPI = NewBackendAPI(app.attachmentAPI)
+	app.logAPI = NewLogAPI(nil)
 	app.settingStoreAPI = &SettingStoreWrapper{}
 	app.sessionStoreAPI = &SessionStoreWrapper{}
 	app.modelStoreAPI = &ModelStoreWrapper{}

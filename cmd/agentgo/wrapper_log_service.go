@@ -8,40 +8,36 @@ import (
 
 const logSource = "frontend"
 
-// LogService receives browser-side logs through an explicit Wails
+// LogAPI receives browser-side logs through an explicit Wails
 // service. It deliberately does not expose Fatal: frontend code must never be
 // able to terminate the desktop process.
-type LogService struct {
+type LogAPI struct {
 	logger *slog.Logger
 }
 
-func NewLogService(logger *slog.Logger) *LogService {
-	if logger == nil {
-		logger = slog.Default()
-	}
-
-	return &LogService{
-		logger: logger,
-	}
+func NewLogAPI(logger *slog.Logger) *LogAPI {
+	api := &LogAPI{}
+	api.setLogger(logger)
+	return api
 }
 
-func (s *LogService) Debug(message string) {
+func (s *LogAPI) Debug(message string) {
 	s.log(slog.LevelDebug, message)
 }
 
-func (s *LogService) Info(message string) {
+func (s *LogAPI) Info(message string) {
 	s.log(slog.LevelInfo, message)
 }
 
-func (s *LogService) Warn(message string) {
+func (s *LogAPI) Warn(message string) {
 	s.log(slog.LevelWarn, message)
 }
 
-func (s *LogService) Error(message string) {
+func (s *LogAPI) Error(message string) {
 	s.log(slog.LevelError, message)
 }
 
-func (s *LogService) log(level slog.Level, message string) {
+func (s *LogAPI) log(level slog.Level, message string) {
 	if strings.TrimSpace(message) == "" {
 		return
 	}
@@ -58,4 +54,14 @@ func (s *LogService) log(level slog.Level, message string) {
 		"source",
 		logSource,
 	)
+}
+
+func (s *LogAPI) setLogger(logger *slog.Logger) {
+	if s == nil {
+		return
+	}
+	if logger == nil {
+		logger = slog.Default()
+	}
+	s.logger = logger
 }
