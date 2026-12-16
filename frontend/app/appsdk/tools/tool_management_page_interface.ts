@@ -17,9 +17,9 @@ export interface ToolPluginData {
  */
 export interface IToolManagementPageAPI {
 	/**
-	 * Clears cached Composer Tool catalog data.
+	 * Refreshes selectable Tool catalog data used by management controls.
 	 */
-	invalidateComposerSelectableTools(): void;
+	refreshToolCatalog(): Promise<void>;
 
 	/**
 	 * Loads initial Tool Plugin rows for a management page.

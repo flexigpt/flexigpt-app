@@ -195,12 +195,12 @@ export default function ModelsPage() {
 				providerWasWritten = true;
 
 				if (submission.credentialAction !== ProviderCredentialAction.Unchanged && credentialProviderRef) {
-					await modelManagementAPI.setProviderAPIKey(
-						credentialProviderRef,
-						providerRevision,
-						credentialRevision,
-						submission.credential
-					);
+					await modelManagementAPI.setProviderAPIKey({
+						provider: credentialProviderRef,
+						expectedProviderRevision: providerRevision,
+						expectedAPIKeyRevision: credentialRevision,
+						apiKey: submission.credential,
+					});
 				}
 			});
 		} catch (submissionError) {
@@ -265,12 +265,12 @@ export default function ModelsPage() {
 
 		await run(async () => {
 			if (credential) {
-				await modelManagementAPI.setProviderAPIKey(
-					provider.list.ref,
-					provider.list.revision,
-					provider.apiKey.apiKeyRevision,
-					credential
-				);
+				await modelManagementAPI.setProviderAPIKey({
+					provider: provider.list.ref,
+					expectedProviderRevision: provider.list.revision,
+					expectedAPIKeyRevision: provider.apiKey.apiKeyRevision,
+					apiKey: credential,
+				});
 				return;
 			}
 
@@ -400,7 +400,9 @@ export default function ModelsPage() {
 										throw new Error('Choose another default provider before disabling this provider.');
 									}
 
-									await run(() => modelManagementAPI.setProviderEnabled(p.list.ref, p.list.revision, !p.list.enabled));
+									await run(async () => {
+										await modelManagementAPI.setProviderEnabled(p.list.ref, p.list.revision, !p.list.enabled);
+									});
 								}}
 								onDeleteProvider={p => {
 									if (artifactRefsEqual(snapshot?.defaultProvider, p.list.ref)) {
@@ -446,9 +448,9 @@ export default function ModelsPage() {
 										throw new Error('Choose another default model before disabling this model.');
 									}
 
-									await run(() =>
-										modelManagementAPI.setModelEnabled(model.list.ref, model.list.revision, !model.list.enabled)
-									);
+									await run(async () => {
+										await modelManagementAPI.setModelEnabled(model.list.ref, model.list.revision, !model.list.enabled);
+									});
 								}}
 								onDeleteModel={model => {
 									if (model.provider && isProviderDefaultModel(model.provider, model)) {

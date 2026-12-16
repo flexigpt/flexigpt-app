@@ -1,4 +1,4 @@
-import type { SessionID } from '@/appsdk/sessions/base_core';
+import type { SessionArtifactSelection, SessionID } from '@/appsdk/sessions/base_core';
 import type { ListWorkflowExecutionsRequest, WorkflowExecutionListItem } from '@/appsdk/sessions/store';
 import type {
 	WorkflowAcceptTriggerEventCommand,
@@ -46,6 +46,12 @@ import type { UIWorkflowExecutionObservation } from '@/appsdk/uispec/ui_workflow
  */
 export interface IWorkflowAppAPI {
 	listWorkflowOptions(): Promise<WorkflowCatalogOption[]>;
+
+	/**
+	 * Lists Artifact selections that can be supplied to Workflow binding and
+	 * destination option queries.
+	 */
+	listWorkflowTargetCandidates(): Promise<SessionArtifactSelection[]>;
 
 	listWorkflowBindingOptions(request: WorkflowBindingOptionRequest): Promise<WorkflowBindingOption[]>;
 

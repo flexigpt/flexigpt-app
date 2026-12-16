@@ -17,6 +17,18 @@ import type {
 	SetProviderAPIKeyRequest,
 } from '@/appsdk/models/model';
 
+export interface ModelProviderManagementItem {
+	list: ModelProviderListItem;
+	view: ModelProviderView;
+	apiKey: ProviderAPIKeyStatus;
+}
+
+export interface ModelManagementItem {
+	list: ModelListItem;
+	view: ModelView;
+	provider?: ModelProviderManagementItem;
+}
+
 /**
  * Manages Providers, Models, credentials, settings, and default selections.
  */
@@ -35,9 +47,7 @@ export interface IModelManagementAPI {
 
 	getDefaultModel(): Promise<DefaultModelSelection>;
 
-	setDefaultProvider(provider: ArtifactRef): Promise<void>;
-
-	clearDefaultProvider(): Promise<void>;
+	setDefaultProvider(provider?: ArtifactRef): Promise<void>;
 
 	createProvider(request: ManagedProviderCreateRequest): Promise<ManagedProviderResult>;
 
@@ -79,5 +89,5 @@ export interface IModelManagementAPI {
 		expectedSettingsRevision: number
 	): Promise<ModelView>;
 
-	setProviderDefaultModel(provider: ArtifactRef, model: ArtifactRef): Promise<void>;
+	setProviderDefaultModel(provider: ModelProviderManagementItem, model: ModelManagementItem): Promise<void>;
 }

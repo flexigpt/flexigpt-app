@@ -1,30 +1,6 @@
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
-import type {
-	ModelListItem,
-	ModelProviderListItem,
-	ModelProviderView,
-	ModelView,
-	ProviderAPIKeyStatus,
-} from '@/appsdk/models/model';
-import type { UIModelOption } from '@/appsdk/uispec/ui_model';
-
-/**
- * Provider data used by a management page.
- */
-export interface ModelProviderManagementItem {
-	list: ModelProviderListItem;
-	view: ModelProviderView;
-	apiKey: ProviderAPIKeyStatus;
-}
-
-/**
- * Model data used by a management page.
- */
-export interface ModelManagementItem {
-	list: ModelListItem;
-	view: ModelView;
-	provider?: ModelProviderManagementItem;
-}
+import type { ModelCatalog } from '@/appsdk/models/model_app_interface';
+import type { ModelManagementItem, ModelProviderManagementItem } from '@/appsdk/models/model_management_interface';
 
 /**
  * Initial state for the Model management page.
@@ -41,9 +17,9 @@ export interface ModelManagementSnapshot {
  */
 export interface IModelManagementPageAPI {
 	/**
-	 * Clears the cached runnable Model catalog.
+	 * Refreshes the runnable Model catalog.
 	 */
-	invalidateCatalog(): void;
+	refreshModelCatalog(): Promise<ModelCatalog>;
 
 	/**
 	 * Loads Providers, Models, credentials status, and default Provider state.
@@ -54,10 +30,4 @@ export interface IModelManagementPageAPI {
 	 * Resolves a Model capability target for management inspection.
 	 */
 	resolveMappedModelTarget(target: CapabilityTarget): Promise<ModelManagementItem>;
-
-	/**
-	 * Projects a management Model item into a runnable UI option when the
-	 * Model and its Provider are currently executable.
-	 */
-	getModelOption(model: ArtifactRef): Promise<UIModelOption | undefined>;
 }

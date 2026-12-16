@@ -264,7 +264,6 @@ const tsRules: DummyRuleMap = {
 	'typescript/no-empty-interface': 'error',
 	'typescript/no-inferrable-types': 'error',
 	'typescript/no-unnecessary-qualifier': 'error',
-	'typescript/parameter-properties': 'error',
 	'typescript/prefer-find': 'error',
 	'typescript/prefer-function-type': 'error',
 	'typescript/prefer-reduce-type-parameter': 'error',
@@ -272,6 +271,7 @@ const tsRules: DummyRuleMap = {
 	'typescript/prefer-string-starts-ends-with': 'error',
 	'typescript/unified-signatures': 'error',
 
+	'typescript/parameter-properties': 'off',
 	'typescript/array-type': 'off',
 	'typescript/dot-notation': 'off',
 	'typescript/method-signature-style': 'off',

@@ -3,8 +3,9 @@ import { mergeModelCapabilities } from '@/lib/model_capability_helpers';
 import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 
 import { ModelCatalogUnavailableError } from '@/apis/model_catalog_error';
+import { isModelProviderRunnable, isModelRunnable } from '@/apis/model_management_page';
 
-import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
+import type { ArtifactRef, CapabilityTarget, StoreArtifact } from '@/appsdk/artifacts/artifact';
 import type { CacheControl, ModelParam, OutputParam, ReasoningParam } from '@/appsdk/models/inference';
 import type {
 	DefaultModelSelection,
@@ -18,19 +19,19 @@ import type {
 	ModelDefaults,
 	ModelListItem,
 	ModelOutputDefaults,
-	ModelProviderDocument,
 	ModelProviderListItem,
 	ModelProviderView,
 	ModelView,
 	ProviderAPIKeyStatus,
 	SaveModelSettingsRequest,
 	SaveProviderSettingsRequest,
+	SetProviderAPIKeyRequest,
 } from '@/appsdk/models/model';
 import type { IModelAggregateAPI, IModelStoreAPI } from '@/appsdk/models/old_model_app_interface';
 import type { UIModelOption } from '@/appsdk/uispec/ui_model';
-import { ArtifactState, CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
+import { CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
 import { DefaultModelParams } from '@/appsdk/models/inference';
-import { ModelAuthenticationMode, ModelLookupScope } from '@/appsdk/models/model';
+import { ModelLookupScope } from '@/appsdk/models/model';
 import { getProviderSDKType } from '@/appsdk/models/provider_sdk';
 
 export interface ModelProviderManagementItem {
@@ -57,18 +58,6 @@ export interface ModelCatalog {
 
 export function modelRefEqual(left: ArtifactRef | undefined, right: ArtifactRef | undefined): boolean {
 	return left?.rootID === right?.rootID && left?.artifactID === right?.artifactID;
-}
-
-function providerRequiresAPIKey(document: ModelProviderDocument): boolean {
-	return (document.authentication?.mode ?? ModelAuthenticationMode.APIKeyHeader) !== ModelAuthenticationMode.None;
-}
-
-export function isModelProviderRunnable(provider: ModelProviderManagementItem): boolean {
-	if (provider.list.state !== ArtifactState.Available || !provider.list.enabled) {
-		return false;
-	}
-
-	return !providerRequiresAPIKey(provider.view.document) || provider.apiKey.configured;
 }
 
 function resolveProvider(
@@ -104,15 +93,6 @@ export function isProviderDefaultModel(provider: ModelProviderManagementItem, mo
 	}
 
 	return !model.list.builtIn && model.list.ref.rootID === provider.list.ref.rootID;
-}
-
-export function isModelRunnable(model: ModelManagementItem): boolean {
-	return (
-		model.list.state === ArtifactState.Available &&
-		model.list.enabled &&
-		model.provider !== undefined &&
-		isModelProviderRunnable(model.provider)
-	);
 }
 
 function mergeDefaults(baseDefaults?: ModelDefaults, overrideDefaults?: ModelDefaults): ModelDefaults | undefined {
@@ -412,33 +392,35 @@ export class ModelManagementAPI {
 		this.invalidateCatalog();
 	}
 
-	async setProviderEnabled(ref: ArtifactRef, expectedProviderRevision: number, enabled: boolean): Promise<void> {
-		await this.aggregate.setProviderEnabled(ref, expectedProviderRevision, enabled);
-		this.invalidateCatalog();
-	}
-
-	async setProviderAPIKey(
+	async setProviderEnabled(
 		ref: ArtifactRef,
 		expectedProviderRevision: number,
-		expectedAPIKeyRevision: number,
-		apiKey: string
-	): Promise<void> {
-		await this.aggregate.setProviderAPIKey({
-			provider: ref,
-			expectedProviderRevision,
-			expectedAPIKeyRevision,
-			apiKey,
+		enabled: boolean
+	): Promise<StoreArtifact> {
+		const artifact = await this.aggregate.setProviderEnabled(ref, expectedProviderRevision, enabled);
+		this.invalidateCatalog();
+		return artifact;
+	}
+
+	async setProviderAPIKey(req: SetProviderAPIKeyRequest): Promise<ProviderAPIKeyStatus> {
+		const r = await this.aggregate.setProviderAPIKey({
+			provider: req.provider,
+			expectedProviderRevision: req.expectedProviderRevision,
+			expectedAPIKeyRevision: req.expectedAPIKeyRevision,
+			apiKey: req.apiKey,
 		});
 		this.invalidateCatalog();
+		return r;
 	}
 
 	async clearProviderAPIKey(
 		ref: ArtifactRef,
 		expectedProviderRevision: number,
 		expectedAPIKeyRevision: number
-	): Promise<void> {
-		await this.aggregate.clearProviderAPIKey(ref, expectedProviderRevision, expectedAPIKeyRevision);
+	): Promise<ProviderAPIKeyStatus> {
+		const r = await this.aggregate.clearProviderAPIKey(ref, expectedProviderRevision, expectedAPIKeyRevision);
 		this.invalidateCatalog();
+		return r;
 	}
 
 	async setProviderDefaultModel(provider: ModelProviderManagementItem, model: ModelManagementItem): Promise<void> {
@@ -476,9 +458,10 @@ export class ModelManagementAPI {
 		this.invalidateCatalog();
 	}
 
-	async setModelEnabled(ref: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<void> {
-		await this.store.setModelEnabled(ref, expectedRevision, enabled);
+	async setModelEnabled(ref: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<StoreArtifact> {
+		const artifact = await this.store.setModelEnabled(ref, expectedRevision, enabled);
 		this.invalidateCatalog();
+		return artifact;
 	}
 
 	/*

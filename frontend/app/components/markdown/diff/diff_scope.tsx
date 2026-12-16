@@ -94,7 +94,6 @@ export class MessageDiffStore {
 	public constructor(
 		isBusy: boolean,
 		targetsReady: boolean,
-		// oxlint-disable-next-line typescript/parameter-properties
 		public readonly cacheKey = ''
 	) {
 		this.snapshot = {

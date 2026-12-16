@@ -1,3 +1,5 @@
+import type { PortableSource } from '@/lib/shareable_source';
+
 import type { ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/artifacts/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
@@ -9,17 +11,11 @@ import type {
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/plugin';
 import type {
-	ManagedMCPCreateRequest,
-	ManagedMCPCreateResult,
-	ManagedMCPPolicyUpsertRequest,
-	ManagedMCPPolicyUpsertResult,
-	ManagedMCPReplaceRequest,
-	ManagedMCPReplaceResult,
+	MCPAuthSettings,
 	MCPPluginView,
 	MCPPolicyListItem,
 	MCPPolicyView,
-	MCPServerData,
-	MCPServerDetails,
+	MCPServerDocument,
 	MCPServerDraft,
 	MCPServerListItem,
 	MCPServerSecretsView,
@@ -28,7 +24,7 @@ import type {
 	MCPSettings,
 	MCPSetupSubmissionValue,
 } from '@/appsdk/mcps/mcp';
-import type { ModelManagementItem } from '@/appsdk/models/model_management_page_interface';
+import type { ModelManagementItem } from '@/appsdk/models/model_management_interface';
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
 
 /**
@@ -44,17 +40,11 @@ export interface IMCPManagementAPI {
 
 	getMCPPlugin(plugin: ArtifactRef): Promise<MCPPluginView>;
 
-	exportMCPPluginSource(plugin: ArtifactRef): Promise<{
-		content: string;
-		suggestedFileName: string;
-		format: string;
-	}>;
+	exportMCPPluginSource(plugin: ArtifactRef): Promise<PortableSource<Record<string, unknown>>>;
 
 	getMCPPolicy(policy: ArtifactRef): Promise<MCPPolicyView>;
 
 	getMCPServerSecrets(server: ArtifactRef): Promise<MCPServerSecretsView>;
-
-	getMCPSettings(): Promise<MCPSettings>;
 
 	addMCPPluginMember(request: AddPluginMemberRequest): Promise<PluginView>;
 
@@ -76,11 +66,7 @@ export interface IMCPManagementAPI {
 
 	getMCPServer(server: ArtifactRef, plugin: ArtifactRef): Promise<MCPServerView>;
 
-	exportMCPServerSource(server: ArtifactRef): Promise<{
-		content: string;
-		suggestedFileName: string;
-		format: string;
-	}>;
+	exportMCPServerSource(server: ArtifactRef): Promise<PortableSource<MCPServerDocument>>;
 
 	saveMCPServer(
 		plugin: MCPPluginView,
@@ -98,31 +84,13 @@ export interface IMCPManagementAPI {
 
 	getMCPServerSetup(server: ArtifactRef): Promise<MCPServerSetupView>;
 
-	getMCPServerDetails(server: ArtifactRef): Promise<MCPServerDetails>;
-
-	createMCPServer(request: ManagedMCPCreateRequest): Promise<ManagedMCPCreateResult>;
-
-	updateMCPServer(request: ManagedMCPReplaceRequest): Promise<ManagedMCPReplaceResult>;
-
-	deleteMCPServerArtifact(server: ArtifactRef, expectedRevision: number): Promise<void>;
-
-	saveMCPPolicy(request: ManagedMCPPolicyUpsertRequest): Promise<ManagedMCPPolicyUpsertResult>;
-
-	deleteMCPPolicy(policy: ArtifactRef, expectedRevision: number): Promise<void>;
-
-	saveMCPServerSettings(
-		server: ArtifactRef,
-		expectedSettingsRevision: number,
-		data: MCPServerData
-	): Promise<MCPServerDetails>;
-
-	setMCPServerSecret(server: ArtifactRef, input: string, secret: string): Promise<MCPServerDetails>;
-
-	clearMCPServerSecret(server: ArtifactRef, input: string): Promise<MCPServerDetails>;
+	getMCPSettings(): Promise<MCPSettings>;
 
 	resolveToolTarget(target: CapabilityTarget): Promise<ResolvedToolView>;
 
 	resolveMappedModelTarget(target: CapabilityTarget): Promise<ModelManagementItem>;
 
 	listMCPPolicies(rootID: ArtifactRootID): Promise<MCPPolicyListItem[]>;
+
+	saveMCPSettings(expectedRevision: number, settings: MCPAuthSettings): Promise<MCPSettings>;
 }

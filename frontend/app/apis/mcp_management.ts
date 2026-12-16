@@ -10,7 +10,7 @@ import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 
 import type { ModelManagementAPI, ModelManagementItem } from '@/apis/model_management';
 
-import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
+import type { ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/artifacts/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
 	AddPluginMemberRequest,
@@ -31,6 +31,7 @@ import type {
 	MCPHTTPSecretDraft,
 	MCPPluginView,
 	MCPPolicy,
+	MCPPolicyListItem,
 	MCPPromptRef,
 	MCPReadResourceResponseBody,
 	MCPResourceRef,
@@ -745,6 +746,10 @@ export class MCPManagementAPI {
 
 	async listMCPServersForManagement(): Promise<MCPServerListItem[]> {
 		return this.collectPages(pageToken => this.store.listMCPServersPage(MANAGEMENT_PAGE_SIZE, pageToken));
+	}
+
+	listMCPPolicies(rootID: ArtifactRootID): Promise<MCPPolicyListItem[]> {
+		return this.store.listMCPPolicies(rootID);
 	}
 
 	async listMCPPlugins(): Promise<MCPPluginView[]> {

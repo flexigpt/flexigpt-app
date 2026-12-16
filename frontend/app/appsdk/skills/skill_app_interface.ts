@@ -13,6 +13,7 @@ import type {
 	SkillArgument,
 	SkillDocumentInput,
 	SkillResourceInfo,
+	StoreSkillListItem,
 } from '@/appsdk/skills/skill';
 
 /**
@@ -121,10 +122,7 @@ export interface ISkillAppAPI {
 	/**
 	 * Renders one simple instruction Skill into a reusable instruction source.
 	 */
-	prepareInstructionSource(
-		skill: ArtifactRef,
-		expectedRevision: number
-	): Promise<{
+	prepareInstructionSource(skill: StoreSkillListItem): Promise<{
 		text: string;
 		tags?: string[];
 	}>;

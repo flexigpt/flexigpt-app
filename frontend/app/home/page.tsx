@@ -8,7 +8,7 @@ import { useTitleBarContent } from '@/hooks/use_title_bar';
 import type { AgentCatalogOption } from '@/apis/agent_management';
 import type { ModelManagementSnapshot } from '@/apis/model_management';
 import { agentManagementAPI, modelManagementAPI } from '@/apis/baseapi';
-import { isModelProviderRunnable, isModelRunnable } from '@/apis/model_management';
+import { isModelProviderRunnable, isModelRunnable } from '@/apis/model_management_page';
 
 import { PageFrame } from '@/components/page_frame';
 

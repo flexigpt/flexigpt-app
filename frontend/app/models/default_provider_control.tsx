@@ -1,5 +1,5 @@
 import type { ModelProviderManagementItem } from '@/apis/model_management';
-import { isModelProviderRunnable } from '@/apis/model_management';
+import { isModelProviderRunnable } from '@/apis/model_management_page';
 
 import { Dropdown } from '@/components/dropdown';
 

@@ -30,16 +30,9 @@ export interface AgentManagementPageData {
  */
 export interface IAgentManagementPageAPI {
 	/**
-	 * Clears cached Agent catalog data.
-	 *
-	 * A later catalog read obtains current management state.
+	 * Refreshes Agent catalog data used by management controls.
 	 */
-	invalidateAgentCatalog(): void;
-
-	/**
-	 * Preloads Agent catalog data used by management controls.
-	 */
-	preloadAgentCatalog(force?: boolean): Promise<void>;
+	refreshAgentCatalog(): Promise<void>;
 
 	/**
 	 * Loads the initial Agent management page model.

@@ -21,6 +21,11 @@ export interface IModelAppAPI {
 	getCatalog(): Promise<ModelCatalog>;
 
 	/**
+	 * Refreshes the runnable Model catalog.
+	 */
+	refreshCatalog(): Promise<ModelCatalog>;
+
+	/**
 	 * Resolves the durable default Model selection used by Session and
 	 * Workflow commands.
 	 */

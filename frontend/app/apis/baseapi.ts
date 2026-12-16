@@ -2,53 +2,64 @@ import { setChatTraceBackendLogger } from '@/lib/chat_trace';
 import { IS_WAILS_PLATFORM } from '@/lib/features';
 import { setFrontendErrorLogger } from '@/lib/frontend_error_reporter';
 
-import type { IBackendAPI } from '@/apis/backend_interface';
-import { AgentManagementAPI } from '@/apis/agent_management';
-import { MCPManagementAPI } from '@/apis/mcp_management';
-import { ModelManagementAPI } from '@/apis/model_management';
-import { SkillManagementAPI } from '@/apis/skill_management';
-import { ToolManagementAPI } from '@/apis/tool_management';
-import { WailsAgentStoreAPI } from '@/apis/wailsapi/agent_store';
+import { AgentManagementPageProjection } from '@/apis/agent_management_page';
+import { MCPManagementPageProjection } from '@/apis/mcp_management_page';
+import { ModelManagementPageProjection } from '@/apis/model_management_page';
+import { SkillManagementPageProjection } from '@/apis/skill_management_page';
+import { ToolManagementPageProjection } from '@/apis/tool_management_page';
 import { WailsAttachmentAPI } from '@/apis/wailsapi/attachment';
 import { WailsAttachmentsDropAPI } from '@/apis/wailsapi/attachmentsdrop';
 import { WailsBackendAPI } from '@/apis/wailsapi/backend';
 import { WailsLogger } from '@/apis/wailsapi/logger';
-import { WailsMCPAggregateAPI } from '@/apis/wailsapi/mcp_aggregate';
-import { WailsMCPRuntimeAPI } from '@/apis/wailsapi/mcp_runtime';
-import { WailsMCPStoreAPI } from '@/apis/wailsapi/mcp_store';
-import { WailsModelAggregateAPI } from '@/apis/wailsapi/model_aggregate';
-import { WailsModelStoreAPI } from '@/apis/wailsapi/model_store';
+import {
+	listWorkflowTargetCandidatesFromAppAPIs,
+	WailsAgentAppAPI,
+	WailsMCPAppAPI,
+	WailsModelAppAPI,
+	WailsSkillAppAPI,
+	WailsToolAppAPI,
+	WailsWorkflowSessionAppAPI,
+	WailsWorkspaceAppAPI,
+} from '@/apis/wailsapi/sdk_app';
+import {
+	WailsAgentManagementAPI,
+	WailsMCPManagementAPI,
+	WailsModelManagementAPI,
+	WailsSkillManagementAPI,
+	WailsToolManagementAPI,
+	WailsWorkspaceManagementAPI,
+} from '@/apis/wailsapi/sdk_management';
 import { WailsSettingStoreAPI } from '@/apis/wailsapi/settingstore';
-import { WailsSkillAggregateAPI } from '@/apis/wailsapi/skill_aggregate';
-import { WailsSkillStoreAPI } from '@/apis/wailsapi/skill_store';
 import { WailsTextStoreAPI } from '@/apis/wailsapi/text_store';
-import { WailsToolStoreAPI } from '@/apis/wailsapi/tool_store';
 import { WailsWorkflowSessionAPI } from '@/apis/wailsapi/workflowsession_runtime';
-import { WailsWorkspaceRuntimeAPI } from '@/apis/wailsapi/workspace_runtime';
-import { WailsWorkspaceStoreAPI } from '@/apis/wailsapi/workspace_store';
-import { WorkflowSessionManagementAPI } from '@/apis/workflowsession_management';
-import { WorkspaceManagementAPI } from '@/apis/workspace_management';
+import { WorkspaceManagementPageProjection } from '@/apis/workspace_management_page';
 
 import type { ISettingStoreAPI } from '@/components/settings/setting_store_interface';
 
-import type { IAttachmentAPI, IAttachmentsDropAPI, ITextStoreAPI } from '@/appsdk/contexts/old_context_app_interface';
 import type { ILogger } from '@/appsdk/logs/log_app_interface';
 import type { IWorkflowSessionTransportAPI } from '@/appsdk/sessions/old_session_app_interface';
+import { AppAPI, setAppAPI } from '@/appsdk/appapi';
+import { ManagementAPI, setManagementAPI } from '@/appsdk/managementapi';
+import { ManagementPageAPI, setManagementPageAPI } from '@/appsdk/managementpageapi';
 
 interface FrontendAPIs {
 	backendLogAPI: ILogger;
-	attachmentsDropAPI: IAttachmentsDropAPI;
-	attachmentAPI: IAttachmentAPI;
-	backendAPI: IBackendAPI;
+	attachmentsDropAPI: WailsAttachmentsDropAPI;
+	attachmentAPI: WailsAttachmentAPI;
+	backendAPI: WailsBackendAPI;
 	settingstoreAPI: ISettingStoreAPI;
-	modelManagementAPI: ModelManagementAPI;
-	toolManagementAPI: ToolManagementAPI;
-	skillManagementAPI: SkillManagementAPI;
-	mcpManagementAPI: MCPManagementAPI;
-	workspaceManagementAPI: WorkspaceManagementAPI;
-	agentManagementAPI: AgentManagementAPI;
-	workflowSessionManagementAPI: WorkflowSessionManagementAPI;
-	textStoreAPI: ITextStoreAPI;
+	modelManagementAPI: WailsModelManagementAPI;
+	toolManagementAPI: WailsToolManagementAPI;
+	skillManagementAPI: WailsSkillManagementAPI;
+	mcpManagementAPI: WailsMCPManagementAPI;
+	workspaceManagementAPI: WailsWorkspaceManagementAPI;
+	agentManagementAPI: WailsAgentManagementAPI;
+	workflowSessionManagementAPI: WailsWorkflowSessionAppAPI;
+	textStoreAPI: WailsTextStoreAPI;
+
+	appAPI: AppAPI;
+	managementAPI: ManagementAPI;
+	managementPageAPI: ManagementPageAPI;
 }
 
 function createFrontendAPIs(): FrontendAPIs {
@@ -65,48 +76,77 @@ function createFrontendAPIs(): FrontendAPIs {
 	const attachmentsDropAPI = new WailsAttachmentsDropAPI();
 
 	const workflowSessionTransport: IWorkflowSessionTransportAPI = new WailsWorkflowSessionAPI();
-	const workflowSessionManagementAPI = new WorkflowSessionManagementAPI(workflowSessionTransport);
 
-	const modelStoreAPI = new WailsModelStoreAPI();
-	const modelAggregateAPI = new WailsModelAggregateAPI();
-	const modelManagementAPI = new ModelManagementAPI(modelStoreAPI, modelAggregateAPI);
+	const modelManagementAPI = new WailsModelManagementAPI();
+	const toolManagementAPI = new WailsToolManagementAPI();
+	const agentManagementAPI = new WailsAgentManagementAPI();
 
-	const toolStoreAPI = new WailsToolStoreAPI();
-	const toolManagementAPI = new ToolManagementAPI(toolStoreAPI);
+	const modelAppAPI = new WailsModelAppAPI(modelManagementAPI, workflowSessionTransport);
+	const toolAppAPI = new WailsToolAppAPI(toolManagementAPI);
+	const agentAppAPI = new WailsAgentAppAPI(agentManagementAPI);
 
-	const skillStoreAPI = new WailsSkillStoreAPI();
-	const skillAggregateAPI = new WailsSkillAggregateAPI();
-	const skillManagementAPI = new SkillManagementAPI(
-		skillStoreAPI,
-		skillAggregateAPI,
+	const skillManagementAPI = new WailsSkillManagementAPI(
 		toolManagementAPI,
 		modelManagementAPI,
-		workflowSessionManagementAPI
+		workflowSessionTransport
+	);
+	const skillAppAPI = new WailsSkillAppAPI(skillManagementAPI);
+
+	const mcpManagementAPI = new WailsMCPManagementAPI(toolManagementAPI, modelManagementAPI);
+	const mcpAppAPI = new WailsMCPAppAPI(mcpManagementAPI);
+
+	const workspaceManagementAPI = new WailsWorkspaceManagementAPI(toolManagementAPI, modelManagementAPI);
+	const workspaceAppAPI = new WailsWorkspaceAppAPI(workspaceManagementAPI);
+
+	const workflowSessionManagementAPI = new WailsWorkflowSessionAppAPI(workflowSessionTransport, () =>
+		listWorkflowTargetCandidatesFromAppAPIs({
+			agents: agentAppAPI,
+			models: modelAppAPI,
+			tools: toolAppAPI,
+			mcp: mcpAppAPI,
+			listWorkflowOptions: () => workflowSessionTransport.listWorkflowOptions(),
+		})
 	);
 
-	const mcpStoreAPI = new WailsMCPStoreAPI();
-	const mcpRuntimeAPI = new WailsMCPRuntimeAPI();
-	const mcpAggregateAPI = new WailsMCPAggregateAPI();
-	const mcpManagementAPI = new MCPManagementAPI(
-		mcpStoreAPI,
-		mcpAggregateAPI,
-		mcpRuntimeAPI,
-		toolManagementAPI,
-		modelManagementAPI
-	);
-
-	const agentStoreAPI = new WailsAgentStoreAPI();
 	const textStoreAPI = new WailsTextStoreAPI();
-	const agentManagementAPI = new AgentManagementAPI(agentStoreAPI);
 
-	const workspaceStoreAPI = new WailsWorkspaceStoreAPI();
-	const workspaceRuntimeAPI = new WailsWorkspaceRuntimeAPI();
-	const workspaceManagementAPI = new WorkspaceManagementAPI(
-		workspaceStoreAPI,
-		workspaceRuntimeAPI,
-		toolManagementAPI,
-		modelManagementAPI
-	);
+	const appAPI = new AppAPI({
+		backend: backendAPI,
+		logger: backendLogAPI,
+		agents: agentAppAPI,
+		models: modelAppAPI,
+		tools: toolAppAPI,
+		skills: skillAppAPI,
+		mcp: mcpAppAPI,
+		workspaces: workspaceAppAPI,
+		text: textStoreAPI,
+		attachments: attachmentAPI,
+		attachmentDrops: attachmentsDropAPI,
+		sessions: workflowSessionManagementAPI,
+	});
+
+	const managementAPI = new ManagementAPI({
+		settings: settingstoreAPI,
+		agents: agentManagementAPI,
+		models: modelManagementAPI,
+		tools: toolManagementAPI,
+		skills: skillManagementAPI,
+		mcp: mcpManagementAPI,
+		workspaces: workspaceManagementAPI,
+	});
+
+	const managementPageAPI = new ManagementPageAPI({
+		agents: new AgentManagementPageProjection(managementAPI.agents, appAPI.agents),
+		models: new ModelManagementPageProjection(managementAPI.models, appAPI.models),
+		tools: new ToolManagementPageProjection(managementAPI.tools, appAPI.tools),
+		skills: new SkillManagementPageProjection(managementAPI.skills, appAPI.skills),
+		mcp: new MCPManagementPageProjection(managementAPI.mcp),
+		workspaces: new WorkspaceManagementPageProjection(managementAPI.workspaces),
+	});
+
+	setAppAPI(appAPI);
+	setManagementAPI(managementAPI);
+	setManagementPageAPI(managementPageAPI);
 
 	return {
 		backendLogAPI,
@@ -122,6 +162,9 @@ function createFrontendAPIs(): FrontendAPIs {
 		agentManagementAPI,
 		workflowSessionManagementAPI,
 		textStoreAPI,
+		appAPI,
+		managementAPI,
+		managementPageAPI,
 	};
 }
 
@@ -143,3 +186,10 @@ export const workspaceManagementAPI = frontendAPIs.workspaceManagementAPI;
 export const agentManagementAPI = frontendAPIs.agentManagementAPI;
 export const workflowSessionManagementAPI = frontendAPIs.workflowSessionManagementAPI;
 export const textStoreAPI = frontendAPIs.textStoreAPI;
+
+/** @public */
+export const appAPI = frontendAPIs.appAPI;
+/** @public */
+export const managementAPI = frontendAPIs.managementAPI;
+/** @public */
+export const managementPageAPI = frontendAPIs.managementPageAPI;

@@ -225,7 +225,6 @@ class DiffApplyRuntime {
 	private snapshot!: DiffApplyController;
 
 	public constructor(
-		// oxlint-disable-next-line typescript/parameter-properties
 		private readonly parsed: ParsedInteractiveDiff,
 		candidates: string[],
 		roots: string[]

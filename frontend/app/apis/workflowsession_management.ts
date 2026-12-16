@@ -31,9 +31,11 @@ import type {
 import type { ExecuteDirectToolCommand, ResolveDirectToolWaitCommand } from '@/appsdk/sessions/base_tool';
 import type { IWorkflowSessionTransportAPI } from '@/appsdk/sessions/old_session_app_interface';
 import type {
+	ListWorkflowExecutionsRequest,
 	ListWorkflowSessionsRequest,
 	SearchWorkflowSessionsRequest,
 	SemanticSessionExport,
+	WorkflowExecutionListItem,
 	WorkflowSessionPage,
 } from '@/appsdk/sessions/store';
 import type {
@@ -51,11 +53,13 @@ import type {
 	WorkflowPauseExecutionCommand,
 	WorkflowPreparationRequest,
 	WorkflowPreparationSummary,
+	WorkflowProjection,
 	WorkflowPublishExecutionResultCommand,
 	WorkflowRemoveTriggerRegistrationCommand,
 	WorkflowResolveWaitCommand,
 	WorkflowResumeExecutionCommand,
 	WorkflowRetryWorkItemCommand,
+	WorkflowSession,
 	WorkflowSessionCommandMeta,
 	WorkflowSessionCommandReceipt,
 	WorkflowSessionCreateCommand,
@@ -854,6 +858,18 @@ export class WorkflowSessionManagementAPI {
 
 	readExecution(sessionID: SessionID, executionID: WorkflowExecutionID): Promise<WorkflowExecution> {
 		return this.api.readWorkflowExecution(sessionID, executionID);
+	}
+
+	readWorkflow(sessionID: SessionID): Promise<WorkflowProjection> {
+		return this.api.readWorkflow(sessionID);
+	}
+
+	readWorkflowSession(sessionID: SessionID): Promise<WorkflowSession> {
+		return this.api.readWorkflowSession(sessionID);
+	}
+
+	listWorkflowExecutions(request: ListWorkflowExecutionsRequest): Promise<WorkflowExecutionListItem[]> {
+		return this.api.listWorkflowExecutions(request);
 	}
 
 	async listSessions(request: ListWorkflowSessionsRequest = {}): Promise<WorkflowSessionPage> {

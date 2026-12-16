@@ -46,9 +46,9 @@ export interface SkillManagementPageData {
  */
 export interface ISkillManagementPageAPI {
 	/**
-	 * Clears cached Composer Skill catalog data.
+	 * Refreshes Composer Skill catalog data used by management controls.
 	 */
-	invalidateComposerSkillsCatalog(): void;
+	refreshSkillCatalog(): Promise<void>;
 
 	/**
 	 * Loads initial Skill management page data.
