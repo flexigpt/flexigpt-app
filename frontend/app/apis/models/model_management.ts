@@ -2,9 +2,11 @@ import { mapWithConcurrency } from '@/lib/async_utils';
 import { mergeModelCapabilities } from '@/lib/model_capability_helpers';
 import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 
+import * as modelAggregate from '@/apis/models/model_aggregate';
 import { ModelCatalogUnavailableError } from '@/apis/models/model_catalog_error';
+import * as modelStore from '@/apis/models/model_store';
 
-import type { ArtifactRef, CapabilityTarget, StoreArtifact } from '@/appsdk/artifacts/artifact';
+import type { ArtifactRef, ArtifactRootID, CapabilityTarget, StoreArtifact } from '@/appsdk/artifacts/artifact';
 import type { CacheControl, ModelParam, OutputParam, ReasoningParam } from '@/appsdk/models/inference';
 import type {
 	DefaultModelSelection,
@@ -26,7 +28,9 @@ import type {
 	SaveProviderSettingsRequest,
 	SetProviderAPIKeyRequest,
 } from '@/appsdk/models/model';
-import type { IModelAggregateAPI, IModelStoreAPI } from '@/appsdk/models/old_model_app_interface';
+import type { IModelAppAPI } from '@/appsdk/models/model_app_interface';
+import type { IModelManagementAPI } from '@/appsdk/models/model_management_interface';
+import type { IModelManagementPageAPI } from '@/appsdk/models/model_management_page_interface';
 import type { UIModelOption } from '@/appsdk/uispec/ui_model';
 import { ArtifactState, CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
 import { DefaultModelParams } from '@/appsdk/models/inference';
@@ -271,15 +275,8 @@ function modelOptionFromItem(item: ModelManagementItem): UIModelOption {
 	};
 }
 
-export class ModelManagementAPI {
+export class ModelManagementAPI implements IModelAppAPI, IModelManagementAPI, IModelManagementPageAPI {
 	private readonly catalog = createSharedAsyncCatalog<ModelCatalog>(() => this.loadCatalog());
-	private readonly store: IModelStoreAPI;
-	private readonly aggregate: IModelAggregateAPI;
-
-	constructor(store: IModelStoreAPI, aggregate: IModelAggregateAPI) {
-		this.store = store;
-		this.aggregate = aggregate;
-	}
 
 	invalidateCatalog(): void {
 		this.catalog.invalidate();
@@ -290,20 +287,24 @@ export class ModelManagementAPI {
 	}
 
 	async refreshCatalog(): Promise<ModelCatalog> {
-		return this.catalog.load(false);
+		return this.catalog.load(true);
+	}
+
+	async refreshModelCatalog(): Promise<ModelCatalog> {
+		return this.catalog.load(true);
 	}
 
 	async loadSnapshot(): Promise<ModelManagementSnapshot> {
 		const [providerList, modelList, defaultProvider] = await Promise.all([
-			this.store.listProviders(),
-			this.store.listModels(),
-			this.aggregate.getDefaultProvider().catch(() => undefined),
+			modelStore.listProviders(),
+			modelStore.listModels(),
+			modelAggregate.getDefaultProvider().catch(() => undefined),
 		]);
 
 		const providers = await mapWithConcurrency(providerList, 8, async list => {
 			const [view, apiKey] = await Promise.all([
-				this.store.getProvider(list.ref),
-				this.store.getProviderAPIKeyStatus(list.ref),
+				modelStore.getProvider(list.ref),
+				modelStore.getProviderAPIKeyStatus(list.ref),
 			]);
 
 			return {
@@ -315,7 +316,7 @@ export class ModelManagementAPI {
 
 		const modelsWithoutProvider = await mapWithConcurrency(modelList, 8, async list => ({
 			list,
-			view: await this.store.getModel(list.ref),
+			view: await modelStore.getModel(list.ref),
 		}));
 
 		const models = modelsWithoutProvider.map(model => ({
@@ -330,36 +331,36 @@ export class ModelManagementAPI {
 		};
 	}
 
-	listProviders(): Promise<ModelProviderListItem[]> {
-		return this.store.listProviders();
+	listProviders(rootID?: ArtifactRootID): Promise<ModelProviderListItem[]> {
+		return modelStore.listProviders(rootID);
 	}
 
-	listModels(): Promise<ModelListItem[]> {
-		return this.store.listModels();
+	listModels(rootID?: ArtifactRootID): Promise<ModelListItem[]> {
+		return modelStore.listModels(rootID);
 	}
 
 	getProvider(ref: ArtifactRef): Promise<ModelProviderView> {
-		return this.store.getProvider(ref);
+		return modelStore.getProvider(ref);
 	}
 
 	getModel(ref: ArtifactRef): Promise<ModelView> {
-		return this.store.getModel(ref);
+		return modelStore.getModel(ref);
 	}
 
 	getProviderAPIKeyStatus(ref: ArtifactRef): Promise<ProviderAPIKeyStatus> {
-		return this.store.getProviderAPIKeyStatus(ref);
+		return modelStore.getProviderAPIKeyStatus(ref);
 	}
 
 	getDefaultProvider(): Promise<ArtifactRef | undefined> {
-		return this.aggregate.getDefaultProvider();
+		return modelAggregate.getDefaultProvider();
 	}
 
 	getDefaultModel(): Promise<DefaultModelSelection> {
-		return this.aggregate.getDefaultModel();
+		return modelAggregate.getDefaultModel();
 	}
 
 	async saveProviderSettings(request: SaveProviderSettingsRequest): Promise<ModelProviderView> {
-		const value = await this.aggregate.saveProviderSettings(request);
+		const value = await modelAggregate.saveProviderSettings(request);
 		this.invalidateCatalog();
 		return value;
 	}
@@ -369,13 +370,13 @@ export class ModelManagementAPI {
 		expectedProviderRevision: number,
 		expectedSettingsRevision: number
 	): Promise<ModelProviderView> {
-		const value = await this.aggregate.resetProviderSettings(ref, expectedProviderRevision, expectedSettingsRevision);
+		const value = await modelAggregate.resetProviderSettings(ref, expectedProviderRevision, expectedSettingsRevision);
 		this.invalidateCatalog();
 		return value;
 	}
 
 	async saveModelSettings(request: SaveModelSettingsRequest): Promise<ModelView> {
-		const value = await this.store.saveModelSettings(request);
+		const value = await modelStore.saveModelSettings(request);
 		this.invalidateCatalog();
 		return value;
 	}
@@ -385,34 +386,34 @@ export class ModelManagementAPI {
 		expectedModelRevision: number,
 		expectedSettingsRevision: number
 	): Promise<ModelView> {
-		const value = await this.store.resetModelSettings(ref, expectedModelRevision, expectedSettingsRevision);
+		const value = await modelStore.resetModelSettings(ref, expectedModelRevision, expectedSettingsRevision);
 		this.invalidateCatalog();
 		return value;
 	}
 
 	async setDefaultProvider(provider?: ArtifactRef): Promise<void> {
 		if (provider) {
-			await this.aggregate.setDefaultProvider(provider);
+			await modelAggregate.setDefaultProvider(provider);
 		} else {
-			await this.aggregate.clearDefaultProvider();
+			await modelAggregate.clearDefaultProvider();
 		}
 		this.invalidateCatalog();
 	}
 
 	async createProvider(request: ManagedProviderCreateRequest): Promise<ManagedProviderResult> {
-		const result = await this.aggregate.createProvider(request);
+		const result = await modelAggregate.createProvider(request);
 		this.invalidateCatalog();
 		return result;
 	}
 
 	async updateProvider(request: ManagedProviderReplaceRequest): Promise<ManagedProviderResult> {
-		const result = await this.aggregate.updateProvider(request);
+		const result = await modelAggregate.updateProvider(request);
 		this.invalidateCatalog();
 		return result;
 	}
 
 	async deleteProvider(ref: ArtifactRef, expectedProviderRevision: number): Promise<void> {
-		await this.aggregate.deleteProvider(ref, expectedProviderRevision);
+		await modelAggregate.deleteProvider(ref, expectedProviderRevision);
 		this.invalidateCatalog();
 	}
 
@@ -421,13 +422,13 @@ export class ModelManagementAPI {
 		expectedProviderRevision: number,
 		enabled: boolean
 	): Promise<StoreArtifact> {
-		const artifact = await this.aggregate.setProviderEnabled(ref, expectedProviderRevision, enabled);
+		const artifact = await modelAggregate.setProviderEnabled(ref, expectedProviderRevision, enabled);
 		this.invalidateCatalog();
 		return artifact;
 	}
 
 	async setProviderAPIKey(req: SetProviderAPIKeyRequest): Promise<ProviderAPIKeyStatus> {
-		const r = await this.aggregate.setProviderAPIKey({
+		const r = await modelAggregate.setProviderAPIKey({
 			provider: req.provider,
 			expectedProviderRevision: req.expectedProviderRevision,
 			expectedAPIKeyRevision: req.expectedAPIKeyRevision,
@@ -442,14 +443,14 @@ export class ModelManagementAPI {
 		expectedProviderRevision: number,
 		expectedAPIKeyRevision: number
 	): Promise<ProviderAPIKeyStatus> {
-		const r = await this.aggregate.clearProviderAPIKey(ref, expectedProviderRevision, expectedAPIKeyRevision);
+		const r = await modelAggregate.clearProviderAPIKey(ref, expectedProviderRevision, expectedAPIKeyRevision);
 		this.invalidateCatalog();
 		return r;
 	}
 
 	async setProviderDefaultModel(provider: ModelProviderManagementItem, model: ModelManagementItem): Promise<void> {
 		const settings = provider.view.settings;
-		await this.aggregate.saveProviderSettings({
+		await modelAggregate.saveProviderSettings({
 			provider: provider.list.ref,
 			expectedProviderRevision: provider.view.artifact.revision,
 			expectedSettingsRevision: settings.revision,
@@ -466,24 +467,24 @@ export class ModelManagementAPI {
 	}
 
 	async createModel(request: ManagedModelCreateRequest): Promise<ManagedModelResult> {
-		const result = await this.store.createModel(request);
+		const result = await modelStore.createModel(request);
 		this.invalidateCatalog();
 		return result;
 	}
 
 	async updateModel(request: ManagedModelReplaceRequest): Promise<ManagedModelResult> {
-		const result = await this.store.updateModel(request);
+		const result = await modelStore.updateModel(request);
 		this.invalidateCatalog();
 		return result;
 	}
 
 	async deleteModel(ref: ArtifactRef, expectedRevision: number): Promise<void> {
-		await this.store.deleteModel(ref, expectedRevision);
+		await modelStore.deleteModel(ref, expectedRevision);
 		this.invalidateCatalog();
 	}
 
 	async setModelEnabled(ref: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<StoreArtifact> {
-		const artifact = await this.store.setModelEnabled(ref, expectedRevision, enabled);
+		const artifact = await modelStore.setModelEnabled(ref, expectedRevision, enabled);
 		this.invalidateCatalog();
 		return artifact;
 	}

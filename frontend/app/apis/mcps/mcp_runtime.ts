@@ -27,7 +27,6 @@ import type {
 	MCPServerRuntimeSnapshot,
 	MCPToolCapability,
 } from '@/appsdk/mcps/mcp';
-import type { IMCPRuntimeAPI } from '@/appsdk/mcps/old_mcp_app_interface';
 import {
 	MCPApprovalRule,
 	MCPAppVisibility,
@@ -104,108 +103,106 @@ function discoveryPageFromWails<T extends object>(value: unknown, _operation: st
 	return fromWails<MCPDiscoveryPage<T>>(value);
 }
 
-export class WailsMCPRuntimeAPI implements IMCPRuntimeAPI {
-	async cancelMCPServerAuthorization(server: MCPRuntimeServerID): Promise<boolean> {
-		return await CancelMCPServerAuthorization(server as Parameters<typeof CancelMCPServerAuthorization>[0]);
-	}
+export async function cancelMCPServerAuthorization(server: MCPRuntimeServerID): Promise<boolean> {
+	return await CancelMCPServerAuthorization(server as Parameters<typeof CancelMCPServerAuthorization>[0]);
+}
 
-	async completeMCPArgument(
-		server: MCPRuntimeServerID,
-		request: MCPCompleteArgumentRequestBody
-	): Promise<MCPCompletionResult> {
-		return (await CompleteMCPArgument(
-			server as Parameters<typeof CompleteMCPArgument>[0],
-			request as Parameters<typeof CompleteMCPArgument>[1]
-		)) as MCPCompletionResult;
-	}
+export async function completeMCPArgument(
+	server: MCPRuntimeServerID,
+	request: MCPCompleteArgumentRequestBody
+): Promise<MCPCompletionResult> {
+	return (await CompleteMCPArgument(
+		server as Parameters<typeof CompleteMCPArgument>[0],
+		request as Parameters<typeof CompleteMCPArgument>[1]
+	)) as MCPCompletionResult;
+}
 
-	async connectMCPServer(server: MCPRuntimeServerID): Promise<MCPServerRuntimeSnapshot> {
-		return runtimeSnapshotFromWails(
-			await ConnectMCPServer(server as Parameters<typeof ConnectMCPServer>[0]),
-			'ConnectMCPServer'
-		);
-	}
+export async function connectMCPServer(server: MCPRuntimeServerID): Promise<MCPServerRuntimeSnapshot> {
+	return runtimeSnapshotFromWails(
+		await ConnectMCPServer(server as Parameters<typeof ConnectMCPServer>[0]),
+		'ConnectMCPServer'
+	);
+}
 
-	async disconnectMCPServer(server: MCPRuntimeServerID): Promise<void> {
-		await DisconnectMCPServer(server as Parameters<typeof DisconnectMCPServer>[0]);
-	}
+export async function disconnectMCPServer(server: MCPRuntimeServerID): Promise<void> {
+	await DisconnectMCPServer(server as Parameters<typeof DisconnectMCPServer>[0]);
+}
 
-	async getMCPPrompt(
-		server: MCPRuntimeServerID,
-		promptName: string,
-		promptArguments: Record<string, string>
-	): Promise<MCPGetPromptResponseBody> {
-		return mcpPromptResponseFromWails(
-			await GetMCPPrompt(server as Parameters<typeof GetMCPPrompt>[0], promptName, promptArguments),
-			'GetMCPPrompt'
-		);
-	}
+export async function getMCPPrompt(
+	server: MCPRuntimeServerID,
+	promptName: string,
+	promptArguments: Record<string, string>
+): Promise<MCPGetPromptResponseBody> {
+	return mcpPromptResponseFromWails(
+		await GetMCPPrompt(server as Parameters<typeof GetMCPPrompt>[0], promptName, promptArguments),
+		'GetMCPPrompt'
+	);
+}
 
-	async listMCPServerPrompts(
-		server: MCPRuntimeServerID,
-		pageSize: number,
-		pageToken = ''
-	): Promise<MCPDiscoveryPage<MCPPromptRef>> {
-		return discoveryPageFromWails<MCPPromptRef>(
-			await ListMCPServerPrompts(server as Parameters<typeof ListMCPServerPrompts>[0], pageSize, pageToken),
-			'ListMCPServerPrompts'
-		);
-	}
+export async function listMCPServerPrompts(
+	server: MCPRuntimeServerID,
+	pageSize: number,
+	pageToken = ''
+): Promise<MCPDiscoveryPage<MCPPromptRef>> {
+	return discoveryPageFromWails<MCPPromptRef>(
+		await ListMCPServerPrompts(server as Parameters<typeof ListMCPServerPrompts>[0], pageSize, pageToken),
+		'ListMCPServerPrompts'
+	);
+}
 
-	async listMCPServerResources(
-		server: MCPRuntimeServerID,
-		pageSize: number,
-		pageToken = ''
-	): Promise<MCPDiscoveryPage<MCPResourceRef>> {
-		return discoveryPageFromWails<MCPResourceRef>(
-			await ListMCPServerResources(server as Parameters<typeof ListMCPServerResources>[0], pageSize, pageToken),
-			'ListMCPServerResources'
-		);
-	}
+export async function listMCPServerResources(
+	server: MCPRuntimeServerID,
+	pageSize: number,
+	pageToken = ''
+): Promise<MCPDiscoveryPage<MCPResourceRef>> {
+	return discoveryPageFromWails<MCPResourceRef>(
+		await ListMCPServerResources(server as Parameters<typeof ListMCPServerResources>[0], pageSize, pageToken),
+		'ListMCPServerResources'
+	);
+}
 
-	async listMCPServerResourceTemplates(
-		server: MCPRuntimeServerID,
-		pageSize: number,
-		pageToken = ''
-	): Promise<MCPDiscoveryPage<MCPResourceTemplateRef>> {
-		return discoveryPageFromWails<MCPResourceTemplateRef>(
-			await ListMCPServerResourceTemplates(
-				server as Parameters<typeof ListMCPServerResourceTemplates>[0],
-				pageSize,
-				pageToken
-			),
-			'ListMCPServerResourceTemplates'
-		);
-	}
+export async function listMCPServerResourceTemplates(
+	server: MCPRuntimeServerID,
+	pageSize: number,
+	pageToken = ''
+): Promise<MCPDiscoveryPage<MCPResourceTemplateRef>> {
+	return discoveryPageFromWails<MCPResourceTemplateRef>(
+		await ListMCPServerResourceTemplates(
+			server as Parameters<typeof ListMCPServerResourceTemplates>[0],
+			pageSize,
+			pageToken
+		),
+		'ListMCPServerResourceTemplates'
+	);
+}
 
-	async listMCPServerTools(
-		server: MCPRuntimeServerID,
-		pageSize: number,
-		pageToken = ''
-	): Promise<MCPDiscoveryPage<MCPToolCapability>> {
-		const page = discoveryPageFromWails<MCPToolCapability>(
-			await ListMCPServerTools(server as Parameters<typeof ListMCPServerTools>[0], pageSize, pageToken),
-			'ListMCPServerTools'
-		);
+export async function listMCPServerTools(
+	server: MCPRuntimeServerID,
+	pageSize: number,
+	pageToken = ''
+): Promise<MCPDiscoveryPage<MCPToolCapability>> {
+	const page = discoveryPageFromWails<MCPToolCapability>(
+		await ListMCPServerTools(server as Parameters<typeof ListMCPServerTools>[0], pageSize, pageToken),
+		'ListMCPServerTools'
+	);
 
-		page.items.forEach((tool, index) => {
-			mcpToolCapabilityFromWails(tool, `ListMCPServerTools.items[${index}]`);
-		});
+	page.items.forEach((tool, index) => {
+		mcpToolCapabilityFromWails(tool, `ListMCPServerTools.items[${index}]`);
+	});
 
-		return page;
-	}
+	return page;
+}
 
-	async readMCPResource(server: MCPRuntimeServerID, uri: string): Promise<MCPReadResourceResponseBody> {
-		return mcpReadResourceResponseFromWails(
-			await ReadMCPResource(server as Parameters<typeof ReadMCPResource>[0], uri),
-			'ReadMCPResource'
-		);
-	}
+export async function readMCPResource(server: MCPRuntimeServerID, uri: string): Promise<MCPReadResourceResponseBody> {
+	return mcpReadResourceResponseFromWails(
+		await ReadMCPResource(server as Parameters<typeof ReadMCPResource>[0], uri),
+		'ReadMCPResource'
+	);
+}
 
-	async refreshMCPServer(server: MCPRuntimeServerID): Promise<MCPServerRuntimeSnapshot> {
-		return runtimeSnapshotFromWails(
-			await RefreshMCPServer(server as Parameters<typeof RefreshMCPServer>[0]),
-			'RefreshMCPServer'
-		);
-	}
+export async function refreshMCPServer(server: MCPRuntimeServerID): Promise<MCPServerRuntimeSnapshot> {
+	return runtimeSnapshotFromWails(
+		await RefreshMCPServer(server as Parameters<typeof RefreshMCPServer>[0]),
+		'RefreshMCPServer'
+	);
 }

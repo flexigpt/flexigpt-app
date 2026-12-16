@@ -1,6 +1,5 @@
 import { Application, Browser, Window } from '@wailsio/runtime';
 
-import type { IBackendAPI } from '@/apis/backend/backend_interface';
 import { enumFromWails } from '@/apis/apiutils/transport';
 import {
 	ApplyUnifiedDiff,
@@ -46,45 +45,43 @@ function applyUnifiedDiffFromWails(value: unknown, operation: string): ApplyUnif
 	return value as ApplyUnifiedDiffOut;
 }
 
-export class WailsBackendAPI implements IBackendAPI {
-	appQuit(): void {
-		void Application.Quit();
-	}
+export function appQuit(): void {
+	void Application.Quit();
+}
 
-	appWindowMinimise(): void {
-		void Window.Minimise();
-	}
+export function appWindowMinimise(): void {
+	void Window.Minimise();
+}
 
-	appWindowToggleMaximise(): void {
-		void Window.ToggleMaximise();
-	}
+export function appWindowToggleMaximise(): void {
+	void Window.ToggleMaximise();
+}
 
-	async isAppWindowMaximised(): Promise<boolean> {
-		return await Window.IsMaximised();
-	}
+export async function isAppWindowMaximised(): Promise<boolean> {
+	return await Window.IsMaximised();
+}
 
-	async getAppVersion(): Promise<string> {
-		return await GetAppVersion();
-	}
+export async function getAppVersion(): Promise<string> {
+	return await GetAppVersion();
+}
 
-	async ping(): Promise<string> {
-		return await Ping();
-	}
+export async function ping(): Promise<string> {
+	return await Ping();
+}
 
-	async pickDirectoryPath(): Promise<string | undefined> {
-		return (await PickDirectory()) || undefined;
-	}
+export async function pickDirectoryPath(): Promise<string | undefined> {
+	return (await PickDirectory()) || undefined;
+}
 
-	async pickFilePaths(allowMultiple: boolean): Promise<string[]> {
-		return (await PickFiles(allowMultiple)) ?? [];
-	}
+export async function pickFilePaths(allowMultiple: boolean): Promise<string[]> {
+	return (await PickFiles(allowMultiple)) ?? [];
+}
 
-	openURL(url: string): void {
-		void Browser.OpenURL(url);
-	}
+export function openURL(url: string): void {
+	void Browser.OpenURL(url);
+}
 
-	async applyUnifiedDiff(args: ApplyUnifiedDiffArgs): Promise<ApplyUnifiedDiffOut> {
-		const resp = await ApplyUnifiedDiff(args as Parameters<typeof ApplyUnifiedDiff>[0]);
-		return applyUnifiedDiffFromWails(resp, 'ApplyUnifiedDiff');
-	}
+export async function applyUnifiedDiff(args: ApplyUnifiedDiffArgs): Promise<ApplyUnifiedDiffOut> {
+	const resp = await ApplyUnifiedDiff(args as Parameters<typeof ApplyUnifiedDiff>[0]);
+	return applyUnifiedDiffFromWails(resp, 'ApplyUnifiedDiff');
 }

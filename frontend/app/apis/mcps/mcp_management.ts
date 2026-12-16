@@ -7,7 +7,9 @@ import {
 } from '@/lib/shareable_source';
 import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 
-import type { ModelManagementAPI, ModelManagementItem } from '@/apis/models/model_management';
+import * as mcpAggregate from '@/apis/mcps/mcp_aggregate';
+import * as mcpRuntime from '@/apis/mcps/mcp_runtime';
+import * as mcpStore from '@/apis/mcps/mcp_store';
 
 import type { ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/artifacts/artifact';
 import type {
@@ -54,9 +56,12 @@ import type {
 	MCPToolCapability,
 	PortableSource,
 } from '@/appsdk/mcps/mcp';
-import type { IMCPAggregateAPI, IMCPRuntimeAPI, IMCPStoreAPI } from '@/appsdk/mcps/old_mcp_app_interface';
-import type { IToolTargetResolver } from '@/appsdk/tools/old_tool_app_interface';
+import type { IMCPAppAPI } from '@/appsdk/mcps/mcp_app_interface';
+import type { IMCPManagementAPI } from '@/appsdk/mcps/mcp_management_interface';
+import type { IMCPManagementPageAPI } from '@/appsdk/mcps/mcp_management_page_interface';
+import type { IModelManagementAPI, ModelManagementItem } from '@/appsdk/models/model_management_interface';
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
+import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
 import type { UIMCPRuntimeServerView } from '@/appsdk/uispec/ui_mcp';
 import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';
@@ -690,23 +695,11 @@ const buildByArtifact = (declarations: MCPComposerDeclarations[]): Map<string, M
 	return byArtifact;
 };
 
-export class MCPManagementAPI {
-	private readonly store: IMCPStoreAPI;
-	private readonly aggregate: IMCPAggregateAPI;
-	private readonly runtime: IMCPRuntimeAPI;
-	private readonly tools: IToolTargetResolver;
-	private readonly models: ModelManagementAPI;
+export class MCPManagementAPI implements IMCPAppAPI, IMCPManagementAPI, IMCPManagementPageAPI {
+	private readonly tools: IToolAppAPI;
+	private readonly models: IModelManagementAPI;
 
-	constructor(
-		store: IMCPStoreAPI,
-		aggregate: IMCPAggregateAPI,
-		runtime: IMCPRuntimeAPI,
-		tools: IToolTargetResolver,
-		models: ModelManagementAPI
-	) {
-		this.store = store;
-		this.aggregate = aggregate;
-		this.runtime = runtime;
+	constructor(tools: IToolAppAPI, models: IModelManagementAPI) {
 		this.tools = tools;
 		this.models = models;
 	}
@@ -741,15 +734,15 @@ export class MCPManagementAPI {
 	}
 
 	async listMCPPluginsForManagement(): Promise<PluginListItem[]> {
-		return this.collectPages(pageToken => this.store.listMCPPluginsPage(MANAGEMENT_PAGE_SIZE, pageToken));
+		return this.collectPages(pageToken => mcpStore.listMCPPluginsPage(MANAGEMENT_PAGE_SIZE, pageToken));
 	}
 
 	async listMCPServersForManagement(): Promise<MCPServerListItem[]> {
-		return this.collectPages(pageToken => this.store.listMCPServersPage(MANAGEMENT_PAGE_SIZE, pageToken));
+		return this.collectPages(pageToken => mcpStore.listMCPServersPage(MANAGEMENT_PAGE_SIZE, pageToken));
 	}
 
 	listMCPPolicies(rootID: ArtifactRootID): Promise<MCPPolicyListItem[]> {
-		return this.store.listMCPPolicies(rootID);
+		return mcpStore.listMCPPolicies(rootID);
 	}
 
 	async listMCPPlugins(): Promise<MCPPluginView[]> {
@@ -764,55 +757,55 @@ export class MCPManagementAPI {
 	}
 
 	async getMCPPlugin(plugin: ArtifactRef): Promise<MCPPluginView> {
-		const s = await this.store.getMCPPlugin(plugin);
+		const s = await mcpStore.getMCPPlugin(plugin);
 		return this.toPluginView(pluginListItemFromPluginView(s, false));
 	}
 
 	async exportMCPPluginSource(plugin: ArtifactRef): Promise<PortableSource<Record<string, unknown>>> {
-		const view = await this.store.getMCPPlugin(plugin);
+		const view = await mcpStore.getMCPPlugin(plugin);
 		const source = pluginShareableSourceDocument(view);
 
 		return createPortableYAMLSource(source, portableSourceFileName(view.name, 'yaml', 'mcp-plugin'));
 	}
 
 	getMCPPolicy(policy: ArtifactRef) {
-		return this.store.getMCPPolicy(policy);
+		return mcpStore.getMCPPolicy(policy);
 	}
 
 	getMCPServerSecrets(server: ArtifactRef) {
-		return this.store.getMCPServerSecrets(server);
+		return mcpStore.getMCPServerSecrets(server);
 	}
 
 	addMCPPluginMember(request: AddPluginMemberRequest): Promise<PluginView> {
-		return this.mutateComposerDeclarations(() => this.store.addMCPPluginMember(request));
+		return this.mutateComposerDeclarations(() => mcpStore.addMCPPluginMember(request));
 	}
 
 	addMCPServerToPlugin(request: AddPluginArtifactMemberRequest): Promise<PluginView> {
-		return this.mutateComposerDeclarations(() => this.store.addMCPServerToPlugin(request));
+		return this.mutateComposerDeclarations(() => mcpStore.addMCPServerToPlugin(request));
 	}
 
 	removeMCPPluginMember(request: RemovePluginMemberRequest): Promise<PluginView> {
-		return this.mutateComposerDeclarations(() => this.store.removeMCPPluginMember(request));
+		return this.mutateComposerDeclarations(() => mcpStore.removeMCPPluginMember(request));
 	}
 
 	listMCPPluginMemberships(artifact: ArtifactRef): Promise<ArtifactPluginMembershipView[]> {
-		return this.store.listMCPPluginMemberships(artifact);
+		return mcpStore.listMCPPluginMemberships(artifact);
 	}
 
 	updateMCPPlugin(request: UpdatePluginRequest): Promise<PluginView> {
-		return this.mutateComposerDeclarations(() => this.store.updateMCPPlugin(request));
+		return this.mutateComposerDeclarations(() => mcpStore.updateMCPPlugin(request));
 	}
 
 	setMCPPluginEnabled(plugin: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<PluginView> {
-		return this.mutateComposerDeclarations(() => this.store.setMCPPluginEnabled(plugin, expectedRevision, enabled));
+		return this.mutateComposerDeclarations(() => mcpStore.setMCPPluginEnabled(plugin, expectedRevision, enabled));
 	}
 
 	async getMCPServer(server: ArtifactRef, plugin: ArtifactRef): Promise<MCPServerView> {
-		return this.toServerView(await this.aggregate.getMCPServer(server), plugin);
+		return this.toServerView(await mcpAggregate.getMCPServer(server), plugin);
 	}
 
 	async exportMCPServerSource(server: ArtifactRef): Promise<PortableSource<MCPServerDocument>> {
-		const details = await this.aggregate.getMCPServer(server);
+		const details = await mcpAggregate.getMCPServer(server);
 		const source = details.settings.document;
 
 		return createPortableYAMLSource(
@@ -868,7 +861,7 @@ export class MCPManagementAPI {
 		for (let start = 0; start < reads.length; start += MCP_RUNTIME_READ_BATCH_SIZE) {
 			const batch = reads.slice(start, start + MCP_RUNTIME_READ_BATCH_SIZE);
 			try {
-				const details = await this.aggregate.getMCPServersForRuntimeServers(batch.map(read => read.server));
+				const details = await mcpAggregate.getMCPServersForRuntimeServers(batch.map(read => read.server));
 				const values = new Map(details.map(value => [value.connection.server, this.toRuntimeServerView(value)]));
 				for (const read of batch) {
 					const value = values.get(read.server);
@@ -894,7 +887,7 @@ export class MCPManagementAPI {
 	}
 
 	async getMCPServerSetup(server: ArtifactRef): Promise<MCPServerSetupView> {
-		const details = await this.aggregate.getMCPServer(server);
+		const details = await mcpAggregate.getMCPServer(server);
 		const settings = details.settings;
 
 		return {
@@ -911,15 +904,15 @@ export class MCPManagementAPI {
 	}
 
 	getMCPSettings(): Promise<MCPSettings> {
-		return this.store.getMCPSettings();
+		return mcpStore.getMCPSettings();
 	}
 
 	saveMCPSettings(expectedRevision: number, settings: MCPAuthSettings): Promise<MCPSettings> {
-		return this.store.saveMCPSettings(expectedRevision, settings);
+		return mcpStore.saveMCPSettings(expectedRevision, settings);
 	}
 
 	async listMCPServers(plugin: MCPPluginView): Promise<MCPServerView[]> {
-		const records = await this.aggregate.listMCPPluginServers(plugin.ref);
+		const records = await mcpAggregate.listMCPPluginServers(plugin.ref);
 		const values = records.map(record => this.toServerView(record, plugin.ref));
 
 		return values.toSorted((left, right) =>
@@ -983,7 +976,7 @@ export class MCPManagementAPI {
 	}
 
 	async createMCPPlugin(logicalName: string, displayName: string, description?: string): Promise<MCPPluginView> {
-		const plugin = await this.store.createMCPPlugin({
+		const plugin = await mcpStore.createMCPPlugin({
 			rootID: '',
 			name: logicalName,
 			displayName,
@@ -1021,7 +1014,7 @@ export class MCPManagementAPI {
 		const policyName = existing?.document?.configuration.policy?.name ?? draft.logicalName.trim();
 		const built = buildServerDocument(existing, draft, policyName);
 
-		const policy = await this.aggregate.saveMCPPolicy({
+		const policy = await mcpAggregate.saveMCPPolicy({
 			plugin: plugin.ref,
 			expectedPluginRevision: plugin.plugin.revision,
 			name: policyName,
@@ -1037,12 +1030,12 @@ export class MCPManagementAPI {
 
 		if (existing) {
 			for (const input of built.secretDeletes) {
-				await this.aggregate.clearMCPServerSecret(existing.ref, input);
+				await mcpAggregate.clearMCPServerSecret(existing.ref, input);
 			}
 		}
 
 		const result = existing
-			? await this.aggregate.updateMCPServer({
+			? await mcpAggregate.updateMCPServer({
 					plugin: plugin.ref,
 					expectedPluginRevision: policy.plugin.artifact.revision,
 					artifact: existing.ref,
@@ -1050,7 +1043,7 @@ export class MCPManagementAPI {
 					document: built.document,
 					enabled: draft.enabled,
 				})
-			: await this.aggregate.createMCPServer({
+			: await mcpAggregate.createMCPServer({
 					plugin: plugin.ref,
 					expectedPluginRevision: policy.plugin.artifact.revision,
 					document: built.document,
@@ -1063,7 +1056,7 @@ export class MCPManagementAPI {
 		};
 
 		for (const write of built.secretWrites) {
-			await this.aggregate.setMCPServerSecret(serverRef, write.inputName, write.secret);
+			await mcpAggregate.setMCPServerSecret(serverRef, write.inputName, write.secret);
 		}
 
 		this.invalidateComposerMCPDeclarations();
@@ -1076,23 +1069,23 @@ export class MCPManagementAPI {
 			throw new Error('Built-in MCP servers cannot be deleted.');
 		}
 
-		const memberships = await this.store.listMCPPluginMemberships(server.ref);
+		const memberships = await mcpStore.listMCPPluginMemberships(server.ref);
 		const membership = memberships.find(value => artifactRefKey(value.plugin) === artifactRefKey(plugin.ref));
 
 		if (!membership) {
 			throw new Error('MCP server is not a direct member of this Plugin.');
 		}
 
-		await this.store.removeMCPPluginMember({
+		await mcpStore.removeMCPPluginMember({
 			plugin: membership.plugin,
 			expectedRevision: membership.pluginRevision,
 			index: membership.memberIndex,
 		});
 
-		const remaining = await this.store.listMCPPluginMemberships(server.ref);
+		const remaining = await mcpStore.listMCPPluginMemberships(server.ref);
 
 		if (remaining.length === 0) {
-			await this.aggregate.deleteMCPServer(server.ref, server.artifact.revision);
+			await mcpAggregate.deleteMCPServer(server.ref, server.artifact.revision);
 		}
 
 		this.invalidateComposerMCPDeclarations();
@@ -1108,26 +1101,26 @@ export class MCPManagementAPI {
 			throw new Error('Remove all MCP servers before deleting this Plugin.');
 		}
 
-		const policies = await this.store.listMCPPolicies(plugin.ref.rootID);
+		const policies = await mcpStore.listMCPPolicies(plugin.ref.rootID);
 
 		for (const policy of policies) {
-			const memberships = await this.store.listMCPPluginMemberships(policy.ref);
+			const memberships = await mcpStore.listMCPPluginMemberships(policy.ref);
 			const membership = memberships.find(value => artifactRefKey(value.plugin) === artifactRefKey(plugin.ref));
 
 			if (!membership) {
 				continue;
 			}
 
-			await this.store.removeMCPPluginMember({
+			await mcpStore.removeMCPPluginMember({
 				plugin: membership.plugin,
 				expectedRevision: membership.pluginRevision,
 				index: membership.memberIndex,
 			});
 		}
 
-		const current = await this.store.getMCPPlugin(plugin.ref);
+		const current = await mcpStore.getMCPPlugin(plugin.ref);
 
-		await this.store.deleteMCPPlugin({
+		await mcpStore.deleteMCPPlugin({
 			plugin: plugin.ref,
 			expectedRevision: current.artifact.revision,
 		});
@@ -1141,7 +1134,7 @@ export class MCPManagementAPI {
 		reset: boolean
 	): Promise<void> {
 		const serverRef = 'ref' in server ? server.ref : server;
-		const latest = await this.aggregate.getMCPServer(serverRef);
+		const latest = await mcpAggregate.getMCPServer(serverRef);
 		const nextData = writableServerData(latest.settings.installation);
 		nextData.inputs = cloneJSON(nextData.inputs ?? {});
 
@@ -1168,10 +1161,10 @@ export class MCPManagementAPI {
 		}
 
 		if (settingsChanged) {
-			await this.aggregate.saveMCPServerSettings(serverRef, latest.settings.installationRevision, nextData);
+			await mcpAggregate.saveMCPServerSettings(serverRef, latest.settings.installationRevision, nextData);
 		}
 
-		const secrets = await this.store.getMCPServerSecrets(serverRef);
+		const secrets = await mcpStore.getMCPServerSecrets(serverRef);
 		const secretByInput = new Map(secrets.inputs.map(input => [input.name, input] as const));
 
 		for (const [inputName, declaration] of Object.entries(declarations)) {
@@ -1196,9 +1189,9 @@ export class MCPManagementAPI {
 							: {}),
 					});
 
-					await this.aggregate.setMCPServerSecret(serverRef, inputName, secret);
+					await mcpAggregate.setMCPServerSecret(serverRef, inputName, secret);
 				} else if (reset && secretByInput.get(inputName)?.configured) {
-					await this.aggregate.clearMCPServerSecret(serverRef, inputName);
+					await mcpAggregate.clearMCPServerSecret(serverRef, inputName);
 				}
 
 				continue;
@@ -1209,13 +1202,25 @@ export class MCPManagementAPI {
 			}
 
 			if (submitted?.value !== undefined && submitted.value !== '') {
-				await this.aggregate.setMCPServerSecret(serverRef, inputName, submitted.value);
+				await mcpAggregate.setMCPServerSecret(serverRef, inputName, submitted.value);
 			} else if (reset && secretByInput.get(inputName)?.configured) {
-				await this.aggregate.clearMCPServerSecret(serverRef, inputName);
+				await mcpAggregate.clearMCPServerSecret(serverRef, inputName);
 			}
 		}
 
 		this.invalidateComposerMCPDeclarations();
+	}
+
+	loadPluginServers(plugin: MCPPluginView): Promise<MCPServerView[]> {
+		return this.listMCPServers(plugin);
+	}
+
+	loadServer(server: ArtifactRef, plugin: ArtifactRef): Promise<MCPServerView> {
+		return this.getMCPServer(server, plugin);
+	}
+
+	loadServerSetup(server: ArtifactRef): Promise<MCPServerSetupView> {
+		return this.getMCPServerSetup(server);
 	}
 
 	connectMCPServer(server: MCPRuntimeServerID): Promise<MCPServerRuntimeSnapshot> {
@@ -1223,7 +1228,7 @@ export class MCPManagementAPI {
 		if (existing) {
 			return existing;
 		}
-		const request = this.runtimeMutation(server, () => this.runtime.connectMCPServer(server)).finally(() => {
+		const request = this.runtimeMutation(server, () => mcpRuntime.connectMCPServer(server)).finally(() => {
 			if (this.connectionRequests.get(server) === request) {
 				this.connectionRequests.delete(server);
 			}
@@ -1233,15 +1238,15 @@ export class MCPManagementAPI {
 	}
 
 	disconnectMCPServer(server: MCPRuntimeServerID): Promise<void> {
-		return this.runtimeMutation(server, () => this.runtime.disconnectMCPServer(server));
+		return this.runtimeMutation(server, () => mcpRuntime.disconnectMCPServer(server));
 	}
 
 	refreshMCPServer(server: MCPRuntimeServerID): Promise<MCPServerRuntimeSnapshot> {
-		return this.runtimeMutation(server, () => this.runtime.refreshMCPServer(server));
+		return this.runtimeMutation(server, () => mcpRuntime.refreshMCPServer(server));
 	}
 
 	cancelMCPServerAuthorization(server: MCPRuntimeServerID): Promise<boolean> {
-		return this.runtimeMutation(server, () => this.runtime.cancelMCPServerAuthorization(server));
+		return this.runtimeMutation(server, () => mcpRuntime.cancelMCPServerAuthorization(server));
 	}
 
 	private async runtimeMutation<T>(server: MCPRuntimeServerID, mutate: () => Promise<T>): Promise<T> {
@@ -1258,7 +1263,7 @@ export class MCPManagementAPI {
 		pageSize: number,
 		pageToken?: string
 	): Promise<MCPDiscoveryPage<MCPToolCapability>> {
-		return this.runtime.listMCPServerTools(server, pageSize, pageToken);
+		return mcpRuntime.listMCPServerTools(server, pageSize, pageToken);
 	}
 
 	listMCPServerResources(
@@ -1266,7 +1271,7 @@ export class MCPManagementAPI {
 		pageSize: number,
 		pageToken?: string
 	): Promise<MCPDiscoveryPage<MCPResourceRef>> {
-		return this.runtime.listMCPServerResources(server, pageSize, pageToken);
+		return mcpRuntime.listMCPServerResources(server, pageSize, pageToken);
 	}
 
 	listMCPServerResourceTemplates(
@@ -1274,7 +1279,7 @@ export class MCPManagementAPI {
 		pageSize: number,
 		pageToken?: string
 	): Promise<MCPDiscoveryPage<MCPResourceTemplateRef>> {
-		return this.runtime.listMCPServerResourceTemplates(server, pageSize, pageToken);
+		return mcpRuntime.listMCPServerResourceTemplates(server, pageSize, pageToken);
 	}
 
 	listMCPServerPrompts(
@@ -1282,11 +1287,11 @@ export class MCPManagementAPI {
 		pageSize: number,
 		pageToken?: string
 	): Promise<MCPDiscoveryPage<MCPPromptRef>> {
-		return this.runtime.listMCPServerPrompts(server, pageSize, pageToken);
+		return mcpRuntime.listMCPServerPrompts(server, pageSize, pageToken);
 	}
 
 	readMCPResource(server: MCPRuntimeServerID, uri: string): Promise<MCPReadResourceResponseBody> {
-		return this.runtime.readMCPResource(server, uri);
+		return mcpRuntime.readMCPResource(server, uri);
 	}
 
 	getMCPPrompt(
@@ -1294,14 +1299,14 @@ export class MCPManagementAPI {
 		promptName: string,
 		promptArguments: Record<string, string>
 	): Promise<MCPGetPromptResponseBody> {
-		return this.runtime.getMCPPrompt(server, promptName, promptArguments);
+		return mcpRuntime.getMCPPrompt(server, promptName, promptArguments);
 	}
 
 	completeMCPArgument(
 		server: MCPRuntimeServerID,
 		request: MCPCompleteArgumentRequestBody
 	): Promise<MCPCompletionResult> {
-		return this.runtime.completeMCPArgument(server, request);
+		return mcpRuntime.completeMCPArgument(server, request);
 	}
 
 	resolveToolTarget(target: CapabilityTarget): Promise<ResolvedToolView> {

@@ -4,6 +4,8 @@ import type {
 	ContinueTurnCommand,
 	ConversationProjection,
 	ExecuteCallsCommand,
+	InstructionSkillPreviewRequest,
+	InstructionSkillPreviewResult,
 	PauseTurnCommand,
 	RenameSessionCommand,
 	ResolveWaitCommand,
@@ -13,6 +15,8 @@ import type {
 	SkipCallCommand,
 	UpdateContinuationInputCommand,
 	UpdateSessionConfigurationCommand,
+	UserMessageSkillTemplatePreparationRequest,
+	UserMessageSkillTemplateResult,
 } from '@/appsdk/sessions/base';
 import type { SessionID, TurnID } from '@/appsdk/sessions/base_core';
 import type { IDirectToolAppAPI } from '@/appsdk/sessions/direct_tool_app_interface';
@@ -46,6 +50,12 @@ export interface IBaseSessionAppAPI {
 	subscribeRuntimeEvents(listener: (event: WorkflowSessionEvent) => void): () => void;
 
 	createSession(command: WorkflowSessionCreateCommand): Promise<WorkflowSessionCommandReceipt>;
+
+	prepareUserMessageSkillTemplate(
+		command: UserMessageSkillTemplatePreparationRequest
+	): Promise<UserMessageSkillTemplateResult>;
+
+	previewInstructionSkill(command: InstructionSkillPreviewRequest): Promise<InstructionSkillPreviewResult>;
 
 	listSessions(request?: ListWorkflowSessionsRequest): Promise<WorkflowSessionPage>;
 

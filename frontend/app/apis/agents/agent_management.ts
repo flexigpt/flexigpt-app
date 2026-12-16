@@ -2,6 +2,8 @@ import { throwIfAborted } from '@/lib/async_utils';
 import { getErrorMessage } from '@/lib/error_utils';
 import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 
+import * as agentStore from '@/apis/agents/agent_store';
+
 import type {
 	AgentCapabilityPlan,
 	AgentExportResult,
@@ -14,7 +16,9 @@ import type {
 	AgentView,
 	ListAgentsRequest,
 } from '@/appsdk/agents/agent';
-import type { IAgentStoreAPI } from '@/appsdk/agents/old_agent_app_interface';
+import type { IAgentAppAPI } from '@/appsdk/agents/agent_app_interface';
+import type { IAgentManagementAPI } from '@/appsdk/agents/agent_management_interface';
+import type { IAgentManagementPageAPI } from '@/appsdk/agents/agent_management_page_interface';
 import type { ArtifactRef, ArtifactRootID } from '@/appsdk/artifacts/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
@@ -124,18 +128,12 @@ export function canDeleteAgentPlugin(plugin: PluginListItem): boolean {
  * setup independently resolves Agent selections from backend-owned artifact
  * state when preparing a model operation.
  */
-export class AgentManagementAPI {
+export class AgentManagementAPI implements IAgentAppAPI, IAgentManagementAPI, IAgentManagementPageAPI {
 	private readonly pluginAgentLoads = new Map<string, Promise<AgentView[]>>();
 
 	private readonly agentCatalog = createSharedAsyncCatalog<AgentView[]>(async () => {
-		return (await this.agents.listAgentsForManagement()) ?? [];
+		return (await agentStore.listAgentsForManagement()) ?? [];
 	});
-
-	private readonly agents: IAgentStoreAPI;
-
-	constructor(agents: IAgentStoreAPI) {
-		this.agents = agents;
-	}
 
 	private async mutate<T>(operation: () => Promise<T>): Promise<T> {
 		const result = await operation();
@@ -148,6 +146,11 @@ export class AgentManagementAPI {
 		this.agentCatalog.invalidate();
 	}
 
+	async refreshAgentCatalog(): Promise<void> {
+		this.pluginAgentLoads.clear();
+		await this.agentCatalog.load(true);
+	}
+
 	async preloadAgentCatalog(force = false): Promise<void> {
 		await this.agentCatalog.load(force);
 	}
@@ -158,8 +161,8 @@ export class AgentManagementAPI {
 
 	async loadManagementPageData(signal: AbortSignal): Promise<AgentManagementPageData> {
 		const [pluginResult, destinationResult, defaultAgent, agentOptions] = await Promise.all([
-			this.agents.listAgentPluginsForManagement(),
-			this.agents.listAgentImportDestinations(),
+			agentStore.listAgentPluginsForManagement(),
+			agentStore.listAgentImportDestinations(),
 			this.getDefaultAgent().catch(() => null),
 			this.listAgentCatalogOptions(),
 		]);
@@ -178,7 +181,7 @@ export class AgentManagementAPI {
 		if (missingDestinationPlugins.length > 0) {
 			const hydrated = await Promise.all(
 				missingDestinationPlugins.map(async destination => {
-					const plugin = await this.agents.getAgentPlugin(destination.plugin);
+					const plugin = await agentStore.getAgentPlugin(destination.plugin);
 
 					return {
 						ref: {
@@ -252,7 +255,7 @@ export class AgentManagementAPI {
 		let load = this.pluginAgentLoads.get(key);
 
 		if (!load) {
-			load = Promise.all([this.agents.listAgentPluginMembers(plugin.ref), this.agentCatalog.load(false)]).then(
+			load = Promise.all([agentStore.listAgentPluginMembers(plugin.ref), this.agentCatalog.load(false)]).then(
 				([membership, catalog]) => {
 					const selectedRefs = new Set<string>();
 
@@ -315,108 +318,108 @@ export class AgentManagementAPI {
 	}
 
 	listAgents(request: ListAgentsRequest): Promise<AgentView[]> {
-		return this.agents.listAgents(request);
+		return agentStore.listAgents(request);
 	}
 
 	listAgentsForManagement(): Promise<AgentView[]> {
-		return this.agents.listAgentsForManagement();
+		return agentStore.listAgentsForManagement();
 	}
 
 	getAgent(agent: ArtifactRef): Promise<AgentView> {
-		return this.agents.getAgent(agent);
+		return agentStore.getAgent(agent);
 	}
 
 	resolveAgent(agent: ArtifactRef): Promise<AgentResolution> {
-		return this.agents.resolveAgent(agent);
+		return agentStore.resolveAgent(agent);
 	}
 
 	resolveAgentCapabilities(agent: ArtifactRef): Promise<AgentCapabilityPlan> {
-		return this.agents.resolveAgentCapabilities(agent);
+		return agentStore.resolveAgentCapabilities(agent);
 	}
 
 	setAgentEnabled(agent: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<AgentView> {
-		return this.mutate(() => this.agents.setAgentEnabled(agent, expectedRevision, enabled));
+		return this.mutate(() => agentStore.setAgentEnabled(agent, expectedRevision, enabled));
 	}
 
 	addAgentPluginMember(request: AddPluginMemberRequest): Promise<PluginView> {
-		return this.mutate(() => this.agents.addAgentPluginMember(request));
+		return this.mutate(() => agentStore.addAgentPluginMember(request));
 	}
 
 	addAgentPluginArtifactMember(request: AddPluginArtifactMemberRequest): Promise<PluginView> {
-		return this.mutate(() => this.agents.addAgentPluginArtifactMember(request));
+		return this.mutate(() => agentStore.addAgentPluginArtifactMember(request));
 	}
 
 	removeAgentPluginMember(request: RemovePluginMemberRequest): Promise<PluginView> {
-		return this.mutate(() => this.agents.removeAgentPluginMember(request));
+		return this.mutate(() => agentStore.removeAgentPluginMember(request));
 	}
 
 	resolveAgentPluginCapabilities(plugin: ArtifactRef): Promise<PluginCapabilityPlan> {
-		return this.agents.resolveAgentPluginCapabilities(plugin);
+		return agentStore.resolveAgentPluginCapabilities(plugin);
 	}
 
 	listAgentPluginMembers(plugin: ArtifactRef): Promise<PluginDirectMembership> {
-		return this.agents.listAgentPluginMembers(plugin);
+		return agentStore.listAgentPluginMembers(plugin);
 	}
 
 	createAgentPlugin(request: CreatePluginRequest): Promise<PluginView> {
-		return this.mutate(() => this.agents.createAgentPlugin(request));
+		return this.mutate(() => agentStore.createAgentPlugin(request));
 	}
 
 	getAgentPlugin(plugin: ArtifactRef): Promise<PluginView> {
-		return this.agents.getAgentPlugin(plugin);
+		return agentStore.getAgentPlugin(plugin);
 	}
 
 	listAgentPlugins(rootID: ArtifactRootID): Promise<PluginListItem[]> {
-		return this.agents.listAgentPlugins(rootID);
+		return agentStore.listAgentPlugins(rootID);
 	}
 
 	listAgentPluginsForManagement(): Promise<PluginListItem[]> {
-		return this.agents.listAgentPluginsForManagement();
+		return agentStore.listAgentPluginsForManagement();
 	}
 
 	updateAgentPlugin(request: UpdatePluginRequest): Promise<PluginView> {
-		return this.mutate(() => this.agents.updateAgentPlugin(request));
+		return this.mutate(() => agentStore.updateAgentPlugin(request));
 	}
 
 	setAgentPluginEnabled(plugin: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<PluginView> {
-		return this.mutate(() => this.agents.setAgentPluginEnabled(plugin, expectedRevision, enabled));
+		return this.mutate(() => agentStore.setAgentPluginEnabled(plugin, expectedRevision, enabled));
 	}
 
 	deleteAgentPlugin(plugin: ArtifactRef, expectedRevision: number): Promise<void> {
-		return this.mutate(() => this.agents.deleteAgentPlugin(plugin, expectedRevision));
+		return this.mutate(() => agentStore.deleteAgentPlugin(plugin, expectedRevision));
 	}
 
 	listAgentImportDestinations(): Promise<AgentImportDestination[]> {
-		return this.agents.listAgentImportDestinations();
+		return agentStore.listAgentImportDestinations();
 	}
 
 	previewAgentImport(request: AgentImportPreviewRequest): Promise<AgentImportPreview> {
-		return this.agents.previewAgentImport(request);
+		return agentStore.previewAgentImport(request);
 	}
 
 	commitAgentImport(request: AgentImportCommitRequest): Promise<AgentImportCommitResult> {
-		return this.mutate(() => this.agents.commitAgentImport(request));
+		return this.mutate(() => agentStore.commitAgentImport(request));
 	}
 
 	exportAgent(agent: ArtifactRef): Promise<AgentExportResult> {
-		return this.agents.exportAgent(agent);
+		return agentStore.exportAgent(agent);
 	}
 
 	deleteManagedAgent(agent: ArtifactRef, expectedRevision: number): Promise<void> {
-		return this.mutate(() => this.agents.deleteManagedAgent(agent, expectedRevision));
+		return this.mutate(() => agentStore.deleteManagedAgent(agent, expectedRevision));
 	}
 
 	async clearDefaultAgent(): Promise<void> {
-		await this.agents.clearDefaultAgent();
+		await agentStore.clearDefaultAgent();
 		this.invalidateAgentCatalog();
 	}
 
 	getDefaultAgent(): Promise<ArtifactRef | null> {
-		return this.agents.getDefaultAgent();
+		return agentStore.getDefaultAgent();
 	}
 
 	async setDefaultAgent(ref: ArtifactRef): Promise<void> {
-		await this.agents.setDefaultAgent(ref);
+		await agentStore.setDefaultAgent(ref);
 		this.invalidateAgentCatalog();
 	}
 

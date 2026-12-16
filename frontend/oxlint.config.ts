@@ -557,6 +557,12 @@ export default defineConfig({
 				],
 			},
 		},
+		{
+			files: ['app/apis/**/*'],
+			rules: {
+				'import/no-namespace': 'off',
+			},
+		},
 	],
 
 	settings: {

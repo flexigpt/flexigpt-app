@@ -7,8 +7,6 @@ import {
 	Warn as FrontendLogWarn,
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/logapi';
 
-import type { ILogger } from '@/appsdk/logs/log_app_interface';
-
 function stringifyLogArg(arg: unknown): string {
 	if (typeof arg === 'string') {
 		return arg;
@@ -37,8 +35,8 @@ function formatMessage(args: unknown[]): string {
 
 		try {
 			return sprintf(args[0], ...args.slice(1));
-		} catch (error: unknown) {
-			console.error(`Error formatting message: ${JSON.stringify(error, null, 2)}`);
+		} catch (e: unknown) {
+			console.error(`Error formatting message: ${JSON.stringify(e, null, 2)}`);
 			return args.map(a => stringifyLogArg(a)).join(' ');
 		}
 	}
@@ -46,8 +44,8 @@ function formatMessage(args: unknown[]): string {
 }
 
 function submitFrontendLog(operation: string, request: PromiseLike<void>): void {
-	void Promise.resolve(request).catch((error: unknown) => {
-		console.error(`Failed to write frontend ${operation} log`, error);
+	void Promise.resolve(request).catch((e: unknown) => {
+		console.error(`Failed to write frontend ${operation} log`, e);
 	});
 }
 
@@ -74,24 +72,22 @@ function writeFrontendLog(level: 'debug' | 'error' | 'info' | 'warn', args: unkn
 	}
 }
 
-export class WailsLogger implements ILogger {
-	log(...args: unknown[]): void {
-		writeFrontendLog('info', args);
-	}
+export function log(...args: unknown[]): void {
+	writeFrontendLog('info', args);
+}
 
-	error(...args: unknown[]): void {
-		writeFrontendLog('error', args);
-	}
+export function error(...args: unknown[]): void {
+	writeFrontendLog('error', args);
+}
 
-	info(...args: unknown[]): void {
-		writeFrontendLog('info', args);
-	}
+export function info(...args: unknown[]): void {
+	writeFrontendLog('info', args);
+}
 
-	debug(...args: unknown[]): void {
-		writeFrontendLog('debug', args);
-	}
+export function debug(...args: unknown[]): void {
+	writeFrontendLog('debug', args);
+}
 
-	warn(...args: unknown[]): void {
-		writeFrontendLog('warn', args);
-	}
+export function warn(...args: unknown[]): void {
+	writeFrontendLog('warn', args);
 }

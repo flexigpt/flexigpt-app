@@ -1,4 +1,4 @@
-import type { ArtifactRef, ArtifactRootID, StoreArtifact } from '@/appsdk/artifacts/artifact';
+import type { ArtifactRef, ArtifactRootID, CapabilityTarget, StoreArtifact } from '@/appsdk/artifacts/artifact';
 import type {
 	DefaultModelSelection,
 	ManagedModelCreateRequest,
@@ -90,4 +90,6 @@ export interface IModelManagementAPI {
 	): Promise<ModelView>;
 
 	setProviderDefaultModel(provider: ModelProviderManagementItem, model: ModelManagementItem): Promise<void>;
+
+	resolveMappedModelTarget(target: CapabilityTarget): Promise<ModelManagementItem>;
 }

@@ -20,7 +20,6 @@ import {
 
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
 import type { PluginListItem, PluginView } from '@/appsdk/artifacts/plugin';
-import type { IToolStoreAPI } from '@/appsdk/tools/old_tool_app_interface';
 import type { ResolvedToolView, ToolImplementationView, ToolListItem, ToolView } from '@/appsdk/tools/tool';
 import { CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
 import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/tools/tool';
@@ -71,46 +70,48 @@ function capabilityTargetToWails(target: CapabilityTarget): WailsCapabilityTarge
 	return toWails<WailsCapabilityTarget>(target);
 }
 
-export class WailsToolStoreAPI implements IToolStoreAPI {
-	async listToolPlugins(): Promise<PluginListItem[]> {
-		const plugins = fromWails<PluginListItem[]>(await ListToolPlugins());
-		plugins.forEach((plugin, index) => pluginListItemFromWails(plugin, `ListToolPlugins[${index}]`));
-		return plugins;
-	}
+export async function listToolPlugins(): Promise<PluginListItem[]> {
+	const plugins = fromWails<PluginListItem[]>(await ListToolPlugins());
+	plugins.forEach((plugin, index) => pluginListItemFromWails(plugin, `ListToolPlugins[${index}]`));
+	return plugins;
+}
 
-	async getToolPlugin(plugin: ArtifactRef): Promise<PluginView> {
-		return pluginViewFromWails(await GetToolPlugin(plugin as Parameters<typeof GetToolPlugin>[0]), 'GetToolPlugin');
-	}
+export async function getToolPlugin(plugin: ArtifactRef): Promise<PluginView> {
+	return pluginViewFromWails(await GetToolPlugin(plugin as Parameters<typeof GetToolPlugin>[0]), 'GetToolPlugin');
+}
 
-	async listPluginTools(plugin: ArtifactRef): Promise<ToolListItem[]> {
-		const tools = fromWails<ToolListItem[]>(await ListPluginTools(plugin as Parameters<typeof ListPluginTools>[0]));
-		tools.forEach((tool, index) => toolListItemFromWails(tool, `ListPluginTools[${index}]`));
-		return tools;
-	}
+export async function listPluginTools(plugin: ArtifactRef): Promise<ToolListItem[]> {
+	const tools = fromWails<ToolListItem[]>(await ListPluginTools(plugin as Parameters<typeof ListPluginTools>[0]));
+	tools.forEach((tool, index) => toolListItemFromWails(tool, `ListPluginTools[${index}]`));
+	return tools;
+}
 
-	async getTool(tool: ArtifactRef): Promise<ToolView> {
-		return toolViewFromWails(await GetTool(tool as Parameters<typeof GetTool>[0]), 'GetTool');
-	}
+export async function getTool(tool: ArtifactRef): Promise<ToolView> {
+	return toolViewFromWails(await GetTool(tool as Parameters<typeof GetTool>[0]), 'GetTool');
+}
 
-	async setToolEnabled(tool: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<ToolView> {
-		return toolViewFromWails(
-			await SetToolEnabled(tool as Parameters<typeof SetToolEnabled>[0], expectedRevision, enabled),
-			'SetToolEnabled'
-		);
-	}
+export async function setToolEnabled(tool: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<ToolView> {
+	return toolViewFromWails(
+		await SetToolEnabled(tool as Parameters<typeof SetToolEnabled>[0], expectedRevision, enabled),
+		'SetToolEnabled'
+	);
+}
 
-	async setToolPluginEnabled(plugin: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<PluginView> {
-		return pluginViewFromWails(
-			await SetToolPluginEnabled(plugin as Parameters<typeof SetToolPluginEnabled>[0], expectedRevision, enabled),
-			'SetToolPluginEnabled'
-		);
-	}
+export async function setToolPluginEnabled(
+	plugin: ArtifactRef,
+	expectedRevision: number,
+	enabled: boolean
+): Promise<PluginView> {
+	return pluginViewFromWails(
+		await SetToolPluginEnabled(plugin as Parameters<typeof SetToolPluginEnabled>[0], expectedRevision, enabled),
+		'SetToolPluginEnabled'
+	);
+}
 
-	async mapToolTarget(tool: ArtifactRef): Promise<CapabilityTarget> {
-		return capabilityTargetFromWails(await MapToolTarget(tool as Parameters<typeof MapToolTarget>[0]), 'MapToolTarget');
-	}
+export async function mapToolTarget(tool: ArtifactRef): Promise<CapabilityTarget> {
+	return capabilityTargetFromWails(await MapToolTarget(tool as Parameters<typeof MapToolTarget>[0]), 'MapToolTarget');
+}
 
-	async resolveToolTarget(target: CapabilityTarget): Promise<ResolvedToolView> {
-		return resolvedToolViewFromWails(await ResolveToolTarget(capabilityTargetToWails(target)), 'ResolveToolTarget');
-	}
+export async function resolveToolTarget(target: CapabilityTarget): Promise<ResolvedToolView> {
+	return resolvedToolViewFromWails(await ResolveToolTarget(capabilityTargetToWails(target)), 'ResolveToolTarget');
 }

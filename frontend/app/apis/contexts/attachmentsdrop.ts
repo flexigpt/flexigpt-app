@@ -6,7 +6,6 @@ import { pathAttachmentsResultFromWails } from '@/apis/contexts/attachment_proje
 import { GetPathsAsAttachments } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/attachmentapi';
 
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/attachment';
-import type { IAttachmentsDropAppAPI, IAttachmentsDropHostAPI } from '@/appsdk/contexts/context_app_interface';
 import { MAX_DIRECTORY_FILES_TO_SCAN } from '@/chats/composer/attachments/attachment_editor_utils';
 
 type DropTarget = (payload: AttachmentsDroppedPayload) => void;
@@ -128,38 +127,36 @@ function initWailsDropListener(): () => void {
 	};
 }
 
-export class WailsAttachmentsDropAPI implements IAttachmentsDropAppAPI, IAttachmentsDropHostAPI {
-	startListener(): () => void {
-		if (!nativeFileDropSupported) {
-			return () => undefined;
+export function startListener(): () => void {
+	if (!nativeFileDropSupported) {
+		return () => undefined;
+	}
+
+	return initWailsDropListener();
+}
+
+export function registerDropTarget(fn: (payload: AttachmentsDroppedPayload) => void): () => void {
+	activeTarget = fn;
+
+	// Flush pending drops immediately when chat becomes active
+	const toFlush = pending;
+	pending = [];
+	for (const p of toFlush) {
+		try {
+			fn(p);
+		} catch (e) {
+			console.error('Failed to apply pending drop', e);
+			pending.push(p);
 		}
-
-		return initWailsDropListener();
 	}
 
-	registerDropTarget(fn: (payload: AttachmentsDroppedPayload) => void): () => void {
-		activeTarget = fn;
-
-		// Flush pending drops immediately when chat becomes active
-		const toFlush = pending;
-		pending = [];
-		for (const p of toFlush) {
-			try {
-				fn(p);
-			} catch (e) {
-				console.error('Failed to apply pending drop', e);
-				pending.push(p);
-			}
+	return () => {
+		if (activeTarget === fn) {
+			activeTarget = null;
 		}
+	};
+}
 
-		return () => {
-			if (activeTarget === fn) {
-				activeTarget = null;
-			}
-		};
-	}
-
-	setNoTargetHandler(fn: ((payload: AttachmentsDroppedPayload) => void) | null): void {
-		onNoTarget = fn;
-	}
+export function setNoTargetHandler(fn: ((payload: AttachmentsDroppedPayload) => void) | null): void {
+	onNoTarget = fn;
 }

@@ -122,7 +122,6 @@ import type {
 	ExecuteDirectToolCommand,
 	ResolveDirectToolWaitCommand,
 } from '@/appsdk/sessions/base_tool';
-import type { IWorkflowSessionTransportAPI } from '@/appsdk/sessions/old_session_app_interface';
 import type {
 	ListWorkflowExecutionsRequest,
 	ListWorkflowSessionsRequest,
@@ -705,481 +704,507 @@ function stageAppContextCommandToWails(command: MCPAppStageContextCommand): Wail
 	});
 }
 
-export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
-	subscribeRuntimeEvents(listener: RuntimeEventListener): () => void {
-		runtimeEventListeners.add(listener);
-		attachRuntimeEventBridge();
+export function subscribeRuntimeEvents(listener: RuntimeEventListener): () => void {
+	runtimeEventListeners.add(listener);
+	attachRuntimeEventBridge();
 
-		let stopped = false;
+	let stopped = false;
 
-		return () => {
-			if (stopped) {
-				return;
-			}
-
-			stopped = true;
-			runtimeEventListeners.delete(listener);
-			detachRuntimeEventBridgeWhenUnused();
-		};
-	}
-
-	async getSessionReadResult(sessionID: SessionID): Promise<UnifiedSessionReadResult> {
-		return workflowSessionReadResultFromWails(
-			await GetSessionReadResult(sessionID as Parameters<typeof GetSessionReadResult>[0]),
-			'GetSessionReadResult'
-		);
-	}
-
-	async getTriggerRegistration(
-		sessionID: SessionID,
-		triggerID: WorkflowTriggerID
-	): Promise<WorkflowTriggerRegistrationPresentation> {
-		return workflowSessionTriggerRegistrationPresentationFromWails(
-			await GetTriggerRegistration(
-				sessionID as Parameters<typeof GetTriggerRegistration>[0],
-				triggerID as Parameters<typeof GetTriggerRegistration>[1]
-			),
-			'GetTriggerRegistration'
-		);
-	}
-
-	async getWorkflowDestinationPreferences(
-		sessionID: SessionID,
-		selection?: WorkflowSelectionRequest
-	): Promise<[WorkflowDestinationPreferenceSet, boolean]> {
-		return workflowSessionDestinationPreferencesFromWails(
-			await GetWorkflowDestinationPreferences(
-				sessionID as Parameters<typeof GetWorkflowDestinationPreferences>[0],
-				selection === undefined ? null : workflowSelectionToWails(selection)
-			),
-			'GetWorkflowDestinationPreferences'
-		);
-	}
-
-	async listTriggerRegistrations(sessionID: SessionID): Promise<WorkflowTriggerRegistrationPresentation[]> {
-		const values = (await ListTriggerRegistrations(sessionID as Parameters<typeof ListTriggerRegistrations>[0])) ?? [];
-
-		return values.map((value, index) =>
-			workflowSessionTriggerRegistrationPresentationFromWails(value, `ListTriggerRegistrations[${index}]`)
-		);
-	}
-
-	async listWorkflowBindingOptions(request: WorkflowBindingOptionRequest): Promise<WorkflowBindingOption[]> {
-		return workflowSessionBindingOptionsFromWails(
-			(await ListWorkflowBindingOptions(workflowBindingOptionRequestToWails(request))) ?? [],
-			'ListWorkflowBindingOptions'
-		);
-	}
-
-	async listWorkflowDestinationOptions(
-		request: WorkflowDestinationOptionRequest
-	): Promise<WorkflowDestinationTargetChoice[]> {
-		return workflowSessionDestinationTargetChoicesFromWails(
-			(await ListWorkflowDestinationOptions(workflowDestinationOptionRequestToWails(request))) ?? [],
-			'ListWorkflowDestinationOptions'
-		);
-	}
-
-	async listWorkflowOptions(): Promise<WorkflowCatalogOption[]> {
-		return workflowSessionCatalogOptionsFromWails(await ListWorkflowOptions(), 'ListWorkflowOptions');
-	}
-
-	async getWorkflowEntryDescription(request: WorkflowEntryDescriptionRequest): Promise<WorkflowEntryDescription> {
-		return workflowSessionEntryDescriptionFromWails(
-			await GetWorkflowEntryDescription(workflowEntryDescriptionRequestToWails(request)),
-			'GetWorkflowEntryDescription'
-		);
-	}
-
-	async prepareWorkflowSubmission(request: WorkflowPreparationRequest): Promise<WorkflowPreparationSummary> {
-		return workflowSessionPreparationSummaryFromWails(
-			await PrepareWorkflowSubmission(
-				workflowPreparationRequestToWails(request) as Parameters<typeof PrepareWorkflowSubmission>[0]
-			),
-			'PrepareWorkflowSubmission'
-		);
-	}
-
-	async createSession(command: WorkflowSessionCreateCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await CreateSession(createSessionCommandToWails(command) as Parameters<typeof CreateSession>[0]),
-			'CreateSession'
-		);
-	}
-
-	async submit(command: WorkflowSubmissionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await Submit(submitCommandToWails(command) as Parameters<typeof Submit>[0]),
-			'Submit'
-		);
-	}
-
-	async applySessionPreferencesAndSubmit(
-		command: WorkflowApplySessionPreferencesAndSubmitCommand
-	): Promise<WorkflowSessionCommandReceipt> {
-		try {
-			return workflowSessionRuntimeCommandReceiptFromWails(
-				await ApplySessionPreferencesAndSubmit(applySessionPreferencesAndSubmitCommandToWails(command)),
-				'ApplySessionPreferencesAndSubmit'
-			);
-		} catch (error) {
-			chatReportError('transport.apply-submit.failed', error, {
-				commandID: command.meta.id,
-				sessionID: command.sessionID,
-			});
-			throw error;
+	return () => {
+		if (stopped) {
+			return;
 		}
-	}
 
-	async selectWorkflow(
-		meta: WorkflowSessionCommandMeta,
-		sessionID: SessionID,
-		selection: WorkflowSelectionRequest
-	): Promise<WorkflowSessionCommandReceipt> {
+		stopped = true;
+		runtimeEventListeners.delete(listener);
+		detachRuntimeEventBridgeWhenUnused();
+	};
+}
+
+export async function getSessionReadResult(sessionID: SessionID): Promise<UnifiedSessionReadResult> {
+	return workflowSessionReadResultFromWails(
+		await GetSessionReadResult(sessionID as Parameters<typeof GetSessionReadResult>[0]),
+		'GetSessionReadResult'
+	);
+}
+
+export async function getTriggerRegistration(
+	sessionID: SessionID,
+	triggerID: WorkflowTriggerID
+): Promise<WorkflowTriggerRegistrationPresentation> {
+	return workflowSessionTriggerRegistrationPresentationFromWails(
+		await GetTriggerRegistration(
+			sessionID as Parameters<typeof GetTriggerRegistration>[0],
+			triggerID as Parameters<typeof GetTriggerRegistration>[1]
+		),
+		'GetTriggerRegistration'
+	);
+}
+
+export async function getWorkflowDestinationPreferences(
+	sessionID: SessionID,
+	selection?: WorkflowSelectionRequest
+): Promise<[WorkflowDestinationPreferenceSet, boolean]> {
+	return workflowSessionDestinationPreferencesFromWails(
+		await GetWorkflowDestinationPreferences(
+			sessionID as Parameters<typeof GetWorkflowDestinationPreferences>[0],
+			selection === undefined ? null : workflowSelectionToWails(selection)
+		),
+		'GetWorkflowDestinationPreferences'
+	);
+}
+
+export async function listTriggerRegistrations(
+	sessionID: SessionID
+): Promise<WorkflowTriggerRegistrationPresentation[]> {
+	const values = (await ListTriggerRegistrations(sessionID as Parameters<typeof ListTriggerRegistrations>[0])) ?? [];
+
+	return values.map((value, index) =>
+		workflowSessionTriggerRegistrationPresentationFromWails(value, `ListTriggerRegistrations[${index}]`)
+	);
+}
+
+export async function listWorkflowBindingOptions(
+	request: WorkflowBindingOptionRequest
+): Promise<WorkflowBindingOption[]> {
+	return workflowSessionBindingOptionsFromWails(
+		(await ListWorkflowBindingOptions(workflowBindingOptionRequestToWails(request))) ?? [],
+		'ListWorkflowBindingOptions'
+	);
+}
+
+export async function listWorkflowDestinationOptions(
+	request: WorkflowDestinationOptionRequest
+): Promise<WorkflowDestinationTargetChoice[]> {
+	return workflowSessionDestinationTargetChoicesFromWails(
+		(await ListWorkflowDestinationOptions(workflowDestinationOptionRequestToWails(request))) ?? [],
+		'ListWorkflowDestinationOptions'
+	);
+}
+
+export async function listWorkflowOptions(): Promise<WorkflowCatalogOption[]> {
+	return workflowSessionCatalogOptionsFromWails(await ListWorkflowOptions(), 'ListWorkflowOptions');
+}
+
+export async function getWorkflowEntryDescription(
+	request: WorkflowEntryDescriptionRequest
+): Promise<WorkflowEntryDescription> {
+	return workflowSessionEntryDescriptionFromWails(
+		await GetWorkflowEntryDescription(workflowEntryDescriptionRequestToWails(request)),
+		'GetWorkflowEntryDescription'
+	);
+}
+
+export async function prepareWorkflowSubmission(
+	request: WorkflowPreparationRequest
+): Promise<WorkflowPreparationSummary> {
+	return workflowSessionPreparationSummaryFromWails(
+		await PrepareWorkflowSubmission(
+			workflowPreparationRequestToWails(request) as Parameters<typeof PrepareWorkflowSubmission>[0]
+		),
+		'PrepareWorkflowSubmission'
+	);
+}
+
+export async function createSession(command: WorkflowSessionCreateCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await CreateSession(createSessionCommandToWails(command) as Parameters<typeof CreateSession>[0]),
+		'CreateSession'
+	);
+}
+
+export async function submit(command: WorkflowSubmissionCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await Submit(submitCommandToWails(command) as Parameters<typeof Submit>[0]),
+		'Submit'
+	);
+}
+
+export async function applySessionPreferencesAndSubmit(
+	command: WorkflowApplySessionPreferencesAndSubmitCommand
+): Promise<WorkflowSessionCommandReceipt> {
+	try {
 		return workflowSessionRuntimeCommandReceiptFromWails(
-			await SelectWorkflow(
-				sessionMetaToWails(meta) as Parameters<typeof SelectWorkflow>[0],
-				sessionID as Parameters<typeof SelectWorkflow>[1],
-				workflowSelectionToWails(selection)
-			),
-			'SelectWorkflow'
+			await ApplySessionPreferencesAndSubmit(applySessionPreferencesAndSubmitCommandToWails(command)),
+			'ApplySessionPreferencesAndSubmit'
 		);
+	} catch (error) {
+		chatReportError('transport.apply-submit.failed', error, {
+			commandID: command.meta.id,
+			sessionID: command.sessionID,
+		});
+		throw error;
 	}
+}
 
-	async setWorkflowDestinationPreferences(
-		command: WorkflowSetWorkflowDestinationPreferencesCommand
-	): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await SetWorkflowDestinationPreferences(setWorkflowDestinationPreferencesCommandToWails(command)),
-			'SetWorkflowDestinationPreferences'
-		);
-	}
+export async function selectWorkflow(
+	meta: WorkflowSessionCommandMeta,
+	sessionID: SessionID,
+	selection: WorkflowSelectionRequest
+): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await SelectWorkflow(
+			sessionMetaToWails(meta) as Parameters<typeof SelectWorkflow>[0],
+			sessionID as Parameters<typeof SelectWorkflow>[1],
+			workflowSelectionToWails(selection)
+		),
+		'SelectWorkflow'
+	);
+}
 
-	async registerWorkflowTriggers(command: WorkflowTriggerRegistrationCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await RegisterWorkflowTriggers(registerWorkflowTriggersCommandToWails(command)),
-			'RegisterWorkflowTriggers'
-		);
-	}
+export async function setWorkflowDestinationPreferences(
+	command: WorkflowSetWorkflowDestinationPreferencesCommand
+): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await SetWorkflowDestinationPreferences(setWorkflowDestinationPreferencesCommandToWails(command)),
+		'SetWorkflowDestinationPreferences'
+	);
+}
 
-	async removeTriggerRegistration(
-		command: WorkflowRemoveTriggerRegistrationCommand
-	): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await RemoveTriggerRegistration(removeTriggerRegistrationCommandToWails(command)),
-			'RemoveTriggerRegistration'
-		);
-	}
+export async function registerWorkflowTriggers(
+	command: WorkflowTriggerRegistrationCommand
+): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await RegisterWorkflowTriggers(registerWorkflowTriggersCommandToWails(command)),
+		'RegisterWorkflowTriggers'
+	);
+}
 
-	async setTriggerRegistrationState(
-		command: WorkflowSetTriggerRegistrationStateCommand
-	): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await SetTriggerRegistrationState(triggerRegistrationStateCommandToWails(command)),
-			'SetTriggerRegistrationState'
-		);
-	}
+export async function removeTriggerRegistration(
+	command: WorkflowRemoveTriggerRegistrationCommand
+): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await RemoveTriggerRegistration(removeTriggerRegistrationCommandToWails(command)),
+		'RemoveTriggerRegistration'
+	);
+}
 
-	async acceptTriggerEvent(command: WorkflowAcceptTriggerEventCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await AcceptTriggerEvent(command as Parameters<typeof AcceptTriggerEvent>[0]),
-			'AcceptTriggerEvent'
-		);
-	}
+export async function setTriggerRegistrationState(
+	command: WorkflowSetTriggerRegistrationStateCommand
+): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await SetTriggerRegistrationState(triggerRegistrationStateCommandToWails(command)),
+		'SetTriggerRegistrationState'
+	);
+}
 
-	async signalExecution(command: WorkflowSignalExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await SignalExecution(command as Parameters<typeof SignalExecution>[0]),
-			'SignalExecution'
-		);
-	}
+export async function acceptTriggerEvent(
+	command: WorkflowAcceptTriggerEventCommand
+): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await AcceptTriggerEvent(command as Parameters<typeof AcceptTriggerEvent>[0]),
+		'AcceptTriggerEvent'
+	);
+}
 
-	async executeWorkItems(command: WorkflowExecuteWorkItemsCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await ExecuteWorkItems(command as Parameters<typeof ExecuteWorkItems>[0]),
-			'ExecuteWorkItems'
-		);
-	}
+export async function signalExecution(command: WorkflowSignalExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await SignalExecution(command as Parameters<typeof SignalExecution>[0]),
+		'SignalExecution'
+	);
+}
 
-	async retryWorkItem(command: WorkflowRetryWorkItemCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await RetryWorkItem(command as Parameters<typeof RetryWorkItem>[0]),
-			'RetryWorkItem'
-		);
-	}
+export async function executeWorkItems(
+	command: WorkflowExecuteWorkItemsCommand
+): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await ExecuteWorkItems(command as Parameters<typeof ExecuteWorkItems>[0]),
+		'ExecuteWorkItems'
+	);
+}
 
-	async pauseExecution(command: WorkflowPauseExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await PauseExecution(command as Parameters<typeof PauseExecution>[0]),
-			'PauseExecution'
-		);
-	}
+export async function retryWorkItem(command: WorkflowRetryWorkItemCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await RetryWorkItem(command as Parameters<typeof RetryWorkItem>[0]),
+		'RetryWorkItem'
+	);
+}
 
-	async resumeExecution(command: WorkflowResumeExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await ResumeExecution(command as Parameters<typeof ResumeExecution>[0]),
-			'ResumeExecution'
-		);
-	}
+export async function pauseExecution(command: WorkflowPauseExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await PauseExecution(command as Parameters<typeof PauseExecution>[0]),
+		'PauseExecution'
+	);
+}
 
-	async cancelExecution(command: WorkflowCancelExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await CancelExecution(command as Parameters<typeof CancelExecution>[0]),
-			'CancelExecution'
-		);
-	}
+export async function resumeExecution(command: WorkflowResumeExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await ResumeExecution(command as Parameters<typeof ResumeExecution>[0]),
+		'ResumeExecution'
+	);
+}
 
-	async resolveWorkflowWait(command: WorkflowResolveWaitCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await ResolveWorkflowWait(resolveWorkflowWaitCommandToWails(command)),
-			'ResolveWorkflowWait'
-		);
-	}
+export async function cancelExecution(command: WorkflowCancelExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await CancelExecution(command as Parameters<typeof CancelExecution>[0]),
+		'CancelExecution'
+	);
+}
 
-	async updateSessionConfiguration(command: UpdateSessionConfigurationCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await UpdateSessionConfiguration(command as Parameters<typeof UpdateSessionConfiguration>[0]),
-			'UpdateSessionConfiguration'
-		);
-	}
+export async function resolveWorkflowWait(command: WorkflowResolveWaitCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await ResolveWorkflowWait(resolveWorkflowWaitCommandToWails(command)),
+		'ResolveWorkflowWait'
+	);
+}
 
-	async renameSession(command: RenameSessionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await RenameSession(command as Parameters<typeof RenameSession>[0]),
-			'RenameSession'
-		);
-	}
+export async function updateSessionConfiguration(
+	command: UpdateSessionConfigurationCommand
+): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await UpdateSessionConfiguration(command as Parameters<typeof UpdateSessionConfiguration>[0]),
+		'UpdateSessionConfiguration'
+	);
+}
 
-	async deleteSession(command: WorkflowSessionDeleteCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await DeleteSession(deleteSessionCommandToWails(command) as Parameters<typeof DeleteSession>[0]),
-			'DeleteSession'
-		);
-	}
+export async function renameSession(command: RenameSessionCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await RenameSession(command as Parameters<typeof RenameSession>[0]),
+		'RenameSession'
+	);
+}
 
-	async updateContinuationInput(command: UpdateContinuationInputCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await UpdateContinuationInput(updateContinuationInputCommandToWails(command)),
-			'UpdateContinuationInput'
-		);
-	}
+export async function deleteSession(command: WorkflowSessionDeleteCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await DeleteSession(deleteSessionCommandToWails(command) as Parameters<typeof DeleteSession>[0]),
+		'DeleteSession'
+	);
+}
 
-	async continueTurn(command: ContinueTurnCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await ContinueTurn(command as Parameters<typeof ContinueTurn>[0]),
-			'ContinueTurn'
-		);
-	}
+export async function updateContinuationInput(
+	command: UpdateContinuationInputCommand
+): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await UpdateContinuationInput(updateContinuationInputCommandToWails(command)),
+		'UpdateContinuationInput'
+	);
+}
 
-	async executeCalls(command: ExecuteCallsCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await ExecuteCalls(command as Parameters<typeof ExecuteCalls>[0]),
-			'ExecuteCalls'
-		);
-	}
+export async function continueTurn(command: ContinueTurnCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await ContinueTurn(command as Parameters<typeof ContinueTurn>[0]),
+		'ContinueTurn'
+	);
+}
 
-	async retryCall(command: RetryCallCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await RetryCall(command as Parameters<typeof RetryCall>[0]),
-			'retryCall'
-		);
-	}
+export async function executeCalls(command: ExecuteCallsCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await ExecuteCalls(command as Parameters<typeof ExecuteCalls>[0]),
+		'ExecuteCalls'
+	);
+}
 
-	async skipCall(command: SkipCallCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await SkipCall(command as Parameters<typeof SkipCall>[0]),
-			'SkipCall'
-		);
-	}
+export async function retryCall(command: RetryCallCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await RetryCall(command as Parameters<typeof RetryCall>[0]),
+		'retryCall'
+	);
+}
 
-	async completeCallAsError(command: CompleteCallAsErrorCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await completeToolCallWithError(command as Parameters<typeof completeToolCallWithError>[0]),
-			'CompleteCallAsError'
-		);
-	}
+export async function skipCall(command: SkipCallCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await SkipCall(command as Parameters<typeof SkipCall>[0]),
+		'SkipCall'
+	);
+}
 
-	async resolveTurnWait(command: {
-		meta: SessionCommandMeta;
-		sessionID: SessionID;
-		turnID: TurnID;
-		waitID: string;
-		resolution: SessionWaitResolution;
-		input?: unknown;
-	}): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await ResolveTurnWait(resolveTurnWaitCommandToWails(command)),
-			'ResolveTurnWait'
-		);
-	}
+export async function completeCallAsError(command: CompleteCallAsErrorCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await completeToolCallWithError(command as Parameters<typeof completeToolCallWithError>[0]),
+		'CompleteCallAsError'
+	);
+}
 
-	async setAutomationHold(command: SetAutomationHoldCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await SetAutomationHold(automationHoldCommandToWails(command)),
-			'SetAutomationHold'
-		);
-	}
+export async function resolveTurnWait(command: {
+	meta: SessionCommandMeta;
+	sessionID: SessionID;
+	turnID: TurnID;
+	waitID: string;
+	resolution: SessionWaitResolution;
+	input?: unknown;
+}): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await ResolveTurnWait(resolveTurnWaitCommandToWails(command)),
+		'ResolveTurnWait'
+	);
+}
 
-	async pauseTurn(command: PauseTurnCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await PauseTurn(command as Parameters<typeof PauseTurn>[0]),
-			'pauseTurn'
-		);
-	}
+export async function setAutomationHold(command: SetAutomationHoldCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await SetAutomationHold(automationHoldCommandToWails(command)),
+		'SetAutomationHold'
+	);
+}
 
-	async resumeTurn(command: ResumeTurnCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await ResumeTurn(command as Parameters<typeof ResumeTurn>[0]),
-			'resumeTurn'
-		);
-	}
+export async function pauseTurn(command: PauseTurnCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await PauseTurn(command as Parameters<typeof PauseTurn>[0]),
+		'pauseTurn'
+	);
+}
 
-	async cancelTurn(command: CancelTurnCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await CancelTurn(command as Parameters<typeof CancelTurn>[0]),
-			'cancelTurn'
-		);
-	}
+export async function resumeTurn(command: ResumeTurnCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await ResumeTurn(command as Parameters<typeof ResumeTurn>[0]),
+		'resumeTurn'
+	);
+}
 
-	async editAndResend(command: WorkflowSubmissionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await EditAndResend(submitCommandToWails(command) as Parameters<typeof EditAndResend>[0]),
-			'EditAndResend'
-		);
-	}
+export async function cancelTurn(command: CancelTurnCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await CancelTurn(command as Parameters<typeof CancelTurn>[0]),
+		'cancelTurn'
+	);
+}
 
-	async prepareUserMessageSkillTemplate(
-		command: UserMessageSkillTemplatePreparationRequest
-	): Promise<UserMessageSkillTemplateResult> {
-		return (await PrepareUserMessageSkillTemplate(
-			command as Parameters<typeof PrepareUserMessageSkillTemplate>[0]
-		)) as UserMessageSkillTemplateResult;
-	}
+export async function editAndResend(command: WorkflowSubmissionCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await EditAndResend(submitCommandToWails(command) as Parameters<typeof EditAndResend>[0]),
+		'EditAndResend'
+	);
+}
 
-	async previewInstructionSkill(command: InstructionSkillPreviewRequest): Promise<InstructionSkillPreviewResult> {
-		return (await PreviewInstructionSkill(
-			command as Parameters<typeof PreviewInstructionSkill>[0]
-		)) as InstructionSkillPreviewResult;
-	}
+export async function prepareUserMessageSkillTemplate(
+	command: UserMessageSkillTemplatePreparationRequest
+): Promise<UserMessageSkillTemplateResult> {
+	return (await PrepareUserMessageSkillTemplate(
+		command as Parameters<typeof PrepareUserMessageSkillTemplate>[0]
+	)) as UserMessageSkillTemplateResult;
+}
 
-	async openAppView(command: MCPAppOpenViewCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await OpenAppView(command as Parameters<typeof OpenAppView>[0]),
-			'OpenAppView'
-		);
-	}
+export async function previewInstructionSkill(
+	command: InstructionSkillPreviewRequest
+): Promise<InstructionSkillPreviewResult> {
+	return (await PreviewInstructionSkill(
+		command as Parameters<typeof PreviewInstructionSkill>[0]
+	)) as InstructionSkillPreviewResult;
+}
 
-	async executeAppTool(command: MCPAppExecuteToolCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await ExecuteAppTool(command as Parameters<typeof ExecuteAppTool>[0]),
-			'ExecuteAppTool'
-		);
-	}
+export async function openAppView(command: MCPAppOpenViewCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await OpenAppView(command as Parameters<typeof OpenAppView>[0]),
+		'OpenAppView'
+	);
+}
 
-	async stageAppContext(command: MCPAppStageContextCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await StageAppContext(stageAppContextCommandToWails(command)),
-			'StageAppContext'
-		);
-	}
+export async function executeAppTool(command: MCPAppExecuteToolCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await ExecuteAppTool(command as Parameters<typeof ExecuteAppTool>[0]),
+		'ExecuteAppTool'
+	);
+}
 
-	async readAppResource(request: MCPAppReadResourceRequest): Promise<MCPAppResourceReadResult> {
-		return fromWails<MCPAppResourceReadResult>(await ReadAppResource(request as Parameters<typeof ReadAppResource>[0]));
-	}
+export async function stageAppContext(command: MCPAppStageContextCommand): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await StageAppContext(stageAppContextCommandToWails(command)),
+		'StageAppContext'
+	);
+}
 
-	async executeDirectTool(command: ExecuteDirectToolCommand): Promise<DirectToolResponse> {
-		return workflowSessionDirectToolResponseFromWails(
-			await ExecuteDirectTool(directToolCommandToWails(command)),
-			'ExecuteDirectTool'
-		);
-	}
+export async function readAppResource(request: MCPAppReadResourceRequest): Promise<MCPAppResourceReadResult> {
+	return fromWails<MCPAppResourceReadResult>(await ReadAppResource(request as Parameters<typeof ReadAppResource>[0]));
+}
 
-	async resolveDirectToolWait(command: ResolveDirectToolWaitCommand): Promise<DirectToolResponse> {
-		return workflowSessionDirectToolResponseFromWails(
-			await ResolveDirectToolWait(resolveDirectToolWaitCommandToWails(command)),
-			'ResolveDirectToolWait'
-		);
-	}
+export async function executeDirectTool(command: ExecuteDirectToolCommand): Promise<DirectToolResponse> {
+	return workflowSessionDirectToolResponseFromWails(
+		await ExecuteDirectTool(directToolCommandToWails(command)),
+		'ExecuteDirectTool'
+	);
+}
 
-	async publishExecutionResult(command: WorkflowPublishExecutionResultCommand): Promise<WorkflowSessionCommandReceipt> {
-		return workflowSessionRuntimeCommandReceiptFromWails(
-			await PublishExecutionResult(publishExecutionResultCommandToWails(command)),
-			'PublishExecutionResult'
-		);
-	}
+export async function resolveDirectToolWait(command: ResolveDirectToolWaitCommand): Promise<DirectToolResponse> {
+	return workflowSessionDirectToolResponseFromWails(
+		await ResolveDirectToolWait(resolveDirectToolWaitCommandToWails(command)),
+		'ResolveDirectToolWait'
+	);
+}
 
-	async getConversation(sessionID: SessionID): Promise<ConversationProjection> {
-		return workflowSessionConversationProjectionFromWails(
-			await GetConversation(sessionID as Parameters<typeof GetConversation>[0]),
-			'GetConversation'
-		);
-	}
+export async function publishExecutionResult(
+	command: WorkflowPublishExecutionResultCommand
+): Promise<WorkflowSessionCommandReceipt> {
+	return workflowSessionRuntimeCommandReceiptFromWails(
+		await PublishExecutionResult(publishExecutionResultCommandToWails(command)),
+		'PublishExecutionResult'
+	);
+}
 
-	async getSessionSnapshot(sessionID: SessionID): Promise<UnifiedSessionSnapshot> {
-		return workflowSessionUnifiedSessionSnapshotFromWails(
-			await GetSessionSnapshot(sessionID as Parameters<typeof GetSessionSnapshot>[0]),
-			'GetSessionSnapshot'
-		);
-	}
+export async function getConversation(sessionID: SessionID): Promise<ConversationProjection> {
+	return workflowSessionConversationProjectionFromWails(
+		await GetConversation(sessionID as Parameters<typeof GetConversation>[0]),
+		'GetConversation'
+	);
+}
 
-	async getTurnSnapshot(turnID: TurnID): Promise<UnifiedTurnSnapshot> {
-		return workflowSessionUnifiedTurnSnapshotFromWails(
-			await GetTurnSnapshot(turnID as Parameters<typeof GetTurnSnapshot>[0]),
-			'GetTurnSnapshot'
-		);
-	}
+/** @public */
+export async function getSessionSnapshot(sessionID: SessionID): Promise<UnifiedSessionSnapshot> {
+	return workflowSessionUnifiedSessionSnapshotFromWails(
+		await GetSessionSnapshot(sessionID as Parameters<typeof GetSessionSnapshot>[0]),
+		'GetSessionSnapshot'
+	);
+}
 
-	async readWorkflow(sessionID: SessionID): Promise<WorkflowProjection> {
-		return workflowSessionWorkflowProjectionFromWails(
-			await ReadWorkflow(sessionID as Parameters<typeof ReadWorkflow>[0]),
-			'ReadWorkflow'
-		);
-	}
+export async function getTurnSnapshot(turnID: TurnID): Promise<UnifiedTurnSnapshot> {
+	return workflowSessionUnifiedTurnSnapshotFromWails(
+		await GetTurnSnapshot(turnID as Parameters<typeof GetTurnSnapshot>[0]),
+		'GetTurnSnapshot'
+	);
+}
 
-	async readWorkflowSession(sessionID: SessionID): Promise<WorkflowSession> {
-		return workflowSessionFromWails(
-			await ReadWorkflowSession(sessionID as Parameters<typeof ReadWorkflowSession>[0]),
-			'ReadWorkflowSession'
-		);
-	}
+export async function readWorkflow(sessionID: SessionID): Promise<WorkflowProjection> {
+	return workflowSessionWorkflowProjectionFromWails(
+		await ReadWorkflow(sessionID as Parameters<typeof ReadWorkflow>[0]),
+		'ReadWorkflow'
+	);
+}
 
-	async readWorkflowExecution(sessionID: SessionID, executionID: WorkflowExecutionID): Promise<WorkflowExecution> {
-		return workflowSessionExecutionFromWails(
-			await ReadWorkflowExecution(
-				sessionID as Parameters<typeof ReadWorkflowExecution>[0],
-				executionID as Parameters<typeof ReadWorkflowExecution>[1]
-			),
-			'ReadWorkflowExecution'
-		);
-	}
+export async function readWorkflowSession(sessionID: SessionID): Promise<WorkflowSession> {
+	return workflowSessionFromWails(
+		await ReadWorkflowSession(sessionID as Parameters<typeof ReadWorkflowSession>[0]),
+		'ReadWorkflowSession'
+	);
+}
 
-	async listWorkflowSessions(request: ListWorkflowSessionsRequest): Promise<WorkflowSessionPage> {
-		return fromWails<WorkflowSessionPage>(
-			await ListWorkflowSessions(request as Parameters<typeof ListWorkflowSessions>[0])
-		);
-	}
+export async function readWorkflowExecution(
+	sessionID: SessionID,
+	executionID: WorkflowExecutionID
+): Promise<WorkflowExecution> {
+	return workflowSessionExecutionFromWails(
+		await ReadWorkflowExecution(
+			sessionID as Parameters<typeof ReadWorkflowExecution>[0],
+			executionID as Parameters<typeof ReadWorkflowExecution>[1]
+		),
+		'ReadWorkflowExecution'
+	);
+}
 
-	async searchWorkflowSessions(request: SearchWorkflowSessionsRequest): Promise<WorkflowSessionPage> {
-		return fromWails<WorkflowSessionPage>(
-			await SearchWorkflowSessions(request as Parameters<typeof SearchWorkflowSessions>[0])
-		);
-	}
+export async function listWorkflowSessions(request: ListWorkflowSessionsRequest): Promise<WorkflowSessionPage> {
+	return fromWails<WorkflowSessionPage>(
+		await ListWorkflowSessions(request as Parameters<typeof ListWorkflowSessions>[0])
+	);
+}
 
-	async listWorkflowExecutions(request: ListWorkflowExecutionsRequest): Promise<WorkflowExecutionListItem[]> {
-		return workflowSessionExecutionListFromWails(
-			await ListWorkflowExecutions(request as Parameters<typeof ListWorkflowExecutions>[0]),
-			'ListWorkflowExecutions'
-		);
-	}
+export async function searchWorkflowSessions(request: SearchWorkflowSessionsRequest): Promise<WorkflowSessionPage> {
+	return fromWails<WorkflowSessionPage>(
+		await SearchWorkflowSessions(request as Parameters<typeof SearchWorkflowSessions>[0])
+	);
+}
 
-	async exportSemanticSession(sessionID: SessionID): Promise<SemanticSessionExport> {
-		return workflowSessionSemanticSessionExportFromWails(
-			await ExportSemanticSession(sessionID as Parameters<typeof ExportSemanticSession>[0]),
-			'ExportSemanticSession'
-		);
-	}
+export async function listWorkflowExecutions(
+	request: ListWorkflowExecutionsRequest
+): Promise<WorkflowExecutionListItem[]> {
+	return workflowSessionExecutionListFromWails(
+		await ListWorkflowExecutions(request as Parameters<typeof ListWorkflowExecutions>[0]),
+		'ListWorkflowExecutions'
+	);
+}
 
-	async resolveApplicationDefaultModel(): Promise<SessionArtifactSelection> {
-		return fromWails<SessionArtifactSelection>(await ResolveApplicationDefaultModel());
-	}
+export async function exportSemanticSession(sessionID: SessionID): Promise<SemanticSessionExport> {
+	return workflowSessionSemanticSessionExportFromWails(
+		await ExportSemanticSession(sessionID as Parameters<typeof ExportSemanticSession>[0]),
+		'ExportSemanticSession'
+	);
+}
+
+export async function resolveApplicationDefaultModel(): Promise<SessionArtifactSelection> {
+	return fromWails<SessionArtifactSelection>(await ResolveApplicationDefaultModel());
 }

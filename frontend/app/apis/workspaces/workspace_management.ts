@@ -1,16 +1,13 @@
 import { mapWithConcurrency } from '@/lib/async_utils';
 import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 
-import type { ModelManagementAPI, ModelManagementItem } from '@/apis/models/model_management';
+import * as workspaceRuntime from '@/apis/workspaces/workspace_runtime';
+import * as workspaceStore from '@/apis/workspaces/workspace_store';
 
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
-import type { IToolTargetResolver } from '@/appsdk/tools/old_tool_app_interface';
+import type { IModelManagementAPI, ModelManagementItem } from '@/appsdk/models/model_management_interface';
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
-import type {
-	IWorkspaceManagementAPI,
-	IWorkspaceRuntimeAPI,
-	IWorkspaceStoreAPI,
-} from '@/appsdk/workspaces/old_workspace_app_interface';
+import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
 import type {
 	WorkspaceArtifactView,
 	WorkspaceDefaultPolicyView,
@@ -25,25 +22,23 @@ import type {
 	WorkspaceSkillLoadPlan,
 	WorkspaceSourceExport,
 } from '@/appsdk/workspaces/workspace';
+import type { IWorkspaceAppAPI } from '@/appsdk/workspaces/workspace_app_interface';
+import type { IWorkspaceManagementAPI } from '@/appsdk/workspaces/workspace_management_interface';
+import type {
+	IWorkspaceManagementPageAPI,
+	WorkspaceDirectoryManagementPageData,
+	WorkspaceManagementPageData,
+} from '@/appsdk/workspaces/workspace_management_page_interface';
 
 const COMPOSER_WORKSPACE_PAGE_SIZE = 100;
 const COMPOSER_WORKSPACE_READ_CONCURRENCY = 4;
 const MAX_COMPOSER_WORKSPACE_PAGE_HOPS = 10_000;
 
-export class WorkspaceManagementAPI implements IWorkspaceManagementAPI {
-	public readonly store: IWorkspaceStoreAPI;
-	public readonly runtime: IWorkspaceRuntimeAPI;
-	private readonly tools: IToolTargetResolver;
-	private readonly models: ModelManagementAPI;
+export class WorkspaceManagementAPI implements IWorkspaceAppAPI, IWorkspaceManagementAPI, IWorkspaceManagementPageAPI {
+	private readonly tools: IToolAppAPI;
+	private readonly models: IModelManagementAPI;
 
-	constructor(
-		store: IWorkspaceStoreAPI,
-		runtime: IWorkspaceRuntimeAPI,
-		tools: IToolTargetResolver,
-		models: ModelManagementAPI
-	) {
-		this.store = store;
-		this.runtime = runtime;
+	constructor(tools: IToolAppAPI, models: IModelManagementAPI) {
 		this.tools = tools;
 		this.models = models;
 	}
@@ -70,7 +65,7 @@ export class WorkspaceManagementAPI implements IWorkspaceManagementAPI {
 		let cursor: string | undefined;
 
 		for (let hop = 0; hop < MAX_COMPOSER_WORKSPACE_PAGE_HOPS; hop += 1) {
-			const page = await this.store.listWorkspaceDirectories({
+			const page = await workspaceStore.listWorkspaceDirectories({
 				cursor,
 				limit: COMPOSER_WORKSPACE_PAGE_SIZE,
 			});
@@ -78,7 +73,7 @@ export class WorkspaceManagementAPI implements IWorkspaceManagementAPI {
 
 			if (!page.nextCursor) {
 				const directories = await mapWithConcurrency(summaries, COMPOSER_WORKSPACE_READ_CONCURRENCY, summary =>
-					this.store.getWorkspaceDirectory(summary.ref)
+					workspaceStore.getWorkspaceDirectory(summary.ref)
 				);
 
 				return directories.toSorted((left, right) =>
@@ -98,35 +93,35 @@ export class WorkspaceManagementAPI implements IWorkspaceManagementAPI {
 	}
 
 	getWorkspaceDefaultPolicy(): Promise<WorkspaceDefaultPolicyView> {
-		return this.store.getWorkspaceDefaultPolicy();
+		return workspaceStore.getWorkspaceDefaultPolicy();
 	}
 
 	getWorkspaceDirectory(directory: WorkspaceDirectoryRef): Promise<WorkspaceDirectoryView> {
-		return this.store.getWorkspaceDirectory(directory);
+		return workspaceStore.getWorkspaceDirectory(directory);
 	}
 
 	listWorkspaceDirectories(request: WorkspacePageRequest): Promise<WorkspacePage> {
-		return this.store.listWorkspaceDirectories(request);
+		return workspaceStore.listWorkspaceDirectories(request);
 	}
 
 	listWorkspaceDirectoryArtifacts(directory: WorkspaceDirectoryRef): Promise<WorkspaceArtifactView[]> {
-		return this.store.listWorkspaceDirectoryArtifacts(directory);
+		return workspaceStore.listWorkspaceDirectoryArtifacts(directory);
 	}
 
 	async refreshWorkspaceDirectory(directory: WorkspaceDirectoryRef): Promise<WorkspaceDirectoryView> {
-		const refreshed = await this.store.refreshWorkspaceDirectory(directory);
+		const refreshed = await workspaceStore.refreshWorkspaceDirectory(directory);
 		this.invalidateComposerWorkspaceCatalog();
 		return refreshed;
 	}
 
 	async registerWorkspaceDirectory(path: string): Promise<WorkspaceDirectoryView> {
-		const directory = await this.store.registerWorkspaceDirectory(path);
+		const directory = await workspaceStore.registerWorkspaceDirectory(path);
 		this.invalidateComposerWorkspaceCatalog();
 		return directory;
 	}
 
 	async removeWorkspaceDirectory(directory: WorkspaceDirectoryRef, expectedRevision: number): Promise<void> {
-		await this.store.removeWorkspaceDirectory(directory, expectedRevision);
+		await workspaceStore.removeWorkspaceDirectory(directory, expectedRevision);
 		this.invalidateComposerWorkspaceCatalog();
 	}
 
@@ -136,7 +131,7 @@ export class WorkspaceManagementAPI implements IWorkspaceManagementAPI {
 		expectedRevision: number,
 		enabled: boolean
 	): Promise<WorkspaceArtifactView> {
-		const updated = await this.store.setWorkspaceDirectoryArtifactEnabled(
+		const updated = await workspaceStore.setWorkspaceDirectoryArtifactEnabled(
 			directory,
 			artifact,
 			expectedRevision,
@@ -151,28 +146,46 @@ export class WorkspaceManagementAPI implements IWorkspaceManagementAPI {
 		expectedRevision: number,
 		enabled: boolean
 	): Promise<WorkspaceDirectoryView> {
-		const updated = await this.store.setWorkspaceDirectoryEnabled(directory, expectedRevision, enabled);
+		const updated = await workspaceStore.setWorkspaceDirectoryEnabled(directory, expectedRevision, enabled);
 		this.invalidateComposerWorkspaceCatalog();
 		return updated;
 	}
 
 	composeWorkspacePrompt(workspace: ArtifactRef, artifacts: ArtifactRef[]): Promise<WorkspacePromptPlan> {
-		return this.runtime.composeWorkspacePrompt(workspace, artifacts);
+		return workspaceRuntime.composeWorkspacePrompt(workspace, artifacts);
 	}
 
 	loadWorkspaceMCPServers(workspace: ArtifactRef, artifacts: ArtifactRef[]): Promise<WorkspaceMCPServerLoadPlan> {
-		return this.runtime.loadWorkspaceMCPServers(workspace, artifacts);
+		return workspaceRuntime.loadWorkspaceMCPServers(workspace, artifacts);
 	}
 
 	loadWorkspaceSkills(workspace: ArtifactRef, artifacts: ArtifactRef[]): Promise<WorkspaceSkillLoadPlan> {
-		return this.runtime.loadWorkspaceSkills(workspace, artifacts);
+		return workspaceRuntime.loadWorkspaceSkills(workspace, artifacts);
 	}
 
 	resolveWorkspaceRuntimePlan(
 		workspace: ArtifactRef,
 		selection: WorkspaceRuntimeSelection
 	): Promise<WorkspaceRuntimePlan> {
-		return this.runtime.resolveWorkspaceRuntimePlan(workspace, selection);
+		return workspaceRuntime.resolveWorkspaceRuntimePlan(workspace, selection);
+	}
+
+	async loadManagementPage(): Promise<WorkspaceManagementPageData> {
+		const [defaultPolicy, directories] = await Promise.all([
+			this.getWorkspaceDefaultPolicy(),
+			this.listComposerWorkspaceDirectories(),
+		]);
+
+		return { defaultPolicy, directories };
+	}
+
+	async loadDirectoryManagementPage(directory: WorkspaceDirectoryRef): Promise<WorkspaceDirectoryManagementPageData> {
+		const [view, artifacts] = await Promise.all([
+			this.getWorkspaceDirectory(directory),
+			this.listWorkspaceDirectoryArtifacts(directory),
+		]);
+
+		return { directory: view, artifacts };
 	}
 
 	resolveToolTarget(target: CapabilityTarget): Promise<ResolvedToolView> {
@@ -184,18 +197,18 @@ export class WorkspaceManagementAPI implements IWorkspaceManagementAPI {
 	}
 
 	clearDefaultWorkspace(): Promise<void> {
-		return this.store.clearDefaultWorkspace();
+		return workspaceStore.clearDefaultWorkspace();
 	}
 
 	exportWorkspaceSource(directory: WorkspaceDirectoryRef, workspace: ArtifactRef): Promise<WorkspaceSourceExport> {
-		return this.store.exportWorkspaceSource(directory, workspace);
+		return workspaceStore.exportWorkspaceSource(directory, workspace);
 	}
 
 	getDefaultWorkspace(): Promise<ArtifactRef | null> {
-		return this.store.getDefaultWorkspace();
+		return workspaceStore.getDefaultWorkspace();
 	}
 
 	setDefaultWorkspace(ref: ArtifactRef): Promise<void> {
-		return this.store.setDefaultWorkspace(ref);
+		return workspaceStore.setDefaultWorkspace(ref);
 	}
 }

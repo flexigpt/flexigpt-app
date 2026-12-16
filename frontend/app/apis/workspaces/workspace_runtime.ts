@@ -12,7 +12,6 @@ import {
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/workspaceruntimewrapper';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
-import type { IWorkspaceRuntimeAPI } from '@/appsdk/workspaces/old_workspace_app_interface';
 import type {
 	WorkspaceMCPServerLoadPlan,
 	WorkspacePromptPlan,
@@ -66,44 +65,51 @@ function projectWorkspaceRuntimePlan(value: unknown, operation: string): Workspa
 	return plan;
 }
 
-export class WailsWorkspaceRuntimeAPI implements IWorkspaceRuntimeAPI {
-	async composeWorkspacePrompt(workspace: ArtifactRef, artifacts: ArtifactRef[]): Promise<WorkspacePromptPlan> {
-		return projectWorkspacePromptPlan(
-			await ComposeWorkspacePrompt(
-				workspace as Parameters<typeof ComposeWorkspacePrompt>[0],
-				artifacts as Parameters<typeof ComposeWorkspacePrompt>[1]
-			),
-			'ComposeWorkspacePrompt'
-		);
-	}
+export async function composeWorkspacePrompt(
+	workspace: ArtifactRef,
+	artifacts: ArtifactRef[]
+): Promise<WorkspacePromptPlan> {
+	return projectWorkspacePromptPlan(
+		await ComposeWorkspacePrompt(
+			workspace as Parameters<typeof ComposeWorkspacePrompt>[0],
+			artifacts as Parameters<typeof ComposeWorkspacePrompt>[1]
+		),
+		'ComposeWorkspacePrompt'
+	);
+}
 
-	async loadWorkspaceMCPServers(workspace: ArtifactRef, artifacts: ArtifactRef[]): Promise<WorkspaceMCPServerLoadPlan> {
-		return (await LoadWorkspaceMCPServers(
-			workspace as Parameters<typeof LoadWorkspaceMCPServers>[0],
-			artifacts as Parameters<typeof LoadWorkspaceMCPServers>[1]
-		)) as WorkspaceMCPServerLoadPlan;
-	}
+export async function loadWorkspaceMCPServers(
+	workspace: ArtifactRef,
+	artifacts: ArtifactRef[]
+): Promise<WorkspaceMCPServerLoadPlan> {
+	return (await LoadWorkspaceMCPServers(
+		workspace as Parameters<typeof LoadWorkspaceMCPServers>[0],
+		artifacts as Parameters<typeof LoadWorkspaceMCPServers>[1]
+	)) as WorkspaceMCPServerLoadPlan;
+}
 
-	async loadWorkspaceSkills(workspace: ArtifactRef, artifacts: ArtifactRef[]): Promise<WorkspaceSkillLoadPlan> {
-		return projectWorkspaceSkillLoadPlan(
-			await LoadWorkspaceSkills(
-				workspace as Parameters<typeof LoadWorkspaceSkills>[0],
-				artifacts as Parameters<typeof LoadWorkspaceSkills>[1]
-			),
-			'LoadWorkspaceSkills'
-		);
-	}
+export async function loadWorkspaceSkills(
+	workspace: ArtifactRef,
+	artifacts: ArtifactRef[]
+): Promise<WorkspaceSkillLoadPlan> {
+	return projectWorkspaceSkillLoadPlan(
+		await LoadWorkspaceSkills(
+			workspace as Parameters<typeof LoadWorkspaceSkills>[0],
+			artifacts as Parameters<typeof LoadWorkspaceSkills>[1]
+		),
+		'LoadWorkspaceSkills'
+	);
+}
 
-	async resolveWorkspaceRuntimePlan(
-		workspace: ArtifactRef,
-		selection: WorkspaceRuntimeSelection
-	): Promise<WorkspaceRuntimePlan> {
-		return projectWorkspaceRuntimePlan(
-			await ResolveWorkspaceRuntimePlan(
-				workspace as Parameters<typeof ResolveWorkspaceRuntimePlan>[0],
-				selection as Parameters<typeof ResolveWorkspaceRuntimePlan>[1]
-			),
-			'ResolveWorkspaceRuntimePlan'
-		);
-	}
+export async function resolveWorkspaceRuntimePlan(
+	workspace: ArtifactRef,
+	selection: WorkspaceRuntimeSelection
+): Promise<WorkspaceRuntimePlan> {
+	return projectWorkspaceRuntimePlan(
+		await ResolveWorkspaceRuntimePlan(
+			workspace as Parameters<typeof ResolveWorkspaceRuntimePlan>[0],
+			selection as Parameters<typeof ResolveWorkspaceRuntimePlan>[1]
+		),
+		'ResolveWorkspaceRuntimePlan'
+	);
 }

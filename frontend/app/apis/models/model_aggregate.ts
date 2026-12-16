@@ -35,92 +35,89 @@ import type {
 	SaveProviderSettingsRequest,
 	SetProviderAPIKeyRequest,
 } from '@/appsdk/models/model';
-import type { IModelAggregateAPI } from '@/appsdk/models/old_model_app_interface';
 
-export class WailsModelAggregateAPI implements IModelAggregateAPI {
-	async getDefaultProvider(): Promise<ArtifactRef | undefined> {
-		return fromWails<ArtifactRef | null>(await GetDefaultProvider()) ?? undefined;
-	}
+export async function getDefaultProvider(): Promise<ArtifactRef | undefined> {
+	return fromWails<ArtifactRef | null>(await GetDefaultProvider()) ?? undefined;
+}
 
-	async getDefaultModel(): Promise<DefaultModelSelection> {
-		return defaultModelSelectionFromWails(await GetDefaultModel(), 'GetDefaultModel');
-	}
+export async function getDefaultModel(): Promise<DefaultModelSelection> {
+	return defaultModelSelectionFromWails(await GetDefaultModel(), 'GetDefaultModel');
+}
 
-	async setDefaultProvider(provider: ArtifactRef): Promise<void> {
-		await SetDefaultProvider(provider as Parameters<typeof SetDefaultProvider>[0]);
-	}
+export async function setDefaultProvider(provider: ArtifactRef): Promise<void> {
+	await SetDefaultProvider(provider as Parameters<typeof SetDefaultProvider>[0]);
+}
 
-	async clearDefaultProvider(): Promise<void> {
-		await ClearDefaultProvider();
-	}
+export async function clearDefaultProvider(): Promise<void> {
+	await ClearDefaultProvider();
+}
 
-	async saveProviderSettings(request: SaveProviderSettingsRequest): Promise<ModelProviderView> {
-		return modelProviderViewFromWails(
-			await SaveProviderSettings(request as Parameters<typeof SaveProviderSettings>[0]),
-			'SaveProviderSettings'
-		);
-	}
+export async function saveProviderSettings(request: SaveProviderSettingsRequest): Promise<ModelProviderView> {
+	return modelProviderViewFromWails(
+		await SaveProviderSettings(request as Parameters<typeof SaveProviderSettings>[0]),
+		'SaveProviderSettings'
+	);
+}
 
-	async resetProviderSettings(
-		ref: ArtifactRef,
-		expectedProviderRevision: number,
-		expectedSettingsRevision: number
-	): Promise<ModelProviderView> {
-		return modelProviderViewFromWails(
-			await ResetProviderSettings(
-				ref as Parameters<typeof ResetProviderSettings>[0],
-				expectedProviderRevision,
-				expectedSettingsRevision
-			),
-			'ResetProviderSettings'
-		);
-	}
+export async function resetProviderSettings(
+	ref: ArtifactRef,
+	expectedProviderRevision: number,
+	expectedSettingsRevision: number
+): Promise<ModelProviderView> {
+	return modelProviderViewFromWails(
+		await ResetProviderSettings(
+			ref as Parameters<typeof ResetProviderSettings>[0],
+			expectedProviderRevision,
+			expectedSettingsRevision
+		),
+		'ResetProviderSettings'
+	);
+}
 
-	async setProviderAPIKey(request: SetProviderAPIKeyRequest): Promise<ProviderAPIKeyStatus> {
-		return fromWails<ProviderAPIKeyStatus>(await SetProviderAPIKey(request as Parameters<typeof SetProviderAPIKey>[0]));
-	}
+export async function setProviderAPIKey(request: SetProviderAPIKeyRequest): Promise<ProviderAPIKeyStatus> {
+	return fromWails<ProviderAPIKeyStatus>(await SetProviderAPIKey(request as Parameters<typeof SetProviderAPIKey>[0]));
+}
 
-	async clearProviderAPIKey(
-		ref: ArtifactRef,
-		expectedProviderRevision: number,
-		expectedAPIKeyRevision: number
-	): Promise<ProviderAPIKeyStatus> {
-		return fromWails<ProviderAPIKeyStatus>(
-			await ClearProviderAPIKey(
-				ref as Parameters<typeof ClearProviderAPIKey>[0],
-				expectedProviderRevision,
-				expectedAPIKeyRevision
-			)
-		);
-	}
+export async function clearProviderAPIKey(
+	ref: ArtifactRef,
+	expectedProviderRevision: number,
+	expectedAPIKeyRevision: number
+): Promise<ProviderAPIKeyStatus> {
+	return fromWails<ProviderAPIKeyStatus>(
+		await ClearProviderAPIKey(
+			ref as Parameters<typeof ClearProviderAPIKey>[0],
+			expectedProviderRevision,
+			expectedAPIKeyRevision
+		)
+	);
+}
 
-	async createProvider(request: ManagedProviderCreateRequest): Promise<ManagedProviderResult> {
-		return managedArtifactResultFromWails(
-			fromWails<ManagedProviderResult>(await CreateProvider(managedProviderCreateRequestToWails(request))),
-			'CreateProvider'
-		);
-	}
+export async function createProvider(request: ManagedProviderCreateRequest): Promise<ManagedProviderResult> {
+	return managedArtifactResultFromWails(
+		fromWails<ManagedProviderResult>(await CreateProvider(managedProviderCreateRequestToWails(request))),
+		'CreateProvider'
+	);
+}
 
-	async updateProvider(request: ManagedProviderReplaceRequest): Promise<ManagedProviderResult> {
-		return managedArtifactResultFromWails(
-			fromWails<ManagedProviderResult>(await UpdateProvider(managedProviderReplaceRequestToWails(request))),
-			'UpdateProvider'
-		);
-	}
+export async function updateProvider(request: ManagedProviderReplaceRequest): Promise<ManagedProviderResult> {
+	return managedArtifactResultFromWails(
+		fromWails<ManagedProviderResult>(await UpdateProvider(managedProviderReplaceRequestToWails(request))),
+		'UpdateProvider'
+	);
+}
 
-	async deleteProvider(ref: ArtifactRef, expectedProviderRevision: number): Promise<void> {
-		await DeleteProvider(ref as Parameters<typeof DeleteProvider>[0], expectedProviderRevision);
-	}
+export async function deleteProvider(ref: ArtifactRef, expectedProviderRevision: number): Promise<void> {
+	await DeleteProvider(ref as Parameters<typeof DeleteProvider>[0], expectedProviderRevision);
+}
 
-	async setProviderEnabled(
-		ref: ArtifactRef,
-		expectedProviderRevision: number,
-		enabled: boolean
-	): Promise<StoreArtifact> {
-		const artifact = fromWails<StoreArtifact>(
-			await SetProviderEnabled(ref as Parameters<typeof SetProviderEnabled>[0], expectedProviderRevision, enabled)
-		);
-		artifactFromWails(artifact, 'SetProviderEnabled');
-		return artifact;
-	}
+export async function setProviderEnabled(
+	ref: ArtifactRef,
+	expectedProviderRevision: number,
+	enabled: boolean
+): Promise<StoreArtifact> {
+	const artifact = fromWails<StoreArtifact>(
+		await SetProviderEnabled(ref as Parameters<typeof SetProviderEnabled>[0], expectedProviderRevision, enabled)
+	);
+	artifactFromWails(artifact, 'SetProviderEnabled');
+	return artifact;
 }

@@ -1,7 +1,8 @@
 import { mapWithConcurrency, throwIfAborted } from '@/lib/async_utils';
 import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 
-import type { ModelManagementAPI, ModelManagementItem } from '@/apis/models/model_management';
+import * as skillAggregate from '@/apis/skills/skill_aggregate';
+import * as skillStore from '@/apis/skills/skill_store';
 
 import type {
 	ArtifactRef,
@@ -24,14 +25,14 @@ import type {
 	RemovePluginMemberRequest,
 	UpdatePluginRequest,
 } from '@/appsdk/artifacts/plugin';
+import type { IModelManagementAPI, ModelManagementItem } from '@/appsdk/models/model_management_interface';
 import type {
 	InstructionSkillPreviewRequest,
 	InstructionSkillPreviewResult,
 	UserMessageSkillTemplatePreparationRequest,
 	UserMessageSkillTemplateResult,
 } from '@/appsdk/sessions/base';
-import type { IWorkflowSessionHelperAPI } from '@/appsdk/sessions/old_session_app_interface';
-import type { ISkillAggregateAPI, ISkillStoreAPI } from '@/appsdk/skills/old_skill_app_interface';
+import type { IWorkflowSessionAppAPI } from '@/appsdk/sessions/session_app_interface';
 import type {
 	ArtifactSkillDetails,
 	ArtifactSkillFilter,
@@ -50,8 +51,11 @@ import type {
 	StoreManagedSkillDocument,
 	StoreSkillListItem,
 } from '@/appsdk/skills/skill';
-import type { IToolTargetResolver } from '@/appsdk/tools/old_tool_app_interface';
+import type { ISkillAppAPI } from '@/appsdk/skills/skill_app_interface';
+import type { ISkillManagementAPI } from '@/appsdk/skills/skill_management_interface';
+import type { ISkillManagementPageAPI } from '@/appsdk/skills/skill_management_page_interface';
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
+import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
 import { artifactRefKey, ArtifactState, CapabilityResolutionStatus } from '@/appsdk/artifacts/artifact';
 import { SkillInsert } from '@/appsdk/skills/skill';
 
@@ -207,25 +211,12 @@ export interface SkillManagementPageData {
 const errorText = (error: unknown, fallback: string) =>
 	error instanceof Error && error.message.trim() ? error.message : fallback;
 
-export class SkillManagementAPI {
-	private readonly store: ISkillStoreAPI;
-	private readonly aggregate: ISkillAggregateAPI;
-	private readonly tools: IToolTargetResolver;
-	private readonly models: ModelManagementAPI;
-	private readonly sessions: Pick<
-		IWorkflowSessionHelperAPI,
-		'previewInstructionSkill' | 'prepareUserMessageSkillTemplate'
-	>;
+export class SkillManagementAPI implements ISkillAppAPI, ISkillManagementAPI, ISkillManagementPageAPI {
+	private readonly tools: IToolAppAPI;
+	private readonly models: IModelManagementAPI;
+	private readonly sessions: IWorkflowSessionAppAPI;
 
-	constructor(
-		store: ISkillStoreAPI,
-		aggregate: ISkillAggregateAPI,
-		tools: IToolTargetResolver,
-		models: ModelManagementAPI,
-		sessions: Pick<IWorkflowSessionHelperAPI, 'previewInstructionSkill' | 'prepareUserMessageSkillTemplate'>
-	) {
-		this.store = store;
-		this.aggregate = aggregate;
+	constructor(tools: IToolAppAPI, models: IModelManagementAPI, sessions: IWorkflowSessionAppAPI) {
 		this.tools = tools;
 		this.models = models;
 		this.sessions = sessions;
@@ -246,16 +237,20 @@ export class SkillManagementAPI {
 		return this.composerSkillCatalog.load(force);
 	}
 
+	async refreshSkillCatalog(): Promise<void> {
+		await this.composerSkillCatalog.load(true);
+	}
+
 	private async loadComposerSkillCatalog(): Promise<ComposerSkillCatalogItem[]> {
 		const [plugins, skills] = await Promise.all([
-			this.store.listSkillPluginsForManagement(),
-			this.store.listSkillsForManagement(),
+			skillStore.listSkillPluginsForManagement(),
+			skillStore.listSkillsForManagement(),
 		]);
 		const pluginPlans = await mapWithConcurrency(plugins, 8, async plugin => {
 			try {
 				return {
 					plugin,
-					plan: await this.store.resolveSkillPlugin(plugin.ref),
+					plan: await skillStore.resolveSkillPlugin(plugin.ref),
 				};
 			} catch {
 				return {
@@ -313,7 +308,7 @@ export class SkillManagementAPI {
 
 			try {
 				value = {
-					summary: await this.aggregate.describeArtifactSkill(skill.ref),
+					summary: await skillAggregate.describeArtifactSkill(skill.ref),
 				};
 			} catch (error) {
 				value = {
@@ -383,8 +378,8 @@ export class SkillManagementAPI {
 
 	async loadManagementPageData(): Promise<SkillManagementPageData> {
 		const [plugins, skills] = await Promise.all([
-			this.store.listSkillPluginsForManagement(),
-			this.store.listSkillsForManagement(),
+			skillStore.listSkillPluginsForManagement(),
+			skillStore.listSkillsForManagement(),
 		]);
 
 		return {
@@ -418,9 +413,9 @@ export class SkillManagementAPI {
 
 		const load = (async (): Promise<SkillManagementPresentation> => {
 			const [summary, details, memberships] = await Promise.allSettled([
-				this.aggregate.describeArtifactSkill(skill.ref),
-				this.store.getArtifactSkillDetails(skill.ref, skill.revision),
-				this.store.listSkillPluginMemberships(skill.ref),
+				skillAggregate.describeArtifactSkill(skill.ref),
+				skillStore.getArtifactSkillDetails(skill.ref, skill.revision),
+				skillStore.listSkillPluginMemberships(skill.ref),
 			]);
 			const result: SkillManagementPresentation = { errors: [] };
 
@@ -451,11 +446,15 @@ export class SkillManagementAPI {
 		return load;
 	}
 
-	async getSkillPluginSkills(plugin: ArtifactRef, listedSkills?: StoreSkillListItem[]): Promise<SkillPluginSkills> {
+	async getSkillPluginSkills(
+		plugin: PluginListItem | ArtifactRef,
+		listedSkills?: StoreSkillListItem[]
+	): Promise<SkillPluginSkills> {
+		const pluginRef = 'ref' in plugin ? plugin.ref : plugin;
 		const [view, plan, allSkills] = await Promise.all([
-			this.store.getSkillPlugin(plugin),
-			this.store.resolveSkillPlugin(plugin),
-			listedSkills ? Promise.resolve(listedSkills) : this.store.listSkillsForManagement(),
+			skillStore.getSkillPlugin(pluginRef),
+			skillStore.resolveSkillPlugin(pluginRef),
+			listedSkills ? Promise.resolve(listedSkills) : skillStore.listSkillsForManagement(),
 		]);
 		if (view.artifact.revision !== plan.plugin.artifact.revision) {
 			throw new Error('The Plugin changed while its membership was loading. Refresh and try again.');
@@ -478,10 +477,10 @@ export class SkillManagementAPI {
 		// Failures here must not turn into an empty, apparently deletable Plugin.
 		const memberships = await mapWithConcurrency(allSkills, 8, async skill => ({
 			skill,
-			values: await this.store.listSkillPluginMemberships(skill.ref),
+			values: await skillStore.listSkillPluginMemberships(skill.ref),
 		}));
 		for (const membership of memberships) {
-			if (membership.values.some(value => sameSkillArtifact(value.plugin, plugin))) {
+			if (membership.values.some(value => sameSkillArtifact(value.plugin, pluginRef))) {
 				selected.add(skillArtifactKey(membership.skill.ref));
 			}
 		}
@@ -505,7 +504,7 @@ export class SkillManagementAPI {
 		expectedRevision: number,
 		requireEnabled: boolean
 	): Promise<PluginListItem> {
-		const plugins = await this.store.listSkillPluginsForManagement();
+		const plugins = await skillStore.listSkillPluginsForManagement();
 		const current = plugins.find(value => sameSkillArtifact(value.ref, plugin));
 		if (!current) {
 			throw new Error('Skill Plugin is unavailable.');
@@ -525,7 +524,7 @@ export class SkillManagementAPI {
 
 	async refreshSkillPluginSources(plugin: ArtifactRef): Promise<void> {
 		const data = await this.getSkillPluginSkills(plugin);
-		const listedPlugins = await this.store.listSkillPluginsForManagement();
+		const listedPlugins = await skillStore.listSkillPluginsForManagement();
 		const item = listedPlugins.find(value => sameSkillArtifact(value.ref, plugin));
 		const sources = new Map<string, { rootID: string; sourceID: string }>();
 		if (item && !item.builtIn) {
@@ -537,7 +536,7 @@ export class SkillManagementAPI {
 		const artifacts = await mapWithConcurrency(
 			data.skills.filter(skill => !skill.builtIn),
 			8,
-			skill => this.store.getSkill(skill.ref)
+			skill => skillStore.getSkill(skill.ref)
 		);
 		for (const artifact of artifacts) {
 			sources.set(JSON.stringify([artifact.rootID, artifact.binding.sourceID]), {
@@ -547,15 +546,15 @@ export class SkillManagementAPI {
 		}
 		await this.mutate(async () => {
 			for (const source of sources.values()) {
-				await this.store.refreshSkillSource(source.rootID, source.sourceID);
+				await skillStore.refreshSkillSource(source.rootID, source.sourceID);
 			}
 		});
 	}
 
 	async refreshAllSkillSources(): Promise<void> {
 		const [plugins, skills] = await Promise.all([
-			this.store.listSkillPluginsForManagement(),
-			this.store.listSkillsForManagement(),
+			skillStore.listSkillPluginsForManagement(),
+			skillStore.listSkillsForManagement(),
 		]);
 		const sources = new Map<string, { rootID: string; sourceID: string }>();
 		for (const plugin of plugins.filter(value => !value.builtIn)) {
@@ -567,7 +566,7 @@ export class SkillManagementAPI {
 		const artifacts = await mapWithConcurrency(
 			skills.filter(skill => !skill.builtIn),
 			8,
-			skill => this.store.getSkill(skill.ref)
+			skill => skillStore.getSkill(skill.ref)
 		);
 		for (const artifact of artifacts) {
 			sources.set(JSON.stringify([artifact.rootID, artifact.binding.sourceID]), {
@@ -577,7 +576,7 @@ export class SkillManagementAPI {
 		}
 		await this.mutate(async () => {
 			for (const source of sources.values()) {
-				await this.store.refreshSkillSource(source.rootID, source.sourceID);
+				await skillStore.refreshSkillSource(source.rootID, source.sourceID);
 			}
 		});
 	}
@@ -594,23 +593,23 @@ export class SkillManagementAPI {
 		}
 
 		return this.mutate(async () => {
-			const source = await this.store.registerSkillDirectory(request);
+			const source = await skillStore.registerSkillDirectory(request);
 			const outcome: SkillRegistrationOutcome = { source, attachedCount: 0, warnings: [] };
 			try {
-				await this.store.refreshSkillSource(request.rootID, source.id);
+				await skillStore.refreshSkillSource(request.rootID, source.id);
 				if (!destination) {
 					return outcome;
 				}
-				const skills = await this.store.listSkills(request.rootID);
-				const artifacts = await mapWithConcurrency(skills, 8, skill => this.store.getSkill(skill.ref));
+				const skills = await skillStore.listSkills(request.rootID);
+				const artifacts = await mapWithConcurrency(skills, 8, skill => skillStore.getSkill(skill.ref));
 				let revision = destination.revision;
 				for (const artifact of artifacts.filter(value => value.binding.sourceID === source.id)) {
 					const ref = { rootID: artifact.rootID, artifactID: artifact.id };
-					const memberships = await this.store.listSkillPluginMemberships(ref);
+					const memberships = await skillStore.listSkillPluginMemberships(ref);
 					if (memberships.some(value => sameSkillArtifact(value.plugin, destination.ref))) {
 						continue;
 					}
-					const updated = await this.store.attachSkillArtifactToPlugin({
+					const updated = await skillStore.attachSkillArtifactToPlugin({
 						plugin: destination.ref,
 						expectedRevision: revision,
 						artifact: ref,
@@ -635,14 +634,14 @@ export class SkillManagementAPI {
 	): Promise<{ artifact: StoreArtifact; attached: boolean; warning?: string }> {
 		await this.getMutablePlugin(plugin.ref, plugin.revision, true);
 		return this.mutate(async () => {
-			const registered = await this.store.addSkillPath({
+			const registered = await skillStore.addSkillPath({
 				rootID: plugin.ref.rootID,
 				path,
 				sourceDisplayName: `${plugin.displayName || plugin.name} external Skill`,
 				enabled: true,
 			});
 			try {
-				await this.store.attachSkillArtifactToPlugin({
+				await skillStore.attachSkillArtifactToPlugin({
 					plugin: plugin.ref,
 					expectedRevision: plugin.revision,
 					artifact: { rootID: registered.artifact.rootID, artifactID: registered.artifact.id },
@@ -662,12 +661,12 @@ export class SkillManagementAPI {
 
 	async detachSkillFromPlugin(plugin: PluginListItem, skill: StoreSkillListItem): Promise<void> {
 		await this.getMutablePlugin(plugin.ref, plugin.revision, false);
-		const memberships = await this.store.listSkillPluginMemberships(skill.ref);
+		const memberships = await skillStore.listSkillPluginMemberships(skill.ref);
 		const membership = memberships.find(value => sameSkillArtifact(value.plugin, plugin.ref));
 		if (!membership) {
 			throw new Error('This Skill is not a direct member. Inspect the Plugin declaration instead.');
 		}
-		const view = await this.store.getSkillPlugin(plugin.ref);
+		const view = await skillStore.getSkillPlugin(plugin.ref);
 		if (view.artifact.revision !== plugin.revision || membership.pluginRevision !== plugin.revision) {
 			throw new Error('Plugin membership changed. Refresh before detaching.');
 		}
@@ -682,7 +681,7 @@ export class SkillManagementAPI {
 	}
 
 	async deleteSkillFromPlugin(plugin: PluginListItem, skill: StoreSkillListItem): Promise<SkillRemovalOutcome> {
-		const current = (await this.store.listSkills(skill.ref.rootID)).find(value =>
+		const current = (await skillStore.listSkills(skill.ref.rootID)).find(value =>
 			sameSkillArtifact(value.ref, skill.ref)
 		);
 		if (!current || current.revision !== skill.revision) {
@@ -696,7 +695,7 @@ export class SkillManagementAPI {
 			return { detached: true, purged: false };
 		}
 		try {
-			const remaining = await this.store.listSkillPluginMemberships(current.ref);
+			const remaining = await skillStore.listSkillPluginMemberships(current.ref);
 			if (remaining.length > 0) {
 				return { detached: true, purged: false };
 			}
@@ -714,7 +713,7 @@ export class SkillManagementAPI {
 	}
 
 	getArtifactSkillDetails(skill: ArtifactRef, expectedRevision: number): Promise<ArtifactSkillDetails> {
-		return this.store.getArtifactSkillDetails(skill, expectedRevision);
+		return skillStore.getArtifactSkillDetails(skill, expectedRevision);
 	}
 
 	previewInstructionSkill(command: InstructionSkillPreviewRequest): Promise<InstructionSkillPreviewResult> {
@@ -759,7 +758,7 @@ export class SkillManagementAPI {
 						skill: skillRef,
 						arguments: {},
 					}),
-					this.store.getSkill(skillRef).catch(() => undefined),
+					skillStore.getSkill(skillRef).catch(() => undefined),
 				]);
 
 				if (signal) {
@@ -826,159 +825,159 @@ export class SkillManagementAPI {
 	}
 
 	getArtifactSkillsPrompt(filter: ArtifactSkillFilter): Promise<string> {
-		return this.aggregate.getArtifactSkillsPrompt(filter);
+		return skillAggregate.getArtifactSkillsPrompt(filter);
 	}
 
 	resolveArtifactSkill(skill: ArtifactRef): Promise<ResolvedArtifactSkill> {
-		return this.aggregate.resolveArtifactSkill(skill);
+		return skillAggregate.resolveArtifactSkill(skill);
 	}
 
 	resolveArtifactSkills(skills: ArtifactRef[]): Promise<ResolvedArtifactSkill[]> {
-		return this.aggregate.resolveArtifactSkills(skills);
+		return skillAggregate.resolveArtifactSkills(skills);
 	}
 
 	listArtifactSkillRefs(filter: ArtifactSkillFilter): Promise<ArtifactRef[]> {
-		return this.aggregate.listArtifactSkillRefs(filter);
+		return skillAggregate.listArtifactSkillRefs(filter);
 	}
 
 	describeArtifactSkill(skill: ArtifactRef): Promise<ArtifactSkillSummary> {
-		return this.aggregate.describeArtifactSkill(skill);
+		return skillAggregate.describeArtifactSkill(skill);
 	}
 
 	addSkillPluginMember(request: AddPluginMemberRequest): Promise<PluginView> {
-		return this.mutate(() => this.store.addSkillPluginMember(request));
+		return this.mutate(() => skillStore.addSkillPluginMember(request));
 	}
 
 	addSkillPath(request: SkillPathRegistration): Promise<SkillPathRegistrationResult> {
-		return this.mutate(() => this.store.addSkillPath(request));
+		return this.mutate(() => skillStore.addSkillPath(request));
 	}
 
 	attachSkillArtifactToPlugin(request: AddPluginArtifactMemberRequest): Promise<PluginView> {
-		return this.mutate(() => this.store.attachSkillArtifactToPlugin(request));
+		return this.mutate(() => skillStore.attachSkillArtifactToPlugin(request));
 	}
 
 	createManagedSkill(request: ManagedSkillCreateRequest): Promise<ManagedSkillCreateResult> {
-		return this.mutate(() => this.store.createManagedSkill(request));
+		return this.mutate(() => skillStore.createManagedSkill(request));
 	}
 
 	replaceManagedSkill(request: ManagedSkillReplaceRequest): Promise<ManagedSkillReplaceResult> {
 		return this.mutate(async () => {
 			await this.getMutablePlugin(request.plugin, request.expectedPluginRevision, true);
-			const summary = await this.aggregate.describeArtifactSkill(request.artifact);
+			const summary = await skillAggregate.describeArtifactSkill(request.artifact);
 			if (summary.HasResources) {
 				throw new Error(
 					'This Skill contains package resources. Document-only replacement is disabled; fork its document instead.'
 				);
 			}
 			// If resource interpretation fails, do not guess that the package is empty.
-			return this.store.replaceManagedSkill(request);
+			return skillStore.replaceManagedSkill(request);
 		});
 	}
 
 	createSkillPlugin(request: CreatePluginRequest): Promise<PluginView> {
 		return this.mutate(async () => {
 			if (request.rootID) {
-				const plugins = await this.store.listSkillPluginsForManagement();
+				const plugins = await skillStore.listSkillPluginsForManagement();
 				if (!plugins.some(plugin => plugin.ref.rootID === request.rootID && plugin.baseline && !plugin.builtIn)) {
 					throw new Error('The selected Root has no user Skill baseline Plugin.');
 				}
 			}
-			return this.store.createSkillPlugin(request);
+			return skillStore.createSkillPlugin(request);
 		});
 	}
 
 	deleteSkillPlugin(request: DeletePluginRequest): Promise<void> {
 		return this.mutate(async () => {
-			const view = await this.store.getSkillPlugin(request.plugin);
+			const view = await skillStore.getSkillPlugin(request.plugin);
 			if (view.artifact.revision !== request.expectedRevision) {
 				throw new Error('Plugin changed. Refresh before deleting.');
 			}
 			if (!view.deletable || view.baseline || view.members.length > 0 || view.entries.length > 0) {
 				throw new Error('Only an empty, deletable Skill Plugin can be deleted.');
 			}
-			await this.store.deleteSkillPlugin(request);
+			await skillStore.deleteSkillPlugin(request);
 		});
 	}
 
 	getManagedSkillDocument(skill: ArtifactRef): Promise<StoreManagedSkillDocument> {
-		return this.store.getManagedSkillDocument(skill);
+		return skillStore.getManagedSkillDocument(skill);
 	}
 
 	getSkill(skill: ArtifactRef): Promise<StoreArtifact> {
-		return this.store.getSkill(skill);
+		return skillStore.getSkill(skill);
 	}
 
 	getSkillPlugin(plugin: ArtifactRef): Promise<PluginView> {
-		return this.store.getSkillPlugin(plugin);
+		return skillStore.getSkillPlugin(plugin);
 	}
 
 	listSkillPluginMemberships(skill: ArtifactRef): Promise<ArtifactPluginMembershipView[]> {
-		return this.store.listSkillPluginMemberships(skill);
+		return skillStore.listSkillPluginMemberships(skill);
 	}
 
 	listSkillPlugins(rootID: ArtifactRootID): Promise<PluginListItem[]> {
-		return this.store.listSkillPlugins(rootID);
+		return skillStore.listSkillPlugins(rootID);
 	}
 
 	listSkillPluginsForManagement(): Promise<PluginListItem[]> {
-		return this.store.listSkillPluginsForManagement();
+		return skillStore.listSkillPluginsForManagement();
 	}
 
 	listSkills(rootID: ArtifactRootID): Promise<StoreSkillListItem[]> {
-		return this.store.listSkills(rootID);
+		return skillStore.listSkills(rootID);
 	}
 
 	listSkillsForManagement(): Promise<StoreSkillListItem[]> {
-		return this.store.listSkillsForManagement();
+		return skillStore.listSkillsForManagement();
 	}
 
 	purgeSkill(skill: ArtifactRef, expectedRevision: number): Promise<void> {
 		return this.mutate(async () => {
-			const current = (await this.store.listSkills(skill.rootID)).find(value => sameSkillArtifact(value.ref, skill));
+			const current = (await skillStore.listSkills(skill.rootID)).find(value => sameSkillArtifact(value.ref, skill));
 			if (!current || current.revision !== expectedRevision) {
 				throw new Error('Skill changed or disappeared. Refresh before purging.');
 			}
 			if (!current.managed || current.builtIn) {
 				throw new Error('Only a user-managed Skill Artifact can be purged.');
 			}
-			const memberships = await this.store.listSkillPluginMemberships(skill);
+			const memberships = await skillStore.listSkillPluginMemberships(skill);
 			if (memberships.length > 0) {
 				throw new Error('This Skill is still used by a Plugin. Remove its memberships before purging.');
 			}
-			await this.store.purgeSkill(skill, expectedRevision);
+			await skillStore.purgeSkill(skill, expectedRevision);
 		});
 	}
 
 	refreshSkillSource(rootID: ArtifactRootID, sourceID: ArtifactSourceID): Promise<void> {
-		return this.mutate(() => this.store.refreshSkillSource(rootID, sourceID));
+		return this.mutate(() => skillStore.refreshSkillSource(rootID, sourceID));
 	}
 
 	registerSkillDirectory(request: SkillDirectoryRegistration): Promise<StoreArtifactSourceSummary> {
-		return this.mutate(() => this.store.registerSkillDirectory(request));
+		return this.mutate(() => skillStore.registerSkillDirectory(request));
 	}
 
 	removeSkillPluginMember(request: RemovePluginMemberRequest): Promise<PluginView> {
-		return this.mutate(() => this.store.removeSkillPluginMember(request));
+		return this.mutate(() => skillStore.removeSkillPluginMember(request));
 	}
 
 	resolveSkillCapabilities(skill: ArtifactRef): Promise<CapabilityPlan> {
-		return this.store.resolveSkillCapabilities(skill);
+		return skillStore.resolveSkillCapabilities(skill);
 	}
 
 	resolveSkillPlugin(plugin: ArtifactRef): Promise<PluginCapabilityPlan> {
-		return this.store.resolveSkillPlugin(plugin);
+		return skillStore.resolveSkillPlugin(plugin);
 	}
 
 	setSkillEnabled(skill: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<StoreArtifact> {
-		return this.mutate(() => this.store.setSkillEnabled(skill, expectedRevision, enabled));
+		return this.mutate(() => skillStore.setSkillEnabled(skill, expectedRevision, enabled));
 	}
 
 	setSkillPluginEnabled(plugin: ArtifactRef, expectedRevision: number, enabled: boolean): Promise<PluginView> {
-		return this.mutate(() => this.store.setSkillPluginEnabled(plugin, expectedRevision, enabled));
+		return this.mutate(() => skillStore.setSkillPluginEnabled(plugin, expectedRevision, enabled));
 	}
 
 	updateSkillPlugin(request: UpdatePluginRequest): Promise<PluginView> {
-		return this.mutate(() => this.store.updateSkillPlugin(request));
+		return this.mutate(() => skillStore.updateSkillPlugin(request));
 	}
 
 	resolveToolTarget(target: CapabilityTarget): Promise<ResolvedToolView> {

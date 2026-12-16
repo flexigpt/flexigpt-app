@@ -1,6 +1,8 @@
 import { mapWithConcurrency } from '@/lib/async_utils';
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
+import * as workflowSessionRuntime from '@/apis/sessions/workflowsession_runtime';
+
 import type { IAgentManagementAPI } from '@/appsdk/agents/agent_management_interface';
 import type { IMCPManagementAPI } from '@/appsdk/mcps/mcp_management_interface';
 import type { IModelManagementAPI } from '@/appsdk/models/model_management_interface';
@@ -33,7 +35,7 @@ import type {
 	MCPAppStageContextCommand,
 } from '@/appsdk/sessions/base_mcp';
 import type { ExecuteDirectToolCommand, ResolveDirectToolWaitCommand } from '@/appsdk/sessions/base_tool';
-import type { IWorkflowSessionTransportAPI } from '@/appsdk/sessions/old_session_app_interface';
+import type { IWorkflowSessionAppAPI } from '@/appsdk/sessions/session_app_interface';
 import type {
 	ListWorkflowExecutionsRequest,
 	ListWorkflowSessionsRequest,
@@ -198,7 +200,7 @@ let activeCandidateRead: Promise<SessionArtifactSelection[]> | undefined;
  * Base-owned controls to the unified backend service and keeps graph controls
  * explicit.
  */
-export class WorkflowSessionManagementAPI {
+export class WorkflowSessionManagementAPI implements IWorkflowSessionAppAPI {
 	private readonly sessionObservers = new Map<SessionID, WorkflowSessionObserverState>();
 	private readonly runtimeEventListeners = new Set<(event: WorkflowSessionEvent) => void>();
 	private readonly observedTurnReads = new Map<string, Promise<UnifiedTurnSnapshot>>();
@@ -208,16 +210,13 @@ export class WorkflowSessionManagementAPI {
 	private readonly models: IModelManagementAPI;
 	private readonly tools: IToolManagementAPI;
 	private runtimeEventUnsubscribe: (() => void) | undefined;
-	private readonly api: IWorkflowSessionTransportAPI;
 
 	constructor(
-		api: IWorkflowSessionTransportAPI,
 		agents: IAgentManagementAPI,
 		mcps: IMCPManagementAPI,
 		models: IModelManagementAPI,
 		tools: IToolManagementAPI
 	) {
-		this.api = api;
 		this.agents = agents;
 		this.mcps = mcps;
 		this.models = models;
@@ -593,25 +592,25 @@ export class WorkflowSessionManagementAPI {
 	}
 
 	createSession(command: WorkflowSessionCreateCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.createSession(command);
+		return workflowSessionRuntime.createSession(command);
 	}
 
 	listWorkflowOptions(): Promise<WorkflowCatalogOption[]> {
-		return this.api.listWorkflowOptions();
+		return workflowSessionRuntime.listWorkflowOptions();
 	}
 
 	listWorkflowBindingOptions(request: WorkflowBindingOptionRequest): Promise<WorkflowBindingOption[]> {
-		return this.api.listWorkflowBindingOptions(request);
+		return workflowSessionRuntime.listWorkflowBindingOptions(request);
 	}
 
 	listWorkflowDestinationOptions(
 		request: WorkflowDestinationOptionRequest
 	): Promise<WorkflowDestinationTargetChoice[]> {
-		return this.api.listWorkflowDestinationOptions(request);
+		return workflowSessionRuntime.listWorkflowDestinationOptions(request);
 	}
 
 	getWorkflowEntryDescription(request: WorkflowEntryDescriptionRequest = {}): Promise<WorkflowEntryDescription> {
-		return this.api.getWorkflowEntryDescription(request);
+		return workflowSessionRuntime.getWorkflowEntryDescription(request);
 	}
 
 	getSessionReadResult(sessionID: SessionID): Promise<UnifiedSessionReadResult> {
@@ -620,7 +619,7 @@ export class WorkflowSessionManagementAPI {
 			return existing;
 		}
 
-		const read = this.api
+		const read = workflowSessionRuntime
 			.getSessionReadResult(sessionID)
 			.then(result => {
 				if (result.snapshot && !hasReadableSessionSnapshot(result.snapshot)) {
@@ -658,30 +657,30 @@ export class WorkflowSessionManagementAPI {
 		sessionID: SessionID,
 		triggerID: WorkflowTriggerID
 	): Promise<WorkflowTriggerRegistrationPresentation> {
-		return this.api.getTriggerRegistration(sessionID, triggerID);
+		return workflowSessionRuntime.getTriggerRegistration(sessionID, triggerID);
 	}
 
 	getWorkflowDestinationPreferences(
 		sessionID: SessionID,
 		selection?: WorkflowSelectionRequest
 	): Promise<[WorkflowDestinationPreferenceSet, boolean]> {
-		return this.api.getWorkflowDestinationPreferences(sessionID, selection);
+		return workflowSessionRuntime.getWorkflowDestinationPreferences(sessionID, selection);
 	}
 
 	resolveApplicationDefaultModel(): Promise<SessionArtifactSelection> {
-		return this.api.resolveApplicationDefaultModel();
+		return workflowSessionRuntime.resolveApplicationDefaultModel();
 	}
 
 	listTriggerRegistrations(sessionID: SessionID): Promise<WorkflowTriggerRegistrationPresentation[]> {
-		return this.api.listTriggerRegistrations(sessionID);
+		return workflowSessionRuntime.listTriggerRegistrations(sessionID);
 	}
 
 	prepareWorkflowSubmission(request: WorkflowPreparationRequest): Promise<WorkflowPreparationSummary> {
-		return this.api.prepareWorkflowSubmission(request);
+		return workflowSessionRuntime.prepareWorkflowSubmission(request);
 	}
 
 	submit(command: WorkflowSubmissionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.submit(command);
+		return workflowSessionRuntime.submit(command);
 	}
 
 	applySessionPreferencesAndSubmit(
@@ -697,7 +696,7 @@ export class WorkflowSessionManagementAPI {
 			hasWorkflowSelection: command.submission.workflowSelection !== undefined,
 		});
 
-		return this.api
+		return workflowSessionRuntime
 			.applySessionPreferencesAndSubmit(command)
 			.then(receipt => {
 				chatTrace('management.submit.receipt', {
@@ -726,161 +725,161 @@ export class WorkflowSessionManagementAPI {
 		sessionID: SessionID,
 		selection: WorkflowSelectionRequest
 	): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.selectWorkflow(meta, sessionID, selection);
+		return workflowSessionRuntime.selectWorkflow(meta, sessionID, selection);
 	}
 
 	setWorkflowDestinationPreferences(
 		command: WorkflowSetWorkflowDestinationPreferencesCommand
 	): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.setWorkflowDestinationPreferences(command);
+		return workflowSessionRuntime.setWorkflowDestinationPreferences(command);
 	}
 
 	registerWorkflowTriggers(command: WorkflowTriggerRegistrationCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.registerWorkflowTriggers(command);
+		return workflowSessionRuntime.registerWorkflowTriggers(command);
 	}
 
 	removeTriggerRegistration(command: WorkflowRemoveTriggerRegistrationCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.removeTriggerRegistration(command);
+		return workflowSessionRuntime.removeTriggerRegistration(command);
 	}
 
 	updateContinuationInput(command: UpdateContinuationInputCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.updateContinuationInput(command);
+		return workflowSessionRuntime.updateContinuationInput(command);
 	}
 
 	continueTurn(command: ContinueTurnCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.continueTurn(command);
+		return workflowSessionRuntime.continueTurn(command);
 	}
 
 	executeCalls(command: ExecuteCallsCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.executeCalls(command);
+		return workflowSessionRuntime.executeCalls(command);
 	}
 
 	retryCall(command: RetryCallCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.retryCall(command);
+		return workflowSessionRuntime.retryCall(command);
 	}
 
 	skipCall(command: SkipCallCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.skipCall(command);
+		return workflowSessionRuntime.skipCall(command);
 	}
 
 	completeCallAsError(command: CompleteCallAsErrorCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.completeCallAsError(command);
+		return workflowSessionRuntime.completeCallAsError(command);
 	}
 
 	resolveTurnWait(command: ResolveWaitCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.resolveTurnWait(command);
+		return workflowSessionRuntime.resolveTurnWait(command);
 	}
 
 	setAutomationHold(command: SetAutomationHoldCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.setAutomationHold(command);
+		return workflowSessionRuntime.setAutomationHold(command);
 	}
 
 	pauseTurn(command: PauseTurnCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.pauseTurn(command);
+		return workflowSessionRuntime.pauseTurn(command);
 	}
 
 	resumeTurn(command: ResumeTurnCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.resumeTurn(command);
+		return workflowSessionRuntime.resumeTurn(command);
 	}
 
 	cancelTurn(command: CancelTurnCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.cancelTurn(command);
+		return workflowSessionRuntime.cancelTurn(command);
 	}
 
 	updateSessionConfiguration(command: UpdateSessionConfigurationCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.updateSessionConfiguration(command);
+		return workflowSessionRuntime.updateSessionConfiguration(command);
 	}
 
 	renameSession(command: RenameSessionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.renameSession(command);
+		return workflowSessionRuntime.renameSession(command);
 	}
 
 	deleteSession(command: WorkflowSessionDeleteCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.deleteSession(command);
+		return workflowSessionRuntime.deleteSession(command);
 	}
 
 	pauseExecution(command: WorkflowPauseExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.pauseExecution(command);
+		return workflowSessionRuntime.pauseExecution(command);
 	}
 
 	resumeExecution(command: WorkflowResumeExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.resumeExecution(command);
+		return workflowSessionRuntime.resumeExecution(command);
 	}
 
 	cancelExecution(command: WorkflowCancelExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.cancelExecution(command);
+		return workflowSessionRuntime.cancelExecution(command);
 	}
 
 	executeWorkItems(command: WorkflowExecuteWorkItemsCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.executeWorkItems(command);
+		return workflowSessionRuntime.executeWorkItems(command);
 	}
 
 	retryWorkItem(command: WorkflowRetryWorkItemCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.retryWorkItem(command);
+		return workflowSessionRuntime.retryWorkItem(command);
 	}
 
 	resolveWorkflowWait(command: WorkflowResolveWaitCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.resolveWorkflowWait(command);
+		return workflowSessionRuntime.resolveWorkflowWait(command);
 	}
 
 	signalExecution(command: WorkflowSignalExecutionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.signalExecution(command);
+		return workflowSessionRuntime.signalExecution(command);
 	}
 
 	setTriggerRegistrationState(
 		command: WorkflowSetTriggerRegistrationStateCommand
 	): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.setTriggerRegistrationState(command);
+		return workflowSessionRuntime.setTriggerRegistrationState(command);
 	}
 
 	acceptTriggerEvent(command: WorkflowAcceptTriggerEventCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.acceptTriggerEvent(command);
+		return workflowSessionRuntime.acceptTriggerEvent(command);
 	}
 
 	publishExecutionResult(command: WorkflowPublishExecutionResultCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.publishExecutionResult(command);
+		return workflowSessionRuntime.publishExecutionResult(command);
 	}
 
 	executeDirectTool(command: ExecuteDirectToolCommand) {
-		return this.api.executeDirectTool(command);
+		return workflowSessionRuntime.executeDirectTool(command);
 	}
 
 	resolveDirectToolWait(command: ResolveDirectToolWaitCommand) {
-		return this.api.resolveDirectToolWait(command);
+		return workflowSessionRuntime.resolveDirectToolWait(command);
 	}
 
 	prepareUserMessageSkillTemplate(
 		command: UserMessageSkillTemplatePreparationRequest
 	): Promise<UserMessageSkillTemplateResult> {
-		return this.api.prepareUserMessageSkillTemplate(command);
+		return workflowSessionRuntime.prepareUserMessageSkillTemplate(command);
 	}
 
 	previewInstructionSkill(command: InstructionSkillPreviewRequest): Promise<InstructionSkillPreviewResult> {
-		return this.api.previewInstructionSkill(command);
+		return workflowSessionRuntime.previewInstructionSkill(command);
 	}
 
 	openAppView(command: MCPAppOpenViewCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.openAppView(command);
+		return workflowSessionRuntime.openAppView(command);
 	}
 
 	executeAppTool(command: MCPAppExecuteToolCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.executeAppTool(command);
+		return workflowSessionRuntime.executeAppTool(command);
 	}
 
 	stageAppContext(command: MCPAppStageContextCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.stageAppContext(command);
+		return workflowSessionRuntime.stageAppContext(command);
 	}
 
 	editAndResend(command: WorkflowSubmissionCommand): Promise<WorkflowSessionCommandReceipt> {
-		return this.api.editAndResend(command);
+		return workflowSessionRuntime.editAndResend(command);
 	}
 
 	readAppResource(request: MCPAppReadResourceRequest): Promise<MCPAppResourceReadResult> {
-		return this.api.readAppResource(request);
+		return workflowSessionRuntime.readAppResource(request);
 	}
 
 	getConversation(sessionID: SessionID): Promise<ConversationProjection> {
-		return this.api.getConversation(sessionID);
+		return workflowSessionRuntime.getConversation(sessionID);
 	}
 
 	async getSessionSnapshot(sessionID: SessionID): Promise<UnifiedSessionSnapshot> {
@@ -895,7 +894,7 @@ export class WorkflowSessionManagementAPI {
 	}
 
 	async getTurnSnapshot(turnID: TurnID): Promise<UnifiedTurnSnapshot> {
-		return this.api.getTurnSnapshot(turnID);
+		return workflowSessionRuntime.getTurnSnapshot(turnID);
 	}
 
 	private getObservedTurnSnapshot(sessionID: SessionID, turnID: TurnID): Promise<UnifiedTurnSnapshot> {
@@ -925,31 +924,31 @@ export class WorkflowSessionManagementAPI {
 	}
 
 	readExecution(sessionID: SessionID, executionID: WorkflowExecutionID): Promise<WorkflowExecution> {
-		return this.api.readWorkflowExecution(sessionID, executionID);
+		return workflowSessionRuntime.readWorkflowExecution(sessionID, executionID);
 	}
 
 	readWorkflow(sessionID: SessionID): Promise<WorkflowProjection> {
-		return this.api.readWorkflow(sessionID);
+		return workflowSessionRuntime.readWorkflow(sessionID);
 	}
 
 	readWorkflowSession(sessionID: SessionID): Promise<WorkflowSession> {
-		return this.api.readWorkflowSession(sessionID);
+		return workflowSessionRuntime.readWorkflowSession(sessionID);
 	}
 
 	listWorkflowExecutions(request: ListWorkflowExecutionsRequest): Promise<WorkflowExecutionListItem[]> {
-		return this.api.listWorkflowExecutions(request);
+		return workflowSessionRuntime.listWorkflowExecutions(request);
 	}
 
 	async listSessions(request: ListWorkflowSessionsRequest = {}): Promise<WorkflowSessionPage> {
-		return this.api.listWorkflowSessions(request);
+		return workflowSessionRuntime.listWorkflowSessions(request);
 	}
 
 	async searchSessions(request: SearchWorkflowSessionsRequest): Promise<WorkflowSessionPage> {
-		return this.api.searchWorkflowSessions(request);
+		return workflowSessionRuntime.searchWorkflowSessions(request);
 	}
 
 	exportSemanticSession(sessionID: SessionID): Promise<SemanticSessionExport> {
-		return this.api.exportSemanticSession(sessionID);
+		return workflowSessionRuntime.exportSemanticSession(sessionID);
 	}
 
 	private ensureRuntimeEventSubscription(): void {
@@ -957,7 +956,7 @@ export class WorkflowSessionManagementAPI {
 			return;
 		}
 
-		this.runtimeEventUnsubscribe = this.api.subscribeRuntimeEvents(event => {
+		this.runtimeEventUnsubscribe = workflowSessionRuntime.subscribeRuntimeEvents(event => {
 			this.handleRuntimeEvent(event);
 
 			for (const listener of this.runtimeEventListeners) {
