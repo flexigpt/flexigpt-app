@@ -3050,7 +3050,7 @@ function ConversationAreaInner(
 					className="size-full overscroll-contain pt-4 pb-1"
 					style={{ scrollbarGutter: 'stable both-edges', overflowAnchor: 'none', overflowY: 'auto' }}
 				>
-					<div className="mx-auto w-17/20 pr-12 pb-4">
+					<div className="mx-auto w-19/20 pb-4">
 						<div ref={setScrollContentRef}>
 							{activeTabIsHydrating && messageCount === 0 ? (
 								<div className="flex min-h-128 items-center justify-center py-8">
@@ -3109,41 +3109,41 @@ function ConversationAreaInner(
 							<HoverTip content="Scroll to top" placement="left">
 								<ButtonScrollToTop
 									onScrollToTop={scrollActiveToTop}
-									iconSize={24}
+									iconSize={20}
 									show
 									disabled={isAtTop}
-									className={conversationActionButtonClasses}
+									className={conversationUtilityActionButtonClasses}
 								/>
 							</HoverTip>
 							<HoverTip content="Previous message" placement="left">
 								<button
 									type="button"
 									disabled={!canJumpToPreviousMessage}
-									className={conversationActionButtonClasses}
+									className={conversationUtilityActionButtonClasses}
 									onClick={scrollActiveToPreviousMessage}
 									aria-label="Jump to previous message"
 								>
-									<FiChevronUp size={24} />
+									<FiChevronUp size={20} />
 								</button>
 							</HoverTip>
 							<HoverTip content="Next message" placement="left">
 								<button
 									type="button"
 									disabled={!canJumpToNextMessage}
-									className={conversationActionButtonClasses}
+									className={conversationUtilityActionButtonClasses}
 									onClick={scrollActiveToNextMessage}
 									aria-label="Jump to next message"
 								>
-									<FiChevronDown size={24} />
+									<FiChevronDown size={20} />
 								</button>
 							</HoverTip>
 							<HoverTip content="Scroll to bottom" placement="left">
 								<ButtonScrollToBottom
 									onScrollToBottom={scrollActiveToBottom}
-									iconSize={24}
+									iconSize={20}
 									show
 									disabled={isAtBottom}
-									className={conversationActionButtonClasses}
+									className={conversationUtilityActionButtonClasses}
 								/>
 							</HoverTip>
 						</nav>
@@ -3304,7 +3304,7 @@ function ConversationAreaInner(
 					</div>
 				</div>
 
-				<div className="pointer-events-none absolute inset-y-3 right-16 left-0 z-20 flex items-end justify-center">
+				<div className="pointer-events-none absolute inset-y-3 right-8 left-0 z-20 flex items-end justify-center">
 					<div
 						ref={setComposerPanelElement}
 						role={composerVisible ? 'region' : undefined}
