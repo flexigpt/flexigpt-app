@@ -10,12 +10,9 @@ import * as loggerBridge from '@/apis/logs/logger';
 import { MCPManagementAPI } from '@/apis/mcps/mcp_management';
 import { ModelManagementAPI } from '@/apis/models/model_management';
 import { WorkflowSessionManagementAPI } from '@/apis/sessions/workflowsession_management';
-import * as settingStoreBridge from '@/apis/settings/settingstore';
 import { SkillManagementAPI } from '@/apis/skills/skill_management';
 import { ToolManagementAPI } from '@/apis/tools/tool_management';
 import { WorkspaceManagementAPI } from '@/apis/workspaces/workspace_management';
-
-import type { ISettingStoreAPI } from '@/components/settings/setting_store_interface';
 
 import type { IAttachmentAppAPI, IAttachmentsDropAppAPI, ITextAppAPI } from '@/appsdk/contexts/context_app_interface';
 import type { ILogger } from '@/appsdk/logs/log_app_interface';
@@ -27,7 +24,7 @@ if (!IS_WAILS_PLATFORM) {
 	throw new Error('Unsupported platform');
 }
 
-export const backendLogAPI: ILogger = {
+const backendLogAPI: ILogger = {
 	log: loggerBridge.log,
 	error: loggerBridge.error,
 	info: loggerBridge.info,
@@ -37,13 +34,7 @@ export const backendLogAPI: ILogger = {
 setFrontendErrorLogger(backendLogAPI);
 setChatTraceBackendLogger(backendLogAPI);
 
-export const settingstoreAPI: ISettingStoreAPI = {
-	setAppTheme: settingStoreBridge.setAppTheme,
-	setDebugSettings: settingStoreBridge.setDebugSettings,
-	getSettings: settingStoreBridge.getSettings,
-};
-
-export const attachmentAPI: IAttachmentAppAPI = {
+const attachmentAPI: IAttachmentAppAPI = {
 	openURLAsAttachment: attachmentBridge.openURLAsAttachment,
 	saveFile: attachmentBridge.saveFile,
 	openMultipleFilesAsAttachments: attachmentBridge.openMultipleFilesAsAttachments,
@@ -51,7 +42,7 @@ export const attachmentAPI: IAttachmentAppAPI = {
 	getPathsAsAttachments: attachmentBridge.getPathsAsAttachments,
 };
 
-export const attachmentsDropAPI: IAttachmentsDropAppAPI = {
+const attachmentsDropAPI: IAttachmentsDropAppAPI = {
 	registerDropTarget: attachmentsDropBridge.registerDropTarget,
 };
 

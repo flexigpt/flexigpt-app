@@ -6,7 +6,7 @@ import { getErrorMessage } from '@/lib/error_utils';
 import { updateStartupTheme, useStartupTheme } from '@/hooks/use_startup_theme';
 import { useTheme } from '@/hooks/use_theme_provider';
 
-import { settingstoreAPI } from '@/apis/baseapi';
+import { settingstoreAPI } from '@/apis/backend_api';
 
 import type { DropdownItem } from '@/components/dropdown';
 import type { AppTheme } from '@/components/settings/setting';

@@ -1,9 +1,8 @@
 import type { RefObject } from 'react';
 import { useEffect } from 'react';
 
-import { attachmentsDropAPI } from '@/apis/baseapi';
-
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/attachment';
+import { attachmentsDropAppAPI } from '@/appsdk/appapi';
 
 interface UseAttachmentsDropTargetArgs {
 	selectedTabIdRef: RefObject<string>;
@@ -21,7 +20,7 @@ export function useAttachmentsDropTarget({
 	flushPendingDrops,
 }: UseAttachmentsDropTargetArgs) {
 	useEffect(() => {
-		const unregister = attachmentsDropAPI.registerDropTarget((payload: AttachmentsDroppedPayload) => {
+		const unregister = attachmentsDropAppAPI.registerDropTarget((payload: AttachmentsDroppedPayload) => {
 			const tabId = selectedTabIdRef.current;
 
 			if (!tabId || !tabExists(tabId)) {

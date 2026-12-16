@@ -3,8 +3,6 @@ import { useCallback, useRef, useState } from 'react';
 
 import { resolveStateUpdate } from '@/lib/hook_utils';
 
-import { attachmentAPI } from '@/apis/baseapi';
-
 import type {
 	Attachment,
 	AttachmentContentBlockMode,
@@ -15,6 +13,7 @@ import type {
 } from '@/appsdk/contexts/attachment';
 import type { UIAttachment } from '@/appsdk/uispec/ui_conversation';
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
+import { attachmentAppAPI } from '@/appsdk/appapi';
 import { AttachmentKind } from '@/appsdk/contexts/attachment';
 import { attachmentIdentityKey } from '@/attachments/attachment_presentation';
 import {
@@ -466,7 +465,7 @@ export function useComposerAttachments({
 	const attachFiles = useCallback(async () => {
 		let results: Attachment[];
 		try {
-			results = await attachmentAPI.openMultipleFilesAsAttachments(true);
+			results = await attachmentAppAPI.openMultipleFilesAsAttachments(true);
 		} catch {
 			return;
 		}
@@ -478,7 +477,7 @@ export function useComposerAttachments({
 	const attachDirectory = useCallback(async () => {
 		let result: DirectoryAttachmentsResult;
 		try {
-			result = await attachmentAPI.openDirectoryAsAttachments(MAX_DIRECTORY_FILES_TO_SCAN);
+			result = await attachmentAppAPI.openDirectoryAsAttachments(MAX_DIRECTORY_FILES_TO_SCAN);
 		} catch {
 			// Backend canceled or errored; nothing to do.
 			return;
@@ -495,7 +494,7 @@ export function useComposerAttachments({
 				return;
 			}
 
-			const bAtt = await attachmentAPI.openURLAsAttachment(trimmed);
+			const bAtt = await attachmentAppAPI.openURLAsAttachment(trimmed);
 			if (!bAtt) {
 				return;
 			}
@@ -537,7 +536,7 @@ export function useComposerAttachments({
 			}
 
 			assertPathAttachmentApplicationAllowed(options);
-			const result = await attachmentAPI.getPathsAsAttachments(cleanPaths, maxFilesPerDir);
+			const result = await attachmentAppAPI.getPathsAsAttachments(cleanPaths, maxFilesPerDir);
 			assertPathAttachmentApplicationAllowed(options);
 
 			applyFileAttachments(result.fileAttachments ?? []);

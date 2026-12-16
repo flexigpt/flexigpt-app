@@ -4,7 +4,6 @@ import { FiAlertCircle, FiCheck, FiFileText, FiUpload } from 'react-icons/fi';
 import { getErrorMessage } from '@/lib/error_utils';
 
 import { backendAPI } from '@/apis/backend_api';
-import { agentManagementAPI } from '@/apis/baseapi';
 
 import { Dropdown } from '@/components/dropdown';
 import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
@@ -22,6 +21,7 @@ import type { AgentImportCommitResult, AgentImportDestination, AgentImportPrevie
 import { formatDateish, getAgentRelationshipBadgeClass } from '@/agents/agent_management_utils';
 import { AgentImportIssueSeverity } from '@/appsdk/agents/agent';
 import { artifactRefKey } from '@/appsdk/artifacts/artifact';
+import { agentManagementAPI } from '@/appsdk/managementapi';
 
 interface AgentImportModalProps {
 	isOpen: boolean;

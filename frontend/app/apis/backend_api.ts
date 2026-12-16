@@ -1,7 +1,9 @@
 import * as backendBridge from '@/apis/backend/backend';
 import * as attachmentsDropBridge from '@/apis/contexts/attachmentsdrop';
+import * as settingStoreBridge from '@/apis/settings/settingstore';
 
 import type { ApplyUnifiedDiffArgs, ApplyUnifiedDiffOut } from '@/components/markdown/diff/unified_diff';
+import type { ISettingStoreAPI } from '@/components/settings/setting_store_interface';
 
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/attachment';
 
@@ -46,4 +48,10 @@ export interface IAttachmentsDropHostAPI {
 export const attachmentsDropHostAPI: IAttachmentsDropHostAPI = {
 	startListener: attachmentsDropBridge.startListener,
 	setNoTargetHandler: attachmentsDropBridge.setNoTargetHandler,
+};
+
+export const settingstoreAPI: ISettingStoreAPI = {
+	setAppTheme: settingStoreBridge.setAppTheme,
+	setDebugSettings: settingStoreBridge.setDebugSettings,
+	getSettings: settingStoreBridge.getSettings,
 };

@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
-import { settingstoreAPI } from '@/apis/baseapi';
+import { settingstoreAPI } from '@/apis/backend_api';
 
 import type { AppTheme } from '@/components/settings/setting';
 import { ThemeType } from '@/components/settings/setting';

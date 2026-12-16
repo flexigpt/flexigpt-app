@@ -6,9 +6,8 @@ import { FiDownload } from 'react-icons/fi';
 import { Base64EncodeUTF8, GenerateRandomString } from '@/lib/encode_decode';
 import { MimeTypeMap, ProgrammingLanguages } from '@/lib/extension_utils';
 
-import { attachmentAPI } from '@/apis/baseapi';
-
 import type { FileExt, FileFilter } from '@/appsdk/contexts/attachment';
+import { attachmentAppAPI } from '@/appsdk/appapi';
 
 export interface DownloadButtonValue {
 	content: string | Blob;
@@ -143,7 +142,7 @@ export function DownloadButton({
 					]
 				: [];
 
-			await attachmentAPI.saveFile(suggestedFileName, contentBase64, additionalFilters);
+			await attachmentAppAPI.saveFile(suggestedFileName, contentBase64, additionalFilters);
 			if (mountedRef.current) {
 				onDownloaded?.();
 			}
