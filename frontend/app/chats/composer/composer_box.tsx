@@ -42,7 +42,7 @@ import {
 	workflowDestinationConfigurationFromSessionConfiguration,
 } from '@/chats/workflowsession/session_configuration';
 import { buildWorkflowSessionSubmissionIntent } from '@/chats/workflowsession/workflow_submission_intent';
-import { normalizeSkillRefs } from '@/skills/skill_presentation';
+import { normalizeSkillRefs } from '@/skills/skill_utils';
 
 function hasUnsubmittedComposerDraft(
 	editorDraft: EditorExternalMessage | undefined,

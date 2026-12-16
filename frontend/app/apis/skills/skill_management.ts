@@ -65,12 +65,7 @@ import type { ResolvedToolView } from '@/appsdk/tools/tool';
 import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
 import { ArtifactState, CapabilityResolutionStatus } from '@/appsdk/artifacts/artifact';
 import { SkillInsert } from '@/appsdk/skills/skill';
-import {
-	canManageSkillPlugin,
-	canWriteSkillPlugin,
-	sameSkillArtifact,
-	skillArtifactKey,
-} from '@/skills/skill_presentation';
+import { canManageSkillPlugin, canWriteSkillPlugin, sameSkillArtifact, skillArtifactKey } from '@/skills/skill_utils';
 
 export interface SkillRegistrationOutcome {
 	source: StoreArtifactSourceSummary;

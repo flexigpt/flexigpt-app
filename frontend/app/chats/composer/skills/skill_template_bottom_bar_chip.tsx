@@ -46,7 +46,7 @@ import { SkillInsert } from '@/appsdk/skills/skill';
 import { loadSkillArtifactSource } from '@/skills/skill_artifact_source';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromComposerSkill } from '@/skills/skill_details_subject';
-import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from '@/skills/skill_presentation';
+import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from '@/skills/skill_utils';
 import { selectVerifiedTemplateResourcePaths, uniqueTemplateResourcePaths } from '@/skills/template_resource_selection';
 
 interface SkillTemplateDropdownProps {

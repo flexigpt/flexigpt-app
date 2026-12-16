@@ -13,7 +13,7 @@ import { skillAppAPI } from '@/appsdk/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
 import { skillManagementPageAPI } from '@/appsdk/managementpageapi';
 import { SkillInsert } from '@/appsdk/skills/skill';
-import { clampActiveSkillRefsToEnabled, normalizeSkillRefs, skillRefKey } from '@/skills/skill_presentation';
+import { clampActiveSkillRefsToEnabled, normalizeSkillRefs, skillRefKey } from '@/skills/skill_utils';
 
 interface WorkspaceSkillSelectionState {
 	workspaceSkillRefs?: ArtifactRef[];

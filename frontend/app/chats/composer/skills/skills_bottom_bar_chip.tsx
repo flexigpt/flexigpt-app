@@ -67,7 +67,7 @@ import {
 	getSkillSecondaryLabel,
 	getSkillSourceLabel,
 	skillRefKey,
-} from '@/skills/skill_presentation';
+} from '@/skills/skill_utils';
 
 function instructionSourceLabel(source: SystemInstructionSource): string {
 	switch (source.sourceKind) {

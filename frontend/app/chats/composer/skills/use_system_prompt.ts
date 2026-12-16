@@ -14,7 +14,7 @@ import {
 import { SessionCollectionOverrideMode } from '@/appsdk/sessions/base_core';
 import { buildEffectiveSystemPrompt } from '@/chats/composer/skills/prompt_utils';
 import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
-import { skillRefKey } from '@/skills/skill_presentation';
+import { skillRefKey } from '@/skills/skill_utils';
 
 interface RenderedInstructionSkillSource {
 	identityKey?: string;

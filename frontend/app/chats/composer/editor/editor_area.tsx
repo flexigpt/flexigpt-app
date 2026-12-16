@@ -100,7 +100,7 @@ import {
 	sessionActiveSkillSelectionsFromOverrides,
 	sessionArtifactSelectionsFromOverrides,
 } from '@/chats/workflowsession/session_configuration';
-import { normalizeSkillRefs } from '@/skills/skill_presentation';
+import { normalizeSkillRefs } from '@/skills/skill_utils';
 import { toolIdentityKey } from '@/tools/tool_utils';
 
 export interface EditorAreaHandle {

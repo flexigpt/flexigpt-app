@@ -46,12 +46,7 @@ import { skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_subjec
 import { skillMatchesManagementFilter } from '@/skills/skill_management_utils';
 import { SkillPluginDetailsModal } from '@/skills/skill_plugin_details_modal';
 import { SkillPluginEditModal } from '@/skills/skill_plugin_edit_modal';
-import {
-	canManageSkillPlugin,
-	canWriteSkillPlugin,
-	sameSkillArtifact,
-	skillArtifactKey,
-} from '@/skills/skill_presentation';
+import { canManageSkillPlugin, canWriteSkillPlugin, sameSkillArtifact, skillArtifactKey } from '@/skills/skill_utils';
 
 interface SkillPluginCardProps {
 	plugin: PluginListItem;

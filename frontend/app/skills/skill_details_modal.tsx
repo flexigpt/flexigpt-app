@@ -19,7 +19,7 @@ import { ArtifactState } from '@/appsdk/artifacts/artifact';
 import { SkillInsert } from '@/appsdk/skills/skill';
 import { MessageContentCard } from '@/chats/messages/message_content_card';
 import { loadSkillArtifactSource } from '@/skills/skill_artifact_source';
-import { getSkillDisplayName, getSkillSourceLabel } from '@/skills/skill_presentation';
+import { getSkillDisplayName, getSkillSourceLabel } from '@/skills/skill_utils';
 
 interface SkillDetailsModalProps {
 	isOpen: boolean;
