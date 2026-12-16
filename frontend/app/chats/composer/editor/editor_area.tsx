@@ -30,8 +30,6 @@ import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
 import { useEnterSubmit } from '@/hooks/use_enter_submit';
 
-import { normalizeSkillRefs } from '@/apis/skills/skill_management';
-
 import { HoverTip } from '@/components/hover_tip';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
@@ -102,6 +100,7 @@ import {
 	sessionActiveSkillSelectionsFromOverrides,
 	sessionArtifactSelectionsFromOverrides,
 } from '@/chats/workflowsession/session_configuration';
+import { normalizeSkillRefs } from '@/skills/skill_presentation';
 import { toolIdentityKey } from '@/tools/tool_utils';
 
 export interface EditorAreaHandle {

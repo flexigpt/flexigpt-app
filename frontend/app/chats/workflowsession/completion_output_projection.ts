@@ -1,8 +1,6 @@
 import { buildJSONOrTextCodeBlock } from '@/lib/jsonschema_utils';
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
-import { isSkillsToolName } from '@/apis/skills/skill_management';
-
 import type {
 	OutputUnion,
 	ReasoningContent,
@@ -25,6 +23,11 @@ import { CitationKind, ContentItemKind, ImageDetail, OutputKind } from '@/appsdk
 import { ToolImplType, ToolStoreChoiceType, toolStoreChoiceTypeFromInference } from '@/appsdk/tools/tool';
 import { UIToolCallStatus, UIToolOutputKind } from '@/appsdk/uispec/ui_tool';
 import { getPrettyToolName } from '@/tools/tool_utils';
+
+function isSkillsToolName(name: string | undefined): boolean {
+	const n = (name ?? '').trim();
+	return n.startsWith('skills-');
+}
 
 export function getDebugDetailsMarkdown(
 	debugObj?: unknown,

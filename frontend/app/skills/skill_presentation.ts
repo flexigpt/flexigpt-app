@@ -24,6 +24,56 @@ export function sameSkillArtifact(left: ArtifactRef, right: ArtifactRef): boolea
 	return left.rootID === right.rootID && left.artifactID === right.artifactID;
 }
 
+function isSkillArtifactRef(ref: unknown): ref is ArtifactRef {
+	if (ref === null || typeof ref !== 'object') {
+		return false;
+	}
+	const value = ref as Partial<ArtifactRef>;
+	return (
+		typeof value.rootID === 'string' &&
+		value.rootID.trim().length > 0 &&
+		typeof value.artifactID === 'string' &&
+		value.artifactID.trim().length > 0
+	);
+}
+
+function dedupeSkillRefs(refs: ArtifactRef[] | null | undefined): ArtifactRef[] {
+	const seen = new Set<string>();
+	const out: ArtifactRef[] = [];
+	for (const r of refs ?? []) {
+		if (!isSkillArtifactRef(r)) {
+			continue;
+		}
+		const key = skillRefKey(r);
+		if (!seen.has(key)) {
+			seen.add(key);
+			out.push({ rootID: r.rootID, artifactID: r.artifactID });
+		}
+	}
+	return out;
+}
+
+export const normalizeSkillRefs = (refs: ArtifactRef[] | null | undefined): ArtifactRef[] => {
+	return dedupeSkillRefs(refs ?? []);
+};
+
+export const clampActiveSkillRefsToEnabled = (
+	enabledRefs: ArtifactRef[] | null | undefined,
+	activeRefs: ArtifactRef[] | null | undefined
+): ArtifactRef[] => {
+	const enabled = normalizeSkillRefs(enabledRefs);
+	if (enabled.length === 0) {
+		return [];
+	}
+
+	const allow = new Set(enabled.map(r => skillRefKey(r)));
+	return dedupeSkillRefs(
+		(activeRefs ?? []).filter(ref => {
+			return allow.has(skillRefKey(ref));
+		})
+	);
+};
+
 interface SkillPresentationSource {
 	name?: string;
 	displayName?: string;
