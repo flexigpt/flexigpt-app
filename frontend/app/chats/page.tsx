@@ -6,19 +6,11 @@ import { chatReportError } from '@/lib/chat_trace';
 
 import { useTitleBarContent } from '@/hooks/use_title_bar';
 
-import {
-	agentManagementAPI,
-	mcpManagementAPI,
-	modelManagementAPI,
-	skillManagementAPI,
-	workspaceManagementAPI,
-} from '@/apis/baseapi';
-
 import { PageFrame } from '@/components/page_frame';
 
 import type { ConversationAreaHandle } from '@/chats/conversation/conversation_area';
 import type { ConversationSearchHandle } from '@/chats/search/conversation_search';
-import { toolManagementPageAPI } from '@/appsdk/managementpageapi';
+import { agentAppAPI, mcpAppAPI, modelAppAPI, skillAppAPI, toolAppAPI, workspaceAppAPI } from '@/appsdk/appapi';
 import { ConversationArea } from '@/chats/conversation/conversation_area';
 import {
 	parseChatWorkflowStarterSearchParams,
@@ -90,12 +82,12 @@ export default function ChatsPage() {
 
 	useEffect(() => {
 		return () => {
-			void toolManagementPageAPI.refreshToolCatalog();
-			skillManagementAPI.invalidateComposerSkillsCatalog();
-			agentManagementAPI.invalidateAgentCatalog();
-			mcpManagementAPI.invalidateComposerMCPDeclarations();
-			workspaceManagementAPI.invalidateComposerWorkspaceCatalog();
-			modelManagementAPI.invalidateCatalog();
+			void modelAppAPI.refreshCatalog();
+			void toolAppAPI.listComposerSelectableTools();
+			void agentAppAPI.preloadAgentCatalog();
+			void mcpAppAPI.listComposerMCPDeclarations();
+			void workspaceAppAPI.listComposerWorkspaceDirectories();
+			void skillAppAPI.listComposerSkillCatalog();
 		};
 	}, []);
 

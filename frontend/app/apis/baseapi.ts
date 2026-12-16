@@ -46,26 +46,24 @@ const attachmentsDropAPI: IAttachmentsDropAppAPI = {
 	registerDropTarget: attachmentsDropBridge.registerDropTarget,
 };
 
-export const textStoreAPI: ITextAppAPI = {
+const textStoreAPI: ITextAppAPI = {
 	materializeText: textBridge.materializeText,
 };
 
-export const modelManagementAPI = new ModelManagementAPI();
+const modelManagementAPI = new ModelManagementAPI();
 const toolManagementAPI = new ToolManagementAPI();
-export const mcpManagementAPI = new MCPManagementAPI(toolManagementAPI, modelManagementAPI);
-export const agentManagementAPI = new AgentManagementAPI();
-export const workspaceManagementAPI = new WorkspaceManagementAPI(toolManagementAPI, modelManagementAPI);
+const mcpManagementAPI = new MCPManagementAPI(toolManagementAPI, modelManagementAPI);
+const agentManagementAPI = new AgentManagementAPI();
+const workspaceManagementAPI = new WorkspaceManagementAPI(toolManagementAPI, modelManagementAPI);
+
 export const workflowSessionManagementAPI = new WorkflowSessionManagementAPI(
 	agentManagementAPI,
 	mcpManagementAPI,
 	modelManagementAPI,
 	toolManagementAPI
 );
-export const skillManagementAPI = new SkillManagementAPI(
-	toolManagementAPI,
-	modelManagementAPI,
-	workflowSessionManagementAPI
-);
+
+const skillManagementAPI = new SkillManagementAPI(toolManagementAPI, modelManagementAPI, workflowSessionManagementAPI);
 
 const appAPI = new AppAPI({
 	logger: backendLogAPI,

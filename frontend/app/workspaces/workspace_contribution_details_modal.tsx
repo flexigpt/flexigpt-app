@@ -1,11 +1,11 @@
-import { mcpManagementAPI, modelManagementAPI, textStoreAPI } from '@/apis/baseapi';
-
 import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
 import { ManagementDetailsModal } from '@/components/managementui/management_details_modal';
 import { ManagementJSONSource } from '@/components/managementui/management_json_source';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';
+import { textAppAPI } from '@/appsdk/appapi';
+import { mcpManagementAPI, modelManagementAPI } from '@/appsdk/managementapi';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromReference } from '@/skills/skill_details_subject';
 import { ToolDetailsModal } from '@/tools/tool_details_modal';
@@ -75,7 +75,7 @@ function WorkspaceSourceDetails({
 				<ManagementArtifactSource
 					label="repository text"
 					load={async () => {
-						const text = await textStoreAPI.materializeText(subject.artifact);
+						const text = await textAppAPI.materializeText(subject.artifact);
 
 						return {
 							data: text,
