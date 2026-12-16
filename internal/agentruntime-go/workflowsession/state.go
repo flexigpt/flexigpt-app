@@ -41,6 +41,9 @@ func CloneState(value State) State {
 // runtime composite. The composite Session is never written as a second
 // normal-session document. Persistence owns the following snapshot boundary.
 func StateFromSession(value Session) State {
+	value = jsonutil.CloneJSONInValue(value)
+	normalizeLegacyBaseTurnAdmissions(&value)
+
 	return State{
 		WorkflowInitialized:    value.WorkflowInitialized,
 		WorkflowRevision:       value.WorkflowRevision,
@@ -72,7 +75,8 @@ func SessionFromBase(
 		return Session{}, errors.New("workflow session requires canonical base state")
 	}
 
-	return Session{
+	workflow = CloneState(workflow)
+	output := Session{
 		Session:                base,
 		WorkflowInitialized:    workflow.WorkflowInitialized,
 		WorkflowRevision:       workflow.WorkflowRevision,
@@ -91,7 +95,9 @@ func SessionFromBase(
 		Triggers:               jsonutil.CloneJSONInValue(workflow.Triggers),
 		WorkflowEventSequence:  workflow.WorkflowEventSequence,
 		WorkflowCommands:       workflow.WorkflowCommands,
-	}, nil
+	}
+	normalizeLegacyBaseTurnAdmissions(&output)
+	return output, nil
 }
 
 func (s State) Validate(base basesession.Session) error {
@@ -123,4 +129,40 @@ func RequireBaseSessionState(value *basesession.Session) error {
 		return errors.New("workflow session requires canonical base state")
 	}
 	return value.Validate()
+}
+
+// normalizeLegacyBaseTurnAdmissions repairs records written before Current
+// became an optional foreground-admission field. It also removes the legacy
+// explicit CurrentMessageID duplicate. Both facts are derived solely from the
+// admission shape and do not change Base Turn execution meaning.
+func normalizeLegacyBaseTurnAdmissions(session *Session) bool {
+	if session == nil {
+		return false
+	}
+
+	changed := false
+	for executionIndex := range session.Executions {
+		execution := &session.Executions[executionIndex]
+		for itemIndex := range execution.WorkItems {
+			work := execution.WorkItems[itemIndex].Input.BaseTurn
+			if work == nil || work.Admission == nil {
+				continue
+			}
+
+			admission := work.Admission
+			if admission.Conversation != nil {
+				if admission.Current != nil {
+					admission.Current = nil
+					changed = true
+				}
+				continue
+			}
+
+			if admission.CurrentMessageID != "" {
+				admission.CurrentMessageID = ""
+				changed = true
+			}
+		}
+	}
+	return changed
 }

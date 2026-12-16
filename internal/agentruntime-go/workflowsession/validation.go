@@ -1228,12 +1228,16 @@ func (a BaseTurnAdmission) Validate() error {
 		if !a.Foreground || a.Scope.Isolated ||
 			a.Conversation.MessageID == "" ||
 			a.CurrentMessageID == "" ||
+			a.CurrentMessageID != a.Conversation.MessageID ||
 			len(a.History) != 0 ||
-			a.Current.ID != "" {
+			a.Current != nil {
 			return errors.New("foreground Base input reference is invalid")
 		}
 	} else {
-		if a.CurrentMessageID != "" || a.ReuseConversationInput {
+		if a.Foreground ||
+			a.CurrentMessageID != "" ||
+			a.ReuseConversationInput ||
+			a.Current == nil {
 			return errors.New(
 				"explicit Base input cannot reuse a conversation message",
 			)
@@ -1244,8 +1248,16 @@ func (a BaseTurnAdmission) Validate() error {
 		); err != nil {
 			return err
 		}
-		if err := basesession.ValidateConversationMessage(a.Current); err != nil {
+		if a.Current.Role != basesession.MessageRoleUser {
+			return errors.New("explicit Base input current message must have the user role")
+		}
+		if err := basesession.ValidateConversationMessage(*a.Current); err != nil {
 			return err
+		}
+	}
+	for index := range a.History {
+		if err := basesession.ValidateConversationMessage(a.History[index]); err != nil {
+			return fmt.Errorf("base turn history message %d: %w", index, err)
 		}
 	}
 	if err := a.Policy.Validate(); err != nil {

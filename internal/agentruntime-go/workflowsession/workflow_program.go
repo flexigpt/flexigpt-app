@@ -243,7 +243,7 @@ type WorkflowLLMInstructionSegment struct {
 
 type WorkflowLLMMessage struct {
 	Message     *basesession.ConversationMessage     `json:"message,omitempty"`
-	Role        basesession.MessageRole              `json:"role"`
+	Role        basesession.MessageRole              `json:"role,omitempty"`
 	Text        *WorkflowValue                       `json:"text,omitempty"`
 	Attachments []attachmentRuntime.AttachmentHandle `json:"attachments,omitempty"`
 }

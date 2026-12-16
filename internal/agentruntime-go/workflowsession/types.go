@@ -901,7 +901,11 @@ type BaseTurnAdmission struct {
 	Defaults               basesession.SessionConfiguration  `json:"defaults"`
 	CapturedInvocation     *basesession.CapturedInvocation   `json:"capturedInvocation,omitempty"`
 	History                []basesession.ConversationMessage `json:"history,omitempty"`
-	Current                basesession.ConversationMessage   `json:"current"`
+
+	// Current exists only for an explicit isolated interaction. Foreground
+	// admissions consume the already-admitted conversation message identified
+	// by Conversation and CurrentMessageID.
+	Current *basesession.ConversationMessage `json:"current,omitempty"`
 }
 
 // BaseTurnWork is one graph node's durable relation to a BaseSession Turn.

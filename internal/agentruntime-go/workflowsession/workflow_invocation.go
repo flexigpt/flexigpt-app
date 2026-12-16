@@ -593,9 +593,9 @@ func (i *WorkflowInterpreter) invokeWorkflowLLMTarget(
 		CapturedInvocation: invocation.CapturedInvocation,
 	}
 	if len(invocation.Messages) != 0 {
-		admission.CurrentMessageID = invocation.Messages[len(invocation.Messages)-1].ID
+		current := invocation.Messages[len(invocation.Messages)-1]
 		admission.History = invocation.Messages[:len(invocation.Messages)-1]
-		admission.Current = invocation.Messages[len(invocation.Messages)-1]
+		admission.Current = &current
 	}
 	if captured.Conversation != nil {
 		admission.CurrentMessageID = captured.Conversation.MessageID

@@ -894,7 +894,9 @@ func (r *Runtime) GetSession(_ context.Context, id basesession.SessionID) (Sessi
 	if session == nil {
 		return Session{}, ErrSessionNotFound
 	}
-	return jsonutil.CloneJSONInValue(*session), nil
+	value := jsonutil.CloneJSONInValue(*session)
+	normalizeLegacyBaseTurnAdmissions(&value)
+	return value, nil
 }
 
 // FindCommandReceipt returns an already accepted receipt before a caller
@@ -3644,7 +3646,7 @@ func (r *Runtime) recoverLocked(
 	if session == nil {
 		return false, nil
 	}
-	changed := false
+	changed := normalizeLegacyBaseTurnAdmissions(session)
 	now := r.now()
 	if !session.WorkflowInitialized &&
 		session.WorkflowInitialization == nil {

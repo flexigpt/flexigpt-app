@@ -1144,10 +1144,13 @@ func (r *Runtime) dispatchBaseTurn(
 		request.Owner = admission.Owner
 		request.Scope = admission.Scope
 		request.Policy = admission.Policy
-		request.Input = basesession.ExternalTurnInput{
-			History: admission.History,
-			Current: admission.Current,
+		input := basesession.ExternalTurnInput{
+			History: jsonutil.CloneJSONInValue(admission.History),
 		}
+		if admission.Current != nil {
+			input.Current = jsonutil.CloneJSONInValue(*admission.Current)
+		}
+		request.Input = input
 		request.Defaults = admission.Defaults
 		request.CapturedInvocation = admission.CapturedInvocation
 		request.Limits = admission.Limits

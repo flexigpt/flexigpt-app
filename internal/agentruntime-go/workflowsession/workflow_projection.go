@@ -39,6 +39,9 @@ type WorkflowStepOutcomeProjection struct {
 func BuildWorkflowProjection(
 	session Session,
 ) WorkflowProjection {
+	session = jsonutil.CloneJSONInValue(session)
+	normalizeLegacyBaseTurnAdmissions(&session)
+
 	output := WorkflowProjection{
 		SchemaVersion:          basesession.SchemaVersion,
 		SessionID:              session.ID,
