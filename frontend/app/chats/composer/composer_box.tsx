@@ -412,12 +412,22 @@ export const ComposerBox = memo(
 				editorAreaRef.current?.loadExternalMessage(message);
 
 				if (message.isEditing) {
-					workflowDraft.restoreData(message.workflowData);
-					workflowDraft.restoreDestinationOverrides(message.workflowDestinationOverrides ?? []);
-					workflowDraft.setLimits(message.workflowLimits);
+					if (message.workflowDraft) {
+						// Restore selection, business input, destinations, and
+						// limits together. Separate state writes can otherwise
+						// apply input to the Workflow selected before the edit.
+						workflowDraft.restoreSnapshot(message.workflowDraft);
+					} else {
+						// Backward-compatible path for callers that still use
+						// the older individual restore fields.
+						workflowDraft.restoreData(message.workflowData);
+						workflowDraft.restoreDestinationOverrides(message.workflowDestinationOverrides ?? []);
+						workflowDraft.setLimits(message.workflowLimits);
+					}
 				} else if (message.workflowSelection || message.workflowData !== undefined) {
 					workflowDraft.restoreSnapshot({
 						selection: message.workflowSelection,
+						selectionExplicit: message.workflowSelection !== undefined,
 						data: message.workflowData,
 						selectionChanged:
 							message.workflowSelection !== undefined &&

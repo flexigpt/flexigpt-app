@@ -19,6 +19,7 @@ import type {
 } from '@/appsdk/uispec/ui_tool';
 import type { UIWorkflowSessionPreferenceScope } from '@/appsdk/uispec/ui_workflow';
 import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/appsdk/workspaces/workspace';
+import type { WorkflowSessionDraftSnapshot } from '@/chats/composer/workflows/use_workflow_draft';
 
 export interface EditorExternalMessage {
 	text: string;
@@ -46,6 +47,11 @@ export interface EditorExternalMessage {
 	workflowResultSource?: WorkflowResultSourceReference;
 	workflowData?: SessionOpaqueJSON;
 	workflowSelection?: WorkflowSelectionRequest;
+	/**
+	 * An atomic Workflow restore. This distinguishes “restore no Workflow”
+	 * from “leave the current Workflow selection unchanged”.
+	 */
+	workflowDraft?: WorkflowSessionDraftSnapshot;
 	workflowLimits?: WorkflowSubmissionLimits;
 	workflowDestinationOverrides?: WorkflowDestinationOverride[];
 	workflowAttachmentRoutes?: Record<string, string>;

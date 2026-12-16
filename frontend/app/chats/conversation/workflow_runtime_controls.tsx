@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes } from 'react';
-import { FiPause, FiPlay, FiSquare, FiZap, FiZapOff } from 'react-icons/fi';
+import { FiGitBranch, FiPause, FiPlay, FiSquare, FiZap, FiZapOff } from 'react-icons/fi';
 
 import { HoverTip } from '@/components/hover_tip';
 
@@ -105,20 +105,21 @@ export function WorkflowRuntimeControls({
 	const stopLabel = stopping ? 'Stopping current work' : executionActive ? 'Stop workflow execution' : 'Stop response';
 	const workflowPauseLabel = execution?.controls.paused ? 'Resume workflow scheduling' : 'Pause workflow scheduling';
 	const responsePauseLabel = turn?.controls.paused ? 'Resume response' : 'Pause response';
-	const automationLabel = automationHeld
-		? 'Resume automatic tools and continuation'
-		: 'Hold automatic tools and continuation';
+	const automationLabel = automationHeld ? 'Resume automatic follow-up' : 'Hold automatic follow-up for one batch';
 
 	if (group === 'workflow') {
 		return (
 			<ConversationActionButton
 				label={workflowPauseLabel}
-				tooltip={executionPause?.disabledReason ?? `${workflowPauseLabel}. Work already running can continue.`}
+				tooltip={
+					executionPause?.disabledReason ??
+					`${workflowPauseLabel}. This affects future Workflow scheduling only. Active responses and external operations can continue.`
+				}
 				disabled={disabled || !executionActive || executionPause?.available !== true}
 				onClick={onToggleWorkflowPause}
 				aria-pressed={execution?.controls.paused === true}
 			>
-				{execution?.controls.paused ? <FiPlay size={20} /> : <FiPause size={20} />}
+				{execution?.controls.paused ? <FiPlay size={20} /> : <FiGitBranch size={20} />}
 			</ConversationActionButton>
 		);
 	}
@@ -137,7 +138,10 @@ export function WorkflowRuntimeControls({
 
 			<ConversationActionButton
 				label={responsePauseLabel}
-				tooltip={responsePause?.disabledReason ?? responsePauseLabel}
+				tooltip={
+					responsePause?.disabledReason ??
+					`${responsePauseLabel}. This affects the current response only and does not pause Workflow scheduling.`
+				}
 				disabled={disabled || !turnActive || responsePause?.available !== true}
 				onClick={onToggleResponsePause}
 				aria-pressed={turn?.controls.paused === true}
@@ -148,6 +152,7 @@ export function WorkflowRuntimeControls({
 			{showAutomation ? (
 				<ConversationActionButton
 					label={automationLabel}
+					tooltip={`${automationLabel}. This does not pause the active response or Workflow scheduler.`}
 					disabled={disabled || !turnActive || stopping || turn?.controls.cancellationRequested === true}
 					aria-pressed={automationHeld}
 					onClick={onToggleAutomation}

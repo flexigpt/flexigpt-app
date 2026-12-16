@@ -1165,6 +1165,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		async (tabId: string, item: SessionListItem) => {
 			const loadVersion = beginTabLoad(tabId);
 			conversationAreaRef.current?.hideComposer(tabId);
+			conversationAreaRef.current?.resetScrollToTop(tabId);
 
 			updateTab(tabId, tab => ({
 				...tab,
@@ -1173,6 +1174,11 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					...tab.conversation,
 					id: item.id,
 					title: workflowSessionTitle(item.title),
+					createdAt: item.createdAt,
+					updatedAt: item.updatedAt,
+					// A reused tab must not show the prior conversation while
+					// this Session hydrates.
+					messages: [],
 				},
 				sessionSnapshot: undefined,
 				workflowSessionSnapshot: undefined,
@@ -1209,7 +1215,6 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 
 				const selectedChat = read.snapshot;
 				const baseSnapshot = selectedChat.base;
-				conversationAreaRef.current?.resetScrollToTop(tabId);
 				applySessionSnapshot(tabId, selectedChat);
 
 				await yieldUntilAfterNextPaint();

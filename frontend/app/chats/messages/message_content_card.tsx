@@ -61,7 +61,10 @@ export const MessageContentCard = memo(function MessageContentCard({
 		return null;
 	}
 
-	if (!renderAsMarkdown || (deferRichRendering && !isBusy)) {
+	// Parsing and syntax rendering Markdown on every streamed update is a
+	// dominant cost in WebKit for long responses. Stream plain text, then
+	// perform the rich parse once the response becomes stable.
+	if (!renderAsMarkdown || deferRichRendering || isBusy) {
 		return (
 			<>
 				<PlainMessageText text={text} align={align} />

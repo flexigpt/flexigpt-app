@@ -12,10 +12,10 @@ import {
 import {
 	FiAlertTriangle,
 	FiCheck,
+	FiClipboard,
 	FiEdit2,
 	FiFastForward,
 	FiGitBranch,
-	FiMessageSquare,
 	FiSend,
 	FiSliders,
 	FiTool,
@@ -1943,15 +1943,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 								<div className="flex min-h-0 items-center justify-end gap-2 pt-1 pr-3 pb-0 text-xs">
 									<div className="flex items-center gap-2">
 										<FiEdit2 size={14} />
-										<span>
-											Replacing this message starts a new execution and replaces later conversation content. Recorded
-											external operations remain historical facts.
-											{toolOutputs.length > 0
-												? ` ${toolOutputs.length} related Tool result${
-														toolOutputs.length === 1 ? '' : 's'
-													} are selected for carry-forward. Remove any result that should not be carried forward.`
-												: ''}
-										</span>
+										<span>Replacing this message starts a new execution and replaces later conversation content.</span>
 									</div>
 									<button
 										type="button"
@@ -2101,7 +2093,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 										onClick={onOpenReview}
 										aria-label={`Review ${reviewItemCount} pending requests`}
 									>
-										<FiMessageSquare size={17} />
+										<FiClipboard size={17} />
 									</button>
 								</HoverTip>
 							) : null}

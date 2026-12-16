@@ -9,15 +9,21 @@ import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
 import type { SessionConfiguration } from '@/appsdk/sessions/base';
 import type { TurnID } from '@/appsdk/sessions/base_core';
-import type { WorkflowSessionCommandReceipt } from '@/appsdk/sessions/workflow';
+import type { WorkflowExecution, WorkflowSessionCommandReceipt } from '@/appsdk/sessions/workflow';
+import type { WorkflowSelectionRequest } from '@/appsdk/sessions/workflow_base';
 import type { UIConversationMessage } from '@/appsdk/uispec/ui_conversation';
 import type { UIModelOption } from '@/appsdk/uispec/ui_model';
 import type { UIToolOutput } from '@/appsdk/uispec/ui_tool';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
 import { RoleEnum } from '@/appsdk/models/inference';
-import { UIWorkflowSessionPreferenceScope, UIWorkflowSessionViewLifecycle } from '@/appsdk/uispec/ui_workflow';
+import {
+	UIWorkflowInputOrigin,
+	UIWorkflowSessionPreferenceScope,
+	UIWorkflowSessionViewLifecycle,
+} from '@/appsdk/uispec/ui_workflow';
 import { continuationInputForTurn } from '@/attachments/session_attachment_input';
+import { workflowInputJSON } from '@/chats/composer/workflows/workflow_input';
 import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/base_submission_intent';
 import {
 	sessionConfigurationForMessage,
@@ -40,6 +46,7 @@ interface UseSendMessageArgs {
 	tabsRef: RefObject<ChatTabState[]>;
 	updateTab: (tabId: string, updater: (tab: ChatTabState) => ChatTabState) => void;
 	scrollTabToBottomSoon: (tabId: string) => void;
+	clearScrollForReplacement: (tabId: string) => void;
 	tabExists: (tabId: string) => boolean;
 	loadExternalMessageForTab: (tabId: string, message: EditorExternalMessage) => boolean;
 }
@@ -52,12 +59,17 @@ interface AcceptedSubmission {
 	configuration: SessionConfiguration;
 }
 
-function pendingChatSubmission(payload: EditorSubmitPayload, authoritativeMessageCount: number): PendingChatSubmission {
+function pendingChatSubmission(
+	payload: EditorSubmitPayload,
+	authoritativeMessageCount: number,
+	replacesMessageID?: string
+): PendingChatSubmission {
 	return {
 		id: `pending-submission:${getUUIDv7()}`,
 		text: payload.text,
 		createdAt: payload.submittedAt ?? new Date().toISOString(),
 		stage: 'sending',
+		...(replacesMessageID ? { replacesMessageID } : {}),
 		authoritativeMessageCount,
 	};
 }
@@ -72,44 +84,80 @@ function tabHasActiveWork(tab: ChatTabState): boolean {
 	);
 }
 
-function carryForwardToolOutputsForEdit(messages: UIConversationMessage[], messageID: string): UIToolOutput[] {
+function operationIDsForEditedMessage(tab: ChatTabState, messageID: string): ReadonlySet<string> {
+	const source = tab.conversation.messages.find(message => message.id === messageID);
+	const sourceOperationID = source?.modelOperationID;
+
+	if (!sourceOperationID) {
+		return new Set();
+	}
+
+	const turn = tab.sessionSnapshot?.turns.find(candidate =>
+		candidate.modelOperations?.some(
+			operation => operation.id === sourceOperationID || operation.current.id === messageID
+		)
+	);
+
+	return new Set(turn?.modelOperations?.map(operation => operation.id));
+}
+
+function carryForwardToolOutputsForEdit(
+	messages: UIConversationMessage[],
+	messageID: string,
+	operationIDs: ReadonlySet<string>
+): UIToolOutput[] {
 	const sourceIndex = messages.findIndex(message => message.id === messageID);
 
-	if (sourceIndex < 0) {
+	if (sourceIndex < 0 || operationIDs.size === 0) {
 		return [];
 	}
 
 	const outputsByID = new Map<string, UIToolOutput>();
-	let observedAssistantResponse = false;
 
 	for (let index = sourceIndex + 1; index < messages.length; index += 1) {
 		const message = messages[index];
 
-		if (message.role === RoleEnum.Assistant) {
-			observedAssistantResponse = true;
-			for (const output of message.uiToolOutputs ?? []) {
-				outputsByID.set(output.id, output);
-			}
+		// A later user input begins another conversation branch. It must
+		// never donate Tool results to the edited source message.
+		if (message.role === RoleEnum.User) {
+			break;
+		}
+
+		if (!message.modelOperationID || !operationIDs.has(message.modelOperationID)) {
 			continue;
 		}
 
-		if ((message.role === RoleEnum.User || message.role === RoleEnum.Tool) && observedAssistantResponse) {
-			for (const output of message.uiToolOutputs ?? []) {
-				outputsByID.set(output.id, output);
-			}
-			if (message.role === RoleEnum.User) {
-				break;
-			}
+		for (const output of message.uiToolOutputs ?? []) {
+			outputsByID.set(output.id, output);
 		}
 	}
 
 	return [...outputsByID.values()];
 }
 
+function workflowSelectionForEditedExecution(
+	execution: WorkflowExecution | undefined
+): WorkflowSelectionRequest | undefined {
+	if (!execution?.origin) {
+		return undefined;
+	}
+
+	return {
+		workflow: {
+			rootID: execution.origin.workflow.rootID,
+			artifactID: execution.origin.workflow.artifactID,
+			expectedRevision: execution.origin.workflow.revision,
+			expectedDigest: execution.origin.workflow.digest,
+		},
+		...(execution.origin.bindings ? { bindings: structuredClone(execution.origin.bindings) } : {}),
+	};
+}
+
 export function useSendMessage({
 	tabsRef,
 	updateTab,
 	scrollTabToBottomSoon,
+	clearScrollForReplacement,
 	tabExists,
 	loadExternalMessageForTab,
 }: UseSendMessageArgs) {
@@ -117,6 +165,12 @@ export function useSendMessage({
 
 	const presentSubmittedMessage = useCallback(
 		(tabID: string, payload: EditorSubmitPayload) => {
+			const editingMessageID = tabsRef.current.find(tab => tab.tabId === tabID)?.editingMessageId;
+
+			if (editingMessageID) {
+				clearScrollForReplacement(tabID);
+			}
+
 			updateTab(tabID, current => {
 				if (current.pendingSubmission) {
 					return current;
@@ -130,7 +184,8 @@ export function useSendMessage({
 					...current,
 					pendingSubmission: pendingChatSubmission(
 						payload,
-						replacementIndex >= 0 ? replacementIndex : current.conversation.messages.length
+						replacementIndex >= 0 ? replacementIndex : current.conversation.messages.length,
+						current.editingMessageId ?? undefined
 					),
 					runtimeError: undefined,
 					preparationFailure: undefined,
@@ -140,7 +195,7 @@ export function useSendMessage({
 			});
 			scrollTabToBottomSoon(tabID);
 		},
-		[scrollTabToBottomSoon, updateTab]
+		[clearScrollForReplacement, scrollTabToBottomSoon, tabsRef, updateTab]
 	);
 
 	const acceptSubmission = useCallback(
@@ -460,31 +515,60 @@ export function useSendMessage({
 			const presentation = execution
 				? tab.workflowSessionSnapshot?.presentation.executions.find(candidate => candidate.executionID === execution.id)
 				: undefined;
+			const sourceConfiguration =
+				presentation?.invocation?.configuration ??
+				(tab.sessionSnapshot ? sessionConfigurationForMessage(tab.sessionSnapshot, messageID) : undefined);
+			const sourceOperationIDs = operationIDsForEditedMessage(tab, messageID);
+			const workflowSelection = workflowSelectionForEditedExecution(execution);
+			const workflowDraft = execution
+				? {
+						selectionExplicit: true,
+						...(workflowSelection ? { selection: workflowSelection } : {}),
+						selectionChanged: workflowSelection !== undefined,
+						...(presentation?.invocation?.input === undefined
+							? {}
+							: { data: structuredClone(presentation.invocation.input) }),
+						rawData: workflowInputJSON(presentation?.invocation?.input),
+						origin:
+							presentation?.invocation?.input === undefined
+								? UIWorkflowInputOrigin.Omitted
+								: UIWorkflowInputOrigin.Edited,
+						destinationOverrides: structuredClone(presentation?.invocation?.destinationOverrides ?? []),
+						...(presentation?.invocation
+							? {
+									limits: {
+										turn: presentation.invocation.turnLimits,
+										execution: presentation.invocation.executionLimits,
+									},
+								}
+							: {}),
+					}
+				: undefined;
 
 			const external: EditorExternalMessage = {
 				text: message.uiContent,
 				isEditing: true,
-				sessionConfiguration: tab.sessionSnapshot
-					? sessionConfigurationForMessage(tab.sessionSnapshot, messageID)
-					: undefined,
+				// Workflow invocation configuration is the captured source of
+				// truth. It contains the original MCP, Tool, Skill, Workspace,
+				// model, history, and instruction selections.
+				sessionConfiguration: sourceConfiguration,
 				attachmentHandles: tab.sessionSnapshot?.session.conversation.messages.find(
 					candidate => candidate.id === messageID
 				)?.attachments,
-				toolChoices: message.uiToolChoices,
-				toolSelectionIssues: message.uiToolSelectionIssues,
-				mcpContext: message.mcpContext,
-				toolOutputs: carryForwardToolOutputsForEdit(tab.conversation.messages, messageID),
-				enabledSkillRefs: message.enabledSkillRefs,
-				activeSkillRefs: message.activeSkillRefs,
-				workspaceSelection: message.workspaceSelection,
-				workflowData: presentation?.invocation?.input,
-				workflowDestinationOverrides: presentation?.invocation?.destinationOverrides,
-				workflowLimits: presentation?.invocation
-					? {
-							turn: presentation.invocation.turnLimits,
-							execution: presentation.invocation.executionLimits,
-						}
-					: undefined,
+				toolOutputs: carryForwardToolOutputsForEdit(tab.conversation.messages, messageID, sourceOperationIDs),
+				...(workflowDraft ? { workflowDraft } : {}),
+				// Older non-Workflow messages can lack captured operation
+				// configuration. Retain their projected fallback only then.
+				...(sourceConfiguration
+					? {}
+					: {
+							toolChoices: message.uiToolChoices,
+							toolSelectionIssues: message.uiToolSelectionIssues,
+							mcpContext: message.mcpContext,
+							enabledSkillRefs: message.enabledSkillRefs,
+							activeSkillRefs: message.activeSkillRefs,
+							workspaceSelection: message.workspaceSelection,
+						}),
 			};
 
 			if (!loadExternalMessageForTab(tabID, external)) {

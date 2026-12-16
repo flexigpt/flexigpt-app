@@ -1,15 +1,6 @@
 import type { ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
-import {
-	FiBookOpen,
-	FiFilePlus,
-	FiFolderPlus,
-	FiLayers,
-	FiMessageSquare,
-	FiServer,
-	FiSliders,
-	FiTool,
-} from 'react-icons/fi';
+import { FiFilePlus, FiFolderPlus, FiLayers, FiMessageSquare, FiServer, FiSliders, FiTool } from 'react-icons/fi';
 
 import { NavLink } from 'react-router';
 
@@ -33,7 +24,6 @@ const navigationGroups = [
 			{ to: '/mcpservers/', label: 'MCPs', icon: FiServer },
 			{ to: '/tools/', label: 'Tools', icon: FiTool },
 			{ to: '/models/', label: 'Models', icon: FiSliders },
-			{ to: '/docs/', label: 'Docs', icon: FiBookOpen },
 		],
 	},
 ];

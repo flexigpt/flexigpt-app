@@ -40,6 +40,11 @@ export interface PendingChatSubmission {
 	stage: PendingChatSubmissionStage;
 	messageIDs?: string[];
 	/**
+	 * The user message replaced by an edit-and-resend submission. While this
+	 * submission is pending, the stale branch must not remain visible.
+	 */
+	replacesMessageID?: string;
+	/**
 	 * Number of backend-authored messages that existed before the local
 	 * presentation row was added. This is presentation-only correlation.
 	 */

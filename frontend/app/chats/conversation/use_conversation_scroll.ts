@@ -7,7 +7,6 @@ const SCROLL_LEAVE_TOP_THRESHOLD = 24;
 const SCROLL_LEAVE_BOTTOM_THRESHOLD = 64;
 const SCROLL_AUTO_FOLLOW_THRESHOLD = 96;
 const MESSAGE_SCROLL_POSITION_TOLERANCE = 1;
-const MESSAGE_POSITION_REFRESH_DELAY_MS = 160;
 
 function getDistanceFromBottom(el: HTMLElement): number {
 	return Math.max(0, el.scrollHeight - el.clientHeight - el.scrollTop);
@@ -96,17 +95,6 @@ function scrollMessageAtIndex(el: HTMLElement, messageTops: number[], index: num
 	return true;
 }
 
-function getMessageJumpAvailability(el: HTMLElement | null, messageTops: number[]) {
-	if (!el || messageTops.length <= 1) {
-		return { canJumpToPreviousMessage: false, canJumpToNextMessage: false };
-	}
-
-	return {
-		canJumpToPreviousMessage: getPreviousMessageIndex(el, messageTops) >= 0,
-		canJumpToNextMessage: getNextMessageIndex(el, messageTops) >= 0,
-	};
-}
-
 interface ScrollIndicatorState {
 	isAtBottom: boolean;
 	isAtTop: boolean;
@@ -126,6 +114,7 @@ interface UseScrollRestoreArgs {
 	selectedTabIdRef: RefObject<string>;
 	activeTabIsHydrating: boolean;
 	messageCount: number;
+	messageNavigationCount: number;
 	initialScrollTopByTab?: Record<string, number>;
 }
 
@@ -134,6 +123,7 @@ export function useScrollRestore({
 	selectedTabIdRef,
 	activeTabIsHydrating,
 	messageCount,
+	messageNavigationCount,
 	initialScrollTopByTab,
 }: UseScrollRestoreArgs) {
 	const [scrollIndicatorState, setScrollIndicatorState] =
@@ -146,7 +136,7 @@ export function useScrollRestore({
 	const scrollFooterRef = useRef<HTMLDivElement | null>(null);
 	const messageScrollTopsRef = useRef<number[]>([]);
 	const messagePositionsDirtyRef = useRef(true);
-	const messagePositionRefreshTimerRef = useRef<number | null>(null);
+	const scrollEventPendingRef = useRef(false);
 
 	const [initialPositions] = useState(() => {
 		const positions = new Map<string, number>();
@@ -247,6 +237,7 @@ export function useScrollRestore({
 				shouldAutoFollowRef.current = true;
 				scrollEdgesInitializedRef.current = false;
 				scrollLayoutChangePendingRef.current = false;
+				scrollEventPendingRef.current = false;
 				setScrollIndicatorStateIfChanged(INITIAL_SCROLL_INDICATOR_STATE);
 				return;
 			}
@@ -264,6 +255,15 @@ export function useScrollRestore({
 				}
 			}
 
+			if (scrollEventPendingRef.current) {
+				scrollEventPendingRef.current = false;
+				const tabId = selectedTabIdRef.current;
+				if (tabId) {
+					updateAutoFollowFromPosition(el, tabId);
+					persistScrollPosition(tabId, el);
+				}
+			}
+
 			const previous = scrollIndicatorStateRef.current;
 			const scrollTop = Math.max(0, Math.min(maxScrollTop, el.scrollTop));
 			const topThreshold =
@@ -276,26 +276,26 @@ export function useScrollRestore({
 			const nextAtBottom = maxScrollTop - scrollTop <= bottomThreshold;
 			scrollEdgesInitializedRef.current = true;
 
-			// A content resize can occur for every streamed token. Rebuilding
-			// every message position here forces layout for the full history.
-			// The exact cache refresh is deferred, and direct navigation still
-			// refreshes synchronously before it selects a target.
-			const jumpState = messagePositionsDirtyRef.current
-				? {
-						canJumpToPreviousMessage: messageScrollTopsRef.current.length > 1,
-						canJumpToNextMessage: messageScrollTopsRef.current.length > 1,
-					}
-				: getMessageJumpAvailability(el, messageScrollTopsRef.current);
+			// Position measurement is now user-action only. During ordinary
+			// scrolling, message count and scroll edges are enough to enable
+			// navigation without forcing layout across full history.
+			const hasNavigableMessages = messageNavigationCount > 1;
 
 			setScrollIndicatorStateIfChanged({
 				isAtBottom: nextAtBottom,
 				isAtTop: nextAtTop,
-				canJumpToPreviousMessage: !nextAtTop && jumpState.canJumpToPreviousMessage,
-				canJumpToNextMessage: !nextAtBottom && jumpState.canJumpToNextMessage,
+				canJumpToPreviousMessage: !nextAtTop && hasNavigableMessages,
+				canJumpToNextMessage: !nextAtBottom && hasNavigableMessages,
 			});
 		},
 
-		[persistScrollPosition, selectedTabIdRef, setScrollIndicatorStateIfChanged]
+		[
+			messageNavigationCount,
+			persistScrollPosition,
+			selectedTabIdRef,
+			setScrollIndicatorStateIfChanged,
+			updateAutoFollowFromPosition,
+		]
 	);
 
 	const scheduleScrollStateUpdate = useCallback(() => {
@@ -309,31 +309,11 @@ export function useScrollRestore({
 		});
 	}, [updateScrollStateNow]);
 
-	const scheduleMessagePositionRefresh = useCallback(() => {
-		if (messagePositionRefreshTimerRef.current !== null) {
-			window.clearTimeout(messagePositionRefreshTimerRef.current);
-		}
-
-		messagePositionRefreshTimerRef.current = window.setTimeout(() => {
-			messagePositionRefreshTimerRef.current = null;
-			if (!messagePositionsDirtyRef.current) {
-				return;
-			}
-
-			refreshMessageElementCache();
-			scheduleScrollStateUpdate();
-		}, MESSAGE_POSITION_REFRESH_DELAY_MS);
-	}, [refreshMessageElementCache, scheduleScrollStateUpdate]);
-
 	useEffect(() => {
 		return () => {
 			if (scrollStateRafRef.current !== null) {
 				window.cancelAnimationFrame(scrollStateRafRef.current);
 				scrollStateRafRef.current = null;
-			}
-			if (messagePositionRefreshTimerRef.current !== null) {
-				window.clearTimeout(messagePositionRefreshTimerRef.current);
-				messagePositionRefreshTimerRef.current = null;
 			}
 		};
 	}, []);
@@ -343,25 +323,16 @@ export function useScrollRestore({
 			scrollContainerRef.current = el;
 			messagePositionsDirtyRef.current = true;
 			messageScrollTopsRef.current = [];
-			if (el) {
-				scheduleMessagePositionRefresh();
-			}
 			scheduleScrollStateUpdate();
 		},
-		[scheduleMessagePositionRefresh, scheduleScrollStateUpdate]
+		[scheduleScrollStateUpdate]
 	);
 
-	const setScrollContentRef = useCallback(
-		(el: HTMLDivElement | null) => {
-			scrollContentRef.current = el;
-			messagePositionsDirtyRef.current = true;
-			messageScrollTopsRef.current = [];
-			if (el) {
-				scheduleMessagePositionRefresh();
-			}
-		},
-		[scheduleMessagePositionRefresh]
-	);
+	const setScrollContentRef = useCallback((el: HTMLDivElement | null) => {
+		scrollContentRef.current = el;
+		messagePositionsDirtyRef.current = true;
+		messageScrollTopsRef.current = [];
+	}, []);
 
 	const setScrollFooterRef = useCallback((el: HTMLDivElement | null) => {
 		scrollFooterRef.current = el;
@@ -399,19 +370,14 @@ export function useScrollRestore({
 		return () => {
 			observer.disconnect();
 		};
-	}, [messageCount, scheduleScrollStateUpdate, selectedTabId, selectedTabIdRef, setAutoFollowForTab]);
+	}, [scheduleScrollStateUpdate, selectedTabId, selectedTabIdRef, setAutoFollowForTab]);
 
 	const handleScroll = useCallback(() => {
-		const el = scrollContainerRef.current;
-		const tabId = selectedTabIdRef.current;
-		if (!el || !tabId) {
-			return;
-		}
-
-		updateAutoFollowFromPosition(el, tabId);
-		persistScrollPosition(tabId, el);
+		// Browser scroll events can arrive faster than frames. Defer all
+		// geometry reads and React state work to one animation frame.
+		scrollEventPendingRef.current = true;
 		scheduleScrollStateUpdate();
-	}, [persistScrollPosition, scheduleScrollStateUpdate, selectedTabIdRef, updateAutoFollowFromPosition]);
+	}, [scheduleScrollStateUpdate]);
 
 	const scrollElementToBottom = useCallback(
 		(el: HTMLElement | null, tabId = selectedTabIdRef.current) => {
@@ -479,11 +445,6 @@ export function useScrollRestore({
 	]);
 
 	useEffect(() => {
-		// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
-		scheduleMessagePositionRefresh();
-	}, [messageCount, scheduleMessagePositionRefresh, selectedTabId]);
-
-	useEffect(() => {
 		const contentEl = scrollContentRef.current;
 		const scrollerEl = scrollContainerRef.current;
 		if (!contentEl || !scrollerEl || typeof ResizeObserver === 'undefined') {
@@ -494,14 +455,13 @@ export function useScrollRestore({
 			messagePositionsDirtyRef.current = true;
 			scrollLayoutChangePendingRef.current = true;
 			scheduleScrollStateUpdate();
-			scheduleMessagePositionRefresh();
 		});
 		observer.observe(contentEl);
 		observer.observe(scrollerEl);
 		return () => {
 			observer.disconnect();
 		};
-	}, [scheduleMessagePositionRefresh, scheduleScrollStateUpdate]);
+	}, [scheduleScrollStateUpdate]);
 
 	const scrollTabToBottomSoon = useCallback(
 		(tabId: string) => {
@@ -658,6 +618,29 @@ export function useScrollRestore({
 		[persistScrollPosition, selectedTabIdRef, updateAutoFollowFromPosition, updateScrollStateNow]
 	);
 
+	const clearScrollForReplacement = useCallback(
+		(tabId: string) => {
+			scrollTopByTabRef.current.set(tabId, 0);
+			autoFollowByTabRef.current.set(tabId, true);
+			messagePositionsDirtyRef.current = true;
+			messageScrollTopsRef.current = [];
+
+			if (selectedTabIdRef.current !== tabId) {
+				return;
+			}
+
+			const el = scrollContainerRef.current;
+			if (!el) {
+				return;
+			}
+
+			el.scrollTop = 0;
+			persistScrollPosition(tabId, el);
+			scheduleScrollStateUpdate();
+		},
+		[persistScrollPosition, scheduleScrollStateUpdate, selectedTabIdRef]
+	);
+
 	const setScrollTopForTab = useCallback((tabId: string, top: number) => {
 		scrollTopByTabRef.current.set(tabId, top);
 	}, []);
@@ -692,6 +675,7 @@ export function useScrollRestore({
 		scrollTabToBottomSoon,
 		setScrollTopForTab,
 		resetScrollToTop,
+		clearScrollForReplacement,
 		getScrollTopByTabSnapshot,
 		disposeScrollRuntime,
 	};

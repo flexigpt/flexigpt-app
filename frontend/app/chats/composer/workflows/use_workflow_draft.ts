@@ -39,6 +39,11 @@ export interface WorkflowComposerInputControl {
 
 export interface WorkflowSessionDraftSnapshot {
 	selection?: WorkflowSelectionRequest;
+	/**
+	 * When true, `selection: undefined` explicitly restores no Workflow.
+	 * Older snapshots retain the previous fallback behavior.
+	 */
+	selectionExplicit?: boolean;
 	data?: unknown;
 	rawData: string;
 	selectionChanged: boolean;
@@ -411,6 +416,7 @@ export function useWorkflowSessionDraft(
 
 		return {
 			...(selection ? { selection: structuredClone(selection) } : {}),
+			selectionExplicit: true,
 			selectionChanged: localSelectionApplies,
 			...(draft.value === undefined ? {} : { data: structuredClone(draft.value) }),
 			rawData: draft.raw,
@@ -422,7 +428,14 @@ export function useWorkflowSessionDraft(
 
 	const restoreSnapshot = useCallback(
 		(snapshot: WorkflowSessionDraftSnapshot) => {
-			const nextSelection = snapshot.selection ? structuredClone(snapshot.selection) : persistedSelection;
+			const nextSelection =
+				snapshot.selectionExplicit === true
+					? snapshot.selection
+						? structuredClone(snapshot.selection)
+						: undefined
+					: snapshot.selection
+						? structuredClone(snapshot.selection)
+						: persistedSelection;
 			const nextKey = workflowSelectionKey(nextSelection);
 			const nextInputKey = draftInputKey(nextSelection, resetGeneration);
 

@@ -145,6 +145,8 @@ const RICH_RENDER_DEFER_TEXT_LENGTH = 4_000;
 const RICH_RENDER_BATCH_SIZE = 1;
 const RICH_RENDER_IDLE_TIMEOUT_MS = 250;
 const FLOATING_COMPOSER_SCROLL_CLEARANCE = 24;
+const MANUAL_ACTION_READY_RETRY_COUNT = 8;
+const MANUAL_ACTION_READY_RETRY_DELAY_MS = 75;
 
 function pendingSubmissionMessage(submission: PendingChatSubmission): UIConversationMessage {
 	return {
@@ -154,6 +156,12 @@ function pendingSubmissionMessage(submission: PendingChatSubmission): UIConversa
 		status: Status.InProgress,
 		uiContent: submission.text,
 	};
+}
+
+function waitForManualActionReadiness(): Promise<void> {
+	return new Promise(resolve => {
+		window.setTimeout(resolve, MANUAL_ACTION_READY_RETRY_DELAY_MS);
+	});
 }
 
 function pendingSubmissionStatusLabel(submission: PendingChatSubmission): string {
@@ -936,7 +944,10 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 	deferRichWork: boolean;
 }) {
 	const { items, messages, renderItem, deferRichWork } = props;
-	const messageItemCount = items.filter(item => item.kind === 'message').length;
+	const messageItemCount = useMemo(
+		() => items.reduce((count, item) => count + (item.kind === 'message' ? 1 : 0), 0),
+		[items]
+	);
 
 	const [richReadyCount, setRichReadyCount] = useState(() => {
 		if (deferRichWork || shouldDeferInitialRichRendering(messages)) {
@@ -976,16 +987,29 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 		() => new Map(deferredDiffCandidatePathBuild?.messages.map(message => [message.id, message] as const)),
 		[deferredDiffCandidatePathBuild]
 	);
+	const timelineRenderItems = useMemo(
+		() =>
+			buildTimelineRenderItems(
+				items,
+				messages,
+				diffCandidatePathsByMessageID,
+				deferredDiffCandidatePathBuild?.paths ?? null,
+				deferRichWork,
+				richReadyCount,
+				candidateSourceMessages
+			),
+		[
+			candidateSourceMessages,
+			deferRichWork,
+			deferredDiffCandidatePathBuild?.paths,
+			diffCandidatePathsByMessageID,
+			items,
+			messages,
+			richReadyCount,
+		]
+	);
 
-	return buildTimelineRenderItems(
-		items,
-		messages,
-		diffCandidatePathsByMessageID,
-		deferredDiffCandidatePathBuild?.paths ?? null,
-		deferRichWork,
-		richReadyCount,
-		candidateSourceMessages
-	).map(timelineRenderItem => (
+	return timelineRenderItems.map(timelineRenderItem => (
 		<div
 			key={timelineRenderItem.item.id}
 			data-chat-message-index={timelineRenderItem.item.kind === 'message' ? timelineRenderItem.index : undefined}
@@ -993,6 +1017,14 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 				timelineRenderItem.item.kind === 'message' ? timelineRenderItem.item.message.id : undefined
 			}
 			tabIndex={timelineRenderItem.item.kind === 'message' ? -1 : undefined}
+			style={
+				timelineRenderItem.item.kind === 'message'
+					? {
+							contentVisibility: 'auto',
+							containIntrinsicSize: 'auto 12rem',
+						}
+					: undefined
+			}
 		>
 			{renderItem(
 				timelineRenderItem.item,
@@ -1197,7 +1229,10 @@ function ConversationAreaInner(
 	const [reviewOpen, setReviewOpen] = useState(false);
 	const [reviewFocusKey, setReviewFocusKey] = useState<string>();
 	const [batchApprovalPlan, setBatchApprovalPlan] = useState<ManualActionPlan | null>(null);
-	const approvalRunPlanByReviewKeyRef = useRef(new Map<string, ManualActionPlan>());
+	const [approvalRunPlansByReviewKey, setApprovalRunPlansByReviewKey] = useState<ReadonlyMap<string, ManualActionPlan>>(
+		() => new Map<string, ManualActionPlan>()
+	);
+	const fastForwardInFlightRef = useRef(false);
 	const [openTriggersKey, setOpenTriggersKey] = useState<string>();
 	const activeWorkflowTriggerKey = workflowTriggerAvailabilityKey(activeWorkflowSnapshot, activeTab?.sessionID);
 	const [workflowTriggerAvailability, setWorkflowTriggerAvailability] = useState<Record<string, boolean>>({});
@@ -1213,6 +1248,13 @@ function ConversationAreaInner(
 
 		if (!pendingSubmission || pendingChatSubmissionIsAcknowledged(pendingSubmission, committedMessages)) {
 			return committedMessages;
+		}
+
+		// Edit-and-resend replaces a branch. Showing the old branch until the
+		// observer receives the replacement snapshot creates a visible flash
+		// and can make stale results look like they belong to the new draft.
+		if (pendingSubmission.replacesMessageID) {
+			return [pendingSubmissionMessage(pendingSubmission)];
 		}
 
 		return [...committedMessages, pendingSubmissionMessage(pendingSubmission)];
@@ -1255,6 +1297,10 @@ function ConversationAreaInner(
 		[activeWorkflowSnapshot, messages]
 	);
 	const messageCount = timelineItems.length;
+	const messageNavigationCount = useMemo(
+		() => timelineItems.reduce((count, item) => count + (item.kind === 'message' ? 1 : 0), 0),
+		[timelineItems]
+	);
 
 	const responseTimingByMessageID = useMemo(
 		() => assistantResponseTimingByMessageID(activeTab?.sessionSnapshot, activeTab?.responseStartedAtByMessageID),
@@ -1287,6 +1333,32 @@ function ConversationAreaInner(
 		[activeTab?.sessionSnapshot, activeWorkflowSnapshot]
 	);
 	const manualApprovalItems = useMemo(() => getManualApprovalItems(reviewItems), [reviewItems]);
+	const retainedApprovalToolCallIDs = useMemo(() => {
+		const ids = new Set<string>();
+
+		for (const plan of approvalRunPlansByReviewKey.values()) {
+			for (const batch of plan.toolBatches) {
+				for (const callID of batch.callIDs) {
+					ids.add(callID);
+				}
+			}
+		}
+
+		return ids;
+	}, [approvalRunPlansByReviewKey]);
+	const retainedApprovalWorkflowWorkItemKeys = useMemo(() => {
+		const keys = new Set<string>();
+
+		for (const plan of approvalRunPlansByReviewKey.values()) {
+			for (const batch of plan.workflowBatches) {
+				for (const workItemID of batch.workItemIDs) {
+					keys.add(`${batch.executionID}:${workItemID}`);
+				}
+			}
+		}
+
+		return keys;
+	}, [approvalRunPlansByReviewKey]);
 	const workflowManualItems = useMemo(() => {
 		if (!activeWorkflowSnapshot) {
 			return [];
@@ -1347,9 +1419,10 @@ function ConversationAreaInner(
 				item =>
 					item.canExecute ||
 					item.canRetry ||
-					manualApprovalItems.workflowByWorkItemKey.has(workflowManualWorkItemKey(item))
+					manualApprovalItems.workflowByWorkItemKey.has(workflowManualWorkItemKey(item)) ||
+					retainedApprovalWorkflowWorkItemKeys.has(workflowManualWorkItemKey(item))
 			),
-		[manualApprovalItems.workflowByWorkItemKey, workflowManualItems]
+		[manualApprovalItems.workflowByWorkItemKey, retainedApprovalWorkflowWorkItemKeys, workflowManualItems]
 	);
 
 	const hasSessionAutomationControls =
@@ -1447,6 +1520,7 @@ function ConversationAreaInner(
 		return activeSessionToolCalls.filter(call => {
 			return Boolean(
 				manualApprovalItems.toolByCallID.has(call.id) ||
+				retainedApprovalToolCallIDs.has(call.id) ||
 				call.sessionActions?.canExecute ||
 				call.sessionActions?.canRetry ||
 				call.sessionActions?.canSkip ||
@@ -1459,14 +1533,15 @@ function ConversationAreaInner(
 		activeSessionToolCalls,
 		activeTabIsHydrating,
 		manualApprovalItems.toolByCallID,
+		retainedApprovalToolCallIDs,
 	]);
 	const toolApprovalCallIDs = useMemo(
-		() => new Set(manualApprovalItems.toolByCallID.keys()),
-		[manualApprovalItems.toolByCallID]
+		() => new Set([...manualApprovalItems.toolByCallID.keys(), ...retainedApprovalToolCallIDs]),
+		[manualApprovalItems.toolByCallID, retainedApprovalToolCallIDs]
 	);
 	const workflowApprovalWorkItemKeys = useMemo(
-		() => new Set(manualApprovalItems.workflowByWorkItemKey.keys()),
-		[manualApprovalItems.workflowByWorkItemKey]
+		() => new Set([...manualApprovalItems.workflowByWorkItemKey.keys(), ...retainedApprovalWorkflowWorkItemKeys]),
+		[manualApprovalItems.workflowByWorkItemKey, retainedApprovalWorkflowWorkItemKeys]
 	);
 	const fastForwardPlan = useMemo(
 		() =>
@@ -1548,18 +1623,21 @@ function ConversationAreaInner(
 		const previous = seenAttentionByTabRef.current.get(activeTabId) ?? new Set<string>();
 		const next = new Set(manualAttentionKeys);
 		seenAttentionByTabRef.current.set(activeTabId, next);
+		// oxlint-disable-next-line react-you-might-not-need-an-effect/no-pass-live-state-to-parent
 		if (manualAttentionKeys.some(key => !previous.has(key))) {
 			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
-			setComposerVisibleForTab(activeTabId, true);
+			setComposerVisibilityByTab(previousVisibility => {
+				if (previousVisibility[activeTabId]) {
+					return previousVisibility;
+				}
+
+				return {
+					...previousVisibility,
+					[activeTabId]: true,
+				};
+			});
 		}
-	}, [
-		activeAdmissionClosed,
-		activeEditingMessageId,
-		activeTabId,
-		activeTabIsHydrating,
-		manualAttentionKeys,
-		setComposerVisibleForTab,
-	]);
+	}, [activeAdmissionClosed, activeEditingMessageId, activeTabId, activeTabIsHydrating, manualAttentionKeys]);
 
 	const hideComposerAfterSubmission = useCallback(
 		(tabId: string) => {
@@ -1767,6 +1845,7 @@ function ConversationAreaInner(
 		scrollActiveToNextMessage,
 		scrollActivePageBy,
 		scrollTabToBottomSoon,
+		clearScrollForReplacement,
 		setScrollTopForTab,
 		resetScrollToTop,
 		getScrollTopByTabSnapshot,
@@ -1776,6 +1855,7 @@ function ConversationAreaInner(
 		selectedTabIdRef,
 		activeTabIsHydrating: activeConversationContentIsHydrating,
 		messageCount,
+		messageNavigationCount,
 		initialScrollTopByTab,
 	});
 
@@ -1789,6 +1869,7 @@ function ConversationAreaInner(
 		tabsRef,
 		updateTab,
 		scrollTabToBottomSoon,
+		clearScrollForReplacement,
 		tabExists,
 		loadExternalMessageForTab,
 	});
@@ -1881,26 +1962,52 @@ function ConversationAreaInner(
 	}, []);
 
 	const executeTurnToolCallsForTab = useCallback(
-		async (tabID: string, turnID: string, requestedCallIDs: string[], continueTurn: boolean) => {
+		async (
+			tabID: string,
+			turnID: string,
+			requestedCallIDs: string[],
+			continueTurn: boolean,
+			waitForApprovalTransition = false
+		) => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
 			if (!tab?.sessionID) {
 				throw new Error('The owning conversation is unavailable.');
 			}
 
-			const snapshot = await workflowSessionManagementAPI.getTurnSnapshot(turnID);
-			if (snapshot.base.sessionID !== tab.sessionID || snapshot.base.turn.id !== turnID) {
-				throw new Error('The Tool calls do not belong to the owning conversation.');
+			const requested = new Set(requestedCallIDs);
+			let executable:
+				| {
+						snapshot: Awaited<ReturnType<typeof workflowSessionManagementAPI.getTurnSnapshot>>;
+						callIDs: string[];
+				  }
+				| undefined;
+
+			const attempts = waitForApprovalTransition ? MANUAL_ACTION_READY_RETRY_COUNT : 1;
+			for (let attempt = 0; attempt < attempts; attempt += 1) {
+				const snapshot = await workflowSessionManagementAPI.getTurnSnapshot(turnID);
+				if (snapshot.base.sessionID !== tab.sessionID || snapshot.base.turn.id !== turnID) {
+					throw new Error('The Tool calls do not belong to the owning conversation.');
+				}
+
+				const callIDs = (snapshot.base.turn.toolCalls ?? [])
+					.filter(call => requested.has(call.id) && sessionToolCallActions(call, snapshot.actions).canExecute)
+					.map(call => call.id);
+
+				if (callIDs.length > 0) {
+					executable = { snapshot, callIDs };
+					break;
+				}
+
+				if (attempt + 1 < attempts) {
+					await waitForManualActionReadiness();
+				}
 			}
 
-			const requested = new Set(requestedCallIDs);
-			const executableCallIDs = (snapshot.base.turn.toolCalls ?? [])
-				.filter(call => requested.has(call.id) && sessionToolCallActions(call, snapshot.actions).canExecute)
-				.map(call => call.id);
-
-			if (executableCallIDs.length === 0) {
+			if (!executable) {
 				return;
 			}
 
+			const { snapshot, callIDs: executableCallIDs } = executable;
 			const command = {
 				meta: workflowSessionBaseCommandMeta(snapshot.base.sessionRevision, snapshot.base.turn.revision),
 				sessionID: tab.sessionID,
@@ -1923,35 +2030,56 @@ function ConversationAreaInner(
 	);
 
 	const executeWorkflowWorkItemsForTab = useCallback(
-		async (tabID: string, executionID: string, requestedWorkItemIDs: string[]) => {
+		async (tabID: string, executionID: string, requestedWorkItemIDs: string[], waitForApprovalTransition = false) => {
 			const tab = tabsRef.current.find(candidate => candidate.tabId === tabID);
 			if (!tab?.sessionID) {
 				throw new Error('The owning conversation is unavailable.');
 			}
 
-			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
-			const execution = snapshot.workflow.executions.find(candidate => candidate.id === executionID);
-			const presentation = snapshot.presentation.executions.find(candidate => candidate.executionID === executionID);
+			const requested = new Set(requestedWorkItemIDs);
+			let executable:
+				| {
+						snapshot: Awaited<ReturnType<typeof workflowSessionManagementAPI.getSessionSnapshot>>;
+						execution: WorkflowExecution;
+						workItemIDs: string[];
+				  }
+				| undefined;
 
-			if (!execution || !presentation) {
-				throw new Error('The Workflow execution is unavailable.');
+			const attempts = waitForApprovalTransition ? MANUAL_ACTION_READY_RETRY_COUNT : 1;
+			for (let attempt = 0; attempt < attempts; attempt += 1) {
+				const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+				const execution = snapshot.workflow.executions.find(candidate => candidate.id === executionID);
+				const presentation = snapshot.presentation.executions.find(candidate => candidate.executionID === executionID);
+
+				if (!execution || !presentation) {
+					throw new Error('The Workflow execution is unavailable.');
+				}
+
+				const workItemIDs = requestedWorkItemIDs.filter(workItemID =>
+					presentation.actions.some(
+						action =>
+							action.kind === WorkflowActionKind.ExecuteWorkItem &&
+							action.workItemID === workItemID &&
+							action.available &&
+							requested.has(workItemID)
+					)
+				);
+
+				if (workItemIDs.length > 0) {
+					executable = { snapshot, execution, workItemIDs };
+					break;
+				}
+
+				if (attempt + 1 < attempts) {
+					await waitForManualActionReadiness();
+				}
 			}
 
-			const requested = new Set(requestedWorkItemIDs);
-			const executableWorkItemIDs = requestedWorkItemIDs.filter(workItemID => {
-				return presentation.actions.some(
-					action =>
-						action.kind === WorkflowActionKind.ExecuteWorkItem &&
-						action.workItemID === workItemID &&
-						action.available &&
-						requested.has(workItemID)
-				);
-			});
-
-			if (executableWorkItemIDs.length === 0) {
+			if (!executable) {
 				return;
 			}
 
+			const { snapshot, execution, workItemIDs: executableWorkItemIDs } = executable;
 			const command = {
 				meta: workflowExecutionCommandMeta(snapshot, execution),
 				sessionID: tab.sessionID,
@@ -2264,7 +2392,7 @@ function ConversationAreaInner(
 				return false;
 			}
 		},
-		[executeCommandRetry, tabsRef]
+		[executeCommandRetry, setSessionActionErrorState, tabsRef]
 	);
 
 	const cancelTurnForTab = useCallback(
@@ -2553,40 +2681,91 @@ function ConversationAreaInner(
 	);
 
 	const executeManualActionPlan = useCallback(
-		async (plan: ManualActionPlan) => {
+		async (plan: ManualActionPlan, waitForApprovalTransition = false) => {
 			for (const batch of plan.toolBatches) {
-				await executeTurnToolCallsForTab(plan.tabID, batch.turnID, batch.callIDs, true);
+				await executeTurnToolCallsForTab(plan.tabID, batch.turnID, batch.callIDs, true, waitForApprovalTransition);
 			}
 
 			for (const batch of plan.workflowBatches) {
-				await executeWorkflowWorkItemsForTab(plan.tabID, batch.executionID, batch.workItemIDs);
+				await executeWorkflowWorkItemsForTab(
+					plan.tabID,
+					batch.executionID,
+					batch.workItemIDs,
+					waitForApprovalTransition
+				);
 			}
 		},
 		[executeTurnToolCallsForTab, executeWorkflowWorkItemsForTab]
 	);
 
+	const discardApprovalRunPlans = useCallback(() => {
+		setApprovalRunPlansByReviewKey(previous => (previous.size === 0 ? previous : new Map<string, ManualActionPlan>()));
+	}, []);
+
+	const removeApprovalRunPlan = useCallback((reviewKey: string) => {
+		setApprovalRunPlansByReviewKey(previous => {
+			if (!previous.has(reviewKey)) {
+				return previous;
+			}
+
+			const next = new Map(previous);
+			next.delete(reviewKey);
+			return next;
+		});
+	}, []);
+
 	const resolveReviewItem = useCallback(
 		async (action: WorkflowSessionReviewAction) => {
 			await resolveReviewItemCommand(action);
 
-			const plan = approvalRunPlanByReviewKeyRef.current.get(action.item.key);
+			const plan = approvalRunPlansByReviewKey.get(action.item.key);
 			if (!plan) {
 				return;
 			}
 
-			approvalRunPlanByReviewKeyRef.current.delete(action.item.key);
 			if (!approvalResolutionWasAccepted(action)) {
+				removeApprovalRunPlan(action.item.key);
 				return;
 			}
 
-			await executeManualActionPlan(plan);
+			// The approval command is complete. Close the modal immediately,
+			// retain the plan-backed chips, and wait for the backend action to
+			// become executable without asking the user again.
+			setReviewFocusKey(undefined);
+			setReviewOpen(false);
+			void executeManualActionPlan(plan, true)
+				.catch((error: unknown) => {
+					setSessionActionErrorState({
+						tabId: plan.tabID,
+						message: sessionActionErrorMessage(error),
+					});
+				})
+				.finally(() => {
+					removeApprovalRunPlan(action.item.key);
+				});
 		},
-		[executeManualActionPlan, resolveReviewItemCommand]
+		[
+			approvalRunPlansByReviewKey,
+			executeManualActionPlan,
+			removeApprovalRunPlan,
+			resolveReviewItemCommand,
+			setSessionActionErrorState,
+			setReviewOpen,
+		]
 	);
 
 	const openApprovalForPlan = useCallback(
 		(item: WorkflowSessionReviewItem, plan: ManualActionPlan) => {
-			approvalRunPlanByReviewKeyRef.current.set(item.key, plan);
+			setApprovalRunPlansByReviewKey(previous => {
+				if (previous.get(item.key) === plan) {
+					return previous;
+				}
+
+				const next = new Map(previous);
+				// oxlint-disable-next-line unicorn/no-immediate-mutation
+				next.set(item.key, plan);
+				return next;
+			});
 			setComposerVisibleForTab(plan.tabID, true);
 			setReviewFocusKey(item.key);
 			setReviewOpen(true);
@@ -2653,7 +2832,7 @@ function ConversationAreaInner(
 	);
 
 	const runFastForward = useCallback(() => {
-		if (!fastForwardPlan) {
+		if (!fastForwardPlan || fastForwardInFlightRef.current) {
 			return;
 		}
 
@@ -2662,13 +2841,21 @@ function ConversationAreaInner(
 			return;
 		}
 
-		runSessionAction(() => executeManualActionPlan(fastForwardPlan));
+		fastForwardInFlightRef.current = true;
+		runSessionAction(async () => {
+			try {
+				await executeManualActionPlan(fastForwardPlan);
+			} finally {
+				fastForwardInFlightRef.current = false;
+			}
+		});
 	}, [executeManualActionPlan, fastForwardPlan, runSessionAction, setBatchApprovalPlan]);
 
 	const closeReview = useCallback(() => {
+		discardApprovalRunPlans();
 		setReviewFocusKey(undefined);
 		setReviewOpen(false);
-	}, [setReviewFocusKey, setReviewOpen]);
+	}, [discardApprovalRunPlans, setReviewFocusKey, setReviewOpen]);
 
 	const retryReviewItem = useCallback(
 		async (item: WorkflowSessionReviewItem) => {
@@ -3371,7 +3558,7 @@ function ConversationAreaInner(
 
 				<div className="pointer-events-none absolute top-3 right-3 z-30">
 					<fieldset
-						className="pointer-events-auto flex flex-col items-center gap-1 rounded-2xl p-1 backdrop-blur-sm"
+						className="bg-base-200/95 pointer-events-auto flex flex-col items-center gap-1 rounded-2xl p-1"
 						aria-label="Chat actions"
 					>
 						<HoverTip content={`${workflowSessionLabels.export} as JSON`} placement="left">
@@ -3870,14 +4057,36 @@ function ConversationAreaInner(
 				confirmTone="warning"
 				onConfirm={async () => {
 					const plan = batchApprovalPlan;
+					// Remove the modal before network work starts. The action
+					// rows remain visible until their authoritative state moves.
+					setBatchApprovalPlan(null);
 					if (!plan) {
 						return;
 					}
 
-					for (const item of plan.approvalItems) {
-						await resolveReviewItemCommand(approveOnceReviewAction(item));
+					if (fastForwardInFlightRef.current) {
+						return;
 					}
-					await executeManualActionPlan(plan);
+
+					fastForwardInFlightRef.current = true;
+					setSessionActionErrorState(null);
+
+					try {
+						// These commands share revision preconditions. Keep
+						// them ordered, then execute only the captured action
+						// IDs after their approval state becomes available.
+						for (const item of plan.approvalItems) {
+							await resolveReviewItemCommand(approveOnceReviewAction(item));
+						}
+						await executeManualActionPlan(plan, plan.approvalItems.length > 0);
+					} catch (error) {
+						setSessionActionErrorState({
+							tabId: plan.tabID,
+							message: sessionActionErrorMessage(error),
+						});
+					} finally {
+						fastForwardInFlightRef.current = false;
+					}
 				}}
 			/>
 

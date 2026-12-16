@@ -1,6 +1,7 @@
-import { FiAlertCircle, FiSettings } from 'react-icons/fi';
+import { FiAlertCircle, FiArrowRight, FiBookOpen, FiSettings } from 'react-icons/fi';
 
 import { Popover, PopoverDisclosure, PopoverHeading, usePopoverStore } from '@ariakit/react';
+import { NavLink } from 'react-router';
 
 import { throwIfAborted } from '@/lib/async_utils';
 import { getErrorMessage } from '@/lib/error_utils';
@@ -95,6 +96,16 @@ export function SettingsMenu() {
 							<span>Loading settings...</span>
 						</output>
 					)}
+					<div className="border-base-300 mt-3 border-t pt-3">
+						<NavLink
+							to="/docs/"
+							className="hover:bg-base-200 flex w-full flex-col items-center justify-center gap-1 rounded-lg px-1 py-2"
+						>
+							<FiBookOpen size={18} aria-hidden="true" className="shrink-0" />
+							<span className="text-[11px] leading-tight">Documentation</span>
+							<FiArrowRight size={18} aria-hidden="true" className="shrink-0" />
+						</NavLink>
+					</div>
 				</div>
 			</Popover>
 		</>

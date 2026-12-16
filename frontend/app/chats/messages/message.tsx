@@ -1,4 +1,5 @@
-import { memo, useCallback, useMemo, useState } from 'react';
+import type { ComponentProps } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle, FiCpu, FiTool, FiUser } from 'react-icons/fi';
 
 import { MessageDiffScope } from '@/components/markdown/diff/diff_scope';
@@ -204,6 +205,51 @@ function terminalStateMessage(message: UIConversationMessage): string | null {
 			return null;
 	}
 }
+
+const MCP_APP_VIEW_PRELOAD_MARGIN = '768px 0px';
+
+const DeferredMCPAppView = memo(function DeferredMCPAppView(props: ComponentProps<typeof MCPAppView>) {
+	const hostRef = useRef<HTMLDivElement | null>(null);
+	const [hasEnteredViewport, setHasEnteredViewport] = useState(false);
+
+	useEffect(() => {
+		if (hasEnteredViewport) {
+			return;
+		}
+
+		const host = hostRef.current;
+		if (!host || typeof IntersectionObserver === 'undefined') {
+			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-external-store-subscription
+			setHasEnteredViewport(true);
+			return;
+		}
+
+		const observer = new IntersectionObserver(
+			entries => {
+				if (entries.some(entry => entry.isIntersecting)) {
+					setHasEnteredViewport(true);
+					observer.disconnect();
+				}
+			},
+			{ rootMargin: MCP_APP_VIEW_PRELOAD_MARGIN }
+		);
+
+		observer.observe(host);
+		return () => {
+			observer.disconnect();
+		};
+	}, [hasEnteredViewport]);
+
+	return (
+		<div ref={hostRef} className="min-h-10">
+			{hasEnteredViewport ? (
+				<MCPAppView {...props} />
+			) : (
+				<output className="text-base-content/60 text-xs">MCP App loads when this result is near the viewport.</output>
+			)}
+		</div>
+	);
+});
 
 export const ChatMessage = memo(function ChatMessage({
 	message,
@@ -519,7 +565,7 @@ export const ChatMessage = memo(function ChatMessage({
 											const structuredContent = getMCPAppToolResultStructuredContent(output);
 
 											return (
-												<MCPAppView
+												<DeferredMCPAppView
 													key={instance.instanceID}
 													instance={instance}
 													toolInput={call?.arguments ?? output.arguments}
