@@ -5,7 +5,6 @@ import { mapWithConcurrency } from '@/lib/async_utils';
 import { getErrorMessage } from '@/lib/error_utils';
 
 import { backendAPI } from '@/apis/backend_api';
-import { getAuthMode, isServerOperational, requireMCPRuntimeServerID } from '@/apis/mcps/mcp_management';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
@@ -33,6 +32,7 @@ import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/m
 import { MCPOAuthAuthorizationModal } from '@/mcpservers/mcp_oauth_authorization_modal';
 import { MCPPluginCard } from '@/mcpservers/mcp_plugin_card';
 import { MCPSettingsModal } from '@/mcpservers/mcp_settings_modal';
+import { getAuthMode, isServerOperational, requireMCPRuntimeServerID } from '@/mcpservers/mcp_utils';
 
 interface PluginData {
 	plugin: MCPPluginView;

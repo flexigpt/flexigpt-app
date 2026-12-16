@@ -7,8 +7,6 @@ import { validateSlug } from '@/lib/text_utils';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import { serverDraftFromView } from '@/apis/mcps/mcp_management';
-
 import type { DropdownItem } from '@/components/dropdown';
 import { Dropdown } from '@/components/dropdown';
 import {
@@ -34,6 +32,7 @@ import {
 	MCPTransportType,
 	MCPTrustLevel,
 } from '@/appsdk/mcps/mcp';
+import { serverDraftFromView } from '@/mcpservers/mcp_utils';
 
 interface AddEditMCPServerModalProps {
 	isOpen: boolean;

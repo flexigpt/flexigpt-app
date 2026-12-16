@@ -3,7 +3,6 @@ import { mergeModelCapabilities } from '@/lib/model_capability_helpers';
 import { createSharedAsyncCatalog } from '@/lib/shared_async_catalog';
 
 import * as modelAggregate from '@/apis/models/model_aggregate';
-import { ModelCatalogUnavailableError } from '@/apis/models/model_catalog_error';
 import * as modelStore from '@/apis/models/model_store';
 
 import type { ArtifactRef, ArtifactRootID, CapabilityTarget, StoreArtifact } from '@/appsdk/artifacts/artifact';
@@ -35,6 +34,7 @@ import type { UIModelOption } from '@/appsdk/uispec/ui_model';
 import { CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
 import { DefaultModelParams } from '@/appsdk/models/inference';
 import { ModelLookupScope } from '@/appsdk/models/model';
+import { ModelCatalogUnavailableError } from '@/appsdk/models/model_catalog_error';
 import { getProviderSDKType } from '@/appsdk/models/provider_sdk';
 import { isModelProviderRunnable, isModelRunnable } from '@/models/model_utils';
 

@@ -18,17 +18,6 @@ import { MenuButton, useMenuStore, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
 import {
-	getAuthMode,
-	getEffectiveMCPServerStatus,
-	getMCPServerAuthHealthBadgeClass,
-	getMCPServerAuthHealthLabel,
-	getMCPServerSetupStatus,
-	getServerAuthHealthState,
-	isMCPToolVisibleToModel,
-	isServerOperational,
-} from '@/apis/mcps/mcp_management';
-
-import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
 	ActionTriggerMenu,
@@ -85,6 +74,16 @@ import {
 import { optionKey } from '@/chats/composer/mcp/use_composer_mcp';
 import { MCPOAuthAuthorizationModal } from '@/mcpservers/mcp_oauth_authorization_modal';
 import { MCPServerDetailsModal } from '@/mcpservers/mcp_server_details_modal';
+import {
+	getAuthMode,
+	getEffectiveMCPServerStatus,
+	getMCPServerAuthHealthBadgeClass,
+	getMCPServerAuthHealthLabel,
+	getMCPServerSetupStatus,
+	getServerAuthHealthState,
+	isMCPToolVisibleToModel,
+	isServerOperational,
+} from '@/mcpservers/mcp_utils';
 
 function stop(e: MouseEvent) {
 	e.preventDefault();

@@ -3,17 +3,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getSupportedReasoningLevels } from '@/lib/model_capability_helpers';
 
-import type { ModelCatalogUnavailableReason } from '@/apis/models/model_catalog_error';
-import { isModelCatalogUnavailableError } from '@/apis/models/model_catalog_error';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { ReasoningLevel } from '@/appsdk/models/inference';
 import type { IncludePreviousMessages } from '@/appsdk/models/model';
+import type { ModelCatalogUnavailableReason } from '@/appsdk/models/model_catalog_error';
 import type { SessionConfiguration, SessionHistorySelection } from '@/appsdk/sessions/base';
 import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
 import type { UIModelOption } from '@/appsdk/uispec/ui_model';
 import { modelAppAPI, workflowSessionAppAPI } from '@/appsdk/appapi';
 import { ReasoningType } from '@/appsdk/models/inference';
+import { isModelCatalogUnavailableError } from '@/appsdk/models/model_catalog_error';
 import { DefaultUIModelOption, UIModelSelectionSource } from '@/appsdk/uispec/ui_model';
 import {
 	buildModelOptionsWithPreviousMessages,

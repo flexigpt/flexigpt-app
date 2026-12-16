@@ -1,5 +1,4 @@
-import type { WorkflowSessionManagementAPI } from '@/apis/sessions/workflowsession_management';
-
+import type { workflowSessionAppAPI } from '@/appsdk/appapi';
 import type { ContinueTurnCommand, ResolveWaitCommand, UpdateContinuationInputCommand } from '@/appsdk/sessions/base';
 import type { CommandID, SessionID } from '@/appsdk/sessions/base_core';
 import type {
@@ -160,7 +159,7 @@ interface WorkflowSessionCommandRetryMatch {
 }
 
 type WorkflowSessionCommandRetryAPI = Pick<
-	WorkflowSessionManagementAPI,
+	typeof workflowSessionAppAPI,
 	| 'updateContinuationInput'
 	| 'continueTurn'
 	| 'resolveTurnWait'

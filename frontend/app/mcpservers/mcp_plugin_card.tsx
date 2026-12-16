@@ -18,15 +18,6 @@ import { getErrorMessage } from '@/lib/error_utils';
 
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
-import {
-	getEffectiveMCPServerStatus,
-	getMCPServerAuthHealthBadgeClass,
-	getMCPServerAuthHealthLabel,
-	getMCPServerSetupStatus,
-	isServerOperational,
-	serverDisplayName,
-} from '@/apis/mcps/mcp_management';
-
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 import { ActionRow } from '@/components/managementui/action_row';
@@ -50,6 +41,14 @@ import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_m
 import { MCPPluginDetailsModal } from '@/mcpservers/mcp_plugin_details_modal';
 import { AddEditMCPServerModal } from '@/mcpservers/mcp_server_add_edit_modal';
 import { MCPServerDetailsModal } from '@/mcpservers/mcp_server_details_modal';
+import {
+	getEffectiveMCPServerStatus,
+	getMCPServerAuthHealthBadgeClass,
+	getMCPServerAuthHealthLabel,
+	getMCPServerSetupStatus,
+	isServerOperational,
+	serverDisplayName,
+} from '@/mcpservers/mcp_utils';
 
 interface MCPServerReadErrors {
 	runtime?: string;

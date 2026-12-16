@@ -5,7 +5,6 @@ import { areComparableValuesEqual, omitManyKeys } from '@/lib/obj_utils';
 import { collectAllPages } from '@/lib/pagination_util';
 
 import { backendAPI } from '@/apis/backend_api';
-import { getMCPRuntimeAuthHealth, isMCPToolVisibleToModel, isServerOperational } from '@/apis/mcps/mcp_management';
 
 import type {
 	MCPPromptRef,
@@ -40,6 +39,7 @@ import {
 	mcpServerKey,
 	mcpToolKey,
 } from '@/chats/composer/mcp/mcp_composer_types';
+import { getMCPRuntimeAuthHealth, isMCPToolVisibleToModel, isServerOperational } from '@/mcpservers/mcp_utils';
 
 type MCPDiscoveryLoadResult = Pick<MCPComposerServerOption, 'tools' | 'resources' | 'resourceTemplates' | 'prompts'>;
 
