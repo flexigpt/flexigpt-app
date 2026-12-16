@@ -1,6 +1,6 @@
 // This is ok as we use generic types for being explicit. TS may not need it, but it is better readability.
 // oxlint-disable typescript/no-unnecessary-type-parameters
-import type { JSONObject } from '@/lib/jsonschema_utils';
+import type { JSONObject } from '@/appsdk/jsonschema/json';
 
 const DEFAULT_MAX_PAGES = 1_000;
 

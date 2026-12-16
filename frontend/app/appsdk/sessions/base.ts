@@ -1,7 +1,6 @@
-import type { JSONSchema } from '@/lib/jsonschema_utils';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { AttachmentHandle, AttachmentReference } from '@/appsdk/contexts/attachment';
+import type { JSONSchema } from '@/appsdk/jsonschema/json';
 import type {
 	CacheControlKind,
 	CacheControlTTL,

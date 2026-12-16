@@ -1,4 +1,3 @@
-import type { PortableSource } from '@/lib/shareable_source';
 import { mapWithConcurrency } from '@/lib/async_utils';
 import { omitManyKeys } from '@/lib/obj_utils';
 import {
@@ -53,6 +52,7 @@ import type {
 	MCPSetupSubmissionValue,
 	MCPStdioSecretDraft,
 	MCPToolCapability,
+	PortableSource,
 } from '@/appsdk/mcps/mcp';
 import type { IMCPAggregateAPI, IMCPRuntimeAPI, IMCPStoreAPI } from '@/appsdk/mcps/old_mcp_app_interface';
 import type { IToolTargetResolver } from '@/appsdk/tools/old_tool_app_interface';

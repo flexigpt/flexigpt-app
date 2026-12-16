@@ -496,6 +496,7 @@ const nodeRules: DummyRuleMap = {
 const jsxA11yRules: DummyRuleMap = {
 	'jsx-a11y/no-autofocus': 'off',
 };
+
 // oxlint-disable-next-line no-restricted-exports
 export default defineConfig({
 	categories: {
@@ -537,6 +538,26 @@ export default defineConfig({
 		...reactYouMightNotNeedAnEffectRules,
 		...betterTailwindCSSRules,
 	},
+
+	overrides: [
+		{
+			files: ['app/appsdk/**/*'],
+			rules: {
+				'no-restricted-imports': [
+					'error',
+					{
+						patterns: [
+							{
+								group: ['*', '!@/appsdk', '!@/appsdk/**/*'],
+								message:
+									'Files inside @/appsdk can only import from @/appsdk/**/* using TypeScript aliases. Relative and external imports are not allowed.',
+							},
+						],
+					},
+				],
+			},
+		},
+	],
 
 	settings: {
 		'eslint-plugin-better-tailwindcss': {

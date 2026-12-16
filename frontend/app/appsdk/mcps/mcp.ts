@@ -5,6 +5,13 @@ type MCPTimestamp = string;
 export type MCPRuntimeServerID = string;
 type MCPRuntimeCatalogID = string;
 
+export interface PortableSource<T> {
+	data: T;
+	text: string;
+	fileName: string;
+	extension: string;
+}
+
 export const MCP_SCHEMA_VERSION = 'v1';
 export const MCP_APP_HTML_MIME_TYPE = 'text/html;profile=mcp-app';
 

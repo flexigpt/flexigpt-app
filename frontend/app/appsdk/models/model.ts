@@ -1,5 +1,3 @@
-import type { JSONSchema } from '@/lib/jsonschema_utils';
-
 import type {
 	ArtifactDigest,
 	ArtifactRef,
@@ -7,6 +5,7 @@ import type {
 	StoreArtifact,
 	StoreArtifactAddress,
 } from '@/appsdk/artifacts/artifact';
+import type { JSONSchema } from '@/appsdk/jsonschema/json';
 import type {
 	CacheControl,
 	CacheControlKind,

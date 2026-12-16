@@ -1,18 +1,4 @@
-type JSONPrimitive = string | number | boolean | null;
-
-export interface JSONObject {
-	[key: string]: JSONValue | undefined;
-}
-
-export type JSONValue = JSONPrimitive | JSONObject | JSONValue[];
-
-/**
- * A JSON Schema document can be a boolean schema or a JSON object.
- * Domain contracts use this shared type instead of local schema replicas.
- */
-export type JSONSchema = boolean | JSONObject;
-
-export type JSONRawString = string;
+import type { JSONObject, JSONValue } from '@/appsdk/jsonschema/json';
 
 export const MAX_JSON_SCHEMA_INPUT_CHARS = 50_000;
 

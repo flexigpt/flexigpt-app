@@ -1,5 +1,3 @@
-import type { PortableSource } from '@/lib/shareable_source';
-
 import type { ArtifactRef, ArtifactRootID, CapabilityTarget } from '@/appsdk/artifacts/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
@@ -23,6 +21,7 @@ import type {
 	MCPServerView,
 	MCPSettings,
 	MCPSetupSubmissionValue,
+	PortableSource,
 } from '@/appsdk/mcps/mcp';
 import type { ModelManagementItem } from '@/appsdk/models/model_management_interface';
 import type { ResolvedToolView } from '@/appsdk/tools/tool';

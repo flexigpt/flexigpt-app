@@ -1,6 +1,5 @@
-import type { JSONRawString } from '@/lib/jsonschema_utils';
-
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
+import type { JSONRawString } from '@/appsdk/jsonschema/json';
 import type { WebSearchToolCallItemUnion, WebSearchToolOutputItemUnion } from '@/appsdk/models/inference';
 import type { ModelOperationID, SessionID, TurnID, WaitID } from '@/appsdk/sessions/base_core';
 import type { SessionToolCallSource, SessionToolCallState } from '@/appsdk/sessions/base_tool';

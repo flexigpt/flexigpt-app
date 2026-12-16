@@ -1,9 +1,4 @@
-export interface PortableSource<T> {
-	data: T;
-	text: string;
-	fileName: string;
-	extension: string;
-}
+import type { PortableSource } from '@/appsdk/mcps/mcp';
 
 type PortableScalar = string | number | boolean | null;
 type PortableValue = PortableScalar | PortableValue[] | { [key: string]: PortableValue };
