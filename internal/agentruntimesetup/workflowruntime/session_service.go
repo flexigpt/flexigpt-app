@@ -1547,7 +1547,8 @@ func (s *SessionService) submit(
 		return nil, err
 	}
 	if command.Meta.ExpectedBaseRevision != nil &&
-		*command.Meta.ExpectedBaseRevision != baseSession.Revision {
+		*command.Meta.ExpectedBaseRevision != baseSession.Revision && command.ReplaceMessageID == "" {
+
 		return nil, fmt.Errorf(
 			"base session revision mismatch: expected %d, current %d",
 			*command.Meta.ExpectedBaseRevision,
@@ -1620,6 +1621,15 @@ func (s *SessionService) submit(
 		), nil
 	}
 
+	if command.ReplaceMessageID != "" && messageInput == nil {
+		return preparationRejectedReceipt(
+			command.Meta,
+			command.SessionID,
+			SessionCommandRejectionOwnerConversation,
+			errors.New("editing a conversation message requires shared message input"),
+		), nil
+	}
+
 	if command.ResultSource != nil {
 		if messageInput == nil {
 			return nil, errors.New(
@@ -1658,12 +1668,18 @@ func (s *SessionService) submit(
 			Category: basesession.TurnOwnerCategoryExternal,
 			ID:       "workflow-execution:" + string(executionID),
 		}
+		messageID := basesession.MessageID(
+			"workflow-message:" + string(command.Meta.ID),
+		)
+		if command.ReplaceMessageID != "" {
+			messageID = command.ReplaceMessageID
+		}
 		prepared, prepareErr := s.base.PrepareConversationInput(
 			ctx,
 			basesession.PrepareConversationInputRequest{
 				SessionID:                 command.SessionID,
 				Owner:                     owner,
-				MessageID:                 basesession.MessageID("workflow-message:" + string(command.Meta.ID)),
+				MessageID:                 messageID,
 				Input:                     *messageInput,
 				InvocationConfiguration:   invocationConfiguration,
 				Boundary:                  &boundary,
@@ -1883,10 +1899,17 @@ func (s *SessionService) submit(
 		expected := baseRevisionBeforePreparation
 		sessionDefaultsExpectedBaseRevision = &expected
 	}
+	workflowMeta := command.Meta.workflowMeta(command.Meta.ID)
+	if command.ReplaceMessageID != "" {
+		// The edited branch deliberately supersedes foreground execution and
+		// workflow scheduling updates. Binding-generation checks remain.
+		workflowMeta.ExpectedSessionRevision = nil
+		workflowMeta.ExpectedExecutionRevision = nil
+	}
 	workflowReceipt, err := s.workflow.SubmitSessionWork(
 		ctx,
 		workflowsessionRuntime.SubmitSessionWorkCommand{
-			Meta:                                command.Meta.workflowMeta(command.Meta.ID),
+			Meta:                                workflowMeta,
 			SessionID:                           command.SessionID,
 			ExecutionID:                         executionID,
 			Program:                             program,

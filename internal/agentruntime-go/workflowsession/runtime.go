@@ -294,6 +294,20 @@ func (r *Runtime) StartWorkflow(ctx context.Context, command StartWorkflowComman
 		r.mu.Unlock()
 		return receipt, nil
 	}
+	replacesConversation := command.Origin != nil &&
+		command.Origin.Foreground &&
+		command.Origin.ReplacesMessageID != ""
+	if active := activeForegroundExecution(session); active != nil &&
+		!replacesConversation {
+		receipt := r.rejectLocked(
+			session,
+			command.Meta,
+			command,
+			fmt.Sprintf("foreground execution %q is still active", active.ID),
+		)
+		r.mu.Unlock()
+		return receipt, nil
+	}
 
 	interpreter := r.interpreterLocked(command.Program)
 	if interpreter == nil {
@@ -346,6 +360,26 @@ func (r *Runtime) StartWorkflow(ctx context.Context, command StartWorkflowComman
 		r.mu.Unlock()
 		return nil, err
 	}
+	if replacesConversation {
+		r.supersedeForegroundConversationWorkLocked(
+			ctx,
+			session,
+			executionID,
+			conversationEditSupersededMessage,
+		)
+	}
+	if active := activeForegroundExecution(session); active != nil {
+		*session = previous
+		receipt := r.rejectLocked(
+			session,
+			command.Meta,
+			command,
+			fmt.Sprintf("foreground execution %q is still active", active.ID),
+		)
+		r.mu.Unlock()
+		return receipt, nil
+	}
+
 	execution := Execution{
 		ID:              executionID,
 		Origin:          command.Origin,
@@ -954,6 +988,59 @@ func (r *Runtime) GetCommandReceipt(
 	return nil, errors.New("workflow command receipt is unavailable")
 }
 
+func (r *Runtime) Workflow(ctx context.Context, id basesession.SessionID) (WorkflowProjection, error) {
+	session, err := r.GetSession(ctx, id)
+	if err != nil {
+		return WorkflowProjection{}, err
+	}
+	return BuildWorkflowProjection(session), nil
+}
+
+// supersedeForegroundConversationWorkLocked makes an edit-and-resend branch
+// replacement visible to Workflow scheduling. It does not erase old durable
+// execution records. Instead it cancels them, records their replacement
+// relation, and removes their foreground ownership immediately.
+func (r *Runtime) supersedeForegroundConversationWorkLocked(
+	ctx context.Context,
+	session *Session,
+	replacementExecutionID ExecutionID,
+	reason string,
+) {
+	if r == nil || session == nil || replacementExecutionID == "" {
+		return
+	}
+
+	r.supersedeForegroundSubmissionsLocked(
+		session,
+		replacementExecutionID,
+		reason,
+	)
+
+	for index := range session.Executions {
+		execution := &session.Executions[index]
+		if execution.ID == replacementExecutionID ||
+			execution.State.Terminal() ||
+			execution.Origin == nil ||
+			!execution.Origin.Foreground {
+			continue
+		}
+
+		execution.SupersededByExecutionID = replacementExecutionID
+		r.cancelIndependentExecutionLocked(
+			ctx,
+			session,
+			execution,
+			reason,
+		)
+		if current := mutableSessionExecution(session, execution.ID); current != nil {
+			current.SupersededByExecutionID = replacementExecutionID
+		}
+		if session.ForegroundExecutionID == execution.ID {
+			session.ForegroundExecutionID = ""
+		}
+	}
+}
+
 func workflowPendingCommandIDs(
 	records []CommandRecord,
 ) []basesession.CommandID {
@@ -984,14 +1071,6 @@ func markWorkflowCommandReceipts(
 			break
 		}
 	}
-}
-
-func (r *Runtime) Workflow(ctx context.Context, id basesession.SessionID) (WorkflowProjection, error) {
-	session, err := r.GetSession(ctx, id)
-	if err != nil {
-		return WorkflowProjection{}, err
-	}
-	return BuildWorkflowProjection(session), nil
 }
 
 func (r *Runtime) launchAsync(

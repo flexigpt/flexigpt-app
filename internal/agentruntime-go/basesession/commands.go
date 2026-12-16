@@ -1792,17 +1792,18 @@ func (r *Runtime) EditAndResend(
 	command EditAndResendCommand,
 ) (*CommandReceipt, error) {
 	type preparationSnapshot struct {
-		ready       bool
-		revision    Revision
-		defaults    SessionConfiguration
-		persistConf bool
-		toolResults []ToolResult
-		carryErr    error
-		messages    []ConversationMessage
-		turnID      TurnID
-		operationID ModelOperationID
-		messageID   MessageID
-		input       UserInput
+		ready             bool
+		conversationEpoch Revision
+		defaults          SessionConfiguration
+		persistConf       bool
+		toolResults       []ToolResult
+		carryErr          error
+		messages          []ConversationMessage
+		turnID            TurnID
+		operationID       ModelOperationID
+		messageID         MessageID
+		messageCreatedAt  time.Time
+		input             UserInput
 	}
 
 	snapshot := preparationSnapshot{}
@@ -1816,8 +1817,11 @@ func (r *Runtime) EditAndResend(
 	sessionValue := r.sessions[command.SessionID]
 	if sessionValue != nil &&
 		(hasUserInput(command.Input) || len(command.CarryForwardToolResultIDs) != 0) &&
-		expectedSessionRevisionMessage(sessionValue, command.Meta.ExpectedSessionRevision) == "" &&
-		activeConversationTurn(sessionValue) == nil {
+		expectedEditSessionRevisionMessage(
+			sessionValue,
+			command.Meta.ExpectedSessionRevision,
+			sessionValue.Conversation.Epoch,
+		) == "" {
 		index := -1
 		for i, message := range sessionValue.Conversation.Messages {
 			if message.ID == command.ReplaceMessageID {
@@ -1825,9 +1829,11 @@ func (r *Runtime) EditAndResend(
 				break
 			}
 		}
-		if index >= 0 && sessionValue.Conversation.Messages[index].Role == MessageRoleUser {
+		if index >= 0 &&
+			sessionValue.Conversation.Messages[index].Role == MessageRoleUser {
+			replaced := sessionValue.Conversation.Messages[index]
 			snapshot.ready = true
-			snapshot.revision = sessionValue.Revision
+			snapshot.conversationEpoch = sessionValue.Conversation.Epoch
 			snapshot.defaults = jsonutil.CloneJSONInValue(sessionValue.Defaults)
 			snapshot.messages = cloneConversationMessages(sessionValue.Conversation.Messages[:index])
 			snapshot.turnID = command.TurnID
@@ -1835,13 +1841,17 @@ func (r *Runtime) EditAndResend(
 				snapshot.turnID = TurnID(r.newID())
 			}
 			snapshot.operationID = ModelOperationID(r.newID())
-			snapshot.messageID = MessageID(r.newID())
+			snapshot.messageID = replaced.ID
+			snapshot.messageCreatedAt = replaced.CreatedAt
+			if snapshot.messageCreatedAt.IsZero() {
+				snapshot.messageCreatedAt = r.now()
+			}
 			snapshot.input = command.Input
 			snapshot.input.MessageID = snapshot.messageID
-			snapshot.input.MessageCreatedAt = r.now()
+			snapshot.input.MessageCreatedAt = snapshot.messageCreatedAt
 			snapshot.persistConf = command.Defaults != nil
 			snapshot.toolResults, snapshot.carryErr = carryForwardToolResults(
-				sessionValue.Conversation.Messages[index].ToolResults,
+				replaced.ToolResults,
 				command.CarryForwardToolResultIDs,
 			)
 			if command.Defaults != nil {
@@ -1906,24 +1916,16 @@ func (r *Runtime) EditAndResend(
 		r.mu.Unlock()
 		return &receipt, nil
 	}
-	if message := expectedSessionRevisionMessage(sessionValue, command.Meta.ExpectedSessionRevision); message != "" {
+	if message := expectedEditSessionRevisionMessage(
+		sessionValue,
+		command.Meta.ExpectedSessionRevision,
+		snapshot.conversationEpoch,
+	); message != "" {
 		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
 			CommandID:       command.Meta.ID,
 			SessionID:       command.SessionID,
 			SessionRevision: sessionValue.Revision,
 			Message:         message,
-		})
-		r.mu.Unlock()
-		return &receipt, nil
-	}
-	if active := activeConversationTurn(sessionValue); active != nil {
-		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
-			CommandID:       command.Meta.ID,
-			SessionID:       command.SessionID,
-			TurnID:          active.ID,
-			SessionRevision: sessionValue.Revision,
-			TurnRevision:    active.Revision,
-			Message:         "editing requires an explicit cancellation or a safe terminal boundary",
 		})
 		r.mu.Unlock()
 		return &receipt, nil
@@ -1966,12 +1968,13 @@ func (r *Runtime) EditAndResend(
 		r.mu.Unlock()
 		return &receipt, nil
 	}
-	if !snapshot.ready || sessionValue.Revision != snapshot.revision {
+	if !snapshot.ready ||
+		sessionValue.Conversation.Epoch != snapshot.conversationEpoch {
 		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
 			CommandID:       command.Meta.ID,
 			SessionID:       command.SessionID,
 			SessionRevision: sessionValue.Revision,
-			Message:         "session changed while edit-and-resend input was being prepared; retry the edit",
+			Message:         "conversation branch changed while edit-and-resend input was being prepared; retry the edit",
 		})
 		r.mu.Unlock()
 		return &receipt, nil
@@ -2005,10 +2008,7 @@ func (r *Runtime) EditAndResend(
 	}
 
 	previousSession := CloneSession(*sessionValue)
-	sessionValue.Conversation.Messages = append(
-		[]ConversationMessage(nil),
-		sessionValue.Conversation.Messages[:index]...,
-	)
+	replaceConversationSuffixLocked(sessionValue, index)
 	r.touchSessionLocked(sessionValue)
 
 	effects := runtimeEffects{}
@@ -2032,6 +2032,14 @@ func (r *Runtime) EditAndResend(
 		r.mu.Unlock()
 		return commandReceiptResult(rejected)
 	}
+
+	r.abandonSupersededConversationTurnsLocked(
+		sessionValue,
+		receipt.TurnID,
+		command.Meta.ID,
+		"conversation branch was replaced by an edited user message",
+		&effects,
+	)
 
 	r.finishCommandLocked(command.Meta, fingerprint, receipt)
 	r.mu.Unlock()
@@ -2172,6 +2180,22 @@ func CommandFingerprint(value any) (string, error) {
 
 func expectedSessionRevisionMessage(sessionValue *Session, expected *Revision) string {
 	if expected == nil || sessionValue.Revision == *expected {
+		return ""
+	}
+	return fmt.Sprintf("session revision mismatch: expected %d, current %d", *expected, sessionValue.Revision)
+}
+
+// An edit replaces the conversation branch. Turn streaming and tool-state
+// updates on the discarded suffix must not force the user to retry the edit.
+// A changed Epoch still rejects the request because another branch rewrite
+// occurred before this edit was committed.
+func expectedEditSessionRevisionMessage(
+	sessionValue *Session,
+	expected *Revision,
+	expectedEpoch Revision,
+) string {
+	if expected == nil || sessionValue.Revision == *expected ||
+		sessionValue.Conversation.Epoch == expectedEpoch {
 		return ""
 	}
 	return fmt.Sprintf("session revision mismatch: expected %d, current %d", *expected, sessionValue.Revision)
@@ -3053,6 +3077,44 @@ func (r *Runtime) markTurnTerminalLocked(
 	outcome TurnOutcome,
 	effects *runtimeEffects,
 ) {
+	r.markTurnTerminalWithCheckpointLocked(
+		sessionValue,
+		turn,
+		commandID,
+		outcome,
+		effects,
+		true,
+	)
+}
+
+// markTurnTerminalWithoutCheckpointLocked is used by a larger atomic
+// conversation-replacement mutation. The enclosing edit checkpoint must
+// contain both the replacement input and the cancelled branch.
+func (r *Runtime) markTurnTerminalWithoutCheckpointLocked(
+	sessionValue *Session,
+	turn *Turn,
+	commandID CommandID,
+	outcome TurnOutcome,
+	effects *runtimeEffects,
+) {
+	r.markTurnTerminalWithCheckpointLocked(
+		sessionValue,
+		turn,
+		commandID,
+		outcome,
+		effects,
+		false,
+	)
+}
+
+func (r *Runtime) markTurnTerminalWithCheckpointLocked(
+	sessionValue *Session,
+	turn *Turn,
+	commandID CommandID,
+	outcome TurnOutcome,
+	effects *runtimeEffects,
+	checkpoint bool,
+) {
 	if turn.State.Terminal() {
 		return
 	}
@@ -3094,7 +3156,9 @@ func (r *Runtime) markTurnTerminalLocked(
 		"",
 		outcome,
 	)
-	r.checkpointLocked(effects, eventKind, sessionValue, turn)
+	if checkpoint {
+		r.checkpointLocked(effects, eventKind, sessionValue, turn)
+	}
 
 	if skillID != "" {
 		effects.work = append(effects.work, runtimeWork{

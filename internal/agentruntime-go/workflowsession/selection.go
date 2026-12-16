@@ -71,6 +71,7 @@ func activeForegroundExecution(
 	for index := range session.Executions {
 		execution := &session.Executions[index]
 		if execution.State.Terminal() ||
+			execution.SupersededByExecutionID != "" ||
 			execution.Origin == nil ||
 			!execution.Origin.Foreground {
 			continue

@@ -10,7 +10,10 @@ import (
 	"github.com/flexigpt/flexigpt-app/internal/jsonutil"
 )
 
-const submissionRetryDelay = time.Second
+const (
+	submissionRetryDelay              = time.Second
+	conversationEditSupersededMessage = "workflow execution was superseded by an edited conversation message"
+)
 
 type SessionSubmissionState string
 
@@ -282,6 +285,55 @@ func activeForegroundSubmission(
 	return nil
 }
 
+func (r *Runtime) supersedeForegroundSubmissionsLocked(
+	session *Session,
+	replacementExecutionID ExecutionID,
+	reason string,
+) {
+	if r == nil || session == nil {
+		return
+	}
+
+	now := r.now()
+	failure := &SanitizedError{
+		Code:     "conversation_replaced",
+		Category: ErrorCategoryCancellation,
+		Message:  firstText(reason, conversationEditSupersededMessage),
+	}
+	for index := range session.Submissions {
+		submission := &session.Submissions[index]
+		if submission.State.Terminal() ||
+			!submission.Origin.Foreground ||
+			submission.ExecutionID == replacementExecutionID {
+			continue
+		}
+
+		submission.State = SessionSubmissionStateFailed
+		submission.Program = ProgramSnapshot{}
+		submission.PreparedInput = nil
+		submission.ExecutionLimits = nil
+		submission.SessionDefaults = nil
+		submission.SessionDefaultsCommandID = ""
+		submission.SessionDefaultsExpectedBaseRevision = nil
+		submission.DestinationPreferenceChanges = nil
+		submission.Error = cloneWorkflowSanitizedError(failure)
+		submission.UpdatedAt = now
+
+		if session.ForegroundSubmissionID == submission.CommandID {
+			session.ForegroundSubmissionID = ""
+		}
+		updateSubmissionReceiptLocked(
+			session,
+			submission.CommandID,
+			func(receipt *CommandReceipt) {
+				receipt.Accepted = false
+				receipt.Pending = false
+				receipt.Message = failure.Message
+			},
+		)
+	}
+}
+
 func validateSubmissionOriginSelection(
 	session *Session,
 	origin WorkflowExecutionOrigin,
@@ -309,6 +361,12 @@ func (r *Runtime) SubmitSessionWork(
 	}
 	if err := command.Origin.Validate(); err != nil {
 		return nil, err
+	}
+	if command.Origin.ReplacesMessageID != "" &&
+		command.Origin.InputMessageID != command.Origin.ReplacesMessageID {
+		return nil, errors.New(
+			"replacement workflow execution must retain the replaced user message identity",
+		)
 	}
 	if _, err := validatePreparedWorkflowStartProgram(command.Program); err != nil {
 		return nil, err
@@ -393,14 +451,26 @@ func (r *Runtime) SubmitSessionWork(
 					Message:   err.Error(),
 				}, nil
 			}
+
+			replacesConversation := command.Origin.Foreground &&
+				command.Origin.ReplacesMessageID != ""
 			if command.Origin.Foreground {
-				if activeForegroundExecution(session) != nil ||
-					activeForegroundSubmission(session) != nil {
+				if !replacesConversation &&
+					(activeForegroundExecution(session) != nil ||
+						activeForegroundSubmission(session) != nil) {
 					return &CommandReceipt{
 						CommandID: command.Meta.ID,
 						SessionID: session.ID,
 						Message:   "foreground session work is already active",
 					}, nil
+				}
+				if replacesConversation {
+					r.supersedeForegroundConversationWorkLocked(
+						ctx,
+						session,
+						command.ExecutionID,
+						conversationEditSupersededMessage,
+					)
 				}
 			}
 

@@ -118,6 +118,12 @@ func HistoryForPreparedConversationInput(
 
 	beforeCurrent := session.Conversation.Messages
 	if input.ReplaceMessageID != "" {
+		if input.Current.ID != input.ReplaceMessageID {
+			return nil, errors.New(
+				"replacement conversation input must retain the replaced message identity",
+			)
+		}
+
 		index := conversationMessageIndex(
 			beforeCurrent,
 			input.ReplaceMessageID,
@@ -207,7 +213,8 @@ func (r *Runtime) PrepareConversationInput(
 		r.mu.RUnlock()
 		return PreparedConversationInput{}, ErrSessionNotFound
 	}
-	if activeConversationTurn(session) != nil {
+	if active := activeConversationTurn(session); active != nil &&
+		request.ReplaceMessageID == "" {
 		r.mu.RUnlock()
 		return PreparedConversationInput{}, errors.New(
 			"an active foreground turn owns the conversation",
@@ -220,6 +227,14 @@ func (r *Runtime) PrepareConversationInput(
 		}
 	}
 
+	if request.ReplaceMessageID != "" &&
+		request.MessageID != request.ReplaceMessageID {
+		r.mu.RUnlock()
+		return PreparedConversationInput{}, errors.New(
+			"replacement conversation input must retain the replaced message identity",
+		)
+	}
+
 	boundary := ConversationBoundaryForSession(*session)
 	defaults := jsonutil.CloneJSONInValue(session.Defaults)
 	persistConfiguration := request.Defaults != nil
@@ -228,6 +243,7 @@ func (r *Runtime) PrepareConversationInput(
 	} else if request.InvocationConfiguration != nil {
 		defaults = *request.InvocationConfiguration
 	}
+	createdAt := r.now()
 	var results []ToolResult
 	if request.ReplaceMessageID != "" {
 		index := conversationMessageIndex(
@@ -241,14 +257,19 @@ func (r *Runtime) PrepareConversationInput(
 				"replacement must identify a user conversation message",
 			)
 		}
+
+		replaced := session.Conversation.Messages[index]
 		var err error
 		results, err = carryForwardToolResults(
-			session.Conversation.Messages[index].ToolResults,
+			replaced.ToolResults,
 			request.CarryForwardToolResultIDs,
 		)
 		if err != nil {
 			r.mu.RUnlock()
 			return PreparedConversationInput{}, err
+		}
+		if !replaced.CreatedAt.IsZero() {
+			createdAt = replaced.CreatedAt
 		}
 	} else if len(request.CarryForwardToolResultIDs) != 0 {
 		r.mu.RUnlock()
@@ -256,7 +277,6 @@ func (r *Runtime) PrepareConversationInput(
 			"carried Tool results require a replacement message",
 		)
 	}
-	createdAt := r.now()
 	r.mu.RUnlock()
 
 	input := request.Input
@@ -309,6 +329,7 @@ func (r *Runtime) AdmitConversationInput(
 		command.SessionID,
 		command,
 		RuntimeEventConversationInputAdmitted,
+		command.Prepared.ReplaceMessageID != "",
 		func(session *Session, effects *runtimeEffects) (CommandReceipt, error) {
 			prepared := command.Prepared
 			if prepared.SessionID != command.SessionID {
@@ -356,14 +377,14 @@ func (r *Runtime) AdmitConversationInput(
 					"prepared conversation input owner differs from admission",
 				)
 			}
-			if conversationMessageIndex(session.Conversation.Messages, current.ID) >= 0 {
-				return CommandReceipt{}, errors.New(
-					"conversation message identity already exists",
-				)
-			}
 
 			replaceIndex := -1
 			if prepared.ReplaceMessageID != "" {
+				if current.ID != prepared.ReplaceMessageID {
+					return CommandReceipt{}, errors.New(
+						"replacement conversation input must retain the replaced message identity",
+					)
+				}
 				replaceIndex = conversationMessageIndex(
 					session.Conversation.Messages,
 					prepared.ReplaceMessageID,
@@ -382,6 +403,13 @@ func (r *Runtime) AdmitConversationInput(
 					return CommandReceipt{}, err
 				}
 				current.ToolResults = results
+			} else if conversationMessageIndex(
+				session.Conversation.Messages,
+				current.ID,
+			) >= 0 {
+				return CommandReceipt{}, errors.New(
+					"conversation message identity already exists",
+				)
 			} else if len(current.ToolResults) != 0 ||
 				len(prepared.CarryForwardToolResultIDs) != 0 {
 				return CommandReceipt{}, errors.New(
@@ -395,14 +423,21 @@ func (r *Runtime) AdmitConversationInput(
 			}
 
 			if replaceIndex >= 0 {
-				session.Conversation.Messages = session.Conversation.Messages[:replaceIndex]
-				session.Conversation.Epoch++
-				session.Conversation.Revision++
+				replaceConversationSuffixLocked(session, replaceIndex)
 			}
 			if prepared.PersistConfiguration {
 				session.Defaults = prepared.Defaults
 			}
 			appendTurnConversationMessage(session, nil, current)
+			if replaceIndex >= 0 {
+				r.abandonSupersededConversationTurnsLocked(
+					session,
+					"",
+					command.Meta.ID,
+					"conversation branch was replaced by an edited user message",
+					effects,
+				)
+			}
 			r.touchSessionLocked(session)
 			r.recordSessionEventLocked(
 				effects,
@@ -428,6 +463,7 @@ func (r *Runtime) PublishConversation(
 		command.SessionID,
 		command,
 		RuntimeEventConversationPublished,
+		false,
 		func(session *Session, effects *runtimeEffects) (CommandReceipt, error) {
 			if err := requireConversationBoundary(session, command.Boundary); err != nil {
 				return CommandReceipt{}, err
@@ -514,6 +550,7 @@ func (r *Runtime) changeConversation(
 	sessionID SessionID,
 	payload any,
 	reason RuntimeEventKind,
+	allowActiveConversationTurn bool,
 	mutate func(*Session, *runtimeEffects) (CommandReceipt, error),
 ) (*CommandReceipt, error) {
 	r.mu.Lock()
@@ -546,7 +583,8 @@ func (r *Runtime) changeConversation(
 	if message := expectedSessionRevisionMessage(session, meta.ExpectedSessionRevision); message != "" {
 		return reject(message)
 	}
-	if activeConversationTurn(session) != nil {
+	if activeConversationTurn(session) != nil &&
+		!allowActiveConversationTurn {
 		return reject("an active foreground turn owns the conversation")
 	}
 
@@ -611,6 +649,27 @@ func conversationMessageIndex(messages []ConversationMessage, id MessageID) int 
 		}
 	}
 	return -1
+}
+
+// replaceConversationSuffixLocked removes the edited message and all later
+// messages. The caller immediately appends the replacement message, normally
+// with the same MessageID. Epoch identifies this as a new conversation branch.
+func replaceConversationSuffixLocked(
+	session *Session,
+	index int,
+) {
+	if session == nil ||
+		index < 0 ||
+		index >= len(session.Conversation.Messages) {
+		return
+	}
+
+	session.Conversation.Messages = append(
+		[]ConversationMessage(nil),
+		session.Conversation.Messages[:index]...,
+	)
+	session.Conversation.Epoch++
+	session.Conversation.Revision++
 }
 
 func conversationMessageHasInput(message ConversationMessage) bool {

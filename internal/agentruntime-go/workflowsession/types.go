@@ -395,9 +395,14 @@ type ConversationHandoffIntent struct {
 }
 
 type Execution struct {
-	ID                ExecutionID                  `json:"id"`
-	SessionID         basesession.SessionID        `json:"sessionID"`
-	Origin            *WorkflowExecutionOrigin     `json:"origin,omitempty"`
+	ID        ExecutionID              `json:"id"`
+	SessionID basesession.SessionID    `json:"sessionID"`
+	Origin    *WorkflowExecutionOrigin `json:"origin,omitempty"`
+	// SupersededByExecutionID records that an edit created a replacement
+	// foreground branch. The old execution can finish cancellation cleanup,
+	// but it must not block or present as the active foreground execution.
+	SupersededByExecutionID ExecutionID `json:"supersededByExecutionID,omitempty"`
+
 	Revision          basesession.Revision         `json:"revision"`
 	State             ExecutionState               `json:"state"`
 	CreatedAt         time.Time                    `json:"createdAt"`

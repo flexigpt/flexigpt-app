@@ -298,7 +298,8 @@ func BuildExecutionPresentation(
 	}
 
 	if execution.Origin != nil {
-		output.Foreground = execution.Origin.Foreground
+		output.Foreground = execution.Origin.Foreground &&
+			execution.SupersededByExecutionID == ""
 		output.ReplacementMessageID = execution.Origin.ReplacesMessageID
 		output.ReplacementExecutionID = execution.Origin.ReplacesExecutionID
 		if execution.Origin.Invocation != nil {
