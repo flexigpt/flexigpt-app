@@ -9,8 +9,6 @@ import { chatTrace } from '@/lib/chat_trace';
 import { defaultShortcutConfig, useChatShortcuts } from '@/lib/keyboard_shortcuts';
 import { omitManyKeys } from '@/lib/obj_utils';
 
-import { workflowSessionManagementAPI } from '@/apis/baseapi';
-
 import type { SessionListItem, SessionSnapshot } from '@/appsdk/sessions/base';
 import type { UnifiedSessionReadResult, UnifiedSessionSnapshot } from '@/appsdk/sessions/workflow';
 import type { ConversationAreaHandle } from '@/chats/conversation/conversation_area';
@@ -1135,7 +1133,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					operation: () => workflowSessionAppAPI.renameSession(command),
 				});
 
-			void executeAcceptedWorkflowSessionCommandRetry(workflowSessionManagementAPI, retained, 'Rename conversation')
+			void executeAcceptedWorkflowSessionCommandRetry(workflowSessionAppAPI, retained, 'Rename conversation')
 				.then(() => {
 					scheduleSearchRefresh();
 				})

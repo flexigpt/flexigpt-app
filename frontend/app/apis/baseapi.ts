@@ -56,7 +56,7 @@ const mcpManagementAPI = new MCPManagementAPI(toolManagementAPI, modelManagement
 const agentManagementAPI = new AgentManagementAPI();
 const workspaceManagementAPI = new WorkspaceManagementAPI(toolManagementAPI, modelManagementAPI);
 
-export const workflowSessionManagementAPI = new WorkflowSessionManagementAPI(
+const workflowSessionManagementAPI = new WorkflowSessionManagementAPI(
 	agentManagementAPI,
 	mcpManagementAPI,
 	modelManagementAPI,

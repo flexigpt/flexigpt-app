@@ -5,7 +5,6 @@ import { isJSONObject } from '@/lib/jsonschema_utils';
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
 import { backendAPI } from '@/apis/backend_api';
-import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
@@ -379,7 +378,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 						operation: () => workflowSessionAppAPI.openAppView(command),
 					});
 				const opened = await executeAcceptedWorkflowSessionCommandRetry(
-					workflowSessionManagementAPI,
+					workflowSessionAppAPI,
 					retained,
 					'Open MCP App view'
 				);
@@ -567,7 +566,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 							operation: () => workflowSessionAppAPI.executeAppTool(command),
 						});
 					const receipt = await executeAcceptedWorkflowSessionCommandRetry(
-						workflowSessionManagementAPI,
+						workflowSessionAppAPI,
 						retained,
 						'Execute MCP App Tool'
 					);
@@ -633,7 +632,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 							operation: () => workflowSessionAppAPI.stageAppContext(command),
 						});
 					const receipt = await executeAcceptedWorkflowSessionCommandRetry(
-						workflowSessionManagementAPI,
+						workflowSessionAppAPI,
 						retained,
 						'Stage MCP App context'
 					);

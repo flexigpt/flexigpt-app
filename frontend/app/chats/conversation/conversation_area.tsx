@@ -17,8 +17,6 @@ import { FiChevronDown, FiChevronUp, FiClock, FiEdit, FiMinimize2 } from 'react-
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { jsonPointerValue } from '@/lib/jsonschema_utils';
 
-import { workflowSessionManagementAPI } from '@/apis/baseapi';
-
 import { ButtonScrollToBottom, ButtonScrollToTop } from '@/components/button_scroll_top_bottom';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 import { DownloadButton } from '@/components/download_button';
@@ -1948,7 +1946,7 @@ function ConversationAreaInner(
 	);
 
 	const executeCommandRetry = useCallback(async (entry: WorkflowSessionCommandRetry, label: string) => {
-		const receipt = await executeWorkflowSessionCommandRetry(workflowSessionManagementAPI, entry);
+		const receipt = await executeWorkflowSessionCommandRetry(workflowSessionAppAPI, entry);
 
 		try {
 			const accepted = requireAcceptedWorkflowSessionCommand(receipt, label);
@@ -1978,7 +1976,7 @@ function ConversationAreaInner(
 			const requested = new Set(requestedCallIDs);
 			let executable:
 				| {
-						snapshot: Awaited<ReturnType<typeof workflowSessionManagementAPI.getTurnSnapshot>>;
+						snapshot: Awaited<ReturnType<typeof workflowSessionAppAPI.getTurnSnapshot>>;
 						callIDs: string[];
 				  }
 				| undefined;
@@ -2040,7 +2038,7 @@ function ConversationAreaInner(
 			const requested = new Set(requestedWorkItemIDs);
 			let executable:
 				| {
-						snapshot: Awaited<ReturnType<typeof workflowSessionManagementAPI.getSessionSnapshot>>;
+						snapshot: Awaited<ReturnType<typeof workflowSessionAppAPI.getSessionSnapshot>>;
 						execution: WorkflowExecution;
 						workItemIDs: string[];
 				  }
@@ -2501,8 +2499,8 @@ function ConversationAreaInner(
 				command.meta.id,
 				() =>
 					execution.controls.paused
-						? workflowSessionManagementAPI.resumeExecution(command)
-						: workflowSessionManagementAPI.pauseExecution(command)
+						? workflowSessionAppAPI.resumeExecution(command)
+						: workflowSessionAppAPI.pauseExecution(command)
 			);
 			await executeCommandRetry(
 				retained,
@@ -2541,9 +2539,7 @@ function ConversationAreaInner(
 				`turn:${turn.id}:pause`,
 				command.meta.id,
 				() =>
-					turn.controls.paused
-						? workflowSessionManagementAPI.resumeTurn(command)
-						: workflowSessionManagementAPI.pauseTurn(command)
+					turn.controls.paused ? workflowSessionAppAPI.resumeTurn(command) : workflowSessionAppAPI.pauseTurn(command)
 			);
 			await executeCommandRetry(retained, turn.controls.paused ? 'Resume response' : 'Pause response');
 			await workflowSessionAppAPI.refreshSession(tab.sessionID);
@@ -3069,7 +3065,7 @@ function ConversationAreaInner(
 				});
 
 			await executeCommandRetry(retained, 'Remove workflow trigger');
-			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
+			await workflowSessionAppAPI.refreshSession(tab.sessionID);
 		},
 		[activeTabId, executeCommandRetry, tabsRef]
 	);

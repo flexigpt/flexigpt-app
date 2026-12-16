@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { cleanSearchQuery } from '@/lib/title_utils';
 
-import { workflowSessionManagementAPI } from '@/apis/baseapi';
-
 import type { SessionListItem } from '@/appsdk/sessions/base';
 import type { SearchResult, SearchSessionListItem } from '@/chats/search/conversation_search_utils';
 import { workflowSessionAppAPI } from '@/appsdk/appapi';
@@ -473,7 +471,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 						sessionID: deleteTarget.id,
 					},
 				});
-			const receipt = await executeWorkflowSessionCommandRetry(workflowSessionManagementAPI, retry);
+			const receipt = await executeWorkflowSessionCommandRetry(workflowSessionAppAPI, retry);
 
 			try {
 				requireAcceptedWorkflowSessionCommand(receipt, 'Delete conversation');
