@@ -15,8 +15,6 @@ import {
 
 import { Menu, MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import { getPrettyToolName } from '@/apis/tools/tool_management';
-
 import type { AttachmentHandle } from '@/appsdk/contexts/attachment';
 import type { OperationResolutionSummary } from '@/appsdk/sessions/base';
 import type { MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
@@ -38,6 +36,7 @@ import {
 	MessageSkillsResolutionChip,
 	MessageWorkspaceResolutionChip,
 } from '@/chats/messages/message_resolution_chips';
+import { getPrettyToolName } from '@/tools/tool_utils';
 
 interface MessageBarChipProps {
 	icon: ReactNode;

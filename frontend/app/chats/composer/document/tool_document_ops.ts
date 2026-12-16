@@ -4,14 +4,13 @@ import { ElementApi, NodeApi } from 'platejs';
 
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
-import { toolIdentityKey, uiToolChoiceFromCatalogEntry } from '@/apis/tools/tool_management';
-
 import type { ToolView } from '@/appsdk/tools/tool';
 import type { UISelectedToolStoreChoice, UIToolCatalogEntry } from '@/appsdk/uispec/ui_tool';
 import type { ToolSelectionElementNode } from '@/chats/composer/document/nodes';
 import { ToolImplType } from '@/appsdk/tools/tool';
 import { KEY_TOOL_SELECTION } from '@/chats/composer/document/nodes';
 import { uiToolChoiceToToolStoreChoice } from '@/chats/composer/tools/lib/tool_choice_utils';
+import { toolIdentityKey, uiToolChoiceFromCatalogEntry } from '@/tools/tool_utils';
 
 export interface AttachedToolEntry extends UISelectedToolStoreChoice {
 	toolSnapshot?: ToolView;

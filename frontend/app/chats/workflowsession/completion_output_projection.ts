@@ -2,7 +2,6 @@ import { buildJSONOrTextCodeBlock } from '@/lib/jsonschema_utils';
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
 import { isSkillsToolName } from '@/apis/skills/skill_management';
-import { getPrettyToolName } from '@/apis/tools/tool_management';
 
 import type {
 	OutputUnion,
@@ -25,6 +24,7 @@ import type {
 import { CitationKind, ContentItemKind, ImageDetail, OutputKind } from '@/appsdk/models/inference';
 import { ToolImplType, ToolStoreChoiceType, toolStoreChoiceTypeFromInference } from '@/appsdk/tools/tool';
 import { UIToolCallStatus, UIToolOutputKind } from '@/appsdk/uispec/ui_tool';
+import { getPrettyToolName } from '@/tools/tool_utils';
 
 export function getDebugDetailsMarkdown(
 	debugObj?: unknown,

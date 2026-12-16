@@ -1,5 +1,29 @@
 import { getDistinctUserFacingLabel, getPrimaryUserFacingLabel } from '@/lib/user_facing_presentation';
 
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { PluginListItem } from '@/appsdk/artifacts/plugin';
+import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
+
+export function skillRefKey(ref: ArtifactRef): string {
+	return artifactRefKey(ref);
+}
+
+export function skillArtifactKey(ref: ArtifactRef): string {
+	return JSON.stringify([ref.rootID, ref.artifactID]);
+}
+
+export function canManageSkillPlugin(plugin: PluginListItem): boolean {
+	return !plugin.builtIn && (plugin.baseline || plugin.editable);
+}
+
+export function canWriteSkillPlugin(plugin: PluginListItem): boolean {
+	return canManageSkillPlugin(plugin) && plugin.enabled && plugin.state === ArtifactState.Available;
+}
+
+export function sameSkillArtifact(left: ArtifactRef, right: ArtifactRef): boolean {
+	return left.rootID === right.rootID && left.artifactID === right.artifactID;
+}
+
 interface SkillPresentationSource {
 	name?: string;
 	displayName?: string;

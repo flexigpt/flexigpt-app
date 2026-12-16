@@ -6,7 +6,7 @@ import { resolveStateUpdate } from '@/lib/hook_utils';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
-import { clampActiveSkillRefsToEnabled, normalizeSkillRefs, skillRefKey } from '@/apis/skills/skill_management';
+import { clampActiveSkillRefsToEnabled, normalizeSkillRefs } from '@/apis/skills/skill_management';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
@@ -15,6 +15,7 @@ import { skillAppAPI } from '@/appsdk/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
 import { skillManagementPageAPI } from '@/appsdk/managementpageapi';
 import { SkillInsert } from '@/appsdk/skills/skill';
+import { skillRefKey } from '@/skills/skill_presentation';
 
 interface WorkspaceSkillSelectionState {
 	workspaceSkillRefs?: ArtifactRef[];

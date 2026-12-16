@@ -46,7 +46,6 @@ import type {
 	SkillDocumentInput,
 	SkillPathRegistration,
 	SkillPathRegistrationResult,
-	SkillResourceInfo,
 	StoreManagedSkillDocument,
 	StoreSkillListItem,
 } from '@/appsdk/skills/skill';
@@ -56,31 +55,23 @@ import type {
 	PreparedInstructionSkillSource,
 } from '@/appsdk/skills/skill_app_interface';
 import type { ISkillManagementAPI } from '@/appsdk/skills/skill_management_interface';
-import type { ISkillManagementPageAPI } from '@/appsdk/skills/skill_management_page_interface';
+import type {
+	ISkillManagementPageAPI,
+	SkillManagementPageData,
+	SkillManagementPresentation,
+	SkillPluginSkills,
+} from '@/appsdk/skills/skill_management_page_interface';
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
 import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
-import { artifactRefKey, ArtifactState, CapabilityResolutionStatus } from '@/appsdk/artifacts/artifact';
+import { ArtifactState, CapabilityResolutionStatus } from '@/appsdk/artifacts/artifact';
 import { SkillInsert } from '@/appsdk/skills/skill';
-
-export function skillRefKey(ref: ArtifactRef): string {
-	return artifactRefKey(ref);
-}
-
-export function skillArtifactKey(ref: ArtifactRef): string {
-	return JSON.stringify([ref.rootID, ref.artifactID]);
-}
-
-export function sameSkillArtifact(left: ArtifactRef, right: ArtifactRef): boolean {
-	return left.rootID === right.rootID && left.artifactID === right.artifactID;
-}
-
-export function canManageSkillPlugin(plugin: PluginListItem): boolean {
-	return !plugin.builtIn && (plugin.baseline || plugin.editable);
-}
-
-export function canWriteSkillPlugin(plugin: PluginListItem): boolean {
-	return canManageSkillPlugin(plugin) && plugin.enabled && plugin.state === ArtifactState.Available;
-}
+import {
+	canManageSkillPlugin,
+	canWriteSkillPlugin,
+	sameSkillArtifact,
+	skillArtifactKey,
+	skillRefKey,
+} from '@/skills/skill_presentation';
 
 function isSkillArtifactRef(ref: unknown): ref is ArtifactRef {
 	if (ref === null || typeof ref !== 'object') {
@@ -137,24 +128,6 @@ export function isSkillsToolName(name: string | undefined): boolean {
 	return n.startsWith('skills-');
 }
 
-export interface SkillManagementPresentation {
-	details?: ArtifactSkillDetails;
-	summary?: ArtifactSkillSummary;
-	document?: SkillDocumentInput;
-	memberships?: ArtifactPluginMembershipView[];
-	location?: string;
-	resources?: SkillResourceInfo;
-	runtimeWarnings?: string[];
-	diagnostics?: StoreArtifact['diagnostics'];
-	errors: string[];
-}
-
-export interface SkillPluginSkills {
-	plugin: PluginView;
-	skills: StoreSkillListItem[];
-	diagnostics: string[];
-}
-
 export interface SkillRegistrationOutcome {
 	source: StoreArtifactSourceSummary;
 	attachedCount: number;
@@ -170,12 +143,6 @@ export interface SkillRemovalOutcome {
 interface ComposerSkillSummaryLoad {
 	summary?: ArtifactSkillSummary;
 	error?: string;
-}
-
-export interface SkillManagementPageData {
-	plugins: PluginListItem[];
-	skills: StoreSkillListItem[];
-	presentations: Record<string, SkillManagementPresentation>;
 }
 
 const errorText = (error: unknown, fallback: string) =>

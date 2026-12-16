@@ -16,14 +16,7 @@ import {
 
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
-import type { SkillManagementPresentation } from '@/apis/skills/skill_management';
 import { backendAPI } from '@/apis/backend_api';
-import {
-	canManageSkillPlugin,
-	canWriteSkillPlugin,
-	sameSkillArtifact,
-	skillArtifactKey,
-} from '@/apis/skills/skill_management';
 
 import type { DropdownItem } from '@/components/dropdown';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
@@ -42,6 +35,7 @@ import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { PluginListItem } from '@/appsdk/artifacts/plugin';
 import type { StoreSkillListItem } from '@/appsdk/skills/skill';
+import type { SkillManagementPresentation } from '@/appsdk/skills/skill_management_page_interface';
 import type { ManagedSkillEditorMode, ManagedSkillEditorSeed } from '@/skills/skill_add_edit_modal';
 import type { SkillManagementFilter } from '@/skills/skill_management_utils';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
@@ -52,6 +46,12 @@ import { skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_subjec
 import { skillMatchesManagementFilter } from '@/skills/skill_management_utils';
 import { SkillPluginDetailsModal } from '@/skills/skill_plugin_details_modal';
 import { SkillPluginEditModal } from '@/skills/skill_plugin_edit_modal';
+import {
+	canManageSkillPlugin,
+	canWriteSkillPlugin,
+	sameSkillArtifact,
+	skillArtifactKey,
+} from '@/skills/skill_presentation';
 
 interface SkillPluginCardProps {
 	plugin: PluginListItem;

@@ -1,7 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react';
 
-import { toolIdentityKey } from '@/apis/tools/tool_management';
-
 import type { ToolArgsTarget } from '@/appsdk/tools/tool';
 import type { AttachedToolEntry } from '@/chats/composer/document/tool_document_ops';
 import type { ConversationToolStateEntry } from '@/chats/composer/tools/lib/conversation_tool_utils';
@@ -9,6 +7,7 @@ import type { ToolCatalogState } from '@/chats/composer/tools/use_tool';
 import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_utils';
 import { computeToolUserArgsStatus } from '@/chats/composer/tools/lib/tool_userargs_utils';
 import { ToolUserArgsModal } from '@/chats/composer/tools/tool_user_args_modal';
+import { toolIdentityKey } from '@/tools/tool_utils';
 
 interface ToolArgsModalHostProps {
 	attachedToolEntries: AttachedToolEntry[];

@@ -5,8 +5,6 @@ import { FiAlertTriangle, FiCheck, FiEdit2, FiGlobe, FiRefreshCw, FiTool, FiX } 
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
-import { toolArtifactKey, toolDisplayName, toolIdentityKey } from '@/apis/tools/tool_management';
-
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -42,6 +40,7 @@ import {
 	webSearchIdentityKey,
 	webSearchTemplateFromToolListItem,
 } from '@/chats/composer/tools/websearch_utils';
+import { toolArtifactKey, toolDisplayName, toolIdentityKey } from '@/tools/tool_utils';
 
 interface ToolsBottomBarChipProps {
 	store: MenuStore;

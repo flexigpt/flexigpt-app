@@ -1,7 +1,5 @@
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
-import { uiToolStoreChoiceFromSelection } from '@/apis/tools/tool_management';
-
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
 import type {
 	MCPPromptRef,
@@ -20,6 +18,7 @@ import {
 	sessionMCPSelectionsFromOverrides,
 	sessionToolOverridesFromOverrides,
 } from '@/chats/workflowsession/session_configuration';
+import { uiToolStoreChoiceFromSelection } from '@/tools/tool_utils';
 
 function artifactRef(selection: SessionArtifactSelection): ArtifactRef {
 	return {

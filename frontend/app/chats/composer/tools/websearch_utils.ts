@@ -1,10 +1,9 @@
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
-import { toolIdentityKey, uiToolChoiceFromCatalogEntry } from '@/apis/tools/tool_management';
-
 import type { UISelectedToolStoreChoice, UIToolCatalogEntry, UIToolStoreChoice } from '@/appsdk/uispec/ui_tool';
 import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/tools/tool';
 import { computeToolUserArgsStatus } from '@/chats/composer/tools/lib/tool_userargs_utils';
+import { toolIdentityKey, uiToolChoiceFromCatalogEntry } from '@/tools/tool_utils';
 
 export type WebSearchChoiceTemplate = Omit<UIToolStoreChoice, 'choiceID'> & {
 	toolType: ToolStoreChoiceType.WebSearch;

@@ -17,8 +17,6 @@ import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
 import { getPrimaryUserFacingLabel } from '@/lib/user_facing_presentation';
 
-import { canWriteSkillPlugin, skillRefKey } from '@/apis/skills/skill_management';
-
 import type { DropdownItem } from '@/components/dropdown';
 import {
 	actionTriggerChipButtonClasses,
@@ -63,7 +61,13 @@ import { ManagedSkillEditorModal } from '@/skills/skill_add_edit_modal';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromComposerSkill, skillDetailsSubjectFromReference } from '@/skills/skill_details_subject';
 import { makeUniqueSkillName } from '@/skills/skill_management_utils';
-import { getSkillDisplayName, getSkillSecondaryLabel, getSkillSourceLabel } from '@/skills/skill_presentation';
+import {
+	canWriteSkillPlugin,
+	getSkillDisplayName,
+	getSkillSecondaryLabel,
+	getSkillSourceLabel,
+	skillRefKey,
+} from '@/skills/skill_presentation';
 
 function instructionSourceLabel(source: SystemInstructionSource): string {
 	switch (source.sourceKind) {

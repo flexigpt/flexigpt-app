@@ -1,4 +1,4 @@
-import type { StoreArtifact } from '@/appsdk/artifacts/artifact';
+import type { ArtifactDiagnostic } from '@/appsdk/artifacts/artifact';
 import type { ArtifactPluginMembershipView, PluginListItem, PluginView } from '@/appsdk/artifacts/plugin';
 import type {
 	ArtifactSkillDetails,
@@ -19,7 +19,7 @@ export interface SkillManagementPresentation {
 	location?: string;
 	resources?: SkillResourceInfo;
 	runtimeWarnings?: string[];
-	diagnostics?: StoreArtifact['diagnostics'];
+	diagnostics?: ArtifactDiagnostic[];
 	errors: string[];
 }
 

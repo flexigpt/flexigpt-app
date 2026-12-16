@@ -3,8 +3,6 @@ import { FiChevronDown, FiChevronUp, FiEye, FiRefreshCw } from 'react-icons/fi';
 
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
-import { toolDisplayName, toolPluginDisplayName } from '@/apis/tools/tool_management';
-
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { ActionRow } from '@/components/managementui/action_row';
 import { EnabledControl } from '@/components/managementui/enabled_control';
@@ -19,6 +17,7 @@ import type { ToolListItem } from '@/appsdk/tools/tool';
 import { ToolDetailsModal } from '@/tools/tool_details_modal';
 import { toolDetailsSubjectFromListItem } from '@/tools/tool_details_subject';
 import { ToolPluginDetailsModal } from '@/tools/tool_plugin_details_modal';
+import { toolDisplayName, toolPluginDisplayName } from '@/tools/tool_utils';
 
 interface ToolPluginCardProps {
 	plugin: PluginListItem;

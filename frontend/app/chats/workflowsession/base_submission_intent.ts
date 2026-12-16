@@ -1,7 +1,5 @@
 import { areComparableValuesEqual } from '@/lib/obj_utils';
 
-import { toolIdentityKey } from '@/apis/tools/tool_management';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type {
 	ActiveSkillOverride,
@@ -35,6 +33,7 @@ import {
 	sessionMCPSelectionsFromOverrides,
 	sessionToolOverridesFromOverrides,
 } from '@/chats/workflowsession/session_configuration';
+import { toolIdentityKey } from '@/tools/tool_utils';
 
 export interface BaseSessionSubmissionIntent {
 	configuration: SessionConfiguration;

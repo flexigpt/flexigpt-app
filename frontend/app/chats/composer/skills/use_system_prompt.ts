@@ -2,8 +2,6 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { dedupeStringArray } from '@/lib/obj_utils';
 
-import { skillRefKey } from '@/apis/skills/skill_management';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { ModelParam } from '@/appsdk/models/inference';
 import type { InstructionOverride, SessionConfiguration } from '@/appsdk/sessions/base';
@@ -16,6 +14,7 @@ import {
 import { SessionCollectionOverrideMode } from '@/appsdk/sessions/base_core';
 import { buildEffectiveSystemPrompt } from '@/chats/composer/skills/prompt_utils';
 import { workflowSessionLabels } from '@/chats/workflowsession/conversation_labels';
+import { skillRefKey } from '@/skills/skill_presentation';
 
 interface RenderedInstructionSkillSource {
 	identityKey?: string;
