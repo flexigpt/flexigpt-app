@@ -1,11 +1,10 @@
-import { mcpManagementAPI } from '@/apis/baseapi';
-
 import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
 import { ManagementDetailsModal } from '@/components/managementui/management_details_modal';
 import { ManagementInfoGrid } from '@/components/managementui/management_info_grid';
 import { ManagementInfoRow } from '@/components/managementui/management_info_row';
 
 import type { MCPPluginView } from '@/appsdk/mcps/mcp';
+import { mcpManagementAPI } from '@/appsdk/managementapi';
 
 interface MCPPluginDetailsModalProps {
 	isOpen: boolean;

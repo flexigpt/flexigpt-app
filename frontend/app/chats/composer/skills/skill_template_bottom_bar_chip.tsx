@@ -7,9 +7,6 @@ import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import type { ComposerSkillCatalogItem } from '@/apis/skills/skill_management';
-import { skillManagementAPI } from '@/apis/baseapi';
-
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -41,7 +38,9 @@ import {
 
 import type { PathAttachmentsResult } from '@/appsdk/contexts/attachment';
 import type { SkillArgument } from '@/appsdk/skills/skill';
+import type { ComposerSkillCatalogItem } from '@/appsdk/skills/skill_app_interface';
 import type { LoadedSkillSource } from '@/skills/skill_artifact_source';
+import { skillAppAPI } from '@/appsdk/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
 import { SkillInsert } from '@/appsdk/skills/skill';
 import { loadSkillArtifactSource } from '@/skills/skill_artifact_source';
@@ -957,7 +956,7 @@ function SkillTemplateBottomBarChipInner({
 				throw new Error('Composer input is locked.');
 			}
 
-			const rendered = await skillManagementAPI.prepareUserMessageSkillTemplate({
+			const rendered = await skillAppAPI.prepareUserMessageSkillTemplate({
 				// Template insertion is prepared before a Session admission.
 				// The generated Wails request requires the Go zero SessionID.
 				sessionID: '',

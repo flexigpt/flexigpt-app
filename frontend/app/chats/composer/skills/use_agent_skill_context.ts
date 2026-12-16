@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { agentManagementAPI } from '@/apis/baseapi';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
 import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
+import { agentManagementAPI } from '@/appsdk/managementapi';
 import { WorkflowBindingTargetFamily } from '@/appsdk/sessions/workflow_base';
 
 export interface ComposerAgentSkillContext {

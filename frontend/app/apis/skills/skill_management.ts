@@ -42,7 +42,6 @@ import type {
 	ManagedSkillReplaceRequest,
 	ManagedSkillReplaceResult,
 	ResolvedArtifactSkill,
-	SkillArgument,
 	SkillDirectoryRegistration,
 	SkillDocumentInput,
 	SkillPathRegistration,
@@ -51,7 +50,11 @@ import type {
 	StoreManagedSkillDocument,
 	StoreSkillListItem,
 } from '@/appsdk/skills/skill';
-import type { ISkillAppAPI } from '@/appsdk/skills/skill_app_interface';
+import type {
+	ComposerSkillCatalogItem,
+	ISkillAppAPI,
+	PreparedInstructionSkillSource,
+} from '@/appsdk/skills/skill_app_interface';
 import type { ISkillManagementAPI } from '@/appsdk/skills/skill_management_interface';
 import type { ISkillManagementPageAPI } from '@/appsdk/skills/skill_management_page_interface';
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
@@ -162,39 +165,6 @@ export interface SkillRemovalOutcome {
 	detached: boolean;
 	purged: boolean;
 	warning?: string;
-}
-
-export interface ComposerSkillCatalogItem {
-	ref: ArtifactRef;
-	name: string;
-	displayName: string;
-	description?: string;
-	state: ArtifactState;
-	enabled: boolean;
-	builtIn: boolean;
-	managed: boolean;
-	revision: number;
-	definitionDigest?: string;
-	insert: SkillInsert | undefined;
-	arguments?: SkillArgument[];
-	tags?: string[];
-	document?: SkillDocumentInput;
-	location?: string;
-	resources?: SkillResourceInfo;
-	sourceID?: string;
-	plugins: Array<{ ref: ArtifactRef; name: string; displayName: string }>;
-	runtimeWarnings?: string[];
-	metadataError?: string;
-	hasArguments: boolean;
-	hasResources: boolean;
-	runtimeResolved: boolean;
-	runtimeError?: string;
-}
-
-export interface PreparedInstructionSkillSource {
-	skillRef: ArtifactRef;
-	displayName: string;
-	text: string;
 }
 
 interface ComposerSkillSummaryLoad {

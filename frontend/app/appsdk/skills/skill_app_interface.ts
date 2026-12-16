@@ -12,6 +12,7 @@ import type {
 	ResolvedArtifactSkill,
 	SkillArgument,
 	SkillDocumentInput,
+	SkillInsert,
 	SkillResourceInfo,
 	StoreSkillListItem,
 } from '@/appsdk/skills/skill';
@@ -30,7 +31,7 @@ export interface ComposerSkillCatalogItem {
 	managed: boolean;
 	revision: number;
 	definitionDigest?: string;
-	insert?: string;
+	insert?: SkillInsert;
 	arguments?: SkillArgument[];
 	tags?: string[];
 	document?: SkillDocumentInput;

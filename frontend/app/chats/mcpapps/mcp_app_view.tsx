@@ -15,6 +15,7 @@ import type { MCPAppUIMessage } from '@/chats/mcpapps/mcp_app_events';
 import type { MCPAppModelContextUpdatePayload, MCPAppToolCallResult } from '@/chats/mcpapps/mcp_app_rpc_router';
 import type { JSONRPCResponse, MCPAppInstance } from '@/chats/mcpapps/mcp_app_types';
 import type { MCPAppUIResourceMeta } from '@/chats/mcpapps/mcp_apps_csp';
+import { workflowSessionAppAPI } from '@/appsdk/appapi';
 import { MCP_APP_HTML_MIME_TYPE, MCPContentType } from '@/appsdk/mcps/mcp';
 import { SessionToolCallSource, SessionToolResultKind } from '@/appsdk/sessions/base_tool';
 import { UIWorkflowSessionTurnObservationKind } from '@/appsdk/uispec/ui_workflow';
@@ -317,7 +318,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 	const mountedRef = useRef(true);
 	const isMCPAppViewActive = useCallback(() => mountedRef.current, []);
 	const refreshOwningTurnRevisions = useCallback(async () => {
-		const snapshot = await workflowSessionManagementAPI.getTurnSnapshot(instance.session.turnID);
+		const snapshot = await workflowSessionAppAPI.getTurnSnapshot(instance.session.turnID);
 
 		if (snapshot.base.sessionID !== instance.session.sessionID || snapshot.base.turn.id !== instance.session.turnID) {
 			throw new Error('The MCP App response does not belong to its owning conversation.');
@@ -374,7 +375,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 						sessionID: instance.session.sessionID,
 						subjectKey,
 						commandID: command.meta.id,
-						operation: () => workflowSessionManagementAPI.openAppView(command),
+						operation: () => workflowSessionAppAPI.openAppView(command),
 					});
 				const opened = await executeAcceptedWorkflowSessionCommandRetry(
 					workflowSessionManagementAPI,
@@ -387,7 +388,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 					turnRevision: opened.turnRevision ?? revisionsRef.current.turnRevision,
 				};
 
-				const raw = await workflowSessionManagementAPI.readAppResource({
+				const raw = await workflowSessionAppAPI.readAppResource({
 					sessionID: instance.session.sessionID,
 					turnID: instance.session.turnID,
 					appInstanceID: instance.session.appInstanceID,
@@ -562,7 +563,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 							sessionID: instance.session.sessionID,
 							subjectKey,
 							commandID: command.meta.id,
-							operation: () => workflowSessionManagementAPI.executeAppTool(command),
+							operation: () => workflowSessionAppAPI.executeAppTool(command),
 						});
 					const receipt = await executeAcceptedWorkflowSessionCommandRetry(
 						workflowSessionManagementAPI,
@@ -581,7 +582,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 					return waitForAppToolResult(callID);
 				},
 				readAppResource: async resourceURI => {
-					const response = await workflowSessionManagementAPI.readAppResource({
+					const response = await workflowSessionAppAPI.readAppResource({
 						sessionID: instance.session.sessionID,
 						turnID: instance.session.turnID,
 						appInstanceID: instance.session.appInstanceID,
@@ -628,7 +629,7 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 							sessionID: instance.session.sessionID,
 							subjectKey,
 							commandID: command.meta.id,
-							operation: () => workflowSessionManagementAPI.stageAppContext(command),
+							operation: () => workflowSessionAppAPI.stageAppContext(command),
 						});
 					const receipt = await executeAcceptedWorkflowSessionCommandRetry(
 						workflowSessionManagementAPI,
@@ -827,61 +828,57 @@ function MCPAppViewContent({ instance, toolInput, toolResult, height = DEFAULT_A
 	useEffect(() => {
 		const sentResultIDs = new Set<string>();
 
-		return workflowSessionManagementAPI.observeTurn(
-			instance.session.sessionID,
-			instance.session.turnID,
-			observation => {
-				if (observation.kind !== UIWorkflowSessionTurnObservationKind.Snapshot || !observation.snapshot) {
-					if (
-						observation.kind === UIWorkflowSessionTurnObservationKind.Deleted ||
-						observation.kind === UIWorkflowSessionTurnObservationKind.Unavailable
-					) {
-						setSessionError('The MCP App is unavailable because its owning conversation or response has settled.');
-					} else if (observation.kind === UIWorkflowSessionTurnObservationKind.Error) {
-						setSessionError(
-							observation.error instanceof Error
-								? observation.error.message
-								: 'The MCP App could not refresh its owning response.'
-						);
-					}
-					return;
+		return workflowSessionAppAPI.observeTurn(instance.session.sessionID, instance.session.turnID, observation => {
+			if (observation.kind !== UIWorkflowSessionTurnObservationKind.Snapshot || !observation.snapshot) {
+				if (
+					observation.kind === UIWorkflowSessionTurnObservationKind.Deleted ||
+					observation.kind === UIWorkflowSessionTurnObservationKind.Unavailable
+				) {
+					setSessionError('The MCP App is unavailable because its owning conversation or response has settled.');
+				} else if (observation.kind === UIWorkflowSessionTurnObservationKind.Error) {
+					setSessionError(
+						observation.error instanceof Error
+							? observation.error.message
+							: 'The MCP App could not refresh its owning response.'
+					);
+				}
+				return;
+			}
+
+			revisionsRef.current = {
+				baseRevision: observation.snapshot.base.sessionRevision,
+				turnRevision: observation.snapshot.base.turn.revision,
+			};
+
+			for (const call of observation.snapshot.base.turn.toolCalls ?? []) {
+				if (call.source !== SessionToolCallSource.App || call.appInstanceID !== instance.session.appInstanceID) {
+					continue;
 				}
 
-				revisionsRef.current = {
-					baseRevision: observation.snapshot.base.sessionRevision,
-					turnRevision: observation.snapshot.base.turn.revision,
-				};
+				for (const result of call.results ?? []) {
+					const appToolResult = sessionToolResultToAppToolCallResult(result);
+					settleAppToolResult(call.id, appToolResult);
 
-				for (const call of observation.snapshot.base.turn.toolCalls ?? []) {
-					if (call.source !== SessionToolCallSource.App || call.appInstanceID !== instance.session.appInstanceID) {
+					if (sentResultIDs.has(result.id)) {
+						continue;
+					}
+					sentResultIDs.add(result.id);
+
+					const bridge = bridgeRef.current;
+					if (!bridge) {
 						continue;
 					}
 
-					for (const result of call.results ?? []) {
-						const appToolResult = sessionToolResultToAppToolCallResult(result);
-						settleAppToolResult(call.id, appToolResult);
-
-						if (sentResultIDs.has(result.id)) {
-							continue;
-						}
-						sentResultIDs.add(result.id);
-
-						const bridge = bridgeRef.current;
-						if (!bridge) {
-							continue;
-						}
-
-						bridge.sendNotification('ui/notifications/tool-result', {
-							toolName: result.name,
-							toolUseID: result.providerCallID || result.callID,
-							content: appToolResult.content,
-							structuredContent: appToolResult.structuredContent,
-							isError: appToolResult.isError,
-						});
-					}
+					bridge.sendNotification('ui/notifications/tool-result', {
+						toolName: result.name,
+						toolUseID: result.providerCallID || result.callID,
+						content: appToolResult.content,
+						structuredContent: appToolResult.structuredContent,
+						isError: appToolResult.isError,
+					});
 				}
 			}
-		);
+		});
 	}, [instance.session.appInstanceID, instance.session.turnID, instance.session.sessionID, settleAppToolResult]);
 
 	useEffect(() => {

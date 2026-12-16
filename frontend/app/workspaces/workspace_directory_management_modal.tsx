@@ -5,8 +5,6 @@ import { throwIfAborted } from '@/lib/async_utils';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
-import { workspaceManagementAPI } from '@/apis/baseapi';
-
 import { Loader } from '@/components/loader';
 import {
 	ManagementModalBody,
@@ -27,7 +25,9 @@ import type {
 	WorkspaceSkill,
 } from '@/appsdk/workspaces/workspace';
 import type { WorkspaceContributionSourceSubject } from '@/workspaces/workspace_contribution_details_modal';
+import { workspaceAppAPI } from '@/appsdk/appapi';
 import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
+import { workspaceManagementAPI } from '@/appsdk/managementapi';
 import { WorkspaceDirectoryOrigin, WorkspaceInsertTarget } from '@/appsdk/workspaces/workspace';
 import { WorkspaceContents } from '@/workspaces/workspace_contents';
 import { workspacePathParts } from '@/workspaces/workspace_contents_utils';
@@ -176,7 +176,7 @@ function WorkspaceRuntimeContents({
 
 	const loadPlan = useCallback(
 		async (signal: AbortSignal): Promise<WorkspaceRuntimePlan> => {
-			const plan = await workspaceManagementAPI.resolveWorkspaceRuntimePlan(
+			const plan = await workspaceAppAPI.resolveWorkspaceRuntimePlan(
 				{
 					rootID: workspaceRootID,
 					artifactID: workspaceArtifactID,

@@ -6,13 +6,14 @@ import { resolveStateUpdate } from '@/lib/hook_utils';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
-import type { ComposerSkillCatalogItem } from '@/apis/skills/skill_management';
-import { skillManagementAPI } from '@/apis/baseapi';
 import { clampActiveSkillRefsToEnabled, normalizeSkillRefs, skillRefKey } from '@/apis/skills/skill_management';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
+import type { ComposerSkillCatalogItem } from '@/appsdk/skills/skill_app_interface';
+import { skillAppAPI } from '@/appsdk/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
+import { skillManagementPageAPI } from '@/appsdk/managementpageapi';
 import { SkillInsert } from '@/appsdk/skills/skill';
 
 interface WorkspaceSkillSelectionState {
@@ -110,7 +111,7 @@ export function useComposerSkills(): UseComposerSkillsResult {
 	const [workspaceSkillRefKeys, setWorkspaceSkillRefKeys] = useState<ReadonlySet<string>>(() => new Set());
 
 	const loadComposerSkills = useCallback(async (_signal: AbortSignal) => {
-		return skillManagementAPI.listComposerSkillCatalog();
+		return skillAppAPI.listComposerSkillCatalog();
 	}, []);
 
 	const {
@@ -298,7 +299,7 @@ export function useComposerSkills(): UseComposerSkillsResult {
 	);
 
 	const refreshSkills = useCallback(async () => {
-		skillManagementAPI.invalidateComposerSkillsCatalog();
+		await skillManagementPageAPI.refreshSkillCatalog();
 		try {
 			await reloadOrThrow();
 		} catch {

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getSupportedReasoningLevels } from '@/lib/model_capability_helpers';
 
 import type { ModelCatalogUnavailableReason } from '@/apis/models/model_catalog_error';
-import { modelManagementAPI, workflowSessionManagementAPI } from '@/apis/baseapi';
 import { isModelCatalogUnavailableError } from '@/apis/models/model_catalog_error';
 import { modelRefEqual } from '@/apis/models/model_management';
 
@@ -14,6 +13,7 @@ import type { IncludePreviousMessages } from '@/appsdk/models/model';
 import type { SessionConfiguration, SessionHistorySelection } from '@/appsdk/sessions/base';
 import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
 import type { UIModelOption } from '@/appsdk/uispec/ui_model';
+import { modelAppAPI, workflowSessionAppAPI } from '@/appsdk/appapi';
 import { ReasoningType } from '@/appsdk/models/inference';
 import { DefaultUIModelOption, UIModelSelectionSource } from '@/appsdk/uispec/ui_model';
 import {
@@ -146,8 +146,8 @@ export function useComposerContextState(): ComposerContextController {
 		let stopped = false;
 		void (async () => {
 			const [catalogResult, applicationDefaultResult] = await Promise.allSettled([
-				modelManagementAPI.getCatalog(),
-				workflowSessionManagementAPI.resolveApplicationDefaultModel(),
+				modelAppAPI.getCatalog(),
+				workflowSessionAppAPI.resolveApplicationDefaultModel(),
 			]);
 
 			if (stopped) {

@@ -3,8 +3,7 @@ import { FiAlertCircle } from 'react-icons/fi';
 
 import { getErrorMessage } from '@/lib/error_utils';
 
-import { agentArtifactRef, agentDisplayName } from '@/apis/agents/agent_management';
-import { agentManagementAPI } from '@/apis/baseapi';
+import { agentDisplayName } from '@/apis/agents/agent_management';
 
 import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
 import { ManagementInfoGrid } from '@/components/managementui/management_info_grid';
@@ -22,6 +21,7 @@ import type { AgentMCPSetupDescriptor, AgentResolution, AgentView } from '@/apps
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';
 import { AgentDeclarations } from '@/agents/agent_declarations';
 import { CapabilityResolutionStatus, CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
+import { agentManagementAPI } from '@/appsdk/managementapi';
 import { MCPInstallationSetupModal } from '@/mcpservers/mcp_installation_setup_modal';
 
 interface AgentDetailsModalProps {
@@ -50,7 +50,7 @@ function AgentDetailsModalContent({ agent, onClose }: AgentDetailsModalContentPr
 	const [resolutionError, setResolutionError] = useState('');
 	const [setupDescriptor, setSetupDescriptor] = useState<AgentMCPSetupDescriptor | null>(null);
 
-	const agentRef = useMemo(() => agentArtifactRef(agent), [agent]);
+	const agentRef = useMemo(() => agent.ref, [agent]);
 	const displayName = agentDisplayName(agent);
 
 	useEffect(() => {

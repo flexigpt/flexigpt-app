@@ -6,11 +6,10 @@ import type { MenuStore } from '@ariakit/react';
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { formatShortcut } from '@/lib/keyboard_shortcuts';
 
-import type { ComposerSkillCatalogItem } from '@/apis/skills/skill_management';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { AttachmentHandle, PathAttachmentsResult } from '@/appsdk/contexts/attachment';
 import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/workflow_base';
+import type { ComposerSkillCatalogItem } from '@/appsdk/skills/skill_app_interface';
 import type { UIAttachment } from '@/appsdk/uispec/ui_conversation';
 import type { UIToolCatalogEntry } from '@/appsdk/uispec/ui_tool';
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';

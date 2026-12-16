@@ -5,8 +5,6 @@ import { chatReportError, chatTrace } from '@/lib/chat_trace';
 import { generateTitle } from '@/lib/title_utils';
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
-import { workflowSessionManagementAPI } from '@/apis/baseapi';
-
 import type { SessionConfiguration } from '@/appsdk/sessions/base';
 import type { TurnID } from '@/appsdk/sessions/base_core';
 import type { WorkflowExecution, WorkflowSessionCommandReceipt } from '@/appsdk/sessions/workflow';
@@ -16,6 +14,7 @@ import type { UIModelOption } from '@/appsdk/uispec/ui_model';
 import type { UIToolOutput } from '@/appsdk/uispec/ui_tool';
 import type { EditorExternalMessage, EditorSubmitPayload } from '@/chats/composer/editor/editor_types';
 import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_model';
+import { workflowSessionAppAPI } from '@/appsdk/appapi';
 import { RoleEnum } from '@/appsdk/models/inference';
 import {
 	UIWorkflowInputOrigin,
@@ -329,7 +328,7 @@ export function useSendMessage({
 					durableMessageCount: tab.sessionSnapshot?.session.conversation.messages.length,
 				});
 
-				const receipt = await workflowSessionManagementAPI.applySessionPreferencesAndSubmit(command);
+				const receipt = await workflowSessionAppAPI.applySessionPreferencesAndSubmit(command);
 
 				chatTrace('send.command.receipt', {
 					tabID,
@@ -388,7 +387,7 @@ export function useSendMessage({
 				throw new Error('The target response is unavailable.');
 			}
 
-			const turnSnapshot = await workflowSessionManagementAPI.getTurnSnapshot(selected.id);
+			const turnSnapshot = await workflowSessionAppAPI.getTurnSnapshot(selected.id);
 			if (turnSnapshot.base.sessionID !== tab.sessionID || turnSnapshot.base.turn.id !== selected.id) {
 				throw new Error('The target response does not belong to this conversation.');
 			}
@@ -417,7 +416,7 @@ export function useSendMessage({
 				durableMessageCount: tab.sessionSnapshot.session.conversation.messages.length,
 			});
 
-			const stageReceipt = await workflowSessionManagementAPI.updateContinuationInput({
+			const stageReceipt = await workflowSessionAppAPI.updateContinuationInput({
 				meta: workflowSessionBaseCommandMeta(turnSnapshot.base.sessionRevision, turn.revision),
 				sessionID: tab.sessionID,
 				turnID: turn.id,
@@ -431,12 +430,12 @@ export function useSendMessage({
 			}
 
 			try {
-				const stagedSnapshot = await workflowSessionManagementAPI.getTurnSnapshot(turn.id);
+				const stagedSnapshot = await workflowSessionAppAPI.getTurnSnapshot(turn.id);
 				if (stagedSnapshot.base.sessionID !== tab.sessionID || stagedSnapshot.base.turn.id !== turn.id) {
 					throw new Error('The staged continuation belongs to another response.');
 				}
 
-				const continueReceipt = await workflowSessionManagementAPI.continueTurn({
+				const continueReceipt = await workflowSessionAppAPI.continueTurn({
 					meta: workflowSessionBaseCommandMeta(stagedSnapshot.base.sessionRevision, stagedSnapshot.base.turn.revision),
 					sessionID: tab.sessionID,
 					turnID: turn.id,
@@ -469,7 +468,7 @@ export function useSendMessage({
 				throw new Error('The accepted continuation target is unavailable.');
 			}
 
-			const snapshot = await workflowSessionManagementAPI.getTurnSnapshot(selected.id);
+			const snapshot = await workflowSessionAppAPI.getTurnSnapshot(selected.id);
 			if (snapshot.base.sessionID !== tab.sessionID || snapshot.base.turn.id !== selected.id) {
 				throw new Error('The continuation does not belong to this conversation.');
 			}
@@ -483,7 +482,7 @@ export function useSendMessage({
 				modelOperationCount: snapshot.base.turn.modelOperations?.length ?? 0,
 			});
 
-			const receipt = await workflowSessionManagementAPI.continueTurn({
+			const receipt = await workflowSessionAppAPI.continueTurn({
 				meta: workflowSessionBaseCommandMeta(snapshot.base.sessionRevision, snapshot.base.turn.revision),
 				sessionID: tab.sessionID,
 				turnID: snapshot.base.turn.id,

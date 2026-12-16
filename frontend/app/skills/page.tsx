@@ -9,7 +9,7 @@ import { useAsyncResource } from '@/hooks/use_async_resource';
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
 import type { SkillManagementPresentation } from '@/apis/skills/skill_management';
-import { backendAPI, skillManagementAPI } from '@/apis/baseapi';
+import { backendAPI } from '@/apis/baseapi';
 import { canWriteSkillPlugin, skillArtifactKey } from '@/apis/skills/skill_management';
 
 import type { DropdownItem } from '@/components/dropdown';
@@ -35,6 +35,8 @@ import type { PluginListItem } from '@/appsdk/artifacts/plugin';
 import type { StoreSkillListItem } from '@/appsdk/skills/skill';
 import type { SkillManagementFilter } from '@/skills/skill_management_utils';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';
+import { skillManagementAPI } from '@/appsdk/managementapi';
+import { skillManagementPageAPI } from '@/appsdk/managementpageapi';
 import { SkillInsert } from '@/appsdk/skills/skill';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_subject';
@@ -78,7 +80,7 @@ function pluginKey(plugin: PluginListItem): string {
 }
 
 async function loadPageData(signal: AbortSignal, loadedPlugins: ReadonlySet<string>): Promise<PageData> {
-	const data = await skillManagementAPI.loadManagementPageData();
+	const data = await skillManagementPageAPI.loadManagementPageData();
 	throwIfAborted(signal);
 
 	return {
@@ -88,7 +90,7 @@ async function loadPageData(signal: AbortSignal, loadedPlugins: ReadonlySet<stri
 					return { plugin, skills: [], skillsLoaded: false, skillsLoading: false };
 				}
 				try {
-					const result = await skillManagementAPI.getSkillPluginSkills(plugin.ref, data.skills);
+					const result = await skillManagementPageAPI.getSkillPluginSkills(plugin, data.skills);
 					throwIfAborted(signal);
 					return {
 						plugin: pluginListItemFromPluginView(result.plugin, plugin.builtIn),
@@ -329,7 +331,7 @@ export default function SkillsPage() {
 
 	const refresh = useCallback(async () => {
 		loadGenerationRef.current += 1;
-		skillManagementAPI.invalidateComposerSkillsCatalog();
+		await skillManagementPageAPI.refreshSkillCatalog();
 		await reloadOrThrow();
 	}, [reloadOrThrow]);
 
@@ -431,7 +433,7 @@ export default function SkillsPage() {
 			}));
 
 			try {
-				const result = await skillManagementAPI.getSkillPluginSkills(plugin.ref);
+				const result = await skillManagementPageAPI.getSkillPluginSkills(plugin);
 				if (generation !== loadGenerationRef.current || pluginRequestsRef.current.get(key) !== request) {
 					return;
 				}

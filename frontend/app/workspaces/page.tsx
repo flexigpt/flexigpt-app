@@ -7,8 +7,6 @@ import { omitManyKeys } from '@/lib/obj_utils';
 import { useAsyncResource } from '@/hooks/use_async_resource';
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
-import { workspaceManagementAPI } from '@/apis/baseapi';
-
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { Loader } from '@/components/loader';
 import { DefaultArtifactControl } from '@/components/managementui/default_artifact_control';
@@ -21,7 +19,9 @@ import { PageFrame } from '@/components/page_frame';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { WorkspaceDirectoryListItem, WorkspaceDirectoryView } from '@/appsdk/workspaces/workspace';
+import { workspaceAppAPI } from '@/appsdk/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
+import { workspaceManagementAPI } from '@/appsdk/managementapi';
 import { workspaceDirectoryListItemFromView } from '@/appsdk/workspaces/workspace';
 import { WorkspaceDirectoryCard } from '@/workspaces/workspace_directory_card';
 import { WorkspaceDirectoryManagementModal } from '@/workspaces/workspace_directory_management_modal';
@@ -107,7 +107,7 @@ export default function WorkspaceDirectoryManagement() {
 	const loadWorkspaceDefaults = useCallback(async (signal: AbortSignal): Promise<WorkspaceDefaultsData> => {
 		const [defaultWorkspace, fullDirectories] = await Promise.all([
 			workspaceManagementAPI.getDefaultWorkspace().catch(() => null),
-			workspaceManagementAPI.listComposerWorkspaceDirectories(true),
+			workspaceAppAPI.listComposerWorkspaceDirectories(true),
 		]);
 		throwIfAborted(signal);
 

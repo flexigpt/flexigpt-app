@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react';
 import { FiAlertCircle, FiFileText, FiPlay, FiRefreshCw } from 'react-icons/fi';
 
-import { skillManagementAPI } from '@/apis/baseapi';
-
 import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
 import {
 	ManagementModalBody,
@@ -16,6 +14,7 @@ import { ModalSection } from '@/components/modal/modal_section';
 import type { SkillArgument, SkillDocumentInput } from '@/appsdk/skills/skill';
 import type { LoadedSkillSource } from '@/skills/skill_artifact_source';
 import type { SkillDetailsSubject } from '@/skills/skill_details_subject';
+import { skillAppAPI } from '@/appsdk/appapi';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
 import { SkillInsert } from '@/appsdk/skills/skill';
 import { MessageContentCard } from '@/chats/messages/message_content_card';
@@ -164,14 +163,14 @@ function SkillPreviewSection({ skill, source }: { skill: SkillDetailsSubject; so
 
 				const result =
 					source.details.document.insert === SkillInsert.UserMessage
-						? await skillManagementAPI.prepareUserMessageSkillTemplate({
+						? await skillAppAPI.prepareUserMessageSkillTemplate({
 								// Sessionless management preview uses the Go zero SessionID.
 								// The Wails DTO still requires the field on the wire.
 								sessionID: '',
 								skill: selection,
 								arguments: argumentsValue,
 							})
-						: await skillManagementAPI.previewInstructionSkill({
+						: await skillAppAPI.previewInstructionSkill({
 								skill: selection,
 								arguments: argumentsValue,
 							});

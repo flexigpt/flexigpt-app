@@ -1,6 +1,5 @@
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
-import { mcpManagementAPI, toolManagementAPI } from '@/apis/baseapi';
 import { uiToolStoreChoiceFromSelection } from '@/apis/tools/tool_management';
 
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
@@ -14,7 +13,9 @@ import type {
 import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';
 import type { UIMCPConversationContext, UIMCPRuntimeToolSelection } from '@/appsdk/uispec/ui_mcp';
 import type { UIToolSelectionIssue, UIToolStoreChoice } from '@/appsdk/uispec/ui_tool';
+import { mcpAppAPI } from '@/appsdk/appapi';
 import { CapabilityTargetForm, CapabilityTargetProvenance } from '@/appsdk/artifacts/artifact';
+import { toolManagementAPI } from '@/appsdk/managementapi';
 import {
 	sessionMCPSelectionsFromOverrides,
 	sessionToolOverridesFromOverrides,
@@ -128,7 +129,7 @@ export async function hydrateSessionMCPOverrides(
 		return undefined;
 	}
 
-	const serverIDs = await mcpManagementAPI.resolveMCPRuntimeServerIDs(
+	const serverIDs = await mcpAppAPI.resolveMCPRuntimeServerIDs(
 		selections.map(selection => artifactRef(selection.server))
 	);
 	const servers = [];

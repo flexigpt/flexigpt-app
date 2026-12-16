@@ -9,7 +9,6 @@ import { usePendingActions } from '@/hooks/use_pending_actions';
 
 import type { AgentManagementPageData, AgentPluginData } from '@/apis/agents/agent_management';
 import {
-	agentArtifactRef,
 	agentDisplayName,
 	agentPluginKey,
 	canDeleteAgentPlugin,
@@ -18,7 +17,6 @@ import {
 	isBuiltInAgentPlugin,
 	pluginDisplayName,
 } from '@/apis/agents/agent_management';
-import { agentManagementAPI } from '@/apis/baseapi';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
@@ -56,6 +54,8 @@ import { AgentImportModal } from '@/agents/agent_import_modal';
 import { DefaultAgentControl } from '@/agents/default_agent_control';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';
+import { agentManagementAPI } from '@/appsdk/managementapi';
+import { agentManagementPageAPI } from '@/appsdk/managementpageapi';
 
 const AGENT_MANAGEMENT_PAGE_CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -116,7 +116,7 @@ async function loadAgentManagementPageData(signal: AbortSignal): Promise<AgentMa
 	let load = agentManagementPageDataLoad;
 
 	if (!load || load.generation !== generation) {
-		const promise = agentManagementAPI.loadManagementPageData(new AbortController().signal).then(data => {
+		const promise = agentManagementPageAPI.loadManagementPageData(new AbortController().signal).then(data => {
 			if (agentManagementPageDataCacheGeneration === generation) {
 				agentManagementPageDataCache = {
 					data,
@@ -711,7 +711,7 @@ export default function AgentsPage() {
 			let result: Pick<AgentPluginData, 'agents' | 'agentsLoaded' | 'agentLoadError'>;
 
 			try {
-				result = await agentManagementAPI.loadPluginAgents(plugin, new AbortController().signal);
+				result = await agentManagementPageAPI.loadPluginAgents(plugin, new AbortController().signal);
 			} catch (error) {
 				result = {
 					agents: [],
@@ -746,7 +746,7 @@ export default function AgentsPage() {
 
 	const refreshPage = useCallback(async () => {
 		invalidateAgentManagementPageDataCache();
-		agentManagementAPI.invalidateAgentCatalog();
+		void agentManagementPageAPI.refreshAgentCatalog();
 		agentLoadEpochRef.current += 1;
 		agentLoadRequestIDRef.current = {};
 
@@ -831,7 +831,7 @@ export default function AgentsPage() {
 			const updated = await agentManagementAPI.setAgentPluginEnabled(plugin.ref, plugin.revision, enabled);
 
 			updatePluginSummary(updated);
-			agentManagementAPI.invalidateAgentCatalog();
+			void agentManagementPageAPI.refreshAgentCatalog();
 		},
 		[updatePluginSummary]
 	);
@@ -842,7 +842,7 @@ export default function AgentsPage() {
 				throw new Error('Choose another default Agent or use automatic selection before disabling this Agent.');
 			}
 
-			const updated = await agentManagementAPI.setAgentEnabled(agentArtifactRef(agent), agent.revision, enabled);
+			const updated = await agentManagementAPI.setAgentEnabled(agent.ref, agent.revision, enabled);
 			const key = agentRefKey(updated);
 
 			setPageData(previous => ({
@@ -854,7 +854,7 @@ export default function AgentsPage() {
 			}));
 
 			setAgentToView(previous => (previous && agentRefKey(previous) === key ? updated : previous));
-			agentManagementAPI.invalidateAgentCatalog();
+			void agentManagementPageAPI.refreshAgentCatalog();
 		},
 		[pageData.defaultAgent, setPageData]
 	);
@@ -896,7 +896,7 @@ export default function AgentsPage() {
 			});
 
 			updatePluginSummary(updated);
-			agentManagementAPI.invalidateAgentCatalog();
+			void agentManagementPageAPI.refreshAgentCatalog();
 		},
 		[updatePluginSummary]
 	);
@@ -914,7 +914,7 @@ export default function AgentsPage() {
 		setIsDeletingAgent(true);
 
 		try {
-			await agentManagementAPI.deleteManagedAgent(agentArtifactRef(agentToDelete), agentToDelete.revision);
+			await agentManagementAPI.deleteManagedAgent(agentToDelete.ref, agentToDelete.revision);
 			setAgentToDelete(null);
 			await refreshPage();
 		} catch (error) {

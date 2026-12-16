@@ -6,6 +6,7 @@ import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
 import type { SessionListItem } from '@/appsdk/sessions/base';
 import type { SearchResult, SearchSessionListItem } from '@/chats/search/conversation_search_utils';
+import { workflowSessionAppAPI } from '@/appsdk/appapi';
 import { UnifiedSessionReadState } from '@/appsdk/sessions/workflow';
 import { UIWorkflowSessionSnapshotObservationKind } from '@/appsdk/uispec/ui_workflow';
 import {
@@ -115,7 +116,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 				return;
 			}
 
-			const unsubscribe = workflowSessionManagementAPI.observeSession(sessionID, observation => {
+			const unsubscribe = workflowSessionAppAPI.observeSession(sessionID, observation => {
 				if (observation.kind === UIWorkflowSessionSnapshotObservationKind.Deleted) {
 					removeSessionFromSearch(sessionID);
 					removeWorkflowSessionCommandRetriesForSession(sessionID);
@@ -167,7 +168,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 				setSearchState(prev => ({ ...prev, loading: true, error: undefined }));
 			}
 
-			const page = await workflowSessionManagementAPI.listSessions({
+			const page = await workflowSessionAppAPI.listSessions({
 				pageToken: token,
 				pageSize: 20,
 			});
@@ -264,7 +265,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 			}
 
 			try {
-				const page = await workflowSessionManagementAPI.searchSessions({
+				const page = await workflowSessionAppAPI.searchSessions({
 					query,
 					pageToken: token,
 					pageSize: 20,
@@ -484,7 +485,7 @@ export function useConversationSearch({ onSelectSession, refreshKey }: UseConver
 			}
 			accepted = true;
 
-			const read = await workflowSessionManagementAPI.getSessionReadResult(deleteTarget.id);
+			const read = await workflowSessionAppAPI.getSessionReadResult(deleteTarget.id);
 
 			if (read.state === UnifiedSessionReadState.Deleted) {
 				removeSessionFromSearch(deleteTarget.id);

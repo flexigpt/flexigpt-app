@@ -1,5 +1,3 @@
-import { mcpManagementAPI, modelManagementAPI, textStoreAPI } from '@/apis/baseapi';
-
 import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
 import { ManagementDetailsModal } from '@/components/managementui/management_details_modal';
 import { ManagementJSONSource } from '@/components/managementui/management_json_source';
@@ -7,7 +5,9 @@ import { ManagementJSONSource } from '@/components/managementui/management_json_
 import type { AgentCapabilityOccurrence } from '@/appsdk/agents/agent';
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import { loadAgentArtifactSource } from '@/agents/agent_artifact_source';
+import { textAppAPI } from '@/appsdk/appapi';
 import { CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
+import { mcpManagementAPI, modelManagementAPI } from '@/appsdk/managementapi';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromReference } from '@/skills/skill_details_subject';
 import { ToolDetailsModal } from '@/tools/tool_details_modal';
@@ -77,7 +77,7 @@ function SourceDetails({
 				<ManagementArtifactSource
 					label="text source"
 					load={async () => {
-						const text = await textStoreAPI.materializeText(artifact);
+						const text = await textAppAPI.materializeText(artifact);
 
 						return {
 							data: text,

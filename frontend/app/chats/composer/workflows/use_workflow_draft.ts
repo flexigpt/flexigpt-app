@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import { workflowSessionManagementAPI } from '@/apis/baseapi';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { SessionID } from '@/appsdk/sessions/base_core';
 import type { WorkflowEntryDescription, WorkflowSubmissionLimits } from '@/appsdk/sessions/workflow';
@@ -11,6 +9,7 @@ import type {
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
 import type { UIWorkflowAdditionalInputValidation } from '@/appsdk/uispec/ui_workflow';
+import { workflowAppAPI } from '@/appsdk/appapi';
 import { WorkflowEntryPresentationMode } from '@/appsdk/sessions/workflow';
 import {
 	WorkflowBindingTargetFamily,
@@ -192,7 +191,7 @@ export function useWorkflowSessionDraft(
 		setOptionsLoading(true);
 
 		try {
-			const next = await workflowSessionManagementAPI.listWorkflowOptions();
+			const next = await workflowAppAPI.listWorkflowOptions();
 			if (catalogRequestRef.current !== request) {
 				return;
 			}
@@ -225,7 +224,7 @@ export function useWorkflowSessionDraft(
 		const request = ++entryRequestRef.current;
 		const selection = requestedSelectionRef.current;
 
-		void workflowSessionManagementAPI
+		void workflowAppAPI
 			.getWorkflowEntryDescription({
 				...(sessionID ? { sessionID } : {}),
 				...(selection ? { selection } : {}),
@@ -310,7 +309,7 @@ export function useWorkflowSessionDraft(
 
 	const selectWorkflowByArtifact = useCallback(
 		async (workflow: ArtifactRef | undefined, agent?: ArtifactRef): Promise<boolean> => {
-			const available = options.length > 0 ? options : await workflowSessionManagementAPI.listWorkflowOptions();
+			const available = options.length > 0 ? options : await workflowAppAPI.listWorkflowOptions();
 			const option = workflow
 				? available.find(
 						value => value.workflow.rootID === workflow.rootID && value.workflow.artifactID === workflow.artifactID
@@ -330,7 +329,7 @@ export function useWorkflowSessionDraft(
 				return true;
 			}
 
-			const nextEntry = await workflowSessionManagementAPI.getWorkflowEntryDescription(
+			const nextEntry = await workflowAppAPI.getWorkflowEntryDescription(
 				nextSelection ? { selection: nextSelection } : {}
 			);
 			const agentBindings = nextEntry.bindings.filter(

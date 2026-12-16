@@ -5,7 +5,6 @@ import { FiAlertCircle } from 'react-icons/fi';
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
 import { collectAllPages } from '@/apis/apiutils/transport';
-import { mcpManagementAPI } from '@/apis/baseapi';
 import {
 	getAuthMode,
 	getEffectiveMCPServerStatus,
@@ -34,6 +33,8 @@ import type {
 	MCPServerView,
 	MCPToolCapability,
 } from '@/appsdk/mcps/mcp';
+import { mcpAppAPI } from '@/appsdk/appapi';
+import { mcpManagementAPI } from '@/appsdk/managementapi';
 import {
 	getMCPApprovalRuleLabel,
 	getMCPExecutionModeLabel,
@@ -154,19 +155,19 @@ function MCPServerDetailsModalContent({
 			const runtimeServerID = requireMCPRuntimeServerID(server);
 			const results = await Promise.allSettled([
 				collectAllPages(
-					pageToken => mcpManagementAPI.listMCPServerTools(runtimeServerID, DISCOVERY_PAGE_SIZE, pageToken),
+					pageToken => mcpAppAPI.listMCPServerTools(runtimeServerID, DISCOVERY_PAGE_SIZE, pageToken),
 					10_000
 				),
 				collectAllPages(
-					pageToken => mcpManagementAPI.listMCPServerResources(runtimeServerID, DISCOVERY_PAGE_SIZE, pageToken),
+					pageToken => mcpAppAPI.listMCPServerResources(runtimeServerID, DISCOVERY_PAGE_SIZE, pageToken),
 					10_000
 				),
 				collectAllPages(
-					pageToken => mcpManagementAPI.listMCPServerResourceTemplates(runtimeServerID, DISCOVERY_PAGE_SIZE, pageToken),
+					pageToken => mcpAppAPI.listMCPServerResourceTemplates(runtimeServerID, DISCOVERY_PAGE_SIZE, pageToken),
 					10_000
 				),
 				collectAllPages(
-					pageToken => mcpManagementAPI.listMCPServerPrompts(runtimeServerID, DISCOVERY_PAGE_SIZE, pageToken),
+					pageToken => mcpAppAPI.listMCPServerPrompts(runtimeServerID, DISCOVERY_PAGE_SIZE, pageToken),
 					10_000
 				),
 			]);

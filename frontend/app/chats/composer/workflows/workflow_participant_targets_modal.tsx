@@ -2,8 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { omitManyKeys } from '@/lib/obj_utils';
 
-import { workflowSessionManagementAPI } from '@/apis/baseapi';
-
 import { Dropdown } from '@/components/dropdown';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
@@ -17,6 +15,7 @@ import type {
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
+import { workflowSessionAppAPI } from '@/appsdk/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/artifact';
 import {
 	WorkflowBindingTargetFamily,
@@ -125,13 +124,13 @@ export function WorkflowParticipantTargetsModal({
 
 		let active = true;
 
-		void workflowSessionManagementAPI
+		void workflowSessionAppAPI
 			.listWorkflowTargetCandidates()
 			.then(candidates =>
 				Promise.allSettled(
 					replaceableBindings.map(async binding => ({
 						key: binding.key,
-						options: await workflowSessionManagementAPI.listWorkflowBindingOptions({
+						options: await workflowSessionAppAPI.listWorkflowBindingOptions({
 							sessionID,
 							selection,
 							bindingKey: binding.key,

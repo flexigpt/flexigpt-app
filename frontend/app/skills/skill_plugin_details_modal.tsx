@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FiEye } from 'react-icons/fi';
 
-import { skillManagementAPI } from '@/apis/baseapi';
-
 import { Loader } from '@/components/loader';
 import { ManagementDetailsModal } from '@/components/managementui/management_details_modal';
 import { ManagementInfoGrid } from '@/components/managementui/management_info_grid';
@@ -14,6 +12,8 @@ import { ModalSection } from '@/components/modal/modal_section';
 
 import type { PluginListItem } from '@/appsdk/artifacts/plugin';
 import type { StoreSkillListItem } from '@/appsdk/skills/skill';
+import { skillManagementAPI } from '@/appsdk/managementapi';
+import { skillManagementPageAPI } from '@/appsdk/managementpageapi';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_subject';
 
@@ -24,8 +24,6 @@ interface SkillPluginDetailsModalProps {
 }
 
 function SkillPluginDetailsModalContent({ plugin, onClose }: { plugin: PluginListItem; onClose: () => void }) {
-	const rootID = plugin.ref.rootID;
-	const artifactID = plugin.ref.artifactID;
 	const [error, setError] = useState('');
 	const [resolvedSkills, setResolvedSkills] = useState<StoreSkillListItem[]>([]);
 	const [loading, setLoading] = useState(true);
@@ -34,8 +32,8 @@ function SkillPluginDetailsModalContent({ plugin, onClose }: { plugin: PluginLis
 	useEffect(() => {
 		let cancelled = false;
 
-		void skillManagementAPI
-			.getSkillPluginSkills({ rootID, artifactID })
+		void skillManagementPageAPI
+			.getSkillPluginSkills(plugin)
 			.then(next => {
 				if (!cancelled) {
 					setResolvedSkills(next.skills);
@@ -56,7 +54,7 @@ function SkillPluginDetailsModalContent({ plugin, onClose }: { plugin: PluginLis
 		return () => {
 			cancelled = true;
 		};
-	}, [artifactID, rootID]);
+	}, [plugin]);
 
 	return (
 		<ManagementDetailsModal

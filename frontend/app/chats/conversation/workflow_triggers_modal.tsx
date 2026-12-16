@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FiClock, FiGitBranch, FiPlay, FiRefreshCw, FiTrash2 } from 'react-icons/fi';
 
-import { workflowSessionManagementAPI } from '@/apis/baseapi';
-
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
 import { ModalDialog } from '@/components/modal/modal_dialog';
@@ -16,6 +14,7 @@ import type {
 	WorkflowTriggerID,
 	WorkflowTriggerRegistrationPresentation,
 } from '@/appsdk/sessions/workflow';
+import { workflowSessionAppAPI } from '@/appsdk/appapi';
 import { WorkflowTriggerKind, WorkflowTriggerRegistrationState } from '@/appsdk/sessions/workflow';
 import { WorkflowValue } from '@/chats/conversation/workflow_value';
 import { humanizeWorkflowState } from '@/chats/workflowsession/conversation_labels';
@@ -302,7 +301,7 @@ export function WorkflowTriggersModal({
 
 		let active = true;
 
-		void workflowSessionManagementAPI
+		void workflowSessionAppAPI
 			.getWorkflowEntryDescription({
 				sessionID,
 			})

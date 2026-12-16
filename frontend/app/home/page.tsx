@@ -7,12 +7,13 @@ import { useTitleBarContent } from '@/hooks/use_title_bar';
 
 import type { AgentCatalogOption } from '@/apis/agents/agent_management';
 import type { ModelManagementSnapshot } from '@/apis/models/model_management';
-import { agentManagementAPI, modelManagementAPI } from '@/apis/baseapi';
 import { isModelProviderRunnable, isModelRunnable } from '@/apis/models/model_management';
 
 import { PageFrame } from '@/components/page_frame';
 
 import type { ProviderSetupState } from '@/home/provider_setup_status_card';
+import { agentAppAPI } from '@/appsdk/appapi';
+import { modelManagementPageAPI } from '@/appsdk/managementpageapi';
 import { DocsCard } from '@/home/docs_card';
 import { docsStarters } from '@/home/docs_starter';
 import { PrimaryActionCard } from '@/home/nav_card';
@@ -55,7 +56,7 @@ export default function HomePage() {
 
 		void (async () => {
 			try {
-				const snapshot = await modelManagementAPI.loadSnapshot();
+				const snapshot = await modelManagementPageAPI.loadSnapshot();
 				if (!cancelled) {
 					setModelSnapshot(snapshot);
 				}
@@ -79,7 +80,7 @@ export default function HomePage() {
 	useEffect(() => {
 		let cancelled = false;
 
-		void agentManagementAPI
+		void agentAppAPI
 			.listAgentCatalogOptions()
 			.then(options => {
 				if (!cancelled) {

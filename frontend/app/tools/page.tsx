@@ -4,7 +4,6 @@ import { FiRefreshCw } from 'react-icons/fi';
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
 import type { ToolPluginData } from '@/apis/tools/tool_management';
-import { toolManagementAPI } from '@/apis/baseapi';
 import { toolArtifactKey, toolArtifactRef, toolPluginRef } from '@/apis/tools/tool_management';
 
 import { Loader } from '@/components/loader';
@@ -15,12 +14,15 @@ import { PageFrame } from '@/components/page_frame';
 
 import type { PluginListItem } from '@/appsdk/artifacts/plugin';
 import type { ToolListItem } from '@/appsdk/tools/tool';
+import { toolAppAPI } from '@/appsdk/appapi';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';
+import { toolManagementAPI } from '@/appsdk/managementapi';
+import { toolManagementPageAPI } from '@/appsdk/managementpageapi';
 import { ToolPluginCard } from '@/tools/tool_plugin_card';
 
 // oxlint-disable-next-line no-restricted-exports
 export default function ToolsPage() {
-	const loadPageData = useCallback((signal: AbortSignal) => toolManagementAPI.loadManagementPageData(signal), []);
+	const loadPageData = useCallback((signal: AbortSignal) => toolManagementPageAPI.loadManagementPageData(signal), []);
 	const {
 		data: plugins,
 		error: pageLoadError,
@@ -33,7 +35,7 @@ export default function ToolsPage() {
 
 	const refreshPlugin = useCallback(
 		async (plugin: PluginListItem) => {
-			const result = await toolManagementAPI.loadPluginTools(plugin, new AbortController().signal);
+			const result = await toolManagementPageAPI.loadPluginTools(plugin, new AbortController().signal);
 			const key = toolArtifactKey(toolPluginRef(plugin));
 
 			setPlugins(previous =>
@@ -69,7 +71,7 @@ export default function ToolsPage() {
 				)
 			);
 
-			const result = await toolManagementAPI.loadPluginTools(plugin, new AbortController().signal);
+			const result = await toolManagementPageAPI.loadPluginTools(plugin, new AbortController().signal);
 
 			setPlugins(previous =>
 				(previous ?? []).map(item =>
@@ -120,7 +122,7 @@ export default function ToolsPage() {
 								tools: item.tools.map(candidate =>
 									toolArtifactKey(toolArtifactRef(candidate)) === toolKey &&
 									candidate.revision <= updated.artifact.revision
-										? toolManagementAPI.toolListItemFromView(updated)
+										? toolAppAPI.toolListItemFromView(updated)
 										: candidate
 								),
 							}

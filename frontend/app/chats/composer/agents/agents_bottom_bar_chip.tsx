@@ -5,8 +5,6 @@ import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/reac
 
 import { omitManyKeys } from '@/lib/obj_utils';
 
-import { workflowSessionManagementAPI } from '@/apis/baseapi';
-
 import {
 	actionTriggerChipButtonClasses,
 	ActionTriggerChipContent,
@@ -26,6 +24,7 @@ import type {
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
+import { workflowSessionAppAPI } from '@/appsdk/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/artifact';
 import {
 	WorkflowBindingTargetFamily,
@@ -138,13 +137,13 @@ export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelec
 
 		let active = true;
 
-		void workflowSessionManagementAPI
+		void workflowSessionAppAPI
 			.listWorkflowTargetCandidates()
 			.then(candidates =>
 				Promise.allSettled(
 					replaceableBindings.map(async binding => ({
 						key: binding.key,
-						options: await workflowSessionManagementAPI.listWorkflowBindingOptions({
+						options: await workflowSessionAppAPI.listWorkflowBindingOptions({
 							...(sessionID ? { sessionID } : {}),
 							selection,
 							bindingKey: binding.key,

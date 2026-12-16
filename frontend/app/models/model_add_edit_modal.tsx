@@ -8,7 +8,6 @@ import { mergeModelCapabilities } from '@/lib/model_capability_helpers';
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import type { ModelManagementItem, ModelProviderManagementItem } from '@/apis/models/model_management';
-import { modelManagementAPI } from '@/apis/baseapi';
 
 import { Dropdown } from '@/components/dropdown';
 import { MANAGEMENT_MODAL_FORM_CLASS } from '@/components/managementui/management_class_consts';
@@ -26,6 +25,7 @@ import { ReadOnlyValue } from '@/components/read_only_value';
 
 import type { ModelCapabilities, ModelDocument } from '@/appsdk/models/model';
 import type { ModelRuntimeDefaultsErrors, ModelRuntimeDefaultsForm } from '@/models/model_runtime_defaults';
+import { modelManagementAPI } from '@/appsdk/managementapi';
 import { ModelArtifactType, ModelLookupScope } from '@/appsdk/models/model';
 import { getProviderSDKType } from '@/appsdk/models/provider_sdk';
 import { displayModelName, makeUniqueLogicalName } from '@/models/model_form_utils';

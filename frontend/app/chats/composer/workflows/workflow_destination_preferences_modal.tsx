@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FiCheck, FiRotateCcw, FiSliders } from 'react-icons/fi';
 
-import { workflowSessionManagementAPI } from '@/apis/baseapi';
-
 import { Dropdown } from '@/components/dropdown';
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalBackdrop } from '@/components/modal/modal_backdrop';
@@ -19,6 +17,7 @@ import type {
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
 import type { WorkflowSessionDraft } from '@/chats/composer/workflows/use_workflow_draft';
+import { workflowSessionAppAPI } from '@/appsdk/appapi';
 import {
 	workflowDestinationKey,
 	WorkflowDestinationOverrideState,
@@ -243,13 +242,13 @@ export function WorkflowDestinationPreferencesModal({
 
 		let active = true;
 
-		void workflowSessionManagementAPI
+		void workflowSessionAppAPI
 			.listWorkflowTargetCandidates()
 			.then(candidates =>
 				Promise.allSettled(
 					optionRequests.map(async request => ({
 						key: request.key,
-						choices: await workflowSessionManagementAPI.listWorkflowDestinationOptions({
+						choices: await workflowSessionAppAPI.listWorkflowDestinationOptions({
 							...request.request,
 							candidates,
 						}),

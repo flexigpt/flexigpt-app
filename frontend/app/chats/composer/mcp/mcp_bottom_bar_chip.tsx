@@ -17,7 +17,6 @@ import type { MenuStore } from '@ariakit/react';
 import { MenuButton, useMenuStore, useStoreState } from '@ariakit/react';
 import { Link } from 'react-router';
 
-import { mcpManagementAPI } from '@/apis/baseapi';
 import {
 	getAuthMode,
 	getEffectiveMCPServerStatus,
@@ -64,6 +63,7 @@ import type {
 	MCPComposerServerSelection,
 	UseComposerMCPResult,
 } from '@/chats/composer/mcp/mcp_composer_types';
+import { mcpAppAPI } from '@/appsdk/appapi';
 import {
 	getMCPStatusBadgeClass,
 	getMCPStatusLabel,
@@ -317,7 +317,7 @@ function MCPArgumentFields({
 
 		let cancelled = false;
 		const timer = window.setTimeout(() => {
-			void mcpManagementAPI
+			void mcpAppAPI
 				.completeMCPArgument(server, {
 					refType,
 					name,

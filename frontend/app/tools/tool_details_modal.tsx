@@ -4,8 +4,6 @@ import { throwIfAborted } from '@/lib/async_utils';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
-import { toolManagementAPI } from '@/apis/baseapi';
-
 import { ManagementDetailsModal } from '@/components/managementui/management_details_modal';
 import { ManagementInfoGrid } from '@/components/managementui/management_info_grid';
 import { ManagementInfoRow } from '@/components/managementui/management_info_row';
@@ -15,6 +13,7 @@ import { ManagementResourceError } from '@/components/managementui/management_re
 import type { ToolView } from '@/appsdk/tools/tool';
 import type { ToolDetailsSubject } from '@/tools/tool_details_subject';
 import type { ToolSchemaKind } from '@/tools/tool_schema_source';
+import { toolManagementAPI } from '@/appsdk/managementapi';
 import { getToolSchema, toolSchemaFileName } from '@/tools/tool_schema_source';
 
 interface ToolDetailsModalProps {

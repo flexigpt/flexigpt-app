@@ -10,7 +10,6 @@ import type {
 	ModelManagementSnapshot,
 	ModelProviderManagementItem,
 } from '@/apis/models/model_management';
-import { modelManagementAPI } from '@/apis/baseapi';
 import { isProviderDefaultModel } from '@/apis/models/model_management';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
@@ -23,6 +22,8 @@ import { PageFrame } from '@/components/page_frame';
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { ModelEditorSubmission } from '@/models/model_add_edit_modal';
 import type { ProviderEditorSubmission } from '@/models/model_provider_add_edit_modal';
+import { modelManagementAPI } from '@/appsdk/managementapi';
+import { modelManagementPageAPI } from '@/appsdk/managementpageapi';
 import { DefaultProviderControl } from '@/models/default_provider_control';
 import { ModelAddEditModal } from '@/models/model_add_edit_modal';
 import { ModelModalMode, ModelProviderModalMode, ProviderCredentialAction } from '@/models/model_management_types';
@@ -83,7 +84,7 @@ export default function ModelsPage() {
 		setError('');
 
 		try {
-			const nextSnapshot = await modelManagementAPI.loadSnapshot();
+			const nextSnapshot = await modelManagementPageAPI.loadSnapshot();
 			if (reloadSequenceRef.current === requestSequence) {
 				setSnapshot(nextSnapshot);
 			}

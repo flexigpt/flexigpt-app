@@ -18,6 +18,7 @@ import type { ChatWorkflowStarter } from '@/chats/conversation/starter_intent';
 import type { ConversationSearchHandle } from '@/chats/search/conversation_search';
 import type { ChatTabState } from '@/chats/tabs/tabs_model';
 import type { InitialChatsModel } from '@/chats/tabs/tabs_persistence';
+import { workflowSessionAppAPI } from '@/appsdk/appapi';
 import { UnifiedSessionReadState } from '@/appsdk/sessions/workflow';
 import { UIWorkflowSessionSnapshotObservationKind, UIWorkflowSessionViewLifecycle } from '@/appsdk/uispec/ui_workflow';
 import {
@@ -609,7 +610,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 				sessionObserverByTabRef.current.delete(tabId);
 			}
 
-			const unsubscribe = workflowSessionManagementAPI.observeSession(sessionID, observation => {
+			const unsubscribe = workflowSessionAppAPI.observeSession(sessionID, observation => {
 				const current = tabsRef.current.find(tab => tab.tabId === tabId);
 				if (!controllerAliveRef.current || current?.sessionID !== sessionID) {
 					return;
@@ -698,7 +699,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					let snapshot = cachedSnapshot;
 
 					if (!snapshot) {
-						const read = await workflowSessionManagementAPI.getSessionReadResult(sessionID);
+						const read = await workflowSessionAppAPI.getSessionReadResult(sessionID);
 						if (!read.snapshot) {
 							if (isTabLoadCurrent(tabId, loadVersion)) {
 								applyUnavailableSessionRead(tabId, sessionID, read);
@@ -832,7 +833,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					continue;
 				}
 
-				void workflowSessionManagementAPI
+				void workflowSessionAppAPI
 					.getSessionReadResult(tab.sessionID)
 					.then(read => {
 						if (read.snapshot) {
@@ -1131,7 +1132,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 					sessionID,
 					subjectKey,
 					commandID: command.meta.id,
-					operation: () => workflowSessionManagementAPI.renameSession(command),
+					operation: () => workflowSessionAppAPI.renameSession(command),
 				});
 
 			void executeAcceptedWorkflowSessionCommandRetry(workflowSessionManagementAPI, retained, 'Rename conversation')
@@ -1203,7 +1204,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			ensureSessionObserver(tabId, item.id);
 
 			try {
-				const read = await workflowSessionManagementAPI.getSessionReadResult(item.id);
+				const read = await workflowSessionAppAPI.getSessionReadResult(item.id);
 				if (!isTabLoadCurrent(tabId, loadVersion)) {
 					return;
 				}
@@ -1304,7 +1305,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 			}
 
 			try {
-				const read = await workflowSessionManagementAPI.getSessionReadResult(sessionID);
+				const read = await workflowSessionAppAPI.getSessionReadResult(sessionID);
 				if (!read.snapshot) {
 					return null;
 				}
@@ -1403,7 +1404,7 @@ export function useChatsController({ conversationAreaRef, searchRef }: UseChatsC
 		if (!tab.sessionID) {
 			return JSON.stringify(null, null, 2);
 		}
-		const session = await workflowSessionManagementAPI.exportSemanticSession(tab.sessionID);
+		const session = await workflowSessionAppAPI.exportSemanticSession(tab.sessionID);
 		return JSON.stringify(session, null, 2);
 	}, []);
 

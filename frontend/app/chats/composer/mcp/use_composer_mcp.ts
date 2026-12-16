@@ -4,7 +4,7 @@ import { getErrorMessage } from '@/lib/error_utils';
 import { areComparableValuesEqual, omitManyKeys } from '@/lib/obj_utils';
 
 import { collectAllPages } from '@/apis/apiutils/transport';
-import { backendAPI, mcpManagementAPI } from '@/apis/baseapi';
+import { backendAPI } from '@/apis/baseapi';
 import { getMCPRuntimeAuthHealth, isMCPToolVisibleToModel, isServerOperational } from '@/apis/mcps/mcp_management';
 
 import type {
@@ -27,6 +27,7 @@ import type {
 	MCPComposerServerSelection,
 	UseComposerMCPResult,
 } from '@/chats/composer/mcp/mcp_composer_types';
+import { mcpAppAPI } from '@/appsdk/appapi';
 import { MCPServerStatus, MCPServerType, MCPTransportType } from '@/appsdk/mcps/mcp';
 import { MCPToolExposure } from '@/appsdk/sessions/base_mcp';
 import {
@@ -273,7 +274,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 			setLoading(true);
 			setError(undefined);
 			try {
-				const declarations = await mcpManagementAPI.listComposerMCPDeclarations(force);
+				const declarations = await mcpAppAPI.listComposerMCPDeclarations(force);
 				if (!mountedRef.current || lifetime !== lifetimeRef.current) {
 					return;
 				}
@@ -374,19 +375,19 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 			const promise = (async (): Promise<MCPDiscoveryLoadResult | undefined> => {
 				const [toolsResult, resourcesResult, resourceTemplatesResult, promptsResult] = await Promise.allSettled([
 					collectAllPages(
-						pageToken => mcpManagementAPI.listMCPServerTools(server, MCP_DISCOVERY_PAGE_SIZE, pageToken),
+						pageToken => mcpAppAPI.listMCPServerTools(server, MCP_DISCOVERY_PAGE_SIZE, pageToken),
 						MCP_DISCOVERY_MAX_PAGES
 					),
 					collectAllPages(
-						pageToken => mcpManagementAPI.listMCPServerResources(server, MCP_DISCOVERY_PAGE_SIZE, pageToken),
+						pageToken => mcpAppAPI.listMCPServerResources(server, MCP_DISCOVERY_PAGE_SIZE, pageToken),
 						MCP_DISCOVERY_MAX_PAGES
 					),
 					collectAllPages(
-						pageToken => mcpManagementAPI.listMCPServerResourceTemplates(server, MCP_DISCOVERY_PAGE_SIZE, pageToken),
+						pageToken => mcpAppAPI.listMCPServerResourceTemplates(server, MCP_DISCOVERY_PAGE_SIZE, pageToken),
 						MCP_DISCOVERY_MAX_PAGES
 					),
 					collectAllPages(
-						pageToken => mcpManagementAPI.listMCPServerPrompts(server, MCP_DISCOVERY_PAGE_SIZE, pageToken),
+						pageToken => mcpAppAPI.listMCPServerPrompts(server, MCP_DISCOVERY_PAGE_SIZE, pageToken),
 						MCP_DISCOVERY_MAX_PAGES
 					),
 				]);
@@ -591,7 +592,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 					return [server, next] as const;
 				})
 			);
-			const views = await mcpManagementAPI.getMCPServersForRuntimeServers(servers);
+			const views = await mcpAppAPI.getMCPServersForRuntimeServers(servers);
 			if (!mountedRef.current || lifetime !== lifetimeRef.current) {
 				return;
 			}
@@ -634,7 +635,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 			});
 
 			try {
-				const runtime = await mcpManagementAPI.refreshMCPServer(server);
+				const runtime = await mcpAppAPI.refreshMCPServer(server);
 
 				if (mountedRef.current) {
 					patchOption(server, { runtime });
@@ -686,7 +687,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 					if (observeOnly) {
 						return;
 					}
-					runtime = await mcpManagementAPI.connectMCPServer(server);
+					runtime = await mcpAppAPI.connectMCPServer(server);
 				}
 				if (signal.aborted || !mountedRef.current) {
 					return;
@@ -771,7 +772,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 		async (server: MCPRuntimeServerID) => {
 			connectionControllersRef.current.get(mcpServerKey(server))?.abort();
 			statusRequestsRef.current.set(server, (statusRequestsRef.current.get(server) ?? 0) + 1);
-			await mcpManagementAPI.disconnectMCPServer(server);
+			await mcpAppAPI.disconnectMCPServer(server);
 			await refreshServerStatus(server);
 		},
 		[refreshServerStatus]
@@ -781,7 +782,7 @@ export function useComposerMCP(catalogRequested: boolean): UseComposerMCPResult 
 		async (server: MCPRuntimeServerID) => {
 			connectionControllersRef.current.get(mcpServerKey(server))?.abort();
 			statusRequestsRef.current.set(server, (statusRequestsRef.current.get(server) ?? 0) + 1);
-			await mcpManagementAPI.cancelMCPServerAuthorization(server);
+			await mcpAppAPI.cancelMCPServerAuthorization(server);
 			await refreshServerStatus(server);
 		},
 		[refreshServerStatus]

@@ -7,8 +7,6 @@ import { throwIfAborted } from '@/lib/async_utils';
 import { useAsyncResource } from '@/hooks/use_async_resource';
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import { mcpManagementAPI } from '@/apis/baseapi';
-
 import { Loader } from '@/components/loader';
 import {
 	ManagementModalBody,
@@ -22,6 +20,7 @@ import { ModalHeader } from '@/components/modal/modal_header';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { MCPServerSetupView, MCPSetupSubmissionValue } from '@/appsdk/mcps/mcp';
+import { mcpManagementAPI } from '@/appsdk/managementapi';
 import { MCPInputKind } from '@/appsdk/mcps/mcp';
 
 interface MCPInstallationSetupModalProps {

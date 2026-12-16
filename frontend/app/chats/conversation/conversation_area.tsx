@@ -51,6 +51,7 @@ import type { ChatTabState, PendingChatSubmission } from '@/chats/tabs/tabs_mode
 import type { WorkflowSessionCommandRetry } from '@/chats/workflowsession/command_dispatch';
 import type { ManualActionPlan } from '@/chats/workflowsession/manual_action_plan';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
+import { workflowSessionAppAPI } from '@/appsdk/appapi';
 import { MCPExecutionMode } from '@/appsdk/mcps/mcp';
 import { RoleEnum, Status } from '@/appsdk/models/inference';
 import { ModelDefaultField } from '@/appsdk/models/model';
@@ -1268,7 +1269,7 @@ function ConversationAreaInner(
 
 		let current = true;
 
-		void workflowSessionManagementAPI
+		void workflowSessionAppAPI
 			.getWorkflowEntryDescription({ sessionID })
 			.then(entry => {
 				if (current) {
@@ -1748,7 +1749,7 @@ function ConversationAreaInner(
 				turnID,
 			});
 			revealComposerAndInvoke(activeTabId, input => {
-				void workflowSessionManagementAPI.getTurnSnapshot(turnID).then(snapshot => {
+				void workflowSessionAppAPI.getTurnSnapshot(turnID).then(snapshot => {
 					if (snapshot.base.sessionID !== tab.sessionID || snapshot.base.turn.id !== turnID) {
 						return;
 					}
@@ -1893,8 +1894,8 @@ function ConversationAreaInner(
 			}
 
 			const [snapshot, entry] = await Promise.all([
-				workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID),
-				workflowSessionManagementAPI.getWorkflowEntryDescription({ sessionID: tab.sessionID }),
+				workflowSessionAppAPI.getSessionSnapshot(tab.sessionID),
+				workflowSessionAppAPI.getWorkflowEntryDescription({ sessionID: tab.sessionID }),
 			]);
 			const presentation = snapshot.presentation.executions.find(candidate => candidate.executionID === executionID);
 			const result = presentation?.result;
@@ -1984,7 +1985,7 @@ function ConversationAreaInner(
 
 			const attempts = waitForApprovalTransition ? MANUAL_ACTION_READY_RETRY_COUNT : 1;
 			for (let attempt = 0; attempt < attempts; attempt += 1) {
-				const snapshot = await workflowSessionManagementAPI.getTurnSnapshot(turnID);
+				const snapshot = await workflowSessionAppAPI.getTurnSnapshot(turnID);
 				if (snapshot.base.sessionID !== tab.sessionID || snapshot.base.turn.id !== turnID) {
 					throw new Error('The Tool calls do not belong to the owning conversation.');
 				}
@@ -2020,11 +2021,11 @@ function ConversationAreaInner(
 				tab.sessionID,
 				`turn:${turnID}:calls:${executableCallIDs.toSorted().join(',')}:continue:${continueTurn}`,
 				command.meta.id,
-				() => workflowSessionManagementAPI.executeCalls(command)
+				() => workflowSessionAppAPI.executeCalls(command)
 			);
 
 			await executeCommandRetry(retained, continueTurn ? 'Execute Tool calls and continue' : 'Execute Tool calls');
-			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
+			await workflowSessionAppAPI.refreshSession(tab.sessionID);
 		},
 		[executeCommandRetry, retainWorkflowSessionOperation, tabsRef]
 	);
@@ -2047,7 +2048,7 @@ function ConversationAreaInner(
 
 			const attempts = waitForApprovalTransition ? MANUAL_ACTION_READY_RETRY_COUNT : 1;
 			for (let attempt = 0; attempt < attempts; attempt += 1) {
-				const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+				const snapshot = await workflowSessionAppAPI.getSessionSnapshot(tab.sessionID);
 				const execution = snapshot.workflow.executions.find(candidate => candidate.id === executionID);
 				const presentation = snapshot.presentation.executions.find(candidate => candidate.executionID === executionID);
 
@@ -2091,11 +2092,11 @@ function ConversationAreaInner(
 				tab.sessionID,
 				`execution:${execution.id}:work-items:${executableWorkItemIDs.toSorted().join(',')}:execute`,
 				command.meta.id,
-				() => workflowSessionManagementAPI.executeWorkItems(command)
+				() => workflowSessionAppAPI.executeWorkItems(command)
 			);
 
 			await executeCommandRetry(retained, 'Execute Workflow steps');
-			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
+			await workflowSessionAppAPI.refreshSession(tab.sessionID);
 		},
 		[executeCommandRetry, retainWorkflowSessionOperation, tabsRef]
 	);
@@ -2115,11 +2116,11 @@ function ConversationAreaInner(
 			});
 			if (retry) {
 				await executeCommandRetry(retry, 'Publish execution result');
-				await workflowSessionManagementAPI.refreshSession(tab.sessionID);
+				await workflowSessionAppAPI.refreshSession(tab.sessionID);
 				return;
 			}
 
-			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+			const snapshot = await workflowSessionAppAPI.getSessionSnapshot(tab.sessionID);
 			const presentation = snapshot.presentation.executions.find(candidate => candidate.executionID === executionID);
 			const execution = snapshot.workflow.executions.find(candidate => candidate.id === executionID);
 
@@ -2150,7 +2151,7 @@ function ConversationAreaInner(
 				command,
 			});
 			await executeCommandRetry(retryCommand, 'Publish execution result');
-			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
+			await workflowSessionAppAPI.refreshSession(tab.sessionID);
 		},
 		[activeTabId, executeCommandRetry, tabsRef]
 	);
@@ -2188,7 +2189,7 @@ function ConversationAreaInner(
 				throw new Error('This historical Tool call has no active command target.');
 			}
 
-			const snapshot = await workflowSessionManagementAPI.getTurnSnapshot(owner.turnID);
+			const snapshot = await workflowSessionAppAPI.getTurnSnapshot(owner.turnID);
 			if (snapshot.base.sessionID !== owner.sessionID) {
 				throw new Error('The Tool call does not belong to the owning conversation.');
 			}
@@ -2213,10 +2214,10 @@ function ConversationAreaInner(
 					sessionID,
 					`turn:${turnID}:tool:${callID}:retry`,
 					command.meta.id,
-					() => workflowSessionManagementAPI.retryCall(command)
+					() => workflowSessionAppAPI.retryCall(command)
 				);
 				await executeCommandRetry(retained, 'Retry Tool call');
-				await workflowSessionManagementAPI.refreshSession(sessionID);
+				await workflowSessionAppAPI.refreshSession(sessionID);
 			}),
 		[executeCommandRetry, retainWorkflowSessionOperation, turnCommandForToolCall]
 	);
@@ -2235,10 +2236,10 @@ function ConversationAreaInner(
 					sessionID,
 					`turn:${turnID}:tool:${callID}:skip`,
 					command.meta.id,
-					() => workflowSessionManagementAPI.skipCall(command)
+					() => workflowSessionAppAPI.skipCall(command)
 				);
 				await executeCommandRetry(retained, 'Resolve Tool call');
-				await workflowSessionManagementAPI.refreshSession(sessionID);
+				await workflowSessionAppAPI.refreshSession(sessionID);
 			}),
 		[executeCommandRetry, retainWorkflowSessionOperation, turnCommandForToolCall]
 	);
@@ -2258,10 +2259,10 @@ function ConversationAreaInner(
 					sessionID,
 					`turn:${turnID}:tool:${callID}:error`,
 					command.meta.id,
-					() => workflowSessionManagementAPI.completeCallAsError(command)
+					() => workflowSessionAppAPI.completeCallAsError(command)
 				);
 				await executeCommandRetry(retained, 'Use Tool failure as error');
-				await workflowSessionManagementAPI.refreshSession(sessionID);
+				await workflowSessionAppAPI.refreshSession(sessionID);
 			}),
 		[executeCommandRetry, retainWorkflowSessionOperation, turnCommandForToolCall]
 	);
@@ -2293,7 +2294,7 @@ function ConversationAreaInner(
 				sessionID,
 				`turn:${turnID}:continuation:discard-app-context`,
 				command.meta.id,
-				() => workflowSessionManagementAPI.updateContinuationInput(command)
+				() => workflowSessionAppAPI.updateContinuationInput(command)
 			);
 			await executeCommandRetry(retained, 'Discard staged App context');
 		});
@@ -2322,7 +2323,7 @@ function ConversationAreaInner(
 					sessionID,
 					`turn:${turnID}:automation`,
 					command.meta.id,
-					() => workflowSessionManagementAPI.setAutomationHold(command)
+					() => workflowSessionAppAPI.setAutomationHold(command)
 				);
 				await executeCommandRetry(retained, enabled ? 'Hold automatic Tools' : 'Resume automatic Tools');
 			}),
@@ -2357,7 +2358,7 @@ function ConversationAreaInner(
 			}
 
 			try {
-				const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+				const snapshot = await workflowSessionAppAPI.getSessionSnapshot(tab.sessionID);
 				const subjectKey = `destinations:${workflowSelectionKey(selection)}`;
 				const retained =
 					findWorkflowSessionCommandRetry({
@@ -2382,7 +2383,7 @@ function ConversationAreaInner(
 					});
 
 				await executeCommandRetry(retained, 'Save execution destinations');
-				await workflowSessionManagementAPI.refreshSession(tab.sessionID);
+				await workflowSessionAppAPI.refreshSession(tab.sessionID);
 				return true;
 			} catch (error) {
 				setSessionActionErrorState({
@@ -2414,7 +2415,7 @@ function ConversationAreaInner(
 				return;
 			}
 
-			const turnSnapshot = await workflowSessionManagementAPI.getTurnSnapshot(selected.id);
+			const turnSnapshot = await workflowSessionAppAPI.getTurnSnapshot(selected.id);
 			if (turnSnapshot.base.sessionID !== tab.sessionID || turnSnapshot.base.turn.id !== selected.id) {
 				return;
 			}
@@ -2430,7 +2431,7 @@ function ConversationAreaInner(
 				tab.sessionID,
 				`turn:${turn.id}:cancel`,
 				command.meta.id,
-				() => workflowSessionManagementAPI.cancelTurn(command)
+				() => workflowSessionAppAPI.cancelTurn(command)
 			);
 			await executeCommandRetry(retained, 'Cancel response');
 		},
@@ -2464,7 +2465,7 @@ function ConversationAreaInner(
 				tab.sessionID,
 				`execution:${execution.id}:cancel`,
 				command.meta.id,
-				() => workflowSessionManagementAPI.cancelExecution(command)
+				() => workflowSessionAppAPI.cancelExecution(command)
 			);
 			await executeCommandRetry(retained, 'Cancel execution');
 		},
@@ -2519,7 +2520,7 @@ function ConversationAreaInner(
 				throw new Error('The current response is unavailable.');
 			}
 
-			const snapshot = await workflowSessionManagementAPI.getTurnSnapshot(requestedTurnID);
+			const snapshot = await workflowSessionAppAPI.getTurnSnapshot(requestedTurnID);
 			const turnID = snapshot.base.turn.id;
 			if (snapshot.base.sessionID !== tab.sessionID || turnID !== requestedTurnID) {
 				throw new Error('The response does not belong to this conversation.');
@@ -2545,7 +2546,7 @@ function ConversationAreaInner(
 						: workflowSessionManagementAPI.pauseTurn(command)
 			);
 			await executeCommandRetry(retained, turn.controls.paused ? 'Resume response' : 'Pause response');
-			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
+			await workflowSessionAppAPI.refreshSession(tab.sessionID);
 		},
 		[activeTabId, activeTurn?.id, executeCommandRetry, retainWorkflowSessionOperation, tabsRef]
 	);
@@ -2632,7 +2633,7 @@ function ConversationAreaInner(
 		async (action: WorkflowSessionReviewAction) => {
 			if (action.owner === WorkflowSessionReviewOwner.Turn) {
 				const { item } = action;
-				const snapshot = await workflowSessionManagementAPI.getTurnSnapshot(item.turnID);
+				const snapshot = await workflowSessionAppAPI.getTurnSnapshot(item.turnID);
 				if (snapshot.base.sessionID !== item.sessionID) {
 					throw new Error('The request does not belong to the owning conversation.');
 				}
@@ -2655,7 +2656,7 @@ function ConversationAreaInner(
 			}
 
 			const { item } = action;
-			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(item.sessionID);
+			const snapshot = await workflowSessionAppAPI.getSessionSnapshot(item.sessionID);
 			const execution = snapshot.workflow.executions.find(candidate => candidate.id === item.executionID);
 			if (!execution) {
 				throw new Error('The Workflow execution is unavailable.');
@@ -2877,7 +2878,7 @@ function ConversationAreaInner(
 			}
 
 			await executeCommandRetry(retained, 'Resolve response request');
-			await workflowSessionManagementAPI.refreshSession(item.sessionID);
+			await workflowSessionAppAPI.refreshSession(item.sessionID);
 		},
 		[executeCommandRetry]
 	);
@@ -2888,7 +2889,7 @@ function ConversationAreaInner(
 			throw new Error('The owning conversation is unavailable.');
 		}
 
-		const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+		const snapshot = await workflowSessionAppAPI.getSessionSnapshot(tab.sessionID);
 		const closing = snapshot.closing;
 		if (!closing?.retryable) {
 			throw new Error('Deletion cannot be retried yet.');
@@ -2923,7 +2924,7 @@ function ConversationAreaInner(
 		})();
 
 		await executeCommandRetry(retained, 'Retry deletion');
-		await workflowSessionManagementAPI.refreshSession(tab.sessionID);
+		await workflowSessionAppAPI.refreshSession(tab.sessionID);
 	}, [activeTabId, executeCommandRetry, tabsRef]);
 
 	const retryWorkflowWorkItem = useCallback(
@@ -2933,7 +2934,7 @@ function ConversationAreaInner(
 				throw new Error('The owning conversation is unavailable.');
 			}
 
-			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+			const snapshot = await workflowSessionAppAPI.getSessionSnapshot(tab.sessionID);
 			const execution = snapshot.workflow.executions.find(candidate => candidate.id === item.executionID);
 
 			if (!execution) {
@@ -2951,7 +2952,7 @@ function ConversationAreaInner(
 				tab.sessionID,
 				`execution:${execution.id}:work-item:${item.workItemID}:retry`,
 				command.meta.id,
-				() => workflowSessionManagementAPI.retryWorkItem(command)
+				() => workflowSessionAppAPI.retryWorkItem(command)
 			);
 			await executeCommandRetry(retained, 'Retry Workflow step');
 		},
@@ -2965,7 +2966,7 @@ function ConversationAreaInner(
 				throw new Error('The owning conversation is unavailable.');
 			}
 
-			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+			const snapshot = await workflowSessionAppAPI.getSessionSnapshot(tab.sessionID);
 			const selection = snapshot.selection
 				? {
 						workflow: snapshot.selection.workflow,
@@ -3000,7 +3001,7 @@ function ConversationAreaInner(
 				});
 
 			await executeCommandRetry(retained, 'Register workflow trigger');
-			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
+			await workflowSessionAppAPI.refreshSession(tab.sessionID);
 		},
 		[activeTabId, executeCommandRetry, tabsRef]
 	);
@@ -3012,7 +3013,7 @@ function ConversationAreaInner(
 				throw new Error('The owning conversation is unavailable.');
 			}
 
-			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+			const snapshot = await workflowSessionAppAPI.getSessionSnapshot(tab.sessionID);
 			const subjectKey = `state:${triggerID}:${state}`;
 			const retained =
 				findWorkflowSessionCommandRetry({
@@ -3033,7 +3034,7 @@ function ConversationAreaInner(
 				});
 
 			await executeCommandRetry(retained, 'Update workflow trigger');
-			await workflowSessionManagementAPI.refreshSession(tab.sessionID);
+			await workflowSessionAppAPI.refreshSession(tab.sessionID);
 		},
 		[activeTabId, executeCommandRetry, tabsRef]
 	);
@@ -3045,7 +3046,7 @@ function ConversationAreaInner(
 				throw new Error('The owning conversation is unavailable.');
 			}
 
-			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+			const snapshot = await workflowSessionAppAPI.getSessionSnapshot(tab.sessionID);
 			const subjectKey = `remove:${triggerID}`;
 			const retained =
 				findWorkflowSessionCommandRetry({
@@ -3200,13 +3201,13 @@ function ConversationAreaInner(
 				throw new Error('The owning conversation is unavailable.');
 			}
 
-			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+			const snapshot = await workflowSessionAppAPI.getSessionSnapshot(tab.sessionID);
 			const execution = snapshot.workflow.executions.find(candidate => candidate.id === executionID);
 			if (!execution?.origin) {
 				throw new Error('The accepted execution settings are unavailable.');
 			}
 
-			const entry = await workflowSessionManagementAPI.getWorkflowEntryDescription({
+			const entry = await workflowSessionAppAPI.getWorkflowEntryDescription({
 				sessionID: tab.sessionID,
 			});
 
@@ -3225,7 +3226,7 @@ function ConversationAreaInner(
 				throw new Error('The owning conversation is unavailable.');
 			}
 
-			const snapshot = await workflowSessionManagementAPI.getSessionSnapshot(tab.sessionID);
+			const snapshot = await workflowSessionAppAPI.getSessionSnapshot(tab.sessionID);
 			const execution = snapshot.workflow.executions.find(candidate => candidate.id === executionID);
 			const presentation = snapshot.presentation.executions.find(candidate => candidate.executionID === executionID);
 			if (!execution?.origin || !presentation?.invocation) {
@@ -3244,7 +3245,7 @@ function ConversationAreaInner(
 				},
 				...(execution.origin.bindings ? { bindings: execution.origin.bindings } : {}),
 			};
-			const entry = await workflowSessionManagementAPI.getWorkflowEntryDescription({
+			const entry = await workflowSessionAppAPI.getWorkflowEntryDescription({
 				sessionID: tab.sessionID,
 				selection: workflowSelection,
 			});

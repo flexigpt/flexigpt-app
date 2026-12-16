@@ -14,7 +14,6 @@ import { formatJSON } from '@/lib/jsonschema_utils';
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
 import type { ModelProviderManagementItem } from '@/apis/models/model_management';
-import { modelManagementAPI } from '@/apis/baseapi';
 
 import { Dropdown } from '@/components/dropdown';
 import { MANAGEMENT_MODAL_FORM_CLASS } from '@/components/managementui/management_class_consts';
@@ -36,6 +35,7 @@ import type {
 	ModelHeaderPatch,
 	ModelProviderDocument,
 } from '@/appsdk/models/model';
+import { modelManagementAPI } from '@/appsdk/managementapi';
 import { ModelArtifactType, ModelAuthenticationMode } from '@/appsdk/models/model';
 import { getProviderSDKOption } from '@/appsdk/models/provider_sdk';
 import { makeUniqueLogicalName, providerSDKDropdownItems } from '@/models/model_form_utils';

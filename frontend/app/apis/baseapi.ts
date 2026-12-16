@@ -82,7 +82,7 @@ export const textStoreAPI: ITextAppAPI = {
 };
 
 export const modelManagementAPI = new ModelManagementAPI();
-export const toolManagementAPI = new ToolManagementAPI();
+const toolManagementAPI = new ToolManagementAPI();
 export const mcpManagementAPI = new MCPManagementAPI(toolManagementAPI, modelManagementAPI);
 export const agentManagementAPI = new AgentManagementAPI();
 export const workspaceManagementAPI = new WorkspaceManagementAPI(toolManagementAPI, modelManagementAPI);

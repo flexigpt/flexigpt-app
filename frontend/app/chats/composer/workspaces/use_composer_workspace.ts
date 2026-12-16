@@ -4,8 +4,6 @@ import { throwIfAborted } from '@/lib/async_utils';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
-import { workspaceManagementAPI } from '@/apis/baseapi';
-
 import type { ArtifactRef, CapabilityOccurrence } from '@/appsdk/artifacts/artifact';
 import type { ArtifactOverride, WorkspaceSelectionIntent } from '@/appsdk/sessions/base';
 import type { MCPServerOverride } from '@/appsdk/sessions/base_mcp';
@@ -18,7 +16,10 @@ import type {
 	WorkspaceRuntimePlan,
 	WorkspaceSkill,
 } from '@/appsdk/workspaces/workspace';
+import { workspaceAppAPI } from '@/appsdk/appapi';
 import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
+import { workspaceManagementAPI } from '@/appsdk/managementapi';
+import { workspaceManagementPageAPI } from '@/appsdk/managementpageapi';
 import { SessionCollectionOverrideMode } from '@/appsdk/sessions/base_core';
 import { WorkspaceInsertTarget } from '@/appsdk/workspaces/workspace';
 import { workspaceDisplayName } from '@/workspaces/workspace_presentation';
@@ -300,7 +301,7 @@ export function useComposerWorkspace({
 	getCurrentActiveSkillRefs,
 }: UseComposerWorkspaceArgs): ComposerWorkspaceController {
 	const loadDirectories = useCallback(async (signal: AbortSignal) => {
-		const directories = await workspaceManagementAPI.listComposerWorkspaceDirectories();
+		const directories = await workspaceAppAPI.listComposerWorkspaceDirectories();
 		throwIfAborted(signal);
 
 		return directories;
@@ -363,7 +364,7 @@ export function useComposerWorkspace({
 			setSelectionError(null);
 
 			try {
-				const nextPlan = await workspaceManagementAPI.resolveWorkspaceRuntimePlan(workspaceRefOf(candidate), {
+				const nextPlan = await workspaceAppAPI.resolveWorkspaceRuntimePlan(workspaceRefOf(candidate), {
 					requireComplete: false,
 				});
 				if (requestVersion.current !== version) {
@@ -409,7 +410,7 @@ export function useComposerWorkspace({
 	);
 
 	const refreshWorkspaces = useCallback(async () => {
-		workspaceManagementAPI.invalidateComposerWorkspaceCatalog();
+		await workspaceManagementPageAPI.loadManagementPage();
 
 		try {
 			await reloadOrThrow();
@@ -450,7 +451,7 @@ export function useComposerWorkspace({
 			let candidate = candidateForRef(candidatesFor(nextDirectories), nextSelection.workspace);
 
 			if (!candidate) {
-				nextDirectories = await workspaceManagementAPI.listComposerWorkspaceDirectories();
+				nextDirectories = await workspaceAppAPI.listComposerWorkspaceDirectories();
 				if (requestVersion.current !== version) {
 					return;
 				}
@@ -487,7 +488,7 @@ export function useComposerWorkspace({
 			});
 
 			if (!candidate) {
-				nextDirectories = await workspaceManagementAPI.listComposerWorkspaceDirectories(true);
+				nextDirectories = await workspaceAppAPI.listComposerWorkspaceDirectories(true);
 				if (requestVersion.current !== version) {
 					return;
 				}

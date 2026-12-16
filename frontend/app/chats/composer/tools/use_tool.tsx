@@ -2,13 +2,13 @@ import { useCallback } from 'react';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
-import { toolManagementAPI } from '@/apis/baseapi';
-
 import type { UIToolCatalogEntry } from '@/appsdk/uispec/ui_tool';
+import { toolAppAPI } from '@/appsdk/appapi';
+import { toolManagementPageAPI } from '@/appsdk/managementpageapi';
 
 export function useTools() {
 	const load = useCallback(async (_signal: AbortSignal): Promise<UIToolCatalogEntry[]> => {
-		return toolManagementAPI.listComposerSelectableTools();
+		return toolAppAPI.listComposerSelectableTools();
 	}, []);
 
 	const resource = useAsyncResource(load, {
@@ -16,7 +16,7 @@ export function useTools() {
 	});
 
 	const refresh = useCallback(() => {
-		toolManagementAPI.invalidateComposerSelectableTools();
+		void toolManagementPageAPI.refreshToolCatalog();
 		return resource.reloadOrThrow();
 	}, [resource]);
 

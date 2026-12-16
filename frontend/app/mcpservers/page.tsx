@@ -4,7 +4,7 @@ import { FiPlus, FiSettings } from 'react-icons/fi';
 import { mapWithConcurrency } from '@/lib/async_utils';
 import { getErrorMessage } from '@/lib/error_utils';
 
-import { backendAPI, mcpManagementAPI } from '@/apis/baseapi';
+import { backendAPI } from '@/apis/baseapi';
 import { getAuthMode, isServerOperational, requireMCPRuntimeServerID } from '@/apis/mcps/mcp_management';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
@@ -26,7 +26,9 @@ import type {
 	MCPSettings,
 	MCPSetupSubmissionValue,
 } from '@/appsdk/mcps/mcp';
+import { mcpAppAPI } from '@/appsdk/appapi';
 import { artifactRefKey } from '@/appsdk/artifacts/artifact';
+import { mcpManagementAPI } from '@/appsdk/managementapi';
 import { MCPAuthHealthState, MCPHTTPAuthMode, MCPServerStatus } from '@/appsdk/mcps/mcp';
 import { MCPOAuthAuthorizationModal } from '@/mcpservers/mcp_oauth_authorization_modal';
 import { MCPPluginCard } from '@/mcpservers/mcp_plugin_card';
@@ -516,7 +518,7 @@ export default function MCPServersPage() {
 			markServerConnecting(server);
 
 			try {
-				const snapshot = await mcpManagementAPI.connectMCPServer(runtimeServerID);
+				const snapshot = await mcpAppAPI.connectMCPServer(runtimeServerID);
 
 				applyRuntimeSnapshot(server, snapshot);
 
@@ -777,15 +779,15 @@ export default function MCPServersPage() {
 							}}
 							onConnectServer={handleConnectServer}
 							onDisconnectServer={async server => {
-								await mcpManagementAPI.disconnectMCPServer(requireMCPRuntimeServerID(server));
+								await mcpAppAPI.disconnectMCPServer(requireMCPRuntimeServerID(server));
 								await refreshSingleServer(server);
 							}}
 							onRefreshServer={async server => {
-								await mcpManagementAPI.refreshMCPServer(requireMCPRuntimeServerID(server));
+								await mcpAppAPI.refreshMCPServer(requireMCPRuntimeServerID(server));
 								await refreshSingleServer(server);
 							}}
 							onCancelOAuth={async server => {
-								await mcpManagementAPI.cancelMCPServerAuthorization(requireMCPRuntimeServerID(server));
+								await mcpAppAPI.cancelMCPServerAuthorization(requireMCPRuntimeServerID(server));
 								await refreshSingleServer(server);
 							}}
 							onRequestOAuthAuthorization={server => {
@@ -887,7 +889,7 @@ export default function MCPServersPage() {
 							return;
 						}
 
-						await mcpManagementAPI.cancelMCPServerAuthorization(requireMCPRuntimeServerID(selectedOAuth.server));
+						await mcpAppAPI.cancelMCPServerAuthorization(requireMCPRuntimeServerID(selectedOAuth.server));
 						await refreshSingleServer(selectedOAuth.server);
 						setOAuthTarget(null);
 					}}

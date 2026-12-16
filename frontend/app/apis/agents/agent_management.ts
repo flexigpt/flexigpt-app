@@ -93,10 +93,6 @@ function capabilityTargetArtifactRef(
 	return target?.artifact;
 }
 
-export function agentArtifactRef(agent: AgentView): ArtifactRef {
-	return agent.ref;
-}
-
 export function agentPluginKey(plugin: PluginListItem): string {
 	return artifactRefKey(pluginRef(plugin));
 }

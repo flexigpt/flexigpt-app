@@ -17,7 +17,7 @@ import {
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
 import type { SkillManagementPresentation } from '@/apis/skills/skill_management';
-import { backendAPI, skillManagementAPI } from '@/apis/baseapi';
+import { backendAPI } from '@/apis/baseapi';
 import {
 	canManageSkillPlugin,
 	canWriteSkillPlugin,
@@ -45,6 +45,7 @@ import type { StoreSkillListItem } from '@/appsdk/skills/skill';
 import type { ManagedSkillEditorMode, ManagedSkillEditorSeed } from '@/skills/skill_add_edit_modal';
 import type { SkillManagementFilter } from '@/skills/skill_management_utils';
 import { ArtifactState } from '@/appsdk/artifacts/artifact';
+import { skillManagementAPI } from '@/appsdk/managementapi';
 import { ManagedSkillEditorModal } from '@/skills/skill_add_edit_modal';
 import { SkillDetailsModal } from '@/skills/skill_details_modal';
 import { skillDetailsSubjectFromStoreSkill } from '@/skills/skill_details_subject';

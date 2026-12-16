@@ -11,7 +11,6 @@ import {
 	mcpManagementAPI,
 	modelManagementAPI,
 	skillManagementAPI,
-	toolManagementAPI,
 	workspaceManagementAPI,
 } from '@/apis/baseapi';
 
@@ -19,6 +18,7 @@ import { PageFrame } from '@/components/page_frame';
 
 import type { ConversationAreaHandle } from '@/chats/conversation/conversation_area';
 import type { ConversationSearchHandle } from '@/chats/search/conversation_search';
+import { toolManagementPageAPI } from '@/appsdk/managementpageapi';
 import { ConversationArea } from '@/chats/conversation/conversation_area';
 import {
 	parseChatWorkflowStarterSearchParams,
@@ -90,7 +90,7 @@ export default function ChatsPage() {
 
 	useEffect(() => {
 		return () => {
-			toolManagementAPI.invalidateComposerSelectableTools();
+			void toolManagementPageAPI.refreshToolCatalog();
 			skillManagementAPI.invalidateComposerSkillsCatalog();
 			agentManagementAPI.invalidateAgentCatalog();
 			mcpManagementAPI.invalidateComposerMCPDeclarations();
