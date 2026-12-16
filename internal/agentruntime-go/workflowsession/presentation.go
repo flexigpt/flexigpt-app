@@ -119,23 +119,22 @@ type WorkflowExecutionResultPresentation struct {
 }
 
 type WorkflowExecutionPresentation struct {
-	ExecutionID            ExecutionID                          `json:"executionID"`
-	Revision               basesession.Revision                 `json:"revision"`
-	State                  ExecutionState                       `json:"state"`
-	Workflow               *WorkflowExecutionDisplay            `json:"workflow,omitempty"`
-	Invocation             *WorkflowInvocation                  `json:"invocation,omitempty"`
-	Foreground             bool                                 `json:"foreground"`
-	ConversationScope      string                               `json:"conversationScope"`
-	ReplacementMessageID   basesession.MessageID                `json:"replacementMessageID,omitempty"`
-	ReplacementExecutionID ExecutionID                          `json:"replacementExecutionID,omitempty"`
-	Progress               WorkflowExecutionProgress            `json:"progress"`
-	WorkItems              []WorkflowWorkItemPresentation       `json:"workItems"`
-	Result                 *WorkflowExecutionResultPresentation `json:"result,omitempty"`
-	Publications           []ConversationPublicationProjection  `json:"publications,omitempty"`
-	Actions                []WorkflowActionDescriptor           `json:"actions"`
-	Outcome                *ExecutionOutcome                    `json:"outcome,omitempty"`
-	CreatedAt              time.Time                            `json:"createdAt"`
-	UpdatedAt              time.Time                            `json:"updatedAt"`
+	ExecutionID          ExecutionID                          `json:"executionID"`
+	Revision             basesession.Revision                 `json:"revision"`
+	State                ExecutionState                       `json:"state"`
+	Workflow             *WorkflowExecutionDisplay            `json:"workflow,omitempty"`
+	Invocation           *WorkflowInvocation                  `json:"invocation,omitempty"`
+	Foreground           bool                                 `json:"foreground"`
+	ConversationScope    string                               `json:"conversationScope"`
+	ReplacementMessageID basesession.MessageID                `json:"replacementMessageID,omitempty"`
+	Progress             WorkflowExecutionProgress            `json:"progress"`
+	WorkItems            []WorkflowWorkItemPresentation       `json:"workItems"`
+	Result               *WorkflowExecutionResultPresentation `json:"result,omitempty"`
+	Publications         []ConversationPublicationProjection  `json:"publications,omitempty"`
+	Actions              []WorkflowActionDescriptor           `json:"actions"`
+	Outcome              *ExecutionOutcome                    `json:"outcome,omitempty"`
+	CreatedAt            time.Time                            `json:"createdAt"`
+	UpdatedAt            time.Time                            `json:"updatedAt"`
 }
 
 type TriggerSchedulePresentation struct {
@@ -298,10 +297,7 @@ func BuildExecutionPresentation(
 	}
 
 	if execution.Origin != nil {
-		output.Foreground = execution.Origin.Foreground &&
-			execution.SupersededByExecutionID == ""
-		output.ReplacementMessageID = execution.Origin.ReplacesMessageID
-		output.ReplacementExecutionID = execution.Origin.ReplacesExecutionID
+		output.Foreground = execution.Origin.Foreground
 		if execution.Origin.Invocation != nil {
 			value := jsonutil.CloneJSONInValue(*execution.Origin.Invocation)
 			output.Invocation = &value

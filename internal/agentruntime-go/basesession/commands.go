@@ -1796,8 +1796,6 @@ func (r *Runtime) EditAndResend(
 		conversationEpoch Revision
 		defaults          SessionConfiguration
 		persistConf       bool
-		toolResults       []ToolResult
-		carryErr          error
 		messages          []ConversationMessage
 		turnID            TurnID
 		operationID       ModelOperationID
@@ -1816,7 +1814,7 @@ func (r *Runtime) EditAndResend(
 
 	sessionValue := r.sessions[command.SessionID]
 	if sessionValue != nil &&
-		(hasUserInput(command.Input) || len(command.CarryForwardToolResultIDs) != 0) &&
+		hasUserInput(command.Input) &&
 		expectedEditSessionRevisionMessage(
 			sessionValue,
 			command.Meta.ExpectedSessionRevision,
@@ -1850,10 +1848,6 @@ func (r *Runtime) EditAndResend(
 			snapshot.input.MessageID = snapshot.messageID
 			snapshot.input.MessageCreatedAt = snapshot.messageCreatedAt
 			snapshot.persistConf = command.Defaults != nil
-			snapshot.toolResults, snapshot.carryErr = carryForwardToolResults(
-				replaced.ToolResults,
-				command.CarryForwardToolResultIDs,
-			)
 			if command.Defaults != nil {
 				snapshot.defaults = jsonutil.CloneJSONInValue(*command.Defaults)
 			}
@@ -1866,7 +1860,7 @@ func (r *Runtime) EditAndResend(
 		preparationErr error
 		initial        initialModelOperation
 	)
-	if snapshot.ready && snapshot.carryErr == nil {
+	if snapshot.ready {
 		prepared, preparationErr = r.prepareSubmission(
 			ctx,
 			command.SessionID,
@@ -1885,7 +1879,7 @@ func (r *Runtime) EditAndResend(
 				prepared.Defaults,
 				snapshot.messages,
 				prepared.Input,
-				snapshot.toolResults,
+				nil,
 			)
 		}
 	}
@@ -1930,7 +1924,7 @@ func (r *Runtime) EditAndResend(
 		r.mu.Unlock()
 		return &receipt, nil
 	}
-	if !hasUserInput(command.Input) && len(command.CarryForwardToolResultIDs) == 0 {
+	if !hasUserInput(command.Input) {
 		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
 			CommandID:       command.Meta.ID,
 			SessionID:       command.SessionID,
@@ -1979,16 +1973,6 @@ func (r *Runtime) EditAndResend(
 		r.mu.Unlock()
 		return &receipt, nil
 	}
-	if snapshot.carryErr != nil {
-		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
-			CommandID:       command.Meta.ID,
-			SessionID:       command.SessionID,
-			SessionRevision: sessionValue.Revision,
-			Message:         snapshot.carryErr.Error(),
-		})
-		r.mu.Unlock()
-		return &receipt, nil
-	}
 	if preparationErr != nil {
 		receipt := r.rejectReceiptLocked(command.Meta, fingerprint, CommandReceipt{
 			CommandID:          command.Meta.ID,
@@ -2008,9 +1992,16 @@ func (r *Runtime) EditAndResend(
 	}
 
 	previousSession := CloneSession(*sessionValue)
+	discardedMessages := conversationMessageIDSet(
+		sessionValue.Conversation.Messages[index:],
+	)
+	discardedAfter := sessionValue.Conversation.Messages[index].CreatedAt
 	replaceConversationSuffixLocked(sessionValue, index)
 	r.touchSessionLocked(sessionValue)
 
+	// This is a fresh operation preparation. The edited command's Defaults,
+	// tools, MCP selections, and attachment set are the only inputs used by
+	// the new branch. No prior ModelOperation preparation is reused.
 	effects := runtimeEffects{}
 	receipt, startErr := r.startTurnLocked(
 		sessionValue,
@@ -2033,47 +2024,17 @@ func (r *Runtime) EditAndResend(
 		return commandReceiptResult(rejected)
 	}
 
-	r.abandonSupersededConversationTurnsLocked(
+	r.discardConversationBranchTurnsLocked(
 		sessionValue,
+		discardedMessages,
+		discardedAfter,
 		receipt.TurnID,
-		command.Meta.ID,
-		"conversation branch was replaced by an edited user message",
 		&effects,
 	)
 
 	r.finishCommandLocked(command.Meta, fingerprint, receipt)
 	r.mu.Unlock()
 	return &receipt, r.flushEffects(ctx, effects)
-}
-
-func carryForwardToolResults(
-	available []ToolResult,
-	requested []ToolResultID,
-) ([]ToolResult, error) {
-	if len(requested) == 0 {
-		return nil, nil
-	}
-
-	want := make(map[ToolResultID]struct{}, len(requested))
-	for _, id := range requested {
-		if id == "" {
-			return nil, errors.New("carried Tool result identity is required")
-		}
-		want[id] = struct{}{}
-	}
-
-	output := make([]ToolResult, 0, len(want))
-	for _, result := range available {
-		if _, found := want[result.ID]; !found {
-			continue
-		}
-		output = append(output, result)
-		delete(want, result.ID)
-	}
-	if len(want) != 0 {
-		return nil, errors.New("carried Tool result does not belong to the message being replaced")
-	}
-	return output, nil
 }
 
 func (r *Runtime) beginCommandLocked(
@@ -3077,44 +3038,6 @@ func (r *Runtime) markTurnTerminalLocked(
 	outcome TurnOutcome,
 	effects *runtimeEffects,
 ) {
-	r.markTurnTerminalWithCheckpointLocked(
-		sessionValue,
-		turn,
-		commandID,
-		outcome,
-		effects,
-		true,
-	)
-}
-
-// markTurnTerminalWithoutCheckpointLocked is used by a larger atomic
-// conversation-replacement mutation. The enclosing edit checkpoint must
-// contain both the replacement input and the cancelled branch.
-func (r *Runtime) markTurnTerminalWithoutCheckpointLocked(
-	sessionValue *Session,
-	turn *Turn,
-	commandID CommandID,
-	outcome TurnOutcome,
-	effects *runtimeEffects,
-) {
-	r.markTurnTerminalWithCheckpointLocked(
-		sessionValue,
-		turn,
-		commandID,
-		outcome,
-		effects,
-		false,
-	)
-}
-
-func (r *Runtime) markTurnTerminalWithCheckpointLocked(
-	sessionValue *Session,
-	turn *Turn,
-	commandID CommandID,
-	outcome TurnOutcome,
-	effects *runtimeEffects,
-	checkpoint bool,
-) {
 	if turn.State.Terminal() {
 		return
 	}
@@ -3156,9 +3079,7 @@ func (r *Runtime) markTurnTerminalWithCheckpointLocked(
 		"",
 		outcome,
 	)
-	if checkpoint {
-		r.checkpointLocked(effects, eventKind, sessionValue, turn)
-	}
+	r.checkpointLocked(effects, eventKind, sessionValue, turn)
 
 	if skillID != "" {
 		effects.work = append(effects.work, runtimeWork{

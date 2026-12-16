@@ -1265,14 +1265,6 @@ func (r *Runtime) PublishExecutionResult(
 					Message:     "execution result is not terminal",
 				}, nil
 			}
-			if execution.SupersededByExecutionID != "" {
-				return &CommandReceipt{
-					CommandID:   command.Meta.ID,
-					SessionID:   session.ID,
-					ExecutionID: execution.ID,
-					Message:     "execution result was superseded by a conversation edit",
-				}, nil
-			}
 
 			value, valueErr := executionResultPublicationValue(*execution)
 			if valueErr != nil {

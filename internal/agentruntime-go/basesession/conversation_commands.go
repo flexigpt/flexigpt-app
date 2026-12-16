@@ -35,24 +35,22 @@ type PrepareConversationInputRequest struct {
 	Defaults *SessionConfiguration `json:"defaults,omitempty"`
 	// InvocationConfiguration applies only to this prepared interaction. It
 	// must not change durable Session defaults.
-	InvocationConfiguration   *SessionConfiguration `json:"invocationConfiguration,omitempty"`
-	Boundary                  *ConversationBoundary `json:"boundary,omitempty"`
-	ReplaceMessageID          MessageID             `json:"replaceMessageID,omitempty"`
-	CarryForwardToolResultIDs []ToolResultID        `json:"carryForwardToolResultIDs,omitempty"`
+	InvocationConfiguration *SessionConfiguration `json:"invocationConfiguration,omitempty"`
+	Boundary                *ConversationBoundary `json:"boundary,omitempty"`
+	ReplaceMessageID        MessageID             `json:"replaceMessageID,omitempty"`
 }
 
 // PreparedConversationInput contains no mutable attachment source references.
 // An orchestrator can retain it while durable Base admission is pending.
 type PreparedConversationInput struct {
-	SessionID                 SessionID            `json:"sessionID"`
-	Owner                     TurnOwner            `json:"owner"`
-	Boundary                  ConversationBoundary `json:"boundary"`
-	ResultBoundary            ConversationBoundary `json:"resultBoundary"`
-	Current                   ConversationMessage  `json:"current"`
-	Defaults                  SessionConfiguration `json:"defaults"`
-	PersistConfiguration      bool                 `json:"persistConfiguration"`
-	ReplaceMessageID          MessageID            `json:"replaceMessageID,omitempty"`
-	CarryForwardToolResultIDs []ToolResultID       `json:"carryForwardToolResultIDs,omitempty"`
+	SessionID            SessionID            `json:"sessionID"`
+	Owner                TurnOwner            `json:"owner"`
+	Boundary             ConversationBoundary `json:"boundary"`
+	ResultBoundary       ConversationBoundary `json:"resultBoundary"`
+	Current              ConversationMessage  `json:"current"`
+	Defaults             SessionConfiguration `json:"defaults"`
+	PersistConfiguration bool                 `json:"persistConfiguration"`
+	ReplaceMessageID     MessageID            `json:"replaceMessageID,omitempty"`
 }
 
 type AdmitConversationInputCommand struct {
@@ -244,7 +242,6 @@ func (r *Runtime) PrepareConversationInput(
 		defaults = *request.InvocationConfiguration
 	}
 	createdAt := r.now()
-	var results []ToolResult
 	if request.ReplaceMessageID != "" {
 		index := conversationMessageIndex(
 			session.Conversation.Messages,
@@ -259,32 +256,18 @@ func (r *Runtime) PrepareConversationInput(
 		}
 
 		replaced := session.Conversation.Messages[index]
-		var err error
-		results, err = carryForwardToolResults(
-			replaced.ToolResults,
-			request.CarryForwardToolResultIDs,
-		)
-		if err != nil {
-			r.mu.RUnlock()
-			return PreparedConversationInput{}, err
-		}
 		if !replaced.CreatedAt.IsZero() {
 			createdAt = replaced.CreatedAt
 		}
-	} else if len(request.CarryForwardToolResultIDs) != 0 {
-		r.mu.RUnlock()
-		return PreparedConversationInput{}, errors.New(
-			"carried Tool results require a replacement message",
-		)
 	}
 	r.mu.RUnlock()
 
 	input := request.Input
 	input.MessageID = request.MessageID
 	input.MessageCreatedAt = createdAt
-	if !hasUserInput(input) && len(results) == 0 {
+	if !hasUserInput(input) {
 		return PreparedConversationInput{}, errors.New(
-			"conversation input requires text, attachments, App context, or explicitly carried Tool results",
+			"conversation input requires text, attachments, or App context",
 		)
 	}
 
@@ -299,21 +282,20 @@ func (r *Runtime) PrepareConversationInput(
 	if err != nil {
 		return PreparedConversationInput{}, err
 	}
-	current := conversationMessageForUserInput(prepared.Input, results)
+	current := conversationMessageForUserInput(prepared.Input, nil)
 	current.InputOwner = &owner
 	if err := ValidateConversationMessage(current); err != nil {
 		return PreparedConversationInput{}, err
 	}
 
 	output := PreparedConversationInput{
-		SessionID:                 request.SessionID,
-		Owner:                     owner,
-		Boundary:                  boundary,
-		Current:                   current,
-		Defaults:                  prepared.Defaults,
-		PersistConfiguration:      prepared.PersistConfiguration,
-		ReplaceMessageID:          request.ReplaceMessageID,
-		CarryForwardToolResultIDs: request.CarryForwardToolResultIDs,
+		SessionID:            request.SessionID,
+		Owner:                owner,
+		Boundary:             boundary,
+		Current:              current,
+		Defaults:             prepared.Defaults,
+		PersistConfiguration: prepared.PersistConfiguration,
+		ReplaceMessageID:     request.ReplaceMessageID,
 	}
 	output.ResultBoundary = preparedConversationInputResultBoundary(output)
 	return output, nil
@@ -395,14 +377,6 @@ func (r *Runtime) AdmitConversationInput(
 						"replacement must identify a user conversation message",
 					)
 				}
-				results, err := carryForwardToolResults(
-					session.Conversation.Messages[replaceIndex].ToolResults,
-					prepared.CarryForwardToolResultIDs,
-				)
-				if err != nil {
-					return CommandReceipt{}, err
-				}
-				current.ToolResults = results
 			} else if conversationMessageIndex(
 				session.Conversation.Messages,
 				current.ID,
@@ -410,10 +384,10 @@ func (r *Runtime) AdmitConversationInput(
 				return CommandReceipt{}, errors.New(
 					"conversation message identity already exists",
 				)
-			} else if len(current.ToolResults) != 0 ||
-				len(prepared.CarryForwardToolResultIDs) != 0 {
+			}
+			if len(current.ToolResults) != 0 {
 				return CommandReceipt{}, errors.New(
-					"new conversation input cannot supply local Tool results",
+					"replacement conversation input cannot retain Tool results",
 				)
 			}
 			if !conversationMessageHasInput(current) {
@@ -423,21 +397,23 @@ func (r *Runtime) AdmitConversationInput(
 			}
 
 			if replaceIndex >= 0 {
+				discardedMessages := conversationMessageIDSet(
+					session.Conversation.Messages[replaceIndex:],
+				)
+				discardedAfter := session.Conversation.Messages[replaceIndex].CreatedAt
 				replaceConversationSuffixLocked(session, replaceIndex)
+				r.discardConversationBranchTurnsLocked(
+					session,
+					discardedMessages,
+					discardedAfter,
+					"",
+					effects,
+				)
 			}
 			if prepared.PersistConfiguration {
 				session.Defaults = prepared.Defaults
 			}
 			appendTurnConversationMessage(session, nil, current)
-			if replaceIndex >= 0 {
-				r.abandonSupersededConversationTurnsLocked(
-					session,
-					"",
-					command.Meta.ID,
-					"conversation branch was replaced by an edited user message",
-					effects,
-				)
-			}
 			r.touchSessionLocked(session)
 			r.recordSessionEventLocked(
 				effects,

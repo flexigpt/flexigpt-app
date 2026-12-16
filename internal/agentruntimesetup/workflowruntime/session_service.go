@@ -96,18 +96,17 @@ type WorkflowResultSourceReference struct {
 }
 
 type SubmitCommand struct {
-	Meta                      SessionCommandMeta                                   `json:"meta"`
-	SessionID                 basesession.SessionID                                `json:"sessionID"`
-	ExecutionID               workflowsessionRuntime.ExecutionID                   `json:"executionID,omitempty"`
-	Input                     SubmitInput                                          `json:"input"`
-	Configuration             *basesession.SessionConfiguration                    `json:"configuration,omitempty"`
-	Workflow                  *WorkflowSelectionRequest                            `json:"workflowSelection,omitempty"`
-	Bindings                  map[string]basesession.ArtifactSelection             `json:"bindings,omitempty"`
-	Limits                    *SubmitLimits                                        `json:"limits,omitempty"`
-	DestinationOverrides      []workflowsessionRuntime.WorkflowDestinationOverride `json:"destinationOverrides,omitempty"`
-	ReplaceMessageID          basesession.MessageID                                `json:"replaceMessageID,omitempty"`
-	CarryForwardToolResultIDs []basesession.ToolResultID                           `json:"carryForwardToolResultIDs,omitempty"`
-	ResultSource              *WorkflowResultSourceReference                       `json:"resultSource,omitempty"`
+	Meta                 SessionCommandMeta                                   `json:"meta"`
+	SessionID            basesession.SessionID                                `json:"sessionID"`
+	ExecutionID          workflowsessionRuntime.ExecutionID                   `json:"executionID,omitempty"`
+	Input                SubmitInput                                          `json:"input"`
+	Configuration        *basesession.SessionConfiguration                    `json:"configuration,omitempty"`
+	Workflow             *WorkflowSelectionRequest                            `json:"workflowSelection,omitempty"`
+	Bindings             map[string]basesession.ArtifactSelection             `json:"bindings,omitempty"`
+	Limits               *SubmitLimits                                        `json:"limits,omitempty"`
+	DestinationOverrides []workflowsessionRuntime.WorkflowDestinationOverride `json:"destinationOverrides,omitempty"`
+	ReplaceMessageID     basesession.MessageID                                `json:"replaceMessageID,omitempty"`
+	ResultSource         *WorkflowResultSourceReference                       `json:"resultSource,omitempty"`
 }
 
 // SessionSubmissionRequest is the submission portion of one atomic
@@ -121,14 +120,13 @@ type SessionSubmissionRequest struct {
 	// effective Session defaults. Existing clear and collection override
 	// fields express explicit clears; omission and JSON null do not clear a
 	// persisted Session preference.
-	Configuration             *basesession.SessionConfiguration                    `json:"configuration,omitempty"`
-	Workflow                  *WorkflowSelectionRequest                            `json:"workflowSelection,omitempty"`
-	Bindings                  map[string]basesession.ArtifactSelection             `json:"bindings,omitempty"`
-	Limits                    *SubmitLimits                                        `json:"limits,omitempty"`
-	DestinationOverrides      []workflowsessionRuntime.WorkflowDestinationOverride `json:"destinationOverrides,omitempty"`
-	ReplaceMessageID          basesession.MessageID                                `json:"replaceMessageID,omitempty"`
-	CarryForwardToolResultIDs []basesession.ToolResultID                           `json:"carryForwardToolResultIDs,omitempty"`
-	ResultSource              *WorkflowResultSourceReference                       `json:"resultSource,omitempty"`
+	Configuration        *basesession.SessionConfiguration                    `json:"configuration,omitempty"`
+	Workflow             *WorkflowSelectionRequest                            `json:"workflowSelection,omitempty"`
+	Bindings             map[string]basesession.ArtifactSelection             `json:"bindings,omitempty"`
+	Limits               *SubmitLimits                                        `json:"limits,omitempty"`
+	DestinationOverrides []workflowsessionRuntime.WorkflowDestinationOverride `json:"destinationOverrides,omitempty"`
+	ReplaceMessageID     basesession.MessageID                                `json:"replaceMessageID,omitempty"`
+	ResultSource         *WorkflowResultSourceReference                       `json:"resultSource,omitempty"`
 }
 
 func (v SessionSubmissionRequest) submitCommand(
@@ -136,18 +134,17 @@ func (v SessionSubmissionRequest) submitCommand(
 	sessionID basesession.SessionID,
 ) SubmitCommand {
 	return SubmitCommand{
-		Meta:                      meta,
-		SessionID:                 sessionID,
-		ExecutionID:               v.ExecutionID,
-		Input:                     v.Input,
-		Configuration:             v.Configuration,
-		Workflow:                  v.Workflow,
-		Bindings:                  v.Bindings,
-		Limits:                    v.Limits,
-		DestinationOverrides:      v.DestinationOverrides,
-		ReplaceMessageID:          v.ReplaceMessageID,
-		CarryForwardToolResultIDs: v.CarryForwardToolResultIDs,
-		ResultSource:              v.ResultSource,
+		Meta:                 meta,
+		SessionID:            sessionID,
+		ExecutionID:          v.ExecutionID,
+		Input:                v.Input,
+		Configuration:        v.Configuration,
+		Workflow:             v.Workflow,
+		Bindings:             v.Bindings,
+		Limits:               v.Limits,
+		DestinationOverrides: v.DestinationOverrides,
+		ReplaceMessageID:     v.ReplaceMessageID,
+		ResultSource:         v.ResultSource,
 	}
 }
 
@@ -168,18 +165,17 @@ type ApplySessionPreferencesAndSubmitCommand struct {
 // unified submission. It deliberately excludes generated message, Base
 // subcommand, and Execution identities.
 type SessionSubmitCommandIdentity struct {
-	Meta                      SessionCommandMeta                                   `json:"meta"`
-	SessionID                 basesession.SessionID                                `json:"sessionID"`
-	ExecutionID               workflowsessionRuntime.ExecutionID                   `json:"executionID,omitempty"`
-	Input                     SubmitInput                                          `json:"input"`
-	Configuration             *basesession.SessionConfiguration                    `json:"configuration,omitempty"`
-	Workflow                  *WorkflowSelectionRequest                            `json:"workflowSelection,omitempty"`
-	Bindings                  map[string]basesession.ArtifactSelection             `json:"bindings,omitempty"`
-	Limits                    *SubmitLimits                                        `json:"limits,omitempty"`
-	DestinationOverrides      []workflowsessionRuntime.WorkflowDestinationOverride `json:"destinationOverrides,omitempty"`
-	ReplaceMessageID          basesession.MessageID                                `json:"replaceMessageID,omitempty"`
-	CarryForwardToolResultIDs []basesession.ToolResultID                           `json:"carryForwardToolResultIDs,omitempty"`
-	ResultSource              *WorkflowResultSourceReference                       `json:"resultSource,omitempty"`
+	Meta                 SessionCommandMeta                                   `json:"meta"`
+	SessionID            basesession.SessionID                                `json:"sessionID"`
+	ExecutionID          workflowsessionRuntime.ExecutionID                   `json:"executionID,omitempty"`
+	Input                SubmitInput                                          `json:"input"`
+	Configuration        *basesession.SessionConfiguration                    `json:"configuration,omitempty"`
+	Workflow             *WorkflowSelectionRequest                            `json:"workflowSelection,omitempty"`
+	Bindings             map[string]basesession.ArtifactSelection             `json:"bindings,omitempty"`
+	Limits               *SubmitLimits                                        `json:"limits,omitempty"`
+	DestinationOverrides []workflowsessionRuntime.WorkflowDestinationOverride `json:"destinationOverrides,omitempty"`
+	ReplaceMessageID     basesession.MessageID                                `json:"replaceMessageID,omitempty"`
+	ResultSource         *WorkflowResultSourceReference                       `json:"resultSource,omitempty"`
 }
 
 type PublishExecutionResultCommand struct {
@@ -1548,7 +1544,6 @@ func (s *SessionService) submit(
 	}
 	if command.Meta.ExpectedBaseRevision != nil &&
 		*command.Meta.ExpectedBaseRevision != baseSession.Revision && command.ReplaceMessageID == "" {
-
 		return nil, fmt.Errorf(
 			"base session revision mismatch: expected %d, current %d",
 			*command.Meta.ExpectedBaseRevision,
@@ -1677,14 +1672,13 @@ func (s *SessionService) submit(
 		prepared, prepareErr := s.base.PrepareConversationInput(
 			ctx,
 			basesession.PrepareConversationInputRequest{
-				SessionID:                 command.SessionID,
-				Owner:                     owner,
-				MessageID:                 messageID,
-				Input:                     *messageInput,
-				InvocationConfiguration:   invocationConfiguration,
-				Boundary:                  &boundary,
-				ReplaceMessageID:          command.ReplaceMessageID,
-				CarryForwardToolResultIDs: command.CarryForwardToolResultIDs,
+				SessionID:               command.SessionID,
+				Owner:                   owner,
+				MessageID:               messageID,
+				Input:                   *messageInput,
+				InvocationConfiguration: invocationConfiguration,
+				Boundary:                &boundary,
+				ReplaceMessageID:        command.ReplaceMessageID,
 			},
 		)
 		if prepareErr != nil {
@@ -1839,26 +1833,12 @@ func (s *SessionService) submit(
 		"workflowArtifactID", program.Artifact.ArtifactID,
 	)
 
-	replacesExecutionID, err := s.executionForReplacement(
-		ctx,
-		command.SessionID,
-		command.ReplaceMessageID,
-	)
-	if err != nil {
-		return preparationRejectedReceipt(
-			command.Meta,
-			command.SessionID,
-			SessionCommandRejectionOwnerWorkflow,
-			err,
-		), nil
-	}
 	origin := &workflowsessionRuntime.WorkflowExecutionOrigin{
-		Workflow:            *program.Artifact,
-		BindingGeneration:   selection.Generation,
-		Bindings:            bindings,
-		Foreground:          preparedInput != nil,
-		ReplacesMessageID:   command.ReplaceMessageID,
-		ReplacesExecutionID: replacesExecutionID,
+		Workflow:          *program.Artifact,
+		BindingGeneration: selection.Generation,
+		Bindings:          bindings,
+		Foreground:        preparedInput != nil,
+		ReplacesMessageID: command.ReplaceMessageID,
 	}
 	if preparedInput != nil {
 		origin.InputMessageID = preparedInput.Current.ID
@@ -2031,28 +2011,6 @@ func (m SessionCommandMeta) workflowMeta(
 		ExpectedExecutionRevision: m.ExpectedExecutionRevision,
 		ExpectedBindingGeneration: m.ExpectedBindingGeneration,
 	}
-}
-
-func (s *SessionService) executionForReplacement(
-	ctx context.Context,
-	sessionID basesession.SessionID,
-	messageID basesession.MessageID,
-) (workflowsessionRuntime.ExecutionID, error) {
-	if messageID == "" {
-		return "", nil
-	}
-	session, err := s.workflow.GetSession(ctx, sessionID)
-	if err != nil {
-		return "", err
-	}
-	for _, execution := range session.Executions {
-		if execution.Origin == nil ||
-			execution.Origin.InputMessageID != messageID {
-			continue
-		}
-		return execution.ID, nil
-	}
-	return "", nil
 }
 
 func (s *SessionService) requestedSelection(

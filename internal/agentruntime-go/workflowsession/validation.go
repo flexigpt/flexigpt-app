@@ -84,19 +84,6 @@ func (o WorkflowExecutionOrigin) Validate() error {
 			)
 		}
 	}
-	if o.ReplacesExecutionID != "" {
-		if o.ReplacesMessageID == "" {
-			return errors.New(
-				"workflow replacement execution has no replacement message",
-			)
-		}
-		if err := validateID(
-			"workflow execution replacement execution ID",
-			string(o.ReplacesExecutionID),
-		); err != nil {
-			return err
-		}
-	}
 
 	if o.Invocation != nil {
 		if err := o.Invocation.Validate(); err != nil {
@@ -243,7 +230,6 @@ func (s Session) Validate() error {
 	activeForeground := ExecutionID("")
 	for _, execution := range s.Executions {
 		if execution.State.Terminal() ||
-			execution.SupersededByExecutionID != "" ||
 			execution.Origin == nil ||
 			!execution.Origin.Foreground {
 			continue
@@ -446,17 +432,6 @@ func (e Execution) Validate(sessionID basesession.SessionID) error {
 	if e.Origin != nil {
 		if err := e.Origin.Validate(); err != nil {
 			return err
-		}
-	}
-	if e.SupersededByExecutionID != "" {
-		if err := validateID(
-			"superseding execution id",
-			string(e.SupersededByExecutionID),
-		); err != nil {
-			return err
-		}
-		if e.SupersededByExecutionID == e.ID {
-			return errors.New("execution cannot supersede itself")
 		}
 	}
 	switch e.State {

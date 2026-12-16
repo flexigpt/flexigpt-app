@@ -855,12 +855,11 @@ type CancelTurnCommand struct {
 }
 
 type EditAndResendCommand struct {
-	Meta                      CommandMeta           `json:"meta"`
-	SessionID                 SessionID             `json:"sessionID"`
-	ReplaceMessageID          MessageID             `json:"replaceMessageID"`
-	TurnID                    TurnID                `json:"turnID,omitempty"`
-	Input                     UserInput             `json:"input"`
-	CarryForwardToolResultIDs []ToolResultID        `json:"carryForwardToolResultIDs,omitempty"`
-	Defaults                  *SessionConfiguration `json:"defaults,omitempty"`
-	Limits                    *TurnLimits           `json:"limits,omitempty"`
+	Meta             CommandMeta           `json:"meta"`
+	SessionID        SessionID             `json:"sessionID"`
+	ReplaceMessageID MessageID             `json:"replaceMessageID"`
+	TurnID           TurnID                `json:"turnID,omitempty"`
+	Input            UserInput             `json:"input"`
+	Defaults         *SessionConfiguration `json:"defaults,omitempty"`
+	Limits           *TurnLimits           `json:"limits,omitempty"`
 }

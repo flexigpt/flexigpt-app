@@ -164,15 +164,14 @@ type SessionCloseProgress struct {
 // WorkflowExecutionOrigin captures the selected Workflow generation used when
 // an Execution was admitted. Bindings are captured values, not live selectors.
 type WorkflowExecutionOrigin struct {
-	Workflow            basesession.ArtifactPin                  `json:"workflow"`
-	BindingGeneration   basesession.Revision                     `json:"bindingGeneration"`
-	Bindings            map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
-	Foreground          bool                                     `json:"foreground,omitempty"`
-	InputMessageID      basesession.MessageID                    `json:"inputMessageID,omitempty"`
-	ReplacesMessageID   basesession.MessageID                    `json:"replacesMessageID,omitempty"`
-	ReplacesExecutionID ExecutionID                              `json:"replacesExecutionID,omitempty"`
-	Invocation          *WorkflowInvocation                      `json:"invocation,omitempty"`
-	Display             *WorkflowExecutionDisplay                `json:"display,omitempty"`
+	Workflow          basesession.ArtifactPin                  `json:"workflow"`
+	BindingGeneration basesession.Revision                     `json:"bindingGeneration"`
+	Bindings          map[string]basesession.ArtifactSelection `json:"bindings,omitempty"`
+	Foreground        bool                                     `json:"foreground,omitempty"`
+	InputMessageID    basesession.MessageID                    `json:"inputMessageID,omitempty"`
+	ReplacesMessageID basesession.MessageID                    `json:"replacesMessageID,omitempty"`
+	Invocation        *WorkflowInvocation                      `json:"invocation,omitempty"`
+	Display           *WorkflowExecutionDisplay                `json:"display,omitempty"`
 }
 
 // SessionClosing is the durable application close barrier. It prevents new
@@ -395,14 +394,9 @@ type ConversationHandoffIntent struct {
 }
 
 type Execution struct {
-	ID        ExecutionID              `json:"id"`
-	SessionID basesession.SessionID    `json:"sessionID"`
-	Origin    *WorkflowExecutionOrigin `json:"origin,omitempty"`
-	// SupersededByExecutionID records that an edit created a replacement
-	// foreground branch. The old execution can finish cancellation cleanup,
-	// but it must not block or present as the active foreground execution.
-	SupersededByExecutionID ExecutionID `json:"supersededByExecutionID,omitempty"`
-
+	ID                ExecutionID                  `json:"id"`
+	SessionID         basesession.SessionID        `json:"sessionID"`
+	Origin            *WorkflowExecutionOrigin     `json:"origin,omitempty"`
 	Revision          basesession.Revision         `json:"revision"`
 	State             ExecutionState               `json:"state"`
 	CreatedAt         time.Time                    `json:"createdAt"`
