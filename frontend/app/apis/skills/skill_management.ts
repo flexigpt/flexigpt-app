@@ -8,6 +8,7 @@ import type {
 	ArtifactRootID,
 	ArtifactSourceID,
 	CapabilityPlan,
+	CapabilityTarget,
 	StoreArtifact,
 	StoreArtifactSourceSummary,
 } from '@/appsdk/artifacts/artifact';
@@ -980,13 +981,11 @@ export class SkillManagementAPI {
 		return this.mutate(() => this.store.updateSkillPlugin(request));
 	}
 
-	resolveToolTarget(target: Parameters<IToolTargetResolver['resolveToolTarget']>[0]): Promise<ResolvedToolView> {
+	resolveToolTarget(target: CapabilityTarget): Promise<ResolvedToolView> {
 		return this.tools.resolveToolTarget(target);
 	}
 
-	resolveMappedModelTarget(
-		target: Parameters<ModelManagementAPI['resolveMappedModelTarget']>[0]
-	): Promise<ModelManagementItem> {
+	resolveMappedModelTarget(target: CapabilityTarget): Promise<ModelManagementItem> {
 		return this.models.resolveMappedModelTarget(target);
 	}
 }
