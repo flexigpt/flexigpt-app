@@ -1,15 +1,23 @@
-import { FiPlay, FiRefreshCw, FiTool } from 'react-icons/fi';
+import { FiCheck, FiPlay, FiRefreshCw, FiTool } from 'react-icons/fi';
 
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
-import { WorkflowManualWorkItemScope } from '@/chats/workflowsession/workflow_lifecycle';
+import { workflowManualWorkItemKey, WorkflowManualWorkItemScope } from '@/chats/workflowsession/workflow_lifecycle';
 
 interface WorkflowWorkItemChipsProps {
 	items: WorkflowManualWorkItem[];
 	onExecute: (item: WorkflowManualWorkItem) => void;
 	onRetry: (item: WorkflowManualWorkItem) => void;
+	approvalWorkItemKeys?: ReadonlySet<string>;
+	onRequestApproval?: (item: WorkflowManualWorkItem) => void;
 }
 
-export function WorkflowWorkItemChips({ items, onExecute, onRetry }: WorkflowWorkItemChipsProps) {
+export function WorkflowWorkItemChips({
+	items,
+	onExecute,
+	onRetry,
+	approvalWorkItemKeys,
+	onRequestApproval,
+}: WorkflowWorkItemChipsProps) {
 	if (items.length === 0) {
 		return null;
 	}
@@ -19,6 +27,7 @@ export function WorkflowWorkItemChips({ items, onExecute, onRetry }: WorkflowWor
 			{items.map(item => {
 				const scopeLabel =
 					item.scope === WorkflowManualWorkItemScope.Foreground ? 'Current execution' : 'Background execution';
+				const requiresApproval = approvalWorkItemKeys?.has(workflowManualWorkItemKey(item)) ?? false;
 
 				return (
 					<div
@@ -30,7 +39,20 @@ export function WorkflowWorkItemChips({ items, onExecute, onRetry }: WorkflowWor
 						<span className="max-w-64 truncate">
 							{scopeLabel} · Workflow step · {item.label}
 						</span>
-						{item.canExecute || item.executeDisabledReason ? (
+						{requiresApproval && onRequestApproval ? (
+							<button
+								type="button"
+								className="btn btn-ghost btn-xs text-warning gap-1 rounded-lg px-1 shadow-none"
+								onClick={() => {
+									onRequestApproval(item);
+								}}
+								aria-label={`Approve and run ${scopeLabel.toLocaleLowerCase()} Workflow step: ${item.label}`}
+							>
+								<FiCheck size={13} />
+								Approve & run
+							</button>
+						) : null}
+						{!requiresApproval && (item.canExecute || item.executeDisabledReason) ? (
 							<button
 								type="button"
 								className="btn btn-ghost btn-xs gap-1 rounded-lg px-1 shadow-none"
@@ -45,7 +67,7 @@ export function WorkflowWorkItemChips({ items, onExecute, onRetry }: WorkflowWor
 								Execute
 							</button>
 						) : null}
-						{item.canRetry || item.retryDisabledReason ? (
+						{!requiresApproval && (item.canRetry || item.retryDisabledReason) ? (
 							<button
 								type="button"
 								className="btn btn-ghost btn-xs gap-1 rounded-lg px-1 shadow-none"

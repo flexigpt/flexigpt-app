@@ -2,6 +2,7 @@ import type { UIToolCall } from '@/appsdk/uispec/ui_tool';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
 import { SessionToolActivityChips } from '@/chats/composer/editor/session_tool_activity_chips';
 import { WorkflowWorkItemChips } from '@/chats/conversation/workflow_work_item_chips';
+import { workflowManualWorkItemKey } from '@/chats/workflowsession/workflow_lifecycle';
 
 interface ComposerRuntimeActionsProps {
 	calls: UIToolCall[];
@@ -15,6 +16,10 @@ interface ComposerRuntimeActionsProps {
 	onExecuteWorkItem: (item: WorkflowManualWorkItem) => void;
 	onRetryWorkItem: (item: WorkflowManualWorkItem) => void;
 	onDiscardStagedAppContext: () => void;
+	approvalToolCallIDs: ReadonlySet<string>;
+	approvalWorkflowWorkItemKeys: ReadonlySet<string>;
+	onRequestToolApproval: (call: UIToolCall) => void;
+	onRequestWorkflowApproval: (item: WorkflowManualWorkItem) => void;
 }
 
 export function ComposerRuntimeActions({
@@ -29,16 +34,23 @@ export function ComposerRuntimeActions({
 	onExecuteWorkItem,
 	onRetryWorkItem,
 	onDiscardStagedAppContext,
+	approvalToolCallIDs,
+	approvalWorkflowWorkItemKeys,
+	onRequestToolApproval,
+	onRequestWorkflowApproval,
 }: ComposerRuntimeActionsProps) {
 	const manualCalls = calls.filter(
 		call =>
+			approvalToolCallIDs.has(call.id) ||
 			call.waitID ||
 			call.sessionActions?.canExecute ||
 			call.sessionActions?.canRetry ||
 			call.sessionActions?.canSkip ||
 			call.sessionActions?.canUseError
 	);
-	const manualItems = workItems.filter(item => item.canExecute || item.canRetry);
+	const manualItems = workItems.filter(
+		item => approvalWorkflowWorkItemKeys.has(workflowManualWorkItemKey(item)) || item.canExecute || item.canRetry
+	);
 
 	if (manualCalls.length === 0 && manualItems.length === 0 && stagedAppContextUpdateCount === 0) {
 		return null;
@@ -58,8 +70,16 @@ export function ComposerRuntimeActions({
 					onInspectCall={onInspectCall}
 					onInspectOutput={() => {}}
 					onRemoveDraftOutput={() => {}}
+					approvalCallIDs={approvalToolCallIDs}
+					onRequestApproval={onRequestToolApproval}
 				/>
-				<WorkflowWorkItemChips items={manualItems} onExecute={onExecuteWorkItem} onRetry={onRetryWorkItem} />
+				<WorkflowWorkItemChips
+					items={manualItems}
+					onExecute={onExecuteWorkItem}
+					onRetry={onRetryWorkItem}
+					approvalWorkItemKeys={approvalWorkflowWorkItemKeys}
+					onRequestApproval={onRequestWorkflowApproval}
+				/>
 			</div>
 			{stagedAppContextUpdateCount > 0 ? (
 				<details>

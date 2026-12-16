@@ -30,6 +30,10 @@ export interface WorkflowManualWorkItem {
 	retryDisabledReason?: string;
 }
 
+export function workflowManualWorkItemKey(item: Pick<WorkflowManualWorkItem, 'executionID' | 'workItemID'>): string {
+	return `${item.executionID}:${item.workItemID}`;
+}
+
 export function workflowSessionIsClosing(snapshot: UnifiedSessionSnapshot | undefined): boolean {
 	return snapshot?.closing !== undefined;
 }

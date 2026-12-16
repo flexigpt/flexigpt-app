@@ -157,9 +157,14 @@ interface EditorAreaProps {
 	editingMessageId: string | null;
 	cancelEditing: () => void;
 	systemPrompt: SystemPromptController;
-	showPendingToolControls: boolean;
 	canContinueWithoutDraft: boolean;
-	onExecutePendingTurnTools: (continueTurn: boolean) => void;
+	approvalToolCallIDs: ReadonlySet<string>;
+	approvalWorkflowWorkItemKeys: ReadonlySet<string>;
+	onRequestToolApproval: (call: UIToolCall) => void;
+	onRequestWorkflowApproval: (item: WorkflowManualWorkItem) => void;
+	fastForwardActionCount: number;
+	fastForwardApprovalCount: number;
+	onFastForward: () => void;
 	sessionToolCalls: UIToolCall[];
 	sessionToolOutputs: UIToolOutput[];
 	onRunSessionToolCall: (call: UIToolCall) => void;
@@ -230,9 +235,14 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		editingMessageId,
 		cancelEditing,
 		systemPrompt,
-		showPendingToolControls,
 		canContinueWithoutDraft,
-		onExecutePendingTurnTools,
+		approvalToolCallIDs,
+		approvalWorkflowWorkItemKeys,
+		onRequestToolApproval,
+		onRequestWorkflowApproval,
+		fastForwardActionCount,
+		fastForwardApprovalCount,
+		onFastForward,
 		sessionToolCalls,
 		sessionToolOutputs,
 		onRunSessionToolCall,
@@ -1828,6 +1838,10 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				calls={isInputLocked ? [] : sessionToolCalls}
 				workItems={isInputLocked ? [] : workflowManualItems}
 				stagedAppContextUpdateCount={isInputLocked ? 0 : stagedAppContextUpdateCount}
+				approvalToolCallIDs={approvalToolCallIDs}
+				approvalWorkflowWorkItemKeys={approvalWorkflowWorkItemKeys}
+				onRequestToolApproval={onRequestToolApproval}
+				onRequestWorkflowApproval={onRequestWorkflowApproval}
 				onRunCall={onRunSessionToolCall}
 				onRetryCall={onRetrySessionToolCall}
 				onSkipCall={onSkipSessionToolCall}
@@ -2091,22 +2105,27 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 									</button>
 								</HoverTip>
 							) : null}
-							{showPendingToolControls &&
-							sessionToolCalls.some(
-								call => call.sessionActions?.canExecute && !call.automatic && !call.providerManaged
-							) ? (
+							{fastForwardActionCount > 0 ? (
 								<HoverTip
-									content="Run all currently executable manual tools and continue with their results. Pending approvals are not granted by this action."
+									content={
+										fastForwardApprovalCount > 0
+											? `Approve ${fastForwardApprovalCount} pending request${fastForwardApprovalCount === 1 ? '' : 's'} once, run ${fastForwardActionCount} actions, and continue.`
+											: `Run ${fastForwardActionCount} pending actions and continue.`
+									}
 									placement="left"
 								>
 									<button
 										type="button"
 										className="btn btn-circle btn-neutral btn-sm shrink-0"
-										disabled={isInputLocked || isSubmitting || isGenerating}
+										disabled={isInputLocked || isSubmitting}
 										onClick={() => {
-											onExecutePendingTurnTools(true);
+											onFastForward();
 										}}
-										aria-label="Run all manual tools and continue"
+										aria-label={
+											fastForwardApprovalCount > 0
+												? 'Approve once, run all pending actions, and continue'
+												: 'Run all pending actions and continue'
+										}
 									>
 										<FiFastForward size={18} />
 									</button>

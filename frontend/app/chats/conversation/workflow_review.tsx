@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle, FiClock, FiMessageSquare } from 'react-icons/fi';
 
 import { getJSONObject } from '@/lib/jsonschema_utils';
@@ -36,6 +36,7 @@ interface WorkflowSessionReviewModalProps {
 	onClose: () => void;
 	onResolve: (action: WorkflowSessionReviewAction) => Promise<void>;
 	onRetryRetained?: (item: WorkflowSessionReviewItem) => Promise<void>;
+	focusItemKey?: string;
 }
 
 function displayText(value: unknown): string | undefined {
@@ -175,6 +176,7 @@ export function WorkflowSessionReviewModal({
 	onClose,
 	onResolve,
 	onRetryRetained,
+	focusItemKey,
 }: WorkflowSessionReviewModalProps) {
 	const [selectedKey, setSelectedKey] = useState<string>();
 	const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -184,6 +186,15 @@ export function WorkflowSessionReviewModal({
 	const [resolvingKey, setResolvingKey] = useState<string>();
 	const inFlightRef = useRef(new Set<string>());
 	const groups = useMemo(() => groupedReviewItems(items), [items]);
+
+	useEffect(() => {
+		if (!isOpen || !focusItemKey || !items.some(item => item.key === focusItemKey)) {
+			return;
+		}
+
+		// oxlint-disable-next-line react/set-state-in-effect react-you-might-not-need-an-effect/no-derived-state
+		setSelectedKey(current => (current === focusItemKey ? current : focusItemKey));
+	}, [focusItemKey, isOpen, items]);
 
 	const selected = useMemo(() => items.find(item => item.key === selectedKey) ?? items[0], [items, selectedKey]);
 

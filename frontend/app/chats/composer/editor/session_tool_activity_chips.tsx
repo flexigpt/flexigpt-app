@@ -16,6 +16,8 @@ interface SessionToolActivityChipsProps {
 	onInspectCall: (call: UIToolCall) => void;
 	onInspectOutput: (output: UIToolOutput) => void;
 	onRemoveDraftOutput: (output: UIToolOutput) => void;
+	approvalCallIDs?: ReadonlySet<string>;
+	onRequestApproval?: (call: UIToolCall) => void;
 }
 
 function callMatchesOutput(call: UIToolCall, output: UIToolOutput): boolean {
@@ -33,6 +35,8 @@ function RuntimeToolCallChip({
 	onSkip,
 	onUseError,
 	onInspect,
+	requiresApproval,
+	onRequestApproval,
 }: {
 	call: UIToolCall;
 	onRun: () => void;
@@ -40,6 +44,8 @@ function RuntimeToolCallChip({
 	onSkip: () => void;
 	onUseError: () => void;
 	onInspect: () => void;
+	requiresApproval: boolean;
+	onRequestApproval?: () => void;
 }) {
 	const label = toolCallLabel(call);
 	const isRunning = call.status === UIToolCallStatus.Running;
@@ -74,7 +80,18 @@ function RuntimeToolCallChip({
 			<span className={`px-1 text-[11px] ${isFailed ? 'text-error' : 'text-base-content/60'}`} title={actions?.reason}>
 				{humanizeWorkflowState(call.sessionState ?? call.status)}
 			</span>
-			{actions?.canExecute ? (
+			{requiresApproval && onRequestApproval ? (
+				<button
+					type="button"
+					className="btn btn-ghost btn-xs text-warning gap-1 rounded-lg px-1 shadow-none"
+					onClick={onRequestApproval}
+					aria-label={`Approve and run Tool call: ${label}`}
+					title="Approve this request, run the Tool, and continue with its result."
+				>
+					<FiPlay size={13} />
+					Approve & run
+				</button>
+			) : actions?.canExecute ? (
 				<button
 					type="button"
 					className="btn btn-ghost btn-xs text-primary gap-1 rounded-lg px-1 shadow-none"
@@ -195,8 +212,13 @@ export function SessionToolActivityChips({
 	onInspectCall,
 	onInspectOutput,
 	onRemoveDraftOutput,
+	approvalCallIDs,
+	onRequestApproval,
 }: SessionToolActivityChipsProps) {
 	const visibleRuntimeCalls = runtimeCalls.filter(call => {
+		if (approvalCallIDs?.has(call.id)) {
+			return true;
+		}
 		if (call.status !== UIToolCallStatus.Succeeded) {
 			return true;
 		}
@@ -233,6 +255,14 @@ export function SessionToolActivityChips({
 					onInspect={() => {
 						onInspectCall(call);
 					}}
+					requiresApproval={approvalCallIDs?.has(call.id) ?? false}
+					onRequestApproval={
+						approvalCallIDs?.has(call.id)
+							? () => {
+									onRequestApproval?.(call);
+								}
+							: undefined
+					}
 				/>
 			))}
 

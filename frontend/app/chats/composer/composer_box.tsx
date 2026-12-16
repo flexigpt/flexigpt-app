@@ -124,9 +124,14 @@ interface ComposerBoxProps {
 	shortcutConfig: ShortcutConfig;
 	editingMessageId: string | null;
 	onCancelEditing: () => void;
-	showPendingToolControls: boolean;
 	canContinueWithoutDraft: boolean;
-	onExecutePendingTurnTools: (continueTurn: boolean) => void;
+	approvalToolCallIDs: ReadonlySet<string>;
+	approvalWorkflowWorkItemKeys: ReadonlySet<string>;
+	onRequestToolApproval: (call: UIToolCall) => void;
+	onRequestWorkflowApproval: (item: WorkflowManualWorkItem) => void;
+	fastForwardActionCount: number;
+	fastForwardApprovalCount: number;
+	onFastForward: () => void;
 	sessionToolCalls: UIToolCall[];
 	sessionToolOutputs: UIToolOutput[];
 	onRunSessionToolCall: (call: UIToolCall) => void;
@@ -171,9 +176,14 @@ export const ComposerBox = memo(
 			shortcutConfig,
 			editingMessageId,
 			onCancelEditing,
-			showPendingToolControls,
 			canContinueWithoutDraft,
-			onExecutePendingTurnTools,
+			approvalToolCallIDs,
+			approvalWorkflowWorkItemKeys,
+			onRequestToolApproval,
+			onRequestWorkflowApproval,
+			fastForwardActionCount,
+			fastForwardApprovalCount,
+			onFastForward,
 			sessionToolCalls,
 			sessionToolOutputs,
 			onRunSessionToolCall,
@@ -709,9 +719,14 @@ export const ComposerBox = memo(
 					editingMessageId={editingMessageId}
 					cancelEditing={cancelEditingAndRestoreComposer}
 					systemPrompt={systemPrompt}
-					showPendingToolControls={showPendingToolControls}
 					canContinueWithoutDraft={canContinueWithoutDraft}
-					onExecutePendingTurnTools={onExecutePendingTurnTools}
+					approvalToolCallIDs={approvalToolCallIDs}
+					approvalWorkflowWorkItemKeys={approvalWorkflowWorkItemKeys}
+					onRequestToolApproval={onRequestToolApproval}
+					onRequestWorkflowApproval={onRequestWorkflowApproval}
+					fastForwardActionCount={fastForwardActionCount}
+					fastForwardApprovalCount={fastForwardApprovalCount}
+					onFastForward={onFastForward}
 					acceptedContinuation={acceptedContinuation}
 					onContinueAcceptedContinuation={onContinueAcceptedContinuation}
 					sessionToolCalls={sessionToolCalls}

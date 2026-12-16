@@ -49,9 +49,14 @@ function TabInputPaneInner(props: {
 	cancelEditing: (tabId: string) => void;
 	onSubmissionStarted: (tabId: string) => void;
 	onSubmissionFailed: (tabId: string) => void;
-	showPendingToolControls: boolean;
 	canContinueWithoutDraft: boolean;
-	onExecutePendingTurnTools: (continueTurn: boolean) => void;
+	approvalToolCallIDs: ReadonlySet<string>;
+	approvalWorkflowWorkItemKeys: ReadonlySet<string>;
+	onRequestToolApproval: (call: UIToolCall) => void;
+	onRequestWorkflowApproval: (item: WorkflowManualWorkItem) => void;
+	fastForwardActionCount: number;
+	fastForwardApprovalCount: number;
+	onFastForward: () => void;
 	sessionToolCalls: UIToolCall[];
 	sessionToolOutputs: UIToolOutput[];
 	onRunSessionToolCall: (call: UIToolCall) => void;
@@ -98,9 +103,14 @@ function TabInputPaneInner(props: {
 		cancelEditing,
 		onSubmissionStarted,
 		onSubmissionFailed,
-		showPendingToolControls,
 		canContinueWithoutDraft,
-		onExecutePendingTurnTools,
+		approvalToolCallIDs,
+		approvalWorkflowWorkItemKeys,
+		onRequestToolApproval,
+		onRequestWorkflowApproval,
+		fastForwardActionCount,
+		fastForwardApprovalCount,
+		onFastForward,
 		sessionToolCalls,
 		sessionToolOutputs,
 		onRunSessionToolCall,
@@ -166,9 +176,14 @@ function TabInputPaneInner(props: {
 				editingMessageId={editingMessageId}
 				onContinueAcceptedContinuation={onContinueAcceptedContinuation}
 				onCancelEditing={onCancelEditing}
-				showPendingToolControls={showPendingToolControls}
 				canContinueWithoutDraft={canContinueWithoutDraft}
-				onExecutePendingTurnTools={onExecutePendingTurnTools}
+				approvalToolCallIDs={approvalToolCallIDs}
+				approvalWorkflowWorkItemKeys={approvalWorkflowWorkItemKeys}
+				onRequestToolApproval={onRequestToolApproval}
+				onRequestWorkflowApproval={onRequestWorkflowApproval}
+				fastForwardActionCount={fastForwardActionCount}
+				fastForwardApprovalCount={fastForwardApprovalCount}
+				onFastForward={onFastForward}
 				sessionToolCalls={sessionToolCalls}
 				sessionToolOutputs={sessionToolOutputs}
 				onRunSessionToolCall={onRunSessionToolCall}
