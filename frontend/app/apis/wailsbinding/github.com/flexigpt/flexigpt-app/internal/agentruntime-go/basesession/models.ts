@@ -387,7 +387,6 @@ export interface EditAndResendCommand {
     "replaceMessageID": MessageID;
     "turnID"?: TurnID;
     "input": UserInput;
-    "carryForwardToolResultIDs"?: ToolResultID[] | null;
     "defaults"?: SessionConfiguration | null;
     "limits"?: TurnLimits | null;
 }
@@ -901,7 +900,6 @@ export interface PreparedConversationInput {
     "defaults": SessionConfiguration;
     "persistConfiguration": boolean;
     "replaceMessageID"?: MessageID;
-    "carryForwardToolResultIDs"?: ToolResultID[] | null;
 }
 
 export interface PreparedDirectTool {

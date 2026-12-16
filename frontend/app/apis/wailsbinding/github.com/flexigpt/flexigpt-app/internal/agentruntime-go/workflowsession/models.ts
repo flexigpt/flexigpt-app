@@ -2139,7 +2139,6 @@ export interface WorkflowExecutionOrigin {
     "foreground"?: boolean;
     "inputMessageID"?: basesession$0.MessageID;
     "replacesMessageID"?: basesession$0.MessageID;
-    "replacesExecutionID"?: ExecutionID;
     "invocation"?: WorkflowInvocation | null;
     "display"?: WorkflowExecutionDisplay | null;
 }
@@ -2153,7 +2152,6 @@ export interface WorkflowExecutionPresentation {
     "foreground": boolean;
     "conversationScope": string;
     "replacementMessageID"?: basesession$0.MessageID;
-    "replacementExecutionID"?: ExecutionID;
     "progress": WorkflowExecutionProgress;
     "workItems": WorkflowWorkItemPresentation[] | null;
     "result"?: WorkflowExecutionResultPresentation | null;

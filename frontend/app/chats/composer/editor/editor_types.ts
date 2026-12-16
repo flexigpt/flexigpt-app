@@ -103,7 +103,6 @@ export interface EditorSubmitPayload {
 	nonSessionSkillRefs?: ArtifactRef[];
 	workspaceSelection?: WorkspaceConversationSelection;
 	workspacePlan?: WorkspaceRuntimePlan;
-	carryForwardToolResultIDs?: string[];
 	workflowSelection?: WorkflowSelectionRequest;
 	workflowData?: SessionOpaqueJSON;
 	workflowAttachments?: WorkflowAttachmentSubmissionInput[];

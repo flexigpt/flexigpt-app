@@ -155,7 +155,6 @@ export interface SessionSubmissionRequest {
     "limits"?: SubmitLimits | null;
     "destinationOverrides"?: workflowsession$0.WorkflowDestinationOverride[] | null;
     "replaceMessageID"?: basesession$0.MessageID;
-    "carryForwardToolResultIDs"?: basesession$0.ToolResultID[] | null;
     "resultSource"?: WorkflowResultSourceReference | null;
 }
 
@@ -177,7 +176,6 @@ export interface SubmitCommand {
     "limits"?: SubmitLimits | null;
     "destinationOverrides"?: workflowsession$0.WorkflowDestinationOverride[] | null;
     "replaceMessageID"?: basesession$0.MessageID;
-    "carryForwardToolResultIDs"?: basesession$0.ToolResultID[] | null;
     "resultSource"?: WorkflowResultSourceReference | null;
 }
 

@@ -1102,9 +1102,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				workspacePlan: workspace.plan,
 				...(nonSessionSkillRefs.length > 0 ? { nonSessionSkillRefs } : {}),
 				...(toolSelectionIssues.length > 0 ? { unresolvedToolSelections: structuredClone(toolSelectionIssues) } : {}),
-				...(editingMessageId && toolOutputs.length > 0
-					? { carryForwardToolResultIDs: [...new Set(toolOutputs.map(output => output.id).filter(Boolean))] }
-					: {}),
 				...(workflowResultSource ? { workflowResultSource } : {}),
 			};
 		},
@@ -1113,7 +1110,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			attachments,
 			continuationCanContinue,
 			conversationToolsState,
-			editingMessageId,
 			editor,
 			getCurrentActiveSkillSelections,
 			getCurrentInstalledActiveSkillRefs,

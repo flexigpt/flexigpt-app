@@ -27,7 +27,6 @@ import type {
 	SessionRevision,
 	ToolAttemptID,
 	ToolCallID,
-	ToolResultID,
 	TurnID,
 	WaitID,
 } from '@/appsdk/sessions/base_core';
@@ -909,7 +908,6 @@ export interface EditAndResendCommand {
 	replaceMessageID: MessageID;
 	turnID?: TurnID;
 	input: UserInput;
-	carryForwardToolResultIDs?: ToolResultID[];
 	defaults?: SessionConfiguration;
 	limits?: TurnLimits;
 }
@@ -923,7 +921,6 @@ export interface PreparedConversationInput {
 	defaults: SessionConfiguration;
 	persistConfiguration: boolean;
 	replaceMessageID?: MessageID;
-	carryForwardToolResultIDs?: ToolResultID[];
 }
 
 export enum SessionRuntimeEventKind {

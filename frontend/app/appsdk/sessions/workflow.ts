@@ -29,7 +29,6 @@ import type {
 	SessionRevision,
 	ToolAttemptID,
 	ToolCallID,
-	ToolResultID,
 	TurnID,
 	WaitID,
 } from '@/appsdk/sessions/base_core';
@@ -1090,7 +1089,6 @@ export interface WorkflowExecutionOrigin {
 	foreground?: boolean;
 	inputMessageID?: MessageID;
 	replacesMessageID?: MessageID;
-	replacesExecutionID?: WorkflowExecutionID;
 	invocation?: WorkflowInvocation;
 	display?: WorkflowExecutionDisplay;
 }
@@ -1421,7 +1419,6 @@ export interface WorkflowExecutionPresentation {
 	foreground: boolean;
 	conversationScope: string;
 	replacementMessageID?: MessageID;
-	replacementExecutionID?: WorkflowExecutionID;
 	progress: WorkflowExecutionProgress;
 	workItems: WorkflowWorkItemPresentation[];
 	result?: WorkflowExecutionResultPresentation;
@@ -1843,7 +1840,6 @@ export interface WorkflowSubmissionCommand {
 	destinationOverrides?: WorkflowDestinationOverride[];
 	resultSource?: WorkflowResultSourceReference;
 	replaceMessageID?: MessageID;
-	carryForwardToolResultIDs?: ToolResultID[];
 }
 
 /**
@@ -1866,7 +1862,6 @@ export interface WorkflowSessionSubmissionRequest {
 	limits?: WorkflowSubmissionLimits;
 	destinationOverrides?: WorkflowDestinationOverride[];
 	replaceMessageID?: MessageID;
-	carryForwardToolResultIDs?: ToolResultID[];
 	resultSource?: WorkflowResultSourceReference;
 }
 

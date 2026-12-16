@@ -311,9 +311,6 @@ export function useSendMessage({
 						...(intent.destinationOverrides?.length ? { destinationOverrides: intent.destinationOverrides } : {}),
 						...(intent.resultSource ? { resultSource: intent.resultSource } : {}),
 						...(tab.editingMessageId ? { replaceMessageID: tab.editingMessageId } : {}),
-						...(payload.carryForwardToolResultIDs?.length
-							? { carryForwardToolResultIDs: payload.carryForwardToolResultIDs }
-							: {}),
 					},
 				};
 
