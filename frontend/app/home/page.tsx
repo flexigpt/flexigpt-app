@@ -5,12 +5,10 @@ import { Link } from 'react-router';
 
 import { useTitleBarContent } from '@/hooks/use_title_bar';
 
-import type { ModelManagementSnapshot } from '@/apis/models/model_management';
-import { isModelProviderRunnable, isModelRunnable } from '@/apis/models/model_management';
-
 import { PageFrame } from '@/components/page_frame';
 
 import type { AgentCatalogOption } from '@/appsdk/agents/agent_app_interface';
+import type { ModelManagementSnapshot } from '@/appsdk/models/model_management_page_interface';
 import type { ProviderSetupState } from '@/home/provider_setup_status_card';
 import { agentAppAPI } from '@/appsdk/appapi';
 import { modelManagementPageAPI } from '@/appsdk/managementpageapi';
@@ -20,6 +18,7 @@ import { PrimaryActionCard } from '@/home/nav_card';
 import { ProviderSetupStatus } from '@/home/provider_setup_status_card';
 import { workflowStarters } from '@/home/workflow_starter';
 import { WorkflowStarterCard } from '@/home/workflow_starter_card';
+import { isModelProviderRunnable, isModelRunnable } from '@/models/model_utils';
 
 function artifactRefsEqual(
 	left: { rootID: string; artifactID: string } | undefined,

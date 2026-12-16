@@ -13,8 +13,6 @@ import { formatJSON } from '@/lib/jsonschema_utils';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import type { ModelProviderManagementItem } from '@/apis/models/model_management';
-
 import { Dropdown } from '@/components/dropdown';
 import { MANAGEMENT_MODAL_FORM_CLASS } from '@/components/managementui/management_class_consts';
 import { ManagementJSONSource } from '@/components/managementui/management_json_source';
@@ -35,12 +33,13 @@ import type {
 	ModelHeaderPatch,
 	ModelProviderDocument,
 } from '@/appsdk/models/model';
+import type { ModelProviderManagementItem } from '@/appsdk/models/model_management_interface';
 import { modelManagementAPI } from '@/appsdk/managementapi';
 import { ModelArtifactType, ModelAuthenticationMode } from '@/appsdk/models/model';
 import { getProviderSDKOption } from '@/appsdk/models/provider_sdk';
 import { makeUniqueLogicalName, providerSDKDropdownItems } from '@/models/model_form_utils';
-import { ModelProviderModalMode, ProviderCredentialAction } from '@/models/model_management_types';
 import { parseProviderAuthentication, parseProviderConnection } from '@/models/model_provider_connection_utils';
+import { ModelProviderModalMode, ProviderCredentialAction } from '@/models/model_utils';
 
 const COPY_SOURCE_NONE = '__copy_source_none__';
 

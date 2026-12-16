@@ -4,8 +4,6 @@ import { FiAlertCircle } from 'react-icons/fi';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import type { ModelProviderManagementItem } from '@/apis/models/model_management';
-
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 import { Dropdown } from '@/components/dropdown';
 import {
@@ -16,6 +14,8 @@ import {
 import { ModalActions } from '@/components/modal/modal_actions';
 import { ModalField } from '@/components/modal/modal_field';
 import { ModalHeader } from '@/components/modal/modal_header';
+
+import type { ModelProviderManagementItem } from '@/appsdk/models/model_management_interface';
 
 type CredentialAction = 'replace' | 'remove';
 

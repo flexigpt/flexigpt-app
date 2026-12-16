@@ -5,7 +5,6 @@ import { getSupportedReasoningLevels } from '@/lib/model_capability_helpers';
 
 import type { ModelCatalogUnavailableReason } from '@/apis/models/model_catalog_error';
 import { isModelCatalogUnavailableError } from '@/apis/models/model_catalog_error';
-import { modelRefEqual } from '@/apis/models/model_management';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { ReasoningLevel } from '@/appsdk/models/inference';
@@ -28,6 +27,7 @@ import {
 	setReasoningLevelPreference,
 	setTemperaturePreference,
 } from '@/models/model_request_preferences';
+import { modelRefEqual } from '@/models/model_utils';
 
 function includePreviousMessagesFromSession(configuration: SessionConfiguration): IncludePreviousMessages {
 	if (configuration.history?.all === true) {

@@ -32,10 +32,11 @@ import type { IModelAppAPI } from '@/appsdk/models/model_app_interface';
 import type { IModelManagementAPI } from '@/appsdk/models/model_management_interface';
 import type { IModelManagementPageAPI } from '@/appsdk/models/model_management_page_interface';
 import type { UIModelOption } from '@/appsdk/uispec/ui_model';
-import { ArtifactState, CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
+import { CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
 import { DefaultModelParams } from '@/appsdk/models/inference';
-import { ModelAuthenticationMode, ModelLookupScope } from '@/appsdk/models/model';
+import { ModelLookupScope } from '@/appsdk/models/model';
 import { getProviderSDKType } from '@/appsdk/models/provider_sdk';
+import { isModelProviderRunnable, isModelRunnable } from '@/models/model_utils';
 
 export interface ModelProviderManagementItem {
 	list: ModelProviderListItem;
@@ -59,31 +60,6 @@ export interface ModelCatalog {
 	options: UIModelOption[];
 }
 
-/**
- * Retained for page consumers that need a local runnable-state check.
- */
-export function isModelProviderRunnable(provider: ModelProviderManagementItem): boolean {
-	if (provider.list.state !== ArtifactState.Available || !provider.list.enabled) {
-		return false;
-	}
-
-	const authentication = provider.view.document.authentication?.mode ?? ModelAuthenticationMode.APIKeyHeader;
-	return authentication === ModelAuthenticationMode.None || provider.apiKey.configured;
-}
-
-export function isModelRunnable(model: ModelManagementItem): boolean {
-	return (
-		model.list.state === ArtifactState.Available &&
-		model.list.enabled &&
-		model.provider !== undefined &&
-		isModelProviderRunnable(model.provider)
-	);
-}
-
-export function modelRefEqual(left: ArtifactRef | undefined, right: ArtifactRef | undefined): boolean {
-	return left?.rootID === right?.rootID && left?.artifactID === right?.artifactID;
-}
-
 function resolveProvider(
 	model: ModelManagementItem,
 	providers: ModelProviderManagementItem[]
@@ -99,24 +75,6 @@ function resolveProvider(
 			provider => provider.list.ref.rootID === model.list.ref.rootID && provider.view.document.name === reference.name
 		) ?? providers.find(provider => provider.list.builtIn && provider.view.document.name === reference.name)
 	);
-}
-
-function providerDefaultModelReference(provider: ModelProviderManagementItem): ModelProviderView['defaultModel'] {
-	return provider.view.defaultModel ?? provider.view.settings.defaultModel ?? provider.view.document.defaultModel;
-}
-
-export function isProviderDefaultModel(provider: ModelProviderManagementItem, model: ModelManagementItem): boolean {
-	const reference = providerDefaultModelReference(provider);
-
-	if (!reference || reference.name !== model.view.document.name) {
-		return false;
-	}
-
-	if (reference.scope === ModelLookupScope.Builtin) {
-		return model.list.builtIn;
-	}
-
-	return !model.list.builtIn && model.list.ref.rootID === provider.list.ref.rootID;
 }
 
 function mergeDefaults(baseDefaults?: ModelDefaults, overrideDefaults?: ModelDefaults): ModelDefaults | undefined {

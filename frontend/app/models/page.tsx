@@ -5,13 +5,6 @@ import { getErrorMessage } from '@/lib/error_utils';
 
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
-import type {
-	ModelManagementItem,
-	ModelManagementSnapshot,
-	ModelProviderManagementItem,
-} from '@/apis/models/model_management';
-import { isProviderDefaultModel } from '@/apis/models/model_management';
-
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 import { Loader } from '@/components/loader';
@@ -20,15 +13,22 @@ import { ManagementPageHeader } from '@/components/managementui/management_page_
 import { PageFrame } from '@/components/page_frame';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { ModelManagementItem, ModelProviderManagementItem } from '@/appsdk/models/model_management_interface';
+import type { ModelManagementSnapshot } from '@/appsdk/models/model_management_page_interface';
 import type { ModelEditorSubmission } from '@/models/model_add_edit_modal';
 import type { ProviderEditorSubmission } from '@/models/model_provider_add_edit_modal';
 import { modelManagementAPI } from '@/appsdk/managementapi';
 import { modelManagementPageAPI } from '@/appsdk/managementpageapi';
 import { DefaultProviderControl } from '@/models/default_provider_control';
 import { ModelAddEditModal } from '@/models/model_add_edit_modal';
-import { ModelModalMode, ModelProviderModalMode, ProviderCredentialAction } from '@/models/model_management_types';
 import { ModelProviderAddEditModal } from '@/models/model_provider_add_edit_modal';
 import { ModelProviderCard } from '@/models/model_provider_card';
+import {
+	isProviderDefaultModel,
+	ModelModalMode,
+	ModelProviderModalMode,
+	ProviderCredentialAction,
+} from '@/models/model_utils';
 import { ProviderCredentialModal } from '@/models/provider_credential_modal';
 
 interface ProviderDialogState {

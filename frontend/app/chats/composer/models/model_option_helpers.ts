@@ -1,10 +1,9 @@
-import { modelRefEqual } from '@/apis/models/model_management';
-
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { IncludePreviousMessages } from '@/appsdk/models/model';
 import type { UIModelOption } from '@/appsdk/uispec/ui_model';
 import { ReasoningType } from '@/appsdk/models/inference';
 import { ModelDefaultField } from '@/appsdk/models/model';
+import { modelRefEqual } from '@/models/model_utils';
 
 function explicitTemperatureCapability(value: unknown): boolean | undefined {
 	if (!value || typeof value !== 'object' || Array.isArray(value)) {
