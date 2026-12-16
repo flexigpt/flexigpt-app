@@ -2,7 +2,7 @@ import type { SubmitEventHandler } from 'react';
 import { useState } from 'react';
 import { FiAlertCircle, FiFolder } from 'react-icons/fi';
 
-import { backendAPI } from '@/apis/baseapi';
+import { backendAPI } from '@/apis/backend_api';
 
 import {
 	ManagementModalBody,

@@ -38,12 +38,3 @@ export interface IAttachmentAppAPI {
 export interface IAttachmentsDropAppAPI {
 	registerDropTarget(listener: (payload: AttachmentsDroppedPayload) => void): () => void;
 }
-
-/**
- * Provides host-shell attachment-drop listener lifecycle operations.
- */
-export interface IAttachmentsDropHostAPI {
-	startListener(): () => void;
-
-	setNoTargetHandler(listener: ((payload: AttachmentsDroppedPayload) => void) | null): void;
-}

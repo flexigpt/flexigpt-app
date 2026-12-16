@@ -3,7 +3,8 @@ import { FiAlertCircle, FiCheck, FiFileText, FiUpload } from 'react-icons/fi';
 
 import { getErrorMessage } from '@/lib/error_utils';
 
-import { agentManagementAPI, backendAPI } from '@/apis/baseapi';
+import { backendAPI } from '@/apis/backend_api';
+import { agentManagementAPI } from '@/apis/baseapi';
 
 import { Dropdown } from '@/components/dropdown';
 import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';

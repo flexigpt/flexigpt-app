@@ -4,7 +4,7 @@ import { getErrorMessage } from '@/lib/error_utils';
 import { areComparableValuesEqual, omitManyKeys } from '@/lib/obj_utils';
 
 import { collectAllPages } from '@/apis/apiutils/transport';
-import { backendAPI } from '@/apis/baseapi';
+import { backendAPI } from '@/apis/backend_api';
 import { getMCPRuntimeAuthHealth, isMCPToolVisibleToModel, isServerOperational } from '@/apis/mcps/mcp_management';
 
 import type {

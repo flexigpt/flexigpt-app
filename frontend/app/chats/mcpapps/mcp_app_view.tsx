@@ -4,7 +4,8 @@ import { FiAlertTriangle } from 'react-icons/fi';
 import { isJSONObject } from '@/lib/jsonschema_utils';
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
-import { backendAPI, workflowSessionManagementAPI } from '@/apis/baseapi';
+import { backendAPI } from '@/apis/backend_api';
+import { workflowSessionManagementAPI } from '@/apis/baseapi';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';

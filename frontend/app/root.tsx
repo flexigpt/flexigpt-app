@@ -18,8 +18,6 @@ import { ensureWorker } from '@/hooks/use_highlight';
 import { getStartupThemeSync, initStartupTheme } from '@/hooks/use_startup_theme';
 import { GenericThemeProvider } from '@/hooks/use_theme_provider';
 
-import { attachmentsDropAPI } from '@/apis/baseapi';
-
 import type { AppTheme } from '@/components/settings/setting';
 import { ErrorRecoveryScreen } from '@/components/error_recovery_screen';
 import { CustomThemeDark, CustomThemeLight, ThemeType } from '@/components/settings/setting';
@@ -27,6 +25,8 @@ import { Sidebar } from '@/components/sidebar';
 
 // oxlint-disable-next-line import/no-unassigned-import
 import '@/globals.css';
+
+import { attachmentsDropHostAPI } from '@/apis/backend_api';
 
 import type { Route } from './+types/root';
 
@@ -100,7 +100,7 @@ export async function clientLoader() {
 	await domReady();
 	try {
 		await loadWailsRuntime();
-		attachmentsDropAPI.startListener();
+		attachmentsDropHostAPI.startListener();
 	} catch (error) {
 		reportFrontendError(error, { phase: 'root.client_loader.attachments_drop_start' });
 	}
@@ -175,7 +175,7 @@ export default function Root() {
 	// navigate to /chats. The controller will keep the payload queued and flush it once the
 	// chat input registers as drop target.
 	useEffect(() => {
-		attachmentsDropAPI.setNoTargetHandler(() => {
+		attachmentsDropHostAPI.setNoTargetHandler(() => {
 			try {
 				const p = pathnameRef.current || '';
 				if (p.startsWith('/chats')) {
@@ -188,7 +188,7 @@ export default function Root() {
 		});
 
 		return () => {
-			attachmentsDropAPI.setNoTargetHandler(null);
+			attachmentsDropHostAPI.setNoTargetHandler(null);
 		};
 	}, [navigate]);
 

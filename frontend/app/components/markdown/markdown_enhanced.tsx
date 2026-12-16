@@ -19,7 +19,7 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import supersub from 'remark-supersub';
 
-import { backendAPI } from '@/apis/baseapi';
+import { backendAPI } from '@/apis/backend_api';
 
 import type { MessageDiffBlockSource } from '@/components/markdown/diff/diff_inventory';
 import { createMessageDiffInventoryPlugin } from '@/components/markdown/diff/diff_inventory';

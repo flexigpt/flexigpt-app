@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 
 import { getErrorMessage } from '@/lib/error_utils';
 
-import { backendAPI } from '@/apis/baseapi';
+import { backendAPI } from '@/apis/backend_api';
 
 import type {
 	DiffApplyOutcome,

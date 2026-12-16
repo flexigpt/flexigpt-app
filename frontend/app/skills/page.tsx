@@ -9,7 +9,7 @@ import { useAsyncResource } from '@/hooks/use_async_resource';
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
 import type { SkillManagementPresentation } from '@/apis/skills/skill_management';
-import { backendAPI } from '@/apis/baseapi';
+import { backendAPI } from '@/apis/backend_api';
 import { canWriteSkillPlugin, skillArtifactKey } from '@/apis/skills/skill_management';
 
 import type { DropdownItem } from '@/components/dropdown';

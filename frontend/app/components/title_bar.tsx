@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 
 import { useTitleBarSlots } from '@/hooks/use_title_bar';
 
-import { backendAPI } from '@/apis/baseapi';
+import { backendAPI } from '@/apis/backend_api';
 
 import { SettingsMenu } from '@/components/settings/settings_menu';
 

@@ -4,7 +4,7 @@ import { FiPlus, FiSettings } from 'react-icons/fi';
 import { mapWithConcurrency } from '@/lib/async_utils';
 import { getErrorMessage } from '@/lib/error_utils';
 
-import { backendAPI } from '@/apis/baseapi';
+import { backendAPI } from '@/apis/backend_api';
 import { getAuthMode, isServerOperational, requireMCPRuntimeServerID } from '@/apis/mcps/mcp_management';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';

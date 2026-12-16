@@ -2,9 +2,7 @@ import { setChatTraceBackendLogger } from '@/lib/chat_trace';
 import { IS_WAILS_PLATFORM } from '@/lib/features';
 import { setFrontendErrorLogger } from '@/lib/frontend_error_reporter';
 
-import type { IBackendAPI } from '@/apis/backend/backend_interface';
 import { AgentManagementAPI } from '@/apis/agents/agent_management';
-import * as backendBridge from '@/apis/backend/backend';
 import * as attachmentBridge from '@/apis/contexts/attachment';
 import * as attachmentsDropBridge from '@/apis/contexts/attachmentsdrop';
 import * as textBridge from '@/apis/contexts/text_store';
@@ -19,12 +17,7 @@ import { WorkspaceManagementAPI } from '@/apis/workspaces/workspace_management';
 
 import type { ISettingStoreAPI } from '@/components/settings/setting_store_interface';
 
-import type {
-	IAttachmentAppAPI,
-	IAttachmentsDropAppAPI,
-	IAttachmentsDropHostAPI,
-	ITextAppAPI,
-} from '@/appsdk/contexts/context_app_interface';
+import type { IAttachmentAppAPI, IAttachmentsDropAppAPI, ITextAppAPI } from '@/appsdk/contexts/context_app_interface';
 import type { ILogger } from '@/appsdk/logs/log_app_interface';
 import { AppAPI, setAppAPI } from '@/appsdk/appapi';
 import { ManagementAPI, setManagementAPI } from '@/appsdk/managementapi';
@@ -44,19 +37,6 @@ export const backendLogAPI: ILogger = {
 setFrontendErrorLogger(backendLogAPI);
 setChatTraceBackendLogger(backendLogAPI);
 
-export const backendAPI: IBackendAPI = {
-	appQuit: backendBridge.appQuit,
-	appWindowMinimise: backendBridge.appWindowMinimise,
-	appWindowToggleMaximise: backendBridge.appWindowToggleMaximise,
-	isAppWindowMaximised: backendBridge.isAppWindowMaximised,
-	getAppVersion: backendBridge.getAppVersion,
-	ping: backendBridge.ping,
-	pickDirectoryPath: backendBridge.pickDirectoryPath,
-	pickFilePaths: backendBridge.pickFilePaths,
-	openURL: backendBridge.openURL,
-	applyUnifiedDiff: backendBridge.applyUnifiedDiff,
-};
-
 export const settingstoreAPI: ISettingStoreAPI = {
 	setAppTheme: settingStoreBridge.setAppTheme,
 	setDebugSettings: settingStoreBridge.setDebugSettings,
@@ -71,10 +51,8 @@ export const attachmentAPI: IAttachmentAppAPI = {
 	getPathsAsAttachments: attachmentBridge.getPathsAsAttachments,
 };
 
-export const attachmentsDropAPI: IAttachmentsDropAppAPI & IAttachmentsDropHostAPI = {
-	startListener: attachmentsDropBridge.startListener,
+export const attachmentsDropAPI: IAttachmentsDropAppAPI = {
 	registerDropTarget: attachmentsDropBridge.registerDropTarget,
-	setNoTargetHandler: attachmentsDropBridge.setNoTargetHandler,
 };
 
 export const textStoreAPI: ITextAppAPI = {

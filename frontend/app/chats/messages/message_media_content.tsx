@@ -1,6 +1,6 @@
 import { FiExternalLink, FiFile, FiImage } from 'react-icons/fi';
 
-import { backendAPI } from '@/apis/baseapi';
+import { backendAPI } from '@/apis/backend_api';
 
 import { DownloadButton } from '@/components/download_button';
 
