@@ -8,8 +8,8 @@ import {
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/skillaggregatewrapper';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { ISkillAggregateAPI } from '@/appsdk/skills/old_skill_app_interface';
 import type { ArtifactSkillFilter, ArtifactSkillSummary, ResolvedArtifactSkill } from '@/appsdk/skills/skill';
-import type { ISkillAggregateAPI } from '@/appsdk/skills/skill_app_interface';
 import { SkillInsert } from '@/appsdk/skills/skill';
 
 export class WailsSkillAggregateAPI implements ISkillAggregateAPI {

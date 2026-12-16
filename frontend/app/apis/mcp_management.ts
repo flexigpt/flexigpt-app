@@ -53,9 +53,9 @@ import type {
 	MCPStdioSecretDraft,
 	MCPToolCapability,
 } from '@/appsdk/mcps/mcp';
-import type { IMCPAggregateAPI, IMCPRuntimeAPI, IMCPStoreAPI } from '@/appsdk/mcps/mcp_app_interface';
+import type { IMCPAggregateAPI, IMCPRuntimeAPI, IMCPStoreAPI } from '@/appsdk/mcps/old_mcp_app_interface';
+import type { IToolTargetResolver } from '@/appsdk/tools/old_tool_app_interface';
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
-import type { IToolTargetResolver } from '@/appsdk/tools/tool_app_interface';
 import type { UIMCPRuntimeServerView } from '@/appsdk/uispec/ui_mcp';
 import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';

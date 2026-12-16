@@ -35,7 +35,7 @@ import type {
 	SaveProviderSettingsRequest,
 	SetProviderAPIKeyRequest,
 } from '@/appsdk/models/model';
-import type { IModelAggregateAPI } from '@/appsdk/models/model_app_interface';
+import type { IModelAggregateAPI } from '@/appsdk/models/old_model_app_interface';
 
 export class WailsModelAggregateAPI implements IModelAggregateAPI {
 	async getDefaultProvider(): Promise<ArtifactRef | undefined> {

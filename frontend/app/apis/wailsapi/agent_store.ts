@@ -56,7 +56,7 @@ import type {
 	AgentView,
 	ListAgentsRequest,
 } from '@/appsdk/agents/agent';
-import type { IAgentStoreAPI } from '@/appsdk/agents/agent_app_interface';
+import type { IAgentStoreAPI } from '@/appsdk/agents/old_agent_app_interface';
 import type { ArtifactRef, ArtifactRootID } from '@/appsdk/artifacts/artifact';
 import type {
 	AddPluginArtifactMemberRequest,

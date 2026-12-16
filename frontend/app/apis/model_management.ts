@@ -26,7 +26,7 @@ import type {
 	SaveModelSettingsRequest,
 	SaveProviderSettingsRequest,
 } from '@/appsdk/models/model';
-import type { IModelAggregateAPI, IModelStoreAPI } from '@/appsdk/models/model_app_interface';
+import type { IModelAggregateAPI, IModelStoreAPI } from '@/appsdk/models/old_model_app_interface';
 import type { UIModelOption } from '@/appsdk/uispec/ui_model';
 import { ArtifactState, CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
 import { DefaultModelParams } from '@/appsdk/models/inference';

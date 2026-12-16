@@ -122,7 +122,7 @@ import type {
 	ExecuteDirectToolCommand,
 	ResolveDirectToolWaitCommand,
 } from '@/appsdk/sessions/base_tool';
-import type { IWorkflowSessionTransportAPI } from '@/appsdk/sessions/session_app_interface';
+import type { IWorkflowSessionTransportAPI } from '@/appsdk/sessions/old_session_app_interface';
 import type {
 	ListWorkflowExecutionsRequest,
 	ListWorkflowSessionsRequest,

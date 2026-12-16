@@ -6,7 +6,7 @@ import { pathAttachmentsResultFromWails } from '@/apis/wailsapi/attachment_proje
 import { GetPathsAsAttachments } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/attachmentapi';
 
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/attachment';
-import type { IAttachmentsDropAPI } from '@/appsdk/contexts/context_app_interface';
+import type { IAttachmentsDropAPI } from '@/appsdk/contexts/old_context_app_interface';
 import { MAX_DIRECTORY_FILES_TO_SCAN } from '@/chats/composer/attachments/attachment_editor_utils';
 
 type DropTarget = (payload: AttachmentsDroppedPayload) => void;

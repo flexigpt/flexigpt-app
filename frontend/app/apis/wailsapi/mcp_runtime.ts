@@ -27,7 +27,7 @@ import type {
 	MCPServerRuntimeSnapshot,
 	MCPToolCapability,
 } from '@/appsdk/mcps/mcp';
-import type { IMCPRuntimeAPI } from '@/appsdk/mcps/mcp_app_interface';
+import type { IMCPRuntimeAPI } from '@/appsdk/mcps/old_mcp_app_interface';
 import {
 	MCPApprovalRule,
 	MCPAppVisibility,

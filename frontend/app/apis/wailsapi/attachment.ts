@@ -18,7 +18,7 @@ import type {
 	FileFilter,
 	PathAttachmentsResult,
 } from '@/appsdk/contexts/attachment';
-import type { IAttachmentAPI } from '@/appsdk/contexts/context_app_interface';
+import type { IAttachmentAPI } from '@/appsdk/contexts/old_context_app_interface';
 
 export class WailsAttachmentAPI implements IAttachmentAPI {
 	async openURLAsAttachment(rawURL: string): Promise<Attachment | undefined> {

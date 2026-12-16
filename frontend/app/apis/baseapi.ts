@@ -31,9 +31,9 @@ import { WorkspaceManagementAPI } from '@/apis/workspace_management';
 
 import type { ISettingStoreAPI } from '@/components/settings/setting_store_interface';
 
-import type { IAttachmentAPI, IAttachmentsDropAPI, ITextStoreAPI } from '@/appsdk/contexts/context_app_interface';
+import type { IAttachmentAPI, IAttachmentsDropAPI, ITextStoreAPI } from '@/appsdk/contexts/old_context_app_interface';
 import type { ILogger } from '@/appsdk/logs/log_app_interface';
-import type { IWorkflowSessionTransportAPI } from '@/appsdk/sessions/session_app_interface';
+import type { IWorkflowSessionTransportAPI } from '@/appsdk/sessions/old_session_app_interface';
 
 interface FrontendAPIs {
 	backendLogAPI: ILogger;

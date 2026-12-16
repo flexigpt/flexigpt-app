@@ -12,6 +12,7 @@ import {
 } from '@/apis/wailsbinding/github.com/flexigpt/flexigpt-app/cmd/agentgo/workspaceruntimewrapper';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
+import type { IWorkspaceRuntimeAPI } from '@/appsdk/workspaces/old_workspace_app_interface';
 import type {
 	WorkspaceMCPServerLoadPlan,
 	WorkspacePromptPlan,
@@ -19,7 +20,6 @@ import type {
 	WorkspaceRuntimeSelection,
 	WorkspaceSkillLoadPlan,
 } from '@/appsdk/workspaces/workspace';
-import type { IWorkspaceRuntimeAPI } from '@/appsdk/workspaces/workspace_app_interface';
 import { WorkspaceInsertTarget, WorkspacePromptCompositionStatus } from '@/appsdk/workspaces/workspace';
 
 function projectWorkspacePromptPlan(value: unknown, operation: string): WorkspacePromptPlan {

@@ -29,7 +29,8 @@ import type {
 	UserMessageSkillTemplatePreparationRequest,
 	UserMessageSkillTemplateResult,
 } from '@/appsdk/sessions/base';
-import type { IWorkflowSessionHelperAPI } from '@/appsdk/sessions/session_app_interface';
+import type { IWorkflowSessionHelperAPI } from '@/appsdk/sessions/old_session_app_interface';
+import type { ISkillAggregateAPI, ISkillStoreAPI } from '@/appsdk/skills/old_skill_app_interface';
 import type {
 	ArtifactSkillDetails,
 	ArtifactSkillFilter,
@@ -48,9 +49,8 @@ import type {
 	StoreManagedSkillDocument,
 	StoreSkillListItem,
 } from '@/appsdk/skills/skill';
-import type { ISkillAggregateAPI, ISkillStoreAPI } from '@/appsdk/skills/skill_app_interface';
+import type { IToolTargetResolver } from '@/appsdk/tools/old_tool_app_interface';
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
-import type { IToolTargetResolver } from '@/appsdk/tools/tool_app_interface';
 import { artifactRefKey, ArtifactState, CapabilityResolutionStatus } from '@/appsdk/artifacts/artifact';
 import { SkillInsert } from '@/appsdk/skills/skill';
 

@@ -5,8 +5,8 @@ import { getUUIDv7 } from '@/lib/uuid_utils';
 
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
 import type { PluginListItem, PluginView } from '@/appsdk/artifacts/plugin';
+import type { IToolStoreAPI } from '@/appsdk/tools/old_tool_app_interface';
 import type { ResolvedToolView, ToolListItem, ToolView } from '@/appsdk/tools/tool';
-import type { IToolStoreAPI } from '@/appsdk/tools/tool_app_interface';
 import type { UIToolCatalogEntry, UIToolSelection, UIToolStoreChoice } from '@/appsdk/uispec/ui_tool';
 import { ArtifactState, CapabilityTargetForm } from '@/appsdk/artifacts/artifact';
 import {

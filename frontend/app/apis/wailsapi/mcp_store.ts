@@ -49,7 +49,7 @@ import type {
 	MCPServerSecretsView,
 	MCPSettings,
 } from '@/appsdk/mcps/mcp';
-import type { IMCPStoreAPI } from '@/appsdk/mcps/mcp_app_interface';
+import type { IMCPStoreAPI } from '@/appsdk/mcps/old_mcp_app_interface';
 
 export class WailsMCPStoreAPI implements IMCPStoreAPI {
 	async addMCPPluginMember(request: AddPluginMemberRequest): Promise<PluginView> {
