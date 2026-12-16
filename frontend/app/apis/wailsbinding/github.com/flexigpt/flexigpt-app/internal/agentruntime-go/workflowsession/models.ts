@@ -146,7 +146,13 @@ export interface BaseTurnAdmission {
     "defaults": basesession$0.SessionConfiguration;
     "capturedInvocation"?: basesession$0.CapturedInvocation | null;
     "history"?: basesession$0.ConversationMessage[] | null;
-    "current": basesession$0.ConversationMessage;
+
+    /**
+     * Current exists only for an explicit isolated interaction. Foreground
+     * admissions consume the already-admitted conversation message identified
+     * by Conversation and CurrentMessageID.
+     */
+    "current"?: basesession$0.ConversationMessage | null;
 }
 
 /**
@@ -2277,7 +2283,7 @@ export interface WorkflowLLMInvocationTemplate {
 
 export interface WorkflowLLMMessage {
     "message"?: basesession$0.ConversationMessage | null;
-    "role": basesession$0.MessageRole;
+    "role"?: basesession$0.MessageRole;
     "text"?: WorkflowValue | null;
     "attachments"?: attachment$0.AttachmentHandle[] | null;
 }

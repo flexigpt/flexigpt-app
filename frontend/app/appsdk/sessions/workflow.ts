@@ -676,7 +676,7 @@ interface WorkflowBaseTurnAdmission {
 	defaults: SessionConfiguration;
 	capturedInvocation?: CapturedInvocation;
 	history?: ConversationMessage[];
-	current: ConversationMessage;
+	current?: ConversationMessage;
 }
 
 /** @public */
