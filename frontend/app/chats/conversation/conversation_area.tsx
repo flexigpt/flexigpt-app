@@ -12,16 +12,7 @@ import {
 	useRef,
 	useState,
 } from 'react';
-import {
-	FiChevronDown,
-	FiChevronUp,
-	FiClock,
-	FiEdit,
-	FiGitBranch,
-	FiMessageSquare,
-	FiMinimize2,
-	FiTool,
-} from 'react-icons/fi';
+import { FiChevronDown, FiChevronUp, FiClock, FiEdit, FiMinimize2 } from 'react-icons/fi';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { jsonPointerValue } from '@/lib/jsonschema_utils';
@@ -62,7 +53,6 @@ import { MCPExecutionMode } from '@/appsdk/mcps/mcp';
 import { RoleEnum, Status } from '@/appsdk/models/inference';
 import { ModelDefaultField } from '@/appsdk/models/model';
 import { SessionAutomationHoldScope, SessionOperationState } from '@/appsdk/sessions/base';
-import { MCPToolExposure } from '@/appsdk/sessions/base_mcp';
 import {
 	WorkflowCompensationState,
 	WorkflowConversationPublicationState,
@@ -355,6 +345,10 @@ function appendCandidatePathSource(cumulative: string[], seen: Set<string>, sour
 
 	let next = cumulative;
 	const push = (path: string) => {
+		const key = normalizeCandidatePathKey(cleanCandidatePathToken(path));
+		if (!key || seen.has(key) || next.length >= MAX_DIFF_CANDIDATE_PATHS) {
+			return false;
+		}
 		if (next === cumulative) {
 			next = [...cumulative];
 		}
@@ -811,7 +805,8 @@ function buildTimelineRenderItems(
 	diffCandidatePathsByMessageID: ReadonlyMap<string, string[]>,
 	diffCandidatePathsState: Map<string, string[]> | null,
 	deferRichWork: boolean,
-	richReadyCount: number
+	richReadyCount: number,
+	candidateSourceMessages?: ReadonlyMap<string, UIConversationMessage>
 ): TimelineRenderItem[] {
 	let messageRenderIndex = 0;
 
@@ -840,7 +835,9 @@ function buildTimelineRenderItems(
 					: undefined;
 			})(),
 			diffCandidatePaths: diffCandidatePathsByMessageID.get(item.message.id),
-			diffCandidatePathsReady: diffCandidatePathsState?.has(item.message.id) ?? false,
+			diffCandidatePathsReady:
+				(diffCandidatePathsState?.has(item.message.id) ?? false) &&
+				(candidateSourceMessages === undefined || candidateSourceMessages.get(item.message.id) === item.message),
 			deferRichRendering: deferRichWork || currentMessageRenderIndex >= richReadyCount,
 		};
 	});
@@ -888,17 +885,20 @@ const ConversationMessageList = memo(function ConversationMessageList(props: {
 			paths: buildDiffCandidatePathsByMessageID(deferredDiffMessages),
 		};
 	}, [canBuildDiffCandidatePaths, deferredDiffMessages]);
-	const currentDiffCandidatePathBuild =
-		deferredDiffCandidatePathBuild?.messages === messages ? deferredDiffCandidatePathBuild : undefined;
-	const diffCandidatePathsByMessageID = currentDiffCandidatePathBuild?.paths ?? EMPTY_DIFF_CANDIDATE_PATHS;
+	const diffCandidatePathsByMessageID = deferredDiffCandidatePathBuild?.paths ?? EMPTY_DIFF_CANDIDATE_PATHS;
+	const candidateSourceMessages = useMemo(
+		() => new Map(deferredDiffCandidatePathBuild?.messages.map(message => [message.id, message] as const)),
+		[deferredDiffCandidatePathBuild]
+	);
 
 	return buildTimelineRenderItems(
 		items,
 		messages,
 		diffCandidatePathsByMessageID,
-		currentDiffCandidatePathBuild?.paths ?? null,
+		deferredDiffCandidatePathBuild?.paths ?? null,
 		deferRichWork,
-		richReadyCount
+		richReadyCount,
+		candidateSourceMessages
 	).map(timelineRenderItem => (
 		<div
 			key={timelineRenderItem.item.id}
@@ -1216,18 +1216,7 @@ function ConversationAreaInner(
 			);
 		});
 	}, [activeWorkflowSnapshot]);
-	const hasSessionToolControls =
-		activeTab?.sessionSnapshot?.turns.some(
-			turn =>
-				(turn.toolCalls?.length ?? 0) > 0 ||
-				turn.modelOperations?.some(
-					operation =>
-						operation.defaults.tools?.some(override => override.value !== undefined) ||
-						operation.defaults.mcp?.some(
-							override => override.value !== undefined && override.value.toolExposure !== MCPToolExposure.None
-						)
-				)
-		) ?? false;
+
 	const hasSessionAutomationControls =
 		activeTab?.sessionSnapshot?.turns.some(
 			turn =>
@@ -1236,20 +1225,7 @@ function ConversationAreaInner(
 				turn.controls.automaticTools.enabled ||
 				turn.controls.automaticContinuation.enabled
 		) ?? false;
-	const hasManualWorkflowControls =
-		activeWorkflowSnapshot?.workflow.executions.some(execution => execution.workItems.some(item => !item.automatic)) ??
-		false;
-	const hasSessionReviewControls =
-		reviewItems.length > 0 ||
-		(activeTab?.sessionSnapshot?.turns.some(turn =>
-			turn.waits?.some(wait => (wait.allowedResolutions?.length ?? 0) > 0)
-		) ??
-			false) ||
-		(activeWorkflowSnapshot?.workflow.executions.some(execution =>
-			execution.waits.some(wait => (wait.request.allowedResolutions?.length ?? 0) > 0)
-		) ??
-			false);
-	const showWorkflowControlGroup = canManageWorkflowTriggers || hasManualWorkflowControls;
+	const showWorkflowControlGroup = canManageWorkflowTriggers || workflowExecutionIsActive(activeForegroundExecution);
 
 	const automationHoldEnabled =
 		activeTurn?.controls.automaticTools.enabled === true || activeTurn?.controls.automaticContinuation.enabled === true;
@@ -1346,6 +1322,23 @@ function ConversationAreaInner(
 		});
 	}, [activeEditingMessageId, activeTurnComposerState.isActive, activeSessionToolCalls, activeTabIsHydrating]);
 
+	const manualAttentionKeys = useMemo(
+		() =>
+			[
+				...manualToolActionCalls.map(call => `tool:${call.sessionOwner?.turnID ?? ''}:${call.id}`),
+				...reviewItems.map(item => `review:${item.key}`),
+				...workflowManualItems
+					.filter(item => item.canExecute || item.canRetry)
+					.map(item => `workflow:${item.executionID}:${item.workItemID}`),
+			].toSorted(),
+		[manualToolActionCalls, reviewItems, workflowManualItems]
+	);
+	const composerNeedsAttention = manualAttentionKeys.length > 0;
+	const seenAttentionByTabRef = useRef(new Map<string, Set<string>>());
+	const composerAttentionLabel = composerNeedsAttention
+		? `${manualToolActionCalls.length} tool actions, ${reviewItems.length} requests, and ${workflowManualItems.filter(item => item.canExecute || item.canRetry).length} workflow steps need attention.`
+		: undefined;
+
 	const composerVisible =
 		activeTab !== undefined &&
 		(composerVisibilityOverride === true ||
@@ -1392,6 +1385,26 @@ function ConversationAreaInner(
 			};
 		});
 	}, []);
+
+	useEffect(() => {
+		if (!activeTabId || activeTabIsHydrating || activeAdmissionClosed || activeEditingMessageId) {
+			return;
+		}
+		const previous = seenAttentionByTabRef.current.get(activeTabId) ?? new Set<string>();
+		const next = new Set(manualAttentionKeys);
+		seenAttentionByTabRef.current.set(activeTabId, next);
+		if (manualAttentionKeys.some(key => !previous.has(key))) {
+			// oxlint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
+			setComposerVisibleForTab(activeTabId, true);
+		}
+	}, [
+		activeAdmissionClosed,
+		activeEditingMessageId,
+		activeTabId,
+		activeTabIsHydrating,
+		manualAttentionKeys,
+		setComposerVisibleForTab,
+	]);
 
 	const hideComposerAfterSubmission = useCallback(
 		(tabId: string) => {
@@ -3164,23 +3177,7 @@ function ConversationAreaInner(
 										<FiClock size={20} />
 									</ConversationActionButton>
 								) : null}
-								{hasManualWorkflowControls ? (
-									<ConversationActionButton
-										label="Open manual workflow controls"
-										tooltip={`${workflowManualItems.length} workflow steps need attention`}
-										disabled={
-											activeTabIsHydrating ||
-											activeAdmissionClosed ||
-											Boolean(activeEditingMessageId) ||
-											workflowManualItems.length === 0
-										}
-										onClick={() => {
-											focusComposerForTab(activeTabId);
-										}}
-									>
-										<FiGitBranch size={20} />
-									</ConversationActionButton>
-								) : null}
+
 								<WorkflowRuntimeControls
 									group="workflow"
 									disabled={activeTabIsHydrating || activeAdmissionClosed || Boolean(activeEditingMessageId)}
@@ -3209,37 +3206,6 @@ function ConversationAreaInner(
 						) : null}
 
 						<section className="flex shrink-0 flex-col items-center gap-1" aria-label="Execution controls">
-							{hasSessionReviewControls ? (
-								<ConversationActionButton
-									label="Review pending requests"
-									tooltip={`${reviewItems.length} requests need attention`}
-									disabled={reviewItems.length === 0 || activeTabIsHydrating || activeAdmissionClosed}
-									onClick={() => {
-										setReviewOpen(true);
-									}}
-								>
-									<FiMessageSquare size={20} />
-								</ConversationActionButton>
-							) : null}
-							{hasSessionToolControls ? (
-								<ConversationActionButton
-									label="Open tool controls"
-									tooltip={
-										sideRunStatus ? `${sideRunStatus}. Open tool controls.` : 'No tools currently need attention'
-									}
-									disabled={
-										activeTabIsHydrating ||
-										activeAdmissionClosed ||
-										Boolean(activeEditingMessageId) ||
-										(activeSessionToolCalls.length === 0 && !hasContinuationAction)
-									}
-									onClick={() => {
-										focusComposerForTab(activeTabId);
-									}}
-								>
-									<FiTool size={20} />
-								</ConversationActionButton>
-							) : null}
 							<WorkflowRuntimeControls
 								disabled={!showStopRunControl || activeAdmissionClosed}
 								execution={activeForegroundExecution}
@@ -3265,14 +3231,16 @@ function ConversationAreaInner(
 							/>
 
 							<HoverTip
-								content={sideRunStatus ?? (composerVisible ? 'Disable composer' : 'Enable composer')}
+								content={
+									composerAttentionLabel ?? sideRunStatus ?? (composerVisible ? 'Hide composer' : 'Open composer')
+								}
 								placement="left"
 							>
 								<button
 									ref={composerToggleButtonRef}
 									type="button"
 									disabled={!activeTabId || activeAdmissionClosed || activeTabIsHydrating}
-									className={conversationActionButtonClasses}
+									className={`${conversationActionButtonClasses} ${composerNeedsAttention ? 'border-warning bg-warning/20 text-warning' : ''}`}
 									onClick={() => {
 										if (!activeTabId) {
 											return;
@@ -3289,11 +3257,11 @@ function ConversationAreaInner(
 										focusComposerForTab(activeTabId);
 									}}
 									aria-label={
-										sideRunStatus
-											? `${sideRunStatus}. ${composerVisible ? 'Disable composer' : 'Enable composer'}`
+										composerAttentionLabel
+											? `${composerAttentionLabel} ${composerVisible ? 'Hide composer' : 'Open composer'}`
 											: composerVisible
-												? 'Disable composer'
-												: 'Enable composer'
+												? 'Hide composer'
+												: 'Open composer'
 									}
 									aria-pressed={composerVisible}
 								>
@@ -3313,7 +3281,7 @@ function ConversationAreaInner(
 						className={[
 							'pointer-events-auto max-h-full w-11/12 min-w-0 xl:w-5/6',
 							composerVisible
-								? 'app-scrollbar-thin border-base-content/20 bg-base-100/95 ring-base-100/30 overflow-y-auto rounded-2xl border shadow-none ring-1 backdrop-blur'
+								? 'app-scrollbar-thin border-base-content/20 bg-base-100 ring-base-100/30 overflow-y-auto rounded-2xl border shadow-none ring-1'
 								: 'overflow-hidden',
 						].join(' ')}
 					>

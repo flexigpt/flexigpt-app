@@ -91,7 +91,12 @@ export class MessageDiffStore {
 	private operationToken: OperationToken | null = null;
 	private disposed = false;
 
-	public constructor(isBusy: boolean, targetsReady: boolean) {
+	public constructor(
+		isBusy: boolean,
+		targetsReady: boolean,
+		// oxlint-disable-next-line typescript/parameter-properties
+		public readonly cacheKey = ''
+	) {
 		this.snapshot = {
 			...EMPTY_SNAPSHOT,
 			blocks: [],
@@ -294,7 +299,7 @@ export class MessageDiffStore {
 		}
 	}
 
-	private reviewTask(blockID: string, fileID?: string): MessageDiffTask | undefined {
+	private reviewTask(blockID: string, fileID?: string, force = false): MessageDiffTask | undefined {
 		const block = this.snapshot.blocks.find(candidate => candidate.id === blockID);
 		if (!block) {
 			return undefined;
@@ -308,7 +313,7 @@ export class MessageDiffStore {
 				blockID,
 				fileID,
 				total: 1,
-				run: controller => controller.reviewFile(fileID),
+				run: controller => controller.reviewFile(fileID, force),
 			};
 		}
 
@@ -319,7 +324,7 @@ export class MessageDiffStore {
 		return {
 			blockID,
 			total: block.parsed.files.length,
-			run: controller => controller.reviewAll(),
+			run: controller => controller.reviewAll(force),
 		};
 	}
 
@@ -361,21 +366,21 @@ export class MessageDiffStore {
 		return tasks;
 	}
 
-	public reviewAll = (): Promise<void> => {
+	public reviewAll = (force = false): Promise<void> => {
 		const tasks = this.snapshot.blocks.flatMap(block => {
-			const task = this.reviewTask(block.id);
+			const task = this.reviewTask(block.id, undefined, force);
 			return task ? [task] : [];
 		});
 		return this.runTasks('review', tasks);
 	};
 
-	public reviewBlock = (blockID: string): Promise<void> => {
-		const task = this.reviewTask(blockID);
+	public reviewBlock = (blockID: string, force = false): Promise<void> => {
+		const task = this.reviewTask(blockID, undefined, force);
 		return this.runTasks('review', task ? [task] : []);
 	};
 
-	public reviewFile = (blockID: string, fileID: string): Promise<void> => {
-		const task = this.reviewTask(blockID, fileID);
+	public reviewFile = (blockID: string, fileID: string, force = false): Promise<void> => {
+		const task = this.reviewTask(blockID, fileID, force);
 		return this.runTasks('review', task ? [task] : []);
 	};
 
@@ -391,7 +396,8 @@ export class MessageDiffStore {
 	private runFileOperation(
 		blockID: string,
 		fileID: string,
-		kind: 'review-hunks' | 'apply-hunks' | 'apply'
+		kind: 'review-hunks' | 'apply-hunks' | 'apply',
+		force = false
 	): Promise<void> {
 		const controller = this.snapshot.controllers.get(blockID);
 		const file = controller?.files.find(candidate => candidate.file.id === fileID);
@@ -406,7 +412,7 @@ export class MessageDiffStore {
 				total: kind === 'review-hunks' ? Math.max(1, file.file.hunks.length) : 1,
 				run: current =>
 					kind === 'review-hunks'
-						? current.reviewHunks(fileID)
+						? current.reviewHunks(fileID, force)
 						: kind === 'apply-hunks'
 							? current.applySelectedHunks(fileID)
 							: current.applyFile(fileID),
@@ -510,12 +516,12 @@ export class MessageDiffStore {
 				}
 			},
 			cancel: this.cancel,
-			reviewAll: () => this.reviewBlock(blockID),
-			reviewFile: fileID => this.reviewFile(blockID, fileID),
+			reviewAll: force => this.reviewBlock(blockID, force),
+			reviewFile: (fileID, force) => this.reviewFile(blockID, fileID, force),
 			applyReady: () => this.applyBlock(blockID),
 			// Keep the modal's explicit per-file submission behavior.
 			applyFile: fileID => this.runFileOperation(blockID, fileID, 'apply'),
-			reviewHunks: fileID => this.runFileOperation(blockID, fileID, 'review-hunks'),
+			reviewHunks: (fileID, force) => this.runFileOperation(blockID, fileID, 'review-hunks', force),
 			applySelectedHunks: fileID => this.runFileOperation(blockID, fileID, 'apply-hunks'),
 		};
 	};
@@ -541,7 +547,9 @@ export function getMessageDiffRows(snapshot: MessageDiffSnapshot): MessageDiffRo
 		return block.parsed.files.map(file => ({
 			blockID: block.id,
 			file,
-			view: controller?.files.find(candidate => candidate.file === file),
+			view: controller?.files.find(
+				candidate => candidate.file.id === file.id && candidate.file.requestText === file.requestText
+			),
 		}));
 	});
 }
@@ -607,7 +615,12 @@ const MessageDiffSession = memo(function MessageDiffSession({
 	candidatePaths?: string[];
 	workspaceRoots?: string[];
 }) {
-	const controller = useDiffApplyController(block.parsed, candidatePaths, workspaceRoots);
+	const controller = useDiffApplyController(
+		block.parsed,
+		candidatePaths,
+		workspaceRoots,
+		`${store.cacheKey}:${block.id}`
+	);
 
 	useLayoutEffect(() => {
 		store.publishController(block.id, controller);
@@ -672,7 +685,7 @@ export function MessageDiffScope({
 	children: ReactNode;
 }) {
 	const store = useMemo(
-		() => new MessageDiffStore(isBusy, candidatePathsReady),
+		() => new MessageDiffStore(isBusy, candidatePathsReady, messageID),
 		// A source replacement invalidates all previous review authorization.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 		[messageID, source]

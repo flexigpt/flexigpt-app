@@ -98,6 +98,7 @@ interface DiffApplyActionsProps {
 	detailsTone?: DiffActionTone;
 	detailsTitle?: string;
 	applyLabel?: string;
+	reviewLabel?: string;
 	reviewTitle?: string;
 	applyTitle?: string;
 	className?: string;
@@ -118,6 +119,7 @@ export function DiffApplyActions({
 	detailsTone = 'neutral',
 	detailsTitle = 'Inspect targets, source hunks, backend results, and parser notes.',
 	applyLabel = 'Apply',
+	reviewLabel = 'Review',
 	reviewTitle = 'Run a fresh backend dry-run review. No files are changed.',
 	applyTitle = 'Submit with an explicit target or a successful backend review.',
 	className = '',
@@ -132,7 +134,7 @@ export function DiffApplyActions({
 				title={reviewTitle}
 			>
 				{reviewing ? <FiLoader size={12} className="animate-spin" /> : <FiGitPullRequest size={12} />}
-				{reviewing ? 'Reviewing' : 'Review'}
+				{reviewing ? 'Reviewing' : reviewLabel}
 			</button>
 
 			{onDetails ? (

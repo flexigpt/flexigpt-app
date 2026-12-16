@@ -87,8 +87,11 @@ export const PlainMessageText = memo(function PlainMessageText({ text, align = '
 
 export const BoundedMarkdown = memo(function BoundedMarkdown(props: ComponentProps<typeof EnhancedMarkdown>) {
 	const { text, isBusy = false, align } = props;
-	const useSourcePreview = useMemo(() => isBusy && exceedsStreamingMarkdownBudget(text), [isBusy, text]);
-	const renderedText = useCoalescedMarkdownText(text, isBusy && !useSourcePreview);
+	const renderedText = useCoalescedMarkdownText(text, isBusy);
+	const useSourcePreview = useMemo(
+		() => isBusy && exceedsStreamingMarkdownBudget(renderedText),
+		[isBusy, renderedText]
+	);
 
 	if (!useSourcePreview) {
 		return <EnhancedMarkdown {...props} text={renderedText} />;
@@ -101,7 +104,7 @@ export const BoundedMarkdown = memo(function BoundedMarkdown(props: ComponentPro
 					Large or complex response: showing source while streaming. Markdown renders automatically when complete.
 				</span>
 			</div>
-			<PlainMessageText text={text} align={align} />
+			<PlainMessageText text={renderedText} align={align} />
 		</div>
 	);
 });

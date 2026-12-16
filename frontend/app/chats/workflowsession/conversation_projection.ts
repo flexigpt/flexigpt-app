@@ -1,3 +1,4 @@
+import { areComparableValuesEqual } from '@/lib/obj_utils';
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
 import type { MCPContent } from '@/appsdk/mcps/mcp';
@@ -53,6 +54,7 @@ interface ConversationProjectionEvidence {
 	errorCode?: string;
 	errorMessage?: string;
 	attachmentsHydrated?: boolean;
+	projectionInputs?: unknown;
 }
 
 const CONVERSATION_PROJECTION_EVIDENCE = new WeakMap<UIConversationMessage, ConversationProjectionEvidence>();
@@ -924,34 +926,6 @@ export function projectSessionTurnTranscript(snapshot: SessionSnapshot, turn: Tu
 	return toolResultPresentationRows(messages);
 }
 
-function mutableConversationMessageIDs(snapshot: SessionSnapshot): Set<string> {
-	const mutableIDs = new Set<string>();
-	const activeOperationIDs = new Set<string>();
-
-	for (const turn of safeSnapshotTurns(snapshot)) {
-		if (turn.scope.isolated || !sessionTurnIsActive(turn)) {
-			continue;
-		}
-
-		for (const message of safeTurnTranscript(turn)) {
-			mutableIDs.add(message.id);
-		}
-
-		for (const operation of turn.modelOperations ?? []) {
-			activeOperationIDs.add(operation.id);
-			mutableIDs.add(operation.current.id);
-		}
-	}
-
-	for (const message of safeConversationMessages(snapshot)) {
-		if (message.modelOperationID && activeOperationIDs.has(message.modelOperationID)) {
-			mutableIDs.add(message.id);
-		}
-	}
-
-	return mutableIDs;
-}
-
 export function projectSessionSnapshotToConversation(
 	snapshot: SessionSnapshot | null | undefined,
 	previousConversation?: UIConversation
@@ -971,7 +945,6 @@ export function projectSessionSnapshotToConversation(
 
 	const ind = indexTurns(snapshot);
 	const previousMessagesByID = new Map(previousConversation?.messages.map(message => [message.id, message] as const));
-	const mutableMessageIDs = mutableConversationMessageIDs(snapshot);
 	const turns = safeSnapshotTurns(snapshot);
 	const conversationMessages = safeConversationMessages(snapshot);
 	const visibleMessageIDs = new Set(conversationMessages.map(message => message.id));
@@ -989,20 +962,25 @@ export function projectSessionSnapshotToConversation(
 			errorCode: message.error?.code,
 			errorMessage: message.error?.message,
 			attachmentsHydrated: message.attachmentsHydrated,
+			projectionInputs: {
+				message,
+				operation: message.modelOperationID
+					? turn?.modelOperations?.find(operation => operation.id === message.modelOperationID)
+					: ind.operationsByCurrentMessageID.get(message.id)?.operation,
+				calls: message.modelOperationID ? ind.callsByOperationID.get(message.modelOperationID) : undefined,
+				turnActive: sessionTurnIsActive(turn),
+				apps: turn?.apps,
+				persistedResultIDs: (turn?.toolCalls ?? []).flatMap(call =>
+					(call.results ?? []).map(result => [result.id, ind.persistedToolResultIDs.has(result.id)])
+				),
+				appSessionRevision: turn?.apps?.length ? snapshot.session.revision : undefined,
+			},
 		};
 		const recorded = previous ? CONVERSATION_PROJECTION_EVIDENCE.get(previous) : undefined;
 		if (
 			previous &&
-			message.role !== SessionMessageRole.Assistant &&
-			!mutableMessageIDs.has(message.id) &&
 			recorded?.sessionID === evidence.sessionID &&
-			recorded.turnRevision === evidence.turnRevision &&
-			recorded.text === evidence.text &&
-			recorded.status === evidence.status &&
-			recorded.modelOperationID === evidence.modelOperationID &&
-			recorded.errorCode === evidence.errorCode &&
-			recorded.errorMessage === evidence.errorMessage &&
-			recorded.attachmentsHydrated === evidence.attachmentsHydrated
+			areComparableValuesEqual(recorded.projectionInputs, evidence.projectionInputs)
 		) {
 			return previous;
 		}

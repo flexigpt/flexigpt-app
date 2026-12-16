@@ -9,13 +9,18 @@ import {
 	getDiffActionButtonClassName,
 	getDiffFilePresentation,
 } from '@/components/markdown/diff/diff_apply_actions';
-import { getInteractiveDiffTargetPath, isDiffApplyOutcomeComplete } from '@/components/markdown/diff/diff_apply_model';
+import {
+	diffStatusTint,
+	getInteractiveDiffTargetPath,
+	isDiffApplyOutcomeComplete,
+} from '@/components/markdown/diff/diff_apply_model';
 import {
 	getMessageDiffRows,
 	getMessageDiffSummary,
 	useMessageDiffScope,
 	useMessageDiffSnapshot,
 } from '@/components/markdown/diff/diff_scope';
+import { StableDiffRows } from '@/components/markdown/diff/diff_status_list';
 
 function getRowPath(row: MessageDiffRow): string {
 	if (row.file.id === 'unsplit-section') {
@@ -70,7 +75,7 @@ export function MessageDiffActions() {
 
 	const applyLabel = allComplete
 		? `Applied ${summary.completed}/${summary.total}`
-		: `Apply ${summary.eligible}/${summary.total}`;
+		: `Apply ${summary.eligible} · ${summary.completed}/${summary.total} complete`;
 
 	const operationLabel = operation
 		? operation.stopping
@@ -89,7 +94,15 @@ export function MessageDiffActions() {
 		const path = getRowPath(row);
 		pathOccurrences.set(path, (pathOccurrences.get(path) ?? 0) + 1);
 	}
+	const sourceOccurrence = new Map<MessageDiffRow, number>();
 	const seenPaths = new Map<string, number>();
+	for (const row of rows) {
+		const path = getRowPath(row);
+		const occurrence = (seenPaths.get(path) ?? 0) + 1;
+		seenPaths.set(path, occurrence);
+		sourceOccurrence.set(row, occurrence);
+	}
+	const hasRecordedResults = rows.some(row => row.view?.status !== undefined && row.view.status !== 'pending');
 
 	return (
 		<div className="flex shrink-0 items-center" data-message-diff-actions>
@@ -127,7 +140,7 @@ export function MessageDiffActions() {
 							className={`${getDiffActionButtonClassName('content')} rounded-none border-0`}
 							disabled={unavailable || summary.total === 0}
 							onClick={() => {
-								void store.reviewAll();
+								void store.reviewAll(hasRecordedResults);
 							}}
 							title={
 								snapshot.targetsReady
@@ -135,7 +148,7 @@ export function MessageDiffActions() {
 									: 'Preparing trusted target path suggestions.'
 							}
 						>
-							Review all
+							{hasRecordedResults ? 'Re-review all' : 'Review all'}
 						</button>
 						<div className="border-base-content/60 flex shrink-0 items-center border-l">
 							<button
@@ -196,79 +209,85 @@ export function MessageDiffActions() {
 					</div>
 
 					<div className="min-h-0 overflow-y-auto overscroll-contain p-1">
-						{rows.map(row => {
-							const path = getRowPath(row);
-							const occurrence = (seenPaths.get(path) ?? 0) + 1;
-							seenPaths.set(path, occurrence);
+						<StableDiffRows
+							items={rows}
+							itemKey={row => `${row.blockID}:${row.file.id}`}
+							completed={row => isDiffApplyOutcomeComplete(row.view?.status ?? 'pending')}
+						>
+							{row => {
+								const path = getRowPath(row);
+								const occurrence = sourceOccurrence.get(row) ?? 1;
 
-							const repeated = (pathOccurrences.get(path) ?? 0) > 1;
-							const view = row.view;
-							const status = view?.status ?? 'pending';
-							const presentation = getDiffFilePresentation(status, Boolean(view?.targetPath));
-							const nativeBusy = snapshot.controllers.get(row.blockID)?.busy;
-							const active =
-								operation?.activeBlockID === row.blockID &&
-								(nativeBusy?.activeFileIDs.includes(row.file.id) || operation.activeFileID === row.file.id);
-							const reviewing = active && operation?.kind.startsWith('review');
-							const applying = active && operation?.kind.startsWith('apply');
-							const outcome = view?.applyOutcome ?? view?.reviewOutcome;
-							const completed = isDiffApplyOutcomeComplete(status);
+								const repeated = (pathOccurrences.get(path) ?? 0) > 1;
+								const view = row.view;
+								const status = view?.status ?? 'pending';
+								const presentation = getDiffFilePresentation(status, Boolean(view?.targetPath));
+								const nativeBusy = snapshot.controllers.get(row.blockID)?.busy;
+								const active =
+									operation?.activeBlockID === row.blockID &&
+									(nativeBusy?.activeFileIDs.includes(row.file.id) || operation.activeFileID === row.file.id);
+								const reviewing = active && operation?.kind.startsWith('review');
+								const applying = active && operation?.kind.startsWith('apply');
+								const outcome = view?.applyOutcome ?? view?.reviewOutcome;
+								const completed = isDiffApplyOutcomeComplete(status);
 
-							return (
-								<div
-									key={`${row.blockID}:${row.file.id}`}
-									className="border-base-300/60 flex min-w-0 flex-col gap-2 rounded-lg border-b p-2 last:border-b-0 sm:flex-row sm:items-center"
-									aria-busy={active}
-								>
-									<div className="min-w-0 flex-1" title={path}>
-										<div className="flex min-w-0 items-center gap-2">
-											<span className="min-w-0 truncate font-mono text-xs font-medium">{getFileName(path)}</span>
-											{row.file.kind !== 'modify' ? (
-												<span className="text-base-content/60 shrink-0 text-[10px]">{row.file.kind}</span>
+								return (
+									<div
+										key={`${row.blockID}:${row.file.id}`}
+										className={`my-1 flex min-w-0 flex-col gap-2 rounded-lg border p-2 sm:flex-row sm:items-center ${diffStatusTint(status)}`}
+										aria-busy={active}
+									>
+										<div className="min-w-0 flex-1" title={path}>
+											<div className="flex min-w-0 items-center gap-2">
+												<span className="min-w-0 truncate font-mono text-xs font-medium">{getFileName(path)}</span>
+												{row.file.kind !== 'modify' ? (
+													<span className="text-base-content/60 shrink-0 text-[10px]">{row.file.kind}</span>
+												) : null}
+												{repeated ? (
+													<span className="text-base-content/60 shrink-0 text-[10px]">Change {occurrence}</span>
+												) : null}
+											</div>
+											{path !== getFileName(path) ? (
+												<div className="text-base-content/60 mt-0.5 truncate font-mono text-[10px]">{path}</div>
 											) : null}
-											{repeated ? (
-												<span className="text-base-content/60 shrink-0 text-[10px]">Change {occurrence}</span>
+											{row.file.kind === 'rename' && row.file.newPath ? (
+												<div className="text-base-content/60 mt-0.5 truncate font-mono text-[10px]">
+													New path: {row.file.newPath}
+												</div>
 											) : null}
 										</div>
-										{path !== getFileName(path) ? (
-											<div className="text-base-content/60 mt-0.5 truncate font-mono text-[10px]">{path}</div>
-										) : null}
-										{row.file.kind === 'rename' && row.file.newPath ? (
-											<div className="text-base-content/60 mt-0.5 truncate font-mono text-[10px]">
-												New path: {row.file.newPath}
-											</div>
-										) : null}
-									</div>
 
-									<DiffApplyActions
-										className="shrink-0"
-										onReview={() => {
-											void store.reviewFile(row.blockID, row.file.id);
-										}}
-										onDetails={() => {
-											store.openDetails(row.blockID, row.file.id);
-										}}
-										onApply={() => {
-											void store.applyFile(row.blockID, row.file.id);
-										}}
-										reviewDisabled={unavailable}
-										detailsDisabled={!snapshot.targetsReady}
-										applyDisabled={unavailable || !view?.canApply || completed}
-										reviewing={reviewing}
-										applying={applying}
-										detailsLabel={presentation.label}
-										reviewTone="content"
-										applyTone="content"
-										detailsTone="content"
-										detailsTitle={
-											outcome?.message
-												? `${outcome.message}\nOpen patch details for this file change.`
-												: 'Open patch details for this file change.'
-										}
-									/>
-								</div>
-							);
-						})}
+										<DiffApplyActions
+											className="shrink-0"
+											onReview={() => {
+												void store.reviewFile(row.blockID, row.file.id, status !== 'pending');
+											}}
+											onDetails={() => {
+												store.openDetails(row.blockID, row.file.id);
+											}}
+											onApply={() => {
+												void store.applyFile(row.blockID, row.file.id);
+											}}
+											reviewDisabled={unavailable}
+											detailsDisabled={!snapshot.targetsReady}
+											applyDisabled={unavailable || !view?.canApply || completed}
+											reviewing={reviewing}
+											applying={applying}
+											detailsLabel={presentation.label}
+											reviewLabel={status === 'pending' ? 'Review' : 'Re-review'}
+											reviewTone="content"
+											applyTone="content"
+											detailsTone="content"
+											detailsTitle={
+												outcome?.message
+													? `${outcome.message}\nOpen patch details for this file change.`
+													: 'Open patch details for this file change.'
+											}
+										/>
+									</div>
+								);
+							}}
+						</StableDiffRows>
 
 						{rows.length === 0 ? (
 							<div className="text-base-content/70 px-2 py-3 text-xs">

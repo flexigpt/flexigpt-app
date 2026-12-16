@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 
 import { getErrorMessage } from '@/lib/error_utils';
 
@@ -9,7 +9,6 @@ import type {
 	DiffApplyOutcomeStatus,
 	DiffApplyPhase,
 	InteractiveDiffFile,
-	InteractiveDiffHunk,
 	ParsedInteractiveDiff,
 } from '@/components/markdown/diff/diff_apply_model';
 import type { ApplyUnifiedDiffDiagnostic } from '@/components/markdown/diff/unified_diff';
@@ -25,7 +24,9 @@ import {
 
 const EMPTY_PATHS: string[] = [];
 const REVIEW_CONCURRENCY = 3;
-const HUNK_REVIEW_CONCURRENCY = 2;
+const WRITE_CONCURRENCY = 3;
+const CACHE_MAX_ENTRIES = 64;
+const CACHE_MAX_SOURCE_BYTES = 16 * 1024 * 1024;
 
 type DiffApplyOperationKind = 'review' | 'apply' | 'review-hunks' | 'apply-hunks';
 
@@ -41,18 +42,13 @@ interface DiffApplyBusyState {
 export interface DiffApplyFileView {
 	file: InteractiveDiffFile;
 	pathInput: string;
-
 	/**
-	 * Explicit target entered or selected by the user.
+	 * An absolute user target or an absolute add-file target grounded by
+	 * supplied directory evidence. Backend validation remains authoritative.
 	 */
 	targetPath: string;
-
-	/**
-	 * Only an explicit user target is sent back to the backend. Backend target
-	 * resolution remains display information, not a frontend decision.
-	 */
+	/** Absolute target supplied to the backend for this scope. */
 	effectiveTargetPath: string;
-
 	candidates: string[];
 	fingerprint: string;
 	reviewOutcome?: DiffApplyOutcome;
@@ -62,6 +58,9 @@ export interface DiffApplyFileView {
 	status: DiffApplyOutcomeStatus | 'pending';
 	canApply: boolean;
 	canTryHunks: boolean;
+	completedHunkCount: number;
+	appliedHunkCount: number;
+	alreadyAppliedHunkCount: number;
 }
 
 export interface DiffApplyController {
@@ -83,961 +82,690 @@ export interface DiffApplyController {
 	setTargetPath: (fileID: string, value: string) => void;
 	setHunkSelected: (fileID: string, hunkID: string, selected: boolean) => void;
 	cancel: () => void;
-	reviewAll: () => Promise<void>;
-	reviewFile: (fileID: string) => Promise<void>;
+	reviewAll: (force?: boolean) => Promise<void>;
+	reviewFile: (fileID: string, force?: boolean) => Promise<void>;
 	applyReady: () => Promise<void>;
 	applyFile: (fileID: string) => Promise<void>;
-	reviewHunks: (fileID: string) => Promise<void>;
+	reviewHunks: (fileID: string, force?: boolean) => Promise<void>;
 	applySelectedHunks: (fileID: string) => Promise<void>;
 }
 
-interface StoredFileState {
-	fingerprint: string;
-	source: InteractiveDiffFile;
+interface FileState {
+	pathInput?: string;
 	reviewOutcome?: DiffApplyOutcome;
 	applyOutcome?: DiffApplyOutcome;
 	hunkOutcomes: Record<string, DiffApplyOutcome>;
-	selectedHunkIDs: string[];
+	selectedHunkIDs: Set<string>;
+	completedHunkIDs: Set<string>;
+	appliedHunks: number;
+	alreadyAppliedHunks: number;
 }
 
-interface TargetInputState {
-	source: InteractiveDiffFile;
-	value: string;
-}
-
-interface ActiveOperation {
+interface Operation {
 	id: number;
 	cancelled: boolean;
-	activeFileCounts: Map<string, number>;
 }
 
-let writeQueue: Promise<void> = Promise.resolve();
+function emptyFileState(pathInput?: string): FileState {
+	return {
+		pathInput,
+		hunkOutcomes: {},
+		selectedHunkIDs: new Set(),
+		completedHunkIDs: new Set(),
+		appliedHunks: 0,
+		alreadyAppliedHunks: 0,
+	};
+}
 
-async function withWriteSlot<T>(work: () => Promise<T>): Promise<T> {
-	const previous = writeQueue;
-	let release: (() => void) | undefined;
+function absolutePath(value: string | undefined): string {
+	return normalizeInteractiveTargetPaths([value])[0] ?? '';
+}
 
-	writeQueue = new Promise<void>(resolve => {
-		release = resolve;
+function pathIdentity(value: string): string {
+	const normalized = absolutePath(value);
+	return normalized.startsWith('//') || /^[A-Z]:\//.test(normalized) ? normalized.toLowerCase() : normalized;
+}
+
+function sameStrings(left: readonly string[], right: readonly string[]): boolean {
+	return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+
+async function concurrent<T>(
+	items: readonly T[],
+	limit: number,
+	allowed: () => boolean,
+	worker: (item: T) => Promise<void>
+): Promise<void> {
+	let cursor = 0;
+
+	await Promise.all(
+		Array.from({ length: Math.min(limit, items.length) }, async () => {
+			while (allowed()) {
+				const index = cursor++;
+				if (index >= items.length) {
+					return;
+				}
+				await worker(items[index]);
+			}
+		})
+	);
+}
+
+const pathWriteTails = new Map<string, Promise<void>>();
+let writeBarrier: Promise<void> = Promise.resolve();
+let activeWrites = 0;
+const writeWaiters: Array<() => void> = [];
+
+async function acquireWriteCapacity(): Promise<() => void> {
+	if (activeWrites >= WRITE_CONCURRENCY) {
+		await new Promise<void>(resolve => {
+			writeWaiters.push(resolve);
+		});
+	} else {
+		activeWrites += 1;
+	}
+
+	return () => {
+		const next = writeWaiters.shift();
+		if (next) {
+			next();
+		} else {
+			activeWrites -= 1;
+		}
+	};
+}
+
+/**
+ * Calls enter this queue in source order. Unknown targets and operations
+ * that can affect more than one path form a barrier across all path queues.
+ */
+async function withWriteSlot<T>(view: DiffApplyFileView, work: () => Promise<T>): Promise<T> {
+	const key = pathIdentity(view.effectiveTargetPath);
+	const global = !key || view.file.kind === 'rename' || view.file.id === 'unsplit-section';
+
+	const previous = global
+		? Promise.all([writeBarrier, ...pathWriteTails.values()]).then(() => undefined)
+		: Promise.all([writeBarrier, pathWriteTails.get(key)]).then(() => undefined);
+
+	// oxlint-disable-next-line unicorn/consistent-function-scoping
+	let releaseQueue: () => void = () => {};
+	const tail = new Promise<void>(resolve => {
+		releaseQueue = resolve;
 	});
 
+	if (global) {
+		writeBarrier = tail;
+	} else {
+		pathWriteTails.set(key, tail);
+	}
+
 	await previous;
+	const releaseCapacity = await acquireWriteCapacity();
 
 	try {
 		return await work();
 	} finally {
-		release?.();
+		releaseCapacity();
+		releaseQueue();
+		if (!global && pathWriteTails.get(key) === tail) {
+			pathWriteTails.delete(key);
+		}
 	}
 }
 
-async function runWithConcurrency<T>(
-	items: T[],
-	concurrency: number,
-	shouldContinue: () => boolean,
-	worker: (item: T) => Promise<void>
-): Promise<void> {
-	let nextIndex = 0;
-	const workers: Array<Promise<void>> = [];
+class DiffApplyRuntime {
+	private readonly states = new Map<string, FileState>();
+	private readonly listeners = new Set<() => void>();
+	private candidates: string[];
+	private roots: string[];
+	private strict = false;
+	private sequence = 0;
+	private operation: Operation | null = null;
+	private busy: DiffApplyBusyState | null = null;
+	private snapshot!: DiffApplyController;
 
-	const runWorker = async () => {
-		while (shouldContinue()) {
-			const index = nextIndex;
-			nextIndex += 1;
+	public constructor(
+		// oxlint-disable-next-line typescript/parameter-properties
+		private readonly parsed: ParsedInteractiveDiff,
+		candidates: string[],
+		roots: string[]
+	) {
+		this.candidates = candidates;
+		this.roots = roots;
+		this.publish();
+	}
 
-			const item = items[index];
+	public getSnapshot = (): DiffApplyController => this.snapshot;
 
-			if (item === undefined) {
-				return;
+	public subscribe = (listener: () => void): (() => void) => {
+		this.listeners.add(listener);
+		return () => {
+			this.listeners.delete(listener);
+			if (this.listeners.size === 0) {
+				this.cancel();
+				pruneRuntimeCache();
+			}
+		};
+	};
+
+	public canEvict(): boolean {
+		return this.listeners.size === 0 && this.operation === null;
+	}
+
+	public configure(candidates: string[], roots: string[]): void {
+		if (sameStrings(this.candidates, candidates) && sameStrings(this.roots, roots)) {
+			return;
+		}
+		this.candidates = candidates;
+		this.roots = roots;
+		this.publish();
+	}
+
+	private state(fileID: string): FileState {
+		let state = this.states.get(fileID);
+		if (!state) {
+			state = emptyFileState();
+			this.states.set(fileID, state);
+		}
+		return state;
+	}
+
+	private view(fileID: string): DiffApplyFileView | undefined {
+		return this.snapshot.files.find(view => view.file.id === fileID);
+	}
+
+	private publish(): void {
+		const suggestions = inferInteractiveDiffTargets(this.parsed.files, this.candidates, this.roots);
+		const files: DiffApplyFileView[] = this.parsed.files.map(file => {
+			const state = this.state(file.id);
+			const suggestion = suggestions.get(file.id);
+			const pathInput = state.pathInput ?? suggestion?.groundedTargetPath ?? '';
+			const targetPath = absolutePath(pathInput);
+			const invalidTarget = pathInput.trim().length > 0 && !targetPath;
+			const backendTarget = absolutePath(
+				state.applyOutcome?.resolvedTargetPath ?? state.reviewOutcome?.resolvedTargetPath
+			);
+			const effectiveTargetPath = targetPath || backendTarget;
+			const status = state.applyOutcome?.status ?? state.reviewOutcome?.status ?? 'pending';
+			const completed = isDiffApplyOutcomeComplete(status);
+			const reviewed =
+				state.reviewOutcome?.status === 'ready' ||
+				Object.values(state.hunkOutcomes).some(outcome => outcome.status === 'ready');
+			const completedHunkCount = completed
+				? file.hunks.length
+				: Math.min(file.hunks.length, state.completedHunkIDs.size);
+
+			return {
+				file,
+				pathInput,
+				targetPath,
+				effectiveTargetPath,
+				candidates: normalizeInteractiveTargetPaths([backendTarget, ...(suggestion?.candidates ?? [])]),
+				fingerprint: `${file.id}\u0000${effectiveTargetPath}\u0000${this.strict}`,
+				reviewOutcome: state.reviewOutcome,
+				applyOutcome: state.applyOutcome,
+				hunkOutcomes: state.hunkOutcomes,
+				selectedHunkIDs: [...state.selectedHunkIDs],
+				status,
+				canApply:
+					!completed &&
+					!invalidTarget &&
+					Boolean(effectiveTargetPath) &&
+					(Boolean(targetPath) || reviewed || completedHunkCount > 0),
+				canTryHunks: file.hunks.length > 0,
+				completedHunkCount,
+				appliedHunkCount: Math.min(file.hunks.length, state.appliedHunks),
+				alreadyAppliedHunkCount: Math.min(file.hunks.length, state.alreadyAppliedHunks),
+			};
+		});
+
+		const count = (status: DiffApplyFileView['status']) => files.filter(file => file.status === status).length;
+		const reviewedFileCount = files.filter(
+			file => file.reviewOutcome || Object.keys(file.hunkOutcomes).length > 0
+		).length;
+
+		this.snapshot = {
+			files,
+			patchDiagnostics: this.parsed.diagnostics,
+			strict: this.strict,
+			busy: this.busy,
+			hasReviewResult: reviewedFileCount > 0,
+			reviewedFileCount,
+			readyFileCount: count('ready'),
+			submittableFileCount: files.filter(file => file.canApply).length,
+			appliedFileCount: count('applied'),
+			alreadyAppliedFileCount: count('already-applied'),
+			blockedFileCount: count('blocked'),
+			needsInfoFileCount: count('needs-info'),
+			pendingFileCount: count('pending'),
+			partialFileCount: count('partial'),
+			setStrict: this.setStrict,
+			setTargetPath: this.setTargetPath,
+			setHunkSelected: this.setHunkSelected,
+			cancel: this.cancel,
+			reviewAll: this.reviewAll,
+			reviewFile: this.reviewFile,
+			applyReady: this.applyReady,
+			applyFile: this.applyFile,
+			reviewHunks: this.reviewHunks,
+			applySelectedHunks: this.applySelectedHunks,
+		};
+
+		for (const listener of this.listeners) {
+			listener();
+		}
+	}
+
+	private begin(kind: DiffApplyOperationKind, total: number): Operation | undefined {
+		if (this.operation || total === 0) {
+			return undefined;
+		}
+		const operation = { id: ++this.sequence, cancelled: false };
+		this.operation = operation;
+		this.busy = {
+			id: operation.id,
+			kind,
+			total,
+			completed: 0,
+			activeFileIDs: [],
+			stopping: false,
+		};
+		this.publish();
+		return operation;
+	}
+
+	private finish(operation: Operation): void {
+		if (this.operation !== operation) {
+			return;
+		}
+		this.operation = null;
+		this.busy = null;
+		this.publish();
+		pruneRuntimeCache();
+	}
+
+	private async request(
+		operation: Operation,
+		view: DiffApplyFileView,
+		phase: DiffApplyPhase,
+		hunkIDs?: string[]
+	): Promise<DiffApplyOutcome | undefined> {
+		if (operation.cancelled) {
+			return undefined;
+		}
+
+		if (this.busy) {
+			this.busy = {
+				...this.busy,
+				activeFileIDs: [...new Set([...this.busy.activeFileIDs, view.file.id])],
+			};
+			this.publish();
+		}
+
+		try {
+			if (view.pathInput.trim() && !absolutePath(view.pathInput)) {
+				return createDiffApplyOutcome(phase, 'needs-info', 'The target override must be an absolute path.');
+			}
+			if (phase === 'apply' && !absolutePath(view.effectiveTargetPath)) {
+				return createDiffApplyOutcome(
+					phase,
+					'needs-info',
+					'Review this change to resolve an absolute target, or select an absolute target.'
+				);
 			}
 
-			await worker(item);
+			const targetPath = absolutePath(view.effectiveTargetPath);
+			const output = await backendAPI.applyUnifiedDiff({
+				diffText: buildInteractiveDiffRequest(view.file, hunkIDs),
+				dryRun: phase === 'dry-run',
+				strict: this.strict,
+				fileTargets: targetPath ? [{ oldPath: view.file.oldPath, newPath: view.file.newPath, targetPath }] : undefined,
+				candidatePaths: targetPath ? [targetPath] : view.candidates,
+			});
+
+			return interpretScopedApplyResult(output, phase);
+		} catch (error) {
+			return createDiffApplyOutcome(
+				phase,
+				'blocked',
+				getErrorMessage(error, 'The diff request could not be completed.')
+			);
+		} finally {
+			if (this.busy && this.operation === operation) {
+				this.busy = {
+					...this.busy,
+					completed: Math.min(this.busy.total, this.busy.completed + 1),
+					activeFileIDs: this.busy.activeFileIDs.filter(id => id !== view.file.id),
+				};
+				this.publish();
+			}
+		}
+	}
+
+	private recordCompleted(view: DiffApplyFileView, ids: string[], outcome: DiffApplyOutcome): void {
+		if (!isDiffApplyOutcomeComplete(outcome.status)) {
+			return;
+		}
+
+		const state = this.state(view.file.id);
+		const fresh = ids.filter(id => !state.completedHunkIDs.has(id));
+		for (const id of fresh) {
+			state.completedHunkIDs.add(id);
+			state.selectedHunkIDs.delete(id);
+		}
+
+		const reportedApplied = outcome.appliedHunkCount;
+		const reportedAlreadyApplied = outcome.alreadyAppliedHunkCount;
+		if (reportedApplied !== undefined || reportedAlreadyApplied !== undefined) {
+			state.appliedHunks += Math.min(fresh.length, reportedApplied ?? 0);
+			state.alreadyAppliedHunks += Math.min(
+				Math.max(0, fresh.length - (reportedApplied ?? 0)),
+				reportedAlreadyApplied ?? 0
+			);
+		} else if (outcome.status === 'already-applied') {
+			state.alreadyAppliedHunks += fresh.length;
+		} else {
+			state.appliedHunks += fresh.length;
+		}
+	}
+
+	private recordApply(view: DiffApplyFileView, ids: string[], outcome: DiffApplyOutcome, selectedOnly: boolean): void {
+		const state = this.state(view.file.id);
+		this.recordCompleted(view, ids, outcome);
+
+		if (selectedOnly && isDiffApplyOutcomeComplete(outcome.status)) {
+			for (const id of ids) {
+				state.hunkOutcomes = { ...state.hunkOutcomes, [id]: outcome };
+			}
+		}
+
+		const total = view.file.hunks.length;
+		const completed = Math.min(total, state.completedHunkIDs.size);
+		state.applyOutcome =
+			completed > 0 && completed < total
+				? {
+						...outcome,
+						status: 'partial',
+						message: `${completed} of ${total} hunks are complete. ${outcome.message}`,
+					}
+				: completed === total && total > 0 && isDiffApplyOutcomeComplete(outcome.status)
+					? {
+							...outcome,
+							status: state.appliedHunks > 0 ? 'applied' : 'already-applied',
+							message: `${completed} of ${total} hunks are complete.`,
+						}
+					: outcome;
+		this.publish();
+	}
+
+	private reviewFiles = async (fileID?: string, force = false): Promise<void> => {
+		const selected = this.snapshot.files.filter(view => {
+			if (fileID && view.file.id !== fileID) {
+				return false;
+			}
+			return force || (!view.reviewOutcome && !view.applyOutcome);
+		});
+		const operation = this.begin('review', selected.length);
+		if (!operation) {
+			return;
+		}
+
+		if (force) {
+			for (const view of selected) {
+				this.states.set(view.file.id, emptyFileState(this.state(view.file.id).pathInput));
+			}
+			this.publish();
+		}
+
+		try {
+			await concurrent(
+				selected,
+				REVIEW_CONCURRENCY,
+				() => !operation.cancelled,
+				async previous => {
+					const view = this.view(previous.file.id);
+					if (!view) {
+						return;
+					}
+					const outcome = await this.request(operation, view, 'dry-run');
+					if (outcome && !operation.cancelled) {
+						this.state(view.file.id).reviewOutcome = outcome;
+						if (outcome.status === 'already-applied') {
+							this.recordCompleted(
+								view,
+								view.file.hunks.map(hunk => hunk.id),
+								outcome
+							);
+						}
+						this.publish();
+					}
+				}
+			);
+		} finally {
+			this.finish(operation);
 		}
 	};
 
-	for (let index = 0; index < Math.min(concurrency, items.length); index += 1) {
-		workers.push(runWorker());
+	private applyFiles = async (fileID?: string): Promise<void> => {
+		const selected = this.snapshot.files.filter(view => (!fileID || view.file.id === fileID) && view.canApply);
+		const operation = this.begin('apply', selected.length);
+		if (!operation) {
+			return;
+		}
+
+		try {
+			// Enqueue in source order before awaiting any write.
+			await Promise.all(
+				selected.map(view =>
+					withWriteSlot(view, async () => {
+						if (operation.cancelled) {
+							return;
+						}
+						const state = this.state(view.file.id);
+						const remaining = view.file.hunks.filter(hunk => !state.completedHunkIDs.has(hunk.id)).map(hunk => hunk.id);
+						const scoped = remaining.length < view.file.hunks.length ? remaining : undefined;
+						const outcome = await this.request(operation, view, 'apply', scoped);
+						if (outcome) {
+							this.recordApply(view, remaining, outcome, false);
+						}
+					})
+				)
+			);
+		} finally {
+			this.finish(operation);
+		}
+	};
+
+	public reviewHunks = async (fileID: string, force = false): Promise<void> => {
+		const view = this.view(fileID);
+		if (!view || view.file.hunks.length > MAX_INTERACTIVE_HUNK_PROBES) {
+			return;
+		}
+		const state = this.state(fileID);
+		const hunks = view.file.hunks.filter(hunk => force || !state.hunkOutcomes[hunk.id]);
+		const operation = this.begin('review-hunks', hunks.length);
+		if (!operation) {
+			return;
+		}
+
+		if (force) {
+			const replacement = emptyFileState(state.pathInput);
+			this.states.set(fileID, replacement);
+			this.publish();
+		}
+
+		try {
+			await concurrent(
+				hunks,
+				2,
+				() => !operation.cancelled,
+				async hunk => {
+					const current = this.view(fileID);
+					if (!current) {
+						return;
+					}
+					const outcome = await this.request(operation, current, 'dry-run', [hunk.id]);
+					if (!outcome || operation.cancelled) {
+						return;
+					}
+					const live = this.state(fileID);
+					live.hunkOutcomes = { ...live.hunkOutcomes, [hunk.id]: outcome };
+					if (outcome.status === 'ready') {
+						live.selectedHunkIDs.add(hunk.id);
+					} else if (outcome.status === 'already-applied') {
+						this.recordCompleted(current, [hunk.id], outcome);
+					}
+					this.publish();
+				}
+			);
+		} finally {
+			this.finish(operation);
+		}
+	};
+
+	public applySelectedHunks = async (fileID: string): Promise<void> => {
+		const view = this.view(fileID);
+		if (!view) {
+			return;
+		}
+		const state = this.state(fileID);
+		const ids = view.file.hunks
+			.filter(
+				hunk =>
+					state.selectedHunkIDs.has(hunk.id) &&
+					!state.completedHunkIDs.has(hunk.id) &&
+					(Boolean(view.effectiveTargetPath) || state.hunkOutcomes[hunk.id]?.status === 'ready')
+			)
+			.map(hunk => hunk.id);
+		const operation = this.begin('apply-hunks', ids.length > 0 ? 1 : 0);
+		if (!operation) {
+			return;
+		}
+
+		try {
+			await withWriteSlot(view, async () => {
+				if (operation.cancelled) {
+					return;
+				}
+				const outcome = await this.request(operation, view, 'apply', ids);
+				if (outcome) {
+					this.recordApply(view, ids, outcome, true);
+				}
+			});
+		} finally {
+			this.finish(operation);
+		}
+	};
+
+	public setStrict = (value: boolean): void => {
+		if (this.operation || value === this.strict) {
+			return;
+		}
+		this.strict = value;
+		for (const [id, state] of this.states) {
+			this.states.set(id, emptyFileState(state.pathInput));
+		}
+		this.publish();
+	};
+
+	public setTargetPath = (fileID: string, value: string): void => {
+		if (this.operation || this.view(fileID)?.pathInput === value) {
+			return;
+		}
+		this.states.set(fileID, emptyFileState(value));
+		this.publish();
+	};
+
+	public setHunkSelected = (fileID: string, hunkID: string, selected: boolean): void => {
+		if (this.operation) {
+			return;
+		}
+		const view = this.view(fileID);
+		const state = this.state(fileID);
+		if (
+			!view?.file.hunks.some(hunk => hunk.id === hunkID) ||
+			isDiffApplyOutcomeComplete(view.status) ||
+			state.completedHunkIDs.has(hunkID) ||
+			(!view.effectiveTargetPath && state.hunkOutcomes[hunkID]?.status !== 'ready')
+		) {
+			return;
+		}
+		if (selected) {
+			state.selectedHunkIDs.add(hunkID);
+		} else {
+			state.selectedHunkIDs.delete(hunkID);
+		}
+		this.publish();
+	};
+
+	public cancel = (): void => {
+		if (!this.operation || !this.busy || this.operation.cancelled) {
+			return;
+		}
+		this.operation.cancelled = true;
+		this.busy = { ...this.busy, stopping: true };
+		this.publish();
+	};
+
+	public reviewAll = (force = false): Promise<void> => this.reviewFiles(undefined, force);
+	public reviewFile = (fileID: string, force = false): Promise<void> => this.reviewFiles(fileID, force);
+	public applyReady = (): Promise<void> => this.applyFiles();
+	public applyFile = (fileID: string): Promise<void> => this.applyFiles(fileID);
+}
+
+interface CachedRuntime {
+	runtime: DiffApplyRuntime;
+	sourceBytes: number;
+}
+
+const runtimeCache = new Map<string, CachedRuntime>();
+
+function pruneRuntimeCache(): void {
+	let bytes = [...runtimeCache.values()].reduce((sum, entry) => sum + entry.sourceBytes, 0);
+	for (const [key, entry] of runtimeCache) {
+		if (runtimeCache.size <= CACHE_MAX_ENTRIES && bytes <= CACHE_MAX_SOURCE_BYTES) {
+			break;
+		}
+		if (!entry.runtime.canEvict()) {
+			continue;
+		}
+		runtimeCache.delete(key);
+		bytes -= entry.sourceBytes;
 	}
-
-	await Promise.all(workers);
-}
-
-function createFingerprint(fileID: string, targetPath: string, strict: boolean): string {
-	return `${fileID}\u0000${targetPath}\u0000${strict ? 'strict' : 'fuzzy'}`;
-}
-
-function createStoredState(file: DiffApplyFileView): StoredFileState {
-	return {
-		fingerprint: file.fingerprint,
-		source: file.file,
-		hunkOutcomes: {},
-		selectedHunkIDs: [],
-	};
-}
-
-function createUnreviewedFileView(
-	file: DiffApplyFileView,
-	pathInput: string,
-	strict: boolean,
-	candidates: string[]
-): DiffApplyFileView {
-	const targetPath = pathInput.trim();
-	return {
-		...file,
-		pathInput,
-		targetPath,
-		effectiveTargetPath: targetPath,
-		candidates,
-		fingerprint: createFingerprint(file.file.id, targetPath, strict),
-		reviewOutcome: undefined,
-		applyOutcome: undefined,
-		hunkOutcomes: {},
-		selectedHunkIDs: [],
-		status: 'pending',
-		canApply: targetPath.length > 0,
-		canTryHunks: file.file.hunks.length > 0,
-	};
-}
-
-function uniquePaths(paths: Array<string | undefined>): string[] {
-	return normalizeInteractiveTargetPaths(paths);
 }
 
 export function useDiffApplyController(
 	parsed: ParsedInteractiveDiff,
 	candidatePaths: string[] = EMPTY_PATHS,
-	workspaceRoots: string[] = EMPTY_PATHS
+	workspaceRoots: string[] = EMPTY_PATHS,
+	scopeKey?: string
 ): DiffApplyController {
-	const [strict, setStrictState] = useState(false);
-	const [targetInputs, setTargetInputs] = useState<Record<string, TargetInputState>>({});
-	const [states, setStates] = useState<Record<string, StoredFileState>>({});
-	const [busy, setBusy] = useState<DiffApplyBusyState | null>(null);
-
-	const mountedRef = useRef(true);
-	const operationRef = useRef<ActiveOperation | null>(null);
-	const operationSequenceRef = useRef(0);
-	const filesRef = useRef<DiffApplyFileView[]>([]);
-	const strictRef = useRef(strict);
-
-	const normalizedCandidatePaths = useMemo(() => normalizeInteractiveTargetPaths(candidatePaths), [candidatePaths]);
-	const normalizedWorkspaceRoots = useMemo(() => normalizeInteractiveTargetPaths(workspaceRoots), [workspaceRoots]);
-	const targetSuggestions = useMemo(
-		() => inferInteractiveDiffTargets(parsed.files, normalizedCandidatePaths, normalizedWorkspaceRoots),
-		[normalizedCandidatePaths, normalizedWorkspaceRoots, parsed.files]
+	const sourceIdentity = useMemo(
+		() => JSON.stringify(parsed.files.map(file => [file.id, file.requestText])),
+		[parsed.files]
 	);
-
-	const files = useMemo<DiffApplyFileView[]>(
-		() =>
-			parsed.files.map(file => {
-				const suggestion = targetSuggestions.get(file.id);
-				const targetInput = targetInputs[file.id];
-				const pathInput = targetInput?.source === file ? targetInput.value : '';
-				const explicitTargetPath = pathInput.trim();
-				const fingerprint = createFingerprint(file.id, explicitTargetPath, strict);
-				const stored = states[file.id];
-				const state = stored?.fingerprint === fingerprint && stored.source === file ? stored : undefined;
-				const reviewOutcome = state?.reviewOutcome;
-				const applyOutcome = state?.applyOutcome;
-				const effectiveTargetPath = explicitTargetPath;
-				const status = applyOutcome?.status ?? reviewOutcome?.status ?? 'pending';
-				const canTryHunks = file.hunks.length > 0;
-
-				return {
-					file,
-					pathInput,
-					targetPath: explicitTargetPath,
-					effectiveTargetPath,
-					candidates: uniquePaths([reviewOutcome?.resolvedTargetPath, ...(suggestion?.candidates ?? [])]),
-					fingerprint,
-					reviewOutcome,
-					applyOutcome,
-					hunkOutcomes: state?.hunkOutcomes ?? {},
-					selectedHunkIDs: state?.selectedHunkIDs ?? [],
-					status,
-					canApply: !!explicitTargetPath || (reviewOutcome?.status === 'ready' && !applyOutcome),
-					canTryHunks,
-				};
-			}),
-		[parsed.files, states, strict, targetInputs, targetSuggestions]
-	);
+	const runtime = useMemo(() => {
+		if (!scopeKey) {
+			return new DiffApplyRuntime(parsed, candidatePaths, workspaceRoots);
+		}
+		const key = `${scopeKey}\u0000${sourceIdentity}`;
+		const existing = runtimeCache.get(key);
+		if (existing) {
+			runtimeCache.delete(key);
+			runtimeCache.set(key, existing);
+			return existing.runtime;
+		}
+		const created = new DiffApplyRuntime(parsed, candidatePaths, workspaceRoots);
+		runtimeCache.set(key, { runtime: created, sourceBytes: key.length * 2 });
+		pruneRuntimeCache();
+		return created;
+		// Candidate changes configure the existing runtime without clearing results.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [parsed, scopeKey, sourceIdentity]);
 
 	useLayoutEffect(() => {
-		filesRef.current = files;
-		strictRef.current = strict;
-	}, [files, strict]);
+		runtime.configure(candidatePaths, workspaceRoots);
+	}, [candidatePaths, runtime, workspaceRoots]);
 
-	useEffect(() => {
-		mountedRef.current = true;
-
-		return () => {
-			mountedRef.current = false;
-
-			if (operationRef.current) {
-				operationRef.current.cancelled = true;
-			}
-		};
-	}, []);
-
-	const findCurrentFile = useCallback((fileID: string): DiffApplyFileView | undefined => {
-		return filesRef.current.find(file => file.file.id === fileID);
-	}, []);
-
-	const isCurrentScope = useCallback((file: DiffApplyFileView): boolean => {
-		const current = filesRef.current.find(candidate => candidate.file.id === file.file.id);
-
-		return mountedRef.current && current?.fingerprint === file.fingerprint && current.file === file.file;
-	}, []);
-
-	const isOperationCurrent = useCallback(
-		(operation: ActiveOperation, file?: DiffApplyFileView): boolean => {
-			if (!mountedRef.current || operationRef.current !== operation || operation.cancelled) {
-				return false;
-			}
-
-			return !file || isCurrentScope(file);
-		},
-		[isCurrentScope]
-	);
-
-	const updateBusy = useCallback(
-		(operation: ActiveOperation, update: (current: DiffApplyBusyState) => DiffApplyBusyState): void => {
-			if (!mountedRef.current || operationRef.current !== operation) {
-				return;
-			}
-
-			setBusy(previous => {
-				if (!previous || previous.id !== operation.id) {
-					return previous;
-				}
-
-				return update(previous);
-			});
-		},
-		[]
-	);
-
-	const markActive = useCallback(
-		(operation: ActiveOperation, fileID: string, active: boolean): void => {
-			const activeCount = Math.max(0, (operation.activeFileCounts.get(fileID) ?? 0) + (active ? 1 : -1));
-			if (activeCount > 0) {
-				operation.activeFileCounts.set(fileID, activeCount);
-			} else {
-				operation.activeFileCounts.delete(fileID);
-			}
-
-			updateBusy(operation, current => ({
-				...current,
-				activeFileIDs:
-					activeCount > 0
-						? current.activeFileIDs.includes(fileID)
-							? current.activeFileIDs
-							: [...current.activeFileIDs, fileID]
-						: current.activeFileIDs.filter(id => id !== fileID),
-			}));
-		},
-		[updateBusy]
-	);
-
-	const markCompleted = useCallback(
-		(operation: ActiveOperation): void => {
-			updateBusy(operation, current => ({
-				...current,
-				completed: Math.min(current.total, current.completed + 1),
-			}));
-		},
-		[updateBusy]
-	);
-
-	const startOperation = useCallback((kind: DiffApplyOperationKind, total: number): ActiveOperation | undefined => {
-		if (operationRef.current || !mountedRef.current) {
-			return undefined;
-		}
-
-		const operation: ActiveOperation = {
-			id: ++operationSequenceRef.current,
-			cancelled: false,
-			activeFileCounts: new Map(),
-		};
-
-		operationRef.current = operation;
-		setBusy({
-			id: operation.id,
-			kind,
-			total: Math.max(1, total),
-			completed: 0,
-			activeFileIDs: [],
-			stopping: false,
-		});
-
-		return operation;
-	}, []);
-
-	const finishOperation = useCallback((operation: ActiveOperation): void => {
-		if (operationRef.current !== operation) {
-			return;
-		}
-
-		operationRef.current = null;
-
-		if (mountedRef.current) {
-			setBusy(null);
-		}
-	}, []);
-
-	const updateFileState = useCallback(
-		(file: DiffApplyFileView, update: (current: StoredFileState) => StoredFileState): void => {
-			if (!isCurrentScope(file)) {
-				return;
-			}
-
-			setStates(previous => {
-				const existing = previous[file.file.id];
-				const current =
-					existing?.fingerprint === file.fingerprint && existing.source === file.file
-						? existing
-						: createStoredState(file);
-
-				return {
-					...previous,
-					[file.file.id]: update(current),
-				};
-			});
-		},
-		[isCurrentScope]
-	);
-
-	const clearForReview = useCallback(
-		(file: DiffApplyFileView): void => {
-			updateFileState(file, previous => ({
-				...previous,
-				reviewOutcome: undefined,
-				applyOutcome: undefined,
-				hunkOutcomes: {},
-				selectedHunkIDs: [],
-			}));
-		},
-		[updateFileState]
-	);
-
-	const setReviewOutcome = useCallback(
-		(file: DiffApplyFileView, outcome: DiffApplyOutcome): void => {
-			updateFileState(file, previous => ({
-				...previous,
-				reviewOutcome: outcome,
-				applyOutcome: undefined,
-				hunkOutcomes: {},
-				selectedHunkIDs: [],
-			}));
-		},
-		[updateFileState]
-	);
-
-	const setApplyOutcome = useCallback(
-		(file: DiffApplyFileView, outcome: DiffApplyOutcome, clearHunks = true): void => {
-			updateFileState(file, previous => ({
-				...previous,
-				applyOutcome: outcome,
-				hunkOutcomes: clearHunks ? {} : previous.hunkOutcomes,
-				selectedHunkIDs: clearHunks ? [] : previous.selectedHunkIDs,
-			}));
-		},
-		[updateFileState]
-	);
-
-	const clearHunkOutcomes = useCallback(
-		(file: DiffApplyFileView): void => {
-			updateFileState(file, previous => ({
-				...previous,
-				applyOutcome: undefined,
-				hunkOutcomes: {},
-				selectedHunkIDs: [],
-			}));
-		},
-		[updateFileState]
-	);
-
-	const setHunkOutcome = useCallback(
-		(file: DiffApplyFileView, hunk: InteractiveDiffHunk, outcome: DiffApplyOutcome): void => {
-			updateFileState(file, previous => {
-				const selectedHunkIDs =
-					outcome.status === 'ready' && !previous.selectedHunkIDs.includes(hunk.id)
-						? [...previous.selectedHunkIDs, hunk.id]
-						: previous.selectedHunkIDs;
-
-				return {
-					...previous,
-					hunkOutcomes: {
-						...previous.hunkOutcomes,
-						[hunk.id]: outcome,
-					},
-					selectedHunkIDs,
-				};
-			});
-		},
-		[updateFileState]
-	);
-
-	const requestOutcome = useCallback(
-		async (
-			operation: ActiveOperation,
-			file: DiffApplyFileView,
-			phase: DiffApplyPhase,
-			diffText: string,
-			requestStrict: boolean
-		): Promise<DiffApplyOutcome | undefined> => {
-			if (!isOperationCurrent(operation, file)) {
-				return undefined;
-			}
-
-			markActive(operation, file.file.id, true);
-
-			try {
-				/*
-				 * The backend fuzzy applier owns target resolution. We only
-				 * provide an explicit file target when the UI has one.
-				 */
-				const fileTargets = file.effectiveTargetPath
-					? [
-							{
-								oldPath: file.file.oldPath,
-								newPath: file.file.newPath,
-								targetPath: file.effectiveTargetPath,
-							},
-						]
-					: undefined;
-
-				const output = await backendAPI.applyUnifiedDiff({
-					diffText,
-					dryRun: phase === 'dry-run',
-					strict: requestStrict,
-					fileTargets,
-					// An explicit override takes precedence over presentation guesses.
-					candidatePaths: file.effectiveTargetPath
-						? [file.effectiveTargetPath]
-						: file.candidates.length > 0
-							? file.candidates
-							: undefined,
-				});
-
-				return interpretScopedApplyResult(output, phase);
-			} catch (error) {
-				const message = getErrorMessage(error, 'Unexpected diff request error.');
-
-				return createDiffApplyOutcome(
-					phase,
-					'blocked',
-					phase === 'apply' ? `The apply request failed. Review again before retrying. ${message}` : message
-				);
-			} finally {
-				markActive(operation, file.file.id, false);
-				markCompleted(operation);
-			}
-		},
-		[isOperationCurrent, markActive, markCompleted]
-	);
-
-	const reviewFiles = useCallback(
-		async (fileIDs?: string[]): Promise<void> => {
-			const selected = fileIDs
-				? filesRef.current.filter(file => fileIDs.includes(file.file.id))
-				: [...filesRef.current];
-
-			if (selected.length === 0) {
-				return;
-			}
-
-			const operation = startOperation('review', selected.length);
-
-			if (!operation) {
-				return;
-			}
-
-			const requestStrict = strictRef.current;
-
-			try {
-				for (const file of selected) {
-					clearForReview(file);
-				}
-
-				await runWithConcurrency(
-					selected,
-					REVIEW_CONCURRENCY,
-					() => isOperationCurrent(operation),
-					async file => {
-						let diffText: string;
-
-						try {
-							diffText = buildInteractiveDiffRequest(file.file);
-						} catch (error) {
-							setReviewOutcome(
-								file,
-								createDiffApplyOutcome(
-									'dry-run',
-									'blocked',
-									getErrorMessage(error, 'Could not isolate this file section.')
-								)
-							);
-							markCompleted(operation);
-							return;
-						}
-
-						const outcome = await requestOutcome(operation, file, 'dry-run', diffText, requestStrict);
-
-						if (outcome && isOperationCurrent(operation, file)) {
-							setReviewOutcome(file, outcome);
-						}
-					}
-				);
-			} finally {
-				finishOperation(operation);
-			}
-		},
-		[
-			clearForReview,
-			finishOperation,
-			isOperationCurrent,
-			markCompleted,
-			requestOutcome,
-			setReviewOutcome,
-			startOperation,
-		]
-	);
-
-	const applyFiles = useCallback(
-		async (fileIDs?: string[]): Promise<void> => {
-			const selected = fileIDs
-				? filesRef.current.filter(file => fileIDs.includes(file.file.id) && file.canApply)
-				: filesRef.current.filter(file => file.canApply && !isDiffApplyOutcomeComplete(file.status));
-
-			if (selected.length === 0) {
-				return;
-			}
-
-			const operation = startOperation('apply', selected.length);
-
-			if (!operation) {
-				return;
-			}
-
-			const requestStrict = strictRef.current;
-
-			try {
-				for (const file of selected) {
-					if (!isOperationCurrent(operation)) {
-						break;
-					}
-
-					await withWriteSlot(async () => {
-						if (!isOperationCurrent(operation, file)) {
-							return;
-						}
-
-						let diffText: string;
-
-						try {
-							/*
-							 * Submit directly. An explicit target is a user
-							 * override; otherwise a backend review authorized
-							 * submission. Only the backend decides whether
-							 * the current file accepts this fuzzy patch.
-							 */
-							diffText = buildInteractiveDiffRequest(file.file);
-						} catch (error) {
-							setApplyOutcome(
-								file,
-								createDiffApplyOutcome(
-									'apply',
-									'blocked',
-									getErrorMessage(error, 'Could not isolate this file section.')
-								)
-							);
-							markCompleted(operation);
-							return;
-						}
-
-						const outcome = await requestOutcome(operation, file, 'apply', diffText, requestStrict);
-
-						/*
-						 * A write may complete after Stop. Keep the result if
-						 * the source/target scope still matches.
-						 */
-						if (outcome && isCurrentScope(file)) {
-							setApplyOutcome(file, outcome);
-						}
-					});
-				}
-			} finally {
-				finishOperation(operation);
-			}
-		},
-		[
-			finishOperation,
-			isCurrentScope,
-			isOperationCurrent,
-			markCompleted,
-			requestOutcome,
-			setApplyOutcome,
-			startOperation,
-		]
-	);
-
-	const reviewHunks = useCallback(
-		async (fileID: string): Promise<void> => {
-			const file = findCurrentFile(fileID);
-
-			if (!file || !file.canTryHunks || file.file.hunks.length === 0) {
-				return;
-			}
-
-			if (file.file.hunks.length > MAX_INTERACTIVE_HUNK_PROBES) {
-				setApplyOutcome(
-					file,
-					createDiffApplyOutcome(
-						'dry-run',
-						'blocked',
-						`This file has ${file.file.hunks.length} hunks. Individual hunk review is limited to ${MAX_INTERACTIVE_HUNK_PROBES} hunks.`
-					),
-					false
-				);
-				return;
-			}
-
-			const operation = startOperation('review-hunks', file.file.hunks.length);
-
-			if (!operation) {
-				return;
-			}
-
-			const requestStrict = strictRef.current;
-			clearHunkOutcomes(file);
-
-			try {
-				await runWithConcurrency(
-					file.file.hunks,
-					HUNK_REVIEW_CONCURRENCY,
-					() => isOperationCurrent(operation, file),
-					async hunk => {
-						let diffText: string;
-
-						try {
-							diffText = buildInteractiveDiffRequest(file.file, [hunk.id]);
-						} catch (error) {
-							setHunkOutcome(
-								file,
-								hunk,
-								createDiffApplyOutcome('dry-run', 'blocked', getErrorMessage(error, 'Could not isolate this hunk.'))
-							);
-							markCompleted(operation);
-							return;
-						}
-
-						const outcome = await requestOutcome(operation, file, 'dry-run', diffText, requestStrict);
-
-						if (outcome && isOperationCurrent(operation, file)) {
-							setHunkOutcome(file, hunk, outcome);
-						}
-					}
-				);
-			} finally {
-				finishOperation(operation);
-			}
-		},
-		[
-			clearHunkOutcomes,
-			findCurrentFile,
-			finishOperation,
-			isOperationCurrent,
-			markCompleted,
-			requestOutcome,
-			setApplyOutcome,
-			setHunkOutcome,
-			startOperation,
-		]
-	);
-
-	const applySelectedHunks = useCallback(
-		async (fileID: string): Promise<void> => {
-			const file = findCurrentFile(fileID);
-
-			if (!file) {
-				return;
-			}
-
-			const selectedHunkIDs = file.file.hunks
-				.filter(
-					hunk =>
-						file.selectedHunkIDs.includes(hunk.id) &&
-						(!!file.effectiveTargetPath || file.hunkOutcomes[hunk.id]?.status === 'ready')
-				)
-				.map(hunk => hunk.id);
-
-			if (selectedHunkIDs.length === 0) {
-				return;
-			}
-
-			const operation = startOperation('apply-hunks', 1);
-
-			if (!operation) {
-				return;
-			}
-
-			const requestStrict = strictRef.current;
-
-			try {
-				await withWriteSlot(async () => {
-					if (!isOperationCurrent(operation, file)) {
-						return;
-					}
-
-					let diffText: string;
-
-					try {
-						/*
-						 * Do not perform another frontend hunk validation or
-						 * coordinate rewrite here. The selected exact source
-						 * is sent to the backend fuzzy applier.
-						 */
-						diffText = buildInteractiveDiffRequest(file.file, selectedHunkIDs);
-					} catch (error) {
-						setApplyOutcome(
-							file,
-							createDiffApplyOutcome(
-								'apply',
-								'blocked',
-								getErrorMessage(error, 'Could not build the selected-hunk request.')
-							)
-						);
-						markCompleted(operation);
-						return;
-					}
-
-					const outcome = await requestOutcome(operation, file, 'apply', diffText, requestStrict);
-
-					if (!outcome || !isCurrentScope(file)) {
-						return;
-					}
-
-					const finalOutcome =
-						(outcome.status === 'applied' || outcome.status === 'already-applied') &&
-						selectedHunkIDs.length < file.file.hunks.length
-							? {
-									...outcome,
-									status: 'partial' as const,
-									message:
-										`${selectedHunkIDs.length} of ${file.file.hunks.length} hunks ` +
-										(outcome.status === 'already-applied' ? 'are already present.' : 'were applied.') +
-										' Remaining hunks were not submitted.',
-								}
-							: outcome;
-
-					setApplyOutcome(file, finalOutcome);
-				});
-			} finally {
-				finishOperation(operation);
-			}
-		},
-		[
-			findCurrentFile,
-			finishOperation,
-			isCurrentScope,
-			isOperationCurrent,
-			markCompleted,
-			requestOutcome,
-			setApplyOutcome,
-			startOperation,
-		]
-	);
-
-	const setTargetPath = useCallback(
-		(fileID: string, value: string): void => {
-			if (operationRef.current) {
-				return;
-			}
-
-			const file = findCurrentFile(fileID);
-			if (!file || file.pathInput === value) {
-				return;
-			}
-
-			// Commands must see the new scope even before React commits.
-			// In particular, no old review may authorize this new target.
-			const next = createUnreviewedFileView(
-				file,
-				value,
-				strictRef.current,
-				uniquePaths(targetSuggestions.get(fileID)?.candidates ?? [])
-			);
-			filesRef.current = filesRef.current.map(current => (current.file.id === fileID ? next : current));
-
-			setStates(previous => {
-				if (!previous[fileID]) {
-					return previous;
-				}
-
-				const n = { ...previous };
-				Reflect.deleteProperty(n, fileID);
-				return n;
-			});
-
-			setTargetInputs(previous => ({
-				...previous,
-				[fileID]: {
-					source: file.file,
-					value,
-				},
-			}));
-		},
-		[findCurrentFile, targetSuggestions]
-	);
-
-	const setStrict = useCallback(
-		(value: boolean): void => {
-			if (operationRef.current || strictRef.current === value) {
-				return;
-			}
-
-			filesRef.current = filesRef.current.map(file =>
-				createUnreviewedFileView(
-					file,
-					file.pathInput,
-					value,
-					uniquePaths(targetSuggestions.get(file.file.id)?.candidates ?? [])
-				)
-			);
-			strictRef.current = value;
-			setStates({});
-			setStrictState(value);
-		},
-		[targetSuggestions]
-	);
-
-	const setHunkSelected = useCallback(
-		(fileID: string, hunkID: string, selected: boolean): void => {
-			if (operationRef.current) {
-				return;
-			}
-
-			const file = findCurrentFile(fileID);
-
-			if (
-				!file ||
-				!file.file.hunks.some(hunk => hunk.id === hunkID) ||
-				(!file.effectiveTargetPath && file.hunkOutcomes[hunkID]?.status !== 'ready')
-			) {
-				return;
-			}
-
-			updateFileState(file, previous => {
-				const selectedHunkIDs = new Set(previous.selectedHunkIDs);
-
-				if (selected) {
-					selectedHunkIDs.add(hunkID);
-				} else {
-					selectedHunkIDs.delete(hunkID);
-				}
-
-				return {
-					...previous,
-					selectedHunkIDs: [...selectedHunkIDs],
-				};
-			});
-		},
-		[findCurrentFile, updateFileState]
-	);
-
-	const cancel = useCallback((): void => {
-		const operation = operationRef.current;
-
-		if (!operation) {
-			return;
-		}
-
-		operation.cancelled = true;
-
-		updateBusy(operation, current => ({
-			...current,
-			stopping: true,
-		}));
-	}, [updateBusy]);
-
-	const counts = useMemo(() => {
-		const next = {
-			reviewed: 0,
-			ready: 0,
-			submittable: 0,
-			applied: 0,
-			alreadyApplied: 0,
-			blocked: 0,
-			needsInfo: 0,
-			pending: 0,
-			partial: 0,
-		};
-
-		for (const file of files) {
-			if (file.reviewOutcome) {
-				next.reviewed += 1;
-			}
-
-			if (file.canApply && !isDiffApplyOutcomeComplete(file.status)) {
-				next.submittable += 1;
-			}
-
-			switch (file.status) {
-				case 'ready':
-					next.ready += 1;
-					break;
-				case 'applied':
-					next.applied += 1;
-					break;
-				case 'already-applied':
-					next.alreadyApplied += 1;
-					break;
-				case 'blocked':
-					next.blocked += 1;
-					break;
-				case 'needs-info':
-					next.needsInfo += 1;
-					break;
-				case 'partial':
-					next.partial += 1;
-					break;
-				default:
-					next.pending += 1;
-					break;
-			}
-		}
-
-		return next;
-	}, [files]);
-
-	const reviewAll = useCallback((): Promise<void> => reviewFiles(), [reviewFiles]);
-	const reviewFile = useCallback((fileID: string): Promise<void> => reviewFiles([fileID]), [reviewFiles]);
-	const applyReady = useCallback((): Promise<void> => applyFiles(), [applyFiles]);
-	const applyFile = useCallback((fileID: string): Promise<void> => applyFiles([fileID]), [applyFiles]);
-
-	return {
-		files,
-		patchDiagnostics: parsed.diagnostics,
-		strict,
-		busy,
-		hasReviewResult: counts.reviewed > 0,
-		reviewedFileCount: counts.reviewed,
-		readyFileCount: counts.ready,
-		submittableFileCount: counts.submittable,
-		appliedFileCount: counts.applied,
-		alreadyAppliedFileCount: counts.alreadyApplied,
-		blockedFileCount: counts.blocked,
-		needsInfoFileCount: counts.needsInfo,
-		pendingFileCount: counts.pending,
-		partialFileCount: counts.partial,
-		setStrict,
-		setTargetPath,
-		setHunkSelected,
-		cancel,
-		reviewAll,
-		reviewFile,
-		applyReady,
-		applyFile,
-		reviewHunks,
-		applySelectedHunks,
-	};
+	return useSyncExternalStore(runtime.subscribe, runtime.getSnapshot, runtime.getSnapshot);
 }

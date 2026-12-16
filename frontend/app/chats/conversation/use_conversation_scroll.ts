@@ -25,13 +25,6 @@ function isElementAtTop(el: HTMLElement): boolean {
 	return el.scrollTop <= SCROLL_AT_TOP_THRESHOLD;
 }
 
-function getMessageScrollTop(el: HTMLElement, message: HTMLElement): number {
-	const scrollerContentTop = el.getBoundingClientRect().top + el.clientTop;
-	const messageTop = el.scrollTop + message.getBoundingClientRect().top - scrollerContentTop;
-
-	return Math.max(0, messageTop);
-}
-
 function findFirstMessageIndexAfter(messageTops: number[], threshold: number): number {
 	let low = 0;
 	let high = messageTops.length;
@@ -181,9 +174,11 @@ export function useScrollRestore({
 		}
 
 		const nextTops: number[] = [];
+		const contentTop = scrollerEl.getBoundingClientRect().top + scrollerEl.clientTop;
+		const scrollTop = scrollerEl.scrollTop;
 		for (const child of contentEl.children) {
 			if (child instanceof HTMLElement && child.dataset.chatMessageIndex !== undefined) {
-				nextTops.push(getMessageScrollTop(scrollerEl, child));
+				nextTops.push(Math.max(0, scrollTop + child.getBoundingClientRect().top - contentTop));
 			}
 		}
 

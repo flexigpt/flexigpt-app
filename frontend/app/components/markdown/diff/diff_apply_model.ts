@@ -2,6 +2,7 @@ import type { ApplyUnifiedDiffDiagnostic, ApplyUnifiedDiffOut } from '@/componen
 import { ApplyUnifiedDiffDiagnosticLevel, ApplyUnifiedDiffStatus } from '@/components/markdown/diff/unified_diff';
 
 const DEV_NULL = '/dev/null';
+export type Status = DiffApplyOutcomeStatus | 'pending';
 
 /*
  * Important architecture boundary:
@@ -28,7 +29,7 @@ const MAX_INTERACTIVE_DIAGNOSTICS = 128;
 
 type InteractiveDiffFileKind = 'modify' | 'add' | 'delete' | 'rename';
 
-export interface InteractiveDiffHunk {
+interface InteractiveDiffHunk {
 	id: string;
 	header: string;
 	sourceText: string;
@@ -73,6 +74,7 @@ export interface ParsedInteractiveDiff {
 export interface InteractiveDiffTargetSuggestion {
 	targetPath: string;
 	candidates: string[];
+	groundedTargetPath?: string;
 }
 
 export type DiffApplyPhase = 'dry-run' | 'apply';
@@ -94,6 +96,10 @@ export interface DiffApplyOutcome {
 	 * not validated or rewritten by the UI.
 	 */
 	resolvedTargetPath?: string;
+	recordedAt?: string;
+	hunkCount?: number;
+	appliedHunkCount?: number;
+	alreadyAppliedHunkCount?: number;
 }
 
 interface WorkingDiffSection {
@@ -1058,10 +1064,6 @@ export function getInteractiveDiffTargetPath(file: InteractiveDiffFile): string 
 	return file.newPath ?? file.oldPath ?? '';
 }
 
-export function isNewInteractiveDiffFile(file: InteractiveDiffFile): boolean {
-	return file.kind === 'add' && file.oldPath === DEV_NULL && !!file.newPath;
-}
-
 interface AbsoluteInteractiveTargetPath {
 	root: string;
 	segments: string[];
@@ -1192,6 +1194,10 @@ export function inferInteractiveDiffTargets(
 ): Map<string, InteractiveDiffTargetSuggestion> {
 	const externalCandidates = normalizeInteractiveTargetPaths(candidatePaths);
 	const explicitRoots = normalizeInteractiveTargetPaths(workspaceRoots);
+	const suppliedDirectoryRoots = normalizeInteractiveTargetPaths([
+		...workspaceRoots,
+		...candidatePaths.filter(path => /[\\/]$/.test(path)),
+	]);
 	const inferredAttachmentRoots: string[] = [];
 
 	for (const file of files) {
@@ -1331,6 +1337,12 @@ export function inferInteractiveDiffTargets(
 			.map(target => target.path);
 
 		suggestions.set(file.id, {
+			groundedTargetPath:
+				file.kind === 'add' &&
+				absolutePatchPath &&
+				suppliedDirectoryRoots.some(root => isPathWithinRoot(absolutePatchPath, root))
+					? absolutePatchPath
+					: undefined,
 			/*
 			 * Ranking is only presentation. The UI does not automatically turn
 			 * the first candidate into an explicit backend target.
@@ -1396,6 +1408,7 @@ export function createDiffApplyOutcome(
 		message,
 		diagnostics: limitInteractiveDiagnostics(diagnostics),
 		resolvedTargetPath: resolvedTargetPath || undefined,
+		recordedAt: new Date().toISOString(),
 	};
 }
 
@@ -1420,7 +1433,7 @@ function responseTargetPath(output: ApplyUnifiedDiffOut): string {
  * Diagnostics are displayed, but do not independently override a successful
  * fuzzy dry run or apply result.
  */
-export function interpretScopedApplyResult(output: ApplyUnifiedDiffOut, phase: DiffApplyPhase): DiffApplyOutcome {
+function interpretScopedApplyResultValue(output: ApplyUnifiedDiffOut, phase: DiffApplyPhase): DiffApplyOutcome {
 	const files = output.files ?? [];
 	const file = files.length === 1 ? files[0] : undefined;
 	const status = file?.status ?? output.status;
@@ -1502,4 +1515,29 @@ export function interpretScopedApplyResult(output: ApplyUnifiedDiffOut, phase: D
 		diagnostics,
 		targetPath
 	);
+}
+
+export function interpretScopedApplyResult(output: ApplyUnifiedDiffOut, phase: DiffApplyPhase): DiffApplyOutcome {
+	const outcome = interpretScopedApplyResultValue(output, phase);
+	const file = output.files?.length === 1 ? output.files[0] : undefined;
+
+	return {
+		...outcome,
+		hunkCount: file?.hunks ?? output.summary?.hunks,
+		appliedHunkCount: file?.appliedHunks ?? output.summary?.appliedHunks,
+		alreadyAppliedHunkCount: file?.alreadyAppliedHunks ?? output.summary?.alreadyAppliedHunks,
+	};
+}
+
+export function diffStatusTint(status: Status): string {
+	if (isDiffApplyOutcomeComplete(status)) {
+		return 'border-success/30 bg-success/10';
+	}
+	if (status === 'blocked') {
+		return 'border-error/30 bg-error/10';
+	}
+	if (status === 'needs-info' || status === 'partial') {
+		return 'border-warning/30 bg-warning/10';
+	}
+	return 'border-base-300 bg-base-200';
 }

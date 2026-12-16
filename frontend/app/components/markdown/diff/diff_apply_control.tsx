@@ -59,7 +59,7 @@ function DiffApplySession({
 			<DiffApplyActions
 				className="app-text-code font-mono"
 				onReview={() => {
-					void controller.reviewAll();
+					void controller.reviewAll(controller.hasReviewResult);
 				}}
 				onDetails={() => {
 					setIsDetailsOpen(true);
@@ -73,6 +73,7 @@ function DiffApplySession({
 				applying={controller.busy?.kind === 'apply'}
 				detailsLabel={presentation.label}
 				detailsTone={presentation.tone}
+				reviewLabel={controller.hasReviewResult ? 'Re-review' : 'Review'}
 				applyLabel={total === 1 ? 'Apply' : `Apply ${controller.submittableFileCount}/${total}`}
 			/>
 
@@ -181,7 +182,7 @@ function MessageOwnedDiffApplyControl({ messageDiffID }: { messageDiffID: string
 		<DiffApplyActions
 			className="app-text-code font-mono"
 			onReview={() => {
-				void store.reviewBlock(messageDiffID);
+				void store.reviewBlock(messageDiffID, controller?.hasReviewResult ?? false);
 			}}
 			onDetails={() => {
 				store.openDetails(messageDiffID);
@@ -196,6 +197,7 @@ function MessageOwnedDiffApplyControl({ messageDiffID }: { messageDiffID: string
 			applying={active && operation?.kind.startsWith('apply')}
 			detailsLabel={presentation.label}
 			detailsTone={presentation.tone}
+			reviewLabel={controller?.hasReviewResult ? 'Re-review' : 'Review'}
 			applyLabel={total === 1 ? 'Apply' : `Apply ${eligible}/${total}`}
 			applyTitle={
 				rawController?.files.some(file => file.targetPath)

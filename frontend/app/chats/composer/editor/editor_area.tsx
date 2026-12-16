@@ -9,7 +9,18 @@ import {
 	useRef,
 	useState,
 } from 'react';
-import { FiAlertTriangle, FiCheck, FiEdit2, FiGitBranch, FiSend, FiSliders, FiTool, FiX } from 'react-icons/fi';
+import {
+	FiAlertTriangle,
+	FiCheck,
+	FiEdit2,
+	FiFastForward,
+	FiGitBranch,
+	FiMessageSquare,
+	FiSend,
+	FiSliders,
+	FiTool,
+	FiX,
+} from 'react-icons/fi';
 
 import { useMenuStore, useStoreState } from '@ariakit/react';
 import { Plate, PlateContent } from 'platejs/react';
@@ -1816,8 +1827,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			<ComposerRuntimeActions
 				calls={isInputLocked ? [] : sessionToolCalls}
 				workItems={isInputLocked ? [] : workflowManualItems}
-				showPendingToolControls={!isInputLocked && showPendingToolControls}
-				reviewItemCount={reviewItemCount}
 				stagedAppContextUpdateCount={isInputLocked ? 0 : stagedAppContextUpdateCount}
 				onRunCall={onRunSessionToolCall}
 				onRetryCall={onRetrySessionToolCall}
@@ -1828,8 +1837,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				}}
 				onExecuteWorkItem={onExecuteWorkflowWorkItem}
 				onRetryWorkItem={onRetryWorkflowWorkItem}
-				onExecutePendingTools={onExecutePendingTurnTools}
-				onOpenReview={onOpenReview}
 				onDiscardStagedAppContext={onDiscardStagedAppContext}
 			/>
 			<form ref={formRef} noValidate onSubmit={handleSubmit} className="max-h-full">
@@ -2071,11 +2078,45 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 						</div>
 
 						<div className="flex shrink-0 flex-col items-end justify-end gap-2 p-1">
+							{reviewItemCount > 0 ? (
+								<HoverTip content={`Review ${reviewItemCount} pending requests`} placement="left">
+									<button
+										type="button"
+										className="btn btn-circle btn-warning btn-sm shrink-0"
+										disabled={isInputLocked || isSubmitting}
+										onClick={onOpenReview}
+										aria-label={`Review ${reviewItemCount} pending requests`}
+									>
+										<FiMessageSquare size={17} />
+									</button>
+								</HoverTip>
+							) : null}
+							{showPendingToolControls &&
+							sessionToolCalls.some(
+								call => call.sessionActions?.canExecute && !call.automatic && !call.providerManaged
+							) ? (
+								<HoverTip
+									content="Run all currently executable manual tools and continue with their results. Pending approvals are not granted by this action."
+									placement="left"
+								>
+									<button
+										type="button"
+										className="btn btn-circle btn-neutral btn-sm shrink-0"
+										disabled={isInputLocked || isSubmitting || isGenerating}
+										onClick={() => {
+											onExecutePendingTurnTools(true);
+										}}
+										aria-label="Run all manual tools and continue"
+									>
+										<FiFastForward size={18} />
+									</button>
+								</HoverTip>
+							) : null}
 							{workflowInput?.visible ? (
 								<HoverTip content={workflowInput.accessibleLabel} placement="left">
 									<button
 										type="button"
-										className={`btn btn-circle btn-sm bg-base-100 relative order-1 shrink-0 border-2 ${
+										className={`btn btn-circle btn-sm bg-base-100 relative shrink-0 border-2 ${
 											workflowInput.state === UIWorkflowAdditionalInputState.Incomplete ||
 											workflowInput.state === UIWorkflowAdditionalInputState.Invalid ||
 											workflowInput.state === UIWorkflowAdditionalInputState.Unavailable
@@ -2112,7 +2153,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 							<HoverTip content={submissionBlockedReason ?? sendActionText} placement="left">
 								<button
 									type="button"
-									className={`btn btn-circle btn-neutral btn-sm order-2 shrink-0 ${!isSendButtonEnabled ? 'btn-disabled' : ''}`}
+									className={`btn btn-circle btn-neutral btn-sm shrink-0 ${!isSendButtonEnabled ? 'btn-disabled' : ''}`}
 									disabled={!isSendButtonEnabled}
 									onClick={() => {
 										if (!isSendButtonEnabled) {
