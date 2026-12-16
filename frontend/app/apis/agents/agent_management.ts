@@ -16,9 +16,13 @@ import type {
 	AgentView,
 	ListAgentsRequest,
 } from '@/appsdk/agents/agent';
-import type { IAgentAppAPI } from '@/appsdk/agents/agent_app_interface';
+import type { AgentCatalogOption, IAgentAppAPI } from '@/appsdk/agents/agent_app_interface';
 import type { IAgentManagementAPI } from '@/appsdk/agents/agent_management_interface';
-import type { IAgentManagementPageAPI } from '@/appsdk/agents/agent_management_page_interface';
+import type {
+	AgentManagementPageData,
+	AgentPluginData,
+	IAgentManagementPageAPI,
+} from '@/appsdk/agents/agent_management_page_interface';
 import type { ArtifactRef, ArtifactRootID } from '@/appsdk/artifacts/artifact';
 import type {
 	AddPluginArtifactMemberRequest,
@@ -33,42 +37,20 @@ import type {
 } from '@/appsdk/artifacts/plugin';
 import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
 
-export interface AgentPluginData {
-	plugin: PluginListItem;
-	agents: AgentView[];
-	agentsLoaded: boolean;
-	isLoadingAgents: boolean;
-	importDestination?: AgentImportDestination;
-	agentLoadError?: string;
-}
-
-export interface AgentManagementPageData {
-	plugins: AgentPluginData[];
-	importDestinations: AgentImportDestination[];
-	defaultAgent: ArtifactRef | null;
-	agentOptions: AgentCatalogOption[];
-}
-
-export const EMPTY_AGENT_MANAGEMENT_PAGE_DATA: AgentManagementPageData = {
-	plugins: [],
-	importDestinations: [],
-	defaultAgent: null,
-	agentOptions: [],
-};
-
-export interface AgentCatalogOption {
-	key: string;
-	ref: ArtifactRef;
-	agent: AgentView;
-	displayName: string;
-	description?: string;
-	label: string;
-	isSelectable: boolean;
-	availabilityReason?: string;
-}
-
 function pluginRef(plugin: PluginListItem): ArtifactRef {
 	return plugin.ref;
+}
+
+function agentPluginKey(plugin: PluginListItem): string {
+	return artifactRefKey(pluginRef(plugin));
+}
+
+function agentDisplayName(agent: AgentView): string {
+	return agent.displayName || agent.name;
+}
+
+function pluginDisplayName(plugin: Pick<PluginListItem, 'displayName' | 'name'>): string {
+	return plugin.displayName || plugin.name;
 }
 
 function comparePlugins(left: PluginListItem, right: PluginListItem): number {
@@ -91,30 +73,6 @@ function capabilityTargetArtifactRef(
 	target: PluginDirectMembership['members'][number]['target']
 ): ArtifactRef | undefined {
 	return target?.artifact;
-}
-
-export function agentPluginKey(plugin: PluginListItem): string {
-	return artifactRefKey(pluginRef(plugin));
-}
-
-export function agentDisplayName(agent: AgentView): string {
-	return agent.displayName || agent.name;
-}
-
-export function pluginDisplayName(plugin: Pick<PluginListItem, 'displayName' | 'name'>): string {
-	return plugin.displayName || plugin.name;
-}
-
-export function isBuiltInAgentPlugin(plugin: PluginListItem): boolean {
-	return plugin.builtIn;
-}
-
-export function canEditAgentPluginMetadata(plugin: PluginListItem): boolean {
-	return plugin.editable && !plugin.baseline;
-}
-
-export function canDeleteAgentPlugin(plugin: PluginListItem): boolean {
-	return plugin.deletable && !plugin.baseline;
 }
 
 /**

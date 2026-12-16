@@ -2,9 +2,10 @@ import type { ReactNode } from 'react';
 import { useCallback } from 'react';
 import { FiAlertCircle } from 'react-icons/fi';
 
+import { collectAllPages } from '@/lib/pagination_util';
+
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
-import { collectAllPages } from '@/apis/apiutils/transport';
 import {
 	getAuthMode,
 	getEffectiveMCPServerStatus,

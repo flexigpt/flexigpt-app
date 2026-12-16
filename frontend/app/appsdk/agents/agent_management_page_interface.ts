@@ -1,5 +1,6 @@
 import type { AgentImportDestination, AgentView } from '@/appsdk/agents/agent';
 import type { AgentCatalogOption } from '@/appsdk/agents/agent_app_interface';
+import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { PluginListItem } from '@/appsdk/artifacts/plugin';
 
 /**
@@ -20,7 +21,7 @@ export interface AgentPluginData {
 export interface AgentManagementPageData {
 	plugins: AgentPluginData[];
 	importDestinations: AgentImportDestination[];
-	defaultAgent: AgentCatalogOption['ref'] | null;
+	defaultAgent: ArtifactRef | null;
 	agentOptions: AgentCatalogOption[];
 }
 

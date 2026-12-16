@@ -3,8 +3,6 @@ import { FiAlertCircle } from 'react-icons/fi';
 
 import { getErrorMessage } from '@/lib/error_utils';
 
-import { agentDisplayName } from '@/apis/agents/agent_management';
-
 import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
 import { ManagementInfoGrid } from '@/components/managementui/management_info_grid';
 import { ManagementInfoRow } from '@/components/managementui/management_info_row';
@@ -51,7 +49,7 @@ function AgentDetailsModalContent({ agent, onClose }: AgentDetailsModalContentPr
 	const [setupDescriptor, setSetupDescriptor] = useState<AgentMCPSetupDescriptor | null>(null);
 
 	const agentRef = useMemo(() => agent.ref, [agent]);
-	const displayName = agentDisplayName(agent);
+	const displayName = agent.displayName || agent.name;
 
 	useEffect(() => {
 		let cancelled = false;

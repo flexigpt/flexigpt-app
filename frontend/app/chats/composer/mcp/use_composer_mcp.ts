@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getErrorMessage } from '@/lib/error_utils';
 import { areComparableValuesEqual, omitManyKeys } from '@/lib/obj_utils';
+import { collectAllPages } from '@/lib/pagination_util';
 
-import { collectAllPages } from '@/apis/apiutils/transport';
 import { backendAPI } from '@/apis/backend_api';
 import { getMCPRuntimeAuthHealth, isMCPToolVisibleToModel, isServerOperational } from '@/apis/mcps/mcp_management';
 

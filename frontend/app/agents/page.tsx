@@ -7,17 +7,6 @@ import { getErrorMessage } from '@/lib/error_utils';
 import { useAsyncResource } from '@/hooks/use_async_resource';
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
-import type { AgentManagementPageData, AgentPluginData } from '@/apis/agents/agent_management';
-import {
-	agentDisplayName,
-	agentPluginKey,
-	canDeleteAgentPlugin,
-	canEditAgentPluginMetadata,
-	EMPTY_AGENT_MANAGEMENT_PAGE_DATA,
-	isBuiltInAgentPlugin,
-	pluginDisplayName,
-} from '@/apis/agents/agent_management';
-
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 import { Loader } from '@/components/loader';
@@ -47,17 +36,48 @@ import { ModalSection } from '@/components/modal/modal_section';
 import { PageFrame } from '@/components/page_frame';
 
 import type { AgentImportCommitResult, AgentImportDestination, AgentView } from '@/appsdk/agents/agent';
+import type { AgentManagementPageData, AgentPluginData } from '@/appsdk/agents/agent_management_page_interface';
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { PluginListItem, PluginView } from '@/appsdk/artifacts/plugin';
 import { AgentDetailsModal } from '@/agents/agent_details_modal';
 import { AgentImportModal } from '@/agents/agent_import_modal';
 import { DefaultAgentControl } from '@/agents/default_agent_control';
-import { ArtifactState } from '@/appsdk/artifacts/artifact';
+import { artifactRefKey, ArtifactState } from '@/appsdk/artifacts/artifact';
 import { pluginListItemFromPluginView } from '@/appsdk/artifacts/plugin';
 import { agentManagementAPI } from '@/appsdk/managementapi';
 import { agentManagementPageAPI } from '@/appsdk/managementpageapi';
 
 const AGENT_MANAGEMENT_PAGE_CACHE_TTL_MS = 5 * 60 * 1000;
+const EMPTY_AGENT_MANAGEMENT_PAGE_DATA: AgentManagementPageData = {
+	plugins: [],
+	importDestinations: [],
+	defaultAgent: null,
+	agentOptions: [],
+};
+
+function agentPluginKey(plugin: PluginListItem): string {
+	return artifactRefKey(plugin.ref);
+}
+
+function agentDisplayName(agent: AgentView): string {
+	return agent.displayName || agent.name;
+}
+
+function pluginDisplayName(plugin: Pick<PluginListItem, 'displayName' | 'name'>): string {
+	return plugin.displayName || plugin.name;
+}
+
+function isBuiltInAgentPlugin(plugin: PluginListItem): boolean {
+	return plugin.builtIn;
+}
+
+function canEditAgentPluginMetadata(plugin: PluginListItem): boolean {
+	return plugin.editable && !plugin.baseline;
+}
+
+function canDeleteAgentPlugin(plugin: PluginListItem): boolean {
+	return plugin.deletable && !plugin.baseline;
+}
 
 interface AgentManagementPageDataCache {
 	data: AgentManagementPageData;
