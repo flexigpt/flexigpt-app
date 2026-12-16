@@ -7,7 +7,7 @@ import { validateSlug } from '@/lib/text_utils';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import { serverDraftFromView } from '@/apis/mcp_management';
+import { serverDraftFromView } from '@/apis/mcps/mcp_management';
 
 import type { DropdownItem } from '@/components/dropdown';
 import { Dropdown } from '@/components/dropdown';

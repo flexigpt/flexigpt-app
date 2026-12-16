@@ -7,7 +7,7 @@ import { mergeModelCapabilities } from '@/lib/model_capability_helpers';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import type { ModelManagementItem, ModelProviderManagementItem } from '@/apis/model_management';
+import type { ModelManagementItem, ModelProviderManagementItem } from '@/apis/models/model_management';
 import { modelManagementAPI } from '@/apis/baseapi';
 
 import { Dropdown } from '@/components/dropdown';

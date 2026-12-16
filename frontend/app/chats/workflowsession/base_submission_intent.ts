@@ -1,6 +1,6 @@
 import { areComparableValuesEqual } from '@/lib/obj_utils';
 
-import { toolIdentityKey } from '@/apis/tool_management';
+import { toolIdentityKey } from '@/apis/tools/tool_management';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type {

@@ -9,9 +9,9 @@ import type {
 	ModelManagementItem,
 	ModelManagementSnapshot,
 	ModelProviderManagementItem,
-} from '@/apis/model_management';
+} from '@/apis/models/model_management';
 import { modelManagementAPI } from '@/apis/baseapi';
-import { isProviderDefaultModel } from '@/apis/model_management';
+import { isProviderDefaultModel } from '@/apis/models/model_management';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';

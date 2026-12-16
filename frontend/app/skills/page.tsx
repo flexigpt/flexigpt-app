@@ -8,9 +8,9 @@ import { getErrorMessage } from '@/lib/error_utils';
 import { useAsyncResource } from '@/hooks/use_async_resource';
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
-import type { SkillManagementPresentation } from '@/apis/skill_management';
+import type { SkillManagementPresentation } from '@/apis/skills/skill_management';
 import { backendAPI, skillManagementAPI } from '@/apis/baseapi';
-import { canWriteSkillPlugin, skillArtifactKey } from '@/apis/skill_management';
+import { canWriteSkillPlugin, skillArtifactKey } from '@/apis/skills/skill_management';
 
 import type { DropdownItem } from '@/components/dropdown';
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';

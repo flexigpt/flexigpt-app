@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { FiCheck, FiRotateCcw, FiSliders } from 'react-icons/fi';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
-import { loadWorkflowTargetCandidates } from '@/apis/workflow_target_candidates';
+import { loadWorkflowTargetCandidates } from '@/apis/sessions/workflow_target_candidates';
 
 import { Dropdown } from '@/components/dropdown';
 import { ModalActions } from '@/components/modal/modal_actions';

@@ -2,7 +2,7 @@ import { FiAlertCircle, FiArrowRight } from 'react-icons/fi';
 
 import { Link } from 'react-router';
 
-import type { AgentCatalogOption } from '@/apis/agent_management';
+import type { AgentCatalogOption } from '@/apis/agents/agent_management';
 
 import type { WorkflowStarter } from '@/home/workflow_starter';
 

@@ -15,7 +15,7 @@ import {
 
 import { Menu, MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/react';
 
-import { getPrettyToolName } from '@/apis/tool_management';
+import { getPrettyToolName } from '@/apis/tools/tool_management';
 
 import type { AttachmentHandle } from '@/appsdk/contexts/attachment';
 import type { OperationResolutionSummary } from '@/appsdk/sessions/base';

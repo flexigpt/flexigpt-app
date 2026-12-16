@@ -30,8 +30,8 @@ import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
 import { useEnterSubmit } from '@/hooks/use_enter_submit';
 
-import { normalizeSkillRefs } from '@/apis/skill_management';
-import { toolIdentityKey } from '@/apis/tool_management';
+import { normalizeSkillRefs } from '@/apis/skills/skill_management';
+import { toolIdentityKey } from '@/apis/tools/tool_management';
 
 import { HoverTip } from '@/components/hover_tip';
 

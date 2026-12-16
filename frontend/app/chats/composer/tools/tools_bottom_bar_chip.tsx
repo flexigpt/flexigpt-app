@@ -5,7 +5,7 @@ import { FiAlertTriangle, FiCheck, FiEdit2, FiGlobe, FiRefreshCw, FiTool, FiX } 
 import type { MenuStore } from '@ariakit/react';
 import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
-import { toolArtifactKey, toolDisplayName, toolIdentityKey } from '@/apis/tool_management';
+import { toolArtifactKey, toolDisplayName, toolIdentityKey } from '@/apis/tools/tool_management';
 
 import {
 	actionTriggerChipButtonClasses,

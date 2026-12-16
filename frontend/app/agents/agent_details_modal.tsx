@@ -3,7 +3,7 @@ import { FiAlertCircle } from 'react-icons/fi';
 
 import { getErrorMessage } from '@/lib/error_utils';
 
-import { agentArtifactRef, agentDisplayName } from '@/apis/agent_management';
+import { agentArtifactRef, agentDisplayName } from '@/apis/agents/agent_management';
 import { agentManagementAPI } from '@/apis/baseapi';
 
 import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';

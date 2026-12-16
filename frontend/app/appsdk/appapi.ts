@@ -1,6 +1,4 @@
 // oxlint-disable import/no-mutable-exports
-import type { IBackendAPI } from '@/apis/backend_interface';
-
 import type { IAgentAppAPI } from '@/appsdk/agents/agent_app_interface';
 import type {
 	IAttachmentAppAPI,
@@ -20,7 +18,6 @@ import type { IToolAppAPI } from '@/appsdk/tools/tool_app_interface';
 import type { IWorkspaceAppAPI } from '@/appsdk/workspaces/workspace_app_interface';
 
 export interface AppAPIDependencies {
-	backend: IBackendAPI;
 	logger: ILogger;
 
 	agents: IAgentAppAPI;
@@ -44,7 +41,6 @@ export interface AppAPIDependencies {
  * composed from its domain APIs.
  */
 export class AppAPI {
-	readonly backend: IBackendAPI;
 	readonly logger: ILogger;
 
 	readonly agents: IAgentAppAPI;
@@ -66,7 +62,6 @@ export class AppAPI {
 	readonly directTools: IDirectToolAppAPI;
 
 	constructor(dependencies: AppAPIDependencies) {
-		this.backend = dependencies.backend;
 		this.logger = dependencies.logger;
 
 		this.agents = dependencies.agents;
@@ -131,7 +126,6 @@ export let workflowAppAPI = uninitializedAPI<IWorkflowAppAPI>('workflowAppAPI');
 export let mcpSessionAppAPI = uninitializedAPI<IMCPAppSessionAPI>('mcpSessionAppAPI');
 export let directToolAppAPI = uninitializedAPI<IDirectToolAppAPI>('directToolAppAPI');
 
-export let backendAppAPI = uninitializedAPI<IBackendAPI>('backendAppAPI');
 export let appLogger = uninitializedAPI<ILogger>('appLogger');
 
 /**
@@ -161,7 +155,6 @@ export function setAppAPI(api: AppAPI): void {
 	mcpSessionAppAPI = api.mcpSessionApps;
 	directToolAppAPI = api.directTools;
 
-	backendAppAPI = api.backend;
 	appLogger = api.logger;
 }
 

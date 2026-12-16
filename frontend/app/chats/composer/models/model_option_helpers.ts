@@ -1,4 +1,4 @@
-import { modelRefEqual } from '@/apis/model_management';
+import { modelRefEqual } from '@/apis/models/model_management';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { IncludePreviousMessages } from '@/appsdk/models/model';

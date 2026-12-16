@@ -16,14 +16,14 @@ import {
 
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
-import type { SkillManagementPresentation } from '@/apis/skill_management';
+import type { SkillManagementPresentation } from '@/apis/skills/skill_management';
 import { backendAPI, skillManagementAPI } from '@/apis/baseapi';
 import {
 	canManageSkillPlugin,
 	canWriteSkillPlugin,
 	sameSkillArtifact,
 	skillArtifactKey,
-} from '@/apis/skill_management';
+} from '@/apis/skills/skill_management';
 
 import type { DropdownItem } from '@/components/dropdown';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';

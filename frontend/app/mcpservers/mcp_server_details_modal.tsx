@@ -4,6 +4,7 @@ import { FiAlertCircle } from 'react-icons/fi';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
+import { collectAllPages } from '@/apis/apiutils/transport';
 import { mcpManagementAPI } from '@/apis/baseapi';
 import {
 	getAuthMode,
@@ -11,8 +12,7 @@ import {
 	getMCPServerAuthHealthBadgeClass,
 	getMCPServerAuthHealthLabel,
 	requireMCPRuntimeServerID,
-} from '@/apis/mcp_management';
-import { collectAllPages } from '@/apis/wailsapi/transport';
+} from '@/apis/mcps/mcp_management';
 
 import { ManagementArtifactSource } from '@/components/managementui/management_artifact_source';
 import { ManagementDetailsModal } from '@/components/managementui/management_details_modal';

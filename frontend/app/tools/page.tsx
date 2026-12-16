@@ -3,9 +3,9 @@ import { FiRefreshCw } from 'react-icons/fi';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
-import type { ToolPluginData } from '@/apis/tool_management';
+import type { ToolPluginData } from '@/apis/tools/tool_management';
 import { toolManagementAPI } from '@/apis/baseapi';
-import { toolArtifactKey, toolArtifactRef, toolPluginRef } from '@/apis/tool_management';
+import { toolArtifactKey, toolArtifactRef, toolPluginRef } from '@/apis/tools/tool_management';
 
 import { Loader } from '@/components/loader';
 import { ManagementPageContent } from '@/components/managementui/management_page_content';

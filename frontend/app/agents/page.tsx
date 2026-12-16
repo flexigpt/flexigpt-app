@@ -7,7 +7,7 @@ import { getErrorMessage } from '@/lib/error_utils';
 import { useAsyncResource } from '@/hooks/use_async_resource';
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
-import type { AgentManagementPageData, AgentPluginData } from '@/apis/agent_management';
+import type { AgentManagementPageData, AgentPluginData } from '@/apis/agents/agent_management';
 import {
 	agentArtifactRef,
 	agentDisplayName,
@@ -17,7 +17,7 @@ import {
 	EMPTY_AGENT_MANAGEMENT_PAGE_DATA,
 	isBuiltInAgentPlugin,
 	pluginDisplayName,
-} from '@/apis/agent_management';
+} from '@/apis/agents/agent_management';
 import { agentManagementAPI } from '@/apis/baseapi';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';

@@ -13,7 +13,7 @@ import { formatJSON } from '@/lib/jsonschema_utils';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import type { ModelProviderManagementItem } from '@/apis/model_management';
+import type { ModelProviderManagementItem } from '@/apis/models/model_management';
 import { modelManagementAPI } from '@/apis/baseapi';
 
 import { Dropdown } from '@/components/dropdown';

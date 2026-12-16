@@ -27,7 +27,7 @@ import {
 	getServerAuthHealthState,
 	isMCPToolVisibleToModel,
 	isServerOperational,
-} from '@/apis/mcp_management';
+} from '@/apis/mcps/mcp_management';
 
 import {
 	actionTriggerChipButtonClasses,

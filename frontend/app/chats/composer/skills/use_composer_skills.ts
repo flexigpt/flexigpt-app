@@ -6,9 +6,9 @@ import { resolveStateUpdate } from '@/lib/hook_utils';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
-import type { ComposerSkillCatalogItem } from '@/apis/skill_management';
+import type { ComposerSkillCatalogItem } from '@/apis/skills/skill_management';
 import { skillManagementAPI } from '@/apis/baseapi';
-import { clampActiveSkillRefsToEnabled, normalizeSkillRefs, skillRefKey } from '@/apis/skill_management';
+import { clampActiveSkillRefsToEnabled, normalizeSkillRefs, skillRefKey } from '@/apis/skills/skill_management';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { SessionArtifactSelection } from '@/appsdk/sessions/base_core';

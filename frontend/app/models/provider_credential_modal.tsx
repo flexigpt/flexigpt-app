@@ -4,7 +4,7 @@ import { FiAlertCircle } from 'react-icons/fi';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import type { ModelProviderManagementItem } from '@/apis/model_management';
+import type { ModelProviderManagementItem } from '@/apis/models/model_management';
 
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';
 import { Dropdown } from '@/components/dropdown';

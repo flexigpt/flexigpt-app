@@ -5,8 +5,8 @@ import { getErrorMessage } from '@/lib/error_utils';
 
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
-import type { ModelManagementItem, ModelProviderManagementItem } from '@/apis/model_management';
-import { isProviderDefaultModel, modelRefEqual } from '@/apis/model_management';
+import type { ModelManagementItem, ModelProviderManagementItem } from '@/apis/models/model_management';
+import { isProviderDefaultModel, modelRefEqual } from '@/apis/models/model_management';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { EnabledControl } from '@/components/managementui/enabled_control';

@@ -5,7 +5,7 @@ import { mapWithConcurrency } from '@/lib/async_utils';
 import { getErrorMessage } from '@/lib/error_utils';
 
 import { backendAPI, mcpManagementAPI } from '@/apis/baseapi';
-import { getAuthMode, isServerOperational, requireMCPRuntimeServerID } from '@/apis/mcp_management';
+import { getAuthMode, isServerOperational, requireMCPRuntimeServerID } from '@/apis/mcps/mcp_management';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';

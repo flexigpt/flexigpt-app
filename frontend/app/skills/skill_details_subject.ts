@@ -1,4 +1,4 @@
-import type { ComposerSkillCatalogItem } from '@/apis/skill_management';
+import type { ComposerSkillCatalogItem } from '@/apis/skills/skill_management';
 
 import type { ArtifactRef, ArtifactState } from '@/appsdk/artifacts/artifact';
 import type { SkillInsert, StoreSkillListItem } from '@/appsdk/skills/skill';

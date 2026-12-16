@@ -4,7 +4,7 @@ import { getErrorMessage } from '@/lib/error_utils';
 
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
-import type { ModelManagementItem, ModelProviderManagementItem } from '@/apis/model_management';
+import type { ModelManagementItem, ModelProviderManagementItem } from '@/apis/models/model_management';
 
 import { ActionRow } from '@/components/managementui/action_row';
 import { EnabledControl } from '@/components/managementui/enabled_control';

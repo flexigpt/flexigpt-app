@@ -17,9 +17,9 @@ import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
 import { getPrimaryUserFacingLabel } from '@/lib/user_facing_presentation';
 
-import type { ComposerSkillCatalogItem } from '@/apis/skill_management';
+import type { ComposerSkillCatalogItem } from '@/apis/skills/skill_management';
 import { skillManagementAPI } from '@/apis/baseapi';
-import { canWriteSkillPlugin, skillRefKey } from '@/apis/skill_management';
+import { canWriteSkillPlugin, skillRefKey } from '@/apis/skills/skill_management';
 
 import type { DropdownItem } from '@/components/dropdown';
 import {

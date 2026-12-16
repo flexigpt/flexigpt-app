@@ -3,7 +3,7 @@ import { FiAlertCircle, FiExternalLink, FiRefreshCw } from 'react-icons/fi';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import { getMCPServerAuthHealthBadgeClass, getMCPServerAuthHealthLabel } from '@/apis/mcp_management';
+import { getMCPServerAuthHealthBadgeClass, getMCPServerAuthHealthLabel } from '@/apis/mcps/mcp_management';
 
 import {
 	ManagementModalBody,

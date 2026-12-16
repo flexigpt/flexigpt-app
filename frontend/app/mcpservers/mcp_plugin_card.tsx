@@ -25,7 +25,7 @@ import {
 	getMCPServerSetupStatus,
 	isServerOperational,
 	serverDisplayName,
-} from '@/apis/mcp_management';
+} from '@/apis/mcps/mcp_management';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';

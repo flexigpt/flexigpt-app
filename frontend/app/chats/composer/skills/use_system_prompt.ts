@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { dedupeStringArray } from '@/lib/obj_utils';
 
-import { skillRefKey } from '@/apis/skill_management';
+import { skillRefKey } from '@/apis/skills/skill_management';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { ModelParam } from '@/appsdk/models/inference';

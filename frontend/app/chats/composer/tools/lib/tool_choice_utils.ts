@@ -1,4 +1,4 @@
-import { toolIdentityKey } from '@/apis/tool_management';
+import { toolIdentityKey } from '@/apis/tools/tool_management';
 
 import type { UISelectedToolStoreChoice, UIToolSelection, UIToolStoreChoice } from '@/appsdk/uispec/ui_tool';
 

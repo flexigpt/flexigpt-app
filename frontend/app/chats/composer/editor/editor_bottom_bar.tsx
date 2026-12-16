@@ -6,7 +6,7 @@ import type { MenuStore } from '@ariakit/react';
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { formatShortcut } from '@/lib/keyboard_shortcuts';
 
-import type { ComposerSkillCatalogItem } from '@/apis/skill_management';
+import type { ComposerSkillCatalogItem } from '@/apis/skills/skill_management';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { AttachmentHandle, PathAttachmentsResult } from '@/appsdk/contexts/attachment';

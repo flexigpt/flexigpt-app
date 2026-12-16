@@ -1,6 +1,4 @@
 // oxlint-disable import/no-mutable-exports
-import type { ISettingStoreAPI } from '@/components/settings/setting_store_interface';
-
 import type { IAgentManagementAPI } from '@/appsdk/agents/agent_management_interface';
 import type { IMCPManagementAPI } from '@/appsdk/mcps/mcp_management_interface';
 import type { IModelManagementAPI } from '@/appsdk/models/model_management_interface';
@@ -9,8 +7,6 @@ import type { IToolManagementAPI } from '@/appsdk/tools/tool_management_interfac
 import type { IWorkspaceManagementAPI } from '@/appsdk/workspaces/workspace_management_interface';
 
 export interface ManagementAPIDependencies {
-	settings: ISettingStoreAPI;
-
 	agents: IAgentManagementAPI;
 	models: IModelManagementAPI;
 	tools: IToolManagementAPI;
@@ -25,8 +21,6 @@ export interface ManagementAPIDependencies {
  * Management pages receive this object or a narrower domain-specific subset.
  */
 export class ManagementAPI {
-	readonly settings: ISettingStoreAPI;
-
 	readonly agents: IAgentManagementAPI;
 	readonly models: IModelManagementAPI;
 	readonly tools: IToolManagementAPI;
@@ -35,8 +29,6 @@ export class ManagementAPI {
 	readonly workspaces: IWorkspaceManagementAPI;
 
 	constructor(dependencies: ManagementAPIDependencies) {
-		this.settings = dependencies.settings;
-
 		this.agents = dependencies.agents;
 		this.models = dependencies.models;
 		this.tools = dependencies.tools;
@@ -66,7 +58,6 @@ function uninitializedAPI<T extends object>(name: string): T {
 
 let currentManagementAPI: ManagementAPI | undefined;
 
-export let settingStoreManagementAPI = uninitializedAPI<ISettingStoreAPI>('settingStoreManagementAPI');
 export let agentManagementAPI = uninitializedAPI<IAgentManagementAPI>('agentManagementAPI');
 export let modelManagementAPI = uninitializedAPI<IModelManagementAPI>('modelManagementAPI');
 export let toolManagementAPI = uninitializedAPI<IToolManagementAPI>('toolManagementAPI');
@@ -79,9 +70,6 @@ export let workspaceManagementAPI = uninitializedAPI<IWorkspaceManagementAPI>('w
  */
 export function setManagementAPI(api: ManagementAPI): void {
 	currentManagementAPI = api;
-
-	settingStoreManagementAPI = api.settings;
-
 	agentManagementAPI = api.agents;
 	modelManagementAPI = api.models;
 	toolManagementAPI = api.tools;

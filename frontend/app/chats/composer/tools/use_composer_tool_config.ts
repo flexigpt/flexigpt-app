@@ -5,7 +5,7 @@ import { getErrorMessage } from '@/lib/error_utils';
 import { resolveStateUpdate } from '@/lib/hook_utils';
 
 import { toolManagementAPI } from '@/apis/baseapi';
-import { toolIdentityKey, uiToolStoreChoiceFromSelection } from '@/apis/tool_management';
+import { toolIdentityKey, uiToolStoreChoiceFromSelection } from '@/apis/tools/tool_management';
 
 import type { ResolvedToolView } from '@/appsdk/tools/tool';
 import type { UIToolStoreChoice } from '@/appsdk/uispec/ui_tool';

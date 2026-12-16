@@ -1,0 +1,248 @@
+import { enumFromWails, fromWails, jsonFromWails } from '@/apis/apiutils/transport';
+
+import type { AgentView } from '@/appsdk/agents/agent';
+import type { CapabilityPlan, CapabilityTarget } from '@/appsdk/artifacts/artifact';
+import type {
+	ArtifactPluginMembershipView,
+	PluginCapabilityPlan,
+	PluginDirectMembership,
+	PluginListItem,
+	PluginView,
+} from '@/appsdk/artifacts/plugin';
+import type { MCPPolicyListItem, MCPServerListItem } from '@/appsdk/mcps/mcp';
+import type { StoreSkillListItem } from '@/appsdk/skills/skill';
+import type { ToolListItem } from '@/appsdk/tools/tool';
+import type { WorkspaceDirectoryListItem } from '@/appsdk/workspaces/workspace';
+import {
+	ArtifactDiagnosticSeverity,
+	ArtifactState,
+	CapabilityResolutionStatus,
+	CapabilityTargetForm,
+	CapabilityTargetProvenance,
+} from '@/appsdk/artifacts/artifact';
+import {
+	PluginMemberForm as PluginMemberFormValue,
+	PluginMembershipMode as PluginMembershipModeValue,
+} from '@/appsdk/artifacts/plugin';
+
+type Raw = Record<string, unknown>;
+
+function raw(value: unknown): Raw | undefined {
+	if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+		return undefined;
+	}
+
+	return fromWails<Raw>(value);
+}
+
+function each(value: unknown, project: (value: unknown, index: number) => void): void {
+	if (Array.isArray(value)) {
+		value.forEach((item, index) => {
+			project(item, index);
+		});
+	}
+}
+
+function projectArtifactDiagnostic(value: unknown, field: string): void {
+	const diagnostic = raw(value);
+
+	if (!diagnostic) {
+		return;
+	}
+
+	diagnostic.severity = enumFromWails(diagnostic.severity, ArtifactDiagnosticSeverity, `${field}.severity`);
+}
+
+export function artifactDiagnosticsFromWails(value: unknown, field: string): void {
+	each(value, (diagnostic, index) => {
+		projectArtifactDiagnostic(diagnostic, `${field}[${index}]`);
+	});
+}
+
+export function artifactFromWails(value: unknown, field: string): void {
+	const artifact = raw(value);
+	if (!artifact) {
+		return;
+	}
+
+	artifact.state = enumFromWails(artifact.state, ArtifactState, `${field}.state`);
+	artifactDiagnosticsFromWails(artifact.diagnostics, `${field}.diagnostics`);
+}
+
+function projectArtifact(value: unknown, field: string): void {
+	artifactFromWails(value, field);
+}
+
+function projectJSONRecord(value: unknown, field: string): void {
+	const record = raw(value);
+	if (!record) {
+		return;
+	}
+
+	Object.entries(record).forEach(([key, rawJSON]) => {
+		record[key] = jsonFromWails(rawJSON, `${field}.${key}`);
+	});
+}
+
+export function capabilityTargetFromWails(value: unknown, field: string): CapabilityTarget {
+	const target = raw(value);
+
+	if (target) {
+		enumFromWails(target.form, CapabilityTargetForm, `${field}.form`);
+		enumFromWails(target.provenance, CapabilityTargetProvenance, `${field}.provenance`);
+	}
+
+	return value as CapabilityTarget;
+}
+
+function projectOccurrence(value: unknown, field: string): void {
+	const occurrence = raw(value);
+	if (!occurrence) {
+		return;
+	}
+
+	enumFromWails(occurrence.status, CapabilityResolutionStatus, `${field}.status`);
+
+	if (occurrence.target !== null && occurrence.target !== undefined) {
+		capabilityTargetFromWails(occurrence.target, `${field}.target`);
+	}
+
+	projectJSONRecord(occurrence.overrides, `${field}.overrides`);
+	projectJSONRecord(occurrence.use, `${field}.use`);
+}
+
+export function capabilityPlanFromWails(value: unknown, operation: string): CapabilityPlan {
+	const plan = raw(value);
+
+	if (plan) {
+		if (plan.rootTarget !== null && plan.rootTarget !== undefined) {
+			capabilityTargetFromWails(plan.rootTarget, `${operation}.rootTarget`);
+		}
+
+		each(plan.occurrences, (occurrence, index) => {
+			projectOccurrence(occurrence, `${operation}.occurrences[${index}]`);
+		});
+	}
+
+	return value as CapabilityPlan;
+}
+
+function projectMembership(value: unknown, field: string): void {
+	const membership = raw(value);
+	if (!membership) {
+		return;
+	}
+
+	enumFromWails(membership.mode, PluginMembershipModeValue, `${field}.mode`);
+	each(membership.allowedForms, (form, index) => {
+		enumFromWails(form, PluginMemberFormValue, `${field}.allowedForms[${index}]`);
+	});
+}
+
+export function pluginViewFromWails(value: unknown, operation: string): PluginView {
+	const view = value as PluginView;
+	projectArtifact(view.artifact, `${operation}.artifact`);
+	projectMembership(view.membership, `${operation}.membership`);
+	return view;
+}
+
+export function pluginResultFromWails(value: unknown, operation: string): unknown {
+	const result = fromWails<{ plugin: PluginView }>(value);
+	pluginViewFromWails(result.plugin, `${operation}.plugin`);
+	return value;
+}
+
+export function pluginCapabilityPlanFromWails(value: unknown, operation: string): PluginCapabilityPlan {
+	const plan = value as PluginCapabilityPlan;
+	pluginViewFromWails(plan.plugin, `${operation}.plugin`);
+	each(plan.occurrences, (occurrence, index) => {
+		projectOccurrence(occurrence, `${operation}.occurrences[${index}]`);
+	});
+	return plan;
+}
+
+export function pluginDirectMembershipFromWails(value: unknown, operation: string): PluginDirectMembership {
+	const membership = value as PluginDirectMembership;
+	pluginViewFromWails(membership.plugin, `${operation}.plugin`);
+
+	each(membership.members, (memberValue, memberIndex) => {
+		const member = raw(memberValue);
+		if (!member) {
+			return;
+		}
+
+		enumFromWails(member.status, CapabilityResolutionStatus, `${operation}.members[${memberIndex}].status`);
+
+		if (member.target !== null && member.target !== undefined) {
+			capabilityTargetFromWails(member.target, `${operation}.members[${memberIndex}].target`);
+		}
+
+		each(member.selectorMatches, (matchValue, matchIndex) => {
+			const match = raw(matchValue);
+			if (!match) {
+				return;
+			}
+
+			enumFromWails(
+				match.status,
+				CapabilityResolutionStatus,
+				`${operation}.members[${memberIndex}].selectorMatches[${matchIndex}].status`
+			);
+
+			if (match.target !== null && match.target !== undefined) {
+				capabilityTargetFromWails(
+					match.target,
+					`${operation}.members[${memberIndex}].selectorMatches[${matchIndex}].target`
+				);
+			}
+		});
+	});
+
+	return membership;
+}
+
+export function artifactPluginMembershipFromWails(value: unknown, operation: string): ArtifactPluginMembershipView {
+	const membership = value as ArtifactPluginMembershipView;
+	enumFromWails(membership.status, CapabilityResolutionStatus, `${operation}.status`);
+	return membership;
+}
+
+export function pluginListItemFromWails(value: unknown, field: string): PluginListItem {
+	const item = value as PluginListItem;
+	enumFromWails(item.state, ArtifactState, `${field}.state`);
+	return item;
+}
+
+export function agentViewFromWails(value: unknown, field: string): AgentView {
+	const item = value as AgentView;
+	enumFromWails(item.state, ArtifactState, `${field}.state`);
+	return item;
+}
+
+export function toolListItemFromWails(value: unknown, field: string): ToolListItem {
+	const item = value as ToolListItem;
+	enumFromWails(item.state, ArtifactState, `${field}.state`);
+	return item;
+}
+
+export function storeSkillListItemFromWails(value: unknown, field: string): StoreSkillListItem {
+	const item = value as StoreSkillListItem;
+	enumFromWails(item.state, ArtifactState, `${field}.state`);
+	return item;
+}
+
+export function mcpServerListItemFromWails(value: unknown, field: string): MCPServerListItem {
+	const item = value as MCPServerListItem;
+	enumFromWails(item.state, ArtifactState, `${field}.state`);
+	return item;
+}
+
+export function mcpPolicyListItemFromWails(value: unknown, field: string): MCPPolicyListItem {
+	const item = value as MCPPolicyListItem;
+	enumFromWails(item.state, ArtifactState, `${field}.state`);
+	return item;
+}
+
+export function workspaceDirectoryListItemFromWails(value: unknown, _field: string): WorkspaceDirectoryListItem {
+	return value as WorkspaceDirectoryListItem;
+}

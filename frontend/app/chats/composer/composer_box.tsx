@@ -3,7 +3,7 @@ import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
-import { normalizeSkillRefs } from '@/apis/skill_management';
+import { normalizeSkillRefs } from '@/apis/skills/skill_management';
 
 import type { ArtifactRef } from '@/appsdk/artifacts/artifact';
 import type { AttachmentsDroppedPayload } from '@/appsdk/contexts/attachment';

@@ -1,7 +1,7 @@
 import { ensureMakeID, getUUIDv7 } from '@/lib/uuid_utils';
 
 import { mcpManagementAPI, toolManagementAPI } from '@/apis/baseapi';
-import { uiToolStoreChoiceFromSelection } from '@/apis/tool_management';
+import { uiToolStoreChoiceFromSelection } from '@/apis/tools/tool_management';
 
 import type { ArtifactRef, CapabilityTarget } from '@/appsdk/artifacts/artifact';
 import type {

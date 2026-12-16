@@ -1,8 +1,8 @@
 import { buildJSONOrTextCodeBlock } from '@/lib/jsonschema_utils';
 import { redactInternalPresentationFields } from '@/lib/user_facing_presentation';
 
-import { isSkillsToolName } from '@/apis/skill_management';
-import { getPrettyToolName } from '@/apis/tool_management';
+import { isSkillsToolName } from '@/apis/skills/skill_management';
+import { getPrettyToolName } from '@/apis/tools/tool_management';
 
 import type {
 	OutputUnion,

@@ -7,7 +7,7 @@ import { MenuButton, MenuItem, useStoreState } from '@ariakit/react';
 
 import { useModalDialogController } from '@/hooks/use_dialog_controller';
 
-import type { ComposerSkillCatalogItem } from '@/apis/skill_management';
+import type { ComposerSkillCatalogItem } from '@/apis/skills/skill_management';
 import { skillManagementAPI } from '@/apis/baseapi';
 
 import {

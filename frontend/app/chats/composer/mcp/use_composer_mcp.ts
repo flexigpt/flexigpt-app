@@ -3,9 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getErrorMessage } from '@/lib/error_utils';
 import { areComparableValuesEqual, omitManyKeys } from '@/lib/obj_utils';
 
+import { collectAllPages } from '@/apis/apiutils/transport';
 import { backendAPI, mcpManagementAPI } from '@/apis/baseapi';
-import { getMCPRuntimeAuthHealth, isMCPToolVisibleToModel, isServerOperational } from '@/apis/mcp_management';
-import { collectAllPages } from '@/apis/wailsapi/transport';
+import { getMCPRuntimeAuthHealth, isMCPToolVisibleToModel, isServerOperational } from '@/apis/mcps/mcp_management';
 
 import type {
 	MCPPromptRef,

@@ -1,4 +1,4 @@
-import type { SkillManagementPresentation } from '@/apis/skill_management';
+import type { SkillManagementPresentation } from '@/apis/skills/skill_management';
 
 import type { SkillArgument, SkillDocumentInput, SkillInsert, StoreSkillListItem } from '@/appsdk/skills/skill';
 

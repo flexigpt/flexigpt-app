@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { omitManyKeys } from '@/lib/obj_utils';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
-import { loadWorkflowTargetCandidates } from '@/apis/workflow_target_candidates';
+import { loadWorkflowTargetCandidates } from '@/apis/sessions/workflow_target_candidates';
 
 import { Dropdown } from '@/components/dropdown';
 import { ModalActions } from '@/components/modal/modal_actions';

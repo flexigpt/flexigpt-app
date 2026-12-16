@@ -1,6 +1,6 @@
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
-import { toolIdentityKey, uiToolChoiceFromCatalogEntry } from '@/apis/tool_management';
+import { toolIdentityKey, uiToolChoiceFromCatalogEntry } from '@/apis/tools/tool_management';
 
 import type { UISelectedToolStoreChoice, UIToolCatalogEntry, UIToolStoreChoice } from '@/appsdk/uispec/ui_tool';
 import { ToolImplType, ToolStoreChoiceType } from '@/appsdk/tools/tool';

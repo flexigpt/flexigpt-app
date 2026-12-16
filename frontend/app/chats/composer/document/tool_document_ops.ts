@@ -4,7 +4,7 @@ import { ElementApi, NodeApi } from 'platejs';
 
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
-import { toolIdentityKey, uiToolChoiceFromCatalogEntry } from '@/apis/tool_management';
+import { toolIdentityKey, uiToolChoiceFromCatalogEntry } from '@/apis/tools/tool_management';
 
 import type { ToolView } from '@/appsdk/tools/tool';
 import type { UISelectedToolStoreChoice, UIToolCatalogEntry } from '@/appsdk/uispec/ui_tool';
