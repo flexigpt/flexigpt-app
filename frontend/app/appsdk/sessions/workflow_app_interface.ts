@@ -130,4 +130,10 @@ export interface IWorkflowAppAPI {
 		executionID: WorkflowExecutionID,
 		listener: (observation: UIWorkflowExecutionObservation) => void
 	): () => void;
+
+	/**
+	 * Resolves the durable default Model selection used by Session and
+	 * Workflow commands.
+	 */
+	resolveApplicationDefaultModel(): Promise<SessionArtifactSelection>;
 }

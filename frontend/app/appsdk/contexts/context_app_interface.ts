@@ -47,15 +47,3 @@ export interface IAttachmentsDropHostAPI {
 
 	setNoTargetHandler(listener: ((payload: AttachmentsDroppedPayload) => void) | null): void;
 }
-
-/**
- * Groups application-facing context services for injection into a consumer
- * app.
- */
-export interface IContextAppAPI {
-	readonly text: ITextAppAPI;
-
-	readonly attachments: IAttachmentAppAPI;
-
-	readonly drops: IAttachmentsDropAppAPI;
-}

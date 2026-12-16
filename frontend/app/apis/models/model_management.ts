@@ -289,6 +289,10 @@ export class ModelManagementAPI {
 		return this.catalog.load(false);
 	}
 
+	async refreshCatalog(): Promise<ModelCatalog> {
+		return this.catalog.load(false);
+	}
+
 	async loadSnapshot(): Promise<ModelManagementSnapshot> {
 		const [providerList, modelList, defaultProvider] = await Promise.all([
 			this.store.listProviders(),

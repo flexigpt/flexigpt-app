@@ -6,7 +6,6 @@ import { MenuButton, MenuItem, useMenuStore, useStoreState } from '@ariakit/reac
 import { omitManyKeys } from '@/lib/obj_utils';
 
 import { workflowSessionManagementAPI } from '@/apis/baseapi';
-import { loadWorkflowTargetCandidates } from '@/apis/sessions/workflow_target_candidates';
 
 import {
 	actionTriggerChipButtonClasses,
@@ -139,7 +138,8 @@ export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelec
 
 		let active = true;
 
-		void loadWorkflowTargetCandidates()
+		void workflowSessionManagementAPI
+			.listWorkflowTargetCandidates()
 			.then(candidates =>
 				Promise.allSettled(
 					replaceableBindings.map(async binding => ({

@@ -1,5 +1,9 @@
+import { mapWithConcurrency } from '@/lib/async_utils';
 import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
+import type { IAgentManagementAPI } from '@/appsdk/agents/agent_management_interface';
+import type { IMCPManagementAPI } from '@/appsdk/mcps/mcp_management_interface';
+import type { IModelManagementAPI } from '@/appsdk/models/model_management_interface';
 import type {
 	CancelTurnCommand,
 	CompleteCallAsErrorCommand,
@@ -82,6 +86,7 @@ import type {
 	WorkflowDestinationTargetChoice,
 	WorkflowSelectionRequest,
 } from '@/appsdk/sessions/workflow_base';
+import type { IToolManagementAPI } from '@/appsdk/tools/tool_management_interface';
 import type {
 	UIWorkflowExecutionObservation,
 	UIWorkflowSessionSnapshotObservation,
@@ -184,6 +189,8 @@ function initializingReadResult(result: UnifiedSessionReadResult): UnifiedSessio
 	};
 }
 
+let activeCandidateRead: Promise<SessionArtifactSelection[]> | undefined;
+
 /**
  * Application-facing WorkflowSession facade.
  *
@@ -196,13 +203,74 @@ export class WorkflowSessionManagementAPI {
 	private readonly runtimeEventListeners = new Set<(event: WorkflowSessionEvent) => void>();
 	private readonly observedTurnReads = new Map<string, Promise<UnifiedTurnSnapshot>>();
 	private readonly sessionReads = new Map<SessionID, Promise<UnifiedSessionReadResult>>();
+	private readonly agents: IAgentManagementAPI;
+	private readonly mcps: IMCPManagementAPI;
+	private readonly models: IModelManagementAPI;
+	private readonly tools: IToolManagementAPI;
 	private runtimeEventUnsubscribe: (() => void) | undefined;
+	private readonly api: IWorkflowSessionTransportAPI;
 
-	constructor(api: IWorkflowSessionTransportAPI) {
+	constructor(
+		api: IWorkflowSessionTransportAPI,
+		agents: IAgentManagementAPI,
+		mcps: IMCPManagementAPI,
+		models: IModelManagementAPI,
+		tools: IToolManagementAPI
+	) {
 		this.api = api;
+		this.agents = agents;
+		this.mcps = mcps;
+		this.models = models;
+		this.tools = tools;
 	}
 
-	private readonly api: IWorkflowSessionTransportAPI;
+	/**
+	 * Supplies catalog identities to WorkflowSession option endpoints.
+	 *
+	 * The frontend presents catalog entries only. WorkflowSession remains the
+	 * authority for target family, compatibility, authorization, and availability.
+	 */
+	async listWorkflowTargetCandidates(): Promise<SessionArtifactSelection[]> {
+		if (activeCandidateRead) {
+			return activeCandidateRead;
+		}
+
+		const read = (async (): Promise<SessionArtifactSelection[]> => {
+			const [agents, models, mcpServers, toolPlugins, workflows] = await Promise.all([
+				this.agents.listAgentsForManagement(),
+				this.models.listModels(),
+				this.mcps.listMCPServersForManagement(),
+				this.tools.listToolPlugins(),
+				this.listWorkflowOptions(),
+			]);
+
+			const tools = await mapWithConcurrency(toolPlugins, 4, plugin => this.tools.listPluginTools(plugin.ref));
+			const candidates = [
+				...agents.map(agent => agent.ref),
+				...models.map(model => model.ref),
+				...mcpServers.map(server => server.ref),
+				...tools.flat().map(tool => tool.ref),
+				...workflows.map(workflow => workflow.workflow),
+			];
+			const unique = new Map<string, SessionArtifactSelection>();
+
+			for (const candidate of candidates) {
+				unique.set(JSON.stringify([candidate.rootID, candidate.artifactID]), {
+					rootID: candidate.rootID,
+					artifactID: candidate.artifactID,
+				});
+			}
+
+			return [...unique.values()];
+		})().finally(() => {
+			if (activeCandidateRead === read) {
+				activeCandidateRead = undefined;
+			}
+		});
+
+		activeCandidateRead = read;
+		return read;
+	}
 
 	subscribeRuntimeEvents(listener: (event: WorkflowSessionEvent) => void): () => void {
 		this.runtimeEventListeners.add(listener);

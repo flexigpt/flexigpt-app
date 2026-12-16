@@ -33,6 +33,7 @@ import type { ISettingStoreAPI } from '@/components/settings/setting_store_inter
 import type { IAttachmentAPI, IAttachmentsDropAPI, ITextStoreAPI } from '@/appsdk/contexts/old_context_app_interface';
 import type { ILogger } from '@/appsdk/logs/log_app_interface';
 import type { IWorkflowSessionTransportAPI } from '@/appsdk/sessions/old_session_app_interface';
+import { AppAPI, setAppAPI } from '@/appsdk/appapi';
 
 import { WailsAttachmentAPI } from './contexts/attachment';
 
@@ -65,9 +66,6 @@ function createFrontendAPIs(): FrontendAPIs {
 
 	const settingstoreAPI = new WailsSettingStoreAPI();
 
-	const workflowSessionTransport: IWorkflowSessionTransportAPI = new WailsWorkflowSessionAPI();
-	const workflowSessionManagementAPI = new WorkflowSessionManagementAPI(workflowSessionTransport);
-
 	const modelStoreAPI = new WailsModelStoreAPI();
 	const modelAggregateAPI = new WailsModelAggregateAPI();
 	const modelManagementAPI = new ModelManagementAPI(modelStoreAPI, modelAggregateAPI);
@@ -77,13 +75,6 @@ function createFrontendAPIs(): FrontendAPIs {
 
 	const skillStoreAPI = new WailsSkillStoreAPI();
 	const skillAggregateAPI = new WailsSkillAggregateAPI();
-	const skillManagementAPI = new SkillManagementAPI(
-		skillStoreAPI,
-		skillAggregateAPI,
-		toolManagementAPI,
-		modelManagementAPI,
-		workflowSessionManagementAPI
-	);
 
 	const mcpStoreAPI = new WailsMCPStoreAPI();
 	const mcpRuntimeAPI = new WailsMCPRuntimeAPI();
@@ -107,6 +98,23 @@ function createFrontendAPIs(): FrontendAPIs {
 		workspaceRuntimeAPI,
 		toolManagementAPI,
 		modelManagementAPI
+	);
+
+	const workflowSessionTransport: IWorkflowSessionTransportAPI = new WailsWorkflowSessionAPI();
+	const workflowSessionManagementAPI = new WorkflowSessionManagementAPI(
+		workflowSessionTransport,
+		agentManagementAPI,
+		mcpManagementAPI,
+		modelManagementAPI,
+		toolManagementAPI
+	);
+
+	const skillManagementAPI = new SkillManagementAPI(
+		skillStoreAPI,
+		skillAggregateAPI,
+		toolManagementAPI,
+		modelManagementAPI,
+		workflowSessionManagementAPI
 	);
 
 	return {
@@ -144,3 +152,18 @@ export const workspaceManagementAPI = frontendAPIs.workspaceManagementAPI;
 export const agentManagementAPI = frontendAPIs.agentManagementAPI;
 export const workflowSessionManagementAPI = frontendAPIs.workflowSessionManagementAPI;
 export const textStoreAPI = frontendAPIs.textStoreAPI;
+
+const appAPI = new AppAPI({
+	logger: backendLogAPI,
+	agents: agentManagementAPI,
+	models: modelManagementAPI,
+	tools: toolManagementAPI,
+	skills: skillManagementAPI,
+	mcp: mcpManagementAPI,
+	workspaces: workspaceManagementAPI,
+	text: textStoreAPI,
+	attachments: attachmentAPI,
+	attachmentDrops: attachmentsDropAPI,
+	sessions: workflowSessionManagementAPI,
+});
+setAppAPI(appAPI);
