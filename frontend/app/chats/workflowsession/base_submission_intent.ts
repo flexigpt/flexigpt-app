@@ -9,6 +9,7 @@ import type {
 	InstructionOverride,
 	ModelDefaultsOverride,
 	SessionConfiguration,
+	SessionHistorySelection,
 	ToolOverride,
 	UserInput,
 } from '@/appsdk/sessions/base';
@@ -53,6 +54,16 @@ function artifactSelection(ref: ArtifactRef, revision?: number, digest?: string)
 		...(revision === undefined ? {} : { expectedRevision: revision }),
 		...(digest?.trim() ? { expectedDigest: digest } : {}),
 	};
+}
+
+function historySelectionFromModel(model: UIModelOption): SessionHistorySelection | undefined {
+	const includePreviousMessages = model.includePreviousMessages;
+
+	if (includePreviousMessages === undefined) {
+		return undefined;
+	}
+
+	return includePreviousMessages === 'all' ? { all: true } : { includePreviousUserTurns: includePreviousMessages };
 }
 
 function modelOverridesFromComposer(
@@ -478,7 +489,11 @@ export async function buildBaseSessionSubmissionIntent(
 		activeSkills: skillOverrides.active,
 		mcp,
 	});
-	const history = payload.historySelection ?? payload.preservedConfiguration?.history;
+	// A non-empty Tool or MCP configuration must not make the Composer's
+	// selected default history value disappear. Prefer direct Composer intent,
+	// then retained Session intent, then the current model-option value.
+	const history =
+		payload.historySelection ?? payload.preservedConfiguration?.history ?? historySelectionFromModel(model);
 	const selectedModelArtifact = model.model
 		? artifactSelection(model.model, model.modelArtifactRevision, model.modelDefinitionDigest)
 		: undefined;

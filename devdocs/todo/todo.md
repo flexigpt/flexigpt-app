@@ -11,12 +11,12 @@
 
 - [ ] diff issues
   - [ ] in review all modal: done things can be green, the blocked can be red and need info as yellow tints with pending things on top and done below.
-  - [ ] in the batch modal of apply, similarly there can be tabs that have applied separatly insdie, need info separatly and bocked separatly and only tabs that actually have something can be there. there can be gree/etc tint per done card too. in hunks once applied, we may want to say applied jsut now or something.
+  - [ ] in the batch modal of apply, similarly there can be tabs that have applied separately inside, need info separately and blocked separately and only tabs that actually have something can be there. there can be gree/etc tint per done card too. in hunks once applied, we may want to say applied just now or something.
   - [ ] the nav buttons need to be just above the edit etc buttons
   - [ ] a lot of diffs in the chat slows down the chat a lot especially when streaming later.
   - [ ] add file in diff always said need info even if a evidence in previous attached files says that there is a valid and inside the already attached paths exist. we should not exec on relative paths, but if a concrete absolute path which is inside any of the folders of previously attached files exist then we should say ok to that path.
   - [ ] previous hunks next hunks need some coloring
-  - [ ] already applied hunk shoudl not block hunk application or file application
+  - [ ] already applied hunk should not block hunk application or file application
   - [ ] after applied we need to show x already applied out of n rather than 0 out of n again
   - [ ] if same path multi diffs are there see that they are serialized top down in application too, unrelated ones can go parallelly anycase.
 

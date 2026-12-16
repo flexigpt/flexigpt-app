@@ -94,7 +94,6 @@ export function useComposerContextState(): ComposerContextController {
 	const [includePreviousMessages, setIncludePreviousMessagesState] = useState<IncludePreviousMessages>(
 		DefaultUIModelOption.includePreviousMessages
 	);
-	const [historySelectionExplicit, setHistorySelectionExplicit] = useState(false);
 	const [modelSelectionSource, setModelSelectionSourceState] = useState(UIModelSelectionSource.Application);
 
 	const selectedModelRef = useRef(selectedModel);
@@ -135,9 +134,6 @@ export function useComposerContextState(): ComposerContextController {
 			applySelectedModel(restored);
 			historyIntentChangedRef.current = true;
 			setIncludePreviousMessagesState(includePreviousMessagesFromSession(configuration));
-			setHistorySelectionExplicit(
-				configuration.history?.all !== undefined || configuration.history?.includePreviousUserTurns !== undefined
-			);
 			setModelSelectionSource(
 				configuration.model ? UIModelSelectionSource.Session : UIModelSelectionSource.Application
 			);
@@ -204,7 +200,6 @@ export function useComposerContextState(): ComposerContextController {
 			applySelectedModel(initialModel, false);
 			if (!historyIntentChangedRef.current) {
 				setIncludePreviousMessagesState(initialModel.includePreviousMessages);
-				setHistorySelectionExplicit(false);
 			}
 		})();
 
@@ -238,7 +233,6 @@ export function useComposerContextState(): ComposerContextController {
 	const setIncludePreviousMessages = useCallback((value: IncludePreviousMessages) => {
 		historyIntentChangedRef.current = true;
 		setIncludePreviousMessagesState(value);
-		setHistorySelectionExplicit(true);
 	}, []);
 
 	const handleSetIsHybridReasoningEnabled = useCallback(
@@ -308,19 +302,13 @@ export function useComposerContextState(): ComposerContextController {
 		historyIntentChangedRef.current = false;
 		applySelectedModel(next, false);
 		setIncludePreviousMessagesState(next.includePreviousMessages);
-		setHistorySelectionExplicit(false);
 		setModelSelectionSource(UIModelSelectionSource.Application);
 		return next;
 	}, [applySelectedModel, setModelSelectionSource]);
 
-	const historySelection = useMemo<SessionHistorySelection | undefined>(
-		() =>
-			historySelectionExplicit
-				? includePreviousMessages === 'all'
-					? { all: true }
-					: { includePreviousUserTurns: includePreviousMessages }
-				: undefined,
-		[historySelectionExplicit, includePreviousMessages]
+	const historySelection = useMemo<SessionHistorySelection>(
+		() => (includePreviousMessages === 'all' ? { all: true } : { includePreviousUserTurns: includePreviousMessages }),
+		[includePreviousMessages]
 	);
 
 	const modelOptions = useMemo(

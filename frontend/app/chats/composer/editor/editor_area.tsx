@@ -15,7 +15,7 @@ import { useMenuStore, useStoreState } from '@ariakit/react';
 import { Plate, PlateContent } from 'platejs/react';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
-import { chatTrace, chatTraceError } from '@/lib/chat_trace';
+import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
 import { useEnterSubmit } from '@/hooks/use_enter_submit';
 
@@ -325,6 +325,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const isSubmittingRef = useRef(false);
 	const submitVisualFrameRef = useRef<number | null>(null);
+	const reportedComposerErrorRef = useRef<string | undefined>(undefined);
 
 	const [toolOutputs, setToolOutputs] = useState<UIToolOutput[]>([]);
 	const [attachmentHandles, setAttachmentHandles] = useState<AttachmentHandle[]>([]);
@@ -1191,7 +1192,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			submittedToolChoices = payload.finalToolChoices;
 			didSend = true;
 		} catch (error: unknown) {
-			chatTraceError('editor.submit.failed', error, {
+			chatReportError('editor.submit.failed', error, {
 				submissionMode,
 				editingMessage: editingMessageId !== null,
 			});
@@ -1779,7 +1780,36 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 
 	const erroredToolOutputsReadyToSubmit =
 		toolOutputs.some(output => output.isError && !output.isSkipped) && !isInputLocked;
-	const displayedError = userVisibleError(submitError, externalError, preparationFailure?.message);
+	const submitVisibleError = userVisibleError(submitError);
+	const externalVisibleError = userVisibleError(externalError);
+	const preparationVisibleError = userVisibleError(preparationFailure?.message);
+	const displayedError = submitVisibleError ?? externalVisibleError ?? preparationVisibleError;
+	const displayedErrorSource = submitVisibleError
+		? 'submission'
+		: externalVisibleError
+			? 'external'
+			: preparationVisibleError
+				? 'preparation'
+				: undefined;
+
+	useEffect(() => {
+		if (!displayedError || !displayedErrorSource) {
+			reportedComposerErrorRef.current = undefined;
+			return;
+		}
+
+		const fingerprint = `${displayedErrorSource}\u0000${displayedError}`;
+		if (reportedComposerErrorRef.current === fingerprint) {
+			return;
+		}
+
+		reportedComposerErrorRef.current = fingerprint;
+		chatReportError('composer.error.presented', new Error(displayedError), {
+			source: displayedErrorSource,
+			submissionMode,
+			editingMessage: editingMessageId !== null,
+		});
+	}, [displayedError, displayedErrorSource, editingMessageId, submissionMode]);
 
 	return (
 		<div className="mx-0 flex max-h-128 w-full min-w-0 flex-col overflow-hidden">

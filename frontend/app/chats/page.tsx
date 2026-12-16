@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef } from 'react';
 
 import { useSearchParams } from 'react-router';
 
+import { chatReportError } from '@/lib/chat_trace';
+
 import { useTitleBarContent } from '@/hooks/use_title_bar';
 
 import {
@@ -66,6 +68,27 @@ export default function ChatsPage() {
 	});
 
 	useEffect(() => {
+		const onWindowError = (event: ErrorEvent) => {
+			chatReportError('chat.page.window-error', event.error ?? new Error(event.message), {
+				filename: event.filename || undefined,
+				line: event.lineno || undefined,
+				column: event.colno || undefined,
+			});
+		};
+		const onUnhandledRejection = (event: PromiseRejectionEvent) => {
+			chatReportError('chat.page.unhandled-rejection', event.reason);
+		};
+
+		window.addEventListener('error', onWindowError, true);
+		window.addEventListener('unhandledrejection', onUnhandledRejection);
+
+		return () => {
+			window.removeEventListener('error', onWindowError, true);
+			window.removeEventListener('unhandledrejection', onUnhandledRejection);
+		};
+	}, []);
+
+	useEffect(() => {
 		return () => {
 			toolManagementAPI.invalidateComposerSelectableTools();
 			skillManagementAPI.invalidateComposerSkillsCatalog();
@@ -99,7 +122,7 @@ export default function ChatsPage() {
 				setSearchParams(nextParams, { replace: true });
 			})
 			.catch((error: unknown) => {
-				console.error('Failed to preload workflow starter:', error);
+				chatReportError('chat.workflow-starter.preload.failed', error);
 				appliedWorkflowStarterSearchRef.current = null;
 			});
 	}, [preloadWorkflowStarter, setSearchParams, workflowStarter, workflowStarterSearch]);

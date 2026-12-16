@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
 import { useCallback, useRef } from 'react';
 
-import { chatTrace, chatTraceError } from '@/lib/chat_trace';
+import { chatReportError, chatTrace } from '@/lib/chat_trace';
 import { generateTitle } from '@/lib/title_utils';
 import { getUUIDv7 } from '@/lib/uuid_utils';
 
@@ -302,7 +302,7 @@ export function useSendMessage({
 					configuration: intent.configuration,
 				});
 			} catch (error) {
-				chatTraceError('send.command.failed', error, {
+				chatReportError('send.command.failed', error, {
 					tabID,
 					sessionID: tab.sessionID,
 				});

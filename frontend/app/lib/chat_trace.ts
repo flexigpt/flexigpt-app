@@ -4,6 +4,7 @@ import type { ILogger } from '@/appsdk/logs/log_app_interface';
  * Toggle these two local constants manually when chat tracing is needed.
  *
  * Frontend trace writes to the browser console.
+ * Error reports always write to the browser console.
  * Backend trace writes through the Wails logger configured by baseapi.ts.
  */
 const CHAT_TRACE_FRONTEND_ENABLED = false;
@@ -42,6 +43,25 @@ function tracePayload(event: string, fields: ChatTraceFields): ChatTraceFields {
 	};
 }
 
+/**
+ * Report an error even when verbose chat tracing is disabled.
+ *
+ * Keep the original error as a console argument so browser developer tools
+ * retain the stack and any inspectable provider or transport details.
+ */
+export function chatReportError(event: string, error: unknown, fields: ChatTraceFields = {}): void {
+	const payload = tracePayload(event, {
+		...fields,
+		error: traceErrorMessage(error),
+	});
+
+	console.error('### chat error', payload, error);
+
+	if (CHAT_TRACE_BACKEND_LOG_ENABLED) {
+		backendLogger?.error('### chat error', payload);
+	}
+}
+
 /*
  * Do not pass message text, attachment content, prompts, credentials, API
  * keys, or full request configuration to this helper. Trace only identities,
@@ -56,20 +76,5 @@ export function chatTrace(event: string, fields: ChatTraceFields = {}): void {
 
 	if (CHAT_TRACE_BACKEND_LOG_ENABLED) {
 		backendLogger?.debug('### chat trace', payload);
-	}
-}
-
-export function chatTraceError(event: string, error: unknown, fields: ChatTraceFields = {}): void {
-	const payload = tracePayload(event, {
-		...fields,
-		error: traceErrorMessage(error),
-	});
-
-	if (CHAT_TRACE_FRONTEND_ENABLED) {
-		console.log('### chat trace error', payload);
-	}
-
-	if (CHAT_TRACE_BACKEND_LOG_ENABLED) {
-		backendLogger?.error('### chat trace error', payload);
 	}
 }

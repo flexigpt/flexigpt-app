@@ -1,4 +1,4 @@
-import { chatTrace, chatTraceError } from '@/lib/chat_trace';
+import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
 import type {
 	CancelTurnCommand,
@@ -641,7 +641,7 @@ export class WorkflowSessionManagementAPI {
 				return receipt;
 			})
 			.catch((error: unknown) => {
-				chatTraceError('management.submit.failed', error, {
+				chatReportError('management.submit.failed', error, {
 					commandID: command.meta.id,
 					sessionID: command.sessionID,
 				});
@@ -1046,7 +1046,7 @@ export class WorkflowSessionManagementAPI {
 			}
 		} catch (error) {
 			if (this.sessionObservers.get(state.sessionID) === state) {
-				chatTraceError('management.snapshot.failed', error, {
+				chatReportError('management.snapshot.failed', error, {
 					sessionID: state.sessionID,
 					eventOwner: event?.owner,
 				});

@@ -1,7 +1,7 @@
 import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } from 'react';
 
 import type { ShortcutConfig } from '@/lib/keyboard_shortcuts';
-import { chatTrace, chatTraceError } from '@/lib/chat_trace';
+import { chatReportError, chatTrace } from '@/lib/chat_trace';
 
 import { normalizeSkillRefs } from '@/apis/skill_management';
 
@@ -229,9 +229,14 @@ export const ComposerBox = memo(
 				const selectedWorkflow = forPreparation
 					? workflowDraft.selection
 					: (workflowDraft.submissionSelection ?? (sessionID === undefined ? workflowDraft.selection : undefined));
+				// Editor drafts reset after an accepted submission. Retain the
+				// accepted configuration as the next-turn fallback until a
+				// Session restore or a new conversation replaces it.
+				const preservedConfiguration = payload.preservedConfiguration ?? composerConfigurationRef.current;
 
 				return {
 					...payload,
+					...(preservedConfiguration ? { preservedConfiguration: structuredClone(preservedConfiguration) } : {}),
 					...(nonSessionSkillRefs.length > 0 ? { nonSessionSkillRefs } : {}),
 					...(selectedWorkflow ? { workflowSelection: selectedWorkflow } : {}),
 					...(workflowData === undefined ? {} : { workflowData }),
@@ -498,7 +503,7 @@ export const ComposerBox = memo(
 				try {
 					acceptedConfiguration = await onSend(workflowPayload, composerContext.modelOptions);
 				} catch (error) {
-					chatTraceError('composer.submit.send-failed', error, {
+					chatReportError('composer.submit.send-failed', error, {
 						tabID,
 						sessionID,
 					});

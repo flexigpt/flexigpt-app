@@ -1,6 +1,6 @@
 import { Events } from '@wailsio/runtime';
 
-import { chatTraceError } from '@/lib/chat_trace';
+import { chatReportError } from '@/lib/chat_trace';
 
 import { enumToWails, fromWails, goBytesToWails, toWails } from '@/apis/wailsapi/transport';
 import {
@@ -823,7 +823,7 @@ export class WailsWorkflowSessionAPI implements IWorkflowSessionTransportAPI {
 				'ApplySessionPreferencesAndSubmit'
 			);
 		} catch (error) {
-			chatTraceError('transport.apply-submit.failed', error, {
+			chatReportError('transport.apply-submit.failed', error, {
 				commandID: command.meta.id,
 				sessionID: command.sessionID,
 			});
