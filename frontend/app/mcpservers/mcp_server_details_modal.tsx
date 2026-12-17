@@ -239,7 +239,7 @@ function MCPServerDetailsModalContent({
 					<Field label="Display Name">{server.displayName}</Field>
 					<Field label="Plugin">{plugin.displayName}</Field>
 					<Field label="Transport">{transport}</Field>
-					<Field label="Description">{server.document?.description || 'No description'}</Field>
+					<Field label="Description">{server.document?.description || ''}</Field>
 					<Field label="Authentication">{getMCPHTTPAuthModeLabel(getAuthMode(server))}</Field>
 					<Field label="Built-in">{server.builtIn ? 'Yes' : 'No'}</Field>
 					<Field label="Enabled">{server.enabled ? 'Yes' : 'No'}</Field>

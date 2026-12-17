@@ -86,7 +86,7 @@ function ToolDetailsModalContent({ subject, onClose }: { subject: ToolDetailsSub
 				<>
 					<ManagementInfoGrid>
 						<ManagementInfoRow label="Tool name">{tool.name}</ManagementInfoRow>
-						<ManagementInfoRow label="Description">{tool.description || 'No description'}</ManagementInfoRow>
+						<ManagementInfoRow label="Description">{tool.description || ''}</ManagementInfoRow>
 					</ManagementInfoGrid>
 
 					<ToolSchemaSection tool={tool} kind="input" />

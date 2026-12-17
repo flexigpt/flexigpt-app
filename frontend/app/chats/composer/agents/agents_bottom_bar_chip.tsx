@@ -319,7 +319,7 @@ export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelec
 														{binding.default?.displayName ? `: ${binding.default.displayName}` : ''}
 													</div>
 													<p className="text-base-content/60 mt-1 line-clamp-2 text-xs">
-														{optionDescription(binding.default) || 'No description provided.'}
+														{optionDescription(binding.default) || ''}
 													</p>
 												</div>
 												{!explicit ? <FiCheck size={14} className="shrink-0" /> : null}
@@ -345,7 +345,7 @@ export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelec
 																className="text-base-content/60 mt-1 line-clamp-2 text-xs"
 																title={optionDescription(option)}
 															>
-																{optionDescription(option) || 'No description provided.'}
+																{optionDescription(option) || ''}
 															</div>
 														</div>
 														{selected ? <FiCheck size={14} className="shrink-0" /> : null}
@@ -363,7 +363,7 @@ export function AgentSelector({ draft, sessionID, disabled = false }: AgentSelec
 										<div className="px-2 py-1 text-xs">
 											<div>{binding.effective?.displayName || binding.default?.displayName || 'Default agent'}</div>
 											<p className="text-base-content/60 mt-1">
-												{optionDescription(binding.effective ?? binding.default) || 'No description provided.'}
+												{optionDescription(binding.effective ?? binding.default) || ''}
 											</p>
 											<p className="text-base-content/60 mt-1">Selected by this workflow.</p>
 										</div>
