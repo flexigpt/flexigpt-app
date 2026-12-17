@@ -19,6 +19,7 @@ import type {
 } from '@/appsdk/uispec/ui_tool';
 import type { UIWorkflowSessionPreferenceScope } from '@/appsdk/uispec/ui_workflow';
 import type { WorkspaceConversationSelection, WorkspaceRuntimePlan } from '@/appsdk/workspaces/workspace';
+import type { ComposerAttachmentDraft } from '@/chats/composer/attachments/attachment_editor_utils';
 import type { WorkflowSessionDraftSnapshot } from '@/chats/composer/workflows/use_workflow_draft';
 
 export interface EditorExternalMessage {
@@ -37,6 +38,16 @@ export interface EditorExternalMessage {
 	 * into Composer picker attachment state.
 	 */
 	attachmentHandles?: AttachmentHandle[];
+	/**
+	 * Retained local attachment presentation state. This is intentionally
+	 * frontend-only and is never converted into Session input.
+	 */
+	attachmentDraft?: ComposerAttachmentDraft;
+	/**
+	 * Durable handles removed from the active edit draft but retained in the
+	 * composer aggregate menu until restored, cleared, or submitted.
+	 */
+	removedAttachmentHandles?: AttachmentHandle[];
 	toolChoices?: UIToolStoreChoice[];
 	toolSelectionIssues?: UIToolSelectionIssue[];
 	mcpContext?: UIMCPConversationContext;

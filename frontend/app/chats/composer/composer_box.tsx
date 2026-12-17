@@ -51,7 +51,10 @@ function hasUnsubmittedComposerDraft(
 	return Boolean(
 		editorDraft?.text.trim() ||
 		(editorDraft?.attachments?.length ?? 0) > 0 ||
+		(editorDraft?.attachmentDraft?.removedStandaloneAttachments.length ?? 0) > 0 ||
+		(editorDraft?.attachmentDraft?.directoryGroups.length ?? 0) > 0 ||
 		(editorDraft?.attachmentHandles?.length ?? 0) > 0 ||
+		(editorDraft?.removedAttachmentHandles?.length ?? 0) > 0 ||
 		(editorDraft?.toolChoices?.length ?? 0) > 0 ||
 		(editorDraft?.toolSelectionIssues?.length ?? 0) > 0 ||
 		(editorDraft?.mcpContext?.servers?.length ?? 0) > 0 ||

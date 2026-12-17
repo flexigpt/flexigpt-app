@@ -41,6 +41,7 @@ interface EditorBottomBarProps {
 	removedStandaloneAttachments: UIAttachment[];
 	directoryGroups: DirectoryAttachmentGroup[];
 	attachmentHandles: AttachmentHandle[];
+	removedAttachmentHandles: AttachmentHandle[];
 	workflowAttachmentDestinations?: WorkflowEntryAttachmentDestination[];
 	workflowAttachmentDestinationByKey: Readonly<Record<string, string>>;
 	onWorkflowAttachmentDestinationChange: (attachmentKey: string, destination: string) => void;
@@ -113,6 +114,7 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 	removedStandaloneAttachments,
 	directoryGroups,
 	attachmentHandles,
+	removedAttachmentHandles,
 	workflowAttachmentDestinations,
 	workflowAttachmentDestinationByKey,
 	onWorkflowAttachmentDestinationChange,
@@ -194,6 +196,7 @@ export const EditorBottomBar = memo(function EditorBottomBar({
 						removedStandaloneAttachments={removedStandaloneAttachments}
 						directoryGroups={directoryGroups}
 						attachmentHandles={attachmentHandles}
+						removedAttachmentHandles={removedAttachmentHandles}
 						workflowAttachmentDestinations={workflowAttachmentDestinations}
 						workflowAttachmentDestinationByKey={workflowAttachmentDestinationByKey}
 						onWorkflowAttachmentDestinationChange={onWorkflowAttachmentDestinationChange}

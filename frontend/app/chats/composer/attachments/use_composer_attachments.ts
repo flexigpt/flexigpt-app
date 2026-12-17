@@ -12,10 +12,12 @@ import type {
 	PathAttachmentsResult,
 } from '@/appsdk/contexts/attachment';
 import type { UIAttachment } from '@/appsdk/uispec/ui_conversation';
-import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
+import type {
+	ComposerAttachmentDraft,
+	DirectoryAttachmentGroup,
+} from '@/chats/composer/attachments/attachment_editor_utils';
 import { attachmentAppAPI } from '@/appsdk/appapi';
 import { AttachmentKind } from '@/appsdk/contexts/attachment';
-import { attachmentIdentityKey } from '@/attachments/attachment_presentation';
 import {
 	buildUIAttachmentForLocalPath,
 	buildUIAttachmentForURL,
@@ -23,6 +25,7 @@ import {
 	MAX_DIRECTORY_FILES_TO_SCAN,
 	MAX_FILES_PER_DIRECTORY,
 } from '@/chats/composer/attachments/attachment_editor_utils';
+import { attachmentIdentityKey } from '@/chats/composer/attachments/attachment_presentation';
 
 function mergeUniqueStrings(existing: string[], incoming: string[]): string[] {
 	if (incoming.length === 0) {
@@ -192,6 +195,8 @@ interface UseComposerAttachmentsResult {
 	removeOverflowDir: (groupId: string, dirPath: string) => void;
 	applyAttachmentsDrop: (payload: AttachmentsDroppedPayload) => void;
 	clearAttachments: () => void;
+	captureAttachmentDraft: () => ComposerAttachmentDraft;
+	restoreAttachmentDraft: (draft: ComposerAttachmentDraft) => void;
 	ignoreMissingAttachments: () => void;
 	clearStandaloneAttachments: () => void;
 	loadAttachmentsFromMessage: (incomingAttachments: Attachment[] | null | undefined) => void;
@@ -232,6 +237,26 @@ export function useComposerAttachments({
 		setDirectoryGroups([]);
 	}, [setAttachments, setDirectoryGroups, setRemovedStandaloneAttachments]);
 
+	const captureAttachmentDraft = useCallback(
+		(): ComposerAttachmentDraft => ({
+			attachments: structuredClone(attachmentsRef.current),
+			removedStandaloneAttachments: structuredClone(removedStandaloneAttachmentsRef.current),
+			directoryGroups: structuredClone(directoryGroupsRef.current),
+		}),
+		[]
+	);
+
+	const restoreAttachmentDraft = useCallback(
+		(draft: ComposerAttachmentDraft) => {
+			const restored = structuredClone(draft);
+
+			setAttachments(restored.attachments);
+			setRemovedStandaloneAttachments(restored.removedStandaloneAttachments);
+			setDirectoryGroups(restored.directoryGroups);
+		},
+		[setAttachments, setDirectoryGroups, setRemovedStandaloneAttachments]
+	);
+
 	const loadAttachmentsFromMessage = useCallback(
 		(incomingAttachments: Attachment[] | null | undefined) => {
 			setRemovedStandaloneAttachments([]);
@@ -269,7 +294,9 @@ export function useComposerAttachments({
 				return next;
 			});
 
-			// We don’t attempt to reconstruct directoryGroups; show flat chips instead.
+			// Persisted attachment references contain no frontend directory
+			// provenance. Do not fabricate folder groups on reload; the composer
+			// collection will aggregate these items as standalone attachments.
 			setDirectoryGroups([]);
 		},
 		[setAttachments, setDirectoryGroups, setRemovedStandaloneAttachments]
@@ -874,6 +901,8 @@ export function useComposerAttachments({
 		removeOverflowDir,
 		applyAttachmentsDrop,
 		clearAttachments,
+		captureAttachmentDraft,
+		restoreAttachmentDraft,
 		ignoreMissingAttachments,
 		clearStandaloneAttachments,
 		loadAttachmentsFromMessage,

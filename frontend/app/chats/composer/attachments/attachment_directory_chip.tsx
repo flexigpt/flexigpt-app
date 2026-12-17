@@ -27,14 +27,14 @@ import { useSearchableMenuState } from '@/components/searchmenu/searchable_menu_
 import type { UIAttachment } from '@/appsdk/uispec/ui_conversation';
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
 import { AttachmentContentBlockMode } from '@/appsdk/contexts/attachment';
+import { AttachmentChip } from '@/chats/composer/attachments/attachment_chip';
+import { MAX_FILES_PER_DIRECTORY } from '@/chats/composer/attachments/attachment_editor_utils';
+import { getAttachmentContentBlockModePillClasses } from '@/chats/composer/attachments/attachment_mode_menu_utils';
 import {
 	attachmentDisplayLabel,
 	attachmentIdentityKey,
 	attachmentSourcePath,
-} from '@/attachments/attachment_presentation';
-import { AttachmentChip } from '@/chats/composer/attachments/attachment_chip';
-import { MAX_FILES_PER_DIRECTORY } from '@/chats/composer/attachments/attachment_editor_utils';
-import { getAttachmentContentBlockModePillClasses } from '@/chats/composer/attachments/attachment_mode_menu_utils';
+} from '@/chats/composer/attachments/attachment_presentation';
 
 interface DirectoryFilter {
 	error?: string;

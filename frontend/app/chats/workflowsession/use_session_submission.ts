@@ -21,7 +21,7 @@ import {
 	UIWorkflowSessionPreferenceScope,
 	UIWorkflowSessionViewLifecycle,
 } from '@/appsdk/uispec/ui_workflow';
-import { continuationInputForTurn } from '@/attachments/session_attachment_input';
+import { continuationInputForTurn } from '@/chats/composer/workflows/session_attachment_input';
 import { workflowInputJSON } from '@/chats/composer/workflows/workflow_input';
 import { buildBaseSessionSubmissionIntent } from '@/chats/workflowsession/base_submission_intent';
 import {

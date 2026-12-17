@@ -1,7 +1,7 @@
 import type { Attachment, DirectoryOverflowInfo } from '@/appsdk/contexts/attachment';
 import type { UIAttachment } from '@/appsdk/uispec/ui_conversation';
 import { AttachmentContentBlockMode, AttachmentErrorReason, AttachmentKind } from '@/appsdk/contexts/attachment';
-import { attachmentDisplayLabel } from '@/attachments/attachment_presentation';
+import { attachmentDisplayLabel } from '@/chats/composer/attachments/attachment_presentation';
 
 const MAX_SINGLE_ATTACHMENT_BYTES = 16 * 1024 * 1024; // 16 MiB
 
@@ -38,6 +38,16 @@ export interface DirectoryAttachmentGroup {
 	 * Subdirectories that were not fully walked due to maxFiles limits, etc.
 	 */
 	overflowDirs: DirectoryOverflowInfo[];
+}
+
+/**
+ * Frontend-only attachment presentation state. Directory provenance is not
+ * part of the Session attachment contract and must never be submitted.
+ */
+export interface ComposerAttachmentDraft {
+	attachments: UIAttachment[];
+	removedStandaloneAttachments: UIAttachment[];
+	directoryGroups: DirectoryAttachmentGroup[];
 }
 
 function getSafeAvailableModes(att: Partial<Attachment>): AttachmentContentBlockMode[] {

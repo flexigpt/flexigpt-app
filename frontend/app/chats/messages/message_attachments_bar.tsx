@@ -24,11 +24,11 @@ import { AttachmentContentBlockMode, AttachmentKind } from '@/appsdk/contexts/at
 import { MCPExecutionMode } from '@/appsdk/mcps/mcp';
 import { SessionToolCallSource } from '@/appsdk/sessions/base_tool';
 import { ToolStoreChoiceType } from '@/appsdk/tools/tool';
-import { attachmentHandleKey } from '@/attachments/attachment_presentation';
 import {
 	getAttachmentContentBlockModeLabel,
 	getAttachmentContentBlockModeTooltip,
 } from '@/chats/composer/attachments/attachment_mode_menu_utils';
+import { attachmentHandleKey } from '@/chats/composer/attachments/attachment_presentation';
 import { MCPMessageContextChip } from '@/chats/messages/mcp_message_context_chip';
 import { getMessageBarChipClassName } from '@/chats/messages/message_bar_chip_utils';
 import {

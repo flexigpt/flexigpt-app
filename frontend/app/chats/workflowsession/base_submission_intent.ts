@@ -26,7 +26,7 @@ import {
 } from '@/appsdk/sessions/base_core';
 import { MCPToolExposure } from '@/appsdk/sessions/base_mcp';
 import { UIModelSelectionSource } from '@/appsdk/uispec/ui_model';
-import { sessionUserInputFromAttachments } from '@/attachments/session_attachment_input';
+import { sessionUserInputFromAttachments } from '@/chats/composer/workflows/session_attachment_input';
 import {
 	sessionActiveSkillSelectionsFromOverrides,
 	sessionArtifactSelectionsFromOverrides,

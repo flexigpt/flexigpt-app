@@ -2,7 +2,7 @@ import type { Attachment, AttachmentHandle, AttachmentReference } from '@/appsdk
 import type { Continuation, SessionConfiguration, UserInput } from '@/appsdk/sessions/base';
 import type { MCPAppContextUpdate } from '@/appsdk/sessions/base_mcp';
 import { AttachmentKind, AttachmentReferenceKind } from '@/appsdk/contexts/attachment';
-import { attachmentHandleKey } from '@/attachments/attachment_presentation';
+import { attachmentHandleKey } from '@/chats/composer/attachments/attachment_presentation';
 
 function uniqueAttachmentHandles(handles: AttachmentHandle[] | undefined): AttachmentHandle[] {
 	const seen = new Set<string>();

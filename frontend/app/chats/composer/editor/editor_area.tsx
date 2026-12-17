@@ -57,11 +57,10 @@ import type { WebSearchChoiceTemplate } from '@/chats/composer/tools/websearch_u
 import type { WorkflowComposerInputControl } from '@/chats/composer/workflows/use_workflow_draft';
 import type { WorkflowManualWorkItem } from '@/chats/workflowsession/workflow_lifecycle';
 import { UIWorkflowAdditionalInputState } from '@/appsdk/uispec/ui_workflow';
-import { attachmentIdentityKey } from '@/attachments/attachment_presentation';
-import { CapturedAttachmentChips } from '@/attachments/captured_attachment_chips';
 import { DirectoryChip } from '@/chats/composer/attachments/attachment_directory_chip';
 import { isAttachmentMissing } from '@/chats/composer/attachments/attachment_editor_utils';
-import { StandaloneAttachmentsChip } from '@/chats/composer/attachments/attachment_standalone_chips';
+import { attachmentHandleKey, attachmentIdentityKey } from '@/chats/composer/attachments/attachment_presentation';
+import { ComposerAttachmentChipCollection } from '@/chats/composer/attachments/composer_attachment_chip_collection';
 import { useComposerAttachments } from '@/chats/composer/attachments/use_composer_attachments';
 import { buildEditorValueFromPlainText, insertPlainTextAsSingleBlock } from '@/chats/composer/document/document_utils';
 import {
@@ -210,6 +209,21 @@ function userVisibleError(...values: Array<string | undefined>): string | undefi
 	return undefined;
 }
 
+function uniqueAttachmentHandles(handles: readonly AttachmentHandle[]): AttachmentHandle[] {
+	const seen = new Set<string>();
+	const output: AttachmentHandle[] = [];
+
+	for (const handle of handles) {
+		const key = attachmentHandleKey(handle);
+		if (!seen.has(key)) {
+			seen.add(key);
+			output.push(handle);
+		}
+	}
+
+	return output;
+}
+
 export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function EditorArea(
 	{
 		isGenerating,
@@ -334,6 +348,8 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		applyAttachmentsDrop,
 		clearAttachments,
 		clearStandaloneAttachments: handleClearStandaloneAttachments,
+		captureAttachmentDraft,
+		restoreAttachmentDraft,
 		ignoreMissingAttachments,
 		loadAttachmentsFromMessage,
 	} = useComposerAttachments({
@@ -348,11 +364,62 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	const reportedComposerErrorRef = useRef<string | undefined>(undefined);
 
 	const [toolOutputs, setToolOutputs] = useState<UIToolOutput[]>([]);
-	const [attachmentHandles, setAttachmentHandles] = useState<AttachmentHandle[]>([]);
+	const [attachmentHandles, setAttachmentHandlesState] = useState<AttachmentHandle[]>([]);
+	const [removedAttachmentHandles, setRemovedAttachmentHandlesState] = useState<AttachmentHandle[]>([]);
 	const [workflowAttachmentRoutes, setWorkflowAttachmentRoutes] = useState<Record<string, string>>({});
 	const [workflowResultSource, setWorkflowResultSource] = useState<WorkflowResultSourceReference>();
 	const [renderOnlySkillRefs, setRenderOnlySkillRefs] = useState<ArtifactRef[]>([]);
 	const preservedConfigurationRef = useRef<SessionConfiguration | undefined>(undefined);
+	const attachmentHandlesRef = useRef<AttachmentHandle[]>([]);
+	const removedAttachmentHandlesRef = useRef<AttachmentHandle[]>([]);
+
+	const replaceAttachmentHandles = useCallback((nextHandles: AttachmentHandle[]) => {
+		const next = uniqueAttachmentHandles(nextHandles);
+		attachmentHandlesRef.current = next;
+		setAttachmentHandlesState(next);
+	}, []);
+	const replaceRemovedAttachmentHandles = useCallback((nextHandles: AttachmentHandle[]) => {
+		const next = uniqueAttachmentHandles(nextHandles);
+		removedAttachmentHandlesRef.current = next;
+		setRemovedAttachmentHandlesState(next);
+	}, []);
+	const handleRemoveAttachmentHandle = useCallback(
+		(handle: AttachmentHandle) => {
+			const key = attachmentHandleKey(handle);
+			const nextActive = attachmentHandlesRef.current.filter(candidate => attachmentHandleKey(candidate) !== key);
+
+			if (nextActive.length === attachmentHandlesRef.current.length) {
+				return;
+			}
+
+			replaceAttachmentHandles(nextActive);
+			replaceRemovedAttachmentHandles([...removedAttachmentHandlesRef.current, handle]);
+		},
+		[replaceAttachmentHandles, replaceRemovedAttachmentHandles]
+	);
+
+	const handleRestoreAttachmentHandles = useCallback(
+		(handles: AttachmentHandle[]) => {
+			const requested = new Set(handles.map(handle => attachmentHandleKey(handle)));
+			const restored = removedAttachmentHandlesRef.current.filter(handle => requested.has(attachmentHandleKey(handle)));
+
+			if (restored.length === 0) {
+				return;
+			}
+
+			replaceAttachmentHandles([...attachmentHandlesRef.current, ...restored]);
+			replaceRemovedAttachmentHandles(
+				removedAttachmentHandlesRef.current.filter(handle => !requested.has(attachmentHandleKey(handle)))
+			);
+		},
+		[replaceAttachmentHandles, replaceRemovedAttachmentHandles]
+	);
+
+	const handleClearStandaloneAttachmentChoices = useCallback(() => {
+		handleClearStandaloneAttachments();
+		replaceAttachmentHandles([]);
+		replaceRemovedAttachmentHandles([]);
+	}, [handleClearStandaloneAttachments, replaceAttachmentHandles, replaceRemovedAttachmentHandles]);
 
 	const isLoadingExternalMessageRef = useRef(false);
 	const externalMessageLoadReleaseTimerRef = useRef<number | null>(null);
@@ -468,6 +535,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		attachmentHandles.length > 0 ||
 		acceptedContinuation !== undefined ||
 		removedStandaloneAttachments.length > 0 ||
+		removedAttachmentHandles.length > 0 ||
 		directoryGroups.length > 0 ||
 		toolOutputs.length > 0 ||
 		sessionToolOutputs.length > 0 ||
@@ -872,6 +940,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				document: editor.children,
 				attachments,
 				attachmentHandles,
+				removedStandaloneAttachments,
+				directoryGroups,
+				removedAttachmentHandles,
 				workflowAttachmentRoutes,
 				workflowResultSource,
 				tools: conversationToolsState,
@@ -893,6 +964,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			editor,
 			attachments,
 			attachmentHandles,
+			directoryGroups,
+			removedAttachmentHandles,
+			removedStandaloneAttachments,
 			workflowAttachmentRoutes,
 			workflowResultSource,
 			conversationToolsState,
@@ -1037,13 +1111,21 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 		setToolArgsTarget(null);
 		clearAttachments();
 		setToolOutputs([]);
-		setAttachmentHandles([]);
+		replaceAttachmentHandles([]);
+		replaceRemovedAttachmentHandles([]);
 		clearAttachedToolValidation();
 		setWorkflowAttachmentRoutes({});
 		setWorkflowResultSource(undefined);
 		setRenderOnlySkillRefs([]);
 		preservedConfigurationRef.current = undefined;
-	}, [clearAttachedToolValidation, clearAttachments, closeAllMenus, setSubmitting]);
+	}, [
+		clearAttachedToolValidation,
+		clearAttachments,
+		closeAllMenus,
+		replaceAttachmentHandles,
+		replaceRemovedAttachmentHandles,
+		setSubmitting,
+	]);
 
 	const resetEditor = useCallback(() => {
 		clearComposerTransientState();
@@ -1311,8 +1393,21 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 					: undefined;
 
 				replaceEditorDocument(buildEditorValueFromPlainText(incoming.text ?? ''), 'end');
-				loadAttachmentsFromMessage(incoming.attachments);
-				setAttachmentHandles(structuredClone(incoming.attachmentHandles ?? []));
+				if (incoming.attachmentDraft) {
+					restoreAttachmentDraft(incoming.attachmentDraft);
+				} else {
+					loadAttachmentsFromMessage(incoming.attachments);
+				}
+
+				const nextAttachmentHandles = uniqueAttachmentHandles(structuredClone(incoming.attachmentHandles ?? []));
+				const activeHandleKeys = new Set(nextAttachmentHandles.map(handle => attachmentHandleKey(handle)));
+
+				replaceAttachmentHandles(nextAttachmentHandles);
+				replaceRemovedAttachmentHandles(
+					uniqueAttachmentHandles(structuredClone(incoming.removedAttachmentHandles ?? [])).filter(
+						handle => !activeHandleKeys.has(attachmentHandleKey(handle))
+					)
+				);
 				setWorkflowResultSource(incoming.workflowResultSource);
 				setWorkflowAttachmentRoutes(structuredClone(incoming.workflowAttachmentRoutes ?? {}));
 
@@ -1421,6 +1516,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 			getCurrentActiveSkillRefs,
 			getCurrentEnabledSkillRefs,
 			loadAttachmentsFromMessage,
+			replaceAttachmentHandles,
+			replaceRemovedAttachmentHandles,
+			restoreAttachmentDraft,
 			mcp,
 			replaceEditorDocument,
 			toolSelectionIssues,
@@ -1443,7 +1541,9 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 				? { sessionConfiguration: structuredClone(preservedConfigurationRef.current) }
 				: {}),
 			attachments: structuredClone(attachments),
+			attachmentDraft: captureAttachmentDraft(),
 			attachmentHandles: structuredClone(attachmentHandles),
+			removedAttachmentHandles: structuredClone(removedAttachmentHandles),
 			toolChoices: structuredClone(finalChoices),
 			toolSelectionIssues: structuredClone(toolSelectionIssues),
 			mcpContext: mcp.mcpContext ? structuredClone(mcp.mcpContext) : undefined,
@@ -1457,11 +1557,13 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 	}, [
 		attachmentHandles,
 		attachments,
+		captureAttachmentDraft,
 		conversationToolsState,
 		editor,
 		getCurrentInstalledActiveSkillRefs,
 		getCurrentInstalledEnabledSkillRefs,
 		mcp.mcpContext,
+		removedAttachmentHandles,
 		toolOutputs,
 		toolSelectionIssues,
 		webSearchTemplates,
@@ -1983,19 +2085,6 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 										className="app-scrollbar-thin flex w-max shrink-0 flex-nowrap items-center gap-1 p-1"
 										style={{ scrollbarGutter: 'stable' }}
 									>
-										<CapturedAttachmentChips
-											handles={attachmentHandles}
-											disabled={isInputLocked || isSubmitting}
-											onRemove={handle => {
-												setAttachmentHandles(previous =>
-													previous.filter(
-														candidate =>
-															candidate.attachmentID !== handle.attachmentID ||
-															candidate.snapshotID !== handle.snapshotID
-													)
-												);
-											}}
-										/>
 										{acceptedContinuation ? (
 											<output
 												className="bg-info/10 text-info-content flex shrink-0 items-center gap-2 rounded-2xl px-2 py-1 text-xs"
@@ -2029,18 +2118,20 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 												</button>
 											</div>
 										) : null}
-										{/* Aggregated chip for standalone attachments */}
-										<StandaloneAttachmentsChip
+										<ComposerAttachmentChipCollection
 											attachments={standaloneAttachments}
 											removedAttachments={removedStandaloneAttachments}
+											attachmentHandles={attachmentHandles}
+											removedAttachmentHandles={removedAttachmentHandles}
 											onRemoveAttachment={handleRemoveAttachment}
+											onRemoveAttachmentHandle={handleRemoveAttachmentHandle}
 											onRestoreAttachments={handleRestoreStandaloneAttachments}
-											onClearAttachments={handleClearStandaloneAttachments}
+											onRestoreAttachmentHandles={handleRestoreAttachmentHandles}
+											onClearAttachmentChoices={handleClearStandaloneAttachmentChoices}
 											onChangeAttachmentContentBlockMode={handleChangeAttachmentContentBlockMode}
 											disabled={isInputLocked || isSubmitting}
 										/>
 
-										{/* Folder groups */}
 										{directoryGroups.map(group => (
 											<DirectoryChip
 												key={group.id}
@@ -2190,6 +2281,7 @@ export const EditorArea = forwardRef<EditorAreaHandle, EditorAreaProps>(function
 						directoryGroups={directoryGroups}
 						removedStandaloneAttachments={removedStandaloneAttachments}
 						attachmentHandles={attachmentHandles}
+						removedAttachmentHandles={removedAttachmentHandles}
 						workflowAttachmentDestinations={workflowAttachmentDestinations}
 						workflowAttachmentDestinationByKey={workflowAttachmentRoutes}
 						onWorkflowAttachmentDestinationChange={(attachmentKey, destination) => {

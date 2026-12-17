@@ -3,7 +3,6 @@ import { FiFileText, FiImage, FiLink, FiX } from 'react-icons/fi';
 import type { AttachmentContentBlockMode } from '@/appsdk/contexts/attachment';
 import type { UIAttachment } from '@/appsdk/uispec/ui_conversation';
 import { AttachmentKind } from '@/appsdk/contexts/attachment';
-import { attachmentDisplayLabel, attachmentSourcePath } from '@/attachments/attachment_presentation';
 import { getAttachmentErrorMessage } from '@/chats/composer/attachments/attachment_editor_utils';
 import { AttachmentContentBlockModeMenu } from '@/chats/composer/attachments/attachment_mode_menu';
 import {
@@ -11,6 +10,7 @@ import {
 	getAttachmentContentBlockModePillClasses,
 	getAttachmentContentBlockModeTooltip,
 } from '@/chats/composer/attachments/attachment_mode_menu_utils';
+import { attachmentDisplayLabel, attachmentSourcePath } from '@/chats/composer/attachments/attachment_presentation';
 
 interface AttachmentChipProps {
 	attachment: UIAttachment;

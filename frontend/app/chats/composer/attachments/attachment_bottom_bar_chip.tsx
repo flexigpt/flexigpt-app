@@ -23,7 +23,6 @@ import type { WorkflowEntryAttachmentDestination } from '@/appsdk/sessions/workf
 import type { UIAttachment } from '@/appsdk/uispec/ui_conversation';
 import type { DirectoryAttachmentGroup } from '@/chats/composer/attachments/attachment_editor_utils';
 import { WorkflowAttachmentDestinationKind } from '@/appsdk/sessions/workflow_base';
-import { attachmentIdentityKey } from '@/attachments/attachment_presentation';
 import { UrlAttachmentModal } from '@/chats/composer/attachments/attachment_url_modal';
 import {
 	defaultWorkflowAttachmentDestination,
@@ -44,6 +43,7 @@ interface AttachmentBottomBarChipProps {
 	removedStandaloneAttachments: UIAttachment[];
 	directoryGroups: DirectoryAttachmentGroup[];
 	attachmentHandles?: AttachmentHandle[];
+	removedAttachmentHandles?: AttachmentHandle[];
 	workflowAttachmentDestinations?: WorkflowEntryAttachmentDestination[];
 	workflowAttachmentDestinationByKey?: Readonly<Record<string, string>>;
 	onWorkflowAttachmentDestinationChange?: (attachmentKey: string, destination: string) => void;
@@ -167,6 +167,7 @@ function AttachmentBottomBarChipInner({
 	removedStandaloneAttachments,
 	directoryGroups,
 	attachmentHandles = [],
+	removedAttachmentHandles = [],
 	workflowAttachmentDestinations = [],
 	workflowAttachmentDestinationByKey = {},
 	onWorkflowAttachmentDestinationChange,
@@ -176,23 +177,32 @@ function AttachmentBottomBarChipInner({
 	const open = useStoreState(store, 'open');
 	const tooltip = shortcut ? `Attach files, folders, or URLs (${shortcut})` : 'Attach files, folders, or URLs';
 
-	const attachmentCount = attachments.length;
+	const attachmentCount = attachments.length + attachmentHandles.length;
 	const directoryCount = directoryGroups.length;
-	const activeAttachmentKeys = new Set(attachments.map(attachment => attachmentIdentityKey(attachment)));
+	const activeAttachmentKeys = new Set([
+		...attachments.map(attachment => workflowAttachmentSourceKey(attachment)),
+		...attachmentHandles.map(handle => workflowAttachmentHandleKey(handle)),
+	]);
 	const notAddedAttachmentKeys = new Set<string>();
 
 	for (const attachment of removedStandaloneAttachments) {
-		const key = attachmentIdentityKey(attachment);
+		const key = workflowAttachmentSourceKey(attachment);
 		if (!activeAttachmentKeys.has(key)) {
 			notAddedAttachmentKeys.add(key);
 		}
 	}
 	for (const group of directoryGroups) {
 		for (const attachment of group.removedAttachments ?? []) {
-			const key = attachmentIdentityKey(attachment);
+			const key = workflowAttachmentSourceKey(attachment);
 			if (!activeAttachmentKeys.has(key)) {
 				notAddedAttachmentKeys.add(key);
 			}
+		}
+	}
+	for (const handle of removedAttachmentHandles) {
+		const key = workflowAttachmentHandleKey(handle);
+		if (!activeAttachmentKeys.has(key)) {
+			notAddedAttachmentKeys.add(key);
 		}
 	}
 
@@ -339,6 +349,7 @@ export function AttachmentBottomBarChip(props: AttachmentBottomBarChipProps) {
 			removedStandaloneAttachments={props.removedStandaloneAttachments}
 			directoryGroups={props.directoryGroups}
 			attachmentHandles={props.attachmentHandles}
+			removedAttachmentHandles={props.removedAttachmentHandles}
 			workflowAttachmentDestinations={props.workflowAttachmentDestinations}
 			workflowAttachmentDestinationByKey={props.workflowAttachmentDestinationByKey}
 			onWorkflowAttachmentDestinationChange={props.onWorkflowAttachmentDestinationChange}
