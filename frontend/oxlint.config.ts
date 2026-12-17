@@ -7,6 +7,60 @@ import baseConfig from '../.oxlintrc.json' with { type: 'json' };
 const baseIgnorePatterns = baseConfig.ignorePatterns ?? [];
 const baseRules = baseConfig.rules ?? {};
 
+const restrictedReactImportPaths = [
+	{
+		importNames: ['default', 'React'],
+		message: 'Avoid React import directly. Prefer explicitly importing.',
+		name: 'react',
+	},
+	{
+		importNames: ['FC', 'FunctionComponent'],
+		message: 'Avoid FC imports. Prefer explicitly importing or explicitly typing your component props.',
+		name: 'react',
+	},
+];
+
+const relativeImportPattern = {
+	group: ['./*', '../*'],
+	message: 'Relative imports are not allowed.',
+};
+
+const apiImportPattern = {
+	group: ['@/apis', '@/apis/**', '!@/apis/backendapi', '!@/apis/backendapi/**'],
+	message: 'Only files under @/apis can import API modules. @/apis/backendapi is the only public API module.',
+};
+
+const bootstrapApiImportPattern = {
+	group: [
+		'@/apis',
+		'@/apis/**',
+		'!@/apis/backendapi',
+		'!@/apis/backendapi/**',
+		'!@/apis/baseapi',
+		'!@/apis/baseapi/**',
+	],
+	message: 'Only files under @/apis can import API modules. This bootstrap file can also import @/apis/baseapi.',
+};
+
+const createNoRestrictedImportsRules = (patterns: object[]): DummyRuleMap => ({
+	'no-restricted-imports': [
+		'error',
+		{
+			paths: restrictedReactImportPaths,
+			patterns,
+		},
+	],
+});
+
+const defaultNoRestrictedImportsRules = createNoRestrictedImportsRules([relativeImportPattern, apiImportPattern]);
+
+const apiNoRestrictedImportsRules = createNoRestrictedImportsRules([relativeImportPattern]);
+
+const bootstrapNoRestrictedImportsRules = createNoRestrictedImportsRules([
+	relativeImportPattern,
+	bootstrapApiImportPattern,
+]);
+
 const reactHooksRules: DummyRuleMap = {
 	// Done by OxLint
 	'jsreact-hooks/exhaustive-deps': 'off',
@@ -85,29 +139,7 @@ const eslintRules: DummyRuleMap = {
 	'no-empty-function': 'off',
 	'no-plusplus': 'off',
 
-	'no-restricted-imports': [
-		'error',
-		{
-			paths: [
-				{
-					importNames: ['default', 'React'],
-					message: 'Avoid React import directly. Prefer explicitly importing.',
-					name: 'react',
-				},
-				{
-					importNames: ['FC', 'FunctionComponent'],
-					message: 'Avoid FC imports. Prefer explicitly importing or explicitly typing your component props.',
-					name: 'react',
-				},
-			],
-			patterns: [
-				{
-					group: ['./*', '../*'],
-					message: 'Relative imports are not allowed.',
-				},
-			],
-		},
-	],
+	...defaultNoRestrictedImportsRules,
 
 	'no-undefined': 'off',
 	'no-use-before-define': 'off',
@@ -560,7 +592,14 @@ export default defineConfig({
 		{
 			files: ['app/apis/**/*'],
 			rules: {
+				...apiNoRestrictedImportsRules,
 				'import/no-namespace': 'off',
+			},
+		},
+		{
+			files: ['app/entry.client.bootstrap.tsx'],
+			rules: {
+				...bootstrapNoRestrictedImportsRules,
 			},
 		},
 	],

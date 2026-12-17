@@ -1,7 +1,7 @@
 // src/chats/messages/message_citations_bar.tsx
 import { FiExternalLink } from 'react-icons/fi';
 
-import { backendAPI } from '@/apis/backend_api';
+import { backendAPI } from '@/apis/backendapi';
 
 import type { URLCitation } from '@/appsdk/models/inference';
 

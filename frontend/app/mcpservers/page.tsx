@@ -4,7 +4,7 @@ import { FiPlus, FiSettings } from 'react-icons/fi';
 import { mapWithConcurrency } from '@/lib/async_utils';
 import { getErrorMessage } from '@/lib/error_utils';
 
-import { backendAPI } from '@/apis/backend_api';
+import { backendAPI } from '@/apis/backendapi';
 
 import { ActionDeniedAlertModal } from '@/components/action_denied_modal';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';

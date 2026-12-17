@@ -4,7 +4,7 @@ import { getErrorMessage } from '@/lib/error_utils';
 import { areComparableValuesEqual, omitManyKeys } from '@/lib/obj_utils';
 import { collectAllPages } from '@/lib/pagination_util';
 
-import { backendAPI } from '@/apis/backend_api';
+import { backendAPI } from '@/apis/backendapi';
 
 import type {
 	MCPPromptRef,

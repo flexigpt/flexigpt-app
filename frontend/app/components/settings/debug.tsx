@@ -3,7 +3,7 @@ import { FiAlertCircle, FiAlertTriangle } from 'react-icons/fi';
 
 import { getErrorMessage } from '@/lib/error_utils';
 
-import { settingstoreAPI } from '@/apis/backend_api';
+import { settingstoreAPI } from '@/apis/backendapi';
 
 import type { DebugSettings } from '@/components/settings/setting';
 import { Dropdown } from '@/components/dropdown';

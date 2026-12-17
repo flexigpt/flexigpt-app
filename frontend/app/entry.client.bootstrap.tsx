@@ -6,7 +6,7 @@ import { HydratedRouter } from 'react-router/dom';
 
 import { renderFatalStartupScreen, reportFrontendError } from '@/lib/frontend_error_reporter';
 
-import '@/apis/backend_api';
+import '@/apis/backendapi';
 import '@/apis/baseapi';
 
 import { AppFatalBoundary } from '@/components/error_app_fatal_boundary';

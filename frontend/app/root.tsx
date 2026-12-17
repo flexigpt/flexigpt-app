@@ -26,7 +26,7 @@ import { Sidebar } from '@/components/sidebar';
 // oxlint-disable-next-line import/no-unassigned-import
 import '@/globals.css';
 
-import { attachmentsDropHostAPI } from '@/apis/backend_api';
+import { attachmentsDropHostAPI } from '@/apis/backendapi';
 
 import type { Route } from './+types/root';
 

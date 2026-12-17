@@ -16,7 +16,7 @@ import {
 
 import { usePendingActions } from '@/hooks/use_pending_actions';
 
-import { backendAPI } from '@/apis/backend_api';
+import { backendAPI } from '@/apis/backendapi';
 
 import type { DropdownItem } from '@/components/dropdown';
 import { DeleteConfirmationModal } from '@/components/delete_confirmation_modal';

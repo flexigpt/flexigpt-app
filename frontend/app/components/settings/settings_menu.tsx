@@ -8,7 +8,7 @@ import { getErrorMessage } from '@/lib/error_utils';
 
 import { useAsyncResource } from '@/hooks/use_async_resource';
 
-import { settingstoreAPI } from '@/apis/backend_api';
+import { settingstoreAPI } from '@/apis/backendapi';
 
 import type { SettingsSchema } from '@/components/settings/setting';
 import { DebugSettingsSection } from '@/components/settings/debug';
