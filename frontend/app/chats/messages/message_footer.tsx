@@ -64,7 +64,14 @@ function timestampMilliseconds(value: string | undefined): number | undefined {
 
 function formatElapsedDuration(milliseconds: number): string {
 	const totalSeconds = Math.max(0, Math.floor(milliseconds / 1_000));
-	return `${totalSeconds}s`;
+	const minutes = Math.floor(totalSeconds / 60);
+	const seconds = totalSeconds % 60;
+
+	if (minutes > 0) {
+		return `${minutes}m ${seconds}s`;
+	}
+
+	return `${seconds}s`;
 }
 
 const getInitialElapsedSeconds = () => 0;
