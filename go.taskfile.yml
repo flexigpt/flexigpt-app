@@ -7,7 +7,7 @@ env:
 includes:
   upstream:
     taskfile: https://raw.githubusercontent.com/flexigpt/.github/refs/heads/main/tasks/go.yml
-    checksum: 0e434f366ab53c150aba922939ffdde13d166932dae020b3d829baabe2c34c65
+    checksum: 58d60b49c15c5556e4bb1374fd11de2dffba42a1c180f4f4dcded47de554fcfb
     dir: "{{.ROOT_DIR}}"
     internal: true
     vars:

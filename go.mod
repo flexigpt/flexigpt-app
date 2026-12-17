@@ -7,7 +7,7 @@ ignore build
 // Tools are installed via the taskfile. Check the associated task.
 
 require (
-	cel.dev/cel-go v0.33.4
+	cel.dev/cel-go v0.33.5
 	github.com/adrg/xdg v0.5.3
 	github.com/flexigpt/agentskills-go v0.22.2
 	github.com/flexigpt/inference-go v0.30.0
