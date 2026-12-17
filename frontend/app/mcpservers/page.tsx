@@ -312,6 +312,7 @@ export default function MCPServersPage() {
 	}, []);
 
 	useEffect(() => {
+		// oxlint-disable-next-line react/set-state-in-effect
 		void fetchAll();
 	}, [fetchAll]);
 
@@ -652,6 +653,7 @@ export default function MCPServersPage() {
 		);
 	}, []);
 
+	// oxlint-disable-next-line react/preserve-manual-memoization
 	const selectedOAuth = useMemo(() => {
 		if (!oauthTarget) {
 			return undefined;
